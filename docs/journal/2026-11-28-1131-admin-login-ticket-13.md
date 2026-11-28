@@ -79,3 +79,45 @@ Runpod의 `agent-os-llm-local-shared` 파드는 이 세션이 만들지 않았�
 - 합친 커밋의 첫 pre-commit이 `web-verify`에서 빨갰다. 이 워크트리에 남은 `web/apps/admin/.next/types`가 dev가 걷은 `app/runs` 화면을 가리켜 `tsc`가 못 찾았다. `.gitignore`가 무시하는 빌드 산출물이라(`git check-ignore -v`로 손으로 봤다) 지우고 같은 커밋을 다시 쳐 pre-commit이 통과했다. 이 세션이 그 `tsc`를 따로 다시 치지는 않았고 pre-commit의 `web-verify` 통과가 근거다. 옛 `.next` 탓이라는 판단은 오류 메시지가 가리킨 경로(`app/runs`)와 dev가 그 화면을 걷은 사실을 맞춘 것이다.
 - `git diff --stat b1a3f1445 HEAD -- .claude/rules/http.md src/agent_os/http`가 비어(손으로 쳤다) 합친 변경이 `.claude/rules/http.md`와 `src/agent_os/http`를 바꾸지 않았다. 그래서 카나리아 명세 셋은 다시 돌리지 않았다.
 - `uv run python tools/sibling_overlap.py`의 출력: 번호 겹침 없음. 열린 PR #651과 #661이 `README.md` 등을 같이 고친다(나중에 병합하는 쪽이 푼다).
+
+## PR 직전 리뷰와 봇 회차
+
+사용자 선택 하나: 로컬 모델 시험을 다시 돌릴지 물었고(합치기로 들어온 `src/agent_os/main.py` 변경이 시험 범위에 든다. `git diff --name-only a11fffed4 origin/dev -- <범위의 경로들>`이 `src/agent_os/main.py` 하나를 냈다, 손으로 쳤다) 사용자는 다음을 골랐다.
+
+> 사용자: 돌린다 (Recommended) — `--yes`를 붙여 로컬 모델 시험을 돌립니다. 병합 조건이고 비용은 위 어림 안입니다.
+
+- `coderabbit-review`(CLI 0.7.5, `Seat: not assigned`, 리뷰는 끝까지 돌았다): 지적 둘이고 둘 다 `web/packages/e2e-standalone`의 시험 코드였다. 보고한 서브에이전트가 오탐으로 판정했다. (1) `deployment.e2e.ts`의 "쿠키 없이 401" 앞에서 Playwright가 로그인 쿠키를 저장해 싣는다는 지적은, 쿠키가 `Secure` `__Host-`이고 원점이 `http://127.0.0.1:3000`이라 메인 체크아웃에 설치된 playwright-core 1.63.0 코드(`Secure` 쿠키는 https이거나 `localhost`·`*.localhost`일 때만 싣는다)상 실리지 않는다고 했다. 코드를 읽은 판정이고 이 워크트리의 잠금 버전은 보지 않았다. (2) `stack.ts`의 계정 만들기 표준 입력 지적은 `docker compose exec -T`와 `_read_password`의 비대화형 분기를 읽은 판정이고 그 호출만 따로 돌려 보지 않았다(단독 배포 e2e 15건 통과가 그 호출을 지난 것은 앞 세션이 일지에 적은 보고다). 이 세션은 보고를 받아 오탐 판정을 그대로 받아들였고, 두 근거를 직접 다시 읽지는 않았다.
+- PR #663(헤드 `2a1a4ee`)의 `uv run python tools/wait_ci.py 663`: 모두 통과(CodeRabbit Finished, claude-review, e2e, e2e-portal, e2e-standalone, e2e-widget, python, ticket, title, verify, visual, web SUCCESS, llm SKIPPED). 합친 뒤의 e2e를 이 세션이 로컬에서 다시 치지는 않았고 CI의 잡 결과가 근거다.
+- CodeRabbit(`gh api`로 읽었다): 인라인 지적 없음, 요약 코멘트에 `No actionable comments were generated`.
+- claude-review: [Minor] ADR 0011·0015가 공유 토큰을 현행 결정으로 적어 코드와 어긋난다. [Nit] `Set-Cookie`를 `Cookie` 머리로 모으는 코드가 세 곳이다(PR 본문의 보류 판단에 동의한다고 했다). 첫 회차라 지적마다 판단했고 둘 다 보류했다. 이유는 PR 코멘트(issuecomment-7234523693)에 남겼다.
+
+## 로컬 모델 시험(origin/dev를 합친 뒤 다시)
+
+합치기로 들어온 `src/agent_os/main.py` 변경 때문에 앞 세션의 통과 기록이 효력을 잃어(`merge.md` 병합 전 3) 다시 돌렸다. 먼저 `uv run --env-file ../../../.env python tools/llm_local.py run`을 `--yes` 없이 쳐 예상 비용을 사용자에게 보였고(첫 후보 RTX A5000 파드 2대가 어림 30분에 $0.27, 재고가 없어 다음으로 넘어가면 최악 90분 기준 $0.81~$1.77, 단가는 2026-11-13에 웹 요약에서 읽은 값이라 원문과 대조하지 않은 어림), 사용자가 위 선택으로 답한 뒤 `--yes`를 붙여 돌렸다. 아래는 명령이 찍은 기록 묶음을 옮긴 것이다.
+
+- 시험한 커밋: `2a1a4ee4914a2dec2b69e3915e075983205012a5`(합친 뒤 PR 헤드. 시험은 일지만 바꾸는 이 뒤 커밋이 범위를 바꾸지 않는다).
+- 모델 둘: `GotoAI-Inc/gemma-4-26B-A4B-it-W4A16`, `openai/gpt-oss-20b`. 서빙 엔진 vLLM 0.33.0(이미지 `vllm/vllm-openai:v0.33.0`). 서버 옵션은 `--enable-auto-tool-choice`, 각각 `--tool-call-parser gemma4`와 `openai`, `--gpu-memory-utilization 0.45`, `--kv-cache-memory=4294967296`이고 gemma는 `--max-model-len 32768`과 `--revision fdb4e380603cf157783227bd790bfbe921b64610`을 더한다.
+- GPU: A40 한 장에 두 모델을 함께 올렸다(배치 `shared`). 처음 후보인 파드 둘 배치는 `runpod_pod.server["2"]` 생성이 "재고 없음"(HTTP 400)으로 실패해 `shared`로 넘어갔다. 그 사이 `runpod_pod.server["1"]`이 만들어졌다가 다음 후보로 넘어가며 지워졌는지는 도구의 "시험이 끝났다" 종료까지만 봤고 Runpod 쪽에서 따로 확인하지 않았다.
+- 결과: 4개 통과(`test_exit_code` 0, 도구 종료 코드 0), 89.18초. `LLM 토큰 합계 6,328(입력 6,191, 출력 137). 트레이스 2개, 모델 호출 4건`이고 트레이스를 남기지 않은 LLM 테스트 2개는 세지 못했다.
+- 걸린 시간 409.0초, 단가표(2026-11-13)의 시간당 $0.59. 곱하면 어림 $0.07이고 실제 청구액은 보지 않았다. Terraform 출력에서 가린 것이 있었다(`terraform_output_masked: true`).
+- 회차 파일은 `C:\Users\User\.agent-os\llm-local\feature%2F13-remove-shared-tokens\records\round-0001-20261128T052013Z.json`이었고, 시험이 끝난 뒤 `uv run --env-file ../../../.env python tools/llm_local.py sweep`이 "치웠다: feature%2F13-remove-shared-tokens"로 상태 폴더를 치웠다. 병합 전에 쳤다.
+
+## 회고
+
+승인 둘(이 세션에서 반영하지 않고 대기열에 둔다), 기각 넷.
+
+- 승인 1: `stale-next-types-after-merge-fails-web-verify`(새 항목, 1회차). 사건은 합친 첫 커밋의 `web-verify`가 옛 `web/apps/admin/.next/types`의 `app/runs` 참조로 TS2307 빨강이 난 것이다. 층은 `verify` 첫 단계의 청소(선례 `clean:judge-trees`)로 검사 층이고, PR 하나로 되돌릴 수 있다. 더하는 것이라 다섯 번째 전이어서 반영하지 않고 대기열에 뒀다. 같은 가족의 0504(Vite 캐시)는 원인과 처방이 달라 잇지 않았다(`tools/queue_open_rows.py --search`로 찾았다).
+- 승인 2: `docs-only-commit-precommit-slow-again`에 28회차를 더했다. 일지만 바꾼 커밋의 pre-commit이 이 세션에서도 600초를 넘겼다(합친 커밋 621.17초, 일지 커밋 657.7초, 첫 일지 커밋은 600초 제한을 넘겨 백그라운드로 넘어갔다). 이 항목은 이미 회차 5 이상이라 chore 계기에 든 상태다.
+- 기각: dev가 새로 더한 `web/apps/admin/e2e/channel.ts`의 옛 토큰 사용이 글자 충돌 없이 합쳐진 것. `tools/sibling_overlap.py`가 그 파일을 같이 고친 파일로 이미 알렸고 티켓의 옛 이름 grep(`CLAUDE.md` 작업 규약 4)이 잡았다. 이미 있는 지침과 검사가 그 자리에서 알린 것이다.
+- 기각: 워크트리 가드가 복합 git 명령을 거부한 것과 `cd`를 하위 폴더로 옮기는 명령을 훅이 막은 것. 가드와 훅이 제 일을 했고 `CLAUDE.md` 환경 함정이 이미 적고 있다.
+- 기각(일지에만): 일지 커밋의 첫 pre-commit 시도에서 `tests/tools/test_probe_kit.py::test_배출은_줄이_계속_와도_제한_시간에_끝난다`가 `assert lines`(빈 목록)로 한 번 빨갰다(pytest 624.4초, 8894개 통과 1개 실패, 출력 파일을 손으로 읽었다). 그 시험만 `uv run pytest -q tests/tools/test_probe_kit.py -k 배출은_줄이_계속_와도`로 다시 치니 1개가 80.33초에 통과했다. 이 변경이 건드리지 않은 파일이고 0.5초 제한 안에 자식 파이썬이 첫 줄을 내지 못하는 부하성 실패로 본다(어림이고 부하는 재지 않았다). 앞 세션이 적은 `test_rerun_runner.py`의 한 번 빨간 시험과 같은 종류인 "부하에서만 빨간 시간 시험"이라 새 항목을 쓰지 않는다.
+- 기각: 같은 질문의 선택 화면을 훅이 첫 번에 한 번 막은 것. 훅이 설계대로 돌았고(`hook_choice_facts`) 사실을 대 본 뒤 같은 화면이 지나갔다.
+
+## 다음
+
+- 티켓 14(`.scratch/admin-login/issues/14-admin-port-8443-and-deploy-guide.md`)만 남았다. `Blocked by: 13`이던 것이 이 PR의 병합으로 풀린다. 14가 기능 계획에 `**끝:**`을 적고 `docs/release-notes/features/admin-login.md`를 싣는 마지막 병합이 된다.
+- 이 PR이 뒤로 넘긴 일: ADR 0011(`admin-api-is-fail-closed`)과 ADR 0015(`http-channel-has-its-own-token`)에 공유 토큰이 걷혔다는 이력 항목을 더하는 일은 `CLAUDE.md` 작업 규약 5대로 초안을 보여 주고 사용자 승인을 받아야 한다. claude-review가 Minor로 짚었고 이 PR은 하지 않았다.
+- 티켓 14가 `README.md`·`deploy/standalone/README.md`의 로그인 안내(지금은 SSH 포트 포워딩으로 연 `http://127.0.0.1:3000/`)를 8443으로 바꾼다. 열린 PR #651(티켓 04, 단독 배포 compose)과 #661이 같은 파일을 고쳐 나중에 병합하는 쪽이 충돌을 푼다.
+- 로그인 응답의 `Set-Cookie`를 `Cookie` 머리로 모으는 코드가 `web/apps/admin/e2e/channel.ts`, `web/packages/e2e-standalone/e2e/login.ts`, `tests/operator_login.py`에 셋 있다. 넷째 사본이 생기면 모을 자리를 정한다.
+- `e2e-stack`과 위젯·위젯 테스트 페이지의 `e2e/stack.ts`는 운영자 경로를 부르지 않아 토큰만 걷고 계정은 만들지 않았다(티켓 문구보다 좁은 해석). 그 e2e가 운영자 경로를 부르게 되면 계정을 만드는 준비를 더한다.
+- 같은 묶음의 `operator-accounts.md`(업그레이드 조각) 2번 줄 "이 판의 서버는 이전과 똑같이 동작합니다"는 로그인 티켓들 때문에 이미 어긋나 있다. 이 티켓의 범위 밖이다.
