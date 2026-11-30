@@ -49,7 +49,7 @@
 
 ### 마지막 티켓이면
 
-- [ ] 이 티켓은 이 기능의 마지막 티켓이다. 병합 직전에 `git fetch origin` 뒤 기준 브랜치를 합치고 저장소 상태 시험(`test_이_저장소의_…`)을 돌린 뒤, 이 티켓을 닫는 커밋이 기능 계획 `.scratch/widget-runtime-values/plan.md`에 `**끝:**` 줄을 적고 기능 단락 `docs/release-notes/features/widget-runtime-values.md`를 싣는다(`docs/agents/issue-tracker.md`의 "끝 줄을 적는 때", 쓰는 법은 `docs/constitution/operations.md`의 "릴리스 노트 원고")
+- [x] 이 티켓은 이 기능의 마지막 티켓이다. 병합 직전에 `git fetch origin` 뒤 기준 브랜치를 합치고 저장소 상태 시험(`test_이_저장소의_…`)을 돌린 뒤, 이 티켓을 닫는 커밋이 기능 계획 `.scratch/widget-runtime-values/plan.md`에 `**끝:**` 줄을 적고 기능 단락 `docs/release-notes/features/widget-runtime-values.md`를 싣는다(`docs/agents/issue-tracker.md`의 "끝 줄을 적는 때", 쓰는 법은 `docs/constitution/operations.md`의 "릴리스 노트 원고")
 - [x] 이 기능이 든 첫 판을 내는 세션이 판 내기와 `e2e-standalone` 잡이 위젯 이미지를 짓는 데 걸린 시간을 일지에 적도록, 이 티켓의 일지 "다음"에 그 일을 적는다(명세 Further Notes "첫 판 내기에서 볼 것")
 
 ### 검증
