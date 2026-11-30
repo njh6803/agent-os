@@ -59,8 +59,27 @@
 - 사진 비교(`pnpm -C web visual:widget`)는 돌리지 않았다. 위젯의 화면 코드(`apps/widget`의 컴포넌트와 스타일)를 바꾸지 않았고 `tools/runtime.ts`는 값 파일을 쓰는 시작 길의 코드다. 이 판단은 어림이고 CI의 `visual` 잡이 확인한다.
 - `git fetch origin` 뒤 `origin/dev`는 `4757745`로 이 브랜치의 기준과 같은 커밋이다(합칠 것이 없다). `sibling_overlap`은 번호 겹침 없음(형제의 가장 높은 헌법 판 3.1.11, 이 브랜치는 판을 올리지 않았다). 같은 파일을 고치는 열린 PR이 있다(PR #651과 #663이 `deploy/standalone/README.md`, `compose.yaml`, `test_deploy_guide.py`, `deployment.e2e.ts`, `env.ts`를 고친다). 나중에 병합하는 쪽이 글자 충돌을 푼다.
 
+## 회고
+
+후보 여섯을 냈고 승인 셋, 기각 셋, 넘김 없음이다. 승인 셋은 모두 이미 열린 항목에 회차를 더한 것이라 이 세션에서 반영한 것은 없다(그래서 티켓에 `회고 반영` 줄을 더하지 않았다).
+
+**승인(회차로 센다).**
+
+1. 인계에 실패한 뒤에도 `hook_handoff`가 단계 경계마다 계기를 다시 넣었다. 사건: `인계 못함 셀프 리뷰 직전`을 적은 뒤 계기가 여섯 번쯤 다시 와서 그때마다 `handoff.md`를 읽어 넘기지 않는다고 판정했다. 층: 이미 `handoff.md`의 "`인계 못함` 줄이 있다" 판정이 있고, 훅이 그 줄을 보고 계기를 건너뛰게 하는 것이 처방이다. 간 자리: `.scratch/retro-queue/0518.md`에 14회차를 더했다(도구가 세는 승인 줄 수로는 21).
+2. 인계 열기 호출을 자동 모드 분류기가 거부했다. 사건: `open_session.ps1`을 부른 호출이 "Unsanctioned Communication"으로 거부되어 제목을 되돌리고 이 세션에서 이었다(우회하지 않았다). 간 자리: `open-session-send-denied-despite-allow-rule.md`에 22회차를 더했다.
+3. 서식 검사가 pre-commit의 느린 검사 뒤에서야 걸렸다. 사건: 셀프 리뷰 뒤에 고친 `deployment.e2e.ts`가 `prettier --check`에 걸려 한 바퀴를 더 돌렸다(`ruff format`은 설정에서 `parallel-checks` 앞에 있다). 층: 훅이 이미 있는 자리라 스테이지된 web 파일만 보는 값싼 훅을 앞에 두는 것이 가장 높은 층의 처방이다. 간 자리: `precommit-cheap-checks-after-slow.md`에 3회차를 더하고 그 항목의 "어디로"에 이 길을 덧붙였다.
+
+**기각.**
+
+4. `e2e-standalone`의 초록이 base가 dev인 PR에서는 건너뜀이라는 것. 에이전트의 실수가 아니라 이 세션이 `gh run view`로 찾아 "다음"에 적은 기존 설계이고, 첫 출시 PR이 처음 보여 준다.
+5. 훅이 그 자리에서 막은 명령 셋(`cd web`, 72자를 넘긴 커밋 제목, `.env`에 닿는 Grep 글롭). 이미 있는 훅이 막거나 알렸다.
+6. 운영 이미지에 playwright가 없다는 e2e 단언의 정규식이 Next의 폴더 이름까지 잡은 것. 사건 하나이고 그 시험을 쓰는 세션의 검증(`.pnpm` 목록을 직접 본 것)이 잡았다.
+
+**만료.** 승인 줄의 가장 늦은 날짜가 2026-11-16 전인 여덟 항목(`0568`, `adr-section-citation-check`, `design-line-leaves-interview-questions`, `probe-delete-arg-guard-again`, `probe-pid-kill-guard-again`, `sibling-same-feature-folder-edit`, `spec-body-count-claim-again`, `ui-design-confirm-omits-artifact-only`)을 닫았다. 로컬 기준과 `--ref origin/dev` 기준의 두 출력에 모두 있던 것이다.
+
 ## 다음
 
+- **이 PR의 `e2e-standalone` 초록은 건너뜀이다.** 그 잡은 main 푸시와 base가 main인 PR에서만 시험을 돌리고(`ci.yml`의 첫 단계 조건), 이 PR(base dev)에서는 잡 전체가 4초(2026-11-30 02:06:35~02:06:39 UTC)에 끝나 어느 단계도 실제로 돌지 않았다(`gh run view 46338813235 --json jobs`의 단계 시각이 모두 같은 초다). 그러니 CI가 위젯 이미지를 짓는 시간과 단독 배포 e2e 25개가 찬 러너에서 도는 시간은 첫 출시 PR(dev→main)이 처음 보여 준다. 그 PR에서 이 잡이 빨가면 이 티켓의 이미지·compose·e2e 사례를 먼저 의심한다(이 PC에서는 25개가 통과했다).
 - **첫 판 내기 세션이 위젯 이미지를 짓는 시간을 적는다.** 이 기능이 든 첫 판을 내는 세션은 판 내기와 CI의 `e2e-standalone` 잡이 위젯 이미지를 짓는 데 걸린 시간을 그 일지에 적는다(명세 Further Notes "첫 판 내기에서 볼 것"). 이 세션의 34초는 캐시가 따뜻한 로컬 값이라 찬 러너의 값이 아니다. 그 잡의 `timeout-minutes: 20`이 찬 러너에서 모자라지 않는지와 `env.ts`의 `UP_WAIT_SECONDS`(420초)를 줄여도 되는지도 같은 자리에서 본다.
 - **후속 후보(보류, PR 직전 리뷰에서): 위젯의 하드닝.** `tmpfs`에 `size=1m`을 주는 것(고치면 e2e의 `HostConfig.Tmpfs` 기대와 프로브 README의 옵션 문구도 함께 고친다)과 `cap_drop: [ALL]`·`no-new-privileges`를 위젯에 거는 것이다. `prebuilt_start` 프로브는 두 옵션을 건 채로 잰 값이다.
 - **후속 후보(보류, 02에서 넘어옴): `start.ts`.** `launch`의 `manifest === "fill"` 판정과 `LaunchSteps`의 다섯 단계 만들기, `next.config.ts`의 `ancestorsOf`와 `manifest.ts`의 `fillAncestors` 중복이다. 이 티켓은 `start.ts`를 만지지 않아 그대로 남는다.
