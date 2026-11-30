@@ -14,8 +14,10 @@ import { expect, test } from "@playwright/test";
 import { signedDirectToken } from "./direct.ts";
 import { Compose, repositoryName, run, succeed } from "./docker.ts";
 import {
+  ADMIN_DIRECT_ORIGIN,
   ADMIN_ORIGIN,
   CALC_AGENT,
+  FIXTURE_AGENT,
   deployment,
   LLM_ENV,
   ORIGIN,
@@ -41,7 +43,7 @@ const SERVICES = [
 const RESTART_TIMEOUT_MS = (UP_WAIT_SECONDS + 180) * 1000;
 const COVER_TITLE = "질문하기 전에 읽어 주세요";
 const ACKNOWLEDGE = "확인하고 질문하기";
-const PUBLISHED = [80, 443, 3000];
+const PUBLISHED = [80, 443, 3000, 8443];
 // 재생성한 뒤 프록시가 새 주소를 따라 다시 200 을 내기까지 기다리는 상한(명세 사용자 이야기 20).
 const RECOVER_MS = 15_000;
 
@@ -166,6 +168,8 @@ test("프록시는 관리 면과 허용 목록 밖의 경로를 404 로 막고, 
 
   const blocked = [
     "/api/plugins",
+    "/api/auth/login",
+    "/login",
     "/health",
     "/runs",
     "/plugins",
@@ -180,15 +184,74 @@ test("프록시는 관리 면과 허용 목록 밖의 경로를 404 로 막고, 
   expect(statuses).toEqual(blocked.map((path) => [path, 404]));
 });
 
-test("관리 화면은 서버의 루프백 3000 에서만 열리고 프록시를 거치지 않는다", async ({ request }) => {
-  const admin = await request.get(ADMIN_ORIGIN);
+test("관리 화면은 서버의 루프백 3000 에서도 프록시를 거치지 않고 열린다", async ({ request }) => {
+  const admin = await request.get(ADMIN_DIRECT_ORIGIN);
   expect(admin.status()).toBe(200);
   // 프록시의 공개 출처에서 관리 화면의 경로(/api 중계)는 404 다. 위 사례가 경로별로 이미 본다.
   const relayed = await request.get(`${ORIGIN}/api/plugins`);
   expect(relayed.status()).toBe(404);
 });
 
-test("발행된 호스트 포트는 80, 443, 3000 셋뿐이고 3000 은 루프백에만 묶인다", async () => {
+test("관리 화면용 포트 8443 에서 로그인 화면이 서고, 로그인한 계정이 플러그인 목록을 읽고 모델 없는 에이전트의 스트림을 받는다", async ({
+  page,
+  request,
+}) => {
+  const { accountName, accountPassword } = deployment();
+
+  // 로그인 없이 연 8443 은 로그인 화면으로 간다. 로그인하면 플러그인 목록이 선다.
+  await page.goto(`${ADMIN_ORIGIN}/`);
+  await page.getByLabel("계정 이름", { exact: true }).fill(accountName);
+  await page.getByLabel("비밀번호", { exact: true }).fill(accountPassword);
+  await page.getByRole("button", { name: "로그인", exact: true }).click();
+  await expect(page.getByLabel("계정 이름", { exact: true })).toHaveCount(0);
+  await expect(page.getByText(FIXTURE_AGENT).first()).toBeVisible();
+
+  // 같은 로그인으로 중계를 지나 플러그인 목록과 운영자 채널의 스트림을 읽는다. https 주소의 요청 컨텍스트는 로그인 쿠키를
+  // 저장하므로, 쿠키 없는 요청은 로그인하기 전에 보낸다.
+  expect((await request.get(`${ADMIN_ORIGIN}/api/plugins`)).status()).toBe(401);
+  const headers = {
+    Cookie: await loginCookie(request, ADMIN_ORIGIN, accountName, accountPassword),
+  };
+  const plugins = await request.get(`${ADMIN_ORIGIN}/api/plugins`, { headers });
+  expect(plugins.status()).toBe(200);
+  expect(await plugins.text()).toContain(FIXTURE_AGENT);
+
+  // 이벤트 스트림이 프록시(9443), 관리 화면의 중계, 실제 serve 를 함께 지난다. 이어 붙은 줄이 아니라 끝 이벤트까지 받아야 한다.
+  const requestText = "standalone-admin-e2e";
+  const run = await request.post(`${ADMIN_ORIGIN}/api/runs`, {
+    headers,
+    data: { agent: FIXTURE_AGENT, request: requestText },
+  });
+  expect(run.status()).toBe(200);
+  const stream = await run.text();
+  // 실행을 시작한 이벤트에 요청과 로그인한 계정이 남고, 끝 이벤트의 출력이 요청의 글자 수를 담는다.
+  expect(stream).toContain(`"request":"${requestText}"`);
+  expect(stream).toContain(`"requesting_account":"${accountName}"`);
+  expect(stream).toContain('"type":"run_finished"');
+  expect(stream).toContain(`"output":"chars:${String(requestText.length)}"`);
+});
+
+test("로그인 기록의 접속 주소는 프록시가 본 주소 하나이고 지어 보낸 X-Forwarded-For 가 앞서지 않는다", async ({
+  request,
+}) => {
+  const { accountName, accountPassword } = deployment();
+  const forged = "203.0.113.77";
+  const response = await request.post(`${ADMIN_ORIGIN}/api/auth/login`, {
+    headers: { "X-Forwarded-For": forged, "X-Real-IP": forged },
+    data: { name: accountName, password: accountPassword },
+  });
+  expect(response.status()).toBe(204);
+  // 로그인 기록(`operator_login_records`)의 가장 나중 로그인 성공 줄에는 접속 주소가 하나 있고, 지어 보낸 주소가 아니다.
+  const recorded = (
+    await psql(
+      "SELECT address FROM operator_login_records WHERE kind = 'login_succeeded' ORDER BY seq DESC LIMIT 1",
+    )
+  ).trim();
+  expect(recorded).toMatch(/^[0-9a-f.:]+$/iu);
+  expect(recorded).not.toBe(forged);
+});
+
+test("발행된 호스트 포트는 80, 443, 3000, 8443 넷뿐이고 3000 은 루프백에만 묶인다", async () => {
   const outcome = await compose().call(["ps", "--all", "--format", "json"], 60_000);
   expect(outcome.code).toBe(0);
   const publishers = new Map<number, Set<string>>();
@@ -202,9 +265,10 @@ test("발행된 호스트 포트는 80, 443, 3000 셋뿐이고 3000 은 루프�
     }
   }
   expect([...publishers.keys()].toSorted((a, b) => a - b)).toEqual(PUBLISHED);
-  // 3000 은 루프백에만 묶이고, 공개 면인 80 과 443 은 모든 IPv4 주소(0.0.0.0)에 묶이며 루프백에 갇히지 않는다.
+  // 3000 은 루프백에만 묶이고, 공개 면인 80 과 443 과 관리 화면용 8443(기본 주소)은 모든 IPv4 주소(0.0.0.0)에 묶이며
+  // 루프백에 갇히지 않는다.
   expect([...(publishers.get(3000) ?? [])]).toEqual(["127.0.0.1"]);
-  for (const port of [80, 443]) {
+  for (const port of [80, 443, 8443]) {
     const addresses = publishers.get(port) ?? new Set<string>();
     expect(addresses.has("0.0.0.0"), `${String(port)} 의 묶은 주소`).toBe(true);
     expect(addresses.has("127.0.0.1"), `${String(port)} 가 루프백에 갇히지 않는다`).toBe(false);
@@ -465,13 +529,14 @@ test("관리 화면의 중계가 로그인 쿠키로 플러그인을 켜고 쿠�
   const { accountName, accountPassword } = deployment();
   const url = `${ADMIN_ORIGIN}/api/plugins/skill/cite-sources/enabled`;
 
+  // https 주소의 요청 컨텍스트는 로그인 쿠키를 저장하므로, 쿠키 없는 요청은 로그인하기 전에 보낸다.
+  const without = await request.put(url, { data: { enabled: false } });
+  expect(without.status()).toBe(401);
+
   // 준비가 서버 명령으로 만든 계정으로 같은 중계에서 로그인하고, 받은 쿠키를 Cookie 머리로 직접 싣는다.
   const headers = {
     Cookie: await loginCookie(request, ADMIN_ORIGIN, accountName, accountPassword),
   };
-
-  const without = await request.put(url, { data: { enabled: false } });
-  expect(without.status()).toBe(401);
   // 이미 켜진 플러그인을 켜는 요청은 쓰기 없이 204 라 볼륨 쓰기를 지나지 않는다. 끈 뒤 다시 켜서 두 번 모두 쓰기를 거치게 한다.
   const disabled = await request.put(url, { headers, data: { enabled: false } });
   expect(disabled.status()).toBe(204);

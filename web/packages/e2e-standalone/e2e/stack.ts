@@ -14,7 +14,8 @@
  *   내용을 소유자째 복사)을 깨지 않는다. 그 파일은 이 패키지가 가진다.
  * - 거두기: 프로젝트 이름이 실행마다 새로 지어져(`agent-os-e2e-<무작위>`) `down --volumes` 가 그 실행의 것만 지운다. 이미지는
  *   지우지 않는다(다음 실행의 캐시다).
- * - 발행 포트는 배포 파일 묶음의 것 그대로(443, 80, 127.0.0.1:3000)라 같은 포트를 쓰는 다른 실행이 있으면 시작에서 던진다.
+ * - 발행 포트는 배포 파일 묶음의 것 그대로(443, 80, 관리 화면용 8443, 127.0.0.1:3000)라 같은 포트를 쓰는 다른 실행이 있으면
+ *   시작에서 던진다.
  */
 
 import { randomBytes } from "node:crypto";
@@ -59,7 +60,7 @@ const LOGS = join(PACKAGE, "test-results");
 const OVERLAY = join(PACKAGE, "compose.fixtures.yaml");
 const NO_IPV6_OVERLAY = join(PACKAGE, "compose.no-ipv6.yaml");
 const SOURCE_LABEL = "agent-os-e2e";
-const PUBLISHED_PORTS = [443, 80, 3000];
+const PUBLISHED_PORTS = [443, 80, 8443, 3000];
 // 준비가 만드는 시스템 관리자 계정의 이름(소문자 3~32자).
 const ACCOUNT_NAME = "e2e-operator";
 
@@ -98,7 +99,7 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
     let downFailure: string | undefined;
     try {
       if (compose !== undefined) {
-        // 로그를 못 남겨도 배치는 내려야 한다. 남은 컨테이너가 443·80·3000 을 쥐면 다음 실행이 포트 확인에서 막힌다.
+        // 로그를 못 남겨도 배치는 내려야 한다. 남은 컨테이너가 443·80·8443·3000 을 쥐면 다음 실행이 포트 확인에서 막힌다.
         try {
           const logs = await compose.call(["logs", "--no-color", "--timestamps"], MINUTE_MS);
           mkdirSync(LOGS, { recursive: true });
@@ -216,7 +217,7 @@ async function requireFreePorts(): Promise<void> {
   }
   if (busy.length > 0) {
     throw new Error(
-      `호스트의 포트 ${busy.join(", ")} 를 다른 프로세스가 듣고 있다. 단독 배포는 443, 80, 127.0.0.1:3000 에 발행한다. 비운 뒤 다시 친다`,
+      `호스트의 포트 ${busy.join(", ")} 를 다른 프로세스가 듣고 있다. 단독 배포는 443, 80, 8443, 127.0.0.1:3000 에 발행한다. 비운 뒤 다시 친다`,
     );
   }
 }
