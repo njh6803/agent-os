@@ -116,6 +116,17 @@ Runpod의 `agent-os-llm-local-shared` 파드는 이 세션이 만들지 않았�
 - 걸린 시간 282.1초, 단가표(2026-11-13)의 시간당 $1.18. 곱하면 어림 $0.09이고 실제 청구액은 보지 않았다. Terraform 출력에서 가린 것이 있었다. 도구는 "시험이 끝났다"로 끝났고 파드가 지워졌는지는 Runpod 쪽에서 따로 확인하지 않았다.
 - 회차 파일은 `C:\Users\User\.agent-os\llm-local\feature%2F13-remove-shared-tokens\records\round-0001-20261128T055431Z.json`이었고, 시험이 끝난 뒤 `llm_local.py sweep`이 "치웠다: feature%2F13-remove-shared-tokens"로 상태 폴더를 치웠다.
 
+### 셋째 합치기(PR #651)
+
+푸시하려는데 훅이 또 origin/dev가 앞섰다고 알렸다. 그 사이 PR #651(widget-admin-server 04, 단독 compose에 위젯 관리 서버와 PostgreSQL을 더한다)이 dev에 병합돼 있었다. `git merge origin/dev`가 파일 넷에서 글자 충돌을 냈고 이 세션이 이렇게 풀었다. 이 브랜치의 뜻(공유 토큰 없음, 로그인 쿠키만)을 지키고 dev가 더한 위젯 관리 서버와 두 번째 데이터베이스 내용은 그대로 받았다.
+
+- `deploy/standalone/compose.yaml`: `serve`의 `env_file` 설명 주석에서 "토큰, "만 빼고 dev의 "두 데이터베이스의 비밀번호"를 두었다.
+- `deploy/standalone/README.md`: `.env` 칸 목록에서 토큰 두 줄과 "토큰처럼"을 빼고 `WIDGET_ADMIN_DATABASE_PASSWORD` 줄은 받았다. 비밀번호 만드는 명령 안내는 "두 번 쳐서 서로 다른 값을 받습니다"로 고쳤다(토큰이 빠져 넷에서 둘이 됐다). 출력을 남에게 보내지 말 명령 둘의 설명에서는 "관리 토큰, 채널 토큰, "을 빼고 `WIDGET_ADMIN_DATABASE_URL`이 든 환경 설명은 받았다.
+- `web/packages/e2e-standalone/e2e/stack.ts`: dev가 더한 `widgetDatabasePassword`를 두고 `publish(ADMIN_TOKEN_ENV, adminToken)`은 이 브랜치가 걷은 채로 뒀다.
+- `web/packages/e2e-standalone/e2e/deployment.e2e.ts`: 이 브랜치의 `loginCookie` 가져오기와 dev의 `WIDGET_VERSIONS` 가져오기, dev의 서비스 목록 여덟을 모두 받았다.
+
+합친 뒤 옛 이름(`ADMIN_TOKEN`·`CHANNEL_TOKEN`·`adminToken`·`channelToken`)을 `deploy`, `web`, `tests`, `tools`, `src`에서 다시 찾아 허용한 예외(서버의 안내 줄, 그 시험, 옛 세션 저장소 키를 지우는 시험) 밖에는 없음을 읽었다. 이번에 dev가 들여온 변경에는 `src/`와 로컬 모델 시험 범위 경로가 없다(`git diff --name-only a5482b9fd...origin/dev -- src tools/llm_local.py pyproject.toml uv.lock` 출력이 비었다). 그래서 앞의 통과 기록을 그대로 쓰고 모델 시험은 다시 돌리지 않았다.
+
 ## 회고
 
 승인 둘(이 세션에서 반영하지 않고 대기열에 둔다), 기각 넷.
@@ -131,7 +142,7 @@ Runpod의 `agent-os-llm-local-shared` 파드는 이 세션이 만들지 않았�
 
 - 티켓 14(`.scratch/admin-login/issues/14-admin-port-8443-and-deploy-guide.md`)만 남았다. `Blocked by: 13`이던 것이 이 PR의 병합으로 풀린다. 14가 기능 계획에 `**끝:**`을 적고 `docs/release-notes/features/admin-login.md`를 싣는 마지막 병합이 된다.
 - 이 PR이 뒤로 넘긴 일: ADR 0011(`admin-api-is-fail-closed`)과 ADR 0015(`http-channel-has-its-own-token`)에 공유 토큰이 걷혔다는 이력 항목을 더하는 일은 `CLAUDE.md` 작업 규약 5대로 초안을 보여 주고 사용자 승인을 받아야 한다. claude-review가 Minor로 짚었고 이 PR은 하지 않았다.
-- 티켓 14가 `README.md`·`deploy/standalone/README.md`의 로그인 안내(지금은 SSH 포트 포워딩으로 연 `http://127.0.0.1:3000/`)를 8443으로 바꾼다. 열린 PR #651(티켓 04, 단독 배포 compose)과 #661이 같은 파일을 고쳐 나중에 병합하는 쪽이 충돌을 푼다.
+- 티켓 14가 `README.md`·`deploy/standalone/README.md`의 로그인 안내(지금은 SSH 포트 포워딩으로 연 `http://127.0.0.1:3000/`)를 8443으로 바꾼다. 같은 파일을 고친 PR #651(티켓 04, 단독 배포 compose)과 #661은 이미 병합돼 이 PR이 충돌을 풀었다.
 - 로그인 응답의 `Set-Cookie`를 `Cookie` 머리로 모으는 코드가 `web/apps/admin/e2e/channel.ts`, `web/packages/e2e-standalone/e2e/login.ts`, `tests/operator_login.py`에 셋 있다. 넷째 사본이 생기면 모을 자리를 정한다.
 - `e2e-stack`과 위젯·위젯 테스트 페이지의 `e2e/stack.ts`는 운영자 경로를 부르지 않아 토큰만 걷고 계정은 만들지 않았다(티켓 문구보다 좁은 해석). 그 e2e가 운영자 경로를 부르게 되면 계정을 만드는 준비를 더한다.
 - 같은 묶음의 `operator-accounts.md`(업그레이드 조각) 2번 줄 "이 판의 서버는 이전과 똑같이 동작합니다"는 로그인 티켓들 때문에 이미 어긋나 있다. 이 티켓의 범위 밖이다.
