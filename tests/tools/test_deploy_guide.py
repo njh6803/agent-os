@@ -809,6 +809,9 @@ ADMIN_LISTENER_LINES: dict[str, str] = {
 }
 
 
+ADMIN_FORWARDED = "proxy_set_header X-Forwarded-For $remote_addr;"
+
+
 def 프록시의_서버_덩이(site: str) -> list[str]:
     """프록시 설정의 `server { … }` 덩이들의 본문. 닫는 괄호는 줄 머리에 있다."""
     return re.findall(r"^server \{\n(.*?)^\}", site, flags=re.MULTILINE | re.DOTALL)
@@ -828,7 +831,7 @@ def 프록시의_관리_화면용_리스너_문제(site: str) -> list[str]:
     if len(admin) != 1:
         return [f"컨테이너 안의 9443 을 듣는 덩이가 {len(admin)}개다. 하나여야 한다"]
     block = admin[0]
-    lines = {line.split("#", 1)[0].strip() for line in block.splitlines()}
+    lines = [line.split("#", 1)[0].strip() for line in block.splitlines()]
     problems = [
         f"`{line}` 이 없다: {why}"
         for line, why in ADMIN_LISTENER_LINES.items()
@@ -884,12 +887,14 @@ def test_9443을_듣는_줄이_빠진_프록시는_관리_화면용_덩이가_�
     assert problems == ["컨테이너 안의 9443 을 듣는 덩이가 0개다. 하나여야 한다"]
 
 
-def test_X_Forwarded_For를_두_번_적은_관리_화면용_리스너를_잡는다() -> None:
+@pytest.mark.parametrize(
+    "second", ["proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;", ADMIN_FORWARDED]
+)
+def test_X_Forwarded_For를_두_번_적은_관리_화면용_리스너를_잡는다(second: str) -> None:
     site = (STANDALONE / "proxy" / "site.conf").read_text(encoding="utf-8")
     twice = site.replace(
         "    location / {\n        proxy_pass http://up_admin;",
-        "    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;\n\n"
-        "    location / {\n        proxy_pass http://up_admin;",
+        f"    {second}\n\n    location / {{\n        proxy_pass http://up_admin;",
         1,
     )
     if twice == site:
