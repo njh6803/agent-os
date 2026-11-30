@@ -102,6 +102,20 @@ Runpod의 `agent-os-llm-local-shared` 파드는 이 세션이 만들지 않았�
 - 걸린 시간 409.0초, 단가표(2026-11-13)의 시간당 $0.59. 곱하면 어림 $0.07이고 실제 청구액은 보지 않았다. Terraform 출력에서 가린 것이 있었다(`terraform_output_masked: true`).
 - 회차 파일은 `C:\Users\User\.agent-os\llm-local\feature%2F13-remove-shared-tokens\records\round-0001-20261128T052013Z.json`이었고, 시험이 끝난 뒤 `uv run --env-file ../../../.env python tools/llm_local.py sweep`이 "치웠다: feature%2F13-remove-shared-tokens"로 상태 폴더를 치웠다. 병합 전에 쳤다.
 
+### 둘째 합치기와 다시 돌린 시험
+
+일지 커밋을 푸시하려는데 훅이 origin/dev가 한 커밋 앞섰다고 알렸다(`hook_push_behind_main`). 그 사이 PR #661(widget-runtime-values 02)이 dev에 병합돼 있었다. `git merge origin/dev`는 글자 충돌 없이 합쳐졌고(병합 커밋 `a5482b9fd`) pre-commit이 돌지 않아, 이 세션이 `uv run ruff check . && uv run ruff format --check .`와 `uv run python tools/run_checks.py`를 직접 쳤다(둘 다 통과, pytest 625.7초와 web-verify 591.5초). 합쳐 들어온 코드에 옛 토큰 이름이 되살아났는지는 `git grep`으로 옛 이름을 찾아 손으로 읽었고 허용한 예외 밖에는 없었다.
+
+#661이 `src/agent_os/main.py`의 주석 두 줄만 고쳤지만(`git diff HEAD^1 HEAD -- src/agent_os/main.py`로 봤다) 그 파일은 로컬 모델 시험의 범위 경로라, 병합 조건을 경로로 정하는 규칙대로 직전 통과 기록이 효력을 잃었다고 보고 다시 돌렸다. 같은 날 앞선 PR(widget-runtime-values 02)의 세션이 주석만 고친 `main.py`를 시험 범위로 읽지 못해 건너뛰려던 일은 대기열 `llm-local-scope-misread-for-comment-only-change`가 센다. 사용자에게 예상 비용을 다시 보이고 답을 받았다.
+
+> 사용자: 다시 돌린다 (Recommended) — `--yes`를 붙여 로컬 모델 시험을 한 번 더 돌립니다. 병합 조건이고 비용은 위 어림 안입니다. 끝나면 `sweep`으로 남은 서버를 치웁니다.
+
+- 시험한 커밋: `a5482b9fd864ea75e9a5be608ff5fcfa83741177`(둘째 합치기 커밋. 이 뒤 커밋은 일지만 바꾼다).
+- 모델 둘과 서빙 엔진은 앞과 같다(`GotoAI-Inc/gemma-4-26B-A4B-it-W4A16`, `openai/gpt-oss-20b`, vLLM 0.33.0). 이번에는 파드 둘 배치(`pods`)가 A40으로 떴다. 서버 옵션은 `--enable-auto-tool-choice`, 각각 `--tool-call-parser gemma4`와 `openai`이고 gemma는 `--max-model-len 32768`과 `--revision fdb4e380603cf157783227bd790bfbe921b64610`을 더한다.
+- 결과: 4개 통과(시험 종료 코드 0, 도구 종료 코드 0), 73.35초. `LLM 토큰 합계 6,345(입력 6,191, 출력 154). 트레이스 2개, 모델 호출 4건`이고 트레이스를 남기지 않은 LLM 테스트 2개는 세지 못했다.
+- 걸린 시간 282.1초, 단가표(2026-11-13)의 시간당 $1.18. 곱하면 어림 $0.09이고 실제 청구액은 보지 않았다. Terraform 출력에서 가린 것이 있었다. 도구는 "시험이 끝났다"로 끝났고 파드가 지워졌는지는 Runpod 쪽에서 따로 확인하지 않았다.
+- 회차 파일은 `C:\Users\User\.agent-os\llm-local\feature%2F13-remove-shared-tokens\records\round-0001-20261128T055431Z.json`이었고, 시험이 끝난 뒤 `llm_local.py sweep`이 "치웠다: feature%2F13-remove-shared-tokens"로 상태 폴더를 치웠다.
+
 ## 회고
 
 승인 둘(이 세션에서 반영하지 않고 대기열에 둔다), 기각 넷.
