@@ -15,7 +15,7 @@
 - **이미지.** `deploy/images/widget.Dockerfile`을 여러 단계로 다시 썼다. 순서는 `base`, `manifests`, `deps-full`(빌드용 전체 의존성), `deps-prod`(`pnpm install --frozen-lockfile --prod --filter "@agent-os/widget..."`), `build`(사이트 파일 없이 시작 래퍼의 `build`), `image`다. 뜰 때의 빌드, 워크스페이스 전체 의존성, `chown`, `next typegen`, tini의 `-g`를 덜어 냈다. 앱 폴더 안의 두 자리(`.next/routes-manifest.json`, `public/runtime.json`)는 `/run/agent-os-widget/` 안을 가리키는 심볼릭 링크이고, 그 폴더는 이미지에서도 `agentos`(10001) 소유 0700이다. `widget.Dockerfile.dockerignore`에 `apps/widget/public/runtime.json`을 더했다. 시작 명령은 `AGENT_OS_SITE_FILE`을 넘기고 `node tools/start.ts start`만 부른다.
 - **compose.** `deploy/standalone/compose.yaml`의 `widget`에 `read_only: true`와 `tmpfs: ["/run/agent-os-widget:uid=10001,gid=10001,mode=0700"]`를 줬고 `start_period: 300s`를 지워 공통 값(30초)을 쓴다. 메모리 제한은 두지 않는다. 주석을 "이미지를 지을 때 빌드해 두고 뜰 때는 사이트 파일을 읽어 파일 둘만 쓴다"로 고쳤다.
 - **값 파일 쓰기(01이 보류한 Minor 둘).** `web/apps/widget/tools/runtime.ts`에 `realTarget`(링크를 따라가 실제 자리를 찾는다. 따라가는 횟수 상한 8)과 `writeWhole`(같은 폴더의 임시 파일에 쓴 뒤 이름을 바꾼다)을 더했다. 링크는 그대로 남고, 읽는 쪽은 잘린 내용을 받지 않는다. 폴더당 서비스 하나가 전제라는 것은 머리 주석에 적었다. `runtime.test.ts`에 임시 파일이 남지 않는 사례와 링크 사례 넷(링크를 따라가 쓰기, 끊긴 링크, 링크가 링크를 가리키는 상대 경로, 돌고 도는 링크의 오류)을 더했다(17개 통과).
-- **배포 안내.** `deploy/standalone/README.md`의 "서버의 메모리", "4. 띄우기와 확인", "사이트 파일이나 위젯 테스트 페이지 설정을 고쳤을 때"(502 문장의 시간과 "이미 열어 둔 화면은 새로 고쳐야 새 값을 받는다" 포함), 문제 해결 "위젯과 관리 화면"(응답 머리 목록의 모양이 기대와 다르면 앞 판으로 되돌리고 알린다)을 고쳤다. `tests/tools/test_deploy_guide.py`는 낱말 "1.6GiB"를 "90MiB"로 바꿨고, 변이 표 `.scratch/release-image/probes/deploy_guide_mutations.toml`도 맞췄다(`--check` 종료 0).
+- **배포 안내.** `deploy/standalone/README.md`의 "서버의 메모리", "4. 띄우기와 확인", "사이트 파일이나 위젯 테스트 페이지 설정을 고쳤을 때"(502 문장의 시간과 "이미 열어 둔 화면은 새로 고쳐야 새 값을 받는다" 포함), 문제 해결 "위젯과 관리 화면"(응답 머리 목록의 모양이 기대와 다르면 앞 판으로 되돌리고 알린다)을 고쳤다. `tests/tools/test_deploy_guide.py`는 낱말 "1.6GiB"를 "75MiB"로 바꿨고, 변이 표 `.scratch/release-image/probes/deploy_guide_mutations.toml`도 맞췄다(`--check` 종료 0).
 - **단독 배포 e2e.** `deployment.e2e.ts`에 사례 넷을 더했다. (1) 위젯 컨테이너가 읽기 전용 루트로 빌드 없이 뜬다(healthy, `ReadonlyRootfs`, tmpfs 옵션, 시작 유예 30초, 메모리 폴더만 쓰기 가능, 받은 값을 알리는 한 줄이 있고 빌드 머리말이 없다). (2) 허용 출처의 페이지만 위젯 페이지를 품고 다른 출처의 페이지는 품지 못한다. (3) 사이트 파일의 상한을 고치고 배포 안내의 명령(`docker compose restart serve widget portal`)으로 다시 띄우면 값 파일과 입력창이 새 상한을 따르고 끝에 되돌린다. 재시작 시간은 표본 추출기(`sampling`)가 프록시를 거쳐 위젯을 부르며 재고, 사례가 끝날 때(`finally`) 추출기를 멈춘다. (4) 지은 이미지에서 시작 래퍼 없이 Next만 부르면 이름을 준 컨테이너가 종료 1로 끝나고 출력에 `ENOENT`와 `.next/routes-manifest.json`이 든다(`finally`에서 컨테이너를 지운다). 사례 (1)은 이미지의 `node_modules/.pnpm`에 playwright·vitest·vite·typescript 폴더가 없다는 것도 본다. `env.ts`의 `UP_WAIT_SECONDS`는 줄이지 않고 420으로 두었다(첫 판에서 180으로 줄였다가, 줄일 근거인 찬 러너의 시간을 재지 못했다는 셀프 리뷰 명세 축의 지적으로 되돌렸다).
 - **옛 말.** "뜰 때 빌드", "다시 빌드", "사이트 파일로 빌드"를 저장소 전체에서 찾아 살아 있는 문서와 주석을 고쳤다(`widget.Dockerfile`, `compose.yaml`, `README.md`, `deploy/standalone/site/sites.toml` 2행, `deployment.e2e.ts`, `env.ts`). 남은 것은 기록(일지, 끝난 기능의 명세와 티켓)과 "빌드하지 않는다"는 새 문장이다. `ci.yml`의 `e2e-standalone` 잡 주석에는 옛 말이 없었다.
 - **release-image 프로브 둘.** `widget_build/phases.mjs`는 `element.buildElement()`로, `widget_runtime/element_build.mjs`는 `buildElement(outDir)`로 호출을 맞췄다. 번들이 더는 사이트 파일을 읽지 않아 이 프로브가 재던 값(사이트 파일에 따라 달라지던 것)이 옛 기록과 같지 않다는 주석을 달았다. 프로브를 다시 돌려 새 수치를 얻지는 않았다(호출만 고쳤다).
@@ -61,8 +61,9 @@
 ## 다음
 
 - **첫 판 내기 세션이 위젯 이미지를 짓는 시간을 적는다.** 이 기능이 든 첫 판을 내는 세션은 판 내기와 CI의 `e2e-standalone` 잡이 위젯 이미지를 짓는 데 걸린 시간을 그 일지에 적는다(명세 Further Notes "첫 판 내기에서 볼 것"). 이 세션의 34초는 캐시가 따뜻한 로컬 값이라 찬 러너의 값이 아니다. 그 잡의 `timeout-minutes: 20`이 찬 러너에서 모자라지 않는지와 `env.ts`의 `UP_WAIT_SECONDS`(420초)를 줄여도 되는지도 같은 자리에서 본다.
+- **후속 후보(보류, PR 직전 리뷰에서): 위젯의 하드닝.** `tmpfs`에 `size=1m`을 주는 것(고치면 e2e의 `HostConfig.Tmpfs` 기대와 프로브 README의 옵션 문구도 함께 고친다)과 `cap_drop: [ALL]`·`no-new-privileges`를 위젯에 거는 것이다. `prebuilt_start` 프로브는 두 옵션을 건 채로 잰 값이다.
 - **후속 후보(보류, 02에서 넘어옴): `start.ts`.** `launch`의 `manifest === "fill"` 판정과 `LaunchSteps`의 다섯 단계 만들기, `next.config.ts`의 `ancestorsOf`와 `manifest.ts`의 `fillAncestors` 중복이다. 이 티켓은 `start.ts`를 만지지 않아 그대로 남는다.
-- **deploy-package 행.** 계획 9행이 이 기능의 값을 이미 적어 두었고 이번 값(뜬 직후 74~76MiB, 새 값까지 1.5초)과 어긋나지 않아 고치지 않았다. 5행의 "위젯은 뜰 때마다 빌드하며 1.6GiB 가까운 메모리를 쓰므로"는 그 행의 설계 인터뷰가 9행을 보고 고친다.
+- **deploy-package 행.** 계획 9행이 이 기능의 값을 이미 적어 두었고 이번 값(뜬 직후 74~76MiB)과 어긋나지 않아(그 행은 명세 프로브의 시작 0.60~1.96초와 최고치 77.7~96.2MiB를 근거로 적었다) 고치지 않았다. 5행의 "위젯은 뜰 때마다 빌드하며 1.6GiB 가까운 메모리를 쓰므로"는 그 행의 설계 인터뷰가 9행을 보고 고친다.
 
 ## 셀프 리뷰(`/code-review`, 고정점 `origin/dev`)
 
@@ -71,6 +72,13 @@
 - **고친 것.** (1) 값 파일 쓰기의 링크 따라가기 상한이 경계에서 하나 모자랐다. 상한 번째 링크의 끝이 보통 파일이어도 오류로 끝났다. 반복을 `hops <= MAX_LINK_HOPS`로 고치고 `MAX_LINK_HOPS`를 내보내 경계 사례 둘(상한 길이의 사슬은 찾고, 하나 더 긴 사슬은 오류)을 더했다. (2) 배포 안내의 재시작 문장이 안내의 명령과 달랐다. 사례를 안내의 명령(`restart serve widget portal`)으로 바꾸고 표본 추출기를 `finally`에서 멈추게 했으며 문장을 세 번의 범위로 적었다. (3) 운영 이미지에 든 playwright 약 20MB를 `deps-prod`에서 지우고 e2e가 없는 것을 본다. (4) 래퍼를 건너뛴 Next 사례가 종료 코드와 `ENOENT`와 경로를 단언하고 이름 준 컨테이너를 `finally`에서 지운다. (5) 메모리 문장을 손으로 잰 75MiB로 맞췄다. (6) Dockerfile 머리 주석의 "e2e가 본다"는 말을 사례가 실제로 보는 것(ENOENT 종료 1)에 맞췄다. (7) `UP_WAIT_SECONDS` 180 줄이기를 되돌렸다.
 - **남긴 것.** `serveImage()` 도우미가 한 줄을 넘기는 Middle Man이라는 표준 축 Minor는 그대로 둔다(호출 지점 다섯이 이름으로 읽히고 이 티켓의 범위 밖이다). `realTarget` 상한 8은 고른 값이다.
 - **다시 돌린 명령.** 위 "확인한 것"에 적었다. 커밋 직전의 손으로 치는 다섯(pytest, pyright, ruff, lint-imports, web)은 커밋의 pre-commit 결과로 갈음한다. 결과는 커밋 뒤 PR 본문에 적는다.
+
+## PR 직전 리뷰(`coderabbit-review` 서브에이전트)
+
+CodeRabbit CLI는 0건이었고(`Plan: Free`, 끝까지 돌았다), 서브에이전트가 코드와 기록을 직접 대조해 Critical·Major 없이 Minor 4와 Nit 3을 냈다. 합치기 커밋의 글자 충돌 해결 셋은 양쪽 부모와 대 보고 이상 없다고 했다.
+
+- **고친 것.** (1) 릴리스 노트의 "2~7초"를 배포 안내의 범위와 같은 "1.6~6.4초"로 맞췄다. (2) 릴리스 노트의 "메모리 1.6GiB를 따로 볼 필요가 없고"를 "뜰 때 빌드하느라 위젯이 쓰던 메모리 1.6GiB는 더 들지 않고(뜬 직후 75MiB 안팎이고 오래 띄운 뒤의 메모리는 재지 않았다)"로 고쳤다. (3) `runtime.ts`의 임시 파일을 지우는 `catch` 길을 지키는 시험을 더했다(값 파일의 자리가 폴더이면 이름 바꾸기가 실패한다). `rmSync` 줄을 빼 손으로 돌리니 그 시험 하나만 빨개졌고(`runtime.json.<pid>.tmp`가 남았다) 되돌린 뒤 20개가 통과했다.
+- **남긴 것.** (a) 위젯의 `tmpfs`에 크기(`size=1m`)를 주는 것은 티켓이 옵션 문자열(`uid=10001,gid=10001,mode=0700`)을 정했고 e2e와 프로브가 그 문자열을 본다. 위젯이 쓰는 파일은 몇 KB 둘이라 이번에는 넣지 않고 후속 후보로 둔다. (b) 위젯에 `cap_drop: [ALL]`과 `no-new-privileges`가 없다. 프록시와 PostgreSQL만 쓰고 앱 서비스는 쓰지 않는 기존 관례와 같다. 후속 후보다. (c) 개발 모드에서 프로세스가 강제로 죽으면 `public/runtime.json.<pid>.tmp`가 남을 수 있다. 내용은 비밀이 아닌 같은 값이고 이미지에서는 닿지 않아 `.gitignore`는 건드리지 않았다. (d) 빌드에서 `.next/cache`를 지우고 뜰 때는 루트가 읽기 전용이다. 지금은 Next의 `fetch` 캐시와 이미지 최적화를 쓰지 않는다. `widget-login-state`가 위젯 쪽에서 설정을 `fetch`로 받으면 그 티켓이 볼 일이다.
 
 ## 인계(셀프 리뷰 직전)
 
@@ -89,7 +97,7 @@
 밀 주장(PR 본문과 리뷰에 올릴, 이 세션이 새로 쓴 사실 문장. 근거의 종류는 위 "잰 것"의 첫 문단).
 - `deploy/standalone/README.md`: "재 본 PC에서 뜬 직후 위젯이 쓴 메모리는 75MiB 안팎이었습니다"(손으로 친 `docker stats` 73.6~75.5MiB). "위의 명령을 치고 프록시를 거쳐 새 값이 나가기까지 네 번 재어 1.6초에서 6.4초가 걸렸고, 그동안 프록시에서 위젯이 응답하지 않은 구간은 0초에서 5.5초였습니다"(e2e가 찍은 1569·6420·5392·1937ms와 0·5512·4519·1232ms).
 - `web/packages/e2e-standalone/e2e/env.ts`의 "이 PC에서 잰 것은 데이터베이스 볼륨이 남은 채 배치를 내렸다 올리는 사례 전체의 22초(2026-11-28)뿐이다"(e2e 출력 22.3초).
-- `docs/release-notes/features/widget-runtime-values.md`의 "몇 초 안에(재 본 PC에서 2~7초) 새 값을 따르고", "뜬 직후 75MiB 안팎".
+- `docs/release-notes/features/widget-runtime-values.md`의 "몇 초 안에(재 본 PC에서 1.6~6.4초) 새 값을 따르고", "뜬 직후 75MiB 안팎이고 오래 띄운 뒤의 메모리는 재지 않았다".
 - `deploy/images/widget.Dockerfile`의 `deps-prod` 주석("pnpm이 Next의 선택 피어 의존성 `@playwright/test`를 위젯의 개발 의존성에서 찾아 운영 설치에도 풀어 놓는다", "playwright와 그 코어(약 20MB)"). 이 세션이 이미지 안에서 `ls`와 `du`로 손으로 본 것이다. 이 풀이의 원인(위젯의 개발 의존성에서 찾는다는 것)은 pnpm의 동작을 읽은 어림이고 껐을 때의 대조는 하지 않았다.
 - `deploy/images/widget.Dockerfile`의 주석(링크 두 개와 폴더 소유·권한, 래퍼를 건너뛰면 Next가 ENOENT로 종료 코드 1이 된다는 것은 이 세션이 래퍼 없이 Next를 부르는 e2e 사례와 이미지를 손으로 지어 본 것으로 봤다).
 - `web/apps/widget/tools/runtime.ts`의 머리 주석("폴더당 서비스 하나가 전제"). `realTarget`의 따라가는 횟수 상한 8은 이 세션이 고른 값이고 근거 측정은 없다.

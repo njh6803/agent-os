@@ -201,6 +201,15 @@ describe("값 파일 쓰기", () => {
     expect(readdirSync(join(app, "public"))).toEqual([RUNTIME_FILE]);
   });
 
+  test("이름을 바꾸지 못하면 오류를 던지고 임시 파일을 남기지 않는다", () => {
+    // 값 파일의 자리가 폴더이면 임시 파일은 써지고 그 위로 이름을 바꾸는 단계에서 실패한다.
+    mkdirSync(join(app, "public", RUNTIME_FILE), { recursive: true });
+
+    expect(() => writeRuntimeValues({}, app, () => {})).toThrow();
+
+    expect(readdirSync(join(app, "public"))).toEqual([RUNTIME_FILE]);
+  });
+
   // 윈도에서 링크를 만들 권한이 없으면 건너뛴 것으로 보인다(초록으로 지나가지 않는다). 리눅스의 CI 가 본다.
   describe.skipIf(!canSymlink())("그 자리가 다른 폴더 안을 가리키는 링크일 때", () => {
     // 이미지가 읽기 전용 루트에서 쓸 자리를 `/run/agent-os-widget` 안으로 둔다(티켓 03). 쓰는 코드는 링크를 따라가 그 폴더의
