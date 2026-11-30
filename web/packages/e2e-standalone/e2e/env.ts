@@ -27,7 +27,9 @@ export const PROJECT_ENV = "AGENT_OS_STANDALONE_E2E_PROJECT";
 export const FILES_ENV = "AGENT_OS_STANDALONE_E2E_FILES";
 export const DIR_ENV = "AGENT_OS_STANDALONE_E2E_DIR";
 export const VERSION_OUT_ENV = "AGENT_OS_STANDALONE_E2E_VERSION";
-export const ADMIN_TOKEN_ENV = "AGENT_OS_STANDALONE_E2E_ADMIN_TOKEN";
+/** 준비가 서버 명령으로 만든 시스템 관리자 계정의 이름과 비밀번호. 시험이 관리 화면의 중계로 로그인한다. */
+export const ACCOUNT_NAME_ENV = "AGENT_OS_STANDALONE_E2E_ACCOUNT_NAME";
+export const ACCOUNT_PASSWORD_ENV = "AGENT_OS_STANDALONE_E2E_ACCOUNT_PASSWORD";
 export const FIXTURE_AGENT = "echo";
 /** 위젯 미리보기 페이지의 첫 사이트 이름. 픽스처 에이전트를 연다. */
 export const PREVIEW_SITE = "preview";
@@ -36,10 +38,20 @@ export const CALC_AGENT = "calc";
 
 /** 프록시가 443 으로 닿는 공개 출처. 인증서의 이름과 사이트 파일의 허용 출처, 위젯 미리보기 페이지의 공개 출처가 모두 이것이다. */
 export const ORIGIN = "https://localhost";
-/** 서버의 127.0.0.1 에만 발행하는 관리 화면. */
-export const ADMIN_ORIGIN = "http://127.0.0.1:3000";
+/**
+ * 프록시가 관리 화면용 포트(호스트의 8443, 컨테이너 안의 9443)로 여는 관리 화면. 운영자가 쓰는 길이다. 인증서의 이름이 아니라
+ * 주소(`127.0.0.1`)로 열지만 준비가 지은 인증서의 SAN 에 그 주소가 있다.
+ */
+export const ADMIN_ORIGIN = "https://127.0.0.1:8443";
+/** 서버의 127.0.0.1 에만 발행하는 관리 화면의 3000. 프록시를 거치지 않는다. */
+export const ADMIN_DIRECT_ORIGIN = "http://127.0.0.1:3000";
 
-/** `docker compose up --wait` 가 모든 컨테이너를 기다리는 상한(초). 위젯이 뜰 때 사이트 파일로 빌드하는 시간이 대부분이다. */
+/**
+ * `docker compose up --wait` 가 모든 컨테이너를 기다리는 상한(초). 위젯은 뜰 때 빌드하지 않으므로(widget-runtime-values 티켓
+ * 03) 이 값이 위젯의 빌드를 담을 까닭은 없어졌다. 그래도 줄이지 않고 그대로 둔다. 줄일 근거가 되는 시간, 곧 찬 러너에서
+ * 이미지를 받고 데이터베이스를 처음 채우며 올리는 시간을 재지 못했다. 이 PC에서 잰 것은 데이터베이스 볼륨이 남은 채 배치를
+ * 내렸다 올리는 사례 전체의 22초(2026-11-28)뿐이다. 첫 판을 내며 CI 의 이 시간을 재 본 뒤에 줄인다.
+ */
 export const UP_WAIT_SECONDS = 420;
 
 export function deployment(): {
@@ -47,7 +59,8 @@ export function deployment(): {
   readonly dir: string;
   readonly files: readonly string[];
   readonly version: string;
-  readonly adminToken: string;
+  readonly accountName: string;
+  readonly accountPassword: string;
 } {
   const files = process.env[FILES_ENV] ?? "";
   return {
@@ -55,6 +68,7 @@ export function deployment(): {
     dir: received(DIR_ENV),
     files: files === "" ? [] : files.split(delimiter),
     version: received(VERSION_OUT_ENV),
-    adminToken: received(ADMIN_TOKEN_ENV),
+    accountName: received(ACCOUNT_NAME_ENV),
+    accountPassword: received(ACCOUNT_PASSWORD_ENV),
   };
 }

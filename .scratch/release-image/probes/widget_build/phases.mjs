@@ -30,7 +30,9 @@ const fonts = await import(pathToFileURL(fromWidget.resolve("@agent-os/ui/fonts"
 const imported = performance.now();
 fonts.copyFonts(fontsTarget);
 const copied = performance.now();
-await element.buildElement(process.env);
+// widget-runtime-values 티켓 03: 지금의 `buildElement` 는 (outDir?) 만 받고 사이트 파일을 읽지 않는다. 옛 판은 환경을 받아 사이트 파일의
+// 상한을 번들에 담았으므로, 다시 돌려 얻는 `buildElementMs` 는 그 읽기를 뺀 값이라 옛 기록과 같지 않다.
+await element.buildElement();
 const built = performance.now();
 
 console.log(
