@@ -40,6 +40,10 @@
 
 변경은 아직 커밋하지 않았다. 컨텍스트가 인계 문턱을 넘어 `셀프 리뷰 직전` 경계에서 인계한다(이 세션이 `run_checks.py`를 백그라운드로 띄웠다가 TaskStop으로 멈췄다. 결과를 보지 못했으니 새 세션이 처음부터 다시 돈다). 남은 단계: `/code-review`와 반영, 전체 검사, 커밋, 푸시, PR, PR 직전 리뷰, 봇 회차와 병합, 회고(retro. 이 세션은 단계를 닫지 않았으므로 돌리지 않았다).
 
+## 커밋 뒤 상태 (이어받은 세션이 쓴다)
+
+위 "지금 상태"는 첫 세션이 인계할 때의 것이다. 이어받은 세션이 셀프 리뷰를 반영하고 `uv run python tools/run_checks.py`(통과 열한 줄)와 ruff 둘(통과)을 친 뒤 커밋 `0429374b0`을 만들었다(pre-commit이 전체를 다시 돌려 통과, `parallel-checks` 549초). 푸시와 PR은 아직 없다. 남은 단계: 푸시, PR, PR 직전 리뷰(`docs/constitution/operations.md` 리뷰 파이프라인 2, 위 "PR 직전 리뷰에 밀 새 사실 문장"을 브리프에 싣는다), 봇 회차와 병합, 회고. pre-commit의 인용 대조 경고 11건은 막지 않는 경고다. 티켓과 일지가 공식 문서의 영어 문장을 인용하는데 저장소의 다른 자리에 같은 글자가 없어서 나온다. 원문은 브라우저로 읽어 옮겼다(`document.body.innerText`에서 손으로 본 것). 인용 몇 건은 따옴표 안에 줄임표(`...`)나 백틱이 섞여 글자 그대로가 아니다.
+
 ## 셀프 리뷰 (이어받은 세션, Sonnet 5.5 / high)
 
 범위: base `1632fb2b4`, 변경 파일 2, 커밋 0, 미추적 3(티켓, 카나리아 명세, 일지). 두 축을 서브에이전트로 돌렸다(표준 축 sonnet·high, 명세 축 세션 모델).
@@ -85,6 +89,25 @@
 
 인계 줄: 제목을 `chore/open-session-denied-path (인계함)`으로 바꾸고 `run_checks.py` 대기를 멈추고 워크트리 잠금을 풀었다.
 open-session을 부른다 2026-11-30T05:45Z
+
+## 인계 지시문 (커밋 뒤, 두 번째 세션)
+
+```
+다음 작업: .scratch/harness/issues/open-session-denied-path.md. 셀프 리뷰 반영과 전체 검사를 마치고 커밋 0429374b0까지 했다. 푸시와 PR 열기부터 이어 병합까지 한다
+다음 단계: 구현
+어디서: 새 세션. git worktree list에서 그 브랜치가 체크아웃된 자리를 찾아 워크트리면 EnterWorktree(path)로 들어가고 주 체크아웃이면 거기서 잇는다
+시작 프롬프트: 대기열 open-session-send-denied-despite-allow-rule을 티켓 .scratch/harness/issues/open-session-denied-path.md로 쓰고 한다
+브랜치: chore/open-session-denied-path
+모델: Sonnet 5.5 / high. 2의 잇는 지시문
+읽을 것: docs/journal/2026-11-30-1443-open-session-denied-path.md
+이어받을 상태: 인계: 커밋 뒤. 일지 docs/journal/2026-11-30-1443-open-session-denied-path.md의 "커밋 뒤 상태"와 "셀프 리뷰". 일지의 "커밋 뒤 상태" 변경은 커밋하지 않았으니 PR에 싣는다. 사용자가 고를 몫(권한 모드, 사람이 대신 치기, 호출 모양 바꾸기)은 고치지 말고 넘긴다. PR 직전 리뷰의 브리프에 일지의 "PR 직전 리뷰에 밀 새 사실 문장"을 싣는다
+확인할 선행 조건: 없음
+이번 요청 범위: PR과 병합까지
+```
+
+인계 줄(두 번째): 제목을 `chore/open-session-denied-path (인계함)`으로 바꿨고 이 세션이 띄운 백그라운드 작업은 모두 끝나 멈출 것이 없었다. 잠금은 이미 풀려 있었다(`is not locked`).
+open-session을 부른다 2026-11-30T06:14Z
+인계 못함 커밋 뒤: 분류기가 거부했다(Unsanctioned Communication). `pwsh -NoProfile -File C:\project\agent\tools\open_session.ps1 -Action send -Folder C:\project\agent -PromptFile <스크래치패드>\open-denied-path-2.txt` 호출을 자동 모드가 거부했다(도구 결과의 문구). `.claude/settings.json` 25행의 허용 규칙과 글자가 맞는 호출이었다(코드를 읽은 것, 같은 꼴의 호출). 같은 호출을 다시 치지 않았고 제목은 `chore/open-session-denied-path`로 되돌렸다. 멈춘 대기는 없었다. 이 세션이 다음 단계(푸시, PR, 병합)를 잇는다. 이 변경이 `handoff.md` 4에 더한 길을 처음 밟은 사례다. 위 "인계 지시문 (커밋 뒤, 두 번째 세션)"이 사람이 새 세션에 붙여 넣을 지시문이다.
 
 ## 사용자가 고를 일과 재지 않은 것
 
