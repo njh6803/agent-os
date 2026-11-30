@@ -1,6 +1,7 @@
 // 시험이 관리 화면의 중계로 계정에 로그인해 `Cookie` 머리의 값을 받는 길. `__Host-` 쿠키는 `Secure` 속성이라 http 주소의
-// 브라우저에는 저장되지 않으므로 응답의 `Set-Cookie` 값을 읽어 직접 싣는다. 요청 컨텍스트는 `Sec-Fetch-Site` 도 `Origin` 도
-// 달지 않아 요청 출처 검사를 지난다.
+// 요청 컨텍스트에는 저장되지 않고, https 주소(관리 화면용 포트 8443)에서는 저장된다. 어느 쪽이든 응답의 `Set-Cookie` 값을
+// 읽어 직접 싣는다. 저장되는 주소에서 쿠키 없는 요청을 보이려면 로그인하기 전에 보낸다. 요청 컨텍스트는 `Sec-Fetch-Site` 도
+// `Origin` 도 달지 않아 요청 출처 검사를 지난다.
 
 import type { APIRequestContext } from "@playwright/test";
 

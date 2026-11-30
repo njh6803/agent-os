@@ -38,8 +38,13 @@ export const CALC_AGENT = "calc";
 
 /** 프록시가 443 으로 닿는 공개 출처. 인증서의 이름과 사이트 파일의 허용 출처, 위젯 미리보기 페이지의 공개 출처가 모두 이것이다. */
 export const ORIGIN = "https://localhost";
-/** 서버의 127.0.0.1 에만 발행하는 관리 화면. */
-export const ADMIN_ORIGIN = "http://127.0.0.1:3000";
+/**
+ * 프록시가 관리 화면용 포트(호스트의 8443, 컨테이너 안의 9443)로 여는 관리 화면. 운영자가 쓰는 길이다. 인증서의 이름이 아니라
+ * 주소(`127.0.0.1`)로 열지만 준비가 지은 인증서의 SAN 에 그 주소가 있다.
+ */
+export const ADMIN_ORIGIN = "https://127.0.0.1:8443";
+/** 서버의 127.0.0.1 에만 발행하는 관리 화면의 3000. 프록시를 거치지 않는다. */
+export const ADMIN_DIRECT_ORIGIN = "http://127.0.0.1:3000";
 
 /** `docker compose up --wait` 가 모든 컨테이너를 기다리는 상한(초). 위젯이 뜰 때 사이트 파일로 빌드하는 시간이 대부분이다. */
 export const UP_WAIT_SECONDS = 420;

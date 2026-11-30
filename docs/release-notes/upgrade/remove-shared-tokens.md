@@ -2,4 +2,4 @@
 
 1. `.env`의 `AGENT_OS_ADMIN_TOKEN`과 `AGENT_OS_CHANNEL_TOKEN` 두 줄을 지웁니다. 남겨 두면 `serve`가 변수마다 "더 쓰지 않습니다. 지워도 됩니다." 한 줄을 찍지만 그대로 뜹니다.
 2. `.env`의 `AGENT_OS_VERSION`을 새 판 번호로 바꾸고 `docker compose up -d --wait --wait-timeout 600`을 칩니다.
-3. 올린 뒤 첫 계정을 만듭니다. `docker compose exec serve agent-os operator system-admin <계정 이름>`을 치면 비밀번호를 두 번 묻습니다. 그 뒤 SSH 포트 포워딩으로 연 `http://127.0.0.1:3000/`에서 그 계정으로 로그인합니다. 이미 계정이 있으면 이 단계는 필요 없고 그 계정으로 로그인합니다.
+3. 올린 뒤 첫 계정을 만듭니다. `docker compose exec serve agent-os operator system-admin <계정 이름>`을 치면 비밀번호를 두 번 묻습니다. 그 뒤 관리 화면용 포트로 연 `https://<서버 이름>:8443/`에서 그 계정으로 로그인합니다. 이 포트를 인터넷에 열지 않는 법은 관리 화면용 포트 안내를 봅니다. 이미 계정이 있으면 이 단계는 필요 없고 그 계정으로 로그인합니다.

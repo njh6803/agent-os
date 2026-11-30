@@ -32,9 +32,15 @@ from agent_os.adapters.postgres.database import (
     upgraded_text,
 )
 from agent_os.http.login_tokens import (
+    DEFAULT_IDLE_MINUTES,
+    DEFAULT_TOKEN_MINUTES,
+    DEFAULT_TOTAL_MINUTES,
     IDLE_MINUTES_ENV,
+    IDLE_MINUTES_RANGE,
     TOKEN_MINUTES_ENV,
+    TOKEN_MINUTES_RANGE,
     TOTAL_MINUTES_ENV,
+    TOTAL_MINUTES_MAX,
     read_login_durations,
 )
 from agent_os.main import NO_DATABASE_URL_DIAGNOSTIC, UNREADABLE_DATABASE_URL_DIAGNOSTIC
@@ -65,7 +71,14 @@ REQUIRED: dict[str, str] = {
     "root:101": "프록시 키 파일의 소유",
     "root:10001": "위젯 미리보기 페이지 개인 키의 소유",
     "openssl req -x509": "스스로 서명한 인증서를 만드는 명령",
-    "ssh -L 3000:127.0.0.1:3000": "관리 화면에 닿는 SSH 포트 포워딩",
+    "ssh -L 8443:127.0.0.1:8443": "관리 화면용 포트를 닫았을 때 닿는 SSH 포트 포워딩",
+    "https://<이름>:8443/": "관리 화면의 주소",
+    "AGENT_OS_ADMIN_ADDRESS=127.0.0.1": "관리 화면용 포트를 서버 자신에서만 열게 닫는 법",
+    "AGENT_OS_ADMIN_PORT": "관리 화면용 포트의 호스트 번호를 바꾸는 설정",
+    "방화벽": "관리 화면용 포트를 운영자가 쓰는 주소로 좁히기",
+    "hosts 파일": "터널로 열 때 인증서의 이름으로 열려면 이름을 루프백으로 풀 것",
+    "127.0.0.1 <이름>": "hosts 파일에 더할 줄",
+    "Docker Desktop": "로그인 기록의 주소가 도커의 관문 주소로 보이는 환경",
     "agent-os operator system-admin": "관리 화면에 로그인하려면 서버에서 첫 계정을 만들 것",
     "docker compose up -d": "띄우기",
     "docker compose ps": "컨테이너 상태 확인",
@@ -776,6 +789,262 @@ def test_위젯_관리_서버로_넘기는_위치가_하나_더_생긴_프록시
     problems = 프록시의_위젯_설정_문제(changed)
     assert len(problems) == 1
     assert problems[0].startswith("위젯 관리 서버로 넘기는 줄이")
+
+
+# 관리 화면용 리스너가 방문자용 리스너와 같게 가져야 할 줄과 덮어써야 할 머리(명세 admin-login "관리
+# 화면용 포트"의 "리스너"와 "전달 머리를 덮는다"). 줄마다 빠지면 무엇이 깨지는지 적는다.
+ADMIN_LISTENER_LINES: dict[str, str] = {
+    "listen 9443 ssl;": "컨테이너 안의 8443 은 방문자용이라 다른 번호를 쓴다",
+    "ssl_certificate /etc/nginx/tls/fullchain.pem;": "방문자용과 같은 인증서",
+    "ssl_certificate_key /etc/nginx/tls/privkey.pem;": "방문자용과 같은 키",
+    "ssl_protocols TLSv1.2 TLSv1.3;": "방문자용과 같은 TLS 판",
+    'add_header Strict-Transport-Security "max-age=31536000" always;': "HSTS 머리",
+    "client_max_body_size 1m;": "본문 상한",
+    "proxy_http_version 1.1;": "뒷단과 1.1 로 말한다",
+    "proxy_set_header Host $host;": "관리 화면이 요청의 이름을 읽는다",
+    "proxy_set_header X-Forwarded-Proto $scheme;": "관리 화면이 https 로 닿은 것을 안다",
+    "proxy_set_header X-Forwarded-For $remote_addr;": "받은 값에 덧붙이지 않고 덮어쓴다",
+    "proxy_set_header X-Real-IP $remote_addr;": "받은 값에 덧붙이지 않고 덮어쓴다",
+    "proxy_pass http://up_admin;": "관리 화면 컨테이너로 넘긴다",
+}
+
+
+def 프록시의_서버_덩이(site: str) -> list[str]:
+    """프록시 설정의 `server { … }` 덩이들의 본문. 닫는 괄호는 줄 머리에 있다."""
+    return re.findall(r"^server \{\n(.*?)^\}", site, flags=re.MULTILINE | re.DOTALL)
+
+
+def 프록시의_관리_화면용_리스너_문제(site: str) -> list[str]:
+    """프록시 설정이 관리 화면용 리스너의 규칙을 어긴 까닭들. 비면 맞다.
+
+    - 컨테이너 안의 9443 을 듣는 덩이가 하나이고, 방문자용과 같은 인증서·TLS 판·HSTS·본문 상한·1.1
+      과 `Host`·`X-Forwarded-Proto`, 덮어쓰는 `X-Forwarded-For`·`X-Real-IP` 를 가진다.
+    - 위치는 `/` 하나이고 허용 목록을 두지 않는다. 버퍼링을 끄거나 요청 수를 세는 지시문을 따로 두지
+      않는다.
+    - 뒷단 `up_admin` 은 관리 화면 컨테이너의 3000 이고, 방문자용 덩이는 그 뒷단을 쓰지 않는다.
+    """
+    blocks = 프록시의_서버_덩이(site)
+    admin = [block for block in blocks if "listen 9443 ssl;" in block]
+    if len(admin) != 1:
+        return [f"컨테이너 안의 9443 을 듣는 덩이가 {len(admin)}개다. 하나여야 한다"]
+    block = admin[0]
+    lines = {line.split("#", 1)[0].strip() for line in block.splitlines()}
+    problems = [
+        f"`{line}` 이 없다: {why}"
+        for line, why in ADMIN_LISTENER_LINES.items()
+        if line not in lines
+    ]
+    forwarded = [line for line in lines if line.startswith("proxy_set_header X-Forwarded-For ")]
+    if len(forwarded) != 1:
+        problems.append(f"`X-Forwarded-For` 를 정하는 줄이 {len(forwarded)}개다. 하나여야 한다")
+    locations = re.findall(r"^\s*location\s+(.*?)\s*\{", block, flags=re.MULTILINE)
+    if locations != ["/"]:
+        problems.append(f"위치가 `/` 하나가 아니다(허용 목록을 두지 않는다): {locations}")
+    problems += [
+        f"`{directive}` 가 있다"
+        for directive in (
+            "proxy_buffering",
+            "proxy_request_buffering",
+            "limit_req",
+            "allow",
+            "deny",
+        )
+        if re.search(rf"^\s*{directive}\b", block, flags=re.MULTILINE)
+    ]
+    if not re.search(r"upstream up_admin \{[^}]*server admin:3000 resolve;", site):
+        problems.append("뒷단 `up_admin` 이 관리 화면 컨테이너의 3000 이 아니다")
+    problems += [
+        "방문자용 덩이가 `up_admin` 을 쓴다"
+        for other in blocks
+        if other is not block and "up_admin" in other
+    ]
+    return problems
+
+
+def test_이_저장소의_프록시는_9443에서_듣고_관리_화면으로_넘긴다() -> None:
+    site = (STANDALONE / "proxy" / "site.conf").read_text(encoding="utf-8")
+    assert 프록시의_관리_화면용_리스너_문제(site) == []
+
+
+def _줄을_지운_프록시_설정(line: str) -> str:
+    """`line` 과 같은 줄을 모두 지운 이 저장소의 프록시 설정. 방문자용 덩이의 같은 줄도 지워진다."""
+    site = (STANDALONE / "proxy" / "site.conf").read_text(encoding="utf-8")
+    kept = [candidate for candidate in site.splitlines(keepends=True) if candidate.strip() != line]
+    return "".join(kept)
+
+
+@pytest.mark.parametrize("line", [line for line in ADMIN_LISTENER_LINES if "listen" not in line])
+def test_관리_화면용_리스너의_줄_하나가_빠진_프록시를_잡는다(line: str) -> None:
+    problems = 프록시의_관리_화면용_리스너_문제(_줄을_지운_프록시_설정(line))
+    assert any(line in problem for problem in problems)
+
+
+def test_9443을_듣는_줄이_빠진_프록시는_관리_화면용_덩이가_없다고_잡는다() -> None:
+    problems = 프록시의_관리_화면용_리스너_문제(_줄을_지운_프록시_설정("listen 9443 ssl;"))
+    assert problems == ["컨테이너 안의 9443 을 듣는 덩이가 0개다. 하나여야 한다"]
+
+
+def test_X_Forwarded_For를_두_번_적은_관리_화면용_리스너를_잡는다() -> None:
+    site = (STANDALONE / "proxy" / "site.conf").read_text(encoding="utf-8")
+    twice = site.replace(
+        "    location / {\n        proxy_pass http://up_admin;",
+        "    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;\n\n"
+        "    location / {\n        proxy_pass http://up_admin;",
+        1,
+    )
+    if twice == site:
+        # 덩이의 줄 모양이 바뀌었으면 이 변이가 그 자리를 못 찾는 것이다. 조용히 지나가지 않게 한다.
+        pytest.fail("변이를 넣을 자리를 찾지 못했다")
+    assert any("X-Forwarded-For" in problem for problem in 프록시의_관리_화면용_리스너_문제(twice))
+
+
+def test_받은_값에_덧붙이는_X_Forwarded_For를_둔_프록시를_잡는다() -> None:
+    site = (STANDALONE / "proxy" / "site.conf").read_text(encoding="utf-8")
+    appended = site.replace(
+        "proxy_set_header X-Forwarded-For $remote_addr;\n    proxy_set_header X-Real-IP",
+        "proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;\n"
+        "    proxy_set_header X-Real-IP",
+        1,
+    )
+    assert appended != site
+    problems = 프록시의_관리_화면용_리스너_문제(appended)
+    assert any("X-Forwarded-For $remote_addr" in problem for problem in problems)
+
+
+@pytest.mark.parametrize(
+    "directive", ["proxy_buffering off;", "limit_req zone=portal_token;", "allow 10.0.0.0/8;"]
+)
+def test_관리_화면용_리스너에_버퍼링이나_요청_수나_허용_목록을_적은_프록시를_잡는다(
+    directive: str,
+) -> None:
+    site = (STANDALONE / "proxy" / "site.conf").read_text(encoding="utf-8")
+    changed = site.replace(
+        "    location / {\n        proxy_pass http://up_admin;",
+        (f"    location / {{\n        {directive}\n        proxy_pass http://up_admin;"),
+        1,
+    )
+    assert changed != site
+    assert 프록시의_관리_화면용_리스너_문제(changed) == [f"`{directive.split()[0]}` 가 있다"]
+
+
+def test_관리_화면용_리스너에_위치가_하나_더_생긴_프록시를_잡는다() -> None:
+    site = (STANDALONE / "proxy" / "site.conf").read_text(encoding="utf-8")
+    changed = site.replace(
+        "    location / {\n        proxy_pass http://up_admin;",
+        "    location /api/ {\n        proxy_pass http://up_admin;\n    }\n\n"
+        "    location / {\n        proxy_pass http://up_admin;",
+        1,
+    )
+    assert changed != site
+    assert 프록시의_관리_화면용_리스너_문제(changed) == [
+        "위치가 `/` 하나가 아니다(허용 목록을 두지 않는다): ['/api/', '/']"
+    ]
+
+
+def test_방문자용_리스너가_관리_화면으로_넘기는_프록시를_잡는다() -> None:
+    site = (STANDALONE / "proxy" / "site.conf").read_text(encoding="utf-8")
+    changed = site.replace(
+        "    location = /end-user {\n",
+        "    location /admin/ {\n        proxy_pass http://up_admin/;\n    }\n\n"
+        "    location = /end-user {\n",
+        1,
+    )
+    assert changed != site
+    assert 프록시의_관리_화면용_리스너_문제(changed) == ["방문자용 덩이가 `up_admin` 을 쓴다"]
+
+
+# compose 가 밖에 발행하는 것 전부(서비스별 `ports` 항목). 관리 화면용 포트는 주소와 호스트의 번호를
+# `.env` 로 바꾸게 두고(`AGENT_OS_ADMIN_ADDRESS`, `AGENT_OS_ADMIN_PORT`) 기본은 서버의 IPv4 주소에
+# 연다.
+ADMIN_PORT_PUBLISH = "${AGENT_OS_ADMIN_ADDRESS:-0.0.0.0}:${AGENT_OS_ADMIN_PORT:-8443}:9443"
+EXPECTED_PUBLISHED: dict[str, list[str]] = {
+    "proxy": ["0.0.0.0:443:8443", "0.0.0.0:80:8080", ADMIN_PORT_PUBLISH],
+    "admin": ["127.0.0.1:3000:3000"],
+}
+
+
+def compose의_발행(compose: str) -> dict[str, list[str]]:
+    """서비스마다 `ports` 아래의 항목. `ports` 가 없는 서비스는 싣지 않는다."""
+    published: dict[str, list[str]] = {}
+    for service in re.findall(r"^  ([a-z][a-z0-9-]*):\n    ", compose, flags=re.MULTILINE):
+        block = re.search(
+            r"^    ports:\n((?:      - .*\n)+)", compose의_서비스(compose, service), re.MULTILINE
+        )
+        if block is not None:
+            published[service] = re.findall(r'^      - "(.*)"', block.group(1), flags=re.MULTILINE)
+    return published
+
+
+def test_이_저장소의_compose는_프록시의_셋과_관리_화면의_루프백_3000만_밖에_발행한다() -> None:
+    compose = (STANDALONE / "compose.yaml").read_text(encoding="utf-8")
+    assert compose의_발행(compose) == EXPECTED_PUBLISHED
+
+
+def test_관리_화면용_포트를_모든_주소에_고정하거나_다른_서비스에_발행한_compose를_잡는다() -> None:
+    compose = (STANDALONE / "compose.yaml").read_text(encoding="utf-8")
+    fixed = compose.replace(f'"{ADMIN_PORT_PUBLISH}"', '"8443:9443"', 1)
+    assert fixed != compose
+    assert compose의_발행(fixed) != EXPECTED_PUBLISHED
+    opened = compose.replace(
+        "  widget-admin:\n", '  widget-admin:\n    ports:\n      - "8100:8100"\n', 1
+    )
+    assert compose의_발행(opened) != EXPECTED_PUBLISHED
+
+
+def test_compose와_프록시_설정의_머리_주석은_9443을_말하고_옛_문장을_두지_않는다() -> None:
+    compose = (STANDALONE / "compose.yaml").read_text(encoding="utf-8")
+    site = (STANDALONE / "proxy" / "site.conf").read_text(encoding="utf-8")
+    site_head = site.split("\n\n", 1)[0]
+    compose_head = compose.split("\n\nname:", 1)[0]
+    for name, head in (("프록시 설정", site_head), ("compose", compose_head)):
+        assert "9443" in head, f"{name} 의 머리 주석이 관리 화면용 9443 을 말하지 않는다"
+    # 옛 문장("셋뿐", "바꾸지 않는다")이 남아 번호 둘만 말하지 않는다.
+    assert "셋뿐" not in compose_head
+    assert "(8443, 8080)" not in site_head
+
+
+# 이 기능이 새로 들인 환경 변수 다섯과 기본값(명세 admin-login "배포 안내"의 "올리는 사람에게
+# 요구하는 셋"). 틀에는 주석으로 싣는다. 넣지 않으면 기본값으로 돈다.
+NEW_ENV_DEFAULTS: dict[str, str] = {
+    "AGENT_OS_ADMIN_ADDRESS": "0.0.0.0",
+    "AGENT_OS_ADMIN_PORT": "8443",
+    TOKEN_MINUTES_ENV: str(DEFAULT_TOKEN_MINUTES),
+    IDLE_MINUTES_ENV: str(DEFAULT_IDLE_MINUTES),
+    TOTAL_MINUTES_ENV: str(DEFAULT_TOTAL_MINUTES),
+}
+
+
+def test_틀은_새_환경_변수_다섯을_기본값과_함께_주석으로_싣고_안내가_같은_이름을_적는다() -> None:
+    template = (STANDALONE / ".env.example").read_text(encoding="utf-8")
+    guide = GUIDE.read_text(encoding="utf-8")
+    lines = template.splitlines()
+    for name, default in NEW_ENV_DEFAULTS.items():
+        assert f"# {name}={default}" in lines, f"틀에 주석 줄이 없다: # {name}={default}"
+        assert f"\n{name}=" not in "\n" + template, f"{name} 이 주석이 아니라 값으로 켜져 있다"
+        assert name in guide, f"안내에 없는 환경 변수: {name}"
+
+
+def test_안내의_유지_시간_표는_변수마다_제품이_받는_범위와_기본값을_적는다() -> None:
+    guide = GUIDE.read_text(encoding="utf-8")
+    expected = (
+        (
+            TOKEN_MINUTES_ENV,
+            f"{TOKEN_MINUTES_RANGE[0]}~{TOKEN_MINUTES_RANGE[1]}",
+            DEFAULT_TOKEN_MINUTES,
+        ),
+        (
+            IDLE_MINUTES_ENV,
+            f"{IDLE_MINUTES_RANGE[0]}~{IDLE_MINUTES_RANGE[1]}",
+            DEFAULT_IDLE_MINUTES,
+        ),
+        (TOTAL_MINUTES_ENV, f"~{TOTAL_MINUTES_MAX}", DEFAULT_TOTAL_MINUTES),
+    )
+    for env, text, default in expected:
+        rows = [line for line in guide.splitlines() if line.startswith(f"| `{env}` |")]
+        assert len(rows) == 1, f"안내 표에 {env} 의 행이 {len(rows)}개다"
+        cells = [cell.strip() for cell in rows[0].strip("|").split("|")]
+        assert text in cells[-2], f"{env} 의 범위가 {text} 가 아니다: {cells[-2]}"
+        assert cells[-1] == str(default), f"{env} 의 기본값이 {default} 가 아니다: {cells[-1]}"
 
 
 @pytest.mark.parametrize("service", POSTGRES_SERVICES)
