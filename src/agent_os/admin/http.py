@@ -1,9 +1,10 @@
 """관리 API 의 라우터와 관리에만 있는 응답 모델. 에러 봉투와 상태 코드 표는 `agent_os.http` 에 있다.
 
 라우트를 더하는 자리는 `admin_router()` 다. 데이터 라우트가 부재를 말하는 방법은
-`HTTPException(404)` 이고 그것도 `agent_os.http.errors` 의 표를 지난다. 관리 라우트는 409 를 내지
-않는다 — 관리는 실행을 일으키지 않아 재개할 수 없는 상태를 만날 일이 없고, 켜고 끄는 라우트는
-꺼진 것을 거부하지 않는다.
+`HTTPException(404)` 이고 그것도 `agent_os.http.errors` 의 표를 지난다. 이 라우터의 라우트는 409 를
+내지 않는다 — 관리는 실행을 일으키지 않아 재개할 수 없는 상태를 만날 일이 없고, 켜고 끄는 라우트는
+꺼진 것을 거부하지 않는다. 409 를 내는 관리 라우트는 계정을 다루는 것(`admin/accounts.py`)과 내
+비밀번호 바꾸기(`admin/auth.py`)다.
 
 **쓰기 라우트는 `async def` 이고 포트의 쓰기를 이벤트 루프에서 직접 부른다.** 조회 라우트는 동기
 `def` 라 FastAPI 가 워커 스레드에서 돌린다. 쓰기까지 그렇게 두면 읽고 고치고 쓰기 둘이 스레드에서
@@ -39,6 +40,7 @@ from agent_os.admin.connection_check import (
     ConnectionUnreached,
     LaunchingChecks,
 )
+from agent_os.admin.conversations import ConversationPage, conversation_page
 from agent_os.admin.traces import (
     CURSOR_PATTERN,
     Trace,
@@ -59,6 +61,7 @@ from agent_os.core.ports import (
     RunStatus,
     TraceStore,
 )
+from agent_os.http.permissions import REQUIRE_PERMISSION
 from agent_os.http.routes import documented_errors
 from agent_os.sdk import (
     PLUGIN_NAME_PATTERN,
@@ -146,9 +149,12 @@ def admin_router(
     그래서 이 라우터는 도구 연결을 여는 길(`ToolSource.connect`)을 부를 수 없다. `GET` 은
     `automatic` 만, `POST` 는 `launching` 만 쓴다.
     """
-    router = APIRouter(responses=documented_errors(500))
+    # `/health` 는 권한 표 밖이라 의존성을 걸지 않은 라우터에 따로 둔다. 이 라우터에서 인증 없이
+    # 나가는 유일한 응답이고, 표는 계약의 운영자 오퍼레이션만 든다(`http/permissions.py`)
+    public = APIRouter(responses=documented_errors(500))
+    router = APIRouter(responses=documented_errors(500), dependencies=[REQUIRE_PERMISSION])
 
-    @router.get(
+    @public.get(
         "/health",
         operation_id="read_health",
         summary="살아 있는지만 답한다",
@@ -167,7 +173,7 @@ def admin_router(
         "/plugins",
         operation_id="list_plugins",
         summary="등록된 플러그인 전부를 종류를 가리지 않고 켜짐과 함께 한 목록으로",
-        responses=documented_errors(401),
+        responses=documented_errors(401, 403),
     )
     def list_plugins() -> list[PluginRow]:
         disabled = plugins.read_disabled()
@@ -193,7 +199,7 @@ def admin_router(
         summary="켜 둔 원격 MCP 서버나 모델에 붙는지 확인한다",
         responses={
             200: {"headers": {"Cache-Control": _NO_STORE_HEADER}},
-            **documented_errors(401, 404, 422),
+            **documented_errors(401, 403, 404, 422),
         },
     )
     async def check_connection(
@@ -221,7 +227,7 @@ def admin_router(
         summary="켜 둔 stdio MCP 서버를 한 번 띄워 붙는지 확인한다",
         responses={
             200: {"headers": {"Cache-Control": _NO_STORE_HEADER}},
-            **documented_errors(401, 404, 422),
+            **documented_errors(401, 403, 404, 422),
         },
     )
     async def check_connection_by_launching(
@@ -248,7 +254,7 @@ def admin_router(
         "/plugins/{kind}/{name:verbatim}",
         operation_id="read_plugin",
         summary="플러그인 하나를 켜짐과 매니페스트 통째로를 든 행으로",
-        responses=documented_errors(401, 404, 422),
+        responses=documented_errors(401, 403, 404, 422),
     )
     def read_plugin(
         kind: PluginKind, name: Annotated[str, Path(pattern=PLUGIN_NAME_PATTERN)]
@@ -276,7 +282,7 @@ def admin_router(
         summary="플러그인 하나를 켜거나 끈다",
         status_code=204,
         response_class=Response,
-        responses=documented_errors(401, 404, 422),
+        responses=documented_errors(401, 403, 404, 422),
     )
     async def set_plugin_enabled(
         kind: PluginKind,
@@ -296,7 +302,7 @@ def admin_router(
         "/traces",
         operation_id="list_traces",
         summary="지나간 실행의 요약을 최근 것부터 한 쪽씩",
-        responses=documented_errors(401, 422),
+        responses=documented_errors(401, 403, 422),
     )
     def list_traces(
         status: Annotated[
@@ -311,6 +317,27 @@ def admin_router(
         rows = trace.list(status=status, limit=limit, after=_decode_after(after))
         return trace_page(rows, limit=limit)
 
+    # 대화 목록은 실행 목록과 같은 질의 셋이고 같은 자리에서 검증한다(`status` 는 끝 실행의 상태다).
+    # 묶는 규칙은 포트 뒤의 core 함수 하나가 갖고 이 라우트는 한 쪽을 응답의 모양으로 옮길 뿐이다.
+    @router.get(
+        "/conversations",
+        operation_id="list_conversations",
+        summary="이어 가기로 이어진 실행들을 대화 한 줄씩으로 묶어 최근 것부터 한 쪽씩",
+        responses=documented_errors(401, 403, 422),
+    )
+    def list_conversations(
+        status: Annotated[
+            RunStatus | None, Query(description="없으면 전부다. 끝 실행의 상태로 거른다")
+        ] = None,
+        limit: Annotated[int, Query(ge=1, le=MAX_LIMIT)] = DEFAULT_LIMIT,
+        after: Annotated[
+            str | None,
+            Query(pattern=CURSOR_PATTERN, description="앞 쪽의 next_cursor 를 그대로 넘긴다"),
+        ] = None,
+    ) -> ConversationPage:
+        rows = trace.list_conversations(status=status, limit=limit, after=_decode_after(after))
+        return conversation_page(rows, limit=limit)
+
     # `{run_id}` 는 `traces/{run_id}.jsonl` 로 조립되므로 `{name}` 과 같이 포트에 닿기 전에 sdk 의
     # 패턴을 지나야 한다. 목록이 내는 식별자에 거는 것과 같은 패턴이라 목록에서 얻은 것을 그대로
     # 넘길 수 있다. 부재는 404 이고 읽을 수 없는 파일은 포트의 PluginError 가 표를 지나 500 이 된다
@@ -319,7 +346,7 @@ def admin_router(
         "/traces/{run_id:verbatim}",
         operation_id="read_trace",
         summary="한 실행의 이벤트 전부를 쓴 순서 그대로",
-        responses=documented_errors(401, 404, 422),
+        responses=documented_errors(401, 403, 404, 422),
     )
     def read_trace(run_id: Annotated[str, Path(pattern=RUN_ID_PATTERN)]) -> Trace:
         found = trace.read(RunId(run_id))
@@ -327,7 +354,10 @@ def admin_router(
             raise HTTPException(status_code=404, detail=f"{run_id} 실행의 트레이스가 없다")
         return trace_detail(found)
 
-    return router
+    combined = APIRouter()
+    combined.include_router(public)
+    combined.include_router(router)
+    return combined
 
 
 _NO_STORE_HEADER: dict[str, object] = {

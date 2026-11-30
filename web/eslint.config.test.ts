@@ -14,12 +14,13 @@ import { mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "nod
 import { dirname, join, relative, sep } from "node:path";
 import { ESLint, type Linter } from "eslint";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
-import { GENERATED } from "./tools/generate-api-client.ts";
+import { GENERATED, WIDGET_ADMIN_GENERATED } from "./tools/generate-api-client.ts";
 import { makeJudgeTree, removeLeftoverJudgeTrees } from "./tools/judge-trees.ts";
 
 const WEB = import.meta.dirname;
 const ESLINT_BIN = join(WEB, "node_modules", "eslint", "bin", "eslint.js");
 const API_CLIENT = join(WEB, "packages", "api-client");
+const WIDGET_ADMIN_CLIENT = join(WEB, "packages", "widget-admin-client");
 
 // 자기 tsconfig 를 두는 자리. 임시 트리 뿌리에는 tsconfig 가 없다.
 const PROJECTS = [
@@ -27,6 +28,7 @@ const PROJECTS = [
   "apps/portal",
   "apps/widget",
   "packages/api-client",
+  "packages/widget-admin-client",
   "packages/ui",
   "cli",
 ];
@@ -89,6 +91,19 @@ const SOURCES: Readonly<Record<string, string>> = {
     'import createClient from "openapi-fetch";\n\nexport const 만든다 = createClient;\n',
   "apps/admin/components/organisms/DeepClient.ts":
     'import { createAdminClient } from "../../../../packages/api-client/src/clients";\n\nexport const 관리 = createAdminClient;\n',
+  // 위젯 관리 서버의 생성 클라이언트 패키지도 api-client 와 같은 네 자리에서 판정한다(widget-admin-server 명세 "계약 파일과 생성 클라이언트").
+  "apps/admin/components/organisms/DeepPublicClient.ts":
+    'import { createPublicClient } from "../../../../packages/widget-admin-client/src/clients";\n\nexport const 공개 = createPublicClient;\n',
+  "apps/admin/components/atoms/PublicApi.ts":
+    'import { createPublicClient } from "@agent-os/widget-admin-client";\n\nexport const 공개 = createPublicClient;\n',
+  "apps/admin/components/molecules/PublicApi.ts":
+    'import { createPublicClient } from "@agent-os/widget-admin-client";\n\nexport const 공개 = createPublicClient;\n',
+  "apps/admin/components/organisms/PublicApi.ts":
+    'import { createPublicClient } from "@agent-os/widget-admin-client";\n\nexport const 공개 = createPublicClient;\n',
+  "apps/admin/components/templates/PublicApi.ts":
+    'import { createPublicClient } from "@agent-os/widget-admin-client";\n\nexport const 공개 = createPublicClient;\n',
+  "apps/admin/components/pages/PublicApi.ts":
+    'import { createPublicClient } from "@agent-os/widget-admin-client";\n\nexport const 공개 = createPublicClient;\n',
   "apps/admin/lib/global.d.ts": "export declare const 값: any;\n",
   "apps/admin/lib/actions.ts":
     '"use server";\n\nexport async function 저장(): Promise<void> {\n  await Promise.resolve();\n}\n',
@@ -122,19 +137,19 @@ const SOURCES: Readonly<Record<string, string>> = {
   "apps/admin/components/organisms/Query.ts":
     'import { 실행_훅 } from "../../hooks/queries/runs";\n\nexport const 훅 = 실행_훅;\n',
   "apps/admin/components/organisms/Store.ts":
-    'import { 토큰 } from "../../stores/tokens";\n\nexport const 받은_토큰 = 토큰;\n',
+    'import { 테마 } from "../../stores/theme";\n\nexport const 받은_테마 = 테마;\n',
   "apps/admin/components/organisms/InlineType.ts":
-    'import { type 알림 } from "../../stores/tokens";\n\nexport type 받은_알림 = 알림;\n',
+    'import { type 알림 } from "../../stores/theme";\n\nexport type 받은_알림 = 알림;\n',
   "apps/admin/components/organisms/TypeOnly.ts":
-    'import type { 알림 } from "../../stores/tokens";\n\nexport type 받은_알림 = 알림;\n',
+    'import type { 알림 } from "../../stores/theme";\n\nexport type 받은_알림 = 알림;\n',
   "apps/admin/components/templates/Query.ts":
     'import { 실행_훅 } from "../../hooks/queries/runs";\n\nexport const 훅 = 실행_훅;\n',
   "apps/admin/components/templates/Runs.ts":
     'import { 실행_목록 } from "../../api/runs";\n\nexport const 실행들 = 실행_목록;\n',
   "apps/admin/components/molecules/Store.ts":
-    'import { 토큰 } from "../../stores/tokens";\n\nexport const 받은_토큰 = 토큰;\n',
+    'import { 테마 } from "../../stores/theme";\n\nexport const 받은_테마 = 테마;\n',
   "apps/admin/components/pages/Connected.ts":
-    'import { 실행_훅 } from "../../hooks/queries/runs";\nimport { 토큰 } from "../../stores/tokens";\n\nexport const 연결 = [실행_훅, 토큰];\n',
+    'import { 실행_훅 } from "../../hooks/queries/runs";\nimport { 테마 } from "../../stores/theme";\n\nexport const 연결 = [실행_훅, 테마];\n',
   "apps/admin/components/organisms/DeepType.ts":
     'import { 실행_종류 } from "../../types/run/kinds";\n\nexport const 깊이 = 실행_종류;\n',
   "apps/admin/components/organisms/Runs.ts":
@@ -154,8 +169,8 @@ const SOURCES: Readonly<Record<string, string>> = {
   "apps/admin/api/runs/listRuns.ts": "export const 실행_목록 = 1;\n",
   "apps/admin/hooks/queries/runs/index.ts": 'export { 실행_훅 } from "./useRuns";\n',
   "apps/admin/hooks/queries/runs/useRuns.ts": "export const 실행_훅 = 1;\n",
-  "apps/admin/stores/tokens.ts":
-    "export const 토큰 = 1;\n\nexport interface 알림 {\n  readonly 글: string;\n}\n",
+  "apps/admin/stores/theme.ts":
+    "export const 테마 = 1;\n\nexport interface 알림 {\n  readonly 글: string;\n}\n",
   "apps/admin/types/run/index.ts": 'export { 실행_종류 } from "./kinds";\n',
   "apps/admin/types/run/kinds.ts": 'export const 실행_종류 = ["완료", "실패"] as const;\n',
   "apps/admin/app/page.ts":
@@ -217,10 +232,19 @@ const SOURCES: Readonly<Record<string, string>> = {
     'export async function 부른다(): Promise<Response> {\n  return fetch("/portal/sites/demo/token", { method: "POST" });\n}\n',
   "apps/portal/server/fetch.ts":
     'export async function 부른다(): Promise<Response> {\n  return fetch("/portal/sites/demo/token", { method: "POST" });\n}\n',
+  // 위젯이 열릴 때 값 파일을 받는 파일 하나도 전역 fetch 를 푼다. 같은 앱의 다른 파일은 그대로 막힌다.
+  "apps/widget/lib/runtime.ts":
+    'export async function 받는다(): Promise<Response> {\n  return fetch("/widget/runtime.json", { credentials: "omit" });\n}\n',
+  "apps/widget/lib/fetch.ts":
+    'export async function 부른다(): Promise<Response> {\n  return fetch("/widget/runtime.json");\n}\n',
   "packages/api-client/src/client.ts":
     'export function 부른다(): Promise<Response> {\n  return fetch("/api/runs");\n}\n',
   "packages/api-client/src/global-fetch.ts":
     'export function 부른다(): Promise<Response> {\n  return globalThis.fetch("/api/runs");\n}\n',
+  "packages/widget-admin-client/src/client.ts":
+    'export function 부른다(): Promise<Response> {\n  return fetch("/widget-settings/demo");\n}\n',
+  "packages/widget-admin-client/src/global-fetch.ts":
+    'export function 부른다(): Promise<Response> {\n  return globalThis.fetch("/widget-settings/demo");\n}\n',
   "packages/ui/src/components/atoms/glyphs.d.ts":
     'declare module "glyphs/*" {\n  const 그림: number;\n  export default 그림;\n}\n',
   "packages/ui/src/components/atoms/Icon.tsx": PATH_REFERENCE,
@@ -309,6 +333,41 @@ const RED: readonly RedCase[] = [
     rule: "no-restricted-imports",
   },
   {
+    name: "상대 경로로 위젯 관리 서버의 생성 클라이언트 패키지 안을 import",
+    path: "apps/admin/components/organisms/DeepPublicClient.ts",
+    rule: "no-restricted-imports",
+  },
+  {
+    name: "atoms 가 위젯 관리 서버의 생성 클라이언트 패키지를 import",
+    path: "apps/admin/components/atoms/PublicApi.ts",
+    rule: BOUNDARIES,
+  },
+  {
+    name: "molecules 가 위젯 관리 서버의 생성 클라이언트 패키지를 import",
+    path: "apps/admin/components/molecules/PublicApi.ts",
+    rule: BOUNDARIES,
+  },
+  {
+    name: "organisms 가 위젯 관리 서버의 생성 클라이언트 패키지를 import",
+    path: "apps/admin/components/organisms/PublicApi.ts",
+    rule: BOUNDARIES,
+  },
+  {
+    name: "templates 가 위젯 관리 서버의 생성 클라이언트 패키지를 import",
+    path: "apps/admin/components/templates/PublicApi.ts",
+    rule: BOUNDARIES,
+  },
+  {
+    name: "위젯 관리 서버의 생성 클라이언트 패키지 안의 전역 fetch",
+    path: "packages/widget-admin-client/src/client.ts",
+    rule: "no-restricted-globals",
+  },
+  {
+    name: "위젯 관리 서버의 생성 클라이언트 패키지 안에서 globalThis 로 부른 fetch",
+    path: "packages/widget-admin-client/src/global-fetch.ts",
+    rule: "no-restricted-properties",
+  },
+  {
     name: ".d.ts 의 any",
     path: "apps/admin/lib/global.d.ts",
     rule: "@typescript-eslint/no-explicit-any",
@@ -393,7 +452,7 @@ const RED: readonly RedCase[] = [
     path: "apps/admin/components/molecules/Store.ts",
     rule: BOUNDARIES,
   },
-  // 서버 데이터와 토큰을 읽는 것은 pages 다(ADR 0021 의 2026-10-27 이력). organisms 와 templates 는 props 로 받는다.
+  // 서버 데이터와 로그인한 계정을 읽는 것은 pages 다(ADR 0021 의 2026-10-27 이력). organisms 와 templates 는 props 로 받는다.
   {
     name: "organisms 가 생성 클라이언트 패키지를 import",
     path: "apps/admin/components/organisms/Api.ts",
@@ -444,6 +503,11 @@ const RED: readonly RedCase[] = [
   {
     name: "위젯 미리보기 페이지 앱의 페이지 스크립트가 아닌 파일의 전역 fetch",
     path: "apps/portal/server/fetch.ts",
+    rule: "no-restricted-globals",
+  },
+  {
+    name: "위젯의 값 파일 받기 파일이 아닌 파일의 전역 fetch",
+    path: "apps/widget/lib/fetch.ts",
     rule: "no-restricted-globals",
   },
   {
@@ -530,6 +594,10 @@ const GREEN: readonly { readonly name: string; readonly path: string }[] = [
   { name: "as const", path: "apps/admin/lib/kinds.ts" },
   { name: "타입 테스트 파일의 설명 붙은 @ts-expect-error", path: "apps/admin/lib/kinds.test-d.ts" },
   { name: "barrel 을 거친 import", path: "apps/admin/components/pages/Runs.ts" },
+  {
+    name: "pages 가 위젯 관리 서버의 생성 클라이언트 패키지를 패키지 이름으로 import",
+    path: "apps/admin/components/pages/PublicApi.ts",
+  },
   { name: "organisms 가 atoms 를 import", path: "apps/admin/components/organisms/Panel.ts" },
   { name: "app/ 이 pages 와 templates 를 import", path: "apps/admin/app/page.ts" },
   {
@@ -556,6 +624,10 @@ const GREEN: readonly { readonly name: string; readonly path: string }[] = [
     name: "위젯 미리보기 페이지 앱의 페이지 스크립트 파일의 전역 fetch",
     path: "apps/portal/browser/portal.ts",
   },
+  {
+    name: "위젯의 값 파일 받기 파일의 전역 fetch",
+    path: "apps/widget/lib/runtime.ts",
+  },
 ];
 
 let fixture = "";
@@ -579,6 +651,11 @@ beforeAll(async () => {
   symlinkSync(
     API_CLIENT,
     join(fixture, "apps/admin/node_modules/@agent-os/api-client"),
+    "junction",
+  );
+  symlinkSync(
+    WIDGET_ADMIN_CLIENT,
+    join(fixture, "apps/admin/node_modules/@agent-os/widget-admin-client"),
     "junction",
   );
   const results = await judge.lintFiles([join(fixture, "apps"), join(fixture, "packages")]);
@@ -693,6 +770,41 @@ describe("실제 생성 클라이언트 자리", () => {
   });
 });
 
+// 위젯 관리 서버의 생성 클라이언트 패키지도 같은 자리다. 임시 트리에는 openapi-fetch 가 없어 실제 파일에서 잰다.
+describe("실제 위젯 관리 서버 생성 클라이언트 자리", () => {
+  test("커밋된 생성물은 판정 범위 안이고 아무것도 보고되지 않는다", async () => {
+    const [result] = await judge.lintFiles([WIDGET_ADMIN_GENERATED]);
+
+    expect(result?.messages).toEqual([]);
+  });
+
+  test("커밋된 생성물에 any 가 들면 판정자가 빨갛게 본다", async () => {
+    const generated = readFileSync(WIDGET_ADMIN_GENERATED, "utf-8");
+
+    const found = await ruleIdsAt(
+      WIDGET_ADMIN_GENERATED,
+      `${generated}\nexport type 틀림 = any;\n`,
+    );
+
+    expect(found).toContain("@typescript-eslint/no-explicit-any");
+  });
+
+  test("패키지의 실제 파일은 openapi-fetch 를 import 해도 아무것도 보고되지 않는다", async () => {
+    const path = join(WIDGET_ADMIN_CLIENT, "src", "clients.ts");
+    const source = readFileSync(path, "utf-8");
+    expect(source).toContain('from "openapi-fetch"');
+
+    expect(await ruleIdsAt(path, source)).toEqual([]);
+  });
+
+  test("패키지의 실제 파일에서도 전역 fetch 는 빨갛다", async () => {
+    const path = join(WIDGET_ADMIN_CLIENT, "src", "clients.ts");
+    const source = `${readFileSync(path, "utf-8")}\nexport const 부른다 = (): Promise<Response> => fetch("/widget-settings/demo");\n`;
+
+    expect(await ruleIdsAt(path, source)).toContain("no-restricted-globals");
+  });
+});
+
 // 페이지 스크립트 파일에서도 fetch 밖의 HTTP 전역은 막힌다. 임시 트리의 그 파일 자리에 XMLHttpRequest 를 넣어 잰다.
 describe("위젯 미리보기 페이지의 페이지 스크립트 자리", () => {
   test("그 파일에서도 XMLHttpRequest 는 빨갛다", async () => {
@@ -705,6 +817,23 @@ describe("위젯 미리보기 페이지의 페이지 스크립트 자리", () =>
   test("그 파일에서 window 로 부른 EventSource 도 빨갛다", async () => {
     const path = join(fixture, "apps/portal/browser/portal.ts");
     const source = 'export const 연결 = new window.EventSource("/portal/events");\n';
+
+    expect(await ruleIdsAt(path, source)).toContain("no-restricted-properties");
+  });
+});
+
+// 값 파일 받기 파일에서도 fetch 밖의 HTTP 전역은 막힌다.
+describe("위젯의 값 파일 받기 자리", () => {
+  test("그 파일에서도 XMLHttpRequest 는 빨갛다", async () => {
+    const path = join(fixture, "apps/widget/lib/runtime.ts");
+    const source = "export const 요청 = new XMLHttpRequest();\n";
+
+    expect(await ruleIdsAt(path, source)).toContain("no-restricted-globals");
+  });
+
+  test("그 파일에서 globalThis 로 부른 EventSource 도 빨갛다", async () => {
+    const path = join(fixture, "apps/widget/lib/runtime.ts");
+    const source = 'export const 연결 = new globalThis.EventSource("/widget/events");\n';
 
     expect(await ruleIdsAt(path, source)).toContain("no-restricted-properties");
   });

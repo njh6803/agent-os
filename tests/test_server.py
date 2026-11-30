@@ -29,6 +29,7 @@ from httpx import ASGITransport, AsyncClient
 from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
 from pydantic import TypeAdapter
 from starlette.exceptions import HTTPException as StarletteHTTPException
+from tests.fake_accounts import UnusedAccounts
 from tests.fake_checks import UnusedToolChecks
 from tests.fake_database import FakeDatabase
 from tests.fake_models import DEFAULT_MODEL, FakeModels
@@ -45,6 +46,7 @@ from tests.signing import (
 
 from agent_os import server as server_module
 from agent_os.adapters.filesystem import FilesystemPlugins
+from agent_os.admin import conversations as admin_conversations
 from agent_os.admin import http as admin_http
 from agent_os.admin import traces as admin_traces
 from agent_os.admin.connection_check import AutomaticChecks, LaunchingChecks
@@ -52,12 +54,15 @@ from agent_os.admin.http import Health
 from agent_os.admin.traces import CURSOR_PATTERN
 from agent_os.channel.http.end_user import END_USER_PREFIX
 from agent_os.channel.http.router import CHANNEL_PREFIX
+from agent_os.core.conversations import list_conversations
 from agent_os.core.ports import (
     DEFAULT_LIMIT,
     MAX_LIMIT,
     Absent,
     CheckOutcome,
     Clock,
+    ConversationLine,
+    ConversationRow,
     Cursor,
     Disabled,
     ManifestRow,
@@ -68,6 +73,7 @@ from agent_os.core.ports import (
     PluginSource,
     Reached,
     Rules,
+    RunRecord,
     RunRow,
     RunStatus,
     RunSummary,
@@ -84,6 +90,7 @@ from agent_os.core.ports import (
     cursor_of,
     order_key,
 )
+from agent_os.http import auth as auth_module
 from agent_os.http.auth import PUBLIC_PATHS
 from agent_os.http.errors import (
     INTERNAL_MESSAGE,
@@ -94,6 +101,7 @@ from agent_os.http.errors import (
     Surface,
     failure_for,
 )
+from agent_os.http.login_tokens import LoginDurations
 from agent_os.http.sites import Site, Sites
 from agent_os.sdk import (
     PLUGIN_NAME_PATTERN,
@@ -390,10 +398,17 @@ class FakeTrace:
     것은 `tests/adapters/test_jsonl.py` 가 잰다. 쓰기는 불리면 그 자체가 결함이라 터뜨린다.
     """
 
-    def __init__(self, rows: Sequence[RunRow] = (), traces: Sequence[Trace] = ()) -> None:
+    def __init__(
+        self,
+        rows: Sequence[RunRow] = (),
+        traces: Sequence[Trace] = (),
+        records: Sequence[RunRecord | UnreadableTrace] = (),
+    ) -> None:
         self.rows: Sequence[RunRow] = tuple(rows)
         self.traces: Mapping[RunId, Trace] = {trace.run_id: trace for trace in traces}
+        self.records: Sequence[RunRecord | UnreadableTrace] = tuple(records)
         self.calls: list[ListCall] = []
+        self.conversation_calls: list[ListCall] = []
         self.reads: list[RunId] = []
 
     def write(self, event: Event) -> None:
@@ -423,6 +438,17 @@ class FakeTrace:
         if after is not None:
             rows = [row for row in rows if order_key(cursor_of(row)) < order_key(after)]
         return tuple(rows[: DEFAULT_LIMIT if limit is None else limit])
+
+    def list_conversations(
+        self,
+        *,
+        status: RunStatus | None = None,
+        limit: int | None = None,
+        after: Cursor | None = None,
+    ) -> Sequence[ConversationRow]:
+        """묶는 규칙은 core 의 함수 하나라 가짜가 따로 짓지 않는다. 받은 인자를 적어 둔다."""
+        self.conversation_calls.append(ListCall(status=status, limit=limit, after=after))
+        return list_conversations(self.records, status=status, limit=limit, after=after)
 
 
 class IdleTools(UnusedToolChecks):
@@ -476,6 +502,8 @@ def _admin_app(
         end_user_concurrent_runs=None,
         stderr=stderr,
         database=FakeDatabase(),
+        accounts=UnusedAccounts(),
+        login_durations=LoginDurations(),
     )
 
 
@@ -546,9 +574,11 @@ async def test_헬스체크만_토큰_없이_답한다(client: AsyncClient) -> N
     assert response.json() == {"status": "ok"}
 
 
-def test_인증_없이_지나가는_경로의_목록은_헬스체크_하나다() -> None:
+def test_인증_없이_지나가는_경로의_목록은_다섯이다() -> None:
     """목록이 문서 없이 자라는 것이 fail-open 으로 돌아가는 길이다(ADR 0011)."""
-    assert PUBLIC_PATHS == frozenset({"/health"})
+    assert PUBLIC_PATHS == frozenset(
+        {"/health", "/auth/login", "/auth/refresh", "/auth/setup", "/auth/set-password"}
+    )
 
 
 async def test_serve_의_API_문서_판_칸이_설치된_패키지의_판이다(client: AsyncClient) -> None:
@@ -577,8 +607,19 @@ async def test_allowlist_밖의_모든_경로가_토큰_없이_401이다(
 
     for path in documented:
         response = await client.get(path)
-        expected = 200 if path in PUBLIC_PATHS else 401
-        assert response.status_code == expected, path
+        if path == "/health":
+            assert response.status_code == 200, path
+        elif path in ("/auth/login", "/auth/refresh"):
+            # POST 만 받는 경로다. 인증을 지나 라우터에 닿아 GET 은 405 다. 동작은 로그인 시험이
+            # 잰다
+            assert response.status_code == 405, path
+        elif path in PUBLIC_PATHS:
+            # 첫 계정 확인은 계정 저장소를 읽는데 이 앱의 대역은 저장소를 쓰지 않는다. 그래서 답은
+            # 재지 않고 인증(401)과 출처 검사(403)에 막히지 않았다는 것만 본다. 답은 로그인 시험이
+            # 잰다
+            assert response.status_code not in (401, 403), path
+        else:
+            assert response.status_code == 401, path
 
 
 async def test_문서에_없는_경로도_토큰_없이는_404가_아니라_401이다(client: AsyncClient) -> None:
@@ -586,12 +627,13 @@ async def test_문서에_없는_경로도_토큰_없이는_404가_아니라_401�
     assert (await client.get(GUARDED)).status_code == 401
 
 
-async def test_다른_출처의_preflight_는_토큰이_없으면_관리_경로도_채널_경로도_401이다(
+async def test_다른_출처의_preflight_는_토큰이_없어도_관리_경로도_채널_경로도_403이다(
     client: AsyncClient,
 ) -> None:
     """관리 화면의 중계는 `OPTIONS` 를 그대로 상류로 넘긴다(ADR 0019). 관리 경로와 채널 경로에는
     CORS 가 없고 그것이 곧 차단이라는 것은 미들웨어가 메서드를 가르지 않는다는 데 기댄다(ADR 0011
-    이력, 스토리 65). 허용 헤더도 없다. CORS 가 preflight 에 답하는 것은 최종 사용자 접두사뿐이고
+    이력, 스토리 65). 허용 헤더도 없다. 요청 출처 검사가 자격보다 먼저라(ADR 0062) 이 요청은 토큰이
+    없어도 401 이 아니라 403 이다. CORS 가 preflight 에 답하는 것은 최종 사용자 접두사뿐이고
     (ADR 0023), 그 범위는 아래 CORS 절의 전수 검사가 잰다."""
     preflight = {
         "Origin": "http://evil.example",
@@ -601,7 +643,7 @@ async def test_다른_출처의_preflight_는_토큰이_없으면_관리_경로�
 
     for path in ("/plugins", CHANNEL_PREFIX):
         response = await client.options(path, headers=preflight)
-        assert response.status_code == 401, path
+        assert response.status_code == 403, path
         assert "access-control-allow-origin" not in response.headers, path
 
 
@@ -1071,13 +1113,14 @@ def _cors_of(response: httpx.Response) -> list[str]:
     return [name for name in CORS_HEADERS if name in response.headers]
 
 
-async def test_허용_출처의_preflight_는_최종_사용자_접두사에서만_토큰_없이_200이고_그_밖은_401이다(
+async def test_허용_출처의_preflight_는_최종_사용자_접두사에서만_토큰_없이_200이고_그_밖은_403이다(
     stderr: io.StringIO,
 ) -> None:
     """ADR 0011 의 2026-10-03 이력이 "allowlist가 메서드 하나만큼 자란다"고 한 범위를 판정한다.
     앱이 아는 오퍼레이션 가운데 allowlist 밖의 전부에 허용 출처의 preflight 를 토큰 없이 보낸다.
-    CORS 미들웨어가 답하는 것은 최종 사용자 접두사뿐이고, 그 밖은 허용 출처라도 인증이 401 로
-    막으며 그 401 에는 CORS 헤더도 없다. `PUBLIC_PATHS` 는 그대로 `/health` 하나다 — preflight 는
+    CORS 미들웨어가 답하는 것은 최종 사용자 접두사뿐이고, 그 밖은 허용 출처라도 `Origin` 이 있는
+    요청이라 출처 검사가 인증보다 먼저 403 으로 막으며 그 403 에는 CORS 헤더도 없다(이 기능 전에는
+    인증의 401 이었다). `PUBLIC_PATHS` 에 든 로그인 경로도 이 열거 밖이다 — preflight 는
     그 목록의 원소가 아니라 CORS 미들웨어의 몫이다(`/health` 의 preflight 는 인증을 지나 라우터의
     405 다). 방향마다 열거가 비면 그 방향은 아무것도 재지 않는다."""
     app = _signed_app(stderr)
@@ -1096,7 +1139,7 @@ async def test_허용_출처의_preflight_는_최종_사용자_접두사에서�
             assert response.headers[ALLOW_ORIGIN] == ORIGIN_A, (method, path)
         for method, path in others:
             response = await c.options(path, headers=_preflight(ORIGIN_A, method))
-            assert response.status_code == 401, (method, path)
+            assert response.status_code == 403, (method, path)
             assert _cors_of(response) == [], (method, path)
 
 
@@ -1171,7 +1214,8 @@ async def test_허용_밖_출처의_요청에는_Allow_Origin_이_없고_요청_
 async def test_접두사_밖에는_허용_출처의_요청에도_CORS_헤더가_없다(stderr: io.StringIO) -> None:
     """관리와 운영자 채널은 브라우저가 다른 출처에서 부르는 면이 아니다(관리 화면의 중계는 같은
     출처다, ADR 0019). 허용 출처는 최종 사용자 접두사에만 걸린다. 접두사를 문자열로만 공유하는
-    경로도 밖이다 — 분기의 비교가 경로 조각 단위다."""
+    경로도 밖이다 — 분기의 비교가 경로 조각 단위다. 요청 출처 검사가 `Origin` 만 든 요청을 자격보다
+    먼저 403 으로 막으므로(ADR 0062) 넷 모두 403 이고, CORS 헤더는 그 403 에도 붙지 않는다."""
     app = _signed_app(stderr)
     origin = {"Origin": ORIGIN_A}
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://site.test") as c:
@@ -1180,7 +1224,7 @@ async def test_접두사_밖에는_허용_출처의_요청에도_CORS_헤더가_
         refused = await c.get(GUARDED, headers=origin)
         lookalike = await c.get("/end-userx", headers=origin | BEARER)
 
-    assert [r.status_code for r in (admin, channel, refused, lookalike)] == [200, 404, 401, 404]
+    assert [r.status_code for r in (admin, channel, refused, lookalike)] == [403, 403, 403, 403]
     for response in (admin, channel, refused, lookalike):
         assert _cors_of(response) == [], response.url
 
@@ -1430,16 +1474,17 @@ def test_스키마에_이름_있는_타입이_나온다(app: FastAPI) -> None:
     assert {"Health", "ErrorEnvelope", "Violation"} <= set(schemas)
 
 
-def test_에러_봉투의_code_어휘가_상태_코드와_1대1인_여섯이다(app: FastAPI) -> None:
+def test_에러_봉투의_code_어휘가_상태_코드와_1대1인_일곱이다(app: FastAPI) -> None:
     """어휘가 openapi.json 에 박힌다. 슬라이스 3 이 에러 처리를 한 곳에서 받는 근거다. conflict 는
     대상이 있지만 그 상태나 주체가 요청을 허락하지 않는 409 이고, 표가 재개 불가와 꺼짐과 다른
     주체와 이어 갈 수 없음을 거기로 옮긴다(ADR 0010 의 2026-09-24·2026-09-26 이력, ADR 0022). 관리
     라우트는 내지 않는다. 여섯째인 too_many_requests 는 요청하는 쪽의 상한에 걸린 429 다(ADR 0023,
-    ADR 0010 의 2026-10-03 이력)."""
+    ADR 0010 의 2026-10-03 이력). 일곱째인 forbidden 은 요청 출처 검사의 403 이다(ADR 0062)."""
     schemas = app.openapi().get("components", {}).get("schemas", {})
 
     assert set(schemas["ErrorCode"]["enum"]) == {
         "unauthorized",
+        "forbidden",
         "invalid_request",
         "not_found",
         "conflict",
@@ -2275,7 +2320,7 @@ def test_켜고_끄는_라우트가_operation_id_와_봉투_에러_문서를_들
 
     assert operation["operationId"] == "set_plugin_enabled"
     errors = {status for status in operation["responses"] if not status.startswith("2")}
-    assert errors == {"401", "404", "422", "500"}
+    assert errors == {"401", "403", "404", "422", "500"}
     for status in errors:
         schema = operation["responses"][status]["content"]["application/json"]["schema"]
         assert schema == envelope, status
@@ -2711,7 +2756,7 @@ def test_확인_오퍼레이션_둘이_계약에_이름과_에러_문서와_no_s
     assert path["post"]["operationId"] == "check_connection_by_launching"
     for operation in path.values():
         errors = {status for status in operation["responses"] if not status.startswith("2")}
-        assert errors == {"401", "404", "422", "500"}
+        assert errors == {"401", "403", "404", "422", "500"}
         for status in errors:
             schema = operation["responses"][status]["content"]["application/json"]["schema"]
             assert schema == envelope, status
@@ -3142,6 +3187,257 @@ def test_트레이스_목록의_HTTP_모양이_core_의_요약과_표지와_같�
     }
 
 
+# 대화 목록 — 이어 가기로 이어진 실행들을 한 줄로(admin-login 07)
+
+CONVERSATION_FIELDS = {
+    "last_run",
+    "status",
+    "agent",
+    "first_request",
+    "requesting_account",
+    "principal",
+    "run_count",
+    "last_started_at",
+    "last_at",
+    "complete",
+}
+
+
+def _record(
+    run_id: str,
+    status: RunStatus,
+    *,
+    started: int,
+    previous: str | None = None,
+    request: str = "질문",
+    account: str | None = None,
+) -> RunRecord:
+    """분 단위로 시작 시각을 준 실행 기록. 마지막 시각은 시작 30초 뒤다."""
+    return RunRecord(
+        summary=_summary(
+            run_id,
+            status,
+            started=timedelta(minutes=started),
+            last=timedelta(minutes=started, seconds=30),
+        ),
+        previous_run=None if previous is None else RunId(previous),
+        request=request,
+        requesting_account=account,
+    )
+
+
+# 이어 간 대화 하나(conv-a → conv-b), 혼자인 실행 하나, 읽히지 않는 트레이스 하나.
+CONVERSATION_BROKEN = UnreadableTrace(run_id=RunId("conv-broken"), reason="깨졌다")
+CONVERSATION_RECORDS: tuple[RunRecord | UnreadableTrace, ...] = (
+    _record("conv-a", "finished", started=0, request="처음 질문", account="kim"),
+    _record("conv-b", "paused", started=5, previous="conv-a", request="이어서"),
+    _record("conv-solo", "failed", started=3, request="가" * 130),
+    CONVERSATION_BROKEN,
+)
+
+
+@pytest.fixture
+def conversation_traces() -> FakeTrace:
+    return FakeTrace(records=CONVERSATION_RECORDS)
+
+
+@pytest.fixture
+def conversation_app(
+    stderr: io.StringIO, plugins: FakePlugins, conversation_traces: FakeTrace
+) -> FastAPI:
+    return _admin_app(plugins=plugins, trace=conversation_traces, stderr=stderr)
+
+
+@pytest.fixture
+async def conversation_client(conversation_app: FastAPI) -> AsyncIterator[AsyncClient]:
+    transport = ASGITransport(app=conversation_app)
+    async with AsyncClient(transport=transport, base_url="http://admin.test") as opened:
+        yield opened
+
+
+def _ends(response: httpx.Response) -> list[str]:
+    return [
+        str(row["last_run"] if "last_run" in row else row["run_id"])
+        for row in response.json()["conversations"]
+    ]
+
+
+async def test_대화_목록이_이어_간_실행들을_한_줄로_묶고_표지를_맨_뒤에_낸다(
+    conversation_client: AsyncClient,
+) -> None:
+    response = await conversation_client.get("/conversations", headers=BEARER)
+
+    assert response.status_code == 200
+    body = response.json()
+    assert set(body) == {"conversations", "next_cursor"}
+    assert body["next_cursor"] is None
+    assert _ends(response) == ["conv-b", "conv-solo", "conv-broken"]
+    assert body["conversations"][0] == {
+        "last_run": "conv-b",
+        "status": "paused",
+        "agent": "calc",
+        "first_request": "처음 질문",
+        "requesting_account": "kim",
+        "principal": "alice",
+        "run_count": 2,
+        "last_started_at": "2026-09-23T12:05:00Z",
+        "last_at": "2026-09-23T12:05:30Z",
+        "complete": True,
+    }
+    assert body["conversations"][2] == {"run_id": "conv-broken", "reason": "깨졌다"}
+
+
+async def test_첫_요청은_앞_120자만_싣고_요청한_계정이_없으면_null_이다(
+    conversation_client: AsyncClient,
+) -> None:
+    response = await conversation_client.get("/conversations", headers=BEARER)
+
+    solo = next(
+        row for row in response.json()["conversations"] if row.get("last_run") == "conv-solo"
+    )
+    assert solo["first_request"] == "가" * 120
+    assert solo["requesting_account"] is None
+
+
+async def test_대화_목록은_질의가_없으면_포트가_상태_없이_기본_개수로_첫_쪽을_받는다(
+    conversation_client: AsyncClient, conversation_traces: FakeTrace
+) -> None:
+    await conversation_client.get("/conversations", headers=BEARER)
+
+    assert conversation_traces.conversation_calls == [
+        ListCall(status=None, limit=DEFAULT_LIMIT, after=None)
+    ]
+    assert conversation_traces.calls == []  # 트레이스 목록 경로는 부르지 않는다
+
+
+async def test_대화_목록의_status_limit_after_가_포트에_그대로_전달된다(
+    conversation_client: AsyncClient, conversation_traces: FakeTrace
+) -> None:
+    first = await conversation_client.get("/conversations", params={"limit": "1"}, headers=BEARER)
+    cursor = first.json()["next_cursor"]
+
+    await conversation_client.get(
+        "/conversations",
+        params={"status": "failed", "limit": "3", "after": cursor},
+        headers=BEARER,
+    )
+
+    # 커서는 끝 실행의 (시작 시각, 식별자)이고 실행 목록의 커서와 같은 모양이다.
+    assert conversation_traces.conversation_calls[-1] == ListCall(
+        status="failed",
+        limit=3,
+        after=Cursor(started_at=T0 + timedelta(minutes=5), run_id=RunId("conv-b")),
+    )
+
+
+async def test_대화_목록을_쪽으로_넘기며_읽으면_겹치거나_빠지지_않는다(
+    conversation_client: AsyncClient,
+) -> None:
+    seen: list[str] = []
+    after: str | None = None
+    for _ in range(5):
+        params = {"limit": "1", **({} if after is None else {"after": after})}
+        response = await conversation_client.get("/conversations", params=params, headers=BEARER)
+        seen.extend(_ends(response))
+        after = response.json()["next_cursor"]
+        if after is None:
+            break
+
+    assert seen == ["conv-b", "conv-solo", "conv-broken"]
+
+
+async def test_대화_목록의_status_는_끝_실행의_상태로_가르고_표지가_빠진다(
+    conversation_client: AsyncClient,
+) -> None:
+    paused = await conversation_client.get(
+        "/conversations", params={"status": "paused"}, headers=BEARER
+    )
+    finished = await conversation_client.get(
+        "/conversations", params={"status": "finished"}, headers=BEARER
+    )
+
+    assert _ends(paused) == ["conv-b"]
+    # 이어 간 앞 실행 conv-a 는 끝이 아니라 줄이 되지 않는다.
+    assert _ends(finished) == []
+
+
+async def test_잘못된_대화_질의는_422이고_포트가_불리지_않는다(
+    conversation_client: AsyncClient, conversation_traces: FakeTrace
+) -> None:
+    bad: list[tuple[dict[str, str], str]] = [
+        ({"status": "running"}, "query.status"),
+        ({"limit": "0"}, "query.limit"),
+        ({"limit": str(MAX_LIMIT + 1)}, "query.limit"),
+        ({"after": "!!!!"}, "query.after"),
+        ({"after": _opaque("not json")}, "query.after"),
+    ]
+    for params, field in bad:
+        response = await conversation_client.get("/conversations", params=params, headers=BEARER)
+
+        assert response.status_code == 422, params
+        assert response.json()["code"] == "invalid_request", params
+        assert [v["field"] for v in response.json()["violations"]] == [field], params
+    assert conversation_traces.conversation_calls == []
+
+
+async def test_대화_목록은_토큰이_없으면_401이고_포트가_불리지_않는다(
+    conversation_client: AsyncClient, conversation_traces: FakeTrace
+) -> None:
+    response = await conversation_client.get("/conversations")
+
+    assert response.status_code == 401
+    assert conversation_traces.conversation_calls == []
+
+
+def test_대화_목록이_계약에_이름_있는_스키마로_박힌다(conversation_app: FastAPI) -> None:
+    document = conversation_app.openapi()
+    schemas = document["components"]["schemas"]
+    operation = document["paths"]["/conversations"]["get"]
+
+    assert operation["operationId"] == "list_conversations"
+    assert operation["responses"]["200"]["content"]["application/json"]["schema"] == {
+        "$ref": "#/components/schemas/ConversationPage"
+    }
+    # 401·403·422 와 라우터 공통의 500 만 적는다. 409 도 429 도 내지 않는다.
+    assert set(operation["responses"]) == {"200", "401", "403", "422", "500"}
+    assert schemas["ConversationPage"]["properties"]["conversations"]["items"] == {
+        "$ref": "#/components/schemas/ConversationRow"
+    }
+    assert schemas["ConversationRow"] == {
+        "anyOf": [
+            {"$ref": "#/components/schemas/Conversation"},
+            {"$ref": "#/components/schemas/UnreadableTrace"},
+        ]
+    }
+    assert set(schemas["ConversationPage"]["required"]) == {"conversations", "next_cursor"}
+    assert set(schemas["Conversation"]["required"]) == CONVERSATION_FIELDS
+    assert schemas["Conversation"]["properties"]["first_request"]["maxLength"] == 120
+
+
+def test_대화_목록의_질의가_트레이스_목록과_같은_셋이다(app: FastAPI) -> None:
+    document = app.openapi()
+
+    def query_of(path: str) -> dict[str, object]:
+        """질의 이름과 타입과 한도. 설명 글은 `status` 의 뜻이 달라 견주지 않는다."""
+        parameters = document["paths"][path]["get"]["parameters"]
+        return {
+            parameter["name"]: {
+                key: value for key, value in parameter["schema"].items() if key != "description"
+            }
+            for parameter in parameters
+        }
+
+    assert query_of("/conversations") == query_of("/traces")
+
+
+def test_대화_목록의_HTTP_모양이_core_의_대화_줄과_같은_필드를_든다() -> None:
+    """관리 쪽 모델이 core 의 것을 옮긴 것이라 필드 목록이 두 곳이다. core 에 필드가 늘면 여기가
+    빨개져 관리 쪽이 조용히 뒤처지지 않는다."""
+    assert set(admin_conversations.Conversation.model_fields) == {
+        field.name for field in dataclasses.fields(ConversationLine)
+    }
+
+
 # 트레이스 상세 — 무엇이 어긋났는지 되짚는 자리(티켓 06)
 
 
@@ -3313,3 +3609,165 @@ def test_트레이스_상세의_HTTP_모양이_core_의_트레이스와_같은_�
     assert set(admin_traces.UnknownEvent.model_fields) == {
         field.name for field in dataclasses.fields(UnknownEvent)
     } | {"type"}
+
+
+# --- 요청 출처 검사(admin-login 01, ADR 0062 결정 "요청 출처 검사") ------------------------
+#
+# 다른 사이트나 같은 서버의 다른 페이지가 운영자의 브라우저를 빌려 관리 API와 운영자 채널을 부르면
+# 403 `forbidden` 이다. `Sec-Fetch-Site` 가 있으면 `same-origin` 만 받고, 없으면 `Origin` 도 없을
+# 때만 받는다(브라우저가 아닌 프로그램). 그 밖의 머리는 보지 않는다. 검사는 자격보다 앞이고
+# `/health` 와 최종 사용자 경로에는 걸리지 않는다.
+
+# (머리, 지나는가). 로그인이 필요한 경로 둘(관리 API 하나와 운영자 채널 하나)에 같은 표를 넣는다.
+ORIGIN_CASES: tuple[tuple[dict[str, str], bool], ...] = (
+    ({"Sec-Fetch-Site": "same-origin"}, True),
+    ({"Sec-Fetch-Site": "same-origin", "Origin": "https://admin.test"}, True),
+    ({"Sec-Fetch-Site": "same-site"}, False),
+    ({"Sec-Fetch-Site": "cross-site"}, False),
+    ({"Sec-Fetch-Site": "none"}, False),
+    ({"Sec-Fetch-Site": "cross-site", "Origin": "https://evil.example"}, False),
+    ({"Origin": "https://evil.example"}, False),
+    ({}, True),
+    ({"Sec-Fetch-Mode": "cors"}, True),
+)
+FORBIDDEN_CODE = "forbidden"
+FORBIDDEN_TEXT = "이 요청의 출처를 받지 않는다"
+
+
+@pytest.mark.parametrize(("headers", "passes"), ORIGIN_CASES)
+async def test_요청_출처_검사의_사례_표가_관리_API와_운영자_채널에_같다(
+    headers: dict[str, str], client: AsyncClient, *, passes: bool
+) -> None:
+    """지나는 요청은 자격까지 가서 그 경로의 답을 받는다(관리 200, 채널은 없는 경로라 404). 막힌
+    요청은 같은 토큰을 들고도 403 이다."""
+    admin = await client.get("/plugins", headers=BEARER | headers)
+    channel = await client.get(CHANNEL_GUARDED, headers=CHANNEL_BEARER | headers)
+
+    if passes:
+        assert (admin.status_code, channel.status_code) == (200, 404)
+        return
+    for response in (admin, channel):
+        assert response.status_code == 403
+        body = response.json()
+        assert body["code"] == FORBIDDEN_CODE
+        assert body["message"] == FORBIDDEN_TEXT
+        assert body["violations"] == []
+        assert body["request_id"] == response.headers[REQUEST_ID_HEADER]
+
+
+async def test_요청_출처_검사의_403_봉투는_머리의_값을_싣지_않는다(client: AsyncClient) -> None:
+    headers = {"Sec-Fetch-Site": "cross-site", "Origin": "https://canary-origin.example"}
+
+    response = await client.get("/plugins", headers=BEARER | headers)
+
+    assert response.status_code == 403
+    assert "canary-origin" not in response.text
+    assert "cross-site" not in response.text
+    assert "www-authenticate" not in response.headers
+
+
+async def test_요청_출처_검사는_자격보다_먼저라_토큰이_없어도_출처가_틀리면_403이다(
+    client: AsyncClient,
+) -> None:
+    """`Origin` 이 있고 토큰이 없는 요청은 401 이 아니라 403 이다. 어느 경로가 로그인을 요구하는지
+    다른 사이트에 알리지 않는다. 출처가 맞고 토큰이 없으면 지금처럼 401 이다."""
+    foreign = await client.get("/plugins", headers={"Origin": "https://evil.example"})
+    plain = await client.get("/plugins")
+    same = await client.get("/plugins", headers={"Sec-Fetch-Site": "same-origin"})
+
+    assert (foreign.status_code, plain.status_code, same.status_code) == (403, 401, 401)
+
+
+async def test_요청_출처_검사는_없는_경로에도_걸려_404가_아니라_403이다(
+    client: AsyncClient,
+) -> None:
+    response = await client.get(GUARDED, headers={"Origin": "https://evil.example"})
+
+    assert response.status_code == 403
+
+
+async def test_요청_출처_검사는_health_와_최종_사용자_경로에는_걸리지_않는다(
+    stderr: io.StringIO,
+) -> None:
+    """`Origin` 과 `Sec-Fetch-Site: cross-site` 가 있어도 `/health` 는 200 이고, 최종 사용자 경로는
+    토큰이 없으면 401, 맞는 토큰이면 라우팅까지 가며 허용 출처의 CORS 헤더가 지금처럼 붙는다."""
+    app = _signed_app(stderr)
+    foreign = {"Origin": ORIGIN_A, "Sec-Fetch-Site": "cross-site"}
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://site.test") as c:
+        health = await c.get("/health", headers=foreign)
+        refused = await c.get(END_USER_GUARDED, headers=foreign)
+        routed = await c.get(END_USER_GUARDED, headers=foreign | bearer(sign(KEY_A1, _good())))
+        preflight = await c.options(END_USER_GUARDED, headers=_preflight(ORIGIN_A))
+
+    assert health.status_code == 200
+    assert refused.status_code == 401
+    assert routed.status_code == 404
+    assert routed.headers[ALLOW_ORIGIN] == ORIGIN_A
+    assert preflight.status_code == 200
+
+
+async def test_접두사를_문자열로만_공유하는_경로에는_검사가_걸린다(client: AsyncClient) -> None:
+    """검사의 면 가르기도 경로 조각 단위다. `/end-userx` 와 `/healthz` 는 운영자 경로다."""
+    foreign = {"Origin": "https://evil.example"}
+
+    lookalike = await client.get("/end-userx", headers=BEARER | foreign)
+    health_like = await client.get("/health/", headers=BEARER | foreign)
+
+    assert lookalike.status_code == 403
+    assert health_like.status_code == 403
+
+
+async def test_출처_머리가_없는_OPTIONS_는_검사를_지나_운영자_경로에서_인증의_401이다(
+    client: AsyncClient,
+) -> None:
+    """`Origin` 도 `Sec-Fetch-Site` 도 없는 `OPTIONS` 는 브라우저가 아닌 프로그램의 요청이다. 출처
+    검사를 지나 인증이 받으므로 403 이 아니라 401 이다(CORS 독스트링과 `http.md` 가 말한 갈래)."""
+    for path in ("/plugins", CHANNEL_PREFIX):
+        response = await client.options(path)
+        assert response.status_code == 401, path
+
+
+async def test_인증_없이_열린_경로의_목록이_늘어도_그_경로는_출처_검사를_받는다(
+    client: AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """검사는 `/health` 를 이름으로 뺀다. 인증 없이 열린 경로(`PUBLIC_PATHS`)가 로그인 같은 경로로
+    늘어도 그 경로는 다른 사이트가 부를 수 없어야 한다(ADR 0011 2026-11-15 이력)."""
+    monkeypatch.setattr(auth_module, "PUBLIC_PATHS", frozenset({"/health", "/opened-later"}))
+
+    foreign = await client.get("/opened-later", headers={"Origin": "https://evil.example"})
+    same = await client.get("/opened-later", headers={"Sec-Fetch-Site": "same-origin"})
+
+    # 막히지 않은 쪽은 인증을 지나 라우터에 닿아 이 경로가 없다는 404 가 된다.
+    assert (foreign.status_code, same.status_code) == (403, 404)
+
+
+def test_403은_운영자_경로_전부가_문서에_적고_health_와_최종_사용자_경로는_적지_않는다(
+    app: FastAPI,
+) -> None:
+    """내는 쪽(검사)과 적는 쪽(문서)이 같은 티켓에 있어야 계약 밖의 403 이 나가지 않는다."""
+    operations = _documented_operations(app)
+    paths = app.openapi()["paths"]
+    assert operations, "경로가 없으면 이 전수 검사는 403 을 한 번도 재지 않는다"
+
+    for method, path in operations:
+        responses = paths[path][method.lower()]["responses"]
+        # 로그인과 첫 계정 확인은 인증 없이 열리지만 출처 검사는 받으므로 403 을 문서에 적는다
+        checked = path != "/health" and _surface_of(path) != "end_user"
+        assert ("403" in responses) is checked, (method, path)
+        if checked:
+            reference = responses["403"]["content"]["application/json"]["schema"]["$ref"]
+            assert str(reference).endswith("/ErrorEnvelope"), (method, path)
+
+
+def test_429를_내는_라우트는_최종_사용자_경로의_넷_그대로다(app: FastAPI) -> None:
+    """이 기능은 429 를 내지 않는다. 403 을 더해도 429 의 봉투와 라우트 수는 바뀌지 않는다."""
+    paths = app.openapi()["paths"]
+    emitting = sorted(
+        (method.upper(), path)
+        for path, operations in paths.items()
+        for method, operation in operations.items()
+        if "429" in operation["responses"]
+    )
+
+    assert len(emitting) == 4
+    assert all(_surface_of(path) == "end_user" for _, path in emitting)

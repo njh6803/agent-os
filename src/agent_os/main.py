@@ -22,7 +22,7 @@ import os
 import re
 import sys
 import tomllib
-from collections.abc import Sequence
+from collections.abc import Awaitable, Callable, Sequence
 from ipaddress import IPv6Address
 from pathlib import Path
 from typing import Literal, NamedTuple, TextIO
@@ -49,15 +49,26 @@ from agent_os.channel.cli.main import (
     EXIT_FINISHED,
     MigrateArgs,
     ResumeArgs,
+    RotateKeyArgs,
     RunArgs,
     ServeArgs,
+    SystemAdminArgs,
     parse_args,
     resume_command,
     run_command,
 )
+from agent_os.channel.cli.operator import (
+    Refused,
+    check_name,
+    password_hash_of,
+    rotate_key_command,
+    system_admin_command,
+)
 from agent_os.channel.http.limits import DEFAULT_CONCURRENT_RUNS
 from agent_os.core.ports import PluginError
 from agent_os.core.run import DEFAULT_RUN_TIMEOUT_SECONDS
+from agent_os.http.accounts import AccountStore
+from agent_os.http.login_tokens import read_login_durations
 from agent_os.http.sites import PRINCIPAL_SEPARATOR, Site, SiteKey, SiteLimits, Sites
 from agent_os.sdk import (
     PLUGIN_NAME_PATTERN,
@@ -79,7 +90,8 @@ DATABASE_URL_ENV = "AGENT_OS_DATABASE_URL"
 # 진단에 그대로 실려서, 순서가 실행마다 달라지면 운영자가 읽는 문장이 달라지기 때문이다.
 # 관리 화면과 위젯의 시작 래퍼(`web/apps/admin/tools/loopback.ts`,
 # `web/apps/widget/tools/start.ts`)와 위젯 미리보기 페이지의 설정
-# 읽기(`web/apps/portal/server/config.ts`)가 같은 목록과 같은 예외를 따로 든다. 바꾸면 넷을 함께
+# 읽기(`web/apps/portal/server/config.ts`)와 위젯 관리 서버의 `widget-admin serve`
+# (`widget-admin/src/widget_admin/main.py`)가 같은 목록과 같은 예외를 따로 든다. 바꾸면 다섯을 함께
 # 고치고, 같은 판정을 내는지는 `tests/fixtures/container_network/cases.json` 이 잠근다.
 LOOPBACK_HOSTS = ("127.0.0.1", "::1")
 # 루프백 규칙의 예외(ADR 0056 결정 "루프백 규칙의 예외"). 둘이 함께 있을 때만 `0.0.0.0` 하나가
@@ -94,6 +106,9 @@ CONTAINER_NETWORK_HOST = "0.0.0.0"
 # 취소되어 결말 없음이 된다. 5 초는 결말 직전의 실행이 마지막 이벤트를 흘릴 여유이고, 모델 호출
 # 하나(수십 초)를 기다려 주는 길이가 아니다. 그 실행은 트레이스에 결말 없음으로 남는다.
 SHUTDOWN_GRACE_SECONDS = 5
+# 환경 변수의 값이 범위를 벗어난 서버가 끝나는 종료 코드. 명령줄 사용법이 틀렸을 때 argparse 가
+# 끝나는 코드와 같다. 구성 오류 목록의 1 과 갈라, 운영자가 값을 고쳐야 하는 끝을 코드로 알아본다
+EXIT_BAD_SETTING = 2
 
 _NO_ADMIN_TOKEN_DIAGNOSTIC = (
     f"{ADMIN_TOKEN_ENV} 가 비어 있다. 관리 API 는 토큰 없이 서지 않는다(ADR 0011).\n"
@@ -161,7 +176,9 @@ _NOT_POSITIVE_CONCURRENT_RUNS_DIAGNOSTIC = (
 
 
 def main(argv: list[str] | None = None) -> int:
-    _use_utf8(sys.stdout, sys.stderr)
+    # 표준 입력도 맞춘다. 파이프로 넣는 비밀번호의 한글이 cp949 로 읽혀 다른 글이 되면 해시가
+    # 달라진다
+    _use_utf8(sys.stdin, sys.stdout, sys.stderr)
     args = parse_args(argv)
     # serve 를 먼저 가르는 이유는 serve 가 기본 모델의 문제를 다른 구성 오류와 한 목록에 모아 내기
     # 때문이다. 모델을 여기서 확인하면 serve 의 진단이 모델 하나에서 먼저 끊긴다.
@@ -171,6 +188,11 @@ def main(argv: list[str] | None = None) -> int:
     # 않으므로 그것들의 구성 오류에 막히지 않는다.
     if isinstance(args, MigrateArgs):
         return _migrate()
+    # 운영자 명령도 플러그인과 모델과 OS 사용자를 읽지 않는다. 계정은 데이터베이스에만 기댄다
+    if isinstance(args, SystemAdminArgs):
+        return _system_admin(args)
+    if isinstance(args, RotateKeyArgs):
+        return _rotate_key()
     user = getpass.getuser()
     problem = _os_user_problem(user) or _model_problem(args.model, args.plugins_root)
     if problem is not None:
@@ -228,6 +250,12 @@ def _serve(args: ServeArgs) -> int:
     넘기고(`lifespan="on"`), 확인에서 멈추면 uvicorn 이 종료 코드 3 으로 끝난다. 이 함수가 3 을 1 로
     바꾸지 않는다.
     """
+    # 유지 시간은 다른 구성 오류와 달리 종료 코드 2 로 끝난다. 값 셋의 범위와 서로의 관계를 먼저
+    # 보고, 틀리면 다른 점검 없이 그 문구만 찍는다
+    durations = read_login_durations(os.environ)
+    if isinstance(durations, str):
+        sys.stderr.write(f"{durations}\n")
+        return EXIT_BAD_SETTING
     admin_token = os.environ.get(ADMIN_TOKEN_ENV, "")
     channel_token = os.environ.get(CHANNEL_TOKEN_ENV, "")
     user = getpass.getuser()
@@ -241,6 +269,7 @@ def _serve(args: ServeArgs) -> int:
     if problems or not isinstance(sites, Sites) or isinstance(database_url, str):
         sys.stderr.write("".join(f"{problem}\n" for problem in problems))
         return EXIT_FAILED
+    database = _build_database(database_url)
     uvicorn.run(
         create_app(
             plugins=FilesystemPlugins(args.plugins_root),
@@ -256,7 +285,9 @@ def _serve(args: ServeArgs) -> int:
             run_timeout_seconds=args.run_timeout_seconds,
             end_user_concurrent_runs=args.end_user_concurrent_runs,
             stderr=sys.stderr,
-            database=_build_database(database_url),
+            database=database,
+            accounts=database.accounts(),
+            login_durations=durations,
         ),
         host=args.host,
         port=args.port,
@@ -319,6 +350,78 @@ async def _migrate_database(database: PostgresDatabase) -> int:
         await database.close()
     (sys.stdout if result.ok else sys.stderr).write(f"{result.message}\n")
     return EXIT_FINISHED if result.ok else EXIT_FAILED
+
+
+def _system_admin(args: SystemAdminArgs) -> int:
+    """시스템 관리자를 만들거나 비밀번호를 다시 정한다. 주소는 환경 변수로만 받는다.
+
+    입력을 먼저 거른다: 이름 규칙, 주소를 읽는지, 비밀번호와 그 규칙. 데이터베이스에 닿기 전이라
+    잘못된 입력은 기다림 없이 끝난다. 해시도 여기서 만들어, 느린 해시가 연결을 쥐고 있지 않게 한다.
+    비밀번호를 다 친 뒤에야 데이터베이스가 닿지 않는 것을 알 수 있다는 것이 치르는 값이다. 닿지
+    못하는 서버에서 치는 일은 드물고, 닿는지부터 보려면 터미널 입력을 이벤트 루프 안에서 기다려야 해
+    Ctrl+C 에 걸린다.
+    """
+    name = check_name(args.name)
+    if isinstance(name, Refused):
+        sys.stderr.write(f"{name.text}\n")
+        return EXIT_FAILED
+    url = _read_database_url()
+    if isinstance(url, str):
+        sys.stderr.write(f"{url}\n")
+        return EXIT_FAILED
+    password_hash = password_hash_of(sys.stdin, getpass.getpass)
+    if isinstance(password_hash, Refused):
+        sys.stderr.write(f"{password_hash.text}\n")
+        return EXIT_FAILED
+    return run_interruptibly(
+        lambda: _on_database(
+            _build_database(url),
+            lambda accounts: system_admin_command(
+                name,
+                password_hash,
+                accounts=accounts,
+                clock=SystemClock(),
+                stdout=sys.stdout,
+                stderr=sys.stderr,
+            ),
+        )
+    )
+
+
+def _rotate_key() -> int:
+    """서명 키를 새 난수로 바꾼다. 주소는 환경 변수로만 받고, 비밀번호는 받지 않는다.
+
+    도는 `serve` 는 메모리의 옛 키를 10초까지 더 쓰므로, 명령은 그 사실을 알리는 글을 찍는다.
+    """
+    url = _read_database_url()
+    if isinstance(url, str):
+        sys.stderr.write(f"{url}\n")
+        return EXIT_FAILED
+    return run_interruptibly(
+        lambda: _on_database(
+            _build_database(url),
+            lambda accounts: rotate_key_command(
+                accounts=accounts, clock=SystemClock(), stdout=sys.stdout
+            ),
+        )
+    )
+
+
+async def _on_database(
+    database: PostgresDatabase, command: Callable[[AccountStore], Awaitable[int]]
+) -> int:
+    """서버가 뜰 때와 같은 확인(닿는지, 표의 판)을 지난 뒤에 명령을 돈다. 예외는 까닭만 싣는다."""
+    try:
+        problem = await database.startup_problem()
+        if problem is not None:
+            sys.stderr.write(f"{problem}\n")
+            return EXIT_FAILED
+        return await command(database.accounts())
+    except Exception as error:  # 어떤 예외든 까닭만 싣는 글로 바꿔 끝낸다
+        sys.stderr.write(f"{database.unexpected_problem(error)}\n")
+        return EXIT_FAILED
+    finally:
+        await database.close()
 
 
 class ContainerNetwork(NamedTuple):
@@ -691,8 +794,8 @@ def _key_id_problems(place: str, entries: Sequence[_PublicKeyEntry]) -> list[str
 
 # 허용 출처의 표기(web-widget 티켓 04, ADR 0024). 값은 브라우저가 `Origin` 헤더에 싣는 직렬화
 # 그대로여야 한다 — 다른 표기는 CORS 와 `frame-ancestors` 에서 조용히 어느 출처와도 맞지 않는다.
-# 규칙의 이름과 차례와 사례는 `tests/fixtures/site_file/` 가 원천이고, 위젯 빌드
-# (`web/packages/site-file/src/site-file.ts`)가 같은 차례로 판정한다. 차례가 다르면 두 규칙을 함께
+# 규칙의 이름과 차례와 사례는 `tests/fixtures/site_file/` 가 원천이고, 위젯이 뜰 때 읽는
+# `web/packages/site-file/src/site-file.ts` 가 같은 차례로 판정한다. 차례가 다르면 두 규칙을 함께
 # 어긴 값에서 두 언어가 다른 이름을 낸다.
 type _OriginRule = Literal[
     "wildcard",
@@ -913,7 +1016,8 @@ async def _resume(args: ResumeArgs, default_model: PluginName, approver: Princip
 
 
 def _use_utf8(*streams: TextIO) -> None:
-    """Windows 콘솔의 cp949 가 한국어 진단을 깨뜨리지 않게 한다(CLAUDE.md 환경 함정)."""
+    """Windows 콘솔의 cp949 가 한국어 진단을 깨뜨리지 않게 하고(CLAUDE.md 환경 함정), 파이프로 넣은
+    한글 비밀번호가 표준 입력에서 다른 글로 읽혀 해시가 달라지는 것도 막는다."""
     for stream in streams:
         if isinstance(stream, io.TextIOWrapper):
             stream.reconfigure(encoding="utf-8")
