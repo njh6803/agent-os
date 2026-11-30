@@ -202,13 +202,16 @@ services:
     image: ${AGENT_OS_NAMESPACE}/agent-os-widget:${AGENT_OS_VERSION}
     environment:
       AGENT_OS_CONTAINER_NETWORK: "1"
-    # 위젯은 뜰 때 사이트 파일로 빌드하므로 루트를 읽기 전용으로 두지 않고 메모리 제한도 두지 않는다.
+    # 위젯은 이미지를 지을 때 빌드해 두고, 뜰 때는 사이트 파일을 읽어 파일 둘만 쓴다. 쓰는 자리는 메모리에 두는 폴더 하나다.
+    # 메모리 제한은 두지 않는다. 뜬 직후의 최고치만 재었고 오래 띄운 위젯의 메모리는 재지 않아 값을 고를 근거가 모자라다.
+    read_only: true
+    tmpfs:
+      - /run/agent-os-widget:uid=10001,gid=10001,mode=0700
     restart: unless-stopped
     volumes:
       - ./site:/etc/agent-os/site:ro
     healthcheck:
       <<: *health
-      start_period: 300s
       test:
         - CMD
         - node
