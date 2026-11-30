@@ -39,7 +39,12 @@ export const ORIGIN = "https://localhost";
 /** 서버의 127.0.0.1 에만 발행하는 관리 화면. */
 export const ADMIN_ORIGIN = "http://127.0.0.1:3000";
 
-/** `docker compose up --wait` 가 모든 컨테이너를 기다리는 상한(초). 위젯이 뜰 때 사이트 파일로 빌드하는 시간이 대부분이다. */
+/**
+ * `docker compose up --wait` 가 모든 컨테이너를 기다리는 상한(초). 위젯은 뜰 때 빌드하지 않으므로(widget-runtime-values 티켓
+ * 03) 이 값이 위젯의 빌드를 담을 까닭은 없어졌다. 그래도 줄이지 않고 그대로 둔다. 줄일 근거가 되는 시간, 곧 찬 러너에서
+ * 이미지를 받고 데이터베이스를 처음 채우며 올리는 시간을 재지 못했다. 이 PC에서 잰 것은 데이터베이스 볼륨이 남은 채 배치를
+ * 내렸다 올리는 사례 전체의 22초(2026-11-28)뿐이다. 첫 판을 내며 CI 의 이 시간을 재 본 뒤에 줄인다.
+ */
 export const UP_WAIT_SECONDS = 420;
 
 export function deployment(): {
