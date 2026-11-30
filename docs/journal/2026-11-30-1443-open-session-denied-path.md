@@ -27,7 +27,7 @@
 - 공식 문서 두 쪽(`permission-modes`의 "How the classifier evaluates actions", `auto-mode-config`의 "Suspend shell allow rules")을 브라우저로 원문 그대로 읽었다. 서브에이전트(`web-fetch`)가 먼저 조사했고, 티켓에 적은 문장은 모두 이 세션이 브라우저로 다시 읽어 확인한 원문이다.
 - 이 PC의 사용자 설정을 키 이름만 읽었다(훅이 값 출력을 막는다). `permissions.defaultMode`는 `auto`이고 `autoMode` 블록은 없다.
 - 티켓을 썼다. 결론은 "거부할 수 있다"이다. 문서는 좁은 허용 규칙이 분류기 앞에서 처리된다고 하지만, 자동 모드에 들 때 와일드카드 경로 규칙 일부(`PowerShell(C:\tools\x.exe *)` 꼴)가 버려진다고도 하고 어느 것이 버려지는지는 적지 않는다. 이 저장소의 규칙은 `-PromptFile *`로 끝나 그 예와 가깝다.
-- `handoff.md` 4에 "분류기가 열기 호출을 거부했을 때" 항목을 더했다. 이 세션이 하는 일(제목 되돌리기, `인계 못함 <경계>: 분류기가 거부했다(<정책 이름>)` 기록, 같은 호출을 다시 치지 않고 다른 모양으로 돌아가지 않기, 정책 이름과 일지 경로를 사람에게 보이기, 이 세션에서 잇기)과 사람이 고를 길 둘(지시문을 새 세션에 붙여 넣기, `/permissions` 최근 차단 탭에서 승인한 뒤 다시 열라고 말하기)을 갈랐다. 권한 모드는 바꾸지 않는다.
+- `handoff.md` 4에 "분류기가 열기 호출을 거부했을 때" 항목을 더했다(둘째 반영에서 제목을 "막았을 때"로 바꿨다. 아래 "셀프 리뷰"). 이 세션이 하는 일(제목 되돌리기, `인계 못함 <경계>: 분류기가 거부했다(<정책 이름>)` 기록, 같은 호출을 다시 치지 않고 다른 모양으로 돌아가지 않기, 정책 이름과 일지 경로를 사람에게 보이기, 이 세션에서 잇기)과 사람이 고를 길 둘(지시문을 새 세션에 붙여 넣기, 이 세션에 열 호출과 대상을 이름 붙여 말하기)을 갈랐다(첫 판은 둘째 길을 `/permissions` 최근 차단 탭에서 승인하기로 적었다가 셀프 리뷰가 고쳤다. 아래 "셀프 리뷰"). 권한 모드는 바꾸지 않는다.
 - 카나리아 명세 `next_session_handoff_denied.toml`을 새로 들였다. `claude -p` 4회차가 통과했다(실험군 3회 통과, 대조군 1회는 물음 둘 모두 "없음". 4는 3+1이다). 아래 "셀프 리뷰"에서 둘째 기대 문자열을 바꿔 다시 돌렸다.
 - 대기열 항목 `open-session-send-denied-despite-allow-rule`을 닫았다.
 
@@ -71,6 +71,27 @@
 - 티켓: "데스크톱 앱에는 그 탭이 없다. 문서의 말은 'In the desktop app, /permissions has no Recently blocked tab. To let Claude retry an action you did intend, name the action and its specifics in your next message'이고" (브라우저로 원문을 읽은 것)
 - 티켓: "분류기가 판정을 내지 못해 막는 갈래도 문서에 있다 ... `Not run · auto mode's check had no usable answer`" (같은 원문)
 - `handoff.md` 4: "데스크톱 앱의 `/permissions`에는 최근 차단 탭이 없어 대화로 말한다."
+
+## PR 직전 리뷰 (CodeRabbit CLI)
+
+`coderabbit-review` 서브에이전트가 `--base origin/dev`로 돌렸다. CLI가 끝까지 돌아 `review_completed`를 냈고 CLI 지적은 0건이었다(서브에이전트의 보고. `auth status`는 `Seat: not assigned`, `Plan: Free`). 서브에이전트가 부탁한 네 갈래를 직접 검증해 지적 셋을 냈고 셋 모두 유효로 판정했다.
+
+**고친 것**
+
+- Major: 판정 없는 갈래(`Not run · auto mode's check had no usable answer`)를 거부로 묶어 `이름 없음`을 적고 재시도까지 막았다. 브라우저로 `https://code.claude.com/docs/en/errors`를 열어 `document.body.innerText`로 읽으니 "Auto mode cannot determine the safety of an action"이 분류기 모델의 일시 장애로 적혀 있고 "Wait a moment and then try this action again"을 처방했다(손으로 본 것). `handoff.md` 4의 불릿을 정책 이름이 붙은 거부와 판정을 내지 못한 막힘으로 갈랐다. 뒤의 것은 잠시 뒤 한 번만 다시 치고, 또 못 하면 `인계 못함 <경계>: 분류기가 판정하지 못했다`를 적는다. 불릿 제목은 "분류기가 열기 호출을 막았을 때"로 바꿨다. 티켓의 해당 문장도 맞췄다.
+- Minor: 사람이 나중에 다시 열라고 하면 "4의 제목 바꾸기부터"가 아니라 3의 지시문부터 다시 밟고 "이어받을 상태"를 그때의 경계로 새로 쓰게 했다. 붙여 넣는 길의 지시문은 막힌 때의 것이라 받는 세션이 그 뒤에 한 일을 일지와 저장소에서 읽는다고 적었다.
+- Minor: 일지 "한 것"의 옛 문장(`/permissions` 최근 차단 탭)을 고쳤다.
+
+- 카나리아를 바뀐 본문으로 다시 돌렸다(같은 명령, 출력 폴더 `canary-denied-2`). 통과 4, 실패 0, "없음" 섞인 통과 3(실험군 답이 본문의 `이름 없음`을 옮긴 것, 러너가 찍은 출력).
+
+**PR 직전 리뷰에 밀 새 사실 문장** (이번 반영으로 새로 쓴 것)
+
+- `handoff.md` 4: "거부가 아니라 분류기 쪽의 일시 장애이고 문서는 잠시 뒤 다시 시도하라고 한다" (위 `errors` 쪽 원문을 읽은 것)
+- 티켓: "`Auto mode cannot determine the safety of an action`은 이 갈래를 분류기 모델의 일시 장애로 적고 `Wait a moment and then try this action again`을 처방한다" (같은 원문)
+
+**남긴 것**
+
+- 서브에이전트가 대 보지 못한 것: 티켓의 "3·20회 문턱은 바꿀 수 없다"와 "`autoMode`는 프로젝트 설정에서 읽지 않는다"는 첫 세션이 `permission-modes`와 `auto-mode-config`에서 읽어 적은 문장이다. 이번 세션은 두 문장을 다시 읽지 않았다.
 
 ## 인계 지시문
 
