@@ -36,7 +36,9 @@ if (siteFile === "-") {
   env.AGENT_OS_SITE_FILE = siteFile;
 }
 const buildStarted = performance.now();
-await buildElement(env, outDir);
+// widget-runtime-values 티켓 03: 지금의 `buildElement` 는 (outDir?) 만 받고 사이트 파일을 읽지 않는다. 위의 env 와 사이트 파일 인자는
+// 번들에 아무 영향도 주지 않는다(재던 값이 달라진 까닭. 옛 판은 (env, outDir) 를 받아 사이트 파일의 상한을 번들에 담았다).
+await buildElement(outDir);
 const buildMs = performance.now() - buildStarted;
 
 const bytes = fs.readFileSync(path.join(outDir, ELEMENT_FILE));

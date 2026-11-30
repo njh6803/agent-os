@@ -1,5 +1,5 @@
 # 사이트 파일 틀. 운영자가 사이트마다 항목 하나를 채운다. serve, 위젯, 위젯 미리보기 페이지가 이 파일을 읽는다.
-# 위젯은 뜰 때 이 파일로 빌드하므로, 고친 뒤에는 위젯과 serve 를 다시 띄운다
+# 위젯은 뜰 때 이 파일을 읽어 허용 출처와 요청 글자 수 상한을 받으므로, 고친 뒤에는 위젯과 serve 를 다시 띄운다
 # (`docker compose restart widget serve portal`).
 schema_version = "1"
 

@@ -7,7 +7,7 @@
 // 지나도록 재생성 사례 앞에 둔다.
 
 import { randomBytes } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { request as httpsRequest } from "node:https";
 import { dirname, join } from "node:path";
 import { expect, test } from "@playwright/test";
@@ -36,7 +36,8 @@ const SERVICES = [
   "widget-admin-postgres",
   "widget-admin",
 ] as const;
-// 배치를 내렸다 다시 띄우는 사례의 상한. 다시 띄울 때 위젯이 사이트 파일로 다시 빌드한다.
+// 배치를 내렸다 다시 띄우는 사례의 상한. `up --wait` 의 상한(UP_WAIT_SECONDS)에 내리기와 확인의 여유를 더한다. 위젯은 이미지에
+// 지어 둔 빌드로 서므로 다시 띄워도 빌드하지 않는다.
 const RESTART_TIMEOUT_MS = (UP_WAIT_SECONDS + 180) * 1000;
 const COVER_TITLE = "질문하기 전에 읽어 주세요";
 const ACKNOWLEDGE = "확인하고 질문하기";
@@ -572,6 +573,258 @@ async function imageOf(target: string): Promise<string> {
   }
   return image.trim();
 }
+
+/** `docker inspect --format` 의 출력 하나. 템플릿은 호출하는 쪽이 정한다. */
+async function inspect(container: string, format: string): Promise<string> {
+  const printed = await succeed("docker", ["inspect", "--format", format, container], {
+    timeoutMs: 60_000,
+  });
+  return printed.trim();
+}
+
+/** 위젯 서비스의 컨테이너 이름 하나. 없거나 둘 이상이면 던진다. */
+async function widgetContainer(): Promise<string> {
+  const widgets = await containersOf("widget");
+  const [only] = widgets;
+  if (only === undefined || widgets.length !== 1) {
+    throw new Error(`위젯 컨테이너가 하나여야 한다: ${JSON.stringify(widgets)}`);
+  }
+  return only.name;
+}
+
+const WIDGET_VALUES_URL = `${ORIGIN}/widget/runtime.json`;
+const WRITABLE_FOLDER = "/run/agent-os-widget";
+
+test("위젯은 이미지에 지어 둔 빌드로 읽기 전용 루트에서 빌드 없이 뜨고 쓰는 곳은 메모리 폴더 하나다", async () => {
+  const widgets = await containersOf("widget");
+  expect(widgets.map(({ state, health }) => [state, health])).toEqual([["running", "healthy"]]);
+  const name = await widgetContainer();
+
+  expect(await inspect(name, "{{.HostConfig.ReadonlyRootfs}}")).toBe("true");
+  expect(JSON.parse(await inspect(name, "{{json .HostConfig.Tmpfs}}"))).toEqual({
+    [WRITABLE_FOLDER]: "uid=10001,gid=10001,mode=0700",
+  });
+  // 시작 유예는 다른 컨테이너와 같은 30초다(compose 의 공통 확인 설정). 지금까지 위젯만 300초였다.
+  const health: unknown = JSON.parse(await inspect(name, "{{json .Config.Healthcheck}}"));
+  expect(health).toMatchObject({ StartPeriod: 30_000_000_000 });
+
+  // 쓰는 곳은 메모리 폴더 하나다. 앱 폴더는 쓰지 못하고, 그 폴더에는 시작 래퍼가 쓴 파일 둘이 든다.
+  const writable = await compose().inService("widget", [
+    "sh",
+    "-c",
+    `touch ${WRITABLE_FOLDER}/probe && rm ${WRITABLE_FOLDER}/probe && echo writable`,
+  ]);
+  expect(writable.trim()).toBe("writable");
+  const elsewhere = await compose().inService("widget", [
+    "sh",
+    "-c",
+    "touch /app/web/apps/widget/probe 2>/dev/null && echo writable || echo readonly",
+  ]);
+  expect(elsewhere.trim()).toBe("readonly");
+  const written = await compose().inService("widget", ["ls", WRITABLE_FOLDER]);
+  expect(written.split("\n").filter((line) => line !== "")).toEqual([
+    "routes-manifest.json",
+    "runtime.json",
+  ]);
+
+  // 시험 쪽 도구는 이미지에 없다. pnpm 이 Next 의 선택 피어 의존성으로 끌어오는 playwright 도 지워 둔다.
+  const installed = await compose().inService("widget", ["ls", "/app/web/node_modules/.pnpm"]);
+  expect(
+    installed
+      .split("\n")
+      .filter((entry) => /^@?playwright|^vitest|^vite@|^typescript@/.test(entry)),
+  ).toEqual([]);
+
+  // 뜰 때 빌드하지 않고 받은 값을 한 줄로 알린다.
+  const logs = await compose().ensure(["logs", "--no-color", "widget"], 60_000);
+  expect(logs).toContain("위젯이 받은 값: 허용 출처 ");
+  expect(logs).not.toContain("optimized production build");
+});
+
+test("허용 출처의 페이지만 위젯 페이지를 품고 다른 출처의 페이지는 품지 못한다", async ({
+  page,
+  request,
+}) => {
+  // 사이트 파일에 적은 출처가 응답 머리에 실린다. 빌드는 사이트 파일 없이 했고 이 값은 뜰 때 받은 것이다.
+  const shell = await request.get(`${ORIGIN}/widget`);
+  expect(shell.status()).toBe(200);
+  expect(shell.headers()["content-security-policy"]).toBe(`frame-ancestors ${ORIGIN}`);
+
+  const embedder = (origin: string): string => `${origin}/embed-check`;
+  const html = `<!doctype html><title>embed</title><iframe src="${ORIGIN}/widget"></iframe>`;
+  for (const origin of [ORIGIN, "https://other.example"]) {
+    await page.route(embedder(origin), (route) =>
+      route.fulfill({ contentType: "text/html", body: html }),
+    );
+  }
+
+  // 같은 출처에서 품으면 위젯 페이지가 그대로 뜬다.
+  await page.goto(embedder(ORIGIN));
+  await expect
+    .poll(() => page.frames().map((frame) => frame.url()))
+    .toEqual([embedder(ORIGIN), `${ORIGIN}/widget`]);
+
+  // 다른 출처에서 품으면 위젯 페이지는 위에서 본 응답 머리 그대로 답하고, 브라우저가 그 머리를 읽어 틀을 오류 페이지로 막는다.
+  // 같은 주소의 응답은 브라우저가 앞서 받은 것을 다시 쓸 수 있어 응답이 왔는지는 기다리지 않고 틀의 주소만 본다.
+  await page.goto(embedder("https://other.example"));
+  await expect
+    .poll(() => page.frames().map((frame) => frame.url()))
+    .toEqual([embedder("https://other.example"), "chrome-error://chromewebdata/"]);
+});
+
+const CHANGED_REQUEST_CHARS = 1_234;
+
+// 배포 안내가 운영자에게 주는 명령(deploy/standalone/README.md 의 "사이트 파일이나 위젯 테스트 페이지 설정을 고쳤을 때")이다.
+const GUIDE_RESTART = ["restart", "serve", "widget", "portal"];
+
+test("사이트 파일의 요청 글자 수 상한을 고치고 안내의 명령으로 다시 띄우면 값 파일과 입력창이 새 상한을 따른다", async ({
+  browser,
+  page,
+  request,
+}, testInfo) => {
+  test.setTimeout(RESTART_TIMEOUT_MS);
+  const siteFile = join(deployment().dir, "site", "sites.toml");
+  const original = readFileSync(siteFile, "utf-8");
+  const over = `${CHANGED_REQUEST_CHARS.toLocaleString("en-US")}자를 넘었습니다`;
+  const acknowledge = async (opened: typeof page): Promise<void> => {
+    await opened
+      .getByRole("region", { name: COVER_TITLE })
+      .getByRole("button", { name: ACKNOWLEDGE })
+      .click();
+  };
+
+  // 고치기 전에 열어 둔 화면. 값은 화면이 열릴 때 받으므로 다시 띄운 뒤에도 옛 상한을 쓴다.
+  await page.goto(`${ORIGIN}/portal/`);
+  await acknowledge(page);
+  const openedField = page.getByRole("textbox", { name: "질문" });
+
+  /** 프록시를 거쳐 값 파일의 상한을 읽는다. 응답하지 않거나 값이 없으면 `null` 이다. */
+  const requestChars = async (): Promise<unknown> => {
+    try {
+      const response = await request.get(WIDGET_VALUES_URL, { timeout: 5_000 });
+      if (response.status() !== 200) {
+        return null;
+      }
+      const body: unknown = await response.json();
+      return typeof body === "object" && body !== null && "requestChars" in body
+        ? body.requestChars
+        : null;
+    } catch {
+      return null;
+    }
+  };
+  expect(await requestChars()).toBe(20_000);
+
+  const samples: { at: number; ok: boolean }[] = [];
+  // 함수 안에서 바뀌는 값이라 TypeScript 가 늘 참으로 읽지 않도록 객체의 속성으로 둔다. 실패해도 아래 finally 가 멈춘다.
+  const sampling = { active: false };
+  let sampler: Promise<void> | undefined;
+  try {
+    // `[sites.limits]` 는 파일의 마지막 사이트에 붙는다. 위젯은 사이트 파일의 상한 가운데 가장 작은 값을 받는다.
+    writeFileSync(
+      siteFile,
+      `${original}\n[sites.limits]\nrequest_chars = ${String(CHANGED_REQUEST_CHARS)}\n`,
+    );
+
+    sampling.active = true;
+    sampler = (async () => {
+      while (sampling.active) {
+        const at = Date.now();
+        let ok = false;
+        try {
+          ok = (await request.get(WIDGET_VALUES_URL, { timeout: 5_000 })).status() === 200;
+        } catch {
+          ok = false;
+        }
+        samples.push({ at, ok });
+        await new Promise((resolve) => setTimeout(resolve, 100));
+      }
+    })();
+    const started = Date.now();
+    await compose().ensure(GUIDE_RESTART, 120_000);
+    await expect
+      .poll(requestChars, { timeout: 60_000, message: "다시 띄운 위젯이 새 상한을 내지 않았다" })
+      .toBe(CHANGED_REQUEST_CHARS);
+    const finished = Date.now();
+    sampling.active = false;
+    await sampler;
+
+    // 프록시를 거쳐 재 본 시간. 위젯이 응답하지 않아 502 나 연결 실패를 받은 구간과 명령이 끝나기까지의 시간이다.
+    const failed = samples.filter((sample) => !sample.ok);
+    const firstFailure = failed[0]?.at;
+    const lastFailure = failed.at(-1)?.at;
+    const outageMs =
+      firstFailure === undefined || lastFailure === undefined
+        ? 0
+        : (samples.find((sample) => sample.ok && sample.at > lastFailure)?.at ?? finished) -
+          firstFailure;
+    const message = `안내의 명령으로 다시 띄운 시간: 명령과 위젯의 새 값까지 ${String(finished - started)}ms, 프록시에서 위젯이 응답하지 않은 구간 ${String(outageMs)}ms`;
+    testInfo.annotations.push({ type: "위젯 다시 띄우기", description: message });
+    console.info(message);
+
+    // 이미 열어 둔 화면은 옛 상한 그대로다. 새로 열어야 새 값을 받는다.
+    await openedField.fill("a".repeat(CHANGED_REQUEST_CHARS + 1));
+    await expect(page.getByText(over)).toHaveCount(0);
+
+    const fresh = await browser.newContext({ ignoreHTTPSErrors: true });
+    try {
+      const reopened = await fresh.newPage();
+      await reopened.goto(`${ORIGIN}/portal/`);
+      await acknowledge(reopened);
+      const field = reopened.getByRole("textbox", { name: "질문" });
+      await field.fill("a".repeat(CHANGED_REQUEST_CHARS + 1));
+      await expect(reopened.getByText(over)).toBeVisible();
+      await expect(reopened.getByRole("button", { name: "보내기" })).toBeDisabled();
+      await field.fill("a".repeat(CHANGED_REQUEST_CHARS));
+      await expect(reopened.getByText(over)).toHaveCount(0);
+      await expect(reopened.getByRole("button", { name: "보내기" })).toBeEnabled();
+    } finally {
+      await fresh.close();
+    }
+  } finally {
+    // 앞이 던져도 표본을 뽑는 반복이 남아 돌지 않게 먼저 멈춘다.
+    sampling.active = false;
+    await sampler;
+    // 뒤의 사례가 처음 띄운 상한을 만나도록 되돌린다.
+    writeFileSync(siteFile, original);
+    await compose().ensure(GUIDE_RESTART, 120_000);
+    await expect
+      .poll(requestChars, { timeout: 60_000, message: "되돌린 위젯이 처음 상한을 내지 않았다" })
+      .toBe(20_000);
+  }
+});
+
+test("지은 이미지에서 시작 래퍼 없이 Next 만 부르면 응답 머리 목록의 사본을 열지 못해 종료 1로 끝난다", async () => {
+  const image = await imageOf("widget");
+  // 제한 시간에 걸려 docker 클라이언트가 죽으면 `--rm` 이 컨테이너를 지우지 못할 수 있어, 이름을 주고 끝에 지운다.
+  const name = `agent-os-e2e-bare-next-${randomBytes(4).toString("hex")}`;
+  try {
+    const outcome = await run(
+      "docker",
+      [
+        "run",
+        "--rm",
+        "--name",
+        name,
+        "--network",
+        "none",
+        image,
+        "sh",
+        "-c",
+        "exec node_modules/.bin/next start --hostname 127.0.0.1 --port 3000",
+      ],
+      { timeoutMs: 120_000 },
+    );
+    expect(outcome.timedOut, "끝나지 않고 제한 시간을 넘겼다").toBe(false);
+    // 종료 코드만 보면 이미지가 없거나 docker 가 실패한 것도 지나간다. Next 가 응답 머리 목록의 사본을 열지 못해 끝난 것을 본다.
+    expect(outcome.code, outcome.stderr).toBe(1);
+    const output = `${outcome.stdout}\n${outcome.stderr}`;
+    expect(output).toContain("ENOENT");
+    expect(output).toContain(".next/routes-manifest.json");
+  } finally {
+    await run("docker", ["rm", "--force", name], { timeoutMs: 30_000 });
+  }
+});
 
 test("데이터베이스에 넣어 둔 줄은 docker compose down 과 up 뒤에도 남고 serve 가 다시 정상이다", async () => {
   test.setTimeout(RESTART_TIMEOUT_MS);
