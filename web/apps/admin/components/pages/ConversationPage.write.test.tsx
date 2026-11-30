@@ -93,6 +93,23 @@ function servePlugins(rows: readonly PluginRow[] | Response): string[] {
   return reads;
 }
 
+/**
+ * `GET /plugins` 의 응답이 나갈 때까지 기다리는 약속을 돌려준다. `servePlugins` 가 쌓는 요청 기록은 응답 전에 찍혀,
+ * 그것만으로는 목록이 화면에 닿았는지 알 수 없다. 요청이 가기 전에 불러 둔다.
+ */
+function pluginsAnswered(): Promise<void> {
+  const path = new URL(api("/plugins")).pathname;
+  return new Promise((resolve) => {
+    const listener = ({ request }: { request: Request }): void => {
+      if (new URL(request.url).pathname === path) {
+        network.events.removeListener("response:mocked", listener);
+        resolve();
+      }
+    };
+    network.events.on("response:mocked", listener);
+  });
+}
+
 /** 켜진 에이전트 둘. 고르는 칸이 이 이름들을 보인다. */
 const AGENTS: PluginRow[] = [plugin("agent", "support-bot"), plugin("agent", "echo")];
 
@@ -1110,7 +1127,10 @@ describe("승인 묻기", () => {
 
       await openAsk();
 
-      expect(screen.getByText("꺼진 플러그인이 있어 재개할 수 없다: 에이전트 calc")).toBeTruthy();
+      // 승인 묻기 영역은 기록만 오면 서고 알림은 플러그인 목록이 와야 뜬다. 둘은 따로 읽는 요청이라 목록을 기다린다.
+      expect(
+        await screen.findByText("꺼진 플러그인이 있어 재개할 수 없다: 에이전트 calc"),
+      ).toBeTruthy();
       expect(button("승인").disabled).toBe(true);
       expect(button("거부").disabled).toBe(true);
       expect(box("거부 사유").disabled).toBe(true);
@@ -1125,15 +1145,21 @@ describe("승인 묻기", () => {
 
       await openAsk();
 
-      expect(screen.getByText("꺼진 플러그인이 있어 재개할 수 없다: MCP fixture")).toBeTruthy();
+      expect(
+        await screen.findByText("꺼진 플러그인이 있어 재개할 수 없다: MCP fixture"),
+      ).toBeTruthy();
       expect(button("승인").disabled).toBe(true);
     });
 
     test("켜진 것만 있으면 알림이 없고 버튼이 열려 있다", async () => {
       serveTraces({ r1: PAUSED });
       servePlugins(CALC_ROWS);
+      const answered = pluginsAnswered();
 
       await openAsk();
+      // 알림이 없다는 것은 목록이 오기 전에도 참이다. 목록 응답이 나간 뒤 화면이 받아들일 시간을 주고 본다.
+      await answered;
+      await new Promise((resolve) => setTimeout(resolve, 100));
 
       expect(screen.queryByText(/꺼진 플러그인이 있어/)).toBeNull();
       expect(button("승인").disabled).toBe(false);
