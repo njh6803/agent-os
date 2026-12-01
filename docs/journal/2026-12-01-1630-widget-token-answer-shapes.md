@@ -78,3 +78,55 @@ open-session을 부른다 2026-12-01T07:31:23Z
 다시 돌린 명령: `pnpm -C web exec vitest run --project node --project widget-pages apps/widget` 22파일 526건 통과, `eslint`(고친 세 파일) 통과, 변이 표 `--check`와 18번 실행. 위젯 e2e는 이 반영 뒤 다시 돌리지 않았다(고친 것은 try 하나와 문서). 나머지는 커밋의 pre-commit과 CI가 본다.
 
 이 PR 직전 리뷰에 밀 주장(이 반영이 새로 쓴 문장 원문): "`status` 칸이 있으면(값이 `null`이어도) 그 답은 상태 답이거나 읽지 못한 답이다. 네 상태 가운데 하나면 상태 답이고, 그 밖의 값이면 읽지 못한 답이다. 어느 쪽이든 `token`이 함께 있어도 토큰으로 읽지 않는다." / "토큰 꼴의 답도 토큰의 `iss`나 `sub`를 읽지 못하면 받지 못한 것으로 친다. 위젯은 요청을 보내지 않고 같은 알림을 보인다. 토큰 글자만 답하던 때와 같다." / "`null`과 `undefined`로 풀린 답, 칸을 읽을 때 던지는 객체도 여기 든다."
+
+## 인계(커밋 뒤)
+
+이 세션(셀프 리뷰를 이어받아 고치고 커밋까지)이 컨텍스트 문턱(20만 토큰)을 넘은 채 `커밋 뒤` 경계에 와서 다시 인계한다. 세션 제목(인계 전): `feature/01-token-answer-shapes-and-reason`.
+
+한 것: 위 "셀프 리뷰" 절대로 고쳤다. 첫 커밋 시도는 pre-commit의 `mutate.py --staged`에 막혔고(옛 변이 표 다섯 건의 원문 어긋남), 고쳐 다시 커밋해 통과했다. 커밋 `28371e547`(`feat: 위젯이 토큰 답의 여섯 꼴을 읽고 까닭을 실을 길을 낸다 (widget-login-state 01)`)까지 이 브랜치에 있다. 이 인계 절이 쓰인 일지 변경은 커밋하지 않았다. 푸시하지 않았고 PR도 열지 않았다.
+
+pre-commit 결과(근거: 그 커밋의 pre-commit 출력, 종료 코드 0): 타입체크·린트·경계·pytest·web verify를 포함한 전체 검사가 통과했다. 위젯 e2e, 위젯 테스트 페이지 e2e, `-m llm_widget`, `-m llm_portal`은 pre-commit이 돌지 않는 것이라 앞 세션이 셀프 리뷰 반영 전에 돌린 결과(위 "검사")뿐이다. 이번 반영은 try 하나와 문서와 시험이라 e2e를 다시 돌리지 않았다. CI의 e2e 잡이 본다.
+
+남은 일(새 세션이 한다): `uv run python tools/sibling_overlap.py`는 커밋 직전에 돌려 번호 겹침 없음을 봤으나 PR 직전에 한 번 더 친다. 푸시하고 PR을 연다(`git-pr` 스킬이 아니라 `merge.md`의 순서를 따른다, 이번 요청 범위가 병합까지다). PR 본문에 03의 문서 항목에 `site` 문장을 더한 것과 위 "셀프 리뷰"의 밀 주장 세 문장을 적고 끝에 `🤖 Generated with [Claude Code](https://claude.com/claude-code)`를 단다. `get_status`로 PR을 확인해 `bind_pr`하고, CI와 봇을 읽어 반영하고, `merge.md`의 "워크트리에서 병합할 때"를 Read로 열어 병합한다. 병합 뒤 일지를 마무리(`## 다음`)하고 다음 일 지시문을 `next-session`으로 낸다. 다음 티켓은 `.scratch/widget-login-state/plan.md`의 순서에서 02다.
+
+인계 지시문(열기가 막혔을 때 이 글을 새 세션에 붙여 넣는다):
+
+```
+다음 작업: .scratch/widget-login-state/issues/01-token-answer-shapes-and-reason.md. 구현과 셀프 리뷰와 커밋을 마친 토큰 답의 여섯 꼴과 까닭을 싣는 길을 푸시하고 PR을 열어 병합까지 마친다
+다음 단계: 구현
+어디서: 새 세션. git worktree list에서 그 브랜치가 체크아웃된 자리를 찾아 워크트리면 EnterWorktree(path)로 들어가고 주 체크아웃이면 거기서 잇는다
+시작 프롬프트: /implement .scratch/widget-login-state/issues/01-token-answer-shapes-and-reason.md
+브랜치: feature/01-token-answer-shapes-and-reason
+모델: Sonnet 5.5 / high. 2의 잇는 지시문
+읽을 것: docs/journal/2026-12-01-1630-widget-token-answer-shapes.md의 "인계(커밋 뒤)"
+이어받을 상태: 인계: 커밋 뒤. 커밋 28371e547까지 했고 푸시와 PR은 아직이다. 일지 docs/journal/2026-12-01-1630-widget-token-answer-shapes.md. 커밋하지 않은 변경은 이 일지뿐이다
+확인할 선행 조건: 없음
+이번 요청 범위: PR과 병합까지
+```
+
+제목을 `feature/01-token-answer-shapes-and-reason (인계함)`으로 바꿨다. 잠금은 이미 풀려 있었다(`git worktree unlock`이 `is not locked`). 멈출 백그라운드 작업은 없었다.
+
+open-session을 부른다 2026-12-01T08:15:35Z
+
+## PR과 병합(이어받은 세션)
+
+이 절은 인계(커밋 뒤)를 이어받은 세션이 쓴다. 세션 제목은 `feature/01-token-answer-shapes-and-reason`으로 바꾸었다.
+
+> 사용자: 다음 작업: .scratch/widget-login-state/issues/01-token-answer-shapes-and-reason.md. 구현과 셀프 리뷰와 커밋을 마친 토큰 답의 여섯 꼴과 까닭을 싣는 길을 푸시하고 PR을 열어 병합까지 마친다
+
+한 것:
+
+- 워크트리에 들어가 브랜치와 `sibling_overlap`(번호 겹침 없음)을 본 뒤 푸시하고 PR을 열었다(`njh6803/agent-os` 673번). PR 직전 리뷰는 `coderabbit-review` 서브에이전트가 맡았다. CodeRabbit CLI 0.7.5가 `review_completed`로 끝까지 돌았고(`Seat: not assigned`, `Plan: Free`) 지적은 0건이었다. 참고 하나로, 상태 답과 읽지 못한 답은 토큰을 물을 때마다 `console.error`를 한 줄 남겨 로그인하지 않은 사이트는 요청 수만큼 줄이 쌓일 수 있다(이 PR의 범위가 아니라 지적으로 올리지 않았다).
+- 첫 푸시(`28371e547`)의 검사는 모두 통과했다(`llm`만 건너뜀). CodeRabbit 리뷰는 첫 회차였고 Minor 하나를 냈다: `status: undefined`와 유효한 토큰이 함께 오면 토큰으로 읽혀 `EMBED.md`의 "`status` 칸이 있으면 …"과 어긋난다. claude-review는 Nit 둘(`receiveTokenAnswer`의 읽기와 기록 섞임, `NONE` 중복)을 냈고 둘 다 PR 본문의 "남긴 위험"과 같다.
+- **고친 것.** 첫 회차 Minor라 지적마다 판단했다. 코드를 칸의 존재 검사로 바꾸지 않고 `EMBED.md`를 코드에 맞췄다. `status: cond ? "expired" : undefined`처럼 칸을 조건부로 채우는 사이트가 토큰만 줄 때 상태 답으로 읽혀 로그인이 막히는 쪽이 더 나쁜 실패이고, JSON 메시지에는 `undefined`가 실리지도 않는다. `EMBED.md` 131번 줄 끝에 "값이 `undefined`인 `status`는 칸이 없는 것과 같다"를 더했고, `lib/answer.test.ts`에 그 사례 시험 하나를 더했다. 변이(`status !== undefined`를 `"status" in raw`로 바꿈)로 새 시험이 빨개지는 것을 봤다(44건 중 1건 실패, 복원 뒤 44건 통과).
+- 이 세션이 화면 코드가 아닌 `web/apps/widget`의 문서와 시험만 고쳤으나 계기 훅이 불러 `sync-design-system 확인`을 돌렸다. 결과는 `clean`(웹 편집 없음)이고 `decide`가 `continue`였다.
+
+보류한 것: claude-review의 Nit 둘(위 "남긴 것"의 `NONE` 중복과 읽기·기록 섞임). 이유는 변이 표가 줄 원문에 걸려 있고 06·09가 상태 답을 화면으로 그릴 때 기록 자리를 옮기기 때문이다. 아래 "다음"에 적었다.
+
+근거의 종류: 시험 통과 수와 변이 빨강은 이 세션이 친 명령의 출력에서 봤다. 검사 통과는 `tools/wait_ci.py 673`의 출력(`모두 통과`)이다. 푸시 뒤의 검사는 병합 직전에 `headRefOid`를 대조해 다시 본다.
+
+## 다음
+
+기능 `widget-login-state`의 티켓 01이 병합되면 02(토큰 재사용), 03(위젯 설정 읽기), 05(로그인 점 토큰)가 서로 막지 않아 나란히 돈다(각 티켓의 "Blocked by"가 서로 나란히 돌 수 있다고 적었다). 04는 03을, 06은 02·03·04를 기다린다. 다음 지시문은 셋을 티켓마다 하나씩 낸다. 함께 고칠 수 있는 파일은 02와 03이 `ConnectedWidget.tsx`와 시험 하네스와 `EMBED.md`이고 절이 다르다.
+
+06과 09가 상태 답을 화면으로 그릴 때 손댈 것(이 PR이 뒤로 넘긴 일): `answer.ts`의 `receiveTokenAnswer`가 읽기와 기록을 함께 하는 것을 가르고(기록 자리를 `readTokenAnswer` 바깥으로), `NONE` 리터럴을 `answer.ts` 하나로 모으고, 까닭을 넘기는 줄(`WidgetPage.tsx`의 `(origins, reason) => requestToken(origins, reason)`, `connection.ts`, `WidgetElement.tsx`)에 닿는 시험을 더한다. `NONE`을 옮기면 변이 표 `.scratch/widget-login-state/probes/token_answer_mutations.toml`과 `.scratch/web-widget/probes/`의 두 표(`element_mutations.toml`, `conversation_mutations.toml`)의 원문을 `--check`로 맞춘다. 근거의 종류: 위 목록은 claude-review의 Nit과 앞 세션의 "남긴 것"을 옮긴 것이다(코드를 읽은 것).

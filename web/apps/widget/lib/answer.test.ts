@@ -38,6 +38,13 @@ describe("여섯 꼴을 모형으로 옮긴다", () => {
     });
   });
 
+  test("값이 undefined 인 status 칸은 칸이 없는 것과 같아 토큰으로 읽힌다", () => {
+    expect(readTokenAnswer({ token: "signed.token.value", status: undefined })).toMatchObject({
+      kind: "token",
+      token: "signed.token.value",
+    });
+  });
+
   test("이름이 빈 글이면 이름이 없는 것이고 signedIn 이 없으면 로그인하지 않은 것이다", () => {
     expect(readTokenAnswer({ token: "signed.token.value", name: "" })).toMatchObject({
       kind: "token",
