@@ -677,16 +677,50 @@ open-session을 부른다 2026-12-01T10:12:49Z
 
 - 범위는 `fd4b088af`(전체 `fd4b088af8e0918d5a1471ae5a36846d1f54cb1d`) 뒤의 커밋하지 않은 다섯 파일이다. 커밋 0개, 미추적 0개. 표준 축은 sonnet·high로, 명세 축은 이 세션의 모델로 띄웠고 둘 다 판정 함수를 두 `probe.sh`에서 꺼내 가짜 출력 파일로 직접 불러 봤다.
 - 두 축 모두 Critical·Major는 없다. 하드 위반도 없다. 지적은 모두 Minor다.
-  1. **(표준) 두 README가 적은 "지난 실행의 저장한 출력에 그 문구가 없다(grep으로 봤다)"의 출력이 저장소에 없다.** 명세 축이 앞 세션의 스크래치패드에서 `pm7.out`, `pm8.out`, `rt4.out`, `rt5.out`을 찾아 `while loading`과 `shared libraries`를 grep해 넷 모두 0건인 것을 다시 봤다. 주장은 맞다. 고쳤다. 두 README의 그 문장에 "그 출력은 실행한 세션의 임시 폴더에 있어 저장소에는 없다"를 덧붙였다.
+  1. **(표준) 두 README가 저장한 출력에 그 문구가 없다고(grep으로 봤다고) 적은 그 출력이 저장소에 없다.** 명세 축이 앞 세션의 스크래치패드에서 `pm7.out`, `pm8.out`, `rt4.out`, `rt5.out`을 찾아 `while loading`과 `shared libraries`를 grep해 넷 모두 0건인 것을 다시 봤다. 주장은 맞다. 고쳤다. 두 README의 그 문장에 "그 출력은 실행한 세션의 임시 폴더에 있어 저장소에는 없다"를 덧붙였다.
   2. **(명세) 고친 거름이 `error while loading shared libraries: ` 한 문구만 거른다.** 같은 동적 링커가 도구 이름을 머리에 달고 찍을 수 있는 다른 꼴(`version 'GLIBC_…' not found`, `symbol lookup error`)이 있다는 지적이다. 이 세션이 재지 않은 지식이고, B의 (나)가 실행 파일을 다른 이미지로 복사하는 자리라 날 수 있는 꼴이다. 고쳤다. `pg_tools_and_major/README.md`의 "보지 않은 것"에 두 꼴과 "어림", 판정 함수가 아직 거르지 않는다는 것, 그런 회차가 나면 먼저 본 뒤 거름을 넓힌다는 것을 적었다. 판정 함수 코드는 넓히지 않았다. 재지 않은 꼴로 거름을 넓히면 어림을 코드로 굳히기 때문이다.
   3. **(명세) 일지 위 "봇 회차(둘째 푸시)" 1의 "지난 실행 넷"이 README의 회차 이름과 달라 보인다.** 고쳤다. 넷이 어느 실행인지를 괄호로 적었다.
   4. **(명세) `CONTEXT.md`의 새 풀이 "묶어 둔 것 하나이고, 묶은 때의 데이터가 담긴다"가 군더더기이고 "묶은 때"가 단수 시각으로 읽힌다.** 남겼다. 틀린 서술(한 시점의 것)은 이미 빠졌고, 두 데이터의 순간이 다르다는 세부는 용어집이 싣지 않기로 한 것(`glossary-entry-carries-detail`)이다. 이 풀이는 `domain-modeling`을 부르고 고친 판이라 표현만 다시 다듬지 않는다. 명세와도 부딪치지 않는다.
   5. **(표준) 세 판정 함수의 같은 문구 검사 되풀이(Duplicated Code), 파일 단위로 거르는 것, `tar`의 줄이 `pg_dump` 줄에서 이름만 바꾼 것.** 남겼다. 프로브는 한 파일로 재현되는 자급 스크립트라 두 `probe.sh`가 서로 읽지 않는 것이 의도이고(`.claude/rules/probes.md`), 파일 단위 거름과 `tar` 줄은 README가 이미 "보지 않은 것"과 "도구 이름만 바꾼 것"으로 밝혔다.
 - 다시 돌린 것: `bash -n`은 두 `probe.sh`가 서브에이전트에게서 지났다. 프로브 본체는 돌리지 않았다. 검증 명령은 커밋의 pre-commit으로 갈음한다. ruff 둘은 `.py`가 없어 `Skipped`일 것이라 손으로 친다.
-- 밀 주장(PR 직전 리뷰와 봇이 겨냥할 이 세션의 새 문장). 두 README의 "그 출력은 실행한 세션의 임시 폴더에 있어 저장소에는 없다", `pg_tools_and_major/README.md`의 "같은 동적 링커가 도구 이름을 머리에 달고 찍을 수 있는 다른 꼴(…`version 'GLIBC_…' not found`…, `symbol lookup error`)도 보지 않았고(어림), 판정 함수는 이 줄들을 아직 거르지 않는다".
+- 밀 주장(PR 직전 리뷰와 봇이 겨냥할 이 세션의 새 문장). 두 README의 "그 출력은 실행한 세션의 임시 폴더에 있어 저장소에는 없다", `pg_tools_and_major/README.md`의 "보지 않은 것" 항목이 같은 동적 링커의 다른 줄 꼴(`version 'GLIBC_…' not found`, `symbol lookup error`)을 보지 않았고(어림) 판정 함수가 아직 거르지 않는다고 적은 문장.
 - 회고에 더한 것: 지적 1(앞 절의 CodeRabbit 지적 1)은 `probe-round-marked-measured-unconditionally`의 17회차로 센다. 대기열 항목의 상태 줄과 17회차 문단을 고쳤다.
 
 open-session을 부르기 전에 받은 지시문의 "다음 단계"는 PR 반영과 병합이다. 병합 뒤에 낼 지시문의 다음 단계는 화면 디자인이다.
+
+### 커밋과 인계(커밋 뒤)
+
+- 커밋 `6f4c9a8df`(제목 `docs: 프로브의 판정이 동적 링커 줄을 세지 않게 하고 용어집 풀이를 고친다 (ops-backup-upgrade)`)가 지났다. 파일 일곱이다(프로브 둘의 `probe.sh`와 README, `CONTEXT.md`, 대기열 항목 하나, 이 일지). 앞서 `uv run ruff check . && uv run ruff format --check .`를 손으로 쳐 `All checks passed!`와 `2759 files already formatted`를 봤다. pre-commit은 모두 `Passed`거나 `Skipped`였다(pytest 667.7초). 인용 대조가 이 일지의 따옴표 인용 둘을 경고했다(막지 않는다). 둘 다 이 세션이 README 문장을 줄여 따옴표로 옮긴 것이라 따옴표를 떼어 고쳤고, 그 수정은 아직 커밋하지 않았다.
+- PR 본문의 변경사항에 이 커밋의 범위를 더했다(`gh pr edit 674 --body-file …`, 푸시 전). 푸시는 아직 하지 않았다. 푸시 전 훅이 이 브랜치가 `origin/dev`보다 뒤처졌다고 막으면 앞 세션처럼 `git merge --no-edit origin/dev`로 합친 뒤 `uv run python tools/run_checks.py`를 돈다.
+- 커밋 직후 인계 계기가 왔다(세션 컨텍스트 229,002토큰, 경계 `커밋 뒤`). 이 세션이 받은 지시문의 경계(`셀프 리뷰 직전`)와 다르고, 요청 범위("PR과 병합까지")가 이 경계에서 끝나지 않으며, 계기를 낸 커밋이 성공했으므로 `handoff.md` 1의 다섯에 들지 않아 넘긴다. 이 세션의 사용자 프롬프트는 앞 세션이 낸 인계 지시문 하나뿐이고 그 뒤 사용자의 말은 없었다. 이 세션의 지금 제목은 `docs/ops-backup-upgrade-design`이다.
+
+남은 단계는 차례대로 이렇다.
+
+1. **푸시와 봇 회차.** 위 커밋과 일지 수정(커밋하지 않은 따옴표 수정과 이 절)을 한 커밋으로 더해 푸시한다. 일지만 실은 커밋이라 `/code-review`를 다시 돌리지 않는다(`merge.md` 4). 푸시한 뒤 `@coderabbitai review`를 남기고 `uv run python tools/wait_ci.py 674`를 백그라운드로 띄운다.
+2. **PR 코멘트.** CodeRabbit의 인라인 지적 셋에 답글을 단다. 고친 둘(프로브의 판정 함수, `CONTEXT.md`의 백업 풀이)과 명세로 넘긴 하나(ADR 0056의 정식 판 예시 플러그인 목록의 기준. 위 "봇 회차(둘째 푸시)"의 3). 이 푸시로 도는 CodeRabbit 리뷰는 둘째 회차라 Critical·Major만 고치고, claude-review는 셋째 회차다. 한도에 걸린 푸시는 세지 않는다.
+3. **병합.** 병합 직전에 `gh pr view 674 --json headRefOid`와 `git rev-parse HEAD`가 같은지 본다. ADR 0068은 사용자가 승인했으므로 다시 묻지 않는다. 병합 방법은 `--squash --match-head-commit <HEAD>`이고 `--delete-branch`는 쓰지 않는다(`merge.md` "워크트리에서 병합할 때").
+4. **다음 지시문.** 다음 단계는 화면 디자인이다. 브랜치 `docs/ops-backup-upgrade-screens`, 시작 프롬프트 `/ui-design ops-backup-upgrade`다. 병합을 워크트리에서 했으므로 주 체크아웃은 당기지 않고(`주 체크아웃 미갱신: 루트는 dev`) 새 세션이 워크트리에 들어가기 전에 `tidy-checkouts`를 돈다.
+
+이 절의 셀프 리뷰 결과와 고친 것은 위 "인계받은 세션: 셀프 리뷰와 반영"에 있다. 그 절의 밀 주장 둘은 PR의 봇이 겨냥할 새 문장이다.
+
+새 세션에 넘긴 지시문은 이렇다.
+
+```
+다음 작업: 기능 ops-backup-upgrade. PR 674(백업·복원·판 올림 설계)에 CodeRabbit 첫 회차 지적을 반영한 커밋을 푸시하고 봇 회차를 거쳐 병합한다
+다음 단계: PR 반영·병합
+어디서: 새 세션. git worktree list에서 그 브랜치가 체크아웃된 자리를 찾아 워크트리면 EnterWorktree(path)로 들어가고 주 체크아웃이면 거기서 잇는다
+시작 프롬프트: /grill-with-docs ops-backup-upgrade
+브랜치: docs/ops-backup-upgrade-design
+모델: Sonnet 5.5 / high. 2의 잇는 지시문
+읽을 것: 일지 `docs/journal/2026-12-01-1226-ops-backup-upgrade-design.md`의 "인계받은 세션: 셀프 리뷰와 반영", "커밋과 인계(커밋 뒤)", "다음"
+이어받을 상태: 인계: 커밋 뒤. 일지는 `docs/journal/2026-12-01-1226-ops-backup-upgrade-design.md`다. 설계 인터뷰와 ADR 0068 승인과 셀프 리뷰는 끝났으므로 grilling, domain-modeling, `/code-review`를 다시 돌지 않고 남은 단계부터 한다. 커밋 `6f4c9a8df`가 지났고(pre-commit 통과) 아직 푸시하지 않았다. PR 본문은 그 커밋의 범위까지 푸시 전에 고쳐 두었다. 커밋하지 않은 것은 일지의 따옴표 수정 둘과 새 절 "커밋과 인계(커밋 뒤)"와 이 지시문이다. 남은 단계 넷과 푸시 전 훅이 뒤처졌다고 막을 때의 길은 일지 "커밋과 인계(커밋 뒤)"에 적었다. ADR 0068은 사용자가 승인했으므로 병합 전에 다시 묻지 않고, 리뷰 지적만으로 그 결정을 넓히지 않는다. 병합 뒤에 낼 지시문의 다음 단계는 화면 디자인(`/ui-design ops-backup-upgrade`, 브랜치 `docs/ops-backup-upgrade-screens`)이다
+확인할 선행 조건: 없음
+이번 요청 범위: PR과 병합까지
+```
+
+제목을 `docs/ops-backup-upgrade-design (인계함)`으로 바꿨다. 멈출 백그라운드 작업은 없었고, 워크트리 잠금은 이미 풀려 있었다(`git worktree unlock`이 `is not locked`를 냈다).
+
+open-session을 부른다 2026-12-01T10:35:39Z
 
 ## 회고
 
