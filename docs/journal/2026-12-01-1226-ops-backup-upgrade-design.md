@@ -486,3 +486,115 @@ PR 직전 리뷰에 앞서 `origin/dev`를 합쳤다. 그사이 dev에는 `d65e8
 - dev에서 바뀐 파일 가운데 이 브랜치가 함께 고친 것은 그 파일 하나다(`uv run python tools/sibling_overlap.py`의 "함께 고친 파일" 줄). ADR 번호의 겹침은 없었다.
 - dev가 들인 widget-login-state의 명세와 티켓에는 "백업", "볼륨", 이 기능의 이름이 나오지 않는다(Grep으로 0건). 그 PR이 `.scratch/portal-admin/plan.md`에 적은 문단은 단독 배포 안내에 위젯 쪽 데이터베이스 서비스 안에서 `psql`로 위젯 설정을 넣는 절차를 더한다는 것이고, ADR 0068의 결정을 바꾸지 않는다.
 - 합친 뒤 `uv run python tools/plan_table.py`를 돌렸고 `.scratch/plan.md`는 바뀌지 않았다.
+
+합치기 커밋은 성공했다(`1da0bb130`). pre-commit의 결과는 첫 커밋과 같은 꼴이다. pytest(612.0초)와 web-verify(575.8초)를 포함해 도는 검사는 모두 `Passed`이고, ruff 둘과 canary specs와 constitution version은 해당 파일이 없어 `Skipped`다. 이 커밋이 더한 `.py`는 없다(dev가 들인 것도 `.scratch/` 아래의 파일과 일지뿐이다). 푸시는 하지 않았다.
+
+## 인계
+
+합치기 커밋 직후 인계 계기가 왔다(`커밋 뒤`, 훅이 적은 세션 컨텍스트는 208,465 토큰). `next-session` `handoff.md` 1의 다섯 가운데 걸리는 것이 없어 넘긴다. 계기를 낸 커밋은 성공했고, 이번 요청 범위는 PR과 병합까지이며, 이 세션을 연 지시문의 "이어받을 상태"는 없음이었고, 이 일지에 `인계 못함` 줄이 없고, 이 세션은 곁 세션이 아니다(`get_session`의 `self`에 `parentSessionId`가 없다). 이 세션의 지금 제목은 `docs/ops-backup-upgrade-design`이다.
+
+이 세션이 한 것은 설계 인터뷰 네 라운드, 합의 요약 서른 항목의 확인, ADR 0068 초안, 셀프 리뷰와 그 반영, 사용자의 ADR 승인, 커밋(`0a0de59a6`), `origin/dev` 합치기 커밋(`1da0bb130`)이다. 이 세션이 번복하거나 고친 것은 위 "반영"과 "ADR 승인"(대화의 인사이트에 든 틀린 셈)에 있다. 남은 것은 푸시, PR 직전 리뷰, PR 열기, 봇 회차와 반영, 병합, 다음 지시문, 회고와 이 일지의 "다음"이다.
+
+이 절과 바로 앞 한 문단은 커밋하지 않은 채 넘긴다. 낸 지시문은 아래와 같다.
+
+```
+다음 작업: 기능 ops-backup-upgrade. 설계 인터뷰와 ADR 0068 승인과 커밋까지 끝난 백업·복원·판 올림 설계를 PR로 열어 병합한다
+다음 단계: 설계 인터뷰
+어디서: 새 세션. git worktree list에서 그 브랜치가 체크아웃된 자리를 찾아 워크트리면 EnterWorktree(path)로 들어가고 주 체크아웃이면 거기서 잇는다
+시작 프롬프트: /grill-with-docs ops-backup-upgrade
+브랜치: docs/ops-backup-upgrade-design
+모델: Fable 5.2 / xhigh. 2의 잇는 지시문. 칸의 `Fable 5.1`이 지금 모델 메뉴에 없어 대기열 model-menu-name-fable-5-1-stale의 임시 규칙대로 지금 메뉴에서 고를 수 있는 이름을 적는다
+읽을 것: 일지 `docs/journal/2026-12-01-1226-ops-backup-upgrade-design.md`의 "반영"(끝의 "새로 쓴 사실 문장"), "ADR 승인", "커밋", "origin/dev 합치기", "인계"와 ADR 0068(`docs/adr/0068-backups-are-made-per-side-by-the-server-into-docker-volumes-and-restore-upgrade-and-rollback-run-by-guide-commands.md`)
+이어받을 상태: 인계: 커밋 뒤. 설계 인터뷰 네 라운드, 합의 요약 확인, ADR 0068 초안, 셀프 리뷰와 반영, 사용자의 ADR 승인, 커밋, origin/dev 합치기 커밋까지 했고 푸시하지 않았으며, 남은 단계는 푸시, PR 직전 리뷰, PR 열기, 봇 회차와 반영, 병합, 다음 지시문, 회고와 일지 "다음"이다(일지 docs/journal/2026-12-01-1226-ops-backup-upgrade-design.md). 설계 인터뷰와 그 산출물 단계(기능 계획의 설계 줄)는 끝났으므로 grilling과 domain-modeling을 다시 돌지 않고 남은 단계부터 한다. ADR 0068은 사용자가 승인했으므로(일지 "ADR 승인") 병합 전에 다시 묻지 않는다. 일지의 "인계" 절과 그 바로 앞 한 문단은 커밋하지 않은 채다. PR 직전 리뷰가 bug-perf-review로 돌면 일지 "반영" 끝의 "새로 쓴 사실 문장" 열한 줄을 밀 주장으로 넘긴다. 병합 뒤에 낼 지시문의 다음 단계는 사용자가 승인 화면에서 확인한 대로 화면 디자인(/ui-design ops-backup-upgrade)이다. 첫 커밋이 pre-commit에서 이 브랜치와 무관한 시험 하나로 한 번 막힌 일은 일지 "커밋"에 회고 후보로 적어 두었다
+확인할 선행 조건: 없음
+이번 요청 범위: PR과 병합까지
+```
+
+open-session을 부른다 2026-12-01T07:23Z
+
+## 인계받은 세션
+
+위 지시문으로 연 새 세션이 여기서부터 쓴다(모델 Fable 5.2). 사용자의 첫 메시지는 위 "인계" 절의 지시문 그대로이고 따로 더한 말은 없다.
+
+### 시작 전 확인
+
+- 세션 제목을 `docs/ops-backup-upgrade-design`으로 바꿨다(앱이 지은 제목은 "ops-backup-upgrade 설계 PR 병합"이었다). `git worktree list`에서 이 브랜치가 `.claude/worktrees/ops-backup-upgrade-design`에 체크아웃된 것을 보고 `EnterWorktree(path)`로 들어왔다. 거부되지 않았다.
+- 나란히 도는 세션: `ListAgents`와 `list_sessions`에서 제목에 이 브랜치가 든 실행 중 세션은 넘긴 세션(`docs/ops-backup-upgrade-design (인계함)`) 하나였다. 그 밖에 돌던 세션은 `feature/01-token-answer-shapes-and-reason`과 `agent-os와 rag-engine 배포`다. 제목으로는 이 기능을 맡은 세션이 아니고, 뒤의 세션이 무엇을 고치는지는 열어 보지 않았다.
+- `git fetch origin`이 처음에 `Could not resolve host: github.com`(종료 코드 128)으로 실패했고, 다시 치니 출력 없이 끝났다. 그 뒤 `git rev-list --left-right --count origin/dev...HEAD`는 `0	2`다(dev는 그대로이고 이 브랜치가 커밋 둘 앞선다).
+- `uv run python tools/sibling_overlap.py`는 `번호 겹침 없음`과 `함께 고친 파일 없음`을 냈다. `gh pr list --head docs/ops-backup-upgrade-design --state all`은 빈 목록이다(이 브랜치로 연 PR이 없다).
+- `uv run ruff check .`는 `All checks passed!`, `uv run ruff format --check .`는 `2755 files already formatted`다. 앞 세션이 적은 2741과 수가 다르다. 합치기 커밋이 더한 파일은 열넷이고 모두 마크다운이며(`git diff --name-only --diff-filter=A 0a0de59a6 HEAD`) 추적되지 않은 파일은 없다(`git status --porcelain --untracked-files=all`). 처음에는 `.py`가 없다는 것만 보고 까닭을 좇지 않았는데, 둘째 커밋 전 셀프 리뷰의 표준 축이 ruff가 마크다운 파일도 센다고 짚었다. 그 열넷 가운데 열둘이 든 폴더에 `uv run ruff format --check --no-cache .scratch/widget-login-state/issues/`를 치니 `12 files already formatted`가 나왔다(손으로 봤다). 더해진 마크다운 열넷이 늘어난 수 열넷과 같다.
+
+### PR 직전 리뷰
+
+`coderabbit-review` 서브에이전트로 CodeRabbit CLI를 돌렸다. CLI 0.7.5, `Plan : Free`, `Seat : not assigned`. 명령은 `coderabbit review --agent --include-untracked --base origin/dev`이고 종료 코드 0, 끝 줄은 `{"type":"complete","status":"review_completed","findings":15,…}`, 검토한 파일은 이 브랜치가 바꾼 스물 전부다. CLI가 돌았으므로 `/security-review`와 `bug-perf-review`는 돌리지 않았고, "새로 쓴 사실 문장" 열한 줄을 밀 주장으로 넘길 일도 없었다. CLI가 매긴 등급은 major 셋(프로브의 정리 함수, ADR 0068, `CONTEXT.md`), minor 열둘이고 critical은 없다. 서브에이전트의 보고는 머리에서 "유효 11, 오탐 3, 보류 1"이라 했는데 나열한 것을 세면 유효 10, 보류 1, 오탐 4였다. 아래 판정은 지적마다 그 줄을 열어 본 뒤 이 세션이 다시 내린 것이고, 서브에이전트의 판정과 다른 것은 그렇다고 적는다.
+
+지적 열다섯 가운데 열둘이 프로브 둘(`.scratch/ops-backup-upgrade/probes/`)의 것이고, 그 대부분이 "측정으로 세는 조건"이다. 아래 표는 같은 꼴의 지적을 한 줄로 묶어 열두 줄이다. 고친 것이 열하나(프로브 열, 웹 근거 하나), 둔 것이 넷이다. 두 프로브는 결과를 본 대로 찍고, 재려는 상황이 실제로 났는지만 표지로 가른다. 지적의 대부분은 그 표지가 느슨해 도구가 돌지 않은 회차도 측정으로 셀 수 있다는 것이다. 조건을 좁힌 판으로 다시 돌린 실행에서도 측정으로 센 단계의 수와 찍힌 값이 앞 실행과 같았으므로(아래), README에 적은 결과는 이 지적으로 바뀌지 않았다.
+
+| 자리 | 지적 | 판정 |
+|---|---|---|
+| `pg_tools_and_major/probe.sh`의 A1·A2·A3, `backup_roundtrip/probe.sh`의 A1·B2 | 실패 갈래를 0이 아닌 종료 코드만으로 측정으로 센다. `docker`가 명령을 띄우지 못한 실패도 같은 코드를 낸다 | 고쳤다. 실패 갈래는 도구가 스스로 찍은 진단 줄(`pg_dump: `, `pg_restore: `, `tar: `)이 있을 때만 센다(`tool_diag`). TCP로 붙는 A3은 그 진단에 연결 실패 줄이 없을 때만 센다(`reached_server`). 같은 꼴인 `pg_tools_and_major`의 C2도 CLI가 짚지 않았으나 함께 고쳤다 |
+| `pg_tools_and_major`의 A4 | 도구의 판 줄과 대조 둘만 봐서, 연결이 끊긴 실행도 "18의 `pg_dump`가 19 서버를 뜨지 못한다"의 측정이 된다. 판 불일치 문구가 있을 때만 세라 | 반만 받았다. 판 불일치 문구를 조건에 넣으면 결과를 기대와 맞추는 것이라 넣지 않았다. `pg_dump`가 0으로 끝났거나 연결 실패가 아닌 진단 줄을 남겼을 때만 세게 했다 |
+| `pg_tools_and_major`의 B-2·B-3·B-4 | 안쪽 스크립트가 찍는 `pg_dump_rc=` 줄이 있다는 것만으로 도구가 돌았다고 센다. 셸이 도구를 찾지 못해도 그 줄은 찍힌다 | 고쳤다. `dump_ran`(0으로 끝나고 첫 5바이트가 `PGDMP`이거나, 도구의 진단 줄이 있다)과 `restore_ran`(0으로 끝났거나 진단 줄이 있다)으로 바꿨다 |
+| `pg_tools_and_major`의 C1, `backup_roundtrip`의 A3 | 복원 전 상태를 만들었다는 것만 보고 센다. 재려는 `pg_restore`가 돌았는지는 보지 않는다 | 고쳤다(0으로 끝났거나 진단 줄이 있을 때만). `backup_roundtrip`의 A3은 서브에이전트가 오탐으로 봤으나 C1과 같은 꼴이라 함께 고쳤다. C1 지적의 뒷부분(외래 키 갈래에서 의존성 오류가 났는지를 조건에 넣으라)은 결과를 기대와 맞추는 것이라 받지 않았다 |
+| `pg_tools_and_major`의 E | 19 이미지의 컨테이너가 만들어지기만 하고 뜨지 않아도 센다 | 고쳤다. 19 서버가 준비됐거나 컨테이너가 로그를 찍었을 때만 센다 |
+| 두 프로브의 끝 단계(남은 자원 조회) | `docker` 조회가 실패하면 빈 결과가 "남은 것 없음"으로 읽혀 0으로 끝난다 | 고쳤다. 조회마다 종료 코드를 받아 하나라도 실패하면 종료 코드 1이다. CLI는 `pg_tools_and_major`의 끝 단계만 짚었고, 같은 꼴인 `backup_roundtrip`의 끝 단계도 함께 고쳤다 |
+| `backup_roundtrip`의 `after_restore` | 복원 뒤 볼륨을 읽지 못한 것을 "다르다"로 찍는다 | 고쳤다. "읽지 못했다"로 찍고 그 회차를 측정 아님으로 센다(B3-a, B3-b, B3-c, B4) |
+| `pg_tools_and_major`의 정리 함수(major) | 자원 이름이 실행마다 같아, 겹쳐 돌리면 서로의 자원을 지운다. 이름을 실행마다 다르게 하라 | 둔다. 이름이 같아야 끊긴 앞 실행이 남긴 자원을 다음 실행이 시작할 때 치운다. 두 README와 `backup_roundtrip`의 머리 주석이 이미 "한꺼번에 돌리면 서로의 자원을 지운다"고 적고 있었고, `pg_tools_and_major`의 머리 주석에 같은 말을 더했다 |
+| `pg_tools_and_major`의 `d_check.sh`(`entries` 줄) | 프로브가 쓴 확인 파일을 목록에서 빼지 말라 | 둔다(오탐). 그 거르기는 같은 볼륨을 다시 붙여 볼 때 앞 확인이 쓴 파일을 빼는 것이다. D3·D4의 "빈 새 볼륨"은 바로 앞 줄에서 새로 만든 볼륨이라, 목록이 아니라 만든 차례로 선다 |
+| `web-sources.md`의 Sentry 줄 | 2048비트 키 암호화는 부분 JSON 백업에만 있다 | 고쳤다. 원문(`https://raw.githubusercontent.com/getsentry/sentry-docs/master/develop-docs/self-hosted/backup.mdx`)을 스크래치패드에 다시 받아 절의 머리를 읽었다. `#### Encryption`은 `## Partial JSON backup` 아래에 있고, 그 백업은 사용자·조직·설정 같은 양이 적은 데이터만 담으며, `## Full backup`(볼륨을 통째로 뜨는 길)의 절에는 암호화가 없다. 같은 판 권고도 부분 JSON 백업의 복원 절에 있다. 요지 두 줄에 그 범위를 더했다(손으로 봤다). ADR 0068이 거부한 안 "백업을 암호화한다"에 적은 "Sentry(선택)가 이렇게 한다"는 글자 그대로 여전히 참이라 고치지 않았다 |
+| ADR 0068의 복원 첫 항목(major) | 복원 도중에 서버가 뜨는 것이 실제로 막히는지 확인하고, 아니면 막게 하라 | 둔다. ADR은 복원 명령이 서버가 떠 있으면 시작하지 않는다는 것과, 배포 안내가 복원이 끝나기 전에는 서버를 띄우지 말라고 적는다는 것까지 정했고, 무엇으로 아는지는 명세에 넘겼다. 기능 계획의 "ADR 0068이 명세에 넘긴 것"에 그 줄이 있다. 승인받은 결정을 리뷰의 지적만으로 넓히지 않는다 |
+| `CONTEXT.md`의 백업 풀이(major) | 복원하면 백업 뒤에 로그아웃한 로그인 상태가 되살아난다. 막아라 | 둔다. ADR 0068 Consequences "복원한 서버의 로그인"이 그것을 어림으로 적고 명세에 넘겼으며, 기능 계획의 "프로브로 다시 볼 것 다섯"에 들어 있다 |
+
+고친 뒤 두 프로브를 워크트리 루트에서 하나씩 다시 돌렸다(`TMPDIR`만 세션 스크래치패드로 주었다). 돌리기 전에 `bash -n`으로 두 스크립트의 문법을 봤고(출력 없음), `docker image ls`로 필요한 이미지가 있는 것을 봤다.
+
+- `backup_roundtrip`(넷째 실행): 측정 14, 측정 아님 0, 종료 코드 0, 80초. 출력 252줄을 읽어 README 표의 값과 대 봤고 같았다. 덤프 415,330바이트, 플러그인 tar 5,715바이트, 트레이스 tar 283바이트. A3-1과 A3-3(`pg_restore` 종료 코드 1, `pg_restore: error:` 줄)과 B3-b(`tar` 종료 코드 2, `tar:` 줄)가 진단 줄 쪽으로 측정이 됐다.
+- `pg_tools_and_major`(일곱째 실행): 측정 27, 측정 아님 0, 종료 코드 0, 324초(앞의 네 번은 133~238초였다. 돌리기 전에 친 `docker ps`에 rag-engine의 컨테이너들과 `agent-os-test-postgres`가 떠 있었고(손으로 봤다), 그것이 느려진 까닭인지는 가르지 않았다). 출력에서 표의 값(표 넷의 md5, 덤프 바이트 수, A4의 문구, 이미지 크기 차이, C와 D와 E의 결과)을 찾아 대 봤고 같았다. 빌드에 걸린 초만 달랐다((가) 48초, (나) 4초). A4(`pg_dump: error: aborting because of server version mismatch`), C1-2와 C1-3(`pg_restore: error:`), E(준비되지 않았고 로그 17줄)가 좁힌 조건의 실패 쪽 갈래로 측정이 됐다.
+- 좁힌 조건이 걸러 내야 하는 회차(`docker`가 도구를 띄우지 못했다, 셸이 도구를 찾지 못했다, 서버에 붙지 못했다, 복원 뒤 볼륨을 읽지 못했다, 조회가 실패했다)는 두 실행에서 나지 않았고 일부러 일으키지도 않았다. `docker`와 셸의 실패가 도구 이름으로 시작하는 줄을 남기지 않는다는 전제만 손으로 봤다. `docker exec obuhand-none pg_dump --version`은 `Error response from daemon: No such container: obuhand-none`(종료 코드 1), `docker exec agent-os-test-postgres obuhand-nosuchtool --version`은 `OCI runtime exec failed: …executable file not found in $PATH`(127), `docker run --rm --pull never --name obuhand-sh python:3.12-slim-trixie sh -c "pg_dump --version"`은 `sh: 1: pg_dump: not found`(127)를 냈다.
+- README 셋(`probes/README.md`, 두 프로브의 `README.md`)에 실행 기록 한 줄씩과 "결과를 본 뒤 바꾼 것"(바꾼 표지와 까닭, 좁힌 조건이 지난 길과 지나지 않은 길)을 적었다. (가)의 빌드 횟수는 "일곱 번 가운데 한 번 실패"가 됐다. ADR 0068이 적은 "여섯 번 가운데 한 번"은 승인 때의 셈이라 고치지 않았다(`.claude/rules/adr.md`의 "결정 시점의 수").
+- `pg_tools_and_major`의 출력은 `wc -l`로 556줄이다. 끝 단계에 한 줄을 더했는데도 앞 세션이 적은 556과 같다. 앞 실행의 출력이 남아 있지 않아 줄마다 견주지 못했고, README의 실행 기록에 그렇게 적었다.
+
+### 둘째 커밋 전 셀프 리뷰
+
+위 반영을 커밋하기 전에 `/code-review`를 돌렸다(`docs/constitution/operations.md` 리뷰 파이프라인 1은 문서만 바뀐 변경도 면제하지 않는다). 본 범위는 base `d65e8ff67`, 커밋 둘, 미추적 0이고, 이번 회차에 새로 바뀐 것은 일곱 파일(+217/-71)이다. 앞 커밋 `0a0de59a6`은 앞 회차의 셀프 리뷰 두 축과 CLI를 거쳤으므로, 두 브리프에 "이번 회차의 변경을 꼼꼼히 보고 앞 커밋 부분만의 지적은 Critical·Major일 때만 낸다"고 적었다. 표준 축은 sonnet·high, 명세 축은 본 세션의 모델이다. 티켓이 없는 브랜치라 명세는 이번 회차의 요구 여섯(프로브의 조건을 좁히는 것, 건강한 회차를 걸러 내지 않는 것, README에 바꾼 기준과 지나지 않은 길을 적는 것, Sentry 요지, 일지, ADR 0068 본문을 고치지 않는 것)을 적어 넘겼고, 둔 지적 넷은 "요구가 아니다"로 갈라 리뷰어 참고에 두었다.
+
+두 축 모두 Critical 0, Major 0이다. 표준 축은 Minor 넷과 Nit 셋을, 명세 축은 Minor 셋과 Nit 셋을 냈고 그 가운데 셋은 두 축이 같은 자리를 짚었다. 값이 작아 모두 이번 커밋에서 고쳤고, 둔 것은 판단 사항 하나와 지적 하나의 뒷부분이다.
+
+| 축과 번호 | 등급 | 지적 | 판정 |
+|---|---|---|---|
+| 표준 2, 명세 1 | Minor | `pg_tools_and_major`의 `reached_server`가 서버 이름을 찾지 못한 실패를 서버에 붙은 뒤의 실패로 센다. 그 줄은 `connection to server`로 시작하지 않는다. 두 축 모두 함수를 떼어 가짜 줄로 불러 봤고, 실제 도구로는 대 보지 못했다고 적었다 | 고쳤다. `docker run --rm -e PGCONNECT_TIMEOUT=5 postgres:18 pg_dump -h no-such-host.invalid -U agent_os -d agent_os -Fc`와 같은 명령의 `postgres:19`가 둘 다 `pg_dump: error: could not translate host name "no-such-host.invalid" to address: Name or service not known`을 냈다(종료 코드 1, 손으로 봤다). `reached_server`가 그 머리(`could not translate host name`)도 서버에 붙기 전의 실패로 거르게 했다. A4는 바로 앞의 대조 1(같은 길로 `psql`이 붙는다)이 붙었다는 것을 따로 보고, A3의 실패 갈래는 이 거르기에만 기댄다 |
+| 표준 3, 명세 3 | Minor | `backup_roundtrip`의 B3-b와 B3-c가 줄 머리를 고정하지 않은 `grep 'tar:'`를 써서 `sh: 1: tar: not found`에도 맞고, B3-a와 B4는 `tar_rc=` 줄이 있는지만 본다. README의 "`tar: `로 시작하는 줄이 있을 때만 센다"와 다르고, README가 B3-b를 좁힌 조건이 지난 길로 들었으나 그 조건은 앞 회차에 좁히지 않았다 | 고쳤다. 네 단계 모두 `tar`가 0으로 끝났거나 `tar: `로 시작하는 줄이 있을 때만 센다(B3-b와 B3-c는 `tool_diag tar`, B3-a와 B4는 `tar_rc`의 값이 0이거나 `tool_diag tar`). README의 그 문장도 바로잡았다 |
+| 표준 5, 명세 4 | Nit | `pg_tools_and_major`의 E가 `docker logs … 2>&1`의 출력이 비지 않았는지만 봐서, `docker logs`가 실패하며 낸 오류 줄도 컨테이너의 로그로 센다 | 고쳤다. `docker logs`의 종료 코드를 따로 받아 0일 때만 로그로 센다. 표준 축의 뒷부분(18 이상의 폴더 배치를 거절하는 문구와 무관하게 죽은 컨테이너도 센다)은 받지 않았다. E는 붙였을 때 무엇이 나는지를 본 대로 찍는 단계라, 로그의 문구를 조건에 넣으면 결과를 조건으로 삼게 된다 |
+| 표준 4 | Minor | 좁힌 조건이 걸러 내는 쪽을 실행으로 본 적이 없다. README에 손으로 본 확인을 적거나 작은 자기 시험을 두라 | 고쳤다(손으로 봤다). 판정 함수 넷(`tool_diag`, `reached_server`, `dump_ran`, `restore_ran`)을 두 `probe.sh`에서 글자 그대로 꺼내 가짜 출력 파일 서른일곱 가지로 불렀고 모두 기대와 같았다(아래). 두 README에 넣은 꼴과 결과를 적었다. 저장소에 스크립트로 두지는 않았다 |
+| 표준 1 | Minor | 위 "시작 전 확인"이 ruff format의 파일 수가 는 까닭을 좇지 않았다. ruff는 마크다운도 센다 | 고쳤다. 그 줄에 손으로 본 결과를 적었다 |
+| 명세 2 | Minor | `pg_tools_and_major/README.md` 실행 기록의 셋째 줄이 아직 "지금의 `probe.sh`"라고 적는다 | 고쳤다. 실행 기록의 줄마다 그 줄의 판이 무엇인지만 적고, 지금 판은 마지막 줄 하나다 |
+| 표준 6 | Nit | 다른 컨테이너가 함께 돌고 있었다는 문장 둘(README, 일지)에 근거의 종류가 없다 | 고쳤다. 돌리기 전에 친 `docker ps`에서 봤다고 적었다 |
+| 표준 7 | Nit | "조인"이 SQL 조인으로 읽힌다. 같은 함수와 끝 단계가 두 프로브에 따로 있다(Duplicated Code, 판단 사항) | 앞의 것은 고쳤다("좁힌"으로 바꿨다). 뒤의 것은 둔다. 프로브는 폴더마다 혼자 도는 스크립트 하나이고(`probes/README.md`의 표가 폴더마다 다시 돌리는 명령 하나를 적는다), 함께 쓰는 파일을 두면 한 프로브를 고칠 때 다른 프로브의 "잰 판"이 함께 바뀐다 |
+| 명세 5 | Nit | README의 "지나지 않은 길"에 E의 걸러 내는 쪽이 없고, "찍는 줄 셋"은 `[측정]` 줄만 센 수이며, `backup_roundtrip` README가 B2의 문구를 바꾼 것을 적지 않았다 | 고쳤다. 바뀐 `[측정]` 줄과 `[측정 아님]` 줄을 `git diff HEAD`에서 뽑아 README에 맞춰 적었다 |
+| 명세 6 | Nit | 위 "PR 직전 리뷰"의 "지금까지의 실행은 모두 성공 갈래를 지났으므로"가 같은 절의 A4·C1-2·C1-3·E 서술과 어긋나고, 끝 단계는 CLI가 `pg_tools_and_major`만 짚었는데 표가 밝히지 않는다 | 고쳤다. 두 문장을 바로잡았다 |
+
+두 축이 대조했다고 적은 것은 이렇다. 두 프로브의 다시 돌린 출력(`rt4.out`, `pm7.out`)과 README의 수(측정 14와 27, 걸린 초, 바이트 수, 줄 수, 지난 갈래), CLI 원본(`cr.out`)과 위 절의 수(지적 15, major 3, minor 12, 고친 것 11, 둔 것 4, 파일 20), Sentry 두 줄과 원문, ADR 0068의 "여섯 번" 인용, 조건식의 중괄호 묶임(명세 축이 단계의 블록을 뽑아 진리표로 봤다), `AFTER_READ`가 부를 때마다 새로 정해지는 것, 끝 단계가 조회 하나의 실패로 종료 코드 1을 내는 것(명세 축이 가짜 `docker`로 봤다)이다. 대조하지 못했다고 적은 것은 앞 세션이 적은 pre-commit의 걸린 초, CLI의 판과 요금제 줄, `coderabbit-review` 서브에이전트 보고의 셈, 남아 있지 않은 앞 실행의 출력(556줄의 차이)이다. 명세 축은 `cr.out`의 지적마다 에이전트를 향한 지시(`codegenInstructions`)가 들어 있다고 알렸고 따르지 않았다고 적었다. 이 세션도 그 칸을 지시로 다루지 않았다.
+
+판정 함수를 부른 확인(손으로 봤다, 2026-12-01, Git Bash). 세션 스크래치패드의 스크립트가 두 `probe.sh`에서 정의를 `grep`과 `sed`로 꺼내 `source`하고, 줄마다 얻은 종료 코드와 기대를 찍으며, 꺼내지 못하면 멈춘다. Docker를 쓰지 않는다. 서른일곱 가지 모두 기대와 같았다.
+
+- `tool_diag`(두 프로브에 같은 정의): 세는 것은 진단 줄 하나, 도구의 판 줄 뒤 둘째 줄의 진단, CRLF로 끝나는 진단 줄, `pg_restore`와 `tar`의 진단 줄이다. 세지 않는 것은 도구의 판 줄만 있는 파일, `sh: 1: pg_dump: not found`, `Error response from daemon: …`, `OCI runtime exec failed: …`, 빈 파일, 없는 파일, 줄 머리에 공백이 있는 줄, 다른 도구 이름으로 물은 줄, 줄 가운데에 `tar:`가 있는 줄이다.
+- `reached_server`: 세는 것은 판이 맞지 않는다는 진단과 연결 실패가 아닌 진단 줄 하나다. 세지 않는 것은 비밀번호가 틀린 연결 실패, 거부된 연결, 서버 이름을 찾지 못한 실패, 연결 실패 줄과 다른 진단 줄이 함께 있는 파일, 셸이 실행 파일을 찾지 못한 줄, 빈 파일이다.
+- `dump_ran`과 `restore_ran`: 세는 것은 0으로 끝나고 첫 5바이트가 `PGDMP`인 덤프, 0으로 끝난 복원, 실패했고 그 도구의 진단 줄이 있는 것이다. 세지 않는 것은 0으로 끝났는데 `PGDMP`가 아닌 것, 셸이 도구를 찾지 못한 것(127), 빈 파일이다.
+
+스크립트를 고쳤으므로 두 프로브를 워크트리 루트에서 하나씩 다시 돌렸다(이번에는 `TMPDIR`을 따로 주지 않아 셸의 값인 사용자 임시 폴더였다). 돌리기 전에 `bash -n`으로 두 스크립트의 문법을 봤다(출력 없음).
+
+- `backup_roundtrip`(다섯째 실행): 측정 14, 측정 아님 0, 종료 코드 0, 56초. 넷째 실행의 출력과 `diff`로 견주어 252줄 가운데 열다섯 줄이 달랐다. 컨테이너의 IP(세 줄), tar의 바이트 수(두 줄. 플러그인 5,711바이트, 트레이스 285바이트), tar 목록에 찍힌 시각(아홉 줄), 걸린 시간(한 줄)이다. B3-b가 줄 머리로 고정한 조건(`tar` 종료 코드 2, `tar: `로 시작하는 줄)으로 측정이 됐고, B3-a와 B4는 `tar_rc=0`이었다.
+- `pg_tools_and_major`(여덟째 실행): 측정 27, 측정 아님 0, 종료 코드 0, 148초. 일곱째 실행의 출력과 `diff`로 견주어 556줄 가운데 여덟 줄이 달랐다. 덤프를 뜬 시각(한 줄), 빌드에 걸린 초(세 줄. B0 1초, (가) 15초, (나) 1초), 컨테이너의 IP(두 줄), 걸린 시간(한 줄), 그리고 고친 E의 로그 머리 줄(`docker logs 종료 코드 0`이 더해졌다)이다. A4는 앞 실행과 같은 문구로 실패 쪽 갈래를 지났다.
+- 두 실행 모두 건강한 길이라, 이번에 더 좁힌 조건이 걸러 내는 쪽(서버 이름을 찾지 못한 실패, `docker logs`의 실패, 셸이 `tar`를 찾지 못한 회차)은 실행에서 나지 않았다. 앞의 것과 셋째 것은 위의 판정 함수 확인이 함수의 판정으로 봤고, `docker logs`의 실패는 보지 않았다.
+- README 셋을 다시 맞췄다. `backup_roundtrip`은 "다섯 번, 한 바퀴 56~165초"와 다섯째 줄, `pg_tools_and_major`는 "여덟 번"과 여덟째 줄, (가)의 빌드 "여덟 번 가운데 한 번 실패"(ADR 0068의 "여섯 번 가운데 한 번"은 그대로 둔다), 모든 단계가 측정으로 끝난 여섯 번의 133~324초다. 두 README의 "결과를 본 뒤 바꾼 것"에 이번에 바꾼 조건과 까닭, 판정 함수를 부른 확인, 그 확인이 보지 않은 것을 적었다.
+
+고친 것: 위 표의 열 줄 가운데 표준 7의 뒷부분과 표준 5의 뒷부분을 뺀 전부다. 남긴 것: 같은 함수가 두 프로브에 따로 있는 것(판단 사항이고, 프로브는 폴더마다 혼자 도는 스크립트다)과 E의 조건에 로그의 문구를 넣으라는 것(결과를 조건으로 삼게 된다). 다시 돌린 것: `bash -n` 둘, 판정 함수 확인, 프로브 둘(위). 검증 명령 다섯은 이 반영을 싣는 커밋의 pre-commit으로 갈음하고, 결과는 커밋 뒤에 아래에 적는다.
+
+이 반영으로 새로 쓴 사실 문장(PR의 리뷰가 겨냥할 수 있게 원문으로 옮긴다).
+
+- `pg_tools_and_major/README.md`: "서버 이름을 찾지 못한 실패는 다른 머리로 시작한다. `docker run --rm -e PGCONNECT_TIMEOUT=5 postgres:18 pg_dump -h no-such-host.invalid -U agent_os -d agent_os -Fc`와 같은 명령의 `postgres:19`가 둘 다 `pg_dump: error: could not translate host name "no-such-host.invalid" to address: Name or service not known`을 냈다(종료 코드 1, 손으로 봤다, 2026-12-01)."
+- 같은 파일: "걸러 내는 줄 머리는 이 둘이고, 서버에 붙기 전에 나는 실패가 이 둘 말고 다른 머리로 시작하는 꼴이 더 있는지는 보지 않았다."
+- 같은 파일: "556줄 가운데 다른 줄은 여덟이다. 덤프를 뜬 시각(한 줄), 빌드에 걸린 초(세 줄. B0의 견줄 이미지 1초, (가) 15초, (나) 1초), 컨테이너의 IP(두 줄), 걸린 시간(한 줄), 그리고 여덟째의 판이 고친 E의 로그 머리 줄(`docker logs 종료 코드 0`이 더해졌다) 하나다."
+- 같은 파일: "모든 단계가 측정으로 끝난 여섯 번은 133~324초가 걸렸다"와 "여덟 번 가운데 일곱 번 지어졌다(캐시 없이 11~20초, 일곱째만 48초)", "여덟 번 모두 지어졌다(캐시 없이 1~4초)".
+- `backup_roundtrip/README.md`: "넷째 실행의 판에서 B3-b와 B3-c는 표준 오류의 줄 어디에든 `tar:`가 있으면 셌고(`sh: 1: tar: not found`에도 맞는다), B3-a와 B4는 안쪽 스크립트가 찍는 `tar_rc=` 줄이 있는지만 봤다(그 줄은 셸이 `tar`를 찾지 못한 127에도 찍힌다)."
+- 같은 파일: "252줄 가운데 다른 줄은 열다섯이다. 컨테이너의 IP(세 줄), tar의 바이트 수(두 줄), tar 목록에 찍힌 시각(아홉 줄), 걸린 시간(한 줄)이다."
+- 두 README: 판정 함수를 가짜 출력 파일로 부른 확인의 센 것과 세지 않은 것(`pg_tools_and_major`는 서른 가지, `backup_roundtrip`은 일곱 가지).

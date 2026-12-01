@@ -2,7 +2,7 @@
 
 설계 인터뷰(일지 `docs/journal/2026-12-01-1226-ops-backup-upgrade-design.md`의 "웹 조사")가 받아 본 웹 원문 가운데 ADR 0068이 근거로 드는 대목을 주소와 함께 적어 둔 기록이다. 프로브가 아니라 기록이라 다시 돌리는 스크립트는 없다. 프로브 폴더에 두는 것은 ADR이 근거로 드는 자료가 모이는 자리이기 때문이다.
 
-근거의 종류는 "손으로 봤다"다. 2026-12-01에 조사 서브에이전트가 아래 주소의 원문(HTML은 글자만 남긴 사본, 그 밖은 저장소의 원본 파일)을 세션 스크래치패드에 내려받았고, 원문에서 뽑은 문장 목록을 그 파일들에 grep해 글자 그대로 있는 것을 대 봤다. WebFetch의 요약이 아니다. 원문 파일과 뽑은 문장 목록은 저장소에 두지 않았고, 아래 "요지" 칸은 그 문장을 우리말로 줄여 적은 것이다. 글자 그대로의 문장이 필요하면 주소의 원문을 다시 연다. 문서는 그 뒤에 바뀔 수 있으므로, 아래 요지는 그날의 것이다.
+근거의 종류는 "손으로 봤다"다. 2026-12-01에 조사 서브에이전트가 아래 주소의 원문(HTML은 글자만 남긴 사본, 그 밖은 저장소의 원본 파일)을 세션 스크래치패드에 내려받았고, 원문에서 뽑은 문장 목록을 그 파일들에 grep해 글자 그대로 있는 것을 대 봤다. WebFetch의 요약이 아니다. 원문 파일과 뽑은 문장 목록은 저장소에 두지 않았고, 아래 "요지" 칸은 그 문장을 우리말로 줄여 적은 것이다. 글자 그대로의 문장이 필요하면 주소의 원문을 다시 연다. 문서는 그 뒤에 바뀔 수 있으므로, 아래 요지는 그날의 것이다. Sentry의 두 줄은 PR 직전 리뷰의 지적을 받아 같은 날 그 원문을 다시 받아 절의 머리(`## Partial JSON backup`, `#### Encryption`, `## Full backup`)까지 읽고, 암호화와 같은 판 권고가 부분 JSON 백업의 것이라는 범위를 더해 적었다(손으로 봤다).
 
 ## PostgreSQL과 공식 이미지
 
@@ -37,8 +37,8 @@
 | Discourse | `https://meta.discourse.org/raw/14855/1` | 남길 백업의 최대 수를 두고, 넘는 옛 백업은 스스로 지운다(기본 5) |
 | Discourse | `https://meta.discourse.org/raw/122710/1` | 복원받는 사이트는 옛 사이트와 같은 판이어야 한다 |
 | Mattermost | `https://raw.githubusercontent.com/mattermost/docs/master/source/deployment-guide/backup-disaster-recovery.rst` | 깨끗한 백업을 만들려면 백업하는 동안 서버를 멈춰야 하고, 그러지 않으면 데이터베이스와 파일이 어긋날 수 있다 |
-| Sentry | `https://raw.githubusercontent.com/getsentry/sentry-docs/master/develop-docs/self-hosted/backup.mdx` | 2048비트 비대칭 키로 백업을 암호화하고 푸는 것을 지원한다 |
-| Sentry | 같은 쪽 | 백업은 같은 판의 Sentry에 복원하기를 강하게 권한다 |
+| Sentry | `https://raw.githubusercontent.com/getsentry/sentry-docs/master/develop-docs/self-hosted/backup.mdx` | 부분 JSON 백업(`./sentry-admin.sh export`)을 2048비트 비대칭 RSA 키로 암호화하고 푸는 것을 지원한다. 그 백업은 사용자, 조직, 설정처럼 양이 적은 데이터만 담고 이벤트와 이슈는 뺀다. 볼륨을 통째로 뜨는 전체 백업의 절에는 암호화가 없다 |
+| Sentry | 같은 쪽 | 부분 JSON 백업은 같은 판의 Sentry에 복원하기를 강하게 권한다 |
 | Immich | `https://raw.githubusercontent.com/immich-app/immich/main/docs/docs/administration/backup-and-restore.md` | 기본값은 매일 02:00에 만들고 최근 14개를 남기는 것이다 |
 | Immich | 같은 쪽 | 다른 판의 백업을 복원하면 데이터베이스 마이그레이션이 필요할 수 있다 |
 | Immich | 같은 쪽 | 백업하는 동안 서버 컨테이너를 멈추는 것이 가장 좋다고 적는다 |

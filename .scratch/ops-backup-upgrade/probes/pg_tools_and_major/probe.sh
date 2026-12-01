@@ -32,6 +32,8 @@
 #   apt.postgresql.org, deb.debian.org 에 닿는 네트워크가 필요하다. 호스트 포트를 발행하지 않는다.
 #   만드는 자원(컨테이너, 볼륨, 네트워크, 지은 이미지)의 이름은 모두 obu-probe-pm- 으로 시작하고,
 #   시작할 때와 끝날 때 이 스크립트가 쓰는 그 이름들만 지운다. BuildKit 의 빌드 캐시는 지우지 않는다.
+#   이름이 실행마다 같아, 같은 Docker 에서 이 프로브를 겹쳐 돌리면 뒤에 뜬 실행이 앞 실행의 자원을 지운다.
+#   한 번에 하나만 돌린다.
 #   덤프와 로그는 mktemp -d 의 임시 폴더에 두었다가 지운다. Dockerfile 과 compose 파일은 표준
 #   입력으로 넘겨 호스트 경로를 docker 에 주지 않는다.
 #
@@ -115,6 +117,15 @@ val() { grep -m 1 "^$2=" "$1" | cut -d= -f2-; }
 # lines <파일>: 비지 않은 줄 수.
 lines() { grep -c . "$1"; }
 mb() { awk -v b="$1" 'BEGIN { printf "%.1f", b / 1048576 }'; }
+# tool_diag <도구 이름> <표준 오류 파일>: 그 도구가 스스로 찍은 진단 줄("pg_dump: …")이 있으면 0. docker 가 명령을
+# 띄우지 못한 실패(컨테이너가 없다, 실행 파일이 없다)는 이 줄을 남기지 않는다. 그래서 0 이 아닌 종료 코드만으로는
+# 도구가 돌았다고 세지 않고 이 줄을 함께 본다.
+tool_diag() { grep -q "^$1: " "$2"; }
+# reached_server <도구 이름> <표준 오류 파일>: 진단 줄이 있고 그 가운데 서버에 붙기 전에 난 실패의 줄이 없으면 0(TCP 로
+# 붙는 갈래). 붙기 전의 실패(서버 이름을 찾지 못했다, 연결이 거부됐다, 비밀번호가 틀렸다)를 붙은 뒤의 실패와 가른다.
+# 붙기 전의 실패로 아는 줄 머리는 둘이다("connection to server", "could not translate host name"). 실패의 까닭이
+# 무엇인지는 묻지 않는다.
+reached_server() { tool_diag "$1" "$2" && ! grep -Eq "^$1: error: (connection to server|could not translate host name)" "$2"; }
 
 remove_resources() {
   local x
@@ -306,6 +317,16 @@ hard_marks() {
     && grep -Eq '^caps=.*NoNewPrivs: *1' "$1"
 }
 
+# dump_ran <dump.sh 의 출력>: 그 회차의 pg_dump 가 0 으로 끝나 덤프를 냈거나(첫 5바이트 PGDMP) 스스로 진단을 찍었으면 0.
+# "pg_dump_rc=" 줄은 셸이 pg_dump 를 찾지 못해도(127) 찍히므로, 그 줄이 있다는 것만으로는 도구가 돌았다고 세지 않는다.
+dump_ran() {
+  { grep -q '^pg_dump_rc=0$' "$1" && grep -q '^magic=PGDMP$' "$1"; } || grep -q '^pg_dump_msg: pg_dump: ' "$1"
+}
+# restore_ran <restore.sh 의 출력>: 그 회차의 pg_restore 가 0 으로 끝났거나 스스로 진단을 찍었으면 0.
+restore_ran() {
+  grep -q '^pg_restore_rc=0$' "$1" || grep -q '^pg_restore_msg: pg_restore: ' "$1"
+}
+
 # b_method <이름표> <이미지> <볼륨> <복원할 데이터베이스>: B 의 방법 하나를 굳힌 컨테이너로 돌린다.
 b_method() {
   local tag="$1" image="$2" vol="$3" db="$4" rc pre post
@@ -318,11 +339,11 @@ b_method() {
   show "$TMP/b.$tag.dump.err" 6
   if hard_marks "$TMP/b.$tag.dump.out" 10001 \
     && grep -q '^wrong_password=rc 1 .*password authentication failed for user "agent_os"' "$TMP/b.$tag.dump.out" \
-    && grep -q '^pg_dump_rc=' "$TMP/b.$tag.dump.out" \
+    && dump_ran "$TMP/b.$tag.dump.out" \
     && [ "$SEED_OK" = yes ]; then
     measured "B-$tag-2: uid 10001·읽기 전용 루트·빈 권한 집합의 컨테이너에서 pg_dump 가 돌았고, 같은 길에서 틀린 비밀번호는 거절됐다"
   else
-    unmeasured "B-$tag-2: 굳힌 컨테이너의 표지나 틀린 비밀번호의 거절이나 pg_dump 의 종료 코드가 없다"
+    unmeasured "B-$tag-2: 굳힌 컨테이너의 표지나 틀린 비밀번호의 거절이나 pg_dump 가 돌았다는 표지(덤프나 진단 줄)가 없다"
   fi
 
   step "B-$tag-3. 같은 조건의 새 컨테이너에서 볼륨의 덤프를 다른 데이터베이스($db)에 pg_restore"
@@ -338,10 +359,10 @@ b_method() {
   cmp_tables "복원한 $db 의" "$post"
   if hard_marks "$TMP/b.$tag.restore.out" 10001 && [ "$pre" = "0" ] \
     && grep -q '^file=10001:10001 ' "$TMP/b.$tag.restore.out" \
-    && grep -q '^pg_restore_rc=' "$TMP/b.$tag.restore.out"; then
+    && restore_ran "$TMP/b.$tag.restore.out"; then
     measured "B-$tag-3: 앞 컨테이너가 볼륨에 쓴 덤프를 새 컨테이너가 읽어 빈 데이터베이스에 pg_restore 를 돌렸다"
   else
-    unmeasured "B-$tag-3: 굳힌 컨테이너의 표지나 볼륨의 덤프나 빈 데이터베이스가 없다"
+    unmeasured "B-$tag-3: 굳힌 컨테이너의 표지나 볼륨의 덤프나 빈 데이터베이스나 pg_restore 가 돌았다는 표지가 없다"
   fi
 
   step "B-$tag-4. 홈 폴더가 없을 때"
@@ -360,12 +381,12 @@ b_method() {
   show "$TMP/b.$tag.nopasswd.err" 6
   if hard_marks "$TMP/b.$tag.nohome.out" 10001 && grep -q '^home_env=/nonexistent/obu-probe-home$' "$TMP/b.$tag.nohome.out" \
     && grep -q '^home_touch=rc 1 .*No such file or directory' "$TMP/b.$tag.nohome.out" \
-    && grep -q '^pg_dump_rc=' "$TMP/b.$tag.nohome.out" \
+    && dump_ran "$TMP/b.$tag.nohome.out" \
     && hard_marks "$TMP/b.$tag.nopasswd.out" 23456 && grep -q '^passwd_entry=none$' "$TMP/b.$tag.nopasswd.out" \
-    && grep -q '^pg_dump_rc=' "$TMP/b.$tag.nopasswd.out"; then
+    && dump_ran "$TMP/b.$tag.nopasswd.out"; then
     measured "B-$tag-4: 홈이 없는 경로인 갈래와 passwd 에 없는 uid 인 갈래에서 pg_dump 가 돌았다"
   else
-    unmeasured "B-$tag-4: 두 갈래 가운데 홈이 없다는 표지나 pg_dump 의 종료 코드가 없는 것이 있다"
+    unmeasured "B-$tag-4: 두 갈래 가운데 홈이 없다는 표지나 pg_dump 가 돌았다는 표지(덤프나 진단 줄)가 없는 것이 있다"
   fi
 }
 
@@ -407,10 +428,11 @@ c_case() {
   table_states "$C_PRE" "$post"
   out "복원 뒤 덤프에 없는 표: $(tr '\n' ' ' <"$TMP/c.post.extra")"
   if [ $C_BASE_RC -eq 0 ] && [ $C_MUT_RC -eq 0 ] && [ $C_EXTRA_RC -eq 0 ] && pre_differs "$C_PRE" \
-    && grep -q "^extra_$kind=있다" "$TMP/c.pre.extra"; then
+    && grep -q "^extra_$kind=있다" "$TMP/c.pre.extra" \
+    && { [ $rc -eq 0 ] || tool_diag pg_restore "$TMP/c.err"; }; then
     measured "C1-$n: 복원 전에 표 넷이 모두 덤프와 달랐고 덤프에 없는 표(obu_extra_$kind)가 있었다"
   else
-    unmeasured "C1-$n: 복원 전 상태를 만들지 못했다"
+    unmeasured "C1-$n: 복원 전 상태를 만들지 못했거나 pg_restore 가 돌았다는 표지(0 으로 끝남, 또는 진단 줄)가 없다"
     show "$TMP/c.base.err" 5
     show "$TMP/c.mut.err" 5
     show "$TMP/c.extra.err" 5
@@ -803,10 +825,11 @@ if [ $a1_rc -eq 0 ] && [ "$(head -c 5 "$TMP/db18.dump" | tr -d '\0')" = "PGDMP" 
   && grep -q 'Dumped by pg_dump version: 18\.' "$TMP/a1.toc"; then
   DUMP_OK=yes
 fi
-if [ "$PG18_HARD" = yes ] && [ "$SEED_OK" = yes ] && { [ "$DUMP_OK" = yes ] || [ $a1_rc -ne 0 ]; }; then
-  measured "A1: 18 서버를 18 의 pg_dump 로 덤프했다(머리가 서버 18·도구 18 이고 표 넷의 데이터가 든 덤프: $DUMP_OK)"
+if [ "$PG18_HARD" = yes ] && [ "$SEED_OK" = yes ] \
+  && { [ "$DUMP_OK" = yes ] || { [ $a1_rc -ne 0 ] && tool_diag pg_dump "$TMP/a1.err"; }; }; then
+  measured "A1: 18 서버에 18 의 pg_dump 를 돌렸다(머리가 서버 18·도구 18 이고 표 넷의 데이터가 든 덤프: $DUMP_OK)"
 else
-  unmeasured "A1: 서버의 표지나 원본 데이터나 덤프의 머리가 맞지 않는다"
+  unmeasured "A1: 서버의 표지나 원본 데이터나 덤프의 머리가 맞지 않거나, 실패했는데 pg_dump 의 진단 줄이 없다"
 fi
 
 # ---------------------------------------------------------------------------------------------
@@ -849,11 +872,12 @@ show "$TMP/a2.ins.err" 4
 case "$VER19" in
   19*)
     if [ "$PG19_HARD" = yes ] && [ "$DUMP_OK" = yes ] && [ "$PRE19" = "0" ] \
-      && { [ $a2_rc -ne 0 ] || { [ "$SCHEMA18_OK" = yes ] && schema_clean "$TMP/schema19.out"; }; } \
+      && { { [ $a2_rc -ne 0 ] && tool_diag pg_restore "$TMP/a2.err"; } \
+        || { [ $a2_rc -eq 0 ] && [ "$SCHEMA18_OK" = yes ] && schema_clean "$TMP/schema19.out"; }; } \
       && docker exec "$PG19C" pg_restore --version 2>/dev/null | grep -q '(PostgreSQL) 19\.'; then
-      measured "A2: 18 이 뜬 덤프를 빈 19 서버에 19 의 pg_restore 로 복원했다"
+      measured "A2: 18 이 뜬 덤프를 빈 19 서버에 19 의 pg_restore 로 돌렸다(종료 코드 $a2_rc)"
     else
-      unmeasured "A2: 19 컨테이너의 표지, 덤프, 빈 데이터베이스, 표의 모양을 읽었다는 표지 가운데 맞지 않는 것이 있다"
+      unmeasured "A2: 19 컨테이너의 표지, 덤프, 빈 데이터베이스, 표의 모양을 읽었다는 표지 가운데 맞지 않는 것이 있거나, 실패했는데 pg_restore 의 진단 줄이 없다"
     fi
     ;;
   *) unmeasured "A2: 복원한 서버가 19 가 아니다($VER19)" ;;
@@ -884,11 +908,13 @@ a3_b=$?
 out "같은 덤프를 18 서버의 새 데이터베이스에 18 의 pg_restore 로 복원: 종료 코드 $a3_b, 표준 오류 $(lines "$TMP/a3.b.err") 줄"
 show "$TMP/a3.b.err" 6
 if [ $a3_b -eq 0 ]; then cmp_tables "19 가 뜬 덤프를 18 에 복원한" "$(digest "$PG18C" obu_a3_back)"; fi
+A3_HEAD=no
+if grep -q 'Dumped from database version: 18\.' "$TMP/a3.toc" && grep -q 'Dumped by pg_dump version: 19\.' "$TMP/a3.toc"; then A3_HEAD=yes; fi
 if [ "$SEED_OK" = yes ] && grep -q '^pg_dump (PostgreSQL) 19\.' "$TMP/a3.err" \
-  && { [ $a3_rc -ne 0 ] || { grep -q 'Dumped from database version: 18\.' "$TMP/a3.toc" && grep -q 'Dumped by pg_dump version: 19\.' "$TMP/a3.toc"; }; }; then
-  measured "A3: 판 19 의 pg_dump 가 18 서버에 TCP 로 붙어 돌았다(덤프의 머리가 서버 18·도구 19)"
+  && { { [ $a3_rc -eq 0 ] && [ "$A3_HEAD" = yes ]; } || { [ $a3_rc -ne 0 ] && reached_server pg_dump "$TMP/a3.err"; }; }; then
+  measured "A3: 판 19 의 pg_dump 가 18 서버에 TCP 로 붙어 돌았다(덤프의 머리가 서버 18·도구 19: $A3_HEAD)"
 else
-  unmeasured "A3: 도구의 판이 19 가 아니거나 덤프의 머리가 서버 18·도구 19 가 아니다"
+  unmeasured "A3: 도구의 판이 19 가 아니거나, 덤프의 머리가 서버 18·도구 19 가 아니거나, 실패했는데 서버에 붙은 뒤의 진단 줄이 없다"
 fi
 
 # ---------------------------------------------------------------------------------------------
@@ -903,10 +929,11 @@ a4_rc=$?
 out "18 이미지의 컨테이너에서 pg_dump -h <19> -U agent_os -d agent_os -Fc 종료 코드: $a4_rc, 받은 크기 $(wc -c <"$TMP/a4.dump" | tr -d ' ') 바이트. 표준 오류 전부(첫 줄은 이 프로브가 찍게 한 도구의 판):"
 show "$TMP/a4.err" 8
 if grep -q '^pg_dump (PostgreSQL) 18\.' "$TMP/a4.err" && grep -Eq '^tcp-ok\|agent_os\|19[0-9]{4}\|true$' "$TMP/a4.conn.out" \
-  && [ $a4_ctl -eq 0 ] && [ "$(head -c 5 "$TMP/a4.ctl.dump" | tr -d '\0')" = "PGDMP" ]; then
+  && [ $a4_ctl -eq 0 ] && [ "$(head -c 5 "$TMP/a4.ctl.dump" | tr -d '\0')" = "PGDMP" ] \
+  && { [ $a4_rc -eq 0 ] || reached_server pg_dump "$TMP/a4.err"; }; then
   measured "A4: 판 18 의 pg_dump 를 19 서버에 돌렸다(같은 길로 psql 은 붙었고, 같은 명령이 18 서버는 덤프했다)"
 else
-  unmeasured "A4: 도구의 판이 18 이 아니거나 두 대조 가운데 맞지 않는 것이 있다"
+  unmeasured "A4: 도구의 판이 18 이 아니거나, 두 대조 가운데 맞지 않는 것이 있거나, pg_dump 가 19 서버에 닿았다는 표지(0 으로 끝남, 또는 연결 실패가 아닌 진단 줄)가 없다"
 fi
 
 # ---------------------------------------------------------------------------------------------
@@ -1126,7 +1153,8 @@ if [ "$C_OK" = yes ]; then
   if [ $C_BASE_RC -eq 0 ] && [ $C_MUT_RC -eq 0 ] && [ $C_EXTRA_RC -eq 0 ] && pre_differs "$C_PRE" \
     && grep -q '^extra_plain=있다' "$TMP/c.pre.extra" && grep -q '^extra_fk=있다' "$TMP/c.pre.extra" \
     && [ $drop_rc -eq 0 ] && grep -q '^schema_public=' "$TMP/c2.attrs.mid" && [ "$CREATEDB_SAME" = yes ] \
-    && { [ $c2_rc -ne 0 ] || { schema_clean "$TMP/c2.schema.out" && [ -s "$TMP/c2.schema.sql" ] && grep -q '^conn|agent_os|true|agent_os$' "$TMP/c2.rw.out"; }; }; then
+    && { { [ $c2_rc -ne 0 ] && tool_diag pg_restore "$TMP/c2.err"; } \
+      || { [ $c2_rc -eq 0 ] && schema_clean "$TMP/c2.schema.out" && [ -s "$TMP/c2.schema.sql" ] && grep -q '^conn|agent_os|true|agent_os$' "$TMP/c2.rw.out"; }; }; then
     measured "C2: 표 넷이 덤프와 다르고 덤프에 없는 표 둘이 있던 agent_os 데이터베이스에서 스키마를 지우고 다시 만든 뒤 복원했다"
   else
     unmeasured "C2: 복원 전 상태를 만들지 못했거나, 스키마를 지우지 못했거나, 복원 뒤의 모양을 오류 없이 읽지 못했거나, TCP 로 붙지 못했다"
@@ -1324,8 +1352,11 @@ e_ready=$?
 E_STATE="$(docker inspect --format '{{.State.Status}} exit={{.State.ExitCode}}' "$PGEC" 2>/dev/null | tr -d '\r')"
 E_IMAGE="$(docker inspect --format '{{.Config.Image}}' "$PGEC" 2>/dev/null | tr -d '\r')"
 out "같은 볼륨에 19 이미지를 같은 설정으로 띄우기: 준비 종료 코드 $e_ready (0 준비됨, 1 시간 초과, 2 컨테이너가 죽음), 컨테이너 상태 $E_STATE"
-docker logs "$PGEC" 2>&1 | tr -d '\r' | grep -v '^[[:space:]]*$' >"$TMP/e.log"
-out "컨테이너 로그(빈 줄을 뺀 $(lines "$TMP/e.log") 줄 가운데 스물까지):"
+# docker logs 가 실패하면(컨테이너가 없다) 그 오류 줄이 로그처럼 남는다. 그래서 종료 코드를 따로 받는다.
+docker logs "$PGEC" >"$TMP/e.log.raw" 2>&1
+e_logs_rc=$?
+tr -d '\r' <"$TMP/e.log.raw" | grep -v '^[[:space:]]*$' >"$TMP/e.log"
+out "컨테이너 로그(docker logs 종료 코드 $e_logs_rc, 빈 줄을 뺀 $(lines "$TMP/e.log") 줄 가운데 스물까지):"
 show "$TMP/e.log" 20
 if [ $e_ready -eq 0 ]; then
   docker exec "$PGEC" sh -c 'ls /var/lib/postgresql | tr "\n" " "; echo; for d in /var/lib/postgresql/*/docker; do echo "$d PG_VERSION=$(cat "$d/PG_VERSION")"; done' >"$TMP/e.post.out" 2>&1
@@ -1345,25 +1376,32 @@ else
   out "18 의 표 넷이 19 를 붙이기 전과: 다르다"
 fi
 if [ "$(tr -d ' \n' <"$TMP/e.pre.out")" = "1818" ] && [ -n "$E_SRC" ] && [ "$E_SRC" = "$SRC_DIGEST" ] && [ -n "$E_STATE" ] \
-  && [ "$E_IMAGE" = "$PG19_IMAGE" ]; then
+  && [ "$E_IMAGE" = "$PG19_IMAGE" ] && { [ $e_ready -eq 0 ] || { [ $e_logs_rc -eq 0 ] && [ -s "$TMP/e.log" ]; }; }; then
   measured "E: 18 의 데이터 폴더만 있던 볼륨에 19 이미지의 컨테이너를 붙였다"
 else
-  unmeasured "E: 붙이기 전 볼륨의 상태를 읽지 못했거나 19 폴더가 이미 있었다"
+  unmeasured "E: 붙이기 전 볼륨의 상태를 읽지 못했거나, 19 폴더가 이미 있었거나, 19 이미지의 컨테이너가 떴다는 표지(준비됨, 또는 docker logs 가 0 으로 끝나며 낸 비지 않은 로그)가 없다"
 fi
 
 # ---------------------------------------------------------------------------------------------
 step "끝. 정리와 남은 자원"
 cleanup
-LEFT_C="$(docker ps -a --filter "name=$P-" --format '{{.Names}}' | tr -d '\r' | tr '\n' ' ')"
-LEFT_V="$(docker volume ls --filter "name=$P-" --format '{{.Name}}' | tr -d '\r' | tr '\n' ' ')"
-LEFT_N="$(docker network ls --filter "name=$P-" --format '{{.Name}}' | tr -d '\r' | tr '\n' ' ')"
-LEFT_I="$(docker images --filter "reference=$P-*" --format '{{.Repository}}:{{.Tag}}' | tr -d '\r' | tr '\n' ' ')"
+# 조회가 실패하면 결과가 비어 "남은 것 없음"으로 읽힌다. 그래서 조회마다 종료 코드를 따로 받는다.
+LEFT_RC=0
+LEFT_C="$(docker ps -a --filter "name=$P-" --format '{{.Names}}')" || LEFT_RC=1
+LEFT_V="$(docker volume ls --filter "name=$P-" --format '{{.Name}}')" || LEFT_RC=1
+LEFT_N="$(docker network ls --filter "name=$P-" --format '{{.Name}}')" || LEFT_RC=1
+LEFT_I="$(docker images --filter "reference=$P-*" --format '{{.Repository}}:{{.Tag}}')" || LEFT_RC=1
+LEFT_C="$(printf '%s' "$LEFT_C" | tr -d '\r' | tr '\n' ' ')"
+LEFT_V="$(printf '%s' "$LEFT_V" | tr -d '\r' | tr '\n' ' ')"
+LEFT_N="$(printf '%s' "$LEFT_N" | tr -d '\r' | tr '\n' ' ')"
+LEFT_I="$(printf '%s' "$LEFT_I" | tr -d '\r' | tr '\n' ' ')"
 out "남은 컨테이너: [$LEFT_C]"
 out "남은 볼륨: [$LEFT_V]"
 out "남은 네트워크: [$LEFT_N]"
 out "남은 이미지: [$LEFT_I]"
+out "남은 자원을 묻는 docker 조회 넷: $(if [ $LEFT_RC -eq 0 ]; then printf '모두 0 으로 끝났다'; else printf '실패한 것이 있다'; fi)"
 out "측정인 단계 $MEASURED 개, 측정이 아닌 단계 $UNMEASURED 개, 걸린 시간 ${SECONDS}초"
-if [ $UNMEASURED -ne 0 ] || [ -n "$LEFT_C$LEFT_V$LEFT_N$LEFT_I" ]; then
+if [ $UNMEASURED -ne 0 ] || [ $LEFT_RC -ne 0 ] || [ -n "$LEFT_C$LEFT_V$LEFT_N$LEFT_I" ]; then
   exit 1
 fi
 exit 0

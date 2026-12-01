@@ -60,6 +60,7 @@ MEASURED=0
 UNMEASURED=0
 TCP_VERDICT=""
 A3_PRE=""
+AFTER_READ=no
 
 say() { printf '%s\n' "$*"; }
 step() { printf '\n== %s ==\n' "$*"; }
@@ -78,6 +79,10 @@ show() {
 }
 # val <파일> <키>: "키=값" 줄의 값.
 val() { grep -m 1 "^$2=" "$1" | cut -d= -f2-; }
+# tool_diag <도구 이름> <표준 오류 파일>: 그 도구가 스스로 찍은 진단 줄("pg_dump: …", "tar: …")이 있으면 0. docker 가
+# 명령을 띄우지 못한 실패(컨테이너가 없다, 실행 파일이 없다)는 이 줄을 남기지 않는다. 그래서 0 이 아닌 종료 코드만으로는
+# 도구가 돌았다고 세지 않고 이 줄을 함께 본다.
+tool_diag() { grep -q "^$1: " "$2"; }
 
 remove_resources() {
   local x
@@ -216,10 +221,11 @@ a3_case() {
   if [ $base_rc -eq 0 ] && [ $mut_rc -eq 0 ] \
     && [ -n "$(printf '%s\n' "$A3_PRE" | grep '^items=')" ] \
     && [ "$(printf '%s\n' "$A3_PRE" | grep '^items=')" != "$(printf '%s\n' "$SRC_DIGEST" | grep '^items=')" ] \
-    && [ "$(printf '%s\n' "$A3_PRE" | grep '^log=')" != "$(printf '%s\n' "$SRC_DIGEST" | grep '^log=')" ]; then
+    && [ "$(printf '%s\n' "$A3_PRE" | grep '^log=')" != "$(printf '%s\n' "$SRC_DIGEST" | grep '^log=')" ] \
+    && { [ $rc -eq 0 ] || tool_diag pg_restore "$TMP/a3.err"; }; then
     measured "A3-$n: 복원 전에 같은 이름의 표 둘이 있었고 둘 다 덤프와 달랐다"
   else
-    unmeasured "A3-$n: 복원 전 상태를 만들지 못했다"
+    unmeasured "A3-$n: 복원 전 상태를 만들지 못했거나 pg_restore 가 돌았다는 표지(0 으로 끝남, 또는 진단 줄)가 없다"
     show "$TMP/a3.base.err" 5
     show "$TMP/a3.mut.err" 5
   fi
@@ -241,16 +247,25 @@ write_check() {
 }
 
 # after_restore <이름표> <볼륨> <붙일 경로> <원본 매니페스트 파일>: 복원 뒤의 소유, 내용이 원본과 같은지, 쓰기.
+# 두 다이제스트 가운데 읽지 못한 것이 있으면 "다르다"가 아니라 "읽지 못했다"로 찍고 AFTER_READ 를 no 로 둔다.
+# 부르는 쪽은 AFTER_READ 가 yes 인 회차만 측정으로 센다.
 after_restore() {
-  local rc same
+  local rc same got want
   manifest "$2" "$3" "$TMP/after.out"
   rc=$?
   out "$1 뒤 $3 에 붙여 본 볼륨(기본 사용자, 종료 코드 $rc):"
   show "$TMP/after.out" 6
   show "$TMP/after.out.err" 4
-  if [ -n "$(val "$TMP/after.out" digest)" ] && [ "$(val "$TMP/after.out" digest)" = "$(val "$4" digest)" ]; then
+  got="$(val "$TMP/after.out" digest)"
+  want="$(val "$4" digest)"
+  if [ -z "$got" ] || [ -z "$want" ]; then
+    AFTER_READ=no
+    same="읽지 못했다"
+  elif [ "$got" = "$want" ]; then
+    AFTER_READ=yes
     same="같다"
   else
+    AFTER_READ=yes
     same="다르다"
   fi
   out "$1 뒤 내용(파일 내용, 종류, 모드, 링크)이 백업한 볼륨과: $same"
@@ -456,10 +471,11 @@ if [ $a1_rc -eq 0 ] && [ "$a1_magic" = "PGDMP" ] \
   && grep -q 'TABLE DATA public obu_log' "$TMP/a1.toc"; then
   DUMP_OK=yes
 fi
-if [ "$PG1_HARD" = yes ] && [ "$SEED_OK" = yes ] && { [ "$DUMP_OK" = yes ] || [ $a1_rc -ne 0 ]; }; then
+if [ "$PG1_HARD" = yes ] && [ "$SEED_OK" = yes ] \
+  && { [ "$DUMP_OK" = yes ] || { [ $a1_rc -ne 0 ] && tool_diag pg_dump "$TMP/a1.err"; }; }; then
   measured "A1: 읽기 전용 루트·권한 빼기 아래의 컨테이너에서 pg_dump 가 돌았다(쓸 만한 덤프: $DUMP_OK)"
 else
-  unmeasured "A1: 컨테이너 설정의 표지나 원본 데이터나 덤프의 목차가 맞지 않는다"
+  unmeasured "A1: 컨테이너 설정의 표지나 원본 데이터나 덤프의 목차가 맞지 않거나, 실패했는데 pg_dump 의 진단 줄이 없다"
 fi
 
 # ---------------------------------------------------------------------------------------------
@@ -590,10 +606,10 @@ PLUGINS_TAR_OK=no
 if [ $b2_rc -eq 0 ] && [ $b2_list_rc -eq 0 ] && grep -q 'obu-probe-extra.txt' "$TMP/b2.list"; then PLUGINS_TAR_OK=yes; fi
 if [ $b2_mk_rc -eq 0 ] && [ -n "$(val "$TMP/src.plugins.man" digest)" ] \
   && [ "$(val "$TMP/src.plugins.man" digest)" != "$(val "$TMP/img.plugins.man" digest)" ] \
-  && { [ "$PLUGINS_TAR_OK" = yes ] || [ $b2_rc -ne 0 ]; }; then
-  measured "B2: 이미지와 내용이 다른 볼륨을 묶었다(쓸 만한 tar: $PLUGINS_TAR_OK)"
+  && { [ "$PLUGINS_TAR_OK" = yes ] || { [ $b2_rc -ne 0 ] && tool_diag tar "$TMP/b2.err"; }; }; then
+  measured "B2: 이미지와 내용이 다른 볼륨에 tar 를 돌렸다(쓸 만한 tar: $PLUGINS_TAR_OK)"
 else
-  unmeasured "B2: 백업할 볼륨을 만들지 못했거나 tar 목록에 더한 파일이 없다"
+  unmeasured "B2: 백업할 볼륨을 만들지 못했거나, tar 목록에 더한 파일이 없거나, 실패했는데 tar 의 진단 줄이 없다"
 fi
 
 # ---------------------------------------------------------------------------------------------
@@ -606,10 +622,12 @@ b3a_rc=$?
 out "지우고 풀기 종료 코드: $b3a_rc"
 show "$TMP/b3a.err" 8
 after_restore "B3-a" "$V_PA" /app/plugins "$TMP/src.plugins.man"
-if [ "$PLUGINS_TAR_OK" = yes ] && grep -Eq '^before_entries=[1-9]' "$TMP/b3a.err" && grep -q '^find_rc=' "$TMP/b3a.err" && grep -q '^tar_rc=' "$TMP/b3a.err"; then
+if [ "$PLUGINS_TAR_OK" = yes ] && grep -Eq '^before_entries=[1-9]' "$TMP/b3a.err" && grep -q '^find_rc=' "$TMP/b3a.err" \
+  && { [ "$(val "$TMP/b3a.err" tar_rc | tr -d '\r')" = 0 ] || tool_diag tar "$TMP/b3a.err"; } \
+  && [ "$AFTER_READ" = yes ]; then
   measured "B3-a: 이미지의 내용이 먼저 복사된 볼륨에서 지우기와 풀기가 돌았다"
 else
-  unmeasured "B3-a: tar 가 없거나 볼륨에 이미지의 내용이 먼저 복사되지 않았거나 명령이 돌지 않았다"
+  unmeasured "B3-a: tar 가 없거나 볼륨에 이미지의 내용이 먼저 복사되지 않았거나 명령이 돌지 않았거나 복원 뒤의 볼륨을 읽지 못했다"
 fi
 
 step "B3-b. 새 빈 볼륨을 이미지에 없는 경로(/restore)에 붙이고 기본 사용자로 풀기"
@@ -623,10 +641,11 @@ manifest "$V_PB" /restore "$TMP/b3b.restore.man"
 out "풀기 뒤 /restore 에 붙여 본 볼륨:"
 show "$TMP/b3b.restore.man" 6
 after_restore "B3-b" "$V_PB" /app/plugins "$TMP/src.plugins.man"
-if [ "$PLUGINS_TAR_OK" = yes ] && [ -n "$(val "$TMP/b3b.restore.man" root)" ] && { [ $b3b_rc -eq 0 ] || grep -q 'tar:' "$TMP/b3b.err"; }; then
+if [ "$PLUGINS_TAR_OK" = yes ] && [ -n "$(val "$TMP/b3b.restore.man" root)" ] && { [ $b3b_rc -eq 0 ] || tool_diag tar "$TMP/b3b.err"; } \
+  && [ "$AFTER_READ" = yes ]; then
   measured "B3-b: 이미지에 없는 경로에 붙은 볼륨에서 tar 가 돌았다"
 else
-  unmeasured "B3-b: tar 가 없거나 /restore 의 소유를 읽지 못했거나 tar 가 돌지 않았다"
+  unmeasured "B3-b: tar 가 없거나 /restore 의 소유를 읽지 못했거나 tar 가 돌지 않았거나 그 뒤의 볼륨을 읽지 못했다"
 fi
 
 step "B3-c. 새 빈 볼륨을 /restore 에 붙이고 --user 0 으로 풀기"
@@ -642,10 +661,11 @@ out "풀기 뒤 /restore 에 붙여 본 볼륨(기본 사용자):"
 show "$TMP/b3c.restore.man" 6
 show "$TMP/b3c.restore.man.err" 4
 after_restore "B3-c" "$V_PC" /app/plugins "$TMP/src.plugins.man"
-if [ "$PLUGINS_TAR_OK" = yes ] && grep -q '^uid=0' "$TMP/b3c.id" && [ -n "$(val "$TMP/b3c.restore.man" root)" ] && { [ $b3c_rc -eq 0 ] || grep -q 'tar:' "$TMP/b3c.err"; }; then
+if [ "$PLUGINS_TAR_OK" = yes ] && grep -q '^uid=0' "$TMP/b3c.id" && [ -n "$(val "$TMP/b3c.restore.man" root)" ] && { [ $b3c_rc -eq 0 ] || tool_diag tar "$TMP/b3c.err"; } \
+  && [ "$AFTER_READ" = yes ]; then
   measured "B3-c: root 로 뜬 컨테이너에서 tar 가 돌았다"
 else
-  unmeasured "B3-c: tar 가 없거나 컨테이너가 root 로 뜨지 않았거나 tar 가 돌지 않았다"
+  unmeasured "B3-c: tar 가 없거나 컨테이너가 root 로 뜨지 않았거나 tar 가 돌지 않았거나 복원 뒤의 볼륨을 읽지 못했다"
 fi
 
 # ---------------------------------------------------------------------------------------------
@@ -676,23 +696,31 @@ out "새 빈 볼륨을 /data/traces 에 붙이고 지운 뒤 풀기 종료 코�
 show "$TMP/b4a.err" 8
 after_restore "B4" "$V_TA" /data/traces "$TMP/src.traces.man"
 if [ $b4_mk_rc -eq 0 ] && [ $b4_list_rc -eq 0 ] && grep -q 'obu-probe-2.jsonl' "$TMP/b4.list" \
-  && grep -q '^find_rc=' "$TMP/b4a.err" && grep -q '^tar_rc=' "$TMP/b4a.err"; then
+  && grep -q '^find_rc=' "$TMP/b4a.err" \
+  && { [ "$(val "$TMP/b4a.err" tar_rc | tr -d '\r')" = 0 ] || tool_diag tar "$TMP/b4a.err"; } \
+  && [ "$AFTER_READ" = yes ]; then
   measured "B4: 파일을 쓴 트레이스 볼륨을 묶었고 새 볼륨에서 지우기와 풀기가 돌았다"
 else
-  unmeasured "B4: 백업할 볼륨이나 tar 를 만들지 못했거나 풀기가 돌지 않았다"
+  unmeasured "B4: 백업할 볼륨이나 tar 를 만들지 못했거나 풀기가 돌지 않았거나 복원 뒤의 볼륨을 읽지 못했다"
 fi
 
 # ---------------------------------------------------------------------------------------------
 step "끝. 정리와 남은 자원"
 cleanup
-LEFT_C="$(docker ps -a --filter name=obu-probe- --format '{{.Names}}' | tr -d '\r')"
-LEFT_V="$(docker volume ls --filter name=obu-probe- --format '{{.Name}}' | tr -d '\r')"
-LEFT_N="$(docker network ls --filter name=obu-probe- --format '{{.Name}}' | tr -d '\r')"
+# 조회가 실패하면 결과가 비어 "남은 것 없음"으로 읽힌다. 그래서 조회마다 종료 코드를 따로 받는다.
+LEFT_RC=0
+LEFT_C="$(docker ps -a --filter name=obu-probe- --format '{{.Names}}')" || LEFT_RC=1
+LEFT_V="$(docker volume ls --filter name=obu-probe- --format '{{.Name}}')" || LEFT_RC=1
+LEFT_N="$(docker network ls --filter name=obu-probe- --format '{{.Name}}')" || LEFT_RC=1
+LEFT_C="$(printf '%s' "$LEFT_C" | tr -d '\r')"
+LEFT_V="$(printf '%s' "$LEFT_V" | tr -d '\r')"
+LEFT_N="$(printf '%s' "$LEFT_N" | tr -d '\r')"
 out "남은 컨테이너: [$LEFT_C]"
 out "남은 볼륨: [$LEFT_V]"
 out "남은 네트워크: [$LEFT_N]"
+out "남은 자원을 묻는 docker 조회 셋: $(if [ $LEFT_RC -eq 0 ]; then printf '모두 0 으로 끝났다'; else printf '실패한 것이 있다'; fi)"
 out "측정인 단계 $MEASURED 개, 측정이 아닌 단계 $UNMEASURED 개, 걸린 시간 ${SECONDS}초"
-if [ $UNMEASURED -ne 0 ] || [ -n "$LEFT_C$LEFT_V$LEFT_N" ]; then
+if [ $UNMEASURED -ne 0 ] || [ $LEFT_RC -ne 0 ] || [ -n "$LEFT_C$LEFT_V$LEFT_N" ]; then
   exit 1
 fi
 exit 0
