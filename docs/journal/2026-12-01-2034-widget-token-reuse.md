@@ -51,6 +51,7 @@
 
 - 초록: `pnpm -C web verify`(176개 파일, 3380 통과, 1 skip. e2e 고침 앞의 것이라 e2e 파일 수정 뒤 `run_checks`의 `web-verify`가 다시 통과했다), `uv run ruff check .`, 위젯 e2e 24개, 위젯 테스트 페이지 e2e 전부(고친 셋을 따로 다시 돌려 통과), `-m llm_widget`(1 통과, 토큰 17,050), `-m llm_portal`(1 통과, 토큰 6,997), 변이 표 20/20.
 - `uv run python tools/run_checks.py`(718초): 열한 단계 가운데 `check-notes`, `check-ticket`, `lint-imports`, `zizmor`, `check-instructions`, `check-type-escapes`, `pyright`, `pyright-linux`, `run-hooks`, `web-verify`가 통과했다. `pytest`는 8960 통과, **1 오류**다. 그 오류는 `tests/tools/test_database_for_tests.py::test_질의_문자열이_든_값은_받지_않고_글에_값을_싣지_않는다[빈_질의]`의 `ConnectionRefusedError: [WinError 1225]`이고, 같은 때 Docker Desktop이 `500 Internal Server Error`(`dockerDesktopLinuxEngine`)를 돌려 엔진이 흔들렸다. 변경과 무관한 환경 장애로 보지만 **다시 돌려 초록을 본 뒤 커밋해야 한다**(skip이 아니라 오류였다).
+- PR에 올린 뒤: `origin/dev`를 합친 상태에서 `run_checks`가 모두 통과했고(pytest 1125초, web-verify 882초), PR 봇 첫 회차 반영 뒤 위젯 페이지 시험 251개, 위젯 e2e 24개, `-m llm_widget` 1개(토큰 합계 17,048, 입력 16,785, 출력 263, 모델 호출 4건)가 통과했다. 반영 커밋의 pre-commit도 모두 통과했다. 변이 23번은 빨강과 고친 파일의 초록을 둘 다 봤다(명령을 쳐서 출력 끝줄에서 읽었다).
 - 돌리지 않은 것: `pnpm -C web visual:widget`(위젯의 모양을 바꾸지 않았다. `ConnectedWidget`은 입력창 비우기 콜백만 넘긴다. 이것은 코드를 읽은 판단이고 사진을 대 보지 않았다).
 - 근거의 종류: 위 통과·실패 수는 모두 이 세션이 명령을 쳐 그 출력 끝줄에서 읽은 것이다(손으로 봤다). 변이 표는 `uv run python tools/mutate.py`의 출력("변이 20 모두 기대대로")이다. Docker 장애가 원인이라는 것은 같은 때 `docker ps`가 500을 돌려준 것과 `ConnectionRefusedError`를 함께 본 데서 나온 어림이고, 아직 다시 돌려 확인하지 않았다. 위젯 테스트 페이지 정보 글이 남는 것은 `portal.ts`의 `touched`와 `tokenProviderOf`를 읽은 것에, 고친 시험이 통과한 것을 더한 판단이다.
 
