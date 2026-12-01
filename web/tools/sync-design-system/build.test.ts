@@ -102,7 +102,7 @@ describe("짓기", () => {
     expect(buildTokensJson(CSS)).toBe(`${JSON.stringify(buildTokensFile(CSS), null, 2)}\n`);
   });
 
-  test("토큰은 색 98, 글자 스타일 3, 간격 7, 모서리 4 의 112 개다", () => {
+  test("토큰은 색 101, 글자 스타일 3, 간격 7, 모서리 4 의 115 개다", () => {
     const file = buildTokensFile(CSS);
     const styles = file.type.groups.flatMap((group) => group.styles);
 
@@ -111,19 +111,21 @@ describe("짓기", () => {
       styles.length,
       file.spacing.tokens.length,
       file.radius.tokens.length,
-    ]).toEqual([98, 3, 7, 4]);
+    ]).toEqual([101, 3, 7, 4]);
   });
 
   test("색 토큰은 원색, 반투명, 쓰임새 토큰의 차례이고 그 안에서는 디자인 토큰 CSS 의 차례다", () => {
     const names = buildTokensFile(CSS).color.tokens.map((token) => token.name);
 
-    expect([0, 67, 68, 74, 75, 97].map((index) => names[index])).toEqual([
+    expect([0, 67, 68, 74, 75, 77, 99, 100].map((index) => names[index])).toEqual([
       "gray-0",
       "info-950",
       "overlay-black-4",
       "overlay-white-16",
+      "lime-500",
       "bg",
       "shadow-color",
+      "signed-in-dot",
     ]);
   });
 
@@ -186,14 +188,14 @@ describe("짓기", () => {
     ]);
   });
 
-  test("쓰임새 토큰 23 개는 벌마다 그 벌의 대응이 가리키는 원색이나 반투명을 {이름} 으로 적는다", () => {
+  test("쓰임새 토큰 24 개는 벌마다 그 벌의 대응이 가리키는 원색이나 반투명을 {이름} 으로 적는다", () => {
     const file = buildTokensFile(CSS);
     const semantic = file.color.tokens.filter(
       (token) =>
         typeof token.value !== "string" && String(token.value[THEME_IDS[0] ?? ""]).startsWith("{"),
     );
 
-    expect(semantic).toHaveLength(23);
+    expect(semantic).toHaveLength(24);
     expect(perTheme(colorToken(file, "bg"))).toMatchObject({
       "nokcheong-light": "{gray-50}",
       "nokcheong-dark": "{gray-950}",
@@ -247,7 +249,7 @@ describe("짓기", () => {
       .map((token) => token.name);
 
     // 두 단언은 같은 꼴(이름 목록과 빈 배열)을 맞대어, 실패 문구를 메시지로 가른다.
-    expect(tokens).toHaveLength(112);
+    expect(tokens).toHaveLength(115);
     expect(empty, "설명이 빈 토큰").toEqual([]);
     expect(multiline, "설명이 여러 줄인 토큰").toEqual([]);
   });
@@ -373,7 +375,7 @@ describe("짓기", () => {
 
   test("색이 600 개를 넘는 입력은 한도 오류다", () => {
     const filler = Array.from(
-      { length: 503 },
+      { length: 500 },
       (_, index) => `    --filler-${String(index)}: #000000;`,
     );
     const css = insertBefore(CSS, "    --gray-0: #ffffff;", filler);
@@ -386,7 +388,7 @@ describe("짓기", () => {
 
   test("600 개 그대로의 색은 한도 안이다", () => {
     const filler = Array.from(
-      { length: 502 },
+      { length: 499 },
       (_, index) => `    --filler-${String(index)}: #000000;`,
     );
 

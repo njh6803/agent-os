@@ -63,8 +63,10 @@ function luminance([red, green, blue]: Channels): number {
 }
 
 /**
- * 쓰임새 토큰 23개. 이름은 디자인 파일 그대로이고, 그림자 하나만 코드에서 `shadow-color` 다(design-refresh 명세의 "색 —
- * 쓰임새 토큰"). 컴포넌트는 앞의 22개의 유틸리티(`bg-bg-raised`, `text-text-muted` 등)만 쓴다.
+ * 쓰임새 토큰 24개. 이름은 디자인 파일 그대로이고, 그림자 하나만 코드에서 `shadow-color` 다(design-refresh 명세의 "색 —
+ * 쓰임새 토큰"). 컴포넌트는 앞의 22개의 유틸리티(`bg-bg-raised`, `text-text-muted` 등)만 쓴다. 24번째 `signed-in-dot` 은
+ * 디자인 파일에 없는 로그인 확인 점의 색(widget-login-state 명세)이라 이름이 디자인 파일 그대로라는 말의 예외이고, 유틸리티
+ * `bg-signed-in-dot` 과 번짐 `shadow-signed-in-dot` 으로 쓴다. 점은 꾸밈이라 명암비 짝(아래 `CONTRAST_PAIRS`)에 들지 않는다.
  */
 export const SEMANTIC_TOKENS = [
   "bg",
@@ -90,6 +92,7 @@ export const SEMANTIC_TOKENS = [
   "text-disabled",
   "bg-disabled",
   "shadow-color",
+  "signed-in-dot",
 ] as const;
 
 export type SemanticToken = (typeof SEMANTIC_TOKENS)[number];

@@ -66,7 +66,7 @@ describe("스크립트 진입", () => {
         ok: true,
         out: join(scratch, "out", "tokens.json"),
         themes: 8,
-        tokens: 112,
+        tokens: 115,
         hash: comparisonHash(readTokens(parsed)),
       },
     });
