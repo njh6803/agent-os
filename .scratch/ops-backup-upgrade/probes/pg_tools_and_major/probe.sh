@@ -119,8 +119,9 @@ lines() { grep -c . "$1"; }
 mb() { awk -v b="$1" 'BEGIN { printf "%.1f", b / 1048576 }'; }
 # tool_diag <도구 이름> <표준 오류 파일>: 그 도구가 스스로 찍은 진단 줄("pg_dump: …")이 있으면 0. docker 가 명령을
 # 띄우지 못한 실패(컨테이너가 없다, 실행 파일이 없다)는 이 줄을 남기지 않는다. 그래서 0 이 아닌 종료 코드만으로는
-# 도구가 돌았다고 세지 않고 이 줄을 함께 본다.
-tool_diag() { grep -q "^$1: " "$2"; }
+# 도구가 돌았다고 세지 않고 이 줄을 함께 본다. 공유 라이브러리를 읽지 못해 도구가 시작하지 못하면 동적 링커가 도구의
+# 이름을 머리에 달아 "pg_dump: error while loading shared libraries: …"를 찍는다. 그 줄이 있는 파일은 세지 않는다.
+tool_diag() { grep -q "^$1: " "$2" && ! grep -q "^$1: error while loading shared libraries: " "$2"; }
 # reached_server <도구 이름> <표준 오류 파일>: 진단 줄이 있고 그 가운데 서버에 붙기 전에 난 실패의 줄이 없으면 0(TCP 로
 # 붙는 갈래). 붙기 전의 실패(서버 이름을 찾지 못했다, 연결이 거부됐다, 비밀번호가 틀렸다)를 붙은 뒤의 실패와 가른다.
 # 붙기 전의 실패로 아는 줄 머리는 둘이다("connection to server", "could not translate host name"). 실패의 까닭이
@@ -319,12 +320,19 @@ hard_marks() {
 
 # dump_ran <dump.sh 의 출력>: 그 회차의 pg_dump 가 0 으로 끝나 덤프를 냈거나(첫 5바이트 PGDMP) 스스로 진단을 찍었으면 0.
 # "pg_dump_rc=" 줄은 셸이 pg_dump 를 찾지 못해도(127) 찍히므로, 그 줄이 있다는 것만으로는 도구가 돌았다고 세지 않는다.
+# 동적 링커가 찍는 줄("pg_dump: error while loading shared libraries: …", 127)은 도구가 시작하지 못한 것이라 진단으로
+# 세지 않는다(tool_diag 와 같다).
 dump_ran() {
-  { grep -q '^pg_dump_rc=0$' "$1" && grep -q '^magic=PGDMP$' "$1"; } || grep -q '^pg_dump_msg: pg_dump: ' "$1"
+  { grep -q '^pg_dump_rc=0$' "$1" && grep -q '^magic=PGDMP$' "$1"; } \
+    || { grep -q '^pg_dump_msg: pg_dump: ' "$1" \
+      && ! grep -q '^pg_dump_msg: pg_dump: error while loading shared libraries: ' "$1"; }
 }
-# restore_ran <restore.sh 의 출력>: 그 회차의 pg_restore 가 0 으로 끝났거나 스스로 진단을 찍었으면 0.
+# restore_ran <restore.sh 의 출력>: 그 회차의 pg_restore 가 0 으로 끝났거나 스스로 진단을 찍었으면 0. 동적 링커가 찍는 줄은
+# dump_ran 과 같이 세지 않는다.
 restore_ran() {
-  grep -q '^pg_restore_rc=0$' "$1" || grep -q '^pg_restore_msg: pg_restore: ' "$1"
+  grep -q '^pg_restore_rc=0$' "$1" \
+    || { grep -q '^pg_restore_msg: pg_restore: ' "$1" \
+      && ! grep -q '^pg_restore_msg: pg_restore: error while loading shared libraries: ' "$1"; }
 }
 
 # b_method <이름표> <이미지> <볼륨> <복원할 데이터베이스>: B 의 방법 하나를 굳힌 컨테이너로 돌린다.

@@ -81,8 +81,9 @@ show() {
 val() { grep -m 1 "^$2=" "$1" | cut -d= -f2-; }
 # tool_diag <도구 이름> <표준 오류 파일>: 그 도구가 스스로 찍은 진단 줄("pg_dump: …", "tar: …")이 있으면 0. docker 가
 # 명령을 띄우지 못한 실패(컨테이너가 없다, 실행 파일이 없다)는 이 줄을 남기지 않는다. 그래서 0 이 아닌 종료 코드만으로는
-# 도구가 돌았다고 세지 않고 이 줄을 함께 본다.
-tool_diag() { grep -q "^$1: " "$2"; }
+# 도구가 돌았다고 세지 않고 이 줄을 함께 본다. 공유 라이브러리를 읽지 못해 도구가 시작하지 못하면 동적 링커가 도구의
+# 이름을 머리에 달아 "pg_dump: error while loading shared libraries: …"를 찍는다. 그 줄이 있는 파일은 세지 않는다.
+tool_diag() { grep -q "^$1: " "$2" && ! grep -q "^$1: error while loading shared libraries: " "$2"; }
 
 remove_resources() {
   local x
