@@ -94,3 +94,36 @@ open-session을 부른다 2026-12-01T10:19:52Z
 남은 일: 푸시, PR 열기, 봇 회차, 병합(`merge.md`의 "워크트리에서 병합할 때"), 병합 뒤 일지의 `## 다음`(올리기 세션이 필요하다는 것 포함)과 회고.
 
 open-session을 부른다 2026-12-01T10:55:30Z
+
+## 세 번째 세션(PR 직전 리뷰, PR, 병합)
+
+사용자의 말은 이 세션에서도 위 인계 지시문 한 건뿐이다(범위는 PR과 병합까지). 이 세션은 인계 뒤 일지 변경을 커밋 `958cbb8c3`으로 넣었고(pre-commit 통과), `origin/dev`의 새 커밋 하나(`9aa780e08`, 백업 설계 문서)를 합쳤으며(충돌 없음, `sibling_overlap` 겹침 없음, `plan_table --check` 통과), PR 직전 `coderabbit-review` 서브에이전트를 돌렸다.
+
+PR 직전 리뷰: CodeRabbit CLI 0.7.5가 `coderabbit review --agent --include-untracked --base origin/dev`로 열두 파일을 끝까지 돌았고(`review_completed`, 종료 코드 0) 지적은 0건이다. `Seat: not assigned`, `Plan: Free`였지만 리뷰가 끝까지 돌았으므로 CLI 축은 유효하다. 서브에이전트가 CLI와 별개로 토큰 개수(쓰임새 24, 색 98에서 101, 전체 112에서 115, 한도 시험의 filler 503에서 500·502에서 499)가 서로 맞는지 diff로 읽어 보았고 어긋남이 없었다. 근거의 종류: CLI 결과와 diff 읽기는 서브에이전트의 보고이고 이 세션이 다시 치지 않았다.
+
+## 병합 전 봇 회차
+
+근거의 종류: 아래는 이 세션이 `gh api`와 `tools/wait_ci.py` 출력에서 읽은 것이다.
+
+- PR 675(`feature/05-signed-in-dot-token` → `dev`)를 열었고 `@coderabbitai review`를 남겼다. 머리 `f7b846b`의 검사가 모두 통과했다(`python`, `web`, `verify`, `visual`, `e2e` 넷, `ticket`, `claude-review`. `llm`은 SKIPPED).
+- claude-review는 "지적 없음"이라 답했다(경계, 유지보수성, 느낌표 셋 다 문제 없음). CodeRabbit은 무료 리뷰 한도로 리뷰하지 않았다(`Review rate limited`, 38분 뒤에 다시 가능). 그래서 CodeRabbit 회차는 세지 않았다. PR 직전 CLI 리뷰는 지적 0건이었다(위 절).
+- 반영할 지적이 없어 코드는 고치지 않았다.
+
+## 회고
+
+후보 둘, 승인 둘(둘 다 대기열의 열린 항목에 회차를 더함), 기각 둘, 넘김 0. 근거의 종류: 아래는 이 세션이 `tools/queue_open_rows.py`와 대기열 항목 파일을 읽어 판정한 것이다. 사건은 일지와 이 세션이 본 출력에서 가져왔다.
+
+- **승인: 문서만 바꾼 커밋의 pre-commit이 Bash의 600초를 넘긴다.** 사건은 일지만 바꾼 커밋 `958cbb8c3`이 백그라운드로 넘어간 것이다. 열린 항목 `docs-only-commit-precommit-slow-again`의 31회차로 더했다(`**승인:**` 줄). 반영은 그 항목의 chore가 한다.
+- **승인: 규칙 문서를 고친 PR마다 카나리아 명세 셋이 낡은 채 빨갛다.** 사건은 사전 확인에서 `web_design_artifact`, `web_design_colors`, `web_design_props_icon_card`가 다시 "원천에 카나리아가 없다"로 빨간 것이다. 열린 항목 `stale-web-design-canaries`의 4회차로 더했다. 다섯 번째에 검사로 올리는 길이 그 항목에 적혀 있다. 이 PR은 셋을 고치지 않았다.
+- **기각: 인계 지시문이 PR 직전 `coderabbit-review`를 "남은 일"에 적지 않았다.** 이 세션이 PR 템플릿의 체크리스트에서 그것을 보고 PR을 열기 전에 돌렸다. 이미 있는 PR 템플릿 항목이 그 자리에서 알린 것이다.
+- **기각: 푸시 훅이 "dev보다 한 커밋 뒤처졌다"며 막았다.** 규약대로 `git merge origin/dev`로 풀었다(충돌 없음). 이미 있는 훅이 그 자리에서 막은 것이다.
+
+대기열 만료는 `uv run python tools/queue_open_rows.py`(루트와 `--ref origin/dev` 둘)가 "만료할 항목(없음)"이라 닫을 것이 없었다.
+
+## 다음
+
+이 PR(675)이 병합되면 이 티켓의 코드 몫은 끝난다. 남은 것은 아래다.
+
+- **올리기 세션 필요**(티켓의 다섯째 체크박스, `[ ]`로 남겼다). 이 PR이 `.claude/rules/web-design.md`와 `web/tools/sync-design-system/artifact-source/README.md`, `web/packages/ui`를 바꿨으므로 디자인 시스템 아티팩트에 `/sync-design-system 올리기`가 필요하다. `upload.md` 1이 "입력을 바꾼 PR이 기준 브랜치에 병합된 뒤 `origin/<기준 브랜치>`를 분리 HEAD로 체크아웃한 깨끗한 작업 트리"에서 하라고 정했고 사용자 계정의 아티팩트에 보내는 일이라, 지금 이 요청 범위(PR과 병합까지)에 들지 않았다.
+- 기능 `widget-login-state`에 열린 티켓이 남아 있어(02, 03, 04, 06~) 이 PR은 기능 계획의 `**끝:**` 줄과 기능 단락을 더하지 않았다.
+- 카나리아 명세 셋이 낡았다는 것은 대기열 `stale-web-design-canaries`가 센다. 이 PR은 고치지 않았다.
