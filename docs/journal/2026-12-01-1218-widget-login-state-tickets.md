@@ -296,3 +296,44 @@ open-session을 부른다 2026-12-01T04:07:13Z
 ## 다음
 
 병합 뒤 `next-session` 결정표로 고른다. 지금 보이는 다음은 widget-login-state의 티켓 01(`/implement .scratch/widget-login-state/issues/01-token-answer-shapes-and-reason.md`)이다. 막힌 것이 없는 티켓은 01 하나다. 02·03·05는 01을 기다리고 01이 끝나면 셋이 나란히 열린다. 결정표의 위 두 줄(운영에서 개발로 합치기, 출시 PR)은 병합 뒤에 `origin/main`과 `origin/dev`로 다시 본다.
+
+## 인계(PR 연 뒤, 14:39)
+
+커밋 81d163526을 푸시하고 `gh pr create --base dev`로 PR #672(https://github.com/njh6803/agent-os/pull/672)를 열었다. 그 직후 `hook_handoff`가 `PR 연 뒤` 경계를 알렸다. 이 세션이 이어받은 경계(`커밋 뒤`)와 달라 인계한다. `get_session("self")`에 `parentSessionId`가 없어 곁 세션이 아니다. PR은 앱에 묶여 있고(`get_status`의 `bound: true`) 첫 `@coderabbitai review` 코멘트는 남기지 않았다. 이 인계 절은 커밋하지 않았다.
+
+이 세션의 바꾸기 전 제목: `docs/widget-login-state-tickets`
+
+인계 지시문:
+
+```
+다음 작업: 기능 widget-login-state. 위젯이 로그인 상태와 고지와 다크 모드 스위치를 직접 그리고 위젯 설정을 받아 오며 URL 방식을 더하는 기능을 티켓으로 쪼갠다
+다음 단계: PR 반영·병합
+어디서: 새 세션. git worktree list에서 그 브랜치가 체크아웃된 자리를 찾아 워크트리면 EnterWorktree(path)로 들어가고 주 체크아웃이면 거기서 잇는다
+시작 프롬프트: /to-tickets .scratch/widget-login-state/spec.md
+브랜치: docs/widget-login-state-tickets
+모델: Sonnet 5.5 / high. 2의 잇는 지시문
+읽을 것: docs/journal/2026-12-01-1218-widget-login-state-tickets.md
+이어받을 상태: 인계: PR 연 뒤. merge.md 2(봇 회차)부터 한다. 첫 @coderabbitai review 코멘트도 새 세션이 남긴다. PR #672, 커밋 81d163526까지 푸시했다. 회고와 다음은 일지에 커밋했다. 이 인계 절은 커밋하지 않았다. 병합은 워크트리에서 병합할 때의 길이다. docs/journal/2026-12-01-1218-widget-login-state-tickets.md
+확인할 선행 조건: 없음
+이번 요청 범위: 티켓까지
+```
+
+- 제목을 `docs/widget-login-state-tickets (인계함)`으로 바꿨다. 멈출 백그라운드 작업은 없었다(PR 대기를 띄우지 않았다). `git worktree unlock`은 `is not locked`로 끝나 넘어갔다.
+- open-session을 부른다 2026-12-01T05:39:38Z
+
+## 이어받은 세션 셋째(14:45)
+
+> 사용자: (위 "인계(PR 연 뒤, 14:39)"의 인계 지시문을 그대로 붙여 넣었다.)
+
+- 세션 제목을 `docs/widget-login-state-tickets`로 바꿨다. `EnterWorktree(path)`는 잠금 거부 없이 들어갔다. 푸시한 커밋 `81d163526`과 로컬 HEAD가 같았다.
+- PR #672에 `@coderabbitai review` 코멘트를 남기고 `tools/wait_ci.py`를 백그라운드로 띄웠다. `wait_ci.py`의 출력 마지막 줄이 `끝: 모두 통과. CodeRabbit: Finished`였다(손으로 읽었다. `llm`은 건너뜀). `gh api`로 읽은 CodeRabbit 리뷰가 지적 셋을 냈고, `claude-review`의 코멘트는 지적 없음이었다.
+
+### 봇 회차 1(CodeRabbit 첫 회차, 헤드 81d163526)
+
+지적 셋(Major 1, Minor 2). 첫 회차라 Minor도 지적마다 판단했다.
+
+- **Major. 08:25 로그아웃하는 사이 다른 사람이 로그인했을 때** → 고친다. 로그아웃 뒤 받은 토큰이 다른 사람의 것이어도 지금 판정은 "로그인한 사람의 답"으로 가르고 실패 알림을 띄워, 앞 사람의 대화와 입력창의 글이 새 사람의 토큰 아래에 남는다. 08의 판정 항목과 명세 249줄에 "먼저 주체를 본다"를 더했고(주체가 다르면 알림 없이 02의 주체가 바뀔 때의 길), 08의 시험에 두 사례(다른 사람, 같은 사람)를 더했다.
+- **Minor. 08:20 늦게 끝난 로그아웃과 알림의 어긋남** → 고친다. 앞 회고의 R4(둔다)에서 한계를 PR에만 적기로 했는데, 봇이 티켓과 명세에도 남기라고 했고 문장 하나라 그렇게 했다. 알림의 뜻과 어긋나는 기간(토큰이 끝날 때까지)을 08과 명세 249줄에 적었다. 10초는 바꾸지 않았다.
+- **Minor. 07:40 대화를 지우는 조건** → 고친다. 같은 사람의 재로그인에서 대화가 남는다는 09의 사례와 명세 264줄에 맞춰, 이름 줄이 서는 것과 대화를 지우는 것(주체가 바뀔 때만)을 나눠 적었다.
+
+뒤로 넘긴 일은 없다. 고친 파일은 07, 08, 명세 셋이고 `tools/check_md_tables.py`와 `tools/check_line_separators.py`를 그 셋에 쳐 출력 없이 끝났다(손으로 쳤다).
