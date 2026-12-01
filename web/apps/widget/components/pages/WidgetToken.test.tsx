@@ -69,7 +69,7 @@ for (const [name, fields] of [
   ["notice-required", { status: "notice-required", name: "비밀 이름" }],
   ["모르는 status", { status: "suspended" }],
 ] as const) {
-  test(`${name} 로 답하면 요청을 보내지 않고 '로그인 정보를 받지 못했습니다.'를 보이며 기록을 한 줄 남긴다`, async () => {
+  test(`${name} 로 답하면 요청을 보내지 않고 '로그인 정보를 받지 못했습니다.'를 보이며 답마다 기록을 한 줄 남긴다`, async () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
     onTokenRequest(({ id }) => {
       post({ ...ENVELOPE(id), ...fields });
@@ -83,8 +83,9 @@ for (const [name, fields] of [
     expect(alert.textContent).toContain("로그인 정보를 받지 못했습니다.");
     expect(within(alert).queryByRole("button")).toBeNull();
     expect(seen).toEqual([]);
+    // 뜰 때의 물음과 질문을 위한 물음이 답마다 한 줄씩 남긴다.
     const records = tokenRecords(error);
-    expect(records).toHaveLength(1);
+    expect(records).toHaveLength(2);
     for (const secret of ["비밀 거절 문장", "비밀 이름"]) {
       expect(records.join("\n")).not.toContain(secret);
     }
@@ -105,7 +106,7 @@ test("토큰 모양의 글자를 status 값과 모르는 칸의 이름에 넣어
     "로그인 정보를 받지 못했습니다.",
   );
   const records = tokenRecords(error);
-  expect(records).toHaveLength(1);
+  expect(records).toHaveLength(2);
   expect(records.join("\n")).not.toContain(leaked);
   expect(records.join("\n")).not.toContain("leaked");
 });

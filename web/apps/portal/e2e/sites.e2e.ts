@@ -179,7 +179,7 @@ test("확인한 사이트에서 확인하지 않은 사이트로 바꾸면 덮�
   await expect(note(page)).toBeVisible();
 });
 
-test("사이트를 바꾼 뒤의 정보 글은 role status 이고 다음 사이트 바꾸기에 거둬졌다 다시 서며 첫 요청을 보낼 때 거둬진다", async ({
+test("사이트를 바꾼 뒤의 정보 글은 role status 이고 다음 사이트 바꾸기에 거둬졌다 다시 서며 받아 둔 토큰을 쓰는 요청에는 남는다", async ({
   page,
 }) => {
   await acknowledge(page, LIMITED);
@@ -204,7 +204,10 @@ test("사이트를 바꾼 뒤의 정보 글은 role status 이고 다음 사이�
   await expect(field(page)).toBeEnabled();
   await ask(page, "first-request");
   await expect(echoed(page, "first-request")).toBeVisible();
-  await expect(page.locator("#pp-switched")).toBeEmpty();
+  // 정보 글은 위젯이 토큰 함수를 부를 때 거둬진다. 위젯이 뜰 때 받아 둔 토큰을 첫 요청이 다시 쓰므로 함수가 불리지 않아 글이
+  // 남는다. 사람이 만진 뒤 토큰을 새로 받는 때(토큰이 끝났거나 돌아온 신호가 올 때)에 거둬지는 것은 위젯 테스트 페이지 티켓
+  // (widget-login-state 12)이 다시 정한다.
+  await expect(page.locator("#pp-switched")).not.toBeEmpty();
 });
 
 test("사이트를 바꾼 뒤 위젯이 저장한 대화를 되돌리려고 토큰을 불러도 정보 글은 거두지 않는다", async ({

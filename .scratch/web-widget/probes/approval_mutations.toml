@@ -167,12 +167,12 @@ expect_output = ["expected '요청을 처리하지 못했습니다.잠시 뒤 �
 [[mutation.edit]]
 file = "web/apps/widget/components/pages/drivers.ts"
 old = '''
-  if (received.count === 0) {
-    session.dispatch({ type: "decision-refused", notice: "conflict" });
+    if (received.count === 0) {
+      session.dispatch({ type: "decision-refused", notice: "conflict" });
 '''
 new = '''
-  if (received.count === 0) {
-    session.dispatch({ type: "decision-refused", notice: "error" });
+    if (received.count === 0) {
+      session.dispatch({ type: "decision-refused", notice: "error" });
 '''
 
 [[mutation]]

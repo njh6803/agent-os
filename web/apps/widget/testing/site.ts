@@ -28,6 +28,36 @@ export function siteToken(
   return `${base64url(JSON.stringify({ alg: "RS256", typ: "JWT" }))}.${base64url(JSON.stringify(claims))}.${name}`;
 }
 
+/**
+ * 지금 발급한 토큰. `iat` 와 `exp` 를 싣어 위젯이 끝을 잴 수 있다(widget-login-state 명세 "끝을 재는 법"). 시간은 가짜 시계의
+ * `Date.now()` 를 따르고 수명은 초 단위다. 서명 자리는 `name` 이다.
+ */
+export function timedToken(name = "signed", lifetime = 120, subject = SUBJECT): string {
+  const now = Math.floor(Date.now() / 1_000);
+  return siteToken(name, { iss: ISSUER, sub: subject, iat: now, exp: now + lifetime });
+}
+
+/** `serveTimedTokens` 가 적는 것. `subject` 를 바꾸면 그다음 물음부터 그 주체의 토큰으로 답한다. */
+export interface TimedSite {
+  /** 받은 물음의 id. 차례대로. */
+  readonly ids: string[];
+  /** 낸 토큰. 차례대로이고 서명 자리가 `t1`, `t2`, … 다. */
+  readonly issued: string[];
+  subject: string;
+}
+
+/** 토큰 요청마다 새로 발급한 토큰으로 답한다. 물음마다 서명 자리가 달라 어느 토큰이 쓰였는지 가를 수 있다. */
+export function serveTimedTokens(lifetime = 120): TimedSite {
+  const site: TimedSite = { ids: [], issued: [], subject: SUBJECT };
+  onTokenRequest(({ id }) => {
+    site.ids.push(id);
+    const token = timedToken(`t${String(site.issued.length + 1)}`, lifetime, site.subject);
+    site.issued.push(token);
+    post({ type: "agent-os/token", id, token });
+  });
+  return site;
+}
+
 export interface TokenRequest {
   readonly id: string;
   /** 위젯이 보낸 메시지 전체. 까닭 칸(`reason`)이 실렸는지 글자 그대로 본다. */

@@ -166,12 +166,23 @@ test("확인한 뒤 새로 고치면 덮개 없이 이어서 질문한다", asyn
   await expect(page.getByText(SHORT_NOTICE)).toBeVisible();
 });
 
-test("확인한 뒤 쿠키를 지우고 질문하면 위젯이 로그인 정보를 받지 못했다고 알린다", async ({
+test("확인한 뒤 쿠키를 지우고 창이 포커스를 되찾은 뒤 질문하면 위젯이 로그인 정보를 받지 못했다고 알린다", async ({
   page,
 }) => {
   await acknowledge(page, FIRST);
+  const refused = page.waitForResponse(
+    (response) =>
+      response.url() === endpoint(FIRST, "token") &&
+      response.request().method() === "POST" &&
+      response.status() === 401,
+  );
 
   await page.context().clearCookies();
+  // 위젯은 받은 토큰을 끝나기 전까지 다시 쓴다. 쿠키를 지운 것은 돌아온 신호(창이 포커스를 받는다)로 다시 물을 때 닿는다.
+  await page.evaluate(() => {
+    window.dispatchEvent(new Event("focus"));
+  });
+  await refused;
   await ask(page, "cookie-cleared");
 
   await expect(page.getByText("로그인 정보를 받지 못했습니다.")).toBeVisible();
@@ -325,9 +336,12 @@ test("기록하는 동안 단추를 다시 눌러도 확인 요청은 한 번만
 
 test("위젯 미리보기 페이지 프로세스의 출력에 쿠키 값과 토큰이 없다", async ({ page }) => {
   const request = "output-check";
+  // 위젯은 고지를 확인하기 전 뜰 때도 토큰을 묻는다. 그 물음은 401 이라 토큰이 있는 200 만 기다린다.
   const issued = page.waitForResponse(
     (response) =>
-      response.url() === endpoint(FIRST, "token") && response.request().method() === "POST",
+      response.url() === endpoint(FIRST, "token") &&
+      response.request().method() === "POST" &&
+      response.status() === 200,
   );
   await acknowledge(page, FIRST);
   await ask(page, request);

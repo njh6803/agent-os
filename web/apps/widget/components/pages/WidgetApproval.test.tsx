@@ -423,7 +423,8 @@ test("결정에 쓸 토큰을 받지 못하면 보내지 않고 401 과 같은 �
   let asked = 0;
   onTokenRequest(({ id }) => {
     asked += 1;
-    post({ type: "agent-os/token", id, token: asked === 1 ? siteToken() : null });
+    // 첫 물음은 뜰 때의 것, 둘째는 질문의 것이고, 결정을 위한 셋째부터 토큰을 주지 않는다.
+    post({ type: "agent-os/token", id, token: asked <= 2 ? siteToken() : null });
   });
   onStart(pausedStart());
   const decided = onDecide(approvedThenFinished());

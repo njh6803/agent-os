@@ -1,0 +1,408 @@
+# widget-login-state 티켓 02 의 변이 표. 토큰을 다시 쓰는 규칙의 새 코드(web/apps/widget/lib/expiry.ts, lib/keeper.ts,
+# components/pages/useTokenWatch.ts, drivers.ts 의 401 다시 보내기, useConversation.ts 의 주체 바뀜)를 겨눈다. 그 시험은
+# 구현과 함께 써서 빨강을 본 적이 없다.
+#   PYTHONUTF8=1 uv run python tools/mutate.py .scratch/widget-login-state/probes/token_reuse_mutations.toml [번호 ...]
+# node·pages 러너는 `pnpm -C web install` 이 된 체크아웃에서 돈다.
+
+[runner.node]
+command = ["pnpm", "exec", "vitest", "run", "--project", "node"]
+cwd = "web"
+judge = "vitest"
+
+[runner.pages]
+command = ["pnpm", "exec", "vitest", "run", "--project", "widget-pages"]
+cwd = "web"
+judge = "vitest"
+
+# --- 끝을 재기(lib/expiry.ts) ------------------------------------------------------------------------------
+
+[[mutation]]
+name = "여유 10초를 빼지 않으면 빨갛다"
+runner = "node"
+tests = ["apps/widget/lib/expiry.test.ts", "-t", "여유 10초를 뺀 때가 끝이다"]
+expect = "red"
+expect_output = ["expected 1796115720000 to be 1796115710000"]
+
+[[mutation.edit]]
+file = "web/apps/widget/lib/expiry.ts"
+old = '''
+  return Math.min(byLifetime, byClock) - SAFETY_MS;
+'''
+new = '''
+  return Math.min(byLifetime, byClock);
+'''
+
+[[mutation]]
+name = "exp 를 PC 시계로 읽은 시각을 빼고 받은 때에 수명을 더한 시각만 쓰면 빨갛다"
+runner = "node"
+tests = ["apps/widget/lib/expiry.test.ts", "-t", "앞서 있어"]
+expect = "red"
+expect_output = ["expected 1796115710000 to be less than 1796115600000"]
+
+[[mutation.edit]]
+file = "web/apps/widget/lib/expiry.ts"
+old = '''
+  return Math.min(byLifetime, byClock) - SAFETY_MS;
+'''
+new = '''
+  return byLifetime - SAFETY_MS;
+'''
+
+[[mutation]]
+name = "받은 때에 수명을 더한 시각을 빼고 exp 만 쓰면 빨갛다"
+runner = "node"
+tests = ["apps/widget/lib/expiry.test.ts", "-t", "뒤처져 있으면"]
+expect = "red"
+expect_output = ["expected 1796116310000 to be 1796115710000"]
+
+[[mutation.edit]]
+file = "web/apps/widget/lib/expiry.ts"
+old = '''
+  return Math.min(byLifetime, byClock) - SAFETY_MS;
+'''
+new = '''
+  return byClock - SAFETY_MS;
+'''
+
+# --- 보관소(lib/keeper.ts) ---------------------------------------------------------------------------------
+
+[[mutation]]
+name = "끝을 읽지 못하는 토큰도 들면 빨갛다"
+runner = "node"
+tests = ["apps/widget/lib/keeper.test.ts", "-t", "읽지 못하는 토큰은 한 번만"]
+expect = "red"
+expect_output = ["to have a length of 2 but got 1"]
+
+[[mutation.edit]]
+file = "web/apps/widget/lib/keeper.ts"
+old = '''
+    held = until === null ? null : { answer, until };
+'''
+new = '''
+    held = { answer, until: until ?? Number.POSITIVE_INFINITY };
+'''
+
+[[mutation]]
+name = "든 토큰이 끝나는 때를 지나도 쓰면 빨갛다"
+runner = "node"
+tests = ["apps/widget/lib/keeper.test.ts", "-t", "1밀리초 앞까지는"]
+expect = "red"
+expect_output = ["to have a length of 2 but got 1"]
+
+[[mutation.edit]]
+file = "web/apps/widget/lib/keeper.ts"
+old = '''
+      if (current !== null && Date.now() < current.until) {
+'''
+new = '''
+      if (current !== null && Date.now() <= current.until) {
+'''
+
+[[mutation]]
+name = "토큰이 아닌 답이 와도 든 토큰을 버리지 않으면 빨갛다"
+runner = "node"
+tests = ["apps/widget/lib/keeper.test.ts", "-t", "확인의 답이 토큰이 아니면"]
+expect = "red"
+expect_output = ["to have a length of 3 but got 2"]
+
+[[mutation.edit]]
+file = "web/apps/widget/lib/keeper.ts"
+old = '''
+    if (answer.kind !== "token") {
+      held = null;
+      return;
+    }
+'''
+new = '''
+    if (answer.kind !== "token") {
+      return;
+    }
+'''
+
+[[mutation]]
+name = "토큰을 버릴 때 세대를 올리지 않으면 늦은 답을 들어 빨갛다"
+runner = "node"
+tests = ["apps/widget/lib/keeper.test.ts", "-t", "이른 답은 들지 않고"]
+expect = "red"
+expect_output = ["expected false to be true"]
+
+[[mutation.edit]]
+file = "web/apps/widget/lib/keeper.ts"
+old = '''
+      held = null;
+      generation += 1;
+'''
+new = '''
+      held = null;
+'''
+
+[[mutation]]
+name = "요청이 함께 쓴 물음에 표시를 하지 않으면 빨갛다"
+runner = "node"
+tests = ["apps/widget/lib/keeper.test.ts", "-t", "그 사실이 함께 온다"]
+expect = "red"
+expect_output = ["expected false to be true"]
+
+[[mutation.edit]]
+file = "web/apps/widget/lib/keeper.ts"
+old = '''
+      const pending = latest ?? start(undefined);
+      pending.claimed = true;
+      return pending.settled.then((answer) => ({ answer, fresh: true }));
+'''
+new = '''
+      const pending = latest ?? start(undefined);
+      return pending.settled.then((answer) => ({ answer, fresh: true }));
+'''
+
+[[mutation]]
+name = "까닭을 실은 물음이 앞선 물음을 기다리지 않으면 빨갛다"
+runner = "node"
+tests = ["apps/widget/lib/keeper.test.ts", "-t", "까닭을 실은 물음은"]
+expect = "red"
+expect_output = ["[ undefined, 'notice-acknowledged' ] to deeply equal [ undefined ]"]
+
+[[mutation.edit]]
+file = "web/apps/widget/lib/keeper.ts"
+old = '''
+      await behind;
+'''
+new = '''
+'''
+
+# --- 돌아온 신호(useTokenWatch.ts) -------------------------------------------------------------------------
+
+[[mutation]]
+name = "처음 뜬 pageshow 에도 물으면 빨갛다"
+runner = "pages"
+tests = ["apps/widget/components/pages/WidgetTokenReuse.test.tsx", "-t", "처음 뜬 pageshow"]
+expect = "red"
+expect_output = ["to have a length of 1 but got 2"]
+
+[[mutation.edit]]
+file = "web/apps/widget/components/pages/useTokenWatch.ts"
+old = '''
+      if (event.persisted) {
+        check();
+      }
+'''
+new = '''
+      check();
+'''
+
+[[mutation]]
+name = "문서가 가려질 때도 물으면 빨갛다"
+runner = "pages"
+tests = ["apps/widget/components/pages/WidgetTokenReuse.test.tsx", "-t", "가려질 때"]
+expect = "red"
+expect_output = ["to have a length of 1 but got 2"]
+
+[[mutation.edit]]
+file = "web/apps/widget/components/pages/useTokenWatch.ts"
+old = '''
+      if (document.visibilityState === "visible") {
+        check();
+      }
+'''
+new = '''
+      check();
+'''
+
+[[mutation]]
+name = "위젯이 걷힌 뒤에도 신호를 들으면 빨갛다"
+runner = "pages"
+tests = ["apps/widget/components/pages/WidgetTokenReuse.test.tsx", "-t", "걷히면"]
+expect = "red"
+expect_output = ["to have a length of 1 but got 2"]
+
+[[mutation.edit]]
+file = "web/apps/widget/components/pages/useTokenWatch.ts"
+old = '''
+      window.removeEventListener("focus", check);
+'''
+new = '''
+'''
+
+[[mutation]]
+name = "묻는 중인 물음에 신호가 합류하지 않고 저마다 따로 물으면 빨갛다"
+runner = "pages"
+tests = ["apps/widget/components/pages/WidgetTokenReuse.test.tsx", "-t", "신호 둘이 함께"]
+expect = "red"
+expect_output = ["to have a length of 2 but got 4"]
+
+[[mutation.edit]]
+file = "web/apps/widget/lib/keeper.ts"
+old = '''
+    check: () => {
+      const pending = latest ?? start(undefined);
+'''
+new = '''
+    check: () => {
+      const pending = start(undefined);
+'''
+
+# --- 401 다시 보내기(drivers.ts) --------------------------------------------------------------------------
+
+[[mutation]]
+name = "다시 쓴 토큰의 401 에도 다시 보내지 않으면 빨갛다"
+runner = "pages"
+tests = ["apps/widget/components/pages/WidgetTokenReuse.test.tsx", "-t", "다시 쓴 토큰이 401"]
+expect = "red"
+expect_output = ["Unable to find an element with the text: 도착 예정입니다."]
+
+[[mutation.edit]]
+file = "web/apps/widget/components/pages/drivers.ts"
+old = '''
+  return status === 401 && !authorized.fresh;
+'''
+new = '''
+  return false && status === 401 && !authorized.fresh;
+'''
+
+[[mutation]]
+name = "방금 받은 토큰의 401 도 다시 보내면 빨갛다"
+runner = "pages"
+tests = ["apps/widget/components/pages/WidgetTokenReuse.test.tsx", "-t", "방금 받은 토큰이 401"]
+expect = "red"
+expect_output = ["Unable to find role=\"alert\""]
+
+[[mutation.edit]]
+file = "web/apps/widget/components/pages/drivers.ts"
+old = '''
+  return status === 401 && !authorized.fresh;
+'''
+new = '''
+  return status === 401;
+'''
+
+[[mutation]]
+name = "결정이 401 을 받아도 다시 쓴 토큰을 새로 묻지 않으면 빨갛다"
+runner = "pages"
+tests = ["apps/widget/components/pages/WidgetTokenReuse.test.tsx", "-t", "승인 결정은 나가지 않고"]
+expect = "red"
+expect_output = ["expected <div role=\"group\""]
+
+[[mutation.edit]]
+file = "web/apps/widget/components/pages/drivers.ts"
+old = '''
+    if (renewable(opened.rejected.status, authorized)) {
+      renew = true;
+      continue;
+    }
+    const step = decisionStep(opened.rejected.status, { retried });
+'''
+new = '''
+    const step = decisionStep(opened.rejected.status, { retried });
+'''
+
+[[mutation]]
+name = "새로 물은 토큰의 주체가 달라도 질문을 앞 대화에 잇으면 빨갛다"
+runner = "pages"
+tests = ["apps/widget/components/pages/WidgetTokenReuse.test.tsx", "-t", "새 대화의 첫 질문으로"]
+expect = "red"
+expect_output = ["Unable to find an element with the text: 새 사람의 답"]
+
+[[mutation.edit]]
+file = "web/apps/widget/components/pages/drivers.ts"
+old = '''
+    if (authorized.switched) {
+      session.dispatch({ type: "switched" });
+      target = null;
+    }
+'''
+new = '''
+    if (authorized.switched) {
+      session.dispatch({ type: "switched" });
+    }
+'''
+
+# --- 돌아온 신호로 주체가 바뀔 때(useConversation.ts) -----------------------------------------------------
+
+[[mutation]]
+name = "주체가 바뀌어도 입력창을 비우라고 알리지 않으면 빨갛다"
+runner = "pages"
+tests = ["apps/widget/components/pages/WidgetTokenReuse.test.tsx", "-t", "입력창에 적던 글도"]
+expect = "red"
+expect_output = ["+ 앞 사람이 적던 글"]
+
+[[mutation.edit]]
+file = "web/apps/widget/components/pages/useConversation.ts"
+old = '''
+      reset();
+      onSubjectChange();
+'''
+new = '''
+      reset();
+'''
+
+[[mutation]]
+name = "주체가 바뀌어도 열린 스트림을 끊지 않으면 빨갛다"
+runner = "pages"
+tests = ["apps/widget/components/pages/WidgetTokenReuse.test.tsx", "-t", "스트림을 끊고"]
+expect = "red"
+expect_output = ["expected false to be true"]
+
+[[mutation.edit]]
+file = "web/apps/widget/components/pages/useConversation.ts"
+old = '''
+      reset();
+      onSubjectChange();
+'''
+new = '''
+      dispatch({ type: "reset" });
+      onSubjectChange();
+'''
+
+[[mutation]]
+name = "주체가 같아도 대화를 비우면 빨갛다"
+runner = "pages"
+tests = ["apps/widget/components/pages/WidgetTokenReuse.test.tsx", "-t", "주체가 같으면"]
+expect = "red"
+expect_output = ["Unable to find an element with the text: 배송 어디쯤이에요?"]
+
+[[mutation.edit]]
+file = "web/apps/widget/components/pages/useConversation.ts"
+old = '''
+    if (previous !== null && !sameBundle(previous, next)) {
+'''
+new = '''
+    if (previous !== null) {
+'''
+
+# --- 따라가던 구독의 401(drivers.ts)과 에이전트 없는 위젯(ConnectedWidget.tsx) ------------------------------
+
+[[mutation]]
+name = "따라가던 구독이 401 을 받아도 새로 묻지 않으면 빨갛다"
+runner = "pages"
+tests = ["apps/widget/components/pages/WidgetTokenReuse.test.tsx", "-t", "따라가던 구독이 401"]
+expect = "red"
+expect_output = ["expected <div role=\"group\""]
+
+[[mutation.edit]]
+file = "web/apps/widget/components/pages/drivers.ts"
+old = '''
+      if (renewable(opened.rejected.status, authorized)) {
+        renew = true;
+        continue;
+      }
+      session.dispatch({ type: "decision-refused", notice: followNotice(opened.rejected.status) });
+'''
+new = '''
+      session.dispatch({ type: "decision-refused", notice: followNotice(opened.rejected.status) });
+'''
+
+[[mutation]]
+name = "에이전트가 없어도 길을 세우면 빨갛다"
+runner = "pages"
+tests = ["apps/widget/components/pages/WidgetTokenReuse.test.tsx", "-t", "에이전트를 주지 않은 위젯"]
+expect = "red"
+expect_output = ["to have a length of +0 but got 2"]
+
+[[mutation.edit]]
+file = "web/apps/widget/components/pages/ConnectedWidget.tsx"
+old = '''
+      embedded === null || values === null || embed.agent === null
+'''
+new = '''
+      embedded === null || values === null
+'''
