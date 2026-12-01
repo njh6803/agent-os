@@ -4,7 +4,7 @@
 
 근거는 명세 `.scratch/widget-login-state/spec.md`의 "로그아웃"(창 없이 부르기, 판정, 이 부르는 법을 고른 근거, 통하는 조건, 재지 못한 것, 새 창으로 열기, 전역 `fetch`의 예외), "토큰을 다시 쓰는 규칙"의 "단추 뒤의 물음", "묻는 때가 겹칠 때와 401"의 끝 항목(끊는 길), "위젯 설정의 항목과 앞서는 차례"의 로그아웃 주소와 부르는 방법 행, "주소의 검사", "문구", Testing Decisions의 하네스(전역 `fetch`)와 "e2e가 재는 것"의 더한 둘 가운데 첫째, Further Notes "신뢰와 노출"이다. 부르는 법의 근거는 프로브 `.scratch/widget-login-state/probes/logout_fetch/README.md`(Chromium 153에서 쟀다)다. 화면의 원천은 `.scratch/widget-login-state/design/`의 `mk-07`, `mk-10`이다. 결정은 ADR 0061 결정 "로그아웃"과 그 2026-11-16 이력, ADR 0024의 범위를 좁힌 ADR 0061(명세 Further Notes "다른 ADR과의 관계")이다.
 
-**Blocked by:** 07(이름 줄, 새 창을 여는 길과 열지 못했을 때의 링크, 시험용 사이트). 09, 10과 나란히 돌 수 있고(11은 이 티켓을 기다린다), 함께 고칠 수 있는 파일은 `ConnectedWidget.tsx`, 시험 하네스, 시험용 사이트, `EMBED.md`다(파일 목록으로 판단한 어림이다).
+**Blocked by:** 07(이름 줄, 새 창을 여는 길과 열지 못했을 때의 링크, 시험용 사이트). 09, 10, 12와 나란히 돌 수 있고(11은 이 티켓을 기다린다), 09, 10과 함께 고칠 수 있는 파일은 `ConnectedWidget.tsx`, 시험 하네스, 시험용 사이트, `EMBED.md`다(파일 목록으로 판단한 어림이다). 12와 함께 고칠 수 있는 파일은 12의 Blocked by가 든 e2e-stack이다.
 
 **Status:** ready-for-agent
 
