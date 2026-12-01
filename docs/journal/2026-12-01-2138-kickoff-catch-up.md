@@ -87,3 +87,34 @@ open-session을 부른다 2026-12-01T12:38:57Z
 - `KICKOFF.md` 리뷰 봇 항목: "`operations.md` 리뷰 파이프라인 절이 PR 봇의 일로 적은 느낌표 맞춤".
 - `KICKOFF.md` `open-session` 항목: "그 가운데 허용 규칙과 글자까지 맞았다고 확인한 것은 네 번", "병합 뒤 열기에는 막혔을 때의 길이 아직 스킬에 없다", "스킬 25행".
 - 티켓: "#607이 용어집의 이름 셋을 바꿨다"와 그 셋의 이름.
+
+## 커밋 뒤 인계 (이어받은 세션)
+
+`SKIP=pytest`로 친 커밋이 pre-commit을 지나 종료 0으로 끝났다. 세션 컨텍스트가 문턱을 넘은 채 `커밋 뒤` 경계에 와서 `handoff.md`대로 넘긴다. 인계하지 않는 다섯 갈래에는 들지 않았다(요청 범위는 병합까지, 이어받은 경계는 `셀프 리뷰 직전`, 이 세션의 `인계 못함` 줄 없음, `get_session`의 `self`에 `parentSessionId` 없음). 이 세션의 지금 제목은 `chore/kickoff-catch-up`이다.
+
+```
+다음 작업: .scratch/harness/issues/kickoff-catch-up.md. 2026-11-16 뒤의 하네스 변경을 킥오프 런북에 따라잡는다
+다음 단계: 구현
+어디서: 새 세션. git worktree list에서 그 브랜치가 체크아웃된 자리를 찾아 워크트리면 EnterWorktree(path)로 들어가고 주 체크아웃이면 거기서 잇는다
+시작 프롬프트: 킥오프는 더 이상 업데이트를 안하나봐? → 따라잡아 줘
+브랜치: chore/kickoff-catch-up
+모델: Opus 5.5 / high. 2의 잇는 지시문
+읽을 것: docs/journal/2026-12-01-2138-kickoff-catch-up.md
+이어받을 상태: 인계: 커밋 뒤. 셀프 리뷰 반영과 검증을 마친 커밋이 브랜치에 있고 아직 푸시하지 않았다. pytest는 부하 아래에서 흔들리는 test_rerun_runner 시험(대기열 306 종류)으로 막혀 SKIP=pytest로 커밋했으니 전체 pytest는 PR의 CI로 본다. 남은 단계는 푸시, PR 직전 리뷰(coderabbit-review, 돌지 못하면 bug-perf-review와 /security-review. 일지의 "PR 직전 리뷰에 밀 주장" 두 절을 bug-perf-review 브리프에 넣는다), PR 열기, 반영과 병합이다. docs/journal/2026-12-01-2138-kickoff-catch-up.md
+확인할 선행 조건: 없음
+이번 요청 범위: PR과 병합까지
+```
+
+제목을 `chore/kickoff-catch-up (인계함)`으로 바꿨고, 멈출 백그라운드 작업은 없었으며, `git worktree unlock`은 `is not locked`로 끝났다.
+
+open-session을 부른다 2026-12-01T13:45:30Z
+
+## PR 직전 리뷰 (이어받은 세션)
+
+인계 지시문으로 연 세션이 워크트리에 들어가 커밋 `c33d2a5e5`를 푸시하고 `coderabbit-review` 서브에이전트에 위 "PR 직전 리뷰에 밀 주장" 두 절을 브리프로 넣어 돌렸다. CLI 0.7.5(`Seat: not assigned`, `Plan: Free`)의 `coderabbit review --agent --base origin/dev`가 종료 0으로 `review_completed`를 냈고 지적은 1건이었다(서브에이전트의 보고다). 밀 주장 여섯 묶음은 서브에이전트가 파일을 열어 모두 맞다고 판정했다.
+
+- CLI 지적(Minor, 보류): 티켓 수용 기준 "검증 명령이 모두 초록이다"가 `[x]`인데 pytest는 `SKIP=pytest`로 커밋했다. 그 줄에 `SKIP=pytest`의 까닭과 전체 pytest를 PR의 CI가 판정한다는 것을 적었다. CI가 초록이기 전에는 병합하지 않는다.
+- 서브에이전트 지적(Minor): 러너에서 `prepare_test_database`를 걷으면 `Callable`도 쓰이지 않는다(`tools/run_checks.py` 73행 import, 294·295행에서만 쓰인다. 본 세션이 grep으로 봤다). `KICKOFF.md` 검사 러너 항목의 예에 `Callable`을 더했다.
+- 서브에이전트 지적(Minor): "스물세 번"은 티켓을 쓴 때의 수라 낡을 수 있다. 시점(티켓 `open-session-denied-path`를 쓴 2026-11-30, `git log`로 봤다)을 붙였다.
+
+남긴 것: 없음.

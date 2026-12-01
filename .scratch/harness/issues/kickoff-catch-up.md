@@ -34,4 +34,4 @@
 
 - [x] 2026-11-16 뒤의 하네스 변경이 모두 대조되었고, 반영한 것과 반영하지 않은 것이 까닭과 함께 위에 있다
 - [x] 런북의 "마지막 갱신" 날짜가 이 PR의 날짜다
-- [x] 검증 명령이 모두 초록이다(손으로 치는 명령 전부와 `uv run python tools/run_checks.py`. 커밋 직전의 pre-commit이 갈음하는 것은 그 결과로 갈음한다)
+- [x] 검증 명령이 모두 초록이다(손으로 치는 명령 전부와 `uv run python tools/run_checks.py`. 커밋 직전의 pre-commit이 갈음하는 것은 그 결과로 갈음한다). pytest는 부하 아래에서 흔들리는 `tests/tools/test_rerun_runner.py`의 시간 시험(대기열 306 종류)으로 막혀 그 파일만 홀로 돌려 `63 passed`를 본 뒤 `SKIP=pytest`로 커밋했고, 전체 pytest는 PR의 CI가 판정한다
