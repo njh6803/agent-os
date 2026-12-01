@@ -47,7 +47,10 @@ export function WidgetPage() {
   const connection = useMemo<EmbedConnection | null>(
     () =>
       hydrated
-        ? { baseUrl: new URL(window.location.origin), token: (origins) => requestToken(origins) }
+        ? {
+            baseUrl: new URL(window.location.origin),
+            token: (origins, reason) => requestToken(origins, reason),
+          }
         : null,
     [hydrated],
   );
