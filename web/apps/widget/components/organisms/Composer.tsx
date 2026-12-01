@@ -44,6 +44,8 @@ export interface ComposerProps {
   readonly awaitingDecision: boolean;
   /** 끊긴 실행에 다시 잇는 중. 띠가 맨 앞에 선다. */
   readonly reconnect: Reconnect | null;
+  /** 비어 있는 입력창에 보이는 안내 문구. */
+  readonly placeholder: string;
 }
 
 const INVALID = "질문을 보낼 수 없습니다. 질문을 고쳐 다시 보내 주세요.";
@@ -106,6 +108,7 @@ export function Composer({
   invalid,
   awaitingDecision,
   reconnect,
+  placeholder,
 }: ComposerProps) {
   const box = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {
@@ -171,7 +174,7 @@ export function Composer({
             rows={1}
             label="질문"
             hideLabel
-            placeholder="무엇을 도와드릴까요?"
+            placeholder={placeholder}
             value={value}
             onChange={onChange}
             disabled={disabled}

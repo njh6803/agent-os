@@ -3,7 +3,18 @@
 
 import { render, screen } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
+import { ReceiveStoresContext } from "../../lib/received";
+import { currentStores } from "../../testing/runtime";
 import { WidgetPage } from "./WidgetPage";
+
+/** 값 파일을 받은 상태의 보관소로 페이지를 그린다. */
+function renderPage() {
+  return render(
+    <ReceiveStoresContext.Provider value={currentStores()}>
+      <WidgetPage />
+    </ReceiveStoresContext.Provider>,
+  );
+}
 
 /** 그 질의로 iframe 페이지를 연다. 위젯이 남긴 console.error 를 돌려준다. */
 function openWidget(query: string): string[] {
@@ -12,7 +23,7 @@ function openWidget(query: string): string[] {
   vi.spyOn(console, "error").mockImplementation((...args: unknown[]) => {
     errors.push(args.map(String).join(" "));
   });
-  render(<WidgetPage />);
+  renderPage();
   return errors;
 }
 
@@ -92,7 +103,7 @@ test("모드를 주지 않으면 문서 뿌리에 모드를 달지 않아 시스
   expect(rootAttributes()).toEqual({ theme: "nokcheong", mode: undefined, density: "regular" });
 });
 
-test("목록 밖의 테마와 모드는 기본값으로 그리고, 위젯은 그대로 쓸 수 있으며 둘을 든 console.error 만 남긴다", () => {
+test("목록 밖의 테마와 모드는 주지 않은 것으로 다뤄 기본값으로 그리고, 위젯은 그대로 쓸 수 있으며 둘을 든 console.error 만 남긴다", () => {
   const errors = openWidget("agent=order-helper&theme=purple&mode=sepia");
 
   expect(rootAttributes()).toEqual({ theme: "nokcheong", mode: undefined, density: "regular" });
@@ -106,7 +117,7 @@ test("목록 밖의 테마와 모드는 기본값으로 그리고, 위젯은 그
 
 test("페이지를 걷으면 문서 뿌리에 단 속성도 걷어 다음 시험에 남지 않는다", () => {
   window.history.replaceState(null, "", "/widget?agent=order-helper&theme=jacho&mode=dark");
-  const { unmount } = render(<WidgetPage />);
+  const { unmount } = renderPage();
   expect(rootAttributes()).toEqual({ theme: "jacho", mode: "dark", density: "regular" });
 
   unmount();

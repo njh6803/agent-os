@@ -409,10 +409,10 @@ expect_output = ['<textarea …(4)></textarea> to have property "disabled" with 
 [[mutation.edit]]
 file = "web/apps/widget/components/pages/WidgetScreen.tsx"
 old = '''
-          disabled={misconfigured || settings !== "ready" || paused || restore !== "ready"}
+          disabled={misconfigured || received !== "ready" || paused || restore !== "ready"}
 '''
 new = '''
-          disabled={misconfigured || settings !== "ready" || restore !== "ready"}
+          disabled={misconfigured || received !== "ready" || restore !== "ready"}
 '''
 
 [[mutation]]
