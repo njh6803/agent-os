@@ -48,11 +48,55 @@
 - `pnpm -C web visual:widget`은 새 이름의 사진 둘이 없어 실패했고, 정답 사진을 만든 뒤 다시 돌리지는 않았다(새로 만든 사진은 눈으로 확인했다).
 - 단독 배포 e2e는 `deploy/`의 배포 파일 묶음, 이미지 Dockerfile, `tools/release.py`, 서버 시작 인자, `e2e-stack`의 픽스처 플러그인을 건드리지 않아 돌리지 않았다(`deploy/standalone/README.md`는 안내 문서다). `tools/llm_local.py`는 병합 조건의 범위를 건드렸는지 `docs/constitution/operations.md` LLM 테스트로 확인하지 못했다. 새 세션이 그 범위를 보고 정한다.
 
+## 이어받기(2026-12-02, 새 세션)
+
+이 세션은 앞 세션이 남긴 변경을 이어 받았다. 인계는 하지 않았다. 앞 세션의 인계가 분류기에 막힌 기록이 아래 "인계"에 있고, 컨텍스트가 크지만 자동 압축이 이어 받기 때문이다. 워크트리에 들어가 `git status`와 `git log origin/dev..HEAD`를 보니 앞 세션의 변경이 커밋 없이 남아 있었고, 사용자에게 이어 쓸지 물었다.
+
+> 사용자: 이어 쓴다 (Recommended)
+
+선택지의 설명은 "남은 변경을 그대로 두고 origin/dev(티켓 02가 병합된 판)를 합친 뒤 셀프 리뷰, 커밋, 사진 비교, PR, 병합 순으로 잇는다. 같은 파일 일곱이 겹쳐 글자 충돌이 날 수 있고 그것은 내가 푼다"였다.
+
+- 첫 커밋(`ca4ee8a87`)은 pre-commit의 `check-mutations`가 막았다. 변이 표의 원문 넷이 바뀐 코드와 맞지 않았다(`WidgetScreen.tsx`의 `disabled=` 줄 둘, 이름 고르기 줄 둘). 표를 고치고 변이 9·10·17(위젯 앱)과 22(대화)를 `tools/mutate.py`로 돌려 모두 기대대로 빨개지는 것을 본 뒤 커밋했다. 프로브 README의 "마지막 판정" 칸에 같은 내용을 옮겼다.
+- `origin/dev`를 합쳤다(`afedddec9`). 글자 충돌은 둘이었다. `testing/setup.ts`는 dev의 `resetSignals`와 이 브랜치의 `resetStores`를 둘 다 부르게 합쳤고, `ConnectedWidget.tsx`는 이 브랜치의 받는 상태와 dev의 토큰 재사용을 함께 서게 합쳤다. 글자 충돌은 아니지만 dev의 `token_reuse_mutations.toml` 22번 원문(`embed.agent === null`)이 합친 코드와 맞지 않아 `resolved.agent === null`로 고치고 22를 다시 돌려 기대대로 빨개지는 것을 봤다.
+- `sync-design-system 확인`: 화면 코드를 처음 고친 뒤 돌렸고 결과는 `clean`, 할 일은 `continue`였다.
+
+## 셀프 리뷰(`/code-review`, 기준 `origin/dev`)
+
+두 축을 서브에이전트로 돌렸다. 둘 다 타입 우회(`Any`·`as`·`!`·`@ts-ignore` 등)는 없다고 보고했다.
+
+**명세 축.** 고친 것: (a1) 위젯 설정만 늦을 때 토큰을 묻지 않는다는 시험이 없었다, (a2) 페이지 안 방식의 시험이 부분적이었다(속성 우선순위, 에이전트 규칙, `..`, 404, 실패와 다시 시도가 빠졌다), (a3) "다시 시도"가 값 파일만, 또는 둘 다 실패한 때에도 맞게 다시 받는 시험이 없었다. 모두 시험을 더해 닫았다(아래 "고친 것"). 거절한 것: (b) 보관소가 문서 안에서 한 번만 받고 실패한 답을 `retry`가 지울 때까지 두는 것은 이 브랜치가 더한 동작이 아니라 dev에 이미 있는 `runtime.ts`의 동작이다(그 머리 주석이 적는다). 남긴 것: (c) 위젯 설정을 받는 동안 이름과 테마가 바뀌는 모양은 명세가 말하지 않는다. `site=""`는 `/widget-settings/` 로 요청이 나가는데 명세가 막는 것은 `.`과 `..`뿐이고 서버가 그 요청에 어떻게 답하는지는 재지 않았다.
+
+**표준 축.** 문서화된 표준 위반은 없었다. 고친 것: `useReceipt`를 `lib/received.ts`에서 `hooks/queries/receiving/index.ts`로 옮겼다(`web-workspace.md`가 훅은 `hooks/queries`에 두라고 한다. 이제 이 파일 안에서만 쓰는 이름이라 내보내지 않는다). 머리 주석 셋(`WidgetElement.tsx`, `WidgetPage.tsx`, `resolve.ts`)이 위젯 설정을 받는 현재 동작과 어긋나 고쳤다. 남긴 것(판단 항목이라 커밋을 막지 않는다): `widgetSettings.ts`의 닫힘 함수 `text`·`choice`·`texts`·`flag`의 꼴이 비슷하다. `e2e-stack/src/widget-admin.ts`가 칸 이름 검사를 TS와 인라인 파이썬에서 두 번 한다. `received`라는 이름이 여러 층에 퍼져 있다. `ElementSetup.stores?`는 시험만 쓰는 인자다.
+
+## 고친 것(시험 보강)
+
+- `WidgetSiteSettings.test.tsx`: 시험 셋을 더했다. "위젯 설정만 늦어도 받기 전에는 부모 창에 토큰을 묻지 않고, 받은 뒤에 저장한 대화를 되살린다", '값 파일만 실패하면 "다시 시도"는 값 파일만 다시 받는다', '둘 다 실패하면 한 번 누른 "다시 시도"가 둘 다 다시 받는다'.
+- `WidgetElement.test.tsx`: 시험 다섯을 더했다. 속성이 위젯 설정보다 앞서고 속성에 없는 항목은 위젯 설정이 서는 것, `agent` 속성이 있으면 위젯 설정의 틀린 에이전트를 보지 않고 없으면 올바르지 않은 것, `site=".."`가 요청 없이 올바르지 않게 서는 것, 404의 알림과 `console.error`와 "다시 시도" 없음, 실패 뒤 "다시 시도"가 위젯 설정만 다시 받는 것.
+- 변이로 본 것: 새 토큰 시험에서 `ConnectedWidget.tsx`의 `|| resolved.agent === null`만 빼도 시험은 초록이었다(손으로 변이를 넣고 그 시험 하나만 돌렸다. 되돌렸다). 위젯 설정이 아직이면 받는 상태(`receiving.status`)가 `ready`가 아니라 `values`가 이미 `null`이기 때문이다. 곧 그 길은 두 막(받는 상태, 에이전트 없음)이 겹쳐 지키고 있어 하나를 빼서는 시험이 빨개지지 않는다. `useReceiving`의 `combineReceipts(values, site === null ? null : settings)`를 `combineReceipts(values, null)`로 바꾸면 빨개지지만, 위젯 설정을 아예 무시하는 변이라 첫 부분(처음 대화를 만드는 곳, `도착 예정입니다.`를 찾는 줄)에서 이미 실패해서 시험이 지키려는 뒷부분을 따로 가르지는 못했다. 그래서 "받기 전에 토큰을 묻지 않는다"가 이 시험 하나로 변이를 통해 확인되었다고는 적지 않는다. 표를 짓지는 않았다.
+
+## 다시 돌린 명령(셀프 리뷰 뒤)
+
+아래는 이 세션이 그 명령을 돌려 출력에서 읽은 것이다.
+
+- `pnpm -C web/apps/widget exec tsc --noEmit`: 출력 없이 끝났다.
+- `pnpm -C web exec vitest run --project widget --project widget-pages`: 13개 파일, 305개 시험 통과(종료 코드 0).
+- `tools/mutate.py --check`: `widget_app_mutations.toml` 34개, `conversation_mutations.toml` 25개, `token_reuse_mutations.toml` 23개 모두 원문이 한 번씩 있다.
+- 나머지(`pytest`, `pyright`, `lint-imports`, `web verify`, `ruff`)는 커밋의 pre-commit 결과로 갈음한다. 사진 비교, e2e, `-m llm_widget`·`-m llm_portal`은 아래 "남은 단계"에서 돌린다.
+
+## PR 직전 리뷰에 밀 주장
+
+셀프 리뷰를 반영하며 새로 쓴 사실 문장이다. 다음 층이 겨누게 둔다.
+
+- `hooks/queries/receiving/index.ts`와 `lib/received.ts`: `useReceipt`는 이 파일 안에서만 쓰고 내보내지 않는다.
+- `lib/resolve.ts` 머리: "위젯 설정의 항목 가운데 임베드 속성이 있는 것은 `agent`, `heading`, `intro`, `theme`, `mode` 다섯뿐이고 나머지 항목에는 임베드 속성을 더하지 않는다". 닫힌 주장이라 `lib/embed.ts`의 `EMBED_NAMES`와 맞대 본다.
+- `WidgetElement.tsx` 머리: 번들의 기준 주소가 없으면 위젯 설정도 받지 않는다. 속성 `site`가 있으면 같은 출처의 위젯 설정도 받는다(`hooks/queries/receiving`).
+- `WidgetPage.tsx` 머리: 질의 `site`가 있으면 그 사이트의 위젯 설정도 받고, 둘을 받기 전에는 토큰을 묻지 않는다.
+
 ## 남은 단계
 
-1. 셀프 리뷰(`/code-review`, 기준 `origin/dev`). Critical·Major를 고친다.
-2. 모두 스테이지하고(티켓, 이름이 바뀐 시험, 새 파일, 사진) `git branch --show-current`와 `uv run python tools/sibling_overlap.py`를 친 뒤 `git commit -F`로 커밋한다. 끝에 `Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>`. 커밋의 pre-commit 결과로 손으로 치는 다섯 명령을 갈음한다.
-3. 사진 비교(`pnpm -C web visual:widget`)를 다시 돌려 초록을 본다.
+1. `sibling_overlap`과 `git branch --show-current`를 친 뒤 모두 스테이지해 `git commit -F`로 커밋한다. 끝에 `Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>`. 커밋의 pre-commit 결과로 손으로 치는 다섯 명령을 갈음한다.
+2. 사진 비교(`pnpm -C web visual:widget`)를 다시 돌려 초록을 본다. 앞 세션이 만든 새 이름의 정답 사진 넷은 아직 다시 확인하지 않았다.
+3. 위젯 e2e, 위젯 테스트 페이지 e2e, `-m llm_widget`, `-m llm_portal`을 병합 뒤 판에서 다시 돌린다. `tools/llm_local.py`는 병합 조건의 범위(`docs/constitution/operations.md` LLM 테스트)를 대어 보고 정한다.
 4. PR을 열고(본문 끝에 `🤖 Generated with [Claude Code](https://claude.com/claude-code)`), `merge.md`를 Read로 열어 봇 회차와 병합을 따른다. 워크트리에서 병합하므로 "워크트리에서 병합할 때"를 따른다.
 5. 이 일지의 `## 다음`과 retro는 그 뒤 새 세션이 한다.
 

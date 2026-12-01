@@ -240,6 +240,118 @@ test("site 를 바꾸면 위젯 한 벌을 새로 띄우고 새 사이트의 위
   expect(await within(wrapper(host)).findByRole("heading", { name: "환불 도우미" })).toBeTruthy();
 });
 
+/** 사이트의 위젯 설정에 응답을 걸고, 받은 요청의 주소를 적어 돌려준다. */
+function serveSettings(respond: () => Response): string[] {
+  const asked: string[] = [];
+  network.use(
+    http.get(SETTINGS_URL, ({ request }) => {
+      asked.push(request.url);
+      return respond();
+    }),
+  );
+  return asked;
+}
+
+function boxOf(host: HTMLElement): HTMLElement {
+  return within(wrapper(host)).getByRole("textbox", { name: "질문" });
+}
+
+test("속성이 위젯 설정보다 앞서고, 속성에 없는 항목은 위젯 설정으로 선다", async () => {
+  serveSettings(() =>
+    HttpResponse.json({
+      schema_version: 1,
+      agent: "order-helper",
+      heading: "설정의 이름",
+      theme: "jacho",
+      mode: "dark",
+      placeholder: "주문번호를 적어 주세요",
+    }),
+  );
+  const host = mount(define(), {
+    site: "shop",
+    heading: "속성의 이름",
+    theme: "guncheong",
+    mode: "light",
+  });
+
+  await waitFor(() => {
+    expect(boxOf(host)).toHaveProperty("disabled", false);
+  });
+
+  expect(within(wrapper(host)).getByRole("heading", { name: "속성의 이름" })).toBeTruthy();
+  expect(within(wrapper(host)).queryByRole("heading", { name: "설정의 이름" })).toBeNull();
+  expect(host.dataset).toMatchObject({ theme: "guncheong", mode: "light" });
+  expect(boxOf(host).getAttribute("placeholder")).toBe("주문번호를 적어 주세요");
+});
+
+test("agent 속성이 있으면 위젯 설정의 에이전트가 틀려도 보지 않고, 속성이 없으면 올바르지 않다", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => undefined);
+  serveSettings(() => HttpResponse.json({ schema_version: 1, agent: "Wrong Name" }));
+
+  const given = mount(define(), { site: "shop", agent: "refund-helper" });
+  await waitFor(() => {
+    expect(boxOf(given)).toHaveProperty("disabled", false);
+  });
+  expect(within(wrapper(given)).queryByText("위젯 설정이 올바르지 않습니다.")).toBeNull();
+
+  // 같은 사이트의 위젯 설정은 문서에서 한 번만 받아 이미 보관소에 있다.
+  const absent = mount(define(), { site: "shop" });
+  expect(await within(wrapper(absent)).findByText("위젯 설정이 올바르지 않습니다.")).toBeTruthy();
+  expect(boxOf(absent)).toHaveProperty("disabled", true);
+});
+
+test('site 가 ".." 이면 요청을 보내지 않고 등록되지 않은 사이트처럼 다룬다', async () => {
+  // 요청이 나가면 setup.ts 의 처리하지 않은 요청 검사가 빨개진다.
+  const errors = vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+  const host = mount(define(), { site: ".." });
+
+  expect(await within(wrapper(host)).findByText("위젯 설정이 올바르지 않습니다.")).toBeTruthy();
+  expect(boxOf(host)).toHaveProperty("disabled", true);
+  const logged = errors.mock.calls.map((call) => String(call[0]));
+  expect(logged.filter((line) => line.includes('".."'))).toHaveLength(1);
+});
+
+test("등록되지 않은 사이트는 올바르지 않음 알림과 site 를 든 console.error 를 남기고 다시 시도는 없다", async () => {
+  const errors = vi.spyOn(console, "error").mockImplementation(() => undefined);
+  const asked = serveSettings(() => new HttpResponse(null, { status: 404 }));
+
+  const host = mount(define(), { site: "shop" });
+
+  const root = wrapper(host);
+  expect(await within(root).findByText("위젯 설정이 올바르지 않습니다.")).toBeTruthy();
+  expect(within(root).queryByRole("button", { name: "다시 시도" })).toBeNull();
+  expect(boxOf(host)).toHaveProperty("disabled", true);
+  const logged = errors.mock.calls.map((call) => String(call[0]));
+  expect(logged.filter((line) => line.includes('"shop"'))).toHaveLength(1);
+  expect(asked).toHaveLength(1);
+});
+
+test("위젯 설정을 받아 오지 못하면 알림과 다시 시도가 서고, 누르면 위젯 설정만 다시 받는다", async () => {
+  let calls = 0;
+  serveSettings(() => {
+    calls += 1;
+    return calls === 1
+      ? new HttpResponse(null, { status: 503 })
+      : HttpResponse.json({ schema_version: 1, agent: "order-helper" });
+  });
+  const host = mount(define(), { site: "shop" });
+  const root = wrapper(host);
+
+  const retry = await within(root).findByRole("button", { name: "다시 시도" });
+  expect(within(root).getByText("위젯 설정을 받아 오지 못했습니다.")).toBeTruthy();
+  expect(boxOf(host)).toHaveProperty("disabled", true);
+  act(() => {
+    retry.click();
+  });
+
+  // 값 파일은 받은 상태라 다시 받으면 처리하지 않은 요청으로 빨개진다.
+  await waitFor(() => {
+    expect(boxOf(host)).toHaveProperty("disabled", false);
+  });
+  expect(calls).toBe(2);
+});
+
 test("정의되기 전에 사이트가 단 tokenProvider 를 정의된 뒤에도 든다", () => {
   const name = `agent-os-widget-test-${String(++defined)}`;
   const host = document.createElement(name);

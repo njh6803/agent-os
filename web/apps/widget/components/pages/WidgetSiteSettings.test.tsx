@@ -6,10 +6,38 @@
 import { cleanup, screen, waitFor } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { describe, expect, test, vi } from "vitest";
+import { RUNTIME_PATH } from "../../lib/runtime";
 import { gate, network } from "../../testing/network";
-import { advance, openWidget, requestBox, sendButton } from "../../testing/widget";
+import { emptyStores, resetStores } from "../../testing/runtime";
+import { SITE_ORIGIN, serveTokens } from "../../testing/site";
+import {
+  advance,
+  ask,
+  FINISHED,
+  onStart,
+  openWidget,
+  requestBox,
+  sendButton,
+} from "../../testing/widget";
 
 const SETTINGS_URL = new URL("/widget-settings/shop", window.location.origin).href;
+const VALUES_URL = new URL(RUNTIME_PATH, window.location.origin).href;
+
+/** 값 파일에 응답을 걸고, 받은 요청의 수를 세어 돌려준다. 사례가 보관소를 비운 뒤에 쓴다. */
+function serveValues(respond: () => Response): { count: number } {
+  const asked = { count: 0 };
+  network.use(
+    http.get(VALUES_URL, () => {
+      asked.count += 1;
+      return respond();
+    }),
+  );
+  return asked;
+}
+
+function goodValues(): Response {
+  return HttpResponse.json({ allowedOrigins: [SITE_ORIGIN], requestChars: 20_000 });
+}
 
 /** 위젯 관리 서버가 주는 답. 칸을 덮어 쓴다. */
 function body(overrides: Record<string, unknown> = {}): Record<string, unknown> {
@@ -174,6 +202,37 @@ describe("받는 동안", () => {
     await opened();
     expect(screen.getByRole("heading", { name: "주문 도우미" })).toBeTruthy();
   });
+
+  test("위젯 설정만 늦어도 받기 전에는 부모 창에 토큰을 묻지 않고, 받은 뒤에 저장한 대화를 되살린다", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    // 먼저 위젯 설정을 받은 상태로 대화하고 새로 고친다. 저장이 남는다.
+    serveSettings(() => HttpResponse.json(body()));
+    const tokens = serveTokens();
+    onStart(() => FINISHED());
+    const first = openWidget("site=shop");
+    await opened();
+    await ask(first, "배송은 언제 오나요?");
+    await screen.findByText("도착 예정입니다.", { selector: "ol p" });
+    cleanup();
+    // 값 파일은 받은 채로 두고 위젯 설정만 새로 받게 한다.
+    resetStores(new URL(window.location.origin));
+    const askedBefore = tokens.length;
+
+    const release = gate();
+    serveSettings(async () => {
+      await release.wait;
+      return HttpResponse.json(body());
+    });
+    openWidget("site=shop");
+    // 에이전트가 위젯 설정에서 오므로, 위젯 설정을 받기 전에는 토큰을 묻지 않아 저장한 대화도 되살리지 않는다.
+    await advance(50);
+    expect(tokens).toHaveLength(askedBefore);
+    expect(screen.queryByText("도착 예정입니다.", { selector: "ol p" })).toBeNull();
+
+    release.open();
+    await screen.findByText("도착 예정입니다.", { selector: "ol p" });
+    expect(tokens.length).toBeGreaterThan(askedBefore);
+  });
 });
 
 describe("등록되지 않은 사이트(404)", () => {
@@ -302,6 +361,49 @@ describe("다시 받으면 풀릴 수 있는 실패", () => {
     release.open();
     await opened();
     expect(asked).toHaveLength(2);
+  });
+
+  test('값 파일만 실패하면 "다시 시도"는 값 파일만 다시 받는다', async () => {
+    emptyStores();
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const settings = serveSettings(() => HttpResponse.json(body()));
+    let calls = 0;
+    const values = serveValues(() => {
+      calls += 1;
+      return calls === 1 ? new HttpResponse(null, { status: 503 }) : goodValues();
+    });
+    const user = openWidget("site=shop");
+
+    await user.click(await screen.findByRole("button", { name: "다시 시도" }));
+
+    await opened();
+    expect(values.count).toBe(2);
+    // 받아 둔 위젯 설정은 다시 받지 않는다.
+    expect(settings).toHaveLength(1);
+  });
+
+  test('둘 다 실패하면 한 번 누른 "다시 시도"가 둘 다 다시 받는다', async () => {
+    emptyStores();
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    let settingsCalls = 0;
+    const settings = serveSettings(() => {
+      settingsCalls += 1;
+      return settingsCalls === 1
+        ? new HttpResponse(null, { status: 503 })
+        : HttpResponse.json(body());
+    });
+    let valuesCalls = 0;
+    const values = serveValues(() => {
+      valuesCalls += 1;
+      return valuesCalls === 1 ? new HttpResponse(null, { status: 503 }) : goodValues();
+    });
+    const user = openWidget("site=shop");
+
+    await user.click(await screen.findByRole("button", { name: "다시 시도" }));
+
+    await opened();
+    expect(values.count).toBe(2);
+    expect(settings).toHaveLength(2);
   });
 });
 

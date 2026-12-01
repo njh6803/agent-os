@@ -9,16 +9,17 @@
 //   그린 항목과 없는 것으로 다룬 주소도 항목의 이름을 든 글로 남긴다.
 // - "다시 시도" 는 실패한 받기만 다시 부른다.
 
-import { useCallback, useContext, useMemo } from "react";
+import { useCallback, useContext, useEffect, useMemo, useSyncExternalStore } from "react";
 import { readSiteSettings } from "../../../api/widget-settings";
 import {
+  LOADING,
   MISSING,
   ReceiveStoresContext,
   UNAVAILABLE,
   received,
-  useReceipt,
   type Receipt,
   type Receive,
+  type ReceiveStore,
 } from "../../../lib/received";
 import { combineReceipts, type Receiving } from "../../../lib/receiving";
 import { receiveRuntimeValues, runtimeValuesUrl, type RuntimeValues } from "../../../lib/runtime";
@@ -54,6 +55,28 @@ async function receiveWidgetSettings(
     console.error(problem);
   }
   return received(reading.settings);
+}
+
+/**
+ * 열쇠의 상태를 읽고, 시작하지 않았으면 받기 시작한다. 열쇠나 받는 일이 null 이면(요청을 보낼 수 없는 설정, `site` 없음) 받지
+ * 않고 받는 중으로 남는다. 받기는 그리고 난 뒤의 효과가 시작한다. 서버에서 미리 그릴 때는 늘 받는 중이다.
+ */
+function useReceipt<T>(
+  store: ReceiveStore<T>,
+  key: string | null,
+  receive: Receive<T> | null,
+): Receipt<T> {
+  const receipt = useSyncExternalStore(
+    store.subscribe,
+    () => store.get(key),
+    () => LOADING,
+  );
+  useEffect(() => {
+    if (key !== null && receive !== null) {
+      store.start(key, receive);
+    }
+  }, [store, key, receive]);
+  return receipt;
 }
 
 export interface ReceivingControls {

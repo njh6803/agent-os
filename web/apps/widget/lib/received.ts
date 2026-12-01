@@ -9,7 +9,7 @@
 //   쓰고, 시험은 사례마다 새 한 벌을 지어 문맥(`ReceiveStoresContext`)으로 건넨다. 운영 코드에 시험만 부르는 함수가 없다.
 //   시험이 미리 받은 상태로 시작하려면 `put` 을 부른다. `put` 은 받기가 끝날 때 보관소가 스스로 부르는 함수다.
 
-import { createContext, useEffect, useSyncExternalStore } from "react";
+import { createContext } from "react";
 import type { RuntimeValues } from "./runtime";
 import type { WidgetSettings } from "./widgetSettings";
 
@@ -100,25 +100,3 @@ export function createReceiveStores(): ReceiveStores {
 export const documentStores: ReceiveStores = createReceiveStores();
 
 export const ReceiveStoresContext = createContext<ReceiveStores>(documentStores);
-
-/**
- * 열쇠의 상태를 읽고, 시작하지 않았으면 받기 시작한다. 열쇠나 받는 일이 null 이면(요청을 보낼 수 없는 설정, `site` 없음) 받지
- * 않고 받는 중으로 남는다. 받기는 그리고 난 뒤의 효과가 시작한다. 서버에서 미리 그릴 때는 늘 받는 중이다.
- */
-export function useReceipt<T>(
-  store: ReceiveStore<T>,
-  key: string | null,
-  receive: Receive<T> | null,
-): Receipt<T> {
-  const receipt = useSyncExternalStore(
-    store.subscribe,
-    () => store.get(key),
-    () => LOADING,
-  );
-  useEffect(() => {
-    if (key !== null && receive !== null) {
-      store.start(key, receive);
-    }
-  }, [store, key, receive]);
-  return receipt;
-}
