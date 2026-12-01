@@ -468,3 +468,21 @@ Critical은 없고 Major 셋, Minor 열셋, Nit 넷이다. 리뷰하는 동안 �
 - 회고 후보: 대기열에 이 시험 이름으로 된 항목은 없었다. 부하 때 타이밍에 기대는 시험이라는 점에서 `.claude/rules/tests.md`가 드는 대기열 332·306과 같은 갈래인지 회고가 본다.
 
 인용 검사의 경고 20건 가운데 넷을 원문과 대 봤다. 기능 계획의 옛 문장("명령 하나로 백업하고")을 든 인용은 이 브랜치가 그 문장을 고쳤기 때문에 지금 파일과 맞지 않는 것이고, `origin/dev`의 판에는 그 문장이 그대로 있다. release-image 명세를 든 인용(위 "앞선 기능의 수락" 줄)은 원문의 안쪽 큰따옴표를 작은따옴표로 바꿔 옮긴 것 말고는 원문과 같다. 프로브 README의 두 줄은 따옴표 안이 인용이 아니라 이 설계가 스스로 세운 물음과 가설이다. 넷 모두 고치지 않았다.
+
+다시 친 커밋은 성공했다(`0a0de59a6`). 앞에서 실패한 시험은 이번에 통과했다. pre-commit의 결과는 다음과 같다.
+
+- `Passed`: check-ticket, check-notes, lint-imports, zizmor, check-instructions, check-type-escapes, pyright, pyright-linux, run-hooks, web-verify(799.5초), pytest(828.3초), markdown tables, line separators, mutation tables, commit message.
+- `Skipped`: ruff check와 ruff format(스테이지된 `.py`가 없다), canary specs와 constitution version(이 커밋은 카나리아 명세도 헌법 파일도 고치지 않았다).
+- ruff 둘은 커밋 뒤에 손으로 쳤다. `uv run ruff check .`는 `All checks passed!`, `uv run ruff format --check .`는 `2741 files already formatted`다.
+- 인용 검사의 경고는 앞과 같은 20건이다(17건과 3건).
+
+인계 계기(`커밋 뒤`)는 이번에는 오지 않았다. 실패한 첫 커밋 때 온 계기는 `next-session` `handoff.md` 1의 첫 불릿(계기를 낸 명령이 실패했다)대로 따르지 않았고, 그 뒤에 컨텍스트가 압축됐다. 그래서 이 세션이 PR과 병합까지 잇는다.
+
+## origin/dev 합치기
+
+PR 직전 리뷰에 앞서 `origin/dev`를 합쳤다. 그사이 dev에는 `d65e8ff67`(#672, widget-login-state의 명세를 검토해 고치고 티켓 열둘로 나눈 PR) 하나가 들어왔다.
+
+- `.scratch/portal-admin/plan.md`에서 글자 충돌이 났다. 두 브랜치가 그 파일 끝에 문단을 하나씩 더했기 때문이다. dev의 문단("widget-login-state가 티켓을 쪼개며 넘긴 것")을 앞에, 이 브랜치의 문단("ops-backup-upgrade의 설계가 알리는 것")을 뒤에 두어 둘 다 남겼다. 합친 뒤 그 파일이 dev와 다른 것은 더한 두 줄(빈 줄과 이 브랜치의 문단)뿐이다(`git diff origin/dev --stat`).
+- dev에서 바뀐 파일 가운데 이 브랜치가 함께 고친 것은 그 파일 하나다(`uv run python tools/sibling_overlap.py`의 "함께 고친 파일" 줄). ADR 번호의 겹침은 없었다.
+- dev가 들인 widget-login-state의 명세와 티켓에는 "백업", "볼륨", 이 기능의 이름이 나오지 않는다(Grep으로 0건). 그 PR이 `.scratch/portal-admin/plan.md`에 적은 문단은 단독 배포 안내에 위젯 쪽 데이터베이스 서비스 안에서 `psql`로 위젯 설정을 넣는 절차를 더한다는 것이고, ADR 0068의 결정을 바꾸지 않는다.
+- 합친 뒤 `uv run python tools/plan_table.py`를 돌렸고 `.scratch/plan.md`는 바뀌지 않았다.
