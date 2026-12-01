@@ -62,10 +62,12 @@ export function widgetElement(setup: ElementSetup): CustomElementConstructor {
       }
       const { baseUrl } = setup;
       this.#connection =
-        baseUrl === null ? null : { baseUrl, token: () => providerToken(this.#provider) };
+        baseUrl === null
+          ? null
+          : { baseUrl, token: (_origins, reason) => providerToken(this.#provider, reason) };
     }
 
-    /** 사이트가 주는 토큰 함수(`() => Promise<string>`). 요청을 보낼 때마다 부른다. */
+    /** 사이트가 주는 토큰 함수(`(argument) => Promise<토큰 답>`). 요청을 보낼 때마다 부른다. */
     get tokenProvider(): unknown {
       return this.#provider;
     }

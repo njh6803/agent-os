@@ -30,6 +30,8 @@ export function siteToken(
 
 export interface TokenRequest {
   readonly id: string;
+  /** 위젯이 보낸 메시지 전체. 까닭 칸(`reason`)이 실렸는지 글자 그대로 본다. */
+  readonly message: object;
 }
 
 const listeners: ((event: MessageEvent<unknown>) => void)[] = [];
@@ -46,7 +48,7 @@ export function onTokenRequest(handle: (request: TokenRequest) => void): void {
       "id" in data &&
       typeof data.id === "string"
     ) {
-      handle({ id: data.id });
+      handle({ id: data.id, message: data });
     }
   };
   listeners.push(listener);

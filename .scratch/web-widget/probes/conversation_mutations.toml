@@ -108,10 +108,10 @@ expect_output = ["to be called with arguments: [ { …(2) }, '*' ]"]
 [[mutation.edit]]
 file = "web/apps/widget/lib/token.ts"
 old = '''
-    parent.postMessage({ type: "agent-os/token-request", id }, "*");
+      "*",
 '''
 new = '''
-    parent.postMessage({ type: "agent-os/token-request", id }, location.origin);
+      location.origin,
 '''
 
 # --- 대화 규칙(lib/conversation.ts) ----------------------------------------------------------------------------
@@ -376,7 +376,7 @@ old = '''
   try {
     id = crypto.randomUUID();
   } catch {
-    return Promise.resolve(null);
+    return Promise.resolve(NONE);
   }
 '''
 new = '''
