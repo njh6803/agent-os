@@ -15,6 +15,7 @@ import { cleanup } from "@testing-library/react";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, vi } from "vitest";
 import { network, unhandled } from "./network";
 import { resetStores } from "./runtime";
+import { resetSignals } from "./signals";
 import { removeTokenListeners } from "./site";
 
 beforeAll(() => {
@@ -35,6 +36,7 @@ afterEach(() => {
   vi.unstubAllEnvs();
   network.resetHandlers();
   removeTokenListeners();
+  resetSignals();
   window.history.replaceState(null, "", "/");
   sessionStorage.clear();
   expect(unhandled.splice(0), "처리하지 않은 요청이 있다").toEqual([]);

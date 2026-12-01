@@ -10,8 +10,8 @@
 //   "다시 시도"를 보이고 입력을 막는다.
 // - 값마다 임베드 속성, 위젯 설정, 기본값의 차례로 앞선다(lib/resolve.ts).
 // - 설정이 잘못됐으면 대화 자리에 위험 알림을 보이고 입력 자리를 막는다. 에이전트가 없거나 패턴 밖인 때와, 길이 없는
-//   때(페이지 안 방식이 번들의 기준 주소를 읽지 못했다, element/base.ts), 값 파일이나 위젯 설정이 없는 때(404)다. 길이 없으면
-//   토큰도 묻지 않는다.
+//   때(페이지 안 방식이 번들의 기준 주소를 읽지 못했다, element/base.ts), 값 파일이나 위젯 설정이 없는 때(404)다. 에이전트나
+//   길이 없으면 토큰도 묻지 않는다.
 // - 넘겨받은 문제는 하나마다 console.error 로 남긴다. 임베드가 다시 그려도 글이 같으면 다시 남기지 않는다.
 import type { Mode, ThemeKey } from "@agent-os/ui";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -57,16 +57,25 @@ export function ConnectedWidget({
   const values = receiving.status === "ready" ? receiving.values : null;
   const settings = receiving.status === "ready" ? receiving.settings : null;
   const resolved = useMemo(() => resolveWidget(embed, settings), [embed, settings]);
-  // 둘 다 받은 뒤에야 길이 선다. 그 전에는 null 이라 대화가 토큰을 묻지도 저장한 대화를 되돌리지도 않는다.
+  // 둘 다 받은 뒤에야 길이 선다. 그 전에는 null 이라 대화가 토큰을 묻지도 저장한 대화를 되돌리지도 않는다. 에이전트가
+  // 없거나 잘못된 위젯(설정 오류)도 길을 세우지 않는다. 보낼 요청이 없는 위젯이 사이트에 토큰을 물으면 안 된다. 에이전트는
+  // 속성이나 위젯 설정이 준 것이라 합친 값을 본다.
   const connection = useMemo(
-    () => (embedded === null || values === null ? null : connect(embedded, values.allowedOrigins)),
-    [embedded, values],
+    () =>
+      embedded === null || values === null || resolved.agent === null
+        ? null
+        : connect(embedded, values.allowedOrigins),
+    [embedded, values, resolved.agent],
   );
   // 되돌아온 요청(422, 429)은 입력창에 넣는다.
   const { conversation, send, reset, decide, wait, invalid, restore, reconnect } = useConversation(
     resolved.agent,
     connection,
     setDraft,
+    // 돌아온 신호로 주체가 바뀌면 앞 사람이 적던 글도 지운다.
+    () => {
+      setDraft("");
+    },
   );
 
   const { theme, mode } = resolved;

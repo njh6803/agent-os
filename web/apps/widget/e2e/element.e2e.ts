@@ -168,7 +168,7 @@ test("토큰 함수가 { token, signedIn, name } 으로 답해도 요청이 결�
   expect(errors.filter((error) => error.includes("위젯"))).toEqual([]);
 });
 
-test("토큰 함수가 상태 답으로 답하면 요청을 보내지 않고 알림을 보이며 받은 답의 꼴만 든 기록을 한 번 남긴다", async ({
+test("토큰 함수가 상태 답으로 답하면 요청을 보내지 않고 알림을 보이며 받은 답의 꼴만 든 기록을 답마다 남긴다", async ({
   page,
 }) => {
   const { siteOrigin, widgetOrigin } = stack();
@@ -180,12 +180,13 @@ test("토큰 함수가 상태 답으로 답하면 요청을 보내지 않고 알
   await send(page, "상태");
 
   await expect(page.getByRole("alert")).toContainText("로그인 정보를 받지 못했습니다.");
-  await expect(page.locator("body")).toHaveAttribute("data-token-arguments", "[{}]");
+  // 뜰 때의 물음과 질문을 위한 물음이다. 상태 답은 들지 않아 질문이 새로 묻는다.
+  await expect(page.locator("body")).toHaveAttribute("data-token-arguments", "[{},{}]");
   expect(
     requests.filter((request) => request.url().startsWith(`${widgetOrigin}/end-user/`)),
   ).toEqual([]);
   const records = errors.filter((error) => error.includes("위젯 토큰 답"));
-  expect(records).toHaveLength(1);
+  expect(records).toHaveLength(2);
   expect(records[0]).toContain("status: signed-out");
 });
 

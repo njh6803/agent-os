@@ -27,13 +27,15 @@
     justify-center gap-1 gap-2 gap-3 gap-4 p-3 p-4 px-3 px-4 py-2 py-3 w-full min-w-0 shrink-0 overflow-hidden bg-bg
     bg-bg-raised text-text text-text-muted text-danger text-warning text-success text-info text-body text-table text-mono
     text-small text-badge font-sans font-mono font-regular font-medium font-semibold border border-border
-    border-border-control rounded-s rounded-m rounded-l rounded-full h-control h-row shadow-float`. `text-body`,
-    `text-table`, `text-mono`, `h-control`, `h-row` 는 밀도를 따른다. `shadow-float` 은 떠 있는 것(위젯 창, 메뉴)에만
-    쓴다. 제목 글자(`text-title`)는 클래스가 없으니 아래 변수로 쓴다.
+    border-border-control rounded-s rounded-m rounded-l rounded-full h-control h-row shadow-float bg-signed-in-dot
+    shadow-signed-in-dot`. `text-body`, `text-table`, `text-mono`, `h-control`, `h-row` 는 밀도를 따른다. `shadow-float`
+    은 떠 있는 것(위젯 창, 메뉴)에만 쓴다. `bg-signed-in-dot` 과 `shadow-signed-in-dot`(같은 색의 4px 번짐)은 로그인한
+    사람의 이름 줄 앞에 서는 지름 8px 의 둥근 점에만 쓰고, 그림자 규칙의 유일한 예외다. 그 점은 꾸밈이라 화면 읽기
+    프로그램에 숨기고 로그인했다는 것은 옆의 이름이 말한다. 제목 글자(`text-title`)는 클래스가 없으니 아래 변수로 쓴다.
   - 그 밖은 인라인 `style` 의 CSS 변수:
     - 색(쓰임새): `--bg --bg-raised --text --text-muted --border --border-control --accent --on-accent --focus-ring
       --danger --warning --success --info --primary --on-primary --primary-hover --primary-active --bg-hover
-      --bg-active --bg-selected --text-disabled --bg-disabled --shadow-color`. `--bg-hover`, `--bg-active`,
+      --bg-active --bg-selected --text-disabled --bg-disabled --shadow-color --signed-in-dot`. `--bg-hover`, `--bg-active`,
       `--bg-selected` 는 반투명이라 놓인 바탕에 겹쳐 칠한다.
     - 여백(px): `--spacing-1`(4) `-2`(8) `-3`(12) `-4`(16) `-6`(24) `-8`(32)
     - 밀도(px, 밀도가 고른다): `--control-h --row-h --body-size --body-lh --table-size --table-lh --mono-size`. 고정폭

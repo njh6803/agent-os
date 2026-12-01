@@ -71,7 +71,7 @@ export function widgetElement(setup: ElementSetup): CustomElementConstructor {
           : { baseUrl, token: (_origins, reason) => providerToken(this.#provider, reason) };
     }
 
-    /** 사이트가 주는 토큰 함수(`(argument) => Promise<토큰 답>`). 요청을 보낼 때마다 부른다. */
+    /** 사이트가 주는 토큰 함수(`(argument) => Promise<토큰 답>`). 위젯이 뜰 때, 든 토큰이 없거나 끝났을 때, 다른 창에서 돌아왔을 때, 다시 쓴 토큰이 401을 받았을 때 부른다. */
     get tokenProvider(): unknown {
       return this.#provider;
     }

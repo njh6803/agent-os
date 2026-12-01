@@ -158,6 +158,21 @@ export function inTurn(...responses: readonly (() => Response)[]): () => Respons
   };
 }
 
+/**
+ * 위젯이 첫 번째로 낸 요청을 돌려주는 함수. MSW 3.0.0 에서 끊김은 읽는 쪽에만 닿아 핸들러에서 볼 수 없다
+ * (.scratch/web-admin/probes/msw_abort.mjs). 그래서 위젯이 낸 요청의 signal 을 바깥 경계(`fetch`)에서 엿본다.
+ */
+export function spyRequests(): () => Request {
+  const fetched = vi.spyOn(globalThis, "fetch");
+  return () => {
+    const request = fetched.mock.calls[0]?.[0];
+    if (!(request instanceof Request)) {
+      throw new Error("위젯이 Request 로 부르지 않았다");
+    }
+    return request;
+  };
+}
+
 /** 가짜 시계를 `ms` 만큼 돌리고 그동안 생긴 일을 그린다. */
 export async function advance(ms: number): Promise<void> {
   await act(async () => {
