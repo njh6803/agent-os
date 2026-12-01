@@ -87,6 +87,15 @@
 - `uv run --env-file ../../../.env pytest -m llm_widget`: 1개 통과(5분 5초). LLM 토큰 합계 17,050(입력 16,785, 출력 265), 트레이스 2개, 모델 호출 4건. `-m llm_portal`: 1개 통과(54초). 토큰 합계 6,997(입력 6,925, 출력 72), 트레이스 1개, 모델 호출 2건. 첫 `llm_widget` 실행은 워크트리에 `.env`가 없어 `--env-file .env`로 uv가 종료 코드 2로 멈췄고(출력의 `No environment file found`), 문서대로 `../../../.env`로 바꿔 다시 쳤다.
 - `tools/llm_local.py`는 돌리지 않았다. `git diff --name-only origin/dev...HEAD`의 변경이 `web/`, 문서, 변이 표, 사진, `web/pnpm-lock.yaml`뿐이고 `docs/constitution/operations.md`가 적은 범위(`src/agent_os/adapters/`, `core/loop.py`·`model.py`·`run.py`, `channel/`, `main.py`, 로컬 모델 시험 자신, `langchain-openai`·`openai` 판)에 든 경로가 없다. 병합 뒤 `llm_local.py sweep`도 하지 않는다.
 
+## PR 직전 리뷰(`coderabbit-review` 서브에이전트)
+
+CodeRabbit CLI 0.7.5가 끝까지 돌았다(`review_completed`, 지적 7건, 기준 `origin/dev`). `Seat: not assigned`(Plan Free)였는데도 리뷰는 정상으로 끝났다. 아래 판정은 서브에이전트가 코드를 읽어 낸 것이고, 고친 한 건은 이 세션이 `lib/embed.ts`와 `lib/resolve.ts`로 다시 확인했다.
+
+- **고친 것(Minor, 맞음).** `web/apps/widget/EMBED.md`의 `agent` 행이 "`site`가 있으면 위젯 설정의 에이전트를 쓴다"고만 적어, 속성 `agent`를 패턴 밖의 값으로 준 경우와 어긋났다. 코드는 속성을 준 때(`agentGiven`)에는 패턴 밖이어도 그 값만 보고 위젯 설정의 에이전트를 보지 않는다(`lib/embed.ts`의 `agentGiven: agentValue !== null`, `lib/resolve.ts`의 `embed.agentGiven` 갈래를 읽었다). 문서도 같은 문서 아래 문단과 맞게 "`agent`를 생략했을 때만 위젯 설정의 에이전트를 쓰고, 준 값이 패턴 밖이면 `site`가 있어도 같은 알림을 보이고 입력창을 막는다"로 고쳤다.
+- **오탐(서브에이전트가 코드로 확인한 것).** (1) `site`가 a에서 b로 바뀔 때 a의 받은 것이 새는 문제: 열쇠가 `[base, site]`라 b는 시작 전에 받는 중이고 `connection`이 null이다. (2) 재연결 때 이전 설정이 보인다: 문서에 한 번만 받는 것이 명세이고 `lib/received.ts` 머리와 `EMBED.md`가 그렇게 적는다. (3) 제한 시간과 `AbortSignal` 지적: `#run`의 10초 타이머가 취소하고 두 받기 함수가 `try/catch`로 `UNAVAILABLE`을 돌려주며 `retry`는 `unavailable`일 때만 다시 받는다. (4) 자격 증명과 머리 지적: `createPublicClient`가 `credentials: "omit"`을 쓰고 머리를 더하지 않는다. (5) 거부한 주소 원문을 `console.error`에 싣는다는 Critical 지적은 응답이 토큰 없이 읽히는 공개 설정이고 원문을 싣는 것이 파일 머리가 적은 설계라 Nit으로 보았다.
+- **남긴 것.** 사용자 정보 자리(`https://user:pw@host`)를 `address.ts`가 받는다. 티켓 03의 수용 기준과 `address.ts` 머리가 그 규칙과 2,000자 상한을 portal-admin이 같은 함수에 더한다고 적어(`.scratch/widget-login-state/issues/03-widget-reads-site-settings.md`, `web/apps/widget/lib/address.ts`) 받는 쪽에 이미 있다. Nit 둘: `.`·`..` 검사가 `hooks/queries/receiving` 한 곳에만 있어 `readSiteSettings`에도 두면 더 안전하다. `#run`의 `.then`에 `.catch`를 두면 방어가 된다(지금은 두 `Receive` 구현이 던지지 않아 닿지 않는다). 둘 다 이 PR이 고치지 않았다.
+- **직접 겨눈 5곳**(서브에이전트가 코드를 읽어 확인했다): 경로 탈출은 생성 클라이언트가 `encodeURIComponent`를 써서 막혀 있고 `.`·`..`만 요청 없이 막는다. 위젯 설정의 값은 이 PR에서 화면에 쓰이지 않는다. 경쟁은 재시도가 `LOADING`으로 바꿔 한 번만 받는다. 받기 전이나 실패 때 토큰을 묻는 길은 닫혀 있다. `widget-admin.ts`는 값이 stdin의 JSON을 거쳐 바인드 파라미터로 간다.
+
 ## PR 직전 리뷰에 밀 주장
 
 셀프 리뷰를 반영하며 새로 쓴 사실 문장이다. 다음 층이 겨누게 둔다.
@@ -95,6 +104,7 @@
 - `lib/resolve.ts` 머리: "위젯 설정의 항목 가운데 임베드 속성이 있는 것은 `agent`, `heading`, `intro`, `theme`, `mode` 다섯뿐이고 나머지 항목에는 임베드 속성을 더하지 않는다". 닫힌 주장이라 `lib/embed.ts`의 `EMBED_NAMES`와 맞대 본다.
 - `WidgetElement.tsx` 머리: 번들의 기준 주소가 없으면 위젯 설정도 받지 않는다. 속성 `site`가 있으면 같은 출처의 위젯 설정도 받는다(`hooks/queries/receiving`).
 - `WidgetPage.tsx` 머리: 질의 `site`가 있으면 그 사이트의 위젯 설정도 받고, 둘을 받기 전에는 토큰을 묻지 않는다.
+- `EMBED.md`의 `agent` 행: "`agent`를 생략했을 때만 위젯 설정의 에이전트를 쓴다. 준 값이 패턴 밖이면 `site`가 있어도 같은 알림을 보이고 입력창을 막는다". `lib/embed.ts`와 `lib/resolve.ts`의 `agentGiven` 갈래와 맞대어 본다.
 
 ## 남은 단계
 
