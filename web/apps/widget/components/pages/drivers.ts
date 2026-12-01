@@ -553,6 +553,8 @@ async function reconnect(
     if (renewable(rejected.status, authorized)) {
       renew = true;
       delay = 0;
+      // 새 토큰으로 다시 보내기 전에 다른 거절이 낀 것이라, 앞의 404 는 지우고 새 토큰의 404 를 첫 404 로 센다.
+      notFound = false;
       continue;
     }
     const step = subscriptionStep(rejected.status, { notFound, fromStart: replay });

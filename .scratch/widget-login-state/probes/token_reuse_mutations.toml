@@ -406,3 +406,23 @@ old = '''
 new = '''
       embedded === null || values === null
 '''
+
+[[mutation]]
+name = "새 토큰으로 다시 보내기 전에 앞의 404 를 지우지 않으면 빨갛다"
+runner = "pages"
+tests = ["apps/widget/components/pages/WidgetReconnect.test.tsx", "-t", "새 토큰의 404 는 첫 404"]
+expect = "red"
+expect_output = ["Unable to find an element with the text: 도착 예정입니다."]
+
+[[mutation.edit]]
+file = "web/apps/widget/components/pages/drivers.ts"
+old = '''
+      delay = 0;
+      // 새 토큰으로 다시 보내기 전에 다른 거절이 낀 것이라, 앞의 404 는 지우고 새 토큰의 404 를 첫 404 로 센다.
+      notFound = false;
+      continue;
+'''
+new = '''
+      delay = 0;
+      continue;
+'''
