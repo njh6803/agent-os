@@ -4,7 +4,7 @@
 
 import { createHash, type KeyObject, sign } from "node:crypto";
 
-/** 서버의 상한 600초 안에서 정한 수명. 페이지가 질문마다 새로 받아 간다. */
+/** 서버의 상한 600초 안에서 정한 수명. 페이지가 받아 가면 위젯이 이 수명이 끝나기 전까지 다시 쓴다. */
 export const TOKEN_LIFETIME_SECONDS = 120;
 
 export interface TokenInput {

@@ -3,8 +3,8 @@
 // (web-widget 명세 "임베드", "테마·모드·밀도·글꼴"). 대화는 useConversation 이 돌린다.
 //
 // - 설정이 잘못됐으면 대화 자리에 위험 알림을 보이고 입력 자리를 막는다. 에이전트가 없거나 패턴 밖인 때와, 길이 없는
-//   때(페이지 안 방식이 번들의 기준 주소를 읽지 못했다, element/base.ts), 값 파일이 없는 때(404)다. 길이 없으면 토큰도 묻지
-//   않는다.
+//   때(페이지 안 방식이 번들의 기준 주소를 읽지 못했다, element/base.ts), 값 파일이 없는 때(404)다. 에이전트나 길이 없으면
+//   토큰도 묻지 않는다.
 // - 열릴 때 값 파일(허용 출처와 요청 글자 수 상한, lib/runtime.ts)을 받는다. 받는 동안은 틀만 그리고 입력을 막는다. 대화가 쓰는
 //   길(`Connection`)은 값을 받은 뒤에 짓는다. 그래서 값을 받기 전에는 토큰을 묻지 않고 저장한 대화를 되돌리는 일도 시작하지
 //   않는다. 다시 받으면 풀릴 수 있는 실패는 알림과 "다시 시도"를 보이고 입력을 막는다.
@@ -32,16 +32,24 @@ export function ConnectedWidget({ embed, problems, connection: embedded }: Conne
   const [draft, setDraft] = useState("");
   const { state: runtime, retry } = useRuntimeValues(embedded?.baseUrl ?? null);
   const values = runtime.status === "ready" ? runtime.values : null;
-  // 값을 받은 뒤에야 길이 선다. 그 전에는 null 이라 대화가 토큰을 묻지도 저장한 대화를 되돌리지도 않는다.
+  // 값을 받은 뒤에야 길이 선다. 그 전에는 null 이라 대화가 토큰을 묻지도 저장한 대화를 되돌리지도 않는다. 에이전트가
+  // 없거나 잘못된 위젯(설정 오류)도 길을 세우지 않는다. 보낼 요청이 없는 위젯이 사이트에 토큰을 물으면 안 된다.
   const connection = useMemo(
-    () => (embedded === null || values === null ? null : connect(embedded, values.allowedOrigins)),
-    [embedded, values],
+    () =>
+      embedded === null || values === null || embed.agent === null
+        ? null
+        : connect(embedded, values.allowedOrigins),
+    [embedded, values, embed.agent],
   );
   // 되돌아온 요청(422, 429)은 입력창에 넣는다.
   const { conversation, send, reset, decide, wait, invalid, restore, reconnect } = useConversation(
     embed.agent,
     connection,
     setDraft,
+    // 돌아온 신호로 주체가 바뀌면 앞 사람이 적던 글도 지운다.
+    () => {
+      setDraft("");
+    },
   );
 
   // 배열은 그릴 때마다 새로 올 수 있어 앞서 남긴 글과 견준다.

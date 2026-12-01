@@ -1,9 +1,11 @@
 // 대화를 모는 비동기 일(web-widget 명세 "요청이 거절될 때", "재접속", "저장"). 시작·이어 가기(`run`), 결정(`decide`),
 // 결정의 409 뒤 따라가기, 다시 잇기(`reconnect`), 저장한 대화 되돌리기(`restore`)가 같은 뼈대를 나눠 쓴다.
 //
-// 1. 임베드가 준 길(lib/connection)로 토큰을 새로 받아 그 묶음을 앞서 든 것과 견준다(`authorize`). 풀지 못한 토큰은 받지
-//    못한 토큰과 같다. 묶음이 다르면 같은 탭에서 사이트 계정이 바뀐 것이다. 요청은 그 길의 기준 주소로 보낸다.
-// 2. 요청 하나를 연다(`open`). 거절되면 그 상태 코드를 lib/rejection 의 걸음으로 옮겨 밟는다.
+// 1. 임베드가 준 길(lib/connection)로 토큰을 받아 그 묶음을 앞서 든 것과 견준다(`authorize`). 든 토큰이 끝나지 않았으면
+//    그것을 다시 쓰고 아니면 사이트에 묻는다. 풀지 못한 토큰은 받지 못한 토큰과 같다. 묶음이 다르면 같은 탭에서 사이트
+//    계정이 바뀐 것이다. 요청은 그 길의 기준 주소로 보낸다.
+// 2. 요청 하나를 연다(`open`). 다시 쓴 토큰이 401 이면 든 것을 버리고 한 번 새로 물어 같은 요청을 다시 보낸다. 그 밖의
+//    거절은 상태 코드를 lib/rejection 의 걸음으로 옮겨 밟는다.
 // 3. 받아들여지면 스트림을 끝까지 넘긴다(`pump`). 닫히거나 읽다 끊기거나 45초 동안 아무것도 오지 않으면 돌아온다.
 // 4. 그 실행에서 마지막으로 받은 항목으로 갈라(lib/reconnect), 결말 전에 끊겼으면 다시 잇는다.
 //
@@ -21,6 +23,7 @@ import {
 } from "../../api/runs";
 import type { Connection } from "../../lib/connection";
 import type { Action } from "../../lib/conversation";
+import type { Used } from "../../lib/keeper";
 import { startWait } from "../../lib/limit";
 import { endingOf, reconnectDelay, SILENCE_MS, type Reconnect } from "../../lib/reconnect";
 import {
@@ -52,20 +55,35 @@ export interface Session {
 }
 
 type Authorized =
-  | { readonly kind: "token"; readonly token: string; readonly switched: boolean }
+  | {
+      readonly kind: "token";
+      readonly token: string;
+      readonly switched: boolean;
+      /** 이 요청을 위해(또는 이 요청이 기다린 물음으로) 방금 받은 토큰이다. 든 것을 다시 쓴 것이 아니다. */
+      readonly fresh: boolean;
+    }
   | { readonly kind: "no-token" }
   | { readonly kind: "aborted" };
 
 /**
- * 임베드가 준 길로 토큰을 새로 받아 묶음을 앞서 든 것과 견주고, 토큰을 받았으면 그 묶음을 든다(`hold`). 다음 견주기는
+ * 임베드가 준 길로 토큰을 받아 묶음을 앞서 든 것과 견주고, 토큰을 받았으면 그 묶음을 든다(`hold`). 다음 견주기는
  * 받은 묶음과 한다. 견주기만 하는 질의가 아니라 드는 것까지 하는 명령이다. 토큰을 받지 못했거나 끊겼으면 앞서 든 묶음이
- * 그대로 남는다.
+ * 그대로 남는다. 든 토큰이 끝나지 않았으면 그것을 다시 쓴다.
  */
 async function authorize(session: Session): Promise<Authorized> {
-  const answer = await session.connection.token();
+  return settle(session, await session.connection.token());
+}
+
+/** 다시 쓴 토큰이 401 을 받은 뒤의 `authorize`. 든 것을 버리고 새로 물어 받는다. */
+async function reauthorize(session: Session): Promise<Authorized> {
+  return settle(session, { answer: await session.connection.renew(), fresh: true });
+}
+
+function settle(session: Session, used: Used): Authorized {
   if (session.signal.aborted) {
     return { kind: "aborted" };
   }
+  const { answer } = used;
   // 이 판의 위젯은 상태 답 넷과 읽지 못한 답을 그릴 화면이 없어 받지 못한 토큰과 같게 다룬다(그 기록은 답을 읽는 자리가
   // 남겼다). `signedIn` 과 `name` 은 아직 쓰지 않는다.
   const bundle = answer.kind === "token" ? bundleOf(answer.token) : null;
@@ -74,7 +92,15 @@ async function authorize(session: Session): Promise<Authorized> {
   }
   const switched = !session.matches(bundle);
   session.hold(bundle);
-  return { kind: "token", token: answer.token, switched };
+  return { kind: "token", token: answer.token, switched, fresh: used.fresh };
+}
+
+/**
+ * 다시 쓴 토큰이 401 을 받았다. 방금 받은 토큰의 401 이 아니면 든 것을 버리고 한 번 새로 물어 같은 요청을 다시 보낸다
+ * (widget-login-state 명세 "묻는 때가 겹칠 때와 401"). 다시 보낸 요청의 401 은 새로 받은 토큰의 것이라 여기 오지 않는다.
+ */
+function renewable(status: number | null, authorized: { readonly fresh: boolean }): boolean {
+  return status === 401 && !authorized.fresh;
 }
 
 type Opened =
@@ -266,8 +292,10 @@ export async function run(
 ): Promise<void> {
   let target = continueFrom;
   let retried = false;
+  let renew = false;
   for (;;) {
-    const authorized = await authorize(session);
+    const authorized = renew ? await reauthorize(session) : await authorize(session);
+    renew = false;
     if (authorized.kind === "aborted") {
       return;
     }
@@ -296,6 +324,10 @@ export async function run(
       return;
     }
     const { rejected } = opened;
+    if (renewable(rejected.status, authorized)) {
+      renew = true;
+      continue;
+    }
     switch (runStep(rejected.status, { continuing: target !== null, retried })) {
       case "retry":
         retried = true;
@@ -335,8 +367,10 @@ export async function decide(
   limited: (rejected: RunRejected) => void,
 ): Promise<void> {
   let retried = false;
+  let renew = false;
   for (;;) {
-    const authorized = await authorize(session);
+    const authorized = renew ? await reauthorize(session) : await authorize(session);
+    renew = false;
     if (authorized.kind === "aborted") {
       return;
     }
@@ -363,6 +397,10 @@ export async function decide(
       }
       await carryOn(session, runId, received);
       return;
+    }
+    if (renewable(opened.rejected.status, authorized)) {
+      renew = true;
+      continue;
     }
     const step = decisionStep(opened.rejected.status, { retried });
     switch (step.kind) {
@@ -395,36 +433,45 @@ export async function decide(
  * lib/rejection 의 `followNotice` 대로 간다. 따라간 뒤 결말 전에 끊겼으면 다시 잇는다.
  */
 async function follow(session: Session, runId: string, pauseId: number): Promise<void> {
-  const authorized = await authorize(session);
-  if (authorized.kind === "aborted") {
+  let renew = false;
+  for (;;) {
+    const authorized = renew ? await reauthorize(session) : await authorize(session);
+    renew = false;
+    if (authorized.kind === "aborted") {
+      return;
+    }
+    if (authorized.kind === "no-token") {
+      session.dispatch({ type: "decision-refused", notice: "unauthorized" });
+      return;
+    }
+    if (authorized.switched) {
+      session.forget();
+      return;
+    }
+    const opened = await open(session.signal, (signal) =>
+      subscribeRun(session.connection.baseUrl, authorized.token, runId, pauseId, signal),
+    );
+    if (session.signal.aborted) {
+      return;
+    }
+    if (opened.kind === "rejected") {
+      if (renewable(opened.rejected.status, authorized)) {
+        renew = true;
+        continue;
+      }
+      session.dispatch({ type: "decision-refused", notice: followNotice(opened.rejected.status) });
+      return;
+    }
+    const received = new Received(runId, pauseId, "paused");
+    await received.take(opened.read, session.dispatch);
+    if (received.count === 0) {
+      session.dispatch({ type: "decision-refused", notice: "conflict" });
+    } else if (!received.decided) {
+      session.dispatch({ type: "decision-refused", notice: "error" });
+    } else {
+      await carryOn(session, runId, received);
+    }
     return;
-  }
-  if (authorized.kind === "no-token") {
-    session.dispatch({ type: "decision-refused", notice: "unauthorized" });
-    return;
-  }
-  if (authorized.switched) {
-    session.forget();
-    return;
-  }
-  const opened = await open(session.signal, (signal) =>
-    subscribeRun(session.connection.baseUrl, authorized.token, runId, pauseId, signal),
-  );
-  if (session.signal.aborted) {
-    return;
-  }
-  if (opened.kind === "rejected") {
-    session.dispatch({ type: "decision-refused", notice: followNotice(opened.rejected.status) });
-    return;
-  }
-  const received = new Received(runId, pauseId, "paused");
-  await received.take(opened.read, session.dispatch);
-  if (received.count === 0) {
-    session.dispatch({ type: "decision-refused", notice: "conflict" });
-  } else if (!received.decided) {
-    session.dispatch({ type: "decision-refused", notice: "error" });
-  } else {
-    await carryOn(session, runId, received);
   }
 }
 
@@ -454,11 +501,13 @@ async function reconnect(
   // `Last-Event-ID` 없이 처음부터 받는다. 이미 받은 프레임은 건너뛴다.
   let replay = when === "after-reload";
   let delay = replay ? 0 : backoff();
+  let renew = false;
   for (;;) {
     if (delay > 0 && !(await sleep(delay, session.signal))) {
       return;
     }
-    const authorized = await authorize(session);
+    const authorized = renew ? await reauthorize(session) : await authorize(session);
+    renew = false;
     if (authorized.kind === "aborted") {
       return;
     }
@@ -501,6 +550,13 @@ async function reconnect(
       continue;
     }
     const { rejected } = opened;
+    if (renewable(rejected.status, authorized)) {
+      renew = true;
+      delay = 0;
+      // 새 토큰으로 다시 보내기 전에 다른 거절이 낀 것이라, 앞의 404 는 지우고 새 토큰의 404 를 첫 404 로 센다.
+      notFound = false;
+      continue;
+    }
     const step = subscriptionStep(rejected.status, { notFound, fromStart: replay });
     // 1초 뒤 한 번 더 보낸 것만 "또 404"다. 그 사이에 다른 거절이 끼면 다음 404 는 다시 첫 404 다.
     notFound = step === "retry";

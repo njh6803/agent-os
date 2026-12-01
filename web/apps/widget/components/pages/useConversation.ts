@@ -1,8 +1,10 @@
-// 대화를 돌린다. 요청마다 임베드가 준 길(lib/connection)로 새 토큰을 받아 최종 사용자 경로로 실행을 일으키고, 스트림의
-// 항목을 대화의 규칙(lib/conversation)에 넘긴다. 비동기 일(시작·이어 가기, 결정, 다시 잇기, 되돌리기)은 drivers 가 하고,
-// 이 훅은 그 일의 자리와 화면의 상태를 든다. 열린 일은 하나이고, 새 요청이나 결정이 앞의 것을 끊고 자리를 잇는다. 새
-// 대화와 위젯이 걷히는 것(iframe 페이지를 떠나거나 사이트가 요소를 뗀다)도 그것을 끊는다. 에이전트나 길이 없으면(설정이
-// 잘못됐다) 토큰도 묻지 않고 요청도 결정도 보내지 않으며 저장도 보지 않는다.
+// 대화를 돌린다. 요청마다 임베드가 준 길(lib/connection)로 토큰을 받아(든 토큰이 끝나지 않았으면 그것을 다시 쓴다) 최종
+// 사용자 경로로 실행을 일으키고, 스트림의 항목을 대화의 규칙(lib/conversation)에 넘긴다. 뜰 때와 돌아온 신호에는 요청과
+// 상관없이 토큰을 묻고, 주체가 바뀌었으면 대화를 비운다(`useTokenWatch`). 비동기 일(시작·이어 가기, 결정, 다시 잇기,
+// 되돌리기)은 drivers 가 하고, 이 훅은 그 일의 자리와 화면의 상태를 든다. 열린 일은 하나이고, 새 요청이나 결정이 앞의
+// 것을 끊고 자리를 잇는다. 새 대화와 위젯이 걷히는 것(iframe 페이지를 떠나거나 사이트가 요소를 뗀다)도 그것을 끊는다.
+// 에이전트나 길이 없으면(설정이 잘못됐거나 값 파일을 받기 전이다) 토큰도 묻지 않고 요청도 결정도 보내지 않으며 저장도
+// 보지 않는다.
 //
 // 요청을 입력창으로 되돌리는 거절(422, 429)은 대화 밖의 상태다. 되돌린 요청은 부르는 쪽(`onReturn`)이 입력창에 넣고,
 // 422 는 입력창 아래 안내를, 429 는 상한의 기다림(lib/limit)을 세운다. 둘 다 다음에 보낼 때 걷힌다. 기다림은 새
@@ -14,6 +16,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState } from "react";
 import type { DecisionBody } from "../../api/runs";
+import type { TokenAnswer } from "../../lib/answer";
 import type { Connection } from "../../lib/connection";
 import {
   INITIAL,
@@ -25,6 +28,7 @@ import {
 import { remainingAt, startWait, untilNextTick, type LimitWait } from "../../lib/limit";
 import type { Reconnect } from "../../lib/reconnect";
 import {
+  bundleOf,
   load,
   remove,
   sameBundle,
@@ -41,6 +45,7 @@ import {
   type Restored,
   type Session,
 } from "./drivers";
+import { useTokenWatch } from "./useTokenWatch";
 
 /**
  * 저장한 대화를 되돌린 자리. `loading` 은 토큰을 받아 묶음을 견주는 중이라 진행 표시만 보인다. 되돌린 뒤의 자리는
@@ -65,11 +70,15 @@ export interface ConversationControls {
   readonly reconnect: Reconnect | null;
 }
 
-/** `onReturn` 은 입력창으로 되돌릴 요청을 받는다(422, 429). */
+/**
+ * `onReturn` 은 입력창으로 되돌릴 요청을 받는다(422, 429). `onSubjectChange` 는 돌아온 신호로 받은 토큰의 주체가 앞서 든
+ * 것과 달라 대화를 비웠을 때 부른다. 입력창에 적던 글도 앞 사람의 것이라 부르는 쪽이 함께 비운다.
+ */
 export function useConversation(
   agent: string | null,
   connection: Connection | null,
   onReturn: (request: string) => void,
+  onSubjectChange: () => void,
 ): ConversationControls {
   const [conversation, dispatch] = useReducer(reduce, INITIAL);
   const [wait, setWait] = useState<LimitWait | null>(null);
@@ -151,6 +160,22 @@ export function useConversation(
     },
     [reset],
   );
+
+  // 뜰 때와 돌아온 신호의 답. 받은 토큰의 주체가 앞서 든 것과 다르면 열린 스트림과 요청을 끊고(`reset`) 대화와 입력창을
+  // 비운다. 같거나 토큰이 아니면 아무것도 바꾸지 않는다. 주체를 든 것이 없으면(처음이면) 이 주체를 든다.
+  // 훅이 렌더마다 바뀌는 처리기를 ref 로 들어 듣기를 다시 세우지 않으므로 처리기는 그대로 넘긴다.
+  useTokenWatch(connection, (answer: TokenAnswer) => {
+    const next = answer.kind === "token" ? bundleOf(answer.token) : null;
+    if (next === null) {
+      return;
+    }
+    const previous = bundle.current;
+    bundle.current = next;
+    if (previous !== null && !sameBundle(previous, next)) {
+      reset();
+      onSubjectChange();
+    }
+  });
 
   // 저장한 대화를 되돌린다. 에이전트가 바뀌면 그 에이전트의 저장을 본다. 길은 임베드가 한 번 짓는다.
   useLayoutEffect(() => {

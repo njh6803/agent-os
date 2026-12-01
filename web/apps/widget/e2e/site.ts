@@ -6,14 +6,16 @@
 // - 질의 `intruders=1` 이면 페이지가 답하기 전에 끼어드는 iframe 둘(같은 허용 출처의 형제, 허용 밖 출처)이 같은 `id`
 //   로 가짜 토큰을 위젯에 먼저 보낸다. 둘이 보냈다고 알린 뒤 0.5초를 더 기다려 페이지가 진짜 토큰을 보낸다. 위젯이
 //   가짜를 받으면 401 이 되고, 버리면 진짜로 실행이 끝난다.
-// - 질의 `sub` 가 있으면 페이지가 토큰마다 그 주체를 청한다. 없으면 토큰마다 새 주체다(`@agent-os/e2e-stack` 의 `signToken`). 위젯은 저장한 대화의
-//   묶음(발급자와 주체)을 새로 받은 토큰과 견줘, 주체가 바뀌면 앞 사람의 대화로 보고 지운다. 그래서 새로 고친 뒤 다시
-//   붙는 사례는 주체를 고정한다.
+// - 질의 `sub` 가 있으면 페이지가 토큰마다 그 주체를 청한다. 없으면 이 사이트 서버가 뜰 때 정한 사용자 하나가 주체다. 위젯은
+//   저장한 대화의 묶음(발급자와 주체)을 새로 받은 토큰과 견줘, 주체가 바뀌면 앞 사람의 대화와 입력창의 글을 지운다. 뜰 때와
+//   돌아온 신호(창이 포커스를 받는 때 등)마다 다시 묻기 때문에, 토큰마다 새 주체를 내면 같은 사람이 계속 바뀐 것으로 읽혀
+//   쓰던 글이 지워진다.
 // - `/token` 은 사이트의 키로 서명한 새 토큰이다. 질의 `sub` 가 그 주체다. 시험이 서버에 직접 보내는 요청도 이것을 쓴다.
 // - `/element` 와 그 아래는 페이지 안 방식의 페이지다(element-site.ts).
 //
 // iframe 페이지의 스크립트는 인라인이고 CSP 를 두지 않는다. CSP 를 다는 페이지는 페이지 안 방식의 한 판뿐이다.
 
+import { randomUUID } from "node:crypto";
 import { createServer, type Server } from "node:http";
 import { MARKDOWN_IMAGE_PATH, signToken, type SiteKey } from "@agent-os/e2e-stack";
 import { elementAnswer } from "./element-site";
@@ -113,6 +115,7 @@ export interface SiteOrigins {
 
 /** 그 포트의 루프백에 선 사이트 서버. */
 export async function startSite(port: number, origins: SiteOrigins, key: SiteKey): Promise<Server> {
+  const user = randomUUID();
   const server = createServer((incoming, outgoing) => {
     const url = new URL(incoming.url ?? "/", "http://site.localhost");
     if (url.pathname === "/token") {
@@ -120,7 +123,7 @@ export async function startSite(port: number, origins: SiteOrigins, key: SiteKey
         "Content-Type": "text/plain; charset=utf-8",
         "Cache-Control": "no-store",
       });
-      outgoing.end(signToken(key, url.searchParams.get("sub") ?? undefined));
+      outgoing.end(signToken(key, url.searchParams.get("sub") ?? user));
       return;
     }
     if (url.pathname === MARKDOWN_IMAGE_PATH) {
