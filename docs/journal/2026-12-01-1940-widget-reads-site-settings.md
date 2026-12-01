@@ -81,7 +81,11 @@
 - `pnpm -C web/apps/widget exec tsc --noEmit`: 출력 없이 끝났다.
 - `pnpm -C web exec vitest run --project widget --project widget-pages`: 13개 파일, 305개 시험 통과(종료 코드 0).
 - `tools/mutate.py --check`: `widget_app_mutations.toml` 34개, `conversation_mutations.toml` 25개, `token_reuse_mutations.toml` 23개 모두 원문이 한 번씩 있다.
-- 나머지(`pytest`, `pyright`, `lint-imports`, `web verify`, `ruff`)는 커밋의 pre-commit 결과로 갈음한다. 사진 비교, e2e, `-m llm_widget`·`-m llm_portal`은 아래 "남은 단계"에서 돌린다.
+- 나머지(`pytest`, `pyright`, `lint-imports`, `web verify`, `ruff`)는 커밋(`c69f777c1`)의 pre-commit 결과로 갈음한다. 첫 시도는 `web-verify`의 Prettier 서식 검사가 `WidgetSiteSettings.test.tsx`에서 막았고(출력의 `Code style issues found`), `prettier --write`로 고쳐 다시 커밋하니 통과했다. pre-commit이 건너뛴 것은 `ruff` 둘(`.py` 없음), 카나리아 명세, 헌법 판 검사(해당 파일 없음)뿐이다.
+- `pnpm -C web visual:widget`: 46개 통과(1.5분). 앞 세션이 만든 새 이름의 정답 사진 둘(`pages-widgetscreen--receiving`, `--receive-failed`의 라이트·다크)이 정답과 같다고 나왔다.
+- 위젯 e2e(`pnpm -C web/apps/widget exec playwright test`) 30개 통과(1.6분), 위젯 테스트 페이지 e2e(`pnpm -C web/apps/portal exec playwright test`) 41개 통과(1.0분). 테스트 컨테이너(`compose.test.yaml`)는 이미 떠 있었다.
+- `uv run --env-file ../../../.env pytest -m llm_widget`: 1개 통과(5분 5초). LLM 토큰 합계 17,050(입력 16,785, 출력 265), 트레이스 2개, 모델 호출 4건. `-m llm_portal`: 1개 통과(54초). 토큰 합계 6,997(입력 6,925, 출력 72), 트레이스 1개, 모델 호출 2건. 첫 `llm_widget` 실행은 워크트리에 `.env`가 없어 `--env-file .env`로 uv가 종료 코드 2로 멈췄고(출력의 `No environment file found`), 문서대로 `../../../.env`로 바꿔 다시 쳤다.
+- `tools/llm_local.py`는 돌리지 않았다. `git diff --name-only origin/dev...HEAD`의 변경이 `web/`, 문서, 변이 표, 사진, `web/pnpm-lock.yaml`뿐이고 `docs/constitution/operations.md`가 적은 범위(`src/agent_os/adapters/`, `core/loop.py`·`model.py`·`run.py`, `channel/`, `main.py`, 로컬 모델 시험 자신, `langchain-openai`·`openai` 판)에 든 경로가 없다. 병합 뒤 `llm_local.py sweep`도 하지 않는다.
 
 ## PR 직전 리뷰에 밀 주장
 
@@ -94,9 +98,9 @@
 
 ## 남은 단계
 
-1. `sibling_overlap`과 `git branch --show-current`를 친 뒤 모두 스테이지해 `git commit -F`로 커밋한다. 끝에 `Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>`. 커밋의 pre-commit 결과로 손으로 치는 다섯 명령을 갈음한다.
-2. 사진 비교(`pnpm -C web visual:widget`)를 다시 돌려 초록을 본다. 앞 세션이 만든 새 이름의 정답 사진 넷은 아직 다시 확인하지 않았다.
-3. 위젯 e2e, 위젯 테스트 페이지 e2e, `-m llm_widget`, `-m llm_portal`을 병합 뒤 판에서 다시 돌린다. `tools/llm_local.py`는 병합 조건의 범위(`docs/constitution/operations.md` LLM 테스트)를 대어 보고 정한다.
+1. (끝) 커밋 `c69f777c1`.
+2. (끝) 사진 비교, e2e 둘, `-m llm_widget`·`-m llm_portal`: 위 "다시 돌린 명령".
+3. 이 일지를 커밋하고 푸시한다.
 4. PR을 열고(본문 끝에 `🤖 Generated with [Claude Code](https://claude.com/claude-code)`), `merge.md`를 Read로 열어 봇 회차와 병합을 따른다. 워크트리에서 병합하므로 "워크트리에서 병합할 때"를 따른다.
 5. 이 일지의 `## 다음`과 retro는 그 뒤 새 세션이 한다.
 
