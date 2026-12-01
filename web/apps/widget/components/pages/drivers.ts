@@ -62,17 +62,19 @@ type Authorized =
  * 그대로 남는다.
  */
 async function authorize(session: Session): Promise<Authorized> {
-  const token = await session.connection.token();
+  const answer = await session.connection.token();
   if (session.signal.aborted) {
     return { kind: "aborted" };
   }
-  const bundle = token === null ? null : bundleOf(token);
-  if (token === null || bundle === null) {
+  // 이 판의 위젯은 상태 답 넷과 읽지 못한 답을 그릴 화면이 없어 받지 못한 토큰과 같게 다룬다(그 기록은 답을 읽는 자리가
+  // 남겼다). `signedIn` 과 `name` 은 아직 쓰지 않는다.
+  const bundle = answer.kind === "token" ? bundleOf(answer.token) : null;
+  if (answer.kind !== "token" || bundle === null) {
     return { kind: "no-token" };
   }
   const switched = !session.matches(bundle);
   session.hold(bundle);
-  return { kind: "token", token, switched };
+  return { kind: "token", token: answer.token, switched };
 }
 
 type Opened =

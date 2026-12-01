@@ -32,15 +32,15 @@ name = "토큰 함수가 문자열이 아닌 답을 그대로 넘기면 숫자 �
 runner = "node"
 tests = ["apps/widget/element/token.test.ts", "-t", "숫자로 답한다"]
 expect = "red"
-expect_output = ["expected 42 to be null"]
+expect_output = ['"token": 42']
 
 [[mutation.edit]]
 file = "web/apps/widget/element/token.ts"
 old = '''
-        resolve(typeof token === "string" ? token : null);
+        settle(() => receiveTokenAnswer(value));
 '''
 new = '''
-        resolve(token as string);
+        settle(() => ({ kind: "token", token: value as string, signedIn: false, name: null }));
 '''
 
 [[mutation]]
@@ -69,11 +69,11 @@ expect_output = ["expected 1 to be +0"]
 [[mutation.edit]]
 file = "web/apps/widget/element/token.ts"
 old = '''
-      (token: unknown) => {
-        clearTimeout(timer);
+      clearTimeout(timer);
+      resolve(read());
 '''
 new = '''
-      (token: unknown) => {
+      resolve(read());
 '''
 
 [[mutation]]
@@ -87,13 +87,13 @@ expect_output = ["Error: 사이트의 버그"]
 file = "web/apps/widget/element/token.ts"
 old = '''
   try {
-    answer = provider();
+    answer = provider(reason === undefined ? {} : { reason });
   } catch {
-    return Promise.resolve(null);
+    return Promise.resolve(NONE);
   }
 '''
 new = '''
-  answer = provider();
+  answer = provider(reason === undefined ? {} : { reason });
 '''
 
 # --- 기준 주소(element/base.ts) ------------------------------------------------------------------------------

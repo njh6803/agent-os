@@ -5,7 +5,7 @@
 // Playwright 의 위치 지정자는 open shadow root 안까지 찾는다. 그래서 위젯의 화면을 페이지에서 바로 찾는다.
 
 import { expect, type FrameLocator, type Locator, type Page, test } from "@playwright/test";
-import { elementCsp } from "./element-site";
+import { elementCsp, SIGNED_IN_NAME } from "./element-site";
 import { SITE_REQUEST_CHARS, stack } from "./env";
 import { loopback, recordRequests, send } from "./helpers";
 
@@ -140,6 +140,53 @@ test("허용 출처의 페이지에서 script 한 줄로 실린 위젯이 번들
   expect(await host.evaluate((element) => element.shadowRoot?.mode)).toBe("open");
   await expect(host).toHaveAttribute("data-density", "regular");
   expect(errors.filter((error) => error.includes("위젯"))).toEqual([]);
+});
+
+test("토큰 함수가 { token, signedIn, name } 으로 답해도 요청이 결말까지 가고 인자는 빈 객체이며 이름은 요청에 실리지 않는다", async ({
+  page,
+}) => {
+  const { siteOrigin, widgetOrigin } = stack();
+  const requests = recordRequests(page);
+  const errors = consoleErrors(page);
+  await page.goto(`${siteOrigin}/element?agent=echo&answer=object`);
+  await settled(page, "echo");
+
+  await send(page, "객체");
+
+  await expect(output(page, "chars:2")).toBeVisible();
+  await expect(page.locator("body")).toHaveAttribute("data-token-arguments", "[{}]");
+  const endUser = requests.filter((request) =>
+    request.url().startsWith(`${widgetOrigin}/end-user/`),
+  );
+  expect(
+    endUser.map((request) => `${request.method()} ${new URL(request.url()).pathname}`),
+  ).toEqual(["POST /end-user/runs"]);
+  for (const request of endUser) {
+    expect(request.url() + (request.postData() ?? "")).not.toContain(SIGNED_IN_NAME);
+    expect(JSON.stringify(await request.allHeaders())).not.toContain(SIGNED_IN_NAME);
+  }
+  expect(errors.filter((error) => error.includes("위젯"))).toEqual([]);
+});
+
+test("토큰 함수가 상태 답으로 답하면 요청을 보내지 않고 알림을 보이며 받은 답의 꼴만 든 기록을 한 번 남긴다", async ({
+  page,
+}) => {
+  const { siteOrigin, widgetOrigin } = stack();
+  const requests = recordRequests(page);
+  const errors = consoleErrors(page);
+  await page.goto(`${siteOrigin}/element?agent=echo&answer=signed-out`);
+  await settled(page, "echo");
+
+  await send(page, "상태");
+
+  await expect(page.getByRole("alert")).toContainText("로그인 정보를 받지 못했습니다.");
+  await expect(page.locator("body")).toHaveAttribute("data-token-arguments", "[{}]");
+  expect(
+    requests.filter((request) => request.url().startsWith(`${widgetOrigin}/end-user/`)),
+  ).toEqual([]);
+  const records = errors.filter((error) => error.includes("위젯 토큰 답"));
+  expect(records).toHaveLength(1);
+  expect(records[0]).toContain("status: signed-out");
 });
 
 test('crossorigin="anonymous" 를 붙인 script 로도 번들이 실린다', async ({ page }) => {

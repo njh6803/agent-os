@@ -14,6 +14,9 @@
 
 import type { SiteOrigins } from "./site";
 
+/** `answer=object` 판의 사이트가 토큰 객체에 싣는 이름. 시험이 이 글이 요청에 실리지 않는 것을 본다. */
+export const SIGNED_IN_NAME = "김하나";
+
 /** site.ts 의 서버가 그대로 내는 답. */
 export interface Answer {
   readonly status: number;
@@ -37,17 +40,27 @@ export function elementCsp(widgetOrigin: string): string {
   ].join("; ");
 }
 
-const SITE_SCRIPT = `// 페이지 안 위젯의 사이트 스크립트. 번들보다 먼저 돈다.
+const SITE_SCRIPT = `// 페이지 안 위젯의 사이트 스크립트. 번들보다 먼저 돈다. 질의 \`answer\` 가 토큰 함수의 답의 꼴을 고른다. 없으면 토큰 글자만,
+// \`object\` 면 \`{ token, signedIn, name }\`, \`signed-out\` 이면 상태 답이다. 함수가 받은 인자를 \`data-token-arguments\` 에 JSON 으로 적는다.
 document.body.dataset.tokenCalls = "0";
+document.body.dataset.tokenArguments = "[]";
 document.body.dataset.violations = "";
 document.addEventListener("securitypolicyviolation", (event) => {
   document.body.dataset.violations += event.violatedDirective + " " + event.blockedURI + "\\n";
 });
+const answer = new URLSearchParams(location.search).get("answer");
 const widget = document.querySelector("agent-os-widget");
 if (widget !== null) {
-  widget.tokenProvider = async () => {
+  widget.tokenProvider = async (argument) => {
     document.body.dataset.tokenCalls = String(Number(document.body.dataset.tokenCalls) + 1);
-    return (await fetch("/token")).text();
+    const seen = JSON.parse(document.body.dataset.tokenArguments);
+    seen.push(argument === undefined ? null : argument);
+    document.body.dataset.tokenArguments = JSON.stringify(seen);
+    if (answer === "signed-out") {
+      return { status: "signed-out" };
+    }
+    const token = await (await fetch("/token")).text();
+    return answer === "object" ? { token, signedIn: true, name: ${JSON.stringify(SIGNED_IN_NAME)} } : token;
   };
 }
 `;

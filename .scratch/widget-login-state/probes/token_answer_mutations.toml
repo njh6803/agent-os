@@ -1,0 +1,358 @@
+# widget-login-state 티켓 01 의 변이 표. 토큰 답을 읽는 모듈(web/apps/widget/lib/answer.ts), 두 통로(element/token.ts,
+# lib/token.ts)와 그 시험 가운데 구현 뒤에 써서 빨강을 본 적이 없는 것을 겨눈다. 위젯 전체의 시험(WidgetToken.test.tsx)과
+# 위젯 e2e 의 새 사례 둘도 구현 뒤에 써 처음부터 초록이었다.
+# 못 겨눈 것: lib/connection.ts, element/WidgetElement.tsx, components/pages/WidgetPage.tsx(`(origins, reason) =>
+# requestToken(origins, reason)`)가 까닭을 통로에 넘겨 주는 줄은 이 판의 위젯이 까닭을 싣지 않아 닿는 시험이 없다. 까닭을
+# 싣는 단추를 짓는 06 과 09 가 그 줄을 지나는 시험을 더한다.
+#   PYTHONUTF8=1 uv run python tools/mutate.py .scratch/widget-login-state/probes/token_answer_mutations.toml [번호 ...]
+# node·pages 러너는 `pnpm -C web install` 이 된 체크아웃에서 돈다. e2e 러너는 준비가 위젯을 다시 빌드해 변이 하나가 1~2분이고
+# Docker 의 테스트 컨테이너가 떠 있어야 한다.
+
+[runner.node]
+command = ["pnpm", "exec", "vitest", "run", "--project", "node"]
+cwd = "web"
+judge = "vitest"
+
+[runner.pages]
+command = ["pnpm", "exec", "vitest", "run", "--project", "widget-pages"]
+cwd = "web"
+judge = "vitest"
+
+[runner.e2e]
+command = ["pnpm", "exec", "playwright", "test"]
+cwd = "web/apps/widget"
+judge = "playwright"
+
+# --- 답을 모형으로 읽기(lib/answer.ts) ----------------------------------------------------------------------
+
+[[mutation]]
+name = "이름이 있어도 signedIn 칸이 없으면 로그인하지 않은 것으로 읽으면 빨갛다"
+runner = "node"
+tests = ["apps/widget/lib/answer.test.ts", "-t", "이름만 있고"]
+expect = "red"
+expect_output = ['"signedIn": false']
+
+[[mutation.edit]]
+file = "web/apps/widget/lib/answer.ts"
+old = '''
+  return { signedIn: field(source, "signedIn") === true || name !== null, name };
+'''
+new = '''
+  return { signedIn: field(source, "signedIn") === true, name };
+'''
+
+[[mutation]]
+name = "모르는 status 에 token 이 글자로 같이 오면 토큰으로 읽으면 빨갛다"
+runner = "node"
+tests = ["apps/widget/lib/answer.test.ts", "-t", "token 이 글자여도"]
+expect = "red"
+expect_output = ['"kind": "token"']
+
+[[mutation.edit]]
+file = "web/apps/widget/lib/answer.ts"
+old = '''
+  if (status !== undefined) {
+    return readState(raw, status);
+  }
+'''
+new = '''
+  if (status !== undefined && typeof field(raw, "token") !== "string") {
+    return readState(raw, status);
+  }
+'''
+
+[[mutation]]
+name = "기록의 글이 모르는 칸의 이름을 그대로 싣으면 빨갛다"
+runner = "node"
+tests = ["apps/widget/lib/answer.test.ts", "-t", "모르는 칸은"]
+expect = "red"
+expect_output = ["객체(status: signed-out, signed.token.value, 모르는 칸 있음)"]
+
+[[mutation.edit]]
+file = "web/apps/widget/lib/answer.ts"
+old = '''
+      unknownField = true;
+'''
+new = '''
+      unknownField = true;
+      parts.push(key);
+'''
+
+[[mutation]]
+name = "기록의 글이 모르는 status 값을 그대로 싣으면 빨갛다"
+runner = "node"
+tests = ["apps/widget/lib/answer.test.ts", "-t", "모르는 status 는"]
+expect = "red"
+expect_output = ["객체(status: signed.token.value)"]
+
+[[mutation.edit]]
+file = "web/apps/widget/lib/answer.ts"
+old = '''
+          : "status: 모르는 상태",
+'''
+new = '''
+          : `status: ${String(status)}`,
+'''
+
+[[mutation]]
+name = "토큰 꼴의 답에도 기록을 남기면 빨갛다"
+runner = "node"
+tests = ["apps/widget/lib/answer.test.ts", "-t", "토큰 꼴의 답은"]
+expect = "red"
+expect_output = ['to not be called at all']
+
+[[mutation.edit]]
+file = "web/apps/widget/lib/answer.ts"
+old = '''
+  if (answer.kind !== "token") {
+'''
+new = '''
+  if (answer.kind !== "none") {
+'''
+
+[[mutation]]
+name = "읽지 못한 답에 기록을 남기지 않으면 빨갛다"
+runner = "node"
+tests = ["apps/widget/lib/answer.test.ts", "-t", "같은 모형을 돌려준다"]
+expect = "red"
+expect_output = ['expected "error" to be called 1 times, but got 0 times']
+
+[[mutation.edit]]
+file = "web/apps/widget/lib/answer.ts"
+old = '''
+  if (answer.kind !== "token") {
+'''
+new = '''
+  if (answer.kind === "none") {
+'''
+
+[[mutation]]
+name = "status 가 있는 token: null 도 없음으로 읽으면 빨갛다"
+runner = "node"
+tests = ["apps/widget/lib/answer.test.ts", "-t", "status 가 있으면"]
+expect = "red"
+expect_output = ['"kind": "none"']
+
+[[mutation.edit]]
+file = "web/apps/widget/lib/answer.ts"
+old = '''
+  if (field(fields, "token") === null && field(fields, "status") === undefined) {
+'''
+new = '''
+  if (field(fields, "token") === null) {
+'''
+
+[[mutation]]
+name = "메시지의 type 과 id 를 모르는 칸으로 치면 빨갛다"
+runner = "node"
+tests = ["apps/widget/lib/answer.test.ts", "-t", "모르는 칸으로 치지 않는다"]
+expect = "red"
+expect_output = ["받은 답의 꼴: 객체(status: signed-out, 모르는 칸 있음)"]
+
+[[mutation.edit]]
+file = "web/apps/widget/lib/answer.ts"
+old = '''
+      .filter((key) => key !== "type" && key !== "id")
+'''
+new = '''
+      .filter(() => true)
+'''
+
+[[mutation]]
+name = "메시지의 __proto__ 칸이 프로토타입을 바꾸면 토큰이 끼어들어 빨갛다"
+runner = "node"
+tests = ["apps/widget/lib/answer.test.ts", "-t", "__proto__"]
+expect = "red"
+expect_output = ['"kind": "token"']
+
+[[mutation.edit]]
+file = "web/apps/widget/lib/answer.ts"
+old = '''
+  const fields = Object.fromEntries(
+    Object.keys(message)
+      .filter((key) => key !== "type" && key !== "id")
+      .map((key): [string, unknown] => [key, field(message, key)]),
+  );
+'''
+new = '''
+  const fields: Record<string, unknown> = {};
+  for (const key of Object.keys(message)) {
+    if (key !== "type" && key !== "id") {
+      fields[key] = field(message, key);
+    }
+  }
+'''
+
+# --- 페이지 안 방식의 통로(element/token.ts) -----------------------------------------------------------------
+
+[[mutation]]
+name = "까닭이 있어도 인자를 빈 객체로 주면 빨갛다"
+runner = "node"
+tests = ["apps/widget/element/token.test.ts", "-t", "{ reason } 을 준다"]
+expect = "red"
+expect_output = ['-     "reason": "notice-acknowledged",']
+
+[[mutation.edit]]
+file = "web/apps/widget/element/token.ts"
+old = '''
+    answer = provider(reason === undefined ? {} : { reason });
+'''
+new = '''
+    answer = provider({});
+'''
+
+[[mutation]]
+name = "까닭이 없는데 reason 칸이 든 인자를 주면 빨갛다"
+runner = "node"
+tests = ["apps/widget/element/token.test.ts", "-t", "빈 객체를 준다"]
+expect = "red"
+expect_output = ["to strictly equal [ [ {} ] ]"]
+
+[[mutation.edit]]
+file = "web/apps/widget/element/token.ts"
+old = '''
+    answer = provider(reason === undefined ? {} : { reason });
+'''
+new = '''
+    answer = provider({ reason });
+'''
+
+[[mutation]]
+name = "시간이 지난 뒤에 온 답도 읽고 기록하면 빨갛다"
+runner = "node"
+tests = ["apps/widget/element/token.test.ts", "-t", "늦게 온 답은 버린다"]
+expect = "red"
+expect_output = ["to not be called at all"]
+
+[[mutation.edit]]
+file = "web/apps/widget/element/token.ts"
+old = '''
+    const settle = (read: () => TokenAnswer) => {
+      if (settled) {
+        return;
+      }
+'''
+new = '''
+    const settle = (read: () => TokenAnswer) => {
+      if (settled) {
+        read();
+        return;
+      }
+'''
+
+# --- iframe 방식의 통로(lib/token.ts) ---------------------------------------------------------------------
+
+[[mutation]]
+name = "까닭이 없는 물음의 메시지에도 reason 칸을 넣으면 빨갛다"
+runner = "pages"
+tests = ["apps/widget/components/pages/WidgetToken.test.tsx", "-t", "type 과 id 둘뿐이다"]
+expect = "red"
+expect_output = ['+   "reason",']
+
+[[mutation.edit]]
+file = "web/apps/widget/lib/token.ts"
+old = '''
+      reason === undefined
+        ? { type: "agent-os/token-request", id }
+        : { type: "agent-os/token-request", id, reason },
+'''
+new = '''
+      { type: "agent-os/token-request", id, reason },
+'''
+
+[[mutation]]
+name = "까닭이 있는 물음에 reason 칸을 싣지 않으면 빨갛다"
+runner = "pages"
+tests = ["apps/widget/components/pages/WidgetToken.test.tsx", "-t", "reason 칸을 싣는다"]
+expect = "red"
+expect_output = ['-     "reason",']
+
+[[mutation.edit]]
+file = "web/apps/widget/lib/token.ts"
+old = '''
+      reason === undefined
+        ? { type: "agent-os/token-request", id }
+        : { type: "agent-os/token-request", id, reason },
+'''
+new = '''
+      { type: "agent-os/token-request", id },
+'''
+
+# --- 위젯 전체(drivers.ts 와 하네스) -----------------------------------------------------------------------
+
+[[mutation]]
+name = "상태 답을 받지 못한 토큰과 같게 다루지 않으면 알림이 서지 않아 빨갛다"
+runner = "pages"
+tests = ["apps/widget/components/pages/WidgetToken.test.tsx", "-t", "signed-out 로 답하면"]
+expect = "red"
+expect_output = ['Unable to find role="alert"']
+
+[[mutation.edit]]
+file = "web/apps/widget/components/pages/drivers.ts"
+old = '''
+  if (answer.kind !== "token" || bundle === null) {
+    return { kind: "no-token" };
+'''
+new = '''
+  if (answer.kind !== "token") {
+    return { kind: "aborted" };
+  }
+  if (bundle === null) {
+    return { kind: "no-token" };
+'''
+
+# --- 위젯 e2e(페이지 안 방식) -----------------------------------------------------------------------------
+
+[[mutation]]
+name = "페이지 안 방식이 토큰 함수에 인자를 주지 않으면 e2e 의 인자 기록이 달라 빨갛다"
+runner = "e2e"
+tests = ["e2e/element.e2e.ts", "-g", "상태 답으로 답하면"]
+expect = "red"
+expect_output = ["[null]"]
+timeout = 900
+
+[[mutation.edit]]
+file = "web/apps/widget/element/token.ts"
+old = '''
+    answer = provider(reason === undefined ? {} : { reason });
+'''
+new = '''
+    answer = provider(undefined as never);
+'''
+
+[[mutation]]
+name = "상태 답에 콘솔 기록을 남기지 않으면 e2e 의 기록 수가 달라 빨갛다"
+runner = "e2e"
+tests = ["e2e/element.e2e.ts", "-g", "상태 답으로 답하면"]
+expect = "red"
+expect_output = ["Received length: 0"]
+timeout = 900
+
+[[mutation.edit]]
+file = "web/apps/widget/lib/answer.ts"
+old = '''
+    console.error(`위젯 토큰 답: 쓰지 못하는 답이다. 받은 답의 꼴: ${shapeOrUnknown(raw)}`);
+'''
+new = '''
+    shapeOrUnknown(raw);
+'''
+
+[[mutation]]
+name = "칸을 읽을 때 던지는 답을 읽지 못한 답으로 돌리지 않고 그대로 던지면 빨갛다"
+runner = "node"
+tests = ["apps/widget/lib/answer.test.ts", "-t", "칸을 읽을 때 던지는 답"]
+expect = "red"
+expect_output = ["Error: 사이트의 getter"]
+
+[[mutation.edit]]
+file = "web/apps/widget/lib/answer.ts"
+old = '''
+  } catch {
+    return { kind: "unreadable" };
+  }
+'''
+new = '''
+  } catch (error) {
+    throw error;
+  }
+'''
