@@ -118,3 +118,25 @@ open-session을 부른다 2026-12-01T13:45:30Z
 - 서브에이전트 지적(Minor): "스물세 번"은 티켓을 쓴 때의 수라 낡을 수 있다. 시점(티켓 `open-session-denied-path`를 쓴 2026-11-30, `git log`로 봤다)을 붙였다.
 
 남긴 것: 없음.
+
+## PR과 봇 회차 (이어받은 세션)
+
+- [njh6803/agent-os#677](https://github.com/njh6803/agent-os/pull/677)을 dev로 열고 `@coderabbitai review`를 남겼다. `tools/wait_ci.py 677`이 `끝: 모두 통과. CodeRabbit: Review rate limited`로 끝났다(출력을 읽었다). 전체 pytest를 도는 `python` 잡도 초록이었다.
+- claude-review는 "지적 없음"이었고 느낌표 맞춤도 "맞음"이었다(PR 코멘트를 읽었다). CodeRabbit의 PR 리뷰는 무료 한도로 돌지 않았다. 같은 축은 PR 직전 CLI가 봤다.
+- 봇 회차는 claude-review 첫 회차 하나이고 고칠 지적이 없었다.
+
+## 회고
+
+후보 다섯: 승인 둘, 기각 셋, 넘김 없음.
+
+- 승인(회차): 문서만 바꾼 커밋 `f2444b2a9`의 pre-commit에서 web-verify가 624.1초였다(훅 출력). 열린 항목 `docs-only-commit-precommit-slow-again`이 처방한 사건이라 회차로 센다. 32회차가 되었다.
+- 승인(새 항목): 런북이 2주 동안 하네스 변경 다섯 갈래를 놓쳤다. 더하는 것(판정 질문 한 구절)이고 첫 회차라 대기열 `kickoff-runbook-lags-harness`(1회차)에 둔다. 층은 PR 템플릿의 판정 질문으로 골랐다. 경로로 막는 검사는 거짓 양성이 많다고 본 어림이다.
+- 기각: `test_rerun_runner.py`의 시간 시험이 부하에서 빨갰다. 대기열 306이 받아들여 닫은 종류라 잇지 않고 여기에만 적는다.
+- 기각: 84줄 heredoc을 `tools/` 훅이 막았다(상한 40). 이미 있는 훅이 그 자리에서 막았다.
+- 기각: 워크트리 가드가 `;`로 이은 git 명령을 거부했다. 이미 있는 앱 가드가 막았다.
+
+만료: `queue_open_rows.py`를 작업 트리와 `--ref origin/dev`로 돌렸고 두 출력 모두 만료할 항목이 없었다.
+
+## 다음
+
+킥오프 런북 따라잡기는 이 PR로 끝난다. 런북을 하네스와 맞추는 장치는 대기열 `kickoff-runbook-lags-harness`가 회차를 센다. 다음 작업은 `.scratch/plan.md`의 프론티어에서 고른다.
