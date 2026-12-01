@@ -71,5 +71,6 @@
 | [0065](0065-widget-preview-page-becomes-a-login-only-test-page-and-the-public-demo-moves-to-a-separate-deployment-with-a-public-account.md) | 위젯 미리보기 페이지는 로그인해야 여는 위젯 테스트 페이지가 되고, 공개 데모는 공개 계정을 둔 따로 띄운 배포로 옮기며, 위젯 관리 화면은 양식 옆에 저장 전 위젯을 그린다 | accepted | 2026-11-16 |
 | [0066](0066-agent-os-reaches-postgres-through-sqlalchemy-core-and-asyncpg-and-migrates-forward-only-before-serve.md) | agent-os는 SQLAlchemy Core 비동기와 asyncpg로 PostgreSQL 18에 닿고, 표는 serve 앞에 한 번 도는 migrate가 앞으로만 올리며, 데이터베이스를 쓰는 시험은 미리 띄운 테스트 컨테이너 하나를 함께 쓴다 | accepted | 2026-11-17 |
 | [0067](0067-connection-check-lives-on-the-plugin-screen-and-there-is-no-diagnostic-bundle.md) | 접속 확인은 관리 화면의 플러그인 화면에 두어 켜 둔 원격 MCP 서버와 모델은 화면이 스스로 되풀이해 확인하고 stdio MCP 서버는 운영자가 누를 때만 확인하며, 진단 묶음 명령은 만들지 않는다 | accepted | 2026-11-20 |
+| [0068](0068-backups-are-made-per-side-by-the-server-into-docker-volumes-and-restore-upgrade-and-rollback-run-by-guide-commands.md) | 백업은 Agent OS 쪽과 위젯 쪽으로 나눠 각 서버가 Docker 볼륨에 만들고, Agent OS 쪽은 관리 화면의 백업 예약과 '지금 백업'으로도 만들며, 복원과 판 올림과 판 되돌리기는 배포 안내의 명령으로 한다 | accepted | 2026-12-01 |
 
 ADR을 먼저 확인하는 상황 넷: 스택이나 라이브러리를 바꿀 때, 디렉터리나 층 경계를 바꿀 때, 디스크 형식(매니페스트, 이벤트)을 바꿀 때, 기존 코드가 왜 이렇게 되어 있는지 이해되지 않을 때.
