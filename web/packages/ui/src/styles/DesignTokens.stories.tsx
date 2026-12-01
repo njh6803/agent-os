@@ -2,6 +2,7 @@
 // rem 0, `@theme` 토큰이 모두 CSS 변수로 나오는 것, 떠 있는 것의 그림자, shadow root 의 계산값을 실제 chromium 에서
 // 본다. `judgment` 태그를 단 이 스토리들은 사진 비교(`visual/`)가 찍지 않는다.
 // 쓰임새 토큰의 값은 디자인 파일과 맞대지 않는다. 형식(#RRGGBB, 반투명은 #RRGGBBAA), 테마 사이의 차이, 명암비로 본다.
+// 디자인 파일에 없는 로그인 확인 점(`signed-in-dot`)만 widget-login-state 명세의 값과 맞댄다(스토리 SignedInDot).
 // 밀도 변수는 디자인 파일의 값 그대로라 그 값과 맞댄다.
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, waitFor } from "storybook/test";
@@ -85,6 +86,15 @@ function primaryBranchFailures(
     );
 }
 
+// 로그인 확인 점. 색은 모드마다 한 값이고 테마 넷에서 같다. 번짐 4px 은 같은 색이다. 점은 꾸밈이라 명암비 짝에 들지 않는다
+// (contrast.ts 의 `SEMANTIC_TOKENS` 설명). 기대값은 이웃 토큰이 아니라 명세의 값 그대로다. 대응이나 덮기를 바꾸면
+// 테마·모드마다의 이 값이 함께 갈린다. 시스템 모드는 Matrix 와 미디어 특성 테스트(`visual/media.visual.ts`)가, `:host` 의
+// 짝은 ShadowRoot 가 본다.
+const SIGNED_IN_DOT = {
+  light: { hex: "#1fe05a", rgb: "rgb(31, 224, 90)" },
+  dark: { hex: "#4dff85", rgb: "rgb(77, 255, 133)" },
+} as const satisfies Record<Mode, { hex: string; rgb: string }>;
+
 /** 쓰임새 토큰의 형식. 반투명 넷은 알파까지 든 hex 8자리다. */
 function wellFormed(name: SemanticToken, value: string): boolean {
   const translucent: readonly string[] = TRANSLUCENT_TOKENS;
@@ -92,7 +102,7 @@ function wellFormed(name: SemanticToken, value: string): boolean {
 }
 
 export const Matrix: Story = {
-  name: "여덟 벌 모두 쓰임새 토큰 23개가 풀리고 명암비 짝 43개가 기준을 넘으며 주 버튼이 테마의 갈래이고 글꼴과 모서리는 테마마다 같다",
+  name: "여덟 벌 모두 쓰임새 토큰 24개가 풀리고 명암비 짝 43개가 기준을 넘으며 주 버튼이 테마의 갈래이고 글꼴과 모서리는 테마마다 같다",
   render: () => (
     <div data-sample="matrix" className="bg-bg p-4 text-text">
       테마 표
@@ -128,6 +138,13 @@ export const Matrix: Story = {
       // 모드 속성이 없으면 시스템 설정을 따른다. 그 갈래(`@media (prefers-color-scheme: …)` 안의 덮기)도 본다.
       delete target.dataset["mode"];
       const style = getComputedStyle(target);
+      const systemMode: Mode = style.colorScheme === "dark" ? "dark" : "light";
+      if (
+        style.getPropertyValue("--signed-in-dot").trim().toLowerCase() !==
+        SIGNED_IN_DOT[systemMode].hex
+      ) {
+        branches.push(`${key}/system --signed-in-dot 가 ${systemMode} 의 값이 아니다`);
+      }
       branches.push(
         ...primaryBranchFailures(
           `${key}/system`,
@@ -137,7 +154,7 @@ export const Matrix: Story = {
         ),
       );
     }
-    await expect([SEMANTIC_TOKENS.length, CONTRAST_PAIRS.length]).toEqual([23, 43]);
+    await expect([SEMANTIC_TOKENS.length, CONTRAST_PAIRS.length]).toEqual([24, 43]);
     await expect({ keys: THEMES.map(({ key }) => key), default: DEFAULT_THEME }).toEqual({
       keys: ["guncheong", "nokcheong", "jacho", "jjokbit"],
       default: "nokcheong",
@@ -475,6 +492,43 @@ export const FloatShadow: Story = {
   },
 };
 
+export const SignedInDot: Story = {
+  name: "로그인 확인 점의 색은 여덟 벌에서 모드마다 한 값(라이트 #1fe05a, 다크 #4dff85)이고 번짐 4px 은 같은 색이다",
+  render: () => (
+    <div className="flex flex-wrap gap-4">
+      {THEMES.flatMap(({ key }) =>
+        MODES.map((mode) => (
+          <div key={`${key}/${mode}`} data-theme={key} data-mode={mode} className="bg-bg p-4">
+            <span
+              data-sample={`${key}/${mode}`}
+              className="inline-block size-2 rounded-full bg-signed-in-dot shadow-signed-in-dot"
+            />
+          </div>
+        )),
+      )}
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const measured: Record<string, unknown> = {};
+    const expected: Record<string, unknown> = {};
+    for (const { key } of THEMES) {
+      for (const mode of MODES) {
+        const sample = element(canvasElement, `[data-sample="${key}/${mode}"]`);
+        const style = getComputedStyle(sample);
+        const want = SIGNED_IN_DOT[mode];
+        measured[`${key}/${mode}`] = {
+          token: style.getPropertyValue("--signed-in-dot").trim().toLowerCase(),
+          background: style.backgroundColor,
+          // 계산값에는 Tailwind 가 앞에 두는 투명한 고리 그림자들이 붙는다. 끝의 한 겹을 본다.
+          glow: style.boxShadow.endsWith(`${want.rgb} 0px 0px 4px 0px`),
+        };
+        expected[`${key}/${mode}`] = { token: want.hex, background: want.rgb, glow: true };
+      }
+    }
+    await expect(measured).toEqual(expected);
+  },
+};
+
 export const RemFree: Story = {
   name: "디자인 토큰 CSS 와 글꼴 CSS 의 시트에 rem 이 없다",
   render: () => <p className="text-body">rem 0</p>,
@@ -521,6 +575,7 @@ const SHADOW_PROPERTIES = [
   "border-top-width",
   "border-top-color",
   "border-top-left-radius",
+  "box-shadow",
 ] as const;
 
 // 사이트를 흉내 낸 문서 규칙. 사이트의 `*` 는 호스트 요소를 직접 겨냥해 :host 의 보통 선언을 이긴다(ADR 0026).
@@ -532,6 +587,7 @@ function computed(root: ParentNode): Record<string, string> {
   for (const [part, selector] of [
     ["text", "[data-part=text]"],
     ["button", "button"],
+    ["dot", "[data-part=dot]"],
   ] as const) {
     const target = root.querySelector(selector);
     if (target === null) {
@@ -549,6 +605,10 @@ const SHADOW_SAMPLE = (
   <>
     <p data-part="text">승인을 기다리고 있습니다.</p>
     <Button>승인</Button>
+    <span
+      data-part="dot"
+      className="inline-block size-2 rounded-full bg-signed-in-dot shadow-signed-in-dot"
+    />
   </>
 );
 
