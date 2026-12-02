@@ -1,5 +1,6 @@
 // 위젯 e2e 의 사례 파일들이 함께 쓰는 도우미. iframe 사례(widget.e2e.ts)와 페이지 안 사례(element.e2e.ts)가 쓴다.
 
+import { randomBytes } from "node:crypto";
 import {
   expect,
   type APIRequestContext,
@@ -7,7 +8,20 @@ import {
   type Page,
   type Request,
 } from "@playwright/test";
-import { control } from "./env";
+import { insertSite } from "@agent-os/e2e-stack";
+import { control, widgetAdminDatabase } from "./env";
+
+/**
+ * 위젯 설정 한 줄을 위젯 관리 서버의 데이터베이스에 직접 넣는다(저장 경로는 아직 없다). `settings` 의 열쇠는 표의 칸
+ * 이름이다. 데이터베이스는 시험 전체가 함께 쓰고 사이트 이름이 기본 키라, 재시도가 같은 이름을 다시 넣지 않게 `base` 뒤에
+ * 무작위 조각을 붙이고 그 이름을 돌려준다.
+ */
+export function registerSite(base: string, settings: Readonly<Record<string, unknown>>): string {
+  const { python, databaseUrl } = widgetAdminDatabase();
+  const name = `${base}-${randomBytes(3).toString("hex")}`;
+  insertSite(python, databaseUrl, name, settings);
+  return name;
+}
 
 /**
  * 위젯만 다시 띄운다(`control.ts`). `site` 를 주면 그 허용 출처와 글자 수 상한을 적은 사이트 파일로, 주지 않으면 준비가 처음 준

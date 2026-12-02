@@ -1,7 +1,8 @@
 // 페이지 안 위젯을 품는 사이트 페이지(web-widget 티켓 10, 명세 "임베드"의 페이지 안 방식). site.ts 의 서버가 같은 두 호스트
 // 이름(허용 출처 `site.localhost`, 허용 밖 출처 `other.localhost`)으로 낸다.
 //
-// - `/element` 는 `<agent-os-widget>` 하나와 번들 script 한 줄을 둔 페이지다. 질의 `agent` 가 요소의 에이전트다.
+// - `/element` 는 `<agent-os-widget>` 하나와 번들 script 한 줄을 둔 페이지다. 질의 `agent` 가 요소의 에이전트다. 질의 `site`
+//   를 주면 요소의 `site` 속성으로 달고, 그때는 `agent` 를 주지 않으면 속성을 달지 않는다(위젯 설정이 에이전트를 준다).
 // - 사이트 스크립트(`/element/page.js`)는 요소 뒤, 번들 앞에서 돈다. 요소가 정의되기 전에 `tokenProvider` 를 대입하고
 //   (업그레이드가 그 값을 옮겨 담는 길), 부른 횟수를 body 의 `data-token-calls` 에, CSP 위반을 `data-violations` 에 적는다.
 //   토큰은 이 서버의 `/token` 에서 받는다.
@@ -118,7 +119,10 @@ function attribute(value: string): string {
 }
 
 interface PageOptions {
-  readonly agent: string;
+  /** 요소의 `site` 속성. null 이면 달지 않는다. */
+  readonly site: string | null;
+  /** 요소의 `agent` 속성. null 이면 달지 않는다. */
+  readonly agent: string | null;
   readonly crossorigin: boolean;
   readonly clobber: boolean;
   readonly hostile: boolean;
@@ -127,6 +131,8 @@ interface PageOptions {
 
 function page(origins: SiteOrigins, options: PageOptions): string {
   const crossorigin = options.crossorigin ? ' crossorigin="anonymous"' : "";
+  const site = options.site === null ? "" : ` site="${attribute(options.site)}"`;
+  const agent = options.agent === null ? "" : ` agent="${attribute(options.agent)}"`;
   return `<!doctype html>
 <html lang="ko">
 <head>
@@ -139,7 +145,7 @@ ${options.hostile ? '<link rel="stylesheet" href="/element/hostile.css">' : ""}
 <h1>사이트</h1>
 <p id="site-text">사이트의 문단</p>
 <button id="site-button" type="button">사이트의 버튼</button>
-${options.bare ? "" : `<agent-os-widget agent="${attribute(options.agent)}"></agent-os-widget>`}
+${options.bare ? "" : `<agent-os-widget${site}${agent}></agent-os-widget>`}
 <script src="/element/page.js"></script>
 ${options.clobber ? `<img name="currentScript" alt="" src="${origins.other}/clobber">` : ""}
 ${options.bare ? "" : `<script src="${origins.widget}/widget/element.js"${crossorigin}></script>`}
@@ -157,8 +163,10 @@ export function elementAnswer(url: URL, origins: SiteOrigins): Answer | null {
       if (flag("csp")) {
         headers["Content-Security-Policy"] = elementCsp(origins.widget);
       }
+      const site = url.searchParams.get("site");
       const body = page(origins, {
-        agent: url.searchParams.get("agent") ?? "echo",
+        site,
+        agent: url.searchParams.get("agent") ?? (site === null ? "echo" : null),
         crossorigin: flag("crossorigin"),
         clobber: flag("clobber"),
         hostile: flag("hostile"),

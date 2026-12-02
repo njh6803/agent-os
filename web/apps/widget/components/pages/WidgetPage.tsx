@@ -4,19 +4,23 @@
 // 위젯 한 벌(ConnectedWidget)을 그린다(web-widget 명세 "임베드"와 "테마·모드·밀도·글꼴"). 잘못 준 질의는 하나마다 그
 // 이름을 든 console.error 로 남는다. 최종 사용자 경로의 기준 주소는 자기 페이지의 출처이고, 토큰은 부모 창에
 // postMessage 로 묻는다(lib/token.ts). 토큰을 받아 줄 허용 출처와 요청 글자 수 상한은 열릴 때 같은 출처의 값 파일로 받고
-// (lib/runtime.ts), 받기 전에는 토큰을 묻지 않는다.
+// (lib/runtime.ts), 질의 `site` 가 있으면 그 사이트의 위젯 설정도 같은 출처에서 받는다(hooks/queries/receiving). 둘을 받기
+// 전에는 토큰을 묻지 않는다.
 //
 // 질의는 브라우저의 주소에서 읽는다. 페이지는 빌드 때 미리 그려지고 그때는 주소가 없어(서버 스냅숏 null) 빈 몸으로
 // 나가며, 하이드레이션 뒤 그린다. 속성은 그림을 칠하기 전(useLayoutEffect)에 달아 기본 테마로 한 번 칠해지지 않게 한다.
 //
+// 어떤 테마와 처음 밝기로 그릴지는 위젯 한 벌(ConnectedWidget)이 질의와 위젯 설정에서 정해 알려 오고(`onAppearance`),
+// 여기서 문서 뿌리에 단다. 보통 밀도는 이 페이지가 열려 있는 동안 늘 달려 있다.
+//
 // 위젯의 CSS 와 글꼴 CSS 는 여기서 전역으로 싣는다. app/layout.tsx 에서 import 하면 층 경계가 막는다(ADR 0024).
 import "@agent-os/ui/fonts.css";
 import "../../styles/widget.css";
-import { useLayoutEffect, useMemo, useSyncExternalStore } from "react";
+import { useCallback, useLayoutEffect, useMemo, useSyncExternalStore } from "react";
 import type { EmbedConnection } from "../../lib/connection";
 import { readEmbed } from "../../lib/embed";
 import { requestToken } from "../../lib/token";
-import { ConnectedWidget } from "./ConnectedWidget";
+import { ConnectedWidget, type Appearance } from "./ConnectedWidget";
 
 function subscribe(onChange: () => void): () => void {
   window.addEventListener("popstate", onChange);
@@ -55,27 +59,35 @@ export function WidgetPage() {
     [hydrated],
   );
 
-  useLayoutEffect(() => {
-    if (read === null) {
-      return;
-    }
+  const onAppearance = useCallback(({ theme, mode }: Appearance) => {
     const root = document.documentElement;
-    root.dataset["theme"] = read.embed.theme;
-    if (read.embed.mode === null) {
+    root.dataset["theme"] = theme;
+    if (mode === null) {
       delete root.dataset["mode"];
     } else {
-      root.dataset["mode"] = read.embed.mode;
+      root.dataset["mode"] = mode;
     }
+  }, []);
+
+  useLayoutEffect(() => {
+    const root = document.documentElement;
     root.dataset["density"] = "regular";
     return () => {
       delete root.dataset["theme"];
       delete root.dataset["mode"];
       delete root.dataset["density"];
     };
-  }, [read]);
+  }, []);
 
   if (read === null) {
     return null;
   }
-  return <ConnectedWidget embed={read.embed} problems={read.problems} connection={connection} />;
+  return (
+    <ConnectedWidget
+      embed={read.embed}
+      problems={read.problems}
+      connection={connection}
+      onAppearance={onAppearance}
+    />
+  );
 }

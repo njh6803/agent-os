@@ -6,7 +6,9 @@ import userEvent, { type UserEvent } from "@testing-library/user-event";
 import { http } from "msw";
 import { vi } from "vitest";
 import { WidgetPage } from "../components/pages/WidgetPage";
+import { ReceiveStoresContext } from "../lib/received";
 import { api, items, network } from "./network";
+import { currentStores } from "./runtime";
 
 export const QUERY = new URLSearchParams({
   agent: "order-helper",
@@ -16,7 +18,11 @@ export const QUERY = new URLSearchParams({
 export function openWidget(query = QUERY): UserEvent {
   window.history.replaceState(null, "", `/widget?${query}`);
   const user = userEvent.setup();
-  render(<WidgetPage />);
+  render(
+    <ReceiveStoresContext.Provider value={currentStores()}>
+      <WidgetPage />
+    </ReceiveStoresContext.Provider>,
+  );
   return user;
 }
 

@@ -13,6 +13,7 @@
     "@agent-os/api-client": "workspace:*",
     "@agent-os/site-file": "workspace:*",
     "@agent-os/ui": "workspace:*",
+    "@agent-os/widget-admin-client": "workspace:*",
     "next": "16.3.6",
     "react": "19.3.0",
     "react-dom": "19.3.0"

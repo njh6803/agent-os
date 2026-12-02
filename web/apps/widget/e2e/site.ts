@@ -1,7 +1,8 @@
 // 위젯을 품는 사이트(web-widget 명세 "임베드"의 두 방식). 위젯과 다른 출처에 선다. 같은 서버가 두 호스트 이름으로
 // 불리며 출처 둘을 낸다. `site.localhost` 는 사이트 파일의 허용 출처이고 `other.localhost` 는 아니다.
 //
-// - `/` 는 iframe 위젯을 품은 페이지다. 질의 `agent` 가 위젯의 에이전트다. 위젯이 토큰을 물으면 이 서버의 `/token` 에서
+// - `/` 는 iframe 위젯을 품은 페이지다. 질의 `agent` 가 위젯의 에이전트다. 질의 `site` 를 주면 위젯에 그대로 넘기고 그때는
+//   `agent` 를 주지 않으면 넘기지 않는다(위젯 설정이 에이전트를 준다). 위젯이 토큰을 물으면 이 서버의 `/token` 에서
 //   받아 그 iframe 의 창에만 위젯 출처를 대상으로 답한다.
 // - 질의 `intruders=1` 이면 페이지가 답하기 전에 끼어드는 iframe 둘(같은 허용 출처의 형제, 허용 밖 출처)이 같은 `id`
 //   로 가짜 토큰을 위젯에 먼저 보낸다. 둘이 보냈다고 알린 뒤 0.5초를 더 기다려 페이지가 진짜 토큰을 보낸다. 위젯이
@@ -35,8 +36,13 @@ function intruderFrames(otherOrigin: string): string {
 }
 
 /** iframe 위젯을 품은 페이지. `nested` 는 위젯 iframe 뒤에 둘 끼어드는 iframe 의 마크업이고 없으면 빈 글이다. */
-function page(widgetOrigin: string, agent: string, sub: string | null, nested: string): string {
-  const widget = `${widgetOrigin}/widget?agent=${encodeURIComponent(agent)}`;
+function page(
+  widgetOrigin: string,
+  query: URLSearchParams,
+  sub: string | null,
+  nested: string,
+): string {
+  const widget = `${widgetOrigin}/widget?${query.toString()}`;
   const tokenPath = sub === null ? "/token" : `/token?sub=${encodeURIComponent(sub)}`;
   // 위젯 iframe 이 첫 프레임이어야 끼어드는 iframe 이 `parent.frames[0]` 으로 찾는다.
   return `<!doctype html>
@@ -138,10 +144,19 @@ export async function startSite(port: number, origins: SiteOrigins, key: SiteKey
       return;
     }
     if (url.pathname === "/") {
-      const agent = url.searchParams.get("agent") ?? "tools";
+      // 위젯에 넘기는 질의. `site` 가 있으면 그것을 넘기고, `agent` 는 줄 때만 넘긴다. 둘 다 없으면 에이전트 `tools` 다.
+      const query = new URLSearchParams();
+      const site = url.searchParams.get("site");
+      const agent = url.searchParams.get("agent") ?? (site === null ? "tools" : null);
+      if (site !== null) {
+        query.set("site", site);
+      }
+      if (agent !== null) {
+        query.set("agent", agent);
+      }
       const nested = url.searchParams.get("intruders") === "1" ? intruderFrames(origins.other) : "";
       outgoing.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
-      outgoing.end(page(origins.widget, agent, url.searchParams.get("sub"), nested));
+      outgoing.end(page(origins.widget, query, url.searchParams.get("sub"), nested));
       return;
     }
     const answer = elementAnswer(url, origins);
