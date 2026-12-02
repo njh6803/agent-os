@@ -587,7 +587,7 @@ test("페이지를 떠나면 열린 스트림을 끊는다", async () => {
 
 // --- 접근성 ---
 
-test("포커스 차례는 새 대화, 대화 영역, 대화 안의 버튼, 입력창, 보내기다", async () => {
+test("포커스 차례는 설정, 새 대화, 대화 영역, 대화 안의 버튼, 입력창, 보내기다", async () => {
   serveTokens();
   onStart(() =>
     items(
@@ -603,12 +603,13 @@ test("포커스 차례는 새 대화, 대화 영역, 대화 안의 버튼, 입�
   (document.activeElement instanceof HTMLElement ? document.activeElement : document.body).blur();
 
   const order: (Element | null)[] = [];
-  for (let step = 0; step < 5; step += 1) {
+  for (let step = 0; step < 6; step += 1) {
     await user.tab();
     order.push(document.activeElement);
   }
 
   expect(order).toEqual([
+    screen.getByRole("button", { name: "설정" }),
     screen.getByRole("button", { name: "새 대화" }),
     screen.getByRole("region", { name: "대화" }),
     screen.getByRole("button", { name: "도구 1개를 불렀습니다" }),

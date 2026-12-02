@@ -53,10 +53,13 @@ function loopback(url: string): string {
 }
 
 /**
- * 위젯 자리(포커스를 받은 상자)에서 Tab 으로 입력창에 닿는다. 첫 Tab 은 위젯 머리의 "새 대화" 단추가 받고 둘째가 입력창이다.
+ * 위젯 자리(포커스를 받은 상자)에서 Tab 으로 입력창에 닿는다. 첫 Tab 은 위젯 머리의 "설정" 단추가, 둘째는 "새 대화" 단추가 받고 셋째가 입력창이다.
  * 티켓이 적은 "Tab 한 번에"는 이 위젯과 맞지 않아 실제 차례를 고정한다.
  */
 async function tabToField(page: Page): Promise<void> {
+  await page.keyboard.press("Tab");
+  // 위쪽 띠의 설정 단추가 새 대화 앞에 선다(widget-login-state 04).
+  await expect(page.getByRole("button", { name: "설정" })).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(page.getByRole("button", { name: "새 대화" })).toBeFocused();
   await page.keyboard.press("Tab");

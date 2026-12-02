@@ -8,7 +8,9 @@
 //   않음 넷만 본다. 받는 동안은 틀만 그리고 입력을 막는다. 대화가 쓰는 길(`Connection`)은 둘 다 받은 뒤에 짓는다. 그래서
 //   받기 전에는 토큰을 묻지 않고 저장한 대화를 되돌리는 일도 시작하지 않는다. 다시 받으면 풀릴 수 있는 실패는 알림과
 //   "다시 시도"를 보이고 입력을 막는다.
-// - 값마다 임베드 속성, 위젯 설정, 기본값의 차례로 앞선다(lib/resolve.ts).
+// - 값마다 임베드 속성, 위젯 설정, 기본값의 차례로 앞선다(lib/resolve.ts). 밝기만 맨 앞에 사람이 고른 값이 있다. 위쪽 띠의
+//   설정 메뉴의 다크 모드 스위치가 고른 값을 `localStorage` 에 남기고(lib/mode.ts), 위젯 설정이 스위치를 숨겼으면 설정
+//   단추도 그리지 않고 저장소도 읽지 않는다. 숨기는지는 위젯 설정을 받아야 알아서, 받기 전에는 설정 단추도 그리지 않는다.
 // - 설정이 잘못됐으면 대화 자리에 위험 알림을 보이고 입력 자리를 막는다. 에이전트가 없거나 패턴 밖인 때와, 길이 없는
 //   때(페이지 안 방식이 번들의 기준 주소를 읽지 못했다, element/base.ts), 값 파일이나 위젯 설정이 없는 때(404)다. 에이전트나
 //   길이 없으면 토큰도 묻지 않는다.
@@ -21,6 +23,7 @@ import { phaseOf, waitingApproval } from "../../lib/conversation";
 import type { Embed } from "../../lib/embed";
 import { resolveWidget } from "../../lib/resolve";
 import { useConversation } from "./useConversation";
+import { useChosenMode, useSystemDark } from "./useMode";
 import { WidgetScreen, type Received } from "./WidgetScreen";
 
 /** 값을 받기 전에 입력창이 쓰는 글자 수 상한. 입력이 막혀 있어 화면에 드러나지 않는다. */
@@ -56,7 +59,15 @@ export function ConnectedWidget({
   const { receiving, retry } = useReceiving(embedded?.baseUrl ?? null, embed.site);
   const values = receiving.status === "ready" ? receiving.values : null;
   const settings = receiving.status === "ready" ? receiving.settings : null;
-  const resolved = useMemo(() => resolveWidget(embed, settings), [embed, settings]);
+  // 사람이 고른 밝기는 스위치를 숨기지 않는다고 알았을 때만 읽는다. 숨기는지는 합친 값에서 보므로, 고른 값 없이 한 번
+  // 합쳐 알아낸 뒤 고른 값을 넣어 다시 합친다.
+  const unchosen = useMemo(() => resolveWidget(embed, settings), [embed, settings]);
+  const { chosen, choose } = useChosenMode({ readable: unchosen.modeSwitch === "shown" });
+  const resolved = useMemo(() => resolveWidget(embed, settings, chosen), [embed, settings, chosen]);
+  const systemDark = useSystemDark();
+  const showsSwitch = resolved.modeSwitch === "shown";
+  // 기기의 설정을 따르는 중이면 지금 보이는 밝기(기기의 설정)가 스위치의 처음 상태다.
+  const dark = resolved.mode === null ? systemDark : resolved.mode === "dark";
   // 둘 다 받은 뒤에야 길이 선다. 그 전에는 null 이라 대화가 토큰을 묻지도 저장한 대화를 되돌리지도 않는다. 에이전트가
   // 없거나 잘못된 위젯(설정 오류)도 길을 세우지 않는다. 보낼 요청이 없는 위젯이 사이트에 토큰을 물으면 안 된다. 에이전트는
   // 속성이나 위젯 설정이 준 것이라 합친 값을 본다.
@@ -103,6 +114,17 @@ export function ConnectedWidget({
   return (
     <WidgetScreen
       heading={resolved.heading}
+      modeSwitch={
+        showsSwitch
+          ? {
+              dark,
+              onChange: (on) => {
+                choose(on ? "dark" : "light");
+              },
+            }
+          : null
+      }
+      overlay={null}
       intro={resolved.intro}
       placeholder={resolved.placeholder}
       misconfigured={

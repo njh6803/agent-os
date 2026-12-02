@@ -36,6 +36,11 @@ export interface ComposerProps {
    * 그 교환의 번호로 준다. 같은 값으로 다시 그려도 포커스를 옮기지 않는다.
    */
   readonly focusFor: number | null;
+  /**
+   * 0 이 아닌 값으로 바뀌면 입력창에 포커스를 준다. 덮개가 닫힐 때마다 부르는 쪽이 1 씩 올린다(덮개가 닫히면 포커스는
+   * 입력창으로 간다. widget-login-state 명세 "화면의 뼈대와 덮개"). 처음 그릴 때는 포커스를 옮기지 않는다.
+   */
+  readonly refocus: number;
   /** 상한(429)에 걸려 기다리는 중. 띠가 선다. 보내기를 막는 것은 부르는 쪽(`blocked`)이다. */
   readonly wait: LimitWait | null;
   /** 앞 요청이 422 로 되돌아왔다. */
@@ -104,6 +109,7 @@ export function Composer({
   disabled,
   blocked,
   focusFor,
+  refocus,
   wait,
   invalid,
   awaitingDecision,
@@ -116,6 +122,11 @@ export function Composer({
       box.current?.focus();
     }
   }, [focusFor]);
+  useEffect(() => {
+    if (refocus !== 0) {
+      box.current?.focus();
+    }
+  }, [refocus]);
 
   const note = charNote(value, limit);
   const sendable = !disabled && !blocked && !note.over && value.trim() !== "";

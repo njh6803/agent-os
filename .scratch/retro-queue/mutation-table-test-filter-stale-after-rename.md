@@ -1,6 +1,6 @@
 # mutation-table-test-filter-stale-after-rename: 시험 이름을 바꾸자 끝난 기능의 변이 표 여섯 곳에서 시험을 고르는 조건(pytest `-k`)이 옛 이름을 가리키게 됐는데 `tools/mutate.py --staged`가 "문제 0"으로 지났다
 
-**상태:** 열림
+**상태:** 만료 2026-12-03 (ADR 0036)
 **어디로:** 다섯 번째에 `tools/mutate.py`의 `--check`와 `--staged`: 러너의 사례 거르기 인자(vitest `-t`, pytest `-k`)의 이름 조각이 그 `tests` 파일 원문에 있는지 본다. pytest `-k`는 `or`·`and`·`not`으로 이은 식이라 조각마다 본다(vitest의 `-t`는 `describe`와 사례 이름을 이은 이름에 맞아, 조각이 둘에 걸치면 원문에 글자 그대로 없을 수 있다)
 **승인:** 자체 승인 2026-11-17, 3회차(0491의 3회차. 0491은 2회차로 만료됐다), 일지 2026-11-17-2031-plain-words-in-written-artifacts.md. ADR 불필요
 

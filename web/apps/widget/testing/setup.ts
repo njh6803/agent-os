@@ -1,6 +1,6 @@
 // 위젯 페이지 시험(widget-pages)의 격리. 테스트마다 그린 것을 걷고(페이지가 문서 뿌리에 단 속성도 그때 걷힌다),
 // 엿본 함수와 가짜 시계와 환경 변수를 되돌리고, 핸들러와 사이트의 흉내를 걷고, 주소를 처음으로 돌리고, 위젯이 쓴
-// sessionStorage 를 비운다. 한 테스트 안에서는 저장이 남아, 그린 것을 걷고 다시 그리면 같은 탭의 새로 고침이다.
+// sessionStorage 와 사람이 고른 밝기를 남기는 localStorage 를 비운다. 한 테스트 안에서는 저장이 남아, 그린 것을 걷고 다시 그리면 같은 탭의 새로 고침이다.
 //
 // 열릴 때 받는 값 파일(lib/runtime.ts)은 사례마다 새 보관소에 받은 상태로 미리 둔다(testing/runtime.ts). 그래서 사례는 값을
 // 받는 동안의 화면을 거치지 않고 시작한다. 허용 출처는 사이트의 흉내 하나이고 글자 수 상한은 서버의 기본값 20,000 이다. 값
@@ -39,6 +39,7 @@ afterEach(() => {
   resetSignals();
   window.history.replaceState(null, "", "/");
   sessionStorage.clear();
+  localStorage.clear();
   expect(unhandled.splice(0), "처리하지 않은 요청이 있다").toEqual([]);
 });
 

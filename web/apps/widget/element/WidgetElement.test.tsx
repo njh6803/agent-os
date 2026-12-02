@@ -6,8 +6,10 @@
 
 import { UI_ROOT_ATTRIBUTE } from "@agent-os/ui";
 import { act, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { MODE_STORAGE_KEY } from "../lib/mode";
 import { RUNTIME_PATH } from "../lib/runtime";
 import { gate, network } from "../testing/network";
 import { currentStores, emptyStores, seedValues } from "../testing/runtime";
@@ -381,4 +383,40 @@ test("떼면 그림을 걷고, 다시 붙이면 다시 그린다", () => {
     document.body.append(host);
   });
   expect(within(wrapper(host)).getByRole("textbox", { name: "질문" })).toBeTruthy();
+});
+
+test("설정 메뉴의 스위치로 고른 밝기가 호스트에 달리고 localStorage 에 남으며, 다음에 붙일 때 그 값으로 선다", async () => {
+  const user = userEvent.setup();
+  const host = mount(define(), { agent: "order-helper", mode: "light" });
+  expect(host.dataset["mode"]).toBe("light");
+
+  await user.click(within(wrapper(host)).getByRole("button", { name: "설정" }));
+  await user.click(within(wrapper(host)).getByRole("switch", { name: "다크 모드" }));
+
+  expect(host.dataset["mode"]).toBe("dark");
+  expect(localStorage.getItem(MODE_STORAGE_KEY)).toBe("dark");
+
+  act(() => {
+    document.body.replaceChildren();
+  });
+  const again = mount(define(), { agent: "order-helper", mode: "light" });
+  expect(again.dataset["mode"]).toBe("dark");
+});
+
+test("사이트 페이지의 빈 곳을 누르면 설정 메뉴만 닫히고 포커스가 위젯으로 끌려오지 않는다", async () => {
+  const user = userEvent.setup();
+  const host = mount(define(), { agent: "order-helper" });
+  await user.click(within(wrapper(host)).getByRole("button", { name: "설정" }));
+  expect(within(wrapper(host)).getByRole("group", { name: "설정" })).toBeTruthy();
+
+  await user.click(document.body);
+  // 위젯이 포커스를 되돌린다면 누름의 기본 동작이 끝난 뒤(setTimeout 0)에 한다. 그 뒤까지 기다려 본다.
+  await act(async () => {
+    await new Promise<void>((resolve) => {
+      window.setTimeout(resolve, 0);
+    });
+  });
+
+  expect(within(wrapper(host)).queryByRole("group", { name: "설정" })).toBeNull();
+  expect(host.shadowRoot?.activeElement ?? null).toBeNull();
 });

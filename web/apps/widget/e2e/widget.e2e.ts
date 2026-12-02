@@ -387,6 +387,27 @@ test("site 만 준 iframe 위젯이 위젯 관리 서버의 위젯 설정으로 
   expect(Object.keys(headers ?? {})).not.toContain("cookie");
 });
 
+test("iframe 위젯에서 설정 메뉴의 스위치로 고른 밝기가 새로 고친 뒤에도 남는다", async ({
+  page,
+}) => {
+  await page.goto(`${stack().siteOrigin}/?agent=tools`);
+  const frame = widget(page);
+  const root = frame.locator("html");
+  // 고른 적이 없고 모드를 주지 않았으므로 기기의 설정(브라우저 기본은 밝음)을 따라 속성이 없다.
+  await expect(frame.getByRole("heading", { name: "tools" })).toBeVisible();
+  await expect(root).not.toHaveAttribute("data-mode", /.*/u);
+
+  await frame.getByRole("button", { name: "설정" }).click();
+  await frame.getByRole("switch", { name: "다크 모드" }).click();
+  await expect(root).toHaveAttribute("data-mode", "dark");
+
+  await page.reload();
+
+  await expect(widget(page).locator("html")).toHaveAttribute("data-mode", "dark");
+  await widget(page).getByRole("button", { name: "설정" }).click();
+  await expect(widget(page).getByRole("switch", { name: "다크 모드" })).toBeChecked();
+});
+
 test("등록되지 않은 사이트 이름을 준 iframe 위젯은 위험 알림을 보이고 입력을 막는다", async ({
   page,
 }) => {
