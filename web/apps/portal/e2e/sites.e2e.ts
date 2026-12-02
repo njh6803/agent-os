@@ -525,7 +525,7 @@ test("시스템 설정이 어두운 브라우저에서 모드를 적지 않은 �
   await expect(page.locator("#pp-mode-state")).toHaveText("켜짐");
 });
 
-test("읽는 차례는 셀렉트, 다크 모드 스위치, 위젯 안의 단추, 고지 전문 단추, 보고서 링크다", async ({
+test("읽는 차례는 셀렉트, 다크 모드 스위치, 위젯의 설정과 새 대화, 입력창, 고지 전문 단추, 보고서 링크다", async ({
   page,
 }) => {
   await acknowledge(page, FIRST);
@@ -536,6 +536,9 @@ test("읽는 차례는 셀렉트, 다크 모드 스위치, 위젯 안의 단추,
   await expect(siteSelect(page)).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(darkSwitch(page)).toBeFocused();
+  await page.keyboard.press("Tab");
+  // 위젯의 위쪽 띠에는 설정 단추가 새 대화 앞에 선다(widget-login-state 04). 메뉴가 닫혀 있어 위젯의 스위치는 아직 없다.
+  await expect(page.getByRole("button", { name: "설정" })).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(page.getByRole("button", { name: "새 대화" })).toBeFocused();
   await page.keyboard.press("Tab");

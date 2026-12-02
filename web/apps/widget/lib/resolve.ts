@@ -8,6 +8,10 @@
 //   검사(`AGENT_PATTERN`)를 한다. 없거나 패턴 밖이면 에이전트가 없는 것이라 위젯은 "위젯 설정이 올바르지 않습니다."를 보인다.
 // - 에이전트를 아직 정할 수 없는 때가 있다. `site` 가 있고 에이전트 속성이 없는데 위젯 설정을 받지 못한 때다. 그때는
 //   `agentDecided` 가 거짓이라 화면이 설정이 틀렸다고 말하지 않고 받는 중의 틀을 그린다.
+// - 밝기는 사람이 고른 값, 임베드 속성 `mode`, 위젯 설정의 처음 밝기, 기기의 설정(null) 차례다. 속성 `mode` 는 고정하는 값이
+//   아니라 처음 값이다. 위젯 설정이 스위치를 숨겼으면(`hideModeSwitch`) 사람이 고른 값을 읽지도 쓰지도 않으므로 이 차례에서
+//   빼고 나머지 셋으로 고정한다. 숨기는지는 위젯 설정을 받아야 알 수 있어(`modeSwitch` 가 `pending`), 받는 쪽은 그 전에는 저장된
+//   값을 읽지 않는다. `site` 가 없으면 받을 위젯 설정이 없어 스위치는 늘 보이고 바로 안다.
 
 import { DEFAULT_THEME, type Mode, type ThemeKey } from "@agent-os/ui";
 import { AGENT_PATTERN, type Embed } from "./embed";
@@ -15,6 +19,16 @@ import type { WidgetSettings } from "./widgetSettings";
 
 /** 입력창 안내 문구의 기본값. 임베드 속성도 위젯 설정도 주지 않았을 때다. */
 export const DEFAULT_PLACEHOLDER = "무엇을 도와드릴까요?";
+
+export type ModeSwitchState = "shown" | "hidden" | "pending";
+
+/** 위젯 설정을 받았으면 그것이 정하고, 받지 못했으면 `site` 가 없을 때만 바로 안다(받을 위젯 설정이 없어 늘 보인다). */
+function modeSwitchOf(embed: Embed, settings: WidgetSettings | null): ModeSwitchState {
+  if (settings !== null) {
+    return settings.hideModeSwitch ? "hidden" : "shown";
+  }
+  return embed.site === null ? "shown" : "pending";
+}
 
 export interface Resolved {
   /** null 이면 쓸 수 있는 에이전트가 없다. `agentDecided` 가 거짓이면 아직 정할 수 없는 것이다. */
@@ -26,15 +40,28 @@ export interface Resolved {
   /** 첫 화면의 할 수 있는 일 한 줄. null 이면 그 줄을 그리지 않는다. */
   readonly intro: string | null;
   readonly theme: ThemeKey;
-  /** null 이면 기기의 설정을 따른다. */
+  /** 그릴 밝기. null 이면 기기의 설정을 따른다. */
   readonly mode: Mode | null;
+  /**
+   * 밝기 스위치. `shown` 은 보인다. `hidden` 은 위젯 설정이 숨겼다(설정 단추를 그리지 않고 사람이 고른 값을 읽지도 쓰지도
+   * 않는다). `pending` 은 위젯 설정을 받아야 알 수 있다(정해지기 전에는 저장된 밝기를 읽지 않고 설정 단추도 그리지 않는다).
+   */
+  readonly modeSwitch: ModeSwitchState;
   readonly placeholder: string;
   /** 합치다가 알게 된 문제. 받는 쪽이 console.error 로 남긴다. */
   readonly problems: readonly string[];
 }
 
-export function resolveWidget(embed: Embed, settings: WidgetSettings | null): Resolved {
+/**
+ * `chosen` 는 사람이 고른 밝기다(lib/mode.ts). 읽을 수 없는 때(스위치를 숨겼거나 아직 숨기는지 모른다)나 고르지 않았으면 null 이다.
+ */
+export function resolveWidget(
+  embed: Embed,
+  settings: WidgetSettings | null,
+  chosen: Mode | null = null,
+): Resolved {
   const problems: string[] = [];
+  const modeSwitch = modeSwitchOf(embed, settings);
   let agent: string | null = null;
   if (embed.agentGiven) {
     agent = embed.agent;
@@ -58,7 +85,8 @@ export function resolveWidget(embed: Embed, settings: WidgetSettings | null): Re
     heading: embed.heading ?? settings?.heading ?? agent ?? "",
     intro: embed.intro ?? settings?.intro ?? null,
     theme: embed.theme ?? settings?.theme ?? DEFAULT_THEME,
-    mode: embed.mode ?? settings?.mode ?? null,
+    mode: (modeSwitch === "hidden" ? null : chosen) ?? embed.mode ?? settings?.mode ?? null,
+    modeSwitch,
     placeholder: settings?.placeholder ?? DEFAULT_PLACEHOLDER,
     problems,
   };

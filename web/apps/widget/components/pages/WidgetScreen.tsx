@@ -18,9 +18,12 @@
 // - 숨긴 role="status" 영역 하나가 새 도구 줄, 승인 묻기, 끝난 출력을 생긴 차례로 한 번씩 읽는다. 글마다 문단 하나를 덧붙여,
 //   화면 읽기 프로그램은 더해진 문단만 읽는다. 영역은 처음부터 서 있어야 더해진 것을 읽으므로 늘 그린다. 끝난 출력만
 //   `MarkdownText` 로 기호를 뗀 글을 문단 안에 낸다(제목, 표, 링크 요소가 없어 화면의 것과 두 벌로 잡히지 않는다. ADR 0053).
-// - 포커스 차례는 문서의 차례 그대로다. 위쪽 띠의 "새 대화" → 대화 영역 → 대화 안의 버튼 → 입력창 → 보내기.
-//   대화 영역이 포커스를 받는 까닭은 organisms/Conversation 의 머리 주석이다.
+// - 포커스 차례는 문서의 차례 그대로다. 위쪽 띠의 "설정" → "새 대화" → 대화 영역 → 대화 안의 버튼 → 입력창 → 보내기.
+//   대화 영역이 포커스를 받는 까닭은 organisms/Conversation 의 머리 주석이다. 스위치를 숨긴 위젯에는 "설정"이 없다.
+// - 위쪽 띠의 설정 단추(`modeSwitch`)는 다크 모드 스위치가 든 메뉴를 연다. 덮개(`overlay`)는 대화 자리와 입력 자리를 덮는
+//   대화상자다. 덮개가 서 있는 동안 덮인 자리는 포커스를 받지 못하고, 닫히면 포커스가 입력창으로 간다.
 import { Alert, Button, MarkdownText, Progress } from "@agent-os/ui";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Announcement, Exchange, Decision } from "../../lib/conversation";
 import type { LimitWait } from "../../lib/limit";
 import type { Reconnect } from "../../lib/reconnect";
@@ -28,6 +31,8 @@ import { Welcome } from "../molecules/Welcome";
 import { Composer } from "../organisms/Composer";
 import { Conversation } from "../organisms/Conversation";
 import { FailureAlert } from "../organisms/FailureAlert";
+import { Overlay } from "../organisms/Overlay";
+import type { ModeSwitch } from "../organisms/SettingsMenu";
 import { TopBar } from "../organisms/TopBar";
 import { WidgetFrame } from "../templates/WidgetFrame";
 import type { Restore } from "./useConversation";
@@ -35,8 +40,18 @@ import type { Restore } from "./useConversation";
 /** 열릴 때 받는 것(값 파일, 위젯 설정)의 자리. 받는 중, 다 받음, 다시 받으면 풀릴 수 있는 실패. */
 export type Received = "receiving" | "ready" | "failed";
 
+/** 대화 자리와 입력 자리를 덮는 덮개. 이름은 반드시 준다(organisms/Overlay). */
+export interface Overlaid {
+  readonly name: string;
+  readonly body: ReactNode;
+}
+
 export interface WidgetScreenProps {
   readonly heading: string;
+  /** 위쪽 띠의 설정 메뉴에 드는 다크 모드 스위치. null 이면(스위치를 숨겼거나 아직 모른다) 설정 단추를 그리지 않는다. */
+  readonly modeSwitch: ModeSwitch | null;
+  /** 서 있는 덮개. null 이면 덮지 않는다. 한 번에 하나다. */
+  readonly overlay: Overlaid | null;
   readonly intro: string | null;
   /** 비어 있는 입력창에 보이는 안내 문구. */
   readonly placeholder: string;
@@ -86,6 +101,8 @@ function focusFor(exchanges: readonly Exchange[]): number | null {
 
 export function WidgetScreen({
   heading,
+  modeSwitch,
+  overlay,
   intro,
   placeholder,
   misconfigured,
@@ -109,6 +126,17 @@ export function WidgetScreen({
   restore,
   reconnect,
 }: WidgetScreenProps) {
+  // 덮개가 닫힌 횟수. 덮개가 닫히면 포커스는 입력창으로 간다(Composer 의 `refocus`).
+  const covered = overlay !== null;
+  const wasCovered = useRef(false);
+  const [closedCount, setClosedCount] = useState(0);
+  useEffect(() => {
+    if (wasCovered.current && !covered) {
+      setClosedCount((count) => count + 1);
+    }
+    wasCovered.current = covered;
+  }, [covered]);
+
   let conversation;
   if (misconfigured) {
     conversation = (
@@ -177,6 +205,7 @@ export function WidgetScreen({
       topBar={
         <TopBar
           heading={heading}
+          modeSwitch={modeSwitch}
           onNewConversation={onNewConversation}
           newConversationDisabled={newConversationDisabled}
         />
@@ -203,12 +232,14 @@ export function WidgetScreen({
           placeholder={placeholder}
           blocked={sendBlocked}
           focusFor={focusFor(exchanges)}
+          refocus={closedCount}
           wait={wait}
           invalid={invalid}
           awaitingDecision={paused}
           reconnect={reconnect}
         />
       }
+      overlay={overlay === null ? null : <Overlay name={overlay.name}>{overlay.body}</Overlay>}
     />
   );
 }

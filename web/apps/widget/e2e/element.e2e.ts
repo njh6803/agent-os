@@ -489,6 +489,25 @@ test("site 만 준 요소가 번들 출처의 위젯 설정으로 서고, 호스
   expect(errors.filter((error) => error.includes("위젯"))).toEqual([]);
 });
 
+test("페이지 안 방식 위젯에서 설정 메뉴의 스위치로 고른 밝기가 새로 고친 뒤에도 남는다", async ({
+  page,
+}) => {
+  await page.goto(`${stack().siteOrigin}/element?agent=echo`);
+  await settled(page, "echo");
+  const host = page.locator("agent-os-widget");
+  // 고른 적이 없고 모드를 주지 않았으므로 기기의 설정을 따라 속성이 없다.
+  await expect(host).not.toHaveAttribute("data-mode", /.*/u);
+
+  await host.getByRole("button", { name: "설정" }).click();
+  await host.getByRole("switch", { name: "다크 모드" }).click();
+  await expect(host).toHaveAttribute("data-mode", "dark");
+
+  await page.reload();
+  await settled(page, "echo");
+
+  await expect(page.locator("agent-os-widget")).toHaveAttribute("data-mode", "dark");
+});
+
 test("CSP 가 connect-src 에 위젯 출처만 연 사이트 페이지에서도 site 를 적은 위젯이 위젯 설정을 받아 와 선다", async ({
   page,
 }) => {

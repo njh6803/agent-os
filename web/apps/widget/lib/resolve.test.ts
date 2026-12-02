@@ -1,6 +1,6 @@
 // 임베드 속성과 위젯 설정과 기본값의 앞서는 차례(lib/resolve.ts).
 
-import { expect, test } from "vitest";
+import { describe, expect, test } from "vitest";
 import type { Embed } from "./embed.ts";
 import { DEFAULT_PLACEHOLDER, resolveWidget } from "./resolve.ts";
 import { readWidgetSettings, type WidgetSettings } from "./widgetSettings.ts";
@@ -33,6 +33,7 @@ test("위젯 설정도 속성도 없으면 기본값이다", () => {
     intro: null,
     theme: "nokcheong",
     mode: null,
+    modeSwitch: "shown",
     placeholder: DEFAULT_PLACEHOLDER,
     problems: [],
   });
@@ -57,6 +58,7 @@ test("속성이 없으면 위젯 설정의 값으로 뜬다", () => {
     intro: "주문을 물어보세요",
     theme: "jacho",
     mode: "dark",
+    modeSwitch: "shown",
     placeholder: "질문을 적어 주세요",
     problems: [],
   });
@@ -146,4 +148,40 @@ test("위젯 설정을 받기 전에도 속성으로 준 값은 쓴다", () => {
   const resolved = resolveWidget({ ...WITH_SITE, heading: "속성의 이름", theme: "jacho" }, null);
   expect(resolved.heading).toBe("속성의 이름");
   expect(resolved.theme).toBe("jacho");
+});
+
+describe("밝기의 차례", () => {
+  test("사람이 고른 값이 속성과 위젯 설정의 처음 밝기보다 앞선다", () => {
+    const embed: Embed = { ...WITH_SITE, mode: "light" };
+    const settings = settingsOf({ mode: "light" });
+
+    expect(resolveWidget(embed, settings, "dark").mode).toBe("dark");
+  });
+
+  test("고른 값이 없으면 속성, 위젯 설정의 처음 밝기, 기기의 설정(null) 차례로 쓴다", () => {
+    const settings = settingsOf({ mode: "dark" });
+
+    expect(resolveWidget({ ...WITH_SITE, mode: "light" }, settings, null).mode).toBe("light");
+    expect(resolveWidget(WITH_SITE, settings, null).mode).toBe("dark");
+    expect(resolveWidget(WITH_SITE, settingsOf({}), null).mode).toBeNull();
+    expect(resolveWidget(NO_EMBED, null, null).mode).toBeNull();
+  });
+
+  test("스위치를 숨긴 위젯은 고른 값을 무시하고 속성, 위젯 설정의 처음 밝기, 기기의 설정 차례로 고정한다", () => {
+    const hidden = (fields: Record<string, unknown> = {}) =>
+      settingsOf({ hide_mode_switch: true, ...fields });
+
+    expect(resolveWidget(WITH_SITE, hidden({ mode: "light" }), "dark").mode).toBe("light");
+    expect(
+      resolveWidget({ ...WITH_SITE, mode: "dark" }, hidden({ mode: "light" }), "light").mode,
+    ).toBe("dark");
+    expect(resolveWidget(WITH_SITE, hidden(), "dark").mode).toBeNull();
+    expect(resolveWidget(WITH_SITE, hidden(), "dark").modeSwitch).toBe("hidden");
+  });
+
+  test("스위치를 숨기는지는 위젯 설정을 받아야 알고, site 가 없으면 받을 것이 없어 바로 안다", () => {
+    expect(resolveWidget(WITH_SITE, null).modeSwitch).toBe("pending");
+    expect(resolveWidget(WITH_SITE, settingsOf({})).modeSwitch).toBe("shown");
+    expect(resolveWidget(NO_EMBED, null).modeSwitch).toBe("shown");
+  });
 });

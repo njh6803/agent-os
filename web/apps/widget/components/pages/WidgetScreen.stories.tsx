@@ -1,9 +1,10 @@
 // 위젯의 첫 화면을 iframe 의 크기로 그린다. 폭은 지원하는 가장 좁은 320px 과 기준 폭(360px)을 넘는 400px 이고, 높이는
 // 화면 디자인의 예시 560px 이다(web-widget 명세 "임베드"의 크기). 미리보기의 afterEach 가 클래스를, addon-a11y 가
 // 접근성을, 사진 비교(visual/)가 그림을 판정한다.
+import { Button } from "@agent-os/ui";
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import type { ReactNode } from "react";
-import { expect, fn, within } from "storybook/test";
+import { useState, type ComponentProps, type ReactNode } from "react";
+import { expect, fn, waitFor, within } from "storybook/test";
 import type { Exchange } from "../../lib/conversation";
 import { WidgetScreen } from "./WidgetScreen";
 
@@ -18,6 +19,8 @@ const meta = {
   component: WidgetScreen,
   args: {
     heading: "주문 도우미",
+    modeSwitch: { dark: false, onChange: fn() },
+    overlay: null,
     intro: "주문, 배송, 환불을 물어볼 수 있습니다.",
     placeholder: "무엇을 도와드릴까요?",
     misconfigured: false,
@@ -63,7 +66,7 @@ export const Narrow: Story = {
     const heading = canvas.getByRole("heading", { name: "주문 도우미" });
     await expect(getComputedStyle(heading).textOverflow).toBe("ellipsis");
     // 창이 자리를 채운다.
-    const frame = canvas.getByRole("main").parentElement;
+    const frame = canvas.getByRole("main").parentElement?.parentElement?.parentElement;
     await expect(frame?.getBoundingClientRect().width).toBe(320);
     await expect(frame?.getBoundingClientRect().height).toBe(HEIGHT);
   },
@@ -455,5 +458,151 @@ export const OverLimit: Story = {
     const canvas = within(canvasElement);
     await expect(canvas.getByText("20자를 넘었습니다")).toBeVisible();
     await expect(canvas.getByRole("button", { name: "보내기" })).toBeDisabled();
+  },
+};
+
+/**
+ * 설정 메뉴를 연 화면(화면 디자인 mk-12 의 첫째). 톱니 단추 아래에 이름이 "설정"인 묶음이 서고 그 안에 "다크 모드" 스위치가
+ * 있다. 단추는 열렸다고 알리고(`aria-expanded`), 메뉴는 그림자 `shadow-float` 를 쓴다. 단추의 `click()` 은 맥락의
+ * `userEvent` 가 아니라 정적 빌드에서도 돌아, 사진에 열린 메뉴가 든다. Esc 는 `userEvent` 라 스토리 테스트에서만 돈다.
+ * 닫으면 포커스가 단추로 돌아온다.
+ */
+export const SettingsMenuOpen: Story = {
+  parameters: { width: 400 },
+  play: async ({ canvasElement, userEvent }) => {
+    const canvas = within(canvasElement);
+    const button = canvas.getByRole("button", { name: "설정" });
+    await expect(button).toHaveAttribute("aria-expanded", "false");
+    button.click();
+    await waitFor(async () => {
+      await expect(button).toHaveAttribute("aria-expanded", "true");
+    });
+    const menu = canvas.getByRole("group", { name: "설정" });
+    await expect(within(menu).getByRole("switch", { name: "다크 모드" })).not.toBeChecked();
+    await expect(getComputedStyle(menu).boxShadow).not.toBe("none");
+    // 네이티브 click() 은 포커스를 옮기지 않아 키 입력이 메뉴에 닿도록 단추에 포커스를 둔다.
+    button.focus();
+    await userEvent.keyboard("{Escape}");
+    await expect(canvas.queryByRole("group", { name: "설정" })).toBeNull();
+    await expect(button).toHaveFocus();
+  },
+};
+
+/** 다크 모드에서 연 설정 메뉴. 켜진 스위치와 어두운 바탕의 메뉴 테두리를 본다. */
+export const SettingsMenuOpenDark: Story = {
+  parameters: { width: 400 },
+  globals: { mode: "dark" },
+  args: { modeSwitch: { dark: true, onChange: fn() } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    canvas.getByRole("button", { name: "설정" }).click();
+    await waitFor(async () => {
+      await expect(canvas.getByRole("switch", { name: "다크 모드" })).toBeChecked();
+    });
+  },
+};
+
+/**
+ * 밝기 스위치를 숨긴 위젯(화면 디자인 sa-06). 메뉴에 들 것이 없어 설정 단추를 그리지 않고 위쪽 띠에는 이름과 "새 대화"만
+ * 남는다.
+ */
+export const ModeSwitchHidden: Story = {
+  args: { modeSwitch: null },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.queryByRole("button", { name: "설정" })).toBeNull();
+    await expect(canvas.getByRole("button", { name: "새 대화" })).toBeVisible();
+  },
+};
+
+const COVER_NAME = "질문하기 전에 읽어 주세요";
+
+/** 덮개 안쪽의 내용. 덮개가 안쪽 차림을 정하지 않아 이 스토리가 제목과 확인 단추를 그린다. */
+function CoverBody({ onClose }: { readonly onClose?: () => void }) {
+  return (
+    <div className="flex min-h-0 flex-1 flex-col gap-4 p-4">
+      <h2 className="text-title font-semibold">{COVER_NAME}</h2>
+      <p className="min-h-0 flex-1 overflow-y-auto text-body">
+        이 위젯에서 보낸 질문과 받은 출력은 기록됩니다.
+      </p>
+      <Button variant="primary" onClick={onClose}>
+        확인하고 질문하기
+      </Button>
+    </div>
+  );
+}
+
+/**
+ * 덮개가 선 화면(화면 디자인 mk-02). 대화 자리와 입력 자리를 불투명한 면이 덮고 위쪽 띠는 남는다. 덮개는 이름이 붙은
+ * 대화상자로 찾아지고 열리면 포커스가 그 안으로 들어가며, 덮인 입력창은 포커스를 받지 못한다(실제 브라우저의 `inert`).
+ */
+export const Covered: Story = {
+  args: {
+    overlay: { name: COVER_NAME, body: <CoverBody /> },
+    newConversationDisabled: true,
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const dialog = canvas.getByRole("dialog", { name: COVER_NAME });
+    await expect(dialog).toHaveAttribute("aria-modal", "true");
+    await expect(dialog.contains(canvasElement.ownerDocument.activeElement)).toBe(true);
+    const box = canvas.getByRole("textbox", { name: "질문", hidden: true });
+    box.focus();
+    await expect(box).not.toHaveFocus();
+    await expect(box.closest("[inert]")).not.toBeNull();
+  },
+};
+
+/** 기준 폭을 넘는 폭에서 다크 모드로 선 덮개. */
+export const CoveredWideDark: Story = {
+  parameters: { width: 400 },
+  globals: { mode: "dark" },
+  args: {
+    overlay: { name: COVER_NAME, body: <CoverBody /> },
+    newConversationDisabled: true,
+  },
+};
+
+/** 덮개를 열어 두었다가 확인 단추로 닫는 화면. 닫으면 덮개를 걷고 포커스를 입력창으로 보내는 것까지 본다. */
+function Cycle(args: ComponentProps<typeof WidgetScreen>) {
+  const [open, setOpen] = useState(true);
+  return (
+    <WidgetScreen
+      {...args}
+      overlay={
+        open
+          ? {
+              name: COVER_NAME,
+              body: (
+                <CoverBody
+                  onClose={() => {
+                    setOpen(false);
+                  }}
+                />
+              ),
+            }
+          : null
+      }
+    />
+  );
+}
+
+/** 덮개 안에서 Tab 이 돌고, 닫으면 포커스가 입력창으로 간다. */
+export const CoverCycleAndClose: Story = {
+  render: (args) => <Cycle {...args} />,
+  play: async ({ canvasElement, userEvent }) => {
+    const canvas = within(canvasElement);
+    const confirm = canvas.getByRole("button", { name: "확인하고 질문하기" });
+    // 안쪽에서 포커스를 받는 것은 확인 단추 하나라 Tab 과 Shift+Tab 이 모두 그 자리로 돌아온다.
+    await expect(confirm).toHaveFocus();
+    await userEvent.tab();
+    await expect(confirm).toHaveFocus();
+    await userEvent.tab({ shift: true });
+    await expect(confirm).toHaveFocus();
+    await userEvent.click(confirm);
+    await expect(canvas.queryByRole("dialog")).toBeNull();
+    await waitFor(async () => {
+      await expect(canvas.getByRole("textbox", { name: "질문" })).toHaveFocus();
+    });
   },
 };
