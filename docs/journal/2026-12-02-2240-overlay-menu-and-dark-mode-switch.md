@@ -143,6 +143,7 @@ open-session을 부른다 2026-12-02T14:58:18Z
 
 - **기각: 주석만 고친 편집에도 웹 편집 확인이 돈다.** 화면 코드를 처음 고친 편집(`Overlay.tsx`·`SettingsMenu.tsx`의 머리 주석)에 계기 훅이 `sync-design-system` `확인`을 권했고, 아티팩트의 파일 열여섯을 읽는 데 결과 글 약 3만 자가 컨텍스트에 실렸다(이 세션이 Artifact `read` 출력에서 본 것). 훅은 화면 코드 편집이면 알리도록 설계된 대로 알렸고, 주석만 가르는 것은 훅의 범위를 좁히는 것이라 넘김의 "가드레일을 느슨하게 하는 것"에 든다. 사건이 이 세션 한 번이고 손상이 없어 승인 조건(되돌림은 되지만 더하는 것은 다섯 번째나 손상 한 번)을 채우지 못한다. 서버 코드에서 같은 훅이 울리는 `web-edit-hook-skips-server-code`(열림, 2회차)는 원인이 달라 잇지 않았다.
 - **기각: 인계 지시문이 PR을 "이 세션에 이미 묶여 있다"고 적었는데 새 세션은 묶이지 않았다.** `get_status`가 `bound: false`를 냈고 `bind_pr` 한 번으로 풀렸다(이 세션이 출력에서 읽었다). 비용이 도구 호출 하나라 손상이 아니고 같은 일을 다룬 열린 항목이 없다. 사건 하나라 더하는 조건에 닿지 않는다.
+- **회차 추가: `handoff-trigger-before-background-commit-ends` 25회차.** 일지·회고·대기열을 실은 커밋을 백그라운드로 띄운 직후 258,876 토큰에서 인계 계기가 왔다(이 세션이 훅 알림에서 읽었다). 끝 알림을 기다려 커밋 성공(`git log`가 `393a28887`을 보였다)을 본 뒤 판정했다. 승인 줄에만 회차를 더했다.
 - **만료.** `queue_open_rows.py`(로컬과 `origin/dev` 기준)가 모두 같은 열일곱을 냈고(0528, `code-names-follow-runtime-and-widget-test-page`, `e2e-stack-interpreter-timeout`, `mutation-table-test-filter-stale-after-rename`, `widget-test-page-term-leftovers`, `bot-fix-misses-same-kind-path`, `canary-question-quote-left-source`, `choice-count-differs-from-applied-rule`, `e2e-serve-cwd-is-system-temp-dir`, `glossary-plain-names-left`, `new-glossary-name-clash-found-after-approval`, `rag-engine-port-by-hand`, `rename-chore-edits-record-lines`, `rename-residual-grep-misses-split-and-underscore-forms`, `report-mixes-approved-work-with-unpicked-candidates`, `request-scope-read-from-its-example`, `review-bot-bang-grep-two-lines`), 상태 줄을 `만료 2026-12-03 (ADR 0036)`로 고쳤다. 고친 뒤 같은 도구가 열린 항목 73개, 만료할 항목 없음을 냈다(이 세션이 출력에서 읽었다). 만료는 고쳐졌다는 판정이 아니다.
 
 ## 다음
@@ -150,3 +151,9 @@ open-session을 부른다 2026-12-02T14:58:18Z
 - 티켓 06·07·09가 이 PR의 덮개(`Overlay`)와 설정 메뉴를 쓴다. 06은 위쪽 띠를 덮을지 정한다(덮지 않으면 `aria-modal`을 빼거나 비모달 포커스로 바꾼다. CodeRabbit 지적), 안쪽 차림이 정해지면 `Overlay.tsx`의 `TABBABLE` 선택자(숨은 요소·`contenteditable`·`summary`)도 그 자리에서 맞춘다.
 - 정리 후보(Minor): `ConnectedWidget.tsx`의 `resolveWidget` 두 번 호출을 `modeSwitchOf(embed, settings)` 하나로 줄인다(`resolve.ts`에서 내보낸다, claude-review). `ConnectedWidget.tsx`를 만지는 다음 티켓이 같이 하면 된다.
 - 열린 문제: iframe 방식에서 부모 페이지를 눌러도 메뉴가 안 닫힌다(`relatedTarget`이 null일 때 닫지 않는 `onBlur` 조건). 가르려면 브라우저에서 재 봐야 한다.
+
+## 인계 (커밋 뒤, 봇 첫 회차 반영)
+
+컨텍스트가 인계 문턱을 넘은 채 `커밋 뒤` 경계에 와서 `handoff.md`대로 넘긴다. 커밋 `393a28887`(봇 첫 회차의 주석 반영, 일지의 봇 회차·회고·다음, 만료 열일곱)은 성공했고 아직 푸시하지 않았다. 이 세션의 제목은 `feature/04-overlay-menu-and-dark-mode-switch`였고, 넘긴 뒤 `feature/04-overlay-menu-and-dark-mode-switch (인계함)`이 된다. 커밋하지 않은 변경이 셋 남았다(일지의 회고 절의 25회차 줄과 이 인계 절, `handoff-trigger-before-background-commit-ends` 항목의 25회차). 새 세션이 다음 푸시와 같은 커밋에 싣는다.
+
+open-session을 부른다 2026-12-02T15:36:00Z
