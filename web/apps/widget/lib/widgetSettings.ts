@@ -12,7 +12,8 @@
 // - `null`, 빈 목록 `[]`, 밝기 스위치 숨기기의 `false` 와 빈 글은 그 항목이 없는 것으로 담는다. 위젯 설정의 에이전트는
 //   여기서 꼴을 보지 않는다. 임베드 속성 `agent` 가 있으면 위젯 설정의 에이전트를 쓰지 않으므로, 꼴 검사는 임베드 속성과
 //   합친 뒤 고르는 자리가 한다(lib/resolve.ts).
-// - 문제는 받은 값을 JSON 글자로 싣는다. 읽지 못한 답의 까닭은 칸의 이름만 들고 값은 싣지 않는다.
+// - 문제는 받은 값을 JSON 글자로 싣는다. 다만 주소는 `//사용자:암호@` 자리를 지우고 싣는다. 읽지 못한 답의 까닭은 칸의 이름만 들고
+//   값은 싣지 않는다.
 
 import { MODES, THEMES, type Mode, type ThemeKey } from "@agent-os/ui";
 import { isAcceptedAddress } from "./address";
@@ -110,8 +111,10 @@ export function readWidgetSettings(body: unknown): WidgetSettingsReading {
     if (value === null || isAcceptedAddress(value)) {
       return value;
     }
+    // 주소에는 `사용자:암호@` 자리가 들 수 있어 그 자리를 지우고 싣는다. 암호가 console.error 에 남지 않게 한다.
+    const shown = value.replace(/\/\/[^/?#]*@/, "//");
     problems.push(
-      `위젯 설정 ${key}: https:// 로 시작하거나 localhost 의 http:// 인 주소여야 한다. 받은 값: ${JSON.stringify(value)}. 없는 것으로 다룬다`,
+      `위젯 설정 ${key}: https:// 로 시작하거나 localhost 의 http:// 인 주소여야 한다. 받은 값: ${JSON.stringify(shown)}. 없는 것으로 다룬다`,
     );
     return null;
   };

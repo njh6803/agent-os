@@ -228,6 +228,23 @@ test("주소 셋은 형식을 지나지 못하면 없는 것으로 담고 칸의
   expect(reading.problems[2]).toContain("contact_url");
 });
 
+test("받지 못한 주소의 문제는 사용자 이름과 암호 자리를 지우고 싣는다", () => {
+  const reading = readWidgetSettings({
+    ...FULL,
+    login_url: "http://alice:secret-pw@shop.example/login",
+  });
+  expect(reading.kind).toBe("ok");
+  if (reading.kind !== "ok") {
+    return;
+  }
+  expect(reading.problems).toHaveLength(1);
+  const [problem] = reading.problems;
+  expect(problem).toContain("login_url");
+  expect(problem).toContain("http://shop.example/login");
+  expect(problem).not.toContain("secret-pw");
+  expect(problem).not.toContain("alice");
+});
+
 test("자기 PC 시험용 http 주소는 받는다", () => {
   const reading = readWidgetSettings({
     ...FULL,

@@ -79,7 +79,7 @@
 아래는 이 세션이 그 명령을 돌려 출력에서 읽은 것이다.
 
 - `pnpm -C web/apps/widget exec tsc --noEmit`: 출력 없이 끝났다.
-- `pnpm -C web exec vitest run --project widget --project widget-pages`: 13개 파일, 305개 시험 통과(종료 코드 0).
+- `pnpm -C web exec vitest run --project widget --project widget-pages`: 13개 파일, 305개 시험 통과(종료 코드 0). 정정: `widget`이라는 프로젝트는 없다(2026-12-02에 `--project widget`만 주었을 때 `The filter matched no projects: widget`으로 멈췄다). 위 실행은 그 이름을 무시하고 `widget-pages`만 돌았다고 보는 것이 맞다. 위젯 화면·요소 시험은 `widget-pages`, `lib/*.test.ts`는 `node` 프로젝트다. 같은 날 `pnpm -C web exec vitest run --project node apps/widget`을 쳐 17개 파일, 387개 시험 통과를 봤다(CodeRabbit 반영 뒤). 전체는 커밋의 pre-commit `web-verify`가 돌린다.
 - `tools/mutate.py --check`: `widget_app_mutations.toml` 34개, `conversation_mutations.toml` 25개, `token_reuse_mutations.toml` 23개 모두 원문이 한 번씩 있다.
 - 나머지(`pytest`, `pyright`, `lint-imports`, `web verify`, `ruff`)는 커밋(`c69f777c1`)의 pre-commit 결과로 갈음한다. 첫 시도는 `web-verify`의 Prettier 서식 검사가 `WidgetSiteSettings.test.tsx`에서 막았고(출력의 `Code style issues found`), `prettier --write`로 고쳐 다시 커밋하니 통과했다. pre-commit이 건너뛴 것은 `ruff` 둘(`.py` 없음), 카나리아 명세, 헌법 판 검사(해당 파일 없음)뿐이다.
 - `pnpm -C web visual:widget`: 46개 통과(1.5분). 앞 세션이 만든 새 이름의 정답 사진 둘(`pages-widgetscreen--receiving`, `--receive-failed`의 라이트·다크)이 정답과 같다고 나왔다.
@@ -95,6 +95,14 @@ CodeRabbit CLI 0.7.5가 끝까지 돌았다(`review_completed`, 지적 7건, 기
 - **오탐(서브에이전트가 코드로 확인한 것).** (1) `site`가 a에서 b로 바뀔 때 a의 받은 것이 새는 문제: 열쇠가 `[base, site]`라 b는 시작 전에 받는 중이고 `connection`이 null이다. (2) 재연결 때 이전 설정이 보인다: 문서에 한 번만 받는 것이 명세이고 `lib/received.ts` 머리와 `EMBED.md`가 그렇게 적는다. (3) 제한 시간과 `AbortSignal` 지적: `#run`의 10초 타이머가 취소하고 두 받기 함수가 `try/catch`로 `UNAVAILABLE`을 돌려주며 `retry`는 `unavailable`일 때만 다시 받는다. (4) 자격 증명과 머리 지적: `createPublicClient`가 `credentials: "omit"`을 쓰고 머리를 더하지 않는다. (5) 거부한 주소 원문을 `console.error`에 싣는다는 Critical 지적은 응답이 토큰 없이 읽히는 공개 설정이고 원문을 싣는 것이 파일 머리가 적은 설계라 Nit으로 보았다.
 - **남긴 것.** 사용자 정보 자리(`https://user:pw@host`)를 `address.ts`가 받는다. 티켓 03의 수용 기준과 `address.ts` 머리가 그 규칙과 2,000자 상한을 portal-admin이 같은 함수에 더한다고 적어(`.scratch/widget-login-state/issues/03-widget-reads-site-settings.md`, `web/apps/widget/lib/address.ts`) 받는 쪽에 이미 있다. Nit 둘: `.`·`..` 검사가 `hooks/queries/receiving` 한 곳에만 있어 `readSiteSettings`에도 두면 더 안전하다. `#run`의 `.then`에 `.catch`를 두면 방어가 된다(지금은 두 `Receive` 구현이 던지지 않아 닿지 않는다). 둘 다 이 PR이 고치지 않았다.
 - **직접 겨눈 5곳**(서브에이전트가 코드를 읽어 확인했다): 경로 탈출은 생성 클라이언트가 `encodeURIComponent`를 써서 막혀 있고 `.`·`..`만 요청 없이 막는다. 위젯 설정의 값은 이 PR에서 화면에 쓰이지 않는다. 경쟁은 재시도가 `LOADING`으로 바꿔 한 번만 받는다. 받기 전이나 실패 때 토큰을 묻는 길은 닫혀 있다. `widget-admin.ts`는 값이 stdin의 JSON을 거쳐 바인드 파라미터로 간다.
+
+## PR 봇 첫 회차(2026-12-02, PR 678)
+
+`wait_ci`가 낸 결과는 모든 점검 통과였다(`CodeRabbit`, `claude-review`, `e2e`, `e2e-portal`, `e2e-standalone`, `e2e-widget`, `python`, `ticket`, `title`, `verify`, `visual`, `web` 성공, `llm` 건너뜀). 점검이 초록이어도 코멘트를 따로 읽었다.
+
+- `claude-review`: 지적 없음. 참고로 `ReceiveStore.#run`의 `.then`에 `.catch`가 없는 것을 적었고 요구하지 않았다.
+- CodeRabbit 인라인 코멘트 하나(Critical, `web/apps/widget/lib/widgetSettings.ts:114`): 거부한 주소의 원문을 `console.error`에 싣는데, `http://alice:비밀번호@shop.example/login` 같은 주소는 비밀번호까지 실린다는 지적. 앞의 PR 직전 리뷰에서는 Nit으로 보았다(응답이 토큰 없이 읽히는 공개 설정이라서). 다시 보니 로그에 비밀번호를 싣지 않는다는 헌법 원칙 V가 있고, 고치는 값이 싸서(주소 문제에서 `//사용자:암호@` 자리만 지운다) 고쳤다. 새 시험 "받지 못한 주소의 문제는 사용자 이름과 암호 자리를 지우고 싣는다"를 더했고, 고친 줄을 되돌려 그 시험이 빨개지는 것을 손으로 봤다(실패 출력의 `Received` 줄에 `alice:secret-pw@`가 있었다. 다시 고쳐 통과). 파일 머리 주석도 고쳤다.
+- 정규식 `/\/\/[^/?#]*@/`는 첫 `//`와 그 뒤 첫 `/`·`?`·`#` 앞의 `@`까지를 지운다. `mailto:` 같은 `//`가 없는 주소는 그대로 싣는다(사용자 정보 자리가 없다). `address.ts`가 받아 주는 `https://user:pw@host`는 거부 대상이 아니라 이 문제로 나오지 않고, 그 규칙은 portal-admin이 더한다.
 
 ## PR 직전 리뷰에 밀 주장
 
