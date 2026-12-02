@@ -402,3 +402,21 @@ test("설정 메뉴의 스위치로 고른 밝기가 호스트에 달리고 loca
   const again = mount(define(), { agent: "order-helper", mode: "light" });
   expect(again.dataset["mode"]).toBe("dark");
 });
+
+test("사이트 페이지의 빈 곳을 누르면 설정 메뉴만 닫히고 포커스가 위젯으로 끌려오지 않는다", async () => {
+  const user = userEvent.setup();
+  const host = mount(define(), { agent: "order-helper" });
+  await user.click(within(wrapper(host)).getByRole("button", { name: "설정" }));
+  expect(within(wrapper(host)).getByRole("group", { name: "설정" })).toBeTruthy();
+
+  await user.click(document.body);
+  // 위젯이 포커스를 되돌린다면 누름의 기본 동작이 끝난 뒤(setTimeout 0)에 한다. 그 뒤까지 기다려 본다.
+  await act(async () => {
+    await new Promise<void>((resolve) => {
+      window.setTimeout(resolve, 0);
+    });
+  });
+
+  expect(within(wrapper(host)).queryByRole("group", { name: "설정" })).toBeNull();
+  expect(host.shadowRoot?.activeElement ?? null).toBeNull();
+});

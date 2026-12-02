@@ -5,7 +5,7 @@
 // - 모달 대화상자다. 역할과 속성은 WAI-ARIA Authoring Practices 의 모달 대화상자 패턴(Dialog (Modal) Pattern,
 //   https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/)의 "Keyboard Interaction" 절과 "WAI-ARIA Roles, States, and
 //   Properties" 절에 맞췄다: `role="dialog"`, `aria-modal="true"`, 이름(`aria-label`), 열리면 포커스가 안으로 들어가고
-//   Tab·Shift+Tab 이 안에서만 돈다. 이름은 반드시 받는다(`name` 이 필수라 빠뜨리면 타입 검사가 거절한다). 그 패턴은 이름을
+//   덮개 안에서 누른 Tab·Shift+Tab 은 안에서만 돈다. 위쪽 띠는 덮이지 않아 마우스로는 눌린다(덮을지는 06 티켓이 정한다). 이름은 반드시 받는다(`name` 이 필수라 빠뜨리면 타입 검사가 거절한다). 그 패턴은 이름을
 //   `aria-labelledby` 나 `aria-label` 로 준다고 적는다. 이 부품은 안쪽의 차림을 모르므로 `aria-label` 로 이름을 받고,
 //   보이는 제목은 내용이 그린다. 닫는 길(확인 단추 등)과 안쪽 여백도 내용이
 //   정한다. 패턴의 Escape 는 닫지 않는다. 고지 확인처럼 사람이 고르기 전에는 닫히면 안 되는 덮개가 있기 때문이다.

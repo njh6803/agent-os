@@ -242,7 +242,7 @@ expect_output = ["expected <body><div>…(1)</div></body> to be <button …(5)>�
 file = "web/apps/widget/components/organisms/SettingsMenu.tsx"
 old = '''
           if (active === null || active === document.body) {
-            button.current?.focus();
+            button.current?.focus({ preventScroll: true });
           }
 '''
 new = '''
@@ -348,4 +348,22 @@ old = '''
 '''
 new = '''
           refocus={0}
+'''
+
+# PR 직전 리뷰가 짚어 더한 변이: 페이지 안 방식에서 사이트 페이지를 누르면 메뉴만 닫고 포커스를 위젯으로 끌어오지 않는다.
+[[mutation]]
+name = "사이트 페이지를 눌러도 포커스를 설정 단추로 끌어오면 빨갛다"
+runner = "pages"
+tests = ["apps/widget/element/WidgetElement.test.tsx", "-t", "사이트 페이지의 빈 곳을 누르면"]
+expect = "red"
+expect_output = ["expected <button …(5)>…(1)</button> to be null"]
+
+[[mutation.edit]]
+file = "web/apps/widget/components/organisms/SettingsMenu.tsx"
+old = '''
+        if (widgetRoot === undefined || !path.includes(widgetRoot)) {
+          return;
+        }
+'''
+new = '''
 '''

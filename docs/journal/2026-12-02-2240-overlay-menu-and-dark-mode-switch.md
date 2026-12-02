@@ -70,13 +70,43 @@
 - `Overlaid` 이름이 `Overlay`와 닮은 것, `closedCount`를 `useEffect`로 파생시키는 것, `Narrow` 스토리의 부모 세 층: Nit이라 두었다.
 - 용어집(`CONTEXT.md`)에 "덮개"와 "설정 메뉴"가 없는 것: 명세가 쓰는 말이라 이 티켓에서 용어집을 늘리지 않았다. 용어집은 domain-modeling 스킬이 쓴다.
 
-**다시 돌린 것**: `pnpm -C web exec eslint apps/widget apps/portal/e2e`, `pnpm -C web/apps/widget exec tsc --noEmit`(둘 다 출력 없이 끝났다), `vitest run --project widget-pages --project node apps/widget`(통과), `tools/mutate.py` 표 전체(변이 19 모두 기대대로). 린트가 새 시험의 불리언 매개변수(`deviceIsDark(dark)`)를 한 번 잡아 매개변수를 없앴다.
+**다시 돌린 것**: `pnpm -C web exec eslint apps/widget apps/portal/e2e`, `pnpm -C web/apps/widget exec tsc --noEmit`(둘 다 출력 없이 끝났다), `vitest run --project widget-pages --project node apps/widget`(통과), `tools/mutate.py` 표 전체(그때는 변이 19 모두 기대대로. 아래 PR 직전 리뷰 반영 뒤에는 스물이다). 린트가 새 시험의 불리언 매개변수(`deviceIsDark(dark)`)를 한 번 잡아 매개변수를 없앴다.
 
 ## LLM 테스트
 
 - `uv run --env-file ../../../.env pytest -m llm_widget`: 1개 통과, 73.38초(`tests/test_widget_llm.py`). 출력의 합계는 LLM 토큰 17,047(입력 16,785, 출력 262), 트레이스 2개, 모델 호출 4건이다. 셀프 리뷰 반영 뒤의 코드로 돌렸다.
 - `-m llm_portal`은 돌리지 않았다. 위젯 테스트 페이지의 앱 코드와 서버의 최종 사용자 경로는 건드리지 않았고 그 페이지의 e2e 파일 둘에서 Tab 순서만 고쳤다(위의 e2e 줄). 로컬 모델 시험(`tools/llm_local.py`)도 병합 조건의 범위(서버·플러그인)에 닿지 않아 돌리지 않았다.
 
+## 커밋
+
+- 커밋 `3a9fcd69a`(브랜치 `feature/04-overlay-menu-and-dark-mode-switch`): pre-commit이 `check-notes`·`check-ticket`·`lint-imports`·`zizmor`·`check-instructions`·`check-type-escapes`·`pyright`·`pyright-linux`·`run-hooks`·`web-verify`(546.8초)·`pytest`(608.6초)·표 검사·줄 구분 문자·변이 표 원문·커밋 메시지를 모두 `Passed`로 냈다. `ruff` 둘은 `.py`가 없어 `Skipped`라 손으로 `uv run ruff check .`와 `uv run ruff format --check .`를 쳤고 둘 다 출력 없이 끝났다. 카나리아 명세와 헌법 판은 해당 파일이 없어 `Skipped`다.
+- `tools/sibling_overlap.py`: 종료 코드 0, 번호 겹침 없음. 함께 고친 파일은 다른 워크트리 둘의 `ConnectedWidget.tsx`뿐이라 병합 때 글자 충돌 후보다.
+
+## 인계 (커밋 뒤)
+
+컨텍스트가 인계 문턱을 넘은 채 커밋 뒤의 경계에 와서 `handoff.md`대로 넘긴다. 이 세션의 제목은 `feature/04-overlay-menu-and-dark-mode-switch`였고, 넘긴 뒤 `feature/04-overlay-menu-and-dark-mode-switch (인계함)`이 된다.
+
+open-session을 부른다 2026-12-02T14:27:05Z
+
+## PR 직전 리뷰(CodeRabbit CLI)
+
+인계받은 새 세션(제목 `feature/04-overlay-menu-and-dark-mode-switch`)이 `coderabbit-review` 서브에이전트로 돌렸다. 기준은 `origin/dev` `c4ea9fc25`이고 그 사이 dev는 움직이지 않았다. CLI 0.7.5가 `Plan: Free`, `Seat: not assigned`에서도 끝까지 돌아 `review_completed`를 냈고(지적 2건), 서브에이전트가 밀 주장 네 문장을 코드와 맞댔다. 보안 지적은 없었고 Critical·Major도 없었다. 지적마다 근거를 열어 본 뒤 판정했다.
+
+**고친 것**
+- `SettingsMenu.tsx`: 메뉴 밖을 누를 때 `focus()`로 단추에 포커스를 돌리던 길이 페이지 안 방식에서 사이트 페이지의 빈 곳을 눌러도 포커스를 위젯으로 끌어오고 스크롤까지 따라갔다. 위젯의 뿌리(`getRootNode()`)가 누른 길에 들었을 때만 돌리게 하고 `preventScroll`을 줬다. 머리 주석의 "메뉴 밖을 누른다"도 "위젯 안의 메뉴 밖"으로 좁혔다. 시험(`element/WidgetElement.test.tsx`의 "사이트 페이지의 빈 곳을 누르면…")을 더했고, 고친 줄을 지우는 변이 20이 그 시험에서 `expected <button …> to be null`로 빨개지는 것을 손으로 본 뒤 표에 더했다.
+- `EMBED.md` "밝기 스위치" 절: 첫 문장이 "위젯 설정을 아직 받지 못한 동안"만 빼는 것으로 좁게 적혀 있었다. 받는 중이거나 받지 못한 동안(값 파일을 기다리는 동안 포함)으로 고쳤고, 깜빡임 문장도 "값 파일과 위젯 설정이 모두 올 때까지"와 "지금 그린 값과 다를 때만 바뀐다"로 맞췄다. iframe 방식에서 부모 페이지를 누르면 메뉴가 열린 채 남는다는 것과, 포커스를 안 주는 브라우저에서 마우스로 연 메뉴가 Esc로 안 닫힐 수 있다는 것(알려진 동작에서 끌어낸 어림, 재지 않았다)을 적었다.
+- `Overlay.tsx` 머리 주석: 위쪽 띠는 덮이지 않아 마우스로 눌린다는 것과 Tab 순환은 덮개 안에서 누른 때의 것이라고 적었다.
+
+**남긴 것과 이유**
+- 포커스가 위젯 밖으로 나갈 때(`relatedTarget`이 null) 닫지 않는 `onBlur` 조건(CodeRabbit 지적 2, 유효): iframe 방식에서 부모 페이지를 눌러도 메뉴가 안 닫힌다. 그 조건을 풀면 위젯 안의 포커스 못 받는 자리를 눌러도 `relatedTarget`이 null이라 메뉴가 닫히고, 창 전환(Alt+Tab)에서도 닫힌다. 가르려면 재 봐야 해서 이 PR에서 고치지 않았고 코드 주석과 `EMBED.md`에 적었다.
+- `Overlay.tsx`의 `TABBABLE` 선택자가 숨은 요소·`contenteditable`·`summary`를 가르지 않는 것: 지금은 `overlay={null}`이라 영향이 없다. 안쪽 차림이 정해지는 티켓 06·07·09가 그 자리에서 맞춘다.
+- 위쪽 띠를 덮을지(`aria-modal`과 마우스로 눌리는 위쪽 띠의 어긋남): 티켓 06이 정한다.
+- 변이 표의 두 변이(15·16번)가 같은 표지를 쓰는 것(CodeRabbit 지적 1): 표 머리 주석에 한계로 이미 적었다. 한 스토리의 `play` 안 단언 차례가 가른다.
+- `useSystemDark`의 `getSnapshot`이 그릴 때마다 `matchMedia`를 새로 만드는 것(성능, 낮음): 시험이 `matchMedia` 가짜를 사례마다 갈아 끼워 모듈 단위로 한 번 만들어 두면 시험이 깨지고, 비용은 작다.
+
+**다시 돌린 것**(이 세션이 그 명령을 돌려 출력에서 읽었다): `pnpm -C web exec eslint apps/widget`, `pnpm -C web/apps/widget exec tsc --noEmit`(둘 다 출력 없이 끝났다), `vitest run --project widget-pages apps/widget/element apps/widget/components/pages/WidgetMode.test.tsx`(42개 통과), `tools/mutate.py --check`(변이 20 모두 원문이 한 번씩 있다), `tools/mutate.py` 표 전체(변이 20 모두 기대대로). 위의 "풀면 닫힌다"는 `onBlur`의 코드를 읽고 끌어낸 어림이고 돌려 보지 않았다. 다른 브라우저의 포커스 동작도 재지 않았다.
+`sync-design-system` `확인`을 이 세션에서 다시 돌렸다. 판정 보고가 `result: clean`이다.
+
 ## 남은 단계
 
-1. 커밋(pre-commit), PR, 봇 회차, 병합(워크트리에서 병합하므로 `merge.md`의 "워크트리에서 병합할 때").
+1. 푸시, PR 열기(제목 꼴은 `feat: … (widget-login-state 04)`), `ccd_pr`의 `get_status`와 `bind_pr`, 봇 회차, 병합(워크트리에서 병합하므로 `merge.md`의 "워크트리에서 병합할 때").
