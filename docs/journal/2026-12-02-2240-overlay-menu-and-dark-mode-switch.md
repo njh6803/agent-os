@@ -107,6 +107,46 @@ open-session을 부른다 2026-12-02T14:27:05Z
 **다시 돌린 것**(이 세션이 그 명령을 돌려 출력에서 읽었다): `pnpm -C web exec eslint apps/widget`, `pnpm -C web/apps/widget exec tsc --noEmit`(둘 다 출력 없이 끝났다), `vitest run --project widget-pages apps/widget/element apps/widget/components/pages/WidgetMode.test.tsx`(42개 통과), `tools/mutate.py --check`(변이 20 모두 원문이 한 번씩 있다), `tools/mutate.py` 표 전체(변이 20 모두 기대대로). 위의 "풀면 닫힌다"는 `onBlur`의 코드를 읽고 끌어낸 어림이고 돌려 보지 않았다. 다른 브라우저의 포커스 동작도 재지 않았다.
 `sync-design-system` `확인`을 이 세션에서 다시 돌렸다. 판정 보고가 `result: clean`이다.
 
-## 남은 단계
+## PR을 연 뒤
 
-1. 푸시, PR 열기(제목 꼴은 `feat: … (widget-login-state 04)`), `ccd_pr`의 `get_status`와 `bind_pr`, 봇 회차, 병합(워크트리에서 병합하므로 `merge.md`의 "워크트리에서 병합할 때").
+- 푸시했고 PR [679번](https://github.com/njh6803/agent-os/pull/679)을 dev로 열었다(`gh pr create`의 출력 주소, 머리 커밋 `a871ce696`). 제목은 `feat: 위쪽 띠의 설정 메뉴에 다크 모드 스위치를 세우고 덮개 부품을 짓는다 (widget-login-state 04)`다.
+- `ccd_pr`의 `get_status`가 이 세션에 PR 679가 이미 묶여 있다고 보고했다(`bound: true`, 검사 pending 9, `mergeStateStatus: BLOCKED`는 검사를 기다리는 값). `bind_pr`는 부르지 않았다. 감시(`monitor`)의 `auto_fix`, `auto_merge`는 모두 꺼져 있다.
+- 둘째 커밋 뒤 위젯 e2e `element.e2e.ts` 17개를 돌려 모두 통과했다(`pnpm -C web/apps/widget exec playwright test element.e2e.ts`, 이 세션이 출력에서 읽었다).
+- 아직 `@coderabbitai review` 코멘트를 남기지 않았다. 마지막 푸시 뒤에 새 세션이 남긴다.
+- 로컬 모델 시험(`tools/llm_local.py`)은 이 PR의 변경이 병합 조건의 범위(서버·플러그인·`langchain-openai` 판)에 닿지 않아 건너뛴다. 이 판단은 이 PR의 변경 경로가 `web/apps/widget`과 문서·변이 표뿐이라는 것에서 끌어냈다.
+
+## 인계 (PR 연 뒤)
+
+컨텍스트가 인계 문턱을 넘은 채 `PR 연 뒤` 경계에 와서 `handoff.md`대로 넘긴다. 이 세션의 제목은 `feature/04-overlay-menu-and-dark-mode-switch`였고, 넘긴 뒤 `feature/04-overlay-menu-and-dark-mode-switch (인계함)`이 된다.
+
+open-session을 부른다 2026-12-02T14:58:18Z
+
+## 봇 회차(첫 회차)
+
+인계받은 새 세션(제목 `feature/04-overlay-menu-and-dark-mode-switch`)이 머리 `a871ce696`에 `@coderabbitai review`를 남기고 `tools/wait_ci.py`로 기다렸다. 검사 열셋이 모두 통과했고(`llm`은 건너뜀), CodeRabbit이 `Review completed`(Minor 3), claude-review가 Minor 2·Nit 1을 냈다. 둘 다 이 PR의 첫 회차라 지적마다 판단했다. 보안 지적과 Critical·Major는 없었다.
+
+**고친 것**(주석만 바꿨다, 동작은 같다)
+- claude-review Minor: `Overlay.tsx` 머리 주석에서 둘을 이은 한 줄을 위쪽 띠와 이름으로 나눠 이름 이야기를 한 곳으로 모았다.
+- claude-review Nit: `SettingsMenu.tsx` 머리 주석이 코드 안의 처리기 주석과 겹치던 것을 줄여, 머리에는 닫는 길 셋과 남긴 위험만 두고 포커스를 다루는 방식은 처리기 주석에 맡겼다.
+
+**남긴 것과 이유**
+- CodeRabbit Minor, 변이 표 15·16번이 같은 표지를 쓰는 것: PR 직전 CLI 리뷰의 지적 1과 같고, 표 머리 주석에 한계로 적혀 있다. 한 스토리의 `play` 안 단언 차례가 가른다.
+- CodeRabbit Minor, `aria-modal`과 덮이지 않은 위쪽 띠의 어긋남: 지금 `overlay={null}`이라 연결 화면에는 영향이 없다(CodeRabbit 코멘트와 앞 세션의 일지·PR 직전 리뷰에서 옮긴 것이고 이 세션이 `ConnectedWidget.tsx`의 그 줄을 다시 열어 보지는 않았다). 위쪽 띠를 덮을지 비모달로 바꿀지는 덮개를 처음 쓰는 티켓 06이 정한다(아래 "다음").
+- CodeRabbit Minor, 메뉴 그림자 단언이 `none`이 아닌지만 보는 것: 그림자의 색과 층은 사진 비교(`settings-menu-open` 밝음·어둠)가 가른다는 것은 앞 세션이 이 사진들을 눈으로 봤다고 적은 일지에서 옮긴 것이고(위 "한 것"), 이 세션은 사진을 다시 보지 않았다. 탐침으로 `shadow-float` 값을 맞대는 시험은 이 PR의 범위를 넘어 두었다.
+- claude-review Minor, `ConnectedWidget.tsx`가 `resolveWidget`을 두 번 부르는 것: 코드를 읽은 판단으로 동작은 같고 비용은 작다(`resolve.ts`를 이 세션이 열어 보지 않았다). `modeSwitchOf`를 내보내는 정리는 변이 표와 시험을 다시 맞춰야 해서 이 PR에서 하지 않고 "다음"에 적었다.
+
+**다시 돌린 것**(이 세션이 출력에서 읽었다): `pnpm -C web exec eslint apps/widget/components/organisms`, `pnpm -C web/apps/widget exec tsc --noEmit`(둘 다 출력 없이 끝났다), `tools/mutate.py --check`(변이 20 모두 원문이 한 번씩 있다). `sync-design-system` `확인`을 이 세션에서 돌려 `result: clean`(`editing: on`, `record: ok`)이 나왔다.
+
+## 회고
+
+봇 회차를 이어받은 세션의 회고다. 후보 둘, 승인 0, 기각 2, 넘김 0이다(이 세션이 판정했다).
+
+- **기각: 주석만 고친 편집에도 웹 편집 확인이 돈다.** 화면 코드를 처음 고친 편집(`Overlay.tsx`·`SettingsMenu.tsx`의 머리 주석)에 계기 훅이 `sync-design-system` `확인`을 권했고, 아티팩트의 파일 열여섯을 읽는 데 결과 글 약 3만 자가 컨텍스트에 실렸다(이 세션이 Artifact `read` 출력에서 본 것). 훅은 화면 코드 편집이면 알리도록 설계된 대로 알렸고, 주석만 가르는 것은 훅의 범위를 좁히는 것이라 넘김의 "가드레일을 느슨하게 하는 것"에 든다. 사건이 이 세션 한 번이고 손상이 없어 승인 조건(되돌림은 되지만 더하는 것은 다섯 번째나 손상 한 번)을 채우지 못한다. 서버 코드에서 같은 훅이 울리는 `web-edit-hook-skips-server-code`(열림, 2회차)는 원인이 달라 잇지 않았다.
+- **기각: 인계 지시문이 PR을 "이 세션에 이미 묶여 있다"고 적었는데 새 세션은 묶이지 않았다.** `get_status`가 `bound: false`를 냈고 `bind_pr` 한 번으로 풀렸다(이 세션이 출력에서 읽었다). 비용이 도구 호출 하나라 손상이 아니고 같은 일을 다룬 열린 항목이 없다. 사건 하나라 더하는 조건에 닿지 않는다.
+- **만료.** `queue_open_rows.py`(로컬과 `origin/dev` 기준)가 모두 같은 열일곱을 냈고(0528, `code-names-follow-runtime-and-widget-test-page`, `e2e-stack-interpreter-timeout`, `mutation-table-test-filter-stale-after-rename`, `widget-test-page-term-leftovers`, `bot-fix-misses-same-kind-path`, `canary-question-quote-left-source`, `choice-count-differs-from-applied-rule`, `e2e-serve-cwd-is-system-temp-dir`, `glossary-plain-names-left`, `new-glossary-name-clash-found-after-approval`, `rag-engine-port-by-hand`, `rename-chore-edits-record-lines`, `rename-residual-grep-misses-split-and-underscore-forms`, `report-mixes-approved-work-with-unpicked-candidates`, `request-scope-read-from-its-example`, `review-bot-bang-grep-two-lines`), 상태 줄을 `만료 2026-12-03 (ADR 0036)`로 고쳤다. 고친 뒤 같은 도구가 열린 항목 73개, 만료할 항목 없음을 냈다(이 세션이 출력에서 읽었다). 만료는 고쳐졌다는 판정이 아니다.
+
+## 다음
+
+- 티켓 06·07·09가 이 PR의 덮개(`Overlay`)와 설정 메뉴를 쓴다. 06은 위쪽 띠를 덮을지 정한다(덮지 않으면 `aria-modal`을 빼거나 비모달 포커스로 바꾼다. CodeRabbit 지적), 안쪽 차림이 정해지면 `Overlay.tsx`의 `TABBABLE` 선택자(숨은 요소·`contenteditable`·`summary`)도 그 자리에서 맞춘다.
+- 정리 후보(Minor): `ConnectedWidget.tsx`의 `resolveWidget` 두 번 호출을 `modeSwitchOf(embed, settings)` 하나로 줄인다(`resolve.ts`에서 내보낸다, claude-review). `ConnectedWidget.tsx`를 만지는 다음 티켓이 같이 하면 된다.
+- 열린 문제: iframe 방식에서 부모 페이지를 눌러도 메뉴가 안 닫힌다(`relatedTarget`이 null일 때 닫지 않는 `onBlur` 조건). 가르려면 브라우저에서 재 봐야 한다.

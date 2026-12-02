@@ -1,6 +1,6 @@
 # e2e-stack-interpreter-timeout: `@agent-os/e2e-stack`의 `interpreter()`가 `spawnSync("uv", …)`를 제한 시간 없이 불러, `uv`가 멈추면 호출한 시험 준비도 함께 멈춘다.
 
-**상태:** 열림
+**상태:** 만료 2026-12-03 (ADR 0036)
 **어디로:** `web/packages/e2e-stack/src/serve.ts`의 `interpreter()`(39~52행을 읽었다. `spawnSync`에 `timeout`을 준다), 그것을 부르는 `web/packages/e2e-standalone/e2e/docker.ts`의 `repositoryName()`과 `stack.ts`와 e2e-stack을 쓰는 다른 준비 코드
 **승인:** 사용자 승인 2026-11-17, 1회차, 일지 2026-11-16-2249-ci-publishes-release-from-main.md. ADR 불필요(도구에 제한 시간을 더하는 고침이고 결정은 바뀌지 않는다)
 
