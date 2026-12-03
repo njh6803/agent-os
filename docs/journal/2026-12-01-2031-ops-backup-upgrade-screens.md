@@ -255,3 +255,17 @@ PR 직전 리뷰에 밀 주장(반영으로 새로 쓴 사실 문장): 위 "고�
 - 이어받을 상태가 `인계: 커밋 뒤`라 그 남은 단계부터 잇는다. 더 그릴 화면이 지시문에 없어 ui-design 3 이후로는 가지 않는다. 1~2(설치와 디자인 시스템 맞추기)는 그리기 직전의 단계라 다시 돌지 않았다.
 - 웹 편집 확인: Artifact `list`의 `scope: "files"`가 파일마다 sha256의 앞 32자를 낸다. 옮긴 21개의 앞 32자가 `design/`의 사본을 `sha256sum`으로 잰 값의 앞 32자와 모두 같았다(손으로 봤다). 사람이 웹에서 고친 것은 없다. 이 길은 파일을 받지 않아 내용이 컨텍스트에 실리지 않지만, 목록이 형식의 고정 파일과 디자인 시스템의 글꼴까지 462개를 모두 낸다(같은 호출의 출력에서 봤다).
 - `tools/sibling_overlap.py`: 이 브랜치의 새 번호 없음, 번호 겹침 없음, 함께 고친 파일 없음.
+- 일지 커밋 `5e42d1c40`의 pre-commit은 종료 코드 0이었다(출력을 읽었다). ruff 둘은 스테이지된 `.py`가 없어 Skipped였다.
+- `origin/dev`(`8f24b93b1`)를 합쳤다(병합 커밋 `f3bcd08e4`, 충돌 없음). 합쳐 들어온 변경 가운데 이 브랜치가 근거로 드는 파일(`CONTEXT.md`, `docs/agents/`, ui-design 스킬, `.claude/rules/web-design.md`, ADR 0068, `web/packages/ui/src/styles/`, 관리 화면 컴포넌트)은 넷이었다. `.claude/rules/web-design.md`와 `web/packages/ui/src/styles/`의 `theme.css`, `contrast.ts`, `DesignTokens.stories.tsx`다(`git diff --name-only 9aa780e08 origin/dev -- <그 경로들>`로 봤다). 바뀐 것은 위젯의 로그인 확인 점(`signed-in-dot`)의 색과 번짐, 그 그림자 예외라 백업 화면의 그림과 문구에 닿지 않는다(diff를 읽었다).
+- 합친 뒤 `uv run ruff check .`가 "All checks passed!", `uv run ruff format --check .`가 "2774 files already formatted"였다.
+
+### PR 직전 리뷰
+
+`coderabbit-review` 서브에이전트(`docs/constitution/operations.md` 리뷰 파이프라인 2). 그 보고를 옮긴다.
+
+- CLI 0.7.5, `Plan: Free`, `Seat: not assigned`. `coderabbit review --agent --committed --base origin/dev`가 26개 파일을 끝까지 보고 `review_completed`, `findings: 0`을 냈다. 그래서 CLI 축이고 대체 둘은 돌리지 않았다.
+- 셀프 리뷰가 새로 쓴 세 문장을 대조시켰고 셋 다 맞다고 보고했다.
+  - README의 "첫 넷은 캔버스 메모 `how-2`와 일지가 "다르게 그린 넷"으로 센 것": `how-2`와 일지 "ui-design 5: 둘째 차례 그리기"가 같은 넷을 든다(순서만 다르다). 다섯째(loader-circle)는 `how-2`에 없다.
+  - 기능 계획 14행의 "ADR 0068 결정 "백업 예약"에 없거나 그와 다른 것": ADR 0068 44행의 예약 속성은 때, 시간대 이름, 남길 개수 셋이고 켜고 끄기가 없다. cron 칸은 "직접 적기"로 바꿀 때만 적게 해 늘 보이는 칸과 다르다.
+  - 시작 프롬프트의 "데스크톱에서 8개, 375에서 6개": `Main.dc.html`의 기본 상태(`failed`)가 `ui-backups.dc.html`의 `default` 집합 8행을 부르고, `bk-mobile.dc.html`의 행이 6개다. 서브에이전트는 `missed` 상태의 행 수를 끝까지 보지 않았고, 문장이 기본 상태를 가리키는 것으로 읽으면 맞다고 적었다.
+- 고친 것도 남긴 것도 없다.
