@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>옆 탐색</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/agent-os/styles.css">
+<link rel="stylesheet" href="ds/agent-os/fonts/fonts.css">
+<link rel="stylesheet" href="ds/agent-os/_ds_bundle.css">
+<script src="ds/agent-os/_ds_bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<nav aria-label="관리 화면" data-theme="nokcheong" data-mode="{{mode}}" style="width: var(--spacing-nav); min-height: 100%; flex-shrink: 0; box-sizing: border-box; padding: var(--spacing-4) var(--spacing-3); display: flex; flex-direction: column; gap: var(--spacing-1); background: var(--bg-raised); border-right: 1px solid var(--border); color: var(--text); font-family: var(--sans);">
+<div class="font-semibold text-body" style="height: var(--spacing-nav-item); display: flex; align-items: center; padding: 0 var(--spacing-3); margin-bottom: var(--spacing-3);">Agent OS</div>
+<sc-if value="{{plugOn}}" hint-placeholder-val="{{ false }}">
+<a href="#" aria-current="page" class="flex items-center gap-2 text-body font-medium" style="height: var(--spacing-nav-item); padding: 0 var(--spacing-3); border-radius: var(--radius-m); background: var(--bg-selected); color: var(--text); text-decoration: none;"><x-import component-from-global-scope="AgentOsUi.Icon" name="plug" size="16"></x-import>플러그인</a>
+</sc-if>
+<sc-if value="{{plugOff}}" hint-placeholder-val="{{ true }}">
+<a href="#" class="flex items-center gap-2 text-body" style="height: var(--spacing-nav-item); padding: 0 var(--spacing-3); border-radius: var(--radius-m); color: var(--text-muted); text-decoration: none;"><x-import component-from-global-scope="AgentOsUi.Icon" name="plug" size="16"></x-import>플러그인</a>
+</sc-if>
+<a href="#" class="flex items-center gap-2 text-body" style="height: var(--spacing-nav-item); padding: 0 var(--spacing-3); border-radius: var(--radius-m); color: var(--text-muted); text-decoration: none;"><x-import component-from-global-scope="AgentOsUi.Icon" name="message-square" size="16"></x-import>대화</a>
+<sc-if value="{{sys}}" hint-placeholder-val="{{ true }}">
+<a href="#" class="flex items-center gap-2 text-body" style="height: var(--spacing-nav-item); padding: 0 var(--spacing-3); border-radius: var(--radius-m); color: var(--text-muted); text-decoration: none;"><x-import component-from-global-scope="AgentOsUi.Icon" name="users" size="16"></x-import>계정</a>
+</sc-if>
+<sc-if value="{{bkOnSys}}" hint-placeholder-val="{{ true }}">
+<a href="#" aria-current="page" class="flex items-center gap-2 text-body font-medium" style="min-height: var(--spacing-nav-item); box-sizing: border-box; padding: var(--spacing-1) var(--spacing-3); border-radius: var(--radius-m); background: var(--bg-selected); color: var(--text); text-decoration: none;">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink: 0;"><ellipse vector-effect="non-scaling-stroke" cx="12" cy="5" rx="9" ry="3"></ellipse><path vector-effect="non-scaling-stroke" d="M3 12a9 3 0 0 0 5 2.69"></path><path vector-effect="non-scaling-stroke" d="M21 9.3V5"></path><path vector-effect="non-scaling-stroke" d="M3 5v14a9 3 0 0 0 6.47 2.88"></path><path vector-effect="non-scaling-stroke" d="M12 12v4h4"></path><path vector-effect="non-scaling-stroke" d="M13 20a5 5 0 0 0 9-3 4.5 4.5 0 0 0-4.5-4.5c-1.33 0-2.54.54-3.41 1.41L12 16"></path></svg>
+<sc-if value="{{plainLabel}}" hint-placeholder-val="{{ true }}"><span class="flex-1 min-w-0">백업</span></sc-if>
+<sc-if value="{{markReason}}" hint-placeholder-val="{{ false }}"><span class="flex flex-col flex-1 min-w-0"><span>백업</span><span class="flex items-center gap-1 text-small text-text-muted" style="font-weight: 400;"><span class="flex items-center text-warning" style="line-height: 0;"><x-import component-from-global-scope="AgentOsUi.Icon" name="triangle-alert" size="14"></x-import></span>{{reason}}</span></span></sc-if>
+<sc-if value="{{markIcon}}" hint-placeholder-val="{{ true }}"><span class="flex items-center text-warning" style="line-height: 0;"><x-import component-from-global-scope="AgentOsUi.Icon" name="triangle-alert" size="14"></x-import><span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0);">확인 필요</span></span></sc-if>
+<sc-if value="{{markText}}" hint-placeholder-val="{{ false }}"><span class="text-body text-warning" style="font-weight: 400;">확인 필요</span></sc-if>
+</a>
+</sc-if>
+<sc-if value="{{bkOffSys}}" hint-placeholder-val="{{ false }}">
+<a href="#" class="flex items-center gap-2 text-body" style="min-height: var(--spacing-nav-item); box-sizing: border-box; padding: var(--spacing-1) var(--spacing-3); border-radius: var(--radius-m); color: var(--text-muted); text-decoration: none;">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink: 0;"><ellipse vector-effect="non-scaling-stroke" cx="12" cy="5" rx="9" ry="3"></ellipse><path vector-effect="non-scaling-stroke" d="M3 12a9 3 0 0 0 5 2.69"></path><path vector-effect="non-scaling-stroke" d="M21 9.3V5"></path><path vector-effect="non-scaling-stroke" d="M3 5v14a9 3 0 0 0 6.47 2.88"></path><path vector-effect="non-scaling-stroke" d="M12 12v4h4"></path><path vector-effect="non-scaling-stroke" d="M13 20a5 5 0 0 0 9-3 4.5 4.5 0 0 0-4.5-4.5c-1.33 0-2.54.54-3.41 1.41L12 16"></path></svg>
+<sc-if value="{{plainLabel}}" hint-placeholder-val="{{ true }}"><span class="flex-1 min-w-0">백업</span></sc-if>
+<sc-if value="{{markReason}}" hint-placeholder-val="{{ false }}"><span class="flex flex-col flex-1 min-w-0"><span>백업</span><span class="flex items-center gap-1 text-small text-text-muted"><span class="flex items-center text-warning" style="line-height: 0;"><x-import component-from-global-scope="AgentOsUi.Icon" name="triangle-alert" size="14"></x-import></span>{{reason}}</span></span></sc-if>
+<sc-if value="{{markIcon}}" hint-placeholder-val="{{ true }}"><span class="flex items-center text-warning" style="line-height: 0;"><x-import component-from-global-scope="AgentOsUi.Icon" name="triangle-alert" size="14"></x-import><span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0);">확인 필요</span></span></sc-if>
+<sc-if value="{{markText}}" hint-placeholder-val="{{ false }}"><span class="text-body text-warning">확인 필요</span></sc-if>
+</a>
+</sc-if>
+<a href="#" class="flex items-center gap-2 text-body" style="height: var(--spacing-nav-item); padding: 0 var(--spacing-3); border-radius: var(--radius-m); color: var(--text-muted); text-decoration: none;"><x-import component-from-global-scope="AgentOsUi.Icon" name="settings" size="16"></x-import>설정</a>
+<div style="margin-top: auto; padding-top: var(--spacing-3); border-top: 1px solid var(--border);">
+<button type="button" aria-haspopup="menu" aria-expanded="false" class="flex items-center gap-2 w-full" style="min-height: 48px; padding: var(--spacing-2) var(--spacing-3); border: 0; border-radius: var(--radius-m); background: transparent; color: var(--text); font: inherit; text-align: left; cursor: pointer;">
+<span class="flex flex-col flex-1 min-w-0"><span class="font-mono text-mono font-medium">{{account}}</span><span class="text-small text-text-muted">{{roleLabel}}</span></span>
+<x-import component-from-global-scope="AgentOsUi.Icon" name="chevrons-up-down" size="16"></x-import>
+</button>
+</div>
+</nav>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"mode":{"editor":"enum","options":["light","dark"],"default":"light"},"current":{"editor":"enum","options":["backups","plugins","none"],"default":"backups"},"role":{"editor":"enum","options":["system","admin"],"default":"system"},"mark":{"editor":"enum","options":["icon","text","reason","none"],"default":"icon"},"reason":{"editor":"enum","options":["백업 실패","예약 없음"],"default":"백업 실패"},"$preview":{"width":256,"height":900}}'>
+class Component extends DCLogic {
+renderVals() {
+const cur = this.props.current ?? 'backups';
+const sys = (this.props.role ?? 'system') === 'system';
+const mark = this.props.mark ?? 'icon';
+return {
+mode: this.props.mode ?? 'light',
+sys: sys,
+account: sys ? 'ops-lead' : 'kim.dev',
+roleLabel: sys ? '시스템 관리자' : '관리자',
+reason: this.props.reason ?? '백업 실패',
+plugOn: cur === 'plugins',
+plugOff: cur !== 'plugins',
+bkOnSys: sys && cur === 'backups',
+bkOffSys: sys && cur !== 'backups',
+plainLabel: mark !== 'reason',
+markReason: mark === 'reason',
+markIcon: mark === 'icon',
+markText: mark === 'text'
+};
+}
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>백업, 불러오는 중과 읽지 못함</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/agent-os/styles.css">
+<link rel="stylesheet" href="ds/agent-os/fonts/fonts.css">
+<link rel="stylesheet" href="ds/agent-os/_ds_bundle.css">
+<script src="ds/agent-os/_ds_bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div data-theme="nokcheong" data-mode="light" style="box-sizing: border-box; width: 1600px; min-height: 640px; padding: var(--spacing-8); display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--spacing-8); align-items: start; background: var(--bg); color: var(--text); font-family: var(--sans);">
+<figure style="margin: 0; display: flex; flex-direction: column; gap: var(--spacing-3);">
+<figcaption class="text-small text-text-muted">(가) 처음 여는 동안. 예약과 백업 목록을 한 번에 읽으므로 진행 표시 하나가 두 자리를 대신한다. 탐색은 다른 화면과 같아 뺐다.</figcaption>
+<div style="padding: var(--spacing-6); display: flex; flex-direction: column; gap: var(--spacing-6); border: 1px solid var(--border); border-radius: var(--radius-m);">
+<header class="flex items-start justify-between gap-4">
+<div class="flex flex-col gap-1 min-w-0">
+<h1 style="margin: 0; font-size: var(--text-title); line-height: var(--text-title--line-height); font-weight: var(--text-title--font-weight);">백업</h1>
+<p class="text-body text-text-muted" style="margin: 0;">Agent OS 쪽(플러그인 폴더, 트레이스, Agent OS 데이터베이스)을 백업한다. 복원은 서버에서 명령으로 한다.</p>
+</div>
+<div class="flex items-center gap-2 shrink-0">
+<x-import component-from-global-scope="AgentOsUi.Button" variant="secondary">새로 고침</x-import>
+<x-import component-from-global-scope="AgentOsUi.Button" variant="primary">지금 백업</x-import>
+</div>
+</header>
+<x-import component-from-global-scope="AgentOsUi.Progress" label="백업 목록을 불러오는 중"></x-import>
+</div>
+</figure>
+<figure style="margin: 0; display: flex; flex-direction: column; gap: var(--spacing-3);">
+<figcaption class="text-small text-text-muted">(나) 새로 고침이 실패했다. 이미 보인 표를 지우고 위험 알림만 남긴다. 다시 읽기는 화면 머리의 '새로 고침'이 한다(지금 관리 화면의 읽기 골격과 같다).</figcaption>
+<div style="padding: var(--spacing-6); display: flex; flex-direction: column; gap: var(--spacing-6); border: 1px solid var(--border); border-radius: var(--radius-m);">
+<header class="flex items-start justify-between gap-4">
+<div class="flex flex-col gap-1 min-w-0">
+<h1 style="margin: 0; font-size: var(--text-title); line-height: var(--text-title--line-height); font-weight: var(--text-title--font-weight);">백업</h1>
+<p class="text-body text-text-muted" style="margin: 0;">Agent OS 쪽(플러그인 폴더, 트레이스, Agent OS 데이터베이스)을 백업한다. 복원은 서버에서 명령으로 한다.</p>
+</div>
+<div class="flex items-center gap-2 shrink-0">
+<x-import component-from-global-scope="AgentOsUi.Button" variant="secondary">새로 고침</x-import>
+<x-import component-from-global-scope="AgentOsUi.Button" variant="primary">지금 백업</x-import>
+</div>
+</header>
+<x-import component-from-global-scope="AgentOsUi.Alert" tone="danger" title="백업 목록을 읽지 못했다">서버에 닿지 못했다.</x-import>
+</div>
+</figure>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1600,"height":640}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

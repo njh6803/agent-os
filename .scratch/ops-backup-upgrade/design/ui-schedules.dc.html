@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>백업 예약 표</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/agent-os/styles.css">
+<link rel="stylesheet" href="ds/agent-os/fonts/fonts.css">
+<link rel="stylesheet" href="ds/agent-os/_ds_bundle.css">
+<script src="ds/agent-os/_ds_bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div data-theme="nokcheong" data-mode="{{mode}}" style="background: var(--bg); color: var(--text); font-family: var(--sans);">
+<table class="w-full text-table" style="border-collapse: collapse;">
+<caption style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0);">백업 예약</caption>
+<thead>
+<tr style="border-bottom: 1px solid var(--border);">
+<th scope="col" class="text-small font-medium text-text-muted" style="height: var(--row-h); padding: 0 var(--spacing-3); text-align: left;">주기</th>
+<th scope="col" class="text-small font-medium text-text-muted" style="height: var(--row-h); padding: 0 var(--spacing-3); text-align: left;">시간대</th>
+<th scope="col" class="text-small font-medium text-text-muted" style="height: var(--row-h); padding: 0 var(--spacing-3); text-align: left;">다음 실행</th>
+<th scope="col" class="text-small font-medium text-text-muted" style="height: var(--row-h); padding: 0 var(--spacing-3); text-align: right;">보관 수</th>
+<th scope="col" class="text-small font-medium text-text-muted" style="height: var(--row-h); padding: 0 var(--spacing-3); text-align: left;">상태</th>
+<th scope="col" class="text-small font-medium text-text-muted" style="height: var(--row-h); padding: 0 var(--spacing-3); text-align: left;">마지막 실행 시간</th>
+<th scope="col" class="text-small font-medium text-text-muted" style="height: var(--row-h); padding: 0 var(--spacing-3); text-align: left;">마지막 종료 시간</th>
+<th scope="col" style="width: 48px;"><span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0);">동작</span></th>
+</tr>
+</thead>
+<tbody>
+<tr style="border-bottom: 1px solid var(--border);">
+<td style="padding: var(--spacing-2) var(--spacing-3);"><div class="flex flex-col gap-1"><x-import component-from-global-scope="AgentOsUi.Switch" label="{{r0.label}}" checked="{{r0.on}}"></x-import><span class="font-mono text-mono text-text-muted">{{r0.cron}}</span></div></td>
+<td class="text-text-muted" style="padding: 0 var(--spacing-3);">{{r0.tz}}</td>
+<td style="padding: 0 var(--spacing-3);"><sc-if value="{{r0.nextOn}}" hint-placeholder-val="{{ true }}"><span class="font-mono text-mono">{{r0.next}}</span></sc-if><sc-if value="{{r0.nextOff}}" hint-placeholder-val="{{ false }}"><span class="text-text-muted">꺼져 있다</span></sc-if><sc-if value="{{r0.nextMissed}}" hint-placeholder-val="{{ false }}"><span class="flex items-center gap-1 text-warning"><x-import component-from-global-scope="AgentOsUi.Icon" name="triangle-alert" size="14"></x-import>{{r0.missed}}</span></sc-if></td>
+<td style="padding: 0 var(--spacing-3); text-align: right;">{{r0.keep}}</td>
+<td style="padding: 0 var(--spacing-3);"><sc-if value="{{r0.ok}}" hint-placeholder-val="{{ false }}"><span class="flex items-center gap-1"><x-import component-from-global-scope="AgentOsUi.Icon" name="circle-check" size="14"></x-import>성공</span></sc-if><sc-if value="{{r0.fail}}" hint-placeholder-val="{{ true }}"><span class="flex items-center gap-1 text-danger"><x-import component-from-global-scope="AgentOsUi.Icon" name="circle-x" size="14"></x-import>실패</span></sc-if></td>
+<td class="font-mono text-mono" style="padding: 0 var(--spacing-3);">{{r0.run}}</td>
+<td class="font-mono text-mono" style="padding: 0 var(--spacing-3);">{{r0.end}}</td>
+<td style="padding: 0 var(--spacing-2); text-align: right; position: relative;">
+<x-import component-from-global-scope="AgentOsUi.IconButton" icon="ellipsis" label="{{r0.label}} 예약의 동작" size="s"></x-import>
+<sc-if value="{{menuOpen}}" hint-placeholder-val="{{ true }}">
+<div role="menu" aria-label="{{r0.label}} 예약의 동작" class="shadow-float flex flex-col" style="position: absolute; top: calc(100% - 8px); right: var(--spacing-2); z-index: 2; min-width: 160px; padding: var(--spacing-1); background: var(--bg-raised); border: 1px solid var(--border); border-radius: var(--radius-m); text-align: left;">
+<button type="button" role="menuitem" class="text-body" style="height: var(--control-h); padding: 0 var(--spacing-3); border: 0; border-radius: var(--radius-s); background: var(--bg-hover); color: var(--text); font: inherit; text-align: left; cursor: pointer;">수정</button>
+<div role="separator" style="height: 1px; margin: var(--spacing-1) 0; background: var(--border);"></div>
+<button type="button" role="menuitem" class="text-body" style="height: var(--control-h); padding: 0 var(--spacing-3); border: 0; border-radius: var(--radius-s); background: transparent; color: var(--text); font: inherit; text-align: left; cursor: pointer;">삭제</button>
+</div>
+</sc-if>
+</td>
+</tr>
+<tr style="border-bottom: 1px solid var(--border);">
+<td style="padding: var(--spacing-2) var(--spacing-3);"><div class="flex flex-col gap-1"><x-import component-from-global-scope="AgentOsUi.Switch" label="{{r1.label}}" checked="{{r1.on}}"></x-import><span class="font-mono text-mono text-text-muted">{{r1.cron}}</span></div></td>
+<td class="text-text-muted" style="padding: 0 var(--spacing-3);">{{r1.tz}}</td>
+<td style="padding: 0 var(--spacing-3);"><sc-if value="{{r1.nextOn}}" hint-placeholder-val="{{ true }}"><span class="font-mono text-mono">{{r1.next}}</span></sc-if><sc-if value="{{r1.nextOff}}" hint-placeholder-val="{{ false }}"><span class="text-text-muted">꺼져 있다</span></sc-if><sc-if value="{{r1.nextMissed}}" hint-placeholder-val="{{ false }}"><span class="flex items-center gap-1 text-warning"><x-import component-from-global-scope="AgentOsUi.Icon" name="triangle-alert" size="14"></x-import>{{r1.missed}}</span></sc-if></td>
+<td style="padding: 0 var(--spacing-3); text-align: right;">{{r1.keep}}</td>
+<td style="padding: 0 var(--spacing-3);"><sc-if value="{{r1.ok}}" hint-placeholder-val="{{ true }}"><span class="flex items-center gap-1"><x-import component-from-global-scope="AgentOsUi.Icon" name="circle-check" size="14"></x-import>성공</span></sc-if><sc-if value="{{r1.fail}}" hint-placeholder-val="{{ false }}"><span class="flex items-center gap-1 text-danger"><x-import component-from-global-scope="AgentOsUi.Icon" name="circle-x" size="14"></x-import>실패</span></sc-if></td>
+<td class="font-mono text-mono" style="padding: 0 var(--spacing-3);">{{r1.run}}</td>
+<td class="font-mono text-mono" style="padding: 0 var(--spacing-3);">{{r1.end}}</td>
+<td style="padding: 0 var(--spacing-2); text-align: right;"><x-import component-from-global-scope="AgentOsUi.IconButton" icon="ellipsis" label="{{r1.label}} 예약의 동작" size="s"></x-import></td>
+</tr>
+<tr style="border-bottom: 1px solid var(--border);">
+<td style="padding: var(--spacing-2) var(--spacing-3);"><div class="flex flex-col gap-1"><x-import component-from-global-scope="AgentOsUi.Switch" label="{{r2.label}}" checked="{{r2.on}}"></x-import><span class="flex items-center gap-2"><span class="font-mono text-mono text-text-muted">{{r2.cron}}</span><span class="text-small text-text-muted">직접 적기</span></span></div></td>
+<td class="text-text-muted" style="padding: 0 var(--spacing-3);">{{r2.tz}}</td>
+<td style="padding: 0 var(--spacing-3);"><sc-if value="{{r2.nextOn}}" hint-placeholder-val="{{ false }}"><span class="font-mono text-mono">{{r2.next}}</span></sc-if><sc-if value="{{r2.nextOff}}" hint-placeholder-val="{{ true }}"><span class="text-text-muted">꺼져 있다</span></sc-if><sc-if value="{{r2.nextMissed}}" hint-placeholder-val="{{ false }}"><span class="flex items-center gap-1 text-warning"><x-import component-from-global-scope="AgentOsUi.Icon" name="triangle-alert" size="14"></x-import>{{r2.missed}}</span></sc-if></td>
+<td style="padding: 0 var(--spacing-3); text-align: right;">{{r2.keep}}</td>
+<td style="padding: 0 var(--spacing-3);"><sc-if value="{{r2.ok}}" hint-placeholder-val="{{ true }}"><span class="flex items-center gap-1"><x-import component-from-global-scope="AgentOsUi.Icon" name="circle-check" size="14"></x-import>성공</span></sc-if><sc-if value="{{r2.fail}}" hint-placeholder-val="{{ false }}"><span class="flex items-center gap-1 text-danger"><x-import component-from-global-scope="AgentOsUi.Icon" name="circle-x" size="14"></x-import>실패</span></sc-if></td>
+<td class="font-mono text-mono" style="padding: 0 var(--spacing-3);">{{r2.run}}</td>
+<td class="font-mono text-mono" style="padding: 0 var(--spacing-3);">{{r2.end}}</td>
+<td style="padding: 0 var(--spacing-2); text-align: right;"><x-import component-from-global-scope="AgentOsUi.IconButton" icon="ellipsis" label="{{r2.label}} 예약의 동작" size="s"></x-import></td>
+</tr>
+</tbody>
+</table>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"mode":{"editor":"enum","options":["light","dark"],"default":"light"},"variant":{"editor":"enum","options":["failed","ok","off","missed"],"default":"failed"},"menuOpen":{"editor":"boolean","default":false},"$preview":{"width":1040,"height":300}}'>
+class Component extends DCLogic {
+renderVals() {
+const v = this.props.variant ?? 'failed';
+const row = (label, cron, tz, on, next, keep, st, run, end, missed) => ({
+label: label, cron: cron, tz: tz, on: on, next: next,
+nextOn: on && !missed, nextOff: !on, nextMissed: on && !!missed, missed: missed ?? '',
+keep: keep, ok: st === 'ok', fail: st === 'fail', run: run, end: end
+});
+const sixHourly = row('6시간마다 정각', '0 */6 * * *', 'UTC', false, '', '4개', 'ok', '2026-11-20 21:00', '2026-11-20 21:01');
+const weekly = row('매주 일요일 04:30', '30 4 * * 0', 'Asia/Seoul', true, '2026-12-06 04:30', '8개', 'ok', '2026-11-29 04:30', '2026-11-29 04:31');
+const sets = {
+failed: [row('매일 03:00', '0 3 * * *', 'Asia/Seoul', true, '2026-12-02 03:00', '14개', 'fail', '2026-12-01 03:00', '2026-12-01 03:00'), weekly, sixHourly],
+ok: [row('매일 03:00', '0 3 * * *', 'Asia/Seoul', true, '2026-12-02 03:00', '14개', 'ok', '2026-12-01 03:00', '2026-12-01 03:02'), weekly, sixHourly],
+off: [row('매일 03:00', '0 3 * * *', 'Asia/Seoul', false, '', '14개', 'ok', '2026-12-01 03:00', '2026-12-01 03:02'), row('매주 일요일 04:30', '30 4 * * 0', 'Asia/Seoul', false, '', '8개', 'ok', '2026-11-29 04:30', '2026-11-29 04:31'), sixHourly],
+missed: [row('매일 03:00', '0 3 * * *', 'Asia/Seoul', true, '2026-12-07 03:00', '14개', 'ok', '2026-12-06 03:00', '2026-12-06 03:02'), row('매주 일요일 04:30', '30 4 * * 0', 'Asia/Seoul', true, '2026-12-06 04:30', '8개', 'ok', '2026-11-29 04:30', '2026-11-29 04:31', '04:30에 돌지 않았다'), sixHourly]
+};
+const s = sets[v] ?? sets.failed;
+return { mode: this.props.mode ?? 'light', menuOpen: (this.props.menuOpen ?? false) && v === 'failed', r0: s[0], r1: s[1], r2: s[2] };
+}
+}
+</script>
+</body>
+</html>
