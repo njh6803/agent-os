@@ -72,9 +72,6 @@ export function ConnectedWidget({
   const showsSwitch = resolved.modeSwitch === "shown";
   // 기기의 설정을 따르는 중이면 지금 보이는 밝기(기기의 설정)가 스위치의 처음 상태다.
   const dark = resolved.mode === null ? systemDark : resolved.mode === "dark";
-  // 둘 다 받은 뒤에야 길이 선다. 그 전에는 null 이라 대화가 토큰을 묻지도 저장한 대화를 되돌리지도 않는다. 에이전트가
-  // 없거나 잘못된 위젯(설정 오류)도 길을 세우지 않는다. 보낼 요청이 없는 위젯이 사이트에 토큰을 물으면 안 된다. 에이전트는
-  // 속성이나 위젯 설정이 준 것이라 합친 값을 본다.
   // 지난 토큰 답. 누가 물었든(요청, 돌아온 신호, 로그인 단추, 화면을 누름) 보관소가 받은 답마다 알려, 화면이 늘 마지막 답
   // 하나로 정해진다. 거절 알림은 따로 든다. 거절 문장은 사이트가 낸 것이라 화면에만 보이고 console 에는 남기지 않는다.
   const [last, setLast] = useState<TokenAnswer | null>(null);
@@ -87,6 +84,9 @@ export function ConnectedWidget({
       setDenial(null);
     }
   }, []);
+  // 둘 다 받은 뒤에야 길이 선다. 그 전에는 null 이라 대화가 토큰을 묻지도 저장한 대화를 되돌리지도 않는다. 에이전트가
+  // 없거나 잘못된 위젯(설정 오류)도 길을 세우지 않는다. 보낼 요청이 없는 위젯이 사이트에 토큰을 물으면 안 된다. 에이전트는
+  // 속성이나 위젯 설정이 준 것이라 합친 값을 본다.
   const connection = useMemo(
     () =>
       embedded === null || values === null || resolved.agent === null

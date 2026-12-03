@@ -56,6 +56,12 @@ export interface Session {
   readonly signedOut: () => void;
 }
 
+/**
+ * 토큰을 받지 못한 까닭. `signed-out` 과 `denied` 는 사이트가 상태로 답한 것이라 로그인 화면이 그 답을 그린다. 그 밖(없음,
+ * 읽지 못함, `expired` 등)은 `unreadable` 이고 지금처럼 알림이다.
+ */
+type NoTokenBecause = "unreadable" | "signed-out" | "denied";
+
 type Authorized =
   | {
       readonly kind: "token";
@@ -66,11 +72,7 @@ type Authorized =
     }
   | {
       readonly kind: "no-token";
-      /**
-       * 받지 못한 까닭. `signed-out` 과 `denied` 는 사이트가 상태로 답한 것이라 로그인 화면이 그 답을 그린다. 그 밖(없음, 읽지
-       * 못함, `expired` 등)은 `unreadable` 이고 지금처럼 알림이다.
-       */
-      readonly because: "unreadable" | "signed-out" | "denied";
+      readonly because: NoTokenBecause;
     }
   | { readonly kind: "aborted" };
 
@@ -107,7 +109,7 @@ function settle(session: Session, used: Used): Authorized {
 }
 
 /** 결정과 따라가기가 토큰을 받지 못했다. 사이트가 `signed-out` 으로 답했으면 로그인 화면이 대신하고, 아니면 알림이다. */
-function refuseDecision(session: Session, because: "unreadable" | "signed-out" | "denied"): void {
+function refuseDecision(session: Session, because: NoTokenBecause): void {
   if (because === "signed-out") {
     session.signedOut();
   } else {

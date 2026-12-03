@@ -165,3 +165,11 @@ CLI는 `Seat: not assigned`(Plan: Free)에서도 `review_completed`까지 돌았
 이 세션의 제목은 `feature/07-login-state-and-popup-login`이었고, 넘긴 뒤 `feature/07-login-state-and-popup-login (인계함)`이 된다. 지시문은 스크래치패드의 `handoff-07b.txt`로 `open-session`에 넘긴다(내용은 위 "이어받을 상태"와 같다). 워크트리 잠금은 풀었다.
 
 open-session을 부른다 2026-12-03T09:36:02Z
+
+## PR 열기와 첫 봇 회차 (세 번째 세션, 2026-12-03 18:50쯤)
+
+세 번째 세션이 이어받았다. 사용자 메시지는 인계 지시문뿐이다. 푸시하고 PR 680을 열었다(제목 `feat:`, 느낌표 없음). 앱의 PR 감시를 붙이고 `@coderabbitai review`를 남겼다.
+
+- claude-review 첫 회차(Minor 셋, Nit 하나)에서 둘을 고쳤다. 기존 길 주석이 `connection`의 `useMemo`에서 떨어진 것을 `useMemo` 바로 위로 되돌렸고, `drivers.ts`의 `"unreadable" | "signed-out" | "denied"`가 두 곳에 되풀이되던 것을 이름 붙인 타입 `NoTokenBecause` 하나로 모았다.
+- 보류한 것: 로그인 화면 모델을 `ConnectedWidget`에서 훅이나 `lib/login.ts`로 빼는 일은 위 "다음"의 (2)와 같고 티켓 09가 같은 자리를 열 때 합친다. `useLatest` 훅은 같은 패턴이 둘뿐이라(Nit) 세 번째가 생길 때 묶는다.
+- `sync-design-system 확인`(이 세션): 결과 `clean`, 결정 `continue`.
