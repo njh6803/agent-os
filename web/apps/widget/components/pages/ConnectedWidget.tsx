@@ -32,6 +32,7 @@ import { noticeGateProblem } from "../../lib/notice";
 import { modeSwitchOf, resolveWidget } from "../../lib/resolve";
 import { useConversation } from "./useConversation";
 import { useLoginWindow } from "./useLoginWindow";
+import { useLogout } from "./useLogout";
 import { useChosenMode, useSystemDark } from "./useMode";
 import { WidgetScreen, type LoginView, type Received } from "./WidgetScreen";
 
@@ -82,6 +83,10 @@ export function ConnectedWidget({
   // 하나로 정해진다. 거절 알림은 따로 든다. 거절 문장은 사이트가 낸 것이라 화면에만 보이고 console 에는 남기지 않는다.
   const [last, setLast] = useState<TokenAnswer | null>(null);
   const [denial, setDenial] = useState<string | null>(null);
+  // 로그아웃이 다음 답을 기다리는 동안 보관소의 답을 판정하는 처리기. 길이 서기 전에 `observe` 가 지어져 ref 로 건넨다.
+  const answerWatch = useRef<(answer: TokenAnswer) => void>(() => undefined);
+  // 돌아온 신호가 받은 답만 알리는 처리기. 새 창을 연 채 보낸 질문의 답과 가르려고 따로 둔다.
+  const signalWatch = useRef<(answer: TokenAnswer) => void>(() => undefined);
   const observe = useCallback((answer: TokenAnswer) => {
     setLast(answer);
     if (answer.kind === "denied") {
@@ -89,6 +94,7 @@ export function ConnectedWidget({
     } else if (isSignedInAnswer(answer)) {
       setDenial(null);
     }
+    answerWatch.current(answer);
   }, []);
   // 둘 다 받은 뒤에야 길이 선다. 그 전에는 null 이라 대화가 토큰을 묻지도 저장한 대화를 되돌리지도 않는다. 에이전트가
   // 없거나 잘못된 위젯(설정 오류)도 길을 세우지 않는다. 보낼 요청이 없는 위젯이 사이트에 토큰을 물으면 안 된다. 에이전트는
@@ -125,6 +131,8 @@ export function ConnectedWidget({
     receive,
     check,
     resumeRestore,
+    held,
+    loggedOut,
   } = useConversation(
     resolved.agent,
     connection,
@@ -132,6 +140,9 @@ export function ConnectedWidget({
     // 돌아온 신호로 주체가 바뀌면 앞 사람이 적던 글도 지운다.
     () => {
       setDraft("");
+    },
+    (answer) => {
+      signalWatch.current(answer);
     },
   );
   // 고지 확인 뒤의 답은 요청이 쓴 답이 아니라 대화가 스스로 받지 못한다. 로그인 단추 뒤의 물음처럼 `receive` 로 알려, 확인 사이에
@@ -175,6 +186,16 @@ export function ConnectedWidget({
   const loginWindow = useLoginWindow(resolved.loginUrl, connection, last, receive, check, () => {
     setDenial(null);
   });
+  const logout = useLogout(resolved.logoutUrl, resolved.logoutMethod, connection, {
+    receive,
+    loggedOut,
+    held,
+    recheck: check,
+  });
+  useEffect(() => {
+    answerWatch.current = logout.watch;
+    signalWatch.current = logout.signal;
+  });
   const misconfigured =
     embedded === null ||
     receiving.status === "invalid" ||
@@ -205,7 +226,19 @@ export function ConnectedWidget({
   // 첫 답이 오기 전에는 줄을 세우지 않는다. 로그인한 사람에게 "로그인하지 않음"이 잠깐 비치지 않게 하려는 것이다.
   if (ready && last !== null) {
     if (screen.kind === "signed-in") {
-      line = { kind: "signed-in", name: screen.name };
+      line = {
+        kind: "signed-in",
+        name: screen.name,
+        logout:
+          resolved.logoutUrl === null
+            ? null
+            : {
+                url: resolved.logoutUrl,
+                window: logout.window,
+                busy: logout.busy,
+                onPress: logout.press,
+              },
+      };
     } else if (loginButton !== null) {
       // 질문이 막힌 화면은 단추를 안내(카드 등) 쪽에 두므로 줄에는 글만 선다.
       line = { kind: "logged-out", button: screen.kind === "locked" ? null : loginButton };
@@ -219,6 +252,7 @@ export function ConnectedWidget({
         ? { kind: "no-url" }
         : { kind: "button", style: resolved.loginPromptStyle, button: loginButton },
     denial,
+    logoutNote: logout.note,
     onTouch: () => {
       if (asksAgainOnTouch(last)) {
         check();

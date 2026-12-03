@@ -124,6 +124,55 @@ export function onSubscribe(respond: () => Response): Subscribed[] {
   return seen;
 }
 
+/**
+ * 창 없이 부른 로그아웃 요청 하나. 위젯이 전역 `fetch` 에 넘긴 주소와 옵션이다. 옵션을 주지 않은 칸은 브라우저의 기본값으로
+ * 적는다(메서드 GET, `credentials` same-origin, `redirect` follow, 모드 cors).
+ */
+export interface LoggedOut {
+  readonly url: string;
+  readonly method: string;
+  readonly credentials: string;
+  readonly redirect: string;
+  readonly mode: string;
+  readonly body: string;
+  /** 위젯이 덧붙인 머리의 이름. */
+  readonly headers: readonly string[];
+}
+
+/**
+ * 로그아웃 주소에 응답을 걸고, 위젯이 전역 `fetch` 로 낸 요청을 그때그때 꺼내 주는 함수를 돌려준다. `respond` 를 주지 않으면
+ * 204 로 답한다. 거절로 끝나는 요청은 `HttpResponse.error()` 로 만든다. `credentials` 와 `redirect` 는 MSW 가 다시 짓는
+ * `Request` 에 실리지 않아(`same-origin`, `follow` 로 보인다) 가로채는 쪽이 아니라 `fetch` 의 경계(`spyRequests` 와 같은 엿보기)
+ * 에서 위젯이 넘긴 인자로 읽는다.
+ */
+export function onLogout(
+  url: string,
+  respond: () => Response | Promise<Response> = () => new Response(null, { status: 204 }),
+): () => LoggedOut[] {
+  const fetched = vi.spyOn(globalThis, "fetch");
+  network.use(http.post(url, () => respond()));
+  return () =>
+    fetched.mock.calls
+      .filter(([input]) => (input instanceof Request ? input.url : String(input)) === url)
+      .map(([input, init]) => ({
+        url: input instanceof Request ? input.url : String(input),
+        method: init?.method ?? "GET",
+        credentials: init?.credentials ?? "same-origin",
+        redirect: init?.redirect ?? "follow",
+        mode: init?.mode ?? "cors",
+        body: bodyText(init?.body),
+        headers: [...new Headers(init?.headers).keys()],
+      }));
+}
+
+/** `fetch` 에 넘긴 본문의 글. 문자열이 아닌 본문은 이 시험이 쓰지 않아 자리만 적는다. */
+function bodyText(body: BodyInit | null | undefined): string {
+  if (typeof body === "string") {
+    return body;
+  }
+  return body === undefined || body === null ? "" : "(문자열이 아닌 본문)";
+}
+
 /** 위젯의 저장 키. 에이전트는 `QUERY` 의 것이다. */
 export const STORAGE_KEY = "agent-os-widget:order-helper";
 

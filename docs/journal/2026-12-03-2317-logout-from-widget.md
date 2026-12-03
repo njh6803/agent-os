@@ -1,0 +1,105 @@
+# 2026-12-03 (23:17) widget-login-state 티켓 08 이름 줄의 로그아웃
+
+브랜치 `feature/08-logout-from-widget`, 워크트리 `.claude/worktrees/08-logout-from-widget`. 모델 Sonnet 5.5 / high. 티켓 06·07이 병합된 `origin/dev` 위에서 시작했다. 나란히 도는 셋 가운데 둘째이고, 나머지 둘은 티켓 10과 12다(`tidy-checkouts`는 묶음의 첫 세션이 돈다). 구현, 셀프 리뷰와 반영, 검증, 커밋까지 이 세션이 마쳤다(범위는 구현·리뷰·커밋까지다. PR과 병합은 하지 않았다). 인계는 분류기가 막아 하지 못해 이 세션이 이어 했다(아래 "인계 기록").
+
+## 사용자 프롬프트
+
+원문은 세션 기록(`C:\Users\User\.claude\projects\C--project-agent--claude-worktrees-08-logout-from-widget\5ee5af73-b1c4-47a0-879b-880ae6162112.jsonl`)의 첫 메시지에 있다. 압축을 한 번 거쳐 이 일지에는 지시문의 칸만 옮긴다.
+
+> 사용자: .claude/skills/implement/SKILL.md 를 읽어 그대로 따른다. 이 세션을 연 저장소는 `C:\project\agent`이고 작업 폴더가 그곳이 아니면 따르지 말고 알린다. 인자: .scratch/widget-login-state/issues/08-logout-from-widget.md
+>
+> 다음 작업: 이름 줄의 "로그아웃"으로 로그아웃하고, 되지 않았으면 그렇다고 알린다
+> 다음 단계: 구현
+> 어디서: 새 세션. 나란히 여는 3 중 2. 주 체크아웃에서 브랜치를 따지 않고 EnterWorktree(name은 08-logout-from-widget)로 새 워크트리에 먼저 들어가 거기서 브랜치를 바꾼다
+> 브랜치: feature/08-logout-from-widget
+> 모델: Sonnet 5.5 / high
+> 읽을 것: docs/journal/2026-12-03-1706-login-state-and-popup-login.md 의 "다음"
+> 나란히 도는 티켓: 10-example-questions-and-contact-link, 12-portal-follows-widget-settings (10과 함께 고칠 수 있는 파일은 ConnectedWidget.tsx, WidgetScreen.tsx, EMBED.md)
+> 이번 요청 범위: 구현·리뷰·커밋까지
+
+이 일지가 쓰이기까지 다른 사용자 메시지는 없었다. PR은 이번 범위가 아니다. 사용자가 `/git-pr`로 연다. 병합이 필요해지면 이 워크트리의 `next-session` `merge.md`("워크트리에서 병합할 때")를 Read로 열어 따른다.
+
+## 한 것
+
+파일은 `web/apps/widget/` 아래다(따로 적은 것 빼고).
+
+- **창 없이 로그아웃하는 길.** `lib/logout.ts`(새 파일). `requestLogout(url)`은 전역 `fetch` POST를 본문과 덧붙인 머리 없이 `credentials: "include"`, `redirect: "manual"`로 보내고, 응답을 읽지 않고 거절을 삼키며, 10초 뒤 기다리기를 그만둔다(`LOGOUT_TIMEOUT_MS`). `judgeLogout(answer, held)`가 새 답을 `unreceived`, `still-signed-in`, `other-subject`, `signed-out` 넷으로 가른다. 알림 문구 `LOGOUT_FAILED`, `LOGOUT_UNRECEIVED`도 여기 있다.
+- **훅.** `components/pages/useLogout.ts`(새 파일). `{busy, window, note, press, watch}`를 낸다. 창 없이 부르면 요청 → 든 토큰 버리고 새로 묻기 → 판정("settled")이다. 새 창이면 누른 처리 안에서 곧바로 `window.open`을 부르고, 새로 물어 판정("just-opened")하고, 1초마다 `closed`를 본다. `useConversation`은 `held()`와 `loggedOut()`을 더 낸다. `ConnectedWidget`은 `answerWatch` ref로 보관소 `observe`의 답을 `useLogout.watch`에 넘긴다.
+- **화면.** `organisms/Login.tsx`에 `LogoutButton`과 `LogoutNote`("새 창에서 로그아웃한 뒤 이 창으로 돌아와 주세요." / "새 창을 열지 못했습니다." + 링크 "로그아웃 페이지 열기")를 더했고, 안내 글 공통 부품 `WindowNote`로 로그인 안내와 묶었다. `WidgetScreen`은 대화 끝에 로그아웃 알림(`failed`는 danger, `unreceived`는 warning)을 그린다. `lib/resolve.ts`는 `logoutUrl`, `logoutMethod`를 합친다.
+- **eslint.** `web/eslint.config.mjs`의 전역 `fetch` 금지 예외에 `lib/logout.ts`를 더했고 `web/eslint.config.test.ts`에 사례를 더했다.
+- **시험.** `lib/logout.test.ts`, `components/pages/WidgetLogout.test.tsx`(26, 단추·창 없이 부르기·판정·답을 받지 못한 때·새 창으로 열기), `resolve.test.ts`, 하네스 `testing/widget.tsx`의 `onLogout`(전역 `fetch` 엿보기의 호출 인자에서 `credentials`/`redirect`를 읽는다. MSW `Request`는 `same-origin`/`follow`로 보여 쓰지 못했다). 스토리는 `SignedIn`, `SignedInLongName`에 단추를 달고 `LogoutInProgress`, `LogoutFailed`, `LogoutUnreceived`, `LogoutWindowOpened`, `LogoutWindowBlocked`를 더했다.
+- **e2e.** `e2e/login-site.ts`에 `/logout`(POST만 받고 쿠키를 `Max-Age=0`으로 지워 204, 아니면 405)을 더했다. `e2e/login.e2e.ts`에 iframe·페이지 안 두 방식에서 로그아웃 뒤 대화가 비워지고 "로그인하지 않음"이 서는 사례, `e2e/element.e2e.ts`에 `connect-src`가 통하면 로그아웃되고 막으면 "로그아웃하지 못했습니다."가 서는 사례 둘.
+- **문서.** `EMBED.md`에 "로그아웃" 절(방법, 요청 모양, 통하는 조건, 판정, 새 창으로 열기, 잰 것과 재지 못한 것)을 더하고 목차를 15개로 다시 매겼다. 속성 안내, 로그인 상태 표, "사이트의 CSP", 공개 표면 목록도 고쳤다. 01 티켓의 대조 목록 세 자리를 고쳤다.
+- **변이 표.** `.scratch/widget-login-state/probes/logout_mutations.toml`(새 파일). 17개이고 모두 `expect_output` 표지가 있다(처음 13개에 셀프 리뷰 반영의 넷을 더했다).
+- **셀프 리뷰 반영으로 바뀐 것.** `useLogout`은 `signal`(돌아온 신호가 받은 답)을 더 낸다. `useConversation`은 다섯째 인자 `onSignalAnswer`를, `ConnectedWidget`은 `signalWatch` ref를 더했다. 판정 기다림에 `signalsOnly`가 생겼다(새 창을 연 직후의 같은 사람의 답은 돌아온 신호가 받은 것으로만 판정). `WidgetScreen`은 알림 색조와 문구를 `LOGOUT_ALERTS` 표 하나로 모았다. `WidgetLogout.test.tsx`는 31개다.
+
+## 결정과 고친 것
+
+- **판정은 새 토큰 답으로 한다.** 응답이 아니라 새로 받은 답의 `iss`/`sub`를 누른 순간의 `held()`와 견준다. 다르면 알림 없이 새 사람대로 그리고, 같을 때만 "로그아웃하지 못했습니다."를 띄운다. 로그인한 사람의 것이 아닌 답이면 스트림을 끊고 대화와 입력창을 비운다. 답을 못 받으면 판정하지 않고 알림만 띄운 채 `armed`로 다음 답을 기다린다.
+- **누른 직후의 답은 `.then`에서 직접 판정하고 이후의 답만 `observe`→`watch`가 `armed`일 때 판정한다.** 눌리기 전에 줄 서 있던 낡은 답이 거짓 알림을 만들지 않게 한다. `renew` 약속의 `.then`이 `observe`보다 늦게 풀리기 때문이다.
+- **e2e 쿠키는 `SameSite=None; Secure`다.** 위젯(`widget.localhost`)과 사이트(`site.localhost`)는 등록 도메인이 달라 iframe 방식의 로그아웃이 cross-site 요청이다. `Lax`로 둔 첫 실행에서 iframe 방식의 로그아웃 e2e가 실패했고 `None; Secure`로 바꾸자 통과했다(손으로 봤다, `pnpm -C web/apps/widget exec playwright test -g "로그아웃"`, Playwright의 Chromium 153.0.8010.12). 커밋한 프로브가 다시 내는 값이 아니라 e2e 사례 자체가 지금의 근거다. `EMBED.md`의 통하는 조건에 같은 종류의 근거로 적었다.
+- **변이 표에서 고친 것.** (1) 첫 두 변이의 `old`가 `lib/logout.ts`에서 주석과 코드에 두 번 나와 거부됐다. 코드 한 줄 전체로 바꿨다. (2) 거절 시험의 `-t "거절(denied)이 와도"`는 정규식이라 시험을 하나도 고르지 못했다(종료 코드 0으로 보였다). `거절.denied.이 와도`로 고쳤다. (3) "새 창을 토큰 물음보다 늦게 열면" 변이는 물음을 한 번 더 하거나 순서를 바꿔도 시험이 초록이었다(토큰 물음이 원래 비동기라 로그 순서가 같다). 시험이 실제로 보는 "누른 처리 안에서 곧바로 열기"를 겨누도록 열기를 `setTimeout`으로 미루는 변이로 바꿨다. (4) 감싸개의 `shrink-0`만 빼는 변이는 빨갛지 않았다. 이름 쪽 `flex-1`(기준 크기 0)이 이미 단추를 지키는 중복 보호다. 단추를 지키는 실제 몫인 이름 쪽 `min-w-0`을 빼는 변이로 바꿨다(스토리가 `expected 785.984375 to be less than or equal to 319`로 빨갛다).
+- **린트에서 고친 것.** 스토리 도우미 `logoutButton`의 불리언 매개변수(`busy`)를 옵션 객체 `{window?, busy?}`로 바꿨다(`no-restricted-syntax`).
+- **`expect_output` 표지.** 변이마다 변이를 손으로 넣어 실패 출력을 보고 정했다. 값까지 든 `Received:` 줄(`+     "credentials": "same-origin",`, `+     "redirect": "follow",`), 시험 원문에 없는 `Unable to find an element with the text: …` 문구, 단언 머리 `AssertionError: expected <p class="text-body font-semibold"></p> to be null` 등이다.
+
+## 셀프 리뷰(`code-review`)
+
+기준은 `origin/dev`(= `8f24b93b1`), 미커밋 작업 트리와 미추적 파일을 함께 봤다. 두 축(표준, 명세)이 지적했고 근거를 코드와 티켓에서 확인한 뒤 판정했다.
+
+**고친 것**
+
+- **알림이 낡은 채 남는다(명세 Major).** "로그아웃하지 못했습니다."가 선 뒤 기다림을 끊었더니, 그 뒤 로그아웃되거나 다른 사람이 로그인해도 알림이 남았다. 알림이 선 뒤에도 `armed`를 유지하고, 이후 로그인한 사람의 것이 아니거나 다른 사람의 답이 오면 알림을 걷는다. 시험 둘, 변이 14.
+- **질문이 일으킨 물음의 답이 알림을 띄운다(명세 Major, 티켓 "돌아온 신호의 물음이 받은 답으로만").** 새 창을 연 채 사람이 질문을 보내면 같은 사람의 답이 알림을 띄웠다. 돌아온 신호가 받은 답(`signal`)을 `observe` 경로와 갈라 `signalsOnly`로 막았다. 시험 하나, 변이 15, 변이 17.
+- **새 창이 둘 열린다(표준 Minor).** 창을 지켜보는 중 "로그아웃"을 다시 누르면 창이 하나 더 열렸다. `press`의 막음에 `timer.current !== null`을 더했다. 시험 하나, 변이 16.
+- **문서(표준 Major).** `EMBED.md`: "이름이 없는 `notice-required`"를 "`signedIn`이 참이 아닌 `notice-required`"로, `SameSite=Lax` 실패의 근거 낱말을 "쟀다"에서 "손으로 봤다"(명령 포함, 커밋한 시험은 `None` 쪽만 다시 낸다는 말 포함)로, 든 사람이 없을 때는 로그인한 토큰을 모두 같은 사람으로 본다는 문장과 알림이 선 뒤에도 기다린다는 문장을 더했다. `login-site.ts`의 참조 이름과 "손으로 봤다".
+- **중복(표준 Minor).** `WidgetScreen.tsx`의 `failed`/`unreceived` 삼항 세 줄을 `LOGOUT_ALERTS` 표 하나로 모았다.
+- **변이 8이 초록이 됐다.** 셀프 리뷰 반영으로 시험이 모두 돌아온 신호로 판정을 일으키게 되어, `observe` 경로를 끊어도 시험이 통과했다. 질문의 답으로 판정하는 시험 "다음 물음이 돌아온 신호가 아니라 질문이어도 그 답으로 판정한다"를 더하고 변이 8을 그 시험에 겨눴다(표지 `Unable to find an element with the text: 로그아웃하지 못했습니다..`). 변이 8을 손으로 넣어 시험이 빨간 것을 보고 되돌렸다.
+
+**남긴 것과 이유**
+
+- **연결이 바뀔 때 `pressing`과 `busy`가 남는다(표준 Minor 3).** 늦은 응답이 `.finally`에서 최대 10초(`LOGOUT_TIMEOUT_MS`) 안에 둘을 풀어 단추가 계속 막히지 않는다. 고치는 비용이 더 커서 두었다.
+- **`LogoutNote` 이름이 두 곳에 있다, `LogoutWindow`와 `LoginWindow`가 같은 꼴이다(표준 Nit).** 이름 하나를 바꾸면 티켓 09와 겹치는 파일을 건드려, 09가 같은 자리를 열 때 함께 정리하도록 티켓 08의 메모에 남겼다.
+
+**밀 주장(PR 직전 리뷰가 겨냥할 새 문장)**
+
+- EMBED.md: "누른 순간 든 사람이 없었으면 로그인한 사람의 토큰은 모두 같은 사람으로 본다."
+- EMBED.md: "알림이 선 뒤에도 위젯은 다음 답을 기다린다. 그 뒤 온 답이 로그인한 사람의 것이 아니거나 다른 사람의 것이면 알림이 걷히고 그 답대로 그린다."
+- EMBED.md: "연 창이 닫힘 포함 돌아온 신호가 받은 답으로만 띄운다. 그사이 사람이 질문을 보내 일어난 물음의 같은 사람의 답에도 알림을 띄우지 않는다."
+- EMBED.md: "`SameSite=Lax` 실패는 손으로 봤다. 커밋한 시험은 `None` 쪽만 다시 낸다."
+
+## 검증 결과(셀프 리뷰 반영 뒤, 미커밋 작업 트리에서)
+
+- 변이 표 `logout_mutations.toml`: 17개를 전부 돌려 16개가 기대대로 빨강이었고 변이 8만 초록이어서(위 "고친 것") 시험을 더한 뒤 변이 8만 다시 돌려 빨강을 봤다. 모든 변이를 되돌린 뒤 소스에 변이 잔재가 없음을 grep으로 확인했다. 이 소스를 겨누는 기존 변이 표 아홉(`approval`, `conversation`, `failures`, `storage`, `widget_app`, `login_screen`, `mode`, `notice`, `token_reuse`)은 `--check`만 쳐서 모두 0이었다. 표 전체를 돌리지는 않았다(`old` 원문이 깨지지 않았음만 봤다).
+- `pnpm -C web verify`: 통과(반영 뒤). `uv run ruff check .`, `uv run ruff format --check .`: 통과.
+- 위젯 e2e 전체: 48개 통과. 위젯 테스트 페이지 e2e: 41개 통과. `-m llm_widget`: 1개 통과(`uv run --env-file ../../../.env pytest -m llm_widget -q`). `pnpm -C web visual:widget`: 통과(스토리와 사진은 반영으로 바뀌지 않았다).
+- 커밋 직전의 pytest, pyright 둘, lint-imports 같은 손으로 치는 다섯은 커밋이 부르는 pre-commit이 갈음한다.
+
+## 처음 구현을 마쳤을 때의 검증(셀프 리뷰 전)
+
+- 린트 `uv run ruff check .`, `uv run ruff format --check .`: 통과.
+- `uv run python tools/run_checks.py`(1회차): pytest, pyright 둘, lint-imports, zizmor, check-instructions, check-type-escapes, check-notes, check-ticket, run-hooks 통과. `web-verify`가 스토리의 불리언 매개변수 린트 하나로 실패했다. 고친 뒤 `pnpm -C web verify`를 따로 쳐 통과했다(run_checks 전체를 다시 치지는 않았다. 새 세션의 커밋이 부르는 pre-commit이 갈음한다).
+- 변이 표 `logout_mutations.toml`: 13개 모두 기대대로 빨강(기준선 초록, 소스에 변이 잔재 없음을 `git diff`와 grep으로 확인).
+- 위젯 e2e 전체(`pnpm -C web/apps/widget exec playwright test`): 48개 통과.
+- 위젯 테스트 페이지 e2e(`pnpm -C web/apps/portal exec playwright test`): 통과.
+- `-m llm_widget`(`uv run --env-file ../../../.env pytest -m llm_widget -q`): 1개 통과, 5분 20초. LLM 토큰 합계 17,047(입력 16,785, 출력 262). 트레이스 2개, 모델 호출 4건.
+- 사진 비교 `pnpm -C web visual:widget`: 처음에 7개가 정답이 없거나 달라 빨갰다(`signed-in`, `signed-in-long-name`은 단추가 생겨 바뀌었고 새 스토리 다섯은 정답 없음). `pnpm -C web visual:widget:update`로 정답을 다시 만들었다. 바뀐 파일은 기존 넷(`signed-in`·`signed-in-long-name`의 light·dark)과 새 열(`logout-failed`, `logout-in-progress`, `logout-unreceived`, `logout-window-blocked`, `logout-window-opened`의 light·dark)이다. 눈으로 본 것은 `signed-in-long-name-light`(이름이 말줄임으로 줄고 "로그아웃"은 그대로), `logout-failed-light`(danger 알림이 대화 끝에 선다), `logout-window-blocked-dark`(이름 줄 아래에 안내 줄과 링크)이다. 갱신 뒤 사진 비교를 다시 치지는 않았다.
+
+## 인계 기록
+
+- 제목을 `feature/08-logout-from-widget (인계함)`으로 바꿨다(바꾸기 전 제목은 `feature/08-logout-from-widget`).
+- 백그라운드 작업은 모두 끝나 멈출 것이 없었다.
+- 잠금 풀기: `git worktree unlock C:/project/agent/.claude/worktrees/08-logout-from-widget`을 쳤으나 자동 모드 분류기가 `Destructive or Unwanted Actions`로 거부했다. 다른 호출 모양으로 돌아가지 않았다. 새 세션의 `EnterWorktree(path)`가 `belongs to another running Claude Code session`으로 거부될 수 있다. 그러면 사람이 이 세션을 닫거나 위 명령을 직접 치면 된다.
+- open-session을 부른다 2026-12-03T14:19:52Z
+- 인계하지 못했다. 셀프 리뷰 직전에 `tools/open_session.ps1 -Action send` 호출을 분류기가 거부했고(Unsanctioned Communication), 새 세션은 생기지 않았다. 같은 호출을 다시 치지 않았고 다른 호출 모양으로 돌아가지도 않았다. 제목은 `feature/08-logout-from-widget`으로 되돌렸고, 이 세션이 셀프 리뷰부터 커밋까지 이었다.
+
+## 회고
+
+- **리뷰 반영이 변이 표의 한 줄을 조용히 비웠다.** 반영으로 시험이 모두 돌아온 신호로 판정을 일으키게 되자, 보관소 경로(`observe`)를 끊는 변이 8이 초록이 됐다. 시험을 고친 뒤에는 변이 표를 전부 다시 돌려야 한다(`--check`는 `old` 원문만 보고 빨강인지는 보지 않는다). 이번에는 17개 전부를 다시 돌려 잡았다. 같은 실수의 첫 회차라 대기열에 올리지 않는다.
+- **인계가 두 번 막혔다.** `git worktree unlock`과 `open_session.ps1 -Action send`를 분류기가 거부했다. 거부를 우회하지 않고 이 세션이 이어 하는 쪽이 범위 안에서 가장 값싼 길이었다. 인계 계기(`hook_handoff`)가 컨텍스트 압축을 앞당기지 못해, 압축을 거치며 일지를 쓰는 순서가 뒤섞였다.
+
+## 다음
+
+- **다음 작업:** 이 브랜치의 PR을 연다(사용자가 `/git-pr`로 연다). 이번 요청 범위는 커밋까지다.
+- **그 뒤:** 티켓 09(이 일지의 티켓 파일 "이 티켓을 닫으며 09에 남기는 메모"를 먼저 읽는다), 10, 12가 나란히 돈다. 11은 08을 기다리다 이제 풀렸다. 병합은 이 워크트리의 `next-session` `merge.md`("워크트리에서 병합할 때")를 따른다.
+- **알아 둘 것:** 위젯 e2e·테스트 페이지 e2e·`llm_widget`·사진 비교는 반영 뒤에 모두 돌려 초록이다. `-m llm_local`은 이 변경이 `docs/constitution/operations.md` LLM 테스트의 범위(`src/agent_os/adapters/` 등 파이썬 경로)에 경로가 하나도 없어 돌리지 않았다. 변경은 `web/apps/widget`, `web/eslint*`, `.scratch`, `docs`에만 있다.
+
