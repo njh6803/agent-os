@@ -6,7 +6,14 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState, type ComponentProps, type ReactNode } from "react";
 import { expect, fn, waitFor, within } from "storybook/test";
 import type { Exchange } from "../../lib/conversation";
-import { NO_NOTICE, WidgetScreen, type NoticeProps } from "./WidgetScreen";
+import type { ExampleStyle } from "../../lib/examples";
+import {
+  NO_EXAMPLES,
+  NO_NOTICE,
+  WidgetScreen,
+  type ExampleProps,
+  type NoticeProps,
+} from "./WidgetScreen";
 
 const HEIGHT = 560;
 
@@ -23,6 +30,8 @@ const meta = {
     modeSwitch: { dark: false, onChange: fn() },
     overlay: null,
     notice: NO_NOTICE,
+    examples: NO_EXAMPLES,
+    contactUrl: null,
     intro: "주문, 배송, 환불을 물어볼 수 있습니다.",
     placeholder: "무엇을 도와드릴까요?",
     misconfigured: false,
@@ -1207,5 +1216,173 @@ export const DeniedLockedWideDark: Story = {
     const canvas = within(canvasElement);
     await expect(canvas.getByText("로그인이 거절되었습니다.")).toBeVisible();
     await expect(canvas.getByRole("textbox", { name: "질문" })).toBeDisabled();
+  },
+};
+
+const EXAMPLES = ["배송은 언제 와요?", "환불은 어떻게 하나요?", "주문을 취소하고 싶어요."];
+
+function examplesOf(style: ExampleStyle, questions: readonly string[] = EXAMPLES): ExampleProps {
+  return { questions, style, onAsk: fn() };
+}
+
+/** 첫 화면의 예시 질문(기본 모양인 세로 목록). 안내 아래에 이름 붙은 묶음 "예시 질문"이 서고 눈에 보이는 제목은 없다. */
+export const ExamplesList: Story = {
+  args: { examples: examplesOf("list") },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const group = canvas.getByRole("group", { name: "예시 질문" });
+    await expect(within(group).getAllByRole("button")).toHaveLength(3);
+    await expect(within(group).queryByRole("heading")).toBeNull();
+  },
+};
+
+/** 알약 모양. 위젯 설정으로는 고를 수 없어 스토리가 속성으로 직접 준다. */
+export const ExamplesPillsWide: Story = {
+  args: { examples: examplesOf("pills") },
+  parameters: { width: 400 },
+  play: async ({ canvasElement }) => {
+    const group = within(canvasElement).getByRole("group", { name: "예시 질문" });
+    await expect(within(group).getAllByRole("button")).toHaveLength(3);
+  },
+};
+
+/** 입력창 위의 띠 모양. 대화 자리 밖, 입력창 바로 위에 선다. 다크로 그려 본다. */
+export const ExamplesBandDark: Story = {
+  args: { examples: examplesOf("band") },
+  parameters: { width: 400 },
+  globals: { mode: "dark" },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const group = canvas.getByRole("group", { name: "예시 질문" });
+    await expect(canvas.getByRole("main")).not.toContainElement(group);
+    const box = canvas.getByRole("textbox", { name: "질문" }).getBoundingClientRect();
+    await expect(group.getBoundingClientRect().bottom).toBeLessThanOrEqual(box.top);
+  },
+};
+
+function longQuestion(n: number): string {
+  return `${String(n)}번째 ${"가나다라마바사아자차".repeat(10)}`.slice(0, 100);
+}
+
+const LONG_QUESTIONS = [1, 2, 3, 4].map(longQuestion);
+
+/**
+ * 100자짜리 질문 넷을 가장 좁은 폭에 그린다. 글은 단추 안에서 줄을 바꾸고(단추 밖으로 넘치지 않고), 넘치는 높이는 대화
+ * 자리가 세로로 스크롤한다. 스크롤하는 칸이 키보드로 닿을 수 있어야 해서(axe `scrollable-region-focusable`) 안의 단추가
+ * 포커스를 받는지를 axe 가 함께 본다.
+ */
+export const ExamplesLongFour: Story = {
+  args: { examples: examplesOf("list", LONG_QUESTIONS) },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const main = canvas.getByRole("main");
+    await expect(LONG_QUESTIONS.every((question) => question.length === 100)).toBe(true);
+    const group = canvas.getByRole("group", { name: "예시 질문" });
+    for (const button of within(group).getAllByRole("button")) {
+      // 공백 없이 이어진 100자도 단추 안에서 줄을 바꾼다.
+      await expect(button).toHaveStyle({ overflowWrap: "anywhere" });
+      await expect(button.scrollWidth).toBeLessThanOrEqual(button.clientWidth);
+    }
+    await expect(main.scrollHeight).toBeGreaterThan(main.clientHeight);
+    await expect(main.scrollWidth).toBeLessThanOrEqual(main.clientWidth);
+  },
+};
+
+/** 키보드로 누른다. 포커스를 받은 예시 질문에서 Enter 를 치면 그 글이 질문으로 나가고 입력창의 글은 건드리지 않는다. */
+export const ExamplesAskByKeyboard: Story = {
+  args: { examples: examplesOf("list"), draft: "쓰던 글" },
+  play: async ({ canvasElement, args, userEvent }) => {
+    const canvas = within(canvasElement);
+    canvas.getByRole("button", { name: "환불은 어떻게 하나요?" }).focus();
+    await userEvent.keyboard("{Enter}");
+    await expect(args.examples.onAsk).toHaveBeenCalledTimes(1);
+    await expect(args.examples.onAsk).toHaveBeenCalledWith("환불은 어떻게 하나요?");
+    await expect(args.onSend).not.toHaveBeenCalled();
+    await expect(args.onDraftChange).not.toHaveBeenCalled();
+    await expect(canvas.getByRole("textbox", { name: "질문" })).toHaveValue("쓰던 글");
+  },
+};
+
+/**
+ * 대화가 한 번이라도 시작되었으면 예시 질문이 서지 않는다. 끝난 대화로 그려 보내기가 막힌 덕에 숨는 것이 아니라 "대화가 비어
+ * 있어야 한다"는 규칙으로 숨는지 본다. 띠 모양으로 그리는 까닭은, 세로 목록은 대화가 있으면 안내 화면 자체가 그려지지 않아
+ * 이 규칙이 없어도 같게 보이기 때문이다.
+ */
+export const ExamplesHiddenInConversation: Story = {
+  args: {
+    examples: examplesOf("band"),
+    exchanges: [
+      {
+        id: 0,
+        request: "배송은 언제 와요?",
+        runId: "run_0",
+        calling: [],
+        tools: [],
+        approvals: [],
+        outcome: { kind: "finished", output: "내일 도착합니다." },
+      },
+    ],
+  },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).queryByRole("group", { name: "예시 질문" })).toBeNull();
+  },
+};
+
+/** 질문을 보낼 수 없는 때(로그인해야 하는 사이트의 로그인 전)에는 예시 질문이 서지 않는다. */
+export const ExamplesHiddenWhenLocked: Story = {
+  args: {
+    examples: examplesOf("list"),
+    login: {
+      line: LOCKED_LINE,
+      gate: { kind: "button", style: "card", button: loginButton() },
+      denial: null,
+      onTouch: fn(),
+    },
+    sendBlocked: true,
+    newConversationDisabled: true,
+  },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).queryByRole("group", { name: "예시 질문" })).toBeNull();
+  },
+};
+
+const CONTACT = "https://example.com/contact";
+/** 화면 읽기 프로그램이 읽는 링크 이름. CSS 가 있으면 글 사이에 공백이 낀다(components/molecules/ContactLink.tsx 의 주석). */
+const LINK_NAME = /^문의하기\s?\(새 탭에서 열림\)$/;
+
+/** 문의 링크만 있는 줄. 입력창 아래 줄의 오른쪽 끝에 "문의하기"가 서고 새 탭으로 열린다고 읽힌다. */
+export const ContactLinkAlone: Story = {
+  args: { contactUrl: CONTACT },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const link = canvas.getByRole("link", { name: LINK_NAME });
+    await expect(link).toHaveAttribute("href", CONTACT);
+    await expect(link).toHaveAttribute("target", "_blank");
+    await expect(link).toHaveAttribute("rel", "noopener");
+    const row = link.parentElement;
+    // 고지가 없는 줄이라 링크가 줄의 오른쪽 끝에 붙는다(줄의 오른쪽 안쪽 여백 16px 만 남는다).
+    await expect(row).toHaveStyle({ justifyContent: "flex-end" });
+    await expect(row?.getBoundingClientRect().right).toBeCloseTo(
+      link.getBoundingClientRect().right + 16,
+      0,
+    );
+    await expect(getComputedStyle(link).textDecorationLine).toBe("underline");
+  },
+};
+
+/**
+ * 고지 줄과 문의 링크가 한 줄에 서는 가장 좁은 폭. 글이 길어도 링크는 줄어들거나 줄을 바꾸지 않고 오른쪽 끝에 남으며, 링크는
+ * 고지 묶음 밖이다.
+ */
+export const NoticeLineWithContact: Story = {
+  args: { notice: noticeOf({}), contactUrl: CONTACT },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const group = canvas.getByRole("group", { name: "고지" });
+    const link = canvas.getByRole("link", { name: LINK_NAME });
+    await expect(group).not.toContainElement(link);
+    const box = link.getBoundingClientRect();
+    await expect(box.left).toBeGreaterThanOrEqual(group.getBoundingClientRect().right);
+    await expect(box.height).toBeLessThan(40);
   },
 };
