@@ -46,8 +46,8 @@ export interface Session {
   readonly dispatch: (action: Action) => void;
   /** 받은 토큰의 묶음이 앞서 든 묶음과 같은가. 앞서 든 것이 없으면(처음이면) 참이다. */
   readonly matches: (bundle: Bundle) => boolean;
-  /** 받은 토큰의 묶음을 든다. 다음 견주기는 이것과 한다. */
-  readonly hold: (bundle: Bundle) => void;
+  /** 받은 토큰의 묶음을 든다. 다음 견주기는 이것과 한다. `null` 이면 든 것을 놓는다(저장 효과가 든 묶음이 없으면 저장하지 않는다). */
+  readonly hold: (bundle: Bundle | null) => void;
   /** 입력창 위 재접속 띠를 세우거나(값) 걷는다(null). */
   readonly reconnecting: (reconnect: Reconnect | null) => void;
   /** 앞 사람의 대화다. 열린 일을 끊고 저장과 화면을 비운다. */
@@ -661,9 +661,12 @@ export async function restore(
   }
   if (authorized.kind === "no-token") {
     // 사이트가 로그인 상태로 답했으면 되돌릴 대화가 없는 빈 화면이고, 그 화면은 로그인 상태 화면이 그린다. `signed-out` 은
-    // 저장도 앞 사람의 것이라 함께 지운다. 받지 못한 것이면 지금처럼 알림이다.
+    // 저장도 앞 사람의 것이라 함께 지운다. `denied` 는 누구인지 말하지 않아 저장을 지우지 않고, 들어 둔 묶음도 놓아 저장
+    // 효과가 빈 대화로 덮지 못하게 한다. 받지 못한 것이면 지금처럼 알림이다.
     if (authorized.because === "signed-out") {
       session.signedOut();
+    } else if (authorized.because === "denied") {
+      session.hold(null);
     }
     settled(authorized.because === "unreadable" ? "unauthorized" : "ready");
     return;

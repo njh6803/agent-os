@@ -238,7 +238,10 @@ export function ConnectedWidget({
       }}
       // "다시 보내기"는 그 교환의 요청을 다시 보낼 뿐이라 입력창을 비우지 않는다. 그 요청이 422·429 로 돌아오면
       // 명세대로 입력창에 넣어, 쓰던 글을 덮는다(위 useConversation 의 onReturn).
-      onRetry={send}
+      onRetry={(request) => {
+        setDenial(null);
+        send(request);
+      }}
       onNewConversation={() => {
         setDenial(null);
         reset();

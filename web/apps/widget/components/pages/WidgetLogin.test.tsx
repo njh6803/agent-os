@@ -6,7 +6,7 @@ import { act, cleanup, screen, waitFor, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { describe, expect, test, vi } from "vitest";
 import { fakeWindowOpen } from "../../testing/loginWindow";
-import { network } from "../../testing/network";
+import { network, rejection } from "../../testing/network";
 import { showDocument } from "../../testing/signals";
 import { onTokenRequest, post, serveTimedTokens, siteToken } from "../../testing/site";
 import {
@@ -288,6 +288,26 @@ describe("signed-out 화면", () => {
     expect(screen.queryByText("배송 어디쯤이에요?")).toBeNull();
     expect(sessionStorage.length).toBe(0);
   });
+
+  test("뜰 때 저장한 대화가 있어도 denied 는 그 저장을 지우지도 빈 대화로 덮지도 않는다", async () => {
+    serveSettings();
+    const site = serveAnswers(signedIn());
+    onStart(FINISHED);
+    const user = openWidget("site=shop");
+    await opened();
+    await ask(user, "배송 어디쯤이에요?");
+    await findOutput("도착 예정입니다.");
+    expect(sessionStorage.length).toBeGreaterThan(0);
+    const saved = JSON.stringify(Object.entries(sessionStorage));
+    cleanup();
+
+    site.answer = { status: "denied", message: "거절", anonymous: true };
+    openWidget("site=shop");
+
+    await screen.findByRole("alert");
+    await settle();
+    expect(JSON.stringify(Object.entries(sessionStorage))).toBe(saved);
+  });
 });
 
 describe("로그인 단추", () => {
@@ -564,6 +584,31 @@ describe("denied 화면", () => {
     await ask(user, "배송 어디쯤이에요?");
     await findOutput("도착 예정입니다.");
     expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  test("실패한 교환의 '다시 보내기'를 눌러도 알림이 걷힌다", async () => {
+    serveSettings();
+    const site = serveAnswers(signedIn());
+    let call = 0;
+    onStart(() => {
+      call += 1;
+      return call === 1 ? rejection(500) : FINISHED();
+    });
+    const user = openWidget("site=shop");
+    await opened();
+    await ask(user, "배송 어디쯤이에요?");
+    const failure = await screen.findByRole("alert");
+
+    site.answer = { status: "denied", message: "거절", anonymous: true };
+    showDocument();
+    await screen.findByText("거절");
+
+    // 익명 토큰은 알림을 걷지 않으므로, 알림이 걷히면 다시 보내기가 걷은 것이다.
+    site.answer = { token: siteToken("anonymous") };
+    await user.click(within(failure).getByRole("button", { name: "다시 보내기" }));
+
+    await findOutput("도착 예정입니다.");
+    expect(screen.queryByText("거절")).toBeNull();
   });
 
   test("질문을 보내다 거절을 받으면 질문이 입력창으로 돌아오고 거절 알림만 선다", async () => {

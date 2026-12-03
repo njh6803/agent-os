@@ -1,0 +1,47 @@
+# widget-login-state 티켓 07 의 변이 표. PR 직전 CodeRabbit CLI 가 짚은 둘을 겨눈다. 거절을 받고 뜰 때 저장한 대화가 빈
+# 대화로 덮이는 것(drivers.ts 의 restore)과, "다시 보내기"가 거절 알림을 걷지 않는 것(ConnectedWidget.tsx 의 onRetry).
+# 두 시험은 고치기 전 코드에서 빨간 것을 보고 썼다.
+#   PYTHONUTF8=1 uv run python tools/mutate.py .scratch/widget-login-state/probes/login_screen_mutations.toml [번호 ...]
+# pages 러너는 `pnpm -C web install` 이 된 체크아웃에서 돈다.
+
+[runner.pages]
+command = ["pnpm", "exec", "vitest", "run", "--project", "widget-pages"]
+cwd = "web"
+judge = "vitest"
+
+[[mutation]]
+name = "거절을 받은 되돌리기가 든 묶음을 놓지 않으면 저장한 대화가 지워져 빨갛다"
+runner = "pages"
+tests = ["apps/widget/components/pages/WidgetLogin.test.tsx", "-t", "denied 는 그 저장을"]
+expect = "red"
+expect_output = ["expected '[]' to be"]
+
+[[mutation.edit]]
+file = "web/apps/widget/components/pages/drivers.ts"
+old = '''
+    } else if (authorized.because === "denied") {
+      session.hold(null);
+    }
+'''
+new = '''
+    }
+'''
+
+[[mutation]]
+name = "다시 보내기가 거절 알림을 걷지 않으면 알림이 남아 빨갛다"
+runner = "pages"
+tests = ["apps/widget/components/pages/WidgetLogin.test.tsx", "-t", "눌러도 알림이 걷힌다"]
+expect = "red"
+expect_output = ['expected <p class="text-body font-semibold"></p> to be null']
+
+[[mutation.edit]]
+file = "web/apps/widget/components/pages/ConnectedWidget.tsx"
+old = '''
+      onRetry={(request) => {
+        setDenial(null);
+        send(request);
+      }}
+'''
+new = '''
+      onRetry={send}
+'''

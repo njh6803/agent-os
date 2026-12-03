@@ -104,3 +104,54 @@ open-session을 부른다 2026-12-03T08:07:35Z
 - 위젯 e2e 전체(`pnpm -C web/apps/widget exec playwright test`): 40개 통과(1.6분, 종료 코드 0). 로그인 e2e 여덟은 따로도 통과했다.
 - 사진 비교와 `-m llm_widget`은 다시 돌리지 않았다. 고친 것은 화면 코드가 아니라 `signed-out`·`denied`를 질문 중에 받는 길과 주석·문서·시험 이름뿐이라 그려지는 화면(스토리)이 바뀌지 않았다. 스토리 파일은 주석 한 줄만 고쳤다.
 - `sync-design-system 확인`(이 세션): 결과 `clean`, 결정 `continue`.
+
+## PR 직전 리뷰 (CodeRabbit CLI)
+
+CLI는 `Seat: not assigned`(Plan: Free)에서도 `review_completed`까지 돌았다. `--dir web/apps/widget`으로 좁혔고 지적은 6건(유효 4, 오탐 2)이다. `web/packages/*`와 루트 직속 파일은 보지 못했다. 코드를 읽어 판정한 것이고 지적마다 근거를 코드에서 다시 열었다.
+
+**고친 것**
+
+- 뜰 때 거절(`denied`)을 받으면 저장한 대화가 지워진다(Major, 이 PR이 만든 퇴행): `restore`가 저장한 묶음을 먼저 들어 두고 `denied`를 `ready`로 풀자, 저장 효과가 든 묶음과 빈 대화로 저장을 덮어(빈 대화를 저장하면 키가 지워졌다) 같은 사람의 저장이 사라졌다. 거절은 누구인지 말하지 않으므로 저장을 지우지 않는다. `Session.hold`가 `null`을 받게 하고 `denied`면 묶음을 놓아 저장 효과가 그냥 지나가게 했다. 시험은 고치기 전 코드에서 빨간 것(저장이 `[]`가 됨)을 먼저 봤다. `EMBED.md`에 뜰 때 거절을 받아도 저장한 대화는 그대로라고 적었다.
+- 실패한 교환의 "다시 보내기"가 거절 알림을 걷지 않는다(Minor): `onRetry={send}`가 `setDenial(null)`을 건너뛰어 `EMBED.md`의 질문을 보낼 때 걷힌다는 문장과 어긋났다. 한 줄로 고쳤고 시험이 고침을 되돌리면 알림이 남아 빨갛다.
+- 두 고침의 변이는 `.scratch/widget-login-state/probes/login_screen_mutations.toml`에 있고 `tools/mutate.py`로 둘 다 기대한 빨강을 봤다.
+
+**남긴 것과 이유**
+
+- 연결이 바뀐 뒤 앞 연결의 늦은 답이 새 연결의 화면을 덮을 수 있다(`ConnectedWidget`의 `observe`가 연결 사이에 공유됨, `useLoginWindow`의 `renew()` 답이 바뀐 연결의 `receive`로 감)(Minor 둘, 뿌리가 같다): 값 파일을 다시 받아 길이 바뀌는 드문 길에서만 나고, 고치려면 연결마다 닫히는 관찰자와 현재 연결 견줌을 연결 생애 주기에 넣어야 해 값이 작지 않다. 티켓 09가 `expired`를 같은 규칙에 더하며 이 자리를 다시 열므로 그때 합친다. 일지 "다음"에 적는다.
+- `EMBED.md` 178행의 반례 후보(보류): 질문이 물음을 같이 쓰다(`claimed`) "새 대화"로 일이 끊기면 `signedOut()`이 중단 가드에 막혀 쓰던 글과 든 묶음이 남는다. 코드로 경로는 확인했고 시험으로 재현하지는 않았다. 해는 쓰던 글이 남는 것이라 작아 고치지 않고 `EMBED.md`의 그 문장을 좁혀 "코드를 읽어 본 것이고 시험으로 재지 않았다"고 적었다.
+- `window.open(url, "_blank")`가 `closed` 폴링 때문에 noopener를 줄 수 없고, 로그인 페이지가 COOP를 걸면 `closed`가 일찍 참이 될 수 있다(보류): 로그인 페이지가 COOP를 걸었을 때를 재 보지 않았다. 주소는 `isAcceptedAddress`가 https와 localhost만 받아 `javascript:`는 막히고 링크는 `rel="noopener"`다. 재지 못한 것으로 `EMBED.md`의 "잰 것과 재지 못한 것"에 한 문장을 더했다(그 정책이 걸리면 `closed`가 일찍 참이 된다는 것은 알려진 동작을 따른 어림이라고 적었다).
+- 지난 답이 `signed-out`이면 창 포커스만으로 쓰던 글이 지워지는 것(보류): 명세대로의 동작이다.
+- 오탐 둘: `WidgetScreen.tsx:237`이 `denied`가 `restore`를 `unauthorized`로 남긴다고 한 것은 코드(`drivers.ts`)가 `denied`를 `ready`로 풀어 근거가 없다(위 저장 덮어쓰기와는 별개로 유효했다). `keeper.ts`의 `observe`가 던져 `tail`이 막힌다는 지적은 지금 관찰자가 `setLast`와 `setDenial`뿐이라 던지지 않는다.
+- 보안: 타이머 중복·누수 없음, `token`·`name`·거절 문장은 `console.error`나 이벤트에 실리지 않음, 로그인 주소는 https·localhost만 받음.
+
+**다시 돌린 명령**
+
+- 위젯 단위·페이지 시험 전체(`vitest --project widget-pages --project node apps/widget`): 35개 파일 769개 통과(시험 둘을 더했다). `eslint --max-warnings 0`(고친 파일), `tsc --noEmit`(위젯), `prettier --check`: 출력 없이 통과.
+- 위젯 e2e와 사진 비교는 다시 돌리지 않았다. 고친 것은 되돌리기와 "다시 보내기" 처리기의 상태 한 줄씩이라 그려지는 화면(스토리)이 바뀌지 않았다. 커밋의 pre-commit이 린트·타입·변이 표 검사를 돌린다.
+
+## 회고
+
+후보 일곱을 냈다. 승인 둘(대기열 항목 셋에 회차를 더함), 기각 다섯, 넘김 없음. 둘 다 5회차에 못 미쳐 이 세션에서 반영하지 않는다. 사용자에게 묻지 않았다.
+
+**승인(회차로 센다)**
+
+- 낡은 변이 표 원문이 병렬 검사 612.5초가 모두 `Passed`인 뒤에야 `check-mutations`에 걸렸다. 위젯 소스 몇 줄(입력창의 `disabled` 줄, `useChosenMode` 호출, `drivers.ts`의 `no-token` 갈래)을 바꾸고도 그 줄을 되돌리던 다른 기능의 변이 표 넷을 미리 `mutate.py --check`로 보지 않았다. 값싼 검사가 늦게 도는 순서와 표를 미리 보지 않는 것이 한 사건이라 두 항목에 한 회차씩 더했다. `precommit-cheap-checks-after-slow` 4회차, `mutation-table-checked-late` 3회차. 처방은 앞의 것이 훅 순서 바꾸기이고 뒤의 것이 표를 부르기 전의 `--check` 지침 한 줄이다(뒤의 것은 더하는 것이라 5회차에 반영한다). 항목 찾기는 `--search mutate.*--staged`, `변이.*표.*원문`, `check-mutations`로 했고 열린 둘과 닫힌 항목들이 걸렸으며 같은 처방을 든 열린 항목에 더했다.
+- `커밋 뒤` 인계 계기가 커밋이 백그라운드로 pre-commit을 도는 중에 와서, 결과를 보기 전에 `handoff.md`를 열었다. `handoff-trigger-before-background-commit-ends` 26회차.
+
+**기각**
+
+- 셀프 리뷰가 낸 Major(`signed-out`·`denied`가 질문·결정·다시 잇기·저장 되돌리기 길에서 로그인 화면으로 가지 않았다): 리뷰가 잡도록 둔 기준이고 리뷰가 제 몫을 했다.
+- PR 직전 CLI가 낸 Major(뜰 때 거절을 받으면 저장한 대화가 지워진다)와 Minor: 리뷰의 몫이다. 이 세션이 만든 퇴행이지만 리뷰가 PR을 열기 전에 잡았다.
+- 일지에 쓴 "이미 `EMBED.md`에 있다"가 거짓이었던 것(COOP 문장이 없었다): 같은 세션이 근거를 grep해 고쳤고 `code-review` 6단계 1이 이미 근거를 끝까지 열고 쓰라고 한다. 새 사건이 아니라 그 지침의 어김을 스스로 잡은 것이다.
+- `merge.md` 전체(약 2.3만 자)를 읽어 큰 결과 알림이 온 것: 알림 훅이 그 자리에서 알렸다.
+- 일지의 따옴표 인용 둘이 `check-quotes` 경고에 걸린 것: 그 검사가 알렸고 따옴표를 떼어 고쳤다.
+
+**만료**: `uv run python tools/queue_open_rows.py`와 `--ref origin/dev` 두 출력 모두 만료할 항목이 없다.
+
+## 다음
+
+- 티켓 06(`06-notice-gate-and-line.md`)은 나란히 도는 다른 세션이 맡는다. 같은 파일(`ConnectedWidget.tsx`, `WidgetScreen.tsx`, `drivers.ts`, `keeper.ts`, `answer.ts`, `EMBED.md`, 변이 표 `mode_mutations.toml` 등)을 고치므로, 이 PR이 먼저 병합되면 06 세션이 기준 브랜치를 합치며 글자 충돌을 푼다. 변이 표(`token_answer_mutations.toml`, `mode_mutations.toml`, `conversation_mutations.toml`, `widget_app_mutations.toml`)의 원문이 이 PR로 한 번씩 바뀌었으므로, 합친 뒤 `uv run python tools/mutate.py --check <표>`로 원문이 한 번씩인지 먼저 본다(`mutation-table-checked-late`).
+- 이 PR이 병합되면 티켓 08(`08-logout-from-widget.md`, 07을 기다린다)이 풀린다. 10은 06을, 09는 06·07·10을, 11은 04·07·08을, 12는 06을 기다린다(각 티켓의 Blocked by). 08은 이 PR이 둔 이름 줄과 시험용 사이트(`e2e/login-site.ts`에서 `/logout` 끝점을 08의 몫으로 뺐다)를 쓴다.
+- 티켓 09가 `expired`를 같은 규칙에 더하며 이 PR이 남긴 자리를 다시 연다. 그때 함께 본다: (1) 연결이 바뀐 뒤 앞 연결의 늦은 답이 새 연결의 화면을 덮는 길(`ConnectedWidget`의 `observe`가 연결 사이에 공유되고 `useLoginWindow`의 `renew()` 답이 바뀐 연결의 `receive`로 간다. PR 직전 CLI의 Minor 둘, 일지 "PR 직전 리뷰"), (2) `ConnectedWidget`이 로그인 화면 모델 약 50줄을 짓는 것과 `locked` 판정이 `ConnectedWidget`·`WidgetScreen`에 나뉜 것, (3) `LoginWindow` 이름과 `window` 매개변수의 겹침, `data-login-press` 문자열이 퍼진 것(셀프 리뷰의 Minor·Nit).
+- 열린 문제(재지 않았다): 질문이 물음의 답을 기다리다 "새 대화"로 끊기면 `signed-out`의 지우기가 일어나지 않아 쓰던 글과 든 묶음이 남는다(`EMBED.md` 178행 근처에 읽어서 본 것으로 적었다). 로그인 페이지가 `Cross-Origin-Opener-Policy`를 걸었을 때 `closed`가 일찍 참이 되는지도 재지 않았다(`EMBED.md` "잰 것과 재지 못한 것").
+- 대기열: `precommit-cheap-checks-after-slow` 4회차, `mutation-table-checked-late` 3회차, `handoff-trigger-before-background-commit-ends` 26회차를 더했다. 5회차에 닿은 것은 없다.
