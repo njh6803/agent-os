@@ -19,6 +19,9 @@
 //   `notice-acknowledged` 를 실어 토큰을 다시 묻고, 마지막 답이 `notice-required` 가 아니게 되면 덮개가 걷힌다. 위젯은 확인을
 //   어디에도 저장하지 않는다(기록하는 쪽은 사이트다). 보일 전문이 없거나 위젯 설정을 받을 `site` 가 없으면 덮개를 세울 수
 //   없어 설정이 잘못된 것으로 다룬다(lib/notice.ts).
+// - 예시 질문(widget-login-state 명세 "예시 질문")은 값 파일의 요청 글자 수 상한으로 거른 뒤(lib/examples.ts) 화면에 넘기고,
+//   누르면 입력창을 거치지 않고 `send` 로 질문을 보낸다. 입력창에 적던 글은 그대로 둔다. 문의 링크는 위젯 설정의 주소를
+//   그대로 넘긴다(주소의 검사는 위젯 설정을 옮길 때 지났다).
 // - 넘겨받은 문제는 하나마다 console.error 로 남긴다. 임베드가 다시 그려도 글이 같으면 다시 남기지 않는다.
 import type { Mode, ThemeKey } from "@agent-os/ui";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -28,6 +31,7 @@ import { connect, type EmbedConnection } from "../../lib/connection";
 import { phaseOf, waitingApproval } from "../../lib/conversation";
 import type { Embed } from "../../lib/embed";
 import { asksAgainOnTouch, DEFAULT_DENIAL, isSignedInAnswer, screenOf } from "../../lib/login";
+import { selectExamples, type SelectedExamples } from "../../lib/examples";
 import { noticeGateProblem } from "../../lib/notice";
 import { modeSwitchOf, resolveWidget } from "../../lib/resolve";
 import { useConversation } from "./useConversation";
@@ -171,6 +175,14 @@ export function ConnectedWidget({
       setNoticeOpen(false);
     }
   }, [gating]);
+  // 예시 질문. 요청 글자 수 상한을 알아야 거를 수 있어 값 파일을 받은 뒤에만 서고, 거른 질문의 까닭은 문제로 남긴다.
+  const examples = useMemo<SelectedExamples>(
+    () =>
+      values === null
+        ? { shown: [], problems: [] }
+        : selectExamples(resolved.exampleQuestions, values.requestChars),
+    [resolved.exampleQuestions, values],
+  );
   const screen = screenOf(last);
   const loginWindow = useLoginWindow(resolved.loginUrl, connection, last, receive, check, () => {
     setDenial(null);
@@ -234,8 +246,14 @@ export function ConnectedWidget({
   // 배열은 그릴 때마다 새로 올 수 있어 앞서 남긴 글과 견준다.
   const logged = useRef<string | null>(null);
   const resolvedProblems = resolved.problems;
+  const exampleProblems = examples.problems;
   useEffect(() => {
-    const all = [...problems, ...resolvedProblems, ...(gateProblem === null ? [] : [gateProblem])];
+    const all = [
+      ...problems,
+      ...resolvedProblems,
+      ...exampleProblems,
+      ...(gateProblem === null ? [] : [gateProblem]),
+    ];
     const key = JSON.stringify(all);
     if (key === logged.current) {
       return;
@@ -244,7 +262,7 @@ export function ConnectedWidget({
     for (const problem of all) {
       console.error(problem);
     }
-  }, [problems, resolvedProblems, gateProblem]);
+  }, [problems, resolvedProblems, exampleProblems, gateProblem]);
 
   const received = receivedOf(receiving.status);
   const phase = phaseOf(conversation);
@@ -271,6 +289,16 @@ export function ConnectedWidget({
         onOpenChange: setNoticeOpen,
         gate,
       }}
+      examples={{
+        questions: examples.shown,
+        style: resolved.exampleStyle,
+        // 예시 질문은 입력창을 거치지 않아 입력창에 적던 글을 지우지 않는다. 질문의 보내기가 거절 알림을 거둔다.
+        onAsk: (question) => {
+          setDenial(null);
+          send(question);
+        },
+      }}
+      contactUrl={resolved.contactUrl}
       intro={resolved.intro}
       placeholder={resolved.placeholder}
       misconfigured={misconfigured}

@@ -16,8 +16,13 @@ export interface CharNote {
   readonly overText: string | null;
 }
 
+/** 글자 수. 코드 포인트로 센다. */
+export function charCount(text: string): number {
+  return Array.from(text).length;
+}
+
 export function charNote(text: string, limit: number): CharNote {
-  const count = Array.from(text).length;
+  const count = charCount(text);
   const over = count > limit;
   return {
     over,

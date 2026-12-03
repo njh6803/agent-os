@@ -1,0 +1,235 @@
+# widget-login-state 티켓 10 의 변이 표. 예시 질문 거르기(lib/examples.ts), 예시 질문이 서고 사라지는 조건과 눌렀을 때의
+# 포커스(components/pages/WidgetScreen.tsx), 문의 링크(components/molecules/ContactLink.tsx, organisms/NoticeLine.tsx,
+# lib/resolve.ts)를 겨눈다. 시험은 구현과 함께 써서 빨강을 본 적이 없던 줄이라, 변이를 넣어 시험이 그 줄을 지키는지 본다. 표지는
+# 변이를 손으로 넣어 실패 출력을 본 뒤 골랐고, 고른 단언이 실패할 때만 나오는 문구다.
+#   PYTHONUTF8=1 uv run python tools/mutate.py .scratch/widget-login-state/probes/example_contact_mutations.toml [번호 ...]
+# node·pages·stories 러너는 `pnpm -C web install` 이 된 체크아웃에서 돈다.
+
+[runner.node]
+command = ["pnpm", "exec", "vitest", "run", "--project", "node"]
+cwd = "web"
+judge = "vitest"
+
+[runner.pages]
+command = ["pnpm", "exec", "vitest", "run", "--project", "widget-pages"]
+cwd = "web"
+judge = "vitest"
+
+[runner.stories]
+command = ["pnpm", "exec", "vitest", "run", "--project", "widget-storybook"]
+cwd = "web"
+judge = "vitest"
+
+# --- 예시 질문 거르기(lib/examples.ts) -------------------------------------------------------------------------------
+
+[[mutation]]
+name = "그리는 수의 상한을 다섯으로 넓히면 빨갛다"
+runner = "node"
+tests = ["apps/widget/lib/examples.test.ts", "-t", "넷을 넘는 질문은 그리지 않고"]
+expect = "red"
+expect_output = ["expected [ '하나', '둘', '셋', '넷', '다섯' ] to deeply equal [ '하나', '둘', '셋', '넷' ]"]
+
+[[mutation.edit]]
+file = "web/apps/widget/lib/examples.ts"
+old = '''
+export const MAX_EXAMPLES = 4;
+'''
+new = '''
+export const MAX_EXAMPLES = 5;
+'''
+
+[[mutation]]
+name = "100자를 넘는 것이 아니라 100자 이상을 거르면 빨갛다"
+runner = "node"
+tests = ["apps/widget/lib/examples.test.ts", "-t", "100자는 그리고 101자는"]
+expect = "red"
+expect_output = ["expected [] to deeply equal [ Array(1) ]"]
+
+[[mutation.edit]]
+file = "web/apps/widget/lib/examples.ts"
+old = '''
+    } else if (charCount(question) > limit) {
+'''
+new = '''
+    } else if (charCount(question) >= limit) {
+'''
+
+[[mutation]]
+name = "요청 글자 수 상한을 보지 않으면 빨갛다"
+runner = "node"
+tests = ["apps/widget/lib/examples.test.ts", "-t", "요청 글자 수 상한과 같은 글은"]
+expect = "red"
+expect_output = ["…(1) ] to deeply equal [ '가가가가가가가가가가가가가가가가가가가가' ]"]
+
+[[mutation.edit]]
+file = "web/apps/widget/lib/examples.ts"
+old = '''
+  const limit = Math.min(MAX_EXAMPLE_CHARS, requestChars);
+'''
+new = '''
+  const limit = MAX_EXAMPLE_CHARS + 0 * requestChars;
+'''
+
+[[mutation]]
+name = "공백뿐인 글을 빈 글로 보지 않으면 빨갛다"
+runner = "node"
+tests = ["apps/widget/lib/examples.test.ts", "-t", "빈 글과 공백뿐인 글은"]
+expect = "red"
+expect_output = ["expected [ '   ', '\\n\\t', '정상' ] to deeply equal [ '정상' ]"]
+
+[[mutation.edit]]
+file = "web/apps/widget/lib/examples.ts"
+old = '''
+    } else if (question.trim() === "") {
+'''
+new = '''
+    } else if (question === "") {
+'''
+
+[[mutation]]
+name = "글자 수를 코드 포인트가 아니라 UTF-16 칸으로 세면 빨갛다"
+runner = "node"
+tests = ["apps/widget/lib/examples.test.ts", "-t", "글자 수는 코드 포인트로 센다"]
+expect = "red"
+expect_output = ["expected [] to deeply equal [ '😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀…' ]"]
+
+[[mutation.edit]]
+file = "web/apps/widget/lib/chars.ts"
+old = '''
+  return Array.from(text).length;
+'''
+new = '''
+  return text.length;
+'''
+
+# --- 예시 질문이 서고 사라지는 조건(components/pages/WidgetScreen.tsx) ---------------------------------------------------
+
+[[mutation]]
+name = "대화가 비었는지 보지 않으면 띠 모양이 첫 질문 뒤에도 서서 빨갛다"
+runner = "stories"
+tests = ["apps/widget/components/pages/WidgetScreen.stories.tsx", "-t", "Examples Hidden In Conversation"]
+expect = "red"
+expect_output = ['+   aria-label="예시 질문"']
+
+[[mutation.edit]]
+file = "web/apps/widget/components/pages/WidgetScreen.tsx"
+old = '''
+    canAsk && examples.questions.length > 0 && exchanges.length === 0 && !restarted;
+'''
+new = '''
+    canAsk && examples.questions.length > 0;
+'''
+
+[[mutation]]
+name = "질문을 보낼 수 있는지 보지 않으면 막힌 화면에도 서서 빨갛다"
+runner = "pages"
+tests = ["apps/widget/components/pages/WidgetExamples.test.tsx", "-t", "고지 확인 덮개가 선 화면에서는"]
+expect = "red"
+expect_output = ['expected <div role="group" …(2)>…(3)</div> to be null']
+
+[[mutation.edit]]
+file = "web/apps/widget/components/pages/WidgetScreen.tsx"
+old = '''
+  const canAsk = !composerDisabled && !sendBlocked;
+'''
+new = '''
+  const canAsk = true;
+'''
+
+[[mutation]]
+name = "눌렀을 때 입력창으로 포커스를 돌리지 않으면 빨갛다"
+runner = "pages"
+tests = ["apps/widget/components/pages/WidgetExamples.test.tsx", "-t", "누르면 그 글이 입력창을 거치지 않고"]
+expect = "red"
+expect_output = ["expected <body><div>…(1)</div></body> to be <textarea …(4)></textarea> // Object.is equality"]
+
+[[mutation.edit]]
+file = "web/apps/widget/components/pages/WidgetScreen.tsx"
+old = '''
+              refocus={closedCount + askedCount}
+'''
+new = '''
+              refocus={closedCount}
+'''
+
+# --- 문의 링크 -------------------------------------------------------------------------------------------------------
+
+[[mutation]]
+name = "문의 링크가 연 창과의 연결을 끊지 않으면 빨갛다"
+runner = "pages"
+tests = ["apps/widget/components/pages/WidgetExamples.test.tsx", "-t", "검사를 지난 주소면 입력창 아래 줄에"]
+expect = "red"
+expect_output = ["expected 'external' to be 'noopener' // Object.is equality"]
+
+[[mutation.edit]]
+file = "web/apps/widget/components/molecules/ContactLink.tsx"
+old = '''
+      rel="noopener"
+'''
+new = '''
+      rel="external"
+'''
+
+[[mutation]]
+name = "문의 링크를 새 탭으로 열지 않으면 빨갛다"
+runner = "pages"
+tests = ["apps/widget/components/pages/WidgetExamples.test.tsx", "-t", "검사를 지난 주소면 입력창 아래 줄에"]
+expect = "red"
+expect_output = ["expected '_self' to be '_blank' // Object.is equality"]
+
+[[mutation.edit]]
+file = "web/apps/widget/components/molecules/ContactLink.tsx"
+old = '''
+      target="_blank"
+'''
+new = '''
+      target="_self"
+'''
+
+[[mutation]]
+name = "위젯 설정의 문의 링크를 화면에 넘기지 않으면 빨갛다"
+runner = "pages"
+tests = ["apps/widget/components/pages/WidgetExamples.test.tsx", "-t", "검사를 지난 주소면 입력창 아래 줄에"]
+expect = "red"
+expect_output = ['Unable to find an accessible element with the role "link" and name']
+
+[[mutation.edit]]
+file = "web/apps/widget/lib/resolve.ts"
+old = '''
+    contactUrl: settings?.contactUrl ?? null,
+'''
+new = '''
+    contactUrl: null,
+'''
+
+[[mutation]]
+name = "고지가 없을 때 링크를 오른쪽 끝에 세우지 않으면 빨갛다"
+runner = "stories"
+tests = ["apps/widget/components/pages/WidgetScreen.stories.tsx", "-t", "Contact Link Alone"]
+expect = "red"
+expect_output = ["- justifyContent: flex-end;"]
+
+[[mutation.edit]]
+file = "web/apps/widget/components/organisms/NoticeLine.tsx"
+old = '''
+      className={`flex shrink-0 items-baseline gap-3 border-t border-border px-4 py-2 text-small text-text-muted ${notice ? "" : "justify-end"}`}
+'''
+new = '''
+      className={`flex shrink-0 items-baseline gap-3 border-t border-border px-4 py-2 text-small text-text-muted ${notice ? "" : ""}`}
+'''
+
+[[mutation]]
+name = "예시 질문 단추의 긴 글이 줄을 바꾸지 않으면 빨갛다"
+runner = "stories"
+tests = ["apps/widget/components/pages/WidgetScreen.stories.tsx", "-t", "Examples Long Four"]
+expect = "red"
+expect_output = ["- overflowWrap: anywhere;"]
+
+[[mutation.edit]]
+file = "web/apps/widget/components/molecules/ExampleQuestions.tsx"
+old = '''
+  list: `block w-full cursor-pointer rounded-m border border-border bg-transparent px-3 py-2 text-left text-body text-text wrap-anywhere hover:bg-bg-hover ${FOCUS}`,
+'''
+new = '''
+  list: `block w-full cursor-pointer rounded-m border border-border bg-transparent px-3 py-2 text-left text-body text-text whitespace-nowrap hover:bg-bg-hover ${FOCUS}`,
+'''
