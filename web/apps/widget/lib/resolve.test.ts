@@ -35,8 +35,26 @@ test("위젯 설정도 속성도 없으면 기본값이다", () => {
     mode: null,
     modeSwitch: "shown",
     placeholder: DEFAULT_PLACEHOLDER,
+    noticeSummary: null,
+    noticeFull: null,
+    noticeFullStyle: "inline",
     problems: [],
   });
+});
+
+test("고지의 세 항목은 위젯 설정이 정하고 임베드 속성이 없다", () => {
+  const resolved = resolveWidget(
+    WITH_SITE,
+    settingsOf({
+      agent: "order-helper",
+      notice_summary: "질문은 기록됩니다.",
+      notice_full: "첫 문단\n\n둘째 문단",
+      notice_full_style: "card",
+    }),
+  );
+  expect(resolved.noticeSummary).toBe("질문은 기록됩니다.");
+  expect(resolved.noticeFull).toBe("첫 문단\n\n둘째 문단");
+  expect(resolved.noticeFullStyle).toBe("card");
 });
 
 test("속성이 없으면 위젯 설정의 값으로 뜬다", () => {
@@ -60,6 +78,9 @@ test("속성이 없으면 위젯 설정의 값으로 뜬다", () => {
     mode: "dark",
     modeSwitch: "shown",
     placeholder: "질문을 적어 주세요",
+    noticeSummary: null,
+    noticeFull: null,
+    noticeFullStyle: "inline",
     problems: [],
   });
 });

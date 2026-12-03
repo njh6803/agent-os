@@ -42,7 +42,9 @@ export function elementCsp(widgetOrigin: string): string {
 }
 
 const SITE_SCRIPT = `// 페이지 안 위젯의 사이트 스크립트. 번들보다 먼저 돈다. 질의 \`answer\` 가 토큰 함수의 답의 꼴을 고른다. 없으면 토큰 글자만,
-// \`object\` 면 \`{ token, signedIn, name }\`, \`signed-out\` 이면 상태 답이다. 함수가 받은 인자를 \`data-token-arguments\` 에 JSON 으로 적는다.
+// \`object\` 면 \`{ token, signedIn, name }\`, \`signed-out\` 이면 상태 답이다. \`notice\` 면 까닭 \`notice-acknowledged\` 를 받기 전까지
+// \`{ status: "notice-required" }\` 로 답하고 받은 뒤부터 토큰 글자를 준다(고지 확인을 받는 사이트 흉내). 함수가 받은 인자를
+// \`data-token-arguments\` 에 JSON 으로 적는다.
 document.body.dataset.tokenCalls = "0";
 document.body.dataset.tokenArguments = "[]";
 document.body.dataset.violations = "";
@@ -51,6 +53,7 @@ document.addEventListener("securitypolicyviolation", (event) => {
 });
 const answer = new URLSearchParams(location.search).get("answer");
 const widget = document.querySelector("agent-os-widget");
+let acknowledged = false;
 if (widget !== null) {
   widget.tokenProvider = async (argument) => {
     document.body.dataset.tokenCalls = String(Number(document.body.dataset.tokenCalls) + 1);
@@ -59,6 +62,14 @@ if (widget !== null) {
     document.body.dataset.tokenArguments = JSON.stringify(seen);
     if (answer === "signed-out") {
       return { status: "signed-out" };
+    }
+    if (answer === "notice") {
+      if (argument !== undefined && argument !== null && argument.reason === "notice-acknowledged") {
+        acknowledged = true;
+      }
+      if (!acknowledged) {
+        return { status: "notice-required" };
+      }
     }
     const token = await (await fetch("/token")).text();
     return answer === "object" ? { token, signedIn: true, name: ${JSON.stringify(SIGNED_IN_NAME)} } : token;

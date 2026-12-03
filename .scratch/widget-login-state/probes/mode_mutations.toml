@@ -3,9 +3,9 @@
 # WidgetScreen.tsx 의 닫힌 뒤 포커스)를 겨눈다. 그 시험은 구현과 함께 써서 빨강을 본 적이 없다. 첫 판에서 두 변이(Esc 로 닫은
 # 뒤 포커스를 단추로 돌리는 것, 바깥 누름 처리기가 닫는 것)가 초록이라 시험을 고쳤다. 앞의 것은 시험이 단추를 눌러 연 뒤 포커스가
 # 처음부터 단추에 있었고, 뒤의 것은 입력창을 눌러 포커스가 빠지는 길(onBlur)이 대신 닫고 있었다. 고친 시험이 지금 둘 다 잡는다.
-# 표지는 변이를 손으로 넣어 실패 출력을 본 뒤 골랐고, 고른 단언이 실패할 때만 나오는 문구다. 한계: 덮개 안의 Tab 과 닫은 뒤의
-# 포커스(15·16번)는 둘 다 toHaveFocus 의 실패라 같은 표지(`Expected element with focus:`)를 쓴다. 한 스토리 안의 어느 단언인지는
-# 표지가 가르지 못하고, 스토리의 단언 차례(먼저 Tab, 그다음 닫기)가 가른다.
+# 표지는 변이를 손으로 넣어 실패 출력을 본 뒤 골랐고, 고른 단언이 실패할 때만 나오는 문구다. 티켓 06 이 덮개를 모달이 아닌
+# 대화상자로 바꿔(위쪽 띠의 설정 단추가 덮개가 선 동안에도 쓰인다) Tab 을 덮개 안에 가두는 코드와 그 변이 셋(Tab 순환, Shift+Tab
+# 순환)을 걷고, 모달이라고 알리는 변이와 스크롤하는 칸이 첫 포커스를 받는 변이로 바꿨다.
 #   PYTHONUTF8=1 uv run python tools/mutate.py .scratch/widget-login-state/probes/mode_mutations.toml [번호 ...]
 # node·pages·stories 러너는 `pnpm -C web install` 이 된 체크아웃에서 돈다.
 
@@ -279,65 +279,50 @@ expect_output = ["Received: \"false\""]
 [[mutation.edit]]
 file = "web/apps/widget/components/organisms/Overlay.tsx"
 old = '''
-      (tabbables(element)[0] ?? element).focus();
+      (element.querySelector<HTMLElement>(TABBABLE) ?? element).focus();
 '''
 new = '''
 '''
 
 [[mutation]]
-name = "덮개 안에서 Tab 이 돌지 않으면 빨갛다"
-runner = "stories"
-tests = ["apps/widget/components/pages/WidgetScreen.stories.tsx", "-t", "Cover Cycle And Close"]
-expect = "red"
-expect_output = ["Expected element with focus:"]
-
-[[mutation.edit]]
-file = "web/apps/widget/components/organisms/Overlay.tsx"
-old = '''
-    if (event.key !== "Tab") {
-'''
-new = '''
-    if (event.key !== "Tab" || true) {
-'''
-
-[[mutation]]
-name = "덮개에서 Shift+Tab 이 처음에서 마지막으로 돌아가지 않으면 빨갛다"
+name = "덮개가 모달이라고 알리면 빨갛다"
 runner = "pages"
-tests = ["apps/widget/components/organisms/Overlay.test.tsx", "-t", "안쪽 거꾸로 가고"]
+tests = ["apps/widget/components/organisms/Overlay.test.tsx", "-t", "모달이라고 알리지 않으며"]
 expect = "red"
-expect_output = ["-   끝"]
+expect_output = ["expected 'true' to be null"]
 
 [[mutation.edit]]
 file = "web/apps/widget/components/organisms/Overlay.tsx"
 old = '''
-      last.focus();
+      role="dialog"
+      aria-label={name}
 '''
 new = '''
-      first.focus();
+      role="dialog"
+      aria-modal="true"
+      aria-label={name}
 '''
 
 [[mutation]]
-name = "덮개에서 Tab 이 마지막에서 처음으로 돌아가지 않으면 빨갛다"
+name = "스크롤하는 칸(tabindex 0)이 첫 포커스를 받지 못하면 빨갛다"
 runner = "pages"
-tests = ["apps/widget/components/organisms/Overlay.test.tsx", "-t", "안쪽 차례로 가고"]
+tests = ["apps/widget/components/organisms/Overlay.test.tsx", "-t", "스크롤하는 칸"]
 expect = "red"
-expect_output = ["-   처음"]
+expect_output = ["expected <button"]
 
 [[mutation.edit]]
 file = "web/apps/widget/components/organisms/Overlay.tsx"
 old = '''
-      first.focus();
-    }
+textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 '''
 new = '''
-      last.focus();
-    }
+textarea:not([disabled])';
 '''
 
 [[mutation]]
 name = "덮개가 닫혀도 포커스를 입력창으로 보내지 않으면 빨갛다"
 runner = "stories"
-tests = ["apps/widget/components/pages/WidgetScreen.stories.tsx", "-t", "Cover Cycle And Close"]
+tests = ["apps/widget/components/pages/WidgetScreen.stories.tsx", "-t", "Cover And Close"]
 expect = "red"
 expect_output = ["Expected element with focus:"]
 

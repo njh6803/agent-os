@@ -84,8 +84,9 @@ function settle(session: Session, used: Used): Authorized {
     return { kind: "aborted" };
   }
   const { answer } = used;
-  // 이 판의 위젯은 상태 답 넷과 읽지 못한 답을 그릴 화면이 없어 받지 못한 토큰과 같게 다룬다(그 기록은 답을 읽는 자리가
-  // 남겼다). `signedIn` 과 `name` 은 아직 쓰지 않는다.
+  // 이 판의 위젯은 상태 답 셋(`signed-out`, `expired`, `denied`)과 읽지 못한 답을 그릴 화면이 없어 받지 못한 토큰과 같게
+  // 다룬다(그 기록은 답을 읽는 자리가 남겼다). `notice-required` 의 덮개는 keeper 의 관찰자가 세우고, 이 길은 그 답도 같은
+  // 받지 못한 토큰으로 돌려준다. `signedIn` 과 `name` 은 아직 쓰지 않는다.
   const bundle = answer.kind === "token" ? bundleOf(answer.token) : null;
   if (answer.kind !== "token" || bundle === null) {
     return { kind: "no-token" };

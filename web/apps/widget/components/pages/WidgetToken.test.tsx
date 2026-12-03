@@ -1,6 +1,6 @@
 // iframe 위젯이 토큰 답의 여섯 꼴을 읽고(widget-login-state 티켓 01), 토큰을 물을 때 까닭을 실을 수 있는 길이 있는지를 본다.
-// 이 판의 위젯은 상태 답 넷과 읽지 못한 답을 그릴 화면이 없어 "로그인 정보를 받지 못했습니다."를 보이고 받은 답의 꼴을 든
-// `console.error` 를 남긴다. 토큰 글자와 이름은 그 기록에 없다. 페이지 안 방식의 같은 흐름은 위젯 e2e 가 본다(shadow root
+// 이 판의 위젯은 상태 답 셋(`signed-out`, `expired`, `denied`)과 읽지 못한 답을 그릴 화면이 없어 "로그인 정보를 받지
+// 못했습니다."를 보이고 받은 답의 꼴을 든 `console.error` 를 남긴다. 고지 확인(`notice-required`)의 덮개는 WidgetNotice.test.tsx 가 본다. 토큰 글자와 이름은 그 기록에 없다. 페이지 안 방식의 같은 흐름은 위젯 e2e 가 본다(shadow root
 // 안에서는 jsdom 의 user-event 가 글자를 치지 못한다, ADR 0024). 가짜는 HTTP(MSW)와 부모 창(testing/site.ts)뿐이다.
 
 import { screen, within } from "@testing-library/react";
@@ -66,7 +66,6 @@ for (const [name, fields] of [
   ["signed-out", { status: "signed-out" }],
   ["expired", { status: "expired", anonymous: true }],
   ["denied", { status: "denied", message: "비밀 거절 문장" }],
-  ["notice-required", { status: "notice-required", name: "비밀 이름" }],
   ["모르는 status", { status: "suspended" }],
 ] as const) {
   test(`${name} 로 답하면 요청을 보내지 않고 '로그인 정보를 받지 못했습니다.'를 보이며 답마다 기록을 한 줄 남긴다`, async () => {
@@ -128,7 +127,7 @@ test("token: null 은 토큰을 주지 않는다는 지금의 답이라 알림�
 
 // --- 까닭을 싣는 길 ---
 
-test("이 판의 위젯은 어느 물음에도 까닭을 싣지 않는다", async () => {
+test("고지 확인 단추 뒤가 아닌 물음에는 까닭을 싣지 않는다", async () => {
   const requests: object[] = [];
   onTokenRequest(({ id, message }) => {
     requests.push(message);

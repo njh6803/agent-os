@@ -20,17 +20,27 @@
 //   `MarkdownText` 로 기호를 뗀 글을 문단 안에 낸다(제목, 표, 링크 요소가 없어 화면의 것과 두 벌로 잡히지 않는다. ADR 0053).
 // - 포커스 차례는 문서의 차례 그대로다. 위쪽 띠의 "설정" → "새 대화" → 대화 영역 → 대화 안의 버튼 → 입력창 → 보내기.
 //   대화 영역이 포커스를 받는 까닭은 organisms/Conversation 의 머리 주석이다. 스위치를 숨긴 위젯에는 "설정"이 없다.
-// - 위쪽 띠의 설정 단추(`modeSwitch`)는 다크 모드 스위치가 든 메뉴를 연다. 덮개(`overlay`)는 대화 자리와 입력 자리를 덮는
-//   대화상자다. 덮개가 서 있는 동안 덮인 자리는 포커스를 받지 못하고, 닫히면 포커스가 입력창으로 간다.
+// - 위쪽 띠의 설정 단추(`modeSwitch`)는 다크 모드 스위치가 든 메뉴를 연다. 덮개는 대화 자리와 입력 자리를 덮는 대화상자다.
+//   덮개가 서 있는 동안 덮인 자리는 포커스를 받지 못하고, 닫히면 포커스가 입력창으로 간다. 위쪽 띠는 덮이지 않아 설정
+//   단추가 쓰이므로 덮개는 모달이 아니다(organisms/Overlay).
+// - 고지(`notice`, widget-login-state 명세 "고지"). 입력창 아래의 고지 줄(organisms/NoticeLine)이 짧은 글과 "고지 전문"
+//   단추를 그린다. 전문은 위젯 설정이 고른 모양대로 줄 안의 펼침, 덮개, 대화 끝의 카드로 선다. 사이트가 고지 확인을 요구하면
+//   (`notice.gate`) 고지 확인 덮개가 서고 입력창이 막힌다. 덮개는 한 번에 하나이고 차례는 고지 확인, 부르는 쪽이 준 덮개
+//   (`overlay`), 고지 전문이다. 앞의 것이 닫혀야 뒤의 것이 선다.
 import { Alert, Button, MarkdownText, Progress } from "@agent-os/ui";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Announcement, Exchange, Decision } from "../../lib/conversation";
 import type { LimitWait } from "../../lib/limit";
+import { noticeParagraphs } from "../../lib/notice";
 import type { Reconnect } from "../../lib/reconnect";
+import type { NoticeFullStyle } from "../../lib/widgetSettings";
 import { Welcome } from "../molecules/Welcome";
 import { Composer } from "../organisms/Composer";
 import { Conversation } from "../organisms/Conversation";
 import { FailureAlert } from "../organisms/FailureAlert";
+import { FULL_TITLE, NoticeFullCard, NoticeFullOverlay } from "../organisms/NoticeFull";
+import { GATE_TITLE, NoticeGate } from "../organisms/NoticeGate";
+import { NoticeLine } from "../organisms/NoticeLine";
 import { Overlay } from "../organisms/Overlay";
 import type { ModeSwitch } from "../organisms/SettingsMenu";
 import { TopBar } from "../organisms/TopBar";
@@ -46,12 +56,49 @@ export interface Overlaid {
   readonly body: ReactNode;
 }
 
+/** 고지 확인 덮개. 사이트가 `notice-required` 로 답했고 보일 전문이 있을 때만 준다. */
+export interface NoticeGateState {
+  /** "확인하고 질문하기" 뒤 답을 기다리는 중이다. */
+  readonly acknowledging: boolean;
+  /** 까닭 `notice-acknowledged` 를 실어 토큰을 다시 묻는다. */
+  readonly onAcknowledge: () => void;
+}
+
+/** 위젯 설정이 정한 고지의 글과 보이는 법, 그리고 고지 확인 덮개. */
+export interface NoticeProps {
+  /** 고지 줄의 짧은 글. */
+  readonly summary: string | null;
+  /** 고지 전문(문단은 빈 줄로 가른다). */
+  readonly full: string | null;
+  readonly style: NoticeFullStyle;
+  /** 고지 전문을 보이는 중이다(펼쳤거나, 덮개나 카드가 서 있다). 고지 확인 덮개가 서 있는 동안에는 보이지 않는다. */
+  readonly open: boolean;
+  /** 고지 줄의 "고지 전문"이나 덮개·카드의 "닫기"를 눌렀다. */
+  readonly onOpenChange: (open: boolean) => void;
+  /** null 이면 고지를 확인하라는 답을 받지 않았거나 덮개를 세울 수 없다. */
+  readonly gate: NoticeGateState | null;
+}
+
+/** 고지가 없는 위젯. */
+export const NO_NOTICE: NoticeProps = {
+  summary: null,
+  full: null,
+  style: "inline",
+  open: false,
+  onOpenChange: () => {},
+  gate: null,
+};
+
 export interface WidgetScreenProps {
   readonly heading: string;
   /** 위쪽 띠의 설정 메뉴에 드는 다크 모드 스위치. null 이면(스위치를 숨겼거나 아직 모른다) 설정 단추를 그리지 않는다. */
   readonly modeSwitch: ModeSwitch | null;
-  /** 서 있는 덮개. null 이면 덮지 않는다. 한 번에 하나다. */
+  /**
+   * 서 있는 다른 덮개(뒤 티켓이 더한다). null 이면 덮지 않는다. 덮개는 한 번에 하나이고, 차례는 고지 확인, 이 덮개, 고지 전문
+   * 이다. 앞의 것이 닫혀야 뒤의 것이 선다.
+   */
   readonly overlay: Overlaid | null;
+  readonly notice: NoticeProps;
   readonly intro: string | null;
   /** 비어 있는 입력창에 보이는 안내 문구. */
   readonly placeholder: string;
@@ -102,7 +149,8 @@ function focusFor(exchanges: readonly Exchange[]): number | null {
 export function WidgetScreen({
   heading,
   modeSwitch,
-  overlay,
+  overlay: otherOverlay,
+  notice,
   intro,
   placeholder,
   misconfigured,
@@ -126,8 +174,44 @@ export function WidgetScreen({
   restore,
   reconnect,
 }: WidgetScreenProps) {
-  // 덮개가 닫힌 횟수. 덮개가 닫히면 포커스는 입력창으로 간다(Composer 의 `refocus`).
-  const covered = overlay !== null;
+  // 고지 전문. 문단이 하나도 없으면(비었다) 없는 것으로 본다.
+  const paragraphs = notice.full === null ? [] : noticeParagraphs(notice.full);
+  const fullText = paragraphs.length === 0 ? null : paragraphs;
+  // 고지 확인 덮개가 서 있는 동안에는 고지 전문을 보이지 않는다(덮개는 한 번에 하나이고 고지 확인이 먼저다).
+  const fullOpen = notice.open && notice.gate === null;
+  const closeFull = () => {
+    notice.onOpenChange(false);
+  };
+
+  // 서 있는 덮개는 하나다. 차례는 고지 확인, 다른 덮개, 고지 전문.
+  let overlay: Overlaid | null = null;
+  if (notice.gate !== null && fullText !== null) {
+    overlay = {
+      name: GATE_TITLE,
+      body: (
+        <NoticeGate
+          paragraphs={fullText}
+          acknowledging={notice.gate.acknowledging}
+          onAcknowledge={notice.gate.onAcknowledge}
+        />
+      ),
+    };
+  } else if (otherOverlay !== null) {
+    overlay = otherOverlay;
+  } else if (fullOpen && notice.style === "overlay" && fullText !== null) {
+    overlay = {
+      name: FULL_TITLE,
+      body: <NoticeFullOverlay paragraphs={fullText} onClose={closeFull} />,
+    };
+  }
+  const fullCard =
+    fullOpen && notice.style === "card" && fullText !== null && overlay === null ? (
+      <NoticeFullCard paragraphs={fullText} onClose={closeFull} />
+    ) : null;
+
+  // 덮개와 카드가 닫힌 횟수. 닫히면 포커스는 입력창으로 간다(Composer 의 `refocus`). 카드는 닫기 단추가 사라져 포커스가
+  // 몸통으로 빠지기 때문이다.
+  const covered = overlay !== null || fullCard !== null;
   const wasCovered = useRef(false);
   const [closedCount, setClosedCount] = useState(0);
   useEffect(() => {
@@ -220,26 +304,51 @@ export function WidgetScreen({
             ))}
           </div>
           {conversation}
+          {fullCard}
         </>
       }
       composer={
-        <Composer
-          value={draft}
-          onChange={onDraftChange}
-          onSend={onSend}
-          limit={requestChars}
-          disabled={misconfigured || received !== "ready" || paused || restore !== "ready"}
-          placeholder={placeholder}
-          blocked={sendBlocked}
-          focusFor={focusFor(exchanges)}
-          refocus={closedCount}
-          wait={wait}
-          invalid={invalid}
-          awaitingDecision={paused}
-          reconnect={reconnect}
-        />
+        <>
+          <Composer
+            value={draft}
+            onChange={onDraftChange}
+            onSend={onSend}
+            limit={requestChars}
+            disabled={
+              misconfigured ||
+              received !== "ready" ||
+              paused ||
+              restore !== "ready" ||
+              notice.gate !== null
+            }
+            placeholder={placeholder}
+            blocked={sendBlocked}
+            focusFor={focusFor(exchanges)}
+            refocus={closedCount}
+            wait={wait}
+            invalid={invalid}
+            awaitingDecision={paused}
+            reconnect={reconnect}
+          />
+          <NoticeLine
+            summary={notice.summary}
+            paragraphs={fullText}
+            style={notice.style}
+            open={fullOpen}
+            onToggle={() => {
+              notice.onOpenChange(!fullOpen);
+            }}
+          />
+        </>
       }
-      overlay={overlay === null ? null : <Overlay name={overlay.name}>{overlay.body}</Overlay>}
+      overlay={
+        overlay === null ? null : (
+          // 덮개가 바뀌면(고지 확인에서 다른 덮개로) 처음 포커스가 다시 안으로 들어가게 이름으로 가른다.
+          <Overlay key={overlay.name} name={overlay.name}>
+            {overlay.body}
+          </Overlay>
+        )
+      }
     />
   );
 }

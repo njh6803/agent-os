@@ -195,7 +195,6 @@ describe("받은 답을 읽고 쓰지 못한 답은 콘솔에 남긴다", () => 
     ["signed-out", { status: "signed-out" }],
     ["expired", { status: "expired", anonymous: true }],
     ["denied", { status: "denied", message: "비밀 문장" }],
-    ["notice-required", { status: "notice-required", name: "김하나" }],
     ["읽지 못한 답", { status: "suspended" }],
     ["숫자", 42],
   ] as const) {
@@ -209,6 +208,15 @@ describe("받은 답을 읽고 쓰지 못한 답은 콘솔에 남긴다", () => 
       expect(error).toHaveBeenCalledWith(expect.stringContaining(describeShape(answer)));
     });
   }
+
+  test("notice-required 는 위젯이 그리는 답이라 기록을 남기지 않고 같은 모형을 돌려준다", () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const answer = { status: "notice-required", name: "김하나" };
+
+    expect(receiveTokenAnswer(answer)).toEqual(readTokenAnswer(answer));
+
+    expect(error).not.toHaveBeenCalled();
+  });
 
   test("칸을 읽을 때 던지는 답은 던지지 않고 읽지 못한 답으로 읽으며 기록을 한 줄 남긴다", () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => undefined);

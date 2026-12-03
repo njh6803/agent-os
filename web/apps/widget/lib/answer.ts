@@ -7,8 +7,8 @@
 // 메시지의 `token: null`)은 "없음"이다. 둘을 가르는 것은 콘솔 기록 때문이다. 읽지 못한 답은 기록을 남기고 없음은 남기지
 // 않는다(사이트가 토큰을 주지 않는다는 지금의 답이라서다).
 //
-// 이 판의 위젯은 상태 답 넷을 그릴 화면이 없어 `signedIn` 과 `name` 을 읽어 담기만 하고 화면에 쓰지 않는다. 이름은
-// Agent OS 로 가는 요청에도 싣지 않는다.
+// 이 판의 위젯은 상태 답 가운데 `notice-required` 만 그린다(고지 확인 덮개). 나머지 셋을 그릴 화면은 뒤 티켓이 짓는다.
+// `signedIn` 과 `name` 은 읽어 담기만 하고 화면에 쓰지 않는다. 이름은 Agent OS 로 가는 요청에도 싣지 않는다.
 
 /** 위젯이 토큰을 물을 때 실을 수 있는 까닭. 사람이 고지를 확인했거나 "로그인 없이 계속"을 골랐다는 것이다. */
 export type TokenReason = "notice-acknowledged" | "continue-anonymous";
@@ -144,12 +144,13 @@ export function describeShape(raw: unknown): string {
 }
 
 /**
- * 받은 답을 읽고, 이 판의 위젯이 쓰지 못하는 답(상태 답 넷, 읽지 못한 답)이면 받은 답의 꼴만 든 기록을 콘솔에 한 줄
- * 남긴다(명세 Further Notes "신뢰와 노출"의 끝 항목). 토큰 꼴의 답은 기록을 남기지 않는다.
+ * 받은 답을 읽고, 이 판의 위젯이 쓰지 못하는 답(상태 답 셋, 읽지 못한 답)이면 받은 답의 꼴만 든 기록을 콘솔에 한 줄
+ * 남긴다(명세 Further Notes "신뢰와 노출"의 끝 항목). 토큰 꼴의 답과 `notice-required` 는 기록을 남기지 않는다. 뒤의 것은
+ * 위젯이 고지 확인 덮개로 그리는 답이라(widget-login-state 티켓 06) 쓰지 못하는 답이 아니다.
  */
 export function receiveTokenAnswer(raw: unknown): TokenAnswer {
   const answer = readOrUnreadable(raw);
-  if (answer.kind !== "token") {
+  if (answer.kind !== "token" && answer.kind !== "notice-required") {
     console.error(`위젯 토큰 답: 쓰지 못하는 답이다. 받은 답의 꼴: ${shapeOrUnknown(raw)}`);
   }
   return answer;

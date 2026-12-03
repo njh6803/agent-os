@@ -508,6 +508,38 @@ test("페이지 안 방식 위젯에서 설정 메뉴의 스위치로 고른 밝
   await expect(page.locator("agent-os-widget")).toHaveAttribute("data-mode", "dark");
 });
 
+test("페이지 안 위젯이 고지 확인 덮개를 세우고, 확인하면 토큰 함수가 까닭을 받아 닫힌 뒤 질문이 결말까지 간다", async ({
+  page,
+}) => {
+  const { siteOrigin } = stack();
+  const site = registerSite("e2e-element-notice", {
+    agent: "echo",
+    notice_full: "첫째 문단입니다.\n\n둘째 문단입니다.",
+  });
+  const errors = consoleErrors(page);
+  await page.goto(`${siteOrigin}/element?site=${site}&answer=notice`);
+
+  const gate = page.getByRole("dialog", { name: "질문하기 전에 읽어 주세요" });
+  await expect(gate).toBeVisible();
+  await expect(gate.getByText("둘째 문단입니다.")).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "질문" })).toBeDisabled();
+
+  await gate.getByRole("button", { name: "확인하고 질문하기" }).click();
+
+  await expect(gate).toHaveCount(0);
+  await expect(page.getByRole("textbox", { name: "질문" })).toBeEnabled();
+  // 뜰 때의 물음은 인자가 빈 객체이고, 확인한 뒤의 물음이 까닭을 싣는다.
+  await expect(page.locator("body")).toHaveAttribute(
+    "data-token-arguments",
+    JSON.stringify([{}, { reason: "notice-acknowledged" }]),
+  );
+
+  await send(page, "고지");
+
+  await expect(output(page, "chars:2")).toBeVisible();
+  expect(errors.filter((error) => error.includes("위젯"))).toEqual([]);
+});
+
 test("CSP 가 connect-src 에 위젯 출처만 연 사이트 페이지에서도 site 를 적은 위젯이 위젯 설정을 받아 와 선다", async ({
   page,
 }) => {

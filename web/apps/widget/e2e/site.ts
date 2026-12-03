@@ -11,6 +11,10 @@
 //   저장한 대화의 묶음(발급자와 주체)을 새로 받은 토큰과 견줘, 주체가 바뀌면 앞 사람의 대화와 입력창의 글을 지운다. 뜰 때와
 //   돌아온 신호(창이 포커스를 받는 때 등)마다 다시 묻기 때문에, 토큰마다 새 주체를 내면 같은 사람이 계속 바뀐 것으로 읽혀
 //   쓰던 글이 지워진다.
+// - 질의 `notice=1` 이면 페이지가 고지를 확인받아야 하는 사이트를 흉내 낸다(widget-login-state 티켓 06). 위젯이 까닭
+//   `notice-acknowledged` 를 싣지 않은 물음에는 상태 답 `notice-required` 를 보내고, 싣고 물으면 그때부터 토큰을 준다.
+//   받은 물음의 까닭은 `document.body.dataset.reasons` 에 쉼표로 이어 적어, 시험이 위젯이 까닭을 실었는지 본다(까닭이 없으면
+//   `-`). 확인은 페이지가 기억할 뿐 위젯은 저장하지 않는다.
 // - `/token` 은 사이트의 키로 서명한 새 토큰이다. 질의 `sub` 가 그 주체다. 시험이 서버에 직접 보내는 요청도 이것을 쓴다.
 // - `/element` 와 그 아래는 페이지 안 방식의 페이지다(element-site.ts).
 //
@@ -41,6 +45,7 @@ function page(
   query: URLSearchParams,
   sub: string | null,
   nested: string,
+  options: { readonly notice: boolean },
 ): string {
   const widget = `${widgetOrigin}/widget?${query.toString()}`;
   const tokenPath = sub === null ? "/token" : `/token?sub=${encodeURIComponent(sub)}`;
@@ -54,6 +59,8 @@ function page(
 ${nested}
 <script>
 const WIDGET = ${JSON.stringify(widgetOrigin)};
+const NOTICE = ${JSON.stringify(options.notice)};
+let acknowledged = false;
 const frame = document.getElementById("widget");
 const intruders = Array.from(document.querySelectorAll("iframe.intruder"));
 function intrude(id) {
@@ -81,6 +88,17 @@ window.addEventListener("message", async (event) => {
     // 끼어들기가 그 회차에 실제로 났다는 표지. 시험이 이것을 본다.
     document.body.dataset.intruded = String(intruders.length);
     await new Promise((resolve) => setTimeout(resolve, 500));
+  }
+  if (NOTICE) {
+    const reason = data.reason === undefined ? "-" : String(data.reason);
+    document.body.dataset.reasons = (document.body.dataset.reasons ? document.body.dataset.reasons + "," : "") + reason;
+    if (data.reason === "notice-acknowledged") {
+      acknowledged = true;
+    }
+    if (!acknowledged) {
+      frame.contentWindow.postMessage({ type: "agent-os/token", id: data.id, status: "notice-required" }, WIDGET);
+      return;
+    }
   }
   const token = await (await fetch(${JSON.stringify(tokenPath)})).text();
   frame.contentWindow.postMessage({ type: "agent-os/token", id: data.id, token }, WIDGET);
@@ -156,7 +174,8 @@ export async function startSite(port: number, origins: SiteOrigins, key: SiteKey
       }
       const nested = url.searchParams.get("intruders") === "1" ? intruderFrames(origins.other) : "";
       outgoing.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
-      outgoing.end(page(origins.widget, query, url.searchParams.get("sub"), nested));
+      const notice = url.searchParams.get("notice") === "1";
+      outgoing.end(page(origins.widget, query, url.searchParams.get("sub"), nested, { notice }));
       return;
     }
     const answer = elementAnswer(url, origins);

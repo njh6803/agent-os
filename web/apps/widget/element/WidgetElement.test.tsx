@@ -372,6 +372,44 @@ test("정의되기 전에 사이트가 단 tokenProvider 를 정의된 뒤에도
   expect(Reflect.get(host, "tokenProvider")).toBe(provider);
 });
 
+test("사이트가 고지 확인을 요구하면 덮개가 서고, 확인 단추는 tokenProvider 를 까닭 notice-acknowledged 로 부른다", async () => {
+  serveSettings(() =>
+    HttpResponse.json({
+      schema_version: 1,
+      agent: "order-helper",
+      notice_full: "첫 문단입니다.\n\n둘째 문단입니다.",
+    }),
+  );
+  const user = userEvent.setup();
+  const calls: unknown[] = [];
+  const provider = (argument: unknown) => {
+    calls.push(argument);
+    return Promise.resolve(
+      typeof argument === "object" &&
+        argument !== null &&
+        "reason" in argument &&
+        argument.reason === "notice-acknowledged"
+        ? "signed.token.value"
+        : { status: "notice-required" },
+    );
+  };
+  const host = mount(define(), { site: "shop" });
+  Reflect.set(host, "tokenProvider", provider);
+
+  const dialog = await within(wrapper(host)).findByRole("dialog", {
+    name: "질문하기 전에 읽어 주세요",
+  });
+  expect(within(dialog).getByText("둘째 문단입니다.")).toBeTruthy();
+  expect(calls[0]).toEqual({});
+
+  await user.click(within(dialog).getByRole("button", { name: "확인하고 질문하기" }));
+
+  await waitFor(() => {
+    expect(within(wrapper(host)).queryByRole("dialog")).toBeNull();
+  });
+  expect(calls).toEqual([{}, { reason: "notice-acknowledged" }]);
+});
+
 test("떼면 그림을 걷고, 다시 붙이면 다시 그린다", () => {
   const host = mount(define(), { agent: "order-helper" });
   act(() => {
