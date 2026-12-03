@@ -155,3 +155,13 @@ CLI는 `Seat: not assigned`(Plan: Free)에서도 `review_completed`까지 돌았
 - 티켓 09가 `expired`를 같은 규칙에 더하며 이 PR이 남긴 자리를 다시 연다. 그때 함께 본다: (1) 연결이 바뀐 뒤 앞 연결의 늦은 답이 새 연결의 화면을 덮는 길(`ConnectedWidget`의 `observe`가 연결 사이에 공유되고 `useLoginWindow`의 `renew()` 답이 바뀐 연결의 `receive`로 간다. PR 직전 CLI의 Minor 둘, 일지 "PR 직전 리뷰"), (2) `ConnectedWidget`이 로그인 화면 모델 약 50줄을 짓는 것과 `locked` 판정이 `ConnectedWidget`·`WidgetScreen`에 나뉜 것, (3) `LoginWindow` 이름과 `window` 매개변수의 겹침, `data-login-press` 문자열이 퍼진 것(셀프 리뷰의 Minor·Nit).
 - 열린 문제(재지 않았다): 질문이 물음의 답을 기다리다 "새 대화"로 끊기면 `signed-out`의 지우기가 일어나지 않아 쓰던 글과 든 묶음이 남는다(`EMBED.md` 178행 근처에 읽어서 본 것으로 적었다). 로그인 페이지가 `Cross-Origin-Opener-Policy`를 걸었을 때 `closed`가 일찍 참이 되는지도 재지 않았다(`EMBED.md` "잰 것과 재지 못한 것").
 - 대기열: `precommit-cheap-checks-after-slow` 4회차, `mutation-table-checked-late` 3회차, `handoff-trigger-before-background-commit-ends` 26회차를 더했다. 5회차에 닿은 것은 없다.
+
+## 인계 (커밋 뒤)
+
+컨텍스트가 인계 문턱(361,863 토큰)을 넘은 채 `커밋 뒤` 경계에 와서 `handoff.md`대로 넘긴다. 커밋은 둘이고(`4047dd505` 티켓 07 구현, `3575819dc` PR 직전 리뷰 반영) 둘 다 pre-commit을 지났다. 앞의 것은 푸시했고 뒤의 것은 아직 푸시하지 않았다. PR은 아직 열지 않았다. PR 직전 CodeRabbit CLI 리뷰는 이 세션이 돌렸다(위 "PR 직전 리뷰"): PR 체크리스트의 그 줄에 `CLI 돌았음, Seat: not assigned(Plan: Free), review_completed, --dir web/apps/widget, 지적 6건(유효 4·오탐 2), 고친 것과 남긴 것은 일지`를 옮긴다. 회고와 "다음"은 위에 썼다.
+
+남은 일: 푸시, PR 열기(제목 접두 `feat:`, 올릴 때 운영자가 손댈 것 없음이라 느낌표 없음, 본문은 PR 서식을 채운다), 앱의 PR 감시 붙이기(`get_status`, 없으면 `bind_pr`), `merge.md` 2의 봇 회차(첫 `@coderabbitai review` 코멘트는 새 세션이 남긴다), 병합 전 `git diff --name-only HEAD...origin/dev`(티켓 06이 같은 파일을 먼저 병합했는지), 병합은 `merge.md`의 "워크트리에서 병합할 때". 병합 뒤 티켓 07은 이미 `done`이고 `**끝:**` 줄과 기능 단락은 쓰지 않는다(06, 08~12가 열려 있다).
+
+이 세션의 제목은 `feature/07-login-state-and-popup-login`이었고, 넘긴 뒤 `feature/07-login-state-and-popup-login (인계함)`이 된다. 지시문은 스크래치패드의 `handoff-07b.txt`로 `open-session`에 넘긴다(내용은 위 "이어받을 상태"와 같다). 워크트리 잠금은 풀었다.
+
+open-session을 부른다 2026-12-03T09:36:02Z
