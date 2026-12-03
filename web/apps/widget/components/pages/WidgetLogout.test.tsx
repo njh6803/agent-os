@@ -539,6 +539,57 @@ describe("새 창으로 열기", () => {
     expect(screen.getByText("김하나")).toBeTruthy();
   });
 
+  test("첫 토큰 물음이 오는 중에 연 창이 닫혀도 같은 사람이면 알림을 띄운다", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    serveSettings({ logout_method: "new_window" });
+    const login = fakeWindowOpen();
+    let holding = false;
+    let release: () => void = () => undefined;
+    onTokenRequest(({ id }) => {
+      const reply = () => {
+        post({ type: "agent-os/token", id, ...signedIn() });
+      };
+      if (holding) {
+        holding = false;
+        release = reply;
+      } else {
+        reply();
+      }
+    });
+    const user = openWidget("site=shop");
+    await screen.findByText("김하나");
+
+    holding = true;
+    await user.click(logoutButton());
+    await screen.findByText(OPENED_NOTE);
+    login.close();
+    await advance(1_000);
+    release();
+
+    await screen.findByText(FAILED);
+    expect(screen.queryByText(OPENED_NOTE)).toBeNull();
+  });
+
+  test("연 직후의 답을 받지 못했어도 새 창을 연 채 보낸 질문의 같은 사람의 답에는 알림을 띄우지 않는다", async () => {
+    serveSettings({ logout_method: "new_window" });
+    fakeWindowOpen();
+    const site = serveAnswers(signedIn());
+    onStart(FINISHED);
+    const user = openWidget("site=shop");
+    await screen.findByText("김하나");
+    await opened();
+    site.answer = { token: null };
+    await user.click(logoutButton());
+    await screen.findByText("로그인 정보를 받지 못했습니다.");
+
+    site.answer = signedIn();
+    await ask(user, "배송 어디쯤이에요?");
+    await findOutput("도착 예정입니다.");
+
+    expect(screen.queryByText(FAILED)).toBeNull();
+    expect(screen.getByText(OPENED_NOTE)).toBeTruthy();
+  });
+
   test("연 직후에 로그인한 사람의 것이 아닌 답이 오면 곧바로 로그아웃된 것이다", async () => {
     serveSettings({ logout_method: "new_window" });
     fakeWindowOpen();

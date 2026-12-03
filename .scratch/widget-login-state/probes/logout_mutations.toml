@@ -104,9 +104,12 @@ expect_output = ['AssertionError: expected <p class="text-body font-semibold"></
 
 [[mutation.edit]]
 file = "web/apps/widget/components/pages/useLogout.ts"
-old = '''      if (verdict === "unreceived") {
-        armed.current = { held, signalsOnly: false };'''
-new = '''      if (verdict === "unreceived") {'''
+old = '''        armed.current = {
+          held,
+          signalsOnly: asked === "just-opened" || (armed.current?.signalsOnly ?? false),
+        };
+        setNote("unreceived");'''
+new = '''        setNote("unreceived");'''
 
 [[mutation]]
 name = "보관소의 답을 판정기에 넘기지 않으면 질문이 일으킨 물음의 판정이 빨갛다"
@@ -239,3 +242,27 @@ file = "web/apps/widget/components/pages/ConnectedWidget.tsx"
 old = '''    signalWatch.current = logout.signal;
 '''
 new = ''''''
+
+[[mutation]]
+name = "첫 물음이 오는 중에 연 창이 닫힌 것을 알아채지 못하면 알림이 서지 않아 빨갛다"
+runner = "pages"
+tests = ["apps/widget/components/pages/WidgetLogout.test.tsx", "-t", "첫 토큰 물음이 오는 중에"]
+expect = "red"
+expect_output = ["Unable to find an element with the text: 로그아웃하지 못했습니다.."]
+
+[[mutation.edit]]
+file = "web/apps/widget/components/pages/useLogout.ts"
+old = '''            armed.current?.signalsOnly === true'''
+new = '''            armed.current?.signalsOnly === false'''
+
+[[mutation]]
+name = "연 직후의 답을 받지 못했을 때 신호만 기다리기를 풀면 질문의 답이 거짓 알림을 띄워 빨갛다"
+runner = "pages"
+tests = ["apps/widget/components/pages/WidgetLogout.test.tsx", "-t", "연 직후의 답을 받지 못했어도"]
+expect = "red"
+expect_output = ['AssertionError: expected <p class="text-body font-semibold"></p> to be null']
+
+[[mutation.edit]]
+file = "web/apps/widget/components/pages/useLogout.ts"
+old = '''          signalsOnly: asked === "just-opened" || (armed.current?.signalsOnly ?? false),'''
+new = '''          signalsOnly: false,'''

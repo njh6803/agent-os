@@ -109,7 +109,12 @@ export function useLogout(
     (answer: TokenAnswer, held: Bundle | null, asked: Asked) => {
       const verdict = judgeLogout(answer, held);
       if (verdict === "unreceived") {
-        armed.current = { held, signalsOnly: false };
+        // 새 창을 연 직후이거나 이미 신호만 기다리던 중이면 신호만 기다리는 것을 이어, 새 창을 열어 둔 채 보낸 질문의 같은
+        // 사람의 답이 거짓 알림을 만들지 않게 한다.
+        armed.current = {
+          held,
+          signalsOnly: asked === "just-opened" || (armed.current?.signalsOnly ?? false),
+        };
         setNote("unreceived");
         return;
       }
@@ -190,6 +195,16 @@ export function useLogout(
       void connection.renew().then((answer) => {
         if (mine === epoch.current) {
           settle(answer, held, "just-opened");
+          // 첫 물음이 오는 중에 연 창이 닫혔으면 그 닫힘 신호의 답은 이 물음에 합쳐져 신호 길로 오지 않았다. 신호만 기다리는
+          // 채로 남지 않게 지금 한 번 더 묻는다.
+          if (
+            handle !== null &&
+            handle.closed &&
+            timer.current === null &&
+            armed.current?.signalsOnly === true
+          ) {
+            latest.current.recheck();
+          }
         }
       });
       return;

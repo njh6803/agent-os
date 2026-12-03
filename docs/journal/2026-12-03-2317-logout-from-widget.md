@@ -30,7 +30,7 @@
 - **시험.** `lib/logout.test.ts`, `components/pages/WidgetLogout.test.tsx`(26, 단추·창 없이 부르기·판정·답을 받지 못한 때·새 창으로 열기), `resolve.test.ts`, 하네스 `testing/widget.tsx`의 `onLogout`(전역 `fetch` 엿보기의 호출 인자에서 `credentials`/`redirect`를 읽는다. MSW `Request`는 `same-origin`/`follow`로 보여 쓰지 못했다). 스토리는 `SignedIn`, `SignedInLongName`에 단추를 달고 `LogoutInProgress`, `LogoutFailed`, `LogoutUnreceived`, `LogoutWindowOpened`, `LogoutWindowBlocked`를 더했다.
 - **e2e.** `e2e/login-site.ts`에 `/logout`(POST만 받고 쿠키를 `Max-Age=0`으로 지워 204, 아니면 405)을 더했다. `e2e/login.e2e.ts`에 iframe·페이지 안 두 방식에서 로그아웃 뒤 대화가 비워지고 "로그인하지 않음"이 서는 사례, `e2e/element.e2e.ts`에 `connect-src`가 통하면 로그아웃되고 막으면 "로그아웃하지 못했습니다."가 서는 사례 둘.
 - **문서.** `EMBED.md`에 "로그아웃" 절(방법, 요청 모양, 통하는 조건, 판정, 새 창으로 열기, 잰 것과 재지 못한 것)을 더하고 목차를 15개로 다시 매겼다. 속성 안내, 로그인 상태 표, "사이트의 CSP", 공개 표면 목록도 고쳤다. 01 티켓의 대조 목록 세 자리를 고쳤다.
-- **변이 표.** `.scratch/widget-login-state/probes/logout_mutations.toml`(새 파일). 17개이고 모두 `expect_output` 표지가 있다(처음 13개에 셀프 리뷰 반영의 넷을 더했다).
+- **변이 표.** `.scratch/widget-login-state/probes/logout_mutations.toml`(새 파일). 19개이고 모두 `expect_output` 표지가 있다(처음 13개에 셀프 리뷰 반영의 넷과 PR 직전 리뷰 반영의 둘을 더했다).
 - **셀프 리뷰 반영으로 바뀐 것.** `useLogout`은 `signal`(돌아온 신호가 받은 답)을 더 낸다. `useConversation`은 다섯째 인자 `onSignalAnswer`를, `ConnectedWidget`은 `signalWatch` ref를 더했다. 판정 기다림에 `signalsOnly`가 생겼다(새 창을 연 직후의 같은 사람의 답은 돌아온 신호가 받은 것으로만 판정). `WidgetScreen`은 알림 색조와 문구를 `LOGOUT_ALERTS` 표 하나로 모았다. `WidgetLogout.test.tsx`는 31개다.
 
 ## 결정과 고친 것
@@ -66,6 +66,16 @@
 - EMBED.md: "알림이 선 뒤에도 위젯은 다음 답을 기다린다. 그 뒤 온 답이 로그인한 사람의 것이 아니거나 다른 사람의 것이면 알림이 걷히고 그 답대로 그린다."
 - EMBED.md: "연 창이 닫힘 포함 돌아온 신호가 받은 답으로만 띄운다. 그사이 사람이 질문을 보내 일어난 물음의 같은 사람의 답에도 알림을 띄우지 않는다."
 - EMBED.md: "`SameSite=Lax` 실패는 손으로 봤다. 커밋한 시험은 `None` 쪽만 다시 낸다."
+
+## PR 직전 리뷰(`coderabbit-review`)
+
+CodeRabbit CLI 0.7.5가 `--include-untracked`로 끝까지 돌았다(`Seat: not assigned`인데도 `review_completed`, 종료 코드 0). 36개 파일에서 지적 둘이고 둘 다 Minor로 판정해 고쳤다(`useLogout.ts`).
+
+- **첫 토큰 물음이 오는 중에 연 창이 닫히면 알림이 서지 않는다.** 닫힘 신호의 물음이 첫 물음에 합쳐져(`keeper.check`의 `latest ?? start`) `useTokenWatch`가 그 답을 버린다(`claimed`). 그 뒤 첫 물음의 `.then`이 신호만 기다리는 상태로 들어가 신호가 오지 않는다. 판정 직후 창이 이미 닫혔고 타이머가 멈췄고 신호만 기다리는 상태면 한 번 더 `recheck()`한다. 시험 "첫 토큰 물음이 오는 중에 연 창이 닫혀도 같은 사람이면 알림을 띄운다", 변이 18.
+- **연 직후의 답을 받지 못하면 신호만 기다리기가 풀린다.** `unreceived` 갈래가 `asked`를 보지 않아, 새 창을 열어 둔 채 보낸 질문의 같은 사람의 답이 거짓 알림을 띄우고 창 감시를 끊었다. `asked === "just-opened"`이거나 이미 신호만 기다리던 중이면 이어 간다. 시험 "연 직후의 답을 받지 못했어도 …", 변이 19.
+- 변이 7의 `old` 원문이 바뀌어(`unreceived` 갈래) 표를 고쳤다. 표는 19개이고 전부 돌려 기대대로 빨강이다.
+- 메모로만 남긴 것: `window.open(url, "_blank")`에 `noopener`를 주지 않는다. 닫힘 감시(`handle.closed`)에 필요하고 07의 로그인 창과 같은 규칙이다. 주소는 운영자가 설정한 값이다.
+- 반영 뒤 다시 돌린 것: `pnpm -C web verify` 통과, 위젯 e2e 전체 통과(`pnpm -C web/apps/widget exec playwright test`).
 
 ## 검증 결과(셀프 리뷰 반영 뒤, 미커밋 작업 트리에서)
 
