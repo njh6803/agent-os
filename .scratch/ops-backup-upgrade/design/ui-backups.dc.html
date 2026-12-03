@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>백업 목록 표</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/agent-os/styles.css">
+<link rel="stylesheet" href="ds/agent-os/fonts/fonts.css">
+<link rel="stylesheet" href="ds/agent-os/_ds_bundle.css">
+<script src="ds/agent-os/_ds_bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div data-theme="nokcheong" data-mode="{{mode}}" class="flex flex-col gap-3" style="background: var(--bg); color: var(--text); font-family: var(--sans);">
+<table class="w-full text-table" style="border-collapse: collapse;">
+<caption style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0);">백업 목록</caption>
+<thead>
+<tr style="border-bottom: 1px solid var(--border);">
+<th scope="col" class="text-small font-medium text-text-muted" style="height: var(--row-h); padding: 0 var(--spacing-3); text-align: left;">백업 날짜</th>
+<th scope="col" class="text-small font-medium text-text-muted" style="height: var(--row-h); padding: 0 var(--spacing-3); text-align: left;">실행 주기</th>
+<th scope="col" class="text-small font-medium text-text-muted" style="height: var(--row-h); padding: 0 var(--spacing-3); text-align: right;">크기</th>
+<th scope="col" class="text-small font-medium text-text-muted" style="height: var(--row-h); padding: 0 var(--spacing-3); text-align: left;">상태</th>
+<th scope="col" style="width: 48px;"><span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0);">동작</span></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="font-mono text-mono" style="height: var(--row-h); padding: 0 var(--spacing-3);">{{r0.date}}</td>
+<td class="{{r0.srcCls}}" style="padding: 0 var(--spacing-3);">{{r0.src}}</td>
+<td class="font-mono text-mono" style="padding: 0 var(--spacing-3); text-align: right;">{{r0.size}}</td>
+<td style="padding: 0 var(--spacing-3);"><sc-if value="{{r0.ok}}" hint-placeholder-val="{{ false }}"><span class="flex items-center gap-1"><x-import component-from-global-scope="AgentOsUi.Icon" name="circle-check" size="14"></x-import>성공</span></sc-if><sc-if value="{{r0.fail}}" hint-placeholder-val="{{ false }}"><span class="flex items-center gap-1 text-danger"><x-import component-from-global-scope="AgentOsUi.Icon" name="circle-x" size="14"></x-import>실패</span></sc-if><sc-if value="{{r0.run}}" hint-placeholder-val="{{ true }}"><span class="flex items-center gap-1"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M21 12a9 9 0 1 1-6.219-8.56"></path></svg>백업 중</span></sc-if></td>
+<td style="padding: 0 var(--spacing-2); text-align: right;"><sc-if value="{{r0.act}}" hint-placeholder-val="{{ false }}"><x-import component-from-global-scope="AgentOsUi.IconButton" icon="ellipsis" label="{{r0.date}} 백업의 동작" size="s"></x-import></sc-if></td>
+</tr>
+<tr style="border-bottom: 1px solid var(--border);"><td></td><td colspan="4" class="text-small text-text-muted" style="padding: 0 var(--spacing-3);"><sc-if value="{{r0.hasReason}}" hint-placeholder-val="{{ false }}"><div style="padding-bottom: var(--spacing-2);">{{r0.reason}}</div></sc-if></td></tr>
+<tr>
+<td class="font-mono text-mono" style="height: var(--row-h); padding: 0 var(--spacing-3);">{{r1.date}}</td>
+<td class="{{r1.srcCls}}" style="padding: 0 var(--spacing-3);">{{r1.src}}</td>
+<td class="font-mono text-mono" style="padding: 0 var(--spacing-3); text-align: right;">{{r1.size}}</td>
+<td style="padding: 0 var(--spacing-3);"><sc-if value="{{r1.ok}}" hint-placeholder-val="{{ false }}"><span class="flex items-center gap-1"><x-import component-from-global-scope="AgentOsUi.Icon" name="circle-check" size="14"></x-import>성공</span></sc-if><sc-if value="{{r1.fail}}" hint-placeholder-val="{{ true }}"><span class="flex items-center gap-1 text-danger"><x-import component-from-global-scope="AgentOsUi.Icon" name="circle-x" size="14"></x-import>실패</span></sc-if><sc-if value="{{r1.run}}" hint-placeholder-val="{{ false }}"><span class="flex items-center gap-1"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M21 12a9 9 0 1 1-6.219-8.56"></path></svg>백업 중</span></sc-if></td>
+<td style="padding: 0 var(--spacing-2); text-align: right;"><sc-if value="{{r1.act}}" hint-placeholder-val="{{ true }}"><x-import component-from-global-scope="AgentOsUi.IconButton" icon="ellipsis" label="{{r1.date}} 백업의 동작" size="s"></x-import></sc-if></td>
+</tr>
+<tr style="border-bottom: 1px solid var(--border);"><td></td><td colspan="4" class="text-small text-text-muted" style="padding: 0 var(--spacing-3);"><sc-if value="{{r1.hasReason}}" hint-placeholder-val="{{ true }}"><div style="padding-bottom: var(--spacing-2);">{{r1.reason}}</div></sc-if></td></tr>
+<tr>
+<td class="font-mono text-mono" style="height: var(--row-h); padding: 0 var(--spacing-3);">{{r2.date}}</td>
+<td class="{{r2.srcCls}}" style="padding: 0 var(--spacing-3);">{{r2.src}}</td>
+<td class="font-mono text-mono" style="padding: 0 var(--spacing-3); text-align: right;">{{r2.size}}</td>
+<td style="padding: 0 var(--spacing-3);"><sc-if value="{{r2.ok}}" hint-placeholder-val="{{ true }}"><span class="flex items-center gap-1"><x-import component-from-global-scope="AgentOsUi.Icon" name="circle-check" size="14"></x-import>성공</span></sc-if><sc-if value="{{r2.fail}}" hint-placeholder-val="{{ false }}"><span class="flex items-center gap-1 text-danger"><x-import component-from-global-scope="AgentOsUi.Icon" name="circle-x" size="14"></x-import>실패</span></sc-if><sc-if value="{{r2.run}}" hint-placeholder-val="{{ false }}"><span class="flex items-center gap-1"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M21 12a9 9 0 1 1-6.219-8.56"></path></svg>백업 중</span></sc-if></td>
+<td style="padding: 0 var(--spacing-2); text-align: right;"><sc-if value="{{r2.act}}" hint-placeholder-val="{{ true }}"><x-import component-from-global-scope="AgentOsUi.IconButton" icon="ellipsis" label="{{r2.date}} 백업의 동작" size="s"></x-import></sc-if></td>
+</tr>
+<tr style="border-bottom: 1px solid var(--border);"><td></td><td colspan="4" class="text-small text-text-muted" style="padding: 0 var(--spacing-3);"><sc-if value="{{r2.hasReason}}" hint-placeholder-val="{{ false }}"><div style="padding-bottom: var(--spacing-2);">{{r2.reason}}</div></sc-if></td></tr>
+<tr>
+<td class="font-mono text-mono" style="height: var(--row-h); padding: 0 var(--spacing-3);">{{r3.date}}</td>
+<td class="{{r3.srcCls}}" style="padding: 0 var(--spacing-3);">{{r3.src}}</td>
+<td class="font-mono text-mono" style="padding: 0 var(--spacing-3); text-align: right;">{{r3.size}}</td>
+<td style="padding: 0 var(--spacing-3);"><sc-if value="{{r3.ok}}" hint-placeholder-val="{{ true }}"><span class="flex items-center gap-1"><x-import component-from-global-scope="AgentOsUi.Icon" name="circle-check" size="14"></x-import>성공</span></sc-if><sc-if value="{{r3.fail}}" hint-placeholder-val="{{ false }}"><span class="flex items-center gap-1 text-danger"><x-import component-from-global-scope="AgentOsUi.Icon" name="circle-x" size="14"></x-import>실패</span></sc-if><sc-if value="{{r3.run}}" hint-placeholder-val="{{ false }}"><span class="flex items-center gap-1"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M21 12a9 9 0 1 1-6.219-8.56"></path></svg>백업 중</span></sc-if></td>
+<td style="padding: 0 var(--spacing-2); text-align: right;"><sc-if value="{{r3.act}}" hint-placeholder-val="{{ true }}"><x-import component-from-global-scope="AgentOsUi.IconButton" icon="ellipsis" label="{{r3.date}} 백업의 동작" size="s"></x-import></sc-if></td>
+</tr>
+<tr style="border-bottom: 1px solid var(--border);"><td></td><td colspan="4" class="text-small text-text-muted" style="padding: 0 var(--spacing-3);"><sc-if value="{{r3.hasReason}}" hint-placeholder-val="{{ false }}"><div style="padding-bottom: var(--spacing-2);">{{r3.reason}}</div></sc-if></td></tr>
+<tr>
+<td class="font-mono text-mono" style="height: var(--row-h); padding: 0 var(--spacing-3);">{{r4.date}}</td>
+<td class="{{r4.srcCls}}" style="padding: 0 var(--spacing-3);">{{r4.src}}</td>
+<td class="font-mono text-mono" style="padding: 0 var(--spacing-3); text-align: right;">{{r4.size}}</td>
+<td style="padding: 0 var(--spacing-3);"><sc-if value="{{r4.ok}}" hint-placeholder-val="{{ true }}"><span class="flex items-center gap-1"><x-import component-from-global-scope="AgentOsUi.Icon" name="circle-check" size="14"></x-import>성공</span></sc-if><sc-if value="{{r4.fail}}" hint-placeholder-val="{{ false }}"><span class="flex items-center gap-1 text-danger"><x-import component-from-global-scope="AgentOsUi.Icon" name="circle-x" size="14"></x-import>실패</span></sc-if><sc-if value="{{r4.run}}" hint-placeholder-val="{{ false }}"><span class="flex items-center gap-1"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M21 12a9 9 0 1 1-6.219-8.56"></path></svg>백업 중</span></sc-if></td>
+<td style="padding: 0 var(--spacing-2); text-align: right;"><sc-if value="{{r4.act}}" hint-placeholder-val="{{ true }}"><x-import component-from-global-scope="AgentOsUi.IconButton" icon="ellipsis" label="{{r4.date}} 백업의 동작" size="s"></x-import></sc-if></td>
+</tr>
+<tr style="border-bottom: 1px solid var(--border);"><td></td><td colspan="4" class="text-small text-text-muted" style="padding: 0 var(--spacing-3);"><sc-if value="{{r4.hasReason}}" hint-placeholder-val="{{ false }}"><div style="padding-bottom: var(--spacing-2);">{{r4.reason}}</div></sc-if></td></tr>
+<tr>
+<td class="font-mono text-mono" style="height: var(--row-h); padding: 0 var(--spacing-3);">{{r5.date}}</td>
+<td class="{{r5.srcCls}}" style="padding: 0 var(--spacing-3);">{{r5.src}}</td>
+<td class="font-mono text-mono" style="padding: 0 var(--spacing-3); text-align: right;">{{r5.size}}</td>
+<td style="padding: 0 var(--spacing-3);"><sc-if value="{{r5.ok}}" hint-placeholder-val="{{ true }}"><span class="flex items-center gap-1"><x-import component-from-global-scope="AgentOsUi.Icon" name="circle-check" size="14"></x-import>성공</span></sc-if><sc-if value="{{r5.fail}}" hint-placeholder-val="{{ false }}"><span class="flex items-center gap-1 text-danger"><x-import component-from-global-scope="AgentOsUi.Icon" name="circle-x" size="14"></x-import>실패</span></sc-if><sc-if value="{{r5.run}}" hint-placeholder-val="{{ false }}"><span class="flex items-center gap-1"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M21 12a9 9 0 1 1-6.219-8.56"></path></svg>백업 중</span></sc-if></td>
+<td style="padding: 0 var(--spacing-2); text-align: right;"><sc-if value="{{r5.act}}" hint-placeholder-val="{{ true }}"><x-import component-from-global-scope="AgentOsUi.IconButton" icon="ellipsis" label="{{r5.date}} 백업의 동작" size="s"></x-import></sc-if></td>
+</tr>
+<tr style="border-bottom: 1px solid var(--border);"><td></td><td colspan="4" class="text-small text-text-muted" style="padding: 0 var(--spacing-3);"><sc-if value="{{r5.hasReason}}" hint-placeholder-val="{{ false }}"><div style="padding-bottom: var(--spacing-2);">{{r5.reason}}</div></sc-if></td></tr>
+<tr>
+<td class="font-mono text-mono" style="height: var(--row-h); padding: 0 var(--spacing-3);">{{r6.date}}</td>
+<td class="{{r6.srcCls}}" style="padding: 0 var(--spacing-3);">{{r6.src}}</td>
+<td class="font-mono text-mono" style="padding: 0 var(--spacing-3); text-align: right;">{{r6.size}}</td>
+<td style="padding: 0 var(--spacing-3);"><sc-if value="{{r6.ok}}" hint-placeholder-val="{{ true }}"><span class="flex items-center gap-1"><x-import component-from-global-scope="AgentOsUi.Icon" name="circle-check" size="14"></x-import>성공</span></sc-if><sc-if value="{{r6.fail}}" hint-placeholder-val="{{ false }}"><span class="flex items-center gap-1 text-danger"><x-import component-from-global-scope="AgentOsUi.Icon" name="circle-x" size="14"></x-import>실패</span></sc-if><sc-if value="{{r6.run}}" hint-placeholder-val="{{ false }}"><span class="flex items-center gap-1"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M21 12a9 9 0 1 1-6.219-8.56"></path></svg>백업 중</span></sc-if></td>
+<td style="padding: 0 var(--spacing-2); text-align: right;"><sc-if value="{{r6.act}}" hint-placeholder-val="{{ true }}"><x-import component-from-global-scope="AgentOsUi.IconButton" icon="ellipsis" label="{{r6.date}} 백업의 동작" size="s"></x-import></sc-if></td>
+</tr>
+<tr style="border-bottom: 1px solid var(--border);"><td></td><td colspan="4" class="text-small text-text-muted" style="padding: 0 var(--spacing-3);"><sc-if value="{{r6.hasReason}}" hint-placeholder-val="{{ false }}"><div style="padding-bottom: var(--spacing-2);">{{r6.reason}}</div></sc-if></td></tr>
+<tr>
+<td class="font-mono text-mono" style="height: var(--row-h); padding: 0 var(--spacing-3);">{{r7.date}}</td>
+<td class="{{r7.srcCls}}" style="padding: 0 var(--spacing-3);">{{r7.src}}</td>
+<td class="font-mono text-mono" style="padding: 0 var(--spacing-3); text-align: right;">{{r7.size}}</td>
+<td style="padding: 0 var(--spacing-3);"><sc-if value="{{r7.ok}}" hint-placeholder-val="{{ true }}"><span class="flex items-center gap-1"><x-import component-from-global-scope="AgentOsUi.Icon" name="circle-check" size="14"></x-import>성공</span></sc-if><sc-if value="{{r7.fail}}" hint-placeholder-val="{{ false }}"><span class="flex items-center gap-1 text-danger"><x-import component-from-global-scope="AgentOsUi.Icon" name="circle-x" size="14"></x-import>실패</span></sc-if><sc-if value="{{r7.run}}" hint-placeholder-val="{{ false }}"><span class="flex items-center gap-1"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M21 12a9 9 0 1 1-6.219-8.56"></path></svg>백업 중</span></sc-if></td>
+<td style="padding: 0 var(--spacing-2); text-align: right;"><sc-if value="{{r7.act}}" hint-placeholder-val="{{ true }}"><x-import component-from-global-scope="AgentOsUi.IconButton" icon="ellipsis" label="{{r7.date}} 백업의 동작" size="s"></x-import></sc-if></td>
+</tr>
+<tr style="border-bottom: 1px solid var(--border);"><td></td><td colspan="4" class="text-small text-text-muted" style="padding: 0 var(--spacing-3);"><sc-if value="{{r7.hasReason}}" hint-placeholder-val="{{ false }}"><div style="padding-bottom: var(--spacing-2);">{{r7.reason}}</div></sc-if></td></tr>
+</tbody>
+</table>
+<sc-if value="{{hasMore}}" hint-placeholder-val="{{ true }}">
+<div class="flex justify-center">
+<x-import component-from-global-scope="AgentOsUi.Button" variant="secondary">더 보기</x-import>
+</div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"mode":{"editor":"enum","options":["light","dark"],"default":"light"},"variant":{"editor":"enum","options":["default","running","idle","missed"],"default":"default"},"hasMore":{"editor":"boolean","default":true},"$preview":{"width":1040,"height":520}}'>
+class Component extends DCLogic {
+renderVals() {
+const v = this.props.variant ?? 'default';
+const mk = (date, src, size, st, reason) => ({
+date: date, src: src, srcCls: src === '옮겨 온 백업' ? 'text-text-muted' : '', size: size,
+ok: st === 'ok', fail: st === 'fail', run: st === 'run', act: st !== 'run',
+reason: reason ?? '', hasReason: reason !== undefined
+});
+const dbFail = '데이터베이스에 연결하지 못했다(postgres:5432, 연결 거부).';
+const older = [
+mk('2026-11-30 03:00', '매일 03:00', '48.6 MB', 'ok'),
+mk('2026-11-29 04:30', '매주 일요일 04:30', '48.1 MB', 'ok'),
+mk('2026-11-29 03:00', '매일 03:00', '48.0 MB', 'ok'),
+mk('2026-11-27 16:42', '지금 백업', '47.7 MB', 'ok'),
+mk('2026-11-20 21:00', '6시간마다 정각(UTC)', '46.9 MB', 'ok'),
+mk('2026-11-14 10:15', '옮겨 온 백업', '45.2 MB', 'ok')
+];
+const sets = {
+default: [mk('2026-12-01 21:08', '지금 백업', '', 'run'), mk('2026-12-01 03:00', '매일 03:00', '', 'fail', dbFail)].concat(older),
+running: [mk('2026-12-01 21:08', '지금 백업', '', 'run'), mk('2026-12-01 03:00', '매일 03:00', '48.9 MB', 'ok')].concat(older),
+idle: [mk('2026-12-01 03:00', '매일 03:00', '48.9 MB', 'ok')].concat(older, [mk('2026-11-12 09:30', '지금 백업', '44.8 MB', 'ok')]),
+missed: [
+mk('2026-12-06 03:00', '매일 03:00', '49.3 MB', 'ok'),
+mk('2026-12-05 03:00', '매일 03:00', '49.1 MB', 'ok'),
+mk('2026-12-04 03:00', '매일 03:00', '49.0 MB', 'ok'),
+mk('2026-12-03 03:00', '매일 03:00', '48.9 MB', 'ok'),
+mk('2026-12-02 03:00', '매일 03:00', '48.9 MB', 'ok'),
+mk('2026-12-01 21:08', '지금 백업', '48.9 MB', 'ok'),
+mk('2026-12-01 03:00', '매일 03:00', '', 'fail', dbFail),
+mk('2026-11-30 03:00', '매일 03:00', '48.6 MB', 'ok')
+]
+};
+const s = sets[v] ?? sets.default;
+return { mode: this.props.mode ?? 'light', hasMore: this.props.hasMore ?? true, r0: s[0], r1: s[1], r2: s[2], r3: s[3], r4: s[4], r5: s[5], r6: s[6], r7: s[7] };
+}
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>경고 표시 (ㄱ) 경고 세모</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/agent-os/styles.css">
+<link rel="stylesheet" href="ds/agent-os/fonts/fonts.css">
+<link rel="stylesheet" href="ds/agent-os/_ds_bundle.css">
+<script src="ds/agent-os/_ds_bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div data-theme="nokcheong" data-mode="light" style="width: 1080px; height: 640px; box-sizing: border-box; padding: var(--spacing-8); display: flex; flex-direction: column; gap: var(--spacing-6); background: var(--bg); color: var(--text); font-family: var(--sans);">
+<div class="flex flex-col gap-1">
+<h1 class="text-body font-semibold" style="margin: 0;">(ㄱ) 메뉴 이름 오른쪽 끝에 경고 세모</h1>
+<p class="text-body text-text-muted" style="margin: 0; max-width: 760px;">예약이 하나도 없거나 가장 최근 예약 백업이 실패한 동안 붙는다. 글자는 없고 화면 읽기 프로그램은 "백업, 확인 필요"로 읽는다. 무엇이 문제인지는 백업 화면 위 알림이 말한다.</p>
+</div>
+<div class="flex items-start gap-6">
+<figure class="flex flex-col gap-2" style="margin: 0;">
+<figcaption class="text-small text-text-muted">예약이 하나도 없을 때, 플러그인 목록을 보는 중</figcaption>
+<div style="width: 256px; height: 440px; display: flex; border: 1px solid var(--border); border-radius: var(--radius-m); overflow: hidden;"><dc-import name="ui-nav" mode="light" current="plugins" role="system" mark="icon" reason="예약 없음" hint-size="256px,440px"></dc-import></div>
+</figure>
+<figure class="flex flex-col gap-2" style="margin: 0;">
+<figcaption class="text-small text-text-muted">가장 최근 예약 백업이 실패했을 때, 백업 화면</figcaption>
+<div style="width: 256px; height: 440px; display: flex; border: 1px solid var(--border); border-radius: var(--radius-m); overflow: hidden;"><dc-import name="ui-nav" mode="light" current="backups" role="system" mark="icon" reason="백업 실패" hint-size="256px,440px"></dc-import></div>
+</figure>
+<figure class="flex flex-col gap-2" style="margin: 0;">
+<figcaption class="text-small text-text-muted">375 위 막대, 실패했을 때</figcaption>
+<div style="width: 375px; display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: var(--radius-m); overflow: hidden;"><dc-import name="ui-topbar" mode="light" mark="icon" reason="백업 실패" hint-size="375px,120px"></dc-import></div>
+</figure>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1080,"height":640}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

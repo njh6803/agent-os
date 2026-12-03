@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>백업, 배치 (가) 한 화면 위아래</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/agent-os/styles.css">
+<link rel="stylesheet" href="ds/agent-os/fonts/fonts.css">
+<link rel="stylesheet" href="ds/agent-os/_ds_bundle.css">
+<script src="ds/agent-os/_ds_bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:var(--accent)}a:hover{color:var(--text)}
+</style>
+</helmet>
+<div data-theme="nokcheong" data-mode="{{mode}}" style="min-height: 100vh; display: flex; flex-wrap: wrap; background: var(--bg); color: var(--text); font-family: var(--sans);">
+<dc-import name="ui-nav" mode="{{mode}}" current="backups" role="system" mark="{{navMark}}" reason="{{reason}}" hint-size="256px,1240px"></dc-import>
+<main style="flex: 999 1 560px; min-width: 0; box-sizing: border-box; padding: var(--spacing-8);">
+<div style="max-width: 1040px; display: flex; flex-direction: column; gap: var(--spacing-6);">
+<header class="flex items-start justify-between gap-4">
+<div class="flex flex-col gap-1 min-w-0">
+<h1 style="margin: 0; font-size: var(--text-title); line-height: var(--text-title--line-height); font-weight: var(--text-title--font-weight);">백업</h1>
+<p class="text-body text-text-muted" style="margin: 0; max-width: 640px;">Agent OS 쪽(플러그인 폴더, 트레이스, Agent OS 데이터베이스)을 백업한다. 복원은 서버에서 명령으로 한다. 시각은 이 브라우저의 시간대(Asia/Seoul)로 적었다.</p>
+</div>
+<div class="flex flex-col items-end gap-1 shrink-0">
+<div class="flex items-center gap-2">
+<x-import component-from-global-scope="AgentOsUi.Button" variant="secondary">새로 고침</x-import>
+<x-import component-from-global-scope="AgentOsUi.Button" variant="primary" disabled="{{running}}">지금 백업</x-import>
+</div>
+<sc-if value="{{running}}" hint-placeholder-val="{{ true }}">
+<span class="text-small text-text-muted">백업 중이다. 끝나면 새로 고친다.</span>
+</sc-if>
+</div>
+</header>
+<sc-if value="{{hasAlert}}" hint-placeholder-val="{{ true }}">
+<x-import component-from-global-scope="AgentOsUi.Alert" tone="warning" title="{{alertTitle}}">{{alertBody}}</x-import>
+</sc-if>
+<section aria-labelledby="sch-h" class="flex flex-col gap-3">
+<div class="flex items-center justify-between gap-3">
+<div class="flex items-center gap-2"><h2 id="sch-h" class="text-body font-semibold" style="margin: 0;">백업 예약</h2><span class="text-body text-text-muted">{{schCount}}</span></div>
+<sc-if value="{{hasSch}}" hint-placeholder-val="{{ true }}">
+<x-import component-from-global-scope="AgentOsUi.Button" variant="secondary">예약 생성</x-import>
+</sc-if>
+</div>
+<sc-if value="{{hasSch}}" hint-placeholder-val="{{ true }}">
+<dc-import name="ui-schedules" mode="{{mode}}" variant="{{schVariant}}" menu-open="{{menuOpen}}" hint-size="100%,220px"></dc-import>
+</sc-if>
+<sc-if value="{{noSch}}" hint-placeholder-val="{{ false }}">
+<div class="flex flex-col items-start gap-3" style="padding: var(--spacing-6); border: 1px solid var(--border); border-radius: var(--radius-m);">
+<div class="flex flex-col gap-1">
+<p class="flex items-center gap-2 text-body font-medium" style="margin: 0;"><span class="flex text-text-muted"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse vector-effect="non-scaling-stroke" cx="12" cy="5" rx="9" ry="3"></ellipse><path vector-effect="non-scaling-stroke" d="M3 12a9 3 0 0 0 5 2.69"></path><path vector-effect="non-scaling-stroke" d="M21 9.3V5"></path><path vector-effect="non-scaling-stroke" d="M3 5v14a9 3 0 0 0 6.47 2.88"></path><path vector-effect="non-scaling-stroke" d="M12 12v4h4"></path><path vector-effect="non-scaling-stroke" d="M13 20a5 5 0 0 0 9-3 4.5 4.5 0 0 0-4.5-4.5c-1.33 0-2.54.54-3.41 1.41L12 16"></path></svg></span>백업 예약이 없다</p>
+<p class="text-body text-text-muted" style="margin: 0;">예약을 생성하면 정한 때마다 백업하고 최근 몇 개만 보관한다.</p>
+</div>
+<x-import component-from-global-scope="AgentOsUi.Button" variant="primary">예약 생성</x-import>
+</div>
+</sc-if>
+</section>
+<section aria-labelledby="bk-h" class="flex flex-col gap-3">
+<div class="flex flex-col gap-1">
+<div class="flex items-center gap-2"><h2 id="bk-h" class="text-body font-semibold" style="margin: 0;">백업 목록</h2><span class="text-body text-text-muted">{{bkCount}}</span></div>
+<sc-if value="{{hasBk}}" hint-placeholder-val="{{ true }}">
+<p class="text-small text-text-muted" style="margin: 0;">{{bkLine}}</p>
+</sc-if>
+</div>
+<sc-if value="{{hasBk}}" hint-placeholder-val="{{ true }}">
+<dc-import name="ui-backups" mode="{{mode}}" variant="{{bkVariant}}" has-more="{{yes}}" hint-size="100%,480px"></dc-import>
+</sc-if>
+<sc-if value="{{noBk}}" hint-placeholder-val="{{ false }}">
+<p class="flex items-center gap-2 text-body text-text-muted" style="margin: 0;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse vector-effect="non-scaling-stroke" cx="12" cy="5" rx="9" ry="3"></ellipse><path vector-effect="non-scaling-stroke" d="M3 12a9 3 0 0 0 5 2.69"></path><path vector-effect="non-scaling-stroke" d="M21 9.3V5"></path><path vector-effect="non-scaling-stroke" d="M3 5v14a9 3 0 0 0 6.47 2.88"></path><path vector-effect="non-scaling-stroke" d="M12 12v4h4"></path><path vector-effect="non-scaling-stroke" d="M13 20a5 5 0 0 0 9-3 4.5 4.5 0 0 0-4.5-4.5c-1.33 0-2.54.54-3.41 1.41L12 16"></path></svg>아직 백업이 없다.</p>
+</sc-if>
+</section>
+<p class="flex items-center gap-2 text-small text-text-muted" style="margin: 0;"><x-import component-from-global-scope="AgentOsUi.Icon" name="info" size="14"></x-import>위젯 쪽(위젯 설정)은 이 화면이 백업하지 않는다. 서버에서 위젯 쪽 백업 명령으로 따로 백업한다. 배포 안내를 본다.</p>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"mode":{"editor":"enum","options":["light","dark"],"default":"light"},"mark":{"editor":"enum","options":["icon","text","reason","none"],"default":"icon"},"state":{"editor":"enum","options":["failed","empty","running","off","missed"],"default":"failed"},"menuOpen":{"editor":"boolean","default":true},"$preview":{"width":1280,"height":1240}}'>
+class Component extends DCLogic {
+renderVals() {
+const st = this.props.state ?? 'failed';
+const alerts = {
+failed: ['가장 최근 예약 백업이 실패했다', '2026-12-01 03:00의 매일 03:00 예약: 데이터베이스에 연결하지 못했다. 다음 예약 백업이 성공하면 이 알림이 사라진다.'],
+empty: ['백업 예약이 없다', '예약을 생성하기 전에는 백업이 저절로 생기지 않는다. 예약을 생성하거나 ‘지금 백업’으로 바로 백업한다.'],
+off: ['켜진 백업 예약이 없다', '꺼 둔 예약은 백업하지 않는다. 예약을 켜거나 새로 생성한다.'],
+missed: ['예약 백업이 제때 만들어지지 않았다', '서버의 백업 예약이 멈췄을 수 있다. 서버 기록을 보고 serve를 다시 띄운다.']
+};
+const a = alerts[st] ?? null;
+const schVariants = { failed: 'failed', running: 'ok', off: 'off', missed: 'missed' };
+const bkVariants = { failed: 'default', running: 'running', off: 'idle', missed: 'missed' };
+const bkLines = {
+failed: '모두 23개, 1.1 GB. 백업 볼륨이 든 디스크에 남은 자리 18.4 GB. 최근 것부터 보인다.',
+running: '모두 23개, 1.1 GB. 백업 볼륨이 든 디스크에 남은 자리 18.4 GB. 최근 것부터 보인다.',
+off: '모두 22개, 1.0 GB. 백업 볼륨이 든 디스크에 남은 자리 18.5 GB. 최근 것부터 보인다.',
+missed: '모두 27개, 1.3 GB. 백업 볼륨이 든 디스크에 남은 자리 18.2 GB. 최근 것부터 보인다.'
+};
+const bkCounts = { failed: '23', running: '23', off: '22', missed: '27', empty: '0' };
+const mark = this.props.mark ?? 'icon';
+return {
+yes: true,
+mode: this.props.mode ?? 'light',
+navMark: a === null ? 'none' : mark,
+reason: st === 'empty' || st === 'off' ? '예약 없음' : '백업 실패',
+menuOpen: this.props.menuOpen ?? true,
+running: st === 'failed' || st === 'running',
+hasAlert: a !== null,
+alertTitle: a === null ? '' : a[0],
+alertBody: a === null ? '' : a[1],
+hasSch: st !== 'empty',
+noSch: st === 'empty',
+schCount: st === 'empty' ? '0' : '3',
+schVariant: schVariants[st] ?? 'failed',
+hasBk: st !== 'empty',
+noBk: st === 'empty',
+bkCount: bkCounts[st] ?? '23',
+bkLine: bkLines[st] ?? bkLines.failed,
+bkVariant: bkVariants[st] ?? 'default'
+};
+}
+}
+</script>
+</body>
+</html>
