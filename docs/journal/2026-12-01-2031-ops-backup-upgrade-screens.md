@@ -216,4 +216,42 @@
 
 PR 직전 리뷰에 밀 주장(반영으로 새로 쓴 사실 문장): 위 "고친 것"의 따옴표 문장들이다. 특히 README의 "첫 넷은 캔버스 메모 `how-2`와 일지가 "다르게 그린 넷"으로 센 것", 기능 계획 14행의 "ADR 0068 결정 "백업 예약"에 없거나 그와 다른 것", 프롬프트의 "데스크톱에서 8개, 375에서 6개"다.
 
-다시 돌린 명령: `tools/check_md_tables.py`, `tools/check_line_separators.py`는 종료 코드 0이었다. 손으로 치는 다섯은 커밋의 pre-commit 결과로 갈음한다(결과는 커밋 뒤에 적는다).
+다시 돌린 명령: `tools/check_md_tables.py`, `tools/check_line_separators.py`는 종료 코드 0이었다. 손으로 치는 다섯은 커밋의 pre-commit 결과로 갈음한다.
+
+커밋 `docs: 백업 화면을 명세 전에 그린다 (ops-backup-upgrade)`의 pre-commit은 종료 코드 0이었다(출력을 읽었다). 함께 띄운 검사(pytest, web-verify, pyright 둘, lint-imports, check-instructions, check-type-escapes, run-hooks, zizmor, check-ticket, check-notes)와 표, 줄 구분 문자, 변이 표, 인용 대조, 커밋 메시지가 Passed였다. ruff 둘은 스테이지된 `.py`가 없어 Skipped라 손으로 쳤고 `uv run ruff check .`가 "All checks passed!", `uv run ruff format --check .`가 "2762 files already formatted"였다. 카나리아 명세와 헌법 판 검사는 해당 파일이 없어 Skipped였다. 인용 대조 경고 7건은 막지 않는 경고다. 다섯은 이 일지가 고치기 전의 문장을 옮겨 적은 것과 "(…)"로 줄인 인용이고, 둘은 프롬프트가 옮긴 그림 속 도움말 문장이다(`ui-schedule-form.dc.html` 75·102행에 있다. 검사는 `.dc.html`에서 찾지 못한 것으로 본다).
+
+## 인계: 커밋 뒤
+
+커밋을 마친 직후 인계 계기(`hook_handoff`)가 왔다. 세션 컨텍스트가 300,363 토큰으로 문턱 200,000을 넘은 채 `커밋 뒤` 경계에 닿았다. `next-session` `handoff.md`대로 넘긴다.
+
+- 인계하지 않는 때(1)에 들지 않는다. 커밋은 성공했다. 요청 범위는 PR과 병합까지라 이 경계에서 끝나지 않는다. 이 세션을 연 지시문의 "이어받을 상태"는 `인계: 셀프 리뷰 직전`이라 경계가 다르다. 일지에 이 세션이 쓴 `인계 못함` 줄이 없다. `get_session`의 `self`에 `parentSessionId`가 없다.
+- 이 세션의 지금 제목은 `docs/ops-backup-upgrade-screens`다. 열린 PR은 없다(푸시하지 않았다).
+- 커밋하지 않은 것: 이 일지의 pre-commit 결과 문단과 이 절.
+- 낸 지시문:
+
+```
+다음 작업: 기능 ops-backup-upgrade. 백업 화면 다섯(백업 예약, 백업 목록, '지금 백업', 메뉴 옆의 경고 표시, 예약이 없을 때의 빈 화면)을 목업으로 그린다
+다음 단계: 화면 디자인
+어디서: 새 세션. git worktree list에서 그 브랜치가 체크아웃된 자리를 찾아 워크트리면 EnterWorktree(path)로 들어가고 주 체크아웃이면 거기서 잇는다
+시작 프롬프트: /ui-design ops-backup-upgrade
+브랜치: docs/ops-backup-upgrade-screens
+모델: Opus 5.5 / xhigh. 2의 잇는 지시문
+읽을 것: 이 일지의 "이어받은 세션", "셀프 리뷰", "인계: 커밋 뒤" 절. PR 직전 리뷰에 밀 주장은 "셀프 리뷰" 절의 "고친 것"과 그 아래 줄에 있다
+이어받을 상태: 인계: 커밋 뒤. ui-design 7단계와 셀프 리뷰 반영까지 커밋했고(pre-commit 통과, ruff 둘은 손으로 초록), 커밋하지 않은 일지 변경(pre-commit 결과 문단과 "인계: 커밋 뒤" 절)이 워크트리에 있다. 남은 단계는 그 일지를 커밋하고, origin/dev를 합치고, PR 직전 리뷰(docs/constitution/operations.md 리뷰 파이프라인 2)를 돌려 반영한 뒤, 푸시와 PR, next-session merge.md의 봇 회차와 병합, 병합 뒤 지시문이다. 열린 PR은 없다. 병합 뒤 낼 지시문의 다음 단계는 명세다(기능 계획 .scratch/ops-backup-upgrade/plan.md 14행). 일지 docs/journal/2026-12-01-2031-ops-backup-upgrade-screens.md
+확인할 선행 조건: 없음
+이번 요청 범위: PR과 병합까지
+```
+
+- 제목을 `docs/ops-backup-upgrade-screens (인계함)`으로 바꿨다. 워크트리 잠금은 이미 풀려 있었다(`git worktree unlock`이 `is not locked`). 백그라운드 작업은 없었다.
+- open-session을 부른다 2026-12-03T13:53:18Z
+
+## 이어받은 세션 2 (2026-12-03 22:56)
+
+위 "인계: 커밋 뒤" 지시문으로 연 새 세션이다. 모델 Opus 5.5.
+
+> 사용자(붙여 넣은 지시문): ".claude/skills/ui-design/SKILL.md 를 읽어 그대로 따른다. (…) 인자: ops-backup-upgrade" 뒤에 위 "인계: 커밋 뒤"의 "낸 지시문" 블록과 같은 아홉 줄.
+
+- 제목을 `docs/ops-backup-upgrade-screens`로 바꿨고, `git worktree list`에서 이 브랜치의 자리를 찾아 `EnterWorktree(path)`로 들어왔다.
+- 이어받을 상태가 `인계: 커밋 뒤`라 그 남은 단계부터 잇는다. 더 그릴 화면이 지시문에 없어 ui-design 3 이후로는 가지 않는다. 1~2(설치와 디자인 시스템 맞추기)는 그리기 직전의 단계라 다시 돌지 않았다.
+- 웹 편집 확인: Artifact `list`의 `scope: "files"`가 파일마다 sha256의 앞 32자를 낸다. 옮긴 21개의 앞 32자가 `design/`의 사본을 `sha256sum`으로 잰 값의 앞 32자와 모두 같았다(손으로 봤다). 사람이 웹에서 고친 것은 없다. 이 길은 파일을 받지 않아 내용이 컨텍스트에 실리지 않지만, 목록이 형식의 고정 파일과 디자인 시스템의 글꼴까지 462개를 모두 낸다(같은 호출의 출력에서 봤다).
+- `tools/sibling_overlap.py`: 이 브랜치의 새 번호 없음, 번호 겹침 없음, 함께 고친 파일 없음.
