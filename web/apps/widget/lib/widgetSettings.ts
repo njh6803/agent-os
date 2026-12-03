@@ -26,6 +26,9 @@ export const EXPIRY_NOTICE_STYLES = ["card", "overlay", "banner"] as const;
 export const LOGIN_PROMPT_STYLES = ["card", "input_button", "intro_button"] as const;
 export const NOTICE_FULL_STYLES = ["inline", "overlay", "card"] as const;
 
+/** 고지 전문을 보이는 법의 기본값. 위젯 설정이 없거나 값이 없을 때다. */
+export const DEFAULT_NOTICE_FULL_STYLE: NoticeFullStyle = "inline";
+
 export type LogoutMethod = (typeof LOGOUT_METHODS)[number];
 export type ExpiryNoticeStyle = (typeof EXPIRY_NOTICE_STYLES)[number];
 export type LoginPromptStyle = (typeof LOGIN_PROMPT_STYLES)[number];
@@ -191,7 +194,7 @@ export function readWidgetSettings(body: unknown): WidgetSettingsReading {
     exampleQuestions: texts("example_questions"),
     hideModeSwitch: flag("hide_mode_switch"),
     loginPromptStyle: choice("login_prompt_style", LOGIN_PROMPT_STYLES, "card"),
-    noticeFullStyle: choice("notice_full_style", NOTICE_FULL_STYLES, "inline"),
+    noticeFullStyle: choice("notice_full_style", NOTICE_FULL_STYLES, DEFAULT_NOTICE_FULL_STYLE),
   };
 
   if (wrongShape.length > 0) {

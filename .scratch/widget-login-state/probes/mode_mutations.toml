@@ -329,10 +329,10 @@ expect_output = ["Expected element with focus:"]
 [[mutation.edit]]
 file = "web/apps/widget/components/pages/WidgetScreen.tsx"
 old = '''
-          refocus={closedCount}
+              refocus={closedCount + askedCount}
 '''
 new = '''
-          refocus={0}
+              refocus={askedCount}
 '''
 
 # PR 직전 리뷰가 짚어 더한 변이: 페이지 안 방식에서 사이트 페이지를 누르면 메뉴만 닫고 포커스를 위젯으로 끌어오지 않는다.
