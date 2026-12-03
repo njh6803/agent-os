@@ -75,6 +75,11 @@ export interface ConversationControls {
   readonly receive: (answer: TokenAnswer) => void;
   /** 뜰 때와 돌아온 신호와 같은 물음을 사람의 동작이 부른다. 답은 `receive` 로 간다. */
   readonly check: () => void;
+  /**
+   * 토큰을 받지 못해 멈춘 저장의 되돌리기(`restore` 가 `unauthorized`)를 다시 연다. 고지 확인처럼 토큰을 받지 못한 까닭이
+   * 풀린 뒤에 부른다. 저장은 그대로 남아 있어 묶음 견주기부터 다시 한다. 멈춘 되돌리기가 없으면 아무것도 하지 않는다.
+   */
+  readonly resumeRestore: () => void;
 }
 
 /**
@@ -92,6 +97,17 @@ export function useConversation(
   const [invalid, setInvalid] = useState(false);
   // 저장이 있는지는 그리기 전(useLayoutEffect)에 안다. 없으면 진행 표시는 칠해지지 않는다.
   const [restore, setRestore] = useState<Restore>("loading");
+  // 멈춘 되돌리기를 다시 열 때마다 하나 늘어, 되돌리는 효과가 다시 돈다. 처리기가 지금의 되돌리기 자리를 보도록 ref 로 든다.
+  const [restoreRound, setRestoreRound] = useState(0);
+  const restoreNow = useRef<Restore>("loading");
+  useEffect(() => {
+    restoreNow.current = restore;
+  });
+  const resumeRestore = useCallback(() => {
+    if (restoreNow.current === "unauthorized") {
+      setRestoreRound((round) => round + 1);
+    }
+  }, []);
   const [reconnect, setReconnect] = useState<Reconnect | null>(null);
   const open = useRef<AbortController | null>(null);
   // 지금 대화의 토큰 묶음. 처음 받은 토큰이나 되돌린 저장의 것이고, 다른 묶음의 토큰이 오면 그것으로 바뀐다.
@@ -235,7 +251,7 @@ export function useConversation(
         setRestore(restored);
       }
     });
-  }, [agent, connection, begin]);
+  }, [agent, connection, begin, restoreRound]);
 
   // 대화가 바뀔 때마다 저장한다. 되돌리기 전과 토큰을 받지 못한 동안에는 저장을 건드리지 않는다.
   useEffect(() => {
@@ -302,7 +318,19 @@ export function useConversation(
     [connection, begin, pauseId, runId],
   );
 
-  return { conversation, send, reset, decide, wait, invalid, restore, reconnect, receive, check };
+  return {
+    conversation,
+    send,
+    reset,
+    decide,
+    wait,
+    invalid,
+    restore,
+    reconnect,
+    receive,
+    check,
+    resumeRestore,
+  };
 }
 
 /** 기다림의 남은 초가 줄어드는 때마다 `tick` 으로 다시 센다. 0 이 되면 멈추고 기다림은 남는다. `tick` 은 바뀌지 않아야 한다. */

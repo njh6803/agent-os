@@ -112,15 +112,54 @@ export function ConnectedWidget({
   // 고지 확인을 요구받았는데 보일 전문이 없거나 위젯 설정을 받을 `site` 가 없으면 덮개를 세울 수 없다. 설정이 잘못된
   // 것이라 위험 알림을 보이고 입력을 막는다.
   const gateProblem = noticeRequired ? noticeGateProblem(embed.site, resolved.noticeFull) : null;
+  // 되돌아온 요청(422, 429)은 입력창에 넣는다.
+  const {
+    conversation,
+    send,
+    reset,
+    decide,
+    wait,
+    invalid,
+    restore,
+    reconnect,
+    receive,
+    check,
+    resumeRestore,
+  } = useConversation(
+    resolved.agent,
+    connection,
+    setDraft,
+    // 돌아온 신호로 주체가 바뀌면 앞 사람이 적던 글도 지운다.
+    () => {
+      setDraft("");
+    },
+  );
+  // 고지 확인 뒤의 답은 요청이 쓴 답이 아니라 대화가 스스로 받지 못한다. 로그인 단추 뒤의 물음처럼 `receive` 로 알려, 확인 사이에
+  // 주체가 바뀌었으면 대화와 입력창을 비운다. 토큰을 받았으면 토큰이 없어 멈췄던 저장의 되돌리기를 다시 연다. 렌더마다 바뀌는
+  // 처리기는 ref 로 든다.
+  const afterAcknowledge = useRef<(answer: TokenAnswer) => void>(() => undefined);
+  useEffect(() => {
+    afterAcknowledge.current = (answer) => {
+      receive(answer);
+      if (answer.kind === "token") {
+        resumeRestore();
+      }
+    };
+  });
   const gate =
     noticeRequired && gateProblem === null && connection !== null
       ? {
           acknowledging,
           onAcknowledge: () => {
             setAcknowledging(true);
-            void connection.ask("notice-acknowledged").finally(() => {
-              setAcknowledging(false);
-            });
+            void connection
+              .ask("notice-acknowledged")
+              .then((answer) => {
+                afterAcknowledge.current(answer);
+              })
+              .finally(() => {
+                setAcknowledging(false);
+              });
           },
         }
       : null;
@@ -132,17 +171,6 @@ export function ConnectedWidget({
       setNoticeOpen(false);
     }
   }, [gating]);
-  // 되돌아온 요청(422, 429)은 입력창에 넣는다.
-  const { conversation, send, reset, decide, wait, invalid, restore, reconnect, receive, check } =
-    useConversation(
-      resolved.agent,
-      connection,
-      setDraft,
-      // 돌아온 신호로 주체가 바뀌면 앞 사람이 적던 글도 지운다.
-      () => {
-        setDraft("");
-      },
-    );
   const screen = screenOf(last);
   const loginWindow = useLoginWindow(resolved.loginUrl, connection, last, receive, check, () => {
     setDenial(null);

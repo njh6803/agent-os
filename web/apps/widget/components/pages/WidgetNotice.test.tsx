@@ -3,12 +3,13 @@
 // 고지 줄에서 전문을 다시 본다. iframe 방식의 질의로 본다(페이지 안 방식은 element/WidgetElement.test.tsx). 값 파일은 사례마다
 // 받은 상태로 시작하고(testing/setup.ts) 위젯 설정만 응답을 흉내 낸다. 가짜는 HTTP(MSW)와 부모 창(testing/site)뿐이다.
 
-import { screen, waitFor, within } from "@testing-library/react";
+import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { describe, expect, test, vi } from "vitest";
 import { network } from "../../testing/network";
+import { showDocument } from "../../testing/signals";
 import { onTokenRequest, post, timedToken } from "../../testing/site";
-import { ask, FINISHED, onStart, openWidget, requestBox } from "../../testing/widget";
+import { ask, FINISHED, findOutput, onStart, openWidget, requestBox } from "../../testing/widget";
 
 const SETTINGS_URL = new URL("/widget-settings/shop", window.location.origin).href;
 
@@ -170,6 +171,78 @@ describe("고지 확인 덮개", () => {
     await screen.findByText("위젯 설정이 올바르지 않습니다.");
     expect(isDisabled(requestBox())).toBe(true);
     expect(errors.some((line) => line.includes("site"))).toBe(true);
+  });
+});
+
+describe("고지 확인과 대화", () => {
+  /**
+   * 사이트의 흉내. `notice` 가 참이면 까닭 없는 물음에 `notice-required` 로 답하고, 그 밖의 물음에는 `subject` 의 토큰으로
+   * 답한다. 시험이 두 값을 바꾸면 그다음 물음부터 달라진다.
+   */
+  function serveSwitchable(): { notice: boolean; subject: string } {
+    const site = { notice: false, subject: "user-1" };
+    onTokenRequest(({ id, message }) => {
+      const reason =
+        "reason" in message && typeof message.reason === "string" ? message.reason : null;
+      if (site.notice && reason !== "notice-acknowledged") {
+        post({ type: "agent-os/token", id, status: "notice-required" });
+      } else {
+        post({ type: "agent-os/token", id, token: timedToken("signed", 120, site.subject) });
+      }
+    });
+    return site;
+  }
+
+  async function opened(): Promise<void> {
+    await waitFor(() => {
+      expect(isDisabled(requestBox())).toBe(false);
+    });
+  }
+
+  test("뜰 때 저장한 대화가 있어도 고지를 확인하면 저장한 대화가 되살아나고 입력창이 열린다", async () => {
+    serveSettings();
+    const site = serveSwitchable();
+    onStart(() => FINISHED());
+    const first = openWidget("site=shop");
+    await opened();
+    await ask(first, "배송은 언제 와요?");
+    await findOutput("도착 예정입니다.");
+    cleanup();
+
+    site.notice = true;
+    const again = openWidget("site=shop");
+    const dialog = await gateShown();
+    await again.click(within(dialog).getByRole("button", { name: "확인하고 질문하기" }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).toBeNull();
+    });
+    await screen.findByText("배송은 언제 와요?");
+    await opened();
+    expect(screen.queryByText(/로그인 정보를 받지 못했습니다/)).toBeNull();
+  });
+
+  test("확인하는 사이에 주체가 바뀌면 앞 사람의 대화와 입력창의 글이 비워진다", async () => {
+    serveSettings();
+    const site = serveSwitchable();
+    onStart(() => FINISHED());
+    const user = openWidget("site=shop");
+    await opened();
+    await ask(user, "배송은 언제 와요?");
+    await findOutput("도착 예정입니다.");
+    await user.type(requestBox(), "다 쓰지 못한 글");
+
+    site.notice = true;
+    site.subject = "user-2";
+    showDocument();
+    const dialog = await gateShown();
+    await user.click(within(dialog).getByRole("button", { name: "확인하고 질문하기" }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).toBeNull();
+    });
+    expect(screen.queryAllByText("배송은 언제 와요?")).toHaveLength(0);
+    expect(requestBox()).toHaveProperty("value", "");
   });
 });
 

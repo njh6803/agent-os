@@ -37,7 +37,7 @@
 - `noticeGateProblem`과 `e2e/site.ts`의 `page`가 불리언 매개변수 규칙(ESLint)에 걸려 값 `site`와 옵션 객체로 바꿨다.
 - 스토리의 chai 단언(`toBeLessThanOrEqual`)은 실패 메시지가 출력에 남지 않아 변이의 표지가 못 된다. 높이 상한을 jest-dom의 `toHaveStyle({ maxHeight: "200px" })`로 먼저 단언해 표지(`- maxHeight: 200px;`)를 얻었다.
 - 변이 표 첫 판의 9번은 `fullOpen`의 `gate === null` 조건이 덮개 모양에서는 덮개 차례가 이미 막아 지워도 초록이었다(등가 변이). 실제로 효과가 나는 곳(줄 안 펼침의 `aria-expanded`)을 보는 스토리 `NoticeGateBeatsFull`을 더해 잡았다.
-- 열린 문제(받아들였다): 질문을 보내려고 물은 때 `notice-required`를 받으면 덮개가 서고 그 질문의 자리에 "로그인 정보를 받지 못했습니다." 알림도 남는다. 대화 상태의 `no-token` 길을 고치지 않았다(`EMBED.md`에 적었다). 저장한 대화를 되돌리는 중에 받으면 `restore === "unauthorized"`로 남고, 결정·재접속 경로의 `notice-required`는 기존 `no-token` 처리 그대로다.
+- 열린 문제(받아들였다): 질문을 보내려고 물은 때 `notice-required`를 받으면 덮개가 서고 그 질문의 자리에 "로그인 정보를 받지 못했습니다." 알림도 남는다. 대화 상태의 `no-token` 길을 고치지 않았다(`EMBED.md`에 적었다). 저장한 대화를 되돌리는 중에 받으면 `restore === "unauthorized"`로 남았으나, PR 리뷰 1회차에서 고지를 확인하면 되돌리기를 다시 열게 고쳤다(아래 "PR 리뷰 1회차"). 결정·재접속 경로의 `notice-required`는 기존 `no-token` 처리 그대로다.
 
 ## 새로 잰 것(근거의 종류와 함께)
 
@@ -78,7 +78,7 @@
 
 `coderabbit-review` 서브에이전트가 CLI 0.7.5로 돌렸다(`Seat: not assigned`, `Plan: Free`였고 좌석 거절 없이 `review_completed`로 끝났다. 변경 파일 74개라 150개 한도에 걸리지 않아 좁히지 않았다). 지적 3건, 유효 1(Major)·오탐 2였고 즉시 고칠 것은 없었다. 아래 판정의 근거는 서브에이전트가 코드를 읽고 내린 것이고 이 세션이 호출부를 다시 읽은 것은 아니다. 유효 1건이 `EMBED.md`에 이미 적혀 있다는 것만 이 세션이 `grep`으로 봤다(156번 줄).
 
-- **유효·보류: 저장한 대화가 있는 채로 뜰 때 첫 물음이 `notice-required`를 받으면 고지를 확인한 뒤에도 화면이 풀리지 않는다.** `restore`가 `unauthorized`로 끝나 다시 돌지 않기 때문이다. 위 "열린 문제"와 같은 일이고 이 PR이 받아들인 한계다. 대화 상태의 `no-token` 길을 가르는 변경이라 이 티켓에서 고치지 않고, 아래 "다음"의 셋째 줄이 가리킨다.
+- **유효(처음에는 보류, PR 리뷰 1회차에서 고쳤다): 저장한 대화가 있는 채로 뜰 때 첫 물음이 `notice-required`를 받으면 고지를 확인한 뒤에도 화면이 풀리지 않는다.** `restore`가 `unauthorized`로 끝나 다시 돌지 않기 때문이다. 이 PR을 열 때는 "열린 문제"로 받아들였으나 같은 지적을 PR의 CodeRabbit도 Major로 냈고, 고칠 길이 작아(`useConversation`에 `resumeRestore`를 더한다) 이번 PR에서 고쳤다.
 - **오탐: `keeper.ts`의 `observe?.(answer)`가 던지면 `tail`이 거부 상태가 된다.** 관찰자는 `connect`의 호출부 하나이고 React `setState`뿐이라 던지지 않는다.
 - **오탐: 설정이 오기 전에 요청이나 고지 확인을 우회한다.** `ConnectedWidget`이 값 파일과 위젯 설정을 둘 다 받은 뒤에만 `connection`을 지어 그 전에는 토큰을 묻지 않고 입력창도 막혀 있다.
 
@@ -111,11 +111,20 @@
   - `WidgetScreen.tsx`와 스토리, `resolve.ts`, `EMBED.md`: 양쪽 필드와 절을 모두 두고 목차와 표를 다시 매겼다.
 - 합친 뒤 `mutate.py --staged`가 변이 표 둘의 원문 넷이 깨졌다고 알렸다. 입력창 `disabled` 줄이 합쳐지며 줄 들여쓰기와 조건 순서가 바뀌었고, `noticeRequired`의 코드가 사라졌기 때문이다. 표를 고친 뒤 `--staged`가 "문제 0"을 냈고, 고친 변이 넷(고지 표 6·7번, 대화 표 22번, 위젯 앱 표 17번)이 모두 기대대로 빨개졌다.
 
+## PR 리뷰 1회차
+
+헤드 `621e47c`의 봇 결과: CI 전부 초록(`llm`만 건너뜀). CodeRabbit이 `ConnectedWidget.tsx`에 Major 둘을 냈고, `claude-review`는 앞 커밋(`a347a54`)에서 Minor 넷과 Nit 둘을 냈다. 판정과 처리는 아래와 같다. 근거는 코드를 읽은 것이고, 고친 둘은 시험과 변이로 빨강을 봤다.
+
+- **고침(Major, CodeRabbit): 고지 확인 답이 대화의 주체 비교를 거치지 않았다.** 로그인 단추 뒤의 물음은 답을 `receive`로 넘기는데 고지 확인의 답만 `observe`로 갔다. 확인하는 사이에 다른 주체의 토큰이 오면 앞 사람의 대화와 입력창의 글이 남았다. `onAcknowledge`가 답을 `receive`에 알리게 했다(훅 호출보다 먼저 만들던 `gate`를 `useConversation` 호출 뒤로 옮기고, 렌더마다 바뀌는 처리기는 ref로 든다). 시험 "확인하는 사이에 주체가 바뀌면 앞 사람의 대화와 입력창의 글이 비워진다"를 더했고, `receive`를 지우는 변이(17번)가 이 시험만 빨갛게 했다.
+- **고침(Major, CodeRabbit): 저장한 대화를 되돌리다 `notice-required`에 막히면 확인한 뒤에도 풀리지 않았다.** `useConversation`에 `resumeRestore`를 더해, `restore`가 `unauthorized`일 때만 되돌리는 효과를 다시 돌린다. 저장은 지워지지 않았으므로 묶음 견주기부터 다시 한다. 확인의 답이 토큰이면 부른다. 시험 "뜰 때 저장한 대화가 있어도 고지를 확인하면 저장한 대화가 되살아나고 입력창이 열린다"를 더했고, `resumeRestore()`를 지우는 변이(18번)가 이 시험만 빨갛게 했다. `EMBED.md`와 티켓 06에 한 줄씩 적었다.
+- **받아들이지 않음(Minor, claude-review): `observe`가 세대 검사 앞이라 `renew` 뒤 늦은 답도 알린다.** 의도한 것이다. `keeper.ts`의 주석이 "버린 뒤 늦게 온 답도 알린다. 그 답도 사이트가 실제로 한 답이다"로 적었고, 물음은 `tail`로 한 줄에 서서 답이 물은 차례대로 오므로 옛 답이 새 답을 덮지 못한다. 합친 뒤의 `ConnectedWidget`은 `last`를 마지막 답으로 덮는 하나뿐이다.
+- **이번 PR에서 두지 않음(Minor·Nit, claude-review): 기본값 `"inline"`의 세 자리, `ConnectedWidget`의 고지 상태를 훅으로 빼기, `TextButton`의 모드 묶기, `style` 이름, `overlay` 칸이 `null`만 받는 것.** PR 본문이 이미 판단 항목으로 올렸고 09가 `overlay`를 쓴다. 위젯 고지 줄을 다시 건드릴 때 정리한다. 훅으로 빼기는 이번 고침으로 `ConnectedWidget`이 더 커져 다음에 같은 파일을 만질 때 먼저 할 일이다.
+
 ## 다음
 
 - 티켓 07이 같은 파일(`ConnectedWidget.tsx`, `WidgetScreen.tsx`, `answer.ts`, `keeper.ts`, `EMBED.md` 등 열셋)을 나란히 고치고 있어 먼저 병합되는 쪽에 맞춰 나중 쪽이 글자 충돌을 푼다(`tools/sibling_overlap.py`가 알렸다).
 - 티켓 09가 06과 07이 함께 닿는 두 자리를 짓는다: `notice-required`에 실린 `signedIn`·`name`으로 덮개 위에 이름 줄을 그리는 것과, 로그인 전 `signed-out`에는 고지 줄을 그리지 않는 예외다. 이 판의 06은 이름 줄 없이 덮개만 서고 고지 줄은 로그인 전에도 선다.
-- 질문 요청 경로가 받은 `notice-required`에 알림이 함께 남는 것(위 열린 문제)은 대화 상태의 `no-token` 길을 가르는 변경이라 따로 다룬다(요청을 되돌려 입력창에 넣는 처리와 함께).
+- 질문 요청 경로가 받은 `notice-required`에 알림이 함께 남는 것(위 열린 문제의 앞쪽. 저장한 대화의 되돌리기는 리뷰 1회차에서 고쳤다)은 대화 상태의 `no-token` 길을 가르는 변경이라 따로 다룬다(요청을 되돌려 입력창에 넣는 처리와 함께).
 - 티켓 12가 위젯 테스트 페이지의 덮개를 위젯의 것으로 바꾼다.
 
 인계: 커밋 뒤(컨텍스트가 인계 문턱을 넘었다). 커밋 07bc38513까지 마쳤고 푸시와 PR은 새 세션이 한다. 이 일지는 새 세션이 이어 쓴다.

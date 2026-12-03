@@ -101,10 +101,10 @@ expect_output = ['expected <div role="dialog" …(3)>…(1)</div> to be null']
 [[mutation.edit]]
 file = "web/apps/widget/components/pages/ConnectedWidget.tsx"
 old = '''
-            void connection.ask("notice-acknowledged").finally(() => {
+              .ask("notice-acknowledged")
 '''
 new = '''
-            void connection.ask("continue-anonymous").finally(() => {
+              .ask("continue-anonymous")
 '''
 
 [[mutation]]
@@ -283,4 +283,40 @@ old = '''
 '''
 new = '''
     false ? (
+'''
+
+# --- 고지 확인 뒤의 답(ConnectedWidget.tsx 의 afterAcknowledge) ----------------------------------------------------------
+
+[[mutation]]
+name = "고지 확인의 답을 대화에 알리지 않으면 주체가 바뀌어도 앞 사람의 대화가 남아 빨갛다"
+runner = "pages"
+tests = ["apps/widget/components/pages/WidgetNotice.test.tsx", "-t", "확인하는 사이에 주체가 바뀌면"]
+expect = "red"
+expect_output = ["to have a length of +0 but got 1"]
+
+[[mutation.edit]]
+file = "web/apps/widget/components/pages/ConnectedWidget.tsx"
+old = '''
+      receive(answer);
+      if (answer.kind === "token") {
+'''
+new = '''
+      if (answer.kind === "token") {
+'''
+
+[[mutation]]
+name = "고지 확인 뒤 멈춘 되돌리기를 다시 열지 않으면 저장한 대화가 돌아오지 않아 빨갛다"
+runner = "pages"
+tests = ["apps/widget/components/pages/WidgetNotice.test.tsx", "-t", "뜰 때 저장한 대화가 있어도 고지를 확인하면"]
+expect = "red"
+expect_output = ["Unable to find an element with the text: 배송은 언제 와요?"]
+
+[[mutation.edit]]
+file = "web/apps/widget/components/pages/ConnectedWidget.tsx"
+old = '''
+      if (answer.kind === "token") {
+        resumeRestore();
+      }
+'''
+new = '''
 '''
