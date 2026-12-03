@@ -168,25 +168,24 @@ test("토큰 함수가 { token, signedIn, name } 으로 답해도 요청이 결�
   expect(errors.filter((error) => error.includes("위젯"))).toEqual([]);
 });
 
-test("토큰 함수가 상태 답으로 답하면 요청을 보내지 않고 알림을 보이며 받은 답의 꼴만 든 기록을 답마다 남긴다", async ({
+test("토큰 함수가 signed-out 으로 답하면 요청을 보내지 않고 입력창을 막으며 받은 답의 꼴만 든 기록을 남긴다", async ({
   page,
 }) => {
   const { siteOrigin, widgetOrigin } = stack();
   const requests = recordRequests(page);
   const errors = consoleErrors(page);
+  // 위젯 설정이 없어 로그인 주소도 없다. 로그인할 길이 없다고 알린다.
   await page.goto(`${siteOrigin}/element?agent=echo&answer=signed-out`);
-  await settled(page, "echo");
 
-  await send(page, "상태");
-
-  await expect(page.getByRole("alert")).toContainText("로그인 정보를 받지 못했습니다.");
-  // 뜰 때의 물음과 질문을 위한 물음이다. 상태 답은 들지 않아 질문이 새로 묻는다.
-  await expect(page.locator("body")).toHaveAttribute("data-token-arguments", "[{},{}]");
+  await expect(page.getByText("이 사이트에서 로그인한 뒤 이 창으로 돌아와 주세요.")).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "질문" })).toBeDisabled();
+  // 뜰 때의 물음 하나다. 로그인 전 화면은 질문을 받지 않아 질문을 위한 물음이 없다.
+  await expect(page.locator("body")).toHaveAttribute("data-token-arguments", "[{}]");
   expect(
     requests.filter((request) => request.url().startsWith(`${widgetOrigin}/end-user/`)),
   ).toEqual([]);
   const records = errors.filter((error) => error.includes("위젯 토큰 답"));
-  expect(records).toHaveLength(2);
+  expect(records).toHaveLength(1);
   expect(records[0]).toContain("status: signed-out");
 });
 

@@ -283,7 +283,7 @@ new = '''
 [[mutation]]
 name = "상태 답을 받지 못한 토큰과 같게 다루지 않으면 알림이 서지 않아 빨갛다"
 runner = "pages"
-tests = ["apps/widget/components/pages/WidgetToken.test.tsx", "-t", "signed-out 로 답하면"]
+tests = ["apps/widget/components/pages/WidgetToken.test.tsx", "-t", "expired 로 답하면"]
 expect = "red"
 expect_output = ['Unable to find role="alert"']
 
@@ -291,14 +291,16 @@ expect_output = ['Unable to find role="alert"']
 file = "web/apps/widget/components/pages/drivers.ts"
 old = '''
   if (answer.kind !== "token" || bundle === null) {
-    return { kind: "no-token" };
+    const because =
+      answer.kind === "signed-out" || answer.kind === "denied" ? answer.kind : "unreadable";
+    return { kind: "no-token", because };
 '''
 new = '''
   if (answer.kind !== "token") {
     return { kind: "aborted" };
   }
   if (bundle === null) {
-    return { kind: "no-token" };
+    return { kind: "no-token", because: "unreadable" };
 '''
 
 # --- 위젯 e2e(페이지 안 방식) -----------------------------------------------------------------------------

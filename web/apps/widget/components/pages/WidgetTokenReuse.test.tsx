@@ -496,7 +496,8 @@ test("돌아온 신호의 주체가 같으면 대화와 입력창의 글이 그�
   expect(requestBox()).toHaveProperty("value", "적던 글");
 });
 
-test("돌아온 신호가 받은 답이 토큰이 아니면 대화와 입력창은 그대로다", async () => {
+// `signed-out` 는 대화를 비운다(WidgetLogin.test.tsx). 여기는 화면이 없는 읽지 못한 답이다.
+test("돌아온 신호가 받은 답이 읽지 못한 답이면 대화와 입력창은 그대로다", async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   const asked: string[] = [];
   onTokenRequest(({ id }) => {
@@ -504,7 +505,7 @@ test("돌아온 신호가 받은 답이 토큰이 아니면 대화와 입력창�
     post({
       type: "agent-os/token",
       id,
-      ...(asked.length === 1 ? { token: timedToken("first") } : { status: "signed-out" }),
+      ...(asked.length === 1 ? { token: timedToken("first") } : { status: "suspended" }),
     });
   });
   vi.spyOn(console, "error").mockImplementation(() => undefined);
