@@ -101,6 +101,20 @@ PR 본문에 옮길 것(이 일지에서): `-m llm_widget`·위젯 e2e·위젯 �
 - **Minor 반영:** `WidgetScreen.tsx`의 `NO_EXAMPLES`가 `style: "list"` 리터럴을 써서, `lib/examples.ts`의 `DEFAULT_EXAMPLE_STYLE`과 어긋날 수 있었다. 그 상수를 쓰도록 고쳤다(`tsc --noEmit` 통과, `prettier --write`로 서식을 맞췄다. 값은 그대로 `"list"`다).
 - **Nit 보류:** `ExampleQuestions.tsx`의 `BUTTON.pills`와 `BUTTON.band`가 같은 문자열이다. 셀프 리뷰가 이미 판단 항목(Nit)으로 짚어 남긴 것과 같은 지적이고(위 "남긴 것과 까닭"), 첫 회차의 Nit이라 고칠지 판단했으나 고치지 않았다. 동작이 같고 합치면 두 모양의 클래스가 한 상수에 묶인다. 뒤로 넘기는 일이 아니라 두는 것이라 일지 "다음"에는 적지 않는다.
 
+## 회고
+
+후보 다섯, 승인 둘, 기각 셋, 넘김 없음. 사건은 모두 셋째 세션에서 난 것이고, 만료할 항목은 `tools/queue_open_rows.py`가 "(없음)"으로 냈다.
+
+- **승인, 회차로 센다: 문서만 바꾼 커밋의 pre-commit이 600초를 넘겼다.** 일지만 바꾼 커밋 `f9c7bd8d4`가 Bash의 600초 제한을 넘겨 백그라운드로 넘어갔다. 훅 출력에서 web-verify 750.7초, pytest 773.7초를 읽었다. 나란히 돈 다른 세션의 부하는 재지 않았다. `docs-only-commit-precommit-slow-again`에 33회차를 더했다(이미 열린 항목이고 처방이 같다).
+- **승인, 회차로 센다: 백그라운드 커밋을 띄운 직후 인계 계기가 왔다.** 봇 첫 회차의 Minor를 반영한 커밋을 띄운 직후 `커밋 뒤` 계기(209,317 토큰)가 왔다. 이 세션의 지시문이 `인계: 커밋 뒤`로 시작해 `handoff.md` 1의 셋째 항목대로 넘기지 않았고 커밋이 끝난 뒤 확인했다. `handoff-trigger-before-background-commit-ends`에 27회차를 더했다.
+- **기각: 워크트리 가드가 복합 명령을 거부했다.** `git add … && cat > … && git commit …`을 한 번에 쳤다가 "너무 복잡해 검증할 수 없다"며 거부당했다. 단일 명령으로 나눠 바로 풀었고, `CLAUDE.md` 환경 함정이 이 모양을 이미 적고 있다. 가드가 그 자리에서 막았다.
+- **기각: 앞 세션이 바꾼 코드가 다른 시험과 변이 표를 깼다.** `lib/resolve.test.ts`의 기대값과 변이 표 원문 다섯 건이 어긋났던 일이다(위 셀프 리뷰 절). 앞의 것은 `pnpm -C web verify`의 vitest가, 뒤의 것은 `mutate.py --staged`가 잡았다. 자동 검사가 제 몫을 했다.
+- **기각: 예시 모양의 기본값을 리터럴로 쓴 중복.** `NO_EXAMPLES`가 `"list"`를 직접 썼다는 claude-review의 Minor다. 심각도 정의(`CODING_STANDARDS.md` 6행)가 Minor에 "중복"을 이미 들고 있어 리뷰가 잡도록 둔 기준이다. 리뷰가 제 몫을 한 사건이라 회차로 세지 않는다.
+
+## 다음
+
+티켓 10(예시 질문과 문의하기 링크)은 PR 683으로 병합하면 끝난다. `widget-login-state`의 열린 티켓은 08(위젯에서 로그아웃), 09(만료 안내와 되살린 질문), 11(주소 방식 창), 12(위젯 테스트 페이지가 위젯 설정을 따른다)이고 모두 `ready-for-agent`다(`**Status:**` 줄을 읽었다). 08과 12는 워크트리와 세션이 이미 있고(`git worktree list`), 08은 이 PR과 같은 파일(`ConnectedWidget.tsx`, `WidgetScreen.tsx`, `resolve.ts`, `EMBED.md` 등)을 고치고 있어 나중에 병합하는 쪽에서 글자 충돌이 날 수 있다(`sibling_overlap.py`가 낸 목록이다). 기능의 마지막 티켓이 아니므로 `**끝:**` 줄과 기능 단락은 아직 쓰지 않는다. `ConnectedWidget`의 `useNoticeGate` 추출(06이 넘긴 정리)은 하지 않았고 별도 정리 후보로 남는다.
+
 이 세션의 제목은 `feature/10-example-questions-and-contact-link`(인계하며 `<브랜치> (인계함)`으로 바꾼다).
 open-session을 부른다 2026-12-03T13:14:42Z
 open-session을 부른다 2026-12-03T19:53:45Z
