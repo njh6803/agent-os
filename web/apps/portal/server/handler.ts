@@ -4,7 +4,8 @@
 // 않는다.
 //
 // 경로는 `GET /` 의 302, 페이지 `GET /portal/`, 메모리의 정적 파일 넷, 글꼴 `GET /portal/fonts/<이름>`, `GET /portal/health`,
-// 사이트마다의 `/portal/sites/<이름>/acknowledgement` 와 `/portal/sites/<이름>/token` 이다. 경로의 글자는 `paths.ts` 가
+// 사이트마다의 `POST /portal/sites/<이름>/acknowledgement`(쿠키를 남긴다)와 `POST /portal/sites/<이름>/token`(쿠키가 없으면
+// notice-required, 있으면 토큰을 JSON 으로 답한다)이다. 경로의 글자는 `paths.ts` 가
 // 한 곳에서 정한다. 쿠키 값과 토큰은 응답에만 싣고 어디에도 기록하지 않는다(ADR 0050 결정 "기록").
 //
 // 페이지와 정적 파일은 `Cache-Control: no-cache` 와 내용 해시의 `ETag` 를 달고 조건부 요청에 304 로 답한다. 글꼴 파일은
@@ -50,6 +51,7 @@ export interface PortalResponse {
 /** 모든 응답에 단다. 브라우저가 내용을 추측해 다른 형식으로 읽지 못하게 한다. */
 const SECURITY_HEADERS = { "X-Content-Type-Options": "nosniff" } as const;
 const TEXT = "text/plain; charset=utf-8";
+const JSON_TYPE = "application/json";
 const NO_CACHE = "no-cache";
 
 /** 페이지 응답의 CSP. 같은 출처의 파일만 싣고 다른 문서가 이 페이지를 틀에 넣지 못한다. */
@@ -93,7 +95,7 @@ export function handle(request: PortalRequest, context: PortalContext): PortalRe
   }
   if (path === HEALTH) {
     return request.method === "GET"
-      ? respond(200, "application/json", JSON.stringify({ status: "ok" }), {
+      ? respond(200, JSON_TYPE, JSON.stringify({ status: "ok" }), {
           "Cache-Control": "no-store",
         })
       : methodNotAllowed("GET");
@@ -220,17 +222,14 @@ function cookieFor(id: string, site: SiteContext, context: PortalContext): strin
   return anonymousCookie({ id, siteName: site.name, publicOrigin: context.publicOrigin });
 }
 
+/** 고지 확인을 쿠키로 남긴다. 읽는 길은 없다. 확인했는지는 토큰 끝점이 쿠키로 답한다. */
 function acknowledgement(
   request: PortalRequest,
   context: PortalContext,
   site: SiteContext,
 ): PortalResponse {
-  if (request.method === "GET") {
-    const acknowledged = anonymousIdOf(request.cookies) !== undefined;
-    return respond(200, "application/json", JSON.stringify({ acknowledged }));
-  }
   if (request.method !== "POST") {
-    return methodNotAllowed("GET, POST");
+    return methodNotAllowed("POST");
   }
   // 다른 사이트에서 일으킨 고지 확인에 쿠키를 내지 않는다. `Origin` 을 글자 그대로 공개 출처와 견준다.
   if (request.headers["origin"] !== context.publicOrigin) {
@@ -240,14 +239,18 @@ function acknowledgement(
   return noContent({ "Set-Cookie": cookieFor(id, site, context) });
 }
 
-/** `Origin` 을 보지 않는다. 쿠키가 `SameSite=Strict` 라 다른 사이트에서 일으킨 요청에는 쿠키가 실리지 않는다. */
+/**
+ * 쿠키가 없으면 200 으로 `{"status":"notice-required"}`, 있으면 200 으로 `{"token":"…"}` 를 JSON 으로 낸다. 위젯이 두 답을
+ * 그대로 받아 고지 확인 덮개를 그리거나 토큰을 쓴다. `Origin` 을 보지 않는다. 쿠키가 `SameSite=Strict` 라 다른 사이트에서
+ * 일으킨 요청에는 쿠키가 실리지 않는다.
+ */
 function token(request: PortalRequest, context: PortalContext, site: SiteContext): PortalResponse {
   if (request.method !== "POST") {
     return methodNotAllowed("POST");
   }
   const id = anonymousIdOf(request.cookies);
   if (id === undefined) {
-    return respond(401, TEXT, "고지 확인이 필요합니다.");
+    return respond(200, JSON_TYPE, JSON.stringify({ status: "notice-required" }));
   }
   const signed = signSiteToken({
     privateKey: context.privateKey,
@@ -257,5 +260,7 @@ function token(request: PortalRequest, context: PortalContext, site: SiteContext
     subject: anonymousSubject(id),
     nowSeconds: Math.floor(context.now() / 1000),
   });
-  return respond(200, TEXT, signed, { "Set-Cookie": cookieFor(id, site, context) });
+  return respond(200, JSON_TYPE, JSON.stringify({ token: signed }), {
+    "Set-Cookie": cookieFor(id, site, context),
+  });
 }

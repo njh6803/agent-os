@@ -7,18 +7,17 @@ import { expect, test } from "vitest";
 import { CASES, expectSignals, nameOf, OUTSIDE } from "../testing/container-network.ts";
 import { type ConfigDoc, configDoc, configToml, PUBLIC_ORIGIN } from "../testing/fixtures.ts";
 import { type PortalConfig, parseConfig } from "./config.ts";
-import { COOKIE_LIFETIME_DAYS } from "./cookie-policy.ts";
 
 const DIR = resolve("some", "operator", "dir");
 // 값을 싣지 않는다는 단언이 잡도록 어긋난 값 자리에 넣는 글자. 규칙을 어길 만한 꼴이라 어느 칸에서도 거부된다.
 const SENTINEL = "SENTINEL-값";
 
-function read(doc: ConfigDoc, cookieDays = COOKIE_LIFETIME_DAYS) {
-  return parseConfig(configToml(doc), DIR, cookieDays, OUTSIDE);
+function read(doc: ConfigDoc) {
+  return parseConfig(configToml(doc), DIR, OUTSIDE);
 }
 
-function accepted(doc: ConfigDoc, cookieDays = COOKIE_LIFETIME_DAYS): PortalConfig {
-  const result = read(doc, cookieDays);
+function accepted(doc: ConfigDoc): PortalConfig {
+  const result = read(doc);
   if ("problems" in result) {
     throw new Error(`맞는 설정이 거부됐다: ${result.problems.join(" | ")}`);
   }
@@ -41,7 +40,7 @@ function firstSite(doc: ConfigDoc): Record<string, TomlValue> {
   return site;
 }
 
-test("맞는 설정이 읽히고 적지 않은 칸은 기본값으로 채워진다", () => {
+test("맞는 설정이 읽힌다. 사이트가 드는 것은 이름, 발급자, 신원 확인 방식, 보고서 주소뿐이다", () => {
   const config = accepted(configDoc());
 
   expect(config).toMatchObject({
@@ -50,27 +49,20 @@ test("맞는 설정이 읽히고 적지 않은 칸은 기본값으로 채워진�
     host: "127.0.0.1",
     port: 8080,
   });
-  expect(config.sites).toHaveLength(1);
-  expect(config.sites[0]).toMatchObject({
-    name: "demo",
-    issuer: "https://demo.example",
-    agent: "calc",
-    heading: "계산기",
-    theme: "nokcheong",
-    assurance: "anonymous",
-  });
-  expect(config.sites[0]?.intro).toBeUndefined();
-  expect(config.sites[0]?.mode).toBeUndefined();
-  expect(config.sites[0]?.reportUrl).toBeUndefined();
+  expect(config.sites).toEqual([
+    {
+      name: "demo",
+      issuer: "https://demo.example",
+      assurance: "anonymous",
+      reportUrl: undefined,
+    },
+  ]);
 });
 
 test("적은 칸은 그대로 읽는다", () => {
   const doc = configDoc();
   doc.portal["host"] = "::1";
   Object.assign(firstSite(doc), {
-    intro: "한 줄 안내",
-    theme: "jacho",
-    mode: "dark",
     assurance: "both",
     report_url: "https://report.example/calc",
   });
@@ -79,9 +71,6 @@ test("적은 칸은 그대로 읽는다", () => {
 
   expect(config.host).toBe("::1");
   expect(config.sites[0]).toMatchObject({
-    intro: "한 줄 안내",
-    theme: "jacho",
-    mode: "dark",
     assurance: "both",
     reportUrl: "https://report.example/calc",
   });
@@ -97,35 +86,54 @@ test("개인 키의 상대 경로는 설정 파일의 폴더에서 풀고 절대
   expect(accepted(doc).privateKeyPath).toBe(absolute);
 });
 
-test("고지 전문은 사이트마다 시작 때 지어 설정 결과에 든다", () => {
+// 판 "1" 의 사이트 표에서 빠진 칸 여섯. 위젯 설정(위젯 관리 서버)이 들게 됐다.
+const MOVED_KEYS = ["agent", "heading", "intro", "theme", "mode", "notice"] as const;
+
+test('판 "1" 의 파일은 받지 않고 진단이 판을 올리고 칸 여섯을 위젯 설정으로 옮기라고 말한다', () => {
   const doc = configDoc();
-  doc.sites.push({
-    ...firstSite(doc),
-    name: "other",
-    issuer: "https://other.example",
-    notice: "다른 사이트의 고지입니다.",
-  });
+  doc.schema_version = "1";
 
-  const [basic, written] = accepted(doc).sites;
+  const message = problemsOf(doc).find((problem) => problem.startsWith("schema_version: "));
 
-  expect(basic?.notice).toContain("이 페이지에서 보낸 질문과 받은 출력은 기록되고");
-  expect(written?.notice.startsWith("다른 사이트의 고지입니다.\n\n")).toBe(true);
-  expect(written?.notice.endsWith("동안 남습니다.")).toBe(true);
+  expect(message).toBeDefined();
+  expect(message).toContain('"2"');
+  for (const key of MOVED_KEYS) {
+    expect(message, key).toContain(key);
+  }
+  expect(message).toContain("위젯 설정");
+  expect(message).toContain("deploy/standalone/README.md");
 });
 
-test("설정을 읽은 결과의 전문은 쿠키 수명 상수의 일수를 싣고, 넘긴 일수를 따른다", () => {
-  const doc = configDoc();
+test.each(MOVED_KEYS)(
+  "사이트 표에 옛 칸 %s 가 남아 있으면 그 자리에 위젯 설정으로 옮기라는 진단이 선다",
+  (key) => {
+    const doc = configDoc();
+    firstSite(doc)[key] = "값";
 
-  expect(accepted(doc).sites[0]?.notice).toContain(
-    `${String(COOKIE_LIFETIME_DAYS)}일 동안 남습니다.`,
-  );
-  // 상수만 넘기는 시험은 30 을 글로 박은 구현도 지나가, 30 이 아닌 값을 넘겨 일수가 인자에서 오는 것을 본다.
-  expect(accepted(doc, 7).sites[0]?.notice).toContain("7일 동안 남습니다.");
-  expect(accepted(doc, 7).sites[0]?.notice).not.toContain("30일");
+    const problem = problemsOf(doc).find((candidate) => candidate.startsWith(`sites[0].${key}: `));
+
+    expect(problem).toContain("위젯 설정");
+    expect(problem).not.toContain("모르는 칸이다");
+  },
+);
+
+test('판 "1" 의 파일은 판의 진단과 옛 칸의 진단을 함께 낸다', () => {
+  const doc = configDoc();
+  doc.schema_version = "1";
+  Object.assign(firstSite(doc), { agent: "calc", heading: "계산기", theme: "jacho" });
+
+  const places = problemsOf(doc).map((problem) => problem.split(":")[0]);
+
+  expect(places).toEqual([
+    "schema_version",
+    "sites[0].agent",
+    "sites[0].heading",
+    "sites[0].theme",
+  ]);
 });
 
 const MISMATCHES: readonly (readonly [string, (doc: ConfigDoc) => void, string])[] = [
-  ["판이 다르다", (doc) => void (doc.schema_version = "2"), "schema_version"],
+  ["판이 다르다", (doc) => void (doc.schema_version = "3"), "schema_version"],
   ["판이 없다", (doc) => void Reflect.deleteProperty(doc, "schema_version"), "schema_version"],
   ["판이 글자가 아니다", (doc) => void (doc.schema_version = 1n), "schema_version"],
   [
@@ -180,15 +188,6 @@ const MISMATCHES: readonly (readonly [string, (doc: ConfigDoc) => void, string])
     (doc) => void Reflect.deleteProperty(firstSite(doc), "issuer"),
     "sites[0].issuer",
   ],
-  ["에이전트가 빈 글이다", (doc) => void (firstSite(doc)["agent"] = " "), "sites[0].agent"],
-  [
-    "머리글이 없다",
-    (doc) => void Reflect.deleteProperty(firstSite(doc), "heading"),
-    "sites[0].heading",
-  ],
-  ["안내가 글자가 아니다", (doc) => void (firstSite(doc)["intro"] = 1), "sites[0].intro"],
-  ["테마가 목록에 없다", (doc) => void (firstSite(doc)["theme"] = SENTINEL), "sites[0].theme"],
-  ["모드가 목록에 없다", (doc) => void (firstSite(doc)["mode"] = SENTINEL), "sites[0].mode"],
   [
     "신원 확인 방식이 없다",
     (doc) => void Reflect.deleteProperty(firstSite(doc), "assurance"),
@@ -199,9 +198,6 @@ const MISMATCHES: readonly (readonly [string, (doc: ConfigDoc) => void, string])
     (doc) => void (firstSite(doc)["assurance"] = SENTINEL),
     "sites[0].assurance",
   ],
-  ["고지가 빈 글이다", (doc) => void (firstSite(doc)["notice"] = ""), "sites[0].notice"],
-  ["고지가 공백뿐이다", (doc) => void (firstSite(doc)["notice"] = " \n\t "), "sites[0].notice"],
-  ["고지가 글자가 아니다", (doc) => void (firstSite(doc)["notice"] = 1), "sites[0].notice"],
   [
     "보고서 주소가 http 나 https 가 아니다",
     (doc) => void (firstSite(doc)["report_url"] = `ftp://${SENTINEL}`),
@@ -275,7 +271,7 @@ for (const item of CASES.binding) {
     const doc = configDoc();
     doc.portal["host"] = item.host;
 
-    const result = parseConfig(configToml(doc), DIR, COOKIE_LIFETIME_DAYS, {
+    const result = parseConfig(configToml(doc), DIR, {
       imageMarker: item.marker,
       env: item.env,
     });
@@ -291,7 +287,7 @@ for (const item of CASES.binding) {
 }
 
 test("호스트를 적지 않아도 환경 변수의 오타는 구성 오류다", () => {
-  const result = parseConfig(configToml(configDoc()), DIR, COOKIE_LIFETIME_DAYS, {
+  const result = parseConfig(configToml(configDoc()), DIR, {
     imageMarker: true,
     env: "true",
   });
@@ -311,10 +307,10 @@ test("발급자가 겹치면 겹친 사이트의 자리에 진단이 선다", ()
 test("앞선 사이트가 다른 칸 때문에 어긋나도 뒤 사이트의 발급자와 이름 겹침을 함께 알린다", () => {
   const doc = configDoc();
   doc.sites.push({ ...firstSite(doc) });
-  delete firstSite(doc)["heading"];
+  delete firstSite(doc)["assurance"];
 
   expect(problemsOf(doc)).toEqual([
-    "sites[0].heading: 빠졌다",
+    "sites[0].assurance: 빠졌다",
     "sites[1].issuer: 앞선 사이트와 겹친다",
     "sites[1].name: 앞선 사이트와 겹친다",
   ]);
@@ -331,19 +327,19 @@ test("어긋남은 첫 것에서 멈추지 않고 모두 모아 알린다", () =
   const doc = configDoc();
   doc.portal["port"] = 0;
   doc.portal["host"] = "0.0.0.0";
-  firstSite(doc)["theme"] = SENTINEL;
-  firstSite(doc)["notice"] = "  ";
+  firstSite(doc)["assurance"] = SENTINEL;
+  firstSite(doc)["report_url"] = SENTINEL;
 
   expect(problemsOf(doc).map((problem) => problem.split(":")[0])).toEqual([
     "portal.host",
     "portal.port",
-    "sites[0].theme",
-    "sites[0].notice",
+    "sites[0].assurance",
+    "sites[0].report_url",
   ]);
 });
 
 test("TOML 이 아닌 글은 줄과 열만 싣고 글의 내용은 싣지 않는다", () => {
-  const result = parseConfig(`schema_version = "1"\n[portal\n${SENTINEL}`, DIR, 30, OUTSIDE);
+  const result = parseConfig(`schema_version = "2"\n[portal\n${SENTINEL}`, DIR, OUTSIDE);
 
   expect("problems" in result && result.problems).toEqual([
     expect.stringMatching(/^설정 파일: TOML 이 아니다: .*\(\d+행 \d+열\)$/u),

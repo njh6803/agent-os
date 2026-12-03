@@ -2,21 +2,20 @@
  * 위젯 미리보기 페이지 설정 읽기(pilot-portal 명세 "위젯 미리보기 페이지 설정"). TOML 글을 받아 칸과 규칙을 판정하는 순수 함수다. 파일을
  * 읽는 것도, 사이트 파일과 개인 키를 대 보는 것도 하지 않는다. 그 둘은 `load.ts` 가 한다.
  *
- * - `schema_version = "1"` 이 필수이고 모르는 칸은 거부한다(사이트 파일과 같은 규약).
+ * - `schema_version = "2"` 이 필수이고 모르는 칸은 거부한다(사이트 파일과 같은 규약). 판 "1" 은 받지 않는다. 사이트 표에서 칸
+ *   여섯(`agent`, `heading`, `intro`, `theme`, `mode`, `notice`)이 빠지고 위젯 설정(위젯 관리 서버)이 들게 됐다. 진단이 그
+ *   여섯을 위젯 설정으로 옮기라고 말하고, 넣는 길로 단독 배포 안내를 가리킨다.
  * - 어긋남은 첫 것에서 멈추지 않고 모두 모아 `<자리>: <까닭>` 줄로 낸다. 자리는 `sites[0].agent`, `portal.public_origin`
  *   꼴이고 까닭에 어긋난 값은 싣지 않는다. 예외는 루프백 밖의 `portal.host` 하나다(받은 값을 싣는다. 호스트는 비밀이
  *   아니고 위젯의 시작 래퍼도 싣는다).
- * - 고지 전문은 사이트마다 여기서 짓는다. 쿠키 수명 일수는 인자로 받는다(`noticeText`).
  * - 읽는 TOML 파서는 smol-toml 이고 정수를 bigint 로 읽어 수(`8080`)와 실수(`8080.5`)를 가른다.
  *
  * 사이트 파일 쪽 규칙(허용 출처의 표기)은 `@agent-os/site-file` 의 `originRule` 로 판정한다.
  */
 
 import { originRule } from "@agent-os/site-file";
-import { DEFAULT_THEME, MODES, type Mode, THEMES, type ThemeKey } from "@agent-os/ui/themes";
 import { resolve } from "node:path";
 import { parse, TomlError, type TomlTable, type TomlValue } from "smol-toml";
-import { noticeText } from "./notice.ts";
 
 // 바인딩을 허용하는 주소 전부. 순서가 진단의 문장이 된다. 같은 목록과 같은 예외를 `serve`(`src/agent_os/main.py` 의
 // `LOOPBACK_HOSTS`), 관리 화면(`web/apps/admin/tools/loopback.ts`), 위젯(`web/apps/widget/tools/start.ts`)이 따로 든다.
@@ -35,19 +34,11 @@ export const ASSURANCES = ["anonymous", "login", "both"] as const;
 export type Assurance = (typeof ASSURANCES)[number];
 
 export interface PortalSite {
-  /** 경로와 쿠키 경로에 쓰는 이름. */
+  /** 경로와 쿠키 경로에 쓰는 이름. 위젯에 `site` 로 넘기는 값이고 위젯 설정의 이름과 같다. */
   readonly name: string;
   /** 사이트 파일의 항목을 고르는 열쇠. */
   readonly issuer: string;
-  readonly agent: string;
-  readonly heading: string;
-  readonly intro: string | undefined;
-  readonly theme: ThemeKey;
-  /** 적지 않았으면 브라우저의 시스템 설정을 따른다. */
-  readonly mode: Mode | undefined;
   readonly assurance: Assurance;
-  /** 고지 전문. 시작 때 지어 둔 글이다. */
-  readonly notice: string;
   readonly reportUrl: string | undefined;
 }
 
@@ -83,27 +74,19 @@ function envProblems({ env }: ContainerNetwork): readonly string[] {
 
 const FILE_KEYS: readonly string[] = ["schema_version", "portal", "sites"];
 const PORTAL_KEYS: readonly string[] = ["public_origin", "private_key", "kid", "host", "port"];
-const SITE_KEYS: readonly string[] = [
-  "name",
-  "issuer",
-  "agent",
-  "heading",
-  "intro",
-  "theme",
-  "mode",
-  "assurance",
-  "notice",
-  "report_url",
-];
+const SITE_KEYS: readonly string[] = ["name", "issuer", "assurance", "report_url"];
+// 판 "1" 의 사이트 표에 있던 칸 가운데 판 "2" 에서 빠진 여섯. 모르는 칸이라 하지 않고 어디로 옮기는지 말한다.
+const MOVED_SITE_KEYS: readonly string[] = ["agent", "heading", "intro", "theme", "mode", "notice"];
+const MOVE_HINT =
+  "위젯 설정(위젯 관리 서버)으로 옮긴다. 위젯 관리 화면이 아직 없어 단독 배포 안내(deploy/standalone/README.md)의 절차로 넣는다";
 
 /**
- * 설정의 글에서 설정을, 또는 받아들일 수 없는 이유들을 읽는다. `configDir` 은 개인 키의 상대 경로를 푸는 기준이고
- * `cookieDays` 는 고지 전문의 쿠키 문장이 그리는 일수다. `network` 는 `portal.host` 에서 `0.0.0.0` 을 받을지 정한다.
+ * 설정의 글에서 설정을, 또는 받아들일 수 없는 이유들을 읽는다. `configDir` 은 개인 키의 상대 경로를 푸는 기준이다. `network`
+ * 는 `portal.host` 에서 `0.0.0.0` 을 받을지 정한다.
  */
 export function parseConfig(
   text: string,
   configDir: string,
-  cookieDays: number,
   network: ContainerNetwork,
 ): PortalConfig | Problems {
   let document: TomlTable;
@@ -118,7 +101,7 @@ export function parseConfig(
     ...versionProblems(document["schema_version"]),
   ];
   const portal = portalOf(document["portal"], configDir, network, problems);
-  const sites = sitesOf(document["sites"], cookieDays, problems);
+  const sites = sitesOf(document["sites"], problems);
   if (problems.length > 0 || portal === undefined || sites === undefined) {
     return { problems };
   }
@@ -137,7 +120,12 @@ function versionProblems(version: TomlValue | undefined): readonly string[] {
   if (version === undefined) {
     return ["schema_version: 빠졌다"];
   }
-  return version === "1" ? [] : ['schema_version: 글자 "1" 이어야 한다'];
+  if (version === "1") {
+    return [
+      `schema_version: 판 "1" 은 받지 않는다. 판을 "2" 로 올리고 [[sites]] 의 칸 여섯(${MOVED_SITE_KEYS.join(", ")})을 지운 뒤 그 값을 ${MOVE_HINT}`,
+    ];
+  }
+  return version === "2" ? [] : ['schema_version: 글자 "2" 이어야 한다'];
 }
 
 function isTable(value: TomlValue | undefined): value is TomlTable {
@@ -303,7 +291,7 @@ function portOf(portal: TomlTable, problems: string[]): number | undefined {
   return Number(value);
 }
 
-function sitesOf(value: TomlValue | undefined, cookieDays: number, problems: string[]) {
+function sitesOf(value: TomlValue | undefined, problems: string[]) {
   if (value === undefined) {
     problems.push("sites: 하나 이상 있어야 한다");
     return undefined;
@@ -316,7 +304,7 @@ function sitesOf(value: TomlValue | undefined, cookieDays: number, problems: str
     problems.push("sites: 하나 이상 있어야 한다");
     return undefined;
   }
-  const sites = value.map((entry, index) => siteOf(entry, index, cookieDays, problems));
+  const sites = value.map((entry, index) => siteOf(entry, index, problems));
   problems.push(...overlaps(value.map(identityOf)));
   const found = sites.filter((site) => site !== undefined);
   return found.length === sites.length ? found : undefined;
@@ -355,52 +343,38 @@ function overlaps(identities: readonly Identity[]): readonly string[] {
   });
 }
 
-function siteOf(
-  entry: TomlValue,
-  index: number,
-  cookieDays: number,
-  problems: string[],
-): PortalSite | undefined {
+function siteOf(entry: TomlValue, index: number, problems: string[]): PortalSite | undefined {
   const place = `sites[${String(index)}]`;
   if (!isTable(entry)) {
     problems.push(`${place}: 표여야 한다`);
     return undefined;
   }
   const before = problems.length;
-  problems.push(...unknownKeys(entry, SITE_KEYS, place));
+  problems.push(...siteKeyProblems(entry, place));
   const name = nameOf(entry, `${place}.name`, problems);
   const issuer = requiredText(entry, "issuer", `${place}.issuer`, problems);
-  const agent = requiredText(entry, "agent", `${place}.agent`, problems);
-  const heading = requiredText(entry, "heading", `${place}.heading`, problems);
-  const intro = optionalText(entry, "intro", `${place}.intro`, problems);
-  const theme = themeOf(entry, `${place}.theme`, problems);
-  const mode = modeOf(entry, `${place}.mode`, problems);
   const assurance = assuranceOf(entry, `${place}.assurance`, problems);
-  const notice = noticeOf(entry, `${place}.notice`, problems);
   const reportUrl = reportUrlOf(entry, `${place}.report_url`, problems);
   if (
     problems.length > before ||
     name === undefined ||
     issuer === undefined ||
-    agent === undefined ||
-    heading === undefined ||
-    theme === undefined ||
     assurance === undefined
   ) {
     return undefined;
   }
-  return {
-    name,
-    issuer,
-    agent,
-    heading,
-    intro,
-    theme,
-    mode,
-    assurance,
-    notice: noticeText(notice, cookieDays),
-    reportUrl,
-  };
+  return { name, issuer, assurance, reportUrl };
+}
+
+/** 사이트 표의 모르는 칸. 판 "1" 에 있다 빠진 여섯은 모르는 칸이 아니라 옮길 칸이라고 말한다. */
+function siteKeyProblems(site: TomlTable, place: string): readonly string[] {
+  return Object.keys(site)
+    .filter((key) => !SITE_KEYS.includes(key))
+    .map((key) =>
+      MOVED_SITE_KEYS.includes(key)
+        ? `${place}.${key}: 판 "2" 에서 빠진 칸이다. 그 값을 ${MOVE_HINT}`
+        : `${place}.${key}: 모르는 칸이다`,
+    );
 }
 
 function nameOf(site: TomlTable, place: string, problems: string[]): string | undefined {
@@ -416,35 +390,6 @@ function nameOf(site: TomlTable, place: string, problems: string[]): string | un
   return value;
 }
 
-/** 테마. 적지 않으면 기본 테마이고, 목록에 없는 키는 문제다. */
-function themeOf(site: TomlTable, place: string, problems: string[]): ThemeKey | undefined {
-  const value = site["theme"];
-  if (value === undefined) {
-    return DEFAULT_THEME;
-  }
-  const entry = THEMES.find(({ key }) => key === value);
-  if (entry === undefined) {
-    problems.push(
-      `${place}: 디자인 시스템의 테마 키(${THEMES.map(({ key }) => key).join(", ")})여야 한다`,
-    );
-    return undefined;
-  }
-  return entry.key;
-}
-
-/** 모드. 적지 않으면 undefined 이고 브라우저의 시스템 설정을 따른다. */
-function modeOf(site: TomlTable, place: string, problems: string[]): Mode | undefined {
-  const value = site["mode"];
-  if (value === undefined) {
-    return undefined;
-  }
-  const mode = MODES.find((candidate) => candidate === value);
-  if (mode === undefined) {
-    problems.push(`${place}: ${MODES.join(", ")} 가운데 하나여야 한다`);
-  }
-  return mode;
-}
-
 function assuranceOf(site: TomlTable, place: string, problems: string[]): Assurance | undefined {
   const value = site["assurance"];
   if (value === undefined) {
@@ -456,16 +401,6 @@ function assuranceOf(site: TomlTable, place: string, problems: string[]): Assura
     problems.push(`${place}: ${ASSURANCES.join(", ")} 가운데 하나여야 한다`);
   }
   return assurance;
-}
-
-/** 사이트가 적은 고지 글. 적었는데 비었거나 공백뿐이면 기본 글로 덮지 않고 문제로 낸다. */
-function noticeOf(site: TomlTable, place: string, problems: string[]): string | undefined {
-  const notice = optionalText(site, "notice", place, problems);
-  if (notice !== undefined && notice.trim() === "") {
-    problems.push(`${place}: 적었으면 비지 않은 글이어야 한다(공백뿐인 글도 받지 않는다)`);
-    return undefined;
-  }
-  return notice;
 }
 
 function reportUrlOf(site: TomlTable, place: string, problems: string[]): string | undefined {

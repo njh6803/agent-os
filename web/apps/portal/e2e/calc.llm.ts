@@ -2,7 +2,7 @@
 // 감싸는 파이썬 시험(tests/test_portal_llm.py)이 `AGENT_OS_PORTAL_LLM=1` 을 줄 때만 서고, 준비(stack.ts)가 저장소의 플러그인
 // 루트를 함께 옮겨 첫 사이트의 계산 에이전트가 실제 모델을 부른다.
 //
-// 처음 온 브라우저가 `?site=` 없이 위젯 미리보기 페이지를 열어(첫 사이트) 덮개에서 확인하고 요청 하나를 보낸다. 모델이 도구를 부를지는
+// 처음 온 브라우저가 `?site=` 없이 위젯 미리보기 페이지를 열어(첫 사이트) 위젯의 덮개에서 확인하고 요청 하나를 보낸다. 모델이 도구를 부를지는
 // 단언하지 않는다. 화면에 선 출력은 주석(annotation)으로 JSON 리포트에 싣고, 그것이 serve 가 남긴 트레이스의 `run_finished`
 // 출력에서 온 글인지(기호를 뗀 글이 원문의 부분열인지)와 `llm_called` 가 있는지는 감싸는 시험이 본다. 실행 주체의 `anon-`
 // 접두는 여기서 본다. 출력 요소 머리의 "출력: " 은 화면 읽기 프로그램에만 읽히는 숨긴 글이지만 그대로 싣고, 떼는 것은 견주는
@@ -11,7 +11,7 @@
 import { startedRuns } from "@agent-os/e2e-stack";
 import { expect, test } from "@playwright/test";
 import { stack, traces } from "./env.ts";
-import { SITES } from "./sites.ts";
+import { ACKNOWLEDGE, COVER_TITLE, SITES } from "./sites.ts";
 
 const [FIRST] = SITES;
 if (FIRST === undefined) {
@@ -29,9 +29,10 @@ test("첫 사이트에서 고지를 확인한 최종 사용자의 요청 하나�
   page,
 }) => {
   await page.goto(`${stack().portalOrigin}/portal/`);
+  // 고지 확인 덮개는 위젯이 그린다. 확인 단추를 누르면 위젯이 페이지의 토큰 함수를 확인 사유와 함께 부른다.
   await page
-    .getByRole("region", { name: "질문하기 전에 읽어 주세요" })
-    .getByRole("button", { name: "확인하고 질문하기" })
+    .getByRole("dialog", { name: COVER_TITLE })
+    .getByRole("button", { name: ACKNOWLEDGE })
     .click();
   await page.getByRole("textbox", { name: "질문" }).fill(REQUEST);
   await page.getByRole("button", { name: "보내기" }).click();

@@ -81,7 +81,7 @@ export interface ConfigDoc {
 /** 맞는 위젯 미리보기 페이지 설정. 시험이 한 칸씩 고쳐 stringify 한다. 부를 때마다 새 객체다. */
 export function configDoc(): ConfigDoc {
   return {
-    schema_version: "1",
+    schema_version: "2",
     portal: {
       public_origin: PUBLIC_ORIGIN,
       private_key: "keys/portal.pem",
@@ -92,8 +92,6 @@ export function configDoc(): ConfigDoc {
       {
         name: "demo",
         issuer: ISSUER,
-        agent: "calc",
-        heading: "계산기",
         assurance: "anonymous",
       },
     ],
@@ -104,7 +102,10 @@ export function configToml(doc: ConfigDoc): string {
   return stringify(doc);
 }
 
-/** 맞는 사이트 파일의 사이트. 설정의 `configDoc()` 이 가리키는 것이다. */
+/**
+ * 맞는 사이트 파일의 사이트. 설정의 `configDoc()` 이 가리키는 것이다. 사이트가 여는 에이전트(`calc`)는 사이트 파일에만 있고
+ * 설정에는 없다. 어느 에이전트를 여는지는 위젯 설정이 정한다.
+ */
 export function siteSpec(): SiteSpec {
   return {
     issuer: ISSUER,
