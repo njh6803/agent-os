@@ -297,7 +297,11 @@ describe("signed-out 화면", () => {
     await opened();
     await ask(user, "배송 어디쯤이에요?");
     await findOutput("도착 예정입니다.");
-    expect(sessionStorage.length).toBeGreaterThan(0);
+    // 저장은 화면을 그린 뒤의 효과가 한다. 끝난 출력이 화면에 보이는 순간과 끝난 상태가 저장되는 순간은 같지 않아, 저장이
+    // 끝난 상태가 될 때까지 기다린 뒤에 견줄 값을 찍는다. 그러지 않으면 진행 중 상태를 찍어 두고 나중에 바뀐 저장과 견주게 된다.
+    await waitFor(() => {
+      expect(JSON.stringify(Object.entries(sessionStorage))).toContain('\\"kind\\":\\"finished\\"');
+    });
     const saved = JSON.stringify(Object.entries(sessionStorage));
     cleanup();
 

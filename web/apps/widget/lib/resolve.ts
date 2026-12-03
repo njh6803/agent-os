@@ -20,6 +20,7 @@ import { DEFAULT_EXAMPLE_STYLE, type ExampleStyle } from "./examples";
 import {
   DEFAULT_NOTICE_FULL_STYLE,
   type LoginPromptStyle,
+  type LogoutMethod,
   type NoticeFullStyle,
   type WidgetSettings,
 } from "./widgetSettings";
@@ -76,6 +77,10 @@ export interface Resolved {
   readonly loginLabel: string;
   /** 로그인해야 질문할 수 있는 사이트의 로그인 전 모양. */
   readonly loginPromptStyle: LoginPromptStyle;
+  /** 로그아웃 주소. 주소의 검사를 지난 값만 든다. 없으면 로그아웃 단추를 그리지 않는다. */
+  readonly logoutUrl: string | null;
+  /** 로그아웃 주소를 부르는 방법. 창 없이 부르기(기본)와 새 창으로 열기다. */
+  readonly logoutMethod: LogoutMethod;
   /** 합치다가 알게 된 문제. 받는 쪽이 console.error 로 남긴다. */
   readonly problems: readonly string[];
 }
@@ -125,6 +130,8 @@ export function resolveWidget(
     loginUrl: settings?.loginUrl ?? null,
     loginLabel: settings?.loginLabel ?? DEFAULT_LOGIN_LABEL,
     loginPromptStyle: settings?.loginPromptStyle ?? "card",
+    logoutUrl: settings?.logoutUrl ?? null,
+    logoutMethod: settings?.logoutMethod ?? "background",
     problems,
   };
 }

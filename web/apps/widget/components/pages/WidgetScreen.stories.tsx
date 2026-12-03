@@ -895,27 +895,42 @@ function loginButton(
 
 const LOCKED_LINE = { kind: "logged-out", button: null } as const;
 
-/** 로그인한 사람. 위쪽 띠 아래의 줄에 형광 초록 점과 이름이 선다. */
+const LOGOUT_URL = "https://shop.example.com/logout";
+
+/** 이름 줄의 로그아웃 단추. 창 없이 부르는 사이트의 기본 모양이 `idle` 이다. */
+function logoutButton(options: { window?: "idle" | "opened" | "blocked"; busy?: boolean } = {}) {
+  const { window = "idle", busy = false } = options;
+  return { url: LOGOUT_URL, window, busy, onPress: fn() };
+}
+
+/** 로그인한 사람. 위쪽 띠 아래의 줄에 형광 초록 점과 이름이 서고, 로그아웃 주소가 있으면 오른쪽에 "로그아웃"이 선다(`mk-04`). */
 export const SignedIn: Story = {
   args: {
-    login: { line: { kind: "signed-in", name: "김지수" }, gate: null, denial: null, onTouch: fn() },
+    login: {
+      line: { kind: "signed-in", name: "김지수", logout: logoutButton() },
+      gate: null,
+      denial: null,
+      onTouch: fn(),
+    },
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const line = canvas.getByRole("group", { name: "로그인 상태" });
     await expect(within(line).getByText("김지수")).toBeVisible();
+    await expect(within(line).getByRole("button", { name: "로그아웃" })).toBeEnabled();
     // 점은 꾸밈이라 화면 읽기 프로그램에 숨긴다.
     await expect(line.querySelector("[aria-hidden='true']")).not.toBeNull();
   },
 };
 
-/** 이름이 길면 한 줄로 두고 말줄임으로 줄인다. */
+/** 이름이 길면 이름이 한 줄 말줄임으로 줄고 "로그아웃"은 줄지 않는다(`mk-07`). */
 export const SignedInLongName: Story = {
   args: {
     login: {
       line: {
         kind: "signed-in",
         name: "아주아주긴이름을가진사용자의이름이이렇게길게이어지는경우에도줄이한줄입니다@example.com",
+        logout: logoutButton(),
       },
       gate: null,
       denial: null,
@@ -926,6 +941,106 @@ export const SignedInLongName: Story = {
     const canvas = within(canvasElement);
     const name = canvas.getByText(/^아주아주긴이름/);
     await expect(getComputedStyle(name).textOverflow).toBe("ellipsis");
+    const line = canvas.getByRole("group", { name: "로그인 상태" });
+    const button = within(line).getByRole("button", { name: "로그아웃" });
+    // 단추의 글이 잘리지 않고 단추가 줄 안에 든다.
+    await expect(button.scrollWidth).toBeLessThanOrEqual(button.clientWidth);
+    await expect(button.getBoundingClientRect().right).toBeLessThanOrEqual(
+      line.getBoundingClientRect().right,
+    );
+  },
+};
+
+/** 창 없이 부른 로그아웃 요청을 기다리는 동안. 단추가 불러오는 중이고 눌러도 아무 일이 없다. */
+export const LogoutInProgress: Story = {
+  args: {
+    login: {
+      line: { kind: "signed-in", name: "김지수", logout: logoutButton({ busy: true }) },
+      gate: null,
+      denial: null,
+      onTouch: fn(),
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const button = within(canvasElement).getByRole("button", { name: "로그아웃" });
+    await expect(button).toHaveAttribute("aria-busy", "true");
+  },
+};
+
+/** 로그아웃되지 않았을 때. 이름 줄과 대화는 그대로이고 대화 끝에 위험 알림이 선다(`mk-10`). */
+export const LogoutFailed: Story = {
+  args: {
+    login: {
+      line: { kind: "signed-in", name: "김지수", logout: logoutButton() },
+      gate: null,
+      denial: null,
+      logoutNote: "failed",
+      onTouch: fn(),
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const alert = canvas.getByRole("alert");
+    await expect(within(alert).getByText("로그아웃하지 못했습니다.")).toBeVisible();
+    await expect(
+      within(alert).getByText("아직 로그인되어 있습니다. 잠시 뒤 다시 눌러 주세요."),
+    ).toBeVisible();
+    await expect(canvas.getByText("김지수")).toBeVisible();
+  },
+};
+
+/** 답을 받지 못해 로그아웃됐는지 판정하지 못했을 때. 경고 알림이 서고 화면은 그대로다. */
+export const LogoutUnreceived: Story = {
+  args: {
+    login: {
+      line: { kind: "signed-in", name: "김지수", logout: logoutButton() },
+      gate: null,
+      denial: null,
+      logoutNote: "unreceived",
+      onTouch: fn(),
+    },
+  },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByText("로그인 정보를 받지 못했습니다.")).toBeVisible();
+  },
+};
+
+/** 로그아웃 주소를 새 창으로 연 뒤. 줄 아래에 안내가 서고 단추는 다시 누를 수 있다. */
+export const LogoutWindowOpened: Story = {
+  args: {
+    login: {
+      line: { kind: "signed-in", name: "김지수", logout: logoutButton({ window: "opened" }) },
+      gate: null,
+      denial: null,
+      onTouch: fn(),
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(
+      canvas.getByText("새 창에서 로그아웃한 뒤 이 창으로 돌아와 주세요."),
+    ).toBeVisible();
+    await expect(canvas.getByRole("button", { name: "로그아웃" })).toBeEnabled();
+  },
+};
+
+/** 브라우저가 새 창을 막았을 때. 로그아웃 페이지로 가는 링크가 새 탭으로 열린다. */
+export const LogoutWindowBlocked: Story = {
+  args: {
+    login: {
+      line: { kind: "signed-in", name: "김지수", logout: logoutButton({ window: "blocked" }) },
+      gate: null,
+      denial: null,
+      onTouch: fn(),
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText(/새 창을 열지 못했습니다\./)).toBeVisible();
+    const link = canvas.getByRole("link", { name: "로그아웃 페이지 열기" });
+    await expect(link).toHaveAttribute("href", LOGOUT_URL);
+    await expect(link).toHaveAttribute("target", "_blank");
+    await expect(link).toHaveAttribute("rel", "noopener");
   },
 };
 

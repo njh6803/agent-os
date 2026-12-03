@@ -94,6 +94,39 @@ for (const embed of EMBEDS) {
   });
 }
 
+for (const embed of EMBEDS) {
+  test(`${embed.name} 방식에서 로그인한 사람이 이름 줄의 로그아웃을 누르면 대화가 비워지고 로그인하지 않음이 선다`, async ({
+    page,
+  }) => {
+    const { siteOrigin } = stack();
+    const site = loginSite({ logout_url: `${siteOrigin}/logout` });
+    await page.goto(`${siteOrigin}${embed.path}?site=${site}`);
+    const scope = embed.scope(page);
+    await expect(scope.getByText(CARD)).toBeVisible();
+
+    const opened = page.waitForEvent("popup");
+    await scope.getByRole("button", { name: LOGIN_BUTTON }).click();
+    await opened;
+    const line = scope.getByRole("group", { name: "로그인 상태" });
+    await expect(line).toContainText(LOGIN_NAME, { timeout: 15_000 });
+    await send(scope, "iframe");
+    const reply = scope
+      .getByRole("region", { name: "대화" })
+      .getByText("출력: chars:6", { exact: true });
+    await expect(reply).toBeVisible();
+
+    await line.getByRole("button", { name: "로그아웃" }).click();
+
+    // 사이트가 쿠키를 지웠으므로 위젯이 새로 받은 답은 로그인하지 않았다는 것이고, 대화가 비워지고 잠긴 화면이 선다.
+    await expect(line).toContainText("로그인하지 않음");
+    await expect(line).not.toContainText(LOGIN_NAME);
+    await expect(reply).toHaveCount(0);
+    await expect(scope.getByText(CARD)).toBeVisible();
+    await expect(request(scope)).toBeDisabled();
+    await expect(scope.getByText("로그아웃하지 못했습니다.")).toHaveCount(0);
+  });
+}
+
 test("거절이 한 번 오고 익명 질문이 허용되면 알림이 서고 줄에 단추가 서며, 단추를 누르면 알림이 걷히고 로그인하면 이름이 선다", async ({
   page,
 }) => {

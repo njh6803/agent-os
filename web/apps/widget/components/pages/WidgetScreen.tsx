@@ -40,6 +40,7 @@ import { noticeParagraphs } from "../../lib/notice";
 import type { Reconnect } from "../../lib/reconnect";
 import { LOCKED_PLACEHOLDER, SIGNED_OUT_WITHOUT_URL } from "../../lib/login";
 import { DEFAULT_EXAMPLE_STYLE, type ExampleStyle } from "../../lib/examples";
+import { LOGOUT_FAILED, LOGOUT_UNRECEIVED, type LogoutNote } from "../../lib/logout";
 import {
   DEFAULT_NOTICE_FULL_STYLE,
   type LoginPromptStyle,
@@ -109,6 +110,12 @@ export const NO_NOTICE: NoticeProps = {
   gate: null,
 };
 
+/** 로그아웃 알림마다의 색조와 문구. 실패는 위험, 답을 받지 못해 판정하지 못함은 경고다. */
+const LOGOUT_ALERTS = {
+  failed: { tone: "danger", ...LOGOUT_FAILED },
+  unreceived: { tone: "warning", ...LOGOUT_UNRECEIVED },
+} as const;
+
 /** 첫 화면에 서는 예시 질문. 그릴 질문은 거른 뒤의 것이다(lib/examples.ts). */
 export interface ExampleProps {
   readonly questions: readonly string[];
@@ -140,6 +147,8 @@ export interface LoginView {
   readonly gate: LoginGate | null;
   /** 거절 알림의 제목. null 이면 알림이 없다. */
   readonly denial: string | null;
+  /** 로그아웃 단추 뒤의 알림. 대화 끝에 선다. 없거나 null 이면 알림이 없다. */
+  readonly logoutNote?: LogoutNote | null;
   /** 위젯 안을 눌렀다. */
   readonly onTouch: () => void;
 }
@@ -414,6 +423,17 @@ export function WidgetScreen({
         <Alert tone="warning" title={SIGNED_OUT_WITHOUT_URL} />
       </div>
     ) : null;
+  // 로그아웃하지 못했다는 알림은 위험이라 화면 읽기 프로그램이 읽던 글을 끊고, 답을 받지 못해 판정하지 못했다는 알림은 경고라
+  // 끊지 않는다(Alert 의 role). 대화는 그대로 두고 그 끝에 선다.
+  const logoutNote = login.logoutNote ?? null;
+  const logoutAlert =
+    logoutNote !== null && !misconfigured && received === "ready" ? (
+      <div className="px-4 pb-4">
+        <Alert tone={LOGOUT_ALERTS[logoutNote].tone} title={LOGOUT_ALERTS[logoutNote].title}>
+          {LOGOUT_ALERTS[logoutNote].body}
+        </Alert>
+      </div>
+    ) : null;
 
   return (
     <WidgetFrame
@@ -451,6 +471,7 @@ export function WidgetScreen({
           {withoutUrl}
           {conversation}
           {fullCard}
+          {logoutAlert}
         </>
       }
       composer={
