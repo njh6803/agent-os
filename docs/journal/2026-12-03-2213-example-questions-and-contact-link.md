@@ -94,6 +94,13 @@ PR 본문에 옮길 것(이 일지에서): `-m llm_widget`·위젯 e2e·위젯 �
 - 서브에이전트가 CLI 밖에서 소스를 읽은 소견: 문의 링크의 `rel="noopener"`와 주소 검사, 예시 질문을 텍스트로만 그리는 것(`dangerouslySetInnerHTML` 없음), 문제 글에 질문 본문이 실리지 않는 것, 코드 포인트 100자와 요청 글자 수 가운데 작은 쪽으로 거르는 것. 눈에 띄는 문제는 없었다(그 소견은 CLI 결과가 아니다).
 - `llm_local`: 변경 경로에 `src/`, `pyproject.toml`, `uv.lock`, `tools/llm_local*`가 하나도 없어(`git diff --name-only origin/dev...HEAD`로 대조했다) 병합 조건의 범위 밖이다. 돌리지 않는다.
 
+## 봇 첫 회차(PR 683, 헤드 `f9c7bd8d4`)
+
+`wait_ci.py`의 끝 줄이 "모두 통과. CodeRabbit: Finished"였다(출력에서 읽었다). CodeRabbit은 "No actionable comments were generated"였고 claude-review는 코멘트 하나에 Minor 하나와 Nit 하나를 냈다(`gh pr view 683 --json comments`로 읽었다).
+
+- **Minor 반영:** `WidgetScreen.tsx`의 `NO_EXAMPLES`가 `style: "list"` 리터럴을 써서, `lib/examples.ts`의 `DEFAULT_EXAMPLE_STYLE`과 어긋날 수 있었다. 그 상수를 쓰도록 고쳤다(`tsc --noEmit` 통과, `prettier --write`로 서식을 맞췄다. 값은 그대로 `"list"`다).
+- **Nit 보류:** `ExampleQuestions.tsx`의 `BUTTON.pills`와 `BUTTON.band`가 같은 문자열이다. 셀프 리뷰가 이미 판단 항목(Nit)으로 짚어 남긴 것과 같은 지적이고(위 "남긴 것과 까닭"), 첫 회차의 Nit이라 고칠지 판단했으나 고치지 않았다. 동작이 같고 합치면 두 모양의 클래스가 한 상수에 묶인다. 뒤로 넘기는 일이 아니라 두는 것이라 일지 "다음"에는 적지 않는다.
+
 이 세션의 제목은 `feature/10-example-questions-and-contact-link`(인계하며 `<브랜치> (인계함)`으로 바꾼다).
 open-session을 부른다 2026-12-03T13:14:42Z
 open-session을 부른다 2026-12-03T19:53:45Z

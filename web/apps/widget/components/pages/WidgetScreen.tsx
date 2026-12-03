@@ -39,7 +39,7 @@ import type { LimitWait } from "../../lib/limit";
 import { noticeParagraphs } from "../../lib/notice";
 import type { Reconnect } from "../../lib/reconnect";
 import { LOCKED_PLACEHOLDER, SIGNED_OUT_WITHOUT_URL } from "../../lib/login";
-import type { ExampleStyle } from "../../lib/examples";
+import { DEFAULT_EXAMPLE_STYLE, type ExampleStyle } from "../../lib/examples";
 import {
   DEFAULT_NOTICE_FULL_STYLE,
   type LoginPromptStyle,
@@ -119,7 +119,11 @@ export interface ExampleProps {
 }
 
 /** 예시 질문이 없는 위젯. */
-export const NO_EXAMPLES: ExampleProps = { questions: [], style: "list", onAsk: () => {} };
+export const NO_EXAMPLES: ExampleProps = {
+  questions: [],
+  style: DEFAULT_EXAMPLE_STYLE,
+  onAsk: () => {},
+};
 
 /**
  * 로그인해야 질문할 수 있는 화면의 안내. 단추가 있으면 그 모양(`style`)대로 서고, 로그인 주소가 없으면 단추 없이 글만 선다.
