@@ -360,3 +360,69 @@ describe("관찰자는 사이트의 답을 물은 차례대로 본다", () => {
     expect(seen).toEqual([{ kind: "none" }]);
   });
 });
+
+describe("물은 답마다 알린다", () => {
+  test("통로를 부른 물음의 답을 물은 차례대로 알리고 든 토큰을 다시 쓴 요청은 알리지 않는다", async () => {
+    const { asked, channel } = site();
+    const seen: TokenAnswer[] = [];
+    const keeper = createKeeper(channel, (answer) => {
+      seen.push(answer);
+    });
+
+    const first = keeper.use();
+    await settle();
+    const one = tokenAnswer("one");
+    asked[0]?.answer(one);
+    await first;
+    await keeper.use();
+    const renewed = keeper.renew();
+    await settle();
+    const two = { kind: "signed-out" } as const;
+    asked[1]?.answer(two);
+    await renewed;
+
+    expect(seen).toEqual([one, two]);
+  });
+
+  test("겹친 물음은 한 번만 알린다", async () => {
+    const { asked, channel } = site();
+    const seen: TokenAnswer[] = [];
+    const keeper = createKeeper(channel, (answer) => {
+      seen.push(answer);
+    });
+
+    const checked = keeper.check();
+    const used = keeper.use();
+    await settle();
+    asked[0]?.answer({ kind: "signed-out" });
+    await checked;
+    await used;
+
+    expect(seen).toEqual([{ kind: "signed-out" }]);
+  });
+
+  test("renew 로 버린 뒤 늦게 온 앞선 답도 알리되 든 토큰으로 삼지 않는다", async () => {
+    const { asked, channel } = site();
+    const seen: TokenAnswer[] = [];
+    const keeper = createKeeper(channel, (answer) => {
+      seen.push(answer);
+    });
+
+    const checked = keeper.check();
+    await settle();
+    const renewed = keeper.renew();
+    asked[0]?.answer(tokenAnswer("old"));
+    await checked;
+    await settle();
+    asked[1]?.answer({ kind: "signed-out" });
+    await renewed;
+    const next = keeper.use();
+    await settle();
+
+    expect(seen.map((answer) => answer.kind)).toEqual(["token", "signed-out"]);
+    // 앞선 토큰을 들지 않아 요청이 새로 묻는다.
+    expect(asked).toHaveLength(3);
+    asked[2]?.answer(tokenAnswer("fresh"));
+    expect((await next).fresh).toBe(true);
+  });
+});

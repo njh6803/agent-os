@@ -117,12 +117,11 @@ expect_output = ['expected <div role="dialog" …(3)>…(1)</div> to be null']
 [[mutation.edit]]
 file = "web/apps/widget/components/pages/ConnectedWidget.tsx"
 old = '''
-            setNoticeRequired(answer.kind === "notice-required");
+  const noticeRequired = last !== null && last.kind === "notice-required";
 '''
 new = '''
-            if (answer.kind === "notice-required") {
-              setNoticeRequired(true);
-            }
+  const noticeRequired =
+    last !== null && (last.kind === "notice-required" || last.kind === "token");
 '''
 
 [[mutation]]
@@ -135,11 +134,11 @@ expect_output = ["expected false to be true // Object.is equality"]
 [[mutation.edit]]
 file = "web/apps/widget/components/pages/WidgetScreen.tsx"
 old = '''
-              restore !== "ready" ||
-              notice.gate !== null
+                locked ||
+                notice.gate !== null
 '''
 new = '''
-              restore !== "ready"
+                locked
 '''
 
 [[mutation]]

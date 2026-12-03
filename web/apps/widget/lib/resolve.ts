@@ -15,7 +15,8 @@
 
 import { DEFAULT_THEME, type Mode, type ThemeKey } from "@agent-os/ui";
 import { AGENT_PATTERN, type Embed } from "./embed";
-import type { NoticeFullStyle, WidgetSettings } from "./widgetSettings";
+import { DEFAULT_LOGIN_LABEL } from "./login";
+import type { LoginPromptStyle, NoticeFullStyle, WidgetSettings } from "./widgetSettings";
 
 /** 입력창 안내 문구의 기본값. 임베드 속성도 위젯 설정도 주지 않았을 때다. */
 export const DEFAULT_PLACEHOLDER = "무엇을 도와드릴까요?";
@@ -26,7 +27,7 @@ const DEFAULT_NOTICE_FULL_STYLE: NoticeFullStyle = "inline";
 export type ModeSwitchState = "shown" | "hidden" | "pending";
 
 /** 위젯 설정을 받았으면 그것이 정하고, 받지 못했으면 `site` 가 없을 때만 바로 안다(받을 위젯 설정이 없어 늘 보인다). */
-function modeSwitchOf(embed: Embed, settings: WidgetSettings | null): ModeSwitchState {
+export function modeSwitchOf(embed: Embed, settings: WidgetSettings | null): ModeSwitchState {
   if (settings !== null) {
     return settings.hideModeSwitch ? "hidden" : "shown";
   }
@@ -57,6 +58,12 @@ export interface Resolved {
   readonly noticeFull: string | null;
   /** 고지 전문을 보이는 법. */
   readonly noticeFullStyle: NoticeFullStyle;
+  /** 로그인 주소. 주소의 검사를 지난 값만 든다(lib/widgetSettings.ts). 없으면 로그인 단추를 그리지 않는다. */
+  readonly loginUrl: string | null;
+  /** 로그인 단추의 글. */
+  readonly loginLabel: string;
+  /** 로그인해야 질문할 수 있는 사이트의 로그인 전 모양. */
+  readonly loginPromptStyle: LoginPromptStyle;
   /** 합치다가 알게 된 문제. 받는 쪽이 console.error 로 남긴다. */
   readonly problems: readonly string[];
 }
@@ -100,6 +107,9 @@ export function resolveWidget(
     noticeSummary: settings?.noticeSummary ?? null,
     noticeFull: settings?.noticeFull ?? null,
     noticeFullStyle: settings?.noticeFullStyle ?? DEFAULT_NOTICE_FULL_STYLE,
+    loginUrl: settings?.loginUrl ?? null,
+    loginLabel: settings?.loginLabel ?? DEFAULT_LOGIN_LABEL,
+    loginPromptStyle: settings?.loginPromptStyle ?? "card",
     problems,
   };
 }

@@ -17,6 +17,7 @@
 //   `-`). 확인은 페이지가 기억할 뿐 위젯은 저장하지 않는다.
 // - `/token` 은 사이트의 키로 서명한 새 토큰이다. 질의 `sub` 가 그 주체다. 시험이 서버에 직접 보내는 요청도 이것을 쓴다.
 // - `/element` 와 그 아래는 페이지 안 방식의 페이지다(element-site.ts).
+// - `/login`, `/session`, `/login-site`, `/login-element` 등은 로그인을 시험하는 사이트다(login-site.ts).
 //
 // iframe 페이지의 스크립트는 인라인이고 CSP 를 두지 않는다. CSP 를 다는 페이지는 페이지 안 방식의 한 판뿐이다.
 
@@ -24,6 +25,7 @@ import { randomUUID } from "node:crypto";
 import { createServer, type Server } from "node:http";
 import { MARKDOWN_IMAGE_PATH, signToken, type SiteKey } from "@agent-os/e2e-stack";
 import { elementAnswer } from "./element-site";
+import { loginAnswer } from "./login-site";
 
 export const INTRUDER_TOKEN = "intruder-token";
 
@@ -178,7 +180,7 @@ export async function startSite(port: number, origins: SiteOrigins, key: SiteKey
       outgoing.end(page(origins.widget, query, url.searchParams.get("sub"), nested, { notice }));
       return;
     }
-    const answer = elementAnswer(url, origins);
+    const answer = loginAnswer(incoming, url, origins, key) ?? elementAnswer(url, origins);
     if (answer !== null) {
       outgoing.writeHead(answer.status, answer.headers);
       outgoing.end(answer.body);

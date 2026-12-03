@@ -50,7 +50,7 @@
 - `uv run python tools/run_checks.py`: 첫 판에서 `lint-imports`·`zizmor`·`check-instructions`·`check-type-escapes`·`pyright`·`pyright-linux`·`run-hooks`·`pytest`(580.9초)가 `Passed`였다. `check-notes`도 통과했다. `check-ticket`은 아직 스테이지하지 않아 실패했고(삭제한 사진과 티켓), `web-verify`는 불리언 매개변수 린트 둘로 실패했다. 린트를 고치고 `pnpm -C web verify`를 따로 다시 돌려 통과했다. 커밋의 pre-commit이 `check-ticket`을 다시 본다.
 - 위젯 e2e(`pnpm -C web/apps/widget exec playwright test`): 36개 통과(2.0분). 셀프 리뷰 반영(카드 포커스) 뒤 다시 돌려 36개 통과(1.2분). 위젯 테스트 페이지 e2e(`pnpm -C web/apps/portal exec playwright test`): 41개 통과(48.4초, 셀프 리뷰 반영 전. 카드 포커스는 위젯 요소 안의 일이라 다시 돌리지 않았다).
 - `pnpm -C web visual:widget`: 정답을 다시 만든 뒤 통과. 셀프 리뷰 반영 뒤 `notice-full-card` 하나가 빨개져(20,374픽셀) 정답을 다시 만들었다.
-- `sync-design-system` `확인`: 돌리지 않았다. `web/packages/ui`는 고치지 않았고 위젯 앱의 화면 코드만 고쳤으며, 아티팩트를 읽는 호출을 하지 않았다. 웹 편집 확인을 하지 못한 채 올린다는 점을 PR 본문에 적는다.
+- `sync-design-system` `확인`: 구현 세션은 돌리지 않았고, PR 세션이 dev를 합친 뒤 돌렸다. 경로 확인과 판정이 모두 깨끗해("clean") 웹에서 고친 것이 없었다. `web/packages/ui`는 이 티켓이 고치지 않았다.
 
 ## 셀프 리뷰
 
@@ -93,7 +93,7 @@
 
 - **승인: 스토리의 chai 단언 `toBeLessThanOrEqual`은 실패 출력에 표지로 쓸 문구가 없다**(대기열 `story-chai-assertion-no-marker`, 1회차. chai 전체의 성질을 잰 것은 아니다). 사건: 높이 상한 변이의 실패 출력에 표지로 쓸 문구가 없어 jest-dom `toHaveStyle`을 앞에 더해서야 표지를 얻었다. 층: 이 사실은 검사로 잡을 수 없고(어떤 단언이 메시지를 남기는지는 돌려 봐야 안다) `probes.md` 지침이 맞다. 되돌림: 한 문장이라 PR 하나로 되돌린다. 더하는 것이라 5회차에 반영한다. 0290이 정한 절차(실패 출력을 먼저 본다)를 따랐고 어긋나지 않아 0290·0579의 회차로 세지 않았다. 0465(긴 기대 글 잘림)와 원인이 다르다.
 - **승인: `EMBED.md` 목차가 본문 `##` 제목을 뒤따르지 못한다**(대기열 `embed-toc-lags-headings`, 1회차). 사건: 04가 "밝기 스위치" 절을 더하며 목차에 넣지 않은 것이 이 티켓에서 손으로 읽다가 드러났다. 층: 제목과 목차의 일치는 시험 하나로 판정할 수 있어 검사로 승인한다. 더하는 검사라 5회차에 반영한다.
-- **승인(회차로 센다): 코드를 고친 뒤 고친 파일을 가리키는 다른 변이 표를 보지 않았다**(대기열 `mutation-table-checked-late`의 3회차, 이 항목은 열린 채 회차 2에서 3이 되었다). 사건: 이 세션이 지은 변이 표 둘만 `--check`로 맞추고 커밋을 쳤다. 전체 검증(`run_checks.py`)이 모두 초록이었고, 약 10분 걸린 pre-commit의 `check-mutations`가 그 끝에서 다른 표 셋(`conversation_mutations.toml`, `widget_app_mutations.toml`, `token_answer_mutations.toml`)의 원문 넷이 이 커밋에 깨졌다고 막았다. 처방은 항목의 것이고(코드를 고친 뒤 `mutate.py --staged`를 먼저 돌려 고친 파일을 가리키는 다른 표까지 본다) 지침 한 줄을 더하는 것이라 5회차에 반영한다. 고친 뒤 `--staged`가 "문제 0"을 냈고 고친 변이 넷을 돌려 모두 기대대로였다.
+- **승인(회차로 센다): 코드를 고친 뒤 고친 파일을 가리키는 다른 변이 표를 보지 않았다**(대기열 `mutation-table-checked-late`의 4회차. 티켓 07이 먼저 병합되며 3회차를 가져가 이 세션의 회차는 4로 이었다). 사건: 이 세션이 지은 변이 표 둘만 `--check`로 맞추고 커밋을 쳤다. 전체 검증(`run_checks.py`)이 모두 초록이었고, 약 10분 걸린 pre-commit의 `check-mutations`가 그 끝에서 다른 표 셋(`conversation_mutations.toml`, `widget_app_mutations.toml`, `token_answer_mutations.toml`)의 원문 넷이 이 커밋에 깨졌다고 막았다. 처방은 항목의 것이고(코드를 고친 뒤 `mutate.py --staged`를 먼저 돌려 고친 파일을 가리키는 다른 표까지 본다) 지침 한 줄을 더하는 것이라 5회차에 반영한다. 고친 뒤 `--staged`가 "문제 0"을 냈고 고친 변이 넷을 돌려 모두 기대대로였다.
 - **일지에만 적는다(받아들여 닫은 종류의 새 사례): 부하에서만 빨간 시간 시험.** 첫 커밋 시도의 pre-commit에서 `tests/tools/test_rerun_runner.py::test_같은_갈래가_두_번_든_파일럿의_두_회차가_함께_돌아도_번호가_다르다`가 `assert 1 == 2`로 빨갰다(두 회차가 겹쳐 돌았는지를 가르는 단언이다). 그 시험을 건드리지 않은 커밋이고, 직전 `run_checks.py`는 같은 시험이 통과했으며(pytest 579.0초), 빨간 판은 다른 세션과 겹쳐 pytest가 877.5초 걸렸다. 혼자 다시 돌리면 2개 통과(89.8초). 대기열 0306(11회차, 이 종류를 받아들이고 닫았다)에 잇지 않는다.
 - **기각: 불리언 매개변수 린트 둘**(`noticeGateProblem`, `e2e/site.ts`의 `page`). ESLint가 그 자리에서 막았고 값과 옵션 객체로 고쳤다.
 - **기각: 변이 표의 임시 표지(`TODO`) 거부, 등가 변이(9번)가 초록**. `mutate.py --check`와 표 실행이 알렸고, 표지는 실패 출력을 본 뒤 정하는 절차대로 했다. 등가 변이는 스토리 `NoticeGateBeatsFull`을 더해 잡았다. 검사가 제 몫을 했다.
@@ -101,6 +101,15 @@
 - **기각: `check-ticket`이 스테이지 전에 실패.** 삭제한 사진과 티켓이 아직 스테이지되지 않은 때의 예상된 실패이고 커밋의 pre-commit이 다시 본다.
 
 만료: `tools/queue_open_rows.py`의 "만료할 항목"은 없음이었다(`--ref origin/dev`로는 돌리지 않았다. 이 출력이 비었기 때문이다).
+
+## 커밋과 PR
+
+- 구현 커밋 `07bc38513`, 일지 커밋 `a347a5491`. 푸시 뒤 PR [#681](https://github.com/njh6803/agent-os/pull/681)을 dev로 열었다(본문에 "남긴 것"과 사진 변경 안내를 실었다). 첫 `@coderabbitai review`는 한도에 걸려 "Review rate limited"(NEUTRAL)로 끝났고, claude-review는 통과했다.
+- 그 사이 티켓 07이 먼저 PR #680으로 병합되어 `wait_ci`가 "충돌"로 끝났다. `origin/dev`를 이 브랜치에 합쳐(병합 커밋) 열다섯 파일의 충돌을 풀었다. 풀이의 원칙은 둘의 뜻을 모두 살리는 합집합이다. 겹친 곳은 이렇다.
+  - `keeper.ts`: 두 관찰자 설계를 하나로 합쳤다. `Observer` 타입을 내보내고, `start()`에서 답을 보관한 뒤 관찰자를 한 번만 부른다.
+  - `ConnectedWidget.tsx`: 07의 `last`/`denial` 관찰자를 그대로 쓰고, 06의 `noticeRequired` 상태는 없앴다. 마지막 답이 `notice-required`인지에서 곧바로 구한다.
+  - `WidgetScreen.tsx`와 스토리, `resolve.ts`, `EMBED.md`: 양쪽 필드와 절을 모두 두고 목차와 표를 다시 매겼다.
+- 합친 뒤 `mutate.py --staged`가 변이 표 둘의 원문 넷이 깨졌다고 알렸다. 입력창 `disabled` 줄이 합쳐지며 줄 들여쓰기와 조건 순서가 바뀌었고, `noticeRequired`의 코드가 사라졌기 때문이다. 표를 고친 뒤 `--staged`가 "문제 0"을 냈고, 고친 변이 넷(고지 표 6·7번, 대화 표 22번, 위젯 앱 표 17번)이 모두 기대대로 빨개졌다.
 
 ## 다음
 
