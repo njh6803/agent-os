@@ -31,7 +31,7 @@
 - **e2e.** `e2e/login-site.ts`에 `/logout`(POST만 받고 쿠키를 `Max-Age=0`으로 지워 204, 아니면 405)을 더했다. `e2e/login.e2e.ts`에 iframe·페이지 안 두 방식에서 로그아웃 뒤 대화가 비워지고 "로그인하지 않음"이 서는 사례, `e2e/element.e2e.ts`에 `connect-src`가 통하면 로그아웃되고 막으면 "로그아웃하지 못했습니다."가 서는 사례 둘.
 - **문서.** `EMBED.md`에 "로그아웃" 절(방법, 요청 모양, 통하는 조건, 판정, 새 창으로 열기, 잰 것과 재지 못한 것)을 더하고 목차를 15개로 다시 매겼다. 속성 안내, 로그인 상태 표, "사이트의 CSP", 공개 표면 목록도 고쳤다. 01 티켓의 대조 목록 세 자리를 고쳤다.
 - **변이 표.** `.scratch/widget-login-state/probes/logout_mutations.toml`(새 파일). 19개이고 모두 `expect_output` 표지가 있다(처음 13개에 셀프 리뷰 반영의 넷과 PR 직전 리뷰 반영의 둘을 더했다).
-- **셀프 리뷰 반영으로 바뀐 것.** `useLogout`은 `signal`(돌아온 신호가 받은 답)을 더 낸다. `useConversation`은 다섯째 인자 `onSignalAnswer`를, `ConnectedWidget`은 `signalWatch` ref를 더했다. 판정 기다림에 `signalsOnly`가 생겼다(새 창을 연 직후의 같은 사람의 답은 돌아온 신호가 받은 것으로만 판정). `WidgetScreen`은 알림 색조와 문구를 `LOGOUT_ALERTS` 표 하나로 모았다. `WidgetLogout.test.tsx`는 31개다.
+- **셀프 리뷰 반영으로 바뀐 것.** `useLogout`은 `signal`(돌아온 신호가 받은 답)을 더 낸다. `useConversation`은 다섯째 인자 `onSignalAnswer`를, `ConnectedWidget`은 `signalWatch` ref를 더했다. 판정 기다림에 `signalsOnly`가 생겼다(PR 뒤 claude-review의 Minor로 불리언 칸을 `listen: "signals" | "all"` 열거로 바꿨다. 새 창을 연 직후의 같은 사람의 답은 돌아온 신호가 받은 것으로만 판정). `WidgetScreen`은 알림 색조와 문구를 `LOGOUT_ALERTS` 표 하나로 모았다. `WidgetLogout.test.tsx`는 31개다.
 
 ## 결정과 고친 것
 
@@ -49,7 +49,7 @@
 **고친 것**
 
 - **알림이 낡은 채 남는다(명세 Major).** "로그아웃하지 못했습니다."가 선 뒤 기다림을 끊었더니, 그 뒤 로그아웃되거나 다른 사람이 로그인해도 알림이 남았다. 알림이 선 뒤에도 `armed`를 유지하고, 이후 로그인한 사람의 것이 아니거나 다른 사람의 답이 오면 알림을 걷는다. 시험 둘, 변이 14.
-- **질문이 일으킨 물음의 답이 알림을 띄운다(명세 Major, 티켓 "돌아온 신호의 물음이 받은 답으로만").** 새 창을 연 채 사람이 질문을 보내면 같은 사람의 답이 알림을 띄웠다. 돌아온 신호가 받은 답(`signal`)을 `observe` 경로와 갈라 `signalsOnly`로 막았다. 시험 하나, 변이 15, 변이 17.
+- **질문이 일으킨 물음의 답이 알림을 띄운다(명세 Major, 티켓 "돌아온 신호의 물음이 받은 답으로만").** 새 창을 연 채 사람이 질문을 보내면 같은 사람의 답이 알림을 띄웠다. 돌아온 신호가 받은 답(`signal`)을 `observe` 경로와 갈라 `signalsOnly`(뒤에 `listen: "signals"`)로 막았다. 시험 하나, 변이 15, 변이 17.
 - **새 창이 둘 열린다(표준 Minor).** 창을 지켜보는 중 "로그아웃"을 다시 누르면 창이 하나 더 열렸다. `press`의 막음에 `timer.current !== null`을 더했다. 시험 하나, 변이 16.
 - **문서(표준 Major).** `EMBED.md`: "이름이 없는 `notice-required`"를 "`signedIn`이 참이 아닌 `notice-required`"로, `SameSite=Lax` 실패의 근거 낱말을 "쟀다"에서 "손으로 봤다"(명령 포함, 커밋한 시험은 `None` 쪽만 다시 낸다는 말 포함)로, 든 사람이 없을 때는 로그인한 토큰을 모두 같은 사람으로 본다는 문장과 알림이 선 뒤에도 기다린다는 문장을 더했다. `login-site.ts`의 참조 이름과 "손으로 봤다".
 - **중복(표준 Minor).** `WidgetScreen.tsx`의 `failed`/`unreceived` 삼항 세 줄을 `LOGOUT_ALERTS` 표 하나로 모았다.
@@ -76,6 +76,13 @@ CodeRabbit CLI 0.7.5가 `--include-untracked`로 끝까지 돌았다(`Seat: not 
 - 변이 7의 `old` 원문이 바뀌어(`unreceived` 갈래) 표를 고쳤다. 표는 19개이고 전부 돌려 기대대로 빨강이다.
 - 메모로만 남긴 것: `window.open(url, "_blank")`에 `noopener`를 주지 않는다. 닫힘 감시(`handle.closed`)에 필요하고 07의 로그인 창과 같은 규칙이다. 주소는 운영자가 설정한 값이다.
 - 반영 뒤 다시 돌린 것: `pnpm -C web verify` 통과, 위젯 e2e 전체 통과(`pnpm -C web/apps/widget exec playwright test`).
+
+## PR 봇 첫 회차(PR 684)
+
+검사는 모두 통과했다. CodeRabbit은 무료 한도에 걸려 리뷰가 없었고(`Review rate limited`) claude-review가 지적 둘을 냈다.
+
+- **[Minor] `Armed.signalsOnly`가 판정 갈래를 고르는 불리언 칸이다(`CODING_STANDARDS.md` 불리언 플래그 항목, "갈래를 고르는 인터페이스의 불리언 칸은 열거로 둔다").** 원문 범위에 들어 맞는 지적이라 고쳤다. `Armed.listen: "signals" | "all"`로 바꾸고 변이 표의 원문을 맞췄다. 변이 19개 전체를 다시 돌려 기대대로 빨강이고, `pnpm -C web verify`가 통과했다.
+- **[Nit] `LogoutNote`·`LogoutWindow` 이름 겹침.** PR 본문과 티켓 08 메모가 이미 밝힌 대로 티켓 09에서 정리한다. 그 일은 티켓 파일 "이 티켓을 닫으며 09에 남기는 메모"의 "정리할 이름"에 있다.
 
 ## 검증 결과(셀프 리뷰 반영 뒤, 미커밋 작업 트리에서)
 

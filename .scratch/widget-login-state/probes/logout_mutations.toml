@@ -106,7 +106,8 @@ expect_output = ['AssertionError: expected <p class="text-body font-semibold"></
 file = "web/apps/widget/components/pages/useLogout.ts"
 old = '''        armed.current = {
           held,
-          signalsOnly: asked === "just-opened" || (armed.current?.signalsOnly ?? false),
+          listen:
+            asked === "just-opened" || armed.current?.listen === "signals" ? "signals" : "all",
         };
         setNote("unreceived");'''
 new = '''        setNote("unreceived");'''
@@ -201,7 +202,7 @@ expect_output = ['AssertionError: expected <p class="text-body font-semibold"></
 
 [[mutation.edit]]
 file = "web/apps/widget/components/pages/useLogout.ts"
-old = '''        armed.current = { held, signalsOnly: false };
+old = '''        armed.current = { held, listen: "all" };
         stop();'''
 new = '''        armed.current = null;
         stop();'''
@@ -215,8 +216,8 @@ expect_output = ['AssertionError: expected <p class="text-body font-semibold"></
 
 [[mutation.edit]]
 file = "web/apps/widget/components/pages/useLogout.ts"
-old = '''      if (waiting.signalsOnly && judgeLogout(answer, waiting.held) === "still-signed-in") {'''
-new = '''      if (waiting.signalsOnly && judgeLogout(answer, waiting.held) === "never-matches") {'''
+old = '''      if (waiting.listen === "signals" && judgeLogout(answer, waiting.held) === "still-signed-in") {'''
+new = '''      if (waiting.listen === "signals" && judgeLogout(answer, waiting.held) === "never-matches") {'''
 
 [[mutation]]
 name = "연 창을 지켜보는 중에도 다시 누르게 두면 창이 둘 열려 빨갛다"
@@ -252,8 +253,8 @@ expect_output = ["Unable to find an element with the text: 로그아웃하지 �
 
 [[mutation.edit]]
 file = "web/apps/widget/components/pages/useLogout.ts"
-old = '''            armed.current?.signalsOnly === true'''
-new = '''            armed.current?.signalsOnly === false'''
+old = '''            armed.current?.listen === "signals"'''
+new = '''            armed.current?.listen === "all"'''
 
 [[mutation]]
 name = "연 직후의 답을 받지 못했을 때 신호만 기다리기를 풀면 질문의 답이 거짓 알림을 띄워 빨갛다"
@@ -264,5 +265,5 @@ expect_output = ['AssertionError: expected <p class="text-body font-semibold"></
 
 [[mutation.edit]]
 file = "web/apps/widget/components/pages/useLogout.ts"
-old = '''          signalsOnly: asked === "just-opened" || (armed.current?.signalsOnly ?? false),'''
-new = '''          signalsOnly: false,'''
+old = '''            asked === "just-opened" || armed.current?.listen === "signals" ? "signals" : "all",'''
+new = '''            "all",'''

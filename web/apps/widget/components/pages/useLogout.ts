@@ -14,7 +14,7 @@
 //   붙들어 둔다. 그 뒤 `receive` 가 든 주체를 바꿔도 견주는 기준이 흔들리지 않는다.
 // - "로그아웃하지 못했습니다." 알림이 선 뒤에도 기다림은 이어진다. 그 뒤 로그인한 사람의 것이 아니거나 다른 사람의 답이 오면
 //   알림이 걷힌다(알림이 낡은 채 로그인 전 화면 옆에 남지 않는다).
-// - 새 창을 연 직후의 기다림(`signalsOnly`)은 같은 사람의 답을 돌아온 신호(`signal`, 연 창이 닫힘 포함)가 받은 것으로만
+// - 새 창을 연 직후의 기다림(`listen: "signals"`)은 같은 사람의 답을 돌아온 신호(`signal`, 연 창이 닫힘 포함)가 받은 것으로만
 //   판정한다. 그사이 보낸 질문이 일으킨 물음의 같은 사람의 답에는 알림을 띄우지 않는다. 사람이 아직 새 창에서 마치는 중일 수
 //   있기 때문이다. 로그인한 사람의 것이 아니거나 다른 사람의 답은 어느 물음에서 왔든 판정한다.
 
@@ -60,13 +60,16 @@ export interface LogoutControls {
 type Asked = "just-opened" | "settled";
 
 /**
- * 다음 답을 기다리는 판정. `held` 는 단추를 누른 순간 든 주체다. `signalsOnly` 는 새 창을 연 직후라 같은 사람의 답을 돌아온
+ * 다음 답을 기다리는 판정. `held` 는 단추를 누른 순간 든 주체다. `listen` 이 `signals` 이면 새 창을 연 직후라 같은 사람의 답을 돌아온
  * 신호가 받은 것으로만 판정한다는 뜻이다.
  */
 interface Armed {
   readonly held: Bundle | null;
-  readonly signalsOnly: boolean;
+  /** 어떤 답을 판정할지. `signals` 는 돌아온 신호의 답만, `all` 은 보관소가 알리는 모든 답이다. */
+  readonly listen: Listen;
 }
+
+type Listen = "signals" | "all";
 
 export function useLogout(
   url: string | null,
@@ -113,7 +116,8 @@ export function useLogout(
         // 사람의 답이 거짓 알림을 만들지 않게 한다.
         armed.current = {
           held,
-          signalsOnly: asked === "just-opened" || (armed.current?.signalsOnly ?? false),
+          listen:
+            asked === "just-opened" || armed.current?.listen === "signals" ? "signals" : "all",
         };
         setNote("unreceived");
         return;
@@ -122,12 +126,12 @@ export function useLogout(
         latest.current.receive(answer);
         if (asked === "just-opened") {
           // 사람이 새 창에서 마치기를 기다린다. 돌아온 신호의 답이 판정한다.
-          armed.current = { held, signalsOnly: true };
+          armed.current = { held, listen: "signals" };
           setNote(null);
           return;
         }
         // 알림이 선 뒤에도 기다려, 그 뒤 로그아웃되거나 다른 사람이 로그인하면 알림을 걷는다.
-        armed.current = { held, signalsOnly: false };
+        armed.current = { held, listen: "all" };
         stop();
         setOpened("idle");
         setNote("failed");
@@ -151,7 +155,7 @@ export function useLogout(
       if (waiting === null) {
         return;
       }
-      if (waiting.signalsOnly && judgeLogout(answer, waiting.held) === "still-signed-in") {
+      if (waiting.listen === "signals" && judgeLogout(answer, waiting.held) === "still-signed-in") {
         return;
       }
       settle(answer, waiting.held, "settled");
@@ -201,7 +205,7 @@ export function useLogout(
             handle !== null &&
             handle.closed &&
             timer.current === null &&
-            armed.current?.signalsOnly === true
+            armed.current?.listen === "signals"
           ) {
             latest.current.recheck();
           }
