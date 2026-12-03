@@ -93,6 +93,14 @@ CodeRabbit CLI 0.7.5가 `--include-untracked`로 끝까지 돌았다(`Seat: not 
 - **재현하지 못한 것.** 이 시험 하나, 또는 파일 전체를 CPU 소모 프로세스 8개를 돌리며 각 10번 반복해도 실패하지 않았다(0/10, 0/10). 전체 실행에서만 나는 틈의 원인(크로미엄을 띄우는 스토리 프로젝트와 함께 도는 부하로 보이나 확인하지 않았다)은 모른다. 고친 뒤에도 같은 반복에서 0/10이었으나 고치기 전에도 0/10이었으므로 이 반복은 고쳤다는 증거가 아니다. 증거는 위 20ms 지연 시험의 빨강에서 초록뿐이다.
 - **고친 것.** `saved`를 찍기 전에 `waitFor`로 저장 안에 `finished`가 들 때까지 기다린다. 제품 코드는 바꾸지 않았다. 같은 모양(`Object.entries(sessionStorage)`를 찍어 두고 나중에 견주는 시험)은 위젯에 이 하나뿐이다.
 
+## PR 봇 둘째 회차(PR 684, 헤드 0685be3)
+
+CI는 CodeRabbit의 건너뜀(`Review skipped: manual review required`)을 뺀 전부 SUCCESS였고(`wait_ci`는 종료 4, "CodeRabbit 리뷰가 요청되지 않았다"), CodeRabbit은 앞서 `@coderabbitai review`로 요청했으나 무료 한도에 걸려 리뷰가 없었다. claude-review는 Critical·Major 없이 Minor 셋과 Nit 하나를 냈다. 둘째 회차라 아무것도 고치지 않고 보류 이유를 PR 코멘트에 남겼다.
+
+- **[Minor] `press`의 추상화 수준 섞임, [Minor] `settle`의 상태 전이 되풀이.** 동작 결함이 아니다. 새 창 갈래와 창 없이 부르는 갈래를 함수로 가르면 변이 표 19개를 다시 돌려야 하는 크기라 티켓 09로 넘긴다(아래 "다음").
+- **[Minor] `LogoutWindow`·`LogoutNote` 이름 겹침.** 이미 09로 넘겼다(티켓 08 파일 메모의 "정리할 이름").
+- **[Nit] `useLogout.ts` 머리 주석 길이.** 위 정리와 같은 때 줄인다.
+
 ## 검증 결과(셀프 리뷰 반영 뒤, 미커밋 작업 트리에서)
 
 - 변이 표 `logout_mutations.toml`: 17개를 전부 돌려 16개가 기대대로 빨강이었고 변이 8만 초록이어서(위 "고친 것") 시험을 더한 뒤 변이 8만 다시 돌려 빨강을 봤다. 모든 변이를 되돌린 뒤 소스에 변이 잔재가 없음을 grep으로 확인했다. 이 소스를 겨누는 기존 변이 표 아홉(`approval`, `conversation`, `failures`, `storage`, `widget_app`, `login_screen`, `mode`, `notice`, `token_reuse`)은 `--check`만 쳐서 모두 0이었다. 표 전체를 돌리지는 않았다(`old` 원문이 깨지지 않았음만 봤다).
@@ -125,7 +133,7 @@ CodeRabbit CLI 0.7.5가 `--include-untracked`로 끝까지 돌았다(`Seat: not 
 
 ## 다음
 
-- **다음 작업:** 이 브랜치의 PR을 연다(사용자가 `/git-pr`로 연다). 이번 요청 범위는 커밋까지다.
-- **그 뒤:** 티켓 09(이 일지의 티켓 파일 "이 티켓을 닫으며 09에 남기는 메모"를 먼저 읽는다), 10, 12가 나란히 돈다. 11은 08을 기다리다 이제 풀렸다. 병합은 이 워크트리의 `next-session` `merge.md`("워크트리에서 병합할 때")를 따른다.
+- **다음 작업:** 티켓 09(이 일지의 티켓 파일 "이 티켓을 닫으며 09에 남기는 메모"를 먼저 읽는다). 이 티켓(08)의 PR 684는 이 일지와 함께 병합한다. 티켓 10은 이미 병합됐고(PR 683) 12는 나란히 돈다. 11은 08을 기다리다 이제 풀렸다.
+- **09가 함께 할 정리(PR 봇 둘째 회차에서 넘긴 일):** `useLogout.ts`의 `press`를 새 창 갈래와 창 없이 부르는 갈래의 함수로 가르고, `settle`이 갈래마다 되풀이하는 상태 전이(`armed = null; stop(); setOpened("idle"); setNote(null)`)를 작은 함수 하나로 모으며, 머리 주석을 줄인다. 변이 표 `logout_mutations.toml` 19개를 다시 돌려 기대대로 빨강인지 본다. 이름 겹침(`LogoutWindow`·`LogoutNote`)은 티켓 파일 메모에 있다.
 - **알아 둘 것:** 위젯 e2e·테스트 페이지 e2e·`llm_widget`·사진 비교는 반영 뒤에 모두 돌려 초록이다. `-m llm_local`은 이 변경이 `docs/constitution/operations.md` LLM 테스트의 범위(`src/agent_os/adapters/` 등 파이썬 경로)에 경로가 하나도 없어 돌리지 않았다. 변경은 `web/apps/widget`, `web/eslint*`, `.scratch`, `docs`에만 있다.
 
