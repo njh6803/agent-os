@@ -14,6 +14,11 @@
 // - 설정이 잘못됐으면 대화 자리에 위험 알림을 보이고 입력 자리를 막는다. 에이전트가 없거나 패턴 밖인 때와, 길이 없는
 //   때(페이지 안 방식이 번들의 기준 주소를 읽지 못했다, element/base.ts), 값 파일이나 위젯 설정이 없는 때(404)다. 에이전트나
 //   길이 없으면 토큰도 묻지 않는다.
+// - 고지(widget-login-state 명세 "고지"). 사이트가 어느 물음에든 `notice-required` 로 답하면(요청, 뜰 때와 돌아온 신호,
+//   단추 뒤의 물음 모두 보관소가 답마다 알린다) 고지 확인 덮개가 서고 입력이 막힌다. "확인하고 질문하기"는 까닭
+//   `notice-acknowledged` 를 실어 토큰을 다시 묻고, 마지막 답이 `notice-required` 가 아니게 되면 덮개가 걷힌다. 위젯은 확인을
+//   어디에도 저장하지 않는다(기록하는 쪽은 사이트다). 보일 전문이 없거나 위젯 설정을 받을 `site` 가 없으면 덮개를 세울 수
+//   없어 설정이 잘못된 것으로 다룬다(lib/notice.ts).
 // - 넘겨받은 문제는 하나마다 console.error 로 남긴다. 임베드가 다시 그려도 글이 같으면 다시 남기지 않는다.
 import type { Mode, ThemeKey } from "@agent-os/ui";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -23,6 +28,7 @@ import { connect, type EmbedConnection } from "../../lib/connection";
 import { phaseOf, waitingApproval } from "../../lib/conversation";
 import type { Embed } from "../../lib/embed";
 import { asksAgainOnTouch, DEFAULT_DENIAL, isSignedInAnswer, screenOf } from "../../lib/login";
+import { noticeGateProblem } from "../../lib/notice";
 import { modeSwitchOf, resolveWidget } from "../../lib/resolve";
 import { useConversation } from "./useConversation";
 import { useLoginWindow } from "./useLoginWindow";
@@ -99,17 +105,72 @@ export function ConnectedWidget({
     setLast(null);
     setDenial(null);
   }, [connection]);
+  // 고지 확인 덮개는 지난 답이 `notice-required` 인 동안 서고, 토큰이나 다른 답이 오면 걷힌다. 보관소(lib/keeper)가 누가
+  // 물었든 답마다 알려, 요청이 함께 쓴 답도 놓치지 않는다.
+  const noticeRequired = last !== null && last.kind === "notice-required";
+  const [acknowledging, setAcknowledging] = useState(false);
+  // 고지 확인을 요구받았는데 보일 전문이 없거나 위젯 설정을 받을 `site` 가 없으면 덮개를 세울 수 없다. 설정이 잘못된
+  // 것이라 위험 알림을 보이고 입력을 막는다.
+  const gateProblem = noticeRequired ? noticeGateProblem(embed.site, resolved.noticeFull) : null;
   // 되돌아온 요청(422, 429)은 입력창에 넣는다.
-  const { conversation, send, reset, decide, wait, invalid, restore, reconnect, receive, check } =
-    useConversation(
-      resolved.agent,
-      connection,
-      setDraft,
-      // 돌아온 신호로 주체가 바뀌면 앞 사람이 적던 글도 지운다.
-      () => {
-        setDraft("");
-      },
-    );
+  const {
+    conversation,
+    send,
+    reset,
+    decide,
+    wait,
+    invalid,
+    restore,
+    reconnect,
+    receive,
+    check,
+    resumeRestore,
+  } = useConversation(
+    resolved.agent,
+    connection,
+    setDraft,
+    // 돌아온 신호로 주체가 바뀌면 앞 사람이 적던 글도 지운다.
+    () => {
+      setDraft("");
+    },
+  );
+  // 고지 확인 뒤의 답은 요청이 쓴 답이 아니라 대화가 스스로 받지 못한다. 로그인 단추 뒤의 물음처럼 `receive` 로 알려, 확인 사이에
+  // 주체가 바뀌었으면 대화와 입력창을 비운다. 토큰을 받았으면 토큰이 없어 멈췄던 저장의 되돌리기를 다시 연다. 렌더마다 바뀌는
+  // 처리기는 ref 로 든다.
+  const afterAcknowledge = useRef<(answer: TokenAnswer) => void>(() => undefined);
+  useEffect(() => {
+    afterAcknowledge.current = (answer) => {
+      receive(answer);
+      if (answer.kind === "token") {
+        resumeRestore();
+      }
+    };
+  });
+  const gate =
+    noticeRequired && gateProblem === null && connection !== null
+      ? {
+          acknowledging,
+          onAcknowledge: () => {
+            setAcknowledging(true);
+            void connection
+              .ask("notice-acknowledged")
+              .then((answer) => {
+                afterAcknowledge.current(answer);
+              })
+              .finally(() => {
+                setAcknowledging(false);
+              });
+          },
+        }
+      : null;
+  // 고지 전문을 보이는 중. 고지 확인 덮개가 서면 접어, 확인이 끝난 뒤에 전문이 다시 서지 않게 한다.
+  const [noticeOpen, setNoticeOpen] = useState(false);
+  const gating = gate !== null;
+  useEffect(() => {
+    if (gating) {
+      setNoticeOpen(false);
+    }
+  }, [gating]);
   const screen = screenOf(last);
   const loginWindow = useLoginWindow(resolved.loginUrl, connection, last, receive, check, () => {
     setDenial(null);
@@ -117,7 +178,8 @@ export function ConnectedWidget({
   const misconfigured =
     embedded === null ||
     receiving.status === "invalid" ||
-    (resolved.agentDecided && resolved.agent === null);
+    (resolved.agentDecided && resolved.agent === null) ||
+    gateProblem !== null;
   const ready = receiving.status === "ready" && !misconfigured;
   const locked = ready && screen.kind === "locked";
   // 로그인 주소 없이 로그인해야 하는 화면은 사람이 할 수 있는 일이 없다. 사이트 관리자가 고칠 일이라 console 에 남긴다.
@@ -173,7 +235,7 @@ export function ConnectedWidget({
   const logged = useRef<string | null>(null);
   const resolvedProblems = resolved.problems;
   useEffect(() => {
-    const all = [...problems, ...resolvedProblems];
+    const all = [...problems, ...resolvedProblems, ...(gateProblem === null ? [] : [gateProblem])];
     const key = JSON.stringify(all);
     if (key === logged.current) {
       return;
@@ -182,7 +244,7 @@ export function ConnectedWidget({
     for (const problem of all) {
       console.error(problem);
     }
-  }, [problems, resolvedProblems]);
+  }, [problems, resolvedProblems, gateProblem]);
 
   const received = receivedOf(receiving.status);
   const phase = phaseOf(conversation);
@@ -201,6 +263,14 @@ export function ConnectedWidget({
           : null
       }
       overlay={null}
+      notice={{
+        summary: resolved.noticeSummary,
+        full: resolved.noticeFull,
+        style: resolved.noticeFullStyle,
+        open: noticeOpen,
+        onOpenChange: setNoticeOpen,
+        gate,
+      }}
       intro={resolved.intro}
       placeholder={resolved.placeholder}
       misconfigured={misconfigured}

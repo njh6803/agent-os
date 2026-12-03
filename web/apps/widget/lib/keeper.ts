@@ -11,6 +11,10 @@
 // 물음은 한 줄로 선다. 앞선 물음이 끝나야 다음 물음을 통로에 부르므로 늦게 온 앞선 답이 뒤 답을 덮을 수 없다. `renew` 로
 // 든 토큰을 버린 뒤에는 그 전에 시작한 물음의 답을 들지 않는다(그 답은 부른 쪽에 가지만 보관소는 들지 않는다).
 //
+// 관찰자(`Observer`)는 통로가 답할 때마다 그 답을 물은 차례대로 받는다. 요청이 쓴 물음의 답도 받는다. 뜰 때의 물음을 요청이
+// 함께 쓰면 `check` 의 답이 `claimed` 로 표시되어 화면이 그 답을 따로 다루지 않으므로, 요청이 사이트에게서 받은 상태
+// 답(`notice-required` 등)을 화면이 알아채는 길은 관찰자뿐이다.
+//
 // 주체(`iss`, `sub`)나 끝(`iat`, `exp`)을 읽지 못하는 토큰은 들지 않는다. 앞의 것은 받지 못한 토큰과 같게 다뤄지고(drivers 의
 // `authorize`), 뒤의 것은 그 물음의 요청 한 번에만 쓰인다.
 
@@ -67,10 +71,14 @@ class Pending {
 }
 
 /**
- * `observe` 는 통로가 돌려준 답을 물은 차례대로 받는다(든 토큰을 다시 쓴 요청은 통로를 부르지 않으므로 오지 않는다). 지난
- * 토큰 답으로 화면을 고르는 쪽이 쓴다(lib/login.ts). `renew` 로 버린 뒤 늦게 온 답도 알린다. 그 답도 사이트가 실제로 한 답이다.
+ * 통로가 답할 때마다 부른다. 누가 물었든(요청, 뜰 때와 돌아온 신호, 단추 뒤의 물음) 사이트의 답을 물은 차례대로 본다(든
+ * 토큰을 다시 쓴 요청은 통로를 부르지 않으므로 오지 않는다). 지난 토큰 답으로 화면을 고르는 쪽(lib/login.ts)과 고지 확인
+ * 덮개가 `notice-required` 를 알아채는 쪽이 쓴다. 요청이 함께 쓴 답은 뜰 때의 물음이 넘기지 않아(`claimed`) 그 길로는
+ * 놓치기 때문이다. `renew` 로 버린 뒤 늦게 온 답도 알린다. 그 답도 사이트가 실제로 한 답이다.
  */
-export function createKeeper(channel: Channel, observe?: (answer: TokenAnswer) => void): Keeper {
+export type Observer = (answer: TokenAnswer) => void;
+
+export function createKeeper(channel: Channel, observe?: Observer): Keeper {
   let held: { readonly answer: Held; readonly until: number } | null = null;
   // 마지막으로 만든, 아직 답이 없는 물음. 새 요청은 이것에 함께 선다.
   let latest: Pending | null = null;

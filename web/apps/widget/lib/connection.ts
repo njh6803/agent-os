@@ -13,7 +13,7 @@
 // 다시 받아 길을 새로 지으면 든 토큰도 버려진다.
 
 import type { TokenAnswer, TokenReason } from "./answer";
-import { createKeeper, type Checked, type Used } from "./keeper";
+import { createKeeper, type Checked, type Observer, type Used } from "./keeper";
 
 /** 임베드가 짓는 길. 값 파일을 받기 전의 길이다. 기준 주소는 값 파일을 받는 주소이기도 하다. */
 export interface EmbedConnection {
@@ -43,7 +43,7 @@ export interface Connection {
 export function connect(
   embedded: EmbedConnection,
   allowedOrigins: readonly string[],
-  observe?: (answer: TokenAnswer) => void,
+  observe?: Observer,
 ): Connection {
   const keeper = createKeeper((reason) => embedded.token(allowedOrigins, reason), observe);
   return {

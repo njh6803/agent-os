@@ -301,6 +301,66 @@ describe("물음이 겹칠 때", () => {
   });
 });
 
+describe("관찰자는 사이트의 답을 물은 차례대로 본다", () => {
+  const NOTICE: TokenAnswer = { kind: "notice-required", signedIn: false, name: null };
+
+  test("요청이 쓴 물음의 답도, 뜰 때의 물음의 답도, 까닭을 실은 물음의 답도 본다", async () => {
+    const { asked, channel } = site();
+    const seen: TokenAnswer[] = [];
+    const keeper = createKeeper(channel, (answer) => {
+      seen.push(answer);
+    });
+
+    const used = keeper.use();
+    await settle();
+    asked[0]?.answer(NOTICE);
+    await used;
+    const checked = keeper.check();
+    await settle();
+    asked[1]?.answer(NOTICE);
+    await checked;
+    const acknowledged = keeper.ask("notice-acknowledged");
+    await settle();
+    const token = tokenAnswer("one");
+    asked[2]?.answer(token);
+    await acknowledged;
+
+    expect(seen).toEqual([NOTICE, NOTICE, token]);
+    expect(asked.map((one) => one.reason)).toEqual([undefined, undefined, "notice-acknowledged"]);
+  });
+
+  test("함께 쓴 물음의 답은 한 번만 본다", async () => {
+    const { asked, channel } = site();
+    const seen: TokenAnswer[] = [];
+    const keeper = createKeeper(channel, (answer) => {
+      seen.push(answer);
+    });
+
+    const used = keeper.use();
+    const checked = keeper.check();
+    await settle();
+    asked[0]?.answer(NOTICE);
+    await Promise.all([used, checked]);
+
+    expect(asked).toHaveLength(1);
+    expect(seen).toEqual([NOTICE]);
+  });
+
+  test("통로가 던져도 받지 못한 답으로 본다", async () => {
+    const seen: TokenAnswer[] = [];
+    const keeper = createKeeper(
+      () => Promise.reject(new Error("사이트의 오류")),
+      (answer) => {
+        seen.push(answer);
+      },
+    );
+
+    await keeper.check();
+
+    expect(seen).toEqual([{ kind: "none" }]);
+  });
+});
+
 describe("물은 답마다 알린다", () => {
   test("통로를 부른 물음의 답을 물은 차례대로 알리고 든 토큰을 다시 쓴 요청은 알리지 않는다", async () => {
     const { asked, channel } = site();

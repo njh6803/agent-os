@@ -97,6 +97,7 @@ function settle(session: Session, used: Used): Authorized {
   const { answer } = used;
   // 토큰이 아닌 답은 받지 못한 토큰과 같게 다룬다(상태 답의 화면은 로그인 상태 화면이 그리고, 읽지 못한 답의 기록은 답을
   // 읽는 자리가 남겼다). `signed-out` 과 `denied` 는 `because` 로 가려, 부르는 길이 알림 대신 로그인 화면으로 이어 가게 한다.
+  // `notice-required` 의 덮개는 keeper 의 관찰자가 세우고, 이 길은 그 답도 같은 받지 못한 토큰으로 돌려준다.
   const bundle = answer.kind === "token" ? bundleOf(answer.token) : null;
   if (answer.kind !== "token" || bundle === null) {
     const because =

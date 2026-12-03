@@ -16,10 +16,13 @@
 import { DEFAULT_THEME, type Mode, type ThemeKey } from "@agent-os/ui";
 import { AGENT_PATTERN, type Embed } from "./embed";
 import { DEFAULT_LOGIN_LABEL } from "./login";
-import type { LoginPromptStyle, WidgetSettings } from "./widgetSettings";
+import type { LoginPromptStyle, NoticeFullStyle, WidgetSettings } from "./widgetSettings";
 
 /** 입력창 안내 문구의 기본값. 임베드 속성도 위젯 설정도 주지 않았을 때다. */
 export const DEFAULT_PLACEHOLDER = "무엇을 도와드릴까요?";
+
+/** 고지 전문을 보이는 법의 기본값. 위젯 설정이 없을 때다. 위젯 설정의 기본(lib/widgetSettings.ts)과 같다. */
+const DEFAULT_NOTICE_FULL_STYLE: NoticeFullStyle = "inline";
 
 export type ModeSwitchState = "shown" | "hidden" | "pending";
 
@@ -49,6 +52,12 @@ export interface Resolved {
    */
   readonly modeSwitch: ModeSwitchState;
   readonly placeholder: string;
+  /** 입력창 아래 고지 줄의 짧은 글. null 이면 그 글을 그리지 않는다. 위젯 설정만 준다(임베드 속성이 없다). */
+  readonly noticeSummary: string | null;
+  /** 고지 전문. null 이면 고지 줄의 "고지 전문" 단추도, 고지 확인 덮개의 글도 없다. */
+  readonly noticeFull: string | null;
+  /** 고지 전문을 보이는 법. */
+  readonly noticeFullStyle: NoticeFullStyle;
   /** 로그인 주소. 주소의 검사를 지난 값만 든다(lib/widgetSettings.ts). 없으면 로그인 단추를 그리지 않는다. */
   readonly loginUrl: string | null;
   /** 로그인 단추의 글. */
@@ -95,6 +104,9 @@ export function resolveWidget(
     mode: (modeSwitch === "hidden" ? null : chosen) ?? embed.mode ?? settings?.mode ?? null,
     modeSwitch,
     placeholder: settings?.placeholder ?? DEFAULT_PLACEHOLDER,
+    noticeSummary: settings?.noticeSummary ?? null,
+    noticeFull: settings?.noticeFull ?? null,
+    noticeFullStyle: settings?.noticeFullStyle ?? DEFAULT_NOTICE_FULL_STYLE,
     loginUrl: settings?.loginUrl ?? null,
     loginLabel: settings?.loginLabel ?? DEFAULT_LOGIN_LABEL,
     loginPromptStyle: settings?.loginPromptStyle ?? "card",
