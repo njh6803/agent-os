@@ -269,3 +269,45 @@ PR 직전 리뷰에 밀 주장(반영으로 새로 쓴 사실 문장): 위 "고�
   - 기능 계획 14행의 "ADR 0068 결정 "백업 예약"에 없거나 그와 다른 것": ADR 0068 44행의 예약 속성은 때, 시간대 이름, 남길 개수 셋이고 켜고 끄기가 없다. cron 칸은 "직접 적기"로 바꿀 때만 적게 해 늘 보이는 칸과 다르다.
   - 시작 프롬프트의 "데스크톱에서 8개, 375에서 6개": `Main.dc.html`의 기본 상태(`failed`)가 `ui-backups.dc.html`의 `default` 집합 8행을 부르고, `bk-mobile.dc.html`의 행이 6개다. 서브에이전트는 `missed` 상태의 행 수를 끝까지 보지 않았고, 문장이 기본 상태를 가리키는 것으로 읽으면 맞다고 적었다.
 - 고친 것도 남긴 것도 없다.
+
+### 커밋과 PR
+
+- 위 두 절을 실은 커밋 `cc8bd9aee`의 pre-commit은 종료 코드 0이었다(출력을 읽었다). ruff 둘과 카나리아 명세, 헌법 판 검사는 해당 파일이 없어 Skipped였고 ruff 둘은 위에서 손으로 쳤다.
+- 그 커밋 직후 인계 계기가 `커밋 뒤` 경계(세션 컨텍스트 262,121 토큰)로 왔다. 이 세션의 지시문의 "이어받을 상태"가 `인계: 커밋 뒤`로 시작해 `handoff.md` 1의 셋째(같은 경계)에 들어 넘기지 않고 이었다.
+- 푸시하고 PR을 열었다: https://github.com/njh6803/agent-os/pull/682 (base `dev`, 제목 `docs: 백업 화면을 명세 전에 그린다 (ops-backup-upgrade)`). 앱의 `get_status`가 이 세션에 묶인 PR로 보였다(`bound: true`).
+
+## 인계: PR 연 뒤
+
+PR을 연 직후 인계 계기가 왔다. 세션 컨텍스트가 267,290 토큰으로 문턱 200,000을 넘은 채 `PR 연 뒤` 경계에 닿았다. 컨텍스트를 키운 것은 아티팩트 파일 목록(462개)이다. `next-session` `handoff.md`대로 넘긴다.
+
+- 인계하지 않는 때(1)에 들지 않는다. PR이 열렸다. 요청 범위는 PR과 병합까지라 이 경계에서 끝나지 않는다. 이 세션의 지시문의 "이어받을 상태"는 `인계: 커밋 뒤`라 경계가 다르다. 일지에 이 세션이 쓴 `인계 못함` 줄이 없다. `get_session`의 `self`에 `parentSessionId`가 없다.
+- 이 세션의 지금 제목은 `docs/ops-backup-upgrade-screens`다.
+- 커밋하지 않은 것: 이 일지의 "커밋과 PR" 절과 이 절. `@coderabbitai review` 코멘트는 남기지 않았다.
+- 낸 지시문:
+
+```
+다음 작업: 기능 ops-backup-upgrade. 백업 화면 다섯(백업 예약, 백업 목록, '지금 백업', 메뉴 옆의 경고 표시, 예약이 없을 때의 빈 화면)을 목업으로 그린다
+다음 단계: PR 반영·병합
+어디서: 새 세션. git worktree list에서 그 브랜치가 체크아웃된 자리를 찾아 워크트리면 EnterWorktree(path)로 들어가고 주 체크아웃이면 거기서 잇는다
+시작 프롬프트: /ui-design ops-backup-upgrade
+브랜치: docs/ops-backup-upgrade-screens
+모델: Sonnet 5.5 / high. 2의 잇는 지시문
+읽을 것: 이 일지의 "이어받은 세션 2"(그 아래 "PR 직전 리뷰", "커밋과 PR")와 "인계: PR 연 뒤" 절
+이어받을 상태: 인계: PR 연 뒤. PR 682(base dev)를 열었고 next-session merge.md 2(봇 회차)부터 한다. 첫 @coderabbitai review 코멘트도 새 세션이 남긴다. PR 직전 리뷰(coderabbit-review)는 findings 0으로 마쳤다. 커밋하지 않은 일지 변경("커밋과 PR" 절과 "인계: PR 연 뒤" 절)이 워크트리에 있고, 봇 회차의 반영 커밋에 함께 싣거나 일지만 실은 커밋으로 병합 전에 푸시한다(merge.md 4). 병합 뒤 낼 지시문의 다음 단계는 명세다(기능 계획 .scratch/ops-backup-upgrade/plan.md 14행). 일지 docs/journal/2026-12-01-2031-ops-backup-upgrade-screens.md
+확인할 선행 조건: 없음
+이번 요청 범위: PR과 병합까지
+```
+
+- 제목을 `docs/ops-backup-upgrade-screens (인계함)`으로 바꿨다. 워크트리 잠금은 이미 풀려 있었다(`git worktree unlock`이 `is not locked`). 백그라운드 작업은 없었다(PR 직전 리뷰의 서브에이전트는 끝났다).
+- open-session을 부른다 2026-12-03T14:36:50Z
+
+## 이어받은 세션 3 (2026-12-03 23:20)
+
+위 "인계: PR 연 뒤" 지시문으로 연 새 세션이다. 모델 Sonnet 5.5.
+
+> 사용자(붙여 넣은 지시문): ".claude/skills/ui-design/SKILL.md 를 읽어 그대로 따른다. (…) 인자: ops-backup-upgrade" 뒤에 위 "인계: PR 연 뒤"의 "낸 지시문" 블록과 같은 아홉 줄.
+
+- 제목을 `docs/ops-backup-upgrade-screens`로 바꿨고, `git worktree list`에서 이 브랜치의 자리를 찾아 `EnterWorktree(path)`로 들어왔다.
+- ui-design 스킬은 읽었다. 이 지시문의 다음 단계가 PR 반영·병합이고 더 그릴 화면이 없어 1~7은 다시 돌지 않았다(웹 편집 확인은 이어받은 세션 2가 마쳤다).
+- 들어오자마자 `gh pr view 682`의 `headRefOid`가 로컬 HEAD(`cc8bd9aee`)와 같았다. 검사는 `python`, `web`, `visual`이 진행 중이었고 CodeRabbit은 `skipping`(요청 전)이었다.
+- 앞 세션이 남긴 일지 변경(위 "커밋과 PR" 절과 "인계: PR 연 뒤" 절)을 이 절과 함께 커밋해 푸시한 뒤 `@coderabbitai review`를 남긴다(merge.md 2, 4).
