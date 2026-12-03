@@ -11,7 +11,7 @@ import type { UserEvent } from "@testing-library/user-event";
 import { HttpResponse } from "msw";
 import { expect, test, vi } from "vitest";
 import { frame, gate, items, KEEPALIVE, limited, rejection, stream } from "../../testing/network";
-import { answerTokens, serveTokens, siteToken } from "../../testing/site";
+import { answerTokens, serveTimedTokens, serveTokens, siteToken } from "../../testing/site";
 import {
   advance,
   ask,
@@ -464,6 +464,38 @@ test("구독의 404 사이에 다른 거절이 끼면 뒤의 404 는 다시 첫 
   await findOutput("도착 예정입니다.");
   expect(screen.queryByText("이전 대화를 이어 갈 수 없어 새 대화로 시작합니다.")).toBeNull();
   expect(gaps(cutAt, subscribed)).toEqual([1, 1, 2, 1]);
+});
+
+test("구독의 404 뒤 다시 쓴 토큰이 401 을 받아 새 토큰으로 다시 보내도, 새 토큰의 404 는 첫 404 라 1초 뒤 한 번 더 보낸다", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  const site = serveTimedTokens();
+  onStart(CUT_AFTER_TOOL);
+  const subscribed = onSubscribe(
+    inTurn(
+      () => rejection(404),
+      () => rejection(401),
+      () => rejection(404),
+      finishedAt(2),
+    ),
+  );
+  const user = openWidget();
+  await ask(user, "주문 어디쯤?");
+  await screen.findByRole("progressbar", { name: CUT });
+
+  await advance(1_000);
+  await waitFor(() => {
+    expect(subscribed).toHaveLength(1);
+  });
+  // 1초 뒤 같은 토큰으로 보낸 둘째가 401 이면 곧바로 새 토큰으로 셋째를 보내고, 그것이 404 다.
+  await advance(1_000);
+  await waitFor(() => {
+    expect(subscribed).toHaveLength(3);
+  });
+  await advance(1_000);
+
+  await findOutput("도착 예정입니다.");
+  expect(screen.queryByText("이전 대화를 이어 갈 수 없어 새 대화로 시작합니다.")).toBeNull();
+  expect(site.ids).toHaveLength(2);
 });
 
 test("구독이 409 면 곧바로 Last-Event-ID 없이 처음부터 구독하고, 이미 받은 프레임은 건너뛴다", async () => {

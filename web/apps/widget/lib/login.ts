@@ -1,0 +1,64 @@
+// 지난 토큰 답으로 로그인 화면을 가르는 규칙(widget-login-state 명세 "로그인 상태의 화면"과 "새 창 로그인과 돌아온 신호").
+// 화면마다 따로 적지 않고 지난 토큰 답 하나로 가른다. 09 가 `expired` 를 더할 때 같은 규칙에 들게 하기 위해서다.
+//
+// - 로그인한 사람의 답은 `signedIn: true` 이거나 `name` 이 빈 글이 아닌 토큰(과 고지 확인 답)이다(lib/answer.ts 가 이미 읽었다).
+// - `signed-out` 은 로그인해야 질문할 수 있는 화면(잠긴 화면)이다. `denied` 는 `anonymous` 가 참이면 로그인하지 않은 토큰의
+//   화면과 같고 아니면 잠긴 화면과 같다.
+// - 토큰을 받지 못한 답(없음, 읽지 못함)과 아직 답이 없는 때는 지금 위젯의 동작 그대로 질문할 수 있다.
+
+import type { TokenAnswer } from "./answer";
+
+export type LoginScreen =
+  /** 질문할 수 있다. 로그인 주소가 있으면 줄에 "로그인하지 않음"과 로그인 단추가 선다. */
+  | { readonly kind: "open" }
+  /** 로그인한 사람이다. `name` 이 없으면 "로그인됨"을 보인다. */
+  | { readonly kind: "signed-in"; readonly name: string | null }
+  /** 로그인해야 질문할 수 있다. 입력창과 "새 대화"가 막힌다. */
+  | { readonly kind: "locked" };
+
+/** 지난 토큰 답이 가리키는 화면. 답이 아직 없으면 null 을 준다. */
+export function screenOf(answer: TokenAnswer | null): LoginScreen {
+  if (answer === null) {
+    return { kind: "open" };
+  }
+  switch (answer.kind) {
+    case "token":
+    case "notice-required":
+      return answer.signedIn ? { kind: "signed-in", name: answer.name } : { kind: "open" };
+    case "signed-out":
+      return { kind: "locked" };
+    case "denied":
+      return answer.anonymous ? { kind: "open" } : { kind: "locked" };
+    default:
+      return { kind: "open" };
+  }
+}
+
+/** 로그인한 사람의 답인가. 거절 알림은 이 답을 받아야 사라진다. */
+export function isSignedInAnswer(answer: TokenAnswer | null): boolean {
+  return screenOf(answer).kind === "signed-in";
+}
+
+/**
+ * 질문을 보낼 수 없는 화면인가. 이런 화면에는 다음 요청이 없어 돌아온 신호를 놓치면 로그인된 것이 위젯에 닿을 길이 없으므로,
+ * 사람이 위젯 안을 누를 때 토큰을 다시 묻는다. 거절(`denied`)은 사이트가 한 번만 답하므로 지난 답으로 치지 않는다. 화면이
+ * 아니라 지난 토큰 답 하나로 가른다.
+ */
+export function asksAgainOnTouch(answer: TokenAnswer | null): boolean {
+  return answer !== null && answer.kind === "signed-out";
+}
+
+/** 로그인 단추를 누른 뒤의 새 창의 자리. 열었다, 브라우저가 막았다. */
+export type LoginWindow = "idle" | "opened" | "blocked";
+
+/** 로그인 단추의 글. 위젯 설정이 주지 않으면 이것이다. */
+export const DEFAULT_LOGIN_LABEL = "로그인하고 질문하기";
+
+/** 로그인 주소가 없는데 `signed-out` 을 받았을 때의 알림. */
+export const SIGNED_OUT_WITHOUT_URL = "이 사이트에서 로그인한 뒤 이 창으로 돌아와 주세요.";
+
+/** 문장이 없는 거절의 제목. */
+export const DEFAULT_DENIAL = "로그인이 거절되었습니다.";
+
+/** 막힌 입력창의 안내 문구(입력창이 남는 두 모양과 로그인 주소가 없는 때). */
+export const LOCKED_PLACEHOLDER = "로그인한 뒤 질문할 수 있습니다";

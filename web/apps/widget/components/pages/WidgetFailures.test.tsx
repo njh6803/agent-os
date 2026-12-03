@@ -168,14 +168,15 @@ test("포커스 차례에 알림의 버튼이 대화 안의 버튼으로 든다"
   (document.activeElement instanceof HTMLElement ? document.activeElement : document.body).blur();
 
   const order: (Element | null)[] = [];
-  for (let step = 0; step < 6; step += 1) {
+  for (let step = 0; step < 7; step += 1) {
     await user.tab();
     order.push(document.activeElement);
   }
 
-  // 위쪽 띠의 "새 대화"가 문서의 처음이다.
+  // 위쪽 띠의 "설정"과 "새 대화"가 문서의 처음 둘이다.
   const [topBar] = screen.getAllByRole("button", { name: "새 대화" });
   expect(order).toEqual([
+    screen.getByRole("button", { name: "설정" }),
     topBar,
     screen.getByRole("region", { name: "대화" }),
     within(alert).getByRole("button", { name: "다시 보내기" }),

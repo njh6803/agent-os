@@ -11,7 +11,7 @@ import { join } from "node:path";
 import { HTML_OUTPUT, MARKDOWN_IMAGE_PATH, principalOf, startedRuns } from "@agent-os/e2e-stack";
 import { expect, type FrameLocator, type Page, type Request, test } from "@playwright/test";
 import { RESTART_REQUEST_CHARS, SITE_REQUEST_CHARS, stack, traces } from "./env";
-import { loopback, recordRequests, restartWidget, send } from "./helpers";
+import { loopback, recordRequests, registerSite, restartWidget, send } from "./helpers";
 
 // 준비가 사이트 파일에 적은 글자 수 상한(`e2e/env.ts`). 서버의 기본값(20,000)과 다르다.
 const REQUEST_CHARS = SITE_REQUEST_CHARS;
@@ -343,4 +343,169 @@ test("위젯을 다른 사이트 파일로 다시 띄우면 응답 머리와 값
     // 뒤의 사례가 준비가 처음 띄운 위젯을 만나도록 되돌린다.
     await restartWidget(page.request);
   }
+});
+
+test("site 만 준 iframe 위젯이 위젯 관리 서버의 위젯 설정으로 서고 그 에이전트로 요청 하나를 결말까지 보낸다", async ({
+  page,
+}) => {
+  const { siteOrigin, widgetOrigin } = stack();
+  const site = registerSite("e2e-iframe", {
+    agent: "echo",
+    heading: "주문 도우미(iframe)",
+    intro: "주문과 배송을 물어볼 수 있습니다.",
+    theme: "jacho",
+    mode: "dark",
+    placeholder: "주문번호를 적어 주세요",
+  });
+  const requests = recordRequests(page);
+  await page.goto(`${siteOrigin}/?site=${site}`);
+  const frame = widget(page);
+
+  await expect(frame.getByRole("heading", { name: "주문 도우미(iframe)" })).toBeVisible();
+  await expect(frame.getByText("주문과 배송을 물어볼 수 있습니다.")).toBeVisible();
+  const field = frame.getByRole("textbox", { name: "질문" });
+  await expect(field).toBeEnabled();
+  await expect(field).toHaveAttribute("placeholder", "주문번호를 적어 주세요");
+  await expect(frame.locator("html")).toHaveAttribute("data-theme", "jacho");
+  await expect(frame.locator("html")).toHaveAttribute("data-mode", "dark");
+
+  await send(frame, "iframe");
+
+  await expect(
+    frame.getByRole("region", { name: "대화" }).getByText("출력: chars:6", { exact: true }),
+  ).toBeVisible();
+  // 위젯 설정은 같은 출처의 중계를 지나 한 번 받았고, 토큰과 쿠키를 싣지 않았다.
+  const settings = requests.filter(
+    (request) => new URL(request.url()).pathname === `/widget-settings/${site}`,
+  );
+  expect(settings.map((request) => request.url())).toEqual([
+    `${widgetOrigin}/widget-settings/${site}`,
+  ]);
+  const headers = await settings[0]?.allHeaders();
+  expect(headers).toBeDefined();
+  expect(Object.keys(headers ?? {})).not.toContain("authorization");
+  expect(Object.keys(headers ?? {})).not.toContain("cookie");
+});
+
+test("iframe 위젯에서 설정 메뉴의 스위치로 고른 밝기가 새로 고친 뒤에도 남는다", async ({
+  page,
+}) => {
+  await page.goto(`${stack().siteOrigin}/?agent=tools`);
+  const frame = widget(page);
+  const root = frame.locator("html");
+  // 고른 적이 없고 모드를 주지 않았으므로 기기의 설정(브라우저 기본은 밝음)을 따라 속성이 없다.
+  await expect(frame.getByRole("heading", { name: "tools" })).toBeVisible();
+  await expect(root).not.toHaveAttribute("data-mode", /.*/u);
+
+  await frame.getByRole("button", { name: "설정" }).click();
+  await frame.getByRole("switch", { name: "다크 모드" }).click();
+  await expect(root).toHaveAttribute("data-mode", "dark");
+
+  await page.reload();
+
+  await expect(widget(page).locator("html")).toHaveAttribute("data-mode", "dark");
+  await widget(page).getByRole("button", { name: "설정" }).click();
+  await expect(widget(page).getByRole("switch", { name: "다크 모드" })).toBeChecked();
+});
+
+const NOTICE_SETTINGS = {
+  agent: "echo",
+  notice_summary: "상담 내용은 품질 개선에 쓰입니다.",
+  notice_full: "첫째 문단입니다.\n\n둘째 문단입니다.",
+};
+
+test("iframe 위젯이 고지 확인 덮개를 세우고, 확인하면 까닭을 실어 묻고 닫힌 뒤 질문이 결말까지 간다", async ({
+  page,
+}) => {
+  const { siteOrigin } = stack();
+  const site = registerSite("e2e-notice", NOTICE_SETTINGS);
+  await page.goto(`${siteOrigin}/?site=${site}&notice=1`);
+  const frame = widget(page);
+
+  const gate = frame.getByRole("dialog", { name: "질문하기 전에 읽어 주세요" });
+  await expect(gate).toBeVisible();
+  await expect(gate.getByText("첫째 문단입니다.")).toBeVisible();
+  await expect(gate.getByText("둘째 문단입니다.")).toBeVisible();
+  await expect(frame.getByRole("textbox", { name: "질문" })).toBeDisabled();
+  // 뜰 때의 물음에는 까닭이 없었고(물음의 수는 위젯의 내부 사정이라 세지 않는다), 사이트는 확인을 요구했다.
+  await expect(page.locator("body")).toHaveAttribute("data-reasons", /^-(,-)*$/u);
+
+  await gate.getByRole("button", { name: "확인하고 질문하기" }).click();
+
+  await expect(gate).toHaveCount(0);
+  await expect(page.locator("body")).toHaveAttribute(
+    "data-reasons",
+    /^-(,-)*,notice-acknowledged$/u,
+  );
+  const field = frame.getByRole("textbox", { name: "질문" });
+  await expect(field).toBeEnabled();
+  await expect(field).toBeFocused();
+
+  await send(frame, "고지");
+
+  await expect(
+    frame.getByRole("region", { name: "대화" }).getByText("출력: chars:2", { exact: true }),
+  ).toBeVisible();
+});
+
+test("iframe 위젯의 고지 줄은 짧은 줄과 고지 전문 단추로 서고, 단추로 펼치고 접힌다", async ({
+  page,
+}) => {
+  const { siteOrigin } = stack();
+  const site = registerSite("e2e-notice-line", NOTICE_SETTINGS);
+  await page.goto(`${siteOrigin}/?site=${site}`);
+  const frame = widget(page);
+
+  const line = frame.getByRole("group", { name: "고지" });
+  await expect(line.getByText("상담 내용은 품질 개선에 쓰입니다.")).toBeVisible();
+  const toggle = line.getByRole("button", { name: "고지 전문" });
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await expect(line.getByText("둘째 문단입니다.")).toHaveCount(0);
+
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  await expect(line.getByText("둘째 문단입니다.")).toBeVisible();
+
+  await toggle.click();
+  await expect(line.getByText("둘째 문단입니다.")).toHaveCount(0);
+});
+
+test("고지 전문을 덮개나 카드로 보이게 등록한 위젯은 단추를 누르면 그 모양으로 선다", async ({
+  page,
+}) => {
+  const { siteOrigin } = stack();
+  const overlaySite = registerSite("e2e-notice-overlay", {
+    ...NOTICE_SETTINGS,
+    notice_full_style: "overlay",
+  });
+  await page.goto(`${siteOrigin}/?site=${overlaySite}`);
+  let frame = widget(page);
+  await frame.getByRole("button", { name: "고지 전문" }).click();
+  const dialog = frame.getByRole("dialog", { name: "고지 전문" });
+  await expect(dialog.getByText("둘째 문단입니다.")).toBeVisible();
+  await dialog.getByRole("button", { name: "닫기" }).click();
+  await expect(dialog).toHaveCount(0);
+
+  const cardSite = registerSite("e2e-notice-card", {
+    ...NOTICE_SETTINGS,
+    notice_full_style: "card",
+  });
+  await page.goto(`${siteOrigin}/?site=${cardSite}`);
+  frame = widget(page);
+  await frame.getByRole("button", { name: "고지 전문" }).click();
+  const card = frame.getByRole("group", { name: "고지 전문" });
+  await expect(card.getByText("둘째 문단입니다.")).toBeVisible();
+  await expect(frame.getByRole("dialog")).toHaveCount(0);
+});
+
+test("등록되지 않은 사이트 이름을 준 iframe 위젯은 위험 알림을 보이고 입력을 막는다", async ({
+  page,
+}) => {
+  const { siteOrigin } = stack();
+  await page.goto(`${siteOrigin}/?site=e2e-nobody-registered`);
+  const frame = widget(page);
+
+  await expect(frame.getByText("위젯 설정이 올바르지 않습니다.")).toBeVisible();
+  await expect(frame.getByRole("button", { name: "다시 시도" })).toHaveCount(0);
+  await expect(frame.getByRole("textbox", { name: "질문" })).toBeDisabled();
 });

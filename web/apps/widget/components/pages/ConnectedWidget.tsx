@@ -1,24 +1,48 @@
 // 위젯 한 벌. 두 임베드가 읽은 설정과 길을 받아 대화를 돌리고 화면을 그린다. iframe 방식은 WidgetPage 가 질의를,
-// 페이지 안 방식은 element/ 의 커스텀 요소가 속성을 읽어 넘긴다. 테마·모드·밀도를 어디에 다는지도 임베드마다 다르다
-// (web-widget 명세 "임베드", "테마·모드·밀도·글꼴"). 대화는 useConversation 이 돌린다.
+// 페이지 안 방식은 element/ 의 커스텀 요소가 속성을 읽어 넘긴다. 테마·모드·밀도를 어디에 다는지는 임베드마다 다르다
+// (web-widget 명세 "임베드", "테마·모드·밀도·글꼴"). 그래서 어떤 테마와 모드로 그릴지는 이 위젯이 정해 `onAppearance` 로
+// 알리고, 임베드가 자기 자리에 단다. 대화는 useConversation 이 돌린다.
 //
+// - 열릴 때 값 파일(허용 출처와 요청 글자 수 상한, lib/runtime.ts)과, `site` 가 있으면 그 사이트의 위젯 설정(lib/widgetSettings.ts)을
+//   받는다. 두 받기는 하나의 받는 상태로 합쳐지고(hooks/queries/receiving) 화면은 받는 중, 다 받음, 받아 오지 못함, 올바르지
+//   않음 넷만 본다. 받는 동안은 틀만 그리고 입력을 막는다. 대화가 쓰는 길(`Connection`)은 둘 다 받은 뒤에 짓는다. 그래서
+//   받기 전에는 토큰을 묻지 않고 저장한 대화를 되돌리는 일도 시작하지 않는다. 다시 받으면 풀릴 수 있는 실패는 알림과
+//   "다시 시도"를 보이고 입력을 막는다.
+// - 값마다 임베드 속성, 위젯 설정, 기본값의 차례로 앞선다(lib/resolve.ts). 밝기만 맨 앞에 사람이 고른 값이 있다. 위쪽 띠의
+//   설정 메뉴의 다크 모드 스위치가 고른 값을 `localStorage` 에 남기고(lib/mode.ts), 위젯 설정이 스위치를 숨겼으면 설정
+//   단추도 그리지 않고 저장소도 읽지 않는다. 숨기는지는 위젯 설정을 받아야 알아서, 받기 전에는 설정 단추도 그리지 않는다.
 // - 설정이 잘못됐으면 대화 자리에 위험 알림을 보이고 입력 자리를 막는다. 에이전트가 없거나 패턴 밖인 때와, 길이 없는
-//   때(페이지 안 방식이 번들의 기준 주소를 읽지 못했다, element/base.ts), 값 파일이 없는 때(404)다. 길이 없으면 토큰도 묻지
-//   않는다.
-// - 열릴 때 값 파일(허용 출처와 요청 글자 수 상한, lib/runtime.ts)을 받는다. 받는 동안은 틀만 그리고 입력을 막는다. 대화가 쓰는
-//   길(`Connection`)은 값을 받은 뒤에 짓는다. 그래서 값을 받기 전에는 토큰을 묻지 않고 저장한 대화를 되돌리는 일도 시작하지
-//   않는다. 다시 받으면 풀릴 수 있는 실패는 알림과 "다시 시도"를 보이고 입력을 막는다.
+//   때(페이지 안 방식이 번들의 기준 주소를 읽지 못했다, element/base.ts), 값 파일이나 위젯 설정이 없는 때(404)다. 에이전트나
+//   길이 없으면 토큰도 묻지 않는다.
+// - 고지(widget-login-state 명세 "고지"). 사이트가 어느 물음에든 `notice-required` 로 답하면(요청, 뜰 때와 돌아온 신호,
+//   단추 뒤의 물음 모두 보관소가 답마다 알린다) 고지 확인 덮개가 서고 입력이 막힌다. "확인하고 질문하기"는 까닭
+//   `notice-acknowledged` 를 실어 토큰을 다시 묻고, 마지막 답이 `notice-required` 가 아니게 되면 덮개가 걷힌다. 위젯은 확인을
+//   어디에도 저장하지 않는다(기록하는 쪽은 사이트다). 보일 전문이 없거나 위젯 설정을 받을 `site` 가 없으면 덮개를 세울 수
+//   없어 설정이 잘못된 것으로 다룬다(lib/notice.ts).
 // - 넘겨받은 문제는 하나마다 console.error 로 남긴다. 임베드가 다시 그려도 글이 같으면 다시 남기지 않는다.
-import { useEffect, useMemo, useRef, useState } from "react";
+import type { Mode, ThemeKey } from "@agent-os/ui";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useReceiving } from "../../hooks/queries/receiving";
+import type { TokenAnswer } from "../../lib/answer";
 import { connect, type EmbedConnection } from "../../lib/connection";
 import { phaseOf, waitingApproval } from "../../lib/conversation";
 import type { Embed } from "../../lib/embed";
-import { useRuntimeValues } from "../../lib/runtime";
+import { asksAgainOnTouch, DEFAULT_DENIAL, isSignedInAnswer, screenOf } from "../../lib/login";
+import { noticeGateProblem } from "../../lib/notice";
+import { modeSwitchOf, resolveWidget } from "../../lib/resolve";
 import { useConversation } from "./useConversation";
-import { WidgetScreen, type Settings } from "./WidgetScreen";
+import { useLoginWindow } from "./useLoginWindow";
+import { useChosenMode, useSystemDark } from "./useMode";
+import { WidgetScreen, type LoginView, type Received } from "./WidgetScreen";
 
 /** 값을 받기 전에 입력창이 쓰는 글자 수 상한. 입력이 막혀 있어 화면에 드러나지 않는다. */
 const PENDING_REQUEST_CHARS = Number.MAX_SAFE_INTEGER;
+
+/** 위젯이 그릴 테마와 처음 밝기. `mode` 가 null 이면 기기의 설정을 따른다. */
+export interface Appearance {
+  readonly theme: ThemeKey;
+  readonly mode: Mode | null;
+}
 
 export interface ConnectedWidgetProps {
   readonly embed: Embed;
@@ -26,57 +50,239 @@ export interface ConnectedWidgetProps {
   readonly problems: readonly string[];
   /** 최종 사용자 경로에 닿는 길. null 이면 요청을 보낼 수 없는 설정이다. */
   readonly connection: EmbedConnection | null;
+  /** 그릴 테마와 처음 밝기가 정해지거나 바뀔 때, 그리기 전에 부른다. 임베드가 자기 자리의 속성에 단다. */
+  readonly onAppearance: (appearance: Appearance) => void;
 }
 
-export function ConnectedWidget({ embed, problems, connection: embedded }: ConnectedWidgetProps) {
+function receivedOf(status: "receiving" | "ready" | "failed" | "invalid"): Received {
+  return status === "ready" ? "ready" : status === "failed" ? "failed" : "receiving";
+}
+
+export function ConnectedWidget({
+  embed,
+  problems,
+  connection: embedded,
+  onAppearance,
+}: ConnectedWidgetProps) {
   const [draft, setDraft] = useState("");
-  const { state: runtime, retry } = useRuntimeValues(embedded?.baseUrl ?? null);
-  const values = runtime.status === "ready" ? runtime.values : null;
-  // 값을 받은 뒤에야 길이 선다. 그 전에는 null 이라 대화가 토큰을 묻지도 저장한 대화를 되돌리지도 않는다.
+  const { receiving, retry } = useReceiving(embedded?.baseUrl ?? null, embed.site);
+  const values = receiving.status === "ready" ? receiving.values : null;
+  const settings = receiving.status === "ready" ? receiving.settings : null;
+  // 사람이 고른 밝기는 스위치를 숨기지 않는다고 알았을 때만 읽는다. 숨기는지는 합친 값에서 보므로, 고른 값 없이 한 번
+  // 합쳐 알아낸 뒤 고른 값을 넣어 다시 합친다.
+  const { chosen, choose } = useChosenMode({
+    readable: modeSwitchOf(embed, settings) === "shown",
+  });
+  const resolved = useMemo(() => resolveWidget(embed, settings, chosen), [embed, settings, chosen]);
+  const systemDark = useSystemDark();
+  const showsSwitch = resolved.modeSwitch === "shown";
+  // 기기의 설정을 따르는 중이면 지금 보이는 밝기(기기의 설정)가 스위치의 처음 상태다.
+  const dark = resolved.mode === null ? systemDark : resolved.mode === "dark";
+  // 지난 토큰 답. 누가 물었든(요청, 돌아온 신호, 로그인 단추, 화면을 누름) 보관소가 받은 답마다 알려, 화면이 늘 마지막 답
+  // 하나로 정해진다. 거절 알림은 따로 든다. 거절 문장은 사이트가 낸 것이라 화면에만 보이고 console 에는 남기지 않는다.
+  const [last, setLast] = useState<TokenAnswer | null>(null);
+  const [denial, setDenial] = useState<string | null>(null);
+  const observe = useCallback((answer: TokenAnswer) => {
+    setLast(answer);
+    if (answer.kind === "denied") {
+      setDenial(answer.message ?? DEFAULT_DENIAL);
+    } else if (isSignedInAnswer(answer)) {
+      setDenial(null);
+    }
+  }, []);
+  // 둘 다 받은 뒤에야 길이 선다. 그 전에는 null 이라 대화가 토큰을 묻지도 저장한 대화를 되돌리지도 않는다. 에이전트가
+  // 없거나 잘못된 위젯(설정 오류)도 길을 세우지 않는다. 보낼 요청이 없는 위젯이 사이트에 토큰을 물으면 안 된다. 에이전트는
+  // 속성이나 위젯 설정이 준 것이라 합친 값을 본다.
   const connection = useMemo(
-    () => (embedded === null || values === null ? null : connect(embedded, values.allowedOrigins)),
-    [embedded, values],
+    () =>
+      embedded === null || values === null || resolved.agent === null
+        ? null
+        : connect(embedded, values.allowedOrigins, observe),
+    [embedded, values, resolved.agent, observe],
   );
+  // 길이 바뀌면 앞 길의 답과 알림은 이 길의 것이 아니다.
+  useEffect(() => {
+    setLast(null);
+    setDenial(null);
+  }, [connection]);
+  // 고지 확인 덮개는 지난 답이 `notice-required` 인 동안 서고, 토큰이나 다른 답이 오면 걷힌다. 보관소(lib/keeper)가 누가
+  // 물었든 답마다 알려, 요청이 함께 쓴 답도 놓치지 않는다.
+  const noticeRequired = last !== null && last.kind === "notice-required";
+  const [acknowledging, setAcknowledging] = useState(false);
+  // 고지 확인을 요구받았는데 보일 전문이 없거나 위젯 설정을 받을 `site` 가 없으면 덮개를 세울 수 없다. 설정이 잘못된
+  // 것이라 위험 알림을 보이고 입력을 막는다.
+  const gateProblem = noticeRequired ? noticeGateProblem(embed.site, resolved.noticeFull) : null;
   // 되돌아온 요청(422, 429)은 입력창에 넣는다.
-  const { conversation, send, reset, decide, wait, invalid, restore, reconnect } = useConversation(
-    embed.agent,
+  const {
+    conversation,
+    send,
+    reset,
+    decide,
+    wait,
+    invalid,
+    restore,
+    reconnect,
+    receive,
+    check,
+    resumeRestore,
+  } = useConversation(
+    resolved.agent,
     connection,
     setDraft,
+    // 돌아온 신호로 주체가 바뀌면 앞 사람이 적던 글도 지운다.
+    () => {
+      setDraft("");
+    },
   );
+  // 고지 확인 뒤의 답은 요청이 쓴 답이 아니라 대화가 스스로 받지 못한다. 로그인 단추 뒤의 물음처럼 `receive` 로 알려, 확인 사이에
+  // 주체가 바뀌었으면 대화와 입력창을 비운다. 토큰을 받았으면 토큰이 없어 멈췄던 저장의 되돌리기를 다시 연다. 렌더마다 바뀌는
+  // 처리기는 ref 로 든다.
+  const afterAcknowledge = useRef<(answer: TokenAnswer) => void>(() => undefined);
+  useEffect(() => {
+    afterAcknowledge.current = (answer) => {
+      receive(answer);
+      if (answer.kind === "token") {
+        resumeRestore();
+      }
+    };
+  });
+  const gate =
+    noticeRequired && gateProblem === null && connection !== null
+      ? {
+          acknowledging,
+          onAcknowledge: () => {
+            setAcknowledging(true);
+            void connection
+              .ask("notice-acknowledged")
+              .then((answer) => {
+                afterAcknowledge.current(answer);
+              })
+              .finally(() => {
+                setAcknowledging(false);
+              });
+          },
+        }
+      : null;
+  // 고지 전문을 보이는 중. 고지 확인 덮개가 서면 접어, 확인이 끝난 뒤에 전문이 다시 서지 않게 한다.
+  const [noticeOpen, setNoticeOpen] = useState(false);
+  const gating = gate !== null;
+  useEffect(() => {
+    if (gating) {
+      setNoticeOpen(false);
+    }
+  }, [gating]);
+  const screen = screenOf(last);
+  const loginWindow = useLoginWindow(resolved.loginUrl, connection, last, receive, check, () => {
+    setDenial(null);
+  });
+  const misconfigured =
+    embedded === null ||
+    receiving.status === "invalid" ||
+    (resolved.agentDecided && resolved.agent === null) ||
+    gateProblem !== null;
+  const ready = receiving.status === "ready" && !misconfigured;
+  const locked = ready && screen.kind === "locked";
+  // 로그인 주소 없이 로그인해야 하는 화면은 사람이 할 수 있는 일이 없다. 사이트 관리자가 고칠 일이라 console 에 남긴다.
+  const lockedWithoutUrl = locked && resolved.loginUrl === null;
+  useEffect(() => {
+    if (lockedWithoutUrl) {
+      console.error(
+        "사이트가 로그인하지 않았다고 답했지만 위젯 설정에 로그인 주소가 없어 로그인 단추를 그릴 수 없습니다. 위젯 설정의 로그인 주소를 채워 주세요.",
+      );
+    }
+  }, [lockedWithoutUrl]);
+
+  const loginButton =
+    resolved.loginUrl === null
+      ? null
+      : {
+          label: resolved.loginLabel,
+          url: resolved.loginUrl,
+          window: loginWindow.state,
+          onPress: loginWindow.open,
+        };
+  let line: LoginView["line"] = null;
+  // 첫 답이 오기 전에는 줄을 세우지 않는다. 로그인한 사람에게 "로그인하지 않음"이 잠깐 비치지 않게 하려는 것이다.
+  if (ready && last !== null) {
+    if (screen.kind === "signed-in") {
+      line = { kind: "signed-in", name: screen.name };
+    } else if (loginButton !== null) {
+      // 질문이 막힌 화면은 단추를 안내(카드 등) 쪽에 두므로 줄에는 글만 선다.
+      line = { kind: "logged-out", button: screen.kind === "locked" ? null : loginButton };
+    }
+  }
+  const login: LoginView = {
+    line,
+    gate: !locked
+      ? null
+      : loginButton === null
+        ? { kind: "no-url" }
+        : { kind: "button", style: resolved.loginPromptStyle, button: loginButton },
+    denial,
+    onTouch: () => {
+      if (asksAgainOnTouch(last)) {
+        check();
+      }
+    },
+  };
+
+  const { theme, mode } = resolved;
+  useLayoutEffect(() => {
+    onAppearance({ theme, mode });
+  }, [onAppearance, theme, mode]);
 
   // 배열은 그릴 때마다 새로 올 수 있어 앞서 남긴 글과 견준다.
   const logged = useRef<string | null>(null);
+  const resolvedProblems = resolved.problems;
   useEffect(() => {
-    const key = JSON.stringify(problems);
+    const all = [...problems, ...resolvedProblems, ...(gateProblem === null ? [] : [gateProblem])];
+    const key = JSON.stringify(all);
     if (key === logged.current) {
       return;
     }
     logged.current = key;
-    for (const problem of problems) {
+    for (const problem of all) {
       console.error(problem);
     }
-  }, [problems]);
+  }, [problems, resolvedProblems, gateProblem]);
 
-  const settings: Settings =
-    runtime.status === "ready"
-      ? "ready"
-      : runtime.status === "unavailable"
-        ? "failed"
-        : "receiving";
+  const received = receivedOf(receiving.status);
   const phase = phaseOf(conversation);
   return (
     <WidgetScreen
-      heading={embed.heading}
-      intro={embed.intro}
-      misconfigured={embed.agent === null || embedded === null || runtime.status === "missing"}
-      settings={settings}
-      onRetrySettings={retry}
+      login={login}
+      heading={resolved.heading}
+      modeSwitch={
+        showsSwitch
+          ? {
+              dark,
+              onChange: (on) => {
+                choose(on ? "dark" : "light");
+              },
+            }
+          : null
+      }
+      overlay={null}
+      notice={{
+        summary: resolved.noticeSummary,
+        full: resolved.noticeFull,
+        style: resolved.noticeFullStyle,
+        open: noticeOpen,
+        onOpenChange: setNoticeOpen,
+        gate,
+      }}
+      intro={resolved.intro}
+      placeholder={resolved.placeholder}
+      misconfigured={misconfigured}
+      received={received}
+      onRetryReceived={retry}
       exchanges={conversation.exchanges}
       restarted={conversation.restarted}
       announcements={conversation.announcements}
       sendBlocked={
-        settings !== "ready" ||
+        received !== "ready" ||
         restore !== "ready" ||
+        locked ||
         phase !== "idle" ||
         (wait !== null && wait.remaining > 0)
       }
@@ -87,7 +293,8 @@ export function ConnectedWidget({ embed, problems, connection: embedded }: Conne
       // 결정을 보내는 동안은 결정 응답이 결말 전이라 막는다. 결정을 기다리기만 할 때는 열려 있다. 끊겨 다시 잇는 동안도
       // 붙은 응답이 없어 열려 있다. 되돌리는 동안은 고를 대화가 아직 없어 막는다. 값을 받기 전에는 대화가 없다.
       newConversationDisabled={
-        settings !== "ready" ||
+        received !== "ready" ||
+        locked ||
         restore === "loading" ||
         (phase === "running" && reconnect === null) ||
         (waitingApproval(conversation)?.state.sending ?? null) !== null
@@ -96,12 +303,19 @@ export function ConnectedWidget({ embed, problems, connection: embedded }: Conne
       onDraftChange={setDraft}
       onSend={(request) => {
         setDraft("");
+        setDenial(null);
         send(request);
       }}
       // "다시 보내기"는 그 교환의 요청을 다시 보낼 뿐이라 입력창을 비우지 않는다. 그 요청이 422·429 로 돌아오면
       // 명세대로 입력창에 넣어, 쓰던 글을 덮는다(위 useConversation 의 onReturn).
-      onRetry={send}
-      onNewConversation={reset}
+      onRetry={(request) => {
+        setDenial(null);
+        send(request);
+      }}
+      onNewConversation={() => {
+        setDenial(null);
+        reset();
+      }}
       requestChars={values === null ? PENDING_REQUEST_CHARS : values.requestChars}
       restore={restore}
       reconnect={reconnect}

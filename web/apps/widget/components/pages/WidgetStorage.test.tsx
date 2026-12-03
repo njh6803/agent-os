@@ -121,12 +121,14 @@ test("실패와 끝내지 못함의 교환은 원인과 실행 식별자째 남�
 
 // --- 새 탭과 묶음 견주기 ---
 
-test("저장이 없으면(새 탭) 토큰을 묻지 않고 첫 화면을 그린다", async () => {
+test("저장이 없으면(새 탭) 첫 화면을 바로 그리고 토큰은 뜰 때의 물음 하나만 묻는다", async () => {
   const asked = serveTokens();
   openWidget();
 
   expect(await screen.findByText(WELCOME)).toBeTruthy();
-  expect(asked).toEqual([]);
+  await waitFor(() => {
+    expect(asked).toHaveLength(1);
+  });
 });
 
 test("저장한 것이 있으면 토큰을 받아 견주기 전에는 진행 표시만 보이고, 같은 발급자와 sub 의 토큰이 오면 그린다", async () => {
@@ -432,7 +434,7 @@ for (const [label, edit] of [
   ["도구 줄의 성패가 참거짓이 아닌", (value: string) => value.replace('"ok":true', '"ok":"yes"')],
   ["교환이 배열이 아닌", (value: string) => value.replace(/"exchanges":\[.*\]/, '"exchanges":{}')],
 ] as const) {
-  test(`${label} 저장은 토큰을 묻지 않고 지운 뒤 빈 화면으로 시작한다`, async () => {
+  test(`${label} 저장은 되돌리려 토큰을 묻지 않고(뜰 때의 물음만 간다) 지운 뒤 빈 화면으로 시작한다`, async () => {
     const asked = serveTokens();
     onStart(() =>
       items(
@@ -459,7 +461,10 @@ for (const [label, edit] of [
     expect(await screen.findByText(WELCOME)).toBeTruthy();
     expect(screen.queryByText("첫째")).toBeNull();
     expect(sessionStorage.getItem(STORAGE_KEY)).toBeNull();
-    expect(asked).toHaveLength(before);
+    // 되돌릴 저장이 없어 되돌리려는 물음은 없고, 뜰 때의 물음 하나만 늘어난다.
+    await waitFor(() => {
+      expect(asked).toHaveLength(before + 1);
+    });
   });
 }
 

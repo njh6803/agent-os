@@ -7,7 +7,7 @@
 import { expect, type FrameLocator, type Locator, type Page, test } from "@playwright/test";
 import { elementCsp, SIGNED_IN_NAME } from "./element-site";
 import { SITE_REQUEST_CHARS, stack } from "./env";
-import { loopback, recordRequests, send } from "./helpers";
+import { loopback, recordRequests, registerSite, send } from "./helpers";
 
 /** 그 페이지의 console.error 글을 모은다. */
 function consoleErrors(page: Page): string[] {
@@ -168,18 +168,18 @@ test("토큰 함수가 { token, signedIn, name } 으로 답해도 요청이 결�
   expect(errors.filter((error) => error.includes("위젯"))).toEqual([]);
 });
 
-test("토큰 함수가 상태 답으로 답하면 요청을 보내지 않고 알림을 보이며 받은 답의 꼴만 든 기록을 한 번 남긴다", async ({
+test("토큰 함수가 signed-out 으로 답하면 요청을 보내지 않고 입력창을 막으며 받은 답의 꼴만 든 기록을 남긴다", async ({
   page,
 }) => {
   const { siteOrigin, widgetOrigin } = stack();
   const requests = recordRequests(page);
   const errors = consoleErrors(page);
+  // 위젯 설정이 없어 로그인 주소도 없다. 로그인할 길이 없다고 알린다.
   await page.goto(`${siteOrigin}/element?agent=echo&answer=signed-out`);
-  await settled(page, "echo");
 
-  await send(page, "상태");
-
-  await expect(page.getByRole("alert")).toContainText("로그인 정보를 받지 못했습니다.");
+  await expect(page.getByText("이 사이트에서 로그인한 뒤 이 창으로 돌아와 주세요.")).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "질문" })).toBeDisabled();
+  // 뜰 때의 물음 하나다. 로그인 전 화면은 질문을 받지 않아 질문을 위한 물음이 없다.
   await expect(page.locator("body")).toHaveAttribute("data-token-arguments", "[{}]");
   expect(
     requests.filter((request) => request.url().startsWith(`${widgetOrigin}/end-user/`)),
@@ -446,4 +446,143 @@ test("CSP 가 style-src 'self' 인 사이트 페이지에서도 위젯이 디자
   await expect(output(page, "chars:3")).toBeVisible();
   expect(await loadedFamilies(page)).toContain("agent-os-widget-sans");
   expect(await page.locator("body").getAttribute("data-violations")).toBe("");
+});
+
+test("site 만 준 요소가 번들 출처의 위젯 설정으로 서고, 호스트에 위젯 설정의 테마와 모드가 달리며, 그 에이전트로 요청이 결말까지 간다", async ({
+  page,
+}) => {
+  const { siteOrigin, widgetOrigin } = stack();
+  const site = registerSite("e2e-element", {
+    agent: "echo",
+    heading: "주문 도우미(페이지 안)",
+    intro: "주문과 배송을 물어볼 수 있습니다.",
+    theme: "jacho",
+    mode: "dark",
+    placeholder: "주문번호를 적어 주세요",
+  });
+  const requests = recordRequests(page);
+  const errors = consoleErrors(page);
+  await page.goto(`${siteOrigin}/element?site=${site}`);
+
+  await expect(page.getByRole("heading", { name: "주문 도우미(페이지 안)" })).toBeVisible();
+  await expect(page.getByText("주문과 배송을 물어볼 수 있습니다.")).toBeVisible();
+  const field = page.getByRole("textbox", { name: "질문" });
+  await expect(field).toBeEnabled();
+  await expect(field).toHaveAttribute("placeholder", "주문번호를 적어 주세요");
+  const host = page.locator("agent-os-widget");
+  await expect(host).toHaveAttribute("data-theme", "jacho");
+  await expect(host).toHaveAttribute("data-mode", "dark");
+
+  await send(page, "element");
+
+  await expect(output(page, "chars:7")).toBeVisible();
+  const settings = requests.filter(
+    (request) => new URL(request.url()).pathname === `/widget-settings/${site}`,
+  );
+  expect(settings.map((request) => request.url())).toEqual([
+    `${widgetOrigin}/widget-settings/${site}`,
+  ]);
+  const headers = await settings[0]?.allHeaders();
+  expect(Object.keys(headers ?? {})).not.toContain("authorization");
+  expect(Object.keys(headers ?? {})).not.toContain("cookie");
+  expect(errors.filter((error) => error.includes("위젯"))).toEqual([]);
+});
+
+test("페이지 안 방식 위젯에서 설정 메뉴의 스위치로 고른 밝기가 새로 고친 뒤에도 남는다", async ({
+  page,
+}) => {
+  await page.goto(`${stack().siteOrigin}/element?agent=echo`);
+  await settled(page, "echo");
+  const host = page.locator("agent-os-widget");
+  // 고른 적이 없고 모드를 주지 않았으므로 기기의 설정을 따라 속성이 없다.
+  await expect(host).not.toHaveAttribute("data-mode", /.*/u);
+
+  await host.getByRole("button", { name: "설정" }).click();
+  await host.getByRole("switch", { name: "다크 모드" }).click();
+  await expect(host).toHaveAttribute("data-mode", "dark");
+
+  await page.reload();
+  await settled(page, "echo");
+
+  await expect(page.locator("agent-os-widget")).toHaveAttribute("data-mode", "dark");
+});
+
+test("페이지 안 위젯이 고지 확인 덮개를 세우고, 확인하면 토큰 함수가 까닭을 받아 닫힌 뒤 질문이 결말까지 간다", async ({
+  page,
+}) => {
+  const { siteOrigin } = stack();
+  const site = registerSite("e2e-element-notice", {
+    agent: "echo",
+    notice_full: "첫째 문단입니다.\n\n둘째 문단입니다.",
+  });
+  const errors = consoleErrors(page);
+  await page.goto(`${siteOrigin}/element?site=${site}&answer=notice`);
+
+  const gate = page.getByRole("dialog", { name: "질문하기 전에 읽어 주세요" });
+  await expect(gate).toBeVisible();
+  await expect(gate.getByText("둘째 문단입니다.")).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "질문" })).toBeDisabled();
+
+  await gate.getByRole("button", { name: "확인하고 질문하기" }).click();
+
+  await expect(gate).toHaveCount(0);
+  await expect(page.getByRole("textbox", { name: "질문" })).toBeEnabled();
+  // 뜰 때의 물음은 인자가 빈 객체이고, 확인한 뒤의 물음이 까닭을 싣는다.
+  await expect(page.locator("body")).toHaveAttribute(
+    "data-token-arguments",
+    JSON.stringify([{}, { reason: "notice-acknowledged" }]),
+  );
+
+  await send(page, "고지");
+
+  await expect(output(page, "chars:2")).toBeVisible();
+  expect(errors.filter((error) => error.includes("위젯"))).toEqual([]);
+});
+
+test("CSP 가 connect-src 에 위젯 출처만 연 사이트 페이지에서도 site 를 적은 위젯이 위젯 설정을 받아 와 선다", async ({
+  page,
+}) => {
+  const { siteOrigin, widgetOrigin } = stack();
+  const site = registerSite("e2e-csp", { agent: "echo", heading: "주문 도우미(CSP)" });
+  const answered = page.waitForResponse((response) =>
+    response.url().startsWith(`${siteOrigin}/element?`),
+  );
+  await page.goto(`${siteOrigin}/element?site=${site}&csp=1`);
+  expect((await answered).headers()["content-security-policy"]).toBe(elementCsp(widgetOrigin));
+
+  await expect(page.getByRole("heading", { name: "주문 도우미(CSP)" })).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "질문" })).toBeEnabled();
+  expect(await page.locator("body").getAttribute("data-violations")).toBe("");
+});
+
+test("허용 밖 출처의 페이지에서도 위젯 설정의 답이 읽혀 위젯의 이름이 서고, 응답 머리가 모든 출처를 허용한다", async ({
+  page,
+}) => {
+  const { otherOrigin, widgetOrigin } = stack();
+  const site = registerSite("e2e-other", { agent: "echo", heading: "주문 도우미(다른 출처)" });
+  const settings = page.waitForResponse(
+    (response) => response.url() === `${widgetOrigin}/widget-settings/${site}`,
+  );
+  await page.goto(`${otherOrigin}/element?site=${site}`);
+
+  expect((await settings).headers()["access-control-allow-origin"]).toBe("*");
+  await expect(page.getByRole("heading", { name: "주문 도우미(다른 출처)" })).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "질문" })).toBeEnabled();
+});
+
+test("등록되지 않은 사이트 이름을 준 요소는 위험 알림을 보이고 입력을 막으며 site 이름을 든 기록을 한 번 남긴다", async ({
+  page,
+}) => {
+  const { siteOrigin } = stack();
+  const errors = consoleErrors(page);
+  await page.goto(`${siteOrigin}/element?site=e2e-nobody-registered`);
+
+  await expect(page.getByText("위젯 설정이 올바르지 않습니다.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "다시 시도" })).toHaveCount(0);
+  await expect(page.getByRole("textbox", { name: "질문" })).toBeDisabled();
+  await expect
+    .poll(
+      () => errors.filter((error) => error.startsWith('위젯 site: "e2e-nobody-registered"')).length,
+    )
+    .toBe(1);
 });

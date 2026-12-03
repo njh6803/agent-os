@@ -1,6 +1,6 @@
 # review-bot-bang-grep-two-lines: 리뷰 봇 프롬프트(`.github/workflows/claude-code-review.yml` 67행)는 "느낌표의 기준"을 Grep으로 찾으면 줄 하나가 걸리고 그 줄은 길어 내용이 생략된다고 적었지만, 실제로는 `docs/constitution/operations.md`의 두 줄이 걸리고 이 PC의 Grep 도구는 그 문단의 줄을 내용까지 보였다
 
-**상태:** 열림
+**상태:** 만료 2026-12-03 (ADR 0036)
 **어디로:** `.github/workflows/claude-code-review.yml` 67행의 Grep 안내. 찾는 글자를 그 문단의 굵은 머리(`**느낌표의 기준.**`)로 좁히거나, 걸린 줄 가운데 그 문단을 고르라고 고쳐 쓴다. 이 파일은 다른 파일과 함께 싣지 않으므로(`docs/constitution/operations.md` 48행), 같은 67행의 "판을 올릴 때"를 바꾸는 판 계열 PR(대기열 `glossary-plain-names-left`)과 한 PR로 묶는다. 고쳐 쓴 안내는 그 PR이 병합된 뒤의 다음 PR에서 리뷰 봇이 그 문단을 읽고 "느낌표:" 줄을 내는지로 본다
 **승인:** 자체 승인 2026-11-18, 1회차, 일지 2026-11-18-2145-rename-review-bot-note-section.md. ADR 불필요
 

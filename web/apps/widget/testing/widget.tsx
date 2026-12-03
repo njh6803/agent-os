@@ -6,7 +6,9 @@ import userEvent, { type UserEvent } from "@testing-library/user-event";
 import { http } from "msw";
 import { vi } from "vitest";
 import { WidgetPage } from "../components/pages/WidgetPage";
+import { ReceiveStoresContext } from "../lib/received";
 import { api, items, network } from "./network";
+import { currentStores } from "./runtime";
 
 export const QUERY = new URLSearchParams({
   agent: "order-helper",
@@ -16,7 +18,11 @@ export const QUERY = new URLSearchParams({
 export function openWidget(query = QUERY): UserEvent {
   window.history.replaceState(null, "", `/widget?${query}`);
   const user = userEvent.setup();
-  render(<WidgetPage />);
+  render(
+    <ReceiveStoresContext.Provider value={currentStores()}>
+      <WidgetPage />
+    </ReceiveStoresContext.Provider>,
+  );
   return user;
 }
 
@@ -149,6 +155,21 @@ export function inTurn(...responses: readonly (() => Response)[]): () => Respons
       throw new Error("준비한 응답보다 요청이 많다");
     }
     return respond();
+  };
+}
+
+/**
+ * 위젯이 첫 번째로 낸 요청을 돌려주는 함수. MSW 3.0.0 에서 끊김은 읽는 쪽에만 닿아 핸들러에서 볼 수 없다
+ * (.scratch/web-admin/probes/msw_abort.mjs). 그래서 위젯이 낸 요청의 signal 을 바깥 경계(`fetch`)에서 엿본다.
+ */
+export function spyRequests(): () => Request {
+  const fetched = vi.spyOn(globalThis, "fetch");
+  return () => {
+    const request = fetched.mock.calls[0]?.[0];
+    if (!(request instanceof Request)) {
+      throw new Error("위젯이 Request 로 부르지 않았다");
+    }
+    return request;
   };
 }
 

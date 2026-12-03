@@ -23,6 +23,8 @@ export const OTHER_ORIGIN_ENV = "AGENT_OS_E2E_OTHER_ORIGIN";
 export const GATES_ENV = "AGENT_OS_E2E_GATES";
 export const TRACES_DIR_ENV = "AGENT_OS_E2E_TRACES";
 export const CONTROL_ENV = "AGENT_OS_E2E_CONTROL";
+export const PYTHON_ENV = "AGENT_OS_E2E_PYTHON";
+export const WIDGET_ADMIN_DATABASE_ENV = "AGENT_OS_E2E_WIDGET_ADMIN_DATABASE";
 
 /**
  * 준비가 사이트 파일에 적는 글자 수 상한. 서버의 기본값(20,000)과 다르게 두어, 입력창의 상한이 기본값이 아니라 값 파일에서
@@ -63,6 +65,11 @@ export function stack(): {
 /** 위젯만 다시 띄우는 손잡이의 주소(`control.ts`). `helpers.ts` 의 `restartWidget` 이 부른다. */
 export function control(): string {
   return received(CONTROL_ENV);
+}
+
+/** 위젯 관리 서버의 데이터베이스에 줄을 넣는 데 쓰는 것(파이썬과 그 데이터베이스의 주소). `helpers.ts` 의 `registerSite` 가 쓴다. */
+export function widgetAdminDatabase(): { readonly python: string; readonly databaseUrl: string } {
+  return { python: received(PYTHON_ENV), databaseUrl: received(WIDGET_ADMIN_DATABASE_ENV) };
 }
 
 /** serve 가 트레이스를 남기는 폴더. 시험이 `startedRuns` 로 읽는다. */

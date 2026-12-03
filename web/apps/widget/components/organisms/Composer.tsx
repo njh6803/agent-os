@@ -36,6 +36,11 @@ export interface ComposerProps {
    * 그 교환의 번호로 준다. 같은 값으로 다시 그려도 포커스를 옮기지 않는다.
    */
   readonly focusFor: number | null;
+  /**
+   * 0 이 아닌 값으로 바뀌면 입력창에 포커스를 준다. 덮개가 닫힐 때마다 부르는 쪽이 1 씩 올린다(덮개가 닫히면 포커스는
+   * 입력창으로 간다. widget-login-state 명세 "화면의 뼈대와 덮개"). 처음 그릴 때는 포커스를 옮기지 않는다.
+   */
+  readonly refocus: number;
   /** 상한(429)에 걸려 기다리는 중. 띠가 선다. 보내기를 막는 것은 부르는 쪽(`blocked`)이다. */
   readonly wait: LimitWait | null;
   /** 앞 요청이 422 로 되돌아왔다. */
@@ -44,6 +49,8 @@ export interface ComposerProps {
   readonly awaitingDecision: boolean;
   /** 끊긴 실행에 다시 잇는 중. 띠가 맨 앞에 선다. */
   readonly reconnect: Reconnect | null;
+  /** 비어 있는 입력창에 보이는 안내 문구. */
+  readonly placeholder: string;
 }
 
 const INVALID = "질문을 보낼 수 없습니다. 질문을 고쳐 다시 보내 주세요.";
@@ -102,10 +109,12 @@ export function Composer({
   disabled,
   blocked,
   focusFor,
+  refocus,
   wait,
   invalid,
   awaitingDecision,
   reconnect,
+  placeholder,
 }: ComposerProps) {
   const box = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {
@@ -113,6 +122,11 @@ export function Composer({
       box.current?.focus();
     }
   }, [focusFor]);
+  useEffect(() => {
+    if (refocus !== 0) {
+      box.current?.focus();
+    }
+  }, [refocus]);
 
   const note = charNote(value, limit);
   const sendable = !disabled && !blocked && !note.over && value.trim() !== "";
@@ -171,7 +185,7 @@ export function Composer({
             rows={1}
             label="질문"
             hideLabel
-            placeholder="무엇을 도와드릴까요?"
+            placeholder={placeholder}
             value={value}
             onChange={onChange}
             disabled={disabled}

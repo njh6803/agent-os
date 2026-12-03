@@ -81,11 +81,6 @@ describe("상태 답은 모형으로 읽고 받은 답의 꼴을 든 기록을 �
       { status: "denied", message: "막혔습니다." },
       { kind: "denied", message: "막혔습니다.", anonymous: false },
     ],
-    [
-      "notice-required",
-      { status: "notice-required", name: "김하나" },
-      { kind: "notice-required", signedIn: true, name: "김하나" },
-    ],
   ] as const) {
     test(`${status} 로 답하면 그 상태 답으로 읽고 기록을 남긴다`, async () => {
       const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
@@ -96,6 +91,16 @@ describe("상태 답은 모형으로 읽고 받은 답의 꼴을 든 기록을 �
       expect(String(error.mock.calls[0]?.[0])).toContain(`status: ${status}`);
     });
   }
+
+  test("notice-required 로 답하면 그 상태 답으로 읽고 기록은 남기지 않는다", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+    await expect(
+      providerToken(() => Promise.resolve({ status: "notice-required", name: "김하나" })),
+    ).resolves.toEqual({ kind: "notice-required", signedIn: true, name: "김하나" });
+
+    expect(error).not.toHaveBeenCalled();
+  });
 
   test("기록에 이름과 거절 문장이 없다", async () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => undefined);

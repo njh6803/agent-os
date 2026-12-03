@@ -1,0 +1,159 @@
+# widget-login-state 티켓 05 의 변이 표. 로그인 확인 점의 쓰임새 토큰(`signed-in-dot` 의 색, 원색 `lime-500`·`lime-300`, 번짐
+# `shadow-signed-in-dot`)을 맞대는 판정 스토리 SignedInDot 과 Matrix 의 시스템 모드 단언, ShadowRoot 의 점 표본, 미디어 특성
+# 테스트의 점 단언은 구현과 함께 써서 빨강을 본 적이 없다. 변이마다 그 토큰의 한 곳만 바꾸고 그것을 맞대는 스토리 하나나 사진
+# 비교 사례 하나로 좁혀 그 사례가 빨개지는지 본다. 규칙의 근거는 `.claude/rules/web-design.md` "컴포넌트 공통"의 대응 사례 항목이다.
+#   PYTHONUTF8=1 uv run python tools/mutate.py .scratch/widget-login-state/probes/signed_in_dot_mutations.toml [번호 ...]
+# storybook 러너는 `pnpm -C web install` 이 된 체크아웃에서 돈다. visual 러너는 Docker 와 판을 고정한 이미지가 있어야 하고
+# 정적 빌드부터 다시 짓는다.
+
+[runner.storybook]
+command = ["pnpm", "exec", "vitest", "run", "--project", "storybook"]
+cwd = "web"
+judge = "vitest"
+
+[runner.visual]
+command = ["pnpm", "-C", "web", "visual"]
+judge = "playwright"
+
+# --- 색 -------------------------------------------------------------------------------------------------------
+
+[[mutation]]
+name = "라이트의 원색 값을 한 자리 바꾸면 SignedInDot 이 빨갛다"
+runner = "storybook"
+tests = ["packages/ui/src/styles/DesignTokens.stories.tsx", "-t", "로그인 확인 점의 색은"]
+expect = "red"
+expect_output = ["#1fe05b"]
+
+[[mutation.edit]]
+file = "web/packages/ui/src/styles/theme.css"
+old = '''--lime-500: #1fe05a;'''
+new = '''--lime-500: #1fe05b;'''
+
+[[mutation]]
+name = "다크 원색 값을 한 자리 바꾸면 SignedInDot 이 빨갛다"
+runner = "storybook"
+tests = ["packages/ui/src/styles/DesignTokens.stories.tsx", "-t", "로그인 확인 점의 색은"]
+expect = "red"
+expect_output = ["#4dff86"]
+
+[[mutation.edit]]
+file = "web/packages/ui/src/styles/theme.css"
+old = '''--lime-300: #4dff85;'''
+new = '''--lime-300: #4dff86;'''
+
+[[mutation]]
+name = "명시 다크의 대응을 지우면 SignedInDot 의 다크 표본이 빨갛다"
+runner = "storybook"
+tests = ["packages/ui/src/styles/DesignTokens.stories.tsx", "-t", "로그인 확인 점의 색은"]
+expect = "red"
+expect_output = ['"nokcheong/dark"']
+
+[[mutation.edit]]
+file = "web/packages/ui/src/styles/theme.css"
+old = '''    --shadow-color: var(--overlay-black-40);
+    --signed-in-dot: var(--lime-300);
+'''
+new = '''    --shadow-color: var(--overlay-black-40);
+'''
+
+[[mutation]]
+name = "명시 다크의 대응이 :host 없이 문서 쪽 선택자에만 있으면 ShadowRoot 의 군청 다크 점이 문서와 갈라 빨갛다"
+runner = "storybook"
+tests = ["packages/ui/src/styles/DesignTokens.stories.tsx", "-t", "shadow 안의 계산값이"]
+expect = "red"
+expect_output = ["dot background-color"]
+
+[[mutation.edit]]
+file = "web/packages/ui/src/styles/theme.css"
+old = '''    --shadow-color: var(--overlay-black-40);
+    --signed-in-dot: var(--lime-300);
+  }
+  @media (prefers-color-scheme: dark) {'''
+new = '''    --shadow-color: var(--overlay-black-40);
+  }
+  [data-mode="dark"] {
+    --signed-in-dot: var(--lime-300);
+  }
+  @media (prefers-color-scheme: dark) {'''
+
+[[mutation]]
+name = "라이트 대응이 다크 원색을 가리키면 Matrix 의 시스템 모드 단언이 빨갛다"
+runner = "storybook"
+tests = ["packages/ui/src/styles/DesignTokens.stories.tsx", "-t", "여덟 벌 모두"]
+expect = "red"
+expect_output = ["nokcheong/system --signed-in-dot 가 light"]
+
+[[mutation.edit]]
+file = "web/packages/ui/src/styles/theme.css"
+old = '''--signed-in-dot: var(--lime-500);'''
+new = '''--signed-in-dot: var(--lime-300);'''
+
+[[mutation]]
+name = "쓰임새 토큰 목록에서 점을 빼면 Matrix 의 개수 단언이 빨갛다"
+runner = "storybook"
+tests = ["packages/ui/src/styles/DesignTokens.stories.tsx", "-t", "여덟 벌 모두"]
+expect = "red"
+expect_output = ["+   23,"]
+
+[[mutation.edit]]
+file = "web/packages/ui/src/styles/contrast.ts"
+old = '''  "shadow-color",
+  "signed-in-dot",
+] as const;'''
+new = '''  "shadow-color",
+] as const;'''
+
+# --- 번짐과 색 유틸리티 -------------------------------------------------------------------------------------------
+
+[[mutation]]
+name = "번짐을 3px 로 줄이면 SignedInDot 의 번짐 단언이 빨갛다"
+runner = "storybook"
+tests = ["packages/ui/src/styles/DesignTokens.stories.tsx", "-t", "로그인 확인 점의 색은"]
+expect = "red"
+expect_output = ['"glow": false']
+
+[[mutation.edit]]
+file = "web/packages/ui/src/styles/theme.css"
+old = '''--shadow-signed-in-dot: 0 0 4px var(--signed-in-dot);'''
+new = '''--shadow-signed-in-dot: 0 0 3px var(--signed-in-dot);'''
+
+[[mutation]]
+name = "번짐의 색을 그림자 색으로 바꾸면 SignedInDot 의 번짐 단언이 빨갛다"
+runner = "storybook"
+tests = ["packages/ui/src/styles/DesignTokens.stories.tsx", "-t", "로그인 확인 점의 색은"]
+expect = "red"
+expect_output = ['"glow": false']
+
+[[mutation.edit]]
+file = "web/packages/ui/src/styles/theme.css"
+old = '''--shadow-signed-in-dot: 0 0 4px var(--signed-in-dot);'''
+new = '''--shadow-signed-in-dot: 0 0 4px var(--shadow-color);'''
+
+[[mutation]]
+name = "색 유틸리티가 다른 토큰을 읽으면 SignedInDot 의 바탕색 단언이 빨갛다"
+runner = "storybook"
+tests = ["packages/ui/src/styles/DesignTokens.stories.tsx", "-t", "로그인 확인 점의 색은"]
+expect = "red"
+expect_output = ['-     "background": "rgb(']
+
+[[mutation.edit]]
+file = "web/packages/ui/src/styles/theme.css"
+old = '''--color-signed-in-dot: var(--signed-in-dot);'''
+new = '''--color-signed-in-dot: var(--accent);'''
+
+# --- 시스템 다크(미디어 특성) ---------------------------------------------------------------------------------------
+
+[[mutation]]
+name = "시스템 다크의 대응을 지우면 미디어 특성 테스트의 군청이 빨갛다"
+runner = "visual"
+tests = ["--grep", "시스템 모드의 군청은"]
+expect = "red"
+expect_output = ['+   "#1fe05a",']
+
+[[mutation.edit]]
+file = "web/packages/ui/src/styles/theme.css"
+old = '''      --shadow-color: var(--overlay-black-40);
+      --signed-in-dot: var(--lime-300);
+'''
+new = '''      --shadow-color: var(--overlay-black-40);
+'''

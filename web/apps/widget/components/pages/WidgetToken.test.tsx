@@ -1,6 +1,7 @@
 // iframe 위젯이 토큰 답의 여섯 꼴을 읽고(widget-login-state 티켓 01), 토큰을 물을 때 까닭을 실을 수 있는 길이 있는지를 본다.
-// 이 판의 위젯은 상태 답 넷과 읽지 못한 답을 그릴 화면이 없어 "로그인 정보를 받지 못했습니다."를 보이고 받은 답의 꼴을 든
-// `console.error` 를 남긴다. 토큰 글자와 이름은 그 기록에 없다. 페이지 안 방식의 같은 흐름은 위젯 e2e 가 본다(shadow root
+// 이 판의 위젯은 `expired` 와 읽지 못한 답을 그릴 화면이 없어 "로그인 정보를 받지 못했습니다."를 보이고 받은 답의 꼴을 든
+// `console.error` 를 남긴다. 고지 확인(`notice-required`)의 덮개는 WidgetNotice.test.tsx 가 본다. 토큰 글자와 이름은 그
+// 기록에 없다. 페이지 안 방식의 같은 흐름은 위젯 e2e 가 본다(shadow root
 // 안에서는 jsdom 의 user-event 가 글자를 치지 못한다, ADR 0024). 가짜는 HTTP(MSW)와 부모 창(testing/site.ts)뿐이다.
 
 import { screen, within } from "@testing-library/react";
@@ -62,14 +63,12 @@ test("토큰 글자만 답하는 지금의 사이트는 기록 없이 그대로 
 
 // --- 상태 답과 읽지 못한 답 ---
 
+// `signed-out` 와 `denied` 는 티켓 07 부터 위젯이 그릴 화면이 있다(WidgetLogin.test.tsx).
 for (const [name, fields] of [
-  ["signed-out", { status: "signed-out" }],
   ["expired", { status: "expired", anonymous: true }],
-  ["denied", { status: "denied", message: "비밀 거절 문장" }],
-  ["notice-required", { status: "notice-required", name: "비밀 이름" }],
   ["모르는 status", { status: "suspended" }],
 ] as const) {
-  test(`${name} 로 답하면 요청을 보내지 않고 '로그인 정보를 받지 못했습니다.'를 보이며 기록을 한 줄 남긴다`, async () => {
+  test(`${name} 로 답하면 요청을 보내지 않고 '로그인 정보를 받지 못했습니다.'를 보이며 답마다 기록을 한 줄 남긴다`, async () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
     onTokenRequest(({ id }) => {
       post({ ...ENVELOPE(id), ...fields });
@@ -83,11 +82,10 @@ for (const [name, fields] of [
     expect(alert.textContent).toContain("로그인 정보를 받지 못했습니다.");
     expect(within(alert).queryByRole("button")).toBeNull();
     expect(seen).toEqual([]);
+    // 뜰 때의 물음과 질문을 위한 물음이 답마다 한 줄씩 남긴다.
     const records = tokenRecords(error);
-    expect(records).toHaveLength(1);
-    for (const secret of ["비밀 거절 문장", "비밀 이름"]) {
-      expect(records.join("\n")).not.toContain(secret);
-    }
+    expect(records).toHaveLength(2);
+    expect(records.join("\n")).not.toContain("비밀 이름");
   });
 }
 
@@ -105,7 +103,7 @@ test("토큰 모양의 글자를 status 값과 모르는 칸의 이름에 넣어
     "로그인 정보를 받지 못했습니다.",
   );
   const records = tokenRecords(error);
-  expect(records).toHaveLength(1);
+  expect(records).toHaveLength(2);
   expect(records.join("\n")).not.toContain(leaked);
   expect(records.join("\n")).not.toContain("leaked");
 });
@@ -127,7 +125,7 @@ test("token: null 은 토큰을 주지 않는다는 지금의 답이라 알림�
 
 // --- 까닭을 싣는 길 ---
 
-test("이 판의 위젯은 어느 물음에도 까닭을 싣지 않는다", async () => {
+test("고지 확인 단추 뒤가 아닌 물음에는 까닭을 싣지 않는다", async () => {
   const requests: object[] = [];
   onTokenRequest(({ id, message }) => {
     requests.push(message);

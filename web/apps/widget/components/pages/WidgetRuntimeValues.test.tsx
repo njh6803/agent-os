@@ -1,13 +1,16 @@
 // 위젯이 열릴 때 값 파일(`/widget/runtime.json`)을 받는 길(widget-runtime-values 티켓 01). 받기 전에는 틀만 그리고 입력을
 // 막으며 토큰을 묻지 않는다. 받은 뒤에는 입력창이 받은 상한을 따르고 토큰을 받은 허용 출처로 묻는다. 다시 받으면 풀릴 수 있는
 // 실패에는 "받아 오지 못했습니다"와 "다시 시도"가, 404 에는 "올바르지 않습니다"가 선다. 다른 시험은 값을 받은 상태로 시작한다
-// (testing/setup.ts). 여기서는 그 값을 걷고 값 파일의 응답을 흉내 낸다. 가짜는 HTTP(MSW)와 부모 창(testing/site.ts)뿐이다.
+// (testing/setup.ts). 여기서는 빈 보관소로 바꾸고 값 파일의 응답을 흉내 낸다. 가짜는 HTTP(MSW)와 부모 창(testing/site.ts)뿐이다.
+// `site` 가 없는 태그라 위젯 설정은 받지 않는다. 위젯 설정과 합치는 길은 WidgetSiteSettings.test.tsx 가 본다.
 
 import { cleanup, screen, waitFor } from "@testing-library/react";
 import { http, HttpResponse, type JsonBodyType } from "msw";
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { RUNTIME_PATH, RUNTIME_TIMEOUT_MS, clearRuntimeValues } from "../../lib/runtime";
+import { RECEIVE_TIMEOUT_MS } from "../../lib/received";
+import { RUNTIME_PATH } from "../../lib/runtime";
 import { gate, network } from "../../testing/network";
+import { emptyStores } from "../../testing/runtime";
 import { serveTokens } from "../../testing/site";
 import {
   advance,
@@ -23,7 +26,7 @@ const VALUES_URL = new URL(RUNTIME_PATH, window.location.origin).href;
 
 beforeEach(() => {
   // setup.ts 가 둔 받은 값을 걷는다. 값은 아래 응답으로 받는다.
-  clearRuntimeValues();
+  emptyStores();
 });
 
 /** 값 파일에 응답을 걸고, 받은 요청의 수를 세어 돌려준다. */
@@ -92,7 +95,7 @@ describe("받는 동안", () => {
     await ask(first, "배송은 언제 오나요?");
     await screen.findByText("도착 예정입니다.", { selector: "ol p" });
     cleanup();
-    clearRuntimeValues();
+    emptyStores();
     const askedBefore = tokens.length;
 
     const release = gate();
@@ -212,7 +215,7 @@ describe("다시 받으면 풀릴 수 있는 실패", () => {
     serveValues(() => new Promise<Response>(() => {}));
     openWidget();
 
-    await advance(RUNTIME_TIMEOUT_MS - 1_000);
+    await advance(RECEIVE_TIMEOUT_MS - 1_000);
     expect(screen.queryByText("위젯 설정을 받아 오지 못했습니다.")).toBeNull();
     expect(isDisabled(requestBox())).toBe(true);
 

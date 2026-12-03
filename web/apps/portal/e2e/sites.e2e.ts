@@ -179,7 +179,7 @@ test("확인한 사이트에서 확인하지 않은 사이트로 바꾸면 덮�
   await expect(note(page)).toBeVisible();
 });
 
-test("사이트를 바꾼 뒤의 정보 글은 role status 이고 다음 사이트 바꾸기에 거둬졌다 다시 서며 첫 요청을 보낼 때 거둬진다", async ({
+test("사이트를 바꾼 뒤의 정보 글은 role status 이고 다음 사이트 바꾸기에 거둬졌다 다시 서며 받아 둔 토큰을 쓰는 요청에는 남는다", async ({
   page,
 }) => {
   await acknowledge(page, LIMITED);
@@ -204,7 +204,10 @@ test("사이트를 바꾼 뒤의 정보 글은 role status 이고 다음 사이�
   await expect(field(page)).toBeEnabled();
   await ask(page, "first-request");
   await expect(echoed(page, "first-request")).toBeVisible();
-  await expect(page.locator("#pp-switched")).toBeEmpty();
+  // 정보 글은 위젯이 토큰 함수를 부를 때 거둬진다. 위젯이 뜰 때 받아 둔 토큰을 첫 요청이 다시 쓰므로 함수가 불리지 않아 글이
+  // 남는다. 사람이 만진 뒤 토큰을 새로 받는 때(토큰이 끝났거나 돌아온 신호가 올 때)에 거둬지는 것은 위젯 테스트 페이지 티켓
+  // (widget-login-state 12)이 다시 정한다.
+  await expect(page.locator("#pp-switched")).not.toBeEmpty();
 });
 
 test("사이트를 바꾼 뒤 위젯이 저장한 대화를 되돌리려고 토큰을 불러도 정보 글은 거두지 않는다", async ({
@@ -522,7 +525,7 @@ test("시스템 설정이 어두운 브라우저에서 모드를 적지 않은 �
   await expect(page.locator("#pp-mode-state")).toHaveText("켜짐");
 });
 
-test("읽는 차례는 셀렉트, 다크 모드 스위치, 위젯 안의 단추, 고지 전문 단추, 보고서 링크다", async ({
+test("읽는 차례는 셀렉트, 다크 모드 스위치, 위젯의 설정과 새 대화, 입력창, 고지 전문 단추, 보고서 링크다", async ({
   page,
 }) => {
   await acknowledge(page, FIRST);
@@ -533,6 +536,9 @@ test("읽는 차례는 셀렉트, 다크 모드 스위치, 위젯 안의 단추,
   await expect(siteSelect(page)).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(darkSwitch(page)).toBeFocused();
+  await page.keyboard.press("Tab");
+  // 위젯의 위쪽 띠에는 설정 단추가 새 대화 앞에 선다(widget-login-state 04). 메뉴가 닫혀 있어 위젯의 스위치는 아직 없다.
+  await expect(page.getByRole("button", { name: "설정" })).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(page.getByRole("button", { name: "새 대화" })).toBeFocused();
   await page.keyboard.press("Tab");

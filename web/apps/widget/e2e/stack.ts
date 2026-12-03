@@ -54,6 +54,7 @@ import {
   siteKey,
   startRelay,
   startServe,
+  startWidgetAdmin,
   stop,
   until,
   writeFixturePlugins,
@@ -69,10 +70,12 @@ import {
   GATES_ENV,
   LLM_ENV,
   OTHER_ORIGIN_ENV,
+  PYTHON_ENV,
   SITE_ORIGIN_ENV,
   SITE_REQUEST_CHARS,
   TRACES_DIR_ENV,
   TRACES_ENV,
+  WIDGET_ADMIN_DATABASE_ENV,
   WIDGET_ORIGIN_ENV,
 } from "./env";
 import { startSite } from "./site";
@@ -117,6 +120,8 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
     // `serve` 는 표의 판이 맞는 데이터베이스가 있어야 뜬다. 이 준비만의 데이터베이스를 만들어 표를 올려 넘긴다.
     const databaseUrl = prepareDatabase(stack, python);
     const serveUrl = await startServe(stack, { plugins, traces, siteFile, python, databaseUrl });
+    // 위젯 설정은 위젯 관리 서버가 준다. 그 서버의 데이터베이스는 `serve` 의 것과 따로이고, 시험이 줄을 직접 넣는다.
+    const widgetAdmin = await startWidgetAdmin(stack, python);
 
     // 빌드는 미끼 사이트 파일로, 띄우기는 진짜 사이트 파일로 한다. 빌드가 사이트 파일을 읽어 값을 산출물에 굳히면 응답 머리의
     // 자리가 미끼 출처로 차 있어, 서비스 시작이 바꿀 자리를 찾지 못하고 아래 `startWidget` 이 그 진단과 함께 던진다.
@@ -149,6 +154,7 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
       await startRelay(relayPort, {
         serve: serveUrl,
         next: `http://127.0.0.1:${String(nextPort)}`,
+        widgetAdmin: widgetAdmin.url,
       }),
     );
     stack.own(await startSite(sitePort, { widget: widgetOrigin, other: otherOrigin }, key));
@@ -159,6 +165,8 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
     publish(GATES_ENV, gates);
     publish(TRACES_DIR_ENV, traces);
     publish(CONTROL_ENV, control.url);
+    publish(PYTHON_ENV, python);
+    publish(WIDGET_ADMIN_DATABASE_ENV, widgetAdmin.databaseUrl);
     return () => stack.teardown();
   } catch (error: unknown) {
     await stack.teardown();

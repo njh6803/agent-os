@@ -25,6 +25,7 @@ import type {
   Outcome,
   ToolCall,
 } from "./conversation";
+import { payloadOf } from "./payload";
 
 /** 토큰의 발급자와 주체. 같은 탭에서 사이트 계정이 바뀐 것을 이것으로 안다. */
 export interface Bundle {
@@ -44,20 +45,8 @@ export function storageKey(agent: string): string {
  * 아니거나, `sub` 가 빈 글자면 null 이다.
  */
 export function bundleOf(token: string): Bundle | null {
-  const payload = token.split(".")[1];
-  if (payload === undefined) {
-    return null;
-  }
-  let claims: unknown;
-  try {
-    const binary = atob(payload.replace(/-/g, "+").replace(/_/g, "/"));
-    const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0));
-    claims = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
-  } catch {
-    return null;
-  }
+  const claims = payloadOf(token);
   if (
-    typeof claims !== "object" ||
     claims === null ||
     !("iss" in claims) ||
     !("sub" in claims) ||

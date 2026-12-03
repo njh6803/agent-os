@@ -53,10 +53,13 @@ function loopback(url: string): string {
 }
 
 /**
- * 위젯 자리(포커스를 받은 상자)에서 Tab 으로 입력창에 닿는다. 첫 Tab 은 위젯 머리의 "새 대화" 단추가 받고 둘째가 입력창이다.
+ * 위젯 자리(포커스를 받은 상자)에서 Tab 으로 입력창에 닿는다. 첫 Tab 은 위젯 머리의 "설정" 단추가, 둘째는 "새 대화" 단추가 받고 셋째가 입력창이다.
  * 티켓이 적은 "Tab 한 번에"는 이 위젯과 맞지 않아 실제 차례를 고정한다.
  */
 async function tabToField(page: Page): Promise<void> {
+  await page.keyboard.press("Tab");
+  // 위쪽 띠의 설정 단추가 새 대화 앞에 선다(widget-login-state 04).
+  await expect(page.getByRole("button", { name: "설정" })).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(page.getByRole("button", { name: "새 대화" })).toBeFocused();
   await page.keyboard.press("Tab");
@@ -166,12 +169,23 @@ test("확인한 뒤 새로 고치면 덮개 없이 이어서 질문한다", asyn
   await expect(page.getByText(SHORT_NOTICE)).toBeVisible();
 });
 
-test("확인한 뒤 쿠키를 지우고 질문하면 위젯이 로그인 정보를 받지 못했다고 알린다", async ({
+test("확인한 뒤 쿠키를 지우고 창이 포커스를 되찾은 뒤 질문하면 위젯이 로그인 정보를 받지 못했다고 알린다", async ({
   page,
 }) => {
   await acknowledge(page, FIRST);
+  const refused = page.waitForResponse(
+    (response) =>
+      response.url() === endpoint(FIRST, "token") &&
+      response.request().method() === "POST" &&
+      response.status() === 401,
+  );
 
   await page.context().clearCookies();
+  // 위젯은 받은 토큰을 끝나기 전까지 다시 쓴다. 쿠키를 지운 것은 돌아온 신호(창이 포커스를 받는다)로 다시 물을 때 닿는다.
+  await page.evaluate(() => {
+    window.dispatchEvent(new Event("focus"));
+  });
+  await refused;
   await ask(page, "cookie-cleared");
 
   await expect(page.getByText("로그인 정보를 받지 못했습니다.")).toBeVisible();
@@ -325,9 +339,12 @@ test("기록하는 동안 단추를 다시 눌러도 확인 요청은 한 번만
 
 test("위젯 미리보기 페이지 프로세스의 출력에 쿠키 값과 토큰이 없다", async ({ page }) => {
   const request = "output-check";
+  // 위젯은 고지를 확인하기 전 뜰 때도 토큰을 묻는다. 그 물음은 401 이라 토큰이 있는 200 만 기다린다.
   const issued = page.waitForResponse(
     (response) =>
-      response.url() === endpoint(FIRST, "token") && response.request().method() === "POST",
+      response.url() === endpoint(FIRST, "token") &&
+      response.request().method() === "POST" &&
+      response.status() === 200,
   );
   await acknowledge(page, FIRST);
   await ask(page, request);
