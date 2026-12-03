@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>백업 예약 창의 양식</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/agent-os/styles.css">
+<link rel="stylesheet" href="ds/agent-os/fonts/fonts.css">
+<link rel="stylesheet" href="ds/agent-os/_ds_bundle.css">
+<script src="ds/agent-os/_ds_bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div data-theme="nokcheong" data-mode="{{mode}}" class="shadow-float" style="box-sizing: border-box; padding: {{pad}}; background: var(--bg-raised); color: var(--text); border: 1px solid var(--border); border-radius: var(--radius-l); font-family: var(--sans);">
+<form method="dialog" class="flex flex-col gap-4" style="margin: 0;">
+<h2 id="sf-title-{{uid}}" style="margin: 0; font-size: var(--text-title); line-height: var(--text-title--line-height); font-weight: var(--text-title--font-weight);">{{title}}</h2>
+<div class="flex min-w-0 flex-col gap-2">
+<label for="sf-period-{{uid}}" class="text-small font-medium text-text">주기</label>
+<select id="sf-period-{{uid}}" class="block w-full min-w-0 rounded-m border h-control px-3 text-body border-border-control bg-bg-raised text-text">
+<option value="daily" selected="{{selDaily}}">매일</option>
+<option value="weekly" selected="{{selWeekly}}">매주</option>
+<option value="monthly" selected="{{selMonthly}}">매달</option>
+<option value="custom" selected="{{selCustom}}">직접 적기</option>
+</select>
+</div>
+<sc-if value="{{showWhenRow}}" hint-placeholder-val="{{ true }}">
+<div style="display: grid; grid-template-columns: {{whenCols}}; gap: var(--spacing-3);">
+<sc-if value="{{selWeekly}}" hint-placeholder-val="{{ true }}">
+<div class="flex min-w-0 flex-col gap-2">
+<label for="sf-dow-{{uid}}" class="text-small font-medium text-text">요일</label>
+<select id="sf-dow-{{uid}}" class="block w-full min-w-0 rounded-m border h-control px-3 text-body border-border-control bg-bg-raised text-text">
+<option value="0" selected="{{yes}}">일요일</option>
+<option value="1">월요일</option>
+<option value="2">화요일</option>
+<option value="3">수요일</option>
+<option value="4">목요일</option>
+<option value="5">금요일</option>
+<option value="6">토요일</option>
+</select>
+</div>
+</sc-if>
+<sc-if value="{{selMonthly}}" hint-placeholder-val="{{ false }}">
+<div class="flex min-w-0 flex-col gap-2">
+<label for="sf-dom-{{uid}}" class="text-small font-medium text-text">날짜</label>
+<select id="sf-dom-{{uid}}" class="block w-full min-w-0 rounded-m border h-control px-3 text-body border-border-control bg-bg-raised text-text">
+<option value="1">1일</option>
+<option value="15">15일</option>
+<option value="28">28일</option>
+<option value="31" selected="{{yes}}">31일</option>
+</select>
+</div>
+</sc-if>
+<x-import component-from-global-scope="AgentOsUi.TextField" label="시각" value="{{time}}"></x-import>
+</div>
+</sc-if>
+<div class="flex min-w-0 flex-col gap-1">
+<div class="flex min-w-0 flex-col gap-2">
+<label for="sf-cron-{{uid}}" class="text-small font-medium text-text">cron 표현식</label>
+<sc-if value="{{cronOk}}" hint-placeholder-val="{{ true }}">
+<input id="sf-cron-{{uid}}" type="text" value="{{cron}}" spellcheck="false" aria-describedby="sf-cron-note-{{uid}}" class="block w-full min-w-0 rounded-m border h-control px-3 font-mono text-mono border-border-control bg-bg-raised text-text">
+</sc-if>
+<sc-if value="{{cronBad}}" hint-placeholder-val="{{ false }}">
+<input id="sf-cron-{{uid}}" type="text" value="{{cron}}" spellcheck="false" aria-invalid="true" aria-describedby="sf-cron-note-{{uid}}" class="block w-full min-w-0 rounded-m border h-control px-3 font-mono text-mono border-danger bg-bg-raised text-text">
+</sc-if>
+</div>
+<sc-if value="{{hasReading}}" hint-placeholder-val="{{ false }}">
+<p class="text-body text-text-muted" style="margin: 0;">{{reading}}</p>
+</sc-if>
+<sc-if value="{{cronOk}}" hint-placeholder-val="{{ true }}">
+<p id="sf-cron-note-{{uid}}" class="text-small text-text-muted" style="margin: 0;">분 시 일 월 요일 다섯 칸이다. 이 칸을 바꾸면 주기가 '직접 적기'로 바뀐다.</p>
+</sc-if>
+<sc-if value="{{cronBad}}" hint-placeholder-val="{{ false }}">
+<p id="sf-cron-note-{{uid}}" class="flex items-center gap-1 text-small text-danger" style="margin: 0;"><x-import component-from-global-scope="AgentOsUi.Icon" name="circle-x" size="14"></x-import>다섯 칸이 아니다. 분 시 일 월 요일로 적는다.</p>
+</sc-if>
+</div>
+<div class="flex min-w-0 flex-col gap-1">
+<div class="flex min-w-0 flex-col gap-2">
+<label for="sf-tz-{{uid}}" class="text-small font-medium text-text">시간대</label>
+<select id="sf-tz-{{uid}}" aria-describedby="sf-tz-note-{{uid}}" class="block w-full min-w-0 rounded-m border h-control px-3 text-body border-border-control bg-bg-raised text-text">
+<option value="Asia/Seoul" selected="{{yes}}">Asia/Seoul</option>
+<option value="Asia/Tokyo">Asia/Tokyo</option>
+<option value="UTC">UTC</option>
+</select>
+</div>
+<p id="sf-tz-note-{{uid}}" class="text-small text-text-muted" style="margin: 0;">이 브라우저의 시간대를 채웠다. 서버는 이 시간대로 때를 읽는다.</p>
+</div>
+<section aria-labelledby="sf-next-{{uid}}" aria-live="polite" class="flex flex-col gap-2" style="padding: var(--spacing-3); background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-m);">
+<h3 id="sf-next-{{uid}}" class="text-small font-medium text-text-muted" style="margin: 0;">다음 실행(Asia/Seoul)</h3>
+<sc-if value="{{hasPreview}}" hint-placeholder-val="{{ true }}">
+<ul class="flex flex-col gap-1" style="margin: 0; padding: 0; list-style: none;">
+<sc-for list="{{preview}}" as="line" hint-placeholder-count="3">
+<li class="font-mono text-mono">{{line.at}}</li>
+</sc-for>
+</ul>
+</sc-if>
+<sc-if value="{{noPreview}}" hint-placeholder-val="{{ false }}">
+<p class="text-body text-text-muted" style="margin: 0;">표현식을 바로잡으면 다음 실행이 보인다.</p>
+</sc-if>
+<sc-if value="{{hasNote}}" hint-placeholder-val="{{ false }}">
+<p class="text-small text-text-muted" style="margin: 0;">{{note}}</p>
+</sc-if>
+</section>
+<x-import component-from-global-scope="AgentOsUi.TextField" label="보관 수" value="{{keep}}" help="{{keepHelp}}"></x-import>
+<sc-if value="{{wide}}" hint-placeholder-val="{{ true }}">
+<div class="flex justify-end gap-2">
+<x-import component-from-global-scope="AgentOsUi.Button" variant="secondary">취소</x-import>
+<x-import component-from-global-scope="AgentOsUi.Button" variant="primary" type="submit" disabled="{{cronBad}}">{{submit}}</x-import>
+</div>
+</sc-if>
+<sc-if value="{{narrow}}" hint-placeholder-val="{{ false }}">
+<div style="display: grid; gap: var(--spacing-2);">
+<x-import component-from-global-scope="AgentOsUi.Button" variant="secondary">취소</x-import>
+<x-import component-from-global-scope="AgentOsUi.Button" variant="primary" type="submit" disabled="{{cronBad}}">{{submit}}</x-import>
+</div>
+</sc-if>
+</form>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"mode":{"editor":"enum","options":["light","dark"],"default":"light"},"variant":{"editor":"enum","options":["weekly","custom","invalid","monthly31","edit"],"default":"weekly"},"narrow":{"editor":"boolean","default":false},"$preview":{"width":520,"height":820}}'>
+class Component extends DCLogic {
+renderVals() {
+const v = this.props.variant ?? 'weekly';
+const all = {
+weekly: { title: '백업 예약 생성', period: 'weekly', time: '04:30', cron: '30 4 * * 0', reading: '', bad: false, preview: ['2026-12-06 (일) 04:30', '2026-12-13 (일) 04:30', '2026-12-20 (일) 04:30'], note: '', keep: '8', submit: '생성' },
+custom: { title: '백업 예약 생성', period: 'custom', time: '', cron: '0 */6 * * *', reading: '6시간마다 정각', bad: false, preview: ['2026-12-02 (수) 00:00', '2026-12-02 (수) 06:00', '2026-12-02 (수) 12:00'], note: '', keep: '8', submit: '생성' },
+invalid: { title: '백업 예약 생성', period: 'custom', time: '', cron: '0 3 * *', reading: '', bad: true, preview: [], note: '', keep: '8', submit: '생성' },
+monthly31: { title: '백업 예약 생성', period: 'monthly', time: '03:00', cron: '0 3 31 * *', reading: '', bad: false, preview: ['2026-12-31 (목) 03:00', '2027-01-31 (일) 03:00', '2027-03-31 (수) 03:00'], note: '31일이 없는 달은 건너뛴다.', keep: '8', submit: '생성' },
+edit: { title: '백업 예약 수정', period: 'daily', time: '03:00', cron: '0 3 * * *', reading: '', bad: false, preview: ['2026-12-02 (수) 03:00', '2026-12-03 (목) 03:00', '2026-12-04 (금) 03:00'], note: '', keep: '14', submit: '저장' }
+};
+const s = all[v] ?? all.weekly;
+const narrow = this.props.narrow ?? false;
+return {
+yes: true,
+narrow: narrow,
+wide: !narrow,
+pad: narrow ? 'var(--spacing-4)' : 'var(--spacing-6)',
+whenCols: narrow ? 'minmax(0, 1fr)' : 'repeat(2, minmax(0, 1fr))',
+mode: this.props.mode ?? 'light',
+uid: v,
+title: s.title,
+selDaily: s.period === 'daily',
+selWeekly: s.period === 'weekly',
+selMonthly: s.period === 'monthly',
+selCustom: s.period === 'custom',
+showWhenRow: s.period !== 'custom',
+time: s.time,
+cron: s.cron,
+cronOk: !s.bad,
+cronBad: s.bad,
+reading: s.reading,
+hasReading: s.reading !== '',
+preview: s.preview.map((at) => ({ at: at })),
+hasPreview: s.preview.length > 0,
+noPreview: s.preview.length === 0,
+note: s.note,
+hasNote: s.note !== '',
+keep: s.keep,
+keepHelp: '이 예약으로 생성한 백업 가운데 최근 ' + s.keep + '개를 보관하고, 더 오래된 것은 삭제한다. ‘지금 백업’으로 생성한 것과 다른 예약으로 생성한 것은 삭제하지 않는다.',
+submit: s.submit
+};
+}
+}
+</script>
+</body>
+</html>
