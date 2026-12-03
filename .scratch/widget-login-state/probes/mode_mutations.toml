@@ -140,10 +140,10 @@ expect_output = ["expected \"getItem\" to not be called with arguments: [ 'agent
 [[mutation.edit]]
 file = "web/apps/widget/components/pages/ConnectedWidget.tsx"
 old = '''
-  const { chosen, choose } = useChosenMode({ readable: unchosen.modeSwitch === "shown" });
+    readable: modeSwitchOf(embed, settings) === "shown",
 '''
 new = '''
-  const { chosen, choose } = useChosenMode({ readable: true });
+    readable: true,
 '''
 
 [[mutation]]

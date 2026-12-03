@@ -68,6 +68,13 @@ export interface ConversationControls {
   readonly restore: Restore;
   /** 끊긴 실행에 다시 잇는 중. */
   readonly reconnect: Reconnect | null;
+  /**
+   * 요청이 쓰지 않은 토큰 답을 대화에 알린다. 뜰 때와 돌아온 신호의 답은 이 훅이 스스로 알리고, 로그인 단추 뒤의 물음처럼 밖에서
+   * 한 물음의 답은 부르는 쪽이 이것으로 알린다. 주체가 바뀌었거나 `signed-out` 이면 대화를 비운다.
+   */
+  readonly receive: (answer: TokenAnswer) => void;
+  /** 뜰 때와 돌아온 신호와 같은 물음을 사람의 동작이 부른다. 답은 `receive` 로 간다. */
+  readonly check: () => void;
 }
 
 /**
@@ -89,6 +96,8 @@ export function useConversation(
   const open = useRef<AbortController | null>(null);
   // 지금 대화의 토큰 묶음. 처음 받은 토큰이나 되돌린 저장의 것이고, 다른 묶음의 토큰이 오면 그것으로 바뀐다.
   const bundle = useRef<Bundle | null>(null);
+  // 요청이 쓴 답이 `signed-out` 일 때 일의 자리가 부르는 처리. 아래 `signedOut` 이 렌더마다 채운다.
+  const latestSignedOut = useRef<() => void>(() => undefined);
 
   useEffect(
     () => () => {
@@ -156,6 +165,11 @@ export function useConversation(
           }
         },
         forget: reset,
+        signedOut: () => {
+          if (!abort.signal.aborted) {
+            latestSignedOut.current();
+          }
+        },
       };
     },
     [reset],
@@ -164,7 +178,27 @@ export function useConversation(
   // 뜰 때와 돌아온 신호의 답. 받은 토큰의 주체가 앞서 든 것과 다르면 열린 스트림과 요청을 끊고(`reset`) 대화와 입력창을
   // 비운다. 같거나 토큰이 아니면 아무것도 바꾸지 않는다. 주체를 든 것이 없으면(처음이면) 이 주체를 든다.
   // 훅이 렌더마다 바뀌는 처리기를 ref 로 들어 듣기를 다시 세우지 않으므로 처리기는 그대로 넘긴다.
-  useTokenWatch(connection, (answer: TokenAnswer) => {
+  // `signed-out` 도 앞서 든 주체의 대화와 입력창의 글을 비운다. 로그인했던 사람이 다른 곳에서 로그아웃한 것이기 때문이다. 든
+  // 주체는 버려, 다음에 받은 토큰의 주체가 비운 화면에서 처음 든 주체가 되게 한다. `expired` 와 `denied` 는 비우지 않는다.
+  const signedOut = () => {
+    bundle.current = null;
+    reset();
+    onSubjectChange();
+    // 되돌릴 저장이 남아 있으면(뜰 때의 되돌리기와 겹쳤다) 앞 사람의 것이라 함께 지운다.
+    if (agent !== null) {
+      remove(sessionStore(), storageKey(agent));
+    }
+  };
+  // 요청이 쓴 답(질문, 결정, 다시 잇기, 저장을 되돌리는 물음)이 `signed-out` 이어도 같은 길로 비운다. 일의 자리(`begin`)는 한 번
+  // 지어지고 렌더마다 바뀌는 `agent` 와 처리기를 닫아 들 수 없어 ref 로 건넨다.
+  useEffect(() => {
+    latestSignedOut.current = signedOut;
+  });
+  const receive = (answer: TokenAnswer) => {
+    if (answer.kind === "signed-out") {
+      signedOut();
+      return;
+    }
     const next = answer.kind === "token" ? bundleOf(answer.token) : null;
     if (next === null) {
       return;
@@ -175,7 +209,8 @@ export function useConversation(
       reset();
       onSubjectChange();
     }
-  });
+  };
+  const check = useTokenWatch(connection, receive);
 
   // 저장한 대화를 되돌린다. 에이전트가 바뀌면 그 에이전트의 저장을 본다. 길은 임베드가 한 번 짓는다.
   useLayoutEffect(() => {
@@ -226,6 +261,9 @@ export function useConversation(
           return;
         }
         onReturn(request);
+        if (rejected === "denied") {
+          return;
+        }
         if (rejected.status === 422) {
           setInvalid(true);
         } else if (rejected.status === 429) {
@@ -264,7 +302,7 @@ export function useConversation(
     [connection, begin, pauseId, runId],
   );
 
-  return { conversation, send, reset, decide, wait, invalid, restore, reconnect };
+  return { conversation, send, reset, decide, wait, invalid, restore, reconnect, receive, check };
 }
 
 /** 기다림의 남은 초가 줄어드는 때마다 `tick` 으로 다시 센다. 0 이 되면 멈추고 기다림은 남는다. `tick` 은 바뀌지 않아야 한다. */

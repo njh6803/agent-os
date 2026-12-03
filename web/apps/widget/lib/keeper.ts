@@ -66,7 +66,11 @@ class Pending {
   }
 }
 
-export function createKeeper(channel: Channel): Keeper {
+/**
+ * `observe` 는 통로가 돌려준 답을 물은 차례대로 받는다(든 토큰을 다시 쓴 요청은 통로를 부르지 않으므로 오지 않는다). 지난
+ * 토큰 답으로 화면을 고르는 쪽이 쓴다(lib/login.ts). `renew` 로 버린 뒤 늦게 온 답도 알린다. 그 답도 사이트가 실제로 한 답이다.
+ */
+export function createKeeper(channel: Channel, observe?: (answer: TokenAnswer) => void): Keeper {
   let held: { readonly answer: Held; readonly until: number } | null = null;
   // 마지막으로 만든, 아직 답이 없는 물음. 새 요청은 이것에 함께 선다.
   let latest: Pending | null = null;
@@ -94,6 +98,7 @@ export function createKeeper(channel: Channel): Keeper {
       if (mine === generation) {
         keep(answer);
       }
+      observe?.(answer);
       if (latest === pending) {
         latest = null;
       }

@@ -40,8 +40,12 @@ export interface Connection {
 }
 
 /** 값 파일에서 받은 허용 출처를 넣어 대화가 쓰는 길을 짓는다. */
-export function connect(embedded: EmbedConnection, allowedOrigins: readonly string[]): Connection {
-  const keeper = createKeeper((reason) => embedded.token(allowedOrigins, reason));
+export function connect(
+  embedded: EmbedConnection,
+  allowedOrigins: readonly string[],
+  observe?: (answer: TokenAnswer) => void,
+): Connection {
+  const keeper = createKeeper((reason) => embedded.token(allowedOrigins, reason), observe);
   return {
     baseUrl: embedded.baseUrl,
     token: keeper.use,

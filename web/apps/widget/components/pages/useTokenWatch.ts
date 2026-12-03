@@ -9,32 +9,42 @@
 // 한 번만 간다. 길이 바뀌거나 위젯이 걷히면 듣기를 멈추고, 그때 아직 오지 않은 답은 버린다. 답을 요청이 함께 썼으면(`claimed`)
 // 요청 쪽이 이미 견주었으므로 여기서는 다루지 않는다.
 
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import type { TokenAnswer } from "../../lib/answer";
 import type { Connection } from "../../lib/connection";
 
-/** `onAnswer` 는 요청이 함께 쓰지 않은 답을 받는다. 렌더마다 바뀌어도 듣기는 다시 서지 않는다. */
+/**
+ * `onAnswer` 는 요청이 함께 쓰지 않은 답을 받는다. 렌더마다 바뀌어도 듣기는 다시 서지 않는다. 돌려주는 함수는 같은 물음을
+ * 사람의 동작이 부르는 길이다(연 로그인 창이 닫혔을 때, 질문을 보낼 수 없는 화면에서 위젯 안을 눌렀을 때). 길이 바뀌면
+ * 함수도 바뀐다.
+ */
 export function useTokenWatch(
   connection: Connection | null,
   onAnswer: (answer: TokenAnswer) => void,
-): void {
+): () => void {
   const latest = useRef(onAnswer);
+  // 듣고 있는 길. 길이 바뀌거나 위젯이 걷히면 앞 길에 물은 답은 버린다.
+  const live = useRef<Connection | null>(null);
   useEffect(() => {
     latest.current = onAnswer;
   });
+
+  const check = useCallback(() => {
+    if (connection === null) {
+      return;
+    }
+    void connection.check().then(({ answer, claimed }) => {
+      if (live.current === connection && !claimed) {
+        latest.current(answer);
+      }
+    });
+  }, [connection]);
 
   useEffect(() => {
     if (connection === null) {
       return;
     }
-    let attached = true;
-    const check = () => {
-      void connection.check().then(({ answer, claimed }) => {
-        if (attached && !claimed) {
-          latest.current(answer);
-        }
-      });
-    };
+    live.current = connection;
     const shown = () => {
       if (document.visibilityState === "visible") {
         check();
@@ -50,10 +60,11 @@ export function useTokenWatch(
     window.addEventListener("focus", check);
     window.addEventListener("pageshow", revived);
     return () => {
-      attached = false;
+      live.current = null;
       document.removeEventListener("visibilitychange", shown);
       window.removeEventListener("focus", check);
       window.removeEventListener("pageshow", revived);
     };
-  }, [connection]);
+  }, [connection, check]);
+  return check;
 }

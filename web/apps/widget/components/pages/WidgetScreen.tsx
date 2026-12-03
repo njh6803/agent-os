@@ -27,10 +27,20 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Announcement, Exchange, Decision } from "../../lib/conversation";
 import type { LimitWait } from "../../lib/limit";
 import type { Reconnect } from "../../lib/reconnect";
+import { LOCKED_PLACEHOLDER, SIGNED_OUT_WITHOUT_URL } from "../../lib/login";
+import type { LoginPromptStyle } from "../../lib/widgetSettings";
 import { Welcome } from "../molecules/Welcome";
 import { Composer } from "../organisms/Composer";
 import { Conversation } from "../organisms/Conversation";
 import { FailureAlert } from "../organisms/FailureAlert";
+import {
+  LoginBar,
+  LoginCard,
+  LoginIntro,
+  LoginLine,
+  type LoginButton,
+  type LoginLineProps,
+} from "../organisms/Login";
 import { Overlay } from "../organisms/Overlay";
 import type { ModeSwitch } from "../organisms/SettingsMenu";
 import { TopBar } from "../organisms/TopBar";
@@ -46,7 +56,27 @@ export interface Overlaid {
   readonly body: ReactNode;
 }
 
+/**
+ * 로그인해야 질문할 수 있는 화면의 안내. 단추가 있으면 그 모양(`style`)대로 서고, 로그인 주소가 없으면 단추 없이 글만 선다.
+ */
+export type LoginGate =
+  | { readonly kind: "button"; readonly style: LoginPromptStyle; readonly button: LoginButton }
+  | { readonly kind: "no-url" };
+
+/** 로그인 상태가 화면에 미치는 것 하나로 묶은 것. 정하는 쪽은 ConnectedWidget 이다. */
+export interface LoginView {
+  /** 위쪽 띠 아래의 로그인 상태 줄. null 이면 그리지 않는다. */
+  readonly line: LoginLineProps | null;
+  /** 로그인해야 질문할 수 있는 화면이다. 입력과 "새 대화"를 막고 안내를 보인다. */
+  readonly gate: LoginGate | null;
+  /** 거절 알림의 제목. null 이면 알림이 없다. */
+  readonly denial: string | null;
+  /** 위젯 안을 눌렀다. */
+  readonly onTouch: () => void;
+}
+
 export interface WidgetScreenProps {
+  readonly login: LoginView;
   readonly heading: string;
   /** 위쪽 띠의 설정 메뉴에 드는 다크 모드 스위치. null 이면(스위치를 숨겼거나 아직 모른다) 설정 단추를 그리지 않는다. */
   readonly modeSwitch: ModeSwitch | null;
@@ -100,6 +130,7 @@ function focusFor(exchanges: readonly Exchange[]): number | null {
 }
 
 export function WidgetScreen({
+  login,
   heading,
   modeSwitch,
   overlay,
@@ -200,15 +231,64 @@ export function WidgetScreen({
       />
     );
   }
+
+  // 로그인해야 질문할 수 있는 화면의 안내. 설정이 잘못됐거나 받는 중이거나 저장한 대화를 되돌리는 동안에는 서지 않는다.
+  const gate =
+    login.gate !== null && !misconfigured && received === "ready" && restore === "ready"
+      ? login.gate
+      : null;
+  const empty = exchanges.length === 0 && !restarted;
+  if (gate !== null && gate.kind === "button") {
+    if (empty && gate.style === "card") {
+      conversation = <LoginCard button={gate.button} intro={intro} />;
+    } else if (empty && gate.style === "intro_button") {
+      conversation = <LoginIntro button={gate.button} intro={intro} />;
+    } else if (!empty && gate.style !== "input_button") {
+      // 거절 뒤에도 대화가 남아 있다. 지우지 않은 대화 아래에 안내만 덧붙인다.
+      conversation = (
+        <>
+          {conversation}
+          <LoginCard button={gate.button} intro={null} />
+        </>
+      );
+    }
+  }
+  const denial =
+    login.denial !== null && !misconfigured && received === "ready" ? (
+      <div className="px-4 pt-4">
+        <Alert tone="danger" title={login.denial} />
+      </div>
+    ) : null;
+  const withoutUrl =
+    gate !== null && gate.kind === "no-url" ? (
+      <div className="px-4 pt-4">
+        <Alert tone="warning" title={SIGNED_OUT_WITHOUT_URL} />
+      </div>
+    ) : null;
+  const locked = login.gate !== null && received === "ready" && !misconfigured;
+
   return (
     <WidgetFrame
+      onTouch={(event) => {
+        // 로그인 단추를 누를 때는 단추의 처리기가 토큰을 묻는다. 닿음의 물음까지 더해 두 번 묻지 않는다.
+        if (
+          event.target instanceof Element &&
+          event.target.closest("[data-login-press]") !== null
+        ) {
+          return;
+        }
+        login.onTouch();
+      }}
       topBar={
-        <TopBar
-          heading={heading}
-          modeSwitch={modeSwitch}
-          onNewConversation={onNewConversation}
-          newConversationDisabled={newConversationDisabled}
-        />
+        <>
+          <TopBar
+            heading={heading}
+            modeSwitch={modeSwitch}
+            onNewConversation={onNewConversation}
+            newConversationDisabled={newConversationDisabled}
+          />
+          {login.line === null ? null : <LoginLine {...login.line} />}
+        </>
       }
       conversation={
         <>
@@ -219,25 +299,33 @@ export function WidgetScreen({
               <p key={index}>{kind === "output" ? <MarkdownText text={text} /> : text}</p>
             ))}
           </div>
+          {denial}
+          {withoutUrl}
           {conversation}
         </>
       }
       composer={
-        <Composer
-          value={draft}
-          onChange={onDraftChange}
-          onSend={onSend}
-          limit={requestChars}
-          disabled={misconfigured || received !== "ready" || paused || restore !== "ready"}
-          placeholder={placeholder}
-          blocked={sendBlocked}
-          focusFor={focusFor(exchanges)}
-          refocus={closedCount}
-          wait={wait}
-          invalid={invalid}
-          awaitingDecision={paused}
-          reconnect={reconnect}
-        />
+        gate !== null && gate.kind === "button" && gate.style === "input_button" ? (
+          <LoginBar button={gate.button} />
+        ) : (
+          <Composer
+            value={draft}
+            onChange={onDraftChange}
+            onSend={onSend}
+            limit={requestChars}
+            disabled={
+              misconfigured || received !== "ready" || paused || restore !== "ready" || locked
+            }
+            placeholder={locked ? LOCKED_PLACEHOLDER : placeholder}
+            blocked={sendBlocked}
+            focusFor={focusFor(exchanges)}
+            refocus={closedCount}
+            wait={wait}
+            invalid={invalid}
+            awaitingDecision={paused}
+            reconnect={reconnect}
+          />
+        )
       }
       overlay={overlay === null ? null : <Overlay name={overlay.name}>{overlay.body}</Overlay>}
     />

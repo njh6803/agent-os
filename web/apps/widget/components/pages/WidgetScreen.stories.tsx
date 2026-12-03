@@ -18,6 +18,7 @@ const meta = {
   title: "pages/WidgetScreen",
   component: WidgetScreen,
   args: {
+    login: { line: null, gate: null, denial: null, onTouch: fn() },
     heading: "주문 도우미",
     modeSwitch: { dark: false, onChange: fn() },
     overlay: null,
@@ -604,5 +605,225 @@ export const CoverCycleAndClose: Story = {
     await waitFor(async () => {
       await expect(canvas.getByRole("textbox", { name: "질문" })).toHaveFocus();
     });
+  },
+};
+
+const LOGIN_URL = "https://shop.example.com/login";
+
+function loginButton(
+  window: "idle" | "opened" | "blocked" = "idle",
+  label = "로그인하고 질문하기",
+) {
+  return { label, url: LOGIN_URL, window, onPress: fn() };
+}
+
+const LOCKED_LINE = { kind: "logged-out", button: null } as const;
+
+/** 로그인한 사람. 위쪽 띠 아래의 줄에 형광 초록 점과 이름이 선다. */
+export const SignedIn: Story = {
+  args: {
+    login: { line: { kind: "signed-in", name: "김지수" }, gate: null, denial: null, onTouch: fn() },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const line = canvas.getByRole("group", { name: "로그인 상태" });
+    await expect(within(line).getByText("김지수")).toBeVisible();
+    // 점은 꾸밈이라 화면 읽기 프로그램에 숨긴다.
+    await expect(line.querySelector("[aria-hidden='true']")).not.toBeNull();
+  },
+};
+
+/** 이름이 길면 한 줄로 두고 말줄임으로 줄인다. */
+export const SignedInLongName: Story = {
+  args: {
+    login: {
+      line: {
+        kind: "signed-in",
+        name: "아주아주긴이름을가진사용자의이름이이렇게길게이어지는경우에도줄이한줄입니다@example.com",
+      },
+      gate: null,
+      denial: null,
+      onTouch: fn(),
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const name = canvas.getByText(/^아주아주긴이름/);
+    await expect(getComputedStyle(name).textOverflow).toBe("ellipsis");
+  },
+};
+
+/** 이름이 없는 토큰이면 "로그인됨"을 쓴다. 다크에서도 점이 선다. */
+export const SignedInWithoutNameDark: Story = {
+  args: {
+    login: { line: { kind: "signed-in", name: null }, gate: null, denial: null, onTouch: fn() },
+  },
+  globals: { mode: "dark" },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByText("로그인됨")).toBeVisible();
+  },
+};
+
+/** 로그인하지 않아도 질문할 수 있는 사이트. 줄에 "로그인하지 않음"과 로그인 단추가 선다. */
+export const LoggedOutOptional: Story = {
+  args: {
+    login: {
+      line: { kind: "logged-out", button: loginButton() },
+      gate: null,
+      denial: null,
+      onTouch: fn(),
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText("로그인하지 않음")).toBeVisible();
+    await expect(canvas.getByRole("button", { name: "로그인하고 질문하기" })).toBeEnabled();
+  },
+};
+
+/** 새 창을 연 뒤. 줄 아래 폭 가득 안내가 서고 단추는 다시 누를 수 있다. */
+export const LoggedOutWindowOpened: Story = {
+  args: {
+    login: {
+      line: { kind: "logged-out", button: loginButton("opened") },
+      gate: null,
+      denial: null,
+      onTouch: fn(),
+    },
+  },
+  play: async ({ canvasElement }) => {
+    await expect(
+      within(canvasElement).getByText("새 창에서 로그인한 뒤 이 창으로 돌아와 주세요."),
+    ).toBeVisible();
+  },
+};
+
+/** 브라우저가 새 창을 막았을 때. 로그인 페이지로 가는 링크가 새 탭으로 열린다. */
+export const LoggedOutWindowBlocked: Story = {
+  args: {
+    login: {
+      line: { kind: "logged-out", button: loginButton("blocked") },
+      gate: null,
+      denial: null,
+      onTouch: fn(),
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const link = within(canvasElement).getByRole("link", { name: "로그인 페이지 열기" });
+    await expect(link).toHaveAttribute("href", LOGIN_URL);
+    await expect(link).toHaveAttribute("target", "_blank");
+    await expect(link).toHaveAttribute("rel", "noopener");
+  },
+};
+
+/** 로그인해야 질문할 수 있는 화면, 대화 안의 카드 모양. */
+export const LockedCard: Story = {
+  args: {
+    login: {
+      line: LOCKED_LINE,
+      gate: { kind: "button", style: "card", button: loginButton() },
+      denial: null,
+      onTouch: fn(),
+    },
+    sendBlocked: true,
+    newConversationDisabled: true,
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const input = canvas.getByRole("textbox", { name: "질문" });
+    await expect(input).toBeDisabled();
+    await expect(input).toHaveAttribute("placeholder", "로그인한 뒤 질문할 수 있습니다");
+    await expect(canvas.getByRole("button", { name: "새 대화" })).toBeDisabled();
+    await expect(canvas.getByRole("button", { name: "로그인하고 질문하기" })).toBeEnabled();
+  },
+};
+
+/** 입력 자리를 로그인 단추로 바꾼 모양. */
+export const LockedInputButtonWide: Story = {
+  args: {
+    login: {
+      line: LOCKED_LINE,
+      gate: { kind: "button", style: "input_button", button: loginButton("opened") },
+      denial: null,
+      onTouch: fn(),
+    },
+    sendBlocked: true,
+    newConversationDisabled: true,
+  },
+  parameters: { width: 400 },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).queryByRole("textbox", { name: "질문" })).toBeNull();
+  },
+};
+
+/** 첫 화면 안내 안에 단추를 둔 모양. 사이트가 바꾼 단추 글자를 쓴다. */
+export const LockedIntroButtonDark: Story = {
+  args: {
+    login: {
+      line: LOCKED_LINE,
+      gate: { kind: "button", style: "intro_button", button: loginButton("idle", "회원 로그인") },
+      denial: null,
+      onTouch: fn(),
+    },
+    sendBlocked: true,
+    newConversationDisabled: true,
+  },
+  globals: { mode: "dark" },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByRole("button", { name: "회원 로그인" })).toBeEnabled();
+  },
+};
+
+/** 로그인 주소가 없는 사이트에서 로그인이 필요할 때. 단추 없이 안내만 선다. */
+export const LockedWithoutUrl: Story = {
+  args: {
+    login: { line: null, gate: { kind: "no-url" }, denial: null, onTouch: fn() },
+    sendBlocked: true,
+    newConversationDisabled: true,
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(
+      canvas.getByText("이 사이트에서 로그인한 뒤 이 창으로 돌아와 주세요."),
+    ).toBeVisible();
+    await expect(canvas.getByRole("textbox", { name: "질문" })).toBeDisabled();
+  },
+};
+
+/** 거절당했지만 로그인하지 않고도 질문할 수 있다. 위쪽 띠 아래 줄에 단추가 서고 그 아래 대화 자리에 위험 알림이 서며 입력창은 열려 있다. */
+export const DeniedAnonymous: Story = {
+  args: {
+    login: {
+      line: { kind: "logged-out", button: loginButton() },
+      gate: null,
+      denial: "이 계정은 사용할 수 없습니다.",
+      onTouch: fn(),
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText("이 계정은 사용할 수 없습니다.")).toBeVisible();
+    await expect(canvas.getByRole("textbox", { name: "질문" })).toBeEnabled();
+  },
+};
+
+/** 거절당했고 로그인해야 질문할 수 있는 사이트. 위험 알림 아래에 로그인 카드가 서고 입력창이 막힌다. */
+export const DeniedLockedWideDark: Story = {
+  args: {
+    login: {
+      line: LOCKED_LINE,
+      gate: { kind: "button", style: "card", button: loginButton() },
+      denial: "로그인이 거절되었습니다.",
+      onTouch: fn(),
+    },
+    sendBlocked: true,
+    newConversationDisabled: true,
+  },
+  parameters: { width: 400 },
+  globals: { mode: "dark" },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText("로그인이 거절되었습니다.")).toBeVisible();
+    await expect(canvas.getByRole("textbox", { name: "질문" })).toBeDisabled();
   },
 };
