@@ -15,6 +15,10 @@
 
 이 일지가 쓰이기까지 다른 사용자 메시지는 없었다. PR은 이 요청 범위가 아니다(사용자가 나중에 연다).
 
+둘째 세션이 커밋(`c5b5aefe3`)을 마친 뒤, 사용자가 범위를 넓혔다.
+
+> 사용자: PR을 열어 병합까지
+
 ## 한 것
 
 - **예시 질문 거르기.** `lib/examples.ts`의 `selectExamples(questions, requestChars)`. 앞의 넷만 보고(걸러진 자리를 뒤 질문으로 채우지 않는다), 빈 글·공백뿐인 글·`min(100, requestChars)`코드 포인트 초과는 그리지 않고 "위젯 설정 example_questions: …" 문제 글을 낸다(질문의 글은 싣지 않는다). 모양 상수 `EXAMPLE_STYLES = list/pills/band`, 기본 `list`.
@@ -72,13 +76,24 @@
 - `BUTTON.pills`와 `BUTTON.band`의 같은 문자열, `ConnectedWidget`의 `setDenial(null); send(x)` 세 번, `exampleList` 이름, `refocus` 합산: 판단 항목(Nit)이라 남긴다. `WidgetScreen.tsx`가 커지는 것은 06이 넘긴 `useNoticeGate` 추출과 함께 별도 정리 후보다.
 - 프로브 표의 표지 `"expected [] to deeply equal [ Array(1) ]"`가 약할 수 있다는 지적은 변이 13이 모두 기대대로 잡혔다고 위 "새로 잰 것"이 적었으므로(이 세션은 그 표를 다시 돌리지 않았고, 아래 `mutate.py --staged` 결과가 나오면 이어 적는다) 남긴다.
 
-## 아직 안 한 것(새 세션이 한다)
+## 둘째 세션이 마친 것과 남은 것(2026-12-04, 셋째 세션에 인계한다)
 
-1. 셀프 리뷰: `/code-review`로 기준 브랜치와의 merge-base 대비 미커밋 변경 전체(표준 축 sonnet·high와 명세 축 병렬)를 돌리고 Critical·Major를 고친다. 이 일지의 "한 것"에 반영할 것을 적는다.
-2. 반영 뒤 `uv run ruff check . && uv run ruff format --check .`, `uv run python tools/run_checks.py`(백그라운드, 타임아웃 600000, 끝 알림을 기다린다. 한 바퀴가 10분을 넘을 수 있다).
-3. 파일을 스테이지한 뒤 `uv run python tools/mutate.py --staged`(변이 표가 가리키는 `NoticeLine.tsx`, `WidgetScreen.tsx`, `ConnectedWidget.tsx`, `resolve.ts`, `widgetSettings.ts`, `Welcome.tsx`의 줄을 고쳤으므로 06의 `notice_mutations.toml`과 다른 표의 원문이 깨졌는지 본다. 06은 합친 뒤 이 검사로 표 넷이 깨진 적이 있다).
-4. `uv run python tools/sibling_overlap.py`, `git branch --show-current`, 커밋(메시지는 `git commit -F`로). 커밋 메시지 끝에 `Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>`.
-5. 이 일지의 "다음" 절과 회고 후보(`retro`)는 단계를 닫는 세션이 쓴다. 이 요청 범위는 커밋까지이고 PR은 열지 않는다.
+마친 것: 위 "셀프 리뷰"까지와 커밋 `c5b5aefe3`(pre-commit 통과), 그 뒤 `origin/dev`(`#682`가 들어왔다)를 합친 커밋(pre-commit 통과, 충돌 없음)이다.
+
+남은 것(사용자가 이 세션에 "PR을 열어 병합까지"라고 청했다. 이 일지 맨 위 "사용자 프롬프트"에 옮겼다):
+1. PR 직전 리뷰. PR 서식의 체크리스트대로 `coderabbit-review` 서브에이전트를 돌린다(CLI가 돌지 못하면 `/security-review`와 `bug-perf-review`). 이 변경은 셀프 리뷰 두 축은 거쳤으나 PR 직전 리뷰는 아직 안 했다.
+2. 푸시하고 PR을 연다. 제목은 `feat: 첫 화면에 예시 질문 단추가 서고 문의하기 링크가 선다 (widget-login-state 10)`(커밋 제목과 같다. 72자 안). 느낌표는 붙이지 않는다. 운영자가 올릴 때 손댈 것이 없다(위젯 설정 칸 `example_questions`와 `contact_url`은 03이 이미 받고, 안 쓰면 아무것도 서지 않는다). 기능 단락(`docs/release-notes/features/`)도 없다. 08·09·11·12가 열려 있어 이 티켓은 기능의 마지막이 아니다.
+3. 봇 회차(`merge.md` 2)와 병합(`merge.md` "워크트리에서 병합할 때"). 병합은 사용자에게 묻지 않는다. 로컬 모델 시험(`llm_local`)은 이 변경이 `docs/constitution/operations.md`의 병합 조건 범위에 드는지 그 절로 가른다(위젯 화면 파일이라 들지 않을 것으로 어림했고, 열어 보지 않았다).
+4. 병합 뒤 "주 체크아웃 미갱신" 한 줄을 보고에 남긴다(루트는 이 워크트리가 병합하는 동안 낡은 `8f24b93`이다).
+
+PR 본문에 옮길 것(이 일지에서): `-m llm_widget`·위젯 e2e·위젯 테스트 페이지 e2e·`visual:widget:update`는 첫 세션이 코드를 짠 직후에 돌렸고(위 "검증"), 둘째 세션의 셀프 리뷰 고침(문서, `charCount` 합침, e2e 단언, `resolve.test.ts` 기대값)은 그 뒤다. 그 고침 뒤에는 `pnpm -C web verify`의 vitest 전체와 e2e 한 건만 다시 돌렸고 `-m llm_widget`과 사진 비교는 다시 돌리지 않았다. 고침이 위젯 화면의 그림이나 서버 경로를 건드리지 않았다는 판단은 코드 diff를 읽은 것이다.
+
+## 셋째 세션: PR 직전 리뷰(2026-12-04)
+
+- `coderabbit-review` 서브에이전트가 `coderabbit review --agent --committed --base origin/dev`를 돌렸다(CLI 0.7.5, `Plan: Free`, `Seat: not assigned`). 변경 파일 41개로 150개 한도에 걸리지 않았고 종료 코드 0, `review_completed`, 지적 0건이었다. 유효·보류·오탐 모두 0이라 고칠 것이 없다. 이 수치는 서브에이전트의 보고에서 옮겼고 이 세션이 CLI를 직접 돌리지는 않았다.
+- 서브에이전트가 CLI 밖에서 소스를 읽은 소견: 문의 링크의 `rel="noopener"`와 주소 검사, 예시 질문을 텍스트로만 그리는 것(`dangerouslySetInnerHTML` 없음), 문제 글에 질문 본문이 실리지 않는 것, 코드 포인트 100자와 요청 글자 수 가운데 작은 쪽으로 거르는 것. 눈에 띄는 문제는 없었다(그 소견은 CLI 결과가 아니다).
+- `llm_local`: 변경 경로에 `src/`, `pyproject.toml`, `uv.lock`, `tools/llm_local*`가 하나도 없어(`git diff --name-only origin/dev...HEAD`로 대조했다) 병합 조건의 범위 밖이다. 돌리지 않는다.
 
 이 세션의 제목은 `feature/10-example-questions-and-contact-link`(인계하며 `<브랜치> (인계함)`으로 바꾼다).
 open-session을 부른다 2026-12-03T13:14:42Z
+open-session을 부른다 2026-12-03T19:53:45Z
