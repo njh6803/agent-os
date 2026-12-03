@@ -74,6 +74,14 @@
 
 다시 돌린 것: `uv run ruff check .`과 `uv run ruff format --check .` 통과(2770개). `uv run python tools/run_checks.py` 전부 `Passed`(`pytest` 579.0초, `web-verify` 627.4초, `check-ticket`은 스테이지한 뒤 통과). `mutate.py` 두 표는 위대로 기대대로. 사진 비교는 `notice-full-card` 정답을 다시 만든 뒤 다른 사진이 바뀐 것은 없었다(`git status`로 봤다).
 
+## PR 직전 CodeRabbit CLI
+
+`coderabbit-review` 서브에이전트가 CLI 0.7.5로 돌렸다(`Seat: not assigned`, `Plan: Free`였고 좌석 거절 없이 `review_completed`로 끝났다. 변경 파일 74개라 150개 한도에 걸리지 않아 좁히지 않았다). 지적 3건, 유효 1(Major)·오탐 2였고 즉시 고칠 것은 없었다. 아래 판정의 근거는 서브에이전트가 코드를 읽고 내린 것이고 이 세션이 호출부를 다시 읽은 것은 아니다. 유효 1건이 `EMBED.md`에 이미 적혀 있다는 것만 이 세션이 `grep`으로 봤다(156번 줄).
+
+- **유효·보류: 저장한 대화가 있는 채로 뜰 때 첫 물음이 `notice-required`를 받으면 고지를 확인한 뒤에도 화면이 풀리지 않는다.** `restore`가 `unauthorized`로 끝나 다시 돌지 않기 때문이다. 위 "열린 문제"와 같은 일이고 이 PR이 받아들인 한계다. 대화 상태의 `no-token` 길을 가르는 변경이라 이 티켓에서 고치지 않고, 아래 "다음"의 셋째 줄이 가리킨다.
+- **오탐: `keeper.ts`의 `observe?.(answer)`가 던지면 `tail`이 거부 상태가 된다.** 관찰자는 `connect`의 호출부 하나이고 React `setState`뿐이라 던지지 않는다.
+- **오탐: 설정이 오기 전에 요청이나 고지 확인을 우회한다.** `ConnectedWidget`이 값 파일과 위젯 설정을 둘 다 받은 뒤에만 `connection`을 지어 그 전에는 토큰을 묻지 않고 입력창도 막혀 있다.
+
 ## LLM 테스트
 
 - `uv run --env-file ../../../.env pytest -m llm_widget -q`: 1개 통과, 159.20초. 출력의 합계는 LLM 토큰 17,050(입력 16,785, 출력 265), 트레이스 2개, 모델 호출 4건이다.
@@ -100,3 +108,6 @@
 - 티켓 09가 06과 07이 함께 닿는 두 자리를 짓는다: `notice-required`에 실린 `signedIn`·`name`으로 덮개 위에 이름 줄을 그리는 것과, 로그인 전 `signed-out`에는 고지 줄을 그리지 않는 예외다. 이 판의 06은 이름 줄 없이 덮개만 서고 고지 줄은 로그인 전에도 선다.
 - 질문 요청 경로가 받은 `notice-required`에 알림이 함께 남는 것(위 열린 문제)은 대화 상태의 `no-token` 길을 가르는 변경이라 따로 다룬다(요청을 되돌려 입력창에 넣는 처리와 함께).
 - 티켓 12가 위젯 테스트 페이지의 덮개를 위젯의 것으로 바꾼다.
+
+인계: 커밋 뒤(컨텍스트가 인계 문턱을 넘었다). 커밋 07bc38513까지 마쳤고 푸시와 PR은 새 세션이 한다. 이 일지는 새 세션이 이어 쓴다.
+open-session을 부른다 2026-12-03T09:52:22Z
