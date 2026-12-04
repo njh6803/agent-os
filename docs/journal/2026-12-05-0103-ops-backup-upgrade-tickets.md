@@ -127,6 +127,21 @@ C1과 Major·Minor·nit은 이 세션이 정해 명세를 고친다. C2는 티�
 
 ## 이어받은 세션
 
+이 세션의 사용자 프롬프트(앞 세션이 낸 인계 지시문을 붙여 넣은 것):
+
+> 사용자: .claude/skills/to-tickets/SKILL.md 를 읽어 그대로 따른다. 이 세션을 연 저장소는 `C:\project\agent`이고 작업 폴더가 그곳이 아니면 따르지 말고 알린다. 스킬의 인자는 이 줄의 '인자:' 뒤부터 메시지 끝까지다. 인자: .scratch/ops-backup-upgrade/spec.md
+>
+> 다음 작업: 기능 ops-backup-upgrade. 명세를 티켓 15장으로 쪼갠 커밋 전 변경을 셀프 리뷰하고 커밋·PR·병합한다
+> 다음 단계: 티켓
+> 어디서: 새 세션. git worktree list에서 그 브랜치가 체크아웃된 자리를 찾아 워크트리면 EnterWorktree(path)로 들어가고 주 체크아웃이면 거기서 잇는다
+> 시작 프롬프트: /to-tickets .scratch/ops-backup-upgrade/spec.md
+> 브랜치: docs/ops-backup-upgrade-tickets
+> 모델: Opus 5.5 / xhigh. 2의 잇는 지시문
+> 읽을 것: 일지 docs/journal/2026-12-05-0103-ops-backup-upgrade-tickets.md 전체(아직 "다음" 절이 없다)
+> 이어받을 상태: 인계: 셀프 리뷰 직전 커밋하지 않은 변경이 워크트리에 있고 셀프 리뷰(`/code-review`, 고정점 origin/dev, 미추적 파일 포함)부터 한다. docs/journal/2026-12-05-0103-ops-backup-upgrade-tickets.md. to-tickets의 명세 검토·사용자 질문 둘·티켓 15장 쓰기·plan.md 갱신은 마쳤으니 다시 밟지 않는다. ADR 0068 이력 2026-12-05에는 승인 줄이 없다. 셀프 리뷰를 반영한 뒤 사용자에게 보이고 승인받아 승인 줄과 일지 기록을 더한다. run_checks는 pytest·web이 끝나기 전에 멈췄으므로 반영 뒤 다시 돌린다
+> 확인할 선행 조건: 없음
+> 이번 요청 범위: 티켓까지
+
 - 지시문대로 세션 제목을 `docs/ops-backup-upgrade-tickets`로 바꾸고, `git worktree list`에서 이 브랜치가 체크아웃된 `.claude/worktrees/ops-backup-upgrade-tickets`를 찾아 `EnterWorktree(path)`로 들어갔다. 커밋하지 않은 변경(명세, ADR 0068, 기능 계획, 티켓 15장, 이 일지)이 그대로 있었다.
 - `uv run python tools/sibling_overlap.py`: 번호 겹침과 함께 고친 파일이 없었다.
 
@@ -207,3 +222,122 @@ Critical과 Major는 없었다. 확인했다고 보고한 것: 티켓의 Blocked
 > 이력 끝에 '2026-12-05에 사용자가 승인했다' 줄을 달고 일지에 기록한 뒤, 검사가 끝나면 커밋·PR·병합으로 갑니다.
 
 고르지 않은 선택지는 "규칙의 자리를 다시 정함"(②를 다시 정한다. 예: 규칙을 어댑터에 두기. 명세의 "층과 포트"와 티켓 06~09를 다시 고쳐야 해서 PR이 그만큼 늦어진다)이었다. 이 화면으로 확인받은 요약은 위 질문의 ①과 ②, 그리고 `tech.md` 문장과 헌법 3.1.13이다. ADR 0068 이력 2026-12-05 끝에 승인 줄을 달았다.
+
+## 커밋
+
+`85893cd96` "docs: 백업과 판 올림 명세를 검토해 고치고 티켓 열다섯으로 나눈다 (ops-backup-upgrade)". 커밋 전에 `git branch --show-current`가 `docs/ops-backup-upgrade-tickets`였고, `uv run python tools/sibling_overlap.py`는 "이 브랜치의 새 번호: 헌법 3.1.13", "번호 겹침 없음", "함께 고친 파일 없음"을 찍었다(형제가 쓴 가장 높은 헌법 판은 3.1.12).
+
+pre-commit(커밋 명령의 출력에서 봤다): ruff 둘은 `.py`가 없어 Skipped, 검사 러너의 check-ticket, check-notes, lint-imports, zizmor, check-instructions, check-type-escapes, pyright, pyright-linux, run-hooks, pytest(698.7s), web-verify(769.6s)가 Passed, 마크다운 표, 줄 구분 문자, 변이 표, 헌법 판 검사가 Passed, 카나리아 명세는 해당 파일이 없어 Skipped, commit-msg가 Passed였다. 인용 대조는 경고 10건을 냈고 모두 이 일지 안이다. 사용자 질문의 원문(저장소의 다른 자리에 없다), 이번에 고쳐 없앤 옛 문장(`Clock`과 pyright 문장, 명세의 옛 날짜 문장), 티켓에 백틱으로 쓴 문장을 백틱 없이 옮긴 인용이라 고치지 않는다.
+
+## 인계 2
+
+커밋 뒤 `hook_handoff`가 왔다. 세션 컨텍스트 339,722토큰, 문턱 200,000, 경계 `커밋 뒤`다. `handoff.md` 1의 인계하지 않는 때 다섯은 모두 해당하지 않았다. 커밋은 성공했고(종료 0), 범위 "티켓까지"는 커밋에서 끝나지 않으며(PR과 병합이 남았다), 이어받을 상태는 `인계: 셀프 리뷰 직전`이라 이 경계와 다르고, `인계 못함` 줄이 없으며, `get_session` self에 `parentSessionId`가 없다.
+
+- 이 세션의 지금 제목은 `docs/ops-backup-upgrade-tickets`다.
+- 이 브랜치에 열린 PR이 없으므로 "다음 단계"는 지시문의 "티켓"을 옮긴다.
+- 인계 지시문(`handoff.md` 3, `directive.md`):
+
+```text
+다음 작업: 기능 ops-backup-upgrade. 티켓 15장과 셀프 리뷰 반영을 커밋한 브랜치를 PR 직전 리뷰를 거쳐 PR로 열고 병합한다
+다음 단계: 티켓
+어디서: 새 세션. git worktree list에서 그 브랜치가 체크아웃된 자리를 찾아 워크트리면 EnterWorktree(path)로 들어가고 주 체크아웃이면 거기서 잇는다
+시작 프롬프트: /to-tickets .scratch/ops-backup-upgrade/spec.md
+브랜치: docs/ops-backup-upgrade-tickets
+모델: Opus 5.5 / xhigh. 2의 잇는 지시문
+읽을 것: 일지 docs/journal/2026-12-05-0103-ops-backup-upgrade-tickets.md 전체(아직 "다음" 절이 없다)
+이어받을 상태: 인계: 커밋 뒤 커밋 85893cd96까지 셀프 리뷰 두 축의 반영, ADR 0068 이력 2026-12-05의 사용자 승인, run_checks와 pre-commit 통과를 마쳤고 다시 밟지 않는다. 남은 단계는 PR 직전 리뷰(coderabbit-review, CLI가 돌지 못하면 /security-review와 bug-perf-review를 나란히. 밀 주장은 일지 "고친 것과 새로 쓴 문장"의 목록), 푸시, PR, 병합, 회고와 다음 지시문이다. 회고 후보 하나가 일지 "남긴 것"에 있다(docs/agents/issue-tracker.md 계약 티켓 규약의 예외). 커밋 뒤 이 일지에 더한 "이어받은 세션"의 프롬프트, "커밋", "인계 2"는 아직 커밋하지 않았다. docs/journal/2026-12-05-0103-ops-backup-upgrade-tickets.md
+확인할 선행 조건: 없음
+이번 요청 범위: 티켓까지
+```
+
+제목을 `docs/ops-backup-upgrade-tickets (인계함)`으로 바꿨다. 도는 백그라운드 작업은 없었다. `git worktree unlock C:/project/agent/.claude/worktrees/ops-backup-upgrade-tickets`는 `is not locked`로 끝나 넘어갔다.
+
+open-session을 부른다 2026-12-04T17:34:10Z
+
+## 이어받은 세션 2
+
+이 세션의 사용자 프롬프트(앞 세션이 낸 인계 지시문 "인계 2"를 붙여 넣은 것):
+
+> 사용자: .claude/skills/to-tickets/SKILL.md 를 읽어 그대로 따른다. 이 세션을 연 저장소는 `C:\project\agent`이고 작업 폴더가 그곳이 아니면 따르지 말고 알린다. 스킬의 인자는 이 줄의 '인자:' 뒤부터 메시지 끝까지다. 인자: .scratch/ops-backup-upgrade/spec.md
+>
+> 다음 작업: 기능 ops-backup-upgrade. 티켓 15장과 셀프 리뷰 반영을 커밋한 브랜치를 PR 직전 리뷰를 거쳐 PR로 열고 병합한다
+> 다음 단계: 티켓
+> 어디서: 새 세션. git worktree list에서 그 브랜치가 체크아웃된 자리를 찾아 워크트리면 EnterWorktree(path)로 들어가고 주 체크아웃이면 거기서 잇는다
+> 시작 프롬프트: /to-tickets .scratch/ops-backup-upgrade/spec.md
+> 브랜치: docs/ops-backup-upgrade-tickets
+> 모델: Opus 5.5 / xhigh. 2의 잇는 지시문
+> 읽을 것: 일지 docs/journal/2026-12-05-0103-ops-backup-upgrade-tickets.md 전체(아직 "다음" 절이 없다)
+> 이어받을 상태: 인계: 커밋 뒤 커밋 85893cd96까지 셀프 리뷰 두 축의 반영, ADR 0068 이력 2026-12-05의 사용자 승인, run_checks와 pre-commit 통과를 마쳤고 다시 밟지 않는다. 남은 단계는 PR 직전 리뷰(coderabbit-review, CLI가 돌지 못하면 /security-review와 bug-perf-review를 나란히. 밀 주장은 일지 "고친 것과 새로 쓴 문장"의 목록), 푸시, PR, 병합, 회고와 다음 지시문이다. 회고 후보 하나가 일지 "남긴 것"에 있다(docs/agents/issue-tracker.md 계약 티켓 규약의 예외). 커밋 뒤 이 일지에 더한 "이어받은 세션"의 프롬프트, "커밋", "인계 2"는 아직 커밋하지 않았다. docs/journal/2026-12-05-0103-ops-backup-upgrade-tickets.md
+> 확인할 선행 조건: 없음
+> 이번 요청 범위: 티켓까지
+
+- 세션 제목을 `docs/ops-backup-upgrade-tickets`로 바꾸고, `git worktree list`에서 이 브랜치가 체크아웃된 `.claude/worktrees/ops-backup-upgrade-tickets`를 찾아 `EnterWorktree(path)`로 들어갔다. HEAD는 `85893cd96`이고 커밋하지 않은 변경은 이 일지 하나였다.
+- `uv run python tools/sibling_overlap.py`: "이 브랜치의 새 번호: 헌법 3.1.13", "번호 겹침 없음", "함께 고친 파일 없음"(형제가 쓴 가장 높은 헌법 판은 3.1.12).
+- `git fetch origin` 뒤 `origin/dev`는 `fc0d746d8` 그대로라 합칠 것이 없었다.
+
+## PR 직전 리뷰
+
+### CodeRabbit CLI(`coderabbit-review` 서브에이전트)
+
+서브에이전트의 보고를 옮긴다. CLI 0.7.5에서 `coderabbit auth status`는 계정·제공자·조직과 `Review access` 줄을 냈고 `Seat:` 줄은 없었다. `coderabbit review --agent --include-untracked --base origin/dev`는 연결 단계에서 바로 끝났고, 오류 글은 "Your CodeRabbit session or Git provider access could not be authenticated. Run coderabbit auth login, then retry the review."였다. 리뷰가 시작되지 않아 지적은 0건이 아니라 없음이다. `coderabbit auth login`은 대화형이라 돌리지 않았다. 그래서 대체 둘(`/security-review`, `bug-perf-review`)을 나란히 돌린다(`docs/constitution/operations.md` 리뷰 파이프라인 2).
+
+서브에이전트가 덤으로 "고친 것과 새로 쓴 문장"의 밀 주장 여섯을 근거 파일을 열어 대 봤다(코드를 읽은 것이다). 모두 맞다고 했다. `Clock`은 `src/agent_os/core/ports.py`에서 `now()`와 `new_run_id()`만 있다. `tools/run_checks.py`의 `pyright_checks`는 리눅스가 아니면 `pyright`와 `pyright-linux` 둘을 낸다. cronsim과 `tzdata`는 `pyproject.toml`의 import-linter 계약에 이름이 없다. `tests/tools/test_hook_edit_during_commit.py`는 457줄과 472줄에서 `sys.platform`으로 단언을 가른다. 티켓 15의 `deploy/standalone/README.md` 인용 네 문장은 글자 그대로 있다. `src/agent_os/http/accounts.py` 머리 독스트링은 규칙을 `http`에, 줄 읽고 적기만 어댑터에 둔다. 서브에이전트가 확인하지 못했다고 한 것은 둘이다. CI의 `uv run pyright`(`ci.yml` 97줄)가 어느 잡(그 잡의 `runs-on`)에 속하는지, 404·409 판정을 `http`에 두는 명세 본문의 세부다.
+
+### 버그·성능(`bug-perf-review` 서브에이전트)
+
+기준 `fc0d746d8`, 범위 20개 파일. 서브에이전트는 코드가 없는 변경이라 함수를 불러 보지 않았고 문서와 설정을 읽어 판정했다고 했다. 티켓 02·05·10~13은 끝까지 읽지 않았다고 했다. 밀 주장 열(일지 "고친 것과 새로 쓴 문장"의 목록에 `issue-tracker.md` 예외, 오류 글 찍기의 자리, 06의 치우기, 07의 `cron_library`를 더한 것)은 모두 근거와 맞다고 했다. 앞의 CodeRabbit 서브에이전트가 확인하지 못한 두 가지도 닫았다. `.github/workflows/ci.yml`에서 `uv run pyright`(97줄)는 잡 `python`에 들고 그 `runs-on`은 52줄의 `ubuntu-24.04`다. 404·409 판정은 명세 "층과 포트"(403·405줄), ADR 0068 이력 2026-12-05(167줄), 티켓 06(20·25줄)이 같은 말을 한다. "Blocked by"는 모든 티켓이 기대는 앞 티켓을 직접이나 이어서 포함한다고 했다.
+
+지적은 Minor 둘이고 본 세션이 원문을 열어 판정했다.
+
+- **Minor 1. 별도 프로세스의 앞머리(01:57, 04:32).** 01의 24줄은 시험이 조립 함수를 `monkeypatch`로 갈아 끼운다고 적는데, 57줄의 `kill -9` 사례는 만들기 명령을 별도 프로세스로 띄운다. `monkeypatch`는 자식 프로세스에 닿지 않는다. 명세 Testing Decisions 1(479줄)도 "그 프로세스의 도구 앞머리를 오래 자는 명령으로 바꿔 잰다"고만 적고 길은 적지 않았다. **유효, 고쳤다.** 01에 "시험은 조립 함수를 오래 자는 앞머리로 갈아 끼운 뒤 명령의 `main`을 부르는 짧은 파이썬 코드를 `sys.executable -c`로 띄운다"와, 운영에서 앞머리가 비어 있으므로(명세 "도구를 띄우는 이음매") 앞머리를 바꾸는 시험용 환경 변수나 인자를 운영 코드에 더하지 않는다는 문장을 더했다. 04에는 "01의 같은 사례와 같다"를 더했다. 02와 05는 01과 04의 사례를 위젯 쪽 이름으로 둔다고 적어 따로 고치지 않았다.
+- **Minor 2. 지우기와 남은 `.partial`(06:20).** 서버가 떠 있는 동안 서버 명령이 죽으며 남긴 `.partial`의 이름으로 목록을 읽기 전에 지우면 409("백업 중")다. 명세 "만들다 만 것 치우기"(183줄)가 치우는 때로 드는 것은 서버가 뜰 때, 만들기와 복원이 시작할 때, 목록이고 지우기는 없어 06은 명세대로다. 관리 화면은 행의 메뉴에서만 지운다(티켓 10의 29줄). **유효(의도된 동작), 지금 동작이 의도라고 06에 적었다.** 지우기에도 치우기를 더하는 길은 명세에 없는 새 때를 만드는 일이라 이 PR에서 정하지 않았다.
+
+### 보안(`/security-review`)
+
+`/security-review`의 차례대로, 커밋 `85893cd96`을 고정점 `origin/dev`와 견준 diff(250KB, 모두 마크다운)를 서브태스크 하나에 넘겨 취약점을 찾게 했다. 이 저장소에서는 명세와 티켓이 구현에 시키는 설계라, 쓰인 그대로 지었을 때 새 취약점이 생기는지를 보게 했다. 서브태스크는 문턱(확신 0.8 이상, High나 Medium)을 넘는 지적이 없다고 했고, 그래서 거짓 양성을 거르는 둘째 단계는 돌 것이 없었다.
+
+서브태스크가 살펴보고 뺀 후보는 열하나다. 백업 관리 경로의 권한(명세 374줄의 `manage_backups`, 라우터에 걸린 권한 검사와 전수 검사), `DELETE /backups/{name}`의 경로 조작(`verbatim`과 시작과 끝이 고정된 이름 패턴, 지울 파일은 포트가 돌려준 목록에서 고른다), 도구 실행의 명령 주입과 비밀번호(`PGPASSWORD`와 낱 인자, 명령줄에 사용자 입력이 없다), 오류 글(`psql`의 `ERROR:` 줄에 값이 실릴 수 있지만 운영자의 터미널로만 간다), tar 풀기의 경로 조작, 덤프의 SQL과 `psql` 메타 명령, cron과 시간대 입력, 백업 파일의 권한(디스크의 비밀이라 지시대로 뺐다), 복원한 서버에서 옛 로그인이 다시 통하는 것(`rotate-key` 안내), 잠금·넣기와 꺼내기·판 내기·견본 스크립트, 하드코딩된 비밀(diff와 일지를 grep해 없었다)이다.
+
+- **tar 풀기의 거름(티켓 04).** 서브태스크는 명세와 04가 안전하게 푸는 법을 적지 않았고, 파이썬 3.12에서 거름 없이 `extractall`을 쓰면 묶음을 모두 믿는다고 했다. 백업 볼륨에 파일을 넣는 길이 서버와 호스트의 운영자뿐이고 백업이 원래 완전 신뢰 대상이라 문턱 아래(깊은 방어, Low)로 뺐다. 고치는 값이 문장 하나라 **고쳤다.** 04의 풀기 줄에 "`tarfile`의 `filter="data"`로 해서 폴더 밖을 가리키는 경로와 링크를 받지 않는다"를 더했다. 위젯 복원(05)은 데이터베이스만 다루고 폴더를 풀지 않아 고치지 않았다(05의 16줄). `pyproject.toml`의 `filterwarnings`는 `RuntimeWarning`과 unraisable만 오류로 올려(138~142줄을 읽었다), 거름 없이 풀 때의 `DeprecationWarning`이 시험을 빨갛게 하지 않는다. 그 경고는 `uv run python -W error::DeprecationWarning -c …`로 빈 묶음을 거름 없이 풀어 3.12.10에서 "Python 3.14 will, by default, filter extracted tar archives …"로 나는 것을 손으로 봤다(`requires-python = "==3.12.*"`). 그래서 문장으로 적지 않으면 구현이 거름 없이 지나갈 수 있었다.
+
+## 회고
+
+병합 전에, 이 브랜치의 일지 전체(앞 두 세션이 쓴 절과 이 세션의 절)를 놓고 돌았다. 후보는 열일곱이다. 승인이 여덟(모두 대기열로 갔고 이 세션에서 반영한 것은 없다), 기각이 여덟, 사람 몫이라 회차를 더하지 않는 것이 하나이고 넘김은 없다.
+
+승인한 여덟 가운데 일곱은 회차로 세는 것이다. 구현 때 실리는 지침(`to-tickets`의 이음매와 넘김 문단, `docs/agents/issue-tracker.md`의 계약 티켓 문장, `CLAUDE.md` 작업 규약 4, 사람에게 보이는 글)을 어겨 리뷰가 잡았거나, 열린 항목이 이미 처방한 사건이다. 나머지 하나는 고침이다. 층은 각 항목의 `어디로` 줄이 정하고, 모두 PR 하나로 되돌릴 수 있다. 같은 일을 다룬 항목은 `uv run python tools/queue_open_rows.py --search <낱말>`로 찾았다.
+
+| 사건 | 간 자리와 더한 뒤의 회차 |
+|---|---|
+| 명세의 `kill -9` 사례를 티켓 01·04로 옮기며 `monkeypatch`가 별도 프로세스에 닿지 않는 것을 보지 않았고(PR 직전 `bug-perf-review` Minor 1), 06의 지우기 시험이 가짜 어댑터로는 잴 수 없었다(셀프 리뷰 명세 축 Minor) | `ticket-test-seam-unchecked-again` 5회차(0106의 5회차) |
+| 결정이 바뀌었는데 `tech.md`의 "둘 다 adapters가 쓴다"가 남았다(셀프 리뷰 명세 축 Major) | 대기열 420, 18회차 |
+| 앞 일지 "다음"의 "프로브를 다시 돌릴 때"를 07에 두지 않았고, 04가 기대는 오류 글 찍기 자리를 01·02에 두지 않았다(셀프 리뷰 두 축 Minor) | `handoff-order-assumed-between-features` 6회차(0003 가족의 바탕 꼴) |
+| 계약에 경로를 더하는 06·07·09가 첫 티켓이 아닌데 예외와 까닭을 적지 않았다(셀프 리뷰 두 축 Minor) | `contract-ticket-not-first-unexplained` 2회차 |
+| 티켓 01·03이 "느낌표 PR"을 풀이 없이 썼다(셀프 리뷰 표준 축 Nit) | `ticket-term-unexplained-at-first-use` 7회차 |
+| 커밋 `85893cd96`의 인용 대조 경고 10건이 선택 화면의 질문 원문, 고쳐 없앤 옛 문장, 백틱을 뗀 인용이었다 | 대기열 563, 7회차 |
+| 문서만 바꾼 커밋 `85893cd96`의 pre-commit이 pytest 698.7초, web-verify 769.6초였다 | `docs-only-commit-precommit-slow-again` 35회차 |
+| `coderabbit-review` 정의 3단계가 인증 오류에 `auth status` 출력을 보고하라고 해 보고에 계정 줄(메일 주소)이 실렸다. 정의의 끝 줄은 그 보고를 받은 턴에 공개 저장소의 일지로 옮기라고 한다. 이 세션은 그 줄을 옮기지 않았다 | 새 항목 `coderabbit-auth-error-report-carries-account` 1회차(고침) |
+
+- 이번 회고로 5회차가 된 것은 `ticket-test-seam-unchecked-again`이다. 처방이 `to-tickets` 문장과 이미 있는 카나리아의 확인이라 새 훅·검사를 더하는 조건이 아니어서 `tools/hook_report.py`는 돌리지 않았다.
+- 새 항목은 고침이라 사건 하나로 반영할 수 있지만, 이 PR은 티켓을 쓰는 면제 PR이고 같은 대상 파일(`.claude/agents/coderabbit-review.md`)의 열린 `coderabbit-review-cli-not-run-no-reason`(7회차)이 chore로 열릴 때 함께 묶이게 대기열에 두었다.
+- 만료할 항목은 없었다. 작업 트리로 센 출력과 `--ref origin/dev`를 붙인 출력이 모두 그렇게 냈다.
+
+기각한 여덟은 다음과 같다.
+
+- PR 직전 `bug-perf-review` Minor 2(남은 `.partial`의 이름으로 지우면 409)와 `/security-review`가 깊은 방어로 남긴 tar 풀기의 거름. 명세에 없던 설계의 빈틈을 리뷰가 잡은 것이라 리뷰가 제 몫을 했다. 거름은 ruff의 해당 규칙(`S202`)이 켜져 있지 않지만(`pyproject.toml`의 `select`를 읽었다) 구현에서 난 실수가 아직 없다.
+- 셀프 리뷰가 잡은 사실 문장의 틀림(`Clock`의 메서드 수, pyright가 보는 갈래), 06의 목록 치우기 빠짐. 리뷰가 잡도록 둔 기준을 리뷰가 잡았다.
+- 티켓 15의 인용이 원문과 달랐던 것과 시험 이름 "되돌림". 이미 있는 `tools/check_quotes.py`와 리뷰가 잡았다.
+- 03의 크기. 사용자가 크다는 설명을 보고 승인했고 사건이 없다.
+- 도구 호출 사이에 영어 문장을 두 번 쓴 것. 이미 있는 훅이 그 자리에서 알렸다.
+- 앞 세션들의 선택 화면을 `hook_choice_facts`가 네 번 막은 것과 큰 Read의 알림. 이미 있는 훅이 막거나 알렸다.
+- 컨텍스트 문턱으로 두 번 인계한 것. `handoff.md`가 정한 동작이다.
+- 스크래치 스크립트를 다시 쓸 때 프로브 규칙 훅이 두 번 막은 것과 heredoc 길이 훅이 한 번 막은 것. 측정 스크립트가 아니었고, 훅이 정한 대로 같은 호출로 지나가거나 둘로 나눠 붙였다.
+
+사람 몫이라 회차를 더하지 않는 것은 CodeRabbit CLI의 인증 오류다. 대기열 570(사람 몫, PR 직전 CLI 축이 비어 있다)이 같은 축을 다루고, 그 항목의 상태대로 회차를 더하지 않는다. 다시 돌리려면 사람이 `coderabbit auth login`을 친다. 이번에는 대체 둘이 그 자리를 맡았다.
+
+## 다음
+
+- **다음 단계는 구현이다.** 막는 것이 없는 `ready-for-agent` 티켓이 셋(01 Agent OS 쪽 백업 만들기·목록 명령, 12 릴리스 노트 '바뀐 예시 플러그인', 13 옛 트레이스 견본과 읽기 시험)이라 결정표의 나란히 여는 구현이다. 시작 프롬프트는 티켓마다 `/implement .scratch/ops-backup-upgrade/issues/<NN>-<slug>.md`이고 모델은 `Sonnet 5.5 / high`다. 02는 01을, 03은 01·02를 기다린다.
+- **티켓이 받을 것.** 앞 일지 "다음"이 넘긴 것은 받는 티켓에 적었다(위 "티켓을 쓴 것"). 01이 테스트 컨테이너 안에서 도구를 부르는 이음매가 CI의 서비스 컨테이너에서 서는지를 처음 본다. 서지 않으면 CI만 러너에 도구를 까는 길로 바꾸고 명세 Testing Decisions와 일지에 적는다.
+- **CodeRabbit CLI.** 이 PR의 PR 직전 리뷰는 CLI가 인증 오류로 돌지 못해 대체 둘이 맡았다. 다음 PR 전에 사람이 `coderabbit auth login`을 치면 CLI 축이 돌아온다.
+- **병합 뒤.** 이 PR은 워크트리에서 병합하므로 주 체크아웃을 당기지 않는다. 새 세션이 워크트리에 들어가기 전에 `tidy-checkouts`를 돈다.
+- **대기열.** 이번 회고로 `ticket-test-seam-unchecked-again`이 5회차가 되어 chore 계기에 더해졌다. 이 PR은 기능의 마지막 티켓이 아니라 chore 차례가 아니다.
