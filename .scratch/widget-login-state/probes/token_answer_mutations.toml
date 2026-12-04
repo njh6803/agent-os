@@ -292,7 +292,9 @@ file = "web/apps/widget/components/pages/drivers.ts"
 old = '''
   if (answer.kind !== "token" || bundle === null) {
     const because =
-      answer.kind === "signed-out" || answer.kind === "denied" ? answer.kind : "unreadable";
+      answer.kind === "signed-out" || answer.kind === "denied" || answer.kind === "no-opener"
+        ? answer.kind
+        : "unreadable";
     return { kind: "no-token", because };
 '''
 new = '''
