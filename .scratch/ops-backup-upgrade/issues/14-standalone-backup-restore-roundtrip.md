@@ -14,7 +14,7 @@
 
 - [ ] `web/packages/e2e-standalone`에서 계정 하나와 echo 에이전트의 실행 하나와 위젯 설정을 만든 뒤, 두 쪽을 서버 명령으로 백업한다. 명령은 배포 안내에 실을 꼴 그대로 폴더 인자를 모두 준다(`docker compose run --rm --no-deps serve agent-os backup create --plugins-root /app/plugins --traces /data/traces --backups /data/backups`와 위젯 쪽의 같은 꼴)
 - [ ] 백업을 `docker compose cp serve:/data/backups/<이름>.tar <호스트 폴더>`(위젯 쪽은 `widget-admin:`)로 꺼낸다
-- [ ] 볼륨이 하나도 없는 새 배치(다른 프로젝트 이름)에 데이터베이스만 띄우고, 꺼낸 파일의 권한을 600으로 둔 채 넣기 명령(`docker compose run --rm --no-deps -T --entrypoint sh serve -c 'cat > /data/backups/<이름>.tar' < <파일>`, 위젯 쪽은 `widget-admin`과 그 백업 폴더)으로 넣는다. 넣은 파일이 uid 10001 소유인지 본다
+- [ ] 볼륨이 하나도 없는 새 배치(다른 프로젝트 이름)에 데이터베이스만 띄우고, 꺼낸 파일의 권한을 600으로 둔 채 넣기 명령(`docker compose run --rm --no-deps -T --entrypoint sh serve -c 'set -C; cat > /data/backups/<이름>.tar' < <파일>`, 위젯 쪽은 `widget-admin`과 그 백업 폴더)으로 넣는다. 넣은 파일이 uid 10001 소유인지 본다. 같은 파일을 같은 이름으로 한 번 더 넣으면 0이 아닌 코드로 끝나고, 먼저 넣은 파일의 sha256이 그대로인지 본다. 지우는 명령(`docker compose run --rm --no-deps -T --entrypoint rm serve /data/backups/<이름>.tar`, 위젯 쪽은 `widget-admin`과 그 백업 폴더)으로 그 파일을 지우면 같은 이름으로 다시 들어가고 sha256이 꺼낸 파일과 같다(명세 "배포 안내의 명령"의 넣기).
 - [ ] 두 쪽을 같은 폴더 인자와 `-T --yes`로 복원하고 띄운다. 같은 계정으로 로그인되고, 실행 목록과 그 트레이스와 위젯 설정이 같다
 - [ ] 위젯 관리 서버 이미지로 친 `docker compose run --rm --no-deps widget-admin widget-admin backup …`이 이 PC의 Docker Desktop에서 도는 것을 이 왕복이 본다(명세 "리눅스에서 다시 볼 것"의 위젯 글머리). 리눅스 셸에서 따라 치는 것은 15다
 - [ ] 넣기 명령이 이 배치에서 서지 않으면 배포 안내에 적을 꼴이 없어지므로, 멈추고 사람에게 묻는다(명세 "배포 안내의 명령"의 넣기)

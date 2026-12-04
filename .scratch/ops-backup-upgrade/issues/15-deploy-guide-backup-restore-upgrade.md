@@ -14,7 +14,7 @@
 
 - [ ] 백업: 두 쪽의 서버 명령(폴더 인자를 모두 적은 꼴)과 꺼내기 명령(`docker compose cp`). 백업에는 비밀번호 해시와 로그인 서명 키가 들므로 비밀로 다루라고 적는다
 - [ ] 복원: 서버를 멈추고 데이터베이스만 띄운 채 `run --no-deps`로 친다. 복원이 성공으로 끝나기 전에는 서버를 띄우지 않는다. 실패하면 같은 백업으로 다시 친다. 복원한 서버에서는 백업한 때의 로그인이 기한 안이면 다시 통하므로, 옛 로그인을 모두 끊으려면 `agent-os operator rotate-key`를 친다(명세 "복원한 서버의 로그인")
-- [ ] 넣기: 표준 입력 꼴(`docker compose run --rm --no-deps -T --entrypoint sh serve -c 'cat > /data/backups/<이름>.tar' < <파일>`)이다. `chmod 644`는 적지 않는다. 호스트의 폴더에 백업을 두는 길은 적지 않는다
+- [ ] 넣기: 표준 입력 꼴(`docker compose run --rm --no-deps -T --entrypoint sh serve -c 'set -C; cat > /data/backups/<이름>.tar' < <파일>`)이다. `set -C`는 같은 이름의 백업이 이미 있으면 그 파일을 비우지 않고 넣기를 실패로 끝낸다. 안내는 `cannot create …: File exists`가 같은 이름의 백업이 이미 있다는 뜻이라고 적는다(명세 "배포 안내의 명령"의 넣기). 전송이 끊겨 반쯤 남은 파일이 이름을 차지하면 같은 명령이 같은 오류로 막히므로, 그 파일을 지우는 명령(`docker compose run --rm --no-deps -T --entrypoint rm serve /data/backups/<이름>.tar`, 위젯 쪽은 `widget-admin`)을 함께 적고 지운 뒤 다시 넣으라고 한다. `chmod 644`는 적지 않는다. 호스트의 폴더에 백업을 두는 길은 적지 않는다
 - [ ] 판 올림과 판 되돌리기의 차례(ADR 0068 결정 "판 올림", "판 되돌리기"), 배포 파일 묶음을 푼 폴더의 사본을 남기는 것, 이미 낸 판에서 올릴 때는 그 판의 "올릴 때 할 일" 원고(03)를 보라는 것. 부 판만 바뀌는 PostgreSQL digest의 올림에는 따로 할 일을 적지 않는다
 - [ ] 새 서버로 옮기기의 차례(ADR 0068 결정 "새 서버로 옮기기")
 - [ ] 예시 플러그인: 목록 보기(`docker compose run --rm --no-deps -T --entrypoint ls serve /usr/share/agent-os/plugins/agents`, `mcp`·`skills`·`models`도 같다)와 받기(`docker compose run --rm --no-deps -T --entrypoint cp serve -r /usr/share/agent-os/plugins/agents/<이름> /app/plugins/agents/`). 그 이름이 플러그인 폴더에 이미 있으면 먼저 옮겨 두라고 적는다. 릴리스 노트의 '바뀐 예시 플러그인' 절을 가리킨다
