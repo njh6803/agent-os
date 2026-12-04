@@ -76,6 +76,14 @@
 - 위젯 e2e(`pnpm -C web/apps/widget exec playwright test`, 손으로 쳤다): URL 방식 셋을 포함해 통과했고 `widget.e2e.ts:348` 한 건이 처음에 흔들렸다(위 "전체 러너에서 나온 흔들림"). 이 실행은 리뷰 반영 전이다. 반영 뒤에는 e2e를 다시 치지 않았다(반영이 e2e 파일에 준 변경은 머리 주석뿐이고, `WidgetFrame`의 클래스는 같은 이름의 같은 집합이다. 이것은 코드를 읽은 것이다). 위젯 테스트 페이지 e2e(`pnpm -C web/apps/portal exec playwright test`, 손으로 쳤다): 41개 통과. 단독 배포 e2e(`pnpm -C web/packages/e2e-standalone exec playwright test`, 손으로 쳤다): 새 COOP 사례 포함 통과, `deployment.e2e.ts:96` 한 번 흔들렸다. `-m llm_widget`(`uv run --env-file ../../../.env pytest -m llm_widget`, 출력을 파일로 받았다): 2개 통과. 출력의 요약 줄에서 읽은 LLM 토큰 합계 24,047(입력 23,710, 출력 337). 트레이스 3개, 모델 호출 6건. 근거는 모두 Chromium 하나다.
 - 사진 비교: 정답을 `pnpm -C web visual:widget:update`로 다시 만들었다(새 사진 10장, 기존 사진 변화 없음. `git status`로 봤다). 만든 뒤 `pnpm -C web visual:widget`(비교 모드, 손으로 쳤다)이 종료 코드 0으로 끝났다. 눈으로 본 것은 `window-first-screen-light`와 `no-opener-after-closed-light`다.
 
+## PR 직전 리뷰(2026-12-05)
+
+- **CodeRabbit CLI는 돌지 못했다.** 0.7.5가 설치되어 있고 `auth status`는 로그인으로 보였지만, 리뷰를 시작하는 단계에서 인증 오류(`coderabbit auth login`을 다시 하라는 문구)로 종료 코드 1이었다. 지적은 0건이다. `Seat:` 줄은 이 판의 출력에 없고 `Review access`만 있었다. 로그인은 사용자의 몫이라 시도하지 않았다.
+- **대체 둘을 돌렸다.** 기준 브랜치(`origin/dev`)를 합친 뒤에 돌렸다. `bug-perf-review` 서브에이전트는 코드 17개를 따라가 Critical·Major 없음, Minor 둘, Nit 셋을 냈다(코드를 읽은 판단이고 함수는 부르지 않았다). 내장 `/security-review`는 지적 없음이다(`token.ts`의 `postMessage` 검사를 읽었고 재현은 하지 않았다).
+- **Minor 1: 앞 길에서 늦게 온 `no-opener`가 새 길의 `openerGone`을 세울 수 있다. 이번에는 고치지 않는다.** `lib/keeper.ts`가 `observe`를 세대 검사 없이 부르고 `ConnectedWidget`의 `observe`는 모든 길이 같은 함수를 쓰는 것을 읽어 확인했다. 그러나 연 창이 10초 동안 답이 없는 중에 길이 바뀌어야 일어난다. 첫 토큰 요청은 값을 받은 뒤라 길이 선 다음에 나가므로 일어나기 어렵다고 본다(재현은 못 했다). 한 번 서면 길이 바뀔 때까지 풀리지 않아 영향은 커서, 길마다 자기 관찰자를 두는 고침과 시험을 다음 작업으로 넘긴다.
+- **Minor 2: 답을 기다리는 10초 동안 연 창이 닫혀도 바로 알지 못한다.** 10초 뒤 같은 결과(`no-opener`)로 끝나므로 지연뿐이다. 명세가 10초를 그대로 정해 두어 고치지 않는다.
+- **Nit 셋은 새 위험이 아니다.** 길이 바뀐 직후 한 프레임 비치는 것(`last`와 `denial`도 같다), 취소할 길이 없는 `requestToken`(이 변경 이전부터), 문서 제목을 되돌리지 않는 `onTitle`.
+
 ## 회고
 
 - **리뷰가 시험의 빈틈을 두 번 드러냈다.** 시험 순서 때문에 시험이 이름과 다른 일을 하고 있었고(변이 2), 보내기를 막는 값 하나가 다른 막음에 가려져 있었다(변이 9). 변이 표의 첫 회차는 기대대로 빨강이라고 보고했지만 두 번째 사례는 "빨간 이유가 의도한 시험인지"를 봐야 걸렸다. 같은 실수의 첫 회차라 대기열에 올리지 않는다.
@@ -83,5 +91,5 @@
 
 ## 다음
 
-- **다음 작업:** 이 티켓(11)의 PR은 사용자가 `/git-pr`로 연다. 티켓 09는 나란히 돈다. 09가 `token.ts`, `ConnectedWidget.tsx`, `EMBED.md`, 시험 하네스를 함께 고치므로 먼저 병합되는 쪽의 변경을 나중 쪽이 합친다(`tools/sibling_overlap.py`의 함께 고친 파일 목록 참고).
+- **다음 작업:** 사용자가 이 티켓(11)의 PR을 열고 병합하라고 했다(2026-12-05). 병합 뒤의 일은 위 "PR 직전 리뷰"의 Minor 1(앞 길의 늦은 `no-opener`) 고침이다. 길마다 자기 관찰자를 두고, 길 교체 직후 늦게 온 답을 다루는 시험을 `WidgetUrlWindow.test.tsx`에 더한다. 티켓 09는 나란히 돈다. 09가 `token.ts`, `ConnectedWidget.tsx`, `EMBED.md`, 시험 하네스를 함께 고치므로 먼저 병합되는 쪽의 변경을 나중 쪽이 합친다(`tools/sibling_overlap.py`의 함께 고친 파일 목록 참고).
 - **알아 둘 것:** 이 변경의 PR 본문에는 새 사진 10장(기존 사진은 바뀌지 않았다), Chromium 하나에서만 잰 것, 위젯 e2e와 단독 배포 e2e의 흔들림 한 번씩을 적는다. `-m llm_local`은 돌리지 않았다. 이 변경이 고친 파이썬 파일은 `tests/test_widget_llm.py` 하나이고, 그 파일은 `docs/constitution/operations.md` LLM 테스트의 범위(`adapters/` 전체, `core/loop.py` 등)에 들지 않는다(그 절을 Grep으로 읽었다).
