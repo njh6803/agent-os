@@ -124,14 +124,14 @@ runner = "pages"
 tests = ["apps/widget/components/pages/WidgetUrlWindow.test.tsx"]
 expect = "red"
 # 실패한 단언의 자리(다시 보내기가 막혔는지 보는 줄)로 가른다.
-expect_output = ["WidgetUrlWindow.test.tsx:318:31"]
+expect_output = ["WidgetUrlWindow.test.tsx:335:31"]
 
 [[mutation.edit]]
 file = "web/apps/widget/components/pages/ConnectedWidget.tsx"
-old = '''        locked ||
+old = '''        expiry !== null ||
         openerGone ||
         phase !== "idle" ||'''
-new = '''        locked ||
+new = '''        expiry !== null ||
         phase !== "idle" ||'''
 
 [[mutation]]

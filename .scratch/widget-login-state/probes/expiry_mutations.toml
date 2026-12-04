@@ -1,0 +1,98 @@
+# widget-login-state 티켓 09 의 변이 표. 만료 알림과 되돌려 놓는 질문이 하는 일(lib/rejection.ts, lib/returned.ts, lib/login.ts,
+# WidgetScreen.tsx, ConnectedWidget.tsx)이 시험에 실제로 닿는지 본다. 구현을 마친 뒤 지키는 값마다 변이를 하나씩 넣는다.
+#   PYTHONUTF8=1 uv run python tools/mutate.py .scratch/widget-login-state/probes/expiry_mutations.toml [번호 ...]
+# 러너는 `pnpm -C web install` 이 된 체크아웃에서 돈다.
+
+[runner.pages]
+command = ["pnpm", "exec", "vitest", "run", "--project", "widget-pages"]
+cwd = "web"
+judge = "vitest"
+
+[runner.node]
+command = ["pnpm", "exec", "vitest", "run", "--project", "node"]
+cwd = "web"
+judge = "vitest"
+
+[[mutation]]
+name = "429 를 되돌리지 않으면 거절 표 시험이 빨갛다"
+runner = "node"
+tests = ["apps/widget/lib/rejection.test.ts"]
+expect = "red"
+expect_output = ["AssertionError: expected 'settle' to be 'return'"]
+
+[[mutation.edit]]
+file = "web/apps/widget/lib/rejection.ts"
+old = '''  return status === 401 || status === 422 || status === 429 ? "return" : "settle";'''
+new = '''  return status === 401 || status === 422 ? "return" : "settle";'''
+
+[[mutation]]
+name = "되돌리는 글을 뒤에 두면 합치기 시험이 빨갛다"
+runner = "node"
+tests = ["apps/widget/lib/returned.test.ts"]
+expect = "red"
+expect_output = ["AssertionError: expected '그 뒤에 적은 글\\n앞서 보낸 질문' to be"]
+
+[[mutation.edit]]
+file = "web/apps/widget/lib/returned.ts"
+old = '''  return typed.trim() === "" ? returned : `${returned}\n${typed}`;'''
+new = '''  return typed.trim() === "" ? returned : `${typed}\n${returned}`;'''
+
+[[mutation]]
+name = "공백만 있는 입력창을 글이 있는 것으로 보면 합치기 시험이 빨갛다"
+runner = "node"
+tests = ["apps/widget/lib/returned.test.ts"]
+expect = "red"
+expect_output = ["AssertionError: expected '질문\\n  \\n ' to be"]
+
+[[mutation.edit]]
+file = "web/apps/widget/lib/returned.ts"
+old = '''  return typed.trim() === "" ? returned : `${returned}\n${typed}`;'''
+new = '''  return typed === "" ? returned : `${returned}\n${typed}`;'''
+
+[[mutation]]
+name = "만료 화면을 눌러도 다시 묻지 않으면 규칙 시험이 빨갛다"
+runner = "node"
+tests = ["apps/widget/lib/login.test.ts"]
+expect = "red"
+expect_output = ["AssertionError: expected false to be true"]
+
+[[mutation.edit]]
+file = "web/apps/widget/lib/login.ts"
+old = '''answer.kind === "signed-out" || answer.kind === "expired");'''
+new = '''answer.kind === "signed-out");'''
+
+[[mutation]]
+name = "입력창이 비어도 둘째 문장을 보이면 알림 시험이 빨갛다"
+runner = "pages"
+tests = ["apps/widget/components/pages/WidgetExpiry.test.tsx", "-t", "입력창이 비어 있으면"]
+expect = "red"
+expect_output = ["Unable to find an element with the text: 다시 로그인하면 이 대화를 이어 갈 수 있습니다."]
+
+[[mutation.edit]]
+file = "web/apps/widget/components/pages/WidgetScreen.tsx"
+old = '''kept: draft.trim() !== "" };'''
+new = '''kept: true };'''
+
+[[mutation]]
+name = "익명으로 계속한 뒤 입력창의 글을 지우면 알림 시험이 빨갛다"
+runner = "pages"
+tests = ["apps/widget/components/pages/WidgetExpiry.test.tsx", "-t", "로그인 없이 계속은"]
+expect = "red"
+expect_output = ["to have property \"value\" with value '둘째 질문'"]
+
+[[mutation.edit]]
+file = "web/apps/widget/components/pages/ConnectedWidget.tsx"
+old = '''      keepDraft.current = answer.kind === "token";'''
+new = '''      keepDraft.current = false;'''
+
+[[mutation]]
+name = "로그인 전에도 고지 줄을 그리면 함께 닿는 화면 시험이 빨갛다"
+runner = "pages"
+tests = ["apps/widget/components/pages/WidgetExpiry.test.tsx", "-t", "로그인 전에는 고지 줄이 없고"]
+expect = "red"
+expect_output = ["AssertionError: expected <p></p> to be null"]
+
+[[mutation.edit]]
+file = "web/apps/widget/components/pages/WidgetScreen.tsx"
+old = '''            summary={locked ? null : notice.summary}'''
+new = '''            summary={notice.summary}'''

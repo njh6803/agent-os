@@ -1,30 +1,24 @@
 // 이름 줄의 "로그아웃" 단추가 하는 일(widget-login-state 명세 "로그아웃"과 "새 창으로 열기"). 위젯은 사이트의 응답이 아니라
 // 그 뒤에 새로 받은 토큰 답으로 로그아웃됐는지를 판정한다(lib/logout.ts 의 `judgeLogout`).
 //
-// - 창 없이 부르기(기본): 쿠키를 실은 POST 를 보내고(`requestLogout`, 응답을 읽지 않고 거절로 끝나도 실패로 치지 않고 10초 뒤
-//   기다리기를 그만둔다) 든 토큰을 버리고 한 번 묻는다. 그 답을 곧바로 판정한다.
+// - 창 없이 부르기(기본): 쿠키를 실은 POST 를 보내고 든 토큰을 버리고 한 번 묻는다. 그 답을 곧바로 판정한다.
 // - 새 창으로 열기: 누른 처리 안에서 곧바로 `window.open` 을 부르고(앞에 토큰 묻기나 요청을 두지 않는다), 든 토큰을 버리고 한 번
-//   묻고, 1초마다 연 창의 `closed` 를 본다. 연 직후의 답이 로그인한 사람의 것이면 사람이 아직 새 창에서 마치지 못한 것이라 알림을
-//   띄우지 않고 기다린다. 알림은 돌아온 신호(연 창이 닫힘 포함)의 답으로만 띄운다.
-// - 판정(`settle`). 로그인한 사람의 것이 아닌 답이면 로그아웃된 것이라 대화와 입력창을 비우고 그 답대로 그린다. 로그인한 사람의
-//   것이면 앞서 든 주체와 견주어, 다르면 알림 없이 비우고 새 답대로 그리고, 같으면 알림을 띄우고 화면은 그대로 둔다. 답을 받지
-//   못했으면 판정하지 않고 알림만 띄운 채 다음 답을 기다린다.
-// - 다음 답을 기다리는 동안(`armed`)은 보관소가 알리는 답(`watch`)을 판정한다. 누르기 전에 줄 서 있던 낡은 답이 거짓 알림을 만들지
-//   않게, 누른 직후의 답은 약속의 `.then` 이 직접 판정하고 그 뒤의 답부터 `watch` 가 본다. 앞서 든 주체는 누른 순간의 것을
-//   붙들어 둔다. 그 뒤 `receive` 가 든 주체를 바꿔도 견주는 기준이 흔들리지 않는다.
-// - "로그아웃하지 못했습니다." 알림이 선 뒤에도 기다림은 이어진다. 그 뒤 로그인한 사람의 것이 아니거나 다른 사람의 답이 오면
-//   알림이 걷힌다(알림이 낡은 채 로그인 전 화면 옆에 남지 않는다).
-// - 새 창을 연 직후의 기다림(`listen: "signals"`)은 같은 사람의 답을 돌아온 신호(`signal`, 연 창이 닫힘 포함)가 받은 것으로만
-//   판정한다. 그사이 보낸 질문이 일으킨 물음의 같은 사람의 답에는 알림을 띄우지 않는다. 사람이 아직 새 창에서 마치는 중일 수
-//   있기 때문이다. 로그인한 사람의 것이 아니거나 다른 사람의 답은 어느 물음에서 왔든 판정한다.
+//   묻고, 1초마다 연 창의 `closed` 를 본다. 연 직후의 같은 사람의 답은 사람이 아직 새 창에서 마치지 못한 것이라 알림을 띄우지
+//   않고, 돌아온 신호(연 창이 닫힘 포함)가 받은 답으로만 판정한다(`listen: "signals"`).
+// - 판정(`settle`): 로그인한 사람의 것이 아닌 답이면 로그아웃된 것이라 대화와 입력창을 비우고 그 답대로 그린다. 로그인한 사람의
+//   것이면 누른 순간 든 주체와 견주어, 다르면 알림 없이 새 사람대로 그리고 같으면 "로그아웃하지 못했습니다." 알림을 띄운다.
+//   답을 받지 못했으면 판정하지 않고 알림만 띄운다.
+// - 알림이 선 뒤에도 다음 답을 기다린다(`armed`). 그 답이 로그인한 사람의 것이 아니거나 다른 사람의 것이면 알림이 걷힌다.
+//   누르기 전에 줄 서 있던 낡은 답이 거짓 알림을 만들지 않게, 누른 직후의 답은 약속의 `.then` 이 직접 판정하고 그 뒤의 답부터
+//   `watch` 가 본다.
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { TokenAnswer } from "../../lib/answer";
 import type { Connection } from "../../lib/connection";
-import { judgeLogout, requestLogout, type LogoutNote, type LogoutWindow } from "../../lib/logout";
+import { judgeLogout, requestLogout, type LogoutAlert } from "../../lib/logout";
+import { WATCH_MS, type NewWindow } from "../../lib/newWindow";
 import type { Bundle } from "../../lib/storage";
 import type { LogoutMethod } from "../../lib/widgetSettings";
-import { WATCH_MS } from "./useLoginWindow";
 
 /** 대화가 로그아웃된 것을 받아들이는 길. useConversation 이 낸다. */
 export interface LogoutHandlers {
@@ -42,9 +36,9 @@ export interface LogoutControls {
   /** 창 없이 부른 요청을 기다리는 중. 단추가 불러오는 중이 된다. */
   readonly busy: boolean;
   /** 새 창으로 열기를 누른 뒤의 자리. */
-  readonly window: LogoutWindow;
+  readonly window: NewWindow;
   /** 대화 끝에 세울 알림. null 이면 없다. */
-  readonly note: LogoutNote | null;
+  readonly note: LogoutAlert | null;
   /** 로그아웃 단추의 처리기. 누른 그 처리 안에서 불러야 한다. */
   readonly press: () => void;
   /** 보관소가 알린 답. 다음 답을 기다리는 동안에만 판정한다. */
@@ -59,17 +53,27 @@ export interface LogoutControls {
  */
 type Asked = "just-opened" | "settled";
 
-/**
- * 다음 답을 기다리는 판정. `held` 는 단추를 누른 순간 든 주체다. `listen` 이 `signals` 이면 새 창을 연 직후라 같은 사람의 답을 돌아온
- * 신호가 받은 것으로만 판정한다는 뜻이다.
- */
+/** 다음 답을 기다리는 판정. `signals` 는 돌아온 신호가 받은 같은 사람의 답만, `all` 은 보관소가 알리는 모든 답을 판정한다. */
+type Listen = "signals" | "all";
+
+/** `held` 는 단추를 누른 순간 든 주체다. */
 interface Armed {
   readonly held: Bundle | null;
-  /** 어떤 답을 판정할지. `signals` 는 돌아온 신호의 답만, `all` 은 보관소가 알리는 모든 답이다. */
   readonly listen: Listen;
 }
 
-type Listen = "signals" | "all";
+/**
+ * 판정 뒤의 자리. `window` 가 `keep` 이면 연 창을 지켜보는 것(보기와 창의 자리)을 그대로 두고, `close` 이면 보기를 멈추고 창의
+ * 자리도 비운다.
+ */
+interface Rest {
+  readonly armed: Armed | null;
+  readonly note: LogoutAlert | null;
+  readonly window: "keep" | "close";
+}
+
+/** 기다리지도 알리지도 않고 창도 걷은 자리. */
+const CLEARED: Rest = { armed: null, note: null, window: "close" };
 
 export function useLogout(
   url: string | null,
@@ -78,8 +82,8 @@ export function useLogout(
   handlers: LogoutHandlers,
 ): LogoutControls {
   const [busy, setBusy] = useState(false);
-  const [opened, setOpened] = useState<LogoutWindow>("idle");
-  const [note, setNote] = useState<LogoutNote | null>(null);
+  const [opened, setOpened] = useState<NewWindow>("idle");
+  const [note, setNote] = useState<LogoutAlert | null>(null);
   const armed = useRef<Armed | null>(null);
   const pressing = useRef(false);
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -98,15 +102,27 @@ export function useLogout(
     }
   }, []);
 
+  /** 기다림, 알림, 창의 자리를 한 번에 바꾼다. 갈래마다 같은 전이를 되풀이하지 않게 한 곳에 둔다. */
+  const rest = useCallback(
+    (next: Rest) => {
+      armed.current = next.armed;
+      if (next.window === "close") {
+        stop();
+        setOpened("idle");
+      }
+      setNote(next.note);
+    },
+    [stop],
+  );
+
   useEffect(() => {
-    setOpened("idle");
-    setNote(null);
+    rest(CLEARED);
     return () => {
       epoch.current += 1;
       armed.current = null;
       stop();
     };
-  }, [connection, stop]);
+  }, [connection, rest, stop]);
 
   const settle = useCallback(
     (answer: TokenAnswer, held: Bundle | null, asked: Asked) => {
@@ -114,39 +130,29 @@ export function useLogout(
       if (verdict === "unreceived") {
         // 새 창을 연 직후이거나 이미 신호만 기다리던 중이면 신호만 기다리는 것을 이어, 새 창을 열어 둔 채 보낸 질문의 같은
         // 사람의 답이 거짓 알림을 만들지 않게 한다.
-        armed.current = {
-          held,
-          listen:
-            asked === "just-opened" || armed.current?.listen === "signals" ? "signals" : "all",
-        };
-        setNote("unreceived");
+        const listen =
+          asked === "just-opened" || armed.current?.listen === "signals" ? "signals" : "all";
+        rest({ armed: { held, listen }, note: "unreceived", window: "keep" });
         return;
       }
       if (verdict === "still-signed-in") {
         latest.current.receive(answer);
         if (asked === "just-opened") {
           // 사람이 새 창에서 마치기를 기다린다. 돌아온 신호의 답이 판정한다.
-          armed.current = { held, listen: "signals" };
-          setNote(null);
-          return;
+          rest({ armed: { held, listen: "signals" }, note: null, window: "keep" });
+        } else {
+          // 알림이 선 뒤에도 기다려, 그 뒤 로그아웃되거나 다른 사람이 로그인하면 알림을 걷는다.
+          rest({ armed: { held, listen: "all" }, note: "failed", window: "close" });
         }
-        // 알림이 선 뒤에도 기다려, 그 뒤 로그아웃되거나 다른 사람이 로그인하면 알림을 걷는다.
-        armed.current = { held, listen: "all" };
-        stop();
-        setOpened("idle");
-        setNote("failed");
         return;
       }
-      armed.current = null;
-      stop();
-      setOpened("idle");
-      setNote(null);
+      rest(CLEARED);
       if (verdict === "signed-out") {
         latest.current.loggedOut();
       }
       latest.current.receive(answer);
     },
-    [stop],
+    [rest],
   );
 
   const watch = useCallback(
@@ -173,18 +179,10 @@ export function useLogout(
     [settle],
   );
 
-  const press = useCallback(() => {
-    // 요청을 기다리는 중이거나 연 창이 아직 열려 있으면(창을 지켜보는 중) 다시 누른 것은 무시한다. 창이 둘 열리지 않게 한다.
-    if (url === null || connection === null || pressing.current || timer.current !== null) {
-      return;
-    }
-    armed.current = null;
-    stop();
-    setNote(null);
-    const held = latest.current.held();
-    const mine = epoch.current;
-    if (method === "new_window") {
-      const handle = window.open(url, "_blank");
+  /** 새 창으로 열기. 누른 처리 안에서 곧바로 창을 연다. 앞에 다른 일을 두지 않는다. */
+  const openWindow = useCallback(
+    (target: string, held: Bundle | null, ask: Connection, mine: number) => {
+      const handle = window.open(target, "_blank");
       if (handle === null) {
         setOpened("blocked");
       } else {
@@ -196,37 +194,59 @@ export function useLogout(
           }
         }, WATCH_MS);
       }
-      void connection.renew().then((answer) => {
-        if (mine === epoch.current) {
-          settle(answer, held, "just-opened");
-          // 첫 물음이 오는 중에 연 창이 닫혔으면 그 닫힘 신호의 답은 이 물음에 합쳐져 신호 길로 오지 않았다. 신호만 기다리는
-          // 채로 남지 않게 지금 한 번 더 묻는다.
-          if (
-            handle !== null &&
-            handle.closed &&
-            timer.current === null &&
-            armed.current?.listen === "signals"
-          ) {
-            latest.current.recheck();
-          }
+      void ask.renew().then((answer) => {
+        if (mine !== epoch.current) {
+          return;
+        }
+        settle(answer, held, "just-opened");
+        // 첫 물음이 오는 중에 연 창이 닫혔으면 그 닫힘 신호의 답은 이 물음에 합쳐져 신호 길로 오지 않았다. 신호만 기다리는 채로
+        // 남지 않게 지금 한 번 더 묻는다.
+        if (
+          handle !== null &&
+          handle.closed &&
+          timer.current === null &&
+          armed.current?.listen === "signals"
+        ) {
+          latest.current.recheck();
         }
       });
+    },
+    [stop, settle],
+  );
+
+  /** 창 없이 부르기. 요청이 끝난 뒤 든 토큰을 버리고 새로 물어 곧바로 판정한다. */
+  const callQuietly = useCallback(
+    (target: string, held: Bundle | null, ask: Connection, mine: number) => {
+      pressing.current = true;
+      setBusy(true);
+      void requestLogout(target)
+        .then(() => ask.renew())
+        .then((answer) => {
+          if (mine === epoch.current) {
+            settle(answer, held, "settled");
+          }
+        })
+        .finally(() => {
+          pressing.current = false;
+          setBusy(false);
+        });
+    },
+    [settle],
+  );
+
+  const press = useCallback(() => {
+    // 요청을 기다리는 중이거나 연 창이 아직 열려 있으면(창을 지켜보는 중) 다시 누른 것은 무시한다. 창이 둘 열리지 않게 한다.
+    if (url === null || connection === null || pressing.current || timer.current !== null) {
       return;
     }
-    pressing.current = true;
-    setBusy(true);
-    void requestLogout(url)
-      .then(() => connection.renew())
-      .then((answer) => {
-        if (mine === epoch.current) {
-          settle(answer, held, "settled");
-        }
-      })
-      .finally(() => {
-        pressing.current = false;
-        setBusy(false);
-      });
-  }, [url, method, connection, stop, settle]);
+    rest(CLEARED);
+    const held = latest.current.held();
+    if (method === "new_window") {
+      openWindow(url, held, connection, epoch.current);
+    } else {
+      callQuietly(url, held, connection, epoch.current);
+    }
+  }, [url, method, connection, rest, openWindow, callQuietly]);
 
   return { busy, window: opened, note, press, watch, signal };
 }
