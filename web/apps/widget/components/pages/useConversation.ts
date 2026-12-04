@@ -6,10 +6,13 @@
 // 에이전트나 길이 없으면(설정이 잘못됐거나 값 파일을 받기 전이다) 토큰도 묻지 않고 요청도 결정도 보내지 않으며 저장도
 // 보지 않는다.
 //
-// 요청을 입력창으로 되돌리는 거절(422, 429)은 대화 밖의 상태다. 되돌린 요청은 부르는 쪽(`onReturn`)이 입력창에 넣고,
-// 422 는 입력창 아래 안내를, 429 는 상한의 기다림(lib/limit)을 세운다. 둘 다 다음에 보낼 때 걷힌다. 기다림은 새
-// 대화로는 걷히지 않는다. 서버는 상한을 대화와 상관없이 센다. 결정의 429 는 결정의 기다림을 세우고, 그 기다림은 새 대화가
-// 걷는다. 걷힌 대화에는 고를 카드가 없다.
+// 실행이 서지 않은 채 질문이 막혔다는 것을 아는 때(토큰 대신 상태 답이 왔다, 토큰을 받지 못했다, 서버가 401·422·429 로
+// 거절했다)는 그 요청을 입력창으로 되돌린다(`onReturn`. widget-login-state 명세 "되돌려 놓는 규칙"). 되돌린 요청은 부르는
+// 쪽이 입력창의 글과 합친다. 5xx 와 네트워크 실패는 실행이 섰는지 알 수 없어 되돌리지 않는다. 422 는 입력창 아래 안내를, 429
+// 는 상한의 기다림(lib/limit)을 세운다. 둘 다 다음에 보낼 때 걷힌다. 기다림은 새 대화로는 걷히지 않는다. 서버는 상한을
+// 대화와 상관없이 센다. 결정의 429 는 결정의 기다림을 세우고, 그 기다림은 새 대화가 걷는다. 걷힌 대화에는 고를 카드가 없다.
+// 질문을 보낸 뒤 거절이 오기 전에 주체가 바뀌어 대화를 비웠으면(일이 끊긴다) 거절이 늦게 와도 되돌리지 않는다. 앞 사람의
+// 질문이 다음 사람의 입력창에 들어가지 않게 하려는 것이다.
 //
 // 저장(lib/storage). 처음 그릴 때 저장한 대화가 있으면 토큰을 받아 묶음을 견주기 전에는 진행 표시만 보인다(`restore`).
 // 그 뒤로는 대화가 바뀔 때마다 저장한다. 토큰을 받지 못해 그리지 못한 동안에는 저장을 건드리지 않는다.
@@ -70,16 +73,13 @@ export interface ConversationControls {
   readonly reconnect: Reconnect | null;
   /**
    * 요청이 쓰지 않은 토큰 답을 대화에 알린다. 뜰 때와 돌아온 신호의 답은 이 훅이 스스로 알리고, 로그인 단추 뒤의 물음처럼 밖에서
-   * 한 물음의 답은 부르는 쪽이 이것으로 알린다. 주체가 바뀌었거나 `signed-out` 이면 대화를 비운다.
+   * 한 물음의 답은 부르는 쪽이 이것으로 알린다. 주체가 바뀌었거나 `signed-out` 이면 대화를 비운다. 같은 사람의 토큰이 오면
+   * 토큰을 받지 못해 멈춘 저장의 되돌리기(`restore` 가 `unauthorized`. 고지 확인이나 만료로 뜬 위젯)를 다시 연다. 저장은
+   * 그대로 남아 있어 묶음 견주기부터 다시 한다.
    */
   readonly receive: (answer: TokenAnswer) => void;
   /** 뜰 때와 돌아온 신호와 같은 물음을 사람의 동작이 부른다. 답은 `receive` 로 간다. */
   readonly check: () => void;
-  /**
-   * 토큰을 받지 못해 멈춘 저장의 되돌리기(`restore` 가 `unauthorized`)를 다시 연다. 고지 확인처럼 토큰을 받지 못한 까닭이
-   * 풀린 뒤에 부른다. 저장은 그대로 남아 있어 묶음 견주기부터 다시 한다. 멈춘 되돌리기가 없으면 아무것도 하지 않는다.
-   */
-  readonly resumeRestore: () => void;
   /** 지금 대화의 토큰 묶음(`iss` 와 `sub`). 받은 토큰이 없으면 null. 로그아웃이 누른 순간의 주체를 붙들어 둘 때 쓴다. */
   readonly held: () => Bundle | null;
   /**
@@ -90,7 +90,7 @@ export interface ConversationControls {
 }
 
 /**
- * `onReturn` 은 입력창으로 되돌릴 요청을 받는다(422, 429). `onSubjectChange` 는 돌아온 신호로 받은 토큰의 주체가 앞서 든
+ * `onReturn` 은 입력창으로 되돌릴 요청을 받는다(실행이 서지 않은 채 막힌 때). `onSubjectChange` 는 돌아온 신호로 받은 토큰의 주체가 앞서 든
  * 것과 달라 대화를 비웠을 때 부른다. 입력창에 적던 글도 앞 사람의 것이라 부르는 쪽이 함께 비운다. `onSignalAnswer` 는 뜰 때와
  * 돌아온 신호가 받은 답을 대화가 받은 뒤 알린다(로그아웃이 신호의 답과 질문의 답을 가른다).
  */
@@ -233,7 +233,10 @@ export function useConversation(
     if (previous !== null && !sameBundle(previous, next)) {
       reset();
       onSubjectChange();
+      return;
     }
+    // 같은 사람의 토큰이 왔다. 토큰을 받지 못해 멈춘 저장(만료로 뜬 위젯 등)이 있으면 이어 가도록 다시 연다.
+    resumeRestore();
   };
   const check = useTokenWatch(connection, (answer) => {
     receive(answer);
@@ -284,18 +287,18 @@ export function useConversation(
       setWait(null);
       setInvalid(false);
       dispatch({ type: "sent", request });
-      void run(session, agent, request, continueFrom, (rejected) => {
+      void run(session, agent, request, continueFrom, (refusal) => {
         if (session.signal.aborted) {
           return;
         }
         onReturn(request);
-        if (rejected === "denied") {
+        if (typeof refusal === "string") {
           return;
         }
-        if (rejected.status === 422) {
+        if (refusal.status === 422) {
           setInvalid(true);
-        } else if (rejected.status === 429) {
-          setWait(startWait("send", rejected.detail.limit, rejected.detail.retryAfter, Date.now()));
+        } else if (refusal.status === 429) {
+          setWait(startWait("send", refusal.detail.limit, refusal.detail.retryAfter, Date.now()));
         }
       });
     },
@@ -341,7 +344,6 @@ export function useConversation(
     reconnect,
     receive,
     check,
-    resumeRestore,
     held: () => bundle.current,
     loggedOut: signedOut,
   };

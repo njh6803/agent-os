@@ -57,10 +57,16 @@ export interface Session {
 }
 
 /**
- * 토큰을 받지 못한 까닭. `signed-out` 과 `denied` 는 사이트가 상태로 답한 것이라 로그인 화면이 그 답을 그린다. 그 밖(없음,
- * 읽지 못함, `expired` 등)은 `unreadable` 이고 지금처럼 알림이다.
+ * 토큰을 받지 못한 까닭. `signed-out`, `denied`, `expired` 는 사이트가 상태로 답한 것이라 로그인 화면이 그 답을 그린다. 그
+ * 밖(없음, 읽지 못함, `notice-required` 등)은 `unreadable` 이고 지금처럼 알림이다.
  */
-type NoTokenBecause = "unreadable" | "signed-out" | "denied";
+type NoTokenBecause = "unreadable" | "signed-out" | "denied" | "expired";
+
+/**
+ * 실행이 서지 않은 채 질문이 막힌 까닭(widget-login-state 명세 "되돌려 놓는 규칙"). 서버가 거절했거나(`RunRejected` 의 401,
+ * 422, 429) 요청을 보내지 못했다(`denied`, `expired`, `unreadable`). 부르는 쪽이 질문을 입력창에 되돌린다.
+ */
+export type Refusal = RunRejected | "denied" | "expired" | "unreadable";
 
 type Authorized =
   | {
@@ -101,7 +107,9 @@ function settle(session: Session, used: Used): Authorized {
   const bundle = answer.kind === "token" ? bundleOf(answer.token) : null;
   if (answer.kind !== "token" || bundle === null) {
     const because =
-      answer.kind === "signed-out" || answer.kind === "denied" ? answer.kind : "unreadable";
+      answer.kind === "signed-out" || answer.kind === "denied" || answer.kind === "expired"
+        ? answer.kind
+        : "unreadable";
     return { kind: "no-token", because };
   }
   const switched = !session.matches(bundle);
@@ -304,14 +312,15 @@ async function carryOn(session: Session, runId: string, received: Received): Pro
  * 토큰의 묶음이 앞 사람의 것이면 앞 대화를 비우고 같은 요청을 시작으로 보낸다.
  *
  * 받아들여지면 끝까지 읽는다. 시작 항목 전에 끝났으면 처리하지 못한 것이고, 결말 전에 끊겼으면 다시 잇는다. `refuse` 는
- * 요청을 입력창으로 되돌리는 거절(422, 429)을 받는다.
+ * 실행이 서지 않은 채 막혀 요청을 입력창으로 되돌려야 하는 때(`Refusal`)를 받는다. 토큰을 받지 못해 `signed-out` 이면 앞
+ * 사람의 대화와 입력창을 비우므로 되돌리지 않는다.
  */
 export async function run(
   session: Session,
   agent: string,
   request: string,
   continueFrom: string | null,
-  refuse: (rejected: RunRejected | "denied") => void,
+  refuse: (refusal: Refusal) => void,
 ): Promise<void> {
   let target = continueFrom;
   let retried = false;
@@ -325,12 +334,14 @@ export async function run(
     if (authorized.kind === "no-token") {
       if (authorized.because === "signed-out") {
         session.signedOut();
-      } else if (authorized.because === "denied") {
-        // 거절 알림이 까닭을 말한다. 보내지 못한 질문은 대화에서 빼 입력창으로 돌려준다.
+      } else if (authorized.because === "denied" || authorized.because === "expired") {
+        // 거절 알림이나 만료 알림이 까닭을 말한다. 보내지 못한 질문은 대화에서 빼 입력창으로 돌려준다.
         session.dispatch({ type: "withdrawn" });
-        refuse("denied");
+        refuse(authorized.because);
       } else {
+        // 로그인 정보를 받지 못했다는 알림은 교환에 남기되, 보내지 못한 질문은 입력창에도 돌려준다.
         session.dispatch({ type: "no-token" });
+        refuse("unreadable");
       }
       return;
     }
@@ -665,13 +676,18 @@ export async function restore(
   if (authorized.kind === "no-token") {
     // 사이트가 로그인 상태로 답했으면 되돌릴 대화가 없는 빈 화면이고, 그 화면은 로그인 상태 화면이 그린다. `signed-out` 은
     // 저장도 앞 사람의 것이라 함께 지운다. `denied` 는 누구인지 말하지 않아 저장을 지우지 않고, 들어 둔 묶음도 놓아 저장
-    // 효과가 빈 대화로 덮지 못하게 한다. 받지 못한 것이면 지금처럼 알림이다.
+    // 효과가 빈 대화로 덮지 못하게 한다. 받지 못한 것이면 지금처럼 멈춘 저장이다. `expired` 도 멈춘 저장이다. 같은 사람이 다시
+    // 로그인하면 이어 갈 수 있어야 해서 저장을 지우지도 빈 대화로 덮지도 않고, 만료 알림이 까닭을 말한다.
     if (authorized.because === "signed-out") {
       session.signedOut();
     } else if (authorized.because === "denied") {
       session.hold(null);
     }
-    settled(authorized.because === "unreadable" ? "unauthorized" : "ready");
+    settled(
+      authorized.because === "unreadable" || authorized.because === "expired"
+        ? "unauthorized"
+        : "ready",
+    );
     return;
   }
   if (authorized.switched) {

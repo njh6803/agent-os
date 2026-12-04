@@ -14,15 +14,14 @@
 //   이름이 말줄임으로 줄고 단추는 줄지 않는다. 창 없이 부르는 동안은 불러오는 중이다. 새 창으로 여는 사이트는 로그인과 같은
 //   안내(`LogoutNote`)가 줄 아래에 선다. 글만 다르다("로그아웃", "로그아웃 페이지 열기").
 import { Button, Icon } from "@agent-os/ui";
-import type { LoginWindow } from "../../lib/login";
-import type { LogoutWindow } from "../../lib/logout";
+import type { NewWindow } from "../../lib/newWindow";
 
 /** 로그인 단추 하나. 줄과 로그인 전 모양이 같은 단추를 그린다. */
 export interface LoginButton {
   readonly label: string;
   /** 주소의 검사를 지난 로그인 주소. 열지 못했을 때의 링크가 쓴다. */
   readonly url: string;
-  readonly window: LoginWindow;
+  readonly window: NewWindow;
   readonly onPress: () => void;
 }
 
@@ -33,7 +32,7 @@ function WindowNote({
   opened,
   link,
 }: {
-  readonly window: LoginWindow;
+  readonly window: NewWindow;
   readonly url: string;
   readonly opened: string;
   readonly link: string;
@@ -62,7 +61,7 @@ function WindowNote({
   );
 }
 
-export function LoginNote({ window, url }: { readonly window: LoginWindow; readonly url: string }) {
+export function LoginNote({ window, url }: { readonly window: NewWindow; readonly url: string }) {
   return (
     <WindowNote
       window={window}
@@ -77,19 +76,13 @@ export function LoginNote({ window, url }: { readonly window: LoginWindow; reado
 export interface LogoutButton {
   /** 주소의 검사를 지난 로그아웃 주소. 열지 못했을 때의 링크가 쓴다. */
   readonly url: string;
-  readonly window: LogoutWindow;
+  readonly window: NewWindow;
   /** 창 없이 부른 요청을 기다리는 중이다. */
   readonly busy: boolean;
   readonly onPress: () => void;
 }
 
-export function LogoutNote({
-  window,
-  url,
-}: {
-  readonly window: LogoutWindow;
-  readonly url: string;
-}) {
+export function LogoutNote({ window, url }: { readonly window: NewWindow; readonly url: string }) {
   return (
     <WindowNote
       window={window}

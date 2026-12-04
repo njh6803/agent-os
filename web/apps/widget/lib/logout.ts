@@ -70,8 +70,5 @@ export const LOGOUT_UNRECEIVED = {
   body: "페이지를 새로 고쳐 주세요.",
 } as const;
 
-/** 로그아웃 단추를 누른 뒤의 새 창의 자리. 열었다, 브라우저가 막았다. */
-export type LogoutWindow = "idle" | "opened" | "blocked";
-
 /** 대화 끝에 서는 알림의 종류. 로그아웃하지 못했다, 답을 받지 못해 판정하지 못했다. */
-export type LogoutNote = "failed" | "unreceived";
+export type LogoutAlert = "failed" | "unreceived";

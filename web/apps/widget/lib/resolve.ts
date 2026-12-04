@@ -19,6 +19,7 @@ import { DEFAULT_LOGIN_LABEL } from "./login";
 import { DEFAULT_EXAMPLE_STYLE, type ExampleStyle } from "./examples";
 import {
   DEFAULT_NOTICE_FULL_STYLE,
+  type ExpiryNoticeStyle,
   type LoginPromptStyle,
   type LogoutMethod,
   type NoticeFullStyle,
@@ -81,6 +82,8 @@ export interface Resolved {
   readonly logoutUrl: string | null;
   /** 로그아웃 주소를 부르는 방법. 창 없이 부르기(기본)와 새 창으로 열기다. */
   readonly logoutMethod: LogoutMethod;
+  /** 로그인 시간이 끝났을 때 알림이 서는 모양(대화 안의 카드, 위젯을 덮는 상자, 입력창 위 띠). 기본은 카드다. */
+  readonly expiryNoticeStyle: ExpiryNoticeStyle;
   /** 합치다가 알게 된 문제. 받는 쪽이 console.error 로 남긴다. */
   readonly problems: readonly string[];
 }
@@ -132,6 +135,7 @@ export function resolveWidget(
     loginPromptStyle: settings?.loginPromptStyle ?? "card",
     logoutUrl: settings?.logoutUrl ?? null,
     logoutMethod: settings?.logoutMethod ?? "background",
+    expiryNoticeStyle: settings?.expiryNoticeStyle ?? "card",
     problems,
   };
 }
