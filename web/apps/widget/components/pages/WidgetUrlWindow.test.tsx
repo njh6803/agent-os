@@ -217,6 +217,23 @@ describe("물을 곳이 없을 때", () => {
     expect(isDisabled(requestBox())).toBe(true);
   });
 
+  test("고지 확인 덮개가 선 뒤 연 창이 닫혀 확인할 수 없게 되면 덮개가 걷히고 문장이 보인다", async () => {
+    const opened = useOpenedWindow();
+    serveSettings({ notice_summary: "질문과 출력은 기록됩니다.", notice_full: "첫 문단입니다." });
+    onTokenRequest(({ id }) => {
+      post({ type: "agent-os/token", id, status: "notice-required" });
+    });
+    const user = openWidget("site=shop");
+    const gate = await screen.findByRole("dialog", { name: "질문하기 전에 읽어 주세요" });
+    opened.close();
+
+    await user.click(within(gate).getByRole("button", { name: "확인하고 질문하기" }));
+
+    expect(await screen.findByText(SENTENCE)).toBeTruthy();
+    expect(screen.queryByRole("dialog", { name: "질문하기 전에 읽어 주세요" })).toBeNull();
+    expect(isDisabled(requestBox())).toBe(true);
+  });
+
   test("저장한 대화가 있어도 연 창이 없으면 '로그인 정보를 받지 못했습니다.'가 아니라 문장만 보인다", async () => {
     serveTokens(siteToken("first"));
     onStart(FINISHED);

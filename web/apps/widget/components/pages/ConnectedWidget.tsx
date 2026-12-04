@@ -182,8 +182,10 @@ export function ConnectedWidget({
       }
     };
   });
+  // 물을 곳을 잃은 URL 방식의 창(`openerGone`)에서는 덮개를 세우지 않는다. 확인을 눌러도 토큰을 물을 수 없고, 덮개가 서 있으면
+  // 그 위에서 문장이 가려진다.
   const gate =
-    noticeRequired && gateProblem === null && connection !== null
+    noticeRequired && !openerGone && gateProblem === null && connection !== null
       ? {
           acknowledging,
           onAcknowledge: () => {
