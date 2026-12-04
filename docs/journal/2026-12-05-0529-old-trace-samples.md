@@ -149,7 +149,7 @@
 
 후보 넷: 승인 1, 기각 3, 넘김 0. 일지(이 파일의 앞 절)와 이 세션이 원천이다.
 
-- **승인: 문서만 바꾼 커밋의 pre-commit이 길다.** 사건: 이 PR의 일지만 바꾼 커밋의 전체 검사가 첫 두 시도에서 1198초와 1269초를 쓰고 빨갰다가 셋째 시도에서 pytest 569.2초, `web-verify` 643.8초로 지났다(러너 출력에서 읽었다). 층: 이미 `docs-only-commit-precommit-slow-again`이 재는 chore를 처방으로 들고 있어 새 항목이 아니라 그 항목의 회차로 센다. 되돌림: 승인 줄 한 줄이라 PR 하나로 되돌린다. 간 자리: `.scratch/retro-queue/docs-only-commit-precommit-slow-again.md`의 36회차(이 PR에 싣는다).
+- **승인: 문서만 바꾼 커밋의 pre-commit이 길다.** 사건: 이 PR의 일지만 바꾼 커밋 `6ddb2e774`의 전체 검사가 pytest 569.2초, `web-verify` 643.8초로 지났다(러너 출력에서 읽었다). 1198초와 1269초를 쓰고 빨갰던 두 시도는 이 커밋이 아니라 구현을 담은 첫 커밋 `502592c4c`의 시도다(앞 "커밋 시도에서 난 일" 절. PR 봇 첫 회차가 두 절의 귀속이 어긋난다고 짚어 고쳤다). 층: 이미 `docs-only-commit-precommit-slow-again`이 재는 chore를 처방으로 들고 있어 새 항목이 아니라 그 항목의 회차로 센다. 되돌림: 승인 줄 한 줄이라 PR 하나로 되돌린다. 간 자리: `.scratch/retro-queue/docs-only-commit-precommit-slow-again.md`의 36회차(이 PR에 싣는다).
 - **기각: 부하에서 시간 단언 시험 둘이 빨갰다**(`tests/tools/test_probe_kit.py`의 시험이 두 번, `tests/tools/test_hook_push_behind_main.py`의 시험이 한 번 빨갛고 홀로 돌리면 통과했다). 조건: 0306이 이 종류를 2026-10-20에 받아들이고 닫았다. 닫힌 종류의 새 사례는 항목에도 회차에도 적지 않고 일지에만 적는다(retro 5단계). 앞의 "커밋 시도에서 난 일" 절이 그 일지 기록이다.
 - **기각: CodeRabbit CLI가 로그인된 채 인증 오류로 끝났다.** 조건: `coderabbit-review` 정의가 인증 오류를 보고하고 대체 둘로 넘기는 길을 이미 적고 있고, 이번에도 그 길이 그대로 지켜졌다. 이미 있는 정의가 그 자리에서 알린 것이다. 같은 모양이 되풀이되면 그때 회차로 센다.
 - **기각: 앞 세션 일지의 "시험 셋" 오기.** 조건: 셀프 리뷰 표준 축이 잡아 고쳤다. 리뷰가 제 몫을 한 것이라 회차로 세지 않는다.
@@ -159,5 +159,38 @@
 티켓 13(옛 트레이스 견본과 읽기 시험)은 이 PR이 병합되면 끝난다. 기능 `ops-backup-upgrade`에는 티켓 열다섯 가운데 이 티켓만 `done`이고, 14는 04·05를, 15는 12·14를 기다린다(티켓 파일의 `Blocked by` 줄을 읽었다). 이 병합으로 새로 풀리는 티켓은 없다.
 
 - 남은 `ready-for-agent` 티켓 가운데 막는 것이 없는 것은 다른 세션이 맡아 돌고 있을 수 있다. 지시문을 내기 전에 `list_sessions`와 `git worktree list`로 제목이 그 티켓의 브랜치인 세션을 먼저 거른다(next-session 순서 2의 1).
-- 뒤로 넘긴 일은 둘이고 둘 다 티켓의 체크박스 밖이다. (1) 같은 `extract_current()` 실행이 시험 셋(도구 시험 둘, 어댑터 시험 하나)에서 되풀이된다. 합치려면 두 시험 디렉터리가 공유할 픽스처가 새로 들어 시험 시간을 줄이는 일이다. (2) `extract_from_image`가 900초 제한을 넘기면 docker 클라이언트만 죽고 컨테이너가 남을 수 있다. 사람이 새 판을 낼 때만 쓰는 도구라 지금은 감수한다. 둘 다 이 PR에서는 고치지 않았다.
-- 트레이스의 꼴을 바꾸는 변경이 오면 `tests/adapters/test_trace_samples.py`의 꼴 시험이 빨개지고, 실패 글이 `uv run python tools/trace_sample.py current <판 번호>`를 알린다. 그 변경의 PR이 새 견본을 더한다.
+- 뒤로 넘긴 일은 셋이고 모두 티켓의 체크박스 밖이다(셋째는 PR 봇 첫 회차가 낸 것이다). (1) 같은 `extract_current()` 실행이 시험 셋(도구 시험 둘, 어댑터 시험 하나)에서 되풀이된다. 합치려면 두 시험 디렉터리가 공유할 픽스처가 새로 들어 시험 시간을 줄이는 일이다. (2) `extract_from_image`가 900초 제한을 넘기면 docker 클라이언트만 죽고 컨테이너가 남을 수 있다. 사람이 새 판을 낼 때만 쓰는 도구라 지금은 감수한다. (3) `add_sample`이 이름이 비었는지 본 뒤 `write_bytes`로 쓰므로, 같은 새 이름으로 두 호출이 동시에 오면 나중 호출이 앞 견본을 덮어쓴다. 배타적 생성(`open(path, "xb")`)으로 바꾸면 막힌다. 이 도구는 사람이 한 번에 하나씩 치는 명령이라 동시 호출이 일어날 길이 없어 지금은 감수한다. 셋 모두 이 PR에서는 고치지 않았다.
+- 에코 실행에 나오는 이벤트의 꼴(`run_started`·`run_finished`의 키)을 바꾸는 변경이 오면 `tests/adapters/test_trace_samples.py`의 꼴 시험이 빨개지고, 실패 글이 `uv run python tools/trace_sample.py current <판 번호>`를 알린다. 그 변경의 PR이 새 견본을 더한다.
+
+## 인계(PR 연 뒤)
+
+커밋 뒤 인계로 연 세션이 PR 689를 열었다. 세션 컨텍스트가 262,947토큰으로 문턱 200,000을 넘은 채 경계 `PR 연 뒤`에 왔다(훅이 넣은 계기의 수). `handoff.md` 1의 인계하지 않는 때 다섯은 해당하지 않았다. 앞 지시문의 이어받을 상태는 `인계: 커밋 뒤`로 다른 경계이고, 요청 범위 "티켓까지"는 병합까지라 이 경계에서 끝나지 않으며, `인계 못함` 줄이 없고, `get_session` self에 `parentSessionId`가 없다(손으로 봤다).
+
+사용자 프롬프트: 이 세션을 연 것은 앞 인계의 지시문뿐이고 새 결정은 없다.
+
+> 사용자: /implement .scratch/ops-backup-upgrade/issues/13-old-trace-samples.md (이번 요청 범위: 티켓까지, 이어받을 상태: 푸시, PR 열기, 봇 회차, 병합)
+
+이 세션이 한 것: 일지에 PR 직전 리뷰(CodeRabbit CLI는 인증 오류로 못 돌고 대체 둘이 돌았다), 회고, "다음"을 적고 커밋 `c9c499ebf`로 실었다. 대기열 `docs-only-commit-precommit-slow-again`에 36회차를 더했다. 브랜치를 푸시하고 PR 689(`feat: 옛 트레이스 견본 여섯과 읽기 시험을 더한다 (ops-backup-upgrade 13)`)를 열었다. 아직 안 한 것은 `@coderabbitai review` 코멘트, 봇 회차, 병합이다.
+
+인계 지시문(`handoff.md` 3, `directive.md`):
+
+```text
+다음 작업: .scratch/ops-backup-upgrade/issues/13-old-trace-samples.md. 옛 트레이스 견본 PR 689의 봇 회차를 거쳐 병합한다
+다음 단계: PR 반영·병합
+어디서: 새 세션. git worktree list에서 그 브랜치가 체크아웃된 자리를 찾아 워크트리면 EnterWorktree(path)로 들어가고 주 체크아웃이면 거기서 잇는다
+시작 프롬프트: /implement .scratch/ops-backup-upgrade/issues/13-old-trace-samples.md
+브랜치: feature/13-old-trace-samples
+모델: Sonnet 5.5 / high. 2의 잇는 지시문
+읽을 것: 일지 docs/journal/2026-12-05-0529-old-trace-samples.md 전체(회고와 "다음" 절이 이미 있다)
+이어받을 상태: 인계: PR 연 뒤 PR 689가 열려 있고 이 세션이 첫 `@coderabbitai review` 코멘트를 아직 남기지 않았다. `.claude/skills/next-session/merge.md` 2(봇 회차)부터 한다. 구현, 셀프 리뷰, PR 직전 리뷰, 회고, 일지의 "다음"은 마쳤으니 다시 밟지 않는다(docs/journal/2026-12-05-0529-old-trace-samples.md). 커밋하지 않은 변경은 일지의 이 인계 절뿐이니 첫 푸시 때 함께 싣는다. 뒤로 넘긴 일 둘(extract_current 중복 실행, 이미지 길의 시간 초과 때 컨테이너 남음)은 일지 "다음"에 이미 있다. 병합 뒤에는 next-session SKILL.md 순서 2로 다음 작업을 정한다. 이 병합으로 새로 풀리는 티켓은 없고, 막는 것 없는 남은 ready 티켓이 이미 도는 세션의 몫인지 list_sessions로 거른다. 이 PC에 다른 세션이 많아 pre-commit의 전체 검사가 10~20분 걸리고 시간 단언 시험 둘이 부하에서 어긋난 적이 있다(일지의 커밋 시도 절). 같은 시험이 또 빨가면 홀로 돌려 통과하는지 먼저 본다. 일지 경로: docs/journal/2026-12-05-0529-old-trace-samples.md
+확인할 선행 조건: 없음
+이번 요청 범위: 티켓까지
+```
+- open-session을 부른다 2026-12-04T22:40:10Z
+
+## 봇 회차(첫 회차)
+
+PR 689의 머리 `c9c499ebf`에서 `@coderabbitai review`를 남기자 `tools/wait_ci.py 689`가 모든 검사 SUCCESS와 `CodeRabbit: Finished`로 끝났다(출력에서 읽었다). `claude-review`는 지적 없음이었다. CodeRabbit이 이 PR에 낸 첫 리뷰는 Minor 넷이다(`gh api repos/njh6803/agent-os/pulls/689/comments`로 읽었다).
+
+- 고친 것(일지·대기열 항목의 글): 일지 회고가 1198초와 1269초를 일지만 바꾼 커밋의 시도로 적은 것은 틀렸다. 그 두 시도는 구현을 담은 첫 커밋의 것이다(앞 "커밋 시도에서 난 일" 절). 회고 줄과 대기열 항목 36회차의 글을 고쳤다. "다음"의 꼴 시험 문장이 모든 트레이스 변경을 잡는 것처럼 읽혀, 에코 실행에 나오는 이벤트의 꼴로 좁혔다.
+- 보류한 것(뒤로 넘긴 일, 위 "다음"에 적었다): `add_sample`의 동시 호출이 먼저 쓴 견본을 덮어쓸 수 있다는 지적(사람이 한 번에 하나씩 치는 도구라 동시 호출이 없고, 고치면 코드와 시험을 건드려 회차가 한 바퀴 더 돈다). 시간 초과 때 컨테이너가 남는다는 지적(앞의 PR 직전 리뷰가 이미 짚어 "다음"의 (2)에 있다).
