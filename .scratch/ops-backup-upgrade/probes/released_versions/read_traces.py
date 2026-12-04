@@ -21,20 +21,32 @@ from agent_os.core.ports import UnknownEvent
 from agent_os.sdk import RunId
 
 
+def print_keys(run_id: RunId, path: Path) -> None:
+    """줄마다 JSON 의 키를 찍는다. 이 관찰이 실패해도 어댑터의 읽기(main)는 이어서 돈다."""
+    try:
+        lines = path.read_text(encoding="utf-8").splitlines()
+    except (OSError, UnicodeDecodeError) as error:
+        print(f"keys {run_id} - unreadable {type(error).__name__}")
+        return
+    for number, line in enumerate(lines, start=1):
+        try:
+            fields = json.loads(line)
+        except json.JSONDecodeError:
+            print(f"keys {run_id} {number} unparsable -")
+            continue
+        if not isinstance(fields, dict):
+            print(f"keys {run_id} {number} not-an-object -")
+            continue
+        kind = fields.get("type", "header")
+        print(f"keys {run_id} {number} {kind} {','.join(sorted(fields))}")
+
+
 def main() -> None:
     directory = Path(sys.argv[1])
     store = JsonlTrace(directory)
     for path in sorted(directory.glob("*.jsonl")):
         run_id = RunId(path.stem)
-        lines = path.read_text(encoding="utf-8").splitlines()
-        for number, line in enumerate(lines, start=1):
-            try:
-                fields = json.loads(line)
-            except json.JSONDecodeError:
-                print(f"keys {run_id} {number} unparsable -")
-                continue
-            kind = fields.get("type", "header")
-            print(f"keys {run_id} {number} {kind} {','.join(sorted(fields))}")
+        print_keys(run_id, path)
         try:
             trace = store.read(run_id)
         except Exception as error:  # noqa: BLE001 - 무엇이 났는지만 찍는다

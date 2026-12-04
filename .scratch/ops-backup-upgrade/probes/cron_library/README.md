@@ -90,3 +90,5 @@ croniter의 PyPI 설명이 Pallets Community Ecosystem의 일부라고 적은 �
 - 깐 `types-croniter`에서 `start_time`이 Unknown이 되는 까닭, 그리고 pyright 판을 올리면 pyright에 든 croniter 스텁이 바뀌어 0 오류가 바뀌는지.
 - 세 번째 후보. APScheduler의 `CronTrigger` 같은 것은 스케줄러 전체를 들여야 해 넣지 않았다(어림, 재지 않았다).
 - 서버가 `datetime.now(UTC).astimezone(ZoneInfo(<이름>))`으로 만든 시각을 넣는 길. 프로브는 벽시계 시각에 `ZoneInfo`를 붙여 넣었고, 두 길이 같은 시각 객체를 만든다는 것은 어림이다.
+
+PR 685의 CodeRabbit 첫 회차(2026-12-04) 뒤 `probe.py`를 고쳤다. 스텁 설치를 `rounds.round`로 감싸 설치가 실패해도 집계가 찍히고 pyright 회차는 설치가 된 때만 돈다. 고친 판은 다시 돌리지 않았다(`ruff check`와 `ruff format --check`만 지났다). 기록한 실행의 값에는 닿지 않는 길이다(어림).

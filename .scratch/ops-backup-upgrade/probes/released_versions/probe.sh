@@ -175,8 +175,12 @@ for t in $TAGS; do
   head1="$(head -n 1 "$dir/$rid.jsonl" 2>/dev/null)"
   out "rc.$t: $(tr -d '\r' <"$dir/run.err" | tr '\n' ' '), 머리 $head1, 줄 $(wc -l <"$dir/$rid.jsonl" 2>/dev/null)"
   (cd "$REPO" && uv run python "$(win "$READER")" "$(win "$dir")") >"$dir/read.out" 2>&1
+  rdr=$?
   show "$dir/read.out" 6
-  if [ -n "$rid" ] && grep -q "\"request\":\"$req\"" "$dir/$rid.jsonl" && grep -q "\"output\":\"chars:${#req}\"" "$dir/$rid.jsonl"; then
+  # 측정이려면 이 회차의 트레이스가 만들어졌고(요청과 출력), 읽기 도우미가 0으로 끝났고, 지금 어댑터가
+  # 그 실행을 읽었고(read 줄, read-error 없음), 목록이 읽을 수 있는 행(RunSummary)으로 냈어야 한다.
+  if [ -n "$rid" ] && [ "$rdr" -eq 0 ] && grep -q "\"request\":\"$req\"" "$dir/$rid.jsonl" && grep -q "\"output\":\"chars:${#req}\"" "$dir/$rid.jsonl" \
+    && grep -q "^read $rid " "$dir/read.out" && ! grep -q "^read-error $rid " "$dir/read.out" && grep -q "^list $rid RunSummary " "$dir/read.out"; then
     schema="$(printf '%s' "$head1" | sed -n 's/.*"schema_version":"\([^"]*\)".*/\1/p')"
     measured "rc.$t 의 run 이 쓴 트레이스(형식 $schema): 지금 코드의 단건 읽기 [$(grep "^read " "$dir/read.out" | tr -d '\r' | cut -d' ' -f3-)], 목록 [$(grep "^list " "$dir/read.out" | tr -d '\r' | cut -d' ' -f3-)], 읽기 오류 $(grep -c '^read-error' "$dir/read.out"), run_started 의 키 [$(grep " run_started " "$dir/read.out" | tr -d '\r' | cut -d' ' -f5)]"
   else
@@ -189,9 +193,12 @@ first="$(ls "$TMP/samples/rc6/"*.jsonl 2>/dev/null | head -n 1)"
 if [ -n "$first" ]; then
   sed '1s/"schema_version":"[^"]*"/"schema_version":"99"/' "$first" >"$TMP/samples/broken/$(basename "$first")"
   (cd "$REPO" && uv run python "$(win "$READER")" "$(win "$TMP/samples/broken")") >"$TMP/broken.out" 2>&1
+  brc=$?
   show "$TMP/broken.out" 3
-  if grep -q '^read-error ' "$TMP/broken.out" && ! grep -q 'RunSummary' "$TMP/broken.out"; then
-    measured "양성 대조: 형식 99 의 사본은 단건 읽기가 던지고 목록이 요약을 내지 않는다(읽기 도우미가 실패를 가른다)"
+  # 도우미가 0으로 끝나고, 단건 읽기가 던졌고(read-error), 목록이 그 파일을 읽지 못한 행(UnreadableTrace)으로
+  # 냈고 요약(RunSummary)을 내지 않았을 때만 양성 대조가 실패를 낸 것으로 센다.
+  if [ "$brc" -eq 0 ] && grep -q '^read-error ' "$TMP/broken.out" && grep -q '^list .* UnreadableTrace ' "$TMP/broken.out" && ! grep -q 'RunSummary' "$TMP/broken.out"; then
+    measured "양성 대조: 형식 99 의 사본은 단건 읽기가 던지고 목록이 읽지 못한 행으로 낸다(읽기 도우미가 실패를 가른다)"
   else
     unmeasured "양성 대조가 실패를 내지 않았다"
   fi
@@ -308,7 +315,12 @@ except urllib.error.HTTPError as e:
   say ""
   say "-- 3c. 볼륨을 모두 지운다"
   run_cmd dcp down -v >"$TMP/down.out" 2>&1
-  out "down -v: 종료 코드 $?, 남은 이 프로젝트의 볼륨 $(docker volume ls -q --filter "label=com.docker.compose.project=$P" | wc -l)"
+  rdown=$?
+  left_after_down="$(docker volume ls -q --filter "label=com.docker.compose.project=$P" | tr -d '\r' | wc -l | tr -d ' ')"
+  out "down -v: 종료 코드 $rdown, 남은 이 프로젝트의 볼륨 $left_after_down"
+  # 원래 데이터를 지웠다는 표지: down -v 가 0 으로 끝났고 이 프로젝트의 볼륨이 0 개다. 아니면 복원 판정이 서지 않는다.
+  wiped=no
+  [ "$rdown" -eq 0 ] && [ "$left_after_down" = 0 ] && wiped=yes
 
   say ""
   say "-- 3d. 갈래: 복원하지 않은 새 서버에서는 옛 계정과 쿠키가 통하지 않는다"
@@ -325,7 +337,9 @@ except urllib.error.HTTPError as e:
   say "-- 3e. 손 복원(데이터베이스만 띄우고)"
   run_cmd dcp up -d --wait --wait-timeout 120 postgres widget-admin-postgres >"$TMP/upd.out" 2>&1
   out "데이터베이스만 up: 종료 코드 $?, 컨테이너 [$(dcp ps -a --format '{{.Service}}' | tr -d '\r' | sort | tr '\n' ' ')]"
-  out "복원 전 Agent OS 데이터베이스의 표 수: $(dcp exec -T postgres psql -U agent_os -d agent_os -XAt -c "SELECT count(*) FROM pg_tables WHERE schemaname = 'public'" | tr -d '\r')"
+  pre1="$(dcp exec -T postgres psql -U agent_os -d agent_os -XAt -c "SELECT count(*) FROM pg_tables WHERE schemaname = 'public'" 2>/dev/null | tr -d '\r')"
+  pre2="$(dcp exec -T widget-admin-postgres psql -U widget_admin -d widget_admin -XAt -c "SELECT count(*) FROM pg_tables WHERE schemaname = 'public'" 2>/dev/null | tr -d '\r')"
+  out "복원 전 데이터베이스의 표 수: Agent OS ${pre1:-읽지 못함}, 위젯 쪽 ${pre2:-읽지 못함}"
   REDIR='< ../../../backup/agent-os.dump' run_cmd dcp exec -T postgres pg_restore -U agent_os -d agent_os <../../../backup/agent-os.dump >"$TMP/r1.out" 2>&1
   rr1=$?
   REDIR='< ../../../backup/widget-admin.dump' run_cmd dcp exec -T widget-admin-postgres pg_restore -U widget_admin -d widget_admin <../../../backup/widget-admin.dump >"$TMP/r2.out" 2>&1
@@ -355,10 +369,15 @@ except urllib.error.HTTPError as e:
   out "플러그인: $(grep '^agent ' "$TMP/pl.out" | tr -d '\r' | tr '\n' ' ')"
   out "위젯 설정: $(tr -d '\r' <"$TMP/w1.out" | tail -n 1)"
   out "옛 쿠키로 GET /accounts: $(tr -d '\r' <"$TMP/c1.out" | tr '\n' ' ')"
-  if [ "$fresh_ok" = yes ] && grep -q "^account $ADMIN" "$TMP/a.out" && grep -q "^trace $R1" "$TMP/tr.out" && grep -q '^widget 200' "$TMP/w1.out" && grep -q '^agent echo' "$TMP/pl.out"; then
+  # 복원 판정의 전제: 원래 데이터를 지웠고(wiped), 복원 전 두 데이터베이스가 비었고(표 0), 복원 넷이 0으로 끝났고,
+  # 옛 쿠키가 백업 전과 복원 뒤에 모두 200 이다(새 서버의 거부는 fresh_ok 가 본다).
+  if [ "$fresh_ok" = yes ] && [ "$wiped" = yes ] && [ "$pre1" = 0 ] && [ "$pre2" = 0 ] \
+    && [ "$rr1" -eq 0 ] && [ "$rr2" -eq 0 ] && [ "$rr3" -eq 0 ] && [ "$rr4" -eq 0 ] \
+    && grep -q '^status 200' "$TMP/c0.out" && grep -q '^status 200' "$TMP/c1.out" \
+    && grep -q "^account $ADMIN" "$TMP/a.out" && grep -q "^trace $R1" "$TMP/tr.out" && grep -q '^widget 200' "$TMP/w1.out" && grep -q '^agent echo' "$TMP/pl.out"; then
     measured "rc.6 의 손 복원으로 계정, 실행 목록, 위젯 설정, 얹은 플러그인이 돌아왔다. 지운 예시 플러그인 assistant 는 $(grep -c '^agent assistant' "$TMP/pl.out")(1이면 되살아남). 옛 쿠키: 복원한 서버 $(grep -m1 '^status' "$TMP/c1.out" | tr -d '\r'), 새 서버 $(grep -m1 '^status' "$TMP/f2.out" | tr -d '\r')"
   else
-    unmeasured "복원 뒤 표지(계정, 실행 $R1, 위젯 200, echo)나 새 서버 갈래(로그인 401)를 다 보지 못했다(fresh_ok=$fresh_ok)"
+    unmeasured "복원 뒤 표지(계정, 실행 $R1, 위젯 200, echo, 옛 쿠키 200 둘)나 전제(지움 $wiped, 복원 전 표 $pre1·$pre2, 복원 종료 코드 $rr1 $rr2 $rr3 $rr4)나 새 서버 갈래(로그인 401)를 다 보지 못했다(fresh_ok=$fresh_ok)"
   fi
   cd "$REPO" || exit 1
 fi

@@ -408,10 +408,19 @@ else
 fi
 out "PostgreSQL 띄우기 종료 코드 $PG_RUN_RC, 준비 $([ $READY -eq 0 ] && echo 됨 || echo 안 됨), 서버 판 $(X agent_os 'SHOW server_version' 2>&1 | tr -d '\r')"
 URL="postgresql://agent_os:$DB_PW@127.0.0.1:$PORT/agent_os"
-AGENT_OS_DATABASE_URL="$URL" uv run agent-os migrate </dev/null >"$TMP/migrate.out" 2>&1
-MIGRATE_RC=$?
-printf '%s\n' "$ADMIN_PW" | AGENT_OS_DATABASE_URL="$URL" uv run agent-os operator system-admin "$ADMIN" >"$TMP/admin.out" 2>&1
-ADMIN_RC=$?
+# 이 프로브의 컨테이너가 떠서 준비된 때만 호스트 포트로 붙는다. 다른 서버가 그 포트를 쓰고 있으면 그 서버의 데이터베이스를 바꿀 수 있다.
+if [ $PG_RUN_RC -eq 0 ] && [ $READY -eq 0 ]; then
+  AGENT_OS_DATABASE_URL="$URL" uv run agent-os migrate </dev/null >"$TMP/migrate.out" 2>&1
+  MIGRATE_RC=$?
+  printf '%s\n' "$ADMIN_PW" | AGENT_OS_DATABASE_URL="$URL" uv run agent-os operator system-admin "$ADMIN" >"$TMP/admin.out" 2>&1
+  ADMIN_RC=$?
+else
+  MIGRATE_RC=99
+  ADMIN_RC=99
+  : >"$TMP/migrate.out"
+  : >"$TMP/admin.out"
+  out "PostgreSQL 이 준비되지 않아 migrate 와 operator system-admin 을 돌리지 않았다"
+fi
 out "migrate 종료 코드 $MIGRATE_RC: $(tr -d '\r' <"$TMP/migrate.out" | tail -n 1)"
 out "operator system-admin 종료 코드 $ADMIN_RC: $(tr -d '\r' <"$TMP/admin.out" | tail -n 1)"
 X agent_os "SELECT 'acct|' || name || '|' || tier FROM operator_accounts ORDER BY name" >"$TMP/accts" 2>&1
@@ -527,10 +536,15 @@ branch() {
   out "복원 전과 평문 덤프: $(same "$TMP/$name.before" "$TMP/$name.after" && echo '글자 그대로 같다' || echo "다르다(다른 줄 $(diffcount "$TMP/$name.before" "$TMP/$name.after"))")"
   out "덤프(원본)와 평문 덤프: $(same "$TMP/src" "$TMP/$name.after" && echo '글자 그대로 같다' || echo "다르다(다른 줄 $(diffcount "$TMP/src" "$TMP/$name.after"))")"
   out "색인 수 $(X "$name" "SELECT count(*) FROM pg_indexes WHERE schemaname = 'public'" 2>&1 | tr -d '\r'), 제약 수 $(X "$name" "SELECT count(*) FROM pg_constraint c JOIN pg_namespace n ON n.oid = c.connamespace WHERE n.nspname = 'public'" 2>&1 | tr -d '\r')"
-  if [ $before_ok -eq 0 ] && [ $after_ok -eq 0 ] && same "$TMP/tpl" "$TMP/$name.before" && grep -Eq "$mark" "$TMP/$name.err"; then
+  # 두 트랜잭션 갈래(obu_c_*)는 첫 `psql`(비우기)이 0으로 끝나 커밋된 뒤에 복원이 실패한 회차만 측정이다.
+  step1_ok=0
+  case "$name" in
+    obu_c_*) grep -q '^obu_step1_rc=0' "$TMP/$name.err" || step1_ok=1 ;;
+  esac
+  if [ $before_ok -eq 0 ] && [ $after_ok -eq 0 ] && [ $step1_ok -eq 0 ] && same "$TMP/tpl" "$TMP/$name.before" && grep -Eq "$mark" "$TMP/$name.err"; then
     measured "$name: 복원 전이 틀과 같았고, 재려는 상황의 표지(/$mark/)가 있었고, 앞뒤를 읽었다"
   else
-    unmeasured "$name: 복원 전이 틀과 다르거나 표지(/$mark/)가 없거나 앞뒤를 읽지 못했다"
+    unmeasured "$name: 복원 전이 틀과 다르거나 표지(/$mark/)가 없거나 앞뒤를 읽지 못했다(두 트랜잭션 갈래는 비우기의 종료 코드 0 표지도 본다)"
     show "$TMP/$name.err" 10
   fi
 }
@@ -731,7 +745,7 @@ if [ $TOOLS_RC -eq 0 ]; then
   docker volume create "$V_GRYPE" >/dev/null
   grype() {
     docker run --rm --pull never --name "$RUNNER" -v "$V_GRYPE":/cache -e GRYPE_DB_CACHE_DIR=/cache \
-      -e GRYPE_CHECK_FOR_APP_UPDATE=false -v "$V_SCAN":/in:ro "$GRYPE_IMAGE" "$@" </dev/null
+      -e GRYPE_CHECK_FOR_APP_UPDATE=false -e GRYPE_DB_AUTO_UPDATE=false -v "$V_SCAN":/in:ro "$GRYPE_IMAGE" "$@" </dev/null
   }
   g0=$SECONDS
   grype db update >"$TMP/grype.db.out" 2>&1

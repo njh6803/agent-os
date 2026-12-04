@@ -297,6 +297,7 @@ branch() {
   psql_w="$(cat "$TMP/$id".*y.err "$TMP/$id.dm.err" 2>/dev/null | grep -cE '(WARNING|ERROR|FATAL|PANIC):')"
   docker stop -t 60 "$CB" >/dev/null 2>&1
   docker logs "$CB" >"$TMP/$id.y.log" 2>&1
+  logs_rc=$?
   ny="$(grep -c . "$TMP/$id.y.log")"
   wy="$(warn_lines "$TMP/$id.y.log" "$TMP/$id.y.warn")"
   out "Y 서버 기록(멈춘 뒤까지 $ny 줄)의 WARNING·ERROR·FATAL·PANIC 줄 $wy 개, psql 이 받은 그런 줄 $psql_w 개"
@@ -309,7 +310,7 @@ branch() {
   docker volume rm -f "$vol" >/dev/null 2>&1
 
   if [ $ready_x -eq 0 ] && [ $hard_x -eq 0 ] && printf '%s\n' "$x_ver" | grep -q "^version|PostgreSQL $mx " \
-    && seed_ok "$digest_x" && [ "$stop_rc" = "0" ] && [ -n "$y_img" ] && [ "$y_img" = "$want_img" ] \
+    && seed_ok "$digest_x" && [ "$stop_rc" = "0" ] && [ "$logs_rc" -eq 0 ] && [ -n "$y_img" ] && [ "$y_img" = "$want_img" ] \
     && { { [ $ready_y -eq 0 ] && printf '%s\n' "$y_ver" | grep -q "^version|PostgreSQL $my "; } \
       || { [ $ready_y -ne 0 ] && [ "$ny" -gt 0 ]; }; }; then
     if [ $ready_y -eq 0 ]; then
@@ -318,7 +319,7 @@ branch() {
       measured "$id: $mx 이 만든 볼륨에 $my 가 뜨지 못했다(상태 $y_state)"
     fi
   else
-    unmeasured "$id: X 의 판·설정·씨앗·깨끗한 멈춤, 또는 Y 컨테이너가 Y 이미지로 떴다는 표지 가운데 빠진 것이 있다"
+    unmeasured "$id: X 의 판·설정·씨앗·깨끗한 멈춤, Y 서버 기록을 읽은 것(docker logs 종료 코드 $logs_rc), 또는 Y 컨테이너가 Y 이미지로 떴다는 표지 가운데 빠진 것이 있다"
   fi
 }
 

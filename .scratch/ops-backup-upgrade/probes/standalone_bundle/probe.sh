@@ -250,6 +250,8 @@ out "system-admin: 종료 코드 $?, $(tr -d '\r' <"$TMP/admin.out" | tail -n 1)
 step "C1. 도는 serve 에서 compose cp 로 꺼내기"
 dc1o exec -T serve sh -c 'head -c 1048576 /dev/urandom > /data/backups/obu-a.bin && sha256sum /data/backups/obu-a.bin' >"$TMP/c1.sha" 2>&1
 in_sha="$(cut -d' ' -f1 <"$TMP/c1.sha" | tr -d '\r')"
+# 오류 글의 첫 낱말을 해시로 쓰지 않는다. 64자리 16진수일 때만 파일을 만든 것으로 본다.
+printf '%s' "$in_sha" | grep -Eq '^[0-9a-f]{64}$' || in_sha=""
 mkdir -p "$TMP/out-running"
 dc1o cp serve:/data/backups/obu-a.bin "$(win "$TMP/out-running")" >"$TMP/c1.out" 2>&1
 rc=$?
@@ -394,7 +396,9 @@ client dc1o plugins >"$TMP/d3.api" 2>&1
 out "GET /plugins(복사한 뒤, 다시 띄우지 않음): $(tr -d '\r' <"$TMP/d3.api" | tr '\n' ' ')"
 owners="$(grep '^/app/plugins/agents/calc' "$TMP/d2.stat" | awk '{print $2}' | sort -u | tr '\n' ' ')"
 # 복사한 뒤의 GET /plugins 도 목록을 냈다는 표지(assistant 가 있다)가 있어야 그 calc 의 수를 읽는다.
-if grep -q '^calc$' <(tr -d '\r' <"$TMP/d1.out" | awk '{print $NF}') && ! grep -q '^agent calc$' <(tr -d '\r' <"$TMP/d0.api") && grep -q '^agent assistant$' <(tr -d '\r' <"$TMP/d0.api") && grep -q '^agent assistant$' <(tr -d '\r' <"$TMP/d3.api"); then
+# 복사가 실제로 돌았다는 표지: 복사 명령이 0으로 끝났고, 복사한 파일을 읽었고(read-ok), 소유를 읽었다.
+if [ "$rc2" -eq 0 ] && grep -q '^read-ok' "$TMP/d2.stat" && [ -n "$owners" ] \
+  && grep -q '^calc$' <(tr -d '\r' <"$TMP/d1.out" | awk '{print $NF}') && ! grep -q '^agent calc$' <(tr -d '\r' <"$TMP/d0.api") && grep -q '^agent assistant$' <(tr -d '\r' <"$TMP/d0.api") && grep -q '^agent assistant$' <(tr -d '\r' <"$TMP/d3.api"); then
   measured "ls 목록에 calc 가 있다. 복사한 파일의 소유 [$owners], 읽기 $(grep -c '^read-ok' "$TMP/d2.stat"), 복사 뒤 GET /plugins 의 calc $(grep -c '^agent calc$' <(tr -d '\r' <"$TMP/d3.api"))"
 else
   unmeasured "지운 뒤 목록(대조)이나 둘째 자리의 목록을 보지 못했다"
@@ -442,8 +446,13 @@ fmt='{{range .Mounts}}{{.Type}} {{.Name}}{{if not .Name}}{{.Source}}{{end}} -> {
 docker inspect --format "$fmt" "$RUNX" | tr -d '\r' | tr '\\' '/' | sed -e 's#^bind .*/site ->#bind <묶음>/site ->#' | grep -v '^$' | sort >"$TMP/a5.run.m"
 docker inspect --format "$fmt" "$sid" | tr -d '\r' | tr '\\' '/' | sed -e 's#^bind .*/site ->#bind <묶음>/site ->#' | grep -v '^$' | sort >"$TMP/a5.serve.m"
 envf='{{range .Config.Env}}{{println .}}{{end}}'
-docker inspect --format "$envf" "$RUNX" | tr -d '\r' | grep -v '^$' | sort >"$TMP/a5.run.e"
-docker inspect --format "$envf" "$sid" | tr -d '\r' | grep -v '^$' | sort >"$TMP/a5.serve.e"
+# 조회가 실패한 환경을 빈 파일로 비교하지 않으려고 종료 코드를 따로 받는다.
+docker inspect --format "$envf" "$RUNX" >"$TMP/a5.run.raw" 2>/dev/null
+env_rc1=$?
+docker inspect --format "$envf" "$sid" >"$TMP/a5.serve.raw" 2>/dev/null
+env_rc2=$?
+tr -d '\r' <"$TMP/a5.run.raw" | grep -v '^$' | sort >"$TMP/a5.run.e"
+tr -d '\r' <"$TMP/a5.serve.raw" | grep -v '^$' | sort >"$TMP/a5.serve.e"
 hc='user={{.Config.User}} read_only={{.HostConfig.ReadonlyRootfs}} tmpfs={{json .HostConfig.Tmpfs}} networks={{range $k, $v := .NetworkSettings.Networks}}{{$k}} {{end}}'
 out "run:   $(docker inspect --format "$hc" "$RUNX" | tr -d '\r')"
 out "serve: $(docker inspect --format "$hc" "$sid" | tr -d '\r')"
@@ -457,7 +466,8 @@ out "환경 변수 이름이 같은가: $(diff -q "$TMP/a5.run.k" "$TMP/a5.serve
 out "run 에만 있는 이름: [$(comm -23 "$TMP/a5.run.k" "$TMP/a5.serve.k" | tr '\n' ' ')], serve 에만: [$(comm -13 "$TMP/a5.run.k" "$TMP/a5.serve.k" | tr '\n' ' ')]"
 urlsame=다르다
 [ "$(grep '^AGENT_OS_DATABASE_URL=' "$TMP/a5.run.e")" = "$(grep '^AGENT_OS_DATABASE_URL=' "$TMP/a5.serve.e")" ] && grep -q '^AGENT_OS_DATABASE_URL=' "$TMP/a5.run.e" && urlsame=같다
-if [ -s "$TMP/a5.run.m" ] && [ -s "$TMP/a5.serve.m" ] && grep -q ' -> /data/backups ' "$TMP/a5.run.m"; then
+if [ -s "$TMP/a5.run.m" ] && [ -s "$TMP/a5.serve.m" ] && grep -q ' -> /data/backups ' "$TMP/a5.run.m" \
+  && [ "$env_rc1" -eq 0 ] && [ "$env_rc2" -eq 0 ] && grep -q '^AGENT_OS_DATABASE_URL=' "$TMP/a5.run.e" && grep -q '^AGENT_OS_DATABASE_URL=' "$TMP/a5.serve.e"; then
   measured "AGENT_OS_DATABASE_URL 이 $urlsame. 마운트는 $(diff -q "$TMP/a5.run.m" "$TMP/a5.serve.m" >/dev/null && echo 같다 || echo 다르다)"
 else
   unmeasured "두 컨테이너의 마운트를 읽지 못했다"

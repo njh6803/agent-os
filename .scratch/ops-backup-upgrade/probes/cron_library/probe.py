@@ -456,8 +456,13 @@ def main() -> int:
             shutil.copyfile(HERE / f"consumer_{candidate.name}.py", env / "consumer.py")
             case_rounds(rounds, candidate, env)
             if candidate.stubs:
-                install(env, [candidate.stubs])
-                pyright_rounds(rounds, candidate, env, f"{candidate.name}+{candidate.stubs}")
+                stub_installed = False
+                with rounds.round(f"스텁 설치 {candidate.stubs}") as current:
+                    install(env, [candidate.stubs])
+                    stub_installed = True
+                    current.mark(measured=True, result="설치했다")
+                if stub_installed:
+                    pyright_rounds(rounds, candidate, env, f"{candidate.name}+{candidate.stubs}")
         zone_rounds(rounds, work)
     finally:
         if keep:

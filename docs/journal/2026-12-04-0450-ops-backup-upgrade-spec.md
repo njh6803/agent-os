@@ -287,7 +287,7 @@ open-session을 부른다 2026-12-04T07:36:01Z
 
 - **다음 단계는 티켓이다.** 명세 검토(`spec-reviewer` 서브에이전트)를 먼저 돌리고, 그 뒤 `/to-tickets .scratch/ops-backup-upgrade/spec.md`를 새 세션에서 한다. 모델은 결정표의 `Opus 5.5 / xhigh`다.
 - **티켓이 받을 것.** 명세의 "리눅스에서 다시 볼 것"(백업 폴더의 권한, 다른 사용자에게 읽기를 열지 않고 넣는 꼴 등), "티켓을 나눌 때 함께 둘 것", "구현 티켓이 함께 고칠 자리"가 원천이다. 테스트 컨테이너 안에서 도구를 부르는 시험 이음매가 CI의 서비스 컨테이너에서도 서는지는 재지 않았고(`.scratch/ops-backup-upgrade/probes/test_tool_seam/probe.py`는 로컬만 쟀다), 서지 않으면 CI만 러너에 도구를 까는 길로 바꾼다고 명세가 적었다.
-- **프로브를 다시 돌릴 때.** PR 직전 리뷰로 판정을 좁힌 `standalone_bundle`과 `released_versions`는 다시 돌리지 않았다(기록한 실행의 값이 좁힌 판정도 지난다, 각 README). `pg_minor_digest` 293~295행의 민감도 대조를 `items=` 줄로 보자는 지적은 다시 돌려야 결과를 적을 수 있어 남겼다.
+- **프로브를 다시 돌릴 때.** PR 직전 리뷰로 판정을 좁힌 `standalone_bundle`과 `released_versions`는 다시 돌리지 않았다(기록한 실행의 값이 좁힌 판정도 지난다, 각 README). `pg_minor_digest` 293~295행의 민감도 대조를 `items=` 줄로 보자는 지적은 다시 돌려야 결과를 적을 수 있어 남겼다. PR 봇(CodeRabbit) 첫 회차 뒤에도 다시 돌려야 결과를 적을 수 있는 둘을 남겼다. `file_lock/probe.sh` 212행(L1·L4·L5에서 B가 시도할 때에도 A가 잠금을 쥐고 있었는지를 표지로 확인)은 아직 고치지 않았다. 그리고 `pg_minor_digest`, `restore_tools`, `standalone_bundle`, `cron_library`의 봇 지적을 반영한 판은 문법 검사(`bash -n`, `ruff`)만 지났고 다시 돌리지 않았다. 이 프로브들을 다시 돌릴 때 그 값을 다시 읽는다.
 - **병합 뒤.** 주 체크아웃 미갱신: 루트는 dev. 이 PR은 워크트리에서 병합하므로 주 체크아웃을 당기지 않는다. 새 세션이 워크트리에 들어가기 전에 `tidy-checkouts`를 돈다.
 - **대기열.** 이번 회고로 `handoff-order-assumed-between-features`가 5회차가 되어 chore 계기에 더해졌다. 이 PR은 기능의 마지막 티켓이 아니라 chore 차례가 아니다.
 
@@ -298,3 +298,23 @@ open-session을 부른다 2026-12-04T07:36:01Z
 - 세션 제목을 `docs/ops-backup-upgrade-spec`으로 바꾸고 `git worktree list`에서 찾은 워크트리 `.claude/worktrees/ops-backup-upgrade-spec`에 `EnterWorktree(path)`로 들어왔다. 머리는 `97e45c156`이다. 커밋하지 않은 것은 이 일지와 대기열 항목 `handoff-trigger-before-background-commit-ends`다.
 - `sibling_overlap.py`: 형제의 가장 높은 헌법 판은 3.1.11, 이 브랜치는 3.1.12이고 번호 겹침은 없다. 함께 고친 파일로 `09-expiry-notice-and-restored-question` 워크트리의 `.scratch/retro-queue/0420.md`가 나왔고, 이 브랜치는 그 파일을 고치지 않는다.
 - 이 커밋은 일지와 대기열만 바꾸므로 PR 본문의 범위를 넓히지 않는다(`merge.md` 병합 전 1). 푸시 뒤에 `@coderabbitai review`를 남기고 봇 회차를 시작한다.
+
+## 봇 회차 1(CodeRabbit)
+
+푸시 `3d551290a` 뒤 `@coderabbitai review`를 남겼고 검사 열 개가 모두 통과했다(`wait_ci.py`가 찍은 줄). claude-review는 지적 없음이었다. CodeRabbit이 이 PR에 낸 첫 리뷰라 첫 회차이고, 지적은 18건(Major 5, Minor 13)이었다. 지적마다 원문(명세와 프로브)을 열어 판정했다.
+
+고친 것(명세):
+
+- 명세 125행(Major). 같은 초에 예약 둘의 때가 되면 하나는 백업을 만들고 다른 하나는 잠금을 쥐지 못해 건너뛴 기록(`.failed.json`)을 남기는데 둘의 확장자를 뗀 이름이 같아 목록과 지우기가 구분하지 못한다. 지적대로다(명세 125행과 "겹친 요청의 답"을 읽었다). 실패 기록의 이름이 어느 꼴로든 이미 쓰였으면 끝에 `-2`, `-3`을 붙이고 `O_EXCL`로 이름을 잡는다고 명세에 적었고, 기록의 이름 시험 한 줄을 더했다. 고유 ID나 밀리초를 이름에 넣는 안은 택하지 않았다. 읽기 쉬운 이름과 정렬을 지키려는 것이다. 새 절이나 "거부한 안"을 더하지 않아 명세 머리의 셈 문단은 그대로다.
+- 명세 161행(Major). 복원 명령이 강제로 죽어도 그 명령이 띄운 `pg_restore`와 `psql`이 살아 있으면 잠금이 풀려 서버나 다른 복원이 시작될 수 있다. 명세가 도구에 핸들을 넘기지 않는다고 적었고 그 경우를 재지 않았다고 어림했다. 그 자리에서 쟀다. 새 프로브 `.scratch/ops-backup-upgrade/probes/file_lock/child_lock.py`가 serve 이미지 rc.6의 파이썬에서 측정 6, 측정 아님 0이었다(핸들을 넘긴 쪽은 보유자가 죽어도 자식이 살아 있는 동안 막혔고 자식을 죽이자 5ms 안에 얻었으며, 넘기지 않은 쪽은 자식이 살아 있는데도 보유자가 죽자 바로 얻었다). 그래서 명세를 도구에 핸들을 넘기는 쪽(`pass_fds`)으로 바꾸고 시험 한 줄을 더했다. 재지 않은 것은 윈도 `msvcrt.locking`과 `docker exec` 앞머리(도구가 다른 프로세스 트리라 닿지 않는다)이고 둘 다 명세에 적었다.
+- 명세 242행(Major). `chmod 644`가 호스트의 다른 사용자에게 읽기를 연다. 앞 회차가 "다른 사용자에게 열지 않는 꼴을 재서 서면 그 꼴"로 미뤘는데 안내가 기본으로 `chmod 644`를 적게 남아 있었다. 안내가 `chmod 644`를 적지 않는 것을 필수로 정하고 표준 입력으로 컨테이너 안의 `cat >`에 넘기는 꼴을 후보(어림)로 적었다. 서는 꼴이 없으면 안내를 쓰지 않고 사용자에게 묻는다.
+
+고친 것(프로브):
+
+- `released_versions`(Major 둘, Minor 둘). 판마다의 견본은 읽기 도우미가 0으로 끝나고 `read` 줄과 `RunSummary` 행이 있을 때만 측정으로 센다. 형식 99 대조는 `UnreadableTrace` 행까지 본다. 복원은 `down -v`의 종료 코드 0과 볼륨 0개, 복원 전 두 데이터베이스의 표 0개, 복원 넷의 종료 코드 0, 옛 쿠키의 백업 전과 복원 뒤 `status 200`을 모두 요구한다. `read_traces.py`는 키 관찰이 실패해도 어댑터 읽기를 이어 한다. 고친 판을 처음부터 다시 돌려 측정 16, 측정 아님 0, 종료 코드 0, 611초였다(스크립트가 찍은 값).
+- `restore_tools`(Minor 셋과 README 하나). 프로브의 컨테이너가 떠서 준비된 때만 호스트 포트로 `migrate`와 `operator system-admin`을 돌린다(다른 서버가 그 포트에 있으면 그 서버를 바꿀 수 있었다). 두 트랜잭션 갈래는 `obu_step1_rc=0`도 요구한다. Grype의 DB 자동 갱신을 끈다. README의 135건과 111건의 차이는 스크립트가 다섯 등급만 찍기 때문이라고 코드를 읽어 적었다(`Unknown`인지는 어림). 다시 돌리지 않았다(`bash -n`).
+- `standalone_bundle`(Minor 셋), `pg_minor_digest`(`docker logs` 하나), `cron_library`(스텁 설치 회차). 모두 좁힌 판을 다시 돌리지 않았다(`bash -n`, `ruff`).
+
+고치지 않은 것: `pg_minor_digest` 295행(앞 회차에서도 남긴 것)과 `file_lock/probe.sh` 212행. 둘 다 다시 돌려야 결과를 적을 수 있고 명세의 사실 문장에 닿지 않는다. 일지 "다음"의 "프로브를 다시 돌릴 때"에 적었다.
+
+명세의 셈: 새 "명세가 정했다" 절, 거부한 안, 사용자의 선택을 더하지 않아 머리의 셈 문단은 그대로다(`grep -c "^### .*명세가 정했다"`가 22).

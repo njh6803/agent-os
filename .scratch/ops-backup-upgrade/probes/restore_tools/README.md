@@ -136,7 +136,7 @@ docker pull ghcr.io/anchore/grype@sha256:13113eeceab017260370cf540e1d25442c59665
 | 그 가운데 PostgreSQL 관련 패키지 | 0 | 0 | 0 | 스크립트(5-2)로 쟀다 |
 | 옮긴 이미지에만 있는 매치 | | 6, 모두 `krb5` 1.21.3(종류 `binary`, 위치 `libkrb5.so.3.3`): CVE-2007-3149, CVE-2025-24528, CVE-2026-107708, CVE-2026-107778, CVE-2026-40355, CVE-2026-40356 | | 스크립트(5-2)로 쟀다 |
 | `krb5` 매치의 심각도와 고친 판(넷째 실행) | | High 다섯(CVE-2007-3149, CVE-2025-24528, CVE-2026-107778, CVE-2026-40355, CVE-2026-40356), Medium 하나(CVE-2026-107708). 고칠 수 있는 것은 CVE-2025-24528 하나이고 고친 판은 1.22다 | | 스크립트(5-3)로 쟀다 |
-| 고칠 수 있는 매치(넷째 실행, 심각도별) | 53개: Critical 0, High 5, Medium 36, Low 10, Negligible 2 | 54개: Critical 0, High 6, Medium 36, Low 10, Negligible 2 | 135개: Critical 0, High 33, Medium 64, Low 14, Negligible 0 | 스크립트(5-3)로 쟀다 |
+| 고칠 수 있는 매치(넷째 실행, 심각도별) | 53개: Critical 0, High 5, Medium 36, Low 10, Negligible 2 | 54개: Critical 0, High 6, Medium 36, Low 10, Negligible 2 | 135개: Critical 0, High 33, Medium 64, Low 14, Negligible 0(표시한 등급의 합은 111이고 나머지 24는 이 다섯 등급에 없는 심각도다. 스크립트의 `sevfix`가 총계는 `fixed=`로 찍고 다섯 등급만 따로 찍으며 다른 심각도는 총계에만 센다. 코드를 읽었다. 그 24가 `Unknown`인지는 원본 JSON을 다시 열지 않아 가르지 않았다. 어림) | 스크립트(5-3)로 쟀다 |
 | 문턱 실행 `--only-fixed --fail-on critical`의 종료 코드(넷째 실행) | 0 | 0 | 0 | 스크립트(5-3)로 쟀다 |
 | 양성 대조 `--only-fixed --fail-on low`(넷째 실행) | | | 2(고칠 수 있는 Low 이상 111건) | 스크립트(5-3)로 쟀다 |
 
@@ -177,3 +177,5 @@ docker pull ghcr.io/anchore/grype@sha256:13113eeceab017260370cf540e1d25442c59665
 | 넷째(2026-12-04) | 측정 23, 측정 아님 0, 종료 코드 0, 680초 | 5-3(문턱 실행과 그 양성 대조)을 더한 판. 지금의 `probe.sh`다. Grype DB는 셋째와 같은 2026-12-03T06:27:31Z에 지은 것을 받았고, 5-2까지의 수(매치 270·276·508, `krb5` 여섯)는 셋째와 같았다(출력을 손으로 봤다) |
 
 결과를 본 뒤 바꾼 것: 측정으로 세는 기준은 바꾸지 않았다. 첫째 뒤에 윈도 프로그램에 넘기는 경로를 바꿨고, 둘째 뒤에 찍는 줄(5의 차이)을 더했다. 넷째는 새 단계(5-3)를 더한 것이고, 그 표지는 결과를 보기 전에 정했다.
+
+PR 685의 CodeRabbit 첫 회차(2026-12-04) 뒤 `probe.sh`를 고쳤다. 이 프로브의 PostgreSQL 컨테이너가 떠서 준비된 때만 호스트 포트로 `migrate`와 `operator system-admin`을 돌린다. 두 트랜잭션 갈래(`obu_c_*`)는 비우기의 종료 코드 0(`obu_step1_rc=0`)도 측정 조건으로 본다. Grype 래퍼에 `GRYPE_DB_AUTO_UPDATE=false`를 더해 스캔 사이에 DB가 바뀌지 않게 했다. 넷째 실행까지 기준 스캔과 문턱 스캔이 같은 DB를 읽었는지는 이 설정이 없던 판이라 가르지 않았다(어림). 고친 판은 다시 돌리지 않았다(`bash -n`만 지났다. 한 바퀴가 11분 넘는다).
