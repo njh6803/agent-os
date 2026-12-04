@@ -80,3 +80,9 @@ export const EXPIRED_LOGIN_LABEL = "다시 로그인";
 export const EXPIRED_ANONYMOUS_LABEL = "로그인 없이 계속";
 /** "로그인 없이 계속" 단추 아래의 흐린 글. 띠 모양에는 없다. */
 export const EXPIRED_ANONYMOUS_NOTE = "로그인 없이 계속하면 새 대화로 시작합니다.";
+
+/** URL 방식의 창이 물을 곳을 잃었을 때(자기를 연 창이 없거나 닫혔거나 답하지 않는다)의 알림 제목(디자인 `mk-11a`). */
+export const NO_OPENER_SENTENCE = "이 창을 연 페이지에서 다시 열어 주세요.";
+
+/** 물을 곳을 잃은 화면에서 막힌 입력창의 안내 문구(디자인 `mk-11a`). */
+export const NO_OPENER_PLACEHOLDER = "이 창에서는 더 질문할 수 없습니다";

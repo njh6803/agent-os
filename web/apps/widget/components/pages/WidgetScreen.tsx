@@ -31,6 +31,9 @@
 //   카드는 대화 끝, 덮는 상자는 덮개, 띠는 입력창 위의 띠 가운데 예시 질문의 띠 아래, 지금의 띠(재접속, 상한, 승인 기다림) 위다.
 //   카드와 띠에서는 입력창을 막지 않고 보내기만 막는다(`sendBlocked` 는 부르는 쪽이 이미 담았다). 둘째 문장은 입력창에 글이 있을
 //   때만 보인다.
+// - URL 방식의 창(widget-login-state 티켓 11). `shape="window"` 는 창 전체가 위젯인 모양이다(templates/WidgetFrame). `login.noOpener`
+//   는 물을 곳을 잃었다는 뜻이고, 대화 끝에 경고 알림 "이 창을 연 페이지에서 다시 열어 주세요."가 서며 입력창이 막히고
+//   안내 문구가 바뀐다. 줄의 단추(`line.frozen`)와 "새 대화"를 막는 것은 부르는 쪽이 준다.
 // - 예시 질문(`examples`, 명세 "예시 질문")은 대화가 비어 있고 질문을 보낼 수 있을 때만 선다. 보낼 수 있는지는 입력창을 막는
 //   값(`composerDisabled`와 `sendBlocked`)을 그대로 읽어, 새 상태 없이 로그인 전, 덮개가 선 동안, 받아 오지 못했을 때에
 //   저절로 숨는다. 세로 목록과 감기는 알약은 첫 화면 안내 아래에, 입력창 위 띠는 입력창 위의 띠 가운데 가장 위에 선다. 누르면
@@ -42,7 +45,12 @@ import type { Announcement, Exchange, Decision } from "../../lib/conversation";
 import type { LimitWait } from "../../lib/limit";
 import { noticeParagraphs } from "../../lib/notice";
 import type { Reconnect } from "../../lib/reconnect";
-import { LOCKED_PLACEHOLDER, SIGNED_OUT_WITHOUT_URL } from "../../lib/login";
+import {
+  LOCKED_PLACEHOLDER,
+  NO_OPENER_PLACEHOLDER,
+  NO_OPENER_SENTENCE,
+  SIGNED_OUT_WITHOUT_URL,
+} from "../../lib/login";
 import { DEFAULT_EXAMPLE_STYLE, type ExampleStyle } from "../../lib/examples";
 import { LOGOUT_FAILED, LOGOUT_UNRECEIVED, type LogoutAlert } from "../../lib/logout";
 import {
@@ -77,7 +85,7 @@ import { NoticeLine } from "../organisms/NoticeLine";
 import { Overlay } from "../organisms/Overlay";
 import type { ModeSwitch } from "../organisms/SettingsMenu";
 import { TopBar } from "../organisms/TopBar";
-import { WidgetFrame } from "../templates/WidgetFrame";
+import { WidgetFrame, type WidgetShape } from "../templates/WidgetFrame";
 import type { Restore } from "./useConversation";
 
 /** 열릴 때 받는 것(값 파일, 위젯 설정)의 자리. 받는 중, 다 받음, 다시 받으면 풀릴 수 있는 실패. */
@@ -173,6 +181,11 @@ export interface LoginView {
   readonly logoutNote?: LogoutAlert | null;
   /** 만료 알림. 없거나 null 이면 알림이 없다. */
   readonly expiry?: ExpiryView | null;
+  /**
+   * URL 방식의 창이 물을 곳을 잃었다. "이 창을 연 페이지에서 다시 열어 주세요."를 대화 끝에 세우고 입력창을 막는다. 줄의 단추와
+   * "새 대화"를 막는 것은 부르는 쪽이 준다(줄은 `line.frozen`, "새 대화"는 `newConversationDisabled`).
+   */
+  readonly noOpener?: boolean;
   /** 위젯 안을 눌렀다. */
   readonly onTouch: () => void;
 }
@@ -180,6 +193,8 @@ export interface LoginView {
 export interface WidgetScreenProps {
   readonly login: LoginView;
   readonly heading: string;
+  /** 위젯 창의 모양. 기본은 떠 있는 창이고, URL 방식의 창 전체가 위젯인 모양은 `window` 다(templates/WidgetFrame). */
+  readonly shape?: WidgetShape;
   /** 위쪽 띠의 설정 메뉴에 드는 다크 모드 스위치. null 이면(스위치를 숨겼거나 아직 모른다) 설정 단추를 그리지 않는다. */
   readonly modeSwitch: ModeSwitch | null;
   readonly notice: NoticeProps;
@@ -240,6 +255,7 @@ function focusFor(exchanges: readonly Exchange[]): number | null {
 export function WidgetScreen({
   login,
   heading,
+  shape,
   modeSwitch,
   notice,
   examples,
@@ -332,6 +348,8 @@ export function WidgetScreen({
     wasCovered.current = covered;
   }, [covered]);
 
+  // URL 방식의 창이 물을 곳을 잃었다. 입력창이 막히고 문장이 선다.
+  const noOpener = login.noOpener === true && received === "ready" && !misconfigured;
   // 입력창을 막는 값. 예시 질문이 서는지도 이 값을 그대로 읽는다(아래 `canAsk`). 새 상태를 따로 두지 않아, 질문을 보낼 수 없는
   // 화면을 짓는 쪽은 이 값에 드는 것으로 예시 질문을 저절로 숨긴다.
   const composerDisabled =
@@ -340,6 +358,7 @@ export function WidgetScreen({
     paused ||
     restore !== "ready" ||
     locked ||
+    noOpener ||
     notice.gate !== null;
   const canAsk = !composerDisabled && !sendBlocked;
   // 예시 질문은 대화가 비어 있고 질문을 보낼 수 있을 때만 선다.
@@ -461,6 +480,12 @@ export function WidgetScreen({
         <Alert tone="warning" title={SIGNED_OUT_WITHOUT_URL} />
       </div>
     ) : null;
+  // 물을 곳을 잃은 화면의 문장은 입력창이 막힌 까닭을 말하는 경고이고, 대화는 그대로 두고 그 끝에 선다.
+  const noOpenerAlert = noOpener ? (
+    <div className="px-4 pb-4">
+      <Alert tone="warning" title={NO_OPENER_SENTENCE} />
+    </div>
+  ) : null;
   // 로그아웃하지 못했다는 알림은 위험이라 화면 읽기 프로그램이 읽던 글을 끊고, 답을 받지 못해 판정하지 못했다는 알림은 경고라
   // 끊지 않는다(Alert 의 role). 대화는 그대로 두고 그 끝에 선다.
   const logoutNote = login.logoutNote ?? null;
@@ -475,6 +500,7 @@ export function WidgetScreen({
 
   return (
     <WidgetFrame
+      shape={shape}
       onTouch={(event) => {
         // 로그인 단추를 누를 때는 단추의 처리기가 토큰을 묻는다. 닿음의 물음까지 더해 두 번 묻지 않는다.
         if (
@@ -512,6 +538,7 @@ export function WidgetScreen({
           {expiry !== null && expiry.style === "card" && expiredProps !== null ? (
             <ExpiredCard {...expiredProps} />
           ) : null}
+          {noOpenerAlert}
           {logoutAlert}
         </>
       }
@@ -531,7 +558,9 @@ export function WidgetScreen({
               onSend={onSend}
               limit={requestChars}
               disabled={composerDisabled}
-              placeholder={locked ? LOCKED_PLACEHOLDER : placeholder}
+              placeholder={
+                noOpener ? NO_OPENER_PLACEHOLDER : locked ? LOCKED_PLACEHOLDER : placeholder
+              }
               blocked={sendBlocked}
               focusFor={focusFor(exchanges)}
               refocus={closedCount + askedCount}

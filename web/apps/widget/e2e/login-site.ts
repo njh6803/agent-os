@@ -13,10 +13,12 @@
 //   객체는 `*.localhost` 를 풀지 못해 쿠키가 사이트의 호스트에 달리지 않기 때문이다.
 // - `/session` 은 쿠키로 알아보는 토큰 길이다. 쿠키가 있으면 사이트의 키로 서명한 토큰과 이름을, 없으면 로그인하지 않았다고 답한다.
 // - `/login-answer.js` 는 위젯이 토큰을 물을 때 사이트가 내는 답을 정하는 스크립트다. 질의 `mode=denied-once` 이면 첫 물음에만
-//   거절로 답하고(`anonymous=1` 이면 익명 질문을 허용한다) 그 뒤로는 쿠키를 따른다. 두 임베드 방식이 같은 파일을 쓴다.
+//   거절로 답하고(`anonymous=1` 이면 익명 질문을 허용한다) 그 뒤로는 쿠키를 따른다. iframe 방식, 페이지 안 방식, URL 방식이 같은 파일을 쓴다.
 // - `/login-site` 는 iframe 위젯을 품은 페이지, `/login-element` 는 페이지 안 위젯을 품은 페이지다. 둘 다 질의 `site`(위젯 설정의 이름)를
 //   위젯에 넘긴다. iframe 페이지는 위젯의 토큰 요청에 `/login-answer.js` 의 답을 보낸다. `/login-element` 는 질의 `csp=1` 이면
 //   페이지 안 방식의 사이트 정책(`elementCsp`)을 응답 머리로 단다. 로그아웃 요청이 `connect-src` 에 막히는지 재는 사례가 쓴다.
+// - `/login-open` 은 URL 방식의 여는 페이지다(티켓 11). 단추를 누르면 위젯 주소를 `window.open` 으로 열고 그 창의 토큰 물음에
+//   `/login-answer.js` 의 답을 돌려준다. 질의 `lifetime`(초)을 주면 답의 토큰이 그 수명이다(`/session` 이 받는다).
 // - `/popup-control` 은 새 창 열기의 대조 사례다. 단추를 누른 뒤 `wait` 밀리초(질의, 기본 6,000)를 기다렸다가 `window.open` 을
 //   부르고 결과를 `data-control` 에 적는다. 사람이 누른 활성이 지난 뒤의 `window.open` 은 막혀야 한다.
 
@@ -89,7 +91,10 @@ window.loginAnswer = async () => {
   if (params.get("mode") === "denied-once" && asked === 1) {
     return { status: "denied", message: ${JSON.stringify(LOGIN_DENIAL)}, anonymous: params.get("anonymous") === "1" };
   }
-  const session = await (await fetch("/session", { cache: "no-store" })).json();
+  // 질의 lifetime(초)이 있으면 그 수명의 토큰을 받는다(위젯이 토큰이 끝나는 것을 보는 사례가 쓴다).
+  const lifetime = params.get("lifetime");
+  const path = lifetime === null ? "/session" : "/session?lifetime=" + encodeURIComponent(lifetime);
+  const session = await (await fetch(path, { cache: "no-store" })).json();
   if (session.expired) {
     return { status: "expired", anonymous: params.get("anonymous") === "1" };
   }
@@ -118,6 +123,47 @@ window.addEventListener("message", async (event) => {
   }
   const answer = await window.loginAnswer();
   frame.contentWindow.postMessage({ type: "agent-os/token", id: data.id, ...answer }, ${JSON.stringify(origins.widget)});
+});
+</script>
+</body>
+</html>
+`;
+}
+
+/**
+ * URL 방식의 여는 페이지(EMBED.md "URL 방식"의 예시 코드와 같은 모양). 단추를 누르면 위젯 주소를 `window.open` 으로 열고, 그 창이
+ * 보낸 토큰 물음에만 `/login-answer.js` 의 답을 돌려준다. 질의 `lifetime`(초)은 답이 싣는 토큰의 수명이다.
+ */
+function openerPage(origins: SiteOrigins, site: string, agent: string): string {
+  // 위젯 설정의 이름(`site`)이나 에이전트 이름(`agent`)을 위젯 주소의 질의로 넘긴다.
+  const query =
+    site === "" ? `agent=${encodeURIComponent(agent)}` : `site=${encodeURIComponent(site)}`;
+  const widget = `${origins.widget}/widget?${query}`;
+  return `<!doctype html>
+<html lang="ko">
+<head><meta charset="utf-8"><title>로그인 사이트(여는 페이지)</title></head>
+<body>
+<h1>로그인 사이트</h1>
+<button id="open" type="button">위젯 열기</button>
+<script src="/login-answer.js"></script>
+<script>
+let widgetWindow = null;
+document.getElementById("open").addEventListener("click", () => {
+  widgetWindow = window.open(${JSON.stringify(widget)}, "agent-os-widget");
+});
+window.addEventListener("message", async (event) => {
+  const data = event.data;
+  if (
+    widgetWindow === null ||
+    event.source !== widgetWindow ||
+    event.origin !== ${JSON.stringify(origins.widget)} ||
+    !data ||
+    data.type !== "agent-os/token-request"
+  ) {
+    return;
+  }
+  const answer = await window.loginAnswer();
+  event.source.postMessage({ type: "agent-os/token", id: data.id, ...answer }, ${JSON.stringify(origins.widget)});
 });
 </script>
 </body>
@@ -224,15 +270,30 @@ export function loginAnswer(
         },
         body: "",
       };
-    case "/session":
+    case "/session": {
       if (expired(request)) {
         return json({ signedIn: false, expired: true });
       }
+      const lifetime = Number(url.searchParams.get("lifetime"));
       return json(
         signedIn(request)
-          ? { signedIn: true, name: LOGIN_NAME, token: signToken(key, "login-user") }
+          ? {
+              signedIn: true,
+              name: LOGIN_NAME,
+              token:
+                lifetime > 0
+                  ? signToken(key, "login-user", lifetime)
+                  : signToken(key, "login-user"),
+            }
           : { signedIn: false },
       );
+    }
+    case "/login-open":
+      return {
+        status: 200,
+        headers: { "Content-Type": HTML },
+        body: openerPage(origins, site, url.searchParams.get("agent") ?? ""),
+      };
     case "/login-answer.js":
       return { status: 200, headers: { "Content-Type": JS }, body: ANSWER_SCRIPT };
     case "/login-site":

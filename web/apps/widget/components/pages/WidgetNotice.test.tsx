@@ -170,7 +170,6 @@ describe("고지 확인 덮개", () => {
 
     await screen.findByText("위젯 설정이 올바르지 않습니다.");
     expect(isDisabled(requestBox())).toBe(true);
-    // 기록은 그린 뒤의 효과에서 남아, 부하가 걸리면 알림보다 늦게 찍힐 수 있다.
     await waitFor(() => {
       expect(errors.some((line) => line.includes("site"))).toBe(true);
     });
