@@ -132,3 +132,32 @@
 이번 요청 범위: 티켓까지
 ```
 - open-session을 부른다 2026-12-04T22:13:46Z
+
+## PR 직전 리뷰
+
+이 절은 커밋 뒤 인계로 연 세션이 쓴다. 사용자 프롬프트는 앞 인계의 지시문뿐이고 새 결정은 없다. 이 세션의 제목은 `feature/13-old-trace-samples`다.
+
+- **CodeRabbit CLI(`coderabbit-review`)는 돌지 못했다.** `coderabbit --version`은 0.7.5, `coderabbit auth status`는 로그인된 계정과 `Review access`를 보였고 `Seat:` 줄은 없었다. 그런데 `coderabbit review --agent --committed --base origin/dev`가 연결 단계 직후 `Review failed: Your CodeRabbit session or Git provider access could not be authenticated. Run coderabbit auth login, then retry the review.`로 끝났고 `review_completed`가 나오지 않았다(서브에이전트의 보고에서 옮겼다. 내가 다시 치지 않았다). 시간당 한도를 더 쓰지 않으려 재실행하지 않았고 로그인은 사람의 일이라 하지 않았다. 그래서 대체 둘을 돌렸다.
+- **보안(`/security-review`)**: 취약점 없음. 변경 가운데 시험과 문서를 뺀 코드는 `tools/trace_sample.py` 하나다. `docker run`과 `agent-os run`은 인자 목록으로 부르고 셸을 거치지 않으며, 이미지 안의 `sh -c` 본문은 고정 문자열이고 값은 소스에 박힌 상수를 환경변수로 넘긴다. 견본 이름은 `version_key`가 판 번호 꼴(ASCII)만 받아 경로 이탈이 없고, `current` 길은 `LOGNAME`을 `agentos`로 고정해 이 PC의 사용자 이름이 견본에 남지 않는다(코드를 읽은 것이고 돌려 본 것은 아니다).
+- **버그·성능(`bug-perf-review`)**: Major 이상 없음, Minor 둘, 오탐 셋.
+  - Minor 하나(유효): 같은 `extract_current()` 실행이 시험 셋에서 따로 돈다(서브에이전트가 시험 셋을 돌려 보니 각각 9.96초, 10.50초, 10.94초). 앞의 셀프 리뷰가 이미 남긴 것과 같은 지적이라 같은 이유로 남긴다. 합치려면 두 디렉터리가 공유할 픽스처가 새로 들고, 시험 시간을 줄이는 일이라 티켓의 체크박스가 요구하지 않는다.
+  - Minor 하나(보류): `docker run`이 900초 제한을 넘기면 `subprocess.run`이 docker 클라이언트만 죽여 컨테이너가 데몬에 남을 수 있다. 서브에이전트가 docker를 띄워 보지 못해 컨테이너가 남는지는 확인하지 못했다(코드를 읽은 것이다). 이 도구는 사람이 손으로 새 판을 낼 때만 쓰고 이미지 안의 실행은 몇 초 걸려, 고치지 않고 남긴다.
+  - 오탐 셋: `plugins/agents/echo` 폴더 충돌 의심(그 폴더는 없다), 여러 줄 `-e` 값이 Windows에서 깨진다는 의심(앞 세션이 여섯 이미지에서 손으로 뽑았다), `shape_of`가 CRLF에서 실패한다는 의심(줄바꿈 뒤 `\r`은 JSON 공백이다).
+  - 서브에이전트가 이 PC에서 시험 둘 50개를 돌려 모두 통과를 봤다. 견본 여섯이 LF이고(`git ls-files --eol`) `principal`이 모두 `agentos`인 것도 그 보고에 있다.
+
+## 회고
+
+후보 넷: 승인 1, 기각 3, 넘김 0. 일지(이 파일의 앞 절)와 이 세션이 원천이다.
+
+- **승인: 문서만 바꾼 커밋의 pre-commit이 길다.** 사건: 이 PR의 일지만 바꾼 커밋의 전체 검사가 첫 두 시도에서 1198초와 1269초를 쓰고 빨갰다가 셋째 시도에서 pytest 569.2초, `web-verify` 643.8초로 지났다(러너 출력에서 읽었다). 층: 이미 `docs-only-commit-precommit-slow-again`이 재는 chore를 처방으로 들고 있어 새 항목이 아니라 그 항목의 회차로 센다. 되돌림: 승인 줄 한 줄이라 PR 하나로 되돌린다. 간 자리: `.scratch/retro-queue/docs-only-commit-precommit-slow-again.md`의 36회차(이 PR에 싣는다).
+- **기각: 부하에서 시간 단언 시험 둘이 빨갰다**(`tests/tools/test_probe_kit.py`의 시험이 두 번, `tests/tools/test_hook_push_behind_main.py`의 시험이 한 번 빨갛고 홀로 돌리면 통과했다). 조건: 0306이 이 종류를 2026-10-20에 받아들이고 닫았다. 닫힌 종류의 새 사례는 항목에도 회차에도 적지 않고 일지에만 적는다(retro 5단계). 앞의 "커밋 시도에서 난 일" 절이 그 일지 기록이다.
+- **기각: CodeRabbit CLI가 로그인된 채 인증 오류로 끝났다.** 조건: `coderabbit-review` 정의가 인증 오류를 보고하고 대체 둘로 넘기는 길을 이미 적고 있고, 이번에도 그 길이 그대로 지켜졌다. 이미 있는 정의가 그 자리에서 알린 것이다. 같은 모양이 되풀이되면 그때 회차로 센다.
+- **기각: 앞 세션 일지의 "시험 셋" 오기.** 조건: 셀프 리뷰 표준 축이 잡아 고쳤다. 리뷰가 제 몫을 한 것이라 회차로 세지 않는다.
+
+## 다음
+
+티켓 13(옛 트레이스 견본과 읽기 시험)은 이 PR이 병합되면 끝난다. 기능 `ops-backup-upgrade`에는 티켓 열다섯 가운데 이 티켓만 `done`이고, 14는 04·05를, 15는 12·14를 기다린다(티켓 파일의 `Blocked by` 줄을 읽었다). 이 병합으로 새로 풀리는 티켓은 없다.
+
+- 남은 `ready-for-agent` 티켓 가운데 막는 것이 없는 것은 다른 세션이 맡아 돌고 있을 수 있다. 지시문을 내기 전에 `list_sessions`와 `git worktree list`로 제목이 그 티켓의 브랜치인 세션을 먼저 거른다(next-session 순서 2의 1).
+- 뒤로 넘긴 일은 둘이고 둘 다 티켓의 체크박스 밖이다. (1) 같은 `extract_current()` 실행이 시험 셋(도구 시험 둘, 어댑터 시험 하나)에서 되풀이된다. 합치려면 두 시험 디렉터리가 공유할 픽스처가 새로 들어 시험 시간을 줄이는 일이다. (2) `extract_from_image`가 900초 제한을 넘기면 docker 클라이언트만 죽고 컨테이너가 남을 수 있다. 사람이 새 판을 낼 때만 쓰는 도구라 지금은 감수한다. 둘 다 이 PR에서는 고치지 않았다.
+- 트레이스의 꼴을 바꾸는 변경이 오면 `tests/adapters/test_trace_samples.py`의 꼴 시험이 빨개지고, 실패 글이 `uv run python tools/trace_sample.py current <판 번호>`를 알린다. 그 변경의 PR이 새 견본을 더한다.
