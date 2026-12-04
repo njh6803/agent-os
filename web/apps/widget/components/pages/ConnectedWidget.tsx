@@ -22,6 +22,10 @@
 // - 예시 질문(widget-login-state 명세 "예시 질문")은 값 파일의 요청 글자 수 상한으로 거른 뒤(lib/examples.ts) 화면에 넘기고,
 //   누르면 입력창을 거치지 않고 `send` 로 질문을 보낸다. 입력창에 적던 글은 그대로 둔다. 문의 링크는 위젯 설정의 주소를
 //   그대로 넘긴다(주소의 검사는 위젯 설정을 옮길 때 지났다).
+// - URL 방식의 창(widget-login-state 티켓 11). 창 전체가 위젯이면 WidgetPage 가 `shape="window"` 와 문서 제목을 바꾸는
+//   `onTitle` 을 넘긴다(제목은 위젯 설정의 탭 제목, 없으면 위젯 이름). 토큰 답이 `no-opener`(물을 곳이 없다)이면 `openerGone`
+//   이 서서 화면이 "이 창을 연 페이지에서 다시 열어 주세요."를 보이고 입력창, 줄의 단추, "새 대화"를 막는다. 줄은 앞서 받은
+//   답대로 남는다(`last` 를 바꾸지 않는다). 길(connection)이 바뀔 때까지 이어진다.
 // - 넘겨받은 문제는 하나마다 console.error 로 남긴다. 임베드가 다시 그려도 글이 같으면 다시 남기지 않는다.
 import type { Mode, ThemeKey } from "@agent-os/ui";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -38,6 +42,7 @@ import { useConversation } from "./useConversation";
 import { useLoginWindow } from "./useLoginWindow";
 import { useLogout } from "./useLogout";
 import { useChosenMode, useSystemDark } from "./useMode";
+import type { WidgetShape } from "../templates/WidgetFrame";
 import { WidgetScreen, type LoginView, type Received } from "./WidgetScreen";
 
 /** 값을 받기 전에 입력창이 쓰는 글자 수 상한. 입력이 막혀 있어 화면에 드러나지 않는다. */
@@ -57,6 +62,10 @@ export interface ConnectedWidgetProps {
   readonly connection: EmbedConnection | null;
   /** 그릴 테마와 처음 밝기가 정해지거나 바뀔 때, 그리기 전에 부른다. 임베드가 자기 자리의 속성에 단다. */
   readonly onAppearance: (appearance: Appearance) => void;
+  /** 위젯 창의 모양. 기본은 떠 있는 창이고 URL 방식의 창 전체가 위젯인 모양은 `window` 다. */
+  readonly shape?: WidgetShape;
+  /** 문서 제목으로 쓸 글(위젯 설정의 탭 제목, 없으면 위젯의 이름)이 정해지거나 바뀔 때 부른다. 비었으면 부르지 않는다. */
+  readonly onTitle?: (title: string) => void;
 }
 
 function receivedOf(status: "receiving" | "ready" | "failed" | "invalid"): Received {
@@ -68,6 +77,8 @@ export function ConnectedWidget({
   problems,
   connection: embedded,
   onAppearance,
+  shape,
+  onTitle,
 }: ConnectedWidgetProps) {
   const [draft, setDraft] = useState("");
   const { receiving, retry } = useReceiving(embedded?.baseUrl ?? null, embed.site);
@@ -87,11 +98,20 @@ export function ConnectedWidget({
   // 하나로 정해진다. 거절 알림은 따로 든다. 거절 문장은 사이트가 낸 것이라 화면에만 보이고 console 에는 남기지 않는다.
   const [last, setLast] = useState<TokenAnswer | null>(null);
   const [denial, setDenial] = useState<string | null>(null);
+  // URL 방식의 창이 물을 곳을 잃었다(lib/token.ts 의 `no-opener`). 한 번 서면 이 길이 이어지는 동안 그대로다. 화면은 문장을 보이고
+  // 입력창과 줄의 단추와 "새 대화"를 막되, 줄은 앞서 받은 답(`last`)대로 남긴다. 그래서 이 답은 `last` 를 바꾸지 않는다.
+  const [openerGone, setOpenerGone] = useState(false);
   // 로그아웃이 다음 답을 기다리는 동안 보관소의 답을 판정하는 처리기. 길이 서기 전에 `observe` 가 지어져 ref 로 건넨다.
   const answerWatch = useRef<(answer: TokenAnswer) => void>(() => undefined);
   // 돌아온 신호가 받은 답만 알리는 처리기. 새 창을 연 채 보낸 질문의 답과 가르려고 따로 둔다.
   const signalWatch = useRef<(answer: TokenAnswer) => void>(() => undefined);
   const observe = useCallback((answer: TokenAnswer) => {
+    if (answer.kind === "no-opener") {
+      setOpenerGone(true);
+      // 로그아웃 판정은 받지 못한 답으로 받는다(판정하지 않는다).
+      answerWatch.current(answer);
+      return;
+    }
     setLast(answer);
     if (answer.kind === "denied") {
       setDenial(answer.message ?? DEFAULT_DENIAL);
@@ -114,6 +134,7 @@ export function ConnectedWidget({
   useEffect(() => {
     setLast(null);
     setDenial(null);
+    setOpenerGone(false);
   }, [connection]);
   // 고지 확인 덮개는 지난 답이 `notice-required` 인 동안 서고, 토큰이나 다른 답이 오면 걷힌다. 보관소(lib/keeper)가 누가
   // 물었든 답마다 알려, 요청이 함께 쓴 답도 놓치지 않는다.
@@ -161,8 +182,10 @@ export function ConnectedWidget({
       }
     };
   });
+  // 물을 곳을 잃은 URL 방식의 창(`openerGone`)에서는 덮개를 세우지 않는다. 확인을 눌러도 토큰을 물을 수 없고, 덮개가 서 있으면
+  // 그 위에서 문장이 가려진다.
   const gate =
-    noticeRequired && gateProblem === null && connection !== null
+    noticeRequired && !openerGone && gateProblem === null && connection !== null
       ? {
           acknowledging,
           onAcknowledge: () => {
@@ -233,13 +256,17 @@ export function ConnectedWidget({
           url: resolved.loginUrl,
           window: loginWindow.state,
           onPress: loginWindow.open,
+          // 줄 밖의 안내 단추(카드, 막대, 소개)가 읽는 값이다. 줄 안의 단추는 줄의 `frozen` 이 막는다.
+          disabled: openerGone,
         };
   let line: LoginView["line"] = null;
-  // 첫 답이 오기 전에는 줄을 세우지 않는다. 로그인한 사람에게 "로그인하지 않음"이 잠깐 비치지 않게 하려는 것이다.
-  if (ready && last !== null) {
+  // 첫 답이 오기 전에는 줄을 세우지 않는다. 로그인한 사람에게 "로그인하지 않음"이 잠깐 비치지 않게 하려는 것이다. 물을 곳을
+  // 잃었는데 받은 답이 없으면(주소를 직접 열었다) 더 기다릴 답이 없으므로 "로그인하지 않음"을 세운다.
+  if (ready && (last !== null || openerGone)) {
     if (screen.kind === "signed-in") {
       line = {
         kind: "signed-in",
+        frozen: openerGone,
         name: screen.name,
         logout:
           resolved.logoutUrl === null
@@ -253,18 +280,25 @@ export function ConnectedWidget({
       };
     } else if (loginButton !== null) {
       // 질문이 막힌 화면은 단추를 안내(카드 등) 쪽에 두므로 줄에는 글만 선다.
-      line = { kind: "logged-out", button: screen.kind === "locked" ? null : loginButton };
+      line = {
+        kind: "logged-out",
+        frozen: openerGone,
+        button: screen.kind === "locked" ? null : loginButton,
+      };
     }
   }
   const login: LoginView = {
     line,
+    noOpener: openerGone,
     gate: !locked
       ? null
       : loginButton === null
         ? { kind: "no-url" }
         : { kind: "button", style: resolved.loginPromptStyle, button: loginButton },
     denial,
-    logoutNote: logout.note,
+    // 물을 곳을 잃었으면 답을 받지 못했다는 알림은 세우지 않는다. 그 알림의 "페이지를 새로 고쳐 주세요."는 이 창에 맞지 않고, 문장이
+    // 까닭을 말한다. 로그아웃됐는지 모르므로 대화와 입력창은 그대로 남는다(lib/logout.ts 의 판정).
+    logoutNote: openerGone ? null : logout.note,
     onTouch: () => {
       if (asksAgainOnTouch(last)) {
         check();
@@ -276,6 +310,14 @@ export function ConnectedWidget({
   useLayoutEffect(() => {
     onAppearance({ theme, mode });
   }, [onAppearance, theme, mode]);
+
+  // 문서의 제목. 위젯 설정의 탭 제목이고, 없으면 위젯의 이름이다. 정해지기 전(이름이 빈 값)에는 알리지 않는다.
+  const title = resolved.tabTitle ?? resolved.heading;
+  useEffect(() => {
+    if (title !== "") {
+      onTitle?.(title);
+    }
+  }, [onTitle, title]);
 
   // 배열은 그릴 때마다 새로 올 수 있어 앞서 남긴 글과 견준다.
   const logged = useRef<string | null>(null);
@@ -304,6 +346,7 @@ export function ConnectedWidget({
     <WidgetScreen
       login={login}
       heading={resolved.heading}
+      shape={shape}
       modeSwitch={
         showsSwitch
           ? {
@@ -345,6 +388,7 @@ export function ConnectedWidget({
         received !== "ready" ||
         restore !== "ready" ||
         locked ||
+        openerGone ||
         phase !== "idle" ||
         (wait !== null && wait.remaining > 0)
       }
@@ -357,6 +401,7 @@ export function ConnectedWidget({
       newConversationDisabled={
         received !== "ready" ||
         locked ||
+        openerGone ||
         restore === "loading" ||
         (phase === "running" && reconnect === null) ||
         (waitingApproval(conversation)?.state.sending ?? null) !== null

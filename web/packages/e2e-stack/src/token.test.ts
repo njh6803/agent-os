@@ -23,6 +23,15 @@ test("토큰의 발급자와 sub 클레임을 세로 막대로 이은 값이 실
   expect(body["aud"]).toBe(AUDIENCE);
 });
 
+test("수명을 주면 그 초만큼 사는 토큰이고, 주지 않으면 300초다", () => {
+  const key = siteKey();
+  const short = claims(signToken(key, "alice", 12));
+  const usual = claims(signToken(key, "alice"));
+
+  expect(Number(short["exp"]) - Number(short["iat"])).toBe(12);
+  expect(Number(usual["exp"]) - Number(usual["iat"])).toBe(300);
+});
+
 test("토큰은 사이트 파일에 실리는 공개 키로 검증된다", () => {
   const key = siteKey();
   const [head, body, signature] = signToken(key, "alice").split(".");

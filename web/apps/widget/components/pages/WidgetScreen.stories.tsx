@@ -57,7 +57,7 @@ const meta = {
   },
   decorators: [
     (Story, { parameters }) => (
-      <Sized width={parameters["width"] === 400 ? 400 : 320}>
+      <Sized width={typeof parameters["width"] === "number" ? parameters["width"] : 320}>
         <Story />
       </Sized>
     ),
@@ -1384,5 +1384,143 @@ export const NoticeLineWithContact: Story = {
     const box = link.getBoundingClientRect();
     await expect(box.left).toBeGreaterThanOrEqual(group.getBoundingClientRect().right);
     await expect(box.height).toBeLessThan(40);
+  },
+};
+
+// --- URL 방식의 창(widget-login-state 티켓 11, 화면 디자인 mk-11a·mk-11b·sa-07) -------------------------------------------
+
+const NO_OPENER_SENTENCE = "이 창을 연 페이지에서 다시 열어 주세요.";
+
+/**
+ * 연 페이지가 닫힌 뒤(화면 디자인 mk-11a 의 첫째). 이름 줄은 앞서 받은 답대로 남고 줄의 "로그아웃"은 쓸 수 없다. 대화는 그대로이고
+ * 끝에 경고 알림이 서며, 입력창은 막히고 안내 문구가 바뀐다.
+ */
+export const NoOpenerAfterClosed: Story = {
+  parameters: { width: 420 },
+  args: {
+    shape: "window",
+    login: {
+      line: { kind: "signed-in", name: "김지수", logout: logoutButton(), frozen: true },
+      gate: null,
+      denial: null,
+      noOpener: true,
+      onTouch: fn(),
+    },
+    exchanges: [FINISHED_EXCHANGE],
+    sendBlocked: true,
+    newConversationDisabled: true,
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText(NO_OPENER_SENTENCE)).toBeVisible();
+    await expect(canvas.getByText("김지수")).toBeVisible();
+    await expect(canvas.getByRole("button", { name: "로그아웃" })).toBeDisabled();
+    await expect(canvas.getByRole("button", { name: "새 대화" })).toBeDisabled();
+    const input = canvas.getByRole("textbox", { name: "질문" });
+    await expect(input).toBeDisabled();
+    await expect(input).toHaveAttribute("placeholder", "이 창에서는 더 질문할 수 없습니다");
+    // 이미 나눈 대화는 지워지지 않는다.
+    await expect(canvas.getByText("어제 주문한 우산 배송 어디쯤이에요?")).toBeVisible();
+  },
+};
+
+/** 주소창으로 직접 연 화면(화면 디자인 mk-11a 의 둘째). 받은 답이 없어 "로그인하지 않음"과 쓸 수 없는 로그인 단추가 선다. */
+export const NoOpenerOpenedDirectly: Story = {
+  parameters: { width: 420 },
+  args: {
+    shape: "window",
+    login: {
+      line: { kind: "logged-out", button: loginButton(), frozen: true },
+      gate: null,
+      denial: null,
+      noOpener: true,
+      onTouch: fn(),
+    },
+    sendBlocked: true,
+    newConversationDisabled: true,
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText(NO_OPENER_SENTENCE)).toBeVisible();
+    await expect(canvas.getByText("로그인하지 않음")).toBeVisible();
+    await expect(canvas.getByRole("button", { name: "로그인하고 질문하기" })).toBeDisabled();
+    await expect(canvas.getByRole("textbox", { name: "질문" })).toBeDisabled();
+  },
+};
+
+/**
+ * 넓은 창(화면 디자인 mk-11b). 창 전체가 위젯이라 폭 480px 가운데 열로 서고 그림자와 둥근 모서리 없이 양옆 경계선만 둔다.
+ * 열 바깥은 위젯의 바탕이다.
+ */
+export const WindowWide: Story = {
+  parameters: { width: 1100 },
+  args: {
+    shape: "window",
+    login: {
+      line: { kind: "signed-in", name: "김지수", logout: logoutButton() },
+      gate: null,
+      denial: null,
+      onTouch: fn(),
+    },
+    exchanges: [FINISHED_EXCHANGE],
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const column = canvasElement.querySelector(".window-column");
+    await expect(column).not.toBeNull();
+    await expect(column?.getBoundingClientRect().width).toBe(480);
+    const style = column === null ? null : getComputedStyle(column);
+    await expect(style?.borderInlineStartWidth).toBe("1px");
+    await expect(style?.borderInlineEndWidth).toBe("1px");
+    await expect(canvas.getByText("김지수")).toBeVisible();
+  },
+};
+
+/**
+ * URL 방식 창의 로그인 뒤 첫 화면(화면 디자인 sa-07). 예시 질문과 문의 링크를 둘 다 고른 사이트라 안내 아래에 예시 질문이,
+ * 입력창 아래 줄에 문의 링크가 선다. 열이 창 폭을 채우고(420px는 열의 폭 480px 이하) 양옆 경계선은 서지 않는다.
+ */
+export const WindowFirstScreen: Story = {
+  parameters: { width: 420 },
+  args: {
+    shape: "window",
+    login: {
+      line: { kind: "signed-in", name: "김지수", logout: logoutButton() },
+      gate: null,
+      denial: null,
+      onTouch: fn(),
+    },
+    examples: examplesOf("list"),
+    contactUrl: CONTACT,
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText("김지수")).toBeVisible();
+    const group = canvas.getByRole("group", { name: "예시 질문" });
+    await expect(within(group).getAllByRole("button")).toHaveLength(EXAMPLES.length);
+    await expect(canvas.getByRole("link", { name: LINK_NAME })).toHaveAttribute("href", CONTACT);
+    await expect(canvas.getByRole("textbox", { name: "질문" })).toBeEnabled();
+    const column = canvasElement.querySelector(".window-column");
+    await expect(column?.getBoundingClientRect().width).toBe(420);
+  },
+};
+
+/** 좁은 창. 열이 창 폭을 채우고 양옆 경계선이 서지 않는다. */
+export const WindowNarrow: Story = {
+  args: {
+    shape: "window",
+    login: {
+      line: { kind: "signed-in", name: "김지수", logout: logoutButton() },
+      gate: null,
+      denial: null,
+      onTouch: fn(),
+    },
+    exchanges: [FINISHED_EXCHANGE],
+  },
+  play: async ({ canvasElement }) => {
+    const column = canvasElement.querySelector(".window-column");
+    await expect(column?.getBoundingClientRect().width).toBe(320);
+    const style = column === null ? null : getComputedStyle(column);
+    await expect(style?.borderInlineStartWidth).toBe("0px");
   },
 };

@@ -24,6 +24,8 @@ export interface LoginButton {
   readonly url: string;
   readonly window: LoginWindow;
   readonly onPress: () => void;
+  /** 쓸 수 없다. URL 방식의 창이 물을 곳을 잃은 화면의 안내 단추가 쓴다(줄은 `frozen` 으로 한꺼번에 막는다). */
+  readonly disabled?: boolean;
 }
 
 /** 새 창을 연 뒤의 안내 한 줄. 로그인과 로그아웃이 글만 달리 쓴다. 창을 열었으면 안내, 열지 못했으면 새 탭 링크다. */
@@ -100,7 +102,11 @@ export function LogoutNote({
   );
 }
 
-export type LoginLineProps =
+/**
+ * 로그인 상태 줄. `frozen` 은 줄 안의 단추를 단추마다가 아니라 줄 하나의 상태로 막는다(로그인 단추와 로그아웃 단추가 모두 이
+ * 상태를 따른다). URL 방식의 창이 물을 곳을 잃은 화면이 켜고, 이름이나 "로그인하지 않음"은 앞서 받은 답대로 남는다.
+ */
+export type LoginLineProps = (
   | {
       readonly kind: "logged-out";
       /** null 이면 단추를 그리지 않는다(로그인해야 질문할 수 있는 화면은 단추를 모양 쪽에 둔다). */
@@ -111,9 +117,11 @@ export type LoginLineProps =
       readonly name: string | null;
       /** 로그아웃 주소가 있을 때만 준다. 없거나 null 이면 단추를 그리지 않는다. */
       readonly logout?: LogoutButton | null;
-    };
+    }
+) & { readonly frozen?: boolean };
 
 export function LoginLine(props: LoginLineProps) {
+  const frozen = props.frozen === true;
   if (props.kind === "signed-in") {
     const { logout = null } = props;
     return (
@@ -135,7 +143,12 @@ export function LoginLine(props: LoginLineProps) {
           {logout === null ? null : (
             // 이름이 길어도 "로그아웃"은 줄지 않는다. 줄어드는 것은 이름이다.
             <span className="shrink-0">
-              <Button variant="secondary" loading={logout.busy} onClick={logout.onPress}>
+              <Button
+                variant="secondary"
+                loading={logout.busy}
+                disabled={frozen}
+                onClick={logout.onPress}
+              >
                 로그아웃
               </Button>
             </span>
@@ -155,7 +168,12 @@ export function LoginLine(props: LoginLineProps) {
       <div className="flex items-center justify-between gap-2">
         <span className="min-w-0 flex-1 truncate text-small text-text-muted">로그인하지 않음</span>
         {button === null ? null : (
-          <Button variant="secondary" data-login-press="true" onClick={button.onPress}>
+          <Button
+            variant="secondary"
+            data-login-press="true"
+            disabled={frozen}
+            onClick={button.onPress}
+          >
             {button.label}
           </Button>
         )}
@@ -189,7 +207,12 @@ export function LoginCard({
         <p className="text-body">{RECORDED}</p>
         <LoginNote window={button.window} url={button.url} />
         <div className="grid">
-          <Button variant="primary" data-login-press="true" onClick={button.onPress}>
+          <Button
+            variant="primary"
+            data-login-press="true"
+            disabled={button.disabled === true}
+            onClick={button.onPress}
+          >
             {button.label}
           </Button>
         </div>
@@ -206,7 +229,12 @@ export function LoginBar({ button }: { readonly button: LoginButton }) {
       <p className="text-small text-text-muted">{RECORDED}</p>
       <LoginNote window={button.window} url={button.url} />
       <div className="grid">
-        <Button variant="primary" data-login-press="true" onClick={button.onPress}>
+        <Button
+          variant="primary"
+          data-login-press="true"
+          disabled={button.disabled === true}
+          onClick={button.onPress}
+        >
           {button.label}
         </Button>
       </div>
@@ -228,7 +256,12 @@ export function LoginIntro({
       <p className="text-small text-text-muted">로그인하면 질문할 수 있습니다.</p>
       <LoginNote window={button.window} url={button.url} />
       <div className="mt-2">
-        <Button variant="primary" data-login-press="true" onClick={button.onPress}>
+        <Button
+          variant="primary"
+          data-login-press="true"
+          disabled={button.disabled === true}
+          onClick={button.onPress}
+        >
           {button.label}
         </Button>
       </div>

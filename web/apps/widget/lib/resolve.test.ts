@@ -46,8 +46,18 @@ test("위젯 설정도 속성도 없으면 기본값이다", () => {
     loginPromptStyle: "card",
     logoutUrl: null,
     logoutMethod: "background",
+    tabTitle: null,
     problems: [],
   });
+});
+
+test("탭 제목은 위젯 설정이 주는 값이고 없으면 null 이다", () => {
+  const given = resolveWidget(
+    WITH_SITE,
+    settingsOf({ agent: "order-helper", tab_title: "주문 도우미 - 쇼핑몰" }),
+  );
+  expect(given.tabTitle).toBe("주문 도우미 - 쇼핑몰");
+  expect(resolveWidget(WITH_SITE, settingsOf({ agent: "order-helper" })).tabTitle).toBeNull();
 });
 
 test("고지의 세 항목은 위젯 설정이 정하고 임베드 속성이 없다", () => {
@@ -104,6 +114,7 @@ test("속성이 없으면 위젯 설정의 값으로 뜬다", () => {
     loginPromptStyle: "input_button",
     logoutUrl: "https://shop.example.com/logout",
     logoutMethod: "new_window",
+    tabTitle: null,
     problems: [],
   });
 });

@@ -54,7 +54,7 @@ expect_output = ["getByText('5/9', { exact: true })"]
 [[mutation.edit]]
 file = "web/apps/widget/lib/token.ts"
 old = '''
-      if (event.source !== parent || !allowedOrigins.includes(event.origin)) {
+      if (event.source !== asking || !allowedOrigins.includes(event.origin)) {
 '''
 new = '''
       if (!allowedOrigins.includes(event.origin)) {
