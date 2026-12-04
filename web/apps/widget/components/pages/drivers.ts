@@ -57,10 +57,11 @@ export interface Session {
 }
 
 /**
- * 토큰을 받지 못한 까닭. `signed-out` 과 `denied` 는 사이트가 상태로 답한 것이라 로그인 화면이 그 답을 그린다. 그 밖(없음,
+ * 토큰을 받지 못한 까닭. `signed-out` 과 `denied` 는 사이트가 상태로 답한 것이라 로그인 화면이 그 답을 그린다. `no-opener` 는 URL 방식의
+ * 창이 물을 곳을 잃은 것이라 화면이 문장을 보이고 알림은 더하지 않는다. 그 밖(없음,
  * 읽지 못함, `expired` 등)은 `unreadable` 이고 지금처럼 알림이다.
  */
-type NoTokenBecause = "unreadable" | "signed-out" | "denied";
+type NoTokenBecause = "unreadable" | "signed-out" | "denied" | "no-opener";
 
 type Authorized =
   | {
@@ -101,7 +102,9 @@ function settle(session: Session, used: Used): Authorized {
   const bundle = answer.kind === "token" ? bundleOf(answer.token) : null;
   if (answer.kind !== "token" || bundle === null) {
     const because =
-      answer.kind === "signed-out" || answer.kind === "denied" ? answer.kind : "unreadable";
+      answer.kind === "signed-out" || answer.kind === "denied" || answer.kind === "no-opener"
+        ? answer.kind
+        : "unreadable";
     return { kind: "no-token", because };
   }
   const switched = !session.matches(bundle);
@@ -113,6 +116,9 @@ function settle(session: Session, used: Used): Authorized {
 function refuseDecision(session: Session, because: NoTokenBecause): void {
   if (because === "signed-out") {
     session.signedOut();
+  } else if (because === "no-opener") {
+    // 문장이 까닭을 말한다. 카드의 버튼은 다시 열려 결정을 보낼 수 있는 것처럼 보이지만 입력 자리는 이미 막혔다.
+    session.dispatch({ type: "decision-refused", notice: null });
   } else {
     session.dispatch({ type: "decision-refused", notice: "unauthorized" });
   }
@@ -325,8 +331,8 @@ export async function run(
     if (authorized.kind === "no-token") {
       if (authorized.because === "signed-out") {
         session.signedOut();
-      } else if (authorized.because === "denied") {
-        // 거절 알림이 까닭을 말한다. 보내지 못한 질문은 대화에서 빼 입력창으로 돌려준다.
+      } else if (authorized.because === "denied" || authorized.because === "no-opener") {
+        // 거절 알림이나 물을 곳이 없다는 문장이 까닭을 말한다. 보내지 못한 질문은 대화에서 빼 입력창으로 돌려준다.
         session.dispatch({ type: "withdrawn" });
         refuse("denied");
       } else {
@@ -668,7 +674,7 @@ export async function restore(
     // 효과가 빈 대화로 덮지 못하게 한다. 받지 못한 것이면 지금처럼 알림이다.
     if (authorized.because === "signed-out") {
       session.signedOut();
-    } else if (authorized.because === "denied") {
+    } else if (authorized.because === "denied" || authorized.because === "no-opener") {
       session.hold(null);
     }
     settled(authorized.because === "unreadable" ? "unauthorized" : "ready");

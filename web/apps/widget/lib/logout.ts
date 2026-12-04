@@ -44,7 +44,7 @@ export async function requestLogout(url: string): Promise<void> {
 export type LogoutVerdict = "unreceived" | "still-signed-in" | "other-subject" | "signed-out";
 
 export function judgeLogout(answer: TokenAnswer, held: Bundle | null): LogoutVerdict {
-  if (answer.kind === "none" || answer.kind === "unreadable") {
+  if (answer.kind === "none" || answer.kind === "unreadable" || answer.kind === "no-opener") {
     return "unreceived";
   }
   if (!isSignedInAnswer(answer)) {

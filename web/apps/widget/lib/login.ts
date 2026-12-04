@@ -62,3 +62,9 @@ export const DEFAULT_DENIAL = "로그인이 거절되었습니다.";
 
 /** 막힌 입력창의 안내 문구(입력창이 남는 두 모양과 로그인 주소가 없는 때). */
 export const LOCKED_PLACEHOLDER = "로그인한 뒤 질문할 수 있습니다";
+
+/** URL 방식의 창이 물을 곳을 잃었을 때(자기를 연 창이 없거나 닫혔거나 답하지 않는다)의 알림 제목(디자인 `mk-11a`). */
+export const NO_OPENER_SENTENCE = "이 창을 연 페이지에서 다시 열어 주세요.";
+
+/** 물을 곳을 잃은 화면에서 막힌 입력창의 안내 문구(디자인 `mk-11a`). */
+export const NO_OPENER_PLACEHOLDER = "이 창에서는 더 질문할 수 없습니다";

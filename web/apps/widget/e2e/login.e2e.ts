@@ -1,5 +1,6 @@
 // 위젯 e2e 의 로그인 사례(widget-login-state 티켓 07). 준비(stack.ts)가 띄운 실제 serve·위젯 Next·위젯 관리 서버 앞에서, 로그인
-// 사이트(login-site.ts)가 두 임베드 방식으로 위젯을 품는다. 사이트의 위젯 설정은 위젯 관리 서버의 데이터베이스에 직접 넣는다
+// 사이트(login-site.ts)가 두 임베드 방식(iframe, 페이지 안)으로 위젯을 품고, 셋째 방식인 URL 방식은 사이트가 위젯 주소를 창으로
+// 연다(`/login-open`, 아래 "URL 방식" 사례). 사이트의 위젯 설정은 위젯 관리 서버의 데이터베이스에 직접 넣는다
 // (helpers.ts 의 `registerSite`).
 //
 // 새 창은 실제로 열린다. 사람이 로그인을 마치고 창이 닫히는 길(`/login` 이 쿠키를 달고 스스로 닫는다)만 잰다. 사람이 다른 창에서
@@ -190,6 +191,84 @@ test("첫 화면 안내 안에 단추를 두는 모양은 안내와 단추가 �
   await expect(frame.getByText("주문과 배송을 물어볼 수 있습니다.")).toBeVisible();
   await expect(frame.getByRole("button", { name: "회원 로그인" })).toBeVisible();
   await expect(request(frame)).toBeDisabled();
+});
+
+// --- URL 방식(widget-login-state 티켓 11) ---
+//
+// 사이트의 여는 페이지(`/login-open`)가 위젯 주소를 `window.open` 으로 열고, 열린 창 전체가 위젯이 된다. 위젯은 자기를 연 페이지
+// (`window.opener`)에 토큰을 묻는다. 위젯 창과 연 페이지가 같은 브라우저 맥락에 있고 서로 다른 출처(`widget.localhost`,
+// `site.localhost`)라서, 연결을 끊는 응답 머리가 없다는 것도 이 사례들이 함께 본다(있으면 `window.opener` 가 null 이 되어 아래가
+// 모두 빨갛다).
+
+/** 로그인한 사람으로 두려고 사이트의 로그인 끝점을 한 번 부른다(쿠키가 달린다). */
+async function signIn(page: Page): Promise<void> {
+  await page.goto(`${stack().siteOrigin}/login-done`);
+}
+
+/** 연 페이지에서 위젯 창을 연다. */
+async function openWidgetWindow(page: Page, site: string, query = ""): Promise<Page> {
+  await page.goto(`${stack().siteOrigin}/login-open?site=${site}${query}`);
+  const opened = page.waitForEvent("popup");
+  await page.getByRole("button", { name: "위젯 열기" }).click();
+  return await opened;
+}
+
+test("URL 방식의 창이 연 페이지에 토큰을 물어 이름 줄이 서고 질문이 나간다", async ({ page }) => {
+  const site = loginSite({ tab_title: "주문 도우미 - 쇼핑몰" });
+  await signIn(page);
+  const popup = await openWidgetWindow(page, site);
+
+  const line = popup.getByRole("group", { name: "로그인 상태" });
+  await expect(line).toContainText(LOGIN_NAME, { timeout: 15_000 });
+  // 문서 제목은 위젯 설정의 탭 제목이다.
+  await expect(popup).toHaveTitle("주문 도우미 - 쇼핑몰");
+  await send(popup, "window");
+  await expect(
+    popup.getByRole("region", { name: "대화" }).getByText("출력: chars:6", { exact: true }),
+  ).toBeVisible();
+});
+
+test("URL 방식의 창에서 로그인 단추로 로그인하고 돌아오면 이름 줄이 선다", async ({ page }) => {
+  const { siteOrigin } = stack();
+  const site = loginSite();
+  const popup = await openWidgetWindow(page, site);
+
+  // 연 페이지가 signed-out 으로 답해 잠긴 화면이 선다.
+  await expect(popup.getByText(CARD)).toBeVisible();
+  await expect(request(popup)).toBeDisabled();
+
+  const login = popup.waitForEvent("popup");
+  await popup.getByRole("button", { name: LOGIN_BUTTON }).click();
+  expect((await login).url()).toBe(`${siteOrigin}/login`);
+  await expect(popup.getByText(OPENED)).toBeVisible();
+
+  // 로그인 창이 스스로 닫히면 위젯이 연 페이지에 다시 물어 이름이 선다.
+  await expect(popup.getByRole("group", { name: "로그인 상태" })).toContainText(LOGIN_NAME, {
+    timeout: 15_000,
+  });
+  await expect(request(popup)).toBeEnabled();
+});
+
+test("연 페이지를 닫은 뒤 토큰이 끝나면 이 창을 연 페이지에서 다시 열라는 문장이 서고 질문은 입력창에 남는다", async ({
+  page,
+}) => {
+  const site = loginSite();
+  await signIn(page);
+  // 수명 12초의 토큰은 받은 지 2초 뒤부터 새로 물어야 한다(위젯은 끝보다 10초 앞서 끝난 것으로 본다).
+  const popup = await openWidgetWindow(page, site, "&lifetime=12");
+  const line = popup.getByRole("group", { name: "로그인 상태" });
+  await expect(line).toContainText(LOGIN_NAME, { timeout: 15_000 });
+
+  await page.close();
+  // 토큰이 끝날 때까지 기다린다. 끝나기 전의 질문은 든 토큰으로 나가므로 끝난 뒤에 보낸다.
+  await popup.waitForTimeout(3_000);
+  await send(popup, "window");
+
+  await expect(popup.getByText("이 창을 연 페이지에서 다시 열어 주세요.")).toBeVisible();
+  // 앞서 받은 답대로 이름 줄이 남고 줄의 로그아웃과 입력창이 막힌다. 질문은 입력창에 돌아온다.
+  await expect(line).toContainText(LOGIN_NAME);
+  await expect(request(popup)).toBeDisabled();
+  await expect(request(popup)).toHaveValue("window");
 });
 
 // --- 새 창이 막히는지 ---

@@ -170,7 +170,9 @@ describe("고지 확인 덮개", () => {
 
     await screen.findByText("위젯 설정이 올바르지 않습니다.");
     expect(isDisabled(requestBox())).toBe(true);
-    expect(errors.some((line) => line.includes("site"))).toBe(true);
+    await waitFor(() => {
+      expect(errors.some((line) => line.includes("site"))).toBe(true);
+    });
   });
 });
 

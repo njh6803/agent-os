@@ -45,6 +45,8 @@ export interface Resolved {
   readonly agentDecided: boolean;
   /** 위쪽 띠의 이름. 에이전트가 없으면 빈 값이다. 설정이 잘못된 화면의 띠에 틀린 이름을 보이지 않는다. */
   readonly heading: string;
+  /** URL 방식 창의 문서 제목. 위젯 설정만 준다(임베드 속성이 없다). 없으면 위젯의 이름(`heading`)이다. */
+  readonly tabTitle: string | null;
   /** 첫 화면의 할 수 있는 일 한 줄. null 이면 그 줄을 그리지 않는다. */
   readonly intro: string | null;
   readonly theme: ThemeKey;
@@ -116,6 +118,7 @@ export function resolveWidget(
     agent,
     agentDecided: embed.agentGiven || embed.site === null || settings !== null,
     heading: embed.heading ?? settings?.heading ?? agent ?? "",
+    tabTitle: settings?.tabTitle ?? null,
     intro: embed.intro ?? settings?.intro ?? null,
     theme: embed.theme ?? settings?.theme ?? DEFAULT_THEME,
     mode: (modeSwitch === "hidden" ? null : chosen) ?? embed.mode ?? settings?.mode ?? null,
