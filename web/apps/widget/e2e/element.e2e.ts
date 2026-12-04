@@ -8,6 +8,7 @@ import { expect, type FrameLocator, type Locator, type Page, test } from "@playw
 import { elementCsp, SIGNED_IN_NAME } from "./element-site";
 import { SITE_REQUEST_CHARS, stack } from "./env";
 import { loopback, recordRequests, registerSite, send } from "./helpers";
+import { LOGIN_NAME } from "./login-site";
 
 /** 그 페이지의 console.error 글을 모은다. */
 function consoleErrors(page: Page): string[] {
@@ -553,6 +554,60 @@ test("CSP 가 connect-src 에 위젯 출처만 연 사이트 페이지에서도 
   await expect(page.getByRole("heading", { name: "주문 도우미(CSP)" })).toBeVisible();
   await expect(page.getByRole("textbox", { name: "질문" })).toBeEnabled();
   expect(await page.locator("body").getAttribute("data-violations")).toBe("");
+});
+
+/** 새 창으로 로그인해 이름 줄이 서고 로그아웃 단추가 보일 때까지. */
+async function signInThroughWindow(page: Page): Promise<void> {
+  const opened = page.waitForEvent("popup");
+  await page.getByRole("button", { name: "로그인하고 질문하기" }).click();
+  await opened;
+  await expect(page.getByRole("group", { name: "로그인 상태" })).toContainText(LOGIN_NAME, {
+    timeout: 15_000,
+  });
+}
+
+test("CSP 의 connect-src 가 사이트의 출처('self')를 열면 페이지 안 위젯의 로그아웃 요청이 나가 로그아웃된다", async ({
+  page,
+}) => {
+  const { siteOrigin } = stack();
+  const site = registerSite("e2e-csp-logout", {
+    agent: "echo",
+    login_url: `${siteOrigin}/login`,
+    logout_url: `${siteOrigin}/logout`,
+  });
+  await page.goto(`${siteOrigin}/login-element?site=${site}&csp=1`);
+  await signInThroughWindow(page);
+
+  await page.getByRole("button", { name: "로그아웃" }).click();
+
+  await expect(page.getByRole("group", { name: "로그인 상태" })).toContainText("로그인하지 않음");
+  await expect(page.getByText("로그아웃하지 못했습니다.")).toHaveCount(0);
+  expect(await page.locator("body").getAttribute("data-violations")).toBe("");
+});
+
+test("CSP 의 connect-src 가 로그아웃 주소의 출처를 열지 않았으면 요청이 막혀 '로그아웃하지 못했습니다.'가 서고 로그인한 채로 남는다", async ({
+  page,
+}) => {
+  const { siteOrigin, otherOrigin } = stack();
+  const site = registerSite("e2e-csp-logout-blocked", {
+    agent: "echo",
+    login_url: `${siteOrigin}/login`,
+    // 정책이 연 출처는 사이트와 위젯뿐이다. 다른 출처의 주소는 막힌다.
+    logout_url: `${otherOrigin}/logout`,
+  });
+  await page.goto(`${siteOrigin}/login-element?site=${site}&csp=1`);
+  await signInThroughWindow(page);
+
+  await page.getByRole("button", { name: "로그아웃" }).click();
+
+  // 위젯은 응답이 아니라 새 토큰 답으로 판정한다. 요청이 막혀도 쿠키는 그대로라 같은 사람이 답한다.
+  await expect(
+    page.getByRole("alert").filter({ hasText: "로그아웃하지 못했습니다." }),
+  ).toBeVisible();
+  await expect(page.getByRole("group", { name: "로그인 상태" })).toContainText(LOGIN_NAME);
+  const violations = await page.locator("body").getAttribute("data-violations");
+  expect(violations).toContain("connect-src");
+  expect(violations).toContain(`${otherOrigin}/logout`);
 });
 
 test("허용 밖 출처의 페이지에서도 위젯 설정의 답이 읽혀 위젯의 이름이 서고, 응답 머리가 모든 출처를 허용한다", async ({

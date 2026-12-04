@@ -134,11 +134,11 @@ expect_output = ["expected false to be true // Object.is equality"]
 [[mutation.edit]]
 file = "web/apps/widget/components/pages/WidgetScreen.tsx"
 old = '''
-                locked ||
-                notice.gate !== null
+    locked ||
+    notice.gate !== null;
 '''
 new = '''
-                locked
+    locked;
 '''
 
 [[mutation]]

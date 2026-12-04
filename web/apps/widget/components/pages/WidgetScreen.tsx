@@ -27,6 +27,11 @@
 //   단추를 그린다. 전문은 위젯 설정이 고른 모양대로 줄 안의 펼침, 덮개, 대화 끝의 카드로 선다. 사이트가 고지 확인을 요구하면
 //   (`notice.gate`) 고지 확인 덮개가 서고 입력창이 막힌다. 덮개는 한 번에 하나이고 차례는 고지 확인, 부르는 쪽이 준 덮개
 //   (`overlay`), 고지 전문이다. 앞의 것이 닫혀야 뒤의 것이 선다.
+// - 예시 질문(`examples`, 명세 "예시 질문")은 대화가 비어 있고 질문을 보낼 수 있을 때만 선다. 보낼 수 있는지는 입력창을 막는
+//   값(`composerDisabled`와 `sendBlocked`)을 그대로 읽어, 새 상태 없이 로그인 전, 덮개가 선 동안, 받아 오지 못했을 때에
+//   저절로 숨는다. 세로 목록과 감기는 알약은 첫 화면 안내 아래에, 입력창 위 띠는 입력창 위의 띠 가운데 가장 위에 선다. 누르면
+//   입력창을 거치지 않고 질문으로 보내고 포커스는 입력창으로 간다. 문의 링크(`contactUrl`)는 입력창 아래 줄(organisms/NoticeLine)
+//   의 오른쪽 끝에 서고, 덮개가 선 동안에는 덮인다.
 import { Alert, Button, MarkdownText, Progress } from "@agent-os/ui";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Announcement, Exchange, Decision } from "../../lib/conversation";
@@ -34,7 +39,14 @@ import type { LimitWait } from "../../lib/limit";
 import { noticeParagraphs } from "../../lib/notice";
 import type { Reconnect } from "../../lib/reconnect";
 import { LOCKED_PLACEHOLDER, SIGNED_OUT_WITHOUT_URL } from "../../lib/login";
-import type { LoginPromptStyle, NoticeFullStyle } from "../../lib/widgetSettings";
+import { DEFAULT_EXAMPLE_STYLE, type ExampleStyle } from "../../lib/examples";
+import { LOGOUT_FAILED, LOGOUT_UNRECEIVED, type LogoutNote } from "../../lib/logout";
+import {
+  DEFAULT_NOTICE_FULL_STYLE,
+  type LoginPromptStyle,
+  type NoticeFullStyle,
+} from "../../lib/widgetSettings";
+import { ExampleQuestions } from "../molecules/ExampleQuestions";
 import { Welcome } from "../molecules/Welcome";
 import { Composer } from "../organisms/Composer";
 import { Conversation } from "../organisms/Conversation";
@@ -92,10 +104,32 @@ export interface NoticeProps {
 export const NO_NOTICE: NoticeProps = {
   summary: null,
   full: null,
-  style: "inline",
+  style: DEFAULT_NOTICE_FULL_STYLE,
   open: false,
   onOpenChange: () => {},
   gate: null,
+};
+
+/** 로그아웃 알림마다의 색조와 문구. 실패는 위험, 답을 받지 못해 판정하지 못함은 경고다. */
+const LOGOUT_ALERTS = {
+  failed: { tone: "danger", ...LOGOUT_FAILED },
+  unreceived: { tone: "warning", ...LOGOUT_UNRECEIVED },
+} as const;
+
+/** 첫 화면에 서는 예시 질문. 그릴 질문은 거른 뒤의 것이다(lib/examples.ts). */
+export interface ExampleProps {
+  readonly questions: readonly string[];
+  /** 보이는 모양. 위젯 설정의 답으로는 닿지 않아 부르는 쪽이 기본값을 준다. */
+  readonly style: ExampleStyle;
+  /** 눌린 질문의 글. 입력창을 거치지 않고 질문으로 보낸다. */
+  readonly onAsk: (question: string) => void;
+}
+
+/** 예시 질문이 없는 위젯. */
+export const NO_EXAMPLES: ExampleProps = {
+  questions: [],
+  style: DEFAULT_EXAMPLE_STYLE,
+  onAsk: () => {},
 };
 
 /**
@@ -113,6 +147,8 @@ export interface LoginView {
   readonly gate: LoginGate | null;
   /** 거절 알림의 제목. null 이면 알림이 없다. */
   readonly denial: string | null;
+  /** 로그아웃 단추 뒤의 알림. 대화 끝에 선다. 없거나 null 이면 알림이 없다. */
+  readonly logoutNote?: LogoutNote | null;
   /** 위젯 안을 눌렀다. */
   readonly onTouch: () => void;
 }
@@ -128,6 +164,13 @@ export interface WidgetScreenProps {
    */
   readonly overlay: Overlaid | null;
   readonly notice: NoticeProps;
+  /**
+   * 첫 화면의 예시 질문. 대화가 비어 있고 질문을 보낼 수 있을 때만 선다. 보낼 수 있는지는 입력창이 쓰는 값(막힘)을 그대로
+   * 읽는다. 그래서 로그인 전, 덮개가 선 동안, 위젯 설정을 받는 동안과 받아 오지 못했을 때에는 저절로 서지 않는다.
+   */
+  readonly examples: ExampleProps;
+  /** 입력창 아래 줄 오른쪽 끝의 문의 링크의 주소. null 이면 링크가 없다. */
+  readonly contactUrl: string | null;
   readonly intro: string | null;
   /** 비어 있는 입력창에 보이는 안내 문구. */
   readonly placeholder: string;
@@ -181,6 +224,8 @@ export function WidgetScreen({
   modeSwitch,
   overlay: otherOverlay,
   notice,
+  examples,
+  contactUrl,
   intro,
   placeholder,
   misconfigured,
@@ -251,6 +296,36 @@ export function WidgetScreen({
     wasCovered.current = covered;
   }, [covered]);
 
+  // 로그인해야 질문할 수 있는 화면이다. 입력과 "새 대화"가 막힌다.
+  const locked = login.gate !== null && received === "ready" && !misconfigured;
+  // 입력창을 막는 값. 예시 질문이 서는지도 이 값을 그대로 읽는다(아래 `canAsk`). 새 상태를 따로 두지 않아, 질문을 보낼 수 없는
+  // 화면을 짓는 쪽은 이 값에 드는 것으로 예시 질문을 저절로 숨긴다.
+  const composerDisabled =
+    misconfigured ||
+    received !== "ready" ||
+    paused ||
+    restore !== "ready" ||
+    locked ||
+    notice.gate !== null;
+  const canAsk = !composerDisabled && !sendBlocked;
+  // 예시 질문은 대화가 비어 있고 질문을 보낼 수 있을 때만 선다.
+  const examplesShown =
+    canAsk && examples.questions.length > 0 && exchanges.length === 0 && !restarted;
+  // 눌린 질문은 입력창을 거치지 않고 보내지고, 포커스는 입력창으로 간다(Composer 의 `refocus`). 눌린 단추는 질문과 함께 사라진다.
+  const [askedCount, setAskedCount] = useState(0);
+  const asked = (question: string) => {
+    examples.onAsk(question);
+    setAskedCount((count) => count + 1);
+  };
+  const exampleList =
+    examplesShown && examples.style !== "band" ? (
+      <ExampleQuestions questions={examples.questions} style={examples.style} onAsk={asked} />
+    ) : null;
+  const exampleBand =
+    examplesShown && examples.style === "band" ? (
+      <ExampleQuestions questions={examples.questions} style="band" onAsk={asked} />
+    ) : null;
+
   let conversation;
   if (misconfigured) {
     conversation = (
@@ -297,7 +372,7 @@ export function WidgetScreen({
       </div>
     );
   } else if (exchanges.length === 0 && !restarted) {
-    conversation = <Welcome intro={intro} />;
+    conversation = <Welcome intro={intro} examples={exampleList} />;
   } else {
     conversation = (
       <Conversation
@@ -348,7 +423,17 @@ export function WidgetScreen({
         <Alert tone="warning" title={SIGNED_OUT_WITHOUT_URL} />
       </div>
     ) : null;
-  const locked = login.gate !== null && received === "ready" && !misconfigured;
+  // 로그아웃하지 못했다는 알림은 위험이라 화면 읽기 프로그램이 읽던 글을 끊고, 답을 받지 못해 판정하지 못했다는 알림은 경고라
+  // 끊지 않는다(Alert 의 role). 대화는 그대로 두고 그 끝에 선다.
+  const logoutNote = login.logoutNote ?? null;
+  const logoutAlert =
+    logoutNote !== null && !misconfigured && received === "ready" ? (
+      <div className="px-4 pb-4">
+        <Alert tone={LOGOUT_ALERTS[logoutNote].tone} title={LOGOUT_ALERTS[logoutNote].title}>
+          {LOGOUT_ALERTS[logoutNote].body}
+        </Alert>
+      </div>
+    ) : null;
 
   return (
     <WidgetFrame
@@ -386,10 +471,13 @@ export function WidgetScreen({
           {withoutUrl}
           {conversation}
           {fullCard}
+          {logoutAlert}
         </>
       }
       composer={
         <>
+          {/* 입력창 위 띠 모양의 예시 질문은 입력창 위의 띠 가운데 가장 위다. 지금의 띠(Composer 안)가 입력창 바로 위에 남는다. */}
+          {exampleBand}
           {gate !== null && gate.kind === "button" && gate.style === "input_button" ? (
             <LoginBar button={gate.button} />
           ) : (
@@ -398,18 +486,11 @@ export function WidgetScreen({
               onChange={onDraftChange}
               onSend={onSend}
               limit={requestChars}
-              disabled={
-                misconfigured ||
-                received !== "ready" ||
-                paused ||
-                restore !== "ready" ||
-                locked ||
-                notice.gate !== null
-              }
+              disabled={composerDisabled}
               placeholder={locked ? LOCKED_PLACEHOLDER : placeholder}
               blocked={sendBlocked}
               focusFor={focusFor(exchanges)}
-              refocus={closedCount}
+              refocus={closedCount + askedCount}
               wait={wait}
               invalid={invalid}
               awaitingDecision={paused}
@@ -424,6 +505,7 @@ export function WidgetScreen({
             onToggle={() => {
               notice.onOpenChange(!fullOpen);
             }}
+            contactUrl={contactUrl}
           />
         </>
       }

@@ -5,18 +5,20 @@
 // - `/login` 은 로그인 페이지다. 열린 2초 뒤 `/login-done` 이 쿠키(`e2e-login`)를 달고 스스로 창을 닫는다(`window.close()`. 위젯이
 //   `window.open` 으로 연 창이라 닫을 수 있다). 사람이 로그인을 마치고 창이 닫히는 흐름을 그대로 낸다. 열린 직후에는 아직
 //   로그인하지 않은 상태라 위젯의 첫 물음이 signed-out 을 받고, 창이 열려 있는 동안의 안내 문구를 시험이 볼 수 있다.
-//   로그아웃 끝점은 티켓 08 이 더한다.
+//   `/logout` 은 로그아웃 끝점이다(티켓 08). POST 만 받고 쿠키를 지워 204 로 답한다. 본문도 CORS 응답 머리도 없다. 위젯이 응답을
+//   읽지 않고 새 토큰 답으로 판정하기 때문이다(EMBED.md "로그아웃 끝점이 받는 요청").
 // - `/session` 은 쿠키로 알아보는 토큰 길이다. 쿠키가 있으면 사이트의 키로 서명한 토큰과 이름을, 없으면 로그인하지 않았다고 답한다.
 // - `/login-answer.js` 는 위젯이 토큰을 물을 때 사이트가 내는 답을 정하는 스크립트다. 질의 `mode=denied-once` 이면 첫 물음에만
 //   거절로 답하고(`anonymous=1` 이면 익명 질문을 허용한다) 그 뒤로는 쿠키를 따른다. 두 임베드 방식이 같은 파일을 쓴다.
 // - `/login-site` 는 iframe 위젯을 품은 페이지, `/login-element` 는 페이지 안 위젯을 품은 페이지다. 둘 다 질의 `site`(위젯 설정의 이름)를
-//   위젯에 넘긴다. iframe 페이지는 위젯의 토큰 요청에 `/login-answer.js` 의 답을 보낸다.
+//   위젯에 넘긴다. iframe 페이지는 위젯의 토큰 요청에 `/login-answer.js` 의 답을 보낸다. `/login-element` 는 질의 `csp=1` 이면
+//   페이지 안 방식의 사이트 정책(`elementCsp`)을 응답 머리로 단다. 로그아웃 요청이 `connect-src` 에 막히는지 재는 사례가 쓴다.
 // - `/popup-control` 은 새 창 열기의 대조 사례다. 단추를 누른 뒤 `wait` 밀리초(질의, 기본 6,000)를 기다렸다가 `window.open` 을
 //   부르고 결과를 `data-control` 에 적는다. 사람이 누른 활성이 지난 뒤의 `window.open` 은 막혀야 한다.
 
 import type { IncomingMessage } from "node:http";
 import { signToken, type SiteKey } from "@agent-os/e2e-stack";
-import type { Answer } from "./element-site";
+import { elementCsp, type Answer } from "./element-site";
 import type { SiteOrigins } from "./site";
 
 /** 로그인한 사람의 이름. */
@@ -27,6 +29,12 @@ export const LOGIN_DENIAL = "이 계정은 사용할 수 없습니다.";
 export const CONTROL_WAIT_MS = 6_000;
 
 const COOKIE = "e2e-login";
+/**
+ * 로그인 쿠키의 속성. 지울 때도 같은 속성을 준다. 위젯(`widget.localhost`)과 사이트(`site.localhost`)는 등록 도메인이 달라, iframe
+ * 방식에서 위젯의 문서가 보내는 로그아웃 요청은 사이트에 `cross-site` 요청이다. 그때 쿠키가 실리려면 `SameSite=None` 이어야 한다
+ * (`SameSite=Lax` 로 두자 iframe 방식의 로그아웃이 통하지 않는 것을 손으로 봤다. EMBED.md "잰 것과 재지 못한 것").
+ */
+const COOKIE_ATTRIBUTES = "SameSite=None; Secure";
 const HTML = "text/html; charset=utf-8";
 const JS = "text/javascript; charset=utf-8";
 
@@ -115,7 +123,13 @@ function elementPage(origins: SiteOrigins, site: string): string {
 `;
 }
 
-const ELEMENT_SCRIPT = `document.querySelector("agent-os-widget").tokenProvider = () => window.loginAnswer();\n`;
+// 사이트 정책이 막은 요청을 \`data-violations\` 에 적는다(CSP 판에서 로그아웃 요청이 막히는지 본다).
+const ELEMENT_SCRIPT = `document.body.dataset.violations = "";
+document.addEventListener("securitypolicyviolation", (event) => {
+  document.body.dataset.violations += event.violatedDirective + " " + event.blockedURI + "\\n";
+});
+document.querySelector("agent-os-widget").tokenProvider = () => window.loginAnswer();
+`;
 
 /**
  * 새 창 열기의 대조 사례. 단추를 누른 뒤 기다렸다가 \`window.open\` 을 부른다. 누른 순간의 사람 활성은 그 사이에 지나, 기다림이
@@ -169,9 +183,25 @@ export function loginAnswer(
         headers: {
           "Content-Type": "text/plain; charset=utf-8",
           "Cache-Control": "no-store",
-          "Set-Cookie": `${COOKIE}=1; Path=/; SameSite=Lax`,
+          "Set-Cookie": `${COOKIE}=1; Path=/; ${COOKIE_ATTRIBUTES}`,
         },
         body: "ok",
+      };
+    case "/logout":
+      if (request.method !== "POST") {
+        return {
+          status: 405,
+          headers: { Allow: "POST", "Cache-Control": "no-store" },
+          body: "",
+        };
+      }
+      return {
+        status: 204,
+        headers: {
+          "Cache-Control": "no-store",
+          "Set-Cookie": `${COOKIE}=; Path=/; Max-Age=0; ${COOKIE_ATTRIBUTES}`,
+        },
+        body: "",
       };
     case "/session":
       return json(
@@ -183,8 +213,13 @@ export function loginAnswer(
       return { status: 200, headers: { "Content-Type": JS }, body: ANSWER_SCRIPT };
     case "/login-site":
       return { status: 200, headers: { "Content-Type": HTML }, body: iframePage(origins, site) };
-    case "/login-element":
-      return { status: 200, headers: { "Content-Type": HTML }, body: elementPage(origins, site) };
+    case "/login-element": {
+      const headers: Record<string, string> = { "Content-Type": HTML };
+      if (url.searchParams.get("csp") === "1") {
+        headers["Content-Security-Policy"] = elementCsp(origins.widget);
+      }
+      return { status: 200, headers, body: elementPage(origins, site) };
+    }
     case "/login-element/page.js":
       return { status: 200, headers: { "Content-Type": JS }, body: ELEMENT_SCRIPT };
     case "/popup-control": {

@@ -16,13 +16,17 @@
 import { DEFAULT_THEME, type Mode, type ThemeKey } from "@agent-os/ui";
 import { AGENT_PATTERN, type Embed } from "./embed";
 import { DEFAULT_LOGIN_LABEL } from "./login";
-import type { LoginPromptStyle, NoticeFullStyle, WidgetSettings } from "./widgetSettings";
+import { DEFAULT_EXAMPLE_STYLE, type ExampleStyle } from "./examples";
+import {
+  DEFAULT_NOTICE_FULL_STYLE,
+  type LoginPromptStyle,
+  type LogoutMethod,
+  type NoticeFullStyle,
+  type WidgetSettings,
+} from "./widgetSettings";
 
 /** 입력창 안내 문구의 기본값. 임베드 속성도 위젯 설정도 주지 않았을 때다. */
 export const DEFAULT_PLACEHOLDER = "무엇을 도와드릴까요?";
-
-/** 고지 전문을 보이는 법의 기본값. 위젯 설정이 없을 때다. 위젯 설정의 기본(lib/widgetSettings.ts)과 같다. */
-const DEFAULT_NOTICE_FULL_STYLE: NoticeFullStyle = "inline";
 
 export type ModeSwitchState = "shown" | "hidden" | "pending";
 
@@ -58,12 +62,25 @@ export interface Resolved {
   readonly noticeFull: string | null;
   /** 고지 전문을 보이는 법. */
   readonly noticeFullStyle: NoticeFullStyle;
+  /** 예시 질문. 위젯 설정이 준 그대로이고 거르는 것은 부르는 쪽이 한다(lib/examples.ts). 없으면 빈 목록이다. */
+  readonly exampleQuestions: readonly string[];
+  /**
+   * 예시 질문을 보이는 모양. 위젯 설정의 답으로 닿지 않아(명세 "모양 값 넷이 닿는 길") 늘 기본값이다. 그 값을 답에 싣는 일은
+   * portal-admin 이 하고, 그때 이 줄이 위젯 설정에서 읽는다.
+   */
+  readonly exampleStyle: ExampleStyle;
+  /** 문의 링크의 주소. 주소의 검사를 지난 값만 든다. 없으면 링크를 그리지 않는다. */
+  readonly contactUrl: string | null;
   /** 로그인 주소. 주소의 검사를 지난 값만 든다(lib/widgetSettings.ts). 없으면 로그인 단추를 그리지 않는다. */
   readonly loginUrl: string | null;
   /** 로그인 단추의 글. */
   readonly loginLabel: string;
   /** 로그인해야 질문할 수 있는 사이트의 로그인 전 모양. */
   readonly loginPromptStyle: LoginPromptStyle;
+  /** 로그아웃 주소. 주소의 검사를 지난 값만 든다. 없으면 로그아웃 단추를 그리지 않는다. */
+  readonly logoutUrl: string | null;
+  /** 로그아웃 주소를 부르는 방법. 창 없이 부르기(기본)와 새 창으로 열기다. */
+  readonly logoutMethod: LogoutMethod;
   /** 합치다가 알게 된 문제. 받는 쪽이 console.error 로 남긴다. */
   readonly problems: readonly string[];
 }
@@ -107,9 +124,14 @@ export function resolveWidget(
     noticeSummary: settings?.noticeSummary ?? null,
     noticeFull: settings?.noticeFull ?? null,
     noticeFullStyle: settings?.noticeFullStyle ?? DEFAULT_NOTICE_FULL_STYLE,
+    exampleQuestions: settings?.exampleQuestions ?? [],
+    exampleStyle: DEFAULT_EXAMPLE_STYLE,
+    contactUrl: settings?.contactUrl ?? null,
     loginUrl: settings?.loginUrl ?? null,
     loginLabel: settings?.loginLabel ?? DEFAULT_LOGIN_LABEL,
     loginPromptStyle: settings?.loginPromptStyle ?? "card",
+    logoutUrl: settings?.logoutUrl ?? null,
+    logoutMethod: settings?.logoutMethod ?? "background",
     problems,
   };
 }

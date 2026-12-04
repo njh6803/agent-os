@@ -121,6 +121,10 @@ const PORTAL_PAGE_SCRIPT = "**/apps/portal/browser/portal.ts";
 // 위젯이 열릴 때 값 파일(`/widget/runtime.json`)을 받는 파일 하나. 이 파일만 전역 `fetch` 를 쓴다(widget-runtime-values 명세).
 // 부르는 것이 Agent OS 의 API 가 아니라 위젯 번들이 실려 온 출처의 정적 파일이라 생성 클라이언트를 거치지 않는다.
 const WIDGET_RUNTIME_VALUES = "**/apps/widget/lib/runtime.ts";
+
+// 위젯이 창 없이 로그아웃 주소를 부르는 파일 하나. 이 파일만 전역 `fetch` 를 쓴다(widget-login-state 명세 "로그아웃"의
+// "전역 `fetch` 의 예외"). 부르는 것이 Agent OS 의 API 가 아니라 사이트의 로그아웃 끝점이라 생성 클라이언트가 없다.
+const WIDGET_LOGOUT_REQUEST = "**/apps/widget/lib/logout.ts";
 const HTTP_GLOBALS_WITHOUT_FETCH = HTTP_GLOBALS.filter(({ name }) => name !== "fetch");
 
 // 생성 클라이언트 패키지 둘(ADR 0021, 위젯 관리 서버의 것은 ADR 0064). 앱이 워크스페이스 의존성으로 든다. 같은 네 자리에서
@@ -324,9 +328,10 @@ export default defineConfig(
     },
   },
   {
-    // 위젯 미리보기 페이지의 페이지 스크립트 파일 하나와 위젯의 값 파일 받기 파일 하나만 전역 `fetch` 를 푼다. 규칙을 끄지 않고 `fetch` 를 뺀 목록으로 다시 건다.
+    // 위젯 미리보기 페이지의 페이지 스크립트 파일 하나와 위젯의 값 파일 받기 파일 하나, 창 없이 로그아웃하는 파일 하나만 전역
+    // `fetch` 를 푼다. 규칙을 끄지 않고 `fetch` 를 뺀 목록으로 다시 건다.
     // 같은 앱의 다른 파일은 그대로 막히고, 이 파일에서도 EventSource 와 XMLHttpRequest 는 막힌다.
-    files: [PORTAL_PAGE_SCRIPT, WIDGET_RUNTIME_VALUES],
+    files: [PORTAL_PAGE_SCRIPT, WIDGET_RUNTIME_VALUES, WIDGET_LOGOUT_REQUEST],
     rules: {
       "no-restricted-globals": ["error", ...HTTP_GLOBALS_WITHOUT_FETCH],
       "no-restricted-properties": ["error", ...restrictedProperties(HTTP_GLOBALS_WITHOUT_FETCH)],

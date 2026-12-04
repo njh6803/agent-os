@@ -265,10 +265,10 @@ expect_output = ["expected '19 / 20' to be '18 / 20'"]
 [[mutation.edit]]
 file = "web/apps/widget/lib/chars.ts"
 old = '''
-  const count = Array.from(text).length;
+  return Array.from(text).length;
 '''
 new = '''
-  const count = text.length;
+  return text.length;
 '''
 
 [[mutation]]
@@ -409,11 +409,11 @@ expect_output = ['<textarea …(4)></textarea> to have property "disabled" with 
 [[mutation.edit]]
 file = "web/apps/widget/components/pages/WidgetScreen.tsx"
 old = '''
-                received !== "ready" ||
-                paused ||
+    received !== "ready" ||
+    paused ||
 '''
 new = '''
-                received !== "ready" ||
+    received !== "ready" ||
 '''
 
 [[mutation]]

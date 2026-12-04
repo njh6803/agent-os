@@ -80,17 +80,26 @@ export interface ConversationControls {
    * 풀린 뒤에 부른다. 저장은 그대로 남아 있어 묶음 견주기부터 다시 한다. 멈춘 되돌리기가 없으면 아무것도 하지 않는다.
    */
   readonly resumeRestore: () => void;
+  /** 지금 대화의 토큰 묶음(`iss` 와 `sub`). 받은 토큰이 없으면 null. 로그아웃이 누른 순간의 주체를 붙들어 둘 때 쓴다. */
+  readonly held: () => Bundle | null;
+  /**
+   * 로그아웃된 것으로 본 때 부른다. 열린 스트림을 끊고 대화와 입력창의 글과 저장을 비우고 든 주체를 버린다. 답이 `signed-out`
+   * 이 아니어도(로그인한 사람의 것이 아닌 토큰, `expired`, `denied`) 앞서 든 주체의 대화이므로 같은 길로 비운다.
+   */
+  readonly loggedOut: () => void;
 }
 
 /**
  * `onReturn` 은 입력창으로 되돌릴 요청을 받는다(422, 429). `onSubjectChange` 는 돌아온 신호로 받은 토큰의 주체가 앞서 든
- * 것과 달라 대화를 비웠을 때 부른다. 입력창에 적던 글도 앞 사람의 것이라 부르는 쪽이 함께 비운다.
+ * 것과 달라 대화를 비웠을 때 부른다. 입력창에 적던 글도 앞 사람의 것이라 부르는 쪽이 함께 비운다. `onSignalAnswer` 는 뜰 때와
+ * 돌아온 신호가 받은 답을 대화가 받은 뒤 알린다(로그아웃이 신호의 답과 질문의 답을 가른다).
  */
 export function useConversation(
   agent: string | null,
   connection: Connection | null,
   onReturn: (request: string) => void,
   onSubjectChange: () => void,
+  onSignalAnswer: (answer: TokenAnswer) => void = () => undefined,
 ): ConversationControls {
   const [conversation, dispatch] = useReducer(reduce, INITIAL);
   const [wait, setWait] = useState<LimitWait | null>(null);
@@ -226,7 +235,10 @@ export function useConversation(
       onSubjectChange();
     }
   };
-  const check = useTokenWatch(connection, receive);
+  const check = useTokenWatch(connection, (answer) => {
+    receive(answer);
+    onSignalAnswer(answer);
+  });
 
   // 저장한 대화를 되돌린다. 에이전트가 바뀌면 그 에이전트의 저장을 본다. 길은 임베드가 한 번 짓는다.
   useLayoutEffect(() => {
@@ -330,6 +342,8 @@ export function useConversation(
     receive,
     check,
     resumeRestore,
+    held: () => bundle.current,
+    loggedOut: signedOut,
   };
 }
 
