@@ -104,3 +104,31 @@
 이번 요청 범위: 티켓까지
 ```
 - open-session을 부른다 2026-12-04T20:33:12Z
+
+## 인계(커밋 뒤)
+
+앞 인계로 연 이 세션이 셀프 리뷰를 하고 반영해 커밋까지 마쳤다. 세션 컨텍스트가 233,229토큰으로 문턱 200,000을 넘은 채 경계 `커밋 뒤`에 왔다(훅이 넣은 계기의 수). `handoff.md` 1의 인계하지 않는 때 다섯은 모두 해당하지 않았다. 커밋 명령은 세 번째 시도에서 성공했고, 요청 범위 "티켓까지"는 PR과 병합까지라 이 경계에서 끝나지 않으며, 이어받을 상태는 `인계: 셀프 리뷰 직전`이라 같은 경계가 아니고, `인계 못함` 줄이 없고, `get_session` self에 `parentSessionId`가 없다(손으로 봤다).
+
+사용자 프롬프트: 이 세션을 연 것은 앞 인계의 지시문뿐이고 그 안에 새 결정은 없다. 아래 인용이 그 지시문의 요지다.
+
+> 사용자: /implement .scratch/ops-backup-upgrade/issues/13-old-trace-samples.md (이번 요청 범위: 티켓까지, 이어받을 상태: 셀프 리뷰부터 하고 반영한 뒤 러너를 다시 돌린다)
+
+이 세션이 한 것은 위 "셀프 리뷰"와 "커밋 시도에서 난 일" 절에 있다. 요지는 셀프 리뷰 두 축이 Major 하나(이미지 길이 이름 중복을 뽑기 전에 가리지 않음)와 Minor 여럿을 냈고 반영했으며, 반영 뒤 러너 단독 실행이 모두 초록이었고, 커밋은 부하 때문에 시간 단언 시험 둘이 어긋나 두 번 막혔다가 세 번째에 지나갔다는 것이다. 첫 커밋 `feat: 옛 트레이스 견본 여섯과 읽기 시험을 더한다 (ops-backup-upgrade 13)`가 `feature/13-old-trace-samples`에 있다(`git log`로 읽는다). 이 세션의 지금 제목은 `feature/13-old-trace-samples`다.
+
+남긴 것(후속 후보): 부하에서 어긋난 시간 단언 시험 둘, `tests/tools/test_probe_kit.py::test_배출은_줄이_계속_와도_제한_시간에_끝난다`는 두 번 연속 커밋 시도에서 빨갛고 홀로는 통과했으며, `tests/tools/test_hook_push_behind_main.py::test_dev의_유무를_조회하다_시간을_넘기면_재지_않는다`는 한 번 빨갛고 홀로는 통과했다. 이 변경이 고치지 않았다. retro가 `.claude/rules/tests.md`의 시간 단언 항목과 견주어 판정한다. 같은 실행을 세 시험이 되풀이하는 `extract_current` 중복도 후속 후보다.
+
+인계 지시문(`handoff.md` 3, `directive.md`):
+
+```text
+다음 작업: .scratch/ops-backup-upgrade/issues/13-old-trace-samples.md. 옛 트레이스 견본과 읽기 시험을 푸시하고 PR을 열어 봇 회차를 거쳐 병합한다
+다음 단계: 구현
+어디서: 새 세션. git worktree list에서 그 브랜치가 체크아웃된 자리를 찾아 워크트리면 EnterWorktree(path)로 들어가고 주 체크아웃이면 거기서 잇는다
+시작 프롬프트: /implement .scratch/ops-backup-upgrade/issues/13-old-trace-samples.md
+브랜치: feature/13-old-trace-samples
+모델: Sonnet 5.5 / high. 2의 잇는 지시문
+읽을 것: 일지 docs/journal/2026-12-05-0529-old-trace-samples.md 전체(아직 "다음" 절이 없다)
+이어받을 상태: 인계: 커밋 뒤 구현, 셀프 리뷰 반영, 검증, 커밋을 마쳤다(docs/journal/2026-12-05-0529-old-trace-samples.md). 푸시, PR 열기, 봇 회차, 병합이 남았다. 티켓은 done이고 plan_table까지 커밋에 실렸으니 다시 밟지 않는다. 커밋하지 않은 변경은 일지의 이 인계 절뿐이니 첫 커밋 때 함께 싣는다. 이 PC에 다른 세션이 많아 pre-commit의 전체 검사가 20분쯤 걸리고 시간 단언 시험 둘이 부하에서 어긋난 적이 있다(일지의 커밋 시도 절). 같은 시험이 또 빨가면 홀로 돌려 통과하는지 먼저 본다
+확인할 선행 조건: 없음
+이번 요청 범위: 티켓까지
+```
+- open-session을 부른다 2026-12-04T22:13:46Z
