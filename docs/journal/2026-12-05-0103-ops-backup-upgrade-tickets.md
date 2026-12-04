@@ -441,10 +441,18 @@ open-session을 부른다 2026-12-04T19:01:16Z
 
 위 "인계 4"의 지시문으로 열린 세션이다. 제목을 `docs/ops-backup-upgrade-tickets`로 바꾸고 워크트리에 들어갔다. 이 세션이 받은 말은 그 지시문 하나뿐이고 결정을 사용자에게 묻지 않았다. 앞 세션이 남긴 quotes 경고 넷("이어받은 세션 3"의 새 문장을 따옴표로 감싼 것)은 따옴표를 떼고 문장으로 풀어 썼다(`uv run python tools/check_quotes.py --all-lines`로 해당 줄을 찾았고 고친 뒤 그 줄들이 목록에서 빠졌는지는 커밋의 pre-commit 출력에서 본다). PR 본문은 `gh pr edit 688 --body-file`로 앞 세션의 초안(Minor 3이 의도된 동작인 판)에 맞췄다.
 
+### PR 봇 회차 2
+
+커밋 `bc1424ca9`를 푸시하고 판정 코멘트와 `@coderabbitai review`를 남긴 뒤 `uv run python tools/wait_ci.py 688`을 돌렸다. 출력의 끝 줄이 `끝: 모두 통과. CodeRabbit: Finished`였다(헤드 `bc1424c`, `llm`만 SKIPPED, 손으로 봤다). CodeRabbit의 둘째 리뷰(`gh api repos/njh6803/agent-os/pulls/688/reviews`가 낸 `commit_id`가 `bc1424ca9`)는 Minor 둘이고 Critical·Major는 없다. 둘째 회차라 고치지 않고 보류한다(`merge.md` 2의 회차 세기). 코멘트 본문은 `gh api …/reviews/6195302578/comments`로 읽었다.
+
+- **Minor. 넣은 백업 파일의 모드가 600이 아닐 수 있다(티켓 14의 17줄).** 보류. 유효해 보이나(새 파일의 모드는 프로세스의 umask가 정한다는 지적. 이 세션이 umask 값을 재지는 않았다) 즉시 노출되지는 않고(볼륨은 uid 10001 프로세스만 쓴다는 것이 코멘트의 말이다) 구현 티켓 14가 e2e를 짜며 다룰 일이다. 일지 "다음"에 적었다.
+- **Minor. 새 예약의 기본 시간대도 선택지에 더한다(명세 428줄).** 보류. 앞 회차에서 저장된 예약의 시간대를 선택지에 더하기로 한 것(티켓 11)과 같은 모양이라 11을 구현할 때 함께 다룬다. 일지 "다음"에 적었다.
+
 ## 다음
 
 - **다음 단계는 구현이다.** 막는 것이 없는 `ready-for-agent` 티켓이 셋(01 Agent OS 쪽 백업 만들기·목록 명령, 12 릴리스 노트 '바뀐 예시 플러그인', 13 옛 트레이스 견본과 읽기 시험)이라 결정표의 나란히 여는 구현이다. 시작 프롬프트는 티켓마다 `/implement .scratch/ops-backup-upgrade/issues/<NN>-<slug>.md`이고 모델은 `Sonnet 5.5 / high`다. 02는 01을, 03은 01·02를 기다린다.
 - **티켓이 받을 것.** 앞 일지 "다음"이 넘긴 것은 받는 티켓에 적었다(위 "티켓을 쓴 것"). 01이 테스트 컨테이너 안에서 도구를 부르는 이음매가 CI의 서비스 컨테이너에서 서는지를 처음 본다. 서지 않으면 CI만 러너에 도구를 까는 길로 바꾸고 명세 Testing Decisions와 일지에 적는다.
+- **봇 둘째 회차에서 보류한 Minor 둘.** 티켓 14를 구현하는 세션은 넣기 명령이 만든 백업 파일의 모드가 600인지 보는 항목을 e2e에 더할지 정한다(umask가 022면 644가 된다는 지적이고, 넣기 명령에 `umask 077`을 앞세우면 막힌다고 어림하지만 돌려 보지 않았다). 티켓 11을 구현하는 세션은 새 예약의 기본 시간대(브라우저의 `Intl.DateTimeFormat().resolvedOptions().timeZone`)가 `Intl.supportedValuesOf("timeZone")`에 없을 때도 선택지에 더해 기본값으로 보이게 한다(저장된 예약의 시간대를 더하는 것과 같은 모양). 둘 다 PR #688 코멘트에 적었다.
 - **CodeRabbit CLI.** 이 PR의 PR 직전 리뷰는 CLI가 인증 오류로 돌지 못해 대체 둘이 맡았다. 다음 PR 전에 사람이 `coderabbit auth login`을 치면 CLI 축이 돌아온다.
 - **병합 뒤.** 이 PR은 워크트리에서 병합하므로 주 체크아웃을 당기지 않는다. 새 세션이 워크트리에 들어가기 전에 `tidy-checkouts`를 돈다.
 - **대기열.** 이번 회고로 `ticket-test-seam-unchecked-again`이 5회차가 되어 chore 계기에 더해졌다. 이 PR은 기능의 마지막 티켓이 아니라 chore 차례가 아니다.
