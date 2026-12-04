@@ -78,6 +78,9 @@ NOTES_ROOT = "docs/release-notes"
 FEATURES = f"{NOTES_ROOT}/features"
 UPGRADE = f"{NOTES_ROOT}/upgrade"
 INTRO = f"{NOTES_ROOT}/intro"
+PLUGINS = "plugins"
+PLUGIN_KINDS = ("agents", "mcp", "skills", "models")
+RULES_FILE = f"{PLUGINS}/rules.toml"
 DEFAULT_SOURCE = "deploy/standalone"
 GIT_TIMEOUT = 60.0
 PREFIX = "release: "
@@ -334,6 +337,54 @@ def _moved_in(repo: Path, since: str, head: str, folder: str) -> set[str]:
     return {one[2] for one in columns if len(one) == 3}
 
 
+def _exists_at(repo: Path, revision: str, folder: str) -> bool:
+    """`revision` 에 `folder` 아래 파일이 하나라도 있는가."""
+    return bool(_git(repo, "ls-tree", "-r", "--name-only", revision, "--", folder).strip())
+
+
+def changed_plugins(repo: Path, since: str | None, head: str) -> list[str]:
+    """지난 판 뒤로 바뀐 예시 플러그인을 `- 종류/이름: 가름` 줄로 낸다.
+
+    `since` 가 없으면(첫 판) 비교할 것이 없어 빈 목록이다. 지난 판과 머리의 순 변경만 보므로 범위
+    안에서 더했다 지운 플러그인은 들지 않는다. 플러그인은 `plugins/<종류>/<이름>/` 아래 파일이
+    하나라도 바뀐 것이다. 안내(`plugins/README.md`)는 `plugins/` 바로 아래라, 빈 자리 표지
+    (`plugins/<종류>/.gitkeep`)는 종류 폴더 바로 아래라 플러그인 이름이 없어 들지 않는다. 플러그인
+    폴더 안에 있는 `README.md`나 `.gitkeep`은 다른 파일처럼 센다. 규칙 파일(`plugins/rules.toml`)은
+    마지막에 한 줄로 든다. 무엇이 달라졌는지는 싣지 않는다. 폴더 이름을 바꾼 플러그인은 옛 이름이
+    "없어짐", 새 이름이 "새로 생김"으로 두 줄이 되고, 파일 권한만 바뀐 플러그인도 "바뀜"이다.
+    """
+    if since is None:
+        return []
+    output = _git(
+        repo,
+        "diff",
+        "--no-renames",
+        "--name-only",
+        f"refs/tags/{since}",
+        head,
+        "--",
+        PLUGINS,
+    )
+    found: set[tuple[str, str]] = set()
+    rules_changed = False
+    for line in output.split("\n"):
+        parts = line.split("/")
+        if line == RULES_FILE:
+            rules_changed = True
+        elif len(parts) >= 4 and parts[0] == PLUGINS and parts[1] in PLUGIN_KINDS:
+            found.add((parts[1], parts[2]))
+    lines: list[str] = []
+    for kind, name in sorted(found):
+        folder = f"{PLUGINS}/{kind}/{name}"
+        before = _exists_at(repo, f"refs/tags/{since}", folder)
+        after = _exists_at(repo, head, folder)
+        verdict = "새로 생김" if not before else "없어짐" if not after else "바뀜"
+        lines.append(f"- {kind}/{name}: {verdict}")
+    if rules_changed:
+        lines.append("- rules.toml: 바뀜")
+    return lines
+
+
 def _read_at(repo: Path, revision: str, path: str) -> str | None:
     done = _run(repo, "show", f"{revision}:{path}")
     if done.returncode != 0:
@@ -525,6 +576,7 @@ def render_notes(
         None if intro is None else f"## 소개\n\n{intro}",
         _section("기능 소개", features, joiner="\n\n"),
         _section("올릴 때 할 일", upgrade, joiner="\n\n"),
+        _section("바뀐 예시 플러그인", changed_plugins(repo, since, head), joiner="\n"),
         _section("새 기능", new_features, joiner="\n"),
         _section("고친 것", fixes, joiner="\n"),
         _section("그 밖의 변경", others, joiner="\n"),

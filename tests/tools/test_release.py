@@ -629,6 +629,110 @@ def test_소개_글은_판을_내는_커밋에_있을_때만_싣는다(repo: Rep
     assert render_notes(repo.path, "0.2.0-rc.1").startswith("## 소개\n\n0.2.0 소개\n")
 
 
+def _plugin_files(*paths: str, text: str = "b") -> dict[str, str]:
+    """`plugins/` 아래 경로마다 같은 글을 쓰는 파일 묶음."""
+    return {f"plugins/{path}": text for path in paths}
+
+
+def _plugin_repo(repo: Repo) -> None:
+    """지난 판 `v0.1.0` 에 플러그인 셋과 규칙 파일, 안내, 빈 자리 표지가 든 저장소."""
+    repo.product(
+        "feat: 첫 기능 (#1)",
+        {
+            **_plugin_files(
+                "agents/calc/agent.py",
+                "agents/calc/plugin.toml",
+                "agents/gone/plugin.toml",
+                "mcp/keep/plugin.toml",
+                "rules.toml",
+                text="a",
+            ),
+            "plugins/README.md": "a",
+            "plugins/models/.gitkeep": "",
+        },
+    )
+    repo.tag("v0.1.0")
+
+
+def test_바뀐_예시_플러그인_절은_새로_생김과_바뀜과_없어짐과_규칙_파일을_싣는다(repo: Repo) -> None:
+    _plugin_repo(repo)
+    repo.git("rm", "-q", "-r", "plugins/agents/gone")
+    repo.product(
+        "feat: 플러그인을 손본다 (#2)",
+        {
+            "plugins/agents/calc/agent.py": "b",
+            "plugins/skills/fresh/SKILL.md": "b",
+            "plugins/skills/fresh/plugin.toml": "b",
+            "plugins/rules.toml": "b",
+            "plugins/README.md": "b",
+            "plugins/models/.gitkeep": "b",
+        },
+    )
+    assert render_notes(repo.path, "0.2.0") == (
+        "## 바뀐 예시 플러그인\n\n"
+        "- agents/calc: 바뀜\n"
+        "- agents/gone: 없어짐\n"
+        "- skills/fresh: 새로 생김\n"
+        "- rules.toml: 바뀜\n\n"
+        "## 새 기능\n\n- 플러그인을 손본다 (#2)\n"
+    )
+
+
+def test_바뀐_예시_플러그인_절은_올릴_때_할_일_다음_새_기능_앞에_선다(repo: Repo) -> None:
+    _plugin_repo(repo)
+    repo.product(
+        "feat!: 바꾼다 (#2)",
+        {
+            "docs/release-notes/upgrade/a.md": "하나\n",
+            "plugins/agents/calc/agent.py": "b",
+        },
+    )
+    repo.product("feat: 더한다 (#3)")
+    headings = [line for line in render_notes(repo.path, "0.2.0").split("\n") if line[:3] == "## "]
+    assert headings == ["## 올릴 때 할 일", "## 바뀐 예시 플러그인", "## 새 기능"]
+
+
+def test_플러그인_폴더_안의_파일_하나가_늘거나_줄어도_폴더가_남았으면_바뀜이다(repo: Repo) -> None:
+    _plugin_repo(repo)
+    repo.git("rm", "-q", "plugins/agents/calc/agent.py")
+    repo.product("feat: 파일을 하나 지운다 (#2)", {"plugins/agents/calc/extra.py": "b"})
+    assert "- agents/calc: 바뀜\n" in render_notes(repo.path, "0.2.0")
+
+
+def test_바뀐_예시_플러그인_절은_안내와_빈_자리_표지만_바뀌면_싣지_않는다(repo: Repo) -> None:
+    _plugin_repo(repo)
+    repo.product(
+        "feat: 안내를 고친다 (#2)",
+        {"plugins/README.md": "b", "plugins/models/.gitkeep": "b"},
+    )
+    assert render_notes(repo.path, "0.2.0") == "## 새 기능\n\n- 안내를 고친다 (#2)\n"
+
+
+def test_바뀐_예시_플러그인_절은_지난_판_뒤_플러그인이_그대로면_싣지_않는다(repo: Repo) -> None:
+    _plugin_repo(repo)
+    repo.product("fix: 다른 것을 고친다 (#2)")
+    assert "바뀐 예시 플러그인" not in render_notes(repo.path, "0.1.1")
+
+
+def test_바뀐_예시_플러그인_절은_첫_판에는_싣지_않는다(repo: Repo) -> None:
+    repo.product("feat: 첫 기능 (#1)", _plugin_files("agents/calc/plugin.toml"))
+    assert "바뀐 예시 플러그인" not in render_notes(repo.path, "0.1.0")
+
+
+def test_바뀐_예시_플러그인_절은_종류_밖_폴더를_세지_않는다(repo: Repo) -> None:
+    _plugin_repo(repo)
+    repo.product("feat: 딴 폴더를 더한다 (#2)", _plugin_files("other/thing/plugin.toml"))
+    assert "바뀐 예시 플러그인" not in render_notes(repo.path, "0.2.0")
+
+
+def test_바뀐_예시_플러그인_절은_범위_안에서_더했다_지운_플러그인을_세지_않는다(repo: Repo) -> None:
+    _plugin_repo(repo)
+    repo.product("feat: 더한다 (#2)", _plugin_files("skills/temp/plugin.toml"))
+    repo.git("rm", "-q", "-r", "plugins/skills/temp")
+    repo.product("fix: 지운다 (#3)")
+    assert "바뀐 예시 플러그인" not in render_notes(repo.path, "0.2.0")
+
+
 def _grype(*matches: dict[str, object]) -> str:
     return json.dumps({"matches": list(matches), "descriptor": {"name": "grype"}})
 
