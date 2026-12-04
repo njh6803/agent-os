@@ -44,6 +44,8 @@ bash .scratch/ops-backup-upgrade/probes/released_versions/probe.sh
 
 여섯 판 모두 Docker Hub에 있었다. 받은 이미지의 `agent-os --version`이 그 판(`0.1.0-rc.1`~`0.1.0-rc.6`)을 찍었고, revision 라벨이 그 태그의 커밋(`git rev-parse v0.1.0-rc.N^{commit}`)과 같았다. 진입점과 기본 명령과 사용자는 여섯 모두 지금과 같았다(`["/usr/bin/tini","--"]`, `agent-os serve --plugins-root /app/plugins --traces /data/traces`, `10001:10001`. `docker image inspect --format '{{json .Config.Entrypoint}} {{json .Config.Cmd}} {{.Config.User}}'`를 여섯에 쳐 손으로 봤다).
 
+두 실행 뒤에 PR 직전 리뷰(CodeRabbit CLI)가 짚어 이 단계의 한 갈래를 고쳤다. digest를 읽지 못한 판을 까닭과 상관없이 "레지스트리에서 찾지 못했다"는 측정으로 세던 것을, 오류 글에 `: not found`가 있을 때만 측정으로 세고 그 밖(네트워크나 인증의 실패)은 측정 아님으로 세게 했다. 없는 판의 오류 글은 `docker buildx imagetools inspect njh6803/agent-os-runtime:0.1.0-rc.99`가 `ERROR: docker.io/njh6803/agent-os-runtime:0.1.0-rc.99: not found`를 내고 1로 끝난 것을 손으로 봤다. 두 실행은 여섯 판 모두 위 표의 digest를 읽어 고친 갈래를 지나지 않았으므로 결과가 바뀌지 않는다. 고친 스크립트로는 다시 돌리지 않았고 `bash -n`만 지났다.
+
 ### 2. 옛 트레이스의 견본
 
 판마다 이렇게 돌렸다. 이미지의 `/app/plugins`를 컨테이너 안 `/tmp/p`로 복사하고 echo 에이전트(`plugin.toml`과 `agent.py`, e2e의 `writeEchoAgent`와 같은 글)를 `/tmp/p/agents/echo`에 더한 뒤, `AGENT_OS_MODEL=claude-opus-5`로 `agent-os run --plugins-root /tmp/p --traces /tmp/t echo obu-sample-rcN`을 친다. 모델 플러그인은 이름으로만 골라지고 echo가 모델을 부르지 않으므로 API 키가 없어도 끝난다. 여섯 판 모두 종료 코드 0으로 `chars:14`를 찍고 세 줄짜리 트레이스(머리, `run_started`, `run_finished`)를 썼다. `agent-os run --help`의 사용법 줄(앞 세 줄, 인자 `agent`, `request`, `--continuation`, `--model`, `--verbose`, `--traces`, `--plugins-root`)은 여섯 판이 글자까지 같았다(세 줄의 md5를 여섯에 견줘 손으로 봤다).

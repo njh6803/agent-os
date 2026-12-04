@@ -157,3 +157,109 @@ ADR 0068 이력 2026-12-04를 셀프 리뷰 반영 뒤 열한 항목의 쉬운 �
 > 질문: "백업 기능(ops-backup-upgrade)의 설계 결정 기록 ADR 0068에 명세가 더한 이력(2026-12-04)을 승인하시겠습니까? 핵심은 예약 켜고 끄기, 늘 보이는 cron 칸, 경고 넷, 한 트랜잭션 복원과 psql 추가, 판 내기 점검에서 PostgreSQL 이미지도 훑기, 견본을 agent-os run으로 뽑기입니다. 승인하면 명세와 함께 커밋하고 PR을 엽니다."
 >
 > 사용자: "승인한다 (추천)": "적힌 대로 확정합니다. 명세와 프로브, ADR 이력, 용어집, tech.md, 다른 기능 계획 둘(multi-instance, retention-worker)의 변경을 한 커밋에 싣고, PR 직전 리뷰를 거쳐 PR을 열고 병합합니다."
+
+### 커밋
+
+`be27403d0` "docs: 백업과 판 올림의 명세를 쓴다 (ops-backup-upgrade)". 커밋 전에 `git branch --show-current`가 `docs/ops-backup-upgrade-spec`이었고, `uv run python tools/sibling_overlap.py`는 번호 겹침과 함께 고친 파일이 없었다(형제의 가장 높은 헌법 판 3.1.11, 이 브랜치 3.1.12). 기준 브랜치가 `a8018e79a`에서 `a882bcf`로 움직였고, 새 커밋 둘(#683, #684)이 바꾼 파일은 위젯 화면과 그 시험, 대기열 둘, 일지 둘로 이 브랜치가 이름으로 든 파일과 겹치지 않았다(`git diff --name-only HEAD...origin/dev`). 둘째 시도의 pre-commit은 모두 통과했다(pytest 797초, web-verify 837초, 나머지 아홉과 카나리아 명세 모양 검사). 커밋 전에 따로 친 것은 새 프로브 스크립트의 `uv run ruff check`와 `uv run ruff format --check`(둘 다 통과)와 `uv run python tools/check_adr_pointers.py`(출력 없음)이다.
+
+## 인계(커밋 뒤)
+
+세션 컨텍스트가 인계 문턱을 넘은 채 커밋 뒤 경계에 와서 `next-session` `handoff.md`대로 넘긴다. 이 세션의 지금 제목은 `docs/ops-backup-upgrade-spec`이다. 열린 PR은 없고, 커밋 `be27403d0`은 아직 푸시하지 않았다. 이 인계 절은 커밋하지 않았다(새 세션이 이어 쓰고 커밋한다).
+
+남은 단계는 차례로 PR 직전 리뷰, 푸시, PR, 병합이다. PR 직전 리뷰는 `coderabbit-review`이고, CLI가 돌지 못하면 `/security-review`와 `bug-perf-review`를 나란히 돌린다(`docs/constitution/operations.md` 리뷰 파이프라인 2). 그 브리프에 위 "반영 결과"의 "PR 직전 리뷰에 밀 주장"을 나열한다. 리뷰를 반영해 명세 본문을 고치면 서두의 셈 문단을 다시 센다(`to-spec` 27행). PR 제목에는 느낌표를 달지 않는다. 이 변경은 문서와 프로브뿐이라 운영자가 올릴 때 손댈 것을 만들지 않는다.
+
+다음 작업: 기능 ops-backup-upgrade. 명세(.scratch/ops-backup-upgrade/spec.md)를 PR 직전 리뷰를 거쳐 PR로 병합한다
+다음 단계: 명세
+어디서: 새 세션. git worktree list에서 그 브랜치가 체크아웃된 자리를 찾아 워크트리면 EnterWorktree(path)로 들어가고 주 체크아웃이면 거기서 잇는다
+시작 프롬프트: /to-spec
+브랜치: docs/ops-backup-upgrade-spec
+모델: Fable 5.1 / xhigh. 2의 잇는 지시문
+읽을 것: 일지 docs/journal/2026-12-04-0450-ops-backup-upgrade-spec.md의 "인계(커밋 뒤)"와 "반영 결과"
+이어받을 상태: 인계: 커밋 뒤. 커밋 be27403d0까지 셀프 리뷰 반영, 서두의 셈 문단, ADR 0068 이력 2026-12-04의 사용자 승인을 마쳤다. 남은 단계는 PR 직전 리뷰(밀 주장은 일지 "반영 결과"의 목록), 푸시, PR(기준 dev, 느낌표 없음), 병합이다. 열린 PR은 없고 커밋은 푸시하지 않았다. 일지의 "커밋"과 "인계(커밋 뒤)" 절은 커밋하지 않은 채 워크트리에 있다. docs/journal/2026-12-04-0450-ops-backup-upgrade-spec.md
+확인할 선행 조건: 병합은 이 워크트리 사본의 next-session merge.md(없으면 SKILL.md)의 "워크트리에서 병합할 때"를 Read로 열어 따른다
+이번 요청 범위: PR과 병합까지
+
+잠금 풀기는 `is not locked`로 끝나 넘어갔다.
+
+open-session을 부른다 2026-12-04T06:43:50Z
+
+열기는 `page=`와 `folder=C:\project\agent` 뒤 모델을 고르다 멈췄다(`5초 안에 모델 메뉴의 'Fable 5.1' 을(를) 찾지 못했다.`, 그 앞에 `restore=필요`). 지시문은 보내지 않은 채 새 세션 화면에 남았고, `open-session` 3대로 사람에게 모델과 노력을 맞춰 보내 달라고 부탁하고 턴을 끝낸다. `next-session` `directive.md` 2가 명세의 잇는 값으로 적은 `Fable 5.1 / xhigh`가 지금 앱의 모델 메뉴에 없는 것으로 보인다(메뉴는 보지 않았다, 어림). 그 칸을 고치는 하네스 후보다.
+
+## 이어받은 세션(커밋 뒤): 시작 전 확인
+
+> 사용자(붙여 넣은 지시문): 위 "인계(커밋 뒤)"의 지시문 그대로(모델 줄 없이).
+
+- 세션 제목을 `docs/ops-backup-upgrade-spec`으로 바꾸고 `git worktree list`에서 찾은 워크트리 `.claude/worktrees/ops-backup-upgrade-spec`에 `EnterWorktree(path)`로 들어왔다. 머리는 `be27403d0`이고 커밋하지 않은 것은 이 일지 하나다.
+- `sibling_overlap.py`: 형제의 가장 높은 헌법 판은 3.1.11, 이 브랜치는 3.1.12이고 번호 겹침과 함께 고친 파일이 없다. origin/dev는 `a882bcffe`로 그대로다.
+- `ListAgents`: 이 기능을 맡은 다른 세션은 없다(앞 세션 둘 `docs/ops-backup-upgrade-spec (인계함)`은 쉬고 있고, `docs/backup-upgrade`는 rag-engine의 세션이다).
+
+## PR 직전 리뷰
+
+`coderabbit-review` 서브에이전트(sonnet). CLI 0.7.5, `Plan: Free`, `Seat: not assigned`에서 `coderabbit review --agent --include-untracked --base-commit a8018e79a`가 31개 파일을 끝까지 보고 `review_completed`, 지적 15건을 냈다(서브에이전트의 보고). CLI 축이라 대체 둘은 돌리지 않았다. 서브에이전트의 트리아지는 유효 Minor 여덟, 보류 넷(보고에는 둘만 적혔다), 오탐 셋이고, 브리프로 넘긴 "밀 주장" 아홉의 대조에서 하나(7)가 따로 유효 Minor였다. 지적마다 원문을 열어 다시 판정했다.
+
+고친 것:
+
+- 주장 7(ADR 0068 이력 "구현 티켓이 함께 고칠 자리가 늘었다"의 "목록에 없던 자리도 둘"). 판 내기 워크플로(`.github/workflows/release.yml`)와 의존성 선언(`pyproject.toml`, `uv.lock`)도 Consequences 목록에 없는 새 자리다. 명세 "ADR과 문서"의 둘째와 셋째 글머리가 그 둘을 티켓에 넘기는데 이력과 명세의 끝 글머리가 빠뜨렸다(`grep`으로 ADR 0068에 `release.yml`과 `pyproject`가 없는 것을 서브에이전트가 봤고, ADR 107~115행을 Read로 열어 손으로 봤다). 이력을 "넷"으로 고치고 둘을 더했으며, 그 둘을 고치는 티켓이 `docs/constitution/tech.md`의 "아직"도 고친다고 적었다(그 두 "아직"이 그 칸에 있는 것을 `grep -o`로 손으로 봤다). 명세의 끝 글머리도 같게 고쳤다. 사용자가 승인한 이력의 글을 고친 것이지만, 같은 이력의 다른 항목("판 내기의 점검…"의 "워크플로는 그것을 짓는 티켓이 고친다", "cron 라이브러리"의 `tech.md`)이 이미 적은 결정을 셈에 넣은 것이라 결정은 바뀌지 않는다. `uv run python tools/check_adr_pointers.py`가 0으로 끝났다.
+- 명세 157행(`.server.lock`이 "복원이 끝나기 전에 서버가 뜨는 것을 막는다"). 복원이 실패로 끝나면 잠금이 풀려 그 뒤의 서버 띄우기는 막지 못한다. 문장을 "복원 명령이 도는 동안"으로 좁히고, 실패 뒤는 배포 안내와 실패한 명령의 한 줄이 맡으며 반쯤 바뀐 데이터는 주로 폴더 단계의 실패 뒤라고 적었다. 실패 표지로 서버를 막는 장치는 더하지 않았다(새 결정이 되고, ADR 0068이 그 몫을 배포 안내에 두었다).
+- 명세 242행(넣기 전의 `chmod 644`). 호스트의 다른 사용자에게 읽기를 열고 백업에 비밀번호 해시와 로그인 서명 키가 든다는 것을 적고, 다른 사용자에게 열지 않고 넣는 꼴을 배포 안내를 쓰는 변경이 리눅스에서 재게 했다("리눅스에서 다시 볼 것"에도 더했다). 서브에이전트는 CLI의 Major를 Minor로 낮췄다(배포 안내가 아직 쓰이지 않았다).
+- 프로브 `test_tool_seam`의 넷(md5 조회의 실패를 빈 값으로 받음, 대상의 덤프에 없는 표를 만들었는지 보지 않음, truncated가 오류 글의 내용을 보지 않음, 정리의 실패를 보지 않음). 고치고 다시 돌려 측정 4, 측정 아님 0, 종료 코드 0이었고 찍은 값은 처음 실행과 같았다(스크립트가 찍은 값). 끝난 뒤 `seamprobe_` 데이터베이스가 0개인 것을 `docker exec agent-os-test-postgres psql … -c "select count(*) from pg_database where datname like 'seamprobe_%'"`로 손으로 봤다. `uv run ruff check`, `uv run ruff format`, `uv run pyright`(그 파일)가 지났다.
+- 프로브 `released_versions` 131~134행(digest를 읽지 못한 까닭을 가리지 않고 "찾지 못했다"로 셈). 오류 글에 `: not found`가 있을 때만 측정으로 세게 고쳤다. 없는 판의 오류 글은 `docker buildx imagetools inspect njh6803/agent-os-runtime:0.1.0-rc.99`가 `ERROR: docker.io/…:0.1.0-rc.99: not found`를 낸 것을 손으로 봤다. 기록된 실행은 여섯 판 모두 digest를 읽어 이 갈래를 지나지 않았으므로 다시 돌리지 않았고 `bash -n`만 지났다. README에 적었다.
+- 프로브 `standalone_bundle`의 넷(C1의 꺼낼 파일 준비, C4의 한 길만 0이어도 측정, D의 복사 뒤 목록 확인, 끝의 남은 자원 조회가 파이프로 docker의 실패를 가림). 판정을 좁히고 남은 자원은 `restore_tools`의 `LEFT_RC` 꼴로 고쳤다. 셋째 실행이 찍은 값이 좁힌 판정도 지나 측정 수가 바뀌지 않으므로 다시 돌리지 않았고(326초짜리이고 파생 이미지를 짓는다) `bash -n`만 지났다. 지금 이 PC에 `obu-probe` 자원이 없는 것을 `docker ps -a`, `docker volume ls`, `docker network ls`, `docker images`에 이름 거르기를 걸어 손으로 봤다. README에 적었다.
+
+오탐으로 둔 것: `.scratch/multi-instance/plan.md` 11행(복원 명령이 두 잠금을 그 일을 하는 내내 쥔다는 것을 명세 표가 적었다), 명세 315행(다음 실행 시각을 먼저 옮겨 적는 것은 두 번 돌지 않게 하는 설계이고 꺼진 동안의 때를 건너뛰는 것은 ADR 0068 결정이다), 명세 125행(같은 이름의 파일이 있으면 실패로 끝난다고 이미 적었다). 주장 8의 portal-admin은 그 기능 계획 45행이 "이 행이 더 할 일은 없다"고 적은 알림 문단이라 받는 기능이 아니다(Read로 봤다).
+
+남긴 것: `pg_minor_digest` 293~295행(민감도 대조를 다이제스트 전체 대신 `items=` 줄로 보자는 제안). 그 줄은 측정 셈에 들지 않는 출력이고 명세의 사실 문장에 닿지 않는다. 고치면 그 프로브(18.0, 18.1, 18.7 이미지를 받아 볼륨을 짓는다)를 다시 돌려야 결과를 적을 수 있다.
+
+명세의 셈: 반영 뒤 `grep -c "^### .*명세가 정했다"`가 22로 셈 문단의 스물둘과 같다. "거부한 안"이 든 줄 12, "사용자가 골랐다"가 든 줄 6이고, 반영한 글에는 두 말이 없어 반영이 그 표시를 더하거나 지우지 않았다. 새 절, 거부한 안, 사용자의 선택을 더하지 않았으므로 머리의 셈 문단은 그대로다.
+
+## origin/dev 합치기
+
+회고에서 `docs-only-commit-precommit-slow-again`에 회차를 더하기 전에, 기준 브랜치가 같은 항목의 같은 줄에 33회차를 더한 것을 `git diff HEAD...origin/dev`로 봤다. 병합 때 그 줄이 충돌하지 않게 `git merge --no-edit origin/dev`(`a882bcffe`)로 합쳤다. 병합 커밋은 `741eebd06`이고 충돌은 없었다. 합친 것은 위젯 티켓 둘(widget-login-state 08, 10)의 화면과 시험, 대기열 둘, 일지 둘이고, 이 브랜치가 고친 파일과 겹치지 않는다. 커밋하지 않은 이 브랜치의 변경은 그대로 남았다(`git status --short`로 봤다).
+
+## 회고
+
+병합 전에, 이 브랜치의 일지 전체(앞 두 세션이 쓴 절과 이 세션의 절)를 놓고 돌았다. 후보는 스물셋이다. 승인이 열둘(모두 대기열로 갔고 이 세션에서 반영한 것은 없다), 기각이 열, 일지에만 남기는 것이 하나이고 넘김은 없다.
+
+승인한 열둘은 모두 회차로 세는 것이다. 구현 때 실리는 지침(`to-spec`, `CLAUDE.md`의 "사람에게 보이는 글", `.claude/rules/probes.md`, 임시 규칙을 적은 대기열 항목)을 어겨 리뷰가 잡았거나, 열린 항목이 이미 처방한 사건이다. 층은 각 항목의 `어디로` 줄이 정하고, 모두 PR 하나로 되돌릴 수 있다.
+
+| 사건 | 간 자리와 더한 뒤의 회차 |
+|---|---|
+| 명세의 Out of Scope가 "이 명세가 더한 것은 없다"고 적었지만 `.server.lock`은 multi-instance에 넘기는 새 제약이었고, 받는 쪽을 넷이라 했으나 다섯이었다. multi-instance는 막는 관계로 묶이지 않아 양쪽에 몫을 적었다(셀프 리뷰 명세 축 Major 2) | `handoff-order-assumed-between-features` 5회차 |
+| 명세가 도구를 옮긴 이미지의 문턱 실행을 재지 않고 티켓에 넘겼다(명세 축 Major 1) | 새 항목 `spec-measurement-deferred-to-ticket-again` 4회차(0125의 4회차) |
+| 명세가 아직 없는 구현 파일의 경로를 적었다(표준 축 Major 2, `to-spec` 63행) | 새 항목 `spec-names-new-implementation-paths` 1회차 |
+| 시험 자리 선택지의 설명("새로 만드는 시험 틀이 없을 것", 어림)과 달리 명세가 시험 도우미 하나를 새로 두어 사용자에게 다시 물었다(명세 축 Major 3) | `option-fact-from-doc-not-code` 12회차 |
+| PR 직전 리뷰의 프로브 지적: `test_tool_seam`, `standalone_bundle`, `released_versions`의 느슨한 측정 표지. 셀프 리뷰 두 축은 놓쳤다 | `probe-round-marked-measured-unconditionally` 18회차 |
+| 셀프 리뷰를 반영하며 ADR 0068 이력에 쓴 "목록에 없던 자리도 둘"이 넷이었고, 밀 주장 목록으로 PR 직전 리뷰가 잡았다 | 대기열 347, 8회차 |
+| 예시 플러그인의 둘째 자리가 ADR 0068의 고칠 자리 목록에 빠졌고, 명세가 든 이력 목록이 실제 이력보다 적었다(명세 축 9, 표준 축 4) | 대기열 420, 17회차 |
+| 명세 머리 표가 파생 이미지로 잰 프로브(`.scratch/ops-backup-upgrade/probes/restore_tools/`)의 행에도 "실제 배포 파일 묶음으로 다시 쟀다"고 적었다(명세 축 5) | 대기열 565, 6회차(179의 13회차) |
+| 명세의 낯선 말 다섯(트랜잭션, cron 표현식, digest, uid 10001, advisory lock)에 풀이가 없었다(표준 축 6) | `ticket-term-unexplained-at-first-use` 6회차 |
+| 인계 지시문 둘이 결정표 칸대로 `Fable 5.1 / xhigh`를 적었고, 두 열기가 모두 모델을 고르다 멈췄다 | `model-menu-name-fable-5-1-stale` 9회차 |
+| `coderabbit-review` 서브에이전트가 보류를 넷이라 적고 둘만 나열했다 | `coderabbit-review-findings-judged-unopened` 4회차 |
+| 문서와 프로브만 바꾼 커밋 `be27403d0`의 pre-commit이 두 번 돌았고 둘째가 pytest 797초, web-verify 837초였다 | `docs-only-commit-precommit-slow-again` 34회차 |
+
+- 같은 일을 다룬 항목은 `uv run python tools/queue_open_rows.py --search <낱말>`로 찾았다. 새 항목 하나(`spec-measurement-deferred-to-ticket-again`)는 닫힌 0038·0125 가족을 이었고 그 가족을 이은 열린 항목은 없었다. 다른 하나(`spec-names-new-implementation-paths`)는 닫힌 0030·0400이 규칙의 오탐을 다룬 일이라 잇지 않았고, 같은 규칙을 티켓 쪽에서 세는 열린 `ticket-cites-path-spec-did-not-assign`과 서로 가리키게 했다.
+- 이번 회고로 5회차가 된 것은 `handoff-order-assumed-between-features`다. 처방이 스킬 문장이라 새 훅·검사를 더하는 조건이 아니어서 `tools/hook_report.py`는 돌리지 않았다. 그 항목에 명세 쪽(`to-spec`의 Out of Scope 확인)도 함께 보라는 본문을 더했다.
+- 만료할 항목은 없었다. 작업 트리로 센 출력과 `--ref origin/dev`를 붙인 출력이 모두 그렇게 냈다.
+
+기각한 열은 다음과 같다.
+
+- 명세 인용이 원문과 다른 것 열(표준 축 1과 3, 명세 축 6). 이미 있는 `tools/check_quotes.py`(대기열 42)가 커밋 때 같은 꼴을 알리고, 그 전에 리뷰가 잡도록 둔 기준이 잡았다.
+- `docker compose run`이 이미지의 기본 명령을 바꿔 폴더 인자가 빠지는 설계 오류(명세 축 4). 리뷰가 코드를 읽어 잡은 판단의 문제이고, 검사로 옮길 꼴도 표준에 더할 새 기준도 아니다.
+- 명세 내용의 작은 빈틈(명세 축 7, 8, 10, 표준 축 7). 리뷰가 제 몫을 했다.
+- 받지 않은 표준 축 5. 판정대로 포인터를 달 자리가 아니라 사건이 없다.
+- PR 직전 리뷰가 잡은 명세 157행의 잠금 문장과 242행의 `chmod 644`. 리뷰가 제 몫을 했고, 검사로 옮길 꼴이 아니다.
+- 훅이 선택 화면을 세 번 막은 것(첫 물음, 다시 물은 것, ADR 이력 승인)과 MSYS 경로, 하위 폴더 `cd`, 큰 Read, 긴 heredoc의 알림. 이미 있는 훅이 그 자리에서 막거나 알렸다.
+- 컨텍스트 문턱으로 두 번 인계하고 한 번 압축한 것. `handoff.md`가 정한 동작이다.
+- `tidy-checkouts`의 `empty-trash`가 다른 `node.exe`가 올린 모듈 때문에 1로 끝난 것. 닫힌 258이 정한 휴지통 동작이고, 다음 정리가 다시 지운다.
+- 이 세션이 `test_tool_seam/probe.py`를 Edit로 고치다 깨뜨린 것. pyright가 바로 잡았고 파일을 다시 써서 고쳤다.
+- 명세를 쓰며 PostgreSQL 이미지의 문턱 실행을 걸지 않는다고 처음 적은 근거가 틀렸던 것(위 "명세를 채운 것"). 세션이 `tech.md`를 읽고 스스로 고쳤다.
+
+일지에만 남기는 것은 하나다. 첫 커밋 시도를 막은 `web/apps/widget/components/pages/WidgetLogin.test.tsx`의 사례다. 검사 여럿이 함께 도는 부하에서 빨갛고 그 파일만 돌리면 지나는 시험이라, 대기열 306이 받아들이고 닫은 종류의 새 사례로 본다(원인은 위 "반영 결과"가 적은 어림이고 끝까지 좇지 않았다). 그 항목의 상태 줄대로 회차를 더하지 않고 새 항목도 쓰지 않는다. 든 값은 커밋을 한 번 더 친 약 14분이다.
+
+## 다음
+
+- **다음 단계는 티켓이다.** 명세 검토(`spec-reviewer` 서브에이전트)를 먼저 돌리고, 그 뒤 `/to-tickets .scratch/ops-backup-upgrade/spec.md`를 새 세션에서 한다. 모델은 결정표의 `Opus 5.5 / xhigh`다.
+- **티켓이 받을 것.** 명세의 "리눅스에서 다시 볼 것"(백업 폴더의 권한, 다른 사용자에게 읽기를 열지 않고 넣는 꼴 등), "티켓을 나눌 때 함께 둘 것", "구현 티켓이 함께 고칠 자리"가 원천이다. 테스트 컨테이너 안에서 도구를 부르는 시험 이음매가 CI의 서비스 컨테이너에서도 서는지는 재지 않았고(`.scratch/ops-backup-upgrade/probes/test_tool_seam/probe.py`는 로컬만 쟀다), 서지 않으면 CI만 러너에 도구를 까는 길로 바꾼다고 명세가 적었다.
+- **프로브를 다시 돌릴 때.** PR 직전 리뷰로 판정을 좁힌 `standalone_bundle`과 `released_versions`는 다시 돌리지 않았다(기록한 실행의 값이 좁힌 판정도 지난다, 각 README). `pg_minor_digest` 293~295행의 민감도 대조를 `items=` 줄로 보자는 지적은 다시 돌려야 결과를 적을 수 있어 남겼다.
+- **병합 뒤.** 주 체크아웃 미갱신: 루트는 dev. 이 PR은 워크트리에서 병합하므로 주 체크아웃을 당기지 않는다. 새 세션이 워크트리에 들어가기 전에 `tidy-checkouts`를 돈다.
+- **대기열.** 이번 회고로 `handoff-order-assumed-between-features`가 5회차가 되어 chore 계기에 더해졌다. 이 PR은 기능의 마지막 티켓이 아니라 chore 차례가 아니다.

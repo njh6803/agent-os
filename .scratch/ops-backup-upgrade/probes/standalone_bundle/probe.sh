@@ -257,6 +257,9 @@ out "종료 코드 $rc"
 show "$TMP/c1.out" 3
 if [ -f "$TMP/out-running/obu-a.bin" ] && [ "$(sha "$TMP/out-running/obu-a.bin")" = "$in_sha" ] && [ -n "$in_sha" ]; then
   measured "도는 serve 에서 compose cp 가 꺼냈다(sha256 이 컨테이너 안과 같다)"
+elif [ -z "$in_sha" ]; then
+  # 컨테이너 안에 꺼낼 파일을 만들지 못했으면 compose cp 의 실패는 그 까닭으로도 난다.
+  unmeasured "도는 serve 안에 꺼낼 파일을 만들지 못했다"
 else
   measured "도는 serve 에서 compose cp 가 꺼내지 못했다(종료 코드 $rc)"
 fi
@@ -329,10 +332,12 @@ dc1o run --rm --no-deps -T --entrypoint sh serve -c 'stat -c "%n %u:%g %a" /data
 show "$TMP/c4.stat" 4
 okA=no
 [ -f "$TMP/out-runv/obu-a.bin" ] && [ "$(sha "$TMP/out-runv/obu-a.bin")" = "$in_sha" ] && okA=yes
-if [ $rca -eq 0 ] || [ $rcb -eq 0 ]; then
+# 두 길 모두 끝까지 돌았다는 표지(꺼낸 파일의 sha 가 같고, 넣은 파일의 sha 가 컨테이너 안에서 같다)가
+# 있어야 측정이다. 한 길만 돌았으면 다른 길의 결과를 읽을 수 없다.
+if [ "$okA" = yes ] && grep -q "^$c_sha " <(tr -d '\r' <"$TMP/c4.stat"); then
   measured "run -v 꺼내기 $okA(종료 $rca), 넣기 종료 $rcb, 넣은 파일: $(grep '^/data/backups/obu-c.bin ' "$TMP/c4.stat" | tr -d '\r'), sha 같음 $(grep -c "^$c_sha " <(tr -d '\r' <"$TMP/c4.stat")), $(grep -c '^rm-ok' "$TMP/c4.stat" | tr -d '\r') 지움"
 else
-  unmeasured "run -v 의 두 길이 모두 돌지 않았다"
+  unmeasured "run -v 의 두 길 가운데 끝까지 돌지 않은 것이 있다(꺼내기 $okA, 종료 $rca, $rcb)"
 fi
 
 step "C5. 새 서버 흉내: postgres 만 띄운 프로젝트에서 넣기"
@@ -388,7 +393,8 @@ show "$TMP/d2.stat" 10
 client dc1o plugins >"$TMP/d3.api" 2>&1
 out "GET /plugins(복사한 뒤, 다시 띄우지 않음): $(tr -d '\r' <"$TMP/d3.api" | tr '\n' ' ')"
 owners="$(grep '^/app/plugins/agents/calc' "$TMP/d2.stat" | awk '{print $2}' | sort -u | tr '\n' ' ')"
-if grep -q '^calc$' <(tr -d '\r' <"$TMP/d1.out" | awk '{print $NF}') && ! grep -q '^agent calc$' <(tr -d '\r' <"$TMP/d0.api") && grep -q '^agent assistant$' <(tr -d '\r' <"$TMP/d0.api"); then
+# 복사한 뒤의 GET /plugins 도 목록을 냈다는 표지(assistant 가 있다)가 있어야 그 calc 의 수를 읽는다.
+if grep -q '^calc$' <(tr -d '\r' <"$TMP/d1.out" | awk '{print $NF}') && ! grep -q '^agent calc$' <(tr -d '\r' <"$TMP/d0.api") && grep -q '^agent assistant$' <(tr -d '\r' <"$TMP/d0.api") && grep -q '^agent assistant$' <(tr -d '\r' <"$TMP/d3.api"); then
   measured "ls 목록에 calc 가 있다. 복사한 파일의 소유 [$owners], 읽기 $(grep -c '^read-ok' "$TMP/d2.stat"), 복사 뒤 GET /plugins 의 calc $(grep -c '^agent calc$' <(tr -d '\r' <"$TMP/d3.api"))"
 else
   unmeasured "지운 뒤 목록(대조)이나 둘째 자리의 목록을 보지 못했다"
@@ -500,12 +506,19 @@ fi
 
 step "끝. 정리와 남은 자원"
 remove_resources
-left_c="$(docker ps -a --filter name=obu-probe-bn- -q | wc -l)"
-left_v="$(docker volume ls -q | grep -c '^obu-probe-bn-')"
-left_n="$(docker network ls --format '{{.Name}}' | grep -c '^obu-probe-bn-')"
-left_i="$(docker images -q "obu-probe-bn-*" | wc -l)"
-out "남은 obu-probe-bn- 자원: 컨테이너 $left_c, 볼륨 $left_v, 네트워크 $left_n, 이미지 $left_i"
+# 조회를 파이프로 세면 docker 의 실패가 "0 개"로 보인다. 조회마다 종료 코드를 따로 본다.
+LEFT_RC=0
+LEFT_C="$(docker ps -a --filter name=obu-probe-bn- --format '{{.Names}}')" || LEFT_RC=1
+LEFT_V="$(docker volume ls --filter name=obu-probe-bn- --format '{{.Name}}')" || LEFT_RC=1
+LEFT_N="$(docker network ls --filter name=obu-probe-bn- --format '{{.Name}}')" || LEFT_RC=1
+LEFT_I="$(docker images --filter "reference=obu-probe-bn-*" --format '{{.Repository}}:{{.Tag}}')" || LEFT_RC=1
+LEFT_C="$(printf '%s' "$LEFT_C" | tr -d '\r' | tr '\n' ' ')"
+LEFT_V="$(printf '%s' "$LEFT_V" | tr -d '\r' | tr '\n' ' ')"
+LEFT_N="$(printf '%s' "$LEFT_N" | tr -d '\r' | tr '\n' ' ')"
+LEFT_I="$(printf '%s' "$LEFT_I" | tr -d '\r' | tr '\n' ' ')"
+out "남은 obu-probe-bn- 자원: 컨테이너 [$LEFT_C], 볼륨 [$LEFT_V], 네트워크 [$LEFT_N], 이미지 [$LEFT_I]"
+out "남은 자원을 묻는 docker 조회 넷: $(if [ $LEFT_RC -eq 0 ]; then printf '모두 0 으로 끝났다'; else printf '실패한 것이 있다'; fi)"
 say ""
 say "측정 $MEASURED, 측정 아님 $UNMEASURED, 걸린 시간 ${SECONDS}초"
-if [ "$UNMEASURED" -gt 0 ] || [ $((left_c + left_v + left_n + left_i)) -gt 0 ]; then exit 1; fi
+if [ "$UNMEASURED" -gt 0 ] || [ $LEFT_RC -ne 0 ] || [ -n "$LEFT_C$LEFT_V$LEFT_N$LEFT_I" ]; then exit 1; fi
 exit 0

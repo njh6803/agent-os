@@ -130,7 +130,13 @@ for t in $TAGS; do
       ;;
     *)
       show "$TMP/hub.err" 3
-      measured "rc.$t 이미지를 레지스트리에서 찾지 못했다"
+      # 없는 판의 조회는 "ERROR: docker.io/<이미지>:<판>: not found" 로 끝난다(rc.99 로 손으로 봤다).
+      # 네트워크나 인증의 실패는 그 글이 없으므로 "찾지 못했다"로 세지 않는다.
+      if grep -q ": not found" "$TMP/hub.err"; then
+        measured "rc.$t 이미지를 레지스트리에서 찾지 못했다"
+      else
+        unmeasured "rc.$t: 레지스트리의 digest 를 읽지 못했다(위 오류 글)"
+      fi
       ;;
   esac
 done

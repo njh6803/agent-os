@@ -154,7 +154,7 @@ Status: ready-for-agent
 
 - 백업을 만들려는 쪽이 `.backup.lock`을 쥐지 못하면 만들지 않는다. 화면의 '지금 백업'은 409로, 예약은 실패의 기록으로, 명령은 0이 아닌 종료 코드와 한 줄로 알린다(아래 "겹친 요청의 답").
 - 복원 명령은 두 파일을 모두 쥔다. `.server.lock`을 쥐지 못하면 그 쪽의 서버가 떠 있는 것이고, `.backup.lock`을 쥐지 못하면 백업이나 다른 복원이 도는 것이다. 어느 쪽이든 아무것도 바꾸지 않고 멈춘다. 이것이 ADR 0068 결정 "복원"의 첫 조건(서버가 떠 있는지와 백업을 만드는 중인지를 아는 길)이다.
-- 서버는 뜰 때 `.server.lock`을 쥐고, 쥐지 못하면 뜨지 않는다. 같은 볼륨으로 서버 둘이 뜨거나 복원이 끝나기 전에 서버가 뜨는 것을 이 한 줄이 막는다. 배포 안내가 "복원이 성공으로 끝나기 전에는 서버를 띄우지 말라"고 적는 것(ADR 0068)을 제품이 함께 지킨다.
+- 서버는 뜰 때 `.server.lock`을 쥐고, 쥐지 못하면 뜨지 않는다. 그래서 같은 볼륨으로 서버 둘이 뜨는 것과, 복원 명령이 도는 동안 서버가 뜨는 것을 이 한 줄이 막는다. 복원이 실패로 끝나면 명령이 끝나며 잠금이 풀리므로 그 뒤에 서버를 띄우는 것은 막지 않는다. 그 몫은 배포 안내가 "복원이 성공으로 끝나기 전에는 서버를 띄우지 말라"고 적는 것(ADR 0068)과 실패한 복원 명령이 찍는 한 줄(아래 "복원 명령")이 맡는다. 데이터베이스 단계(아래 "복원 명령"의 5)에서 실패하면 폴더는 아직 손대지 않았고 데이터베이스는 한 트랜잭션이 되돌린다(그 5가 적은 프로브의 범위에서). 그래서 그 뒤에 띄운 서버가 반쯤 바뀐 데이터를 보는 것은 주로 폴더 단계(같은 절의 6)에서 실패했을 때다.
 
 죽은 프로세스가 남긴 표지를 가르는 조건(ADR 0068이 명세에 넘긴 것)은 따로 두지 않는다. 잠금은 그것을 쥔 프로세스가 끝나면 커널이 푼다. 프로브는 serve와 같은 조건(같은 바탕 이미지, uid 10001, 읽기 전용 루트, 권한 모두 빼기)의 두 컨테이너가 같은 이름 있는 볼륨의 파일에 잠금을 걸게 했다. 쥔 쪽을 `kill -9`로 죽이든 컨테이너째 `docker kill`로 죽이든 기다리던 쪽이 0~5ms 안에 잠금을 얻었고, 잠금 파일은 그대로 남았다. 다른 볼륨의 같은 이름 파일은 막지 않았다(대조군). 그래서 "파일이 있다"는 표지가 아니고 "잠금을 쥘 수 있다"가 표지다. 윈도의 `msvcrt.locking`도 두 프로세스 사이를 막았고, 쥔 프로세스를 `taskkill /F`로 끝내자 바로 얻었다.
 
@@ -239,7 +239,7 @@ Agent OS 쪽을 복원하면 계정, 비밀번호 해시, 로그인 서명 키, 
 배포 안내(`deploy/standalone/README.md`)에 적을 운반 명령은 프로브가 지금의 배포 파일 묶음으로 친 꼴에서 고른다. 백업 볼륨은 프로브의 덧씌움 파일처럼 serve의 `/data/backups`에 붙였다.
 
 - 꺼내기: `docker compose cp serve:/data/backups/<이름>.tar <호스트 폴더>`. 도는 serve와 멈춘 serve 모두에서 꺼낸 파일의 sha256이 같았다. 위젯 쪽은 `widget-admin:`이다.
-- 넣기: `docker compose run --rm --no-deps -T -v <호스트 폴더>:/in:ro --entrypoint cp serve /in/<이름>.tar /data/backups/`. 새 서버처럼 serve 컨테이너가 아직 없는 프로젝트(`postgres`만 띄운 상태)에서도 이 명령이 백업 볼륨을 처음 만들고 넣었으며, 볼륨의 폴더와 넣은 파일이 모두 `10001:10001`이었다. 같은 상태에서 `docker compose cp`는 `no container found for service "serve"`로 실패했다. 그래서 넣기는 이 꼴 하나로 적는다. 넣는 파일은 uid 10001이 읽을 수 있어야 하므로 안내는 넣기 전에 `chmod 644 <파일>`을 치라고 적는다. 권한 600인 파일을 평범한 `docker cp`로 넣자 uid 10001이 읽지 못했다(WSL에서 손으로 봤다). `run -v`가 600 파일을 읽지 못하는지는 재지 않았다(어림).
+- 넣기: `docker compose run --rm --no-deps -T -v <호스트 폴더>:/in:ro --entrypoint cp serve /in/<이름>.tar /data/backups/`. 새 서버처럼 serve 컨테이너가 아직 없는 프로젝트(`postgres`만 띄운 상태)에서도 이 명령이 백업 볼륨을 처음 만들고 넣었으며, 볼륨의 폴더와 넣은 파일이 모두 `10001:10001`이었다. 같은 상태에서 `docker compose cp`는 `no container found for service "serve"`로 실패했다. 그래서 넣기는 이 꼴 하나로 적는다. 넣는 파일은 uid 10001이 읽을 수 있어야 하므로 안내는 넣기 전에 `chmod 644 <파일>`을 치라고 적는다. 권한 600인 파일을 평범한 `docker cp`로 넣자 uid 10001이 읽지 못했다(WSL에서 손으로 봤다). `run -v`가 600 파일을 읽지 못하는지는 재지 않았다(어림). 644는 그 호스트의 다른 사용자에게도 읽기를 연다. 백업에는 비밀번호 해시와 로그인 서명 키가 들므로(ADR 0068 Consequences "복원한 서버의 로그인"), 배포 안내를 쓰는 변경이 리눅스에서 다른 사용자에게 읽기를 열지 않고 넣는 꼴을 재고, 서면 그 꼴로 적는다(아래 "리눅스에서 다시 볼 것").
 - 예시 플러그인: 이미지가 예시 플러그인을 `/app/plugins`(볼륨에 가려진다)에 더해 둘째 자리 `/usr/share/agent-os/plugins`에도 둔다. 목록은 `docker compose run --rm --no-deps -T --entrypoint ls serve /usr/share/agent-os/plugins/agents`(`mcp`, `skills`, `models`도 같다), 받기는 `docker compose run --rm --no-deps -T --entrypoint cp serve -r /usr/share/agent-os/plugins/agents/<이름> /app/plugins/agents/`다. 프로브의 파생 이미지에서 복사한 파일이 `10001:10001`이었고, 도는 serve가 다시 시작하지 않고 `GET /plugins`에 그것을 냈다. 받으려는 이름의 폴더가 이미 있을 때(운영자가 고친 플러그인) `cp -r`이 폴더 안에 폴더를 만드는지는 재지 않았다. 그래서 안내는 그 이름이 플러그인 폴더에 없을 때만 받으라고 적고, 있으면 먼저 옮겨 두라고 적는다.
 - 위젯 쪽 정기 백업: ADR 0068 결정 "위젯 쪽"이 "배포 안내에 그 예시 한 줄을 싣는다."고 정한, 서버의 cron에 거는 줄이다. 꼴은 배포 폴더로 옮겨 가 `docker compose run --rm --no-deps -T widget-admin widget-admin backup create --backups /data/backups --keep <N>`을 치는 한 줄이다. 이 줄은 돌려 보지 않았다(어림). cron은 셸의 환경 변수와 작업 폴더를 물려주지 않으므로, 배포 안내를 쓰는 변경이 리눅스의 cron에서 돌려 본 뒤에 적는다(아래 "리눅스에서 다시 볼 것").
 - 호스트의 폴더에 백업을 두는 길은 배포 안내에 적지 않는다. 백업 볼륨을 호스트 폴더로 바꾸면 그 폴더의 소유를 10001로 맞춰야 하고(배포 안내 8절이 플러그인 폴더와 트레이스 폴더에 시키는 단계와 같다), 프로브는 그 길을 재지 않았다. 대신 꺼내기 명령으로 옮기라고 적는다. 거부한 안: 안내에 덮어쓰기 설정의 예를 함께 싣는 안. 잰 적 없는 길을 붙여 넣을 명령으로 적게 된다(`CLAUDE.md` 원칙의 "실제로 돌려 본 뒤에 준다").
@@ -418,7 +418,7 @@ ADR 0068 결정 "실패와 꺼짐"은 경고가 붙는 때를 둘(4와 2)로 적
 - `docs/constitution/tech.md`의 판 내기 점검 칸에 compose가 고정한 PostgreSQL 이미지도 같게 훑는 것을 더했다. `.github/workflows/release.yml`은 도구를 옮기는 티켓이 고치고, 그때 그 칸의 "워크플로는 아직 고치지 않았다"를 지운다.
 - `docs/constitution/tech.md`의 런타임 의존성 칸에 cronsim과 `tzdata`를 적었다(ADR 0068 결정 "백업 예약"이 이 명세에 맡겼다). 선언은 예약을 짓는 티켓이 하고, 그때 그 칸의 "아직 선언하지 않았으며"를 고친다.
 - 용어집 `CONTEXT.md`의 "백업 예약"에 켜고 끌 수 있다는 것을 더했다.
-- 구현 티켓이 코드와 함께 고칠 자리는 ADR 0068 Consequences "구현 티켓이 함께 고칠 자리"의 목록에 이 명세가 더한 것이다. `.claude/rules/admin.md`의 409 문장(위 "겹친 요청의 답"), serve 이미지(`deploy/images/serve.Dockerfile`)에 예시 플러그인의 둘째 자리를 더하는 것과 `tools/release.py`와 `docs/constitution/operations.md`의 릴리스 노트 절(위 "예시 플러그인과 릴리스 노트"), `web/packages/ui`의 아이콘 둘, 옛 트레이스의 견본을 뽑는 스크립트와 견본 폴더다.
+- 구현 티켓이 코드와 함께 고칠 자리는 ADR 0068 Consequences "구현 티켓이 함께 고칠 자리"의 목록에 이 명세가 더한 것이다. `.claude/rules/admin.md`의 409 문장(위 "겹친 요청의 답"), serve 이미지(`deploy/images/serve.Dockerfile`)에 예시 플러그인의 둘째 자리를 더하는 것과 `tools/release.py`와 `docs/constitution/operations.md`의 릴리스 노트 절(위 "예시 플러그인과 릴리스 노트"), `web/packages/ui`의 아이콘 둘, 옛 트레이스의 견본을 뽑는 스크립트와 견본 폴더, 판 내기 워크플로(`.github/workflows/release.yml`)가 PostgreSQL 이미지도 훑는 것(위 둘째 글머리), 의존성 선언(`pyproject.toml`과 `uv.lock`)에 cronsim과 `tzdata`를 더하는 것(위 셋째 글머리)이다.
 
 ### 티켓을 나눌 때 함께 둘 것(명세가 정했다)
 
@@ -437,7 +437,7 @@ ADR 0068 결정 "실패와 꺼짐"은 경고가 붙는 때를 둘(4와 2)로 적
 프로브는 모두 윈도의 Docker Desktop에서 돌았다. 이 PC의 WSL Ubuntu에 있는 `docker`도 같은 Docker Desktop 데몬이다(`docker info`의 이름이 `docker-desktop`이고 `/usr/bin/docker`가 `/mnt/wsl/docker-desktop`의 링크다. 손으로 봤다). 따로 된 리눅스 Docker Engine은 이 PC에 없다. 그래서 ADR 0068 결정 "수락"의 WSL 확인은 셸과 호스트 파일 권한이 리눅스인 것을 보고, 볼륨 드라이버와 데몬은 같은 것을 본다. 그 확인이 볼 것은 다음과 같다.
 
 - 배포 안내의 명령을 리눅스 셸에서 처음부터 따라 치기(백업, 꺼내기, 새 배치에 넣기, 복원, 옛 판에서 올리기, 되돌리기).
-- 넣기 전의 `chmod 644`와, 운영자 계정(uid 1000 등) 소유의 파일을 `run -v`로 넣었을 때 uid 10001이 읽는지.
+- 넣기 전의 `chmod 644`와, 운영자 계정(uid 1000 등) 소유의 파일을 `run -v`로 넣었을 때 uid 10001이 읽는지. 그리고 호스트의 다른 사용자에게 읽기를 열지 않고 넣는 꼴(넣은 뒤 600으로 되돌리기, 운영자만 들어가는 폴더 안의 폴더를 붙이기 같은 것)이 서는지.
 - 복원 명령을 `-T` 없이 터미널에서 칠 때 묻는 글이 보이고 `y`가 들어가는지, `-T --yes`로 스크립트에서 칠 때 묻지 않는지.
 - 위젯 관리 서버 이미지로 친 `docker compose run --rm --no-deps widget-admin widget-admin backup …`.
 - 위젯 쪽 정기 백업의 cron 줄(위 "배포 안내의 명령")이 cron에서 도는지. cron은 셸의 환경 변수와 작업 폴더를 물려주지 않는다.

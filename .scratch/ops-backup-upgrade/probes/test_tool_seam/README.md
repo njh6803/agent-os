@@ -7,8 +7,10 @@
 회차는 넷이고 셈은 `tools/probe_kit.py`의 `Rounds`다.
 
 - dump: 파이썬 `subprocess`가 `docker exec -i <컨테이너> pg_dump -Fc`의 표준 출력을 바이트로 받는다. 표지는 받은 바이트가 `PGDMP`로 시작하고, 같은 바이트를 표준 입력으로 넣은 `pg_restore -f /dev/null`이 0으로 끝나는 것이다. 윈도의 파이프가 바이너리를 바꾸면 이 표지가 서지 않는다.
-- truncated(대조): 끝 40바이트를 뗀 덤프를 같은 길로 넣은 `pg_restore -f /dev/null`이 0이 아니고 오류 글을 낸다. 표준 입력이 실제로 도구에 닿는다는 표지다. 입력을 버리고 0으로 끝나는 해석을 이 회차가 가른다.
-- restore: `pg_restore -f -`가 낸 SQL 앞에 `DROP SCHEMA public CASCADE; CREATE SCHEMA public;`을 붙여, 덤프에 없는 표 하나를 둔 다른 데이터베이스에 `psql --single-transaction -v ON_ERROR_STOP=1`로 넣는다. 표지는 `psql`이 0이고, 0x00~0xff를 한 바이트씩 든 행 256개와 그 256바이트를 이어 붙인 행 하나의 md5가 원본과 같으며, 덤프에 없던 표가 0개인 것이다.
+- truncated(대조): 끝 40바이트를 뗀 덤프를 같은 길로 넣은 `pg_restore -f /dev/null`이 0이 아니고 오류 글에 `end of file`이 실린다. 표준 입력이 실제로 도구에 닿는다는 표지다. 입력을 버리고 0으로 끝나는 해석과, 컨테이너에 닿지 못해 다른 까닭으로 실패하는 해석을 이 회차가 가른다.
+- restore: `pg_restore -f -`가 낸 SQL 앞에 `DROP SCHEMA public CASCADE; CREATE SCHEMA public;`을 붙여, 덤프에 없는 표 하나를 둔 다른 데이터베이스에 `psql --single-transaction -v ON_ERROR_STOP=1`로 넣는다. 표지는 `psql`이 0이고, 0x00~0xff를 한 바이트씩 든 행 256개와 그 256바이트를 이어 붙인 행 하나의 md5가 md5 꼴(16진 32자)로 읽혀 원본과 같으며, 덤프에 없던 표가 0개인 것이다. md5 조회가 실패하면 빈 값끼리 같다고 읽지 않고 측정 아님이다.
+
+준비(데이터베이스 둘, 원본 표, 대상의 덤프에 없는 표, 원본의 md5)가 하나라도 실패하면 회차를 돌지 않고 종료 코드 2다. 끝에 만든 데이터베이스를 지우지 못하면 회차의 결과와 상관없이 종료 코드 1이다.
 - port: 도구가 컨테이너 안에서 돌므로 TCP로 붙을 때는 호스트의 포트(25432)가 아니라 컨테이너 안의 포트(5432)다. 표지는 `PGPASSWORD`와 `-h localhost -p 5432`가 0이고 `PGDMP`를 내며, `-p 25432`는 0이 아니고 오류 글에 25432가 실리는 것이다. 이 회차는 포트만 가른다. 컨테이너 안의 `localhost` 접속은 인증 규칙이 `trust`라 비밀번호를 묻지 않으므로(아래 "재지 못한 것"), `PGPASSWORD`가 쓰였다는 표지는 없다.
 
 데이터베이스는 돌 때마다 임의의 이름(`seamprobe_<16진 8자>_a`, `_b`)으로 테스트 컨테이너 안에 만들고 끝에 지운다. 비밀번호는 `compose.test.yaml`의 시험 전용 값이다.
@@ -31,9 +33,11 @@ uv run python .scratch/ops-backup-upgrade/probes/test_tool_seam/probe.py
 | 테스트 컨테이너의 도구 | `pg_dump (PostgreSQL) 18.7 (Debian 18.7-1.pgdg13+2)`, 이미지는 `compose.test.yaml`의 digest |
 | 파이썬 | 3.12.10(윈도, `uv run`) |
 
-## 결과(2026-12-04, 한 번 돌렸다)
+## 결과(2026-12-04, 두 번 돌렸다)
 
-측정 4회차, 측정 아님 0회차, 종료 코드 0이었다(스크립트가 찍은 값). 아직 커밋하지 않은 이 스크립트로 돌렸으므로 근거의 종류는 손으로 본 것이다(명령은 위 "다시 돌리는 법"). 위 "잰 판" 표의 판은 `docker version --format '{{.Server.Version}}'`, `docker exec agent-os-test-postgres pg_dump --version`, `uv run python --version`으로 손으로 봤다.
+처음 실행은 측정 4회차, 측정 아님 0회차, 종료 코드 0이었다(스크립트가 찍은 값). 아직 커밋하지 않은 이 스크립트로 돌렸으므로 근거의 종류는 손으로 본 것이다(명령은 위 "다시 돌리는 법"). 위 "잰 판" 표의 판은 `docker version --format '{{.Server.Version}}'`, `docker exec agent-os-test-postgres pg_dump --version`, `uv run python --version`으로 손으로 봤다.
+
+둘째 실행은 PR 직전 리뷰(CodeRabbit CLI)가 짚은 넷을 고친 판이다. md5 조회의 실패를 빈 값으로 받던 것, 대상의 덤프에 없는 표를 만들었는지 보지 않던 것, truncated 회차가 오류 글의 내용을 보지 않던 것, 끝에 데이터베이스를 지우지 못해도 0으로 끝나던 것이다(일지 2026-12-04-0450 "PR 직전 리뷰"). 표지를 좁힌 것은 결과를 본 뒤이지만, 좁힌 표지가 첫 실행의 찍은 값(오류 글의 `end of file`, 32자 md5)에서도 섰으므로 첫 실행의 판정이 바뀌지 않는다. 커밋 `be27403d0` 위의 아직 커밋하지 않은 고친 작업 트리로 돌렸으므로 근거의 종류는 처음 실행과 같이 손으로 본 것이고, 측정 4회차, 측정 아님 0회차, 종료 코드 0이었다(스크립트가 찍은 값). 찍은 값은 아래 표와 같았다(원본 md5 `7673c0a250072170991666da6dc5cfde`, 덤프의 sha256 앞 16자 `2815924ac527e940`). 끝난 뒤 `docker exec agent-os-test-postgres psql -U agent_os -d agent_os -At -c "select count(*) from pg_database where datname like 'seamprobe_%'"`가 0이었다(손으로 봤다).
 
 | 회차 | 찍은 값 |
 |---|---|
