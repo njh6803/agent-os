@@ -12,7 +12,8 @@
 없는지만 본다. 시험 데이터베이스의 계정과 비밀번호와 이름이 모두 `agent_os`라 그 글로는 샌 것을
 가르지 못하기 때문이다. 앞머리의 `-e PGPASSWORD`는 호스트의 환경 변수를 컨테이너 안의 도구로 넘긴다.
 
-위젯 쪽 시험(티켓 02·05)도 이 도우미를 쓴다.
+위젯 쪽 시험(티켓 02·05)도 이 도우미를 쓴다. 위젯 쪽은 `widget_admin`의 조립 함수와 잠금을 갈아
+끼우므로 같은 일을 하는 `widget_*`·`*_widget_*` 짝이 따로 있다(두 패키지는 서로 가져오지 않는다).
 """
 
 from __future__ import annotations
@@ -33,6 +34,11 @@ from agent_os.adapters.backups import ToolConnection
 from agent_os.adapters.postgres.database import DatabaseUrl
 from agent_os.main import DATABASE_URL_ENV, BackupTooling
 from agent_os.sdk import RunId
+from widget_admin import main as widget_main_module
+from widget_admin.backups import ToolConnection as WidgetToolConnection
+from widget_admin.database import DatabaseUrl as WidgetDatabaseUrl
+from widget_admin.main import DATABASE_URL_ENV as WIDGET_DATABASE_URL_ENV
+from widget_admin.main import BackupTooling as WidgetBackupTooling
 
 CONTAINER_ENV = "AGENT_OS_TEST_POSTGRES_CONTAINER"
 LOCAL_CONTAINER = "agent-os-test-postgres"
@@ -110,8 +116,51 @@ def use_clock(monkeypatch: pytest.MonkeyPatch, clock: TickingClock) -> None:
     monkeypatch.setattr(main_module, "SystemClock", lambda: clock)
 
 
+def widget_tooling_for(
+    database: ScopedDatabase, *, port: int = 5432, password: str = MARKER
+) -> WidgetBackupTooling:
+    """위젯 쪽 시험의 도구 앞머리와 접속 정보. 컨테이너 안에서 부르는 것은 Agent OS 쪽과 같다."""
+    return WidgetBackupTooling(
+        prefix=("docker", "exec", "-i", "-e", "PGPASSWORD", container_name()),
+        connection=WidgetToolConnection(
+            host="localhost",
+            port=port,
+            user=database.address.url.username or "widget_admin",
+            database=database.name,
+            password=password,
+        ),
+    )
+
+
+def use_widget_tooling(
+    monkeypatch: pytest.MonkeyPatch,
+    database: ScopedDatabase,
+    *,
+    port: int = 5432,
+    password: str = MARKER,
+) -> None:
+    """위젯 쪽 명령이 이 시험 데이터베이스에 이음매로 붙게 한다. 주소 환경 변수도 함께 준다."""
+    replace_widget_tooling(monkeypatch, widget_tooling_for(database, port=port, password=password))
+    monkeypatch.setenv(WIDGET_DATABASE_URL_ENV, database.text())
+
+
+def replace_widget_tooling(monkeypatch: pytest.MonkeyPatch, tooling: WidgetBackupTooling) -> None:
+    """위젯 쪽 명령이 조립 함수 대신 이 도구 앞머리와 접속 정보를 쓰게 한다."""
+
+    def build(url: WidgetDatabaseUrl) -> WidgetBackupTooling:
+        return tooling
+
+    monkeypatch.setattr(widget_main_module, "_backup_tooling", build)
+
+
+def use_widget_clock(monkeypatch: pytest.MonkeyPatch, clock: TickingClock) -> None:
+    """위젯 쪽 명령이 쓰는 시스템 시계를 시험의 시계로 바꾼다."""
+    monkeypatch.setattr(widget_main_module, "SystemClock", lambda: clock)
+
+
 def hold_lock(directory: Path) -> subprocess.Popen[str]:
-    """다른 프로세스가 `.backup.lock`을 쥐게 한다. 쥔 뒤에 돌아온다. 끝내려면 `kill()`한다."""
+    """다른 프로세스가 Agent OS 쪽 `.backup.lock`을 쥐게 한다. 쥔 뒤에 돌아온다. 끝내려면
+    `kill()`한다."""
     code = (
         "import sys, time\n"
         "from pathlib import Path\n"
@@ -122,6 +171,26 @@ def hold_lock(directory: Path) -> subprocess.Popen[str]:
         "print('held' if lock is not None else 'busy', flush=True)\n"
         "time.sleep(120)\n"
     )
+    return _hold(code, directory)
+
+
+def hold_widget_lock(directory: Path) -> subprocess.Popen[str]:
+    """다른 프로세스가 위젯 쪽 `.backup.lock`을 쥐게 한다. 쥔 뒤에 돌아온다. 끝내려면
+    `kill()`한다."""
+    code = (
+        "import sys, time\n"
+        "from pathlib import Path\n"
+        "from widget_admin.backups import LocalBackups, ToolConnection\n"
+        "volume = LocalBackups(Path(sys.argv[1]), tool_prefix=(),"
+        " connection=ToolConnection('h', 1, 'u', 'd', 'p'))\n"
+        "lock = volume.try_lock()\n"
+        "print('held' if lock is not None else 'busy', flush=True)\n"
+        "time.sleep(120)\n"
+    )
+    return _hold(code, directory)
+
+
+def _hold(code: str, directory: Path) -> subprocess.Popen[str]:
     process = subprocess.Popen(
         [sys.executable, "-c", code, str(directory)],
         stdout=subprocess.PIPE,
