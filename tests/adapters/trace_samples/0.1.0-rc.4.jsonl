@@ -1,0 +1,3 @@
+{"schema_version":"3","run_id":"07d9340d-757d-442b-88e0-6905f6e4eb7b"}
+{"run_id":"07d9340d-757d-442b-88e0-6905f6e4eb7b","ts":"2026-12-04T20:26:57.330045Z","type":"run_started","agent":"echo","request":"trace-sample","principal":"agentos","previous_run":null,"shortcuts":{}}
+{"run_id":"07d9340d-757d-442b-88e0-6905f6e4eb7b","ts":"2026-12-04T20:26:57.330045Z","type":"run_finished","output":"chars:12"}

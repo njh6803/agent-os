@@ -25,8 +25,12 @@
 //   단추가 쓰이므로 덮개는 모달이 아니다(organisms/Overlay).
 // - 고지(`notice`, widget-login-state 명세 "고지"). 입력창 아래의 고지 줄(organisms/NoticeLine)이 짧은 글과 "고지 전문"
 //   단추를 그린다. 전문은 위젯 설정이 고른 모양대로 줄 안의 펼침, 덮개, 대화 끝의 카드로 선다. 사이트가 고지 확인을 요구하면
-//   (`notice.gate`) 고지 확인 덮개가 서고 입력창이 막힌다. 덮개는 한 번에 하나이고 차례는 고지 확인, 부르는 쪽이 준 덮개
-//   (`overlay`), 고지 전문이다. 앞의 것이 닫혀야 뒤의 것이 선다.
+//   (`notice.gate`) 고지 확인 덮개가 서고 입력창이 막힌다. 덮개는 한 번에 하나이고 차례는 고지 확인, 만료의 덮는 상자
+//   (`login.expiry`), 고지 전문이다. 앞의 것이 닫혀야 뒤의 것이 선다.
+// - 만료 알림(`login.expiry`, 명세 "만료 알림과 되돌려 놓는 질문"). 사이트가 `expired` 로 답하면 위젯 설정이 고른 모양대로 선다.
+//   카드는 대화 끝, 덮는 상자는 덮개, 띠는 입력창 위의 띠 가운데 예시 질문의 띠 아래, 지금의 띠(재접속, 상한, 승인 기다림) 위다.
+//   카드와 띠에서는 입력창을 막지 않고 보내기만 막는다(`sendBlocked` 는 부르는 쪽이 이미 담았다). 둘째 문장은 입력창에 글이 있을
+//   때만 보인다.
 // - URL 방식의 창(widget-login-state 티켓 11). `shape="window"` 는 창 전체가 위젯인 모양이다(templates/WidgetFrame). `login.noOpener`
 //   는 물을 곳을 잃었다는 뜻이고, 대화 끝에 경고 알림 "이 창을 연 페이지에서 다시 열어 주세요."가 서며 입력창이 막히고
 //   안내 문구가 바뀐다. 줄의 단추(`line.frozen`)와 "새 대화"를 막는 것은 부르는 쪽이 준다.
@@ -48,9 +52,10 @@ import {
   SIGNED_OUT_WITHOUT_URL,
 } from "../../lib/login";
 import { DEFAULT_EXAMPLE_STYLE, type ExampleStyle } from "../../lib/examples";
-import { LOGOUT_FAILED, LOGOUT_UNRECEIVED, type LogoutNote } from "../../lib/logout";
+import { LOGOUT_FAILED, LOGOUT_UNRECEIVED, type LogoutAlert } from "../../lib/logout";
 import {
   DEFAULT_NOTICE_FULL_STYLE,
+  type ExpiryNoticeStyle,
   type LoginPromptStyle,
   type NoticeFullStyle,
 } from "../../lib/widgetSettings";
@@ -58,6 +63,13 @@ import { ExampleQuestions } from "../molecules/ExampleQuestions";
 import { Welcome } from "../molecules/Welcome";
 import { Composer } from "../organisms/Composer";
 import { Conversation } from "../organisms/Conversation";
+import {
+  EXPIRED_OVERLAY_TITLE,
+  ExpiredBand,
+  ExpiredCard,
+  ExpiredOverlay,
+  type AnonymousButton,
+} from "../organisms/ExpiredNotice";
 import { FailureAlert } from "../organisms/FailureAlert";
 import {
   LoginBar,
@@ -147,6 +159,16 @@ export type LoginGate =
   | { readonly kind: "button"; readonly style: LoginPromptStyle; readonly button: LoginButton }
   | { readonly kind: "no-url" };
 
+/** 로그인 시간이 끝났을 때의 알림. 사이트가 `expired` 로 답했을 때만 준다. */
+export interface ExpiryView {
+  /** 알림이 서는 모양. */
+  readonly style: ExpiryNoticeStyle;
+  /** "다시 로그인" 단추. null 이면 로그인 주소가 없어 단추 없이 글만 선다. */
+  readonly login: LoginButton | null;
+  /** "로그인 없이 계속". null 이면 사이트가 익명 계속을 허락하지 않는다. */
+  readonly anonymous: AnonymousButton | null;
+}
+
 /** 로그인 상태가 화면에 미치는 것 하나로 묶은 것. 정하는 쪽은 ConnectedWidget 이다. */
 export interface LoginView {
   /** 위쪽 띠 아래의 로그인 상태 줄. null 이면 그리지 않는다. */
@@ -156,7 +178,9 @@ export interface LoginView {
   /** 거절 알림의 제목. null 이면 알림이 없다. */
   readonly denial: string | null;
   /** 로그아웃 단추 뒤의 알림. 대화 끝에 선다. 없거나 null 이면 알림이 없다. */
-  readonly logoutNote?: LogoutNote | null;
+  readonly logoutNote?: LogoutAlert | null;
+  /** 만료 알림. 없거나 null 이면 알림이 없다. */
+  readonly expiry?: ExpiryView | null;
   /**
    * URL 방식의 창이 물을 곳을 잃었다. "이 창을 연 페이지에서 다시 열어 주세요."를 대화 끝에 세우고 입력창을 막는다. 줄의 단추와
    * "새 대화"를 막는 것은 부르는 쪽이 준다(줄은 `line.frozen`, "새 대화"는 `newConversationDisabled`).
@@ -173,11 +197,6 @@ export interface WidgetScreenProps {
   readonly shape?: WidgetShape;
   /** 위쪽 띠의 설정 메뉴에 드는 다크 모드 스위치. null 이면(스위치를 숨겼거나 아직 모른다) 설정 단추를 그리지 않는다. */
   readonly modeSwitch: ModeSwitch | null;
-  /**
-   * 서 있는 다른 덮개(뒤 티켓이 더한다). null 이면 덮지 않는다. 덮개는 한 번에 하나이고, 차례는 고지 확인, 이 덮개, 고지 전문
-   * 이다. 앞의 것이 닫혀야 뒤의 것이 선다.
-   */
-  readonly overlay: Overlaid | null;
   readonly notice: NoticeProps;
   /**
    * 첫 화면의 예시 질문. 대화가 비어 있고 질문을 보낼 수 있을 때만 선다. 보낼 수 있는지는 입력창이 쓰는 값(막힘)을 그대로
@@ -238,7 +257,6 @@ export function WidgetScreen({
   heading,
   shape,
   modeSwitch,
-  overlay: otherOverlay,
   notice,
   examples,
   contactUrl,
@@ -268,13 +286,31 @@ export function WidgetScreen({
   // 고지 전문. 문단이 하나도 없으면(비었다) 없는 것으로 본다.
   const paragraphs = notice.full === null ? [] : noticeParagraphs(notice.full);
   const fullText = paragraphs.length === 0 ? null : paragraphs;
+  // 로그인해야 질문할 수 있는 화면이다. 입력과 "새 대화"가 막히고, 입력창 아래 줄에는 고지가 서지 않는다. 고지는 질문하는 사람에게
+  // 하는 말이라 로그인 전에는 문의 링크만 혼자 한 줄을 차지하고, 로그인하면 고지 줄의 오른쪽 끝으로 옮겨 선다.
+  const locked = login.gate !== null && received === "ready" && !misconfigured;
   // 고지 확인 덮개가 서 있는 동안에는 고지 전문을 보이지 않는다(덮개는 한 번에 하나이고 고지 확인이 먼저다).
-  const fullOpen = notice.open && notice.gate === null;
+  const fullOpen = notice.open && notice.gate === null && !locked;
   const closeFull = () => {
     notice.onOpenChange(false);
   };
 
-  // 서 있는 덮개는 하나다. 차례는 고지 확인, 다른 덮개, 고지 전문.
+  // 만료 알림. 설정이 잘못됐거나 받는 중이거나 저장한 대화를 되돌리는 동안에는 서지 않는다. 둘째 문장은 입력창에 글이 있을 때만
+  // 보인다. 글이 없으면 그 문장이 가리키는 것이 없다.
+  const expiry =
+    login.expiry !== undefined &&
+    login.expiry !== null &&
+    !misconfigured &&
+    received === "ready" &&
+    restore !== "loading"
+      ? login.expiry
+      : null;
+  const expiredProps =
+    expiry === null
+      ? null
+      : { login: expiry.login, anonymous: expiry.anonymous, kept: draft.trim() !== "" };
+
+  // 서 있는 덮개는 하나다. 차례는 고지 확인, 만료의 덮는 상자, 고지 전문.
   let overlay: Overlaid | null = null;
   if (notice.gate !== null && fullText !== null) {
     overlay = {
@@ -287,8 +323,8 @@ export function WidgetScreen({
         />
       ),
     };
-  } else if (otherOverlay !== null) {
-    overlay = otherOverlay;
+  } else if (expiry !== null && expiry.style === "overlay" && expiredProps !== null) {
+    overlay = { name: EXPIRED_OVERLAY_TITLE, body: <ExpiredOverlay {...expiredProps} /> };
   } else if (fullOpen && notice.style === "overlay" && fullText !== null) {
     overlay = {
       name: FULL_TITLE,
@@ -312,8 +348,6 @@ export function WidgetScreen({
     wasCovered.current = covered;
   }, [covered]);
 
-  // 로그인해야 질문할 수 있는 화면이다. 입력과 "새 대화"가 막힌다.
-  const locked = login.gate !== null && received === "ready" && !misconfigured;
   // URL 방식의 창이 물을 곳을 잃었다. 입력창이 막히고 문장이 선다.
   const noOpener = login.noOpener === true && received === "ready" && !misconfigured;
   // 입력창을 막는 값. 예시 질문이 서는지도 이 값을 그대로 읽는다(아래 `canAsk`). 새 상태를 따로 두지 않아, 질문을 보낼 수 없는
@@ -378,18 +412,22 @@ export function WidgetScreen({
       </div>
     );
   } else if (restore === "unauthorized") {
-    // 401 과 같은 알림이다. 버튼이 없어 "다시 보내기"는 쓰이지 않는다.
-    conversation = (
-      <div className="p-4">
-        <FailureAlert
-          outcome={{ kind: "unauthorized" }}
-          onRetry={noop}
-          retryBlocked
-          onNewConversation={onNewConversation}
-          newConversationBlocked={newConversationDisabled}
-        />
-      </div>
-    );
+    // 401 과 같은 알림이다. 버튼이 없어 "다시 보내기"는 쓰이지 않는다. 만료 알림이 서 있으면 그 알림이 까닭을 말하므로 이
+    // 알림은 서지 않는다(저장한 대화는 같은 사람이 다시 로그인하면 이어 간다).
+    conversation =
+      expiry === null ? (
+        <div className="p-4">
+          <FailureAlert
+            outcome={{ kind: "unauthorized" }}
+            onRetry={noop}
+            retryBlocked
+            onNewConversation={onNewConversation}
+            newConversationBlocked={newConversationDisabled}
+          />
+        </div>
+      ) : (
+        <div className="flex-1" />
+      );
   } else if (exchanges.length === 0 && !restarted) {
     conversation = <Welcome intro={intro} examples={exampleList} />;
   } else {
@@ -497,14 +535,20 @@ export function WidgetScreen({
           {withoutUrl}
           {conversation}
           {fullCard}
+          {expiry !== null && expiry.style === "card" && expiredProps !== null ? (
+            <ExpiredCard {...expiredProps} />
+          ) : null}
           {noOpenerAlert}
           {logoutAlert}
         </>
       }
       composer={
         <>
-          {/* 입력창 위 띠 모양의 예시 질문은 입력창 위의 띠 가운데 가장 위다. 지금의 띠(Composer 안)가 입력창 바로 위에 남는다. */}
+          {/* 입력창 위의 띠는 위에서부터 예시 질문의 띠, 만료 알림의 띠, 지금의 띠(Composer 안)다. 지금의 띠가 입력창 바로 위에 남는다. */}
           {exampleBand}
+          {expiry !== null && expiry.style === "banner" && expiredProps !== null ? (
+            <ExpiredBand {...expiredProps} />
+          ) : null}
           {gate !== null && gate.kind === "button" && gate.style === "input_button" ? (
             <LoginBar button={gate.button} />
           ) : (
@@ -527,8 +571,8 @@ export function WidgetScreen({
             />
           )}
           <NoticeLine
-            summary={notice.summary}
-            paragraphs={fullText}
+            summary={locked ? null : notice.summary}
+            paragraphs={locked ? null : fullText}
             style={notice.style}
             open={fullOpen}
             onToggle={() => {

@@ -1,0 +1,3 @@
+{"schema_version":"3","run_id":"d9c4096c-3159-46c0-942f-4353d94ddd90"}
+{"run_id":"d9c4096c-3159-46c0-942f-4353d94ddd90","ts":"2026-12-04T20:25:57.481252Z","type":"run_started","agent":"echo","request":"trace-sample","principal":"agentos","previous_run":null,"shortcuts":{}}
+{"run_id":"d9c4096c-3159-46c0-942f-4353d94ddd90","ts":"2026-12-04T20:25:57.481252Z","type":"run_finished","output":"chars:12"}

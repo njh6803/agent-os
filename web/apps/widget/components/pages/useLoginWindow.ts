@@ -11,13 +11,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { TokenAnswer } from "../../lib/answer";
 import type { Connection } from "../../lib/connection";
-import { isSignedInAnswer, type LoginWindow } from "../../lib/login";
-
-/** 연 창을 닫았는지 보는 간격. */
-export const WATCH_MS = 1_000;
+import { isSignedInAnswer } from "../../lib/login";
+import { WATCH_MS, type NewWindow } from "../../lib/newWindow";
 
 export interface LoginWindowControls {
-  readonly state: LoginWindow;
+  readonly state: NewWindow;
   /** 로그인 단추의 처리기다. 누른 그 처리 안에서 불러야 한다. */
   readonly open: () => void;
 }
@@ -34,7 +32,7 @@ export function useLoginWindow(
   /** 단추를 누른 때 부른다. 거절 알림을 걷는다. */
   onPress: () => void,
 ): LoginWindowControls {
-  const [state, setState] = useState<LoginWindow>("idle");
+  const [state, setState] = useState<NewWindow>("idle");
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
   // 렌더마다 바뀌는 처리기는 ref 로 들어, 보기가 다시 서지 않게 한다.
   const latest = useRef({ receive, recheck, onPress });

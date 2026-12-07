@@ -104,13 +104,8 @@ expect_output = ['AssertionError: expected <p class="text-body font-semibold"></
 
 [[mutation.edit]]
 file = "web/apps/widget/components/pages/useLogout.ts"
-old = '''        armed.current = {
-          held,
-          listen:
-            asked === "just-opened" || armed.current?.listen === "signals" ? "signals" : "all",
-        };
-        setNote("unreceived");'''
-new = '''        setNote("unreceived");'''
+old = '''        rest({ armed: { held, listen }, note: "unreceived", window: "keep" });'''
+new = '''        rest({ armed: null, note: "unreceived", window: "keep" });'''
 
 [[mutation]]
 name = "보관소의 답을 판정기에 넘기지 않으면 질문이 일으킨 물음의 판정이 빨갛다"
@@ -146,8 +141,8 @@ expect_output = ["AssertionError: expected [] to have a length of 1 but got +0"]
 
 [[mutation.edit]]
 file = "web/apps/widget/components/pages/useLogout.ts"
-old = '''      const handle = window.open(url, "_blank");'''
-new = '''      const handle = (setTimeout(() => window.open(url, "_blank"), 50), null);'''
+old = '''      const handle = window.open(target, "_blank");'''
+new = '''      const handle = (setTimeout(() => window.open(target, "_blank"), 50), null);'''
 
 [[mutation]]
 name = "위젯 설정의 로그아웃 주소를 합치지 않으면 단추가 서지 않아 빨갛다"
@@ -202,10 +197,8 @@ expect_output = ['AssertionError: expected <p class="text-body font-semibold"></
 
 [[mutation.edit]]
 file = "web/apps/widget/components/pages/useLogout.ts"
-old = '''        armed.current = { held, listen: "all" };
-        stop();'''
-new = '''        armed.current = null;
-        stop();'''
+old = '''          rest({ armed: { held, listen: "all" }, note: "failed", window: "close" });'''
+new = '''          rest({ armed: null, note: "failed", window: "close" });'''
 
 [[mutation]]
 name = "새 창을 연 직후 같은 사람의 답을 신호가 아닌 물음의 답도 판정하면 질문 때문에 알림이 서서 빨갛다"
@@ -253,8 +246,10 @@ expect_output = ["Unable to find an element with the text: 로그아웃하지 �
 
 [[mutation.edit]]
 file = "web/apps/widget/components/pages/useLogout.ts"
-old = '''            armed.current?.listen === "signals"'''
-new = '''            armed.current?.listen === "all"'''
+old = '''          armed.current?.listen === "signals"
+        ) {'''
+new = '''          armed.current?.listen === "all"
+        ) {'''
 
 [[mutation]]
 name = "연 직후의 답을 받지 못했을 때 신호만 기다리기를 풀면 질문의 답이 거짓 알림을 띄워 빨갛다"
@@ -265,5 +260,5 @@ expect_output = ['AssertionError: expected <p class="text-body font-semibold"></
 
 [[mutation.edit]]
 file = "web/apps/widget/components/pages/useLogout.ts"
-old = '''            asked === "just-opened" || armed.current?.listen === "signals" ? "signals" : "all",'''
-new = '''            "all",'''
+old = '''          asked === "just-opened" || armed.current?.listen === "signals" ? "signals" : "all";'''
+new = '''          "all";'''
