@@ -40,7 +40,7 @@ from tools.database_for_tests import ScopedDatabase
 
 from widget_admin import backups as backups_module
 from widget_admin import main as main_module
-from widget_admin.backups import HeldLock, LocalBackups, ToolConnection
+from widget_admin.backups import HeldLock, LocalBackups, StoredFile, ToolConnection
 from widget_admin.main import DATABASE_URL_ENV, NO_DATABASE_URL_DIAGNOSTIC, BackupTooling, main
 
 BUSY = "다른 백업이나 복원이 도는 중이다.\n"
@@ -743,6 +743,48 @@ async def test_keep으로_지우다_실패하면_만든_것은_알리고_1로_�
     )
     left = folders.names()
     assert all(f"{name}.tar" in left for name in old), f"지우지 못한 뒤 남은 파일: {left}"
+
+
+async def test_파일_이름을_바꾸지_못하면_만들다_만_것을_치우고_실패의_기록을_남긴다(
+    database: ScopedDatabase,
+    folders: Folders,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    use_widget_tooling(monkeypatch, database)
+    use_widget_clock(monkeypatch, TickingClock())
+    real_replace = os.replace
+
+    def refuse_partial(source: str | os.PathLike[str], target: str | os.PathLike[str]) -> None:
+        if str(source).endswith(".partial"):
+            raise PermissionError(str(source))
+        real_replace(source, target)
+
+    monkeypatch.setattr(os, "replace", refuse_partial)
+    code = main(folders.create_args())
+    captured = capsys.readouterr()
+    names = folders.names()
+    assert code == 1, f"이름을 바꾸지 못했는데 끝난 코드: {code}"
+    assert names == ["widget-backup-20261205T030000Z.failed.json"], f"남은 파일: {names}"
+    assert "백업을 만들지 못했다" in captured.err, f"받은 글: {captured.err!r}"
+
+
+def test_목록을_읽다_폴더를_읽지_못하면_진단_한_줄과_1로_끝난다(
+    folders: Folders, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    folders.backups.mkdir()
+
+    def refuse(self: LocalBackups) -> list[StoredFile]:
+        raise PermissionError(str(self))
+
+    monkeypatch.setattr(LocalBackups, "files", refuse)
+    code = main(folders.list_args())
+    captured = capsys.readouterr()
+    assert code == 1, f"폴더를 읽지 못했는데 끝난 코드: {code}"
+    # 치우는 단계도 같은 목록을 읽다 실패해 그 줄이 앞에 한 줄 더 찍힌다. 목록의 진단은 끝 줄이다.
+    expected = "백업 폴더를 읽지 못했다(PermissionError).\n"
+    assert captured.err.endswith(expected), f"받은 글: {captured.err!r}"
+    assert captured.out == "", f"받은 글: {captured.out!r}"
 
 
 @pytest.mark.parametrize("keep", ["0", "-1", "x", "1.5"])

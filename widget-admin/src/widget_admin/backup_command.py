@@ -146,7 +146,11 @@ def list_command(volume: LocalBackups, clock: Clock, *, stdout: TextIO, stderr: 
     finally:
         if lock is not None:
             lock.release()
-    rows = rows_of(volume.files())
+    try:
+        rows = rows_of(volume.files())
+    except OSError as error:
+        stderr.write(f"백업 폴더를 읽지 못했다({type(error).__name__}).\n")
+        return EXIT_FAILED
     if not rows:
         stdout.write(f"{_NO_BACKUPS}\n")
         return EXIT_FINISHED

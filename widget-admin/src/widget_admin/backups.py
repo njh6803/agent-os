@@ -613,18 +613,18 @@ class LocalBackups:
         make_manifest: Callable[[str], bytes],
         make_finished: Callable[[], bytes],
     ) -> CreateOutcome:
-        """열어 둔 `.partial`을 채우고 `.tar`로 바꾼다. 단계의 실패는 `.partial`을 지우고
-        돌려준다."""
+        """열어 둔 `.partial`을 채우고 `.tar`로 바꾼다. 채우기와 이름 바꾸기의 실패는 모두
+        `.partial`을 지우고 돌려준다."""
         try:
             with raw:
                 self._fill(raw, make_manifest, make_finished)
+            os.replace(partial, partial.with_name(partial.name.removesuffix(".partial")))
         except _StepFailed as failed:
             partial.unlink(missing_ok=True)
             return CreateOutcome(failed.step, failed.exit_code, failed.tool_error)
         except OSError:
             partial.unlink(missing_ok=True)
             return CreateOutcome("disk", None, "")
-        os.replace(partial, partial.with_name(partial.name.removesuffix(".partial")))
         return _DONE
 
     def _fill(

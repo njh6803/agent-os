@@ -25,7 +25,7 @@
 - `widget-admin/src/widget_admin/exit_codes.py`(새): 종료 코드 상수. `backup_command`와 `main`이 서로 가져오지 않게 따로 뒀다.
 - `widget-admin/src/widget_admin/main.py`, `database.py`: `backup create`와 `backup list` 인자, 조립 함수 `_backup_tooling`(시험이 갈아 끼운다), `DatabaseUrl.parts()`.
 - `tests/backup_tools.py`: 위젯 쪽 짝(`widget_tooling_for`, `use_widget_tooling`, `replace_widget_tooling`, `use_widget_clock`, `hold_widget_lock`). 01의 이음매는 `agent_os.main`을 갈아 끼우므로 그대로 쓸 수 없었다.
-- `tests/widget_admin/test_backup_command.py`, `test_backup_rules.py`(새): 시험 67개.
+- `tests/widget_admin/test_backup_command.py`, `test_backup_rules.py`(새): 시험 69개(PR 직전 리뷰 반영으로 둘을 더했다).
 - `.claude/rules/widget-admin.md`: 백업 항목 둘을 더하고 "서버의 실패 하나는 한 줄"의 범위를 서버로 좁혔다(`writing-for-agents`를 먼저 불렀다).
 - `README.md`: 위젯 관리 서버의 명령 수와 모듈 목록을 고쳤다.
 - `.scratch/ops-backup-upgrade/probes/widget_backup_create_mutations.toml`(변이 여덟), `.../probes/canary/widget_admin_rule_backup_tool_error.toml`(카나리아).
@@ -77,10 +77,26 @@
 
 - `uv run python tools/run_checks.py` 한 바퀴: 종료 코드 0. 단계별로 `check-notes`, `check-ticket`, `lint-imports`, `zizmor`, `check-instructions`, `check-type-escapes`, `pyright`, `pyright-linux`, `run-hooks`, `web-verify`(665초), `pytest`(717초)가 모두 `Passed`였다. 이 한 바퀴는 셀프 리뷰 반영을 마치기 전(21:29)에 띄워 그 뒤에 고친 파일(`README.md`, `backup_command.py`, 시험 둘, 독스트링과 주석, 변이 표, 규칙 파일, 이 일지)을 보지 못했다. 그 뒤의 고침은 아래 명령을 따로 쳐 보았고, 커밋의 pre-commit이 한 번 더 본다.
 - 고친 뒤에 다시 친 것: `uv run ruff check .`, `uv run ruff format --check .`, `uv run pyright`, `uv run pyright --pythonplatform Linux`(둘 다 0 errors), `uv run lint-imports`(9 kept, 0 broken), `uv run python tools/check_instructions.py`가 모두 종료 코드 0이다.
-- 위젯 쪽 시험 `tests/widget_admin/test_backup_rules.py`와 `test_backup_command.py`: 67개 통과.
+- 위젯 쪽 시험 `tests/widget_admin/test_backup_rules.py`와 `test_backup_command.py`: 69개 통과(PR 직전 리뷰 반영 뒤. 반영 전에는 67개였다).
 - 변이 여덟이 모두 기대한 빨강과 표지를 냈다(`PYTHONUTF8=1 uv run python tools/mutate.py .scratch/ops-backup-upgrade/probes/widget_backup_create_mutations.toml`). 셀프 리뷰 반영으로 고친 2번과 3번은 다시 돌려 통과를 봤다.
 - 새 `claude -p` 세션에서 `widget-admin.md`의 백업 항목이 실리는지 카나리아 명세 `.scratch/ops-backup-upgrade/probes/canary/widget_admin_rule_backup_tool_error.toml`로 쟀다. 통과 4, 실패 0, "없음" 섞임 0이었다. 실험군 셋이 두 구절(`write_tool_error`가 마지막 20줄까지 찍는다, 주소 환경 변수를 도구의 환경에서 뺀다)을 글자 그대로 옮겼고 대조군은 "없음"이었다. 이 뒤 괄호 한 곳(복원 명령의 시제)만 고쳐 `--preflight`로 갈음했다.
 - `-m llm`과 `-m llm_local`은 돌리지 않았다. 손으로 돌리는 계기는 그 시험이 지나는 코드(`core/run.py`·`core/loop.py`, 어댑터, `channel/`, `main.py`)를 건드렸을 때인데(`docs/constitution/operations.md` LLM 테스트), 이 변경은 `src/agent_os/`를 하나도 건드리지 않았다. dev로 가는 티켓 PR의 CI도 그 잡을 돌리지 않는다.
+
+## PR 직전 리뷰
+
+기준 브랜치 `origin/dev`(`c25de3c`) 위에서 커밋 `f1d040018`을 대상으로 돌렸다. 근거의 종류는 서브에이전트의 보고이고, 이 세션이 코드로 다시 본 것(`_write`의 `os.replace` 위치, 명세 143행, 지우는 시험의 빨강)만 판정에 썼다.
+
+- **CodeRabbit CLI는 끝까지 돌았다.** 서브에이전트가 `coderabbit review --agent --include-untracked --base origin/dev`를 쳤고 `review_completed`와 종료 코드 0, CLI 0.7.5, 파일 15개, 지적 5건이었다(좌석 줄은 `Seat: not assigned`, 플랜 Free. 서브에이전트 보고). 그래서 대체 둘(`bug-perf-review`, `/security-review`)은 돌리지 않았다. 01은 같은 CLI가 인증 오류로 돌지 못해 대체를 돌렸다.
+
+| 지적 | 판정 | 처리 |
+|---|---|---|
+| Major: `psql`로 읽은 `alembic_version`과 `pg_dump`가 서로 다른 순간이라, 그 사이에 `migrate`가 끝나면 머리 정보의 판이 덤프 안의 판과 달라진다 | 보류 | 명세가 정한 설계다. 명세 143행이 `schema_revision`을 내보내기 직전에 읽은 판으로 적는다(코드를 읽었다). 같은 설계가 Agent OS 쪽(01)에도 있고, 바꾸려면 명세와 두 쪽을 함께 정해야 한다. 아래 "다음"에 적었다 |
+| Minor: `_write`의 `os.replace`가 `try` 밖이라 `OSError`가 `create_command`의 마지막 `except`로 올라가 `.partial`이 남고 실패의 기록이 없다 | 유효 | 고쳤다. 시험을 먼저 써서 `.tar.partial`이 남는 것을 빨간 것으로 봤다(손으로 쳤다). `os.replace`를 `try` 안에 넣었다 |
+| Minor: `list_command` 끝의 `volume.files()`가 낸 `OSError`를 잡지 않는다 | 유효 | 고쳤다. 시험을 먼저 써서 `PermissionError`가 그대로 올라오는 것을 빨간 것으로 봤다. 진단 한 줄과 종료 코드 1로 끝나게 했다 |
+| Minor: 데이터베이스 이름에 `=`나 `postgresql://`이 있으면 `pg_dump`의 `-d`가 접속 문자열로 읽힌다 | 보류 | 주소는 운영자가 정하는 값이고 권한 경계를 넘지 않는다(보고도 그렇게 적었다). Agent OS 쪽 `ToolConnection`도 같은 꼴이라 두 쪽을 함께 정한다 |
+| Minor(보류로 낸 것): 변이 4의 표지 `assert 'postgresql://`가 pytest 풀이 접두사에 기댄다 | 확인함 | 표를 번호 없이 처음 돌렸을 때 `tools/mutate.py`가 시험 원문에 든 표지로 거부한 것은 세 변이(1, 2, 5)였고 변이 4는 없었다. 이어 고친 표로 돌린 실행에서 변이 4가 기대한 빨강과 표지를 냈다(둘 다 손으로 쳤다) |
+
+서브에이전트가 직접 본 것(권한 `0644`, 도구 호출의 시간 제한, 덤프를 임시 파일에 받아 한 번 더 복사하는 비용, 영어 문구 `_NO_SPACE`)은 모두 Minor이고 01과 같은 꼴이다. 01의 보안 리뷰도 권한 `0644`를 같은 까닭(배포 이미지는 uid 한 사용자의 볼륨이고, 모드를 바꾸면 명세의 읽기 흐름과 부딪힌다)으로 두었다. 이번에도 두고 아래 "다음"에 한 줄로 묶었다.
 
 ## 회고
 
@@ -93,7 +109,7 @@
 | 에디터의 pyright 진단이 새 모듈을 못 찾는다는 낡은 오류를 열 번 넘게 보고해, 그때마다 정식 `uv run pyright`로 가려야 했다 | 기각 | 에디터의 도구는 저장소 밖이고, 판정자는 `uv run pyright`로 정해져 있다(원칙 III의 파이썬 판정자). 에디터가 어떤 환경을 읽는지는 보지 않아 처방의 층을 세우지 못한다(어림) |
 | 규칙 파일이 아직 없는 복원 명령을 현재형("복원 명령도 이 한 자리를 쓴다")으로 적었다 | 기각 | 셀프 리뷰 표준 축이 주장 검증으로 잡았다. 리뷰가 잡도록 둔 기준을 어겨 리뷰가 잡은 사건은 리뷰가 제 몫을 한 것이라 회차로 세지 않는다. 검사로 옮길 수 있는 꼴도 아니고 표준에 더할 새 판단 기준으로 서기에는 첫 사건이다 |
 
-- 승인한 것: `0420`의 19회차(`.scratch/retro-queue/0420.md`). 항목 찾기는 `tools/queue_open_rows.py --search README --search 낡 --search 잔존`으로 했고 열린 항목 아홉이 맞았다. 그 가운데 같은 일을 다룬 것은 0420뿐이다(머리가 "결정이나 측정이 바뀐 뒤 옛 표현이 살아 있는 문서에 남아 셀프 리뷰가 잡았다"). 회차는 18에서 19가 됐다. 이미 5회차 이상이라 chore 배치 조건에 든 항목이다.
+- 승인한 것: `0420`의 19회차(`.scratch/retro-queue/0420.md`). 항목 찾기는 `tools/queue_open_rows.py --search README --search 낡 --search 잔존`으로 했고 열린 항목 아홉이 맞았다. 그 가운데 같은 일을 다룬 것은 0420뿐이다(머리가 결정이나 측정이 바뀐 뒤 옛 표현이 살아 있는 문서에 남아 셀프 리뷰가 잡았다는 일이다). 회차는 18에서 19가 됐다. 이미 5회차 이상이라 chore 배치 조건에 든 항목이다.
 - 일지에만 남기는 것: 위 기각 셋. 사용자가 판정을 뒤집은 것은 없다.
 
 ## 다음
@@ -101,3 +117,4 @@
 - **티켓 05(복원 명령)가 `widget_admin.backup_command.write_tool_error`를 쓴다.** `CONTEXT:`·`DETAIL:` 줄 거르기를 그 자리에 더한다. 시험은 `tests/backup_tools.py`의 `widget_*` 짝(`use_widget_tooling`, `hold_widget_lock`)을 쓴다.
 - **`backup create`를 변수 없이 치면 "serve 와 migrate 는 …" 글이 찍힌다.** 두 쪽(`widget_admin.main`과 `agent_os.main`)의 같은 글을 함께 고치고 `test_commands.py`와 `test_deploy_guide.py`가 맞대는 곳을 같이 바꾼다. 작은 후보다.
 - **`DatabaseParts`와 `ToolConnection`의 같은 다섯 칸 정리.** 시험 이음매가 낱 인자로 짓는 자리와 함께 보고 정한다.
+- **Agent OS 쪽과 위젯 쪽이 함께 정할 일 셋(PR 직전 리뷰가 낸 보류).** 하나, `schema_revision`을 덤프 직전에 읽는 설계의 틈(그 사이에 `migrate`가 끝나면 머리 정보의 판과 덤프의 판이 다르다. 덤프 직후 판을 다시 읽어 다르면 실패로 하거나, 배포 안내에 "`migrate` 중에는 백업하지 않는다"를 적는 길이 있다). 둘, 백업 파일과 실패의 기록의 권한(`0600`과 폴더 `0700`). 셋, 데이터베이스 이름에 `=`나 `://`가 든 주소를 거부할지. 셋 다 `src/agent_os/adapters/backups.py`와 `widget_admin/backups.py`를 함께 고친다.
