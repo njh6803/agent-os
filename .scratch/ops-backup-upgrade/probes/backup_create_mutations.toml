@@ -13,7 +13,7 @@ expect_output = ["At index 1 diff"]
 file = "src/agent_os/adapters/backups.py"
 old = '''
             with tempfile.TemporaryFile(dir=self._directory) as dump:
-                self._dump(dump)
+                self._export_database(dump)
                 _add_file(archive, "database.pgdump", dump)
             with tempfile.TemporaryFile(dir=self._directory) as plugins:
                 _pack(plugins_root, plugins, "plugins")
@@ -24,7 +24,7 @@ new = '''
                 _pack(plugins_root, plugins, "plugins")
                 _add_file(archive, "plugins.tar.gz", plugins)
             with tempfile.TemporaryFile(dir=self._directory) as dump:
-                self._dump(dump)
+                self._export_database(dump)
                 _add_file(archive, "database.pgdump", dump)
 '''
 

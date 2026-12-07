@@ -158,9 +158,11 @@ def _line_of(row: BackupRow) -> str:
 
 def _size_text(size: int) -> str:
     """바이트를 읽기 쉬운 글로. 1024 단위다."""
+    if size < 1024:
+        return f"{size} B"
     value = float(size)
-    for unit in ("B", "KiB", "MiB", "GiB"):
-        if value < 1024 or unit == "GiB":
-            return f"{size} B" if unit == "B" else f"{value:.1f} {unit}"
+    for unit in ("KiB", "MiB"):
         value /= 1024
-    return f"{size} B"
+        if value < 1024:
+            return f"{value:.1f} {unit}"
+    return f"{value / 1024:.1f} GiB"

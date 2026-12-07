@@ -59,7 +59,7 @@ _ENDINGS = (".tar", ".tar.partial", ".failed.json")
 _NO_SPACE = "No space left on device"
 
 # 만들다 실패한 단계. `agent_os.http.backups.FailedStep`과 같은 닫힌 목록이다(어댑터는 그 모듈을
-# 가져오지 못해 같은 값을 따로 적고, 어긋남은 조립하는 `main.py`의 pyright가 잡는다).
+# 가져오지 못해 같은 값을 따로 적는다. 두 목록이 같은지는 `tests/test_backup_rules.py`가 본다).
 type Step = Literal["database", "plugins", "traces", "disk", "exists"]
 
 
@@ -307,7 +307,7 @@ class LocalBackups:
         with tarfile.open(fileobj=raw, mode="w") as archive:
             _add_bytes(archive, "manifest.json", make_manifest(revision))
             with tempfile.TemporaryFile(dir=self._directory) as dump:
-                self._dump(dump)
+                self._export_database(dump)
                 _add_file(archive, "database.pgdump", dump)
             with tempfile.TemporaryFile(dir=self._directory) as plugins:
                 _pack(plugins_root, plugins, "plugins")
@@ -330,7 +330,7 @@ class LocalBackups:
             raise _StepFailed("database", completed.returncode, _tail(completed.stderr))
         return revision
 
-    def _dump(self, target: IO[bytes]) -> None:
+    def _export_database(self, target: IO[bytes]) -> None:
         completed = self._run(["pg_dump", "-Fc", "-w", *self._target()], stdout=target)
         if completed.returncode != 0:
             text = _tail(completed.stderr)

@@ -147,6 +147,19 @@ open-session을 부른다 2026-12-04T20:53:16Z
 
 기각한 오탐은 아홉이다(`pass_fds`로 물린 `flock`의 상속, 윈도의 `pass_fds=()`, 잠금 해제 경로, `kill -9` 시험, `-e PGPASSWORD`와 `trust`, `docker exec -i`의 표준 입력, CI의 `job` 컨텍스트, 같은 초의 둘째 `create`, 목록이 잠깐 쥔 잠금). 고친 뒤 `tests/test_backup_command.py`와 `tests/test_backup_rules.py` 59개 통과, `ruff` 둘, `pyright`와 `pyright --pythonplatform Linux` 0 errors, 변이 표 `--check` 통과를 손으로 봤다.
 
+### PR 봇 리뷰 1회차(PR 690, `claude[bot]`)
+
+Critical·Major는 없었고 Minor 넷과 Nit 둘이었다. 첫 회차라 Minor와 Nit를 하나씩 판정했다. CodeRabbit은 자동으로 돌지 않는 저장소라 "skip review" 안내만 남겼다.
+
+| 지적 | 판정 | 처리 |
+|---|---|---|
+| Minor 1: `try_lock`이 `self._held`를 바꾸는 명령이면서 잠금을 돌려준다 | 보류 | 잠금을 쥐는 일과 쥔 것을 돌려주는 일을 나누면 `BackupVolume` 포트의 모양이 바뀌어 티켓 02, 06의 호출 자리가 함께 바뀐다. 지금은 부르는 쪽이 `release()`만 부르면 되는 단순함이 이득이라 두었다 |
+| Minor 2: `write_failure`, `sweep_interrupted`의 반환값이 명령과 질의를 섞는다 | 보류 | `sweep_interrupted`의 반환(치운 이름)은 티켓 06이 목록을 관리 경로로 낼 때 쓰려는 값이다. 지금 지우면 06이 다시 더한다 |
+| Minor 3: `list_command`가 폴더를 바꾼다(`.partial` 치우기) | 보류 | 위 "PR 직전 리뷰"의 읽기 전용 볼륨 보류와 같은 뿌리다. 아래 "다음"의 티켓 06 항목이 이미 정한다 |
+| Minor 4: `Step`과 `FailedStep`이 같은 목록이라 어긋날 수 있다 | 유효 | 고쳤다. `tests/test_backup_rules.py`가 두 목록의 집합이 같은지 본다. 어댑터의 `Step`에서 `"exists"`를 빼 빨간 것을 보고 되돌렸다(`어댑터 [...], 규칙 [..., 'exists', ...]`). `adapters.md`와 두 모듈 주석의 "손으로 같게 둔다"를 시험을 가리키는 글로 바꿨다 |
+| Nit: `DUMP_MEMBER`, `_dump`가 `CONTEXT.md`의 피할 말 "덤프"를 쓴다 | 유효 | 고쳤다. `DATABASE_MEMBER`, `_export_database`로 바꿨고 변이 표의 원문 둘도 같이 고쳐 `--check`가 통과했다. 멤버 이름 `database.pgdump`는 형식이라 그대로다 |
+| Nit: `_size_text`의 반복문 끝 `return`이 닿지 않는다 | 유효 | 고쳤다. 1024 미만을 먼저 돌려주고 KiB, MiB를 지나 GiB는 반복문 밖에서 돌려준다. 같은 시험(`test_backup_command.py`의 크기 칸 정규식)이 통과했다 |
+
 ## 회고
 
 후보 다섯을 냈고 승인 1, 기각 4, 넘김 0이다. 만료할 항목은 없었다(`tools/queue_open_rows.py`의 "만료할 항목"이 비어 있었다).

@@ -5,7 +5,8 @@ ops-backup-upgrade "층과 포트").
 (`agent_os.adapters.backups`)는 파일과 잠금과 도구와 묶음만 다룬다. 어댑터는 이 모듈을 가져오지
 못하므로, 이 모듈이 선언한 포트(`BackupVolume`)를 시그니처로 만족하고 어긋남은 `main.py`의 조립
 자리가 pyright로 잡는다(포트의 메서드와 매개변수가 어긋나면 잡는다. 단계 이름의 목록은 어댑터의
-`Step`이 `FailedStep`의 부분집합이어도 읽기 전용 속성이라 통과하므로 이 둘은 손으로 같게 둔다).
+`Step`이 `FailedStep`의 부분집합이어도 읽기 전용 속성이라 통과하므로, 두 목록이 같은지는
+`tests/test_backup_rules.py`가 따로 본다).
 이 모듈이 가진 규칙은 다음과 같다.
 
 - 이름: 짓기, 파일 이름에서 백업 이름 가려내기, 경로 파라미터의 패턴(`BACKUP_NAME_PATTERN`).
@@ -40,11 +41,11 @@ BACKUP_FORMAT = 1
 FAILURE_FORMAT = 1
 # 묶음 안의 멤버. 차례가 곧 파일 안의 차례다(명세 "백업 하나의 꼴").
 MANIFEST_MEMBER = "manifest.json"
-DUMP_MEMBER = "database.pgdump"
+DATABASE_MEMBER = "database.pgdump"
 PLUGINS_MEMBER = "plugins.tar.gz"
 TRACES_MEMBER = "traces.tar.gz"
 FINISHED_MEMBER = "finished.json"
-MEMBERS = (MANIFEST_MEMBER, DUMP_MEMBER, PLUGINS_MEMBER, TRACES_MEMBER, FINISHED_MEMBER)
+MEMBERS = (MANIFEST_MEMBER, DATABASE_MEMBER, PLUGINS_MEMBER, TRACES_MEMBER, FINISHED_MEMBER)
 
 NAME_PREFIX = "agent-os-backup-"
 _TIME_RULE = r"[0-9]{8}T[0-9]{6}Z"

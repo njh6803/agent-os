@@ -10,11 +10,13 @@ import io
 import itertools
 import json
 import re
+import typing
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
 import pytest
 
+from agent_os.adapters.backups import Step
 from agent_os.adapters.postgres.database import DatabaseParts, parse_database_url
 from agent_os.channel.cli.backup import write_tool_error
 from agent_os.http.backups import (
@@ -194,6 +196,13 @@ def test_실패의_글은_단계마다_고정이고_도구의_글을_싣지_않�
     step: FailedStep, code: int | None, expected: str
 ) -> None:
     assert failure_reason(step, code) == expected
+
+
+def test_어댑터의_단계_이름은_실패의_글이_아는_단계와_같다() -> None:
+    # pyright는 어댑터의 목록이 규칙의 목록보다 좁아도 통과시키므로 두 목록이 같은지는 여기서 본다.
+    adapter_steps = set(typing.get_args(Step.__value__))
+    rule_steps = set(typing.get_args(FailedStep.__value__))
+    assert adapter_steps == rule_steps, f"어댑터 {sorted(adapter_steps)}, 규칙 {sorted(rule_steps)}"
 
 
 def test_도구의_오류_글은_마지막_스무_줄만_표준_에러에_들여써_찍는다() -> None:
