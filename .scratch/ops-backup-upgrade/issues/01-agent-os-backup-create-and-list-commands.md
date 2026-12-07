@@ -47,7 +47,7 @@
 ### 시험 이음매
 
 - [x] 시험 도우미 하나가 도구 앞머리 `docker exec -i <컨테이너>`와 컨테이너 안의 접속 정보(`localhost:5432`)를 짓는다. 로컬의 컨테이너 이름은 `agent-os-test-postgres`(`compose.test.yaml`)이고, CI의 서비스 컨테이너는 도우미가 id를 찾거나 워크플로가 `job.services.postgres.id`를 환경 변수로 넘긴다(어림). 위젯 쪽 시험(02, 05)도 이 도우미를 쓰므로 `tests/` 아래 공용 자리에 둔다(선례 `tests/postgres_support.py`)
-- [ ] (미확인: PR의 `python` 잡이 처음 본다. 일지 "이어받은 세션 1") 이 티켓의 CI(`.github/workflows/ci.yml`의 서비스 컨테이너)에서 이음매가 서는지 본다. 서지 않으면 CI에서만 앞머리를 비우고 러너에 같은 주 판(18)의 도구를 까는 길로 바꾸고, 바꾼 것과 까닭을 명세 Testing Decisions와 일지에 적는다
+- [x] (확인: PR 690의 `python` 잡이 통과했다. 일지 "CI 결과") 이 티켓의 CI(`.github/workflows/ci.yml`의 서비스 컨테이너)에서 이음매가 서는지 본다. 서지 않으면 CI에서만 앞머리를 비우고 러너에 같은 주 판(18)의 도구를 까는 길로 바꾸고, 바꾼 것과 까닭을 명세 Testing Decisions와 일지에 적는다
 - [x] 이음매가 받는 접속 정보의 비밀번호 자리에 표지 글을 넣는다. 시험 데이터베이스의 계정, 비밀번호, 데이터베이스 이름이 모두 `agent_os`라 그 글로는 샌 것을 가르지 못하기 때문이다(명세 "접속 정보의 비밀번호")
 
 ### 시험(명세 Testing Decisions 1의 만들기 몫)

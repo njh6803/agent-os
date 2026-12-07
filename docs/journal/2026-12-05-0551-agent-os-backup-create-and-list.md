@@ -175,9 +175,16 @@ Critical·Major는 없었고 Minor 넷과 Nit 둘이었다. 첫 회차라 Minor�
 - 승인한 것: `ci-job-context-in-job-env`(`.scratch/retro-queue/ci-job-context-in-job-env.md`), 1회차. 저장소 루트에서 `tools/queue_open_rows.py --search`를 `job.services`, `ci.yml`, `job-level`, `actionlint`로 쳐 열린 항목 0개와 닫힌 항목 11개를 보았고, 11개는 시간 제한이나 다른 CI 문제라 같은 일이 아니다.
 - 일지에만 남기는 것: 위 기각 넷. 사용자가 판정을 뒤집은 것은 없다.
 
+## CI 결과
+
+PR 690의 마지막 푸시(`3a1725232`)에서 12개 가운데 통과 10, 건너뜀 2(`CodeRabbit`은 요청 전이고 `llm`은 이 PR에서 돌지 않는 잡), 실패 0이었다. 병합 상태는 `CLEAN`이다. 백업 시험은 `python` 잡(19분 34초, 실행 47742817746)에서 돌았고, `tests/conftest.py`가 skip을 세션 실패로 만들므로 통과는 백업 시험이 실제로 돈 것이다.
+
+- **이음매가 선다.** `ci.yml`의 스텝 수준 `env`에서 `job.services.postgres.id`가 풀렸고, 서비스 컨테이너 안의 `pg_dump`와 `psql`이 `localhost:5432`에 붙었다. 그래서 CI에서 앞머리를 비우고 러너에 도구를 까는 길로 바꾸지 않았고, 명세 Testing Decisions도 고치지 않았다.
+- **봇 리뷰 2회차(`claude[bot]`, 댓글 7470859766).** Critical과 Major가 없고 Minor 둘과 Nit 하나였다. 이 저장소는 2회차부터 Critical·Major만 반영하므로 코드는 고치지 않았다. `try_lock`이 `self._held`를 바꾸는 Minor는 1회차에서 보류한 같은 항목이라 티켓 06에서 정리한다. `Step`과 `FailedStep`의 일치는 1회차에서 더한 시험(`test_어댑터의_단계_이름은_실패의_글이_아는_단계와_같다`)이 이미 막는다. `_row_of`가 `BackupRow(...)`를 되풀이하는 Nit은 동작과 무관해 이번 PR에서는 두었다.
+
 ## 다음
 
-- **PR을 열면 `python` 잡이 처음으로 CI의 서비스 컨테이너에서 이음매(`docker exec -i`, `job.services.postgres.id`)가 서는지 본다.** 두 가지를 본다. (1) `ci.yml`의 스텝 수준 `env`에서 `job.services.postgres.id`가 풀리는지(`job` 컨텍스트를 잡 수준 `env`에서 쓸 수 없다는 것은 서브에이전트 둘의 기억이고 문서를 열어 재지 않았다). (2) 서비스 컨테이너 안의 `pg_dump`와 `psql`이 `localhost:5432`에 비밀번호 없이 붙는지. 서지 않으면 CI에서만 앞머리를 비우고 러너에 같은 주 판(18)의 도구를 까는 길로 바꾸고, 바꾼 것과 까닭을 명세 Testing Decisions와 이 일지에 적는다.
+- **PR 690을 병합한다.** CI와 리뷰는 끝났다. 병합은 사용자가 정한다.
 - **로컬 모델 시험(`tools/llm_local.py`)은 PowerShell에서 친다.** Git Bash의 `PATH`에는 `terraform`이 없고 PowerShell에는 있다. 이 티켓의 시험은 이미 통과했다.
 - **티켓 06(목록을 관리 경로로 낸다)이 읽기 전용 볼륨을 받을지 정한다.** 목록은 지금 잠금 파일을 쓰기로 열어, 쓸 수 없는 폴더에서는 읽기만 하는 목록도 "백업 폴더를 읽지 못했다"로 끝난다(PR 직전 리뷰의 보류). 리눅스에서 `chmod a-w`한 폴더에 `.backup.lock`이 없거나 소유가 다른 상태로 `list_command`를 불러 보고, 목록은 찍고 치우기만 건너뛸지 정한다.
 - **큰 트레이스 폴더의 묶음 시간을 재어 압축 수준을 정한다.** `_pack`의 `tarfile.open(mode="w:gz")`가 기본 수준 9다(PR 직전 리뷰의 보류). 재기 전에는 바꾸지 않는다.
