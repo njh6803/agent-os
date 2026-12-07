@@ -23,6 +23,7 @@ import re
 import sys
 import tomllib
 from collections.abc import Awaitable, Callable, Mapping, Sequence
+from importlib.metadata import version
 from ipaddress import IPv6Address
 from pathlib import Path
 from typing import Literal, NamedTuple, TextIO
@@ -33,9 +34,10 @@ from cryptography.hazmat.primitives.asymmetric.rsa import RSAPublicKey
 from cryptography.hazmat.primitives.serialization import load_pem_public_key
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, ValidationError
 
+from agent_os.adapters.backups import LocalBackups, ToolConnection
 from agent_os.adapters.clock import SystemClock
 from agent_os.adapters.filesystem import FilesystemPlugins
-from agent_os.adapters.jsonl import JsonlTrace
+from agent_os.adapters.jsonl import TRACE_SCHEMA_VERSION, JsonlTrace
 from agent_os.adapters.mcp import McpTools
 from agent_os.adapters.models import ManifestModels, resolve_model_name
 from agent_os.adapters.postgres.database import (
@@ -43,10 +45,13 @@ from agent_os.adapters.postgres.database import (
     PostgresDatabase,
     parse_database_url,
 )
+from agent_os.channel.cli.backup import create_command, list_command
 from agent_os.channel.cli.interrupt import run_interruptibly
 from agent_os.channel.cli.main import (
     EXIT_FAILED,
     EXIT_FINISHED,
+    BackupCreateArgs,
+    BackupListArgs,
     MigrateArgs,
     ResumeArgs,
     RotateKeyArgs,
@@ -181,6 +186,11 @@ def main(argv: list[str] | None = None) -> int:
         return _system_admin(args)
     if isinstance(args, RotateKeyArgs):
         return _rotate_key()
+    # 백업 명령도 플러그인과 모델과 OS 사용자를 읽지 않는다. 데이터베이스 주소만 읽는다
+    if isinstance(args, BackupCreateArgs):
+        return _backup_create(args)
+    if isinstance(args, BackupListArgs):
+        return _backup_list(args)
     user = getpass.getuser()
     problem = _os_user_problem(user) or _model_problem(args.model, args.plugins_root)
     if problem is not None:
@@ -387,6 +397,65 @@ def _rotate_key() -> int:
                 accounts=accounts, clock=SystemClock(), stdout=sys.stdout
             ),
         )
+    )
+
+
+class BackupTooling(NamedTuple):
+    """백업 도구를 띄우는 방법. `prefix`는 도구 앞에 붙이는 명령이고 `connection`은 도구가 붙을
+    데이터베이스다."""
+
+    prefix: Sequence[str]
+    connection: ToolConnection
+
+
+def _backup_tooling(url: DatabaseUrl) -> BackupTooling:
+    """도구 앞머리와 접속 정보를 짓는 자리. 조립이라 여기 하나로 모았고, 시험이 갈아 끼운다.
+
+    운영에서 앞머리는 비어 이미지 안의 `pg_dump`와 `psql`을 그대로 부르고, 접속 정보는 서버가 쓰는
+    데이터베이스 주소와 같다. 시험의 앞머리는 테스트 데이터베이스 컨테이너 안에서 도구를 부르는
+    `docker exec` 이고 접속 정보는 그 컨테이너 안의 것이다(명세 Testing Decisions "도구를 띄우는
+    이음매"). 앞머리를 바꾸는 환경 변수나 인자는 두지 않는다.
+    """
+    parts = url.parts()
+    return BackupTooling(
+        prefix=(),
+        connection=ToolConnection(
+            host=parts.host,
+            port=parts.port,
+            user=parts.user,
+            database=parts.database,
+            password=parts.password,
+        ),
+    )
+
+
+def _backup_volume(url: DatabaseUrl, backups: Path) -> LocalBackups:
+    tooling = _backup_tooling(url)
+    return LocalBackups(backups, tool_prefix=tooling.prefix, connection=tooling.connection)
+
+
+def _backup_create(args: BackupCreateArgs) -> int:
+    """Agent OS 쪽 백업 하나를 만든다. 주소는 환경 변수로만 받는다. 값은 글에 싣지 않는다."""
+    url = _read_database_url()
+    if isinstance(url, str):
+        sys.stderr.write(f"{url}\n")
+        return EXIT_FAILED
+    return create_command(
+        _backup_volume(url, args.backups),
+        SystemClock(),
+        product_version=version("agent-os"),
+        trace_format=TRACE_SCHEMA_VERSION,
+        plugins_root=args.plugins_root,
+        traces=args.traces,
+        stdout=sys.stdout,
+        stderr=sys.stderr,
+    )
+
+
+def _backup_list(args: BackupListArgs) -> int:
+    """백업 목록을 찍는다. 도구를 부르지 않으므로 데이터베이스 주소를 읽지 않는다."""
+    return list_command(
+        LocalBackups(args.backups), SystemClock(), stdout=sys.stdout, stderr=sys.stderr
     )
 
 
