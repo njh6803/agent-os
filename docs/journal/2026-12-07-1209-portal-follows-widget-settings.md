@@ -60,8 +60,27 @@
 
 만료: `uv run python tools/queue_open_rows.py`와 `--ref origin/dev` 두 출력에 모두 든 여덟 항목(`directive-length-bound-at-writing`, `git-add-all-staged-leftover-judge-tree`, `interview-first-question-assumes-planned-shape`, `llm-local-record-uncommitted-tree`, `open-session-focus-sidebar-row-not-found`, `ruff-format-hook-skips-staged-markdown`, `subagent-report-line-numbers-wrong`, `ticket-only-harness-pr-blocked-at-ci`)의 상태 줄을 `만료 2026-12-07 (ADR 0036)`로 고쳤다. 새 항목은 쓰지 않았고 기존 항목에 회차를 더하지도 않았다.
 
+## PR 봇 첫 회차
+
+PR #691(헤드 `c149272`)에서 검사 열두 개가 모두 초록이었고 봇 둘이 코멘트를 남겼다. 둘 다 첫 회차다.
+
+- CodeRabbit 인라인 지적 1건(Minor), 올리기 노트가 옛 `intro = ""`를 그대로 옮기라고 읽힐 수 있다. 유효. `widget-admin/src/widget_admin/migrations/versions/0001_sites.py` 60행이 글 칸마다 `<> ''` 제약을 걸어 빈 글 한 칸이 `INSERT` 전체를 거부한다(이 세션이 읽어 확인했다). 올리기 노트 4단계에 빈 글로 적어 둔 칸은 옮기지 않고 뺀다는 문장을 더해 고쳤다.
+- claude-review 지적 5건(Minor 4, Nit 1). 이미 이 PR 본문의 "남긴 위험"에 적힌 것이 셋이다(ADR 0050이 옛 끝점 계약 그대로, 고지 사본 대조 시험 없음, 옛 이름 "위젯 미리보기 페이지"). 고치지 않는다. 네 번째, `server/site-check.ts`가 시작 때 에이전트 이름을 더는 대 보지 않아 잘못 적힌 에이전트는 질문 때 `serve`가 거절하는데, 그 새 실패 경로를 덮는 시험이 있는지는 확인하지 못했다. 이 PR이 만든 경로가 아니라 위젯 설정 쪽의 몫이므로 아래 "다음"에 적었다. 다섯째 Nit(`bandHtml`이 배열을 돌려준다)은 동작이 맞고 작성자 재량이라 고치지 않는다.
+
+## 인계
+
+컨텍스트가 인계 문턱(20만 토큰)을 넘은 채 커밋 뒤 경계에 와서 새 세션에 넘기려 했으나 열지 못했다. 사용자의 이번 요청은 "pr 열고 병합"이다.
+
+- 한 것: 브랜치를 푸시하고 PR #691(`feat!:`, 헤드 `c149272`)을 열었다. 봇 첫 회차가 끝났고 CodeRabbit의 빈 `intro` 지적을 반영한 커밋 하나가 로컬에만 있었다(이 절 뒤에 푸시한다).
+- 남은 것: 그 커밋을 푸시하고 `merge.md` 2(봇 회차)부터 병합까지. 이 세션이 잇는다.
+
+open-session을 부른다 2026-12-07T10:46Z
+
+인계 못함 커밋 뒤: 새 세션 화면이 30초 안에 그려지지 않아(`fired=`만 나오고 `page=`와 `sent=`가 없었다. 첫 줄 `idle=`이 4,235,257초로 찍혀 PC가 오래 입력이 없던 것으로 읽힌다) 보내지 못했다. 같은 파일로 다시 돌리지 않았고, 제목은 원래대로 되돌렸으며, 이 세션이 `merge.md` 2부터 이어 간다.
+
 ## 다음
 
 - 이 브랜치로 PR을 열 때 제목 접두에 느낌표를 붙인다(`feat!:`). 올릴 때 할 일은 `docs/release-notes/upgrade/portal-follows-widget-settings.md`에 이미 있다.
+- 위젯 설정에 적힌 에이전트가 사이트 파일이 그 사이트에 연 에이전트 안에 없을 때(질문 때 `serve`가 거절한다) 위젯이 무엇을 보이는지 덮는 시험이 있는지 본다. 없으면 시험을 더한다(claude-review 지적, 이 PR의 몫이 아니다).
 - 이 PR이 병합되면 기능이 끝난다(`**끝:**` 줄이 선다). 끝 줄을 적은 커밋이 dev에 병합되면 출시 PR(dev→main)을 여는 계기다(`next-session` `merge.md`의 "출시 PR").
 - ADR 0050에 상태 끝점 폐기와 401 폐기의 이력을 더하는 초안은 사용자 승인이 필요하다.
