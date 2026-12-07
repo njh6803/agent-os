@@ -46,6 +46,7 @@ test("위젯 설정도 속성도 없으면 기본값이다", () => {
     loginPromptStyle: "card",
     logoutUrl: null,
     logoutMethod: "background",
+    expiryNoticeStyle: "card",
     tabTitle: null,
     problems: [],
   });
@@ -92,6 +93,7 @@ test("속성이 없으면 위젯 설정의 값으로 뜬다", () => {
       login_prompt_style: "input_button",
       logout_url: "https://shop.example.com/logout",
       logout_method: "new_window",
+      expiry_notice_style: "banner",
     }),
   );
   expect(resolved).toEqual({
@@ -114,6 +116,7 @@ test("속성이 없으면 위젯 설정의 값으로 뜬다", () => {
     loginPromptStyle: "input_button",
     logoutUrl: "https://shop.example.com/logout",
     logoutMethod: "new_window",
+    expiryNoticeStyle: "banner",
     tabTitle: null,
     problems: [],
   });

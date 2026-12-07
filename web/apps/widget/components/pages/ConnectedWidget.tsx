@@ -22,6 +22,11 @@
 // - 예시 질문(widget-login-state 명세 "예시 질문")은 값 파일의 요청 글자 수 상한으로 거른 뒤(lib/examples.ts) 화면에 넘기고,
 //   누르면 입력창을 거치지 않고 `send` 로 질문을 보낸다. 입력창에 적던 글은 그대로 둔다. 문의 링크는 위젯 설정의 주소를
 //   그대로 넘긴다(주소의 검사는 위젯 설정을 옮길 때 지났다).
+// - 만료와 되돌려 놓는 질문(widget-login-state 명세 "만료 알림과 되돌려 놓는 질문"). 마지막 답이 `expired` 이면 위젯 설정의
+//   `expiry_notice_style` 의 모양으로 만료 알림을 세우고 보내기를 막는다(대화는 지우지 않는다). "다시 로그인"은 로그인 단추와
+//   같은 창 열기를 쓰고, "로그인 없이 계속"(사이트가 `anonymous: true` 로 답했을 때만)은 까닭 `continue-anonymous` 를 실어
+//   토큰을 다시 묻는다. 토큰이 오면 주체가 바뀌어 대화는 지워지고 입력창의 글만 남긴다(`keepDraft`). 실행이 서지 않은
+//   거절(토큰 대신 상태 답, 서버의 401·422·429)은 질문을 입력창에 되돌리고 글이 있으면 되돌린 글 뒤에 이어 붙인다(lib/returned.ts).
 // - URL 방식의 창(widget-login-state 티켓 11). 창 전체가 위젯이면 WidgetPage 가 `shape="window"` 와 문서 제목을 바꾸는
 //   `onTitle` 을 넘긴다(제목은 위젯 설정의 탭 제목, 없으면 위젯 이름). 토큰 답이 `no-opener`(물을 곳이 없다)이면 `openerGone`
 //   이 서서 화면이 "이 창을 연 페이지에서 다시 열어 주세요."를 보이고 입력창, 줄의 단추, "새 대화"를 막는다. 줄은 앞서 받은
@@ -34,10 +39,17 @@ import type { TokenAnswer } from "../../lib/answer";
 import { connect, type EmbedConnection } from "../../lib/connection";
 import { phaseOf, waitingApproval } from "../../lib/conversation";
 import type { Embed } from "../../lib/embed";
-import { asksAgainOnTouch, DEFAULT_DENIAL, isSignedInAnswer, screenOf } from "../../lib/login";
+import {
+  asksAgainOnTouch,
+  DEFAULT_DENIAL,
+  EXPIRED_LOGIN_LABEL,
+  isSignedInAnswer,
+  screenOf,
+} from "../../lib/login";
 import { selectExamples, type SelectedExamples } from "../../lib/examples";
 import { noticeGateProblem } from "../../lib/notice";
 import { modeSwitchOf, resolveWidget } from "../../lib/resolve";
+import { mergeReturned } from "../../lib/returned";
 import { useConversation } from "./useConversation";
 import { useLoginWindow } from "./useLoginWindow";
 import { useLogout } from "./useLogout";
@@ -143,7 +155,12 @@ export function ConnectedWidget({
   // 고지 확인을 요구받았는데 보일 전문이 없거나 위젯 설정을 받을 `site` 가 없으면 덮개를 세울 수 없다. 설정이 잘못된
   // 것이라 위험 알림을 보이고 입력을 막는다.
   const gateProblem = noticeRequired ? noticeGateProblem(embed.site, resolved.noticeFull) : null;
-  // 되돌아온 요청(422, 429)은 입력창에 넣는다.
+  // "로그인 없이 계속"을 골라 받은 토큰으로 주체가 바뀔 때는 대화만 비우고 입력창의 글은 남긴다(명세 "만료 알림과 되돌려 놓는
+  // 질문"). 그 자리의 같은 사람이 고른 것이라 앞 사람의 글이 다른 사람의 토큰으로 나가는 경우가 아니다. 다른 때 주체가
+  // 바뀌면 글도 비운다.
+  const keepDraft = useRef(false);
+  // 실행이 서지 않은 채 막힌 질문(422, 429, 401, 토큰을 받지 못함, 만료, 거절)은 입력창에 되돌린다. 그사이 사람이 적은 글은
+  // 덮지 않고 되돌리는 글 뒤에 잇는다(lib/returned.ts).
   const {
     conversation,
     send,
@@ -155,33 +172,43 @@ export function ConnectedWidget({
     reconnect,
     receive,
     check,
-    resumeRestore,
     held,
     loggedOut,
   } = useConversation(
     resolved.agent,
     connection,
-    setDraft,
+    (request) => {
+      setDraft((typed) => mergeReturned(request, typed));
+    },
     // 돌아온 신호로 주체가 바뀌면 앞 사람이 적던 글도 지운다.
     () => {
-      setDraft("");
+      if (!keepDraft.current) {
+        setDraft("");
+      }
     },
     (answer) => {
       signalWatch.current(answer);
     },
   );
-  // 고지 확인 뒤의 답은 요청이 쓴 답이 아니라 대화가 스스로 받지 못한다. 로그인 단추 뒤의 물음처럼 `receive` 로 알려, 확인 사이에
-  // 주체가 바뀌었으면 대화와 입력창을 비운다. 토큰을 받았으면 토큰이 없어 멈췄던 저장의 되돌리기를 다시 연다. 렌더마다 바뀌는
-  // 처리기는 ref 로 든다.
+  // 고지 확인과 "로그인 없이 계속" 뒤의 답은 요청이 쓴 답이 아니라 대화가 스스로 받지 못한다. 로그인 단추 뒤의 물음처럼
+  // `receive` 로 알려, 그 사이에 주체가 바뀌었으면 대화를 비운다(입력창은 위의 규칙대로). 토큰을 받았으면 `receive` 가 토큰이
+  // 없어 멈췄던 저장의 되돌리기를 다시 연다. 렌더마다 바뀌는 처리기는 ref 로 든다.
   const afterAcknowledge = useRef<(answer: TokenAnswer) => void>(() => undefined);
+  const afterContinue = useRef<(answer: TokenAnswer) => void>(() => undefined);
   useEffect(() => {
-    afterAcknowledge.current = (answer) => {
-      receive(answer);
-      if (answer.kind === "token") {
-        resumeRestore();
+    afterAcknowledge.current = receive;
+    afterContinue.current = (answer) => {
+      // 글을 남기는 것은 토큰의 주체가 바뀌는 때뿐이다. 다른 답(`signed-out` 등)이 비우는 입력창은 그대로 비운다.
+      keepDraft.current = answer.kind === "token";
+      try {
+        receive(answer);
+      } finally {
+        keepDraft.current = false;
       }
     };
   });
+  // "로그인 없이 계속" 뒤의 답을 기다리는 중. 단추가 불러오는 중이 되고 누름을 무시한다.
+  const [continuing, setContinuing] = useState(false);
   // 물을 곳을 잃은 URL 방식의 창(`openerGone`)에서는 덮개를 세우지 않는다. 확인을 눌러도 토큰을 물을 수 없고, 덮개가 서 있으면
   // 그 위에서 문장이 가려진다.
   const gate =
@@ -259,9 +286,42 @@ export function ConnectedWidget({
           // 줄 밖의 안내 단추(카드, 막대, 소개)가 읽는 값이다. 줄 안의 단추는 줄의 `frozen` 이 막는다.
           disabled: openerGone,
         };
+  // 만료 알림. "다시 로그인"은 로그인 단추와 같은 길이고(창을 열고 든 토큰을 버린 뒤 묻는다) 글만 다르다. "로그인 없이 계속"은
+  // 사이트가 `anonymous: true` 로 답했을 때만 선다. 누르면 까닭 `continue-anonymous` 를 실어 곧바로 묻는다.
+  const continueAnonymous = () => {
+    if (connection === null || continuing) {
+      return;
+    }
+    setContinuing(true);
+    void connection
+      .ask("continue-anonymous")
+      .then((answer) => {
+        afterContinue.current(answer);
+      })
+      .finally(() => {
+        setContinuing(false);
+      });
+  };
+  const expiry: LoginView["expiry"] =
+    ready && screen.kind === "expired"
+      ? {
+          style: resolved.expiryNoticeStyle,
+          login:
+            resolved.loginUrl === null
+              ? null
+              : {
+                  label: EXPIRED_LOGIN_LABEL,
+                  url: resolved.loginUrl,
+                  window: loginWindow.state,
+                  onPress: loginWindow.open,
+                },
+          anonymous: screen.anonymous ? { busy: continuing, onPress: continueAnonymous } : null,
+        }
+      : null;
   let line: LoginView["line"] = null;
   // 첫 답이 오기 전에는 줄을 세우지 않는다. 로그인한 사람에게 "로그인하지 않음"이 잠깐 비치지 않게 하려는 것이다. 물을 곳을
-  // 잃었는데 받은 답이 없으면(주소를 직접 열었다) 더 기다릴 답이 없으므로 "로그인하지 않음"을 세운다.
+  // 잃었는데 받은 답이 없으면(주소를 직접 열었다) 더 기다릴 답이 없으므로 "로그인하지 않음"을 세운다. 만료 알림이 서는 화면은
+  // 알림이 로그인 단추를 들고 있어 줄에 단추를 세우지 않는다(단추가 둘이 되지 않게 한다).
   if (ready && (last !== null || openerGone)) {
     if (screen.kind === "signed-in") {
       line = {
@@ -278,7 +338,7 @@ export function ConnectedWidget({
                 onPress: logout.press,
               },
       };
-    } else if (loginButton !== null) {
+    } else if (loginButton !== null && screen.kind !== "expired") {
       // 질문이 막힌 화면은 단추를 안내(카드 등) 쪽에 두므로 줄에는 글만 선다.
       line = {
         kind: "logged-out",
@@ -299,6 +359,7 @@ export function ConnectedWidget({
     // 물을 곳을 잃었으면 답을 받지 못했다는 알림은 세우지 않는다. 그 알림의 "페이지를 새로 고쳐 주세요."는 이 창에 맞지 않고, 문장이
     // 까닭을 말한다. 로그아웃됐는지 모르므로 대화와 입력창은 그대로 남는다(lib/logout.ts 의 판정).
     logoutNote: openerGone ? null : logout.note,
+    expiry,
     onTouch: () => {
       if (asksAgainOnTouch(last)) {
         check();
@@ -357,7 +418,6 @@ export function ConnectedWidget({
             }
           : null
       }
-      overlay={null}
       notice={{
         summary: resolved.noticeSummary,
         full: resolved.noticeFull,
@@ -388,6 +448,8 @@ export function ConnectedWidget({
         received !== "ready" ||
         restore !== "ready" ||
         locked ||
+        // 만료 알림이 선 동안은 보내기만 막는다. 입력창의 글은 남아 사람이 고칠 수 있다(덮는 상자는 입력창을 덮는다).
+        expiry !== null ||
         openerGone ||
         phase !== "idle" ||
         (wait !== null && wait.remaining > 0)
@@ -413,8 +475,8 @@ export function ConnectedWidget({
         setDenial(null);
         send(request);
       }}
-      // "다시 보내기"는 그 교환의 요청을 다시 보낼 뿐이라 입력창을 비우지 않는다. 그 요청이 422·429 로 돌아오면
-      // 명세대로 입력창에 넣어, 쓰던 글을 덮는다(위 useConversation 의 onReturn).
+      // "다시 보내기"는 그 교환의 요청을 다시 보낼 뿐이라 입력창을 비우지 않는다. 그 요청이 401·422·429 로 돌아오면
+      // 되돌리는 글을 앞에 두고 입력창에 있던 글을 잇는다(위 useConversation 의 onReturn, lib/returned 의 mergeReturned).
       onRetry={(request) => {
         setDenial(null);
         send(request);
