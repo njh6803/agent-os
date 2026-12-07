@@ -37,7 +37,16 @@
 - 이 커밋이 더한 주석과 시험 이름 15줄에 용어집이 피하라는 옛 이름 "위젯 미리보기 페이지"가 쓰였다. 이름 바꾸기가 저장소 전체에 걸쳐 있어(`chore/rename-portal-to-widget-preview`) 이 티켓에서 일부만 고치지 않았다.
 - `CONTEXT.md`의 "운영자가 위젯 관리 화면에서 등록한다"는 화면이 아직 없는 지금은 앞선 말이다. 화면은 portal-admin이 짓는다.
 
-다시 돌린 명령: 고친 뒤 `pnpm -C web/apps/portal exec vitest run server/config.test.ts`(111개 통과)와 `uv run python tools/mutate.py --check`(변이 표 넷)를 돌렸다. 나머지는 커밋의 pre-commit 결과로 갈음한다.
+다시 돌린 명령: 고친 뒤 `pnpm -C web/apps/portal exec vitest run server/config.test.ts`(111개 통과)와 `uv run python tools/mutate.py --check`(변이 표 넷)를 돌렸다. 나머지는 커밋의 pre-commit 결과로 갈음한다. 첫 커밋 시도는 `web/apps/portal/server/config.ts`의 `MOVE_HINT`가 Prettier 형식(따옴표 모양)에 걸려 web-verify에서 빨갰다. 그 한 줄을 고치고 `pnpm -C web verify` 전체(3,802개 통과)를 돌린 뒤 다시 커밋해 pre-commit이 통과했다.
+
+## PR 직전 리뷰
+
+`coderabbit-review` 서브에이전트가 `coderabbit review --agent --include-untracked --base origin/dev`를 돌렸다(CLI 0.7.5, 파일 54개, 종료 코드 0). `auth status`는 `Plan: Free`, `Seat: not assigned`였는데 `review_completed`가 났으므로 CLI 축이다. 지적 2건은 모두 오탐이고 유효와 보류는 0건이다. 즉시 고칠 것은 없었다.
+
+- `web/apps/portal/e2e/acknowledge.e2e.ts` 140~143행, 토큰 응답을 기다리지 않고 호출 순서를 본다는 지적. 오탐이다. 덮개는 마지막 답이 `notice-required`가 아니게 될 때만 걷히고(`ConnectedWidget.tsx`의 `noticeRequired`, 이 세션이 읽어 확인했다), 걷힌 시점에는 토큰 요청이 이미 나간 뒤다. 확인 기록이 토큰 요청보다 먼저 가는 순서는 `browser/portal.ts`의 `tokenProviderOf`가 `acknowledgedNow`일 때 `recordAcknowledgement`를 기다린 뒤 토큰을 묻는 코드로 보장한다(이 세션이 읽어 확인했다).
+- `web/apps/portal/server/handler.ts` 253행, `notice-required` 응답을 위젯의 토큰 처리기에서 따로 가르라는 지적. 오탐이다. 위젯 쪽 처리는 이 기능의 앞 티켓(09~11)이 이미 넣었고, 포털의 응답 규약은 `acknowledge.e2e.ts`가 실제 끝점으로 본다.
+
+서브에이전트가 직접 읽은 `server/` 여덟 파일과 `browser/portal.ts`, e2e-standalone의 `files.ts`·`stack.ts`, 배포 틀 둘에서 보안·버그·성능 문제는 더 나오지 않았다.
 
 ## 회고
 
