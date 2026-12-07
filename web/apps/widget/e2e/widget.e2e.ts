@@ -498,6 +498,96 @@ test("고지 전문을 덮개나 카드로 보이게 등록한 위젯은 단추�
   await expect(frame.getByRole("dialog")).toHaveCount(0);
 });
 
+const EXAMPLE_QUESTIONS = ["배송은 언제 와요?", "환불은 어떻게 하나요?", "주문을 취소하고 싶어요."];
+
+test("위젯 설정의 예시 질문은 첫 화면에 서고, 누르면 입력창의 글을 두고 질문이 결말까지 가며, 새 대화에 다시 나온다", async ({
+  page,
+}) => {
+  const { siteOrigin } = stack();
+  const site = registerSite("e2e-examples", {
+    agent: "echo",
+    example_questions: EXAMPLE_QUESTIONS,
+  });
+  await page.goto(`${siteOrigin}/?site=${site}`);
+  const frame = widget(page);
+
+  const examples = frame.getByRole("group", { name: "예시 질문" });
+  await expect(examples.getByRole("button")).toHaveText(EXAMPLE_QUESTIONS);
+  const field = frame.getByRole("textbox", { name: "질문" });
+  await field.fill("쓰던 글");
+
+  await examples.getByRole("button", { name: EXAMPLE_QUESTIONS[0] }).click();
+
+  await expect(
+    frame
+      .getByRole("region", { name: "대화" })
+      .getByText(`출력: chars:${String(EXAMPLE_QUESTIONS[0]?.length)}`, { exact: true }),
+  ).toBeVisible();
+  await expect(examples).toHaveCount(0);
+  await expect(field).toHaveValue("쓰던 글");
+  await expect(field).toBeFocused();
+
+  await frame.getByRole("button", { name: "새 대화" }).click();
+  await expect(examples.getByRole("button")).toHaveText(EXAMPLE_QUESTIONS);
+});
+
+test("예시 질문은 넷까지만 서고, 100자를 넘는 질문은 서지 않으며 기록에 질문의 글이 없다", async ({
+  page,
+}) => {
+  const { siteOrigin } = stack();
+  const tooLong = `넘치는 질문 ${"가".repeat(100)}`;
+  const site = registerSite("e2e-examples-filter", {
+    agent: "echo",
+    example_questions: ["하나", tooLong, "둘", "셋", "넷", "다섯"],
+  });
+  const errors: string[] = [];
+  page.on("console", (message) => {
+    if (message.type() === "error") {
+      errors.push(message.text());
+    }
+  });
+  await page.goto(`${siteOrigin}/?site=${site}`);
+  const frame = widget(page);
+
+  await expect(frame.getByRole("group", { name: "예시 질문" }).getByRole("button")).toHaveText([
+    "하나",
+    "둘",
+    "셋",
+  ]);
+  expect(errors.some((text) => text.includes("example_questions"))).toBe(true);
+  expect(errors.some((text) => text.includes(tooLong))).toBe(false);
+});
+
+test("위젯 설정의 문의 링크는 고지 줄 오른쪽 끝에 서고 새 탭으로 열리며, mailto 주소는 서지 않는다", async ({
+  page,
+}) => {
+  const { siteOrigin } = stack();
+  const contact = "https://example.com/contact";
+  const site = registerSite("e2e-contact", { ...NOTICE_SETTINGS, contact_url: contact });
+  await page.goto(`${siteOrigin}/?site=${site}`);
+  let frame = widget(page);
+
+  const link = frame.getByRole("link", { name: /^문의하기/u });
+  await expect(link).toHaveAttribute("href", contact);
+  await expect(link).toHaveAttribute("target", "_blank");
+  await expect(link).toHaveAttribute("rel", "noopener");
+  const notice = await frame.getByRole("group", { name: "고지" }).boundingBox();
+  const box = await link.boundingBox();
+  if (notice === null || box === null) {
+    throw new Error("고지 묶음이나 문의 링크의 자리를 잴 수 없다");
+  }
+  expect(box.x).toBeGreaterThanOrEqual(notice.x + notice.width);
+
+  const mailSite = registerSite("e2e-contact-mailto", {
+    agent: "echo",
+    contact_url: "mailto:help@example.com",
+  });
+  await page.goto(`${siteOrigin}/?site=${mailSite}`);
+  frame = widget(page);
+  await expect(frame.getByRole("textbox", { name: "질문" })).toBeEnabled();
+  await expect(frame.getByRole("link")).toHaveCount(0);
+});
+
 test("등록되지 않은 사이트 이름을 준 iframe 위젯은 위험 알림을 보이고 입력을 막는다", async ({
   page,
 }) => {

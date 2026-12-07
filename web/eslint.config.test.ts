@@ -235,6 +235,9 @@ const SOURCES: Readonly<Record<string, string>> = {
   // 위젯이 열릴 때 값 파일을 받는 파일 하나도 전역 fetch 를 푼다. 같은 앱의 다른 파일은 그대로 막힌다.
   "apps/widget/lib/runtime.ts":
     'export async function 받는다(): Promise<Response> {\n  return fetch("/widget/runtime.json", { credentials: "omit" });\n}\n',
+  // 위젯이 창 없이 로그아웃 주소를 부르는 파일 하나도 전역 fetch 를 푼다. 옆 파일(fetch.ts)은 그대로 막힌다.
+  "apps/widget/lib/logout.ts":
+    'export async function 부른다(): Promise<Response> {\n  return fetch("https://shop.example/logout", { method: "POST", credentials: "include", redirect: "manual" });\n}\n',
   "apps/widget/lib/fetch.ts":
     'export async function 부른다(): Promise<Response> {\n  return fetch("/widget/runtime.json");\n}\n',
   "packages/api-client/src/client.ts":
@@ -628,6 +631,10 @@ const GREEN: readonly { readonly name: string; readonly path: string }[] = [
     name: "위젯의 값 파일 받기 파일의 전역 fetch",
     path: "apps/widget/lib/runtime.ts",
   },
+  {
+    name: "위젯의 창 없이 로그아웃하는 파일의 전역 fetch",
+    path: "apps/widget/lib/logout.ts",
+  },
 ];
 
 let fixture = "";
@@ -834,6 +841,23 @@ describe("위젯의 값 파일 받기 자리", () => {
   test("그 파일에서 globalThis 로 부른 EventSource 도 빨갛다", async () => {
     const path = join(fixture, "apps/widget/lib/runtime.ts");
     const source = 'export const 연결 = new globalThis.EventSource("/widget/events");\n';
+
+    expect(await ruleIdsAt(path, source)).toContain("no-restricted-properties");
+  });
+});
+
+// 창 없이 로그아웃하는 파일에서도 fetch 밖의 HTTP 전역은 막힌다.
+describe("위젯의 창 없이 로그아웃하는 자리", () => {
+  test("그 파일에서도 XMLHttpRequest 는 빨갛다", async () => {
+    const path = join(fixture, "apps/widget/lib/logout.ts");
+    const source = "export const 요청 = new XMLHttpRequest();\n";
+
+    expect(await ruleIdsAt(path, source)).toContain("no-restricted-globals");
+  });
+
+  test("그 파일에서 window 로 부른 EventSource 도 빨갛다", async () => {
+    const path = join(fixture, "apps/widget/lib/logout.ts");
+    const source = 'export const 연결 = new window.EventSource("/logout/events");\n';
 
     expect(await ruleIdsAt(path, source)).toContain("no-restricted-properties");
   });

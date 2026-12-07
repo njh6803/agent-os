@@ -37,8 +37,14 @@ export async function askAgent(
   await expect(output.or(failed)).toBeVisible({ timeout: ANSWER_MS });
   await expect(failed, "출력 대신 실패 알림이 섰다").toHaveCount(0);
 
-  // 숨긴 "출력: " 까지 그대로 싣는다. 떼는 것은 견주는 규칙(tests/screen_text.py)이 한다.
-  const text = (await output.textContent()) ?? "";
-  info.annotations.push({ type: SHOWN_ANNOTATION, description: JSON.stringify({ agent, text }) });
+  annotateShown(info, agent, (await output.textContent()) ?? "");
   return output;
+}
+
+/**
+ * 화면에 선 출력 `text` 를 주석으로 싣는다. 숨긴 "출력: " 까지 그대로 싣고, 떼는 것은 견주는 규칙(tests/screen_text.py)이
+ * 한다. 위젯을 다른 길로 여는 사례(`calc-window.llm.ts`)도 같은 주석을 쓴다.
+ */
+export function annotateShown(info: TestInfo, agent: string, text: string): void {
+  info.annotations.push({ type: SHOWN_ANNOTATION, description: JSON.stringify({ agent, text }) });
 }

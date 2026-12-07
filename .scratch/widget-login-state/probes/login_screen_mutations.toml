@@ -19,7 +19,7 @@ expect_output = ["expected '[]' to be"]
 [[mutation.edit]]
 file = "web/apps/widget/components/pages/drivers.ts"
 old = '''
-    } else if (authorized.because === "denied") {
+    } else if (authorized.because === "denied" || authorized.because === "no-opener") {
       session.hold(null);
     }
 '''

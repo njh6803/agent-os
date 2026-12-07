@@ -10,26 +10,42 @@
 // - 로그인 단추를 누른 뒤의 안내(`LoginNote`): 창을 열었으면 "새 창에서 로그인한 뒤 이 창으로 돌아와 주세요.", 열지 못했으면
 //   "새 창을 열지 못했습니다."와 로그인 페이지로 가는 링크다. 링크는 새 탭으로 열고 연결을 끊는다(`rel="noopener"`). 위젯이 그
 //   창의 손잡이를 들 수 없어 연결을 둘 까닭이 없다.
+// - 로그인한 줄의 "로그아웃" 단추(widget-login-state 티켓 08): 로그아웃 주소가 있을 때만 이름 오른쪽에 선다. 이름이 길면
+//   이름이 말줄임으로 줄고 단추는 줄지 않는다. 창 없이 부르는 동안은 불러오는 중이다. 새 창으로 여는 사이트는 로그인과 같은
+//   안내(`LogoutNote`)가 줄 아래에 선다. 글만 다르다("로그아웃", "로그아웃 페이지 열기").
 import { Button, Icon } from "@agent-os/ui";
-import type { LoginWindow } from "../../lib/login";
+import type { NewWindow } from "../../lib/newWindow";
 
 /** 로그인 단추 하나. 줄과 로그인 전 모양이 같은 단추를 그린다. */
 export interface LoginButton {
   readonly label: string;
   /** 주소의 검사를 지난 로그인 주소. 열지 못했을 때의 링크가 쓴다. */
   readonly url: string;
-  readonly window: LoginWindow;
+  readonly window: NewWindow;
   readonly onPress: () => void;
+  /** 쓸 수 없다. URL 방식의 창이 물을 곳을 잃은 화면의 안내 단추가 쓴다(줄은 `frozen` 으로 한꺼번에 막는다). */
+  readonly disabled?: boolean;
 }
 
-export function LoginNote({ window, url }: { readonly window: LoginWindow; readonly url: string }) {
+/** 새 창을 연 뒤의 안내 한 줄. 로그인과 로그아웃이 글만 달리 쓴다. 창을 열었으면 안내, 열지 못했으면 새 탭 링크다. */
+function WindowNote({
+  window,
+  url,
+  opened,
+  link,
+}: {
+  readonly window: NewWindow;
+  readonly url: string;
+  readonly opened: string;
+  readonly link: string;
+}) {
   if (window === "idle") {
     return null;
   }
   return (
     <p role="status" className="text-small text-text-muted">
       {window === "opened" ? (
-        "새 창에서 로그인한 뒤 이 창으로 돌아와 주세요."
+        opened
       ) : (
         <>
           새 창을 열지 못했습니다.{" "}
@@ -39,7 +55,7 @@ export function LoginNote({ window, url }: { readonly window: LoginWindow; reado
             rel="noopener"
             className="rounded-s text-accent underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
           >
-            로그인 페이지 열기
+            {link}
           </a>
         </>
       )}
@@ -47,29 +63,91 @@ export function LoginNote({ window, url }: { readonly window: LoginWindow; reado
   );
 }
 
-export type LoginLineProps =
+export function LoginNote({ window, url }: { readonly window: NewWindow; readonly url: string }) {
+  return (
+    <WindowNote
+      window={window}
+      url={url}
+      opened="새 창에서 로그인한 뒤 이 창으로 돌아와 주세요."
+      link="로그인 페이지 열기"
+    />
+  );
+}
+
+/** 이름 줄의 로그아웃 단추 하나. */
+export interface LogoutButton {
+  /** 주소의 검사를 지난 로그아웃 주소. 열지 못했을 때의 링크가 쓴다. */
+  readonly url: string;
+  readonly window: NewWindow;
+  /** 창 없이 부른 요청을 기다리는 중이다. */
+  readonly busy: boolean;
+  readonly onPress: () => void;
+}
+
+export function LogoutNote({ window, url }: { readonly window: NewWindow; readonly url: string }) {
+  return (
+    <WindowNote
+      window={window}
+      url={url}
+      opened="새 창에서 로그아웃한 뒤 이 창으로 돌아와 주세요."
+      link="로그아웃 페이지 열기"
+    />
+  );
+}
+
+/**
+ * 로그인 상태 줄. `frozen` 은 줄 안의 단추를 단추마다가 아니라 줄 하나의 상태로 막는다(로그인 단추와 로그아웃 단추가 모두 이
+ * 상태를 따른다). URL 방식의 창이 물을 곳을 잃은 화면이 켜고, 이름이나 "로그인하지 않음"은 앞서 받은 답대로 남는다.
+ */
+export type LoginLineProps = (
   | {
       readonly kind: "logged-out";
       /** null 이면 단추를 그리지 않는다(로그인해야 질문할 수 있는 화면은 단추를 모양 쪽에 둔다). */
       readonly button: LoginButton | null;
     }
-  | { readonly kind: "signed-in"; readonly name: string | null };
+  | {
+      readonly kind: "signed-in";
+      readonly name: string | null;
+      /** 로그아웃 주소가 있을 때만 준다. 없거나 null 이면 단추를 그리지 않는다. */
+      readonly logout?: LogoutButton | null;
+    }
+) & { readonly frozen?: boolean };
 
 export function LoginLine(props: LoginLineProps) {
+  const frozen = props.frozen === true;
   if (props.kind === "signed-in") {
+    const { logout = null } = props;
     return (
       <div
         role="group"
         aria-label="로그인 상태"
-        className="flex shrink-0 items-center gap-2 border-b border-border py-2 pr-2 pl-4"
+        className="flex shrink-0 flex-col gap-1 border-b border-border py-2 pr-2 pl-4"
       >
-        <span className="flex min-w-0 flex-1 items-center gap-2">
-          <span
-            aria-hidden="true"
-            className="size-2 shrink-0 rounded-full bg-signed-in-dot shadow-signed-in-dot"
-          />
-          <span className="min-w-0 truncate text-body font-medium">{props.name ?? "로그인됨"}</span>
-        </span>
+        <div className="flex items-center justify-between gap-2">
+          <span className="flex min-w-0 flex-1 items-center gap-2">
+            <span
+              aria-hidden="true"
+              className="size-2 shrink-0 rounded-full bg-signed-in-dot shadow-signed-in-dot"
+            />
+            <span className="min-w-0 truncate text-body font-medium">
+              {props.name ?? "로그인됨"}
+            </span>
+          </span>
+          {logout === null ? null : (
+            // 이름이 길어도 "로그아웃"은 줄지 않는다. 줄어드는 것은 이름이다.
+            <span className="shrink-0">
+              <Button
+                variant="secondary"
+                loading={logout.busy}
+                disabled={frozen}
+                onClick={logout.onPress}
+              >
+                로그아웃
+              </Button>
+            </span>
+          )}
+        </div>
+        {logout === null ? null : <LogoutNote window={logout.window} url={logout.url} />}
       </div>
     );
   }
@@ -83,7 +161,12 @@ export function LoginLine(props: LoginLineProps) {
       <div className="flex items-center justify-between gap-2">
         <span className="min-w-0 flex-1 truncate text-small text-text-muted">로그인하지 않음</span>
         {button === null ? null : (
-          <Button variant="secondary" data-login-press="true" onClick={button.onPress}>
+          <Button
+            variant="secondary"
+            data-login-press="true"
+            disabled={frozen}
+            onClick={button.onPress}
+          >
             {button.label}
           </Button>
         )}
@@ -117,7 +200,12 @@ export function LoginCard({
         <p className="text-body">{RECORDED}</p>
         <LoginNote window={button.window} url={button.url} />
         <div className="grid">
-          <Button variant="primary" data-login-press="true" onClick={button.onPress}>
+          <Button
+            variant="primary"
+            data-login-press="true"
+            disabled={button.disabled === true}
+            onClick={button.onPress}
+          >
             {button.label}
           </Button>
         </div>
@@ -134,7 +222,12 @@ export function LoginBar({ button }: { readonly button: LoginButton }) {
       <p className="text-small text-text-muted">{RECORDED}</p>
       <LoginNote window={button.window} url={button.url} />
       <div className="grid">
-        <Button variant="primary" data-login-press="true" onClick={button.onPress}>
+        <Button
+          variant="primary"
+          data-login-press="true"
+          disabled={button.disabled === true}
+          onClick={button.onPress}
+        >
           {button.label}
         </Button>
       </div>
@@ -156,7 +249,12 @@ export function LoginIntro({
       <p className="text-small text-text-muted">로그인하면 질문할 수 있습니다.</p>
       <LoginNote window={button.window} url={button.url} />
       <div className="mt-2">
-        <Button variant="primary" data-login-press="true" onClick={button.onPress}>
+        <Button
+          variant="primary"
+          data-login-press="true"
+          disabled={button.disabled === true}
+          onClick={button.onPress}
+        >
           {button.label}
         </Button>
       </div>

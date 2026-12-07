@@ -84,8 +84,8 @@ web/               pnpm 워크스페이스(Node 24, TypeScript 5.9). 파이썬�
                    tools/start.ts(루프백에만 띄우는 시작 래퍼. 이미지 안의 예외는 아래), testing/(페이지 테스트의 가짜 네트워크와 격리),
                    .storybook/·visual/(관리 화면의 Storybook 과 사진 비교. 스토리 테스트는 창 폭 둘의
                    admin-storybook-wide·admin-storybook-narrow 프로젝트), e2e/(실제 serve 를 지나는 Playwright)
-  apps/widget/     위젯(Next, basePath /widget). 사이트가 iframe 으로 여는 페이지와 사이트 페이지 안에 서는 커스텀
-                   요소의 번들(/widget/element.js). app/(라우팅과 레이아웃), components/(아토믹 층, pages/가 화면),
+  apps/widget/     위젯(Next, basePath /widget). 사이트가 iframe 으로 열거나 창으로 여는(URL 방식) 페이지와 사이트 페이지
+                   안에 서는 커스텀 요소의 번들(/widget/element.js). app/(라우팅과 레이아웃), components/(아토믹 층, pages/가 화면),
                    lib/(사이트가 준 질의를 읽는 embed, 두 방식이 나눠 쓰는 connection), element/(페이지 안 방식의
                    `<agent-os-widget>` 과 번들 입구), styles/(위젯 CSS),
                    tools/start.ts(루프백에만 띄우고(이미지 안의 예외는 아래) dev·start 에서 값 파일을 쓰고 start 에서 응답 머리 목록의 사본을 쓰고 build 에서 그 원본을 남기고 dev·build 에서 글꼴을 public/fonts/ 에 복사하고 번들을 짓는 시작 래퍼),
@@ -97,7 +97,7 @@ web/               pnpm 워크스페이스(Node 24, TypeScript 5.9). 파이썬�
                    가장 작은 요청 글자 수 상한을 끌어낸다. 허용 출처와 상한은 값 파일로 나가고, 허용 출처는 응답 머리 목록의 사본으로도 나간다.
                    빌드는 사이트 파일을 읽지 않고 frame-ancestors 를 'none' 으로 짓는다. 개발 서버에서만 next.config.ts 가 허용 출처를 frame-ancestors 에 싣는다),
                    .storybook/·visual/(위젯의 Storybook 과 사진 비교. 스토리 테스트는 widget-storybook 프로젝트),
-                   e2e/·playwright.config.ts(실제 serve·Next 앞의 같은 출처 중계 뒤에서 두 방식의 위젯을 미는 e2e.
+                   e2e/·playwright.config.ts(실제 serve·Next 앞의 같은 출처 중계 뒤에서 세 방식(iframe, 페이지 안, URL)의 위젯을 미는 e2e.
                    준비의 몸통은 packages/e2e-stack 이고 e2e/stack.ts 에는 위젯 빌드와 사이트 서버를 띄우는 일이 남는다),
                    EMBED.md(사이트 개발자가 읽는 임베드 안내)
   apps/portal/     위젯 미리보기 페이지(@agent-os/portal. Next 가 아니라 node:http 서버 하나이고 빌드 없이 node 가 타입만 벗겨 .ts 를

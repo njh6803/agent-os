@@ -281,18 +281,23 @@ new = '''
 # --- 위젯 전체(drivers.ts 와 하네스) -----------------------------------------------------------------------
 
 [[mutation]]
-name = "상태 답을 받지 못한 토큰과 같게 다루지 않으면 알림이 서지 않아 빨갛다"
+name = "상태 답을 받지 못한 토큰과 같게 다루지 않으면 보내려던 질문이 입력창으로 돌아오지 않아 빨갛다"
 runner = "pages"
-tests = ["apps/widget/components/pages/WidgetToken.test.tsx", "-t", "expired 로 답하면"]
+tests = ["apps/widget/components/pages/WidgetExpiry.test.tsx", "-t", "질문을 보내다 expired 를 받으면"]
 expect = "red"
-expect_output = ['Unable to find role="alert"']
+expect_output = ["Unable to find an element with the text: 다시 로그인하면 이 대화를 이어 갈 수 있습니다. 적어 둔 질문은"]
 
 [[mutation.edit]]
 file = "web/apps/widget/components/pages/drivers.ts"
 old = '''
   if (answer.kind !== "token" || bundle === null) {
     const because =
-      answer.kind === "signed-out" || answer.kind === "denied" ? answer.kind : "unreadable";
+      answer.kind === "signed-out" ||
+      answer.kind === "denied" ||
+      answer.kind === "expired" ||
+      answer.kind === "no-opener"
+        ? answer.kind
+        : "unreadable";
     return { kind: "no-token", because };
 '''
 new = '''

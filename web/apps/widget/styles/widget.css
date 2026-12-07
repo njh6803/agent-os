@@ -12,3 +12,14 @@
 @import "@agent-os/ui/theme.css";
 @source "../app";
 @source "../components";
+
+/*
+ * URL 방식 창의 열(components/templates/WidgetFrame 의 `window` 모양). 창이 열의 폭(`--spacing-panel`, 480px)보다 넓을 때만
+ * 양옆에 경계선 한 줄씩을 둔다. 창이 그 폭 이하이면 열이 창을 채우고 선은 없다. 열을 감싼 요소(`@container`)의 폭으로
+ * 재므로 창이 곧 그 요소이고, 스토리처럼 창 안에 작은 틀을 두어도 틀의 폭을 따른다. 조건은 `var()` 를 읽지 못해 폭을 적는다.
+ */
+@container (min-width: 481px) {
+  .window-column {
+    border-inline: 1px solid var(--border);
+  }
+}

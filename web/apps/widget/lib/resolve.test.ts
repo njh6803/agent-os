@@ -38,11 +38,27 @@ test("위젯 설정도 속성도 없으면 기본값이다", () => {
     noticeSummary: null,
     noticeFull: null,
     noticeFullStyle: "inline",
+    exampleQuestions: [],
+    exampleStyle: "list",
+    contactUrl: null,
     loginUrl: null,
     loginLabel: "로그인하고 질문하기",
     loginPromptStyle: "card",
+    logoutUrl: null,
+    logoutMethod: "background",
+    expiryNoticeStyle: "card",
+    tabTitle: null,
     problems: [],
   });
+});
+
+test("탭 제목은 위젯 설정이 주는 값이고 없으면 null 이다", () => {
+  const given = resolveWidget(
+    WITH_SITE,
+    settingsOf({ agent: "order-helper", tab_title: "주문 도우미 - 쇼핑몰" }),
+  );
+  expect(given.tabTitle).toBe("주문 도우미 - 쇼핑몰");
+  expect(resolveWidget(WITH_SITE, settingsOf({ agent: "order-helper" })).tabTitle).toBeNull();
 });
 
 test("고지의 세 항목은 위젯 설정이 정하고 임베드 속성이 없다", () => {
@@ -70,9 +86,14 @@ test("속성이 없으면 위젯 설정의 값으로 뜬다", () => {
       theme: "jacho",
       mode: "dark",
       placeholder: "질문을 적어 주세요",
+      example_questions: ["환불은 어떻게 하나요?", "배송은 얼마나 걸리나요?"],
+      contact_url: "https://shop.example.com/contact",
       login_url: "https://shop.example.com/login",
       login_label: "회원 로그인",
       login_prompt_style: "input_button",
+      logout_url: "https://shop.example.com/logout",
+      logout_method: "new_window",
+      expiry_notice_style: "banner",
     }),
   );
   expect(resolved).toEqual({
@@ -87,9 +108,16 @@ test("속성이 없으면 위젯 설정의 값으로 뜬다", () => {
     noticeSummary: null,
     noticeFull: null,
     noticeFullStyle: "inline",
+    exampleQuestions: ["환불은 어떻게 하나요?", "배송은 얼마나 걸리나요?"],
+    exampleStyle: "list",
+    contactUrl: "https://shop.example.com/contact",
     loginUrl: "https://shop.example.com/login",
     loginLabel: "회원 로그인",
     loginPromptStyle: "input_button",
+    logoutUrl: "https://shop.example.com/logout",
+    logoutMethod: "new_window",
+    expiryNoticeStyle: "banner",
+    tabTitle: null,
     problems: [],
   });
 });

@@ -1,12 +1,19 @@
 // 위젯의 첫 화면을 iframe 의 크기로 그린다. 폭은 지원하는 가장 좁은 320px 과 기준 폭(360px)을 넘는 400px 이고, 높이는
 // 화면 디자인의 예시 560px 이다(web-widget 명세 "임베드"의 크기). 미리보기의 afterEach 가 클래스를, addon-a11y 가
 // 접근성을, 사진 비교(visual/)가 그림을 판정한다.
-import { Button } from "@agent-os/ui";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState, type ComponentProps, type ReactNode } from "react";
 import { expect, fn, waitFor, within } from "storybook/test";
 import type { Exchange } from "../../lib/conversation";
-import { NO_NOTICE, WidgetScreen, type NoticeProps } from "./WidgetScreen";
+import type { ExampleStyle } from "../../lib/examples";
+import {
+  NO_EXAMPLES,
+  NO_NOTICE,
+  WidgetScreen,
+  type ExampleProps,
+  type LoginView,
+  type NoticeProps,
+} from "./WidgetScreen";
 
 const HEIGHT = 560;
 
@@ -21,8 +28,9 @@ const meta = {
     login: { line: null, gate: null, denial: null, onTouch: fn() },
     heading: "주문 도우미",
     modeSwitch: { dark: false, onChange: fn() },
-    overlay: null,
     notice: NO_NOTICE,
+    examples: NO_EXAMPLES,
+    contactUrl: null,
     intro: "주문, 배송, 환불을 물어볼 수 있습니다.",
     placeholder: "무엇을 도와드릴까요?",
     misconfigured: false,
@@ -48,7 +56,7 @@ const meta = {
   },
   decorators: [
     (Story, { parameters }) => (
-      <Sized width={parameters["width"] === 400 ? 400 : 320}>
+      <Sized width={typeof parameters["width"] === "number" ? parameters["width"] : 320}>
         <Story />
       </Sized>
     ),
@@ -517,30 +525,35 @@ export const ModeSwitchHidden: Story = {
   },
 };
 
-const COVER_NAME = "질문하기 전에 읽어 주세요";
+const LOGIN_URL = "https://shop.example.com/login";
 
-/** 덮개 안쪽의 내용. 덮개가 안쪽 차림을 정하지 않아 이 스토리가 제목과 확인 단추를 그린다. */
-function CoverBody({ onClose }: { readonly onClose?: () => void }) {
-  return (
-    <div className="flex min-h-0 flex-1 flex-col gap-4 p-4">
-      <h2 className="text-title font-semibold">{COVER_NAME}</h2>
-      <p className="min-h-0 flex-1 overflow-y-auto text-body">
-        이 위젯에서 보낸 질문과 받은 출력은 기록됩니다.
-      </p>
-      <Button variant="primary" onClick={onClose}>
-        확인하고 질문하기
-      </Button>
-    </div>
-  );
+function loginButton(
+  window: "idle" | "opened" | "blocked" = "idle",
+  label = "로그인하고 질문하기",
+) {
+  return { label, url: LOGIN_URL, window, onPress: fn() };
 }
 
+/** 만료 알림 덮개의 이름이자 제목. */
+const COVER_NAME = "로그인 시간이 끝났습니다";
+
+/** 만료 알림을 덮는 상자로 보이는 로그인 상태. 덮개 자리의 기본 틀로 쓴다(고지 확인 덮개는 아래 고지 스토리가 본다). */
+const COVER_LOGIN: LoginView = {
+  line: null,
+  gate: null,
+  denial: null,
+  expiry: { style: "overlay", login: loginButton("idle", "다시 로그인"), anonymous: null },
+  onTouch: fn(),
+};
+
 /**
- * 덮개가 선 화면(화면 디자인 mk-02). 대화 자리와 입력 자리를 불투명한 면이 덮고 위쪽 띠는 남는다. 덮개는 이름이 붙은
+ * 덮개가 선 화면(화면 디자인 mk-02, mk-08). 대화 자리와 입력 자리를 불투명한 면이 덮고 위쪽 띠는 남는다. 덮개는 이름이 붙은
  * 대화상자로 찾아지고 열리면 포커스가 그 안으로 들어가며, 덮인 입력창은 포커스를 받지 못한다(실제 브라우저의 `inert`).
  */
 export const Covered: Story = {
   args: {
-    overlay: { name: COVER_NAME, body: <CoverBody /> },
+    login: COVER_LOGIN,
+    sendBlocked: true,
     newConversationDisabled: true,
   },
   play: async ({ canvasElement }) => {
@@ -562,41 +575,43 @@ export const CoveredWideDark: Story = {
   parameters: { width: 400 },
   globals: { mode: "dark" },
   args: {
-    overlay: { name: COVER_NAME, body: <CoverBody /> },
+    login: COVER_LOGIN,
+    sendBlocked: true,
     newConversationDisabled: true,
   },
 };
 
-/** 덮개를 열어 두었다가 확인 단추로 닫는 화면. 닫으면 덮개를 걷고 포커스를 입력창으로 보내는 것까지 본다. */
+/** 덮개를 열어 두었다가 "다시 로그인"으로 닫는 화면. 닫으면 덮개를 걷고 포커스를 입력창으로 보내는 것까지 본다. */
 function Cycle(args: ComponentProps<typeof WidgetScreen>) {
   const [open, setOpen] = useState(true);
   return (
     <WidgetScreen
       {...args}
-      overlay={
-        open
+      login={{
+        ...COVER_LOGIN,
+        expiry: open
           ? {
-              name: COVER_NAME,
-              body: (
-                <CoverBody
-                  onClose={() => {
-                    setOpen(false);
-                  }}
-                />
-              ),
+              style: "overlay",
+              login: {
+                ...loginButton("idle", "다시 로그인"),
+                onPress: () => {
+                  setOpen(false);
+                },
+              },
+              anonymous: null,
             }
-          : null
-      }
+          : null,
+      }}
     />
   );
 }
 
-/** 덮개가 열리면 포커스가 안의 확인 단추로 들어가고, 닫으면 포커스가 입력창으로 간다. */
+/** 덮개가 열리면 포커스가 안의 단추로 들어가고, 닫으면 포커스가 입력창으로 간다. */
 export const CoverAndClose: Story = {
   render: (args) => <Cycle {...args} />,
   play: async ({ canvasElement, userEvent }) => {
     const canvas = within(canvasElement);
-    const confirm = canvas.getByRole("button", { name: "확인하고 질문하기" });
+    const confirm = canvas.getByRole("button", { name: "다시 로그인" });
     await expect(confirm).toHaveFocus();
     await userEvent.click(confirm);
     await expect(canvas.queryByRole("dialog")).toBeNull();
@@ -875,38 +890,44 @@ export const NoticeGateAcknowledge: Story = {
   },
 };
 
-const LOGIN_URL = "https://shop.example.com/login";
-
-function loginButton(
-  window: "idle" | "opened" | "blocked" = "idle",
-  label = "로그인하고 질문하기",
-) {
-  return { label, url: LOGIN_URL, window, onPress: fn() };
-}
-
 const LOCKED_LINE = { kind: "logged-out", button: null } as const;
 
-/** 로그인한 사람. 위쪽 띠 아래의 줄에 형광 초록 점과 이름이 선다. */
+const LOGOUT_URL = "https://shop.example.com/logout";
+
+/** 이름 줄의 로그아웃 단추. 창 없이 부르는 사이트의 기본 모양이 `idle` 이다. */
+function logoutButton(options: { window?: "idle" | "opened" | "blocked"; busy?: boolean } = {}) {
+  const { window = "idle", busy = false } = options;
+  return { url: LOGOUT_URL, window, busy, onPress: fn() };
+}
+
+/** 로그인한 사람. 위쪽 띠 아래의 줄에 형광 초록 점과 이름이 서고, 로그아웃 주소가 있으면 오른쪽에 "로그아웃"이 선다(`mk-04`). */
 export const SignedIn: Story = {
   args: {
-    login: { line: { kind: "signed-in", name: "김지수" }, gate: null, denial: null, onTouch: fn() },
+    login: {
+      line: { kind: "signed-in", name: "김지수", logout: logoutButton() },
+      gate: null,
+      denial: null,
+      onTouch: fn(),
+    },
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const line = canvas.getByRole("group", { name: "로그인 상태" });
     await expect(within(line).getByText("김지수")).toBeVisible();
+    await expect(within(line).getByRole("button", { name: "로그아웃" })).toBeEnabled();
     // 점은 꾸밈이라 화면 읽기 프로그램에 숨긴다.
     await expect(line.querySelector("[aria-hidden='true']")).not.toBeNull();
   },
 };
 
-/** 이름이 길면 한 줄로 두고 말줄임으로 줄인다. */
+/** 이름이 길면 이름이 한 줄 말줄임으로 줄고 "로그아웃"은 줄지 않는다(`mk-07`). */
 export const SignedInLongName: Story = {
   args: {
     login: {
       line: {
         kind: "signed-in",
         name: "아주아주긴이름을가진사용자의이름이이렇게길게이어지는경우에도줄이한줄입니다@example.com",
+        logout: logoutButton(),
       },
       gate: null,
       denial: null,
@@ -917,6 +938,106 @@ export const SignedInLongName: Story = {
     const canvas = within(canvasElement);
     const name = canvas.getByText(/^아주아주긴이름/);
     await expect(getComputedStyle(name).textOverflow).toBe("ellipsis");
+    const line = canvas.getByRole("group", { name: "로그인 상태" });
+    const button = within(line).getByRole("button", { name: "로그아웃" });
+    // 단추의 글이 잘리지 않고 단추가 줄 안에 든다.
+    await expect(button.scrollWidth).toBeLessThanOrEqual(button.clientWidth);
+    await expect(button.getBoundingClientRect().right).toBeLessThanOrEqual(
+      line.getBoundingClientRect().right,
+    );
+  },
+};
+
+/** 창 없이 부른 로그아웃 요청을 기다리는 동안. 단추가 불러오는 중이고 눌러도 아무 일이 없다. */
+export const LogoutInProgress: Story = {
+  args: {
+    login: {
+      line: { kind: "signed-in", name: "김지수", logout: logoutButton({ busy: true }) },
+      gate: null,
+      denial: null,
+      onTouch: fn(),
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const button = within(canvasElement).getByRole("button", { name: "로그아웃" });
+    await expect(button).toHaveAttribute("aria-busy", "true");
+  },
+};
+
+/** 로그아웃되지 않았을 때. 이름 줄과 대화는 그대로이고 대화 끝에 위험 알림이 선다(`mk-10`). */
+export const LogoutFailed: Story = {
+  args: {
+    login: {
+      line: { kind: "signed-in", name: "김지수", logout: logoutButton() },
+      gate: null,
+      denial: null,
+      logoutNote: "failed",
+      onTouch: fn(),
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const alert = canvas.getByRole("alert");
+    await expect(within(alert).getByText("로그아웃하지 못했습니다.")).toBeVisible();
+    await expect(
+      within(alert).getByText("아직 로그인되어 있습니다. 잠시 뒤 다시 눌러 주세요."),
+    ).toBeVisible();
+    await expect(canvas.getByText("김지수")).toBeVisible();
+  },
+};
+
+/** 답을 받지 못해 로그아웃됐는지 판정하지 못했을 때. 경고 알림이 서고 화면은 그대로다. */
+export const LogoutUnreceived: Story = {
+  args: {
+    login: {
+      line: { kind: "signed-in", name: "김지수", logout: logoutButton() },
+      gate: null,
+      denial: null,
+      logoutNote: "unreceived",
+      onTouch: fn(),
+    },
+  },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByText("로그인 정보를 받지 못했습니다.")).toBeVisible();
+  },
+};
+
+/** 로그아웃 주소를 새 창으로 연 뒤. 줄 아래에 안내가 서고 단추는 다시 누를 수 있다. */
+export const LogoutWindowOpened: Story = {
+  args: {
+    login: {
+      line: { kind: "signed-in", name: "김지수", logout: logoutButton({ window: "opened" }) },
+      gate: null,
+      denial: null,
+      onTouch: fn(),
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(
+      canvas.getByText("새 창에서 로그아웃한 뒤 이 창으로 돌아와 주세요."),
+    ).toBeVisible();
+    await expect(canvas.getByRole("button", { name: "로그아웃" })).toBeEnabled();
+  },
+};
+
+/** 브라우저가 새 창을 막았을 때. 로그아웃 페이지로 가는 링크가 새 탭으로 열린다. */
+export const LogoutWindowBlocked: Story = {
+  args: {
+    login: {
+      line: { kind: "signed-in", name: "김지수", logout: logoutButton({ window: "blocked" }) },
+      gate: null,
+      denial: null,
+      onTouch: fn(),
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText(/새 창을 열지 못했습니다\./)).toBeVisible();
+    const link = canvas.getByRole("link", { name: "로그아웃 페이지 열기" });
+    await expect(link).toHaveAttribute("href", LOGOUT_URL);
+    await expect(link).toHaveAttribute("target", "_blank");
+    await expect(link).toHaveAttribute("rel", "noopener");
   },
 };
 
@@ -1092,5 +1213,576 @@ export const DeniedLockedWideDark: Story = {
     const canvas = within(canvasElement);
     await expect(canvas.getByText("로그인이 거절되었습니다.")).toBeVisible();
     await expect(canvas.getByRole("textbox", { name: "질문" })).toBeDisabled();
+  },
+};
+
+const EXAMPLES = ["배송은 언제 와요?", "환불은 어떻게 하나요?", "주문을 취소하고 싶어요."];
+
+function examplesOf(style: ExampleStyle, questions: readonly string[] = EXAMPLES): ExampleProps {
+  return { questions, style, onAsk: fn() };
+}
+
+/** 첫 화면의 예시 질문(기본 모양인 세로 목록). 안내 아래에 이름 붙은 묶음 "예시 질문"이 서고 눈에 보이는 제목은 없다. */
+export const ExamplesList: Story = {
+  args: { examples: examplesOf("list") },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const group = canvas.getByRole("group", { name: "예시 질문" });
+    await expect(within(group).getAllByRole("button")).toHaveLength(3);
+    await expect(within(group).queryByRole("heading")).toBeNull();
+  },
+};
+
+/** 알약 모양. 위젯 설정으로는 고를 수 없어 스토리가 속성으로 직접 준다. */
+export const ExamplesPillsWide: Story = {
+  args: { examples: examplesOf("pills") },
+  parameters: { width: 400 },
+  play: async ({ canvasElement }) => {
+    const group = within(canvasElement).getByRole("group", { name: "예시 질문" });
+    await expect(within(group).getAllByRole("button")).toHaveLength(3);
+  },
+};
+
+/** 입력창 위의 띠 모양. 대화 자리 밖, 입력창 바로 위에 선다. 다크로 그려 본다. */
+export const ExamplesBandDark: Story = {
+  args: { examples: examplesOf("band") },
+  parameters: { width: 400 },
+  globals: { mode: "dark" },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const group = canvas.getByRole("group", { name: "예시 질문" });
+    await expect(canvas.getByRole("main")).not.toContainElement(group);
+    const box = canvas.getByRole("textbox", { name: "질문" }).getBoundingClientRect();
+    await expect(group.getBoundingClientRect().bottom).toBeLessThanOrEqual(box.top);
+  },
+};
+
+function longQuestion(n: number): string {
+  return `${String(n)}번째 ${"가나다라마바사아자차".repeat(10)}`.slice(0, 100);
+}
+
+const LONG_QUESTIONS = [1, 2, 3, 4].map(longQuestion);
+
+/**
+ * 100자짜리 질문 넷을 가장 좁은 폭에 그린다. 글은 단추 안에서 줄을 바꾸고(단추 밖으로 넘치지 않고), 넘치는 높이는 대화
+ * 자리가 세로로 스크롤한다. 스크롤하는 칸이 키보드로 닿을 수 있어야 해서(axe `scrollable-region-focusable`) 안의 단추가
+ * 포커스를 받는지를 axe 가 함께 본다.
+ */
+export const ExamplesLongFour: Story = {
+  args: { examples: examplesOf("list", LONG_QUESTIONS) },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const main = canvas.getByRole("main");
+    await expect(LONG_QUESTIONS.every((question) => question.length === 100)).toBe(true);
+    const group = canvas.getByRole("group", { name: "예시 질문" });
+    for (const button of within(group).getAllByRole("button")) {
+      // 공백 없이 이어진 100자도 단추 안에서 줄을 바꾼다.
+      await expect(button).toHaveStyle({ overflowWrap: "anywhere" });
+      await expect(button.scrollWidth).toBeLessThanOrEqual(button.clientWidth);
+    }
+    await expect(main.scrollHeight).toBeGreaterThan(main.clientHeight);
+    await expect(main.scrollWidth).toBeLessThanOrEqual(main.clientWidth);
+  },
+};
+
+/** 키보드로 누른다. 포커스를 받은 예시 질문에서 Enter 를 치면 그 글이 질문으로 나가고 입력창의 글은 건드리지 않는다. */
+export const ExamplesAskByKeyboard: Story = {
+  args: { examples: examplesOf("list"), draft: "쓰던 글" },
+  play: async ({ canvasElement, args, userEvent }) => {
+    const canvas = within(canvasElement);
+    canvas.getByRole("button", { name: "환불은 어떻게 하나요?" }).focus();
+    await userEvent.keyboard("{Enter}");
+    await expect(args.examples.onAsk).toHaveBeenCalledTimes(1);
+    await expect(args.examples.onAsk).toHaveBeenCalledWith("환불은 어떻게 하나요?");
+    await expect(args.onSend).not.toHaveBeenCalled();
+    await expect(args.onDraftChange).not.toHaveBeenCalled();
+    await expect(canvas.getByRole("textbox", { name: "질문" })).toHaveValue("쓰던 글");
+  },
+};
+
+/**
+ * 대화가 한 번이라도 시작되었으면 예시 질문이 서지 않는다. 끝난 대화로 그려 보내기가 막힌 덕에 숨는 것이 아니라 "대화가 비어
+ * 있어야 한다"는 규칙으로 숨는지 본다. 띠 모양으로 그리는 까닭은, 세로 목록은 대화가 있으면 안내 화면 자체가 그려지지 않아
+ * 이 규칙이 없어도 같게 보이기 때문이다.
+ */
+export const ExamplesHiddenInConversation: Story = {
+  args: {
+    examples: examplesOf("band"),
+    exchanges: [
+      {
+        id: 0,
+        request: "배송은 언제 와요?",
+        runId: "run_0",
+        calling: [],
+        tools: [],
+        approvals: [],
+        outcome: { kind: "finished", output: "내일 도착합니다." },
+      },
+    ],
+  },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).queryByRole("group", { name: "예시 질문" })).toBeNull();
+  },
+};
+
+/** 질문을 보낼 수 없는 때(로그인해야 하는 사이트의 로그인 전)에는 예시 질문이 서지 않는다. */
+export const ExamplesHiddenWhenLocked: Story = {
+  args: {
+    examples: examplesOf("list"),
+    login: {
+      line: LOCKED_LINE,
+      gate: { kind: "button", style: "card", button: loginButton() },
+      denial: null,
+      onTouch: fn(),
+    },
+    sendBlocked: true,
+    newConversationDisabled: true,
+  },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).queryByRole("group", { name: "예시 질문" })).toBeNull();
+  },
+};
+
+const CONTACT = "https://example.com/contact";
+/** 화면 읽기 프로그램이 읽는 링크 이름. CSS 가 있으면 글 사이에 공백이 낀다(components/molecules/ContactLink.tsx 의 주석). */
+const LINK_NAME = /^문의하기\s?\(새 탭에서 열림\)$/;
+
+/** 문의 링크만 있는 줄. 입력창 아래 줄의 오른쪽 끝에 "문의하기"가 서고 새 탭으로 열린다고 읽힌다. */
+export const ContactLinkAlone: Story = {
+  args: { contactUrl: CONTACT },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const link = canvas.getByRole("link", { name: LINK_NAME });
+    await expect(link).toHaveAttribute("href", CONTACT);
+    await expect(link).toHaveAttribute("target", "_blank");
+    await expect(link).toHaveAttribute("rel", "noopener");
+    const row = link.parentElement;
+    // 고지가 없는 줄이라 링크가 줄의 오른쪽 끝에 붙는다(줄의 오른쪽 안쪽 여백 16px 만 남는다).
+    await expect(row).toHaveStyle({ justifyContent: "flex-end" });
+    await expect(row?.getBoundingClientRect().right).toBeCloseTo(
+      link.getBoundingClientRect().right + 16,
+      0,
+    );
+    await expect(getComputedStyle(link).textDecorationLine).toBe("underline");
+  },
+};
+
+/**
+ * 고지 줄과 문의 링크가 한 줄에 서는 가장 좁은 폭. 글이 길어도 링크는 줄어들거나 줄을 바꾸지 않고 오른쪽 끝에 남으며, 링크는
+ * 고지 묶음 밖이다.
+ */
+export const NoticeLineWithContact: Story = {
+  args: { notice: noticeOf({}), contactUrl: CONTACT },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const group = canvas.getByRole("group", { name: "고지" });
+    const link = canvas.getByRole("link", { name: LINK_NAME });
+    await expect(group).not.toContainElement(link);
+    const box = link.getBoundingClientRect();
+    await expect(box.left).toBeGreaterThanOrEqual(group.getBoundingClientRect().right);
+    await expect(box.height).toBeLessThan(40);
+  },
+};
+
+// --- 만료 알림(widget-login-state 티켓 09, 디자인 `mk-08`과 `ch-expiry-1~3`) ---
+
+type ExpiryOptions = {
+  readonly style: "card" | "overlay" | "banner";
+  readonly login?: ReturnType<typeof loginButton> | null;
+  readonly anonymous?: { readonly busy: boolean; readonly onPress: () => void } | null;
+};
+
+/** 만료 알림이 선 로그인 상태. 로그인 주소가 있는 사이트가 기본이다. */
+function expiredLogin({
+  style,
+  login = loginButton("idle", "다시 로그인"),
+  anonymous = null,
+}: ExpiryOptions): LoginView {
+  return {
+    line: null,
+    gate: null,
+    denial: null,
+    onTouch: fn(),
+    expiry: { style, login, anonymous },
+  };
+}
+
+const RETURNED_QUESTION = "1,284 더하기 3,716은?";
+const EXPIRY_FIRST = "다시 로그인하면 이 대화를 이어 갈 수 있습니다.";
+const EXPIRY_KEPT = "적어 둔 질문은 입력창에 남아 있습니다.";
+
+/** 카드, 되돌린 질문이 있을 때. 지난 대화 아래에 카드가 서고 둘째 문장이 보이며 입력창에 글이 남는다. 보내기만 막힌다. */
+export const ExpiryCardKept: Story = {
+  args: {
+    login: expiredLogin({ style: "card" }),
+    exchanges: [FINISHED_EXCHANGE],
+    draft: RETURNED_QUESTION,
+    sendBlocked: true,
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const card = canvas.getByRole("group", { name: "로그인 시간 만료" });
+    await expect(within(card).getByText(`${EXPIRY_FIRST} ${EXPIRY_KEPT}`)).toBeVisible();
+    await expect(within(card).getByRole("button", { name: "다시 로그인" })).toBeVisible();
+    await expect(canvas.getByRole("textbox", { name: "질문" })).toHaveValue(RETURNED_QUESTION);
+    await expect(canvas.getByRole("textbox", { name: "질문" })).toBeEnabled();
+    await expect(canvas.getByRole("button", { name: "보내기" })).toBeDisabled();
+    await expect(canvas.getByText("어제 주문한 우산 배송 어디쯤이에요?")).toBeVisible();
+  },
+};
+
+/** 카드, 되돌린 질문이 없을 때. 둘째 문장이 없다. 다크로 그려 본다. */
+export const ExpiryCardEmptyDark: Story = {
+  args: {
+    login: expiredLogin({ style: "card" }),
+    exchanges: [FINISHED_EXCHANGE],
+    sendBlocked: true,
+  },
+  globals: { mode: "dark" },
+  play: async ({ canvasElement }) => {
+    const card = within(canvasElement).getByRole("group", { name: "로그인 시간 만료" });
+    await expect(within(card).getByText(EXPIRY_FIRST)).toBeVisible();
+    await expect(within(card).queryByText(EXPIRY_KEPT, { exact: false })).toBeNull();
+  },
+};
+
+/** 덮는 상자, 되돌린 질문이 있을 때. 덮개가 대화와 입력창을 덮고 단추는 주 "다시 로그인"이 먼저다. */
+export const ExpiryOverlayKept: Story = {
+  args: {
+    login: expiredLogin({ style: "overlay" }),
+    exchanges: [FINISHED_EXCHANGE],
+    draft: RETURNED_QUESTION,
+    sendBlocked: true,
+  },
+  play: async ({ canvasElement }) => {
+    const dialog = within(canvasElement).getByRole("dialog", { name: "로그인 시간이 끝났습니다" });
+    await expect(within(dialog).getByText(`${EXPIRY_FIRST} ${EXPIRY_KEPT}`)).toBeVisible();
+    await expect(within(dialog).getByRole("button", { name: "다시 로그인" })).toBeVisible();
+  },
+};
+
+/** 덮는 상자, 되돌린 질문이 없을 때. */
+export const ExpiryOverlayEmpty: Story = {
+  args: {
+    login: expiredLogin({ style: "overlay" }),
+    exchanges: [FINISHED_EXCHANGE],
+    sendBlocked: true,
+  },
+  parameters: { width: 400 },
+  play: async ({ canvasElement }) => {
+    const dialog = within(canvasElement).getByRole("dialog", { name: "로그인 시간이 끝났습니다" });
+    await expect(within(dialog).getByText(EXPIRY_FIRST)).toBeVisible();
+  },
+};
+
+/** 띠, 되돌린 질문이 있을 때. 입력창 위에 서고 제목에 마침표가 붙으며 둘째 문장이 없다. */
+export const ExpiryBannerKept: Story = {
+  args: {
+    login: expiredLogin({ style: "banner" }),
+    exchanges: [FINISHED_EXCHANGE],
+    draft: RETURNED_QUESTION,
+    sendBlocked: true,
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText("로그인 시간이 끝났습니다.")).toBeVisible();
+    await expect(canvas.getByText("다시 로그인하면 이 대화를 이어 갑니다.")).toBeVisible();
+    await expect(canvas.queryByText(EXPIRY_KEPT, { exact: false })).toBeNull();
+    await expect(canvas.getByRole("textbox", { name: "질문" })).toHaveValue(RETURNED_QUESTION);
+  },
+};
+
+/** 띠, 되돌린 질문이 없을 때. 다크, 기준 폭을 넘는 폭이다. */
+export const ExpiryBannerEmptyWideDark: Story = {
+  args: {
+    login: expiredLogin({ style: "banner" }),
+    exchanges: [FINISHED_EXCHANGE],
+    sendBlocked: true,
+  },
+  parameters: { width: 400 },
+  globals: { mode: "dark" },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByText("로그인 시간이 끝났습니다.")).toBeVisible();
+  },
+};
+
+/** 사이트가 익명 계속을 허락한 만료. 보조 "로그인 없이 계속"이 먼저, 주 "다시 로그인"이 나중이고 단추 아래에 흐린 안내가 선다. */
+export const ExpiryAnonymous: Story = {
+  args: {
+    login: expiredLogin({ style: "card", anonymous: { busy: false, onPress: fn() } }),
+    exchanges: [FINISHED_EXCHANGE],
+    draft: RETURNED_QUESTION,
+    sendBlocked: true,
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const card = canvas.getByRole("group", { name: "로그인 시간 만료" });
+    const buttons = within(card).getAllByRole("button");
+    await expect(buttons.map((button) => button.textContent)).toEqual([
+      "로그인 없이 계속",
+      "다시 로그인",
+    ]);
+    await expect(
+      within(card).getByText("로그인 없이 계속하면 새 대화로 시작합니다."),
+    ).toBeVisible();
+  },
+};
+
+/** "로그인 없이 계속"의 답을 기다리는 중. 단추가 불러오는 중이 된다. */
+export const ExpiryAnonymousBusy: Story = {
+  args: {
+    login: expiredLogin({ style: "card", anonymous: { busy: true, onPress: fn() } }),
+    exchanges: [FINISHED_EXCHANGE],
+    sendBlocked: true,
+  },
+  play: async ({ canvasElement }) => {
+    const card = within(canvasElement).getByRole("group", { name: "로그인 시간 만료" });
+    await expect(within(card).getByRole("button", { name: "로그인 없이 계속" })).toHaveAttribute(
+      "aria-busy",
+      "true",
+    );
+  },
+};
+
+/** 로그인 주소가 없는 만료. "다시 로그인"이 없고 이 사이트에서 로그인하라는 글이 선다. */
+export const ExpiryWithoutLoginUrl: Story = {
+  args: {
+    login: expiredLogin({ style: "card", login: null }),
+    exchanges: [FINISHED_EXCHANGE],
+    sendBlocked: true,
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const card = canvas.getByRole("group", { name: "로그인 시간 만료" });
+    await expect(
+      within(card).getByText("이 사이트에서 다시 로그인한 뒤 이 창으로 돌아와 주세요."),
+    ).toBeVisible();
+    await expect(canvas.queryByRole("button", { name: "다시 로그인" })).toBeNull();
+  },
+};
+
+/**
+ * 입력창 위의 띠 차례. 위에서부터 예시 질문의 띠, 만료 알림의 띠, 지금의 띠(끊김을 잇는 중)가 한 화면에 서고, 지금의 띠가
+ * 입력창 바로 위에 남는다. 질문을 보낼 수 있는 화면으로 그려 예시 질문이 선다.
+ */
+export const BandOrder: Story = {
+  args: {
+    login: expiredLogin({ style: "banner" }),
+    examples: examplesOf("band"),
+    reconnect: { kind: "cut" },
+  },
+  parameters: { width: 400 },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const examples = canvas.getByRole("group", { name: "예시 질문" });
+    const expiry = canvas.getByText("로그인 시간이 끝났습니다.");
+    const box = canvas.getByRole("textbox", { name: "질문" });
+    await expect(examples.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+      expiry.getBoundingClientRect().top,
+    );
+    await expect(expiry.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+      box.getBoundingClientRect().top,
+    );
+  },
+};
+
+/** 로그인 모드 사이트의 로그인 전(`mk-05`·`sa-04`). 고지 줄이 없고 문의 링크만 입력창 아래 줄의 오른쪽 끝에 혼자 선다. 예시 질문도 없다. */
+export const LoginModeBeforeLogin: Story = {
+  args: {
+    login: {
+      line: LOCKED_LINE,
+      gate: { kind: "button", style: "card", button: loginButton() },
+      denial: null,
+      onTouch: fn(),
+    },
+    notice: noticeOf({}),
+    examples: examplesOf("list"),
+    contactUrl: CONTACT,
+    sendBlocked: true,
+    newConversationDisabled: true,
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.queryByRole("group", { name: "고지" })).toBeNull();
+    await expect(canvas.getByRole("link", { name: LINK_NAME })).toBeVisible();
+    await expect(canvas.queryByRole("group", { name: "예시 질문" })).toBeNull();
+  },
+};
+
+/** 로그인한 뒤의 첫 화면(`sa-03`). 이름 줄 아래에 예시 질문이 서고, 고지 줄의 오른쪽 끝에 문의 링크가 선다. */
+export const AfterLoginFirstScreen: Story = {
+  args: {
+    login: {
+      line: { kind: "signed-in", name: "김지수", logout: logoutButton() },
+      gate: null,
+      denial: null,
+      onTouch: fn(),
+    },
+    notice: noticeOf({}),
+    examples: examplesOf("list"),
+    contactUrl: CONTACT,
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole("group", { name: "예시 질문" })).toBeVisible();
+    await expect(canvas.getByRole("group", { name: "고지" })).toBeVisible();
+    await expect(canvas.getByRole("link", { name: LINK_NAME })).toBeVisible();
+  },
+};
+
+/** 로그인한 뒤 고지를 확인하기 전(`mk-05`). 덮개 위에도 이름 줄이 서고 덮개 아래 입력창은 막힌다. */
+export const SignedInBeforeNoticeAck: Story = {
+  args: {
+    login: {
+      line: { kind: "signed-in", name: "김지수", logout: logoutButton() },
+      gate: null,
+      denial: null,
+      onTouch: fn(),
+    },
+    notice: noticeOf({ gate: { acknowledging: false, onAcknowledge: fn() } }),
+    sendBlocked: true,
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText("김지수")).toBeVisible();
+    await expect(canvas.getByRole("dialog")).toBeVisible();
+  },
+};
+
+// --- URL 방식의 창(widget-login-state 티켓 11, 화면 디자인 mk-11a·mk-11b·sa-07) -------------------------------------------
+
+const NO_OPENER_SENTENCE = "이 창을 연 페이지에서 다시 열어 주세요.";
+
+/**
+ * 연 페이지가 닫힌 뒤(화면 디자인 mk-11a 의 첫째). 이름 줄은 앞서 받은 답대로 남고 줄의 "로그아웃"은 쓸 수 없다. 대화는 그대로이고
+ * 끝에 경고 알림이 서며, 입력창은 막히고 안내 문구가 바뀐다.
+ */
+export const NoOpenerAfterClosed: Story = {
+  parameters: { width: 420 },
+  args: {
+    shape: "window",
+    login: {
+      line: { kind: "signed-in", name: "김지수", logout: logoutButton(), frozen: true },
+      gate: null,
+      denial: null,
+      noOpener: true,
+      onTouch: fn(),
+    },
+    exchanges: [FINISHED_EXCHANGE],
+    sendBlocked: true,
+    newConversationDisabled: true,
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText(NO_OPENER_SENTENCE)).toBeVisible();
+    await expect(canvas.getByText("김지수")).toBeVisible();
+    await expect(canvas.getByRole("button", { name: "로그아웃" })).toBeDisabled();
+    await expect(canvas.getByRole("button", { name: "새 대화" })).toBeDisabled();
+    const input = canvas.getByRole("textbox", { name: "질문" });
+    await expect(input).toBeDisabled();
+    await expect(input).toHaveAttribute("placeholder", "이 창에서는 더 질문할 수 없습니다");
+    // 이미 나눈 대화는 지워지지 않는다.
+    await expect(canvas.getByText("어제 주문한 우산 배송 어디쯤이에요?")).toBeVisible();
+  },
+};
+
+/** 주소창으로 직접 연 화면(화면 디자인 mk-11a 의 둘째). 받은 답이 없어 "로그인하지 않음"과 쓸 수 없는 로그인 단추가 선다. */
+export const NoOpenerOpenedDirectly: Story = {
+  parameters: { width: 420 },
+  args: {
+    shape: "window",
+    login: {
+      line: { kind: "logged-out", button: loginButton(), frozen: true },
+      gate: null,
+      denial: null,
+      noOpener: true,
+      onTouch: fn(),
+    },
+    sendBlocked: true,
+    newConversationDisabled: true,
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText(NO_OPENER_SENTENCE)).toBeVisible();
+    await expect(canvas.getByText("로그인하지 않음")).toBeVisible();
+    await expect(canvas.getByRole("button", { name: "로그인하고 질문하기" })).toBeDisabled();
+    await expect(canvas.getByRole("textbox", { name: "질문" })).toBeDisabled();
+  },
+};
+
+/**
+ * 넓은 창(화면 디자인 mk-11b). 창 전체가 위젯이라 폭 480px 가운데 열로 서고 그림자와 둥근 모서리 없이 양옆 경계선만 둔다.
+ * 열 바깥은 위젯의 바탕이다.
+ */
+export const WindowWide: Story = {
+  parameters: { width: 1100 },
+  args: {
+    shape: "window",
+    login: {
+      line: { kind: "signed-in", name: "김지수", logout: logoutButton() },
+      gate: null,
+      denial: null,
+      onTouch: fn(),
+    },
+    exchanges: [FINISHED_EXCHANGE],
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const column = canvasElement.querySelector(".window-column");
+    await expect(column).not.toBeNull();
+    await expect(column?.getBoundingClientRect().width).toBe(480);
+    const style = column === null ? null : getComputedStyle(column);
+    await expect(style?.borderInlineStartWidth).toBe("1px");
+    await expect(style?.borderInlineEndWidth).toBe("1px");
+    await expect(canvas.getByText("김지수")).toBeVisible();
+  },
+};
+
+/**
+ * URL 방식 창의 로그인 뒤 첫 화면(화면 디자인 sa-07). 예시 질문과 문의 링크를 둘 다 고른 사이트라 안내 아래에 예시 질문이,
+ * 입력창 아래 줄에 문의 링크가 선다. 열이 창 폭을 채우고(420px는 열의 폭 480px 이하) 양옆 경계선은 서지 않는다.
+ */
+export const WindowFirstScreen: Story = {
+  parameters: { width: 420 },
+  args: {
+    shape: "window",
+    login: {
+      line: { kind: "signed-in", name: "김지수", logout: logoutButton() },
+      gate: null,
+      denial: null,
+      onTouch: fn(),
+    },
+    examples: examplesOf("list"),
+    contactUrl: CONTACT,
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText("김지수")).toBeVisible();
+    const group = canvas.getByRole("group", { name: "예시 질문" });
+    await expect(within(group).getAllByRole("button")).toHaveLength(EXAMPLES.length);
+    await expect(canvas.getByRole("link", { name: LINK_NAME })).toHaveAttribute("href", CONTACT);
+    await expect(canvas.getByRole("textbox", { name: "질문" })).toBeEnabled();
+    const column = canvasElement.querySelector(".window-column");
+    await expect(column?.getBoundingClientRect().width).toBe(420);
+  },
+};
+
+/** 좁은 창. 열이 창 폭을 채우고 양옆 경계선이 서지 않는다. */
+export const WindowNarrow: Story = {
+  args: {
+    shape: "window",
+    login: {
+      line: { kind: "signed-in", name: "김지수", logout: logoutButton() },
+      gate: null,
+      denial: null,
+      onTouch: fn(),
+    },
+    exchanges: [FINISHED_EXCHANGE],
+  },
+  play: async ({ canvasElement }) => {
+    const column = canvasElement.querySelector(".window-column");
+    await expect(column?.getBoundingClientRect().width).toBe(320);
+    const style = column === null ? null : getComputedStyle(column);
+    await expect(style?.borderInlineStartWidth).toBe("0px");
   },
 };

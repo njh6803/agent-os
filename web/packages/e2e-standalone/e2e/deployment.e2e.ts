@@ -487,6 +487,16 @@ test("등록되지 않은 이름과 퍼센트 인코딩된 / 나 줄바꿈이 �
   }
 });
 
+test("프록시를 거친 /widget 응답은 위젯 페이지로 실리고 창의 연결을 끊는 Cross-Origin-Opener-Policy 가 없다", async () => {
+  // URL 방식(widget-login-state 티켓 11)은 위젯 창이 자기를 연 창(`window.opener`)에 토큰을 묻는다. 이 머리가 same-origin 으로 실리면
+  // 다른 출처가 연 창과의 연결이 끊겨 `window.opener` 가 null 이 된다. 양성 대조로 위젯 페이지가 실제로 실렸는지 먼저 본다.
+  const response = await rawGet(`/widget?site=${WIDGET_SITE}`);
+  expect(response.status).toBe(200);
+  expect(response.headers["content-type"]).toContain("text/html");
+  expect(response.headers["cross-origin-opener-policy"]).toBeUndefined();
+  expect(response.headers["cross-origin-opener-policy-report-only"]).toBeUndefined();
+});
+
 test("방문자용 포트에서 /operator/, /internal/, /health, 끝 / 없는 /widget-settings 는 위젯 관리 서버가 아니라 프록시가 404 로 끊는다", async () => {
   // 양성 대조. 위젯 관리 서버가 낸 404 에는 봉투의 code 와 X-Request-Id 가 있어, 없는 것이 프록시의 끊음을 뜻한다.
   const served = await rawGet("/widget-settings/nobody-here");

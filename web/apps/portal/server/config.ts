@@ -78,7 +78,7 @@ const SITE_KEYS: readonly string[] = ["name", "issuer", "assurance", "report_url
 // 판 "1" 의 사이트 표에 있던 칸 가운데 판 "2" 에서 빠진 여섯. 모르는 칸이라 하지 않고 어디로 옮기는지 말한다.
 const MOVED_SITE_KEYS: readonly string[] = ["agent", "heading", "intro", "theme", "mode", "notice"];
 const MOVE_HINT =
-  "위젯 설정(위젯 관리 서버)으로 옮긴다. 위젯 관리 화면이 아직 없어 단독 배포 안내(deploy/standalone/README.md)의 절차로 넣는다";
+  '위젯 설정(위젯 관리 서버)으로 옮긴다. 위젯 관리 화면이 아직 없어 배포 파일 묶음의 안내(README.md)의 "위젯 설정 넣기" 절차로 넣는다';
 
 /**
  * 설정의 글에서 설정을, 또는 받아들일 수 없는 이유들을 읽는다. `configDir` 은 개인 키의 상대 경로를 푸는 기준이다. `network`

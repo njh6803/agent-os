@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>백업, 375</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/agent-os/styles.css">
+<link rel="stylesheet" href="ds/agent-os/fonts/fonts.css">
+<link rel="stylesheet" href="ds/agent-os/_ds_bundle.css">
+<script src="ds/agent-os/_ds_bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div data-theme="nokcheong" data-mode="light" style="min-height: 100vh; background: var(--bg); color: var(--text); font-family: var(--sans);">
+<dc-import name="ui-topbar" mode="light" mark="icon" reason="백업 실패" hint-size="100%,120px"></dc-import>
+<main style="box-sizing: border-box; padding: var(--spacing-4); display: flex; flex-direction: column; gap: var(--spacing-6);">
+<header class="flex flex-col gap-3">
+<div class="flex flex-col gap-1">
+<h1 style="margin: 0; font-size: var(--text-title); line-height: var(--text-title--line-height); font-weight: var(--text-title--font-weight);">백업</h1>
+<p class="text-body text-text-muted" style="margin: 0;">Agent OS 쪽(플러그인 폴더, 트레이스, Agent OS 데이터베이스)을 백업한다. 복원은 서버에서 명령으로 한다. 시각은 이 브라우저의 시간대(Asia/Seoul)로 적었다.</p>
+</div>
+<div class="flex flex-col gap-1">
+<div class="flex flex-wrap gap-2">
+<x-import component-from-global-scope="AgentOsUi.Button" variant="primary" disabled="{{yes}}">지금 백업</x-import>
+<x-import component-from-global-scope="AgentOsUi.Button" variant="secondary">새로 고침</x-import>
+</div>
+<span class="text-small text-text-muted">백업 중이다. 끝나면 새로 고친다.</span>
+</div>
+</header>
+<x-import component-from-global-scope="AgentOsUi.Alert" tone="warning" title="가장 최근 예약 백업이 실패했다">2026-12-01 03:00의 매일 03:00 예약: 데이터베이스에 연결하지 못했다. 다음 예약 백업이 성공하면 이 알림이 사라진다.</x-import>
+<section aria-labelledby="m-sch-h" class="flex flex-col gap-3">
+<div class="flex items-center justify-between gap-3">
+<div class="flex items-center gap-2"><h2 id="m-sch-h" class="text-body font-semibold" style="margin: 0;">백업 예약</h2><span class="text-body text-text-muted">3</span></div>
+<x-import component-from-global-scope="AgentOsUi.Button" variant="secondary">예약 생성</x-import>
+</div>
+<ul aria-labelledby="m-sch-h" style="margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--border);">
+<li class="flex flex-col gap-2" style="padding: var(--spacing-3) 0; border-bottom: 1px solid var(--border);">
+<div class="flex items-start justify-between gap-2">
+<div class="flex flex-col gap-1 min-w-0"><x-import component-from-global-scope="AgentOsUi.Switch" label="매일 03:00" checked="{{yes}}"></x-import><span class="font-mono text-mono text-text-muted">0 3 * * *</span></div>
+<x-import component-from-global-scope="AgentOsUi.IconButton" icon="ellipsis" label="매일 03:00 예약의 동작" size="s"></x-import>
+</div>
+<dl class="text-small" style="margin: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: var(--spacing-3); row-gap: var(--spacing-1);">
+<dt class="text-text-muted">시간대</dt><dd style="margin: 0;">Asia/Seoul</dd>
+<dt class="text-text-muted">다음 실행</dt><dd class="font-mono text-mono" style="margin: 0;">2026-12-02 03:00</dd>
+<dt class="text-text-muted">보관 수</dt><dd style="margin: 0;">14개</dd>
+<dt class="text-text-muted">상태</dt><dd style="margin: 0;"><span class="flex items-center gap-1 text-danger"><x-import component-from-global-scope="AgentOsUi.Icon" name="circle-x" size="14"></x-import>실패</span></dd>
+<dt class="text-text-muted">마지막 실행 시간</dt><dd class="font-mono text-mono" style="margin: 0;">2026-12-01 03:00</dd>
+<dt class="text-text-muted">마지막 종료 시간</dt><dd class="font-mono text-mono" style="margin: 0;">2026-12-01 03:00</dd>
+</dl>
+</li>
+<li class="flex flex-col gap-2" style="padding: var(--spacing-3) 0; border-bottom: 1px solid var(--border);">
+<div class="flex items-start justify-between gap-2">
+<div class="flex flex-col gap-1 min-w-0"><x-import component-from-global-scope="AgentOsUi.Switch" label="매주 일요일 04:30" checked="{{yes}}"></x-import><span class="font-mono text-mono text-text-muted">30 4 * * 0</span></div>
+<x-import component-from-global-scope="AgentOsUi.IconButton" icon="ellipsis" label="매주 일요일 04:30 예약의 동작" size="s"></x-import>
+</div>
+<dl class="text-small" style="margin: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: var(--spacing-3); row-gap: var(--spacing-1);">
+<dt class="text-text-muted">시간대</dt><dd style="margin: 0;">Asia/Seoul</dd>
+<dt class="text-text-muted">다음 실행</dt><dd class="font-mono text-mono" style="margin: 0;">2026-12-06 04:30</dd>
+<dt class="text-text-muted">보관 수</dt><dd style="margin: 0;">8개</dd>
+<dt class="text-text-muted">상태</dt><dd style="margin: 0;"><span class="flex items-center gap-1"><x-import component-from-global-scope="AgentOsUi.Icon" name="circle-check" size="14"></x-import>성공</span></dd>
+<dt class="text-text-muted">마지막 실행 시간</dt><dd class="font-mono text-mono" style="margin: 0;">2026-11-29 04:30</dd>
+<dt class="text-text-muted">마지막 종료 시간</dt><dd class="font-mono text-mono" style="margin: 0;">2026-11-29 04:31</dd>
+</dl>
+</li>
+<li class="flex flex-col gap-2" style="padding: var(--spacing-3) 0; border-bottom: 1px solid var(--border);">
+<div class="flex items-start justify-between gap-2">
+<div class="flex flex-col gap-1 min-w-0"><x-import component-from-global-scope="AgentOsUi.Switch" label="6시간마다 정각" checked="{{no}}"></x-import><span class="flex flex-wrap items-center gap-2"><span class="font-mono text-mono text-text-muted">0 */6 * * *</span><span class="text-small text-text-muted">직접 적기</span></span></div>
+<x-import component-from-global-scope="AgentOsUi.IconButton" icon="ellipsis" label="6시간마다 정각 예약의 동작" size="s"></x-import>
+</div>
+<dl class="text-small" style="margin: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: var(--spacing-3); row-gap: var(--spacing-1);">
+<dt class="text-text-muted">시간대</dt><dd style="margin: 0;">UTC</dd>
+<dt class="text-text-muted">다음 실행</dt><dd class="text-text-muted" style="margin: 0;">꺼져 있다</dd>
+<dt class="text-text-muted">보관 수</dt><dd style="margin: 0;">4개</dd>
+<dt class="text-text-muted">상태</dt><dd style="margin: 0;"><span class="flex items-center gap-1"><x-import component-from-global-scope="AgentOsUi.Icon" name="circle-check" size="14"></x-import>성공</span></dd>
+<dt class="text-text-muted">마지막 실행 시간</dt><dd class="font-mono text-mono" style="margin: 0;">2026-11-20 21:00</dd>
+<dt class="text-text-muted">마지막 종료 시간</dt><dd class="font-mono text-mono" style="margin: 0;">2026-11-20 21:01</dd>
+</dl>
+</li>
+</ul>
+</section>
+<section aria-labelledby="m-bk-h" class="flex flex-col gap-3">
+<div class="flex flex-col gap-1">
+<div class="flex items-center gap-2"><h2 id="m-bk-h" class="text-body font-semibold" style="margin: 0;">백업 목록</h2><span class="text-body text-text-muted">23</span></div>
+<p class="text-small text-text-muted" style="margin: 0;">모두 23개, 1.1 GB. 백업 볼륨이 든 디스크에 남은 자리 18.4 GB. 최근 것부터 보인다.</p>
+</div>
+<ul aria-labelledby="m-bk-h" style="margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--border);">
+<sc-for list="{{backups}}" as="b" hint-placeholder-count="6">
+<li class="flex flex-col gap-1" style="padding: var(--spacing-3) 0; border-bottom: 1px solid var(--border);">
+<div class="flex items-start justify-between gap-2">
+<div class="flex flex-col gap-1 min-w-0">
+<span class="font-mono text-mono">{{b.date}}</span>
+<span class="text-small text-text-muted">{{b.meta}}</span>
+</div>
+<div class="flex items-center gap-2 shrink-0">
+<sc-if value="{{b.ok}}" hint-placeholder-val="{{ true }}"><span class="flex items-center gap-1 text-small"><x-import component-from-global-scope="AgentOsUi.Icon" name="circle-check" size="14"></x-import>성공</span></sc-if>
+<sc-if value="{{b.fail}}" hint-placeholder-val="{{ false }}"><span class="flex items-center gap-1 text-small text-danger"><x-import component-from-global-scope="AgentOsUi.Icon" name="circle-x" size="14"></x-import>실패</span></sc-if>
+<sc-if value="{{b.run}}" hint-placeholder-val="{{ false }}"><span class="flex items-center gap-1 text-small"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M21 12a9 9 0 1 1-6.219-8.56"></path></svg>백업 중</span></sc-if>
+<sc-if value="{{b.act}}" hint-placeholder-val="{{ true }}"><x-import component-from-global-scope="AgentOsUi.IconButton" icon="ellipsis" label="{{b.date}} 백업의 동작" size="s"></x-import></sc-if>
+</div>
+</div>
+<sc-if value="{{b.hasReason}}" hint-placeholder-val="{{ false }}"><p class="text-small text-text-muted" style="margin: 0;">{{b.reason}}</p></sc-if>
+</li>
+</sc-for>
+</ul>
+<div class="flex justify-center">
+<x-import component-from-global-scope="AgentOsUi.Button" variant="secondary">더 보기</x-import>
+</div>
+</section>
+<p class="flex items-start gap-2 text-small text-text-muted" style="margin: 0;"><span class="flex shrink-0" style="padding-top: 2px;"><x-import component-from-global-scope="AgentOsUi.Icon" name="info" size="14"></x-import></span>위젯 쪽(위젯 설정)은 이 화면이 백업하지 않는다. 서버에서 위젯 쪽 백업 명령으로 따로 백업한다. 배포 안내를 본다.</p>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":375,"height":2200}}'>
+class Component extends DCLogic {
+renderVals() {
+const mk = (date, src, size, st, reason) => ({
+date: date,
+meta: size === '' ? src : src + ', ' + size,
+ok: st === 'ok', fail: st === 'fail', run: st === 'run', act: st !== 'run',
+reason: reason ?? '', hasReason: reason !== undefined
+});
+return {
+yes: true,
+no: false,
+backups: [
+mk('2026-12-01 21:08', '지금 백업', '', 'run'),
+mk('2026-12-01 03:00', '매일 03:00', '', 'fail', '데이터베이스에 연결하지 못했다(postgres:5432, 연결 거부).'),
+mk('2026-11-30 03:00', '매일 03:00', '48.6 MB', 'ok'),
+mk('2026-11-29 04:30', '매주 일요일 04:30', '48.1 MB', 'ok'),
+mk('2026-11-29 03:00', '매일 03:00', '48.0 MB', 'ok'),
+mk('2026-11-27 16:42', '지금 백업', '47.7 MB', 'ok')
+]
+};
+}
+}
+</script>
+</body>
+</html>

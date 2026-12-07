@@ -1,0 +1,151 @@
+# widget-login-state 티켓 11 의 변이 표. URL 방식 창이 묻는 상대를 고르고 물을 곳이 없다고 판정하는 자리(lib/token.ts, lib/logout.ts)와
+# 그 판정을 화면에 잇는 자리(ConnectedWidget.tsx, organisms/Login.tsx)를 겨눈다. 시험은 구현과 함께 썼으므로 빨강을 본 적이 없는
+# 값이 실제로 시험에 닿는지 변이로 본다.
+#   PYTHONUTF8=1 uv run python tools/mutate.py .scratch/widget-login-state/probes/url_window_mutations.toml [번호 ...]
+# 러너는 `pnpm -C web install` 이 된 체크아웃에서 돈다.
+
+[runner.pages]
+command = ["pnpm", "exec", "vitest", "run", "--project", "widget-pages"]
+cwd = "web"
+judge = "vitest"
+
+[[mutation]]
+name = "연 창이 닫혔는지 보지 않으면 닫힌 창에도 묻는다"
+runner = "pages"
+tests = ["apps/widget/components/pages/WidgetUrlWindow.test.tsx"]
+expect = "red"
+# 닫힌 창에도 묻는 탓에 문장이 서지 않고, 시험이 끝난 뒤에도 보낸 요청이 처리되지 않은 채 남는다(손으로 본 출력).
+expect_output = ["Unable to find an element with the text: 이 창을 연 페이지에서", "처리하지 않은 요청이 있다"]
+
+[[mutation.edit]]
+file = "web/apps/widget/lib/token.ts"
+old = '''  if (asking === null || (target.mode === "opened" && asking.closed)) {'''
+new = '''  if (asking === null) {'''
+
+[[mutation]]
+name = "묻는 상대를 연 창의 유무로 고르면 연 창이 있는 iframe 이 부모 대신 연 창에 묻는다"
+runner = "pages"
+tests = ["apps/widget/components/pages/WidgetUrlWindow.test.tsx"]
+expect = "red"
+# iframe 시험이 부모가 아닌 연 창에 물어 답을 받지 못하고, 출력의 `ol p` 에 답이 서지 않는다(손으로 본 출력).
+expect_output = ["which matches selector 'ol p'"]
+
+[[mutation.edit]]
+file = "web/apps/widget/lib/token.ts"
+old = '''  return window.parent === window;'''
+new = '''  return window.opener !== null;'''
+
+[[mutation]]
+name = "10초 안에 답이 없을 때 연 창이면 문장 대신 받지 못함으로 끝낸다"
+runner = "pages"
+tests = ["apps/widget/components/pages/WidgetUrlWindow.test.tsx"]
+expect = "red"
+# 빨간 시험이 이 하나뿐이고 문장이 서지 않아서다(손으로 본 출력).
+expect_output = ["Unable to find an element with the text: 이 창을 연 페이지에서"]
+
+[[mutation.edit]]
+file = "web/apps/widget/lib/token.ts"
+old = '''  const silent = target.mode === "opened" ? NO_OPENER : NONE;'''
+new = '''  const silent = NONE;'''
+
+[[mutation]]
+name = "답을 보낸 창을 보지 않으면 연 창이 아닌 창의 답도 받는다"
+runner = "pages"
+tests = ["apps/widget/components/pages/WidgetUrlWindow.test.tsx"]
+expect = "red"
+# 요청에 실린 토큰이 연 창의 것이 아니라 다른 창의 것이다. 토큰의 서명 자리가 이름이라 `.<이름>",` 로 찍힌다(손으로 본 출력).
+expect_output = ['.other-window",']
+
+[[mutation.edit]]
+file = "web/apps/widget/lib/token.ts"
+old = '''      if (event.source !== asking || !allowedOrigins.includes(event.origin)) {'''
+new = '''      if (!allowedOrigins.includes(event.origin)) {'''
+
+[[mutation]]
+name = "묻는 메시지의 대상 출처를 별표가 아닌 자기 출처로 두면 모양이 달라 빨갛다"
+runner = "pages"
+tests = ["apps/widget/components/pages/WidgetUrlWindow.test.tsx"]
+expect = "red"
+# 값까지 든 `Received:` 줄이다(손으로 본 출력).
+expect_output = ['Received: "http://localhost:3000"']
+
+[[mutation.edit]]
+file = "web/apps/widget/lib/token.ts"
+old = '''        : { type: "agent-os/token-request", id, reason },
+      "*",'''
+new = '''        : { type: "agent-os/token-request", id, reason },
+      window.location.origin,'''
+
+[[mutation]]
+name = "물을 곳이 없다를 로그아웃 판정에서 받지 못함으로 세지 않으면 판정이 달라진다"
+runner = "pages"
+tests = ["apps/widget/components/pages/WidgetUrlWindow.test.tsx"]
+expect = "red"
+# 로그아웃된 것으로 판정해 대화가 비워진다(손으로 본 출력).
+expect_output = ["Unable to find an element with the text: 첫 질문"]
+
+[[mutation.edit]]
+file = "web/apps/widget/lib/logout.ts"
+old = '''  if (answer.kind === "none" || answer.kind === "unreadable" || answer.kind === "no-opener") {'''
+new = '''  if (answer.kind === "none" || answer.kind === "unreadable") {'''
+
+[[mutation]]
+name = "이름 줄의 로그아웃을 줄 상태로 막지 않으면 문장이 선 화면에서도 쓸 수 있다"
+runner = "pages"
+tests = ["apps/widget/components/pages/WidgetUrlWindow.test.tsx"]
+expect = "red"
+# 실패 문구(`expected false to be true`)가 다른 단언과 같아, 실패한 단언의 자리(로그아웃 단추를 보는 줄)로 가른다. 시험 파일을 고치면
+# 줄 번호가 밀리니 이 자리도 함께 다시 본다(손으로 본 출력).
+expect_output = ["WidgetUrlWindow.test.tsx:260:78"]
+
+[[mutation.edit]]
+file = "web/apps/widget/components/organisms/Login.tsx"
+old = '''                loading={logout.busy}
+                disabled={frozen}'''
+new = '''                loading={logout.busy}'''
+
+[[mutation]]
+name = "로그인하지 않음 줄의 로그인 단추를 줄 상태로 막지 않으면 문장이 선 화면에서도 쓸 수 있다"
+runner = "pages"
+tests = ["apps/widget/components/pages/WidgetUrlWindow.test.tsx"]
+expect = "red"
+# 위 변이와 같은 까닭으로 실패한 단언의 자리(로그인 단추를 보는 줄)로 가른다.
+expect_output = ["WidgetUrlWindow.test.tsx:271:84"]
+
+[[mutation.edit]]
+file = "web/apps/widget/components/organisms/Login.tsx"
+old = '''            data-login-press="true"
+            disabled={frozen}'''
+new = '''            data-login-press="true"'''
+
+[[mutation]]
+name = "문장이 선 화면에서 보내기를 막는 값에 연 창을 잃은 것을 넣지 않으면 앞서 실패한 교환의 다시 보내기가 열려 있다"
+runner = "pages"
+tests = ["apps/widget/components/pages/WidgetUrlWindow.test.tsx"]
+expect = "red"
+# 실패한 단언의 자리(다시 보내기가 막혔는지 보는 줄)로 가른다.
+expect_output = ["WidgetUrlWindow.test.tsx:335:31"]
+
+[[mutation.edit]]
+file = "web/apps/widget/components/pages/ConnectedWidget.tsx"
+old = '''        expiry !== null ||
+        openerGone ||
+        phase !== "idle" ||'''
+new = '''        expiry !== null ||
+        phase !== "idle" ||'''
+
+[[mutation]]
+name = "문장이 선 화면에서 새 대화를 막지 않으면 대화가 비워진다"
+runner = "pages"
+tests = ["apps/widget/components/pages/WidgetUrlWindow.test.tsx"]
+expect = "red"
+# 실패한 단언의 자리(`새 대화` 단추가 막혔는지 보는 줄)로 가른다.
+expect_output = ["WidgetUrlWindow.test.tsx:274:70"]
+
+[[mutation.edit]]
+file = "web/apps/widget/components/pages/ConnectedWidget.tsx"
+old = '''        locked ||
+        openerGone ||
+        restore === "loading" ||'''
+new = '''        locked ||
+        restore === "loading" ||'''

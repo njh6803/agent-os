@@ -37,8 +37,15 @@ function encode(value: object): string {
   return Buffer.from(JSON.stringify(value)).toString("base64url");
 }
 
-/** 그 키로 서명한 토큰. `sub` 를 주지 않으면 토큰마다 새 주체라 주체별 시간당 상한에 걸리지 않는다. */
-export function signToken(key: SiteKey, sub: string = randomUUID()): string {
+/**
+ * 그 키로 서명한 토큰. `sub` 를 주지 않으면 토큰마다 새 주체라 주체별 시간당 상한에 걸리지 않는다. `lifetime`(초)을 주면 수명이
+ * 그만큼인 토큰이다(위젯이 토큰이 끝나는 것을 보는 시험이 짧게 준다). 서버의 상한 600초를 넘기면 서버가 거절한다.
+ */
+export function signToken(
+  key: SiteKey,
+  sub: string = randomUUID(),
+  lifetime: number = LIFETIME_SECONDS,
+): string {
   const now = Math.floor(Date.now() / 1000);
   const head = encode({ alg: "RS256", typ: "JWT", kid: KEY_ID });
   const body = encode({
@@ -46,7 +53,7 @@ export function signToken(key: SiteKey, sub: string = randomUUID()): string {
     sub,
     aud: AUDIENCE,
     iat: now,
-    exp: now + LIFETIME_SECONDS,
+    exp: now + lifetime,
   });
   const signature = sign("RSA-SHA256", Buffer.from(`${head}.${body}`), key.privateKey);
   return `${head}.${body}.${signature.toString("base64url")}`;

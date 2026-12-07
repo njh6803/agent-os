@@ -101,7 +101,9 @@ test('판 "1" 의 파일은 받지 않고 진단이 판을 올리고 칸 여섯�
     expect(message, key).toContain(key);
   }
   expect(message).toContain("위젯 설정");
-  expect(message).toContain("deploy/standalone/README.md");
+  expect(message).toContain("README.md");
+  expect(message).toContain("위젯 설정 넣기");
+  expect(message).not.toContain("deploy/standalone");
 });
 
 test.each(MOVED_KEYS)(

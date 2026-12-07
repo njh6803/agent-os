@@ -39,7 +39,7 @@ expect_output = ['.from-other-window",']
 [[mutation.edit]]
 file = "web/apps/widget/lib/token.ts"
 old = '''
-      if (event.source !== parent || !allowedOrigins.includes(event.origin)) {
+      if (event.source !== asking || !allowedOrigins.includes(event.origin)) {
 '''
 new = '''
       if (!allowedOrigins.includes(event.origin)) {
@@ -56,10 +56,10 @@ expect_output = ["처리하지 않은 요청이 있다"]
 [[mutation.edit]]
 file = "web/apps/widget/lib/token.ts"
 old = '''
-      if (event.source !== parent || !allowedOrigins.includes(event.origin)) {
+      if (event.source !== asking || !allowedOrigins.includes(event.origin)) {
 '''
 new = '''
-      if (event.source !== parent) {
+      if (event.source !== asking) {
 '''
 
 [[mutation]]
@@ -265,10 +265,10 @@ expect_output = ["expected '19 / 20' to be '18 / 20'"]
 [[mutation.edit]]
 file = "web/apps/widget/lib/chars.ts"
 old = '''
-  const count = Array.from(text).length;
+  return Array.from(text).length;
 '''
 new = '''
-  const count = text.length;
+  return text.length;
 '''
 
 [[mutation]]
@@ -409,11 +409,11 @@ expect_output = ['<textarea …(4)></textarea> to have property "disabled" with 
 [[mutation.edit]]
 file = "web/apps/widget/components/pages/WidgetScreen.tsx"
 old = '''
-                received !== "ready" ||
-                paused ||
+    received !== "ready" ||
+    paused ||
 '''
 new = '''
-                received !== "ready" ||
+    received !== "ready" ||
 '''
 
 [[mutation]]

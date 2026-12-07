@@ -134,11 +134,13 @@ expect_output = ["expected false to be true // Object.is equality"]
 [[mutation.edit]]
 file = "web/apps/widget/components/pages/WidgetScreen.tsx"
 old = '''
-                locked ||
-                notice.gate !== null
+    locked ||
+    noOpener ||
+    notice.gate !== null;
 '''
 new = '''
-                locked
+    locked ||
+    noOpener;
 '''
 
 [[mutation]]
@@ -167,10 +169,10 @@ expect_output = ["Expected the element to have attribute:"]
 [[mutation.edit]]
 file = "web/apps/widget/components/pages/WidgetScreen.tsx"
 old = '''
-  const fullOpen = notice.open && notice.gate === null;
+  const fullOpen = notice.open && notice.gate === null && !locked;
 '''
 new = '''
-  const fullOpen = notice.open;
+  const fullOpen = notice.open && !locked;
 '''
 
 [[mutation]]
@@ -297,11 +299,10 @@ expect_output = ["to have a length of +0 but got 1"]
 [[mutation.edit]]
 file = "web/apps/widget/components/pages/ConnectedWidget.tsx"
 old = '''
-      receive(answer);
-      if (answer.kind === "token") {
+    afterAcknowledge.current = receive;
 '''
 new = '''
-      if (answer.kind === "token") {
+    afterAcknowledge.current = () => undefined;
 '''
 
 [[mutation]]
@@ -312,11 +313,11 @@ expect = "red"
 expect_output = ["Unable to find an element with the text: 배송은 언제 와요?"]
 
 [[mutation.edit]]
-file = "web/apps/widget/components/pages/ConnectedWidget.tsx"
+file = "web/apps/widget/components/pages/useConversation.ts"
 old = '''
-      if (answer.kind === "token") {
-        resumeRestore();
-      }
+    resumeRestore();
+  };
 '''
 new = '''
+  };
 '''
