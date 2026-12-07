@@ -99,7 +99,12 @@ jobs:
       # tests/tools/test_hook_env_read_rg.py 가 실제 rg 를 띄운다. 러너 이미지에 없어 깐다(ADR 0038).
       - run: command -v rg > /dev/null || { sudo apt-get update -q && sudo apt-get install -y -q ripgrep; }
       - run: sudo sysctl -w kernel.core_pattern=/tmp/core.%e.%p
-      - run: |
+      - env:
+          # 백업 시험이 pg_dump·psql 을 부르는 컨테이너(tests/backup_tools.py). 개발 PC 에는 그 도구가 없어 컨테이너 안에서
+          # docker exec 로 부르고, service container 는 이름이 정해지지 않아 id 를 넘긴다. job 컨텍스트는 잡의 env 에서
+          # 쓸 수 없고 스텝의 env 에서만 쓸 수 있어 이 스텝에 둔다.
+          AGENT_OS_TEST_POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
           ulimit -c unlimited || echo "::warning::ulimit -c 를 올리지 못해 코어가 남지 않는다."
           uv run pytest -q
       - run: uv run python tools/check_instructions.py
