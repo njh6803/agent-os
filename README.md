@@ -101,7 +101,7 @@ web/               pnpm 워크스페이스(Node 24, TypeScript 5.9). 파이썬�
                    준비의 몸통은 packages/e2e-stack 이고 e2e/stack.ts 에는 위젯 빌드와 사이트 서버를 띄우는 일이 남는다),
                    EMBED.md(사이트 개발자가 읽는 임베드 안내)
   apps/portal/     위젯 미리보기 페이지(@agent-os/portal. Next 가 아니라 node:http 서버 하나이고 빌드 없이 node 가 타입만 벗겨 .ts 를
-                   바로 돌린다). server/(설정 읽기 config, 고지 전문 notice, 쿠키 수명 cookie-policy, 쿠키 머리글 읽기
+                   바로 돌린다). server/(설정 읽기 config, 쿠키 수명 cookie-policy, 쿠키 머리글 읽기
                    cookies, 익명 식별자 쿠키 anonymous-cookie, 사이트 토큰 서명과 익명 주체 이름 token, 사이트 파일과
                    개인 키를 대는 시작 검사 site-check·load, 시작 검사 결과를 요청 처리기가 쓰는 값으로 잇는 context,
                    진단 글 diagnostics, 서버가 쓰는 경로의 한 자리 paths, 위젯 미리보기 페이지 HTML을 짓는 page, 시작 때 짓는 정적 파일

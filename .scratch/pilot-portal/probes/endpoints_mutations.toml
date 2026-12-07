@@ -181,8 +181,14 @@ expect_output = ["expected [] to deeply equal"]
 
 [[mutation.edit]]
 file = "web/apps/portal/server/handler.ts"
-old = '''  return respond(200, TEXT, signed, { "Set-Cookie": cookieFor(id, site, context) });'''
-new = '''  return respond(200, TEXT, signed);'''
+old = '''
+  return respond(200, JSON_TYPE, JSON.stringify({ token: signed }), {
+    "Set-Cookie": cookieFor(id, site, context),
+  });
+'''
+new = '''
+  return respond(200, JSON_TYPE, JSON.stringify({ token: signed }));
+'''
 
 [[mutation]]
 name = "토큰 끝점이 Origin 을 요구하면 Origin 을 보지 않는 사례가 빨갛다"
@@ -210,7 +216,7 @@ name = "로그인 사이트를 막지 않으면 세 끝점의 403 사례가 빨�
 runner = "node"
 tests = ["apps/portal/server/handler.test.ts", "-t", "로그인 사이트의 세 끝점은 메서드와 쿠키와 Origin 과 상관없이 403"]
 expect = "red"
-expect_output = ["GET /portal/sites/gate/acknowledgement: expected 200 to be 403"]
+expect_output = ["GET /portal/sites/gate/acknowledgement: expected 405 to be 403"]
 
 [[mutation.edit]]
 file = "web/apps/portal/server/handler.ts"
@@ -222,7 +228,7 @@ name = "사이트 끝점에 no-store 를 달지 않으면 캐시 사례가 빨�
 runner = "node"
 tests = ["apps/portal/server/handler.test.ts", "-t", "사이트 끝점의 모든 응답은 캐시하지 않는다"]
 expect = "red"
-expect_output = ["200: expected undefined to be 'no-store'"]
+expect_output = ["405: expected undefined to be 'no-store'"]
 
 [[mutation.edit]]
 file = "web/apps/portal/server/handler.ts"

@@ -1,6 +1,6 @@
 # llm-local-record-uncommitted-tree: 커밋하지 않은 작업 트리로 돈 `llm_local` 기록은 시험한 커밋이 기준 브랜치의 끝으로 찍혀, 유효 판정이 글자대로는 늘 무효가 된다
 
-**상태:** 열림
+**상태:** 만료 2026-12-07 (ADR 0036)
 **어디로:** `tools/llm_local.py`(기록 묶음에 범위 경로의 변경 해시를 더하거나 커밋하지 않은 범위 변경이 있으면 기록에 표시한다), `.claude/skills/next-session/merge.md`("병합 전" 3의 유효 판정). `docs/constitution/operations.md` LLM 테스트의 "기록과 유효함"까지 닿으면 ADR과 사용자 승인이 따로 필요하다
 **승인:** 자체 승인 2026-11-21, 1회차, 일지 2026-11-20-1918-serve-requires-database.md. ADR은 operations.md를 고칠 때만 필요
 

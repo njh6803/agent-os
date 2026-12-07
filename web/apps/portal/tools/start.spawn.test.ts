@@ -97,7 +97,7 @@ test("맞는 설정과 사이트 파일이면 시작 로그 한 줄을 찍고 he
     // 페이지와 정적 파일은 시작 때 지어 두었으므로 첫 요청부터 답한다.
     const page = await get(port, "/portal/");
     expect(page.status).toBe(200);
-    expect(page.body).toContain("<agent-os-widget hidden>");
+    expect(page.body).toContain('id="pp-widget"');
     expect((await get(port, "/portal/portal.js")).status).toBe(200);
     expect((await get(port, "/portal/theme.css")).body).toContain("--bg-raised");
     expect((await get(port, "/portal/nothing")).status).toBe(404);
@@ -174,12 +174,12 @@ test("상대 경로로 준 파일을 래퍼를 부른 자리에서 찾는다", a
   }
 });
 
-test("에이전트가 틀리면 서지 않고 어긋난 자리를 stderr 에 찍고 종료 코드 1로 끝난다", () => {
+test("발급자가 사이트 파일에 없으면 서지 않고 어긋난 자리를 stderr 에 찍고 종료 코드 1로 끝난다", () => {
   const setup = writeSetup({
     config: (doc) => {
       const [site] = doc.sites;
       if (site !== undefined) {
-        site["agent"] = "wrong-agent";
+        site["issuer"] = "https://wrong.example";
       }
     },
   });
@@ -192,11 +192,7 @@ test("에이전트가 틀리면 서지 않고 어긋난 자리를 stderr 에 찍
 
   expect(run.status).toBe(1);
   expect(run.stdout).toBe("");
-  expect(run.stderr.split("\n")).toEqual([
-    "구성 오류:",
-    "sites[0].agent: 사이트 파일이 그 사이트에 연 에이전트 밖이다",
-    "",
-  ]);
+  expect(run.stderr.split("\n")).toEqual(["구성 오류:", "sites[0].issuer: 사이트 파일에 없다", ""]);
 });
 
 test("포트를 이미 다른 프로세스가 쥐고 있으면 서지 못한다고 알리고 종료 코드 1로 끝난다", async () => {

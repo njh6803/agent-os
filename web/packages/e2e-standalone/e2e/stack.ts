@@ -53,7 +53,14 @@ import {
   VERSION_ENV,
   VERSION_OUT_ENV,
 } from "./env.ts";
-import { fillEnv, portalConfigToml, siteFileToml, type E2eSite } from "./files.ts";
+import {
+  DEFAULT_NOTICE_FULL,
+  fillEnv,
+  portalConfigToml,
+  siteFileToml,
+  type E2eSite,
+  widgetSettingsSql,
+} from "./files.ts";
 
 const PACKAGE = dirname(import.meta.dirname);
 const LOGS = join(PACKAGE, "test-results");
@@ -181,6 +188,17 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
       const state = await compose.call(["ps", "--all"], MINUTE_MS);
       throw new Error(
         `docker compose up 이 종료 ${String(up.code)}:\n${up.stdout}\n${up.stderr}\n${state.stdout}`,
+      );
+    }
+
+    // 위젯 설정(에이전트, 제목, 테마, 고지 글)은 배포 안내 "위젯 설정 넣기"가 운영자에게 시키는 길과 같다. SQL 을 위젯 쪽 PostgreSQL 컨테이너
+    // 안의 psql 표준 입력으로 넣는다. 위젯 관리 서버가 `healthy` 가 된 뒤라 표는 이미 올라가 있다.
+    for (const site of [PREVIEW, CALC]) {
+      await compose.inService(
+        "widget-admin-postgres",
+        ["psql", "-U", "widget_admin", "-d", "widget_admin", "-v", "ON_ERROR_STOP=1"],
+        MINUTE_MS,
+        widgetSettingsSql(site, DEFAULT_NOTICE_FULL),
       );
     }
 

@@ -1,7 +1,7 @@
 /**
- * 위젯 미리보기 페이지 e2e 의 준비(globalSetup, pilot-portal 티켓 06). 실제 `serve`(픽스처 플러그인), 실제
- * 위젯 Next, 실제 위젯 미리보기 페이지, 셋을 한 출처 아래에 모으는 같은 출처의 중계, 폼으로 확인 끝점을 부르는 다른 출처의 페이지를
- * 띄운다. 프로세스와 서버를 띄우고 거두는 몸통은 패키지 `@agent-os/e2e-stack` 이 내고, 여기에는 위젯 미리보기 페이지만의 몫(설정과
+ * 위젯 미리보기 페이지 e2e 의 준비(globalSetup, pilot-portal 티켓 06). 실제 `serve`(픽스처 플러그인), 실제 위젯 관리 서버와
+ * 그 데이터베이스(사이트마다 위젯 설정 한 줄을 넣는다), 실제 위젯 Next, 실제 위젯 미리보기 페이지, 넷을 한 출처 아래에 모으는
+ * 같은 출처의 중계, 폼으로 확인 끝점을 부르는 다른 출처의 페이지를 띄운다. 프로세스와 서버를 띄우고 거두는 몸통은 패키지 `@agent-os/e2e-stack` 이 내고, 여기에는 위젯 미리보기 페이지만의 몫(설정과
  * 사이트 파일, 두 번째 앱 프로세스, 출처의 모양)이 남는다. 선례는 위젯 e2e 의 준비(`apps/widget/e2e/stack.ts`)다.
  *
  * 기본은 모델을 부르지 않는다. 실제 모델 e2e(티켓 09)를 감싸는 파이썬 시험이 `LLM_ENV` 를 `1` 로 주면 둘이 더해진다. 임시
@@ -31,6 +31,7 @@ import {
   createStack,
   copyRepoPlugins,
   freePort,
+  insertSite,
   interpreter,
   KEY_ID,
   LLM_AGENT,
@@ -41,6 +42,7 @@ import {
   siteKey,
   startRelay,
   startServe,
+  startWidgetAdmin,
   until,
   writeFixturePlugins,
   type SiteKey,
@@ -57,7 +59,7 @@ import {
   TRACES_ENV,
 } from "./env.ts";
 import { startOtherPage } from "./other-page.ts";
-import { AGENT, SITES, type E2eSite } from "./sites.ts";
+import { AGENT, DEFAULT_NOTICE_FULL, SITES, type E2eSite } from "./sites.ts";
 
 const APP = dirname(import.meta.dirname);
 const WIDGET = join(dirname(APP), "widget");
@@ -101,6 +103,13 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
     const databaseUrl = prepareDatabase(stack, python);
     const serveUrl = await startServe(stack, { plugins, traces, siteFile, python, databaseUrl });
 
+    // 위젯은 사이트 이름만으로 위젯 설정을 받아 읽는다(widget-login-state 티켓 12). 위젯 관리 서버와 그 데이터베이스를 띄우고
+    // 사이트마다 위젯 설정 한 줄을 넣는다. 저장하는 길이 아직 없어 데이터베이스에 직접 넣는다.
+    const widgetAdmin = await startWidgetAdmin(stack, python);
+    for (const site of SITES) {
+      insertSite(python, widgetAdmin.databaseUrl, site.name, widgetSettings(site, firstAgent));
+    }
+
     // 빌드는 미끼 사이트 파일로, 띄우기는 진짜 사이트 파일로 한다(위젯 e2e 의 준비와 같다). 빌드가 사이트 파일을 읽어 값을
     // 산출물에 굳히면 응답 머리의 자리가 미끼 출처로 차 있어 아래 `start` 가 바꿀 자리를 찾지 못하고 준비가 멈춘다.
     const decoyFile = join(stack.work, "decoy-sites.toml");
@@ -127,7 +136,6 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
       siteFile,
       key,
       output,
-      firstAgent,
     });
     // 둘째 인스턴스. 설정에 사이트 하나만 적은 위젯 미리보기 페이지가 제 루프백 주소에 선다(중계 뒤가 아니다). 위젯 번들은 그 출처에
     // 없어 위젯은 그리지 않고, 사이트가 하나일 때 셀렉트와 라벨이 숨는 것만 본다(명세 "Playwright e2e").
@@ -142,7 +150,6 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
       sites: [onlySite],
       siteFile,
       key,
-      firstAgent,
     });
 
     stack.own(
@@ -150,6 +157,7 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
         serve: serveUrl,
         next: `http://127.0.0.1:${String(nextPort)}`,
         portal: `http://127.0.0.1:${String(portalPort)}`,
+        widgetAdmin: widgetAdmin.url,
       }),
     );
     const [first] = SITES;
@@ -195,15 +203,13 @@ function siteFileToml(origins: readonly string[], key: SiteKey, firstAgent: stri
   });
 }
 
-/** 위젯 미리보기 페이지 설정. 개인 키는 설정 파일 옆 `keys/` 에 둔다. */
-function configToml(
-  publicOrigin: string,
-  port: number,
-  sites: readonly E2eSite[],
-  firstAgent: string,
-): string {
+/**
+ * 위젯 미리보기 페이지 설정(판 "2"). 개인 키는 설정 파일 옆 `keys/` 에 둔다. 사이트는 이름과 발급자와 보고서 주소와 신원 확인
+ * 방식만 든다. 에이전트와 제목과 테마와 고지 글은 위젯 설정이 든다(`widgetSettings`).
+ */
+function configToml(publicOrigin: string, port: number, sites: readonly E2eSite[]): string {
   return stringify({
-    schema_version: "1",
+    schema_version: "2",
     portal: {
       public_origin: publicOrigin,
       private_key: "keys/portal.pem",
@@ -213,16 +219,22 @@ function configToml(
     sites: sites.map((site) => ({
       name: site.name,
       issuer: site.issuer,
-      agent: agentOf(site, firstAgent),
-      heading: site.heading,
-      ...(site.intro === undefined ? {} : { intro: site.intro }),
-      theme: site.theme,
-      ...(site.mode === undefined ? {} : { mode: site.mode }),
-      ...(site.notice === undefined ? {} : { notice: site.notice }),
       ...(site.reportUrl === undefined ? {} : { report_url: site.reportUrl }),
       assurance: site.assurance,
     })),
   });
+}
+
+/** 사이트 하나의 위젯 설정 줄. 표 `sites` 의 칸 이름이 열쇠이고, 고지 전문이 비면 위젯이 질문을 막으므로 늘 적는다. */
+function widgetSettings(site: E2eSite, firstAgent: string): Record<string, string> {
+  return {
+    agent: agentOf(site, firstAgent),
+    heading: site.heading,
+    ...(site.intro === undefined ? {} : { intro: site.intro }),
+    theme: site.theme,
+    ...(site.mode === undefined ? {} : { mode: site.mode }),
+    notice_full: site.notice ?? DEFAULT_NOTICE_FULL,
+  };
 }
 
 interface PortalLaunch {
@@ -235,8 +247,6 @@ interface PortalLaunch {
   readonly key: SiteKey;
   /** 프로세스의 출력을 받는 대로 이어 쓸 파일. 없으면 모으지 않는다. */
   readonly output?: string;
-  /** 첫 사이트가 여는 에이전트. */
-  readonly firstAgent: string;
 }
 
 /** 위젯 미리보기 페이지를 띄우고 서는 것을 기다린다. 설정과 개인 키는 작업 폴더에 쓴다. */
@@ -244,10 +254,7 @@ async function startPortal(stack: Stack, launch: PortalLaunch): Promise<void> {
   const dir = join(stack.work, launch.name);
   mkdirSync(join(dir, "keys"), { recursive: true });
   const config = join(dir, "portal.toml");
-  writeFileSync(
-    config,
-    configToml(launch.portalOrigin, launch.portalPort, launch.sites, launch.firstAgent),
-  );
+  writeFileSync(config, configToml(launch.portalOrigin, launch.portalPort, launch.sites));
   writeFileSync(
     join(dir, "keys", "portal.pem"),
     launch.key.privateKey.export({ type: "pkcs8", format: "pem" }),
