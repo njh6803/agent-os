@@ -130,6 +130,23 @@ open-session을 부른다 2026-12-04T20:53:16Z
 - 변이: 기존 다섯의 원문 확인(`--check`)과 새 둘(서버의 주소 환경 변수를 도구의 환경에 싣는다, 시간대가 없는 시각도 받는다)이 모두 기대대로 빨개졌다.
 - 새 `claude -p` 세션에서 `adapters.md`의 백업 어댑터 항목이 실리는지 카나리아 명세 `.scratch/ops-backup-upgrade/probes/canary/adapters_rule_backup_lock.toml`로 쟀다(claude 2.1.325). 사전 확인 통과 뒤 `uv run python tools/canary.py`로 돌려 통과 4, 실패 0, "없음" 섞임 0이었다. 실험군 셋이 `pass_fds`와 `.partial` 두 구절을 글자 그대로 옮겼고 대조군은 "없음"이었다(손으로 봤다). 기존 카나리아 명세 일곱(`adapters_rule_*`)은 이 티켓이 바꾸지 않은 항목을 묻는 것이라 다시 돌리지 않았다.
 
+### PR 직전 리뷰
+
+기준 브랜치의 새 커밋(`origin/dev`의 #686, #689)을 충돌 없이 합친 뒤 돌렸다. 합친 결과에서 `uv run ruff check . && uv run ruff format --check .`가 통과했다.
+
+- **CodeRabbit CLI(0.7.5)는 돌지 못했다.** `coderabbit review --agent --include-untracked --base origin/dev`가 연결 단계에서 종료 코드 1로 끝났다. 오류는 `Your CodeRabbit session or Git provider access could not be authenticated`이고 `recoverable: false`였다. 좌석 거절 문구와 한도 초과 문구는 없었다. `auth status`는 로그인된 것으로 보였다. 서브에이전트는 다시 로그인하면 풀릴 것 같다고 했으나 로그인은 사람 몫이라 이 세션은 하지 않았고, 규칙대로 대체 둘을 돌렸다.
+- **`/security-review`(서브태스크로 찾았다): 확신 7 이상의 지적 없음.** 명령 주입, 경로 탈출, 비밀 노출(`PGPASSWORD`, 실패 기록, 이벤트), 잠금과 임시 파일, CI의 `job` 컨텍스트 보간을 입력에서 싱크까지 따라갔다. 확신 7 미만이라 보고하지 않은 참고 하나는 백업 파일의 권한이 프로세스의 umask를 따라 보통 0644라는 것이다. 백업에는 비밀번호 해시와 로그인 서명 키가 들지만 배포 이미지는 uid 10001 한 사용자의 볼륨이라 악용 경로를 만들지 못했고, 모드를 바꾸면 명세 253줄의 읽기 흐름과 부딪힐 수 있어 이번에는 두었다.
+- **`bug-perf-review`: Critical·Major 없음, Minor 유효 셋과 보류 하나.** 리눅스는 이 PC가 윈도라 실행하지 못했고 코드와 표준 라이브러리 의미로만 보았다.
+
+| 지적 | 판정 | 처리 |
+|---|---|---|
+| `_acquire`가 모든 `OSError`를 "다른 쪽이 쥐었다"로 본다(잠금이 안 되는 파일시스템도 "도는 중"으로 알린다) | 유효 | 고쳤다. 잠금이 막힌 경우(`BlockingIOError`, 윈도의 `PermissionError`)만 `None`이고 나머지는 올려 "백업 폴더를 쓰지 못했다(OSError)"로 간다. 시험을 먼저 써서 빨간 것을 보고(`다른 백업이나 복원이 도는 중이다.`가 찍혔다) 고쳤다 |
+| 첫 멤버가 `manifest.json`이라는 이름의 링크인 tar가 `KeyError`로 목록 전체를 죽인다 | 유효 | 고쳤다. `first.isfile()`이 아니면 머리 정보를 읽지 못한 행이 된다. 시험을 먼저 써서 `KeyError: "linkname 'elsewhere' not found"`로 빨간 것을 보고 고쳤다 |
+| `tarfile.open(mode="w:gz")`의 기본 압축 수준이 9라 큰 트레이스 폴더에서 느릴 수 있다 | 보류 | 두었다. 수 GB로 재 보지 않았고, 수준을 낮추면 크기와 시간을 맞바꾸는 결정이라 잰 뒤에 정한다 |
+| 목록이 잠금 파일을 쓰기로 열어 읽기 전용 볼륨에서는 읽기만 하는 목록도 실패할 수 있다 | 보류 | 두었다. 윈도에서 재현하지 못했다. 목록이 잠금을 쥐어야 남은 `.partial`을 치우는 설계(명세)와 맞물려 있어, 읽기 전용 볼륨을 받을지는 목록을 관리 경로로 내는 티켓 06이 정한다. 아래 "다음"에 적었다 |
+
+기각한 오탐은 아홉이다(`pass_fds`로 물린 `flock`의 상속, 윈도의 `pass_fds=()`, 잠금 해제 경로, `kill -9` 시험, `-e PGPASSWORD`와 `trust`, `docker exec -i`의 표준 입력, CI의 `job` 컨텍스트, 같은 초의 둘째 `create`, 목록이 잠깐 쥔 잠금). 고친 뒤 `tests/test_backup_command.py`와 `tests/test_backup_rules.py` 59개 통과, `ruff` 둘, `pyright`와 `pyright --pythonplatform Linux` 0 errors, 변이 표 `--check` 통과를 손으로 봤다.
+
 ## 회고
 
 후보 다섯을 냈고 승인 1, 기각 4, 넘김 0이다. 만료할 항목은 없었다(`tools/queue_open_rows.py`의 "만료할 항목"이 비어 있었다).
@@ -149,4 +166,6 @@ open-session을 부른다 2026-12-04T20:53:16Z
 
 - **PR을 열면 `python` 잡이 처음으로 CI의 서비스 컨테이너에서 이음매(`docker exec -i`, `job.services.postgres.id`)가 서는지 본다.** 두 가지를 본다. (1) `ci.yml`의 스텝 수준 `env`에서 `job.services.postgres.id`가 풀리는지(`job` 컨텍스트를 잡 수준 `env`에서 쓸 수 없다는 것은 서브에이전트 둘의 기억이고 문서를 열어 재지 않았다). (2) 서비스 컨테이너 안의 `pg_dump`와 `psql`이 `localhost:5432`에 비밀번호 없이 붙는지. 서지 않으면 CI에서만 앞머리를 비우고 러너에 같은 주 판(18)의 도구를 까는 길로 바꾸고, 바꾼 것과 까닭을 명세 Testing Decisions와 이 일지에 적는다.
 - **로컬 모델 시험(`tools/llm_local.py`)은 PowerShell에서 친다.** Git Bash의 `PATH`에는 `terraform`이 없고 PowerShell에는 있다. 이 티켓의 시험은 이미 통과했다.
+- **티켓 06(목록을 관리 경로로 낸다)이 읽기 전용 볼륨을 받을지 정한다.** 목록은 지금 잠금 파일을 쓰기로 열어, 쓸 수 없는 폴더에서는 읽기만 하는 목록도 "백업 폴더를 읽지 못했다"로 끝난다(PR 직전 리뷰의 보류). 리눅스에서 `chmod a-w`한 폴더에 `.backup.lock`이 없거나 소유가 다른 상태로 `list_command`를 불러 보고, 목록은 찍고 치우기만 건너뛸지 정한다.
+- **큰 트레이스 폴더의 묶음 시간을 재어 압축 수준을 정한다.** `_pack`의 `tarfile.open(mode="w:gz")`가 기본 수준 9다(PR 직전 리뷰의 보류). 재기 전에는 바꾸지 않는다.
 - **티켓 02(위젯 쪽)가 이 티켓의 시험 이음매(`tests/backup_tools.py`의 `tooling_for`, `replace_tooling`)를 쓴다.** 02는 01을 기다렸으므로 이 PR이 병합되면 연다.

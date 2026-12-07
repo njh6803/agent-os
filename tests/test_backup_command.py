@@ -8,6 +8,7 @@
 
 from __future__ import annotations
 
+import errno
 import json
 import os
 import re
@@ -18,6 +19,7 @@ import tarfile
 from collections.abc import Sequence
 from importlib.metadata import version
 from pathlib import Path
+from typing import IO
 
 import pytest
 from tests.backup_tools import (
@@ -35,6 +37,7 @@ from tests.postgres_support import revisions
 from tools.database_for_tests import ScopedDatabase
 
 from agent_os import main as main_module
+from agent_os.adapters import backups as backups_adapter
 from agent_os.adapters.backups import HeldLock, LocalBackups, ToolConnection
 from agent_os.main import DATABASE_URL_ENV, BackupTooling, main
 
@@ -229,6 +232,31 @@ async def test_다른_프로세스가_잠금을_쥐고_있으면_아무것도_�
     assert len(folders.names()) == 1
 
 
+def _lock_unsupported(_handle: IO[bytes]) -> None:
+    """다른 쪽이 쥔 것이 아니라 잠금 자체가 되지 않는 파일시스템을 흉내 낸다."""
+    raise OSError(errno.ENOLCK, "No locks available")
+
+
+async def test_잠금을_걸지_못하는_까닭이_다른_쪽이_쥔_것이_아니면_도는_중이라_하지_않는다(
+    database: ScopedDatabase,
+    folders: Folders,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    use_tooling(monkeypatch, database)
+    use_clock(monkeypatch, TickingClock())
+    monkeypatch.setattr(backups_adapter, "_lock", _lock_unsupported)
+    code = main(folders.create_args())
+    captured = capsys.readouterr()
+    assert code == 1, f"잠금이 되지 않는데 끝난 코드: {code}"
+    assert captured.err == "백업 폴더를 쓰지 못했다(OSError).\n", f"받은 글: {captured.err!r}"
+    folders.backups.mkdir(exist_ok=True)
+    code = main(folders.list_args())
+    captured = capsys.readouterr()
+    assert code == 1, f"잠금이 되지 않는데 끝난 코드: {code}"
+    assert captured.err == "백업 폴더를 읽지 못했다(OSError).\n", f"받은 글: {captured.err!r}"
+
+
 _SLEEPER = (
     "import os, sys, time\n"
     "open(os.environ['SLEEPER_PID_FILE'], 'w').write(str(os.getpid()))\n"
@@ -405,6 +433,27 @@ async def test_목록은_백업마다_이름과_시작한_때와_크기와_상�
     assert "notes.txt" not in captured.out
     assert "20261345" not in captured.out
     assert len(captured.out.splitlines()) == 4
+
+
+async def test_첫_멤버가_링크인_묶음도_목록을_죽이지_않고_머리_정보를_읽지_못한_행이_된다(
+    database: ScopedDatabase,
+    folders: Folders,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    use_tooling(monkeypatch, database)
+    folders.backups.mkdir()
+    linked = "agent-os-backup-20261202T010000Z"
+    info = tarfile.TarInfo("manifest.json")
+    info.type = tarfile.SYMTYPE
+    info.linkname = "elsewhere"
+    with tarfile.open(folders.backups / f"{linked}.tar", mode="w:") as archive:
+        archive.addfile(info)
+    code = main(folders.list_args())
+    captured = capsys.readouterr()
+    assert code == 0, f"끝난 코드: {code}, 받은 글: {captured.err!r}"
+    row = _line_of(captured.out, linked)
+    assert (row[3], row[5]) == ("실패", "머리 정보를 읽지 못했다.")
 
 
 async def test_백업이_도는_중이면_목록이_그_파일을_치우지_않고_백업_중으로_찍는다(

@@ -137,7 +137,7 @@ if sys.platform == "win32":
     PASS_FDS = False
 
     def _lock(handle: IO[bytes]) -> None:
-        """기다리지 않고 잠근다. 다른 쪽이 쥐었으면 `OSError`다."""
+        """기다리지 않고 잠근다. 다른 쪽이 쥐었으면 `PermissionError`다."""
         handle.seek(0)
         msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
 
@@ -151,7 +151,7 @@ else:
     PASS_FDS = True
 
     def _lock(handle: IO[bytes]) -> None:
-        """기다리지 않고 잠근다. 다른 쪽이 쥐었으면 `OSError`다."""
+        """기다리지 않고 잠근다. 다른 쪽이 쥐었으면 `BlockingIOError`다."""
         fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
 
     def _unlock(handle: IO[bytes]) -> None:
@@ -163,9 +163,11 @@ def _acquire(path: Path) -> HeldLock | None:
     handle = open(path, "a+b")  # noqa: SIM115 - 놓을 때까지 열어 둔다
     try:
         _lock(handle)
-    except OSError:
+    except OSError as error:
         handle.close()
-        return None
+        if isinstance(error, BlockingIOError | PermissionError):
+            return None
+        raise  # 잠금이 되지 않는 파일시스템 같은 것은 "도는 중"이 아니라 폴더를 쓰지 못한 것이다
     return HeldLock(handle)
 
 
@@ -429,7 +431,12 @@ def _record_text(path: Path) -> str | None:
 def _manifest_text(path: Path) -> str | None:
     with tarfile.open(path, mode="r:") as archive:
         first = archive.next()
-        if first is None or first.name != "manifest.json" or first.size > _HEAD_LIMIT_BYTES:
+        if (
+            first is None
+            or not first.isfile()  # 링크는 가리키는 멤버를 찾다 `KeyError`가 난다
+            or first.name != "manifest.json"
+            or first.size > _HEAD_LIMIT_BYTES
+        ):
             return None
         member = archive.extractfile(first)
         if member is None:
