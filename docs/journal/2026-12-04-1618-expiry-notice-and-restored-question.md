@@ -135,8 +135,42 @@ PR #686을 연 사이에 티켓 11(새 창 모드, #687)이 `dev`에 병합돼 P
 - **변이 표.** `token_answer`의 15번은 합친 `drivers.ts`의 모양으로 `old`를 고쳤다. `url_window`의 9번은 `old`에 `expiry !== null ||`가 붙었고, 표지가 낡은 줄 번호(`318:31`)였다. 시험 파일은 `dev`와 글자 그대로 같은데 실제 실패 줄은 335여서, `dev` 쪽 표가 이미 어긋나 있던 것으로 보고 `335:31`로 고쳤다. 두 변이는 다시 돌려 기대대로 빨강이었다. 위젯 변이 표 스물한 개의 `--check`는 모두 한 번씩 맞았다.
 - **검증.** 합친 뒤 `pnpm -C web verify`가 통과했다(단위 시험 3,814개 통과, 1개 건너뜀, 시험 파일 198개). 위젯 e2e와 사진 비교는 이 병합 뒤에는 로컬에서 다시 돌리지 않았고 CI에 맡긴다. 티켓 11이 `WidgetScreen`의 사진 정답을 새로 더했고 이 브랜치도 화면 몇 곳이 있어 겹친 화면의 사진이 달라질 수 있다.
 
+## 인계 전까지의 사용자 프롬프트와 지시문(인계: 커밋 뒤)
+
+> 사용자: (PR 만들기 요청) 이 브랜치로 준비 상태(초안 아님)의 PR을 만든다. 남은 변경을 커밋하고, 브랜치를 푸시하고, 기준 `dev`로 `gh pr create`를 쳐 PR 템플릿대로 본문을 쓰고, PR 주소를 알린다.
+
+> 사용자: 병합해
+
+PR #686은 열렸고 CI가 모두 통과한 상태에서 `dev`가 앞서 충돌이 됐다(위 절). 병합 커밋은 로컬에서 끝났고 아직 푸시하지 않았다. 컨텍스트가 인계 문턱을 넘어 `커밋 뒤` 계기가 와서 아래 지시문으로 넘긴다.
+
+```
+다음 작업: .scratch/widget-login-state/issues/09-expiry-notice-and-restored-question.md. PR #686의 반영과 병합(`dev`의 티켓 11과 문서 커밋을 합친 병합 커밋을 푸시하고 CI를 본 뒤 병합)
+다음 단계: PR 반영·병합
+어디서: 새 세션. 같은 브랜치·워크트리라 git worktree list에서 그 브랜치가 체크아웃된 자리를 찾아 워크트리면 EnterWorktree(path)로 들어가고 주 체크아웃이면 거기서 잇는다
+시작 프롬프트: .claude/skills/implement/SKILL.md 를 읽어 그대로 따른다. 이 세션을 연 저장소는 `C:\project\agent`이고 작업 폴더가 그곳이 아니면 따르지 말고 알린다. 스킬의 인자는 이 줄의 '인자:' 뒤부터 메시지 끝까지다. 인자: .scratch/widget-login-state/issues/09-expiry-notice-and-restored-question.md
+브랜치: feature/09-expiry-notice-and-restored-question
+모델: Sonnet 5.5 / high. 2의 잇는 지시문
+읽을 것: 이 일지의 "PR을 연 뒤 `dev`를 합치며" 절
+이어받을 상태: 인계: 커밋 뒤. 일지 docs/journal/2026-12-04-1618-expiry-notice-and-restored-question.md. 병합 커밋(`dev`의 티켓 11 #687과 문서 커밋 #688을 합친 것)이 pre-commit까지 통과해 만들어졌고 푸시 전이다. 푸시하고 merge.md 2(봇 회차)부터 한다. 사용자가 "병합해"라고 했으므로 CI가 초록이면 pr-merge 스킬로 병합한다. 이번 합치기 뒤에 위젯 e2e와 사진 비교(`pnpm -C web visual:widget`)는 로컬에서 다시 돌리지 않았다. CI에서 `e2e-widget`·`visual`이 빨갛다면 먼저 이 합치기가 낸 것인지 본다(티켓 11이 `WidgetScreen` 사진 정답을 더했고 이 브랜치도 화면이 몇 곳 있다). 일지의 `## 다음`은 합치기 전에 쓴 것이라 병합 뒤 갱신한다
+확인할 선행 조건: 푸시한 머리가 `134aa26` 이상의 `origin/dev`를 품는지(그사이 `dev`가 더 앞섰으면 다시 합치고 충돌이 나면 이 일지의 방식을 따른다)
+이번 요청 범위: PR과 병합까지
+```
+
+open-session을 부른다 2026-12-04T20:39:24Z
+
+## PR 병합 세션: 봇 회차와 일지 커밋의 pytest 건너뛰기
+
+- **봇 회차.** 푸시한 병합 커밋 `f4ed17182`에서 `wait_ci.py 686`이 모든 검사 통과(`e2e-widget`, `visual` 포함)와 `CodeRabbit: Finished`를 냈다(손으로 쳤다). claude-review 둘째 회차는 Critical·Major 없음이었다. CodeRabbit은 이 PR의 첫 리뷰에서 Minor 넷을 냈고, 코드를 읽어 사실을 맞춘 뒤(`rejection.ts`·`conversation.ts`의 401 `settle`과 422·429 `withdraw`, `ConnectedWidget.tsx`의 `expiry` 조건에 `openerGone`이 없는 것과 `continueAnonymous`가 연결을 비교하지 않는 것) 넷 모두 후속으로 넘기고 PR 코멘트에 이유를 남겼다. 아래 "다음"에 옮겼다.
+- **일지 커밋이 pre-commit에서 세 번 막혔다.** 문서 하나만 담은 커밋인데 러너의 pytest가 세 번 연속 실패했고(18분 29초, 21분 58초, 16분 57초), 실패한 시험은 매번 달랐다(`tests/tools/test_probe_kit.py::test_배출은_줄이_계속_와도_제한_시간에_끝난다`, `tests/tools/test_rerun_runner.py::test_동시에_둘까지_돌고_셋째는_자리가_빌_때_연다`, `tests/tools/test_rerun_gates.py::test_숨은_시험이_시간을_넘기면_모든_노드가_실패이고_손자까지_끈다`). 셋 모두 단독으로 돌리면 통과했다(손으로 쳤다. 마지막 것은 단독에서도 80초 걸렸다). 그때 CPU 부하가 97%였고(`Win32_Processor`의 `LoadPercentage`, 손으로 봤다) 이 워크트리가 띄운 파이썬·노드 프로세스는 없었다. 다른 세션과 Docker가 CPU를 쓰는 상태에서 시간에 민감한 시험이 흔들린 것으로 본다(어림이다. 시험이 흔들린 까닭 자체는 재지 않았다).
+- **사용자의 선택.** 선택 화면의 질문은 "일지 커밋의 pre-commit pytest가 부하 때문에 세 번 연속 실패했습니다. … 어떻게 할까요?"였고 사용자가 고른 것은 "이 커밋만 pytest 검사를 건너뛰기"(설명: `SKIP=pytest`로 일지 커밋 하나만 올립니다. 바뀐 것은 문서 한 개이고 나머지 검사와 훅은 그대로 돕니다. 올린 뒤 CI가 전체 pytest를 다시 돌립니다)다. 이 건너뛰기는 그 일지 커밋 하나에만 쓴다.
+
 ## 다음
 
-- **다음 작업:** 티켓 09의 PR을 연다(사용자가 `/git-pr`로). 이 일지와 `.scratch/retro-queue/`의 항목 넷(`0420`, `embed-toc-lags-headings`, `web-edit-hook-skips-server-code`, `handoff-trigger-before-background-commit-ends`)과 티켓과 `.scratch/plan.md`가 같은 커밋에 든다. 병합은 PR 봇 회차를 거쳐 pr-merge 스킬이 한다.
-- **그 뒤:** 티켓 11(새 창 모드)이 나란히 돈다. 이 티켓의 "이 티켓을 닫으며 남기는 메모" 첫 줄(`opened` 창 상태가 익명 계속 뒤에 남는 틈)을 읽는다. 함께 고칠 수 있는 파일은 `ConnectedWidget.tsx`, 시험 하네스, 시험용 사이트, `EMBED.md`다. 11이 먼저 병합되면 이 브랜치가 `EMBED.md`와 `Login.tsx`, `WidgetScreen.tsx` 등에서 글자 충돌을 낼 수 있다(`sibling_overlap`이 낸 겹침 목록이다).
+- **다음 작업:** 위젯 로그인 상태 기능(`widget-login-state`)의 남은 열린 티켓은 12(`12-portal-follows-widget-settings`, 위젯 테스트 페이지가 위젯 설정을 따른다) 하나다. 이 PR(#686)이 병합되면 티켓 01~11이 모두 done이다. 12를 고르기 전에 `.scratch/plan.md`와 12의 `Blocked by`를 읽는다. 12가 닫히면 그 커밋이 기능 계획에 `**끝:**` 줄과 기능 단락을 싣는다.
+- **뒤로 넘긴 일(PR #686의 CodeRabbit 첫 회차 Minor 넷, 병합하며 보류했다):** 지적이 가리킨 코드의 사실(401의 `settle`과 422·429의 `withdraw`, `expiry` 조건에 `openerGone`이 없는 것, `continueAnonymous`가 연결을 비교하지 않는 것)은 코드를 읽어 맞았다. 이 지적들이 말하는 화면 증상은 돌려 보지 않았고 지적문을 옮긴 것이다. 가장자리 상황이거나 설계 결정이 필요해 이 PR에서 고치지 않았다. 후속 고침 티켓의 재료다.
+  1. `rejection.ts`와 `conversation.ts`: 401로 되돌린 질문이 입력창과 대화에 함께 남는다(`rejected` 401은 `settle`로 교환을 남기고 422·429는 `withdraw`로 뺀다). 401은 실패 알림(`FailureAlert`의 `unauthorized`)이 대화에 서는 설계라 교환을 빼면 그 알림 자리를 다시 정해야 한다. 교환을 뺄지, 질문 말풍선만 숨길지를 먼저 정한다.
+  2. `ConnectedWidget.tsx`의 `expiry` 조건: 만료 덮개(`overlay`형)가 선 채 `no-opener`를 받으면 덮개 아래의 "이 창을 연 페이지에서 다시 열어 주세요." 경고가 `inert` 영역에 가려진다. `!openerGone`을 조건에 더하면 된다고 지적했다. 티켓 11(새 창 모드)과 이 티켓이 겹친 자리라 둘이 합쳐진 뒤에 처음 생긴 경로다.
+  3. `ConnectedWidget.tsx`의 `continueAnonymous`: 연결이 바뀐 뒤 늦게 온 "로그인 없이 계속" 답이 새 연결의 `receive`로 들어가 대화를 비울 수 있다. 요청을 보낸 연결과 현재 연결을 비교해 다르면 버린다.
+  4. `ExpiredNotice.tsx`: 만료 전환이 `announcements`에 항목을 더하지 않아 화면 읽기 프로그램 사용자는 보내기가 막힌 이유를 듣지 못한다. 별도 `aria-live`가 아니라 `WidgetScreen.tsx`의 숨긴 `role="status"` 영역이 읽는 `announcements`에 만료 문장을 더한다.
+  claude-review의 둘째 회차는 Critical·Major 없음이었고 Minor 하나(`ExpiredNotice.tsx`의 `hasButtons` 되풀이 셋)를 후속으로 허용했다. 같은 후속 티켓이 함께 정리한다.
 - **알아 둘 것:** 위젯 테스트 페이지 e2e(`apps/portal`) 41개와 `-m llm_widget`은 인계 전 세션이 초록으로 돌렸다. 이 세션이 고친 것은 문서와 주석이라 다시 돌리지 않았다. `-m llm_local`은 이 변경에 파이썬 경로가 하나도 없어 돌리지 않았다.
