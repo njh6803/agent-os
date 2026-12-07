@@ -98,6 +98,20 @@
 
 서브에이전트가 직접 본 것(권한 `0644`, 도구 호출의 시간 제한, 덤프를 임시 파일에 받아 한 번 더 복사하는 비용, 영어 문구 `_NO_SPACE`)은 모두 Minor이고 01과 같은 꼴이다. 01의 보안 리뷰도 권한 `0644`를 같은 까닭(배포 이미지는 uid 한 사용자의 볼륨이고, 모드를 바꾸면 명세의 읽기 흐름과 부딪힌다)으로 두었다. 이번에도 두고 아래 "다음"에 한 줄로 묶었다.
 
+## CI와 봇 리뷰
+
+PR 694(헤드 `70170a6`). 검사는 `llm`(건너뜀)만 빼고 모두 `SUCCESS`였고(`tools/wait_ci.py` 출력), CodeRabbit은 `Finished`였다. 두 봇 모두 이 PR의 첫 회차이고 지적은 Minor와 Nit뿐이었다(Critical·Major 없음). 지적마다 판단해 이번에는 코드를 고치지 않고 보류했다. 보류한 것은 아래 "다음"에 적었다.
+
+| 봇 | 지적 | 판정 | 까닭 |
+|---|---|---|---|
+| CodeRabbit | Minor: 데이터베이스 이름에 `=`가 들면 `pg_dump -d`가 접속 문자열로 읽어 서버와 다른 데이터베이스를 덤프할 수 있다 | 보류 | PR 직전 리뷰가 이미 낸 것과 같은 지적이다(위 표). 두 쪽을 함께 정할 일로 "다음"에 있다 |
+| CodeRabbit | Minor: `sweep_interrupted`가 `.partial`을 지운 뒤 실패의 기록을 쓰니, 그 사이에 쓰기가 실패하면 둘 다 없어진다. 기록을 먼저 쓰라 | 보류 | 순서를 바꾸면 이름이 달라진다. `write_failure`는 `.tar.partial`이 있는 이름을 건너뛰어(코드를 읽었다, `backups.py`의 `write_failure`) 그 `.partial`의 이름에는 기록을 못 쓰고 `-2`가 붙은 이름에 쓴다. 그 위험은 디스크가 차는 드문 경우뿐이라 바로 고치지 않고 "다음"에 적었다 |
+| CodeRabbit | Minor: 폴더를 읽지 못하는 시험이 `endswith`라 진단이 두 번 찍혀도 통과한다. 정확히 한 줄인지 단언하라 | 보류 | `endswith`는 일부러 느슨하게 한 것이다. 치우기 단계와 목록 단계가 같은 `files()`를 불러 줄이 둘이 되므로, 한 줄로 단언하려면 두 단계의 중복 출력부터 고쳐야 한다. "다음"에 적었다 |
+| claude | Minor: `try_lock`이 `_held`를 바꾸고 `_run`이 그것을 읽어 `create`가 호출 순서에 기댄다 | 보류 | 동작은 맞고 이 순서는 `make_backup`의 독스트링이 "부르는 쪽이 잠금을 쥔 채여야 한다"로 적는다. 잠금을 인자로 넘기는 정리는 Agent OS 쪽에도 같은 꼴이 있는지 보고 함께 정한다 |
+| claude | Minor: `DatabaseParts`와 `ToolConnection`의 다섯 칸이 같다 | 보류 | PR 본문과 "다음"에 이미 있는 정리 후보다 |
+| claude | Minor: `HeldLock.fileno`가 `property`라 이름이 호출 꼴로 읽힌다 | 보류 | 동작은 맞다. 이름만의 문제라 "다음"에 묶었다 |
+| claude | Nit: `list_command`의 `try` 둘이 같은 진단과 `EXIT_FAILED`를 되풀이한다 | 보류 | 위 `endswith` 시험의 중복 출력과 같은 곳이다. 함께 정리한다 |
+
 ## 회고
 
 후보 넷을 냈고 승인 1, 기각 3, 넘김 0이다. 만료할 항목은 없었다(`tools/queue_open_rows.py`의 "만료할 항목"이 없음이었다. 손으로 쳤다).
@@ -118,3 +132,4 @@
 - **`backup create`를 변수 없이 치면 "serve 와 migrate 는 …" 글이 찍힌다.** 두 쪽(`widget_admin.main`과 `agent_os.main`)의 같은 글을 함께 고치고 `test_commands.py`와 `test_deploy_guide.py`가 맞대는 곳을 같이 바꾼다. 작은 후보다.
 - **`DatabaseParts`와 `ToolConnection`의 같은 다섯 칸 정리.** 시험 이음매가 낱 인자로 짓는 자리와 함께 보고 정한다.
 - **Agent OS 쪽과 위젯 쪽이 함께 정할 일 셋(PR 직전 리뷰가 낸 보류).** 하나, `schema_revision`을 덤프 직전에 읽는 설계의 틈(그 사이에 `migrate`가 끝나면 머리 정보의 판과 덤프의 판이 다르다. 덤프 직후 판을 다시 읽어 다르면 실패로 하거나, 배포 안내에 "`migrate` 중에는 백업하지 않는다"를 적는 길이 있다). 둘, 백업 파일과 실패의 기록의 권한(`0600`과 폴더 `0700`). 셋, 데이터베이스 이름에 `=`나 `://`가 든 주소를 거부할지. 셋 다 `src/agent_os/adapters/backups.py`와 `widget_admin/backups.py`를 함께 고친다.
+- **봇 리뷰가 낸 보류 넷(위 "CI와 봇 리뷰").** 하나, `sweep_interrupted`가 `.partial`을 지운 뒤 실패의 기록을 쓰는 순서(기록을 먼저 쓰려면 `write_failure`가 그 `.partial`의 이름을 건너뛰지 않게 해야 한다). 둘, `list_command`의 치우기 단계와 목록 단계가 같은 진단을 두 번 찍는 것을 한 번으로 줄이고, 시험을 `endswith`에서 정확한 한 줄 비교로 바꾼다. 셋, `LocalBackups.try_lock`이 `_held`를 숨은 상태로 바꾸는 것(잠금을 인자로 넘기거나 `HeldLock`이 도구 호출을 맡게 한다). 넷, `HeldLock.fileno`의 이름. 위 `DatabaseParts` 정리와 함께 한 번에 고치고, 셋째와 넷째는 Agent OS 쪽에 같은 꼴이 있는지 먼저 본다.
