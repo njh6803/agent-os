@@ -16,6 +16,7 @@ import {
   openWidget,
   requestBox,
   sendButton,
+  spyRequests,
 } from "../../testing/widget";
 
 // --- 토큰 ---
@@ -29,7 +30,9 @@ test("보내면 부모 창에 새 id 의 토큰 요청을 대상 출처 * 로 �
   await ask(user, "배송 어디쯤이에요?");
 
   await findOutput("도착 예정입니다.");
-  expect(posted).toHaveBeenCalledWith({ type: "agent-os/token-request", id: ids[0] }, "*");
+  // 첫 물음은 뜰 때의 것이고, 이 토큰은 끝을 읽을 수 없어 쓰이지 않으므로 질문이 새로 묻는다.
+  expect(ids).toHaveLength(2);
+  expect(posted).toHaveBeenCalledWith({ type: "agent-os/token-request", id: ids[1] }, "*");
   expect(seen).toEqual([
     {
       url: `${location.origin}/end-user/runs`,
@@ -39,7 +42,7 @@ test("보내면 부모 창에 새 id 의 토큰 요청을 대상 출처 * 로 �
   ]);
 });
 
-test("요청마다 토큰을 새로 묻고 그때 받은 토큰을 싣는다", async () => {
+test("끝을 읽을 수 없는 토큰은 한 번만 쓰여 요청마다 새로 묻고 그때 받은 토큰을 싣는다", async () => {
   const ids: string[] = [];
   onTokenRequest(({ id }) => {
     ids.push(id);
@@ -56,9 +59,10 @@ test("요청마다 토큰을 새로 묻고 그때 받은 토큰을 싣는다", a
     expect(continued).toHaveLength(1);
   });
 
-  expect(new Set(ids).size).toBe(2);
-  expect(started[0]?.authorization).toBe(`Bearer ${siteToken("token-1")}`);
-  expect(continued[0]?.authorization).toBe(`Bearer ${siteToken("token-2")}`);
+  // 첫 토큰은 뜰 때의 물음이 받았고 쓰이지 않는다. 요청마다 새로 묻는다.
+  expect(new Set(ids).size).toBe(3);
+  expect(started[0]?.authorization).toBe(`Bearer ${siteToken("token-2")}`);
+  expect(continued[0]?.authorization).toBe(`Bearer ${siteToken("token-3")}`);
 });
 
 test("부모가 아닌 창, 허용 밖 출처, 다른 id 의 답은 버리고 맞는 답의 토큰으로 보낸다", async () => {
@@ -125,13 +129,14 @@ test("10초 안에 답이 없으면 요청을 보내지 않고 같은 알림을 
   onTokenRequest(() => {});
   const user = openWidget();
 
+  // 질문은 뜰 때 시작한 물음의 답을 함께 기다려, 10초는 뜰 때부터 센다.
   await ask(user, "요청");
   await act(async () => {
-    await vi.advanceTimersByTimeAsync(9_900);
+    await vi.advanceTimersByTimeAsync(9_000);
   });
   expect(screen.queryByRole("alert")).toBeNull();
   await act(async () => {
-    await vi.advanceTimersByTimeAsync(100);
+    await vi.advanceTimersByTimeAsync(1_100);
   });
 
   expect((await screen.findByRole("alert")).textContent).toContain(
@@ -531,19 +536,6 @@ test("'새 대화'는 응답이 결말 전이면 막히고 끝나면 열리며, 
   expect(started).toHaveLength(2);
 });
 
-// MSW 3.0.0 에서 끊김은 읽는 쪽에만 닿아 핸들러에서 볼 수 없다(.scratch/web-admin/probes/msw_abort.mjs). 그래서 위젯이
-// 낸 요청의 signal 을 바깥 경계에서 엿본다.
-function spyRequests(): () => Request {
-  const fetched = vi.spyOn(globalThis, "fetch");
-  return () => {
-    const request = fetched.mock.calls[0]?.[0];
-    if (!(request instanceof Request)) {
-      throw new Error("위젯이 Request 로 부르지 않았다");
-    }
-    return request;
-  };
-}
-
 // 05 는 멈춘 동안 입력창을 막아 두기만 했다. 카드와 결정은 08 이 들였고 그 규칙은 WidgetApproval.test 가 본다. 여기는
 // 스트림이 닫히지 않은 채 멈췄을 때 "새 대화"가 그 스트림을 끊는 것을 본다.
 test("승인 묻기로 멈추면 진행 표시를 걷고 카드를 세워 입력창과 보내기를 막고, '새 대화'는 열려 누르면 열린 스트림을 끊는다", async () => {
@@ -595,7 +587,7 @@ test("페이지를 떠나면 열린 스트림을 끊는다", async () => {
 
 // --- 접근성 ---
 
-test("포커스 차례는 새 대화, 대화 영역, 대화 안의 버튼, 입력창, 보내기다", async () => {
+test("포커스 차례는 설정, 새 대화, 대화 영역, 대화 안의 버튼, 입력창, 보내기다", async () => {
   serveTokens();
   onStart(() =>
     items(
@@ -611,12 +603,13 @@ test("포커스 차례는 새 대화, 대화 영역, 대화 안의 버튼, 입�
   (document.activeElement instanceof HTMLElement ? document.activeElement : document.body).blur();
 
   const order: (Element | null)[] = [];
-  for (let step = 0; step < 5; step += 1) {
+  for (let step = 0; step < 6; step += 1) {
     await user.tab();
     order.push(document.activeElement);
   }
 
   expect(order).toEqual([
+    screen.getByRole("button", { name: "설정" }),
     screen.getByRole("button", { name: "새 대화" }),
     screen.getByRole("region", { name: "대화" }),
     screen.getByRole("button", { name: "도구 1개를 불렀습니다" }),

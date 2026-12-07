@@ -48,8 +48,6 @@ test("발급자마다 audience 가 다른 사이트 파일에서 사이트마다
       doc.sites.push({
         name: "second",
         issuer: "https://second.example",
-        agent: "calc",
-        heading: "둘째",
         assurance: "both",
       });
     },

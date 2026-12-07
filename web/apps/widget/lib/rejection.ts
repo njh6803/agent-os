@@ -9,9 +9,13 @@ export type RunStep =
   | "retry"
   /** 이어 가기의 둘째 404. 대화를 비우고 같은 요청을 시작으로 보낸다. */
   | "restart"
-  /** 422, 429. 요청을 입력창으로 되돌린다. */
+  /**
+   * 401, 422, 429. 서버가 실행을 세우지 않고 거절했으므로 요청을 입력창으로 되돌린다(widget-login-state 명세 "되돌려 놓는
+   * 규칙"). 401 은 다시 쓴 토큰의 401 을 한 번 새로 물어 다시 보낸 뒤에도 401 인 때와, 방금 받은 토큰의 401 이다. 앞의
+   * 것은 부르는 쪽이 이 함수에 오기 전에 다시 보내므로 여기 오는 401 은 모두 되돌린다.
+   */
   | "return"
-  /** 그 밖. 결말을 준다. */
+  /** 그 밖(5xx, 네트워크 실패, 404, 409). 실행이 섰는지 알 수 없어 결말을 주고 되돌리지 않는다. */
   | "settle";
 
 export function runStep(
@@ -21,7 +25,7 @@ export function runStep(
   if (status === 404 && continuing) {
     return retried ? "restart" : "retry";
   }
-  return status === 422 || status === 429 ? "return" : "settle";
+  return status === 401 || status === 422 || status === 429 ? "return" : "settle";
 }
 
 /** 결정의 거절. */

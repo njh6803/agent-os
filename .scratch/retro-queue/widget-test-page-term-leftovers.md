@@ -1,6 +1,6 @@
 # widget-test-page-term-leftovers: 용어집이 "위젯 테스트 페이지"로 정한 뒤에도 옛 이름("위젯 미리보기 페이지", "질문 페이지")이 살아 있는 문서에 남아 있다.
 
-**상태:** 열림
+**상태:** 만료 2026-12-03 (ADR 0036)
 **어디로:** `CLAUDE.md`(위젯 미리보기 페이지로 적은 검증 명령 줄), `docs/adr/0050-portal-is-one-node-server-hosting-many-sites-and-signing-anonymous-site-tokens.md`(질문 페이지), `.claude/rules/tests.md`, `README.md`, 그 밖에 `git grep -l "위젯 미리보기 페이지"`가 내는 살아 있는 문서와 코드 주석. 일지와 프로브 기록은 기록이라 고치지 않는다. 계약과 헌법(CLAUDE.md, ADR)에 닿으므로 ADR 초안과 사용자 승인이 따로 필요하다
 **승인:** 사용자 승인 2026-11-17, 1회차, 일지 2026-11-16-2249-ci-publishes-release-from-main.md. ADR 불필요(용어집 `CONTEXT.md`가 이미 정한 이름을 따르는 것이고 결정은 바뀌지 않는다. 다만 ADR 0050 본문은 기록이라 이력에 읽는 법을 적는 방식이 맞는지 그 세션이 정한다)
 

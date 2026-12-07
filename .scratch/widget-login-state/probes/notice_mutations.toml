@@ -1,0 +1,323 @@
+# widget-login-state 티켓 06 의 변이 표. 고지의 글(lib/notice.ts), 보관소의 관찰자(lib/keeper.ts), 고지 확인 덮개와 고지 줄과
+# 전문의 세 모양(components/pages/ConnectedWidget.tsx, WidgetScreen.tsx, organisms/Notice*.tsx, molecules/NoticeText.tsx),
+# 쓰지 못하는 답의 기록(lib/answer.ts)을 겨눈다. 시험은 구현보다 먼저 써서 빨강을 봤고, 변이는 구현 뒤에 넣어 시험이 그 줄을
+# 지키는지 본다. 표지는 변이를 손으로 넣어 실패 출력을 본 뒤 골랐고, 고른 단언이 실패할 때만 나오는 문구다.
+#   PYTHONUTF8=1 uv run python tools/mutate.py .scratch/widget-login-state/probes/notice_mutations.toml [번호 ...]
+# node·pages·stories 러너는 `pnpm -C web install` 이 된 체크아웃에서 돈다.
+
+[runner.node]
+command = ["pnpm", "exec", "vitest", "run", "--project", "node"]
+cwd = "web"
+judge = "vitest"
+
+[runner.pages]
+command = ["pnpm", "exec", "vitest", "run", "--project", "widget-pages"]
+cwd = "web"
+judge = "vitest"
+
+[runner.stories]
+command = ["pnpm", "exec", "vitest", "run", "--project", "widget-storybook"]
+cwd = "web"
+judge = "vitest"
+
+# --- 고지의 글(lib/notice.ts) ---------------------------------------------------------------------------------------
+
+[[mutation]]
+name = "문단을 줄바꿈 하나로 갈라도 빨갛다"
+runner = "node"
+tests = ["apps/widget/lib/notice.test.ts", "-t", "문단 안의 줄바꿈은 글자 그대로 남긴다"]
+expect = "red"
+expect_output = ["expected [ '첫째 줄', '둘째 줄', '다음 문단' ] to deeply equal"]
+
+[[mutation.edit]]
+file = "web/apps/widget/lib/notice.ts"
+old = '''
+    .split(/\n(?:[ \t]*\n)+/)
+'''
+new = '''
+    .split(/\n/)
+'''
+
+[[mutation]]
+name = "공백뿐인 전문을 있는 것으로 보면 빨갛다"
+runner = "node"
+tests = ["apps/widget/lib/notice.test.ts", "-t", "전문이 공백뿐이어도 없는 것이다"]
+expect = "red"
+expect_output = ["the given combination of arguments (null and string) is invalid"]
+
+[[mutation.edit]]
+file = "web/apps/widget/lib/notice.ts"
+old = '''
+  if (full !== null && noticeParagraphs(full).length > 0) {
+'''
+new = '''
+  if (full !== null) {
+'''
+
+# --- 보관소의 관찰자(lib/keeper.ts) ---------------------------------------------------------------------------------
+
+[[mutation]]
+name = "보관소가 통로의 답을 관찰자에게 알리지 않으면 빨갛다"
+runner = "node"
+tests = ["apps/widget/lib/keeper.test.ts", "-t", "요청이 쓴 물음의 답도"]
+expect = "red"
+expect_output = ["expected [] to deeply equal [ …(3) ]"]
+
+[[mutation.edit]]
+file = "web/apps/widget/lib/keeper.ts"
+old = '''
+      observe?.(answer);
+'''
+new = '''
+'''
+
+# --- 쓰지 못하는 답의 기록(lib/answer.ts) ---------------------------------------------------------------------------------
+
+[[mutation]]
+name = "notice-required 에도 쓰지 못하는 답의 기록을 남기면 빨갛다"
+runner = "node"
+tests = ["apps/widget/lib/answer.test.ts", "-t", "notice-required 는 위젯이 그리는 답이라"]
+expect = "red"
+expect_output = ['expected "error" to not be called at all']
+
+[[mutation.edit]]
+file = "web/apps/widget/lib/answer.ts"
+old = '''
+  if (answer.kind !== "token" && answer.kind !== "notice-required") {
+'''
+new = '''
+  if (answer.kind !== "token") {
+'''
+
+# --- 고지 확인 덮개(ConnectedWidget.tsx, WidgetScreen.tsx, organisms/NoticeGate.tsx) ------------------------------------
+
+[[mutation]]
+name = "확인하고 질문하기가 다른 까닭을 실어 물으면 빨갛다"
+runner = "pages"
+tests = ["apps/widget/components/pages/WidgetNotice.test.tsx", "-t", "까닭 notice-acknowledged 를 실어 묻고"]
+expect = "red"
+expect_output = ['expected <div role="dialog" …(3)>…(1)</div> to be null']
+
+[[mutation.edit]]
+file = "web/apps/widget/components/pages/ConnectedWidget.tsx"
+old = '''
+              .ask("notice-acknowledged")
+'''
+new = '''
+              .ask("continue-anonymous")
+'''
+
+[[mutation]]
+name = "토큰이 와도 덮개를 걷지 않으면 빨갛다"
+runner = "pages"
+tests = ["apps/widget/components/pages/WidgetNotice.test.tsx", "-t", "까닭 notice-acknowledged 를 실어 묻고"]
+expect = "red"
+expect_output = ['expected <div role="dialog" …(3)>…(1)</div> to be null']
+
+[[mutation.edit]]
+file = "web/apps/widget/components/pages/ConnectedWidget.tsx"
+old = '''
+  const noticeRequired = last !== null && last.kind === "notice-required";
+'''
+new = '''
+  const noticeRequired =
+    last !== null && (last.kind === "notice-required" || last.kind === "token");
+'''
+
+[[mutation]]
+name = "고지 확인 덮개가 서도 입력창을 막지 않으면 빨갛다"
+runner = "pages"
+tests = ["apps/widget/components/pages/WidgetNotice.test.tsx", "-t", "덮개에 전문의 문단과 확인 단추가 서고 입력창이 막힌다"]
+expect = "red"
+expect_output = ["expected false to be true // Object.is equality"]
+
+[[mutation.edit]]
+file = "web/apps/widget/components/pages/WidgetScreen.tsx"
+old = '''
+    locked ||
+    noOpener ||
+    notice.gate !== null;
+'''
+new = '''
+    locked ||
+    noOpener;
+'''
+
+[[mutation]]
+name = "전문이 없는데 덮개를 세워도 빨갛다"
+runner = "pages"
+tests = ["apps/widget/components/pages/WidgetNotice.test.tsx", "-t", "위젯 설정에 고지 전문이 없으면"]
+expect = "red"
+expect_output = ["Unable to find an element with the text: 위젯 설정이 올바르지 않습니다."]
+
+[[mutation.edit]]
+file = "web/apps/widget/components/pages/ConnectedWidget.tsx"
+old = '''
+  const gateProblem = noticeRequired ? noticeGateProblem(embed.site, resolved.noticeFull) : null;
+'''
+new = '''
+  const gateProblem = null as string | null;
+'''
+
+[[mutation]]
+name = "고지 확인 덮개가 서 있는데도 고지 줄이 펼쳐지면 빨갛다"
+runner = "stories"
+tests = ["apps/widget/components/pages/WidgetScreen.stories.tsx", "-t", "Notice Gate Beats Full"]
+expect = "red"
+expect_output = ["Expected the element to have attribute:"]
+
+[[mutation.edit]]
+file = "web/apps/widget/components/pages/WidgetScreen.tsx"
+old = '''
+  const fullOpen = notice.open && notice.gate === null && !locked;
+'''
+new = '''
+  const fullOpen = notice.open && !locked;
+'''
+
+[[mutation]]
+name = "확인 단추가 답을 기다리는 동안 불러오는 중으로 보이지 않으면 빨갛다"
+runner = "stories"
+tests = ["apps/widget/components/pages/WidgetScreen.stories.tsx", "-t", "Notice Gate Acknowledging"]
+expect = "red"
+expect_output = ["Expected the element to have attribute:"]
+
+[[mutation.edit]]
+file = "web/apps/widget/components/organisms/NoticeGate.tsx"
+old = '''
+      <Button variant="primary" loading={acknowledging} onClick={onAcknowledge}>
+'''
+new = '''
+      <Button variant="primary" onClick={onAcknowledge}>
+'''
+
+# --- 고지 줄과 전문의 세 모양(organisms/NoticeLine.tsx, NoticeFull.tsx, molecules/NoticeText.tsx) ------------------------
+
+[[mutation]]
+name = "전문 단추가 없어야 할 때 단추를 그리면 빨갛다"
+runner = "pages"
+tests = ["apps/widget/components/pages/WidgetNotice.test.tsx", "-t", "짧은 줄만 있으면 글만 서고"]
+expect = "red"
+expect_output = ['expected <button type="button" …(2)></button> to be null']
+
+[[mutation.edit]]
+file = "web/apps/widget/components/organisms/NoticeLine.tsx"
+old = '''
+        {paragraphs === null ? null : (
+'''
+new = '''
+        {false ? null : (
+'''
+
+[[mutation]]
+name = "펼침이 접히지 않으면 빨갛다"
+runner = "pages"
+tests = ["apps/widget/components/pages/WidgetNotice.test.tsx", "-t", "다시 누르면 접힌다"]
+expect = "red"
+expect_output = ["expected 'true' to be 'false' // Object.is equality"]
+
+[[mutation.edit]]
+file = "web/apps/widget/components/pages/WidgetScreen.tsx"
+old = '''
+              notice.onOpenChange(!fullOpen);
+'''
+new = '''
+              notice.onOpenChange(true);
+'''
+
+[[mutation]]
+name = "펼친 칸의 높이를 200px 로 막지 않으면 빨갛다"
+runner = "stories"
+tests = ["apps/widget/components/pages/WidgetScreen.stories.tsx", "-t", "Notice Inline Open Long"]
+expect = "red"
+expect_output = ["- maxHeight: 200px;"]
+
+[[mutation.edit]]
+file = "web/apps/widget/components/molecules/NoticeText.tsx"
+old = '''
+      style={placement === "inline" ? { maxHeight: INLINE_MAX_HEIGHT } : undefined}
+'''
+new = '''
+'''
+
+[[mutation]]
+name = "스크롤하는 전문 칸이 포커스를 받지 못하면 빨갛다"
+runner = "stories"
+tests = ["apps/widget/components/pages/WidgetScreen.stories.tsx", "-t", "Notice Gate Long"]
+expect = "red"
+expect_output = ["Expected the element to have attribute:"]
+
+[[mutation.edit]]
+file = "web/apps/widget/components/molecules/NoticeText.tsx"
+old = '''
+      tabIndex={0}
+'''
+new = '''
+'''
+
+[[mutation]]
+name = "덮개로 보이기를 고르고도 줄 안에 펼치면 빨갛다"
+runner = "pages"
+tests = ["apps/widget/components/pages/WidgetNotice.test.tsx", "-t", "덮개로 보이기를 고른 사이트는"]
+expect = "red"
+expect_output = ['Unable to find role="dialog" and name "고지 전문"']
+
+[[mutation.edit]]
+file = "web/apps/widget/components/pages/WidgetScreen.tsx"
+old = '''
+  } else if (fullOpen && notice.style === "overlay" && fullText !== null) {
+'''
+new = '''
+  } else if (false) {
+'''
+
+[[mutation]]
+name = "카드로 보이기가 대화 안에 서지 않으면 빨갛다"
+runner = "pages"
+tests = ["apps/widget/components/pages/WidgetNotice.test.tsx", "-t", "대화 안의 카드로 보이기를 고른 사이트는"]
+expect = "red"
+expect_output = ['Unable to find role="group" and name "고지 전문"']
+
+[[mutation.edit]]
+file = "web/apps/widget/components/pages/WidgetScreen.tsx"
+old = '''
+    fullOpen && notice.style === "card" && fullText !== null && overlay === null ? (
+'''
+new = '''
+    false ? (
+'''
+
+# --- 고지 확인 뒤의 답(ConnectedWidget.tsx 의 afterAcknowledge) ----------------------------------------------------------
+
+[[mutation]]
+name = "고지 확인의 답을 대화에 알리지 않으면 주체가 바뀌어도 앞 사람의 대화가 남아 빨갛다"
+runner = "pages"
+tests = ["apps/widget/components/pages/WidgetNotice.test.tsx", "-t", "확인하는 사이에 주체가 바뀌면"]
+expect = "red"
+expect_output = ["to have a length of +0 but got 1"]
+
+[[mutation.edit]]
+file = "web/apps/widget/components/pages/ConnectedWidget.tsx"
+old = '''
+    afterAcknowledge.current = receive;
+'''
+new = '''
+    afterAcknowledge.current = () => undefined;
+'''
+
+[[mutation]]
+name = "고지 확인 뒤 멈춘 되돌리기를 다시 열지 않으면 저장한 대화가 돌아오지 않아 빨갛다"
+runner = "pages"
+tests = ["apps/widget/components/pages/WidgetNotice.test.tsx", "-t", "뜰 때 저장한 대화가 있어도 고지를 확인하면"]
+expect = "red"
+expect_output = ["Unable to find an element with the text: 배송은 언제 와요?"]
+
+[[mutation.edit]]
+file = "web/apps/widget/components/pages/useConversation.ts"
+old = '''
+    resumeRestore();
+  };
+'''
+new = '''
+  };
+'''

@@ -1,6 +1,6 @@
 # e2e-serve-cwd-is-system-temp-dir: e2e가 `serve`를 시스템 임시 폴더에서 띄워, 그 폴더에 남아 있던 `inspect.py`가 표준 라이브러리의 `inspect`를 가리고 `serve`가 서지 않았다
 
-**상태:** 열림
+**상태:** 만료 2026-12-03 (ADR 0036)
 **어디로:** `web/packages/e2e-stack/src/serve.ts`의 `serve`를 띄우는 자리: 작업 폴더로 `tmpdir()` 대신 그 실행이 새로 만든 빈 폴더를 준다(같은 패키지의 `stack.ts`가 `mkdtempSync`로 만드는 폴더가 있다). 고침이라 사건 하나로 한다
 **승인:** 자체 승인 2026-11-18, 1회차, 일지 2026-11-17-2031-plain-words-in-written-artifacts.md. ADR 불필요
 

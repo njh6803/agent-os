@@ -1,6 +1,6 @@
 # rename-residual-grep-misses-split-and-underscore-forms: 용어를 바꾸는 chore의 잔존 확인이 줄바꿈으로 갈라진 꼴과 밑줄 꼴을 놓쳤다(`git grep -E "질문 ?페이지"`와 `-Pzc`가 `질문\n// 페이지`와 `test_질문_페이지에서`를 못 잡아 티켓의 "잔존 0" 닫힌 주장이 거짓으로 지났다)
 
-**상태:** 열림
+**상태:** 만료 2026-12-03 (ADR 0036)
 **어디로:** `docs/agents/issue-tracker.md`의 이름 바꾸기 chore 티켓 서식에 잔존 확인 한 줄(공백·줄바꿈·주석 머리표·밑줄을 허용하는 정규식으로 추적 파일 전부를 훑는다). 검사가 아니라 지침인 까닭은 바꾸는 말이 chore마다 달라 도구에 고정할 꼴이 없어서다. 같은 실수의 다섯 번째 반복에서 더한다
 **승인:** 자체 승인 2026-11-13, 자체 승인 2026-11-18, 3회차, 일지 2026-11-13-1625-rename-portal-to-widget-preview.md·2026-11-17-2031-plain-words-in-written-artifacts.md(2회차, 2026-11-17)·2026-11-18-1559-rename-workflow-terms.md(3회차), ADR 불필요. 같은 서식 자리에서 더 바꾼 쪽(기록 줄을 고친 것)은 `rename-chore-edits-record-lines`
 

@@ -154,6 +154,8 @@ export type Action =
   | { readonly type: "rejected"; readonly status: number | null }
   /** 토큰을 받지 못했다. 요청을 보내지 않는다. */
   | { readonly type: "no-token" }
+  /** 사이트가 거절(`denied`)로 답해 질문을 보내지 못했다. 그 질문을 대화에서 뺀다. 입력창에 돌려주는 것은 부르는 쪽이다. */
+  | { readonly type: "withdrawn" }
   /**
    * 이어 가기가 두 번 404 였다. 화면과 기억을 비우고 도는 교환 하나만 남긴다. 그 요청은 시작으로 다시 간다(ADR 0024
    * 이력 2026-10-23).
@@ -248,6 +250,8 @@ export function reduce(state: Conversation, action: Action): Conversation {
       };
     case "no-token":
       return settle(state, { kind: "unauthorized" });
+    case "withdrawn":
+      return withdraw(state);
     case "restarted":
     case "switched": {
       const running = state.exchanges.at(-1);

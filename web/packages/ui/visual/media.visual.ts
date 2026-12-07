@@ -16,8 +16,15 @@ const OTHER_THEME: ThemeKey = "guncheong";
 
 const OPPOSITE: Readonly<Record<Mode, Mode>> = { light: "dark", dark: "light" };
 
-// 주 버튼 묶음. 군청·자초는 시스템 모드에서도 `@media (prefers-color-scheme: …)` 안의 덮기로 강조색 갈래가 된다.
-const PRIMARY = ["--primary", "--on-primary", "--primary-hover", "--primary-active"] as const;
+// 주 버튼 묶음과 로그인 확인 점. 군청·자초는 시스템 모드에서도 `@media (prefers-color-scheme: …)` 안의 덮기로 강조색 갈래가
+// 된다. 점의 색은 그 미디어 규칙 안의 대응이 모드마다 다른 값으로 바꾼다.
+const PRIMARY_AND_DOT = [
+  "--primary",
+  "--on-primary",
+  "--primary-hover",
+  "--primary-active",
+  "--signed-in-dot",
+] as const;
 
 /** 요소에서 풀린 사용자 정의 속성들의 값. */
 function tokens(target: Locator, names: readonly string[]): Promise<string[]> {
@@ -153,7 +160,7 @@ test("shadow 호스트에서 data-theme·data-mode 를 지우면 문서의 시�
 
 // 스토리 테스트는 시스템 모드를 바꾸지 못해(판정 스토리 Matrix 는 라이트에서만 본다) 시스템 다크의 덮기와 shadow 호스트의
 // 시스템 모드 짝은 여기서 본다. 기대값은 같은 빌드에서 그 모드를 명시한 탐침이다.
-test("시스템 모드의 군청은 문서 뿌리와 shadow 호스트 모두 시스템 라이트·다크마다 주 버튼 묶음이 그 모드를 명시한 군청과 같다", async ({
+test("시스템 모드의 군청은 문서 뿌리와 shadow 호스트 모두 시스템 라이트·다크마다 주 버튼 묶음과 로그인 확인 점이 그 모드를 명시한 군청과 같다", async ({
   page,
   storybook,
 }) => {
@@ -167,10 +174,12 @@ test("시스템 모드의 군청은 문서 뿌리와 shadow 호스트 모두 시
       density: "auto",
       shadow: "on",
     });
-    const expected = await probeTokens(page, { theme: OTHER_THEME, mode: scheme }, PRIMARY);
-    expect(await tokens(page.locator("html"), PRIMARY), `${scheme} 문서 뿌리`).toEqual(expected);
+    const expected = await probeTokens(page, { theme: OTHER_THEME, mode: scheme }, PRIMARY_AND_DOT);
+    expect(await tokens(page.locator("html"), PRIMARY_AND_DOT), `${scheme} 문서 뿌리`).toEqual(
+      expected,
+    );
     await disableDocumentSheets(page);
-    expect(await tokens(wrapper, PRIMARY), `${scheme} shadow 호스트`).toEqual(expected);
+    expect(await tokens(wrapper, PRIMARY_AND_DOT), `${scheme} shadow 호스트`).toEqual(expected);
     seen.push(expected.join(" "));
   }
   expect(new Set(seen).size, "라이트와 다크의 주 버튼 묶음이 다르다").toBe(2);

@@ -7,3 +7,4 @@ export * from "./serve.ts";
 export * from "./stack.ts";
 export * from "./token.ts";
 export * from "./traces.ts";
+export * from "./widget-admin.ts";

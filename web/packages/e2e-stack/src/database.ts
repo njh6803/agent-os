@@ -30,15 +30,21 @@ export function databaseName(address: string): string {
 }
 
 /**
- * 이 준비만의 빈 데이터베이스를 만들어 표를 올리고 그 주소를 준다. 거둘 때 지우도록 묶음에 맡긴다. 지우기는 만든 직후에
- * 맡겨 두므로 표를 올리다 실패해도 지워진다.
+ * 이 준비만의 빈 데이터베이스를 만들어 주소를 준다. 거둘 때 지우도록 묶음에 맡긴다. 지우기는 만든 직후에 맡겨 두므로 표를
+ * 올리다 실패해도 지워진다. `prefix` 는 데이터베이스 이름의 접두다(Agent OS 는 `agent_os`, 위젯 관리 서버는 `widget_admin`).
  */
-export function prepareDatabase(stack: Stack, python: string): string {
-  const address = succeed(python, [TOOL, "create", DATABASE_PREFIX], REPO, {}, "만들지 못했다");
+export function createDatabase(stack: Stack, python: string, prefix: string): string {
+  const address = succeed(python, [TOOL, "create", prefix], REPO, {}, "만들지 못했다");
   const name = databaseName(address);
   stack.cleanup(() => {
     succeed(python, [TOOL, "drop", name], REPO, {}, "지우지 못했다");
   });
+  return address;
+}
+
+/** 이 준비만의 빈 데이터베이스를 만들어 `serve` 의 표를 올리고 그 주소를 준다. */
+export function prepareDatabase(stack: Stack, python: string): string {
+  const address = createDatabase(stack, python, DATABASE_PREFIX);
   // `serve` 와 같은 길로 표를 올린다. 작업 폴더는 `serve` 와 같이 임시 폴더의 루트다.
   succeed(
     python,
@@ -50,19 +56,24 @@ export function prepareDatabase(stack: Stack, python: string): string {
   return address;
 }
 
-/** 명령을 돌려 표준 출력(앞뒤 공백을 걷은 것)을 준다. 실패하면 이유와 표준 오류를 싣고 던진다. */
-function succeed(
+/**
+ * 명령을 돌려 표준 출력(앞뒤 공백을 걷은 것)을 준다. 실패하면 이유와 표준 오류를 싣고 던진다. `input` 이 있으면 표준 입력으로
+ * 준다.
+ */
+export function succeed(
   command: string,
   args: readonly string[],
   cwd: string,
   extra: Readonly<Record<string, string>>,
   failure: string,
+  input?: string,
 ): string {
   const found = spawnSync(command, args, {
     cwd,
     encoding: "utf-8",
     timeout: CALL_MS,
     env: { ...process.env, PYTHONUTF8: "1", ...extra },
+    ...(input === undefined ? {} : { input }),
   });
   // 명령을 실행하지 못하면 선언과 달리 stdout·stderr 가 null 이고 이유는 `error` 에만 있다.
   const stdout: unknown = found.stdout;

@@ -1,7 +1,8 @@
 // 페이지 안 위젯을 품는 사이트 페이지(web-widget 티켓 10, 명세 "임베드"의 페이지 안 방식). site.ts 의 서버가 같은 두 호스트
 // 이름(허용 출처 `site.localhost`, 허용 밖 출처 `other.localhost`)으로 낸다.
 //
-// - `/element` 는 `<agent-os-widget>` 하나와 번들 script 한 줄을 둔 페이지다. 질의 `agent` 가 요소의 에이전트다.
+// - `/element` 는 `<agent-os-widget>` 하나와 번들 script 한 줄을 둔 페이지다. 질의 `agent` 가 요소의 에이전트다. 질의 `site`
+//   를 주면 요소의 `site` 속성으로 달고, 그때는 `agent` 를 주지 않으면 속성을 달지 않는다(위젯 설정이 에이전트를 준다).
 // - 사이트 스크립트(`/element/page.js`)는 요소 뒤, 번들 앞에서 돈다. 요소가 정의되기 전에 `tokenProvider` 를 대입하고
 //   (업그레이드가 그 값을 옮겨 담는 길), 부른 횟수를 body 의 `data-token-calls` 에, CSP 위반을 `data-violations` 에 적는다.
 //   토큰은 이 서버의 `/token` 에서 받는다.
@@ -13,6 +14,9 @@
 //   사이트 자기 파일을 싣는다.
 
 import type { SiteOrigins } from "./site";
+
+/** `answer=object` 판의 사이트가 토큰 객체에 싣는 이름. 시험이 이 글이 요청에 실리지 않는 것을 본다. */
+export const SIGNED_IN_NAME = "김하나";
 
 /** site.ts 의 서버가 그대로 내는 답. */
 export interface Answer {
@@ -37,17 +41,38 @@ export function elementCsp(widgetOrigin: string): string {
   ].join("; ");
 }
 
-const SITE_SCRIPT = `// 페이지 안 위젯의 사이트 스크립트. 번들보다 먼저 돈다.
+const SITE_SCRIPT = `// 페이지 안 위젯의 사이트 스크립트. 번들보다 먼저 돈다. 질의 \`answer\` 가 토큰 함수의 답의 꼴을 고른다. 없으면 토큰 글자만,
+// \`object\` 면 \`{ token, signedIn, name }\`, \`signed-out\` 이면 상태 답이다. \`notice\` 면 까닭 \`notice-acknowledged\` 를 받기 전까지
+// \`{ status: "notice-required" }\` 로 답하고 받은 뒤부터 토큰 글자를 준다(고지 확인을 받는 사이트 흉내). 함수가 받은 인자를
+// \`data-token-arguments\` 에 JSON 으로 적는다.
 document.body.dataset.tokenCalls = "0";
+document.body.dataset.tokenArguments = "[]";
 document.body.dataset.violations = "";
 document.addEventListener("securitypolicyviolation", (event) => {
   document.body.dataset.violations += event.violatedDirective + " " + event.blockedURI + "\\n";
 });
+const answer = new URLSearchParams(location.search).get("answer");
 const widget = document.querySelector("agent-os-widget");
+let acknowledged = false;
 if (widget !== null) {
-  widget.tokenProvider = async () => {
+  widget.tokenProvider = async (argument) => {
     document.body.dataset.tokenCalls = String(Number(document.body.dataset.tokenCalls) + 1);
-    return (await fetch("/token")).text();
+    const seen = JSON.parse(document.body.dataset.tokenArguments);
+    seen.push(argument === undefined ? null : argument);
+    document.body.dataset.tokenArguments = JSON.stringify(seen);
+    if (answer === "signed-out") {
+      return { status: "signed-out" };
+    }
+    if (answer === "notice") {
+      if (argument !== undefined && argument !== null && argument.reason === "notice-acknowledged") {
+        acknowledged = true;
+      }
+      if (!acknowledged) {
+        return { status: "notice-required" };
+      }
+    }
+    const token = await (await fetch("/token")).text();
+    return answer === "object" ? { token, signedIn: true, name: ${JSON.stringify(SIGNED_IN_NAME)} } : token;
   };
 }
 `;
@@ -105,7 +130,10 @@ function attribute(value: string): string {
 }
 
 interface PageOptions {
-  readonly agent: string;
+  /** 요소의 `site` 속성. null 이면 달지 않는다. */
+  readonly site: string | null;
+  /** 요소의 `agent` 속성. null 이면 달지 않는다. */
+  readonly agent: string | null;
   readonly crossorigin: boolean;
   readonly clobber: boolean;
   readonly hostile: boolean;
@@ -114,6 +142,8 @@ interface PageOptions {
 
 function page(origins: SiteOrigins, options: PageOptions): string {
   const crossorigin = options.crossorigin ? ' crossorigin="anonymous"' : "";
+  const site = options.site === null ? "" : ` site="${attribute(options.site)}"`;
+  const agent = options.agent === null ? "" : ` agent="${attribute(options.agent)}"`;
   return `<!doctype html>
 <html lang="ko">
 <head>
@@ -126,7 +156,7 @@ ${options.hostile ? '<link rel="stylesheet" href="/element/hostile.css">' : ""}
 <h1>사이트</h1>
 <p id="site-text">사이트의 문단</p>
 <button id="site-button" type="button">사이트의 버튼</button>
-${options.bare ? "" : `<agent-os-widget agent="${attribute(options.agent)}"></agent-os-widget>`}
+${options.bare ? "" : `<agent-os-widget${site}${agent}></agent-os-widget>`}
 <script src="/element/page.js"></script>
 ${options.clobber ? `<img name="currentScript" alt="" src="${origins.other}/clobber">` : ""}
 ${options.bare ? "" : `<script src="${origins.widget}/widget/element.js"${crossorigin}></script>`}
@@ -144,8 +174,10 @@ export function elementAnswer(url: URL, origins: SiteOrigins): Answer | null {
       if (flag("csp")) {
         headers["Content-Security-Policy"] = elementCsp(origins.widget);
       }
+      const site = url.searchParams.get("site");
       const body = page(origins, {
-        agent: url.searchParams.get("agent") ?? "echo",
+        site,
+        agent: url.searchParams.get("agent") ?? (site === null ? "echo" : null),
         crossorigin: flag("crossorigin"),
         clobber: flag("clobber"),
         hostile: flag("hostile"),

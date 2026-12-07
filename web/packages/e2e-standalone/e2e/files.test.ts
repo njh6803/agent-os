@@ -1,6 +1,13 @@
 import { parse } from "smol-toml";
 import { expect, test } from "vitest";
-import { fillEnv, portalConfigToml, siteFileToml, type E2eSite } from "./files.ts";
+import {
+  DEFAULT_NOTICE_FULL,
+  fillEnv,
+  portalConfigToml,
+  siteFileToml,
+  type E2eSite,
+  widgetSettingsSql,
+} from "./files.ts";
 
 const SITE: E2eSite = {
   name: "preview",
@@ -52,4 +59,47 @@ test("위젯 미리보기 페이지 설정은 0.0.0.0 의 3000 에 서고 개인
       port: 3000,
     },
   });
+});
+
+test('위젯 미리보기 페이지 설정은 판 "2" 이고 사이트마다 이름과 발급자와 신원 확인 방식만 든다', () => {
+  const parsed = parse(portalConfigToml({ origin: "https://localhost", kid: "k1", sites: [SITE] }));
+
+  expect(parsed).toMatchObject({ schema_version: "2" });
+  expect(parsed["sites"]).toEqual([
+    { name: "preview", issuer: "https://preview.example", assurance: "anonymous" },
+  ]);
+});
+
+test("위젯 설정 SQL 은 배포 안내의 꼴로 사이트 이름과 에이전트와 제목과 테마와 고지 전문을 한 줄에 넣는다", () => {
+  const sql = widgetSettingsSql(SITE, "첫 문단\n\n둘째 문단");
+
+  expect(sql).toBe(
+    [
+      "INSERT INTO sites (name, agent, heading, theme, notice_full)",
+      "VALUES ('preview', 'echo', '미리보기', 'jacho', $notice$첫 문단",
+      "",
+      "둘째 문단$notice$);",
+      "",
+    ].join("\n"),
+  );
+});
+
+test("위젯 설정 SQL 은 작은따옴표를 두 번 적어 값에서 빠져나가지 못하게 한다", () => {
+  const sql = widgetSettingsSql({ ...SITE, heading: "it's" }, "고지");
+
+  expect(sql).toContain("'it''s'");
+});
+
+test("고지 전문에 달러 인용 표지가 들어 있으면 던진다", () => {
+  expect(() => widgetSettingsSql(SITE, "앞 $notice$ 뒤")).toThrow(/\$notice\$/u);
+});
+
+test("기본 고지 전문은 세 문단이고 둘째 문단이 쿠키 문장이다", () => {
+  const paragraphs = DEFAULT_NOTICE_FULL.split("\n\n");
+
+  expect(paragraphs).toEqual([
+    "이 페이지에서 보낸 질문과 받은 출력은 기록되고, 출력을 만들기 위해 모델 API로 보내집니다.",
+    "이 브라우저를 알아보기 위해 익명 식별자를 쿠키로 둡니다. 쿠키는 마지막으로 질문한 뒤 30일 동안 남습니다.",
+    "이름, 연락처, 주민등록번호 같은 개인정보를 질문에 넣지 마세요.",
+  ]);
 });

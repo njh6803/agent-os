@@ -1,6 +1,8 @@
-// 위젯 미리보기 페이지 e2e 의 고지 확인 흐름 사례(pilot-portal 티켓 07 의 몫). 처음 온 브라우저가 덮개에서 확인한 뒤 로그인 없이 질문하는
-// 길을 실제 브라우저로 지난다. 토큰 끝점을 실제로 부르는 사례가 여기서 처음이라, 페이지 스크립트(`browser/portal.ts`)와 서버
-// (`server/paths.ts`)에 따로 적힌 끝점 경로가 어긋나면 질문에 답이 서지 않아 이 파일이 빨개진다.
+// 위젯 미리보기 페이지 e2e 의 고지 확인 흐름 사례(pilot-portal 티켓 07, widget-login-state 티켓 12 에서 고침). 고지 확인 덮개는
+// 위젯이 그리고, 페이지는 토큰 끝점이 준 답(`{"status":"notice-required"}` 또는 `{"token":"…"}`)을 위젯에 돌려주고 위젯이 확인
+// 사유를 실어 부르면 확인을 먼저 기록한 뒤 토큰을 받는다. 그 길을 실제 브라우저로 지난다. 토큰 끝점을 실제로 부르는 사례가 여기서
+// 처음이라, 페이지 스크립트(`browser/portal.ts`)와 서버(`server/paths.ts`)에 따로 적힌 끝점 경로가 어긋나면 질문에 답이 서지 않아
+// 이 파일이 빨개진다.
 
 import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
@@ -8,21 +10,16 @@ import { join } from "node:path";
 import { startedRuns } from "@agent-os/e2e-stack";
 import { expect, test, type Locator, type Page, type Route } from "@playwright/test";
 import { portalOutput, stack, traces } from "./env.ts";
-import { SITES, type E2eSite } from "./sites.ts";
+import { ACKNOWLEDGE, COVER_TITLE, FIRST_NOTICE_FULL, SITES, type E2eSite } from "./sites.ts";
 
 const [FIRST, LIMITED] = SITES;
-if (FIRST?.notice === undefined || LIMITED === undefined) {
-  throw new Error("e2e 사이트가 기대와 다르다. 첫 사이트가 고지 글을 적고 둘째가 있어야 한다");
+if (FIRST === undefined || LIMITED === undefined) {
+  throw new Error("e2e 사이트가 기대와 다르다. 사이트가 둘 이상 있어야 한다");
 }
-const FIRST_NOTICE = FIRST.notice;
+const FIRST_PARAGRAPHS = FIRST_NOTICE_FULL.split("\n\n");
 
-const COVER_TITLE = "질문하기 전에 읽어 주세요";
-const ACKNOWLEDGE = "확인하고 질문하기";
-const SHORT_NOTICE = "질문과 출력은 기록되고 모델 API로 보내집니다. 개인정보를 넣지 마세요.";
-const COOKIE_SENTENCE =
-  "이 브라우저를 알아보기 위해 익명 식별자를 쿠키로 둡니다. 쿠키는 마지막으로 질문한 뒤 30일 동안 남습니다.";
 const COOKIE_NAME = "portal_anon";
-const NO_ACKNOWLEDGEMENT = '{"acknowledged":false}';
+const NOTICE_REQUIRED = { status: "notice-required" };
 
 function endpoint(site: E2eSite, name: "acknowledgement" | "token"): string {
   return `${stack().portalOrigin}/portal/sites/${site.name}/${name}`;
@@ -32,8 +29,9 @@ async function open(page: Page, site: E2eSite): Promise<void> {
   await page.goto(`${stack().portalOrigin}/portal/?site=${site.name}`);
 }
 
-function cover(page: Page): Locator {
-  return page.getByRole("region", { name: COVER_TITLE });
+/** 위젯이 그리는 고지 확인 덮개. */
+function gate(page: Page): Locator {
+  return page.getByRole("dialog", { name: COVER_TITLE });
 }
 
 function field(page: Page): Locator {
@@ -41,7 +39,7 @@ function field(page: Page): Locator {
 }
 
 function acknowledgeButton(page: Page): Locator {
-  return cover(page).getByRole("button", { name: ACKNOWLEDGE });
+  return gate(page).getByRole("button", { name: ACKNOWLEDGE });
 }
 
 /**
@@ -52,21 +50,10 @@ function loopback(url: string): string {
   return url.replace("portal.localhost", "127.0.0.1");
 }
 
-/**
- * 위젯 자리(포커스를 받은 상자)에서 Tab 으로 입력창에 닿는다. 첫 Tab 은 위젯 머리의 "새 대화" 단추가 받고 둘째가 입력창이다.
- * 티켓이 적은 "Tab 한 번에"는 이 위젯과 맞지 않아 실제 차례를 고정한다.
- */
-async function tabToField(page: Page): Promise<void> {
-  await page.keyboard.press("Tab");
-  await expect(page.getByRole("button", { name: "새 대화" })).toBeFocused();
-  await page.keyboard.press("Tab");
-  await expect(field(page)).toBeFocused();
-}
-
 async function acknowledge(page: Page, site: E2eSite): Promise<void> {
   await open(page, site);
   await acknowledgeButton(page).click();
-  await expect(cover(page)).toBeHidden();
+  await expect(gate(page)).toBeHidden();
 }
 
 async function ask(page: Page, request: string): Promise<void> {
@@ -85,46 +72,76 @@ async function cookieValue(page: Page): Promise<string> {
   return cookie?.value ?? "";
 }
 
-test("처음 온 브라우저에는 덮개가 보이고 짧은 고지가 없으며, 상태 끝점은 거짓이고 확인 전 토큰 끝점은 401이다", async ({
+/** 토큰 끝점이 준 답의 글에서 토큰을 꺼낸다. `{"token":"…"}` 꼴이 아니면 던진다. */
+function tokenIn(text: string): string {
+  const body: unknown = JSON.parse(text);
+  if (typeof body === "object" && body !== null && "token" in body) {
+    const { token } = body;
+    if (typeof token === "string") {
+      return token;
+    }
+  }
+  throw new Error(`토큰 끝점의 답에 토큰이 없다: ${text}`);
+}
+
+/** 그 사이트의 토큰 끝점이 토큰을 담은 답을 줄 때까지 기다린다(고지를 확인하기 전의 `notice-required` 답은 건너뛴다). */
+function waitForIssuedToken(page: Page, site: E2eSite): Promise<string> {
+  return page
+    .waitForResponse(
+      async (response) =>
+        response.url() === endpoint(site, "token") &&
+        response.request().method() === "POST" &&
+        (await response.text()).includes('"token"'),
+    )
+    .then(async (response) => tokenIn(await response.text()));
+}
+
+test("처음 온 브라우저에는 위젯의 덮개가 서 입력창이 막혀 있고, 토큰 끝점은 쿠키 없이 200으로 확인이 필요하다고 답한다", async ({
   page,
   request,
 }) => {
   await open(page, FIRST);
 
-  await expect(cover(page)).toBeVisible();
-  await expect(page.getByText(SHORT_NOTICE)).toBeHidden();
-  const status = await request.get(loopback(endpoint(FIRST, "acknowledgement")));
-  expect(await status.text()).toBe(NO_ACKNOWLEDGEMENT);
+  await expect(gate(page)).toBeVisible();
+  await expect(field(page)).toBeDisabled();
   const token = await request.post(loopback(endpoint(FIRST, "token")));
-  expect(token.status()).toBe(401);
+  expect(token.status()).toBe(200);
+  expect(await token.json()).toEqual(NOTICE_REQUIRED);
+  expect(token.headers()["set-cookie"]).toBeUndefined();
 });
 
-test("덮개가 나타날 때 포커스를 옮기지 않는다", async ({ page }) => {
+test("위젯 설정의 고지 전문이 덮개의 본문이 되고 쿠키 문장도 그 글에 들어 있다", async ({
+  page,
+}) => {
   await open(page, FIRST);
 
-  await expect(cover(page)).toBeVisible();
-  const stayed = await page.evaluate(() => document.activeElement === document.body);
-  expect(stayed).toBe(true);
+  for (const paragraph of FIRST_PARAGRAPHS) {
+    await expect(gate(page).getByText(paragraph)).toBeVisible();
+  }
 });
 
-test("사이트의 고지 글이 덮개의 전문이 되고 그 끝에 쿠키 문장이 붙는다", async ({ page }) => {
-  await open(page, FIRST);
-
-  const paragraphs = page.locator("#pp-cover-notice p");
-  await expect(paragraphs).toHaveText([FIRST_NOTICE, COOKIE_SENTENCE]);
-});
-
-test("확인하면 덮개가 걷히고 포커스가 위젯 자리에 서며 Tab 으로 입력창이 포커스를 받아 질문에 답이 선다", async ({
+test("확인하면 확인을 먼저 기록한 뒤 토큰을 받아 덮개가 걷히고 질문에 답이 서며, 트레이스에는 쿠키 값 원문이 없다", async ({
   page,
 }) => {
   const request = "anon-subject";
+  const calls: string[] = [];
+  page.on("request", (sent) => {
+    if (sent.method() === "POST" && sent.url().startsWith(endpoint(FIRST, "token"))) {
+      calls.push("token");
+    }
+    if (sent.method() === "POST" && sent.url() === endpoint(FIRST, "acknowledgement")) {
+      calls.push("acknowledgement");
+    }
+  });
   await open(page, FIRST);
+  await expect(gate(page)).toBeVisible();
   await acknowledgeButton(page).click();
 
-  await expect(cover(page)).toBeHidden();
-  await expect(page.locator("#pp-widget")).toBeFocused();
-  await expect(page.getByText(SHORT_NOTICE)).toBeVisible();
-  await tabToField(page);
+  await expect(gate(page)).toBeHidden();
+  await expect(field(page)).toBeEnabled();
+  // 확인 단추를 누른 뒤의 요청은 확인 기록, 토큰 순이다. 뜰 때의 토큰 물음은 그보다 앞이다.
+  expect(calls.slice(-2)).toEqual(["acknowledgement", "token"]);
+  expect(calls.filter((call) => call === "acknowledgement")).toHaveLength(1);
 
   await ask(page, request);
   await expect(echoed(page, request)).toBeVisible();
@@ -141,40 +158,34 @@ test("확인하면 덮개가 걷히고 포커스가 위젯 자리에 서며 Tab 
   }
 });
 
-test("확인한 뒤 Tab으로 위젯을 벗어났다가 되돌아오면 입력창이 포커스를 받고 위젯 요소에는 tabindex가 없다", async ({
-  page,
-}) => {
-  await acknowledge(page, FIRST);
-
-  await tabToField(page);
-  // 빈 입력창이면 보내기가 쓸 수 없음이라 위젯을 벗어나는 다음 Tab 이 "고지 전문" 단추를 받는다.
-  await page.keyboard.press("Tab");
-  await expect(page.getByRole("button", { name: "고지 전문" })).toBeFocused();
-  await page.keyboard.press("Shift+Tab");
-
-  await expect(field(page)).toBeFocused();
-  await expect(page.locator("agent-os-widget")).not.toHaveAttribute("tabindex", /.*/u);
-});
-
 test("확인한 뒤 새로 고치면 덮개 없이 이어서 질문한다", async ({ page }) => {
   await acknowledge(page, FIRST);
 
   await page.reload();
 
-  await expect(field(page)).toBeVisible();
-  await expect(cover(page)).toBeHidden();
-  await expect(page.getByText(SHORT_NOTICE)).toBeVisible();
+  await expect(field(page)).toBeEnabled();
+  await expect(gate(page)).toBeHidden();
 });
 
-test("확인한 뒤 쿠키를 지우고 질문하면 위젯이 로그인 정보를 받지 못했다고 알린다", async ({
+test("확인한 뒤 쿠키를 지우고 창이 포커스를 되찾으면 위젯이 다시 물어 덮개가 다시 선다", async ({
   page,
 }) => {
   await acknowledge(page, FIRST);
+  const asked = page.waitForResponse(
+    async (response) =>
+      response.url() === endpoint(FIRST, "token") &&
+      response.request().method() === "POST" &&
+      (await response.text()) === JSON.stringify(NOTICE_REQUIRED),
+  );
 
   await page.context().clearCookies();
-  await ask(page, "cookie-cleared");
+  // 위젯은 받은 토큰을 끝나기 전까지 다시 쓴다. 쿠키를 지운 것은 돌아온 신호(창이 포커스를 받는다)로 다시 물을 때 닿는다.
+  await page.evaluate(() => {
+    window.dispatchEvent(new Event("focus"));
+  });
+  await asked;
 
-  await expect(page.getByText("로그인 정보를 받지 못했습니다.")).toBeVisible();
+  await expect(gate(page)).toBeVisible();
 });
 
 test("다른 출처 페이지의 폼 POST는 403이고 그 뒤에도 확인이 없으며, 같은 출처의 확인은 204다", async ({
@@ -189,14 +200,13 @@ test("다른 출처 페이지의 폼 POST는 403이고 그 뒤에도 확인이 �
   await page.getByRole("button", { name: "고지를 확인했다고 보낸다" }).click();
 
   expect((await sent).status()).toBe(403);
-  // 브라우저가 직접 연다. 쿠키가 섰다면 이 탐색에 실려 참이 나온다.
-  const status = await page.goto(endpoint(FIRST, "acknowledgement"));
-  expect(await status?.text()).toBe(NO_ACKNOWLEDGEMENT);
+  // 같은 브라우저로 열어 본다. 쿠키가 섰다면 위젯이 토큰을 받아 덮개 없이 서고, 서지 않았다면 덮개가 선다.
+  await open(page, FIRST);
+  await expect(gate(page)).toBeVisible();
   const cookies = await page.context().cookies();
   expect(cookies.filter((cookie) => cookie.name === COOKIE_NAME)).toEqual([]);
 
   // 양성 대조. 같은 출처의 확인은 받아들여져 쿠키가 선다. 쿠키가 없다는 것만으로는 서버의 거절인지 브라우저의 거부인지 가르지 못한다.
-  await open(page, FIRST);
   // 끝점 경로가 어긋나도 응답이 잡혀 상태 코드가 값으로 드러나도록 이름이 같은 접두까지 받는다.
   const same = page.waitForResponse(
     (response) =>
@@ -220,7 +230,7 @@ test("사이트의 시간당 실행 수 상한을 넘긴 둘째 요청은 거부
   await expect(page.getByText(/뒤에 다시 보낼 수 있습니다\./u).first()).toBeVisible();
 });
 
-/** 그 사이트의 확인 끝점 요청을 가로챈다. 메서드별로 처리기가 나누고, 처리하지 않는 요청은 그대로 서버로 보낸다. */
+/** 그 사이트의 확인 끝점 요청을 가로챈다. 처리기가 참을 주면 처리한 것이고, 아니면 그대로 서버로 보낸다. */
 async function intercept(
   page: Page,
   site: E2eSite,
@@ -233,46 +243,7 @@ async function intercept(
   });
 }
 
-test("상태를 묻는 답이 늦으면 뼈대가 보이고 답이 오면 덮개로 바뀐다", async ({ page }) => {
-  let release = (): void => undefined;
-  const held = new Promise<void>((resolve) => {
-    release = resolve;
-  });
-  await intercept(page, FIRST, async (method) => {
-    if (method === "GET") {
-      await held;
-    }
-    return false;
-  });
-
-  await open(page, FIRST);
-
-  const skeleton = page.getByLabel("고지 확인 여부를 묻는 중");
-  await expect(skeleton).toBeVisible();
-  await expect(cover(page)).toBeHidden();
-  release();
-  await expect(cover(page)).toBeVisible();
-  await expect(skeleton).toBeHidden();
-});
-
-test("고지 전문 단추를 누르면 전문이 아래로 펼쳐지고 다시 누르면 접힌다", async ({ page }) => {
-  await acknowledge(page, FIRST);
-  const toggle = page.getByRole("button", { name: "고지 전문" });
-  const full = page.locator("#pp-notice-full");
-  await expect(toggle).toHaveAttribute("aria-expanded", "false");
-  await expect(full).toBeHidden();
-
-  await toggle.click();
-
-  await expect(toggle).toHaveAttribute("aria-expanded", "true");
-  await expect(full).toBeVisible();
-  await expect(full.locator("p")).toHaveText([FIRST_NOTICE, COOKIE_SENTENCE]);
-  await toggle.click();
-  await expect(toggle).toHaveAttribute("aria-expanded", "false");
-  await expect(full).toBeHidden();
-});
-
-test("확인을 기록하지 못하면 위험 알림이 뜨고 단추를 다시 눌러 기록할 수 있다", async ({
+test("확인을 기록하지 못하면 토큰을 받지 않고, 다음 질문에서 덮개가 다시 서 단추를 다시 눌러 기록할 수 있다", async ({
   page,
 }) => {
   let failNext = true;
@@ -284,17 +255,35 @@ test("확인을 기록하지 못하면 위험 알림이 뜨고 단추를 다시 
     }
     return false;
   });
+  const tokens: number[] = [];
+  page.on("response", (response) => {
+    if (response.url() === endpoint(FIRST, "token") && response.request().method() === "POST") {
+      tokens.push(response.status());
+    }
+  });
   await open(page, FIRST);
+  await expect(gate(page)).toBeVisible();
+  const before = tokens.length;
 
+  const failed = page.waitForResponse(
+    (response) =>
+      response.url() === endpoint(FIRST, "acknowledgement") &&
+      response.request().method() === "POST",
+  );
   await acknowledgeButton(page).click();
 
-  const alert = cover(page).getByRole("alert");
-  await expect(alert).toContainText("고지 확인을 기록하지 못했습니다.");
-  await expect(alert).toContainText("잠시 뒤 다시 눌러 주세요.");
-  await expect(cover(page)).toBeVisible();
+  expect((await failed).status()).toBe(500);
+  // 기록하지 못했으므로 페이지의 토큰 함수는 던지고 토큰 끝점을 부르지 않는다. 위젯은 마지막 답이 확인이 필요하다는 답이 아니게
+  // 되어 덮개를 걷지만, 확인은 어디에도 남지 않았다.
+  await expect(gate(page)).toBeHidden();
+  expect(tokens.length).toBe(before);
+
+  // 다음 질문에서 위젯이 토큰을 다시 묻고, 쿠키가 없으므로 덮개가 다시 선다. 다시 눌러 기록하면 걷힌다.
+  await ask(page, "after-failure");
+  await expect(gate(page)).toBeVisible();
   await acknowledgeButton(page).click();
-  await expect(cover(page)).toBeHidden();
-  await expect(page.getByText(SHORT_NOTICE)).toBeVisible();
+  await expect(gate(page)).toBeHidden();
+  await expect(field(page)).toBeEnabled();
 });
 
 test("기록하는 동안 단추를 다시 눌러도 확인 요청은 한 번만 간다", async ({ page }) => {
@@ -319,21 +308,19 @@ test("기록하는 동안 단추를 다시 눌러도 확인 요청은 한 번만
   await button.click({ force: true });
   release();
 
-  await expect(cover(page)).toBeHidden();
+  await expect(gate(page)).toBeHidden();
   expect(posts).toBe(1);
 });
 
 test("위젯 미리보기 페이지 프로세스의 출력에 쿠키 값과 토큰이 없다", async ({ page }) => {
   const request = "output-check";
-  const issued = page.waitForResponse(
-    (response) =>
-      response.url() === endpoint(FIRST, "token") && response.request().method() === "POST",
-  );
+  // 위젯은 고지를 확인하기 전 뜰 때도 토큰을 묻는다. 그 답은 `notice-required` 라 토큰이 든 답만 기다린다.
+  const issued = waitForIssuedToken(page, FIRST);
   await acknowledge(page, FIRST);
   await ask(page, request);
   await expect(echoed(page, request)).toBeVisible();
 
-  const token = await (await issued).text();
+  const token = await issued;
   const value = await cookieValue(page);
   expect(token.split(".")).toHaveLength(3);
   const output = portalOutput();

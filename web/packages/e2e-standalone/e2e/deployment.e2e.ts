@@ -140,8 +140,9 @@ test("고지를 확인한 최종 사용자의 질문에 모델 없는 에이전�
 }) => {
   const request = "standalone-e2e";
   await page.goto(`${ORIGIN}/portal/`);
+  // 고지 확인 덮개는 위젯이 그린다(위젯 설정의 고지 전문). 덮개의 단추를 누르면 위젯이 까닭을 실어 토큰을 다시 묻는다.
   await page
-    .getByRole("region", { name: COVER_TITLE })
+    .getByRole("dialog", { name: COVER_TITLE })
     .getByRole("button", { name: ACKNOWLEDGE })
     .click();
   await page.getByRole("textbox", { name: "질문" }).fill(request);
@@ -486,6 +487,16 @@ test("등록되지 않은 이름과 퍼센트 인코딩된 / 나 줄바꿈이 �
   }
 });
 
+test("프록시를 거친 /widget 응답은 위젯 페이지로 실리고 창의 연결을 끊는 Cross-Origin-Opener-Policy 가 없다", async () => {
+  // URL 방식(widget-login-state 티켓 11)은 위젯 창이 자기를 연 창(`window.opener`)에 토큰을 묻는다. 이 머리가 same-origin 으로 실리면
+  // 다른 출처가 연 창과의 연결이 끊겨 `window.opener` 가 null 이 된다. 양성 대조로 위젯 페이지가 실제로 실렸는지 먼저 본다.
+  const response = await rawGet(`/widget?site=${WIDGET_SITE}`);
+  expect(response.status).toBe(200);
+  expect(response.headers["content-type"]).toContain("text/html");
+  expect(response.headers["cross-origin-opener-policy"]).toBeUndefined();
+  expect(response.headers["cross-origin-opener-policy-report-only"]).toBeUndefined();
+});
+
 test("방문자용 포트에서 /operator/, /internal/, /health, 끝 / 없는 /widget-settings 는 위젯 관리 서버가 아니라 프록시가 404 로 끊는다", async () => {
   // 양성 대조. 위젯 관리 서버가 낸 404 에는 봉투의 code 와 X-Request-Id 가 있어, 없는 것이 프록시의 끊음을 뜻한다.
   const served = await rawGet("/widget-settings/nobody-here");
@@ -753,7 +764,7 @@ test("사이트 파일의 요청 글자 수 상한을 고치고 안내의 명령
   const over = `${CHANGED_REQUEST_CHARS.toLocaleString("en-US")}자를 넘었습니다`;
   const acknowledge = async (opened: typeof page): Promise<void> => {
     await opened
-      .getByRole("region", { name: COVER_TITLE })
+      .getByRole("dialog", { name: COVER_TITLE })
       .getByRole("button", { name: ACKNOWLEDGE })
       .click();
   };
@@ -1030,11 +1041,16 @@ test("토큰 끝점은 짧은 시간에 요청이 몰리면 429 를 내고 앞�
 }) => {
   const url = `${ORIGIN}/portal/sites/${PREVIEW_SITE}/token`;
   const statuses: number[] = [];
+  let firstBody = "";
   for (let sent = 0; sent < 60; sent += 1) {
     const response = await request.post(url);
     statuses.push(response.status());
+    if (sent === 0) firstBody = await response.text();
   }
-  // 확인 전의 요청이라 막히지 않은 쪽은 401 이다. 앞쪽은 상한 안이라 429 가 아니고 뒤쪽은 상한을 넘어 429 다.
-  expect(statuses[0]).toBe(401);
+  // 확인 전의 요청이라 막히지 않은 쪽은 200 으로 "고지 확인이 필요하다"는 답을 받는다. 앞쪽은 상한 안이라 429 가 아니고
+  // 뒤쪽은 상한을 넘어 429 다.
+  expect(statuses[0]).toBe(200);
+  expect(firstBody).toContain('"status":"notice-required"');
+  expect(firstBody).not.toContain("token");
   expect(statuses).toContain(429);
 });

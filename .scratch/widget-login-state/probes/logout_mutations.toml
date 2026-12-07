@@ -1,0 +1,264 @@
+# widget-login-state 티켓 08 의 변이 표. 이름 줄의 "로그아웃"이 하는 일(lib/logout.ts, components/pages/useLogout.ts)과 그것을 잇는
+# 자리(ConnectedWidget.tsx, useConversation.ts, resolve.ts)와 전역 fetch 금지의 예외(web/eslint.config.mjs)를 겨눈다. 시험을 먼저
+# 쓰고 구현이 없을 때 빨간 것을 봤지만, 구현을 마친 뒤에 지키는 값이 실제로 시험에 닿는지 변이로 한 번 더 본다.
+#   PYTHONUTF8=1 uv run python tools/mutate.py .scratch/widget-login-state/probes/logout_mutations.toml [번호 ...]
+# 러너는 `pnpm -C web install` 이 된 체크아웃에서 돈다.
+
+[runner.pages]
+command = ["pnpm", "exec", "vitest", "run", "--project", "widget-pages"]
+cwd = "web"
+judge = "vitest"
+
+[runner.node]
+command = ["pnpm", "exec", "vitest", "run", "--project", "node"]
+cwd = "web"
+judge = "vitest"
+
+[runner.stories]
+command = ["pnpm", "exec", "vitest", "run", "--project", "widget-storybook"]
+cwd = "web"
+judge = "vitest"
+
+[[mutation]]
+name = "요청이 쿠키를 싣도록 요청하지 않으면 요청의 모양이 달라 빨갛다"
+runner = "pages"
+tests = ["apps/widget/components/pages/WidgetLogout.test.tsx", "-t", "본문과 머리 없이"]
+expect = "red"
+expect_output = ['+     "credentials": "same-origin",']
+
+[[mutation.edit]]
+file = "web/apps/widget/lib/logout.ts"
+old = '''fetch(url, { method: "POST", credentials: "include", redirect: "manual" })'''
+new = '''fetch(url, { method: "POST", credentials: "same-origin", redirect: "manual" })'''
+
+[[mutation]]
+name = "요청이 리다이렉트를 따라가면 요청의 모양이 달라 빨갛다"
+runner = "pages"
+tests = ["apps/widget/components/pages/WidgetLogout.test.tsx", "-t", "본문과 머리 없이"]
+expect = "red"
+expect_output = ['+     "redirect": "follow",']
+
+[[mutation.edit]]
+file = "web/apps/widget/lib/logout.ts"
+old = '''fetch(url, { method: "POST", credentials: "include", redirect: "manual" })'''
+new = '''fetch(url, { method: "POST", credentials: "include", redirect: "follow" })'''
+
+[[mutation]]
+name = "기다리는 시간이 10초가 아니면 10초 시험이 빨갛다"
+runner = "pages"
+tests = ["apps/widget/components/pages/WidgetLogout.test.tsx", "-t", "10초 안에"]
+expect = "red"
+expect_output = ["Unable to find an element with the text: 로그인해야 질문할 수 있습니다."]
+
+[[mutation.edit]]
+file = "web/apps/widget/lib/logout.ts"
+old = '''export const LOGOUT_TIMEOUT_MS = 10_000;'''
+new = '''export const LOGOUT_TIMEOUT_MS = 100_000;'''
+
+[[mutation]]
+name = "다른 사람이 로그인했는데도 같은 사람으로 보면 알림이 서서 빨갛다"
+runner = "pages"
+tests = ["apps/widget/components/pages/WidgetLogout.test.tsx", "-t", "다른 사람이 로그인했으면"]
+expect = "red"
+expect_output = ['AssertionError: expected <p class="text-body font-semibold"></p> to be null']
+
+[[mutation.edit]]
+file = "web/apps/widget/lib/logout.ts"
+old = '''      return "other-subject";'''
+new = '''      return "still-signed-in";'''
+
+[[mutation]]
+name = "누른 순간의 주체를 붙들지 못하면(null) 다른 사람을 알아보지 못해 빨갛다"
+runner = "pages"
+tests = ["apps/widget/components/pages/WidgetLogout.test.tsx", "-t", "다른 사람이 로그인했으면"]
+expect = "red"
+expect_output = ['AssertionError: expected <p class="text-body font-semibold"></p> to be null']
+
+[[mutation.edit]]
+file = "web/apps/widget/components/pages/useConversation.ts"
+old = '''    held: () => bundle.current,'''
+new = '''    held: () => null,'''
+
+[[mutation]]
+name = "로그인한 사람의 것이 아닌 답에 대화를 비우지 않으면 거절 시험이 빨갛다"
+runner = "pages"
+tests = ["apps/widget/components/pages/WidgetLogout.test.tsx", "-t", "거절.denied.이 와도"]
+expect = "red"
+expect_output = ["AssertionError: expected <li …(1)><span …(1)></span></li> to be null"]
+
+[[mutation.edit]]
+file = "web/apps/widget/components/pages/useLogout.ts"
+old = '''      if (verdict === "signed-out") {
+        latest.current.loggedOut();
+      }'''
+new = '''      if (verdict === "signed-out") {
+        void 0;
+      }'''
+
+[[mutation]]
+name = "답을 받지 못했을 때 다음 답을 기다리지 않으면 다음 물음의 판정이 빨갛다"
+runner = "pages"
+tests = ["apps/widget/components/pages/WidgetLogout.test.tsx", "-t", "다음 물음이 답을 받으면"]
+expect = "red"
+expect_output = ['AssertionError: expected <p class="text-body font-semibold"></p> to be null']
+
+[[mutation.edit]]
+file = "web/apps/widget/components/pages/useLogout.ts"
+old = '''        rest({ armed: { held, listen }, note: "unreceived", window: "keep" });'''
+new = '''        rest({ armed: null, note: "unreceived", window: "keep" });'''
+
+[[mutation]]
+name = "보관소의 답을 판정기에 넘기지 않으면 질문이 일으킨 물음의 판정이 빨갛다"
+runner = "pages"
+tests = ["apps/widget/components/pages/WidgetLogout.test.tsx", "-t", "질문이어도 그 답으로"]
+expect = "red"
+expect_output = ["Unable to find an element with the text: 로그아웃하지 못했습니다.."]
+
+[[mutation.edit]]
+file = "web/apps/widget/components/pages/ConnectedWidget.tsx"
+old = '''    answerWatch.current(answer);
+  }, []);'''
+new = '''  }, []);'''
+
+[[mutation]]
+name = "새 창을 연 직후의 같은 사람의 답에도 알림을 띄우면 빨갛다"
+runner = "pages"
+tests = ["apps/widget/components/pages/WidgetLogout.test.tsx", "-t", "연 직후에 받은 로그인한 사람의 답에는"]
+expect = "red"
+expect_output = ["Unable to find an element with the text: 새 창에서 로그아웃한 뒤 이 창으로 돌아와 주세요."]
+
+[[mutation.edit]]
+file = "web/apps/widget/components/pages/useLogout.ts"
+old = '''        if (asked === "just-opened") {'''
+new = '''        if (asked === "never-quiet") {'''
+
+[[mutation]]
+name = "새 창을 누른 처리 안에서 곧바로 열지 않고 미루면 열림 시험이 빨갛다"
+runner = "pages"
+tests = ["apps/widget/components/pages/WidgetLogout.test.tsx", "-t", "토큰을 묻기 전에"]
+expect = "red"
+expect_output = ["AssertionError: expected [] to have a length of 1 but got +0"]
+
+[[mutation.edit]]
+file = "web/apps/widget/components/pages/useLogout.ts"
+old = '''      const handle = window.open(target, "_blank");'''
+new = '''      const handle = (setTimeout(() => window.open(target, "_blank"), 50), null);'''
+
+[[mutation]]
+name = "위젯 설정의 로그아웃 주소를 합치지 않으면 단추가 서지 않아 빨갛다"
+runner = "pages"
+tests = ["apps/widget/components/pages/WidgetLogout.test.tsx", "-t", "단추가 선다"]
+expect = "red"
+expect_output = ['Unable to find an accessible element with the role "button" and name "로그아웃"']
+
+[[mutation.edit]]
+file = "web/apps/widget/lib/resolve.ts"
+old = '''    logoutUrl: settings?.logoutUrl ?? null,'''
+new = '''    logoutUrl: null,'''
+
+[[mutation]]
+name = "로그아웃 요청을 내는 파일을 전역 fetch 금지의 예외에서 빼면 빨갛다"
+runner = "node"
+tests = ["eslint.config.test.ts", "-t", "위젯의 창 없이 로그아웃하는 파일"]
+expect = "red"
+expect_output = ["Unexpected use of 'fetch'"]
+
+[[mutation.edit]]
+file = "web/eslint.config.mjs"
+old = '''    files: [PORTAL_PAGE_SCRIPT, WIDGET_RUNTIME_VALUES, WIDGET_LOGOUT_REQUEST],'''
+new = '''    files: [PORTAL_PAGE_SCRIPT, WIDGET_RUNTIME_VALUES],'''
+
+# 단추 감싸개의 `shrink-0` 은 이름 쪽 `flex-1` 이 이미 지켜 주는 중복 보호라 그것만 빼는 변이는 빨갛지 않았다(손으로 봤다). 그래서
+# 단추를 지키는 실제 몫인 이름 쪽의 줄어듦(`min-w-0`)을 뺀다.
+[[mutation]]
+name = "이름 줄의 이름 쪽이 줄지 못하면 긴 이름이 단추를 줄 밖으로 밀어 스토리가 빨갛다"
+runner = "stories"
+tests = ["apps/widget/components/pages/WidgetScreen.stories.tsx", "-t", "Signed In Long Name"]
+expect = "red"
+expect_output = ["expected 785.984375 to be less than or equal to 319"]
+
+[[mutation.edit]]
+file = "web/apps/widget/components/organisms/Login.tsx"
+old = '''          <span className="flex min-w-0 flex-1 items-center gap-2">
+            <span
+              aria-hidden="true"
+              className="size-2 shrink-0 rounded-full bg-signed-in-dot shadow-signed-in-dot"'''
+new = '''          <span className="flex flex-1 items-center gap-2">
+            <span
+              aria-hidden="true"
+              className="size-2 shrink-0 rounded-full bg-signed-in-dot shadow-signed-in-dot"'''
+
+[[mutation]]
+name = "알림이 선 뒤 기다림을 끊으면 돌아온 신호가 알림을 걷지 못해 빨갛다"
+runner = "pages"
+tests = ["apps/widget/components/pages/WidgetLogout.test.tsx", "-t", "알림이 선 뒤 돌아온 신호가"]
+expect = "red"
+expect_output = ['AssertionError: expected <p class="text-body font-semibold"></p> to be null']
+
+[[mutation.edit]]
+file = "web/apps/widget/components/pages/useLogout.ts"
+old = '''          rest({ armed: { held, listen: "all" }, note: "failed", window: "close" });'''
+new = '''          rest({ armed: null, note: "failed", window: "close" });'''
+
+[[mutation]]
+name = "새 창을 연 직후 같은 사람의 답을 신호가 아닌 물음의 답도 판정하면 질문 때문에 알림이 서서 빨갛다"
+runner = "pages"
+tests = ["apps/widget/components/pages/WidgetLogout.test.tsx", "-t", "새 창을 연 채 보낸 질문이"]
+expect = "red"
+expect_output = ['AssertionError: expected <p class="text-body font-semibold"></p> to be null']
+
+[[mutation.edit]]
+file = "web/apps/widget/components/pages/useLogout.ts"
+old = '''      if (waiting.listen === "signals" && judgeLogout(answer, waiting.held) === "still-signed-in") {'''
+new = '''      if (waiting.listen === "signals" && judgeLogout(answer, waiting.held) === "never-matches") {'''
+
+[[mutation]]
+name = "연 창을 지켜보는 중에도 다시 누르게 두면 창이 둘 열려 빨갛다"
+runner = "pages"
+tests = ["apps/widget/components/pages/WidgetLogout.test.tsx", "-t", "다시 눌러도 창은 하나만"]
+expect = "red"
+expect_output = ["to have a length of 1 but got 2"]
+
+[[mutation.edit]]
+file = "web/apps/widget/components/pages/useLogout.ts"
+old = '''pressing.current || timer.current !== null) {'''
+new = '''pressing.current) {'''
+
+[[mutation]]
+name = "돌아온 신호의 답을 판정기에 넘기지 않으면 돌아온 신호의 판정 시험이 빨갛다"
+runner = "pages"
+tests = ["apps/widget/components/pages/WidgetLogout.test.tsx", "-t", "돌아온 신호에도 묻고"]
+expect = "red"
+expect_output = ["Unable to find an element with the text: 로그아웃하지 못했습니다.."]
+
+[[mutation.edit]]
+file = "web/apps/widget/components/pages/ConnectedWidget.tsx"
+old = '''    signalWatch.current = logout.signal;
+'''
+new = ''''''
+
+[[mutation]]
+name = "첫 물음이 오는 중에 연 창이 닫힌 것을 알아채지 못하면 알림이 서지 않아 빨갛다"
+runner = "pages"
+tests = ["apps/widget/components/pages/WidgetLogout.test.tsx", "-t", "첫 토큰 물음이 오는 중에"]
+expect = "red"
+expect_output = ["Unable to find an element with the text: 로그아웃하지 못했습니다.."]
+
+[[mutation.edit]]
+file = "web/apps/widget/components/pages/useLogout.ts"
+old = '''          armed.current?.listen === "signals"
+        ) {'''
+new = '''          armed.current?.listen === "all"
+        ) {'''
+
+[[mutation]]
+name = "연 직후의 답을 받지 못했을 때 신호만 기다리기를 풀면 질문의 답이 거짓 알림을 띄워 빨갛다"
+runner = "pages"
+tests = ["apps/widget/components/pages/WidgetLogout.test.tsx", "-t", "연 직후의 답을 받지 못했어도"]
+expect = "red"
+expect_output = ['AssertionError: expected <p class="text-body font-semibold"></p> to be null']
+
+[[mutation.edit]]
+file = "web/apps/widget/components/pages/useLogout.ts"
+old = '''          asked === "just-opened" || armed.current?.listen === "signals" ? "signals" : "all";'''
+new = '''          "all";'''

@@ -159,33 +159,33 @@ new = '''
 [[mutation]]
 name = "이름이 없을 때 에이전트 이름을 보이지 않으면 기본값 시험이 빨갛다"
 runner = "node"
-tests = ["apps/widget/lib/embed.test.ts", "-t", "이름이 없으면 에이전트"]
+tests = ["apps/widget/lib/resolve.test.ts", "-t", "이름은 속성, 위젯 설정, 에이전트 이름의 차례로 고른다"]
 expect = "red"
-expect_output = ['"heading": "",']
+expect_output = ["expected '' to be 'order-helper'"]
 
 [[mutation.edit]]
-file = "web/apps/widget/lib/embed.ts"
+file = "web/apps/widget/lib/resolve.ts"
 old = '''
-      heading: shown("heading") ?? agent ?? "",
+    heading: embed.heading ?? settings?.heading ?? agent ?? "",
 '''
 new = '''
-      heading: shown("heading") ?? "",
+    heading: embed.heading ?? settings?.heading ?? "",
 '''
 
 [[mutation]]
 name = "패턴을 지나지 않은 에이전트 값을 이름의 기본값으로 쓰면 패턴 밖 시험이 빨갛다"
 runner = "node"
-tests = ["apps/widget/lib/embed.test.ts", "-t", "패턴 밖인 에이전트 \"Order\" 는"]
+tests = ["apps/widget/lib/resolve.test.ts", "-t", "에이전트 속성이 없고 위젯 설정의 에이전트가 꼴에 맞지 않으면"]
 expect = "red"
-expect_output = ["expected 'Order' to be ''"]
+expect_output = ["expected 'Not A Plugin!' to be ''"]
 
 [[mutation.edit]]
-file = "web/apps/widget/lib/embed.ts"
+file = "web/apps/widget/lib/resolve.ts"
 old = '''
-      heading: shown("heading") ?? agent ?? "",
+    heading: embed.heading ?? settings?.heading ?? agent ?? "",
 '''
 new = '''
-      heading: shown("heading") ?? agentValue ?? "",
+    heading: embed.heading ?? settings?.heading ?? settings?.agent ?? "",
 '''
 
 [[mutation]]
@@ -299,10 +299,11 @@ expect_output = ['></textarea> to have property "disabled" with value true']
 [[mutation.edit]]
 file = "web/apps/widget/components/pages/WidgetScreen.tsx"
 old = '''
-          disabled={misconfigured || settings !== "ready" || paused || restore !== "ready"}
+    misconfigured ||
+    received !== "ready" ||
 '''
 new = '''
-          disabled={settings !== "ready" || paused || restore !== "ready"}
+    received !== "ready" ||
 '''
 
 [[mutation]]

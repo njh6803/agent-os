@@ -1,19 +1,25 @@
-// 대화를 돌린다. 요청마다 임베드가 준 길(lib/connection)로 새 토큰을 받아 최종 사용자 경로로 실행을 일으키고, 스트림의
-// 항목을 대화의 규칙(lib/conversation)에 넘긴다. 비동기 일(시작·이어 가기, 결정, 다시 잇기, 되돌리기)은 drivers 가 하고,
-// 이 훅은 그 일의 자리와 화면의 상태를 든다. 열린 일은 하나이고, 새 요청이나 결정이 앞의 것을 끊고 자리를 잇는다. 새
-// 대화와 위젯이 걷히는 것(iframe 페이지를 떠나거나 사이트가 요소를 뗀다)도 그것을 끊는다. 에이전트나 길이 없으면(설정이
-// 잘못됐다) 토큰도 묻지 않고 요청도 결정도 보내지 않으며 저장도 보지 않는다.
+// 대화를 돌린다. 요청마다 임베드가 준 길(lib/connection)로 토큰을 받아(든 토큰이 끝나지 않았으면 그것을 다시 쓴다) 최종
+// 사용자 경로로 실행을 일으키고, 스트림의 항목을 대화의 규칙(lib/conversation)에 넘긴다. 뜰 때와 돌아온 신호에는 요청과
+// 상관없이 토큰을 묻고, 주체가 바뀌었으면 대화를 비운다(`useTokenWatch`). 비동기 일(시작·이어 가기, 결정, 다시 잇기,
+// 되돌리기)은 drivers 가 하고, 이 훅은 그 일의 자리와 화면의 상태를 든다. 열린 일은 하나이고, 새 요청이나 결정이 앞의
+// 것을 끊고 자리를 잇는다. 새 대화와 위젯이 걷히는 것(iframe 페이지를 떠나거나 사이트가 요소를 뗀다)도 그것을 끊는다.
+// 에이전트나 길이 없으면(설정이 잘못됐거나 값 파일을 받기 전이다) 토큰도 묻지 않고 요청도 결정도 보내지 않으며 저장도
+// 보지 않는다.
 //
-// 요청을 입력창으로 되돌리는 거절(422, 429)은 대화 밖의 상태다. 되돌린 요청은 부르는 쪽(`onReturn`)이 입력창에 넣고,
-// 422 는 입력창 아래 안내를, 429 는 상한의 기다림(lib/limit)을 세운다. 둘 다 다음에 보낼 때 걷힌다. 기다림은 새
-// 대화로는 걷히지 않는다. 서버는 상한을 대화와 상관없이 센다. 결정의 429 는 결정의 기다림을 세우고, 그 기다림은 새 대화가
-// 걷는다. 걷힌 대화에는 고를 카드가 없다.
+// 실행이 서지 않은 채 질문이 막혔다는 것을 아는 때(토큰 대신 상태 답이 왔다, 토큰을 받지 못했다, 서버가 401·422·429 로
+// 거절했다)는 그 요청을 입력창으로 되돌린다(`onReturn`. widget-login-state 명세 "되돌려 놓는 규칙"). 되돌린 요청은 부르는
+// 쪽이 입력창의 글과 합친다. 5xx 와 네트워크 실패는 실행이 섰는지 알 수 없어 되돌리지 않는다. 422 는 입력창 아래 안내를, 429
+// 는 상한의 기다림(lib/limit)을 세운다. 둘 다 다음에 보낼 때 걷힌다. 기다림은 새 대화로는 걷히지 않는다. 서버는 상한을
+// 대화와 상관없이 센다. 결정의 429 는 결정의 기다림을 세우고, 그 기다림은 새 대화가 걷는다. 걷힌 대화에는 고를 카드가 없다.
+// 질문을 보낸 뒤 거절이 오기 전에 주체가 바뀌어 대화를 비웠으면(일이 끊긴다) 거절이 늦게 와도 되돌리지 않는다. 앞 사람의
+// 질문이 다음 사람의 입력창에 들어가지 않게 하려는 것이다.
 //
 // 저장(lib/storage). 처음 그릴 때 저장한 대화가 있으면 토큰을 받아 묶음을 견주기 전에는 진행 표시만 보인다(`restore`).
 // 그 뒤로는 대화가 바뀔 때마다 저장한다. 토큰을 받지 못해 그리지 못한 동안에는 저장을 건드리지 않는다.
 
 import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState } from "react";
 import type { DecisionBody } from "../../api/runs";
+import type { TokenAnswer } from "../../lib/answer";
 import type { Connection } from "../../lib/connection";
 import {
   INITIAL,
@@ -25,6 +31,7 @@ import {
 import { remainingAt, startWait, untilNextTick, type LimitWait } from "../../lib/limit";
 import type { Reconnect } from "../../lib/reconnect";
 import {
+  bundleOf,
   load,
   remove,
   sameBundle,
@@ -41,6 +48,7 @@ import {
   type Restored,
   type Session,
 } from "./drivers";
+import { useTokenWatch } from "./useTokenWatch";
 
 /**
  * 저장한 대화를 되돌린 자리. `loading` 은 토큰을 받아 묶음을 견주는 중이라 진행 표시만 보인다. 되돌린 뒤의 자리는
@@ -63,23 +71,58 @@ export interface ConversationControls {
   readonly restore: Restore;
   /** 끊긴 실행에 다시 잇는 중. */
   readonly reconnect: Reconnect | null;
+  /**
+   * 요청이 쓰지 않은 토큰 답을 대화에 알린다. 뜰 때와 돌아온 신호의 답은 이 훅이 스스로 알리고, 로그인 단추 뒤의 물음처럼 밖에서
+   * 한 물음의 답은 부르는 쪽이 이것으로 알린다. 주체가 바뀌었거나 `signed-out` 이면 대화를 비운다. 같은 사람의 토큰이 오면
+   * 토큰을 받지 못해 멈춘 저장의 되돌리기(`restore` 가 `unauthorized`. 고지 확인이나 만료로 뜬 위젯)를 다시 연다. 저장은
+   * 그대로 남아 있어 묶음 견주기부터 다시 한다.
+   */
+  readonly receive: (answer: TokenAnswer) => void;
+  /** 뜰 때와 돌아온 신호와 같은 물음을 사람의 동작이 부른다. 답은 `receive` 로 간다. */
+  readonly check: () => void;
+  /** 지금 대화의 토큰 묶음(`iss` 와 `sub`). 받은 토큰이 없으면 null. 로그아웃이 누른 순간의 주체를 붙들어 둘 때 쓴다. */
+  readonly held: () => Bundle | null;
+  /**
+   * 로그아웃된 것으로 본 때 부른다. 열린 스트림을 끊고 대화와 입력창의 글과 저장을 비우고 든 주체를 버린다. 답이 `signed-out`
+   * 이 아니어도(로그인한 사람의 것이 아닌 토큰, `expired`, `denied`) 앞서 든 주체의 대화이므로 같은 길로 비운다.
+   */
+  readonly loggedOut: () => void;
 }
 
-/** `onReturn` 은 입력창으로 되돌릴 요청을 받는다(422, 429). */
+/**
+ * `onReturn` 은 입력창으로 되돌릴 요청을 받는다(실행이 서지 않은 채 막힌 때). `onSubjectChange` 는 돌아온 신호로 받은 토큰의 주체가 앞서 든
+ * 것과 달라 대화를 비웠을 때 부른다. 입력창에 적던 글도 앞 사람의 것이라 부르는 쪽이 함께 비운다. `onSignalAnswer` 는 뜰 때와
+ * 돌아온 신호가 받은 답을 대화가 받은 뒤 알린다(로그아웃이 신호의 답과 질문의 답을 가른다).
+ */
 export function useConversation(
   agent: string | null,
   connection: Connection | null,
   onReturn: (request: string) => void,
+  onSubjectChange: () => void,
+  onSignalAnswer: (answer: TokenAnswer) => void = () => undefined,
 ): ConversationControls {
   const [conversation, dispatch] = useReducer(reduce, INITIAL);
   const [wait, setWait] = useState<LimitWait | null>(null);
   const [invalid, setInvalid] = useState(false);
   // 저장이 있는지는 그리기 전(useLayoutEffect)에 안다. 없으면 진행 표시는 칠해지지 않는다.
   const [restore, setRestore] = useState<Restore>("loading");
+  // 멈춘 되돌리기를 다시 열 때마다 하나 늘어, 되돌리는 효과가 다시 돈다. 처리기가 지금의 되돌리기 자리를 보도록 ref 로 든다.
+  const [restoreRound, setRestoreRound] = useState(0);
+  const restoreNow = useRef<Restore>("loading");
+  useEffect(() => {
+    restoreNow.current = restore;
+  });
+  const resumeRestore = useCallback(() => {
+    if (restoreNow.current === "unauthorized") {
+      setRestoreRound((round) => round + 1);
+    }
+  }, []);
   const [reconnect, setReconnect] = useState<Reconnect | null>(null);
   const open = useRef<AbortController | null>(null);
   // 지금 대화의 토큰 묶음. 처음 받은 토큰이나 되돌린 저장의 것이고, 다른 묶음의 토큰이 오면 그것으로 바뀐다.
   const bundle = useRef<Bundle | null>(null);
+  // 요청이 쓴 답이 `signed-out` 일 때 일의 자리가 부르는 처리. 아래 `signedOut` 이 렌더마다 채운다.
+  const latestSignedOut = useRef<() => void>(() => undefined);
 
   useEffect(
     () => () => {
@@ -147,10 +190,58 @@ export function useConversation(
           }
         },
         forget: reset,
+        signedOut: () => {
+          if (!abort.signal.aborted) {
+            latestSignedOut.current();
+          }
+        },
       };
     },
     [reset],
   );
+
+  // 뜰 때와 돌아온 신호의 답. 받은 토큰의 주체가 앞서 든 것과 다르면 열린 스트림과 요청을 끊고(`reset`) 대화와 입력창을
+  // 비운다. 같거나 토큰이 아니면 아무것도 바꾸지 않는다. 주체를 든 것이 없으면(처음이면) 이 주체를 든다.
+  // 훅이 렌더마다 바뀌는 처리기를 ref 로 들어 듣기를 다시 세우지 않으므로 처리기는 그대로 넘긴다.
+  // `signed-out` 도 앞서 든 주체의 대화와 입력창의 글을 비운다. 로그인했던 사람이 다른 곳에서 로그아웃한 것이기 때문이다. 든
+  // 주체는 버려, 다음에 받은 토큰의 주체가 비운 화면에서 처음 든 주체가 되게 한다. `expired` 와 `denied` 는 비우지 않는다.
+  const signedOut = () => {
+    bundle.current = null;
+    reset();
+    onSubjectChange();
+    // 되돌릴 저장이 남아 있으면(뜰 때의 되돌리기와 겹쳤다) 앞 사람의 것이라 함께 지운다.
+    if (agent !== null) {
+      remove(sessionStore(), storageKey(agent));
+    }
+  };
+  // 요청이 쓴 답(질문, 결정, 다시 잇기, 저장을 되돌리는 물음)이 `signed-out` 이어도 같은 길로 비운다. 일의 자리(`begin`)는 한 번
+  // 지어지고 렌더마다 바뀌는 `agent` 와 처리기를 닫아 들 수 없어 ref 로 건넨다.
+  useEffect(() => {
+    latestSignedOut.current = signedOut;
+  });
+  const receive = (answer: TokenAnswer) => {
+    if (answer.kind === "signed-out") {
+      signedOut();
+      return;
+    }
+    const next = answer.kind === "token" ? bundleOf(answer.token) : null;
+    if (next === null) {
+      return;
+    }
+    const previous = bundle.current;
+    bundle.current = next;
+    if (previous !== null && !sameBundle(previous, next)) {
+      reset();
+      onSubjectChange();
+      return;
+    }
+    // 같은 사람의 토큰이 왔다. 토큰을 받지 못해 멈춘 저장(만료로 뜬 위젯 등)이 있으면 이어 가도록 다시 연다.
+    resumeRestore();
+  };
+  const check = useTokenWatch(connection, (answer) => {
+    receive(answer);
+    onSignalAnswer(answer);
+  });
 
   // 저장한 대화를 되돌린다. 에이전트가 바뀌면 그 에이전트의 저장을 본다. 길은 임베드가 한 번 짓는다.
   useLayoutEffect(() => {
@@ -175,7 +266,7 @@ export function useConversation(
         setRestore(restored);
       }
     });
-  }, [agent, connection, begin]);
+  }, [agent, connection, begin, restoreRound]);
 
   // 대화가 바뀔 때마다 저장한다. 되돌리기 전과 토큰을 받지 못한 동안에는 저장을 건드리지 않는다.
   useEffect(() => {
@@ -196,15 +287,18 @@ export function useConversation(
       setWait(null);
       setInvalid(false);
       dispatch({ type: "sent", request });
-      void run(session, agent, request, continueFrom, (rejected) => {
+      void run(session, agent, request, continueFrom, (refusal) => {
         if (session.signal.aborted) {
           return;
         }
         onReturn(request);
-        if (rejected.status === 422) {
+        if (typeof refusal === "string") {
+          return;
+        }
+        if (refusal.status === 422) {
           setInvalid(true);
-        } else if (rejected.status === 429) {
-          setWait(startWait("send", rejected.detail.limit, rejected.detail.retryAfter, Date.now()));
+        } else if (refusal.status === 429) {
+          setWait(startWait("send", refusal.detail.limit, refusal.detail.retryAfter, Date.now()));
         }
       });
     },
@@ -239,7 +333,20 @@ export function useConversation(
     [connection, begin, pauseId, runId],
   );
 
-  return { conversation, send, reset, decide, wait, invalid, restore, reconnect };
+  return {
+    conversation,
+    send,
+    reset,
+    decide,
+    wait,
+    invalid,
+    restore,
+    reconnect,
+    receive,
+    check,
+    held: () => bundle.current,
+    loggedOut: signedOut,
+  };
 }
 
 /** 기다림의 남은 초가 줄어드는 때마다 `tick` 으로 다시 센다. 0 이 되면 멈추고 기다림은 남는다. `tick` 은 바뀌지 않아야 한다. */

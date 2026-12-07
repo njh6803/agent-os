@@ -185,7 +185,7 @@ new = '''  if (matches(request, font.etag)) {'''
 [[mutation]]
 name = "JSON 의 꺾쇠를 글자 코드로 바꾸지 않으면 </script> 사례가 빨갛다"
 runner = "node"
-tests = ["apps/portal/server/page.test.ts", "-t", "</script> 가 든 고지 글을 이스케이프"]
+tests = ["apps/portal/server/page.test.ts", "-t", "</script> 가 든 이름을 이스케이프"]
 expect = "red"
 expect_output = ["to have a length of 3 but got 4"]
 
@@ -195,9 +195,9 @@ old = '''  return JSON.stringify(value).replace(/</gu, "\\u003c");'''
 new = '''  return JSON.stringify(value);'''
 
 [[mutation]]
-name = "heading 의 앰퍼샌드를 이스케이프하지 않으면 이스케이프 사례가 빨갛다"
+name = "이름의 앰퍼샌드를 이스케이프하지 않으면 이스케이프 사례가 빨갛다"
 runner = "node"
-tests = ["apps/portal/server/page.test.ts", "-t", "heading 의 꺾쇠와 앰퍼샌드와 따옴표는"]
+tests = ["apps/portal/server/page.test.ts", "-t", "이름의 꺾쇠와 앰퍼샌드와 따옴표는"]
 expect = "red"
 expect_output = ["&quot;A&quot; & &#39;B&#39;"]
 
@@ -207,16 +207,16 @@ old = '''  "&": "&amp;",'''
 new = '''  "&": "&",'''
 
 [[mutation]]
-name = "h1 에 이스케이프하지 않은 heading 을 넣으면 이스케이프 사례가 빨갛다"
+name = "h1 에 이스케이프하지 않은 이름을 넣으면 이스케이프 사례가 빨갛다"
 runner = "node"
-tests = ["apps/portal/server/page.test.ts", "-t", "heading 의 꺾쇠와 앰퍼샌드와 따옴표는"]
+tests = ["apps/portal/server/page.test.ts", "-t", "이름의 꺾쇠와 앰퍼샌드와 따옴표는"]
 expect = "red"
 expect_output = ["not to contain '<b>'"]
 
 [[mutation.edit]]
 file = "web/apps/portal/server/page.ts"
-old = '''id="pp-heading">${heading}</h1>`,'''
-new = '''id="pp-heading">${first.heading}</h1>`,'''
+old = '''id="pp-heading">${name}</h1>`,'''
+new = '''id="pp-heading">${first.name}</h1>`,'''
 
 [[mutation]]
 name = "뿌리의 lang 이 바뀌면 뿌리 사례가 빨갛다"
@@ -229,18 +229,6 @@ expect_output = ['<html lang="en" data…']
 file = "web/apps/portal/server/page.ts"
 old = '''<html lang="ko" data-density="regular"'''
 new = '''<html lang="en" data-density="regular"'''
-
-[[mutation]]
-name = "모드가 없는 첫 사이트에도 data-mode 를 달면 빈 모드 사례가 빨갛다"
-runner = "node"
-tests = ["apps/portal/server/page.test.ts", "-t", "첫 사이트에 모드가 없으면"]
-expect = "red"
-expect_output = ['data-mode="">']
-
-[[mutation.edit]]
-file = "web/apps/portal/server/page.ts"
-old = '''  const mode = first.mode === undefined ? "" : ` data-mode="${first.mode}"`;'''
-new = '''  const mode = ` data-mode="${first.mode ?? ""}"`;'''
 
 [[mutation]]
 name = "위젯 번들이 페이지 스크립트보다 앞서 돌면 순서 사례가 빨갛다"

@@ -15,7 +15,6 @@ import {
   type SiteSpec,
   writeSetup,
 } from "../testing/fixtures.ts";
-import { COOKIE_LIFETIME_DAYS } from "./cookie-policy.ts";
 import { loadPortal } from "./load.ts";
 
 // 어긋난 파일의 글이 진단에 실리지 않는 것을 보려고 파일에 넣는 글자.
@@ -57,7 +56,7 @@ test("서로 맞는 설정과 사이트 파일과 개인 키면 설정을 낸다
   expect("config" in result && result.config).toMatchObject({
     publicOrigin: PUBLIC_ORIGIN,
     kid: KID,
-    sites: [{ name: "demo", issuer: ISSUER, agent: "calc" }],
+    sites: [{ name: "demo", issuer: ISSUER, assurance: "anonymous" }],
   });
 });
 
@@ -74,12 +73,18 @@ test("개인 키가 PKCS#1 PEM 이어도 받는다", () => {
   expect("problems" in load({ privateKey: rsaKey().pkcs1 })).toBe(false);
 });
 
-test("읽어 낸 고지 전문에 쿠키 수명 상수의 일수가 선다", () => {
-  const result = load();
+test('판 "1" 의 설정 파일은 받지 않고 칸 여섯을 위젯 설정으로 옮기라고 알린다', () => {
+  const problems = problemsOf({
+    config: (doc) => {
+      doc.schema_version = "1";
+      Object.assign(configSite(doc), { agent: "calc", heading: "계산기" });
+    },
+  });
 
-  expect("config" in result && result.config.sites[0]?.notice).toContain(
-    `${String(COOKIE_LIFETIME_DAYS)}일 동안 남습니다.`,
-  );
+  expect(problems).toHaveLength(3);
+  expect(problems[0]).toContain("위젯 설정");
+  expect(problems[1]).toMatch(/^sites\[0\]\.agent: .*위젯 설정/u);
+  expect(problems[2]).toMatch(/^sites\[0\]\.heading: .*위젯 설정/u);
 });
 
 test("사이트 파일이 없으면 사이트 파일 자리로 알린다", () => {
@@ -121,10 +126,11 @@ test("설정의 발급자가 사이트 파일에 없으면 그 사이트의 발�
   expect(problems).toEqual(["sites[0].issuer: 사이트 파일에 없다"]);
 });
 
-test("설정의 에이전트가 사이트의 열 에이전트 밖이면 에이전트 자리에 진단이 선다", () => {
-  const problems = problemsOf({ config: (doc) => void (configSite(doc)["agent"] = "other") });
+test("사이트 파일이 사이트에 연 에이전트는 설정이 모르므로 시작 검사가 보지 않는다", () => {
+  // 어느 에이전트를 여는지는 위젯 설정이 정한다. 사이트 파일의 열 에이전트가 비어도 설정은 받아들여진다.
+  const result = load({ sites: (sites) => void (fileSite(sites).agents = ["other"]) });
 
-  expect(problems).toEqual(["sites[0].agent: 사이트 파일이 그 사이트에 연 에이전트 밖이다"]);
+  expect("problems" in result).toBe(false);
 });
 
 test("공개 출처가 사이트의 허용 출처 밖이면 공개 출처 자리에 그 사이트와 함께 진단이 선다", () => {
@@ -185,12 +191,12 @@ test("개인 키가 RSA 가 아니면 RSA 개인 키가 아니라고 알린다",
 test("개인 키를 읽지 못해도 사이트 파일 대조는 계속해 어긋난 곳을 함께 알린다", () => {
   const problems = problemsOf({
     privateKey: null,
-    config: (doc) => void (configSite(doc)["agent"] = "other"),
+    config: (doc) => void (configSite(doc)["issuer"] = "https://other.example"),
   });
 
   expect(problems).toEqual([
     "portal.private_key: 읽지 못한다",
-    "sites[0].agent: 사이트 파일이 그 사이트에 연 에이전트 밖이다",
+    "sites[0].issuer: 사이트 파일에 없다",
   ]);
 });
 
@@ -208,20 +214,14 @@ test("설정의 어긋남은 사이트 파일의 어긋남과 함께 모두 알�
 test("사이트마다 어긋난 곳을 모두 모아 알린다", () => {
   const problems = problemsOf({
     config: (doc) => {
-      doc.sites.push({
-        ...configSite(doc),
-        name: "second",
-        issuer: "https://second.example",
-        agent: "other",
-      });
-      configSite(doc)["agent"] = "wrong";
+      doc.sites.push({ ...configSite(doc), name: "second", issuer: "https://second.example" });
+      configSite(doc)["issuer"] = "https://wrong.example";
     },
-    sites: (sites) => void sites.push({ ...fileSite(sites), issuer: "https://second.example" }),
   });
 
   expect(problems).toEqual([
-    "sites[0].agent: 사이트 파일이 그 사이트에 연 에이전트 밖이다",
-    "sites[1].agent: 사이트 파일이 그 사이트에 연 에이전트 밖이다",
+    "sites[0].issuer: 사이트 파일에 없다",
+    "sites[1].issuer: 사이트 파일에 없다",
   ]);
 });
 

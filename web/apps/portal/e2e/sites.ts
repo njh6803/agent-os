@@ -1,11 +1,14 @@
 // 위젯 미리보기 페이지 e2e 가 설정과 사이트 파일에 싣는 사이트 넷(pilot-portal 명세 "Playwright e2e"). 준비(`stack.ts`)가 설정과 사이트
-// 파일을 짓는 데, 시험이 기대하는 값을 읽는 데 같은 목록을 쓴다.
+// 파일을 짓고 위젯 관리 서버의 데이터베이스에 위젯 설정을 넣는 데, 시험이 기대하는 값을 읽는 데 같은 목록을 쓴다.
+//
+// 위젯 미리보기 페이지의 설정에는 이름과 발급자와 보고서 주소와 신원 확인 방식만 든다(판 "2"). 에이전트와 제목과 소개 글과
+// 테마와 모드와 고지 글은 위젯 설정이 들고, 준비가 사이트마다 한 줄씩 데이터베이스에 넣는다(widget-login-state 티켓 12).
 //
 // - 익명 사이트 둘. 기본 모드에서는 같은 픽스처 에이전트를 열고(실제 모델 모드에서는 첫 사이트만 계산 에이전트를 연다. `stack.ts`)
 //   하나(`limited`)는 사이트의 시간당 실행 상한이 1이다.
 // - 익명과 로그인 둘 다 되는 사이트 하나, 로그인만 되는 사이트 하나.
-// - 첫 사이트만 소개 글과 모드와 고지 글을 적어, `?site=` 를 주지 않은 첫 그림과 속성 다섯이 채워지는 것, 사이트의 고지 글이
-//   덮개의 전문이 되는 것을 가르게 한다. 나머지는 기본 고지 글이다.
+// - 첫 사이트만 소개 글과 모드와 고지 글을 적어, 위젯이 그 설정으로 그려지는 것(제목, 소개 글, 다크 모드, 고지 전문)을 가르게
+//   한다. 나머지는 기본 고지 글이다.
 // - 보고서 주소는 첫 사이트와 둘 다 사이트만 적는다. 보고서 링크가 있는 사이트와 없는 사이트(한도가 작은 사이트, 로그인
 //   사이트)를 모두 둔다. 주소는 열리지 않는 자리(`report.example`)이고 시험은 링크의 속성만 본다.
 
@@ -13,11 +16,12 @@ export interface E2eSite {
   readonly name: string;
   /** 사이트 파일의 항목을 고르는 열쇠. */
   readonly issuer: string;
+  /** 위젯 설정의 제목. 위젯이 위쪽 띠에 그린다. 페이지의 제목은 이름이다. */
   readonly heading: string;
   readonly intro?: string;
   readonly theme: string;
   readonly mode?: string;
-  /** 사이트가 적은 고지 글. 없으면 위젯 미리보기 페이지의 기본 글이다. */
+  /** 위젯 설정의 고지 전문. 없으면 기본 글(`DEFAULT_NOTICE_FULL`)이다. */
   readonly notice?: string;
   /** 평가 보고서 주소. 없으면 페이지가 보고서 링크를 그리지 않는다. */
   readonly reportUrl?: string;
@@ -29,6 +33,24 @@ export interface E2eSite {
 /** 기본 모드에서 모든 사이트가 여는 픽스처 에이전트(`@agent-os/e2e-stack` 의 `AGENTS`). 실제 모델 모드의 첫 사이트는 다르다. */
 export const AGENT = "echo";
 
+/** 위젯의 고지 확인 덮개가 보이는 제목과 확인 단추의 이름. 위젯이 그린다. */
+export const COVER_TITLE = "질문하기 전에 읽어 주세요";
+export const ACKNOWLEDGE = "확인하고 질문하기";
+
+/**
+ * 위젯 설정의 기본 고지 전문(세 문단. 둘째가 익명 식별자 쿠키 문장이다). 배포 안내의 예시 SQL 과 같은 글이다. 고지 글이 비면
+ * 위젯이 질문을 막으므로 사이트마다 이 글이나 자기 글을 넣는다.
+ */
+export const DEFAULT_NOTICE_FULL = [
+  "이 페이지에서 보낸 질문과 받은 출력은 기록되고, 출력을 만들기 위해 모델 API로 보내집니다.",
+  "이 브라우저를 알아보기 위해 익명 식별자를 쿠키로 둡니다. 쿠키는 마지막으로 질문한 뒤 30일 동안 남습니다.",
+  "이름, 연락처, 주민등록번호 같은 개인정보를 질문에 넣지 마세요.",
+].join("\n\n");
+
+/** 첫 사이트가 직접 적은 고지 전문. 운영자가 자기 글을 쓰면 쿠키 문장을 직접 덧붙인다는 규약대로 쿠키 문장을 함께 적는다. */
+export const FIRST_NOTICE_FULL =
+  "첫째 사이트가 직접 적은 고지 글입니다.\n\n이 브라우저를 알아보기 위해 익명 식별자를 쿠키로 둡니다. 쿠키는 마지막으로 질문한 뒤 30일 동안 남습니다.";
+
 export const SITES: readonly E2eSite[] = [
   {
     name: "first",
@@ -37,7 +59,7 @@ export const SITES: readonly E2eSite[] = [
     intro: "첫째 사이트의 소개 글입니다.",
     theme: "jacho",
     mode: "dark",
-    notice: "첫째 사이트가 직접 적은 고지 글입니다.",
+    notice: FIRST_NOTICE_FULL,
     reportUrl: "https://report.example/first",
     assurance: "anonymous",
   },

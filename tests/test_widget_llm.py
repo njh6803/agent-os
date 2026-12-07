@@ -94,7 +94,17 @@ CASES = (CALC, ASSISTANT)
 # 고정 글자만 둔다(위 독스트링의 cmd.exe).
 PLAYWRIGHT = ("exec", "playwright", "test", "--project", "llm", "--reporter", "json")
 TIMEOUT = 600
-PASSED_ALL = {"expected": len(CASES), "skipped": 0, "unexpected": 0, "flaky": 0}
+# 첫째 시험(계산·기본 에이전트)과 둘째 시험(URL 방식 창에서 계산)이 돌리는 사례 파일. 인자는
+# 정규식으로 읽혀 `calc.llm.ts` 는 `calc-window.llm.ts` 에 맞지 않는다.
+BASE_FILES = ("calc.llm.ts", "assistant.llm.ts")
+WINDOW_FILES = ("calc-window.llm.ts",)
+
+
+def _passed_all(cases: Sequence[str]) -> dict[str, int]:
+    return {"expected": len(cases), "skipped": 0, "unexpected": 0, "flaky": 0}
+
+
+PASSED_ALL = _passed_all(CASES)
 
 
 def _pnpm() -> str:
@@ -213,23 +223,26 @@ def _error_messages(objects: Sequence[dict[str, Json]]) -> Iterator[str]:
                 yield message
 
 
-def _failures(report: _Report | None, traces: Path, code: int) -> list[str]:
-    """기준 다섯 가운데 한 바퀴의 결과인 앞의 셋(종료 0·통과 2·건너뜀 0, 사례마다의 `llm_called`,
-    사례마다의 화면과 트레이스)에서 어긋난 것을 모두. 시험이 통과해도 정리(globalSetup 이 돌려준
-    함수)가 던지면 종료 코드만 0 이 아니다."""
+def _failures(
+    report: _Report | None, traces: Path, code: int, cases: Sequence[str] = CASES
+) -> list[str]:
+    """기준 다섯 가운데 한 바퀴의 결과인 앞의 셋(종료 0·통과 `cases` 의 수·건너뜀 0, 사례마다의
+    `llm_called`, 사례마다의 화면과 트레이스)에서 어긋난 것을 모두. 시험이 통과해도 정리(globalSetup
+    이 돌려준 함수)가 던지면 종료 코드만 0 이 아니다. `cases` 는 그 바퀴가 돈 에이전트다."""
     failures: list[str] = []
     if code != 0:
         failures.append(f"Playwright 가 종료 코드 {code} 로 끝났다")
     if report is None:
         failures.append("Playwright 의 JSON 리포트가 없다")
     else:
-        played = {key: report.stats.get(key) for key in PASSED_ALL}
-        if played != PASSED_ALL:
-            failures.append(f"프로젝트 llm 이 통과 {len(CASES)}, 건너뜀 0 이 아니다: {played}")
+        expected = _passed_all(cases)
+        played = {key: report.stats.get(key) for key in expected}
+        if played != expected:
+            failures.append(f"프로젝트 llm 이 통과 {len(cases)}, 건너뜀 0 이 아니다: {played}")
         if failures:
             failures.extend(f"  {message}" for message in report.errors)
     runs = _runs(traces)
-    for agent in CASES:
+    for agent in cases:
         mine = [events for name, events in runs if name == agent]
         if len(mine) != 1:
             failures.append(
@@ -319,7 +332,8 @@ def test_위젯에서_보낸_요청에_계산_에이전트와_기본_에이전�
             DOC_SEARCH_URL_ENV: doc_search.url,
             DOC_SEARCH_AUTHORIZATION_ENV: DOC_SEARCH_AUTHORIZATION,
         }
-        code = _run_tree([pnpm, *PLAYWRIGHT], cwd=WIDGET, env=env, log=log, timeout=TIMEOUT)
+        command = [pnpm, *PLAYWRIGHT, *BASE_FILES]
+        code = _run_tree(command, cwd=WIDGET, env=env, log=log, timeout=TIMEOUT)
         served = [call["name"] for call in doc_search.tool_calls()]
 
     output = log.read_text(encoding="utf-8", errors="replace")
@@ -328,6 +342,38 @@ def test_위젯에서_보낸_요청에_계산_에이전트와_기본_에이전�
     if "search" not in served:
         failures.append(f"가짜 문서 검색 서버가 받은 도구 호출 {served!r} 에 search 가 없다")
     assert not failures, "\n".join([*failures, f"Playwright 종료 {code}, 출력:", output])
+
+
+@pytest.mark.llm_widget
+def test_URL_방식의_창에서_보낸_요청에_계산_에이전트가_실제_모델로_답한다(tmp_path: Path) -> None:
+    """URL 방식(widget-login-state 티켓 11). 사이트의 여는 페이지가 `window.open` 으로 연 위젯
+    창에서 연 페이지에 토큰을 물어 받고, 그 창에서 보낸 계산 질문에 실제 모델이 답한다. 첫째
+    시험과 같은 기준(종료 코드, 통과 수, `llm_called`, 화면의 글과 트레이스)을 계산 사례 하나에
+    건다. 첫째 시험과 실행을 나눈 까닭은 에이전트 하나에 실행이 하나라는 짝짓기의 전제를 지키려는
+    것이다. 문서 검색 서버는 쓰지 않는다."""
+    if "ANTHROPIC_API_KEY" not in os.environ:
+        pytest.fail("ANTHROPIC_API_KEY 가 없다. .env 를 확인한다")
+    pnpm = _pnpm()
+    traces = tmp_path / "traces"
+    report = tmp_path / "report.json"
+    log = tmp_path / "playwright.log"
+    env = {**os.environ, LLM_ENV: "1", TRACES_ENV: str(traces), REPORT_ENV: str(report)}
+    command = [pnpm, *PLAYWRIGHT, *WINDOW_FILES]
+    code = _run_tree(command, cwd=WIDGET, env=env, log=log, timeout=TIMEOUT)
+
+    output = log.read_text(encoding="utf-8", errors="replace")
+    assert code is not None, f"{TIMEOUT}초 안에 끝나지 않아 프로세스 트리를 끝냈다:\n{output}"
+    failures = _failures(_read_report(report), traces, code, (CALC,))
+    assert not failures, "\n".join([*failures, f"Playwright 종료 {code}, 출력:", output])
+
+
+def test_통과_수는_돈_사례의_수로_센다(tmp_path: Path) -> None:
+    _write_run(tmp_path, "r-calc", CALC, CALC_OUTPUT)
+    report = _Report(stats=_passed_all((CALC,)), errors=[], shown={"calc": [CALC_OUTPUT]})
+
+    assert _failures(report, tmp_path, 0, (CALC,)) == []
+    # 사례가 둘이어야 하는 바퀴에 하나만 통과했으면 알린다.
+    assert any("통과 2" in line for line in _failures(report, tmp_path, 0))
 
 
 def test_pnpm_을_찾지_못하면_깔라는_문구로_실패한다(monkeypatch: pytest.MonkeyPatch) -> None:

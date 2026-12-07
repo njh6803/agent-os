@@ -1,6 +1,6 @@
 // 풀어 놓은 배포 파일 묶음에서 운영자가 채우는 파일을 시험 값으로 짓는 순수 함수. 파일에 쓰는 것은 준비(stack.ts)가 한다.
 // 사이트 파일과 위젯 미리보기 페이지 설정의 모양은 e2e-stack 과 위젯 미리보기 페이지 e2e(`apps/portal/e2e/stack.ts`)가 쓰는
-// 것과 같다.
+// 것과 같다. 위젯 설정(에이전트, 제목, 테마, 고지 글)은 위젯 관리 서버의 데이터베이스에 SQL 로 넣는다.
 
 import { stringify } from "smol-toml";
 
@@ -39,10 +39,13 @@ export interface PortalConfigInput {
   readonly sites: readonly E2eSite[];
 }
 
-/** 위젯 미리보기 페이지 설정. 듣는 주소와 포트는 틀의 값(`0.0.0.0`, 3000)이고 개인 키는 설정 폴더의 `keys/portal.pem` 이다. */
+/**
+ * 위젯 미리보기 페이지 설정(판 "2"). 듣는 주소와 포트는 틀의 값(`0.0.0.0`, 3000)이고 개인 키는 설정 폴더의 `keys/portal.pem`
+ * 이다. 사이트는 이름과 발급자와 신원 확인 방식만 든다. 에이전트와 제목과 테마와 고지 글은 위젯 설정이 든다(`widgetSettingsSql`).
+ */
 export function portalConfigToml(input: PortalConfigInput): string {
   return stringify({
-    schema_version: "1",
+    schema_version: "2",
     portal: {
       public_origin: input.origin,
       private_key: "keys/portal.pem",
@@ -53,12 +56,41 @@ export function portalConfigToml(input: PortalConfigInput): string {
     sites: input.sites.map((site) => ({
       name: site.name,
       issuer: site.issuer,
-      agent: site.agent,
-      heading: site.heading,
-      theme: site.theme,
       assurance: "anonymous",
     })),
   });
+}
+
+/**
+ * 위젯 테스트 페이지가 처음 보여 주던 기본 고지 전문(세 문단. 둘째 문단이 익명 식별자 쿠키 문장이다). 배포 안내
+ * (`deploy/standalone/README.md` 4절 "위젯 설정 넣기")의 예시 SQL 과 글자까지 같다. 운영자가 자기 고지 글을 쓰면 쿠키 문장을 직접 덧붙인다.
+ */
+export const DEFAULT_NOTICE_FULL = [
+  "이 페이지에서 보낸 질문과 받은 출력은 기록되고, 출력을 만들기 위해 모델 API로 보내집니다.",
+  "이 브라우저를 알아보기 위해 익명 식별자를 쿠키로 둡니다. 쿠키는 마지막으로 질문한 뒤 30일 동안 남습니다.",
+  "이름, 연락처, 주민등록번호 같은 개인정보를 질문에 넣지 마세요.",
+].join("\n\n");
+
+const DOLLAR_TAG = "$notice$";
+
+/** SQL 글자 값. 작은따옴표를 두 번 적는다. */
+function quoted(value: string): string {
+  return `'${value.replaceAll("'", "''")}'`;
+}
+
+/**
+ * 위젯 쪽 데이터베이스에 사이트 하나의 위젯 설정 줄을 넣는 SQL. 배포 안내 "위젯 설정 넣기"의 예시와 같은 꼴이고 `psql` 의 표준 입력으로
+ * 넣는다. 고지 전문은 달러 인용(`$notice$ … $notice$`)이라 줄바꿈과 따옴표를 그대로 싣는다.
+ */
+export function widgetSettingsSql(site: E2eSite, notice: string): string {
+  if (notice.includes(DOLLAR_TAG)) {
+    throw new Error(`고지 전문에 ${DOLLAR_TAG} 가 들어 있어 달러 인용으로 쓸 수 없다`);
+  }
+  return [
+    "INSERT INTO sites (name, agent, heading, theme, notice_full)",
+    `VALUES (${quoted(site.name)}, ${quoted(site.agent)}, ${quoted(site.heading)}, ${quoted(site.theme)}, ${DOLLAR_TAG}${notice}${DOLLAR_TAG});`,
+    "",
+  ].join("\n");
 }
 
 /**
