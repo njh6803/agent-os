@@ -299,6 +299,14 @@ def test_주석에_적은_PostgreSQL_이미지는_읽지_않는다() -> None:
     assert postgres_image(text) == f"postgres@sha256:{_PG_A}"
 
 
+def test_따옴표로_감싼_PostgreSQL_이미지도_따옴표_없이_읽는다() -> None:
+    text = (
+        f"services:\n  postgres:\n    image: 'postgres@sha256:{_PG_A}'\n"
+        f'  widget-admin-postgres:\n    image: "postgres@sha256:{_PG_A}"\n'
+    )
+    assert postgres_image(text) == f"postgres@sha256:{_PG_A}"
+
+
 def test_이_저장소의_배포_compose에서_PostgreSQL_이미지를_읽어_낸다() -> None:
     standalone = Path(__file__).resolve().parents[2] / "deploy" / "standalone" / "compose.yaml"
     image = postgres_image(standalone.read_text("utf-8"))

@@ -48,7 +48,7 @@
 
 | 지적 | 판정 | 처리 |
 |---|---|---|
-| 노트: "서버가 떠 있으면 `backup create`가 '서버가 떠 있거나 …'를 찍고 1로 끝난다"(표준 Major, 명세 지적 1이 같다) | 유효. `create`는 `.backup.lock`만 걸고 그 글은 티켓 04의 것이다(명세 160·163·164행, 코드 `backup.py` 96행) | 서버가 떠 있어도 돈다는 것과, 다른 백업이나 복원이 도는 중이면 "다른 백업이나 복원이 도는 중이다."로 1이라고 고쳤다 |
+| 노트가 서버가 떠 있으면 `backup create`가 티켓 04의 복원용 문구를 찍고 1로 끝난다고 적었다(표준 Major, 명세 지적 1이 같다) | 유효. `create`는 `.backup.lock`만 걸고 그 글은 티켓 04의 것이다(명세 160·163·164행, 코드 `backup.py` 96행) | 서버가 떠 있어도 돈다는 것과, 다른 백업이나 복원이 도는 중이면 "다른 백업이나 복원이 도는 중이다."로 1이라고 고쳤다 |
 | `.claude/rules/widget-admin.md`와 `adapters.md`가 아직 없는 복원 명령을 현재형으로 적었고 인용도 원문과 달랐다(표준 Major) | 유효. 규칙은 다음 실행에 바로 영향을 준다 | 서버의 한 줄(원문 글자 그대로)과 `backup create`는 보지 않는다는 것을 적고, 복원 명령은 "들어오면"으로 고쳤다 |
 | `serve.Dockerfile` 주석이 쓰는 자리를 "플러그인 루트와 트레이스 폴더뿐"이라 했다(명세 지적 2) | 유효. 이 변경이 백업 폴더를 더했다 | 백업 폴더를 더했다 |
 | 노트 4번이 rc.1만 가리키고 rc.1~rc.4가 `WIDGET_ADMIN_DATABASE_PASSWORD`도 요구한다는 말이 없다(표준 Minor, 명세 지적 4) | 유효. `widget-admin-server.md` 1·10행이 같은 사실이다 | 4번에 그 줄과, 없으면 컨테이너가 하나도 안 만들어진다는 것을 더했다 |
@@ -72,7 +72,21 @@
 - `uv run --env-file ../../../.env pytest -m llm -q`: 24개 통과, 실패 0.
 - 업그레이드 노트 프로브 `bash .scratch/ops-backup-upgrade/probes/upgrade_note/probe.sh`: 측정 43, 측정 아님 0(노트의 명령을 고치지 않은 판이다. 노트 문장은 그 뒤 세 곳을 고쳤고 명령은 바뀌지 않았다).
 - 새 `claude -p` 세션의 카나리아: `widget_admin_rule_server_lock.toml`(새, 이 티켓이 더한 항목) 통과 4, "없음" 섞임 0. 실험군 셋이 두 구절을 글자 그대로 옮겼고 대조군은 "없음"이었다. `adapters_rule_backup_lock.toml`(같은 `adapters.md`의 잠금 항목을 고쳤다)도 다시 돌려 통과 4, "없음" 섞임 0이었다. 둘 다 `tools/canary.py`가 찍은 집계다.
-- **로컬 모델 시험은 돌리지 않았다.** `uv run --env-file ../../../.env python tools/llm_local.py run`은 `--yes` 없이 쳐 예상 비용을 사용자에게 보인 뒤에만 `--yes`로 돌리는 것이 규약이다. 어림은 Runpod 웹 요약(2026-11-13, 원문 대조 안 함)의 시간당 값으로 RTX A5000 파드 둘 약 30분에 $0.27(90분 상한 $0.81)이다. 사용자 확인을 기다린다.
+- **로컬 모델 시험은 돌리지 못했다.** 규약은 `uv run --env-file ../../../.env python tools/llm_local.py run`을 `--yes` 없이 쳐 예상 비용을 사용자에게 보인 뒤에만 `--yes`로 돌리는 것이다. 어림은 Runpod 웹 요약(2026-11-13, 원문 대조 안 함)의 시간당 값으로 RTX A5000 파드 둘 약 30분에 $0.27(90분 상한 $0.81)이다. 위임한 세션이 사용자의 허락("로컬 모델 시험 돌려도 돼")을 전해 `--yes`로 쳤으나 자동 모드 분류기가 Runpod 대여 실행을 거부했다(이 세션이 본 결과, 분류기의 이유는 "Destructive or Unwanted Actions"). 거부는 우회하지 않았다. 사용자가 "네, PR 먼저"라고 답해(위임한 세션이 전했다) 이 시험은 PR을 연 뒤에 사용자가 직접 돌리거나 권한을 허용할 때 돌린다.
+
+## PR 직전 리뷰
+
+기준 `origin/dev` 위의 커밋 `557a1469b`를 대상으로 `coderabbit-review` 서브에이전트가 돌렸다. CLI는 끝까지 돌았다(`coderabbit` 0.7.5, `review_completed`, 종료 코드 0, 서브에이전트 보고). `Seat: not assigned`였으나 리뷰는 돌았다. 첫 시도(`--committed --include-untracked`)는 옵션을 함께 쓸 수 없다는 인자 오류로 시작하지 못했고, `--committed --base origin/dev`로 다시 돌려 끝났다. 지적 8건 가운데 유효 4(모두 Minor), 오탐 4였다. 아래 판정은 이 세션이 코드로 본 것(`tools/release_ci.py`와 그 시험의 빨강)과, 서브에이전트의 보고를 그대로 받은 것(프로브 셋)을 가른다.
+
+| 지적 | 판정 | 처리 |
+|---|---|---|
+| `tools/release_ci.py`의 `postgres_image()`가 따옴표로 감싼 `image:` 값을 놓쳐, 하나만 따옴표면 그 서비스가 점검 밖에 남는다(Minor) | 유효. 시험을 먼저 써서 "PostgreSQL 이미지를 읽지 못했다"로 빨간 것을 봤다(손으로 쳤다, `uv run pytest -q tests/tools/test_release_ci.py -k 따옴표`) | 값의 양쪽 따옴표를 벗기게 고쳤고 시험이 초록이다. 지금 compose는 따옴표가 없어 당장의 문제는 아니었다 |
+| `probe.sh`의 표지 파일 검사가 두 볼륨을 합쳐 읽어 한쪽만 남아도 통과한다(Minor) | 보류 | 프로브는 근거 자료이고, 고치면 노트의 근거인 한 바퀴(약 3분, Docker)를 다시 돌려야 한다. 볼륨마다의 표지는 `docker compose exec`로 읽지 않은 채 둘의 합만 본다. 아래 "다음"에 적었다 |
+| `probe.sh`의 서버 잠금 검사가 `.server.lock`이 보이는지만 본다(Minor) | 보류 | 쥠 자체는 `tests/test_serve_server_lock.py`와 `tests/widget_admin/test_server_lock.py`가 별도 프로세스 둘로 단언한다. 노트의 명령을 재는 것이 프로브의 일이라 둔다 |
+| `probe.sh`의 `widget-admin serve --backups` 없는 검사가 종료 코드 2만 본다(Minor) | 보류 | `tests/widget_admin/test_commands.py`가 같은 입력의 오류 글을 본다. 프로브 쪽 보강은 위 첫 보류와 같이 다음에 한다 |
+| `release.yml`의 점검 노트에 `--grype postgres=`가 빠졌다, `verify-files` 허용 목록에 postgres 두 파일이 없다, 되돌릴 때 `agent-os-old`에서 프로젝트 이름이 달라진다, `tests/widget_admin/support.py`가 빈 argv에서 터진다 | 오탐 | 서브에이전트가 `tools/release.py`와 `required_files`, compose의 `name: agent-os`, 호출처를 읽어 반박했다. 이 세션도 `tests/tools/test_release.py`의 postgres 경고 시험이 이 커밋에 들어 있음을 코드에서 봤다 |
+
+서브에이전트가 직접 읽은 것 가운데 Critical·Major는 없었다. 이미지를 빌드하지도 `ldd`를 돌리지도 않아 복사한 라이브러리 목록이 `psql`을 띄우기에 충분한지는 이 리뷰가 확인하지 못했다. 그 확인은 단독 배포 e2e의 `--version` 시험과 업그레이드 노트 프로브(둘 다 실제 이미지)가 이미 했다.
 
 ## 회고
 
@@ -80,7 +94,7 @@
 
 | 후보 | 판정 | 근거 |
 |---|---|---|
-| 아직 없는 복원 명령의 문구가 노트에는 거짓 동작으로("`backup create`가 '서버가 떠 있거나 …'를 찍는다"), 규칙 파일 둘에는 현재형으로 적혔다. 표준 축과 명세 축이 둘 다 잡았다 | 기각 | 리뷰가 잡도록 둔 기준(`code-review`의 두 브리프의 주장 검증)을 어겨 리뷰가 잡은 사건이라 리뷰가 제 몫을 한 것이다(4단계의 회차로 세는 것). 02의 회고가 같은 사건(규칙 파일의 복원 명령 현재형)을 같은 까닭으로 기각했고 이번이 둘째다. 검사로 옮길 수 있는 꼴이 아니다. 어느 문장이 아직 없는 기능을 가리키는지는 내용을 알아야 판정된다(어림) |
+| 아직 없는 복원 명령의 문구가 노트에는 `backup create`의 거짓 동작으로, 규칙 파일 둘에는 현재형으로 적혔다. 표준 축과 명세 축이 둘 다 잡았다 | 기각 | 리뷰가 잡도록 둔 기준(`code-review`의 두 브리프의 주장 검증)을 어겨 리뷰가 잡은 사건이라 리뷰가 제 몫을 한 것이다(4단계의 회차로 세는 것). 02의 회고가 같은 사건(규칙 파일의 복원 명령 현재형)을 같은 까닭으로 기각했고 이번이 둘째다. 검사로 옮길 수 있는 꼴이 아니다. 어느 문장이 아직 없는 기능을 가리키는지는 내용을 알아야 판정된다(어림) |
 | 에디터의 pyright 진단이 새 시험 파일에 "Type of … is unknown"을 열 건 찍었으나 `uv run pyright`는 0 errors였다 | 기각 | 02의 회고가 같은 사건을 기각했고 까닭이 같다. 에디터의 도구는 저장소 밖이고 판정자는 `uv run pyright`다(원칙 III) |
 | 규칙 파일 둘과 `tech.md`를 고친 뒤 커밋 직전에야 `sibling_overlap`이 헌법 판 올리기와 카나리아를 알렸다 | 기각 | 이미 있는 도구가 커밋 전에 알렸고 아무것도 잃지 않았다. 알림이 PR 열기 직전에 오는 것이 이 도구의 설계이고(`CLAUDE.md` 환경 함정의 커밋 전 절차), 일지도 같은 도구가 온 뒤에 썼다 |
 
@@ -88,6 +102,7 @@
 
 ## 다음
 
-- **로컬 모델 시험을 사용자 확인 뒤에 돌리고 티켓을 닫는다.** 티켓의 `Status`는 마지막 한 항목(`-m llm`과 로컬 모델 시험)이 남아 `in-progress`다. 시험이 통과하면 그 칸을 체크하고 `Status: done`으로 바꾸고 `uv run python tools/plan_table.py`를 돌려 `.scratch/plan.md`와 같은 커밋에 싣는다. PR의 CI는 가리키는 티켓이 `done`인지 보므로(`tools/check_ticket.py --ci`) 닫기 전에는 그 검사가 빨갛다.
+- **프로브 `upgrade_note/probe.sh`를 보강한다(PR 직전 리뷰가 보류한 Minor 셋).** 표지 파일을 볼륨마다 따로 읽고, `widget-admin serve`를 `--backups` 없이 띄웠을 때의 오류 글도 본다. 노트의 명령은 바뀌지 않으므로 한 바퀴를 다시 돌려 측정 수를 갱신한다.
+- **로컬 모델 시험을 돌리고 티켓을 닫는다.** 사용자가 직접 `uv run --env-file ../../../.env python tools/llm_local.py run --yes`를 치거나 이 세션의 권한을 허용하면 돌리고, 끝나면 `llm_local.py sweep`도 돌려 남은 서버와 상태 폴더를 치운다. 결과(통과 수와 토큰 합계)는 이 일지와 PR 본문에 적는다. 티켓의 `Status`는 그 한 항목(로컬 모델 시험)이 남아 `in-progress`다. 시험이 통과하면 그 칸을 체크하고 `Status: done`으로 바꾸고 `uv run python tools/plan_table.py`를 돌려 `.scratch/plan.md`와 같은 커밋에 싣는다. PR의 CI는 가리키는 티켓이 `done`인지 보므로(`tools/check_ticket.py --ci`) 닫기 전에는 그 검사가 빨갛다.
 - **티켓 04(복원 명령)가 `.server.lock`을 쥔다.** 서버가 떠 있는 동안 복원이 돌지 않게 하는 길이 서버가 그 잠금을 쥐는 것 하나라서, 이 변경이 그 전제를 지었다. 복원 명령이 `.backup.lock`도 함께 쥔다. 규칙 파일 두 곳의 "들어오면" 문장은 그때 현재형으로 고친다.
 - **봇 리뷰가 보류한 `try_lock`의 명령·질의 섞임과 목록이 폴더를 바꾸는 것은 티켓 06이 정한다.**

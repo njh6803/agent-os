@@ -224,11 +224,8 @@ def postgres_image(compose_text: str) -> str:
     못하거나, digest 가 없거나, 둘이 서로 다르면 실패한다. 어느 하나를 골라 훑으면 다른 쪽이 점검
     밖에 남기 때문이다.
     """
-    images = {
-        match.group("value")
-        for match in _COMPOSE_IMAGE.finditer(compose_text)
-        if match.group("value").split("@", 1)[0].split(":", 1)[0] == "postgres"
-    }
+    values = (match.group("value").strip("'\"") for match in _COMPOSE_IMAGE.finditer(compose_text))
+    images = {value for value in values if value.split("@", 1)[0].split(":", 1)[0] == "postgres"}
     if not images:
         raise ReleaseError(f"{STANDALONE_COMPOSE} 에서 PostgreSQL 이미지를 읽지 못했다")
     if len(images) > 1:

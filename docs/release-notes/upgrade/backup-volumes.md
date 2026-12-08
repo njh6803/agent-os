@@ -32,7 +32,7 @@
 
    끝나면 `../hand-backup`의 파일 크기가 0이 아닌지 봅니다. 백업에는 계정의 비밀번호 해시와 로그인 서명 키가 들어 있으니 다른 사용자가 읽지 못하는 곳에 둡니다.
 3. 새 묶음의 `compose.yaml`로 통째로 바꿉니다. 운영자가 바꾼 것은 `compose.override.yaml`에 두었으므로 통째로 바꿔도 잃는 것이 없습니다. 다만 덧씌움 파일에서 `serve`나 `widget-admin`의 `command:`를 바꿔 썼다면 거기에 `--backups`와 `/data/backups`를 두 줄로 더해야 합니다. 없으면 서버가 인자 오류(종료 코드 2)로 끝나 뜨지 않습니다.
-4. `.env`의 `AGENT_OS_VERSION`을 새 판 번호로 바꾸고 `docker compose up -d --wait --wait-timeout 600`을 칩니다. 두 백업 볼륨이 만들어지고 `migrate`가 표 판을 0003까지 올린 뒤 서버가 뜹니다. rc.1에서 올리는 경우에는 "단독 배포가 데이터베이스를 함께 띄웁니다" 노트의 비밀번호 줄도 더합니다. rc.1부터 rc.4까지에서 올리는 경우에는 "위젯 관리 서버" 노트의 `WIDGET_ADMIN_DATABASE_PASSWORD` 줄도 `.env`에 더해야 합니다. 없으면 새 `compose.yaml`이 컨테이너를 하나도 만들지 않습니다.
+4. `.env`의 `AGENT_OS_VERSION`을 새 판 번호로 바꾸고 `docker compose up -d --wait --wait-timeout 600`을 칩니다. 두 백업 볼륨이 만들어지고 `migrate`가 표 판을 0003까지 올린 뒤 서버가 뜹니다. rc.1에서 올리는 경우에는 단독 배포가 데이터베이스를 함께 띄우기 시작한 판의 노트(`standalone-postgres.md`)에 적힌 비밀번호 줄도 더합니다. rc.1부터 rc.4까지에서 올리는 경우에는 위젯 관리 서버가 들어온 판의 노트(`widget-admin-server.md`)에 적힌 `WIDGET_ADMIN_DATABASE_PASSWORD` 줄도 `.env`에 더해야 합니다. 없으면 새 `compose.yaml`이 컨테이너를 하나도 만들지 않습니다.
 
 새 판에서는 백업을 명령 하나로 뜹니다. 서버를 멈춘 뒤 데이터베이스만 떠 있는 상태에서 칩니다.
 
