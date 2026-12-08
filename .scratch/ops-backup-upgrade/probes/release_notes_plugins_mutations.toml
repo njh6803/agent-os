@@ -1,0 +1,105 @@
+# 릴리스 노트의 "바뀐 예시 플러그인" 절(티켓 12, `tools/release.py`의 `changed_plugins`)의 시험의 빨강을 본다.
+# 부정 시험(첫 판, 종류 밖, 안내와 빈 자리 표지)은 구현 전부터 초록이라 빨강을 본 적이 없다. 구현의 갈래를
+# 하나씩 꺾어 그 시험이 빨개지는지 본다.
+#
+#   PYTHONUTF8=1 uv run python tools/mutate.py .scratch/ops-backup-upgrade/probes/release_notes_plugins_mutations.toml
+#
+# 표지는 시험 원문에 없고 실패했을 때만 출력에 나타나는 글이다. 대개 실제 노트 글의 줄이고
+# (`- other/thing: 새로 생김`처럼), 일곱째 변이는 pytest의 목록 비교 설명, 여덟째 변이는 git 오류
+# 메시지가 `ReleaseError`로 실린 글이다.
+
+[[mutation]]
+name = "종류가 넷 밖인 폴더도 센다"
+tests = ["tests/tools/test_release.py", "-k", "종류_밖_폴더"]
+expect = "red"
+expect_output = ["- other/thing: 새로 생김"]
+
+[[mutation.edit]]
+file = "tools/release.py"
+old = '''        elif len(parts) >= 4 and parts[0] == PLUGINS and parts[1] in PLUGIN_KINDS:'''
+new = '''        elif len(parts) >= 4 and parts[0] == PLUGINS:'''
+
+[[mutation]]
+name = "종류 폴더 바로 아래 파일(빈 자리 표지)도 플러그인으로 센다"
+tests = ["tests/tools/test_release.py", "-k", "안내와_빈_자리_표지"]
+expect = "red"
+expect_output = ["- models/.gitkeep: 바뀜"]
+
+[[mutation.edit]]
+file = "tools/release.py"
+old = '''        elif len(parts) >= 4 and parts[0] == PLUGINS and parts[1] in PLUGIN_KINDS:'''
+new = '''        elif len(parts) >= 3 and parts[0] == PLUGINS and parts[1] in PLUGIN_KINDS:'''
+
+[[mutation]]
+name = "규칙 파일의 줄을 다르게 적는다"
+tests = ["tests/tools/test_release.py", "-vvv", "-k", "새로_생김과_바뀜과_없어짐과_규칙_파일"]
+expect = "red"
+expect_output = ["- 규칙 파일: 변경"]
+
+[[mutation.edit]]
+file = "tools/release.py"
+old = '''        lines.append("- rules.toml: 바뀜")'''
+new = '''        lines.append("- 규칙 파일: 변경")'''
+
+[[mutation]]
+name = "지난 판에 없던 폴더를 바뀜으로 센다"
+tests = ["tests/tools/test_release.py", "-vvv", "-k", "새로_생김과_바뀜과_없어짐과_규칙_파일"]
+expect = "red"
+expect_output = ["- skills/fresh: 바뀜"]
+
+[[mutation.edit]]
+file = "tools/release.py"
+old = '''        verdict = "새로 생김" if not before else "없어짐" if not after else "바뀜"'''
+new = '''        verdict = "없어짐" if not after else "바뀜"'''
+
+[[mutation]]
+name = "이번 판에 없는 폴더를 바뀜으로 센다"
+tests = ["tests/tools/test_release.py", "-vvv", "-k", "새로_생김과_바뀜과_없어짐과_규칙_파일"]
+expect = "red"
+expect_output = ["- agents/gone: 바뀜"]
+
+[[mutation.edit]]
+file = "tools/release.py"
+old = '''        after = _exists_at(repo, head, folder)
+        verdict = "새로 생김" if not before else "없어짐" if not after else "바뀜"'''
+new = '''        after = True
+        verdict = "새로 생김" if not before else "없어짐" if not after else "바뀜"'''
+
+[[mutation]]
+name = "파일이 늘거나 줄어도 폴더가 남았는데 없어짐으로 센다"
+tests = ["tests/tools/test_release.py", "-k", "폴더가_남았으면_바뀜"]
+expect = "red"
+expect_output = ["- agents/calc: 없어짐"]
+
+[[mutation.edit]]
+file = "tools/release.py"
+old = '''        after = _exists_at(repo, head, folder)
+        verdict'''
+new = '''        after = False
+        verdict'''
+
+[[mutation]]
+name = "절을 새 기능 뒤로 옮긴다"
+tests = ["tests/tools/test_release.py", "-k", "올릴_때_할_일_다음_새_기능_앞"]
+expect = "red"
+expect_output = ["At index 1 diff: '## 새 기능' != '## 바뀐 예시 플러그인'"]
+
+[[mutation.edit]]
+file = "tools/release.py"
+old = '''        _section("바뀐 예시 플러그인", changed_plugins(repo, since, head), joiner="\n"),
+        _section("새 기능", new_features, joiner="\n"),'''
+new = '''        _section("새 기능", new_features, joiner="\n"),
+        _section("바뀐 예시 플러그인", changed_plugins(repo, since, head), joiner="\n"),'''
+
+[[mutation]]
+name = "첫 판에도 비교한다(지난 판 없음 가드를 뺀다)"
+tests = ["tests/tools/test_release.py", "-k", "첫_판에는_싣지_않는다"]
+expect = "red"
+expect_output = ["refs/tags/None"]
+
+[[mutation.edit]]
+file = "tools/release.py"
+old = '''    if since is None:
+        return []
+    output = _git('''
+new = '''    output = _git('''
