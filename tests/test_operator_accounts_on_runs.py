@@ -24,6 +24,7 @@ from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient, Response
 from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
 from tests.channel.http.test_router import FakePlugins, FakeTrace, ScopedTools
+from tests.fake_backups import BACKUP_INPUTS, UnusedBackups
 from tests.fake_database import FakeDatabase
 from tests.fake_models import DEFAULT_MODEL, FakeModels
 from tools.database_for_tests import ScopedDatabase
@@ -109,6 +110,8 @@ async def _serving(accounts: AccountStore, trace: FakeTrace) -> AsyncGenerator[A
         database=FakeDatabase(),
         accounts=accounts,
         login_durations=LoginDurations(),
+        backups=UnusedBackups(),
+        backup_inputs=BACKUP_INPUTS,
     )
     transport = ASGITransport(app=app)
     async with (
@@ -306,6 +309,9 @@ _GATED: list[tuple[str, str, str, Mapping[str, Json] | None]] = [
     ("create_password_link", "POST", "/accounts/kim.min/link", None),
     ("set_account_active", "PUT", "/accounts/kim.min/active", {"active": False}),
     ("unlock_account", "POST", "/accounts/kim.min/unlock", None),
+    ("list_backups", "GET", "/backups", None),
+    ("create_backup", "POST", "/backups", None),
+    ("delete_backup", "DELETE", "/backups/agent-os-backup-20261201T030000Z", None),
 ]
 _NOTHING: Mapping[Tier, frozenset[Permission]] = {
     "system_admin": frozenset(Permission),

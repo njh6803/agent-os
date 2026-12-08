@@ -36,6 +36,7 @@ from __future__ import annotations
 import errno
 import io
 import os
+import shutil
 import subprocess
 import sys
 import tarfile
@@ -78,11 +79,13 @@ class ToolConnection:
 @dataclass(frozen=True)
 class StoredFile:
     """백업 폴더에서 읽은 파일 하나. `head`는 `.tar`와 `.tar.partial`이면 첫 멤버 `manifest.json`의
-    글, `.failed.json`이면 파일 전체의 글이다. 읽지 못하면 `None`이다."""
+    글, `.failed.json`이면 파일 전체의 글이다. 읽지 못하면 `None`이다. `finished`는 `.tar`의 마지막
+    멤버가 `finished.json`일 때 그 글이고, 그 밖의 꼴이거나 읽지 못하면 `None`이다."""
 
     filename: str
     size: int
     head: str | None
+    finished: str | None = None
 
 
 @dataclass(frozen=True)
@@ -194,10 +197,21 @@ class LocalBackups:
         """백업 폴더를 만든다. 만들기가 부른다. 목록은 없는 폴더를 만들지 않는다."""
         self._directory.mkdir(parents=True, exist_ok=True)
 
+    @property
+    def held(self) -> HeldLock | None:
+        """도구에 물려줄 잠금. 마지막으로 쥔 것이다."""
+        return self._held
+
     def try_lock(self) -> HeldLock | None:
-        """`.backup.lock`을 기다리지 않고 걸어 본다. 폴더가 없으면 `FileNotFoundError`다."""
+        """`.backup.lock`을 기다리지 않고 걸어 본다. 폴더가 없으면 `FileNotFoundError`다.
+
+        서버에서는 한 어댑터를 여러 요청이 함께 쓴다. 백업이 도는 동안 목록이 거는 시도는
+        실패하는데, 그 실패가 도는 백업이 도구에 넘길 잠금을 지우지 않도록 쥐는 데 성공했을 때만
+        기억한다.
+        """
         lock = _acquire(self._directory / LOCK_NAME)
-        self._held = lock
+        if lock is not None:
+            self._held = lock
         return lock
 
     def try_server_lock(self) -> HeldLock | None:
@@ -221,11 +235,37 @@ class LocalBackups:
                 size = entry.stat().st_size
             except OSError:
                 continue
-            found.append(StoredFile(entry.name, size, _head_of(Path(entry.path))))
+            path = Path(entry.path)
+            found.append(StoredFile(entry.name, size, _head_of(path), _finished_of(path)))
         return found
 
     def remove_partial(self, name: str) -> None:
         (self._directory / f"{name}.tar.partial").unlink(missing_ok=True)
+
+    def remove(self, filename: str) -> None:
+        """부르는 쪽이 고른 파일 이름 하나를 지운다. 이미 없어도 오류가 아니다.
+
+        폴더 밖을 가리키는 이름(경로 구분자, `..`, 드라이브 문자나 스트림 이름을 가르는 `:`이 든
+        것)과 세 끝이 아닌 이름은 `ValueError`다. 부르는 쪽은 `choose_to_delete`가 고른 이름만
+        넘기지만, 어댑터가 파일 이름 하나가 아닌 것을 지우지 못하게 마지막으로 닫는다.
+        """
+        if (
+            filename in ("", ".", "..")
+            or "/" in filename
+            or "\\" in filename
+            or ":" in filename
+            or not filename.endswith(_ENDINGS)
+        ):
+            raise ValueError("백업 폴더 안의 파일 이름 하나가 아니다")
+        (self._directory / filename).unlink(missing_ok=True)
+
+    def free_bytes(self) -> int:
+        """백업 폴더가 든 디스크의 남은 자리(바이트). 폴더가 아직 없으면 있는 가장 가까운 위쪽
+        폴더에 묻고, 폴더를 만들지 않는다."""
+        probe = self._directory
+        while not probe.exists() and probe != probe.parent:
+            probe = probe.parent
+        return shutil.disk_usage(probe).free
 
     def write_failure(self, stems: Iterable[str], content: bytes) -> str:
         """실패의 기록을 새 파일로 쓴다. 이름은 후보를 차례로 보며 어느 꼴로든 쓰이지 않은 것이다.
@@ -424,6 +464,31 @@ def _head_of(path: Path) -> str | None:
         if path.name.endswith(".failed.json"):
             return _record_text(path)
         return _manifest_text(path)
+    except (OSError, tarfile.TarError, UnicodeDecodeError, EOFError):
+        return None
+
+
+def _finished_of(path: Path) -> str | None:
+    """`.tar`의 마지막 멤버가 `finished.json`이면 그 글. 아니거나 읽지 못하면 `None`이다.
+
+    멤버의 머리만 따라 가며 내용은 건너뛰므로 큰 백업도 머리 수만큼만 읽는다.
+    """
+    if not path.name.endswith(".tar"):
+        return None
+    try:
+        with tarfile.open(path, mode="r:") as archive:
+            last: tarfile.TarInfo | None = None
+            for member in archive:
+                last = member
+            if (
+                last is None
+                or not last.isfile()
+                or last.name != "finished.json"
+                or last.size > _HEAD_LIMIT_BYTES
+            ):
+                return None
+            content = archive.extractfile(last)
+            return None if content is None else content.read().decode("utf-8")
     except (OSError, tarfile.TarError, UnicodeDecodeError, EOFError):
         return None
 

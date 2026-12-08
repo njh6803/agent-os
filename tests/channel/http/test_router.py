@@ -36,6 +36,7 @@ from langchain_core.outputs import ChatResult
 from langchain_core.runnables import Runnable
 from starlette.types import Message, Scope
 from tests.fake_accounts import UnusedAccounts, operator_cookie
+from tests.fake_backups import BACKUP_INPUTS, UnusedBackups
 from tests.fake_checks import UnusedToolChecks
 from tests.fake_database import FakeDatabase
 from tests.fake_models import DEFAULT_MODEL, FakeModels, model_manifest
@@ -556,6 +557,8 @@ def _app(
         database=FakeDatabase(),
         accounts=UnusedAccounts(),
         login_durations=LoginDurations(),
+        backups=UnusedBackups(),
+        backup_inputs=BACKUP_INPUTS,
     )
 
 
@@ -1914,7 +1917,9 @@ async def test_트레이스를_쓰지_못해_멈춘_실행은_스트림을_결�
 # `PluginPlaceholder` 로 감싸고 본문 `SetEnabled` 를 더했다(ADR 0010 의 2026-09-26 이력). 접속
 # 확인의 응답 유니온과 멤버 넷과 종류 열거도 관리 쪽이 더한 이름이다(ADR 0067). 대화 목록의 줄과
 # 쪽과 행 유니온도 관리 쪽이 더한 이름이다(admin-login 티켓 07). 계정 목록과 계정 만들기와 링크와
-# 활성 바꾸기와 비밀번호 요청 둘도 관리 쪽이 더한 이름이다(admin-login 티켓 06).
+# 활성 바꾸기와 비밀번호 요청 둘도 관리 쪽이 더한 이름이다(admin-login 티켓 06). 백업의 행과 쪽과
+# 요약과 '지금 백업'의 답, 만든 이를 가르는 유니온과 그 멤버 셋도 관리 쪽이 더한 이름이다
+# (ops-backup-upgrade 티켓 06).
 EXISTING_COMPONENTS = frozenset(
     {
         "AccountList",
@@ -1922,8 +1927,14 @@ EXISTING_COMPONENTS = frozenset(
         "AppliedRule",
         "ApprovalDenied",
         "ApprovalGranted",
+        "Backup",
+        "BackupPage",
+        "BackupStarted",
+        "BackupSummary",
+        "BackupTrigger",
         "ChangePasswordRequest",
         "CheckableKind",
+        "CommandTrigger",
         "ConnectionCheck",
         "ConnectionDisabled",
         "ConnectionNotApplicable",
@@ -1945,6 +1956,7 @@ EXISTING_COMPONENTS = frozenset(
         "LoginRequest",
         "Me",
         "ModelProvider",
+        "NowTrigger",
         "PasswordLink",
         "Plugin",
         "PluginKind",
@@ -1961,6 +1973,7 @@ EXISTING_COMPONENTS = frozenset(
         "RunSummary",
         "SetActiveRequest",
         "SetEnabled",
+        "ScheduleTrigger",
         "SetPasswordRequest",
         "Setup",
         "StdioServer",
@@ -2123,13 +2136,21 @@ ACCOUNT_CONFLICTS = {
     ("/accounts/{name}/link", "post"),
     ("/accounts/{name}/active", "put"),
 }
+# 백업을 다루는 경로 둘도 409 를 낸다(ops-backup-upgrade 티켓 06). 다른 백업이나 복원이 도는 중에
+# 온 '지금 백업', 만드는 중인 백업의 지우기다.
+BACKUP_CONFLICTS = {
+    ("/backups", "post"),
+    ("/backups/{name}", "delete"),
+}
+ADMIN_CONFLICTS = ACCOUNT_CONFLICTS | BACKUP_CONFLICTS
 
 
-def test_409_는_채널_라우트와_계정을_다루는_라우트에만_있다() -> None:
+def test_409_는_채널_라우트와_계정과_백업을_다루는_라우트에만_있다() -> None:
     """대상의 상태나 주체가 요청을 허락하지 않는 것(재개 불가, 꺼짐, 다른 주체, 이어 갈 수 없음)을
     만나는 것은 실행을 일으키거나 가리키는 라우트뿐이다 — 운영자 채널의 셋과 최종 사용자 면의 넷.
     관리의 플러그인과 실행 라우트는 실행을 일으키지 않고, 켜고 끄는 라우트는 꺼진 것을
-    거부하지 않는다. 409 를 내는 관리 라우트는 계정을 다루는 것(`ACCOUNT_CONFLICTS`)뿐이다."""
+    거부하지 않는다. 409 를 내는 관리 라우트는 계정을 다루는 것(`ACCOUNT_CONFLICTS`)과 백업을
+    다루는 것(`BACKUP_CONFLICTS`)뿐이다."""
     paths = _app().openapi()["paths"]
 
     conflicting = [
@@ -2139,8 +2160,8 @@ def test_409_는_채널_라우트와_계정을_다루는_라우트에만_있다(
         if "409" in operation["responses"]
     ]
 
-    assert {each for each in conflicting if each in ACCOUNT_CONFLICTS} == ACCOUNT_CONFLICTS
-    assert [each for each in conflicting if each not in ACCOUNT_CONFLICTS] == [
+    assert {each for each in conflicting if each in ADMIN_CONFLICTS} == ADMIN_CONFLICTS
+    assert [each for each in conflicting if each not in ADMIN_CONFLICTS] == [
         *CHANNEL_OPERATIONS,
         *END_USER_OPERATIONS,
     ]

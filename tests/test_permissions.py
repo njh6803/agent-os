@@ -56,19 +56,22 @@ def _operations() -> dict[str, tuple[str, str]]:
     return found
 
 
-def test_권한_이름은_다섯이고_단계마다_가진_권한이_명세와_같다() -> None:
+def test_권한_이름은_여섯이고_단계마다_가진_권한이_명세와_같다() -> None:
     assert {permission.value for permission in Permission} == {
         "view",
         "toggle_plugins",
         "start_runs",
         "decide",
         "manage_accounts",
+        "manage_backups",
     }
     assert TIER_PERMISSIONS["system_admin"] == frozenset(Permission)
     admin = TIER_PERMISSIONS["admin"]
-    assert admin == frozenset(Permission) - {Permission.MANAGE_ACCOUNTS}, (
-        f"관리자의 권한: {sorted(permission.value for permission in admin)}"
-    )
+    # 관리자는 시스템 관리자에게만 있는 둘(계정 관리, 백업 관리)을 뺀 넷을 가진다
+    assert admin == frozenset(Permission) - {
+        Permission.MANAGE_ACCOUNTS,
+        Permission.MANAGE_BACKUPS,
+    }, f"관리자의 권한: {sorted(permission.value for permission in admin)}"
 
 
 def test_권한_표는_계약의_운영자_오퍼레이션을_빠짐없이_꼭_한_번씩_든다() -> None:
@@ -109,6 +112,9 @@ def test_표의_값은_로그인_없이_연다와_로그인만_요구한다와_�
         ("start_run", Permission.START_RUNS),
         ("continue_run", Permission.START_RUNS),
         ("decide_approval", Permission.DECIDE),
+        ("list_backups", Permission.MANAGE_BACKUPS),
+        ("create_backup", Permission.MANAGE_BACKUPS),
+        ("delete_backup", Permission.MANAGE_BACKUPS),
     ],
 )
 def test_명세의_권한_표_줄이_그대로_적혀_있다(operation_id: str, expected: Requirement) -> None:
