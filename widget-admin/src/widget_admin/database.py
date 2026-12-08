@@ -43,7 +43,7 @@ import enum
 import time
 import traceback
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from alembic import command
@@ -225,6 +225,17 @@ def already_current_text(head: str) -> str:
     return f"표가 이미 마지막 판({head})입니다."
 
 
+@dataclass(frozen=True)
+class DatabaseParts:
+    """연결 문자열의 조각. 비밀번호는 `repr`에 싣지 않는다."""
+
+    host: str
+    port: int
+    user: str
+    database: str
+    password: str = field(repr=False)
+
+
 class DatabaseUrl:
     """읽은 연결 문자열. `repr` 과 `str` 에 비밀번호가 없다. 접속에만 원래 값을 쓴다."""
 
@@ -239,6 +250,17 @@ class DatabaseUrl:
     def for_driver(self) -> URL:
         """드라이버를 붙인 접속용 주소. 이 모듈 안에서만 쓴다."""
         return self._url.set(drivername=DRIVER)
+
+    def parts(self) -> DatabaseParts:
+        """호스트, 포트, 계정, 데이터베이스, 비밀번호를 따로. 백업 도구에 낱 인자와 환경 변수로
+        넘기려고 조립 자리가 부른다. 비밀번호가 든 연결 문자열을 도구에 넘기지 않기 위해서다."""
+        return DatabaseParts(
+            host=self._url.host or "",
+            port=self._url.port or DEFAULT_PORT,
+            user=self._url.username or "",
+            database=self._url.database or "",
+            password=self._url.password or "",
+        )
 
     def __repr__(self) -> str:
         return f"DatabaseUrl({self.place})"

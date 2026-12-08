@@ -22,7 +22,6 @@ import {
   type Problems,
   parseConfig,
 } from "./config.ts";
-import { COOKIE_LIFETIME_DAYS } from "./cookie-policy.ts";
 import { readPrivateKey, siteProblems } from "./site-check.ts";
 
 /** 시작 검사를 지난 결과. 요청을 받을 때 쓰도록 시작 때 읽어 둔 개인 키(토큰 서명)와 사이트 파일(`audience`)을 함께 든다. */
@@ -49,7 +48,7 @@ export function loadPortal(
   const text = textOf(configPath);
   const parsed =
     typeof text === "string"
-      ? parseConfig(text, dirname(resolve(configPath)), COOKIE_LIFETIME_DAYS, network)
+      ? parseConfig(text, dirname(resolve(configPath)), network)
       : { problems: [`설정 파일: ${text.problem}`] };
   const siteFile = readSiteFile(siteFilePath);
   const first = [

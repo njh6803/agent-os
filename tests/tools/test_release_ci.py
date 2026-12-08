@@ -20,6 +20,7 @@ from tools.release import ReleaseError
 from tools.release_ci import (
     BAKE_FILE,
     IMAGES,
+    SCANNED_ONLY,
     PrecheckAction,
     bake_repositories,
     bake_repository,
@@ -27,6 +28,7 @@ from tools.release_ci import (
     main,
     manifest_config_digest,
     platform_manifest_digest,
+    postgres_image,
     precheck,
     verify_files,
 )
@@ -216,7 +218,7 @@ def test_아무것도_없으면_그대로_진행한다() -> None:
 
 def _files(directory: Path, number: str, *, skip: str | None = None) -> None:
     names = [f"agent-os-{number}.tar.gz", "notes.md", "release.json"]
-    for image in IMAGES:
+    for image in (*IMAGES, *SCANNED_ONLY):
         names += [f"grype-{image}.json", f"sbom-{image}.spdx.json"]
     for name in names:
         if name != skip:
@@ -243,6 +245,83 @@ def test_받은_파일이_하나라도_빠지면_실패한다(tmp_path: Path) ->
     _files(tmp_path, "0.1.0-rc.1", skip="grype-portal.json")
     with pytest.raises(ReleaseError, match="grype-portal.json"):
         verify_files(tmp_path, "0.1.0-rc.1", SHA, _digests())
+
+
+def test_올리지_않고_점검만_하는_이미지의_결과_파일이_빠져도_실패한다(tmp_path: Path) -> None:
+    """PostgreSQL 이미지(compose 가 고정한 것)는 올리지 않아 짓기 목록에 없지만, 점검 결과는
+    릴리스에 붙는다. 그 파일이 아티팩트에 없으면 점검이 돌지 않은 판이다."""
+    assert SCANNED_ONLY == ("postgres",)
+    _files(tmp_path, "0.1.0-rc.1", skip="grype-postgres.json")
+    with pytest.raises(ReleaseError, match="grype-postgres.json"):
+        verify_files(tmp_path, "0.1.0-rc.1", SHA, _digests())
+
+
+_COMPOSE_SAMPLE = """\
+services:
+  postgres:
+    # 공식 PostgreSQL 이미지 postgres:18 을 digest 로 고정했다.
+    image: postgres@sha256:{first}
+  widget-admin-postgres:
+    image: postgres@sha256:{second}
+  serve:
+    image: ${{AGENT_OS_NAMESPACE}}/agent-os-runtime:${{AGENT_OS_VERSION}}
+"""
+_PG_A = "a" * 64
+_PG_B = "b" * 64
+
+
+def test_compose가_고정한_PostgreSQL_이미지를_읽어_낸다() -> None:
+    assert postgres_image(_COMPOSE_SAMPLE.format(first=_PG_A, second=_PG_A)) == (
+        f"postgres@sha256:{_PG_A}"
+    )
+
+
+def test_compose의_PostgreSQL_이미지가_둘_사이에_다르면_실패한다() -> None:
+    with pytest.raises(ReleaseError, match="서로 다르다"):
+        postgres_image(_COMPOSE_SAMPLE.format(first=_PG_A, second=_PG_B))
+
+
+def test_compose에_PostgreSQL_이미지가_없으면_실패한다() -> None:
+    with pytest.raises(ReleaseError, match="PostgreSQL 이미지를 읽지 못했다"):
+        postgres_image("services:\n  serve:\n    image: x/agent-os-runtime:1\n")
+
+
+def test_compose의_PostgreSQL_이미지가_digest_없이_태그만_쓰면_실패한다() -> None:
+    with pytest.raises(ReleaseError, match="digest"):
+        postgres_image("services:\n  postgres:\n    image: postgres:18\n")
+
+
+def test_주석에_적은_PostgreSQL_이미지는_읽지_않는다() -> None:
+    text = (
+        f"# image: postgres@sha256:{_PG_B}\n"
+        f"services:\n  postgres:\n    image: postgres@sha256:{_PG_A}\n"
+    )
+    assert postgres_image(text) == f"postgres@sha256:{_PG_A}"
+
+
+def test_따옴표로_감싼_PostgreSQL_이미지도_따옴표_없이_읽는다() -> None:
+    text = (
+        f"services:\n  postgres:\n    image: 'postgres@sha256:{_PG_A}'\n"
+        f'  widget-admin-postgres:\n    image: "postgres@sha256:{_PG_A}"\n'
+    )
+    assert postgres_image(text) == f"postgres@sha256:{_PG_A}"
+
+
+def test_이_저장소의_배포_compose에서_PostgreSQL_이미지를_읽어_낸다() -> None:
+    standalone = Path(__file__).resolve().parents[2] / "deploy" / "standalone" / "compose.yaml"
+    image = postgres_image(standalone.read_text("utf-8"))
+    assert re.fullmatch(r"postgres@sha256:[0-9a-f]{64}", image)
+
+
+def test_명령줄은_배포_compose의_PostgreSQL_이미지를_낸다(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    compose = tmp_path / "compose.yaml"
+    compose.write_text(_COMPOSE_SAMPLE.format(first=_PG_A, second=_PG_A), "utf-8")
+    assert main(["postgres-image", "--compose", str(compose)]) == 0
+    assert capsys.readouterr().out.strip() == f"postgres@sha256:{_PG_A}"
+    assert main(["postgres-image", "--compose", str(tmp_path / "없다.yaml")]) == 1
+    assert "읽지 못했다" in capsys.readouterr().err
 
 
 def test_받은_파일의_판_번호가_다르면_실패한다(tmp_path: Path) -> None:

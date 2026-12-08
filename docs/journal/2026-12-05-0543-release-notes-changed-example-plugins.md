@@ -49,7 +49,7 @@
 
 고친 것(모두 Minor·Nit, 서브에이전트가 임시 저장소에서 `changed_plugins`를 불러 재현한 것):
 
-- `changed_plugins` 독스트링이 `plugins/README.md`와 `.gitkeep`이 종류 폴더 바로 아래라 이름이 없어 들지 않는다고 적었다. README는 `plugins/` 바로 아래이고, 플러그인 폴더 안의 `README.md`·`.gitkeep`은 센다(`plugins/agents/z/.gitkeep`만 더하면 `- agents/z: 새로 생김`). 독스트링과 operations.md의 새 문단을 그에 맞게 고쳤고, 폴더 이름 바꾸기가 두 줄(없어짐과 새로 생김)이 되는 것과 권한만 바뀌어도 바뀜인 것을 못 보는 것으로 적었다.
+- `changed_plugins` 독스트링이 `plugins/README.md`와 `.gitkeep`이 종류 폴더 바로 아래라 이름이 없어 들지 않는다고 적었다. README는 `plugins/` 바로 아래이고, 플러그인 폴더 안의 `README.md`·`.gitkeep`은 센다(`plugins/agents/z/.gitkeep`만 더하면 `- agents/z: 새로 생김`). 독스트링과 operations.md의 새 문단을 그에 맞게 고쳤고, 폴더 이름 바꾸기가 두 줄(없어짐과 새로 생김)이 되는 것과 파일 권한만 바뀐 플러그인도 바뀜으로 잡히는 것을 적었다(권한 쪽은 이 병합 뒤 리뷰에서 서브에이전트가 `git update-index --chmod=+x`만 한 임시 저장소로 `- agents/m: 바뀜`이 나오는 것을 확인했다).
 - 변이 표 머리 주석의 "표지는 노트 글에만 있다"는 일곱째(pytest 목록 비교 설명)와 여덟째(git 오류 메시지)에 맞지 않아 고쳤다.
 - 일지의 시험 수("여덟과 하나")는 실제로 일곱과 하나다. 고쳤다.
 
@@ -69,6 +69,27 @@
 
 `docs/constitution/operations.md`에 문단 하나(바뀐 예시 플러그인 절)를 더해 `tools/sibling_overlap.py`가 판을 올리라고 했다. 문구 수정이라 patch로 3.1.13을 3.1.14로 올렸다(`docs/constitution/README.md`의 판 줄. 형제가 쓴 가장 높은 판은 3.1.13이었다, 도구 출력을 읽은 것이다).
 
+2026-12-08에 `origin/dev`를 병합하니 dev가 이미 3.1.15까지 올려(3.1.14는 이 브랜치용으로 비워 두었다) 판 줄이 충돌했다. 선례(3.0.61 문장)대로 3.1.16으로 올리고 비워 둔 3.1.14 문장 끝에 "그 브랜치는 3.1.15 뒤에 병합되어 3.1.16으로 올렸다"를 붙였다(충돌 표지와 dev의 판 줄을 읽은 것이다).
+
 ## 첫 커밋 시도
 
 pre-commit의 pytest가 23분 6초 걸려 4건 실패(`test_probe_kit` 배출 제한 시간, `test_rerun_gates` 게이트 몫 시간 넘김, `test_rerun_runner` 둘)로 커밋이 막혔다. 같은 네 건을 단독으로 쳤더니 4 passed였다(출력을 읽은 것이다). 시간 제한을 재는 시험이라 부하 속에서 흔들린 것으로 본다(어림. 이 변경은 그 시험이 부르는 코드를 건드리지 않는다). 다시 커밋한다.
+
+## 병합과 둘째 셀프 리뷰 (2026-12-08, 기준 16bc9dce = origin/dev)
+
+이어받은 세션이 `origin/dev`(8 커밋 뒤처짐)를 병합했다. 충돌은 `docs/constitution/README.md`의 판 줄 하나였다(`git merge` 출력을 읽은 것이다). dev가 3.1.14를 이 브랜치용으로 비워 두고 3.1.15까지 올려, 선례(3.0.61 문장)대로 3.1.16으로 올리고 비워 둔 문장 끝에 "그 브랜치는 3.1.15 뒤에 병합되어 3.1.16으로 올렸다"를 붙였다. `tools/sibling_overlap.py`는 번호 겹침 없음, 형제가 쓴 가장 높은 판 3.1.15를 냈다(출력을 읽은 것이다). 병합 뒤 `uv run pytest -q tests/tools/test_release.py tests/tools/test_check_notes.py`가 229 passed였다(출력을 읽은 것이다).
+
+티켓 12의 완료 조건은 이미 모두 체크되어 있고 `Status: done`이다. 지시문은 `in-progress`로 맞추라고 했으나, `docs/agents/issue-tracker.md`가 PR을 열기 전에 done으로 바꾸라고 하고 CI가 done을 보므로 done을 유지했다(문서와 `tools/check_ticket.py` 독스트링을 읽은 것이다).
+
+범위: 기준 16bc9dce, 파일 7개, 커밋 1개(병합 전), 미추적 0. 표준 축과 명세 축 서브에이전트가 돌았다. Critical·Major는 없었다. 두 에이전트가 임시 git 저장소로 `changed_plugins`와 `render_notes`를 직접 불러 서술을 대 봤다(새로 생김·바뀜·없어짐, 폴더 이름 바꾸기 두 줄, 권한만 바뀐 것은 바뀜, 더했다 지운 것은 없음, 첫 판 빈 목록, 종류 밖, 비ASCII와 공백 이름, `rules.toml`). 시험 수 "일곱과 하나"도 센 것과 맞았다.
+
+고친 것(Minor):
+- 일지 위 "셀프 리뷰" 둘째 항목이 권한만 바뀐 경우를 "못 보는 것"처럼 읽혔다. 실제로는 "바뀜"으로 잡힌다(`git update-index --chmod=+x`만 한 임시 저장소에서 `- agents/m: 바뀜`, 서브에이전트가 실행해 본 것). 일지 문장을 고쳤다.
+- operations.md의 "운영자가 이 목록을 보고 필요한 것만 받는다"가 아직 없는 배포 안내(티켓 15)의 받는 명령을 현재형으로 단정해 "(받는 명령은 배포 안내가 적는다)"를 덧붙였다.
+
+남긴 것과 이유(판단 사안·Nit, 표준 축 보고):
+- `changed_plugins`를 비공개(`_changed_plugins`)로 하자는 제안은 두었다. 변이 표(`release_notes_plugins_mutations.toml`)가 소스 원문을 `old`로 쥐고 있어 이름을 바꾸면 표도 같이 고쳐야 하고, 첫 세션이 이미 같은 층의 공개·비공개 혼재를 보고 두었다.
+- 한 함수 안 추상화 수준 혼재, `parts[0] == PLUGINS` 중복 조건, 가름 문자열 원시값, 부정 시험 다섯의 `not in`만 보는 단언: 변이 표 여덟이 빨강을 보장하고 동작은 바꾸지 않는 Nit이라 두었다.
+- 일지 "한 것" 3·4의 "아직 커밋하지 않았다"는 기록이라 두었다.
+
+다시 돌린 명령: 커밋이 부르는 pre-commit(`tools/run_checks.py`)의 결과로 갈음한다. 결과는 커밋 뒤 PR 본문에 적는다.

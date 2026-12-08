@@ -16,6 +16,9 @@ Decisions 넷째). 표준 라이브러리만 쓴다.
 - `repository TARGET [--bake FILE]`: 짓기 대상 이름(`serve` 등)에 대응하는 Docker Hub 저장소
   이름(이름공간 뒤 토막. `agent-os-runtime` 등)을 `docker-bake.hcl` 의 `tags` 에서 읽어 낸다. 둘의
   대응을 정하는 유일한 곳이 그 파일이고, 워크플로와 e2e 가 이 명령으로 읽는다.
+- `postgres-image [--compose FILE]`: 배포 compose 가 고정한 PostgreSQL 이미지(`postgres@sha256:…`)를
+  낸다. 점검 단계가 이 이미지도 우리 이미지와 같은 문턱으로 훑는다. 올리지 않는 이미지라 `IMAGES` 에
+  없고 `SCANNED_ONLY` 가 점검 결과 파일의 이름을 정한다.
 - `judge --exit-code N --digest D`: 번호 태그 조회의 출력(표준 입력)으로
   `attach`·`keep`·`reject`·`hold` 를 낸다.
 - `precheck --published true|false [--tag-commit SHA] [--draft ID=SHA]... --sha SHA`: 둘째 잡의 사전
@@ -60,7 +63,12 @@ from tools.release import PREFIX, ReleaseError, judge_number_tag  # noqa: E402
 # 이름이 이 이름을 따른다. Docker Hub 의 저장소 이름은 다르다. 둘의 대응은 `docker-bake.hcl` 의
 # `tags` 한 곳이 정하고 `repository` 가 읽는다.
 IMAGES = ("serve", "admin", "widget", "portal", "widget-admin")
+# 올리지 않고 점검만 하는 이미지. 배포 compose 가 고정한 PostgreSQL 이미지다(우리 이미지가 아니라
+# 짓기 대상도 저장소 이름도 없다). 점검 결과(`grype-postgres.json`, `sbom-postgres.spdx.json`)는
+# 릴리스에 붙는다.
+SCANNED_ONLY = ("postgres",)
 BAKE_FILE = "deploy/images/docker-bake.hcl"
+STANDALONE_COMPOSE = "deploy/standalone/compose.yaml"
 PLATFORM_OS = "linux"
 PLATFORM_ARCH = "amd64"
 ATTESTATION_KEY = "vnd.docker.reference.type"
@@ -70,6 +78,8 @@ _SHA = re.compile(r"[0-9a-f]{40}")
 _BAKE_TARGET = re.compile(r'^target\s+"(?P<target>[^"]+)"\s*\{(?P<body>.*?)^\}', re.M | re.S)
 _BAKE_TAGS = re.compile(r"^\s*tags\s*=\s*\[(?P<tags>[^\]]*)\]", re.M)
 _BAKE_REPOSITORY = re.compile(r'"\$\{NAMESPACE\}/(?P<name>[a-z0-9]+(?:-[a-z0-9]+)*):\$\{TAG\}"')
+# 줄 앞이 `#` 인 주석은 건너뛰고 한 줄에 쓴 `image: postgres...` 만 읽는다.
+_COMPOSE_IMAGE = re.compile(r"^[ \t]*-?[ \t]*image:[ \t]*(?P<value>[^\s#]+)", re.M)
 
 
 def _is_object(value: object) -> TypeGuard[dict[str, object]]:
@@ -206,6 +216,28 @@ def bake_repository(text: str, target: str) -> str:
         ) from None
 
 
+def postgres_image(compose_text: str) -> str:
+    """배포 compose 가 고정한 PostgreSQL 이미지(`postgres@sha256:…`)를 읽는다.
+
+    점검 단계가 이 이미지를 우리 이미지와 같은 문턱으로 훑는다. compose 의 PostgreSQL 은 둘(Agent OS
+    쪽과 위젯 쪽)이고 같은 digest 여야 한다(`tests/test_postgres_image_pin.py` 가 본다). 하나도 읽지
+    못하거나, digest 가 없거나, 둘이 서로 다르면 실패한다. 어느 하나를 골라 훑으면 다른 쪽이 점검
+    밖에 남기 때문이다.
+    """
+    values = (match.group("value").strip("'\"") for match in _COMPOSE_IMAGE.finditer(compose_text))
+    images = {value for value in values if value.split("@", 1)[0].split(":", 1)[0] == "postgres"}
+    if not images:
+        raise ReleaseError(f"{STANDALONE_COMPOSE} 에서 PostgreSQL 이미지를 읽지 못했다")
+    if len(images) > 1:
+        raise ReleaseError(
+            f"{STANDALONE_COMPOSE} 의 PostgreSQL 이미지가 서로 다르다: {', '.join(sorted(images))}"
+        )
+    (image,) = images
+    if _DIGEST.search(image.partition("@")[2]) is None:
+        raise ReleaseError(f"{STANDALONE_COMPOSE} 의 PostgreSQL 이미지에 digest 가 없다: {image}")
+    return image
+
+
 # ---------- 둘째 잡의 사전 확인 ----------
 
 
@@ -256,7 +288,7 @@ def precheck(
 
 def required_files(number: str) -> list[str]:
     names = [f"agent-os-{number}.tar.gz", "notes.md", "release.json"]
-    for image in IMAGES:
+    for image in (*IMAGES, *SCANNED_ONLY):
         names += [f"grype-{image}.json", f"sbom-{image}.spdx.json"]
     return names
 
@@ -304,6 +336,8 @@ def _parser() -> argparse.ArgumentParser:
     repository = commands.add_parser("repository")
     repository.add_argument("target")
     repository.add_argument("--bake", default=BAKE_FILE, help="docker-bake.hcl 의 경로")
+    postgres = commands.add_parser("postgres-image")
+    postgres.add_argument("--compose", default=STANDALONE_COMPOSE, help="배포 compose 의 경로")
     judge = commands.add_parser("judge")
     judge.add_argument("--exit-code", type=int, required=True)
     judge.add_argument("--digest", required=True)
@@ -348,6 +382,8 @@ def _run(args: argparse.Namespace) -> None:
         print(manifest_config_digest(_read_file(args.file)))
     elif args.command == "repository":
         print(bake_repository(_read_file(args.bake), args.target))
+    elif args.command == "postgres-image":
+        print(postgres_image(_read_file(args.compose)))
     elif args.command == "judge":
         print(judge_number_tag(args.exit_code, sys.stdin.read(), args.digest).value)
     elif args.command == "precheck":

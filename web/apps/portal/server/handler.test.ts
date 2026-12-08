@@ -227,29 +227,14 @@ test("모든 응답에 nosniff 를 단다", () => {
   }
 });
 
-test("고지 확인 상태는 쿠키가 없으면 거짓이다", () => {
-  const response = call("GET", "/portal/sites/demo/acknowledgement");
+test("고지 확인을 읽는 길(GET)은 없다. 쿠키가 있어도 405 이고 쿠키를 내지 않는다", () => {
+  for (const cookies of [[], [anon(ID)]]) {
+    const response = call("GET", "/portal/sites/demo/acknowledgement", { cookies });
 
-  expect(response.status).toBe(200);
-  expect(response.headers["Content-Type"]).toBe("application/json");
-  expect(JSON.parse(response.body)).toEqual({ acknowledged: false });
-  expect(response.headers["Set-Cookie"]).toBeUndefined();
-});
-
-test("고지 확인 상태는 꼴이 맞는 쿠키가 있으면 참이다", () => {
-  const response = call("GET", "/portal/sites/demo/acknowledgement", { cookies: [anon(ID)] });
-
-  expect(response.status).toBe(200);
-  expect(JSON.parse(response.body)).toEqual({ acknowledged: true });
-  expect(response.headers["Set-Cookie"]).toBeUndefined();
-});
-
-test("고지 확인 상태는 꼴이 틀린 쿠키를 없는 것으로 본다", () => {
-  const response = call("GET", "/portal/sites/demo/acknowledgement", {
-    cookies: [anon("not-a-uuid")],
-  });
-
-  expect(JSON.parse(response.body)).toEqual({ acknowledged: false });
+    expect(response.status).toBe(405);
+    expect(response.headers["Allow"]).toBe("POST");
+    expect(response.headers["Set-Cookie"]).toBeUndefined();
+  }
 });
 
 test("고지 확인은 Origin 이 공개 출처와 같으면 204 와 새 식별자 쿠키를 낸다", () => {
@@ -339,24 +324,40 @@ test("Secure 는 공개 출처가 https 일 때만 붙는다", () => {
   expect(setCookieOf(plain)).not.toContain("Secure");
 });
 
-test("토큰은 쿠키가 없으면 401 과 고지 확인 안내다", () => {
+test("토큰은 쿠키가 없으면 200 과 notice-required 상태를 JSON 으로 낸다", () => {
   const response = call("POST", "/portal/sites/demo/token");
 
-  expect(response.status).toBe(401);
-  expect(response.headers["Content-Type"]).toBe("text/plain; charset=utf-8");
-  expect(response.body).toBe("고지 확인이 필요합니다.");
+  expect(response.status).toBe(200);
+  expect(response.headers["Content-Type"]).toBe("application/json");
+  expect(JSON.parse(response.body)).toEqual({ status: "notice-required" });
   expect(response.headers["Set-Cookie"]).toBeUndefined();
 });
 
-test("토큰은 꼴이 틀린 쿠키를 없는 것으로 보고 401 이다", () => {
+test("토큰은 꼴이 틀린 쿠키를 없는 것으로 보고 같은 상태를 낸다", () => {
   const response = call("POST", "/portal/sites/demo/token", { cookies: [anon("broken")] });
 
-  expect(response.status).toBe(401);
-  expect(response.body).toBe("고지 확인이 필요합니다.");
+  expect(response.status).toBe(200);
+  expect(JSON.parse(response.body)).toEqual({ status: "notice-required" });
+  expect(response.headers["Set-Cookie"]).toBeUndefined();
 });
 
-function parseToken(body: string) {
-  const [head, claimsPart, signature] = body.split(".");
+/** 토큰 응답의 JSON 에서 토큰 글을 꺼낸다. 토큰 글 하나만 든 `{token}` 꼴이어야 한다. */
+function tokenOf(response: PortalResponse): string {
+  const parsed: unknown = JSON.parse(response.body);
+  if (
+    typeof parsed !== "object" ||
+    parsed === null ||
+    !("token" in parsed) ||
+    typeof parsed.token !== "string" ||
+    Object.keys(parsed).length !== 1
+  ) {
+    throw new Error(`토큰 응답이 {token} 꼴이 아니다: ${response.body}`);
+  }
+  return parsed.token;
+}
+
+function parseToken(response: PortalResponse) {
+  const [head, claimsPart, signature] = tokenOf(response).split(".");
   if (head === undefined || claimsPart === undefined || signature === undefined) {
     throw new Error("토큰이 아니다");
   }
@@ -365,17 +366,17 @@ function parseToken(body: string) {
   return { head, claimsPart, signature, header, claims };
 }
 
-test("토큰은 꼴이 맞는 쿠키가 있으면 200 과 토큰 글 하나를 text/plain 으로 낸다", () => {
+test("토큰은 꼴이 맞는 쿠키가 있으면 200 과 {token} 하나를 JSON 으로 낸다", () => {
   const response = call("POST", "/portal/sites/demo/token", { cookies: [anon(ID)] });
 
   expect(response.status).toBe(200);
-  expect(response.headers["Content-Type"]).toBe("text/plain; charset=utf-8");
-  expect(response.body).toMatch(/^[\w-]+\.[\w-]+\.[\w-]+$/u);
+  expect(response.headers["Content-Type"]).toBe("application/json");
+  expect(tokenOf(response)).toMatch(/^[\w-]+\.[\w-]+\.[\w-]+$/u);
 });
 
 test("토큰은 공개 키로 검증되고 클레임이 그 사이트의 것이다", () => {
   const response = call("POST", "/portal/sites/demo/token", { cookies: [anon(ID)] });
-  const { head, claimsPart, signature, header, claims } = parseToken(response.body);
+  const { head, claimsPart, signature, header, claims } = parseToken(response);
 
   expect(
     verify(
@@ -399,7 +400,7 @@ test("토큰은 공개 키로 검증되고 클레임이 그 사이트의 것이�
 test("토큰의 발급자와 audience 는 사이트마다 그 사이트의 것이다", () => {
   const response = call("POST", "/portal/sites/wide/token", { cookies: [anon(ID)] });
 
-  expect(parseToken(response.body).claims).toMatchObject({
+  expect(parseToken(response).claims).toMatchObject({
     iss: "https://wide.example",
     aud: "wide-aud",
   });
@@ -410,7 +411,7 @@ test("토큰과 토큰 응답의 어느 곳에도 쿠키 값 원문이 없다", 
 
   expect(response.body).not.toContain(ID);
   expect(
-    Buffer.from(response.body.split(".")[1] ?? "", "base64url").toString("utf-8"),
+    Buffer.from(tokenOf(response).split(".")[1] ?? "", "base64url").toString("utf-8"),
   ).not.toContain(ID);
 });
 
@@ -431,7 +432,7 @@ test("토큰은 같은 이름의 쿠키가 둘이면 첫 것의 주체로 낸다
     cookies: [anon(ID), anon(OTHER_ID)],
   });
 
-  expect(parseToken(response.body).claims).toMatchObject({
+  expect(parseToken(response).claims).toMatchObject({
     sub: `anon-${createHash("sha256").update(ID, "utf8").digest("hex").slice(0, 32)}`,
   });
 });
@@ -512,11 +513,11 @@ test("모르는 사이트 이름과 모르는 끝점은 404 다", () => {
 });
 
 test("고지 확인 끝점의 다른 메서드는 405 와 Allow 로 답한다", () => {
-  for (const method of ["PUT", "DELETE", "PATCH", "HEAD"]) {
+  for (const method of ["GET", "PUT", "DELETE", "PATCH", "HEAD"]) {
     const response = call(method, "/portal/sites/demo/acknowledgement", { headers: fromOrigin() });
 
     expect(response.status, method).toBe(405);
-    expect(response.headers["Allow"], method).toBe("GET, POST");
+    expect(response.headers["Allow"], method).toBe("POST");
   }
 });
 
@@ -548,17 +549,17 @@ test("사이트 끝점의 모든 응답은 캐시하지 않는다", () => {
   }
 });
 
-test("401 과 403 의 본문에 쿠키 값이 들지 않는다", () => {
+test("403 의 본문과 notice-required 의 본문에 쿠키 값이 들지 않는다", () => {
   const refused = call("POST", "/portal/sites/demo/acknowledgement", {
     headers: fromOrigin("http://evil.example"),
     cookies: [anon(ID)],
   });
   const gated = call("POST", "/portal/sites/gate/token", { cookies: [anon(ID)] });
-  const unauthorized = call("POST", "/portal/sites/demo/token", {
+  const noticeRequired = call("POST", "/portal/sites/demo/token", {
     cookies: [anon("broken-" + ID)],
   });
 
-  for (const response of [refused, gated, unauthorized]) {
+  for (const response of [refused, gated, noticeRequired]) {
     expect(response.body).not.toContain(ID);
   }
 });

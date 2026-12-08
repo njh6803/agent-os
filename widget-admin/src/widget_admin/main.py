@@ -1,13 +1,22 @@
-"""`widget-admin` 명령의 진입점: `serve` 와 `migrate`(ADR 0064, ADR 0066).
+"""`widget-admin` 명령의 진입점: `serve`, `migrate`, `backup`(ADR 0064, ADR 0066, ADR 0068).
 
-`widget-admin serve [--host <주소>] [--port <번호>]` 는 위젯 관리 서버를 띄운다. 기본 주소는
-`127.0.0.1:8100` 이다. `widget-admin migrate` 는 위젯 쪽 표를 마지막 판까지 앞으로만 올린다. 둘 다
-`python -m widget_admin.main` 으로도 돈다.
+`widget-admin serve --backups <폴더> [--host <주소>] [--port <번호>]` 는 위젯 관리 서버를 띄운다.
+기본 주소는 `127.0.0.1:8100` 이다. 서버는 떠 있는 동안 백업 폴더의 `.server.lock` 을 쥐고(백업
+명령과 복원이 그 사이에 돌지 못하게), 뜰 때 `.backup.lock` 이 비어 있으면 만들다 만 `.partial` 을
+치운다. `widget-admin migrate` 는 위젯 쪽 표를 마지막 판까지 앞으로만 올린다.
+`widget-admin backup create --backups <폴더> [--keep <개수>]` 는 위젯 쪽 백업 하나를 만들고,
+`widget-admin backup list --backups <폴더>` 는 그 목록을 찍는다(`widget_admin.backups` 와
+`widget_admin.backup_command`). 모두 `python -m widget_admin.main` 으로도 돈다.
 
 **연결 문자열은 환경 변수 `WIDGET_ADMIN_DATABASE_URL` 하나로만 받는다.** 비밀번호가 든 값이라 명령줄
-인자로 받지 않는다(프로세스 목록과 셸 이력에 남는다). 그 밖의 환경 변수와 파일은 읽지 않는다. 읽지
-못하는 진단도 값을 싣지 않는다(원칙 V). 비밀번호가 든 값이라 표준 오류가 셸 이력과 CI 로그로
-흘러가기 때문이다.
+인자로 받지 않는다(프로세스 목록과 셸 이력에 남는다). 그 밖의 환경 변수와 파일은 서버의 구성으로
+읽지 않는다. 읽지 못하는 진단도 값을 싣지 않는다(원칙 V). 비밀번호가 든 값이라 표준 오류가 셸 이력과
+CI 로그로 흘러가기 때문이다. `backup list` 는 도구를 부르지 않으므로 이 값을 읽지 않는다.
+
+**백업 명령의 폴더 인자 `--backups` 는 기본값이 없다.** 빠지면 argparse 가 2 로 끝내고 아무것도
+바꾸지 않는다. 도구(`pg_dump`, `psql`)를 띄우는 앞머리와 접속 정보는 `_backup_tooling` 하나가
+짓고(운영에서 앞머리는 비어 있다), 시험이 그 함수를 갈아 끼운다. 앞머리를 바꾸는 환경 변수나 인자는
+두지 않는다.
 
 **닿는지와 표의 판은 여기서 보지 않는다.** 앱의 수명이 열릴 때 가장 바깥 미들웨어가 본다
 (`widget_admin.lifespan`). 그래서 uvicorn 에 수명을 늘 켜라고 넘기고(`lifespan="on"`), 확인에서
@@ -28,16 +37,24 @@ import io
 import os
 import sys
 from collections.abc import Sequence
+from importlib.metadata import version
 from pathlib import Path
 from typing import NamedTuple, TextIO
 
 import uvicorn
 
+from widget_admin.backup_command import create_command, list_command
+from widget_admin.backups import (
+    SERVER_BUSY_MESSAGE,
+    HeldLock,
+    LocalBackups,
+    SystemClock,
+    ToolConnection,
+    sweep_if_free,
+)
 from widget_admin.database import DatabaseUrl, WidgetAdminDatabase, parse_database_url
+from widget_admin.exit_codes import EXIT_FAILED, EXIT_FINISHED
 from widget_admin.server import create_app
-
-EXIT_FINISHED = 0
-EXIT_FAILED = 1
 
 DEFAULT_HOST = "127.0.0.1"
 DEFAULT_PORT = 8100
@@ -114,8 +131,24 @@ def main(argv: Sequence[str] | None = None) -> int:
     _use_utf8(sys.stdout, sys.stderr)
     args = _parser().parse_args(argv)
     if args.command == "serve":
-        return _serve(str(args.host), int(args.port))
+        return _serve(str(args.host), int(args.port), Path(str(args.backups)))
+    if args.command == "backup":
+        backups = Path(str(args.backups))
+        if args.backup_command == "create":
+            return _backup_create(backups, None if args.keep is None else int(args.keep))
+        return _backup_list(backups)
     return _migrate()
+
+
+def _positive_int(text: str) -> int:
+    """`--keep` 의 값. 1 이상의 정수만 받는다. 0 은 방금 만든 백업까지 지우는 값이다."""
+    try:
+        number = int(text)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"정수가 아니다: {text}") from None
+    if number < 1:
+        raise argparse.ArgumentTypeError(f"1 이상이어야 한다: {text}")
+    return number
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -124,11 +157,30 @@ def _parser() -> argparse.ArgumentParser:
     serve = commands.add_parser("serve", help="위젯 관리 서버를 띄운다")
     serve.add_argument("--host", default=DEFAULT_HOST, help="듣는 주소(루프백만 받는다)")
     serve.add_argument("--port", type=int, default=DEFAULT_PORT, help="듣는 포트")
+    # 기본값이 없다. 상대 경로 기본값이면 같은 작업 폴더에서 뜨는 서버들이 같은 `.server.lock`을
+    # 다퉈 둘째가 뜨지 않는다(명세 ops-backup-upgrade "서버 명령").
+    serve.add_argument(
+        "--backups", type=Path, required=True, help="백업 폴더. 서버가 떠 있는 내내 잠금을 쥔다"
+    )
     commands.add_parser("migrate", help="위젯 쪽 표를 마지막 판까지 올린다")
+    backup = commands.add_parser(
+        "backup", help="위젯 쪽 백업을 만들고 본다(WIDGET_ADMIN_DATABASE_URL 로 받는다)"
+    )
+    backup_commands = backup.add_subparsers(dest="backup_command", required=True)
+    create = backup_commands.add_parser("create", help="위젯 쪽 백업 하나를 만든다")
+    create.add_argument("--backups", type=Path, required=True, help="백업 폴더")
+    create.add_argument(
+        "--keep",
+        type=_positive_int,
+        default=None,
+        help="서버 명령으로 만든 백업 가운데 최근 이 개수만 남기고 지운다(1 이상)",
+    )
+    backup_list = backup_commands.add_parser("list", help="위젯 쪽 백업 목록을 찍는다")
+    backup_list.add_argument("--backups", type=Path, required=True, help="백업 폴더")
     return parser
 
 
-def _serve(host: str, port: int) -> int:
+def _serve(host: str, port: int, backups: Path) -> int:
     """위젯 관리 서버를 세운다. 구성 오류는 요청 시점이 아니라 여기서 끝난다.
 
     진단을 모아 한 번에 낸다. 하나씩 내면 운영자가 고치고 다시 치고 또 막힌다. 값이 있으면 객체를
@@ -144,23 +196,57 @@ def _serve(host: str, port: int) -> int:
     if problems or isinstance(database_url, str):
         sys.stderr.write("".join(f"{problem}\n" for problem in problems))
         return EXIT_FAILED
-    uvicorn.run(
-        create_app(database=_build_database(database_url), stderr=sys.stderr),
-        host=host,
-        port=port,
-        timeout_graceful_shutdown=SHUTDOWN_GRACE_SECONDS,
-        # `auto` 는 앱이 수명을 모른다고 보면 경고만 찍고 소켓을 연다. 데이터베이스를 확인하지 못한
-        # 서버가 뜨는 길이라, 수명은 늘 켜고 확인이 막으면 uvicorn 이 3 으로 끝나게 한다.
-        lifespan="on",
-    )
+    # 서버 잠금은 설정을 다 확인한 뒤, 소켓을 열기 전에 쥔다(명세 "한 번에 하나")
+    volume = LocalBackups(backups)
+    server_lock = _hold_server_lock(volume)
+    if server_lock is None:
+        return EXIT_FAILED
+    try:
+        _sweep_on_start(volume)
+        uvicorn.run(
+            create_app(database=_build_database(database_url), stderr=sys.stderr),
+            host=host,
+            port=port,
+            timeout_graceful_shutdown=SHUTDOWN_GRACE_SECONDS,
+            # `auto` 는 앱이 수명을 모른다고 보면 경고만 찍고 소켓을 연다. 데이터베이스를 확인하지
+            # 못한 서버가 뜨는 길이라, 수명은 늘 켜고 확인이 막으면 uvicorn 이 3 으로 끝나게 한다.
+            lifespan="on",
+        )
+    finally:
+        server_lock.release()
     return EXIT_FINISHED
+
+
+def _hold_server_lock(volume: LocalBackups) -> HeldLock | None:
+    """백업 폴더의 `.server.lock`을 쥔다. 쥐었으면 그것을, 못 쥐었으면 한 줄을 찍고 `None`이다.
+
+    폴더가 없으면 만든다. 폴더를 쓰지 못하면(읽기 전용 같은 것) 그 사실을 한 줄로 찍고 `None`이다.
+    """
+    try:
+        volume.prepare()
+        lock = volume.try_server_lock()
+    except OSError as error:
+        sys.stderr.write(f"백업 폴더를 쓰지 못했다({type(error).__name__}).\n")
+        return None
+    if lock is None:
+        sys.stderr.write(f"{SERVER_BUSY_MESSAGE}\n")
+    return lock
+
+
+def _sweep_on_start(volume: LocalBackups) -> None:
+    """서버가 뜰 때 남은 `.partial`을 치운다. 치우지 못해도 서버는 뜬다(명세 "만들다 만 것
+    치우기")."""
+    try:
+        sweep_if_free(volume, SystemClock())
+    except OSError as error:
+        sys.stderr.write(f"만들다 만 것을 치우지 못했다({type(error).__name__}).\n")
 
 
 def _read_database_url() -> DatabaseUrl | str:
     """환경 변수의 주소를 읽는다. 읽었으면 주소, 못 읽었으면 그 진단이다.
 
-    `serve` 와 `migrate` 가 같은 판정과 같은 글을 쓴다. 값에는 비밀번호가 들어 있어 진단은 값을 싣지
-    않는다(원칙 V). 앞뒤의 공백과 개행은 걷고 읽는다.
+    `serve` 와 `migrate` 와 `backup create` 가 같은 판정과 같은 글을 쓴다. 값에는 비밀번호가 들어
+    있어 진단은 값을 싣지 않는다(원칙 V). 앞뒤의 공백과 개행은 걷고 읽는다.
     """
     value = os.environ.get(DATABASE_URL_ENV, "").strip()
     if not value:
@@ -211,6 +297,57 @@ async def _migrate_database(database: WidgetAdminDatabase) -> int:
         sys.stderr.write(f"{database.close_problem(error)}\n")
         return EXIT_FAILED
     return code
+
+
+class BackupTooling(NamedTuple):
+    """백업 도구를 띄우는 방법. `prefix` 는 도구 앞에 붙이는 명령이고 `connection` 은 도구가 붙을
+    데이터베이스다."""
+
+    prefix: Sequence[str]
+    connection: ToolConnection
+
+
+def _backup_tooling(url: DatabaseUrl) -> BackupTooling:
+    """도구 앞머리와 접속 정보를 짓는 자리. 조립이라 여기 하나로 모았고, 시험이 갈아 끼운다.
+
+    운영에서 앞머리는 비어 이미지 안의 `pg_dump` 와 `psql` 을 그대로 부르고, 접속 정보는 서버가 쓰는
+    데이터베이스 주소와 같다. 시험의 앞머리는 테스트 데이터베이스 컨테이너 안에서 도구를 부르는
+    `docker exec` 이고 접속 정보는 그 컨테이너 안의 것이다(명세 Testing Decisions "도구를 띄우는
+    이음매"). 앞머리를 바꾸는 환경 변수나 인자는 두지 않는다.
+    """
+    parts = url.parts()
+    return BackupTooling(
+        prefix=(),
+        connection=ToolConnection(
+            host=parts.host,
+            port=parts.port,
+            user=parts.user,
+            database=parts.database,
+            password=parts.password,
+        ),
+    )
+
+
+def _backup_create(backups: Path, keep: int | None) -> int:
+    """위젯 쪽 백업 하나를 만든다. 주소는 환경 변수로만 받는다. 값은 글에 싣지 않는다."""
+    url = _read_database_url()
+    if isinstance(url, str):
+        sys.stderr.write(f"{url}\n")
+        return EXIT_FAILED
+    tooling = _backup_tooling(url)
+    return create_command(
+        LocalBackups(backups, tool_prefix=tooling.prefix, connection=tooling.connection),
+        SystemClock(),
+        product_version=version("widget-admin"),
+        keep=keep,
+        stdout=sys.stdout,
+        stderr=sys.stderr,
+    )
+
+
+def _backup_list(backups: Path) -> int:
+    """백업 목록을 찍는다. 도구를 부르지 않으므로 데이터베이스 주소를 읽지 않는다."""
+    return list_command(LocalBackups(backups), SystemClock(), stdout=sys.stdout, stderr=sys.stderr)
 
 
 def _container_network() -> ContainerNetwork:

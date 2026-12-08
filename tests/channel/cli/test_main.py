@@ -137,7 +137,7 @@ def test_사유는_거부에만_쓴다() -> None:
 
 def test_serve_명령은_호스트와_포트와_디렉터리_둘을_받는다() -> None:
     argv = ["serve", "--host", "::1", "--port", "9000", "--traces", "t", "--plugins-root", "p"]
-    args = parse_args(argv)
+    args = parse_args([*argv, "--backups", "b"])
 
     assert isinstance(args, ServeArgs)
     assert args.host == "::1"
@@ -148,7 +148,7 @@ def test_serve_명령은_호스트와_포트와_디렉터리_둘을_받는다() 
 
 def test_serve_는_인자_없이도_성립하고_호스트_기본이_루프백이다() -> None:
     """한 명령으로 뜬다. 기본값이 루프백이 아니면 바깥에 노출된 서버가 기본값이 된다(ADR 0011)."""
-    args = parse_args(["serve"])
+    args = parse_args(["serve", "--backups", "b"])
 
     assert isinstance(args, ServeArgs)
     assert args.host == DEFAULT_HOST == "127.0.0.1"
@@ -157,11 +157,25 @@ def test_serve_는_인자_없이도_성립하고_호스트_기본이_루프백�
     assert args.plugins_root == DEFAULT_PLUGINS_ROOT
 
 
+def test_serve_는_백업_폴더를_기본값_없이_받는다(capsys: pytest.CaptureFixture[str]) -> None:
+    """상대 경로 기본값이면 같은 작업 폴더에서 뜨는 서버들이 같은 `.server.lock` 을 다퉈 둘째가 뜨지
+    않는다(명세 ops-backup-upgrade "서버 명령"). 빠지면 argparse 가 2 로 끝낸다."""
+    with pytest.raises(SystemExit) as exit_info:
+        parse_args(["serve"])
+    err = capsys.readouterr().err
+
+    assert exit_info.value.code == 2
+    assert "--backups" in err
+    args = parse_args(["serve", "--backups", "volume/backups"])
+    assert isinstance(args, ServeArgs)
+    assert args.backups == Path("volume/backups")
+
+
 def test_serve_는_모델을_받고_없으면_지정하지_않은_것이다() -> None:
     """채널이 실행을 일으키므로 기본 모델의 이름을 시작 때 한 번 정한다. 순서는 CLI 와 같고 그
     규칙을 푸는 것은 `main.py` 다(ADR 0010 의 2026-09-24 이력)."""
-    chosen = parse_args(["serve", "--model", "m"])
-    default = parse_args(["serve"])
+    chosen = parse_args(["serve", "--backups", "b", "--model", "m"])
+    default = parse_args(["serve", "--backups", "b"])
 
     assert isinstance(chosen, ServeArgs)
     assert isinstance(default, ServeArgs)
@@ -200,19 +214,19 @@ def test_포트가_될_수_없는_값은_서버가_뜨기_전에_인자_오류�
     트레이스백으로 나가 종료 코드가 둘로 갈렸다.
     """
     with pytest.raises(SystemExit):
-        parse_args(["serve", f"--port={value}"])
+        parse_args(["serve", "--backups", "b", f"--port={value}"])
 
 
 def test_포트_0은_빈_포트를_골라_달라는_뜻이라_통과한다() -> None:
     """TCP 가 정한 것 위에 새 정책을 얹지 않는다. 루프백과 달리 막을 근거가 없다."""
-    args = parse_args(["serve", "--port", "0"])
+    args = parse_args(["serve", "--backups", "b", "--port", "0"])
 
     assert isinstance(args, ServeArgs)
     assert args.port == 0
 
 
 def test_포트_상한은_그대로_받는다() -> None:
-    args = parse_args(["serve", "--port", str(MAX_PORT)])
+    args = parse_args(["serve", "--backups", "b", "--port", str(MAX_PORT)])
 
     assert isinstance(args, ServeArgs)
     assert args.port == MAX_PORT

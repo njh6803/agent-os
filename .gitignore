@@ -11,6 +11,9 @@ __pycache__/
 .env
 .idea/
 /traces/
+# README 의 개발 실행 명령(--backups backups, --backups widget-backups)이 뿌리에 만드는 백업 폴더.
+/backups/
+/widget-backups/
 # 워크트리. 클론마다 다른 .git/info/exclude 에만 있으면 새 클론에서 주 체크아웃의 ruff 가 사본까지
 # 검사하고 git add -A 가 워크트리를 내장 저장소로 스테이지한다(2026-10-05 워크트리 감사).
 /.claude/worktrees/

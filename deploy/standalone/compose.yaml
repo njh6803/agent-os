@@ -95,6 +95,8 @@ services:
       - /app/plugins
       - --traces
       - /data/traces
+      - --backups
+      - /data/backups
       - --site-file
       - /etc/agent-os/site/sites.toml
       - --host
@@ -114,6 +116,7 @@ services:
     volumes:
       - plugins:/app/plugins
       - traces:/data/traces
+      - backups:/data/backups
       - ./site:/etc/agent-os/site:ro
     healthcheck:
       <<: *health
@@ -162,10 +165,13 @@ services:
   # 위젯이 읽는 위젯 설정을 내는 서버. 어느 주소에도 발행하지 않고 프록시가 /widget-settings/ 만 넘긴다.
   widget-admin:
     image: ${AGENT_OS_NAMESPACE}/agent-os-widget-admin:${AGENT_OS_VERSION}
-    command: [widget-admin, serve, --host, 0.0.0.0]
+    # 이미지의 기본 명령에는 --host 가 없다. 명령을 바꾸면 전체를 적어야 하고, --backups 를 빼면 서버가 뜨지 않는다.
+    command: [widget-admin, serve, --backups, /data/backups, --host, 0.0.0.0]
     depends_on:
       widget-admin-migrate:
         condition: service_completed_successfully
+    volumes:
+      - widget-backups:/data/backups
     # 환경 변수 파일을 받지 않는다.
     environment:
       AGENT_OS_CONTAINER_NETWORK: "1"
@@ -239,6 +245,9 @@ volumes:
   # 플러그인 루트와 트레이스 폴더. 이름 있는 볼륨은 처음 붙을 때 이미지의 내용을 소유자째 복사한다.
   plugins: {}
   traces: {}
+  # 백업 폴더. Agent OS 쪽과 위젯 쪽이 따로 든다. 이름 있는 볼륨은 이미지가 만든 폴더(uid 10001 소유)를 처음 붙을 때 그대로 물려받는다.
+  backups: {}
+  widget-backups: {}
   # PostgreSQL 의 데이터. 판을 바꾸거나 down 뒤에 다시 띄워도 남는다. 위젯 쪽(widget-database)은 따로 든다.
   database: {}
   widget-database: {}

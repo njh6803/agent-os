@@ -15,9 +15,13 @@
 ARG PYTHON_IMAGE=python@sha256:5e2bdb1b0d542d5039cffb8181c65930093949194a65c365dfb1b0fe13a4fa5b
 ARG NODE_IMAGE=node@sha256:af02d57b57719b9657a45199a79264a9437940cd55b3c7b3fc99615654f124a0
 ARG UV_IMAGE=ghcr.io/astral-sh/uv@sha256:5cc1805e2426484abca4ad46ea783bab281fdb225fd82d8ce6d66a81254bac85
+# 백업 도구(pg_dump, pg_restore, psql)를 꺼내 오는 PostgreSQL 이미지. 단독 배포 compose 가 쓰는 데이터베이스 이미지와
+# 같은 digest 다. 도구의 판이 데이터베이스의 판과 같아야 덤프를 복원할 수 있다(tests/test_postgres_image_pin.py 가 같은지 본다).
+ARG POSTGRES_IMAGE=postgres@sha256:b9f6b8ff03b62f3cfd9d9ba3fe56226a9991c79d3fb46fd46536263bf02be553
 
 FROM ${UV_IMAGE} AS uv
 FROM ${NODE_IMAGE} AS node
+FROM ${POSTGRES_IMAGE} AS postgres
 
 # ------------------------------ 파이썬 가상 환경 ------------------------------
 FROM ${PYTHON_IMAGE} AS build
@@ -63,10 +67,25 @@ RUN apt-get update \
  && rm -rf /var/lib/apt/lists/*
 COPY --from=node /usr/local/bin/node /usr/local/bin/node
 COPY --from=mcp /usr/local/lib/node_modules /usr/local/lib/node_modules
+# 백업 도구 셋과, 파이썬 바탕 이미지에 없는 라이브러리(libpq 와 그것이 끌고 오는 인증 라이브러리)를 PostgreSQL 이미지에서
+# 그대로 가져온다. 바탕에 이미 있는 라이브러리(libssl, libzstd 등)는 가져오지 않는다. 릴리스는 linux/amd64 하나라 경로를 그대로 적었다.
+COPY --from=postgres /usr/lib/postgresql/18/bin/pg_dump /usr/lib/postgresql/18/bin/pg_restore /usr/lib/postgresql/18/bin/psql /usr/local/bin/
+COPY --from=postgres \
+    /usr/lib/x86_64-linux-gnu/libpq.so.5* \
+    /usr/lib/x86_64-linux-gnu/libgssapi_krb5.so.2* \
+    /usr/lib/x86_64-linux-gnu/libldap.so.2* \
+    /usr/lib/x86_64-linux-gnu/liblber.so.2* \
+    /usr/lib/x86_64-linux-gnu/libkrb5.so.3* \
+    /usr/lib/x86_64-linux-gnu/libk5crypto.so.3* \
+    /usr/lib/x86_64-linux-gnu/libkrb5support.so.0* \
+    /usr/lib/x86_64-linux-gnu/libcom_err.so.2* \
+    /usr/lib/x86_64-linux-gnu/libsasl2.so.2* \
+    /usr/lib/x86_64-linux-gnu/libkeyutils.so.1* \
+    /usr/lib/x86_64-linux-gnu/
 # uid·gid 10001 의 agentos 사용자. passwd 항목이 없는 uid 로 띄우면 serve 가 시작할 때 부르는
 # getpass.getuser() 가 KeyError 트레이스백으로 끝난다(serve_image README 3번). 표지 파일은 root 소유로
-# 굽는다(루프백 규칙의 예외. 앱 사용자는 만들 수 없다). 쓰는 자리는 플러그인 루트와 트레이스 폴더뿐이고
-# 그 둘과 홈 폴더(useradd --create-home)가 10001 소유다. 그 밖은 root 소유라 읽기 전용 루트로 돌 수
+# 굽는다(루프백 규칙의 예외. 앱 사용자는 만들 수 없다). 쓰는 자리는 플러그인 루트와 트레이스 폴더와 백업
+# 폴더뿐이고 그 셋과 홈 폴더(useradd --create-home)가 10001 소유다. 그 밖은 root 소유라 읽기 전용 루트로 돌 수
 # 있다(빈 파일 /app/.venv/.lock 하나만 uv 가 0666 으로 만들어 두었으나 내용이 없어 무해하다).
 RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
  && ln -s ../lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx \
@@ -74,11 +93,15 @@ RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
       /usr/local/bin/mcp-server-everything \
  && groupadd --gid 10001 agentos \
  && useradd --uid 10001 --gid 10001 --create-home --shell /usr/sbin/nologin agentos \
- && mkdir -p /etc/agent-os /data/traces \
+ && mkdir -p /etc/agent-os /data/traces /data/backups \
  && printf 'agent-os serve image\n' > /etc/agent-os/image \
- && chown 10001:10001 /data/traces
+ && chown 10001:10001 /data/traces /data/backups
 COPY --from=build /app/.venv /app/.venv
 COPY --chown=10001:10001 plugins /app/plugins
+# 예시 플러그인의 둘째 사본. 플러그인 볼륨은 처음 붙을 때만 이미지의 내용으로 채워져 그 뒤로 이미지를 올려도
+# 바뀌지 않는다. 이 사본은 볼륨 밖이라 이미지와 함께 바뀌고, 복원 뒤에 예시 플러그인을 되살릴 때 쓴다. root 소유라
+# 앱 사용자가 고치지 못한다.
+COPY plugins /usr/share/agent-os/plugins
 ENV PATH=/app/.venv/bin:$PATH \
     PYTHONUNBUFFERED=1
 WORKDIR /app
@@ -94,4 +117,4 @@ ENTRYPOINT ["/usr/bin/tini", "--"]
 # 기본 모델은 CMD 에 박지 않는다. 플래그가 환경 변수 AGENT_OS_MODEL 을 이기므로(resolve_model_name),
 # 박으면 운영자가 환경 변수로 고른 모델이 조용히 무시된다(ADR 0040). 운영자는 환경 변수로 준다.
 # docker run <이미지> --model X 는 CMD 를 통째로 바꿔 tini 가 --model 을 실행하려다 실패하므로, 플래그를 쓰려면 CMD 전체를 다시 적는다.
-CMD ["agent-os", "serve", "--plugins-root", "/app/plugins", "--traces", "/data/traces"]
+CMD ["agent-os", "serve", "--plugins-root", "/app/plugins", "--traces", "/data/traces", "--backups", "/data/backups"]

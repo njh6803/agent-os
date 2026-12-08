@@ -553,6 +553,8 @@ def _serving(
     env = _env(doc_search) | {DATABASE_URL_ENV: database.text()}
     argv = [sys.executable, "-m", "agent_os.main", "serve", "--port", "0", "--model", model.name]
     argv += ["--traces", str(traces), "--plugins-root", str(root)]
+    # 서버마다 자기 백업 폴더를 쥔다. 같은 폴더는 둘째 서버를 막는다(명세 "서버 명령")
+    argv += ["--backups", str(log.parent / "backups")]
     with log.open("w", encoding="utf-8") as sink:
         process = subprocess.Popen(argv, cwd=REPO_ROOT, stdout=sink, stderr=sink, env=env)
         try:

@@ -2,16 +2,16 @@
  * 시작 검사 가운데 사이트 파일과 개인 키를 대 보는 갈래(pilot-portal 명세 "시작 검사와 진단"). 설정의 모양은
  * `config.ts` 가 보고, 여기서는 이미 모양이 맞은 설정을 읽은 사이트 파일과 개인 키에 댄다. 파일을 읽지 않는 순수 함수다.
  *
- * 설정의 사이트마다 사이트 파일을 대 보는 여섯 갈래 가운데 다섯이 이 파일에 있다(사이트 파일이 `site-file` 패키지의
- * 판정을 지나지 못하는 것은 읽는 `load.ts` 가 본다).
+ * 설정의 사이트마다 사이트 파일을 대 보는 다섯 갈래 가운데 넷이 이 파일에 있다(사이트 파일이 `site-file` 패키지의
+ * 판정을 지나지 못하는 것은 읽는 `load.ts` 가 본다). 설정의 에이전트가 사이트 파일의 열 에이전트에 드는지는 보지 않는다. 사이트가
+ * 여는 에이전트는 위젯 설정(위젯 관리 서버)이 정해 이 설정에 없고, `serve` 가 요청을 받을 때 사이트 파일에 없는 에이전트를 거절한다.
  *
  * - `issuer` 가 사이트 파일에 없다.
- * - `agent` 가 그 사이트의 열 에이전트 밖이다.
  * - `public_origin` 이 그 사이트의 허용 출처 밖이다.
  * - `kid` 가 그 사이트의 공개 키에 없다.
  * - `kid` 로 고른 공개 키가 개인 키에서 난 공개 키와 다르다(SPKI DER 바이트로 견준다).
  *
- * 진단은 `<자리>: <까닭>` 이고 까닭에 값(키의 글, 에이전트와 출처의 이름)을 싣지 않는다.
+ * 진단은 `<자리>: <까닭>` 이고 까닭에 값(키의 글, 출처의 이름)을 싣지 않는다.
  */
 
 import { createPrivateKey, createPublicKey, type KeyObject } from "node:crypto";
@@ -46,9 +46,6 @@ export function siteProblems(
       return [`sites[${String(index)}].issuer: 사이트 파일에 없다`];
     }
     return [
-      ...(site.agents.includes(entry.agent)
-        ? []
-        : [`sites[${String(index)}].agent: 사이트 파일이 그 사이트에 연 에이전트 밖이다`]),
       ...(site.allowedOrigins.includes(config.publicOrigin)
         ? []
         : [`portal.public_origin: sites[${String(index)}]의 허용 출처에 들지 않는다`]),

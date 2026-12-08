@@ -8,8 +8,8 @@
 // 않는다(사이트가 토큰을 주지 않는다는 지금의 답이라서다). URL 방식의 창이 물을 곳을 잃은 것(`no-opener`)도 받지 못한 것의
 // 한 갈래다. 사이트가 한 답이 아니라 위젯 창이 스스로 정한 것이라, 답을 읽는 이 모듈은 만들지 않고 lib/token.ts 가 낸다.
 //
-// `signedIn` 과 `name` 은 로그인 상태 줄이 쓴다(lib/login.ts). 상태 답 가운데 그리는 화면이 있는 것은 `signed-out` 과
-// `denied`, 그리고 고지 확인 덮개를 세우는 `notice-required` 이고 `expired` 는 아직 없다. 이름은 Agent OS 로 가는 요청에
+// `signedIn` 과 `name` 은 로그인 상태 줄이 쓴다(lib/login.ts). 상태 답 넷은 모두 그리는 화면이 있다. `signed-out` 은 잠긴
+// 화면, `denied` 는 거절 알림, `expired` 는 만료 알림, `notice-required` 는 고지 확인 덮개다. 이름은 Agent OS 로 가는 요청에
 // 싣지 않는다.
 
 /** 위젯이 토큰을 물을 때 실을 수 있는 까닭. 사람이 고지를 확인했거나 "로그인 없이 계속"을 골랐다는 것이다. */

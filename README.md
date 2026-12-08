@@ -44,7 +44,7 @@ plugins/
   README.md        커스텀 에이전트를 만드는 안내(기본 에이전트 assistant를 복사하는 순서, 두 끝, 열기, 문서 검색 서버에
                    붙이는 설정). 종류 폴더 밖이라 플러그인으로 읽히지 않는다
 widget-admin/      둘째 설치 묶음(uv 작업공간의 멤버, 패키지 widget_admin). 위젯 관리 서버이고 agent_os와 서로 import하지 않는다(ADR 0064).
-                   src/widget_admin/ 에 main(명령 serve·migrate와 루프백 규칙), lifespan(뜨기 전 데이터베이스 점검), server(앱 조립과 GET /widget-settings/<사이트 이름>),
+                   src/widget_admin/ 에 main(명령 serve·migrate·backup과 루프백 규칙), backups(백업 하나의 규칙과 백업 폴더)·backup_command(백업 명령의 종료 코드와 찍는 글)·exit_codes(종료 코드 상수), lifespan(뜨기 전 데이터베이스 점검), server(앱 조립과 GET /widget-settings/<사이트 이름>),
                    database(연결 묶음과 뜰 때의 확인과 표 올리기와 설정 읽기), settings(응답 모델), errors·paths(Agent OS 의 같은 이름 배관의 사본), migrations/ 가 서고, 계약은 openapi.json
 tests/             src를 미러링. widget_admin/ 은 위젯 관리 서버의 시험(진짜 테스트 데이터베이스, 접두 widget_admin). fixtures/site_file/ 은 서버와 위젯의 시험이 함께 읽는 사이트 파일 픽스처, fixtures/container_network/ 는 다섯 프로세스의 시험이 함께 읽는 루프백 예외의 사례 표
 web/               pnpm 워크스페이스(Node 24, TypeScript 5.9). 파이썬과 루트를 나눈다. 앱은 apps/*, 공유 패키지는 packages/*
@@ -101,7 +101,7 @@ web/               pnpm 워크스페이스(Node 24, TypeScript 5.9). 파이썬�
                    준비의 몸통은 packages/e2e-stack 이고 e2e/stack.ts 에는 위젯 빌드와 사이트 서버를 띄우는 일이 남는다),
                    EMBED.md(사이트 개발자가 읽는 임베드 안내)
   apps/portal/     위젯 미리보기 페이지(@agent-os/portal. Next 가 아니라 node:http 서버 하나이고 빌드 없이 node 가 타입만 벗겨 .ts 를
-                   바로 돌린다). server/(설정 읽기 config, 고지 전문 notice, 쿠키 수명 cookie-policy, 쿠키 머리글 읽기
+                   바로 돌린다). server/(설정 읽기 config, 쿠키 수명 cookie-policy, 쿠키 머리글 읽기
                    cookies, 익명 식별자 쿠키 anonymous-cookie, 사이트 토큰 서명과 익명 주체 이름 token, 사이트 파일과
                    개인 키를 대는 시작 검사 site-check·load, 시작 검사 결과를 요청 처리기가 쓰는 값으로 잇는 context,
                    진단 글 diagnostics, 서버가 쓰는 경로의 한 자리 paths, 위젯 미리보기 페이지 HTML을 짓는 page, 시작 때 짓는 정적 파일
@@ -142,7 +142,7 @@ openapi.json       관리 API와 HTTP 채널(운영자와 최종 사용자)의 �
 docker compose -f compose.test.yaml up -d --wait
 export AGENT_OS_DATABASE_URL=postgresql://agent_os:agent_os@127.0.0.1:25432/agent_os
 uv run agent-os migrate
-uv run agent-os serve --model claude-opus-5
+uv run agent-os serve --model claude-opus-5 --backups backups
 pnpm -C web/apps/admin build
 pnpm -C web/apps/admin start       # http://127.0.0.1:3000
 ```
@@ -157,7 +157,7 @@ pnpm -C web/apps/admin start       # http://127.0.0.1:3000
 
 ## 위젯 관리 서버
 
-위젯 관리 서버(`widget-admin/`)는 위젯 설정을 자기 PostgreSQL에 두고 위젯이 토큰 없이 읽게 한다(ADR 0064). 명령은 둘이다. 단독 배포에서는 이미지 `agent-os-widget-admin`과 전용 PostgreSQL이 compose에 함께 오르고, 프록시가 `/widget-settings/` 한 경로만 밖에 낸다. 개발 PC에서는 Agent OS와 같은 테스트 컨테이너에 데이터베이스 하나를 더 만들어 쓴다.
+위젯 관리 서버(`widget-admin/`)는 위젯 설정을 자기 PostgreSQL에 두고 위젯이 토큰 없이 읽게 한다(ADR 0064). 명령은 `serve`, `migrate`, `backup`(`create`와 `list`, ADR 0068)이다. 단독 배포에서는 이미지 `agent-os-widget-admin`과 전용 PostgreSQL이 compose에 함께 오르고, 프록시가 `/widget-settings/` 한 경로만 밖에 낸다. 개발 PC에서는 Agent OS와 같은 테스트 컨테이너에 데이터베이스 하나를 더 만들어 쓴다.
 
 ```bash
 # 연결 문자열은 환경 변수 WIDGET_ADMIN_DATABASE_URL 로만 받는다. 비밀번호가 들어 있어 명령줄 인자로 받지 않는다.
@@ -167,7 +167,7 @@ docker compose -f compose.test.yaml up -d --wait
 docker compose -f compose.test.yaml exec -T postgres createdb -U agent_os widget_admin
 export WIDGET_ADMIN_DATABASE_URL=postgresql://agent_os:agent_os@127.0.0.1:25432/widget_admin
 uv run widget-admin migrate
-uv run widget-admin serve          # http://127.0.0.1:8100
+uv run widget-admin serve --backups widget-backups          # http://127.0.0.1:8100
 ```
 
 - **`serve`는 표의 판이 맞아야 뜬다.** 데이터베이스에 닿지 못하면 30초가 지날 때까지 1초 간격으로 다시 시도하고(마지막 시도가 마감 직전에 시작되면 간격 1초와 시도 하나 5초만큼 더 길어질 수 있다), 첫 실패에 알림을 한 줄 찍는다. 표가 이 판보다 뒤처졌으면 이유를 찍고 종료 코드 3으로 끝난다. 그때 `widget-admin migrate`를 먼저 친다. 비밀번호가 틀리면 다시 시도하지 않고 바로 끝난다.

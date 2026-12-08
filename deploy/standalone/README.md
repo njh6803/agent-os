@@ -128,7 +128,7 @@ sudo openssl pkey -in portal/keys/portal.pem -pubout
 
 - `public_origin`: 방문자가 닿을 공개 출처입니다. `https://`로 시작하고 포트를 붙이지 않습니다. `site/sites.toml`의 `allowed_origins`에도 들어 있어야 합니다.
 - `private_key`: 이 설정 파일이 있는 폴더 기준의 개인 키 경로입니다. 3-3처럼 만들었다면 틀의 `keys/portal.pem`을 그대로 씁니다.
-- `[[sites]]`의 `agent`: `site/sites.toml`의 `agents`에 든 에이전트 하나입니다. 이 값도 `calc`에서 운영자의 에이전트로 바꾸고, 두 파일에서 같은 값으로 맞추십시오.
+- `[[sites]]`의 `name`, `issuer`, `assurance`: 사이트 이름과 발급자와 신원 확인 방식입니다. 이 파일의 `[[sites]]`에는 이 셋과 선택 칸 `report_url`만 적습니다. 위젯이 열 에이전트와 제목과 테마와 고지 글은 이 파일이 아니라 위젯 설정에 있습니다. 위젯 설정은 4절에서 띄운 뒤 "위젯 설정 넣기"로 넣고, 그 사이트 이름은 여기의 `name`과 같아야 합니다.
 - `host`와 `port`: 바꾸지 않습니다. 컨테이너 안에서 `0.0.0.0:3000`에 서야 프록시가 닿습니다.
 
 ## 4. 띄우기와 확인
@@ -171,6 +171,45 @@ docker compose logs widget-admin-migrate
 까닭은 마지막 줄이 아닐 수 있습니다. 데이터베이스가 늦게 준비되면 다시 시도한다는 알림 한 줄이 먼저 찍히고, 그 뒤에 멈춘 까닭을 적은 첫 줄이 섭니다. 첫 줄 뒤에는 대개 할 일을 적은 설명 줄이 붙고, 표를 올리다 실패했으면 첫 줄(`표를 올리다 실패했습니다`로 시작합니다) 뒤에 자세한 기록이 길게 붙습니다. 그래서 마지막 줄이 아니라 멈춘 까닭을 적은 그 첫 줄과 설명 줄을 보십시오.
 
 `serve`가 뜨지 않아 관리 화면을 볼 수 없을 때 먼저 칠 명령과 기록의 글을 읽는 법은 13절에 있습니다.
+
+### 위젯 설정 넣기
+
+위젯 테스트 페이지는 사이트 이름만 위젯에 넘깁니다. 위젯이 열 에이전트와 제목, 소개, 테마, 모드, 고지 글은 위젯 쪽 데이터베이스의 위젯 설정에 있고, 위젯이 그 이름으로 위젯 관리 서버에서 받아 그립니다. 위젯 설정을 고치는 화면은 아직 없으므로 `widget-admin-postgres` 컨테이너 안의 `psql`로 사이트 하나에 줄 하나를 직접 넣습니다. 이 줄이 없으면 위젯이 "위젯 설정이 올바르지 않습니다."라는 알림을 그리고 질문을 막습니다. `portal/portal.toml`의 `[[sites]]`마다 한 줄이고, 아래는 틀의 `main` 사이트입니다.
+
+넣는 값입니다.
+
+- `name`(필수): 사이트 이름입니다. `portal/portal.toml`의 `name`과 같은 값입니다. 영문 소문자로 시작하고 소문자, 숫자, 하이픈만 쓰며 2~63자입니다.
+- `agent`(필수): 위젯이 열 에이전트입니다. `site/sites.toml`의 `agents`에 든 것 하나입니다. 틀의 `calc`는 이미지에 든 예시 에이전트이니 운영자의 에이전트로 바꾸십시오.
+- `notice_full`(필수): 질문하기 전에 위젯이 보여 주는 고지 전문입니다. 문단은 빈 줄로 가릅니다. 아래 예시는 위젯 테스트 페이지가 전부터 보여 주던 기본 고지 세 문단입니다. 둘째 문단은 익명 식별자 쿠키(30일)를 알리는 문장입니다. 자기 고지 글로 바꿀 때는 이 쿠키 문장을 글 끝에 직접 덧붙이십시오. 서버가 더는 덧붙이지 않습니다.
+- `notice_summary`(선택): 입력창 위에 늘 서는 짧은 고지 한 줄입니다. 전의 위젯 테스트 페이지는 "질문과 출력은 기록되고 모델 API로 보내집니다. 개인정보를 넣지 마세요."를 늘 보였습니다. 이 칸은 비어 있으면 짧은 줄이 서지 않으므로, 같은 줄을 보이려면 이 글을 같은 `INSERT`의 칸으로 넣습니다.
+- `heading`, `intro`, `theme`, `mode`(선택): 위젯의 제목, 소개 글, 테마(`guncheong`, `nokcheong`, `jacho`, `jjokbit`), 모드(`light`, `dark`)입니다. 전의 `portal/portal.toml`에 `heading`, `intro`, `theme`, `mode`를 적어 두었다면 같은 값을 여기 적습니다. 예시의 `heading`과 `theme`는 틀의 `portal.toml`에 있던 값입니다.
+
+SQL을 파일로 쓰고 `psql`의 표준 입력으로 넘깁니다. 따옴표 `'SQL'`이 쉘이 글 안의 `$`와 따옴표를 풀지 못하게 막습니다. 값을 명령줄에 바로 적으면 쉘이 따옴표와 `$`를 풀어 값이 깨집니다.
+
+```bash
+cat > widget-settings.sql <<'SQL'
+INSERT INTO sites (name, agent, heading, theme, notice_full)
+VALUES ('main', 'calc', '질문하기', 'jacho', $notice$이 페이지에서 보낸 질문과 받은 출력은 기록되고, 출력을 만들기 위해 모델 API로 보내집니다.
+
+이 브라우저를 알아보기 위해 익명 식별자를 쿠키로 둡니다. 쿠키는 마지막으로 질문한 뒤 30일 동안 남습니다.
+
+이름, 연락처, 주민등록번호 같은 개인정보를 질문에 넣지 마세요.$notice$);
+SQL
+```
+
+```bash
+docker compose exec -T widget-admin-postgres psql -U widget_admin -d widget_admin -v ON_ERROR_STOP=1 < widget-settings.sql
+```
+
+성공하면 `INSERT 0 1`이 찍힙니다. 같은 이름이 이미 있으면 `duplicate key value violates unique constraint "sites_pkey"`로 멈추고 아무것도 바뀌지 않습니다. 값이 표의 규칙에 맞지 않으면(이름의 꼴, 빈 글자, 테마와 모드의 낱말) `new row for relation "sites" violates check constraint "sites_theme_check"`처럼 칸 이름이 든 글로 멈춥니다. 아래 명령은 넣은 설정이 프록시를 거쳐 위젯에 닿는 모양을 보여 줍니다. 이 설정에는 비밀이 없습니다.
+
+```bash
+curl -sS https://agent.example.com/widget-settings/main
+```
+
+`notice_full`이 비어 있으면 위젯이 고지 확인 덮개를 세우지 못해 질문을 막고 브라우저 콘솔에 까닭을 남깁니다. 이미 있는 줄을 고칠 때는 `UPDATE sites SET heading = '새 제목' WHERE name = 'main';`처럼 같은 방법으로 `psql`에 넘깁니다.
+
+### 방문자 쪽 확인하기
 
 방문자가 닿는 쪽은 브라우저로 `https://agent.example.com/`을 열어 봅니다. 위젯 테스트 페이지가 뜨고 질문에 답이 오면 됩니다. 명령으로 보려면 아래를 칩니다. 이 명령은 인증서를 검증하므로, 만료됐거나 도메인이 다른 인증서면 응답을 받기 전에 실패합니다. 스스로 서명한 인증서를 시험 삼아 쓸 때만 `curl`에 `-k`를 덧붙여 검증을 끕니다.
 

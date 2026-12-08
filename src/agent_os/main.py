@@ -23,6 +23,7 @@ import re
 import sys
 import tomllib
 from collections.abc import Awaitable, Callable, Mapping, Sequence
+from importlib.metadata import version
 from ipaddress import IPv6Address
 from pathlib import Path
 from typing import Literal, NamedTuple, TextIO
@@ -33,9 +34,10 @@ from cryptography.hazmat.primitives.asymmetric.rsa import RSAPublicKey
 from cryptography.hazmat.primitives.serialization import load_pem_public_key
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, ValidationError
 
+from agent_os.adapters.backups import HeldLock, LocalBackups, ToolConnection
 from agent_os.adapters.clock import SystemClock
 from agent_os.adapters.filesystem import FilesystemPlugins
-from agent_os.adapters.jsonl import JsonlTrace
+from agent_os.adapters.jsonl import TRACE_SCHEMA_VERSION, JsonlTrace
 from agent_os.adapters.mcp import McpTools
 from agent_os.adapters.models import ManifestModels, resolve_model_name
 from agent_os.adapters.postgres.database import (
@@ -43,10 +45,13 @@ from agent_os.adapters.postgres.database import (
     PostgresDatabase,
     parse_database_url,
 )
+from agent_os.channel.cli.backup import create_command, list_command
 from agent_os.channel.cli.interrupt import run_interruptibly
 from agent_os.channel.cli.main import (
     EXIT_FAILED,
     EXIT_FINISHED,
+    BackupCreateArgs,
+    BackupListArgs,
     MigrateArgs,
     ResumeArgs,
     RotateKeyArgs,
@@ -68,6 +73,7 @@ from agent_os.channel.http.limits import DEFAULT_CONCURRENT_RUNS
 from agent_os.core.ports import PluginError
 from agent_os.core.run import DEFAULT_RUN_TIMEOUT_SECONDS
 from agent_os.http.accounts import AccountStore
+from agent_os.http.backups import SERVER_BUSY_MESSAGE, sweep_if_free
 from agent_os.http.login_tokens import read_login_durations
 from agent_os.http.sites import PRINCIPAL_SEPARATOR, Site, SiteKey, SiteLimits, Sites
 from agent_os.sdk import (
@@ -181,6 +187,11 @@ def main(argv: list[str] | None = None) -> int:
         return _system_admin(args)
     if isinstance(args, RotateKeyArgs):
         return _rotate_key()
+    # 백업 명령도 플러그인과 모델과 OS 사용자를 읽지 않는다. 데이터베이스 주소만 읽는다
+    if isinstance(args, BackupCreateArgs):
+        return _backup_create(args)
+    if isinstance(args, BackupListArgs):
+        return _backup_list(args)
     user = getpass.getuser()
     problem = _os_user_problem(user) or _model_problem(args.model, args.plugins_root)
     if problem is not None:
@@ -254,32 +265,68 @@ def _serve(args: ServeArgs) -> int:
     if problems or not isinstance(sites, Sites) or isinstance(database_url, str):
         sys.stderr.write("".join(f"{problem}\n" for problem in problems))
         return EXIT_FAILED
-    database = _build_database(database_url)
-    uvicorn.run(
-        create_app(
-            plugins=FilesystemPlugins(args.plugins_root),
-            trace=JsonlTrace(args.traces),
-            models=ManifestModels(),
-            default_model=_default_model(args.model),
-            tools=McpTools(),
-            clock=SystemClock(),
-            principal=Principal(user),
-            sites=sites,
-            run_timeout_seconds=args.run_timeout_seconds,
-            end_user_concurrent_runs=args.end_user_concurrent_runs,
-            stderr=sys.stderr,
-            database=database,
-            accounts=database.accounts(),
-            login_durations=durations,
-        ),
-        host=args.host,
-        port=args.port,
-        timeout_graceful_shutdown=SHUTDOWN_GRACE_SECONDS,
-        # `auto` 는 앱이 수명을 모른다고 보면 경고만 찍고 소켓을 연다. 데이터베이스를 확인하지 못한
-        # 서버가 뜨는 길이라, 수명은 늘 켜고 확인이 막으면 uvicorn 이 3 으로 끝나게 한다(ADR 0066).
-        lifespan="on",
-    )
+    # 서버 잠금은 설정을 다 확인한 뒤, 소켓을 열기 전에 쥔다. 같은 백업 폴더로 서버가 이미 떠 있거나
+    # 복원이 도는 중이면 뜨지 않는다(명세 "한 번에 하나")
+    volume = LocalBackups(args.backups)
+    server_lock = _hold_server_lock(volume)
+    if server_lock is None:
+        return EXIT_FAILED
+    try:
+        _sweep_on_start(volume)
+        database = _build_database(database_url)
+        uvicorn.run(
+            create_app(
+                plugins=FilesystemPlugins(args.plugins_root),
+                trace=JsonlTrace(args.traces),
+                models=ManifestModels(),
+                default_model=_default_model(args.model),
+                tools=McpTools(),
+                clock=SystemClock(),
+                principal=Principal(user),
+                sites=sites,
+                run_timeout_seconds=args.run_timeout_seconds,
+                end_user_concurrent_runs=args.end_user_concurrent_runs,
+                stderr=sys.stderr,
+                database=database,
+                accounts=database.accounts(),
+                login_durations=durations,
+            ),
+            host=args.host,
+            port=args.port,
+            timeout_graceful_shutdown=SHUTDOWN_GRACE_SECONDS,
+            # `auto` 는 앱이 수명을 모른다고 보면 경고만 찍고 소켓을 연다. 데이터베이스를 확인하지
+            # 못한 서버가 뜨는 길이라, 수명은 늘 켜고 확인이 막으면 uvicorn 이 3 으로 끝나게 한다
+            # (ADR 0066).
+            lifespan="on",
+        )
+    finally:
+        server_lock.release()
     return EXIT_FINISHED
+
+
+def _hold_server_lock(volume: LocalBackups) -> HeldLock | None:
+    """백업 폴더의 `.server.lock`을 쥔다. 쥐었으면 그것을, 못 쥐었으면 한 줄을 찍고 `None`이다.
+
+    폴더가 없으면 만든다. 폴더를 쓰지 못하면(읽기 전용 같은 것) 그 사실을 한 줄로 찍고 `None`이다.
+    """
+    try:
+        volume.prepare()
+        lock = volume.try_server_lock()
+    except OSError as error:
+        sys.stderr.write(f"백업 폴더를 쓰지 못했다({type(error).__name__}).\n")
+        return None
+    if lock is None:
+        sys.stderr.write(f"{SERVER_BUSY_MESSAGE}\n")
+    return lock
+
+
+def _sweep_on_start(volume: LocalBackups) -> None:
+    """서버가 뜰 때 남은 `.partial`을 치운다. 치우지 못해도 서버는 뜬다(명세 "만들다 만 것
+    치우기")."""
+    try:
+        sweep_if_free(volume, SystemClock())
+    except OSError as error:
+        sys.stderr.write(f"만들다 만 것을 치우지 못했다({type(error).__name__}).\n")
 
 
 def _read_database_url() -> DatabaseUrl | str:
@@ -387,6 +434,65 @@ def _rotate_key() -> int:
                 accounts=accounts, clock=SystemClock(), stdout=sys.stdout
             ),
         )
+    )
+
+
+class BackupTooling(NamedTuple):
+    """백업 도구를 띄우는 방법. `prefix`는 도구 앞에 붙이는 명령이고 `connection`은 도구가 붙을
+    데이터베이스다."""
+
+    prefix: Sequence[str]
+    connection: ToolConnection
+
+
+def _backup_tooling(url: DatabaseUrl) -> BackupTooling:
+    """도구 앞머리와 접속 정보를 짓는 자리. 조립이라 여기 하나로 모았고, 시험이 갈아 끼운다.
+
+    운영에서 앞머리는 비어 이미지 안의 `pg_dump`와 `psql`을 그대로 부르고, 접속 정보는 서버가 쓰는
+    데이터베이스 주소와 같다. 시험의 앞머리는 테스트 데이터베이스 컨테이너 안에서 도구를 부르는
+    `docker exec` 이고 접속 정보는 그 컨테이너 안의 것이다(명세 Testing Decisions "도구를 띄우는
+    이음매"). 앞머리를 바꾸는 환경 변수나 인자는 두지 않는다.
+    """
+    parts = url.parts()
+    return BackupTooling(
+        prefix=(),
+        connection=ToolConnection(
+            host=parts.host,
+            port=parts.port,
+            user=parts.user,
+            database=parts.database,
+            password=parts.password,
+        ),
+    )
+
+
+def _backup_volume(url: DatabaseUrl, backups: Path) -> LocalBackups:
+    tooling = _backup_tooling(url)
+    return LocalBackups(backups, tool_prefix=tooling.prefix, connection=tooling.connection)
+
+
+def _backup_create(args: BackupCreateArgs) -> int:
+    """Agent OS 쪽 백업 하나를 만든다. 주소는 환경 변수로만 받는다. 값은 글에 싣지 않는다."""
+    url = _read_database_url()
+    if isinstance(url, str):
+        sys.stderr.write(f"{url}\n")
+        return EXIT_FAILED
+    return create_command(
+        _backup_volume(url, args.backups),
+        SystemClock(),
+        product_version=version("agent-os"),
+        trace_format=TRACE_SCHEMA_VERSION,
+        plugins_root=args.plugins_root,
+        traces=args.traces,
+        stdout=sys.stdout,
+        stderr=sys.stderr,
+    )
+
+
+def _backup_list(args: BackupListArgs) -> int:
+    """백업 목록을 찍는다. 도구를 부르지 않으므로 데이터베이스 주소를 읽지 않는다."""
+    return list_command(
+        LocalBackups(args.backups), SystemClock(), stdout=sys.stdout, stderr=sys.stderr
     )
 
 

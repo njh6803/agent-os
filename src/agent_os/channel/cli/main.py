@@ -104,7 +104,7 @@ class ResumeArgs:
 
 @dataclass(frozen=True)
 class ServeArgs:
-    """관리 API 와 채널을 세우는 데 필요한 값 여덟. 비밀은 없다 — 비밀은 환경변수로만 온다.
+    """관리 API 와 채널을 세우는 데 필요한 값 아홉. 비밀은 없다 — 비밀은 환경변수로만 온다.
 
     사이트 파일은 공개 키라 비밀이 아니고 경로로 받는다. 없음은 받아들일 사이트가 없다는 뜻이다(ADR
     0023). 실행 타임아웃의 없음은 core 의 기본값이고, 전역 동시 실행 상한의 없음은 HTTP 채널의
@@ -116,6 +116,7 @@ class ServeArgs:
     model: str | None
     traces: Path
     plugins_root: Path
+    backups: Path
     site_file: Path | None
     run_timeout_seconds: int | None
     end_user_concurrent_runs: int | None
@@ -139,6 +140,22 @@ class SystemAdminArgs:
 @dataclass(frozen=True)
 class RotateKeyArgs:
     """`operator rotate-key` 는 인자가 없다. 주소는 `serve` 와 같은 환경 변수 하나로 받는다."""
+
+
+@dataclass(frozen=True)
+class BackupCreateArgs:
+    """`backup create` 의 폴더 셋. 셋 다 기본값이 없다. 주소는 환경 변수 하나로만 받는다."""
+
+    plugins_root: Path
+    traces: Path
+    backups: Path
+
+
+@dataclass(frozen=True)
+class BackupListArgs:
+    """`backup list` 의 백업 폴더. 기본값이 없다."""
+
+    backups: Path
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -198,6 +215,27 @@ def build_parser() -> argparse.ArgumentParser:
         "rotate-key",
         help="로그인 쿠키의 서명 키를 새 난수로 바꾼다. 도는 serve 는 10초 안에 새 키를 쓴다",
     )
+    # 백업 명령은 폴더 인자를 기본값 없이 반드시 받는다. 배포한 서버에서 `docker compose run` 으로
+    # 치면 이미지의 기본 명령(CMD)이 바뀌어 그 명령이 주던 폴더 인자가 붙지 않고, 상대 경로의
+    # 기본값은 작업 폴더(/app)를 보기 때문이다. 하나라도 빠지면 argparse 가 2 로 끝낸다.
+    backup_parser = commands.add_parser(
+        "backup", help="Agent OS 쪽 백업을 만들고 본다(AGENT_OS_DATABASE_URL 로 받는다)"
+    )
+    backup_commands = backup_parser.add_subparsers(dest="backup_command", required=True)
+    backup_create = backup_commands.add_parser(
+        "create", help="백업 하나를 백업 폴더에 만든다. 다른 백업이 도는 중이면 만들지 않는다"
+    )
+    backup_create.add_argument(
+        "--plugins-root", type=Path, required=True, help="백업에 담을 플러그인 디렉터리"
+    )
+    backup_create.add_argument(
+        "--traces", type=Path, required=True, help="백업에 담을 트레이스 디렉터리"
+    )
+    backup_create.add_argument("--backups", type=Path, required=True, help="백업 폴더")
+    backup_list = backup_commands.add_parser(
+        "list", help="백업 폴더의 백업을 이름, 시작한 때, 크기, 상태, 만든 판으로 찍는다"
+    )
+    backup_list.add_argument("--backups", type=Path, required=True, help="백업 폴더")
     serve_parser = commands.add_parser(
         "serve", help="관리 API 와 HTTP 채널을 루프백에 세운다(컨테이너 이미지 안의 예외는 --host)"
     )
@@ -240,6 +278,12 @@ def build_parser() -> argparse.ArgumentParser:
             "모든 사이트를 합친 최종 사용자 경로의 동시 실행 수. 넘으면 429 다 "
             f"(기본 {DEFAULT_CONCURRENT_RUNS})"
         ),
+    )
+    # 기본값이 없다. 상대 경로 기본값이면 같은 작업 폴더에서 뜨는 서버들이 같은 `.server.lock`을
+    # 다퉈 둘째가 뜨지 않는다(명세 ops-backup-upgrade "서버 명령"). 서버를 띄우는 자리마다 자기
+    # 폴더를 준다. 서버는 이 폴더의 `.server.lock`을 떠 있는 내내 쥔다.
+    serve_parser.add_argument(
+        "--backups", type=Path, required=True, help="백업 폴더. 서버가 떠 있는 내내 잠금을 쥔다"
     )
     _add_model(serve_parser)
     _add_directories(serve_parser)
@@ -330,11 +374,30 @@ def _add_directories(parser: argparse.ArgumentParser) -> None:
 
 def parse_args(
     argv: list[str] | None,
-) -> RunArgs | ResumeArgs | ServeArgs | MigrateArgs | SystemAdminArgs | RotateKeyArgs:
+) -> (
+    RunArgs
+    | ResumeArgs
+    | ServeArgs
+    | MigrateArgs
+    | SystemAdminArgs
+    | RotateKeyArgs
+    | BackupCreateArgs
+    | BackupListArgs
+):
     parser = build_parser()
     namespace = parser.parse_args(argv)
     if namespace.command == "migrate":
         return MigrateArgs()
+    if namespace.command == "backup":
+        if namespace.backup_command == "create":
+            return BackupCreateArgs(
+                plugins_root=Path(namespace.plugins_root),
+                traces=Path(namespace.traces),
+                backups=Path(namespace.backups),
+            )
+        if namespace.backup_command == "list":
+            return BackupListArgs(backups=Path(namespace.backups))
+        raise ValueError(f"모르는 backup 하위 명령: {namespace.backup_command}")
     if namespace.command == "operator":
         if namespace.operator_command == "rotate-key":
             return RotateKeyArgs()
@@ -354,6 +417,7 @@ def parse_args(
             model=model,
             traces=traces,
             plugins_root=plugins_root,
+            backups=Path(namespace.backups),
             site_file=None if site_file is None else Path(site_file),
             run_timeout_seconds=None if run_timeout is None else int(run_timeout),
             end_user_concurrent_runs=None if concurrent_runs is None else int(concurrent_runs),

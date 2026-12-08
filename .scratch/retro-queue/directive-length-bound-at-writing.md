@@ -1,6 +1,6 @@
 # directive-length-bound-at-writing: 지시문을 쓰는 자리(`directive.md`·`handoff.md`)가 딥링크 상한(URL 8000자)을 모른 채 "이어받을 상태"를 길게 적어, `open-session`이 쏘기 전에 거부하고 지시문을 줄여 다시 열었다
 
-**상태:** 열림
+**상태:** 만료 2026-12-07 (ADR 0036)
 **어디로:** `.claude/skills/next-session/directive.md` 3(본문)이나 `handoff.md`의 "이어받을 상태" 항목에 상한과 줄이는 길(세부는 일지의 절로 옮기고 지시문은 그 절을 가리킨다)을 한 줄(5회차에). 상한은 `tools/open_session.ps1`의 `$maxUrl`이 원천이고 `.claude/skills/open-session/SKILL.md` 44줄은 거부 뒤의 처방만 적는다
 **승인:** 자체 승인 2026-11-10, 자체 승인 2026-11-21, 2회차, 일지 2026-11-09-2258-pilot-portal-spec.md·2026-11-20-1928-diag-bundle-design.md. ADR 불필요
 

@@ -13,7 +13,6 @@ import { basename, dirname, join } from "node:path";
 import { promisify } from "node:util";
 import { type FontFaceSource, fontFaces, fontFiles } from "@agent-os/ui/fonts";
 import type { PortalSite } from "./config.ts";
-import { COOKIE_LIFETIME_DAYS } from "./cookie-policy.ts";
 import { pageHtml } from "./page.ts";
 import { fontPath } from "./paths.ts";
 
@@ -118,7 +117,7 @@ const CSS = "text/css; charset=utf-8";
 /** 시작 때 정적 파일을 모두 짓는다. 어느 하나라도 못 지으면 던져 서버가 뜨기 전에 멈춘다. */
 export async function buildAssets(sites: readonly PortalSite[]): Promise<Assets> {
   return {
-    page: staticText(pageHtml(sites, COOKIE_LIFETIME_DAYS), "text/html; charset=utf-8"),
+    page: staticText(pageHtml(sites), "text/html; charset=utf-8"),
     pageScript: staticText(pageScript(), "text/javascript; charset=utf-8"),
     pageCss: staticText(readFileSync(join(BROWSER, "portal.css"), "utf-8"), CSS),
     themeCss: staticText(await themeCss(), CSS),
