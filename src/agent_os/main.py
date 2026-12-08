@@ -75,7 +75,7 @@ from agent_os.channel.http.limits import DEFAULT_CONCURRENT_RUNS
 from agent_os.core.ports import PluginError
 from agent_os.core.run import DEFAULT_RUN_TIMEOUT_SECONDS
 from agent_os.http.accounts import AccountStore
-from agent_os.http.backups import SERVER_BUSY_MESSAGE, OwnBuild, sweep_if_free
+from agent_os.http.backups import SERVER_BUSY_MESSAGE, BackupInputs, OwnBuild, sweep_if_free
 from agent_os.http.login_tokens import read_login_durations
 from agent_os.http.sites import PRINCIPAL_SEPARATOR, Site, SiteKey, SiteLimits, Sites
 from agent_os.sdk import (
@@ -271,7 +271,8 @@ def _serve(args: ServeArgs) -> int:
         return EXIT_FAILED
     # 서버 잠금은 설정을 다 확인한 뒤, 소켓을 열기 전에 쥔다. 같은 백업 폴더로 서버가 이미 떠 있거나
     # 복원이 도는 중이면 뜨지 않는다(명세 "한 번에 하나")
-    volume = LocalBackups(args.backups)
+    # '지금 백업'이 도구를 부르므로 접속 정보를 든 볼륨이다. 서버 잠금과 치우기도 이 볼륨으로 한다
+    volume = _backup_volume(database_url, args.backups)
     server_lock = _hold_server_lock(volume)
     if server_lock is None:
         return EXIT_FAILED
@@ -294,6 +295,13 @@ def _serve(args: ServeArgs) -> int:
                 database=database,
                 accounts=database.accounts(),
                 login_durations=durations,
+                backups=volume,
+                backup_inputs=BackupInputs(
+                    product_version=version("agent-os"),
+                    trace_format=TRACE_SCHEMA_VERSION,
+                    plugins_root=args.plugins_root,
+                    traces=args.traces,
+                ),
             ),
             host=args.host,
             port=args.port,

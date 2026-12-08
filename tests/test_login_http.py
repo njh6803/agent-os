@@ -27,6 +27,7 @@ from httpx import ASGITransport, AsyncClient, Response
 from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
 from sqlalchemy import text
 from tests.fake_accounts import UnusedAccounts
+from tests.fake_backups import BACKUP_INPUTS, UnusedBackups
 from tests.fake_database import FakeDatabase
 from tests.fake_models import DEFAULT_MODEL, FakeModels
 from tests.postgres_support import plain
@@ -124,6 +125,8 @@ def _app(accounts: AccountStore, clock: Clock, stderr: io.StringIO) -> FastAPI:
         database=FakeDatabase(),
         accounts=accounts,
         login_durations=LoginDurations(),
+        backups=UnusedBackups(),
+        backup_inputs=BACKUP_INPUTS,
     )
 
 

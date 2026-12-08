@@ -18,6 +18,7 @@ from fastapi import FastAPI
 
 from agent_os.admin.accounts import accounts_router
 from agent_os.admin.auth import auth_router
+from agent_os.admin.backups import backups_router
 from agent_os.admin.connection_check import AutomaticChecks, LaunchingChecks
 from agent_os.admin.http import Health, admin_router
 from agent_os.channel.http.end_user import END_USER_PREFIX
@@ -27,6 +28,8 @@ from agent_os.core.run import DEFAULT_RUN_TIMEOUT_SECONDS
 from agent_os.http.account_admin import AccountAdmin
 from agent_os.http.accounts import AccountStore
 from agent_os.http.auth import RequireToken, SiteSigned
+from agent_os.http.backup_admin import BackupAdmin
+from agent_os.http.backups import BackupInputs, BackupVolume
 from agent_os.http.cors import CorsUnderPrefix
 from agent_os.http.database import CheckDatabase, Database
 from agent_os.http.errors import (
@@ -70,6 +73,8 @@ def create_app(
     database: Database,
     accounts: AccountStore,
     login_durations: LoginDurations,
+    backups: BackupVolume,
+    backup_inputs: BackupInputs,
 ) -> FastAPI:
     """관리 API 와 HTTP 채널과 최종 사용자 경로가 선 앱 하나. 포트는 부르는 쪽이 만들어 넘긴다.
 
@@ -101,6 +106,10 @@ def create_app(
     사용자 접두사와 `/health` 를 뺀 모든 경로)는 로그인 쿠키로만 열린다(`RequireToken`). 공유
     토큰은 없다(ADR 0062). 로그인 경로의 수명(해시 전용 스레드와 서명 키의 줄)은 라우터가 들고 와
     앱의 수명에 합쳐진다.
+
+    백업 볼륨(`backups`)과 백업에 담을 것(`backup_inputs`)은 백업 경로의 몫이다. '지금 백업'은 앱의
+    수명이 소유하는 작업이라 서버가 수명을 열어야 돌고, 닫으면 취소된다(ADR 0068). 서버 명령이
+    쓰는 같은 포트다. 도구 앞머리와 접속 정보는 어댑터를 만드는 `main.py`가 안다.
 
     미들웨어의 순서가 의도다. 나중에 건 것이 바깥이므로 안쪽부터 건다. 바깥에서 안쪽으로 추적
     식별자 → CORS 분기 → 핸들러가 놓친 예외의 변환 → 요청 출처 검사 → 인증 → 라우터다. 추적
@@ -138,6 +147,13 @@ def create_app(
     )
     # 계정을 다루는 경로. 해시를 만들지 않아 해시 전용 스레드를 쓰는 로그인 서비스와 따로 선다
     app.include_router(accounts_router(admin=AccountAdmin(accounts=accounts, clock=clock)))
+    # 백업을 다루는 경로. 계정 경로처럼 자기 권한(`manage_backups`)을 요구하고 '지금 백업'의 수명을
+    # 들고 온다
+    app.include_router(
+        backups_router(
+            admin=BackupAdmin(volume=backups, clock=clock, inputs=backup_inputs, stderr=stderr)
+        )
+    )
     # 접속 확인은 포트가 아니라 포트에서 꺼낸 확인 함수만 관리에 넘긴다. `connect` 는 넘기지 않는다.
     app.include_router(
         admin_router(

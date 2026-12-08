@@ -34,20 +34,29 @@ from agent_os.http.backups import (
     UNREADABLE_TAR_REASON,
     WRONG_MEMBERS_REASON,
     WRONG_NAME_REASON,
+    BackupCursor,
     FailedStep,
     Manifest,
     OwnBuild,
     ProductOrder,
+    ScheduleTrigger,
+    ToDelete,
+    choose_to_delete,
     classify,
     compare_product,
+    cursor_of,
     failure_reason,
     failure_stems,
     name_time,
+    page_of,
     read_failure,
+    read_finished,
     read_manifest,
     restore_failure_text,
     restore_problem,
     rows_of,
+    summary_of,
+    tool_error_tail,
 )
 
 NAME = "agent-os-backup-20261205T030000Z"
@@ -58,6 +67,7 @@ class File:
     filename: str
     size: int
     head: str | None
+    finished: str | None = None
 
 
 def _manifest(started: str, version: str = "1.2.3") -> str:
@@ -90,7 +100,7 @@ def _record(started: str, reason: str = "디스크에 자리가 없다.", kind: 
 
 @pytest.mark.parametrize(
     "name",
-    [NAME, f"{NAME}-2", f"{NAME}-10"],
+    [NAME, f"{NAME}-2", f"{NAME}-10", f"{NAME}-9999"],
 )
 def test_이름_패턴은_번호가_붙은_이름도_받는다(name: str) -> None:
     assert re.fullmatch(BACKUP_NAME_PATTERN, name)
@@ -106,6 +116,9 @@ def test_이름_패턴은_번호가_붙은_이름도_받는다(name: str) -> Non
         f"x{NAME}",
         f"{NAME}\n",
         "agent-os-backup-20261205T03000Z",
+        # 번호는 네 자리까지다. 이름이 그대로 목록 커서에 실려 커서의 길이 제한(256자)에 들어야 한다
+        f"{NAME}-10000",
+        f"{NAME}-" + "1" * 127,
     ],
 )
 def test_이름_패턴은_꼴이_다른_이름을_거른다(name: str) -> None:
@@ -159,6 +172,36 @@ def test_실패의_기록_이름_후보는_맨_이름_다음에_번호가_이어
         f"{NAME}-3",
         f"{NAME}-4",
     ]
+
+
+def test_실패의_기록_이름_후보는_이름_패턴이_받는_번호에서_끝난다() -> None:
+    stems = list(failure_stems(NAME))
+
+    assert stems[-1] == f"{NAME}-9999"
+    assert all(re.fullmatch(BACKUP_NAME_PATTERN, stem) for stem in stems)
+
+
+_OUT_OF_RANGE = "0001-01-01T00:00:00+01:00"
+
+
+def test_UTC로_옮기면_범위를_벗어나는_시각이_든_파일은_읽지_못한_것이다() -> None:
+    """디스크에서 읽은 시각이다. 예외가 `OverflowError`로 새면 파일 하나 때문에 목록 전체가
+    500이 된다."""
+    assert read_finished(json.dumps({"finished_at": _OUT_OF_RANGE})) is None
+    assert read_manifest(_manifest(_OUT_OF_RANGE)) is None
+    assert read_failure(_record(_OUT_OF_RANGE)) is None
+
+
+def test_범위를_벗어나는_시각이_든_파일은_목록에서_읽지_못한_행이_된다() -> None:
+    tar = File(f"{NAME}.tar", 10, _manifest(_OUT_OF_RANGE))
+    failed = File(f"{NAME}-2.failed.json", 5, _record(_OUT_OF_RANGE))
+
+    rows = {row.name: row for row in rows_of([tar, failed])}
+
+    assert rows[NAME].status == "failed"
+    assert rows[NAME].reason == UNREADABLE_TAR_REASON
+    assert rows[f"{NAME}-2"].status == "failed"
+    assert rows[f"{NAME}-2"].reason == UNREADABLE_RECORD_REASON
 
 
 def test_모르는_트리거나_형식이면_기록과_머리_정보를_읽지_못한다() -> None:
@@ -427,6 +470,12 @@ def test_도구_오류_글의_데이터_줄은_거르고_스무_줄은_거른_�
     assert "이어진 줄" not in stderr.getvalue()
 
 
+def test_서버가_찍는_도구_오류_글도_같은_함수가_데이터_줄을_거른다() -> None:
+    # '지금 백업'의 서버 쪽 길은 명령과 같은 `tool_error_tail`을 부른다
+    text = "pg_dump: error: 접속하지 못했다\nDETAIL:  Key (name)=(비밀)\n  이어진 줄\npg_dump: 끝"
+    assert tool_error_tail(text) == ["pg_dump: error: 접속하지 못했다", "pg_dump: 끝"]
+
+
 def test_복원의_단계_글은_단계마다_고정이다() -> None:
     assert restore_failure_text("database") == "복원에 실패했다: 데이터베이스 단계."
     assert restore_failure_text("plugins") == "복원에 실패했다: 플러그인 폴더 단계."
@@ -442,3 +491,164 @@ def test_이_빌드의_표의_판_사슬은_데이터베이스에_붙지_않고_
     revisions = known_revisions()
     assert "0001" in revisions
     assert all(len(item) == 4 for item in revisions)
+
+
+# --- 관리 경로가 쓰는 규칙(ops-backup-upgrade 06) ----------------------------------------------
+
+
+def _finished(at: str) -> str:
+    return json.dumps({"finished_at": at})
+
+
+def test_성공한_행은_끝난_때와_트리거를_든다() -> None:
+    rows = rows_of(
+        [
+            File(
+                f"{NAME}.tar",
+                100,
+                _manifest("2026-12-05T03:00:00Z"),
+                _finished("2026-12-05T03:04:09Z"),
+            )
+        ]
+    )
+    assert rows[0].status == "success"
+    assert rows[0].finished_at == datetime(2026, 12, 5, 3, 4, 9, tzinfo=UTC)
+    assert rows[0].trigger is not None
+    assert rows[0].trigger.kind == "command"
+
+
+def test_끝난_때를_읽지_못하면_성공한_행의_끝난_때는_비었다() -> None:
+    for broken in (None, "not json", json.dumps({"finished_at": "2026-12-05T03:04:09"})):
+        rows = rows_of([File(f"{NAME}.tar", 1, _manifest("2026-12-05T03:00:00Z"), broken)])
+        assert rows[0].status == "success"
+        assert rows[0].finished_at is None
+
+
+def test_실패의_기록의_행은_기록의_끝난_때와_트리거를_든다() -> None:
+    record = json.dumps(
+        {
+            "format": 1,
+            "side": "agent-os",
+            "started_at": "2026-12-05T03:00:00Z",
+            "finished_at": "2026-12-05T03:00:07Z",
+            "trigger": {
+                "kind": "schedule",
+                "schedule_id": "sid",
+                "cron": "0 3 * * *",
+                "timezone": "Asia/Seoul",
+                "scheduled_for": "2026-12-05T03:00:00Z",
+            },
+            "reason": "디스크에 자리가 없다.",
+        }
+    )
+    rows = rows_of([File(f"{NAME}.failed.json", 9, record)])
+    assert rows[0].finished_at == datetime(2026, 12, 5, 3, 0, 7, tzinfo=UTC)
+    assert isinstance(rows[0].trigger, ScheduleTrigger)
+    assert rows[0].trigger.cron == "0 3 * * *"
+
+
+def test_읽지_못하는_행은_트리거가_비고_백업_중인_행은_머리_정보가_있어야_있다() -> None:
+    rows = {
+        row.name: row
+        for row in rows_of(
+            [
+                File("agent-os-backup-20261201T010000Z.tar", 1, None),
+                File("agent-os-backup-20261202T010000Z.failed.json", 1, "not json"),
+                File(
+                    "agent-os-backup-20261203T010000Z.tar.partial",
+                    1,
+                    _manifest("2026-12-03T01:00:00Z"),
+                ),
+                File("agent-os-backup-20261204T010000Z.tar.partial", 1, None),
+            ]
+        )
+    }
+    for unreadable in ("agent-os-backup-20261201T010000Z", "agent-os-backup-20261202T010000Z"):
+        assert rows[unreadable].trigger is None
+        assert rows[unreadable].finished_at is None
+    assert rows["agent-os-backup-20261203T010000Z"].trigger is not None
+    assert rows["agent-os-backup-20261204T010000Z"].trigger is None
+    for running in ("agent-os-backup-20261203T010000Z", "agent-os-backup-20261204T010000Z"):
+        assert rows[running].finished_at is None
+
+
+def _numbered(count: int) -> list[File]:
+    return [
+        File(
+            f"agent-os-backup-202612{day:02d}T010000Z.tar",
+            10 * day,
+            _manifest(f"2026-12-{day:02d}T01:00:00Z"),
+            _finished(f"2026-12-{day:02d}T01:00:05Z"),
+        )
+        for day in range(1, count + 1)
+    ]
+
+
+def test_쪽_나누기는_앞_쪽의_끝_행_다음부터_이어_받고_같은_행이_두_쪽에_걸리지_않는다() -> None:
+    rows = rows_of(_numbered(7))
+    first = page_of(rows, limit=3, after=None)
+    second = page_of(rows, limit=3, after=cursor_of(first[-1]))
+    third = page_of(rows, limit=3, after=cursor_of(second[-1]))
+    assert [row.name for row in first + second + third] == [row.name for row in rows]
+    assert [len(first), len(second), len(third)] == [3, 3, 1]
+
+
+def test_커서가_가리키던_행이_지워져도_그_다음_행부터_이어진다() -> None:
+    rows = rows_of(_numbered(5))
+    cursor = cursor_of(rows[1])
+    without = [row for row in rows if row.name != rows[1].name]
+    assert [row.name for row in page_of(without, limit=10, after=cursor)] == [
+        row.name for row in rows[2:]
+    ]
+
+
+def test_같은_초의_행_셋은_이름의_내림차순이고_쪽_나누기가_하나도_빠뜨리지_않는다() -> None:
+    stem = "agent-os-backup-20261205T030000Z"
+    started = "2026-12-05T03:00:00Z"
+    files = [
+        File(f"{stem}.tar", 1, _manifest(started), _finished(started)),
+        File(f"{stem}-2.failed.json", 1, _record(started)),
+        File(f"{stem}-3.failed.json", 1, _record(started)),
+    ]
+    rows = rows_of(files)
+    assert [row.name for row in rows] == [f"{stem}-3", f"{stem}-2", stem]
+    one = page_of(rows, limit=1, after=None)
+    two = page_of(rows, limit=1, after=cursor_of(one[-1]))
+    three = page_of(rows, limit=1, after=cursor_of(two[-1]))
+    assert [one[0].name, two[0].name, three[0].name] == [f"{stem}-3", f"{stem}-2", stem]
+
+
+def test_요약은_쪽과_상관없이_볼륨_전체의_행_수와_크기의_합이다() -> None:
+    rows = rows_of(_numbered(4))
+    summary = summary_of(rows, free_bytes=999)
+    assert (summary.count, summary.total_bytes, summary.free_bytes) == (4, 10 + 20 + 30 + 40, 999)
+    empty = summary_of([], free_bytes=5)
+    assert (empty.count, empty.total_bytes, empty.free_bytes) == (0, 0, 5)
+
+
+def test_지울_파일은_그_이름의_tar나_실패의_기록_하나이고_백업_중이면_지우지_않는다() -> None:
+    tar = File(f"{NAME}.tar", 1, _manifest("2026-12-05T03:00:00Z"))
+    failed = File(f"{NAME}-2.failed.json", 1, _record("2026-12-05T03:00:00Z"))
+    running = File("agent-os-backup-20261206T030000Z.tar.partial", 1, None)
+    files = [tar, failed, running]
+    assert choose_to_delete(files, NAME) == ToDelete(f"{NAME}.tar")
+    assert choose_to_delete(files, f"{NAME}-2") == ToDelete(f"{NAME}-2.failed.json")
+    assert choose_to_delete(files, "agent-os-backup-20261206T030000Z") == "running"
+    assert choose_to_delete(files, "agent-os-backup-20261207T030000Z") == "absent"
+    assert choose_to_delete(files, f"{NAME}-3") == "absent"
+
+
+def test_지울_파일을_고를_때_이름_꼴이_아닌_파일과_번호가_다른_이름은_보지_않는다() -> None:
+    files = [File("notes.txt", 1, None), File(f"{NAME}-2.tar", 1, None)]
+    assert choose_to_delete(files, NAME) == "absent"
+
+
+def test_같은_이름에_백업_중인_파일과_tar가_함께_있으면_백업_중이_먼저다() -> None:
+    files = [File(f"{NAME}.tar", 1, None), File(f"{NAME}.tar.partial", 1, None)]
+    assert choose_to_delete(files, NAME) == "running"
+
+
+def test_커서의_모양은_시작한_때와_이름_둘이다() -> None:
+    row = rows_of([File(f"{NAME}.tar", 1, _manifest("2026-12-05T03:00:00Z"))])[0]
+    cursor = cursor_of(row)
+    assert cursor == BackupCursor(started_at=datetime(2026, 12, 5, 3, 0, 0, tzinfo=UTC), name=NAME)

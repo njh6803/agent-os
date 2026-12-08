@@ -118,10 +118,8 @@ expect_output = ["AssertionError: 받은 파일 이름: ['"]
 [[mutation.edit]]
 file = "src/agent_os/http/backups.py"
 old = '''
-    number = 2
-    while True:
+    for number in range(2, _MAX_NUMBER + 1):
 '''
 new = '''
-    number = 3
-    while True:
+    for number in range(3, _MAX_NUMBER + 1):
 '''

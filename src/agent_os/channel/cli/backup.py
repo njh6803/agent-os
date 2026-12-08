@@ -12,7 +12,6 @@
 
 from __future__ import annotations
 
-import re
 from collections.abc import Callable
 from datetime import UTC
 from pathlib import Path
@@ -40,6 +39,7 @@ from agent_os.http.backups import (
     Manifest,
     OwnBuild,
     RestoreStep,
+    RestoreVolume,
     StepResult,
     make_backup,
     restore_failure_text,
@@ -47,19 +47,12 @@ from agent_os.http.backups import (
     restore_summary,
     rows_of,
     sweep_interrupted,
+    tool_error_tail,
+    without_data_lines,
 )
 
-TOOL_ERROR_LINES = 20
 _STATUS_TEXT = {"success": "성공", "failed": "실패", "running": "백업 중"}
 _NO_BACKUPS = "백업이 없다."
-# 데이터베이스가 오류에 곁들이는 `CONTEXT:`, `DETAIL:`, `QUERY:`, `LINE <번호>:`는 틀린 줄의
-# 내용(표의 값)을 싣는다. 값에는 비밀이 들 수 있어 찍지 않는다(원칙 V). 여러 줄일 수 있어, 다음 라벨
-# 줄이 나올 때까지 이어진 줄도 함께 거른다.
-_DATA_LABEL = re.compile(r"^(?:psql:\S+ )?(?:CONTEXT|DETAIL|QUERY|LINE [0-9]+):")
-_OTHER_LABEL = re.compile(
-    r"^(?:psql:\S+ )?(?:ERROR|FATAL|WARNING|NOTICE|HINT|STATEMENT|LOCATION):"
-    r"|^(?:pg_restore|pg_dump|psql):"
-)
 _CONFIRM_PROMPT = "계속하려면 y를 친다 [y/N]: "
 _ANSWERS_YES = frozenset({"y", "yes"})
 
@@ -67,23 +60,11 @@ _ANSWERS_YES = frozenset({"y", "yes"})
 def write_tool_error(stderr: TextIO, text: str) -> None:
     """도구가 낸 오류 글의 마지막 20줄을 명령의 표준 에러에 찍는다. 만들기와 복원이 함께 쓴다.
 
-    값이 들 수 있는 `CONTEXT:`와 `DETAIL:` 줄은 먼저 거르고, 20줄은 거른 뒤에 센다.
+    값이 들 수 있는 `CONTEXT:`와 `DETAIL:` 줄은 먼저 거르고, 20줄은 거른 뒤에 센다
+    (`tool_error_tail`).
     """
-    for line in _without_data_lines(text)[-TOOL_ERROR_LINES:]:
+    for line in tool_error_tail(text):
         stderr.write(f"  {line}\n")
-
-
-def _without_data_lines(text: str) -> list[str]:
-    kept: list[str] = []
-    skipping = False
-    for line in text.splitlines():
-        if _DATA_LABEL.match(line):
-            skipping = True
-        elif _OTHER_LABEL.match(line):
-            skipping = False
-        if not skipping:
-            kept.append(line)
-    return kept
 
 
 def create_command(
@@ -190,7 +171,7 @@ def list_command(volume: BackupVolume, clock: Clock, *, stdout: TextIO, stderr: 
 
 
 def restore_command(
-    volume: BackupVolume,
+    volume: RestoreVolume,
     clock: Clock,
     *,
     name: str,
@@ -236,7 +217,7 @@ def restore_command(
 
 
 def _restore_under_locks(
-    volume: BackupVolume,
+    volume: RestoreVolume,
     clock: Clock,
     *,
     name: str,
@@ -282,7 +263,7 @@ def _rejected(stderr: TextIO, reason: str) -> int:
 
 
 def _check_before_erasing(
-    volume: BackupVolume, name: str, own: OwnBuild, *, plugins_root: Path, traces: Path
+    volume: RestoreVolume, name: str, own: OwnBuild, *, plugins_root: Path, traces: Path
 ) -> Manifest | str:
     """지우기 전에 받는 백업과 두 폴더를 읽기만 하며 본다. 어긋나면 까닭 한 줄이고, 맞으면 머리
     정보다. 도구가 낸 오류 글은 데이터 줄을 거른 마지막 한 줄만 까닭 뒤에 붙인다. 앞의 확인에서
@@ -310,7 +291,7 @@ def _check_before_erasing(
 
 def _one_line(text: str) -> str:
     """도구가 낸 글의 마지막 줄 하나. 데이터 줄은 거른 뒤의 것이다."""
-    lines = _without_data_lines(text)
+    lines = without_data_lines(text)
     return lines[-1].strip() if lines else ""
 
 

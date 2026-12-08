@@ -90,7 +90,7 @@ expect_output = ["관리자의 권한: ['decide', 'manage_accounts'"]
 [[mutation.edit]]
 file = "src/agent_os/http/permissions.py"
 old = '''
-    "admin": frozenset(Permission) - {Permission.MANAGE_ACCOUNTS},
+    "admin": frozenset(Permission) - {Permission.MANAGE_ACCOUNTS, Permission.MANAGE_BACKUPS},
 '''
 new = '''
     "admin": frozenset(Permission),

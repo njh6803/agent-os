@@ -15,6 +15,9 @@ ops-backup-upgrade "층과 포트").
   예외가 아니라 실패한 행으로 보인다.
 - 실패의 글: 단계마다 서버가 지은 한 줄이다. 도구가 낸 오류 글은 싣지 않는다(원칙 V).
 - 만들다 만 것 치우기, 목록의 행 짓기, 백업 하나 만들기(잠금을 쥔 채 부른다).
+- 관리 경로의 몫(ops-backup-upgrade 06): 쪽 나누기(`page_of`, 커서의 키 `BackupCursor`), 볼륨 전체의
+  요약(`summary_of`), 지우기가 지울 파일을 고르고 404와 409를 가르는 것(`choose_to_delete`)이다.
+  어댑터가 고르면 가짜 포트를 넣는 경로 시험이 그 판정을 재지 못한다.
 
 머리 정보와 실패의 기록과 이름에 담기는 시각은 모두 부르는 쪽이 `Clock`에서 읽어 넘긴 값이다. 이
 모듈은 시스템 시계를 읽지 않는다(만드는 도중의 끝 시각은 `Clock`에서 읽는 함수로 넘어온다).
@@ -50,7 +53,11 @@ MEMBERS = (MANIFEST_MEMBER, DATABASE_MEMBER, PLUGINS_MEMBER, TRACES_MEMBER, FINI
 
 NAME_PREFIX = "agent-os-backup-"
 _TIME_RULE = r"[0-9]{8}T[0-9]{6}Z"
-_NAME_RULE = rf"agent-os-backup-{_TIME_RULE}(-[1-9][0-9]*)?"
+# 같은 이름이 이미 쓰였을 때 붙는 번호는 네 자리까지다. 이름이 응답과 경로와 목록 커서에 그대로
+# 실려 커서의 길이 제한(256자)에 들어야 하는데, 번호의 자릿수에 상한이 없으면 파일 이름 하나로 그
+# 제한을 넘겨 목록 전체를 500으로 만들 수 있다. 같은 초에 기록이 만 개 넘게 쌓이는 일은 없다.
+_MAX_NUMBER = 9999
+_NAME_RULE = rf"agent-os-backup-{_TIME_RULE}(-[1-9][0-9]{{0,{len(str(_MAX_NUMBER)) - 1}}})?"
 # 경로 파라미터의 패턴. 기록의 번호(`-2`)가 붙은 이름도 받는다.
 BACKUP_NAME_PATTERN = f"^{_NAME_RULE}$"
 _NAME = re.compile(_NAME_RULE)
@@ -122,16 +129,15 @@ def name_time(name: str) -> datetime | None:
 
 
 def failure_stems(name: str) -> Iterator[str]:
-    """실패의 기록이 쓸 이름의 후보를 차례로. 맨 이름, `-2`, `-3`, …
+    """실패의 기록이 쓸 이름의 후보를 차례로. 맨 이름, `-2`, `-3`, …, `-9999`에서 끝난다.
 
     기록의 이름은 어느 꼴로든 이미 쓰였으면 끝에 번호를 붙인다. 어느 후보를 쓸 수 있는지는
-    파일을 만들어 보는 어댑터가 가린다(`O_EXCL`).
+    파일을 만들어 보는 어댑터가 가린다(`O_EXCL`). 번호의 끝은 이름 패턴이 받는 번호의 끝이라,
+    후보가 모두 쓰였으면 어댑터가 쓸 이름이 없다고 알린다.
     """
     yield name
-    number = 2
-    while True:
+    for number in range(2, _MAX_NUMBER + 1):
         yield f"{name}-{number}"
-        number += 1
 
 
 # --- 머리 정보와 실패의 기록 ---------------------------------------------------------------------
@@ -151,9 +157,10 @@ class NowTrigger(BaseModel):
     kind: Literal["now"]
 
 
+# 그때의 cron과 시간대를 함께 적어 예약을 고쳐도 목록이 그때의 것을 보인다. 이 모델은 관리 경로의
+# 응답에도 그대로 실려 독스트링이 계약의 설명이 되므로 한 줄로 둔다.
 class ScheduleTrigger(BaseModel):
-    """백업 예약이 만들었다. 그때의 cron과 시간대를 함께 적어 예약을 고쳐도 목록이 그때의 것을
-    보인다."""
+    """백업 예약이 만들었다."""
 
     model_config = ConfigDict(extra="ignore", frozen=True)
     kind: Literal["schedule"]
@@ -179,6 +186,13 @@ class Manifest(BaseModel):
     # 시간대가 없는 시각은 읽지 못한 기록으로 본다. 시간대가 있는 시각과 견주면 정렬이 죽는다.
     started_at: AwareDatetime
     trigger: CommandTrigger | NowTrigger | ScheduleTrigger
+
+
+class Finished(BaseModel):
+    """다 만들었다는 표지 `finished.json`. 읽는 칸은 끝난 때 하나다."""
+
+    model_config = ConfigDict(extra="ignore", frozen=True)
+    finished_at: AwareDatetime
 
 
 class FailureRecord(BaseModel):
@@ -240,24 +254,49 @@ def failure_bytes(
     return json.dumps(document, ensure_ascii=False).encode("utf-8")
 
 
+def _in_range(*moments: datetime) -> bool:
+    """모두 UTC로 옮길 수 있는 시각인가(질의). 날짜 범위의 끝에 가까운 시각은 옮기다
+    `OverflowError`가 나므로, 디스크에서 읽은 시각은 행을 짓기 전에 여기서 거른다. 거르지 않으면
+    파일 하나 때문에 목록 전체가 500이 된다."""
+    try:
+        for moment in moments:
+            moment.astimezone(UTC)
+    except OverflowError:
+        return False
+    return True
+
+
 def read_manifest(text: str | None) -> Manifest | None:
-    """머리 정보를 읽는다. 읽지 못하거나 모르는 형식·쪽·트리거면 `None`."""
+    """머리 정보를 읽는다. 읽지 못하거나 모르는 형식·쪽·트리거·시각이면 `None`."""
     if text is None:
         return None
     try:
-        return Manifest.model_validate_json(text)
+        manifest = Manifest.model_validate_json(text)
     except ValidationError:
         return None
+    return manifest if _in_range(manifest.started_at) else None
+
+
+def read_finished(text: str | None) -> datetime | None:
+    """끝 표지에서 끝난 때를 읽는다. 읽지 못하면 `None`이다."""
+    if text is None:
+        return None
+    try:
+        finished_at = Finished.model_validate_json(text).finished_at
+    except ValidationError:
+        return None
+    return finished_at.astimezone(UTC) if _in_range(finished_at) else None
 
 
 def read_failure(text: str | None) -> FailureRecord | None:
-    """실패의 기록을 읽는다. JSON이 아니거나 모르는 형식·쪽·트리거면 `None`."""
+    """실패의 기록을 읽는다. JSON이 아니거나 모르는 형식·쪽·트리거·시각이면 `None`."""
     if text is None:
         return None
     try:
-        return FailureRecord.model_validate_json(text)
+        record = FailureRecord.model_validate_json(text)
     except ValidationError:
         return None
+    return record if _in_range(record.started_at, record.finished_at) else None
 
 
 def failure_reason(step: FailedStep, exit_code: int | None) -> str:
@@ -291,6 +330,11 @@ class StoredFile(Protocol):
 
     @property
     def head(self) -> str | None: ...
+
+    @property
+    def finished(self) -> str | None:
+        """`.tar`의 끝 멤버 `finished.json`의 글. 다른 꼴이거나 읽지 못하면 `None`이다."""
+        ...
 
 
 class CreateOutcome(Protocol):
@@ -345,7 +389,8 @@ class BackupVolume(Protocol):
     """백업 볼륨과 도구를 맡는 포트. 이름은 부르는 쪽이 지어 넘긴다.
 
     `files`는 세 끝(`.tar`, `.tar.partial`, `.failed.json`)을 가진 파일을 읽은 그대로 돌려주고,
-    이름의 꼴로 가려내는 것은 부르는 쪽이다(`classify`).
+    이름의 꼴로 가려내는 것은 부르는 쪽이다(`classify`). `remove`는 부르는 쪽이 고른 파일 이름
+    하나를 지우고, `free_bytes`는 백업 폴더가 든 디스크의 남은 자리(바이트)다.
     """
 
     def prepare(self) -> None: ...
@@ -369,6 +414,15 @@ class BackupVolume(Protocol):
     def remove_partial(self, name: str) -> None: ...
 
     def write_failure(self, stems: Iterable[str], content: bytes) -> str: ...
+
+    def remove(self, filename: str) -> None: ...
+
+    def free_bytes(self) -> int: ...
+
+
+class RestoreVolume(BackupVolume, Protocol):
+    """복원 명령이 더 쓰는 메서드를 얹은 포트. 서버는 복원을 하지 않으므로 `BackupVolume`만 받고,
+    복원 명령(`agent-os backup restore`)만 이 포트를 받는다."""
 
     def try_restore_locks(self) -> BackupLock | None:
         """`.server.lock`과 `.backup.lock`을 모두 기다리지 않고 걸어 본다. 하나라도 쥐지 못하면
@@ -410,8 +464,23 @@ class BackupVolume(Protocol):
 
 
 @dataclass(frozen=True)
+class BackupInputs:
+    """백업에 담는 것을 정하는 값들. 만든 서버의 판, 트레이스 형식, 두 폴더다. 조립이 넘긴다."""
+
+    product_version: str
+    trace_format: str
+    plugins_root: Path
+    traces: Path
+
+
+@dataclass(frozen=True)
 class BackupRow:
-    """목록의 행 하나. 실패한 행에는 서버가 지은 까닭이 든다."""
+    """목록의 행 하나. 실패한 행에는 서버가 지은 까닭이 든다.
+
+    `finished_at`은 성공한 행이면 끝 표지의 시각이고(읽지 못하면 비었다), 실패의 기록이면 기록의
+    끝난 때이며, 백업 중인 행과 읽지 못하는 행은 비었다. `trigger`는 머리 정보나 기록을 읽을 수
+    있을 때만 있다.
+    """
 
     name: str
     started_at: datetime
@@ -419,6 +488,8 @@ class BackupRow:
     status: RowStatus
     product_version: str | None
     reason: str | None
+    finished_at: datetime | None = None
+    trigger: Trigger | None = None
 
 
 def rows_of(files: Iterable[StoredFile]) -> list[BackupRow]:
@@ -440,7 +511,17 @@ def rows_of(files: Iterable[StoredFile]) -> list[BackupRow]:
 def _row_of(named: NamedFile, file: StoredFile) -> BackupRow:
     match named.kind:
         case "partial":
-            return BackupRow(named.name, named.started_at, file.size, "running", None, None)
+            # 만드는 중이라도 머리 정보(첫 멤버)는 이미 써 있을 수 있어 읽히면 트리거를 보인다
+            manifest = read_manifest(file.head)
+            return BackupRow(
+                named.name,
+                named.started_at,
+                file.size,
+                "running",
+                None,
+                None,
+                trigger=None if manifest is None else manifest.trigger,
+            )
         case "tar":
             manifest = read_manifest(file.head)
             if manifest is None:
@@ -454,11 +535,13 @@ def _row_of(named: NamedFile, file: StoredFile) -> BackupRow:
                 )
             return BackupRow(
                 named.name,
-                manifest.started_at,
+                manifest.started_at.astimezone(UTC),
                 file.size,
                 "success",
                 manifest.product_version,
                 None,
+                finished_at=read_finished(file.finished),
+                trigger=manifest.trigger,
             )
         case "failed":
             record = read_failure(file.head)
@@ -472,8 +555,128 @@ def _row_of(named: NamedFile, file: StoredFile) -> BackupRow:
                     UNREADABLE_RECORD_REASON,
                 )
             return BackupRow(
-                named.name, record.started_at, file.size, "failed", None, record.reason
+                named.name,
+                record.started_at.astimezone(UTC),
+                file.size,
+                "failed",
+                None,
+                record.reason,
+                finished_at=record.finished_at.astimezone(UTC),
+                trigger=record.trigger,
             )
+
+
+# --- 쪽 나누기, 요약, 지우기의 판정 ---------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class BackupCursor:
+    """쪽 나누기의 커서가 가리키는 자리. 정렬의 키 `(시작한 때, 이름)` 그대로다."""
+
+    started_at: datetime
+    name: str
+
+
+def cursor_of(row: BackupRow) -> BackupCursor:
+    """한 쪽의 끝 행에서 다음 쪽을 이어 받을 커서를 만든다."""
+    return BackupCursor(started_at=row.started_at.astimezone(UTC), name=row.name)
+
+
+def page_of(
+    rows: Sequence[BackupRow], *, limit: int, after: BackupCursor | None
+) -> list[BackupRow]:
+    """정렬된 행(`rows_of`의 결과)에서 커서 다음부터 `limit`개를 자른다.
+
+    정렬이 `(시작한 때, 이름)`의 내림차순이라 커서보다 키가 작은 행이 다음 쪽이다. 커서가 가리키던
+    행이 그 사이 지워졌어도 키로 견주므로 그 다음 행부터 이어진다. 같은 초의 행들은 이름이 키에
+    들어 있어 두 쪽에 걸리거나 빠지지 않는다.
+    """
+    if after is None:
+        rest = list(rows)
+    else:
+        key = (after.started_at, after.name)
+        rest = [row for row in rows if (row.started_at, row.name) < key]
+    return rest[:limit]
+
+
+@dataclass(frozen=True)
+class VolumeSummary:
+    """볼륨 전체의 요약. 쪽과 상관없이 모든 행의 수와 크기의 합, 디스크의 남은 자리다."""
+
+    count: int
+    total_bytes: int
+    free_bytes: int
+
+
+def summary_of(rows: Iterable[BackupRow], *, free_bytes: int) -> VolumeSummary:
+    """모든 행에서 요약을 만든다. 크기의 합에는 백업 중인 파일과 실패의 기록도 든다."""
+    count = 0
+    total = 0
+    for row in rows:
+        count += 1
+        total += row.size
+    return VolumeSummary(count=count, total_bytes=total, free_bytes=free_bytes)
+
+
+@dataclass(frozen=True)
+class ToDelete:
+    """지우기가 지울 파일의 이름 하나."""
+
+    filename: str
+
+
+def choose_to_delete(
+    files: Iterable[StoredFile], name: str
+) -> ToDelete | Literal["running", "absent"]:
+    """그 이름의 지울 파일을 고른다. `.tar`나 `.failed.json` 하나면 `ToDelete`, 만드는 중
+    (`.tar.partial`)이 있으면 `"running"`(409), 아무것도 없으면 `"absent"`(404)다.
+
+    같은 이름에 만드는 중인 파일이 있으면 그것이 먼저다. 이름 꼴이 아닌 파일과 번호가 다른
+    이름은 보지 않는다.
+    """
+    chosen: str | None = None
+    for file in files:
+        named = classify(file.filename)
+        if named is None or named.name != name:
+            continue
+        if named.kind == "partial":
+            return "running"
+        if chosen is None:
+            chosen = file.filename
+    return "absent" if chosen is None else ToDelete(chosen)
+
+
+TOOL_ERROR_LINES = 20
+
+# 데이터베이스가 오류에 곁들이는 `CONTEXT:`, `DETAIL:`, `QUERY:`, `LINE <번호>:`는 틀린 줄의
+# 내용(표의 값)을 싣는다. 값에는 비밀이 들 수 있어 찍지 않는다(원칙 V). 여러 줄일 수 있어, 다음 라벨
+# 줄이 나올 때까지 이어진 줄도 함께 거른다.
+_DATA_LABEL = re.compile(r"^(?:psql:\S+ )?(?:CONTEXT|DETAIL|QUERY|LINE [0-9]+):")
+_OTHER_LABEL = re.compile(
+    r"^(?:psql:\S+ )?(?:ERROR|FATAL|WARNING|NOTICE|HINT|STATEMENT|LOCATION):"
+    r"|^(?:pg_restore|pg_dump|psql):"
+)
+
+
+def without_data_lines(text: str) -> list[str]:
+    """도구가 낸 오류 글에서 값이 들 수 있는 `CONTEXT:`·`DETAIL:`·`QUERY:`·`LINE n:` 줄과 그 이어진
+    줄을 뺀 줄들."""
+    kept: list[str] = []
+    skipping = False
+    for line in text.splitlines():
+        if _DATA_LABEL.match(line):
+            skipping = True
+        elif _OTHER_LABEL.match(line):
+            skipping = False
+        if not skipping:
+            kept.append(line)
+    return kept
+
+
+def tool_error_tail(text: str) -> list[str]:
+    """도구가 낸 오류 글의 마지막 20줄. 명령과 서버가 표준 에러에 찍을 때만 쓴다. 값이 들 수 있는
+    줄은 먼저 거르고, 20줄은 거른 뒤에 센다."""
+    return without_data_lines(text)[-TOOL_ERROR_LINES:]
 
 
 def sweep_interrupted(volume: BackupVolume, clock: Clock) -> list[str]:
@@ -537,15 +740,17 @@ def make_backup(
     trace_format: str,
     plugins_root: Path,
     traces: Path,
+    started_at: datetime | None = None,
 ) -> BackupResult:
     """백업 하나를 만든다. 부르는 쪽이 `.backup.lock`을 쥔 채여야 한다.
 
     먼저 남은 `.partial`을 치우고, 이름을 짓고, 만든다. 실패하면 `.partial`을 지우고 실패의
     기록을 남긴다. 이름이 어느 꼴로든 이미 있으면 그 백업은 "같은 이름의 백업이 이미 있다"로
-    실패하고, 기록은 번호를 붙인 이름으로 남는다.
+    실패하고, 기록은 번호를 붙인 이름으로 남는다. `started_at`을 주면 그 시각이 시작한 때이고
+    이름이 된다(요청을 받은 때 이름을 돌려주려는 관리 경로가 쓴다). 안 주면 지금이다.
     """
     sweep_interrupted(volume, clock)
-    started_at = clock.now()
+    started_at = clock.now() if started_at is None else started_at
     name = backup_name(started_at)
 
     def make_manifest(schema_revision: str) -> bytes:
