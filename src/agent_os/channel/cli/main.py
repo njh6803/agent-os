@@ -104,7 +104,7 @@ class ResumeArgs:
 
 @dataclass(frozen=True)
 class ServeArgs:
-    """관리 API 와 채널을 세우는 데 필요한 값 여덟. 비밀은 없다 — 비밀은 환경변수로만 온다.
+    """관리 API 와 채널을 세우는 데 필요한 값 아홉. 비밀은 없다 — 비밀은 환경변수로만 온다.
 
     사이트 파일은 공개 키라 비밀이 아니고 경로로 받는다. 없음은 받아들일 사이트가 없다는 뜻이다(ADR
     0023). 실행 타임아웃의 없음은 core 의 기본값이고, 전역 동시 실행 상한의 없음은 HTTP 채널의
@@ -116,6 +116,7 @@ class ServeArgs:
     model: str | None
     traces: Path
     plugins_root: Path
+    backups: Path
     site_file: Path | None
     run_timeout_seconds: int | None
     end_user_concurrent_runs: int | None
@@ -278,6 +279,12 @@ def build_parser() -> argparse.ArgumentParser:
             f"(기본 {DEFAULT_CONCURRENT_RUNS})"
         ),
     )
+    # 기본값이 없다. 상대 경로 기본값이면 같은 작업 폴더에서 뜨는 서버들이 같은 `.server.lock`을
+    # 다퉈 둘째가 뜨지 않는다(명세 ops-backup-upgrade "서버 명령"). 서버를 띄우는 자리마다 자기
+    # 폴더를 준다. 서버는 이 폴더의 `.server.lock`을 떠 있는 내내 쥔다.
+    serve_parser.add_argument(
+        "--backups", type=Path, required=True, help="백업 폴더. 서버가 떠 있는 내내 잠금을 쥔다"
+    )
     _add_model(serve_parser)
     _add_directories(serve_parser)
     return parser
@@ -410,6 +417,7 @@ def parse_args(
             model=model,
             traces=traces,
             plugins_root=plugins_root,
+            backups=Path(namespace.backups),
             site_file=None if site_file is None else Path(site_file),
             run_timeout_seconds=None if run_timeout is None else int(run_timeout),
             end_user_concurrent_runs=None if concurrent_runs is None else int(concurrent_runs),

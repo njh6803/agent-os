@@ -142,7 +142,7 @@ openapi.json       관리 API와 HTTP 채널(운영자와 최종 사용자)의 �
 docker compose -f compose.test.yaml up -d --wait
 export AGENT_OS_DATABASE_URL=postgresql://agent_os:agent_os@127.0.0.1:25432/agent_os
 uv run agent-os migrate
-uv run agent-os serve --model claude-opus-5
+uv run agent-os serve --model claude-opus-5 --backups backups
 pnpm -C web/apps/admin build
 pnpm -C web/apps/admin start       # http://127.0.0.1:3000
 ```
@@ -167,7 +167,7 @@ docker compose -f compose.test.yaml up -d --wait
 docker compose -f compose.test.yaml exec -T postgres createdb -U agent_os widget_admin
 export WIDGET_ADMIN_DATABASE_URL=postgresql://agent_os:agent_os@127.0.0.1:25432/widget_admin
 uv run widget-admin migrate
-uv run widget-admin serve          # http://127.0.0.1:8100
+uv run widget-admin serve --backups widget-backups          # http://127.0.0.1:8100
 ```
 
 - **`serve`는 표의 판이 맞아야 뜬다.** 데이터베이스에 닿지 못하면 30초가 지날 때까지 1초 간격으로 다시 시도하고(마지막 시도가 마감 직전에 시작되면 간격 1초와 시도 하나 5초만큼 더 길어질 수 있다), 첫 실패에 알림을 한 줄 찍는다. 표가 이 판보다 뒤처졌으면 이유를 찍고 종료 코드 3으로 끝난다. 그때 `widget-admin migrate`를 먼저 친다. 비밀번호가 틀리면 다시 시도하지 않고 바로 끝난다.

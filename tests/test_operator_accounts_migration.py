@@ -97,9 +97,10 @@ async def _rows(database: ScopedDatabase, sql: str) -> Sequence[tuple[str, ...]]
 # --- 표와 색인 -----------------------------------------------------------------------------------
 
 
-async def test_0002가_표_여섯을_만들고_판이_0002가_된다(database: ScopedDatabase) -> None:
+async def test_0002가_표_여섯을_만든다(database: ScopedDatabase) -> None:
+    # 마지막 판이 무엇인지는 이 시험이 고정하지 않는다. 뒤 마이그레이션이 더해져도 이 표들은 남는다
     assert OPERATOR_TABLES <= await tables(database)
-    assert await revisions(database) == ["0002"]
+    assert (await revisions(database))[-1] >= "0002"
 
 
 async def test_시각을_담는_칸에_기본값이_없다(database: ScopedDatabase) -> None:

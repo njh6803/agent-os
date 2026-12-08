@@ -76,11 +76,13 @@ ENDING_PARTIAL = ".tar.partial"
 ENDING_FAILED = ".failed.json"
 
 BUSY_MESSAGE = "다른 백업이나 복원이 도는 중이다."
+SERVER_BUSY_MESSAGE = "같은 백업 폴더를 쓰는 서버가 떠 있거나 복원이 도는 중이다."
 INTERRUPTED_REASON = "만드는 중에 서버나 명령이 꺼졌다."
 UNREADABLE_TAR_REASON = "머리 정보를 읽지 못했다."
 UNREADABLE_RECORD_REASON = "기록을 읽지 못했다."
 
 LOCK_NAME = ".backup.lock"
+SERVER_LOCK_NAME = ".server.lock"
 # 서버가 데이터베이스 주소를 받는 환경 변수의 이름(`widget_admin.main.DATABASE_URL_ENV`와 같다. 이
 # 모듈은 main을 가져오지 못해 같은 값을 따로 적는다). 도구의 환경에서 뺀다.
 _DATABASE_URL_ENV = "WIDGET_ADMIN_DATABASE_URL"
@@ -531,6 +533,11 @@ class LocalBackups:
         self._held = lock
         return lock
 
+    def try_server_lock(self) -> HeldLock | None:
+        """`.server.lock`을 기다리지 않고 걸어 본다. 서버가 뜰 때 쥐고 떠 있는 내내 쥔다. 도구에
+        넘기는 잠금(`_held`)이 아니다. 폴더가 없으면 `FileNotFoundError`다."""
+        return _acquire(self._directory / SERVER_LOCK_NAME)
+
     def files(self) -> list[StoredFile]:
         """세 끝 가운데 하나로 끝나는 파일을 읽은 그대로 돌려준다. 폴더가 없으면 빈 목록이다."""
         try:
@@ -778,6 +785,20 @@ def sweep_interrupted(volume: LocalBackups, clock: Clock) -> list[str]:
         )
         volume.write_failure(failure_stems(named.name), record)
     return swept
+
+
+def sweep_if_free(volume: LocalBackups, clock: Clock) -> list[str]:
+    """`.backup.lock`을 기다리지 않고 걸어 보아, 쥐었을 때만 남은 `.partial`을 치운 뒤 바로 푼다.
+    서버가 뜰 때 부른다(명세 "만들다 만 것 치우기"). 쥐지 못하면 그 `.partial`은 지금 만들어지고
+    있는 것이라 건드리지 않고, 서버는 그래도 뜬다. 치운 이름을 돌려준다.
+    """
+    lock = volume.try_lock()
+    if lock is None:
+        return []
+    try:
+        return sweep_interrupted(volume, clock)
+    finally:
+        lock.release()
 
 
 @dataclass(frozen=True)

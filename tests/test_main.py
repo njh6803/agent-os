@@ -11,6 +11,7 @@
 
 import asyncio
 import getpass
+import io
 import json
 import os
 import re
@@ -18,6 +19,7 @@ import shlex
 import shutil
 import subprocess
 import sys
+import tarfile
 import time
 import tomllib
 from collections.abc import AsyncGenerator, Callable, Generator, Mapping, Sequence
@@ -40,6 +42,7 @@ from langchain_core.messages import AIMessage, BaseMessage
 from langchain_core.outputs import ChatResult
 from pydantic import BaseModel, ConfigDict, Field
 from tests.adapters.fake_model_server import FakeModelServer, completion, tool_call
+from tests.backup_tools import hold_lock, hold_server_lock, server_lock_state
 from tests.fake_accounts import operator_cookie
 from tests.fake_checks import UnusedModelCheck
 from tests.fake_database import (
@@ -232,16 +235,36 @@ def _write_model_plugin(root: Path, name: str = MODEL_PLUGIN) -> None:
     (directory / "plugin.toml").write_text(manifest, encoding="utf-8")
 
 
+# `serve` 가 쥐는 백업 폴더. 시험마다 자기 폴더를 쓰도록 autouse 픽스처가 바꿔 끼운다. 같은 폴더를
+# 나란히 도는 세션의 서버가 함께 쓰면 둘째가 뜨지 않는다(명세 ops-backup-upgrade "서버 명령")
+_serve_backups: list[Path] = []
+
+
+@pytest.fixture(autouse=True)
+def serve_backups_folder(tmp_path: Path) -> Generator[Path]:
+    folder = tmp_path / "serve-backups"
+    _serve_backups.append(folder)
+    yield folder
+    _serve_backups.remove(folder)
+
+
+def _with_backups(argv: list[str]) -> list[str]:
+    """`serve` 에 `--backups` 가 없으면 이 시험의 백업 폴더를 준다. 그 밖의 명령은 그대로 둔다."""
+    if argv[0] != "serve" or any(arg.startswith("--backups") for arg in argv):
+        return argv
+    return [*argv, "--backups", str(_serve_backups[-1])]
+
+
 def _main(argv: list[str]) -> int:
     """`main()` 을 부르되 모델 플러그인의 이름을 `--model` 로 명시해 넘긴다.
 
     인자에 이미 `--model` 이 있으면 그대로 둔다. 안내 줄을 먹이는 호출과 이름을 푸는 규칙을 재는
-    호출은 이것을 쓰지 않고 `main()` 을 바로 부른다.
+    호출은 이것을 쓰지 않고 `main()` 을 바로 부른다. `serve` 에는 이 시험의 백업 폴더도 준다.
     """
     named = any(arg == "--model" or arg.startswith("--model=") for arg in argv)
     if argv[0] in {"run", "resume", "serve"} and not named:
         argv = [argv[0], "--model", MODEL_PLUGIN, *argv[1:]]
-    return main(argv)
+    return main(_with_backups(argv))
 
 
 def _write_plugin(root: Path, name: str, source: str, manifest: str | None = None) -> None:
@@ -2098,7 +2121,7 @@ async def test_serve_는_모델을_시작_때_만들지_않고_실행마다_푼_
     monkeypatch.setenv(MODEL_ENV, "from-env")
 
     _main(["serve", "--model", "from-flag"])
-    main(["serve"])
+    main(_with_backups(["serve"]))
 
     assert len(uvicorn_calls) == 2
     assert model_names == []
@@ -2121,7 +2144,7 @@ def test_이름을_넘기지_않은_serve_는_다른_구성_오류와_한꺼번�
     capsys: pytest.CaptureFixture[str], uvicorn_calls: list[dict[str, object]]
 ) -> None:
     """코드의 기본 모델이 없다. 이름이 없는 것은 호스트 문제와 같은 목록의 한 항목이다."""
-    code = main(["serve", "--host", "0.0.0.0"])
+    code = main(_with_backups(["serve", "--host", "0.0.0.0"]))
 
     out, err = capsys.readouterr()
     assert code == 1
@@ -2138,7 +2161,7 @@ def test_매니페스트가_없는_기본_모델은_다른_구성_오류와_한�
     uvicorn_calls: list[dict[str, object]],
 ) -> None:
     """오타가 첫 요청이 실패할 때까지 숨지 않는다(스토리 5)."""
-    code = main(["serve", "--host", "0.0.0.0", "--model", "ghost"])
+    code = main(_with_backups(["serve", "--host", "0.0.0.0", "--model", "ghost"]))
 
     out, err = capsys.readouterr()
     assert code == 1
@@ -2157,7 +2180,7 @@ def test_읽히지_않는_기본_모델은_serve_의_시작_진단에도_잘못_
     02 가 어댑터의 거부 문구에서 입력값을 뺐고, 이 출구는 05 가 연다."""
     path = _write_unreadable_model(workspace)
 
-    code = main(["serve", "--model", "leaky"])
+    code = main(_with_backups(["serve", "--model", "leaky"]))
 
     out, err = capsys.readouterr()
     assert code == 1
@@ -3137,7 +3160,7 @@ def _serving(
     log = root / "serve.log"
     env = _env() | {DATABASE_URL_ENV: database.text()}
     argv = [sys.executable, "-m", "agent_os.main", "serve", "--port", "0", "--traces", "t"]
-    argv += ["--model", MODEL_PLUGIN, *extra]
+    argv += ["--backups", "backups", "--model", MODEL_PLUGIN, *extra]
     with log.open("w", encoding="utf-8") as sink:
         process = subprocess.Popen(argv, cwd=root, stdout=sink, stderr=sink, env=env)
         try:
@@ -3730,3 +3753,106 @@ def test_멈춘_사이_규칙_파일이_그_도구를_모두_deny로_돌려도_�
     assert [(e.ok, e.rule) for e in denied] == [(False, "deny")] * len(denied)
     assert denied[0].tool == stop.tool
     assert denied[0].content == f"운영자가 거부했다: everything:{stop.tool}"
+
+
+# --- serve 와 백업 폴더(명세 ops-backup-upgrade "한 번에 하나", "만들다 만 것 치우기") ---
+
+
+def _left_partial(backups: Path, name: str) -> None:
+    """머리 정보를 읽을 수 있는 만들다 만 파일(`.tar.partial`)을 둔다."""
+    manifest = json.dumps(
+        {
+            "format": 1,
+            "side": "agent-os",
+            "product_version": "0.0.0",
+            "schema_revision": "0002",
+            "trace_format": "3",
+            "contents": [],
+            "started_at": "2026-12-04T10:00:00Z",
+            "trigger": {"kind": "command"},
+        }
+    ).encode("utf-8")
+    backups.mkdir(parents=True, exist_ok=True)
+    with tarfile.open(backups / f"{name}.tar.partial", mode="w") as archive:
+        info = tarfile.TarInfo("manifest.json")
+        info.size = len(manifest)
+        archive.addfile(info, io.BytesIO(manifest))
+
+
+@pytest.mark.usefixtures("workspace")
+def test_serve_는_뜨는_동안_서버_잠금을_쥐고_끝나면_푼다(
+    monkeypatch: pytest.MonkeyPatch,
+    fake_database: FakeDatabase,
+    serve_backups_folder: Path,
+) -> None:
+    """떠 있는 내내 쥐어야 같은 백업 폴더로 둘째 서버나 복원 명령이 시작하지 않는다. 쥔 쪽이 끝나면
+    풀려야 다음 서버가 뜬다. 다른 프로세스에서 걸어 보아 가린다."""
+    seen: list[str] = []
+
+    def run(app: object, **kwargs: object) -> None:
+        seen.append(server_lock_state(serve_backups_folder, module="agent_os.adapters.backups"))
+
+    monkeypatch.setattr(uvicorn, "run", run)
+
+    assert _main(["serve"]) == 0
+
+    assert seen == ["busy"]
+    assert server_lock_state(serve_backups_folder, module="agent_os.adapters.backups") == "free"
+
+
+@pytest.mark.usefixtures("workspace", "fake_database")
+def test_서버_잠금을_다른_프로세스가_쥐고_있으면_serve_는_한_줄을_찍고_뜨지_않는다(
+    capsys: pytest.CaptureFixture[str],
+    uvicorn_calls: list[dict[str, object]],
+    serve_backups_folder: Path,
+) -> None:
+    serve_backups_folder.mkdir()
+    holder = hold_server_lock(serve_backups_folder)
+    try:
+        code = _main(["serve"])
+    finally:
+        holder.kill()
+        holder.wait()
+
+    out, err = capsys.readouterr()
+    assert code == 1
+    assert out == ""
+    assert err == "같은 백업 폴더를 쓰는 서버가 떠 있거나 복원이 도는 중이다.\n"
+    assert uvicorn_calls == []
+
+
+@pytest.mark.usefixtures("workspace", "fake_database")
+def test_서버가_뜰_때_잠금이_풀린_만들다_만_파일은_실패의_기록으로_바뀐다(
+    uvicorn_calls: list[dict[str, object]], serve_backups_folder: Path
+) -> None:
+    left = "agent-os-backup-20261204T100000Z"
+    _left_partial(serve_backups_folder, left)
+
+    assert _main(["serve"]) == 0
+
+    names = sorted(entry.name for entry in serve_backups_folder.iterdir())
+    assert f"{left}.tar.partial" not in names
+    assert f"{left}.failed.json" in names
+    record = json.loads((serve_backups_folder / f"{left}.failed.json").read_text(encoding="utf-8"))
+    assert record["reason"] == "만드는 중에 서버나 명령이 꺼졌다."
+    assert len(uvicorn_calls) == 1
+
+
+@pytest.mark.usefixtures("workspace", "fake_database")
+def test_백업을_만드는_중이면_서버는_그_파일을_건드리지_않고_그래도_뜬다(
+    uvicorn_calls: list[dict[str, object]], serve_backups_folder: Path
+) -> None:
+    """`.backup.lock` 을 쥔 쪽이 있으면 그 `.partial` 은 지금 만들어지고 있는 것이다."""
+    left = "agent-os-backup-20261204T100000Z"
+    _left_partial(serve_backups_folder, left)
+    holder = hold_lock(serve_backups_folder)
+    try:
+        code = _main(["serve"])
+    finally:
+        holder.kill()
+        holder.wait()
+
+    assert code == 0
+    assert (serve_backups_folder / f"{left}.tar.partial").exists()
+    assert not (serve_backups_folder / f"{left}.failed.json").exists()
+    assert len(uvicorn_calls) == 1

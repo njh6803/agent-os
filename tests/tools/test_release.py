@@ -674,6 +674,21 @@ def test_경고는_고칠_수_있는_critical만_이미지별로_적는다(repo:
     )
 
 
+def test_PostgreSQL_이미지의_경고도_이미지_이름을_밝혀_맨_위에_싣는다(repo: Repo) -> None:
+    """올리지 않고 점검만 하는 PostgreSQL 이미지(`postgres`)가 문턱을 넘어도 판은 나가고(노트를
+    짜는 일이 실패하지 않는다) 경고에 그 이미지의 이름이 든다."""
+    repo.product("feat: 첫 기능 (#1)")
+    repo.tag("v0.1.0")
+    repo.product("fix: 고친다 (#2)")
+    postgres = _grype(_match("CVE-2026-0100", "libpq5", "Critical", ["18.8"], version="18.7"))
+    notes = render_notes(repo.path, "0.1.1", {"serve": _grype(), "postgres": postgres})
+    assert notes == (
+        "## 경고\n\n"
+        "- CVE-2026-0100: postgres 이미지의 libpq5 18.7에 있다. 고친 판은 18.8이다.\n\n"
+        "## 고친 것\n\n- 고친다 (#2)\n"
+    )
+
+
 def test_고칠_수_있는_critical이_없으면_경고_묶음이_빠진다(repo: Repo) -> None:
     repo.product("feat: 첫 기능 (#1)")
     repo.tag("v0.1.0")

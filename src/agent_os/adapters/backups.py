@@ -47,6 +47,7 @@ from pathlib import Path
 from typing import IO, Literal
 
 LOCK_NAME = ".backup.lock"
+SERVER_LOCK_NAME = ".server.lock"
 # 서버가 데이터베이스 주소를 받는 환경 변수의 이름(`agent_os.main.DATABASE_URL_ENV`와 같다. 어댑터는
 # main을 가져오지 못해 같은 값을 따로 적는다). 도구의 환경에서 뺀다.
 _DATABASE_URL_ENV = "AGENT_OS_DATABASE_URL"
@@ -198,6 +199,11 @@ class LocalBackups:
         lock = _acquire(self._directory / LOCK_NAME)
         self._held = lock
         return lock
+
+    def try_server_lock(self) -> HeldLock | None:
+        """`.server.lock`을 기다리지 않고 걸어 본다. 서버가 뜰 때 쥐고 떠 있는 내내 쥔다. 도구에
+        넘기는 잠금(`_held`)이 아니다. 폴더가 없으면 `FileNotFoundError`다."""
+        return _acquire(self._directory / SERVER_LOCK_NAME)
 
     def files(self) -> list[StoredFile]:
         """세 끝 가운데 하나로 끝나는 파일을 읽은 그대로 돌려준다. 폴더가 없으면 빈 목록이다."""
