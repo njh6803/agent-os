@@ -192,22 +192,32 @@ jobs:
               -e GRYPE_CHECK_FOR_APP_UPDATE=false -v "$PWD/scan:/in:ro" "$GRYPE_IMAGE" "$@"
           }
           warn=false
+          # `scan/$1.tar` 하나를 Grype 로 거르지 않은 JSON 과 문턱으로, Syft 로 소프트웨어 목록으로 점검한다.
+          scan_one() {
+            grype "docker-archive:/in/$1.tar" -o json > "out/grype-$1.json"
+            code=0
+            grype "docker-archive:/in/$1.tar" --only-fixed --fail-on critical -o table || code=$?
+            case "$code" in
+              0) ;;
+              2) warn=true; echo "::warning::$1 에 고칠 수 있는 Critical 이 있다. 노트 맨 위에 경고를 싣는다." ;;
+              *) echo "::error::$1 의 Grype 문턱 점검이 종료 코드 $code 로 끝났다. 점검이 실패한 것이다."; exit 1 ;;
+            esac
+            docker run --rm -e SYFT_CHECK_FOR_APP_UPDATE=false -v "$PWD/scan:/in:ro" "$SYFT_IMAGE" \
+              "docker-archive:/in/$1.tar" -o spdx-json > "out/sbom-$1.spdx.json"
+          }
           for image in serve admin widget portal widget-admin; do
             repo=$(python3 tools/release_ci.py repository "$image")
             docker save "$LOCAL_NAMESPACE/$repo:$NUMBER" -o "scan/$image.tar"
             tested=$(python3 tools/release_ci.py image-id "scan/$image.tar")
             echo "$image=$tested" >> "$RUNNER_TEMP/tested.txt"
-            grype "docker-archive:/in/$image.tar" -o json > "out/grype-$image.json"
-            code=0
-            grype "docker-archive:/in/$image.tar" --only-fixed --fail-on critical -o table || code=$?
-            case "$code" in
-              0) ;;
-              2) warn=true; echo "::warning::$image 에 고칠 수 있는 Critical 이 있다. 노트 맨 위에 경고를 싣는다." ;;
-              *) echo "::error::$image 의 Grype 문턱 점검이 종료 코드 $code 로 끝났다. 점검이 실패한 것이다."; exit 1 ;;
-            esac
-            docker run --rm -e SYFT_CHECK_FOR_APP_UPDATE=false -v "$PWD/scan:/in:ro" "$SYFT_IMAGE" \
-              "docker-archive:/in/$image.tar" -o spdx-json > "out/sbom-$image.spdx.json"
+            scan_one "$image"
           done
+          # 단독 배포 compose 가 고정한 PostgreSQL 이미지도 같은 문턱으로 훑는다. 우리가 올리지 않는 이미지라 올린 것과의
+          # 대조(tested.txt)에는 들지 않고, 문턱을 넘으면 노트 맨 위의 경고에 `postgres` 라는 이름으로 오른다. 판은 그대로 나간다.
+          postgres=$(python3 tools/release_ci.py postgres-image)
+          docker pull --quiet "$postgres" > /dev/null
+          docker save "$postgres" -o scan/postgres.tar
+          scan_one postgres
           echo "warn=$warn" >> "$GITHUB_OUTPUT"
       # 노트는 모델을 부르지 않고 세션이 써 둔 원고와 커밋 제목으로 짠다. 문턱을 넘은 이미지가 있으면 노트 맨 위에 경고가 서야
       # 한다. 서지 않았으면 노트 도구와 점검의 판정이 어긋난 것이라 실패한다.
@@ -221,7 +231,8 @@ jobs:
           python3 tools/release.py notes --number "$NUMBER" \
             --grype serve=out/grype-serve.json --grype admin=out/grype-admin.json \
             --grype widget=out/grype-widget.json --grype portal=out/grype-portal.json \
-            --grype widget-admin=out/grype-widget-admin.json > out/notes.md
+            --grype widget-admin=out/grype-widget-admin.json \
+            --grype postgres=out/grype-postgres.json > out/notes.md
           if [ "$WARN" = true ] && ! grep -q '^## 경고' out/notes.md; then
             echo "::error::점검은 고칠 수 있는 Critical 을 찾았는데 노트에 경고가 없다."
             exit 1

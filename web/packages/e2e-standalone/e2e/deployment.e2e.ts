@@ -534,6 +534,42 @@ test("위젯 관리 서버는 uid 10001 로 돌고 이미지에 Agent OS 의 코
   expect(migrations).toContain("0001_sites.py");
 });
 
+test("두 서버 이미지에는 백업 도구 셋(pg_dump, pg_restore, psql)이 들어 있고 판이 PostgreSQL 18 이다", async () => {
+  for (const service of ["serve", "widget-admin"]) {
+    for (const tool of ["pg_dump", "pg_restore", "psql"]) {
+      const printed = await compose().inService(service, [tool, "--version"]);
+      expect(printed, `${service} 의 ${tool}`).toMatch(
+        new RegExp(`^${tool} \\(PostgreSQL\\) 18\\.`, "u"),
+      );
+    }
+  }
+});
+
+test("백업 볼륨은 두 서버 모두 uid 10001 의 소유이고 그 사용자가 쓸 수 있다", async () => {
+  for (const service of ["serve", "widget-admin"]) {
+    const owner = await compose().inService(service, ["stat", "-c", "%u:%g", "/data/backups"]);
+    expect(owner.trim(), `${service} 의 백업 폴더`).toBe("10001:10001");
+    // 읽기 전용 루트에서도 백업 볼륨에는 쓸 수 있어야 한다. 서버의 잠금 파일이 같은 폴더에 있어 지우는 것은 시험 파일뿐이다.
+    await compose().inService(service, [
+      "sh",
+      "-c",
+      "touch /data/backups/.e2e-write && rm /data/backups/.e2e-write",
+    ]);
+  }
+});
+
+test("serve 이미지는 볼륨에 가려지지 않는 둘째 자리에 예시 플러그인을 root 소유로 둔다", async () => {
+  const listed = await compose().inService("serve", ["ls", "/usr/share/agent-os/plugins/agents"]);
+  expect(listed.split("\n").map((line) => line.trim())).toContain("calc");
+  const owner = await compose().inService("serve", [
+    "stat",
+    "-c",
+    "%u:%g",
+    "/usr/share/agent-os/plugins",
+  ]);
+  expect(owner.trim()).toBe("0:0");
+});
+
 test("관리 화면의 중계가 로그인 쿠키로 플러그인을 켜고 쿠키 없이는 401 이다", async ({
   request,
 }) => {
@@ -600,6 +636,8 @@ test("루프백이 아닌 주소에 묶으려는 serve 는 예외 환경 변수 
       "/app/plugins",
       "--traces",
       "/tmp/traces",
+      "--backups",
+      "/tmp/backups",
       "--host",
       "0.0.0.0",
     ],
@@ -625,6 +663,8 @@ test("루프백이 아닌 주소에 묶으려는 위젯 관리 서버는 예외 
       image,
       "widget-admin",
       "serve",
+      "--backups",
+      "/tmp/backups",
       "--host",
       "0.0.0.0",
     ],

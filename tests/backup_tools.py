@@ -190,6 +190,47 @@ def hold_widget_lock(directory: Path) -> subprocess.Popen[str]:
     return _hold(code, directory)
 
 
+def hold_server_lock(directory: Path) -> subprocess.Popen[str]:
+    """다른 프로세스가 Agent OS 쪽 `.server.lock`을 쥐게 한다. 쥔 뒤에 돌아온다. 끝내려면
+    `kill()`한다."""
+    return _hold(_SERVER_LOCK_HOLDER.format(module="agent_os.adapters.backups"), directory)
+
+
+def hold_widget_server_lock(directory: Path) -> subprocess.Popen[str]:
+    """다른 프로세스가 위젯 쪽 `.server.lock`을 쥐게 한다. 쥔 뒤에 돌아온다. 끝내려면
+    `kill()`한다."""
+    return _hold(_SERVER_LOCK_HOLDER.format(module="widget_admin.backups"), directory)
+
+
+def server_lock_state(directory: Path, *, module: str) -> str:
+    """다른 프로세스에서 `.server.lock`을 걸어 본 결과. 쥘 수 있으면 `free`, 막히면 `busy`다."""
+    code = (
+        "import sys\n"
+        "from pathlib import Path\n"
+        f"from {module} import LocalBackups\n"
+        "lock = LocalBackups(Path(sys.argv[1])).try_server_lock()\n"
+        "print('free' if lock is not None else 'busy', flush=True)\n"
+    )
+    done = subprocess.run(
+        [sys.executable, "-c", code, str(directory)],
+        capture_output=True,
+        text=True,
+        check=True,
+        timeout=60,
+    )
+    return done.stdout.strip()
+
+
+_SERVER_LOCK_HOLDER = (
+    "import sys, time\n"
+    "from pathlib import Path\n"
+    "from {module} import LocalBackups\n"
+    "lock = LocalBackups(Path(sys.argv[1])).try_server_lock()\n"
+    "print('held' if lock is not None else 'busy', flush=True)\n"
+    "time.sleep(120)\n"
+)
+
+
 def _hold(code: str, directory: Path) -> subprocess.Popen[str]:
     process = subprocess.Popen(
         [sys.executable, "-c", code, str(directory)],

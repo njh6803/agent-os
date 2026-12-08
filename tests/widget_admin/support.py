@@ -7,7 +7,7 @@
 from __future__ import annotations
 
 import io
-from collections.abc import AsyncGenerator, Mapping
+from collections.abc import AsyncGenerator, Mapping, Sequence
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -18,6 +18,7 @@ from tests.postgres_support import plain
 from tools.database_for_tests import ScopedDatabase
 
 from widget_admin.database import DatabaseUrl, WidgetAdminDatabase, parse_database_url
+from widget_admin.main import main as real_main
 from widget_admin.server import create_app
 
 # 시험이 짧게 주는 다시 시도 시간과 시도 하나의 제한 시간. 기본값(30초, 5초)을 쓰면 시험이 느리다.
@@ -32,6 +33,24 @@ PATIENT_ATTEMPT = 8.0
 GENEROUS = 20.0
 # 비밀번호가 글에 실리는지 보려고 계정 이름과 다른, 알아볼 수 있는 값을 쓴다.
 SECRET = "leak_probe_pw"
+
+# `serve` 가 쥐는 백업 폴더. 시험마다 자기 폴더를 쓰도록 `conftest.py` 의 autouse 픽스처가 넣고
+# 뺀다. 같은 폴더를 나란히 도는 세션의 서버가 함께 쓰면 둘째가 뜨지 않는다(명세 ops-backup-upgrade
+# "서버 명령")
+SERVE_BACKUPS: list[Path] = []
+
+
+def serve_argv(argv: Sequence[str]) -> list[str]:
+    """`serve` 에 `--backups` 가 없으면 이 시험의 백업 폴더를 준다. 그 밖의 명령은 그대로 둔다."""
+    if argv[0] != "serve" or any(arg.startswith("--backups") for arg in argv):
+        return list(argv)
+    return [*argv, "--backups", str(SERVE_BACKUPS[-1])]
+
+
+def main_with_backups(argv: Sequence[str]) -> int:
+    """`widget_admin.main.main` 을 부르되 `serve` 에는 이 시험의 백업 폴더를 준다."""
+    return real_main(serve_argv(argv))
+
 
 # 위젯 설정의 열아홉 칸을 전부 채운 값. 답의 열쇠는 `schema_version` 과 이 열아홉이다.
 FULL_SETTINGS: Mapping[str, object] = {

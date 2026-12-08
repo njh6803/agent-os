@@ -4,6 +4,12 @@
 의 service container(`.github/workflows/ci.yml`)는 같은 이미지를 쓰는 약속이다. 한 자리만 올리면
 운영자의 배포와 이 PC 의 시험과 CI 의 시험이 다른 PostgreSQL 에서 돈다.
 
+서버 이미지 둘(`deploy/images/serve.Dockerfile`, `widget-admin.Dockerfile`)도 같은 약속에 든다. 백업
+도구(`pg_dump`, `pg_restore`, `psql`)를 데이터베이스와 같은 PostgreSQL 이미지에서 꺼내 오기 때문이다
+(ops-backup-upgrade 03). 도구의 판이 데이터베이스의 판과 어긋나면 덤프를 복원하지 못한다. Dockerfile
+은 `ARG POSTGRES_IMAGE=postgres@sha256:…` 한 줄과 그 값을 쓰는 `FROM ${POSTGRES_IMAGE} AS postgres`
+한 줄을 읽는다.
+
 글에서 `image:` 줄을 읽는 얕은 읽기다. YAML 을 풀지 않으므로 줄 앞에 `#` 이 붙은 주석의 줄은
 건너뛰고, 한 줄에 쓴 `image: postgres@sha256:…` 만 본다. 여러 줄로 접은 값이나 앵커로 가져온 값은 못
 본다.
@@ -12,15 +18,22 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Mapping
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 COMPOSE = ROOT / "compose.test.yaml"
 STANDALONE = ROOT / "deploy" / "standalone" / "compose.yaml"
 CI = ROOT / ".github" / "workflows" / "ci.yml"
+DOCKERFILES = {
+    "deploy/images/serve.Dockerfile": ROOT / "deploy" / "images" / "serve.Dockerfile",
+    "deploy/images/widget-admin.Dockerfile": ROOT / "deploy" / "images" / "widget-admin.Dockerfile",
+}
 
 _IMAGE = re.compile(r"^[ \t]*-?[ \t]*image:[ \t]*(?P<value>[^\s#]+)", re.MULTILINE)
 _DIGEST = re.compile(r"sha256:[0-9a-f]{64}")
+_ARG = re.compile(r"^ARG[ \t]+POSTGRES_IMAGE=(?P<value>\S+)", re.MULTILINE)
+_FROM = re.compile(r"^FROM[ \t]+\$\{POSTGRES_IMAGE\}[ \t]+AS[ \t]+postgres[ \t]*$", re.MULTILINE)
 
 _STANDALONE_NAME = "deploy/standalone/compose.yaml"
 
@@ -83,6 +96,34 @@ def pin_problems(compose_text: str, ci_text: str, standalone_text: str) -> list[
     ]
 
 
+def dockerfile_problems(compose_text: str, dockerfiles: Mapping[str, str]) -> list[str]:
+    """서버 이미지의 Dockerfile 이 백업 도구를 꺼내 오는 PostgreSQL 이미지가 기준과 다른 까닭들.
+
+    Dockerfile 마다 `ARG POSTGRES_IMAGE=` 한 줄과 그 값을 쓰는 `FROM` 한 줄이 있어야 하고, 값이
+    `compose.test.yaml` 과 같은 digest 여야 한다. 읽은 Dockerfile 이 하나도 없으면 같다고 하지
+    않는다.
+    """
+    composed = postgres_images(compose_text)
+    pinned = digest_of(composed[0]) if len(composed) == 1 else None
+    if pinned is None:
+        return ["compose.test.yaml 의 기준 digest 를 읽지 못했다"]
+    if not dockerfiles:
+        return ["PostgreSQL 이미지를 쓰는 Dockerfile 을 하나도 읽지 못했다"]
+    problems: list[str] = []
+    for name, text in dockerfiles.items():
+        values = [match.group("value") for match in _ARG.finditer(text)]
+        if len(values) != 1:
+            problems.append(f"{name} 에 `ARG POSTGRES_IMAGE=` 줄이 하나여야 한다: {len(values)}개")
+            continue
+        if digest_of(values[0]) != pinned:
+            problems.append(
+                f"{name} 의 PostgreSQL 이미지가 compose.test.yaml 과 다르다: {values[0]}"
+            )
+        if len(_FROM.findall(text)) != 1:
+            problems.append(f"{name} 에 `FROM ${{POSTGRES_IMAGE}} AS postgres` 줄이 하나여야 한다")
+    return problems
+
+
 COMPOSE_SAMPLE = """\
 services:
   postgres:
@@ -134,6 +175,75 @@ def test_이_저장소의_PostgreSQL_이미지는_세_자리가_같은_digest다
     missing = f"ci.yml 에 PostgreSQL service container 가 없다 ({len(ci_images)}개)"
     assert len(ci_images) >= 1, missing
     assert pin_problems(compose_text, ci_text, standalone_text) == []
+
+
+def test_이_저장소의_서버_이미지는_백업_도구를_같은_digest_의_PostgreSQL_에서_꺼낸다() -> None:
+    texts = {name: path.read_text(encoding="utf-8") for name, path in DOCKERFILES.items()}
+    assert len(texts) == DOCKERFILE_COUNT
+    assert dockerfile_problems(COMPOSE.read_text(encoding="utf-8"), texts) == []
+
+
+DOCKERFILE_COUNT = 2
+DOCKERFILE_SAMPLE = """\
+ARG POSTGRES_IMAGE=postgres@sha256:{digest}
+FROM ${{POSTGRES_IMAGE}} AS postgres
+FROM python AS final
+"""
+
+
+def test_Dockerfile_의_digest_가_같으면_문제가_없다() -> None:
+    compose_text, _, _ = _samples()
+    sample = DOCKERFILE_SAMPLE.format(digest=OLD)
+    assert dockerfile_problems(compose_text, {"serve": sample, "widget": sample}) == []
+
+
+def test_Dockerfile_의_digest_가_다르면_그_Dockerfile_만_잡는다() -> None:
+    compose_text, _, _ = _samples()
+    dockerfiles = {
+        "serve": DOCKERFILE_SAMPLE.format(digest=OLD),
+        "widget": DOCKERFILE_SAMPLE.format(digest=NEW),
+    }
+    assert dockerfile_problems(compose_text, dockerfiles) == [
+        f"widget 의 PostgreSQL 이미지가 compose.test.yaml 과 다르다: postgres@sha256:{NEW}"
+    ]
+
+
+def test_Dockerfile_이_태그만_쓰면_잡는다() -> None:
+    compose_text, _, _ = _samples()
+    tagged = DOCKERFILE_SAMPLE.format(digest=OLD).replace(f"@sha256:{OLD}", ":18")
+    assert dockerfile_problems(compose_text, {"serve": tagged}) == [
+        "serve 의 PostgreSQL 이미지가 compose.test.yaml 과 다르다: postgres:18"
+    ]
+
+
+def test_Dockerfile_에_ARG_줄이_없으면_잡는다() -> None:
+    compose_text, _, _ = _samples()
+    without = "FROM ${POSTGRES_IMAGE} AS postgres\n"
+    assert dockerfile_problems(compose_text, {"serve": without}) == [
+        "serve 에 `ARG POSTGRES_IMAGE=` 줄이 하나여야 한다: 0개"
+    ]
+
+
+def test_Dockerfile_이_그_값을_FROM_에서_쓰지_않으면_잡는다() -> None:
+    compose_text, _, _ = _samples()
+    unused = f"ARG POSTGRES_IMAGE=postgres@sha256:{OLD}\nFROM python AS final\n"
+    assert dockerfile_problems(compose_text, {"serve": unused}) == [
+        "serve 에 `FROM ${POSTGRES_IMAGE} AS postgres` 줄이 하나여야 한다"
+    ]
+
+
+def test_읽은_Dockerfile_이_없으면_같다고_하지_않는다() -> None:
+    compose_text, _, _ = _samples()
+    assert dockerfile_problems(compose_text, {}) == [
+        "PostgreSQL 이미지를 쓰는 Dockerfile 을 하나도 읽지 못했다"
+    ]
+
+
+def test_Dockerfile_검사는_기준_compose_를_읽지_못하면_같다고_하지_않는다() -> None:
+    sample = DOCKERFILE_SAMPLE.format(digest=OLD)
+    assert dockerfile_problems("services: {}\n", {"serve": sample}) == [
+        "compose.test.yaml 의 기준 digest 를 읽지 못했다"
+    ]
 
 
 def test_같은_digest_면_문제가_없다() -> None:

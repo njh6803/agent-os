@@ -34,7 +34,7 @@ from cryptography.hazmat.primitives.asymmetric.rsa import RSAPublicKey
 from cryptography.hazmat.primitives.serialization import load_pem_public_key
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, ValidationError
 
-from agent_os.adapters.backups import LocalBackups, ToolConnection
+from agent_os.adapters.backups import HeldLock, LocalBackups, ToolConnection
 from agent_os.adapters.clock import SystemClock
 from agent_os.adapters.filesystem import FilesystemPlugins
 from agent_os.adapters.jsonl import TRACE_SCHEMA_VERSION, JsonlTrace
@@ -73,6 +73,7 @@ from agent_os.channel.http.limits import DEFAULT_CONCURRENT_RUNS
 from agent_os.core.ports import PluginError
 from agent_os.core.run import DEFAULT_RUN_TIMEOUT_SECONDS
 from agent_os.http.accounts import AccountStore
+from agent_os.http.backups import SERVER_BUSY_MESSAGE, sweep_if_free
 from agent_os.http.login_tokens import read_login_durations
 from agent_os.http.sites import PRINCIPAL_SEPARATOR, Site, SiteKey, SiteLimits, Sites
 from agent_os.sdk import (
@@ -264,32 +265,68 @@ def _serve(args: ServeArgs) -> int:
     if problems or not isinstance(sites, Sites) or isinstance(database_url, str):
         sys.stderr.write("".join(f"{problem}\n" for problem in problems))
         return EXIT_FAILED
-    database = _build_database(database_url)
-    uvicorn.run(
-        create_app(
-            plugins=FilesystemPlugins(args.plugins_root),
-            trace=JsonlTrace(args.traces),
-            models=ManifestModels(),
-            default_model=_default_model(args.model),
-            tools=McpTools(),
-            clock=SystemClock(),
-            principal=Principal(user),
-            sites=sites,
-            run_timeout_seconds=args.run_timeout_seconds,
-            end_user_concurrent_runs=args.end_user_concurrent_runs,
-            stderr=sys.stderr,
-            database=database,
-            accounts=database.accounts(),
-            login_durations=durations,
-        ),
-        host=args.host,
-        port=args.port,
-        timeout_graceful_shutdown=SHUTDOWN_GRACE_SECONDS,
-        # `auto` 는 앱이 수명을 모른다고 보면 경고만 찍고 소켓을 연다. 데이터베이스를 확인하지 못한
-        # 서버가 뜨는 길이라, 수명은 늘 켜고 확인이 막으면 uvicorn 이 3 으로 끝나게 한다(ADR 0066).
-        lifespan="on",
-    )
+    # 서버 잠금은 설정을 다 확인한 뒤, 소켓을 열기 전에 쥔다. 같은 백업 폴더로 서버가 이미 떠 있거나
+    # 복원이 도는 중이면 뜨지 않는다(명세 "한 번에 하나")
+    volume = LocalBackups(args.backups)
+    server_lock = _hold_server_lock(volume)
+    if server_lock is None:
+        return EXIT_FAILED
+    try:
+        _sweep_on_start(volume)
+        database = _build_database(database_url)
+        uvicorn.run(
+            create_app(
+                plugins=FilesystemPlugins(args.plugins_root),
+                trace=JsonlTrace(args.traces),
+                models=ManifestModels(),
+                default_model=_default_model(args.model),
+                tools=McpTools(),
+                clock=SystemClock(),
+                principal=Principal(user),
+                sites=sites,
+                run_timeout_seconds=args.run_timeout_seconds,
+                end_user_concurrent_runs=args.end_user_concurrent_runs,
+                stderr=sys.stderr,
+                database=database,
+                accounts=database.accounts(),
+                login_durations=durations,
+            ),
+            host=args.host,
+            port=args.port,
+            timeout_graceful_shutdown=SHUTDOWN_GRACE_SECONDS,
+            # `auto` 는 앱이 수명을 모른다고 보면 경고만 찍고 소켓을 연다. 데이터베이스를 확인하지
+            # 못한 서버가 뜨는 길이라, 수명은 늘 켜고 확인이 막으면 uvicorn 이 3 으로 끝나게 한다
+            # (ADR 0066).
+            lifespan="on",
+        )
+    finally:
+        server_lock.release()
     return EXIT_FINISHED
+
+
+def _hold_server_lock(volume: LocalBackups) -> HeldLock | None:
+    """백업 폴더의 `.server.lock`을 쥔다. 쥐었으면 그것을, 못 쥐었으면 한 줄을 찍고 `None`이다.
+
+    폴더가 없으면 만든다. 폴더를 쓰지 못하면(읽기 전용 같은 것) 그 사실을 한 줄로 찍고 `None`이다.
+    """
+    try:
+        volume.prepare()
+        lock = volume.try_server_lock()
+    except OSError as error:
+        sys.stderr.write(f"백업 폴더를 쓰지 못했다({type(error).__name__}).\n")
+        return None
+    if lock is None:
+        sys.stderr.write(f"{SERVER_BUSY_MESSAGE}\n")
+    return lock
+
+
+def _sweep_on_start(volume: LocalBackups) -> None:
+    """서버가 뜰 때 남은 `.partial`을 치운다. 치우지 못해도 서버는 뜬다(명세 "만들다 만 것
+    치우기")."""
+    try:
+        sweep_if_free(volume, SystemClock())
+    except OSError as error:
+        sys.stderr.write(f"만들다 만 것을 치우지 못했다({type(error).__name__}).\n")
 
 
 def _read_database_url() -> DatabaseUrl | str:

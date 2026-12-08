@@ -61,6 +61,7 @@ ENDING_PARTIAL = ".tar.partial"
 ENDING_FAILED = ".failed.json"
 
 BUSY_MESSAGE = "다른 백업이나 복원이 도는 중이다."
+SERVER_BUSY_MESSAGE = "같은 백업 폴더를 쓰는 서버가 떠 있거나 복원이 도는 중이다."
 INTERRUPTED_REASON = "만드는 중에 서버나 명령이 꺼졌다."
 UNREADABLE_TAR_REASON = "머리 정보를 읽지 못했다."
 UNREADABLE_RECORD_REASON = "기록을 읽지 못했다."
@@ -325,6 +326,8 @@ class BackupVolume(Protocol):
 
     def try_lock(self) -> BackupLock | None: ...
 
+    def try_server_lock(self) -> BackupLock | None: ...
+
     def files(self) -> Sequence[StoredFile]: ...
 
     def create(
@@ -438,6 +441,20 @@ def sweep_interrupted(volume: BackupVolume, clock: Clock) -> list[str]:
         )
         volume.write_failure(failure_stems(named.name), record)
     return swept
+
+
+def sweep_if_free(volume: BackupVolume, clock: Clock) -> list[str]:
+    """`.backup.lock`을 기다리지 않고 걸어 보아, 쥐었을 때만 남은 `.partial`을 치운 뒤 바로 푼다.
+    서버가 뜰 때 부른다(명세 "만들다 만 것 치우기"). 쥐지 못하면 그 `.partial`은 지금 만들어지고
+    있는 것이라 건드리지 않고, 서버는 그래도 뜬다. 치운 이름을 돌려준다.
+    """
+    lock = volume.try_lock()
+    if lock is None:
+        return []
+    try:
+        return sweep_interrupted(volume, clock)
+    finally:
+        lock.release()
 
 
 @dataclass(frozen=True)

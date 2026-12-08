@@ -9,6 +9,7 @@
 //   넘긴다(`relay.ts`).
 
 import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { createDatabase, succeed } from "./database.ts";
 import { until } from "./process.ts";
 import type { Stack } from "./stack.ts";
@@ -43,7 +44,16 @@ export async function startWidgetAdmin(stack: Stack, python: string): Promise<Wi
   const serve = stack.launch(
     "widget-admin",
     python,
-    ["-m", "widget_admin.main", "serve", "--port", "0"],
+    // 서버는 백업 폴더의 `.server.lock` 을 쥔다. 묶음마다 자기 폴더를 써야 나란히 도는 세션의 서버와 다투지 않는다.
+    [
+      "-m",
+      "widget_admin.main",
+      "serve",
+      "--port",
+      "0",
+      "--backups",
+      join(stack.work, "widget-admin-backups"),
+    ],
     tmpdir(),
     { ...process.env, PYTHONUTF8: "1", [WIDGET_ADMIN_DATABASE_URL_ENV]: databaseUrl },
   );
