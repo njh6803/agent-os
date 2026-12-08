@@ -37,6 +37,7 @@ import errno
 import gzip
 import io
 import os
+import posixpath
 import shutil
 import subprocess
 import sys
@@ -410,8 +411,19 @@ class LocalBackups:
         return StepResult(ok=True)
 
     def usable_folder(self, folder: Path) -> bool:
-        """폴더가 있고 이 명령이 쓸 수 있는지."""
-        return folder.is_dir() and os.access(folder, os.W_OK | os.X_OK)
+        """폴더가 있고 이 명령이 쓸 수 있는지. 폴더를 비우는 단계가 하는 열거까지 해 본다.
+
+        쓰기와 실행 권한만 있고 읽기 권한이 없는 폴더는 `os.access`를 지나지만, 데이터베이스를
+        커밋한 뒤 비우는 단계에서 열거에 실패해 일부만 복원된 채 멈춘다.
+        """
+        if not folder.is_dir() or not os.access(folder, os.W_OK | os.X_OK):
+            return False
+        try:
+            with os.scandir(folder):
+                pass
+        except OSError:
+            return False
+        return True
 
     def folders_overlap(self, plugins_root: Path, traces: Path) -> bool:
         """백업 폴더와 두 복원 폴더 가운데 어느 둘이 같거나 하나가 다른 하나 안에 있는지.
@@ -806,10 +818,16 @@ def _bundle(path: Path, member: str) -> Generator[tarfile.TarFile]:
 
 def _check_bundle(path: Path, member: str, folder: Path) -> None:
     """묶음을 디스크에 풀지 않고 끝까지 읽는다. 푸는 것과 같은 거름(`data`)을 지나지 못하는 것이
-    있으면 실패다."""
+    있으면 실패다. 하드링크는 대상이 앞서 나온 파일이어야 한다. 거름은 대상이 있는지 보지 않아
+    대상이 없는 링크가 지나가면, 풀 때 폴더를 비운 뒤에야 `KeyError`로 실패한다."""
+    earlier: set[str] = set()
     with _bundle(path, member) as bundle:
         for entry in bundle:
-            tarfile.data_filter(entry, str(folder))
+            filtered = tarfile.data_filter(entry, str(folder))
+            if filtered.islnk() and posixpath.normpath(filtered.linkname) not in earlier:
+                raise tarfile.TarError(f"하드링크의 대상이 앞서 나온 파일이 아니다: {entry.name}")
+            if filtered.isreg() or filtered.islnk():
+                earlier.add(posixpath.normpath(filtered.name))
             _drain(bundle, entry)
 
 

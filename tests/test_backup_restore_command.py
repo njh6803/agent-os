@@ -17,7 +17,7 @@ import subprocess
 import sys
 import tarfile
 import time
-from collections.abc import Callable, Generator
+from collections.abc import Callable, Generator, Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -418,6 +418,96 @@ async def test_폴더_밖을_가리키는_묶음은_거절한다(
     assert "트레이스 묶음" in capsys.readouterr().err
     assert "obu_extra" in await tables(database)
     assert not (folders.traces.parent / "escaped.txt").exists()
+
+
+def _traces_bundle(entries: list[tuple[str, str, str]]) -> bytes:
+    """트레이스 묶음(gzip tar)을 짓는다. 항목은 (종류, 이름, 내용이나 링크 대상)이고 종류는
+    `file`이나 `hardlink`다."""
+    buffer = io.BytesIO()
+    with tarfile.open(fileobj=buffer, mode="w:gz") as inner:
+        for kind, name, value in entries:
+            info = tarfile.TarInfo(name)
+            if kind == "hardlink":
+                info.type = tarfile.LNKTYPE
+                info.linkname = value
+                inner.addfile(info)
+            else:
+                data = value.encode("utf-8")
+                info.size = len(data)
+                inner.addfile(info, io.BytesIO(data))
+    return buffer.getvalue()
+
+
+@pytest.mark.parametrize(
+    "entries",
+    [
+        pytest.param([("hardlink", "b.jsonl", "ghost.jsonl")], id="대상이_묶음에_없다"),
+        pytest.param(
+            [("hardlink", "b.jsonl", "a.jsonl"), ("file", "a.jsonl", "x\n")],
+            id="대상이_뒤에_나온다",
+        ),
+    ],
+)
+async def test_대상이_앞에_없는_하드링크_묶음은_지우기_전에_거절한다(
+    entries: list[tuple[str, str, str]],
+    database: ScopedDatabase,
+    folders: Folders,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    name = _make_backup(database, folders, monkeypatch)
+    bundle = _traces_bundle(entries)
+
+    def broken_link(members: list[tuple[str, bytes]]) -> list[tuple[str, bytes]]:
+        return [(n, bundle if n == "traces.tar.gz" else d) for n, d in members]
+
+    _rewrite(folders, name, broken_link)
+    await _add_table(database)
+    before = folders.tree(folders.traces)
+    capsys.readouterr()
+    assert main(folders.restore_args(name)) == 1
+    assert "트레이스 묶음" in capsys.readouterr().err
+    assert "obu_extra" in await tables(database)
+    assert folders.tree(folders.traces) == before
+
+
+async def test_대상이_앞에_있는_하드링크_묶음은_받는다(
+    database: ScopedDatabase,
+    folders: Folders,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    name = _make_backup(database, folders, monkeypatch)
+    bundle = _traces_bundle([("file", "a.jsonl", "x\n"), ("hardlink", "b.jsonl", "a.jsonl")])
+
+    def linked(members: list[tuple[str, bytes]]) -> list[tuple[str, bytes]]:
+        return [(n, bundle if n == "traces.tar.gz" else d) for n, d in members]
+
+    _rewrite(folders, name, linked)
+    capsys.readouterr()
+    assert main(folders.restore_args(name)) == 0
+    assert folders.tree(folders.traces) == {"a.jsonl": "x\n", "b.jsonl": "x\n"}
+
+
+def test_폴더를_열거할_수_없으면_쓸_수_없는_폴더다(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """쓰기와 실행 권한만 있고 읽기 권한이 없는 폴더는 `os.access`를 지나지만, 폴더를 비우는
+    단계가 열거에 실패한다. 윈도에서는 그 권한 조합을 만들 수 없어 열거 실패를 흉내 낸다."""
+    folder = tmp_path / "plugins"
+    folder.mkdir()
+    volume = LocalBackups(tmp_path / "backups")
+    assert volume.usable_folder(folder)
+
+    real_scandir = os.scandir
+
+    def refusing(path: Path) -> Iterator[os.DirEntry[str]]:
+        if Path(path) == folder:
+            raise PermissionError(13, "Permission denied", str(path))
+        return real_scandir(path)
+
+    monkeypatch.setattr(backups_module.os, "scandir", refusing)
+    assert not volume.usable_folder(folder)
 
 
 @pytest.mark.parametrize(
