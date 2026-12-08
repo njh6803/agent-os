@@ -620,7 +620,7 @@ export interface components {
     };
     /**
      * BackupStarted
-     * @description 띄운 '지금 백업'의 이름. 목록에서 이 이름의 행이 만드는 중이거나 끝난 모습으로 보인다.
+     * @description 띄운 '지금 백업'의 이름. 목록에는 잠시 뒤에 만드는 중이거나 끝난 행으로 나타난다.
      */
     BackupStarted: {
       /** Name */

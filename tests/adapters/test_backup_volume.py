@@ -12,6 +12,7 @@ import json
 import shutil
 import tarfile
 from pathlib import Path
+from typing import NamedTuple
 
 import pytest
 
@@ -106,14 +107,45 @@ def test_지우기는_폴더_밖을_가리키는_이름을_거절한다(tmp_path
     assert outside.read_bytes() == "남겨야 한다".encode()
 
 
-def test_남은_자리는_백업_폴더가_든_디스크에_물은_값이다(tmp_path: Path) -> None:
-    assert LocalBackups(tmp_path).free_bytes() == shutil.disk_usage(tmp_path).free
+class _DiskUsage(NamedTuple):
+    """`shutil.disk_usage`가 돌려주는 값과 같은 칸의 대역."""
+
+    total: int
+    used: int
+    free: int
 
 
-def test_없는_백업_폴더의_남은_자리는_있는_위쪽_폴더에_묻는다(tmp_path: Path) -> None:
+def _disk_usage_asked(monkeypatch: pytest.MonkeyPatch, free: int) -> list[Path]:
+    """`shutil.disk_usage`를 고정한 값으로 바꾸고 어느 경로에 물었는지 모은다. 실제 디스크 값을 두
+    번 읽어 견주면 같은 디스크에 쓰는 다른 프로세스(나뉘어 도는 pytest, 다른 세션)가 그 사이에 값을
+    바꿔 빨개진다."""
+    asked: list[Path] = []
+
+    def fixed(path: Path) -> _DiskUsage:
+        asked.append(Path(path))
+        return _DiskUsage(total=free * 2, used=free, free=free)
+
+    monkeypatch.setattr(shutil, "disk_usage", fixed)
+    return asked
+
+
+def test_남은_자리는_백업_폴더가_든_디스크에_물은_값이다(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    asked = _disk_usage_asked(monkeypatch, 12345)
+
+    assert LocalBackups(tmp_path).free_bytes() == 12345
+    assert asked == [tmp_path]
+
+
+def test_없는_백업_폴더의_남은_자리는_있는_위쪽_폴더에_묻는다(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     missing = tmp_path / "not" / "yet"
+    asked = _disk_usage_asked(monkeypatch, 777)
 
-    assert LocalBackups(missing).free_bytes() == shutil.disk_usage(tmp_path).free
+    assert LocalBackups(missing).free_bytes() == 777
+    assert asked == [tmp_path]
     assert not missing.exists()
 
 

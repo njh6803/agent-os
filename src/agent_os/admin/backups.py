@@ -101,7 +101,7 @@ class BackupPage(BaseModel):
 
 
 class BackupStarted(BaseModel):
-    """띄운 '지금 백업'의 이름. 목록에서 이 이름의 행이 만드는 중이거나 끝난 모습으로 보인다."""
+    """띄운 '지금 백업'의 이름. 목록에는 잠시 뒤에 만드는 중이거나 끝난 행으로 나타난다."""
 
     model_config = _MODEL_CONFIG
 
@@ -133,9 +133,12 @@ def decode_cursor(text: str) -> BackupCursor:
         raise ValueError("커서의 문자 집합이나 길이가 맞지 않다")
     try:
         wire = _CursorWire.model_validate_json(b64url_decode(text))
-    except (binascii.Error, ValidationError) as error:
+        # 날짜 범위의 끝에 가까운 시각은 UTC로 옮기다 `OverflowError`가 난다. 그대로 두면 422가
+        # 아니라 500이 된다
+        started_at = wire.started_at.astimezone(UTC)
+    except (binascii.Error, ValidationError, OverflowError) as error:
         raise ValueError("앞 쪽의 next_cursor가 아니다") from error
-    return BackupCursor(started_at=wire.started_at.astimezone(UTC), name=wire.name)
+    return BackupCursor(started_at=started_at, name=wire.name)
 
 
 def backups_router(*, admin: BackupAdmin) -> APIRouter:

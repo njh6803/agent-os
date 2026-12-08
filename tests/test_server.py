@@ -4212,6 +4212,16 @@ def test_백업_커서의_해독은_문자_집합이_틀리면_혼자서도_거�
         admin_backups.decode_cursor(text)
 
 
+@pytest.mark.parametrize("started_at", ["0001-01-01T00:00:00+01:00", "9999-12-31T23:59:59-01:00"])
+def test_백업_커서의_시각이_UTC로_옮기면_범위를_벗어나면_거절한다(started_at: str) -> None:
+    """문자 집합과 JSON 모양은 맞지만 UTC로 옮기면 날짜 범위를 벗어나는 시각이다. 예외가
+    `OverflowError`로 새면 422가 아니라 500이 된다."""
+    body = json.dumps({"started_at": started_at, "name": BACKUP}).encode()
+
+    with pytest.raises(ValueError):
+        admin_backups.decode_cursor(admin_traces.b64url_encode(body))
+
+
 async def test_지우기는_그_이름의_tar_하나만_지우고_204다(stderr: io.StringIO) -> None:
     volume = FakeBackups(_two_months())
     async with _serving(_backup_app(volume, stderr)) as c:
