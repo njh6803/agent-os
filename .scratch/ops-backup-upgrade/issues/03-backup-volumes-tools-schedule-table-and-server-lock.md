@@ -8,7 +8,7 @@
 
 **Blocked by:** 01, 02
 
-**Status:** in-progress
+**Status:** done
 
 ### 먼저 볼 것
 
@@ -56,4 +56,4 @@
 
 - [x] `CLAUDE.md`의 검증 명령이 모두 초록이다
 - [x] 단독 배포 e2e(`pnpm -C web/packages/e2e-standalone exec playwright test`)를 로컬에서 친다. 배포 파일 묶음, 이미지 Dockerfile, 서버의 시작 인자, 단독 배포 e2e를 고쳤기 때문이다(Docker와 빈 80·443·3000·8443 포트가 든다)
-- [ ] `src/agent_os/main.py`와 `src/agent_os/channel/`을 고치므로 `-m llm`과 로컬 모델 시험(`--yes` 없이 쳐 비용을 사용자에게 보인 뒤)을 친다. 서버를 띄우는 e2e의 자리(`web/packages/e2e-stack`, `web/apps/admin/e2e/stack.ts`)를 고치므로 그 자리를 쓰는 관리 화면, 위젯, 위젯 테스트 페이지의 e2e도 로컬에서 친다(명세 "LLM 시험의 계기")
+- [x] `src/agent_os/main.py`와 `src/agent_os/channel/`을 고치므로 `-m llm`과 로컬 모델 시험(`--yes` 없이 쳐 비용을 사용자에게 보인 뒤)을 친다. 서버를 띄우는 e2e의 자리(`web/packages/e2e-stack`, `web/apps/admin/e2e/stack.ts`)를 고치므로 그 자리를 쓰는 관리 화면, 위젯, 위젯 테스트 페이지의 e2e도 로컬에서 친다(명세 "LLM 시험의 계기")

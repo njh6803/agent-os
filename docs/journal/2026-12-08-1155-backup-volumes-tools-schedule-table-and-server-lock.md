@@ -72,7 +72,7 @@
 - `uv run --env-file ../../../.env pytest -m llm -q`: 24개 통과, 실패 0.
 - 업그레이드 노트 프로브 `bash .scratch/ops-backup-upgrade/probes/upgrade_note/probe.sh`: 측정 43, 측정 아님 0(노트의 명령을 고치지 않은 판이다. 노트 문장은 그 뒤 세 곳을 고쳤고 명령은 바뀌지 않았다).
 - 새 `claude -p` 세션의 카나리아: `widget_admin_rule_server_lock.toml`(새, 이 티켓이 더한 항목) 통과 4, "없음" 섞임 0. 실험군 셋이 두 구절을 글자 그대로 옮겼고 대조군은 "없음"이었다. `adapters_rule_backup_lock.toml`(같은 `adapters.md`의 잠금 항목을 고쳤다)도 다시 돌려 통과 4, "없음" 섞임 0이었다. 둘 다 `tools/canary.py`가 찍은 집계다.
-- **로컬 모델 시험은 돌리지 못했다.** 규약은 `uv run --env-file ../../../.env python tools/llm_local.py run`을 `--yes` 없이 쳐 예상 비용을 사용자에게 보인 뒤에만 `--yes`로 돌리는 것이다. 어림은 Runpod 웹 요약(2026-11-13, 원문 대조 안 함)의 시간당 값으로 RTX A5000 파드 둘 약 30분에 $0.27(90분 상한 $0.81)이다. 위임한 세션이 사용자의 허락("로컬 모델 시험 돌려도 돼")을 전해 `--yes`로 쳤으나 자동 모드 분류기가 Runpod 대여 실행을 거부했다(이 세션이 본 결과, 분류기의 이유는 "Destructive or Unwanted Actions"). 거부는 우회하지 않았다. 사용자가 "네, PR 먼저"라고 답해(위임한 세션이 전했다) 이 시험은 PR을 연 뒤에 사용자가 직접 돌리거나 권한을 허용할 때 돌린다.
+- **로컬 모델 시험**(`uv run --env-file ../../../.env python tools/llm_local.py run --yes`): 4개 통과, 종료 코드 0이다(이 세션이 쳐서 출력을 본 것). 공유 A40 한 대로 364초(`elapsed_seconds` 364.3), 시간당 0.59달러(가격표 날짜 2026-11-13)라 비용은 약 $0.06이다(곱셈으로 어림. 청구서는 보지 않았다). 토큰 합계는 입력 6191, 출력 164, 호출 4, 트레이스 2이고 `llm_local.py sweep`은 이 브랜치의 상태 폴더를 치웠다고 찍었다. 처음에는 위임한 세션이 사용자의 허락을 전해 쳤으나 자동 모드 분류기가 Runpod 대여 실행을 거부했고, 거부는 우회하지 않았다. PR을 연 뒤 사용자가 이 세션에 직접 "로컬 모델 시험 허용할게, 돌려"라고 해 다시 쳤고 이번에는 거부 없이 돌았다.
 
 ## PR 직전 리뷰
 
@@ -103,6 +103,6 @@
 ## 다음
 
 - **프로브 `upgrade_note/probe.sh`를 보강한다(PR 직전 리뷰가 보류한 Minor 셋).** 표지 파일을 볼륨마다 따로 읽고, `widget-admin serve`를 `--backups` 없이 띄웠을 때의 오류 글도 본다. 노트의 명령은 바뀌지 않으므로 한 바퀴를 다시 돌려 측정 수를 갱신한다.
-- **로컬 모델 시험을 돌리고 티켓을 닫는다.** 사용자가 직접 `uv run --env-file ../../../.env python tools/llm_local.py run --yes`를 치거나 이 세션의 권한을 허용하면 돌리고, 끝나면 `llm_local.py sweep`도 돌려 남은 서버와 상태 폴더를 치운다. 결과(통과 수와 토큰 합계)는 이 일지와 PR 본문에 적는다. 티켓의 `Status`는 그 한 항목(로컬 모델 시험)이 남아 `in-progress`다. 시험이 통과하면 그 칸을 체크하고 `Status: done`으로 바꾸고 `uv run python tools/plan_table.py`를 돌려 `.scratch/plan.md`와 같은 커밋에 싣는다. PR의 CI는 가리키는 티켓이 `done`인지 보므로(`tools/check_ticket.py --ci`) 닫기 전에는 그 검사가 빨갛다.
+- **티켓 03은 닫았다.** 로컬 모델 시험이 통과해 마지막 항목을 체크하고 `Status: done`으로 바꿨으며 `uv run python tools/plan_table.py`로 `.scratch/plan.md`를 다시 만들어 같은 커밋에 실었다. PR의 `ticket` 검사(티켓이 `done`이어야 초록)는 이 커밋으로 풀린다.
 - **티켓 04(복원 명령)가 `.server.lock`을 쥔다.** 서버가 떠 있는 동안 복원이 돌지 않게 하는 길이 서버가 그 잠금을 쥐는 것 하나라서, 이 변경이 그 전제를 지었다. 복원 명령이 `.backup.lock`도 함께 쥔다. 규칙 파일 두 곳의 "들어오면" 문장은 그때 현재형으로 고친다.
 - **봇 리뷰가 보류한 `try_lock`의 명령·질의 섞임과 목록이 폴더를 바꾸는 것은 티켓 06이 정한다.**
