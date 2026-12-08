@@ -34,14 +34,18 @@
 from __future__ import annotations
 
 import errno
+import gzip
 import io
 import os
+import shutil
 import subprocess
 import sys
 import tarfile
 import tempfile
 import time
-from collections.abc import Callable, Iterable, Sequence
+import zlib
+from collections.abc import Callable, Generator, Iterable, Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import IO, Literal
@@ -97,6 +101,39 @@ class CreateOutcome:
 _DONE = CreateOutcome(None, None, "")
 
 
+@dataclass(frozen=True)
+class Inspection:
+    """묶음을 헤더만 훑어 본 결과. `readable`이 아니면 끝까지 훑지 못한 것이다. `manifest`는 첫
+    멤버가 머리 정보 파일일 때 그 글이다."""
+
+    readable: bool
+    members: tuple[str, ...]
+    manifest: str | None
+
+
+@dataclass(frozen=True)
+class StepResult:
+    """복원의 한 단계를 한 결과. `tool_error`는 도구나 파일이 낸 오류 글이다."""
+
+    ok: bool
+    tool_error: str = ""
+
+
+# 복원이 데이터베이스를 비우는 문장들. 스키마의 주인과 권한과 설명을 처음 값으로 되돌리는 세 문장이
+# 뒤따른다(프로브 `restore_tools`와 `pg_tools_and_major`의 C3).
+_RESET_SQL = (
+    b"DROP SCHEMA public CASCADE; CREATE SCHEMA public;\n"
+    b"ALTER SCHEMA public OWNER TO pg_database_owner;\n"
+    b"GRANT USAGE ON SCHEMA public TO PUBLIC;\n"
+    b"COMMENT ON SCHEMA public IS 'standard public schema';\n"
+)
+# `pg_restore`가 0이 아닌 코드로 끝났을 때 흐름 끝에 붙이는 실패하는 문장. 앞의 `\.`은 덤프가 COPY
+# 데이터 한가운데에서 끊겨도 그 데이터를 끝내 이 문장이 SQL로 읽히게 한다.
+_GUARD_SQL = b"\n\\.\nDO $$ BEGIN RAISE EXCEPTION 'agent-os: pg_restore failed'; END $$;\n"
+_PIPE_CHUNK = 64 * 1024
+_DUMP_MEMBER = "database.pgdump"
+
+
 class _StepFailed(Exception):
     """만들다 한 단계에서 실패했다. 어댑터 안에서만 오가고 `create`가 결과로 바꾼다."""
 
@@ -128,6 +165,20 @@ class HeldLock:
             _unlock(self._handle)
         finally:
             self._handle.close()
+
+
+class HeldLocks:
+    """복원 명령이 쥔 `.server.lock`과 `.backup.lock`. 놓으면 둘 다 풀린다."""
+
+    def __init__(self, server: HeldLock, backup: HeldLock) -> None:
+        self._server = server
+        self._backup = backup
+
+    def release(self) -> None:
+        try:
+            self._backup.release()
+        finally:
+            self._server.release()
 
 
 # 운영 체제를 고르는 유일한 자리. 도구에 잠금 핸들을 물려주는지(`PASS_FDS`)도 여기서 정한다.
@@ -188,7 +239,8 @@ class LocalBackups:
         self._directory = directory
         self._prefix = list(tool_prefix)
         self._connection: ToolConnection | None = connection
-        self._held: HeldLock | None = None
+        # 도구에 물려주는 잠금. 만들기는 `.backup.lock` 하나, 복원은 두 잠금이다.
+        self._held: list[HeldLock] = []
 
     def prepare(self) -> None:
         """백업 폴더를 만든다. 만들기가 부른다. 목록은 없는 폴더를 만들지 않는다."""
@@ -197,8 +249,26 @@ class LocalBackups:
     def try_lock(self) -> HeldLock | None:
         """`.backup.lock`을 기다리지 않고 걸어 본다. 폴더가 없으면 `FileNotFoundError`다."""
         lock = _acquire(self._directory / LOCK_NAME)
-        self._held = lock
+        self._held = [] if lock is None else [lock]
         return lock
+
+    def try_restore_locks(self) -> HeldLocks | None:
+        """`.server.lock`과 `.backup.lock`을 모두 기다리지 않고 걸어 본다. 하나라도 쥐지 못하면
+        쥔 것을 놓고 `None`이다. 쥐면 복원이 띄우는 도구가 두 잠금의 핸들을 물려받는다(리눅스).
+        폴더가 없으면 `FileNotFoundError`다."""
+        server = _acquire(self._directory / SERVER_LOCK_NAME)
+        if server is None:
+            return None
+        try:
+            backup = _acquire(self._directory / LOCK_NAME)
+        except BaseException:
+            server.release()
+            raise
+        if backup is None:
+            server.release()
+            return None
+        self._held = [server, backup]
+        return HeldLocks(server, backup)
 
     def try_server_lock(self) -> HeldLock | None:
         """`.server.lock`을 기다리지 않고 걸어 본다. 서버가 뜰 때 쥐고 떠 있는 내내 쥔다. 도구에
@@ -250,6 +320,139 @@ class LocalBackups:
                 os.fsync(record.fileno())
             return stem
         raise ValueError("실패의 기록을 쓸 이름 후보가 없다")
+
+    def inspect(self, name: str) -> Inspection | None:
+        """`<이름>.tar`의 멤버 이름과 머리 정보를 헤더만 훑어 읽는다. 파일이 없으면 `None`이고,
+        끝까지 훑지 못하면 읽지 못한 것(`readable`이 아님)이다."""
+        path = self._backup_path(name)
+        if path is None or not path.is_file():
+            return None
+        members: list[str] = []
+        try:
+            manifest = _skim(path, members)
+        except (OSError, tarfile.TarError, UnicodeDecodeError, EOFError):
+            return Inspection(readable=False, members=tuple(members), manifest=None)
+        return Inspection(readable=True, members=tuple(members), manifest=manifest)
+
+    def verify_dump(self, name: str) -> StepResult:
+        """덤프를 `pg_restore -f /dev/null`로 끝까지 풀어 본다. 아무것도 바꾸지 않는다."""
+        try:
+            with self._dump(name) as dump:
+                done = self._run(
+                    ["pg_restore", "-f", "/dev/null"], stdout=subprocess.DEVNULL, stdin=dump
+                )
+        except _StepFailed as failed:
+            return _failed(failed.tool_error)
+        except (OSError, tarfile.TarError, KeyError) as error:
+            return _failed(f"백업에서 덤프를 읽지 못했다({type(error).__name__}).")
+        if done.returncode != 0:
+            return _failed(_tail(done.stderr))
+        return StepResult(ok=True)
+
+    def verify_bundle(self, name: str, member: str, folder: Path) -> StepResult:
+        """폴더 묶음 멤버를 끝까지 풀어 읽는다. 디스크에 풀지 않고, 폴더 밖을 가리키는 경로나 링크와
+        특수 파일이 있으면 실패다(풀 때와 같은 거름 `data`로 본다)."""
+        path = self._backup_path(name)
+        if path is None:
+            return _failed(_BAD_NAME)
+        try:
+            _check_bundle(path, member, folder)
+        except _MissingMember:
+            return _failed(f"{member}를 찾지 못했다.")
+        except _BUNDLE_ERRORS as error:
+            return _failed(f"{type(error).__name__}: {error}")
+        return StepResult(ok=True)
+
+    def usable_folder(self, folder: Path) -> bool:
+        """폴더가 있고 이 명령이 쓸 수 있는지."""
+        return folder.is_dir() and os.access(folder, os.W_OK | os.X_OK)
+
+    def restore_database(self, name: str) -> StepResult:
+        """데이터베이스를 한 트랜잭션으로 비우고 덤프로 채운다.
+
+        `pg_restore -f -`가 낸 SQL 앞에 비우는 문장을 붙여 `psql --single-transaction`에 넣는다.
+        `pg_restore`가 0이 아닌 코드로 끝나면 흐름 끝에 실패하는 문장(가드)을 붙여, 잘린 SQL이
+        정상 끝으로 커밋되지 않게 한다. 어느 쪽이든 실패하면 한 트랜잭션이 되돌려 데이터베이스는
+        복원 전 그대로다.
+        """
+        try:
+            with self._dump(name) as dump:
+                return self._pipe_restore(dump)
+        except _StepFailed as failed:
+            return _failed(failed.tool_error)
+        except (OSError, tarfile.TarError, KeyError) as error:
+            return _failed(f"백업에서 덤프를 읽지 못했다({type(error).__name__}).")
+
+    def restore_folder(self, name: str, member: str, folder: Path) -> StepResult:
+        """폴더의 내용을 모두 지운 뒤 백업의 멤버를 푼다. 폴더 자체는 지우지 않는다(볼륨의 뿌리다).
+
+        푸는 것은 `filter="data"`라 폴더 밖을 가리키는 경로와 링크를 받지 않는다. 푼 파일은 이
+        명령을 돌린 사용자의 소유가 된다.
+        """
+        path = self._backup_path(name)
+        if path is None:
+            return _failed(_BAD_NAME)
+        try:
+            _clear(folder)
+            _extract_bundle(path, member, folder)
+        except _MissingMember:
+            return _failed(f"{member}를 찾지 못했다.")
+        except _BUNDLE_ERRORS as error:
+            return _failed(f"{type(error).__name__}: {error}")
+        return StepResult(ok=True)
+
+    def _backup_path(self, name: str) -> Path | None:
+        """백업 이름의 파일 경로. 폴더 밖을 가리킬 수 있는 이름이면 `None`이다."""
+        if not name or Path(name).name != name or "\\" in name:
+            return None
+        return self._directory / f"{name}.tar"
+
+    @contextmanager
+    def _dump(self, name: str) -> Generator[IO[bytes]]:
+        """백업의 덤프 멤버를 이름 없는 임시 파일에 옮겨 처음 위치로 돌려 둔다."""
+        path = self._backup_path(name)
+        if path is None:
+            raise _StepFailed("database", None, _BAD_NAME)
+        with tempfile.TemporaryFile(dir=self._directory) as dump:
+            _copy_member(path, _DUMP_MEMBER, dump)
+            yield dump
+
+    def _pipe_restore(self, dump: IO[bytes]) -> StepResult:
+        """`pg_restore -f -`의 출력을 앞머리 문장과 함께 `psql`의 한 트랜잭션에 흘려 넣는다."""
+        with tempfile.TemporaryFile() as restore_errors, tempfile.TemporaryFile() as psql_errors:
+            try:
+                restore = self._spawn(["pg_restore", "-f", "-"], stdin=dump, stderr=restore_errors)
+                psql = self._spawn(
+                    self._psql_arguments(), stdin=subprocess.PIPE, stderr=psql_errors
+                )
+            except OSError as error:
+                return _failed(f"도구를 띄우지 못했다({type(error).__name__})")
+            try:
+                completed = _feed(restore, psql)
+                psql_code = psql.wait()
+            finally:
+                _stop(restore, psql)
+            text = _tail_of(restore_errors) + _tail_of(psql_errors)
+        return StepResult(ok=completed and psql_code == 0, tool_error=text)
+
+    def _psql_arguments(self) -> list[str]:
+        flags = ["-X", "-q", "-w", "-v", "ON_ERROR_STOP=1", "--single-transaction"]
+        return ["psql", *flags, *self._target(), "-f", "-"]
+
+    def _spawn(
+        self, arguments: list[str], *, stdin: int | IO[bytes], stderr: IO[bytes]
+    ) -> subprocess.Popen[bytes]:
+        """도구 하나를 띄운다. 출력은 `pg_restore`만 파이프로 받고 `psql`은 버린다. 뜨지 못하면 이미
+        띄운 것을 거두도록 `OSError`가 올라간다."""
+        is_restore = arguments[0] == "pg_restore"
+        return subprocess.Popen(
+            [*self._prefix, *arguments],
+            env=self._tool_environment(),
+            stdin=stdin,
+            stdout=subprocess.PIPE if is_restore else subprocess.DEVNULL,
+            stderr=stderr,
+            pass_fds=self._inherited(),
+        )
 
     def create(
         self,
@@ -352,22 +555,33 @@ class LocalBackups:
         c = self._connection_of()
         return ["-h", c.host, "-p", str(c.port), "-U", c.user, "-d", c.database]
 
-    def _run(
-        self, arguments: list[str], *, stdout: int | IO[bytes]
-    ) -> subprocess.CompletedProcess[bytes]:
+    def _tool_environment(self) -> dict[str, str]:
         # 서버의 주소 환경 변수에는 비밀번호가 든 연결 문자열이 있어 도구의 환경에 싣지 않는다.
         environment = {k: v for k, v in os.environ.items() if k != _DATABASE_URL_ENV}
         environment["PGPASSWORD"] = self._connection_of().password
+        return environment
+
+    def _inherited(self) -> tuple[int, ...]:
         # 리눅스에서만 잠금 핸들을 도구에 넘긴다(위 `PASS_FDS`).
-        held = self._held
-        inherit = (held.fileno,) if PASS_FDS and held is not None and held.held else ()
+        if not PASS_FDS:
+            return ()
+        return tuple(lock.fileno for lock in self._held if lock.held)
+
+    def _run(
+        self,
+        arguments: list[str],
+        *,
+        stdout: int | IO[bytes],
+        stdin: int | IO[bytes] | None = None,
+    ) -> subprocess.CompletedProcess[bytes]:
         try:
             return subprocess.run(
                 [*self._prefix, *arguments],
-                env=environment,
+                env=self._tool_environment(),
+                stdin=stdin,
                 stdout=stdout,
                 stderr=subprocess.PIPE,
-                pass_fds=inherit,
+                pass_fds=self._inherited(),
                 check=False,
             )
         except OSError as error:
@@ -448,3 +662,154 @@ def _manifest_text(path: Path) -> str | None:
         if member is None:
             return None
         return member.read().decode("utf-8")
+
+
+_BAD_NAME = "백업의 이름이 이름 꼴이 아니다."
+# 묶음을 읽거나 풀다 날 수 있는 예외. gzip이 깨지면 `zlib.error`나 `EOFError`다.
+_BUNDLE_ERRORS = (OSError, tarfile.TarError, EOFError, KeyError, zlib.error)
+
+
+class _MissingMember(Exception):
+    """백업 묶음에 찾는 멤버가 없다."""
+
+
+def _failed(text: str) -> StepResult:
+    return StepResult(ok=False, tool_error=text)
+
+
+def _skim(path: Path, members: list[str]) -> str | None:
+    """묶음의 헤더만 훑어 멤버 이름을 `members`에 쌓고, 첫 멤버가 머리 정보면 그 글을 돌려준다."""
+    manifest: str | None = None
+    with tarfile.open(path, mode="r:") as archive:
+        for member in archive:
+            members.append(member.name)
+            if len(members) == 1:
+                manifest = _first_manifest(archive, member)
+    return manifest
+
+
+def _copy_member(path: Path, member: str, target: IO[bytes]) -> None:
+    """묶음의 멤버 하나를 `target`에 옮기고 처음 위치로 돌려 둔다."""
+    with tarfile.open(path, mode="r:") as outer:
+        source = outer.extractfile(member)
+        if source is None:
+            raise _MissingMember(member)
+        shutil.copyfileobj(source, target)
+    target.flush()
+    target.seek(0)
+
+
+@contextmanager
+def _bundle(path: Path, member: str) -> Generator[tarfile.TarFile]:
+    """폴더 묶음 멤버(gzip tar)를 스트림으로 연다. 쓰는 쪽이 다 읽은 뒤 gzip의 끝까지 읽어, 꼬리가
+    잘린 묶음이 지나가지 않게 한다. tar는 끝 표시를 만나면 멈춰 gzip의 꼬리(검사 합과 크기)를 읽지
+    않으므로 gzip을 직접 연다."""
+    with tarfile.open(path, mode="r:") as outer:
+        inner = outer.extractfile(member)
+        if inner is None:
+            raise _MissingMember(member)
+        with gzip.GzipFile(fileobj=inner) as unzipped:
+            with tarfile.open(fileobj=unzipped, mode="r|") as bundle:
+                yield bundle
+            while unzipped.read(_PIPE_CHUNK):
+                pass
+
+
+def _check_bundle(path: Path, member: str, folder: Path) -> None:
+    """묶음을 디스크에 풀지 않고 끝까지 읽는다. 푸는 것과 같은 거름(`data`)을 지나지 못하는 것이
+    있으면 실패다."""
+    with _bundle(path, member) as bundle:
+        for entry in bundle:
+            tarfile.data_filter(entry, str(folder))
+            _drain(bundle, entry)
+
+
+def _extract_bundle(path: Path, member: str, folder: Path) -> None:
+    """묶음을 `folder`에 푼다. 폴더 밖을 가리키는 경로와 링크는 거름(`data`)이 받지 않는다."""
+    with _bundle(path, member) as bundle:
+        bundle.extractall(folder, filter="data")
+
+
+def _stop(*processes: subprocess.Popen[bytes]) -> None:
+    """아직 도는 것을 끊고 거둔다."""
+    for process in processes:
+        if process.poll() is None:
+            process.kill()
+            process.wait()
+
+
+def _first_manifest(archive: tarfile.TarFile, first: tarfile.TarInfo) -> str | None:
+    """첫 멤버가 머리 정보 파일이면 그 글이다. 아니면 `None`이다."""
+    if not first.isfile() or first.name != "manifest.json" or first.size > _HEAD_LIMIT_BYTES:
+        return None
+    member = archive.extractfile(first)
+    return None if member is None else member.read().decode("utf-8")
+
+
+def _drain(bundle: tarfile.TarFile, entry: tarfile.TarInfo) -> None:
+    """묶음 안의 파일 하나를 끝까지 읽어 흘려보낸다. 파일이 아니면 읽을 것이 없다."""
+    if not entry.isfile():
+        return
+    member = bundle.extractfile(entry)
+    if member is None:
+        return
+    while member.read(_PIPE_CHUNK):
+        pass
+
+
+def _clear(folder: Path) -> None:
+    """폴더의 내용을 모두 지운다. 폴더 자체는 남긴다. 지울 수 없는 것이 있으면 `OSError`다."""
+    for entry in list(os.scandir(folder)):
+        path = Path(entry.path)
+        if entry.is_dir(follow_symlinks=False):
+            shutil.rmtree(path)
+        else:
+            path.unlink()
+
+
+def _feed(restore: subprocess.Popen[bytes], psql: subprocess.Popen[bytes]) -> bool:
+    """`pg_restore`의 출력을 `psql`의 입력에 흘린다. 둘이 모두 끝까지 잘 갔으면 `True`다.
+
+    앞에 비우는 문장을 붙이고, `pg_restore`가 0이 아닌 코드로 끝났으면 뒤에 가드를 붙인다. 흘리다
+    중간에 끊기면(`psql`이 먼저 끝나 입력이 막힘, `pg_restore`의 출력을 읽다 실패, 중단 신호) 가드를
+    붙일 수 없으니, 입력을 닫기 전에 `psql`을 끊는다. 연결이 끊긴 트랜잭션은 서버가 되돌린다. 입력만
+    닫으면 `psql`이 잘린 SQL을 정상 끝으로 받아 커밋할 수 있다.
+    """
+    sink, source = psql.stdin, restore.stdout
+    if sink is None or source is None:
+        raise ValueError("파이프가 열리지 않았다")
+    pumped = False
+    try:
+        completed = _pump(restore, sink, source)
+        pumped = True
+        return completed
+    except OSError:
+        restore.kill()
+        restore.wait()
+        return False
+    finally:
+        source.close()
+        if not pumped:
+            psql.kill()
+        try:
+            sink.close()
+        except OSError:
+            pass  # 입력이 막힌 채 닫힌다. `psql`의 종료 코드가 말한다
+
+
+def _pump(restore: subprocess.Popen[bytes], sink: IO[bytes], source: IO[bytes]) -> bool:
+    """비우는 문장, `pg_restore`의 출력, 필요하면 가드를 차례로 쓴다. 쓰기가 막히면 `OSError`다."""
+    sink.write(_RESET_SQL)
+    while chunk := source.read(_PIPE_CHUNK):
+        sink.write(chunk)
+    restored = restore.wait() == 0
+    if not restored:
+        sink.write(_GUARD_SQL)
+    return restored
+
+
+def _tail_of(stream: IO[bytes]) -> str:
+    """임시 파일에 받은 표준 에러의 꼬리."""
+    stream.flush()
+    stream.seek(0)
+    return _tail(stream.read())

@@ -11,25 +11,42 @@ import itertools
 import json
 import re
 import typing
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
 import pytest
 
 from agent_os.adapters.backups import Step
-from agent_os.adapters.postgres.database import DatabaseParts, parse_database_url
+from agent_os.adapters.jsonl import READABLE_TRACE_FORMATS
+from agent_os.adapters.postgres.database import DatabaseParts, known_revisions, parse_database_url
 from agent_os.channel.cli.backup import write_tool_error
+from agent_os.core.ports import TraceSchemaVersion
 from agent_os.http.backups import (
     BACKUP_NAME_PATTERN,
+    NO_HEAD_REASON,
+    NO_MARK_REASON,
+    NOT_FOUND_REASON,
+    OTHER_SIDE_REASON,
+    UNKNOWN_FORMAT_REASON,
+    UNREADABLE_BUNDLE_REASON,
     UNREADABLE_RECORD_REASON,
     UNREADABLE_TAR_REASON,
+    WRONG_MEMBERS_REASON,
+    WRONG_NAME_REASON,
     FailedStep,
+    Manifest,
+    OwnBuild,
+    ProductOrder,
     classify,
+    compare_product,
     failure_reason,
     failure_stems,
     name_time,
     read_failure,
     read_manifest,
+    restore_failure_text,
+    restore_problem,
     rows_of,
 )
 
@@ -276,3 +293,152 @@ def test_읽지_못하는_것은_목록을_깨지_않고_실패한_행이_된다
         ("failed", UNREADABLE_RECORD_REASON),
     ]
     assert rows[0].started_at == datetime(2026, 12, 2, 1, 0, 0, tzinfo=UTC)
+
+
+# --- 복원 ---------------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("backup", "own", "expected"),
+    [
+        ("0.1.0-rc.10", "0.1.0-rc.9", "새롭다"),
+        ("0.1.0-rc.9", "0.1.0-rc.10", "새롭지 않다"),
+        ("0.1.0", "0.1.0-rc.9", "새롭다"),
+        ("0.1.0-rc.9", "0.1.0", "새롭지 않다"),
+        ("0.2.0", "0.1.9", "새롭다"),
+        ("0.1.0", "0.1.0", "새롭지 않다"),
+        ("9.9.9", "0.0.0", "새롭지 않다"),
+        ("0.0.0", "0.1.0", "새롭지 않다"),
+        ("banana", "0.1.0", "읽지 못한다"),
+        ("0.1.0", "banana", "새롭지 않다"),
+    ],
+)
+def test_제품_판은_숫자_셋과_후보_번호를_숫자로_견준다(
+    backup: str, own: str, expected: str
+) -> None:
+    outcome = {
+        ProductOrder.NEWER: "새롭다",
+        ProductOrder.NOT_NEWER: "새롭지 않다",
+        ProductOrder.UNREADABLE: "읽지 못한다",
+    }
+    assert outcome[compare_product(backup, own)] == expected
+
+
+OWN = OwnBuild(
+    product_version="1.2.3",
+    revisions=frozenset({"0001", "0002"}),
+    trace_formats=frozenset({"1", "2", "3"}),
+)
+MEMBER_NAMES = [
+    "manifest.json",
+    "database.pgdump",
+    "plugins.tar.gz",
+    "traces.tar.gz",
+    "finished.json",
+]
+
+
+@dataclass(frozen=True)
+class Skimmed:
+    readable: bool
+    members: Sequence[str]
+    manifest: str | None
+
+
+def _skimmed(
+    *, manifest: str | None = None, members: Sequence[str] = MEMBER_NAMES, readable: bool = True
+) -> Skimmed:
+    head = _manifest("2026-12-05T03:00:00Z") if manifest is None else manifest
+    return Skimmed(readable=readable, members=members, manifest=head)
+
+
+def _with_manifest_fields(**changes: object) -> str:
+    return json.dumps({**json.loads(_manifest("2026-12-05T03:00:00Z")), **changes})
+
+
+def test_받는_백업이_맞으면_머리_정보를_돌려준다() -> None:
+    result = restore_problem(NAME, _skimmed(), OWN)
+    assert isinstance(result, Manifest)
+    assert result.product_version == "1.2.3"
+
+
+@pytest.mark.parametrize(
+    ("name", "inspection", "reason"),
+    [
+        ("../escape", _skimmed(), WRONG_NAME_REASON),
+        (NAME, None, NOT_FOUND_REASON),
+        (NAME, _skimmed(readable=False), UNREADABLE_BUNDLE_REASON),
+        (NAME, _skimmed(members=MEMBER_NAMES[1:]), NO_HEAD_REASON),
+        (NAME, _skimmed(members=MEMBER_NAMES[:-1]), NO_MARK_REASON),
+        (NAME, _skimmed(members=[*MEMBER_NAMES[:2], MEMBER_NAMES[-1]]), WRONG_MEMBERS_REASON),
+        (NAME, _skimmed(manifest=_with_manifest_fields(side="widget")), OTHER_SIDE_REASON),
+        (NAME, _skimmed(manifest=_with_manifest_fields(format=2)), UNKNOWN_FORMAT_REASON),
+        (NAME, _skimmed(manifest="not json"), UNREADABLE_TAR_REASON),
+    ],
+)
+def test_받을_수_없는_백업은_까닭_한_줄이다(
+    name: str, inspection: Skimmed | None, reason: str
+) -> None:
+    assert restore_problem(name, inspection, OWN) == reason
+
+
+def test_판이_다르면_까닭에_두_판을_싣는다() -> None:
+    revision = restore_problem(
+        NAME, _skimmed(manifest=_with_manifest_fields(schema_revision="9")), OWN
+    )
+    assert isinstance(revision, str)
+    assert "표의 판 9" in revision
+    trace = restore_problem(NAME, _skimmed(manifest=_with_manifest_fields(trace_format="9")), OWN)
+    assert isinstance(trace, str)
+    assert "트레이스 형식" in trace
+    newer = restore_problem(
+        NAME, _skimmed(manifest=_with_manifest_fields(product_version="1.3.0")), OWN
+    )
+    assert isinstance(newer, str)
+    assert "1.3.0" in newer
+    assert "1.2.3" in newer
+    unreadable = restore_problem(
+        NAME, _skimmed(manifest=_with_manifest_fields(product_version="banana")), OWN
+    )
+    assert isinstance(unreadable, str)
+    assert "banana" in unreadable
+
+
+def test_도구_오류_글의_데이터_줄은_거르고_스무_줄은_거른_뒤에_센다() -> None:
+    text = "\n".join(
+        [
+            *(f"앞 {number}" for number in range(30)),
+            "psql:<stdin>:12: ERROR:  duplicate key",
+            "DETAIL:  Key (name)=(비밀) already exists.",
+            "  이어진 줄",
+            "LINE 1: INSERT INTO accounts VALUES ('비밀')",
+            "        ^",
+            "QUERY:  SELECT '비밀'",
+            "CONTEXT:  COPY accounts, line 2",
+            "psql: error: 끝",
+        ]
+    )
+    stderr = io.StringIO()
+    write_tool_error(stderr, text)
+    lines = stderr.getvalue().splitlines()
+    assert len(lines) == 20
+    assert lines[-2:] == ["  psql:<stdin>:12: ERROR:  duplicate key", "  psql: error: 끝"]
+    assert "비밀" not in stderr.getvalue()
+    assert "이어진 줄" not in stderr.getvalue()
+
+
+def test_복원의_단계_글은_단계마다_고정이다() -> None:
+    assert restore_failure_text("database") == "복원에 실패했다: 데이터베이스 단계."
+    assert restore_failure_text("plugins") == "복원에 실패했다: 플러그인 폴더 단계."
+    assert restore_failure_text("traces") == "복원에 실패했다: 트레이스 폴더 단계."
+
+
+def test_이_빌드가_읽는_트레이스_형식은_포트의_형식_목록과_같다() -> None:
+    declared = set(typing.get_args(TraceSchemaVersion.__value__))
+    assert set(READABLE_TRACE_FORMATS) == declared
+
+
+def test_이_빌드의_표의_판_사슬은_데이터베이스에_붙지_않고_읽는다() -> None:
+    revisions = known_revisions()
+    assert "0001" in revisions
+    assert all(len(item) == 4 for item in revisions)
