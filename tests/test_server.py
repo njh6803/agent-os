@@ -15,8 +15,9 @@ import dataclasses
 import inspect
 import io
 import json
+import threading
 import time
-from collections.abc import AsyncGenerator, AsyncIterator, Iterable, Mapping, Sequence
+from collections.abc import AsyncGenerator, AsyncIterator, Callable, Iterable, Mapping, Sequence
 from datetime import UTC, datetime, timedelta, timezone
 from importlib.metadata import version as installed_version
 from pathlib import Path
@@ -31,6 +32,7 @@ from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
 from pydantic import TypeAdapter
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from tests.fake_accounts import LOGIN_KEY, UnusedAccounts, operator_cookie
+from tests.fake_backups import BACKUP_INPUTS, FakeBackups, FakeFile, UnusedBackups
 from tests.fake_checks import UnusedToolChecks
 from tests.fake_database import FakeDatabase
 from tests.fake_models import DEFAULT_MODEL, FakeModels
@@ -47,6 +49,7 @@ from tests.signing import (
 
 from agent_os import server as server_module
 from agent_os.adapters.filesystem import FilesystemPlugins
+from agent_os.admin import backups as admin_backups
 from agent_os.admin import conversations as admin_conversations
 from agent_os.admin import http as admin_http
 from agent_os.admin import traces as admin_traces
@@ -93,6 +96,8 @@ from agent_os.core.ports import (
 )
 from agent_os.http import auth as auth_module
 from agent_os.http.auth import PUBLIC_PATHS
+from agent_os.http.backup_admin import BackupAdmin, StartedBackup
+from agent_os.http.backups import BackupVolume
 from agent_os.http.errors import (
     INTERNAL_MESSAGE,
     REQUEST_ID_HEADER,
@@ -492,11 +497,12 @@ def _admin_app(
     clock: Clock | None = None,
     tools: ToolSource | None = None,
     models: ModelSource | None = None,
+    backups: BackupVolume | None = None,
 ) -> FastAPI:
     """관리를 미는 앱. 채널의 포트 셋은 불리지 않는 자리표시자다. 인자 타입이 포트 적합성을
     검증하는 자리다. 시계는 지금만 답하는 `StillClock` 이다 — 운영자 쿠키를 검증하는 데 필요하다.
     서명 토큰의 시간을 움직여 재는 테스트만 자기 시계를 주고, 접속 확인을 재는 테스트만 확인
-    메서드가 답하는 도구와 모델 포트를 준다."""
+    메서드가 답하는 도구와 모델 포트를 준다. 백업 경로를 재는 테스트만 백업 볼륨을 준다."""
     return create_app(
         plugins=plugins,
         trace=trace,
@@ -512,6 +518,8 @@ def _admin_app(
         database=FakeDatabase(),
         accounts=UnusedAccounts(),
         login_durations=LoginDurations(),
+        backups=backups or UnusedBackups(),
+        backup_inputs=BACKUP_INPUTS,
     )
 
 
@@ -3812,3 +3820,498 @@ def test_429를_내는_라우트는_최종_사용자_경로의_넷_그대로다(
 
     assert len(emitting) == 4
     assert all(_surface_of(path) == "end_user" for _, path in emitting)
+
+
+# --- 백업 목록, '지금 백업', 지우기(ops-backup-upgrade 06) ---------------------------------------
+#
+# 포트는 가짜(`tests/fake_backups.py`)이고 규칙은 진짜가 돈다. 시각은 앱이 받은 시계가 정한다.
+
+SYSTEM_ADMIN = operator_cookie("system_admin")
+BACKUP_TIME = "20261201T030000Z"
+BACKUP = f"agent-os-backup-{BACKUP_TIME}"
+SECOND_BACKUP = "agent-os-backup-20261202T030000Z"
+# `StillClock(NOW)` 가 가리키는 때에 '지금 백업' 이 짓는 이름
+NOW_BACKUP = "agent-os-backup-20261005T120000Z"
+BUSY_TEXT = "다른 백업이나 복원이 도는 중이다."
+
+
+def _manifest_text(started: str, kind: str = "command") -> str:
+    return json.dumps(
+        {
+            "format": 1,
+            "side": "agent-os",
+            "product_version": "0.1.0",
+            "schema_revision": "0003",
+            "trace_format": "3",
+            "contents": ["manifest.json"],
+            "started_at": started,
+            "trigger": {"kind": kind},
+        }
+    )
+
+
+def _tar_file(name: str, started: str, finished: str, size: int = 2048) -> FakeFile:
+    return FakeFile(
+        f"{name}.tar",
+        size=size,
+        head=_manifest_text(started),
+        finished=json.dumps({"finished_at": finished}),
+    )
+
+
+def _failed_file(stem: str, started: str, reason: str = "디스크에 자리가 없다.") -> FakeFile:
+    record = json.dumps(
+        {
+            "format": 1,
+            "side": "agent-os",
+            "started_at": started,
+            "finished_at": started,
+            "trigger": {"kind": "now"},
+            "reason": reason,
+        }
+    )
+    return FakeFile(f"{stem}.failed.json", size=len(record), head=record)
+
+
+def _backup_app(
+    volume: BackupVolume, stderr: io.StringIO, *, clock: Clock | None = None
+) -> FastAPI:
+    return _admin_app(
+        plugins=FakePlugins(rows=()),
+        trace=FakeTrace(rows=(), traces=()),
+        stderr=stderr,
+        clock=clock,
+        backups=volume,
+    )
+
+
+@contextlib.asynccontextmanager
+async def _serving(app: FastAPI) -> AsyncGenerator[AsyncClient]:
+    """앱의 수명을 열고 그 안에서 요청을 보내는 클라이언트. '지금 백업' 은 수명이 소유한다."""
+    async with app.router.lifespan_context(app):
+        transport = ASGITransport(app=app)
+        async with AsyncClient(transport=transport, base_url="http://admin.test") as opened:
+            yield opened
+
+
+async def _until(check: Callable[[], bool], what: str, *, seconds: float = 10.0) -> None:
+    deadline = time.monotonic() + seconds
+    while not check():
+        assert time.monotonic() < deadline, f"기다린 일이 일어나지 않았다: {what}"
+        await asyncio.sleep(0.01)
+
+
+def _two_months() -> list[FakeFile]:
+    return [
+        _tar_file(BACKUP, "2026-12-01T03:00:00Z", "2026-12-01T03:00:20Z", size=3000),
+        _tar_file(SECOND_BACKUP, "2026-12-02T03:00:00Z", "2026-12-02T03:01:00Z", size=5000),
+        FakeFile("notes.txt", size=999),
+    ]
+
+
+async def test_백업_경로는_시스템_관리자만_되고_관리자는_403_로그인_없으면_401이다(
+    stderr: io.StringIO,
+) -> None:
+    volume = FakeBackups(_two_months())
+    admin = operator_cookie("admin")
+    async with _serving(_backup_app(volume, stderr)) as c:
+        for method, path in (
+            ("GET", "/backups"),
+            ("POST", "/backups"),
+            ("DELETE", f"/backups/{BACKUP}"),
+        ):
+            allowed = await c.request(method, path, headers=SYSTEM_ADMIN)
+            refused = await c.request(method, path, headers=admin)
+            anonymous = await c.request(method, path)
+            assert allowed.status_code in (200, 202, 204), (method, allowed.text)
+            assert refused.status_code == 403, method
+            assert refused.json()["code"] == "forbidden"
+            assert anonymous.status_code == 401, method
+            await _until(lambda: not volume.locked, "'지금 백업' 이 끝난다")
+
+
+async def test_권한은_형식보다_먼저_보므로_관리자에게는_꼴이_틀린_이름도_질의도_403이다(
+    stderr: io.StringIO,
+) -> None:
+    volume = FakeBackups(_two_months())
+    admin = operator_cookie("admin")
+    async with _serving(_backup_app(volume, stderr)) as c:
+        bad_name = await c.delete("/backups/not-a-backup", headers=admin)
+        bad_limit = await c.get("/backups?limit=0", headers=admin)
+        bad_cursor = await c.get("/backups?after=!!", headers=admin)
+    assert (bad_name.status_code, bad_limit.status_code, bad_cursor.status_code) == (403, 403, 403)
+    assert volume.calls == []
+
+
+async def test_목록은_시작한_때의_내림차순으로_행의_모양과_요약을_준다(
+    stderr: io.StringIO,
+) -> None:
+    volume = FakeBackups(_two_months(), free=12345)
+    async with _serving(_backup_app(volume, stderr)) as c:
+        response = await c.get("/backups", headers=SYSTEM_ADMIN)
+
+    assert response.status_code == 200
+    body = response.json()
+    assert [row["name"] for row in body["backups"]] == [SECOND_BACKUP, BACKUP]
+    assert body["backups"][0] == {
+        "name": SECOND_BACKUP,
+        "started_at": "2026-12-02T03:00:00Z",
+        "finished_at": "2026-12-02T03:01:00Z",
+        "trigger": {"kind": "command"},
+        "size_bytes": 5000,
+        "status": "succeeded",
+        "reason": None,
+    }
+    assert body["next_cursor"] is None
+    assert body["summary"] == {"count": 2, "total_bytes": 8000, "free_bytes": 12345}
+    assert response.headers["x-request-id"]
+
+
+async def test_목록의_쪽_나누기는_불투명_커서로_이어지고_요약은_쪽과_상관없다(
+    stderr: io.StringIO,
+) -> None:
+    files = [
+        _tar_file(
+            f"agent-os-backup-202612{day:02d}T030000Z",
+            f"2026-12-{day:02d}T03:00:00Z",
+            f"2026-12-{day:02d}T03:00:05Z",
+            size=100,
+        )
+        for day in range(1, 6)
+    ]
+    volume = FakeBackups(files)
+    async with _serving(_backup_app(volume, stderr)) as c:
+        first = (await c.get("/backups?limit=2", headers=SYSTEM_ADMIN)).json()
+        second = (
+            await c.get(f"/backups?limit=2&after={first['next_cursor']}", headers=SYSTEM_ADMIN)
+        ).json()
+        third = (
+            await c.get(f"/backups?limit=2&after={second['next_cursor']}", headers=SYSTEM_ADMIN)
+        ).json()
+
+    names = [row["name"] for page in (first, second, third) for row in page["backups"]]
+    assert names == [f"agent-os-backup-202612{day:02d}T030000Z" for day in range(5, 0, -1)]
+    assert [len(page["backups"]) for page in (first, second, third)] == [2, 2, 1]
+    # 받은 행이 limit 개일 때만 다음 커서를 준다
+    assert first["next_cursor"] and second["next_cursor"] and third["next_cursor"] is None
+    for page in (first, second, third):
+        assert page["summary"]["count"] == 5
+        assert page["summary"]["total_bytes"] == 500
+
+
+@pytest.mark.parametrize(
+    "query",
+    ["limit=0", f"limit={MAX_LIMIT + 1}", "after=!!", "after=bm90LWEtY3Vyc29y", "after="],
+)
+async def test_목록의_질의가_틀리면_422이고_커서의_위반은_query_after다(
+    stderr: io.StringIO, query: str
+) -> None:
+    volume = FakeBackups(_two_months())
+    async with _serving(_backup_app(volume, stderr)) as c:
+        response = await c.get(f"/backups?{query}", headers=SYSTEM_ADMIN)
+
+    assert response.status_code == 422
+    assert response.json()["code"] == "invalid_request"
+    fields = {violation["field"] for violation in response.json()["violations"]}
+    assert fields <= {"query.after", "query.limit"}
+    assert "files" not in volume.calls
+
+
+async def test_실패한_행과_읽지_못하는_행과_백업_중인_행이_목록에_보인다(
+    stderr: io.StringIO,
+) -> None:
+    partial = FakeFile(
+        f"{BACKUP}.tar.partial", size=77, head=_manifest_text("2026-12-01T03:00:00Z")
+    )
+    volume = FakeBackups(
+        [
+            partial,
+            _failed_file("agent-os-backup-20261203T030000Z", "2026-12-03T03:00:00Z"),
+            FakeFile("agent-os-backup-20261204T030000Z.tar", size=9, head=None),
+            FakeFile("agent-os-backup-20261205T030000Z.failed.json", size=9, head="not json"),
+        ],
+        locked=True,  # 다른 쪽이 만드는 중이라 치우지 않는다
+    )
+    async with _serving(_backup_app(volume, stderr)) as c:
+        rows = (await c.get("/backups", headers=SYSTEM_ADMIN)).json()["backups"]
+
+    by_name = {row["name"]: row for row in rows}
+    running = by_name[BACKUP]
+    assert running["status"] == "running"
+    assert running["finished_at"] is None and running["size_bytes"] is None
+    failed = by_name["agent-os-backup-20261203T030000Z"]
+    assert failed["status"] == "failed"
+    assert failed["size_bytes"] is None
+    assert failed["reason"] == "디스크에 자리가 없다."
+    assert failed["trigger"] == {"kind": "now"}
+    for unreadable, reason, started in (
+        ("agent-os-backup-20261204T030000Z", "머리 정보를 읽지 못했다.", "2026-12-04T03:00:00Z"),
+        ("agent-os-backup-20261205T030000Z", "기록을 읽지 못했다.", "2026-12-05T03:00:00Z"),
+    ):
+        row = by_name[unreadable]
+        assert row["status"] == "failed" and row["reason"] == reason
+        assert row["trigger"] is None and row["finished_at"] is None
+        assert row["size_bytes"] is None
+        # 시작한 때는 이름의 시각이다
+        assert row["started_at"] == started
+
+
+async def test_목록은_읽기_전에_남은_partial을_치워_실패의_기록으로_바꾼다(
+    stderr: io.StringIO,
+) -> None:
+    partial = FakeFile(
+        f"{BACKUP}.tar.partial", size=77, head=_manifest_text("2026-12-01T03:00:00Z")
+    )
+    volume = FakeBackups([partial])
+    async with _serving(_backup_app(volume, stderr)) as c:
+        rows = (await c.get("/backups", headers=SYSTEM_ADMIN)).json()["backups"]
+
+    assert [(row["name"], row["status"]) for row in rows] == [(BACKUP, "failed")]
+    assert rows[0]["reason"] == "만드는 중에 서버나 명령이 꺼졌다."
+    assert rows[0]["trigger"] == {"kind": "command"}
+    # 치우기가 읽기보다 앞서고 잠금은 바로 풀린다. 앞섬은 치우기가 읽는 `files`가 아니라 행을 읽는
+    # 마지막 `files`와 견준다
+    last_read = len(volume.calls) - 1 - volume.calls[::-1].index("files")
+    assert volume.calls.index("remove_partial") < last_read
+    assert volume.locked is False
+
+
+async def test_치우기가_잠금을_쥐지_못하면_남은_partial은_백업_중인_행으로_남는다(
+    stderr: io.StringIO,
+) -> None:
+    partial = FakeFile(
+        f"{BACKUP}.tar.partial", size=77, head=_manifest_text("2026-12-01T03:00:00Z")
+    )
+    volume = FakeBackups([partial], locked=True)
+    async with _serving(_backup_app(volume, stderr)) as c:
+        rows = (await c.get("/backups", headers=SYSTEM_ADMIN)).json()["backups"]
+
+    assert [(row["name"], row["status"]) for row in rows] == [(BACKUP, "running")]
+    assert "remove_partial" not in volume.calls
+    assert volume.locked is True  # 남의 잠금을 건드리지 않았다
+
+
+async def test_지금_백업은_202와_그_이름을_바로_주고_백업은_따로_돌아_끝난다(
+    stderr: io.StringIO,
+) -> None:
+    volume = FakeBackups()
+    async with _serving(_backup_app(volume, stderr)) as c:
+        response = await c.post("/backups", headers=SYSTEM_ADMIN)
+        assert response.status_code == 202
+        assert response.json() == {"name": NOW_BACKUP}
+        await _until(lambda: volume.released == 1, "백업이 끝나 잠금이 풀린다")
+        rows = (await c.get("/backups", headers=SYSTEM_ADMIN)).json()["backups"]
+
+    assert volume.created == [NOW_BACKUP]
+    assert json.loads(volume.manifests[0])["trigger"] == {"kind": "now"}
+    assert json.loads(volume.manifests[0])["product_version"] == BACKUP_INPUTS.product_version
+    assert volume.create_inputs == [(BACKUP_INPUTS.plugins_root, BACKUP_INPUTS.traces)]
+    assert [(row["name"], row["status"], row["trigger"]) for row in rows] == [
+        (NOW_BACKUP, "succeeded", {"kind": "now"})
+    ]
+    assert stderr.getvalue() == ""
+
+
+async def test_지금_백업은_돌고_있는_백업과_겹치면_409이고_끝나면_다시_된다(
+    stderr: io.StringIO,
+) -> None:
+    gate = threading.Event()
+    volume = FakeBackups(hold_create=gate)
+    clock = StillClock(NOW)
+    async with _serving(_backup_app(volume, stderr, clock=clock)) as c:
+        try:
+            first = await c.post("/backups", headers=SYSTEM_ADMIN)
+            await _until(lambda: volume.created == [NOW_BACKUP], "백업이 시작된다")
+            second = await c.post("/backups", headers=SYSTEM_ADMIN)
+        finally:
+            gate.set()
+        await _until(lambda: volume.released == 1, "첫 백업이 끝난다")
+        clock.at = NOW + timedelta(seconds=30)
+        third = await c.post("/backups", headers=SYSTEM_ADMIN)
+
+    assert first.status_code == 202
+    assert second.status_code == 409
+    assert second.json()["code"] == "conflict"
+    assert second.json()["message"] == BUSY_TEXT
+    assert volume.created[:1] == [NOW_BACKUP]
+    assert third.status_code == 202
+    assert third.json() == {"name": "agent-os-backup-20261005T120030Z"}
+
+
+async def test_서버가_내려가도_도구가_도는_동안은_잠금을_쥐고_도구가_끝나면_푼다(
+    stderr: io.StringIO,
+) -> None:
+    gate = threading.Event()
+    volume = FakeBackups(hold_create=gate)
+    try:
+        async with _serving(_backup_app(volume, stderr)) as c:
+            response = await c.post("/backups", headers=SYSTEM_ADMIN)
+            await _until(lambda: volume.created == [NOW_BACKUP], "도구가 돌기 시작한다")
+        # 수명이 닫혔다. 스레드는 되돌릴 수 없어 도구는 아직 돌고, 그 사이 다른 프로세스가 남은
+        # `.partial`을 치우지 못하게 잠금은 그대로다
+        assert response.status_code == 202
+        assert volume.locked is True
+        assert volume.released == 0
+    finally:
+        gate.set()
+    await _until(lambda: volume.released == 1, "도구가 끝나 잠금이 풀린다")
+    assert volume.locked is False
+
+
+async def test_서버가_내려가기_전에_시작하지_못한_작업은_잠금을_풀고_사라진다(
+    stderr: io.StringIO,
+) -> None:
+    volume = FakeBackups()
+    admin = BackupAdmin(volume=volume, clock=StillClock(NOW), inputs=BACKUP_INPUTS, stderr=stderr)
+    async with admin.lifespan():
+        started = await admin.start()
+    # 수명이 닫혀 작업이 스레드를 부르기 전에 취소됐거나, 부른 뒤라면 끝까지 돌았다.
+    # 어느 쪽이든 잠금은 남지 않고 오류도 없다
+    assert started == StartedBackup(name=NOW_BACKUP)
+    await _until(lambda: volume.locked is False, "잠금이 남지 않는다")
+    assert volume.created in ([], [NOW_BACKUP])
+    assert stderr.getvalue() == ""
+
+
+async def test_지금_백업이_잠금을_쥐지_못하면_409이고_백업을_만들지_않는다(
+    stderr: io.StringIO,
+) -> None:
+    volume = FakeBackups(locked=True)  # 서버 명령이나 복원이 쥐고 있다
+    async with _serving(_backup_app(volume, stderr)) as c:
+        response = await c.post("/backups", headers=SYSTEM_ADMIN)
+
+    assert response.status_code == 409
+    assert response.json()["message"] == BUSY_TEXT
+    assert volume.created == []
+    assert volume.locked is True
+
+
+async def test_지금_백업이_실패하면_실패의_기록이_목록에_남고_도구의_글은_서버_기록에만_간다(
+    stderr: io.StringIO,
+) -> None:
+    tool_error = "\n".join(f"pg_dump 줄 {number}" for number in range(1, 31))
+    volume = FakeBackups(create_step="database", create_exit_code=1, create_tool_error=tool_error)
+    async with _serving(_backup_app(volume, stderr)) as c:
+        response = await c.post("/backups", headers=SYSTEM_ADMIN)
+        await _until(lambda: volume.released == 1, "실패한 백업이 끝난다")
+        listing = await c.get("/backups", headers=SYSTEM_ADMIN)
+
+    assert response.status_code == 202
+    rows = listing.json()["backups"]
+    assert [(row["name"], row["status"]) for row in rows] == [(NOW_BACKUP, "failed")]
+    assert rows[0]["reason"] == "데이터베이스를 내보내지 못했다(종료 코드 1)."
+    assert "pg_dump" not in listing.text and "pg_dump" not in response.text
+    logged = stderr.getvalue()
+    assert "pg_dump 줄 30" in logged and "pg_dump 줄 11" in logged
+    assert "pg_dump 줄 10\n" not in logged
+
+
+@pytest.mark.parametrize("text", ["+/8", "abc=", "가나다", "", "a" * 3000])
+def test_백업_커서의_해독은_문자_집합이_틀리면_혼자서도_거절한다(text: str) -> None:
+    with pytest.raises(ValueError):
+        admin_backups.decode_cursor(text)
+
+
+async def test_지우기는_그_이름의_tar_하나만_지우고_204다(stderr: io.StringIO) -> None:
+    volume = FakeBackups(_two_months())
+    async with _serving(_backup_app(volume, stderr)) as c:
+        response = await c.delete(f"/backups/{BACKUP}", headers=SYSTEM_ADMIN)
+        rows = (await c.get("/backups", headers=SYSTEM_ADMIN)).json()["backups"]
+
+    assert response.status_code == 204
+    assert response.content == b""
+    assert volume.removed == [f"{BACKUP}.tar"]
+    assert [row["name"] for row in rows] == [SECOND_BACKUP]
+
+
+async def test_없는_이름의_지우기는_404이고_백업_중이면_409이고_포트의_지우기는_불리지_않는다(
+    stderr: io.StringIO,
+) -> None:
+    partial = FakeFile(
+        f"{BACKUP}.tar.partial", size=77, head=_manifest_text("2026-12-01T03:00:00Z")
+    )
+    volume = FakeBackups([partial])
+    async with _serving(_backup_app(volume, stderr)) as c:
+        absent = await c.delete(f"/backups/{SECOND_BACKUP}", headers=SYSTEM_ADMIN)
+        running = await c.delete(f"/backups/{BACKUP}", headers=SYSTEM_ADMIN)
+
+    assert absent.status_code == 404
+    assert absent.json()["code"] == "not_found"
+    assert running.status_code == 409
+    assert running.json()["code"] == "conflict"
+    assert volume.removed == []
+
+
+async def test_지우기는_치우기를_부르지_않아_남은_partial은_목록을_한_번_읽은_뒤에야_지울_수_있다(
+    stderr: io.StringIO,
+) -> None:
+    partial = FakeFile(
+        f"{BACKUP}.tar.partial", size=77, head=_manifest_text("2026-12-01T03:00:00Z")
+    )
+    volume = FakeBackups([partial])
+    async with _serving(_backup_app(volume, stderr)) as c:
+        before = await c.delete(f"/backups/{BACKUP}", headers=SYSTEM_ADMIN)
+        assert "try_lock" not in volume.calls and "remove_partial" not in volume.calls
+        await c.get("/backups", headers=SYSTEM_ADMIN)
+        after = await c.delete(f"/backups/{BACKUP}", headers=SYSTEM_ADMIN)
+
+    assert before.status_code == 409
+    assert after.status_code == 204
+    assert volume.removed == [f"{BACKUP}.failed.json"]
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "not-a-backup",
+        f"{BACKUP}-0",
+        f"{BACKUP}.tar",
+        "agent-os-backup-20261201T03000Z",
+        "%2e%2e%2fsecret",
+        f"{BACKUP}%0a",
+        f"{BACKUP}%2f..%2f..%2fetc",
+    ],
+)
+async def test_꼴이_틀린_이름의_지우기는_422이고_포트가_불리지_않는다(
+    stderr: io.StringIO, name: str
+) -> None:
+    volume = FakeBackups(_two_months())
+    async with _serving(_backup_app(volume, stderr)) as c:
+        response = await c.delete(f"/backups/{name}", headers=SYSTEM_ADMIN)
+
+    assert response.status_code == 422
+    assert {v["field"] for v in response.json()["violations"]} == {"path.name"}
+    assert volume.calls == [] and volume.removed == []
+
+
+async def test_같은_초의_기록_셋은_세_행으로_보이고_지우기는_이름_하나만_지운다(
+    stderr: io.StringIO,
+) -> None:
+    started = "2026-12-01T03:00:00Z"
+    volume = FakeBackups(
+        [
+            _tar_file(BACKUP, started, started),
+            _failed_file(f"{BACKUP}-2", started),
+            _failed_file(f"{BACKUP}-3", started),
+        ]
+    )
+    async with _serving(_backup_app(volume, stderr)) as c:
+        rows = (await c.get("/backups", headers=SYSTEM_ADMIN)).json()["backups"]
+        deleted = await c.delete(f"/backups/{BACKUP}-2", headers=SYSTEM_ADMIN)
+        left = (await c.get("/backups", headers=SYSTEM_ADMIN)).json()["backups"]
+
+    assert [row["name"] for row in rows] == [f"{BACKUP}-3", f"{BACKUP}-2", BACKUP]
+    assert deleted.status_code == 204
+    assert volume.removed == [f"{BACKUP}-2.failed.json"]
+    assert [row["name"] for row in left] == [f"{BACKUP}-3", BACKUP]
+
+
+def test_백업_경로의_계약은_202와_세_경로와_이름_패턴을_싣는다(app: FastAPI) -> None:
+    paths = app.openapi()["paths"]
+    assert paths["/backups"]["post"]["responses"]["202"]
+    assert "200" in paths["/backups"]["get"]["responses"]
+    assert "204" in paths["/backups/{name}"]["delete"]["responses"]
+    parameter = paths["/backups/{name}"]["delete"]["parameters"][0]
+    assert parameter["schema"]["pattern"] == "^agent-os-backup-[0-9]{8}T[0-9]{6}Z(-[1-9][0-9]*)?$"
+    for operation in (paths["/backups"]["post"], paths["/backups/{name}"]["delete"]):
+        assert "409" in operation["responses"]

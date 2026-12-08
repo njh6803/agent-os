@@ -190,6 +190,41 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/backups": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Agent OS 쪽 백업을 최근 것부터 한 쪽씩, 볼륨 전체의 요약과 함께 읽는다 */
+    get: operations["list_backups"];
+    put?: never;
+    /** '지금 백업'을 따로 띄우고 그 이름을 바로 돌려준다 */
+    post: operations["create_backup"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/backups/{name}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /** 백업이나 실패의 기록 하나를 지운다 */
+    delete: operations["delete_backup"];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/conversations": {
     parameters: {
       query?: never;
@@ -548,6 +583,66 @@ export interface components {
       pause_index: number;
     };
     /**
+     * Backup
+     * @description 백업 볼륨의 행 하나. 성공한 백업이거나 만드는 중인 것이거나 실패의 기록이다.
+     */
+    Backup: {
+      /** Finished At */
+      finished_at: string | null;
+      /** Name */
+      name: string;
+      /** Reason */
+      reason: string | null;
+      /** Size Bytes */
+      size_bytes: number | null;
+      /**
+       * Started At
+       * Format: date-time
+       */
+      started_at: string;
+      /**
+       * Status
+       * @enum {string}
+       */
+      status: "succeeded" | "failed" | "running";
+      trigger: components["schemas"]["BackupTrigger"] | null;
+    };
+    /**
+     * BackupPage
+     * @description 백업 목록의 한 쪽. 최근 것이 먼저다. next_cursor가 null이면 더 없다.
+     */
+    BackupPage: {
+      /** Backups */
+      backups: components["schemas"]["Backup"][];
+      /** Next Cursor */
+      next_cursor: string | null;
+      summary: components["schemas"]["BackupSummary"];
+    };
+    /**
+     * BackupStarted
+     * @description 띄운 '지금 백업'의 이름. 목록에서 이 이름의 행이 만드는 중이거나 끝난 모습으로 보인다.
+     */
+    BackupStarted: {
+      /** Name */
+      name: string;
+    };
+    /**
+     * BackupSummary
+     * @description 볼륨 전체의 요약. 백업 수, 크기의 합, 백업 폴더가 든 디스크의 남은 자리다.
+     */
+    BackupSummary: {
+      /** Count */
+      count: number;
+      /** Free Bytes */
+      free_bytes: number;
+      /** Total Bytes */
+      total_bytes: number;
+    };
+    BackupTrigger:
+      | components["schemas"]["CommandTrigger"]
+      | components["schemas"]["NowTrigger"]
+      | components["schemas"]["ScheduleTrigger"];
+    /**
      * CallingItem
      * @description 모델이 도구를 요청했다. 모델이 요청한 도구의 이름을 요청한 차례대로 든다.
      */
@@ -576,6 +671,17 @@ export interface components {
      * @enum {string}
      */
     CheckableKind: "mcp" | "model";
+    /**
+     * CommandTrigger
+     * @description 서버 명령이 만들었다.
+     */
+    CommandTrigger: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      kind: "command";
+    };
     ConnectionCheck:
       | components["schemas"]["ConnectionReached"]
       | components["schemas"]["ConnectionUnreached"]
@@ -976,6 +1082,17 @@ export interface components {
      */
     ModelProvider: "anthropic" | "openai-compatible";
     /**
+     * NowTrigger
+     * @description 관리 화면의 '지금 백업'이 만들었다.
+     */
+    NowTrigger: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      kind: "now";
+    };
+    /**
      * PasswordLink
      * @description 새 비밀번호 링크. 토큰과 그 기한이다.
      */
@@ -1256,6 +1373,25 @@ export interface components {
        */
       started_at: string;
       status: components["schemas"]["RunStatus"];
+    };
+    /**
+     * ScheduleTrigger
+     * @description 백업 예약이 만들었다.
+     */
+    ScheduleTrigger: {
+      /** Cron */
+      cron: string;
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      kind: "schedule";
+      /** Schedule Id */
+      schedule_id: number | string;
+      /** Scheduled For */
+      scheduled_for: string;
+      /** Timezone */
+      timezone: string;
     };
     /**
      * ServerSentEvent
@@ -2191,6 +2327,196 @@ export interface operations {
       };
       /** @description 이 요청의 출처를 받지 않는다 */
       403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 서버가 요청을 처리하지 못했다 */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  list_backups: {
+    parameters: {
+      query?: {
+        limit?: number;
+        /** @description 앞 쪽의 next_cursor를 그대로 넘긴다 */
+        after?: string | null;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["BackupPage"];
+        };
+      };
+      /** @description 토큰이 없거나 틀리다 */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 이 요청의 출처를 받지 않는다 */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 요청의 형식이 올바르지 않다 */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 서버가 요청을 처리하지 못했다 */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  create_backup: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      202: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["BackupStarted"];
+        };
+      };
+      /** @description 토큰이 없거나 틀리다 */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 이 요청의 출처를 받지 않는다 */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 다른 백업이나 복원이 도는 중이다. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 서버가 요청을 처리하지 못했다 */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  delete_backup: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        name: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description 토큰이 없거나 틀리다 */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 이 요청의 출처를 받지 않는다 */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 찾는 것이 없다 */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 만드는 중인 백업은 지울 수 없다. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 요청의 형식이 올바르지 않다 */
+      422: {
         headers: {
           [name: string]: unknown;
         };

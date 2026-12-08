@@ -200,6 +200,187 @@
         "title": "Approve",
         "type": "object"
       },
+      "Backup": {
+        "additionalProperties": false,
+        "description": "백업 볼륨의 행 하나. 성공한 백업이거나 만드는 중인 것이거나 실패의 기록이다.",
+        "properties": {
+          "finished_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "name": {
+            "pattern": "^agent-os-backup-[0-9]{8}T[0-9]{6}Z(-[1-9][0-9]*)?$",
+            "title": "Name",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "size_bytes": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Size Bytes"
+          },
+          "started_at": {
+            "format": "date-time",
+            "title": "Started At",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "succeeded",
+              "failed",
+              "running"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "trigger": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BackupTrigger"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "started_at",
+          "finished_at",
+          "trigger",
+          "size_bytes",
+          "status",
+          "reason"
+        ],
+        "title": "Backup",
+        "type": "object"
+      },
+      "BackupPage": {
+        "additionalProperties": false,
+        "description": "백업 목록의 한 쪽. 최근 것이 먼저다. next_cursor가 null이면 더 없다.",
+        "properties": {
+          "backups": {
+            "items": {
+              "$ref": "#/components/schemas/Backup"
+            },
+            "title": "Backups",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Za-z0-9_-]{1,256}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/BackupSummary"
+          }
+        },
+        "required": [
+          "backups",
+          "next_cursor",
+          "summary"
+        ],
+        "title": "BackupPage",
+        "type": "object"
+      },
+      "BackupStarted": {
+        "additionalProperties": false,
+        "description": "띄운 '지금 백업'의 이름. 목록에서 이 이름의 행이 만드는 중이거나 끝난 모습으로 보인다.",
+        "properties": {
+          "name": {
+            "pattern": "^agent-os-backup-[0-9]{8}T[0-9]{6}Z(-[1-9][0-9]*)?$",
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "BackupStarted",
+        "type": "object"
+      },
+      "BackupSummary": {
+        "additionalProperties": false,
+        "description": "볼륨 전체의 요약. 백업 수, 크기의 합, 백업 폴더가 든 디스크의 남은 자리다.",
+        "properties": {
+          "count": {
+            "minimum": 0.0,
+            "title": "Count",
+            "type": "integer"
+          },
+          "free_bytes": {
+            "minimum": 0.0,
+            "title": "Free Bytes",
+            "type": "integer"
+          },
+          "total_bytes": {
+            "minimum": 0.0,
+            "title": "Total Bytes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "count",
+          "total_bytes",
+          "free_bytes"
+        ],
+        "title": "BackupSummary",
+        "type": "object"
+      },
+      "BackupTrigger": {
+        "discriminator": {
+          "mapping": {
+            "command": "#/components/schemas/CommandTrigger",
+            "now": "#/components/schemas/NowTrigger",
+            "schedule": "#/components/schemas/ScheduleTrigger"
+          },
+          "propertyName": "kind"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/CommandTrigger"
+          },
+          {
+            "$ref": "#/components/schemas/NowTrigger"
+          },
+          {
+            "$ref": "#/components/schemas/ScheduleTrigger"
+          }
+        ]
+      },
       "CallingItem": {
         "additionalProperties": false,
         "description": "모델이 도구를 요청했다. 모델이 요청한 도구의 이름을 요청한 차례대로 든다.",
@@ -258,6 +439,21 @@
         ],
         "title": "CheckableKind",
         "type": "string"
+      },
+      "CommandTrigger": {
+        "description": "서버 명령이 만들었다.",
+        "properties": {
+          "kind": {
+            "const": "command",
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "title": "CommandTrigger",
+        "type": "object"
       },
       "ConnectionCheck": {
         "discriminator": {
@@ -1125,6 +1321,21 @@
         "title": "ModelProvider",
         "type": "string"
       },
+      "NowTrigger": {
+        "description": "관리 화면의 '지금 백업'이 만들었다.",
+        "properties": {
+          "kind": {
+            "const": "now",
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "title": "NowTrigger",
+        "type": "object"
+      },
       "PasswordLink": {
         "additionalProperties": false,
         "description": "새 비밀번호 링크. 토큰과 그 기한이다.",
@@ -1817,6 +2028,48 @@
           "principal"
         ],
         "title": "RunSummary",
+        "type": "object"
+      },
+      "ScheduleTrigger": {
+        "description": "백업 예약이 만들었다.",
+        "properties": {
+          "cron": {
+            "title": "Cron",
+            "type": "string"
+          },
+          "kind": {
+            "const": "schedule",
+            "title": "Kind",
+            "type": "string"
+          },
+          "schedule_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Schedule Id"
+          },
+          "scheduled_for": {
+            "title": "Scheduled For",
+            "type": "string"
+          },
+          "timezone": {
+            "title": "Timezone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "schedule_id",
+          "cron",
+          "timezone",
+          "scheduled_for"
+        ],
+        "title": "ScheduleTrigger",
         "type": "object"
       },
       "ServerSentEvent": {
@@ -3112,6 +3365,236 @@
           }
         },
         "summary": "첫 계정이 필요한지 로그인 없이 묻는다"
+      }
+    },
+    "/backups": {
+      "get": {
+        "operationId": "list_backups",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "앞 쪽의 next_cursor를 그대로 넘긴다",
+            "in": "query",
+            "name": "after",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^[A-Za-z0-9_-]{1,256}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "앞 쪽의 next_cursor를 그대로 넘긴다",
+              "title": "After"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackupPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "토큰이 없거나 틀리다"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "이 요청의 출처를 받지 않는다"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "요청의 형식이 올바르지 않다"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "서버가 요청을 처리하지 못했다"
+          }
+        },
+        "summary": "Agent OS 쪽 백업을 최근 것부터 한 쪽씩, 볼륨 전체의 요약과 함께 읽는다"
+      },
+      "post": {
+        "operationId": "create_backup",
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackupStarted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "토큰이 없거나 틀리다"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "이 요청의 출처를 받지 않는다"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "다른 백업이나 복원이 도는 중이다."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "서버가 요청을 처리하지 못했다"
+          }
+        },
+        "summary": "'지금 백업'을 따로 띄우고 그 이름을 바로 돌려준다"
+      }
+    },
+    "/backups/{name}": {
+      "delete": {
+        "operationId": "delete_backup",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "pattern": "^agent-os-backup-[0-9]{8}T[0-9]{6}Z(-[1-9][0-9]*)?$",
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "토큰이 없거나 틀리다"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "이 요청의 출처를 받지 않는다"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "찾는 것이 없다"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "만드는 중인 백업은 지울 수 없다."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "요청의 형식이 올바르지 않다"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "서버가 요청을 처리하지 못했다"
+          }
+        },
+        "summary": "백업이나 실패의 기록 하나를 지운다"
       }
     },
     "/conversations": {

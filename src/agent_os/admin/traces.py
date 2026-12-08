@@ -154,20 +154,20 @@ class _CursorWire(BaseModel):
 def encode_cursor(cursor: ports.Cursor) -> str:
     """정렬 키를 커서 문자열로(질의). 표지 뒤의 커서는 시각이 null 이다."""
     wire = _CursorWire(started_at=cursor.started_at, run_id=cursor.run_id)
-    return _b64url_encode(wire.model_dump_json().encode())
+    return b64url_encode(wire.model_dump_json().encode())
 
 
 def decode_cursor(text: str) -> ports.Cursor:
     """커서 문자열을 정렬 키로(질의). 형식에 맞지 않으면 ValueError 이고 부르는 쪽이 422 로 옮긴다.
 
-    문자 집합을 여기서도 보는 이유는 이 함수가 혼자서도 판정자여야 하기 때문이다(`_b64url_decode`
+    문자 집합을 여기서도 보는 이유는 이 함수가 혼자서도 판정자여야 하기 때문이다(`b64url_decode`
     가 `+` 와 `/` 도 받는다). 문구는 고정이다 — pydantic 의 검증 문구는 여러 줄이고 받은 값을
     되울린다.
     """
     if _CURSOR.fullmatch(text) is None:
         raise ValueError("커서의 문자 집합이나 길이가 맞지 않다")
     try:
-        wire = _CursorWire.model_validate_json(_b64url_decode(text))
+        wire = _CursorWire.model_validate_json(b64url_decode(text))
     except (binascii.Error, ValidationError) as error:
         raise ValueError("앞 쪽의 next_cursor 가 아니다") from error
     return ports.Cursor(started_at=_standard_offset(wire.started_at), run_id=RunId(wire.run_id))
@@ -189,12 +189,12 @@ def _standard_offset(moment: datetime | None) -> datetime | None:
     return moment.replace(tzinfo=timezone(offset))
 
 
-def _b64url_encode(data: bytes) -> str:
+def b64url_encode(data: bytes) -> str:
     """패딩 없는 base64url(질의). 패딩의 `=` 는 질의 문자열에서 퍼센트 인코딩되므로 뺀다."""
     return base64.urlsafe_b64encode(data).rstrip(b"=").decode("ascii")
 
 
-def _b64url_decode(text: str) -> bytes:
+def b64url_decode(text: str) -> bytes:
     """패딩 없는 base64url 을 되돌린다(질의). 맞지 않는 길이나 문자는 `binascii.Error` 다.
 
     `b64decode` 는 altchars 를 표준 문자로 바꾼 뒤 검증하므로 `+` 와 `/` 도 받는다.

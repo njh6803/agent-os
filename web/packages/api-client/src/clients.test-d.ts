@@ -142,6 +142,8 @@ expectTypeOf<keyof OperatorPaths>().toEqualTypeOf<
   | "/auth/refresh"
   | "/auth/set-password"
   | "/auth/setup"
+  | "/backups"
+  | "/backups/{name}"
   | "/health"
   | "/conversations"
   | "/plugins"

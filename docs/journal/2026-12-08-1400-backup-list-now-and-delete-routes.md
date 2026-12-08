@@ -1,0 +1,102 @@
+# 2026-12-08 (14:00) 백업 목록, '지금 백업', 지우기 경로와 권한 '백업 관리' (ops-backup-upgrade 06)
+
+브랜치 `feature/06-backup-list-now-and-delete-routes`, 워크트리 `.claude/worktrees/confident-wright-2d3ebf`. 모델 Sonnet 5.5. 티켓은 `.scratch/ops-backup-upgrade/issues/06-backup-list-now-and-delete-routes.md`다. 고정점은 `origin/dev` `16bc9dce9`(03의 병합 커밋)이다. 이 PR은 `openapi.json`에 경로 셋과 권한을 더하는 계약 변경이고 깨는 변경은 아니다.
+
+## 사용자 프롬프트
+
+이 세션은 다른 세션(`local_2bd44e78-8dc0-4a6d-ac4f-f35670f8e00a`)이 연 것이라 사용자가 직접 친 말은 없고, 결정을 사용자에게 묻지 않았다. 위임문의 핵심은 이렇다.
+
+> 사용자(위임한 세션): 티켓 `.scratch/ops-backup-upgrade/issues/06-backup-list-now-and-delete-routes.md`를 끝까지 구현하고 PR을 연다. 경로 `list_backups`, `create_backup`, `delete_backup`, 새 권한 `manage_backups`(시스템 관리자만), 계약과 생성한 api-client 타입을 같은 커밋에 싣는다. 07과 10이 이 티켓에 막히므로 PR 본문에 적는다. 04와 12는 다른 세션이 돌리니 그 파일은 건드리지 않는다.
+
+## 만든 것
+
+- **규칙(`agent_os.http`).** `http/backups.py`에 쪽 나누기(`BackupCursor`, `page_of`), 요약(`summary_of`), 지울 파일 고르기(`choose_to_delete`), 도구 오류 글의 마지막 스무 줄(`tool_error_tail`)을 더했다. 목록 행 `BackupRow`는 `finished_at`과 `trigger`를 든다. 포트 `BackupVolume`에 `remove`와 `free_bytes`를 더했다. 규칙이 `http`에 있어 가짜 포트로는 판정을 피할 수 없다.
+- **작업(`http/backup_admin.py`).** `BackupAdmin`이 목록, '지금 백업'의 시작, 지우기를 맡는다. 시작은 요청을 받은 때로 이름을 짓고 잠금을 요청 안에서 쥐어 겹치면 바로 409를 낸다. 작업은 앱 수명의 태스크 그룹이 소유하고 잠금은 작업의 `finally`에서 푼다.
+- **관리 경로(`admin/backups.py`).** `GET /backups`, `POST /backups`(이 저장소의 첫 202), `DELETE /backups/{name}`. 권한 표에 `manage_backups`와 세 줄을 더했고 관리자 단계에는 주지 않았다.
+- **어댑터.** `LocalBackups`에 `remove`, `free_bytes`, 끝 기록 읽기(`finished`)를 더했다.
+- **조립.** `server.create_app`이 `backups`와 `backup_inputs`를 받고, `main.serve`가 `--backups` 볼륨으로 만들어 넘긴다. `tools/export_openapi.py`에 스텁 포트를 뒀다.
+- **계약과 타입.** `openapi.json`과 `web/packages/api-client/src/generated/openapi.ts`를 다시 만들었다. 경로 목록을 고정하는 `clients.test-d.ts`에 `/backups`, `/backups/{name}`을 더했다.
+- **규칙 문서.** `.claude/rules/admin.md`의 409 문장과 백업 경로 항목, `.claude/rules/http.md`의 권한 여섯과 라우터 다섯.
+- **시험.** `tests/test_backup_rules.py`(규칙), `tests/test_server.py`(경로와 권한과 겹침과 치우기 순서), `tests/test_permissions.py`, `tests/adapters/test_backup_volume.py`(진짜 파일), 가짜 포트 `tests/fake_backups.py`.
+
+## 티켓이 정하지 않아 이 세션이 고른 것
+
+- `summary.count`는 볼륨 전체 행의 수이고 `total_bytes`는 모든 파일 크기의 합이다. 만드는 중인 파일과 실패의 기록도 든다. 티켓이 "볼륨 전체의 값"이라고만 적었다.
+- 202의 이름은 요청을 받은 때의 시계로 지은 이름이고 같은 값을 `make_backup(started_at=…)`로 넘겨, 돌려준 이름과 만들어진 이름이 같다.
+- `LocalBackups.try_lock`은 잠금을 쥐지 못했을 때 `_held`를 비우던 것을 쥐었을 때만 정하도록 고쳤다. 목록 요청이 잠금을 걸어 보다 실패하면, 돌고 있는 백업이 자식 프로세스에 넘기는 `pass_fds` 짝이 사라지던 결함이다. 03의 봇 리뷰가 보류한 Minor이고 이 티켓이 정할 일이었다.
+- 목록의 치우기는 `OSError`를 삼킨다. 백업 폴더가 없어도 빈 목록이 나와야 해서다.
+- 카나리아 명세 둘을 새로 썼다(아래).
+
+## 시험과 구현에서 드러난 것
+
+- 경로 목록을 고정한 기존 시험 넷(권한 표 전수, 컴포넌트 이름 목록, 409를 내는 경로 목록, 치우기 순서)이 이 변경으로 빨개져 고쳤다. 치우기 순서 시험은 `sweep_interrupted`가 먼저 `files()`를 부르므로 `remove_partial`을 마지막 `files` 호출과 견주게 했다.
+- 계약의 컴포넌트 이름이 `WireTrigger`로 나와 `BackupTrigger`로 바꿔 계약을 다시 만들었다.
+- pre-commit의 변이 표 검사(`mutate.py --staged`)가 첫 커밋 시도를 막았다. `.scratch/admin-login/probes/permission_mutations.toml`의 "관리자도 계정을 다루는 권한을 가진다" 변이가 `permissions.py`의 `"admin": frozenset(Permission) - {Permission.MANAGE_ACCOUNTS},` 원문을 가리켰는데, 관리자 단계에서 `manage_backups`도 빼면서 그 한 줄이 바뀌었다. 변이의 `old`를 새 줄로 고치고 그 변이만 돌려(`mutate.py <표> 6`) 기대한 출력(`관리자의 권한: ['decide', 'manage_accounts'`)으로 빨간 것을 봤다. 권한을 더하는 변경이 이 표를 건드린다는 것은 `tools/mutate.py`의 색인이 알려 줬다.
+- 러너의 `web-verify`가 `clients.test-d.ts`의 경로 목록에서 처음 빨개졌다. 생성 타입을 새로 만든 뒤 그 목록을 손으로 고쳐야 한다는 것을 러너가 알렸다.
+
+## 셀프 리뷰(표준 축 + 명세 축)
+
+기준 `origin/dev` `16bc9dce9`, 변경 파일 22, 미추적 7, 커밋 0. 두 축을 서브에이전트로 돌렸고(표준 축은 sonnet·high) Critical은 없었다. 아래는 보고를 이 세션이 코드로 다시 본 뒤의 판정이다.
+
+**고친 것**
+
+| 지적 | 판정 | 처리 |
+|---|---|---|
+| 서버가 내려가면 '지금 백업'의 잠금이 도구 스레드가 끝나기 전에 풀린다(명세 축 Major, 표준 축 Minor가 같은 자리). 스레드는 취소되지 않고 끝까지 돌아 `.partial`을 쓰는데, 그 틈에 다른 프로세스가 그것을 치울 수 있다 | 유효. 시험을 먼저 써서 `volume.locked`가 거짓으로 빨간 것을 손으로 봤다(`uv run pytest -q tests/test_server.py -k 서버가_내려`) | 잠금을 푸는 쪽을 한 번만 정하는 `_Handover`를 두었다. 스레드가 도구를 띄웠으면 스레드가 끝날 때 풀고, 띄우기 전에 취소됐으면 호출자가 푼다. 독스트링의 "취소된다"를 이 동작대로 고쳤다 |
+| `LocalBackups.remove`가 `D:outside.tar`, `x.tar:s.tar`를 통과시킨다(둘 다 윈도에서 폴더를 벗어나거나 스트림을 가리킨다)(표준 축·명세 축) | 유효. 보고가 `uv run python`으로 재현했고 시험 사례를 먼저 더했다 | `:`가 든 이름을 거절하고, 시험에 두 사례와 세 끝이 아닌 `keep.txt`를 더했다 |
+| 백업 커서의 해독이 문자 집합을 보지 않아 `+/8`을 받는다. 독스트링의 "혼자서도 `ValueError`"가 거짓이다(표준 축·명세 축) | 유효. 실행 목록의 `decode_cursor`는 이미 본다 | 같은 검사를 더하고 파라미터 시험을 더했다 |
+| `admin/http.py` 모듈 독스트링의 "409를 내는 관리 라우트는 계정과 비밀번호 바꾸기"가 낡았다. `http.md`의 "409 설명은 공유 하나, 자기 설명을 적는 것은 계정 만들기와 비밀번호 바꾸기"도 낡았다 | 유효. 백업 두 경로가 `descriptions`로 자기 409 설명을 적는다(`admin/backups.py`) | 둘 다 백업을 더했다 |
+| 폴더가 없을 때 목록을 읽을 때마다 "치우지 못했다" 줄이 서버 기록에 찍힌다 | 유효. 폴더가 없는 것은 정상 상태다 | `FileNotFoundError`는 조용히 넘긴다 |
+| 목록이 잠금을 잠깐 쥐는 동안 온 '지금 백업'이 "다른 백업이나 복원이 도는 중이다." 409를 받을 수 있는데 글에 없다 | 유효. 목록이 `sweep_if_free`로 같은 `.backup.lock`을 쥔다 | `backup_admin.py` 모듈 독스트링에 그 장면을 적었다. 시험은 더하지 않았다(창이 짧고 결과가 409 하나라 재현이 불안정하다) |
+| 시험의 겹친 주석 두 줄(Nit) | 유효 | 한 문장으로 합쳤다 |
+
+**남긴 것과 이유**
+
+- `BackupStarted`의 계약 설명("목록에서 이 이름의 행이 …")은 같은 초에 같은 이름의 백업이 이미 있으면 틀린다(그때는 번호가 붙은 실패의 기록이 남고 이 이름의 행은 먼저 있던 백업이다). 드문 경우이고 고치려면 `openapi.json`과 생성 타입을 다시 만들어야 한다. 비공개 `StartedBackup`의 독스트링에만 이 경우를 적었다. 계약 문구는 다음 계약 변경 때 같이 고친다.
+- `admin/backups.py`의 `_CursorWire`·`encode_cursor`·`decode_cursor`가 `admin/traces.py`의 것과 닮았다(Duplicated Code). 키가 다르고(시작한 때와 이름 대 시작한 때와 실행 식별자) 둘째 사용처라 공통으로 뽑지 않았다.
+- 이름 정렬이 글자 비교라 `-10`이 `-9`보다 뒤다. 명세가 "이름의 내림차순"이라 어긋나지 않는다.
+- `BackupAdmin.list`가 질의 이름인데 `.partial`을 고치는 것(CQS). 티켓이 정한 동작이다.
+- `"busy"`·`"absent"`·`"running"` 문자열 결과가 여러 자리에서 갈린다(Primitive Obsession). 계정 선례와 같은 모양이다.
+- 티켓의 검증 칸이 모두 `[x]`인데 근거가 이 변경분에 없다는 지적은, 일지의 "검증 결과"를 마무리하기 전에 낸 것이다.
+
+## 검증 결과
+
+**로컬 모델 시험의 비용 확인.** `main.py`와 `adapters/`를 바꿔 로컬 모델 시험을 돌려야 했고, `--yes` 없이 쳐 예상 비용을 받았다(Runpod 가격 페이지를 2026-11-13에 웹 요약으로 읽은 값, 원문 대조 없음). 어림 30분에 $0.27~$0.59, 최악 90분에 $0.81~$1.77이고 타이머가 90분 뒤 파드를 지운다. 사용자에게 `AskUserQuestion`으로 물었고 답은 이렇다.
+
+> 사용자: 로컬 모델 시험을 지금 돌려도 될까요? → "돌린다 (Recommended)" — `main.py`와 `adapters/`를 바꿔서, 위임받은 작업에서 돌리라고 정한 시험입니다. 재고가 없으면 다음 후보 GPU로 넘어갑니다. 단가는 웹 요약에서 읽은 값이라 실제와 다를 수 있습니다.
+
+**첫 로컬 모델 시험은 무효 회차다.** 네 후보 GPU(A5000, 3090, A40 파드 둘, A40 공유 하나) 모두 Runpod가 400 "no longer any instances available"로 답해 파드가 하나도 만들어지지 않았다. 10.8초에 끝났고 비용은 0이다. 남은 파드가 없는 것은 `list-pods`로 봤다(파드 0개). 연달은 무효 회차 1번이다.
+
+**러너.** `uv run python tools/run_checks.py` 한 바퀴(19분 26초). check-notes, check-ticket, zizmor, lint-imports, check-type-escapes, check-instructions, pyright, pyright-linux, run-hooks, web-verify(197파일, 3802 시험)는 통과다. pytest는 9244개 통과에 1개 실패였고, 실패는 이 변경이 건드리지 않은 `tests/tools/test_rerun_runner.py::test_같은_갈래가_두_번_든_파일럿의_두_회차가_함께_돌아도_번호가_다르다`(두 회차가 겹쳐 도는 시간 단언)다. 같은 시험을 홀로 돌리면 통과한다(2 passed, 77.9초). 러너에 없는 린트 둘은 `ruff check`가 통과, `ruff format --check`가 2850파일 이미 정리됨이다.
+
+**`-m llm`.** 24개 통과(840초)다. `main.py`가 바뀌어 쳤다.
+
+**관리 화면 e2e(`pnpm -C web/apps/admin exec playwright test`, 19개).** 이 워크트리에서는 전체 실행이 두 번 모두 같은 두 시험(`chat-write.e2e.ts:57`, `decision.e2e.ts:13`)에서 실패했다. 5초 안에 "승인했다: add"가 뜨기를 기다리다 "모델을 부르는 중, 결말 없음"에 머물렀다. 나머지 17개는 통과다. 원인을 가르려고 둘을 같은 방식으로 돌렸다.
+
+| 대조 | 결과 |
+|---|---|
+| 깨끗한 `origin/dev`(`16bc9dce9`, 수정 파일 0개) 새 설치 | 19개 통과(2.7분) |
+| 같은 깨끗한 사본에 이 변경(패치와 새 파일)을 얹음(26파일) | 19개 통과(2.3분) |
+
+변경을 얹은 깨끗한 사본에서 통과하므로 원인은 이 변경이 아니다. 이 워크트리에만 있는 로컬 상태(앞 실행의 `test-results`, `storybook-static`, 낡은 `.next` 빌드 캐시 같은 것)가 의심되지만 어느 것인지는 가르지 않았다(남은 프로세스는 없었다). 먼저 "낡은 `.next`가 원인"이라고 한 판단은 전체 실행이 다시 실패해 철회했다. CI의 `e2e` 잡이 깨끗한 체크아웃으로 이 PR을 다시 잰다.
+
+**카나리아.** 새 규칙 문서 둘의 명세 `admin_rule_backup_routes.toml`, `http_rule_manage_backups.toml`을 `--shape`, `--preflight`, 실제 실행으로 쳐 둘 다 통과 4다(각 명세의 `# 최신 결과:`).
+
+**시간 시험 재실행.** 러너에서 불안정했던 시험 셋은 홀로 돌려 통과했다(3 passed, 326초).
+
+## 회고
+
+후보 4개를 냈다. 승인 1, 기각 3, 넘김 0이다. 만료할 항목은 없었다(`tools/queue_open_rows.py`).
+
+| 후보 | 판정 | 근거가 된 조건 |
+|---|---|---|
+| 스크래치패드 안의 대조용 워크트리가 윈도 긴 경로로 실패(`Could not reset index`) | 승인(회차 1) | 사건: 이 세션에서 만들다 만 폴더가 남아 지우고 다시 만들었다. 층: 지침(환경 함정 한 줄). 되돌림: 한 PR. 더하는 것이라 다섯 번째에 반영한다. 항목 `scratchpad-worktree-long-path`, 대기열 검색에서 같은 일을 다룬 항목이 없었다 |
+| `tests/tools/test_rerun_runner.py`의 시간 단언이 부하의 전체 러너에서 빨갛고 홀로 돌리면 통과 | 기각 | 부하에서 흔들리는 시간 시험은 받아들이고 닫은 종류다(0306, 0332). 새 사례는 회차를 더하지 않고 일지에만 적는다(`## 검증 결과`에 적었다) |
+| 이 워크트리에서만 관리 화면 e2e 두 시험이 빨간 원인을 미리 "낡은 `.next`"로 단정했다가 철회 | 기각 | 사건은 하나이고 원인을 가르지 못해 층과 처방을 정할 수 없다. 전체 실행이 다시 실패해 철회했고, 깨끗한 `origin/dev`와 변경을 얹은 사본의 대조가 그 단정을 거를 길이었다. 같은 모양이 되풀이되면 다시 본다 |
+| 만들 때 `clients.test-d.ts`의 경로 목록을 손으로 고쳐야 한다는 것을 러너의 web-verify가 처음 알렸다 | 기각 | 이미 있는 검사(web-verify)가 그 자리에서 알렸다 |
+
+이 세션에서 반영한 것은 없다. 승인 하나는 대기열에 뒀다.
+
+## 다음
+
+- **티켓 07과 10이 풀린다.** 이 티켓이 경로와 권한을 계약에 올렸으므로 관리 화면의 백업 목록(10)과 예약(07)이 이 경로 위에 선다.

@@ -27,16 +27,16 @@ from agent_os.http.backups import (
     make_backup,
     rows_of,
     sweep_interrupted,
+    tool_error_tail,
 )
 
-TOOL_ERROR_LINES = 20
 _STATUS_TEXT = {"success": "성공", "failed": "실패", "running": "백업 중"}
 _NO_BACKUPS = "백업이 없다."
 
 
 def write_tool_error(stderr: TextIO, text: str) -> None:
     """도구가 낸 오류 글의 마지막 20줄을 명령의 표준 에러에 찍는다. 만들기와 복원이 함께 쓴다."""
-    for line in text.splitlines()[-TOOL_ERROR_LINES:]:
+    for line in tool_error_tail(text):
         stderr.write(f"  {line}\n")
 
 
