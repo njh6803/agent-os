@@ -392,6 +392,11 @@ class BackupVolume(Protocol):
         """폴더가 있고 이 명령이 쓸 수 있는지."""
         ...
 
+    def folders_overlap(self, plugins_root: Path, traces: Path) -> bool:
+        """이 백업 폴더와 두 복원 폴더 가운데 어느 둘이 같거나 하나가 다른 하나 안에 있는지. 복원이
+        폴더를 비우므로 겹치면 백업 파일이 지워지거나 뒤의 복원이 앞의 결과를 덮는다."""
+        ...
+
     def restore_database(self, name: str) -> StepResult:
         """데이터베이스를 한 트랜잭션으로 비우고 덤프로 채운다."""
         ...
@@ -591,6 +596,7 @@ PLUGINS_BUNDLE_REASON = "플러그인 묶음을 끝까지 풀지 못했다."
 TRACES_BUNDLE_REASON = "트레이스 묶음을 끝까지 풀지 못했다."
 NO_PLUGINS_FOLDER_REASON = "플러그인 폴더가 없거나 쓸 수 없다."
 NO_TRACES_FOLDER_REASON = "트레이스 폴더가 없거나 쓸 수 없다."
+OVERLAPPING_FOLDERS_REASON = "백업 폴더와 플러그인 폴더와 트레이스 폴더가 서로 겹친다."
 
 _DOCUMENT = TypeAdapter(dict[str, object])
 _PRODUCT_VERSION = re.compile(r"([0-9]+)\.([0-9]+)\.([0-9]+)(?:-rc\.([0-9]+))?")

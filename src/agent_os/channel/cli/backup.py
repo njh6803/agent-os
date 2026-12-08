@@ -26,6 +26,7 @@ from agent_os.http.backups import (
     NO_PLUGINS_FOLDER_REASON,
     NO_TRACES_FOLDER_REASON,
     NOT_A_TERMINAL_MESSAGE,
+    OVERLAPPING_FOLDERS_REASON,
     PLUGINS_BUNDLE_REASON,
     PLUGINS_MEMBER,
     RESTORE_BUSY_MESSAGE,
@@ -293,6 +294,8 @@ def _check_before_erasing(
         return NO_PLUGINS_FOLDER_REASON
     if not volume.usable_folder(traces):
         return NO_TRACES_FOLDER_REASON
+    if volume.folders_overlap(plugins_root, traces):
+        return OVERLAPPING_FOLDERS_REASON
     checks: list[tuple[Callable[[], StepResult], str]] = [
         (lambda: volume.verify_dump(name), DUMP_REASON),
         (lambda: volume.verify_bundle(name, PLUGINS_MEMBER, plugins_root), PLUGINS_BUNDLE_REASON),

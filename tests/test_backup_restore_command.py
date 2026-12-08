@@ -16,6 +16,7 @@ import stat
 import subprocess
 import sys
 import tarfile
+import time
 from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from pathlib import Path
@@ -489,7 +490,81 @@ async def test_플러그인_폴더가_없으면_지우기_전에_거절한다(
     assert "obu_extra" in await tables(database)
 
 
-# --- 잠금 -------------------------------------------------------------------------------------
+def _with_folder(args: list[str], option: str, folder: Path) -> list[str]:
+    changed = list(args)
+    changed[changed.index(option) + 1] = str(folder)
+    return changed
+
+
+def _names_under(root: Path) -> list[str]:
+    """폴더 안의 경로 이름들. 백업 파일(이진)이 들어 있을 수 있어 글을 읽지 않고, 명령이 거절하기
+    전에 만드는 잠금 파일(점으로 시작)은 뺀다."""
+    return sorted(
+        path.relative_to(root).as_posix()
+        for path in root.rglob("*")
+        if not path.name.startswith(".")
+    )
+
+
+@pytest.mark.parametrize(
+    "overlap",
+    [
+        "백업이 플러그인 폴더 안",
+        "백업이 트레이스 폴더 안",
+        "두 폴더가 같다",
+        "트레이스가 플러그인 폴더 안",
+    ],
+)
+async def test_세_폴더가_겹치면_지우기_전에_거절한다(
+    overlap: str,
+    database: ScopedDatabase,
+    folders: Folders,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """백업 폴더가 지울 폴더 안에 있으면 복원이 백업 파일까지 지워 같은 백업으로 다시 칠 수 없고,
+    두 폴더가 겹치면 뒤의 복원이 앞의 결과를 덮는다. 데이터베이스를 바꾸기 전에 막는다."""
+    name = _make_backup(database, folders, monkeypatch)
+    await _add_table(database)
+    args = folders.restore_args(name)
+    if overlap == "백업이 플러그인 폴더 안":
+        moved = folders.plugins / "kept-backups"
+        folders.backups.rename(moved)
+        args = _with_folder(args, "--backups", moved)
+    elif overlap == "백업이 트레이스 폴더 안":
+        moved = folders.traces / "kept-backups"
+        folders.backups.rename(moved)
+        args = _with_folder(args, "--backups", moved)
+    elif overlap == "두 폴더가 같다":
+        args = _with_folder(args, "--traces", folders.plugins)
+    else:
+        args = _with_folder(args, "--traces", folders.plugins / "agents")
+    before = _names_under(folders.plugins)
+    capsys.readouterr()
+    assert main(args) == 1
+    err = capsys.readouterr().err
+    assert "겹친다" in err
+    assert "복원한다." not in err
+    assert "obu_extra" in await tables(database)
+    assert _names_under(folders.plugins) == before
+
+
+async def test_폴더가_서로_떨어져_있으면_거절하지_않는다(
+    database: ScopedDatabase,
+    folders: Folders,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """이름만 앞부분이 같은 폴더(`plugins`와 `plugins-extra`)는 겹침이 아니다."""
+    name = _make_backup(database, folders, monkeypatch)
+    sibling = folders.plugins.parent / "plugins-extra"
+    sibling.mkdir()
+    capsys.readouterr()
+    assert main(_with_folder(folders.restore_args(name), "--traces", sibling)) == 0
+    assert "겹친다" not in capsys.readouterr().err
+
+
+# --- 잠금-------------------------------------------------------------------------------------
 
 
 def _can_lock(directory: Path) -> bool:
@@ -704,14 +779,31 @@ async def test_데이터베이스_단계가_실패하면_단계를_알리고_폴
     assert not (folders.plugins / "agents" / "later.toml").exists()
 
 
-_FAKE_TOOLS = (
-    "import sys, time\n"
-    "if sys.argv[1] == 'pg_restore':\n"
-    "    time.sleep(60)\n"
-    "else:\n"
-    "    sys.stdin.buffer.read()\n"
-    "    open(sys.argv[-1], 'w').write('committed')\n"
-)
+def _fake_tools(marker: Path, *, restore_sleeps: bool) -> str:
+    """가짜 도구. `pg_restore`는 오래 자거나 바로 0으로 끝난다. `psql`은 입력을 끝까지 읽으면
+    `marker` 파일을 쓴다(입력의 끝을 정상 끝으로 받아 커밋한 것의 대역)."""
+    restore = "time.sleep(60)" if restore_sleeps else "pass"
+    return (
+        "import sys, time\n"
+        "if sys.argv[1] == 'pg_restore':\n"
+        f"    {restore}\n"
+        "else:\n"
+        "    sys.stdin.buffer.read()\n"
+        f"    open({str(marker)!r}, 'w').write('committed')\n"
+    )
+
+
+def _volume_with_dump(tmp_path: Path, tool_code: str) -> tuple[LocalBackups, str]:
+    folder = tmp_path / "backups"
+    folder.mkdir()
+    name = "agent-os-backup-20261205T030000Z"
+    _write_members(folder / f"{name}.tar", [("database.pgdump", b"dump")])
+    volume = LocalBackups(
+        folder,
+        tool_prefix=(sys.executable, "-c", tool_code),
+        connection=ToolConnection("h", 1, "u", "d", "p"),
+    )
+    return volume, name
 
 
 @pytest.mark.parametrize("failure", [OSError("읽기 실패"), KeyboardInterrupt()])
@@ -721,26 +813,74 @@ def test_흘리다_끊기면_psql을_끊어_잘린_입력이_커밋되지_않는
     """`psql`은 입력의 끝(EOF)을 정상 끝으로 받아 커밋한다. 가드를 붙일 수 없는 끊김에서는 입력을
     닫기 전에 `psql`을 끊어야 한다. 가짜 `psql`은 입력을 끝까지 읽으면 표지 파일을 쓴다."""
     marker = tmp_path / "committed"
-    folder = tmp_path / "backups"
-    folder.mkdir()
-    name = "agent-os-backup-20261205T030000Z"
-    _write_members(folder / f"{name}.tar", [("database.pgdump", b"dump")])
+    volume, name = _volume_with_dump(tmp_path, _fake_tools(marker, restore_sleeps=True))
 
     def broken(*_arguments: object) -> bool:
         raise failure
 
     monkeypatch.setattr(backups_module, "_pump", broken)
-    volume = LocalBackups(
-        folder,
-        tool_prefix=(sys.executable, "-c", _FAKE_TOOLS),
-        connection=ToolConnection("h", 1, "u", "d", "p"),
-    )
     if isinstance(failure, KeyboardInterrupt):
         with pytest.raises(KeyboardInterrupt):
             volume.restore_database(name)
     else:
         assert not volume.restore_database(name).ok
     assert not marker.exists()
+
+
+def test_끊기지_않으면_가짜_psql은_입력을_끝까지_읽고_표지를_쓴다(tmp_path: Path) -> None:
+    """위 시험의 대조군. 표지 파일이 입력을 끝까지 읽은 것을 실제로 알리는지 본다. 이 대조군이
+    없으면 표지가 영영 안 생기는 시험(경로를 잘못 가리킴)도 초록이다."""
+    marker = tmp_path / "committed"
+    volume, name = _volume_with_dump(tmp_path, _fake_tools(marker, restore_sleeps=False))
+    assert volume.restore_database(name).ok
+    assert marker.read_text(encoding="utf-8") == "committed"
+
+
+def test_두_번째_도구가_뜨지_못하면_먼저_띄운_도구를_거둔다(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """`psql`을 띄우다 실패해도 이미 띄운 `pg_restore`가 남지 않아야 한다. 가짜 `pg_restore`는
+    50밀리초마다 박동 파일을 쓰고, 거둔 뒤에는 박동이 멈춰 있어야 한다."""
+    beat = tmp_path / "beat"
+    tool_code = (
+        "import sys, time\n"
+        "if sys.argv[1] == 'pg_restore':\n"
+        "    while True:\n"
+        f"        open({str(beat)!r}, 'w').write(str(time.time()))\n"
+        "        time.sleep(0.05)\n"
+    )
+    volume, name = _volume_with_dump(tmp_path, tool_code)
+
+    def psql_arguments(self: LocalBackups) -> list[str]:
+        # `pg_restore`가 떠서 박동을 쓴 뒤에 `psql`이 못 뜨는 상황을 만든다.
+        assert wait_until(beat.exists)
+        raise OSError("psql 없음")
+
+    monkeypatch.setattr(LocalBackups, "_psql_arguments", psql_arguments)
+    result = volume.restore_database(name)
+    assert not result.ok
+    assert "도구를 띄우지 못했다" in result.tool_error
+    stopped = beat.read_text(encoding="utf-8")
+    time.sleep(0.5)
+    assert beat.read_text(encoding="utf-8") == stopped
+
+
+async def test_정상_끝_표지_없이_입력만_닫히면_진짜_psql은_커밋하지_않고_되돌린다(
+    database: ScopedDatabase, folders: Folders, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """복원 명령이 `kill -9`로 죽으면 커널이 파이프를 닫아 `psql`이 입력의 끝만 받는다. 정상 끝 표지
+    (`\\endif`)가 끝내 오지 않는 흐름을 만들어, 진짜 `psql`이 그 트랜잭션을 되돌리는지 본다.
+    복원이 커밋됐다면 비우는 문장이 `obu_extra`를 지웠을 것이다."""
+    name = _make_backup(database, folders, monkeypatch)
+    await _add_table(database)
+    real = tooling_for(database)
+    # 정상 끝 표지를 붙이는 줄만 빈 줄로 바꿔, 입력이 표지 없이 닫히는 때를 만든다.
+    monkeypatch.setattr(backups_module, "_COMPLETE_SQL", b"")
+    volume = LocalBackups(folders.backups, tool_prefix=real.prefix, connection=real.connection)
+    result = volume.restore_database(name)
+    assert not result.ok
+    assert "endif" in result.tool_error
+    assert "obu_extra" in await tables(database)
 
 
 @contextmanager

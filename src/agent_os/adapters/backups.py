@@ -130,6 +130,13 @@ _RESET_SQL = (
 # `pg_restore`가 0이 아닌 코드로 끝났을 때 흐름 끝에 붙이는 실패하는 문장. 앞의 `\.`은 덤프가 COPY
 # 데이터 한가운데에서 끊겨도 그 데이터를 끝내 이 문장이 SQL로 읽히게 한다.
 _GUARD_SQL = b"\n\\.\nDO $$ BEGIN RAISE EXCEPTION 'agent-os: pg_restore failed'; END $$;\n"
+# 복원 입력 전체를 `\if true` ... `\endif`로 감싼다. `psql --single-transaction`은 입력의 끝(EOF)을
+# 정상 끝으로 받아 커밋하므로, 복원 명령이 `kill -9`로 죽어 커널이 파이프를 닫아도 `\endif`가 오지
+# 않으면 `psql`은 "reached EOF without finding closing \endif(s)"로 비정상 종료하고 되돌린다.
+# `\endif`는 `pg_restore`가 0으로 끝난 뒤에만 보낸다(실제 `psql`로 손으로 봤다, 일지
+# 2026-12-08-2102).
+_OPEN_SQL = b"\\if true\n"
+_COMPLETE_SQL = b"\n\\endif\n"
 _PIPE_CHUNK = 64 * 1024
 _DUMP_MEMBER = "database.pgdump"
 
@@ -367,6 +374,19 @@ class LocalBackups:
         """폴더가 있고 이 명령이 쓸 수 있는지."""
         return folder.is_dir() and os.access(folder, os.W_OK | os.X_OK)
 
+    def folders_overlap(self, plugins_root: Path, traces: Path) -> bool:
+        """백업 폴더와 두 복원 폴더 가운데 어느 둘이 같거나 하나가 다른 하나 안에 있는지.
+
+        경로는 링크를 따라 풀어 견준다. 이름의 앞부분만 같은 폴더(`plugins`와 `plugins-extra`)는
+        겹침이 아니다.
+        """
+        resolved = [folder.resolve() for folder in (self._directory, plugins_root, traces)]
+        return any(
+            first == second or first.is_relative_to(second) or second.is_relative_to(first)
+            for index, first in enumerate(resolved)
+            for second in resolved[index + 1 :]
+        )
+
     def restore_database(self, name: str) -> StepResult:
         """데이터베이스를 한 트랜잭션으로 비우고 덤프로 채운다.
 
@@ -420,18 +440,23 @@ class LocalBackups:
     def _pipe_restore(self, dump: IO[bytes]) -> StepResult:
         """`pg_restore -f -`의 출력을 앞머리 문장과 함께 `psql`의 한 트랜잭션에 흘려 넣는다."""
         with tempfile.TemporaryFile() as restore_errors, tempfile.TemporaryFile() as psql_errors:
+            started: list[subprocess.Popen[bytes]] = []
             try:
-                restore = self._spawn(["pg_restore", "-f", "-"], stdin=dump, stderr=restore_errors)
-                psql = self._spawn(
-                    self._psql_arguments(), stdin=subprocess.PIPE, stderr=psql_errors
-                )
-            except OSError as error:
-                return _failed(f"도구를 띄우지 못했다({type(error).__name__})")
-            try:
+                try:
+                    restore = self._spawn(
+                        ["pg_restore", "-f", "-"], stdin=dump, stderr=restore_errors
+                    )
+                    started.append(restore)
+                    psql = self._spawn(
+                        self._psql_arguments(), stdin=subprocess.PIPE, stderr=psql_errors
+                    )
+                    started.append(psql)
+                except OSError as error:
+                    return _failed(f"도구를 띄우지 못했다({type(error).__name__})")
                 completed = _feed(restore, psql)
                 psql_code = psql.wait()
             finally:
-                _stop(restore, psql)
+                _stop(*started)
             text = _tail_of(restore_errors) + _tail_of(psql_errors)
         return StepResult(ok=completed and psql_code == 0, tool_error=text)
 
@@ -770,10 +795,12 @@ def _clear(folder: Path) -> None:
 def _feed(restore: subprocess.Popen[bytes], psql: subprocess.Popen[bytes]) -> bool:
     """`pg_restore`의 출력을 `psql`의 입력에 흘린다. 둘이 모두 끝까지 잘 갔으면 `True`다.
 
-    앞에 비우는 문장을 붙이고, `pg_restore`가 0이 아닌 코드로 끝났으면 뒤에 가드를 붙인다. 흘리다
-    중간에 끊기면(`psql`이 먼저 끝나 입력이 막힘, `pg_restore`의 출력을 읽다 실패, 중단 신호) 가드를
-    붙일 수 없으니, 입력을 닫기 전에 `psql`을 끊는다. 연결이 끊긴 트랜잭션은 서버가 되돌린다. 입력만
-    닫으면 `psql`이 잘린 SQL을 정상 끝으로 받아 커밋할 수 있다.
+    입력은 `\\if true`로 열고 `pg_restore`가 0으로 끝났을 때만 `\\endif`로 닫는다. 0이 아니면
+    뒤에 가드를 붙인다. 흘리다 중간에 끊기면(`psql`이 먼저 끝나 입력이 막힘, `pg_restore`의 출력을
+    읽다 실패, 중단 신호) 가드도 닫기도 붙일 수 없으니, 입력을 닫기 전에 `psql`을 끊는다. 연결이
+    끊긴 트랜잭션은 서버가 되돌린다. 입력만 닫으면 `psql`이 잘린 SQL을 정상 끝으로 받아 커밋할 수
+    있다. 명령이 `kill -9`로 죽어 이 함수가 끝까지 돌지 못하면 `\\endif`가 오지 않아 `psql`이 스스로
+    되돌린다.
     """
     sink, source = psql.stdin, restore.stdout
     if sink is None or source is None:
@@ -798,13 +825,15 @@ def _feed(restore: subprocess.Popen[bytes], psql: subprocess.Popen[bytes]) -> bo
 
 
 def _pump(restore: subprocess.Popen[bytes], sink: IO[bytes], source: IO[bytes]) -> bool:
-    """비우는 문장, `pg_restore`의 출력, 필요하면 가드를 차례로 쓴다. 쓰기가 막히면 `OSError`다."""
-    sink.write(_RESET_SQL)
+    """열기, 비우는 문장, `pg_restore`의 출력을 쓴다. 0으로 끝났으면 닫기를, 아니면 가드를 쓴다.
+
+    쓰기가 막히면 `OSError`다.
+    """
+    sink.write(_OPEN_SQL + _RESET_SQL)
     while chunk := source.read(_PIPE_CHUNK):
         sink.write(chunk)
     restored = restore.wait() == 0
-    if not restored:
-        sink.write(_GUARD_SQL)
+    sink.write(_COMPLETE_SQL if restored else _GUARD_SQL)
     return restored
 
 
