@@ -238,7 +238,6 @@ def _page(rows: Sequence[BackupRow], summary: VolumeSummary, *, limit: int) -> B
 
 def _backup(row: BackupRow) -> Backup:
     """규칙의 행을 응답의 행으로(질의). 필드를 하나씩 옮겨 pyright가 이름을 보게 한다."""
-    succeeded = row.status == "success"
     status: Literal["succeeded", "failed", "running"] = (
         "succeeded" if row.status == "success" else row.status
     )
@@ -248,7 +247,7 @@ def _backup(row: BackupRow) -> Backup:
         finished_at=row.finished_at,
         trigger=row.trigger,
         # 크기는 완성된 백업에만 있다. 실패의 기록과 만드는 중인 파일의 크기는 백업의 크기가 아니다
-        size_bytes=row.size if succeeded else None,
+        size_bytes=row.size if status == "succeeded" else None,
         status=status,
         reason=row.reason,
     )

@@ -52,7 +52,11 @@ MEMBERS = (MANIFEST_MEMBER, DATABASE_MEMBER, PLUGINS_MEMBER, TRACES_MEMBER, FINI
 
 NAME_PREFIX = "agent-os-backup-"
 _TIME_RULE = r"[0-9]{8}T[0-9]{6}Z"
-_NAME_RULE = rf"agent-os-backup-{_TIME_RULE}(-[1-9][0-9]*)?"
+# 같은 이름이 이미 쓰였을 때 붙는 번호는 네 자리까지다. 이름이 응답과 경로와 목록 커서에 그대로
+# 실려 커서의 길이 제한(256자)에 들어야 하는데, 번호의 자릿수에 상한이 없으면 파일 이름 하나로 그
+# 제한을 넘겨 목록 전체를 500으로 만들 수 있다. 같은 초에 기록이 만 개 넘게 쌓이는 일은 없다.
+_MAX_NUMBER = 9999
+_NAME_RULE = rf"agent-os-backup-{_TIME_RULE}(-[1-9][0-9]{{0,{len(str(_MAX_NUMBER)) - 1}}})?"
 # 경로 파라미터의 패턴. 기록의 번호(`-2`)가 붙은 이름도 받는다.
 BACKUP_NAME_PATTERN = f"^{_NAME_RULE}$"
 _NAME = re.compile(_NAME_RULE)
@@ -124,16 +128,15 @@ def name_time(name: str) -> datetime | None:
 
 
 def failure_stems(name: str) -> Iterator[str]:
-    """실패의 기록이 쓸 이름의 후보를 차례로. 맨 이름, `-2`, `-3`, …
+    """실패의 기록이 쓸 이름의 후보를 차례로. 맨 이름, `-2`, `-3`, …, `-9999`에서 끝난다.
 
     기록의 이름은 어느 꼴로든 이미 쓰였으면 끝에 번호를 붙인다. 어느 후보를 쓸 수 있는지는
-    파일을 만들어 보는 어댑터가 가린다(`O_EXCL`).
+    파일을 만들어 보는 어댑터가 가린다(`O_EXCL`). 번호의 끝은 이름 패턴이 받는 번호의 끝이라,
+    후보가 모두 쓰였으면 어댑터가 쓸 이름이 없다고 알린다.
     """
     yield name
-    number = 2
-    while True:
+    for number in range(2, _MAX_NUMBER + 1):
         yield f"{name}-{number}"
-        number += 1
 
 
 # --- 머리 정보와 실패의 기록 ---------------------------------------------------------------------
@@ -250,14 +253,27 @@ def failure_bytes(
     return json.dumps(document, ensure_ascii=False).encode("utf-8")
 
 
+def _in_range(*moments: datetime) -> bool:
+    """모두 UTC로 옮길 수 있는 시각인가(질의). 날짜 범위의 끝에 가까운 시각은 옮기다
+    `OverflowError`가 나므로, 디스크에서 읽은 시각은 행을 짓기 전에 여기서 거른다. 거르지 않으면
+    파일 하나 때문에 목록 전체가 500이 된다."""
+    try:
+        for moment in moments:
+            moment.astimezone(UTC)
+    except OverflowError:
+        return False
+    return True
+
+
 def read_manifest(text: str | None) -> Manifest | None:
-    """머리 정보를 읽는다. 읽지 못하거나 모르는 형식·쪽·트리거면 `None`."""
+    """머리 정보를 읽는다. 읽지 못하거나 모르는 형식·쪽·트리거·시각이면 `None`."""
     if text is None:
         return None
     try:
-        return Manifest.model_validate_json(text)
+        manifest = Manifest.model_validate_json(text)
     except ValidationError:
         return None
+    return manifest if _in_range(manifest.started_at) else None
 
 
 def read_finished(text: str | None) -> datetime | None:
@@ -265,19 +281,21 @@ def read_finished(text: str | None) -> datetime | None:
     if text is None:
         return None
     try:
-        return Finished.model_validate_json(text).finished_at.astimezone(UTC)
+        finished_at = Finished.model_validate_json(text).finished_at
     except ValidationError:
         return None
+    return finished_at.astimezone(UTC) if _in_range(finished_at) else None
 
 
 def read_failure(text: str | None) -> FailureRecord | None:
-    """실패의 기록을 읽는다. JSON이 아니거나 모르는 형식·쪽·트리거면 `None`."""
+    """실패의 기록을 읽는다. JSON이 아니거나 모르는 형식·쪽·트리거·시각이면 `None`."""
     if text is None:
         return None
     try:
-        return FailureRecord.model_validate_json(text)
+        record = FailureRecord.model_validate_json(text)
     except ValidationError:
         return None
+    return record if _in_range(record.started_at, record.finished_at) else None
 
 
 def failure_reason(step: FailedStep, exit_code: int | None) -> str:

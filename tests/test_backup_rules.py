@@ -35,6 +35,7 @@ from agent_os.http.backups import (
     name_time,
     page_of,
     read_failure,
+    read_finished,
     read_manifest,
     rows_of,
     summary_of,
@@ -81,7 +82,7 @@ def _record(started: str, reason: str = "디스크에 자리가 없다.", kind: 
 
 @pytest.mark.parametrize(
     "name",
-    [NAME, f"{NAME}-2", f"{NAME}-10"],
+    [NAME, f"{NAME}-2", f"{NAME}-10", f"{NAME}-9999"],
 )
 def test_이름_패턴은_번호가_붙은_이름도_받는다(name: str) -> None:
     assert re.fullmatch(BACKUP_NAME_PATTERN, name)
@@ -97,6 +98,9 @@ def test_이름_패턴은_번호가_붙은_이름도_받는다(name: str) -> Non
         f"x{NAME}",
         f"{NAME}\n",
         "agent-os-backup-20261205T03000Z",
+        # 번호는 네 자리까지다. 이름이 그대로 목록 커서에 실려 커서의 길이 제한(256자)에 들어야 한다
+        f"{NAME}-10000",
+        f"{NAME}-" + "1" * 127,
     ],
 )
 def test_이름_패턴은_꼴이_다른_이름을_거른다(name: str) -> None:
@@ -150,6 +154,36 @@ def test_실패의_기록_이름_후보는_맨_이름_다음에_번호가_이어
         f"{NAME}-3",
         f"{NAME}-4",
     ]
+
+
+def test_실패의_기록_이름_후보는_이름_패턴이_받는_번호에서_끝난다() -> None:
+    stems = list(failure_stems(NAME))
+
+    assert stems[-1] == f"{NAME}-9999"
+    assert all(re.fullmatch(BACKUP_NAME_PATTERN, stem) for stem in stems)
+
+
+_OUT_OF_RANGE = "0001-01-01T00:00:00+01:00"
+
+
+def test_UTC로_옮기면_범위를_벗어나는_시각이_든_파일은_읽지_못한_것이다() -> None:
+    """디스크에서 읽은 시각이다. 예외가 `OverflowError`로 새면 파일 하나 때문에 목록 전체가
+    500이 된다."""
+    assert read_finished(json.dumps({"finished_at": _OUT_OF_RANGE})) is None
+    assert read_manifest(_manifest(_OUT_OF_RANGE)) is None
+    assert read_failure(_record(_OUT_OF_RANGE)) is None
+
+
+def test_범위를_벗어나는_시각이_든_파일은_목록에서_읽지_못한_행이_된다() -> None:
+    tar = File(f"{NAME}.tar", 10, _manifest(_OUT_OF_RANGE))
+    failed = File(f"{NAME}-2.failed.json", 5, _record(_OUT_OF_RANGE))
+
+    rows = {row.name: row for row in rows_of([tar, failed])}
+
+    assert rows[NAME].status == "failed"
+    assert rows[NAME].reason == UNREADABLE_TAR_REASON
+    assert rows[f"{NAME}-2"].status == "failed"
+    assert rows[f"{NAME}-2"].reason == UNREADABLE_RECORD_REASON
 
 
 def test_모르는_트리거나_형식이면_기록과_머리_정보를_읽지_못한다() -> None:

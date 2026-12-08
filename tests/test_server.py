@@ -15,6 +15,7 @@ import dataclasses
 import inspect
 import io
 import json
+import re
 import threading
 import time
 from collections.abc import AsyncGenerator, AsyncIterator, Callable, Iterable, Mapping, Sequence
@@ -97,7 +98,7 @@ from agent_os.core.ports import (
 from agent_os.http import auth as auth_module
 from agent_os.http.auth import PUBLIC_PATHS
 from agent_os.http.backup_admin import BackupAdmin, StartedBackup
-from agent_os.http.backups import BackupVolume
+from agent_os.http.backups import BACKUP_NAME_PATTERN, BackupCursor, BackupVolume
 from agent_os.http.errors import (
     INTERNAL_MESSAGE,
     REQUEST_ID_HEADER,
@@ -4222,6 +4223,19 @@ def test_백업_커서의_시각이_UTC로_옮기면_범위를_벗어나면_거�
         admin_backups.decode_cursor(admin_traces.b64url_encode(body))
 
 
+def test_이름_패턴이_받는_가장_긴_이름의_커서도_커서의_길이_제한_안이다() -> None:
+    """이름이 그대로 커서에 실린다. 이름 패턴이 이 제한을 넘는 이름을 받으면 그 이름이 쪽의 끝 행일
+    때 목록이 500으로 끝난다."""
+    name = "agent-os-backup-99991231T235959Z-9999"
+    assert re.fullmatch(BACKUP_NAME_PATTERN, name)
+
+    cursor = admin_backups.encode_cursor(
+        BackupCursor(started_at=datetime(9999, 12, 31, 23, 59, 59, tzinfo=UTC), name=name)
+    )
+
+    assert re.fullmatch(CURSOR_PATTERN, cursor)
+
+
 async def test_지우기는_그_이름의_tar_하나만_지우고_204다(stderr: io.StringIO) -> None:
     volume = FakeBackups(_two_months())
     async with _serving(_backup_app(volume, stderr)) as c:
@@ -4322,6 +4336,8 @@ def test_백업_경로의_계약은_202와_세_경로와_이름_패턴을_싣는
     assert "200" in paths["/backups"]["get"]["responses"]
     assert "204" in paths["/backups/{name}"]["delete"]["responses"]
     parameter = paths["/backups/{name}"]["delete"]["parameters"][0]
-    assert parameter["schema"]["pattern"] == "^agent-os-backup-[0-9]{8}T[0-9]{6}Z(-[1-9][0-9]*)?$"
+    assert (
+        parameter["schema"]["pattern"] == "^agent-os-backup-[0-9]{8}T[0-9]{6}Z(-[1-9][0-9]{0,3})?$"
+    )
     for operation in (paths["/backups"]["post"], paths["/backups/{name}"]["delete"]):
         assert "409" in operation["responses"]
