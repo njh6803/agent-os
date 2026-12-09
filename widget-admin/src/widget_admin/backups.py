@@ -6,8 +6,9 @@ Agent OS 쪽 `agent_os.http.backups`와 `agent_os.adapters.backups`와 같은 �
 바깥을 모르게 지킬 core가 없으므로 포트와 어댑터를 나누지 않고 한 모듈에
 둔다(`widget_admin.database`가 같은 까닭으로 나누지 않았다). 위쪽은 판정의 규칙(이름, 머리 정보와
 실패의 기록, 실패의 글, 목록의 행, 지울 것 고르기)이고, 가운데는 파일과 잠금과 도구와 묶음을 다루는
-`LocalBackups`이며, 맨 아래는 그 둘을 잇는 일(만들다 만 것 치우기, 백업 하나 만들기)이다. 찍는 글과
-종료 코드는 `widget_admin.backup_command`가 정한다.
+`LocalBackups`이며, 맨 아래는 그 둘을 잇는 일(만들다 만 것 치우기, 백업 하나 만들기)이다. 복원의
+규칙(받는 백업 확인, 판 견주기, 확인에 보이는 글)은 위쪽에 따로 한 절을 이룬다. 찍는 글과 종료
+코드는 `widget_admin.backup_command`가 정한다.
 
 **위젯 쪽 백업은 파일 하나다.** 멤버는 `manifest.json`, `database.pgdump`, `finished.json` 차례이고
 압축하지 않은 tar다. 위젯 쪽에는 플러그인 폴더도 트레이스 폴더도 없어서 Agent OS 쪽 멤버 둘과
@@ -35,22 +36,25 @@ Agent OS 쪽 `agent_os.http.backups`와 `agent_os.adapters.backups`와 같은 �
 
 from __future__ import annotations
 
+import enum
 import io
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tarfile
 import tempfile
 import time
-from collections.abc import Callable, Iterable, Iterator, Sequence
+from collections.abc import Callable, Generator, Iterable, Iterator, Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import IO, Literal, Protocol
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, ValidationError
+from pydantic import AwareDatetime, BaseModel, ConfigDict, TypeAdapter, ValidationError
 
 SIDE = "widget"
 # 백업 형식 번호와 실패 기록의 형식 번호. 이 기능은 둘 다 1이다.
@@ -81,6 +85,21 @@ INTERRUPTED_REASON = "만드는 중에 서버나 명령이 꺼졌다."
 UNREADABLE_TAR_REASON = "머리 정보를 읽지 못했다."
 UNREADABLE_RECORD_REASON = "기록을 읽지 못했다."
 
+# 복원 명령이 찍는 글. 판정의 글은 Agent OS 쪽과 같고 "이 쪽"과 폴더 몫만 다르다.
+RESTORE_BUSY_MESSAGE = "서버가 떠 있거나 백업이나 복원이 도는 중이다. 서버를 멈춘 뒤 다시 친다."
+NOT_A_TERMINAL_MESSAGE = "터미널이 아니다. 확인 없이 덮으려면 --yes를 준다."
+RETRY_MESSAGE = "같은 백업으로 다시 친다. 성공하기 전에는 서버를 띄우지 않는다."
+WRONG_NAME_REASON = "백업 이름의 꼴이 아니다."
+NOT_FOUND_REASON = "그 이름의 백업이 백업 폴더에 없다."
+NO_HEAD_REASON = "묶음의 첫 멤버가 머리 정보(manifest.json)가 아니다."
+NO_MARK_REASON = "묶음의 끝에 다 만들었다는 표지(finished.json)가 없다."
+UNREADABLE_BUNDLE_REASON = "묶음을 끝까지 읽지 못했다."
+WRONG_MEMBERS_REASON = "묶음의 멤버가 이 판이 만든 꼴과 다르다."
+OTHER_SIDE_REASON = "이 쪽(widget)의 백업이 아니다."
+UNKNOWN_FORMAT_REASON = "모르는 백업 형식 번호다."
+DUMP_REASON = "데이터베이스 덤프를 끝까지 풀지 못했다."
+RESTORE_FAILURE_TEXT = "복원에 실패했다: 데이터베이스 단계."
+
 LOCK_NAME = ".backup.lock"
 SERVER_LOCK_NAME = ".server.lock"
 # 서버가 데이터베이스 주소를 받는 환경 변수의 이름(`widget_admin.main.DATABASE_URL_ENV`와 같다. 이
@@ -94,6 +113,27 @@ _HEAD_LIMIT_BYTES = 1024 * 1024
 _ENDINGS = (ENDING_TAR, ENDING_PARTIAL, ENDING_FAILED)
 _NO_SPACE = "No space left on device"
 _REVISION_QUERY = "SELECT version_num FROM alembic_version"
+_BAD_NAME = "백업의 이름이 이름 꼴이 아니다."
+_NO_DUMP = f"{DATABASE_MEMBER}를 찾지 못했다."
+_PIPE_CHUNK = 64 * 1024
+# 복원이 데이터베이스를 비우는 문장들. 스키마의 주인과 권한과 설명을 처음 값으로 되돌리는 세 문장이
+# 뒤따른다(프로브 `restore_tools`와 `pg_tools_and_major`의 C3).
+_RESET_SQL = (
+    b"DROP SCHEMA public CASCADE; CREATE SCHEMA public;\n"
+    b"ALTER SCHEMA public OWNER TO pg_database_owner;\n"
+    b"GRANT USAGE ON SCHEMA public TO PUBLIC;\n"
+    b"COMMENT ON SCHEMA public IS 'standard public schema';\n"
+)
+# `pg_restore`가 0이 아닌 코드로 끝났을 때 흐름 끝에 붙이는 실패하는 문장. 앞의 `\.`은 덤프가 COPY
+# 데이터 한가운데에서 끊겨도 그 데이터를 끝내 이 문장이 SQL로 읽히게 한다.
+_GUARD_SQL = b"\n\\.\nDO $$ BEGIN RAISE EXCEPTION 'widget-admin: pg_restore failed'; END $$;\n"
+# 복원 입력 전체를 `\if true` ... `\endif`로 감싼다. `psql --single-transaction`은 입력의 끝(EOF)을
+# 정상 끝으로 받아 커밋하므로, 복원 명령이 `kill -9`로 죽어 커널이 파이프를 닫아도 `\endif`가 오지
+# 않으면 `psql`은 "reached EOF without finding closing \endif(s)"로 비정상 종료하고 되돌린다.
+# `\endif`는 `pg_restore`가 0으로 끝난 뒤에만 보낸다(Agent OS 쪽 `agent_os.adapters.backups`와
+# 같다).
+_OPEN_SQL = b"\\if true\n"
+_COMPLETE_SQL = b"\n\\endif\n"
 
 type FileKind = Literal["tar", "partial", "failed"]
 type FailedStep = Literal["database", "disk", "exists"]
@@ -401,6 +441,199 @@ def prunable(rows: Iterable[BackupRow], *, keep: int) -> list[str]:
     return [row.name for row in counted[keep:]]
 
 
+# --- 복원의 규칙 ---------------------------------------------------------------------------------
+#
+# 복원 명령의 판정. 지우기 전에 백업을 읽기만 하는 확인(명세 "받는 백업과 판 견주기"의 1~5)과
+# 사람에게 보이는 글이다. 파일을 읽고 도구를 띄우는 것은 `LocalBackups`가 하고, 여기는 읽은 것을
+# 견주기만 한다.
+
+_DOCUMENT = TypeAdapter(dict[str, object])
+# 숫자는 아홉 자리까지 받는다. 긴 숫자는 `int`의 자리 수 제한(`ValueError`)에 걸리므로 읽지 못한
+# 판이다.
+_PRODUCT_VERSION = re.compile(r"([0-9]{1,9})\.([0-9]{1,9})\.([0-9]{1,9})(?:-rc\.([0-9]{1,9}))?")
+_UNSET_VERSION = "0.0.0"
+
+TOOL_ERROR_LINES = 20
+
+# 데이터베이스가 오류에 곁들이는 `CONTEXT:`, `DETAIL:`, `QUERY:`, `LINE <번호>:`는 틀린 줄의
+# 내용(표의 값)을 싣는다. 값에는 비밀이 들 수 있어 찍지 않는다(원칙 V). 여러 줄일 수 있어, 다음 라벨
+# 줄이 나올 때까지 이어진 줄도 함께 거른다. 거르는 것은 이 네 라벨뿐이다. `ERROR:`와 `STATEMENT:`
+# 줄이 값을 되울릴 수 있는 길은 Agent OS 쪽 사본과 같게 열어 두었다.
+_DATA_LABEL = re.compile(r"^(?:psql:\S+ )?(?:CONTEXT|DETAIL|QUERY|LINE [0-9]+):")
+_OTHER_LABEL = re.compile(
+    r"^(?:psql:\S+ )?(?:ERROR|FATAL|WARNING|NOTICE|HINT|STATEMENT|LOCATION):"
+    r"|^(?:pg_restore|pg_dump|psql):"
+)
+
+
+def without_data_lines(text: str) -> list[str]:
+    """도구가 낸 오류 글에서 값이 들 수 있는 `CONTEXT:`·`DETAIL:`·`QUERY:`·`LINE n:` 줄과 그 이어진
+    줄을 뺀 줄들."""
+    kept: list[str] = []
+    skipping = False
+    for line in text.splitlines():
+        if _DATA_LABEL.match(line):
+            skipping = True
+        elif _OTHER_LABEL.match(line):
+            skipping = False
+        if not skipping:
+            kept.append(line)
+    return kept
+
+
+def tool_error_tail(text: str) -> list[str]:
+    """도구가 낸 오류 글의 마지막 20줄. 명령이 표준 에러에 찍을 때만 쓴다. 값이 들 수 있는 줄은 먼저
+    거르고, 20줄은 거른 뒤에 센다."""
+    return without_data_lines(text)[-TOOL_ERROR_LINES:]
+
+
+def version_key(text: str) -> tuple[int, int, int, int, int] | None:
+    """`X.Y.Z`나 `X.Y.Z-rc.N` 꼴의 제품 판을 견줄 수 있는 값으로 바꾼다. 다른 꼴이면 `None`.
+
+    숫자 셋을 차례로 견주고, 같으면 `-rc.N`이 없는 판이 있는 판보다 새롭고, 둘 다 `-rc.N`이면 N을
+    숫자로 견준다(`0.1.0-rc.10`이 `0.1.0-rc.9`보다 새롭다).
+    """
+    found = _PRODUCT_VERSION.fullmatch(text)
+    if found is None:
+        return None
+    major, minor, patch, candidate = found.groups()
+    if candidate is None:
+        return (int(major), int(minor), int(patch), 1, 0)
+    return (int(major), int(minor), int(patch), 0, int(candidate))
+
+
+class ProductOrder(enum.Enum):
+    """백업의 제품 판을 이 빌드의 것에 견준 결과."""
+
+    NEWER = "newer"
+    NOT_NEWER = "not_newer"
+    UNREADABLE = "unreadable"
+
+
+def compare_product(backup: str, own: str) -> ProductOrder:
+    """백업의 제품 판이 이 빌드의 것보다 새로운지. 백업의 판이 읽히지 않는 꼴이면 `UNREADABLE`이다.
+
+    둘 가운데 하나라도 `0.0.0`(저장소에서 띄운 서버)이면 견주지 않고 `NOT_NEWER`다. 이 빌드의 판이
+    읽히지 않는 꼴이어도 견줄 수 없어 `NOT_NEWER`로 보고, 그때는 표의 판 견주기만 막는다.
+    """
+    if _UNSET_VERSION in (backup, own):
+        return ProductOrder.NOT_NEWER
+    backup_key, own_key = version_key(backup), version_key(own)
+    if own_key is None:
+        return ProductOrder.NOT_NEWER
+    if backup_key is None:
+        return ProductOrder.UNREADABLE
+    return ProductOrder.NEWER if backup_key > own_key else ProductOrder.NOT_NEWER
+
+
+@dataclass(frozen=True)
+class OwnBuild:
+    """복원 명령이 백업과 견주는 이 빌드의 것. 표의 판 사슬과 제품 판. 위젯 쪽에는 트레이스가
+    없다."""
+
+    product_version: str
+    revisions: frozenset[str]
+
+
+@dataclass(frozen=True)
+class Inspection:
+    """묶음을 헤더만 훑어 본 결과. `readable`이 아니면 끝까지 훑지 못한 것이다. `manifest`는 첫
+    멤버가 머리 정보 파일일 때 그 글이다."""
+
+    readable: bool
+    members: tuple[str, ...]
+    manifest: str | None
+
+
+@dataclass(frozen=True)
+class StepResult:
+    """복원의 한 단계를 한 결과. `tool_error`는 도구나 파일이 낸 오류 글이다."""
+
+    ok: bool
+    tool_error: str = ""
+
+
+def is_backup_name(name: str) -> bool:
+    """`<이름>.tar`가 이 쪽의 백업 파일 이름 꼴인지. 경로를 짓기 전에 본다."""
+    named = classify(f"{name}{ENDING_TAR}")
+    return named is not None and named.kind == "tar"
+
+
+def restore_problem(name: str, inspection: Inspection | None, own: OwnBuild) -> Manifest | str:
+    """받는 백업의 확인 1~5. 어긋나면 까닭 한 줄이고, 맞으면 머리 정보다(명세 "받는 백업과 판
+    견주기").
+
+    이름은 `<이름>.tar`의 꼴이어야 한다. 파일이 없으면(`inspection`이 `None`) 없는 백업이고, 끝까지
+    훑지 못하면 읽지 못한 묶음이다. 덤프를 끝까지 푸는 6은 파일과 도구가 필요해 `LocalBackups`가
+    한다.
+    """
+    if not is_backup_name(name):
+        return WRONG_NAME_REASON
+    if inspection is None:
+        return NOT_FOUND_REASON
+    if not inspection.readable:
+        return UNREADABLE_BUNDLE_REASON
+    members = list(inspection.members)
+    if not members or members[0] != MANIFEST_MEMBER or inspection.manifest is None:
+        return NO_HEAD_REASON
+    if members[-1] != FINISHED_MEMBER:
+        return NO_MARK_REASON
+    if members != list(MEMBERS):
+        return WRONG_MEMBERS_REASON
+    return _manifest_problem(inspection.manifest, own)
+
+
+def _manifest_problem(text: str, own: OwnBuild) -> Manifest | str:
+    try:
+        document = _DOCUMENT.validate_json(text)
+    except ValidationError:
+        return UNREADABLE_TAR_REASON
+    if document.get("side") != SIDE:
+        return OTHER_SIDE_REASON
+    if document.get("format") != BACKUP_FORMAT:
+        return UNKNOWN_FORMAT_REASON
+    manifest = read_manifest(text)
+    if manifest is None:
+        return UNREADABLE_TAR_REASON
+    if manifest.schema_revision not in own.revisions:
+        return f"이 판보다 새로운 판이 만든 백업이다(표의 판 {manifest.schema_revision})."
+    match compare_product(manifest.product_version, own.product_version):
+        case ProductOrder.UNREADABLE:
+            return f"백업의 제품 판을 읽지 못했다({manifest.product_version})."
+        case ProductOrder.NEWER:
+            return (
+                f"이 판보다 새로운 판이 만든 백업이다(제품 판 {manifest.product_version},"
+                f" 이 판 {own.product_version})."
+            )
+        case ProductOrder.NOT_NEWER:
+            return manifest
+
+
+def trigger_text(trigger: Trigger) -> str:
+    """복원 확인에 보이는 트리거 한 줄."""
+    match trigger:
+        case CommandTrigger():
+            return "서버 명령"
+        case NowTrigger():
+            return "지금 백업"
+        case ScheduleTrigger():
+            return f"백업 예약({trigger.cron}, {trigger.timezone})"
+
+
+def restore_summary(name: str, manifest: Manifest) -> list[str]:
+    """무엇을 바꾸는지 보이는 줄들. 백업의 이름, 만든 판, 시작한 때, 트리거와 사라질 것, 지금
+    데이터를 남기는 길이다."""
+    return [
+        f"복원할 백업: {name}",
+        f"  만든 판: {manifest.product_version}",
+        f"  시작한 때: {iso(manifest.started_at)}",
+        f"  트리거: {trigger_text(manifest.trigger)}",
+        "지금 데이터에서 사라지는 것:",
+        "  - 위젯 쪽 데이터베이스의 모든 표와 줄",
+        "지금 데이터를 남기려면 먼저 `widget-admin backup create`를 친다.",
+    ]
+
+
 # --- 볼륨 -------------------------------------------------------------------------------------
 
 
@@ -463,6 +696,20 @@ class HeldLock:
             self._handle.close()
 
 
+class HeldLocks:
+    """복원 명령이 쥔 `.server.lock`과 `.backup.lock`. 놓으면 둘 다 풀린다."""
+
+    def __init__(self, server: HeldLock, backup: HeldLock) -> None:
+        self._server = server
+        self._backup = backup
+
+    def release(self) -> None:
+        try:
+            self._backup.release()
+        finally:
+            self._server.release()
+
+
 # 운영 체제를 고르는 유일한 자리. 도구에 잠금 핸들을 물려주는지(`PASS_FDS`)도 여기서 정한다.
 # 윈도의 파이썬은 `subprocess.run`의 `pass_fds`를 받지 않는다.
 if sys.platform == "win32":
@@ -521,7 +768,8 @@ class LocalBackups:
         self._directory = directory
         self._prefix = list(tool_prefix)
         self._connection: ToolConnection | None = connection
-        self._held: HeldLock | None = None
+        # 도구에 물려주는 잠금. 만들기는 `.backup.lock` 하나, 복원은 두 잠금이다.
+        self._held: list[HeldLock] = []
 
     def prepare(self) -> None:
         """백업 폴더를 만든다. 만들기가 부른다. 목록은 없는 폴더를 만들지 않는다."""
@@ -530,8 +778,27 @@ class LocalBackups:
     def try_lock(self) -> HeldLock | None:
         """`.backup.lock`을 기다리지 않고 걸어 본다. 폴더가 없으면 `FileNotFoundError`다."""
         lock = _acquire(self._directory / LOCK_NAME)
-        self._held = lock
+        if lock is not None:
+            self._held = [lock]
         return lock
+
+    def try_restore_locks(self) -> HeldLocks | None:
+        """`.server.lock`과 `.backup.lock`을 모두 기다리지 않고 걸어 본다. 하나라도 쥐지 못하면
+        쥔 것을 놓고 `None`이다. 쥐면 복원이 띄우는 도구가 두 잠금의 핸들을 물려받는다(리눅스).
+        폴더가 없으면 `FileNotFoundError`다."""
+        server = _acquire(self._directory / SERVER_LOCK_NAME)
+        if server is None:
+            return None
+        try:
+            backup = _acquire(self._directory / LOCK_NAME)
+        except BaseException:
+            server.release()
+            raise
+        if backup is None:
+            server.release()
+            return None
+        self._held = [server, backup]
+        return HeldLocks(server, backup)
 
     def try_server_lock(self) -> HeldLock | None:
         """`.server.lock`을 기다리지 않고 걸어 본다. 서버가 뜰 때 쥐고 떠 있는 내내 쥔다. 도구에
@@ -587,6 +854,112 @@ class LocalBackups:
                 os.fsync(record.fileno())
             return stem
         raise ValueError("실패의 기록을 쓸 이름 후보가 없다")
+
+    def inspect(self, name: str) -> Inspection | None:
+        """`<이름>.tar`의 멤버 이름과 머리 정보를 헤더만 훑어 읽는다. 파일이 없으면 `None`이고,
+        끝까지 훑지 못하면 읽지 못한 것(`readable`이 아님)이다."""
+        path = self._backup_path(name)
+        if path is None or not path.is_file():
+            return None
+        members: list[str] = []
+        try:
+            manifest = _skim(path, members)
+        except (OSError, tarfile.TarError, UnicodeDecodeError, EOFError):
+            return Inspection(readable=False, members=tuple(members), manifest=None)
+        return Inspection(readable=True, members=tuple(members), manifest=manifest)
+
+    def verify_dump(self, name: str) -> StepResult:
+        """덤프를 `pg_restore -f /dev/null`로 끝까지 풀어 본다. 아무것도 바꾸지 않는다."""
+        try:
+            with self._dump(name) as dump:
+                done = self._run(
+                    ["pg_restore", "-f", "/dev/null"], stdout=subprocess.DEVNULL, stdin=dump
+                )
+        except _StepFailed as failed:
+            return _failed(failed.tool_error)
+        except _MissingMember:
+            return _failed(_NO_DUMP)
+        except (OSError, tarfile.TarError, KeyError) as error:
+            return _failed(f"백업에서 덤프를 읽지 못했다({type(error).__name__}).")
+        if done.returncode != 0:
+            return _failed(_tail(done.stderr))
+        return StepResult(ok=True)
+
+    def restore_database(self, name: str) -> StepResult:
+        """데이터베이스를 한 트랜잭션으로 비우고 덤프로 채운다.
+
+        `pg_restore -f -`가 낸 SQL 앞에 비우는 문장을 붙여 `psql --single-transaction`에 넣는다.
+        `pg_restore`가 0이 아닌 코드로 끝나면 흐름 끝에 실패하는 문장(가드)을 붙여, 잘린 SQL이
+        정상 끝으로 커밋되지 않게 한다. 어느 쪽이든 실패하면 한 트랜잭션이 되돌려 데이터베이스는
+        복원 전 그대로다.
+        """
+        try:
+            with self._dump(name) as dump:
+                return self._pipe_restore(dump)
+        except _StepFailed as failed:
+            return _failed(failed.tool_error)
+        except _MissingMember:
+            return _failed(_NO_DUMP)
+        except (OSError, tarfile.TarError, KeyError) as error:
+            return _failed(f"백업에서 덤프를 읽지 못했다({type(error).__name__}).")
+
+    def _backup_path(self, name: str) -> Path | None:
+        """백업 이름의 파일 경로. 폴더 밖을 가리킬 수 있는 이름이면 `None`이다."""
+        if not name or Path(name).name != name or "\\" in name:
+            return None
+        return self._directory / f"{name}{ENDING_TAR}"
+
+    @contextmanager
+    def _dump(self, name: str) -> Generator[IO[bytes]]:
+        """백업의 덤프 멤버를 이름 없는 임시 파일에 옮겨 처음 위치로 돌려 둔다."""
+        path = self._backup_path(name)
+        if path is None:
+            raise _StepFailed("database", None, _BAD_NAME)
+        with tempfile.TemporaryFile(dir=self._directory) as dump:
+            _copy_member(path, DATABASE_MEMBER, dump)
+            yield dump
+
+    def _pipe_restore(self, dump: IO[bytes]) -> StepResult:
+        """`pg_restore -f -`의 출력을 앞머리 문장과 함께 `psql`의 한 트랜잭션에 흘려 넣는다."""
+        with tempfile.TemporaryFile() as restore_errors, tempfile.TemporaryFile() as psql_errors:
+            started: list[subprocess.Popen[bytes]] = []
+            try:
+                try:
+                    restore = self._spawn(
+                        ["pg_restore", "-f", "-"], stdin=dump, stderr=restore_errors
+                    )
+                    started.append(restore)
+                    psql = self._spawn(
+                        self._psql_arguments(), stdin=subprocess.PIPE, stderr=psql_errors
+                    )
+                    started.append(psql)
+                except OSError as error:
+                    return _failed(f"도구를 띄우지 못했다({type(error).__name__})")
+                completed = _feed(restore, psql)
+                psql_code = psql.wait()
+            finally:
+                _stop(*started)
+            text = _tail_of(restore_errors) + _tail_of(psql_errors)
+        return StepResult(ok=completed and psql_code == 0, tool_error=text)
+
+    def _psql_arguments(self) -> list[str]:
+        flags = ["-X", "-q", "-w", "-v", "ON_ERROR_STOP=1", "--single-transaction"]
+        return ["psql", *flags, *self._target(), "-f", "-"]
+
+    def _spawn(
+        self, arguments: list[str], *, stdin: int | IO[bytes], stderr: IO[bytes]
+    ) -> subprocess.Popen[bytes]:
+        """도구 하나를 띄운다. 출력은 `pg_restore`만 파이프로 받고 `psql`은 버린다. 뜨지 못하면 이미
+        띄운 것을 거두도록 `OSError`가 올라간다."""
+        is_restore = arguments[0] == "pg_restore"
+        return subprocess.Popen(
+            [*self._prefix, *arguments],
+            env=self._tool_environment(),
+            stdin=stdin,
+            stdout=subprocess.PIPE if is_restore else subprocess.DEVNULL,
+            stderr=stderr,
+            pass_fds=self._inherited(),
+        )
 
     def create(
         self,
@@ -677,22 +1050,33 @@ class LocalBackups:
         c = self._connection_of()
         return ["-h", c.host, "-p", str(c.port), "-U", c.user, "-d", c.database]
 
-    def _run(
-        self, arguments: list[str], *, stdout: int | IO[bytes]
-    ) -> subprocess.CompletedProcess[bytes]:
+    def _tool_environment(self) -> dict[str, str]:
         # 서버의 주소 환경 변수에는 비밀번호가 든 연결 문자열이 있어 도구의 환경에 싣지 않는다.
         environment = {k: v for k, v in os.environ.items() if k != _DATABASE_URL_ENV}
         environment["PGPASSWORD"] = self._connection_of().password
+        return environment
+
+    def _inherited(self) -> tuple[int, ...]:
         # 리눅스에서만 잠금 핸들을 도구에 넘긴다(위 `PASS_FDS`).
-        held = self._held
-        inherit = (held.fileno,) if PASS_FDS and held is not None and held.held else ()
+        if not PASS_FDS:
+            return ()
+        return tuple(lock.fileno for lock in self._held if lock.held)
+
+    def _run(
+        self,
+        arguments: list[str],
+        *,
+        stdout: int | IO[bytes],
+        stdin: int | IO[bytes] | None = None,
+    ) -> subprocess.CompletedProcess[bytes]:
         try:
             return subprocess.run(
                 [*self._prefix, *arguments],
-                env=environment,
+                env=self._tool_environment(),
+                stdin=stdin,
                 stdout=stdout,
                 stderr=subprocess.PIPE,
-                pass_fds=inherit,
+                pass_fds=self._inherited(),
                 check=False,
             )
         except OSError as error:
@@ -703,8 +1087,12 @@ class LocalBackups:
 
 
 def _tail(stderr: bytes) -> str:
-    """도구의 오류 글. 꼬리 일부만 글로 바꾼다."""
-    return stderr[-_TOOL_ERROR_TAIL_BYTES:].decode("utf-8", errors="replace")
+    """도구의 오류 글. 값이 들 수 있는 줄을 먼저 거른 뒤 꼬리 일부만 글로 바꾼다.
+
+    자르고 나서 거르면 64KiB를 넘는 `CONTEXT:` 줄은 앞이 잘려 라벨 없이 값이 남는다.
+    """
+    kept = "\n".join(without_data_lines(stderr.decode("utf-8", errors="replace")))
+    return kept.encode("utf-8")[-_TOOL_ERROR_TAIL_BYTES:].decode("utf-8", errors="replace")
 
 
 def _add_bytes(archive: tarfile.TarFile, member: str, content: bytes) -> None:
@@ -754,6 +1142,104 @@ def _manifest_text(path: Path) -> str | None:
         if member is None:
             return None
         return member.read().decode("utf-8")
+
+
+class _MissingMember(Exception):
+    """백업 묶음에 찾는 멤버가 없다."""
+
+
+def _failed(text: str) -> StepResult:
+    return StepResult(ok=False, tool_error=text)
+
+
+def _skim(path: Path, members: list[str]) -> str | None:
+    """묶음의 헤더만 훑어 멤버 이름을 `members`에 쌓고, 첫 멤버가 머리 정보면 그 글을 돌려준다."""
+    manifest: str | None = None
+    with tarfile.open(path, mode="r:") as archive:
+        for member in archive:
+            members.append(member.name)
+            if len(members) == 1:
+                manifest = _first_manifest(archive, member)
+    return manifest
+
+
+def _first_manifest(archive: tarfile.TarFile, first: tarfile.TarInfo) -> str | None:
+    """첫 멤버가 머리 정보 파일이면 그 글이다. 아니면 `None`이다."""
+    if not first.isfile() or first.name != MANIFEST_MEMBER or first.size > _HEAD_LIMIT_BYTES:
+        return None
+    member = archive.extractfile(first)
+    return None if member is None else member.read().decode("utf-8")
+
+
+def _copy_member(path: Path, member: str, target: IO[bytes]) -> None:
+    """묶음의 멤버 하나를 `target`에 옮기고 처음 위치로 돌려 둔다."""
+    with tarfile.open(path, mode="r:") as outer:
+        source = outer.extractfile(member)
+        if source is None:
+            raise _MissingMember(member)
+        shutil.copyfileobj(source, target)
+    target.flush()
+    target.seek(0)
+
+
+def _stop(*processes: subprocess.Popen[bytes]) -> None:
+    """아직 도는 것을 끊고 거둔다."""
+    for process in processes:
+        if process.poll() is None:
+            process.kill()
+            process.wait()
+
+
+def _feed(restore: subprocess.Popen[bytes], psql: subprocess.Popen[bytes]) -> bool:
+    """`pg_restore`의 출력을 `psql`의 입력에 흘린다. 둘이 모두 끝까지 잘 갔으면 `True`다.
+
+    입력은 `\\if true`로 열고 `pg_restore`가 0으로 끝났을 때만 `\\endif`로 닫는다. 0이 아니면
+    뒤에 가드를 붙인다. 흘리다 중간에 끊기면(`psql`이 먼저 끝나 입력이 막힘, `pg_restore`의 출력을
+    읽다 실패, 중단 신호) 가드도 닫기도 붙일 수 없으니, 입력을 닫기 전에 `psql`을 끊는다. 연결이
+    끊긴 트랜잭션은 서버가 되돌린다. 입력만 닫으면 `psql`이 잘린 SQL을 정상 끝으로 받아 커밋할 수
+    있다. 명령이 `kill -9`로 죽어 이 함수가 끝까지 돌지 못하면 `\\endif`가 오지 않아 `psql`이 스스로
+    되돌린다.
+    """
+    sink, source = psql.stdin, restore.stdout
+    if sink is None or source is None:
+        raise ValueError("파이프가 열리지 않았다")
+    pumped = False
+    try:
+        completed = _pump(restore, sink, source)
+        pumped = True
+        return completed
+    except OSError:
+        restore.kill()
+        restore.wait()
+        return False
+    finally:
+        source.close()
+        if not pumped:
+            psql.kill()
+        try:
+            sink.close()
+        except OSError:
+            pass  # 입력이 막힌 채 닫힌다. `psql`의 종료 코드가 말한다
+
+
+def _pump(restore: subprocess.Popen[bytes], sink: IO[bytes], source: IO[bytes]) -> bool:
+    """열기, 비우는 문장, `pg_restore`의 출력을 쓴다. 0으로 끝났으면 닫기를, 아니면 가드를 쓴다.
+
+    쓰기가 막히면 `OSError`다.
+    """
+    sink.write(_OPEN_SQL + _RESET_SQL)
+    while chunk := source.read(_PIPE_CHUNK):
+        sink.write(chunk)
+    restored = restore.wait() == 0
+    sink.write(_COMPLETE_SQL if restored else _GUARD_SQL)
+    return restored
+
+
+def _tail_of(stream: IO[bytes]) -> str:
+    """임시 파일에 받은 표준 에러의 꼬리."""
+    stream.flush()
+    stream.seek(0)
+    return _tail(stream.read())
 
 
 # --- 일 ---------------------------------------------------------------------------------------

@@ -12,6 +12,7 @@ import io
 import itertools
 import json
 import re
+from collections.abc import Sequence
 from datetime import UTC, datetime
 
 import pytest
@@ -20,16 +21,31 @@ from tests.widget_admin.support import SECRET
 from widget_admin.backup_command import write_tool_error
 from widget_admin.backups import (
     BACKUP_NAME_PATTERN,
+    NO_HEAD_REASON,
+    NO_MARK_REASON,
+    NOT_FOUND_REASON,
+    OTHER_SIDE_REASON,
+    UNKNOWN_FORMAT_REASON,
+    UNREADABLE_BUNDLE_REASON,
     UNREADABLE_RECORD_REASON,
     UNREADABLE_TAR_REASON,
+    WRONG_MEMBERS_REASON,
+    WRONG_NAME_REASON,
     FailedStep,
+    Inspection,
+    Manifest,
+    OwnBuild,
+    ProductOrder,
     classify,
+    compare_product,
     failure_reason,
     failure_stems,
     name_time,
     prunable,
     read_failure,
     read_manifest,
+    restore_problem,
+    restore_summary,
     rows_of,
 )
 from widget_admin.backups import StoredFile as File
@@ -285,3 +301,124 @@ def test_연결_문자열의_조각이_호스트_포트_계정_데이터베이�
     default = parse_database_url("postgresql://acct:pw@db.example/mydb")
     assert default is not None
     assert default.parts().port == 5432
+
+
+# --- 복원 ---------------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("backup", "own", "expected"),
+    [
+        ("0.1.0-rc.10", "0.1.0-rc.9", ProductOrder.NEWER),
+        ("0.1.0-rc.9", "0.1.0-rc.10", ProductOrder.NOT_NEWER),
+        ("0.1.0", "0.1.0-rc.9", ProductOrder.NEWER),
+        ("0.1.0-rc.9", "0.1.0", ProductOrder.NOT_NEWER),
+        ("0.2.0", "0.1.9", ProductOrder.NEWER),
+        ("0.1.0", "0.1.0", ProductOrder.NOT_NEWER),
+        ("9.9.9", "0.0.0", ProductOrder.NOT_NEWER),
+        ("0.0.0", "0.1.0", ProductOrder.NOT_NEWER),
+        ("banana", "0.1.0", ProductOrder.UNREADABLE),
+        ("0.1.0", "banana", ProductOrder.NOT_NEWER),
+        ("1" * 5000 + ".0.0", "0.1.0", ProductOrder.UNREADABLE),
+        ("0.1.0-rc." + "1" * 5000, "0.1.0", ProductOrder.UNREADABLE),
+    ],
+)
+def test_제품_판은_숫자_셋과_후보_번호를_숫자로_견준다(
+    backup: str, own: str, expected: ProductOrder
+) -> None:
+    assert compare_product(backup, own) is expected
+
+
+OWN = OwnBuild(product_version="1.2.3", revisions=frozenset({"0001", "0002"}))
+MEMBER_NAMES = ["manifest.json", "database.pgdump", "finished.json"]
+FOLDER_MEMBERS = ["manifest.json", "plugins.tar.gz", "finished.json"]
+
+
+def _skimmed(
+    *, manifest: str | None = None, members: Sequence[str] = MEMBER_NAMES, readable: bool = True
+) -> Inspection:
+    head = _manifest("2026-12-05T03:00:00Z") if manifest is None else manifest
+    return Inspection(readable=readable, members=tuple(members), manifest=head)
+
+
+def _with_manifest_fields(**changes: object) -> str:
+    return json.dumps({**json.loads(_manifest("2026-12-05T03:00:00Z")), **changes})
+
+
+def test_받는_백업이_맞으면_머리_정보를_돌려준다() -> None:
+    result = restore_problem(NAME, _skimmed(), OWN)
+    assert isinstance(result, Manifest)
+    assert result.product_version == "1.2.3"
+
+
+@pytest.mark.parametrize(
+    ("name", "inspection", "reason"),
+    [
+        ("../escape", _skimmed(), WRONG_NAME_REASON),
+        ("agent-os-backup-20261205T030000Z", _skimmed(), WRONG_NAME_REASON),
+        (NAME, None, NOT_FOUND_REASON),
+        (NAME, _skimmed(readable=False), UNREADABLE_BUNDLE_REASON),
+        (NAME, _skimmed(members=MEMBER_NAMES[1:]), NO_HEAD_REASON),
+        (NAME, _skimmed(members=MEMBER_NAMES[:-1]), NO_MARK_REASON),
+        (NAME, _skimmed(members=FOLDER_MEMBERS), WRONG_MEMBERS_REASON),
+        (NAME, _skimmed(manifest=_with_manifest_fields(side="agent-os")), OTHER_SIDE_REASON),
+        (NAME, _skimmed(manifest=_with_manifest_fields(format=2)), UNKNOWN_FORMAT_REASON),
+        (NAME, _skimmed(manifest="not json"), UNREADABLE_TAR_REASON),
+    ],
+)
+def test_받을_수_없는_백업은_까닭_한_줄이다(
+    name: str, inspection: Inspection | None, reason: str
+) -> None:
+    assert restore_problem(name, inspection, OWN) == reason
+
+
+def test_판이_다르면_까닭에_두_판을_싣는다() -> None:
+    revision = restore_problem(
+        NAME, _skimmed(manifest=_with_manifest_fields(schema_revision="9")), OWN
+    )
+    assert isinstance(revision, str)
+    assert "표의 판 9" in revision
+    newer = restore_problem(
+        NAME, _skimmed(manifest=_with_manifest_fields(product_version="1.3.0")), OWN
+    )
+    assert isinstance(newer, str)
+    assert "1.3.0" in newer
+    assert "1.2.3" in newer
+    unreadable = restore_problem(
+        NAME, _skimmed(manifest=_with_manifest_fields(product_version="banana")), OWN
+    )
+    assert isinstance(unreadable, str)
+    assert "banana" in unreadable
+
+
+def test_도구_오류_글의_데이터_줄은_거르고_스무_줄은_거른_뒤에_센다() -> None:
+    text = "\n".join(
+        [
+            *(f"앞 {number}" for number in range(30)),
+            "psql:<stdin>:12: ERROR:  duplicate key",
+            "DETAIL:  Key (name)=(비밀) already exists.",
+            "  이어진 줄",
+            "LINE 1: INSERT INTO sites VALUES ('비밀')",
+            "        ^",
+            "QUERY:  SELECT '비밀'",
+            "CONTEXT:  COPY sites, line 2",
+            "psql: error: 끝",
+        ]
+    )
+    stderr = io.StringIO()
+    write_tool_error(stderr, text)
+    lines = stderr.getvalue().splitlines()
+    assert len(lines) == 20
+    assert lines[-2:] == ["  psql:<stdin>:12: ERROR:  duplicate key", "  psql: error: 끝"]
+    assert "비밀" not in stderr.getvalue()
+    assert "이어진 줄" not in stderr.getvalue()
+
+
+def test_복원_확인에_보이는_글은_사라지는_것과_먼저_백업하는_길을_말한다() -> None:
+    manifest = restore_problem(NAME, _skimmed(), OWN)
+    assert isinstance(manifest, Manifest)
+    lines = restore_summary(NAME, manifest)
+    assert lines[0] == f"복원할 백업: {NAME}"
+    assert "  트리거: 서버 명령" in lines
+    assert "  - 위젯 쪽 데이터베이스의 모든 표와 줄" in lines
+    assert lines[-1] == "지금 데이터를 남기려면 먼저 `widget-admin backup create`를 친다."
