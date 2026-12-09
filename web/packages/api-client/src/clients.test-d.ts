@@ -146,6 +146,7 @@ expectTypeOf<keyof OperatorPaths>().toEqualTypeOf<
   | "/backup-schedules/preview"
   | "/backup-schedules/{schedule_id}"
   | "/backup-schedules/{schedule_id}/enabled"
+  | "/backup-status"
   | "/backups"
   | "/backups/{name}"
   | "/health"
