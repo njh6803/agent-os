@@ -26,6 +26,7 @@ ops-backup-upgrade "층과 포트").
 
 from __future__ import annotations
 
+import enum
 import json
 import re
 from collections.abc import Callable, Iterable, Iterator, Sequence
@@ -34,7 +35,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Literal, Protocol
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, ValidationError
+from pydantic import AwareDatetime, BaseModel, ConfigDict, TypeAdapter, ValidationError
 
 from agent_os.core.ports import Clock
 
@@ -359,6 +360,31 @@ class BackupLock(Protocol):
     def release(self) -> None: ...
 
 
+class Inspection(Protocol):
+    """백업 묶음을 헤더만 훑어 본 결과. `readable`이 아니면 끝까지 훑지 못한 것이다. `members`는
+    묶음의 멤버 이름을 파일 안의 차례대로, `manifest`는 첫 멤버가 머리 정보이면 그 글이다."""
+
+    @property
+    def readable(self) -> bool: ...
+
+    @property
+    def members(self) -> Sequence[str]: ...
+
+    @property
+    def manifest(self) -> str | None: ...
+
+
+class StepResult(Protocol):
+    """복원의 한 단계를 한 결과. `ok`가 아니면 `tool_error`가 도구나 파일이 낸 오류 글이고,
+    명령의 표준 에러에만 간다."""
+
+    @property
+    def ok(self) -> bool: ...
+
+    @property
+    def tool_error(self) -> str: ...
+
+
 class BackupVolume(Protocol):
     """백업 볼륨과 도구를 맡는 포트. 이름은 부르는 쪽이 지어 넘긴다.
 
@@ -392,6 +418,46 @@ class BackupVolume(Protocol):
     def remove(self, filename: str) -> None: ...
 
     def free_bytes(self) -> int: ...
+
+
+class RestoreVolume(BackupVolume, Protocol):
+    """복원 명령이 더 쓰는 메서드를 얹은 포트. 서버는 복원을 하지 않으므로 `BackupVolume`만 받고,
+    복원 명령(`agent-os backup restore`)만 이 포트를 받는다."""
+
+    def try_restore_locks(self) -> BackupLock | None:
+        """`.server.lock`과 `.backup.lock`을 모두 기다리지 않고 걸어 본다. 하나라도 쥐지 못하면
+        둘 다 놓고 `None`이다. 복원 명령이 띄우는 도구가 두 잠금을 물려받는다."""
+        ...
+
+    def inspect(self, name: str) -> Inspection | None:
+        """`<이름>.tar`의 멤버 이름과 머리 정보를 헤더만 훑어 읽는다. 파일이 없으면 `None`이다."""
+        ...
+
+    def verify_dump(self, name: str) -> StepResult:
+        """덤프를 `pg_restore -f /dev/null`로 끝까지 풀어 본다. 아무것도 바꾸지 않는다."""
+        ...
+
+    def verify_bundle(self, name: str, member: str, folder: Path) -> StepResult:
+        """폴더 묶음 멤버를 끝까지 풀어 읽고 `folder` 밖을 가리키는 것이 없는지 본다. 디스크에
+        풀지 않는다."""
+        ...
+
+    def usable_folder(self, folder: Path) -> bool:
+        """폴더가 있고 이 명령이 쓸 수 있는지."""
+        ...
+
+    def folders_overlap(self, plugins_root: Path, traces: Path) -> bool:
+        """이 백업 폴더와 두 복원 폴더 가운데 어느 둘이 같거나 하나가 다른 하나 안에 있는지. 복원이
+        폴더를 비우므로 겹치면 백업 파일이 지워지거나 뒤의 복원이 앞의 결과를 덮는다."""
+        ...
+
+    def restore_database(self, name: str) -> StepResult:
+        """데이터베이스를 한 트랜잭션으로 비우고 덤프로 채운다."""
+        ...
+
+    def restore_folder(self, name: str, member: str, folder: Path) -> StepResult:
+        """폴더의 내용을 모두 지운 뒤 백업의 멤버를 푼다. 폴더 자체는 지우지 않는다."""
+        ...
 
 
 # --- 규칙 -------------------------------------------------------------------------------------
@@ -582,10 +648,35 @@ def choose_to_delete(
 
 TOOL_ERROR_LINES = 20
 
+# 데이터베이스가 오류에 곁들이는 `CONTEXT:`, `DETAIL:`, `QUERY:`, `LINE <번호>:`는 틀린 줄의
+# 내용(표의 값)을 싣는다. 값에는 비밀이 들 수 있어 찍지 않는다(원칙 V). 여러 줄일 수 있어, 다음 라벨
+# 줄이 나올 때까지 이어진 줄도 함께 거른다.
+_DATA_LABEL = re.compile(r"^(?:psql:\S+ )?(?:CONTEXT|DETAIL|QUERY|LINE [0-9]+):")
+_OTHER_LABEL = re.compile(
+    r"^(?:psql:\S+ )?(?:ERROR|FATAL|WARNING|NOTICE|HINT|STATEMENT|LOCATION):"
+    r"|^(?:pg_restore|pg_dump|psql):"
+)
+
+
+def without_data_lines(text: str) -> list[str]:
+    """도구가 낸 오류 글에서 값이 들 수 있는 `CONTEXT:`·`DETAIL:`·`QUERY:`·`LINE n:` 줄과 그 이어진
+    줄을 뺀 줄들."""
+    kept: list[str] = []
+    skipping = False
+    for line in text.splitlines():
+        if _DATA_LABEL.match(line):
+            skipping = True
+        elif _OTHER_LABEL.match(line):
+            skipping = False
+        if not skipping:
+            kept.append(line)
+    return kept
+
 
 def tool_error_tail(text: str) -> list[str]:
-    """도구가 낸 오류 글의 마지막 20줄. 명령과 서버가 표준 에러에 찍을 때만 쓴다."""
-    return text.splitlines()[-TOOL_ERROR_LINES:]
+    """도구가 낸 오류 글의 마지막 20줄. 명령과 서버가 표준 에러에 찍을 때만 쓴다. 값이 들 수 있는
+    줄은 먼저 거르고, 20줄은 거른 뒤에 센다."""
+    return without_data_lines(text)[-TOOL_ERROR_LINES:]
 
 
 def sweep_interrupted(volume: BackupVolume, clock: Clock) -> list[str]:
@@ -686,3 +777,178 @@ def make_backup(
     )
     written = volume.write_failure(failure_stems(name), record)
     return BackupResult(written, reason, outcome.tool_error)
+
+
+# --- 복원 ---------------------------------------------------------------------------------------
+#
+# 복원 명령의 판정. 지우기 전에 백업을 읽기만 하는 확인(명세 "받는 백업과 판 견주기"의 1~5)과
+# 사람에게 보이는 글이다. 파일을 읽고 도구를 띄우는 것은 어댑터가 하고(`BackupVolume`), 여기는 읽은
+# 것을 견주기만 한다.
+
+RESTORE_BUSY_MESSAGE = "서버가 떠 있거나 백업이나 복원이 도는 중이다. 서버를 멈춘 뒤 다시 친다."
+NOT_A_TERMINAL_MESSAGE = "터미널이 아니다. 확인 없이 덮으려면 --yes를 준다."
+RETRY_MESSAGE = "같은 백업으로 다시 친다. 성공하기 전에는 서버를 띄우지 않는다."
+WRONG_NAME_REASON = "백업 이름의 꼴이 아니다."
+NOT_FOUND_REASON = "그 이름의 백업이 백업 폴더에 없다."
+NO_HEAD_REASON = "묶음의 첫 멤버가 머리 정보(manifest.json)가 아니다."
+NO_MARK_REASON = "묶음의 끝에 다 만들었다는 표지(finished.json)가 없다."
+UNREADABLE_BUNDLE_REASON = "묶음을 끝까지 읽지 못했다."
+WRONG_MEMBERS_REASON = "묶음의 멤버가 이 판이 만든 꼴과 다르다."
+OTHER_SIDE_REASON = "이 쪽(agent-os)의 백업이 아니다."
+UNKNOWN_FORMAT_REASON = "모르는 백업 형식 번호다."
+DUMP_REASON = "데이터베이스 덤프를 끝까지 풀지 못했다."
+PLUGINS_BUNDLE_REASON = "플러그인 묶음을 끝까지 풀지 못했다."
+TRACES_BUNDLE_REASON = "트레이스 묶음을 끝까지 풀지 못했다."
+NO_PLUGINS_FOLDER_REASON = "플러그인 폴더가 없거나 쓸 수 없다."
+NO_TRACES_FOLDER_REASON = "트레이스 폴더가 없거나 쓸 수 없다."
+OVERLAPPING_FOLDERS_REASON = "백업 폴더와 플러그인 폴더와 트레이스 폴더가 서로 겹친다."
+
+_DOCUMENT = TypeAdapter(dict[str, object])
+_PRODUCT_VERSION = re.compile(r"([0-9]+)\.([0-9]+)\.([0-9]+)(?:-rc\.([0-9]+))?")
+_UNSET_VERSION = "0.0.0"
+
+type RestoreStep = Literal["database", "plugins", "traces"]
+_STEP_TEXT: dict[RestoreStep, str] = {
+    "database": "데이터베이스 단계",
+    "plugins": "플러그인 폴더 단계",
+    "traces": "트레이스 폴더 단계",
+}
+
+
+def version_key(text: str) -> tuple[int, int, int, int, int] | None:
+    """`X.Y.Z`나 `X.Y.Z-rc.N` 꼴의 제품 판을 견줄 수 있는 값으로 바꾼다. 다른 꼴이면 `None`.
+
+    숫자 셋을 차례로 견주고, 같으면 `-rc.N`이 없는 판이 있는 판보다 새롭고, 둘 다 `-rc.N`이면 N을
+    숫자로 견준다(`0.1.0-rc.10`이 `0.1.0-rc.9`보다 새롭다).
+    """
+    found = _PRODUCT_VERSION.fullmatch(text)
+    if found is None:
+        return None
+    major, minor, patch, candidate = found.groups()
+    if candidate is None:
+        return (int(major), int(minor), int(patch), 1, 0)
+    return (int(major), int(minor), int(patch), 0, int(candidate))
+
+
+class ProductOrder(enum.Enum):
+    """백업의 제품 판을 이 빌드의 것에 견준 결과."""
+
+    NEWER = "newer"
+    NOT_NEWER = "not_newer"
+    UNREADABLE = "unreadable"
+
+
+def compare_product(backup: str, own: str) -> ProductOrder:
+    """백업의 제품 판이 이 빌드의 것보다 새로운지. 백업의 판이 읽히지 않는 꼴이면 `UNREADABLE`이다.
+
+    둘 가운데 하나라도 `0.0.0`(저장소에서 띄운 서버)이면 견주지 않고 `NOT_NEWER`다. 이 빌드의 판이
+    읽히지 않는 꼴이어도 견줄 수 없어 `NOT_NEWER`로 보고, 그때는 표의 판 견주기만 막는다.
+    """
+    if _UNSET_VERSION in (backup, own):
+        return ProductOrder.NOT_NEWER
+    backup_key, own_key = version_key(backup), version_key(own)
+    if own_key is None:
+        return ProductOrder.NOT_NEWER
+    if backup_key is None:
+        return ProductOrder.UNREADABLE
+    return ProductOrder.NEWER if backup_key > own_key else ProductOrder.NOT_NEWER
+
+
+@dataclass(frozen=True)
+class OwnBuild:
+    """복원 명령이 백업과 견주는 이 빌드의 것. 표의 판 사슬과 읽는 트레이스 형식과 제품 판."""
+
+    product_version: str
+    revisions: frozenset[str]
+    trace_formats: frozenset[str]
+
+
+def is_backup_name(name: str) -> bool:
+    """`<이름>.tar`가 이 쪽의 백업 파일 이름 꼴인지. 경로를 짓기 전에 본다."""
+    named = classify(f"{name}{ENDING_TAR}")
+    return named is not None and named.kind == "tar"
+
+
+def restore_problem(name: str, inspection: Inspection | None, own: OwnBuild) -> Manifest | str:
+    """받는 백업의 확인 1~5. 어긋나면 까닭 한 줄이고, 맞으면 머리 정보다(명세 "받는 백업과 판
+    견주기").
+
+    이름은 `<이름>.tar`의 꼴이어야 한다. 파일이 없으면(`inspection`이 `None`) 없는 백업이고, 끝까지
+    훑지 못하면 읽지 못한 묶음이다. 덤프와 묶음 둘을 끝까지 푸는 6과 폴더를 보는 7은 파일과 도구가
+    필요해 어댑터가 한다.
+    """
+    if not is_backup_name(name):
+        return WRONG_NAME_REASON
+    if inspection is None:
+        return NOT_FOUND_REASON
+    if not inspection.readable:
+        return UNREADABLE_BUNDLE_REASON
+    members = list(inspection.members)
+    if not members or members[0] != MANIFEST_MEMBER or inspection.manifest is None:
+        return NO_HEAD_REASON
+    if members[-1] != FINISHED_MEMBER:
+        return NO_MARK_REASON
+    if members != list(MEMBERS):
+        return WRONG_MEMBERS_REASON
+    return _manifest_problem(inspection.manifest, own)
+
+
+def _manifest_problem(text: str, own: OwnBuild) -> Manifest | str:
+    try:
+        document = _DOCUMENT.validate_json(text)
+    except ValidationError:
+        return UNREADABLE_TAR_REASON
+    if document.get("side") != SIDE:
+        return OTHER_SIDE_REASON
+    if document.get("format") != BACKUP_FORMAT:
+        return UNKNOWN_FORMAT_REASON
+    manifest = read_manifest(text)
+    if manifest is None:
+        return UNREADABLE_TAR_REASON
+    if manifest.schema_revision not in own.revisions:
+        return f"이 판보다 새로운 판이 만든 백업이다(표의 판 {manifest.schema_revision})."
+    if manifest.trace_format not in own.trace_formats:
+        return f"이 판이 읽지 못하는 트레이스 형식이다({manifest.trace_format})."
+    match compare_product(manifest.product_version, own.product_version):
+        case ProductOrder.UNREADABLE:
+            return f"백업의 제품 판을 읽지 못했다({manifest.product_version})."
+        case ProductOrder.NEWER:
+            return (
+                f"이 판보다 새로운 판이 만든 백업이다(제품 판 {manifest.product_version},"
+                f" 이 판 {own.product_version})."
+            )
+        case ProductOrder.NOT_NEWER:
+            return manifest
+
+
+def trigger_text(trigger: Trigger) -> str:
+    """복원 확인에 보이는 트리거 한 줄."""
+    match trigger:
+        case CommandTrigger():
+            return "서버 명령"
+        case NowTrigger():
+            return "지금 백업"
+        case ScheduleTrigger():
+            return f"백업 예약({trigger.cron}, {trigger.timezone})"
+
+
+def restore_summary(
+    name: str, manifest: Manifest, *, plugins_root: Path, traces: Path
+) -> list[str]:
+    """무엇을 바꾸는지 보이는 줄들. 백업의 이름, 만든 판, 시작한 때, 트리거와 사라질 것, 지금
+    데이터를 남기는 길이다."""
+    return [
+        f"복원할 백업: {name}",
+        f"  만든 판: {manifest.product_version}",
+        f"  시작한 때: {iso(manifest.started_at)}",
+        f"  트리거: {trigger_text(manifest.trigger)}",
+        "지금 데이터에서 사라지는 것:",
+        "  - Agent OS 데이터베이스의 모든 표와 줄",
+        f"  - 플러그인 폴더({plugins_root})의 모든 내용",
+        f"  - 트레이스 폴더({traces})의 모든 내용",
+        "지금 데이터를 남기려면 먼저 `agent-os backup create`를 친다.",
+    ]
+
+
+def restore_failure_text(step: RestoreStep) -> str:
+    return f"복원에 실패했다: {_STEP_TEXT[step]}."

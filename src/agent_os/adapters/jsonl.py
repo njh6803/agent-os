@@ -50,6 +50,9 @@ from agent_os.core.ports import (
 from agent_os.sdk import Event, RunId, RunStarted, is_run_id
 
 TRACE_SCHEMA_VERSION: TraceSchemaVersion = "3"
+# 이 빌드가 읽는 트레이스 형식 번호 전부(`TraceSchemaVersion`과 같은 집합이고, 시험이 맞는지 본다).
+# 백업을 복원하는 명령이 백업의 `trace_format`을 견줄 때 쓴다.
+READABLE_TRACE_FORMATS: frozenset[str] = frozenset({"1", "2", "3"})
 
 _EVENT = TypeAdapter[Event](Event)
 

@@ -34,13 +34,9 @@ export function AdminScreen({ current, children }: AdminScreenProps) {
   useForgetOldTokens();
   const me = useMe();
   const logOut = useLogOut();
-  // "계정" 항목은 시스템 관리자에게만 보인다. 계정을 읽기 전에는 보이지 않는다.
-  const nav = (
-    <AdminNav
-      current={current}
-      showAccounts={me.error === undefined && me.data?.tier === "system_admin"}
-    />
-  );
+  // "계정"과 "백업" 항목은 시스템 관리자에게만 보인다. 계정을 읽기 전에는 보이지 않는다.
+  const systemAdmin = me.error === undefined && me.data?.tier === "system_admin";
+  const nav = <AdminNav current={current} showAccounts={systemAdmin} showBackups={systemAdmin} />;
 
   if (me.error !== undefined) {
     // 서버에 닿지 못했거나 서버가 오류를 냈다. 로그인하지 않은 것(401)이면 규칙이 로그인 화면으로 보내고, 옮겨 가는 동안과

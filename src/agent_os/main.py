@@ -37,21 +37,23 @@ from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, ValidationError
 from agent_os.adapters.backups import HeldLock, LocalBackups, ToolConnection
 from agent_os.adapters.clock import SystemClock
 from agent_os.adapters.filesystem import FilesystemPlugins
-from agent_os.adapters.jsonl import TRACE_SCHEMA_VERSION, JsonlTrace
+from agent_os.adapters.jsonl import READABLE_TRACE_FORMATS, TRACE_SCHEMA_VERSION, JsonlTrace
 from agent_os.adapters.mcp import McpTools
 from agent_os.adapters.models import ManifestModels, resolve_model_name
 from agent_os.adapters.postgres.database import (
     DatabaseUrl,
     PostgresDatabase,
+    known_revisions,
     parse_database_url,
 )
-from agent_os.channel.cli.backup import create_command, list_command
+from agent_os.channel.cli.backup import create_command, list_command, restore_command
 from agent_os.channel.cli.interrupt import run_interruptibly
 from agent_os.channel.cli.main import (
     EXIT_FAILED,
     EXIT_FINISHED,
     BackupCreateArgs,
     BackupListArgs,
+    BackupRestoreArgs,
     MigrateArgs,
     ResumeArgs,
     RotateKeyArgs,
@@ -73,7 +75,7 @@ from agent_os.channel.http.limits import DEFAULT_CONCURRENT_RUNS
 from agent_os.core.ports import PluginError
 from agent_os.core.run import DEFAULT_RUN_TIMEOUT_SECONDS
 from agent_os.http.accounts import AccountStore
-from agent_os.http.backups import SERVER_BUSY_MESSAGE, BackupInputs, sweep_if_free
+from agent_os.http.backups import SERVER_BUSY_MESSAGE, BackupInputs, OwnBuild, sweep_if_free
 from agent_os.http.login_tokens import read_login_durations
 from agent_os.http.sites import PRINCIPAL_SEPARATOR, Site, SiteKey, SiteLimits, Sites
 from agent_os.sdk import (
@@ -192,6 +194,8 @@ def main(argv: list[str] | None = None) -> int:
         return _backup_create(args)
     if isinstance(args, BackupListArgs):
         return _backup_list(args)
+    if isinstance(args, BackupRestoreArgs):
+        return _backup_restore(args)
     user = getpass.getuser()
     problem = _os_user_problem(user) or _model_problem(args.model, args.plugins_root)
     if problem is not None:
@@ -502,6 +506,34 @@ def _backup_list(args: BackupListArgs) -> int:
     """백업 목록을 찍는다. 도구를 부르지 않으므로 데이터베이스 주소를 읽지 않는다."""
     return list_command(
         LocalBackups(args.backups), SystemClock(), stdout=sys.stdout, stderr=sys.stderr
+    )
+
+
+def _backup_restore(args: BackupRestoreArgs) -> int:
+    """백업 하나로 데이터와 두 폴더를 덮어쓴다. 주소는 환경 변수로만 받는다.
+
+    이 빌드가 아는 것(표의 판 사슬, 읽는 트레이스 형식, 제품 판)을 여기서 모아 규칙에 넘긴다. 표의
+    판 사슬은 마이그레이션 파일을 읽어 얻고 데이터베이스에는 붙지 않는다.
+    """
+    url = _read_database_url()
+    if isinstance(url, str):
+        sys.stderr.write(f"{url}\n")
+        return EXIT_FAILED
+    return restore_command(
+        _backup_volume(url, args.backups),
+        SystemClock(),
+        name=args.name,
+        own=OwnBuild(
+            product_version=version("agent-os"),
+            revisions=known_revisions(),
+            trace_formats=READABLE_TRACE_FORMATS,
+        ),
+        plugins_root=args.plugins_root,
+        traces=args.traces,
+        yes=args.yes,
+        stdin=sys.stdin,
+        stdout=sys.stdout,
+        stderr=sys.stderr,
     )
 
 

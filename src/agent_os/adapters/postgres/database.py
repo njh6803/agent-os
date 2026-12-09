@@ -281,6 +281,27 @@ def _current_revision(connection: Connection) -> str | None:
     return MigrationContext.configure(connection).get_current_revision()
 
 
+def _alembic_config(versions: Path) -> Config:
+    config = Config()
+    # configparser 의 `%` 해석을 피한다. 경로를 설정 파일 없이 코드로 준다.
+    config.set_main_option("script_location", str(MIGRATIONS).replace("%", "%%"))
+    config.set_main_option("version_locations", str(versions).replace("%", "%%"))
+    # 폴더는 하나이므로 경로에 들 수 없는 줄바꿈으로 가른다. `os` 로 두면 경로의 `;`(POSIX 는
+    # `:`)에서 갈려 폴더를 못 찾고, 판이 있는 폴더가 조용히 빈 폴더로 취급된다.
+    config.set_main_option("path_separator", "newline")
+    return config
+
+
+def known_revisions(versions: Path = PRODUCT_VERSIONS) -> frozenset[str]:
+    """이 빌드의 마이그레이션 사슬에 든 표의 판 번호 전부. 데이터베이스에 붙지 않고 파일만 읽는다.
+
+    복원 명령이 백업의 표의 판이 이 빌드가 아는 것인지 견줄 때 쓴다. 사슬에 없는 번호는 더 새 판이
+    만든 백업이다.
+    """
+    script = ScriptDirectory.from_config(_alembic_config(versions))
+    return frozenset(item.revision for item in script.walk_revisions())
+
+
 class PostgresDatabase:
     """연결 묶음 하나와 표의 판을 다루는 어댑터."""
 
@@ -392,14 +413,7 @@ class PostgresDatabase:
         return unreached_text(kind, self._place, reason_of(error), self._retry_seconds)
 
     def _config(self) -> Config:
-        config = Config()
-        # configparser 의 `%` 해석을 피한다. 경로를 설정 파일 없이 코드로 준다.
-        config.set_main_option("script_location", str(MIGRATIONS).replace("%", "%%"))
-        config.set_main_option("version_locations", str(self._versions).replace("%", "%%"))
-        # 폴더는 하나이므로 경로에 들 수 없는 줄바꿈으로 가른다. `os` 로 두면 경로의 `;`(POSIX 는
-        # `:`)에서 갈려 폴더를 못 찾고, 판이 있는 폴더가 조용히 빈 폴더로 취급된다.
-        config.set_main_option("path_separator", "newline")
-        return config
+        return _alembic_config(self._versions)
 
     def _script(self) -> ScriptDirectory:
         return ScriptDirectory.from_config(self._config())
