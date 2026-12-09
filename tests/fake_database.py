@@ -16,6 +16,7 @@ from collections.abc import MutableMapping
 
 from starlette.types import ASGIApp, Message
 from tests.fake_accounts import UnusedAccounts
+from tests.fake_schedules import UnusedSchedules
 
 STARTUP_PROBLEM = "표지: 가짜 데이터베이스의 멈출 때의 글"
 UNEXPECTED_PREFIX = "표지: 확인하다 멈췄다"
@@ -56,6 +57,10 @@ class FakeDatabase:
     def accounts(self) -> UnusedAccounts:
         """`serve` 가 앱에 넘기는 계정 저장소. 서명 키만 메모리에 두는 대역이다."""
         return UnusedAccounts()
+
+    def backup_schedules(self) -> UnusedSchedules:
+        """`serve` 가 앱에 넘기는 백업 예약 표. 이 시험들은 예약 경로를 부르지 않는다."""
+        return UnusedSchedules()
 
     def unexpected_problem(self, error: BaseException) -> str:
         return f"{UNEXPECTED_PREFIX}({type(error).__name__})"
