@@ -30,6 +30,7 @@ from tests.fake_accounts import UnusedAccounts
 from tests.fake_backups import BACKUP_INPUTS, UnusedBackups
 from tests.fake_database import FakeDatabase
 from tests.fake_models import DEFAULT_MODEL, FakeModels
+from tests.fake_schedules import UnusedSchedules
 from tests.postgres_support import plain
 from tests.test_server import ORIGIN_CASES, FakePlugins, FakeTrace, IdleTools
 from tools.database_for_tests import ScopedDatabase
@@ -127,6 +128,7 @@ def _app(accounts: AccountStore, clock: Clock, stderr: io.StringIO) -> FastAPI:
         login_durations=LoginDurations(),
         backups=UnusedBackups(),
         backup_inputs=BACKUP_INPUTS,
+        schedules=UnusedSchedules(),
     )
 
 

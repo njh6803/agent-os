@@ -37,6 +37,7 @@ from tests.fake_backups import BACKUP_INPUTS, FakeBackups, FakeFile, UnusedBacku
 from tests.fake_checks import UnusedToolChecks
 from tests.fake_database import FakeDatabase
 from tests.fake_models import DEFAULT_MODEL, FakeModels
+from tests.fake_schedules import FakeScheduleRow, FakeSchedules, UnusedSchedules
 from tests.signing import (
     AUDIENCE,
     SigningKey,
@@ -98,6 +99,7 @@ from agent_os.core.ports import (
 from agent_os.http import auth as auth_module
 from agent_os.http.auth import PUBLIC_PATHS
 from agent_os.http.backup_admin import BackupAdmin, StartedBackup
+from agent_os.http.backup_schedules import ScheduleStore
 from agent_os.http.backups import BACKUP_NAME_PATTERN, BackupCursor, BackupVolume
 from agent_os.http.errors import (
     INTERNAL_MESSAGE,
@@ -499,11 +501,13 @@ def _admin_app(
     tools: ToolSource | None = None,
     models: ModelSource | None = None,
     backups: BackupVolume | None = None,
+    schedules: ScheduleStore | None = None,
 ) -> FastAPI:
     """관리를 미는 앱. 채널의 포트 셋은 불리지 않는 자리표시자다. 인자 타입이 포트 적합성을
     검증하는 자리다. 시계는 지금만 답하는 `StillClock` 이다 — 운영자 쿠키를 검증하는 데 필요하다.
     서명 토큰의 시간을 움직여 재는 테스트만 자기 시계를 주고, 접속 확인을 재는 테스트만 확인
-    메서드가 답하는 도구와 모델 포트를 준다. 백업 경로를 재는 테스트만 백업 볼륨을 준다."""
+    메서드가 답하는 도구와 모델 포트를 준다. 백업 경로를 재는 테스트만 백업 볼륨을 주고, 백업 예약
+    경로를 재는 테스트만 예약 표를 준다."""
     return create_app(
         plugins=plugins,
         trace=trace,
@@ -521,6 +525,7 @@ def _admin_app(
         login_durations=LoginDurations(),
         backups=backups or UnusedBackups(),
         backup_inputs=BACKUP_INPUTS,
+        schedules=schedules or UnusedSchedules(),
     )
 
 
@@ -4341,3 +4346,571 @@ def test_백업_경로의_계약은_202와_세_경로와_이름_패턴을_싣는
     )
     for operation in (paths["/backups"]["post"], paths["/backups/{name}"]["delete"]):
         assert "409" in operation["responses"]
+
+
+# --- 백업 예약: 목록, 만들기, 고치기, 켜고 끄기, 지우기, 미리 보기(ops-backup-upgrade 07) ---------
+#
+# 포트는 가짜(`tests/fake_schedules.py`, `tests/fake_backups.py`)이고 규칙은 진짜가 돈다. 시각은
+# 앱이 받은 시계(`StillClock`)가 정한다. `NOW`는 2026-10-05 12:00 UTC(서울은 21:00)다.
+
+SCHEDULE_ID = UUID("11111111-1111-4111-8111-111111111111")
+OTHER_SCHEDULE_ID = UUID("22222222-2222-4222-8222-222222222222")
+THIRD_SCHEDULE_ID = UUID("33333333-3333-4333-8333-333333333333")
+DAILY_SEOUL = {"cron": "0 3 * * *", "timezone": "Asia/Seoul", "keep": 8}
+FIELDS_TEXT = "다섯 칸이 아니다. 분 시 일 월 요일로 적는다."
+UNREADABLE_TEXT = "읽을 수 없는 표현식이다. 분 시 일 월 요일로 적는다."
+UNKNOWN_ZONE_TEXT = "모르는 시간대다."
+# NOW 다음의 서울 03:00(UTC로 2026-10-05 18:00)
+SEOUL_NEXT_UTC = datetime(2026, 10, 5, 18, 0, tzinfo=UTC)
+
+
+def _schedule_row(
+    schedule_id: UUID = SCHEDULE_ID,
+    *,
+    cron: str = "0 3 * * *",
+    timezone: str = "Asia/Seoul",
+    keep: int = 8,
+    enabled: bool = True,
+    next_run_at: datetime | None = SEOUL_NEXT_UTC,
+    created_at: datetime = datetime(2026, 10, 1, 0, 0, tzinfo=UTC),
+) -> FakeScheduleRow:
+    return FakeScheduleRow(
+        id=schedule_id,
+        cron=cron,
+        timezone=timezone,
+        keep=keep,
+        enabled=enabled,
+        next_run_at=next_run_at if enabled else None,
+        created_at=created_at,
+        updated_at=created_at,
+    )
+
+
+def _schedule_app(
+    schedules: ScheduleStore,
+    stderr: io.StringIO,
+    *,
+    volume: BackupVolume | None = None,
+    clock: Clock | None = None,
+) -> FastAPI:
+    return _admin_app(
+        plugins=FakePlugins(rows=()),
+        trace=FakeTrace(rows=(), traces=()),
+        stderr=stderr,
+        clock=clock,
+        backups=volume or FakeBackups(),
+        schedules=schedules,
+    )
+
+
+def _violations(response: httpx.Response) -> list[tuple[str, str]]:
+    return [(item["field"], item["message"]) for item in response.json()["violations"]]
+
+
+async def test_예약_경로_여섯은_시스템_관리자만_되고_관리자는_403_로그인_없으면_401이다(
+    stderr: io.StringIO,
+) -> None:
+    store = FakeSchedules({SCHEDULE_ID: _schedule_row()})
+    admin = operator_cookie("admin")
+    base = "/backup-schedules"
+    cases: list[tuple[str, str, dict[str, object] | None, int]] = [
+        ("GET", base, None, 200),
+        ("POST", base, dict(DAILY_SEOUL), 201),
+        ("POST", f"{base}/preview", {"cron": "0 3 * * *", "timezone": "UTC"}, 200),
+        ("PUT", f"{base}/{SCHEDULE_ID}", dict(DAILY_SEOUL), 200),
+        ("PUT", f"{base}/{SCHEDULE_ID}/enabled", {"enabled": False}, 204),
+        ("DELETE", f"{base}/{SCHEDULE_ID}", None, 204),
+    ]
+    async with _serving(_schedule_app(store, stderr)) as c:
+        for method, path, body, expected in cases:
+            allowed = await c.request(method, path, headers=SYSTEM_ADMIN, json=body)
+            refused = await c.request(method, path, headers=admin, json=body)
+            anonymous = await c.request(method, path, json=body)
+            assert allowed.status_code == expected, (method, path, allowed.text)
+            assert refused.status_code == 403, (method, path)
+            assert refused.json()["code"] == "forbidden"
+            assert anonymous.status_code == 401, (method, path)
+
+
+async def test_예약_경로의_권한은_형식보다_먼저_보므로_관리자에게는_틀린_번호도_본문도_403이다(
+    stderr: io.StringIO,
+) -> None:
+    store = FakeSchedules()
+    admin = operator_cookie("admin")
+    async with _serving(_schedule_app(store, stderr)) as c:
+        responses = [
+            await c.put("/backup-schedules/not-a-uuid", headers=admin, json={"nope": 1}),
+            await c.put("/backup-schedules/not-a-uuid/enabled", headers=admin, json={}),
+            await c.delete("/backup-schedules/not-a-uuid", headers=admin),
+            await c.post("/backup-schedules", headers=admin, json={"cron": "@daily"}),
+            await c.post("/backup-schedules/preview", headers=admin, json={}),
+        ]
+    assert [response.status_code for response in responses] == [403] * 5
+    assert store.calls == []
+
+
+async def test_예약을_만들면_켜진_채_서고_다음_실행은_그_시간대로_지금부터_센_때다(
+    stderr: io.StringIO,
+) -> None:
+    store = FakeSchedules()
+    async with _serving(_schedule_app(store, stderr)) as c:
+        created = await c.post("/backup-schedules", headers=SYSTEM_ADMIN, json=DAILY_SEOUL)
+        listed = await c.get("/backup-schedules", headers=SYSTEM_ADMIN)
+
+    assert created.status_code == 201
+    body = created.json()
+    assert UUID(body.pop("id")) in store.rows
+    assert body == {
+        "cron": "0 3 * * *",
+        "timezone": "Asia/Seoul",
+        "keep": 8,
+        "enabled": True,
+        "next_run": "2026-10-06T03:00:00+09:00",
+        "last": None,
+        "missed_at": None,
+    }
+    stored = next(iter(store.rows.values()))
+    assert stored.enabled is True
+    assert stored.next_run_at == SEOUL_NEXT_UTC
+    assert stored.created_at == NOW
+    assert [row["cron"] for row in listed.json()["schedules"]] == ["0 3 * * *"]
+
+
+async def test_목록은_만든_차례로_모든_예약을_쪽_나누기_없이_준다(stderr: io.StringIO) -> None:
+    store = FakeSchedules(
+        {
+            OTHER_SCHEDULE_ID: _schedule_row(
+                OTHER_SCHEDULE_ID, cron="30 4 * * 1", created_at=datetime(2026, 10, 2, tzinfo=UTC)
+            ),
+            SCHEDULE_ID: _schedule_row(),
+        }
+    )
+    async with _serving(_schedule_app(store, stderr)) as c:
+        response = await c.get("/backup-schedules", headers=SYSTEM_ADMIN)
+
+    assert response.status_code == 200
+    body = response.json()
+    assert set(body) == {"schedules"}
+    assert [row["id"] for row in body["schedules"]] == [str(SCHEDULE_ID), str(OTHER_SCHEDULE_ID)]
+    assert set(body["schedules"][0]) == {
+        "id",
+        "cron",
+        "timezone",
+        "keep",
+        "enabled",
+        "next_run",
+        "last",
+        "missed_at",
+    }
+
+
+async def test_예약이_없으면_빈_목록이다(stderr: io.StringIO) -> None:
+    async with _serving(_schedule_app(FakeSchedules(), stderr)) as c:
+        response = await c.get("/backup-schedules", headers=SYSTEM_ADMIN)
+    assert response.json() == {"schedules": []}
+
+
+async def test_예약을_고치면_켜진_예약의_다음_실행을_지금부터_다시_센다(
+    stderr: io.StringIO,
+) -> None:
+    store = FakeSchedules({SCHEDULE_ID: _schedule_row()})
+    changed = {"cron": "15 6 * * *", "timezone": "America/New_York", "keep": 3}
+    async with _serving(_schedule_app(store, stderr)) as c:
+        response = await c.put(
+            f"/backup-schedules/{SCHEDULE_ID}", headers=SYSTEM_ADMIN, json=changed
+        )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert (body["cron"], body["timezone"], body["keep"], body["enabled"]) == (
+        "15 6 * * *",
+        "America/New_York",
+        3,
+        True,
+    )
+    assert body["next_run"] == "2026-10-06T06:15:00-04:00"
+    assert store.rows[SCHEDULE_ID].next_run_at == datetime(2026, 10, 6, 10, 15, tzinfo=UTC)
+
+
+async def test_꺼진_예약을_고쳐도_다음_실행은_빈_채_꺼져_있다(stderr: io.StringIO) -> None:
+    store = FakeSchedules({SCHEDULE_ID: _schedule_row(enabled=False)})
+    async with _serving(_schedule_app(store, stderr)) as c:
+        response = await c.put(
+            f"/backup-schedules/{SCHEDULE_ID}", headers=SYSTEM_ADMIN, json=DAILY_SEOUL | {"keep": 2}
+        )
+    body = response.json()
+    assert (body["enabled"], body["next_run"], body["keep"]) == (False, None, 2)
+    assert store.rows[SCHEDULE_ID].next_run_at is None
+
+
+async def test_없는_예약은_고치기와_켜고_끄기와_지우기_모두_404다(stderr: io.StringIO) -> None:
+    store = FakeSchedules({SCHEDULE_ID: _schedule_row()})
+    missing = f"/backup-schedules/{OTHER_SCHEDULE_ID}"
+    async with _serving(_schedule_app(store, stderr)) as c:
+        put = await c.put(missing, headers=SYSTEM_ADMIN, json=DAILY_SEOUL)
+        enabled = await c.put(f"{missing}/enabled", headers=SYSTEM_ADMIN, json={"enabled": True})
+        deleted = await c.delete(missing, headers=SYSTEM_ADMIN)
+
+    assert [put.status_code, enabled.status_code, deleted.status_code] == [404, 404, 404]
+    assert put.json()["code"] == "not_found"
+    assert list(store.rows) == [SCHEDULE_ID]
+
+
+async def test_끄면_다음_실행이_비고_켜면_그때의_지금부터_다시_센다(stderr: io.StringIO) -> None:
+    clock = StillClock(NOW)
+    store = FakeSchedules({SCHEDULE_ID: _schedule_row()})
+    path = f"/backup-schedules/{SCHEDULE_ID}/enabled"
+    async with _serving(_schedule_app(store, stderr, clock=clock)) as c:
+        off = await c.put(path, headers=SYSTEM_ADMIN, json={"enabled": False})
+        after_off = (await c.get("/backup-schedules", headers=SYSTEM_ADMIN)).json()["schedules"][0]
+        clock.at = NOW + timedelta(days=2)
+        on = await c.put(path, headers=SYSTEM_ADMIN, json={"enabled": True})
+        after_on = (await c.get("/backup-schedules", headers=SYSTEM_ADMIN)).json()["schedules"][0]
+
+    assert (off.status_code, on.status_code) == (204, 204)
+    assert off.content == b""
+    assert (after_off["enabled"], after_off["next_run"], after_off["missed_at"]) == (
+        False,
+        None,
+        None,
+    )
+    assert (after_on["enabled"], after_on["next_run"]) == (True, "2026-10-08T03:00:00+09:00")
+    assert store.rows[SCHEDULE_ID].updated_at == clock.at
+
+
+async def test_켜고_끄는_본문은_엄격한_불린만_받는다(stderr: io.StringIO) -> None:
+    store = FakeSchedules({SCHEDULE_ID: _schedule_row()})
+    path = f"/backup-schedules/{SCHEDULE_ID}/enabled"
+    async with _serving(_schedule_app(store, stderr)) as c:
+        responses = [
+            await c.put(path, headers=SYSTEM_ADMIN, json={"enabled": "false"}),
+            await c.put(path, headers=SYSTEM_ADMIN, json={"enabled": 0}),
+            await c.put(path, headers=SYSTEM_ADMIN, json={}),
+        ]
+    assert [response.status_code for response in responses] == [422] * 3
+    assert store.rows[SCHEDULE_ID].enabled is True
+
+
+def _schedule_trigger(schedule_id: UUID) -> dict[str, str]:
+    return {
+        "kind": "schedule",
+        "schedule_id": str(schedule_id),
+        "cron": "0 3 * * *",
+        "timezone": "Asia/Seoul",
+        "scheduled_for": "2026-12-01T03:00:00Z",
+    }
+
+
+def _scheduled_tar(name: str, started: str, finished: str, schedule_id: UUID) -> FakeFile:
+    manifest = json.loads(_manifest_text(started)) | {"trigger": _schedule_trigger(schedule_id)}
+    return FakeFile(
+        f"{name}.tar",
+        size=2048,
+        head=json.dumps(manifest),
+        finished=json.dumps({"finished_at": finished}),
+    )
+
+
+def _scheduled_failure(stem: str, started: str, finished: str, schedule_id: UUID) -> FakeFile:
+    record = json.dumps(
+        {
+            "format": 1,
+            "side": "agent-os",
+            "started_at": started,
+            "finished_at": finished,
+            "trigger": _schedule_trigger(schedule_id),
+            "reason": "디스크에 자리가 없다.",
+        }
+    )
+    return FakeFile(f"{stem}.failed.json", size=len(record), head=record)
+
+
+async def test_예약을_지워도_그_예약이_만든_백업은_백업_목록에_남는다(stderr: io.StringIO) -> None:
+    kept = _scheduled_tar(BACKUP, "2026-12-01T03:00:00Z", "2026-12-01T03:00:20Z", SCHEDULE_ID)
+    volume = FakeBackups([kept])
+    store = FakeSchedules({SCHEDULE_ID: _schedule_row()})
+    async with _serving(_schedule_app(store, stderr, volume=volume)) as c:
+        deleted = await c.delete(f"/backup-schedules/{SCHEDULE_ID}", headers=SYSTEM_ADMIN)
+        backups = (await c.get("/backups", headers=SYSTEM_ADMIN)).json()["backups"]
+
+    assert deleted.status_code == 204
+    assert store.rows == {}
+    assert [row["name"] for row in backups] == [BACKUP]
+    assert volume.removed == []
+
+
+@pytest.mark.parametrize(
+    ("cron", "message"),
+    [
+        ("0 0 3 * * *", FIELDS_TEXT),
+        ("@daily", FIELDS_TEXT),
+        ("", FIELDS_TEXT),
+        ("61 * * * *", UNREADABLE_TEXT),
+        ("0 3 * * 8", UNREADABLE_TEXT),
+        ("0 3 30 2 *", UNREADABLE_TEXT),
+    ],
+)
+async def test_표현식이_틀리면_422와_칸의_위반_글이다(
+    cron: str, message: str, stderr: io.StringIO
+) -> None:
+    store = FakeSchedules({SCHEDULE_ID: _schedule_row()})
+    body = DAILY_SEOUL | {"cron": cron}
+    async with _serving(_schedule_app(store, stderr)) as c:
+        created = await c.post("/backup-schedules", headers=SYSTEM_ADMIN, json=body)
+        updated = await c.put(f"/backup-schedules/{SCHEDULE_ID}", headers=SYSTEM_ADMIN, json=body)
+        previewed = await c.post(
+            "/backup-schedules/preview",
+            headers=SYSTEM_ADMIN,
+            json={"cron": cron, "timezone": "Asia/Seoul"},
+        )
+
+    for response in (created, updated, previewed):
+        assert response.status_code == 422
+        assert response.json()["code"] == "invalid_request"
+        assert _violations(response) == [("body.cron", message)]
+    assert list(store.rows) == [SCHEDULE_ID]
+    assert store.rows[SCHEDULE_ID].cron == "0 3 * * *"
+
+
+async def test_모르는_시간대는_422이고_표현식도_틀리면_위반이_둘이다(stderr: io.StringIO) -> None:
+    store = FakeSchedules()
+    async with _serving(_schedule_app(store, stderr)) as c:
+        zone = await c.post(
+            "/backup-schedules", headers=SYSTEM_ADMIN, json=DAILY_SEOUL | {"timezone": "Mars/Base"}
+        )
+        both = await c.post(
+            "/backup-schedules",
+            headers=SYSTEM_ADMIN,
+            json={"cron": "@daily", "timezone": "Mars/Base", "keep": 8},
+        )
+    assert zone.status_code == 422
+    assert _violations(zone) == [("body.timezone", UNKNOWN_ZONE_TEXT)]
+    assert _violations(both) == [("body.cron", FIELDS_TEXT), ("body.timezone", UNKNOWN_ZONE_TEXT)]
+    assert store.rows == {}
+
+
+@pytest.mark.parametrize("keep", [0, 101, -1, 1.5, "8", True, None])
+async def test_보관_수는_1에서_100까지의_정수가_아니면_422이고_칸은_body_keep이다(
+    keep: object, stderr: io.StringIO
+) -> None:
+    store = FakeSchedules()
+    async with _serving(_schedule_app(store, stderr)) as c:
+        response = await c.post(
+            "/backup-schedules", headers=SYSTEM_ADMIN, json=DAILY_SEOUL | {"keep": keep}
+        )
+    assert response.status_code == 422
+    assert [field for field, _ in _violations(response)] == ["body.keep"]
+    assert store.rows == {}
+
+
+@pytest.mark.parametrize("keep", [1, 100])
+async def test_보관_수의_두_끝은_받는다(keep: int, stderr: io.StringIO) -> None:
+    async with _serving(_schedule_app(FakeSchedules(), stderr)) as c:
+        response = await c.post(
+            "/backup-schedules", headers=SYSTEM_ADMIN, json=DAILY_SEOUL | {"keep": keep}
+        )
+    assert response.status_code == 201
+    assert response.json()["keep"] == keep
+
+
+async def test_형식이_틀린_예약_번호는_고치기와_켜고_끄기와_지우기_모두_422다(
+    stderr: io.StringIO,
+) -> None:
+    store = FakeSchedules({SCHEDULE_ID: _schedule_row()})
+    async with _serving(_schedule_app(store, stderr)) as c:
+        put = await c.put("/backup-schedules/not-a-uuid", headers=SYSTEM_ADMIN, json=DAILY_SEOUL)
+        enabled = await c.put(
+            "/backup-schedules/not-a-uuid/enabled", headers=SYSTEM_ADMIN, json={"enabled": True}
+        )
+        deleted = await c.delete("/backup-schedules/not-a-uuid", headers=SYSTEM_ADMIN)
+
+    for response in (put, enabled, deleted):
+        assert response.status_code == 422
+        assert [field for field, _ in _violations(response)] == ["path.schedule_id"]
+    assert store.calls == []
+
+
+async def test_미리_보기는_서버가_센_다음_세_때를_그_시간대로_주고_표를_건드리지_않는다(
+    stderr: io.StringIO,
+) -> None:
+    store = FakeSchedules()
+    async with _serving(_schedule_app(store, stderr)) as c:
+        response = await c.post(
+            "/backup-schedules/preview",
+            headers=SYSTEM_ADMIN,
+            json={"cron": "30 4 * * *", "timezone": "Asia/Seoul"},
+        )
+    assert response.status_code == 200
+    assert response.json() == {
+        "runs": [
+            "2026-10-06T04:30:00+09:00",
+            "2026-10-07T04:30:00+09:00",
+            "2026-10-08T04:30:00+09:00",
+        ]
+    }
+    assert store.calls == []
+
+
+async def test_미리_보기는_뉴욕의_가을에_두_번_오는_0130을_그날_한_번만_센다(
+    stderr: io.StringIO,
+) -> None:
+    clock = StillClock(datetime(2026, 10, 30, 16, 0, tzinfo=UTC))
+    async with _serving(_schedule_app(FakeSchedules(), stderr, clock=clock)) as c:
+        response = await c.post(
+            "/backup-schedules/preview",
+            headers=SYSTEM_ADMIN,
+            json={"cron": "30 1 * * *", "timezone": "America/New_York"},
+        )
+    # 그 시간대의 벽시계 값만 본다. 두 번 오는 01:30의 오프셋은 어느 쪽이든 하루에 한 번이면 된다
+    assert [run[:16] for run in response.json()["runs"]] == [
+        "2026-10-31T01:30",
+        "2026-11-01T01:30",
+        "2026-11-02T01:30",
+    ]
+
+
+async def test_미리_보기는_뉴욕의_봄에_없는_0230을_그날_03시대에_한_번_센다(
+    stderr: io.StringIO,
+) -> None:
+    clock = StillClock(datetime(2026, 3, 6, 17, 0, tzinfo=UTC))
+    async with _serving(_schedule_app(FakeSchedules(), stderr, clock=clock)) as c:
+        response = await c.post(
+            "/backup-schedules/preview",
+            headers=SYSTEM_ADMIN,
+            json={"cron": "30 2 * * *", "timezone": "America/New_York"},
+        )
+    runs = response.json()["runs"]
+    assert [run[:13] for run in runs] == ["2026-03-07T02", "2026-03-08T03", "2026-03-09T02"]
+
+
+async def test_서울의_31일_예약은_31일이_있는_달에만_온다(stderr: io.StringIO) -> None:
+    clock = StillClock(datetime(2026, 12, 9, 0, 0, tzinfo=UTC))
+    async with _serving(_schedule_app(FakeSchedules(), stderr, clock=clock)) as c:
+        response = await c.post(
+            "/backup-schedules/preview",
+            headers=SYSTEM_ADMIN,
+            json={"cron": "0 3 31 * *", "timezone": "Asia/Seoul"},
+        )
+    days = [run[:10] for run in response.json()["runs"]]
+    assert days == ["2026-12-31", "2027-01-31", "2027-03-31"]
+
+
+async def test_예약_행의_last는_그_예약의_가장_최근_백업이나_실패의_기록이다(
+    stderr: io.StringIO,
+) -> None:
+    volume = FakeBackups(
+        [
+            _scheduled_tar(BACKUP, "2026-12-01T03:00:00Z", "2026-12-01T03:00:20Z", SCHEDULE_ID),
+            _scheduled_tar(
+                SECOND_BACKUP, "2026-12-02T03:00:00Z", "2026-12-02T03:01:00Z", OTHER_SCHEDULE_ID
+            ),
+            _scheduled_failure(
+                "agent-os-backup-20261203T030000Z",
+                "2026-12-03T03:00:00Z",
+                "2026-12-03T03:00:05Z",
+                SCHEDULE_ID,
+            ),
+            _tar_file(
+                "agent-os-backup-20261204T030000Z", "2026-12-04T03:00:00Z", "2026-12-04T03:00:09Z"
+            ),
+        ]
+    )
+    store = FakeSchedules(
+        {
+            SCHEDULE_ID: _schedule_row(),
+            OTHER_SCHEDULE_ID: _schedule_row(
+                OTHER_SCHEDULE_ID, created_at=datetime(2026, 10, 3, tzinfo=UTC)
+            ),
+            THIRD_SCHEDULE_ID: _schedule_row(
+                THIRD_SCHEDULE_ID, created_at=datetime(2026, 10, 4, tzinfo=UTC)
+            ),
+        }
+    )
+    async with _serving(_schedule_app(store, stderr, volume=volume)) as c:
+        rows = (await c.get("/backup-schedules", headers=SYSTEM_ADMIN)).json()["schedules"]
+
+    assert rows[0]["last"] == {
+        "started_at": "2026-12-03T03:00:00Z",
+        "finished_at": "2026-12-03T03:00:05Z",
+        "status": "failed",
+        "reason": "디스크에 자리가 없다.",
+    }
+    assert rows[1]["last"] == {
+        "started_at": "2026-12-02T03:00:00Z",
+        "finished_at": "2026-12-02T03:01:00Z",
+        "status": "succeeded",
+        "reason": None,
+    }
+    assert rows[2]["last"] is None
+
+
+async def test_고친_예약의_응답도_가장_최근_백업을_싣는다(stderr: io.StringIO) -> None:
+    volume = FakeBackups(
+        [_scheduled_tar(BACKUP, "2026-12-01T03:00:00Z", "2026-12-01T03:00:20Z", SCHEDULE_ID)]
+    )
+    store = FakeSchedules({SCHEDULE_ID: _schedule_row()})
+    async with _serving(_schedule_app(store, stderr, volume=volume)) as c:
+        response = await c.put(
+            f"/backup-schedules/{SCHEDULE_ID}", headers=SYSTEM_ADMIN, json=DAILY_SEOUL
+        )
+    assert response.json()["last"]["status"] == "succeeded"
+
+
+async def test_켜진_예약의_다음_실행이_10분_넘게_지나야_제때_돌지_않은_때가_선다(
+    stderr: io.StringIO,
+) -> None:
+    clock = StillClock(NOW)
+    due = SEOUL_NEXT_UTC
+    store = FakeSchedules(
+        {
+            SCHEDULE_ID: _schedule_row(next_run_at=due),
+            OTHER_SCHEDULE_ID: _schedule_row(
+                OTHER_SCHEDULE_ID, enabled=False, created_at=datetime(2026, 10, 3, tzinfo=UTC)
+            ),
+        }
+    )
+    seen: list[tuple[str | None, str | None]] = []
+    async with _serving(_schedule_app(store, stderr, clock=clock)) as c:
+        for at in (
+            due - timedelta(hours=1),
+            due,
+            due + timedelta(minutes=10),
+            due + timedelta(minutes=10, seconds=1),
+            due + timedelta(days=3),
+        ):
+            clock.at = at
+            rows = (await c.get("/backup-schedules", headers=SYSTEM_ADMIN)).json()["schedules"]
+            seen.append((rows[0]["missed_at"], rows[1]["missed_at"]))
+
+    expected = "2026-10-06T03:00:00+09:00"
+    assert seen == [(None, None), (None, None), (None, None), (expected, None), (expected, None)]
+
+
+def test_예약_경로의_계약은_여섯_오퍼레이션과_본문과_응답의_이름을_싣는다(app: FastAPI) -> None:
+    spec = app.openapi()
+    paths = spec["paths"]
+    one = paths["/backup-schedules/{schedule_id}"]
+    enabled = paths["/backup-schedules/{schedule_id}/enabled"]["put"]
+    assert paths["/backup-schedules"]["get"]["operationId"] == "list_backup_schedules"
+    assert paths["/backup-schedules"]["post"]["operationId"] == "create_backup_schedule"
+    assert "201" in paths["/backup-schedules"]["post"]["responses"]
+    assert paths["/backup-schedules/preview"]["post"]["operationId"] == "preview_backup_schedule"
+    assert one["put"]["operationId"] == "update_backup_schedule"
+    assert "204" in one["delete"]["responses"]
+    assert enabled["operationId"] == "set_backup_schedule_enabled"
+    assert "204" in enabled["responses"]
+    for operation in (one["put"], enabled, one["delete"]):
+        assert {"404", "422"} <= set(operation["responses"])
+    schemas = spec["components"]["schemas"]
+    for name in (
+        "BackupSchedule",
+        "BackupSchedules",
+        "BackupScheduleFields",
+        "BackupScheduleEnabled",
+        "BackupSchedulePreview",
+        "BackupScheduleLast",
+        "ScheduleRuns",
+    ):
+        assert name in schemas, name
+    keep = schemas["BackupScheduleFields"]["properties"]["keep"]
+    assert (keep["minimum"], keep["maximum"]) == (1, 100)

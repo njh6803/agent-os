@@ -294,6 +294,7 @@ def _serve(args: ServeArgs) -> int:
                 stderr=sys.stderr,
                 database=database,
                 accounts=database.accounts(),
+                schedules=database.backup_schedules(),
                 login_durations=durations,
                 backups=volume,
                 backup_inputs=BackupInputs(

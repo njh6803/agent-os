@@ -40,6 +40,7 @@ from agent_os.core.ports import (
     WriteOutcome,
 )
 from agent_os.http.accounts import AccountStore, AccountWork
+from agent_os.http.backup_schedules import ScheduleStore, ScheduleWork
 from agent_os.http.backups import (
     BackupInputs,
     BackupLock,
@@ -161,6 +162,13 @@ class _SchemaOnlyAccounts:
         raise NotImplementedError("스키마 추출은 포트를 부르지 않는다")
 
 
+class _SchemaOnlySchedules:
+    """스키마를 뽑는 동안 예약 표를 열지 않는다. 불리면 그 자체가 결함이라 터뜨린다."""
+
+    def transaction(self) -> AbstractAsyncContextManager[ScheduleWork]:
+        raise NotImplementedError("스키마 추출은 포트를 부르지 않는다")
+
+
 class _SchemaOnlyBackups:
     """스키마를 뽑는 동안 백업 폴더를 열지 않는다. 불리면 그 자체가 결함이라 터뜨린다."""
 
@@ -231,6 +239,7 @@ def document() -> str:
     database: Database = _SchemaOnlyDatabase()
     accounts: AccountStore = _SchemaOnlyAccounts()
     backups: BackupVolume = _SchemaOnlyBackups()
+    schedules: ScheduleStore = _SchemaOnlySchedules()
     app = create_app(
         plugins=plugins,
         trace=trace,
@@ -252,6 +261,7 @@ def document() -> str:
         # 스키마는 유지 시간을 싣지 않는다. 기본값이다
         login_durations=LoginDurations(),
         backups=backups,
+        schedules=schedules,
         # 스키마는 백업에 담을 것을 싣지 않는다. 자리표시자다
         backup_inputs=BackupInputs(
             product_version="openapi-export-only",

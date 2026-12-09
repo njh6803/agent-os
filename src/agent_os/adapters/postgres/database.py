@@ -52,6 +52,7 @@ from sqlalchemy.exc import ArgumentError
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
 from agent_os.adapters.postgres.accounts import PostgresAccounts
+from agent_os.adapters.postgres.backup_schedules import PostgresBackupSchedules
 from agent_os.adapters.postgres.errors import error_chain, sqlstate_of
 
 MIGRATIONS = Path(__file__).resolve().parent / "migrations"
@@ -331,6 +332,10 @@ class PostgresDatabase:
     def accounts(self) -> PostgresAccounts:
         """같은 엔진을 쥔 계정 어댑터. 엔진은 이 어댑터가 쥐고 닫는다(닫는 주인은 하나다)."""
         return PostgresAccounts(self._engine)
+
+    def backup_schedules(self) -> PostgresBackupSchedules:
+        """같은 엔진을 쥔 백업 예약 어댑터. 엔진은 이 어댑터가 쥐고 닫는다."""
+        return PostgresBackupSchedules(self._engine)
 
     async def startup_problem(self) -> str | None:
         """닿아서 표의 판을 견준다. 문제가 없으면 `None`, 있으면 멈출 때의 글."""
