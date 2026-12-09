@@ -13,7 +13,7 @@ from __future__ import annotations
 
 from collections.abc import AsyncGenerator, Sequence
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 from uuid import UUID
 
@@ -88,6 +88,16 @@ class FakeScheduleWork:
     async def delete(self, schedule_id: UUID) -> None:
         self._store.calls.append("delete")
         del self._store.rows[schedule_id]
+
+    async def advance(
+        self, schedule_id: UUID, *, expected: datetime, next_run_at: datetime
+    ) -> bool:
+        self._store.calls.append("advance")
+        before = self._store.rows.get(schedule_id)
+        if before is None or not before.enabled or before.next_run_at != expected:
+            return False
+        self._store.rows[schedule_id] = replace(before, next_run_at=next_run_at)
+        return True
 
 
 @dataclass

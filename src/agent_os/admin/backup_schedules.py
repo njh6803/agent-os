@@ -25,6 +25,7 @@ from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, StrictBool
 
 from agent_os.http.backup_schedule_admin import ScheduleAdmin, ScheduleView
 from agent_os.http.backup_schedules import KEEP_MAX, KEEP_MIN, MAX_CRON_LENGTH, violations_of
+from agent_os.http.backup_watcher import ScheduleWatcher
 from agent_os.http.backups import BackupRow
 from agent_os.http.permissions import REQUIRE_PERMISSION
 from agent_os.http.routes import documented_errors
@@ -117,9 +118,17 @@ class BackupSchedules(BaseModel):
     schedules: tuple[BackupSchedule, ...]
 
 
-def backup_schedules_router(*, admin: ScheduleAdmin) -> APIRouter:
-    """백업 예약을 다루는 라우터. 여섯 라우트 모두 백업을 다룰 권한이 있는 계정만 지난다."""
-    router = APIRouter(responses=documented_errors(500), dependencies=[REQUIRE_PERMISSION])
+def backup_schedules_router(*, admin: ScheduleAdmin, watcher: ScheduleWatcher) -> APIRouter:
+    """백업 예약을 다루는 라우터. 여섯 라우트 모두 백업을 다룰 권한이 있는 계정만 지난다.
+
+    예약을 지켜보는 작업(`watcher`)의 수명을 들고 온다. 서버가 앱의 수명을 열면 작업이 뜨고,
+    닫으면 작업과 그 작업이 띄운 백업이 취소된다(ADR 0068). 라우트는 작업을 부르지 않는다.
+    """
+    router = APIRouter(
+        responses=documented_errors(500),
+        dependencies=[REQUIRE_PERMISSION],
+        lifespan=lambda _app: watcher.lifespan(),
+    )
 
     @router.get(
         "/backup-schedules",

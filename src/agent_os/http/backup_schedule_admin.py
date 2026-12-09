@@ -5,9 +5,10 @@
 돌지 않은 예약, 예약의 가장 최근 백업)은 `agent_os.http.backup_schedules`의 함수가 갖고, 이 모듈은
 그 함수를 포트와 이어 어느 일을 언제 부를지 정한다. 예약 표와 백업 볼륨은 포트 뒤에 있다.
 
-**이 모듈은 예약을 저장하고 셈만 한다.** 때가 되면 백업을 만드는 지켜보는 작업은 따로 짓는다
-(ops-backup-upgrade 08). 그래서 켜진 예약의 시각이 지나면 `missed_at`이 서는데, 그것이 사실이다
-(예약이 돌지 않았다).
+**이 모듈은 예약을 저장하고 셈만 한다.** 때가 되면 백업을 만드는 일은 지켜보는 작업
+(`agent_os.http.backup_watcher`)이 한다. 지켜보는 작업이 살아 있으면 때가 되자마자 다음 실행
+시각을 옮겨 적으므로 `missed_at`이 서지 않는다. 켜진 예약의 시각이 10분 넘게 지났다면 작업이
+멈췄거나 막혔거나, 그 예약의 시간대나 표현식을 이 서버가 읽지 못해 작업이 건너뛴 것이다.
 
 예약을 만들거나, 고치거나, 켜면 다음 실행 시각을 지금부터 센다. 끄면 비운다. 꺼진 예약을 고쳐도
 다음 실행 시각은 빈 채로 둔다. 시각은 모두 주입된 시계에서 읽는다. 다음 실행 시각은 UTC로 적고
@@ -17,7 +18,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import datetime
 from typing import Literal
 from uuid import UUID, uuid4
 from zoneinfo import ZoneInfo
@@ -31,6 +32,7 @@ from agent_os.http.backup_schedules import (
     ScheduleStore,
     last_of,
     missed_at,
+    next_after,
     next_runs,
     zone_of,
 )
@@ -94,7 +96,7 @@ class ScheduleAdmin:
             cron=cron,
             timezone=timezone,
             keep=keep,
-            next_run_at=_next_after(cron, timezone, now),
+            next_run_at=next_after(cron, timezone, now),
             created_at=now,
         )
         async with self._schedules.transaction() as work:
@@ -122,7 +124,7 @@ class ScheduleAdmin:
                 timezone=timezone,
                 keep=keep,
                 enabled=current.enabled,
-                next_run_at=_next_after(cron, timezone, now) if current.enabled else None,
+                next_run_at=next_after(cron, timezone, now) if current.enabled else None,
                 at=now,
             )
             stored = await work.lock(schedule_id)
@@ -143,7 +145,7 @@ class ScheduleAdmin:
                 timezone=current.timezone,
                 keep=current.keep,
                 enabled=enabled,
-                next_run_at=_next_after(current.cron, current.timezone, now) if enabled else None,
+                next_run_at=next_after(current.cron, current.timezone, now) if enabled else None,
                 at=now,
             )
         return None
@@ -171,11 +173,6 @@ def _zone(name: str) -> ZoneInfo:
     if zone is None:
         raise ValueError("모르는 시간대다")
     return zone
-
-
-def _next_after(cron: str, timezone: str, now: datetime) -> datetime:
-    """지금 뒤의 첫 때를 UTC로. 표를 적는 값이다."""
-    return next_runs(cron, _zone(timezone), now, 1)[0].astimezone(UTC)
 
 
 def _view(row: ScheduleRow, last: BackupRow | None, now: datetime) -> ScheduleView:

@@ -20,7 +20,6 @@
 
 from __future__ import annotations
 
-import threading
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
@@ -32,11 +31,11 @@ import anyio.to_thread
 from anyio.abc import TaskGroup
 
 from agent_os.core.ports import Clock
+from agent_os.http.backup_run import run_under_lock
 from agent_os.http.backups import (
     BackupCursor,
     BackupInputs,
     BackupLock,
-    BackupResult,
     BackupRow,
     BackupVolume,
     NowTrigger,
@@ -44,12 +43,10 @@ from agent_os.http.backups import (
     VolumeSummary,
     backup_name,
     choose_to_delete,
-    make_backup,
     page_of,
     rows_of,
     summary_of,
     sweep_if_free,
-    tool_error_tail,
 )
 
 
@@ -73,30 +70,6 @@ class StartedBackup:
 
 
 type DeleteOutcome = Literal["deleted", "absent", "running"]
-
-
-class _Handover:
-    """잠금을 푸는 쪽을 한 번만 정하는 표지. 스레드와 이벤트 루프가 서로 다른 스레드에서 부른다."""
-
-    def __init__(self) -> None:
-        self._guard = threading.Lock()
-        self._owner: Literal["none", "thread", "caller"] = "none"
-
-    def claim_for_thread(self) -> bool:
-        """스레드가 도구를 띄워도 되는지. 호출자가 이미 가져갔으면 거짓이다."""
-        with self._guard:
-            if self._owner == "caller":
-                return False
-            self._owner = "thread"
-            return True
-
-    def claim_for_caller(self) -> bool:
-        """호출자가 잠금을 풀어야 하는지. 스레드가 도구를 띄웠으면 그쪽이 풀므로 거짓이다."""
-        with self._guard:
-            if self._owner == "thread":
-                return False
-            self._owner = "caller"
-            return True
 
 
 class BackupAdmin:
@@ -180,49 +153,13 @@ class BackupAdmin:
         return self._volume.try_lock()
 
     async def _run(self, lock: BackupLock, started_at: datetime) -> None:
-        """잠금을 쥔 채 백업 하나를 만든다. 어떻게 끝나든 잠금은 푼다.
-
-        잠금을 푸는 쪽은 둘 가운데 하나다. 스레드가 도구를 띄웠으면 스레드가 끝날 때 풀고, 띄우기
-        전에 취소됐으면 여기서 푼다. 취소가 스레드를 되돌리지 못하므로 취소됐다고 바로 풀면 도구가
-        아직 `.partial`을 쓰는 동안 다른 프로세스가 그것을 치울 수 있다. 어느 쪽이 풀지는 한 번만
-        정해진다.
-        """
-        handover = _Handover()
-        try:
-            result = await anyio.to_thread.run_sync(
-                self._make_and_release, lock, started_at, handover, abandon_on_cancel=True
-            )
-            if result is not None and result.reason is not None:
-                for line in tool_error_tail(result.tool_error):
-                    self._stderr.write(f"  {line}\n")
-                self._stderr.write(f"지금 백업을 만들지 못했다: {result.reason}\n")
-        except Exception as error:
-            # 이 작업이 던지면 앱의 태스크 그룹이 무너져 서버가 선다. 값을 되울리지 않게 종류만
-            # 적는다
-            self._stderr.write(f"지금 백업이 멈췄다({type(error).__name__}).\n")
-        finally:
-            if handover.claim_for_caller():
-                lock.release()
-
-    def _make_and_release(
-        self, lock: BackupLock, started_at: datetime, handover: _Handover
-    ) -> BackupResult | None:
-        """스레드에서 도는 몸통. 도구를 띄우기 전에 이미 취소됐으면 아무것도 하지 않는다."""
-        if not handover.claim_for_thread():
-            return None
-        try:
-            return self._make(started_at)
-        finally:
-            lock.release()
-
-    def _make(self, started_at: datetime) -> BackupResult:
-        return make_backup(
-            self._volume,
-            self._clock,
+        await run_under_lock(
+            volume=self._volume,
+            clock=self._clock,
+            inputs=self._inputs,
+            stderr=self._stderr,
+            lock=lock,
             trigger=NowTrigger(kind="now"),
-            product_version=self._inputs.product_version,
-            trace_format=self._inputs.trace_format,
-            plugins_root=self._inputs.plugins_root,
-            traces=self._inputs.traces,
             started_at=started_at,
+            label="지금 백업",
         )

@@ -155,6 +155,23 @@ class PostgresScheduleWork:
     async def delete(self, schedule_id: UUID) -> None:
         await self._connection.execute(delete(BACKUP_SCHEDULES).where(SCHEDULE_ID == schedule_id))
 
+    async def advance(
+        self, schedule_id: UUID, *, expected: datetime, next_run_at: datetime
+    ) -> bool:
+        # 켜져 있고 다음 실행이 읽은 값 그대로일 때만 적는다. 조건이 문장 안에 있어 읽은 뒤 사람이
+        # 꺼거나 고치거나 지웠으면 한 줄도 바뀌지 않는다. 같은 때에 두 곳이 옮겨도 하나만 적힌다
+        statement = (
+            update(BACKUP_SCHEDULES)
+            .where(
+                SCHEDULE_ID == schedule_id,
+                SCHEDULE_ENABLED.is_(True),
+                SCHEDULE_NEXT_RUN_AT == expected,
+            )
+            .values({SCHEDULE_NEXT_RUN_AT.name: next_run_at})
+        )
+        result = await self._connection.execute(statement)
+        return result.rowcount == 1
+
 
 class PostgresBackupSchedules:
     """백업 예약 표. 엔진은 `PostgresDatabase`가 쥐고 닫는다."""

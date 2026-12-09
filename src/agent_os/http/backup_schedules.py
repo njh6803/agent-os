@@ -138,6 +138,15 @@ def next_runs(cron: str, zone: ZoneInfo, after: datetime, count: int) -> list[da
     return found
 
 
+def next_after(cron: str, timezone: str, after: datetime) -> datetime:
+    """`after` 뒤의 첫 때를 UTC로(질의). 표에 적는 값이다. 모르는 시간대나 읽을 수 없는 표현식이면
+    `ValueError`다."""
+    zone = zone_of(timezone)
+    if zone is None:
+        raise ValueError("모르는 시간대다")
+    return next_runs(cron, zone, after, 1)[0].astimezone(UTC)
+
+
 def missed_at(*, enabled: bool, next_run_at: datetime | None, now: datetime) -> datetime | None:
     """켜진 예약의 다음 실행 시각이 지금보다 10분 넘게 지났으면 그 시각, 아니면 `None`(질의)."""
     if not enabled or next_run_at is None:
@@ -160,6 +169,26 @@ def last_of(schedule_id: UUID, rows: Iterable[BackupRow]) -> BackupRow | None:
         if isinstance(trigger, ScheduleTrigger) and str(trigger.schedule_id) == wanted:
             return row
     return None
+
+
+def expired_of(schedule_id: UUID, keep: int, rows: Iterable[BackupRow]) -> list[str]:
+    """그 예약이 만든 성공한 백업 가운데 보관 수를 넘는 것의 이름. 새 것이 앞이다(질의).
+
+    센 것은 트리거에 그 예약의 식별자가 든 성공한 행뿐이다. 실패의 기록, 만드는 중인 행, 읽지
+    못하는 행, '지금 백업'과 명령이 만든 백업, 다른 예약의 백업은 세지도 고르지도 않는다. 보관 수가
+    1이어도 실패의 기록이 성공한 백업을 밀어내지 못하게 하려는 것이다. 차례는 입력의 순서가 아니라
+    시작한 때(같으면 이름)이고, 식별자는 `last_of`처럼 글로 견준다. 넘는 것은 오래된 쪽이다.
+    """
+    wanted = str(schedule_id)
+    own = [
+        row
+        for row in rows
+        if row.status == "success"
+        and isinstance(row.trigger, ScheduleTrigger)
+        and str(row.trigger.schedule_id) == wanted
+    ]
+    own.sort(key=lambda row: (row.started_at, row.name), reverse=True)
+    return [row.name for row in own[keep:]]
 
 
 # --- 포트 -------------------------------------------------------------------------------------
@@ -246,6 +275,18 @@ class ScheduleWork(Protocol):
 
     async def delete(self, schedule_id: UUID) -> None:
         """그 예약을 지운다. 그 예약이 만든 백업은 백업 볼륨에 남는다."""
+        ...
+
+    async def advance(
+        self, schedule_id: UUID, *, expected: datetime, next_run_at: datetime
+    ) -> bool:
+        """때가 된 예약의 다음 실행을 옮겨 적는다. 옮겼으면 참이다.
+
+        그 예약이 지금도 켜져 있고 다음 실행이 읽었던 값(`expected`)과 같을 때만 옮긴다. 읽은 뒤
+        꺼졌거나 지워졌거나 고쳐졌으면 아무것도 바꾸지 않고 거짓이다. 그 조건은 줄을 적는 문장
+        하나가 갖는다. 줄을 먼저 잠그지 않으므로 지켜보는 작업이 사람의 고치기를 기다리지 않는다.
+        `updated_at`은 바꾸지 않는다. 사람이 고친 때가 아니기 때문이다.
+        """
         ...
 
 

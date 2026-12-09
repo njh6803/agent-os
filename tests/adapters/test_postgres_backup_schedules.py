@@ -186,6 +186,111 @@ async def test_지우면_그_예약만_사라진다(schedules: ScheduleStore) ->
     assert [row.id for row in rows] == [SECOND]
 
 
+async def test_읽은_값_그대로면_다음_실행만_옮겨_적고_참이다(schedules: ScheduleStore) -> None:
+    async with _work(schedules) as work:
+        await work.add(_new(FIRST, cron="30 4 * * 1", timezone="America/New_York", keep=3))
+    later_day = LATER + timedelta(days=1)
+    async with _work(schedules) as work:
+        moved = await work.advance(FIRST, expected=LATER, next_run_at=later_day)
+    async with _work(schedules) as work:
+        row = await work.lock(FIRST)
+
+    assert moved is True
+    assert row is not None
+    assert row.next_run_at == later_day
+    # 고친 때와 다른 칸은 손대지 않는다. 옮겨 적는 것은 고치는 것이 아니다
+    assert (row.cron, row.timezone, row.keep, row.enabled) == (
+        "30 4 * * 1",
+        "America/New_York",
+        3,
+        True,
+    )
+    assert (row.created_at, row.updated_at) == (NOW, NOW)
+
+
+async def test_읽은_값이_다르면_옮겨_적지_않고_거짓을_돌려준다(schedules: ScheduleStore) -> None:
+    async with _work(schedules) as work:
+        await work.add(_new(FIRST))
+    async with _work(schedules) as work:
+        moved = await work.advance(
+            FIRST, expected=LATER + timedelta(minutes=1), next_run_at=LATER + timedelta(days=1)
+        )
+    async with _work(schedules) as work:
+        row = await work.lock(FIRST)
+
+    assert moved is False
+    assert row is not None
+    assert row.next_run_at == LATER
+
+
+async def test_꺼진_예약은_다음_실행이_비어_있어_옮겨_적지_않는다(schedules: ScheduleStore) -> None:
+    async with _work(schedules) as work:
+        await work.add(_new(FIRST))
+    async with _work(schedules) as work:
+        await work.update(
+            FIRST,
+            cron="0 3 * * *",
+            timezone="Asia/Seoul",
+            keep=8,
+            enabled=False,
+            next_run_at=None,
+            at=LATER,
+        )
+    async with _work(schedules) as work:
+        moved = await work.advance(FIRST, expected=LATER, next_run_at=LATER + timedelta(days=1))
+    async with _work(schedules) as work:
+        row = await work.lock(FIRST)
+
+    assert moved is False
+    assert row is not None
+    assert (row.enabled, row.next_run_at) == (False, None)
+
+
+async def test_꺼졌어도_값이_같아_보이는_줄은_옮겨_적지_않는다(schedules: ScheduleStore) -> None:
+    """저장소가 꺼짐과 다음 실행을 따로 두므로 두 칸이 어긋난 줄(꺼졌는데 시각이 남음)도 켜짐을
+    조건에서 따로 본다."""
+    async with _work(schedules) as work:
+        await work.add(_new(FIRST))
+    async with _work(schedules) as work:
+        await work.update(
+            FIRST,
+            cron="0 3 * * *",
+            timezone="Asia/Seoul",
+            keep=8,
+            enabled=False,
+            next_run_at=LATER,
+            at=LATER,
+        )
+    async with _work(schedules) as work:
+        moved = await work.advance(FIRST, expected=LATER, next_run_at=LATER + timedelta(days=1))
+    assert moved is False
+
+
+async def test_없는_예약은_옮겨_적지_않고_거짓을_돌려준다(schedules: ScheduleStore) -> None:
+    async with _work(schedules) as work:
+        moved = await work.advance(FIRST, expected=LATER, next_run_at=LATER + timedelta(days=1))
+    assert moved is False
+
+
+async def test_같은_읽은_값으로_둘이_동시에_옮기면_하나만_참이다(schedules: ScheduleStore) -> None:
+    async with _work(schedules) as work:
+        await work.add(_new(FIRST))
+
+    async def move(target: datetime) -> bool:
+        async with _work(schedules) as work:
+            return await work.advance(FIRST, expected=LATER, next_run_at=target)
+
+    first, second = await asyncio.gather(
+        move(LATER + timedelta(days=1)), move(LATER + timedelta(days=2))
+    )
+    async with _work(schedules) as work:
+        row = await work.lock(FIRST)
+
+    assert sorted([first, second]) == [False, True]
+    assert row is not None
+    assert row.next_run_at in (LATER + timedelta(days=1), LATER + timedelta(days=2))
+
+
 async def test_블록이_예외로_나오면_그_트랜잭션의_쓰기는_되돌아간다(
     schedules: ScheduleStore,
 ) -> None:

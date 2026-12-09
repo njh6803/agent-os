@@ -28,6 +28,7 @@ from agent_os.http.backups import (
     NO_MARK_REASON,
     NOT_FOUND_REASON,
     OTHER_SIDE_REASON,
+    SKIPPED_REASON,
     UNKNOWN_FORMAT_REASON,
     UNREADABLE_BUNDLE_REASON,
     UNREADABLE_RECORD_REASON,
@@ -55,6 +56,7 @@ from agent_os.http.backups import (
     restore_failure_text,
     restore_problem,
     rows_of,
+    skipped_stems,
     summary_of,
     tool_error_tail,
 )
@@ -179,6 +181,24 @@ def test_실패의_기록_이름_후보는_이름_패턴이_받는_번호에서_
 
     assert stems[-1] == f"{NAME}-9999"
     assert all(re.fullmatch(BACKUP_NAME_PATTERN, stem) for stem in stems)
+
+
+def test_건너뛴_기록의_이름_후보는_맨_이름_없이_번호_2에서_시작한다() -> None:
+    # 잠금을 쥔 백업이 아직 `.partial`을 만들기 전에 건너뛴 기록이 맨 이름을 잡으면 그 백업이
+    # "같은 이름의 백업이 이미 있다"로 실패한다
+    assert list(itertools.islice(skipped_stems(NAME), 3)) == [f"{NAME}-2", f"{NAME}-3", f"{NAME}-4"]
+
+
+def test_건너뛴_기록의_이름_후보도_이름_패턴이_받는_번호에서_끝난다() -> None:
+    stems = list(skipped_stems(NAME))
+
+    assert stems[0] == f"{NAME}-2"
+    assert stems[-1] == f"{NAME}-9999"
+    assert all(re.fullmatch(BACKUP_NAME_PATTERN, stem) for stem in stems)
+
+
+def test_건너뛴_기록의_까닭은_서버가_지은_고정_글이다() -> None:
+    assert SKIPPED_REASON == "다른 백업이나 복원이 도는 중이라 건너뛰었다."
 
 
 _OUT_OF_RANGE = "0001-01-01T00:00:00+01:00"
