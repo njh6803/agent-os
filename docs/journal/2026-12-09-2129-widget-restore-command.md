@@ -49,6 +49,15 @@
 - 02 티켓의 "05가 그 자리에 더한다" 문장: 닫힌 기록이라 고치지 않는다.
 - 리눅스에서만 도는 `kill -9` 시험 갈래: 이 PC(윈도)에서는 돌지 못했다. CI의 리눅스 잡이 돌린다.
 
+## PR 직전 리뷰
+
+`coderabbit-review` 서브에이전트가 CodeRabbit CLI 0.7.5로 돌았다(`Plan: Free`, `Seat: not assigned`였지만 리뷰는 끝까지 돌았다). 지적 0건, 종료 코드 0, 12개 파일(출처: 서브에이전트 보고). 서브에이전트가 diff를 읽고 따로 낸 소견(실행으로 확인한 것이 아니다):
+
+- `_copy_member`가 멤버의 종류를 보지 않아, 이름만 맞는 링크 순환 묶음이 `RecursionError`를 낼 수 있다는 소견. 순환 링크의 실제 동작은 재 보지 않았다. 일반 파일일 때만 열게 고쳤고 시험을 링크 갈래로 넓혔다(`getmember(...).isfile()`, 시험은 자기를 가리키는 링크로 거절을 확인).
+- 보류(Minor): `ERROR:`·`STATEMENT:` 줄이 틀린 값을 되울릴 수 있다는 것(Agent OS 쪽 사본과 같게 열어 두었고 주석에 적었다), 덤프를 두 번 복사하고 두 번 푸는 비용(명세가 정한 순서), `psql`을 못 띄울 때 `pg_restore`의 `stdout` 파이프 객체가 닫히지 않는 것, `try_lock`이 못 쥐었을 때 이전 값을 남기는 것(이 명령은 인스턴스를 한 번만 쓴다), `verify_dump`의 `/dev/null`(운영은 리눅스 도구).
+
+푸시 뒤 보안 검토 플러그인이 `backups.py`의 `pg_restore -f -` 출력을 `psql`에 흘리는 길을 MEDIUM으로 짚었다. 덤프에 심은 `psql` 메타 명령이 도구를 도는 쪽에서 실행될 수 있다는 지적이다. 이 맥락에서는 해당하지 않는다고 판단했다. 이유는 둘이다. 복원하는 파일은 운영자가 쥔 백업 폴더의 것이라 그 폴더에 쓸 수 있는 쪽은 이미 데이터베이스 접속 정보와 같은 신뢰를 가진다. 이 PC의 테스트 컨테이너 `pg_restore`는 18.7(`docker exec agent-os-test-postgres pg_restore --version`으로 봤다)이라 `\restrict` 보호가 든 판으로 알고 있으나(웹 요약이 아니라 공개된 보안 공지의 기억이고 재 보지 않았다), 운영 이미지의 클라이언트 판은 이번에 보지 않았다. 아래 "다음"에 둔다. Agent OS 쪽 04도 같은 길이다.
+
 ## 검증 결과
 
 근거의 종류: 아래 수치는 이 세션에서 명령을 쳐서 출력을 직접 본 것이다.
@@ -69,4 +78,5 @@
 
 - Agent OS 쪽 `adapters/backups.py`에도 같은 틈이 둘 있다. 꼬리 64KiB를 자른 뒤 데이터 줄을 거르는 것(큰 `CONTEXT:` 줄의 값이 남는다)과 제품 판의 긴 숫자(`ValueError`)다. 위젯 쪽은 이번에 고쳤다. Agent OS 쪽에도 같은 고침을 하는 작은 티켓을 둘지는 사용자가 정한다.
 - Agent OS 쪽 `verify_dump`와 `restore_database`가 `database.pgdump`가 일반 파일이 아닌 묶음에서 `_MissingMember`를 잡지 않는 것도 같은 쪽에서 고친다.
+- 복원이 `pg_restore -f -`의 출력을 `psql`에 흘리므로, 배포 이미지의 `pg_restore`와 `psql` 판이 덤프에 심은 `psql` 메타 명령을 막는 `\restrict` 줄을 내는지 본다(보안 검토 플러그인의 MEDIUM 지적). Agent OS 쪽과 위젯 쪽이 같은 길이다. 이 PR은 보지 않았다.
 - 05가 닫혔으므로 `ops-backup-upgrade`에서 복원 쪽의 남은 티켓은 단독 배포 왕복(14)이다.

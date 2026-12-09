@@ -1174,6 +1174,9 @@ def _first_manifest(archive: tarfile.TarFile, first: tarfile.TarInfo) -> str | N
 def _copy_member(path: Path, member: str, target: IO[bytes]) -> None:
     """묶음의 멤버 하나를 `target`에 옮기고 처음 위치로 돌려 둔다."""
     with tarfile.open(path, mode="r:") as outer:
+        # 링크가 가리키는 곳을 따라가다 순환에 걸리지 않게, 일반 파일일 때만 내용을 연다.
+        if not outer.getmember(member).isfile():
+            raise _MissingMember(member)
         source = outer.extractfile(member)
         if source is None:
             raise _MissingMember(member)

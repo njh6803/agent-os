@@ -762,16 +762,21 @@ async def test_정상_끝_표지_없이_입력만_닫히면_진짜_psql은_커�
     assert "obu_extra" in await tables(database)
 
 
+@pytest.mark.parametrize("kind", [tarfile.DIRTYPE, tarfile.SYMTYPE])
 @pytest.mark.parametrize("step", ["verify_dump", "restore_database"])
-def test_덤프_멤버가_일반_파일이_아닌_묶음은_글_한_줄로_실패한다(tmp_path: Path, step: str) -> None:
-    """멤버 이름은 `database.pgdump`인데 디렉터리라 내용을 읽을 수 없다. 트레이스백이 아니라
-    실패 결과여야 한다."""
+def test_덤프_멤버가_일반_파일이_아닌_묶음은_글_한_줄로_실패한다(
+    tmp_path: Path, step: str, kind: bytes
+) -> None:
+    """멤버 이름은 `database.pgdump`인데 디렉터리거나 자기를 가리키는 링크라 내용을 읽을 수
+    없다. 트레이스백이 아니라 실패 결과여야 한다."""
     folder = tmp_path / "backups"
     folder.mkdir()
     name = "widget-backup-20261205T030000Z"
     with tarfile.open(folder / f"{name}.tar", mode="w") as archive:
         info = tarfile.TarInfo("database.pgdump")
-        info.type = tarfile.DIRTYPE
+        info.type = kind
+        if kind == tarfile.SYMTYPE:
+            info.linkname = "database.pgdump"
         archive.addfile(info)
     volume = LocalBackups(
         folder,
