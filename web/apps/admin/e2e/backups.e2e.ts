@@ -1,9 +1,9 @@
 // 백업 화면의 흐름(ops-backup-upgrade 티켓 10). 시스템 관리자가 옆 탐색의 "백업"을 열고, '지금 백업'을 누르면 서버가 202 로
 // 받아 목록에 행이 하나 생긴다. 실제 serve, 시작 래퍼로 띄운 실제 next start, 실제 중계(rewrites)를 지난다.
 //
-// 성공한 백업은 보지 않는다. 이 serve 는 앞머리 없이 `pg_dump` 를 부르는데 윈도 개발 PC 에는 그 도구가 없어 실패한 행이
-// 생기기 때문이다(명세 Testing Decisions 4). 그래서 "백업 중이거나 실패한 행이 하나 생긴다"까지 본다. 관리자 계정에 메뉴가
-// 없는 것은 계정 흐름(accounts.e2e)이 새 관리자 계정으로 본다.
+// 성공한 백업의 내용은 보지 않는다. 이 serve 는 앞머리 없이 `pg_dump` 를 부르는데 윈도 개발 PC 에는 그 도구가 없어 실패한 행이
+// 생기고(명세 Testing Decisions 4), 도구가 있는 환경(CI 의 리눅스 러너 등)에서는 성공할 수 있다. 그래서 "백업 중인 행이 하나
+// 생기고, 끝나면 성공이나 실패다"까지 본다. 관리자 계정에 메뉴가 없는 것은 계정 흐름(accounts.e2e)이 새 관리자 계정으로 본다.
 
 import { expect, test } from "@playwright/test";
 import { stack } from "./env";
@@ -27,14 +27,14 @@ test("시스템 관리자는 백업 화면에서 '지금 백업'을 누르면 �
 
   await page.getByRole("button", { name: "지금 백업", exact: true }).click();
 
-  // 202 뒤 목록을 다시 읽어 행이 하나 늘고, 그 행은 백업 중이거나 실패다.
+  // 202 뒤 목록을 다시 읽어 행이 하나 늘고, 그 행은 백업 중이거나 이미 끝났다.
   await expect(dataRows).toHaveCount(before + 1);
-  await expect(dataRows.first()).toContainText(/백업 중|실패/);
+  await expect(dataRows.first()).toContainText(/백업 중|성공|실패/);
 
-  // 백업 중이 아니면(이 PC 에서는 곧 실패로 끝난다) 새로 고쳐 그 행을 지운다. 확인 창이 먼저 열린다.
+  // 끝날 때까지 새로 고친 뒤(이 PC 에서는 곧 실패로 끝난다) 그 행을 지운다. 확인 창이 먼저 열린다.
   await expect(async () => {
     await page.getByRole("button", { name: "새로 고침", exact: true }).click();
-    await expect(dataRows.first()).toContainText("실패", { timeout: 1_000 });
+    await expect(dataRows.first()).toContainText(/성공|실패/, { timeout: 1_000 });
   }).toPass({ timeout: 30_000 });
   await dataRows
     .first()

@@ -556,6 +556,45 @@ describe("백업 지우기", () => {
   });
 });
 
+describe("지우기 확인 창과 읽기 실패", () => {
+  test("지우기가 거절된 직후 목록을 다시 읽다 실패해도 창이 열린 채 거절의 글이 보인다", async () => {
+    const user = userEvent.setup();
+    serve([succeeded("agent-os-backup-20261127T074200Z", "2026-11-27T07:42:00Z", NOW)]);
+    let failing = false;
+    network.use(
+      // 다시 읽기만 실패시킨다. 실패하지 않을 때는 아래 가짜 서버의 읽기로 넘어간다.
+      http.get(api("/backups"), () =>
+        failing
+          ? HttpResponse.json(envelope("internal_error", "서버가 요청을 처리하지 못했다"), {
+              status: 500,
+            })
+          : undefined,
+      ),
+      http.delete(api("/backups/:name"), () => {
+        failing = true;
+        return HttpResponse.json(envelope("conflict", "만드는 중인 백업은 지울 수 없다."), {
+          status: 409,
+        });
+      }),
+    );
+    await open();
+    await user.click(
+      within(await table()).getByRole("button", { name: "2026-11-27 02:42 백업의 동작" }),
+    );
+    await user.click(screen.getByRole("menuitem", { name: "삭제" }));
+
+    const dialog = screen.getByRole("dialog", { name: "백업을 삭제한다" });
+    await user.click(within(dialog).getByRole("button", { name: "백업 삭제" }));
+
+    // 화면은 읽지 못한 알림만 보이지만(보인 표는 지워진다) 창은 남고, 창 안에 거절의 글이 있다.
+    await waitFor(() => {
+      expect(screen.queryByRole("table")).toBeNull();
+    });
+    expect(screen.getByRole("dialog", { name: "백업을 삭제한다" })).toBeTruthy();
+    expect(within(dialog).getByText("만드는 중인 백업은 지울 수 없다.")).toBeTruthy();
+  });
+});
+
 describe("쪽 나누기", () => {
   test("다음 쪽이 있으면 더 보기가 서고, 누르면 다음 커서로 읽어 이어 붙인다", async () => {
     const user = userEvent.setup();

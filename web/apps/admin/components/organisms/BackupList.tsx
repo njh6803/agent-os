@@ -110,87 +110,91 @@ export function BackupList({ actions, onMore, preview, ...read }: BackupListProp
   }
 
   const failureText = failure === null ? null : describeFailure(failure);
+  // 확인 창은 읽기 골격 밖에 둔다(계정 목록의 창과 같다). 골격 안에 두면 지우기가 거절된 직후 목록을 다시 읽다 실패할 때
+  // 창이 거절의 글과 함께 통째로 사라지고, 읽기가 되살아나면 빈 창이 다시 뜬다.
   return (
-    <ReadSection
-      title="백업"
-      description={`Agent OS 쪽(플러그인 폴더, 트레이스, Agent OS 데이터베이스)을 백업한다. 복원은 서버에서 명령으로 한다. 시각은 이 브라우저의 시간대(${clock.resolvedOptions().timeZone})로 적었다.`}
-      {...read}
-      loadingLabel="백업 목록을 불러오는 중"
-      failureTitle="백업 목록을 읽지 못했다"
-      actions={
-        <Button
-          disabled={blocked && !starting}
-          loading={starting}
-          onClick={() => {
-            void start();
-          }}
-        >
-          지금 백업
-        </Button>
-      }
-      actionNote={running ? RUNNING_NOTE : undefined}
-      above={
-        failureText === null ? null : (
-          <FailureAlert
-            title="백업을 시작하지 못했다"
-            message={failureText.message}
-            requestId={failureText.requestId}
-          />
-        )
-      }
-    >
-      {(pages) => {
-        const rows = pages.flatMap((page) => page.backups);
-        const summary = pages[0]?.summary;
-        const nextCursor = pages.at(-1)?.next_cursor ?? null;
-        const handlers: RowHandlers = {
-          openMenuOf: preview?.openMenuOf ?? null,
-          onDelete: (row) => {
-            setDeleting({ name: row.name, details: detailsOf(clock, row) });
-          },
-        };
-        return (
-          <>
-            <BackupSection
-              rows={rows}
-              count={summary?.count ?? rows.length}
-              line={
-                summary === undefined || rows.length === 0
-                  ? null
-                  : `모두 ${String(summary.count)}개, ${formatBytes(summary.total_bytes)}. 백업 볼륨이 든 디스크에 남은 자리 ${formatBytes(summary.free_bytes)}. 최근 것부터 보인다.`
-              }
-              clock={clock}
-              handlers={handlers}
-              more={
-                nextCursor === null ? null : (
-                  <div className="flex justify-center">
-                    <Button variant="secondary" disabled={read.isValidating} onClick={onMore}>
-                      더 보기
-                    </Button>
-                  </div>
-                )
-              }
+    <>
+      <ReadSection
+        title="백업"
+        description={`Agent OS 쪽(플러그인 폴더, 트레이스, Agent OS 데이터베이스)을 백업한다. 복원은 서버에서 명령으로 한다. 시각은 이 브라우저의 시간대(${clock.resolvedOptions().timeZone})로 적었다.`}
+        {...read}
+        loadingLabel="백업 목록을 불러오는 중"
+        failureTitle="백업 목록을 읽지 못했다"
+        actions={
+          <Button
+            disabled={blocked && !starting}
+            loading={starting}
+            onClick={() => {
+              void start();
+            }}
+          >
+            지금 백업
+          </Button>
+        }
+        actionNote={running ? RUNNING_NOTE : undefined}
+        above={
+          failureText === null ? null : (
+            <FailureAlert
+              title="백업을 시작하지 못했다"
+              message={failureText.message}
+              requestId={failureText.requestId}
             />
-            <p className="flex items-start gap-2 text-small text-text-muted">
-              <span className="flex shrink-0 pt-1">
-                <Icon name="info" size="14" />
-              </span>
-              위젯 쪽(위젯 설정)은 이 화면이 백업하지 않는다. 서버에서 위젯 쪽 백업 명령으로 따로
-              백업한다. 배포 안내를 본다.
-            </p>
-            {deleting === null ? null : (
-              <DeleteBackupDialog
-                details={deleting.details}
-                onConfirm={() => actions.remove(deleting.name)}
-                onClose={() => {
-                  setDeleting(null);
-                }}
+          )
+        }
+      >
+        {(pages) => {
+          const rows = pages.flatMap((page) => page.backups);
+          const summary = pages[0]?.summary;
+          const nextCursor = pages.at(-1)?.next_cursor ?? null;
+          const handlers: RowHandlers = {
+            openMenuOf: preview?.openMenuOf ?? null,
+            onDelete: (row) => {
+              setDeleting({ name: row.name, details: detailsOf(clock, row) });
+            },
+          };
+          return (
+            <>
+              <BackupSection
+                rows={rows}
+                count={summary?.count ?? rows.length}
+                line={
+                  summary === undefined || rows.length === 0
+                    ? null
+                    : `모두 ${String(summary.count)}개, ${formatBytes(summary.total_bytes)}. 백업 볼륨이 든 디스크에 남은 자리 ${formatBytes(summary.free_bytes)}. 최근 것부터 보인다.`
+                }
+                clock={clock}
+                handlers={handlers}
+                more={
+                  nextCursor === null ? null : (
+                    <div className="flex justify-center">
+                      <Button variant="secondary" disabled={read.isValidating} onClick={onMore}>
+                        더 보기
+                      </Button>
+                    </div>
+                  )
+                }
               />
-            )}
-          </>
-        );
-      }}
-    </ReadSection>
+              <p className="flex items-start gap-2 text-small text-text-muted">
+                <span className="flex shrink-0 pt-1">
+                  <Icon name="info" size="14" />
+                </span>
+                위젯 쪽(위젯 설정)은 이 화면이 백업하지 않는다. 서버에서 위젯 쪽 백업 명령으로 따로
+                백업한다. 배포 안내를 본다.
+              </p>
+            </>
+          );
+        }}
+      </ReadSection>
+      {deleting === null ? null : (
+        <DeleteBackupDialog
+          details={deleting.details}
+          onConfirm={() => actions.remove(deleting.name)}
+          onClose={() => {
+            setDeleting(null);
+          }}
+        />
+      )}
+    </>
   );
 }
 
