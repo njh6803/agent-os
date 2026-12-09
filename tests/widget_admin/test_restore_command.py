@@ -11,6 +11,7 @@ Agent OS 쪽 `tests/test_backup_restore_command.py`의 사례 가운데 위젯 �
 
 from __future__ import annotations
 
+import errno
 import io
 import json
 import os
@@ -488,6 +489,7 @@ async def test_명령이_죽어도_띄운_도구가_살아_있는_동안은_두_
             env=environment,
             stderr=errors,
         )
+    sleeper_killed = False
     try:
         started = wait_until(lambda: pid_file.exists() and pid_file.read_text() != "", seconds=90)
         assert started, error_file.read_text(encoding="utf-8", errors="replace")
@@ -502,10 +504,12 @@ async def test_명령이_죽어도_띄운_도구가_살아_있는_동안은_두_
             assert not _can_lock(folders.backups)
             assert not _server_free(folders.backups)
             os.kill(sleeper, signal.SIGKILL)
+            sleeper_killed = True
             assert wait_until(lambda: _can_lock(folders.backups) and _server_free(folders.backups))
     finally:
         command.kill()
-        if pid_file.exists() and pid_file.read_text() != "":
+        # 이미 죽인 sleeper의 PID는 다른 프로세스가 받았을 수 있어 다시 신호를 보내지 않는다.
+        if not sleeper_killed and pid_file.exists() and pid_file.read_text() != "":
             try:
                 os.kill(int(pid_file.read_text()), signal.SIGTERM)
             except (ProcessLookupError, PermissionError):
@@ -786,6 +790,61 @@ def test_덤프_멤버가_일반_파일이_아닌_묶음은_글_한_줄로_실�
     result = getattr(volume, step)(name)
     assert not result.ok
     assert result.tool_error == "database.pgdump를 찾지 못했다."
+
+
+def test_도구_환경에서_접속_대상을_바꾸는_변수를_뺀다(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """`PGHOSTADDR`는 `-h`보다 앞서 접속 주소를 정한다. 상속하면 복원이 주소가 가리키지 않은 서버를
+    비울 수 있다. 가짜 `pg_restore`가 자기 환경에 그 변수가 있는지 표지 파일에 적는다."""
+    seen = tmp_path / "seen"
+    tool_code = (
+        "import os, sys\n"
+        "if sys.argv[1] == 'pg_restore':\n"
+        f"    open({str(seen)!r}, 'w').write(','.join(\n"
+        "        k for k in ('PGHOSTADDR', 'PGHOST', 'PGSERVICE', 'PGPASSWORD')\n"
+        "        if k in os.environ))\n"
+        "else:\n"
+        "    sys.stdin.buffer.read()\n"
+    )
+    volume, name = _volume_with_dump(tmp_path, tool_code)
+    monkeypatch.setenv("PGHOSTADDR", "203.0.113.9")
+    monkeypatch.setenv("PGHOST", "elsewhere.example")
+    monkeypatch.setenv("PGSERVICE", "other")
+    assert volume.restore_database(name).ok
+    assert seen.read_text(encoding="utf-8") == "PGPASSWORD"
+
+
+def test_두_도구가_모두_오류를_내면_줄을_바꿔_잇는다(tmp_path: Path) -> None:
+    tool_code = (
+        "import sys\n"
+        "if sys.argv[1] == 'pg_restore':\n"
+        "    sys.stderr.write('restore-error\\n')\n"
+        "    sys.exit(1)\n"
+        "sys.stdin.buffer.read()\n"
+        "sys.stderr.write('psql-error\\n')\n"
+        "sys.exit(1)\n"
+    )
+    volume, name = _volume_with_dump(tmp_path, tool_code)
+    result = volume.restore_database(name)
+    assert not result.ok
+    assert result.tool_error == "restore-error\npsql-error"
+
+
+def test_파일_상태를_읽지_못하면_읽지_못한_백업으로_거절한다(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """이름 길이 한도(`ENAMETOOLONG`)처럼 `is_file`이 예외를 내도 트레이스백이 아니라 읽지 못한
+    백업이다."""
+    volume, name = _volume_with_dump(tmp_path, "pass")
+
+    def refuse(self: Path) -> bool:
+        raise OSError(errno.ENAMETOOLONG, "File name too long")
+
+    monkeypatch.setattr(Path, "is_file", refuse)
+    inspection = volume.inspect(name)
+    assert inspection is not None
+    assert not inspection.readable
 
 
 def test_64KiB를_넘는_데이터_줄은_잘리기_전에_거른다(tmp_path: Path) -> None:

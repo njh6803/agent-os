@@ -59,7 +59,7 @@ expect_output = ["assert 'postgresql://"]
 [[mutation.edit]]
 file = "widget-admin/src/widget_admin/backups.py"
 old = '''
-        environment = {k: v for k, v in os.environ.items() if k != _DATABASE_URL_ENV}
+        environment = {k: v for k, v in os.environ.items() if k not in dropped}
 '''
 new = '''
         environment = dict(os.environ)

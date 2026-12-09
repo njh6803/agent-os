@@ -105,6 +105,16 @@ SERVER_LOCK_NAME = ".server.lock"
 # 서버가 데이터베이스 주소를 받는 환경 변수의 이름(`widget_admin.main.DATABASE_URL_ENV`와 같다. 이
 # 모듈은 main을 가져오지 못해 같은 값을 따로 적는다). 도구의 환경에서 뺀다.
 _DATABASE_URL_ENV = "WIDGET_ADMIN_DATABASE_URL"
+# 도구가 접속할 곳을 정하는 libpq 환경 변수. 주소는 낱 인자(`-h` 등)로 주므로 상속하지 않는다.
+_CONNECTION_TARGET_ENV = (
+    "PGHOSTADDR",
+    "PGHOST",
+    "PGPORT",
+    "PGUSER",
+    "PGDATABASE",
+    "PGSERVICE",
+    "PGSERVICEFILE",
+)
 # 도구가 낸 오류 글에서 글로 바꾸는 꼬리의 상한(바이트). 도구의 표준 에러는 끝까지 모은 뒤 이만큼만
 # 남기고, 명령은 그 가운데 마지막 20줄까지만 찍는다.
 _TOOL_ERROR_TAIL_BYTES = 64 * 1024
@@ -859,8 +869,14 @@ class LocalBackups:
         """`<이름>.tar`의 멤버 이름과 머리 정보를 헤더만 훑어 읽는다. 파일이 없으면 `None`이고,
         끝까지 훑지 못하면 읽지 못한 것(`readable`이 아님)이다."""
         path = self._backup_path(name)
-        if path is None or not path.is_file():
+        if path is None:
             return None
+        try:
+            if not path.is_file():
+                return None
+        except OSError:
+            # 이름 길이 한도 등으로 상태를 읽지 못했다. 읽지 못한 백업으로 거절한다.
+            return Inspection(readable=False, members=(), manifest=None)
         members: list[str] = []
         try:
             manifest = _skim(path, members)
@@ -939,7 +955,8 @@ class LocalBackups:
                 psql_code = psql.wait()
             finally:
                 _stop(*started)
-            text = _tail_of(restore_errors) + _tail_of(psql_errors)
+            # 두 도구의 마지막 줄과 첫 줄이 한 줄로 붙지 않게, 비지 않은 글만 줄바꿈으로 잇는다.
+            text = "\n".join(t for t in (_tail_of(restore_errors), _tail_of(psql_errors)) if t)
         return StepResult(ok=completed and psql_code == 0, tool_error=text)
 
     def _psql_arguments(self) -> list[str]:
@@ -1051,8 +1068,11 @@ class LocalBackups:
         return ["-h", c.host, "-p", str(c.port), "-U", c.user, "-d", c.database]
 
     def _tool_environment(self) -> dict[str, str]:
-        # 서버의 주소 환경 변수에는 비밀번호가 든 연결 문자열이 있어 도구의 환경에 싣지 않는다.
-        environment = {k: v for k, v in os.environ.items() if k != _DATABASE_URL_ENV}
+        # 서버의 주소 환경 변수에는 비밀번호가 든 연결 문자열이 있어 도구의 환경에 싣지 않는다. 접속
+        # 대상을 바꾸는 `PG*` 변수도 싣지 않는다. 특히 `PGHOSTADDR`는 `-h`보다 앞서 접속 주소를
+        # 정해, 복원이 주소가 가리키지 않은 서버에서 도는 길을 연다.
+        dropped = {_DATABASE_URL_ENV, *_CONNECTION_TARGET_ENV}
+        environment = {k: v for k, v in os.environ.items() if k not in dropped}
         environment["PGPASSWORD"] = self._connection_of().password
         return environment
 

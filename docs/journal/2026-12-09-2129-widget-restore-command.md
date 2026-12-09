@@ -58,6 +58,17 @@
 
 푸시 뒤 보안 검토 플러그인이 `backups.py`의 `pg_restore -f -` 출력을 `psql`에 흘리는 길을 MEDIUM으로 짚었다. 덤프에 심은 `psql` 메타 명령이 도구를 도는 쪽에서 실행될 수 있다는 지적이다. 이 맥락에서는 해당하지 않는다고 판단했다. 이유는 둘이다. 복원하는 파일은 운영자가 쥔 백업 폴더의 것이라 그 폴더에 쓸 수 있는 쪽은 이미 데이터베이스 접속 정보와 같은 신뢰를 가진다. 이 PC의 테스트 컨테이너 `pg_restore`는 18.7(`docker exec agent-os-test-postgres pg_restore --version`으로 봤다)이라 `\restrict` 보호가 든 판으로 알고 있으나(웹 요약이 아니라 공개된 보안 공지의 기억이고 재 보지 않았다), 운영 이미지의 클라이언트 판은 이번에 보지 않았다. 아래 "다음"에 둔다. Agent OS 쪽 04도 같은 길이다.
 
+## CI와 봇 리뷰
+
+PR은 [#703](https://github.com/njh6803/agent-os/pull/703)이다. dev에 티켓 09(#702)가 먼저 병합돼 `origin/dev`를 합쳤고 충돌은 없었다(병합 커밋 `03946d323`. 09는 `agent_os` 쪽만 건드려 이 변경과 겹치지 않았다). 머리 `03946d323`에서 검사가 `visual`을 뺀 전부 통과했다(`tools/wait_ci.py`의 출력으로 봤다). `visual`은 pnpm 설치 단계의 `npm error ECONNRESET`(네트워크)로 실패했고 이 변경과 무관한 것으로 읽어 실패한 잡만 다시 돌렸다(`gh run rerun <실행> --failed`). 집계 검사 `verify`는 `visual`이 빨개서 같이 빨갰다.
+
+CodeRabbit 첫 회차(머리 `03946d323`)는 Major 1, Minor 3을 냈고 넷 모두 코드와 대 보니 맞아서 고쳤다.
+
+- Major, `PGHOSTADDR`가 복원 대상을 바꾼다: `_tool_environment`가 환경을 그대로 물려줘, `PGHOSTADDR`가 있으면 `-h`로 준 주소 대신 그 주소에 접속한다. 접속 대상을 바꾸는 `PGHOSTADDR`·`PGHOST`·`PGPORT`·`PGUSER`·`PGDATABASE`·`PGSERVICE`·`PGSERVICEFILE`를 도구 환경에서 뺀다. 시험은 가짜 `pg_restore`가 자기 환경에 그 변수가 있는지 적게 해 `PGPASSWORD`만 남는 것을 본다. 고치기 전 판에서 빨간 것은 보지 못했다(시험을 고친 뒤에 썼다). 규칙 문서에 한 문장을 더했다. 카나리아는 기대 구절을 건드리지 않아 사전 확인만 돌려 통과했다. Agent OS 쪽 사본에도 같은 틈이 있다(아래 "다음").
+- Minor, 두 도구의 오류 글이 한 줄로 붙는다: 비지 않은 글만 줄바꿈으로 잇는다. 시험 `test_두_도구가_모두_오류를_내면_줄을_바꿔_잇는다`.
+- Minor, `path.is_file()`이 `ENAMETOOLONG` 등으로 예외를 내면 트레이스백이다: `OSError`를 읽지 못한 백업으로 거절한다. 시험은 `Path.is_file`을 예외를 내는 대역으로 바꿨다. 리눅스에서 진짜 긴 이름으로 재 보지는 않았다.
+- Minor, 시험 정리 단계가 이미 죽은 sleeper의 PID에 SIGTERM을 다시 보낸다: 리눅스에서 SIGKILL을 보냈으면 다시 보내지 않는다.
+
 ## 검증 결과
 
 근거의 종류: 아래 수치는 이 세션에서 명령을 쳐서 출력을 직접 본 것이다.
@@ -79,4 +90,5 @@
 - Agent OS 쪽 `adapters/backups.py`에도 같은 틈이 둘 있다. 꼬리 64KiB를 자른 뒤 데이터 줄을 거르는 것(큰 `CONTEXT:` 줄의 값이 남는다)과 제품 판의 긴 숫자(`ValueError`)다. 위젯 쪽은 이번에 고쳤다. Agent OS 쪽에도 같은 고침을 하는 작은 티켓을 둘지는 사용자가 정한다.
 - Agent OS 쪽 `verify_dump`와 `restore_database`가 `database.pgdump`가 일반 파일이 아닌 묶음에서 `_MissingMember`를 잡지 않는 것도 같은 쪽에서 고친다.
 - 복원이 `pg_restore -f -`의 출력을 `psql`에 흘리므로, 배포 이미지의 `pg_restore`와 `psql` 판이 덤프에 심은 `psql` 메타 명령을 막는 `\restrict` 줄을 내는지 본다(보안 검토 플러그인의 MEDIUM 지적). Agent OS 쪽과 위젯 쪽이 같은 길이다. 이 PR은 보지 않았다.
+- Agent OS 쪽 `adapters/backups.py`의 도구 환경도 `PGHOSTADDR` 등 접속 대상 변수를 뺀다. 위젯 쪽은 이번에 CodeRabbit의 Major로 고쳤고 Agent OS 쪽 사본은 같은 틈이 있다고 코드를 읽고 판단했을 뿐 재 보지 않았다.
 - 05가 닫혔으므로 `ops-backup-upgrade`에서 복원 쪽의 남은 티켓은 단독 배포 왕복(14)이다.
