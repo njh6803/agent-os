@@ -69,12 +69,16 @@ CodeRabbit 첫 회차(머리 `03946d323`)는 Major 1, Minor 3을 냈고 넷 모�
 - Minor, `path.is_file()`이 `ENAMETOOLONG` 등으로 예외를 내면 트레이스백이다: `OSError`를 읽지 못한 백업으로 거절한다. 시험은 `Path.is_file`을 예외를 내는 대역으로 바꿨다. 리눅스에서 진짜 긴 이름으로 재 보지는 않았다.
 - Minor, 시험 정리 단계가 이미 죽은 sleeper의 PID에 SIGTERM을 다시 보낸다: 리눅스에서 SIGKILL을 보냈으면 다시 보내지 않는다.
 
+반영 커밋 `4871c9ecc`를 푸시하고 `@coderabbitai review`를 남겼다. 머리 `4871c9ecc`에서 검사 열둘이 모두 통과했고 `llm`만 건너뛰었다(`tools/wait_ci.py`의 출력으로 봤다. `visual` 재실행 뒤의 결과도 이 머리에서 초록이다). CodeRabbit은 "Review finished"로 답했고 새 지적은 없었다(증분 리뷰라 이미 본 커밋은 다시 보지 않는다고 답에 적혀 있다). `claude-review`는 Nit 하나를 냈다.
+
+- Nit, `_spawn`이 `arguments[0] == "pg_restore"`라는 문자열 비교로 표준 출력을 파이프로 둘지 정한다: 둘째 회차라 Critical과 Major만 고치는 규칙대로 보류한다. 부르는 곳이 둘뿐이고 Agent OS 쪽 `adapters/backups.py`에도 같은 비교가 있어(`grep`으로 두 줄을 봤다), 한쪽만 `capture_stdout` 인자로 바꾸면 두 사본이 갈라진다. 같은 고침을 두 쪽에 함께 할 때 처리한다.
+
 ## 검증 결과
 
 근거의 종류: 아래 수치는 이 세션에서 명령을 쳐서 출력을 직접 본 것이다.
 
 - `uv run python tools/run_checks.py`(리뷰 반영 전의 코드): pytest 9486개 가운데 둘이 빨갰다(`tests/adapters/test_filesystem.py`의 파일 교체 재시도와 `tests/tools/test_rerun_runner.py`의 오염 재실행). 둘 다 홀로 돌리면 통과했고 이 변경과 무관하다(부하에서만 빨간 시간 시험, 한 바퀴 20분, web-verify 26분). web-verify는 통과했다.
-- 리뷰 반영 뒤: `uv run pytest tests/widget_admin -q` 376개 통과, `uv run ruff check .`과 `ruff format` 통과, `uv run pyright` 0, `uv run lint-imports`는 반영 전에 통과했고 이번 반영은 import를 바꾸지 않았다. 커밋의 pre-commit이 다시 돈다.
+- 리뷰 반영 뒤: `uv run pytest tests/widget_admin -q` 376개 통과, `uv run ruff check .`과 `ruff format` 통과, `uv run pyright` 0, `uv run lint-imports`는 반영 전에 통과했고 이번 반영은 import를 바꾸지 않았다. 반영 커밋 `4871c9ecc`의 pre-commit이 pytest·pyright·web-verify·변이 표 검사까지 모두 통과했다. 이 반영 직전에 변이 4번만 홀로 돌려 빨간 것을 다시 봤다(기대대로 빨강, 소스 원본은 복구된 것을 확인했다).
 - 카나리아: `widget_admin_rule_backup_restore.toml` 통과 4(claude 2.1.325, 실험군 셋이 두 구절을 글자 그대로 옮겼고 대조군은 "없음", 섞임 0). `widget_admin_rule_backup_tool_error.toml`은 기대 구절을 셋으로 바꿔 통과 4. 나머지 위젯 규칙 명세 셋(서버 잠금 등)은 본문을 건드리지 않아 사전 확인(`--preflight`)만 돌려 통과했다. 리뷰 반영에서 규칙 문서에 문장을 더한 뒤에는 세 명세 모두 사전 확인만 다시 돌렸다.
 - `-m llm`·`-m llm_widget`·`-m llm_portal`·`-m llm_local`은 돌리지 않았다. 바뀐 경로가 `widget-admin/`과 `tests/`와 `.claude/rules/`와 `.scratch/`와 `README.md`뿐이라 `operations.md`가 정한 병합 조건의 범위(`adapters/` 전체, `channel/`, `main.py` 등)에 들지 않는다. 이 `main.py`는 `src/agent_os/main.py`가 아니라 `widget-admin/src/widget_admin/main.py`다.
 
