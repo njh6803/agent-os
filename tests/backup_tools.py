@@ -250,3 +250,22 @@ def wait_until(condition: Callable[[], bool], seconds: float = 10.0) -> bool:
             return True
         time.sleep(0.05)
     return condition()
+
+
+_FAILING_PSQL = (
+    "import subprocess, sys\n"
+    "text, code, container, tool, *rest = sys.argv[1:]\n"
+    "if tool == 'psql':\n"
+    "    sys.stderr.write(text)\n"
+    "    sys.exit(int(code))\n"
+    "sys.exit(subprocess.run(\n"
+    "    ['docker', 'exec', '-i', '-e', 'PGPASSWORD', container, tool, *rest]\n"
+    ").returncode)\n"
+)
+
+
+def failing_psql_prefix(text: str, code: int = 3) -> tuple[str, ...]:
+    """`psql`만 정해진 글을 표준 에러에 찍고 `code`로 끝나게 하는 도구 앞머리. 다른 도구는
+    테스트 컨테이너 안에서 그대로 돈다. 명세가 허락한 두 사례(복원의 데이터 줄 거르기와 다시 치기의
+    5단계)에만 쓴다. 위젯 쪽 복원 시험(05)도 같은 앞머리를 쓴다."""
+    return (sys.executable, "-c", _FAILING_PSQL, text, str(code), container_name())

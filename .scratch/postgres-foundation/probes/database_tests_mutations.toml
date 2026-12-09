@@ -315,8 +315,8 @@ expect = "red"
 expect_output = ["+ 표가 이미 마지막 판(없음)입니다."]
 [[mutation.edit]]
 file = "src/agent_os/adapters/postgres/database.py"
-old = '''        config.set_main_option("path_separator", "newline")'''
-new = '''        config.set_main_option("path_separator", "os")'''
+old = '''    config.set_main_option("path_separator", "newline")'''
+new = '''    config.set_main_option("path_separator", "os")'''
 
 [[mutation]]
 name = "그 밖 글의 끝을 바꾼다"

@@ -152,6 +152,17 @@ class BackupCreateArgs:
 
 
 @dataclass(frozen=True)
+class BackupRestoreArgs:
+    """`backup restore` 의 백업 이름과 폴더 셋과 확인 생략. 폴더 셋은 기본값이 없다."""
+
+    name: str
+    plugins_root: Path
+    traces: Path
+    backups: Path
+    yes: bool
+
+
+@dataclass(frozen=True)
 class BackupListArgs:
     """`backup list` 의 백업 폴더. 기본값이 없다."""
 
@@ -232,6 +243,24 @@ def build_parser() -> argparse.ArgumentParser:
         "--traces", type=Path, required=True, help="백업에 담을 트레이스 디렉터리"
     )
     backup_create.add_argument("--backups", type=Path, required=True, help="백업 폴더")
+    backup_restore = backup_commands.add_parser(
+        "restore",
+        help=(
+            "백업 하나로 데이터베이스와 플러그인 폴더와 트레이스 폴더를 덮는다."
+            " 서버를 멈추고 데이터베이스만 띄운 채 친다"
+        ),
+    )
+    backup_restore.add_argument("name", help="복원할 백업의 이름(backup list 가 찍는 이름)")
+    backup_restore.add_argument(
+        "--plugins-root", type=Path, required=True, help="백업으로 덮을 플러그인 디렉터리"
+    )
+    backup_restore.add_argument(
+        "--traces", type=Path, required=True, help="백업으로 덮을 트레이스 디렉터리"
+    )
+    backup_restore.add_argument("--backups", type=Path, required=True, help="백업 폴더")
+    backup_restore.add_argument(
+        "--yes", action="store_true", help="무엇이 사라지는지 보이고도 묻지 않고 복원한다"
+    )
     backup_list = backup_commands.add_parser(
         "list", help="백업 폴더의 백업을 이름, 시작한 때, 크기, 상태, 만든 판으로 찍는다"
     )
@@ -382,6 +411,7 @@ def parse_args(
     | SystemAdminArgs
     | RotateKeyArgs
     | BackupCreateArgs
+    | BackupRestoreArgs
     | BackupListArgs
 ):
     parser = build_parser()
@@ -394,6 +424,14 @@ def parse_args(
                 plugins_root=Path(namespace.plugins_root),
                 traces=Path(namespace.traces),
                 backups=Path(namespace.backups),
+            )
+        if namespace.backup_command == "restore":
+            return BackupRestoreArgs(
+                name=str(namespace.name),
+                plugins_root=Path(namespace.plugins_root),
+                traces=Path(namespace.traces),
+                backups=Path(namespace.backups),
+                yes=bool(namespace.yes),
             )
         if namespace.backup_command == "list":
             return BackupListArgs(backups=Path(namespace.backups))
