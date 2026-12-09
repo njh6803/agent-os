@@ -1,9 +1,10 @@
-"""백업 예약을 다루는 판정: 목록, 만들기, 고치기, 켜고 끄기, 지우기, 다음 실행 미리 보기(ADR 0068,
-명세 ops-backup-upgrade "관리 경로"·"예약을 지켜보는 작업").
+"""백업 예약을 다루는 판정: 목록, 만들기, 고치기, 켜고 끄기, 지우기, 다음 실행 미리 보기, 메뉴의
+경고(ADR 0068, 명세 ops-backup-upgrade "관리 경로"·"제때 돌지 않은 예약과 경고").
 
 계정의 선례(`agent_os.http.account_admin`)를 따른다. 판정의 규칙(표현식 읽기, 다음 때 세기, 제때
-돌지 않은 예약, 예약의 가장 최근 백업)은 `agent_os.http.backup_schedules`의 함수가 갖고, 이 모듈은
-그 함수를 포트와 이어 어느 일을 언제 부를지 정한다. 예약 표와 백업 볼륨은 포트 뒤에 있다.
+돌지 않은 예약, 예약의 가장 최근 백업, 메뉴 경고의 차례)은 `agent_os.http.backup_schedules`의 함수가
+갖고, 이 모듈은 그 함수를 포트와 이어 어느 일을 언제 부를지 정한다. 예약 표와 백업 볼륨은 포트 뒤에
+있다.
 
 **이 모듈은 예약을 저장하고 셈만 한다.** 때가 되면 백업을 만드는 지켜보는 작업은 따로 짓는다
 (ops-backup-upgrade 08). 그래서 켜진 예약의 시각이 지나면 `missed_at`이 서는데, 그것이 사실이다
@@ -27,11 +28,13 @@ import anyio.to_thread
 from agent_os.core.ports import Clock
 from agent_os.http.backup_schedules import (
     PREVIEW_COUNT,
+    BackupWarning,
     ScheduleRow,
     ScheduleStore,
     last_of,
     missed_at,
     next_runs,
+    warning_of,
     zone_of,
 )
 from agent_os.http.backups import BackupRow, BackupVolume, rows_of
@@ -85,6 +88,17 @@ class ScheduleAdmin:
         backups = await self._backup_rows()
         now = self._clock.now()
         return [_view(row, last_of(row.id, backups), now) for row in rows]
+
+    async def warning(self) -> BackupWarning | None:
+        """'백업' 메뉴 옆에 붙일 경고 하나. 없으면 `None`이다.
+
+        차례와 판정은 규칙(`warning_of`)이 갖는다. 예약 표와 백업 볼륨을 한 번씩 읽는다. 화면이
+        백업 목록과 예약 목록을 모두 읽지 않게 이 길을 따로 둔다.
+        """
+        async with self._schedules.transaction() as work:
+            rows = await work.list_all()
+        backups = await self._backup_rows()
+        return warning_of(rows, backups, self._clock.now())
 
     async def create(self, *, cron: str, timezone: str, keep: int) -> ScheduleView:
         """켜진 예약 하나를 만든다. 표현식과 시간대는 읽을 수 있다고 이미 확인했어야 한다."""

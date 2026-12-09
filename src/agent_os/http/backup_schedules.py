@@ -15,6 +15,8 @@
   오는 때는 그날 한 번, 없는 때는 그날 뒤 시각에 한 번 돈다(프로브 `cron_library`).
 - 제때 돌지 않은 예약: 켜진 예약의 다음 실행 시각이 지금보다 10분 넘게 지났다.
 - 예약의 가장 최근 백업: 그 예약의 식별자를 트리거에 든 행 가운데 가장 앞의 것(행은 새 것이 앞이다).
+- 경고(`warning_of`): 제때 돌지 않음, 가장 최근 예약 백업의 실패, 켜진 예약 없음, 예약 없음의 차례
+  (ops-backup-upgrade 09).
 
 시각은 모두 부르는 쪽이 `Clock`에서 읽어 넘긴 값이다. 이 모듈은 시스템 시계를 읽지 않는다.
 """
@@ -50,6 +52,7 @@ PREVIEW_COUNT = 3
 MISSED_AFTER = timedelta(minutes=10)
 
 type CronProblem = Literal["fields", "unreadable"]
+type BackupWarning = Literal["missed", "latest_failed", "none_enabled", "no_schedules"]
 
 
 # --- 표현식과 시간대 ---------------------------------------------------------------------------
@@ -159,6 +162,51 @@ def last_of(schedule_id: UUID, rows: Iterable[BackupRow]) -> BackupRow | None:
         trigger = row.trigger
         if isinstance(trigger, ScheduleTrigger) and str(trigger.schedule_id) == wanted:
             return row
+    return None
+
+
+# --- 경고 -------------------------------------------------------------------------------------
+
+
+def _latest_scheduled(schedule_ids: frozenset[str], rows: Iterable[BackupRow]) -> BackupRow | None:
+    """지금 예약 표에 있는 예약이 만든 백업과 실패의 기록 가운데 시작한 때가 가장 늦은 것(질의).
+
+    백업 중인 행은 세지 않는다. 같은 때는 이름이 뒤인 것이다(`rows_of`의 정렬과 같은 키).
+    """
+    latest: BackupRow | None = None
+    for row in rows:
+        trigger = row.trigger
+        if row.status == "running" or not isinstance(trigger, ScheduleTrigger):
+            continue
+        if str(trigger.schedule_id) not in schedule_ids:
+            continue
+        if latest is None or (row.started_at, row.name) > (latest.started_at, latest.name):
+            latest = row
+    return latest
+
+
+def warning_of(
+    schedules: Sequence[ScheduleRow], rows: Iterable[BackupRow], now: datetime
+) -> BackupWarning | None:
+    """'백업' 메뉴 옆의 경고 하나(질의). 여럿이 겹치면 차례의 앞 것 하나이고, 없으면 `None`이다.
+
+    차례는 1 `missed`(제때 돌지 않은 켜진 예약), 2 `latest_failed`(가장 최근의 예약 백업이
+    실패), 3 `none_enabled`(예약은 있지만 켜진 것이 없다), 4 `no_schedules`(예약이 없다)다. 2는
+    지금 표에 있는 예약의 백업만 세므로, 예약을 모두 지우면 지운 예약의 마지막 백업이 실패였어도
+    4다. 다른 서버에서 옮겨 온 백업도 그 예약 번호가 이 서버의 표에 없어 세지 않는다.
+    """
+    if not schedules:
+        return "no_schedules"
+    if any(
+        missed_at(enabled=row.enabled, next_run_at=row.next_run_at, now=now) is not None
+        for row in schedules
+    ):
+        return "missed"
+    latest = _latest_scheduled(frozenset(str(row.id) for row in schedules), rows)
+    if latest is not None and latest.status == "failed":
+        return "latest_failed"
+    if not any(row.enabled for row in schedules):
+        return "none_enabled"
     return None
 
 
