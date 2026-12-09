@@ -50,5 +50,5 @@
 
 ### 검증
 
-- [ ] `CLAUDE.md`의 검증 명령이 모두 초록이다
-- [ ] 서버 라우트와 api-client를 고쳤으므로 관리 화면 e2e를 로컬에서 친다. `src/agent_os/adapters/`와 `src/agent_os/main.py`를 고치므로 `-m llm`과 로컬 모델 시험(`--yes` 없이 쳐 비용을 사용자에게 보인 뒤)도 친다
+- [x] `CLAUDE.md`의 검증 명령이 모두 초록이다
+- [x] 서버 라우트와 api-client를 고쳤으므로 관리 화면 e2e를 로컬에서 친다. `src/agent_os/adapters/`와 `src/agent_os/main.py`를 고치므로 `-m llm`과 로컬 모델 시험(`--yes` 없이 쳐 비용을 사용자에게 보인 뒤)도 친다

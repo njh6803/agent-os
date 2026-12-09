@@ -228,7 +228,13 @@ async def test_잠근_줄은_트랜잭션이_끝날_때까지_다른_잠금이_�
 
     holding = asyncio.create_task(holder())
     waiting = asyncio.create_task(waiter())
-    await holder_has_lock.wait()
+    # 쥐는 쪽이 잠금을 얻다 실패하면 이벤트가 서지 않아 영원히 기다리므로, 끝난 쪽의 예외를 먼저
+    # 올린다
+    ready = asyncio.create_task(holder_has_lock.wait())
+    await asyncio.wait({ready, holding}, timeout=10, return_when=asyncio.FIRST_COMPLETED)
+    if holding.done():
+        holding.result()
+    assert holder_has_lock.is_set()
     # 기다리는 쪽이 잠금에 닿을 만큼 흘려 보내도 쥔 쪽이 끝나기 전에는 잠금을 얻지 못한다
     await asyncio.sleep(0.5)
     assert order == []

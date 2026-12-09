@@ -24,9 +24,10 @@ from __future__ import annotations
 from collections.abc import Iterable, Sequence
 from contextlib import AbstractAsyncContextManager
 from datetime import UTC, datetime, timedelta
+from functools import cache
 from typing import Literal, Protocol
 from uuid import UUID
-from zoneinfo import ZoneInfo
+from zoneinfo import ZoneInfo, available_timezones
 
 from cronsim import CronSim, CronSimError
 
@@ -75,11 +76,17 @@ def check_cron(expression: str) -> CronProblem | None:
 _PROBE_START = datetime(2026, 1, 1, tzinfo=ZoneInfo("UTC"))
 
 
+@cache
+def _known_zone_names() -> frozenset[str]:
+    return frozenset(available_timezones())
+
+
 def zone_of(name: str) -> ZoneInfo | None:
     """`zoneinfo`가 아는 이름이면 그 시간대, 아니면 `None`(질의)."""
-    # 윈도의 `zoneinfo`는 `Asia\Seoul`을 받지만 리눅스는 받지 않는다. 옮겨 간 서버에서 저장한 예약이
-    # 읽히지 않게 되므로 어느 서버에서든 같은 이름만 받는다
-    if "\\" in name:
+    # 이름 목록에 있는 것만 파일로 연다. 윈도의 `zoneinfo`는 이름을 파일 이름으로 열어 `CON` 같은
+    # 장치 이름에서 돌아오지 않고, `Asia\Seoul`·`utc`·`Asia/Seoul `처럼 리눅스는 받지 않는 꼴도
+    # 받는다. 옮겨 간 서버에서 저장한 예약이 읽히지 않게 되므로 어느 서버에서든 같은 이름만 받는다
+    if name not in _known_zone_names():
         return None
     try:
         return ZoneInfo(name)

@@ -68,6 +68,33 @@
 - `-m llm`: 24개 통과(399.96초). `main.py`와 `adapters/`를 바꿔 쳤다.
 - 관리 화면 e2e(`pnpm -C web/apps/admin exec playwright test`): 19개 통과(1.6분). 서버 라우트와 api-client를 바꿔 쳤다.
 - 카나리아: 새 규칙 문서 셋의 명세를 실제 실행으로 쳐 셋 모두 통과 4다(각 명세의 `# 최신 결과:`).
+- **로컬 모델 시험의 비용 확인.** `main.py`와 `adapters/`를 바꿔 `--yes` 없이 쳐 예상 비용을 받았다(Runpod 가격 페이지를 2026-11-13에 웹 요약으로 읽은 값, 원문 대조 없음). 어림 30분에 $0.27~$0.59, 최악 90분에 $0.81~$1.77이다. 사용자에게 `AskUserQuestion`으로 물었고 답은 이렇다.
+
+> 사용자: 로컬 모델 시험(Runpod에서 GPU 파드를 빌려 모델을 올려 돌리는 시험)을 지금 돌려도 될까요? → "돌린다 (Recommended)" — `--yes`를 붙여 시험을 시작합니다. 재고가 없으면 다음 후보 GPU로 넘어갑니다(방금 도구가 찍은 비용 표의 네 후보 순서대로). 끝나면 파드가 남지 않았는지 확인합니다.
+
+- **로컬 모델 시험은 통과 4다**(`-m llm_local`, 대상은 푸시한 병합 커밋). 파드 후보 셋은 400 "no longer any instances available"로 실패하고 마지막 후보인 공유 A40 한 대에서 떴다. 걸린 시간은 1206.7초이고 시간당 $0.59라 약 $0.20이 든 셈이다(단가는 위 웹 요약 값). LLM 토큰은 입력 6,191, 출력 106이다. 끝난 뒤 `list-pods`로 파드가 0개인 것을 봤다. 회차 파일은 `C:\Users\User\.agent-os\llm-local\feature%2F07-backup-schedule-routes-and-preview\records\round-0001-20261209T063434Z.json`이다.
+- **병합 커밋의 pre-commit은 첫 시도에서 `web-verify`가 빨갰다.** 원격 `origin/dev`(#697, #699)를 합치며 충돌은 `.claude/rules/adapters.md`의 새 항목 둘이 나란히 든 한 곳이었고 둘 다 남겼다. 빨간 것은 Storybook의 브라우저 시험이 "Failed to fetch dynamically imported module"로 스위트 넷을 가져오지 못한 것이었다(다른 검사와 함께 돌던 때). `pnpm -C web verify`를 홀로 다시 쳐 종료 코드 0으로 끝났고, 같은 병합 커밋을 다시 쳐 모든 검사가 통과했다(`SKIP`으로 빼지 않았다. 빼려 했으나 자동 모드가 막았다).
+
+## PR 직전 리뷰(`coderabbit-review`)
+
+`coderabbit review --agent --include-untracked`가 끝까지 돌았다(종료 코드 0, 35파일, `Seat: not assigned`). 지적은 CLI 둘과 서브에이전트가 직접 재현한 넷이다. 이 세션이 코드로 다시 본 뒤 판정했다. Critical은 없었다.
+
+**고친 것**
+
+| 지적 | 판정 | 처리 |
+|---|---|---|
+| (Major) `zone_of("CON")`처럼 윈도 장치 이름이 든 시간대를 받으면 호출이 돌아오지 않는다. `utc`와 `Asia/Seoul `(끝 공백)은 윈도에서만 받아 저장되고 리눅스로 옮기면 읽히지 않는다 | 유효. 이 세션이 `timeout 15 uv run python -c "…zone_of('CON')"`을 쳐 종료 코드 124로 직접 재현했다 | 이름 목록(`zoneinfo.available_timezones()`, 한 번 읽고 캐시)에 있는 것만 파일로 연다. `\` 검사는 목록에 없는 이름으로 이미 걸려 없앴다. 시험에 `CON`·`COM1`·`Asia/CON`·`utc`·`Asia/Seoul `을 더했다 |
+| (Minor, CodeRabbit) `update`와 `set_enabled`가 줄 잠금을 얻기 전에 시계를 읽는다. 08이 같은 줄을 쥐고 방금 돈 예약의 다음 실행을 옮긴 뒤 이 경로가 잠금을 얻으면 옛 시각으로 센 다음 실행이 같은 때에 한 번 더 돌 수 있다 | 유효(코드를 읽은 어림이고 재현하지 않았다. 08이 들어오기 전에는 줄을 잠그는 쪽이 이 경로뿐이다) | 시계를 잠금과 부재 확인 뒤로 옮겼다 |
+| (Minor, CodeRabbit) 어댑터 잠금 시험이 쥐는 쪽이 실패하면 이벤트를 영원히 기다린다 | 유효 | 이벤트와 쥐는 태스크 가운데 먼저 끝나는 것을 10초까지 기다리고, 쥐는 쪽이 끝났으면 그 예외를 올린다 |
+| (Minor) `.claude/rules/admin.md`가 경로 파라미터를 `{id}`로 적었는데 계약은 `{schedule_id}`다 | 유효. 규칙을 읽고 10을 짓는 세션이 생성 타입의 `path.schedule_id`와 어긋난 것으로 읽는다 | 17행의 셋을 `{schedule_id}`로 고쳤다 |
+
+**남긴 것**
+
+- 표현식의 칸 사이에 탭, 줄바꿈, NBSP가 있어도 통과해 원문 그대로 저장된다. 틀린 동작은 아니고 화면에 에코될 뿐이라 정규화하지 않았다(`cronsim`이 같은 공백을 칸 구분으로 읽는 것을 서브에이전트가 재현했다).
+
+**다시 돌린 명령.** `tests/test_backup_schedule_rules.py`, `tests/adapters/test_postgres_backup_schedules.py`, `tests/test_server.py`, `tests/test_permissions.py` 392개 통과. `ruff check`와 `ruff format --check` 통과, 고친 네 파일에 `pyright` 0 오류. 전체는 커밋의 pre-commit으로 갈음한다.
+
+**특히 봐 달라던 곳.** 서머타임(뉴욕, 런던, 로드하우, 상파울루, 서울의 변환일 전후, 무작위 표현식 4035개)과 권한이 형식 검사보다 먼저 보이는 것, 어댑터 `lock` 문서는 문제를 찾지 못했다.
 
 ## 회고
 

@@ -109,11 +109,13 @@ class ScheduleAdmin:
         self, schedule_id: UUID, *, cron: str, timezone: str, keep: int
     ) -> ScheduleView | Absent:
         """예약의 표현식과 시간대와 보관 수를 고친다. 켜져 있으면 다음 실행 시각을 다시 센다."""
-        now = self._clock.now()
         async with self._schedules.transaction() as work:
             current = await work.lock(schedule_id)
             if current is None:
                 return "absent"
+            # 줄 잠금을 얻은 뒤에 읽는다. 다른 쪽이 줄을 쥐고 있던 동안의 옛 시각으로 다음 실행을
+            # 세면 방금 돈 때와 같거나 이미 지난 시각이 된다
+            now = self._clock.now()
             await work.update(
                 schedule_id,
                 cron=cron,
@@ -130,11 +132,11 @@ class ScheduleAdmin:
 
     async def set_enabled(self, schedule_id: UUID, *, enabled: bool) -> Absent | None:
         """예약을 켜거나 끈다. 켜면 다음 실행 시각을 지금부터 세고, 끄면 비운다."""
-        now = self._clock.now()
         async with self._schedules.transaction() as work:
             current = await work.lock(schedule_id)
             if current is None:
                 return "absent"
+            now = self._clock.now()  # 줄 잠금을 얻은 뒤에 읽는다(`update`와 같은 까닭)
             await work.update(
                 schedule_id,
                 cron=current.cron,

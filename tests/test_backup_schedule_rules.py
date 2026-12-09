@@ -82,6 +82,16 @@ def test_아는_시간대는_읽고_모르는_이름은_없음이다() -> None:
         assert zone_of(name) is None, repr(name)
 
 
+def test_윈도의_장치_이름과_대소문자와_공백만_다른_이름도_모르는_이름이다() -> None:
+    # 윈도의 `zoneinfo`는 `CON`을 장치 파일로 열어 호출이 돌아오지 않았고(이 PC에서 15초 제한에
+    # 걸렸다), `utc`와 `Asia/Seoul `은 파일 이름의 대소문자와 끝 공백을 무시해 받았다. 리눅스로
+    # 옮기면 읽히지 않는 이름이라, 이름 목록에 있는 것만 받는다
+    for name in ("CON", "COM1", "Asia/CON", "utc", "Asia/Seoul "):
+        assert zone_of(name) is None, repr(name)
+    assert zone_of("UTC") == ZoneInfo("UTC")
+    assert zone_of("Etc/GMT-14") == ZoneInfo("Etc/GMT-14")
+
+
 def test_위반은_칸_이름과_글로_돌아오고_둘_다_틀리면_둘이다() -> None:
     assert violations_of("0 3 * * *", "Asia/Seoul") == []
     assert violations_of("0 0 3 * * *", "Asia/Seoul") == [("body.cron", CRON_FIELDS_MESSAGE)]
