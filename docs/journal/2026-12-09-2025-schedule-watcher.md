@@ -23,7 +23,7 @@
 - **지켜보는 작업(`agent_os.http.backup_watcher`).** `ScheduleWatcher`가 예약 표 포트, 백업 볼륨 포트, `Clock`, 잠드는 함수, 표준 에러를 받는다. 앱 수명에 건 작업 하나가 한 바퀴씩 돈다. 켜진 예약 가운데 다음 실행이 지금 이하인 것을 읽고 하나씩 `advance`(조건부 갱신)로 다음 때를 옮긴 뒤 잠금을 걸어 본다. 쥐면 백업을 앱의 태스크 그룹에 띄우고 끝을 기다리지 않으며, 못 쥐면 번호가 `-2`부터인 건너뛴 기록을 남긴다. 잠드는 시간은 다음 때까지이고 60초를 넘지 않는다. 뜰 때 켜진 예약의 다음 실행을 지금부터 다시 센다(`updated_at`은 그대로).
 - **잠금 넘기기를 뽑았다(`agent_os.http.backup_run`).** `BackupAdmin._run`의 `_Handover`와 잠금 풀기 규칙을 `run_under_lock`으로 옮겼다. '지금 백업'과 예약 백업이 같이 쓴다. 성공했을 때만 같은 스레드에서 잠금이 풀리기 전에 `on_success`를 부른다. 예약 백업은 여기서 보관 수를 넘는 그 예약의 오래된 백업을 지운다.
 - **규칙.** `backups.py`에 `SKIPPED_REASON`과 `skipped_stems`(맨 이름 없이 `-2`부터), `backup_schedules.py`에 `expired_of`(그 예약의 성공한 백업 가운데 보관 수를 넘는 것, 새 것이 앞)와 포트 메서드 `ScheduleWork.advance`.
-- **어댑터.** `adapters/postgres/backup_schedules.py`의 `advance`는 `UPDATE … WHERE id = :id AND enabled AND next_run_at = :expected` 한 문장이고 `rowcount == 1`을 돌려준다. `updated_at`은 건드리지 않는다.
+- **어댑터.** `adapters/postgres/backup_schedules.py`의 `advance(seen, *, next_run_at)`는 `UPDATE … WHERE id AND enabled AND next_run_at, cron, timezone, keep이 읽었던 값과 같다` 한 문장이고 `rowcount == 1`을 돌려준다(봇 1회차 전에는 다음 실행만 견주었다). `updated_at`은 건드리지 않는다.
 - **조립.** `server.create_app`이 `sleep`을 받아 `ScheduleWatcher`를 짓고 예약 라우터(`backup_schedules_router(admin=, watcher=)`)의 수명에 건다. `main.py`는 `anyio.sleep`을 넘긴다. `tools/export_openapi.py`의 호출에도 같은 인자를 더했다.
 - **시험.** `tests/test_backup_schedule_watcher.py`(새 파일, 진짜 데이터베이스와 임시 백업 폴더와 01의 도구 이음매. 열일곱 개), `tests/test_backup_rules.py`와 `tests/test_backup_schedule_rules.py`와 `tests/adapters/test_postgres_backup_schedules.py`에 규칙과 `advance` 시험, `tests/fake_schedules.py`에 가짜 `advance`.
 - **문서.** `.claude/rules/admin.md`(예약 경로 항목에 지켜보는 작업), `.claude/rules/adapters.md`(`advance`), `backup_schedule_admin.py`와 `server.py`의 독스트링(옛 "따로 짓는다" 문장).
@@ -62,6 +62,22 @@
 - 옮겨 적은 뒤 `prepare()`나 `try_lock()`이 `OSError`를 던지면 그 때가 기록 없이 빠진다. 백업 폴더를 못 쓰는 상황이라 기록도 못 남기며, 서버 기록에 종류 한 줄이 남고 나머지 예약은 60초 늦는다. 명세가 허용한 "서버가 내려간 한 번"과 같은 취급으로 두고 독스트링에 적었다.
 - 백업 도중 사람이 보관 수를 바꾸면 한 바퀴 처음에 읽은 옛 값으로 지운다(명세가 정하지 않았다). `on_success`가 `OSError` 밖의 예외를 던지면 성공한 백업이 "예약 백업이 멈췄다"로 적힌다. 지금 코드에서는 일어나지 않는 경로다.
 - `ScheduleWork.advance`의 `bool`(쓰면서 값을 돌려준다)은 조건부 갱신의 결과라 표준 축도 정당하다고 보았다.
+
+## 봇 회차 1 (PR 701, 머리 `532a8a7c7`)
+
+CodeRabbit이 Major 하나와 Minor 둘을, claude-review가 Minor 하나와 Nit 둘을 냈다. 첫 회차라 Minor와 Nit도 하나씩 판정했다.
+
+**고친 것**
+
+- **(Major, CodeRabbit)** `advance`가 다음 실행만 견주면, 사람이 02:59에 보관 수만 고쳐 다음 실행이 03:00 그대로인 때 감시 작업이 읽었던 옛 줄(`keep=1`)로 백업을 띄우고, 새 설정(`keep=8`)에서 지켜야 할 성공한 백업까지 지운다. 맞는 지적이다. `advance(seen, *, next_run_at)`가 읽었던 줄 전체(다음 실행, 표현식, 시간대, 보관 수)를 조건으로 받게 했다. 읽은 값이 달라졌으면 옮기지 않고, 줄은 사람이 고친 그대로 두며 다음 바퀴가 새 값으로 다시 집는다. 포트, 어댑터, 가짜, `adapters.md`를 같이 고쳤다. 시험은 어댑터에 보관 수, 표현식, 시간대를 따로 고친 세 경우와 모두 같을 때 옮겨지는 경우를, 감시 작업에 `…보관_수만_고쳐져_다음_실행이_그대로여도…`를 더했다.
+- **(Minor, CodeRabbit)** 시작 때 다시 세기가 줄을 잠그기 전의 `now`를 썼다. 잠금을 기다리는 사이 사람이 고친 미래의 다음 실행을 옛 시각으로 센 과거로 되돌릴 수 있었다. 줄마다 잠근 뒤 시계를 읽게 했고(`_recount_one`으로 나눠 `try` 안 문장 수도 줄였다) `ScheduleAdmin.update`와 같은 까닭을 주석에 적었다.
+- **(Minor, CodeRabbit)** 잠들기 시간을 바퀴 시작 때의 `now`로 셌다. 처리에 시간이 들면 때를 지나쳐 깼다. 처리를 마친 지금의 시계로 센다.
+- **(Nit, claude-review)** `_fire_due`가 `_read_all()`을 두 번 부르는 까닭을 한 줄 주석으로 적었다(처리하는 사이 바뀐 줄과 지난 시간을 반영하려는 것).
+
+**남긴 것(이유)**
+
+- **(Minor, claude-review)** 라우터가 감시 작업의 수명을 들고 있는 구조. `admin.md`에 결정으로 적은 것이고 `include_router`로 같이 걸리는 것이 의도다. 지적도 "되돌릴 일은 아니다"라고 했다. 같은 모양이 또 나오면 그때 옮긴다.
+- **(Nit, claude-review)** `admin.md`의 감시 작업 설명을 줄이자는 제안. 카나리아 명세가 그 항목의 문구("이미 도는 도구는 끝까지 돌고 잠금은 그때 풀린다", "번호가 `-2`부터인 건너뛴 기록")를 새 세션이 그대로 옮기는지로 규칙의 효력을 재므로, 줄이면 측정이 의미를 잃는다.
 
 ## 검증
 

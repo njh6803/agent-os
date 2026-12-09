@@ -491,11 +491,9 @@ class HookedWork:
     async def delete(self, schedule_id: UUID) -> None:
         await self._inner.delete(schedule_id)
 
-    async def advance(
-        self, schedule_id: UUID, *, expected: datetime, next_run_at: datetime
-    ) -> bool:
+    async def advance(self, seen: ScheduleRow, *, next_run_at: datetime) -> bool:
         await self._hook()
-        return await self._inner.advance(schedule_id, expected=expected, next_run_at=next_run_at)
+        return await self._inner.advance(seen, next_run_at=next_run_at)
 
 
 class HookedStore:
@@ -575,6 +573,32 @@ async def test_읽은_뒤_고쳐진_예약은_백업도_기록도_없고_새_다
     assert rig.folders.names() == []
     # 고치기가 새로 센 다음 실행(그날 05:00)이 옛 표현식으로 센 다음 날 03:00에 덮이지 않았다
     assert await rig.next_run_of(schedule_id) == datetime(2026, 12, 9, 5, 0, tzinfo=UTC)
+
+
+async def test_읽은_뒤_보관_수만_고쳐져_다음_실행이_그대로여도_옛_값으로_백업을_띄우지_않는다(
+    rig: Rig,
+) -> None:
+    """고치기가 다음 실행을 그대로 두는 때(02:59에 보관 수만 고친 경우)에도 감시 작업은 읽었던
+    줄과 달라진 것을 알아본다. 안 그러면 옛 보관 수 1로 성공한 백업을 지운다."""
+    stale = datetime(2026, 12, 9, 3, 0, tzinfo=UTC)
+
+    async def edit_keep_only(schedule_id: UUID) -> None:
+        async with rig.schedules.transaction() as work:
+            await work.update(
+                schedule_id,
+                cron="0 3 * * *",
+                timezone="UTC",
+                keep=20,
+                enabled=True,
+                next_run_at=stale,
+                at=stale,
+            )
+
+    schedule_id = await _change_after_read(rig, edit_keep_only)
+
+    assert rig.folders.names() == []
+    # 줄은 사람이 고친 그대로이고, 다음 바퀴가 새 보관 수로 다시 집는다
+    assert await rig.next_run_of(schedule_id) == stale
 
 
 # --- 서머타임 ------------------------------------------------------------------------------------

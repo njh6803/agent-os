@@ -137,26 +137,31 @@ class ScheduleWatcher:
     async def _recount(self) -> None:
         """켜진 예약마다 다음 실행을 지금부터 다시 센다. 꺼진 예약과 읽을 수 없는 예약은 두고 간다.
         `updated_at`은 사람이 고친 때라 그대로 둔다."""
-        now = self._clock.now()
         for row in await self._read_all():
             if not row.enabled:
                 continue
             try:
-                async with self._schedules.transaction() as work:
-                    locked = await work.lock(row.id)
-                    if locked is None or not locked.enabled:
-                        continue
-                    await work.update(
-                        locked.id,
-                        cron=locked.cron,
-                        timezone=locked.timezone,
-                        keep=locked.keep,
-                        enabled=True,
-                        next_run_at=next_after(locked.cron, locked.timezone, now),
-                        at=locked.updated_at,
-                    )
+                await self._recount_one(row.id)
             except ValueError:
                 self._report_unreadable(row.id)
+
+    async def _recount_one(self, schedule_id: UUID) -> None:
+        async with self._schedules.transaction() as work:
+            locked = await work.lock(schedule_id)
+            if locked is None or not locked.enabled:
+                return
+            # 줄 잠금을 얻은 뒤에 읽는다. 잠금을 기다리는 동안 사람이 고친 예약의 미래 실행을
+            # 옛 시각으로 센 과거로 되돌리지 않는다(`ScheduleAdmin.update`와 같은 까닭)
+            now = self._clock.now()
+            await work.update(
+                locked.id,
+                cron=locked.cron,
+                timezone=locked.timezone,
+                keep=locked.keep,
+                enabled=True,
+                next_run_at=next_after(locked.cron, locked.timezone, now),
+                at=locked.updated_at,
+            )
 
     async def _fire_due(self) -> float:
         now = self._clock.now()
@@ -167,7 +172,8 @@ class ScheduleWatcher:
                     started = await self._fire(row, row.next_run_at, now, taken=started) or started
                 except ValueError:
                     self._report_unreadable(row.id)
-        return _sleep_for(await self._read_all(), now)
+        # 처리하는 사이 줄이 바뀌었을 수 있어 다시 읽고, 처리에 든 시간만큼 지난 지금으로 잔다
+        return _sleep_for(await self._read_all(), self._clock.now())
 
     async def _fire(
         self, row: ScheduleRow, expected: datetime, now: datetime, *, taken: bool
@@ -185,8 +191,10 @@ class ScheduleWatcher:
             scheduled_for=iso(expected),
         )
         async with self._schedules.transaction() as work:
-            if not await work.advance(row.id, expected=expected, next_run_at=following):
-                return False  # 읽은 뒤 꺼졌거나 지워졌거나 고쳐졌다. 이번에는 돌지 않는다
+            if not await work.advance(row, next_run_at=following):
+                # 읽은 뒤 꺼졌거나 지워졌거나 고쳐졌다. 이번에는 돌지 않는다. 고쳐졌어도 다음 실행이
+                # 그대로면 줄이 아직 때가 된 채라 다음 바퀴가 고친 값으로 다시 집는다
+                return False
         lock = None if taken else await anyio.to_thread.run_sync(self._lock)
         if lock is None:
             await anyio.to_thread.run_sync(self._write_skipped, trigger, now)
