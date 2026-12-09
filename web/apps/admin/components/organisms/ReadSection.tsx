@@ -43,6 +43,8 @@ interface ReadSectionProps<T> extends ReadState<T> {
   readonly headingLevel?: "h1" | "h2";
   /** 머리의 "새로 고침" 옆에 더하는 동작(실행 패널의 닫기). */
   readonly actions?: ReactNode;
+  /** 머리의 동작 아래에 서는 흐린 안내 한 줄(백업 화면의 "백업 중이다. 끝나면 새로 고친다."). */
+  readonly actionNote?: ReactNode;
   readonly children: (data: T) => ReactNode;
 }
 
@@ -90,11 +92,21 @@ export function ReadSection<T>({
   skeleton,
   headingLevel,
   actions,
+  actionNote,
   children,
 }: ReadSectionProps<T>) {
   const titleId = useId();
   const shown = data !== undefined || error !== undefined;
   const refreshing = shown && isValidating;
+  const buttons =
+    actions === undefined ? (
+      <RefreshButton refreshing={refreshing} onRefresh={onRefresh} />
+    ) : (
+      <div className="flex items-center gap-2">
+        <RefreshButton refreshing={refreshing} onRefresh={onRefresh} />
+        {actions}
+      </div>
+    );
 
   return (
     <section aria-labelledby={titleId} className="flex flex-col gap-6">
@@ -105,12 +117,12 @@ export function ReadSection<T>({
         description={description}
         level={headingLevel}
         action={
-          actions === undefined ? (
-            <RefreshButton refreshing={refreshing} onRefresh={onRefresh} />
+          actionNote === undefined ? (
+            buttons
           ) : (
-            <div className="flex items-center gap-2">
-              <RefreshButton refreshing={refreshing} onRefresh={onRefresh} />
-              {actions}
+            <div className="flex flex-col items-start gap-1 wide:items-end">
+              {buttons}
+              <span className="text-small text-text-muted">{actionNote}</span>
             </div>
           )
         }

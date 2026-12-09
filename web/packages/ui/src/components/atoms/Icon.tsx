@@ -12,6 +12,7 @@ import CircleMinus from "lucide-react/dist/esm/icons/circle-minus";
 import CirclePause from "lucide-react/dist/esm/icons/circle-pause";
 import CircleX from "lucide-react/dist/esm/icons/circle-x";
 import Copy from "lucide-react/dist/esm/icons/copy";
+import DatabaseBackup from "lucide-react/dist/esm/icons/database-backup";
 import Ellipsis from "lucide-react/dist/esm/icons/ellipsis";
 import Info from "lucide-react/dist/esm/icons/info";
 import List from "lucide-react/dist/esm/icons/list";
@@ -56,12 +57,16 @@ const GLYPHS = {
   copy: Copy,
   lock: Lock,
   circle: Circle,
+  "database-backup": DatabaseBackup,
+  "loader-circle": LoaderCircle,
 };
 
 /**
  * 디자인 파일의 아이콘 열여섯, 관리 화면 탐색의 `settings`(admin-style 명세), 운영자 로그인(admin-login 명세)의 일곱
  * (대화 `message-square`, 계정 `users`, 계정 메뉴 열기 `chevrons-up-down`, 로그아웃 `log-out`, 링크 복사 `copy`, 잠김
- * `lock`, 상태 점 `circle`)이다. 불러오는 중의 `loader-circle` 은 컴포넌트 안에서만 쓰고 여기 들지 않는다.
+ * `lock`, 상태 점 `circle`), 백업(ops-backup-upgrade 명세)의 둘(백업 `database-backup`, 백업 중 `loader-circle`)이다.
+ * 이름으로 그리는 `loader-circle` 은 돌지 않는다. 불러오는 중의 도는 표시(`Spinner`)는 같은 모양에 `animate-spin` 을
+ * 더해 컴포넌트 안에서만 쓴다.
  */
 export type IconName = keyof typeof GLYPHS;
 export const ICON_NAMES = Object.keys(GLYPHS).filter((name): name is IconName => name in GLYPHS);
