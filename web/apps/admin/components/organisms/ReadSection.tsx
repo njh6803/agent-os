@@ -43,7 +43,12 @@ interface ReadSectionProps<T> extends ReadState<T> {
   readonly headingLevel?: "h1" | "h2";
   /** 머리의 "새로 고침" 옆에 더하는 동작(실행 패널의 닫기). */
   readonly actions?: ReactNode;
-  /** 머리의 동작 아래에 서는 흐린 안내 한 줄(백업 화면의 "백업 중이다. 끝나면 새로 고친다."). */
+  /**
+   * 머리의 동작 아래에 서는 흐린 안내 한 줄(백업 화면의 "백업 중이다. 끝나면 새로 고친다."). 안내가 때에 따라 생기고 사라지는
+   * 화면은 없을 때도 빈 글(`""`)을 주어야 한다. 값이 있으면(빈 글도 값이다) 그 줄은 처음부터 서 있는 상태 영역이라 글이
+   * 들어올 때 화면 읽기 프로그램이 알리고, `undefined`면 그 줄이 아예 없다. 영역째 새로 들어오는 글은 알리지 않는
+   * 프로그램이 있어서다.
+   */
   readonly actionNote?: ReactNode;
   readonly children: (data: T) => ReactNode;
 }
@@ -120,9 +125,14 @@ export function ReadSection<T>({
           actionNote === undefined ? (
             buttons
           ) : (
-            <div className="flex flex-col items-start gap-1 wide:items-end">
+            <div className="flex flex-col items-start wide:items-end">
               {buttons}
-              <span className="text-small text-text-muted">{actionNote}</span>
+              <span
+                role="status"
+                className={`text-small text-text-muted ${actionNote === "" ? "" : "mt-1"}`}
+              >
+                {actionNote}
+              </span>
             </div>
           )
         }

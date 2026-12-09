@@ -131,7 +131,7 @@ export function BackupList({ actions, onMore, preview, ...read }: BackupListProp
             지금 백업
           </Button>
         }
-        actionNote={running ? RUNNING_NOTE : undefined}
+        actionNote={running ? RUNNING_NOTE : ""}
         above={
           failureText === null ? null : (
             <FailureAlert

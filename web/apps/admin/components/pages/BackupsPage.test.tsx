@@ -311,6 +311,24 @@ describe("지금 백업", () => {
     expect(within(await table()).getByText("백업 중")).toBeTruthy();
   });
 
+  test("안내 한 줄은 처음부터 서 있던 상태 영역에 글이 들어와 화면 읽기 프로그램이 알린다", async () => {
+    const user = userEvent.setup();
+    const server = serve([
+      succeeded("agent-os-backup-20261130T030000Z", "2026-11-30T03:00:00Z", NOW),
+    ]);
+    await open();
+    await table();
+    // 영역째 새로 들어오면 알리지 않는 화면 읽기 프로그램이 있어, 글이 들어오기 전에 영역이 이미 서 있어야 한다.
+    const regionsBefore = screen.getAllByRole("status");
+
+    server.rows = [RUNNING, ...server.rows];
+    await user.click(startButton());
+    await screen.findByText(RUNNING_HINT);
+
+    const note = regionsBefore.find((region) => region.textContent === RUNNING_HINT);
+    expect(note?.isConnected).toBe(true);
+  });
+
   test("목록에 백업 중인 행이 이미 있으면 처음부터 막히고 안내 한 줄이 서며, 막힌 단추는 서버를 부르지 않는다", async () => {
     const user = userEvent.setup();
     const server = serve([RUNNING]);

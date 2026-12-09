@@ -12,7 +12,7 @@
 
 - **탐색.** `AdminNav`에 '백업'(아이콘 `database-backup`, 계정과 설정 사이)을 더했다. 시스템 관리자에게만 보이고 `AdminScreen`이 단계로 정한다. `Me`에는 단계만 있어 권한 `manage_backups`가 아니라 단계 `system_admin`으로 가른다(그 권한은 시스템 관리자에게만 있다).
 - **화면.** `app/backups/page.tsx`, `pages/BackupsPage.tsx`(관리자가 주소로 열면 서버에 묻지 않고 "이 계정으로는 볼 수 없다"), `organisms/BackupList.tsx`(읽기 골격 `ReadSection` 위에 요약 줄, 표와 가로줄 목록 둘, 더 보기, 위젯 쪽 안내 한 줄), `organisms/DeleteBackupDialog.tsx`.
-- **요청과 훅.** `api/backups`(`GET /backups`, `POST /backups`, `DELETE /backups/{name}`), `hooks/queries/backups`(쪽 나누기는 `useSWRInfinite`, 쓰기는 끝에 목록을 다시 읽는다). 티켓은 '지금 백업'을 `/backups/now`로 적었지만 계약은 `POST /backups`라 계약을 따랐다.
+- **요청과 훅.** `api/backups`(`GET /backups`, `POST /backups`, `DELETE /backups/{name}`), `hooks/queries/backups`(쪽 나누기는 `useSWRInfinite`, 쓰기는 끝에 목록을 다시 읽는다). 이 세션을 연 위임문은 '지금 백업'을 `POST /backups/now`로 적었지만 티켓과 명세와 계약(`openapi.json`)은 모두 `POST /backups`라 계약을 따랐다(티켓과 명세에서 `/now`를 grep으로 찾아 없는 것을 봤다).
 - **공용으로 뺀 것.** `AccountList`의 줄 끝 메뉴를 `organisms/ActionMenu.tsx`로 빼 11(예약 표)이 쓰게 했다. 실행 주기 글 규칙(`atoms/cadence.ts`)과 크기 글(`atoms/size.ts`)도 11과 같이 쓰는 자리다. `ReadSection`에 선택 prop `actionNote`를 더했다(머리 동작 아래의 안내 한 줄).
 - **디자인 시스템.** `Icon`에 `database-backup`과 `loader-circle`을 더하고(스물넷에서 스물여섯) 보여 주기 스토리 `쓰임: 백업 항목과 백업 중`과 `Icon.md`를 고쳤다. 이름으로 그린 `loader-circle`은 돌지 않는다.
 - **시험.** 페이지 시험(23개), `cadence`·`size` 시험, 스토리(`BackupList` 8, `DeleteBackupDialog` 3), e2e `e2e/backups.e2e.ts`(지금 백업으로 행이 하나 생기고 지우면 사라진다)와 `accounts.e2e.ts`의 관리자 계정이 '백업' 메뉴를 못 보는 단언.
@@ -48,6 +48,34 @@
 - **남긴 것.** `ActionMenu`의 `busy`일 때 `hover:bg-bg-hover`가 남는 것은 `web-design.md`("쓸 수 없음과 불러오는 중에는 올림·누름의 클래스를 두지 않는다")와 어긋난다. `AccountList`에서 옮겨 온 코드라 이 변경이 만든 결함이 아니고, 백업 화면은 `busy={false}`라 드러나지 않는다. 계정 목록의 몫이라 회고 후보로 둔다.
 - **남긴 것(확인 사항).** 예약 시간대가 브라우저와 다르면 실행 주기 칸(예약의 시계)과 날짜 칸(브라우저의 시계)이 서로 다른 시계로 보인다. 명세가 정한 표기다. 포커스가 돌아올 때 `revalidateAll`로 본 쪽 전체를 다시 읽는 것은 훅 머리 주석이 적은 의도한 배치다.
 
+## 봇 회차(PR 699 첫 리뷰)
+
+CodeRabbit(`gh api`로 읽은 인라인 둘)과 claude-review(PR 코멘트 하나)가 헤드 `69588ac`를 처음 리뷰했다. CI 열두 잡은 모두 SUCCESS였다(`tools/wait_ci.py` 출력). 첫 회차라 Minor·Nit도 지적마다 판단했다.
+
+- **고친 것(CodeRabbit Minor).** 백업 안내 한 줄("백업 중이다. 끝나면 새로 고친다.")이 일반 `span`이라 화면 읽기 프로그램이 새로 생긴 글을 알리지 않는다. `ReadSection`의 `actionNote`를 항상 서 있는 `role="status"` 영역으로 바꾸고, 없을 때도 빈 글을 줘 영역이 남게 했다(`undefined`면 줄이 없다). 페이지 시험 "안내 한 줄은 처음부터 서 있던 상태 영역에 글이 들어와 화면 읽기 프로그램이 알린다"를 먼저 썼고 고치기 전에 빨간 것을 `vitest -t "상태 영역"`으로 봤다. 새로 쓴 사실 문장: `ReadSection.tsx`의 "영역째 새로 들어오는 글은 알리지 않는 프로그램이 있어서다."(근거는 같은 파일 머리 설명이 이미 적은 판단이고 이 세션이 화면 읽기 프로그램으로 들어 보지는 않았다. 어림이다).
+- **보류한 것(CodeRabbit Minor).** '지금 백업'의 202 뒤 다시 읽은 목록에 새 `백업 중` 행이 아직 없을 수 있고, 그러면 단추가 다시 켜진다. 이 세션이 `src/agent_os/http/backup_admin.py`의 `start()`를 읽어 확인했다. 잠금만 쥐고 작업을 띄워 202를 돌려주고, 행은 작업이 `.partial`을 만든 뒤 목록에 나온다. 그러나 고칠 자리가 서버의 시작 경로(06, 병합 완료)라 이 웹 PR의 몫이 아니고, 웹에서 막으려면 자동 다시 읽기가 필요한데 명세가 금지한다("화면이 스스로 다시 읽지 않는다"). 영향은 한 번 더 누르면 서버가 409로 거절하고 그 글이 보이는 것까지다. 아래 "다음"에 적었다.
+- **보류한 것(claude-review Minor).** `BackupListActions`와 `BackupActions`가 같은 모양으로 둘이다. organisms가 `hooks/queries`를 import하지 못하는 층 규칙의 결과이고 `AccountListActions`와 같은 선례다(`.claude/rules/web-workspace.md`의 "organisms는 서버 요청을 props로 받은 처리기로만 일으킨다").
+- **보류한 것(claude-review Nit 둘).** `remove` 대 `delete`는 층마다 동사가 갈리는 것이 계정 쪽(`disable`·`unlock`)과 같다. `preview` prop의 두 흐름은 `web-design.md`가 정한 사진 통로이고 지금 규모에서 그대로 둔다고 그 리뷰도 적었다.
+
+## 회고
+
+후보 여덟을 냈다. 승인 둘, 기각 다섯, 일지에만 남김 하나이고 넘긴 것은 없다. 승인은 모두 이 세션에서 반영하지 않고 대기열에 둔다(회차 1이라 더하는 조건에 닿지 않는다). 만료 둘도 닫았다.
+
+- **승인: 확인 창이 목록 데이터의 수명에 묶임(`confirm-dialog-bound-to-list-data`, 1회차).** 사건은 이 세션에서 모양이 다르게 둘 났다. 창이 열 때의 행을 목록에서 다시 찾아 그 행이 사라지면 말없이 닫혔고(셀프 리뷰 두 축), 창이 `ReadSection` 안에 있어 거절 직후 다시 읽기가 실패하면 거절의 글과 함께 사라졌다(CodeRabbit CLI). 층은 `.claude/rules/web-admin.md`의 경로 한정 지침이다. 판정자로 옮길 길이 없다(조합의 모양이다). 되돌림은 PR 하나다. 항목 찾기(`--search ReadSection`·`확인.창`·`DeleteTarget`·`dialog`)에 맞은 항목이 없어 새 항목이다. 다섯 번째 전이라 반영하지 않는다.
+- **승인: 출처를 열어 대지 않고 위임문의 말을 티켓의 것으로 적음(`source-attributed-to-wrong-document`, 1회차).** `/backups/now`는 이 세션을 연 위임문의 말인데 일지와 PR 본문에 "티켓은 ~로 적었다"로 옮겼다. 티켓과 명세에서 `/now`를 grep으로 찾아 없는 것을 보고(`git show`로 `origin/dev`의 원문도 열었다), 이 일지와 PR 본문(`gh pr edit 699`)을 고쳤다. 셀프 리뷰 두 축, CodeRabbit CLI, 봇 둘이 지나갔다. 층은 지침이다(출처 귀속은 검사로 판정할 수 없다). 찾은 항목 가운데 닫힌 0020은 수를 세어 닫는 주장의 반례를 다룬 것이라 다른 일이다.
+- **일지에만: 부하에서 빨간 시간 시험(306 종류).** 첫 `git commit`의 pre-commit에서 `tests/`의 `test_배출은_줄이_계속_와도_제한_시간에_끝난다`가 한 번 빨갰고 홀로 돌리자 통과해 다시 쳐서 지났다. 306은 이 종류를 받아들이고 닫았으므로(상태 줄) 항목을 잇거나 새로 쓰지 않는다. 이 일지의 앞 절들에는 이 사건이 없어 여기 적는다.
+- **기각: 블록 주석 안의 `*/`(세 번, `cadence.ts`).** 타입 검사나 서식 검사가 그 자리에서 빨갛게 알렸다(어느 검사였는지는 세션 기록에서 가르지 않았다. 이미 있는 검사가 알린 것이다).
+- **기각: 내가 쓴 e2e가 메뉴 단추가 든 줄로 세어 처음 빨갰다.** e2e가 그 자리에서 잡았다.
+- **기각: `git show <rev>:.scratch/…`의 경로 변환(이 회고에서 한 번).** 명령을 치기 전 훅이 알렸다. 알린 대로 `MSYS_NO_PATHCONV=1`로 다시 쳐서 지났다.
+- **기각: 사진 개수를 재지 않고 "서른여섯"이라고 말함.** `git status --porcelain`으로 센 40으로 커밋 전에 바로잡았고 일지에는 센 수만 적혔다.
+- **기각: `ActionMenu`의 `busy`일 때 남는 `hover:bg-bg-hover`.** 에이전트의 반복 실수가 아니라 `AccountList`에서 옮겨 온 옛 코드의 결함 하나다. 결함은 제품의 몫이라 아래 "다음"에 적는다.
+- **만료 둘.** `grep-ignored-venv-empty-result-read-as-absence`와 `probe-subagent-writes-outside-worktree`가 `uv run python tools/queue_open_rows.py`와 `--ref origin/dev`(`git fetch origin` 뒤) 두 출력에 모두 들어 상태를 `만료 2026-12-09 (ADR 0036)`로 고쳤다.
+
+## 다음
+
+- 관리 화면의 `ActionMenu`(`web/apps/admin/components/organisms/ActionMenu.tsx`)는 `busy`일 때도 `hover:bg-bg-hover`가 남아 `.claude/rules/web-design.md`("쓸 수 없음과 불러오는 중에는 올림·누름의 클래스를 두지 않는다")와 어긋난다. 한 줄 고침이고 백업 화면은 `busy={false}`라 드러나지 않는다. 예약 표(11)가 같은 메뉴를 쓰므로 11을 하는 세션이 함께 고치면 된다.
+- '지금 백업'이 202를 돌려준 뒤 다시 읽은 목록에 새 행이 아직 없는 틈이 있다(CodeRabbit이 짚었고 `backup_admin.py`의 `start()`를 읽어 확인했다). 서버가 행이 생길 때까지(`.partial`이 만들어질 때까지)만 기다린 뒤 202를 내도록 하는 일은 06의 시작 경로 변경이라 계약(`openapi.json`)은 건드리지 않아도 된다. 웹은 그대로 둔다. 별도 서버 쪽 티켓 후보다.
+
 ## 검증
 
 아래는 모두 이 세션이 명령을 쳐서 출력을 본 것이다(리뷰 반영 전의 한 바퀴. 반영 뒤에 다시 돈 것은 위 "다시 돌린 명령"). 어림이 아니다.
@@ -56,4 +84,5 @@
 - `uv run ruff check .`와 `ruff format --check .`: 둘 다 통과.
 - `pnpm -C web/apps/admin exec playwright test`: 처음 한 바퀴는 열아홉 통과, 하나 실패(내가 쓴 `backups.e2e.ts`의 세는 방법 오류). 고친 뒤 `playwright test backups`로 홀로 쳐 통과했다. 고친 뒤 전체 한 바퀴를 다시 치지는 않았다.
 - `pnpm -C web run visual`, `visual:widget`, `visual:admin`을 `&&`로 이어 친 한 번이 종료 코드 0.
+- 봇 회차 반영(안내 줄을 상태 영역으로) 뒤: 페이지 시험 378, `typecheck`, `lint`, 관리 화면 스토리 222를 쳐 통과했고, `pnpm -C web run visual:admin`을 다시 쳐 종료 코드 0이었다(이 세션이 명령을 치고 출력을 봤다). 위젯과 디자인 시스템 패키지의 사진은 이 반영이 건드리지 않아 다시 치지 않았다.
 - 로컬 모델 시험(`llm_local`)은 치지 않았다. `docs/constitution/operations.md` LLM 테스트의 범위(`src/agent_os/adapters/` 전체, `core/loop.py`·`core/model.py`·`core/run.py`, `channel/`, `main.py`, 로컬 모델 시험 자신, 두 라이브러리의 판)를 이 세션이 Grep으로 열어 읽었고(코드를 읽어 맞댄 것), 이 변경은 `web/`와 `docs/`와 `.scratch/`만 건드려 그 경로가 하나도 없다.
