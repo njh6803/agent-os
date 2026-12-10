@@ -132,3 +132,26 @@ PR을 연 뒤 PR 봇 리뷰에 밀 주장으로 남기는 새 문장은 이렇�
 - 티켓 16(PR #706)과 방금 병합된 티켓 14(PR #707)는 `_pipe_restore` 근처와 `tests/test_backup_restore_command.py`를 고쳤다. 이 브랜치는 그 파일을 건드리지 않아 충돌이 없다.
 - 이 브랜치가 병합되면 `ops-backup-upgrade` 기능에서 남은 열린 티켓을 `.scratch/plan.md`에서 고른다. 티켓 16이 닫히면 마지막 티켓을 닫는 커밋이 기능 계획의 `**끝:**` 줄과 기능 단락을 싣는다.
 - 임시물은 이미 정리했다(위 "검증 결과"). 테스트 DB 컨테이너(`compose.test.yaml`)만 다른 세션이 쓰므로 남겨 둔다.
+
+## 인계
+
+> 사용자: pr열고 병합
+
+이 요청은 앞의 "구현·리뷰·커밋까지(PR은 열지 않는다)" 범위를 넘는다. 이 세션은 PR 직전 리뷰(CodeRabbit CLI)를 돌려 지적을 반영하고(위 "PR 직전 리뷰") 커밋 `94c024030`까지 마친 뒤, 컨텍스트가 23만 토큰을 넘어 `커밋 뒤` 경계에서 인계했다. 푸시와 PR은 아직 없다(원격에 이 브랜치가 없다).
+
+지시문:
+
+```
+다음 작업: .scratch/ops-backup-upgrade/issues/15-deploy-guide-backup-restore-upgrade.md. 배포 안내의 백업·복원·판 올림 절을 PR로 열어 병합한다
+다음 단계: PR 반영·병합
+어디서: 새 세션. 이 세션이 워크트리에 있으므로 git worktree list에서 그 브랜치가 체크아웃된 자리를 찾아 워크트리면 EnterWorktree(path)로 들어가고 주 체크아웃이면 거기서 잇는다.
+시작 프롬프트: PR을 열고 병합한다. 먼저 .claude/skills/next-session/merge.md를 Read로 열어 따른다.
+브랜치: feature/15-deploy-guide-backup-restore-upgrade
+모델: Sonnet 5.5 / high. 2의 잇는 지시문
+읽을 것: 이 일지(docs/journal/2026-12-11-0405-deploy-guide-backup-restore-upgrade.md)의 "PR 직전 리뷰", "검증 결과", "다음". PR 본문은 .github/PULL_REQUEST_TEMPLATE.md를 채운다.
+이어받을 상태: 인계: 커밋 뒤. docs/journal/2026-12-11-0405-deploy-guide-backup-restore-upgrade.md. 커밋 b4adfbb82·cee4b3a28·94c024030까지 했고 푸시와 PR은 없다. 전체 게이트와 세 커밋의 pre-commit은 통과했고, 셀프 리뷰와 PR 직전 CodeRabbit CLI 리뷰(Critical·Major 없음)의 반영은 끝났다(일지). 사용자가 "pr열고 병합"이라고 했으므로 푸시, PR 제목과 본문 확인, 병합은 묻지 않는다. PR은 사용자 수준 git-pr 스킬의 순서(base는 dev, 푸시 뒤 열기)대로 열되 본문은 저장소의 PR 서식으로 채운다. 제목은 첫 커밋과 같은 꼴(docs 타입, 끝에 (ops-backup-upgrade 15))이고 느낌표 PR이 아니다(문서와 프로브뿐). 서식의 체크리스트에는 일지의 PR 직전 리뷰 결과를 옮긴다(CLI가 끝까지 돌았다, Seat not assigned, 지적 5건과 직접 찾은 것 가운데 유효 반영·보류·오탐). "리뷰어 참고"에는 일지 "PR 직전 리뷰" 끝의 밀 주장 셋을 적는다. 병합 전 일지와 회고는 이미 일지에 있다. 새로 푸시하는 일지 수정은 claude-review를 한 번 더 돌리므로 모아서 한다(merge.md 2). 병합 뒤 일지 "다음"의 `ops-backup-upgrade` 남은 티켓(16)을 .scratch/plan.md에서 확인한다.
+확인할 선행 조건: 없음
+이번 요청 범위: PR과 병합까지
+```
+
+open-session을 부른다 2026-12-10T23:08:30Z
