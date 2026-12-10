@@ -13,6 +13,7 @@ import {
   useBackupActions,
   useBackupList,
   useBackupSchedules,
+  shownWarning,
   useBackupWarning,
   useScheduleActions,
 } from "../../hooks/queries/backups";
@@ -69,7 +70,7 @@ function ConnectedBackups() {
         mutate: reload,
       })}
       schedules={{ data: schedules.data, error: schedules.error }}
-      warning={status.data ?? null}
+      warning={shownWarning(status)}
       actions={actions}
       onMore={() => {
         void backups.setSize((size) => size + 1);

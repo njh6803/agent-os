@@ -54,6 +54,38 @@
 
 후보를 새로 올리지 않는다. 한 가지만 적어 둔다. 고르는 칸과 글 칸이 서로를 따라 바뀌는 부품은 한쪽에서 다른 쪽으로 넘어가는 순간의 값을 시험 목록에 넣어야 한다. 이번에는 되돌아오는 방향(직접 적기에서 매일로)만 시험했고 넘어가는 방향이 빠져 셀프 리뷰가 잡았다.
 
+## 인계(커밋 뒤)
+
+세션 컨텍스트가 문턱(20만 토큰)을 넘은 채 단계 경계 `커밋 뒤`에 와서 인계한다(`next-session` `handoff.md`). 커밋 `8e7432885`까지 했고 푸시와 PR이 남았다. 세션 제목은 `feature/11-admin-backup-schedule-screen-and-warning`이었다. 새 세션에 줄 지시문은 아래와 같다.
+
+```
+다음 작업: .scratch/ops-backup-upgrade/issues/11-admin-backup-schedule-screen-and-warning.md. 백업 화면에 예약 표, 예약 창, 경고를 더한 티켓의 푸시, PR, 병합이 남았다
+다음 단계: PR 반영·병합
+어디서: 새 세션. 이 세션이 워크트리에 있어 git worktree list에서 그 브랜치가 체크아웃된 자리를 찾아 워크트리면 EnterWorktree(path)로 들어가고 주 체크아웃이면 거기서 잇는다
+시작 프롬프트: 다음 진행할 티켓 진행
+브랜치: feature/11-admin-backup-schedule-screen-and-warning
+모델: Sonnet 5.5 / high. 2의 잇는 지시문
+읽을 것: docs/journal/2026-12-10-1958-admin-backup-schedule-screen.md
+이어받을 상태: 인계: 커밋 뒤(일지 docs/journal/2026-12-10-1958-admin-backup-schedule-screen.md). 티켓 11의 구현, 셀프 리뷰 반영, 사진 정답, e2e, 일지, 티켓 done을 커밋 하나(8e7432885)에 마쳤고 푸시와 PR은 아직이다. 새 티켓(14, 15, 16)을 고르지 않고 이 티켓의 푸시, PR, 봇 회차, 병합을 이어 간다. PR 본문에는 일지의 검증 절에 적은 바뀐 기존 사진 다섯 종류(BackupList의 dark, empty, list, menu-open, running)와 ActionMenu 이월 수정의 근거(티켓 10의 일지 다음 절)를 적는다. PR 직전 리뷰에 밀 주장은 이 커밋이 새로 쓴 문장이다. `atoms/cadence.ts`의 `numberIn` 주석, `organisms/BackupList.tsx`의 문서 주석(경고 넷), `.scratch/ops-backup-upgrade/spec.md`의 다음 실행 칸 두 문장, `atoms/clock.ts`의 `clockIn` 주석이다.
+확인할 선행 조건: 마지막 셀프 리뷰 반영(ScheduleFormDialog, readCron, clockIn 정리) 뒤에 관리 화면 e2e는 다시 돌리지 않았고 사진 비교는 clockIn 정리 앞에서 돌았다. 두 검사 모두 CI만 도는 것이라 푸시 전에 `pnpm -C web/apps/admin exec playwright test`와 `pnpm -C web visual:admin`을 쳐 보는 편이 안전하다
+이번 요청 범위: PR과 병합까지
+```
+
+open-session을 부른다 2026-12-10T11:41:59Z
+
+## 이어받은 세션: PR 직전 검사와 리뷰 반영
+
+인계대로 푸시 전에 CI만 도는 검사 둘을 다시 쳤다. 관리 화면 e2e 21개가 통과했고(`pnpm -C web/apps/admin exec playwright test`), `pnpm -C web visual:admin`은 248개가 통과했다(clockIn 정리 뒤의 코드 기준, 정답 사진은 다시 만들지 않았다). 이 세션의 `sync-design-system 확인`은 `clean`(할 일 `continue`)이었다.
+
+PR 직전 CodeRabbit CLI(`coderabbit-review` 서브에이전트, 0.7.5, `Seat: not assigned`)는 종료 코드 0으로 `review_completed`를 냈고 지적 둘, 서브에이전트가 직접 더한 것 둘이었다. 인계가 짚은 새 문장 넷(`numberIn` 주석, `BackupList.tsx` 문서 주석, `spec.md`의 다음 실행 칸, `clockIn` 주석)은 서브에이전트가 코드와 대조했고 `BackupList.tsx` 주석 한 곳만 어긋났다. 아래 판정 가운데 앞의 둘은 내가 코드를 직접 읽어 근거를 확인했고, 뒤의 둘은 서브에이전트가 코드를 읽고 낸 판정이라 내가 다시 확인하지 않았다.
+
+- 유효, 고침(Minor, 코드를 읽어 확인): 경고를 다시 읽다 실패해도 옛 경고 알림과 '백업' 옆 세모가 남았다. `BackupsPage`와 `AdminScreen`이 `status.data`만 보고 `status.error`를 보지 않아 서버 데이터를 다시 읽다 실패하면 이미 보인 것을 지우고 실패만 보인다는 `.claude/rules/web-admin.md`의 규칙과 어긋났다. 먼저 페이지 시험을 써서 `vitest run --project pages`로 빨강을 본 뒤(세모가 남아 `expected … to be null`) `hooks/queries/backups`의 `shownWarning`으로 두 곳을 모았다. 고친 뒤 `apps/admin/components/pages` 시험 406개가 통과했다. 실패 알림은 세우지 않는다(경고를 모르는 것이 경고가 있다는 것은 아니라는 `AdminScreen`의 옛 주석의 뜻을 따랐다).
+- 유효, 고침(Minor, 코드를 읽어 확인): `BackupList.tsx` 문서 주석이 목록이나 예약 한쪽을 읽지 못하면 그 쪽의 실패만 보인다고 적었으나 `ReadSection`은 `above`(경고 알림, 쓰기 실패 알림)를 오류와 상관없이 그린다(`ReadSection.tsx:156`을 읽었다). 주석을 코드에 맞췄다. 주석만 고쳐서 시험은 없다.
+- 유효, 남김(Minor, 서브에이전트가 코드를 읽은 판정): 예약 스위치가 켜고 끄는 요청이 가는 동안 바쁨 표시가 없다. 서브에이전트는 `toggling`이 겹친 클릭을 막아 이중 요청 위험은 없고 피드백 문제뿐이라고 보았다. 스위치 자체의 불러오는 중 모양은 디자인 시스템과 사진 비교를 건드려 이 티켓 밖이다. 고치는 값은 서브에이전트의 어림으로 3개 파일 10줄 안팎에 시험 하나다.
+- 오탐(CLI가 Major로 낸 지적, 서브에이전트가 코드를 읽은 판정): `useScheduleActions`의 `reload`가 쓰기 성공을 실패로 덮어 예약을 다시 만들게 한다는 지적이다. 서브에이전트는 `reload`가 SWR `mutate` 셋을 `Promise.all`로 묶은 것이고 `mutate`는 재조회가 실패해도 던지지 않고 그 키의 `error`로 둔다고 읽었다(같은 파일 `useBackupActions`와 같은 방식).
+
+바뀐 것: `hooks/queries/backups/index.ts`(`shownWarning`), `pages/BackupsPage.tsx`, `pages/AdminScreen.tsx`, `organisms/BackupList.tsx`(주석), `BackupsPage.schedules.test.tsx`(시험 하나). 고친 곳이 읽기 실패 때만 달라지는 분기라 스토리의 모양은 그대로일 것으로 보고 정답 사진은 다시 만들지 않았다(어림이다. 이 고침 뒤에 `visual:admin`은 다시 치지 않았다).
+
 ## 다음
 
 남은 티켓은 14(단독 배포 백업과 복원 왕복, 막는 04·05는 병합됨), 15(배포 안내, 막는 12·14), 16(Agent OS 쪽 복원의 같은 틈, 막는 04·05)이다. 14와 16은 막는 것이 없어 서로 나란히 할 수 있고 15는 14 뒤다. 기능의 `**끝:**` 줄은 마지막 티켓을 닫는 커밋이 쓴다.

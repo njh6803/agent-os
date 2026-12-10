@@ -840,6 +840,30 @@ describe("경고", () => {
     expect(server.schedules).toEqual([]);
   });
 
+  test("경고를 다시 읽다 실패하면 보이던 경고 알림과 메뉴의 세모를 지운다", async () => {
+    serve([schedule()], { warning: "latest_failed" });
+    let failing = false;
+    network.use(
+      http.get(api("/backup-status"), () =>
+        failing
+          ? HttpResponse.json(envelope("internal_error", "경고를 읽지 못했다"), { status: 500 })
+          : HttpResponse.json({ warning: "latest_failed" }),
+      ),
+    );
+    await open();
+    await screen.findByRole("link", { name: "백업 확인 필요" });
+    expect(screen.getAllByText("가장 최근 예약 백업이 실패했다").length).toBeGreaterThan(0);
+    failing = true;
+
+    await userEvent.click(screen.getByRole("button", { name: "새로 고침" }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole("link", { name: "백업 확인 필요" })).toBeNull();
+    });
+    expect(screen.queryByText("가장 최근 예약 백업이 실패했다")).toBeNull();
+    expect(screen.getByRole("link", { name: "백업" })).toBeDefined();
+  });
+
   test("관리자 계정은 경고도 예약도 묻지 않는다", async () => {
     const asked: string[] = [];
     network.use(

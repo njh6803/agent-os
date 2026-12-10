@@ -59,6 +59,17 @@ export function useBackupWarning({
 }
 
 /**
+ * 지금 보일 경고. 경고를 다시 읽다 실패하면 SWR 은 옛 값을 그대로 들고 있으므로, 실패한 동안은 경고가 없는 것으로 읽어 옛
+ * 알림과 세모를 지운다(`web-admin.md` 의 "다시 읽다 실패하면"). 경고를 모르는 것이 경고가 있다는 것은 아니라서 실패 알림은
+ * 따로 세우지 않는다. 아직 읽지 못한 때도 경고가 없는 것으로 읽는다.
+ */
+export function shownWarning(
+  status: Pick<SWRResponse<BackupWarning | null, unknown>, "data" | "error">,
+): BackupWarning | null {
+  return status.error === undefined ? (status.data ?? null) : null;
+}
+
+/**
  * 백업 목록. `active` 가 거짓이면 부르지 않는다. 백업 화면은 시스템 관리자만 열 수 있어서(권한 `manage_backups`) 관리자가
  * 주소로 열었을 때는 서버에 묻지 않는다. 쪽을 잇고 다시 읽는 방식은 대화 목록과 같다. 새로 고침과 포커스와 더 보기는 본 쪽을
  * 모두 차례로 다시 읽어, 그 사이 새로 생기거나 지워진 행 때문에 옛 커서로 겹쳐 보이지 않는다.
