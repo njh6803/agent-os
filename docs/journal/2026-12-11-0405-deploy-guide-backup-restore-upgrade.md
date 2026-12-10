@@ -126,8 +126,16 @@ PR을 연 뒤 PR 봇 리뷰에 밀 주장으로 남기는 새 문장은 이렇�
 - 기각 6: PR 직전 리뷰를 반영하며 WSL을 손으로 치다가 PowerShell의 따옴표 때문에 `$d`가 비어, 시험 폴더 둘(`agent-os`, `agent-os.before`)이 WSL root의 홈에 만들어졌다. 내용을 열어 방금 만든 시험 파일뿐인 것을 보고 그 둘만 지웠다(`rm -rf`에는 빈 변수가 아니라 경로 둘을 직접 줬다). 잃은 것이 없고 같은 실수의 첫 번째라 반영하지 않는다. 같은 일이 되풀이되면 "WSL 명령은 스크립트 파일로 치고 경로를 인자로 넘긴다"를 센다.
 - 기각 5: 서브에이전트 보고의 줄 번호가 명세의 번호와 맞지 않았다(명세 43행 등). 한 번의 어긋남이고 사건의 손상이 없으며 내가 그 줄을 grep으로 다시 찾아 풀었다.
 
+## PR 봇 첫 회차 (PR 708)
+
+CodeRabbit의 첫 리뷰는 Critical 1, Minor 7이었다. claude-review는 지적 없음이었다.
+
+- 고쳤다: Critical(`walk.sh`가 원래 crontab을 합쳐 `transcript.txt`에 찍는 줄, 탐침이 더한 세 줄만 찍게 바꿨다. 기록은 손으로 읽어 세 줄뿐인 것을 봤다), 새 서버로 옮기기의 키 파일 그룹 번호(안내에 푼 뒤 `chown`을 다시 치라고 더했다), 티켓 15의 `rotate-key` 문장, 티켓의 위젯 쪽 `y` 질문과 `compose run … --entrypoint cat` 줄에 "보지 않았다"를 덧붙인 것, 회고 대기열 항목을 만료된 `ticket-box-checked-before-action`에 이어 2회차로 센 것.
+- 보류했다(스크립트를 고치면 다시 돌려야 해서): `walk.sh`의 `trap`, `walk-partial`의 이름 규칙 문제, `head -c`의 UTF-8 절단. 셋 다 프로브 README의 한계에 적었다.
+
 ## 다음
 
+- 프로브 `walk.sh`를 다시 돌 일이 생기면 위 보류 셋(`trap`, `walk-partial` 이름, `head -c` UTF-8)을 먼저 고친다. 이 PR에서는 하지 않았다.
 - 이 브랜치로 PR을 열고 병합한다(사용자가 "pr 열고 병합"이라고 했다. 이 세션이 `next-session` `merge.md`대로 한다). 느낌표 PR이 아니다. 이 변경은 문서와 프로브뿐이라 운영자가 올릴 때 손댈 것이 없다.
 - 티켓 16(PR #706)과 방금 병합된 티켓 14(PR #707)는 `_pipe_restore` 근처와 `tests/test_backup_restore_command.py`를 고쳤다. 이 브랜치는 그 파일을 건드리지 않아 충돌이 없다.
 - 이 브랜치가 병합되면 `ops-backup-upgrade` 기능에서 남은 열린 티켓을 `.scratch/plan.md`에서 고른다. 티켓 16이 닫히면 마지막 티켓을 닫는 커밋이 기능 계획의 `**끝:**` 줄과 기능 단락을 싣는다.

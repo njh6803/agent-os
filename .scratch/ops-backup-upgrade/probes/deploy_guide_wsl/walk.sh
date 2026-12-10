@@ -572,14 +572,18 @@ LOG_NOTTY=$WORK/cron-notty.log
 LOG_NOCD=$WORK/cron-nocd.log
 KEEP_N=2
 {
-  [ -f "$WORK/crontab.orig" ] && cat "$WORK/crontab.orig"
-  echo "COMPOSE_PROJECT_NAME=$PROJ_B"
   echo "* * * * * cd $DIR_B && docker compose run --rm --no-deps -T widget-admin widget-admin backup create --backups /data/backups --keep $KEEP_N >> $LOG_GOOD 2>&1"
   echo "* * * * * cd $DIR_B && docker compose run --rm --no-deps widget-admin widget-admin backup list --backups /data/backups >> $LOG_NOTTY 2>&1"
   echo "* * * * * docker compose run --rm --no-deps -T widget-admin widget-admin backup list --backups /data/backups >> $LOG_NOCD 2>&1"
+} > "$WORK/crontab.added"
+{
+  [ -f "$WORK/crontab.orig" ] && cat "$WORK/crontab.orig"
+  echo "COMPOSE_PROJECT_NAME=$PROJ_B"
+  cat "$WORK/crontab.added"
 } > "$WORK/crontab.new"
 crontab "$WORK/crontab.new"
-printf '\n$ crontab (root, 줄 셋)\n%s\n' "$(grep -v '^COMPOSE' "$WORK/crontab.new")" >> "$TRANSCRIPT"
+# 기록에는 탐침이 더한 줄만 싣는다. 원래 crontab 에 든 비밀이 기록으로 새지 않게 합친 것은 찍지 않는다.
+printf '\n$ crontab (root, 탐침이 더한 줄 셋)\n%s\n' "$(cat "$WORK/crontab.added")" >> "$TRANSCRIPT"
 # 로그에 첫 줄(컨테이너 만드는 중)만 찍힌 때를 끝난 것으로 읽지 않도록, 끝 표지가 찍힐 때까지 기다린다.
 for _ in $(seq 1 60); do
   grep -q '백업을 만들었다: ' "$LOG_GOOD" 2> /dev/null \
