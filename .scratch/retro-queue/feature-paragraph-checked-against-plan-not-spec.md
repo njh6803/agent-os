@@ -1,6 +1,6 @@
 # feature-paragraph-checked-against-plan-not-spec: 기능 단락의 동작 문장을 기능 계획의 값에만 대고 명세의 동작 문장과 대지 않았다
 
-**상태:** 열림
+**상태:** 만료 2026-12-11 (ADR 0036)
 **어디로:** `docs/constitution/operations.md`의 "릴리스 노트 원고" 기능 단락 항목에 한 문장(다섯 번째 반복에서 retro가 더할 때): 기능 단락이 적는 동작(주기, 멈추는 때, 눌러야 하는 때)은 기능 계획의 값이 아니라 명세의 그 동작을 정한 문장에 맞대어 쓴다. 검사로 옮기지 못한다(글이 명세와 맞는지는 낱말로 가를 수 없다)
 **승인:** 자체 승인 2026-11-25, 1회차, 일지 2026-11-25-1159-connection-check-feature-paragraph-visible-tab.md. ADR 불필요
 

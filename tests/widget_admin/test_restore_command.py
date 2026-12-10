@@ -19,6 +19,7 @@ import signal
 import subprocess
 import sys
 import tarfile
+import tempfile
 import time
 from collections.abc import Callable
 from pathlib import Path
@@ -178,6 +179,29 @@ async def test_복원하면_더한_표와_위젯_설정이_사라지고_백업�
     assert await revisions(database) == before_revisions
     assert await _sites(database) == ["kept-site"]
     assert (folders.backups / f"{name}.tar").exists()
+
+
+async def test_쓸_수_있는_기본_임시_폴더가_없어도_복원한다(
+    database: ScopedDatabase,
+    folders: Folders,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    # 단독 배포의 위젯 관리 서버는 읽기 전용 루트라 기본 임시 폴더를 쓸 수 없다. 도구의 오류 글을
+    # 받는 임시 파일이 거기에 놓이면 복원이 "덤프를 읽지 못했다"로 실패한다(단독 배포 e2e 가 Agent
+    # OS 쪽에서 처음 본 일과 같은 사본이다).
+    await insert_site(database, "kept-site")
+    name = _make_backup(database, folders, monkeypatch)
+    await insert_site(database, "added-site")
+    monkeypatch.setattr(tempfile, "tempdir", str(folders.backups.parent / "no-such-temp"))
+    before_files = folders.names()
+    capsys.readouterr()
+    code = main(folders.restore_args(name))
+    captured = capsys.readouterr()
+    assert code == 0, captured.err
+    assert await _sites(database) == ["kept-site"]
+    # 오류 글 임시 파일이 백업 폴더에 놓여도 복원 뒤에 남거나 목록에 비치지 않는다.
+    assert folders.names() == before_files
 
 
 async def test_복원은_무엇이_사라지는지_보이고_백업을_먼저_만들라고_알린다(
