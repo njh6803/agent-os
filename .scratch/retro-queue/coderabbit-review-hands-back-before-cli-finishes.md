@@ -1,6 +1,6 @@
 # coderabbit-review-hands-back-before-cli-finishes: `coderabbit-review`가 CLI 리뷰를 백그라운드로 띄운 채 리뷰가 끝나기 전에 중간 보고로 턴을 끝내, 본 세션이 출력 파일을 보고 두 번 다시 불러서야 트리아지를 받았다
 
-**상태:** 열림
+**상태:** 만료 2026-12-11 (ADR 0036)
 **어디로:** `.claude/agents/coderabbit-review.md` 3단계(다섯 번째에): CLI는 Bash의 `timeout`을 600000으로 주어 돌리고, 백그라운드로 넘어가면 보고하지 않고 끝 알림을 받은 뒤 트리아지해 한 번만 보고한다
 **승인:** 자체 승인 2026-11-17, 자체 승인 2026-11-26, 2회차, 일지 2026-11-17-1747-postgres-foundation-design.md·2026-11-26-1557-standalone-compose-adds-widget-admin.md. ADR 불필요
 

@@ -339,10 +339,136 @@ docker compose exec proxy nginx -c /etc/agent-os/proxy/nginx.conf -s reload
 
 플러그인 폴더(`/app/plugins`)와 기록 폴더(`/data/traces`)는 compose가 만드는 이름 있는 볼륨(`agent-os_plugins`, `agent-os_traces`)입니다. 판을 바꿔도 운영자가 설치한 플러그인과 기록이 남습니다.
 
-데이터베이스의 데이터는 이름 있는 볼륨 `agent-os_database`에 듭니다. 위젯 설정은 위젯 쪽 데이터베이스가 따로 들고, 그 볼륨은 `agent-os_widget-database`입니다. 두 볼륨 모두 판을 바꾸거나 `docker compose down` 뒤에 다시 띄워도 남습니다. 데이터베이스를 백업하고 복원하는 절차는 이 안내가 아직 다루지 않습니다.
+데이터베이스의 데이터는 이름 있는 볼륨 `agent-os_database`에 듭니다. 위젯 설정은 위젯 쪽 데이터베이스가 따로 들고, 그 볼륨은 `agent-os_widget-database`입니다. 두 볼륨 모두 판을 바꾸거나 `docker compose down` 뒤에 다시 띄워도 남습니다. 데이터베이스를 백업하고 복원하는 절차는 아래 "백업과 복원"에 있습니다.
 
-- 플러그인 볼륨은 처음 붙을 때만 이미지 안의 예시 플러그인으로 채워집니다. 판을 올려도 이미 붙은 볼륨은 새 이미지의 예시 플러그인으로 갱신되지 않고, 운영자가 켜고 끈 상태와 설치한 플러그인이 보존됩니다. 새 판의 예시 플러그인이 필요하면 볼륨을 새로 만들거나(운영자가 설치한 플러그인도 사라지므로 먼저 백업하십시오) 필요한 파일을 직접 복사하십시오.
+- 플러그인 볼륨은 처음 붙을 때만 이미지 안의 예시 플러그인으로 채워집니다. 판을 올려도 이미 붙은 볼륨은 새 이미지의 예시 플러그인으로 갱신되지 않고, 운영자가 켜고 끈 상태와 설치한 플러그인이 보존됩니다. 새 판의 예시 플러그인이 필요하면 아래 "새 판의 예시 플러그인 받기"를 따릅니다.
 - 인터넷이 막힌 서버에서는 운영자가 `npx`로 띄우는 MCP 서버가 서지 않습니다. `npx`가 인터넷의 레지스트리에 묻다 실패하기 때문입니다. 이미지에 미리 설치된 예시 MCP 서버는 인터넷 없이 돕니다.
+
+### 백업과 복원
+
+백업은 두 쪽으로 나뉘고, 쪽마다 그 쪽의 서버가 만들어 그 쪽만의 볼륨에 둡니다.
+
+| 쪽 | 서버 | 백업에 드는 것 | 백업이 쌓이는 볼륨 |
+|---|---|---|---|
+| Agent OS | `serve` | 데이터베이스, 플러그인 폴더, 기록 폴더 | `agent-os_backups` |
+| 위젯 | `widget-admin` | 위젯 쪽 데이터베이스(위젯 설정) | `agent-os_widget-backups` |
+
+백업 하나는 파일 하나(`<이름>.tar`)입니다. 운영자가 채운 설정 파일(`.env`, 인증서, 사이트 파일, 프록시 설정)은 백업에 들지 않습니다. 그 파일들은 묶음을 푼 폴더에 있으므로 폴더째 따로 보관하십시오. 데이터베이스의 계정과 비밀번호도 백업에 들지 않으므로, 복원한 서버의 데이터베이스 비밀번호는 그 서버의 `.env`에 적힌 값 그대로입니다. 백업은 비밀로 다룹니다. Agent OS 쪽 백업에는 계정의 비밀번호 해시와 로그인 서명 키가 들어 있습니다.
+
+묶음을 푼 폴더에서 칩니다. 아래 `<이름>`은 `backup create`가 `백업을 만들었다: <이름>`으로 찍은 값입니다. `backup list`로도 봅니다.
+
+**백업 만들기**
+
+```bash
+docker compose run --rm --no-deps -T serve agent-os backup create --plugins-root /app/plugins --traces /data/traces --backups /data/backups
+docker compose run --rm --no-deps -T widget-admin widget-admin backup create --backups /data/backups
+```
+
+서버가 떠 있어도 돕니다. 다만 도는 중에 데이터가 바뀌면 두 백업이 서로 어긋날 수 있어서, 판을 올리거나 새 서버로 옮기기 전에는 서버를 먼저 멈춥니다(`docker compose stop serve widget-admin`). 다른 백업이나 복원이 도는 중이면 명령이 "다른 백업이나 복원이 도는 중이다."를 찍고 1로 끝납니다. 목록은 아래로 봅니다.
+
+```bash
+docker compose run --rm --no-deps -T serve agent-os backup list --backups /data/backups
+docker compose run --rm --no-deps -T widget-admin widget-admin backup list --backups /data/backups
+```
+
+**서버 밖으로 꺼내기**
+
+백업 볼륨은 서버 컨테이너 안에만 있으므로, 새 서버로 옮기거나 판을 올리기 전에는 호스트로 꺼내 둡니다. 서버가 멈춰 있어도 됩니다. 다만 `docker compose cp`는 컨테이너가 있어야 하므로 `docker compose down`으로 컨테이너를 지운 뒤에는 꺼낼 수 없습니다. 서버는 `stop`으로만 멈추고, 꺼낸 뒤에 `down`을 칩니다.
+
+```bash
+docker compose cp serve:/data/backups/<이름>.tar <호스트 폴더>
+docker compose cp widget-admin:/data/backups/<이름>.tar <호스트 폴더>
+chmod 600 <호스트 폴더>/<이름>.tar
+```
+
+꺼낸 파일은 읽기 권한이 열린 상태(644)로 나오므로 마지막 줄로 닫습니다. 꺼낸 파일은 백업과 같은 비밀입니다. 다른 사용자가 읽지 못하는 곳에 두십시오.
+
+**복원하기**
+
+복원은 지금 데이터를 백업의 데이터로 덮습니다. 지금 데이터를 남기려면 복원하기 전에 위 "백업 만들기"의 명령으로 백업을 하나 더 만들어 꺼내 둡니다. 서버 둘을 멈추고 데이터베이스만 띄운 채 칩니다. 복원이 성공으로 끝나기 전에는 서버를 띄우지 않습니다.
+
+```bash
+docker compose stop serve widget-admin
+docker compose up -d --wait --wait-timeout 600 postgres widget-admin-postgres
+docker compose run --rm --no-deps serve agent-os backup restore <이름> --plugins-root /app/plugins --traces /data/traces --backups /data/backups
+docker compose run --rm --no-deps widget-admin widget-admin backup restore <이름> --backups /data/backups
+```
+
+복원 명령은 무엇이 사라지는지 보여 주고 `계속하려면 y를 친다 [y/N]: `을 묻습니다. `y`를 치면 `복원했다: <이름>`을 찍고 0으로 끝납니다. 이 질문은 터미널에서만 뜹니다. 위 명령처럼 `-T`를 주지 않고 터미널에서 칩니다. 스크립트에서 치려면 `-T`와 `--yes`를 함께 줍니다. `-T`만 주고 `--yes`가 없으면 묻지 않고 `복원하지 않았다: 터미널이 아니다. 확인 없이 덮으려면 --yes를 준다.`를 찍고 1로 끝납니다.
+
+```bash
+docker compose run --rm --no-deps -T serve agent-os backup restore <이름> --yes --plugins-root /app/plugins --traces /data/traces --backups /data/backups
+docker compose run --rm --no-deps -T widget-admin widget-admin backup restore <이름> --yes --backups /data/backups
+```
+
+복원이 0이 아닌 코드로 끝나면 서버를 띄우지 않고 같은 백업으로 다시 칩니다. 두 쪽이 모두 `복원했다`로 끝난 뒤에 서버를 띄웁니다.
+
+```bash
+docker compose up -d --wait --wait-timeout 600
+```
+
+복원한 서버에서는 백업을 만든 때 살아 있던 로그인이 기한 안이면 다시 통합니다. 백업이 샜을 수 있거나 옛 서명 키로 만든 로그인 쿠키를 끊고 싶으면, 서버를 띄운 뒤 복원한 서버에서 `docker compose exec -T serve agent-os operator rotate-key`를 칩니다. 그 명령은 로그인 쿠키의 서명 키를 새로 바꿉니다. 도는 `serve`가 10초 안에 새 키를 쓰고, 그 뒤에는 옛 키로 서명한 쿠키로 보낸 요청이 `401`로 끝납니다. 쓰던 사용자는 화면의 로그인 갱신으로 이어 가거나 다시 로그인합니다. 이 명령은 쿠키의 서명 키만 바꾸므로, 갱신으로 이어지는 로그인까지 끊는 명령은 아닙니다.
+
+**백업 파일을 다른 배치에 넣기**
+
+새 서버에는 백업 볼륨이 비어 있습니다. 꺼내 둔 파일을 표준 입력으로 흘려 넣습니다. 쪽마다 한 줄이고, 서버를 띄우지 않은 채 칩니다.
+
+```bash
+docker compose run --rm --no-deps -T --entrypoint sh serve -c 'set -C; cat > /data/backups/<이름>.tar' < <파일>
+docker compose run --rm --no-deps -T --entrypoint sh widget-admin -c 'set -C; cat > /data/backups/<이름>.tar' < <파일>
+```
+
+`set -C`는 같은 이름의 파일이 이미 있으면 그 파일을 비우지 않고 넣기를 실패로 끝냅니다. `cannot create …: File exists`가 보이면 같은 이름의 백업이 이미 있다는 뜻이니 그 백업을 그대로 씁니다. 파일이 전송 도중 끊겨 반쯤 남았다면 같은 이름이 막혀 같은 오류가 납니다. 그 파일을 지우고 다시 넣습니다.
+
+```bash
+docker compose run --rm --no-deps -T --entrypoint rm serve /data/backups/<이름>.tar
+docker compose run --rm --no-deps -T --entrypoint rm widget-admin /data/backups/<이름>.tar
+```
+
+넣은 뒤에는 위 "복원하기"의 명령에 그 이름을 줍니다.
+
+**정기 백업(위젯 쪽)**
+
+Agent OS 쪽 정기 백업은 관리 화면의 백업 예약으로 겁니다. 위젯 쪽에는 화면이 없으므로 서버의 cron에 한 줄을 더합니다. root로 `crontab -e`를 쳐서 root의 crontab에 아래 줄을 붙입니다. 아래는 매일 03시에 백업을 만들고 가장 새 14개만 남기는 줄입니다.
+
+```
+0 3 * * * cd <묶음 폴더의 절대 경로> && docker compose run --rm --no-deps -T widget-admin widget-admin backup create --backups /data/backups --keep 14 >> <로그 파일의 절대 경로> 2>&1
+```
+
+- cron은 셸의 환경 변수도 작업 폴더도 물려주지 않습니다. `cd`로 묶음 폴더에 먼저 들어가야 합니다. `cd` 없이 치면 홈 폴더에서 `compose.yaml`을 찾다가 `no configuration file provided: not found`로 끝납니다.
+- `--keep <N>`(1 이상의 정수)은 새 백업을 만든 뒤, 명령으로 만든 성공한 백업 가운데 가장 새 N개만 남기고 오래된 것을 지웁니다(`오래된 백업을 지웠다: <이름>`이 찍힙니다). 밀려난 백업은 볼륨에서 없어지므로 남겨야 할 것은 먼저 서버 밖으로 꺼내 둡니다. 이 값을 주지 않으면 지우지 않아 백업이 볼륨에 계속 쌓입니다.
+- 줄이 도는지는 로그 파일에 `백업을 만들었다: <이름>`이 찍히는지로 봅니다. 위 줄을 매분(`* * * * *`)으로 바꿔 한 분 뒤 로그를 보고 되돌려도 됩니다.
+- 위젯 쪽 백업도 서버 밖으로 꺼내 두십시오(위 "서버 밖으로 꺼내기"). 볼륨에만 있는 백업은 서버를 잃으면 함께 잃습니다.
+
+### 새 판의 예시 플러그인 받기
+
+새 판의 이미지에는 그 판의 예시 플러그인이 `/usr/share/agent-os/plugins/<종류>` 아래에 들어 있습니다. 종류는 `agents`, `mcp`, `skills`, `models`입니다. 판을 올려도 이미 붙은 플러그인 볼륨은 갱신되지 않으므로, 필요한 예시 플러그인만 골라 받습니다. 어느 예시가 바뀌었는지는 그 판의 릴리스 노트의 "바뀐 예시 플러그인" 절에 있습니다.
+
+목록은 종류마다 봅니다.
+
+```bash
+docker compose run --rm --no-deps -T --entrypoint ls serve /usr/share/agent-os/plugins/agents
+```
+
+받기는 아래 한 줄입니다. 받은 파일은 플러그인 볼륨의 다른 파일처럼 uid 10001의 소유가 됩니다.
+
+```bash
+docker compose run --rm --no-deps -T --entrypoint cp serve -r /usr/share/agent-os/plugins/agents/<이름> /app/plugins/agents/
+```
+
+그 이름이 플러그인 폴더에 이미 있으면 `cp -r`이 같은 이름의 파일을 새 판의 것으로 덮고, 운영자가 더한 다른 파일은 그대로 둡니다. 운영자가 고친 `plugin.toml` 같은 파일이 말없이 사라지므로, 먼저 호스트로 꺼내 두십시오. 그다음 새 판의 것으로 바꾸려면 옛 폴더를 지운 뒤 받습니다.
+
+```bash
+docker compose cp serve:/app/plugins/agents/<이름> <호스트 폴더>/<이름>.before
+docker compose run --rm --no-deps -T --entrypoint rm serve -rf /app/plugins/agents/<이름>
+docker compose run --rm --no-deps -T --entrypoint cp serve -r /usr/share/agent-os/plugins/agents/<이름> /app/plugins/agents/
+```
+
+릴리스 노트의 "바뀐 예시 플러그인" 절에 `rules.toml: 바뀜`이 오르면, 규칙 파일(`plugins/rules.toml`)의 새 판 것이 바뀌었다는 뜻입니다. 이 파일은 운영자가 고쳐 쓰므로 받지 않고, 새 판의 것을 이미지에서 읽어 지금의 `plugins/rules.toml`과 견줍니다.
+
+```bash
+docker compose run --rm --no-deps -T --entrypoint cat serve /usr/share/agent-os/plugins/rules.toml
+```
 
 ### 이름 있는 볼륨 대신 호스트 폴더를 쓰려면
 
@@ -422,12 +548,111 @@ services:
 
 ## 11. 판을 바꿀 때
 
-판을 바꾸기 전에 먼저 그 판의 릴리스 노트에서 "올릴 때 할 일"을 읽으십시오. 끝자리만 오른 판은 올릴 때 손댈 것이 없고, `.env`의 `AGENT_OS_VERSION` 한 줄만 새 판 번호로 바꾼 뒤 `docker compose up -d`를 치면 됩니다. 가운데 자리가 오른 판은 그 노트가 무엇을 무엇으로 바꾸라고 적습니다. 판을 올리는 절차 전체는 이 안내가 다루지 않습니다.
+판을 바꾸기 전에 먼저 그 판의 릴리스 노트에서 "올릴 때 할 일"을 읽으십시오. 끝자리만 오른 판은 올릴 때 손댈 것이 없고, `.env`의 `AGENT_OS_VERSION` 한 줄만 새 판 번호로 바꾼 뒤 `docker compose up -d`를 치면 됩니다. 가운데 자리가 오른 판은 그 노트가 무엇을 무엇으로 바꾸라고 적습니다. 올리는 차례 전체는 아래 "판 올리기"에, 올린 판을 되돌리는 차례는 "판 되돌리기"에, 서버를 옮기는 차례는 "새 서버로 옮기기"에 있습니다.
 
 - 데이터베이스의 표를 새 판에 맞게 올리는 일은 `docker compose up -d`가 `migrate`로 합니다. 위젯 쪽 표도 `widget-admin-migrate`가 같은 방식으로 올립니다. 운영자가 따로 칠 명령은 없습니다.
 - 노트의 "올릴 때 할 일"이 `compose.yaml`을 바꾸라고 적은 판은 새 묶음의 `compose.yaml`로 통째로 바꿉니다. 운영자가 바꾼 것은 7절대로 `compose.override.yaml`에 두었으므로 통째로 바꿔도 잃는 것이 없습니다.
 - 노트의 "올릴 때 할 일"이 `proxy/` 아래의 파일(`site.conf`)을 바꾸라고 적은 판은 새 묶음의 파일로 바꾼 뒤 6절의 두 명령(문법을 보고, 다시 읽히기)을 칩니다. `docker compose up -d`는 프록시 컨테이너의 정의가 그대로면 다시 만들지 않으므로, 두 명령을 치기 전까지 프록시는 옛 설정으로 답합니다.
-- 표를 바꾼 판에서 그 앞의 판으로 되돌리면, 옛 판의 `migrate`가 `데이터베이스가 이 판보다 새롭습니다.`로 멈추고 `serve`가 뜨지 않습니다. 되돌리는 길은 올리기 전에 받아 둔 데이터베이스의 백업을 복원하는 것이고, 그 절차는 아직 이 안내에 없습니다.
+- 표를 바꾼 판에서 그 앞의 판으로 되돌리면, 옛 판의 `migrate`가 `데이터베이스가 이 판보다 새롭습니다.`로 멈추고 `serve`가 뜨지 않습니다. 되돌리는 길은 올리기 전에 받아 둔 백업을 복원하는 것이고, 그 절차는 아래 "판 되돌리기"에 있습니다.
+
+### 판 올리기
+
+먼저 지금 쓰는 판에 이 안내의 백업 명령이 있는지 봅니다. 백업 명령이 없는 판(이 안내보다 앞선 판)에서 올릴 때는 그 판에서 아래 2번의 백업을 칠 수 없습니다. 그 경우에는 올릴 때 보는 릴리스 노트의 "올릴 때 할 일"이 손으로 백업하고 되돌리는 차례를 적으므로, 아래 대신 그 노트를 따르십시오.
+
+백업 명령이 있는 판에서는 올리기 전에 두 쪽의 백업을 받아 서버 밖으로 꺼내 둡니다. 표를 바꾼 판에서는 이 백업이 되돌릴 유일한 길입니다. 묶음을 푼 폴더에서 아래 차례로 칩니다.
+
+1. 새 판의 릴리스 노트에서 "올릴 때 할 일"을 읽습니다. 그 노트가 `compose.yaml`이나 `proxy/` 아래의 파일을 바꾸라고 적었는지 봅니다.
+2. 서버를 멈추고 두 쪽을 백업해 서버 밖으로 꺼냅니다. 8절 "백업과 복원"의 명령 그대로입니다.
+
+   ```bash
+   docker compose stop serve widget-admin
+   docker compose run --rm --no-deps -T serve agent-os backup create --plugins-root /app/plugins --traces /data/traces --backups /data/backups
+   docker compose run --rm --no-deps -T widget-admin widget-admin backup create --backups /data/backups
+   docker compose cp serve:/data/backups/<이름>.tar <호스트 폴더>
+   docker compose cp widget-admin:/data/backups/<이름>.tar <호스트 폴더>
+   chmod 600 <호스트 폴더>/*.tar
+   ```
+3. 묶음을 푼 폴더의 사본을 남깁니다. 되돌릴 때 이 사본의 `compose.yaml`과 `.env`가 옛 판의 파일이 됩니다. 폴더에는 소유가 root인 키 파일(`tls/privkey.pem`, `portal/keys/portal.pem`)이 있어 운영자 계정의 `cp -a`는 `Permission denied`로 멈춥니다. `sudo`로 소유를 그대로 둔 채 복사합니다. 아래의 `agent-os`는 묶음을 푼 폴더의 이름으로 바꿉니다.
+
+   ```bash
+   cd ..
+   sudo cp -a agent-os agent-os.before
+   cd agent-os
+   ```
+4. 새 판의 묶음을 다른 폴더에 풀고(2절) 노트가 바꾸라고 한 파일을 바꿉니다. 노트가 `compose.yaml`을 바꾸라고 적었다면 새 묶음의 `compose.yaml`로 통째로 바꿉니다. 이어서 `.env`의 `AGENT_OS_VERSION`을 새 판 번호로 고칩니다.
+5. 띄우고 판을 확인합니다. `migrate`가 데이터베이스의 표를 새 판에 맞게 올린 뒤 서버가 뜹니다.
+
+   ```bash
+   docker compose up -d --wait --wait-timeout 600
+   docker compose ps serve --format '{{.Image}}'
+   ```
+
+   마지막 줄이 새 판 번호의 이미지(`…:<새 판>`)를 찍으면 올라간 것입니다.
+
+PostgreSQL 이미지만 같은 큰 판 안에서 바뀐 올림(`compose.yaml`의 `postgres@sha256:…`가 바뀐 판)에도 따로 할 일은 없습니다. 위 차례를 그대로 따릅니다.
+
+### 판 되돌리기
+
+올린 판에 문제가 있으면 올리기 전에 받아 둔 백업과 사본으로 되돌립니다. 올린 뒤에 쌓인 실행과 계정과 위젯 설정의 변경은 사라집니다. 지금 데이터를 남기려면 가장 먼저 위 "판 올리기"의 2번처럼 백업해 꺼내 둡니다. 되돌린 판은 그 백업을 읽지 못하므로 보관용입니다.
+
+1. 서버를 멈춥니다.
+
+   ```bash
+   docker compose stop serve widget-admin
+   ```
+2. 사본에서 `compose.yaml`과 `.env`를 되돌려, 판 번호가 옛 판이 되게 합니다. 올리면서 바꾼 다른 파일(`proxy/`의 파일 등)도 사본의 것으로 되돌립니다.
+
+   ```bash
+   cp ../agent-os.before/compose.yaml compose.yaml
+   cp ../agent-os.before/.env .env
+   grep '^AGENT_OS_VERSION=' .env
+   ```
+3. 올리기 전의 백업을 복원합니다. 판 번호를 먼저 되돌렸으므로 옛 판의 이미지에 든 복원 명령이 돕니다. 백업 파일이 서버의 백업 볼륨에 남아 있으면(`--keep`으로 정기 백업을 지우는 서버에서는 밀려나 없을 수 있습니다) `<이름>`만 줍니다. 볼륨에 없으면 8절의 "백업 파일을 다른 배치에 넣기"로 먼저 넣습니다.
+
+   ```bash
+   docker compose up -d --wait --wait-timeout 600 postgres widget-admin-postgres
+   docker compose run --rm --no-deps serve agent-os backup restore <이름> --plugins-root /app/plugins --traces /data/traces --backups /data/backups
+   docker compose run --rm --no-deps widget-admin widget-admin backup restore <이름> --backups /data/backups
+   ```
+4. 띄우고 판을 확인합니다.
+
+   ```bash
+   docker compose up -d --wait --wait-timeout 600
+   docker compose ps serve --format '{{.Image}}'
+   ```
+
+되돌리려는 옛 판에 복원 명령이 없으면(이 안내보다 앞선 판) 올릴 때 본 릴리스 노트의 "올릴 때 할 일"이 적은 손으로 되돌리는 차례를 따릅니다.
+
+### 새 서버로 옮기기
+
+옛 서버의 데이터를 새 서버로 옮깁니다. 새 서버에 까는 판은 옛 서버와 같거나 더 새 판입니다. 운영자가 채운 `.env`, 인증서, 사이트 파일, 프록시 설정은 백업에 들지 않으므로 묶음을 푼 폴더째 옮깁니다.
+
+1. 옛 서버에서 서버를 멈추고 두 쪽을 백업해 꺼냅니다(위 "판 올리기"의 2번).
+2. 백업 파일 둘과 묶음을 푼 폴더를 새 서버로 옮깁니다. 키 파일(`tls/privkey.pem`, `portal/keys/portal.pem`)의 소유와 권한이 그대로 남아야 합니다. 옮기는 도구가 소유를 보존하게 하십시오.
+
+   ```bash
+   # 옛 서버: 묶음 폴더의 윗 폴더에서
+   sudo tar -cpf agent-os-folder.tar <묶음 폴더 이름>
+   sudo chmod 600 agent-os-folder.tar
+   # 새 서버: 파일을 옮겨 둔 폴더에서
+   sudo tar -xpf agent-os-folder.tar
+   ```
+
+   `sudo`로 만들고 풀어야 키 파일의 소유(root)와 권한이 남습니다. 그 파일에는 `.env`의 비밀번호가 들어 있습니다. `tar`가 만든 파일은 읽기 권한이 열린 644이므로 두 번째 줄의 `chmod 600`으로 닫고, 옮기는 동안에도 다른 사용자가 읽지 못하게 합니다.
+3. 새 서버의 묶음 폴더에서 데이터베이스만 띄웁니다. 새 서버에는 볼륨이 하나도 없습니다.
+
+   ```bash
+   docker compose up -d --wait --wait-timeout 600 postgres widget-admin-postgres
+   ```
+4. 옮겨 온 백업 둘을 쪽마다의 백업 볼륨에 넣습니다. 8절 "백업 파일을 다른 배치에 넣기"의 두 줄입니다.
+5. 두 쪽을 복원합니다. 8절 "복원하기"의 명령입니다.
+6. 서버를 띄우고 확인합니다.
+
+   ```bash
+   docker compose up -d --wait --wait-timeout 600
+   ```
+
+   관리 화면에 로그인해 실행 목록과 위젯 설정이 옛 서버와 같은지 봅니다. 새 서버의 도메인이 옛 서버와 다르면 3절에서 공개 출처와 인증서, 사이트 파일을 새 도메인에 맞게 고친 뒤 4절로 확인합니다.
 
 ## 12. 데이터베이스 비밀번호 바꾸기
 
