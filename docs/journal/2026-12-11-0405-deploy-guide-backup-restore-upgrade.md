@@ -87,7 +87,9 @@ PR 직전 리뷰에 밀 주장으로 넘길 새 문장: "안내의 `rotate-key`�
 ## 검증 결과
 
 - `uv run python tools/run_checks.py`는 처음 맞는 한 바퀴를 마쳤다. check-notes, lint-imports, check-ticket, zizmor, check-instructions, check-type-escapes, pyright, pyright-linux, run-hooks, pytest(846.6초), web-verify(953.4초)가 모두 Passed다. 이 한 바퀴는 위 반영 일부가 들어가기 전에 시작했으므로, 반영 뒤에 `tests/tools/test_deploy_guide.py`(84개 통과), `tools/check_md_tables.py`, `tools/check_line_separators.py`(둘 다 출력 없이 종료)와 `uv run ruff check . && uv run ruff format --check .`(통과)를 다시 쳤다. 커밋 직전 판정은 그 커밋의 pre-commit이 갈음한다.
+- 커밋 `b4adfbb82`의 pre-commit은 두 번째 시도에서 통과했다. 첫 시도는 pytest의 `test_이_저장소의_추적_파일에_날것_줄_구분_문자가_없다`와 줄 구분 검사가 막았다. `probes/deploy_guide_wsl/results.tsv`의 한 기록(`walk.sh`가 `head -c`로 한글 중간을 자른 것)이 UTF-8이 아니었다. 끊긴 끝 바이트 둘(9610바이트에서 9608바이트)을 지우고 README에 적었으며, 그 검사와 시험을 다시 쳐 통과한 뒤 다시 커밋했다. 앞서 `run_checks.py`를 돌릴 때는 그 폴더가 아직 추적되지 않아 그 시험이 보지 않았고, 파일을 스테이지한 뒤의 pre-commit이 처음 잡았다(그 시험이 추적 파일만 본다는 것은 시험 이름에서 읽었다). 인용 대조 경고 여섯 건은 막지 않는 경고이고, 모두 "밀 주장"이나 제안 문장을 따옴표로 쓴 것이라 그대로 두었다.
 - 티켓 15의 검증 두 칸은 이 결과를 보고 맞다고 확인했다.
+- 임시물 정리: `C:\project\agent-guide-walk-dist`(묶음 둘)와 `agent-os-guide/*` 이미지 열 개(태그 기준)를 지웠다. 테스트 데이터베이스 컨테이너 `agent-os-test-postgres`(9일째 떠 있고 다른 세션이 쓴다)는 그대로 두었다.
 - 변경하지 않은 것: PR은 열지 않는다. 티켓 16(PR #706)과 겹치는 파일은 없다(`sibling_overlap` 결과 "함께 고친 파일 없음").
 
 ## 회고
