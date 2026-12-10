@@ -120,6 +120,27 @@
 이번 요청 범위: PR과 병합까지
 ```
 
+## 인계(PR 연 뒤)
+
+두 번째로 이어받은 세션(2026-12-11)이 위 "인계(커밋 뒤)"의 1을 마쳤다. 컨텍스트가 문턱을 넘은 채 경계 `PR 연 뒤`에서 새 세션에 넘긴다. 이 일지의 이 절은 커밋하지 않았다.
+
+- 푸시했고 PR을 열었다: [njh6803/agent-os#706](https://github.com/njh6803/agent-os/pull/706), 머리 브랜치 `feature/16-agent-os-restore-same-gaps`, base `dev`. 커밋은 둘이다(`50a13736f` 구현, `add177be9` 일지의 PR 직전 리뷰 판정). PR 본문은 위 "인계(커밋 뒤)" 1의 항목을 모두 담았다(`gh pr view 706`으로 읽는다). 푸시 직후 `get_status`는 검사 pending 9, skipped 2, `BLOCKED`(검사 대기)였다.
+- PR 직전 리뷰는 위 "PR 직전 리뷰"에 있다. 고칠 것은 없었다.
+- **남은 일(새 세션이 차례로 한다).** (가) `merge.md` 2의 봇 회차: 마지막 푸시 뒤 `@coderabbitai review` 코멘트를 남기고(새 세션이 남긴다. 이 세션은 남기지 않았다) `uv run python tools/wait_ci.py 706`을 백그라운드로 띄운다. (나) 반영은 `/pr-feedback`. (다) 위 "인계(커밋 뒤)" 2·3의 로컬 모델 시험 재시도와 기록, 티켓 `검증` 칸 닫기, 병합과 `sweep`. 시험은 `uv run --env-file ../../../.env python tools/llm_local.py run`을 `--yes` 없이 쳐 예상 비용이 위 표와 같으면 `--yes`로 친다(사용자가 이 순서를 골랐다). 무효 회차가 또 나면(회차 파일이 이미 하나 있다) 멈추고 보고한다.
+- 병합 전 일지 마무리: 위 "인계(커밋 뒤)"의 남은 일 1은 끝났으니 병합 전에 그 절을 정리하고 `## 다음`을 쓰고 `retro`를 돌린 뒤 푸시한다(`merge.md` 4).
+
+## 세 번째로 이어받은 세션(2026-12-11): 봇 회차와 로컬 모델 시험 둘째 회차
+
+- 봇 회차: `@coderabbitai review` 코멘트를 남기고 `wait_ci.py 706`을 돌렸다. 머리 `add177b`에서 CodeRabbit `Review completed`(실행 가능한 지적 없음), claude-review `지적 없음`, 나머지 검사 모두 SUCCESS(`llm`만 SKIPPED)였다. 고칠 것이 없어 범위의 파일은 그대로다.
+- 로컬 모델 시험 둘째 회차: 예상 비용 출력이 위 표와 같아 사용자의 앞선 답으로 확인을 갈음하고 `llm_local.py run --yes`를 쳤다. 이번에도 GPU 후보를 모두 띄우지 못해 무효 회차(종료 코드 2, 9초)로 끝났다(시험한 커밋 `add177be9`). 끝난 뒤 Runpod `list-pods`가 `{"pods":[]}`로 남은 파드가 없는 것을 손으로 봤다. 회차 파일은 `round-0002-20261210T161740Z.json`이고 연달은 무효 회차가 둘이다. 규약대로 다시 띄우지 않고 멈춰 사용자에게 보고한다. 통과 기록이 없어 병합하지 않았다.
+- 사용자가 "시간을 두고 다시 시도"를 골라 같은 명령을 한 번 더 쳤다. 셋째 회차도 같은 까닭의 무효 회차(종료 코드 2, 회차 파일 `round-0003-20261210T171959Z.json`)였다. 끝난 뒤 Runpod `list-pods`가 `{"pods":[]}`라 남은 파드는 없다(손으로 봤다). 연달은 무효 회차가 셋이다.
+- 사용자가 다시 "시간을 두고 다시 시도"를 골랐다. 시험 전에 Runpod `get-capacity`(Secure Cloud, GPU 1개)를 읽었더니 A40만 `Low`(적지만 있음)이고 RTX A5000과 RTX 3090은 `unavailable`이었다. 승인받은 비용 안이라 A40이 있는 동안 한 번 더 쳤다(`llm_local.py run --yes`). 넷째 회차도 무효(종료 코드 2, 15초)였다. A5000과 3090은 재고 없음(HTTP 400), A40 두 대 후보는 파드 하나(`x2tk2izrroz8bz`)가 2초 만에 만들어졌고 다른 하나가 `This machine does not have the resources to deploy your pod`(HTTP 400)로 실패해 apply가 실패했으며, 공유 A40 한 대도 재고 없음이었다. 끝난 뒤 `list-pods`가 `{"pods":[]}`라 남은 파드는 없다(손으로 봤다). A40 파드는 몇 초만 떠 있었으니 과금은 아주 작았을 것으로 본다(어림). 출력에 `Reading the deprecated pod attributes from the GraphQL API failed`(401) 경고가 있었으나 오류가 아닌 경고였다.
+- 이 회차 출력의 "연달은 무효 회차 1번"은 상태 폴더가 새로 만들어져(`records/`에 이번 회차 파일 `round-0001-20261210T184629Z.json`만 있다) 앞 회차 파일 셋이 보이지 않아서 나온 값이다. 일지 기준으로는 연달은 무효 회차가 넷이다(손으로 `ls`로 봤다).
+- 사용자가 "지금 재시도 한 번 해"라고 해서 다섯째로 `llm_local.py run --yes`를 쳤고 **통과했다**(종료 코드 0, 회차 파일 `round-0002-20261210T224814Z.json`. 위 상태 폴더 재생성 때문에 번호가 0002다). A5000 두 대와 3090 두 대 후보는 재고 없음이었고, A40 두 대 후보는 한 대가 `This machine does not have the resources to deploy your pod`로 실패해 apply가 실패했으며, 마지막 후보 공유 A40 한 대가 떠서 시험을 돌렸다(출력 `띄운다: shared / A40 x 1`).
+  - **기록 묶음**(명령이 찍은 값). 시험한 커밋 `add177be92820a4b768475d6299ab670c446ad2d`. 모델 `GotoAI-Inc/gemma-4-26B-A4B-it-W4A16`, `openai/gpt-oss-20b`. 엔진 vLLM 0.33.0(이미지 `vllm/vllm-openai:v0.33.0`). 서버 옵션은 `--enable-auto-tool-choice`, 모델마다 `--tool-call-parser gemma4`·`openai`, 첫 모델에 `--max-model-len 32768 --revision fdb4e380603cf157783227bd790bfbe921b64610`, 둘 다 `--gpu-memory-utilization 0.45 --kv-cache-memory=4294967296`. GPU A40, 배치 `shared`(한 대에 두 모델). 통과 4(`4 passed, 9623 deselected in 45.42s`). 토큰 합계 6,305(입력 6,191, 출력 114), 모델 호출 4건, 트레이스 2개(트레이스를 남기지 않은 LLM 테스트 2개는 세지 못했다). 걸린 시간 370초. 단가 시간당 $0.59(가격표 2026-11-13의 웹 요약 값이라 원문과 대조하지 않은 어림). 370초 × $0.59/시간 ≈ $0.06(계산한 값이고 실제 청구액은 보지 않았다). Terraform 출력에서 가린 것이 있었다(`terraform_output_masked: true`).
+  - 끝난 뒤 Runpod `list-pods`가 `{"pods":[]}`라 남은 파드가 없다(손으로 봤다). 이 기록은 시험한 커밋(`add177be9`)과 지금 브랜치 끝의 차이가 일지와 티켓뿐이라 유효하다(`git diff --name-only add177be9 HEAD`로 아래 푸시 전에 다시 본다).
+  - 이 PR의 봇 회차(CodeRabbit·claude-review 모두 지적 없음)는 고친 것이 없어 범위가 같다.
+
 ## 이 세션이 쓴 줄
 
 - 세션 제목은 인계 직전까지 `feature/16-agent-os-restore-same-gaps`였다.
@@ -127,3 +148,45 @@
 - 열기가 폴더 오류로 멈췄다(`page=` 뒤 "새 세션 화면의 입력창 묶음에서 폴더 경로를 찾지 못했다"). 지시문은 보내지 않은 채 새 세션 화면에 남았고, 사람이 환경과 모델을 고쳐 보낸다.
 - (이어받은 세션) 세션 제목은 인계 직전까지 `feature/16-agent-os-restore-same-gaps`였다. 경계 `커밋 뒤`에서 인계한다. 제목을 `feature/16-agent-os-restore-same-gaps (인계함)`으로 바꿨고, 워크트리 잠금은 이미 풀려 있었다(`git worktree unlock`이 `is not locked`).
 - open-session을 부른다 2026-12-10T15:27:46Z
+- (두 번째로 이어받은 세션) 세션 제목은 인계 직전까지 `feature/16-agent-os-restore-same-gaps`였다. 경계 `PR 연 뒤`에서 인계한다. 제목을 `feature/16-agent-os-restore-same-gaps (인계함)`으로 바꾼다.
+
+지시문(두 번째 인계. 받는 세션의 첫 메시지).
+
+```
+다음 작업: .scratch/ops-backup-upgrade/issues/16-agent-os-restore-same-gaps.md. 위젯 쪽 복원 명령에서 고친 틈 여섯을 Agent OS 쪽 복원 명령에도 막는 일
+다음 단계: PR 반영·병합
+어디서: 새 세션. git worktree list에서 그 브랜치가 체크아웃된 자리를 찾아 워크트리면 EnterWorktree(path)로 들어가고 주 체크아웃이면 거기서 잇는다
+시작 프롬프트: /implement .scratch/ops-backup-upgrade/issues/16-agent-os-restore-same-gaps.md
+브랜치: feature/16-agent-os-restore-same-gaps
+모델: Sonnet 5.5 / high. 2의 잇는 지시문
+읽을 것: docs/journal/2026-12-10-2310-agent-os-restore-same-gaps.md 전체, 끝의 "인계(PR 연 뒤)" 절이 남은 일이고 그 앞 "인계(커밋 뒤)" 2·3이 로컬 모델 시험 절차다
+이어받을 상태: 인계: PR 연 뒤. PR njh6803/agent-os#706이 열려 있고(커밋 둘 푸시 끝, 봇 회차는 시작 전이라 첫 `@coderabbitai review` 코멘트는 이 세션이 남긴다), 로컬 모델 시험 재시도·티켓 검증 칸 닫기·병합이 남았다. 일지는 docs/journal/2026-12-10-2310-agent-os-restore-same-gaps.md 이고 "인계(PR 연 뒤)" 절과 이 지시문을 쓴 수정을 인계한 세션이 커밋하지 않은 채 두었다
+확인할 선행 조건: Runpod GPU 재고가 풀렸는지는 확인하지 못했다(시험을 쳐 봐야 안다).
+이번 요청 범위: PR과 병합까지
+```
+- open-session을 부른다 2026-12-10T15:55:42Z
+- (세 번째로 이어받은 세션) 제목을 `feature/16-agent-os-restore-same-gaps`로 바꾸고 `EnterWorktree`로 들어와 이어 갔다. 병합 전의 봇 회차, 로컬 모델 시험(무효 넷 뒤 다섯째에 통과), 티켓 검증 칸 닫기, 일지 마무리를 했다.
+
+> 사용자(로컬 모델 시험이 연달아 무효가 된 뒤 고른 답, 세 번): "1" — 다시 시도(시간을 두고). 마지막 "1" 뒤 이어서 "지금 재시도 한 번 해"라고 했고 그 회차가 통과했다.
+
+## 회고
+
+후보 넷을 냈다. 승인 1, 기각 3, 넘김 0이다.
+
+- **승인: `llm-local-sweep-wipes-other-branch-records`(대기열 새 항목, 1회차).** 사건: 이 PR의 로컬 모델 시험이 무효 회차를 셋 쌓은 뒤 넷째 회차에서 `records/`가 새로 만들어져 출력이 "연달은 무효 회차 1번"을 찍었다. 그때 상태 폴더 루트에는 이 브랜치 폴더 하나만 있고 나머지 스물일곱 브랜치는 `.guard` 파일만 있었다(`ls`로 손으로 봤다). `sweep`이 브랜치와 상관없이 잠금이 풀린 모든 폴더를 지우는 코드(읽었다)와 맞는다. 층: 코드가 도구에서 막는 것이 가장 높은 층이다(지침이 아니라 `sweep`의 판정). 되돌림: 도구와 시험 한 PR이다. 고침(도구의 버그)이라 사건 하나로 반영하되 이 PR은 티켓 16의 범위가 아니라 대기열에 둔다. 원인(다른 세션의 `sweep`)은 어림이고 어느 세션이 쳤는지는 보지 않았다.
+- **기각: 티켓을 주 체크아웃 경로로 잘못 읽었다.** 사건은 이 세션에서 한 번이고 편집 전에 알아 바로잡았다. 손해가 없다.
+- **기각: 연달은 무효 회차 때 사용자에게 보고하는 규칙이 불필요한 멈춤을 만들었다.** `merge.md` 3의 규칙대로 멈춰 보고했고 사용자가 재시도를 골라 다섯째 회차가 통과했다. 규칙이 그대로 작동한 것이다.
+- **기각: 띄우기 전에 `get-capacity`로 재고를 확인하게 하자.** 이 세션이 재 보니 A40이 `Low`였는데도 두 대 후보의 한 대와 공유 A40 후보가 실패했고, 다섯째에야 공유 A40이 떴다. 재고 표시가 띄우기의 성패를 가르지 못해 사전 확인이 무효 회차를 줄인다는 근거가 없다.
+
+## 다음
+
+PR njh6803/agent-os#706은 봇 회차(CodeRabbit·claude-review 모두 지적 없음)와 로컬 모델 시험(통과)을 마쳤고, 이 일지를 푸시한 뒤 병합한다. 병합 뒤 `llm_local.py sweep`을 친다(`merge.md` 3).
+
+병합 뒤 이어질 일.
+
+- **폴더 묶음 멤버가 자기를 가리키는 링크일 때 `verify_bundle`·`restore_folder`가 `RecursionError`로 끝나는 틈**(티켓 16 "범위 밖"). 고침은 `_bundle`에 `_copy_member`와 같은 `isfile()` 검사를 더하고 두 메서드의 시험을 쓰는 것이다. 후속 티켓 후보다.
+- **`_tail_of`가 도구의 표준 에러 임시 파일을 통째로 읽는다**(PR 직전 CodeRabbit CLI의 Minor, 이번 PR에서 고치지 않았다. `origin/dev`도 같았다). 줄 단위로 읽으며 거르는 방식은 별도 티켓감이다.
+- **대기열 `llm-local-sweep-wipes-other-branch-records`**(이 세션이 새로 썼다). 다음 로컬 모델 시험 때 `llm_local.py`를 만지는 chore가 있으면 함께 본다.
+- 워크트리 `14-standalone-backup-restore-roundtrip`이 같은 세 파일(`src/agent_os/adapters/backups.py`, `tests/test_backup_restore_command.py`, `widget-admin/src/widget_admin/backups.py`)을 고치므로, 나중에 병합하는 쪽에서 글자 충돌이 날 수 있다. 14를 이어받는 세션이 이 PR의 병합 뒤 `origin/dev`를 합칠 때 본다.
+- `kill -9` 시험 정리의 `SIGKILL` 갈래는 리눅스에서만 달라져 이 PC(윈도)에서는 돌려 보지 못했다. CI의 `python` 잡은 이 PR에서 통과했다(리눅스에서 돌았을 것으로 본다. `ci.yml`의 `runs-on`이 ubuntu인 것은 앞 세션이 읽었다).
+- 주 체크아웃 미갱신: 루트는 `dev`다. 새 세션을 열면 `tidy-checkouts`를 먼저 돈다.

@@ -59,4 +59,4 @@
 
 ### 검증
 
-- [ ] `CLAUDE.md`의 검증 명령이 모두 초록이다. `src/agent_os/adapters/`를 고치므로 `-m llm`과 로컬 모델 시험(`--yes` 없이 쳐 비용을 사용자에게 보인 뒤)도 친다. 이 칸은 로컬 모델 시험이 통과한 뒤에 닫는다(문서만 바꾸는 커밋). 지금까지 `tools/run_checks.py`, ruff 둘, `-m llm`(24개 통과), 카나리아(통과 4)는 초록이다. 로컬 모델 시험의 첫 회차는 GPU 재고 없음으로 무효였고, 시험은 커밋한 뒤여야 기록이 유효해서 PR을 연 뒤 다시 돌린다(일지 2026-12-10-2310-agent-os-restore-same-gaps)
+- [x] `CLAUDE.md`의 검증 명령이 모두 초록이다. `src/agent_os/adapters/`를 고치므로 `-m llm`과 로컬 모델 시험(`--yes` 없이 쳐 비용을 사용자에게 보인 뒤)도 친다. `tools/run_checks.py`, ruff 둘, `-m llm`(24개 통과), 카나리아(통과 4)가 초록이다. 로컬 모델 시험은 커밋 `add177be9`에서 통과했다(두 모델, 공유 A40 한 대, 4개 통과). 앞의 GPU 재고 없음 무효 회차 넷과 통과 기록은 일지 2026-12-10-2310-agent-os-restore-same-gaps에 있다
