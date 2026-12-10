@@ -16,8 +16,8 @@ export interface RunOptions {
   readonly cwd?: string;
   readonly env?: NodeJS.ProcessEnv;
   readonly timeoutMs: number;
-  /** 주면 표준 입력으로 넣고 닫는다. 없으면 표준 입력은 비어 있다. */
-  readonly input?: string;
+  /** 주면 표준 입력으로 넣고 닫는다. 없으면 표준 입력은 비어 있다. 바이트(백업 파일)도 그대로 넣는다. */
+  readonly input?: string | Uint8Array;
 }
 
 // 제한 시간에 죽이고 나서 `close` 를 더 기다리는 상한.
@@ -143,8 +143,13 @@ export class Compose {
     rest: readonly string[],
     timeoutMs: number,
     files: readonly string[] = [],
+    input?: string | Uint8Array,
   ): Promise<Outcome> {
-    return run("docker", this.args(files, rest), { cwd: this.dir, timeoutMs });
+    return run("docker", this.args(files, rest), {
+      cwd: this.dir,
+      timeoutMs,
+      ...(input === undefined ? {} : { input }),
+    });
   }
 
   async ensure(

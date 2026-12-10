@@ -490,7 +490,13 @@ class LocalBackups:
 
     def _pipe_restore(self, dump: IO[bytes]) -> StepResult:
         """`pg_restore -f -`의 출력을 앞머리 문장과 함께 `psql`의 한 트랜잭션에 흘려 넣는다."""
-        with tempfile.TemporaryFile() as restore_errors, tempfile.TemporaryFile() as psql_errors:
+        # 도구의 오류 글을 받는 임시 파일도 덤프처럼 백업 폴더에 둔다. 단독 배포의 compose는 serve의
+        # 루트를 읽기 전용으로 두고 tmpfs를 `/home/agentos`에만 달아 기본 임시 폴더에 쓸 수 없는
+        # 반면, 백업 폴더는 이 명령이 쓸 수 있어야 하는 볼륨이다.
+        with (
+            tempfile.TemporaryFile(dir=self._directory) as restore_errors,
+            tempfile.TemporaryFile(dir=self._directory) as psql_errors,
+        ):
             started: list[subprocess.Popen[bytes]] = []
             try:
                 try:
