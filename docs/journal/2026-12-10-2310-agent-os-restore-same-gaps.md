@@ -1,0 +1,88 @@
+# 2026-12-10 (23:10) Agent OS 쪽 복원 명령에도 위젯 쪽에서 고친 틈 여섯을 막는다 (ops-backup-upgrade 16)
+
+브랜치 `feature/16-agent-os-restore-same-gaps`, 워크트리 `.claude/worktrees/16-agent-os-restore-same-gaps`(기준 `origin/dev`). 모델 Sonnet 5.5. 이 일지는 컨텍스트가 인계 문턱을 넘어 `셀프 리뷰 직전` 경계에서 새 세션에 넘기며 만들었다. 커밋하지 않았고 `## 다음`도 쓰지 않았다. 새 세션이 이 파일을 이어 쓰고 커밋한다.
+
+## 사용자 프롬프트
+
+> 사용자: .claude/skills/implement/SKILL.md 를 읽어 그대로 따른다. (...) 인자: .scratch/ops-backup-upgrade/issues/16-agent-os-restore-same-gaps.md
+> 다음 작업: .scratch/ops-backup-upgrade/issues/16-agent-os-restore-same-gaps.md. 위젯 쪽 복원 명령에서 고친 틈 여섯을 Agent OS 쪽 복원 명령에도 막는 일
+> 다음 단계: 구현 / 브랜치: feature/16-agent-os-restore-same-gaps / 모델: Sonnet 5.5 / high / 이번 요청 범위: PR과 병합까지
+
+시작 프롬프트는 `/implement .scratch/ops-backup-upgrade/issues/16-agent-os-restore-same-gaps.md`였다. 나란히 여는 2 중 2번째 세션이라 `tidy-checkouts`는 돌지 않았다(첫 세션 몫).
+
+### 이어받은 세션의 선택 화면 답(2026-12-10, 이어받은 세션)
+
+> 사용자(`-m llm` 시험 묻기에 고른 답): 돌려도 된다 (Recommended) — `uv run --env-file ../../../.env pytest -m llm`을 칩니다. 데이터베이스 시험 컨테이너가 떠 있어야 하고, 실제 모델 호출 비용이 듭니다. 액수는 이 세션이 재 보지 않아 모릅니다(호출 수가 적은 calc 예시 중심이라 크지 않을 것으로 어림합니다). 통과 수와 토큰 합계를 일지와 PR 본문에 적습니다.
+> 사용자(로컬 모델 시험 묻기에 고른 답): 예상 비용부터 뽑는다 (Recommended) — `uv run --env-file ../../../.env python tools/llm_local.py run`을 `--yes` 없이 칩니다. 독스트링이 예상 비용(GPU 후보마다 단가, 서버 수, 어림 30분)만 찍고 끝난다고 적어 서버를 빌리지 않습니다(이 세션이 직접 친 적은 없어 코드와 문서를 읽은 근거입니다). Terraform이 없으면 이 단계에서 멈출 수 있습니다. 찍힌 비용을 보여 드리고, 실제로 돌릴지는 그때 다시 묻습니다.
+
+요약: `.env`를 명령이 `--env-file`로 읽는 것을 두 시험 모두 허락받았다. `-m llm`은 고친 코드가 정해진 뒤에 한 번 돌린다. 로컬 모델 시험은 `--yes` 없이 예상 비용만 찍어 사용자에게 보인 뒤, `--yes`로 실제 서버를 빌릴지 다시 묻는다.
+
+예상 비용은 `uv run --env-file ../../../.env python tools/llm_local.py run`(`--yes` 없음, 종료 코드 4, 아무것도 띄우지 않았다)이 찍은 값이다. 후보 차례대로 RTX A5000 파드 2(시간당 $0.54, 어림 30분 $0.27, 최악 90분 $0.81), RTX 3090 파드 2(최악 $1.50), A40 파드 2(최악 $1.77), 공유 A40 파드 1(최악 $0.88)이고, 단가는 2026-11-13에 웹 요약에서 읽은 값이라 원문과 대조하지 않은 어림이다(출력이 그렇게 적었다).
+
+> 사용자(로컬 모델 시험의 비용 확인 묻기에 고른 답): 돌린다 (Recommended) — `uv run --env-file ../../../.env python tools/llm_local.py run --yes`를 칩니다. 위 비용 안에서 서버를 빌려 시험하고 타이머와 정리 단계로 서버를 지웁니다. 출력의 '파드'는 빌린 서버 한 대를 말하고, 마지막 후보는 두 모델이 A40 한 대를 나눠 써 최악 $0.88입니다. 소요 시간 30분은 코드의 가정값(어림)이고 재 본 값이 아닙니다. 한 모델이라도 실패하면 병합하지 않고 보고합니다.
+
+요약: 위 예상 비용을 보인 뒤 사용자가 `--yes`로 실제 서버를 빌려 돌리는 것을 허락했다.
+
+그 회차는 GPU 후보 넷이 모두 재고 없음이라 무효(종료 코드 2)로 끝났다(아래 검증). 그래서 이어 사용자에게 한 번 더 물었다.
+
+> 사용자(로컬 모델 시험이 재고 없음으로 시작하지 못한 뒤 고른 답): PR을 연 뒤 같은 시험을 다시 돌린다 (Recommended) — 커밋과 PR을 먼저 만들고 재고가 풀릴 시간을 번 뒤, 같은 순서(RTX A5000 두 대, RTX 3090 두 대, A40 두 대, A40 한 대)로 다시 띄웁니다. 앞 후보가 뜨면 뒤 후보는 시도하지 않아 비용은 그 후보 하나분에 가까운데, 앞선 A40 시도처럼 두 대 중 한 대만 뜨다 실패하면 잠깐 뜨는 값이 더 들 수 있습니다. 어림 30분 기준 $0.27~$0.59, 타이머가 지우는 최악 90분 기준 $0.81~$1.77입니다(단가는 2026-11-13 웹 요약 값이고 원문과 대조하지 않았습니다. 타이머의 90분 값은 코드가 적은 대로 띄워 본 적이 없습니다). 또 재고가 없으면 연달은 무효 회차 둘이라 멈추고 보고합니다. 두 모델이 통과하면 그 뒤에 병합합니다.
+
+요약: 시험은 이 변경을 커밋한 뒤에 돌려야 기록이 유효하다(`operations.md` LLM 테스트의 "기록과 유효함". 시험한 커밋과 브랜치 끝의 차이가 `src/agent_os/adapters/`를 건드리면 다시 돌린다). 그래서 커밋하고 PR을 연 뒤 같은 시험을 다시 돌린다. 다시 돌릴 때는 `--yes` 없이 친 예상 비용 출력이 위 표와 같으면 이 답으로 확인을 갈음하고, 다르면 다시 묻는다. 또 무효 회차면 연달은 둘이므로 멈추고 보고한다.
+
+## 한 일
+
+- 세션 제목을 브랜치 이름으로 바꾸고 `EnterWorktree`로 워크트리에 들어가 브랜치 `feature/16-agent-os-restore-same-gaps`를 땄다. `uv sync`와 `pnpm -C web install --frozen-lockfile`을 쳤다. 티켓 `Status:`를 `in-progress`로 바꿨다.
+- **표의 읽기 여섯이 모두 맞았다.** 고치기 전 판에서 새 시험을 돌려 모두 빨간 것을 봤다. 틈 1은 64KiB 넘는 `CONTEXT:` 줄의 값이 표준 에러에 남았고(만들기 명령 쪽도 같다), 틈 2는 `ValueError: Exceeds the limit (4300 digits)`, 틈 3은 디렉터리 멤버에서 `_MissingMember`가 안 잡히고 자기를 가리키는 링크 멤버에서 `RecursionError`까지 났다, 틈 4는 일곱 변수가 그대로 도구 환경에 남았고, 틈 5는 `OSError`가 그대로 올라왔으며, 틈 6은 `\r\n`으로 끝난 두 글이 이어 붙었다.
+- 고침(작업 트리에 있고 커밋하지 않았다):
+  - `src/agent_os/http/backups.py`: `version_key`가 숫자를 `int()`로 바꾸지 않고 `(앞의 0을 뗀 글자 수, 글자)`로 견준다. 정규식의 숫자 길이에 상한이 없다.
+  - `src/agent_os/adapters/backups.py`: `LocalBackups(..., tool_error_lines=)`를 더했다(거르는 규칙을 조립이 넘기고, 꼬리를 자르기 전에 부른다. 없으면 도구의 글을 싣지 않는다). `_tool_environment`가 `PGHOSTADDR`·`PGHOST`·`PGPORT`·`PGUSER`·`PGDATABASE`·`PGSERVICE`·`PGSERVICEFILE`도 뺀다. `_copy_member`가 일반 파일일 때만 연다. `verify_dump`·`restore_database`가 `_MissingMember`를 잡아 `database.pgdump를 찾지 못했다.` 한 줄로 실패한다. `inspect`가 `is_file()`의 `OSError`를 읽지 못한 백업으로 돌려준다. 두 도구의 글을 비지 않은 것만 줄바꿈으로 잇는다.
+  - `src/agent_os/main.py`: `_backup_volume`이 `without_data_lines`를 `tool_error_lines`로 넘긴다.
+  - `widget-admin/src/widget_admin/backups.py`: 9자리 상한(`{1,9}`)을 같은 방법으로 고쳤다.
+  - `.claude/rules/adapters.md`: 도구 환경에서 뺀 변수와 거르는 자리 문장을 고쳤다.
+  - 시험 정리: `kill -9` 시험 셋(`tests/test_backup_restore_command.py`, `tests/test_backup_command.py`, `tests/widget_admin/test_backup_command.py`)의 정리 단계가 이미 `SIGKILL`을 보낸 sleeper에 `SIGTERM`을 다시 보내지 않는다. 티켓 체크박스는 복원 시험 하나만 말했고 나머지 둘은 같은 결함이라 함께 고쳤다. 이 갈래는 리눅스에서만 달라지므로 이 PC(윈도)에서는 돌려 보지 못했다.
+- 시험: `tests/test_backup_restore_command.py`에 틈 1·3·4·5·6 시험을 더했다. 어댑터 수준은 틈 1 하나, 틈 3 넷(디렉터리와 링크 곱하기 `verify_dump`·`restore_database`), 틈 4 하나, 틈 5 하나, 틈 6 둘(도구의 글 끝에 줄바꿈이 없거나 있는 두 변형)이고, 명령 수준은 틈 3 둘(디렉터리, 링크)과 틈 5 하나다(명령 수준 틈 3은 셀프 리뷰의 표준 축이 빠졌다고 짚어 이어받은 세션이 더했다. 이 단락의 수는 시험 이름과 매개변수를 센 것이다), `tests/test_backup_command.py`에 만들기 쪽 틈 1 시험, `tests/test_backup_rules.py`와 `tests/widget_admin/test_backup_rules.py`의 제품 판 표에 긴 숫자 줄들을 더했다. 위젯 쪽 표의 `UNREADABLE` 두 줄은 새 기대로 고쳤다. 틈 2의 "10자리 숫자인 이 빌드의 판" 줄은 구현 전에도 Agent OS 쪽에서 초록이었다(int가 받는다). 위젯 쪽 `{1,9}`에서 빨간 것은 봤다.
+- 첫 커밋 시도가 pre-commit의 `mutation tables`(`tools/mutate.py --staged`)에 막혔다(종료 코드 1, 다른 검사는 모두 Passed). `.scratch/ops-backup-upgrade/probes/backup_create_mutations.toml`의 5번 변이("서버의 주소 환경 변수를 도구의 환경에 싣는다")가 가리키던 원문 `environment = {k: v ... if k != _DATABASE_URL_ENV}`가 `_tool_environment`를 고치며 사라졌기 때문이다. 원문을 새 줄 `dropped = {_DATABASE_URL_ENV, *_CONNECTION_TARGET_ENV}`로, 바꿀 글을 `dropped = {*_CONNECTION_TARGET_ENV}`(주소 환경 변수만 빼는 목록에서 뺀다)로 고쳤다. `tools/mutate.py --check`가 변이 7개 모두 원문이 한 번씩 있다고 했고, 같은 표의 5번을 돌리니 기대대로 빨갰다(손으로 봤다. `uv run python tools/mutate.py <표> 5`, `test_도구에는_비밀번호가_환경_변수로만_가고_연결_문자열은_가지_않는다` 하나 실패). 고친 소스를 가리키는 다른 표의 변이 41개는 문제가 없었다(검사 출력).
+- 티켓에 "구현 메모" 절을 더하고 체크박스를 `검증` 하나만 빼고 닫았다.
+
+## 결정
+
+- 틈 1의 자리: 거르는 규칙은 `http/backups.py`의 `without_data_lines` 한 곳에 둔다. 어댑터는 `http`를 가져오지 못하므로 조립(`main.py`)이 `tool_error_lines`로 넘긴다. 포트 `BackupVolume`의 모양은 바뀌지 않았다. 넘기지 않으면 `""`을 돌려주는(거르지 않은 글이 나가지 않는) 쪽을 골랐다.
+- 틈 2: 상한을 두지 않고 글자로 견준다(티켓이 허락한 방법 가운데 앞의 것).
+
+## 검증(여기까지의 결과)
+
+- 첫 `uv run python tools/run_checks.py`(셀프 리뷰 전 코드)는 종료 코드 0이었다. 단계 check-ticket, check-notes, lint-imports, zizmor, check-instructions, check-type-escapes, pyright-linux, pyright, run-hooks, pytest(725.7초), web-verify(821.5초)가 모두 Passed였다.
+- **셀프 리뷰를 반영해 코드가 정해진 뒤 `tools/run_checks.py`를 다시 쳤다(23:29 시작).** 마지막 코드·시험·규칙 파일의 수정 시각이 23:27:55이고 티켓 수정이 23:28:33이라 이 실행은 최종 코드로 돌았다(`stat -c '%y %n'`으로 파일마다 수정 시각을 손으로 봤다). 종료 코드 0, check-notes, lint-imports, check-ticket, zizmor, check-instructions, check-type-escapes, pyright, pyright-linux, run-hooks(228.2초), pytest(1047.0초), web-verify(1076.8초)가 모두 Passed였다. 이 실행 뒤에 더한 것은 새 카나리아 명세와 이 일지뿐이다.
+- `uv run ruff check .`와 `uv run ruff format --check .`가 통과했다(최종 코드에서 다시 쳤다. All checks passed, 2877 files already formatted).
+- **`uv run --env-file ../../../.env pytest -m llm`**: `24 passed, 9603 deselected in 989.28s (0:16:29)`, 종료 코드 0. 출력의 줄은 `LLM 토큰 합계 267,576(입력 262,359, 출력 5,217). 트레이스 30개, 모델 호출 63건. 트레이스를 남기지 않은 LLM 테스트 2개는 세지 못했다.`다. 사용자가 이 시험의 `.env` 읽기와 비용을 허락했다(위 선택 화면). 세션은 `.env`의 값을 읽지 않았고 명령이 `--env-file`로만 읽었다.
+- **로컬 모델 시험(`tools/llm_local.py run --yes`): 첫 회차가 무효(종료 코드 2)였다.** 실패가 아니고 시험이 시작하지 못했다. GPU 후보 넷(RTX A5000 두 대, RTX 3090 두 대, A40 두 대, 공유 A40 한 대)이 모두 `There are no longer any instances available with the requested specifications`(HTTP 400)로 띄워지지 못했다. A40 두 대 후보에서는 파드 하나(`6oav1yronl3gi8`)가 3초 만에 만들어졌다가 다른 하나가 실패해 apply가 실패했다. 끝난 직후와 위 선택 화면을 묻기 전, 두 번 Runpod `list-pods`로 남은 파드가 없는 것을 손으로 봤다(`{"pods":[],...}`). 연달은 무효 회차는 1번이고, 회차 파일은 `C:\Users\User\.agent-os\llm-local\feature%2F16-agent-os-restore-same-gaps\records\round-0001-20261210T144033Z.json`이다. 이 회차의 기록 묶음의 `commit`은 `65f00b44a`(기준 브랜치의 머리, 이 변경을 커밋하기 전)라 통과했더라도 병합의 근거가 되지 못했다. 사용자의 답에 따라 커밋하고 PR을 연 뒤 같은 시험을 다시 돌린다. 결과는 다시 돌린 뒤 이 절에 더한다.
+- **카나리아(`.claude/rules/adapters.md`를 바꿨다).** 이 PR이 새로 쓴 두 문장(도구 환경에서 `PGHOSTADDR`를 빼는 까닭, 오류 글을 자르기 전에 거르는 까닭)은 기존 명세의 `expect`에 없어 새 명세 `.scratch/ops-backup-upgrade/probes/canary/adapters_rule_backup_restore_gaps.toml`을 더해 실제로 돌렸다(`uv run python tools/canary.py <명세> <스크래치 출력 디렉터리>`, claude 2.1.325). 통과 4, 실패 0, "없음" 섞임 0이었다. 실험군 셋이 두 구절을 글자 그대로 옮겼고 대조군은 "없음"이었다. 같은 파일을 원천으로 삼는 다른 열한 명세(복원·백업 잠금 포함)는 `--preflight`가 통과 11이었다(이 PR 안에서 `claude`로 다시 돌리지 않았다. 그 문장들을 건드리지 않아 `operations.md`의 갈음 조건 가운데 "같은 PR 안에서 같은 claude 판으로 통과했다"는 채우지 못했지만, 새 문장은 새 명세로 확인했다). 새 명세의 모양은 `--shape`로도 통과했다.
+
+## 셀프 리뷰
+
+이어받은 세션이 돌렸다(앞 세션은 `/code-review`를 부른 직후 인계 계기가 와서 서브에이전트를 띄우지 못했다).
+
+**범위.** base `65f00b44a3ac833ea49aad169d0d458f2bf07e22`(= `git merge-base origin/dev HEAD`, 이 값이 `origin/dev`의 머리와 같았다), 수정한 파일 11개, 미추적 1개(이 일지), 커밋 0개. 표준 축은 모델 `sonnet`·노력 `high`, 명세 축은 세션의 모델이다. 명세의 근거는 티켓과 `.scratch/ops-backup-upgrade/spec.md`다.
+
+**표준 축 보고(서브에이전트의 주장. Critical·Major 없음).** 하드 위반 없음, 타입 우회와 의존 방향과 비밀 처리(원칙 V) 어긋남 없음. Minor 셋: (1) 폴더 묶음의 `_bundle`에 같은 종류의 틈이 남았다, (2) 틈 3 시험이 어댑터 수준만 단언한다, (3) 구현 메모의 틈 6 서술이 부정확하다. Nit 둘: `type Number` 이름, 일지의 시험 수 이중 셈.
+
+**명세 축 보고(서브에이전트의 주장).** (a) 틈 3의 명령 수준 시험이 없다. 알린 전제와 달리 `verify_bundle`·`restore_folder`는 `_copy_member`를 부르지 않는다(`_bundle`이 `extractfile`을 직접 부른다). (b) 다른 두 시험 파일의 `kill -9` 정리 고침은 티켓 문언을 넘지만 같은 결함이라 정당한 확장이다. (c) 틈 6 서술이 사실이 아니다. `tool_error_lines=None`이면 디스크 가득 참 판별도 꺼진다(Nit). 규칙 문서가 거르는 줄을 둘만 적었다(Nit). `PGHOSTADDR` 문장은 재지 않은 읽기다. 옛 판정(`compare_product`)은 보존됐다고 직접 불러 보았다고 보고했다(손으로 본 것이고 커밋한 프로브는 없다. `1.1234567890.0`과 `2.0.0`은 `NEWER`, 앞자리 0 같음, 읽지 못한 꼴은 `UNREADABLE` 등).
+
+**고친 것.**
+- 틈 3의 명령 수준 시험을 더했다(`test_덤프_멤버가_일반_파일이_아닌_백업은_1이고_데이터가_그대로다`, 디렉터리와 링크). `verify_dump`의 `_MissingMember` 처리를 잠시 뺀 판에서 `_MissingMember` 트레이스백으로 빨강인 것을 봤다(손으로. `uv run pytest tests/test_backup_restore_command.py -k 덤프_멤버가_일반_파일이_아닌_백업은_1이고`). 되돌린 뒤 통과했다.
+- 틈 6 시험을 도구의 글 끝에 줄바꿈이 없는 변형과 있는 변형 둘로 늘렸다. 이어 붙이는 줄을 `+`로 되돌린 판에서 둘 다 `'restore-errorpsql-error'`로 빨갰다(손으로. `-k 줄을_바꿔`). 되돌린 뒤 통과했다. 티켓 구현 메모의 틈 6 서술(`\r\n`으로 끝난 두 글)은 그 입력으로 본 적이 없어 고쳤다.
+- `type Number`를 `NumberKey`로 바꿨다(두 파일). 일지 "한 일"의 시험 수를 이름과 매개변수를 세어 고쳤다.
+- `.claude/rules/adapters.md`의 거르는 줄을 `without_data_lines`의 `_DATA_LABEL`(`CONTEXT`·`DETAIL`·`QUERY`·`LINE n`)대로 넷으로 고쳤다(코드를 읽었다).
+- `LocalBackups.__init__`의 주석에 `tool_error_lines`가 없으면 디스크 가득 참 판별도 꺼진다는 한계를 적었다(코드를 읽었다. 운영 조립은 항상 넘긴다. 파이썬 시험 어디에도 `No space left`가 없어 그 판별은 앞서 시험이 없었다).
+
+**근거를 새로 댄 것.** `PGHOSTADDR`가 `-h`보다 앞서 접속 주소를 정한다: 시험 컨테이너 안의 `psql`로 손으로 봤다(커밋한 프로브는 없다). `docker exec -e PGHOSTADDR=127.0.0.1 agent-os-test-postgres psql -w -h nonexistent.invalid -p 5432 -U postgres -c "select 1"`은 서버에 닿아 `role "postgres" does not exist`로 답을 받았고, `PGHOSTADDR` 없이 같은 명령은 `could not translate host name "nonexistent.invalid"`로 끝났다. 규칙 문서의 문장 그대로다.
+
+**남긴 것과 이유.** 폴더 묶음 멤버가 자기를 가리키는 링크일 때 `verify_bundle`·`restore_folder`가 `RecursionError`로 터지는 틈(두 축이 각자 보고했고 이어받은 세션이 스크래치 탐침으로 손으로 봤다. 두 메서드 모두 `RecursionError`). 위젯 쪽에는 폴더 묶음이 없어 위젯 쪽 여섯 틈의 사본이 아니고 티켓의 체크박스에도 없다. 티켓의 "범위 밖"에 근거와 함께 적었고 후속 티켓 후보다. `kill -9` 정리 고침 셋은 정당한 확장으로 두었다.
+
+**다시 돌린 것.** `uv run ruff check .`(All checks passed)와 `uv run ruff format --check .`(2877 files already formatted)와 변경한 다섯 파일의 `uv run pyright`(0 errors)를 쳤다. 새 시험 여덟(틈 3의 명령 수준 둘, 틈 3의 어댑터 수준 넷, 틈 6 둘)이 통과했다. 전체(`tools/run_checks.py`)와 `-m llm`은 코드가 정해진 뒤 돌린다.
+
+## 이 세션이 쓴 줄
+
+- 세션 제목은 인계 직전까지 `feature/16-agent-os-restore-same-gaps`였다.
+- open-session을 부른다 2026-12-10T14:12:28Z
+- 열기가 폴더 오류로 멈췄다(`page=` 뒤 "새 세션 화면의 입력창 묶음에서 폴더 경로를 찾지 못했다"). 지시문은 보내지 않은 채 새 세션 화면에 남았고, 사람이 환경과 모델을 고쳐 보낸다.

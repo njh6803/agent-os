@@ -85,10 +85,10 @@ expect_output = ["assert 'postgresql://"]
 [[mutation.edit]]
 file = "src/agent_os/adapters/backups.py"
 old = '''
-        environment = {k: v for k, v in os.environ.items() if k != _DATABASE_URL_ENV}
+        dropped = {_DATABASE_URL_ENV, *_CONNECTION_TARGET_ENV}
 '''
 new = '''
-        environment = dict(os.environ)
+        dropped = {*_CONNECTION_TARGET_ENV}
 '''
 
 [[mutation]]

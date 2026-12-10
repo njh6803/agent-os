@@ -319,8 +319,23 @@ def test_연결_문자열의_조각이_호스트_포트_계정_데이터베이�
         ("0.0.0", "0.1.0", ProductOrder.NOT_NEWER),
         ("banana", "0.1.0", ProductOrder.UNREADABLE),
         ("0.1.0", "banana", ProductOrder.NOT_NEWER),
-        ("1" * 5000 + ".0.0", "0.1.0", ProductOrder.UNREADABLE),
-        ("0.1.0-rc." + "1" * 5000, "0.1.0", ProductOrder.UNREADABLE),
+        # 숫자 길이에 상한이 없다. `int()`의 자리 수 제한(4300자리)을 넘어도 터지지 않고 견준다
+        ("1" * 5000 + ".0.0", "9.9.9", ProductOrder.NEWER),
+        ("9.9.9", "1" * 5000 + ".0.0", ProductOrder.NOT_NEWER),
+        ("1" * 5000 + ".0.0", "1" * 5001 + ".0.0", ProductOrder.NOT_NEWER),
+        ("1" * 5001 + ".0.0", "1" * 5000 + ".0.0", ProductOrder.NEWER),
+        ("0.1.0-rc." + "1" * 5000, "0.1.0-rc." + "1" * 4999, ProductOrder.NEWER),
+        ("0.1.0-rc." + "1" * 4999, "0.1.0-rc." + "1" * 5000, ProductOrder.NOT_NEWER),
+        ("0.1.0-rc." + "1" * 5000, "0.1.0", ProductOrder.NOT_NEWER),
+        ("0.1.0", "0.1.0-rc." + "1" * 5000, ProductOrder.NEWER),
+        # 같은 글자 수는 글자 순서로, 앞의 0은 값이 아니다
+        ("1." + "2" * 5000 + ".0", "1." + "1" * 5000 + ".0", ProductOrder.NEWER),
+        ("0.1.0-rc.07", "0.1.0-rc.7", ProductOrder.NOT_NEWER),
+        ("0.1.0-rc.007", "0.1.0-rc.8", ProductOrder.NOT_NEWER),
+        # 판 내기 도구가 낼 수 있는 긴 숫자가 이 빌드의 판이어도 읽혀, 더 새로운 백업을 거절한다
+        ("2.0.0", "1.1234567890.0", ProductOrder.NEWER),
+        ("1.1234567891.0", "1.1234567890.0", ProductOrder.NEWER),
+        ("1.1234567890.0", "1.1234567890.0", ProductOrder.NOT_NEWER),
     ],
 )
 def test_제품_판은_숫자_셋과_후보_번호를_숫자로_견준다(

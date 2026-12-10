@@ -56,6 +56,17 @@ SERVER_LOCK_NAME = ".server.lock"
 # 서버가 데이터베이스 주소를 받는 환경 변수의 이름(`agent_os.main.DATABASE_URL_ENV`와 같다. 어댑터는
 # main을 가져오지 못해 같은 값을 따로 적는다). 도구의 환경에서 뺀다.
 _DATABASE_URL_ENV = "AGENT_OS_DATABASE_URL"
+# 도구가 접속할 곳을 정하는 libpq 환경 변수. 주소는 낱 인자(`-h` 등)로 주므로 상속하지 않는다.
+# 특히 `PGHOSTADDR`는 `-h`보다 앞서 접속 주소를 정해, 복원이 주소 밖의 서버를 비울 수 있다.
+_CONNECTION_TARGET_ENV = (
+    "PGHOSTADDR",
+    "PGHOST",
+    "PGPORT",
+    "PGUSER",
+    "PGDATABASE",
+    "PGSERVICE",
+    "PGSERVICEFILE",
+)
 # 도구가 낸 오류 글에서 글로 바꾸는 꼬리의 상한(바이트). 도구의 표준 에러는 끝까지 모은 뒤 이만큼만
 # 남기고, 명령은 그 가운데 마지막 20줄까지만 찍는다.
 _TOOL_ERROR_TAIL_BYTES = 64 * 1024
@@ -142,6 +153,7 @@ _OPEN_SQL = b"\\if true\n"
 _COMPLETE_SQL = b"\n\\endif\n"
 _PIPE_CHUNK = 64 * 1024
 _DUMP_MEMBER = "database.pgdump"
+_NO_DUMP = f"{_DUMP_MEMBER}를 찾지 못했다."
 
 
 class _StepFailed(Exception):
@@ -245,10 +257,17 @@ class LocalBackups:
         *,
         tool_prefix: Sequence[str] = (),
         connection: ToolConnection | None = None,
+        tool_error_lines: Callable[[str], Sequence[str]] | None = None,
     ) -> None:
         self._directory = directory
         self._prefix = list(tool_prefix)
         self._connection: ToolConnection | None = connection
+        # 도구가 낸 오류 글에서 값이 들 수 있는 줄을 빼고 남은 줄을 돌려주는 규칙. 규칙은 `http`가
+        # 갖고(`without_data_lines`) 어댑터는 `http`를 가져오지 못해 조립이 넘긴다. 자르기 전에
+        # 걸러야 하므로 어댑터가 부른다. 없으면 도구의 글을 싣지 않는다(거르지 않은 글이 나가는
+        # 것보다 낫다). 그 글로 가르는 디스크 가득 참 판별(`_NO_SPACE`)도 함께 꺼진다. 운영 조립은
+        # 항상 넘긴다.
+        self._tool_error_lines = tool_error_lines
         # 도구에 물려주는 잠금. 만들기는 `.backup.lock` 하나, 복원은 두 잠금이다.
         self._held: list[HeldLock] = []
 
@@ -372,8 +391,14 @@ class LocalBackups:
         """`<이름>.tar`의 멤버 이름과 머리 정보를 헤더만 훑어 읽는다. 파일이 없으면 `None`이고,
         끝까지 훑지 못하면 읽지 못한 것(`readable`이 아님)이다."""
         path = self._backup_path(name)
-        if path is None or not path.is_file():
+        if path is None:
             return None
+        try:
+            if not path.is_file():
+                return None
+        except OSError:
+            # 이름 길이 한도(`ENAMETOOLONG`) 등으로 상태를 읽지 못했다. 읽지 못한 백업으로 거절한다.
+            return Inspection(readable=False, members=(), manifest=None)
         members: list[str] = []
         try:
             manifest = _skim(path, members)
@@ -390,10 +415,12 @@ class LocalBackups:
                 )
         except _StepFailed as failed:
             return _failed(failed.tool_error)
+        except _MissingMember:
+            return _failed(_NO_DUMP)
         except (OSError, tarfile.TarError, KeyError) as error:
             return _failed(f"백업에서 덤프를 읽지 못했다({type(error).__name__}).")
         if done.returncode != 0:
-            return _failed(_tail(done.stderr))
+            return _failed(self._tail(done.stderr))
         return StepResult(ok=True)
 
     def verify_bundle(self, name: str, member: str, folder: Path) -> StepResult:
@@ -451,6 +478,8 @@ class LocalBackups:
                 return self._pipe_restore(dump)
         except _StepFailed as failed:
             return _failed(failed.tool_error)
+        except _MissingMember:
+            return _failed(_NO_DUMP)
         except (OSError, tarfile.TarError, KeyError) as error:
             return _failed(f"백업에서 덤프를 읽지 못했다({type(error).__name__}).")
 
@@ -508,7 +537,10 @@ class LocalBackups:
                 psql_code = psql.wait()
             finally:
                 _stop(*started)
-            text = _tail_of(restore_errors) + _tail_of(psql_errors)
+            # 두 도구의 마지막 줄과 첫 줄이 한 줄로 붙지 않게, 비지 않은 글만 줄바꿈으로 잇는다.
+            text = "\n".join(
+                part for part in (self._tail_of(restore_errors), self._tail_of(psql_errors)) if part
+            )
         return StepResult(ok=completed and psql_code == 0, tool_error=text)
 
     def _psql_arguments(self) -> list[str]:
@@ -612,13 +644,13 @@ class LocalBackups:
         )
         revision = completed.stdout.decode("utf-8", errors="replace").strip()
         if completed.returncode != 0 or not revision:
-            raise _StepFailed("database", completed.returncode, _tail(completed.stderr))
+            raise _StepFailed("database", completed.returncode, self._tail(completed.stderr))
         return revision
 
     def _export_database(self, target: IO[bytes]) -> None:
         completed = self._run(["pg_dump", "-Fc", "-w", *self._target()], stdout=target)
         if completed.returncode != 0:
-            text = _tail(completed.stderr)
+            text = self._tail(completed.stderr)
             step: Step = "disk" if _NO_SPACE in text else "database"
             raise _StepFailed(step, completed.returncode, text)
 
@@ -632,10 +664,28 @@ class LocalBackups:
         return ["-h", c.host, "-p", str(c.port), "-U", c.user, "-d", c.database]
 
     def _tool_environment(self) -> dict[str, str]:
-        # 서버의 주소 환경 변수에는 비밀번호가 든 연결 문자열이 있어 도구의 환경에 싣지 않는다.
-        environment = {k: v for k, v in os.environ.items() if k != _DATABASE_URL_ENV}
+        # 서버의 주소 환경 변수에는 비밀번호가 든 연결 문자열이 있어 도구의 환경에 싣지 않는다. 접속
+        # 대상을 바꾸는 `PG*` 변수도 싣지 않는다. 대상은 낱 인자로만 정한다.
+        dropped = {_DATABASE_URL_ENV, *_CONNECTION_TARGET_ENV}
+        environment = {k: v for k, v in os.environ.items() if k not in dropped}
         environment["PGPASSWORD"] = self._connection_of().password
         return environment
+
+    def _tail(self, stderr: bytes) -> str:
+        """도구의 오류 글. 값이 들 수 있는 줄을 먼저 거른 뒤 꼬리 일부만 글로 바꾼다.
+
+        자르고 나서 거르면 64KiB를 넘는 `CONTEXT:` 줄은 앞이 잘려 라벨 없이 값이 남는다.
+        """
+        if self._tool_error_lines is None:
+            return ""
+        kept = "\n".join(self._tool_error_lines(stderr.decode("utf-8", errors="replace")))
+        return kept.encode("utf-8")[-_TOOL_ERROR_TAIL_BYTES:].decode("utf-8", errors="replace")
+
+    def _tail_of(self, stream: IO[bytes]) -> str:
+        """임시 파일에 받은 표준 에러의 꼬리."""
+        stream.flush()
+        stream.seek(0)
+        return self._tail(stream.read())
 
     def _inherited(self) -> tuple[int, ...]:
         # 리눅스에서만 잠금 핸들을 도구에 넘긴다(위 `PASS_FDS`).
@@ -673,11 +723,6 @@ _REVISION_QUERY = "SELECT version_num FROM alembic_version"
 def _step_of(error: OSError, fallback: Step) -> Step:
     """파일을 쓰다 난 오류의 단계. 자리가 없으면 `disk`, 그 밖은 부른 자리의 단계다."""
     return "disk" if error.errno == errno.ENOSPC else fallback
-
-
-def _tail(stderr: bytes) -> str:
-    """도구의 오류 글. 꼬리 일부만 글로 바꾼다."""
-    return stderr[-_TOOL_ERROR_TAIL_BYTES:].decode("utf-8", errors="replace")
 
 
 def _pack(directory: Path, target: IO[bytes], step: Step) -> None:
@@ -792,6 +837,9 @@ def _skim(path: Path, members: list[str]) -> str | None:
 def _copy_member(path: Path, member: str, target: IO[bytes]) -> None:
     """묶음의 멤버 하나를 `target`에 옮기고 처음 위치로 돌려 둔다."""
     with tarfile.open(path, mode="r:") as outer:
+        # 링크가 가리키는 곳을 따라가다 순환에 걸리지 않게, 일반 파일일 때만 내용을 연다.
+        if not outer.getmember(member).isfile():
+            raise _MissingMember(member)
         source = outer.extractfile(member)
         if source is None:
             raise _MissingMember(member)
@@ -917,10 +965,3 @@ def _pump(restore: subprocess.Popen[bytes], sink: IO[bytes], source: IO[bytes]) 
     restored = restore.wait() == 0
     sink.write(_COMPLETE_SQL if restored else _GUARD_SQL)
     return restored
-
-
-def _tail_of(stream: IO[bytes]) -> str:
-    """임시 파일에 받은 표준 에러의 꼬리."""
-    stream.flush()
-    stream.seek(0)
-    return _tail(stream.read())
