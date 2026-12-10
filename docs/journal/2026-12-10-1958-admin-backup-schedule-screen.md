@@ -86,6 +86,41 @@ PR 직전 CodeRabbit CLI(`coderabbit-review` 서브에이전트, 0.7.5, `Seat: n
 
 바뀐 것: `hooks/queries/backups/index.ts`(`shownWarning`), `pages/BackupsPage.tsx`, `pages/AdminScreen.tsx`, `organisms/BackupList.tsx`(주석), `BackupsPage.schedules.test.tsx`(시험 하나). 고친 곳이 읽기 실패 때만 달라지는 분기라 스토리의 모양은 그대로일 것으로 보고 정답 사진은 다시 만들지 않았다(어림이다. 이 고침 뒤에 `visual:admin`은 다시 치지 않았다).
 
+## 인계(PR 연 뒤)
+
+둘째 세션이 PR 705(https://github.com/njh6803/agent-os/pull/705, 머리 `b695f3e8d`)를 연 뒤 세션 컨텍스트가 문턱을 넘어 단계 경계 `PR 연 뒤`에서 인계한다(`next-session` `handoff.md`). 앞 절의 검사와 리뷰 반영, 푸시, PR 본문까지 마쳤고 봇 회차와 병합이 남았다. 세션 제목은 `feature/11-admin-backup-schedule-screen-and-warning`이었다. 새 세션에 줄 지시문은 아래와 같다.
+
+```
+다음 작업: .scratch/ops-backup-upgrade/issues/11-admin-backup-schedule-screen-and-warning.md. 백업 화면에 예약 표, 예약 창, 경고를 더한 티켓의 PR 705 봇 회차와 병합이 남았다
+다음 단계: PR 반영·병합
+어디서: 새 세션. 이 세션이 워크트리에 있어 git worktree list에서 그 브랜치가 체크아웃된 자리를 찾아 워크트리면 EnterWorktree(path)로 들어가고 주 체크아웃이면 거기서 잇는다
+시작 프롬프트: 다음 진행할 티켓 진행
+브랜치: feature/11-admin-backup-schedule-screen-and-warning
+모델: Sonnet 5.5 / high. 2의 잇는 지시문
+읽을 것: docs/journal/2026-12-10-1958-admin-backup-schedule-screen.md
+이어받을 상태: 인계: PR 연 뒤(일지 docs/journal/2026-12-10-1958-admin-backup-schedule-screen.md). PR 705를 열었고 푸시한 머리는 b695f3e8d다. 커밋은 둘이다(티켓 11 구현, PR 직전 리뷰 반영). PR 본문은 이미 채웠다. 첫 @coderabbitai review 코멘트는 아직 남기지 않았으니 새 세션이 merge.md 2(봇 회차)대로 남기고 대기를 띄운다. 일지의 이 절과 open-session 줄은 커밋하지 않았다. 봇 회차에 고칠 것이 없어도 병합 전에 일지를 푸시해야 한다(merge.md 4). PR 직전 CodeRabbit 리뷰에서 남긴 지적은 예약 스위치 바쁨 표시(Minor)뿐이고 PR 본문의 남긴 위험에 적었다. 봇이 같은 지적을 다시 내도 이 티켓에서는 고치지 않고 보류 이유를 PR 코멘트와 일지 다음 절에 남긴다.
+확인할 선행 조건: 둘째 커밋(경고 재조회 실패 처리) 뒤에는 관리 화면 e2e와 visual:admin을 다시 치지 않았다. CI의 e2e 잡과 visual 잡 결과로 확인한다
+이번 요청 범위: PR과 병합까지
+```
+
+open-session을 부른다 2026-12-10T12:36:00Z
+
+## 이어받은 세션: 봇 회차
+
+셋째 세션이 PR 705(머리 `b695f3e8d`)에 `@coderabbitai review`를 남기고 `wait_ci`로 기다렸다. `tools/wait_ci.py 705`의 출력(손으로 본 것)에서 검사 열둘(`python`, `web`, `e2e`, `e2e-widget`, `e2e-portal`, `e2e-standalone`, `visual`, `verify`, `ticket`, `title`, `claude-review`, CodeRabbit)이 SUCCESS였고 `llm`만 건너뜀이었다. 둘째 커밋 뒤에 로컬에서 다시 치지 않았던 관리 화면 e2e와 `visual`도 CI에서 통과한 것이다. CodeRabbit(`Review completed`)이 이 PR에 낸 첫 리뷰는 Minor 다섯이고 Critical·Major는 없다. claude-review는 Minor 둘, Nit 하나이고 Critical·Major는 없다고 적었다. 둘 다 이 PR에서 첫 회차라 지적마다 판단했고, 아래 지적은 모두 고치지 않고 보류했다. 판정은 `ScheduleFormDialog.tsx`와 `BackupList.tsx`를 읽고 낸 것이고 시험을 돌려 재현하지는 않았다.
+
+CodeRabbit:
+
+- 지난 미리 보기 응답이 현재 결과를 덮는다(`ScheduleFormDialog.tsx:176`). 코드를 읽으니 늦게 온 A 응답이 `answer`를 A의 열쇠로 바꾸면 화면에는 잠깐 미리 보기가 사라진다. 그런데 이펙트가 `answer`에 기대고 있어 열쇠가 다시 달라진 것을 보고 B를 한 번 더 묻는다. 결국 B의 답으로 돌아오므로 잘못된 값이 남지는 않고 깜빡임과 요청 한 번이 더 든다. 보류.
+- 보관 수의 서버 오류가 고친 값 아래에 붙는다(`ScheduleFormDialog.tsx:215`). 저장 요청이 가는 동안 보관 수를 고쳤고 그 사이 422가 도착해야 일어난다. 칸을 고치면 오류는 지워지고(355행) 다시 저장하면 새 값으로 검사되므로 잘못 저장되지는 않는다. 보류.
+- 예약 A를 바꾸는 중 예약 B의 스위치를 누르면 B의 변경이 조용히 버려진다(`BackupList.tsx:215`). `toggling`이 겹침을 막는 것이 맞고, 알림이 없는 점이 문제다. 앞서 PR 직전 리뷰가 낸 '예약 스위치 바쁨 표시'와 같은 뿌리(스위치가 요청 중임을 모른다)라 함께 다룬다. 스위치에 요청 중 표시를 주려면 디자인 시스템 Switch와 사진 비교를 건드려 이 티켓 밖이다. 보류하고 아래 "다음"에 넘긴다.
+- 삭제 확인 창의 "삭제하는 일도 멈춘다" 안내가 실행 중인 백업이 끝난 뒤의 보관 처리와 어긋난다(`DeleteScheduleDialog.tsx:50`). 확정 화면의 글이고 서버 동작(실행 중인 백업이 끝나면 옛 백업을 지울 수 있음)에 대한 문구를 바꾸는 일이라, 화면 글을 정하는 쪽의 판단이 먼저다. 보류하고 아래 "다음"에 넘긴다.
+- 브라우저의 `Intl`이 서버가 받은 시간대를 거부해 대체 시간대로 그리면 이름과 시각이 어긋난다(`clock.ts:59`). 서버의 시간대 목록과 브라우저의 `Intl`이 갈릴 때만 일어난다. 보류.
+
+claude-review(Minor 둘, Nit 하나)는 PR 직전 리뷰 절의 "남긴 것과 이유"와 같은 항목이고, `BackupList.tsx`가 커진 것은 후속으로 남기라고 적었다. 그대로 두었다.
+
 ## 다음
+
+예약 스위치와 삭제 확인 창에서 보류한 둘이 남았다. (1) 예약 스위치가 켜고 끄는 요청 중에 바쁨 표시를 갖게 하고, 다른 예약의 스위치를 누른 변경이 조용히 버려지지 않게 한다(디자인 시스템 Switch의 불러오는 중 상태와 `visual:admin` 정답 사진을 건드린다). (2) `DeleteScheduleDialog`의 "삭제하는 일도 멈춘다" 안내를 실행 중인 백업이 끝난 뒤의 보관 처리까지 말하도록 고칠지 정한다(화면 글이라 확정 화면 쪽 판단이 먼저다). 둘 다 티켓 14·15·16이 닫힌 뒤 따로 티켓으로 올릴지 사용자가 정한다.
 
 남은 티켓은 14(단독 배포 백업과 복원 왕복, 막는 04·05는 병합됨), 15(배포 안내, 막는 12·14), 16(Agent OS 쪽 복원의 같은 틈, 막는 04·05)이다. 14와 16은 막는 것이 없어 서로 나란히 할 수 있고 15는 14 뒤다. 기능의 `**끝:**` 줄은 마지막 티켓을 닫는 커밋이 쓴다.
