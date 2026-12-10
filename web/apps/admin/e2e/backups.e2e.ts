@@ -47,3 +47,44 @@ test("시스템 관리자는 백업 화면에서 '지금 백업'을 누르면 �
   await expect(confirm).toHaveCount(0);
   await expect(dataRows).toHaveCount(before);
 });
+
+// 예약의 흐름(ops-backup-upgrade 티켓 11). 매일 하루 한 번 도는 예약을 만들고, 끄고, 지운다. 같은 serve 를 다른 시험도 쓰므로
+// 다른 줄과 겹치지 않는 시각(05:17)을 쓰고 그 줄만 본다. 예약이 정한 때에 서버가 백업을 만들어도 이 시험은 그 백업을 보지 않는다.
+test("시스템 관리자는 백업 예약을 만들고 끄고 지운다", async ({ page }) => {
+  const { adminUrl } = stack();
+
+  await signInTo(page, `${adminUrl}/`);
+  await openSection(page, "백업");
+  const schedules = group(page, "백업 예약");
+  await expect(schedules).toBeVisible();
+
+  // 만든다. 처음 열린 창은 주기가 매일이고 시간대가 이 브라우저의 것이다. 시각만 고쳐 넣는다.
+  await schedules.getByRole("button", { name: "예약 생성", exact: true }).first().click();
+  const form = page.getByRole("dialog", { name: "백업 예약 생성" });
+  await expect(form).toBeVisible();
+  await form.getByLabel("시각", { exact: true }).fill("05:17");
+  // 서버가 미리 보기 세 줄을 돌려주면 생성 단추가 눌린다.
+  await expect(form.getByRole("region", { name: /^다음 실행/ }).getByRole("listitem")).toHaveCount(
+    3,
+  );
+  await form.getByRole("button", { name: "생성", exact: true }).click();
+  await expect(form).toHaveCount(0);
+
+  // 표나 가로줄 목록에 그 예약의 스위치가 켜진 채 선다.
+  const cadence = schedules.getByRole("switch", { name: "매일 05:17" });
+  await expect(cadence).toBeChecked();
+
+  // 끈다. 켜 둔 예약만 다음 실행을 보이므로 줄이 "꺼져 있다"로 바뀐다.
+  await cadence.click();
+  await expect(cadence).not.toBeChecked();
+  await expect(schedules.getByText("꺼져 있다").first()).toBeVisible();
+
+  // 지운다. 확인 창이 먼저 열린다.
+  await schedules.getByRole("button", { name: "매일 05:17 예약의 동작" }).click();
+  await page.getByRole("menuitem", { name: "삭제", exact: true }).click();
+  const confirm = page.getByRole("dialog", { name: "매일 05:17 예약을 삭제한다" });
+  await expect(confirm).toBeVisible();
+  await confirm.getByRole("button", { name: "예약 삭제", exact: true }).click();
+  await expect(confirm).toHaveCount(0);
+  await expect(schedules.getByRole("switch", { name: "매일 05:17" })).toHaveCount(0);
+});

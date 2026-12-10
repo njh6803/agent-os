@@ -35,9 +35,15 @@ export async function signInTo(page: Page, address: string): Promise<void> {
   await expect(page.getByLabel("계정 이름", { exact: true })).toHaveCount(0);
 }
 
-/** 옆 탐색(좁은 폭에서는 위 막대)의 항목 하나로 간다. 이름은 "플러그인", "대화", "설정"(시스템 관리자는 "계정"도)이다. */
+/**
+ * 옆 탐색(좁은 폭에서는 위 막대)의 항목 하나로 간다. 이름은 "플러그인", "대화", "설정"(시스템 관리자는 "계정", "백업"도)이다.
+ * 백업에 확인할 일이 있으면(예약이 없는 처음 상태도 그렇다) 경고 세모가 붙어 "백업 확인 필요"로 읽히므로 그 덧붙임도 받는다.
+ */
 export async function openSection(page: Page, name: string): Promise<void> {
-  await page.getByRole("navigation").getByRole("link", { name, exact: true }).click();
+  await page
+    .getByRole("navigation")
+    .getByRole("link", { name: new RegExp(`^${name}( 확인 필요)?$`) })
+    .click();
 }
 
 /** 대화 안의 승인 묻기. 기다리는 승인 하나가 서는 자리이고 거부 사유 칸과 거부·승인 버튼이 든다. */

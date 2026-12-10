@@ -15,9 +15,14 @@ interface NavItemProps {
   readonly children: string;
   /** 지금 보는 화면의 항목인가. */
   readonly current: boolean;
+  /**
+   * 이 항목이 가리키는 화면에 확인할 일이 있다. 참이면 이름 오른쪽 끝에 경고 세모가 붙고, 글자 없는 세모라 화면 읽기
+   * 프로그램에는 "확인 필요"를 이름에 이어 읽게 한다(그림 nav-mark-icon). 무엇이 문제인지는 그 화면의 알림이 말한다.
+   */
+  readonly warning?: boolean;
 }
 
-export function NavItem({ href, icon, children, current }: NavItemProps) {
+export function NavItem({ href, icon, children, current, warning = false }: NavItemProps) {
   return (
     <Link
       href={href}
@@ -28,6 +33,14 @@ export function NavItem({ href, icon, children, current }: NavItemProps) {
         <Icon name={icon} size="16" />
       </span>
       {children}
+      {warning ? (
+        <>
+          <span className="ml-auto flex text-warning">
+            <Icon name="triangle-alert" size="14" />
+          </span>{" "}
+          <span className="sr-only">확인 필요</span>
+        </>
+      ) : null}
     </Link>
   );
 }

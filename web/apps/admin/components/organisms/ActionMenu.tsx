@@ -3,7 +3,10 @@ import { useId } from "react";
 import { usePopupMenu } from "../../hooks/usePopupMenu";
 
 const MENU_ITEM =
-  "flex h-control items-center rounded-s px-3 text-left text-body hover:bg-bg-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring aria-disabled:text-text-disabled";
+  "flex h-control items-center rounded-s px-3 text-left text-body focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring aria-disabled:text-text-disabled";
+
+/** 쓸 수 있는 항목만 올림에 칠한다. 쓸 수 없음에는 올림의 클래스를 두지 않는다(`.claude/rules/web-design.md`). */
+const MENU_ITEM_HOVER = "hover:bg-bg-hover";
 
 export interface ActionMenuItem {
   readonly label: string;
@@ -87,7 +90,7 @@ function MenuEntry({
             choose(item.run);
           }
         }}
-        className={MENU_ITEM}
+        className={busy ? MENU_ITEM : `${MENU_ITEM} ${MENU_ITEM_HOVER}`}
       >
         {item.label}
       </button>

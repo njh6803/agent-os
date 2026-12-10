@@ -6,7 +6,7 @@
 // 지우기의 확인 창을 지나는 행동은 페이지 시험(pages/BackupsPage.test)이 본다.
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fn, within } from "storybook/test";
-import type { BackupPage, BackupRow } from "../../api/backups";
+import type { BackupPage, BackupRow, BackupSchedule } from "../../api/backups";
 import { RequestFailure } from "../../api/failure";
 import { EmptyLine } from "../molecules/EmptyLine";
 import { BackupList } from "./BackupList";
@@ -97,6 +97,61 @@ function pageOf(rows: readonly BackupRow[], count = rows.length, next: string | 
   ] satisfies readonly BackupPage[];
 }
 
+/** 매일 03:00 예약. 마지막 실행은 실패했다. */
+const DAILY: BackupSchedule = {
+  id: SCHEDULE_ID,
+  cron: "0 3 * * *",
+  timezone: "Asia/Seoul",
+  keep: 14,
+  enabled: true,
+  next_run: "2026-12-01T18:00:00Z",
+  last: {
+    started_at: "2026-11-30T18:00:00Z",
+    finished_at: "2026-11-30T18:00:05Z",
+    status: "failed",
+    reason: "데이터베이스에 연결하지 못했다(postgres:5432, 연결 거부).",
+  },
+  missed_at: null,
+};
+
+/** 매주 일요일 04:30 예약. 마지막 실행은 성공했다. */
+const WEEKLY: BackupSchedule = {
+  id: "7d3c1f0e-0000-4000-8000-000000000002",
+  cron: "30 4 * * 0",
+  timezone: "Asia/Seoul",
+  keep: 8,
+  enabled: true,
+  next_run: "2026-12-05T19:30:00Z",
+  last: {
+    started_at: "2026-11-28T19:30:00Z",
+    finished_at: "2026-11-28T19:31:00Z",
+    status: "succeeded",
+    reason: null,
+  },
+  missed_at: null,
+};
+
+/** 6시간마다 도는 예약. 고르는 칸으로 지을 수 없어 표현식과 '직접 적기'로 보이고, 꺼져 있다. */
+const SIX_HOURLY: BackupSchedule = {
+  id: "7d3c1f0e-0000-4000-8000-000000000003",
+  cron: "0 */6 * * *",
+  timezone: "UTC",
+  keep: 4,
+  enabled: false,
+  next_run: null,
+  last: {
+    started_at: "2026-11-20T21:00:00Z",
+    finished_at: "2026-11-20T21:01:00Z",
+    status: "succeeded",
+    reason: null,
+  },
+  missed_at: null,
+};
+
+const SCHEDULES: readonly BackupSchedule[] = [DAILY, WEEKLY, SIX_HOURLY];
+
+const schedulesOf = (rows: readonly BackupSchedule[]) => ({ data: rows, error: undefined });
+
 const meta = {
   title: "organisms/BackupList",
   component: BackupList,
@@ -106,7 +161,19 @@ const meta = {
     isValidating: false,
     onRefresh: fn(),
     onMore: fn(),
-    actions: { start: fn(async () => {}), remove: fn(async () => {}) },
+    schedules: schedulesOf(SCHEDULES),
+    warning: null,
+    actions: {
+      start: fn(async () => {}),
+      remove: fn(async () => {}),
+      schedules: {
+        create: fn(() => Promise.resolve({ kind: "saved" as const })),
+        update: fn(() => Promise.resolve({ kind: "saved" as const })),
+        setEnabled: fn(async () => {}),
+        remove: fn(async () => {}),
+        preview: fn(() => Promise.resolve({ kind: "runs" as const, runs: [] })),
+      },
+    },
   },
 } satisfies Meta<typeof BackupList>;
 
@@ -180,18 +247,129 @@ export const Empty: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByText("아직 백업이 없다.")).toBeVisible();
-    await expect(canvas.queryByRole("table")).toBeNull();
+    const region = canvas.getByRole("region", { name: "백업 목록" });
+    await expect(within(region).queryByRole("table")).toBeNull();
     await expect(canvas.getByRole("button", { name: "지금 백업" })).toBeEnabled();
   },
 };
 
-/** 다크 모드의 목록. 실패 행의 색과 상태 아이콘이 쓰임새 토큰으로 풀린다. */
+/** 다크 모드의 목록. 실패 행의 색, 상태 아이콘, 경고 알림이 쓰임새 토큰으로 풀린다. */
 export const Dark: Story = {
-  args: { data: pageOf([RUNNING, ...ROWS], 24) },
+  args: { data: pageOf([RUNNING, ...ROWS], 24), warning: "latest_failed" },
   globals: { mode: "dark" },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole("heading", { level: 1 })).toHaveTextContent(/^백업$/);
+    await expect(canvas.getByText("가장 최근 예약 백업이 실패했다")).toBeVisible();
+  },
+};
+
+/**
+ * 백업 예약 표. 주기 칸이 켜고 끄는 스위치이고(라벨이 주기), 그 아래에 cron 표현식이 선다. 고르는 칸으로 지을 수 없는
+ * 표현식에는 '직접 적기'가 붙고 사람 말로 풀지 않는다. 넓은 폭은 열 머리가 `<th scope="col">`인 표, 좁은 폭은 가로줄 목록이다.
+ * 꺼진 예약의 다음 실행은 "꺼져 있다"다.
+ */
+export const Schedules: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const region = canvas.getByRole("region", { name: "백업 예약" });
+    const shown = shownIn(region);
+    await expect(shown).toBeVisible();
+    if (isWideProject()) {
+      const heads = within(shown).getAllByRole("columnheader");
+      await expect(heads.map((head) => head.textContent)).toEqual([
+        "주기",
+        "시간대",
+        "다음 실행",
+        "보관 수",
+        "상태",
+        "마지막 실행 시간",
+        "마지막 종료 시간",
+        "동작",
+      ]);
+    } else {
+      await expect(within(shown).getAllByRole("listitem")).toHaveLength(3);
+    }
+    await expect(within(shown).getByRole("switch", { name: "매일 03:00" })).toBeChecked();
+    await expect(
+      within(shown).getByRole("switch", { name: "0 */6 * * * (UTC)" }),
+    ).not.toBeChecked();
+    await expect(within(shown).getByText("직접 적기")).toBeVisible();
+    await expect(within(shown).getByText("꺼져 있다")).toBeVisible();
+    await expect(within(region).getByRole("button", { name: "예약 생성" })).toBeVisible();
+  },
+};
+
+/** 예약 줄 끝 메뉴가 열린 모양. 항목은 "수정"과 "삭제"이고 그 사이에 가르는 줄이 선다. */
+export const ScheduleMenuOpen: Story = {
+  args: { preview: { scheduleMenuOf: SCHEDULE_ID } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const shown = shownIn(canvas.getByRole("region", { name: "백업 예약" }));
+    const menu = within(shown).getByRole("menu");
+    await expect(menu).toBeVisible();
+    await expect(
+      within(menu)
+        .getAllByRole("menuitem")
+        .map((item) => item.textContent),
+    ).toEqual(["수정", "삭제"]);
+  },
+};
+
+/** 처음 상태. 예약도 백업도 없다. 경고 알림과 아이콘, 제목, 설명, 주 단추를 둔 칸이 서고 표는 없다. */
+export const FirstState: Story = {
+  args: { data: pageOf([], 0), schedules: schedulesOf([]), warning: "no_schedules" },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getAllByText("백업 예약이 없다")).toHaveLength(2);
+    await expect(
+      canvas.getByText("예약을 생성하면 정한 때마다 백업하고 최근 몇 개만 보관한다."),
+    ).toBeVisible();
+    await expect(canvas.getAllByRole("button", { name: "예약 생성" })).toHaveLength(1);
+    await expect(canvas.queryByRole("table")).toBeNull();
+  },
+};
+
+/** 켜진 예약이 하나도 없다. 예약은 있으나 꺼져 있어 다음 실행이 모두 "꺼져 있다"이고 경고 알림이 선다. */
+export const AllOff: Story = {
+  args: {
+    schedules: schedulesOf(SCHEDULES.map((row) => ({ ...row, enabled: false, next_run: null }))),
+    warning: "none_enabled",
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText("켜진 백업 예약이 없다")).toBeVisible();
+    const shown = shownIn(canvas.getByRole("region", { name: "백업 예약" }));
+    await expect(within(shown).getAllByText("꺼져 있다")).toHaveLength(3);
+  },
+};
+
+/** 제때 돌지 않은 예약. 다음 실행 칸에 경고 아이콘과 돌지 않은 시각이 서고 경고 알림이 선다. */
+export const ScheduleMissed: Story = {
+  args: {
+    schedules: schedulesOf([
+      { ...DAILY, last: WEEKLY.last },
+      { ...WEEKLY, missed_at: "2026-12-05T19:30:00Z" },
+      SIX_HOURLY,
+    ]),
+    warning: "missed",
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText("예약 백업이 제때 만들어지지 않았다")).toBeVisible();
+    const shown = shownIn(canvas.getByRole("region", { name: "백업 예약" }));
+    await expect(within(shown).getByText("04:30에 돌지 않았다")).toBeVisible();
+  },
+};
+
+/** 가장 최근 예약 백업이 실패했다. 예약 표의 상태 칸이 실패이고 경고 알림이 선다. */
+export const LatestFailed: Story = {
+  args: { warning: "latest_failed" },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText("가장 최근 예약 백업이 실패했다")).toBeVisible();
+    const shown = shownIn(canvas.getByRole("region", { name: "백업 예약" }));
+    await expect(within(shown).getByText("실패")).toBeVisible();
   },
 };
 

@@ -9,6 +9,11 @@
  * 둘 다 00 이었다).
  */
 export function localClock(): Intl.DateTimeFormat {
+  return clockIn(undefined);
+}
+
+/** 시간대를 주면 그 시간대의, 주지 않으면(`undefined`) 이 브라우저의 시간대의 시계다. 형식은 `localClock` 이 말한 그대로다. */
+function clockIn(timeZone: string | undefined): Intl.DateTimeFormat {
   return new Intl.DateTimeFormat("en-US", {
     year: "numeric",
     month: "2-digit",
@@ -16,6 +21,7 @@ export function localClock(): Intl.DateTimeFormat {
     hour: "2-digit",
     minute: "2-digit",
     second: "2-digit",
+    timeZone,
     hourCycle: "h23",
     numberingSystem: "latn",
   });
@@ -39,6 +45,50 @@ export function formatTime(clock: Intl.DateTimeFormat, at: string): string {
 export function formatMinute(clock: Intl.DateTimeFormat, at: string): string {
   const part = partsOf(clock, at);
   return `${part("year")}-${part("month")}-${part("day")} ${part("hour")}:${part("minute")}`;
+}
+
+/**
+ * 시간대 이름이 가리키는 시계. 백업 예약의 다음 실행과 돌지 않은 시각처럼 예약의 시간대로 적는 자리가 쓴다(그 밖의 시각은
+ * `localClock`). 서버가 아는 이름을 이 브라우저의 `Intl` 이 모를 수 있어(`RangeError`) 그때는 던지지 않고 이 브라우저의
+ * 시간대로 적는다.
+ */
+export function zoneClock(timeZone: string): Intl.DateTimeFormat {
+  try {
+    return clockIn(timeZone);
+  } catch {
+    return localClock();
+  }
+}
+
+/** 미리 보기의 한 줄. 그 시간대의 "YYYY-MM-DD (요일) HH:mm"이고 요일은 한 글자다. */
+export function formatRun(timeZone: string, at: string): string {
+  const clock = zoneClock(timeZone);
+  const part = partsOf(clock, at);
+  let weekday = "";
+  try {
+    weekday = new Intl.DateTimeFormat("ko-KR", {
+      weekday: "short",
+      timeZone: clock.resolvedOptions().timeZone,
+    }).format(new Date(at));
+  } catch {
+    weekday = "";
+  }
+  return `${part("year")}-${part("month")}-${part("day")} (${weekday}) ${part("hour")}:${part("minute")}`;
+}
+
+/**
+ * 시간대를 고르는 칸의 이름들. 이 브라우저의 `Intl` 이 아는 이름에 UTC 와 `extra`(고치려는 예약에 저장된 이름, 이 브라우저의
+ * 시간대)를 더하고, 겹치는 것은 하나로 해서 이름 차례로 늘어놓는다. `extra` 를 더하는 까닭은 서버가 아는 이름을 이 브라우저가
+ * 목록에 싣지 않아도 그 예약을 고칠 때 이름이 사라지지 않게 하려는 것이다.
+ */
+export function timeZoneNames(extra: readonly string[]): string[] {
+  let known: string[] = [];
+  try {
+    known = Intl.supportedValuesOf("timeZone");
+  } catch {
+    known = [];
+  }
+  return Array.from(new Set([...known, "UTC", ...extra])).sort();
 }
 
 /** "HH:mm". 잠김이 풀리는 시각처럼 곧 닥칠 때에 쓴다. */

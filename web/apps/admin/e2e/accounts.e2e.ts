@@ -83,9 +83,8 @@ test("시스템 관리자가 만든 계정은 링크로 비밀번호를 정해 �
       link.getByRole("navigation").getByRole("link", { name: "계정", exact: true }),
     ).toHaveCount(0);
 
-    await expect(
-      link.getByRole("navigation").getByRole("link", { name: "백업", exact: true }),
-    ).toHaveCount(0);
+    // 경고가 붙은 항목의 이름은 "백업 확인 필요"라서 이름의 머리로 찾는다.
+    await expect(link.getByRole("navigation").getByRole("link", { name: /^백업/ })).toHaveCount(0);
 
     // 관리자는 계정 화면을 열어도 볼 수 없다는 안내만 본다. 백업 화면도 같다.
     await link.goto(`${adminUrl}/accounts`);
