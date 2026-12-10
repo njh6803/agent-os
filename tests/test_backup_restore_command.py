@@ -16,6 +16,7 @@ import stat
 import subprocess
 import sys
 import tarfile
+import tempfile
 import time
 from collections.abc import Callable, Generator, Iterator
 from contextlib import contextmanager
@@ -223,6 +224,27 @@ async def test_복원하면_더한_표와_계정과_파일이_사라지고_백�
     assert not (folders.plugins / "extra_dir").exists()
     assert folders.plugins.is_dir()
     assert folders.traces.is_dir()
+
+
+async def test_쓸_수_있는_기본_임시_폴더가_없어도_복원한다(
+    database: ScopedDatabase,
+    folders: Folders,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    # 단독 배포의 serve 는 읽기 전용 루트이고 쓸 수 있는 곳이 볼륨과 홈의 메모리 폴더뿐이라 기본
+    # 임시 폴더가 없다. 도구의 오류 글을 받는 임시 파일이 기본 임시 폴더에 놓이면 복원이 "덤프를
+    # 읽지 못했다"로 실패한다(단독 배포 e2e 가 처음 본 일). 백업을 만든 뒤에 기본 임시 폴더를 없는
+    # 경로로 돌려, 복원이 그 폴더에 기대지 않는지 본다.
+    await _add_account(database, "kept")
+    name = _make_backup(database, folders, monkeypatch)
+    await _add_account(database, "added")
+    monkeypatch.setattr(tempfile, "tempdir", str(folders.backups.parent / "no-such-temp"))
+    capsys.readouterr()
+    code = main(folders.restore_args(name))
+    captured = capsys.readouterr()
+    assert code == 0, captured.err
+    assert await _accounts(database) == ["kept"]
 
 
 async def test_복원은_무엇이_사라지는지_보이고_백업을_먼저_만들라고_알린다(
