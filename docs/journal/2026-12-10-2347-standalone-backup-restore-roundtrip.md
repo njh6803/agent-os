@@ -20,7 +20,7 @@
 
 ## 번복하거나 고친 것(제품 결함 하나를 발견했다)
 
-첫 e2e에서 복원이 `덤프를 읽지 못했다(FileNotFoundError)`로 실패했다. 원인은 `_pipe_restore`가 오류 글을 받으려고 `tempfile.TemporaryFile()`을 기본 임시 폴더에 만든다는 점이다. 서비스 컨테이너의 루트가 읽기 전용이고 `/tmp`가 없어서 복원 명령이 실제 배포 이미지에서는 돌 수 없었다. 단위 시험은 임시 폴더가 있는 호스트에서만 돌아 이를 잡지 못했다.
+첫 e2e에서 복원이 `덤프를 읽지 못했다(FileNotFoundError)`로 실패했다. 원인은 `_pipe_restore`가 오류 글을 받으려고 `tempfile.TemporaryFile()`을 기본 임시 폴더에 만든다는 점이다. 서비스 컨테이너의 루트가 읽기 전용이라 쓸 수 있는 기본 임시 폴더가 없어서 복원 명령이 실제 배포 이미지에서는 돌 수 없었다. 단위 시험은 임시 폴더가 있는 호스트에서만 돌아 이를 잡지 못했다.
 
 - 회귀 시험을 먼저 썼다: `tests/test_backup_restore_command.py::test_쓸_수_있는_기본_임시_폴더가_없어도_복원한다`와 위젯 쪽 `tests/widget_admin/test_restore_command.py`의 같은 이름 시험(`tempfile.tempdir`을 없는 폴더로 돌린다). 고치기 전에 빨강을 확인했다.
 - 고침: `src/agent_os/adapters/backups.py`와 `widget-admin/src/widget_admin/backups.py`의 `_pipe_restore`에서 오류 글 임시 파일 둘을 `tempfile.TemporaryFile(dir=self._directory)`(백업 폴더, 쓸 수 있는 볼륨)로 옮겼다. 만들기의 덤프 임시 파일이 이미 같은 방식이다.
@@ -54,12 +54,35 @@
 - Minor, 고쳤다. `backups.test.ts`의 경로 조각 사례가 `toThrow(/이름/u)`라 "줄이 없다" 메시지에도 맞아 이름 검사가 깨져도 초록이었다. 메시지를 `백업 이름이 파일 이름 하나가 아니다`로 못 박고 `a/b`, `a..b`, `-rf` 사례를 더해 `test.each`로 바꿨다. vitest 8개 통과.
 - Minor, 고쳤다. `putAndCheck`의 두 번째 넣기가 `code !== 0`만 봤다. 명세(`spec.md` 253행)가 같은 이미지에서 잰 `File exists`와 종료 코드 2를 단언하도록 바꿨다. 이 단언은 e2e를 다시 돌려 확인한다(아래 검증).
 - Minor, 고쳤다. `createdBackupName` 독스트링이 두 던짐 모두 출력을 싣는다고 적었으나 둘째는 이름만 싣는다. 독스트링을 맞췄다.
-- 사실 문장, 근거를 열고 고쳤다. 두 `_pipe_restore` 주석의 "읽기 전용 루트의 컨테이너에는 쓸 수 있는 기본 임시 폴더가 없고"는 compose에서 읽은 것을 일반 문장으로 단정했다. `deploy/standalone/compose.yaml`을 다시 열어 serve는 `read_only: true`에 tmpfs가 `/home/agentos`뿐이고 widget-admin은 `read_only: true`에 tmpfs가 없는 것을 확인하고(컨테이너 안에서 잰 것은 아니다), 주석을 "단독 배포의 compose는 … 루트를 읽기 전용으로 두고 …"로 바꿨다. 줄 길이는 `tools/rewrap_comments.py`로 감았다.
+- 사실 문장, 근거를 열고 고쳤다. 두 `_pipe_restore` 주석이 읽기 전용 루트의 컨테이너에는 쓸 수 있는 기본 임시 폴더가 없다고 일반 문장으로 단정했는데, 그것은 compose에서 읽은 것이었다. `deploy/standalone/compose.yaml`을 다시 열어 serve는 `read_only: true`에 tmpfs가 `/home/agentos`뿐이고 widget-admin은 `read_only: true`에 tmpfs가 없는 것을 확인하고(컨테이너 안에서 잰 것은 아니다), 주석을 "단독 배포의 compose는 … 루트를 읽기 전용으로 두고 …"로 바꿨다. 줄 길이는 `tools/rewrap_comments.py`로 감았다.
 - 남긴다(Nit·Minor). 왕복 사례 본문이 약 140줄로 길다(`// 1.`~`// 7.` 단계 주석). 단계 함수로 뽑으면 이 티켓의 범위를 넘는 정리이고 e2e 한 사례의 직선 흐름이라 읽기에 문제가 없어 두었다. `fresh()`·`original()`·`runOk` 이름도 Nit라 두었다.
 명세 축 보고(본 세션의 모델)와 판정: 빠진 요구는 없다. e2e가 티켓의 요구 다섯을 하나씩 단언한다고 보고했다(코드를 읽은 판정이다). 제품 수정은 이 e2e가 수락이라 범위 안으로 봤고, 티켓에 기록이 없다는 지적을 받아 티켓에 `왕복이 드러낸 결함` 절을 더했다(고쳤다). 티켓 16과 같은 `_pipe_restore`의 `with` 줄 근처에서 겹칠 수 있다는 지적은 병합 충돌이라 커밋 전에 `tools/sibling_overlap.py`로 보고 뒤에 병합하는 쪽이 푼다. e2e가 `run`에 `-T`를 다는 것은 티켓의 명령 꼴에 `-T`가 없어서 달라 보이나, 비TTY에 필요하고 명세 프로브도 늘 `-T`를 줬다고 해서 그대로 둔다. 수치는 보고가 코드로 맞춘 값이다: 복원 시험 101개는 `pytest --collect-only`, 단독 배포 e2e 32개는 `*.e2e.ts`의 31+1.
 
 - 일지의 "복원 시험 101개"와 "6.3분" 같은 수는 코드로 확인되지 않는 실행 결과다(표준 축 지적). 실행 출력에서 나온 값이라 그대로 두되 아래 검증 절에서 다시 잰 값으로 갱신한다.
 
+## 커밋 뒤 인계 (두 번째 인계)
+
+셀프 리뷰 반영과 커밋(`56e828174`, pre-commit 전부 통과)을 마친 뒤 컨텍스트가 문턱을 다시 넘어 `커밋 뒤` 경계에서 한 번 더 새 세션에 넘긴다. 아직 푸시하지 않았고 PR이 없다. 이 일지에 커밋하지 않은 수정이 남는다(셀프 리뷰 뒤 검증 절, 이 절, 인용 따옴표 정리). 새 세션이 이어 쓰고 따로 커밋한다.
+
+반영으로 새로 쓴 사실 문장은 PR 직전 리뷰(`bug-perf-review`나 `coderabbit-review`)의 브리프에 밀 주장으로 나열한다. 원문은 다음과 같다. 근거는 `deploy/standalone/compose.yaml`을 읽은 것이고 컨테이너 안에서 잰 것이 아니다.
+
+- `src/agent_os/adapters/backups.py`의 `_pipe_restore` 주석: 단독 배포의 compose는 serve의 루트를 읽기 전용으로 두고 tmpfs를 `/home/agentos`에만 달아 기본 임시 폴더에 쓸 수 없는 반면, 백업 폴더는 이 명령이 쓸 수 있어야 하는 볼륨이다.
+- `widget-admin/src/widget_admin/backups.py`의 `_pipe_restore` 주석: 단독 배포의 compose는 위젯 관리 서버의 루트를 읽기 전용으로 두고 tmpfs를 달지 않아 기본 임시 폴더에 쓸 수 없는 반면, 백업 폴더는 이 명령이 쓸 수 있어야 하는 볼륨이다.
+- 티켓 14의 `왕복이 드러낸 결함` 절: serve는 tmpfs가 `/home/agentos`뿐이고 widget-admin은 tmpfs가 없다고 적었다(같은 근거).
+
+open-session을 부른다 2026-12-10T15:40:51Z
+
+(아래는 앞 세션이 첫 인계 때 적은 줄이다)
 open-session을 부른다 2026-12-10T14:48:17Z
 
 PR 직전 리뷰에 밀 주장(이 세션이 쓴 사실 문장): 위 "고침" 항의 "서비스 컨테이너의 루트가 읽기 전용이고 `/tmp`가 없어서"는 e2e 실패 로그(`FileNotFoundError`)와 compose 파일(`read_only: true`)에서 읽은 것이고, 컨테이너 안에서 `/tmp`가 없는지는 직접 재지 않았다.
+
+## PR 직전 리뷰 (세 번째 세션, 2026-12-11)
+
+`coderabbit-review` 서브에이전트가 `Seat: not assigned`(`Plan: Free`)인데도 CLI를 끝까지 돌려(`review_completed`) 지적 1건을 냈고, 에이전트가 직접 읽고 본 것을 더해 아래로 트리아지했다. Critical·Major는 없다. 에이전트가 밀 주장 셋(두 `_pipe_restore` 주석과 티켓 14의 `왕복이 드러낸 결함` 절)을 compose와 Dockerfile과 코드로 맞춰 보고 맞다고 했다(컨테이너 안에서 잰 것은 아니고 읽은 것이다). 임시 파일을 백업 폴더로 옮긴 부작용(목록에 비침, 남음)은 없다고 보고했다. 리눅스에서 `TemporaryFile(dir=…)`은 `O_TMPFILE`을 써 이름이 없고, 못 쓰는 파일시스템에서도 만든 직후 지워 이름이 `_ENDINGS`로 끝나지 않는다는 근거이며 읽은 것이다.
+
+- 유효, 고쳤다. 일지의 `/tmp가 없어서`는 직접 재지 않은 사실이라 "쓸 수 있는 기본 임시 폴더가 없어서"로 바꿨다.
+- 유효, 고쳤다. 새 회귀 시험 둘이 복원 뒤 백업 폴더 목록이 복원 전과 같다는 단언을 더했다(점으로 시작하는 잠금 파일은 뺀다). 시험 둘 통과.
+- 유효, 고쳤다. 왕복 사례의 제한 시간이 `up --wait` 상한(420초) 한 번에 맞춰져 최악의 경우 둘의 합에 모자랐다. `2 * UP_WAIT_SECONDS + 300`초로 늘렸다.
+- 유효, 고쳤다. `finally`에서 `down`이 실패해도 초록이던 것을, 본문이 성공했을 때만 던지고 본문이 이미 실패했으면 원래 오류를 덮지 않도록 알리기만 하게 했다. 이 분기는 실제로 `down`을 실패시켜 본 것이 아니다.
+- 보류(Nit). 파일 이름 순서 의존(`deployment.e2e.ts`보다 앞)은 `workers: 1`과 `fullyParallel: false`로 지금 문제가 없다. SQL에 `heading`을 따옴표로 끼우는 곳은 값이 고정 문자열과 `randomBytes` 16진수라 안전하다.

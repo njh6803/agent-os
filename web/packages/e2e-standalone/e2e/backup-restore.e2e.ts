@@ -20,8 +20,9 @@ import { saveLogsAtFailure } from "./failure-logs.ts";
 import { loginCookie } from "./login.ts";
 
 const MINUTE_MS = 60_000;
-// 새 배치에 데이터베이스 둘과 서버 둘을 올리는 시간(`up --wait` 의 상한)에 명령들과 내리기의 여유를 더한다.
-const ROUNDTRIP_TIMEOUT_MS = (UP_WAIT_SECONDS + 300) * 1000;
+// 새 배치에 데이터베이스 둘을 올리고(`up --wait`) 서버 둘을 올리는(`up --wait`) 상한 둘의 합에 명령들과
+// 내리기의 여유를 더한다. 평소에는 몇 분이면 끝나고 이 값은 최악의 경우다.
+const ROUNDTRIP_TIMEOUT_MS = (2 * UP_WAIT_SECONDS + 300) * 1000;
 const BACKUPS = "/data/backups";
 const WIDGET_SITE = "roundtrip";
 
@@ -242,6 +243,7 @@ test("두 쪽을 서버 명령으로 백업해 꺼내고, 볼륨 없는 새 배�
   const source = original();
   const target = fresh();
   const hostDir = mkdtempSync(join(tmpdir(), "agent-os-e2e-backups-"));
+  let bodyFailed = false;
 
   try {
     // 1. 원본 배치에 실행 하나와 위젯 설정 하나를 만든다. 계정은 준비가 서버 명령으로 만들었다.
@@ -341,15 +343,22 @@ test("두 쪽을 서버 명령으로 백업해 꺼내고, 볼륨 없는 새 배�
     } catch (logError) {
       console.error(`새 배치의 로그를 남기지 못했다: ${String(logError)}`);
     }
+    bodyFailed = true;
     throw error;
   } finally {
     const down = await target.call(
       ["down", "--volumes", "--remove-orphans", "--timeout", "10"],
       2 * MINUTE_MS,
     );
-    if (down.code !== 0) {
-      console.error(`새 배치를 내리지 못했다. 남은 컨테이너와 볼륨을 직접 지운다:\n${down.stderr}`);
-    }
     rmSync(hostDir, { recursive: true, force: true, maxRetries: 5 });
+    if (down.code !== 0) {
+      const notice = `새 배치를 내리지 못했다. 남은 컨테이너와 볼륨을 직접 지운다:\n${down.stderr}`;
+      // 본문이 이미 실패했으면 그 오류를 덮지 않고 알리기만 한다. 본문이 성공했으면 빨갛게 만든다.
+      if (bodyFailed) {
+        console.error(notice);
+      } else {
+        throw new Error(notice);
+      }
+    }
   }
 });

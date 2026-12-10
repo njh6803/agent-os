@@ -129,6 +129,11 @@ async def _add_account(database: ScopedDatabase, name: str) -> None:
         )
 
 
+def _visible_backup_files(folders: Folders) -> list[str]:
+    # 잠금 파일처럼 점으로 시작하는 것은 복원이 만들고 쥐는 것이라 뺀다.
+    return sorted(p.name for p in folders.backups.iterdir() if not p.name.startswith("."))
+
+
 async def _accounts(database: ScopedDatabase) -> list[str]:
     async with plain(database) as connection:
         result = await connection.execute(text("SELECT name FROM operator_accounts ORDER BY name"))
@@ -240,11 +245,14 @@ async def test_쓸_수_있는_기본_임시_폴더가_없어도_복원한다(
     name = _make_backup(database, folders, monkeypatch)
     await _add_account(database, "added")
     monkeypatch.setattr(tempfile, "tempdir", str(folders.backups.parent / "no-such-temp"))
+    before_files = _visible_backup_files(folders)
     capsys.readouterr()
     code = main(folders.restore_args(name))
     captured = capsys.readouterr()
     assert code == 0, captured.err
     assert await _accounts(database) == ["kept"]
+    # 오류 글 임시 파일이 백업 폴더에 놓여도 복원 뒤에 남거나 목록에 비치지 않는다.
+    assert _visible_backup_files(folders) == before_files
 
 
 async def test_복원은_무엇이_사라지는지_보이고_백업을_먼저_만들라고_알린다(
