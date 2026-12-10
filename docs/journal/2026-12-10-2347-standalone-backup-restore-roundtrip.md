@@ -103,3 +103,27 @@ open-session을 부른다 2026-12-10T16:10:48Z
 
 - CodeRabbit은 별 10개 미만 저장소라 자동 리뷰가 꺼져 있고(`skip review`), 마지막 푸시 뒤에 `@coderabbitai review` 코멘트로 부를 때만 돈다.
 - claude-review 첫 회차(머리 `7c21330d4`): Critical·Major 없음, Nit 하나. `tests/widget_admin/test_restore_command.py`의 새 시험이 백업 폴더 목록을 식으로 두 번 인라인했다. 같은 일을 하는 `Folders.names()`가 이미 있어 그 메서드로 바꿨다(고쳤다. 시험 통과).
+- 푸시 `418a8e072`(첫 회차 Nit 반영)의 pre-commit은 815.69초 걸렸고 제목이 73자라 commit-msg 단계에서 한 번 막혀(제목을 줄여 다시 커밋했다) 같은 게이트를 두 번 돌았다. 검사 목록은 출력의 `Passed`로 본 것이다.
+- claude-review 둘째 회차(머리 `418a8e0`): "지적 없음". PR 코멘트를 읽은 것이다.
+- CodeRabbit: 첫 `@coderabbitai review`는 무료 한도에 걸려 `Review limit reached`(다음 리뷰 14분 뒤)였고 이 푸시는 회차로 세지 않는다. 한도가 풀린 뒤 다시 부르자 끝났고 요약 코멘트에 `No actionable comments were generated`이며 리뷰 범위는 `65f00b44a`부터 `418a8e072`까지다(코멘트를 읽은 것). `wait_ci`는 모든 검사 SUCCESS와 `CodeRabbit: Finished`로 끝났다(출력으로 본 것).
+- 왕복 e2e 재실행: 첫 시도는 포트 443·8443을 다른 저장소의 `rag-engine-e2e-*` 컨테이너가 쥐어 시작 단계에서 실패했고(그 컨테이너는 건드리지 않았다), 포트가 빈 뒤 다시 쳐 `1 passed (3.1m)`(사례 1.7분)이었다. Playwright 출력으로 본 것이다. 바뀐 분기(제한 시간, `finally`의 `down` 실패 처리)가 이 실행에서 실제로 `down` 실패를 만든 것은 아니다.
+- 로컬 모델 시험: 범위에 든다. 앞 세션 인계는 "변경 경로가 복원 명령 두 곳과 e2e, 시험, 일지, 티켓이라 범위 밖"이라 적고 범위 목록을 열어 대 보지 않았다고 했다. 이 세션이 `git diff --name-only origin/dev HEAD`의 열 경로를 `operations.md` LLM 테스트의 범위와 대 보니 `src/agent_os/adapters/backups.py`가 `adapters/` 전체에 든다(`widget-admin/`은 범위 목록에 없다). `--yes` 없이 쳐 예상 비용(어림 30분 $0.27~$0.59, 최악 90분 $0.81~$1.77, 단가는 2026-11-13에 웹 요약에서 읽은 값)을 사용자에게 보였고, 사용자가 "돌려"라고 답해 `--yes`로 돌렸다.
+  - 기록(명령 출력): 시험한 커밋 `418a8e07200864bcbca297193631c9db2ece3113`, 모델 `GotoAI-Inc/gemma-4-26B-A4B-it-W4A16`과 `openai/gpt-oss-20b`, 엔진 vLLM 0.33.0(이미지 `vllm/vllm-openai:v0.33.0`), GPU A40 한 장에 두 서버를 얹는 공유 배치(RTX A5000·RTX 3090·A40 파드 둘 후보는 재고 없음으로 건너뛰었다), 통과 4, 종료 코드 0, 토큰 합계 6,299(입력 6,191, 출력 108), 모델 호출 4건, 트레이스 2개(트레이스를 남기지 않은 LLM 테스트 2개는 세지 못했다), 걸린 시간 837.7초, 시간당 $0.59(가격표 값이고 실제 청구액은 아니다), Terraform 출력에서 가린 것이 있었다. 회차 파일은 `C:\Users\User\.agent-os\llm-local\feature%2F14-standalone-backup-restore-roundtrip\records\round-0001-20261210T173411Z.json`이다. 같은 기록을 PR 코멘트에 옮겼다.
+  - 이 일지를 적는 커밋은 범위를 바꾸지 않아 기록이 유효하다. 병합 뒤 `sweep`을 친다.
+
+## 회고
+
+낸 후보 셋. 승인 둘, 기각 하나, 넘김 없음.
+
+- 승인: 앞 세션이 로컬 모델 시험 범위를 맞대 보지 않고 "범위 밖"이라 적었고 이 세션이 변경 경로 대조로 잡았다. 사건은 위 "봇 회차"의 로컬 모델 시험 항이다. 열린 대기열 항목 `llm-local-scope-misread-for-comment-only-change`(같은 실수: 범위를 기억으로 판정)의 승인 줄에 2회차를 더했다. 처방(경로 대조를 `tools/llm_local.py`가 찍는 걸음)은 문턱인 다섯 번째 전이라 반영하지 않는다.
+- 승인: 같은 Bash 호출에서 heredoc으로 쓴 메시지 파일을 `git commit -F`에 넘겨 73자 제목이 pre-commit 815.69초 뒤에야 막혔다. 닫힌 0222(3회차)의 같은 사건이라 새 항목 `commit-msg-subject-heredoc-same-command`로 `222의 4회차`로 이었다(처방은 막는 훅 `tools/hook_bash_commit_msg.py`가 같은 호출의 heredoc 본문 첫 줄을 판정하는 것이다. 다섯 번째 전이라 반영하지 않는다).
+- 기각: 포트 443·8443을 다른 저장소의 e2e 컨테이너가 쥔 것, Bash 600초 제한을 넘은 pre-commit, CodeRabbit 무료 한도. 앞의 둘은 `CLAUDE.md`와 앞 세션 인계가 이미 적었고, 셋째는 `merge.md` 2가 한도를 회차로 세지 않는다고 이미 적었다(이미 있는 지침).
+- 만료: 승인 줄의 가장 늦은 날짜가 2026-11-27 전인 `feature-paragraph-checked-against-plan-not-spec`, `spec-story-missing-from-tickets`, `ticket-step-assumes-one-config`를 닫았다(`tools/queue_open_rows.py`를 로컬과 `--ref origin/dev`로 돌려 양쪽에 든 것이다).
+
+## 다음
+
+이 PR(티켓 14)이 병합되면 같은 기능 `ops-backup-upgrade`에 `ready-for-agent`가 둘 남는다. 15(`15-deploy-guide-backup-restore-upgrade.md`)는 막는 티켓 12와 14가 모두 done이 되어 시작할 수 있다. 16(`16-agent-os-restore-same-gaps.md`)은 PR #706이 이미 열려 도는 중이라 지시문에서 뺀다. 14는 기능의 마지막 티켓이 아니므로 끝 줄과 기능 단락은 더하지 않았다.
+
+- 다음 작업: 티켓 15 구현(`/implement .scratch/ops-backup-upgrade/issues/15-deploy-guide-backup-restore-upgrade.md`).
+- 16과 이 PR이 `_pipe_restore` 근처와 `tests/test_backup_restore_command.py`를 함께 고쳐, 나중에 병합되는 쪽에서 글자 충돌이 날 수 있다. 그 쪽이 푼다.
+- 이어받을 일: 병합 뒤 `llm_local.py sweep`(남은 서버와 상태 폴더 치우기), 워크트리 병합의 "원격 브랜치" 확인과 주 체크아웃 미갱신 한 줄(`merge.md`).
