@@ -81,8 +81,49 @@
 
 **다시 돌린 것.** `uv run ruff check .`(All checks passed)와 `uv run ruff format --check .`(2877 files already formatted)와 변경한 다섯 파일의 `uv run pyright`(0 errors)를 쳤다. 새 시험 여덟(틈 3의 명령 수준 둘, 틈 3의 어댑터 수준 넷, 틈 6 둘)이 통과했다. 전체(`tools/run_checks.py`)와 `-m llm`은 코드가 정해진 뒤 돌린다.
 
+## PR 직전 리뷰(2026-12-11, 인계를 받은 세션)
+
+`coderabbit-review` 서브에이전트가 `coderabbit review --agent --include-untracked --base origin/dev`를 돌렸다(CLI 0.7.5, `Seat: not assigned`, `Plan: Free`). 끝까지 돌아 `review_completed`를 냈고 종료 코드 0이었다. 14개 파일을 봐 150개 한도에 걸리지 않았다. 판정은 아래와 같다(서브에이전트의 판정을 받은 세션이 코드를 읽어 확인했다).
+
+- **유효, Minor, 이번 PR에서 고치지 않는다.** `_tail_of`가 도구의 표준 에러 임시 파일을 `stream.read()`로 통째로 읽는다. CLI는 Major로 냈지만 `origin/dev`의 `_tail_of`도 같았고, 이번 변경이 늘린 것은 거르는 동안의 복사본뿐이다. `pg_restore`와 `psql`의 오류 글은 보통 작다. 거르고 나서 자르는 순서는 라벨이 잘려 값이 새는 틈(틈 1) 때문에 정한 것이라 바꾸지 않는다. 줄 단위로 읽으며 거르는 방식은 별도 티켓감이다.
+- **오탐(보류로 받았다가 확인해 가렸다).** `_copy_member`의 `getmember`가 `KeyError`를 내면 "덤프를 읽지 못했다(KeyError)"가 된다는 지적이다. `http/backups.py`의 `restore_problem`이 멤버 목록이 `MEMBERS`와 같지 않으면(`members != list(MEMBERS)`) 거절하므로, 덤프 멤버가 없는 백업은 `_copy_member`에 닿기 전에 거절된다(코드를 읽었다).
+- 지적 아님: `tool_error_lines`를 넘기지 않으면 디스크 가득 참 판별도 꺼진다. 운영 조립은 항상 넘기고 `LocalBackups.__init__`의 주석에 한계를 적어 두었다.
+
+## 인계(커밋 뒤)
+
+이어받은 세션이 컨텍스트가 문턱을 넘은 채 경계 `커밋 뒤`에서 새 세션에 넘긴다. 구현·셀프 리뷰·검증·커밋(커밋 하나, 제목 `fix: Agent OS 쪽 복원 명령에도 위젯 쪽에서 고친 틈 여섯을 막는다 (ops-backup-upgrade 16)`)까지 끝났다. 푸시와 PR은 아직 없다. 커밋한 판의 pre-commit은 모든 검사가 통과했다(첫 시도는 변이 표 검사에 막혔고, 위 "한 일"의 변이 표 줄대로 고쳐 다시 커밋했다).
+
+남은 일(새 세션이 차례로 한다).
+
+1. 푸시하고 PR을 연다. 열기 전에 `merge.md`와 `docs/constitution/operations.md` 리뷰 파이프라인대로 PR 직전 리뷰를 돈다. PR 본문에 적을 것:
+   - `uv run --env-file ../../../.env pytest -m llm`이 `24 passed`(989.28초)이고 `LLM 토큰 합계 267,576(입력 262,359, 출력 5,217). 트레이스 30개, 모델 호출 63건. 트레이스를 남기지 않은 LLM 테스트 2개는 세지 못했다.` 줄이 찍혔다.
+   - 카나리아: 새 명세 `.scratch/ops-backup-upgrade/probes/canary/adapters_rule_backup_restore_gaps.toml`이 통과 4, 같은 파일을 원천으로 삼는 다른 열한 명세는 `--preflight` 통과 11.
+   - 로컬 모델 시험의 상태(아래 2).
+   - 남긴 것: 폴더 묶음 멤버가 자기를 가리키는 링크일 때 `verify_bundle`·`restore_folder`가 `RecursionError`로 끝나는 틈(티켓 "범위 밖", 후속 티켓 후보).
+   - 겹침: 워크트리 `14-standalone-backup-restore-roundtrip`이 같은 세 파일(`src/agent_os/adapters/backups.py`, `tests/test_backup_restore_command.py`, `widget-admin/src/widget_admin/backups.py`)을 고쳐, 나중에 병합하는 쪽에서 글자 충돌이 날 수 있다.
+   - `kill -9` 시험 정리의 `SIGKILL` 갈래는 리눅스에서만 달라져 이 PC(윈도)에서 돌려 보지 못했다(`.github/workflows/ci.yml`의 `runs-on` 열 줄이 모두 ubuntu라 CI가 그 갈래를 돌 것으로 본다. 어림이고 그 시험이 어느 잡에서 도는지는 보지 않았다).
+2. PR을 연 뒤 로컬 모델 시험을 다시 돌린다. 사용자가 이 순서를 골랐다(위 "로컬 모델 시험이 재고 없음으로 시작하지 못한 뒤 고른 답"). 먼저 `uv run --env-file ../../../.env python tools/llm_local.py run`을 `--yes` 없이 쳐서 찍힌 예상 비용이 위 표(RTX A5000 두 대 최악 $0.81, RTX 3090 두 대 $1.50, A40 두 대 $1.77, 공유 A40 한 대 $0.88)와 같으면 그 답으로 확인을 갈음하고 `--yes`로 친다. 다르면 사용자에게 다시 묻는다. 무효 회차(종료 코드 2)가 또 나면 연달은 둘이라(회차 파일이 이미 하나 있다) 멈추고 사용자에게 보고한다. 한 모델이라도 실패하면 병합하지 않고 보고한다.
+3. 두 모델이 통과하면 기록 묶음(시험한 커밋, 모델, 엔진 판, GPU, 통과 수와 토큰 합계, 걸린 시간, 실제 단가)을 끝난 그 턴에 일지와 PR 코멘트에 옮긴다. 티켓의 `검증` 칸을 닫는 문서만 바꾸는 커밋을 올린다(범위의 경로를 건드리지 않아 기록이 그대로 유효하다). 그 뒤 `merge.md`대로 병합하고 병합 뒤 `tools/llm_local.py sweep`을 친다.
+
+지시문(받는 세션의 첫 메시지. 일지에 남긴다).
+
+```
+다음 작업: .scratch/ops-backup-upgrade/issues/16-agent-os-restore-same-gaps.md. 위젯 쪽 복원 명령에서 고친 틈 여섯을 Agent OS 쪽 복원 명령에도 막는 일
+다음 단계: 구현
+어디서: 새 세션. git worktree list에서 그 브랜치가 체크아웃된 자리를 찾아 워크트리면 EnterWorktree(path)로 들어가고 주 체크아웃이면 거기서 잇는다
+시작 프롬프트: /implement .scratch/ops-backup-upgrade/issues/16-agent-os-restore-same-gaps.md
+브랜치: feature/16-agent-os-restore-same-gaps
+모델: Sonnet 5.5 / high. 2의 잇는 지시문
+읽을 것: docs/journal/2026-12-10-2310-agent-os-restore-same-gaps.md 전체, 끝의 "인계(커밋 뒤)" 절이 남은 일이다
+이어받을 상태: 인계: 커밋 뒤. 구현·셀프 리뷰·검증·커밋 하나까지 끝났다. 푸시와 PR이 아직 없고, 남은 일(푸시, PR, PR 뒤 로컬 모델 시험 재시도, 병합)은 일지의 "인계(커밋 뒤)" 절이 든다. 일지의 그 절을 이 세션이 고쳐 커밋하지 않은 채 두었다
+확인할 선행 조건: Runpod GPU 재고가 풀렸는지는 확인하지 못했다(시험을 쳐 봐야 안다)
+이번 요청 범위: PR과 병합까지
+```
+
 ## 이 세션이 쓴 줄
 
 - 세션 제목은 인계 직전까지 `feature/16-agent-os-restore-same-gaps`였다.
 - open-session을 부른다 2026-12-10T14:12:28Z
 - 열기가 폴더 오류로 멈췄다(`page=` 뒤 "새 세션 화면의 입력창 묶음에서 폴더 경로를 찾지 못했다"). 지시문은 보내지 않은 채 새 세션 화면에 남았고, 사람이 환경과 모델을 고쳐 보낸다.
+- (이어받은 세션) 세션 제목은 인계 직전까지 `feature/16-agent-os-restore-same-gaps`였다. 경계 `커밋 뒤`에서 인계한다. 제목을 `feature/16-agent-os-restore-same-gaps (인계함)`으로 바꿨고, 워크트리 잠금은 이미 풀려 있었다(`git worktree unlock`이 `is not locked`).
+- open-session을 부른다 2026-12-10T15:27:46Z
