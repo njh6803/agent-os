@@ -95,6 +95,7 @@ PERMISSION_TABLE: Mapping[str, Requirement] = {
     "set_backup_schedule_enabled": Permission.MANAGE_BACKUPS,
     "delete_backup_schedule": Permission.MANAGE_BACKUPS,
     "preview_backup_schedule": Permission.MANAGE_BACKUPS,
+    "get_backup_status": Permission.MANAGE_BACKUPS,
     "list_plugins": Permission.VIEW,
     "read_plugin": Permission.VIEW,
     "list_traces": Permission.VIEW,

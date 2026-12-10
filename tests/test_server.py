@@ -4937,3 +4937,242 @@ def test_예약_경로의_계약은_여섯_오퍼레이션과_본문과_응답�
         assert name in schemas, name
     keep = schemas["BackupScheduleFields"]["properties"]["keep"]
     assert (keep["minimum"], keep["maximum"]) == (1, 100)
+
+
+# --- 백업 경고 상태(ops-backup-upgrade 09) -----------------------------------------------------
+#
+# 포트는 가짜이고 경고의 차례와 판정은 진짜 규칙(`http.backup_schedules.warning_of`)이 돈다.
+# `NOW`는 2026-10-05 12:00 UTC이고 `_schedule_row`의 기본 다음 실행(서울 03:00, UTC 18:00)은 그보다
+# 뒤라 제때 돌지 않은 것이 아니다.
+
+OVERDUE_NEXT_RUN = NOW - timedelta(minutes=11)
+FAILED_STEM = "agent-os-backup-20261203T030000Z"
+THIRD_BACKUP = "agent-os-backup-20261204T030000Z"
+
+
+def _status_app(
+    stderr: io.StringIO,
+    rows: Mapping[UUID, FakeScheduleRow],
+    files: Sequence[FakeFile] = (),
+) -> FastAPI:
+    return _schedule_app(FakeSchedules(dict(rows)), stderr, volume=FakeBackups(list(files)))
+
+
+async def _warning(app: FastAPI) -> str | None:
+    # 수명을 열면 지켜보는 작업이 뜰 때 밀린 예약의 다음 실행을 다시 세어 `missed`가 사라진다.
+    # 이 시험은 경로가 읽는 상태만 재므로 수명을 열지 않는다
+    async with _unwatched(app) as c:
+        response = await c.get("/backup-status", headers=SYSTEM_ADMIN)
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert set(body) == {"warning"}
+    return body["warning"]
+
+
+def _partial_file(stem: str, started: str, schedule_id: UUID) -> FakeFile:
+    manifest = json.loads(_manifest_text(started)) | {"trigger": _schedule_trigger(schedule_id)}
+    return FakeFile(f"{stem}.tar.partial", size=512, head=json.dumps(manifest))
+
+
+async def test_경고_상태_경로는_시스템_관리자만_되고_관리자는_403_로그인_없으면_401이다(
+    stderr: io.StringIO,
+) -> None:
+    app = _status_app(stderr, {SCHEDULE_ID: _schedule_row()})
+    async with _serving(app) as c:
+        allowed = await c.get("/backup-status", headers=SYSTEM_ADMIN)
+        refused = await c.get("/backup-status", headers=operator_cookie("admin"))
+        anonymous = await c.get("/backup-status")
+    assert allowed.status_code == 200
+    assert refused.status_code == 403
+    assert refused.json()["code"] == "forbidden"
+    assert anonymous.status_code == 401
+
+
+async def test_예약이_하나도_없으면_no_schedules_다(stderr: io.StringIO) -> None:
+    assert await _warning(_status_app(stderr, {})) == "no_schedules"
+
+
+async def test_예약이_있지만_켜진_것이_없으면_none_enabled_다(stderr: io.StringIO) -> None:
+    rows = {
+        SCHEDULE_ID: _schedule_row(enabled=False),
+        OTHER_SCHEDULE_ID: _schedule_row(OTHER_SCHEDULE_ID, enabled=False),
+    }
+    assert await _warning(_status_app(stderr, rows)) == "none_enabled"
+
+
+async def test_켜진_예약의_다음_실행이_10분_넘게_지나면_missed_다(stderr: io.StringIO) -> None:
+    rows = {SCHEDULE_ID: _schedule_row(next_run_at=OVERDUE_NEXT_RUN)}
+    assert await _warning(_status_app(stderr, rows)) == "missed"
+
+
+async def test_다음_실행이_딱_10분_지났거나_꺼진_예약이면_missed_가_아니다(
+    stderr: io.StringIO,
+) -> None:
+    # 켜진 예약은 10분을 넘기지 않았고, 꺼진 예약은 다음 실행 칸이 비어 있다
+    rows = {
+        SCHEDULE_ID: _schedule_row(next_run_at=NOW - timedelta(minutes=10)),
+        OTHER_SCHEDULE_ID: _schedule_row(OTHER_SCHEDULE_ID, enabled=False),
+    }
+    assert await _warning(_status_app(stderr, rows)) is None
+
+
+async def test_가장_최근의_예약_백업이_실패했으면_latest_failed_다(stderr: io.StringIO) -> None:
+    files = [
+        _scheduled_tar(BACKUP, "2026-12-01T03:00:00Z", "2026-12-01T03:00:20Z", SCHEDULE_ID),
+        _scheduled_failure(
+            FAILED_STEM, "2026-12-03T03:00:00Z", "2026-12-03T03:00:05Z", SCHEDULE_ID
+        ),
+    ]
+    app = _status_app(stderr, {SCHEDULE_ID: _schedule_row()}, files)
+    assert await _warning(app) == "latest_failed"
+
+
+async def test_실패_뒤에_성공한_백업이_있으면_경고가_없다(stderr: io.StringIO) -> None:
+    files = [
+        _scheduled_failure(
+            FAILED_STEM, "2026-12-03T03:00:00Z", "2026-12-03T03:00:05Z", SCHEDULE_ID
+        ),
+        _scheduled_tar(THIRD_BACKUP, "2026-12-04T03:00:00Z", "2026-12-04T03:00:20Z", SCHEDULE_ID),
+    ]
+    app = _status_app(stderr, {SCHEDULE_ID: _schedule_row()}, files)
+    assert await _warning(app) is None
+
+
+async def test_예약이_켜져_있고_백업이_아직_없으면_경고가_없다(stderr: io.StringIO) -> None:
+    assert await _warning(_status_app(stderr, {SCHEDULE_ID: _schedule_row()})) is None
+
+
+async def test_가장_최근은_예약_하나가_아니라_모든_예약_백업_가운데서_고른다(
+    stderr: io.StringIO,
+) -> None:
+    # 첫 예약은 오래전에 실패했고 둘째 예약은 더 나중에 성공했다. 가장 최근이 성공이라 경고가 없다
+    files = [
+        _scheduled_failure(
+            FAILED_STEM, "2026-12-03T03:00:00Z", "2026-12-03T03:00:05Z", SCHEDULE_ID
+        ),
+        _scheduled_tar(
+            THIRD_BACKUP, "2026-12-04T03:00:00Z", "2026-12-04T03:00:20Z", OTHER_SCHEDULE_ID
+        ),
+    ]
+    rows = {SCHEDULE_ID: _schedule_row(), OTHER_SCHEDULE_ID: _schedule_row(OTHER_SCHEDULE_ID)}
+    assert await _warning(_status_app(stderr, rows, files)) is None
+
+
+async def test_경고가_겹치면_차례의_앞_것_하나만_나온다(stderr: io.StringIO) -> None:
+    failure = _scheduled_failure(
+        FAILED_STEM, "2026-12-03T03:00:00Z", "2026-12-03T03:00:05Z", SCHEDULE_ID
+    )
+    # 제때 돌지 않음(1)과 최근 실패(2)가 함께 서면 1이다
+    both = {SCHEDULE_ID: _schedule_row(next_run_at=OVERDUE_NEXT_RUN)}
+    assert await _warning(_status_app(stderr, both, [failure])) == "missed"
+    # 최근 실패(2)와 켜진 예약 없음(3)이 함께 서면 2다
+    off = {SCHEDULE_ID: _schedule_row(enabled=False)}
+    assert await _warning(_status_app(stderr, off, [failure])) == "latest_failed"
+
+
+async def test_백업_중인_행은_가장_최근의_예약_백업으로_세지_않는다(stderr: io.StringIO) -> None:
+    rows = {SCHEDULE_ID: _schedule_row()}
+    failure = _scheduled_failure(
+        FAILED_STEM, "2026-12-03T03:00:00Z", "2026-12-03T03:00:05Z", SCHEDULE_ID
+    )
+    success = _scheduled_tar(BACKUP, "2026-12-01T03:00:00Z", "2026-12-01T03:00:20Z", SCHEDULE_ID)
+    running = _partial_file(THIRD_BACKUP, "2026-12-04T03:00:00Z", SCHEDULE_ID)
+    # 가장 늦게 시작한 것이 백업 중이어도 그 앞의 실패가 가장 최근이다
+    assert await _warning(_status_app(stderr, rows, [failure, running])) == "latest_failed"
+    # 가장 늦게 시작한 것이 백업 중이어도 그 앞의 성공이 가장 최근이라 경고가 없다
+    assert await _warning(_status_app(stderr, rows, [success, running])) is None
+    # 백업 중인 것뿐이면 센 것이 없어 경고가 없다
+    assert await _warning(_status_app(stderr, rows, [running])) is None
+
+
+async def test_지금_표에_없는_예약의_실패는_latest_failed_로_세지_않는다(
+    stderr: io.StringIO,
+) -> None:
+    gone = UUID("99999999-9999-4999-8999-999999999999")
+    stray = _scheduled_failure(FAILED_STEM, "2026-12-03T03:00:00Z", "2026-12-03T03:00:05Z", gone)
+    own = _scheduled_tar(BACKUP, "2026-12-01T03:00:00Z", "2026-12-01T03:00:20Z", SCHEDULE_ID)
+    app = _status_app(stderr, {SCHEDULE_ID: _schedule_row()}, [own, stray])
+    assert await _warning(app) is None
+
+
+async def test_예약을_모두_지우면_지운_예약의_마지막_백업이_실패여도_no_schedules_다(
+    stderr: io.StringIO,
+) -> None:
+    failure = _scheduled_failure(
+        FAILED_STEM, "2026-12-03T03:00:00Z", "2026-12-03T03:00:05Z", SCHEDULE_ID
+    )
+    app = _status_app(stderr, {SCHEDULE_ID: _schedule_row()}, [failure])
+    async with _serving(app) as c:
+        before = (await c.get("/backup-status", headers=SYSTEM_ADMIN)).json()
+        deleted = await c.delete(f"/backup-schedules/{SCHEDULE_ID}", headers=SYSTEM_ADMIN)
+        after = (await c.get("/backup-status", headers=SYSTEM_ADMIN)).json()
+    assert deleted.status_code == 204
+    assert (before["warning"], after["warning"]) == ("latest_failed", "no_schedules")
+
+
+async def test_예약_트리거가_아닌_백업과_읽지_못하는_기록은_세지_않는다(
+    stderr: io.StringIO,
+) -> None:
+    others = [
+        _failed_file(FAILED_STEM, "2026-12-03T03:00:00Z"),  # '지금 백업'의 실패
+        FakeFile(f"{THIRD_BACKUP}.failed.json", size=7, head="not json"),  # 읽지 못하는 기록
+    ]
+    app = _status_app(stderr, {SCHEDULE_ID: _schedule_row()}, others)
+    assert await _warning(app) is None
+
+
+async def test_읽지_못하는_백업_파일도_가장_최근으로_세지_않는다(stderr: io.StringIO) -> None:
+    # 매니페스트를 읽지 못하는 `.tar` 는 트리거를 알 수 없어 예약의 백업이 아니다
+    files = [
+        _scheduled_tar(BACKUP, "2026-12-01T03:00:00Z", "2026-12-01T03:00:20Z", SCHEDULE_ID),
+        FakeFile(f"{THIRD_BACKUP}.tar", size=7, head="not a manifest"),
+    ]
+    app = _status_app(stderr, {SCHEDULE_ID: _schedule_row()}, files)
+    assert await _warning(app) is None
+
+
+# 시작한 때가 같으면 이름이 뒤인 것이 가장 최근이다. 이름의 차이는 1초뿐이라 시작한 때를 직접 맞춘다
+SAME_START = "2026-12-03T03:00:00Z"
+EARLIER_NAME = "agent-os-backup-20261203T030000Z"
+LATER_NAME = "agent-os-backup-20261203T030001Z"
+
+
+async def test_시작한_때가_같으면_이름이_뒤인_백업이_가장_최근이다_실패가_뒤면_latest_failed_다(
+    stderr: io.StringIO,
+) -> None:
+    files = [
+        _scheduled_tar(EARLIER_NAME, SAME_START, "2026-12-03T03:00:20Z", SCHEDULE_ID),
+        _scheduled_failure(LATER_NAME, SAME_START, "2026-12-03T03:00:05Z", SCHEDULE_ID),
+    ]
+    app = _status_app(stderr, {SCHEDULE_ID: _schedule_row()}, files)
+    assert await _warning(app) == "latest_failed"
+
+
+async def test_시작한_때가_같으면_이름이_뒤인_백업이_가장_최근이다_성공이_뒤면_경고가_없다(
+    stderr: io.StringIO,
+) -> None:
+    files = [
+        _scheduled_failure(EARLIER_NAME, SAME_START, "2026-12-03T03:00:05Z", SCHEDULE_ID),
+        _scheduled_tar(LATER_NAME, SAME_START, "2026-12-03T03:00:20Z", SCHEDULE_ID),
+    ]
+    app = _status_app(stderr, {SCHEDULE_ID: _schedule_row()}, files)
+    assert await _warning(app) is None
+
+
+def test_경고_상태_경로의_계약은_이름과_넷의_닫힌_열거와_에러_문서를_싣는다(app: FastAPI) -> None:
+    spec = app.openapi()
+    operation = spec["paths"]["/backup-status"]["get"]
+    assert operation["operationId"] == "get_backup_status"
+    assert {"200", "401", "403", "500"} <= set(operation["responses"])
+    schemas = spec["components"]["schemas"]
+    status = schemas["BackupStatus"]
+    assert status["required"] == ["warning"]
+    branches = status["properties"]["warning"]["anyOf"]
+    assert {"$ref": "#/components/schemas/BackupWarning"} in branches
+    assert {"type": "null"} in branches
+    assert schemas["BackupWarning"]["enum"] == [
+        "missed",
+        "latest_failed",
+        "none_enabled",
+        "no_schedules",
+    ]

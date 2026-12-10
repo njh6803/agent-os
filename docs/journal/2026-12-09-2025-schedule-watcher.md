@@ -79,6 +79,12 @@ CodeRabbit이 Major 하나와 Minor 둘을, claude-review가 Minor 하나와 Nit
 - **(Minor, claude-review)** 라우터가 감시 작업의 수명을 들고 있는 구조. `admin.md`에 결정으로 적은 것이고 `include_router`로 같이 걸리는 것이 의도다. 지적도 "되돌릴 일은 아니다"라고 했다. 같은 모양이 또 나오면 그때 옮긴다.
 - **(Nit, claude-review)** `admin.md`의 감시 작업 설명을 줄이자는 제안. 카나리아 명세가 그 항목의 문구("이미 도는 도구는 끝까지 돌고 잠금은 그때 풀린다", "번호가 `-2`부터인 건너뛴 기록")를 새 세션이 그대로 옮기는지로 규칙의 효력을 재므로, 줄이면 측정이 의미를 잃는다.
 
+## 기준 브랜치 병합 (2026-12-10)
+
+PR이 열린 사이 05(`e9173ffc7`)와 09(`0ec47ad0a`)가 병합돼 충돌이 났다. `admin/backup_schedules.py`는 라우터 시그니처(`watcher` 인자)와 09가 더한 `BackupStatus`와 `/backup-status`를 둘 다 남겼고, `http/backup_schedules.py`는 `expired_of`와 09의 `warning_of`를 둘 다 남겼으며, `admin.md`는 우리 쪽 예약 경로 항목(감시 작업 문장)과 09의 경고 상태 항목을 둘 다 남겼다.
+
+09의 시험 둘(`test_켜진_예약의_다음_실행이_10분_넘게_지나면_missed_다`, `test_경고가_겹치면_차례의_앞_것_하나만_나온다`)이 빨갛게 됐다. `_warning`이 수명을 여는 클라이언트를 써서, 지켜보는 작업이 뜰 때 밀린 예약의 다음 실행을 다시 세어 `missed`가 사라졌기 때문이다. 제품 동작으로는 맞다(서버가 뜨면 밀린 때는 건너뛰고 다시 센다). 이 시험은 경로가 읽는 상태만 재므로 `_warning`이 수명을 열지 않는 `_unwatched`를 쓰게 했다.
+
 ## 검증
 
 - **전체 러너(`tools/run_checks.py`).** 셀프 리뷰 반영 뒤 한 바퀴를 모두 통과했다(pytest 659.8초, web 730.4초, pyright 둘, lint-imports, 지침 검사, 타입 우회 검사, 훅 러너, zizmor, 커밋·노트 검사). ruff 검사와 ruff 서식도 통과했다.

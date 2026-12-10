@@ -1923,7 +1923,8 @@ async def test_트레이스를_쓰지_못해_멈춘_실행은_스트림을_결�
 # 활성 바꾸기와 비밀번호 요청 둘도 관리 쪽이 더한 이름이다(admin-login 티켓 06). 백업의 행과 쪽과
 # 요약과 '지금 백업'의 답, 만든 이를 가르는 유니온과 그 멤버 셋도 관리 쪽이 더한 이름이다
 # (ops-backup-upgrade 티켓 06). 백업 예약의 줄과 목록과 만들기·고치기 본문과 켜고 끄기 본문과
-# 미리보기의 요청과 답, 가장 최근 기록과 실행을 일으킨 이를 가르는 이름도 같다(티켓 07).
+# 미리보기의 요청과 답, 가장 최근 기록과 실행을 일으킨 이를 가르는 이름도 같다(티켓 07). 메뉴의
+# 경고 상태의 답과 그 경고 넷의 열거도 같다(티켓 09).
 EXISTING_COMPONENTS = frozenset(
     {
         "AccountList",
@@ -1940,8 +1941,10 @@ EXISTING_COMPONENTS = frozenset(
         "BackupSchedulePreview",
         "BackupSchedules",
         "BackupStarted",
+        "BackupStatus",
         "BackupSummary",
         "BackupTrigger",
+        "BackupWarning",
         "ChangePasswordRequest",
         "CheckableKind",
         "CommandTrigger",

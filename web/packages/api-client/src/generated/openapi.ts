@@ -260,6 +260,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/backup-status": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** '백업' 메뉴 옆에 붙일 경고 하나를 읽는다 */
+    get: operations["get_backup_status"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/backups": {
     parameters: {
       query?: never;
@@ -779,6 +796,13 @@ export interface components {
       name: string;
     };
     /**
+     * BackupStatus
+     * @description '백업' 메뉴 옆에 붙일 경고 하나. 없으면 비었다.
+     */
+    BackupStatus: {
+      warning: components["schemas"]["BackupWarning"] | null;
+    };
+    /**
      * BackupSummary
      * @description 볼륨 전체의 요약. 백업 수, 크기의 합, 백업 폴더가 든 디스크의 남은 자리다.
      */
@@ -794,6 +818,8 @@ export interface components {
       | components["schemas"]["CommandTrigger"]
       | components["schemas"]["NowTrigger"]
       | components["schemas"]["ScheduleTrigger"];
+    /** @enum {string} */
+    BackupWarning: "missed" | "latest_failed" | "none_enabled" | "no_schedules";
     /**
      * CallingItem
      * @description 모델이 도구를 요청했다. 모델이 요청한 도구의 이름을 요청한 차례대로 든다.
@@ -2859,6 +2885,53 @@ export interface operations {
       };
       /** @description 요청의 형식이 올바르지 않다 */
       422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 서버가 요청을 처리하지 못했다 */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  get_backup_status: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["BackupStatus"];
+        };
+      };
+      /** @description 토큰이 없거나 틀리다 */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 이 요청의 출처를 받지 않는다 */
+      403: {
         headers: {
           [name: string]: unknown;
         };

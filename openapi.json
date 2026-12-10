@@ -542,6 +542,27 @@
         "title": "BackupStarted",
         "type": "object"
       },
+      "BackupStatus": {
+        "additionalProperties": false,
+        "description": "'백업' 메뉴 옆에 붙일 경고 하나. 없으면 비었다.",
+        "properties": {
+          "warning": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BackupWarning"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "warning"
+        ],
+        "title": "BackupStatus",
+        "type": "object"
+      },
       "BackupSummary": {
         "additionalProperties": false,
         "description": "볼륨 전체의 요약. 백업 수, 크기의 합, 백업 폴더가 든 디스크의 남은 자리다.",
@@ -590,6 +611,15 @@
             "$ref": "#/components/schemas/ScheduleTrigger"
           }
         ]
+      },
+      "BackupWarning": {
+        "enum": [
+          "missed",
+          "latest_failed",
+          "none_enabled",
+          "no_schedules"
+        ],
+        "type": "string"
       },
       "CallingItem": {
         "additionalProperties": false,
@@ -4020,6 +4050,54 @@
           }
         },
         "summary": "예약을 켜거나 끈다. 켜면 다음 실행을 지금부터 세고 끄면 비운다"
+      }
+    },
+    "/backup-status": {
+      "get": {
+        "operationId": "get_backup_status",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackupStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "토큰이 없거나 틀리다"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "이 요청의 출처를 받지 않는다"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "서버가 요청을 처리하지 못했다"
+          }
+        },
+        "summary": "'백업' 메뉴 옆에 붙일 경고 하나를 읽는다"
       }
     },
     "/backups": {

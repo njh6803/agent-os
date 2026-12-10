@@ -5,8 +5,10 @@
 명령과 복원이 그 사이에 돌지 못하게), 뜰 때 `.backup.lock` 이 비어 있으면 만들다 만 `.partial` 을
 치운다. `widget-admin migrate` 는 위젯 쪽 표를 마지막 판까지 앞으로만 올린다.
 `widget-admin backup create --backups <폴더> [--keep <개수>]` 는 위젯 쪽 백업 하나를 만들고,
-`widget-admin backup list --backups <폴더>` 는 그 목록을 찍는다(`widget_admin.backups` 와
-`widget_admin.backup_command`). 모두 `python -m widget_admin.main` 으로도 돈다.
+`widget-admin backup list --backups <폴더>` 는 그 목록을 찍고, `widget-admin backup restore <이름>
+--backups <폴더> [--yes]` 는 위젯 쪽 데이터베이스를 그 백업으로 덮어쓴다(서버를 멈춘 뒤 친다.
+`migrate` 를 거치지 않는다). 셋은 `widget_admin.backups` 와 `widget_admin.backup_command` 가 한다.
+모두 `python -m widget_admin.main` 으로도 돈다.
 
 **연결 문자열은 환경 변수 `WIDGET_ADMIN_DATABASE_URL` 하나로만 받는다.** 비밀번호가 든 값이라 명령줄
 인자로 받지 않는다(프로세스 목록과 셸 이력에 남는다). 그 밖의 환경 변수와 파일은 서버의 구성으로
@@ -14,9 +16,9 @@
 CI 로그로 흘러가기 때문이다. `backup list` 는 도구를 부르지 않으므로 이 값을 읽지 않는다.
 
 **백업 명령의 폴더 인자 `--backups` 는 기본값이 없다.** 빠지면 argparse 가 2 로 끝내고 아무것도
-바꾸지 않는다. 도구(`pg_dump`, `psql`)를 띄우는 앞머리와 접속 정보는 `_backup_tooling` 하나가
-짓고(운영에서 앞머리는 비어 있다), 시험이 그 함수를 갈아 끼운다. 앞머리를 바꾸는 환경 변수나 인자는
-두지 않는다.
+바꾸지 않는다. 도구(`pg_dump`, `pg_restore`, `psql`)를 띄우는 앞머리와 접속 정보는 `_backup_tooling`
+하나가 짓고(운영에서 앞머리는 비어 있다), 시험이 그 함수를 갈아 끼운다. 앞머리를 바꾸는 환경 변수나
+인자는 두지 않는다.
 
 **닿는지와 표의 판은 여기서 보지 않는다.** 앱의 수명이 열릴 때 가장 바깥 미들웨어가 본다
 (`widget_admin.lifespan`). 그래서 uvicorn 에 수명을 늘 켜라고 넘기고(`lifespan="on"`), 확인에서
@@ -43,16 +45,22 @@ from typing import NamedTuple, TextIO
 
 import uvicorn
 
-from widget_admin.backup_command import create_command, list_command
+from widget_admin.backup_command import create_command, list_command, restore_command
 from widget_admin.backups import (
     SERVER_BUSY_MESSAGE,
     HeldLock,
     LocalBackups,
+    OwnBuild,
     SystemClock,
     ToolConnection,
     sweep_if_free,
 )
-from widget_admin.database import DatabaseUrl, WidgetAdminDatabase, parse_database_url
+from widget_admin.database import (
+    DatabaseUrl,
+    WidgetAdminDatabase,
+    known_revisions,
+    parse_database_url,
+)
 from widget_admin.exit_codes import EXIT_FAILED, EXIT_FINISHED
 from widget_admin.server import create_app
 
@@ -136,6 +144,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         backups = Path(str(args.backups))
         if args.backup_command == "create":
             return _backup_create(backups, None if args.keep is None else int(args.keep))
+        if args.backup_command == "restore":
+            return _backup_restore(backups, str(args.name), yes=bool(args.yes))
         return _backup_list(backups)
     return _migrate()
 
@@ -177,6 +187,12 @@ def _parser() -> argparse.ArgumentParser:
     )
     backup_list = backup_commands.add_parser("list", help="위젯 쪽 백업 목록을 찍는다")
     backup_list.add_argument("--backups", type=Path, required=True, help="백업 폴더")
+    restore = backup_commands.add_parser(
+        "restore", help="위젯 쪽 데이터베이스를 그 백업으로 덮어쓴다(서버를 멈춘 뒤 친다)"
+    )
+    restore.add_argument("name", help="복원할 백업의 이름(확장자 없이)")
+    restore.add_argument("--backups", type=Path, required=True, help="백업 폴더")
+    restore.add_argument("--yes", action="store_true", help="확인을 묻지 않고 덮어쓴다")
     return parser
 
 
@@ -245,8 +261,8 @@ def _sweep_on_start(volume: LocalBackups) -> None:
 def _read_database_url() -> DatabaseUrl | str:
     """환경 변수의 주소를 읽는다. 읽었으면 주소, 못 읽었으면 그 진단이다.
 
-    `serve` 와 `migrate` 와 `backup create` 가 같은 판정과 같은 글을 쓴다. 값에는 비밀번호가 들어
-    있어 진단은 값을 싣지 않는다(원칙 V). 앞뒤의 공백과 개행은 걷고 읽는다.
+    `serve` 와 `migrate` 와 `backup create` 와 `backup restore` 가 같은 판정과 같은 글을 쓴다.
+    값에는 비밀번호가 들어 있어 진단은 값을 싣지 않는다(원칙 V). 앞뒤의 공백과 개행은 걷고 읽는다.
     """
     value = os.environ.get(DATABASE_URL_ENV, "").strip()
     if not value:
@@ -340,6 +356,29 @@ def _backup_create(backups: Path, keep: int | None) -> int:
         SystemClock(),
         product_version=version("widget-admin"),
         keep=keep,
+        stdout=sys.stdout,
+        stderr=sys.stderr,
+    )
+
+
+def _backup_restore(backups: Path, name: str, *, yes: bool) -> int:
+    """백업 하나로 위젯 쪽 데이터베이스를 덮어쓴다. 주소는 환경 변수로만 받는다.
+
+    이 빌드가 아는 것(표의 판 사슬과 제품 판)을 여기서 모아 규칙에 넘긴다. 표의 판 사슬은
+    마이그레이션 파일을 읽어 얻고 데이터베이스에는 붙지 않는다. `migrate`를 거치지 않는다.
+    """
+    url = _read_database_url()
+    if isinstance(url, str):
+        sys.stderr.write(f"{url}\n")
+        return EXIT_FAILED
+    tooling = _backup_tooling(url)
+    return restore_command(
+        LocalBackups(backups, tool_prefix=tooling.prefix, connection=tooling.connection),
+        SystemClock(),
+        name=name,
+        own=OwnBuild(product_version=version("widget-admin"), revisions=known_revisions()),
+        yes=yes,
+        stdin=sys.stdin,
         stdout=sys.stdout,
         stderr=sys.stderr,
     )

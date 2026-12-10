@@ -343,6 +343,7 @@ _GATED: list[tuple[str, str, str, Mapping[str, Json] | None]] = [
         "/backup-schedules/preview",
         {"cron": "0 3 * * *", "timezone": "Asia/Seoul"},
     ),
+    ("get_backup_status", "GET", "/backup-status", None),
 ]
 _NOTHING: Mapping[Tier, frozenset[Permission]] = {
     "system_admin": frozenset(Permission),

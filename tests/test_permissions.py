@@ -121,6 +121,7 @@ def test_표의_값은_로그인_없이_연다와_로그인만_요구한다와_�
         ("set_backup_schedule_enabled", Permission.MANAGE_BACKUPS),
         ("delete_backup_schedule", Permission.MANAGE_BACKUPS),
         ("preview_backup_schedule", Permission.MANAGE_BACKUPS),
+        ("get_backup_status", Permission.MANAGE_BACKUPS),
     ],
 )
 def test_명세의_권한_표_줄이_그대로_적혀_있다(operation_id: str, expected: Requirement) -> None:

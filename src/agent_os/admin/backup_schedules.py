@@ -1,10 +1,11 @@
-"""백업 예약의 HTTP 모양과 라우터: 목록, 만들기, 고치기, 켜고 끄기, 지우기, 다음 실행 미리 보기
-(ADR 0068, 명세 ops-backup-upgrade "관리 경로").
+"""백업 예약의 HTTP 모양과 라우터: 목록, 만들기, 고치기, 켜고 끄기, 지우기, 다음 실행 미리 보기,
+메뉴의 경고 상태(ADR 0068, 명세 ops-backup-upgrade "관리 경로").
 
-여섯 경로 모두 백업을 다룰 권한(`manage_backups`)이 있는 계정만 부른다. 권한은 라우터에 건 의존성이
+일곱 경로 모두 백업을 다룰 권한(`manage_backups`)이 있는 계정만 부른다. 권한은 라우터에 건 의존성이
 형식 검사보다 먼저 가린다. 판정(표현식과 시간대 읽기, 다음 때 세기, 제때 돌지 않은 예약, 예약의
-가장 최근 백업)은 `agent_os.http.backup_schedules`와 `agent_os.http.backup_schedule_admin`이 하고
-이 모듈은 요청을 풀어 넘기고 답을 모양으로 옮긴다. 예약 표와 백업 볼륨은 포트 뒤에 있다.
+가장 최근 백업, 경고의 차례)은 `agent_os.http.backup_schedules`와
+`agent_os.http.backup_schedule_admin`이 하고 이 모듈은 요청을 풀어 넘기고 답을 모양으로 옮긴다.
+예약 표와 백업 볼륨은 포트 뒤에 있다.
 
 응답 모델의 독스트링은 한 줄이고 논증은 `#` 주석에 둔다. 라우트는 `operation_id`를 손으로 주고
 자기가 내는 에러를 문서에 적는다. 경로의 `{schedule_id}`는 uuid로 받고 꼴이 틀리면 422다.
@@ -24,7 +25,13 @@ from fastapi.exceptions import RequestValidationError
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, StrictBool
 
 from agent_os.http.backup_schedule_admin import ScheduleAdmin, ScheduleView
-from agent_os.http.backup_schedules import KEEP_MAX, KEEP_MIN, MAX_CRON_LENGTH, violations_of
+from agent_os.http.backup_schedules import (
+    KEEP_MAX,
+    KEEP_MIN,
+    MAX_CRON_LENGTH,
+    BackupWarning,
+    violations_of,
+)
 from agent_os.http.backup_watcher import ScheduleWatcher
 from agent_os.http.backups import BackupRow
 from agent_os.http.permissions import REQUIRE_PERMISSION
@@ -118,8 +125,19 @@ class BackupSchedules(BaseModel):
     schedules: tuple[BackupSchedule, ...]
 
 
+# 메뉴가 백업 목록과 예약 목록을 모두 읽지 않고 이 값 하나로 경고 세모를 정한다. 넷은 차례가 앞인
+# 것부터 `missed`, `latest_failed`, `none_enabled`, `no_schedules`이고 경고가 없으면 비었다. 칸은
+# 늘 실린다
+class BackupStatus(BaseModel):
+    """'백업' 메뉴 옆에 붙일 경고 하나. 없으면 비었다."""
+
+    model_config = _MODEL_CONFIG
+
+    warning: BackupWarning | None
+
+
 def backup_schedules_router(*, admin: ScheduleAdmin, watcher: ScheduleWatcher) -> APIRouter:
-    """백업 예약을 다루는 라우터. 여섯 라우트 모두 백업을 다룰 권한이 있는 계정만 지난다.
+    """백업 예약과 경고 상태를 다루는 라우터. 일곱 라우트 모두 백업을 다룰 권한이 있어야 지난다.
 
     예약을 지켜보는 작업(`watcher`)의 수명을 들고 온다. 서버가 앱의 수명을 열면 작업이 뜨고,
     닫으면 작업과 그 작업이 띄운 백업이 취소된다(ADR 0068). 라우트는 작업을 부르지 않는다.
@@ -129,6 +147,15 @@ def backup_schedules_router(*, admin: ScheduleAdmin, watcher: ScheduleWatcher) -
         dependencies=[REQUIRE_PERMISSION],
         lifespan=lambda _app: watcher.lifespan(),
     )
+
+    @router.get(
+        "/backup-status",
+        operation_id="get_backup_status",
+        summary="'백업' 메뉴 옆에 붙일 경고 하나를 읽는다",
+        responses=documented_errors(401, 403),
+    )
+    async def get_backup_status() -> BackupStatus:
+        return BackupStatus(warning=await admin.warning())
 
     @router.get(
         "/backup-schedules",
