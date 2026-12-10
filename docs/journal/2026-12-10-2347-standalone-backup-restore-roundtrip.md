@@ -86,3 +86,20 @@ PR 직전 리뷰에 밀 주장(이 세션이 쓴 사실 문장): 위 "고침" �
 - 유효, 고쳤다. 왕복 사례의 제한 시간이 `up --wait` 상한(420초) 한 번에 맞춰져 최악의 경우 둘의 합에 모자랐다. `2 * UP_WAIT_SECONDS + 300`초로 늘렸다.
 - 유효, 고쳤다. `finally`에서 `down`이 실패해도 초록이던 것을, 본문이 성공했을 때만 던지고 본문이 이미 실패했으면 원래 오류를 덮지 않도록 알리기만 하게 했다. 이 분기는 실제로 `down`을 실패시켜 본 것이 아니다.
 - 보류(Nit). 파일 이름 순서 의존(`deployment.e2e.ts`보다 앞)은 `workers: 1`과 `fullyParallel: false`로 지금 문제가 없다. SQL에 `heading`을 따옴표로 끼우는 곳은 값이 고정 문자열과 `randomBytes` 16진수라 안전하다.
+
+## PR 연 뒤 인계 (세 번째 인계, 2026-12-11)
+
+세 번째 세션이 지시문(`PR과 병합까지`)을 받아 일지를 마무리하고 위 "PR 직전 리뷰" 판정의 수정까지 커밋(`7c21330d4`, pre-commit 통과)한 뒤 푸시하고 PR을 열었다. 컨텍스트가 문턱을 넘은 채 `PR 연 뒤` 경계에 와서 `handoff.md`대로 새 세션에 넘긴다.
+
+- PR: https://github.com/njh6803/agent-os/pull/707 (base `dev`). 열 때의 `headRefOid`는 `7c21330d4d6e9645c4d10b6aa346a30ad62a85a2`이고 열린 직후 `mergeStateStatus`는 `BLOCKED`(검사가 아직 안 돈 것으로 본다. 어림이다).
+- 새 세션이 할 일: 첫 `@coderabbitai review` 코멘트(마지막 푸시 뒤), `merge.md` 2(봇 회차), 병합. 이 일지의 마무리는 이미 했으므로 새 세션은 봇 회차에서 고친 것이 있을 때만 일지에 덧붙인다.
+- 리뷰 반영 뒤 왕복 e2e를 다시 쳤다. 그 실행(`pnpm -C web/packages/e2e-standalone exec playwright test -g "두 쪽을 서버 명령으로 백업해"`)은 이 세션이 인계하며 멈춰 결과가 없다. 바뀐 분기는 사례 제한 시간과 `finally`의 `down` 실패 처리이고, 타입 검사·eslint·prettier는 통과했다(출력으로 봤다). e2e 재실행은 새 세션이 한다. 포트 443·8443을 다른 세션의 `rag-engine-e2e-*` 컨테이너가 쥐면 시작 단계에서 실패하므로 비는 때에 다시 친다.
+- 이 PR의 변경은 로컬 모델 시험의 병합 조건 범위(`operations.md` LLM 테스트)에 들지 않는다고 본다. 변경 경로가 복원 명령 두 곳과 e2e, 시험, 일지, 티켓이라서다. 새 세션이 `merge.md` 3에서 그 범위 목록과 한 번 더 맞대 본다(내가 범위 목록을 열어 대 보지는 않았다).
+- 사용자 프롬프트: 이 세션을 연 지시문은 위 "사용자 프롬프트" 절과 같은 티켓의 `PR과 병합까지` 지시문이다. 새로 받은 결정은 없다.
+
+open-session을 부른다 2026-12-10T16:10:48Z
+
+## 봇 회차 (네 번째 세션, 2026-12-11)
+
+- CodeRabbit은 별 10개 미만 저장소라 자동 리뷰가 꺼져 있고(`skip review`), 마지막 푸시 뒤에 `@coderabbitai review` 코멘트로 부를 때만 돈다.
+- claude-review 첫 회차(머리 `7c21330d4`): Critical·Major 없음, Nit 하나. `tests/widget_admin/test_restore_command.py`의 새 시험이 백업 폴더 목록을 식으로 두 번 인라인했다. 같은 일을 하는 `Folders.names()`가 이미 있어 그 메서드로 바꿨다(고쳤다. 시험 통과).

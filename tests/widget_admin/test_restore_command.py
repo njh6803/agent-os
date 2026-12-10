@@ -194,15 +194,14 @@ async def test_쓸_수_있는_기본_임시_폴더가_없어도_복원한다(
     name = _make_backup(database, folders, monkeypatch)
     await insert_site(database, "added-site")
     monkeypatch.setattr(tempfile, "tempdir", str(folders.backups.parent / "no-such-temp"))
-    before_files = sorted(p.name for p in folders.backups.iterdir() if not p.name.startswith("."))
+    before_files = folders.names()
     capsys.readouterr()
     code = main(folders.restore_args(name))
     captured = capsys.readouterr()
     assert code == 0, captured.err
     assert await _sites(database) == ["kept-site"]
     # 오류 글 임시 파일이 백업 폴더에 놓여도 복원 뒤에 남거나 목록에 비치지 않는다.
-    after_files = sorted(p.name for p in folders.backups.iterdir() if not p.name.startswith("."))
-    assert after_files == before_files
+    assert folders.names() == before_files
 
 
 async def test_복원은_무엇이_사라지는지_보이고_백업을_먼저_만들라고_알린다(
