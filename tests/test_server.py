@@ -25,6 +25,7 @@ from pathlib import Path
 from typing import Literal, get_type_hints
 from uuid import UUID
 
+import anyio
 import httpx
 import pytest
 from fastapi import FastAPI
@@ -37,7 +38,7 @@ from tests.fake_backups import BACKUP_INPUTS, FakeBackups, FakeFile, UnusedBacku
 from tests.fake_checks import UnusedToolChecks
 from tests.fake_database import FakeDatabase
 from tests.fake_models import DEFAULT_MODEL, FakeModels
-from tests.fake_schedules import FakeScheduleRow, FakeSchedules, UnusedSchedules
+from tests.fake_schedules import FakeScheduleRow, FakeSchedules
 from tests.signing import (
     AUDIENCE,
     SigningKey,
@@ -525,7 +526,8 @@ def _admin_app(
         login_durations=LoginDurations(),
         backups=backups or UnusedBackups(),
         backup_inputs=BACKUP_INPUTS,
-        schedules=schedules or UnusedSchedules(),
+        schedules=schedules or FakeSchedules(),
+        sleep=anyio.sleep,
     )
 
 
@@ -4403,6 +4405,15 @@ def _schedule_app(
     )
 
 
+@contextlib.asynccontextmanager
+async def _unwatched(app: FastAPI) -> AsyncGenerator[AsyncClient]:
+    """수명을 열지 않고 요청만 보내는 클라이언트. 수명을 열면 지켜보는 작업이 떠서 같은 예약 표를
+    부르므로, 경로가 표를 건드렸는지(`store.calls`)를 재는 시험은 이쪽을 쓴다."""
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://admin.test") as opened:
+        yield opened
+
+
 def _violations(response: httpx.Response) -> list[tuple[str, str]]:
     return [(item["field"], item["message"]) for item in response.json()["violations"]]
 
@@ -4437,7 +4448,7 @@ async def test_예약_경로의_권한은_형식보다_먼저_보므로_관리�
 ) -> None:
     store = FakeSchedules()
     admin = operator_cookie("admin")
-    async with _serving(_schedule_app(store, stderr)) as c:
+    async with _unwatched(_schedule_app(store, stderr)) as c:
         responses = [
             await c.put("/backup-schedules/not-a-uuid", headers=admin, json={"nope": 1}),
             await c.put("/backup-schedules/not-a-uuid/enabled", headers=admin, json={}),
@@ -4717,7 +4728,7 @@ async def test_형식이_틀린_예약_번호는_고치기와_켜고_끄기와_�
     stderr: io.StringIO,
 ) -> None:
     store = FakeSchedules({SCHEDULE_ID: _schedule_row()})
-    async with _serving(_schedule_app(store, stderr)) as c:
+    async with _unwatched(_schedule_app(store, stderr)) as c:
         put = await c.put("/backup-schedules/not-a-uuid", headers=SYSTEM_ADMIN, json=DAILY_SEOUL)
         enabled = await c.put(
             "/backup-schedules/not-a-uuid/enabled", headers=SYSTEM_ADMIN, json={"enabled": True}
@@ -4730,11 +4741,23 @@ async def test_형식이_틀린_예약_번호는_고치기와_켜고_끄기와_�
     assert store.calls == []
 
 
+async def test_앱의_수명을_열면_지켜보는_작업이_떠서_켜진_예약의_다음_실행을_다시_센다(
+    stderr: io.StringIO,
+) -> None:
+    # 다음 실행이 빈 켜진 예약. 수명에 건 작업이 뜰 때 지금부터 다시 세어 채운다
+    store = FakeSchedules({SCHEDULE_ID: _schedule_row(next_run_at=None)})
+    async with _serving(_schedule_app(store, stderr)):
+        await _until(
+            lambda: store.rows[SCHEDULE_ID].next_run_at is not None, "다음 실행이 다시 세어진다"
+        )
+    assert stderr.getvalue() == ""
+
+
 async def test_미리_보기는_서버가_센_다음_세_때를_그_시간대로_주고_표를_건드리지_않는다(
     stderr: io.StringIO,
 ) -> None:
     store = FakeSchedules()
-    async with _serving(_schedule_app(store, stderr)) as c:
+    async with _unwatched(_schedule_app(store, stderr)) as c:
         response = await c.post(
             "/backup-schedules/preview",
             headers=SYSTEM_ADMIN,
@@ -4936,7 +4959,9 @@ def _status_app(
 
 
 async def _warning(app: FastAPI) -> str | None:
-    async with _serving(app) as c:
+    # 수명을 열면 지켜보는 작업이 뜰 때 밀린 예약의 다음 실행을 다시 세어 `missed`가 사라진다.
+    # 이 시험은 경로가 읽는 상태만 재므로 수명을 열지 않는다
+    async with _unwatched(app) as c:
         response = await c.get("/backup-status", headers=SYSTEM_ADMIN)
     assert response.status_code == 200, response.text
     body = response.json()

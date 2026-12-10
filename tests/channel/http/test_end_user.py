@@ -40,7 +40,7 @@ from tests.fake_backups import BACKUP_INPUTS, UnusedBackups
 from tests.fake_checks import UnusedToolChecks
 from tests.fake_database import FakeDatabase
 from tests.fake_models import DEFAULT_MODEL, FakeModels, model_manifest
-from tests.fake_schedules import UnusedSchedules
+from tests.fake_schedules import FakeSchedules
 from tests.mcp_http import serving
 from tests.signing import AUDIENCE, SigningKey, bearer, claims, new_key, sign
 
@@ -619,7 +619,8 @@ def _app(
         login_durations=LoginDurations(),
         backups=UnusedBackups(),
         backup_inputs=BACKUP_INPUTS,
-        schedules=UnusedSchedules(),
+        schedules=FakeSchedules(),
+        sleep=anyio.sleep,
     )
 
 

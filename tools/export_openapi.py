@@ -20,6 +20,8 @@ from contextlib import AbstractAsyncContextManager
 from datetime import datetime
 from pathlib import Path
 
+import anyio
+
 from agent_os.core.ports import (
     ChatModel,
     CheckOutcome,
@@ -262,6 +264,8 @@ def document() -> str:
         login_durations=LoginDurations(),
         backups=backups,
         schedules=schedules,
+        # 수명을 열지 않아 지켜보는 작업이 뜨지 않는다. 잠드는 함수는 불리지 않는다
+        sleep=anyio.sleep,
         # 스키마는 백업에 담을 것을 싣지 않는다. 자리표시자다
         backup_inputs=BackupInputs(
             product_version="openapi-export-only",

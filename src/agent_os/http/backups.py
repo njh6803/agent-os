@@ -71,6 +71,7 @@ ENDING_FAILED = ".failed.json"
 BUSY_MESSAGE = "다른 백업이나 복원이 도는 중이다."
 SERVER_BUSY_MESSAGE = "같은 백업 폴더를 쓰는 서버가 떠 있거나 복원이 도는 중이다."
 INTERRUPTED_REASON = "만드는 중에 서버나 명령이 꺼졌다."
+SKIPPED_REASON = "다른 백업이나 복원이 도는 중이라 건너뛰었다."
 UNREADABLE_TAR_REASON = "머리 정보를 읽지 못했다."
 UNREADABLE_RECORD_REASON = "기록을 읽지 못했다."
 
@@ -136,6 +137,16 @@ def failure_stems(name: str) -> Iterator[str]:
     후보가 모두 쓰였으면 어댑터가 쓸 이름이 없다고 알린다.
     """
     yield name
+    yield from skipped_stems(name)
+
+
+def skipped_stems(name: str) -> Iterator[str]:
+    """건너뛴 때의 기록이 쓸 이름의 후보를 차례로. 맨 이름 없이 `-2`에서 시작해 `-9999`에서 끝난다.
+
+    예약이 때가 되었는데 잠금을 쥐지 못했을 때 남기는 기록이다. 같은 때에 만들 백업의 이름이 맨
+    이름이라, 그 이름의 백업이 만들어질 수 있는 자리를 기록이 먼저 차지하지 않게 한다. 어느 후보를
+    쓸 수 있는지는 파일을 만들어 보는 어댑터가 가린다.
+    """
     for number in range(2, _MAX_NUMBER + 1):
         yield f"{name}-{number}"
 

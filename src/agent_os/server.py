@@ -32,6 +32,7 @@ from agent_os.http.auth import RequireToken, SiteSigned
 from agent_os.http.backup_admin import BackupAdmin
 from agent_os.http.backup_schedule_admin import ScheduleAdmin
 from agent_os.http.backup_schedules import ScheduleStore
+from agent_os.http.backup_watcher import ScheduleWatcher, Sleep
 from agent_os.http.backups import BackupInputs, BackupVolume
 from agent_os.http.cors import CorsUnderPrefix
 from agent_os.http.database import CheckDatabase, Database
@@ -79,6 +80,7 @@ def create_app(
     backups: BackupVolume,
     backup_inputs: BackupInputs,
     schedules: ScheduleStore,
+    sleep: Sleep,
 ) -> FastAPI:
     """관리 API 와 HTTP 채널과 최종 사용자 경로가 선 앱 하나. 포트는 부르는 쪽이 만들어 넘긴다.
 
@@ -117,7 +119,9 @@ def create_app(
 
     백업 예약의 표(`schedules`)는 예약 경로의 몫이다. 예약 경로는 예약 표와 백업 볼륨을 함께 읽어
     예약마다 가장 최근 백업을 붙이고, 같은 시계로 다음 실행과 제때 돌지 않은 때를 센다(ADR 0068).
-    때가 되면 백업을 만드는 지켜보는 작업은 여기서 띄우지 않는다(ops-backup-upgrade 08).
+    때가 되면 백업을 만드는 지켜보는 작업(`ScheduleWatcher`)도 같은 표와 볼륨과 시계로 여기서 지어
+    예약 라우터의 수명에 건다. 서버가 앱의 수명을 열면 뜨고 닫으면 그 작업이 띄운 백업과 함께
+    취소된다. 잠드는 함수(`sleep`)는 부르는 쪽이 넘긴다. 시험이 시간을 쥐게 하려는 것이다.
 
     미들웨어의 순서가 의도다. 나중에 건 것이 바깥이므로 안쪽부터 건다. 바깥에서 안쪽으로 추적
     식별자 → CORS 분기 → 핸들러가 놓친 예외의 변환 → 요청 출처 검사 → 인증 → 라우터다. 추적
@@ -162,10 +166,19 @@ def create_app(
             admin=BackupAdmin(volume=backups, clock=clock, inputs=backup_inputs, stderr=stderr)
         )
     )
-    # 백업 예약을 다루는 경로. 같은 권한이고 예약 표와 백업 볼륨을 함께 읽는다
+    # 백업 예약을 다루는 경로. 같은 권한이고 예약 표와 백업 볼륨을 함께 읽고, 예약을 지켜보는 작업의
+    # 수명을 들고 온다
     app.include_router(
         backup_schedules_router(
-            admin=ScheduleAdmin(schedules=schedules, volume=backups, clock=clock)
+            admin=ScheduleAdmin(schedules=schedules, volume=backups, clock=clock),
+            watcher=ScheduleWatcher(
+                schedules=schedules,
+                volume=backups,
+                clock=clock,
+                inputs=backup_inputs,
+                sleep=sleep,
+                stderr=stderr,
+            ),
         )
     )
     # 접속 확인은 포트가 아니라 포트에서 꺼낸 확인 함수만 관리에 넘긴다. `connect` 는 넘기지 않는다.

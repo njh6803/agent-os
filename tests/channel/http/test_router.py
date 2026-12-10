@@ -40,7 +40,7 @@ from tests.fake_backups import BACKUP_INPUTS, UnusedBackups
 from tests.fake_checks import UnusedToolChecks
 from tests.fake_database import FakeDatabase
 from tests.fake_models import DEFAULT_MODEL, FakeModels, model_manifest
-from tests.fake_schedules import UnusedSchedules
+from tests.fake_schedules import FakeSchedules
 
 from agent_os.channel.http.runs import BACKLOG_FRAMES
 from agent_os.core.ports import (
@@ -560,7 +560,8 @@ def _app(
         login_durations=LoginDurations(),
         backups=UnusedBackups(),
         backup_inputs=BACKUP_INPUTS,
-        schedules=UnusedSchedules(),
+        schedules=FakeSchedules(),
+        sleep=anyio.sleep,
     )
 
 

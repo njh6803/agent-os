@@ -18,6 +18,7 @@ from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
+import anyio
 import pytest
 import pytest_asyncio
 from fastapi import FastAPI
@@ -27,7 +28,7 @@ from tests.channel.http.test_router import FakePlugins, FakeTrace, ScopedTools
 from tests.fake_backups import BACKUP_INPUTS, UnusedBackups
 from tests.fake_database import FakeDatabase
 from tests.fake_models import DEFAULT_MODEL, FakeModels
-from tests.fake_schedules import UnusedSchedules
+from tests.fake_schedules import FakeSchedules
 from tools.database_for_tests import ScopedDatabase
 
 from agent_os.adapters.postgres.database import PostgresDatabase, parse_database_url
@@ -113,7 +114,8 @@ async def _serving(accounts: AccountStore, trace: FakeTrace) -> AsyncGenerator[A
         login_durations=LoginDurations(),
         backups=UnusedBackups(),
         backup_inputs=BACKUP_INPUTS,
-        schedules=UnusedSchedules(),
+        schedules=FakeSchedules(),
+        sleep=anyio.sleep,
     )
     transport = ASGITransport(app=app)
     async with (

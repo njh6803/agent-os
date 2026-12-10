@@ -13,11 +13,11 @@ from __future__ import annotations
 
 from collections.abc import AsyncGenerator, Sequence
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 from uuid import UUID
 
-from agent_os.http.backup_schedules import NewSchedule, ScheduleWork
+from agent_os.http.backup_schedules import NewSchedule, ScheduleRow, ScheduleWork
 
 _UNUSED = "이 시험은 백업 예약 표를 쓰지 않는다"
 
@@ -88,6 +88,19 @@ class FakeScheduleWork:
     async def delete(self, schedule_id: UUID) -> None:
         self._store.calls.append("delete")
         del self._store.rows[schedule_id]
+
+    async def advance(self, seen: ScheduleRow, *, next_run_at: datetime) -> bool:
+        self._store.calls.append("advance")
+        before = self._store.rows.get(seen.id)
+        if (
+            before is None
+            or not before.enabled
+            or (before.next_run_at, before.cron, before.timezone, before.keep)
+            != (seen.next_run_at, seen.cron, seen.timezone, seen.keep)
+        ):
+            return False
+        self._store.rows[seen.id] = replace(before, next_run_at=next_run_at)
+        return True
 
 
 @dataclass

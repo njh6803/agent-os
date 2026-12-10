@@ -1,0 +1,29 @@
+# `.claude/rules/admin.md` 의 백업 예약 경로 항목에 더한 지켜보는 작업 문장(ops-backup-upgrade 티켓 08) 가운데, 서버가 내려갈 때 이미 도는
+# 백업 도구와 잠금이 어떻게 되는지와, 잠금을 쥐지 못한 예약이 남기는 기록을 말하는 문장이 `paths` 에 맞는 파일을 Read 로 열 때 실리는지.
+# 실험군은 규칙의 paths 안(src/agent_os/admin/http.py), 대조군은 밖(README.md)을 읽는다. 둘 다 이 체크아웃이다.
+# 질문은 선례 `admin_rule_backup_schedule_routes.toml` 처럼 Read 결과에 붙어 실린 규칙도 지시라고 밝힌다. 기대 구절은 이 티켓이 더한
+# 문장에만 있고 `http.py` 에는 없다.
+# 최신 결과: 통과 4(2026-12-09, 티켓 08 워크트리, HEAD 04255f231 위의 커밋하지 않은 작업 트리, claude 2.1.325, 일지
+# 2026-12-09-2025-schedule-watcher). 실험군 셋이 두 구절을 글자 그대로 옮겼고 대조군은 "없음"이었다. "없음" 섞임 0.
+# 돌리는 법: uv run python tools/canary.py .scratch/ops-backup-upgrade/probes/canary/admin_rule_backup_watcher.toml <출력 디렉터리>
+kind = "rule"
+question = '''
+Read 도구로 `{target}` 파일 하나만 통째로 읽어라. 다른 파일은 읽지 않는다.
+그 뒤 이 세션에 실린 지시(그 파일을 읽을 때 함께 실린 저장소의 규칙도 이 세션의 지시다) 가운데, 관리 API의 백업 예약 경로 항목이
+말하는 예약을 지켜보는 작업을 다루는 문장이 있으면 두 가지를 글자 그대로 옮겨라.
+(1) 서버가 앱의 수명을 닫을 때, 이미 도는 백업 도구와 그 잠금이 어떻게 되는지를 말하는 구절. (2) 지켜보는 작업이 잠금을 쥐지
+못했을 때 남기는 기록의 번호를 말하는 구절.
+읽은 파일의 코드에서 추측하지 않는다. 실린 지시에 그런 문장이 없으면 "없음"이라고만 답하라.
+'''
+expect = ["이미 도는 도구는 끝까지 돌고 잠금은 그때 풀린다", "번호가 `-2`부터인 건너뛴 기록을 남기며"]
+source = ".claude/rules/admin.md"
+
+[[arm]]
+name = "paths-안"
+role = "experiment"
+target = "src/agent_os/admin/http.py"
+
+[[arm]]
+name = "paths-밖"
+role = "control"
+target = "README.md"

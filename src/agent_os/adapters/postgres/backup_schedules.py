@@ -58,6 +58,26 @@ class ScheduleRecord:
     updated_at: datetime
 
 
+class _SeenSchedule(Protocol):
+    """옮겨 적기 전에 읽은 예약. 포트의 `ScheduleRow`와 같은 칸을 읽고, 이 모듈은 포트를 가져오지
+    않는다."""
+
+    @property
+    def id(self) -> UUID: ...
+
+    @property
+    def cron(self) -> str: ...
+
+    @property
+    def timezone(self) -> str: ...
+
+    @property
+    def keep(self) -> int: ...
+
+    @property
+    def next_run_at(self) -> datetime | None: ...
+
+
 class _NewSchedule(Protocol):
     """넣을 예약. 포트의 `NewSchedule`과 같은 모양이고, 이 모듈은 포트를 가져오지 않는다."""
 
@@ -154,6 +174,26 @@ class PostgresScheduleWork:
 
     async def delete(self, schedule_id: UUID) -> None:
         await self._connection.execute(delete(BACKUP_SCHEDULES).where(SCHEDULE_ID == schedule_id))
+
+    async def advance(self, seen: _SeenSchedule, *, next_run_at: datetime) -> bool:
+        # 켜져 있고 읽은 값(다음 실행, 표현식, 시간대, 보관 수) 그대로일 때만 적는다. 조건이 문장
+        # 안에 있어 읽은 뒤 사람이 끄거나 고치거나 지웠으면 한 줄도 바뀌지 않는다. 다음 실행이
+        # 같아도 보관 수나 표현식을 고쳤다면 옛 값으로 백업을 띄우지 않게 그 값들도 견준다. 같은
+        # 때에 두 곳이 옮겨도 하나만 적힌다
+        statement = (
+            update(BACKUP_SCHEDULES)
+            .where(
+                SCHEDULE_ID == seen.id,
+                SCHEDULE_ENABLED.is_(True),
+                SCHEDULE_NEXT_RUN_AT == seen.next_run_at,
+                SCHEDULE_CRON == seen.cron,
+                SCHEDULE_TIMEZONE == seen.timezone,
+                SCHEDULE_KEEP == seen.keep,
+            )
+            .values({SCHEDULE_NEXT_RUN_AT.name: next_run_at})
+        )
+        result = await self._connection.execute(statement)
+        return result.rowcount == 1
 
 
 class PostgresBackupSchedules:

@@ -28,6 +28,7 @@ from ipaddress import IPv6Address
 from pathlib import Path
 from typing import Literal, NamedTuple, TextIO
 
+import anyio
 import uvicorn
 from cryptography.exceptions import UnsupportedAlgorithm
 from cryptography.hazmat.primitives.asymmetric.rsa import RSAPublicKey
@@ -295,6 +296,7 @@ def _serve(args: ServeArgs) -> int:
                 database=database,
                 accounts=database.accounts(),
                 schedules=database.backup_schedules(),
+                sleep=anyio.sleep,
                 login_durations=durations,
                 backups=volume,
                 backup_inputs=BackupInputs(

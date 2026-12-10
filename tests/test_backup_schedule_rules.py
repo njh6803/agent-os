@@ -19,6 +19,7 @@ from agent_os.http.backup_schedules import (
     CRON_UNREADABLE_MESSAGE,
     TIMEZONE_MESSAGE,
     check_cron,
+    expired_of,
     last_of,
     missed_at,
     next_runs,
@@ -270,3 +271,66 @@ def test_옮겨_온_백업의_예약_번호가_숫자여도_글로_견주어_이
         scheduled_for="2026-12-01T03:00:00Z",
     )
     assert last_of(SCHEDULE, [_row("x", "2026-12-04T03:00:00+00:00", foreign)]) is None
+
+
+# --- 보관 수를 넘는 백업
+# ---------------------------------------------------------------------------
+
+
+def test_보관_수를_넘는_그_예약의_성공한_백업만_오래된_것부터_고른다() -> None:
+    rows = [
+        _row("e", "2026-12-05T03:00:00+00:00", _by(SCHEDULE)),
+        _row("d", "2026-12-04T03:00:00+00:00", _by(SCHEDULE)),
+        _row("c", "2026-12-03T03:00:00+00:00", _by(SCHEDULE)),
+        _row("b", "2026-12-02T03:00:00+00:00", _by(SCHEDULE)),
+        _row("a", "2026-12-01T03:00:00+00:00", _by(SCHEDULE)),
+    ]
+    assert expired_of(SCHEDULE, 2, rows) == ["c", "b", "a"]
+
+
+def test_보관_수_안이면_고를_것이_없다() -> None:
+    rows = [
+        _row("b", "2026-12-02T03:00:00+00:00", _by(SCHEDULE)),
+        _row("a", "2026-12-01T03:00:00+00:00", _by(SCHEDULE)),
+    ]
+    assert expired_of(SCHEDULE, 2, rows) == []
+    assert expired_of(SCHEDULE, 8, rows) == []
+
+
+def test_실패의_기록과_백업_중인_행과_다른_출처의_것은_세지도_고르지도_않는다() -> None:
+    rows = [
+        _row("failed", "2026-12-08T03:00:00+00:00", _by(SCHEDULE), status="failed"),
+        _row("running", "2026-12-07T03:00:00+00:00", _by(SCHEDULE), status="running"),
+        _row("now", "2026-12-06T03:00:00+00:00", NowTrigger(kind="now")),
+        _row("cmd", "2026-12-05T03:00:00+00:00", CommandTrigger(kind="command")),
+        _row("other", "2026-12-04T03:00:00+00:00", _by(OTHER)),
+        _row("unreadable", "2026-12-03T03:00:00+00:00", None),
+        _row("own-new", "2026-12-02T03:00:00+00:00", _by(SCHEDULE)),
+        _row("own-old", "2026-12-01T03:00:00+00:00", _by(SCHEDULE)),
+    ]
+    # 보관 수가 1이어도 실패의 기록이 성공한 백업을 밀어내지 못한다
+    assert expired_of(SCHEDULE, 1, rows) == ["own-old"]
+
+
+def test_차례는_입력의_순서가_아니라_시작한_때다() -> None:
+    rows = [
+        _row("a", "2026-12-01T03:00:00+00:00", _by(SCHEDULE)),
+        _row("c", "2026-12-03T03:00:00+00:00", _by(SCHEDULE)),
+        _row("b", "2026-12-02T03:00:00+00:00", _by(SCHEDULE)),
+    ]
+    assert expired_of(SCHEDULE, 1, rows) == ["b", "a"]
+
+
+def test_옮겨_온_백업의_숫자_예약_번호는_이_서버의_예약의_것으로_세지_않는다() -> None:
+    foreign = ScheduleTrigger(
+        kind="schedule",
+        schedule_id=7,
+        cron="0 3 * * *",
+        timezone="UTC",
+        scheduled_for="2026-12-01T03:00:00Z",
+    )
+    rows = [
+        _row("own", "2026-12-02T03:00:00+00:00", _by(SCHEDULE)),
+        _row("foreign", "2026-12-01T03:00:00+00:00", foreign),
+    ]
+    assert expired_of(SCHEDULE, 1, rows) == []

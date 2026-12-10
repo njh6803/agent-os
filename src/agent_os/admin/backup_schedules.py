@@ -32,6 +32,7 @@ from agent_os.http.backup_schedules import (
     BackupWarning,
     violations_of,
 )
+from agent_os.http.backup_watcher import ScheduleWatcher
 from agent_os.http.backups import BackupRow
 from agent_os.http.permissions import REQUIRE_PERMISSION
 from agent_os.http.routes import documented_errors
@@ -135,9 +136,17 @@ class BackupStatus(BaseModel):
     warning: BackupWarning | None
 
 
-def backup_schedules_router(*, admin: ScheduleAdmin) -> APIRouter:
-    """백업 예약과 경고 상태를 다루는 라우터. 일곱 라우트 모두 백업을 다룰 권한이 있어야 지난다."""
-    router = APIRouter(responses=documented_errors(500), dependencies=[REQUIRE_PERMISSION])
+def backup_schedules_router(*, admin: ScheduleAdmin, watcher: ScheduleWatcher) -> APIRouter:
+    """백업 예약과 경고 상태를 다루는 라우터. 일곱 라우트 모두 백업을 다룰 권한이 있어야 지난다.
+
+    예약을 지켜보는 작업(`watcher`)의 수명을 들고 온다. 서버가 앱의 수명을 열면 작업이 뜨고,
+    닫으면 작업과 그 작업이 띄운 백업이 취소된다(ADR 0068). 라우트는 작업을 부르지 않는다.
+    """
+    router = APIRouter(
+        responses=documented_errors(500),
+        dependencies=[REQUIRE_PERMISSION],
+        lifespan=lambda _app: watcher.lifespan(),
+    )
 
     @router.get(
         "/backup-status",
