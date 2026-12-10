@@ -15,6 +15,7 @@ import "@agent-os/ui/fonts.css";
 import "../../styles/admin.css";
 import type { ReactNode } from "react";
 import { describeFailure } from "../../api/failure";
+import { useBackupWarning } from "../../hooks/queries/backups";
 import { useLogOut, useMe } from "../../hooks/queries/session";
 import { useForgetOldTokens } from "../../hooks/useForgetOldTokens";
 import { useStoredTheme } from "../../stores/theme";
@@ -36,7 +37,17 @@ export function AdminScreen({ current, children }: AdminScreenProps) {
   const logOut = useLogOut();
   // "계정"과 "백업" 항목은 시스템 관리자에게만 보인다. 계정을 읽기 전에는 보이지 않는다.
   const systemAdmin = me.error === undefined && me.data?.tier === "system_admin";
-  const nav = <AdminNav current={current} showAccounts={systemAdmin} showBackups={systemAdmin} />;
+  // '백업' 항목 옆의 경고 세모. 시스템 관리자의 모든 화면이 읽는다. 읽지 못하거나 아직 못 읽었으면 세모는 없다(경고를 모르는 것이
+  // 경고가 있다는 것은 아니고, 백업 화면이 알림으로 말한다).
+  const backupStatus = useBackupWarning({ active: systemAdmin });
+  const nav = (
+    <AdminNav
+      current={current}
+      showAccounts={systemAdmin}
+      showBackups={systemAdmin}
+      backupsWarning={backupStatus.data !== undefined && backupStatus.data !== null}
+    />
+  );
 
   if (me.error !== undefined) {
     // 서버에 닿지 못했거나 서버가 오류를 냈다. 로그인하지 않은 것(401)이면 규칙이 로그인 화면으로 보내고, 옮겨 가는 동안과

@@ -22,9 +22,16 @@ interface AdminNavProps {
   readonly showAccounts?: boolean;
   /** "백업" 항목을 보인다. 시스템 관리자일 때만 참이다. */
   readonly showBackups?: boolean;
+  /** "백업" 항목 오른쪽 끝에 경고 세모를 붙인다. 백업에 확인할 일이 있을 때 참이다(`GET /backup-status`). */
+  readonly backupsWarning?: boolean;
 }
 
-export function AdminNav({ current, showAccounts = false, showBackups = false }: AdminNavProps) {
+export function AdminNav({
+  current,
+  showAccounts = false,
+  showBackups = false,
+  backupsWarning = false,
+}: AdminNavProps) {
   /** 시스템 관리자에게만 보이는 항목은 그 몫을 받은 때만 선다. */
   function shown(section: Section): boolean {
     switch (section) {
@@ -37,7 +44,13 @@ export function AdminNav({ current, showAccounts = false, showBackups = false }:
     }
   }
   return SECTIONS.filter(({ section }) => shown(section)).map(({ section, href, icon, label }) => (
-    <NavItem key={section} href={href} icon={icon} current={section === current}>
+    <NavItem
+      key={section}
+      href={href}
+      icon={icon}
+      current={section === current}
+      warning={section === "backups" && backupsWarning}
+    >
       {label}
     </NavItem>
   ));

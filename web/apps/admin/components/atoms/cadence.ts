@@ -25,11 +25,23 @@ export type CronShape =
       readonly day: MonthDay;
     };
 
-const WEEKDAYS = ["일요일", "월요일", "화요일", "수요일", "목요일", "금요일", "토요일"] as const;
+/** 요일 이름. 인덱스가 표현식의 요일 숫자다(0 이 일요일). 예약 창의 요일 칸이 쓴다. */
+export const WEEKDAYS = [
+  "일요일",
+  "월요일",
+  "화요일",
+  "수요일",
+  "목요일",
+  "금요일",
+  "토요일",
+] as const;
 
-/** 한두 자리 숫자 하나. 범위(`1-3`)와 목록(`1,2`)과 간격(`0/6`)은 숫자 하나가 아니다. */
+/**
+ * 앞에 0을 붙이지 않은 한두 자리 숫자 하나. 범위(`1-3`)와 목록(`1,2`)과 간격(`0/6`)은 숫자 하나가 아니다. `05`처럼 앞에 0이
+ * 붙은 글은 `buildCron`이 `5`로 다시 짓게 되어 저장된 글자가 조용히 바뀌므로 읽지 않는다.
+ */
 function numberIn(field: string, max: number): number | null {
-  if (!/^\d{1,2}$/.test(field)) {
+  if (!/^(0|[1-9]\d?)$/.test(field)) {
     return null;
   }
   const value = Number(field);
@@ -74,8 +86,40 @@ export function readCron(cron: string): CronShape | null {
   return null;
 }
 
-function clockOf({ hour, minute }: { readonly hour: number; readonly minute: number }): string {
+/** 시각 칸에 적는 글("04:05"). 시와 분은 두 자리씩이다. */
+export function clockText({
+  hour,
+  minute,
+}: {
+  readonly hour: number;
+  readonly minute: number;
+}): string {
   return `${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}`;
+}
+
+/** 시각 칸의 글("4:05", "04:30")을 시와 분으로 읽는다. 시:분이 아니거나 범위 밖이면 null 이다. */
+export function parseClock(
+  text: string,
+): { readonly hour: number; readonly minute: number } | null {
+  const found = /^(\d{1,2}):(\d{2})$/.exec(text.trim());
+  if (found === null) {
+    return null;
+  }
+  const hour = Number(found[1]);
+  const minute = Number(found[2]);
+  return hour <= 23 && minute <= 59 ? { hour, minute } : null;
+}
+
+/** 고르는 칸의 꼴로 표현식을 짓는다. `readCron` 의 거꾸로이고 지은 표현식은 읽으면 같은 꼴로 돌아온다. */
+export function buildCron(shape: CronShape): string {
+  switch (shape.kind) {
+    case "daily":
+      return `${String(shape.minute)} ${String(shape.hour)} * * *`;
+    case "weekly":
+      return `${String(shape.minute)} ${String(shape.hour)} * * ${String(shape.weekday)}`;
+    case "monthly":
+      return `${String(shape.minute)} ${String(shape.hour)} ${String(shape.day)} * *`;
+  }
 }
 
 /**
@@ -90,10 +134,10 @@ export function cadenceLabel(cron: string, timezone: string): string {
   }
   switch (shape.kind) {
     case "daily":
-      return `매일 ${clockOf(shape)}`;
+      return `매일 ${clockText(shape)}`;
     case "weekly":
-      return `매주 ${WEEKDAYS[shape.weekday] ?? ""} ${clockOf(shape)}`;
+      return `매주 ${WEEKDAYS[shape.weekday] ?? ""} ${clockText(shape)}`;
     case "monthly":
-      return `매달 ${String(shape.day)}일 ${clockOf(shape)}`;
+      return `매달 ${String(shape.day)}일 ${clockText(shape)}`;
   }
 }
