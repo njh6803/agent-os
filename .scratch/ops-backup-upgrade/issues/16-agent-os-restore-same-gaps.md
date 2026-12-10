@@ -5,13 +5,13 @@
 | # | 틈 | 지금 Agent OS 쪽에서 일어난다고 읽은 일 | 읽은 자리 |
 |---|---|---|---|
 | 1 | 도구 오류 글을 자르고 나서 데이터 줄을 거른다 | 도구가 64KiB를 넘는 `CONTEXT:` 줄을 찍으면, 꼬리 64KiB를 자르는 자리에서 그 줄의 앞머리(`CONTEXT:`)가 잘려 나가고 뒷부분(표의 값)이 남는다. 그 뒤에 거르는 `tool_error_tail`은 줄 머리의 표지로 가르므로 남은 조각을 거르지 못해 표준 에러에 값이 찍힌다(원칙 V) | `adapters/backups.py`의 `_tail`, `http/backups.py`의 `without_data_lines`·`tool_error_tail` |
-| 2 | 제품 판의 숫자 길이에 상한이 없다 | `0.1.0` 대신 `1`을 5000번 쓴 숫자 같은 판이 머리 정보에 있으면 `int()`가 숫자 길이 상한(`ValueError`)에 걸려 트레이스백이 난다. 읽지 못한 판은 `UNREADABLE`로 거절돼야 한다 | `http/backups.py`의 `_PRODUCT_VERSION`, `version_key` |
+| 2 | 제품 판의 숫자 길이에 상한이 없다 | `0.1.0` 대신 `1`을 5000번 쓴 숫자 같은 판이 머리 정보에 있으면 `int()`가 숫자 길이 상한(`ValueError`)에 걸려 트레이스백이 난다. 예외 없이 견줘져야 한다 | `http/backups.py`의 `_PRODUCT_VERSION`, `version_key` |
 | 3 | 덤프 멤버가 일반 파일이 아닌 백업이 트레이스백을 낸다 | `database.pgdump`가 디렉터리 같은 멤버이면 `_copy_member`가 `_MissingMember`를 올리는데, `verify_dump`와 `restore_database`는 그 예외를 잡지 않는다(`verify_bundle`과 `restore_folder`는 잡는다) | `adapters/backups.py`의 `verify_dump`·`restore_database`·`_copy_member` |
 | 4 | 접속 대상을 바꾸는 PG 환경 변수가 도구에 간다 | 도구 환경에서 `AGENT_OS_DATABASE_URL`만 빼서, `PGHOSTADDR`가 `-h`보다 앞서 주소를 정해 복원이 URL이 가리키지 않은 서버를 비울 수 있다 | `adapters/backups.py`의 `_tool_environment` |
 | 5 | 백업 파일의 상태를 읽다 난 예외가 트레이스백이다 | `inspect`가 `path.is_file()`을 감싸지 않아, `ENAMETOOLONG` 같은 `OSError`가 나면 읽지 못한 백업이 아니라 트레이스백이다 | `adapters/backups.py`의 `inspect` |
 | 6 | 두 도구의 오류 글이 한 줄로 붙는다 | `_tail_of(restore_errors) + _tail_of(psql_errors)`가 줄바꿈 없이 이어 두 도구의 글이 한 줄이 된다 | `adapters/backups.py`의 `_pipe_restore` |
 
-여섯 모두 위젯 쪽에서는 고쳤다(PR #703의 `widget-admin/src/widget_admin/backups.py`). 근거 문장의 종류: 위 표는 **코드를 읽은 것**이고 Agent OS 쪽에서 재현해 보지는 않았다. 위젯 쪽 고침과 시험은 PR #703의 일지(`docs/journal/2026-12-09-2129-widget-restore-command.md`)에 있고, 고치기 전 판에서 빨간 것을 본 시험은 일부뿐이다(그 일지의 회고). 그래서 이 티켓을 하는 세션은 고치기 전에 실패하는 시험부터 쓰고 표의 읽기가 맞는지 먼저 재 본다(원칙 II). 읽기가 틀린 항목이 있으면 그 항목은 고치지 않고 티켓에 이유를 적는다.
+여섯 모두 위젯 쪽에서는 고쳤다(PR #703의 `widget-admin/src/widget_admin/backups.py`). 다만 틈 2의 위젯 쪽 고침은 숫자 길이를 9자리로 막는 것이라 판 내기 도구가 낼 수 있는 긴 판을 막는다. 이 티켓이 Agent OS 쪽과 함께 위젯 쪽도 다시 고친다. 근거 문장의 종류: 위 표는 **코드를 읽은 것**이고 Agent OS 쪽에서 재현해 보지는 않았다. 위젯 쪽 고침과 시험은 PR #703의 일지(`docs/journal/2026-12-09-2129-widget-restore-command.md`)에 있고, 고치기 전 판에서 빨간 것을 본 시험은 일부뿐이다(그 일지의 회고). 그래서 이 티켓을 하는 세션은 고치기 전에 실패하는 시험부터 쓰고 표의 읽기가 맞는지 먼저 재 본다(원칙 II). 읽기가 틀린 항목이 있으면 그 항목은 고치지 않고 티켓에 이유를 적는다.
 
 덧붙여 시험 정리 단계의 같은 모양 하나도 같이 고친다. `tests/test_backup_restore_command.py`의 `kill -9` 시험(리눅스 갈래)의 `finally`가 이미 `SIGKILL`로 죽인 sleeper의 PID에 `SIGTERM`을 다시 보낸다. PID가 다른 프로세스에 다시 배정되면 그 프로세스에 신호가 갈 수 있다. 위젯 쪽은 `SIGKILL`을 보냈으면 다시 보내지 않게 고쳤다.
 
@@ -26,7 +26,8 @@
 ### 고침(위 표의 1~6과 시험 정리)
 
 - [ ] 틈 1: 도구 오류 글에서 데이터 줄(`CONTEXT:`·`DETAIL:`·`QUERY:`·`LINE n:`와 이어진 줄)을 거른 뒤 마지막 줄들을 센다. 거르는 규칙은 한 곳에만 둔다
-- [ ] 틈 2: 제품 판의 각 숫자를 9자리까지만 받는다(위젯 쪽 `_PRODUCT_VERSION`과 같게). 그보다 긴 숫자와 `-rc.` 뒤의 긴 숫자는 읽지 못한 판(`UNREADABLE`)이다
+- [ ] 틈 2: 제품 판의 숫자가 아무리 길어도 `int()`의 길이 상한(`ValueError`)으로 터지지 않고, 판 내기 도구가 낼 수 있는 판은 읽힌다. 판 내기 도구의 판 꼴(`tools/release.py`의 `_VERSION`, 앞자리 0이 없는 숫자)은 숫자 길이에 상한이 없다(코드를 읽었다). 그래서 상한을 두어 긴 숫자를 읽지 못한 판으로 거절하면, 이 빌드의 판이 그 상한을 넘을 때 `compare_product`가 `NOT_NEWER`를 돌려 더 새 백업의 복원 거절이 풀린다(PR #704의 CodeRabbit 지적). 길이에 상한을 두지 않는 방법은 숫자를 `int()`로 바꾸지 않고 글자로 견주는 것이다. 앞의 0을 뗀 뒤 글자 수가 많은 쪽이 크고 글자 수가 같으면 글자 순서로 견준다. 상한을 두는 방법을 고르면 그 값이 판 내기 도구가 낼 수 있는 판을 막지 않는 까닭을 티켓에 적는다
+- [ ] 틈 2의 위젯 쪽 복사본: 05가 `widget_admin/backups.py`의 `_PRODUCT_VERSION`에 둔 9자리 상한(`{1,9}`)도 같은 결함이다. 같은 방법으로 고친다. 위젯 쪽도 이 빌드의 판을 읽지 못하면 `NOT_NEWER`로 본다
 - [ ] 틈 3: `verify_dump`와 `restore_database`가 일반 파일이 아닌 덤프 멤버를 "데이터베이스 덤프를 찾지 못했다" 같은 글 한 줄의 실패로 돌려준다. 위젯 쪽은 `getmember(member).isfile()`로 가르고 `_MissingMember`를 잡는다
 - [ ] 틈 4: 도구 환경에서 `AGENT_OS_DATABASE_URL`과 함께 `PGHOSTADDR`·`PGHOST`·`PGPORT`·`PGUSER`·`PGDATABASE`·`PGSERVICE`·`PGSERVICEFILE`를 뺀다. 비밀번호는 `PGPASSWORD`로만 넘기는 규칙은 그대로다
 - [ ] 틈 5: `inspect`가 파일 상태를 읽다 난 `OSError`를 읽지 못한 백업(`readable=False`)으로 돌려준다
@@ -36,7 +37,7 @@
 ### 시험(틈마다 고치기 전에 빨간 것을 먼저 본다)
 
 - [ ] 틈 1: 가짜 `pg_restore`(또는 `psql`)가 표지 글을 든 64KiB 넘는 `CONTEXT:` 줄을 찍고 실패하면, 표준 에러에 `ERROR:` 줄은 남되 표지 글이 없다. 선례는 위젯 쪽 `test_64KiB를_넘는_데이터_줄은_잘리기_전에_거른다`
-- [ ] 틈 2: `tests/test_backup_rules.py`의 제품 판 견주기 표에 긴 숫자 두 줄(`"1"*5000 + ".0.0"`과 `0.1.0-rc.` 뒤에 `"1"*5000`)을 더하고 둘 다 `UNREADABLE`이다. 위젯 쪽 `tests/widget_admin/test_backup_rules.py`의 같은 두 줄이 선례다
+- [ ] 틈 2: `tests/test_backup_rules.py`의 제품 판 견주기 표에 긴 숫자 줄을 더한다. 숫자 길이가 `int()` 상한(4300자리)을 넘는 두 판(`"1"*5000 + ".0.0"`과 `0.1.0-rc.` 뒤에 `"1"*5000`)이 예외 없이 견줘지고 크기 순서가 맞는다. 이 빌드의 판이 10자리 숫자(`1.1234567890.0`)이고 백업이 `2.0.0`이면 `NEWER`다. 위젯 쪽 `tests/widget_admin/test_backup_rules.py`의 같은 두 줄(지금은 `UNREADABLE`을 기대한다)은 새 기대에 맞춰 고친다
 - [ ] 틈 3: 덤프 멤버가 디렉터리(그리고 링크)인 백업은 복원이 1로 끝나고 표준 에러에 글 한 줄이며 데이터베이스와 폴더가 그대로다. 선례는 `test_덤프_멤버가_일반_파일이_아닌_묶음은_글_한_줄로_실패한다`
 - [ ] 틈 4: 가짜 `pg_restore`가 자기 환경에 접속 대상 변수가 있는지 적게 해, 부모에 그 변수를 심고 복원하면 `PGPASSWORD`만 남는다. 선례는 `test_도구_환경에서_접속_대상을_바꾸는_변수를_뺀다`
 - [ ] 틈 5: `Path.is_file`이 `OSError`를 내게 바꾸면 복원이 읽지 못한 백업으로 거절하고 1이다. 선례는 `test_파일_상태를_읽지_못하면_읽지_못한_백업으로_거절한다`
