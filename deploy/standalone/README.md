@@ -376,12 +376,13 @@ docker compose run --rm --no-deps -T widget-admin widget-admin backup list --bac
 백업 볼륨은 서버 컨테이너 안에만 있으므로, 새 서버로 옮기거나 판을 올리기 전에는 호스트로 꺼내 둡니다. 서버가 멈춰 있어도 됩니다. 다만 `docker compose cp`는 컨테이너가 있어야 하므로 `docker compose down`으로 컨테이너를 지운 뒤에는 꺼낼 수 없습니다. 서버는 `stop`으로만 멈추고, 꺼낸 뒤에 `down`을 칩니다.
 
 ```bash
+mkdir -p -m 700 <호스트 폴더>
 docker compose cp serve:/data/backups/<이름>.tar <호스트 폴더>
 docker compose cp widget-admin:/data/backups/<이름>.tar <호스트 폴더>
 chmod 600 <호스트 폴더>/<이름>.tar
 ```
 
-꺼낸 파일은 읽기 권한이 열린 상태(644)로 나오므로 마지막 줄로 닫습니다. 꺼낸 파일은 백업과 같은 비밀입니다. 다른 사용자가 읽지 못하는 곳에 두십시오.
+꺼낸 파일은 읽기 권한이 열린 상태(644)로 나오므로 마지막 줄로 닫습니다. 첫 줄은 폴더를 새로 만들 때 소유자만 들어가게(700) 만들어, 파일이 닫히기 전에도 다른 사용자가 읽지 못하게 합니다. 이미 있는 폴더에는 첫 줄이 권한을 바꾸지 않으므로 그 폴더의 권한을 직접 확인하십시오. 꺼낸 파일은 백업과 같은 비밀입니다. 다른 사용자가 읽지 못하는 곳에 두십시오.
 
 **복원하기**
 
@@ -407,7 +408,7 @@ docker compose run --rm --no-deps -T widget-admin widget-admin backup restore <�
 docker compose up -d --wait --wait-timeout 600
 ```
 
-복원한 서버에서는 백업을 만든 때 살아 있던 로그인이 기한 안이면 다시 통합니다. 백업이 샜을 수 있거나 옛 서명 키로 만든 로그인 쿠키를 끊고 싶으면, 서버를 띄운 뒤 복원한 서버에서 `docker compose exec -T serve agent-os operator rotate-key`를 칩니다. 그 명령은 로그인 쿠키의 서명 키를 새로 바꿉니다. 도는 `serve`가 10초 안에 새 키를 쓰고, 그 뒤에는 옛 키로 서명한 쿠키로 보낸 요청이 `401`로 끝납니다. 쓰던 사용자는 화면의 로그인 갱신으로 이어 가거나 다시 로그인합니다. 이 명령은 쿠키의 서명 키만 바꾸므로, 갱신으로 이어지는 로그인까지 끊는 명령은 아닙니다.
+복원한 서버에서는 백업을 만든 때 살아 있던 로그인 가운데 접근 쿠키가 기한 안인 것은 다시 통합니다. 백업을 만든 뒤에 화면의 로그인 갱신을 한 브라우저는 갱신 번호가 바뀌어 복원한 데이터베이스에 그 번호가 없으므로, 다시 로그인해야 할 수 있습니다. 백업이 샜을 수 있거나 옛 서명 키로 만든 로그인 쿠키를 끊고 싶으면, 서버를 띄운 뒤 복원한 서버에서 `docker compose exec -T serve agent-os operator rotate-key`를 칩니다. 그 명령은 로그인 쿠키의 서명 키를 새로 바꿉니다. 도는 `serve`가 10초 안에 새 키를 쓰고, 그 뒤에는 옛 키로 서명한 쿠키로 보낸 요청이 `401`로 끝납니다. 쓰던 사용자는 화면의 로그인 갱신으로 이어 가거나 다시 로그인합니다. 이 명령은 쿠키의 서명 키만 바꾸므로, 갱신으로 이어지는 로그인까지 끊는 명령은 아닙니다.
 
 **백업 파일을 다른 배치에 넣기**
 
@@ -568,11 +569,12 @@ services:
    docker compose stop serve widget-admin
    docker compose run --rm --no-deps -T serve agent-os backup create --plugins-root /app/plugins --traces /data/traces --backups /data/backups
    docker compose run --rm --no-deps -T widget-admin widget-admin backup create --backups /data/backups
+   mkdir -p -m 700 <호스트 폴더>
    docker compose cp serve:/data/backups/<이름>.tar <호스트 폴더>
    docker compose cp widget-admin:/data/backups/<이름>.tar <호스트 폴더>
    chmod 600 <호스트 폴더>/*.tar
    ```
-3. 묶음을 푼 폴더의 사본을 남깁니다. 되돌릴 때 이 사본의 `compose.yaml`과 `.env`가 옛 판의 파일이 됩니다. 폴더에는 소유가 root인 키 파일(`tls/privkey.pem`, `portal/keys/portal.pem`)이 있어 운영자 계정의 `cp -a`는 `Permission denied`로 멈춥니다. `sudo`로 소유를 그대로 둔 채 복사합니다. 아래의 `agent-os`는 묶음을 푼 폴더의 이름으로 바꿉니다.
+3. 묶음을 푼 폴더의 사본을 남깁니다. 되돌릴 때 이 사본의 `compose.yaml`과 `.env`가 옛 판의 파일이 됩니다. 폴더에는 소유가 root인 키 파일(`tls/privkey.pem`, `portal/keys/portal.pem`)이 있어 운영자 계정의 `cp -a`는 `Permission denied`로 멈춥니다. `sudo`로 소유를 그대로 둔 채 복사합니다. 아래의 `agent-os`는 묶음을 푼 폴더의 이름으로 바꿉니다. 이미 `agent-os.before`가 있으면(전에 올릴 때 남긴 사본) 먼저 지우거나 이름을 바꿔 둡니다. 있는 채로 복사하면 사본이 그 안의 `agent-os/`로 겹쳐 들어가고, `agent-os.before`의 `compose.yaml`과 `.env`는 전 사본의 것으로 남습니다.
 
    ```bash
    cd ..
@@ -587,7 +589,7 @@ services:
    docker compose ps serve --format '{{.Image}}'
    ```
 
-   마지막 줄이 새 판 번호의 이미지(`…:<새 판>`)를 찍으면 올라간 것입니다.
+   마지막 줄이 새 판 번호의 이미지(`…:<새 판>`)를 찍으면 올라간 것입니다. 4번에서 `proxy/` 아래의 파일을 바꿨다면 띄운 뒤 6절의 두 명령(문법을 보고, 다시 읽히기)도 칩니다. 그렇지 않으면 프록시가 옛 설정으로 답합니다.
 
 PostgreSQL 이미지만 같은 큰 판 안에서 바뀐 올림(`compose.yaml`의 `postgres@sha256:…`가 바뀐 판)에도 따로 할 일은 없습니다. 위 차례를 그대로 따릅니다.
 
@@ -600,14 +602,14 @@ PostgreSQL 이미지만 같은 큰 판 안에서 바뀐 올림(`compose.yaml`의
    ```bash
    docker compose stop serve widget-admin
    ```
-2. 사본에서 `compose.yaml`과 `.env`를 되돌려, 판 번호가 옛 판이 되게 합니다. 올리면서 바꾼 다른 파일(`proxy/`의 파일 등)도 사본의 것으로 되돌립니다.
+2. 사본에서 `compose.yaml`과 `.env`를 되돌려, 판 번호가 옛 판이 되게 합니다. 올리면서 바꾼 다른 파일(`proxy/`의 파일 등)도 사본의 것으로 되돌립니다. `.env`는 사본으로 통째로 바뀌므로, 올린 뒤에 `.env`를 고친 것이 있으면 되돌린 뒤 다시 고칩니다.
 
    ```bash
    cp ../agent-os.before/compose.yaml compose.yaml
    cp ../agent-os.before/.env .env
    grep '^AGENT_OS_VERSION=' .env
    ```
-3. 올리기 전의 백업을 복원합니다. 판 번호를 먼저 되돌렸으므로 옛 판의 이미지에 든 복원 명령이 돕니다. 백업 파일이 서버의 백업 볼륨에 남아 있으면(`--keep`으로 정기 백업을 지우는 서버에서는 밀려나 없을 수 있습니다) `<이름>`만 줍니다. 볼륨에 없으면 8절의 "백업 파일을 다른 배치에 넣기"로 먼저 넣습니다.
+3. 올리기 전의 백업을 복원합니다. `<이름>`은 "판 올리기" 2번에서 만든 백업의 이름입니다. 되돌리기 앞에서 지금 데이터를 남기려고 새로 만든 백업의 이름이 아닙니다. 판 번호를 먼저 되돌렸으므로 옛 판의 이미지에 든 복원 명령이 돕니다. 백업 파일이 서버의 백업 볼륨에 남아 있으면(`--keep`으로 정기 백업을 지우는 서버에서는 밀려나 없을 수 있습니다) `<이름>`만 줍니다. 볼륨에 없으면 8절의 "백업 파일을 다른 배치에 넣기"로 먼저 넣습니다.
 
    ```bash
    docker compose up -d --wait --wait-timeout 600 postgres widget-admin-postgres
@@ -621,6 +623,8 @@ PostgreSQL 이미지만 같은 큰 판 안에서 바뀐 올림(`compose.yaml`의
    docker compose ps serve --format '{{.Image}}'
    ```
 
+   올리면서 `proxy/` 아래의 파일을 바꿨다면 2번에서 되돌린 뒤 띄운 다음 6절의 두 명령도 칩니다.
+
 되돌리려는 옛 판에 복원 명령이 없으면(이 안내보다 앞선 판) 올릴 때 본 릴리스 노트의 "올릴 때 할 일"이 적은 손으로 되돌리는 차례를 따릅니다.
 
 ### 새 서버로 옮기기
@@ -632,13 +636,13 @@ PostgreSQL 이미지만 같은 큰 판 안에서 바뀐 올림(`compose.yaml`의
 
    ```bash
    # 옛 서버: 묶음 폴더의 윗 폴더에서
-   sudo tar -cpf agent-os-folder.tar <묶음 폴더 이름>
-   sudo chmod 600 agent-os-folder.tar
+   sudo sh -c 'umask 077; tar -cpf agent-os-folder.tar <묶음 폴더 이름>'
+   sudo chown "$USER" agent-os-folder.tar
    # 새 서버: 파일을 옮겨 둔 폴더에서
    sudo tar -xpf agent-os-folder.tar
    ```
 
-   `sudo`로 만들고 풀어야 키 파일의 소유(root)와 권한이 남습니다. 그 파일에는 `.env`의 비밀번호가 들어 있습니다. `tar`가 만든 파일은 읽기 권한이 열린 644이므로 두 번째 줄의 `chmod 600`으로 닫고, 옮기는 동안에도 다른 사용자가 읽지 못하게 합니다.
+   `sudo`로 만들고 풀어야 키 파일의 소유(root)와 권한이 남습니다. 그 파일에는 `.env`의 비밀번호가 들어 있습니다. `tar`는 기본 설정(umask 022)에서 읽기 권한이 열린 644로 파일을 만들므로, 첫 줄은 `umask 077`을 주어 만들어지는 순간부터 소유자만 읽는 600이 되게 합니다. `sudo`로 만든 파일은 root 소유라 운영자 계정이 `scp` 같은 도구로 옮기지 못하므로, 둘째 줄이 소유만 운영자 계정으로 돌립니다(권한은 600 그대로입니다).
 3. 새 서버의 묶음 폴더에서 데이터베이스만 띄웁니다. 새 서버에는 볼륨이 하나도 없습니다.
 
    ```bash
