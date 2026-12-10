@@ -190,3 +190,33 @@ PR njh6803/agent-os#706은 봇 회차(CodeRabbit·claude-review 모두 지적 �
 - 워크트리 `14-standalone-backup-restore-roundtrip`이 같은 세 파일(`src/agent_os/adapters/backups.py`, `tests/test_backup_restore_command.py`, `widget-admin/src/widget_admin/backups.py`)을 고치므로, 나중에 병합하는 쪽에서 글자 충돌이 날 수 있다. 14를 이어받는 세션이 이 PR의 병합 뒤 `origin/dev`를 합칠 때 본다.
 - `kill -9` 시험 정리의 `SIGKILL` 갈래는 리눅스에서만 달라져 이 PC(윈도)에서는 돌려 보지 못했다. CI의 `python` 잡은 이 PR에서 통과했다(리눅스에서 돌았을 것으로 본다. `ci.yml`의 `runs-on`이 ubuntu인 것은 앞 세션이 읽었다).
 - 주 체크아웃 미갱신: 루트는 `dev`다. 새 세션을 열면 `tidy-checkouts`를 먼저 돈다.
+
+## 인계(커밋 뒤, 2026-12-11)
+
+세 번째로 이어받은 세션이 컨텍스트가 문턱을 넘은 채 경계 `커밋 뒤`에서 새 세션에 넘긴다. 로컬 모델 시험 통과, 티켓 검증 칸 닫기, 일지 마무리(위 회고와 다음)까지 끝낸 커밋 하나(제목 `docs: 로컬 모델 시험 통과 기록과 회고를 적고 티켓 검증 칸을 닫는다 (ops-backup-upgrade 16)`)를 만들었고 **푸시하지 않았다**. pre-commit은 모두 통과했다(종료 코드 0, 10분 넘게 걸려 백그라운드로 넘어갔다).
+
+남은 일(새 세션이 차례로 한다).
+
+1. 푸시한다. 푸시 뒤 `merge.md` 2의 대기대로 `@coderabbitai review` 코멘트를 남기고 `uv run python tools/wait_ci.py 706`을 백그라운드로 띄운다. claude-review와 CodeRabbit이 이미 첫 회차를 냈으니(둘 다 지적 없음) 이 푸시로 도는 리뷰는 둘째 회차라 Critical·Major만 고친다.
+2. 로컬 모델 시험은 다시 돌리지 않는다. 시험한 커밋 `add177be9`와 이 브랜치 끝의 차이는 일지·티켓·대기열 항목뿐이다(`git diff --name-only add177be9 HEAD`로 다시 본다). 범위의 경로가 들면 다시 돌린다.
+3. 병합한다. 직전에 `gh pr view 706 --json headRefOid,mergeStateStatus`와 `git rev-parse HEAD`를 맞대고, `gh pr merge 706 --squash --match-head-commit <HEAD>`를 친다(`--delete-branch` 없이). `origin/dev`에 #707(ops-backup-upgrade 14)이 병합되어 `src/agent_os/adapters/backups.py`와 `widget-admin/src/widget_admin/backups.py`의 `_pipe_restore` 임시 파일 자리를 고쳤다. 이 PR과 줄이 겹치지 않아 GitHub는 `CLEAN`이라 했다(손으로 `gh pr view 706`으로 봤다). 병합 직전에 다시 본다.
+4. 병합 뒤 `uv run --env-file ../../../.env python tools/llm_local.py sweep`을 치고, `merge.md` "워크트리에서 병합할 때" 3(원격 정리)과 4(주 체크아웃 미갱신 한 줄)를 한다. 이 PR은 ops-backup-upgrade의 티켓 16으로 기능의 열린 티켓이 남았는지는 `.scratch/ops-backup-upgrade/plan.md`와 `issues/`로 본다(끝 줄을 적은 커밋이 이 PR에 들었는지 `git log`로 본다).
+
+지시문(세 번째 인계. 받는 세션의 첫 메시지).
+
+```
+다음 작업: .scratch/ops-backup-upgrade/issues/16-agent-os-restore-same-gaps.md. 위젯 쪽 복원 명령에서 고친 틈 여섯을 Agent OS 쪽 복원 명령에도 막는 일
+다음 단계: PR 반영·병합
+어디서: 새 세션. git worktree list에서 그 브랜치가 체크아웃된 자리를 찾아 워크트리면 EnterWorktree(path)로 들어가고 주 체크아웃이면 거기서 잇는다
+시작 프롬프트: /implement .scratch/ops-backup-upgrade/issues/16-agent-os-restore-same-gaps.md
+브랜치: feature/16-agent-os-restore-same-gaps
+모델: Sonnet 5.5 / high. 2의 잇는 지시문
+읽을 것: docs/journal/2026-12-10-2310-agent-os-restore-same-gaps.md 전체, 끝의 "인계(커밋 뒤, 2026-12-11)" 절이 남은 일이다
+이어받을 상태: 인계: 커밋 뒤. 로컬 모델 시험 통과(커밋 add177be9, 공유 A40 한 대, 4개 통과)와 봇 회차(지적 없음)와 티켓 검증 칸 닫기와 일지 마무리(회고, 다음)를 끝낸 커밋 하나가 로컬에만 있고 푸시하지 않았다. 남은 것은 푸시, 둘째 봇 회차, 병합, 병합 뒤 sweep이다. 일지의 "인계(커밋 뒤, 2026-12-11)" 절과 이 지시문을 쓴 수정을 인계한 세션이 커밋하지 않은 채 두었다
+확인할 선행 조건: origin/dev에 #707이 병합되어 같은 파일 둘을 고쳤다. 줄은 겹치지 않아 PR이 CLEAN이었으나 병합 직전에 다시 본다
+이번 요청 범위: PR과 병합까지
+```
+
+- (세 번째로 이어받은 세션) 경계 `커밋 뒤`에서 인계한다. 제목을 `feature/16-agent-os-restore-same-gaps (인계함)`으로 바꿨다. 워크트리 잠금은 이미 풀려 있었다(`git worktree unlock`이 `is not locked`). 이 세션이 띄운 백그라운드 작업은 모두 끝나 멈출 것이 없었다.
+- open-session을 부른다 2026-12-10T23:08:18Z
+- (네 번째로 이어받은 세션) 워크트리에 들어와 위 인계를 받았다. 로컬 모델 시험은 `git diff --name-only add177be9 HEAD`가 티켓·대기열 항목·일지 셋뿐이라(이 세션이 그 명령을 손으로 쳐서 봤다) 다시 돌리지 않는다. 이 일지 절을 커밋해 푸시하고 둘째 봇 회차와 병합으로 잇는다.
