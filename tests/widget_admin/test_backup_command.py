@@ -311,6 +311,7 @@ async def test_명령이_죽어도_띄운_도구가_살아_있는_동안은_잠�
             env=environment,
             stderr=errors,
         )
+    sleeper_killed = False
     try:
         # 별도 프로세스가 `widget_admin`을 불러오는 데 시간이 든다.
         started = wait_until(lambda: pid_file.exists() and pid_file.read_text() != "", seconds=90)
@@ -324,11 +325,13 @@ async def test_명령이_죽어도_띄운_도구가_살아_있는_동안은_잠�
         else:
             assert not _can_lock(folders.backups)
             os.kill(sleeper, signal.SIGKILL)
+            sleeper_killed = True
             assert wait_until(lambda: _can_lock(folders.backups))
     finally:
         command.kill()
-        # 자는 프로세스를 어느 플랫폼에서나 거둔다(남기면 120초 동안 산다).
-        if pid_file.exists() and pid_file.read_text() != "":
+        # 자는 프로세스를 어느 플랫폼에서나 거둔다(남기면 120초 동안 산다). 이미 죽인 sleeper의
+        # PID는 다른 프로세스가 받았을 수 있어 다시 신호를 보내지 않는다.
+        if not sleeper_killed and pid_file.exists() and pid_file.read_text() != "":
             try:
                 os.kill(int(pid_file.read_text()), signal.SIGTERM)
             except (ProcessLookupError, PermissionError):

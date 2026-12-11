@@ -8,6 +8,7 @@
 
 from __future__ import annotations
 
+import errno
 import io
 import json
 import os
@@ -42,6 +43,7 @@ from tools.database_for_tests import ScopedDatabase
 from agent_os import main as main_module
 from agent_os.adapters import backups as backups_module
 from agent_os.adapters.backups import LocalBackups, ToolConnection
+from agent_os.http.backups import without_data_lines
 from agent_os.main import DATABASE_URL_ENV, BackupTooling, main
 
 BUSY = "서버가 떠 있거나 백업이나 복원이 도는 중이다. 서버를 멈춘 뒤 다시 친다.\n"
@@ -382,6 +384,47 @@ async def test_깨졌거나_받을_수_없는_백업은_1이고_데이터가_그
     assert captured.out == ""
     assert "복원하지 않았다: " in captured.err
     assert reason in captured.err, f"받은 글: {captured.err!r}"
+    assert "obu_extra" in await tables(database)
+    assert await _accounts(database) == ["added"]
+    assert folders.tree(folders.plugins) == plugins
+    assert folders.tree(folders.traces) == traces
+
+
+@pytest.mark.parametrize("kind", [tarfile.DIRTYPE, tarfile.SYMTYPE], ids=["디렉터리", "링크"])
+async def test_덤프_멤버가_일반_파일이_아닌_백업은_1이고_데이터가_그대로다(
+    kind: bytes,
+    database: ScopedDatabase,
+    folders: Folders,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """멤버 이름은 `database.pgdump`인데 디렉터리거나 자기를 가리키는 링크다. 트레이스백이 아니라
+    글 한 줄의 거절이어야 하고, 지우기 전에 읽기만 하는 확인에서 멈춰 데이터가 그대로여야 한다."""
+    name = _make_backup(database, folders, monkeypatch)
+    path = folders.backups / f"{name}.tar"
+    members = _read_members(path)
+    with tarfile.open(path, mode="w") as archive:
+        for member_name, data in members:
+            info = tarfile.TarInfo(member_name)
+            if member_name == "database.pgdump":
+                info.type = kind
+                if kind == tarfile.SYMTYPE:
+                    info.linkname = "database.pgdump"
+                archive.addfile(info)
+            else:
+                info.size = len(data)
+                archive.addfile(info, io.BytesIO(data))
+    await _add_table(database)
+    await _add_account(database, "added")
+    plugins, traces = folders.tree(folders.plugins), folders.tree(folders.traces)
+    capsys.readouterr()
+    code = main(folders.restore_args(name))
+    captured = capsys.readouterr()
+    assert code == 1, captured.err
+    assert captured.out == ""
+    assert "복원하지 않았다: " in captured.err
+    assert "database.pgdump를 찾지 못했다." in captured.err
+    assert "Traceback" not in captured.err
     assert "obu_extra" in await tables(database)
     assert await _accounts(database) == ["added"]
     assert folders.tree(folders.plugins) == plugins
@@ -781,6 +824,7 @@ async def test_명령이_죽어도_띄운_도구가_살아_있는_동안은_두_
     def server_free() -> bool:
         return server_lock_state(folders.backups, module="agent_os.adapters.backups") == "free"
 
+    sleeper_killed = False
     try:
         started = wait_until(lambda: pid_file.exists() and pid_file.read_text() != "", seconds=90)
         assert started, error_file.read_text(encoding="utf-8", errors="replace")
@@ -795,10 +839,12 @@ async def test_명령이_죽어도_띄운_도구가_살아_있는_동안은_두_
             assert not _can_lock(folders.backups)
             assert not server_free()
             os.kill(sleeper, signal.SIGKILL)
+            sleeper_killed = True
             assert wait_until(lambda: _can_lock(folders.backups) and server_free())
     finally:
         command.kill()
-        if pid_file.exists() and pid_file.read_text() != "":
+        # 이미 죽인 sleeper의 PID는 다른 프로세스가 받았을 수 있어 다시 신호를 보내지 않는다.
+        if not sleeper_killed and pid_file.exists() and pid_file.read_text() != "":
             try:
                 os.kill(int(pid_file.read_text()), signal.SIGTERM)
             except (ProcessLookupError, PermissionError):
@@ -922,6 +968,7 @@ def _volume_with_dump(tmp_path: Path, tool_code: str) -> tuple[LocalBackups, str
         folder,
         tool_prefix=(sys.executable, "-c", tool_code),
         connection=ToolConnection("h", 1, "u", "d", "p"),
+        tool_error_lines=without_data_lines,
     )
     return volume, name
 
@@ -996,7 +1043,12 @@ async def test_정상_끝_표지_없이_입력만_닫히면_진짜_psql은_커�
     real = tooling_for(database)
     # 정상 끝 표지를 붙이는 줄만 빈 줄로 바꿔, 입력이 표지 없이 닫히는 때를 만든다.
     monkeypatch.setattr(backups_module, "_COMPLETE_SQL", b"")
-    volume = LocalBackups(folders.backups, tool_prefix=real.prefix, connection=real.connection)
+    volume = LocalBackups(
+        folders.backups,
+        tool_prefix=real.prefix,
+        connection=real.connection,
+        tool_error_lines=without_data_lines,
+    )
     result = volume.restore_database(name)
     assert not result.ok
     assert "endif" in result.tool_error
@@ -1044,6 +1096,141 @@ async def test_폴더_단계가_실패하면_단계를_알리고_치운_뒤_다�
         assert RETRY in err
     assert main(folders.restore_args(name)) == 0
     assert folders.tree(folders.plugins) == before
+
+
+# --- 위젯 쪽 복원(05)을 만들며 짚은 같은 틈 여섯(티켓 16) ---------------------------------------
+
+
+def test_64KiB를_넘는_데이터_줄은_잘리기_전에_거른다(tmp_path: Path) -> None:
+    """꼬리 64KiB만 남긴 뒤 거르면 `CONTEXT:` 줄의 앞(라벨)이 잘려 값이 그대로 남는다."""
+    tool_code = (
+        "import sys\n"
+        "if sys.argv[1] == 'psql':\n"
+        "    sys.stdin.buffer.read()\n"
+        "    sys.stderr.write('ERROR:  boom\\n')\n"
+        f"    sys.stderr.write('CONTEXT:  ' + 'x' * 70000 + '{SECRET}\\n')\n"
+        "    sys.stderr.write('psql: error: 끝\\n')\n"
+        "    sys.exit(1)\n"
+    )
+    volume, name = _volume_with_dump(tmp_path, tool_code)
+    result = volume.restore_database(name)
+    assert not result.ok
+    assert "ERROR:  boom" in result.tool_error
+    assert "psql: error: 끝" in result.tool_error
+    assert SECRET not in result.tool_error
+
+
+@pytest.mark.parametrize("kind", [tarfile.DIRTYPE, tarfile.SYMTYPE])
+@pytest.mark.parametrize("step", ["verify_dump", "restore_database"])
+def test_덤프_멤버가_일반_파일이_아닌_묶음은_글_한_줄로_실패한다(
+    tmp_path: Path, step: str, kind: bytes
+) -> None:
+    """멤버 이름은 `database.pgdump`인데 디렉터리거나 자기를 가리키는 링크라 내용을 읽을 수 없다.
+    트레이스백이 아니라 실패 결과여야 한다."""
+    folder = tmp_path / "backups"
+    folder.mkdir()
+    name = "agent-os-backup-20261205T030000Z"
+    with tarfile.open(folder / f"{name}.tar", mode="w") as archive:
+        info = tarfile.TarInfo("database.pgdump")
+        info.type = kind
+        if kind == tarfile.SYMTYPE:
+            info.linkname = "database.pgdump"
+        archive.addfile(info)
+    volume = LocalBackups(
+        folder,
+        tool_prefix=(sys.executable, "-c", "pass"),
+        connection=ToolConnection("h", 1, "u", "d", "p"),
+    )
+    result = getattr(volume, step)(name)
+    assert not result.ok
+    assert result.tool_error == "database.pgdump를 찾지 못했다."
+
+
+def test_도구_환경에서_접속_대상을_바꾸는_변수를_뺀다(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """`PGHOSTADDR`는 `-h`보다 앞서 접속 주소를 정한다. 상속하면 복원이 주소가 가리키지 않은 서버를
+    비울 수 있다. 가짜 `pg_restore`가 자기 환경에 그 변수가 있는지 표지 파일에 적는다."""
+    seen = tmp_path / "seen"
+    tool_code = (
+        "import os, sys\n"
+        "if sys.argv[1] == 'pg_restore':\n"
+        f"    open({str(seen)!r}, 'w').write(','.join(\n"
+        "        k for k in ('PGHOSTADDR', 'PGHOST', 'PGPORT', 'PGUSER', 'PGDATABASE',\n"
+        "                    'PGSERVICE', 'PGSERVICEFILE', 'PGPASSWORD') if k in os.environ))\n"
+        "else:\n"
+        "    sys.stdin.buffer.read()\n"
+    )
+    volume, name = _volume_with_dump(tmp_path, tool_code)
+    for variable in (
+        "PGHOSTADDR",
+        "PGHOST",
+        "PGPORT",
+        "PGUSER",
+        "PGDATABASE",
+        "PGSERVICE",
+        "PGSERVICEFILE",
+    ):
+        monkeypatch.setenv(variable, "elsewhere")
+    assert volume.restore_database(name).ok
+    assert seen.read_text(encoding="utf-8") == "PGPASSWORD"
+
+
+@pytest.mark.parametrize("ending", ["", "\n"], ids=["줄바꿈_없이_끝남", "줄바꿈으로_끝남"])
+def test_두_도구가_모두_오류를_내면_줄을_바꿔_잇는다(tmp_path: Path, ending: str) -> None:
+    """도구의 글이 줄바꿈 없이 끝나면 두 글이 한 줄로 붙는다. 줄바꿈으로 끝나도 끝 줄바꿈이 남지
+    않아야 한다."""
+    tool_code = (
+        "import sys\n"
+        "if sys.argv[1] == 'pg_restore':\n"
+        f"    sys.stderr.write('restore-error' + {ending!r})\n"
+        "    sys.exit(1)\n"
+        "sys.stdin.buffer.read()\n"
+        f"sys.stderr.write('psql-error' + {ending!r})\n"
+        "sys.exit(1)\n"
+    )
+    volume, name = _volume_with_dump(tmp_path, tool_code)
+    result = volume.restore_database(name)
+    assert not result.ok
+    assert result.tool_error == "restore-error\npsql-error"
+
+
+def test_파일_상태를_읽지_못하면_읽지_못한_백업으로_거절한다(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """이름 길이 한도(`ENAMETOOLONG`)처럼 `is_file`이 예외를 내도 트레이스백이 아니라 읽지 못한
+    백업이다."""
+    volume, name = _volume_with_dump(tmp_path, "pass")
+
+    def refuse(self: Path) -> bool:
+        raise OSError(errno.ENAMETOOLONG, "File name too long")
+
+    monkeypatch.setattr(Path, "is_file", refuse)
+    inspection = volume.inspect(name)
+    assert inspection is not None
+    assert not inspection.readable
+
+
+async def test_파일_상태를_읽지_못하는_백업은_복원이_거절하고_1로_끝난다(
+    folders: Folders,
+    database: ScopedDatabase,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    name = _make_backup(database, folders, monkeypatch)
+    plain_is_file = Path.is_file
+
+    def refuse(self: Path) -> bool:
+        if self.name == f"{name}.tar":
+            raise OSError(errno.ENAMETOOLONG, "File name too long")
+        return plain_is_file(self)
+
+    monkeypatch.setattr(Path, "is_file", refuse)
+    capsys.readouterr()
+    assert main(folders.restore_args(name)) == 1
+    err = capsys.readouterr().err
+    assert "묶음을 끝까지 읽지 못했다." in err
+    assert "Traceback" not in err
 
 
 # --- 인자 -------------------------------------------------------------------------------------

@@ -76,7 +76,13 @@ from agent_os.channel.http.limits import DEFAULT_CONCURRENT_RUNS
 from agent_os.core.ports import PluginError
 from agent_os.core.run import DEFAULT_RUN_TIMEOUT_SECONDS
 from agent_os.http.accounts import AccountStore
-from agent_os.http.backups import SERVER_BUSY_MESSAGE, BackupInputs, OwnBuild, sweep_if_free
+from agent_os.http.backups import (
+    SERVER_BUSY_MESSAGE,
+    BackupInputs,
+    OwnBuild,
+    sweep_if_free,
+    without_data_lines,
+)
 from agent_os.http.login_tokens import read_login_durations
 from agent_os.http.sites import PRINCIPAL_SEPARATOR, Site, SiteKey, SiteLimits, Sites
 from agent_os.sdk import (
@@ -483,7 +489,12 @@ def _backup_tooling(url: DatabaseUrl) -> BackupTooling:
 
 def _backup_volume(url: DatabaseUrl, backups: Path) -> LocalBackups:
     tooling = _backup_tooling(url)
-    return LocalBackups(backups, tool_prefix=tooling.prefix, connection=tooling.connection)
+    return LocalBackups(
+        backups,
+        tool_prefix=tooling.prefix,
+        connection=tooling.connection,
+        tool_error_lines=without_data_lines,
+    )
 
 
 def _backup_create(args: BackupCreateArgs) -> int:

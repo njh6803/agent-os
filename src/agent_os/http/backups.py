@@ -826,19 +826,33 @@ _STEP_TEXT: dict[RestoreStep, str] = {
 }
 
 
-def version_key(text: str) -> tuple[int, int, int, int, int] | None:
+# 숫자 하나의 견주는 값: (앞의 0을 뗀 글자 수, 그 글자). 글자 수가 많은 쪽이 크고, 글자 수가 같으면
+# 글자 순서가 숫자 순서다. 판 내기 도구가 내는 판의 숫자는 길이에 상한이 없어(`tools/release.py`의
+# `_VERSION`) `int()`로 바꾸면 자리 수 제한(`ValueError`)에 걸리고, 상한을 두어 읽지 못한 판으로
+# 거절하면 이 빌드의 판이 그 상한을 넘을 때 더 새로운 백업의 거절이 풀린다. 그래서 글자로 견준다.
+type NumberKey = tuple[int, str]
+type VersionKey = tuple[NumberKey, NumberKey, NumberKey, int, NumberKey]
+
+
+def _number(digits: str) -> NumberKey:
+    significant = digits.lstrip("0") or "0"
+    return (len(significant), significant)
+
+
+def version_key(text: str) -> VersionKey | None:
     """`X.Y.Z`나 `X.Y.Z-rc.N` 꼴의 제품 판을 견줄 수 있는 값으로 바꾼다. 다른 꼴이면 `None`.
 
     숫자 셋을 차례로 견주고, 같으면 `-rc.N`이 없는 판이 있는 판보다 새롭고, 둘 다 `-rc.N`이면 N을
-    숫자로 견준다(`0.1.0-rc.10`이 `0.1.0-rc.9`보다 새롭다).
+    숫자로 견준다(`0.1.0-rc.10`이 `0.1.0-rc.9`보다 새롭다). 숫자는 `int()`로 바꾸지 않고 글자로
+    견주므로 길이에 상한이 없다.
     """
     found = _PRODUCT_VERSION.fullmatch(text)
     if found is None:
         return None
     major, minor, patch, candidate = found.groups()
     if candidate is None:
-        return (int(major), int(minor), int(patch), 1, 0)
-    return (int(major), int(minor), int(patch), 0, int(candidate))
+        return (_number(major), _number(minor), _number(patch), 1, _number("0"))
+    return (_number(major), _number(minor), _number(patch), 0, _number(candidate))
 
 
 class ProductOrder(enum.Enum):
