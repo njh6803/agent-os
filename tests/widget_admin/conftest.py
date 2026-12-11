@@ -14,20 +14,31 @@
 from __future__ import annotations
 
 import asyncio
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Iterator
+from pathlib import Path
 
+import pytest
 import pytest_asyncio
 from tests.database import (
     database_fixture,
     database_template_fixture,
     empty_database_fixture,
 )
-from tests.widget_admin.support import database_url
+from tests.widget_admin.support import SERVE_BACKUPS, database_url
 from tools.database_for_tests import ScopedDatabase
 
 from widget_admin.database import WidgetAdminDatabase
 
 DATABASE_PREFIX = "widget_admin"
+
+
+@pytest.fixture(autouse=True)
+def serve_backups_folder(tmp_path: Path) -> Iterator[Path]:
+    """`serve` 시험이 쥘 백업 폴더. 시험마다 따로라서 나란히 도는 세션의 서버와 다투지 않는다."""
+    folder = tmp_path / "serve-backups"
+    SERVE_BACKUPS.append(folder)
+    yield folder
+    SERVE_BACKUPS.remove(folder)
 
 
 def _ignore(_message: str) -> None:

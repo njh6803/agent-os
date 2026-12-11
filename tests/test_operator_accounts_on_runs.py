@@ -18,14 +18,17 @@ from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
+import anyio
 import pytest
 import pytest_asyncio
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient, Response
 from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
 from tests.channel.http.test_router import FakePlugins, FakeTrace, ScopedTools
+from tests.fake_backups import BACKUP_INPUTS, UnusedBackups
 from tests.fake_database import FakeDatabase
 from tests.fake_models import DEFAULT_MODEL, FakeModels
+from tests.fake_schedules import FakeSchedules
 from tools.database_for_tests import ScopedDatabase
 
 from agent_os.adapters.postgres.database import PostgresDatabase, parse_database_url
@@ -109,6 +112,10 @@ async def _serving(accounts: AccountStore, trace: FakeTrace) -> AsyncGenerator[A
         database=FakeDatabase(),
         accounts=accounts,
         login_durations=LoginDurations(),
+        backups=UnusedBackups(),
+        backup_inputs=BACKUP_INPUTS,
+        schedules=FakeSchedules(),
+        sleep=anyio.sleep,
     )
     transport = ASGITransport(app=app)
     async with (
@@ -289,6 +296,7 @@ async def test_쿠키로_온_요청도_거절된_시작은_트레이스를_남�
 
 # 권한 검사가 실제 라우트에서 도는지. 지금의 두 단계는 권한 넷을 모두 가져 403 이 날 길이 없으므로,
 # 관리자의 권한을 비운 표를 끼워 실제 앱의 실제 라우트가 모두 막는지 본다.
+_SCHEDULE_ID = "00000000-0000-0000-0000-000000000001"
 _GATED: list[tuple[str, str, str, Mapping[str, Json] | None]] = [
     ("list_plugins", "GET", "/plugins", None),
     ("read_plugin", "GET", "/plugins/agent/echo", None),
@@ -306,6 +314,36 @@ _GATED: list[tuple[str, str, str, Mapping[str, Json] | None]] = [
     ("create_password_link", "POST", "/accounts/kim.min/link", None),
     ("set_account_active", "PUT", "/accounts/kim.min/active", {"active": False}),
     ("unlock_account", "POST", "/accounts/kim.min/unlock", None),
+    ("list_backups", "GET", "/backups", None),
+    ("create_backup", "POST", "/backups", None),
+    ("delete_backup", "DELETE", "/backups/agent-os-backup-20261201T030000Z", None),
+    ("list_backup_schedules", "GET", "/backup-schedules", None),
+    (
+        "create_backup_schedule",
+        "POST",
+        "/backup-schedules",
+        {"cron": "0 3 * * *", "timezone": "Asia/Seoul", "keep": 7},
+    ),
+    (
+        "update_backup_schedule",
+        "PUT",
+        f"/backup-schedules/{_SCHEDULE_ID}",
+        {"cron": "0 3 * * *", "timezone": "Asia/Seoul", "keep": 7},
+    ),
+    (
+        "set_backup_schedule_enabled",
+        "PUT",
+        f"/backup-schedules/{_SCHEDULE_ID}/enabled",
+        {"enabled": False},
+    ),
+    ("delete_backup_schedule", "DELETE", f"/backup-schedules/{_SCHEDULE_ID}", None),
+    (
+        "preview_backup_schedule",
+        "POST",
+        "/backup-schedules/preview",
+        {"cron": "0 3 * * *", "timezone": "Asia/Seoul"},
+    ),
+    ("get_backup_status", "GET", "/backup-status", None),
 ]
 _NOTHING: Mapping[Tier, frozenset[Permission]] = {
     "system_admin": frozenset(Permission),

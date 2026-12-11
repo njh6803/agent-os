@@ -3,16 +3,15 @@ import {
   type AccountStatusBadgeStatus,
   Button,
   Card,
-  IconButton,
   Switch,
 } from "@agent-os/ui";
-import { type ReactNode, useId, useState } from "react";
+import { type ReactNode, useState } from "react";
 import type { AccountCreation, AccountRow, IssuedLink } from "../../api/accounts";
 import { describeFailure } from "../../api/failure";
 import { formatClockTime, formatMinute, localClock } from "../atoms/clock";
 import { EmptyLine } from "../molecules/EmptyLine";
 import { FailureAlert } from "../molecules/FailureAlert";
-import { usePopupMenu } from "../../hooks/usePopupMenu";
+import { ActionMenu, type ActionMenuItem } from "./ActionMenu";
 import { CreateAccountDialog } from "./CreateAccountDialog";
 import { DisableAccountDialog } from "./DisableAccountDialog";
 import { PasswordLinkDialog } from "./PasswordLinkDialog";
@@ -38,9 +37,6 @@ const HEAD_CELL =
   "h-row border-b border-border px-3 text-left text-small font-medium text-text-muted";
 const CELL = "h-row border-b border-border px-3";
 const TIME = "font-mono text-mono whitespace-nowrap text-text-muted";
-
-const MENU_ITEM =
-  "flex h-control items-center rounded-s px-3 text-left text-body hover:bg-bg-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring aria-disabled:text-text-disabled";
 
 /** 줄 끝의 메뉴가 부르는 쓰기. 응답 뒤에 목록을 다시 읽는 것은 훅의 일이다. */
 export interface AccountListActions {
@@ -379,19 +375,12 @@ function Status({
   );
 }
 
-interface MenuItem {
-  readonly label: string;
-  readonly run: () => void;
-  /** 이 항목 앞에 가르는 줄을 둔다. */
-  readonly separated?: boolean;
-}
-
 /** 줄의 계정에 맞는 메뉴 항목들. 비어 있으면 메뉴가 없다. */
 function itemsOf(
   row: AccountRow,
   { locked, handlers }: { readonly locked: boolean; readonly handlers: RowHandlers },
-): MenuItem[] {
-  const unlock: MenuItem = {
+): ActionMenuItem[] {
+  const unlock: ActionMenuItem = {
     label: "잠금 풀기",
     run: () => {
       void handlers.onUnlock(row.name);
@@ -428,10 +417,7 @@ function itemsOf(
   ];
 }
 
-/**
- * 줄 끝의 메뉴. 메뉴 단추 패턴이다(`hooks/usePopupMenu`). 항목이 없으면 단추도 없다. 쓰기가 가는 동안은 항목이 `aria-disabled`
- * 이고 눌러도 받지 않는다.
- */
+/** 줄 끝의 메뉴(`ActionMenu`). 항목이 없으면 단추도 없다. */
 function RowMenu({
   row,
   locked,
@@ -441,70 +427,12 @@ function RowMenu({
   readonly locked: boolean;
   readonly handlers: RowHandlers;
 }) {
-  const menu = usePopupMenu({ initiallyOpen: handlers.openMenuOf === row.name });
-  const menuId = useId();
-  const items = itemsOf(row, { locked, handlers });
-  if (items.length === 0) {
-    return null;
-  }
   return (
-    <div ref={menu.rootRef} className="relative inline-block text-left">
-      <IconButton
-        ref={menu.triggerRef}
-        icon="ellipsis"
-        label={`${row.name}의 동작`}
-        size="s"
-        aria-haspopup="menu"
-        aria-expanded={menu.open}
-        aria-controls={menu.open ? menuId : undefined}
-        onClick={menu.toggle}
-      />
-      {menu.open ? (
-        <div
-          ref={menu.menuRef}
-          id={menuId}
-          role="menu"
-          aria-label={`${row.name}의 동작`}
-          onKeyDown={menu.onMenuKeyDown}
-          className="absolute top-full right-0 z-10 mt-1 flex min-w-cell-max flex-col rounded-m border border-border bg-bg-raised p-1 shadow-float"
-        >
-          {items.map((item) => (
-            <MenuEntry key={item.label} item={item} busy={handlers.working} choose={menu.choose} />
-          ))}
-        </div>
-      ) : null}
-    </div>
-  );
-}
-
-function MenuEntry({
-  item,
-  busy,
-  choose,
-}: {
-  readonly item: MenuItem;
-  readonly busy: boolean;
-  readonly choose: (action: () => void) => void;
-}) {
-  return (
-    <>
-      {item.separated === true ? (
-        <div role="separator" className="my-1 border-t border-border" />
-      ) : null}
-      <button
-        type="button"
-        role="menuitem"
-        tabIndex={-1}
-        aria-disabled={busy}
-        onClick={() => {
-          if (!busy) {
-            choose(item.run);
-          }
-        }}
-        className={MENU_ITEM}
-      >
-        {item.label}
-      </button>
-    </>
+    <ActionMenu
+      label={`${row.name}의 동작`}
+      items={itemsOf(row, { locked, handlers })}
+      busy={handlers.working}
+      initiallyOpen={handlers.openMenuOf === row.name}
+    />
   );
 }

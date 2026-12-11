@@ -629,6 +629,110 @@ def test_소개_글은_판을_내는_커밋에_있을_때만_싣는다(repo: Rep
     assert render_notes(repo.path, "0.2.0-rc.1").startswith("## 소개\n\n0.2.0 소개\n")
 
 
+def _plugin_files(*paths: str, text: str = "b") -> dict[str, str]:
+    """`plugins/` 아래 경로마다 같은 글을 쓰는 파일 묶음."""
+    return {f"plugins/{path}": text for path in paths}
+
+
+def _plugin_repo(repo: Repo) -> None:
+    """지난 판 `v0.1.0` 에 플러그인 셋과 규칙 파일, 안내, 빈 자리 표지가 든 저장소."""
+    repo.product(
+        "feat: 첫 기능 (#1)",
+        {
+            **_plugin_files(
+                "agents/calc/agent.py",
+                "agents/calc/plugin.toml",
+                "agents/gone/plugin.toml",
+                "mcp/keep/plugin.toml",
+                "rules.toml",
+                text="a",
+            ),
+            "plugins/README.md": "a",
+            "plugins/models/.gitkeep": "",
+        },
+    )
+    repo.tag("v0.1.0")
+
+
+def test_바뀐_예시_플러그인_절은_새로_생김과_바뀜과_없어짐과_규칙_파일을_싣는다(repo: Repo) -> None:
+    _plugin_repo(repo)
+    repo.git("rm", "-q", "-r", "plugins/agents/gone")
+    repo.product(
+        "feat: 플러그인을 손본다 (#2)",
+        {
+            "plugins/agents/calc/agent.py": "b",
+            "plugins/skills/fresh/SKILL.md": "b",
+            "plugins/skills/fresh/plugin.toml": "b",
+            "plugins/rules.toml": "b",
+            "plugins/README.md": "b",
+            "plugins/models/.gitkeep": "b",
+        },
+    )
+    assert render_notes(repo.path, "0.2.0") == (
+        "## 바뀐 예시 플러그인\n\n"
+        "- agents/calc: 바뀜\n"
+        "- agents/gone: 없어짐\n"
+        "- skills/fresh: 새로 생김\n"
+        "- rules.toml: 바뀜\n\n"
+        "## 새 기능\n\n- 플러그인을 손본다 (#2)\n"
+    )
+
+
+def test_바뀐_예시_플러그인_절은_올릴_때_할_일_다음_새_기능_앞에_선다(repo: Repo) -> None:
+    _plugin_repo(repo)
+    repo.product(
+        "feat!: 바꾼다 (#2)",
+        {
+            "docs/release-notes/upgrade/a.md": "하나\n",
+            "plugins/agents/calc/agent.py": "b",
+        },
+    )
+    repo.product("feat: 더한다 (#3)")
+    headings = [line for line in render_notes(repo.path, "0.2.0").split("\n") if line[:3] == "## "]
+    assert headings == ["## 올릴 때 할 일", "## 바뀐 예시 플러그인", "## 새 기능"]
+
+
+def test_플러그인_폴더_안의_파일_하나가_늘거나_줄어도_폴더가_남았으면_바뀜이다(repo: Repo) -> None:
+    _plugin_repo(repo)
+    repo.git("rm", "-q", "plugins/agents/calc/agent.py")
+    repo.product("feat: 파일을 하나 지운다 (#2)", {"plugins/agents/calc/extra.py": "b"})
+    assert "- agents/calc: 바뀜\n" in render_notes(repo.path, "0.2.0")
+
+
+def test_바뀐_예시_플러그인_절은_안내와_빈_자리_표지만_바뀌면_싣지_않는다(repo: Repo) -> None:
+    _plugin_repo(repo)
+    repo.product(
+        "feat: 안내를 고친다 (#2)",
+        {"plugins/README.md": "b", "plugins/models/.gitkeep": "b"},
+    )
+    assert render_notes(repo.path, "0.2.0") == "## 새 기능\n\n- 안내를 고친다 (#2)\n"
+
+
+def test_바뀐_예시_플러그인_절은_지난_판_뒤_플러그인이_그대로면_싣지_않는다(repo: Repo) -> None:
+    _plugin_repo(repo)
+    repo.product("fix: 다른 것을 고친다 (#2)")
+    assert "바뀐 예시 플러그인" not in render_notes(repo.path, "0.1.1")
+
+
+def test_바뀐_예시_플러그인_절은_첫_판에는_싣지_않는다(repo: Repo) -> None:
+    repo.product("feat: 첫 기능 (#1)", _plugin_files("agents/calc/plugin.toml"))
+    assert "바뀐 예시 플러그인" not in render_notes(repo.path, "0.1.0")
+
+
+def test_바뀐_예시_플러그인_절은_종류_밖_폴더를_세지_않는다(repo: Repo) -> None:
+    _plugin_repo(repo)
+    repo.product("feat: 딴 폴더를 더한다 (#2)", _plugin_files("other/thing/plugin.toml"))
+    assert "바뀐 예시 플러그인" not in render_notes(repo.path, "0.2.0")
+
+
+def test_바뀐_예시_플러그인_절은_범위_안에서_더했다_지운_플러그인을_세지_않는다(repo: Repo) -> None:
+    _plugin_repo(repo)
+    repo.product("feat: 더한다 (#2)", _plugin_files("skills/temp/plugin.toml"))
+    repo.git("rm", "-q", "-r", "plugins/skills/temp")
+    repo.product("fix: 지운다 (#3)")
+    assert "바뀐 예시 플러그인" not in render_notes(repo.path, "0.2.0")
+
+
 def _grype(*matches: dict[str, object]) -> str:
     return json.dumps({"matches": list(matches), "descriptor": {"name": "grype"}})
 
@@ -670,6 +774,21 @@ def test_경고는_고칠_수_있는_critical만_이미지별로_적는다(repo:
         "## 경고\n\n"
         "- CVE-2026-0001: serve 이미지의 zlib 1.2.11에 있다. 고친 판은 1.2.12, 1.3이다.\n"
         "- CVE-2026-0004: serve 이미지의 npm-pkg 1.0에 있다. 고친 판은 9.9이다.\n\n"
+        "## 고친 것\n\n- 고친다 (#2)\n"
+    )
+
+
+def test_PostgreSQL_이미지의_경고도_이미지_이름을_밝혀_맨_위에_싣는다(repo: Repo) -> None:
+    """올리지 않고 점검만 하는 PostgreSQL 이미지(`postgres`)가 문턱을 넘어도 판은 나가고(노트를
+    짜는 일이 실패하지 않는다) 경고에 그 이미지의 이름이 든다."""
+    repo.product("feat: 첫 기능 (#1)")
+    repo.tag("v0.1.0")
+    repo.product("fix: 고친다 (#2)")
+    postgres = _grype(_match("CVE-2026-0100", "libpq5", "Critical", ["18.8"], version="18.7"))
+    notes = render_notes(repo.path, "0.1.1", {"serve": _grype(), "postgres": postgres})
+    assert notes == (
+        "## 경고\n\n"
+        "- CVE-2026-0100: postgres 이미지의 libpq5 18.7에 있다. 고친 판은 18.8이다.\n\n"
         "## 고친 것\n\n- 고친다 (#2)\n"
     )
 

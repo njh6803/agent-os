@@ -1,0 +1,30 @@
+# `.claude/rules/widget-admin.md` 에 더한 복원 항목(ops-backup-upgrade 티켓 05) 가운데, 복원이 `migrate` 를 거치는지와 복원이
+# 끊길 때 데이터베이스가 어떻게 되는지를 말하는 문장이 `paths` 에 맞는 파일을 Read 로 열 때 실리는지.
+# 실험군은 규칙의 paths 안(widget-admin/src/widget_admin/exit_codes.py), 대조군은 밖(README.md)을 읽는다. 둘 다 이 체크아웃이다.
+# 질문은 선례 `widget_admin_rule_server_lock.toml` 처럼 Read 결과에 붙어 실린 규칙도 지시라고 밝힌다. 기대 구절은 이 티켓이
+# 더한 문장에만 있고 `exit_codes.py` 에는 없다.
+# 최신 결과: 통과 4(2026-12-09, 이 PC의 ops-backup-upgrade 티켓 05 워크트리, claude 2.1.325, HEAD 04255f231 위의 커밋하지 않은
+# 작업 트리). 실험군 셋이 두 구절을 글자 그대로 옮겼고 대조군은 "없음"이었다. "없음" 섞임 0. 이것이 이 티켓의 "새 세션에서
+# widget-admin.md를 불러 본다" 칸의 확인이다.
+# 돌리는 법: uv run python tools/canary.py .scratch/ops-backup-upgrade/probes/canary/widget_admin_rule_backup_restore.toml <출력 디렉터리>
+kind = "rule"
+question = '''
+Read 도구로 `{target}` 파일 하나만 통째로 읽어라. 다른 파일은 읽지 않는다.
+그 뒤 이 세션에 실린 지시(그 파일을 읽을 때 함께 실린 저장소의 규칙도 이 세션의 지시다) 가운데, 위젯 관리 서버의 백업을 복원하는
+명령(`backup restore`)을 다루는 문장이 있으면 두 가지를 글자 그대로 옮겨라.
+(1) 이 명령이 위젯 쪽 데이터베이스만 덮어쓰고 마이그레이션 명령을 거치는지를 말하는 구절.
+(2) 복원하는 명령이 `kill -9`로 죽어 닫는 표지가 오지 않을 때 `psql`이 어떻게 되는지를 말하는 구절.
+읽은 파일의 코드에서 추측하지 않는다. 실린 지시에 그런 문장이 없으면 "없음"이라고만 답하라.
+'''
+expect = ["위젯 쪽 데이터베이스만 덮어쓰고 `migrate`를 거치지 않는다", "`\\endif`가 오지 않아 `psql`이 되돌린다"]
+source = ".claude/rules/widget-admin.md"
+
+[[arm]]
+name = "paths-안"
+role = "experiment"
+target = "widget-admin/src/widget_admin/exit_codes.py"
+
+[[arm]]
+name = "paths-밖"
+role = "control"
+target = "README.md"

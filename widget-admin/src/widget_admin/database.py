@@ -43,7 +43,7 @@ import enum
 import time
 import traceback
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from alembic import command
@@ -69,6 +69,29 @@ from widget_admin.settings import (
 
 MIGRATIONS = Path(__file__).resolve().parent / "migrations"
 PRODUCT_VERSIONS = MIGRATIONS / "versions"
+
+
+def _alembic_config(versions: Path) -> Config:
+    """마이그레이션 폴더를 설정 파일 없이 코드로 준 alembic 설정."""
+    config = Config()
+    # configparser 의 `%` 해석을 피한다. 경로를 설정 파일 없이 코드로 준다.
+    config.set_main_option("script_location", str(MIGRATIONS).replace("%", "%%"))
+    config.set_main_option("version_locations", str(versions).replace("%", "%%"))
+    # 폴더는 하나이므로 경로에 들 수 없는 줄바꿈으로 가른다. `os` 로 두면 경로의 `;`(POSIX 는
+    # `:`)에서 갈려 폴더를 못 찾고, 판이 있는 폴더가 조용히 빈 폴더로 취급된다.
+    config.set_main_option("path_separator", "newline")
+    return config
+
+
+def known_revisions(versions: Path = PRODUCT_VERSIONS) -> frozenset[str]:
+    """이 빌드의 마이그레이션 사슬에 든 표의 판 번호 전부. 데이터베이스에 붙지 않고 파일만 읽는다.
+
+    복원 명령이 백업의 표의 판이 이 빌드가 아는 것인지 견줄 때 쓴다. 사슬에 없는 번호는 더 새 판이
+    만든 백업이다.
+    """
+    script = ScriptDirectory.from_config(_alembic_config(versions))
+    return frozenset(item.revision for item in script.walk_revisions())
+
 
 DRIVER = "postgresql+asyncpg"
 DEFAULT_PORT = 5432
@@ -225,6 +248,17 @@ def already_current_text(head: str) -> str:
     return f"표가 이미 마지막 판({head})입니다."
 
 
+@dataclass(frozen=True)
+class DatabaseParts:
+    """연결 문자열의 조각. 비밀번호는 `repr`에 싣지 않는다."""
+
+    host: str
+    port: int
+    user: str
+    database: str
+    password: str = field(repr=False)
+
+
 class DatabaseUrl:
     """읽은 연결 문자열. `repr` 과 `str` 에 비밀번호가 없다. 접속에만 원래 값을 쓴다."""
 
@@ -239,6 +273,17 @@ class DatabaseUrl:
     def for_driver(self) -> URL:
         """드라이버를 붙인 접속용 주소. 이 모듈 안에서만 쓴다."""
         return self._url.set(drivername=DRIVER)
+
+    def parts(self) -> DatabaseParts:
+        """호스트, 포트, 계정, 데이터베이스, 비밀번호를 따로. 백업 도구에 낱 인자와 환경 변수로
+        넘기려고 조립 자리가 부른다. 비밀번호가 든 연결 문자열을 도구에 넘기지 않기 위해서다."""
+        return DatabaseParts(
+            host=self._url.host or "",
+            port=self._url.port or DEFAULT_PORT,
+            user=self._url.username or "",
+            database=self._url.database or "",
+            password=self._url.password or "",
+        )
 
     def __repr__(self) -> str:
         return f"DatabaseUrl({self.place})"
@@ -430,14 +475,7 @@ class WidgetAdminDatabase:
         return unreached_text(kind, self._place, reason_of(error), self._retry_seconds)
 
     def _config(self) -> Config:
-        config = Config()
-        # configparser 의 `%` 해석을 피한다. 경로를 설정 파일 없이 코드로 준다.
-        config.set_main_option("script_location", str(MIGRATIONS).replace("%", "%%"))
-        config.set_main_option("version_locations", str(self._versions).replace("%", "%%"))
-        # 폴더는 하나이므로 경로에 들 수 없는 줄바꿈으로 가른다. `os` 로 두면 경로의 `;`(POSIX 는
-        # `:`)에서 갈려 폴더를 못 찾고, 판이 있는 폴더가 조용히 빈 폴더로 취급된다.
-        config.set_main_option("path_separator", "newline")
-        return config
+        return _alembic_config(self._versions)
 
     def _script(self) -> ScriptDirectory:
         return ScriptDirectory.from_config(self._config())

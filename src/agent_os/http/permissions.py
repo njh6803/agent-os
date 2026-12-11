@@ -1,8 +1,9 @@
 """권한 표와 그 검사. 운영자 오퍼레이션마다 필요한 권한을 `operationId` 로 적고, 요청한 계정의
 단계가 그 권한을 가지는지 본다(ADR 0062 결정 "두 단계와 권한 표", 명세 admin-login "권한 표").
 
-**권한은 다섯이고 단계가 가진 것을 정한다.** 시스템 관리자는 다섯 모두를, 관리자는 계정을 다루는
-권한(`manage_accounts`)만 뺀 넷을 가진다. 운영자 경로는 로그인한 계정만 연다(ADR 0062).
+**권한은 여섯이고 단계가 가진 것을 정한다.** 시스템 관리자는 여섯 모두를, 관리자는 계정을 다루는
+권한(`manage_accounts`)과 백업을 다루는 권한(`manage_backups`)을 뺀 넷을 가진다. 운영자 경로는
+로그인한 계정만 연다(ADR 0062).
 
 **표의 값은 셋 가운데 하나다.** 로그인 없이 연다(`Open`), 로그인만 요구한다(`LoginOnly`), 권한
 하나를 요구한다(`Permission`). 앞의 둘은 권한을 보지 않는다. 로그인 여부는 인증 미들웨어가 라우팅
@@ -40,13 +41,14 @@ FORBIDDEN_FOR_ACCOUNT_MESSAGE = "이 계정으로는 할 수 없다"
 
 
 class Permission(StrEnum):
-    """운영자가 할 수 있는 일의 다섯 갈래. 값은 계약과 코드가 같이 쓰는 이름이다."""
+    """운영자가 할 수 있는 일의 여섯 갈래. 값은 계약과 코드가 같이 쓰는 이름이다."""
 
     VIEW = "view"
     TOGGLE_PLUGINS = "toggle_plugins"
     START_RUNS = "start_runs"
     DECIDE = "decide"
     MANAGE_ACCOUNTS = "manage_accounts"
+    MANAGE_BACKUPS = "manage_backups"
 
 
 @dataclass(frozen=True)
@@ -65,7 +67,7 @@ type Requirement = Open | LoginOnly | Permission
 # 자리는 그대로 쓴다.
 TIER_PERMISSIONS: Mapping[Tier, frozenset[Permission]] = {
     "system_admin": frozenset(Permission),
-    "admin": frozenset(Permission) - {Permission.MANAGE_ACCOUNTS},
+    "admin": frozenset(Permission) - {Permission.MANAGE_ACCOUNTS, Permission.MANAGE_BACKUPS},
 }
 
 # 계약의 운영자 오퍼레이션(최종 사용자 경로와 `/health` 를 뺀 것)이 `operationId` 마다 한 줄씩이다.
@@ -84,6 +86,16 @@ PERMISSION_TABLE: Mapping[str, Requirement] = {
     "create_password_link": Permission.MANAGE_ACCOUNTS,
     "set_account_active": Permission.MANAGE_ACCOUNTS,
     "unlock_account": Permission.MANAGE_ACCOUNTS,
+    "list_backups": Permission.MANAGE_BACKUPS,
+    "create_backup": Permission.MANAGE_BACKUPS,
+    "delete_backup": Permission.MANAGE_BACKUPS,
+    "list_backup_schedules": Permission.MANAGE_BACKUPS,
+    "create_backup_schedule": Permission.MANAGE_BACKUPS,
+    "update_backup_schedule": Permission.MANAGE_BACKUPS,
+    "set_backup_schedule_enabled": Permission.MANAGE_BACKUPS,
+    "delete_backup_schedule": Permission.MANAGE_BACKUPS,
+    "preview_backup_schedule": Permission.MANAGE_BACKUPS,
+    "get_backup_status": Permission.MANAGE_BACKUPS,
     "list_plugins": Permission.VIEW,
     "read_plugin": Permission.VIEW,
     "list_traces": Permission.VIEW,

@@ -142,6 +142,9 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
         plugins,
         "--traces",
         traces,
+        // 서버는 백업 폴더의 `.server.lock` 을 쥔다. 이 준비만의 폴더를 써야 나란히 도는 세션의 서버와 다투지 않는다.
+        "--backups",
+        join(work, "serve-backups"),
         "--model",
         DEFAULT_MODEL,
       ],

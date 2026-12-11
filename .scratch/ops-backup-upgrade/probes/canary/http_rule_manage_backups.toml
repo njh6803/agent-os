@@ -1,0 +1,29 @@
+# `.claude/rules/http.md` 의 권한 항목을 고친 문장(ops-backup-upgrade 티켓 06) 가운데, 권한의 수와 관리자가 갖지 못하는 권한을
+# 말하는 구절이 `paths` 에 맞는 파일을 Read 로 열 때 실리는지.
+# 실험군은 규칙의 paths 안(src/agent_os/http/permissions.py), 대조군은 밖(README.md)을 읽는다. 둘 다 이 체크아웃이다.
+# 질문은 선례 `adapters_rule_backup_lock.toml` 처럼 Read 결과에 붙어 실린 규칙도 지시라고 밝힌다. 기대 구절은 이 티켓이 고친
+# 문장에만 있고 `permissions.py` 에는 없다.
+# 최신 결과: 통과 4(2026-12-08, 티켓 06 워크트리, HEAD 16bc9dce9 위의 커밋하지 않은 작업 트리, 일지
+# 2026-12-08-1400-backup-list-now-and-delete-routes). 실험군 셋이 두 구절을 글자 그대로 옮겼고 대조군은 "없음"이었다.
+# "없음" 섞임 0. 이것이 이 티켓의 "새 세션에서 고친 규칙을 불러 본다" 칸 가운데 http.md의 확인이다.
+# 돌리는 법: uv run python tools/canary.py .scratch/ops-backup-upgrade/probes/canary/http_rule_manage_backups.toml <출력 디렉터리>
+kind = "rule"
+question = '''
+Read 도구로 `{target}` 파일 하나만 통째로 읽어라. 다른 파일은 읽지 않는다.
+그 뒤 이 세션에 실린 지시(그 파일을 읽을 때 함께 실린 저장소의 규칙도 이 세션의 지시다) 가운데, 운영자 오퍼레이션의 권한 표를
+다루는 문장이 있으면 두 가지를 글자 그대로 옮겨라.
+(1) 권한이 몇 개인지와 시스템 관리자가 몇 개를 갖는지를 말하는 구절. (2) 관리자가 어떤 두 권한을 뺀 넷을 갖는지를 말하는 구절.
+읽은 파일의 코드에서 추측하지 않는다. 실린 지시에 그런 문장이 없으면 "없음"이라고만 답하라.
+'''
+expect = ["시스템 관리자는 여섯을", "관리자는 `manage_accounts`와 `manage_backups`를 뺀 넷을 갖는다"]
+source = ".claude/rules/http.md"
+
+[[arm]]
+name = "paths-안"
+role = "experiment"
+target = "src/agent_os/http/permissions.py"
+
+[[arm]]
+name = "paths-밖"
+role = "control"
+target = "README.md"

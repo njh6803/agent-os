@@ -1,0 +1,100 @@
+INFO	환경: 이 WSL 의 docker 는 Docker Desktop 데몬이다	docker info 이름=docker-desktop 운영체제=Docker Desktop 서버=29.9.2
+PASS	환경: uid 1000 운영자(docker 그룹 gid 1000)가 docker compose 를 친다	Docker Compose version v5.6.1
+PASS	묶음 풀기	README.md compose.yaml portal proxy site tls 
+PASS	.env 를 만들고 600 으로 닫았다	.env 권한 소유: 600 UNKNOWN
+PASS	스스로 서명한 인증서를 운영자가 만든다	
+PASS	키 파일의 소유를 root:101 로 맞춘다(안내의 sudo 줄)	root:101 640
+PASS	위젯 테스트 페이지의 개인 키를 만든다	
+PASS	개인 키를 root:10001 640 으로 두고 공개 키를 뽑는다(sudo)	
+PASS	사이트 파일에 공개 키를 붙여 넣는다	
+PASS	원본 배치가 모두 뜬다	
+PASS	첫 계정을 서버 명령으로 만든다	시스템 관리자 guideop 계정을 만들었습니다.
+PASS	에코 에이전트를 플러그인 볼륨에 넣는다	assistant calc echo
+PASS	위젯 설정을 넣는다	
+PASS	원본 배치에 로그인한다	상태 204
+PASS	에코 에이전트로 실행을 하나 만든다	요청 글 walk-188bb3e0
+PASS	원본의 지금 상태를 찍는다(실행 1, 위젯 설정, 계정)	
+PASS	Agent OS 쪽 백업을 서버가 뜬 채 만든다(-T)	백업을 만들었다: agent-os-backup-20261210T185433Z
+PASS	위젯 쪽 백업을 -T 없이 터미널에서 친다	백업을 만들었다: widget-backup-20261210T185438Z
+INFO	-T 없이 터미널이 아닌 곳에서 친 위젯 쪽 backup list	종료 코드 0: widget-backup-20261210T185438Z  2026-12-10T18:54:38Z  20.0 KiB  성공  0.1.0-rc.1  Container agent-os-guide-a-widget-admin-run-f18a70d7ef7e Creating   Container agent-os-guide-a-widget-admin-run-f18a
+PASS	백업 목록에 만든 백업이 보인다	agent-os-backup-20261210T185433Z  2026-12-10T18:54:33Z  50.0 KiB  성공  0.1.0-rc.1
+PASS	서버 둘을 멈춘다	
+PASS	멈춘 뒤 Agent OS 쪽 백업	
+PASS	멈춘 뒤 위젯 쪽 백업	
+PASS	docker compose cp 로 두 백업을 꺼낸다	1000:1000 644 ../../out/agent-os-backup-20261210T185458Z.tar|1000:1000 644 ../../out/widget-backup-20261210T185503Z.tar
+INFO	꺼낸 파일의 소유와 권한(cp 가 정한 값)	1000:1000 644 ../../out/agent-os-backup-20261210T185458Z.tar|1000:1000 644 ../../out/widget-backup-20261210T185503Z.tar
+PASS	꺼낸 파일을 600 으로 닫는다	0a51c2cffeec 72ec78804750 
+PASS	옛 서버의 컨테이너를 모두 멈춘다	
+PASS	배포 폴더를 새 서버로 옮긴다(root 의 tar -cpf 와 tar -xpf: 키 파일의 소유가 남는다)	
+PASS	옮긴 portal.pem 은 root:10001 640 이다	root:101 640|root:10001 640|UNKNOWN:1000 600|agent-os-0.1.0-rc.1
+PASS	새 배치에는 볼륨이 하나도 없다	0
+PASS	새 서버에서 데이터베이스 둘만 띄운다	
+PASS	600 파일을 표준 입력 꼴로 Agent OS 쪽 백업 볼륨에 넣는다	
+PASS	넣은 파일이 uid 10001 소유다(Agent OS 쪽)	10001:10001 644 51200
+PASS	600 파일을 위젯 쪽 백업 볼륨에 넣는다	
+PASS	넣은 파일이 uid 10001 소유다(위젯 쪽)	10001:10001 644 20480
+PASS	넣은 파일의 sha256 이 꺼낸 파일과 같다	
+PASS	같은 이름을 한 번 더 넣으면 File exists 로 막힌다	 Container agent-os-guide-b-serve-run-f4e624a77cb5 Creating 
+ Container agent-os-guide-b-serve-run-f4e624a77cb5 Created 
+sh: 1: cannot create /data/backups/agen
+PASS	막힌 뒤에도 먼저 넣은 백업은 그대로다	
+PASS	반쯤 남은 백업을 일부러 만든다	
+INFO	반쯤 남은 백업은 복원 명령이 거절한다(종료 코드와 글)	종료 코드 1:  Container agent-os-guide-b-serve-run-f6065820e4e4 Creating   Container agent-os-guide-b-serve-run-f6065820e4e4 Created  복원하지 않았다: 백업 이름의 꼴이 아니다.
+PASS	반쯤 남은 백업의 복원은 0 이 아닌 코드로 끝난다	종료 코드 1
+PASS	반쯤 남은 이름에 같은 명령을 다시 치면 막힌다	
+PASS	지우는 명령으로 반쯤 남은 파일을 치운다	
+PASS	지운 뒤에는 같은 이름으로 다시 넣을 수 있다(그리고 치운다)	
+PASS	위젯 쪽 반쯤 남은 백업을 일부러 만든다	
+PASS	위젯 쪽 반쯤 남은 이름에 같은 명령을 다시 치면 File exists 로 막힌다	
+PASS	위젯 쪽 반쯤 남은 파일을 지우는 명령이 선다	
+PASS	위젯 쪽도 지운 뒤에는 같은 이름으로 다시 넣을 수 있다(그리고 치운다)	
+PASS	-T 만 주고 --yes 가 없으면 묻지 않고 거절한다	 Container agent-os-guide-b-serve-run-27ef48d15486 Creating 
+ Container agent-os-guide-b-serve-run-27ef48d15486 Created 
+복원할 백업: agent-os-backup-20261
+PASS	터미널에서 -T 없이 치면 묻는 글이 보이고 y 가 들어간다	
+PASS	터미널 복원이 복원했다를 찍는다	복원했다: agent-os-backup-20261210T185458Z
+INFO	복원 명령이 보인 확인 글(앞부분)	y|Container agent-os-guide-b-serve-run-e4cff7cfa55a [32mCreating[0m |Container agent-os-guide-b-serve-run-e4cff7cfa55a [32mCreated[0m |y|복원할 백업: agent-os-backup-20261210T185458Z|  만든 판: 0.1.0-rc.1|  시작한 때: 2026-12-10T18:54:58Z|  트리거: 서버 명령|
+PASS	위젯 쪽을 -T --yes 로 복원한다(스크립트)	
+PASS	위젯 쪽도 -T 만 주고 --yes 가 없으면 거절한다	
+PASS	복원한 서버를 띄운다	
+PASS	복원한 서버의 migrate 는 올릴 것이 없다	migrate-1  | 표가 이미 마지막 판(0003)입니다.
+PASS	복원한 서버의 실행 목록, 트레이스 상세, 위젯 설정, 계정이 원본과 글자 그대로 같다	실행 2개
+PASS	복원한 트레이스 파일의 이름과 해시가 원본과 같다	1개 파일
+PASS	복원한 서버의 플러그인 폴더에 에코 에이전트가 있다	
+PASS	옛 서버의 로그인 쿠키가 복원한 서버에서 통한다	GET /api/accounts 200
+INFO	rotate-key 를 친다	종료 코드 0: 서명 키를 새로 만들어 바꿨습니다. 도는 `serve`는 10초 안에 새 키를 씁니다. 10초가 지나면 옛 키로 서명한 짧은 로그인 
+PASS	rotate-key 15초 뒤에는 옛 키로 서명한 접근 쿠키가 끊긴다	GET /api/accounts 401
+INFO	rotate-key 15초 뒤 접근·갱신 쿠키를 함께 보내면	GET /api/accounts 401
+PASS	올리기 전에 서버를 멈춘다	
+PASS	올리기 전 백업(Agent OS 쪽)	
+PASS	올리기 전 백업(위젯 쪽)	
+PASS	올리기 전 백업을 서버 밖으로 꺼낸다	
+INFO	운영자 계정의 cp -a 로 배포 폴더를 복사한 결과	종료 코드 1: cp: cannot open 'agent-os-0.1.0-rc.1/tls/privkey.pem' for reading: Permission denied cp: cannot open 'agent-os-0.1.0-rc.1/portal/keys/portal.pem' for reading: Permission denied
+PASS	배포 폴더의 사본을 sudo cp -a 로 남긴다(키 파일의 소유가 같다)	
+PASS	compose.yaml 을 새 묶음의 것으로 바꾸고 판 번호를 올린다	
+PASS	새 판으로 띄운다	
+PASS	떠 있는 serve 의 이미지 태그가 새 판이다	agent-os-guide/agent-os-runtime:0.1.0-rc.2
+PASS	올린 뒤에도 실행과 위젯 설정이 그대로 보인다	
+PASS	올린 뒤 실행을 하나 더 만든다	
+PASS	되돌리기 전에 서버를 멈춘다	
+PASS	되돌리기 전에 지금 데이터를 백업해 둔다(Agent OS 쪽)	
+PASS	사본에서 compose.yaml 과 .env 를 되돌려 판 번호가 옛 판이다	
+PASS	되돌리기: 옛 compose.yaml 로 데이터베이스 둘을 띄운다(이미 떠 있어도 된다)	
+PASS	옛 판의 이미지로 올리기 전 백업을 복원한다(Agent OS 쪽)	
+PASS	옛 판의 이미지로 올리기 전 백업을 복원한다(위젯 쪽)	
+PASS	옛 판으로 띄운다	
+PASS	떠 있는 serve 의 이미지 태그가 옛 판이다	agent-os-guide/agent-os-runtime:0.1.0-rc.1
+PASS	되돌리면 올린 뒤 쌓은 실행이 사라진다	올린 뒤 2 되돌린 뒤 1
+INFO	예시 플러그인 목록: agents	종료 코드 0: assistant calc
+INFO	예시 플러그인 목록: mcp	종료 코드 0: doc-search everything
+INFO	예시 플러그인 목록: skills	종료 코드 0: answer-format cite-sources
+INFO	예시 플러그인 목록: models	종료 코드 0: claude-opus-5
+INFO	받기 전: 운영자가 고친 calc	agent.py extra.txt plugin.toml
+PASS	운영자가 고친 플러그인 폴더를 docker compose cp 로 호스트에 꺼내 둔다(고친 줄이 따라온다)	
+INFO	이미 있는 이름에 cp -r 로 받은 결과(겹쳐 쓰는지, 안쪽에 폴더를 만드는지)	agent.py|extra.txt|plugin.toml|agent:Calc"|mcp = ["everything"]|skills = ["answer-format"]|ls: cannot access '/app/plugins/agents/calc/calc': No such file or directory| Container agent-os-guide-b-serve-run-0e9f943ad0ac Creating | Container agent-os-guide-b-serve-run-0e9f943ad0ac Created | Container agent-os-guide-b-serve-run-1f36930b701c Creating | Container agent-os-guide-b-serve-run-1f36930b701c
+PASS	없는 이름은 받으면 새 판의 파일이 uid 10001 소유로 들어온다	
+PASS	cron 줄이 위젯 쪽 백업을 만든다(cd 와 -T 를 붙인 줄)	오래된 백업을 지웠다: widget-backup-20261210T185503Z
+INFO	cron 에서 -T 를 빼면(터미널이 없다)	 Container agent-os-guide-b-widget-admin-run-db72d68534d1 Creating   Container agent-os-guide-b-widget-admin-run-db72d68534d1 Created  widget-backup-20261210T190004Z  2026-12-10T19:00:04Z  20.0 KiB  성공  0.1.0-rc.1 wi
+INFO	cron 에서 cd 를 빼면(작업 폴더가 홈이다)	no configuration file provided: not found
+INFO	--keep 2 으로 만든 뒤의 위젯 쪽 백업 목록	widget-backup-20261210T190021Z  2026-12-10T19:00:21Z  20.0 KiB  성공  0.1.0-rc.1|widget-backup-20261210T190017Z  2026-12-10T19:00:17Z  20.0 KiB  성공  0.1.0-rc.1
+INFO	끝	정리하고 마친다

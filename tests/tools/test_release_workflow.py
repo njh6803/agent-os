@@ -15,7 +15,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
-from tools.release_ci import IMAGES
+from tools.release_ci import IMAGES, SCANNED_ONLY
 
 WORKFLOW = Path(__file__).resolve().parents[2] / ".github" / "workflows" / "release.yml"
 
@@ -91,6 +91,9 @@ def image_list_problems(text: str, images: tuple[str, ...]) -> list[str]:
     problems: list[str] = []
     for place, found in places.items():
         want = {_upper(name) for name in expected} if place == "DIGEST 환경 변수" else expected
+        if place == "--grype 인자":
+            # 올리지 않고 점검만 하는 이미지(PostgreSQL)의 점검 결과도 노트의 경고에 오른다
+            want = expected | set(SCANNED_ONLY)
         if found != want:
             problems.append(f"{place}: 빠짐 {sorted(want - found)}, 남음 {sorted(found - want)}")
     return problems
@@ -118,7 +121,7 @@ def test_이미지_목록_한_자리에서_이미지_하나가_빠진_워크플�
         problems = image_list_problems(changed, IMAGES)
         assert any(problem.startswith(f"for 반복문 {index + 1}") for problem in problems), index
     mutations = {
-        "--grype 인자": (" --grype widget-admin=out/grype-widget-admin.json", ""),
+        "--grype 인자": (" \\\n            --grype widget-admin=out/grype-widget-admin.json", ""),
         "DIGEST 환경 변수": (
             "      DIGEST_WIDGET_ADMIN: ${{ needs.build.outputs.widget-admin }}\n",
             "",
@@ -134,6 +137,22 @@ def test_이미지_목록_한_자리에서_이미지_하나가_빠진_워크플�
         changed = text.replace(needle, replacement, 1)
         problems = image_list_problems(changed, IMAGES)
         assert any(problem.startswith(place) for problem in problems), place
+
+
+def test_이_저장소의_판_내기_워크플로는_PostgreSQL_이미지도_같은_문턱으로_점검한다() -> None:
+    """점검 단계가 우리 이미지 다섯 말고 compose 의 PostgreSQL 이미지도 같은 함수로 훑는지, 그
+    결과를 노트의 경고 입력에 넘기는지 본다. 읽는 범위가 비어 조용히 초록이 되지 않게 점검 단계의
+    글부터 확인한다."""
+    text = WORKFLOW.read_text(encoding="utf-8")
+    assert "scan_one() {" in text
+    assert text.count("scan_one ") >= 2
+    assert "python3 tools/release_ci.py postgres-image" in text
+    assert 'docker save "$postgres" -o scan/postgres.tar' in text
+    assert "scan_one postgres" in text
+    # 문턱은 우리 이미지와 같다. 이 한 곳(함수 안)에만 있어야 한 이미지만 다른 문턱을 쓰지 않는다
+    assert text.count('"docker-archive:/in/$1.tar" --only-fixed --fail-on critical') == 1
+    assert "--only-fixed --fail-on critical" in text.split("scan_one() {")[1].split("}")[0]
+    assert "--grype postgres=out/grype-postgres.json" in text
 
 
 def _bash() -> str:

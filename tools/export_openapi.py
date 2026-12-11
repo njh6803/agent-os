@@ -15,10 +15,12 @@ from __future__ import annotations
 
 import io
 import json
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from contextlib import AbstractAsyncContextManager
 from datetime import datetime
 from pathlib import Path
+
+import anyio
 
 from agent_os.core.ports import (
     ChatModel,
@@ -40,6 +42,14 @@ from agent_os.core.ports import (
     WriteOutcome,
 )
 from agent_os.http.accounts import AccountStore, AccountWork
+from agent_os.http.backup_schedules import ScheduleStore, ScheduleWork
+from agent_os.http.backups import (
+    BackupInputs,
+    BackupLock,
+    BackupVolume,
+    CreateOutcome,
+    StoredFile,
+)
 from agent_os.http.database import Database
 from agent_os.http.login_tokens import LoginDurations
 from agent_os.http.sites import Sites
@@ -154,6 +164,52 @@ class _SchemaOnlyAccounts:
         raise NotImplementedError("스키마 추출은 포트를 부르지 않는다")
 
 
+class _SchemaOnlySchedules:
+    """스키마를 뽑는 동안 예약 표를 열지 않는다. 불리면 그 자체가 결함이라 터뜨린다."""
+
+    def transaction(self) -> AbstractAsyncContextManager[ScheduleWork]:
+        raise NotImplementedError("스키마 추출은 포트를 부르지 않는다")
+
+
+class _SchemaOnlyBackups:
+    """스키마를 뽑는 동안 백업 폴더를 열지 않는다. 불리면 그 자체가 결함이라 터뜨린다."""
+
+    def prepare(self) -> None:
+        raise NotImplementedError("스키마 추출은 포트를 부르지 않는다")
+
+    def try_lock(self) -> BackupLock | None:
+        raise NotImplementedError("스키마 추출은 포트를 부르지 않는다")
+
+    def try_server_lock(self) -> BackupLock | None:
+        raise NotImplementedError("스키마 추출은 포트를 부르지 않는다")
+
+    def files(self) -> Sequence[StoredFile]:
+        raise NotImplementedError("스키마 추출은 포트를 부르지 않는다")
+
+    def create(
+        self,
+        name: str,
+        *,
+        make_manifest: Callable[[str], bytes],
+        make_finished: Callable[[], bytes],
+        plugins_root: Path,
+        traces: Path,
+    ) -> CreateOutcome:
+        raise NotImplementedError("스키마 추출은 포트를 부르지 않는다")
+
+    def remove_partial(self, name: str) -> None:
+        raise NotImplementedError("스키마 추출은 포트를 부르지 않는다")
+
+    def write_failure(self, stems: Iterable[str], content: bytes) -> str:
+        raise NotImplementedError("스키마 추출은 포트를 부르지 않는다")
+
+    def remove(self, filename: str) -> None:
+        raise NotImplementedError("스키마 추출은 포트를 부르지 않는다")
+
+    def free_bytes(self) -> int:
+        raise NotImplementedError("스키마 추출은 포트를 부르지 않는다")
+
+
 class _SchemaOnlyDatabase:
     """스키마를 뽑는 동안은 수명을 열지 않으므로 불릴 일이 없다. 불리면 곧바로 터뜨린다."""
 
@@ -184,6 +240,8 @@ def document() -> str:
     clock: Clock = _SchemaOnlyClock()
     database: Database = _SchemaOnlyDatabase()
     accounts: AccountStore = _SchemaOnlyAccounts()
+    backups: BackupVolume = _SchemaOnlyBackups()
+    schedules: ScheduleStore = _SchemaOnlySchedules()
     app = create_app(
         plugins=plugins,
         trace=trace,
@@ -204,6 +262,17 @@ def document() -> str:
         accounts=accounts,
         # 스키마는 유지 시간을 싣지 않는다. 기본값이다
         login_durations=LoginDurations(),
+        backups=backups,
+        schedules=schedules,
+        # 수명을 열지 않아 지켜보는 작업이 뜨지 않는다. 잠드는 함수는 불리지 않는다
+        sleep=anyio.sleep,
+        # 스키마는 백업에 담을 것을 싣지 않는다. 자리표시자다
+        backup_inputs=BackupInputs(
+            product_version="openapi-export-only",
+            trace_format="openapi-export-only",
+            plugins_root=Path("openapi-export-only"),
+            traces=Path("openapi-export-only"),
+        ),
     )
     return json.dumps(app.openapi(), indent=2, ensure_ascii=False, sort_keys=True) + "\n"
 

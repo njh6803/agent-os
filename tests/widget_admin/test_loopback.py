@@ -14,6 +14,7 @@ from pathlib import Path
 import pytest
 from pydantic import BaseModel
 from tests.widget_admin.support import SECRET
+from tests.widget_admin.support import main_with_backups as main
 
 from widget_admin import main as main_module
 from widget_admin.main import (
@@ -22,7 +23,6 @@ from widget_admin.main import (
     IMAGE_MARKER,
     ContainerNetwork,
     binding_problem,
-    main,
 )
 
 REPO_ROOT = Path(__file__).resolve().parents[2]

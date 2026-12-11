@@ -36,9 +36,11 @@ from langchain_core.outputs import ChatResult
 from langchain_core.runnables import Runnable
 from starlette.types import Message, Scope
 from tests.fake_accounts import UnusedAccounts, operator_cookie
+from tests.fake_backups import BACKUP_INPUTS, UnusedBackups
 from tests.fake_checks import UnusedToolChecks
 from tests.fake_database import FakeDatabase
 from tests.fake_models import DEFAULT_MODEL, FakeModels, model_manifest
+from tests.fake_schedules import FakeSchedules
 from tests.mcp_http import serving
 from tests.signing import AUDIENCE, SigningKey, bearer, claims, new_key, sign
 
@@ -615,6 +617,10 @@ def _app(
         database=FakeDatabase(),
         accounts=UnusedAccounts(),
         login_durations=LoginDurations(),
+        backups=UnusedBackups(),
+        backup_inputs=BACKUP_INPUTS,
+        schedules=FakeSchedules(),
+        sleep=anyio.sleep,
     )
 
 

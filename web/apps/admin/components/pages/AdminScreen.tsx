@@ -15,6 +15,7 @@ import "@agent-os/ui/fonts.css";
 import "../../styles/admin.css";
 import type { ReactNode } from "react";
 import { describeFailure } from "../../api/failure";
+import { shownWarning, useBackupWarning } from "../../hooks/queries/backups";
 import { useLogOut, useMe } from "../../hooks/queries/session";
 import { useForgetOldTokens } from "../../hooks/useForgetOldTokens";
 import { useStoredTheme } from "../../stores/theme";
@@ -34,11 +35,17 @@ export function AdminScreen({ current, children }: AdminScreenProps) {
   useForgetOldTokens();
   const me = useMe();
   const logOut = useLogOut();
-  // "계정" 항목은 시스템 관리자에게만 보인다. 계정을 읽기 전에는 보이지 않는다.
+  // "계정"과 "백업" 항목은 시스템 관리자에게만 보인다. 계정을 읽기 전에는 보이지 않는다.
+  const systemAdmin = me.error === undefined && me.data?.tier === "system_admin";
+  // '백업' 항목 옆의 경고 세모. 시스템 관리자의 모든 화면이 읽는다. 읽지 못하거나 아직 못 읽었으면, 다시 읽다 실패해 옛 값이
+  // 남아 있어도 세모는 없다(경고를 모르는 것이 경고가 있다는 것은 아니다).
+  const backupStatus = useBackupWarning({ active: systemAdmin });
   const nav = (
     <AdminNav
       current={current}
-      showAccounts={me.error === undefined && me.data?.tier === "system_admin"}
+      showAccounts={systemAdmin}
+      showBackups={systemAdmin}
+      backupsWarning={shownWarning(backupStatus) !== null}
     />
   );
 

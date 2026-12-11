@@ -30,13 +30,31 @@ interface SettingsScreenProps {
   readonly logoutFailed: boolean;
   /** 계정 메뉴가 열린 채 그린다(사진에 열린 모양을 남긴다). */
   readonly menuOpen: boolean;
+  /** 탐색에 "백업" 항목을 둔다(시스템 관리자의 화면). */
+  readonly backups: boolean;
+  /** "백업" 항목 오른쪽 끝에 경고 세모를 붙인다. */
+  readonly backupsWarning: boolean;
 }
 
 /** 설정 화면. 탐색의 지금 항목은 설정이다. */
-function SettingsScreen({ signedIn, tier, logoutFailed, menuOpen }: SettingsScreenProps) {
+function SettingsScreen({
+  signedIn,
+  tier,
+  logoutFailed,
+  menuOpen,
+  backups,
+  backupsWarning,
+}: SettingsScreenProps) {
   return (
     <AdminFrame
-      nav={<AdminNav current="settings" showAccounts={tier === "system_admin"} />}
+      nav={
+        <AdminNav
+          current="settings"
+          showAccounts={tier === "system_admin"}
+          showBackups={backups}
+          backupsWarning={backupsWarning}
+        />
+      }
       account={
         signedIn ? (
           <AccountMenu
@@ -59,7 +77,14 @@ const meta = {
   title: "templates/AdminFrame",
   component: SettingsScreen,
   parameters: { layout: "fullscreen" },
-  args: { signedIn: true, tier: "admin", logoutFailed: false, menuOpen: false },
+  args: {
+    signedIn: true,
+    tier: "admin",
+    logoutFailed: false,
+    menuOpen: false,
+    backups: false,
+    backupsWarning: false,
+  },
 } satisfies Meta<typeof SettingsScreen>;
 
 export default meta;
@@ -144,6 +169,25 @@ export const SystemAdmin: Story = {
       "href",
       "/accounts",
     );
+  },
+};
+
+/**
+ * 백업에 확인할 일이 있다(그림 nav-mark-icon). "백업" 항목 이름 오른쪽 끝에 경고 세모가 붙고, 글자가 없는 세모라 화면 읽기
+ * 프로그램은 항목의 이름을 "백업 확인 필요"로 읽는다. 세모는 좁은 폭의 위 막대에도 선다. 경고가 없는 "백업"은 세모도 이름의
+ * 덧붙임도 없다.
+ */
+export const BackupsWarning: Story = {
+  args: { tier: "system_admin", backups: true, backupsWarning: true },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const nav = canvas.getByRole("navigation", { name: "관리 화면" });
+    const backups = within(nav).getByRole("link", { name: "백업 확인 필요" });
+    await expect(backups).toHaveAttribute("href", "/backups");
+    const mark = backups.querySelector("svg.lucide-triangle-alert");
+    await expect(mark).not.toBeNull();
+    await expect(mark).toBeVisible();
+    await expect(within(nav).queryByRole("link", { name: "백업" })).toBeNull();
   },
 };
 

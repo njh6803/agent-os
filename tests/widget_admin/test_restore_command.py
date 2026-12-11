@@ -1,0 +1,890 @@
+"""`widget-admin backup restore`(`widget_admin.main.main`)를 실제 테스트 데이터베이스와 임시 폴더에
+붙여 본다(명세 ops-backup-upgrade Testing Decisions 1의 위젯 쪽, 티켓 05).
+
+Agent OS 쪽 `tests/test_backup_restore_command.py`의 사례 가운데 위젯 쪽에도 있는 것(덮어쓰기, 확인,
+거절, 잠금, 남은 것, 데이터 줄 거르기, 다시 치기의 5단계)을 위젯 쪽 이름으로 둔다. 위젯 쪽에는
+폴더가 없어 폴더 묶음과 폴더 단계의 사례는 없다. 운영자가 보는 것을 본다. 종료 코드, 표준 출력과
+표준 에러의 글, 데이터베이스와 백업 폴더에 남은 것이다. 데이터베이스와 도구를 가짜로 바꾸지 않는다.
+예외는 명세가 허락한 두 사례(데이터 줄 거르기와 다시 치기의 5단계)이고 거기서는 도구 앞머리가
+`psql`만 실패시킨다 (`tests/backup_tools.py`).
+"""
+
+from __future__ import annotations
+
+import errno
+import io
+import json
+import os
+import signal
+import subprocess
+import sys
+import tarfile
+import tempfile
+import time
+from collections.abc import Callable
+from pathlib import Path
+
+import pytest
+from sqlalchemy import text
+from tests.backup_tools import (
+    TickingClock,
+    failing_psql_prefix,
+    hold_widget_lock,
+    hold_widget_server_lock,
+    replace_widget_tooling,
+    server_lock_state,
+    use_widget_clock,
+    use_widget_tooling,
+    wait_until,
+    widget_tooling_for,
+)
+from tests.postgres_support import plain, revisions, tables
+from tests.widget_admin.support import insert_site
+from tools.database_for_tests import ScopedDatabase
+
+from widget_admin import backups as backups_module
+from widget_admin import main as main_module
+from widget_admin.backups import LocalBackups, ToolConnection
+from widget_admin.main import DATABASE_URL_ENV, BackupTooling, main
+
+BUSY = "서버가 떠 있거나 백업이나 복원이 도는 중이다. 서버를 멈춘 뒤 다시 친다.\n"
+RETRY = "같은 백업으로 다시 친다. 성공하기 전에는 서버를 띄우지 않는다."
+NOT_A_TERMINAL = "터미널이 아니다. 확인 없이 덮으려면 --yes를 준다.\n"
+SECRET = "OBU-SECRET-MARKER-9c1b"
+
+type Members = list[tuple[str, bytes]]
+type Change = Callable[[Members], Members]
+
+
+class Folders:
+    """시험이 쓰는 백업 폴더 하나."""
+
+    def __init__(self, root: Path) -> None:
+        self.backups = root / "backups"
+
+    def create_args(self) -> list[str]:
+        return ["backup", "create", "--backups", str(self.backups)]
+
+    def restore_args(self, name: str, *, yes: bool = True) -> list[str]:
+        arguments = ["backup", "restore", name, "--backups", str(self.backups)]
+        return [*arguments, "--yes"] if yes else arguments
+
+    def names(self) -> list[str]:
+        """백업 폴더의 파일 이름들. 잠금 파일은 뺀다."""
+        if not self.backups.exists():
+            return []
+        return sorted(p.name for p in self.backups.iterdir() if not p.name.startswith("."))
+
+
+@pytest.fixture
+def folders(tmp_path: Path) -> Folders:
+    return Folders(tmp_path)
+
+
+class Terminal(io.StringIO):
+    """터미널인 척하는 표준 입력."""
+
+    def isatty(self) -> bool:
+        return True
+
+
+def _make_backup(
+    database: ScopedDatabase, folders: Folders, monkeypatch: pytest.MonkeyPatch
+) -> str:
+    """진짜 만들기 명령으로 백업 하나를 만들고 그 이름을 돌려준다."""
+    use_widget_tooling(monkeypatch, database)
+    use_widget_clock(monkeypatch, TickingClock())
+    assert main(folders.create_args()) == 0
+    names = [n for n in folders.names() if n.endswith(".tar")]
+    assert len(names) == 1
+    return names[0].removesuffix(".tar")
+
+
+async def _add_table(database: ScopedDatabase) -> None:
+    async with plain(database, autocommit=True) as connection:
+        await connection.execute(text("CREATE TABLE obu_extra (id integer PRIMARY KEY)"))
+
+
+async def _sites(database: ScopedDatabase) -> list[str]:
+    async with plain(database) as connection:
+        result = await connection.execute(text("SELECT name FROM sites ORDER BY name"))
+        return [str(value) for value in result.scalars().all()]
+
+
+def _read_members(path: Path) -> Members:
+    with tarfile.open(path, mode="r:") as archive:
+        members: Members = []
+        for member in archive:
+            extracted = archive.extractfile(member)
+            assert extracted is not None
+            members.append((member.name, extracted.read()))
+        return members
+
+
+def _write_members(path: Path, members: Members) -> None:
+    with tarfile.open(path, mode="w") as archive:
+        for name, data in members:
+            info = tarfile.TarInfo(name)
+            info.size = len(data)
+            archive.addfile(info, io.BytesIO(data))
+
+
+def _rewrite(folders: Folders, name: str, change: Change) -> None:
+    path = folders.backups / f"{name}.tar"
+    _write_members(path, change(_read_members(path)))
+
+
+def _with_manifest(**changes: object) -> Change:
+    def change(members: Members) -> Members:
+        manifest = json.loads(members[0][1])
+        manifest.update(changes)
+        return [(members[0][0], json.dumps(manifest).encode("utf-8")), *members[1:]]
+
+    return change
+
+
+def _truncate_dump(members: Members) -> Members:
+    return [(n, d[:-40] if n == "database.pgdump" else d) for n, d in members]
+
+
+def _without_mark(members: Members) -> Members:
+    return members[:-1]
+
+
+def _without_head(members: Members) -> Members:
+    return members[1:]
+
+
+# --- 덮어쓰기 ---------------------------------------------------------------------------------
+
+
+async def test_복원하면_더한_표와_위젯_설정이_사라지고_백업한_때의_것만_남는다(
+    database: ScopedDatabase,
+    folders: Folders,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    await insert_site(database, "kept-site")
+    name = _make_backup(database, folders, monkeypatch)
+    before_tables = await tables(database)
+    before_revisions = await revisions(database)
+    await _add_table(database)
+    await insert_site(database, "added-site")
+    capsys.readouterr()
+    code = main(folders.restore_args(name))
+    captured = capsys.readouterr()
+    assert code == 0, captured.err
+    assert captured.out == f"복원했다: {name}\n"
+    assert await tables(database) == before_tables
+    assert await revisions(database) == before_revisions
+    assert await _sites(database) == ["kept-site"]
+    assert (folders.backups / f"{name}.tar").exists()
+
+
+async def test_쓸_수_있는_기본_임시_폴더가_없어도_복원한다(
+    database: ScopedDatabase,
+    folders: Folders,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    # 단독 배포의 위젯 관리 서버는 읽기 전용 루트라 기본 임시 폴더를 쓸 수 없다. 도구의 오류 글을
+    # 받는 임시 파일이 거기에 놓이면 복원이 "덤프를 읽지 못했다"로 실패한다(단독 배포 e2e 가 Agent
+    # OS 쪽에서 처음 본 일과 같은 사본이다).
+    await insert_site(database, "kept-site")
+    name = _make_backup(database, folders, monkeypatch)
+    await insert_site(database, "added-site")
+    monkeypatch.setattr(tempfile, "tempdir", str(folders.backups.parent / "no-such-temp"))
+    before_files = folders.names()
+    capsys.readouterr()
+    code = main(folders.restore_args(name))
+    captured = capsys.readouterr()
+    assert code == 0, captured.err
+    assert await _sites(database) == ["kept-site"]
+    # 오류 글 임시 파일이 백업 폴더에 놓여도 복원 뒤에 남거나 목록에 비치지 않는다.
+    assert folders.names() == before_files
+
+
+async def test_복원은_무엇이_사라지는지_보이고_백업을_먼저_만들라고_알린다(
+    database: ScopedDatabase,
+    folders: Folders,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    name = _make_backup(database, folders, monkeypatch)
+    capsys.readouterr()
+    assert main(folders.restore_args(name)) == 0
+    err = capsys.readouterr().err
+    assert f"복원할 백업: {name}" in err
+    assert "만든 판: " in err
+    assert "트리거: 서버 명령" in err
+    assert "시작한 때: " in err
+    assert "위젯 쪽 데이터베이스" in err
+    assert "widget-admin backup create" in err
+    assert "플러그인" not in err
+    assert "트레이스" not in err
+
+
+async def test_복원_뒤에도_같은_백업으로_다시_복원하면_같은_결과다(
+    database: ScopedDatabase, folders: Folders, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    name = _make_backup(database, folders, monkeypatch)
+    assert main(folders.restore_args(name)) == 0
+    assert main(folders.restore_args(name)) == 0
+    assert (folders.backups / f"{name}.tar").exists()
+
+
+# --- 확인 -------------------------------------------------------------------------------------
+
+
+async def test_터미널이_아니고_yes도_없으면_1이고_아무것도_바뀌지_않는다(
+    database: ScopedDatabase,
+    folders: Folders,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    name = _make_backup(database, folders, monkeypatch)
+    await _add_table(database)
+    monkeypatch.setattr(sys, "stdin", io.StringIO("y\n"))
+    capsys.readouterr()
+    assert main(folders.restore_args(name, yes=False)) == 1
+    assert NOT_A_TERMINAL in capsys.readouterr().err
+    assert "obu_extra" in await tables(database)
+
+
+async def test_터미널에서_n이면_바뀌지_않고_y면_복원한다(
+    database: ScopedDatabase,
+    folders: Folders,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    name = _make_backup(database, folders, monkeypatch)
+    await _add_table(database)
+    monkeypatch.setattr(sys, "stdin", Terminal("n\n"))
+    capsys.readouterr()
+    assert main(folders.restore_args(name, yes=False)) == 1
+    captured = capsys.readouterr()
+    assert "복원하지 않았다" in captured.err
+    assert captured.out == ""
+    assert "obu_extra" in await tables(database)
+    monkeypatch.setattr(sys, "stdin", Terminal("y\n"))
+    assert main(folders.restore_args(name, yes=False)) == 0
+    assert "obu_extra" not in await tables(database)
+
+
+async def test_yes면_묻지_않는다(
+    database: ScopedDatabase, folders: Folders, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    name = _make_backup(database, folders, monkeypatch)
+    await _add_table(database)
+
+    class NeverRead(io.StringIO):
+        def readline(self, size: int | None = -1) -> str:
+            raise AssertionError("묻지 않아야 한다")
+
+        def isatty(self) -> bool:
+            return True
+
+    monkeypatch.setattr(sys, "stdin", NeverRead())
+    assert main(folders.restore_args(name)) == 0
+    assert "obu_extra" not in await tables(database)
+
+
+# --- 거절 -------------------------------------------------------------------------------------
+
+
+REJECTIONS: list[tuple[str, Change, str]] = [
+    ("머리_정보_없음", _without_head, "머리 정보"),
+    ("표지_없음", _without_mark, "finished.json"),
+    ("덤프_끝_잘림", _truncate_dump, "덤프"),
+    ("Agent_OS_쪽_백업", _with_manifest(side="agent-os"), "이 쪽(widget)의 백업이 아니다"),
+    ("모르는_형식_번호", _with_manifest(format=2), "모르는 백업 형식 번호"),
+    ("사슬에_없는_표의_판", _with_manifest(schema_revision="9999"), "새로운 판이 만든 백업"),
+    ("더_새_제품_판", _with_manifest(product_version="99.0.0"), "제품 판"),
+]
+
+
+@pytest.mark.parametrize(
+    ("change", "reason"),
+    [(c, r) for _, c, r in REJECTIONS],
+    ids=[n for n, _, _ in REJECTIONS],
+)
+async def test_깨졌거나_받을_수_없는_백업은_1이고_데이터가_그대로다(
+    change: Change,
+    reason: str,
+    database: ScopedDatabase,
+    folders: Folders,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    name = _make_backup(database, folders, monkeypatch)
+
+    def own_version(_name: str) -> str:
+        return "0.1.0"
+
+    monkeypatch.setattr(main_module, "version", own_version)
+    _rewrite(folders, name, change)
+    await _add_table(database)
+    await insert_site(database, "added-site")
+    capsys.readouterr()
+    code = main(folders.restore_args(name))
+    captured = capsys.readouterr()
+    assert code == 1, captured.err
+    assert captured.out == ""
+    assert "복원하지 않았다: " in captured.err
+    assert reason in captured.err, f"받은 글: {captured.err!r}"
+    assert "obu_extra" in await tables(database)
+    assert await _sites(database) == ["added-site"]
+
+
+async def test_묶음의_끝을_자른_백업도_거절한다(
+    database: ScopedDatabase,
+    folders: Folders,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    name = _make_backup(database, folders, monkeypatch)
+    path = folders.backups / f"{name}.tar"
+    path.write_bytes(path.read_bytes()[: path.stat().st_size // 2])
+    await _add_table(database)
+    capsys.readouterr()
+    assert main(folders.restore_args(name)) == 1
+    err = capsys.readouterr().err
+    assert "복원하지 않았다: " in err
+    assert "묶음" in err
+    assert "obu_extra" in await tables(database)
+
+
+async def test_Agent_OS_쪽_이름의_백업과_없는_백업과_이름_꼴이_아닌_것은_거절한다(
+    database: ScopedDatabase,
+    folders: Folders,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    name = _make_backup(database, folders, monkeypatch)
+    # Agent OS 쪽 이름은 파일이 있어도 이 쪽 이름 꼴이 아니다.
+    (folders.backups / "agent-os-backup-20261205T030000Z.tar").write_bytes(
+        (folders.backups / f"{name}.tar").read_bytes()
+    )
+    capsys.readouterr()
+    assert main(folders.restore_args("agent-os-backup-20261205T030000Z")) == 1
+    assert "복원하지 않았다: 백업 이름의 꼴이 아니다." in capsys.readouterr().err
+    assert main(folders.restore_args("widget-backup-20260101T000000Z")) == 1
+    assert "복원하지 않았다: 그 이름의 백업이 백업 폴더에 없다." in capsys.readouterr().err
+    assert main(folders.restore_args("../escape")) == 1
+    assert "복원하지 않았다: 백업 이름의 꼴이 아니다." in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    ("own", "theirs", "expected"),
+    [
+        ("0.1.0-rc.9", "0.1.0-rc.10", 1),
+        ("0.1.0-rc.10", "0.1.0-rc.9", 0),
+        ("0.1.0-rc.9", "0.1.0", 1),
+        ("0.1.0", "0.1.0-rc.9", 0),
+        ("0.1.0", "0.1.0", 0),
+        ("0.1.0", "0.2.0", 1),
+        ("0.0.0", "9.9.9", 0),
+        ("0.1.0", "0.0.0", 0),
+        ("0.1.0", "banana", 1),
+    ],
+)
+async def test_제품_판이_더_새로운_백업은_거절하고_견줄_수_없으면_건너뛴다(
+    own: str,
+    theirs: str,
+    expected: int,
+    database: ScopedDatabase,
+    folders: Folders,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    name = _make_backup(database, folders, monkeypatch)
+    _rewrite(folders, name, _with_manifest(product_version=theirs))
+
+    def own_version(_name: str) -> str:
+        return own
+
+    monkeypatch.setattr(main_module, "version", own_version)
+    capsys.readouterr()
+    assert main(folders.restore_args(name)) == expected
+    err = capsys.readouterr().err
+    if expected == 1:
+        assert "복원하지 않았다: " in err
+        assert "제품 판" in err
+    else:
+        assert "복원하지 않았다" not in err
+
+
+# --- 잠금 -------------------------------------------------------------------------------------
+
+
+def _can_lock(directory: Path) -> bool:
+    lock = LocalBackups(directory).try_lock()
+    if lock is None:
+        return False
+    lock.release()
+    return True
+
+
+def _server_free(directory: Path) -> bool:
+    return server_lock_state(directory, module="widget_admin.backups") == "free"
+
+
+def _is_free(which: str, directory: Path) -> bool:
+    """`which`(`backup`이나 `server`)의 잠금이 비었는지 본다."""
+    return _can_lock(directory) if which == "backup" else _server_free(directory)
+
+
+@pytest.mark.parametrize("which", ["backup", "server"])
+async def test_다른_프로세스가_잠금을_쥐고_있으면_1이고_바뀌지_않으며_죽인_뒤에는_된다(
+    which: str,
+    database: ScopedDatabase,
+    folders: Folders,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    name = _make_backup(database, folders, monkeypatch)
+    await _add_table(database)
+    holder = (
+        hold_widget_lock(folders.backups)
+        if which == "backup"
+        else hold_widget_server_lock(folders.backups)
+    )
+    try:
+        capsys.readouterr()
+        assert main(folders.restore_args(name)) == 1
+        captured = capsys.readouterr()
+        assert (captured.out, captured.err) == ("", BUSY)
+        assert "obu_extra" in await tables(database)
+    finally:
+        holder.kill()
+        holder.wait()
+    # 쥐었던 잠금이 풀리기를 기다린다. 다른 쪽 잠금이 비어 있는 것만 보면 곧바로 참이 된다.
+    assert wait_until(lambda: _is_free(which, folders.backups))
+    assert main(folders.restore_args(name)) == 0
+    assert "obu_extra" not in await tables(database)
+
+
+async def test_복원이_끝나면_두_잠금이_풀린다(
+    database: ScopedDatabase, folders: Folders, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    name = _make_backup(database, folders, monkeypatch)
+    assert main(folders.restore_args(name)) == 0
+    assert _can_lock(folders.backups)
+    assert _server_free(folders.backups)
+
+
+_SLEEPER = (
+    "import os, sys, time\n"
+    "open(os.environ['SLEEPER_PID_FILE'], 'w').write(str(os.getpid()))\n"
+    "time.sleep(120)\n"
+)
+_RUN_COMMAND = (
+    "import sys\n"
+    "from widget_admin import main as m\n"
+    "from widget_admin.backups import ToolConnection\n"
+    "def tooling(url):\n"
+    "    return m.BackupTooling(\n"
+    "        prefix=(sys.executable, '-c', sys.argv[1]),\n"
+    "        connection=ToolConnection('h', 1, 'u', 'd', 'p'),\n"
+    "    )\n"
+    "m._backup_tooling = tooling\n"
+    "sys.exit(m.main(sys.argv[2:]))\n"
+)
+
+
+async def test_명령이_죽어도_띄운_도구가_살아_있는_동안은_두_잠금이_막는다(
+    database: ScopedDatabase, folders: Folders, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """복원 명령을 별도 프로세스로 띄우고 도구 앞머리를 오래 자는 명령으로 바꿔 `kill -9`로 죽인다.
+    리눅스는 도구가 두 잠금의 핸들을 물려받아 도구가 살아 있는 동안 막고 끝나면 풀린다. 윈도의
+    `msvcrt.locking`은 도구에 이어지지 않아 명령이 죽으면 바로 풀린다. 갈래는 본문에서 플랫폼으로
+    가른다(`tests/conftest.py`가 skip을 세션 실패로 만든다)."""
+    name = _make_backup(database, folders, monkeypatch)
+    pid_file = tmp_path / "sleeper.pid"
+    environment = {
+        **os.environ,
+        "SLEEPER_PID_FILE": str(pid_file),
+        DATABASE_URL_ENV: database.text(),
+    }
+    error_file = tmp_path / "command.stderr"
+    with error_file.open("wb") as errors:
+        command = subprocess.Popen(
+            [sys.executable, "-c", _RUN_COMMAND, _SLEEPER, *folders.restore_args(name)],
+            env=environment,
+            stderr=errors,
+        )
+    sleeper_killed = False
+    try:
+        started = wait_until(lambda: pid_file.exists() and pid_file.read_text() != "", seconds=90)
+        assert started, error_file.read_text(encoding="utf-8", errors="replace")
+        sleeper = int(pid_file.read_text())
+        assert not _can_lock(folders.backups)
+        assert not _server_free(folders.backups)
+        command.kill()
+        command.wait()
+        if sys.platform == "win32":
+            assert wait_until(lambda: _can_lock(folders.backups) and _server_free(folders.backups))
+        else:
+            assert not _can_lock(folders.backups)
+            assert not _server_free(folders.backups)
+            os.kill(sleeper, signal.SIGKILL)
+            sleeper_killed = True
+            assert wait_until(lambda: _can_lock(folders.backups) and _server_free(folders.backups))
+    finally:
+        command.kill()
+        # 이미 죽인 sleeper의 PID는 다른 프로세스가 받았을 수 있어 다시 신호를 보내지 않는다.
+        if not sleeper_killed and pid_file.exists() and pid_file.read_text() != "":
+            try:
+                os.kill(int(pid_file.read_text()), signal.SIGTERM)
+            except (ProcessLookupError, PermissionError):
+                pass
+
+
+# --- 남은 것 ----------------------------------------------------------------------------------
+
+
+async def test_잠금이_풀린_만들다_만_파일은_복원이_실패의_기록으로_바꾼다(
+    database: ScopedDatabase, folders: Folders, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    name = _make_backup(database, folders, monkeypatch)
+    manifest = json.dumps(
+        {
+            "format": 1,
+            "side": "widget",
+            "product_version": "0.0.0",
+            "schema_revision": "0001",
+            "contents": [],
+            "started_at": "2026-12-04T10:00:00Z",
+            "trigger": {"kind": "command"},
+        }
+    ).encode("utf-8")
+    left = "widget-backup-20261204T100000Z"
+    _write_members(folders.backups / f"{left}.tar.partial", [("manifest.json", manifest)])
+    assert main(folders.restore_args(name)) == 0
+    names = folders.names()
+    assert f"{left}.tar.partial" not in names
+    assert f"{left}.failed.json" in names
+    record = json.loads((folders.backups / f"{left}.failed.json").read_text(encoding="utf-8"))
+    assert record["reason"] == "만드는 중에 서버나 명령이 꺼졌다."
+
+
+# --- 데이터 줄과 다시 치기 ----------------------------------------------------------------------
+
+
+def _failing_psql(database: ScopedDatabase, monkeypatch: pytest.MonkeyPatch, text_: str) -> None:
+    real = widget_tooling_for(database)
+    replace_widget_tooling(
+        monkeypatch, BackupTooling(prefix=failing_psql_prefix(text_), connection=real.connection)
+    )
+
+
+async def test_도구_오류_글의_데이터_줄은_표준_에러에_싣지_않는다(
+    database: ScopedDatabase,
+    folders: Folders,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    name = _make_backup(database, folders, monkeypatch)
+    _failing_psql(
+        database,
+        monkeypatch,
+        "psql:<stdin>:7: ERROR:  invalid input syntax\n"
+        f"LINE 1: INSERT INTO t VALUES ('{SECRET}')\n"
+        "        ^\n"
+        f'CONTEXT:  COPY sites, line 2: "{SECRET}"\n'
+        f"  이어진 줄 {SECRET}\n"
+        f"DETAIL:  Key (name)=({SECRET}) already exists.\n"
+        "psql: error: 끝\n",
+    )
+    capsys.readouterr()
+    assert main(folders.restore_args(name)) == 1
+    err = capsys.readouterr().err
+    assert "psql:<stdin>:7: ERROR:  invalid input syntax" in err
+    assert "psql: error: 끝" in err
+    assert SECRET not in err
+    assert "CONTEXT:" not in err
+    assert "DETAIL:" not in err
+    assert "LINE 1:" not in err
+
+
+async def test_만들기_명령의_오류_글에서도_데이터_줄을_거른다(
+    database: ScopedDatabase,
+    folders: Folders,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """`widget-admin backup create`가 도구의 오류 글을 찍는 자리도 같은 거름을 지난다."""
+    real = widget_tooling_for(database)
+    failing = failing_psql_prefix(f"ERROR:  boom\nDETAIL:  Key (name)=({SECRET}) exists.\n")
+    replace_widget_tooling(monkeypatch, BackupTooling(failing, real.connection))
+    use_widget_clock(monkeypatch, TickingClock())
+    monkeypatch.setenv(DATABASE_URL_ENV, database.text())
+    assert main(folders.create_args()) == 1
+    err = capsys.readouterr().err
+    assert "ERROR:  boom" in err
+    assert SECRET not in err
+    assert "DETAIL:" not in err
+
+
+async def test_데이터베이스_단계가_실패하면_단계를_알리고_다시_치면_끝까지_간다(
+    database: ScopedDatabase,
+    folders: Folders,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    name = _make_backup(database, folders, monkeypatch)
+    await _add_table(database)
+    await insert_site(database, "added-site")
+    _failing_psql(database, monkeypatch, "ERROR:  boom\n")
+    capsys.readouterr()
+    assert main(folders.restore_args(name)) == 1
+    err = capsys.readouterr().err
+    assert "복원에 실패했다: 데이터베이스 단계." in err
+    assert RETRY in err
+    assert "obu_extra" in await tables(database)
+    assert await _sites(database) == ["added-site"]
+    use_widget_tooling(monkeypatch, database)
+    assert main(folders.restore_args(name)) == 0
+    assert "obu_extra" not in await tables(database)
+    assert await _sites(database) == []
+
+
+# --- 인자 -------------------------------------------------------------------------------------
+
+
+def test_백업_폴더_인자가_빠지면_2로_끝난다(capsys: pytest.CaptureFixture[str]) -> None:
+    with pytest.raises(SystemExit) as stopped:
+        main(["backup", "restore", "widget-backup-20261201T030000Z", "--yes"])
+    assert stopped.value.code == 2
+    capsys.readouterr()
+
+
+def test_주소가_비어_있으면_이유를_알리고_1로_끝난다(
+    folders: Folders, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.delenv(DATABASE_URL_ENV, raising=False)
+    assert main(folders.restore_args("widget-backup-20261201T030000Z")) == 1
+    assert "WIDGET_ADMIN_DATABASE_URL" in capsys.readouterr().err
+
+
+def test_도구를_띄우지_못해도_데이터_줄이_없는_글로_끝난다(tmp_path: Path) -> None:
+    """도구가 없는 앞머리로 복원하면 단계가 실패로 끝나고 값을 되울리지 않는다."""
+    folder = tmp_path / "backups"
+    folder.mkdir()
+    name = "widget-backup-20261205T030000Z"
+    _write_members(folder / f"{name}.tar", [("database.pgdump", b"dump")])
+    volume = LocalBackups(
+        folder,
+        tool_prefix=("no-such-tool-for-obu",),
+        connection=ToolConnection("h", 1, "u", "d", "p"),
+    )
+    result = volume.restore_database(name)
+    assert not result.ok
+    assert "도구를 띄우지 못했다" in result.tool_error
+
+
+# --- 끊김과 되돌림, 덤프가 없는 묶음, 긴 오류 글
+# -----------------------------------------------------
+
+
+def _volume_with_dump(tmp_path: Path, tool_code: str) -> tuple[LocalBackups, str]:
+    """덤프 멤버만 든 묶음과, 파이썬 코드로 도구를 흉내 내는 앞머리를 가진 폴더."""
+    folder = tmp_path / "backups"
+    folder.mkdir()
+    name = "widget-backup-20261205T030000Z"
+    _write_members(folder / f"{name}.tar", [("database.pgdump", b"dump")])
+    volume = LocalBackups(
+        folder,
+        tool_prefix=(sys.executable, "-c", tool_code),
+        connection=ToolConnection("h", 1, "u", "d", "p"),
+    )
+    return volume, name
+
+
+def _fake_tools(marker: Path, *, restore_sleeps: bool) -> str:
+    """가짜 도구. `pg_restore`는 오래 자거나 바로 0으로 끝난다. `psql`은 입력을 끝까지 읽으면
+    `marker` 파일을 쓴다(입력의 끝을 정상 끝으로 받아 커밋한 것의 대역)."""
+    restore = "time.sleep(60)" if restore_sleeps else "pass"
+    return (
+        "import sys, time\n"
+        "if sys.argv[1] == 'pg_restore':\n"
+        f"    {restore}\n"
+        "else:\n"
+        "    sys.stdin.buffer.read()\n"
+        f"    open({str(marker)!r}, 'w').write('committed')\n"
+    )
+
+
+@pytest.mark.parametrize("failure", [OSError("읽기 실패"), KeyboardInterrupt()])
+def test_흘리다_끊기면_psql을_끊어_잘린_입력이_커밋되지_않는다(
+    failure: BaseException, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """`psql`은 입력의 끝을 정상 끝으로 받아 커밋한다. 가드를 붙일 수 없는 끊김에서는 입력을 닫기
+    전에 `psql`을 끊어야 한다. 가짜 `psql`은 입력을 끝까지 읽으면 표지 파일을 쓴다."""
+    marker = tmp_path / "committed"
+    volume, name = _volume_with_dump(tmp_path, _fake_tools(marker, restore_sleeps=True))
+
+    def broken(*_arguments: object) -> bool:
+        raise failure
+
+    monkeypatch.setattr(backups_module, "_pump", broken)
+    if isinstance(failure, KeyboardInterrupt):
+        with pytest.raises(KeyboardInterrupt):
+            volume.restore_database(name)
+    else:
+        assert not volume.restore_database(name).ok
+    assert not marker.exists()
+
+
+def test_끊기지_않으면_가짜_psql은_입력을_끝까지_읽고_표지를_쓴다(tmp_path: Path) -> None:
+    """위 시험의 대조군. 표지 파일이 입력을 끝까지 읽은 것을 실제로 알리는지 본다. 이 대조군이
+    없으면 표지가 영영 안 생기는 시험(경로를 잘못 가리킴)도 초록이다."""
+    marker = tmp_path / "committed"
+    volume, name = _volume_with_dump(tmp_path, _fake_tools(marker, restore_sleeps=False))
+    assert volume.restore_database(name).ok
+    assert marker.read_text(encoding="utf-8") == "committed"
+
+
+def test_두_번째_도구가_뜨지_못하면_먼저_띄운_도구를_거둔다(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """`psql`을 띄우다 실패해도 이미 띄운 `pg_restore`가 남지 않아야 한다. 가짜 `pg_restore`는
+    50밀리초마다 박동 파일을 쓰고, 거둔 뒤에는 박동이 멈춰 있어야 한다."""
+    beat = tmp_path / "beat"
+    tool_code = (
+        "import sys, time\n"
+        "if sys.argv[1] == 'pg_restore':\n"
+        "    while True:\n"
+        f"        open({str(beat)!r}, 'w').write(str(time.time()))\n"
+        "        time.sleep(0.05)\n"
+    )
+    volume, name = _volume_with_dump(tmp_path, tool_code)
+
+    def psql_arguments(self: LocalBackups) -> list[str]:
+        assert wait_until(beat.exists)
+        raise OSError("psql 없음")
+
+    monkeypatch.setattr(LocalBackups, "_psql_arguments", psql_arguments)
+    result = volume.restore_database(name)
+    assert not result.ok
+    assert "도구를 띄우지 못했다" in result.tool_error
+    stopped = beat.read_text(encoding="utf-8")
+    time.sleep(0.5)
+    assert beat.read_text(encoding="utf-8") == stopped
+
+
+async def test_정상_끝_표지_없이_입력만_닫히면_진짜_psql은_커밋하지_않고_되돌린다(
+    database: ScopedDatabase, folders: Folders, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """복원 명령이 `kill -9`로 죽으면 커널이 파이프를 닫아 `psql`이 입력의 끝만 받는다. 정상 끝 표지
+    (`\\endif`)가 끝내 오지 않는 흐름을 만들어, 진짜 `psql`이 그 트랜잭션을 되돌리는지 본다.
+    복원이 커밋됐다면 비우는 문장이 `obu_extra`를 지웠을 것이다."""
+    name = _make_backup(database, folders, monkeypatch)
+    await _add_table(database)
+    real = widget_tooling_for(database)
+    monkeypatch.setattr(backups_module, "_COMPLETE_SQL", b"")
+    volume = LocalBackups(folders.backups, tool_prefix=real.prefix, connection=real.connection)
+    result = volume.restore_database(name)
+    assert not result.ok
+    assert "endif" in result.tool_error
+    assert "obu_extra" in await tables(database)
+
+
+@pytest.mark.parametrize("kind", [tarfile.DIRTYPE, tarfile.SYMTYPE])
+@pytest.mark.parametrize("step", ["verify_dump", "restore_database"])
+def test_덤프_멤버가_일반_파일이_아닌_묶음은_글_한_줄로_실패한다(
+    tmp_path: Path, step: str, kind: bytes
+) -> None:
+    """멤버 이름은 `database.pgdump`인데 디렉터리거나 자기를 가리키는 링크라 내용을 읽을 수
+    없다. 트레이스백이 아니라 실패 결과여야 한다."""
+    folder = tmp_path / "backups"
+    folder.mkdir()
+    name = "widget-backup-20261205T030000Z"
+    with tarfile.open(folder / f"{name}.tar", mode="w") as archive:
+        info = tarfile.TarInfo("database.pgdump")
+        info.type = kind
+        if kind == tarfile.SYMTYPE:
+            info.linkname = "database.pgdump"
+        archive.addfile(info)
+    volume = LocalBackups(
+        folder,
+        tool_prefix=(sys.executable, "-c", "pass"),
+        connection=ToolConnection("h", 1, "u", "d", "p"),
+    )
+    result = getattr(volume, step)(name)
+    assert not result.ok
+    assert result.tool_error == "database.pgdump를 찾지 못했다."
+
+
+def test_도구_환경에서_접속_대상을_바꾸는_변수를_뺀다(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """`PGHOSTADDR`는 `-h`보다 앞서 접속 주소를 정한다. 상속하면 복원이 주소가 가리키지 않은 서버를
+    비울 수 있다. 가짜 `pg_restore`가 자기 환경에 그 변수가 있는지 표지 파일에 적는다."""
+    seen = tmp_path / "seen"
+    tool_code = (
+        "import os, sys\n"
+        "if sys.argv[1] == 'pg_restore':\n"
+        f"    open({str(seen)!r}, 'w').write(','.join(\n"
+        "        k for k in ('PGHOSTADDR', 'PGHOST', 'PGSERVICE', 'PGPASSWORD')\n"
+        "        if k in os.environ))\n"
+        "else:\n"
+        "    sys.stdin.buffer.read()\n"
+    )
+    volume, name = _volume_with_dump(tmp_path, tool_code)
+    monkeypatch.setenv("PGHOSTADDR", "203.0.113.9")
+    monkeypatch.setenv("PGHOST", "elsewhere.example")
+    monkeypatch.setenv("PGSERVICE", "other")
+    assert volume.restore_database(name).ok
+    assert seen.read_text(encoding="utf-8") == "PGPASSWORD"
+
+
+def test_두_도구가_모두_오류를_내면_줄을_바꿔_잇는다(tmp_path: Path) -> None:
+    tool_code = (
+        "import sys\n"
+        "if sys.argv[1] == 'pg_restore':\n"
+        "    sys.stderr.write('restore-error\\n')\n"
+        "    sys.exit(1)\n"
+        "sys.stdin.buffer.read()\n"
+        "sys.stderr.write('psql-error\\n')\n"
+        "sys.exit(1)\n"
+    )
+    volume, name = _volume_with_dump(tmp_path, tool_code)
+    result = volume.restore_database(name)
+    assert not result.ok
+    assert result.tool_error == "restore-error\npsql-error"
+
+
+def test_파일_상태를_읽지_못하면_읽지_못한_백업으로_거절한다(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """이름 길이 한도(`ENAMETOOLONG`)처럼 `is_file`이 예외를 내도 트레이스백이 아니라 읽지 못한
+    백업이다."""
+    volume, name = _volume_with_dump(tmp_path, "pass")
+
+    def refuse(self: Path) -> bool:
+        raise OSError(errno.ENAMETOOLONG, "File name too long")
+
+    monkeypatch.setattr(Path, "is_file", refuse)
+    inspection = volume.inspect(name)
+    assert inspection is not None
+    assert not inspection.readable
+
+
+def test_64KiB를_넘는_데이터_줄은_잘리기_전에_거른다(tmp_path: Path) -> None:
+    """꼬리 64KiB만 남긴 뒤 거르면 `CONTEXT:` 줄의 앞(라벨)이 잘려 값이 그대로 남는다."""
+    tool_code = (
+        "import sys\n"
+        "if sys.argv[1] == 'psql':\n"
+        "    sys.stdin.buffer.read()\n"
+        "    sys.stderr.write('ERROR:  boom\\n')\n"
+        f"    sys.stderr.write('CONTEXT:  ' + 'x' * 70000 + '{SECRET}\\n')\n"
+        "    sys.stderr.write('psql: error: 끝\\n')\n"
+        "    sys.exit(1)\n"
+    )
+    volume, name = _volume_with_dump(tmp_path, tool_code)
+    result = volume.restore_database(name)
+    assert not result.ok
+    assert "ERROR:  boom" in result.tool_error
+    assert "psql: error: 끝" in result.tool_error
+    assert SECRET not in result.tool_error

@@ -16,7 +16,7 @@ import signal
 import subprocess
 import sys
 import tarfile
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from importlib.metadata import version
 from pathlib import Path
 from typing import IO
@@ -308,6 +308,7 @@ async def test_명령이_죽어도_띄운_도구가_살아_있는_동안은_잠�
             env=environment,
             stderr=errors,
         )
+    sleeper_killed = False
     try:
         # 별도 프로세스가 `agent_os`를 불러오는 데 시간이 든다(이 PC에서 10초를 넘겼다).
         started = wait_until(lambda: pid_file.exists() and pid_file.read_text() != "", seconds=90)
@@ -321,11 +322,13 @@ async def test_명령이_죽어도_띄운_도구가_살아_있는_동안은_잠�
         else:
             assert not _can_lock(folders.backups)
             os.kill(sleeper, signal.SIGKILL)
+            sleeper_killed = True
             assert wait_until(lambda: _can_lock(folders.backups))
     finally:
         command.kill()
-        # 자는 프로세스를 어느 플랫폼에서나 거둔다(남기면 120초 동안 산다).
-        if pid_file.exists() and pid_file.read_text() != "":
+        # 자는 프로세스를 어느 플랫폼에서나 거둔다(남기면 120초 동안 산다). 이미 죽인 sleeper의
+        # PID는 다른 프로세스가 받았을 수 있어 다시 신호를 보내지 않는다.
+        if not sleeper_killed and pid_file.exists() and pid_file.read_text() != "":
             try:
                 os.kill(int(pid_file.read_text()), signal.SIGTERM)
             except (ProcessLookupError, PermissionError):
@@ -573,9 +576,15 @@ async def test_운영_조립은_앞머리가_비고_주소의_조각을_낱_접�
             *,
             tool_prefix: Sequence[str] = (),
             connection: ToolConnection | None = None,
+            tool_error_lines: Callable[[str], Sequence[str]] | None = None,
         ) -> None:
             seen.append((tuple(tool_prefix), connection))
-            super().__init__(directory, tool_prefix=tool_prefix, connection=connection)
+            super().__init__(
+                directory,
+                tool_prefix=tool_prefix,
+                connection=connection,
+                tool_error_lines=tool_error_lines,
+            )
 
         def try_lock(self) -> HeldLock | None:
             return None
@@ -607,6 +616,37 @@ async def test_도구를_띄우지_못하면_실패의_기록이_남고_글은_�
     assert len(names) == 1 and names[0].endswith(".failed.json")
     record = json.loads((folders.backups / names[0]).read_text(encoding="utf-8"))
     assert record["reason"] == "데이터베이스를 내보내지 못했다."
+
+
+def test_64KiB를_넘는_데이터_줄은_만들기_명령의_표준_에러에도_싣지_않는다(
+    folders: Folders,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """만들기도 복원과 같은 오류 글 찍기 자리를 쓴다. 꼬리 64KiB만 남긴 뒤 거르면 `CONTEXT:` 줄의
+    앞(라벨)이 잘려 값이 그대로 찍힌다. 가짜 도구가 첫 호출(`psql`)에서 그런 글을 내고 실패한다."""
+    secret = "BACKUP-SECRET-MARKER-5d2e"
+    tool_code = (
+        "import sys\n"
+        "sys.stderr.write('ERROR:  boom\\n')\n"
+        f"sys.stderr.write('CONTEXT:  ' + 'x' * 70000 + '{secret}\\n')\n"
+        "sys.stderr.write('psql: error: 끝\\n')\n"
+        "sys.exit(1)\n"
+    )
+    replace_tooling(
+        monkeypatch,
+        BackupTooling(
+            prefix=(sys.executable, "-c", tool_code),
+            connection=ToolConnection("h", 1, "u", "d", "p"),
+        ),
+    )
+    monkeypatch.setenv(DATABASE_URL_ENV, "postgresql://u:p@h:1/d")
+    use_clock(monkeypatch, TickingClock())
+    assert main(folders.create_args()) == 1
+    err = capsys.readouterr().err
+    assert "ERROR:  boom" in err
+    assert "psql: error: 끝" in err
+    assert secret not in err
 
 
 async def test_같은_이름의_기록이_어느_꼴로든_있으면_번호를_붙여_실패한다(

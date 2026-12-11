@@ -55,7 +55,7 @@ export const Sizes: Story = {
 };
 
 export const AllNames: Story = {
-  name: "스물넷 이름이 모두 화면 1.5px 의 선으로 그려진다",
+  name: "스물여섯 이름이 모두 화면 1.5px 의 선으로 그려진다",
   render: (args) => (
     <ul className="flex flex-wrap gap-4 text-text">
       {ICON_NAMES.map((name) => (
@@ -67,8 +67,9 @@ export const AllNames: Story = {
     </ul>
   ),
   play: async ({ canvasElement }) => {
-    // 관리 화면 탐색의 설정(admin-style)까지 열일곱이고, 운영자 로그인(admin-login)의 일곱을 더해 스물넷이다.
-    await expect(ICON_NAMES).toHaveLength(24);
+    // 관리 화면 탐색의 설정(admin-style)까지 열일곱이고, 운영자 로그인(admin-login)의 일곱을 더해 스물넷이며, 백업
+    // (ops-backup-upgrade)의 둘을 더해 스물여섯이다.
+    await expect(ICON_NAMES).toHaveLength(26);
     await expect(ICON_NAMES).toContain("settings");
     for (const name of [
       "message-square",
@@ -78,6 +79,8 @@ export const AllNames: Story = {
       "copy",
       "lock",
       "circle",
+      "database-backup",
+      "loader-circle",
     ] as const) {
       await expect(ICON_NAMES).toContain(name);
     }
@@ -93,7 +96,7 @@ export const AllNames: Story = {
 
 export const AllNamesDark: Story = {
   ...AllNames,
-  name: "다크 모드에서도 스물넷 이름이 화면 1.5px 의 선으로 그려진다",
+  name: "다크 모드에서도 스물여섯 이름이 화면 1.5px 의 선으로 그려진다",
   globals: { mode: "dark" },
 };
 
@@ -114,6 +117,35 @@ export const ShowcaseNavItems: Story = {
       <li className="flex items-center gap-2">
         <Icon name="settings" size="16" />
         설정
+      </li>
+    </ul>
+  ),
+};
+
+/**
+ * 보여 주기용(`showcase`). 관리 화면 탐색의 백업 항목과 백업 목록의 상태 칸이다. 백업 중의 `loader-circle` 은 돌지
+ * 않는다. 움직임을 줄이는 설정과 상관없이 같은 모양이고 "백업 중" 글이 상태를 알린다.
+ */
+export const ShowcaseBackups: Story = {
+  name: "쓰임: 백업 항목과 백업 중",
+  tags: ["showcase"],
+  render: () => (
+    <ul className="flex flex-col gap-2 text-body text-text">
+      <li className="flex items-center gap-2">
+        <Icon name="database-backup" size="16" />
+        백업
+      </li>
+      <li className="flex items-center gap-1">
+        <Icon name="circle-check" size="14" />
+        성공
+      </li>
+      <li className="flex items-center gap-1 text-danger">
+        <Icon name="circle-x" size="14" />
+        실패
+      </li>
+      <li className="flex items-center gap-1">
+        <Icon name="loader-circle" size="14" />
+        백업 중
       </li>
     </ul>
   ),

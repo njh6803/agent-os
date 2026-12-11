@@ -1,4 +1,4 @@
-"""`agent-os backup create`와 `agent-os backup list`(ADR 0068, 명세 ops-backup-upgrade "서버 명령").
+"""`agent-os backup create`, `list`, `restore`(ADR 0068, 명세 ops-backup-upgrade "서버 명령").
 
 규칙(이름, 머리 정보, 실패의 글, 치우기, 목록의 행)은 `agent_os.http.backups`가 갖고, 이 모듈은 그
 규칙과 백업 볼륨 포트(`BackupVolume`)를 이어 종료 코드와 찍는 글을 정한다. 조립(어댑터와 도구
@@ -12,6 +12,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import UTC
 from pathlib import Path
 from typing import TextIO
@@ -20,23 +21,49 @@ from agent_os.channel.cli.main import EXIT_FAILED, EXIT_FINISHED
 from agent_os.core.ports import Clock
 from agent_os.http.backups import (
     BUSY_MESSAGE,
+    DUMP_REASON,
+    NO_PLUGINS_FOLDER_REASON,
+    NO_TRACES_FOLDER_REASON,
+    NOT_A_TERMINAL_MESSAGE,
+    OVERLAPPING_FOLDERS_REASON,
+    PLUGINS_BUNDLE_REASON,
+    PLUGINS_MEMBER,
+    RESTORE_BUSY_MESSAGE,
+    RETRY_MESSAGE,
+    TRACES_BUNDLE_REASON,
+    TRACES_MEMBER,
     BackupResult,
     BackupRow,
     BackupVolume,
     CommandTrigger,
+    Manifest,
+    OwnBuild,
+    RestoreStep,
+    RestoreVolume,
+    StepResult,
     make_backup,
+    restore_failure_text,
+    restore_problem,
+    restore_summary,
     rows_of,
     sweep_interrupted,
+    tool_error_tail,
+    without_data_lines,
 )
 
-TOOL_ERROR_LINES = 20
 _STATUS_TEXT = {"success": "성공", "failed": "실패", "running": "백업 중"}
 _NO_BACKUPS = "백업이 없다."
+_CONFIRM_PROMPT = "계속하려면 y를 친다 [y/N]: "
+_ANSWERS_YES = frozenset({"y", "yes"})
 
 
 def write_tool_error(stderr: TextIO, text: str) -> None:
-    """도구가 낸 오류 글의 마지막 20줄을 명령의 표준 에러에 찍는다. 만들기와 복원이 함께 쓴다."""
-    for line in text.splitlines()[-TOOL_ERROR_LINES:]:
+    """도구가 낸 오류 글의 마지막 20줄을 명령의 표준 에러에 찍는다. 만들기와 복원이 함께 쓴다.
+
+    값이 들 수 있는 `CONTEXT:`와 `DETAIL:` 줄은 먼저 거르고, 20줄은 거른 뒤에 센다
+    (`tool_error_tail`).
+    """
+    for line in tool_error_tail(text):
         stderr.write(f"  {line}\n")
 
 
@@ -141,6 +168,143 @@ def list_command(volume: BackupVolume, clock: Clock, *, stdout: TextIO, stderr: 
     for row in rows:
         stdout.write(f"{_line_of(row)}\n")
     return EXIT_FINISHED
+
+
+def restore_command(
+    volume: RestoreVolume,
+    clock: Clock,
+    *,
+    name: str,
+    own: OwnBuild,
+    plugins_root: Path,
+    traces: Path,
+    yes: bool,
+    stdin: TextIO,
+    stdout: TextIO,
+    stderr: TextIO,
+) -> int:
+    """백업 하나로 데이터베이스와 플러그인 폴더와 트레이스 폴더를 덮어쓴다(ADR 0068).
+
+    순서는 잠금(서버 잠금과 백업 잠금 둘) → 남은 `.partial` 치우기 → 받는 백업 확인(지우기 전에
+    읽기만 한다) → 무엇이 사라지는지 보이고 묻기 → 데이터베이스 → 플러그인 폴더 → 트레이스 폴더다.
+    잠금을 쥐지 못하거나 확인에서 어긋나거나 사용자가 거절하면 데이터베이스와 두 폴더는 그대로 두고
+    1로 끝난다(남은 `.partial`을 실패의 기록으로 바꾸는 것만 확인 앞에서 일어난다). 지우기 시작한
+    뒤의 실패는 단계를 알리고 1로 끝나며, 같은 백업으로 다시 치면 끝까지 간다.
+    """
+    try:
+        locks = volume.try_restore_locks()
+    except OSError as error:
+        stderr.write(f"백업 폴더를 읽지 못했다({type(error).__name__}).\n")
+        return EXIT_FAILED
+    if locks is None:
+        stderr.write(f"{RESTORE_BUSY_MESSAGE}\n")
+        return EXIT_FAILED
+    try:
+        return _restore_under_locks(
+            volume,
+            clock,
+            name=name,
+            own=own,
+            plugins_root=plugins_root,
+            traces=traces,
+            yes=yes,
+            stdin=stdin,
+            stdout=stdout,
+            stderr=stderr,
+        )
+    finally:
+        locks.release()
+
+
+def _restore_under_locks(
+    volume: RestoreVolume,
+    clock: Clock,
+    *,
+    name: str,
+    own: OwnBuild,
+    plugins_root: Path,
+    traces: Path,
+    yes: bool,
+    stdin: TextIO,
+    stdout: TextIO,
+    stderr: TextIO,
+) -> int:
+    try:
+        sweep_interrupted(volume, clock)
+    except OSError as error:
+        stderr.write(f"만들다 만 것을 치우지 못했다({type(error).__name__}).\n")
+    checked = _check_before_erasing(volume, name, own, plugins_root=plugins_root, traces=traces)
+    if isinstance(checked, str):
+        return _rejected(stderr, checked)
+    for line in restore_summary(name, checked, plugins_root=plugins_root, traces=traces):
+        stderr.write(f"{line}\n")
+    refusal = _confirmation_refusal(yes=yes, stdin=stdin, stderr=stderr)
+    if refusal is not None:
+        return _rejected(stderr, refusal)
+    stderr.write("복원한다.\n")
+    steps: list[tuple[RestoreStep, Callable[[], StepResult]]] = [
+        ("database", lambda: volume.restore_database(name)),
+        ("plugins", lambda: volume.restore_folder(name, PLUGINS_MEMBER, plugins_root)),
+        ("traces", lambda: volume.restore_folder(name, TRACES_MEMBER, traces)),
+    ]
+    for step, run_step in steps:
+        result = run_step()
+        if not result.ok:
+            write_tool_error(stderr, result.tool_error)
+            stderr.write(f"{restore_failure_text(step)}\n{RETRY_MESSAGE}\n")
+            return EXIT_FAILED
+    stdout.write(f"복원했다: {name}\n")
+    return EXIT_FINISHED
+
+
+def _rejected(stderr: TextIO, reason: str) -> int:
+    stderr.write(f"복원하지 않았다: {reason}\n")
+    return EXIT_FAILED
+
+
+def _check_before_erasing(
+    volume: RestoreVolume, name: str, own: OwnBuild, *, plugins_root: Path, traces: Path
+) -> Manifest | str:
+    """지우기 전에 받는 백업과 두 폴더를 읽기만 하며 본다. 어긋나면 까닭 한 줄이고, 맞으면 머리
+    정보다. 도구가 낸 오류 글은 데이터 줄을 거른 마지막 한 줄만 까닭 뒤에 붙인다. 앞의 확인에서
+    어긋나면 뒤의 확인은 하지 않는다."""
+    manifest = restore_problem(name, volume.inspect(name), own)
+    if isinstance(manifest, str):
+        return manifest
+    if not volume.usable_folder(plugins_root):
+        return NO_PLUGINS_FOLDER_REASON
+    if not volume.usable_folder(traces):
+        return NO_TRACES_FOLDER_REASON
+    if volume.folders_overlap(plugins_root, traces):
+        return OVERLAPPING_FOLDERS_REASON
+    checks: list[tuple[Callable[[], StepResult], str]] = [
+        (lambda: volume.verify_dump(name), DUMP_REASON),
+        (lambda: volume.verify_bundle(name, PLUGINS_MEMBER, plugins_root), PLUGINS_BUNDLE_REASON),
+        (lambda: volume.verify_bundle(name, TRACES_MEMBER, traces), TRACES_BUNDLE_REASON),
+    ]
+    for check, reason in checks:
+        result = check()
+        if not result.ok:
+            return f"{reason} {_one_line(result.tool_error)}".strip()
+    return manifest
+
+
+def _one_line(text: str) -> str:
+    """도구가 낸 글의 마지막 줄 하나. 데이터 줄은 거른 뒤의 것이다."""
+    lines = without_data_lines(text)
+    return lines[-1].strip() if lines else ""
+
+
+def _confirmation_refusal(*, yes: bool, stdin: TextIO, stderr: TextIO) -> str | None:
+    """`--yes`가 없으면 터미널에서 묻는다. 거절의 까닭이고, 확인을 받았으면 `None`이다."""
+    if yes:
+        return None
+    if not stdin.isatty():
+        return NOT_A_TERMINAL_MESSAGE.rstrip("\n")
+    stderr.write(_CONFIRM_PROMPT)
+    stderr.flush()
+    answer = stdin.readline().strip().lower()
+    return None if answer in _ANSWERS_YES else "확인하지 않았다."
 
 
 def _line_of(row: BackupRow) -> str:

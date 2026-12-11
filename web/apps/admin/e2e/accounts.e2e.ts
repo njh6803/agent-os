@@ -83,9 +83,15 @@ test("시스템 관리자가 만든 계정은 링크로 비밀번호를 정해 �
       link.getByRole("navigation").getByRole("link", { name: "계정", exact: true }),
     ).toHaveCount(0);
 
-    // 관리자는 계정 화면을 열어도 볼 수 없다는 안내만 본다.
+    // 경고가 붙은 항목의 이름은 "백업 확인 필요"라서 이름의 머리로 찾는다.
+    await expect(link.getByRole("navigation").getByRole("link", { name: /^백업/ })).toHaveCount(0);
+
+    // 관리자는 계정 화면을 열어도 볼 수 없다는 안내만 본다. 백업 화면도 같다.
     await link.goto(`${adminUrl}/accounts`);
     await expect(link.getByText("이 계정으로는 볼 수 없다")).toBeVisible();
+    await link.goto(`${adminUrl}/backups`);
+    await expect(link.getByText("이 계정으로는 볼 수 없다")).toBeVisible();
+    await expect(link.getByRole("button", { name: "지금 백업", exact: true })).toHaveCount(0);
 
     // 내 비밀번호 바꾸기. 틀린 지금 비밀번호는 그 칸 아래에 알리고, 맞으면 바꿨다는 알림이 선다.
     await account.click();

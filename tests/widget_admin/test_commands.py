@@ -31,11 +31,12 @@ from tests.postgres_support import (
     tables,
 )
 from tests.widget_admin.support import SECRET
+from tests.widget_admin.support import main_with_backups as main
 from tools.database_for_tests import ScopedDatabase
 
 from widget_admin import main as main_module
 from widget_admin.database import DatabaseUrl, MigrateResult, WidgetAdminDatabase
-from widget_admin.main import DATABASE_URL_ENV, main
+from widget_admin.main import DATABASE_URL_ENV
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
@@ -230,14 +231,23 @@ def test_serve는_연결_문자열_말고_다른_환경_변수와_파일을_읽�
 
 
 async def test_표가_뒤처진_데이터베이스에서_serve는_이유를_찍고_3으로_끝난다(
-    empty_database: ScopedDatabase,
+    empty_database: ScopedDatabase, tmp_path: Path
 ) -> None:
     env = {**_base_environment(), DATABASE_URL_ENV: empty_database.text()}
     port = closed_port()
 
     done = await asyncio.to_thread(
         subprocess.run,
-        [sys.executable, "-m", "widget_admin.main", "serve", "--port", str(port)],
+        [
+            sys.executable,
+            "-m",
+            "widget_admin.main",
+            "serve",
+            "--port",
+            str(port),
+            "--backups",
+            str(tmp_path / "backups"),
+        ],
         capture_output=True,
         env=env,
         timeout=120,

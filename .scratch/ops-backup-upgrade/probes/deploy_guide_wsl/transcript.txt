@@ -1,0 +1,1050 @@
+== 환경 ==
+Linux 6.18.58.1-microsoft-standard-WSL2 x86_64
+uid=0(root) gid=0(root) groups=0(root),1000(docker)
+/mnt/wsl/docker-desktop/cli-tools/usr/bin/docker
+docker info 이름=docker-desktop 운영체제=Docker Desktop 서버=29.9.2
+5.6.1
+
+$ [agent-os-guide-a] docker compose version
+Docker Compose version v5.6.1
+
+[종료 코드 0]
+
+$ [agent-os-guide-a] tar xzf '/mnt/c/project/agent-guide-walk-dist/agent-os-0.1.0-rc.1.tar.gz'
+
+
+[종료 코드 0]
+
+$ [agent-os-guide-a] cp .env.example .env && chmod 600 .env
+
+
+[종료 코드 0]
+
+$ [agent-os-guide-a] sed -i 's/^AGENT_OS_DATABASE_PASSWORD=.*/AGENT_OS_DATABASE_PASSWORD=<비밀>/; s/^WIDGET_ADMIN_DATABASE_PASSWORD=.*/WIDGET_ADMIN_DATABASE_PASSWORD=<비밀>/' .env
+
+
+[종료 코드 0]
+
+$ [agent-os-guide-a] stat -c '%a %U' .env | sed 's/^/.env 권한 소유: /'
+.env 권한 소유: 600 UNKNOWN
+
+[종료 코드 0]
+
+$ [agent-os-guide-a] openssl req -x509 -newkey rsa:2048 -nodes -keyout tls/privkey.pem -out tls/fullchain.pem -days 30 -subj '/CN=agent.example.com' -addext 'subjectAltName=DNS:agent.example.com' && echo 인증서를_만들었다
+인증서를_만들었다
+........+..+.......+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++*......+..+......+...+....+......+..+...+.......+...+.....+.......+.........+......+..+...+....+.....+.+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++*............+.............+...+.........+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+...+......+.+.....+.+...+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++*.+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++*.........+..+................+............+..+...+......+....+......+..+...+.+....................+......+..........+..+............+.........+.......+.....+............+.+.........+...+..+.......+......+..+................+......+...+..+...............+......+.............+..+....+........+..................+...+................+..............+.+...+...+..............+....+...........+...+............+....+......+..............................+...............+...+...+.....+...+....+......+.....+....+...+..+...+.........+.........+....+...+...+..+.......+...+..............+....+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+-----
+[종료 코드 0]
+
+$ [root] chown root:101 '/home/agent-guide-walk/a/agent-os-0.1.0-rc.1/tls/privkey.pem' && chmod 640 '/home/agent-guide-walk/a/agent-os-0.1.0-rc.1/tls/privkey.pem' && stat -c '%U:%g %a' '/home/agent-guide-walk/a/agent-os-0.1.0-rc.1/tls/privkey.pem'
+root:101 640
+
+[종료 코드 0]
+
+$ [agent-os-guide-a] openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out portal/keys/portal.pem && echo 개인키를_만들었다
+개인키를_만들었다
+......+.+..+.+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++*....+.....+...+....+........+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++*.+.+..+....+...+......+..+.......+........+.......+...........+...............+......+......+..........+..............+.+..+..........+..+......+..........+..+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+.....+.....+...+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++*........+.......+...+.........+...+.....+......+.......+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++*..+.+.....+.........+....+.........+...+...+..+....+.....+..........+...+........+...+.........+............+....+..+...+.+...+..+...+..................+...+....+..+....+......+...+..+......+...+....+.....+.+...............+...........+.........+.........+.......+...+...+............+.....+...+.............+..+...............+....+......+...+.....+......+...+.+..+...+....+..+......+.......+...+...+............+.........+.....+...+......+.......+...+..+....+.....+.+.........+.....+...+..........+...........+.......+........+....+.................+...+......+.+......+.........+...+..+...............+....+.....+......+.+....................+.......+...+..+.+......+...+........+....+......+...+......+...+.....+.............+...+..............+...+...+.+...+..+......+...+....+......+..+.........+...+......+.+.........+..+.............+..............+............+...+..........+..+....+..+............+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+[종료 코드 0]
+
+$ [root] chown root:10001 '/home/agent-guide-walk/a/agent-os-0.1.0-rc.1/portal/keys/portal.pem' && chmod 640 '/home/agent-guide-walk/a/agent-os-0.1.0-rc.1/portal/keys/portal.pem' && openssl pkey -in '/home/agent-guide-walk/a/agent-os-0.1.0-rc.1/portal/keys/portal.pem' -pubout > '/home/agent-guide-walk/portal.pub' && chown 1000:1000 '/home/agent-guide-walk/portal.pub' && head -1 '/home/agent-guide-walk/portal.pub'
+-----BEGIN PUBLIC KEY-----
+
+[종료 코드 0]
+
+$ [agent-os-guide-a] awk -v pub=/home/agent-guide-walk/portal.pub 'BEGIN{skip=0} /^-----BEGIN PUBLIC KEY-----/{while((getline l < pub)>0) print l; skip=1; next} skip&&/^-----END PUBLIC KEY-----/{skip=0; next} !skip{print}' site/sites.toml > site/sites.toml.new && mv site/sites.toml.new site/sites.toml && grep -c 'BEGIN PUBLIC KEY' site/sites.toml
+1
+
+[종료 코드 0]
+
+$ [agent-os-guide-a] docker compose up -d --wait --wait-timeout 600
+
+ Volume agent-os-guide-a_plugins Creating 
+ Volume agent-os-guide-a_plugins Creating 
+ Volume agent-os-guide-a_widget-backups Creating 
+ Volume agent-os-guide-a_widget-backups Creating 
+ Volume agent-os-guide-a_database Creating 
+ Volume agent-os-guide-a_database Creating 
+ Volume agent-os-guide-a_backups Creating 
+ Volume agent-os-guide-a_backups Creating 
+ Volume agent-os-guide-a_widget-database Creating 
+ Volume agent-os-guide-a_widget-database Creating 
+ Volume agent-os-guide-a_traces Creating 
+ Volume agent-os-guide-a_traces Creating 
+ Network agent-os-guide-a_default Creating 
+ Network agent-os-guide-a_default Creating 
+ Volume agent-os-guide-a_plugins Created 
+ Volume agent-os-guide-a_plugins Created 
+ Volume agent-os-guide-a_widget-backups Created 
+ Volume agent-os-guide-a_widget-backups Created 
+ Volume agent-os-guide-a_database Created 
+ Volume agent-os-guide-a_database Created 
+ Network agent-os-guide-a_default Created 
+ Network agent-os-guide-a_default Created 
+ Container agent-os-guide-a-admin-1 Creating 
+ Container agent-os-guide-a-widget-1 Creating 
+ Container agent-os-guide-a-proxy-1 Creating 
+ Container agent-os-guide-a-postgres-1 Creating 
+ Container agent-os-guide-a-portal-1 Creating 
+ Volume agent-os-guide-a_backups Created 
+ Volume agent-os-guide-a_backups Created 
+ Volume agent-os-guide-a_widget-database Created 
+ Volume agent-os-guide-a_widget-database Created 
+ Container agent-os-guide-a-widget-admin-postgres-1 Creating 
+ Volume agent-os-guide-a_traces Created 
+ Volume agent-os-guide-a_traces Created 
+ Container agent-os-guide-a-widget-1 Created 
+ Container agent-os-guide-a-postgres-1 Created 
+ Container agent-os-guide-a-migrate-1 Creating 
+ Container agent-os-guide-a-admin-1 Created 
+ Container agent-os-guide-a-proxy-1 Created 
+ Container agent-os-guide-a-portal-1 Created 
+ Container agent-os-guide-a-widget-admin-postgres-1 Created 
+ Container agent-os-guide-a-widget-admin-migrate-1 Creating 
+ Container agent-os-guide-a-migrate-1 Created 
+ Container agent-os-guide-a-serve-1 Creating 
+ Container agent-os-guide-a-widget-admin-migrate-1 Created 
+ Container agent-os-guide-a-widget-admin-1 Creating 
+ Container agent-os-guide-a-serve-1 Created 
+ Container agent-os-guide-a-widget-admin-1 Created 
+ Container agent-os-guide-a-admin-1 Starting 
+ Container agent-os-guide-a-portal-1 Starting 
+ Container agent-os-guide-a-postgres-1 Starting 
+ Container agent-os-guide-a-widget-1 Starting 
+ Container agent-os-guide-a-proxy-1 Starting 
+ Container agent-os-guide-a-widget-admin-postgres-1 Starting 
+ Container agent-os-guide-a-admin-1 Started 
+ Container agent-os-guide-a-portal-1 Started 
+ Container agent-os-guide-a-postgres-1 Started 
+ Container agent-os-guide-a-postgres-1 Waiting 
+ Container agent-os-guide-a-widget-1 Started 
+ Container agent-os-guide-a-proxy-1 Started 
+ Container agent-os-guide-a-widget-admin-postgres-1 Started 
+ Container agent-os-guide-a-widget-admin-postgres-1 Waiting 
+ Container agent-os-guide-a-postgres-1 Healthy 
+[종료 코드 0]
+
+$ [agent-os-guide-a] docker compose ps
+NAME                                       IMAGE                                                                              COMMAND                  SERVICE                 CREATED          STATUS                    PORTS
+agent-os-guide-a-admin-1                   agent-os-guide/agent-os-admin:0.1.0-rc.1                                           "/usr/bin/tini -- no…"   admin                   29 seconds ago   Up 23 seconds (healthy)   127.0.0.1:3000->3000/tcp
+agent-os-guide-a-portal-1                  agent-os-guide/agent-os-widget-test-page:0.1.0-rc.1                                "/usr/bin/tini -- no…"   portal                  29 seconds ago   Up 22 seconds (healthy)   3000/tcp
+agent-os-guide-a-postgres-1                postgres@sha256:b9f6b8ff03b62f3cfd9d9ba3fe56226a9991c79d3fb46fd46536263bf02be553   "docker-entrypoint.s…"   postgres                29 seconds ago   Up 22 seconds (healthy)   5432/tcp
+agent-os-guide-a-proxy-1                   nginx@sha256:583b7f2fce1cdb8da5ad5c39ebd3c33b98b87d493190e548bdee1fa8c619c311      "/docker-entrypoint.…"   proxy                   29 seconds ago   Up 19 seconds             0.0.0.0:80->8080/tcp, 0.0.0.0:443->8443/tcp, 0.0.0.0:8443->9443/tcp
+agent-os-guide-a-serve-1                   agent-os-guide/agent-os-runtime:0.1.0-rc.1                                         "/usr/bin/tini -- ag…"   serve                   26 seconds ago   Up 6 seconds (healthy)    8000/tcp
+agent-os-guide-a-widget-1                  agent-os-guide/agent-os-widget:0.1.0-rc.1                                          "/usr/bin/tini -- sh…"   widget                  29 seconds ago   Up 21 seconds (healthy)   3000/tcp
+agent-os-guide-a-widget-admin-1            agent-os-guide/agent-os-widget-admin:0.1.0-rc.1                                    "/usr/bin/tini -- wi…"   widget-admin            25 seconds ago   Up 7 seconds (healthy)    8100/tcp
+agent-os-guide-a-widget-admin-postgres-1   postgres@sha256:b9f6b8ff03b62f3cfd9d9ba3fe56226a9991c79d3fb46fd46536263bf02be553   "docker-entrypoint.s…"   widget-admin-postgres   29 seconds ago   Up 18 seconds (healthy)   5432/tcp
+
+[종료 코드 0]
+
+$ [agent-os-guide-a] printf "%s\n" "$PW" | docker compose exec -T serve agent-os operator system-admin "$OPNAME"
+시스템 관리자 guideop 계정을 만들었습니다.
+
+[종료 코드 0]
+
+$ [agent-os-guide-a] tar -C '/home/agent-guide-walk/echo-plugin' -cf - . | docker compose run --rm --no-deps -T --entrypoint tar serve -C /app/plugins -xf - && docker compose exec -T serve ls /app/plugins/agents
+assistant
+calc
+echo
+ Container agent-os-guide-a-serve-run-8f0d0f571753 Creating 
+ Container agent-os-guide-a-serve-run-8f0d0f571753 Created 
+[종료 코드 0]
+
+$ [agent-os-guide-a] docker compose exec -T widget-admin-postgres psql -U widget_admin -d widget_admin -v ON_ERROR_STOP=1 < ../widget-settings.sql
+INSERT 0 1
+
+[종료 코드 0]
+
+$ [agent-os-guide-a] docker compose exec -T serve sh -c 'cd /data/traces && find . -type f -exec sha256sum {} + | sort -k2'
+06df98cd1bce18ab47881bcf51496715658b5dcf3ba6e9bef2ed231c7eeb6510  ./f2f6aa43-4404-4eb0-80a4-21f2a7477555.jsonl
+
+[종료 코드 0]
+
+$ [agent-os-guide-a] docker compose run --rm --no-deps -T serve agent-os backup create --plugins-root /app/plugins --traces /data/traces --backups /data/backups
+백업을 만들었다: agent-os-backup-20261210T185433Z
+ Container agent-os-guide-a-serve-run-4e53266fe1f2 Creating 
+ Container agent-os-guide-a-serve-run-4e53266fe1f2 Created 
+백업을 만든다.
+[종료 코드 0]
+
+$ [agent-os-guide-a][pty, 입력 ] docker compose run --rm --no-deps widget-admin widget-admin backup create --backups /data/backups
+Container agent-os-guide-a-widget-admin-run-a28e56d1e3b1 [32mCreating[0m 
+Container agent-os-guide-a-widget-admin-run-a28e56d1e3b1 [32mCreated[0m 
+^@백업을 만든다.
+백업을 만들었다: widget-backup-20261210T185438Z
+
+[종료 코드 0]
+
+$ [agent-os-guide-a] docker compose run --rm --no-deps widget-admin widget-admin backup list --backups /data/backups
+widget-backup-20261210T185438Z  2026-12-10T18:54:38Z  20.0 KiB  성공  0.1.0-rc.1
+ Container agent-os-guide-a-widget-admin-run-f18a70d7ef7e Creating 
+ Container agent-os-guide-a-widget-admin-run-f18a70d7ef7e Created 
+[종료 코드 0]
+
+$ [agent-os-guide-a] docker compose run --rm --no-deps -T serve agent-os backup list --backups /data/backups
+agent-os-backup-20261210T185433Z  2026-12-10T18:54:33Z  50.0 KiB  성공  0.1.0-rc.1
+ Container agent-os-guide-a-serve-run-f83cd8182c6e Creating 
+ Container agent-os-guide-a-serve-run-f83cd8182c6e Created 
+[종료 코드 0]
+
+$ [agent-os-guide-a] docker compose stop serve widget-admin
+
+ Container agent-os-guide-a-serve-1 Stopping 
+ Container agent-os-guide-a-widget-admin-1 Stopping 
+ Container agent-os-guide-a-widget-admin-1 Stopped 
+ Container agent-os-guide-a-serve-1 Stopped 
+[종료 코드 0]
+
+$ [agent-os-guide-a] docker compose run --rm --no-deps -T serve agent-os backup create --plugins-root /app/plugins --traces /data/traces --backups /data/backups
+백업을 만들었다: agent-os-backup-20261210T185458Z
+ Container agent-os-guide-a-serve-run-bf2f49ef82f1 Creating 
+ Container agent-os-guide-a-serve-run-bf2f49ef82f1 Created 
+백업을 만든다.
+[종료 코드 0]
+
+$ [agent-os-guide-a] docker compose run --rm --no-deps -T widget-admin widget-admin backup create --backups /data/backups
+백업을 만들었다: widget-backup-20261210T185503Z
+ Container agent-os-guide-a-widget-admin-run-c09375ae243e Creating 
+ Container agent-os-guide-a-widget-admin-run-c09375ae243e Created 
+백업을 만든다.
+[종료 코드 0]
+
+$ [agent-os-guide-a] docker compose cp serve:/data/backups/agent-os-backup-20261210T185458Z.tar ../../out/ && docker compose cp widget-admin:/data/backups/widget-backup-20261210T185503Z.tar ../../out/ && stat -c '%u:%g %a %n' ../../out/agent-os-backup-20261210T185458Z.tar ../../out/widget-backup-20261210T185503Z.tar
+1000:1000 644 ../../out/agent-os-backup-20261210T185458Z.tar
+1000:1000 644 ../../out/widget-backup-20261210T185503Z.tar
+ agent-os-guide-a-serve-1 Copying agent-os-guide-a-serve-1:/data/backups/agent-os-backup-20261210T185458Z.tar to ../../out/
+ agent-os-guide-a-serve-1 Copied agent-os-guide-a-serve-1:/data/backups/agent-os-backup-20261210T185458Z.tar to ../../out/
+ agent-os-guide-a-widget-admin-1 Copying agent-os-guide-a-widget-admin-1:/data/backups/widget-backup-20261210T185503Z.tar to ../../out/
+ agent-os-guide-a-widget-admin-1 Copied agent-os-guide-a-widget-admin-1:/data/backups/widget-backup-20261210T185503Z.tar to ../../out/
+[종료 코드 0]
+
+$ [agent-os-guide-a] chmod 600 ../../out/agent-os-backup-20261210T185458Z.tar ../../out/widget-backup-20261210T185503Z.tar && sha256sum ../../out/agent-os-backup-20261210T185458Z.tar ../../out/widget-backup-20261210T185503Z.tar
+0a51c2cffeecc4edbf351f4383218992ffdacf715fd964cbae51c8beb5f800a7  ../../out/agent-os-backup-20261210T185458Z.tar
+72ec78804750f3a0209c0e4bc79e7881570b0f8ab2a38646fe3e59f24d29091c  ../../out/widget-backup-20261210T185503Z.tar
+
+[종료 코드 0]
+
+$ [agent-os-guide-a] docker compose stop
+
+ Container agent-os-guide-a-widget-admin-1 Stopping 
+ Container agent-os-guide-a-widget-1 Stopping 
+ Container agent-os-guide-a-admin-1 Stopping 
+ Container agent-os-guide-a-proxy-1 Stopping 
+ Container agent-os-guide-a-serve-1 Stopping 
+ Container agent-os-guide-a-portal-1 Stopping 
+ Container agent-os-guide-a-widget-admin-1 Stopped 
+ Container agent-os-guide-a-widget-admin-migrate-1 Stopping 
+ Container agent-os-guide-a-serve-1 Stopped 
+ Container agent-os-guide-a-migrate-1 Stopping 
+ Container agent-os-guide-a-widget-admin-migrate-1 Stopped 
+ Container agent-os-guide-a-widget-admin-postgres-1 Stopping 
+ Container agent-os-guide-a-migrate-1 Stopped 
+ Container agent-os-guide-a-postgres-1 Stopping 
+ Container agent-os-guide-a-widget-1 Stopped 
+ Container agent-os-guide-a-portal-1 Stopped 
+ Container agent-os-guide-a-admin-1 Stopped 
+ Container agent-os-guide-a-proxy-1 Stopped 
+ Container agent-os-guide-a-postgres-1 Stopped 
+ Container agent-os-guide-a-widget-admin-postgres-1 Stopped 
+[종료 코드 0]
+
+$ [root] tar -C '/home/agent-guide-walk/a' -cpf '/home/agent-guide-walk/out/folder.tar' agent-os-0.1.0-rc.1 && tar -C '/home/agent-guide-walk/b' -xpf '/home/agent-guide-walk/out/folder.tar' && stat -c '%U:%g %a' '/home/agent-guide-walk/b/agent-os-0.1.0-rc.1/tls/privkey.pem' '/home/agent-guide-walk/b/agent-os-0.1.0-rc.1/portal/keys/portal.pem' '/home/agent-guide-walk/b/agent-os-0.1.0-rc.1/.env' && ls '/home/agent-guide-walk/b'
+root:101 640
+root:10001 640
+UNKNOWN:1000 600
+agent-os-0.1.0-rc.1
+
+[종료 코드 0]
+
+$ [agent-os-guide-b] docker volume ls --quiet --filter label=com.docker.compose.project=agent-os-guide-b | wc -l
+0
+
+[종료 코드 0]
+
+$ [agent-os-guide-b] docker compose up -d --wait --wait-timeout 600 postgres widget-admin-postgres
+
+ Network agent-os-guide-b_default Creating 
+ Network agent-os-guide-b_default Creating 
+ Volume agent-os-guide-b_database Creating 
+ Volume agent-os-guide-b_database Creating 
+ Volume agent-os-guide-b_widget-database Creating 
+ Volume agent-os-guide-b_widget-database Creating 
+ Volume agent-os-guide-b_database Created 
+ Volume agent-os-guide-b_database Created 
+ Volume agent-os-guide-b_widget-database Created 
+ Volume agent-os-guide-b_widget-database Created 
+ Network agent-os-guide-b_default Created 
+ Network agent-os-guide-b_default Created 
+ Container agent-os-guide-b-widget-admin-postgres-1 Creating 
+ Container agent-os-guide-b-postgres-1 Creating 
+ Container agent-os-guide-b-postgres-1 Created 
+ Container agent-os-guide-b-widget-admin-postgres-1 Created 
+ Container agent-os-guide-b-widget-admin-postgres-1 Starting 
+ Container agent-os-guide-b-postgres-1 Starting 
+ Container agent-os-guide-b-widget-admin-postgres-1 Started 
+ Container agent-os-guide-b-postgres-1 Started 
+ Container agent-os-guide-b-postgres-1 Waiting 
+ Container agent-os-guide-b-widget-admin-postgres-1 Waiting 
+ Container agent-os-guide-b-widget-admin-postgres-1 Healthy 
+ Container agent-os-guide-b-postgres-1 Healthy 
+[종료 코드 0]
+
+$ [agent-os-guide-b] docker compose run --rm --no-deps -T --entrypoint sh serve -c 'set -C; cat > /data/backups/agent-os-backup-20261210T185458Z.tar' < ../../out/agent-os-backup-20261210T185458Z.tar
+
+ Volume agent-os-guide-b_traces Creating 
+ Volume agent-os-guide-b_traces Creating 
+ Volume agent-os-guide-b_plugins Creating 
+ Volume agent-os-guide-b_plugins Creating 
+ Volume agent-os-guide-b_backups Creating 
+ Volume agent-os-guide-b_backups Creating 
+ Volume agent-os-guide-b_traces Created 
+ Volume agent-os-guide-b_traces Created 
+ Volume agent-os-guide-b_plugins Created 
+ Volume agent-os-guide-b_plugins Created 
+ Volume agent-os-guide-b_backups Created 
+ Volume agent-os-guide-b_backups Created 
+ Container agent-os-guide-b-serve-run-d7c862bc82f2 Creating 
+ Container agent-os-guide-b-serve-run-d7c862bc82f2 Created 
+[종료 코드 0]
+
+$ [agent-os-guide-b] docker compose run --rm --no-deps -T --entrypoint stat serve -c '%u:%g %a %s' /data/backups/agent-os-backup-20261210T185458Z.tar
+10001:10001 644 51200
+ Container agent-os-guide-b-serve-run-4037adf770a3 Creating 
+ Container agent-os-guide-b-serve-run-4037adf770a3 Created 
+[종료 코드 0]
+
+$ [agent-os-guide-b] docker compose run --rm --no-deps -T --entrypoint sh widget-admin -c 'set -C; cat > /data/backups/widget-backup-20261210T185503Z.tar' < ../../out/widget-backup-20261210T185503Z.tar
+
+ Volume agent-os-guide-b_widget-backups Creating 
+ Volume agent-os-guide-b_widget-backups Creating 
+ Volume agent-os-guide-b_widget-backups Created 
+ Volume agent-os-guide-b_widget-backups Created 
+ Container agent-os-guide-b-widget-admin-run-a7cd19c54e60 Creating 
+ Container agent-os-guide-b-widget-admin-run-a7cd19c54e60 Created 
+[종료 코드 0]
+
+$ [agent-os-guide-b] docker compose run --rm --no-deps -T --entrypoint stat widget-admin -c '%u:%g %a %s' /data/backups/widget-backup-20261210T185503Z.tar
+10001:10001 644 20480
+ Container agent-os-guide-b-widget-admin-run-91280dc9d4c5 Creating 
+ Container agent-os-guide-b-widget-admin-run-91280dc9d4c5 Created 
+[종료 코드 0]
+
+$ [agent-os-guide-b] docker compose run --rm --no-deps -T --entrypoint sha256sum serve /data/backups/agent-os-backup-20261210T185458Z.tar
+0a51c2cffeecc4edbf351f4383218992ffdacf715fd964cbae51c8beb5f800a7  /data/backups/agent-os-backup-20261210T185458Z.tar
+ Container agent-os-guide-b-serve-run-3a674f11c019 Creating 
+ Container agent-os-guide-b-serve-run-3a674f11c019 Created 
+[종료 코드 0]
+
+$ [agent-os-guide-b] docker compose run --rm --no-deps -T --entrypoint sh serve -c 'set -C; cat > /data/backups/agent-os-backup-20261210T185458Z.tar' < ../../out/agent-os-backup-20261210T185458Z.tar
+
+ Container agent-os-guide-b-serve-run-f4e624a77cb5 Creating 
+ Container agent-os-guide-b-serve-run-f4e624a77cb5 Created 
+sh: 1: cannot create /data/backups/agent-os-backup-20261210T185458Z.tar: File exists
+[종료 코드 2]
+
+$ [agent-os-guide-b] docker compose run --rm --no-deps -T --entrypoint sha256sum serve /data/backups/agent-os-backup-20261210T185458Z.tar
+0a51c2cffeecc4edbf351f4383218992ffdacf715fd964cbae51c8beb5f800a7  /data/backups/agent-os-backup-20261210T185458Z.tar
+ Container agent-os-guide-b-serve-run-5e1774fdc95c Creating 
+ Container agent-os-guide-b-serve-run-5e1774fdc95c Created 
+[종료 코드 0]
+
+$ [agent-os-guide-b] head -c 4096 ../../out/agent-os-backup-20261210T185458Z.tar > ../../out/walk-partial.tar && docker compose run --rm --no-deps -T --entrypoint sh serve -c 'set -C; cat > /data/backups/walk-partial.tar' < ../../out/walk-partial.tar
+
+ Container agent-os-guide-b-serve-run-8e86e2196bdc Creating 
+ Container agent-os-guide-b-serve-run-8e86e2196bdc Created 
+[종료 코드 0]
+
+$ [agent-os-guide-b] docker compose run --rm --no-deps -T serve agent-os backup restore walk-partial --yes --plugins-root /app/plugins --traces /data/traces --backups /data/backups
+
+ Container agent-os-guide-b-serve-run-f6065820e4e4 Creating 
+ Container agent-os-guide-b-serve-run-f6065820e4e4 Created 
+복원하지 않았다: 백업 이름의 꼴이 아니다.
+[종료 코드 1]
+
+$ [agent-os-guide-b] docker compose run --rm --no-deps -T --entrypoint sh serve -c 'set -C; cat > /data/backups/walk-partial.tar' < ../../out/walk-partial.tar
+
+ Container agent-os-guide-b-serve-run-92bc28bc16b3 Creating 
+ Container agent-os-guide-b-serve-run-92bc28bc16b3 Created 
+sh: 1: cannot create /data/backups/walk-partial.tar: File exists
+[종료 코드 2]
+
+$ [agent-os-guide-b] docker compose run --rm --no-deps -T --entrypoint rm serve /data/backups/walk-partial.tar
+
+ Container agent-os-guide-b-serve-run-d0405c8238ee Creating 
+ Container agent-os-guide-b-serve-run-d0405c8238ee Created 
+[종료 코드 0]
+
+$ [agent-os-guide-b] docker compose run --rm --no-deps -T --entrypoint sh serve -c 'set -C; cat > /data/backups/walk-partial.tar' < ../../out/walk-partial.tar && docker compose run --rm --no-deps -T --entrypoint rm serve /data/backups/walk-partial.tar
+
+ Container agent-os-guide-b-serve-run-9c82796024c4 Creating 
+ Container agent-os-guide-b-serve-run-9c82796024c4 Created 
+ Container agent-os-guide-b-serve-run-b84c624571e8 Creating 
+ Container agent-os-guide-b-serve-run-b84c624571e8 Created 
+[종료 코드 0]
+
+$ [agent-os-guide-b] head -c 2048 ../../out/widget-backup-20261210T185503Z.tar > ../../out/walk-wpartial.tar && docker compose run --rm --no-deps -T --entrypoint sh widget-admin -c 'set -C; cat > /data/backups/walk-wpartial.tar' < ../../out/walk-wpartial.tar
+
+ Container agent-os-guide-b-widget-admin-run-9896e7e36063 Creating 
+ Container agent-os-guide-b-widget-admin-run-9896e7e36063 Created 
+[종료 코드 0]
+
+$ [agent-os-guide-b] docker compose run --rm --no-deps -T --entrypoint sh widget-admin -c 'set -C; cat > /data/backups/walk-wpartial.tar' < ../../out/walk-wpartial.tar
+
+ Container agent-os-guide-b-widget-admin-run-d495ff68e2b6 Creating 
+ Container agent-os-guide-b-widget-admin-run-d495ff68e2b6 Created 
+sh: 1: cannot create /data/backups/walk-wpartial.tar: File exists
+[종료 코드 2]
+
+$ [agent-os-guide-b] docker compose run --rm --no-deps -T --entrypoint rm widget-admin /data/backups/walk-wpartial.tar
+
+ Container agent-os-guide-b-widget-admin-run-7b4239f94180 Creating 
+ Container agent-os-guide-b-widget-admin-run-7b4239f94180 Created 
+[종료 코드 0]
+
+$ [agent-os-guide-b] docker compose run --rm --no-deps -T --entrypoint sh widget-admin -c 'set -C; cat > /data/backups/walk-wpartial.tar' < ../../out/walk-wpartial.tar && docker compose run --rm --no-deps -T --entrypoint rm widget-admin /data/backups/walk-wpartial.tar
+
+ Container agent-os-guide-b-widget-admin-run-04266460bf22 Creating 
+ Container agent-os-guide-b-widget-admin-run-04266460bf22 Created 
+ Container agent-os-guide-b-widget-admin-run-25cd225192b2 Creating 
+ Container agent-os-guide-b-widget-admin-run-25cd225192b2 Created 
+[종료 코드 0]
+
+$ [agent-os-guide-b] docker compose run --rm --no-deps -T serve agent-os backup restore agent-os-backup-20261210T185458Z --plugins-root /app/plugins --traces /data/traces --backups /data/backups
+
+ Container agent-os-guide-b-serve-run-27ef48d15486 Creating 
+ Container agent-os-guide-b-serve-run-27ef48d15486 Created 
+복원할 백업: agent-os-backup-20261210T185458Z
+  만든 판: 0.1.0-rc.1
+  시작한 때: 2026-12-10T18:54:58Z
+  트리거: 서버 명령
+지금 데이터에서 사라지는 것:
+  - Agent OS 데이터베이스의 모든 표와 줄
+  - 플러그인 폴더(/app/plugins)의 모든 내용
+  - 트레이스 폴더(/data/traces)의 모든 내용
+지금 데이터를 남기려면 먼저 `agent-os backup create`를 친다.
+복원하지 않았다: 터미널이 아니다. 확인 없이 덮으려면 --yes를 준다.
+[종료 코드 1]
+
+$ [agent-os-guide-b][pty, 입력 y ] docker compose run --rm --no-deps serve agent-os backup restore agent-os-backup-20261210T185458Z --plugins-root /app/plugins --traces /data/traces --backups /data/backups
+y
+Container agent-os-guide-b-serve-run-e4cff7cfa55a [32mCreating[0m 
+Container agent-os-guide-b-serve-run-e4cff7cfa55a [32mCreated[0m 
+y
+복원할 백업: agent-os-backup-20261210T185458Z
+  만든 판: 0.1.0-rc.1
+  시작한 때: 2026-12-10T18:54:58Z
+  트리거: 서버 명령
+지금 데이터에서 사라지는 것:
+  - Agent OS 데이터베이스의 모든 표와 줄
+  - 플러그인 폴더(/app/plugins)의 모든 내용
+  - 트레이스 폴더(/data/traces)의 모든 내용
+지금 데이터를 남기려면 먼저 `agent-os backup create`를 친다.
+계속하려면 y를 친다 [y/N]: 복원한다.
+복원했다: agent-os-backup-20261210T185458Z
+
+[종료 코드 0]
+
+$ [agent-os-guide-b] docker compose run --rm --no-deps -T widget-admin widget-admin backup restore widget-backup-20261210T185503Z --yes --backups /data/backups
+복원했다: widget-backup-20261210T185503Z
+ Container agent-os-guide-b-widget-admin-run-ea5827850608 Creating 
+ Container agent-os-guide-b-widget-admin-run-ea5827850608 Created 
+복원할 백업: widget-backup-20261210T185503Z
+  만든 판: 0.1.0-rc.1
+  시작한 때: 2026-12-10T18:55:03Z
+  트리거: 서버 명령
+지금 데이터에서 사라지는 것:
+  - 위젯 쪽 데이터베이스의 모든 표와 줄
+지금 데이터를 남기려면 먼저 `widget-admin backup create`를 친다.
+복원한다.
+[종료 코드 0]
+
+$ [agent-os-guide-b] docker compose run --rm --no-deps -T widget-admin widget-admin backup restore widget-backup-20261210T185503Z --backups /data/backups
+
+ Container agent-os-guide-b-widget-admin-run-c755e4c14707 Creating 
+ Container agent-os-guide-b-widget-admin-run-c755e4c14707 Created 
+복원할 백업: widget-backup-20261210T185503Z
+  만든 판: 0.1.0-rc.1
+  시작한 때: 2026-12-10T18:55:03Z
+  트리거: 서버 명령
+지금 데이터에서 사라지는 것:
+  - 위젯 쪽 데이터베이스의 모든 표와 줄
+지금 데이터를 남기려면 먼저 `widget-admin backup create`를 친다.
+복원하지 않았다: 터미널이 아니다. 확인 없이 덮으려면 --yes를 준다.
+[종료 코드 1]
+
+$ [agent-os-guide-b] docker compose up -d --wait --wait-timeout 600
+
+ Container agent-os-guide-b-widget-admin-postgres-1 Running 
+ Container agent-os-guide-b-postgres-1 Running 
+ Container agent-os-guide-b-widget-1 Creating 
+ Container agent-os-guide-b-proxy-1 Creating 
+ Container agent-os-guide-b-admin-1 Creating 
+ Container agent-os-guide-b-portal-1 Creating 
+ Container agent-os-guide-b-migrate-1 Creating 
+ Container agent-os-guide-b-widget-admin-migrate-1 Creating 
+ Container agent-os-guide-b-widget-1 Created 
+ Container agent-os-guide-b-proxy-1 Created 
+ Container agent-os-guide-b-migrate-1 Created 
+ Container agent-os-guide-b-serve-1 Creating 
+ Container agent-os-guide-b-admin-1 Created 
+ Container agent-os-guide-b-widget-admin-migrate-1 Created 
+ Container agent-os-guide-b-widget-admin-1 Creating 
+ Container agent-os-guide-b-portal-1 Created 
+ Container agent-os-guide-b-serve-1 Created 
+ Container agent-os-guide-b-widget-admin-1 Created 
+ Container agent-os-guide-b-admin-1 Starting 
+ Container agent-os-guide-b-widget-admin-postgres-1 Waiting 
+ Container agent-os-guide-b-widget-1 Starting 
+ Container agent-os-guide-b-postgres-1 Waiting 
+ Container agent-os-guide-b-portal-1 Starting 
+ Container agent-os-guide-b-proxy-1 Starting 
+ Container agent-os-guide-b-widget-admin-postgres-1 Healthy 
+ Container agent-os-guide-b-widget-admin-migrate-1 Starting 
+ Container agent-os-guide-b-postgres-1 Healthy 
+ Container agent-os-guide-b-migrate-1 Starting 
+ Container agent-os-guide-b-admin-1 Started 
+ Container agent-os-guide-b-widget-1 Started 
+ Container agent-os-guide-b-portal-1 Started 
+ Container agent-os-guide-b-proxy-1 Started 
+ Container agent-os-guide-b-widget-admin-migrate-1 Started 
+ Container agent-os-guide-b-widget-admin-migrate-1 Waiting 
+ Container agent-os-guide-b-migrate-1 Started 
+ Container agent-os-guide-b-migrate-1 Waiting 
+ Container agent-os-guide-b-widget-admin-migrate-1 Exited 
+ Container agent-os-guide-b-widget-admin-1 Starting 
+ Container agent-os-guide-b-widget-admin-1 Started 
+ Container agent-os-guide-b-migrate-1 Exited 
+ Container agent-os-guide-b-serve-1 Starting 
+ Container agent-os-guide-b-serve-1 Started 
+ Container agent-os-guide-b-postgres-1 Waiting 
+ Container agent-os-guide-b-proxy-1 Waiting 
+ Container agent-os-guide-b-widget-admin-postgres-1 Waiting 
+ Container agent-os-guide-b-widget-1 Waiting 
+ Container agent-os-guide-b-serve-1 Waiting 
+ Container agent-os-guide-b-admin-1 Waiting 
+ Container agent-os-guide-b-portal-1 Waiting 
+ Container agent-os-guide-b-migrate-1 Waiting 
+ Container agent-os-guide-b-widget-admin-migrate-1 Waiting 
+ Container agent-os-guide-b-widget-admin-1 Waiting 
+ Container agent-os-guide-b-widget-admin-postgres-1 Healthy 
+ Container agent-os-guide-b-postgres-1 Healthy 
+ Container agent-os-guide-b-proxy-1 Healthy 
+ Container agent-os-guide-b-widget-1 Healthy 
+ Container agent-os-guide-b-admin-1 Healthy 
+ Container agent-os-guide-b-widget-admin-migrate-1 Exited 
+ Container agent-os-guide-b-portal-1 Healthy 
+ Container agent-os-guide-b-migrate-1 Exited 
+ Containe[종료 코드 0]
+
+$ [agent-os-guide-b] docker compose logs migrate
+migrate-1  | 표가 이미 마지막 판(0003)입니다.
+
+[종료 코드 0]
+
+$ [agent-os-guide-b] docker compose exec -T serve sh -c 'cd /data/traces && find . -type f -exec sha256sum {} + | sort -k2'
+06df98cd1bce18ab47881bcf51496715658b5dcf3ba6e9bef2ed231c7eeb6510  ./f2f6aa43-4404-4eb0-80a4-21f2a7477555.jsonl
+
+[종료 코드 0]
+
+$ [agent-os-guide-b] docker compose exec -T serve ls /app/plugins/agents
+assistant
+calc
+echo
+
+[종료 코드 0]
+
+$ [agent-os-guide-b] docker compose exec -T serve agent-os operator rotate-key
+서명 키를 새로 만들어 바꿨습니다. 도는 `serve`는 10초 안에 새 키를 씁니다. 10초가 지나면 옛 키로 서명한 짧은 로그인 쿠키는 받지 않지만, 갱신으로 로그인은 이어집니다.
+
+[종료 코드 0]
+
+$ [agent-os-guide-b] docker compose stop serve widget-admin
+
+ Container agent-os-guide-b-serve-1 Stopping 
+ Container agent-os-guide-b-widget-admin-1 Stopping 
+ Container agent-os-guide-b-serve-1 Stopped 
+ Container agent-os-guide-b-widget-admin-1 Stopped 
+[종료 코드 0]
+
+$ [agent-os-guide-b] docker compose run --rm --no-deps -T serve agent-os backup create --plugins-root /app/plugins --traces /data/traces --backups /data/backups
+백업을 만들었다: agent-os-backup-20261210T185729Z
+ Container agent-os-guide-b-serve-run-b6a94dc0109e Creating 
+ Container agent-os-guide-b-serve-run-b6a94dc0109e Created 
+백업을 만든다.
+[종료 코드 0]
+
+$ [agent-os-guide-b] docker compose run --rm --no-deps -T widget-admin widget-admin backup create --backups /data/backups
+백업을 만들었다: widget-backup-20261210T185734Z
+ Container agent-os-guide-b-widget-admin-run-9884b90e83cb Creating 
+ Container agent-os-guide-b-widget-admin-run-9884b90e83cb Created 
+백업을 만든다.
+[종료 코드 0]
+
+$ [agent-os-guide-b] docker compose cp serve:/data/backups/agent-os-backup-20261210T185729Z.tar ../../out2/ && docker compose cp widget-admin:/data/backups/widget-backup-20261210T185734Z.tar ../../out2/ && ls ../../out2
+agent-os-backup-20261210T185729Z.tar
+widget-backup-20261210T185734Z.tar
+ agent-os-guide-b-serve-1 Copying agent-os-guide-b-serve-1:/data/backups/agent-os-backup-20261210T185729Z.tar to ../../out2/
+ agent-os-guide-b-serve-1 Copied agent-os-guide-b-serve-1:/data/backups/agent-os-backup-20261210T185729Z.tar to ../../out2/
+ agent-os-guide-b-widget-admin-1 Copying agent-os-guide-b-widget-admin-1:/data/backups/widget-backup-20261210T185734Z.tar to ../../out2/
+ agent-os-guide-b-widget-admin-1 Copied agent-os-guide-b-widget-admin-1:/data/backups/widget-backup-20261210T185734Z.tar to ../../out2/
+[종료 코드 0]
+
+$ [agent-os-guide-b] cp -a agent-os-0.1.0-rc.1 agent-os-0.1.0-rc.1.before
+
+cp: cannot open 'agent-os-0.1.0-rc.1/tls/privkey.pem' for reading: Permission denied
+cp: cannot open 'agent-os-0.1.0-rc.1/portal/keys/portal.pem' for reading: Permission denied
+[종료 코드 1]
+
+$ [root] rm -rf '/home/agent-guide-walk/b/agent-os-0.1.0-rc.1.before' && cp -a '/home/agent-guide-walk/b/agent-os-0.1.0-rc.1' '/home/agent-guide-walk/b/agent-os-0.1.0-rc.1.before' && stat -c '%U:%g %a' '/home/agent-guide-walk/b/agent-os-0.1.0-rc.1.before/tls/privkey.pem'
+root:101 640
+
+[종료 코드 0]
+
+$ [agent-os-guide-b] tar xzf '/mnt/c/project/agent-guide-walk-dist/agent-os-0.1.0-rc.2.tar.gz' && ls
+agent-os-0.1.0-rc.2
+
+[종료 코드 0]
+
+$ [agent-os-guide-b] cp ../../new/agent-os-0.1.0-rc.2/compose.yaml compose.yaml && sed -i 's/^AGENT_OS_VERSION=.*/AGENT_OS_VERSION=0.1.0-rc.2/' .env && grep '^AGENT_OS_VERSION=' .env
+AGENT_OS_VERSION=0.1.0-rc.2
+
+[종료 코드 0]
+
+$ [agent-os-guide-b] docker compose up -d --wait --wait-timeout 600
+
+ Container agent-os-guide-b-proxy-1 Running 
+ Container agent-os-guide-b-postgres-1 Running 
+ Container agent-os-guide-b-widget-admin-postgres-1 Running 
+ Container agent-os-guide-b-admin-1 Recreate 
+ Container agent-os-guide-b-migrate-1 Recreate 
+ Container agent-os-guide-b-widget-1 Recreate 
+ Container agent-os-guide-b-widget-admin-migrate-1 Recreate 
+ Container agent-os-guide-b-portal-1 Recreate 
+ Container agent-os-guide-b-migrate-1 Recreated 
+ Container agent-os-guide-b-serve-1 Recreate 
+ Container agent-os-guide-b-widget-admin-migrate-1 Recreated 
+ Container agent-os-guide-b-widget-admin-1 Recreate 
+ Container agent-os-guide-b-serve-1 Recreated 
+ Container agent-os-guide-b-widget-1 Recreated 
+ Container agent-os-guide-b-admin-1 Recreated 
+ Container agent-os-guide-b-portal-1 Recreated 
+ Container agent-os-guide-b-widget-admin-1 Recreated 
+ Container agent-os-guide-b-widget-1 Starting 
+ Container agent-os-guide-b-postgres-1 Waiting 
+ Container agent-os-guide-b-admin-1 Starting 
+ Container agent-os-guide-b-widget-admin-postgres-1 Waiting 
+ Container agent-os-guide-b-portal-1 Starting 
+ Container agent-os-guide-b-postgres-1 Healthy 
+ Container agent-os-guide-b-migrate-1 Starting 
+ Container agent-os-guide-b-widget-admin-postgres-1 Healthy 
+ Container agent-os-guide-b-widget-admin-migrate-1 Starting 
+ Container agent-os-guide-b-widget-1 Started 
+ Container agent-os-guide-b-admin-1 Started 
+ Container agent-os-guide-b-portal-1 Started 
+ Container agent-os-guide-b-migrate-1 Started 
+ Container agent-os-guide-b-migrate-1 Waiting 
+ Container agent-os-guide-b-widget-admin-migrate-1 Started 
+ Container agent-os-guide-b-widget-admin-migrate-1 Waiting 
+ Container agent-os-guide-b-widget-admin-migrate-1 Exited 
+ Container agent-os-guide-b-widget-admin-1 Starting 
+ Container agent-os-guide-b-widget-admin-1 Started 
+ Container agent-os-guide-b-migrate-1 Exited 
+ Container agent-os-guide-b-serve-1 Starting 
+ Container agent-os-guide-b-serve-1 Started 
+ Container agent-os-guide-b-portal-1 Waiting 
+ Container agent-os-guide-b-serve-1 Waiting 
+ Container agent-os-guide-b-admin-1 Waiting 
+ Container agent-os-guide-b-proxy-1 Waiting 
+ Container agent-os-guide-b-migrate-1 Waiting 
+ Container agent-os-guide-b-widget-1 Waiting 
+ Container agent-os-guide-b-widget-admin-postgres-1 Waiting 
+ Container agent-os-guide-b-widget-admin-1 Waiting 
+ Container agent-os-guide-b-postgres-1 Waiting 
+ Container agent-os-guide-b-widget-admin-migrate-1 Waiting 
+ Container agent-os-guide-b-portal-1 Healthy 
+ Container agent-os-guide-b-admin-1 Healthy 
+ Container agent-os-guide-b-proxy-1 Healthy 
+ Container agent-os-guide-b-migrate-1 Exited 
+ Container agent-os-guide-b-widget-1 Healthy 
+ Container agent-os-guide-b-postgres-1 Healthy 
+ Container agent-os-guide-b-widget-admin-postgres-1 Healthy 
+ Container agent-os-guide-b-widget-admin-migrate-1 Exited 
+ Container agent-os-guide-b-widget-admin-1 Healthy 
+ Container agent-os-guide-b-serve-1 Healthy 
+[종료 코드 0]
+
+$ [agent-os-guide-b] docker compose ps serve --format '{{.Image}}'
+agent-os-guide/agent-os-runtime:0.1.0-rc.2
+
+[종료 코드 0]
+
+$ [agent-os-guide-b] docker compose stop serve widget-admin
+
+ Container agent-os-guide-b-serve-1 Stopping 
+ Container agent-os-guide-b-widget-admin-1 Stopping 
+ Container agent-os-guide-b-widget-admin-1 Stopped 
+ Container agent-os-guide-b-serve-1 Stopped 
+[종료 코드 0]
+
+$ [agent-os-guide-b] docker compose run --rm --no-deps -T serve agent-os backup create --plugins-root /app/plugins --traces /data/traces --backups /data/backups
+백업을 만들었다: agent-os-backup-20261210T185804Z
+ Container agent-os-guide-b-serve-run-5f85b29cd844 Creating 
+ Container agent-os-guide-b-serve-run-5f85b29cd844 Created 
+백업을 만든다.
+[종료 코드 0]
+
+$ [agent-os-guide-b] cp ../agent-os-0.1.0-rc.1.before/compose.yaml compose.yaml && cp ../agent-os-0.1.0-rc.1.before/.env .env && grep '^AGENT_OS_VERSION=' .env
+AGENT_OS_VERSION=0.1.0-rc.1
+
+[종료 코드 0]
+
+$ [agent-os-guide-b] docker compose up -d --wait --wait-timeout 600 postgres widget-admin-postgres
+
+ Container agent-os-guide-b-widget-admin-postgres-1 Running 
+ Container agent-os-guide-b-postgres-1 Running 
+ Container agent-os-guide-b-widget-admin-postgres-1 Waiting 
+ Container agent-os-guide-b-postgres-1 Waiting 
+ Container agent-os-guide-b-widget-admin-postgres-1 Healthy 
+ Container agent-os-guide-b-postgres-1 Healthy 
+[종료 코드 0]
+
+$ [agent-os-guide-b] docker compose run --rm --no-deps -T serve agent-os backup restore agent-os-backup-20261210T185729Z --yes --plugins-root /app/plugins --traces /data/traces --backups /data/backups
+복원했다: agent-os-backup-20261210T185729Z
+ Container agent-os-guide-b-serve-run-870bba3d0ffa Creating 
+ Container agent-os-guide-b-serve-run-870bba3d0ffa Created 
+복원할 백업: agent-os-backup-20261210T185729Z
+  만든 판: 0.1.0-rc.1
+  시작한 때: 2026-12-10T18:57:29Z
+  트리거: 서버 명령
+지금 데이터에서 사라지는 것:
+  - Agent OS 데이터베이스의 모든 표와 줄
+  - 플러그인 폴더(/app/plugins)의 모든 내용
+  - 트레이스 폴더(/data/traces)의 모든 내용
+지금 데이터를 남기려면 먼저 `agent-os backup create`를 친다.
+복원한다.
+[종료 코드 0]
+
+$ [agent-os-guide-b] docker compose run --rm --no-deps -T widget-admin widget-admin backup restore widget-backup-20261210T185734Z --yes --backups /data/backups
+복원했다: widget-backup-20261210T185734Z
+ Container agent-os-guide-b-widget-admin-run-f32c818844e8 Creating 
+ Container agent-os-guide-b-widget-admin-run-f32c818844e8 Created 
+복원할 백업: widget-backup-20261210T185734Z
+  만든 판: 0.1.0-rc.1
+  시작한 때: 2026-12-10T18:57:34Z
+  트리거: 서버 명령
+지금 데이터에서 사라지는 것:
+  - 위젯 쪽 데이터베이스의 모든 표와 줄
+지금 데이터를 남기려면 먼저 `widget-admin backup create`를 친다.
+복원한다.
+[종료 코드 0]
+
+$ [agent-os-guide-b] docker compose up -d --wait --wait-timeout 600
+
+ Container agent-os-guide-b-postgres-1 Running 
+ Container agent-os-guide-b-proxy-1 Running 
+ Container agent-os-guide-b-widget-admin-postgres-1 Running 
+ Container agent-os-guide-b-migrate-1 Recreate 
+ Container agent-os-guide-b-admin-1 Recreate 
+ Container agent-os-guide-b-portal-1 Recreate 
+ Container agent-os-guide-b-widget-1 Recreate 
+ Container agent-os-guide-b-widget-admin-migrate-1 Recreate 
+ Container agent-os-guide-b-migrate-1 Recreated 
+ Container agent-os-guide-b-serve-1 Recreate 
+ Container agent-os-guide-b-widget-admin-migrate-1 Recreated 
+ Container agent-os-guide-b-widget-admin-1 Recreate 
+ Container agent-os-guide-b-serve-1 Recreated 
+ Container agent-os-guide-b-admin-1 Recreated 
+ Container agent-os-guide-b-widget-admin-1 Recreated 
+ Container agent-os-guide-b-widget-1 Recreated 
+ Container agent-os-guide-b-portal-1 Recreated 
+ Container agent-os-guide-b-admin-1 Starting 
+ Container agent-os-guide-b-widget-1 Starting 
+ Container agent-os-guide-b-postgres-1 Waiting 
+ Container agent-os-guide-b-portal-1 Starting 
+ Container agent-os-guide-b-widget-admin-postgres-1 Waiting 
+ Container agent-os-guide-b-postgres-1 Healthy 
+ Container agent-os-guide-b-migrate-1 Starting 
+ Container agent-os-guide-b-widget-admin-postgres-1 Healthy 
+ Container agent-os-guide-b-widget-admin-migrate-1 Starting 
+ Container agent-os-guide-b-admin-1 Started 
+ Container agent-os-guide-b-widget-1 Started 
+ Container agent-os-guide-b-portal-1 Started 
+ Container agent-os-guide-b-migrate-1 Started 
+ Container agent-os-guide-b-migrate-1 Waiting 
+ Container agent-os-guide-b-widget-admin-migrate-1 Started 
+ Container agent-os-guide-b-widget-admin-migrate-1 Waiting 
+ Container agent-os-guide-b-widget-admin-migrate-1 Exited 
+ Container agent-os-guide-b-widget-admin-1 Starting 
+ Container agent-os-guide-b-widget-admin-1 Started 
+ Container agent-os-guide-b-migrate-1 Exited 
+ Container agent-os-guide-b-serve-1 Starting 
+ Container agent-os-guide-b-serve-1 Started 
+ Container agent-os-guide-b-postgres-1 Waiting 
+ Container agent-os-guide-b-admin-1 Waiting 
+ Container agent-os-guide-b-proxy-1 Waiting 
+ Container agent-os-guide-b-migrate-1 Waiting 
+ Container agent-os-guide-b-widget-1 Waiting 
+ Container agent-os-guide-b-widget-admin-migrate-1 Waiting 
+ Container agent-os-guide-b-serve-1 Waiting 
+ Container agent-os-guide-b-widget-admin-postgres-1 Waiting 
+ Container agent-os-guide-b-widget-admin-1 Waiting 
+ Container agent-os-guide-b-portal-1 Waiting 
+ Container agent-os-guide-b-widget-admin-postgres-1 Healthy 
+ Container agent-os-guide-b-admin-1 Healthy 
+ Container agent-os-guide-b-proxy-1 Healthy 
+ Container agent-os-guide-b-postgres-1 Healthy 
+ Container agent-os-guide-b-widget-1 Healthy 
+ Container agent-os-guide-b-migrate-1 Exited 
+ Container agent-os-guide-b-widget-admin-migrate-1 Exited 
+ Container agent-os-guide-b-portal-1 Healthy 
+ Container agent-os-guide-b-widget-admin-1 Healthy 
+ Container agent-os-guide-b-serve-1 Healthy 
+[종료 코드 0]
+
+$ [agent-os-guide-b] docker compose ps serve --format '{{.Image}}'
+agent-os-guide/agent-os-runtime:0.1.0-rc.1
+
+[종료 코드 0]
+
+$ [agent-os-guide-b] docker compose run --rm --no-deps -T --entrypoint ls serve /usr/share/agent-os/plugins/agents
+assistant
+calc
+ Container agent-os-guide-b-serve-run-07b11472e43d Creating 
+ Container agent-os-guide-b-serve-run-07b11472e43d Created 
+[종료 코드 0]
+
+$ [agent-os-guide-b] docker compose run --rm --no-deps -T --entrypoint ls serve /usr/share/agent-os/plugins/mcp
+doc-search
+everything
+ Container agent-os-guide-b-serve-run-4949b7fbb640 Creating 
+ Container agent-os-guide-b-serve-run-4949b7fbb640 Created 
+[종료 코드 0]
+
+$ [agent-os-guide-b] docker compose run --rm --no-deps -T --entrypoint ls serve /usr/share/agent-os/plugins/skills
+answer-format
+cite-sources
+ Container agent-os-guide-b-serve-run-c35cf9d8a3ab Creating 
+ Container agent-os-guide-b-serve-run-c35cf9d8a3ab Created 
+[종료 코드 0]
+
+$ [agent-os-guide-b] docker compose run --rm --no-deps -T --entrypoint ls serve /usr/share/agent-os/plugins/models
+claude-opus-5
+ Container agent-os-guide-b-serve-run-98a12f65f628 Creating 
+ Container agent-os-guide-b-serve-run-98a12f65f628 Created 
+[종료 코드 0]
+
+$ [agent-os-guide-b] docker compose run --rm --no-deps -T --entrypoint sh serve -c 'echo operator-edit >> /app/plugins/agents/calc/plugin.toml && echo operator-note > /app/plugins/agents/calc/extra.txt && ls /app/plugins/agents/calc'
+agent.py
+extra.txt
+plugin.toml
+ Container agent-os-guide-b-serve-run-d2ee9eea37a8 Creating 
+ Container agent-os-guide-b-serve-run-d2ee9eea37a8 Created 
+[종료 코드 0]
+
+$ [agent-os-guide-b] docker compose cp serve:/app/plugins/agents/calc ../../out/calc.before && ls ../../out/calc.before && tail -n 1 ../../out/calc.before/plugin.toml && stat -c '%u:%g' ../../out/calc.before
+agent.py
+extra.txt
+plugin.toml
+operator-edit
+1000:1000
+ agent-os-guide-b-serve-1 Copying agent-os-guide-b-serve-1:/app/plugins/agents/calc to ../../out/calc.before
+ agent-os-guide-b-serve-1 Copied agent-os-guide-b-serve-1:/app/plugins/agents/calc to ../../out/calc.before
+[종료 코드 0]
+
+$ [agent-os-guide-b] docker compose run --rm --no-deps -T --entrypoint cp serve -r /usr/share/agent-os/plugins/agents/calc /app/plugins/agents/ && docker compose run --rm --no-deps -T --entrypoint sh serve -c 'ls /app/plugins/agents/calc; tail -c 60 /app/plugins/agents/calc/plugin.toml; ls -ld /app/plugins/agents/calc/calc 2>&1'
+agent.py
+extra.txt
+plugin.toml
+agent:Calc"
+mcp = ["everything"]
+skills = ["answer-format"]
+ls: cannot access '/app/plugins/agents/calc/calc': No such file or directory
+ Container agent-os-guide-b-serve-run-0e9f943ad0ac Creating 
+ Container agent-os-guide-b-serve-run-0e9f943ad0ac Created 
+ Container agent-os-guide-b-serve-run-1f36930b701c Creating 
+ Container agent-os-guide-b-serve-run-1f36930b701c Created 
+[종료 코드 2]
+
+$ [agent-os-guide-b] docker compose run --rm --no-deps -T --entrypoint rm serve -rf /app/plugins/agents/calc && docker compose run --rm --no-deps -T --entrypoint cp serve -r /usr/share/agent-os/plugins/agents/calc /app/plugins/agents/ && docker compose run --rm --no-deps -T --entrypoint stat serve -c '%u:%g %n' /app/plugins/agents/calc /app/plugins/agents/calc/plugin.toml
+10001:10001 /app/plugins/agents/calc
+10001:10001 /app/plugins/agents/calc/plugin.toml
+ Container agent-os-guide-b-serve-run-7ef7ead76e94 Creating 
+ Container agent-os-guide-b-serve-run-7ef7ead76e94 Created 
+ Container agent-os-guide-b-serve-run-8d6627bff318 Creating 
+ Container agent-os-guide-b-serve-run-8d6627bff318 Created 
+ Container agent-os-guide-b-serve-run-6b9b874247cc Creating 
+ Container agent-os-guide-b-serve-run-6b9b874247cc Created 
+[종료 코드 0]
+
+$ crontab (root, 줄 셋)
+* * * * * cd /home/agent-guide-walk/b/agent-os-0.1.0-rc.1 && docker compose run --rm --no-deps -T widget-admin widget-admin backup create --backups /data/backups --keep 2 >> /home/agent-guide-walk/cron-good.log 2>&1
+* * * * * cd /home/agent-guide-walk/b/agent-os-0.1.0-rc.1 && docker compose run --rm --no-deps widget-admin widget-admin backup list --backups /data/backups >> /home/agent-guide-walk/cron-notty.log 2>&1
+* * * * * docker compose run --rm --no-deps -T widget-admin widget-admin backup list --backups /data/backups >> /home/agent-guide-walk/cron-nocd.log 2>&1
+
+$ [agent-os-guide-b] docker compose run --rm --no-deps -T widget-admin widget-admin backup create --backups /data/backups --keep 2
+백업을 만들었다: widget-backup-20261210T190012Z
+ Container agent-os-guide-b-widget-admin-run-7a040eaee460 Creating 
+ Container agent-os-guide-b-widget-admin-run-7a040eaee460 Created 
+백업을 만든다.
+오래된 백업을 지웠다: widget-backup-20261210T185734Z
+[종료 코드 0]
+
+$ [agent-os-guide-b] docker compose run --rm --no-deps -T widget-admin widget-admin backup create --backups /data/backups --keep 2
+백업을 만들었다: widget-backup-20261210T190017Z
+ Container agent-os-guide-b-widget-admin-run-3ad4b32b313e Creating 
+ Container agent-os-guide-b-widget-admin-run-3ad4b32b313e Created 
+백업을 만든다.
+오래된 백업을 지웠다: widget-backup-20261210T190004Z
+[종료 코드 0]
+
+$ [agent-os-guide-b] docker compose run --rm --no-deps -T widget-admin widget-admin backup create --backups /data/backups --keep 2
+백업을 만들었다: widget-backup-20261210T190021Z
+ Container agent-os-guide-b-widget-admin-run-39ab079213c6 Creating 
+ Container agent-os-guide-b-widget-admin-run-39ab079213c6 Created 
+백업을 만든다.
+오래된 백업을 지웠다: widget-backup-20261210T190012Z
+[종료 코드 0]
+
+$ [agent-os-guide-b] docker compose run --rm --no-deps -T widget-admin widget-admin backup list --backups /data/backups
+widget-backup-20261210T190021Z  2026-12-10T19:00:21Z  20.0 KiB  성공  0.1.0-rc.1
+widget-backup-20261210T190017Z  2026-12-10T19:00:17Z  20.0 KiB  성공  0.1.0-rc.1
+ Container agent-os-guide-b-widget-admin-run-f5e484c15c3e Creating 
+ Container agent-os-guide-b-widget-admin-run-f5e484c15c3e Created 
+[종료 코드 0]
+
+$ [agent-os-guide-a] docker compose down --volumes --remove-orphans --timeout 10
+
+ Container agent-os-guide-a-portal-1 Stopping 
+ Container agent-os-guide-a-proxy-1 Stopping 
+ Container agent-os-guide-a-widget-1 Stopping 
+ Container agent-os-guide-a-widget-admin-1 Stopping 
+ Container agent-os-guide-a-admin-1 Stopping 
+ Container agent-os-guide-a-serve-1 Stopping 
+ Container agent-os-guide-a-portal-1 Stopped 
+ Container agent-os-guide-a-portal-1 Removing 
+ Container agent-os-guide-a-proxy-1 Stopped 
+ Container agent-os-guide-a-proxy-1 Removing 
+ Container agent-os-guide-a-serve-1 Stopped 
+ Container agent-os-guide-a-serve-1 Removing 
+ Container agent-os-guide-a-widget-1 Stopped 
+ Container agent-os-guide-a-widget-1 Removing 
+ Container agent-os-guide-a-widget-admin-1 Stopped 
+ Container agent-os-guide-a-widget-admin-1 Removing 
+ Container agent-os-guide-a-admin-1 Stopped 
+ Container agent-os-guide-a-admin-1 Removing 
+ Container agent-os-guide-a-portal-1 Removed 
+ Container agent-os-guide-a-widget-1 Removed 
+ Container agent-os-guide-a-admin-1 Removed 
+ Container agent-os-guide-a-serve-1 Removed 
+ Container agent-os-guide-a-proxy-1 Removed 
+ Container agent-os-guide-a-widget-admin-1 Removed 
+ Container agent-os-guide-a-migrate-1 Stopping 
+ Container agent-os-guide-a-widget-admin-migrate-1 Stopping 
+ Container agent-os-guide-a-migrate-1 Stopped 
+ Container agent-os-guide-a-migrate-1 Removing 
+ Container agent-os-guide-a-widget-admin-migrate-1 Stopped 
+ Container agent-os-guide-a-widget-admin-migrate-1 Removing 
+ Container agent-os-guide-a-migrate-1 Removed 
+ Container agent-os-guide-a-postgres-1 Stopping 
+ Container agent-os-guide-a-postgres-1 Stopped 
+ Container agent-os-guide-a-postgres-1 Removing 
+ Container agent-os-guide-a-widget-admin-migrate-1 Removed 
+ Container agent-os-guide-a-widget-admin-postgres-1 Stopping 
+ Container agent-os-guide-a-widget-admin-postgres-1 Stopped 
+ Container agent-os-guide-a-widget-admin-postgres-1 Removing 
+ Container agent-os-guide-a-postgres-1 Removed 
+ Container agent-os-guide-a-widget-admin-postgres-1 Removed 
+ Volume agent-os-guide-a_backups Removing 
+ Volume agent-os-guide-a_widget-backups Removing 
+ Volume agent-os-guide-a_traces Removing 
+ Volume agent-os-guide-a_widget-database Removing 
+ Network agent-os-guide-a_default Removing 
+ Volume agent-os-guide-a_plugins Removing 
+ Volume agent-os-guide-a_database Removing 
+ Volume agent-os-guide-a_backups Removed 
+ Volume agent-os-guide-a_widget-backups Removed 
+ Volume agent-os-guide-a_traces Removed 
+ Volume agent-os-guide-a_widget-database Removed 
+ Volume agent-os-guide-a_plugins Removed 
+ Volume agent-os-guide-a_database Removed 
+ Network agent-os-guide-a_default Removed 
+[종료 코드 0]
+
+$ [agent-os-guide-a] docker compose down --volumes --remove-orphans --timeout 10
+
+
+[종료 코드 0]
+
+$ [agent-os-guide-a] docker compose down --volumes --remove-orphans --timeout 10
+
+
+[종료 코드 0]
+
+$ [agent-os-guide-b] docker compose down --volumes --remove-orphans --timeout 10
+
+ Container agent-os-guide-b-portal-1 Stopping 
+ Container agent-os-guide-b-widget-admin-1 Stopping 
+ Container agent-os-guide-b-admin-1 Stopping 
+ Container agent-os-guide-b-serve-1 Stopping 
+ Container agent-os-guide-b-proxy-1 Stopping 
+ Container agent-os-guide-b-widget-1 Stopping 
+ Container agent-os-guide-b-portal-1 Stopped 
+ Container agent-os-guide-b-portal-1 Removing 
+ Container agent-os-guide-b-portal-1 Removed 
+ Container agent-os-guide-b-widget-1 Stopped 
+ Container agent-os-guide-b-widget-1 Removing 
+ Container agent-os-guide-b-widget-1 Removed 
+ Container agent-os-guide-b-admin-1 Stopped 
+ Container agent-os-guide-b-admin-1 Removing 
+ Container agent-os-guide-b-admin-1 Removed 
+ Container agent-os-guide-b-widget-admin-1 Stopped 
+ Container agent-os-guide-b-widget-admin-1 Removing 
+ Container agent-os-guide-b-proxy-1 Stopped 
+ Container agent-os-guide-b-proxy-1 Removing 
+ Container agent-os-guide-b-serve-1 Stopped 
+ Container agent-os-guide-b-serve-1 Removing 
+ Container agent-os-guide-b-widget-admin-1 Removed 
+ Container agent-os-guide-b-widget-admin-migrate-1 Stopping 
+ Container agent-os-guide-b-widget-admin-migrate-1 Stopped 
+ Container agent-os-guide-b-widget-admin-migrate-1 Removing 
+ Container agent-os-guide-b-proxy-1 Removed 
+ Container agent-os-guide-b-widget-admin-migrate-1 Removed 
+ Container agent-os-guide-b-widget-admin-postgres-1 Stopping 
+ Container agent-os-guide-b-serve-1 Removed 
+ Container agent-os-guide-b-migrate-1 Stopping 
+ Container agent-os-guide-b-migrate-1 Stopped 
+ Container agent-os-guide-b-migrate-1 Removing 
+ Container agent-os-guide-b-migrate-1 Removed 
+ Container agent-os-guide-b-postgres-1 Stopping 
+ Container agent-os-guide-b-widget-admin-postgres-1 Stopped 
+ Container agent-os-guide-b-widget-admin-postgres-1 Removing 
+ Container agent-os-guide-b-widget-admin-postgres-1 Removed 
+ Container agent-os-guide-b-postgres-1 Stopped 
+ Container agent-os-guide-b-postgres-1 Removing 
+ Container agent-os-guide-b-postgres-1 Removed 
+ Network agent-os-guide-b_default Removing 
+ Volume agent-os-guide-b_widget-backups Removing 
+ Volume agent-os-guide-b_plugins Removing 
+ Volume agent-os-guide-b_backups Removing 
+ Volume agent-os-guide-b_widget-database Removing 
+ Volume agent-os-guide-b_database Removing 
+ Volume agent-os-guide-b_traces Removing 
+ Volume agent-os-guide-b_widget-backups Removed 
+ Volume agent-os-guide-b_plugins Removed 
+ Volume agent-os-guide-b_backups Removed 
+ Volume agent-os-guide-b_traces Removed 
+ Volume agent-os-guide-b_widget-database Removed 
+ Volume agent-os-guide-b_database Removed 
+ Network agent-os-guide-b_default Removed 
+[종료 코드 0]
+
+$ [agent-os-guide-b] docker compose down --volumes --remove-orphans --timeout 10
+
+
+[종료 코드 0]
+
+$ [agent-os-guide-b] docker compose down --volumes --remove-orphans --timeout 10
+
+
+[종료 코드 0]

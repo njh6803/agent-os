@@ -104,7 +104,7 @@ class ResumeArgs:
 
 @dataclass(frozen=True)
 class ServeArgs:
-    """관리 API 와 채널을 세우는 데 필요한 값 여덟. 비밀은 없다 — 비밀은 환경변수로만 온다.
+    """관리 API 와 채널을 세우는 데 필요한 값 아홉. 비밀은 없다 — 비밀은 환경변수로만 온다.
 
     사이트 파일은 공개 키라 비밀이 아니고 경로로 받는다. 없음은 받아들일 사이트가 없다는 뜻이다(ADR
     0023). 실행 타임아웃의 없음은 core 의 기본값이고, 전역 동시 실행 상한의 없음은 HTTP 채널의
@@ -116,6 +116,7 @@ class ServeArgs:
     model: str | None
     traces: Path
     plugins_root: Path
+    backups: Path
     site_file: Path | None
     run_timeout_seconds: int | None
     end_user_concurrent_runs: int | None
@@ -148,6 +149,17 @@ class BackupCreateArgs:
     plugins_root: Path
     traces: Path
     backups: Path
+
+
+@dataclass(frozen=True)
+class BackupRestoreArgs:
+    """`backup restore` 의 백업 이름과 폴더 셋과 확인 생략. 폴더 셋은 기본값이 없다."""
+
+    name: str
+    plugins_root: Path
+    traces: Path
+    backups: Path
+    yes: bool
 
 
 @dataclass(frozen=True)
@@ -231,6 +243,24 @@ def build_parser() -> argparse.ArgumentParser:
         "--traces", type=Path, required=True, help="백업에 담을 트레이스 디렉터리"
     )
     backup_create.add_argument("--backups", type=Path, required=True, help="백업 폴더")
+    backup_restore = backup_commands.add_parser(
+        "restore",
+        help=(
+            "백업 하나로 데이터베이스와 플러그인 폴더와 트레이스 폴더를 덮는다."
+            " 서버를 멈추고 데이터베이스만 띄운 채 친다"
+        ),
+    )
+    backup_restore.add_argument("name", help="복원할 백업의 이름(backup list 가 찍는 이름)")
+    backup_restore.add_argument(
+        "--plugins-root", type=Path, required=True, help="백업으로 덮을 플러그인 디렉터리"
+    )
+    backup_restore.add_argument(
+        "--traces", type=Path, required=True, help="백업으로 덮을 트레이스 디렉터리"
+    )
+    backup_restore.add_argument("--backups", type=Path, required=True, help="백업 폴더")
+    backup_restore.add_argument(
+        "--yes", action="store_true", help="무엇이 사라지는지 보이고도 묻지 않고 복원한다"
+    )
     backup_list = backup_commands.add_parser(
         "list", help="백업 폴더의 백업을 이름, 시작한 때, 크기, 상태, 만든 판으로 찍는다"
     )
@@ -277,6 +307,12 @@ def build_parser() -> argparse.ArgumentParser:
             "모든 사이트를 합친 최종 사용자 경로의 동시 실행 수. 넘으면 429 다 "
             f"(기본 {DEFAULT_CONCURRENT_RUNS})"
         ),
+    )
+    # 기본값이 없다. 상대 경로 기본값이면 같은 작업 폴더에서 뜨는 서버들이 같은 `.server.lock`을
+    # 다퉈 둘째가 뜨지 않는다(명세 ops-backup-upgrade "서버 명령"). 서버를 띄우는 자리마다 자기
+    # 폴더를 준다. 서버는 이 폴더의 `.server.lock`을 떠 있는 내내 쥔다.
+    serve_parser.add_argument(
+        "--backups", type=Path, required=True, help="백업 폴더. 서버가 떠 있는 내내 잠금을 쥔다"
     )
     _add_model(serve_parser)
     _add_directories(serve_parser)
@@ -375,6 +411,7 @@ def parse_args(
     | SystemAdminArgs
     | RotateKeyArgs
     | BackupCreateArgs
+    | BackupRestoreArgs
     | BackupListArgs
 ):
     parser = build_parser()
@@ -387,6 +424,14 @@ def parse_args(
                 plugins_root=Path(namespace.plugins_root),
                 traces=Path(namespace.traces),
                 backups=Path(namespace.backups),
+            )
+        if namespace.backup_command == "restore":
+            return BackupRestoreArgs(
+                name=str(namespace.name),
+                plugins_root=Path(namespace.plugins_root),
+                traces=Path(namespace.traces),
+                backups=Path(namespace.backups),
+                yes=bool(namespace.yes),
             )
         if namespace.backup_command == "list":
             return BackupListArgs(backups=Path(namespace.backups))
@@ -410,6 +455,7 @@ def parse_args(
             model=model,
             traces=traces,
             plugins_root=plugins_root,
+            backups=Path(namespace.backups),
             site_file=None if site_file is None else Path(site_file),
             run_timeout_seconds=None if run_timeout is None else int(run_timeout),
             end_user_concurrent_runs=None if concurrent_runs is None else int(concurrent_runs),

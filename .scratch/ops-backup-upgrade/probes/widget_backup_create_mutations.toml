@@ -1,0 +1,134 @@
+# 티켓 02(위젯 쪽 백업 만들기와 목록 명령)의 시험이 지키는 방어선을 변이로 본다. 시험을 먼저 써서 구현에
+# 맞췄고, 시험이 빨강을 본 적이 없는 자리(구현이 없던 때의 가져오기 실패는 빼고)를 골랐다.
+# 돌리기: PYTHONUTF8=1 uv run python tools/mutate.py .scratch/ops-backup-upgrade/probes/widget_backup_create_mutations.toml
+# 테스트 데이터베이스 컨테이너가 떠 있어야 한다(compose.test.yaml).
+
+[[mutation]]
+name = "남길 개수를 세는 것이 서버 명령이 만든 것을 가리지 않는다"
+tests = ["tests/widget_admin/test_backup_command.py", "-k", "세지_않는_것을"]
+expect = "red"
+expect_output = ["지워진 파일: widget-backup-20261203T010000Z.tar, 남은 파일: ['"]
+
+[[mutation.edit]]
+file = "widget-admin/src/widget_admin/backups.py"
+old = '''
+    counted = [row for row in rows if row.status == "success" and row.trigger_kind == "command"]
+'''
+new = '''
+    counted = [row for row in rows if row.status == "success"]
+'''
+
+[[mutation]]
+name = "만들기가 실패해도 오래된 백업을 지운다"
+tests = ["tests/widget_admin/test_backup_command.py", "-k", "만들기가_실패하면_아무것도"]
+expect = "red"
+expect_output = ["실패한 뒤 남은 파일: ['"]
+
+[[mutation.edit]]
+file = "widget-admin/src/widget_admin/backup_command.py"
+old = '''
+        if keep is not None and result.reason is None:
+'''
+new = '''
+        if keep is not None:
+'''
+
+[[mutation]]
+name = "가장 최근 것부터 지운다"
+tests = ["tests/widget_admin/test_backup_rules.py", "-k", "지울_것은"]
+expect = "red"
+expect_output = ["지울 것: ['widget-backup-20261203T010000Z'"]
+
+[[mutation.edit]]
+file = "widget-admin/src/widget_admin/backups.py"
+old = '''
+    counted.sort(key=_order, reverse=True)
+    return [row.name for row in counted[keep:]]
+'''
+new = '''
+    counted.sort(key=_order)
+    return [row.name for row in counted[keep:]]
+'''
+
+[[mutation]]
+name = "서버의 주소 환경 변수를 도구의 환경에 싣는다"
+tests = ["tests/widget_admin/test_backup_command.py", "-k", "도구에는_비밀번호가"]
+expect = "red"
+expect_output = ["assert 'postgresql://"]
+
+[[mutation.edit]]
+file = "widget-admin/src/widget_admin/backups.py"
+old = '''
+        environment = {k: v for k, v in os.environ.items() if k not in dropped}
+'''
+new = '''
+        environment = dict(os.environ)
+'''
+
+[[mutation]]
+name = "잠금이 되지 않는 파일시스템도 도는 중이라고 한다"
+tests = ["tests/widget_admin/test_backup_command.py", "-k", "잠금을_걸지_못하는_까닭이"]
+expect = "red"
+expect_output = ["받은 글: '다른 백업이나 복원이 도는 중이다."]
+
+[[mutation.edit]]
+file = "widget-admin/src/widget_admin/backups.py"
+old = '''
+        if isinstance(error, BlockingIOError | PermissionError):
+            return None
+        raise  # 잠금이 되지 않는 파일시스템 같은 것은 "도는 중"이 아니라 폴더를 쓰지 못한 것이다
+'''
+new = '''
+        return None
+'''
+
+[[mutation]]
+name = "목록이 잠금 없이도 만들다 만 것을 치운다"
+tests = ["tests/widget_admin/test_backup_command.py", "-k", "백업이_도는_중이면"]
+expect = "red"
+expect_output = ["도는 중인 파일이 치워졌다: []"]
+
+[[mutation.edit]]
+file = "widget-admin/src/widget_admin/backup_command.py"
+old = '''
+        if lock is not None:
+            sweep_interrupted(volume, clock)
+'''
+new = '''
+        sweep_interrupted(volume, clock)
+'''
+
+[[mutation]]
+name = "시간대가 없는 시각도 머리 정보로 받는다"
+tests = ["tests/widget_admin/test_backup_rules.py", "-k", "시간대가_없는_시각"]
+expect = "red"
+expect_output = ["can't compare offset-naive and offset-aware datetimes"]
+
+[[mutation.edit]]
+file = "widget-admin/src/widget_admin/backups.py"
+old = '''
+    # 시간대가 없는 시각은 읽지 못한 기록으로 본다. 시간대가 있는 시각과 견주면 정렬이 죽는다.
+    started_at: AwareDatetime
+    trigger: CommandTrigger | NowTrigger | ScheduleTrigger
+'''
+new = '''
+    started_at: datetime
+    trigger: CommandTrigger | NowTrigger | ScheduleTrigger
+'''
+
+[[mutation]]
+name = "기록 이름의 번호를 셋부터 붙인다"
+tests = ["tests/widget_admin/test_backup_command.py", "-k", "같은_이름의_백업이_이미"]
+expect = "red"
+expect_output = ["AssertionError: 받은 파일 이름: ['"]
+
+[[mutation.edit]]
+file = "widget-admin/src/widget_admin/backups.py"
+old = '''
+    number = 2
+    while True:
+'''
+new = '''
+    number = 3
+    while True:
+'''
