@@ -843,15 +843,21 @@ def _skim(path: Path, members: list[str]) -> str | None:
 def _copy_member(path: Path, member: str, target: IO[bytes]) -> None:
     """묶음의 멤버 하나를 `target`에 옮기고 처음 위치로 돌려 둔다."""
     with tarfile.open(path, mode="r:") as outer:
-        # 링크가 가리키는 곳을 따라가다 순환에 걸리지 않게, 일반 파일일 때만 내용을 연다.
-        if not outer.getmember(member).isfile():
-            raise _MissingMember(member)
-        source = outer.extractfile(member)
-        if source is None:
-            raise _MissingMember(member)
-        shutil.copyfileobj(source, target)
+        shutil.copyfileobj(_open_file_member(outer, member), target)
     target.flush()
     target.seek(0)
+
+
+def _open_file_member(outer: tarfile.TarFile, member: str) -> IO[bytes]:
+    """바깥 묶음의 멤버가 일반 파일일 때만 내용을 연다. 링크, 하드 링크, 디렉터리면
+    `_MissingMember`다. 링크를 따라 열면 자기를 가리키는 링크에서 순환에 걸려 `RecursionError`가
+    난다(티켓 16·17)."""
+    if not outer.getmember(member).isfile():
+        raise _MissingMember(member)
+    opened = outer.extractfile(member)
+    if opened is None:
+        raise _MissingMember(member)
+    return opened
 
 
 @contextmanager
@@ -860,10 +866,7 @@ def _bundle(path: Path, member: str) -> Generator[tarfile.TarFile]:
     잘린 묶음이 지나가지 않게 한다. tar는 끝 표시를 만나면 멈춰 gzip의 꼬리(검사 합과 크기)를 읽지
     않으므로 gzip을 직접 연다."""
     with tarfile.open(path, mode="r:") as outer:
-        inner = outer.extractfile(member)
-        if inner is None:
-            raise _MissingMember(member)
-        with gzip.GzipFile(fileobj=inner) as unzipped:
+        with gzip.GzipFile(fileobj=_open_file_member(outer, member)) as unzipped:
             with tarfile.open(fileobj=unzipped, mode="r|") as bundle:
                 yield bundle
             while unzipped.read(_PIPE_CHUNK):

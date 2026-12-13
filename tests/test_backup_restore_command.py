@@ -431,6 +431,52 @@ async def test_덤프_멤버가_일반_파일이_아닌_백업은_1이고_데이
     assert folders.tree(folders.traces) == traces
 
 
+@pytest.mark.parametrize(
+    ("member", "reason"),
+    [("plugins.tar.gz", "플러그인 묶음"), ("traces.tar.gz", "트레이스 묶음")],
+    ids=["플러그인", "트레이스"],
+)
+async def test_폴더_묶음_멤버가_자기를_가리키는_링크인_백업은_1이고_데이터가_그대로다(
+    member: str,
+    reason: str,
+    database: ScopedDatabase,
+    folders: Folders,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """링크를 따라 멤버를 열면 순환에 걸려 `RecursionError`가 난다(티켓 17). 트레이스백이 아니라
+    글 한 줄의 거절이어야 하고, 지우기 전에 읽기만 하는 확인에서 멈춰 데이터가 그대로여야 한다."""
+    name = _make_backup(database, folders, monkeypatch)
+    path = folders.backups / f"{name}.tar"
+    members = _read_members(path)
+    with tarfile.open(path, mode="w") as archive:
+        for member_name, data in members:
+            info = tarfile.TarInfo(member_name)
+            if member_name == member:
+                info.type = tarfile.SYMTYPE
+                info.linkname = member
+                archive.addfile(info)
+            else:
+                info.size = len(data)
+                archive.addfile(info, io.BytesIO(data))
+    await _add_table(database)
+    await _add_account(database, "added")
+    plugins, traces = folders.tree(folders.plugins), folders.tree(folders.traces)
+    capsys.readouterr()
+    code = main(folders.restore_args(name))
+    captured = capsys.readouterr()
+    assert code == 1, captured.err
+    assert captured.out == ""
+    assert "복원하지 않았다: " in captured.err
+    assert reason in captured.err, f"받은 글: {captured.err!r}"
+    assert f"{member}를 찾지 못했다." in captured.err
+    assert "Traceback" not in captured.err
+    assert "obu_extra" in await tables(database)
+    assert await _accounts(database) == ["added"]
+    assert folders.tree(folders.plugins) == plugins
+    assert folders.tree(folders.traces) == traces
+
+
 async def test_묶음의_끝을_자른_백업도_거절한다(
     database: ScopedDatabase,
     folders: Folders,
@@ -1144,6 +1190,47 @@ def test_덤프_멤버가_일반_파일이_아닌_묶음은_글_한_줄로_실�
     result = getattr(volume, step)(name)
     assert not result.ok
     assert result.tool_error == "database.pgdump를 찾지 못했다."
+
+
+@pytest.mark.parametrize(
+    ("kind", "linkname"),
+    [
+        pytest.param(tarfile.SYMTYPE, "plugins.tar.gz", id="자기를_가리키는_링크"),
+        pytest.param(tarfile.SYMTYPE, "other.tar.gz", id="정상_멤버를_가리키는_링크"),
+        pytest.param(tarfile.LNKTYPE, "other.tar.gz", id="정상_멤버를_가리키는_하드_링크"),
+        pytest.param(tarfile.DIRTYPE, "", id="디렉터리"),
+    ],
+)
+@pytest.mark.parametrize("step", ["verify_bundle", "restore_folder"])
+def test_폴더_묶음_멤버가_일반_파일이_아니면_글_한_줄로_실패한다(
+    tmp_path: Path, step: str, kind: bytes, linkname: str
+) -> None:
+    """멤버 이름은 `plugins.tar.gz`인데 일반 파일이 아니다. 자기를 가리키는 링크는 따라 열면 순환에
+    걸려 `RecursionError`가 났다(티켓 17). 앞선 정상 묶음(`other.tar.gz`, 빈 gzip tar)을 가리키는
+    링크도 따라가 열지 않고 거절한다(덤프 멤버와 같다, 티켓 16). 트레이스백이 아니라 실패 결과여야
+    한다."""
+    folder = tmp_path / "backups"
+    folder.mkdir()
+    target = tmp_path / "plugins"
+    target.mkdir()
+    name = "agent-os-backup-20261205T030000Z"
+    empty = _traces_bundle([])
+    with tarfile.open(folder / f"{name}.tar", mode="w") as archive:
+        other = tarfile.TarInfo("other.tar.gz")
+        other.size = len(empty)
+        archive.addfile(other, io.BytesIO(empty))
+        info = tarfile.TarInfo("plugins.tar.gz")
+        info.type = kind
+        info.linkname = linkname
+        archive.addfile(info)
+    volume = LocalBackups(
+        folder,
+        tool_prefix=(sys.executable, "-c", "pass"),
+        connection=ToolConnection("h", 1, "u", "d", "p"),
+    )
+    result = getattr(volume, step)(name, "plugins.tar.gz", target)
+    assert not result.ok
+    assert result.tool_error == "plugins.tar.gz를 찾지 못했다."
 
 
 def test_도구_환경에서_접속_대상을_바꾸는_변수를_뺀다(
