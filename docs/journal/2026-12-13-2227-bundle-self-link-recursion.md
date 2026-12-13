@@ -121,3 +121,82 @@ PR 직전 리뷰(`bug-perf-review`)에 밀 주장으로 넘길, 반영으로 새
 
 - `uv run --env-file ../../../.env pytest -m llm`: `24 passed, 9615 deselected in 373.35s`, 종료 코드 0. LLM 토큰 합계 271,550(입력 265,934, 출력 5,616), 트레이스 30개, 모델 호출 64건. 트레이스를 남기지 않은 LLM 테스트 2개는 세지 못했다(명령의 출력을 읽었다).
 - 커밋 전 `git branch --show-current`는 `feature/17-bundle-self-link-recursion`, `uv run python tools/sibling_overlap.py`는 "번호 겹침 없음", "함께 고친 파일 없음"이었다. `uv run python tools/plan_table.py`는 `.scratch/plan.md`를 바꾸지 않았다(기능이 이미 done이다).
+- 티켓 상태를 `done`으로 바꿔 커밋 `0961ad140`(`fix: 자기를 가리키는 링크인 폴더 묶음 멤버도 복원이 글 한 줄로 실패한다 (ops-backup-upgrade 17)`)을 만들었다. 처음 친 제목은 77자라 commit-msg 훅의 판정(72자)에 걸린다고 PreToolUse 훅이 미리 막아 줄였다. 그 커밋의 pre-commit은 ruff 둘과 `tools/run_checks.py`의 열한 줄(`check-ticket`, `lint-imports`, `check-notes`, `zizmor`, `check-instructions`, `check-type-escapes`, `pyright-linux`, `pyright`, `run-hooks`, `pytest` 591.1초, `web-verify` 682.9초)이 모두 `Passed`였고, 마크다운 표·줄 구분 문자·변이 표·인용·커밋 메시지도 `Passed`였다. 카나리아 명세와 헌법 판 검사는 해당 파일이 없어 `(no files to check)Skipped`였다(커밋 출력을 읽었다).
+- 티켓의 검증 칸은 아직 `[ ]`이다. 그 칸이 로컬 모델 시험까지 들어, 그 시험의 결과를 본 뒤 표시한다(대기열 `ticket-verify-boxes-before-gate`).
+
+## 인계(커밋 뒤)
+
+컨텍스트가 인계 문턱을 넘은 채 `커밋 뒤` 경계에 와서(커밋 명령 뒤 훅이 알렸다) 새 세션에 넘긴다. 이 세션의 제목은 넘기기 전 `feature/17-bundle-self-link-recursion`이다. 이 절과 위 검증 절은 커밋하지 않았고 `## 다음`도 쓰지 않았다. 새 세션이 이 파일을 이어 쓰고 커밋한다.
+
+이 세션이 번복하거나 고친 것: 첫 세션의 일지 숫자 둘(기능 폴더 티켓 장 수, 로컬 `dev`가 뒤처진 커밋 수)을 셀프 리뷰 지적대로 고쳤다. 커밋 제목을 72자 안으로 줄였다. 그 밖의 번복은 없다.
+
+남은 일(새 세션이 차례로 한다).
+
+1. 커밋한 HEAD에서 `uv run --env-file ../../../.env python tools/llm_local.py run`을 `--yes` 없이 먼저 쳐 후보 차례와 단가가 위 사용자 프롬프트 절의 "돌리기" 설명과 같은지 본다. 같으면 `--yes`로 백그라운드로 띄운다(사용자가 승인한 비용이다). 다르면 다시 묻는다. 결과 기록 묶음을 이 일지와 티켓 17의 검증 칸에 옮긴다.
+2. PR 직전 리뷰(`docs/constitution/operations.md` 리뷰 파이프라인 2)에서 위 "반영" 절의 밀 주장 넷을 브리프에 넣는다.
+3. PR을 열고 병합한다(`next-session` `merge.md`). 병합 뒤 `llm_local.py sweep`.
+
+멈출 백그라운드 작업은 없다(`-m llm`, 커밋, 리뷰 서브에이전트 둘이 모두 끝났다).
+
+지시문:
+
+```
+다음 작업: .scratch/ops-backup-upgrade/issues/17-bundle-self-link-recursion.md. 폴더 묶음 멤버가 자기를 가리키는 링크인 백업도 복원 명령이 트레이스백 없이 글 한 줄로 실패하게 한다
+다음 단계: 구현
+어디서: 새 세션. git worktree list에서 그 브랜치가 체크아웃된 자리를 찾아 워크트리면 EnterWorktree(path)로 들어가고 주 체크아웃이면 거기서 잇는다
+시작 프롬프트: 티켓 진행해줘
+브랜치: feature/17-bundle-self-link-recursion
+모델: Opus 5.5 / xhigh. 2의 잇는 지시문
+읽을 것: docs/journal/2026-12-13-2227-bundle-self-link-recursion.md 전체. 끝의 "인계(커밋 뒤)" 절이 남은 일이다
+이어받을 상태: 인계: 커밋 뒤. 셀프 리뷰 반영, -m llm, pre-commit 전체까지 커밋했고 커밋하지 않은 일지 변경(검증 결과와 인계 절)이 워크트리에 있다. 남은 단계는 로컬 모델 시험(사용자가 비용을 승인했다, "돌리기". 커밋한 HEAD에서 --yes), 그 결과를 일지와 티켓 검증 칸에 옮기기, PR과 병합이다. PR은 아직 없다. docs/journal/2026-12-13-2227-bundle-self-link-recursion.md
+확인할 선행 조건: 없음
+이번 요청 범위: PR과 병합까지
+```
+
+- 제목을 `feature/17-bundle-self-link-recursion (인계함)`으로 바꿨다. 워크트리 잠금은 `git worktree unlock`이 `is not locked`로 끝났다(이미 풀려 있었다).
+- open-session을 부른다 2026-12-13T14:22:51Z
+
+## 두 번째로 이어받은 세션(23:00 무렵부터)
+
+지시문으로 연 새 세션이다(사용자 프롬프트는 지시문을 붙여 넣은 것이라 위 절의 것과 같은 "티켓 진행해줘"다). 모델 Opus 5.5.
+
+- 제목을 `feature/17-bundle-self-link-recursion`으로 바꾸고 `EnterWorktree`로 이 워크트리에 들어왔다. `uv run python tools/sibling_overlap.py`는 "번호 겹침 없음", "함께 고친 파일 없음"이었고, ListAgents에서 이 티켓을 맡은 다른 세션은 인계한 앞 세션뿐이었다(둘 다 출력을 손으로 봤다).
+- 로컬 모델 시험: `uv run --env-file ../../../.env python tools/llm_local.py run`(`--yes` 없이, 종료 코드 4)이 찍은 후보 차례와 단가가 위 사용자 프롬프트 절의 "돌리기" 설명과 같아(RTX A5000 두 대 → RTX 3090 두 대 → A40 두 대 → 공유 A40 한 대, 최악 $1.77. 출력을 손으로 봤다) 같은 명령에 `--yes`를 붙여 백그라운드로 띄웠다(시험하는 커밋은 `0961ad140`).
+
+### PR 직전 리뷰(`coderabbit-review`, 23:28에 받음)
+
+- CodeRabbit CLI 0.7.5의 `coderabbit review --agent --committed --base origin/dev`가 `review_completed`, findings 0건으로 끝났다(본 파일 넷: `backups.py`, 시험 파일, 티켓 17, 일지). `coderabbit auth status`는 `Plan: Free`, `Seat: not assigned`였고 그래도 리뷰는 종료 코드 0으로 끝까지 돌았다(서브에이전트의 보고).
+- 지적: 없음(유효 0, 오탐 0, 보류 0). 고친 것도 남긴 것도 없다.
+- 위 "반영" 절의 밀 주장 넷은 서브에이전트가 코드와 임시 tar로 대 보고 넷 다 맞다고 보고했다. 3(정상 묶음을 가리키는 링크는 고치기 전에 성공하던 갈래)은 기준 커밋의 `_bundle`과 같은 방식으로 재 보니 심볼릭 링크와 하드 링크 모두 대상 내용을 돌려줬다고 했다. 이 세션은 그 탐침을 다시 돌리지 않았다.
+
+### 로컬 모델 시험(`llm_local.py run --yes`, 23:37 무렵 끝)
+
+**통과했다**(종료 코드 0, 회차 파일 `round-0001-20261213T143135Z.json`). RTX A5000 두 대와 RTX 3090 두 대 후보는 재고 없음(HTTP 400)이었고, A40 두 대 후보는 파드 하나가 2초 만에 만들어지고 다른 하나가 재고 없음으로 실패해 apply가 실패했으며, 마지막 후보 공유 A40 한 대가 떠서 시험을 돌렸다(출력 `띄운다: shared / A40 x 1`). 출력에 `Reading the deprecated pod attributes from the GraphQL API failed`(401) 경고가 있었으나 오류가 아닌 경고였다. 모두 명령의 출력을 읽었다.
+
+- **기록 묶음**(명령이 찍은 값). 시험한 커밋 `0961ad1409607c8c79a720c36687909af3005c9a`. 모델 `GotoAI-Inc/gemma-4-26B-A4B-it-W4A16`, `openai/gpt-oss-20b`. 엔진 vLLM 0.33.0(이미지 `vllm/vllm-openai:v0.33.0`). 서버 옵션은 `--enable-auto-tool-choice`, 모델마다 `--tool-call-parser gemma4`·`openai`, 첫 모델에 `--max-model-len 32768 --revision fdb4e380603cf157783227bd790bfbe921b64610`, 둘 다 `--gpu-memory-utilization 0.45 --kv-cache-memory=4294967296`. GPU A40, 배치 `shared`(한 대에 두 모델). 통과 4(`4 passed, 9635 deselected in 43.51s`). 토큰 합계 6,328(입력 6,191, 출력 137), 모델 호출 4건, 트레이스 2개(트레이스를 남기지 않은 LLM 테스트 2개는 세지 못했다). 걸린 시간 333.8초. 단가 시간당 $0.59(가격표 2026-11-13의 웹 요약 값이라 원문과 대조하지 않은 어림). 333.8초 × $0.59/시간 ≈ $0.05(계산한 값이고 실제 청구액은 보지 않았다). Terraform 출력에서 가린 것이 있었다(`terraform_output_masked: true`).
+- 끝난 뒤 Runpod `list-pods`가 빈 목록(`"pods":[]`)이라 남은 파드가 없다(손으로 봤다). 무효 회차는 없었다.
+- 이 기록은 시험한 커밋이 지금 브랜치 끝(`0961ad140`)과 같아 유효하다. 이 기록과 티켓 검증 칸을 적는 커밋은 일지, 티켓, 대기열 항목만 바꾼다(`merge.md` 3, 범위의 경로가 아니다).
+
+## 회고
+
+세 세션(첫 세션, 이어받은 세션, 두 번째로 이어받은 이 세션)의 일을 이 일지와 이 세션으로 본다. 후보 일곱을 냈다. 승인 1, 기각 6, 넘김 0이다.
+
+- **승인(회차로 센다): `cli-review-claims-path`의 11회차.** 사건: 인계 지시문이 셀프 리뷰 반영으로 새로 쓴 사실 문장 넷을 PR 직전 리뷰의 브리프에 넣으라고 적었는데, CLI가 도는 리뷰에 밀 주장을 넘기는 길은 아직 정해져 있지 않다. 이 세션은 따로 띄우지 않고 `coderabbit-review` 서브에이전트의 브리프에 넷을 실어 "틀리면 유효 지적으로 올린다"고 적었고, 그 서브에이전트가 CLI 리뷰(findings 0) 뒤 넷을 코드와 임시 tar로 대 보았다(작업 알림의 도구 사용 수 4). 열린 항목이 다루는 사건이라 회차로 세고, 이 길을 그 항목에 처방 후보로 적었다. 그 항목은 11회차다.
+- **기각: 비용 질문의 문장이 첫 후보를 잘못 적었다**(첫 세션). 이미 있는 훅이 그 자리에서 막아 선택지 설명에서 바로잡았다.
+- **기각: 커밋 제목이 77자였다**(이어받은 세션). PreToolUse 훅이 commit-msg 판정(72자)보다 먼저 막았다.
+- **기각: 일지의 숫자 둘(기능 폴더 티켓 장 수, 로컬 `dev`가 뒤처진 커밋 수)이 틀렸다.** 셀프 리뷰의 명세 축이 잡아 고쳤다(리뷰가 제 몫을 했다). 검사로 옮길 수 없고, 근거 문장의 규칙은 `docs/agents/issue-tracker.md` 프로브와 근거 절에 이미 있다.
+- **기각: 티켓 시험 항목의 `[x]` 문장이 구현 메모와 어긋났다.** 셀프 리뷰 두 축이 함께 잡아 고쳤다. 리뷰가 제 몫을 한 것이고 새 판단 기준이 아니다.
+- **기각: 명령 수준 시험의 `"Traceback" not in captured.err`가 아무것도 막지 않는다.** 예외가 `main` 밖으로 올라가 시험이 그 자리에서 실패하므로 해가 없다. 실수로 난 손해가 없다.
+- **기각: 고침 한 줄과 시험인 티켓이 세 세션(인계 둘)에 걸쳤다.** 비용은 있었으나 컨텍스트가 전체 검사 로그 읽기, 셀프 리뷰 두 축, 큰 절차 문서 읽기(이 세션의 `merge.md` 약 2.3만 자. 큰 결과 알림 훅이 이미 알렸다)로 나뉘어 쌓여, 처방을 세울 원인 하나를 가리지 못했다.
+
+만료: `uv run python tools/queue_open_rows.py`와 `git fetch origin` 뒤 `--ref origin/dev`를 붙인 출력이 모두 `coderabbit-inline-size`(2026-11-27), `merge-commit-message-type-rejected`(2026-11-28), `stale-next-types-after-merge-fails-web-verify`(2026-11-28)를 만료할 항목으로 냈다(출력을 손으로 봤다). 셋의 상태 줄을 `만료 2026-12-13 (ADR 0036)`으로 고쳤다.
+
+## 다음
+
+이 티켓의 PR은 PR 직전 리뷰(지적 0건)와 로컬 모델 시험(통과)을 마쳤다. 이 일지를 실은 커밋을 푸시해 PR을 열고, 봇 회차를 마친 뒤 병합한다. 병합 뒤 `llm_local.py sweep`을 친다(`merge.md` 3).
+
+병합 뒤 이어질 일.
+
+- **결정표는 하네스 chore 배치 줄로 볼 것이다.** 병합 전 23:45 무렵 `git merge-base --is-ancestor origin/main origin/dev`가 0이고 `git log origin/main..origin/dev -G'^\*\*끝:\*\*' -- '.scratch/*/plan.md'`가 비어(손으로 봤다) 합치기와 출시 줄은 아니다. 이 티켓으로 `ops-backup-upgrade`의 티켓이 모두 done이라 "그 기능의 마지막 티켓" 줄이고, `queue_open_rows.py --ref origin/dev`가 회차 5 이상 항목 34개를 냈다. 병합한 세션이 병합 뒤 다시 세어 항목을 고르고 티켓마다 지시문을 낸다.
+- 이 PR은 어댑터를 고친 제품 변경이지만 기능 계획의 끝 줄을 더하지 않으므로(위 "인계(셀프 리뷰 직전)" 3) 출시 계기가 아니다(`next-session` `merge.md` "출시 PR"의 계기는 끝 줄을 적은 커밋이다. 그 문서를 읽었다). 다음 기능의 출시 PR에 실려 오를 것으로 본다.
+- 프론티어 기능 `portal-admin`(명세 있음, 티켓 없음)과 `portal-login`(설계 줄 있음, 명세 없음)은 사용자만 부르는 스킬(`/to-tickets`, `/to-spec`)이 다음 단계다(첫 세션이 본 것).

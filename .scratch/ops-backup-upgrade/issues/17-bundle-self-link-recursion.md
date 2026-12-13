@@ -28,4 +28,4 @@
 
 ### 검증
 
-- [ ] `CLAUDE.md`의 검증 명령이 모두 초록이다. `src/agent_os/adapters/`를 고치므로 `-m llm`과 로컬 모델 시험(`--yes` 없이 쳐 비용을 사용자에게 보인 뒤)도 친다
+- [x] `CLAUDE.md`의 검증 명령이 모두 초록이다. `src/agent_os/adapters/`를 고치므로 `-m llm`과 로컬 모델 시험(`--yes` 없이 쳐 비용을 사용자에게 보인 뒤)도 친다. 커밋 `0961ad140`의 pre-commit이 ruff 둘과 `tools/run_checks.py` 열한 줄을 모두 통과했고, `-m llm`은 `24 passed`, 로컬 모델 시험(`llm_local.py run --yes`, 공유 A40 한 대)은 같은 커밋에서 `4 passed`, 종료 코드 0이었다(모두 출력을 읽었다. 자세한 값은 일지 `docs/journal/2026-12-13-2227-bundle-self-link-recursion.md`)
