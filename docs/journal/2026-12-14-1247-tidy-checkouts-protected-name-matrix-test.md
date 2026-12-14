@@ -44,6 +44,8 @@
 - 그 네 파일을 홀로 돌리자 164개가 모두 통과했다(`uv run pytest -q -p no:cacheprovider tests/channel/cli/test_interrupt.py tests/tools/test_hook_push_behind_main.py tests/tools/test_probe_kit.py tests/tools/test_rerun_runner.py`, 452.36초, 손으로 쳤다).
 - **둘째 커밋 시도도 실패했다.** `pytest` 1219.6초에 `1 failed, 9620 passed`, 빨간 것은 `test_dev의_유무를_조회하다_시간을_넘기면_재지_않는다` 하나였고(`assert 'dev' is None`, 시험 안의 시간 제한 0.0001초를 git 호출이 넘기지 않은 것으로 읽힌다) 나머지 열한 줄은 `Passed`였다(커밋 출력을 읽었다). 같은 시험이 두 번 연속 빨갰지만 첫 시도의 그 시험은 위 홀로 돌림에서 지났다. 두 시도의 pytest 시간(1692초, 1219초)은 앞 날 같은 러너의 580~600초(일지 2026-12-13-2227의 기록)보다 두 배 안팎 길었고, 이 PC에는 나란히 연 형제 세션의 워크트리가 여럿 있었다(`sibling_overlap.py` 출력). 부하가 원인이라고 재 본 것은 아니다. 닫힌 항목 `0306`·`0332`가 다룬 "따로 돌리면 지나는 시간 시험이 부하에서 빨갛다"와 같은 모양으로 보인다.
 
+- **셋째 커밋 시도는 성공했다**(커밋 `3fa101708`, 제목 `test: 보호 이름 칸을 더한다 (harness tidy-checkouts-protected-name-matrix-test)`). pre-commit의 ruff 둘과 `tools/run_checks.py`의 열한 줄(`pytest` 1192.3초, `web-verify` 1252.3초 포함), 마크다운 표·줄 구분 문자·변이 표·인용·커밋 메시지가 모두 `Passed`였고 카나리아 명세와 헌법 판 검사는 해당 파일이 없어 `Skipped`였다(커밋 출력을 읽었다). 앞의 손으로 치는 다섯(pytest, pyright, lint-imports 등)은 이 pre-commit으로 갈음한다.
+
 ## 회고
 
 이 세션 하나의 일을 이 일지로 본다. 후보 넷을 냈다. 승인 0, 기각 4, 넘김 0이다.
@@ -54,6 +56,46 @@
 - **기각: 검사 러너(`run_checks.py`)가 도는 동안 검사 대상 시험 파일을 고쳤다.** 러너의 결과가 낡은 파일의 것이 될 수 있어 끝난 뒤 다시 치기로 했다. 다시 칠 비용 말고 손해가 없고, 사건이 한 번이다.
 
 만료: `uv run python tools/queue_open_rows.py`의 "만료할 항목"이 `(없음)`이었다(출력을 손으로 봤다). 그래서 상태 줄을 고친 만료 항목도 없다. 대기열에 더한 항목도 없다.
+
+## 인계(커밋 뒤)
+
+컨텍스트가 인계 문턱을 넘은 채(348,160 토큰) `커밋 뒤` 경계에 와서(커밋 명령 뒤 훅이 알렸다) 새 세션에 넘긴다. 이 세션의 제목은 넘기기 전 `chore/tidy-checkouts-protected-name-matrix-test`이다. 이 절과 위 티켓의 검증 칸(`[x]`로 고쳤다)은 커밋하지 않았다. 새 세션이 이 파일을 이어 쓰고 커밋한다. 이 세션의 사건 가운데 `인계하지 않는 때` 다섯은 하나도 걸리지 않았다(요청 범위는 PR과 병합까지, 지시문의 "이어받을 상태"는 `없음`, `인계 못함` 줄 없음).
+
+이 세션이 번복하거나 고친 것: 티켓에 적은 "윈도의 파일 시스템은 `main` 과 `Main` 을 같은 ref 파일로 읽는다"를 재 보지 않고 쓴 문장이어서, 임시 저장소에서 `git branch Main`을 쳐 보고 그 결과(`already exists`)로 고쳐 썼다. 그 밖의 번복은 없다.
+
+남은 일(새 세션이 차례로 한다).
+
+1. 브랜치를 푸시하고(`git push -u origin chore/tidy-checkouts-protected-name-matrix-test`) PR을 연다. 제목은 커밋 제목과 같게 쓴다. 본문은 `.github/PULL_REQUEST_TEMPLATE.md`에 맞춘다("왜 이렇게 했나", "남긴 위험", "계약 영향", "변경된 영역"). 남긴 위험에는 이 일지의 "남긴 것"(대소문자가 바뀐 이름의 워크트리·`remove` 칸이 없다)과, 부하에서 흔들리는 시간 시험이 두 번 커밋을 막은 일(위 검증 절)을 적는다.
+2. 이 절과 티켓의 검증 칸 변경을 첫 봇 회차의 커밋에 함께 싣는다(`merge.md` 4. 고친 것이 없는 회차면 일지와 티켓만 실은 커밋).
+3. `merge.md` 2(봇 회차): `@coderabbitai review` 코멘트를 남기고 `tools/wait_ci.py <번호>`를 백그라운드로 띄워 기다린 뒤 반영한다. 로컬 모델 시험은 범위의 경로(`docs/constitution/operations.md` LLM 테스트)를 바꾸지 않아 돌지 않는다. `tools/`는 고치지 않았다.
+4. 병합은 "워크트리에서 병합할 때"(`merge.md`)대로 한다. 대기열 항목은 이미 닫았다.
+
+지시문:
+
+```
+다음 작업: .scratch/harness/issues/tidy-checkouts-protected-name-matrix-test.md. 보호 이름과 지우는 길을 가로지르는 시험을 PR로 열고 병합한다
+다음 단계: 구현
+어디서: 새 세션. git worktree list에서 그 브랜치가 체크아웃된 자리를 찾아 워크트리면 EnterWorktree(path)로 들어가고 주 체크아웃이면 거기서 잇는다
+시작 프롬프트: 대기열 delete-judge-paths-miss-protected-name을 티켓 .scratch/harness/issues/tidy-checkouts-protected-name-matrix-test.md로 쓰고 한다
+브랜치: chore/tidy-checkouts-protected-name-matrix-test
+모델: Sonnet 5.5 / high. 2의 잇는 지시문
+읽을 것: docs/journal/2026-12-14-1247-tidy-checkouts-protected-name-matrix-test.md 전체. 끝의 "인계(커밋 뒤)" 절이 남은 일이다
+이어받을 상태: 인계: 커밋 뒤. 구현·셀프 리뷰·회고·커밋(3fa101708, pre-commit 전부 통과)까지 마쳤고 푸시하지 않았다. PR은 아직 없다. 커밋하지 않은 변경(티켓의 검증 칸 [x], 일지의 인계 절)이 워크트리에 있다. 티켓은 이미 쓰였고 done이다. 시작 프롬프트의 "티켓으로 쓰고"는 이미 한 일이라 다시 쓰지 않는다. 남은 단계는 푸시, PR 열기, 봇 회차, 병합이다. docs/journal/2026-12-14-1247-tidy-checkouts-protected-name-matrix-test.md
+확인할 선행 조건: 없음
+이번 요청 범위: PR과 병합까지
+```
+
+- 제목을 `chore/tidy-checkouts-protected-name-matrix-test (인계함)`으로 바꿨다. 워크트리 잠금은 `git worktree unlock`이 출력 없이 끝났다. 멈출 백그라운드 작업은 없었다(셀프 리뷰 서브에이전트 둘과 커밋이 모두 끝났다).
+- open-session을 부른다 2026-12-14T05:14:49Z
+
+## 이어받은 세션(PR과 병합)
+
+인계 지시문으로 연 새 세션이다. 제목을 브랜치 이름으로 바꾸고 `EnterWorktree`로 이 워크트리에 들어와 위 "인계(커밋 뒤)"의 남은 일을 했다.
+
+- `git push -u origin chore/tidy-checkouts-protected-name-matrix-test` 뒤 PR 713(`dev` 기준, 제목은 커밋 제목과 같다)을 열고 `@coderabbitai review`를 남겼다. 본문은 `.github/PULL_REQUEST_TEMPLATE.md`에 맞췄고, 남긴 위험에 대소문자가 바뀐 이름의 칸이 없다는 것과 부하에서 흔들린 시간 시험이 두 번 커밋을 막은 일을 적었다.
+- `uv run python tools/wait_ci.py 713`이 `끝: 모두 통과. CodeRabbit: Finished`로 끝났다(머리 `3fa1017`, `llm`만 `SKIPPED`, 출력을 읽었다).
+- 첫 회차. CodeRabbit은 "No actionable comments"였다. claude-review는 Minor 하나(티켓의 `Status: done`과 비어 있던 수용 기준 "검증 명령이 모두 초록이다"가 어긋난다)와 Nit 하나(분류 시험이 `--help` 사용법 줄을 정규식으로 읽는다)를 냈다. Minor는 인계 때 커밋하지 않고 남긴 티켓 변경(`[x]`)이 이미 고쳐서 이 커밋에 싣는다. Nit은 읽지 못하면 "읽지 못했다"로 빨개지는 시험이라는 것이 그 지적의 설명이고(코멘트를 읽었다, 시험은 다시 돌려 보지 않았다) 변이 확인은 위 "근거"에 있어, 그대로 둔다(첫 회차의 Nit이라 지적마다 판단한 것이다).
+- 로컬 모델 시험(`llm_local`)은 범위의 경로를 바꾸지 않아 돌지 않았다.
 
 ## 다음
 
