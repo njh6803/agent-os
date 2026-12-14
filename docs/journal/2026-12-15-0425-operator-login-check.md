@@ -94,3 +94,27 @@
 ```
 
 open-session을 부른다 2026-12-14T20:04Z
+
+## 인계 지시문 (둘째, 커밋 뒤)
+
+이 세션(Sonnet 5.5 / high)은 셀프 리뷰를 반영하고 커밋 `95df1aa86`(pre-commit 통과, 파일 35개)까지 마친 채 컨텍스트가 인계 문턱을 넘어 `커밋 뒤` 경계에서 아래 지시문으로 넘겼다. 앞의 "셀프 리뷰"와 "커밋 전에 한 것" 절이 이 세션의 기록이다. 이 일지는 커밋하지 않은 수정(이 절)이 남아 있고, 새 세션이 이어 쓰고 커밋한다.
+
+```
+다음 작업: .scratch/portal-admin/issues/01-operator-login-check-and-shared-error-vocabulary.md. 위젯 관리 서버가 운영자의 로그인 쿠키로 Agent OS에 로그인을 확인하고 갱신을 중계하는 경로 둘과 공용 오류 이름
+다음 단계: 구현
+어디서: 새 세션. 같은 브랜치와 워크트리를 이어 받는다. git worktree list에서 그 브랜치가 체크아웃된 자리를 찾아 워크트리면 EnterWorktree(path)로 들어가고 주 체크아웃이면 거기서 잇는다
+시작 프롬프트: /implement .scratch/portal-admin/issues/01-operator-login-check-and-shared-error-vocabulary.md
+브랜치: feature/01-operator-login-check-and-shared-error-vocabulary
+모델: Sonnet 5.5 / high. 2의 잇는 지시문
+읽을 것: docs/journal/2026-12-15-0425-operator-login-check.md(셀프 리뷰, 커밋 전에 한 것, 남은 것)
+이어받을 상태: 인계: 커밋 뒤. 커밋 95df1aa86까지 했고(pre-commit 통과) 아직 푸시하지 않았으며 PR도 없다. 일지 docs/journal/2026-12-15-0425-operator-login-check.md. 셀프 리뷰는 반영을 마쳤고 티켓은 done이며 plan_table도 돌렸다. 남은 것은 푸시, PR 열기, merge.md 2(봇 회차), 병합이다. PR 제목은 느낌표 접두 `feat!: 위젯 관리 서버가 운영자 로그인을 확인하고 갱신을 중계한다 (portal-admin 01)`이고 올릴 때 할 일 원고 docs/release-notes/upgrade/widget-admin-agent-os-url.md는 이미 커밋에 있다. 일지 파일의 수정(이 절)은 아직 커밋하지 않았다
+확인할 선행 조건: 병합은 이 워크트리 사본의 next-session merge.md(없으면 SKILL.md)의 "워크트리에서 병합할 때"를 Read로 열어 따른다. 푸시 전에 sibling_overlap을 다시 친다(PR 719인 widget-test-page-term-leftovers와 README.md, web/apps/portal/e2e/stack.ts가 글자 충돌 후보이고, 헌법 판 3.1.19가 형제와 겹치는지 본다). 규칙 `.claude/rules/widget-admin.md` 카나리아(.scratch/portal-admin/probes/canary/widget_admin_rule_operator_login.toml)는 자식 claude -p의 로그인 만료로 측정하지 못했다. 사용자가 claude auth login을 한 뒤에 그 명세의 돌리는 법대로 다시 돌려 머리의 `# 최신 결과:` 줄을 고쳐야 하니, 병합 보고에 이것을 사용자에게 알린다. 단독 배포 e2e의 deployment.e2e.ts:796 사례가 이 PC에서 600초 시간 초과였던 것은 PR의 CI e2e-standalone 잡으로 가린다. pre-commit에서 첫 시도에 tests/test_backup_restore_command.py의 시간 시험 하나가 빨개졌다가 홀로 돌리면 통과했다(일지에 있다)
+이번 요청 범위: PR과 병합까지
+```
+
+open-session을 부른다 2026-12-14T21:18Z
+
+## 이어받은 세션 (커밋 뒤, PR 전)
+
+- 푸시 전에 `uv run python tools/sibling_overlap.py`를 손으로 쳤다. 번호 겹침은 없다(헌법 판 3.1.19는 형제가 쓴 가장 높은 판 3.1.18보다 높다). 글자 충돌 후보는 PR #719(`widget-test-page-term-leftovers`)와 `README.md`, `web/apps/portal/e2e/stack.ts`이고, 열린 워크트리 둘(`10-move-widget-parts-to-widget-ui-package`, `02-design-system-icons-external-link-and-chevron-down`)과 `.scratch/plan.md`, `README.md`, `docs/constitution/README.md`, `docs/constitution/tech.md`가 겹친다. 나중에 병합하는 쪽이 푼다.
+- 카나리아(`.scratch/portal-admin/probes/canary/widget_admin_rule_operator_login.toml`)는 이 세션도 돌리지 않았다. 앞 세션이 본 자식 `claude -p`의 로그인 만료(위 "커밋 전에 한 것")가 풀렸는지는 이 세션이 보지 않았다. 사용자가 `claude auth login`을 한 뒤 그 명세의 돌리는 법대로 다시 돌려 머리의 `# 최신 결과:` 줄을 고쳐야 한다.
