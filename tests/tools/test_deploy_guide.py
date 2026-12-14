@@ -2,8 +2,8 @@
 상태 시험.
 
 안내는 운영자가 따라 치는 명령과 채울 파일 이름을 적는다. 그 이름과 소유가 틀(compose 파일, 프록시
-설정, 위젯 미리보기 페이지 설정, Dockerfile)과 어긋나면 운영자가 안내대로 하고도 컨테이너가 서지
-않는다(예: 키의 그룹이 컨테이너가 도는 사용자와 다르면 프록시나 위젯 미리보기 페이지가 시작에서
+설정, 위젯 테스트 페이지 설정, Dockerfile)과 어긋나면 운영자가 안내대로 하고도 컨테이너가 서지
+않는다(예: 키의 그룹이 컨테이너가 도는 사용자와 다르면 프록시나 위젯 테스트 페이지가 시작에서
 끝난다). 안내를 쓴 티켓이 이 PC의 리눅스 Docker에서 명령을 돌려 본 결과는 일지에 있고, 여기서는
 Docker 없이 그 정합이 깨지지 않는지만 잠근다.
 """
@@ -69,7 +69,7 @@ REQUIRED: dict[str, str] = {
     "userland-proxy": "0.0.0.0 을 지우면 IPv6 방문자가 주소 하나로 뭉치는 것",
     "chmod 600 .env": "환경 변수 파일은 운영자만 읽게 둘 것",
     "root:101": "프록시 키 파일의 소유",
-    "root:10001": "위젯 미리보기 페이지 개인 키의 소유",
+    "root:10001": "위젯 테스트 페이지 개인 키의 소유",
     "openssl req -x509": "스스로 서명한 인증서를 만드는 명령",
     "ssh -L 8443:127.0.0.1:8443": "관리 화면용 포트를 닫았을 때 닿는 SSH 포트 포워딩",
     "https://<이름>:8443/": "관리 화면의 주소",
@@ -583,7 +583,7 @@ def test_안내가_적은_인증서와_키의_이름은_프록시_설정이_읽�
     assert "tls/privkey.pem" in guide
 
 
-def test_안내가_적은_개인_키의_이름은_위젯_미리보기_페이지_설정이_읽는_이름이다() -> None:
+def test_안내가_적은_개인_키의_이름은_위젯_테스트_페이지_설정이_읽는_이름이다() -> None:
     guide = GUIDE.read_text(encoding="utf-8")
     config = tomllib.loads((STANDALONE / "portal" / "portal.toml").read_text(encoding="utf-8"))
     compose = (STANDALONE / "compose.yaml").read_text(encoding="utf-8")

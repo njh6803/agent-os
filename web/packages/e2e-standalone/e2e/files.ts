@@ -1,5 +1,5 @@
 // 풀어 놓은 배포 파일 묶음에서 운영자가 채우는 파일을 시험 값으로 짓는 순수 함수. 파일에 쓰는 것은 준비(stack.ts)가 한다.
-// 사이트 파일과 위젯 미리보기 페이지 설정의 모양은 e2e-stack 과 위젯 미리보기 페이지 e2e(`apps/portal/e2e/stack.ts`)가 쓰는
+// 사이트 파일과 위젯 테스트 페이지 설정의 모양은 e2e-stack 과 위젯 테스트 페이지 e2e(`apps/portal/e2e/stack.ts`)가 쓰는
 // 것과 같다. 위젯 설정(에이전트, 제목, 테마, 고지 글)은 위젯 관리 서버의 데이터베이스에 SQL 로 넣는다.
 
 import { stringify } from "smol-toml";
@@ -40,7 +40,7 @@ export interface PortalConfigInput {
 }
 
 /**
- * 위젯 미리보기 페이지 설정(판 "2"). 듣는 주소와 포트는 틀의 값(`0.0.0.0`, 3000)이고 개인 키는 설정 폴더의 `keys/portal.pem`
+ * 위젯 테스트 페이지 설정(판 "2"). 듣는 주소와 포트는 틀의 값(`0.0.0.0`, 3000)이고 개인 키는 설정 폴더의 `keys/portal.pem`
  * 이다. 사이트는 이름과 발급자와 신원 확인 방식만 든다. 에이전트와 제목과 테마와 고지 글은 위젯 설정이 든다(`widgetSettingsSql`).
  */
 export function portalConfigToml(input: PortalConfigInput): string {

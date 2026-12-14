@@ -1,4 +1,4 @@
-// 위젯 미리보기 페이지의 HTML 을 짓는다(pilot-portal 명세 "페이지", widget-login-state 12). 서버는 질의와 쿠키를 보지 않고 늘 같은
+// 위젯 테스트 페이지의 HTML 을 짓는다(pilot-portal 명세 "페이지", widget-login-state 12). 서버는 질의와 쿠키를 보지 않고 늘 같은
 // 글을 내고, 어느 사이트를 그릴지는 페이지 스크립트가 `?site=` 를 읽어 정한다. 그래서 입력은 사이트 목록뿐이고 출력은 결정적이다.
 //
 // 이 페이지는 다른 사이트에 심은 위젯처럼 행동한다. 고지 확인 덮개, 짧은 고지, 다크 모드 스위치, 로그인 단추 줄은 위젯이
@@ -131,7 +131,7 @@ function dataOf(sites: readonly PortalSite[]): unknown {
 export function pageHtml(sites: readonly PortalSite[]): string {
   const [first] = sites;
   if (first === undefined) {
-    throw new Error("위젯 미리보기 페이지에 사이트가 하나도 없다. 시작 검사가 어긋났다.");
+    throw new Error("위젯 테스트 페이지에 사이트가 하나도 없다. 시작 검사가 어긋났다.");
   }
   const name = escapeHtml(first.name);
   return [

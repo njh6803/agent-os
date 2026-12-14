@@ -11,7 +11,7 @@
       uv run python tools/mutate.py --check <변이 파일.toml> <변이 파일.toml> ...
       uv run python tools/mutate.py --staged
 LLM 테스트가 대상이면 `PYTHONUTF8=1 uv run --env-file .env python tools/mutate.py …` 이고 tests 에
-`-m llm`(위젯의 실제 모델 e2e 면 `-m llm_widget`, 위젯 미리보기 페이지의 것이면 `-m llm_portal`,
+`-m llm`(위젯의 실제 모델 e2e 면 `-m llm_widget`, 위젯 테스트 페이지의 것이면 `-m llm_portal`,
 로컬 모델 시험이면 `-m llm_local`)을 넣는다. `--check` 는 원문만 본다 — 명령을 돌리지 않고, 고른
 변이마다 원문이 파일에 정확히 한 번 있는지(와 러너의 자리, 되돌릴 파일)를 보고 틀린 것을 모두
 알린다. 코드를 고친 뒤 다른 변이 파일의 원문이 옮겨 가지 않았는지 볼 때 쓴다. `--check` 만 변이 파일

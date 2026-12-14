@@ -1,4 +1,4 @@
-// 중계가 경로를 어느 상류로 넘기는지. 실제 소켓은 위젯 e2e 와 위젯 미리보기 페이지 e2e 가 지나고, 여기서는 경로를 상류로 가르는 순수
+// 중계가 경로를 어느 상류로 넘기는지. 실제 소켓은 위젯 e2e 와 위젯 테스트 페이지 e2e 가 지나고, 여기서는 경로를 상류로 가르는 순수
 // 함수만 본다.
 
 import { expect, test } from "vitest";
@@ -21,7 +21,7 @@ test("최종 사용자 경로는 serve 로, 위젯 경로는 Next 로 넘긴다"
   expect(upstreamOf("/widget/element.js", WITH_PORTAL)).toBe(NEXT);
 });
 
-test("위젯 미리보기 페이지 상류가 있으면 루트와 /portal/ 아래를 그 상류로 넘긴다", () => {
+test("위젯 테스트 페이지 상류가 있으면 루트와 /portal/ 아래를 그 상류로 넘긴다", () => {
   expect(upstreamOf("/", WITH_PORTAL)).toBe(PORTAL);
   expect(upstreamOf("/?site=demo", WITH_PORTAL)).toBe(PORTAL);
   expect(upstreamOf("/portal/", WITH_PORTAL)).toBe(PORTAL);
@@ -56,7 +56,7 @@ test("위젯 관리 서버 상류를 주지 않으면 /widget-settings/ 아래�
   expect(upstreamOf("/widget-settings/shop", WITH_PORTAL)).toBeNull();
 });
 
-test("위젯 미리보기 페이지 상류를 주지 않으면 루트와 /portal/ 아래도 넘기지 않는다(위젯 e2e 의 동작이 그대로다)", () => {
+test("위젯 테스트 페이지 상류를 주지 않으면 루트와 /portal/ 아래도 넘기지 않는다(위젯 e2e 의 동작이 그대로다)", () => {
   expect(upstreamOf("/", WITHOUT_PORTAL)).toBeNull();
   expect(upstreamOf("/?site=demo", WITHOUT_PORTAL)).toBeNull();
   expect(upstreamOf("/portal/", WITHOUT_PORTAL)).toBeNull();

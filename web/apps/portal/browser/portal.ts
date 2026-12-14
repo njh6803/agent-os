@@ -1,4 +1,4 @@
-// 위젯 미리보기 페이지의 페이지 스크립트(pilot-portal 명세 "페이지", widget-login-state 12). 서버가 시작 때 타입만 벗겨
+// 위젯 테스트 페이지의 페이지 스크립트(pilot-portal 명세 "페이지", widget-login-state 12). 서버가 시작 때 타입만 벗겨
 // `/portal/portal.js` 로 내는 고전 스크립트라 import 와 export 가 없고 함수 하나로 감싼다(번들러가 없다). 그래서 서버 쪽
 // `server/paths.ts` 를 읽지 못하고 사이트 끝점의 모양을 아래에 다시 적는다. 둘이 어긋나면 위젯 테스트 페이지 e2e
 // (`e2e/acknowledge.e2e.ts`)가 빨개진다(확인·토큰 끝점을 실제로 부르는 사례다). 그 경로를 바꿀 때는 `server/paths.ts` 도 같이 고친다.
@@ -21,7 +21,7 @@
 // 일이 아니므로 토큰 요청을 기준으로 삼지 않는다.
 //
 // 이 파일에서만 전역 `fetch` 를 쓴다(`web/eslint.config.mjs` 의 예외 블록). 부르는 것이 Agent OS 의 API 가 아니라
-// 위젯 미리보기 페이지 자신의 끝점이라 생성 클라이언트를 거치지 않는다.
+// 위젯 테스트 페이지 자신의 끝점이라 생성 클라이언트를 거치지 않는다.
 
 (function (): void {
   type Assurance = "anonymous" | "login" | "both";

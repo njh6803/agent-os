@@ -1,4 +1,4 @@
-// 위젯 미리보기 페이지 e2e 의 고지 확인 흐름 사례(pilot-portal 티켓 07, widget-login-state 티켓 12 에서 고침). 고지 확인 덮개는
+// 위젯 테스트 페이지 e2e 의 고지 확인 흐름 사례(pilot-portal 티켓 07, widget-login-state 티켓 12 에서 고침). 고지 확인 덮개는
 // 위젯이 그리고, 페이지는 토큰 끝점이 준 답(`{"status":"notice-required"}` 또는 `{"token":"…"}`)을 위젯에 돌려주고 위젯이 확인
 // 사유를 실어 부르면 확인을 먼저 기록한 뒤 토큰을 받는다. 그 길을 실제 브라우저로 지난다. 토큰 끝점을 실제로 부르는 사례가 여기서
 // 처음이라, 페이지 스크립트(`browser/portal.ts`)와 서버(`server/paths.ts`)에 따로 적힌 끝점 경로가 어긋나면 질문에 답이 서지 않아
@@ -312,7 +312,7 @@ test("기록하는 동안 단추를 다시 눌러도 확인 요청은 한 번만
   expect(posts).toBe(1);
 });
 
-test("위젯 미리보기 페이지 프로세스의 출력에 쿠키 값과 토큰이 없다", async ({ page }) => {
+test("위젯 테스트 페이지 프로세스의 출력에 쿠키 값과 토큰이 없다", async ({ page }) => {
   const request = "output-check";
   // 위젯은 고지를 확인하기 전 뜰 때도 토큰을 묻는다. 그 답은 `notice-required` 라 토큰이 든 답만 기다린다.
   const issued = waitForIssuedToken(page, FIRST);
