@@ -294,6 +294,121 @@ def test_코드_스팬_안의_셸_인용은_인용이_아니다() -> None:
     assert quotes_in(markdown) == []
 
 
+def test_인용_안_코드_스팬의_큰따옴표가_원문에_있으면_경고하지_않는다(tmp_path: Path) -> None:
+    """짝을 맞추려고 스팬 안의 따옴표를 지운 글이 인용으로 뽑히므로, 원문 쪽도 같이 지워 센다."""
+    quoting = _저장소를_만든다(
+        tmp_path,
+        '명세가 "플러그인은 `"agent_os"` 이름을 import하지 않는다고 적는다"고 말한다.\n',
+        원천='플러그인은 `"agent_os"` 이름을 import하지 않는다고 적는다',
+    )
+
+    assert check([quoting], tmp_path).warnings == []
+
+
+def test_코드_스팬_안의_따옴표를_지워도_원문과_다른_인용은_경고한다(tmp_path: Path) -> None:
+    quoting = _저장소를_만든다(
+        tmp_path,
+        '명세가 "플러그인은 `"agent_os"` 이름을 import하지 않는다고 적는다"고 말한다.\n',
+        원천='플러그인은 `"other_os"` 이름을 import하지 않는다고 적는다',
+    )
+
+    warnings = check([quoting], tmp_path).warnings
+
+    assert len(warnings) == 1
+    assert "글자 그대로 없다" in warnings[0]
+
+
+def test_ADR_가까이의_인용도_코드_스팬의_큰따옴표를_지우고_센다(tmp_path: Path) -> None:
+    (tmp_path / "docs" / "adr").mkdir(parents=True)
+    (tmp_path / "docs" / "adr" / "0009-resume.md").write_text(
+        '### 이력 `"agent_os"` 이름은 코어가 모른다\n', encoding="utf-8"
+    )
+    quoting = tmp_path / "docs" / "note.md"
+    quoting.write_text('ADR 0009의 이력 "`"agent_os"` 이름은 코어가 모른다"가 원천이다.\n', "utf-8")
+
+    assert check([quoting], tmp_path).warnings == []
+
+
+def test_따옴표_바로_뒤에_설명이_따르는_인용은_선택지_라벨이라_보지_않는다() -> None:
+    """`AskUserQuestion` 화면의 라벨은 저장소에 원문이 없는 것이 맞다."""
+    markdown = (
+        '고르지 않은 둘: "스무 자를 넘기는 선택지의 라벨 문장이다"(설명: 화면에만 있는 글)와 '
+        '"스무 자를 넘기는 또 하나의 라벨 문장이다" (설명: 공백이 하나 낀 꼴), '
+        '그리고 "스무 자를 넘기는 진짜 인용이라 대조한다 정말로".\n'
+    )
+
+    assert quotes_in(markdown) == [Quote(1, "스무 자를 넘기는 진짜 인용이라 대조한다 정말로", None)]
+
+
+@pytest.mark.parametrize(
+    "뒤",
+    ["(설명 없이 괄호만)", "(C1)", ", 설명: 쉼표가 낀 꼴", " 그리고 (설명: 산문이 낀 꼴)"],
+)
+def test_설명이_바로_따르지_않는_인용은_그대로_본다(뒤: str) -> None:
+    """못 보는 것: 쉼표나 `(C1)`이 따르는 라벨, 질문 문장은 아직 경고된다(이 티켓의 범위 밖)."""
+    markdown = f'고르지 않은 것: "스무 자를 넘기는 선택지의 라벨 문장이다"{뒤}\n'
+
+    assert quotes_in(markdown) == [Quote(1, "스무 자를 넘기는 선택지의 라벨 문장이다", None)]
+
+
+def test_설명_표지_뒤_줄바꿈을_넘어_붙은_다음_줄은_라벨의_설명이_아니다() -> None:
+    markdown = '고르지 않은 것: "스무 자를 넘기는 선택지의 라벨 문장이다"\n(설명: 다음 줄이다)\n'
+
+    assert quotes_in(markdown) == [Quote(1, "스무 자를 넘기는 선택지의 라벨 문장이다", None)]
+
+
+def test_스팬_밖의_홑따옴표_인용도_스팬_안의_같은_원문을_찾는다(tmp_path: Path) -> None:
+    """지우는 것은 큰따옴표뿐이다. 홑따옴표까지 지우면 이 인용이 새로 경고됐다."""
+    quoting = _저장소를_만든다(
+        tmp_path,
+        '명세가 "저 파일은 don\'t touch the file ever 라고 적는다"고 말한다.\n',
+        원천="저 파일은 `don't touch the file ever` 라고 적는다",
+    )
+
+    assert check([quoting], tmp_path).warnings == []
+
+
+def test_인용_안_스팬의_홑따옴표도_스팬_안의_같은_원문을_찾는다(tmp_path: Path) -> None:
+    quoting = _저장소를_만든다(
+        tmp_path,
+        '명세가 "저 파일은 `don\'t touch` 하고 오래 적어 둔다"고 말한다.\n',
+        원천="저 파일은 `don't touch` 하고 오래 적어 둔다",
+    )
+
+    assert check([quoting], tmp_path).warnings == []
+
+
+def test_닫는_따옴표_바로_뒤에_설명이_붙은_진짜_인용도_대조하지_않는다() -> None:
+    """못 보는 것: 라벨과 가를 수 없어 거짓 음성이다."""
+    assert quotes_in('"스무 자를 넘기는 진짜 인용문 한 문장이다 아주"(설명: 괄호 설명)\n') == []
+
+
+@pytest.mark.parametrize("뒤", ["（설명：전각 콜론 꼴）", chr(0xA0) + "(설명: NBSP 가 낀 꼴)"])
+def test_전각_콜론이나_NBSP_가_낀_라벨은_뽑힌다(뒤: str) -> None:
+    markdown = f'고르지 않은 것: "스무 자를 넘기는 선택지의 라벨 문장이다"{뒤}\n'
+
+    assert quotes_in(markdown) == [Quote(1, "스무 자를 넘기는 선택지의 라벨 문장이다", None)]
+
+
+def test_선택_화면의_질문_원문은_아직_뽑힌다() -> None:
+    markdown = '화면의 질문은 "이 스무 자를 넘기는 문장이 선택 화면의 질문 원문이다"였다.\n'
+
+    assert quotes_in(markdown) == [
+        Quote(1, "이 스무 자를 넘기는 문장이 선택 화면의 질문 원문이다", None)
+    ]
+
+
+def test_본문의_여는_굽은_따옴표가_원문에서는_스팬_안이면_경고한다(tmp_path: Path) -> None:
+    """못 보는 것: 스팬 안의 `“` 는 양쪽에서 지우므로 스팬 밖에 `“` 가 든 인용은 어긋난다."""
+    quoting = _저장소를_만든다(
+        tmp_path,
+        '명세가 "앞의 “안쪽 말이 든 스무 자를 넘기는 문장이다"고 말한다.\n',
+        원천="앞의 `“안쪽 말이 든 스무 자를 넘기는 문장이다`",
+    )
+
+    assert len(check([quoting], tmp_path).warnings) == 1
+
+
 def test_스무_자_미만은_보지_않는다() -> None:
     assert quotes_in('짧은 "열여덟 자짜리 인용문은 세지 않아"와 "an agent OS"\n') == []
     assert len(quotes_in('"꼭 스무 자가 되는 인용은 본다. 여기가 스무 자"\n')) == 1

@@ -1,5 +1,5 @@
 # 인용 대조 검사의 테스트가 무엇을 재는지 변이로 본다. PYTHONUTF8=1 uv run python tools/mutate.py <이 파일>
-# 대기열 51·55·66·67·345·377·398·436 과 그 셀프 리뷰가 더한 규칙 하나를 빼면 그 테스트 파일이 빨강이어야 한다.
+# 대기열 51·55·66·67·345·377·398·436·563·check-quotes-code-span-double-quotes 와 그 셀프 리뷰가 더한 규칙 하나를 빼면 그 테스트 파일이 빨강이어야 한다.
 
 [[mutation]]
 name = "51: 제안 표지 뒤의 따옴표도 인용으로 본다"
@@ -228,3 +228,33 @@ new = """        readable.append((path, relative, markdown))
     for path, relative, markdown in readable:
         corpus.setdefault(path.resolve(), normalize(markdown))
 """
+
+[[mutation]]
+name = "563: 닫는 따옴표 뒤에 `(설명:` 이 따르는 선택지 라벨도 인용으로 본다"
+tests = ["tests/tools/test_check_quotes.py::test_따옴표_바로_뒤에_설명이_따르는_인용은_선택지_라벨이라_보지_않는다"]
+expect = "red"
+expect_output = ["tests/tools/test_check_quotes.py::test_따옴표_바로_뒤에_설명이_따르는_인용은_선택지_라벨이라_보지_않는다"]
+[[mutation.edit]]
+file = "tools/check_quotes.py"
+old = "            if _CHOICE_LABEL_AFTER.match(text, match.end()):"
+new = "            if False and _CHOICE_LABEL_AFTER.match(text, match.end()):"
+
+[[mutation]]
+name = "코드 스팬 따옴표: 저장소 쪽 글에서는 코드 스팬 안의 따옴표를 지우지 않는다"
+tests = ["tests/tools/test_check_quotes.py::test_인용_안_코드_스팬의_큰따옴표가_원문에_있으면_경고하지_않는다", "tests/tools/test_check_quotes.py::test_ADR_가까이의_인용도_코드_스팬의_큰따옴표를_지우고_센다"]
+expect = "red"
+expect_output = ["tests/tools/test_check_quotes.py::test_인용_안_코드_스팬의_큰따옴표가_원문에_있으면_경고하지_않는다"]
+[[mutation.edit]]
+file = "tools/check_quotes.py"
+old = '    return _strip_span_quotes(text).replace("`", "").replace("*", "")'
+new = '    return text.replace("`", "").replace("*", "")'
+
+[[mutation]]
+name = "코드 스팬 따옴표: 큰따옴표만이 아니라 홑따옴표도 지운다"
+tests = ["tests/tools/test_check_quotes.py::test_스팬_밖의_홑따옴표_인용도_스팬_안의_같은_원문을_찾는다"]
+expect = "red"
+expect_output = ["tests/tools/test_check_quotes.py::test_스팬_밖의_홑따옴표_인용도_스팬_안의_같은_원문을_찾는다"]
+[[mutation.edit]]
+file = "tools/check_quotes.py"
+old = '''    return _CODE_SPAN.sub(lambda m: re.sub(r"[\"“”]", "", m.group(0)), text)'''
+new = '''    return _CODE_SPAN.sub(lambda m: re.sub(r"[\"“”']", "", m.group(0)), text)'''
