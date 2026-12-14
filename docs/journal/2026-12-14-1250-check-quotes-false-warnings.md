@@ -1,6 +1,6 @@
 # 2026-12-14-1250 check-quotes-false-warnings: 인용 대조의 거짓 경고 둘을 고친다
 
-세션 제목: `chore/check-quotes-false-warnings`(인계하며 `chore/check-quotes-false-warnings (인계함)`로 바꾼다). 브랜치 `chore/check-quotes-false-warnings`, 워크트리 `C:/project/agent/.claude/worktrees/check-quotes-false-warnings`. 티켓 `.scratch/harness/issues/check-quotes-false-warnings.md`(Status: in-progress).
+세션 제목: `chore/check-quotes-false-warnings`(인계하며 `chore/check-quotes-false-warnings (인계함)`로 바꾼다). 브랜치 `chore/check-quotes-false-warnings`, 워크트리 `C:/project/agent/.claude/worktrees/check-quotes-false-warnings`. 티켓 `.scratch/harness/issues/check-quotes-false-warnings.md`(Status: done).
 
 ## 사용자 프롬프트
 
@@ -34,10 +34,26 @@
 - 반영하며 새로 쓴 사실 문장(PR 직전 리뷰에 밀 주장): (1) `_QUOTE`는 홑따옴표로 짝을 맞추지 않는다 (`_QUOTE = re.compile(r"[\"“]([^\"”]*)[\"”]")`을 읽었다). (2) 닫는 따옴표 바로 뒤에 `(설명:`이 붙은 진짜 인용은 대조되지 않는다 (시험이 고정한다). (3) 스팬 밖에 `“`가 든 인용이 스팬 안의 원문과 어긋난다 (시험이 고정한다).
 - 다시 돌린 것: `uv run ruff check .`, `uv run ruff format --check .`, `test_check_quotes.py` 72개(스모크 하나 제외), 변이 22·23·24, 전체 게이트 `uv run python tools/run_checks.py` 한 바퀴. 게이트는 pytest의 `tests/tools/test_rerun_runner.py::test_오염이_한_번이면_다시_돌고_두_번이면_그_과제를_모든_갈래에서_뺀다` 하나만 실패했고(9623개 통과, 22분 넘게 걸렸다) 그 시험은 단독으로 다시 돌리면 통과했다(1 passed, 손으로 돌렸다). 부하 탓이라는 것은 어림이다.
 
+## 커밋과 푸시
+
+- 커밋 `df05f95c4`(pre-commit 통과. 첫 시도는 커밋 메시지 제목 길이와 변이 표의 `expect_output` 누락으로 막혔고, 부하 때문에 시험 몇 개가 한 번 실패한 뒤 둘째 시도에서 통과했다)를 `origin/chore/check-quotes-false-warnings`에 푸시했다.
+- 티켓은 `done`으로 바꿨다. `tools/plan_table.py`는 harness 티켓을 싣지 않아 바뀜 없음(손으로 돌렸다).
+- 이 일지 커밋의 pre-commit에서 `tests/tools/test_rerun_runner.py`의 시험이 한 바퀴에 하나씩 실패했다. 한 바퀴는 `test_오염이_한_번이면_…`(전체 게이트와 커밋 시도 한 번씩, 합쳐 두 번)였고 다른 한 바퀴는 `test_동시에_둘까지_돌고_…`(`running`의 최댓값이 2가 아니라 1)였다. 나머지 9623개는 통과했다. 두 시험은 단독으로 다시 돌리면 통과했고(앞의 것 13.43초, 뒤의 것 125.05초. 뒤의 것을 잰 때 이 PC에는 파이썬 36개, 노드 96개가 떠 있었고 CPU 사용률은 42%였다) 이 변경은 그 시험이 쓰는 코드를 건드리지 않는다. 나란히 도는 세션들의 게이트가 겹친 부하 탓이라는 것은 어림이고, 원인은 재지 않았다. `.claude/rules/tests.md`의 시간 단언 규칙(홀로 돈 시간의 넉넉한 배수)에 걸릴 수 있어 회고 후보로 올릴 만하다.
+
+## PR 직전 리뷰(`coderabbit-review` 서브에이전트, CodeRabbit CLI 0.7.5, 기준 `origin/dev`)
+
+- CLI는 `Seat: not assigned`(Plan: Free)였고 리뷰는 `review_completed`로 끝났다. 지적은 둘이고 둘 다 Minor다. 서브에이전트는 둘 다 오탐으로 봤다.
+  1. 변이 22~24의 `expect_output`을 함수 이름 대신 실패 표지로 바꾸라는 지적. 판정: 보류한다. 변이 파일의 기존 항목이 모두 시험 노드 id를 쓰는 관례이고, 새 셋도 같은 관례를 따랐다. 서브에이전트는 변이를 직접 적용해 보지 않았다(코드를 고치지 않는 규칙). 이 세션은 변이 22·23·24를 `mutate.py`로 돌려 모두 기대대로 빨강인 것을 봤다.
+  2. `normalize`가 스팬 안의 `“`를 지워 경고가 난다는 지적. 판정: 보류한다. 모듈 독스트링의 "못 보는 것"과 `normalize` 독스트링에 이미 적었고 시험 `test_본문의_여는_굽은_따옴표가_원문에서는_스팬_안이면_경고한다`가 고정한 알려진 한계다.
+- 밀 주장 세 문장(앞의 "반영하며 새로 쓴 사실 문장")은 서브에이전트가 `uv run python`으로 `tools.check_quotes`를 직접 불러 대 봐 모두 동작과 맞았다. `(설명:`이 닫는 따옴표에 바로 붙거나 공백 하나 뒤면 건너뛰고, 쉼표·전각 `（설명：`·NBSP·줄바꿈이 끼면 뽑히며, 스팬에 `"agent_os"`를 품은 인용은 뽑힌다.
+- ReDoS는 없었다고 보고했다. `_CODE_SPAN`은 선형이고(백틱 40만 자 0.2~0.3초), `_CHOICE_LABEL_AFTER`는 닫는 따옴표 자리에 붙은 `.match`다(공백 100만 자 0.06초). 말뭉치 전체(4746 파일)의 `normalize`는 0.20초에서 0.86초로 늘었다.
+- 새로 알게 된 것 둘: ① `ADR NNNN "…"(설명:` 꼴도 같이 건너뛴다. 독스트링이 ADR 가까이의 인용이 이 건너뜀에 든다고는 적지 않았다(사소해서 이번에 고치지 않는다). ② `"…`을 한 줄에 이은 극단 입력에서 `quotes_in`이 2차로 느려진다(2천 개 1.1초, 1만 개 27초). 서브에이전트가 정규식을 끄고 재도 같은 시간이어서 이 변경 탓이 아니라고 봤으나 변경 전 판과 직접 대지는 않았다. 실제 문서에서는 닿기 어렵다.
+- 고친 것: 없음. 남긴 것: 위 보류 둘과 새로 알게 된 것 둘(이유는 각 줄). 다시 돌린 명령: 없음(코드를 바꾸지 않았다).
+
 ## 남은 일
 
-- 커밋 전에 `git branch --show-current`와 `uv run python tools/sibling_overlap.py`를 친다. 그다음 커밋, PR, 병합(요청 범위는 PR과 병합까지).
-- 티켓은 `done`으로 바꿨다. `tools/plan_table.py`는 harness 티켓을 싣지 않아 바뀜 없음(손으로 돌렸다).
+- PR을 연다(base `dev`). 봇 회차는 `merge.md`대로 하고, 병합은 워크트리 사본의 `merge.md` "워크트리에서 병합할 때"를 따른다. 요청 범위는 PR과 병합까지다.
+- 대기열 `0563`은 열어 둔다. 질문 원문, 사람이 고른 설명, 쉼표나 `(C1)`이 따르는 라벨, 서브에이전트 보고의 요약은 아직 덮지 못한다. 위 새로 알게 된 것의 ADR 꼴은 이 항목에 이어 적을 만하다.
 
 ## 인계 기록
 
