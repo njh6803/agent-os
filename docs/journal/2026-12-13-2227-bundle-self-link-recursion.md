@@ -197,6 +197,8 @@ PR 직전 리뷰(`bug-perf-review`)에 밀 주장으로 넘길, 반영으로 새
 - **기각: 명령 수준 시험의 `"Traceback" not in captured.err`가 아무것도 막지 않는다.** 예외가 `main` 밖으로 올라가 시험이 그 자리에서 실패하므로 해가 없다. 실수로 난 손해가 없다.
 - **기각: 고침 한 줄과 시험인 티켓이 세 세션(인계 둘)에 걸쳤다.** 비용은 있었으나 컨텍스트가 전체 검사 로그 읽기, 셀프 리뷰 두 축, 큰 절차 문서 읽기(이 세션의 `merge.md` 약 2.3만 자. 큰 결과 알림 훅이 이미 알렸다)로 나뉘어 쌓여, 처방을 세울 원인 하나를 가리지 못했다.
 
+- **봇 회차(세 번째로 이어받은 세션): 새 후보 없음.** CodeRabbit은 지적 0건이었고 claude-review의 Minor 하나는 범위 밖이라 보류했다(위 `## 다음`). 보류는 회차 규칙대로 한 일이고 실수가 아니라 후보로 올리지 않는다.
+
 만료: `uv run python tools/queue_open_rows.py`와 `git fetch origin` 뒤 `--ref origin/dev`를 붙인 출력이 모두 `coderabbit-inline-size`(2026-11-27), `merge-commit-message-type-rejected`(2026-11-28), `stale-next-types-after-merge-fails-web-verify`(2026-11-28)를 만료할 항목으로 냈다(출력을 손으로 봤다). 셋의 상태 줄을 `만료 2026-12-13 (ADR 0036)`으로 고쳤다.
 
 ## 다음
@@ -208,3 +210,47 @@ PR 직전 리뷰(`bug-perf-review`)에 밀 주장으로 넘길, 반영으로 새
 - **결정표는 하네스 chore 배치 줄로 볼 것이다.** 병합 전 23:45 무렵 `git merge-base --is-ancestor origin/main origin/dev`가 0이고 `git log origin/main..origin/dev -G'^\*\*끝:\*\*' -- '.scratch/*/plan.md'`가 비어(손으로 봤다) 합치기와 출시 줄은 아니다. 이 티켓으로 `ops-backup-upgrade`의 티켓이 모두 done이라 "그 기능의 마지막 티켓" 줄이고, `queue_open_rows.py --ref origin/dev`가 회차 5 이상 항목 34개를 냈다. 병합한 세션이 병합 뒤 다시 세어 항목을 고르고 티켓마다 지시문을 낸다.
 - 이 PR은 어댑터를 고친 제품 변경이지만 기능 계획의 끝 줄을 더하지 않으므로(위 "인계(셀프 리뷰 직전)" 3) 출시 계기가 아니다(`next-session` `merge.md` "출시 PR"의 계기는 끝 줄을 적은 커밋이다. 그 문서를 읽었다). 다음 기능의 출시 PR에 실려 오를 것으로 본다.
 - 프론티어 기능 `portal-admin`(명세 있음, 티켓 없음)과 `portal-login`(설계 줄 있음, 명세 없음)은 사용자만 부르는 스킬(`/to-tickets`, `/to-spec`)이 다음 단계다(첫 세션이 본 것).
+- **뒤로 넘긴 봇 지적(claude-review 첫 회차의 Minor).** `.claude/rules/adapters.md`의 복원 항목("덤프 멤버가 일반 파일이 아닌 백업(디렉터리, 링크)은 (...) 글 한 줄의 실패")이 덤프 멤버만 말하고 이 PR이 더한 폴더 묶음 멤버(`plugins.tar.gz`, `traces.tar.gz`)의 같은 판정은 적지 않는다. "덤프 멤버와 두 폴더 묶음 멤버"로 한 마디 넓히자는 제안이다. 규칙 파일을 고치면 카나리아(`claude -p` 회차)를 다시 돌려야 해서(`docs/constitution/operations.md` 환경 규약 상세) 이 PR의 범위 밖이라 보류했다. 문장이 틀린 것은 아니다. 하려면 규칙 고침과 카나리아 재실행을 한 티켓(또는 하네스 chore 배치의 한 줄)으로 쓴다. 보류 이유는 PR 코멘트에 남겼다.
+
+## 인계(PR 연 뒤)
+
+두 번째로 이어받은 이 세션이 컨텍스트가 문턱을 넘은 채(282,346 토큰) `PR 연 뒤` 경계에 와서(`gh pr create` 뒤 훅이 알렸다) 새 세션에 넘긴다. 앞의 두 `커밋 뒤` 계기는 이 세션을 연 지시문이 같은 경계(`인계: 커밋 뒤`)로 시작해 넘기지 않았고, 이번 경계는 달라 `handoff.md` 1의 다섯 갈래 어디에도 들지 않는다(`get_session`의 `self`에 `parentSessionId`가 없다. 손으로 봤다). 이 세션의 제목은 넘기기 전 `feature/17-bundle-self-link-recursion`이다. 이 절은 커밋하지 않았다.
+
+- PR njh6803/agent-os#712를 열었다(base `dev`, 커밋 셋 `0961ad140`·`04aebb29d`·`c7f2ef450`을 푸시했다). `@coderabbitai review` 코멘트는 아직 남기지 않았다.
+- 회고와 `## 다음`은 PR 열기까지의 일로 이 세션이 돌아 커밋했다. 받는 세션은 봇 회차부터의 자기 일만 `## 회고` 절에 더한다.
+- 이 세션이 번복하거나 고친 것: 회고 후보 수를 일곱에서 여덟로 고쳤다(회고를 실은 커밋 뒤에 온 인계 계기를 회차로 더했다). PR 본문 초안의 대기열 항목 수를 "여섯"에서 "다섯"으로 고친 뒤 PR을 열었다. 그 밖의 번복은 없다.
+
+남은 일(새 세션이 차례로 한다).
+
+1. `merge.md` 2(봇 회차): 첫 `@coderabbitai review` 코멘트를 남기고 `tools/wait_ci.py 712`로 기다린 뒤 반영한다.
+2. 로컬 모델 시험은 커밋 `0961ad140`에서 통과해 다시 돌리지 않는다. 봇 지적으로 범위의 경로(`docs/constitution/operations.md` LLM 테스트)를 고치면 `merge.md` 3대로 다시 돈다.
+3. 이 절을 봇 회차의 커밋에 함께 싣고(고친 것이 없으면 일지만 실은 커밋), `headRefOid` 대조 뒤 "워크트리에서 병합할 때"로 병합한다. 병합 뒤 `llm_local.py sweep`과 `SKILL.md` 순서 2(위 `## 다음`의 결정표 예상)로 간다.
+
+지시문:
+
+```
+다음 작업: .scratch/ops-backup-upgrade/issues/17-bundle-self-link-recursion.md. 폴더 묶음 멤버가 자기를 가리키는 링크인 백업도 복원 명령이 트레이스백 없이 글 한 줄로 실패하게 한다
+다음 단계: PR 반영·병합
+어디서: 새 세션. git worktree list에서 그 브랜치가 체크아웃된 자리를 찾아 워크트리면 EnterWorktree(path)로 들어가고 주 체크아웃이면 거기서 잇는다
+시작 프롬프트: 티켓 진행해줘
+브랜치: feature/17-bundle-self-link-recursion
+모델: Sonnet 5.5 / high. 2의 잇는 지시문
+읽을 것: docs/journal/2026-12-13-2227-bundle-self-link-recursion.md 의 "두 번째로 이어받은 세션" 절부터 끝까지. 끝의 "인계(PR 연 뒤)" 절이 남은 일이다
+이어받을 상태: 인계: PR 연 뒤. PR njh6803/agent-os#712 가 열려 있고 merge.md 2(봇 회차)부터 한다. 첫 @coderabbitai review 코멘트도 새 세션이 남긴다. 로컬 모델 시험은 커밋 0961ad140 에서 통과해 다시 돌리지 않는다. 회고와 "다음"은 PR 열기까지 앞 세션이 돌아 커밋했고, 받는 세션은 봇 회차부터의 자기 일만 회고 절에 더한다. 일지의 "인계(PR 연 뒤)" 절은 커밋하지 않은 채 워크트리에 있다. docs/journal/2026-12-13-2227-bundle-self-link-recursion.md
+확인할 선행 조건: 없음
+이번 요청 범위: PR과 병합까지
+```
+
+- 제목을 `feature/17-bundle-self-link-recursion (인계함)`으로 바꾼다.
+- 제목을 바꿨다. 워크트리 잠금은 `git worktree unlock`이 `is not locked`로 끝났다(이미 풀려 있었다). 멈출 백그라운드 작업은 없었다.
+- open-session을 부른다 2026-12-13T15:01:18Z
+
+## 세 번째로 이어받은 세션(봇 회차, 12-14)
+
+지시문으로 연 새 세션이다(사용자 프롬프트는 지시문을 붙여 넣은 것이라 위와 같은 "티켓 진행해줘"다). 모델 Sonnet 5.5.
+
+- 제목을 `feature/17-bundle-self-link-recursion`으로 바꾸고 `EnterWorktree`로 이 워크트리에 들어왔다. 로컬 HEAD와 PR 712의 `headRefOid`는 모두 `c7f2ef45068ca3176d7129dd11a29a02b382fdd5`였다(`gh pr view 712 --json headRefOid`와 `git rev-parse HEAD`를 손으로 쳤다).
+- 첫 `@coderabbitai review` 코멘트를 남기고 `tools/wait_ci.py 712`를 백그라운드로 띄웠다. 결과는 `모두 통과. CodeRabbit: Finished`(검사 열세 줄 가운데 열두 줄이 SUCCESS, `llm`만 SKIPPED)였다(명령의 출력을 읽었다).
+- 첫 회차. CodeRabbit은 `No actionable comments were generated`였다. claude-review는 Critical·Major 없이 Minor 하나(`.claude/rules/adapters.md`를 폴더 묶음 멤버까지 넓히자는 제안)를 냈고, 카나리아 재실행이 따르는 범위 밖의 일이라 보류하고 PR 코멘트에 이유를 남겼다. 이 일은 위 `## 다음`에 적었다.
+- 로컬 모델 시험은 다시 돌리지 않았다. `git diff --name-only 0961ad140 HEAD`(손으로 쳤다)는 티켓 17, 대기열 항목 다섯, 이 일지만 냈고 `docs/constitution/operations.md` LLM 테스트의 범위 경로는 없었다. 이 세션이 더하는 커밋도 일지만 바꾼다.
+- claude-review의 Minor 원문과 CodeRabbit의 "No actionable comments" 문구는 `gh pr view 712 --json comments`로 읽었다. 카나리아 재실행이 따른다는 근거는 `docs/constitution/operations.md`의 `tools/canary.py` 항목을 읽은 것이고, 이 세션이 카나리아를 돌려 보지는 않았다.
