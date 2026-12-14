@@ -1,0 +1,1 @@
+{"mode": "max-workers", "max_workers": 8, "index": 0, "seconds": 136.4, "returncode": 0, "files": 211, "tests": 3985, "failed": 0, "serial_ran_last": true, "load": {"samples": 20, "cpu_mean": 64.0, "cpu_p90": 94.6, "free_gb_min": 3.39, "bench_median_s": 0.236, "bench_runs": 8, "slow_factor": 1.31, "procs_python_max": 12, "procs_node_max": 74, "procs_claude_max": 28}}

@@ -13,6 +13,11 @@
 - `web`: web verify 의 일곱 단계를 `pnpm -C web run <단계>` 로 따로 돈다. `test` 단계는 같은
   명령에 리포터 둘(`default`, `json`)만 더해 파일마다 걸린 시간을 남긴다. 단계 하나가 실패해도
   다음 단계를 잰다.
+- `parallel-ab`: 고른 Vitest 프로젝트를 직렬(`--no-file-parallelism`)과 병렬(설정 그대로)로 번갈아
+  돈다. 2026-12-14 의 결과 파일은 파일 병렬을 열기 전(설정이 직렬, 병렬 쪽이 스위치)의 판이다.
+- `max-workers`: 파일 병렬을 연 뒤(티켓 vitest-file-parallelism)의 `web/vitest.config.ts` 전체를
+  `--maxWorkers` 값(기본 2,4,8,15)을 바꿔 값마다 `--rounds` 번 돈다. 표지는 파일 211개와 시험
+  3985개, 실패 0, 직렬 묶음이 다른 파일과 겹치지 않음이다.
 - `full`: `uv run python tools/run_checks.py` 한 바퀴. 러너가 찍는 `이름....Passed (N.Ns)` 줄을
   읽는다. `SKIP` 환경 변수를 그대로 넘긴다.
 
@@ -466,11 +471,15 @@ def max_concurrency(path: Path) -> int:
 
 
 def mode_parallel_ab(projects: tuple[str, ...], pairs: int) -> int:
-    """고른 vitest 프로젝트를 설정 그대로(직렬)와 `--file-parallelism` 으로 번갈아 `pairs` 번 돈다.
+    """고른 vitest 프로젝트를 직렬(`--no-file-parallelism`)과 병렬(설정 그대로)로 번갈아 `pairs` 번
+    돈다.
 
-    표지: 종료 코드 0, 실패한 시험 0, 직렬은 동시에 도는 파일이 1개, 병렬은 2개 이상이다. 병렬
-    회차에서 동시에 도는 파일이 2개 이상이었다는 것이 그 스위치가 프로젝트 설정을 덮어썼다는
-    관찰이다."""
+    파일 병렬을 열기 전(`web/vitest.config.ts` 가 `fileParallelism: false` 였을 때)에는 직렬이 설정
+    그대로였고 병렬이 `--file-parallelism` 스위치였다. 2026-12-14 의 결과 파일(`parallel_ab_*`)은 그
+    판의 것이다. 설정이 바뀐 뒤로 그 판을 그대로 돌리면 직렬 쪽도 병렬로 돌아 표지가 빨개지므로
+    직렬에 스위치를 준다.
+
+    표지: 종료 코드 0, 실패한 시험 0, 직렬은 동시에 도는 파일이 1개, 병렬은 2개 이상이다."""
     pnpm = shutil.which("pnpm")
     rounds = Rounds()
     stem = f"parallel_ab_{stamp()}"
@@ -486,8 +495,8 @@ def mode_parallel_ab(projects: tuple[str, ...], pairs: int) -> int:
                 command = [pnpm, "-C", "web", "exec", "vitest", "run"]
                 command += [f"--project={name}" for name in projects]
                 command += ["--reporter=json", f"--outputFile={report}"]
-                if variant == "parallel":
-                    command.append("--file-parallelism")
+                if variant == "serial":
+                    command.append("--no-file-parallelism")
                 begin = time.monotonic() - sampler.start_time
                 code, _, seconds = run_command(command)
                 end = time.monotonic() - sampler.start_time
@@ -513,6 +522,107 @@ def mode_parallel_ab(projects: tuple[str, ...], pairs: int) -> int:
                 current.mark(
                     measured=code == 0 and data.get("numFailedTests") == 0 and expected_peak,
                     result=variant,
+                )
+    sampler.stop()
+    print(rounds.summary())
+    return rounds.exit_code()
+
+
+SERIAL_FILES = (
+    "eslint.config.test.ts",
+    "tools/judge-trees.test.ts",
+    "tools/check-tsconfig.test.ts",
+)
+EXPECTED_FILES = 211
+EXPECTED_TESTS = 3985
+# 3985 개 가운데 건너뛴 시험이 하나다(Windows 에서 POSIX 만 도는 시험). `numTotalTests` 는 건너뛴
+# 시험도 센다. 이 수만 보면 링크 만들기 권한이 없는 PC 에서 시험 일곱이 더 건너뛰어져도 표지가 선다.
+EXPECTED_PASSED = 3984
+
+
+def serial_ran_last(path: Path) -> bool:
+    """vitest json 리포트에서 직렬 묶음 파일(`web/vitest.config.ts` 의 `SERIAL`) 셋이 모두 리포트에
+    있고, 그 시작이 다른 모든 파일의 끝보다 늦고, 셋이 서로 겹치지 않았는지.
+
+    리포트의 시각은 시험 본문이 시작해 끝난 시각이다. 파일 모듈을 불러오고 시험을 모으는 시간은
+    들지 않아, 이 표지는 시험 본문이 겹치지 않았다는 보조 근거다. 직렬 보장 자체는 Vitest
+    소스(프로젝트의 `fileParallelism: false` 는 그 프로젝트의 `maxWorkers` 를 1 로 하고 `groupOrder`
+    는 묶음을 차례로 기다린다)를 읽어 선다(코드 읽기). 첫 판의 `serial_overlaps` 는 "직렬 파일이
+    리포트에 없다"와 "직렬 파일이 맨 앞에서 돌았다"에도 0 이어서 이 판으로 바꿨다."""
+    data = json.loads(path.read_text(encoding="utf-8"))
+    spans = [
+        (result["name"].replace("\\", "/"), result["startTime"], result["endTime"])
+        for result in data.get("testResults", [])
+    ]
+    serial = sorted((begin, end) for name, begin, end in spans if name.endswith(SERIAL_FILES))
+    others = [end for name, _, end in spans if not name.endswith(SERIAL_FILES)]
+    if len(serial) != len(SERIAL_FILES) or not others:
+        return False
+    after_others = serial[0][0] >= max(others)
+    apart = all(serial[i][1] <= serial[i + 1][0] for i in range(len(serial) - 1))
+    return after_others and apart
+
+
+def mode_max_workers(values: tuple[int, ...], rounds_count: int) -> int:
+    """`web/vitest.config.ts` 그대로(전체 211개 파일) `--maxWorkers` 값만 바꿔 번갈아 돈다. 회차마다
+    값의 차례를 뒤집어 부하의 흐름이 한 값에 몰리지 않게 한다.
+
+    표지: 종료 코드 0, 실패한 시험 0, 파일 211개와 시험 3985개 가운데 통과 3984개(건너뛴 것이
+    하나를 넘지 않았다),
+    직렬 묶음 셋이 리포트에 있고 다른 모든 파일이 끝난 뒤 서로 겹치지 않고
+    돌았다(`serial_ran_last`). 211과 3985는 2026-12-14의 값이다. 시험이 늘면 상수(`EXPECTED_*`)와
+    `SERIAL_FILES`를 `web/vitest.config.ts` 의 `SERIAL` 과 같이 맞춘다. 아니면 모든 회차가 측정
+    아님으로 센다."""
+    pnpm = shutil.which("pnpm")
+    rounds = Rounds()
+    stem = f"max_workers_{stamp()}"
+    out = RESULTS / f"{stem}.jsonl"
+    sampler = Sampler()
+    sampler.start()
+    for index in range(rounds_count):
+        order = values if index % 2 == 0 else tuple(reversed(values))
+        for value in order:
+            with rounds.round(f"workers={value}-{index}") as current:
+                if pnpm is None:
+                    raise RuntimeError("pnpm 을 찾지 못했다")
+                report = RESULTS / f"{stem}_w{value}_{index}.json"
+                command = [pnpm, "-C", "web", "exec", "vitest", "run", f"--maxWorkers={value}"]
+                command += ["--reporter=json", f"--outputFile={report}"]
+                begin = time.monotonic() - sampler.start_time
+                code, _, seconds = run_command(command)
+                end = time.monotonic() - sampler.start_time
+                data = json.loads(report.read_text(encoding="utf-8")) if report.exists() else {}
+                serial_last = serial_ran_last(report) if report.exists() else False
+                files = len(data.get("testResults", []))
+                row = {
+                    "mode": "max-workers",
+                    "max_workers": value,
+                    "index": index,
+                    "seconds": round(seconds, 1),
+                    "returncode": code,
+                    "files": files,
+                    "tests": data.get("numTotalTests"),
+                    "failed": data.get("numFailedTests"),
+                    "passed": data.get("numPassedTests"),
+                    "serial_ran_last": serial_last,
+                    "load": sampler.window(begin, end),
+                }
+                write_json(out, row)
+                print(
+                    json.dumps(
+                        {k: row[k] for k in ("max_workers", "seconds", "failed", "serial_ran_last")}
+                    ),
+                    flush=True,
+                )
+                report.unlink(missing_ok=True)
+                current.mark(
+                    measured=code == 0
+                    and data.get("numFailedTests") == 0
+                    and files == EXPECTED_FILES
+                    and data.get("numTotalTests") == EXPECTED_TESTS
+                    and data.get("numPassedTests") == EXPECTED_PASSED
+                    and serial_last,
+                    result=f"workers={value}",
                 )
     sampler.stop()
     print(rounds.summary())
@@ -562,8 +672,19 @@ def mode_full() -> int:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
-        "mode", choices=("idle", "wait-quiet", "bench-control", "web", "parallel-ab", "full")
+        "mode",
+        choices=(
+            "idle",
+            "wait-quiet",
+            "bench-control",
+            "web",
+            "parallel-ab",
+            "max-workers",
+            "full",
+        ),
     )
+    parser.add_argument("--values", default="2,4,8,15", help="max-workers 의 값(쉼표)")
+    parser.add_argument("--rounds", type=int, default=2, help="max-workers 의 값마다 도는 회차 수")
     parser.add_argument("--projects", default="pages", help="parallel-ab 의 vitest 프로젝트(쉼표)")
     parser.add_argument("--pairs", type=int, default=2, help="parallel-ab 의 직렬·병렬 쌍 수")
     parser.add_argument("--seconds", type=float, default=60.0)
@@ -585,6 +706,9 @@ def main() -> int:
     if args.mode == "parallel-ab":
         names = tuple(part for part in args.projects.split(",") if part)
         return mode_parallel_ab(names, args.pairs)
+    if args.mode == "max-workers":
+        numbers = tuple(int(part) for part in args.values.split(",") if part)
+        return mode_max_workers(numbers, args.rounds)
     return mode_full()
 
 

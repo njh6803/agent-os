@@ -30,6 +30,11 @@ const ADMIN_VIEWPORTS = ["wide", "narrow"] as const satisfies readonly ViewportK
 // 따른다. `worker_threads` 안에서는 따르지 않았다(명세 검토가 손으로 봤다).
 const PAGES_TIME_ZONE = "America/New_York";
 
+// 동시에 도는 파일의 상한. 값은 측정으로 골랐다(.scratch/harness/issues/vitest-file-parallelism.md). 논리 CPU 16개인
+// PC 에서 2·4·8·15 를 두 번씩 돌렸을 때 8 이 가장 빨랐고(114~115초) 15 는 더 빠르지 않으면서 남은 메모리가 0.8GB 까지
+// 내려갔다.
+const MAX_WORKERS = 8;
+
 function chromium() {
   return {
     enabled: true,
@@ -39,11 +44,24 @@ function chromium() {
   };
 }
 
+// web/ 아래에 임시 트리를 쓰거나(eslint.config.test.ts 가 판정자의 임시 트리 `judge-*` 를 만들고 시작할 때 앞 실행이 남긴
+// 것을 지운다) web/ 를 훑는(check-tsconfig.test.ts 의 저장소 상태 시험) 파일과 그 청소 도구의 시험
+// (judge-trees.test.ts 는 임시 폴더의 가짜 web 에서 돌아 안전하지만 같은 청소 길이라 함께 둔다). 다른 파일과 나란히 돌면
+// 쓰는 도중의 tsconfig 나 남의 임시 트리를 읽거나 지운다. 그래서 이 셋은 "serial" 프로젝트에 모아 다른 프로젝트가 모두
+// 끝난 뒤(groupOrder) 한 파일씩 돈다. web/ 를 건드리는 시험을 더하면 여기에 더하고, 측정 프로브
+// (.scratch/harness/probes/precommit_run_breakdown/run_breakdown.py)의 SERIAL_FILES 도 맞춘다.
+const SERIAL = [
+  "eslint.config.test.ts",
+  "tools/judge-trees.test.ts",
+  "tools/check-tsconfig.test.ts",
+];
+
 export default defineConfig({
   test: {
-    // 판정자 테스트가 web/ 아래에 임시 트리를 쓰고, tsconfig 검사의 저장소 상태 테스트가 web/ 를 훑는다.
-    // 파일을 나란히 돌리면 쓰는 도중의 tsconfig 를 읽을 수 있어 파일은 차례로 돈다.
-    fileParallelism: false,
+    // 파일은 나란히 돈다. 앞 측정(precommit-slow-run-breakdown)에서 한 바퀴의 `test` 단계가 가장 길었고 파일이 차례로 돌고
+    // 있어, 겹쳐 돌려 줄인다. 같은 시험을 같은 수만큼 돌고 도는 모양만 바뀐다. 작업 프로세스는 상한을 둔다. 상한이 없으면
+    // 논리 CPU 수에서 하나를 뺀 수까지 떠, 병렬 회차에서 남은 메모리가 0.3GB 까지 내려갔다.
+    maxWorkers: MAX_WORKERS,
     // 타입 기반 린트는 TypeScript 프로그램을 세우느라 첫 호출이 수 초 걸린다.
     testTimeout: 60_000,
     hookTimeout: 120_000,
@@ -52,7 +70,16 @@ export default defineConfig({
         extends: true,
         test: {
           name: "node",
-          exclude: [...configDefaults.exclude, PAGES, ...WIDGET_PAGES, UI_PAGES],
+          exclude: [...configDefaults.exclude, PAGES, ...WIDGET_PAGES, UI_PAGES, ...SERIAL],
+        },
+      },
+      {
+        extends: true,
+        test: {
+          name: "serial",
+          include: SERIAL,
+          fileParallelism: false,
+          sequence: { groupOrder: 1 },
         },
       },
       {
