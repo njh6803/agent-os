@@ -13,6 +13,19 @@
 // 쪽(useConversation)이 버린다.
 
 import {
+  bundleOf,
+  conversationOf,
+  endingOf,
+  reconnectDelay,
+  SILENCE_MS,
+  startWait,
+  type Action,
+  type Bundle,
+  type Reconnect,
+  type Restore,
+  type Saved,
+} from "@agent-os/widget-ui";
+import {
   RunRejected,
   sendDecision,
   sendRun,
@@ -22,10 +35,7 @@ import {
   type EndUserItem,
 } from "../../api/runs";
 import type { Connection } from "../../lib/connection";
-import type { Action } from "../../lib/conversation";
 import type { Used } from "../../lib/keeper";
-import { startWait } from "../../lib/limit";
-import { endingOf, reconnectDelay, SILENCE_MS, type Reconnect } from "../../lib/reconnect";
 import {
   decisionStep,
   ERRORS_UNTIL_LOST,
@@ -34,7 +44,6 @@ import {
   runStep,
   subscriptionStep,
 } from "../../lib/rejection";
-import { bundleOf, conversationOf, type Bundle, type Saved } from "../../lib/storage";
 
 type Frames = AsyncGenerator<EndUserFrame, void, undefined>;
 
@@ -662,12 +671,11 @@ async function reconnect(
   }
 }
 
-/** 되돌린 뒤 화면이 설 자리. */
-export type Restored =
-  /** 토큰을 받지 못했다. 저장을 지우지도 그리지도 않는다. */
-  | "unauthorized"
-  /** 그렸다. 묶음이 달랐으면 빈 화면이다. */
-  | "ready";
+/**
+ * 되돌린 뒤 화면이 설 자리. 화면이 읽는 `Restore` 에서 진행 중인 `loading` 을 뺀 것이다(`unauthorized` 와 `ready` 의 뜻은
+ * 그 타입의 설명).
+ */
+export type Restored = Exclude<Restore, "loading">;
 
 /**
  * 저장한 대화를 되돌린다(명세 "저장"의 묶음 견주기). 먼저 토큰을 받아 그 묶음을 저장한 것과 견준 뒤에 그린다. 같으면

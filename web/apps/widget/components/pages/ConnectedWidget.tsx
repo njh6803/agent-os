@@ -33,29 +33,33 @@
 //   답대로 남는다(`last` 를 바꾸지 않는다). 길(connection)이 바뀔 때까지 이어진다.
 // - 넘겨받은 문제는 하나마다 console.error 로 남긴다. 임베드가 다시 그려도 글이 같으면 다시 남기지 않는다.
 import type { Mode, ThemeKey } from "@agent-os/ui";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { useReceiving } from "../../hooks/queries/receiving";
-import type { TokenAnswer } from "../../lib/answer";
-import { connect, type EmbedConnection } from "../../lib/connection";
-import { phaseOf, waitingApproval } from "../../lib/conversation";
-import type { Embed } from "../../lib/embed";
 import {
   asksAgainOnTouch,
   DEFAULT_DENIAL,
   EXPIRED_LOGIN_LABEL,
   isSignedInAnswer,
+  noticeGateProblem,
+  phaseOf,
   screenOf,
-} from "../../lib/login";
-import { selectExamples, type SelectedExamples } from "../../lib/examples";
-import { noticeGateProblem } from "../../lib/notice";
+  selectExamples,
+  waitingApproval,
+  WidgetScreen,
+  type LoginView,
+  type Received,
+  type SelectedExamples,
+  type TokenAnswer,
+  type WidgetShape,
+} from "@agent-os/widget-ui";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useReceiving } from "../../hooks/queries/receiving";
+import { connect, type EmbedConnection } from "../../lib/connection";
+import type { Embed } from "../../lib/embed";
 import { modeSwitchOf, resolveWidget } from "../../lib/resolve";
 import { mergeReturned } from "../../lib/returned";
 import { useConversation } from "./useConversation";
 import { useLoginWindow } from "./useLoginWindow";
 import { useLogout } from "./useLogout";
 import { useChosenMode, useSystemDark } from "./useMode";
-import type { WidgetShape } from "../templates/WidgetFrame";
-import { WidgetScreen, type LoginView, type Received } from "./WidgetScreen";
 
 /** 값을 받기 전에 입력창이 쓰는 글자 수 상한. 입력이 막혀 있어 화면에 드러나지 않는다. */
 const PENDING_REQUEST_CHARS = Number.MAX_SAFE_INTEGER;

@@ -12,7 +12,7 @@
 // 대화가 쓰는 길은 받은 토큰을 메모리에 들고 끝나기 전까지 다시 쓴다(lib/keeper.ts). 길 하나가 보관소 하나이고, 값 파일을
 // 다시 받아 길을 새로 지으면 든 토큰도 버려진다.
 
-import type { TokenAnswer, TokenReason } from "./answer";
+import type { TokenAnswer, TokenReason } from "@agent-os/widget-ui";
 import { createKeeper, type Checked, type Observer, type Used } from "./keeper";
 
 /** 임베드가 짓는 길. 값 파일을 받기 전의 길이다. 기준 주소는 값 파일을 받는 주소이기도 하다. */

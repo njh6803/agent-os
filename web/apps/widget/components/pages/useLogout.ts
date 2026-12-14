@@ -12,13 +12,18 @@
 //   누르기 전에 줄 서 있던 낡은 답이 거짓 알림을 만들지 않게, 누른 직후의 답은 약속의 `.then` 이 직접 판정하고 그 뒤의 답부터
 //   `watch` 가 본다.
 
+import {
+  judgeLogout,
+  requestLogout,
+  WATCH_MS,
+  type Bundle,
+  type LogoutAlert,
+  type LogoutMethod,
+  type NewWindow,
+  type TokenAnswer,
+} from "@agent-os/widget-ui";
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { TokenAnswer } from "../../lib/answer";
 import type { Connection } from "../../lib/connection";
-import { judgeLogout, requestLogout, type LogoutAlert } from "../../lib/logout";
-import { WATCH_MS, type NewWindow } from "../../lib/newWindow";
-import type { Bundle } from "../../lib/storage";
-import type { LogoutMethod } from "../../lib/widgetSettings";
 
 /** 대화가 로그아웃된 것을 받아들이는 길. useConversation 이 낸다. */
 export interface LogoutHandlers {

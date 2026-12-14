@@ -18,9 +18,8 @@
 // 주체(`iss`, `sub`)나 끝(`iat`, `exp`)을 읽지 못하는 토큰은 들지 않는다. 앞의 것은 받지 못한 토큰과 같게 다뤄지고(drivers 의
 // `authorize`), 뒤의 것은 그 물음의 요청 한 번에만 쓰인다.
 
-import type { TokenAnswer, TokenReason } from "./answer";
+import { bundleOf, type TokenAnswer, type TokenReason } from "@agent-os/widget-ui";
 import { usableUntil } from "./expiry";
-import { bundleOf } from "./storage";
 
 /** 사이트에 토큰을 묻는 통로. 받지 못한 것도 `{ kind: "none" }` 으로 풀리고 거부하지 않는다. */
 export type Channel = (reason?: TokenReason) => Promise<TokenAnswer>;

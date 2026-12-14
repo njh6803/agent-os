@@ -49,6 +49,7 @@ COPY packages/react-18/package.json packages/react-18/package.json
 COPY packages/site-file/package.json packages/site-file/package.json
 COPY packages/ui/package.json packages/ui/package.json
 COPY packages/widget-admin-client/package.json packages/widget-admin-client/package.json
+COPY packages/widget-ui/package.json packages/widget-ui/package.json
 
 # 워크스페이스 전체 의존성을 잠금 파일을 얼려 깐다. 이미지를 지을 때의 빌드만 쓴다(Vite, Tailwind 의 Vite 플러그인, 앱의
 # tsconfig 가 시험 파일까지 담아 타입 검사가 요구하는 시험 쪽 패키지). 이 단계는 뜬 뒤의 이미지에 남지 않는다. pnpm 의

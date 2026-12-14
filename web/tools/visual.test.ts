@@ -55,6 +55,7 @@ describe("컨테이너 안의 워크스페이스 패키지", () => {
       "@agent-os/site-file": "/web/packages/site-file",
       "@agent-os/ui": "/web/packages/ui",
       "@agent-os/widget-admin-client": "/web/packages/widget-admin-client",
+      "@agent-os/widget-ui": "/web/packages/widget-ui",
     });
   });
 

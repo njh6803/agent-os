@@ -10,7 +10,7 @@
 // - 서버는 15초마다 keepalive 를 보내므로 45초는 그것을 셋 놓친 것이다.
 // - 다시 잇는 간격은 1, 2, 4, 8, 16초이고 그 뒤로는 30초마다이며 끝이 없다. 새 항목을 받으면 처음으로 돌아간다.
 
-import type { EndUserItem } from "../api/runs";
+import type { EndUserItem } from "@agent-os/api-client";
 import type { LimitWait } from "./limit";
 
 /** 이만큼 아무것도 오지 않으면 끊긴 것으로 본다. */

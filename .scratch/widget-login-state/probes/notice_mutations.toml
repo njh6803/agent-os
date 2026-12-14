@@ -25,12 +25,12 @@ judge = "vitest"
 [[mutation]]
 name = "문단을 줄바꿈 하나로 갈라도 빨갛다"
 runner = "node"
-tests = ["apps/widget/lib/notice.test.ts", "-t", "문단 안의 줄바꿈은 글자 그대로 남긴다"]
+tests = ["packages/widget-ui/src/lib/notice.test.ts", "-t", "문단 안의 줄바꿈은 글자 그대로 남긴다"]
 expect = "red"
 expect_output = ["expected [ '첫째 줄', '둘째 줄', '다음 문단' ] to deeply equal"]
 
 [[mutation.edit]]
-file = "web/apps/widget/lib/notice.ts"
+file = "web/packages/widget-ui/src/lib/notice.ts"
 old = '''
     .split(/\n(?:[ \t]*\n)+/)
 '''
@@ -41,12 +41,12 @@ new = '''
 [[mutation]]
 name = "공백뿐인 전문을 있는 것으로 보면 빨갛다"
 runner = "node"
-tests = ["apps/widget/lib/notice.test.ts", "-t", "전문이 공백뿐이어도 없는 것이다"]
+tests = ["packages/widget-ui/src/lib/notice.test.ts", "-t", "전문이 공백뿐이어도 없는 것이다"]
 expect = "red"
 expect_output = ["the given combination of arguments (null and string) is invalid"]
 
 [[mutation.edit]]
-file = "web/apps/widget/lib/notice.ts"
+file = "web/packages/widget-ui/src/lib/notice.ts"
 old = '''
   if (full !== null && noticeParagraphs(full).length > 0) {
 '''
@@ -76,12 +76,12 @@ new = '''
 [[mutation]]
 name = "notice-required 에도 쓰지 못하는 답의 기록을 남기면 빨갛다"
 runner = "node"
-tests = ["apps/widget/lib/answer.test.ts", "-t", "notice-required 는 위젯이 그리는 답이라"]
+tests = ["packages/widget-ui/src/lib/answer.test.ts", "-t", "notice-required 는 위젯이 그리는 답이라"]
 expect = "red"
 expect_output = ['expected "error" to not be called at all']
 
 [[mutation.edit]]
-file = "web/apps/widget/lib/answer.ts"
+file = "web/packages/widget-ui/src/lib/answer.ts"
 old = '''
   if (answer.kind !== "token" && answer.kind !== "notice-required") {
 '''
@@ -132,7 +132,7 @@ expect = "red"
 expect_output = ["expected false to be true // Object.is equality"]
 
 [[mutation.edit]]
-file = "web/apps/widget/components/pages/WidgetScreen.tsx"
+file = "web/packages/widget-ui/src/components/pages/WidgetScreen.tsx"
 old = '''
     locked ||
     noOpener ||
@@ -162,12 +162,12 @@ new = '''
 [[mutation]]
 name = "고지 확인 덮개가 서 있는데도 고지 줄이 펼쳐지면 빨갛다"
 runner = "stories"
-tests = ["apps/widget/components/pages/WidgetScreen.stories.tsx", "-t", "Notice Gate Beats Full"]
+tests = ["packages/widget-ui/src/components/pages/WidgetScreen.stories.tsx", "-t", "Notice Gate Beats Full"]
 expect = "red"
 expect_output = ["Expected the element to have attribute:"]
 
 [[mutation.edit]]
-file = "web/apps/widget/components/pages/WidgetScreen.tsx"
+file = "web/packages/widget-ui/src/components/pages/WidgetScreen.tsx"
 old = '''
   const fullOpen = notice.open && notice.gate === null && !locked;
 '''
@@ -178,12 +178,12 @@ new = '''
 [[mutation]]
 name = "확인 단추가 답을 기다리는 동안 불러오는 중으로 보이지 않으면 빨갛다"
 runner = "stories"
-tests = ["apps/widget/components/pages/WidgetScreen.stories.tsx", "-t", "Notice Gate Acknowledging"]
+tests = ["packages/widget-ui/src/components/pages/WidgetScreen.stories.tsx", "-t", "Notice Gate Acknowledging"]
 expect = "red"
 expect_output = ["Expected the element to have attribute:"]
 
 [[mutation.edit]]
-file = "web/apps/widget/components/organisms/NoticeGate.tsx"
+file = "web/packages/widget-ui/src/components/organisms/NoticeGate.tsx"
 old = '''
       <Button variant="primary" loading={acknowledging} onClick={onAcknowledge}>
 '''
@@ -201,7 +201,7 @@ expect = "red"
 expect_output = ['expected <button type="button" …(2)></button> to be null']
 
 [[mutation.edit]]
-file = "web/apps/widget/components/organisms/NoticeLine.tsx"
+file = "web/packages/widget-ui/src/components/organisms/NoticeLine.tsx"
 old = '''
         {paragraphs === null ? null : (
 '''
@@ -217,7 +217,7 @@ expect = "red"
 expect_output = ["expected 'true' to be 'false' // Object.is equality"]
 
 [[mutation.edit]]
-file = "web/apps/widget/components/pages/WidgetScreen.tsx"
+file = "web/packages/widget-ui/src/components/pages/WidgetScreen.tsx"
 old = '''
               notice.onOpenChange(!fullOpen);
 '''
@@ -228,12 +228,12 @@ new = '''
 [[mutation]]
 name = "펼친 칸의 높이를 200px 로 막지 않으면 빨갛다"
 runner = "stories"
-tests = ["apps/widget/components/pages/WidgetScreen.stories.tsx", "-t", "Notice Inline Open Long"]
+tests = ["packages/widget-ui/src/components/pages/WidgetScreen.stories.tsx", "-t", "Notice Inline Open Long"]
 expect = "red"
 expect_output = ["- maxHeight: 200px;"]
 
 [[mutation.edit]]
-file = "web/apps/widget/components/molecules/NoticeText.tsx"
+file = "web/packages/widget-ui/src/components/molecules/NoticeText.tsx"
 old = '''
       style={placement === "inline" ? { maxHeight: INLINE_MAX_HEIGHT } : undefined}
 '''
@@ -243,12 +243,12 @@ new = '''
 [[mutation]]
 name = "스크롤하는 전문 칸이 포커스를 받지 못하면 빨갛다"
 runner = "stories"
-tests = ["apps/widget/components/pages/WidgetScreen.stories.tsx", "-t", "Notice Gate Long"]
+tests = ["packages/widget-ui/src/components/pages/WidgetScreen.stories.tsx", "-t", "Notice Gate Long"]
 expect = "red"
 expect_output = ["Expected the element to have attribute:"]
 
 [[mutation.edit]]
-file = "web/apps/widget/components/molecules/NoticeText.tsx"
+file = "web/packages/widget-ui/src/components/molecules/NoticeText.tsx"
 old = '''
       tabIndex={0}
 '''
@@ -263,7 +263,7 @@ expect = "red"
 expect_output = ['Unable to find role="dialog" and name "고지 전문"']
 
 [[mutation.edit]]
-file = "web/apps/widget/components/pages/WidgetScreen.tsx"
+file = "web/packages/widget-ui/src/components/pages/WidgetScreen.tsx"
 old = '''
   } else if (fullOpen && notice.style === "overlay" && fullText !== null) {
 '''
@@ -279,7 +279,7 @@ expect = "red"
 expect_output = ['Unable to find role="group" and name "고지 전문"']
 
 [[mutation.edit]]
-file = "web/apps/widget/components/pages/WidgetScreen.tsx"
+file = "web/packages/widget-ui/src/components/pages/WidgetScreen.tsx"
 old = '''
     fullOpen && notice.style === "card" && fullText !== null && overlay === null ? (
 '''

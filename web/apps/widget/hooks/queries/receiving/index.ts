@@ -9,6 +9,7 @@
 //   그린 항목과 없는 것으로 다룬 주소도 항목의 이름을 든 글로 남긴다.
 // - "다시 시도" 는 실패한 받기만 다시 부른다.
 
+import { readWidgetSettings, type WidgetSettings } from "@agent-os/widget-ui";
 import { useCallback, useContext, useEffect, useMemo, useSyncExternalStore } from "react";
 import { readSiteSettings } from "../../../api/widget-settings";
 import {
@@ -23,7 +24,6 @@ import {
 } from "../../../lib/received";
 import { combineReceipts, type Receiving } from "../../../lib/receiving";
 import { receiveRuntimeValues, runtimeValuesUrl, type RuntimeValues } from "../../../lib/runtime";
-import { readWidgetSettings, type WidgetSettings } from "../../../lib/widgetSettings";
 
 function notRegistered(site: string): string {
   return `위젯 site: ${JSON.stringify(site)} 는 등록된 사이트가 아니다. 위젯 설정을 받지 못해 요청을 보내지 않는다`;

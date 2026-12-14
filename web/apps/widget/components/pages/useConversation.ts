@@ -17,44 +17,34 @@
 // 저장(lib/storage). 처음 그릴 때 저장한 대화가 있으면 토큰을 받아 묶음을 견주기 전에는 진행 표시만 보인다(`restore`).
 // 그 뒤로는 대화가 바뀔 때마다 저장한다. 토큰을 받지 못해 그리지 못한 동안에는 저장을 건드리지 않는다.
 
-import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState } from "react";
-import type { DecisionBody } from "../../api/runs";
-import type { TokenAnswer } from "../../lib/answer";
-import type { Connection } from "../../lib/connection";
-import {
-  INITIAL,
-  reduce,
-  waitingApproval,
-  type Conversation,
-  type Decision,
-} from "../../lib/conversation";
-import { remainingAt, startWait, untilNextTick, type LimitWait } from "../../lib/limit";
-import type { Reconnect } from "../../lib/reconnect";
 import {
   bundleOf,
+  INITIAL,
   load,
+  reduce,
+  remainingAt,
   remove,
   sameBundle,
   save,
   sessionStore,
   snapshotOf,
+  startWait,
   storageKey,
+  untilNextTick,
+  waitingApproval,
   type Bundle,
-} from "../../lib/storage";
-import {
-  decide as runDecision,
-  restore as restoreSaved,
-  run,
-  type Restored,
-  type Session,
-} from "./drivers";
+  type Conversation,
+  type Decision,
+  type LimitWait,
+  type Reconnect,
+  type Restore,
+  type TokenAnswer,
+} from "@agent-os/widget-ui";
+import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState } from "react";
+import type { DecisionBody } from "../../api/runs";
+import type { Connection } from "../../lib/connection";
+import { decide as runDecision, restore as restoreSaved, run, type Session } from "./drivers";
 import { useTokenWatch } from "./useTokenWatch";
-
-/**
- * 저장한 대화를 되돌린 자리. `loading` 은 토큰을 받아 묶음을 견주는 중이라 진행 표시만 보인다. 되돌린 뒤의 자리는
- * drivers 의 `Restored` 다.
- */
-export type Restore = "loading" | Restored;
 
 export interface ConversationControls {
   readonly conversation: Conversation;

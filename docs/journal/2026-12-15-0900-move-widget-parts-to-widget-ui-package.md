@@ -1,0 +1,111 @@
+# 2026-12-15 (09:00) 위젯 화면 부품을 공유 패키지로 옮긴다 (portal-admin 티켓 10)
+
+브랜치 `feature/10-move-widget-parts-to-widget-ui-package`, 워크트리 `.claude/worktrees/10-move-widget-parts-to-widget-ui-package`. 모델 Sonnet 5.5 / high.
+
+## 사용자 프롬프트
+
+지시문으로 연 세션이다. 사용자가 붙여 넣은 지시문의 요지는 아래와 같다.
+
+> 사용자: /implement .scratch/portal-admin/issues/10-move-widget-parts-to-widget-ui-package.md
+>
+> 다음 작업: 위젯 앱의 화면 부품을 @agent-os/widget-ui 패키지로 옮긴다(모양과 동작은 그대로)
+
+범위는 "PR과 병합까지"였다. 나란히 여는 네 세션 가운데 넷째였고, 이름 바꾸기 chore(`chore/widget-test-page-term-leftovers`)가 나란히 돌았다. 티켓 13은 그 chore 뒤로 미뤘다.
+
+## 먼저 잰 것
+
+프로브(`.scratch/portal-admin/probes/shared_widget_parts`)의 길을 이 티켓의 기준 커밋(`c2da7f440`)에서 다시 걸었다. 프로브의 패치는 그사이 코드가 움직여 그대로 들어가지 않아, 같은 방식으로 손으로 옮겼다.
+
+- `WidgetScreen`에서 닿는 파일은 `api/runs`를 합쳐 43개다. 이 가운데 대화를 돌리는 쪽(`useConversation`)을 끊으면 옮길 파일이 42개이고, 스토리를 뺀 것이 36개다.
+- 정답 사진은 204장이다. 한 장도 건드리지 않았다.
+- 쪼개야 하는 모듈은 없었다. `storage`는 `logout`이 끌어와 함께 옮겼고, `conversation`, `limit`, `reconnect`는 앱의 대화 드라이버만 쓰는 규칙까지 통째로 옮겼다. `Restore` 타입은 `WidgetScreen`이 `useConversation`에서 들이던 것을 `WidgetScreen` 안으로 옮겨 선언했고, `lib/conversation.ts`와 `lib/reconnect.ts`는 `EndUserItem` 타입을 `../api/runs` 대신 `@agent-os/api-client`에서 가져온다.
+
+## 한 일
+
+- 파일 42개와 그 시험, 스토리를 `web/packages/widget-ui/src/`로 `git mv`했다. 폴더의 모양(`components/{molecules,organisms,pages,templates}`, `lib`)은 그대로라 옮긴 파일끼리의 import는 바뀐 것이 없다. `lib/logout.test.ts`는 앱의 `testing/site`가 필요해 앱에 남겼다.
+- 패키지 `@agent-os/widget-ui`를 세웠다. `package.json`(소스를 그대로 내보내는 `.`과 `./source.css`), `tsconfig.json`(`allowImportingTsExtensions`), `src/index.ts`(앱이 쓰는 이름만 명시해 내보낸다), `src/styles/source.css`(`@source ".."`).
+- 위젯 앱을 이었다. `package.json`에 의존성, 전역 CSS에 `@import "@agent-os/widget-ui/source.css"`, Storybook의 `stories` 글롭을 패키지로 돌렸고, 앱의 import는 패키지 이름을 거치게 고쳤다.
+- 판정자의 규칙을 더했다(`web/eslint.config.mjs`). 패키지 전체에서 생성 클라이언트와 swr를 값으로 들이지 못하게 하고(타입은 허용), `apps/` 아래 파일은 상대 경로로도 들이지 못하게 했다. 전역 `fetch`를 푸는 예외 경로는 옮긴 `lib/logout.ts`를 따라가게 고쳤다. `web/eslint.config.test.ts`에 사례를 붙였다(아래 "검증").
+- Vitest의 `widget-pages` 프로젝트가 패키지의 `.test.tsx`(`Overlay.test.tsx`)도 jsdom에서 돌게 했다. 빼면 그 시험이 node 환경으로 가서 깨진다.
+- 배포 이미지 파일 셋 셋(`admin`, `portal`, `widget`의 Dockerfile)에 새 패키지의 `package.json` 복사 줄을 더했고, 위젯 이미지를 지어 봤다.
+- `web/tools/visual.test.ts`의 위젯 워크스페이스 링크 기대값에 새 패키지를 더했다.
+- 변이 표 일곱(`.scratch/web-widget/probes/`)과 카나리아 명세 `web_workspace_organisms.toml`의 경로를 옮긴 자리로 고쳤다.
+- 옮긴 파일 넷의 머리 주석이 가리키던 앱의 경로를 `apps/widget/…`로 분명히 적었다.
+- `.claude/rules/web-workspace.md`와 `.claude/rules/web-design.md`(본문, `paths`)를 고쳤다. 고치기 전에 `writing-for-agents`를 불렀다. `README.md`의 구조와 `docs/constitution/tech.md`에 새 패키지를 적고 헌법 판을 3.1.18로 올렸다.
+
+## 검증
+
+- 판정자 시험: 사례를 더한 뒤 `web/eslint.config.test.ts` 133개가 모두 통과했다. 새 사례는 패키지의 pages가 `@agent-os/api-client`와 `@agent-os/widget-admin-client`를 값으로 들이면 `boundaries/dependencies`로 빨갛고 타입으로만 들이면 지나가는 것, 상대 경로로 앱을 들이면 빨간 것, 패키지 안에서 molecules가 organisms를 들이면 빨간 것(층 규칙이 패키지에서도 서는 것), swr를 값으로 들이면 빨갛고 타입이면 이 규칙에 걸리지 않는 것, 옮긴 `logout.ts`만 전역 `fetch`가 풀리고 옆 파일은 막히는 것이다.
+
+- `pnpm -C web verify`: 판정자 시험을 더하고 Prettier 두 파일(`apps/widget/components/pages/useLoginWindow.ts`, `packages/widget-ui/src/index.ts`)을 고친 뒤 로그 파일로 받아 돌렸다. 린트·형식·타입 검사·시험·`check:tsconfig`가 모두 끝났고 Test Files 211 passed(211), Tests 3993 passed와 1 skipped(3994)였다(`verify.log`에서 읽었다). 옮기기 전과 같은 수인지는 기준 커밋에서 다시 재지 않았다. 프로브의 2754(124파일)는 기준 커밋이 앞서기 전의 수라 견줄 수 없다 **[어림]**. 첫 시도는 `| tail`로 받아 종료 코드가 가려졌고, 출력의 Prettier 경고로 빨강을 알아 고쳤다.
+- `pnpm -C web visual:widget`(Docker): 112 passed(8.9분). `git status --short -- web/apps/widget/visual`이 비었다(정답 사진을 고치지 않았다).
+- 위젯 e2e(`pnpm -C web/apps/widget exec playwright test`): 첫 시도는 57 가운데 47 passed, 10 failed(17.4분)였다. 실패는 시험 시간 제한 30초와 5초 단언 시간 초과였고, 그 시각 이 PC에 다른 세션도 돌고 있었다. 실패한 `widget.e2e.ts:34`만 따로 돌렸더니 처음 두 번은 같은 시간 초과로 빨갰고 세 번째에 통과했다. 이어 전체를 다시 돌려 57 passed(6.6분)였다. 첫 시도의 실패가 부하 때문이라는 것은 어림이다. 기준 커밋에서 같은 시험을 돌려 가르는 일은 이 PC의 경로 길이 한도 때문에 못 했다(스크래치패드 아래 `git worktree add`가 `Filename too long`).
+- `uv run --env-file ../../../.env pytest -m llm_widget`: 2 passed(7분 54초). 모델 토큰 합계 24,057(입력 23,715, 출력 342), 트레이스 3개, 모델 호출 6건(러너 출력에서 읽었다).
+- 위젯 이미지: `docker build -f deploy/images/widget.Dockerfile -t widget-ui-check web`가 끝까지 지어졌다(이미지 id를 찍었다). admin·portal 이미지의 같은 줄은 지어 보지 않았다 **[코드를 읽었다]**.
+- `uv run ruff check .`와 `uv run ruff format --check .`: 통과했다(`.py`를 바꾸지 않았다).
+- 카나리아: `.claude/rules/web-design.md`를 고쳐 `sibling_overlap`이 카나리아 명세 여덟을 알렸다. `uv run python tools/canary.py --preflight`로 여덟을 돌려 다섯이 통과하고 셋(`web_design_artifact`, `web_design_colors`, `web_design_props_icon_card`)이 "원천에 카나리아가 없다"로 빨갰다. 그 셋의 카나리아 글은 `origin/dev`의 같은 규칙 파일에도 없다(`git show origin/dev:.claude/rules/web-design.md | grep -c`로 `Claude Code가 그것을 디자인 시스템 아티팩트에 올린다`를 세어 0이었다. 나머지 둘은 세지 않았다). 이 변경 전부터 어긋난 것으로 본다 **[어림]**. `claude`를 띄우는 본 실행은 돌리지 않았다.
+
+## 인계 (셀프 리뷰 직전)
+
+세션 컨텍스트가 인계 문턱을 넘은 채 `셀프 리뷰 직전` 경계에 와서 새 세션에 넘긴다(next-session `handoff.md`). 넘기기 전 이 세션의 제목은 `feature/10-move-widget-parts-to-widget-ui-package`다. 이 세션은 `/code-review`를 불렀을 뿐 서브에이전트를 띄우지 않았다.
+
+- 이 브랜치의 변경은 모두 커밋하지 않았다. `git mv`로 옮긴 파일 49개가 스테이지에 있다. 커밋 전에 `git branch --show-current`와 `uv run python tools/sibling_overlap.py`를 친다.
+- 남은 검증: `uv run python tools/run_checks.py`(이 세션이 띄운 것은 인계하며 멈췄다. 처음부터 다시 친다. 600초를 넘으면 백그라운드에서 끝 알림을 기다린다), 단독 배포 e2e(`pnpm -C web/packages/e2e-standalone exec playwright test`). 단독 배포 e2e는 호스트의 80·443·3000·8443을 다른 세션의 스택(`agent-os-e2e-62771ebd`)이 쥔 동안 돌 수 없다. 그 세션의 컨테이너를 지우지 않고 비기를 기다린다.
+- 티켓 `.scratch/portal-admin/issues/10-move-widget-parts-to-widget-ui-package.md`: `Status:`는 `in-progress`이고 체크박스는 아직 하나도 체크하지 않았다. 위 "한 일"과 "검증"이 끝난 항목은 체크하고, 남은 검증(run_checks, 단독 배포 e2e)이 초록이 된 뒤 `done`으로 올린다. 이 티켓은 portal-admin의 마지막 티켓이 아니다(열일곱 가운데 열째). 그래서 `**끝:**` 줄과 기능 단락은 쓰지 않는다. `uv run python tools/plan_table.py`를 돌려 `.scratch/plan.md`를 같은 커밋에 싣는다.
+- `/sync-design-system 올리기`는 병합 뒤에 한다(그 스킬의 `upload.md` 1이 병합된 `origin/<기준 브랜치>`에서 하라고 한다). 규칙 파일을 고치기 전의 `writing-for-agents`는 이미 불렀다.
+- 이 브랜치 일지의 `## 다음`과 회고는 마지막 세션이 쓴다. 근거 문장마다 종류를 밝힌다(위 문장들이 모델이다).
+- 이름 바꾸기 chore(`chore/widget-test-page-term-leftovers`, 워크트리 `.claude/worktrees/widget-test-page-term-leftovers`)가 `README.md`, `deploy/images/portal.Dockerfile`, `web/eslint.config.mjs`, `web/eslint.config.test.ts`를 함께 고쳤다고 `sibling_overlap`이 알렸다. 그 chore가 먼저 병합되면 이 브랜치에 기준 브랜치를 합칠 때 글자 충돌이 날 수 있다.
+- 인계 순서: 세션 제목을 `feature/10-move-widget-parts-to-widget-ui-package (인계함)`으로 바꿨고, 백그라운드의 `run_checks.py`를 멈췄고, 워크트리 잠금을 풀었다. `open-session을 부른다 2026-12-14T19:38:22Z`.
+- 새 문장 가운데 PR 직전 리뷰에 밀 주장: `.claude/rules/web-workspace.md`의 새 항목("판정자는 이 패키지 전체에 둘을 건다…"), `.claude/rules/web-design.md`의 "한 가지 예외는 위젯의 화면 부품이다…", `docs/constitution/tech.md` 프론트 구성 칸의 "다만 위젯의 화면 부품은 모든 층…", `README.md`의 `packages/widget-ui/` 항목이다.
+
+## 셀프 리뷰 (새 세션, 2026-12-15)
+
+범위: 기준 SHA `c2da7f440b824a2d510ea69b6fd3b80ea2e81e6c`(`origin/dev`와 같다), 커밋 0개, 변경 파일 99개(이름 변경 49개 포함), 미추적 5개. 표준 축(sonnet, high)과 명세 축(본 세션 모델)을 병렬로 돌렸다. 두 축의 보고와 판정은 아래에 지적마다 옮긴다.
+
+### 표준 축(sonnet, high)의 지적과 판정
+
+- Major, 변이 표 일곱이 옛 경로를 가리킨다: 맞았다. `.scratch/widget-login-state/probes/`의 `example_contact`, `expiry`, `logout`, `mode`, `notice`, `token_answer`, `url_window` 표 일곱이 옮긴 파일을 옛 자리로 가리켰다(Grep으로 센 **[손으로 본 것]**). 티켓은 `.scratch/web-widget/probes/`의 일곱만 적어 이 일곱을 빠뜨렸다. 스크립트로 옮긴 파일 89곳만 고치고(앱에 남은 `logout.test.ts`, 페이지 시험, `resolve`, `token`, `keeper` 같은 경로는 그대로) `uv run python tools/mutate.py --check`를 이 일곱과 `web-widget` 표 일곱을 포함한 21개 표에 쳐 종료 코드 0과 "원문 확인" 줄 21개를 읽었다 **[도구가 단언한 것]**. 변이를 돌리지는 않았다.
+- Minor, `.claude/rules/web-design.md` 36행이 새 예외와 부딪힌다: 맞았다. "패키지에 짓지 않는다"를 `web/packages/ui`로 한정하고 예외 절을 가리켰다.
+- Minor, README가 "atoms~pages"라 적었다: 맞았다(실제 폴더는 molecules, organisms, pages, templates **[손으로 본 것: 위 `git status`]**). "molecules~pages"로 고쳤다.
+- 냄새, `Restore`와 `Restored`의 글자 중복: 맞았다. 앱의 `drivers.ts`가 `Restored = Exclude<Restore, "loading">`로 패키지의 타입에서 이어받게 고쳤다. 값은 같고 한쪽만 바뀌면 타입 오류가 난다 **[코드를 읽었다. `pnpm -C web verify`는 아직 다시 치지 않았다]**.
+- 냄새, `index.ts`가 쓰이지 않는 이름을 낸다: 대부분 오탐이었다. `DecisionNotice`는 `apps/widget/lib/rejection.ts`가, `LoginPromptStyle`·`ExpiryNoticeStyle`·`NoticeFullStyle`은 `apps/widget/lib/resolve.ts`가 쓴다(Grep으로 앱 안의 사용을 셌다 **[손으로 본 것]**). 앱이 쓰지 않는 것은 `WidgetScreenProps` 하나여서 내보내기에서 뺐다(명세 축의 같은 지적과 겹친다).
+- Nit, `index.ts` 머리 주석이 길다: 세 문장으로 줄였다.
+
+### 명세 축의 지적과 판정
+
+- 변이 표 일곱이 빠졌다: 위 표준 축의 Major와 같다. 고쳤다.
+- 머리 주석의 앱 경로가 일부만 고쳐졌다: 맞았다. `WidgetScreen.tsx`의 `WidgetPage`, `element/WidgetElement`, `ConnectedWidget`과 `lib/newWindow.ts`의 두 훅을 `apps/widget/…` 경로로 적었다(세 파일의 존재를 Glob으로 확인했다 **[손으로 본 것]**).
+- "먼저 잰다"가 프로브를 다시 돌린 것이 아니다: 맞다. 프로브의 패치가 들어가지 않아 손으로 옮긴 뒤 센 수다. 위 "먼저 잰 것"의 43·42·36은 그 길에서 센 것이고, 이번에 옮긴 결과로 다시 셌다. `git diff --cached -M --shortstat`가 이름 변경 49개를 냈고(원본 36, 스토리 6, 시험 7로 가른 합 **[손으로 센 것]**), `ls web/apps/widget/visual/snapshots`가 204장을 냈다 **[손으로 본 것]**. 티켓의 44개와 36개는 검토 때 기준 커밋(`02dcfe97d`)에서 센 수라 지금의 기준 커밋과 다르다.
+- `/sync-design-system 올리기`: 병합 뒤에 한다(`upload.md` 1). 이 세션에서 `/sync-design-system 확인`은 웹 편집 없음(`clean`)에 `continue`였다 **[도구가 단언한 것: `check.json`과 `decide`의 보고]**.
+- 범위 넘침, `WidgetScreenProps`: 위와 같이 뺐다. 11·12번 몫은 들어오지 않았다.
+- `web-workspace.md`의 "서버에 묻는 일은 앱이 하고"에 반례(`lib/logout.ts`의 전역 `fetch`)가 있다: 맞았다. 패키지에서 서버를 직접 부르는 파일은 `lib/logout.ts` 하나이고 판정자가 그 파일만 `fetch`를 푼다고 적었다(`web/eslint.config.mjs`의 `WIDGET_LOGOUT_REQUEST` 줄을 읽었다 **[코드를 읽었다]**).
+- `tech.md`의 "모든 층(organisms·pages 포함)"이 과장이다: 맞았다. 옮긴 것은 molecules, organisms, templates와 `WidgetScreen`이고 `ConnectedWidget`, 훅, `drivers`는 앱에 남는다고 좁혔다.
+- 판정자 시험이 약하다: 일부만 맞았다. 규칙 ID로 가르는 사례는 앱에서 같은 파일이 초록이라(앱의 pages는 클라이언트를 값으로 들일 수 있다) 새 규칙이 빨갛게 만든 것이 맞다. 빠진 사례 둘(패키지에서 `swr/infinite` 값 import가 빨갛다, `@agent-os/widget-admin-client`를 타입으로만 들이면 초록이다)을 더했고 `web/eslint.config.test.ts`가 135개 통과했다 **[도구가 단언한 것: 로그에서 읽었다]**.
+- 헌법 판 3.1.18: 문구 수정(patch)이다. 원칙 파일은 건드리지 않았고 `tech.md`의 프론트 구성 칸에 새 패키지를 적었다.
+
+### 이 반영으로 새로 쓴 사실 문장(PR 직전 리뷰에 밀 주장)
+
+- `.claude/rules/web-workspace.md`: "패키지에서 서버를 직접 부르는 파일은 사이트의 로그아웃 주소를 전역 `fetch`로 부르는 `lib/logout.ts` 하나이고, 판정자가 그 파일만 `fetch`를 푼다."
+- `.claude/rules/web-design.md`: "`web/packages/ui`에는 패턴과 화면(organisms 이상)을 짓지 않는다(위젯의 화면 부품은 아래 "패턴의 앱 공통 기준"이 예외로 둔다)."
+- `docs/constitution/tech.md`: "위젯의 화면 부품(molecules·organisms·templates와 화면 하나를 그리는 `WidgetScreen`)은 … 두어 … 나눠 쓴다. 서버 데이터와 토큰을 읽고 처리기를 만드는 pages(`ConnectedWidget`, 훅, `drivers`)는 앱에 남는다."
+- `README.md`: "층(src/components/molecules~pages)별로 든다."
+- `web/apps/widget/components/pages/drivers.ts`: "되돌린 뒤 화면이 설 자리. 화면이 읽는 `Restore` 에서 진행 중인 `loading` 을 뺀 것이다."
+- `WidgetScreen.tsx`의 `Restore` 설명: "`Restored` 는 이 타입에서 `loading` 을 뺀 것이라 자리가 바뀌면 함께 바뀐다."
+
+### 반영 뒤 다시 돌린 것
+
+- `uv run ruff check .`와 `uv run ruff format --check .`: 통과했다(두 명령 모두 종료 코드 0, 출력 없음) **[도구가 단언한 것]**.
+- `uv run python tools/run_checks.py`(1회, 백그라운드): `check-notes`, `lint-imports`, `zizmor`, `check-instructions`, `check-type-escapes`, `pyright-linux`, `pyright`, `run-hooks`, `web-verify`(615초), `pytest`(1217초)가 Passed였다. `check-ticket`만 Failed였고 까닭은 이 브랜치의 변경이 티켓을 가리키지 않는다는 것이었다(티켓 파일이 이 커밋에 스테이지되지 않았다). 티켓을 스테이지하면 풀린다 **[로그를 읽었다. 스테이지 뒤 pre-commit으로 다시 본다]**.
+- `pnpm -C web exec vitest run eslint.config.test.ts`: 135개가 통과했다(사례 둘을 더하기 전 133개) **[도구가 단언한 것]**.
+- 단독 배포 e2e(`pnpm -C web/packages/e2e-standalone exec playwright test`): 다른 세션의 스택이 포트를 쥐고 있어 비기를 기다린 뒤 돌렸다. 첫 전체 실행은 31 passed, 1 failed(16.8분)였고, 실패는 `deployment.e2e.ts:306`("컨테이너는 모두 root 가 아닌 사용자로 돌고 …")의 시험 시간 제한 90초 초과였다. 그 시험만 다시 돌렸더니 12.5초에 통과했다(1 passed). 첫 실행의 실패가 이 PC의 부하 때문이라는 것은 어림이다 **[어림. 기준 커밋에서 같은 시험을 돌려 가르지 않았다]**. 이 변경이 바꾼 것은 이미지 파일의 패키지 복사 줄뿐이고, 그 시험은 컨테이너의 사용자 번호와 `agent-os --version`을 보는 것이라 그 줄과 맞닿은 곳이 없다 **[코드를 읽었다]**.
+- 판정자 시험 외의 다른 검증(visual:widget 112 passed, 위젯 e2e 57 passed, `-m llm_widget` 2 passed, 위젯 이미지 빌드)은 앞 세션의 것이고, 그 뒤 바뀐 것은 주석, 문서, `Restored` 타입 한 줄, 판정자 시험의 사례, 변이 표의 경로, `index.ts`의 `WidgetScreenProps` 내보내기 하나다. `web-verify`가 그 뒤의 코드로 통과했다.
+- 카나리아 본 실행: `.claude/rules/web-workspace.md`를 고쳤으므로 `uv run python tools/canary.py .scratch/admin-style/probes/canary/web_workspace_organisms.toml <출력 폴더>`를 돌렸다(실험군 3회차, 대조군 1회차). 네 회차 모두 `claude -p`가 "this login reached its time limit and cannot be renewed"(로그인 만료)로 종료 코드 1을 내 답을 못 냈고, 통과 0 · 실패 4였다 **[도구가 단언한 것: 로그를 읽었다]**. 규칙이 실리는지에 대한 판정이 아니라 계정 문제라, 그 명세의 `# 최신 결과:` 줄은 고치지 않았다. 사전 확인(`--preflight`)만 돌린 상태로 커밋한다. 이 계정에서 `claude auth login`을 다시 한 뒤 그 명세를 돌려야 한다(사용자 몫).
+
+### 첫 커밋 시도에서 걸린 것 (pre-commit)
+
+- `mutation tables`(`tools/mutate.py --staged`)가 변이 넷을 걸렀다 **[도구가 단언한 것]**. 이 변경이 표의 경로를 고쳐 그 변이가 "새 변이"가 되었고, 표지가 시험 원문에 글자 그대로 있으면 알리는 검사(대기열 417)가 처음 닿았다. 옛 표지를 그대로 둔 것이 아니라 변이마다 돌려 본 출력에서 새로 골랐다.
+  - `.scratch/web-widget/probes/failures_mutations.toml` 1·2번: 표지 `에이전트를 지금 쓸 수 없습니다`(시험 원문에 있다)를 `Unable to find an element with the text: 요청을 처리하지 못했습니다.`로 바꿨다. 고른 `getByText` 단언이 빨개질 때 찍히는 문구다. 자리표시 표지로 돌려 출력을 읽고 골랐다.
+  - `.scratch/web-widget/probes/widget_app_mutations.toml` 20·21번: 표지 `truncate`·`ellipsis`도 스토리 원문에 있었다. 그런데 자리표시 표지로 돌렸더니 둘 다 **초록**이었다. 변이가 빼는 `@source "../components"`는 부품이 패키지로 가고 나서 부품의 클래스를 끊지 못한다(부품은 `@import "@agent-os/widget-ui/source.css"`가 훑게 한다) **[도구가 단언한 것: 기대 빨강, 결과 초록]**. 앞 세션의 `--check`는 원문의 위치만 봐서 이 어긋남을 지났다. 변이의 원문을 `source.css` 줄 빼기로 옮기고 이름도 "화면 부품 패키지의 소스를 훑지 않으면"으로 고쳤더니 기대 빨강이 났다. 표지는 20번 `디자인 토큰에 없는 클래스를 그렸다: 규칙 없는 클래스`(미리보기의 클래스 판정이 던지는 문구), 21번 `Received: "clip"`(줄임 단언의 값 줄)이다.
+  - 넷 모두 새 표지로 다시 돌려 기대대로 통과했다(`tools/mutate.py` 두 번, 종료 코드 0) **[도구가 단언한 것]**.
+- `pytest`가 `tests/tools/test_rerun_runner.py`의 `test_오염이_한_번이면_다시_돌고_두_번이면_그_과제를_모든_갈래에서_뺀다` 하나를 `assert 1 == 0`으로 걸렀다(9651 passed, 1 failed). 그 시험만 다시 돌리니 통과했다(1 passed, 154초) **[도구가 단언한 것]**. 이 변경은 `tools/`와 그 시험을 건드리지 않았고, 시험이 3초짜리 가짜 멈춤(`hang=3.0`)을 쓰므로 전체를 병렬로 돌릴 때의 부하 탓으로 본다 **[어림. 기준 커밋에서 전체를 다시 돌려 가르지 않았다]**.
+- 둘째 커밋 시도에서 변이 표 검사와 나머지 게이트는 지났고(`web-verify` 444초), `pytest`가 다른 시험 하나를 걸렀다(9651 passed, 1 failed, 1001초): `tests/widget_admin/test_restore_command.py::test_두_번째_도구가_뜨지_못하면_먼저_띄운_도구를_거둔다`가 `assert '' == '1797283758.0680053'`로 끝났다 **[도구가 단언한 것]**. 가짜 `pg_restore`가 박동 파일을 `open(…, 'w').write(…)`로 쓰는데, 열어서 비운 순간과 쓰는 순간 사이에 시험이 파일을 읽으면 빈 글이 나온다. 이 변경이 닿지 않은 `tests/widget_admin/`의 경쟁이라 시험 쪽의 어긋남으로 본다 **[코드를 읽었다. 기준 커밋에서 반복해 가르지 않았다]**. 앞 시도의 걸림(`test_rerun_runner`)과는 다른 시험이라 같은 시험의 두 번 연속 실패가 아니다.

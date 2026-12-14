@@ -9,9 +9,9 @@
 //   쓰고, 시험은 사례마다 새 한 벌을 지어 문맥(`ReceiveStoresContext`)으로 건넨다. 운영 코드에 시험만 부르는 함수가 없다.
 //   시험이 미리 받은 상태로 시작하려면 `put` 을 부른다. `put` 은 받기가 끝날 때 보관소가 스스로 부르는 함수다.
 
+import type { WidgetSettings } from "@agent-os/widget-ui";
 import { createContext } from "react";
 import type { RuntimeValues } from "./runtime";
-import type { WidgetSettings } from "./widgetSettings";
 
 /** 받는 데 주는 시간. 넘기면 받지 못한 것이다. */
 export const RECEIVE_TIMEOUT_MS = 10_000;
