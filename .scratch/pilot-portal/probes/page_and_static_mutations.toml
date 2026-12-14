@@ -10,6 +10,12 @@ command = ["pnpm", "exec", "vitest", "run", "--project", "node"]
 cwd = "web"
 judge = "vitest"
 
+# eslint.config.test.ts 는 파일 병렬을 연 뒤(티켓 vitest-file-parallelism) node 프로젝트에서 빠져 serial 프로젝트에 있다.
+[runner.serial]
+command = ["pnpm", "exec", "vitest", "run", "--project", "serial"]
+cwd = "web"
+judge = "vitest"
+
 # --- 처리기: 페이지 응답 ----------------------------------------------------------------------------------------
 
 [[mutation]]
@@ -287,7 +293,7 @@ new = '''    return upstreams.portal ?? upstreams.serve;'''
 
 [[mutation]]
 name = "예외 글롭을 앱 전체로 넓히면 페이지 스크립트가 아닌 파일의 fetch 사례가 빨갛다"
-runner = "node"
+runner = "serial"
 tests = ["eslint.config.test.ts", "-t", "위젯 미리보기 페이지"]
 expect = "red"
 expect_output = ["expected [] to include 'no-restricted-globals'"]

@@ -14,6 +14,12 @@ command = ["pnpm", "exec", "vitest", "run", "--project", "node"]
 cwd = "web"
 judge = "vitest"
 
+# eslint.config.test.ts 는 파일 병렬을 연 뒤(티켓 vitest-file-parallelism) node 프로젝트에서 빠져 serial 프로젝트에 있다.
+[runner.serial]
+command = ["pnpm", "exec", "vitest", "run", "--project", "serial"]
+cwd = "web"
+judge = "vitest"
+
 [runner.stories]
 command = ["pnpm", "exec", "vitest", "run", "--project", "widget-storybook"]
 cwd = "web"
@@ -158,7 +164,7 @@ new = '''    logoutUrl: null,'''
 
 [[mutation]]
 name = "로그아웃 요청을 내는 파일을 전역 fetch 금지의 예외에서 빼면 빨갛다"
-runner = "node"
+runner = "serial"
 tests = ["eslint.config.test.ts", "-t", "위젯의 창 없이 로그아웃하는 파일"]
 expect = "red"
 expect_output = ["Unexpected use of 'fetch'"]

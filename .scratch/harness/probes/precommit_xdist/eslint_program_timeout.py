@@ -24,7 +24,7 @@
 시험이 60초 넘게 걸리고도 초록인 회차다(`passed_over_60s`). 옛 제한이었다면 그 회차는 넘김으로
 빨갰다.
 
-회차마다 `pnpm -C web exec vitest run eslint.config.test.ts --project node --reporter=json
+회차마다 `pnpm -C web exec vitest run eslint.config.test.ts --project serial --reporter=json
 --outputFile=<임시>` 를 띄우고, 리포터의 JSON 에서 대상 시험의 `status`, `duration`,
 `failureMessages` 를 읽는다. 표지(회차가 측정인지): 부하가 회차 끝까지 살아 있었다. JSON 이 쓰였고
 그 파일의 시험 수가 기대와 같다(`EXPECTED_TESTS`, 파일이 시험을 더하면 고친다). 대상 셋이 모두
@@ -151,7 +151,7 @@ def vitest_once(
         "run",
         "eslint.config.test.ts",
         "--project",
-        "node",
+        "serial",
         "--reporter=json",
         f"--outputFile={report}",
     ]

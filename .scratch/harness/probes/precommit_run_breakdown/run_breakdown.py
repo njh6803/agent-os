@@ -535,6 +535,9 @@ SERIAL_FILES = (
 )
 EXPECTED_FILES = 211
 EXPECTED_TESTS = 3985
+# 3985 개 가운데 건너뛴 시험이 하나다(Windows 에서 POSIX 만 도는 시험). `numTotalTests` 는 건너뛴
+# 시험도 센다. 이 수만 보면 링크 만들기 권한이 없는 PC 에서 시험 일곱이 더 건너뛰어져도 표지가 선다.
+EXPECTED_PASSED = 3984
 
 
 def serial_ran_last(path: Path) -> bool:
@@ -564,7 +567,8 @@ def mode_max_workers(values: tuple[int, ...], rounds_count: int) -> int:
     """`web/vitest.config.ts` 그대로(전체 211개 파일) `--maxWorkers` 값만 바꿔 번갈아 돈다. 회차마다
     값의 차례를 뒤집어 부하의 흐름이 한 값에 몰리지 않게 한다.
 
-    표지: 종료 코드 0, 실패한 시험 0, 파일 211개와 시험 3985개(건너뛰거나 좁히지 않았다),
+    표지: 종료 코드 0, 실패한 시험 0, 파일 211개와 시험 3985개 가운데 통과 3984개(건너뛴 것이
+    하나를 넘지 않았다),
     직렬 묶음 셋이 리포트에 있고 다른 모든 파일이 끝난 뒤 서로 겹치지 않고
     돌았다(`serial_ran_last`). 211과 3985는 2026-12-14의 값이다. 시험이 늘면 상수(`EXPECTED_*`)와
     `SERIAL_FILES`를 `web/vitest.config.ts` 의 `SERIAL` 과 같이 맞춘다. 아니면 모든 회차가 측정
@@ -599,6 +603,7 @@ def mode_max_workers(values: tuple[int, ...], rounds_count: int) -> int:
                     "files": files,
                     "tests": data.get("numTotalTests"),
                     "failed": data.get("numFailedTests"),
+                    "passed": data.get("numPassedTests"),
                     "serial_ran_last": serial_last,
                     "load": sampler.window(begin, end),
                 }
@@ -615,6 +620,7 @@ def mode_max_workers(values: tuple[int, ...], rounds_count: int) -> int:
                     and data.get("numFailedTests") == 0
                     and files == EXPECTED_FILES
                     and data.get("numTotalTests") == EXPECTED_TESTS
+                    and data.get("numPassedTests") == EXPECTED_PASSED
                     and serial_last,
                     result=f"workers={value}",
                 )

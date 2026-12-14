@@ -79,6 +79,14 @@
 
 두 번째 커밋 시도의 pre-commit은 모두 통과했다(`web-verify` 352.8초, `pytest` 669.0초, `run-hooks` 78.9초). 첫 시도(`pytest` 1250.9초에 시간 시험 하나 빨강, `web-verify` 885.2초)와 부하가 크게 달랐다. 이 두 번째 결과는 부하를 재지 않은 한 점이다.
 
+## PR 봇 회차
+
+PR 717(<https://github.com/njh6803/agent-os/pull/717>). 검사 모두 통과(`verify`, `web`, `python`, 세 e2e, `visual`, `ticket`, `title`). claude-review는 지적 없음. CodeRabbit이 첫 회차로 인라인 Minor 셋을 냈다(첫 회차의 Minor는 지적마다 판단한다).
+
+- 유효, 고침(웹 코드): `eslint.config.test.ts`를 `node` 프로젝트에서 빼고 `serial`에 두었으므로, 그 파일을 `--project node`로 부르던 실행이 대상 시험을 찾지 못한다. `git grep`으로 세 곳을 확인했고 넷째(`.scratch/design-system/probes/storybook/build.mjs`)를 더 찾았다. 변이 표 둘(`logout_mutations.toml`, `page_and_static_mutations.toml`)에는 `[runner.serial]`을 더하고 ESLint 사례의 러너만 바꿔(`node` 러너는 다른 시험도 돌리므로 그대로 둔다) 그 변이를 실제로 돌렸다(손으로: `tools/mutate.py <표> 12`는 기준선 초록에 변이 빨강, `tools/mutate.py <표> 22`도 같다). `eslint_program_timeout.py`는 `--project serial`로 바꿨고 같은 명령을 직접 쳐 시험 1개가 통과하는 것을 봤다. `build.mjs`는 같은 글자를 바꾸기만 했고 돌려 보지 않았다(디자인 시스템 프로브라 별도 설치가 필요하다).
+- 유효, 고침(프로브 표지): `numTotalTests`가 건너뛴 시험도 세므로 "같은 시험을 같은 수만큼 실행했다"를 못 가렸다. `max-workers`의 표지에 `numPassedTests == 3984`를 더하고 한 회차를 돌려 150.3초에 통과 3984개, 실패 0, 측정 1회차를 확인했다(`max_workers_20261214-114304.jsonl`). 링크 권한이 없는 PC에서 시험 일곱이 더 건너뛰어진다는 CodeRabbit의 서술은 이 세션이 세어 보지 않았다.
+- 보류(근거 있음): `kill_tree`가 pid만 보고 끈다는 지적(`.claude/rules/probes.md`의 프로세스를 끄는 탐침). 규칙이 겨눈 위험은 이미 끝난 프로세스의 pid를 다른 프로세스가 받아 쓰는 것인데, `run_command`는 방금 띄운 `Popen`의 pid를 그 프로세스가 제한 시간까지 살아 있는 채로 끌 때만 부른다. 이 함수는 앞 티켓(PR 716)이 들였고 이 PR이 고치지 않았다. PR 코멘트에 이유를 남긴다. 뒤의 작업으로 넘기는 일은 없다.
+
 ## 다음
 
 한 바퀴의 바닥이 `pytest`(약 750~810초)가 되었다. 대기열 항목 `docs-only-commit-precommit-slow-again`의 `어디로`가 가리킨다: `pytest` 몫을 어디에 쓰는지 잰다(`--durations`나 프로브 `web` 같은 단계별 재기), 줄일 길을 고르되 검사를 건너뛰거나 범위를 좁히지 않는다(닫힌 0309). 다른 세션이 돌지 않을 때의 한 바퀴 전체도 함께 본다. 남은 `web-verify`(442.8초)에서 앞 티켓이 남긴 것(`lint`·`format`·`typecheck`를 `test`와 겹쳐 돌리기, 느린 파일이 병렬 뒤에 숨는지)과 CI 러너의 `maxWorkers`도 그 항목의 `어디로`에 있다. 새 harness 티켓으로 쓴다.
