@@ -40,6 +40,7 @@ UNREADABLE = [
     "http://agent-os:8000#",
     "http://agent-os:",
     "http://agent os:8000",
+    "http://agent\x1bos:8000",
 ]
 
 

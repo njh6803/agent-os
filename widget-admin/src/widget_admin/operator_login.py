@@ -127,11 +127,15 @@ def parse_agent_os_url(text: str) -> str | None:
     """Agent OS 서버의 주소를 읽는다. 읽지 못하면 `None`(질의).
 
     `http://` 나 `https://` 로 시작하고 호스트가 있는 주소만 받는다. 사용자 정보, 쿼리(`?` 만 있는
-    빈 쿼리도), 조각(`#` 만 있는 빈 조각도), 공백이 들었거나 경로가 있거나 포트 없이 `:` 로 끝나면
-    읽지 못한 것이다. 이 서버는 Agent OS 의 루트 아래 두 경로만 부른다. 끝의 `/` 는 뗀다.
+    빈 쿼리도), 조각(`#` 만 있는 빈 조각도), 공백이나 제어 문자가 들었거나 경로가 있거나 포트 없이
+    `:` 로 끝나면 읽지 못한 것이다. 제어 문자가 든 주소는 `httpx2` 가 첫 요청에서 `InvalidURL` 을
+    던져 두 경로가 500 이 되므로 시작 단계에서 거절한다. 이 서버는 Agent OS 의 루트 아래 두 경로만
+    부른다. 끝의 `/` 는 뗀다.
     """
     stripped = text.strip()
-    if "?" in stripped or "#" in stripped or any(char.isspace() for char in stripped):
+    if "?" in stripped or "#" in stripped:
+        return None
+    if any(char.isspace() or not char.isprintable() for char in stripped):
         return None
     try:
         parts = urlsplit(stripped)

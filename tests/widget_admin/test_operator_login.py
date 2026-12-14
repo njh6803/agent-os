@@ -17,7 +17,7 @@ from httpx import AsyncClient, Response
 from sqlalchemy import text
 from tests.postgres_support import plain
 from tests.widget_admin.agent_os_stub import AgentOsStub, Answer
-from tests.widget_admin.support import UNUSED_AGENT_OS, client_for, client_of
+from tests.widget_admin.support import PATIENT_ATTEMPT, UNUSED_AGENT_OS, client_for, client_of
 from tools.database_for_tests import ScopedDatabase
 
 from widget_admin.database import WidgetAdminDatabase
@@ -140,16 +140,30 @@ async def test_Agent_OS에_닿지_못해도_503이다(opened: WidgetAdminDatabas
 async def test_확인하지_못한_503의_서버_기록은_원인의_클래스_이름으로_가를_수_있다(
     opened: WidgetAdminDatabase, agent_os: AgentOsStub
 ) -> None:
-    stderr = io.StringIO()
-    app = create_app(database=opened, stderr=stderr, agent_os_url=agent_os.url, login_timeout=0.3)
-
-    async with client_of(app) as client:
+    # 늦는 답의 사례는 기한을 짧게 두어 일부러 넘기게 하고, 곧바로 오는 500 의 사례는 기한을
+    # 넉넉히 둔 다른 앱에서 본다. 부하로 500 의 답이 짧은 기한을 넘으면 서버 오류가 시간 초과로
+    # 읽힌다.
+    slow_stderr = io.StringIO()
+    slow_app = create_app(
+        database=opened, stderr=slow_stderr, agent_os_url=agent_os.url, login_timeout=0.3
+    )
+    async with client_of(slow_app) as client:
         agent_os.me = Answer(200, {"name": "alice"}, delay=2.0)
         await client.get("/operator/me", headers={"Cookie": LOGIN_COOKIE})
+
+    failed_stderr = io.StringIO()
+    failed_app = create_app(
+        database=opened,
+        stderr=failed_stderr,
+        agent_os_url=agent_os.url,
+        login_timeout=PATIENT_ATTEMPT,
+    )
+    async with client_of(failed_app) as client:
         agent_os.me = Answer(500)
         await client.get("/operator/me", headers={"Cookie": LOGIN_COOKIE})
 
-    timed_out, server_error = stderr.getvalue().splitlines()
+    (timed_out,) = slow_stderr.getvalue().splitlines()
+    (server_error,) = failed_stderr.getvalue().splitlines()
     # 어느 제한(호출 전체의 `asyncio.timeout`, 클라이언트의 읽기 제한)이 먼저 걸리느냐에 따라 사슬의
     # 모양이 다르다. 어느 쪽이든 원인의 이름에 시간 초과가 든다.
     assert "<- LoginUnavailable <- " in timed_out
