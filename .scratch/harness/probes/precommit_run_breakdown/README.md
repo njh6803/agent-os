@@ -64,12 +64,12 @@ harness 티켓 `precommit-slow-run-breakdown`(대기열 `docs-only-commit-precom
 **읽는 법과 못 가른 것.**
 
 - 파일 병렬을 열기 전의 `web-verify`는 같은 PC에서 1697.0초(위 표), 한 커밋의 한 바퀴에서 1209.6초(일지 2026-12-14-1409)였다. 지금 442.8초와는 부하가 달라 몇 배라고 적지 않는다. 같은 시험을 같은 수만큼(파일 211개, 시험 3985개) 돌고 도는 모양만 바뀐 것은 프로브의 표지가 본다.
-- 직렬 보장은 Vitest 소스를 읽어 선다(코드 읽기. `vitest@5.0.2`의 프로젝트 `fileParallelism: false`는 그 프로젝트의 `maxWorkers`를 1로 하고, `groupOrder`는 묶음을 차례로 기다린다. 표준 축·명세 축 리뷰가 같은 곳을 읽었다). JSON 리포트의 시각은 시험 본문이 시작해 끝난 시각이라 파일 불러오기와 수집 시간이 빠져 보조 근거일 뿐이다. 그 시각으로 보면 직렬 묶음은 겹치지 않았고(위 여덟 회차는 `serial_overlaps`, 한 회차는 강화한 `serial_ran_last`) 첫 실행 한 번도 같았다.
-- 병렬이 부딪혀 빨개진 시험은 한 번도 없었다. 전체 Vitest를 아홉 번(위 `maxWorkers` 4로 한 번, 값 비교 여덟 번), 한 바퀴 전체를 한 번 통과시켰다. 포트는 admin·portal의 시작 시험이 `freePort()`(`listen(0)`으로 번호를 얻고 닫은 뒤 자식에게 넘긴다. 고정 번호는 없으나 닫고 넘기는 사이의 틈은 남는다)를 쓰고, 위젯의 시작 시험은 서버를 열지 않는다. 임시 파일은 `tmpdir()` 아래의 `mkdtemp`다(코드 읽기. 시험 파일 마흔여 개를 `grep`으로 골라 읽었고 전부를 읽지는 않았다).
+- 직렬 보장은 Vitest 소스를 읽어 선다(코드 읽기. `vitest@5.0.2`의 프로젝트 `fileParallelism: false`는 그 프로젝트의 `maxWorkers`를 1로 하고, `groupOrder`는 묶음을 차례로 기다린다. 표준 축·명세 축 리뷰가 같은 곳을 읽었다). JSON 리포트의 시각은 시험 본문이 시작해 끝난 시각이라 파일 불러오기와 수집 시간, `beforeAll`·`afterAll` 훅(`eslint.config.test.ts`는 `beforeAll`에서 `web/`에 임시 트리를 만든다)이 빠져 보조 근거일 뿐이다. 이 표지가 참이어도 훅의 겹침은 보지 못한다. 그 시각으로 보면 직렬 묶음은 겹치지 않았고(위 여덟 회차는 `serial_overlaps`, 한 회차는 강화한 `serial_ran_last`) 첫 실행 한 번도 같았다.
+- 병렬이 부딪혀 빨개진 시험은 한 번도 없었다. 전체 Vitest를 열한 번(커밋하지 않은 첫 실행 `maxWorkers` 4로 한 번, 값 비교 여덟 번, 강화한 표지로 다시 돌린 한 회차, 한 바퀴 전체 안의 한 번), 한 바퀴 전체를 한 번 통과시켰다. 포트는 admin·portal의 시작 시험이 `freePort()`(`listen(0)`으로 번호를 얻고 닫은 뒤 자식에게 넘긴다. 고정 번호는 없으나 닫고 넘기는 사이의 틈은 남는다)를 쓰고, 위젯의 시작 시험은 서버를 열지 않는다. 임시 파일은 `tmpdir()` 아래의 `mkdtemp`다(코드 읽기. 시험 파일 마흔여 개를 `grep`으로 골라 읽었고 전부를 읽지는 않았다).
 - 안정성: 앞 티켓 일지의 "둘째 커밋" 절은 CPU가 포화였던 때 시간에 기댄 `pytest` 시험이 빨개진 일을 적었다. 이번 한 바퀴 전체 둘(CPU 평균 93.4%와 66.2%)에서는 그런 빨강이 없었다. 다만 앞 회차는 `web-verify`가 148초에 끝나 부하의 대부분이 `pytest`와 `pyright`의 것이었고, 뒤 회차는 CPU가 더 낮았다. 두 회차로는 흔들림이 줄었는지 가르지 못한다.
 - 남은 메모리가 한 바퀴 전체 2에서 0.36GB까지 내려갔다. 메모리 부족으로 죽은 회차(대기열 `run-checks-out-of-memory-with-parallel-sessions`)는 없었지만, `pytest`·`pyright` 둘·Vitest 여덟 작업자에 나란히 도는 다른 세션까지 얹힌 값이라 여유가 크지 않다. 어느 몫이 어느 프로세스의 것인지는 가르지 못했다.
 - 다른 세션이 없는 PC의 시간은 이번에도 재지 못했다.
-- CI는 재지 않았다. `.github/workflows/ci.yml`의 `verify` 잡은 `ubuntu-latest`에서 `pnpm -C web verify`를 `timeout-minutes: 15`로 돈다(코드 읽기). `maxWorkers` 8은 논리 CPU 16개인 이 PC에서만 골랐고, 코어가 적은 러너에서 8이 과한지는 모른다. 파일 병렬은 CI 시간도 줄일 수 있으나 그것도 재지 않았다.
+- CI는 재지 않았다. `.github/workflows/ci.yml`의 `web` 잡이 `ubuntu-latest`에서 `pnpm -C web verify`를 `timeout-minutes: 15`로 돈다(코드 읽기. `verify` 잡은 결과를 모으는 잡이고 제한이 5분이다). `maxWorkers` 8은 논리 CPU 16개인 이 PC에서만 골랐고, 코어가 적은 러너에서 8이 과한지는 모른다. 파일 병렬은 CI 시간도 줄일 수 있으나 그것도 재지 않았다.
 
 ## 해석의 갈래
 
