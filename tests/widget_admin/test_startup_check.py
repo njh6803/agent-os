@@ -19,7 +19,13 @@ from fastapi import FastAPI
 from starlette.types import Message, Receive, Scope, Send
 from tests.fake_database import LifespanDriver
 from tests.postgres_support import FIRST, SECOND, copy_versions, other_connections
-from tests.widget_admin.support import Notices, client_of, database_url, patient
+from tests.widget_admin.support import (
+    UNUSED_AGENT_OS,
+    Notices,
+    client_of,
+    database_url,
+    patient,
+)
 from tools.database_for_tests import ScopedDatabase
 
 from widget_admin.database import PRODUCT_VERSIONS, WidgetAdminDatabase
@@ -66,7 +72,7 @@ class _Scripted(WidgetAdminDatabase):
 
 def _app_recording_its_own_lifespan(database: WidgetAdminDatabase, events: list[str]) -> FastAPI:
     """앱 자신의 시작 단계와 끝 단계가 불린 것도 `events` 에 쌓는 앱."""
-    app = create_app(database=database, stderr=io.StringIO())
+    app = create_app(database=database, stderr=io.StringIO(), agent_os_url=UNUSED_AGENT_OS)
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncGenerator[None]:
@@ -125,7 +131,9 @@ async def test_확인이_통과하면_뜨고_health가_200이며_내릴_때_연�
 
 async def test_확인이_글을_돌려주면_그_글이_시작_실패에_실리고_닫기가_한_번_불린다() -> None:
     database = _Scripted(problem="표지: 확인이 돌려준 글")
-    driver = LifespanDriver(create_app(database=database, stderr=io.StringIO()))
+    driver = LifespanDriver(
+        create_app(database=database, stderr=io.StringIO(), agent_os_url=UNUSED_AGENT_OS)
+    )
 
     reply = await driver.startup()
     await driver.finish()
@@ -136,7 +144,9 @@ async def test_확인이_글을_돌려주면_그_글이_시작_실패에_실리�
 
 async def test_확인이_예외를_던져도_확인하다_멈췄다는_글로_시작_실패에_실린다() -> None:
     database = _Scripted(check_error=RuntimeError("비밀번호가 섞인 글"))
-    driver = LifespanDriver(create_app(database=database, stderr=io.StringIO()))
+    driver = LifespanDriver(
+        create_app(database=database, stderr=io.StringIO(), agent_os_url=UNUSED_AGENT_OS)
+    )
 
     reply = await driver.startup()
     await driver.finish()
@@ -156,7 +166,9 @@ async def test_확인이_예외를_던지고_닫기마저_예외를_던져도_�
     database = _Scripted(
         check_error=RuntimeError("확인 실패"), close_error=RuntimeError("닫기 실패")
     )
-    driver = LifespanDriver(create_app(database=database, stderr=io.StringIO()))
+    driver = LifespanDriver(
+        create_app(database=database, stderr=io.StringIO(), agent_os_url=UNUSED_AGENT_OS)
+    )
 
     reply = await driver.startup()
     await driver.finish()
@@ -168,7 +180,9 @@ async def test_확인이_예외를_던지고_닫기마저_예외를_던져도_�
 
 async def test_내릴_때_닫기가_한_번_불린다() -> None:
     database = _Scripted()
-    driver = LifespanDriver(create_app(database=database, stderr=io.StringIO()))
+    driver = LifespanDriver(
+        create_app(database=database, stderr=io.StringIO(), agent_os_url=UNUSED_AGENT_OS)
+    )
     await driver.startup()
 
     stopped = await driver.shutdown()
@@ -181,7 +195,9 @@ async def test_내릴_때_닫기가_한_번_불린다() -> None:
 async def test_내릴_때_수명의_완료는_닫기가_끝난_뒤에_나간다() -> None:
     hold = asyncio.Event()
     database = _Scripted(hold_close=hold)
-    driver = LifespanDriver(create_app(database=database, stderr=io.StringIO()))
+    driver = LifespanDriver(
+        create_app(database=database, stderr=io.StringIO(), agent_os_url=UNUSED_AGENT_OS)
+    )
     await driver.startup()
 
     await driver.request_shutdown()
@@ -197,7 +213,9 @@ async def test_내릴_때_수명의_완료는_닫기가_끝난_뒤에_나간다(
 
 async def test_내릴_때_닫기가_실패하면_닫다_실패했다는_글이_종료_실패로_나간다() -> None:
     database = _Scripted(close_error=RuntimeError("닫기 실패"))
-    driver = LifespanDriver(create_app(database=database, stderr=io.StringIO()))
+    driver = LifespanDriver(
+        create_app(database=database, stderr=io.StringIO(), agent_os_url=UNUSED_AGENT_OS)
+    )
     await driver.startup()
 
     stopped = await driver.shutdown()

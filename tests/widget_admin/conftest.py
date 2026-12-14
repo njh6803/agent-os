@@ -24,10 +24,12 @@ from tests.database import (
     database_template_fixture,
     empty_database_fixture,
 )
-from tests.widget_admin.support import SERVE_BACKUPS, database_url
+from tests.widget_admin.agent_os_stub import AgentOsStub, serving
+from tests.widget_admin.support import SERVE_BACKUPS, UNUSED_AGENT_OS, database_url
 from tools.database_for_tests import ScopedDatabase
 
 from widget_admin.database import WidgetAdminDatabase
+from widget_admin.operator_login import AGENT_OS_URL_ENV
 
 DATABASE_PREFIX = "widget_admin"
 
@@ -39,6 +41,12 @@ def serve_backups_folder(tmp_path: Path) -> Iterator[Path]:
     SERVE_BACKUPS.append(folder)
     yield folder
     SERVE_BACKUPS.remove(folder)
+
+
+@pytest.fixture(autouse=True)
+def agent_os_address(monkeypatch: pytest.MonkeyPatch) -> None:
+    """`serve` 가 뜨려면 Agent OS 서버의 주소가 있어야 한다. 값이 없는 갈래를 보는 시험만 지운다."""
+    monkeypatch.setenv(AGENT_OS_URL_ENV, UNUSED_AGENT_OS)
 
 
 def _ignore(_message: str) -> None:
@@ -73,6 +81,13 @@ async def opened(database: ScopedDatabase) -> AsyncIterator[WidgetAdminDatabase]
         yield opened_database
     finally:
         await opened_database.close()
+
+
+@pytest_asyncio.fixture
+async def agent_os() -> AsyncIterator[AgentOsStub]:
+    """루프백에 선 Agent OS 서버의 대역. 시험이 답을 바꾸고 받은 요청을 읽는다."""
+    async with serving(AgentOsStub()) as stub:
+        yield stub
 
 
 @pytest_asyncio.fixture
