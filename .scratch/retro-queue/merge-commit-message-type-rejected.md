@@ -1,6 +1,6 @@
 # merge-commit-message-type-rejected: 푸시 훅이 기준 브랜치를 합치라고 안내하면서 병합 커밋 메시지의 타입 규약을 말하지 않아, `git merge origin/dev`가 commit-msg 검사에서 막혀 병합을 커밋하지 않은 채 멈췄다
 
-**상태:** 열림
+**상태:** 만료 2026-12-13 (ADR 0036)
 **어디로:** `tools/hook_push_behind_main.py`의 `reason_text`(안내 문장에 `git merge origin/<기준 브랜치> -m "chore: origin/<기준 브랜치>를 합쳐 기준을 맞춘다 (<티켓 이름>)"`처럼 commit-msg가 받는 제목의 꼴을 보인다). 훅의 안내 문장이라 고치는 자리는 하나이고, 계기 훅이라 막는 쪽은 바뀌지 않는다.
 **승인:** 자체 승인 2026-11-28, 1회차, 일지 2026-11-28-0125-build-closes-frame-ancestors-and-start-fills-them.md. ADR 불필요
 

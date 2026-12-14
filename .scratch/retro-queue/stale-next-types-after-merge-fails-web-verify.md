@@ -1,6 +1,6 @@
 # stale-next-types-after-merge-fails-web-verify: 앱 화면 경로를 걷은 dev를 합친 워크트리에서, 무시되는 옛 `web/apps/admin/.next/types`가 걷힌 `app/runs` 화면을 가리켜 pre-commit의 web-verify(`tsc --noEmit`)가 TS2307로 빨갰다
 
-**상태:** 열림
+**상태:** 만료 2026-12-13 (ADR 0036)
 **어디로:** 하네스 chore: `web/package.json`의 `verify` 첫 단계(`clean:judge-trees`, 남은 판정자 임시 트리를 지우는 `web/tools/judge-trees.ts`가 선례)가 `.gitignore`가 무시하는 앱의 `.next/types`도 지운다. 판정자는 tsc이고(`web/apps/admin/tsconfig.json`의 `include`가 `.next/types/**/*.ts`를 든다) 지우는 단계는 verify의 한 단계라 린터·훅 층이다. 지우는 도구를 고칠 때는 `.claude/rules/tools.md`의 지우는 도구 반박 항목(링크를 따라가지 않는지)을 거친다
 **승인:** 자체 승인 2026-11-28, 1회차, 일지 2026-11-28-1131-admin-login-ticket-13.md. ADR 불필요
 
