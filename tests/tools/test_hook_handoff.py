@@ -27,6 +27,7 @@ from tools.hook_handoff import (
     SKILL_RELATIVE,
     THRESHOLD,
     HookPayload,
+    background_context_for,
     boundary_of,
     context_for,
     handoff_context,
@@ -244,6 +245,158 @@ def test_커밋과_PR_의_문장은_성공했는지를_모델에게_미룬다() 
     for boundary in ("커밋 뒤", "PR 연 뒤"):
         assert "성공했으면" in context_for(boundary, 210_000), boundary
     assert "성공했으면" not in context_for("셀프 리뷰 직전", 210_000)
+
+
+# --- 백그라운드로 띄운 커밋(harness 티켓 handoff-hook-skips-background-commit) ---
+
+
+def _백그라운드(
+    transcript: Path,
+    *,
+    tool_name: str = "Bash",
+    command: str = "git commit -F m.txt",
+    flag: object = True,
+) -> HookPayload:
+    """`run_in_background` 를 `flag` 로 준 셸 호출의 페이로드."""
+    return {
+        "session_id": "s-1",
+        "transcript_path": transcript.as_posix(),
+        "tool_name": tool_name,
+        "tool_input": {"command": command, "run_in_background": flag},
+    }
+
+
+@pytest.mark.parametrize("tool_name", ["Bash", "PowerShell"])
+def test_백그라운드로_띄운_커밋은_끝_알림_뒤에_연다는_문장이다(
+    tool_name: str, tmp_path: Path
+) -> None:
+    transcript = _트랜스크립트(tmp_path / "t.jsonl", [_응답(250_000)])
+
+    context = handoff_context(_백그라운드(transcript, tool_name=tool_name), {})
+
+    assert context is not None
+    assert "250,000" in context
+    assert "200,000" in context
+    assert "`커밋 뒤`" in context
+    assert "백그라운드" in context
+    assert "아직 끝나지 않았" in context
+    assert "끝 알림" in context
+    assert "성공했으면" in context
+    assert "다시 오지 않는다" in context
+    assert HANDOFF_PATH.as_posix() in context
+    assert "Read" in context
+
+
+def test_백그라운드로_띄운_커밋의_문장은_지금_열지_말라고_한다() -> None:
+    context = background_context_for(210_000)
+
+    assert "지금" in context
+    assert "열지 않는다" in context
+    assert context != context_for("커밋 뒤", 210_000)
+
+
+@pytest.mark.parametrize("flag", [False, None, "true", 1])
+def test_run_in_background_가_참이_아니면_지금의_계기_문장이다(
+    flag: object, tmp_path: Path
+) -> None:
+    """참(`true`)만 센다. 문자열 `"true"` 나 정수 1 은 도구 입력의 참이 아니다."""
+    transcript = _트랜스크립트(tmp_path / "t.jsonl", [_응답(250_000)])
+
+    context = handoff_context(_백그라운드(transcript, flag=flag), {})
+
+    assert context == handoff_context(_페이로드(transcript, command="git commit -F m.txt"), {})
+    assert context is not None
+    assert "인계의 계기" in context
+
+
+def test_백그라운드로_띄운_PR_만들기는_문장이_그대로다(tmp_path: Path) -> None:
+    """못 보는 것: 백그라운드 `gh pr create` 는 미루지 않는다(대기열 항목의 사건은 모두
+    커밋이다)."""
+    transcript = _트랜스크립트(tmp_path / "t.jsonl", [_응답(250_000)])
+
+    context = handoff_context(_백그라운드(transcript, command="gh pr create -t x"), {})
+
+    assert context == handoff_context(_페이로드(transcript, command="gh pr create -t x"), {})
+    assert context is not None
+    assert "인계의 계기" in context
+
+
+def test_셀프_리뷰_직전은_run_in_background_가_참이어도_문장이_그대로다(tmp_path: Path) -> None:
+    transcript = _트랜스크립트(tmp_path / "t.jsonl", [_응답(250_000)])
+    payload = _페이로드(transcript, "Skill", skill="code-review")
+    payload["tool_input"] = {"skill": "code-review", "run_in_background": True}
+
+    context = handoff_context(payload, {})
+
+    assert context == handoff_context(_페이로드(transcript, "Skill", skill="code-review"), {})
+    assert context is not None
+    assert "`셀프 리뷰 직전`" in context
+
+
+def test_백그라운드_커밋의_미룬_문장도_인계하지_않는_때에_들면_잇는다고_한다() -> None:
+    context = background_context_for(210_000)
+
+    assert "인계하지 않는 때에 들면 넘기지 않고 잇는다" in context
+    assert "실패했으면" in context
+
+
+def test_셸이_직접_백그라운드로_보낸_커밋은_지금의_문장이다(tmp_path: Path) -> None:
+    """못 보는 것: 명령 끝의 `&` 로 보낸 커밋은 `run_in_background` 가 없어 알아보지 못한다."""
+    transcript = _트랜스크립트(tmp_path / "t.jsonl", [_응답(250_000)])
+
+    context = handoff_context(_페이로드(transcript, command="git commit -F m.txt &"), {})
+
+    assert context == handoff_context(_페이로드(transcript, command="git commit -F m.txt"), {})
+    assert context is not None
+    assert "인계의 계기" in context
+
+
+def test_커밋과_PR_을_함께_띄운_백그라운드는_커밋_뒤라서_미룬다(tmp_path: Path) -> None:
+    transcript = _트랜스크립트(tmp_path / "t.jsonl", [_응답(250_000)])
+
+    context = handoff_context(
+        _백그라운드(transcript, command="git commit -F m.txt && gh pr create -t x"), {}
+    )
+
+    assert context == handoff_context(_백그라운드(transcript), {})
+
+
+def test_문턱_아래와_서브에이전트와_클라우드는_백그라운드_커밋에서도_침묵이다(
+    tmp_path: Path,
+) -> None:
+    low = _트랜스크립트(tmp_path / "low.jsonl", [_응답(THRESHOLD - 1)])
+    high = _트랜스크립트(tmp_path / "high.jsonl", [_응답(250_000)])
+
+    assert handoff_context(_백그라운드(low), {}) is None
+    assert handoff_context({**_백그라운드(high), "agent_id": "a1"}, {}) is None
+    assert handoff_context(_백그라운드(high), {"CLAUDE_CODE_REMOTE": "true"}) is None
+
+
+def test_미룬_문장은_Stop_알림의_표지를_만들지_않는다(tmp_path: Path) -> None:
+    """인계를 지시한 것이 아니라 미룬 것이라, 커밋을 기다리며 끝나는 턴의 Stop 알림이 난다."""
+    transcript = _트랜스크립트(tmp_path / "t.jsonl", [_응답(230_000)])
+    temp = tmp_path / "temp"
+    temp.mkdir()
+    stop = {"session_id": "s-1", "hook_event_name": "Stop", "transcript_path": str(transcript)}
+
+    deferred = _출력(_돌린다(HANDOFF, _백그라운드(transcript), temp))
+    notice = _출력(_돌린다(NOTICE, stop, temp))
+
+    assert deferred is not None
+    assert "끝 알림" in deferred.get("hookSpecificOutput", {}).get("additionalContext", "")
+    assert notice is not None
+
+
+def test_백그라운드가_아닌_커밋의_인계_지시는_Stop_알림의_표지를_만든다(tmp_path: Path) -> None:
+    transcript = _트랜스크립트(tmp_path / "t.jsonl", [_응답(230_000)])
+    temp = tmp_path / "temp"
+    temp.mkdir()
+    stop = {"session_id": "s-1", "hook_event_name": "Stop", "transcript_path": str(transcript)}
+
+    handed = _출력(_돌린다(HANDOFF, _백그라운드(transcript, flag=False), temp))
+
+    assert handed is not None
+    assert _출력(_돌린다(NOTICE, stop, temp)) is None
 
 
 def test_MCP_만들기_도구는_hook_pr_next_session_의_만들기와_매처에_든_이름이다() -> None:
