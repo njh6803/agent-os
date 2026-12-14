@@ -1,0 +1,1 @@
+{"mode": "idle", "seconds": 60.0, "samples": 10, "cpu_mean": 90.8, "cpu_p90": 96.6, "free_gb_min": 2.33, "bench_median_s": 0.309, "bench_runs": 4, "slow_factor": 1.15, "procs_python_max": 40, "procs_node_max": 99, "procs_claude_max": 37}
