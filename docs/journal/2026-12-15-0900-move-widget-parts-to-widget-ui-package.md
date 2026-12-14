@@ -202,11 +202,36 @@
 - 기각, 티켓이 `.scratch/web-widget/probes/`의 변이 표 일곱만 적고 `.scratch/widget-login-state/probes/`의 일곱을 빠뜨렸다: 셀프 리뷰의 두 축이 잡았다. 리뷰가 제 몫을 한 것이라 회차로 세지 않고, 옮긴 경로를 가리키는 표를 찾는 일을 검사로 옮길 길도 `tools/mutate.py --check`가 이미 하는 일이라 새 후보가 아니다.
 - 만료: `queue_open_rows.py`와 `--ref origin/dev` 두 출력에 모두 든 `journal-prompt-condensed-not-verbatim`, `open-session-page-timeout-late-screen`, `test-helper-getby-after-heading-race`의 상태 줄을 `만료 2026-12-15 (ADR 0036)`로 고쳤다.
 
+## 인계 (커밋 뒤, 2026-12-15 둘째)
+
+세션 컨텍스트가 인계 문턱을 넘은 채 `커밋 뒤` 경계에 와서 새 세션에 넘긴다(next-session `handoff.md`). 넘기기 전 이 세션의 제목은 `feature/10-move-widget-parts-to-widget-ui-package`다.
+
+- 이 세션이 한 일: 첫 `@coderabbitai review` 요청(두 번)과 `wait_ci` 대기, 한도로 비는 CodeRabbit 회차의 판정, 일지의 봇 회차·회고·다음 절, 대기열 항목 하나와 만료 셋, 커밋 `660a62bce`(`docs: 봇 회차와 회고를 일지에 마무리하고 대기열 항목을 더한다 (portal-admin 10)`, pre-commit이 모두 지났다 **[도구가 단언한 것: 백그라운드 커밋의 종료 코드 0]**).
+- 커밋 `660a62bce`는 푸시하지 않았다. 이 인계 절은 커밋하지 않았다.
+- PR #721에 아직 남기지 않은 코멘트: 뒤로 넘긴 일 셋(Composer의 Safari Enter 가드, widgetSettings의 주소 로그, NoticeLine 줄바꿈)의 보류 이유와 CodeRabbit이 한도로 리뷰하지 못한 경과다. 이 일지의 "PR 봇 회차"와 "다음"이 내용이다.
+- 인계 순서: 일지(이 절), 제목을 `(인계함)`으로, 백그라운드 작업(없다), 워크트리 잠금 풀기, 열기.
+
+### 인계 지시문
+
+```
+다음 작업: .scratch/portal-admin/issues/10-move-widget-parts-to-widget-ui-package.md. 위젯 앱의 화면 부품을 공유 패키지 @agent-os/widget-ui로 옮긴 PR #721(https://github.com/njh6803/agent-os/pull/721)의 푸시, 보류 코멘트, 병합, 병합 뒤 /sync-design-system 올리기까지 잇는다(모양과 동작은 그대로)
+다음 단계: PR 반영·병합
+어디서: 새 세션. 같은 브랜치의 워크트리라 git worktree list에서 그 브랜치가 체크아웃된 자리를 찾아 워크트리면 EnterWorktree(path)로 들어가고 주 체크아웃이면 거기서 잇는다
+시작 프롬프트: /implement .scratch/portal-admin/issues/10-move-widget-parts-to-widget-ui-package.md
+브랜치: feature/10-move-widget-parts-to-widget-ui-package
+모델: Sonnet 5.5 / high. 2의 잇는 지시문
+읽을 것: docs/journal/2026-12-15-0900-move-widget-parts-to-widget-ui-package.md (마지막 "인계 (커밋 뒤, 2026-12-15 둘째)" 절까지)
+이어받을 상태: 인계: 커밋 뒤. 일지 docs/journal/2026-12-15-0900-move-widget-parts-to-widget-ui-package.md. 커밋 660a62bce까지 했고 푸시는 아직이다. 일지의 "인계 (커밋 뒤, 2026-12-15 둘째)" 절만 커밋하지 않았다. 남은 일: (1) 그 절을 커밋에 싣고 푸시는 한 번만 한다, (2) PR #721에 뒤로 넘긴 일 셋의 보류 이유와 CodeRabbit 한도 경과를 코멘트로 남긴다(내용은 일지 "PR 봇 회차"와 "다음"), (3) claude-review 둘째 회차는 Critical·Major만 고친다, (4) CodeRabbit은 푸시 뒤 요청을 한 번만 더 해 본다. 지난 회차에 두 번 요청해도 50분 반응이 없었고 요약 코멘트에서야 한도(Review rate limited)로 보였다. wait_ci는 이때 리뷰가 요청되지 않았다(종료 4)로 끝난다(대기열 wait-ci-rate-limit-only-in-summary-comment). 한도이면 기다리지 않고 PR 직전 CLI 리뷰를 대신으로 병합한다, (5) 병합, (6) 병합 뒤 /sync-design-system 올리기. 그 결과는 PR 코멘트와 마지막 보고에 적는다. PR #720이 먼저 병합돼 헌법 판 3.1.19를 썼으면 판과 충돌을 푼다. 사용자에게 알릴 것은 일지 "다음"의 마지막 줄이다.
+확인할 선행 조건: 주 체크아웃은 새로 당기지 않았다(루트는 dev다). 병합은 워크트리 사본의 next-session merge.md "워크트리에서 병합할 때"를 Read로 열어 따른다. tidy-checkouts는 여기서 돌리지 않는다(배치의 첫 세션이 돈다). PR #719와 PR #720이 같은 파일을 고쳐 병합 충돌이 날 수 있다.
+이번 요청 범위: PR과 병합까지
+```
+- open-session을 부른다 2026-12-14T23:45:20Z
+
 ## 다음
 
-병합 뒤의 일은 이 PR 병합 뒤에 이 일지로 이어 간다. 병합은 이 세션의 몫이다.
+병합 뒤의 일은 이 PR을 병합한 세션이 한다. 병합은 이 세션의 몫이다.
 
-- 병합 뒤 `/sync-design-system 올리기`를 한다. 그 스킬의 `upload.md` 1이 병합된 `origin/dev`에서 하라고 한다. 결과(올린 판, 막힌 것)는 이 일지에 적는다. 아직 올리지 않았다.
+- 병합 뒤 `/sync-design-system 올리기`를 한다. 그 스킬의 `upload.md` 1이 병합된 `origin/dev`에서 하라고 한다. 결과(올린 판, 막힌 것)는 병합된 일지를 고치지 않으므로 PR 코멘트와 마지막 보고에 적는다. 아직 올리지 않았다.
 - 뒤로 넘긴 일 셋. 모두 이 티켓이 옮기기만 한 파일의 기존 결함이고(`git diff -M`에서 내용 변경이 없는 이동이다), 이 티켓의 모양과 동작은 그대로라는 범위 밖이다.
   - `web/packages/widget-ui/src/components/molecules/Composer.tsx`: Enter로 질문을 보내는 가드가 `isComposing`만 보아, Safari에서 한글 조합을 확정하는 Enter가 질문을 보낼 수 있다. Safari에서 재현하지 못했다 **[어림]**.
   - `web/packages/widget-ui/src/lib/widgetSettings.ts`: 거부된 주소를 콘솔 문장에 싣고 비밀번호 가림이 부분적이다. 값은 사이트가 방문자에게 내려주는 설정이고 로그는 방문자 브라우저의 콘솔에만 남는다.
