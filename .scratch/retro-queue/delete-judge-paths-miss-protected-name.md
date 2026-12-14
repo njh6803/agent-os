@@ -1,6 +1,6 @@
 # delete-judge-paths-miss-protected-name: **지우는 도구에 보호 이름(`dev`)을 더하며 판정 길 하나(체크아웃되지 않은 브랜치)에만 검사를 넣어, `dev`를 체크아웃한 워크트리를 지우는 길이 셀프 리뷰와 반박을 지나 PR 직전 CodeRabbit에서 Major로 나왔다**(361의 11회차다)
 
-**상태:** 열림
+**상태:** 닫힘 (.scratch/harness/issues/tidy-checkouts-protected-name-matrix-test.md, 2026-12-14, `tests/tools/test_tidy_checkouts.py`에 보호 이름 × 지우는 길(`judge` 워크트리·`judge` 체크아웃되지 않은 브랜치·`remove`·`remove-branch`)의 칸 열두 개와 하위 명령 분류 시험을 더했다. 두 가드를 각각 끄면 해당 칸 여섯이 빨개짐을 손으로 봤다)
 **어디로:** `tests/tools/test_tidy_checkouts.py`에 보호 이름(`PROTECTED_BRANCHES`의 값) × 판정 길(워크트리 `judge`, 체크아웃되지 않은 브랜치 `judge_branch`, `remove`, `remove-branch`)을 가로지르는 시험 하나. 보호 이름을 더하거나 길을 더하면 빠진 칸이 빨개지게 한다. 지우는 도구 항목(`.claude/rules/tools.md`)에 문장을 더하지 않는다
 **승인:** 자체 승인 2026-11-12, 361의 11회차(442의 10회차 뒤), 일지 2026-11-12-0409-dev-base-tools.md. ADR 불필요
 
