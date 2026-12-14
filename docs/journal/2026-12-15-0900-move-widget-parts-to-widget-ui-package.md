@@ -109,3 +109,41 @@
   - 넷 모두 새 표지로 다시 돌려 기대대로 통과했다(`tools/mutate.py` 두 번, 종료 코드 0) **[도구가 단언한 것]**.
 - `pytest`가 `tests/tools/test_rerun_runner.py`의 `test_오염이_한_번이면_다시_돌고_두_번이면_그_과제를_모든_갈래에서_뺀다` 하나를 `assert 1 == 0`으로 걸렀다(9651 passed, 1 failed). 그 시험만 다시 돌리니 통과했다(1 passed, 154초) **[도구가 단언한 것]**. 이 변경은 `tools/`와 그 시험을 건드리지 않았고, 시험이 3초짜리 가짜 멈춤(`hang=3.0`)을 쓰므로 전체를 병렬로 돌릴 때의 부하 탓으로 본다 **[어림. 기준 커밋에서 전체를 다시 돌려 가르지 않았다]**.
 - 둘째 커밋 시도에서 변이 표 검사와 나머지 게이트는 지났고(`web-verify` 444초), `pytest`가 다른 시험 하나를 걸렀다(9651 passed, 1 failed, 1001초): `tests/widget_admin/test_restore_command.py::test_두_번째_도구가_뜨지_못하면_먼저_띄운_도구를_거둔다`가 `assert '' == '1797283758.0680053'`로 끝났다 **[도구가 단언한 것]**. 가짜 `pg_restore`가 박동 파일을 `open(…, 'w').write(…)`로 쓰는데, 열어서 비운 순간과 쓰는 순간 사이에 시험이 파일을 읽으면 빈 글이 나온다. 이 변경이 닿지 않은 `tests/widget_admin/`의 경쟁이라 시험 쪽의 어긋남으로 본다 **[코드를 읽었다. 기준 커밋에서 반복해 가르지 않았다]**. 앞 시도의 걸림(`test_rerun_runner`)과는 다른 시험이라 같은 시험의 두 번 연속 실패가 아니다.
+
+## 인계 (커밋 뒤, 2026-12-15)
+
+- 이 세션의 일: 셀프 리뷰 반영, 검증, 티켓 done, 커밋까지. 커밋은 `2b4496358`(제목은 `refactor: 위젯의 화면 부품을 공유 패키지 widget-ui로 옮긴다 (portal-admin 10)`)이고 일지와 티켓과 `.scratch/plan.md`를 함께 실었다. 푸시하지 않았고 PR도 없다. 이 절을 쓰는 일지 수정은 커밋하지 않았다.
+- pre-commit이 두 번 걸렸다(위 "첫 커밋 시도에서 걸린 것"): 변이 표 넷의 표지(고쳤다)와 무관한 시험 둘의 시간 경쟁(고치지 않았다). 셋째 시도가 모두 지났다.
+- 이 세션이 사용자에게 알리지 못한 것(새 세션이 마지막 보고에 옮긴다): 카나리아 본 실행을 못 돌렸다(로그인 만료, `claude auth login` 뒤 사용자가 `web_workspace_organisms.toml`을 돌린다), 단독 배포 e2e 첫 실행 실패 1건과 재실행 통과, PR #719(이름 바꾸기 chore)와 글자 충돌이 날 수 있는 파일 넷(`README.md`, `deploy/images/portal.Dockerfile`, `web/eslint.config.mjs`, `web/eslint.config.test.ts`), 헌법 판 3.1.18(형제 워크트리가 3.1.19를 씀).
+
+### 인계 지시문
+
+```
+다음 작업: .scratch/portal-admin/issues/10-move-widget-parts-to-widget-ui-package.md. 위젯 앱의 화면 부품을 공유 패키지 @agent-os/widget-ui로 옮긴 변경(커밋 2b4496358)을 푸시하고 PR 직전 리뷰, PR, 병합, 병합 뒤 /sync-design-system 올리기까지 잇는다(모양과 동작은 그대로)
+다음 단계: 구현
+어디서: 새 세션. 같은 브랜치의 워크트리라 git worktree list에서 그 브랜치가 체크아웃된 자리를 찾아 워크트리면 EnterWorktree(path)로 들어가고 주 체크아웃이면 거기서 잇는다
+시작 프롬프트: /implement .scratch/portal-admin/issues/10-move-widget-parts-to-widget-ui-package.md
+브랜치: feature/10-move-widget-parts-to-widget-ui-package
+모델: Sonnet 5.5 / high. 2의 잇는 지시문
+읽을 것: docs/journal/2026-12-15-0900-move-widget-parts-to-widget-ui-package.md (인계 절까지)
+이어받을 상태: 인계: 커밋 뒤. 커밋 2b4496358까지 했고 푸시와 PR은 아직이다. 남은 일은 푸시, PR 직전 리뷰(docs/constitution/operations.md의 리뷰 파이프라인. 일지의 "이 반영으로 새로 쓴 사실 문장"을 밀 주장으로 넘긴다), PR, 병합(워크트리의 next-session merge.md "워크트리에서 병합할 때"를 Read로 열어 따른다), 병합 뒤 /sync-design-system 올리기와 그 결과를 일지에 적기, 일지 "다음"과 회고다. 커밋 직전 uv run python tools/sibling_overlap.py의 카나리아 알림은 사용자의 로그인 만료로 본 실행을 못 돌려 남아 있다. 일지 docs/journal/2026-12-15-0900-move-widget-parts-to-widget-ui-package.md의 "인계" 절이 사용자에게 알릴 것을 든다.
+확인할 선행 조건: 주 체크아웃은 새로 당기지 않았다(루트는 dev다). 병합은 워크트리 사본의 next-session merge.md "워크트리에서 병합할 때"를 Read로 열어 따른다. tidy-checkouts는 여기서 돌리지 않는다(배치의 첫 세션이 돈다). PR #719가 같은 파일 넷을 고쳐 병합 충돌이 날 수 있다.
+이번 요청 범위: PR과 병합까지
+```
+- open-session을 부른다 2026-12-14T21:47:43Z
+
+## PR 직전 리뷰 (인계받은 새 세션, 2026-12-15)
+
+`coderabbit-review` 서브에이전트가 `coderabbit review --agent --include-untracked --base origin/dev`를 돌렸다(CLI 0.7.5, `Plan: Free`, `Seat: not assigned`인데도 `review_completed`와 종료 코드 0으로 끝났다. 변경 파일 107개라 `--dir`로 좁히지 않았다) **[서브에이전트 보고를 옮겼다]**. 지적은 CodeRabbit 3건과 서브에이전트가 Grep으로 더 찾은 3건이다. 새 사실 문장 다섯은 서브에이전트가 코드와 맞대 맞다고 보고했다(`logout.ts`만 `fetch`를 푸는 것, `web-design.md`의 예외 절, `tech.md`의 층 나눔, `README.md`의 `molecules~pages`, `drivers.ts`의 `Restored`).
+
+### 지적과 판정
+
+- 오래된 위치 주석 여섯: 맞았다. 앱의 주석이 가리키던 `lib/logout.ts`, `lib/reconnect`, `lib/conversation`, `lib/login.ts`는 패키지로 옮겨 앱에 없다. 앱 주석 여섯 곳(`ConnectedWidget.tsx`, `useLogout.ts`, `drivers.ts`, `useConversation.ts`, `keeper.ts`, `rejection.ts`)을 "패키지 lib/…"로 고쳤다 **[손으로 본 것: Grep으로 찾고 `git diff --stat`으로 여섯 파일을 셌다]**. 동작은 바뀌지 않는다.
+- `tech.md`의 칸이 `src/lib/`를 빠뜨렸다: 맞았다. 부품이 읽는 값의 모양과 글자를 내는 `src/lib/`를 한 줄 더했다 **[코드를 읽었다]**.
+- `web/pnpm-lock.yaml`의 `glob@13.0.6`에 `deprecated:` 줄이 붙었다: 맞다. 새 패키지를 더하며 앞 세션이 `pnpm install`을 돌릴 때 레지스트리 메타데이터가 따라 들어온 것으로 본다(`git diff origin/dev`에서 그 줄을 봤다 **[손으로 본 것]**, 까닭은 **[어림]**). 동작에 영향이 없어 그대로 둔다.
+- `Composer.tsx`의 Enter 전송 가드가 `isComposing`만 본다(CodeRabbit이 Major로 표시): 이 PR이 만든 결함이 아니다. 서브에이전트가 `git diff -M`에서 이 파일을 내용 변경 0줄인 순수 이동으로 봤다 **[서브에이전트 보고를 옮겼다]**. 옮기기만 하는 이 티켓의 범위 밖이라 고치지 않고 뒤로 넘긴다. Safari에서 재현해 보지는 못했다 **[어림]**.
+- `widgetSettings.ts`가 거부된 주소를 콘솔 문장에 싣는데 비밀번호 가림이 부분적이다(CodeRabbit이 Critical로 표시): 이 PR이 만든 결함이 아니다(import 한 줄만 바뀌었다). 값은 사이트가 방문자에게 직접 내려주는 설정이고 로그는 방문자 자신의 브라우저 콘솔에만 남아 서버 트레이스로 가는 길이 아니라 Minor로 본다 **[서브에이전트가 코드를 읽고 내린 판정]**. 뒤로 넘긴다.
+- `NoticeLine.tsx`의 긴 고지 요약 줄바꿈: 모양이 바뀌는 수정이라 이 티켓에서 하지 않는다. 뒤로 넘긴다.
+- Dockerfile 셋의 복사 줄과 `api-client`를 `dependencies`로 든 것: 오탐이다.
+
+뒤로 넘긴 일 셋(`Composer`의 Safari 한글 Enter 가드, `widgetSettings`의 주소 로그, `NoticeLine`의 줄바꿈)은 이 티켓의 옮기기만 하는 범위 밖이고 기존 결함이다. 일지 "다음"에 적는다.

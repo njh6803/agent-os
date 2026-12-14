@@ -361,7 +361,7 @@ export function ConnectedWidget({
         : { kind: "button", style: resolved.loginPromptStyle, button: loginButton },
     denial,
     // 물을 곳을 잃었으면 답을 받지 못했다는 알림은 세우지 않는다. 그 알림의 "페이지를 새로 고쳐 주세요."는 이 창에 맞지 않고, 문장이
-    // 까닭을 말한다. 로그아웃됐는지 모르므로 대화와 입력창은 그대로 남는다(lib/logout.ts 의 판정).
+    // 까닭을 말한다. 로그아웃됐는지 모르므로 대화와 입력창은 그대로 남는다(패키지 lib/logout.ts 의 판정).
     logoutNote: openerGone ? null : logout.note,
     expiry,
     onTouch: () => {

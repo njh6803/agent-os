@@ -3,7 +3,7 @@
 
 import type { DecisionNotice } from "@agent-os/widget-ui";
 
-/** 시작과 이어 가기의 거절. 결말은 대화의 규칙(lib/conversation 의 `rejected`)이 상태 코드로 고른다. */
+/** 시작과 이어 가기의 거절. 결말은 대화의 규칙(패키지 lib/conversation 의 `rejected`)이 상태 코드로 고른다. */
 export type RunStep =
   /** 이어 가기의 첫 404. 1초 뒤 한 번 더 보낸다. */
   | "retry"
