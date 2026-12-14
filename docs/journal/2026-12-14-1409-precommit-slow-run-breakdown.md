@@ -26,7 +26,7 @@
 
 - 옛 커밋의 워크트리를 끝내 다 지우지 못했다. 다른 세션의 프로세스가 pnpm 저장소의 같은 파일(`esbuild.exe`, `*.node` 여섯 개)을 쓰고 있어서 그 파일만 `Access is denied`로 남았다. 폴더 이름을 `C:\project\old-web-17e80b3.trash`로 바꿨고 git 등록은 걷혔다. 그 프로세스가 끝나면 사람이 지워도 된다.
 - 첫 판의 측정 기준은 단계 하나의 부하 표본이 둘 아래이면 측정 아님으로 셌다. 열 초 안팎의 단계 셋이 그렇게 읽혀, 15초 아래의 단계는 표본이 없어도 측정으로 세도록 고쳤다. 시간 값은 바뀌지 않았고 고친 사실은 프로브 README에 적었다.
-- README에 적은 "`record-check.test.ts`가 시험마다 node를 띄운다"는 코드를 읽어 확인하지 못한 문장이라, 도우미가 `spawnSync(process.execPath, …)`를 쓴다는 것까지로 줄였다.
+- README에 적은 `record-check.test.ts`가 시험마다 node를 띄운다는 문장은 코드를 읽어 확인하지 못한 문장이라, 도우미가 `spawnSync(process.execPath, …)`를 쓴다는 것까지로 줄였다.
 
 ## 못 쟀거나 못 가른 것
 
@@ -40,7 +40,7 @@
 후보 셋, 판정은 승인 0, 넘김 0, 기각 3이다. 근거는 `.claude/skills/retro/SKILL.md` 4단계의 조건이다.
 
 - 측정 기준을 결과를 본 뒤 바꾼 일(15초 아래 단계를 측정으로 센 것): 기각. 바꾼 사실과 이유를 프로브 README의 "결과를 본 뒤 바꾼 기준"에 적었고, 그 적는 일은 `.claude/rules/probes.md`의 사전 등록·기준 항목이 이미 요구한다. 사건에 비용(잘못된 결론이나 잃은 작업)이 없었다.
-- README에 코드를 읽지 않고 적은 문장("시험마다 node를 띄운다")을 다시 읽다 스스로 줄인 일: 기각. `.claude/rules/probes.md`의 둘째 항목(원본을 보지 않고 적은 전제는 어림)과 `tools/hook_probe_conclusion.py` 알림이 이미 잡는 자리이고, 리뷰가 잡은 사건이 아니라 회차로 세지 않는다.
+- README에 코드를 읽지 않고 적은 문장(시험마다 node를 띄운다는 것)을 다시 읽다 스스로 줄인 일: 기각. `.claude/rules/probes.md`의 둘째 항목(원본을 보지 않고 적은 전제는 어림)과 `tools/hook_probe_conclusion.py` 알림이 이미 잡는 자리이고, 리뷰가 잡은 사건이 아니라 회차로 세지 않는다.
 - 워크트리 가드가 하위 폴더로의 `cd`와 `cd /dev/null`을 거부한 일: 기각. `CLAUDE.md` 환경 함정에 이미 있는 내용이고 가드가 그 자리에서 막았다.
 
 대기열 만료(`tools/queue_open_rows.py`)는 만료할 항목이 없었다. 대기열 `docs-only-commit-precommit-slow-again`은 이 세션의 측정 결과로 `어디로`를 고쳤고 회차는 더하지 않았다(새 사건이 아니라 같은 항목의 처방을 고른 것이라서다).
@@ -68,6 +68,16 @@
 - 티켓의 마지막 수용 기준(검증 명령이 모두 초록): 커밋 직전의 pre-commit 결과로 채운다.
 
 **다시 돌린 명령**: `uv run pyright`(종료 0, 고치기 전), `uv run lint-imports`(9개 계약 모두 유지), `uv run ruff check`와 `uv run ruff format`을 프로브 스크립트에, 프로브 `bench-control`을 다시 돌렸다. 나머지는 커밋의 pre-commit으로 갈음한다.
+
+## 커밋 한 바퀴
+
+이 브랜치의 커밋 `59ecc269b`를 만들 때 pre-commit의 `parallel-checks`가 한 바퀴를 돌았다(손으로 봤다: 그 커밋 명령의 출력). 전체가 1462.25초이고 `pytest`가 1458.0초, `web-verify`가 1209.6초, `run-hooks`가 185.1초, `pyright` 둘이 약 79초였다. 이 PC는 그때도 나란히 도는 세션이 쓰고 있었다. 그러니 이 PC의 커밋 한 바퀴에서는 `web-verify`가 아니라 `pytest`가 더 길었다. 위 측정이 못 쟀다고 적은 pytest 몫과 한 바퀴 전체의 한 점이 이것이다(한 점이라 흔들림 폭은 모른다). `web-verify`만 줄이면 이 한 점에서는 한 바퀴가 `pytest`의 1458.0초 아래로 내려가지 않는다. 그러니 파일 병렬을 반영한 뒤에는 `pytest` 몫을 따로 재야 한다.
+
+## 인계
+
+컨텍스트가 문턱을 넘은 채 `커밋 뒤` 경계에 와서 새 세션에 넘긴다(`handoff.md`). 커밋 `59ecc269b`까지 했고 푸시와 PR은 없다. 커밋하지 않은 수정은 인용 경고 둘을 푼 것(프로브 README, 이 일지), 위 "커밋 한 바퀴" 절, 대기열 항목의 한 문장이다. 셀프 리뷰는 끝났고 PR 직전 리뷰(`coderabbit-review` 또는 `bug-perf-review`와 `/security-review`)와 푸시, PR, 병합이 남았다.
+
+open-session을 부른다 2026-12-14T05:53Z
 
 ## 다음
 
