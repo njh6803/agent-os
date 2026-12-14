@@ -147,3 +147,70 @@
 - Dockerfile 셋의 복사 줄과 `api-client`를 `dependencies`로 든 것: 오탐이다.
 
 뒤로 넘긴 일 셋(`Composer`의 Safari 한글 Enter 가드, `widgetSettings`의 주소 로그, `NoticeLine`의 줄바꿈)은 이 티켓의 옮기기만 하는 범위 밖이고 기존 결함이다. 일지 "다음"에 적는다.
+
+### 이 반영의 커밋과 검증
+
+- 커밋 `fcfb8eb7e`(주석 여섯 곳, `tech.md` 한 줄, 일지)를 푸시했다. 첫 커밋 시도는 `tests/tools/test_rerun_runner.py`의 시험 둘(`test_같은_갈래가_두_번_든_파일럿의_두_회차가_함께_돌아도_번호가_다르다`, `test_오염이_한_번이면_다시_돌고_두_번이면_그_과제를_모든_갈래에서_뺀다`)이 `assert 1 == 2`와 `assert 1 == 0`으로 걸러 막혔다(9650 passed, 2 failed, 17분) **[도구가 단언한 것: 로그를 읽었다]**. 그 셋(앞 세션이 같은 시험을 한 번 걸렀다)을 단독으로 돌리니 10초에 3개가 통과했다 **[도구가 단언한 것]**. 이 변경은 `tools/`를 건드리지 않았고 두 시험은 가짜 멈춤 시간(`hang=1.0`, `hang=3.0`)과 동시에 도는 수를 재므로 전체 병렬 실행의 부하로 시간이 어긋난 것으로 본다 **[어림. 기준 커밋에서 전체를 다시 돌려 가르지 않았다]**. 같은 시험이 연달아 걸렸으므로 이 어긋남은 대기열 후보다(아래 회고에서 판정). 둘째 커밋 시도가 모두 지나 커밋됐다.
+- 일지에 인용 대조 경고 하나(커밋 제목을 따옴표로 옮긴 곳)가 있어 따옴표를 뗐다.
+
+## 인계 (PR 연 뒤, 2026-12-15)
+
+세션 컨텍스트가 인계 문턱을 넘은 채 `PR 연 뒤` 경계에 와서 새 세션에 넘긴다(next-session `handoff.md`). 넘기기 전 이 세션의 제목은 `feature/10-move-widget-parts-to-widget-ui-package`다.
+
+- PR #721(`https://github.com/njh6803/agent-os/pull/721`, base `dev`)을 열었다. 앱의 PR 감시에 묶였다(`get_status`가 `bound: true`). 머리 `fcfb8eb7e`. PR 직전 리뷰(CodeRabbit CLI 서브에이전트)와 그 판정은 위 "PR 직전 리뷰"에 있고 PR 체크리스트에도 옮겼다. 첫 `@coderabbitai review` 코멘트는 아직 남기지 않았다(새 세션이 남긴다).
+- 남은 일: 첫 `@coderabbitai review` 코멘트와 `merge.md` 2(봇 회차: `tools/wait_ci.py` 대기와 회차 세기), 반영, 일지의 `## 다음`과 회고(`retro`)를 병합 전에 푸시, 병합(워크트리 사본의 `merge.md` "워크트리에서 병합할 때"), 병합 뒤 `/sync-design-system 올리기`와 그 결과 적기.
+- 일지 `## 다음`에 옮길 뒤로 넘긴 일 셋: `Composer.tsx`의 Enter 전송 가드(Safari에서 조합을 확정하는 Enter가 질문을 보낼 수 있다), `widgetSettings.ts`의 거부된 주소 로그(비밀번호 가림이 부분적), `NoticeLine.tsx`의 긴 고지 요약 줄바꿈(`wrap-anywhere`). 모두 이 티켓이 옮기기만 한 파일의 기존 결함이다(위 판정). 11·12번 티켓이 같은 파일을 만지는지 보고 맞는 쪽에 붙인다.
+- 봇 회차에서 첫 회차의 Minor·Nit은 지적마다 판단하고 둘째 회차부터는 Critical·Major만 고친다(`merge.md` 2). 이 PR은 위젯 코드를 옮겼을 뿐이라 같은 지적(Composer, widgetSettings)이 봇에게서 나올 수 있다. 위 판정(기존 결함, 이 티켓의 범위 밖)을 PR 코멘트에 옮겨 보류한다.
+- 사용자에게 알릴 것(마지막 보고에 옮긴다): 카나리아 본 실행을 못 돌렸다(로그인 만료, `claude auth login` 뒤 사용자가 `web_workspace_organisms.toml`을 돌린다), 단독 배포 e2e 첫 실행의 실패 1건과 재실행 통과, 같은 시험 둘이 pre-commit 전체 병렬 실행에서 연달아 걸러진 것(위), PR #719(이름 바꾸기 chore)와 글자 충돌이 날 수 있는 파일 넷(`README.md`, `deploy/images/portal.Dockerfile`, `web/eslint.config.mjs`, `web/eslint.config.test.ts`), PR #720이 `README.md`와 `docs/constitution/tech.md`, 헌법 README를 함께 고쳐 글자 충돌이 날 수 있는 것, 헌법 판 3.1.18(PR #720이 3.1.19를 쓴다. 나중에 병합하는 쪽이 판을 다시 고른다).
+- 주 체크아웃은 새로 당기지 않았다(루트는 dev다). 병합은 워크트리 사본의 `merge.md` "워크트리에서 병합할 때"를 Read로 열어 따른다. `tidy-checkouts`는 이 지시문의 세션이 돌지 않는다(나란히 여는 묶음의 첫 세션이 돈다).
+- 인계 순서: 제목을 `feature/10-move-widget-parts-to-widget-ui-package (인계함)`으로 바꾼다, 백그라운드 작업(없다), 워크트리 잠금 풀기, 열기.
+
+### 인계 지시문
+
+```
+다음 작업: .scratch/portal-admin/issues/10-move-widget-parts-to-widget-ui-package.md. 위젯 앱의 화면 부품을 공유 패키지 @agent-os/widget-ui로 옮긴 PR #721(https://github.com/njh6803/agent-os/pull/721)의 봇 회차, 반영, 병합, 병합 뒤 /sync-design-system 올리기와 그 결과 적기, 일지 "다음"과 회고까지 잇는다(모양과 동작은 그대로)
+다음 단계: PR 반영·병합
+어디서: 새 세션. 같은 브랜치의 워크트리라 git worktree list에서 그 브랜치가 체크아웃된 자리를 찾아 워크트리면 EnterWorktree(path)로 들어가고 주 체크아웃이면 거기서 잇는다
+시작 프롬프트: /implement .scratch/portal-admin/issues/10-move-widget-parts-to-widget-ui-package.md
+브랜치: feature/10-move-widget-parts-to-widget-ui-package
+모델: Sonnet 5.5 / high. 2의 잇는 지시문
+읽을 것: docs/journal/2026-12-15-0900-move-widget-parts-to-widget-ui-package.md (마지막 "인계 (PR 연 뒤, 2026-12-15)" 절까지)
+이어받을 상태: 인계: PR 연 뒤. PR #721을 열었고(머리 fcfb8eb7e, 앱의 PR 감시에 묶임) PR 직전 리뷰와 판정은 일지에 있다. 첫 @coderabbitai review 코멘트와 merge.md 2(봇 회차)부터 한다. 보류할 지적(Composer의 Safari Enter 가드, widgetSettings의 주소 로그, NoticeLine 줄바꿈)은 이 티켓이 옮기기만 한 파일의 기존 결함이라 PR 코멘트에 보류 이유를 남기고 일지 "다음"에도 적는다. 병합 전에 일지 "다음"과 회고를 푸시한다. 일지 "인계 (PR 연 뒤)" 절이 사용자에게 알릴 것을 든다.
+확인할 선행 조건: 주 체크아웃은 새로 당기지 않았다(루트는 dev다). 병합은 워크트리 사본의 next-session merge.md "워크트리에서 병합할 때"를 Read로 열어 따른다. tidy-checkouts는 여기서 돌리지 않는다(배치의 첫 세션이 돈다). PR #719와 PR #720이 같은 파일을 고쳐 병합 충돌이 날 수 있다.
+이번 요청 범위: PR과 병합까지
+```
+- open-session을 부른다 2026-12-14T22:35:50Z
+
+## PR 봇 회차 (인계받은 새 세션, 2026-12-15)
+
+머리 `fcfb8eb7e`에서의 회차다. 시각은 모두 UTC다.
+
+- claude-review 첫 회차: 지적 없음(PR 코멘트를 읽었다 **[손으로 본 것]**). 고칠 것이 없었다.
+- 검사: `python`, `web`, `e2e`, `e2e-widget`, `e2e-portal`, `e2e-standalone`, `visual`, `ticket`, `verify`가 모두 SUCCESS였다 **[도구가 단언한 것: `tools/wait_ci.py` 출력]**.
+- CodeRabbit: 22:37과 22:58에 `@coderabbitai review`를 남겼는데 약 50분 동안 반응이 없었다. 체크 런과 상태 설명은 `Review skipped: manual review required for this OSS repository` 그대로였고 `wait_ci`는 네 번 모두 `리뷰가 요청되지 않았다`(종료 4)로 끝났다. 같은 날 형제 PR 717~720은 요청 뒤 10여 분 안에 리뷰가 달렸다 **[손으로 본 것: `gh api …/reviews`의 제출 시각]**. 23:28에 CodeRabbit 요약 코멘트의 `Trigger review` 체크박스를 켜자 같은 코멘트의 그 줄이 `Review rate limited - (Check again to try again)`로 바뀌었다 **[손으로 본 것]**. 한도에 걸린 시각은 모른다 **[어림]**.
+- 판정: 한도에 걸려 리뷰가 없는 푸시는 회차로 세지 않는다(`merge.md` 2). 이 PR의 보안·버그 축은 PR 직전에 돈 CLI 리뷰(위 "PR 직전 리뷰")가 대신한다(`operations.md` 리뷰 파이프라인의 한도 항목). 이 일지를 푸시한 뒤 요청을 한 번 더 시도하고, 그래도 한도이면 병합한다.
+- 경과는 이 일지에 다시 적어 푸시하지 않고 PR 코멘트에 적는다(`merge.md` 2의 "뒤로 넘긴 일").
+- `--request-grace`라는 옵션을 `wait_ci.py`에 줬으나 그런 옵션은 없다. 사용법 오류로 한 번 낭비했다(대기를 기다림 없이 끝낸 것은 `| tail`로 받아 종료 코드가 가려졌기 때문이다).
+
+## 회고
+
+일지 전체(앞의 세션들 포함)와 이 세션을 읽었다. 후보 넷: 승인 1, 기각 2, 시간 시험의 사례 1(받아들인 종류라 일지에만 남긴다). 넘긴 것은 없다.
+
+- 승인, `wait_ci`가 한도를 못 읽는다(수선: 고침). 사건: 위 CodeRabbit 회차에서 요청을 두 번 되풀이하고 `wait_ci`를 네 번 띄우며 1시간 20분 남짓을 썼다. 한도라는 사실은 요약 코멘트의 체크박스 글자에만 있었고 `wait_ci`가 읽는 체크 런 제목과 상태 설명에는 없었다. 층: 도구가 코멘트를 읽어 갈라야 하므로 검사(도구)로 승인한다. 되돌림: PR 하나로 된다. 같은 도구가 한도 답을 요청 전으로 잘못 읽은 닫힌 항목 0374(파일 수 한도, 만료)의 2회차로 새 항목 `wait-ci-rate-limit-only-in-summary-comment`를 썼다. 고침이라 사건 하나로 반영 대상이지만 이 PR의 범위를 넘고 harness 티켓과 시험이 따로 들어, 대기열에 두고 chore에 맡긴다.
+- 시간 시험의 사례(받아들인 종류): `tests/tools/test_rerun_runner.py`의 시험 둘이 pre-commit 전체 병렬 실행에서 걸렸다(앞 세션 한 번, 이 PR의 푸시 커밋에서 연달아 둘). 이어 `tests/widget_admin/test_restore_command.py`의 시험 하나가 걸렸다. 모두 따로 돌리면 통과했다. 대기열 0306이 이 종류를 받아들여 닫았고(ADR 0036, 2026-10-20) 새 사례는 회차를 더하지 않고 일지에만 적게 했다. 이 항목들에는 회차를 더하지 않는다.
+- 기각, 변이 표 넷의 어긋남(빨강을 기대한 변이가 초록이거나 표지가 시험 원문에 있었다): 이 PR의 `tools/mutate.py --staged` pre-commit 검사가 그 자리에서 알려 고쳤다. 이미 있는 검사가 잡았다.
+- 기각, 티켓이 `.scratch/web-widget/probes/`의 변이 표 일곱만 적고 `.scratch/widget-login-state/probes/`의 일곱을 빠뜨렸다: 셀프 리뷰의 두 축이 잡았다. 리뷰가 제 몫을 한 것이라 회차로 세지 않고, 옮긴 경로를 가리키는 표를 찾는 일을 검사로 옮길 길도 `tools/mutate.py --check`가 이미 하는 일이라 새 후보가 아니다.
+- 만료: `queue_open_rows.py`와 `--ref origin/dev` 두 출력에 모두 든 `journal-prompt-condensed-not-verbatim`, `open-session-page-timeout-late-screen`, `test-helper-getby-after-heading-race`의 상태 줄을 `만료 2026-12-15 (ADR 0036)`로 고쳤다.
+
+## 다음
+
+병합 뒤의 일은 이 PR 병합 뒤에 이 일지로 이어 간다. 병합은 이 세션의 몫이다.
+
+- 병합 뒤 `/sync-design-system 올리기`를 한다. 그 스킬의 `upload.md` 1이 병합된 `origin/dev`에서 하라고 한다. 결과(올린 판, 막힌 것)는 이 일지에 적는다. 아직 올리지 않았다.
+- 뒤로 넘긴 일 셋. 모두 이 티켓이 옮기기만 한 파일의 기존 결함이고(`git diff -M`에서 내용 변경이 없는 이동이다), 이 티켓의 모양과 동작은 그대로라는 범위 밖이다.
+  - `web/packages/widget-ui/src/components/molecules/Composer.tsx`: Enter로 질문을 보내는 가드가 `isComposing`만 보아, Safari에서 한글 조합을 확정하는 Enter가 질문을 보낼 수 있다. Safari에서 재현하지 못했다 **[어림]**.
+  - `web/packages/widget-ui/src/lib/widgetSettings.ts`: 거부된 주소를 콘솔 문장에 싣고 비밀번호 가림이 부분적이다. 값은 사이트가 방문자에게 내려주는 설정이고 로그는 방문자 브라우저의 콘솔에만 남는다.
+  - `web/packages/widget-ui/src/components/molecules/NoticeLine.tsx`: 긴 고지 요약 줄이 줄바꿈되지 않는다(`wrap-anywhere`). 모양이 바뀌는 수정이다.
+  - 같은 파일을 만지는 티켓은 11(옆 미리보기)과 12(위젯이 예시 스타일을 읽고 주소 검사를 엄격히) 가운데 12가 `widgetSettings.ts`를 만질 수 있다. 그때 함께 본다. 12의 티켓 본문은 이 파일 이름을 적지 않았다(`Grep`으로 셌다 **[손으로 본 것]**).
+- 다음 티켓은 `.scratch/portal-admin/issues/11-preview-beside-the-form.md`다. 10이 끝나 위젯의 화면 부품을 패키지에서 들여 쓸 수 있다. 티켓 13은 이름 바꾸기 chore(`chore/widget-test-page-term-leftovers`)가 병합된 뒤로 미룬 상태다.
+- 사용자에게 알릴 것(마지막 보고에 옮긴다): 카나리아 본 실행을 못 돌렸다(로그인 만료, `claude auth login` 뒤 사용자가 `web_workspace_organisms.toml`을 돌린다), 단독 배포 e2e 첫 실행의 실패 1건과 재실행 통과, 같은 종류의 시간 시험이 pre-commit 전체 병렬 실행에서 세 번 걸러진 것, CodeRabbit 한도로 PR 봇 회차 하나가 비었고 보안·버그 축을 PR 직전 CLI 리뷰가 대신한 것, PR #719와 PR #720과 글자 충돌이 날 수 있는 파일, 헌법 판 3.1.18(PR #720이 3.1.19를 쓴다. 나중에 병합하는 쪽이 판을 다시 고른다).
