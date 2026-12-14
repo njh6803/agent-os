@@ -94,6 +94,34 @@ PR 직전 리뷰는 `coderabbit-review` 서브에이전트로 돌렸다(CLI가 �
 
 open-session을 부른다 2026-12-14T05:53Z
 
+## 인계 2 (PR 연 뒤)
+
+이어받은 세션이 한 일은 아래와 같다. 사용자가 붙여 넣은 지시문의 요지는 "커밋하지 않은 수정을 커밋하고 PR 직전 리뷰, 푸시, PR, 병합까지 마친다"였다(범위는 PR과 병합까지).
+
+> 사용자: chore/precommit-slow-run-breakdown 를 이어서, 커밋하지 않은 수정을 커밋하고 PR 직전 리뷰, 푸시, PR, 병합까지 마친다.
+
+- 커밋하지 않은 수정을 커밋 `d46ea8b44`로 올렸다. 위 "둘째 커밋과 PR 직전 리뷰"에 시도 셋의 경위를 적었다.
+- PR 직전 `coderabbit-review`를 돌렸고 Minor 1건을 고쳐 커밋 `34959e2dc`로 올렸다(위 같은 절).
+- 푸시가 `origin/dev`보다 1커밋 뒤처졌다는 훅에 막혀 `origin/dev`를 합쳤다. 대기열 항목 `docs-only-commit-precommit-slow-again`이 양쪽에서 고쳐져 충돌이 났다. `어디로` 줄은 이 브랜치 것(Vitest 파일 병렬)을, `승인` 줄은 `origin/dev`가 더한 37회차를 남겼다. 합치기 커밋은 `169c6a4ef`다. 이 커밋의 pre-commit도 통과했다.
+- 푸시했고 PR을 열었다. 번호 716, `headRefOid` `169c6a4efe678f0d6d114346d89cd868dd26dbf8`, base `dev`다.
+- PR #715와 이 PR이 같은 파일 `.scratch/harness/probes/README.md`를 고친다(`sibling_overlap` 출력). 나중에 병합하는 쪽에서 글자 충돌이 날 수 있다.
+- 남은 일: 봇 회차(`merge.md` 2, 첫 `@coderabbitai review` 코멘트부터), 병합, 병합 뒤 후속 카드(일지 "다음" 절의 조건으로 새 harness 티켓을 `start_session` 카드로 낸다).
+
+open-session을 부른다 2026-12-14T07:55Z
+
+인계 못함 PR 연 뒤: `open_session.ps1 send`가 `fired=`까지 간 뒤 30초 안에 새 세션 화면(`page=`)을 찾지 못해 멈췄다(`idle=4235206s`, 이 PC에 오랫동안 입력이 없었다). 같은 파일로 다시 돌리지 않았고 이 세션이 `merge.md` 2(봇 회차)부터 잇는다. 제목은 브랜치 이름으로 되돌렸다.
+
+## 봇 회차와 병합 (인계 3)
+
+앞 세션이 새 세션을 열지 못해(위 "인계 못함") 사용자가 붙여 넣은 지시문으로 새 세션을 직접 열었다. 요지는 "PR 716의 봇 회차(`merge.md` 2)와 병합, 병합 뒤 후속 카드까지 마친다"였다(범위는 PR과 병합까지).
+
+> 사용자: chore/precommit-slow-run-breakdown 를 이어서, 푸시한 PR 716의 봇 회차(merge.md 2)와 병합, 병합 뒤 후속 카드까지 마친다.
+
+- `tidy-checkouts`를 돌았다. 주 체크아웃을 `origin/dev`(`787fdd9f2`)로 당겼고, 병합된 워크트리 둘(`14-standalone-backup-restore-roundtrip`, `17-bundle-self-link-recursion`)과 `tidy-checkouts-protected-name-matrix-test`, 임시 로컬 브랜치 둘을 지웠다. 쉬는 세션이 쥔 프로세스는 `end-holders`로 끝냈다. 사람에게 넘길 것은 없었다(손으로 봤다: `tools/tidy_checkouts.py`의 `judge`와 `remove`, `end-holders` 출력).
+- claude-review의 첫 회차(2026-12-14T07:54Z, 머리 `169c6a4ef`)는 지적 없음이다. 경계와 느낌표 둘 다 맞다고 적었다(손으로 봤다: `gh pr view 716 --json comments`).
+- CodeRabbit은 07:56Z에 "Review limit reached"(다음 무료 리뷰까지 47분)로 리뷰 없이 끝났다(같은 명령으로 손으로 봤다). 앞 세션이 07:56Z에 `@coderabbitai review`를 남겼다. 한도에 걸린 푸시는 회차로 세지 않는다(`merge.md` 2). 이 PR의 보안·버그 축은 PR 직전의 `coderabbit-review` 결과(위 "둘째 커밋과 PR 직전 리뷰")가 대체다.
+- 이 일지만 담은 마무리 커밋을 푸시하고 검사가 모두 초록인지 본 뒤 병합한다. 그 푸시로 도는 claude-review는 둘째 회차라 Critical·Major만 고친다.
+
 ## 다음
 
 파일 병렬을 실제로 연다(새 harness 티켓으로 쓴다). 고칠 파일은 `web/vitest.config.ts`와 `web/package.json`이다. 지킬 것:
