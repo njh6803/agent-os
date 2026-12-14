@@ -44,7 +44,32 @@ tests/tools/test_hook_handoff.py 의 `test_두_훅의_문턱과_셈과_표지_�
 세션(환경의 `CLAUDE_CODE_REMOTE` 가 `true`. `open-session` 을 쓸 수 없어 인계 지시가 사람 없는
 세션을 경계에서 멈추게 한다. 압축이 받는다).
 
+백그라운드로 띄운 커밋(harness 티켓 `handoff-hook-skips-background-commit`). 경계가 `커밋 뒤` 이고
+입력의 `run_in_background` 가 `true` 이면 호출은 명령을 띄운 때에 돌아와 pre-commit 이 아직 도는
+중이다. 이때는 인계 지시가 아니라 "끝 알림을 받은 뒤에 연다"는 문장(`background_context_for`)을
+낸다. 침묵하지 않는 까닭은 훅이 끝 알림 뒤에 다시 오지 않아서다. 이 훅은 도구 호출 뒤에만 도는데
+끝 알림은 도구 호출이 아니다(그 메커니즘으로 읽었다). 실제로 본 것은 대기열 항목
+`handoff-trigger-before-background-commit-ends` 의 26회차 하나이고, 그 회차는 같은 때 컨텍스트가
+압축돼 문턱 아래로 내려간 것과 섞여 있다. 이 문장은 인계를 지시한 것이 아니므로
+`mark_handed_off` 를 부르지 않는다. 커밋을 기다리며 끝나는 턴의 Stop 알림은 그대로 날 수 있고,
+미룬 문장을 받은 모델이 나중에 인계해도 표지는 아무도 만들지 않는다. `PR 연 뒤` 와
+`셀프 리뷰 직전` 은 `run_in_background` 가 참이어도 바꾸지 않는다.
+
 못 보는 것:
+- 미룬 문장을 받은 모델이 끝 알림 뒤에 정말 파일을 여는지. 문장은 커밋 호출의 도구 결과에만 있어
+  모델의 기억에 기댄다. 시험은 문장의 글자만 고정하고, 모델이 따르는지는 재지 않았다(카나리아 명세도
+  없다). 알림 전에 컨텍스트 압축이 끼면 문장이 요약에서 사라질 수 있다. 그때는 크기가 문턱 아래로
+  내려가 인계가 필요 없다(`handoff.md` 5의 "압축이 받는다").
+- 실제 훅 페이로드에 `tool_input.run_in_background` 가 실리는지. 도구 입력이 그대로 실린다는 설명과
+  `tools/morning_collect.py` 가 트랜스크립트에서 같은 키를 읽는 것에 기대고, 훅이 받은 실제 입력을
+  기록으로 잡아 두지는 않았다. `tools/hook_payloads.toml` 의 사례는 그 키를 더해 지은 것이다.
+- `git commit ... && gh pr create` 를 백그라운드로 띄운 호출. 명령에 커밋이 먼저 있어 `커밋 뒤` 로
+  미루므로, 끝 알림 뒤에 여는 경계도 `커밋 뒤` 이고 `PR 연 뒤` 의 지시(봇 회차)는 그 문장에 없다.
+- 명령 끝의 `&` 나 `nohup` 으로 셸이 직접 백그라운드에 보낸 커밋. `run_in_background` 가 없어
+  지금의 인계 문장을 그대로 낸다(거짓 음성).
+- 백그라운드로 띄운 `gh pr create`. 대기열 항목의 사건이 모두 커밋이라 미루지 않는다.
+- 커밋을 포그라운드로 띄운 뒤 오래 걸려 시간 제한으로 백그라운드로 넘어간 호출. 입력에
+  `run_in_background` 가 없어 알아보지 못한다(어림. 재지 않았다).
 - 사람이 슬래시 명령으로 친 `/code-review`. Skill 도구 호출이 아니라 이 훅이 돌지 않는다.
 - 별칭(`git ci`)이나 스크립트 안의 커밋. 명령 위치에 `git commit` 이 없다.
 - 명령 앞의 래퍼(`time`, `env X=1`, `sudo`, `!`)와 경로로 부른 git(`/usr/bin/git`). 명령 위치를
@@ -383,14 +408,17 @@ def skill_for(cwd: str | None) -> Path:
     return HANDOFF_PATH
 
 
+def follow_clause(skill: Path) -> str:
+    """연 파일에서 무엇을 따르는지 말하는 구. 덧댄 사본(`skill_for`)이면 결정표가 없다."""
+    if skill.name == SKILL_RELATIVE.name:
+        return "그 파일의 결정표에서 인계 줄을 따른다"
+    return "그 파일의 순서를 따른다"
+
+
 def context_for(boundary: Boundary, size: int, skill: Path = HANDOFF_PATH) -> str:
     """모델에게 넣을 인계 문장. `skill` 은 Read 로 열 인계 절차 파일이다(`skill_for`)."""
     done = "방금 불린" if boundary == "셀프 리뷰 직전" else "방금 친 명령이 성공했으면"
-    follow = (
-        "그 파일의 결정표에서 인계 줄을 따른다"
-        if skill.name == SKILL_RELATIVE.name
-        else "그 파일의 순서를 따른다"
-    )
+    follow = follow_clause(skill)
     lead = (
         f"세션 컨텍스트가 {size:,} 토큰으로 인계 문턱 {THRESHOLD:,} 을 넘은 채 단계 경계 "
         f"`{boundary}` 에 왔다({done} 그 경계다). 인계의 계기다. 사용자에게 묻지 말고 "
@@ -410,6 +438,23 @@ def context_for(boundary: Boundary, size: int, skill: Path = HANDOFF_PATH) -> st
     return lead
 
 
+def background_context_for(size: int, skill: Path = HANDOFF_PATH) -> str:
+    """백그라운드로 띄운 커밋 직후에 낼 문장. 인계 지시가 아니라 "끝 알림을 받은 뒤에 연다"는
+    미룸이다. 훅은 끝 알림 뒤에 다시 오지 않으므로, 이 문장이 모델이 알림 뒤에 절차로 돌아오는
+    유일한 길이다."""
+    return (
+        f"세션 컨텍스트가 {size:,} 토큰으로 인계 문턱 {THRESHOLD:,} 을 넘은 채 단계 경계 "
+        "`커밋 뒤` 의 커밋을 백그라운드로 띄웠다. 그 커밋은 아직 끝나지 않았다(pre-commit 이 "
+        f"도는 중이다). 지금은 `{skill.as_posix()}` 를 열지 않는다. 커밋이 끝났다는 알림을 "
+        "받으면 그 결과를 보고, 성공했으면 그때 사용자에게 묻지 말고 그 파일을 Read 도구로 "
+        "연다. Skill 도구로 부르지 않는다(실행 중이던 세션의 Skill 도구는 인계 절차가 없는 "
+        f"옛 사본을 실을 수 있다). {follow_clause(skill)}. 그 파일의 인계하지 않는 때에 들면 "
+        "넘기지 않고 잇는다. 실패했으면 경계가 아니니 인계하지 않고 고쳐 잇는다. "
+        "이 계기는 끝 알림 뒤에 다시 오지 않는다. 알림을 받은 뒤 이 문장을 기억해 스스로 이어 "
+        "간다."
+    )
+
+
 def mark_handed_off(session_id: str | None) -> None:
     """Stop 알림이 이 세션에서 다시 나지 않게 표지를 만든다. 이미 있거나 만들지 못하면 둔다."""
     if not session_id:
@@ -424,30 +469,53 @@ def mark_handed_off(session_id: str | None) -> None:
         return
 
 
-def handoff_context(payload: HookPayload, environ: Mapping[str, str]) -> str | None:
-    """인계를 지시할 문장, 아니면 None. 경계일 때만 트랜스크립트를 연다."""
+def is_background_commit(
+    tool_name: str, tool_input: Mapping[str, object], boundary: Boundary | None
+) -> bool:
+    """`커밋 뒤` 경계의 셸 호출이 `run_in_background` 로 띄운 것인가. 참(`true`)만 센다."""
+    return (
+        boundary == "커밋 뒤"
+        and tool_name in SHELL_TOOLS
+        and tool_input.get("run_in_background") is True
+    )
+
+
+def handoff_decision(payload: HookPayload, environ: Mapping[str, str]) -> tuple[str, bool] | None:
+    """(문장, 인계 지시인가) 또는 None. 경계일 때만 트랜스크립트를 연다. 백그라운드로 띄운
+    커밋은 인계 지시가 아니라 미룸이다(`background_context_for`)."""
     if "agent_id" in payload or environ.get("CLAUDE_CODE_REMOTE") == "true":
         return None
-    tool_input = payload.get("tool_input")
-    boundary = boundary_of(
-        payload.get("tool_name", ""), tool_input if isinstance(tool_input, dict) else {}
-    )
+    raw_input = payload.get("tool_input")
+    tool_input = raw_input if isinstance(raw_input, dict) else {}
+    tool_name = payload.get("tool_name", "")
+    boundary = boundary_of(tool_name, tool_input)
     transcript_path = payload.get("transcript_path")
     if boundary is None or not transcript_path:
         return None
     size = session_context(tail_lines(Path(transcript_path), TAIL_BYTES))
     if size is None or size <= THRESHOLD:
         return None
-    return context_for(boundary, size, skill_for(payload.get("cwd")))
+    skill = skill_for(payload.get("cwd"))
+    if is_background_commit(tool_name, tool_input, boundary):
+        return background_context_for(size, skill), False
+    return context_for(boundary, size, skill), True
+
+
+def handoff_context(payload: HookPayload, environ: Mapping[str, str]) -> str | None:
+    """모델에게 넣을 문장(인계 지시나 미룸), 아니면 None."""
+    decision = handoff_decision(payload, environ)
+    return None if decision is None else decision[0]
 
 
 def main() -> int:
     # stdin 은 바이트로. 이유는 .claude/rules/tools.md(대기열 25).
     payload: HookPayload = json.load(sys.stdin.buffer)
-    context = handoff_context(payload, os.environ)
-    if context is None:
+    decision = handoff_decision(payload, os.environ)
+    if decision is None:
         return 0
-    mark_handed_off(payload.get("session_id"))
+    context, directs_handoff = decision
+    if directs_handoff:
+        mark_handed_off(payload.get("session_id"))
     output = {"hookSpecificOutput": {"hookEventName": "PostToolUse", "additionalContext": context}}
     # ASCII 로 낸다. 훅 환경의 stdout 은 cp949 일 수 있다(대기열 25).
     print(json.dumps(output))

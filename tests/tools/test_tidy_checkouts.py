@@ -13,6 +13,7 @@ import ctypes
 import hashlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -27,6 +28,7 @@ from tools.hook_worktree_skill_overrides import KEY_PREFIX as HOOK_KEY_PREFIX
 from tools.tidy_checkouts import (
     APP_MARKER,
     FRESH_SECONDS,
+    PROTECTED_BRANCHES,
     SESSION_ENV,
     WORKTREE_OVERRIDE_PREFIX,
     Facts,
@@ -3250,6 +3252,123 @@ def test_보호_브랜치는_이름의_대소문자와_상관없이_지우지_�
     verdict = judge_branch(name, _HEAD, {}, (), contained=True)
     assert verdict.action == "keep"
     assert "지우지 않는 브랜치다" in verdict.reason
+
+
+# --- 보호 이름 × 지우는 길 ------------------------------------------------------------------------
+#
+# 대기열 항목 `delete-judge-paths-miss-protected-name`: 보호 이름(`PROTECTED_BRANCHES`)을 더하며
+# 판정 길 하나에만 검사를 넣어, `dev` 를 체크아웃한 워크트리를 지우는 길이 셀프 리뷰와 반박을 지나
+# PR 직전 리뷰에서야 나왔다. 이 칸들은 이름마다, 지우는 길마다 같은 모양(병합된 PR 의 머리가 그
+# 이름이고 끝이 `origin/main` 에 든다. 가드가 없으면 지울 것으로 나온다)을 넣어 빠진 칸을 빨갛게
+# 한다. 칸은 소문자 이름만 넣는다. 대소문자가 바뀐 이름은 `judge_branch` 만 위의 `Dev`·`DEV` 시험이
+# 덮는다(티켓의 "남긴 것").
+
+
+def _루트를_비킨다(root: Path, name: str) -> str:
+    """`name` 브랜치를 `origin/main` 의 커밋에 두고(없으면 딴다) 루트를 다른 브랜치로 옮긴다. 그
+    이름이 어디에도 체크아웃되지 않은 상태가 되고, 돌려주는 것은 그 브랜치 끝이다."""
+    if _git("branch", "--list", name, cwd=root) == "":
+        _git("branch", name, cwd=root)
+    _git("switch", "-q", "-c", "chore/elsewhere", cwd=root)
+    return _git("rev-parse", name, cwd=root)
+
+
+def _보호_워크트리(root: Path, name: str) -> tuple[Path, str, dict[str, frozenset[str]]]:
+    """`name` 을 체크아웃한 깨끗한 워크트리. 병합된 PR 의 머리가 그 끝이라 가드가 없으면 `지운다` 로
+    나오는 모양이다(`dev`→`main` 릴리스 PR 의 머리 브랜치가 `dev` 인 경우)."""
+    _루트를_비킨다(root, name)
+    path = root / ".claude" / "worktrees" / "guarded"
+    _git("worktree", "add", str(path), name, cwd=root)
+    head = _git("rev-parse", "HEAD", cwd=path)
+    return path, head, {name: frozenset({head})}
+
+
+def _칸_워크트리_judge(root: Path, name: str, capsys: pytest.CaptureFixture[str]) -> None:
+    _, _, merged = _보호_워크트리(root, name)
+    assert main(["judge"], cwd=root, ops=_ops(merged)) == 0
+    out = capsys.readouterr().out
+    line = next(line for line in out.splitlines() if "/worktrees/guarded" in line)
+    assert line.startswith("남긴다"), line
+    assert "지우지 않는 브랜치다" in line
+
+
+def _칸_워크트리_remove(root: Path, name: str, capsys: pytest.CaptureFixture[str]) -> None:
+    path, head, merged = _보호_워크트리(root, name)
+    assert main(["remove", path.as_posix(), name, head], cwd=root, ops=_ops(merged)) == 1
+    assert "지우지 않는 브랜치다" in capsys.readouterr().out
+    assert path.exists()
+    assert _registered(root, path)
+    assert _git("branch", "--list", name, cwd=root) != ""
+
+
+def _칸_브랜치_judge(root: Path, name: str, capsys: pytest.CaptureFixture[str]) -> None:
+    tip = _루트를_비킨다(root, name)
+    assert main(["judge"], cwd=root, ops=_ops({name: frozenset({tip})})) == 0
+    out = capsys.readouterr().out
+    line = next(line for line in out.splitlines() if line.startswith(f"브랜치를 남긴다 {name} "))
+    assert "지우지 않는 브랜치다" in line
+
+
+def _칸_브랜치_remove_branch(root: Path, name: str, capsys: pytest.CaptureFixture[str]) -> None:
+    tip = _루트를_비킨다(root, name)
+    merged = {name: frozenset({tip})}
+    assert main(["remove-branch", name, tip], cwd=root, ops=_ops(merged)) == 1
+    assert "지우지 않는 브랜치다" in capsys.readouterr().out
+    assert _git("branch", "--list", name, cwd=root) != ""
+
+
+# 키는 (하위 명령, 대상). 지우는 길을 더하면 여기에 칸을 더한다
+_보호_이름_칸: dict[tuple[str, str], Callable[[Path, str, pytest.CaptureFixture[str]], None]] = {
+    ("judge", "워크트리"): _칸_워크트리_judge,
+    ("remove", "워크트리"): _칸_워크트리_remove,
+    ("judge", "체크아웃되지 않은 브랜치"): _칸_브랜치_judge,
+    ("remove-branch", "체크아웃되지 않은 브랜치"): _칸_브랜치_remove_branch,
+}
+
+# 대상마다 그 이름을 지우거나 판정하는 하위 명령. 한 하위 명령이 대상을 하나 더 얻거나 칸 하나가
+# 빠지는 것도 여기서 드러난다(위 칸 표만 하위 명령 이름으로 맞대면 가려진다)
+_대상별_하위_명령 = {
+    "워크트리": {"judge", "remove"},
+    "체크아웃되지 않은 브랜치": {"judge", "remove-branch"},
+}
+
+# 칸이 필요 없는 하위 명령과 그 까닭. 새 하위 명령은 칸을 더하거나 여기에 까닭과 함께 올려야 한다
+_칸이_필요_없는_하위_명령 = {
+    "end-holders": "쉬는 세션의 프로세스만 끝내고 워크트리도 브랜치도 지우지 않는다",
+    "remove-stray": "등록 없는 폴더를 지운다. 브랜치 이름을 받지 않고 브랜치를 지우지 않는다",
+    "restore": "옆 이름에 남은 폴더를 되돌릴 뿐 지우지 않는다",
+    "empty-trash": "휴지통에 이미 옮겨 둔 것을 비운다. 브랜치 이름과 상관없다",
+}
+
+
+@pytest.mark.parametrize("name", sorted(PROTECTED_BRANCHES))
+@pytest.mark.parametrize("route", sorted(_보호_이름_칸), ids=lambda route: "-".join(route))
+def test_보호_이름은_지우는_길_어디서도_남는다(
+    repo: Path, capsys: pytest.CaptureFixture[str], route: tuple[str, str], name: str
+) -> None:
+    """이름 × 길의 곱. 이름은 `PROTECTED_BRANCHES` 에서 오므로 이름을 더하면 칸이 늘고, 길은 아래
+    시험이 하위 명령 목록과 맞대어 빠지지 않게 한다."""
+    _보호_이름_칸[route](repo, name, capsys)
+
+
+def test_보호_이름_칸은_이_도구의_하위_명령을_모두_가른다(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """새 하위 명령은 칸을 더하거나 칸이 필요 없는 까닭을 적기 전에는 빨갛다. 하위 명령 목록은
+    `--help` 의 사용법 줄(`{judge,…}`)에서 읽어 argparse 의 비공개 속성에 기대지 않는다."""
+    with pytest.raises(SystemExit):
+        main(["--help"])
+    found = re.search(r"\{([a-z,-]+)\}", capsys.readouterr().out)
+    assert found is not None, "--help 에서 하위 명령 목록을 읽지 못했다"
+    commands = set(found.group(1).split(","))
+    covered = {command for command, _ in _보호_이름_칸}
+    assert covered.isdisjoint(_칸이_필요_없는_하위_명령)
+    assert commands == covered | set(_칸이_필요_없는_하위_명령), (
+        "보호 이름 칸이 없는 하위 명령이 있거나 사라진 하위 명령이 칸에 남았다"
+    )
+    expected = {(command, target) for target, ones in _대상별_하위_명령.items() for command in ones}
+    assert set(_보호_이름_칸) == expected, "대상별 하위 명령 표와 칸 표가 어긋난다"
+    assert PROTECTED_BRANCHES, "보호 이름이 비면 칸도 비어 시험이 조용히 초록이 된다"
 
 
 def test_반박_로컬_dev_브랜치에만_있는_커밋은_origin_dev_에_든_것이_아니다(
