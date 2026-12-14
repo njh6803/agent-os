@@ -4,7 +4,7 @@
 
 위젯 관리 화면은 관리 화면과 같은 이름(호스트)으로 열어야 한다. 로그인 쿠키는 그 이름에만 실리기 때문이다. `https://admin.example.com:8443`에서 로그인하고 `https://widget.example.com:8444`를 열면 "로그인이 필요하다"만 보인다. 배포 안내가 이 조건을 적는다.
 
-근거는 명세 `.scratch/portal-admin/spec.md`의 "포트와 compose", "판을 올릴 때"의 운영자가 할 일 3, "티켓이 코드와 같은 티켓에서 고치는 문서"의 사례 표와 배포 안내 항목, Testing Decisions의 프록시와 compose 문단이다. 결정은 ADR 0064 결정 "배포에 느는 것", ADR 0062 결정 "포트와 TLS", ADR 0056 결정 "루프백 규칙의 예외"다.
+근거는 명세 `.scratch/portal-admin/spec.md`의 "포트와 compose", "판을 올릴 때"의 운영자가 할 일 1, "티켓이 코드와 같은 티켓에서 고치는 문서"의 사례 표와 배포 안내 항목, Testing Decisions의 프록시와 compose 문단이다. 결정은 ADR 0064 결정 "배포에 느는 것", ADR 0062 결정 "포트와 TLS", ADR 0056 결정 "루프백 규칙의 예외"다.
 
 **Blocked by:** 03 (앱과 중계)
 
@@ -31,7 +31,7 @@
 ### 문서와 노트
 
 - [ ] 배포 안내(`deploy/standalone/README.md`)에 위젯 관리 화면용 포트와 여닫는 법, 관리 화면과 같은 이름으로 열어야 한다는 조건을 적는다. 설정 이름의 예시 파일이 있으면 두 이름을 더한다
-- [ ] `docs/release-notes/upgrade/`의 원고에 위젯 관리 화면용 포트(기본 8444)를 방화벽에서 여는 법을 적는다(선례는 `docs/release-notes/upgrade/admin-port.md`). 배포를 바꾸므로 `docs/constitution/operations.md`의 느낌표 기준에 대 보고 제목에 붙인다
+- [ ] `docs/release-notes/upgrade/`의 원고에 위젯 관리 화면용 포트(기본 8444)를 방화벽에서 여는 법과, 서버 자신의 `127.0.0.1`로 닫았을 때 SSH 터널로 닿는 법을 적는다(선례는 둘 다 `docs/release-notes/upgrade/admin-port.md`). 이 일은 명세 "판을 올릴 때"의 운영자가 할 일 1이라, 위젯 관리 화면에서 값을 다시 넣는 일(15의 원고)보다 앞에 온다. 배포를 바꾸므로 `docs/constitution/operations.md`의 느낌표 기준에 대 보고 제목에 붙인다
 
 ### 검증
 
