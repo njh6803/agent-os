@@ -19,6 +19,40 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/operator/me": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** 로그인한 운영자 계정의 이름을 답한다 */
+    get: operations["read_operator_me"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/operator/refresh": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** 받은 로그인 쿠키로 Agent OS 의 로그인을 갱신하고 새 쿠키를 그대로 돌려준다 */
+    post: operations["refresh_operator_login"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/widget-settings/{site}": {
     parameters: {
       query?: never;
@@ -45,7 +79,14 @@ export interface components {
      * @description 에러 봉투의 어휘. 표 안의 상태 코드와 1:1 이다.
      * @enum {string}
      */
-    ErrorCode: "invalid_request" | "not_found" | "internal_error";
+    ErrorCode:
+      | "unauthorized"
+      | "forbidden"
+      | "invalid_request"
+      | "not_found"
+      | "conflict"
+      | "service_unavailable"
+      | "internal_error";
     /**
      * ErrorEnvelope
      * @description 에러 응답의 모양. 성공 응답은 이것으로 감싸지 않는다.
@@ -101,6 +142,28 @@ export interface components {
      */
     NoticeFullStyle: "inline" | "overlay" | "card";
     /**
+     * OperatorMe
+     * @description 로그인한 운영자 계정의 이름.
+     */
+    OperatorMe: {
+      /** Name */
+      name: string;
+    };
+    /**
+     * Reason
+     * @description 거절 한 줄의 까닭 이름.
+     * @enum {string}
+     */
+    Reason:
+      | "required"
+      | "bad_format"
+      | "too_long"
+      | "malformed"
+      | "not_url"
+      | "url_userinfo"
+      | "name_taken"
+      | "issuer_taken";
+    /**
      * Theme
      * @description 위젯의 색 이름.
      * @enum {string}
@@ -108,13 +171,16 @@ export interface components {
     Theme: "guncheong" | "nokcheong" | "jacho" | "jjokbit";
     /**
      * Violation
-     * @description 형식 오류 하나. field 는 `query.limit` 처럼 점으로 이은 경로 문자열이다.
+     * @description 거절 한 줄. field 는 `body.login_url` 처럼 점으로 이은 경로 문자열이다.
      */
     Violation: {
       /** Field */
       field: string;
       /** Message */
       message: string;
+      reason: components["schemas"]["Reason"];
+      /** Site */
+      site: string | null;
     };
     /**
      * WidgetSettings
@@ -181,6 +247,120 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["Health"];
+        };
+      };
+    };
+  };
+  read_operator_me: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["OperatorMe"];
+        };
+      };
+      /** @description 로그인하지 않았다 */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 이 요청의 출처를 받지 않는다 */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 서버가 요청을 처리하지 못했다 */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 로그인을 확인하지 못했다 */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  refresh_operator_login: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description 갱신했다 */
+      204: {
+        headers: {
+          /** @description Agent OS 가 낸 `Set-Cookie` 줄들을 줄마다 글자 그대로 옮긴다 */
+          "Set-Cookie"?: string;
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description 로그인하지 않았다 */
+      401: {
+        headers: {
+          /** @description Agent OS 가 낸 `Set-Cookie` 줄들을 줄마다 글자 그대로 옮긴다 */
+          "Set-Cookie"?: string;
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 이 요청의 출처를 받지 않는다 */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 서버가 요청을 처리하지 못했다 */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 로그인을 확인하지 못했다 */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
         };
       };
     };
