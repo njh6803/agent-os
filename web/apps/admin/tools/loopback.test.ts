@@ -113,7 +113,7 @@ describe("관리 화면이 넘기는 상류", () => {
 });
 
 // 컨테이너 네트워크 예외. 사례 표(tests/fixtures/container_network/cases.json)를 파이썬의 tests/test_main.py 와 위젯, 위젯
-// 미리보기 페이지의 시험이 함께 읽는다. 표지 파일을 실제로 읽는 길은 이미지를 띄우는 시험(release-image 07·08·09)이 본다.
+// 테스트 페이지의 시험이 함께 읽는다. 표지 파일을 실제로 읽는 길은 이미지를 띄우는 시험(release-image 07·08·09)이 본다.
 describe("컨테이너 네트워크 예외의 사례 표", () => {
   test("표가 판정의 종류를 모두 갖고 있고 이름과 자리가 코드의 것과 같다", () => {
     expect(new Set(CASES.binding.map(({ verdict }) => verdict))).toEqual(

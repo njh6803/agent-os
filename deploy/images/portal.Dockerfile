@@ -1,4 +1,4 @@
-# 위젯 미리보기 페이지(portal) 이미지. 빌드 맥락은 저장소의 web/ 이다.
+# 위젯 테스트 페이지(portal) 이미지. 빌드 맥락은 저장소의 web/ 이다.
 #
 #   docker build -f deploy/images/portal.Dockerfile \
 #     --build-arg IMAGE_VERSION=0.1.0-rc.1 --build-arg IMAGE_REVISION=<커밋 해시 40자> \
@@ -7,7 +7,7 @@
 # 빌드 산출물이 없다. 운영 의존성과 apps/portal, packages/site-file, packages/ui 의 소스를 담고 node 가 .ts 를 빌드 없이
 # 돈다. 읽기 전용 루트와 읽기 전용 설정 폴더로 돈다. 설정과 개인 키는 /etc/agent-os/portal/ 에, 사이트 파일은
 # /etc/agent-os/site/sites.toml 에 얹힌다(둘은 다른 폴더다. 개인 키를 읽는 것은 이 컨테이너뿐이다).
-# 근거는 .scratch/release-image/spec.md 의 "이미지의 구성"의 위젯 미리보기 페이지와 "배포 파일 묶음"이다.
+# 근거는 .scratch/release-image/spec.md 의 "이미지의 구성"의 위젯 테스트 페이지와 "배포 파일 묶음"이다.
 
 ARG NODE_IMAGE=node:24-trixie-slim@sha256:af02d57b57719b9657a45199a79264a9437940cd55b3c7b3fc99615654f124a0
 

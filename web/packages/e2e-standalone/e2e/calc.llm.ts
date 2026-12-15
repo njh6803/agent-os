@@ -39,7 +39,7 @@ test("최종 사용자의 요청 하나에 계산 에이전트가 이미지 안�
 
   const traces = await compose.inService("serve", ["sh", "-c", "cat /data/traces/*.jsonl"]);
   expect(traces).toContain('"type":"llm_called"');
-  // 화면 쪽도 같은 배치로 열린다. 위젯 미리보기 페이지가 계산 사이트를 그린다.
+  // 화면 쪽도 같은 배치로 열린다. 위젯 테스트 페이지가 계산 사이트를 그린다.
   await page.goto(`${ORIGIN}/portal/?site=calc`);
   await expect(page.locator("agent-os-widget")).toHaveAttribute("agent", CALC_AGENT);
 });

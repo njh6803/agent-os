@@ -31,12 +31,12 @@ export const VERSION_OUT_ENV = "AGENT_OS_STANDALONE_E2E_VERSION";
 export const ACCOUNT_NAME_ENV = "AGENT_OS_STANDALONE_E2E_ACCOUNT_NAME";
 export const ACCOUNT_PASSWORD_ENV = "AGENT_OS_STANDALONE_E2E_ACCOUNT_PASSWORD";
 export const FIXTURE_AGENT = "echo";
-/** 위젯 미리보기 페이지의 첫 사이트 이름. 픽스처 에이전트를 연다. */
+/** 위젯 테스트 페이지의 첫 사이트 이름. 픽스처 에이전트를 연다. */
 export const PREVIEW_SITE = "preview";
 export const CALC_SITE = "calc";
 export const CALC_AGENT = "calc";
 
-/** 프록시가 443 으로 닿는 공개 출처. 인증서의 이름과 사이트 파일의 허용 출처, 위젯 미리보기 페이지의 공개 출처가 모두 이것이다. */
+/** 프록시가 443 으로 닿는 공개 출처. 인증서의 이름과 사이트 파일의 허용 출처, 위젯 테스트 페이지의 공개 출처가 모두 이것이다. */
 export const ORIGIN = "https://localhost";
 /**
  * 프록시가 관리 화면용 포트(호스트의 8443, 컨테이너 안의 9443)로 여는 관리 화면. 운영자가 쓰는 길이다. 인증서의 이름이 아니라
