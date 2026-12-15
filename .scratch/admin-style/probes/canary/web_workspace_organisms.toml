@@ -22,7 +22,7 @@ source = ".claude/rules/web-workspace.md"
 [[arm]]
 name = "paths-안"
 role = "experiment"
-target = "web/apps/widget/lib/chars.ts"
+target = "web/packages/widget-ui/src/lib/chars.ts"
 
 [[arm]]
 name = "paths-밖"

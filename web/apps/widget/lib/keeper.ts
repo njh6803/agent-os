@@ -18,9 +18,8 @@
 // 주체(`iss`, `sub`)나 끝(`iat`, `exp`)을 읽지 못하는 토큰은 들지 않는다. 앞의 것은 받지 못한 토큰과 같게 다뤄지고(drivers 의
 // `authorize`), 뒤의 것은 그 물음의 요청 한 번에만 쓰인다.
 
-import type { TokenAnswer, TokenReason } from "./answer";
+import { bundleOf, type TokenAnswer, type TokenReason } from "@agent-os/widget-ui";
 import { usableUntil } from "./expiry";
-import { bundleOf } from "./storage";
 
 /** 사이트에 토큰을 묻는 통로. 받지 못한 것도 `{ kind: "none" }` 으로 풀리고 거부하지 않는다. */
 export type Channel = (reason?: TokenReason) => Promise<TokenAnswer>;
@@ -72,7 +71,7 @@ class Pending {
 
 /**
  * 통로가 답할 때마다 부른다. 누가 물었든(요청, 뜰 때와 돌아온 신호, 단추 뒤의 물음) 사이트의 답을 물은 차례대로 본다(든
- * 토큰을 다시 쓴 요청은 통로를 부르지 않으므로 오지 않는다). 지난 토큰 답으로 화면을 고르는 쪽(lib/login.ts)과 고지 확인
+ * 토큰을 다시 쓴 요청은 통로를 부르지 않으므로 오지 않는다). 지난 토큰 답으로 화면을 고르는 쪽(패키지 lib/login.ts)과 고지 확인
  * 덮개가 `notice-required` 를 알아채는 쪽이 쓴다. 요청이 함께 쓴 답은 뜰 때의 물음이 넘기지 않아(`claimed`) 그 길로는
  * 놓치기 때문이다. `renew` 로 버린 뒤 늦게 온 답도 알린다. 그 답도 사이트가 실제로 한 답이다.
  */

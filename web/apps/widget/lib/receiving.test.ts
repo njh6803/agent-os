@@ -1,11 +1,11 @@
 // 값 파일과 위젯 설정 받기를 하나로 합친 상태(lib/receiving.ts). 실제로 받고 다시 시도하는 길은 위젯 전체의 시험
 // (components/pages/WidgetSiteSettings.test.tsx)이 본다.
 
+import { readWidgetSettings, type WidgetSettings } from "@agent-os/widget-ui";
 import { expect, test } from "vitest";
 import { LOADING, MISSING, UNAVAILABLE, received } from "./received.ts";
 import { combineReceipts } from "./receiving.ts";
 import type { RuntimeValues } from "./runtime.ts";
-import { readWidgetSettings, type WidgetSettings } from "./widgetSettings.ts";
 
 const VALUES: RuntimeValues = { allowedOrigins: ["https://shop.example"], requestChars: 20_000 };
 

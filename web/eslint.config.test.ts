@@ -27,6 +27,7 @@ const PROJECTS = [
   "apps/admin",
   "apps/portal",
   "apps/widget",
+  "packages/widget-ui",
   "packages/api-client",
   "packages/widget-admin-client",
   "packages/ui",
@@ -235,11 +236,32 @@ const SOURCES: Readonly<Record<string, string>> = {
   // 위젯이 열릴 때 값 파일을 받는 파일 하나도 전역 fetch 를 푼다. 같은 앱의 다른 파일은 그대로 막힌다.
   "apps/widget/lib/runtime.ts":
     'export async function 받는다(): Promise<Response> {\n  return fetch("/widget/runtime.json", { credentials: "omit" });\n}\n',
-  // 위젯이 창 없이 로그아웃 주소를 부르는 파일 하나도 전역 fetch 를 푼다. 옆 파일(fetch.ts)은 그대로 막힌다.
-  "apps/widget/lib/logout.ts":
-    'export async function 부른다(): Promise<Response> {\n  return fetch("https://shop.example/logout", { method: "POST", credentials: "include", redirect: "manual" });\n}\n',
   "apps/widget/lib/fetch.ts":
     'export async function 부른다(): Promise<Response> {\n  return fetch("/widget/runtime.json");\n}\n',
+  // 위젯이 창 없이 로그아웃 주소를 부르는 파일 하나도 전역 fetch 를 푼다. 그 파일은 위젯 화면 부품 패키지(portal-admin 티켓 10)에
+  // 있다. 옆 파일(fetch.ts)은 그대로 막힌다.
+  "packages/widget-ui/src/lib/logout.ts":
+    'export async function 부른다(): Promise<Response> {\n  return fetch("https://shop.example/logout", { method: "POST", credentials: "include", redirect: "manual" });\n}\n',
+  "packages/widget-ui/src/lib/fetch.ts":
+    'export async function 부른다(): Promise<Response> {\n  return fetch("/widget/runtime.json");\n}\n',
+  // 위젯 화면 부품 패키지는 층과 무관하게 패키지 전체가 값만으로 그린다. 생성 클라이언트는 타입으로만 들이고, 앱의 코드에
+  // 기대지 않으며, 층 경계(아래층이 위층을 import 하지 않는다)도 패키지 안에서 그대로 선다.
+  "packages/widget-ui/src/components/pages/ClientValue.ts":
+    'import { createOperatorClient } from "@agent-os/api-client";\n\nexport const 만든다 = createOperatorClient;\n',
+  "packages/widget-ui/src/components/pages/WidgetAdminClientValue.ts":
+    'import { createPublicClient } from "@agent-os/widget-admin-client";\n\nexport const 만든다 = createPublicClient;\n',
+  "packages/widget-ui/src/components/pages/ClientType.ts":
+    'import type { createOperatorClient } from "@agent-os/api-client";\n\nexport type 만든다 = typeof createOperatorClient;\n',
+  "packages/widget-ui/src/components/pages/WidgetAdminClientType.ts":
+    'import type { createPublicClient } from "@agent-os/widget-admin-client";\n\nexport type 만든다 = typeof createPublicClient;\n',
+  "packages/widget-ui/src/components/pages/AppImport.ts":
+    'import { 위젯 } from "../../../../../apps/widget/lib/widget";\n\nexport const 가져온다 = 위젯;\n',
+  "packages/widget-ui/src/components/organisms/Box.ts": "export const 상자 = 1;\n",
+  "packages/widget-ui/src/components/molecules/UpImport.ts":
+    'import { 상자 } from "../organisms/Box";\n\nexport const 올려다본다 = 상자;\n',
+  "packages/widget-ui/src/components/atoms/Plain.ts": "export const 평범 = 1;\n",
+  "packages/widget-ui/src/components/molecules/DownImport.ts":
+    'import { 평범 } from "../atoms/Plain";\n\nexport const 내려다본다 = 평범;\n',
   "packages/api-client/src/client.ts":
     'export function 부른다(): Promise<Response> {\n  return fetch("/api/runs");\n}\n',
   "packages/api-client/src/global-fetch.ts":
@@ -492,6 +514,31 @@ const RED: readonly RedCase[] = [
     path: "apps/admin/components/templates/Runs.ts",
     rule: BOUNDARIES,
   },
+  {
+    name: "위젯 화면 부품 패키지의 logout.ts 옆 파일의 전역 fetch",
+    path: "packages/widget-ui/src/lib/fetch.ts",
+    rule: "no-restricted-globals",
+  },
+  {
+    name: "위젯 화면 부품 패키지의 pages 가 생성 클라이언트 패키지를 값으로 import",
+    path: "packages/widget-ui/src/components/pages/ClientValue.ts",
+    rule: BOUNDARIES,
+  },
+  {
+    name: "위젯 화면 부품 패키지의 pages 가 위젯 관리 서버의 생성 클라이언트 패키지를 값으로 import",
+    path: "packages/widget-ui/src/components/pages/WidgetAdminClientValue.ts",
+    rule: BOUNDARIES,
+  },
+  {
+    name: "위젯 화면 부품 패키지가 상대 경로로 앱의 코드를 import",
+    path: "packages/widget-ui/src/components/pages/AppImport.ts",
+    rule: BOUNDARIES,
+  },
+  {
+    name: "위젯 화면 부품 패키지 안에서 molecules 가 organisms 를 import",
+    path: "packages/widget-ui/src/components/molecules/UpImport.ts",
+    rule: BOUNDARIES,
+  },
   // 생성 클라이언트 패키지는 fetch 를 직접 부르지 않는다. openapi-fetch 가 부른다. 그래서 예외가 없다.
   {
     name: "생성 클라이언트 패키지 안의 전역 fetch",
@@ -632,8 +679,20 @@ const GREEN: readonly { readonly name: string; readonly path: string }[] = [
     path: "apps/widget/lib/runtime.ts",
   },
   {
-    name: "위젯의 창 없이 로그아웃하는 파일의 전역 fetch",
-    path: "apps/widget/lib/logout.ts",
+    name: "위젯 화면 부품 패키지의 창 없이 로그아웃하는 파일의 전역 fetch",
+    path: "packages/widget-ui/src/lib/logout.ts",
+  },
+  {
+    name: "위젯 화면 부품 패키지의 pages 가 생성 클라이언트 패키지를 타입으로만 import",
+    path: "packages/widget-ui/src/components/pages/ClientType.ts",
+  },
+  {
+    name: "위젯 화면 부품 패키지의 pages 가 위젯 관리 서버의 생성 클라이언트 패키지를 타입으로만 import",
+    path: "packages/widget-ui/src/components/pages/WidgetAdminClientType.ts",
+  },
+  {
+    name: "위젯 화면 부품 패키지 안에서 molecules 가 atoms 를 import",
+    path: "packages/widget-ui/src/components/molecules/DownImport.ts",
   },
 ];
 
@@ -663,6 +722,18 @@ beforeAll(async () => {
   symlinkSync(
     WIDGET_ADMIN_CLIENT,
     join(fixture, "apps/admin/node_modules/@agent-os/widget-admin-client"),
+    "junction",
+  );
+  // 위젯 화면 부품 패키지도 같다. 생성 클라이언트를 값으로 들이는 사례와 타입으로만 들이는 사례가 풀려야 규칙 ID 로 갈린다.
+  mkdirSync(join(fixture, "packages/widget-ui/node_modules/@agent-os"), { recursive: true });
+  symlinkSync(
+    API_CLIENT,
+    join(fixture, "packages/widget-ui/node_modules/@agent-os/api-client"),
+    "junction",
+  );
+  symlinkSync(
+    WIDGET_ADMIN_CLIENT,
+    join(fixture, "packages/widget-ui/node_modules/@agent-os/widget-admin-client"),
     "junction",
   );
   const results = await judge.lintFiles([join(fixture, "apps"), join(fixture, "packages")]);
@@ -849,14 +920,14 @@ describe("위젯의 값 파일 받기 자리", () => {
 // 창 없이 로그아웃하는 파일에서도 fetch 밖의 HTTP 전역은 막힌다.
 describe("위젯의 창 없이 로그아웃하는 자리", () => {
   test("그 파일에서도 XMLHttpRequest 는 빨갛다", async () => {
-    const path = join(fixture, "apps/widget/lib/logout.ts");
+    const path = join(fixture, "packages/widget-ui/src/lib/logout.ts");
     const source = "export const 요청 = new XMLHttpRequest();\n";
 
     expect(await ruleIdsAt(path, source)).toContain("no-restricted-globals");
   });
 
   test("그 파일에서 window 로 부른 EventSource 도 빨갛다", async () => {
-    const path = join(fixture, "apps/widget/lib/logout.ts");
+    const path = join(fixture, "packages/widget-ui/src/lib/logout.ts");
     const source = 'export const 연결 = new window.EventSource("/logout/events");\n';
 
     expect(await ruleIdsAt(path, source)).toContain("no-restricted-properties");
@@ -929,6 +1000,37 @@ describe("실제 관리 화면 자리", { timeout: PROGRAM_TIMEOUT_MS }, () => {
       'import type { SWRResponse } from "swr";\n\nexport type 읽은_것 = SWRResponse<number>;\n';
 
     expect(await ruleIdsAt(ORGANISM, source)).toEqual([]);
+  });
+
+  // 위젯 화면 부품 패키지는 swr 도 값으로 들이지 않는다. 임시 트리에는 swr 가 설치되지 않아 여기서 잰다.
+  const WIDGET_UI_PAGE = join(
+    WEB,
+    "packages",
+    "widget-ui",
+    "src",
+    "components",
+    "pages",
+    "WidgetScreen.tsx",
+  );
+
+  test("위젯 화면 부품 패키지의 pages 가 swr 를 값으로 import 하면 빨갛다", async () => {
+    const source = 'import useSWR from "swr";\n\nexport const 읽기 = useSWR;\n';
+
+    expect(await ruleIdsAt(WIDGET_UI_PAGE, source)).toContain(BOUNDARIES);
+  });
+
+  test("위젯 화면 부품 패키지의 pages 가 swr 의 서브패스를 값으로 import 하면 빨갛다", async () => {
+    const source =
+      'import useSWRInfinite from "swr/infinite";\n\nexport const 더_읽기 = useSWRInfinite;\n';
+
+    expect(await ruleIdsAt(WIDGET_UI_PAGE, source)).toContain(BOUNDARIES);
+  });
+
+  test("위젯 화면 부품 패키지의 pages 가 swr 의 타입만 import type 으로 받는 것은 이 규칙에 걸리지 않는다", async () => {
+    const source =
+      'import type { SWRResponse } from "swr";\n\nexport type 읽은_것 = SWRResponse<number>;\n';
+
+    expect(await ruleIdsAt(WIDGET_UI_PAGE, source)).not.toContain(BOUNDARIES);
   });
 
   test("앱의 요청 함수 자리에서 openapi-fetch 로 클라이언트를 직접 만들면 빨갛다", async () => {

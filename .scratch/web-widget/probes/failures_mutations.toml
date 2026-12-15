@@ -25,10 +25,10 @@ name = "표 밖의 상태를 409 로 그리면 500 행의 시험이 빨갛다"
 runner = "pages"
 tests = ["apps/widget/components/pages/WidgetFailures.test.tsx", "-t", "요청을 처리하지 못했습니다"]
 expect = "red"
-expect_output = ["에이전트를 지금 쓸 수 없습니다"]
+expect_output = ["Unable to find an element with the text: 요청을 처리하지 못했습니다."]
 
 [[mutation.edit]]
-file = "web/apps/widget/lib/conversation.ts"
+file = "web/packages/widget-ui/src/lib/conversation.ts"
 old = '''
         default:
           return settleError(state);
@@ -43,10 +43,10 @@ name = "결말 없이 끝난 스트림을 409 로 그리면 스트림 행의 시
 runner = "pages"
 tests = ["apps/widget/components/pages/WidgetFailures.test.tsx", "-t", "끝난 스트림"]
 expect = "red"
-expect_output = ["에이전트를 지금 쓸 수 없습니다"]
+expect_output = ["Unable to find an element with the text: 요청을 처리하지 못했습니다."]
 
 [[mutation.edit]]
-file = "web/apps/widget/lib/conversation.ts"
+file = "web/packages/widget-ui/src/lib/conversation.ts"
 old = '''
     case "ended":
       return settleError(state);
@@ -66,7 +66,7 @@ expect = "red"
 expect_output = ['to be <div role="region"']
 
 [[mutation.edit]]
-file = "web/apps/widget/components/pages/WidgetScreen.tsx"
+file = "web/packages/widget-ui/src/components/pages/WidgetScreen.tsx"
 old = '''
   return last?.outcome?.kind === "failed" && last.outcome.cause === "loop_limit" ? last.id : null;
 '''
@@ -82,7 +82,7 @@ expect = "red"
 expect_output = ["<span …(1)></span></li> to be null"]
 
 [[mutation.edit]]
-file = "web/apps/widget/components/organisms/FailureAlert.tsx"
+file = "web/packages/widget-ui/src/components/organisms/FailureAlert.tsx"
 old = '''
         disabled={newConversationBlocked}
         onClick={onNewConversation}
@@ -100,7 +100,7 @@ expect = "red"
 expect_output = ["to deeply equal [ <button"]
 
 [[mutation.edit]]
-file = "web/apps/widget/components/organisms/FailureAlert.tsx"
+file = "web/packages/widget-ui/src/components/organisms/FailureAlert.tsx"
 old = '''
       <Button key={step} variant="secondary" disabled={retryBlocked} onClick={onRetry}>
 '''
@@ -177,13 +177,13 @@ new = '''
 [[mutation]]
 name = "상한이 재접속보다 앞서면 재접속이 먼저인 스토리가 빨갛다"
 runner = "stories"
-tests = ["apps/widget/components/molecules/ComposerBand.stories.tsx", "-t", "Reconnect First"]
+tests = ["packages/widget-ui/src/components/molecules/ComposerBand.stories.tsx", "-t", "Reconnect First"]
 expect = "red"
 # 뒤의 두 부정 단언("not to have")이 아니라 앞의 긍정 단언이 빨개졌다는 것을 본다.
 expect_output = ["Expected element to have text content:"]
 
 [[mutation.edit]]
-file = "web/apps/widget/components/molecules/ComposerBand.tsx"
+file = "web/packages/widget-ui/src/components/molecules/ComposerBand.tsx"
 old = '''
   const band = reconnect ?? limit ?? approval;
 '''
@@ -194,12 +194,12 @@ new = '''
 [[mutation]]
 name = "승인 기다림이 상한보다 앞서면 상한이 먼저인 스토리가 빨갛다"
 runner = "stories"
-tests = ["apps/widget/components/molecules/ComposerBand.stories.tsx", "-t", "Limit Before Approval"]
+tests = ["packages/widget-ui/src/components/molecules/ComposerBand.stories.tsx", "-t", "Limit Before Approval"]
 expect = "red"
 expect_output = ["Expected element to have text content:"]
 
 [[mutation.edit]]
-file = "web/apps/widget/components/molecules/ComposerBand.tsx"
+file = "web/packages/widget-ui/src/components/molecules/ComposerBand.tsx"
 old = '''
   const band = reconnect ?? limit ?? approval;
 '''
@@ -210,12 +210,12 @@ new = '''
 [[mutation]]
 name = "띠의 틀에서 위 테두리를 빼면 빈 띠 스토리가 빨갛다"
 runner = "stories"
-tests = ["apps/widget/components/molecules/ComposerBand.stories.tsx", "-t", "Empty"]
+tests = ["packages/widget-ui/src/components/molecules/ComposerBand.stories.tsx", "-t", "Empty"]
 expect = "red"
 expect_output = ["expected '0px' to be '1px'"]
 
 [[mutation.edit]]
-file = "web/apps/widget/components/molecules/ComposerBand.tsx"
+file = "web/packages/widget-ui/src/components/molecules/ComposerBand.tsx"
 old = '''
     <div role="status" className="shrink-0 border-t border-border">
 '''
@@ -228,13 +228,13 @@ new = '''
 [[mutation]]
 name = "칸 아래 글 한 줄만큼만 올리면 두 줄로 꺾인 422 의 스토리가 빨갛다"
 runner = "stories"
-tests = ["apps/widget/components/pages/WidgetScreen.stories.tsx", "-t", "Invalid"]
+tests = ["packages/widget-ui/src/components/pages/WidgetScreen.stories.tsx", "-t", "Invalid"]
 expect = "red"
 # 보내기의 아래 끝이 입력창보다 16px(두 줄 글의 둘째 줄) 낮다.
 expect_output = ["expected 527 to be 511"]
 
 [[mutation.edit]]
-file = "web/apps/widget/components/organisms/Composer.tsx"
+file = "web/packages/widget-ui/src/components/organisms/Composer.tsx"
 old = '''
         <div style={{ marginBottom: lift }}>
 '''
@@ -246,11 +246,11 @@ new = '''
 [[mutation]]
 name = "칸 아래 글 한 줄만큼만 올려도 한 줄인 글자 수 스토리는 초록이다"
 runner = "stories"
-tests = ["apps/widget/components/pages/WidgetScreen.stories.tsx", "-t", "Near Limit"]
+tests = ["packages/widget-ui/src/components/pages/WidgetScreen.stories.tsx", "-t", "Near Limit"]
 expect = "green"
 
 [[mutation.edit]]
-file = "web/apps/widget/components/organisms/Composer.tsx"
+file = "web/packages/widget-ui/src/components/organisms/Composer.tsx"
 old = '''
         <div style={{ marginBottom: lift }}>
 '''
@@ -261,13 +261,13 @@ new = '''
 [[mutation]]
 name = "칸 아래 글을 재지 않으면 글자 수 스토리가 빨갛다"
 runner = "stories"
-tests = ["apps/widget/components/pages/WidgetScreen.stories.tsx", "-t", "Near Limit"]
+tests = ["packages/widget-ui/src/components/pages/WidgetScreen.stories.tsx", "-t", "Near Limit"]
 expect = "red"
 # 보내기의 아래 끝이 입력창보다 20px(칸과 글 사이 4px 와 글 한 줄 16px) 낮다.
 expect_output = ["expected 547 to be 527"]
 
 [[mutation.edit]]
-file = "web/apps/widget/components/organisms/Composer.tsx"
+file = "web/packages/widget-ui/src/components/organisms/Composer.tsx"
 old = '''
       setLift(bottom === undefined ? 0 : wrapper.getBoundingClientRect().bottom - bottom);
 '''
@@ -280,12 +280,12 @@ new = '''
 [[mutation]]
 name = "단계 상한에 다시 보내기를 달면 원인 스토리가 빨갛다"
 runner = "stories"
-tests = ["apps/widget/components/organisms/FailureAlert.stories.tsx", "-t", "Causes"]
+tests = ["packages/widget-ui/src/components/organisms/FailureAlert.stories.tsx", "-t", "Causes"]
 expect = "red"
 expect_output = ["to have a length of +0 but got 1"]
 
 [[mutation.edit]]
-file = "web/apps/widget/components/organisms/FailureAlert.tsx"
+file = "web/packages/widget-ui/src/components/organisms/FailureAlert.tsx"
 old = '''
     sentence: "요청을 나눠 보내 주세요.",
     steps: [],

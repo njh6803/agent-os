@@ -55,7 +55,7 @@ expect = "red"
 expect_output = ["Unable to find an element with the text: 아래 입력창에 적어 보내 주세요."]
 
 [[mutation.edit]]
-file = "web/apps/widget/lib/storage.ts"
+file = "web/packages/widget-ui/src/lib/storage.ts"
 old = '''
   return a.iss === b.iss && a.sub === b.sub;
 '''
@@ -71,7 +71,7 @@ expect = "red"
 expect_output = ["Unable to find an element with the text: 아래 입력창에 적어 보내 주세요."]
 
 [[mutation.edit]]
-file = "web/apps/widget/lib/storage.ts"
+file = "web/packages/widget-ui/src/lib/storage.ts"
 old = '''
   return a.iss === b.iss && a.sub === b.sub;
 '''
@@ -89,7 +89,7 @@ expect = "red"
 expect_output = ["expected '{\"version\":1,\"bundle\":{\"iss\":\"https:/…' to be null"]
 
 [[mutation.edit]]
-file = "web/apps/widget/lib/storage.ts"
+file = "web/packages/widget-ui/src/lib/storage.ts"
 old = '''
   if (exchanges.length > 0 || continueFrom !== null || reattach !== null) {
     for (let dropped = 0; dropped <= exchanges.length; dropped += 1) {
@@ -110,7 +110,7 @@ expect = "red"
 expect_output = ["expected [ { …(4) } ] to deeply equal []", "+     \"lastEventId\": \"1\","]
 
 [[mutation.edit]]
-file = "web/apps/widget/lib/reconnect.ts"
+file = "web/packages/widget-ui/src/lib/reconnect.ts"
 old = '''
     case "paused":
       return "waiting";
@@ -159,7 +159,7 @@ expect = "red"
 expect_output = ["expected [ { …(4) } ] to deeply equal []", "+     \"lastEventId\": null,"]
 
 [[mutation.edit]]
-file = "web/apps/widget/lib/conversation.ts"
+file = "web/packages/widget-ui/src/lib/conversation.ts"
 old = '''
       return next === state ? state : { ...next, reattach: null };
 '''
@@ -176,7 +176,7 @@ expect = "red"
 expect_output = ["Unable to find an element with the text: 도착 예정입니다., which matches selector 'ol p'"]
 
 [[mutation.edit]]
-file = "web/apps/widget/lib/conversation.ts"
+file = "web/packages/widget-ui/src/lib/conversation.ts"
 old = '''
       return settle(state, { kind: "lost" });
 '''
@@ -192,7 +192,7 @@ expect = "red"
 expect_output = ["Unable to find an element with the text: 도착 예정입니다., which matches selector 'ol p'"]
 
 [[mutation.edit]]
-file = "web/apps/widget/lib/conversation.ts"
+file = "web/packages/widget-ui/src/lib/conversation.ts"
 old = '''
           return settle(state, { kind: "unauthorized" });
 '''
@@ -258,7 +258,7 @@ expect = "red"
 expect_output = ["Unable to find an element with the text: 도착 예정입니다., which matches selector 'ol p'"]
 
 [[mutation.edit]]
-file = "web/apps/widget/lib/storage.ts"
+file = "web/packages/widget-ui/src/lib/storage.ts"
 old = '''
   if (saved.reattach !== null && (last?.outcome !== null || last.runId !== saved.reattach)) {
 '''
@@ -274,7 +274,7 @@ expect = "red"
 expect_output = ["expected <span class=\"sr-only\"></span> to be null"]
 
 [[mutation.edit]]
-file = "web/apps/widget/components/organisms/Conversation.tsx"
+file = "web/packages/widget-ui/src/components/organisms/Conversation.tsx"
 old = '''
       {exchange.request === "" ? null : (
 '''

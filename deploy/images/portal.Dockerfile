@@ -41,6 +41,7 @@ COPY packages/react-18/package.json packages/react-18/package.json
 COPY packages/site-file/package.json packages/site-file/package.json
 COPY packages/ui/package.json packages/ui/package.json
 COPY packages/widget-admin-client/package.json packages/widget-admin-client/package.json
+COPY packages/widget-ui/package.json packages/widget-ui/package.json
 
 # 이 앱과 그것이 기대는 워크스페이스 패키지의 운영 의존성만. pnpm 의 저장소와 메타데이터 캐시는 캐시 마운트라 이미지에 남지 않는다.
 FROM manifests AS deps-prod

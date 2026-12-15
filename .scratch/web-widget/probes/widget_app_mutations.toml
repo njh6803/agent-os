@@ -297,7 +297,7 @@ expect = "red"
 expect_output = ['></textarea> to have property "disabled" with value true']
 
 [[mutation.edit]]
-file = "web/apps/widget/components/pages/WidgetScreen.tsx"
+file = "web/packages/widget-ui/src/components/pages/WidgetScreen.tsx"
 old = '''
     misconfigured ||
     received !== "ready" ||
@@ -314,7 +314,7 @@ expect = "red"
 expect_output = ["to have a length of 1 but got 2"]
 
 [[mutation.edit]]
-file = "web/apps/widget/components/molecules/Welcome.tsx"
+file = "web/packages/widget-ui/src/components/molecules/Welcome.tsx"
 old = '''
       {intro === null ? null : <p className="text-body">{intro}</p>}
 '''
@@ -330,7 +330,7 @@ expect = "red"
 expect_output = ["></h1> to be null"]
 
 [[mutation.edit]]
-file = "web/apps/widget/components/organisms/TopBar.tsx"
+file = "web/packages/widget-ui/src/components/organisms/TopBar.tsx"
 old = '''
       {heading === "" ? null : (
 '''
@@ -342,34 +342,34 @@ new = '''
 
 # play 가 없는 스토리라 빨강은 미리보기 afterEach 의 클래스 판정 몫이다.
 [[mutation]]
-name = "위젯 CSS 가 위젯 소스를 덮지 않으면 play 없는 스토리도 클래스 판정이 빨갛다"
+name = "위젯 CSS 가 화면 부품 패키지의 소스를 훑지 않으면 play 없는 스토리도 클래스 판정이 빨갛다"
 runner = "stories"
-tests = ["apps/widget/components/pages/WidgetScreen.stories.tsx", "-t", "Wide"]
+tests = ["packages/widget-ui/src/components/pages/WidgetScreen.stories.tsx", "-t", "Wide"]
 expect = "red"
-expect_output = ["truncate"]
+expect_output = ["디자인 토큰에 없는 클래스를 그렸다: 규칙 없는 클래스"]
 
 [[mutation.edit]]
 file = "web/apps/widget/styles/widget.css"
 old = '''
+@import "@agent-os/widget-ui/source.css";
 @source "../app";
-@source "../components";
 '''
 new = '''
 @source "../app";
 '''
 
 [[mutation]]
-name = "위젯 CSS 가 위젯 소스를 덮지 않으면 Narrow 의 줄임 단언이 빨갛다"
+name = "위젯 CSS 가 화면 부품 패키지의 소스를 훑지 않으면 Narrow 의 줄임 단언이 빨갛다"
 runner = "stories"
-tests = ["apps/widget/components/pages/WidgetScreen.stories.tsx", "-t", "Narrow"]
+tests = ["packages/widget-ui/src/components/pages/WidgetScreen.stories.tsx", "-t", "Narrow"]
 expect = "red"
-expect_output = ["ellipsis"]
+expect_output = ['Received: "clip"']
 
 [[mutation.edit]]
 file = "web/apps/widget/styles/widget.css"
 old = '''
+@import "@agent-os/widget-ui/source.css";
 @source "../app";
-@source "../components";
 '''
 new = '''
 @source "../app";
@@ -378,24 +378,24 @@ new = '''
 [[mutation]]
 name = "창이 자리의 높이를 채우지 않으면 Narrow 의 크기 단언이 빨갛다"
 runner = "stories"
-tests = ["apps/widget/components/pages/WidgetScreen.stories.tsx", "-t", "Narrow"]
+tests = ["packages/widget-ui/src/components/pages/WidgetScreen.stories.tsx", "-t", "Narrow"]
 expect = "red"
 expect_output = ["to be 560"]
 
 [[mutation.edit]]
-file = "web/apps/widget/components/templates/WidgetFrame.tsx"
+file = "web/packages/widget-ui/src/components/templates/WidgetFrame.tsx"
 old = '''@container flex h-full flex-col'''
 new = '''@container flex flex-col'''
 
 [[mutation]]
 name = "이름이 비어도 제목을 그리면 잘못된 설정 스토리의 axe 가 빨갛다"
 runner = "stories"
-tests = ["apps/widget/components/pages/WidgetScreen.stories.tsx", "-t", "Misconfigured"]
+tests = ["packages/widget-ui/src/components/pages/WidgetScreen.stories.tsx", "-t", "Misconfigured"]
 expect = "red"
 expect_output = ["empty-heading"]
 
 [[mutation.edit]]
-file = "web/apps/widget/components/organisms/TopBar.tsx"
+file = "web/packages/widget-ui/src/components/organisms/TopBar.tsx"
 old = '''
       {heading === "" ? null : (
 '''
@@ -413,7 +413,7 @@ expect = "red"
 expect_output = ["Snapshot: pages-widgetscreen--without-intro-light.png", "of all image pixels) are different"]
 
 [[mutation.edit]]
-file = "web/apps/widget/components/molecules/Welcome.tsx"
+file = "web/packages/widget-ui/src/components/molecules/Welcome.tsx"
 old = '''
       <p className="text-small text-text-muted">아래 입력창에 적어 보내 주세요.</p>
 '''
@@ -445,7 +445,7 @@ expect = "red"
 expect_output = ['Received: "jacho"']
 
 [[mutation.edit]]
-file = "web/apps/widget/components/pages/WidgetScreen.stories.tsx"
+file = "web/packages/widget-ui/src/components/pages/WidgetScreen.stories.tsx"
 # 티켓 07 이 다크 모드의 스토리(LimitedHourlyWideDark)를 더해 같은 줄이 둘이라, 스토리의 머리 줄부터 잡는다.
 old = '''
 export const WideDark: Story = {
