@@ -113,6 +113,8 @@ test("로그인한 브라우저의 갱신 요청은 중계를 지나 쿠키 둘�
   );
   expect(lines).toHaveLength(2);
   const after = await loginCookieValues(context);
+  // 갱신이 쿠키를 지워도 `undefined` 는 이전 값과 다르다. 먼저 둘이 남아 있는지 본다.
+  expect(Object.keys(after).toSorted()).toEqual(["__Host-aos_at", "__Host-aos_rt"]);
   expect(after["__Host-aos_at"]).not.toBe(before["__Host-aos_at"]);
   expect(after["__Host-aos_rt"]).not.toBe(before["__Host-aos_rt"]);
 });

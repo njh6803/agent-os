@@ -82,7 +82,7 @@ open-session을 부른다 2026-12-15T06:40:20Z
 
 ## 커밋
 
-- 커밋 `c25066e99`("feat: 위젯 관리 화면 앱을 세우고 `/operator/` 중계로 위젯 관리 서버에 닿는다 (portal-admin 03)", 파일 63개). pre-commit이 전부 통과했다(`checks` 묶음 1221초: web-verify 454초, pytest 1220초). 이 커밋의 pre-commit이 손으로 치는 다섯(pytest, pyright, lint-imports, web verify, ruff 둘 가운데 ruff는 `.py`가 없어 `Skipped`였다)의 결과를 갈음한다. ruff는 위 "다시 돌린 명령"에서 손으로 쳤다.
+- 커밋 `c25066e99`(제목은 `git log`의 첫 줄, 파일 63개). pre-commit이 전부 통과했다(`checks` 묶음 1221초: web-verify 454초, pytest 1220초). 이 커밋의 pre-commit이 손으로 치는 다섯(pytest, pyright, lint-imports, web verify, ruff 둘 가운데 ruff는 `.py`가 없어 `Skipped`였다)의 결과를 갈음한다. ruff는 위 "다시 돌린 명령"에서 손으로 쳤다.
 - 인용 대조 경고 1건: 이 일지 64행의 "테스트 데이터베이스를 계정을 만들지 못했다"는 고치기 전 옛 문구를 따옴표로 옮긴 것이다. 지금 코드에는 그 문구가 없고(고쳤다), 경고만이고 막지 않는다. 다음 세션이 일지를 고칠 때 따옴표를 떼면 된다.
 - PR 제목은 `feat:`이고 `!`는 붙이지 않는다. 운영자가 보는 바뀜이 없다(새 앱이 서고 중계가 열리지만 아직 아무 설정도 넘어오지 않는다). 본문 끝에 `🤖 Generated with [Claude Code](https://claude.com/claude-code)`를 붙인다.
 
@@ -91,6 +91,19 @@ open-session을 부른다 2026-12-15T06:40:20Z
 컨텍스트가 인계 문턱(20만 토큰)을 넘은 채 `커밋 뒤` 경계에 와서 같은 브랜치·워크트리의 새 세션에 넘긴다. 이 세션이 받은 범위는 "PR과 병합까지"라 경계에서 끝나지 않고, 이어받은 지시문의 경계는 `셀프 리뷰 직전`이라 같은 경계도 아니다. 열린 PR은 없다. 새 세션은 푸시, PR 열기, 봇 회차(`merge.md` 2), 병합(`merge.md`의 "워크트리에서 병합할 때")을 한다. 지시문 파일은 세션 스크래치패드의 `handoff-03-widget-admin-ui-after-commit.txt`다. 제목은 바꿨고 워크트리 잠금은 이미 풀려 있었다(`is not locked`).
 
 open-session을 부른다 2026-12-15T07:48:15Z
+
+## 이어받은 두 번째 세션: PR 직전 리뷰
+
+범위는 "PR과 병합까지"이고 사용자의 정정이나 방향 전환은 없었다. 이 세션은 일지 수정 커밋을 먼저 쳤다. 첫 시도는 pytest 1111초 끝에 `test_rerun_runner`의 시간 시험 하나(`test_같은_갈래가_두_번_든_파일럿의_두_회차가_함께_돌아도_번호가_다르다`)가 빨개 막혔고, 그 시험만 따로 치니 통과했다(2건 통과). 대기열 `docs-only-commit-precommit-slow-again`이 세는 종류이고 이 변경은 일지 한 파일뿐이다. 같은 커밋을 다시 쳐 통과했다. `sync-design-system 확인`은 이 세션에서 `clean`, 결정 `continue`였다.
+
+### PR 직전 리뷰(`coderabbit-review` 서브에이전트, CodeRabbit CLI 0.7.5)
+
+기준은 `4baa357aa`이다. 좌석은 `Seat: not assigned`(Free)였지만 리뷰는 끝까지 돌았고 지적 4건을 냈다. 서브에이전트의 보고를 이 세션이 옮긴다(서브에이전트가 직접 돌린 확인은 그 보고의 말이다).
+
+- **고쳤다.** `web/apps/widget-admin-ui/e2e/relay.e2e.ts`의 갱신 뒤 쿠키 검사가 쿠키가 사라진 경우에도 통과했다(`undefined`는 이전 값과 다르다). 갱신 뒤 쿠키 둘이 남았는지 먼저 단언한다. 새 앱 e2e는 5건 통과했다(첫 시도는 첫 사례 하나가 5초 안에 계정 이름이 안 떠 빨갰고, 다시 치니 5건 모두 통과했다. 처음 컴파일하는 시간 탓으로 어림한다).
+- **오탐으로 본 것.** `playwright.config.ts`의 `trace: "retain-on-failure"`(같은 설정이 다른 앱에 있고 새 CI 잡에 트레이스를 올리는 단계가 없다), `tools/manifest.ts`의 오류 진단이 목적지를 싣는 것(빌드가 굳힌 자리표시이거나 상류 판정을 지난 출처라 비밀이 없다).
+- **뒤로 넘겼다(`/internal/`을 더하는 티켓의 몫).** 서브에이전트가 `tools/start.ts dev`와 요청을 찍는 임시 상류로 `curl --path-as-is`를 쳐 봤다. `/operator/%2e%2e/internal/x`와 `/operator/../internal/x`는 Next가 앱 쪽에서 404로 막아 상류에 닿지 않았다. `/operator/%252e%252e/internal/x`와 `/operator/a%2f..%2finternal/x`는 상류에 글자 그대로 닿았다. 위젯 관리 서버에는 아직 `/internal/`이 없어(`widget-admin/src`) 지금 닿을 대상이 없다. `/internal/` 경로를 더하는 티켓은 위 두 경로가 그 서버에서 404가 되는지 재고, `relay.e2e.ts:65-82`의 "`/operator/` 밖은 404" 사례에 인코딩 변형(`%2e%2e`, `%252e%252e`, `a%2f..%2finternal`)을 더하고 `next.config.test.ts`의 잠금을 맞춘다. 커밋 뒤 자동 보안 검토(`next.config.ts`의 `/operator/:path*`, 경로 우회)가 같은 것을 짚었다. 이 PR에서는 `next.config.ts`를 고치지 않았다.
+- **보류.** `testing/setup.ts`의 `onUnhandledFrame: "error"`일 때 `request:unhandled` 사건이 오는지는 확인하지 못했다(같은 패턴이 `apps/admin`과 `apps/widget`에도 있어 이 PR이 들인 것이 아니다. 처리기 없는 요청을 일부러 보내 시험이 빨개지는지 보는 음성 사례가 후보다). `relay.e2e.ts`의 `page.waitForTimeout(1100)`은 `expect.poll`로 바꿀 후보(Nit). 응답에 `frame-ancestors`나 `X-Frame-Options`가 없는 것은 관리 화면 앱도 같고(위젯 앱만 단다) 지금은 이름 한 줄이라 변경 화면이 붙는 티켓에서 정한다(Nit).
 
 ## 남은 것
 
