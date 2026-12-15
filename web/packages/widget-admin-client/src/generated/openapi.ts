@@ -53,6 +53,43 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/operator/sites": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** 사이트 목록을 답한다 */
+    get: operations["list_sites"];
+    put?: never;
+    /** 새 사이트를 등록한다 */
+    post: operations["create_site"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/operator/sites/{name}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** 사이트 하나의 위젯 설정과 위젯 테스트 페이지 설정을 답한다 */
+    get: operations["read_site"];
+    /** 사이트의 위젯 설정과 위젯 테스트 페이지 설정을 통째로 바꾼다 */
+    put: operations["update_site"];
+    post?: never;
+    /** 사이트를 지운다. 바꾼 기록은 남는다 */
+    delete: operations["delete_site"];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/widget-settings/{site}": {
     parameters: {
       query?: never;
@@ -74,6 +111,12 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
   schemas: {
+    /**
+     * Assurance
+     * @description 위젯 테스트 페이지가 그 사이트에 어떤 신원 확인을 허락하는가.
+     * @enum {string}
+     */
+    Assurance: "anonymous" | "login" | "both";
     /**
      * ErrorCode
      * @description 에러 봉투의 어휘. 표 안의 상태 코드와 1:1 이다.
@@ -100,6 +143,12 @@ export interface components {
       /** Violations */
       violations: components["schemas"]["Violation"][];
     };
+    /**
+     * ExampleQuestionsStyle
+     * @description 예시 질문을 보이는 모양.
+     * @enum {string}
+     */
+    ExampleQuestionsStyle: "list" | "pills" | "band";
     /**
      * ExpiryNoticeStyle
      * @description 로그인 만료 안내를 보이는 모양.
@@ -163,6 +212,183 @@ export interface components {
       | "url_userinfo"
       | "name_taken"
       | "issuer_taken";
+    /**
+     * Site
+     * @description 사이트 하나. 모든 칸과 저장 번호와 마지막으로 바꾼 때와 계정이다.
+     */
+    Site: {
+      /** Agent */
+      agent: string | null;
+      assurance: components["schemas"]["Assurance"] | null;
+      /** Contact Url */
+      contact_url: string | null;
+      /** Example Questions */
+      example_questions: string[];
+      example_questions_style: components["schemas"]["ExampleQuestionsStyle"];
+      expiry_notice_style: components["schemas"]["ExpiryNoticeStyle"];
+      /** Heading */
+      heading: string | null;
+      /** Hide Mode Switch */
+      hide_mode_switch: boolean;
+      /** Intro */
+      intro: string | null;
+      /** Issuer */
+      issuer: string | null;
+      /** Last Changed At */
+      last_changed_at: string | null;
+      /** Last Changed By */
+      last_changed_by: string | null;
+      /** Login Label */
+      login_label: string | null;
+      login_prompt_style: components["schemas"]["LoginPromptStyle"];
+      /** Login Url */
+      login_url: string | null;
+      logout_method: components["schemas"]["LogoutMethod"];
+      /** Logout Url */
+      logout_url: string | null;
+      mode: components["schemas"]["Mode"] | null;
+      /** Name */
+      name: string;
+      /** Notice Full */
+      notice_full: string | null;
+      notice_full_style: components["schemas"]["NoticeFullStyle"];
+      /** Notice Summary */
+      notice_summary: string | null;
+      /** Placeholder */
+      placeholder: string | null;
+      /** Portal Enabled */
+      portal_enabled: boolean;
+      /** Report Url */
+      report_url: string | null;
+      /** Save Number */
+      save_number: string;
+      /** Tab Title */
+      tab_title: string | null;
+      theme: components["schemas"]["Theme"];
+    };
+    /**
+     * SiteCreate
+     * @description 사이트 등록의 요청. 이름과 모든 칸을 보낸다.
+     */
+    SiteCreate: {
+      /** Agent */
+      agent: string | null;
+      assurance: components["schemas"]["Assurance"] | null;
+      /** Contact Url */
+      contact_url: string | null;
+      /** Example Questions */
+      example_questions: string[];
+      example_questions_style: components["schemas"]["ExampleQuestionsStyle"];
+      expiry_notice_style: components["schemas"]["ExpiryNoticeStyle"];
+      /** Heading */
+      heading: string | null;
+      /** Hide Mode Switch */
+      hide_mode_switch: boolean;
+      /** Intro */
+      intro: string | null;
+      /** Issuer */
+      issuer: string | null;
+      /** Login Label */
+      login_label: string | null;
+      login_prompt_style: components["schemas"]["LoginPromptStyle"];
+      /** Login Url */
+      login_url: string | null;
+      logout_method: components["schemas"]["LogoutMethod"];
+      /** Logout Url */
+      logout_url: string | null;
+      mode: components["schemas"]["Mode"] | null;
+      /** Name */
+      name: string;
+      /** Notice Full */
+      notice_full: string | null;
+      notice_full_style: components["schemas"]["NoticeFullStyle"];
+      /** Notice Summary */
+      notice_summary: string | null;
+      /** Placeholder */
+      placeholder: string | null;
+      /** Portal Enabled */
+      portal_enabled: boolean;
+      /** Report Url */
+      report_url: string | null;
+      /** Tab Title */
+      tab_title: string | null;
+      theme: components["schemas"]["Theme"];
+    };
+    /**
+     * SiteList
+     * @description 사이트 목록. 마지막으로 바꾼 때가 가까운 차례이고 쪽을 나누지 않는다.
+     */
+    SiteList: {
+      /** Sites */
+      sites: components["schemas"]["SiteSummary"][];
+    };
+    /**
+     * SiteSummary
+     * @description 사이트 목록의 줄 하나.
+     */
+    SiteSummary: {
+      /** Agent */
+      agent: string | null;
+      assurance: components["schemas"]["Assurance"] | null;
+      /** Heading */
+      heading: string | null;
+      /** Last Changed At */
+      last_changed_at: string | null;
+      /** Last Changed By */
+      last_changed_by: string | null;
+      /** Name */
+      name: string;
+      /** Portal Enabled */
+      portal_enabled: boolean;
+    };
+    /**
+     * SiteUpdate
+     * @description 사이트 고치기의 요청. 모든 칸과 화면이 읽은 저장 번호를 보낸다.
+     */
+    SiteUpdate: {
+      /** Agent */
+      agent: string | null;
+      assurance: components["schemas"]["Assurance"] | null;
+      /** Contact Url */
+      contact_url: string | null;
+      /** Example Questions */
+      example_questions: string[];
+      example_questions_style: components["schemas"]["ExampleQuestionsStyle"];
+      expiry_notice_style: components["schemas"]["ExpiryNoticeStyle"];
+      /** Heading */
+      heading: string | null;
+      /** Hide Mode Switch */
+      hide_mode_switch: boolean;
+      /** Intro */
+      intro: string | null;
+      /** Issuer */
+      issuer: string | null;
+      /** Login Label */
+      login_label: string | null;
+      login_prompt_style: components["schemas"]["LoginPromptStyle"];
+      /** Login Url */
+      login_url: string | null;
+      logout_method: components["schemas"]["LogoutMethod"];
+      /** Logout Url */
+      logout_url: string | null;
+      mode: components["schemas"]["Mode"] | null;
+      /** Notice Full */
+      notice_full: string | null;
+      notice_full_style: components["schemas"]["NoticeFullStyle"];
+      /** Notice Summary */
+      notice_summary: string | null;
+      /** Placeholder */
+      placeholder: string | null;
+      /** Portal Enabled */
+      portal_enabled: boolean;
+      /** Report Url */
+      report_url: string | null;
+      /** Save Number */
+      save_number: string;
+      /** Tab Title */
+      tab_title: string | null;
+      theme: components["schemas"]["Theme"];
+    };
     /**
      * Theme
      * @description 위젯의 색 이름.
@@ -338,6 +564,381 @@ export interface operations {
       };
       /** @description 이 요청의 출처를 받지 않는다 */
       403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 서버가 요청을 처리하지 못했다 */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 로그인을 확인하지 못했다 */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  list_sites: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SiteList"];
+        };
+      };
+      /** @description 로그인하지 않았다 */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 이 요청의 출처를 받지 않는다 */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 서버가 요청을 처리하지 못했다 */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 로그인을 확인하지 못했다 */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  create_site: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["SiteCreate"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Site"];
+        };
+      };
+      /** @description 로그인하지 않았다 */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 이 요청의 출처를 받지 않는다 */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 요청의 형식이 올바르지 않다 */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 서버가 요청을 처리하지 못했다 */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 로그인을 확인하지 못했다 */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  read_site: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        name: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Site"];
+        };
+      };
+      /** @description 로그인하지 않았다 */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 이 요청의 출처를 받지 않는다 */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 찾는 것이 없다 */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 요청의 형식이 올바르지 않다 */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 서버가 요청을 처리하지 못했다 */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 로그인을 확인하지 못했다 */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  update_site: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        name: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["SiteUpdate"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Site"];
+        };
+      };
+      /** @description 로그인하지 않았다 */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 이 요청의 출처를 받지 않는다 */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 찾는 것이 없다 */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 다른 저장이 먼저 있었다 */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 요청의 형식이 올바르지 않다 */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 서버가 요청을 처리하지 못했다 */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 로그인을 확인하지 못했다 */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  delete_site: {
+    parameters: {
+      query: {
+        save_number: string;
+      };
+      header?: never;
+      path: {
+        name: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description 로그인하지 않았다 */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 이 요청의 출처를 받지 않는다 */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 찾는 것이 없다 */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 다른 저장이 먼저 있었다 */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 요청의 형식이 올바르지 않다 */
+      422: {
         headers: {
           [name: string]: unknown;
         };

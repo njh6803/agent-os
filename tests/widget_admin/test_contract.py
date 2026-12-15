@@ -90,24 +90,111 @@ def test_오류_코드의_어휘는_일곱이고_거절_한_줄은_까닭과_사
     ]
 
 
-def test_운영자용_경로는_지금_누구인지와_갱신_둘뿐이다() -> None:
-    paths = _committed()["paths"]
-    operator = {path: sorted(methods) for path, methods in paths.items() if "/operator" in path}
+OPERATOR_OPERATIONS = {
+    ("/operator/me", "get"): "read_operator_me",
+    ("/operator/refresh", "post"): "refresh_operator_login",
+    ("/operator/sites", "get"): "list_sites",
+    ("/operator/sites", "post"): "create_site",
+    ("/operator/sites/{name}", "get"): "read_site",
+    ("/operator/sites/{name}", "put"): "update_site",
+    ("/operator/sites/{name}", "delete"): "delete_site",
+}
 
-    assert operator == {"/operator/me": ["get"], "/operator/refresh": ["post"]}
-    assert paths["/operator/me"]["get"]["operationId"] == "read_operator_me"
-    assert paths["/operator/refresh"]["post"]["operationId"] == "refresh_operator_login"
+
+def test_운영자용_경로는_누구인지와_갱신과_사이트_다섯이다() -> None:
+    paths = _committed()["paths"]
+    operator = {
+        (path, method): operation["operationId"]
+        for path, methods in paths.items()
+        if "/operator" in path
+        for method, operation in methods.items()
+    }
+
+    assert operator == OPERATOR_OPERATIONS
 
 
 def test_운영자용_경로의_401은_인증_요구_머리를_싣지_않는다() -> None:
     """화면은 브라우저의 로그인 창이 아니라 자기 로그인 화면을 띄운다."""
     paths = _committed()["paths"]
 
-    for path, method in (("/operator/me", "get"), ("/operator/refresh", "post")):
+    for path, method in OPERATOR_OPERATIONS:
         unauthorized = paths[path][method]["responses"]["401"]
         assert "WWW-Authenticate" not in unauthorized.get("headers", {})
         schema = unauthorized["content"]["application/json"]["schema"]
         assert schema == {"$ref": "#/components/schemas/ErrorEnvelope"}
+
+
+def test_사이트_경로의_응답_갈래와_에러_문서가_계약에_있다() -> None:
+    paths = _committed()["paths"]
+    expected = {
+        ("/operator/sites", "get"): {"200", "401", "403", "500", "503"},
+        ("/operator/sites", "post"): {"201", "401", "403", "422", "500", "503"},
+        ("/operator/sites/{name}", "get"): {"200", "401", "403", "404", "422", "500", "503"},
+        ("/operator/sites/{name}", "put"): {
+            "200",
+            "401",
+            "403",
+            "404",
+            "409",
+            "422",
+            "500",
+            "503",
+        },
+        ("/operator/sites/{name}", "delete"): {
+            "204",
+            "401",
+            "403",
+            "404",
+            "409",
+            "422",
+            "500",
+            "503",
+        },
+    }
+
+    for (path, method), statuses in expected.items():
+        responses = paths[path][method]["responses"]
+        assert set(responses) == statuses
+        for status in statuses - {"200", "201", "204"}:
+            schema = responses[status]["content"]["application/json"]["schema"]
+            assert schema == {"$ref": "#/components/schemas/ErrorEnvelope"}
+
+
+def test_지우기는_저장_번호를_질의_인자로_필수로_받는다() -> None:
+    parameters = _committed()["paths"]["/operator/sites/{name}"]["delete"]["parameters"]
+    query = {item["name"]: item for item in parameters if item["in"] == "query"}
+
+    assert set(query) == {"save_number"}
+    assert query["save_number"]["required"] is True
+    assert query["save_number"]["schema"]["type"] == "string"
+
+
+def test_사이트의_모델은_본문의_스물네_칸과_저장_번호를_글자로_싣는다() -> None:
+    schemas = _committed()["components"]["schemas"]
+    fields = set(schemas["SiteCreate"]["properties"]) - {"name"}
+
+    assert len(fields) == 24
+    assert set(schemas["SiteUpdate"]["properties"]) == fields | {"save_number"}
+    assert set(schemas["Site"]["properties"]) == fields | {
+        "name",
+        "save_number",
+        "last_changed_at",
+        "last_changed_by",
+    }
+    for model in ("Site", "SiteUpdate"):
+        assert schemas[model]["properties"]["save_number"]["type"] == "string"
+    assert set(schemas["SiteSummary"]["properties"]) == {
+        "name",
+        "heading",
+        "agent",
+        "portal_enabled",
+        "assurance",
+        "last_changed_at",
+        "last_changed_by",
+    }
+    for model in ("SiteCreate", "SiteUpdate"):
+        assert schemas[model]["additionalProperties"] is False
+        assert set(schemas[model]["required"]) == set(schemas[model]["properties"])
 
 
 def test_갱신_경로는_Set_Cookie_머리를_문서에_싣고_응답의_갈래를_다_적는다() -> None:

@@ -1,6 +1,16 @@
 {
   "components": {
     "schemas": {
+      "Assurance": {
+        "description": "위젯 테스트 페이지가 그 사이트에 어떤 신원 확인을 허락하는가.",
+        "enum": [
+          "anonymous",
+          "login",
+          "both"
+        ],
+        "title": "Assurance",
+        "type": "string"
+      },
       "ErrorCode": {
         "description": "에러 봉투의 어휘. 표 안의 상태 코드와 1:1 이다.",
         "enum": [
@@ -46,6 +56,16 @@
         ],
         "title": "ErrorEnvelope",
         "type": "object"
+      },
+      "ExampleQuestionsStyle": {
+        "description": "예시 질문을 보이는 모양.",
+        "enum": [
+          "list",
+          "pills",
+          "band"
+        ],
+        "title": "ExampleQuestionsStyle",
+        "type": "string"
       },
       "ExpiryNoticeStyle": {
         "description": "로그인 만료 안내를 보이는 모양.",
@@ -140,6 +160,839 @@
         ],
         "title": "Reason",
         "type": "string"
+      },
+      "Site": {
+        "additionalProperties": false,
+        "description": "사이트 하나. 모든 칸과 저장 번호와 마지막으로 바꾼 때와 계정이다.",
+        "properties": {
+          "agent": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agent"
+          },
+          "assurance": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Assurance"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "contact_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contact Url"
+          },
+          "example_questions": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Example Questions",
+            "type": "array"
+          },
+          "example_questions_style": {
+            "$ref": "#/components/schemas/ExampleQuestionsStyle"
+          },
+          "expiry_notice_style": {
+            "$ref": "#/components/schemas/ExpiryNoticeStyle"
+          },
+          "heading": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Heading"
+          },
+          "hide_mode_switch": {
+            "title": "Hide Mode Switch",
+            "type": "boolean"
+          },
+          "intro": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Intro"
+          },
+          "issuer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Issuer"
+          },
+          "last_changed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Changed At"
+          },
+          "last_changed_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Changed By"
+          },
+          "login_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Login Label"
+          },
+          "login_prompt_style": {
+            "$ref": "#/components/schemas/LoginPromptStyle"
+          },
+          "login_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Login Url"
+          },
+          "logout_method": {
+            "$ref": "#/components/schemas/LogoutMethod"
+          },
+          "logout_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Logout Url"
+          },
+          "mode": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Mode"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "notice_full": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notice Full"
+          },
+          "notice_full_style": {
+            "$ref": "#/components/schemas/NoticeFullStyle"
+          },
+          "notice_summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notice Summary"
+          },
+          "placeholder": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Placeholder"
+          },
+          "portal_enabled": {
+            "title": "Portal Enabled",
+            "type": "boolean"
+          },
+          "report_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Report Url"
+          },
+          "save_number": {
+            "title": "Save Number",
+            "type": "string"
+          },
+          "tab_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tab Title"
+          },
+          "theme": {
+            "$ref": "#/components/schemas/Theme"
+          }
+        },
+        "required": [
+          "agent",
+          "heading",
+          "intro",
+          "theme",
+          "mode",
+          "placeholder",
+          "notice_summary",
+          "notice_full",
+          "login_url",
+          "login_label",
+          "logout_url",
+          "logout_method",
+          "expiry_notice_style",
+          "tab_title",
+          "contact_url",
+          "example_questions",
+          "example_questions_style",
+          "hide_mode_switch",
+          "login_prompt_style",
+          "notice_full_style",
+          "portal_enabled",
+          "issuer",
+          "assurance",
+          "report_url",
+          "name",
+          "save_number",
+          "last_changed_at",
+          "last_changed_by"
+        ],
+        "title": "Site",
+        "type": "object"
+      },
+      "SiteCreate": {
+        "additionalProperties": false,
+        "description": "사이트 등록의 요청. 이름과 모든 칸을 보낸다.",
+        "properties": {
+          "agent": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agent"
+          },
+          "assurance": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Assurance"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "contact_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contact Url"
+          },
+          "example_questions": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Example Questions",
+            "type": "array"
+          },
+          "example_questions_style": {
+            "$ref": "#/components/schemas/ExampleQuestionsStyle"
+          },
+          "expiry_notice_style": {
+            "$ref": "#/components/schemas/ExpiryNoticeStyle"
+          },
+          "heading": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Heading"
+          },
+          "hide_mode_switch": {
+            "title": "Hide Mode Switch",
+            "type": "boolean"
+          },
+          "intro": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Intro"
+          },
+          "issuer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Issuer"
+          },
+          "login_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Login Label"
+          },
+          "login_prompt_style": {
+            "$ref": "#/components/schemas/LoginPromptStyle"
+          },
+          "login_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Login Url"
+          },
+          "logout_method": {
+            "$ref": "#/components/schemas/LogoutMethod"
+          },
+          "logout_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Logout Url"
+          },
+          "mode": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Mode"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "notice_full": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notice Full"
+          },
+          "notice_full_style": {
+            "$ref": "#/components/schemas/NoticeFullStyle"
+          },
+          "notice_summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notice Summary"
+          },
+          "placeholder": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Placeholder"
+          },
+          "portal_enabled": {
+            "title": "Portal Enabled",
+            "type": "boolean"
+          },
+          "report_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Report Url"
+          },
+          "tab_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tab Title"
+          },
+          "theme": {
+            "$ref": "#/components/schemas/Theme"
+          }
+        },
+        "required": [
+          "agent",
+          "heading",
+          "intro",
+          "theme",
+          "mode",
+          "placeholder",
+          "notice_summary",
+          "notice_full",
+          "login_url",
+          "login_label",
+          "logout_url",
+          "logout_method",
+          "expiry_notice_style",
+          "tab_title",
+          "contact_url",
+          "example_questions",
+          "example_questions_style",
+          "hide_mode_switch",
+          "login_prompt_style",
+          "notice_full_style",
+          "portal_enabled",
+          "issuer",
+          "assurance",
+          "report_url",
+          "name"
+        ],
+        "title": "SiteCreate",
+        "type": "object"
+      },
+      "SiteList": {
+        "additionalProperties": false,
+        "description": "사이트 목록. 마지막으로 바꾼 때가 가까운 차례이고 쪽을 나누지 않는다.",
+        "properties": {
+          "sites": {
+            "items": {
+              "$ref": "#/components/schemas/SiteSummary"
+            },
+            "title": "Sites",
+            "type": "array"
+          }
+        },
+        "required": [
+          "sites"
+        ],
+        "title": "SiteList",
+        "type": "object"
+      },
+      "SiteSummary": {
+        "additionalProperties": false,
+        "description": "사이트 목록의 줄 하나.",
+        "properties": {
+          "agent": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agent"
+          },
+          "assurance": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Assurance"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "heading": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Heading"
+          },
+          "last_changed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Changed At"
+          },
+          "last_changed_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Changed By"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "portal_enabled": {
+            "title": "Portal Enabled",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "heading",
+          "agent",
+          "portal_enabled",
+          "assurance",
+          "last_changed_at",
+          "last_changed_by"
+        ],
+        "title": "SiteSummary",
+        "type": "object"
+      },
+      "SiteUpdate": {
+        "additionalProperties": false,
+        "description": "사이트 고치기의 요청. 모든 칸과 화면이 읽은 저장 번호를 보낸다.",
+        "properties": {
+          "agent": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agent"
+          },
+          "assurance": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Assurance"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "contact_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contact Url"
+          },
+          "example_questions": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Example Questions",
+            "type": "array"
+          },
+          "example_questions_style": {
+            "$ref": "#/components/schemas/ExampleQuestionsStyle"
+          },
+          "expiry_notice_style": {
+            "$ref": "#/components/schemas/ExpiryNoticeStyle"
+          },
+          "heading": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Heading"
+          },
+          "hide_mode_switch": {
+            "title": "Hide Mode Switch",
+            "type": "boolean"
+          },
+          "intro": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Intro"
+          },
+          "issuer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Issuer"
+          },
+          "login_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Login Label"
+          },
+          "login_prompt_style": {
+            "$ref": "#/components/schemas/LoginPromptStyle"
+          },
+          "login_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Login Url"
+          },
+          "logout_method": {
+            "$ref": "#/components/schemas/LogoutMethod"
+          },
+          "logout_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Logout Url"
+          },
+          "mode": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Mode"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "notice_full": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notice Full"
+          },
+          "notice_full_style": {
+            "$ref": "#/components/schemas/NoticeFullStyle"
+          },
+          "notice_summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notice Summary"
+          },
+          "placeholder": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Placeholder"
+          },
+          "portal_enabled": {
+            "title": "Portal Enabled",
+            "type": "boolean"
+          },
+          "report_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Report Url"
+          },
+          "save_number": {
+            "title": "Save Number",
+            "type": "string"
+          },
+          "tab_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tab Title"
+          },
+          "theme": {
+            "$ref": "#/components/schemas/Theme"
+          }
+        },
+        "required": [
+          "agent",
+          "heading",
+          "intro",
+          "theme",
+          "mode",
+          "placeholder",
+          "notice_summary",
+          "notice_full",
+          "login_url",
+          "login_label",
+          "logout_url",
+          "logout_method",
+          "expiry_notice_style",
+          "tab_title",
+          "contact_url",
+          "example_questions",
+          "example_questions_style",
+          "hide_mode_switch",
+          "login_prompt_style",
+          "notice_full_style",
+          "portal_enabled",
+          "issuer",
+          "assurance",
+          "report_url",
+          "save_number"
+        ],
+        "title": "SiteUpdate",
+        "type": "object"
       },
       "Theme": {
         "description": "위젯의 색 이름.",
@@ -563,6 +1416,435 @@
           }
         },
         "summary": "받은 로그인 쿠키로 Agent OS 의 로그인을 갱신하고 새 쿠키를 그대로 돌려준다"
+      }
+    },
+    "/operator/sites": {
+      "get": {
+        "operationId": "list_sites",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiteList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "로그인하지 않았다"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "이 요청의 출처를 받지 않는다"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "서버가 요청을 처리하지 못했다"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "로그인을 확인하지 못했다"
+          }
+        },
+        "summary": "사이트 목록을 답한다"
+      },
+      "post": {
+        "operationId": "create_site",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SiteCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Site"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "로그인하지 않았다"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "이 요청의 출처를 받지 않는다"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "요청의 형식이 올바르지 않다"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "서버가 요청을 처리하지 못했다"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "로그인을 확인하지 못했다"
+          }
+        },
+        "summary": "새 사이트를 등록한다"
+      }
+    },
+    "/operator/sites/{name}": {
+      "delete": {
+        "operationId": "delete_site",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "save_number",
+            "required": true,
+            "schema": {
+              "title": "Save Number",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "로그인하지 않았다"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "이 요청의 출처를 받지 않는다"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "찾는 것이 없다"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "다른 저장이 먼저 있었다"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "요청의 형식이 올바르지 않다"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "서버가 요청을 처리하지 못했다"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "로그인을 확인하지 못했다"
+          }
+        },
+        "summary": "사이트를 지운다. 바꾼 기록은 남는다"
+      },
+      "get": {
+        "operationId": "read_site",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Site"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "로그인하지 않았다"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "이 요청의 출처를 받지 않는다"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "찾는 것이 없다"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "요청의 형식이 올바르지 않다"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "서버가 요청을 처리하지 못했다"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "로그인을 확인하지 못했다"
+          }
+        },
+        "summary": "사이트 하나의 위젯 설정과 위젯 테스트 페이지 설정을 답한다"
+      },
+      "put": {
+        "operationId": "update_site",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SiteUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Site"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "로그인하지 않았다"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "이 요청의 출처를 받지 않는다"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "찾는 것이 없다"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "다른 저장이 먼저 있었다"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "요청의 형식이 올바르지 않다"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "서버가 요청을 처리하지 못했다"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "로그인을 확인하지 못했다"
+          }
+        },
+        "summary": "사이트의 위젯 설정과 위젯 테스트 페이지 설정을 통째로 바꾼다"
       }
     },
     "/widget-settings/{site}": {

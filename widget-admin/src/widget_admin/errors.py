@@ -47,6 +47,9 @@ UNAUTHORIZED_MESSAGE = "로그인하지 않았다"
 FORBIDDEN_MESSAGE = "이 요청의 출처를 받지 않는다"
 # Agent OS 가 답하지 않아 로그인을 확인하지 못했다는 것의 문구. 로그인하지 않았다는 것과 다르다.
 UNAVAILABLE_MESSAGE = "로그인을 확인하지 못했다"
+# 저장 번호가 다르다는 것의 문구. 다른 운영자가 그사이 같은 사이트를 저장했거나 지우고 다시
+# 등록했다는 말이고, 둘을 가르지 않는다.
+CONFLICT_MESSAGE = "다른 저장이 먼저 있었다"
 # 없다는 것의 문구. 계약의 404 설명이고 404 는 전부 이 문구 하나다. 등록되지 않은 이름과 꼴이 틀린
 # 이름과 라우터가 찾지 못한 경로가 글자까지 같아야 위젯이 갈래를 가르지 못한다. Agent OS 의 최종
 # 사용자 면이 쓰는 고정 문구와 같다.
@@ -136,6 +139,14 @@ class _ErrorDetail(BaseModel):
 _DETAILS = TypeAdapter[tuple[_ErrorDetail, ...]](tuple[_ErrorDetail, ...])
 
 
+class RejectedValues(Exception):
+    """저장하려는 값이 어긋났다. 어긋난 칸마다의 까닭을 모아 422 로 낸다."""
+
+    def __init__(self, violations: Sequence[Violation]) -> None:
+        super().__init__()
+        self.violations = tuple(violations)
+
+
 @dataclass(frozen=True)
 class _Failure:
     """예외 하나가 밖에서 어떻게 보이는가. 상태 코드와 문구와 형식 오류와 헤더가 한 항목이다.
@@ -177,17 +188,21 @@ def failure_for(error: Exception) -> _Failure:
             return _Failure(
                 status=422, message=INVALID_REQUEST_MESSAGE, violations=_violations(error)
             )
+        case RejectedValues():
+            return _Failure(
+                status=422, message=INVALID_REQUEST_MESSAGE, violations=error.violations
+            )
         case _:
             return _Failure(status=500, message=INTERNAL_MESSAGE)
 
 
-# 라우트가 계약에 적는 에러의 설명. 상태 코드마다 하나이고 계약의 설명이 이 글이다. 409 는 그것을
-# 내는 경로를 짓는 티켓이 더한다. 422 를 적지 않으면 FastAPI 가 제 모양(`HTTPValidationError`)을
-# 붙여 계약이 봉투가 아닌 것을 약속한다.
+# 라우트가 계약에 적는 에러의 설명. 상태 코드마다 하나이고 계약의 설명이 이 글이다. 422 를 적지
+# 않으면 FastAPI 가 제 모양(`HTTPValidationError`)을 붙여 계약이 봉투가 아닌 것을 약속한다.
 _DESCRIPTIONS = {
     401: UNAUTHORIZED_MESSAGE,
     403: FORBIDDEN_MESSAGE,
     404: NOT_FOUND_MESSAGE,
+    409: CONFLICT_MESSAGE,
     422: INVALID_REQUEST_MESSAGE,
     500: INTERNAL_MESSAGE,
     503: UNAVAILABLE_MESSAGE,
@@ -320,6 +335,7 @@ def install_error_handlers(app: FastAPI) -> None:
 
     app.add_exception_handler(StarletteHTTPException, handle)
     app.add_exception_handler(RequestValidationError, handle)
+    app.add_exception_handler(RejectedValues, handle)
 
 
 def _answered(request: Request, error: Exception) -> JSONResponse:

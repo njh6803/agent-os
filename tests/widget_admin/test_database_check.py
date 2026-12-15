@@ -173,14 +173,14 @@ async def test_제품_폴더로_빈_데이터베이스는_뒤처졌고_올린_�
         assert await database.startup_problem() == (
             "데이터베이스의 표가 이 판보다 뒤처져 있습니다. widget-admin migrate 를 먼저"
             " 돌리십시오.\n"
-            "  표의 판은 없음이고 이 판의 마지막 판은 0001입니다."
+            "  표의 판은 없음이고 이 판의 마지막 판은 0002입니다."
         )
         result = await database.migrate()
-        assert (result.ok, result.message) == (True, "표를 없음에서 0001으로 올렸습니다.")
+        assert (result.ok, result.message) == (True, "표를 없음에서 0002으로 올렸습니다.")
         assert await database.startup_problem() is None
     finally:
         await database.close()
-    assert await revisions(empty_database) == ["0001"]
+    assert await revisions(empty_database) == ["0002"]
     assert "sites" in await tables(empty_database)
     assert notices.lines == []
 

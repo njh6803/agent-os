@@ -47,6 +47,8 @@ from widget_admin.operator_login import (
 from widget_admin.origin import CheckOrigin
 from widget_admin.paths import is_under
 from widget_admin.settings import WidgetSettings, is_site_name
+from widget_admin.site_routes import sites_router
+from widget_admin.site_store import SiteStore
 
 WIDGET_SETTINGS_PREFIX = "/widget-settings"
 
@@ -87,9 +89,11 @@ def _product_version() -> str:
 
 def _router(database: WidgetAdminDatabase, login: AgentOsLogin) -> APIRouter:
     router = APIRouter()
-    # 운영자용 경로는 라우터마다 로그인 확인 의존성을 건다. 뒤 티켓이 더하는 경로도 같은 `check` 를
-    # 쓴다.
-    router.include_router(operator_router(login, login_check(login)))
+    # 운영자용 경로는 라우터마다 로그인 확인 의존성을 건다. 운영자용 경로를 더하는 라우터는 같은
+    # `check` 를 받는다.
+    check = login_check(login)
+    router.include_router(operator_router(login, check))
+    router.include_router(sites_router(SiteStore(database), check, prefix=OPERATOR_PREFIX))
 
     @router.get(
         f"{WIDGET_SETTINGS_PREFIX}/{{site}}",

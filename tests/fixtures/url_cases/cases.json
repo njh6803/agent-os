@@ -1,0 +1,31 @@
+{
+  "max_length": 2000,
+  "cases": [
+    { "url": "https://help.example.com/login", "accepted": true, "reason": null },
+    {
+      "url": "https://help.example.com/login?return=/orders#top",
+      "accepted": true,
+      "reason": null
+    },
+    { "url": "http://localhost:3000/login", "accepted": true, "reason": null },
+    { "url": "http://site.localhost:3000/login", "accepted": true, "reason": null },
+    { "url": "http://localhost.example.test/login", "accepted": false, "reason": "not_url" },
+    { "url": "http://help.example.com/login", "accepted": false, "reason": "not_url" },
+    {
+      "url": "https://user:pw@help.example.com/login",
+      "accepted": false,
+      "reason": "url_userinfo"
+    },
+    { "url": "https://user@help.example.com/login", "accepted": false, "reason": "url_userinfo" },
+    { "url": "javascript:alert(1)", "accepted": false, "reason": "not_url" },
+    { "url": "data:text/html,x", "accepted": false, "reason": "not_url" },
+    { "url": "mailto:help@example.com", "accepted": false, "reason": "not_url" },
+    { "url": "//help.example.com/login", "accepted": false, "reason": "not_url" },
+    { "url": "/login", "accepted": false, "reason": "not_url" },
+    { "url": "help.example.com/login", "accepted": false, "reason": "not_url" },
+    { "url": "ftp://help.example.com/login", "accepted": false, "reason": "not_url" },
+    { "url": "https://", "accepted": false, "reason": "not_url" },
+    { "url": "https://help.example.com/", "pad_to": 2000, "accepted": true, "reason": null },
+    { "url": "https://help.example.com/", "pad_to": 2001, "accepted": false, "reason": "too_long" }
+  ]
+}
