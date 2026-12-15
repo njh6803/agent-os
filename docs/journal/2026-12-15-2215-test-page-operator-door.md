@@ -115,3 +115,13 @@ Critical과 Major는 없었다. Minor: (1) `e2e/stack.ts` 주석이 없는 `e2e/
 - 보류: `browser/portal.ts`의 `refreshOnce()`는 진행 중인 갱신만 나눠 써서, 갱신이 끝난 뒤에 도착한 낡은 401이 갱신을 한 번 더 일으킬 수 있다. 호출이 하나 더 나가는 정도이고(브라우저가 새 쿠키를 갖고 있어 두 번째 갱신도 대개 받아진다), "들어온 사람"을 먼저 묻고 위젯이 그 뒤에 붙어 요청이 겹칠 일이 드물다. Agent OS가 갱신 토큰 재사용을 막는지는 열어 보지 못했다. 고치는 값(갱신 세대 번호)은 작지 않고 Agent OS 쪽 확인이 먼저라 이번에는 두고 PR 체크리스트에 적는다.
 
 반영 뒤 `pnpm -C web/apps/portal exec playwright test`: 52건 통과(3.8분). 나머지 검사는 이 수정 커밋의 pre-commit 결과로 갈음한다.
+
+## 인계(커밋 뒤)
+
+컨텍스트가 문턱을 넘어 커밋 뒤 경계에서 새 세션으로 넘긴다. 커밋은 `b56eac7f`(본 변경), `58233a12`(origin/dev 병합), `a5f5782b`(PR 직전 리뷰 반영)이다. 푸시와 PR은 아직 하지 않았다. 남은 일은 푸시, PR 열기(제목은 `feat!:`로 시작, 본문 끝에 Generated with Claude Code 줄), `@coderabbitai review` 요청, 봇 회차, 병합(워크트리 사본 `merge.md`의 "워크트리에서 병합할 때")이다.
+
+PR 직전 리뷰는 CodeRabbit CLI가 끝까지 돌았으므로(위 절) `/security-review`와 `bug-perf-review`는 돌리지 않는다. PR 체크리스트에 적을 것: 보류한 지적(갱신 세대 번호, 위 절)과 그 값, 관리 화면 e2e의 흔들리는 두 사례(`chat-write.e2e.ts:57`, `decision.e2e.ts:13`, 위 절), 단독 배포 e2e 33건 통과(14.7분, 출처 검사를 넓히기 전 판이다. 넓힌 뒤에는 위젯 테스트 페이지 e2e 52건과 서버 단위 시험 287건과 `pnpm -C web verify`와 pre-commit 전체를 봤고 단독 배포 e2e는 다시 치지 않았다. 바뀐 것은 포털 서버의 출처 검사 한 줄과 `deploy/standalone/README.md`의 한 문단이다).
+
+PR 직전 `bug-perf-review`가 밀 주장으로 넘길 새 문장(code-review 6단계 1): 이 일지의 "PR 직전 리뷰" 절에 적은 "새는 것은 사이트 이름뿐", "실제 브라우저는 같은 출처의 POST에도 `Origin`을 싣는다", README 터널 절의 "쿠키는 포트를 가리지 않고 호스트 이름에만 묶이므로 로그인은 그대로 유지될 것으로 본다(재 보지 않았다)". CLI가 도는 PR이라 넘기는 길이 없으니 PR 봇 회차에서 짚이면 근거를 다시 연다.
+
+open-session을 부른다 2026-12-15T17:34:11Z
