@@ -8,7 +8,7 @@
 // - 풀린 값은 토큰 답의 여섯 꼴로 읽는다(lib/answer). 사이트는 JS 라 무엇이든 줄 수 있어 값은 unknown 으로 받는다. 약속이
 //   아니라 문자열을 곧바로 돌려줘도 받는다.
 
-import { receiveTokenAnswer, type TokenAnswer, type TokenReason } from "../lib/answer";
+import { receiveTokenAnswer, type TokenAnswer, type TokenReason } from "@agent-os/widget-ui";
 import { TOKEN_TIMEOUT_MS } from "../lib/token";
 
 const NONE: TokenAnswer = { kind: "none" };

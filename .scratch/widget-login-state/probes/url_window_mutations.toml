@@ -85,7 +85,7 @@ expect = "red"
 expect_output = ["Unable to find an element with the text: 첫 질문"]
 
 [[mutation.edit]]
-file = "web/apps/widget/lib/logout.ts"
+file = "web/packages/widget-ui/src/lib/logout.ts"
 old = '''  if (answer.kind === "none" || answer.kind === "unreadable" || answer.kind === "no-opener") {'''
 new = '''  if (answer.kind === "none" || answer.kind === "unreadable") {'''
 
@@ -99,7 +99,7 @@ expect = "red"
 expect_output = ["WidgetUrlWindow.test.tsx:260:78"]
 
 [[mutation.edit]]
-file = "web/apps/widget/components/organisms/Login.tsx"
+file = "web/packages/widget-ui/src/components/organisms/Login.tsx"
 old = '''                loading={logout.busy}
                 disabled={frozen}'''
 new = '''                loading={logout.busy}'''
@@ -113,7 +113,7 @@ expect = "red"
 expect_output = ["WidgetUrlWindow.test.tsx:271:84"]
 
 [[mutation.edit]]
-file = "web/apps/widget/components/organisms/Login.tsx"
+file = "web/packages/widget-ui/src/components/organisms/Login.tsx"
 old = '''            data-login-press="true"
             disabled={frozen}'''
 new = '''            data-login-press="true"'''

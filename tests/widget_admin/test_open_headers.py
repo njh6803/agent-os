@@ -13,7 +13,7 @@ import io
 import pytest
 from fastapi import APIRouter, FastAPI
 from httpx import Response
-from tests.widget_admin.support import client_for, client_of, insert_site
+from tests.widget_admin.support import UNUSED_AGENT_OS, client_for, client_of, insert_site
 from tools.database_for_tests import ScopedDatabase
 
 from widget_admin.database import WidgetAdminDatabase
@@ -90,7 +90,7 @@ async def test_데이터베이스_실패의_500에_머리_셋이_붙는다(
 
 
 def _app_with_raising_route(database: WidgetAdminDatabase) -> FastAPI:
-    app = create_app(database=database, stderr=io.StringIO())
+    app = create_app(database=database, stderr=io.StringIO(), agent_os_url=UNUSED_AGENT_OS)
     router = APIRouter()
 
     @router.get("/widget-settings/_boom/under")

@@ -124,7 +124,8 @@ const WIDGET_RUNTIME_VALUES = "**/apps/widget/lib/runtime.ts";
 
 // 위젯이 창 없이 로그아웃 주소를 부르는 파일 하나. 이 파일만 전역 `fetch` 를 쓴다(widget-login-state 명세 "로그아웃"의
 // "전역 `fetch` 의 예외"). 부르는 것이 Agent OS 의 API 가 아니라 사이트의 로그아웃 끝점이라 생성 클라이언트가 없다.
-const WIDGET_LOGOUT_REQUEST = "**/apps/widget/lib/logout.ts";
+// 이 파일은 화면 부품과 함께 공유 패키지 `@agent-os/widget-ui` 로 옮겼다(portal-admin 티켓 10).
+const WIDGET_LOGOUT_REQUEST = "**/packages/widget-ui/src/lib/logout.ts";
 const HTTP_GLOBALS_WITHOUT_FETCH = HTTP_GLOBALS.filter(({ name }) => name !== "fetch");
 
 // 생성 클라이언트 패키지 둘(ADR 0021, 위젯 관리 서버의 것은 ADR 0064). 앱이 워크스페이스 의존성으로 든다. 같은 네 자리에서
@@ -229,6 +230,9 @@ export default defineConfig(
       // 앱 이름은 경로의 앞쪽이라 요소가 아니라 파일 범주로 잡는다. 파일 범주는 경로 전체로 맞춘다.
       "boundaries/files": [
         { category: "in-app", pattern: "**/apps/*/**", capture: ["before", "app", "within"] },
+        // 위젯의 화면 부품을 든 공유 패키지(portal-admin 티켓 10). 위젯 앱과 위젯 관리 화면이 같은 부품을 쓰므로, 이 패키지의
+        // 코드는 값만으로 그리고 앱의 코드에 기대지 않는다.
+        { category: "in-widget-ui", pattern: "**/packages/widget-ui/**" },
       ],
     },
     rules: {
@@ -288,6 +292,30 @@ export default defineConfig(
                 },
               },
               message: "앱 사이에서 import 하지 않는다. 함께 쓸 것은 packages/ 로 옮긴다",
+            },
+            {
+              // 위젯 화면 부품 패키지는 층과 무관하게 패키지 전체가 값만으로 그린다. 생성 클라이언트와 swr 는 타입으로만
+              // 들인다(미리보기가 Agent OS 에도 위젯 관리 서버에도 묻지 않는다, ADR 0065). 위 organisms·templates 의 규칙은
+              // 그 층에만 걸려 이 패키지의 pages 층에는 걸리지 않았다.
+              from: { file: { categories: "in-widget-ui" } },
+              disallow: {
+                to: {
+                  module: {
+                    origin: "external",
+                    source: `{${[...CLIENT_PACKAGES, "swr"].join(",")}}`,
+                  },
+                },
+                dependency: { kind: "value" },
+              },
+              message:
+                '위젯 화면 부품 패키지는 값만으로 그린다. 생성 클라이언트와 swr 는 타입으로만 import 한다(portal-admin 명세 "미리보기를 그리는 부품")',
+            },
+            {
+              // 상대 경로로 패키지에서 앱으로 가는 길도 막는다. 막지 않으면 패키지를 거쳐 한 앱의 코드가 다른 앱에 실린다.
+              from: { file: { categories: "in-widget-ui" } },
+              disallow: { to: { file: { categories: "in-app" } } },
+              message:
+                "위젯 화면 부품 패키지는 apps/ 아래의 코드를 import 하지 않는다. 패키지가 앱을 알면 앱 사이의 경계가 패키지를 거쳐 뚫린다",
             },
             {
               to: { element: { types: { anyOf: ["api", "query", "types"] } } },

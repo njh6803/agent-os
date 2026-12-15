@@ -1,5 +1,5 @@
 // 대화의 상태와 그것을 바꾸는 규칙(web-widget 명세 "대화 화면"). 화면이 보일 것만 들고, 스트림의 블록은 부르는 쪽
-// (components/pages/useConversation)이 항목만 골라 넘긴다. 원문 블록과 keepalive 는 화면을 바꾸지 않는다.
+// (`apps/widget/components/pages/useConversation`)이 항목만 골라 넘긴다. 원문 블록과 keepalive 는 화면을 바꾸지 않는다.
 //
 // - 교환은 요청 하나와 그 응답이다. "다시 보내기"도 새 교환으로 덧붙고, 실패한 교환은 그대로 남는다.
 // - 진행 표시의 이름표는 교환마다 부르는 중인 도구의 줄에서 나온다. `calling` 이 오면 그 `tools` 를 줄 끝에 붙이고,
@@ -25,7 +25,7 @@
 //   준다. 401 은 로그인 정보를 받지 못한 것이고, 처리하지 못한 거절이 거듭되면 다시 잇기를 멈춘 것(`lost`)이다. 둘 다
 //   다시 붙을 실행을 비우지 않아, 새로 고치면 다시 붙는다.
 
-import type { EndUserItem } from "../api/runs";
+import type { EndUserItem } from "@agent-os/api-client";
 import { argsText } from "./approval";
 
 /** 실패 항목의 원인(ADR 0031). */

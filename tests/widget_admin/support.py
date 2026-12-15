@@ -19,6 +19,7 @@ from tools.database_for_tests import ScopedDatabase
 
 from widget_admin.database import DatabaseUrl, WidgetAdminDatabase, parse_database_url
 from widget_admin.main import main as real_main
+from widget_admin.operator_login import AgentOsLogin
 from widget_admin.server import create_app
 
 # 시험이 짧게 주는 다시 시도 시간과 시도 하나의 제한 시간. 기본값(30초, 5초)을 쓰면 시험이 느리다.
@@ -90,21 +91,46 @@ async def insert_site(
         await connection.commit()
 
 
+# 운영자용 경로를 부르지 않는 시험이 앱을 지을 때 주는 Agent OS 서버의 주소. 닿는 서버가 없고,
+# 시험이 그 경로를 부르면 로그인을 확인하지 못했다는 답이 온다.
+UNUSED_AGENT_OS = "http://127.0.0.1:1"
+
+
 @asynccontextmanager
 async def client_for(
-    database: WidgetAdminDatabase, stderr: io.StringIO | None = None
+    database: WidgetAdminDatabase,
+    stderr: io.StringIO | None = None,
+    *,
+    agent_os_url: str = UNUSED_AGENT_OS,
+    login_timeout: float = PATIENT_ATTEMPT,
 ) -> AsyncGenerator[AsyncClient]:
     """지은 앱을 `ASGITransport` 로 부르는 클라이언트."""
-    app = create_app(database=database, stderr=stderr or io.StringIO())
+    app = create_app(
+        database=database,
+        stderr=stderr or io.StringIO(),
+        agent_os_url=agent_os_url,
+        login_timeout=login_timeout,
+    )
     async with client_of(app) as client:
         yield client
 
 
 @asynccontextmanager
 async def client_of(app: FastAPI) -> AsyncGenerator[AsyncClient]:
+    """앱을 `ASGITransport` 로 부르는 클라이언트.
+
+    `ASGITransport` 는 수명 메시지를 보내지 않는다. 그래서 앱이 열어 둔 Agent OS 클라이언트는 끝날
+    때 이 도우미가 직접 닫는다. 앱의 수명을 열지 않는 까닭은 수명을 재는 시험이 `LifespanDriver`
+    로만 수명을 보기 때문이다. 두 가지를 섞으면 시작과 닫기가 두 번 센다.
+    """
     transport = ASGITransport(app=app)
-    async with AsyncClient(transport=transport, base_url="http://widget-admin.test") as client:
-        yield client
+    login = app.state.operator_login
+    assert isinstance(login, AgentOsLogin)
+    try:
+        async with AsyncClient(transport=transport, base_url="http://widget-admin.test") as client:
+            yield client
+    finally:
+        await login.close()
 
 
 def database_url(value: str) -> DatabaseUrl:

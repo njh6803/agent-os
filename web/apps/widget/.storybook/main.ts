@@ -9,7 +9,8 @@ import type { StorybookConfig } from "@storybook/react-vite";
 
 const config = {
   framework: "@storybook/react-vite",
-  stories: ["../components/**/*.stories.tsx"],
+  // 스토리는 화면 부품과 함께 공유 패키지 `@agent-os/widget-ui` 에 있다(portal-admin 티켓 10). 위젯 앱에는 스토리가 없다.
+  stories: ["../../../packages/widget-ui/src/**/*.stories.tsx"],
   addons: ["@storybook/addon-a11y", "@storybook/addon-vitest"],
   core: { disableTelemetry: true },
   viteFinal: (viteConfig) => ({

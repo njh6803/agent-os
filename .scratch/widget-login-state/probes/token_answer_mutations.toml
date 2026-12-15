@@ -1,4 +1,4 @@
-# widget-login-state 티켓 01 의 변이 표. 토큰 답을 읽는 모듈(web/apps/widget/lib/answer.ts), 두 통로(element/token.ts,
+# widget-login-state 티켓 01 의 변이 표. 토큰 답을 읽는 모듈(web/packages/widget-ui/src/lib/answer.ts), 두 통로(element/token.ts,
 # lib/token.ts)와 그 시험 가운데 구현 뒤에 써서 빨강을 본 적이 없는 것을 겨눈다. 위젯 전체의 시험(WidgetToken.test.tsx)과
 # 위젯 e2e 의 새 사례 둘도 구현 뒤에 써 처음부터 초록이었다.
 # 못 겨눈 것: lib/connection.ts, element/WidgetElement.tsx, components/pages/WidgetPage.tsx(`(origins, reason) =>
@@ -28,12 +28,12 @@ judge = "playwright"
 [[mutation]]
 name = "이름이 있어도 signedIn 칸이 없으면 로그인하지 않은 것으로 읽으면 빨갛다"
 runner = "node"
-tests = ["apps/widget/lib/answer.test.ts", "-t", "이름만 있고"]
+tests = ["packages/widget-ui/src/lib/answer.test.ts", "-t", "이름만 있고"]
 expect = "red"
 expect_output = ['"signedIn": false']
 
 [[mutation.edit]]
-file = "web/apps/widget/lib/answer.ts"
+file = "web/packages/widget-ui/src/lib/answer.ts"
 old = '''
   return { signedIn: field(source, "signedIn") === true || name !== null, name };
 '''
@@ -44,12 +44,12 @@ new = '''
 [[mutation]]
 name = "모르는 status 에 token 이 글자로 같이 오면 토큰으로 읽으면 빨갛다"
 runner = "node"
-tests = ["apps/widget/lib/answer.test.ts", "-t", "token 이 글자여도"]
+tests = ["packages/widget-ui/src/lib/answer.test.ts", "-t", "token 이 글자여도"]
 expect = "red"
 expect_output = ['"kind": "token"']
 
 [[mutation.edit]]
-file = "web/apps/widget/lib/answer.ts"
+file = "web/packages/widget-ui/src/lib/answer.ts"
 old = '''
   if (status !== undefined) {
     return readState(raw, status);
@@ -64,12 +64,12 @@ new = '''
 [[mutation]]
 name = "기록의 글이 모르는 칸의 이름을 그대로 싣으면 빨갛다"
 runner = "node"
-tests = ["apps/widget/lib/answer.test.ts", "-t", "모르는 칸은"]
+tests = ["packages/widget-ui/src/lib/answer.test.ts", "-t", "모르는 칸은"]
 expect = "red"
 expect_output = ["객체(status: signed-out, signed.token.value, 모르는 칸 있음)"]
 
 [[mutation.edit]]
-file = "web/apps/widget/lib/answer.ts"
+file = "web/packages/widget-ui/src/lib/answer.ts"
 old = '''
       unknownField = true;
 '''
@@ -81,12 +81,12 @@ new = '''
 [[mutation]]
 name = "기록의 글이 모르는 status 값을 그대로 싣으면 빨갛다"
 runner = "node"
-tests = ["apps/widget/lib/answer.test.ts", "-t", "모르는 status 는"]
+tests = ["packages/widget-ui/src/lib/answer.test.ts", "-t", "모르는 status 는"]
 expect = "red"
 expect_output = ["객체(status: signed.token.value)"]
 
 [[mutation.edit]]
-file = "web/apps/widget/lib/answer.ts"
+file = "web/packages/widget-ui/src/lib/answer.ts"
 old = '''
           : "status: 모르는 상태",
 '''
@@ -97,12 +97,12 @@ new = '''
 [[mutation]]
 name = "토큰 꼴의 답에도 기록을 남기면 빨갛다"
 runner = "node"
-tests = ["apps/widget/lib/answer.test.ts", "-t", "토큰 꼴의 답은"]
+tests = ["packages/widget-ui/src/lib/answer.test.ts", "-t", "토큰 꼴의 답은"]
 expect = "red"
 expect_output = ['to not be called at all']
 
 [[mutation.edit]]
-file = "web/apps/widget/lib/answer.ts"
+file = "web/packages/widget-ui/src/lib/answer.ts"
 old = '''
   if (answer.kind !== "token" && answer.kind !== "notice-required") {
 '''
@@ -113,12 +113,12 @@ new = '''
 [[mutation]]
 name = "읽지 못한 답에 기록을 남기지 않으면 빨갛다"
 runner = "node"
-tests = ["apps/widget/lib/answer.test.ts", "-t", "같은 모형을 돌려준다"]
+tests = ["packages/widget-ui/src/lib/answer.test.ts", "-t", "같은 모형을 돌려준다"]
 expect = "red"
 expect_output = ['expected "error" to be called 1 times, but got 0 times']
 
 [[mutation.edit]]
-file = "web/apps/widget/lib/answer.ts"
+file = "web/packages/widget-ui/src/lib/answer.ts"
 old = '''
   if (answer.kind !== "token" && answer.kind !== "notice-required") {
 '''
@@ -129,12 +129,12 @@ new = '''
 [[mutation]]
 name = "status 가 있는 token: null 도 없음으로 읽으면 빨갛다"
 runner = "node"
-tests = ["apps/widget/lib/answer.test.ts", "-t", "status 가 있으면"]
+tests = ["packages/widget-ui/src/lib/answer.test.ts", "-t", "status 가 있으면"]
 expect = "red"
 expect_output = ['"kind": "none"']
 
 [[mutation.edit]]
-file = "web/apps/widget/lib/answer.ts"
+file = "web/packages/widget-ui/src/lib/answer.ts"
 old = '''
   if (field(fields, "token") === null && field(fields, "status") === undefined) {
 '''
@@ -145,12 +145,12 @@ new = '''
 [[mutation]]
 name = "메시지의 type 과 id 를 모르는 칸으로 치면 빨갛다"
 runner = "node"
-tests = ["apps/widget/lib/answer.test.ts", "-t", "모르는 칸으로 치지 않는다"]
+tests = ["packages/widget-ui/src/lib/answer.test.ts", "-t", "모르는 칸으로 치지 않는다"]
 expect = "red"
 expect_output = ["받은 답의 꼴: 객체(status: signed-out, 모르는 칸 있음)"]
 
 [[mutation.edit]]
-file = "web/apps/widget/lib/answer.ts"
+file = "web/packages/widget-ui/src/lib/answer.ts"
 old = '''
       .filter((key) => key !== "type" && key !== "id")
 '''
@@ -161,12 +161,12 @@ new = '''
 [[mutation]]
 name = "메시지의 __proto__ 칸이 프로토타입을 바꾸면 토큰이 끼어들어 빨갛다"
 runner = "node"
-tests = ["apps/widget/lib/answer.test.ts", "-t", "__proto__"]
+tests = ["packages/widget-ui/src/lib/answer.test.ts", "-t", "__proto__"]
 expect = "red"
 expect_output = ['"kind": "token"']
 
 [[mutation.edit]]
-file = "web/apps/widget/lib/answer.ts"
+file = "web/packages/widget-ui/src/lib/answer.ts"
 old = '''
   const fields = Object.fromEntries(
     Object.keys(message)
@@ -336,7 +336,7 @@ expect_output = ["Received length: 0"]
 timeout = 900
 
 [[mutation.edit]]
-file = "web/apps/widget/lib/answer.ts"
+file = "web/packages/widget-ui/src/lib/answer.ts"
 old = '''
     console.error(`위젯 토큰 답: 쓰지 못하는 답이다. 받은 답의 꼴: ${shapeOrUnknown(raw)}`);
 '''
@@ -347,12 +347,12 @@ new = '''
 [[mutation]]
 name = "칸을 읽을 때 던지는 답을 읽지 못한 답으로 돌리지 않고 그대로 던지면 빨갛다"
 runner = "node"
-tests = ["apps/widget/lib/answer.test.ts", "-t", "칸을 읽을 때 던지는 답"]
+tests = ["packages/widget-ui/src/lib/answer.test.ts", "-t", "칸을 읽을 때 던지는 답"]
 expect = "red"
 expect_output = ["Error: 사이트의 getter"]
 
 [[mutation.edit]]
-file = "web/apps/widget/lib/answer.ts"
+file = "web/packages/widget-ui/src/lib/answer.ts"
 old = '''
   } catch {
     return { kind: "unreadable" };

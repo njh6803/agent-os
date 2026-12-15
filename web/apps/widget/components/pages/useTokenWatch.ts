@@ -9,8 +9,8 @@
 // 한 번만 간다. 길이 바뀌거나 위젯이 걷히면 듣기를 멈추고, 그때 아직 오지 않은 답은 버린다. 답을 요청이 함께 썼으면(`claimed`)
 // 요청 쪽이 이미 견주었으므로 여기서는 다루지 않는다.
 
+import type { TokenAnswer } from "@agent-os/widget-ui";
 import { useCallback, useEffect, useRef } from "react";
-import type { TokenAnswer } from "../../lib/answer";
 import type { Connection } from "../../lib/connection";
 
 /**

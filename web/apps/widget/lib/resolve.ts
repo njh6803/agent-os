@@ -14,17 +14,18 @@
 //   값을 읽지 않는다. `site` 가 없으면 받을 위젯 설정이 없어 스위치는 늘 보이고 바로 안다.
 
 import { DEFAULT_THEME, type Mode, type ThemeKey } from "@agent-os/ui";
-import { AGENT_PATTERN, type Embed } from "./embed";
-import { DEFAULT_LOGIN_LABEL } from "./login";
-import { DEFAULT_EXAMPLE_STYLE, type ExampleStyle } from "./examples";
 import {
+  DEFAULT_EXAMPLE_STYLE,
+  DEFAULT_LOGIN_LABEL,
   DEFAULT_NOTICE_FULL_STYLE,
+  type ExampleStyle,
   type ExpiryNoticeStyle,
   type LoginPromptStyle,
   type LogoutMethod,
   type NoticeFullStyle,
   type WidgetSettings,
-} from "./widgetSettings";
+} from "@agent-os/widget-ui";
+import { AGENT_PATTERN, type Embed } from "./embed";
 
 /** 입력창 안내 문구의 기본값. 임베드 속성도 위젯 설정도 주지 않았을 때다. */
 export const DEFAULT_PLACEHOLDER = "무엇을 도와드릴까요?";

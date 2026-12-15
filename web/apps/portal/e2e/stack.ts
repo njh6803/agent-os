@@ -105,7 +105,7 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
 
     // 위젯은 사이트 이름만으로 위젯 설정을 받아 읽는다(widget-login-state 티켓 12). 위젯 관리 서버와 그 데이터베이스를 띄우고
     // 사이트마다 위젯 설정 한 줄을 넣는다. 저장하는 길이 아직 없어 데이터베이스에 직접 넣는다.
-    const widgetAdmin = await startWidgetAdmin(stack, python);
+    const widgetAdmin = await startWidgetAdmin(stack, python, serveUrl);
     for (const site of SITES) {
       insertSite(python, widgetAdmin.databaseUrl, site.name, widgetSettings(site, firstAgent));
     }

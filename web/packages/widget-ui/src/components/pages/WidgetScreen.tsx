@@ -1,11 +1,11 @@
 // 위젯 화면. 읽은 임베드 설정과 대화의 상태를 받아 그린다. 설정을 읽고 테마를 다는 것은 두 임베드(iframe 방식의
-// WidgetPage, 페이지 안 방식의 element/WidgetElement)이고, 대화를 돌리는 것은 ConnectedWidget 이다. 스토리가 이 화면을
-// 폭 320px 과 400px 에서 그린다.
+// `apps/widget/components/pages/WidgetPage`, 페이지 안 방식의 `apps/widget/element/WidgetElement`)이고, 대화를 돌리는
+// 것은 `apps/widget/components/pages/ConnectedWidget` 이다. 스토리가 이 화면을 폭 320px 과 400px 에서 그린다.
 //
-// - 설정이 잘못됐으면(어느 때인지는 ConnectedWidget 의 머리 주석) 대화 자리에 위험 알림을 보이고 입력 자리를 막는다
+// - 설정이 잘못됐으면(어느 때인지는 `ConnectedWidget` 의 머리 주석) 대화 자리에 위험 알림을 보이고 입력 자리를 막는다
 //   (web-widget 명세 "임베드"의 잘못 준 속성).
-// - 열릴 때 받는 것(값 파일 `lib/runtime.ts` 와, `site` 가 있으면 위젯 설정)은 하나의 받는 상태로 합쳐져 이 화면에 온다
-//   (`received`, lib/receiving.ts). 받는 동안은 틀(위쪽 띠와 빈 대화 자리)만 그리고 입력 자리를 막는다. 다시 받으면 풀릴 수
+// - 열릴 때 받는 것(값 파일 `apps/widget/lib/runtime.ts` 와, `site` 가 있으면 위젯 설정)은 하나의 받는 상태로 합쳐져 이 화면에 온다
+//   (`received`, `apps/widget/lib/receiving.ts`). 받는 동안은 틀(위쪽 띠와 빈 대화 자리)만 그리고 입력 자리를 막는다. 다시 받으면 풀릴 수
 //   있는 실패는 알림 "위젯 설정을 받아 오지 못했습니다."와 "다시 시도" 단추를 보이고 입력 자리를 막는다. 어느 하나가 없는
 //   404 는 위의 설정 오류와 같은 알림이다(widget-runtime-values 명세 "받지 못했을 때", widget-login-state 명세 "값 파일과
 //   합치기").
@@ -86,7 +86,14 @@ import { Overlay } from "../organisms/Overlay";
 import type { ModeSwitch } from "../organisms/SettingsMenu";
 import { TopBar } from "../organisms/TopBar";
 import { WidgetFrame, type WidgetShape } from "../templates/WidgetFrame";
-import type { Restore } from "./useConversation";
+
+/**
+ * 저장한 대화를 되돌린 자리. `loading` 은 토큰을 받아 묶음을 견주는 중이라 진행 표시만 보인다. 되돌린 뒤의 자리는
+ * `unauthorized`(토큰을 받지 못했다. 저장을 지우지도 그리지도 않는다)와 `ready`(그렸다. 묶음이 달랐으면 빈 화면이다)다.
+ * 위젯 앱의 대화를 돌리는 쪽(`apps/widget/components/pages/useConversation` 과 `drivers` 의 `Restored`)이 이 자리를 정하고
+ * 이 화면이 읽는다. `Restored` 는 이 타입에서 `loading` 을 뺀 것이라 자리가 바뀌면 함께 바뀐다.
+ */
+export type Restore = "loading" | "unauthorized" | "ready";
 
 /** 열릴 때 받는 것(값 파일, 위젯 설정)의 자리. 받는 중, 다 받음, 다시 받으면 풀릴 수 있는 실패. */
 export type Received = "receiving" | "ready" | "failed";
@@ -169,7 +176,7 @@ export interface ExpiryView {
   readonly anonymous: AnonymousButton | null;
 }
 
-/** 로그인 상태가 화면에 미치는 것 하나로 묶은 것. 정하는 쪽은 ConnectedWidget 이다. */
+/** 로그인 상태가 화면에 미치는 것 하나로 묶은 것. 정하는 쪽은 `apps/widget/components/pages/ConnectedWidget` 이다. */
 export interface LoginView {
   /** 위쪽 띠 아래의 로그인 상태 줄. null 이면 그리지 않는다. */
   readonly line: LoginLineProps | null;

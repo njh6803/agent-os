@@ -59,6 +59,11 @@ web/               pnpm 워크스페이스(Node 24, TypeScript 5.9). 파이썬�
                    운영자·최종 사용자 스트림을 프레임으로 읽는 것(ADR 0021·0024)
   packages/widget-admin-client/  위젯 관리 서버의 생성 클라이언트(@agent-os/widget-admin-client). src/generated(생성물,
                    widget-admin/openapi.json 에서 만든다), 토큰 없는 공개 경로를 자격 증명과 머리 없이 부르는 팩토리(ADR 0064)
+  packages/widget-ui/  위젯 화면 부품(@agent-os/widget-ui). 위젯 앱과 위젯 관리 화면의 미리보기가 나눠 쓰는 화면 부품, 값 모양과
+                   글을 만드는 모듈(src/lib/), 스토리와 그 부품 시험을 층(src/components/molecules~pages)별로 든다. src/index.ts 가
+                   내보내는 것과 src/styles/source.css(앱의 CSS 가 import 해 Tailwind 가 소스를 훑게 한다)가 공개 면이다. 소스를 그대로
+                   내보내고(빌드 없음) 생성 클라이언트·swr 는 타입으로만 들이며 apps/ 를 import 하지 않는다. 사진 비교 정답은 위젯 앱
+                   폴더에 남는다
   packages/site-file/  사이트 파일 읽기(@agent-os/site-file). 서버와 같은 규칙으로 사이트 파일(ADR 0023)을 읽어 사이트마다
                    발급자·audience·열 에이전트·허용 출처·공개 키·요청 글자 수 상한을 든 모델과 위젯이 뜰 때 받을 값(허용 출처와 상한)을 낸다.
                    node 가 빌드 없이 읽는 꼴이라 상대 import 에 확장자를 붙인다. smol-toml 을 제 의존성으로 든다
@@ -166,6 +171,8 @@ docker compose -f compose.test.yaml up -d --wait
 # 이미 있으면 "database "widget_admin" already exists" 로 1 로 끝난다. 그대로 두고 다음으로 가도 된다.
 docker compose -f compose.test.yaml exec -T postgres createdb -U agent_os widget_admin
 export WIDGET_ADMIN_DATABASE_URL=postgresql://agent_os:agent_os@127.0.0.1:25432/widget_admin
+# serve 는 운영자의 로그인을 확인할 Agent OS 서버의 주소도 있어야 뜬다(경로 없이 http:// 로 시작하는 주소 하나).
+export WIDGET_ADMIN_AGENT_OS_URL=http://127.0.0.1:8000
 uv run widget-admin migrate
 uv run widget-admin serve --backups widget-backups          # http://127.0.0.1:8100
 ```

@@ -1,9 +1,9 @@
 // 임베드 속성과 위젯 설정과 기본값의 앞서는 차례(lib/resolve.ts).
 
+import { readWidgetSettings, type WidgetSettings } from "@agent-os/widget-ui";
 import { describe, expect, test } from "vitest";
 import type { Embed } from "./embed.ts";
 import { DEFAULT_PLACEHOLDER, resolveWidget } from "./resolve.ts";
-import { readWidgetSettings, type WidgetSettings } from "./widgetSettings.ts";
 
 const NO_EMBED: Embed = {
   site: null,

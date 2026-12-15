@@ -8,7 +8,12 @@ import type { ViewportKey } from "./apps/admin/.storybook/viewports.ts";
 // 생성 스크립트, 시작 래퍼와 설정의 단위 테스트)는 node 환경에 남는다. 화면을 그리는 테스트는 components/ 아래의
 // .test.tsx 다. 위젯의 커스텀 요소(element/)도 DOM 이 있어야 해 .test.tsx 를 jsdom 에서 돌린다.
 const PAGES = "apps/admin/components/**/*.test.tsx";
-const WIDGET_PAGES = ["apps/widget/components/**/*.test.tsx", "apps/widget/element/**/*.test.tsx"];
+// 화면 부품은 공유 패키지 `@agent-os/widget-ui` 로 옮겨 갔다(portal-admin 티켓 10). 그 부품의 .test.tsx 도 같은 jsdom 에서 돈다.
+const WIDGET_PAGES = [
+  "apps/widget/components/**/*.test.tsx",
+  "apps/widget/element/**/*.test.tsx",
+  "packages/widget-ui/src/**/*.test.tsx",
+];
 // 디자인 시스템 패키지의 부품 시험(answer-markdown 명세 "부품의 단위 시험")도 jsdom 에서 돈다. DOM 이 필요 없는 순수 함수의
 // 시험은 .test.ts 라 node 프로젝트에 남는다.
 const UI_PAGES = "packages/ui/src/**/*.test.tsx";
