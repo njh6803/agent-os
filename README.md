@@ -46,7 +46,7 @@ plugins/
 widget-admin/      둘째 설치 묶음(uv 작업공간의 멤버, 패키지 widget_admin). 위젯 관리 서버이고 agent_os와 서로 import하지 않는다(ADR 0064).
                    src/widget_admin/ 에 main(명령 serve·migrate·backup과 루프백 규칙), backups(백업 하나의 규칙과 백업 폴더)·backup_command(백업 명령의 종료 코드와 찍는 글)·exit_codes(종료 코드 상수), lifespan(뜨기 전 데이터베이스 점검), server(앱 조립과 GET /widget-settings/<사이트 이름>),
                    database(연결 묶음과 뜰 때의 확인과 표 올리기와 설정 읽기), settings(응답 모델), errors·paths(Agent OS 의 같은 이름 배관의 사본), migrations/ 가 서고, 계약은 openapi.json
-tests/             src를 미러링. widget_admin/ 은 위젯 관리 서버의 시험(진짜 테스트 데이터베이스, 접두 widget_admin). fixtures/site_file/ 은 서버와 위젯의 시험이 함께 읽는 사이트 파일 픽스처, fixtures/container_network/ 는 다섯 프로세스의 시험이 함께 읽는 루프백 예외의 사례 표
+tests/             src를 미러링. widget_admin/ 은 위젯 관리 서버의 시험(진짜 테스트 데이터베이스, 접두 widget_admin). fixtures/site_file/ 은 서버와 위젯의 시험이 함께 읽는 사이트 파일 픽스처, fixtures/container_network/ 는 여섯 프로세스의 시험이 함께 읽는 루프백 예외의 사례 표
 web/               pnpm 워크스페이스(Node 24, TypeScript 5.9). 파이썬과 루트를 나눈다. 앱은 apps/*, 공유 패키지는 packages/*
   eslint.config.mjs  원칙 III의 TS 판정자와 층 경계. 변이 테스트는 eslint.config.test.ts
   tsconfig.base.json 기준 tsconfig. 다른 tsconfig는 이것을 extends 한다
@@ -70,7 +70,7 @@ web/               pnpm 워크스페이스(Node 24, TypeScript 5.9). 파이썬�
   packages/e2e-stack/  e2e 준비(@agent-os/e2e-stack, 앱의 devDependency). 같은 출처 중계, 픽스처 플러그인(저장소 플러그인 복사
                    포함), 실제 serve 띄우기와 빈 포트·기다리기·끄기 도우미(Stack), 사이트 키와 토큰 서명, 준비가 시험에 넘긴
                    트레이스 폴더에서 실행의 주체를 읽는 것. 환경 변수 이름은 앱이 준다. 상대 import 에 확장자를 붙인다
-  packages/e2e-standalone/  단독 배포 e2e(@agent-os/e2e-standalone). 묶음(deploy/standalone)을 실제 이미지 다섯과 프록시와 PostgreSQL 둘로 띄워
+  packages/e2e-standalone/  단독 배포 e2e(@agent-os/e2e-standalone). 묶음(deploy/standalone)을 실제 이미지 여섯과 프록시와 PostgreSQL 둘로 띄워
                    실제 브라우저와 HTTP 로 지난다. 이미지는 지은 것이나 환경 변수가 가리키는 것을 쓰고, 프로젝트 이름을
                    시험마다 따로 줘 끝나면 볼륨까지 지운다. 선택 모드로 실제 모델과 IPv6 없는 컨테이너가 있다
   packages/react-18/  React·ReactDOM 18.3.1 만 든 시험 전용 패키지(@agent-os/react-18, 판 고정). 디자인 시스템 카드 시험이
@@ -132,7 +132,7 @@ docs/
   rules/           디렉터리별 규칙. 해당 파일을 Read 도구로 열 때만 로드
   skills/          엔지니어링 스킬
   settings.json    훅 등록, 권한(`.env` 읽기 거부), 플러그인, 스킬 덮어쓰기
-deploy/            배포에 드는 파일(제품 변경의 경로). images/serve.Dockerfile 이 serve 이미지를, images/widget-admin.Dockerfile 이 위젯 관리 서버 이미지를 짓는다(빌드 인자 APP_VERSION 필수, 컨텍스트는 저장소 루트이고 들일 파일은 각 Dockerfile 옆의 .dockerignore 가 고른다). images/docker-bake.hcl 은 판 내기 워크플로가 이미지 다섯을 한 번에 짓는 목록이다. release.toml 은 판 설정 파일(`candidate_for` 한 칸)이다. standalone/ 은 단독 배포의 compose 묶음(이미지 다섯과 nginx 프록시와 PostgreSQL 둘, 한 번씩 도는 migrate 둘, 사이트·포털 설정, 환경 변수 견본)이다
+deploy/            배포에 드는 파일(제품 변경의 경로). images/serve.Dockerfile 이 serve 이미지를, images/widget-admin.Dockerfile 이 위젯 관리 서버 이미지를, images/widget-admin-ui.Dockerfile 이 위젯 관리 화면 이미지를 짓는다(빌드 인자 APP_VERSION 필수, 컨텍스트는 저장소 루트이고 들일 파일은 각 Dockerfile 옆의 .dockerignore 가 고른다). images/docker-bake.hcl 은 판 내기 워크플로가 이미지 여섯을 한 번에 짓는 목록이다. release.toml 은 판 설정 파일(`candidate_for` 한 칸)이다. standalone/ 은 단독 배포의 compose 묶음(이미지 여섯과 nginx 프록시와 PostgreSQL 둘, 한 번씩 도는 migrate 둘, 사이트·포털 설정, 환경 변수 견본)이다
 tools/             배포되지 않는 저장소 유틸. 훅(hook_*)과 그 실행 래퍼(launch_hook), 검사(check_*), 검사 러너(run_checks), 훅 러너(run_hooks + hook_payloads.toml), 변이 도구, 체크아웃 정리(tidy_checkouts), OpenAPI 내보내기, 전체 계획 생성(plan_table), Actions 요약, 커밋 직전 형제 번호 대조(sibling_overlap), 주석·독스트링 감기(rewrap_comments), PR 검사의 대기(wait_ci)
 kickoff/           다른 프로젝트용 킥오프 런북(KICKOFF.md)의 진행 규율(runner.md, /kickoff가 읽는다), 템플릿, 부록. 이 프로젝트의 문서가 아니다
 .coderabbit.yaml   CodeRabbit 설정. PR 봇과 로컬 CLI가 같이 읽는다
@@ -164,7 +164,7 @@ pnpm -C web/apps/admin start       # http://127.0.0.1:3000
 - **`serve`와 상류를 맞춘다.** 관리 화면이 넘기는 곳(상류)은 `AGENT_OS_UPSTREAM`이고, 기본은 `serve`의 기본 주소 `http://127.0.0.1:8000`이다. `serve`를 다른 포트로 띄우면 같은 주소를 `AGENT_OS_UPSTREAM`에 두고 빌드한다.
 - **상류 포트를 바꾸면 다시 빌드한다.** 상류는 빌드 산출물에 박힌다. `start` 때 준 값은 판정만 하고 넘기는 곳을 바꾸지 않는다. `dev`(`pnpm -C web/apps/admin dev`)는 설정에서 바로 읽는다.
 - **루프백에만 선다.** 관리 화면은 `127.0.0.1`(기본)이나 `::1`에만 서고, 받는 인자는 `--hostname`과 `--port` 둘이다. 상류는 `127.0.0.1`만 받는다(이미지 안의 예외는 아래). Next가 IPv6 주소로 넘기지 못한다(ADR 0011의 2026-09-30 이력). 원격에서 보려면 SSH 포트 포워딩을 쓴다: `ssh -L 3000:127.0.0.1:3000 <서버>`.
-- **컨테이너 이미지 안에서만 예외가 있다.** 이미지를 지을 때 root 소유로 굽는 표지 파일 `/etc/agent-os/image`와 compose가 주는 환경 변수 `AGENT_OS_CONTAINER_NETWORK=1`이 둘 다 있을 때만, `serve`와 `widget-admin serve`(`--host`)와 관리 화면·위젯(`--hostname`)과 위젯 테스트 페이지(`portal.host`)가 `0.0.0.0` 하나를 더 받고, 관리 화면의 상류는 `serve` 하나를 더 받는다. 표지 파일 없이 환경 변수만 있으면(개발 PC에서 내보냈을 때) 켜지지 않고, 환경 변수 없이 표지 파일만 있어도(이미지를 `docker run`으로 띄웠을 때) 켜지지 않으며, `1`이 아닌 값은 구성 오류다(ADR 0056 결정 "루프백 규칙의 예외"). 다섯 프로세스의 판정은 `tests/fixtures/container_network/cases.json`의 사례 표 하나가 잠근다.
+- **컨테이너 이미지 안에서만 예외가 있다.** 이미지를 지을 때 root 소유로 굽는 표지 파일 `/etc/agent-os/image`와 compose가 주는 환경 변수 `AGENT_OS_CONTAINER_NETWORK=1`이 둘 다 있을 때만, `serve`와 `widget-admin serve`(`--host`)와 관리 화면·위젯·위젯 관리 화면(`--hostname`)과 위젯 테스트 페이지(`portal.host`)가 `0.0.0.0` 하나를 더 받고, 관리 화면의 상류는 `serve` 하나를, 위젯 관리 화면의 상류는 위젯 관리 서버(`widget-admin`) 하나를 더 받는다. 표지 파일 없이 환경 변수만 있으면(개발 PC에서 내보냈을 때) 켜지지 않고, 환경 변수 없이 표지 파일만 있어도(이미지를 `docker run`으로 띄웠을 때) 켜지지 않으며, `1`이 아닌 값은 구성 오류다(ADR 0056 결정 "루프백 규칙의 예외"). 여섯 프로세스의 판정은 `tests/fixtures/container_network/cases.json`의 사례 표 하나가 잠근다.
 - **컨테이너의 첫 프로세스로 띄우면 init을 둔다.** `serve`를 컨테이너의 첫 프로세스로 띄우려면 `docker run --init`처럼 고아 프로세스를 거두는 init을 함께 둔다. 상류는 PID 1인 클라이언트가 고아를 거두지 않으면 그룹이 사라지기를 기다리는 시간이 상한(2초)을 다 채운다고 적었다(ADR 0034, mcp 2.3.0 `terminate_posix_process_tree`의 독스트링). 그룹은 모든 구성원이 죽어 거두어져야 사라진다. 윈도우가 아닌 OS에서 `serve`의 직접 자식은 MCP 서버마다 선 런처이고 서버는 그 아래에 있다(`.claude/rules/adapters.md`의 런처 항목). 그래서 상류나 런처가 서버의 그룹을 끄면 런처 말고는 모두 고아가 되어 PID 1에 맡겨진다. asyncio의 기본 자식 감시자는 제가 띄운 자식(런처)의 번호만 `waitpid`하므로 맡겨진 고아는 거두지 않고, init이 없으면 그것들이 좀비로 남는다. 입력이 닫혀도 2초 안에 끝나지 않아 상류가 그룹째 끄는 서버는 상류가 그 기다림의 상한을 다 채우고, 입력이 닫혀 스스로 끝나며 자식을 남긴 서버는 런처가 끈 그 자식이 좀비로 남는다(Python 3.12 `asyncio/unix_events.py`와 상류 코드를 읽은 어림. init 없이는 재지 않았다).
 
 ## 위젯 관리 서버

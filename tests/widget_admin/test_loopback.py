@@ -1,10 +1,10 @@
 """`widget-admin serve` 의 `--host` 판정(루프백 규칙)을 본다.
 
-이 판정은 다섯째 사본이다. `serve`, 관리 화면, 위젯, 위젯 테스트 페이지가 같은 규칙을 따로 들고
-있고(앱 사이 import 는 층 경계가 막는다), 사례는 `tests/fixtures/container_network/cases.json` 이
-잠근다. 위젯 관리 서버의 시험도 그 표의 `binding` 판정과 진단의 신호를 읽는다. 선례는
-`tests/test_main.py` 의 같은 시험이다. 진단의 글은 `serve` 의 것에서 까닭의 줄 하나만 다르다(명세
-widget-admin-server "루프백 규칙").
+이 판정은 다섯째 사본이다(여섯째는 위젯 관리 화면). `serve`, 관리 화면, 위젯, 위젯 테스트 페이지가
+같은 규칙을 따로 들고 있고(앱 사이 import 는 층 경계가 막는다), 사례는
+`tests/fixtures/container_network/cases.json` 이 잠근다. 위젯 관리 서버의 시험도 그 표의 `binding`
+판정과 진단의 신호를 읽는다. 선례는 `tests/test_main.py` 의 같은 시험이다. 진단의 글은 `serve` 의
+것에서 까닭의 줄 하나만 다르다(명세 widget-admin-server "루프백 규칙").
 """
 
 from __future__ import annotations

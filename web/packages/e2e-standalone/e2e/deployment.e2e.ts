@@ -1,4 +1,4 @@
-// 단독 배포 e2e 의 사례(release-image 티켓 09). 준비(stack.ts)가 실제 이미지 다섯과 프록시로 띄운 배치를 실제 브라우저와 HTTP 로
+// 단독 배포 e2e 의 사례(release-image 티켓 09). 준비(stack.ts)가 실제 이미지 여섯과 프록시로 띄운 배치를 실제 브라우저와 HTTP 로
 // 지난다. 배치가 약속한 것(공개 면의 모양, 발행 포트, 컨테이너의 사용자, 재생성 뒤의 길, 네트워크 없는 MCP 실행, 데이터베이스의
 // 판과 남는 데이터)을 잠근다.
 //
@@ -23,6 +23,7 @@ import {
   ORIGIN,
   PREVIEW_SITE,
   UP_WAIT_SECONDS,
+  WIDGET_ADMIN_UI_ORIGIN,
 } from "./env.ts";
 import { saveLogsAtFailure } from "./failure-logs.ts";
 import { loginCookie } from "./login.ts";
@@ -37,13 +38,14 @@ const SERVICES = [
   "portal",
   "widget-admin-postgres",
   "widget-admin",
+  "widget-admin-ui",
 ] as const;
 // 배치를 내렸다 다시 띄우는 사례의 상한. `up --wait` 의 상한(UP_WAIT_SECONDS)에 내리기와 확인의 여유를 더한다. 위젯은 이미지에
 // 지어 둔 빌드로 서므로 다시 띄워도 빌드하지 않는다.
 const RESTART_TIMEOUT_MS = (UP_WAIT_SECONDS + 180) * 1000;
 const COVER_TITLE = "질문하기 전에 읽어 주세요";
 const ACKNOWLEDGE = "확인하고 질문하기";
-const PUBLISHED = [80, 443, 3000, 8443];
+const PUBLISHED = [80, 443, 3000, 8443, 8444];
 // 재생성한 뒤 프록시가 새 주소를 따라 다시 200 을 내기까지 기다리는 상한(명세 사용자 이야기 20).
 const RECOVER_MS = 15_000;
 
@@ -62,7 +64,10 @@ test.afterEach(async ({}, testInfo) => {
  * 경로를 다듬지 않고 그대로 보낸다. Playwright 의 요청과 `fetch` 는 URL 을 만들며 `..` 를 접어 버려 우회 시도가 프록시에
  * 닿기 전에 사라진다.
  */
-function rawGet(path: string): Promise<{
+function rawGet(
+  path: string,
+  port = 443,
+): Promise<{
   status: number;
   body: string;
   headers: Record<string, string | string[] | undefined>;
@@ -71,7 +76,7 @@ function rawGet(path: string): Promise<{
   const ca = readFileSync(join(deployment().dir, "tls", "fullchain.pem"));
   return new Promise((resolve, reject) => {
     const req = httpsRequest(
-      { host: "127.0.0.1", port: 443, path, method: "GET", ca, servername: "localhost" },
+      { host: "127.0.0.1", port, path, method: "GET", ca, servername: "localhost" },
       (response) => {
         const chunks: Buffer[] = [];
         response.on("data", (chunk: Buffer) => chunks.push(chunk));
@@ -252,7 +257,7 @@ test("로그인 기록의 접속 주소는 프록시가 본 주소 하나이고 
   expect(recorded).not.toBe(forged);
 });
 
-test("발행된 호스트 포트는 80, 443, 3000, 8443 넷뿐이고 3000 은 루프백에만 묶인다", async () => {
+test("발행된 호스트 포트는 80, 443, 3000, 8443, 8444 다섯뿐이고 3000 은 루프백에만 묶인다", async () => {
   const outcome = await compose().call(["ps", "--all", "--format", "json"], 60_000);
   expect(outcome.code).toBe(0);
   const publishers = new Map<number, Set<string>>();
@@ -266,10 +271,10 @@ test("발행된 호스트 포트는 80, 443, 3000, 8443 넷뿐이고 3000 은 �
     }
   }
   expect([...publishers.keys()].toSorted((a, b) => a - b)).toEqual(PUBLISHED);
-  // 3000 은 루프백에만 묶이고, 공개 면인 80 과 443 과 관리 화면용 8443(기본 주소)은 모든 IPv4 주소(0.0.0.0)에 묶이며
-  // 루프백에 갇히지 않는다.
+  // 3000 은 루프백에만 묶이고, 공개 면인 80 과 443 과 관리 화면용 8443 과 위젯 관리 화면용 8444(기본 주소)는 모든 IPv4
+  // 주소(0.0.0.0)에 묶이며 루프백에 갇히지 않는다.
   expect([...(publishers.get(3000) ?? [])]).toEqual(["127.0.0.1"]);
-  for (const port of [80, 443, 8443]) {
+  for (const port of [80, 443, 8443, 8444]) {
     const addresses = publishers.get(port) ?? new Set<string>();
     expect(addresses.has("0.0.0.0"), `${String(port)} 의 묶은 주소`).toBe(true);
     expect(addresses.has("127.0.0.1"), `${String(port)} 가 루프백에 갇히지 않는다`).toBe(false);
@@ -508,6 +513,65 @@ test("방문자용 포트에서 /operator/, /internal/, /health, 끝 / 없는 /w
     expect(response.status, path).toBe(404);
     expect(response.headers["x-request-id"], `${path} 의 X-Request-Id`).toBeUndefined();
     expect(response.body, `${path} 의 본문`).not.toContain('"code"');
+  }
+});
+
+test("위젯 관리 화면용 포트 8444 에서 화면이 서고 /operator/ 는 위젯 관리 서버까지 닿는다", async () => {
+  // 화면이 선다. 로그인 쿠키가 없어도 껍데기는 200 으로 열린다.
+  const page = await rawGet("/", 8444);
+  expect(page.status).toBe(200);
+  expect(page.headers["content-type"]).toContain("text/html");
+  expect(page.headers["strict-transport-security"]).toBeTruthy();
+
+  // 로그인하지 않은 /operator/me 는 위젯 관리 서버가 직접 낸 401 이다. 봉투의 code 와 X-Request-Id 가 있어, 중계가 상류까지
+  // 닿았음을 뜻한다(Next 가 낸 응답에는 둘 다 없다).
+  const relayed = await rawGet("/operator/me", 8444);
+  expect(relayed.status).toBe(401);
+  expect(relayed.headers["x-request-id"]).toBeTruthy();
+  expect(JSON.parse(relayed.body)).toMatchObject({ code: "unauthorized" });
+});
+
+test("위젯 관리 화면용 포트 8444 는 /internal/, /widget-settings/, /health 를 위젯 관리 서버로 넘기지 않는다", async () => {
+  for (const path of ["/internal/sites", "/widget-settings/nobody-here", "/health"]) {
+    const response = await rawGet(path, 8444);
+    expect(response.status, path).toBe(404);
+    expect(response.headers["x-request-id"], `${path} 의 X-Request-Id`).toBeUndefined();
+    expect(response.body, `${path} 의 본문`).not.toContain('"code"');
+  }
+});
+
+test("위젯 관리 화면의 /operator/ 중계는 인코딩한 점 둘(..)로 /internal/ 에 닿지 못한다", async () => {
+  // 중계의 넘김 규칙은 `/operator/:path*` 하나다. `..` 를 한 번 또는 두 번 인코딩해 /operator/ 밖으로 나가려는 길이 안쪽 길의
+  // 응답을 받지 못해야 한다. 상류가 어느 상태 코드로 막든 2xx 가 아니고 중계가 깨진 5xx 도 아니며, 본문에 사이트 목록이
+  // 실리지 않는다.
+  for (const path of [
+    "/operator/%2e%2e/internal/sites",
+    "/operator/%252e%252e/internal/sites",
+    "/operator/..%2finternal/sites",
+    "/operator/%2e%2e%2finternal/sites",
+    "/operator/%252e%252e%252finternal/sites",
+    "/operator/..%5cinternal/sites",
+    // 등록된 사이트의 설정 경로다. 우회가 닿았다면 위젯 관리 서버가 200 으로 설정을 내므로 상태 코드가 갈린다.
+    `/operator/%2e%2e/widget-settings/${WIDGET_SITE}`,
+    `/operator/%252e%252e/widget-settings/${WIDGET_SITE}`,
+  ]) {
+    const response = await rawGet(path, 8444);
+    expect(response.status, path).toBeGreaterThanOrEqual(300);
+    expect(response.status, `${path} 가 중계를 깼다(5xx)`).toBeLessThan(500);
+    // 앱의 404 쪽은 본문에 경로를 되풀이해 싣는다. 위젯 관리 서버의 사이트 목록이나 설정의 칸이 실리지 않는 것만 본다.
+    expect(response.body, `${path} 의 본문`).not.toContain('"sites"');
+    expect(response.body, `${path} 의 본문`).not.toContain('"heading"');
+  }
+});
+
+test("위젯 관리 화면용 포트 8444 는 방문자용 경로와 관리 화면의 중계를 열지 않는다", async ({
+  request,
+}) => {
+  // 방문자용 포트의 /operator/ 는 프록시가 끊는다(위 사례). 반대로 8444 에서는 방문자용 경로(/widget, /portal/)와 관리 화면의
+  // 중계(/api/)가 열리지 않는다.
+  for (const path of ["/widget", "/portal/health", "/api/plugins"]) {
+    const response = await request.get(`${WIDGET_ADMIN_UI_ORIGIN}${path}`);
+    expect(response.status(), path).toBe(404);
   }
 });
 
