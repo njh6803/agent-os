@@ -318,8 +318,16 @@ async def test_계약의_모든_운영자용_경로를_불러도_Agent_OS에_간
         agent_os.refresh = Answer(401, set_cookies=CLEARING)
         await _call_all(client, app, LOGIN_COOKIE)
 
-    # 훑은 범위가 비면 아무것도 부르지 않아 조용히 초록이 된다. 지금 계약의 운영자용 경로는 둘이다.
-    assert sorted(requests) == [("GET", "/operator/me"), ("POST", "/operator/refresh")]
+    # 훑은 범위가 비면 아무것도 부르지 않아 조용히 초록이 된다. 운영자용 경로는 일곱이다.
+    assert sorted(requests) == [
+        ("DELETE", "/operator/sites/x"),
+        ("GET", "/operator/me"),
+        ("GET", "/operator/sites"),
+        ("GET", "/operator/sites/x"),
+        ("POST", "/operator/refresh"),
+        ("POST", "/operator/sites"),
+        ("PUT", "/operator/sites/x"),
+    ]
     assert agent_os.calls
     assert {f"{call.method} {call.path}" for call in agent_os.calls} <= {
         "GET /auth/me",
@@ -371,7 +379,11 @@ async def test_쿠키_값은_서버의_로그_출력과_데이터베이스의_�
         failed.append(await client.get("/operator/me", headers={"Cookie": cookie}))
 
     assert [response.status_code for response in failed] == [401, 401, 503]
-    assert len(stderr.getvalue().splitlines()) == 3
+    # 사이트 경로를 빈 본문으로 부른 요청의 실패 줄도 함께 있다. 로그인 쪽 실패 셋은 그대로 센다.
+    lines = stderr.getvalue().splitlines()
+    assert len([line for line in lines if " status=401 " in line]) == 2
+    assert len([line for line in lines if " status=503 " in line]) == 1
+    assert len(lines) > 3
     assert mark not in stderr.getvalue()
     assert mark not in "".join(response.text for response in failed)
     assert mark not in await _database_text(database)

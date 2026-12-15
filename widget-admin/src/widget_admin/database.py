@@ -42,7 +42,8 @@ import asyncio
 import enum
 import time
 import traceback
-from collections.abc import Callable
+from collections.abc import AsyncGenerator, Callable
+from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -53,7 +54,7 @@ from alembic.script import ScriptDirectory
 from sqlalchemy import Connection, text
 from sqlalchemy.engine import URL, make_url
 from sqlalchemy.exc import ArgumentError
-from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
+from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine, create_async_engine
 
 from widget_admin.settings import (
     COLUMNS,
@@ -151,6 +152,15 @@ def sqlstate_of(error: BaseException) -> str | None:
         state = getattr(item, "sqlstate", None)
         if isinstance(state, str):
             return state
+    return None
+
+
+def constraint_of(error: BaseException) -> str | None:
+    """예외 사슬에서 찾은 걸린 제약의 이름. 없으면 `None`."""
+    for item in _chain(error):
+        name = getattr(item, "constraint_name", None)
+        if isinstance(name, str):
+            return name
     return None
 
 
@@ -436,6 +446,23 @@ class WidgetAdminDatabase:
             login_prompt_style=_word(LoginPromptStyle, row["login_prompt_style"]),
             notice_full_style=_word(NoticeFullStyle, row["notice_full_style"]),
         )
+
+    @asynccontextmanager
+    async def reading(self) -> AsyncGenerator[AsyncConnection]:
+        """읽기만 하는 연결 하나. 사이트를 저장하는 경로의 읽기가
+        쓴다(`widget_admin.site_store`)."""
+        async with self._engine.connect() as connection:
+            yield connection
+
+    @asynccontextmanager
+    async def transaction(self) -> AsyncGenerator[AsyncConnection]:
+        """쓰는 트랜잭션 하나. 블록이 예외로 끝나면 되돌리고 그렇지 않으면 커밋한다.
+
+        저장 번호를 견주는 일과 쓰는 일과 바꾼 기록을 남기는 일이 사이에 다른 저장이 끼지 못하는 한
+        번의 일이도록 `widget_admin.site_store` 가 이 안에서 줄을 잠그고 읽는다.
+        """
+        async with self._engine.begin() as connection:
+            yield connection
 
     def unexpected_problem(self, error: BaseException) -> str:
         """확인이 글 대신 예외를 던졌을 때의 글. 예외의 글과 역추적은 싣지 않는다."""

@@ -12,9 +12,10 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI
-from httpx import ASGITransport, AsyncClient
+from httpx import ASGITransport, AsyncClient, Response
 from sqlalchemy import text
 from tests.postgres_support import plain
+from tests.widget_admin.agent_os_stub import AgentOsStub
 from tools.database_for_tests import ScopedDatabase
 
 from widget_admin.database import DatabaseUrl, WidgetAdminDatabase, parse_database_url
@@ -77,6 +78,101 @@ FULL_SETTINGS: Mapping[str, object] = {
 }
 
 BODY_KEYS = frozenset({"schema_version", *FULL_SETTINGS})
+
+# 마이그레이션 0002 가 더한 칸(`example_questions_style` 과 위젯 테스트 페이지 설정의 넷). 저장 번호
+# 는 수열이 줄마다 채워서 줄에 넣을 값이 아니다. `insert_site` 가 이 칸들도 그대로 받는다. 위젯
+# 설정을 받아 가는 답은 `example_questions_style` 을 아직 싣지 않으므로(티켓 12) `FULL_SETTINGS`
+# 에는 넣지 않는다.
+SITE_SAVE_SETTINGS: Mapping[str, object] = {
+    "example_questions_style": "pills",
+    "portal_enabled": True,
+    "issuer": "https://issuer.example.test",
+    "assurance": "both",
+    "report_url": "https://reports.example.test/acme",
+}
+
+# 로그인한 운영자의 쿠키. Agent OS 대역은 쿠키의 값을 보지 않고 정해진 답을 낸다.
+OPERATOR_COOKIE = "__Host-aos_at=ACCESS-1; __Host-aos_rt=REFRESH-1"
+OPERATOR_HEADERS = {"Cookie": OPERATOR_COOKIE}
+
+
+def site_body(**overrides: object) -> dict[str, object]:
+    """사이트를 저장하는 요청의 본문. 모든 칸이 있고 값은 가장 작게 유효한 것이다."""
+    body: dict[str, object] = {
+        "agent": "assistant",
+        "heading": None,
+        "intro": None,
+        "theme": "nokcheong",
+        "mode": None,
+        "placeholder": None,
+        "notice_summary": None,
+        "notice_full": None,
+        "login_url": None,
+        "login_label": None,
+        "logout_url": None,
+        "logout_method": "background",
+        "expiry_notice_style": "card",
+        "tab_title": None,
+        "contact_url": None,
+        "example_questions": [],
+        "example_questions_style": "list",
+        "hide_mode_switch": False,
+        "login_prompt_style": "card",
+        "notice_full_style": "inline",
+        "portal_enabled": False,
+        "issuer": None,
+        "assurance": None,
+        "report_url": None,
+    }
+    return {**body, **overrides}
+
+
+def portal_body(**overrides: object) -> dict[str, object]:
+    """위젯 테스트 페이지에 담는 사이트의 본문. 발급자와 신원 확인 방식과 고지 전문이 있다."""
+    portal: dict[str, object] = {
+        "portal_enabled": True,
+        "issuer": "https://issuer.example.test",
+        "assurance": "anonymous",
+        "notice_full": "이 위젯에서 보낸 질문은 기록됩니다.",
+    }
+    return site_body(**{**portal, **overrides})
+
+
+SITES = "/operator/sites"
+
+
+@asynccontextmanager
+async def operator(
+    opened: WidgetAdminDatabase, agent_os: AgentOsStub
+) -> AsyncGenerator[AsyncClient]:
+    """로그인한 운영자의 쿠키를 싣고 Agent OS 대역을 부르는 클라이언트."""
+    async with client_for(opened, agent_os_url=agent_os.url) as client:
+        client.headers.update(OPERATOR_HEADERS)
+        yield client
+
+
+async def register(client: AsyncClient, name: str, body: Mapping[str, object]) -> Response:
+    """사이트 등록을 부른다."""
+    return await client.post(SITES, json={"name": name, **body})
+
+
+async def replace(
+    client: AsyncClient, name: str, save_number: str, body: Mapping[str, object]
+) -> Response:
+    """사이트 고치기를 부른다."""
+    return await client.put(f"{SITES}/{name}", json={**body, "save_number": save_number})
+
+
+async def table_count(database: ScopedDatabase, table: str) -> int:
+    """표의 줄 수."""
+    async with plain(database) as connection:
+        result = await connection.execute(text(f"SELECT count(*) FROM {table}"))
+        return int(result.scalar_one())
+
+
+def violation_pairs(response: Response) -> set[tuple[str, str]]:
+    """거절 한 줄마다의 (칸, 까닭)."""
+    return {(line["field"], line["reason"]) for line in response.json()["violations"]}
 
 
 async def insert_site(
