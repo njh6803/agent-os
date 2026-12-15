@@ -1,5 +1,6 @@
 // 위젯 관리 서버의 생성 클라이언트(ADR 0064). 위젯이 widget-login-state 에서, 위젯 관리 화면과 위젯 테스트 페이지가
-// portal-admin 에서 이 패키지를 부른다. 지금은 공개 경로용 팩토리 하나뿐이다.
+// portal-admin 에서 이 패키지를 부른다. 팩토리는 둘이다. 공개 경로용 하나와, 위젯 관리 화면이 운영자용 경로(`/operator/` 아래)를
+// 부르는 운영자용 하나다. 운영자용 경로가 늘면 `OperatorPaths` 에 더한다.
 //
 // 공개 경로 `/widget-settings/<이름>` 은 토큰이 없고, 위젯 관리 서버는 어느 출처의 페이지든 답을 읽게 한다
 // (`Access-Control-Allow-Origin: *`). 브라우저는 `*` 와 자격 증명을 함께 쓰는 답을 읽지 않으므로(명세가 Fetch 표준을
@@ -23,4 +24,21 @@ export type PublicClient = Client<PublicPaths>;
  */
 export function createPublicClient(baseUrl: URL): PublicClient {
   return createClient<PublicPaths>({ baseUrl: baseUrl.href, credentials: "omit" });
+}
+
+/** 운영자용 클라이언트가 아는 경로. 지금 누구인지와 갱신 둘이다. 나머지 운영자용 경로는 짓는 티켓이 더한다. */
+export type OperatorPaths = Pick<paths, "/operator/me" | "/operator/refresh">;
+
+export type OperatorClient = Client<OperatorPaths>;
+
+/**
+ * 운영자용 경로를 부르는 클라이언트. 기준 주소는 위젯 관리 화면의 출처이고 부르는 쪽이 정한다. 화면의 중계가 `/operator/` 아래만
+ * 위젯 관리 서버로 넘기므로 이 클라이언트가 부르는 경로가 곧 그 접두사 아래다.
+ *
+ * 공개 경로용과 달리 자격 증명을 끄지 않는다. 로그인 쿠키는 브라우저가 같은 출처의 요청에 스스로 싣고(기본값 `same-origin`),
+ * 화면은 쿠키를 읽지도 쓰지도 않는다(HttpOnly). 요청 출처 머리(`Sec-Fetch-Site`, `Origin`)도 브라우저가 단다. 중계는 그것을
+ * 고치지 않고 전하고 판정은 위젯 관리 서버가 한다.
+ */
+export function createOperatorClient(baseUrl: URL): OperatorClient {
+  return createClient<OperatorPaths>({ baseUrl: baseUrl.href });
 }

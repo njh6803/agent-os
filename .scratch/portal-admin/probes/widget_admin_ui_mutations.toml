@@ -1,0 +1,134 @@
+# portal-admin 티켓 03(위젯 관리 화면 앱과 `/operator/` 중계)의 변이 표. 앱의 중계 경계를 잠그는 시험(설정 파일의 넘기는 경로,
+# 상류 판정, 경로 목록 사본, 시작 값)은 구현과 함께 써서 단언 하나하나의 빨강을 본 적이 없다. 변이마다 그 단언이 재는 줄
+# 하나만 바꿔 그 시험 파일이 빨개지는지 본다.
+#   PYTHONUTF8=1 uv run python tools/mutate.py .scratch/portal-admin/probes/widget_admin_ui_mutations.toml [번호 ...]
+# 네트워크를 타지 않는다. `uv sync` 와 `pnpm -C web install` 이 된 체크아웃에서 돈다.
+
+[runner.node]
+command = ["pnpm", "exec", "vitest", "run", "--project", "node"]
+cwd = "web"
+judge = "vitest"
+
+# --- 설정 파일의 넘기는 경로 -----------------------------------------------------------------------------------
+
+[[mutation]]
+name = "넘기는 경로를 /operator/ 로 좁히지 않으면 안쪽 길까지 넘어간다"
+runner = "node"
+tests = ["apps/widget-admin-ui/next.config.test.ts"]
+expect = "red"
+expect_output = ["expected [ '/:path*' ] to deeply equal [ '/operator/:path*' ]"]
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/next.config.ts"
+old = '''        { source: "/operator/:path*", destination: `${origin}/operator/:path*` },'''
+new = '''        { source: "/:path*", destination: `${origin}/operator/:path*` },'''
+
+[[mutation]]
+name = "요청 머리를 고치는 설정을 더하면 머리를 그대로 전한다는 사례가 빨갛다"
+runner = "node"
+tests = ["apps/widget-admin-ui/next.config.test.ts"]
+expect = "red"
+expect_output = ["expected [Function headers] to be undefined"]
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/next.config.ts"
+old = '''    agentRules: false,
+'''
+new = '''    agentRules: false,
+    headers: () => Promise.resolve([]),
+'''
+
+[[mutation]]
+name = "빌드가 시작 값을 읽으면 이미지에 상류가 굳는다"
+runner = "node"
+tests = ["apps/widget-admin-ui/next.config.test.ts"]
+expect = "red"
+expect_output = ["가 없다. 위젯 관리 서버의 주소를 준다"]
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/next.config.ts"
+old = '''  if (phase === PHASE_PRODUCTION_BUILD) {'''
+new = '''  if (phase === "never") {'''
+
+[[mutation]]
+name = "틀린 상류를 던지지 않고 자리표시로 대신하면 서는 단계의 구성 오류 사례가 빨갛다"
+runner = "node"
+tests = ["apps/widget-admin-ui/next.config.test.ts"]
+expect = "red"
+expect_output = ["instead of rejecting"]
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/next.config.ts"
+old = '''    throw new Error(found.problem);'''
+new = '''    return PLACEHOLDER_ORIGIN;'''
+
+# --- 상류 판정 ------------------------------------------------------------------------------------------------
+
+[[mutation]]
+name = "상류의 경로와 질의를 버리고 받으면 운영자가 적은 것과 중계가 넘기는 곳이 갈린다"
+runner = "node"
+tests = ["apps/widget-admin-ui/tools/loopback.test.ts"]
+expect = "red"
+expect_output = ["the given combination of arguments (null and string) is invalid for this assertion"]
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/tools/loopback.ts"
+old = '''url.protocol !== "http:" || url.href !== `${url.origin}/`'''
+new = '''url.protocol !== "http:"'''
+
+[[mutation]]
+name = "상류가 루프백이면 모두 받으면 ::1 을 거부하는 사례가 빨갛다"
+runner = "node"
+tests = ["apps/widget-admin-ui/tools/loopback.test.ts"]
+expect = "red"
+expect_output = ["loopback.test.ts:91:19"]
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/tools/loopback.ts"
+old = '''  if (host === UPSTREAM_HOST || (isEnabled(network) && host === UPSTREAM_SERVICE)) {'''
+new = '''  if (isLoopback(host) || (isEnabled(network) && host === UPSTREAM_SERVICE)) {'''
+
+# --- 경로 목록의 사본 -----------------------------------------------------------------------------------------
+
+[[mutation]]
+name = "규칙이 둘이어도 바꾸면 한 규칙이 아닌 산출물이 조용히 뜬다"
+runner = "node"
+tests = ["apps/widget-admin-ui/tools/manifest.test.ts"]
+expect = "red"
+expect_output = ["manifest.test.ts:102:21"]
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/tools/manifest.ts"
+old = '''  if (rules.length > 1) {'''
+new = '''  if (rules.length > 2) {'''
+
+[[mutation]]
+name = "실패한 빌드의 목록도 원본으로 남기면 낡은 목록이 원본이 된다"
+runner = "node"
+tests = ["apps/widget-admin-ui/tools/manifest.test.ts"]
+expect = "red"
+expect_output = ["expected true to be false // Object.is equality", "manifest.test.ts:242:56"]
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/tools/manifest.ts"
+old = '''    if (code !== 0) {
+      return;
+    }'''
+new = '''    if (code === undefined) {
+      return;
+    }'''
+
+# --- 시작 값 --------------------------------------------------------------------------------------------------
+
+[[mutation]]
+name = "조각이 든 주소를 받으면 구성 오류 사례가 빨갛다"
+runner = "node"
+tests = ["apps/widget-admin-ui/lib/start-values.test.ts"]
+expect = "red"
+expect_output = ["start-values.test.ts:56:14"]
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/lib/start-values.ts"
+old = '''    url.search !== "" ||
+    url.hash !== ""'''
+new = '''    url.search !== ""'''

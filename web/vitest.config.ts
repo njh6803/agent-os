@@ -14,6 +14,12 @@ const WIDGET_PAGES = [
   "apps/widget/element/**/*.test.tsx",
   "packages/widget-ui/src/**/*.test.tsx",
 ];
+// 위젯 관리 화면 앱(portal-admin 티켓 03)의 화면 시험도 같은 jsdom 에서 돈다. 화면 부품(components/)과 브라우저 쪽 훅(hooks/)의
+// .test.tsx 가 그것이다. 시작 래퍼와 설정과 순수 함수의 시험은 .test.ts 라 node 프로젝트에 남는다.
+const WIDGET_ADMIN_PAGES = [
+  "apps/widget-admin-ui/components/**/*.test.tsx",
+  "apps/widget-admin-ui/hooks/**/*.test.tsx",
+];
 // 디자인 시스템 패키지의 부품 시험(answer-markdown 명세 "부품의 단위 시험")도 jsdom 에서 돈다. DOM 이 필요 없는 순수 함수의
 // 시험은 .test.ts 라 node 프로젝트에 남는다.
 const UI_PAGES = "packages/ui/src/**/*.test.tsx";
@@ -75,7 +81,14 @@ export default defineConfig({
         extends: true,
         test: {
           name: "node",
-          exclude: [...configDefaults.exclude, PAGES, ...WIDGET_PAGES, UI_PAGES, ...SERIAL],
+          exclude: [
+            ...configDefaults.exclude,
+            PAGES,
+            ...WIDGET_PAGES,
+            ...WIDGET_ADMIN_PAGES,
+            UI_PAGES,
+            ...SERIAL,
+          ],
         },
       },
       {
@@ -113,6 +126,15 @@ export default defineConfig({
           include: WIDGET_PAGES,
           environment: "jsdom",
           setupFiles: ["apps/widget/testing/setup.ts"],
+        },
+      },
+      {
+        extends: true,
+        test: {
+          name: "widget-admin-pages",
+          include: WIDGET_ADMIN_PAGES,
+          environment: "jsdom",
+          setupFiles: ["apps/widget-admin-ui/testing/setup.ts"],
         },
       },
       {

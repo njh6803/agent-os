@@ -34,6 +34,7 @@ COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY apps/admin/package.json apps/admin/package.json
 COPY apps/portal/package.json apps/portal/package.json
 COPY apps/widget/package.json apps/widget/package.json
+COPY apps/widget-admin-ui/package.json apps/widget-admin-ui/package.json
 COPY packages/api-client/package.json packages/api-client/package.json
 COPY packages/e2e-stack/package.json packages/e2e-stack/package.json
 COPY packages/e2e-standalone/package.json packages/e2e-standalone/package.json

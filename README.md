@@ -116,6 +116,13 @@ web/               pnpm 워크스페이스(Node 24, TypeScript 5.9). 파이썬�
                    tools/start.ts(설정과 사이트 파일을 대 본 뒤, 정적 파일을 짓고서야 뜨는 시작 명령),
                    tools/make-key.ts(RSA 키 쌍과 사이트 파일에 붙일 공개 키 조각을 내는 명령), tools/args.ts(두 명령이
                    함께 쓰는 인자 도우미), testing/(시험이 임시 폴더에 짓는 설정·사이트 파일·키)
+  apps/widget-admin-ui/ 위젯 관리 화면(@agent-os/widget-admin-ui. Next 앱). next.config.ts(`/operator/` 아래만 위젯 관리 서버로 넘기는 rewrites.
+                   `/operator/` 밖의 길은 서버에 닿지 않고 404), tools/start.ts(시작 래퍼. 위젯 관리 서버의 주소 WIDGET_ADMIN_UI_SERVER_URL 이
+                   없으면 뜨지 않고, 관리 화면 주소와 위젯 테스트 페이지 주소는 없으면 현재 화면과 같은 이름으로 짓는다. 빌드는 자리표시
+                   주소로 굳히고 `start` 때 그 굳은 표를 상류만 바꾼 사본으로 바꾼다), lib/start-values.ts·links.ts(시작 값 읽기와 링크 짓기),
+                   components/pages/(WidgetAdminScreen 은 요청마다 시작 값을 읽고, HomePage 는 첫 화면의 계정 이름 한 줄이나
+                   로그인하지 않았다는 한 줄), api/operator·hooks/(운영자 계정 조회, 시작 값과 링크), e2e/·playwright.config.ts
+                   (실제 serve·위젯 관리 서버·이 앱을 띄워 화면 사례 둘과 중계 사례 셋을 보는 e2e. 준비의 몸통은 packages/e2e-stack)
 docs/
   constitution/    헌법 (principles, tech, operations)
   adr/  agents/  journal/

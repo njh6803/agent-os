@@ -14,7 +14,7 @@
 
 - [ ] 위젯 관리 화면의 이미지를 짓는 파일을 `deploy/images/`에 더한다. 그 앱이 쓰는 워크스페이스 패키지를 복사한다(이 티켓 때 있는 것 가운데 `@agent-os/widget-ui`, `@agent-os/portal-policy`도 쓰면 든다). 판마다 `tools/release.py`가 짓고 판 번호는 Agent OS와 같다
 - [ ] 단독 compose(`deploy/standalone/compose.yaml`)에 위젯 관리 화면의 컨테이너 하나를 더한다. 호스트에 포트를 발행하지 않는다. 다른 프로세스와 같이 루프백에만 묶이고, 이미지 안에서만 켜지는 명시적인 설정이 있을 때에만 컨테이너 네트워크의 주소에 묶인다
-- [ ] 그 판정이 다른 자리들과 같은지를 사례 표(`tests/fixtures/container_network/cases.json`)로 잠근다. 그 표를 든 문서인 루트 `README.md`의 두 자리(구조의 `fixtures/container_network/` 줄과 프로세스의 판정을 사례 표 하나가 잠근다는 문장)와 그 폴더의 `README.md`를 고친다. 루트 `README.md`가 세는 프로세스는 다섯에서 여섯이 된다
+- [ ] 그 판정이 다른 자리들과 같은지를 사례 표(`tests/fixtures/container_network/cases.json`)로 잠근다. 그 표를 든 문서인 루트 `README.md`의 두 자리(구조의 `fixtures/container_network/` 줄과 프로세스의 판정을 사례 표 하나가 잠근다는 문장)와 그 폴더의 `README.md`를 고친다. 루트 `README.md`가 세는 프로세스는 다섯에서 여섯이 된다. 같은 판정을 따로 든 다른 앱의 머리 주석이 복사의 수를 "다섯"이라 적은 곳(관리 화면의 `tools/loopback.ts`, 위젯의 시작 래퍼와 위젯 테스트 페이지의 설정 읽기도 같은 말을 한다)도 이 앱을 더해 고친다. 03이 이 앱의 `tools/loopback.ts`를 이미 들였고, 그 머리 주석이 사례 표에 더하는 일은 이 티켓이 한다고 적었다
 - [ ] 컨테이너에 상태 확인을 둔다. 방식은 release-image가 관리 화면의 컨테이너에 둔 것과 같다
 - [ ] compose가 위젯 관리 화면에 시작 값을 준다. 위젯 관리 서버의 주소, 관리 화면의 주소와 위젯 테스트 페이지의 주소다(뒤의 둘은 없으면 화면이 같은 이름으로 짓는다)
 
