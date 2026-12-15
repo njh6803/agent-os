@@ -25,6 +25,10 @@
     { "url": "help.example.com/login", "accepted": false, "reason": "not_url" },
     { "url": "ftp://help.example.com/login", "accepted": false, "reason": "not_url" },
     { "url": "https://", "accepted": false, "reason": "not_url" },
+    { "url": "http://evil.com\\.localhost/x", "accepted": false, "reason": "not_url" },
+    { "url": "https://help.example.com\\login", "accepted": false, "reason": "not_url" },
+    { "url": "https://help%20desk.example.com/login", "accepted": false, "reason": "not_url" },
+    { "url": "https://help.example.com/a%20b", "accepted": true, "reason": null },
     { "url": "https://help.example.com/", "pad_to": 2000, "accepted": true, "reason": null },
     { "url": "https://help.example.com/", "pad_to": 2001, "accepted": false, "reason": "too_long" }
   ]

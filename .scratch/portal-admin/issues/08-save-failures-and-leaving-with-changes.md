@@ -33,4 +33,4 @@
 - [ ] 스토리와 사진 비교: 저장 실패(`mk-site-error.dc.html`), 떠날 때의 확인 창
 - [ ] `CLAUDE.md`의 검증 명령이 모두 초록이다. 이 앱의 e2e와 사진 비교를 친다
 
-**05가 넘긴 메모:** 서버의 주소 판정(`widget_admin.address.url_problem`)과 다르게 읽힐 수 있는 경계 입력이 사례 표에 없다. 역슬래시가 든 `https://help.example.com\@evil.com/x`(서버는 `url_userinfo`, WHATWG 파서는 호스트를 `help.example.com`으로 읽는다), 호스트가 점뿐인 `https://.`와 `https://example.com:`(서버는 받는다), 파이썬 `strip()`과 자바스크립트 `trim()`이 다르게 자르는 공백(U+001C~001F, U+0085, U+FEFF). 이 티켓이 TypeScript 판정을 짤 때 이 입력들을 사례 표에 더하고 서버와 같은 판정을 내는지 본다.
+**05가 넘긴 메모:** 서버의 주소 판정(`widget_admin.address.url_problem`)과 다르게 읽힐 수 있는 경계 입력이 사례 표에 없다. 주소 맨앞 부분(호스트 자리)의 역슬래시는 사례 표에 들어 있고 서버가 `not_url`로 거절한다(`http://evil.com\.localhost/x`는 파이썬이 `.localhost`로 끝나는 호스트로 읽지만 브라우저는 `evil.com`으로 간다. TypeScript 판정도 같은 `not_url`을 내야 한다). 표에 없는 경계는 호스트가 점뿐인 `https://.`와 `https://example.com:`(서버는 받는다), 파이썬 `strip()`과 자바스크립트 `trim()`이 다르게 자르는 공백(U+001C~001F, U+0085, U+FEFF). 이 티켓이 TypeScript 판정을 짤 때 이 입력들을 사례 표에 더하고 서버와 같은 판정을 내는지 본다.

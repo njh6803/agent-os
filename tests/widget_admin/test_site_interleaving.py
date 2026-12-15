@@ -62,8 +62,8 @@ async def until_waiting(database: ScopedDatabase, count: int) -> None:
 async def race(database: ScopedDatabase, *calls: Call) -> list[Response]:
     """쓰기를 세운 채 요청들을 하나씩 보내 모두 기다리게 한 뒤 잠금을 놓고 답을 모은다.
 
-    앞선 요청이 기다리기 시작한 것을 보고 다음 요청을 보낸다. 그래서 잠금을 놓은 뒤 쓰는 차례가
-    부른 차례와 같다.
+    앞선 요청이 기다리기 시작한 것을 보고 다음 요청을 보낸다. 그래서 요청이 기다리기 시작하는 차례가
+    부른 차례와 같다(잠금을 놓은 뒤 쓰는 차례까지 같다고 보장하지는 않는다).
     """
     async with plain(database) as holder:
         await holder.execute(text("LOCK TABLE sites IN SHARE MODE"))
@@ -76,10 +76,12 @@ async def race(database: ScopedDatabase, *calls: Call) -> list[Response]:
             async with asyncio.timeout(GENEROUS):
                 return list(await asyncio.gather(*tasks))
         finally:
-            await holder.rollback()
-            for task in tasks:
-                task.cancel()
-            await asyncio.gather(*tasks, return_exceptions=True)
+            try:
+                await holder.rollback()
+            finally:
+                for task in tasks:
+                    task.cancel()
+                await asyncio.gather(*tasks, return_exceptions=True)
 
 
 async def count_of(database: ScopedDatabase, sql: str) -> int:

@@ -31,8 +31,13 @@ def url_problem(text: str) -> Reason | None:
         _ = parts.port
     except ValueError:
         return Reason.NOT_URL
+    # 브라우저는 `\` 를 `/` 로 읽는다. `http://evil.com\.localhost/x` 를 파이썬은 호스트 이름이
+    # `.localhost` 로 끝난다고 보지만 브라우저는 `evil.com` 으로 간다.
+    if "\\" in parts.netloc:
+        return Reason.NOT_URL
     host = parts.hostname
-    if not host:
+    # 호스트에 `%` 가 있으면(`a%20b.com`) 브라우저가 열지 못한다. 경로의 `%20` 은 받는다.
+    if not host or "%" in host:
         return Reason.NOT_URL
     # 호스트 이름은 주소를 풀어 이름 전체로 견준다. `localhost.example.test` 는 `localhost` 로
     # 시작하지만 다른 이름이다.

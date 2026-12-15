@@ -69,6 +69,23 @@
 - `uv run python tools/run_checks.py`(백그라운드): 종료 코드 0, check-notes, check-ticket, lint-imports, zizmor, check-instructions, check-type-escapes, pyright, pyright-linux, run-hooks, web-verify(568.6초), pytest(1129.4초)가 모두 Passed였다.
 - 위젯 e2e는 셀프 리뷰 반영 전에 한 번 쳤고(위 "확인한 것"), 반영은 위젯이 읽는 경로를 건드리지 않아 다시 치지 않았다(어림. 반영이 닿은 곳은 `site_rules.py`의 글 칸 검사와 이름 두 개, 문서와 시험이다).
 
+## PR 직전 CodeRabbit CLI (셋째 세션, 2026-12-15)
+
+`coderabbit-review` 서브에이전트가 CLI 0.7.5로 `--base origin/dev`를 돌렸다(`review_completed`, 종료 0, 33개 파일이라 `--dir`로 나누지 않았다). `auth status`는 `Plan: Free`, `Seat: not assigned`였고 리뷰는 끝까지 돌았다. 지적 10건: 유효 7, 보류 1, 오탐 2.
+
+**고친 것**
+- Major: `http://evil.com\.localhost/x`가 주소 검사를 통과했다(직접 재현). 파이썬 `urlsplit`은 호스트를 `.localhost`로 끝나는 이름으로 읽지만 브라우저는 `\`를 `/`로 읽어 `evil.com`의 평문 http로 간다. 호스트 자리(`netloc`)에 `\`가 있으면 `not_url`로 거절한다. 사례 표에 역슬래시 둘을 더하고 빨강 셋(`uv run pytest tests/widget_admin/test_address.py`: 3 실패 23 통과)을 본 뒤 고쳐 26 통과했다. 이 거절은 08과 12의 TypeScript 판정도 따라야 하므로 두 티켓의 메모를 고쳤다.
+- Minor: 호스트에 `%`가 든 주소(`https://help%20desk.example.com/`)를 받았다. 호스트에 `%`가 있으면 `not_url`이고 경로의 `%20`은 받는다(사례 표에 둘 다 넣었다).
+- Minor: 미인증 시험이 빈 표에서 `sites == 0`만 보았다. 사이트를 먼저 저장하고 진짜 저장 번호로 다섯 경로를 불러 401 뒤에 사이트 한 줄, 바꾼 기록 한 줄, 저장 번호가 그대로인지 본다.
+- Minor: 판 올림 시험이 `heading`만 보았다. 올리기 전의 에이전트 칸(`assistant`, `bot`, 빈 칸)도 견준다.
+- Minor: 맞물림 시험의 `finally`에서 `holder.rollback()`이 예외를 내면 요청 태스크를 정리하지 못했다. 안쪽 `try/finally`로 감쌌다. `race()` 독스트링은 보장하는 범위(기다리기 시작한 차례)로 고쳤다.
+- Minor: `CONTEXT.md` "바꾼 기록"의 "보여 주는 화면은 아직 없다"를 뺐다(화면 티켓이 닫히면 틀린 사실이 된다).
+
+**오탐**
+- `site_store.py`의 "주소의 인증 정보를 기록에서 빼라"(Critical): 사용자 정보가 든 주소는 `url_problem`이 `url_userinfo`로 거절해 기록에 실릴 길이 없다.
+- `database.py`의 "같은 연결과 트랜잭션으로 처리하라"(Major): 이미 한 연결의 한 트랜잭션이다(`transaction()` 안에서 `_locked`, 쓰기, `_log`).
+- `test_site_routes.py`의 "서명 토큰이 든 보고서 링크가 기록에 남는다"(Critical로 달렸으나 정책이다): 명세 "주소의 검사"가 쿼리를 받기로 했고 비밀인지는 검사가 가를 수 없어, 칸 도움말에 "주소에 비밀 값을 넣지 않는다"를 두기로 했다. 그 도움말은 화면 티켓 08의 몫이다.
+
 ## 남은 것
 
 - 커밋(pre-commit), PR(제목에 느낌표), 봇 회차, 병합, 일지 마무리와 회고. 카나리아는 로그인을 새로 한 뒤 다시 돌린다.
@@ -93,3 +110,22 @@
 ```
 
 open-session을 부른다 2026-12-15T05:53Z
+
+## 인계 지시문 (커밋 뒤)
+
+둘째 세션(Sonnet 5.5 / high, 이 세션 제목 `feature/05-site-save-routes-and-change-log`)이 셀프 리뷰 반영, 전체 검증, 커밋(`11ef101c8`)까지 마치고 컨텍스트가 인계 문턱을 넘은 채 `커밋 뒤` 경계에서 아래 지시문으로 넘겼다. 이 일지는 커밋에 들어 있고 아직 푸시하지 않았다. 사용자 프롬프트의 새 결정이나 방향 전환은 이 세션에 없었다(지시문 그대로 PR과 병합까지).
+
+```
+다음 작업: .scratch/portal-admin/issues/05-site-save-routes-and-change-log.md. 위젯 관리 서버에 사이트를 등록·조회·고치기·지우는 운영자용 경로와 바꾼 기록을 만든다
+다음 단계: 구현
+어디서: 새 세션. 같은 브랜치와 워크트리를 이어 받는다. git worktree list에서 그 브랜치가 체크아웃된 자리를 찾아 워크트리면 EnterWorktree(path)로 들어가고 주 체크아웃이면 거기서 잇는다
+시작 프롬프트: /implement .scratch/portal-admin/issues/05-site-save-routes-and-change-log.md
+브랜치: feature/05-site-save-routes-and-change-log
+모델: Sonnet 5.5 / high. 2의 잇는 지시문
+읽을 것: docs/journal/2026-12-15-1448-site-save-routes.md(셀프 리뷰, 셀프 리뷰 반영 뒤 확인, 남은 것)
+이어받을 상태: 인계: 커밋 뒤. 일지 docs/journal/2026-12-15-1448-site-save-routes.md. 커밋 11ef101c8까지 마쳤고(pre-commit 통과, 첫 시도는 이 변경과 무관한 시험 둘이 부하로 실패했고 홀로 돌리면 통과해 같은 커밋을 다시 쳤다) 푸시도 PR도 아직 없다. 티켓은 done이고 plan_table은 변경 없이 끝났다. 남은 것은 푸시 전 sibling_overlap, 푸시, PR(제목에 느낌표를 단 feat! 꼴), 봇 회차, 병합, 일지 마무리와 회고다. 카나리아 `.scratch/portal-admin/probes/canary/widget_admin_rule_site_saves.toml`은 로그인 만료로 결과가 측정 아님이라 사용자가 로그인을 새로 한 뒤 다시 돌려 그 머리 줄을 고쳐야 한다(PR 본문에 그 사실을 적는다). 이 티켓은 portal-admin의 마지막 열린 티켓이 아니라 **끝:** 줄은 쓰지 않는다
+확인할 선행 조건: 병합은 이 워크트리 사본의 next-session merge.md(없으면 SKILL.md)의 "워크트리에서 병합할 때"를 Read로 열어 따른다. 이 세션은 tidy-checkouts를 돌지 않는다. 형제 03(위젯 관리 화면 앱)과 13(위젯 테스트 페이지 운영자 문)이 나란히 돌아 .scratch/plan.md, 계약 파일, 생성 타입이 겹칠 수 있으니 푸시 전에 sibling_overlap을 다시 친다
+이번 요청 범위: PR과 병합까지
+```
+
+open-session을 부른다 2026-12-15T07:14Z

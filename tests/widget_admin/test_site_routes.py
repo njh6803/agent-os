@@ -452,15 +452,23 @@ SITE_CALLS: list[tuple[str, str]] = [
 ]
 
 
-def _call(client: AsyncClient, method: str, path: str, headers: Mapping[str, str]):
+def _call(
+    client: AsyncClient,
+    method: str,
+    path: str,
+    headers: Mapping[str, str],
+    save_number: str = "1",
+):
     body = (
-        {"name": "acme", **site_body()} if method == "POST" else {**site_body(), "save_number": "1"}
+        {"name": "acme", **site_body()}
+        if method == "POST"
+        else {**site_body(), "save_number": save_number}
     )
     return client.request(
         method,
         path,
         headers=headers,
-        params={"save_number": "1"} if method == "DELETE" else None,
+        params={"save_number": save_number} if method == "DELETE" else None,
         json=body if method in ("POST", "PUT") else None,
     )
 
@@ -473,14 +481,21 @@ async def test_로그인하지_않은_요청은_다섯_경로_모두_401이고_�
     method: str,
     path: str,
 ) -> None:
+    async with operator(opened, agent_os) as logged_in:
+        saved = (await register(logged_in, "acme", site_body(heading="처음"))).json()["save_number"]
     agent_os.me = Answer(401, {"code": "unauthorized"})
     async with client_for(opened, agent_os_url=agent_os.url) as client:
-        response = await _call(client, method, path, {})
+        response = await _call(client, method, path, {}, saved)
 
     assert response.status_code == 401
     assert response.json()["code"] == "unauthorized"
     assert "www-authenticate" not in response.headers
-    assert await table_count(database, "sites") == 0
+    # 저장돼 있던 사이트가 그대로이고(저장 번호도 같다) 바꾼 기록도 등록의 한 줄뿐이다.
+    assert await table_count(database, "sites") == 1
+    assert await table_count(database, "site_changes") == 1
+    async with plain(database) as connection:
+        stored = (await connection.execute(text("SELECT save_number FROM sites"))).scalar_one()
+    assert str(stored) == saved
 
 
 @pytest.mark.parametrize(("method", "path"), SITE_CALLS)

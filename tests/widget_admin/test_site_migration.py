@@ -94,7 +94,7 @@ async def test_0001_판의_줄은_올린_뒤에도_남고_줄마다_저장_번�
             await connection.execute(
                 text(
                     "SELECT name, save_number, heading, portal_enabled, issuer, assurance, "
-                    "report_url, example_questions_style FROM sites ORDER BY name"
+                    "report_url, example_questions_style, agent FROM sites ORDER BY name"
                 )
             )
         ).all()
@@ -102,7 +102,9 @@ async def test_0001_판의_줄은_올린_뒤에도_남고_줄마다_저장_번�
     assert len({row[1] for row in rows}) == 3
     assert all(isinstance(row[1], int) and row[1] > 0 for row in rows)
     assert rows[0][2] == "도우미"
-    assert all(row[3:] == (False, None, None, None, None) for row in rows)
+    assert all(row[3:8] == (False, None, None, None, None) for row in rows)
+    # 올리기 전에 넣은 기존 칸(에이전트)이 올린 뒤에도 그대로다.
+    assert [row[8] for row in rows] == ["assistant", "bot", None]
 
 
 async def test_올린_뒤에_넣는_줄의_저장_번호는_이미_있던_줄의_번호와_겹치지_않는다(
