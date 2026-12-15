@@ -5,6 +5,7 @@
 // 1.51.0 의 `dist/esm/shared/src/build/buildLucideIconNode.mjs`).
 // import 는 아이콘 하나짜리 서브패스다(ADR 0024. 세트를 통째로 import 하는 것은 ESLint 가 막는다).
 import Check from "lucide-react/dist/esm/icons/check";
+import ChevronDown from "lucide-react/dist/esm/icons/chevron-down";
 import ChevronsUpDown from "lucide-react/dist/esm/icons/chevrons-up-down";
 import Circle from "lucide-react/dist/esm/icons/circle";
 import CircleCheck from "lucide-react/dist/esm/icons/circle-check";
@@ -14,6 +15,7 @@ import CircleX from "lucide-react/dist/esm/icons/circle-x";
 import Copy from "lucide-react/dist/esm/icons/copy";
 import DatabaseBackup from "lucide-react/dist/esm/icons/database-backup";
 import Ellipsis from "lucide-react/dist/esm/icons/ellipsis";
+import ExternalLink from "lucide-react/dist/esm/icons/external-link";
 import Info from "lucide-react/dist/esm/icons/info";
 import List from "lucide-react/dist/esm/icons/list";
 import LoaderCircle from "lucide-react/dist/esm/icons/loader-circle";
@@ -59,12 +61,15 @@ const GLYPHS = {
   circle: Circle,
   "database-backup": DatabaseBackup,
   "loader-circle": LoaderCircle,
+  "external-link": ExternalLink,
+  "chevron-down": ChevronDown,
 };
 
 /**
  * 디자인 파일의 아이콘 열여섯, 관리 화면 탐색의 `settings`(admin-style 명세), 운영자 로그인(admin-login 명세)의 일곱
  * (대화 `message-square`, 계정 `users`, 계정 메뉴 열기 `chevrons-up-down`, 로그아웃 `log-out`, 링크 복사 `copy`, 잠김
- * `lock`, 상태 점 `circle`), 백업(ops-backup-upgrade 명세)의 둘(백업 `database-backup`, 백업 중 `loader-circle`)이다.
+ * `lock`, 상태 점 `circle`), 백업(ops-backup-upgrade 명세)의 둘(백업 `database-backup`, 백업 중 `loader-circle`),
+ * 위젯 관리 화면(portal-admin 명세)의 둘(새 탭으로 여는 링크 뒤 `external-link`, 아래로 열리는 고르기 `chevron-down`)이다.
  * 이름으로 그리는 `loader-circle` 은 돌지 않는다. 불러오는 중의 도는 표시(`Spinner`)는 같은 모양에 `animate-spin` 을
  * 더해 컴포넌트 안에서만 쓴다.
  */
