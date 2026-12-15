@@ -88,3 +88,30 @@ open-session을 부른다 2026-12-15T06:35:30Z
 이 일지 변경도 커밋할 때 pre-commit의 pytest(약 9650개)가 돌아 앞 세션에서 네 번 빨갰던 시간 시험을 다시 만날 수 있어, `AskUserQuestion`으로 물었다(선택지: "pytest만 빼고 커밋 (Recommended)", "전체 검사를 그대로 돌림"). 답은 다음이다.
 
 > 사용자: pytest만 빼고 커밋 (Recommended) — `SKIP=pytest`로 이 커밋 한 번만 건너뜁니다(러너 독스트링이 이 id를 읽는다고 적었습니다). 바뀐 것은 일지 문서 하나뿐이고(`git status`로 확인) 나머지 검사는 그대로 돕니다. 푸시하면 PR의 CI가 pytest 전체를 다시 돌려 거릅니다.
+
+## 병합과 올리기 (2026-12-15)
+
+세 번째 세션이 이어서 마쳤다. PR 722는 병합됐고 병합 커밋은 `0cc7ca236`이다.
+
+- 봇 회차: 머리 `574f34b`에서 CodeRabbit 검사가 `Finished`로 끝났고 CI 열세 줄이 모두 통과했다(`llm`만 `SKIPPED`). pytest가 들어 있는 `python` 잡도 통과해서, 앞 세션들의 러너 pytest 실패는 CI에서 다시 나지 않았다. 부하 탓이라는 어림은 CI 한 번으로 굳어진 것이 아니고 그대로 어림이다.
+- 병합 뒤 원격 브랜치 `feature/02-design-system-icons-external-link-and-chevron-down`은 `git ls-remote`로 보니 없다.
+- 올리기: 분리 HEAD로 `origin/dev`(`0cc7ca236`)를 받아 `/sync-design-system 올리기`를 했다. 올리기 전 확인은 `clean`이었고, 보낸 파일은 `_ds_bundle.js`, `components/bundle.js`, `components/Icon/README.md`, `components/Icon/preview.html`과 색인·기록 둘이다. 아티팩트 판은 53이고 보낸 뒤 확인도 `clean`이다. 처음 두 번은 아티팩트 판이 그 사이 바뀌어(`1797295184-fc6e`에서 `1797325339-0bb6`) 거부됐고, 합쳐 보내지 않고 확인부터 다시 한 뒤 보냈다. 사람이 사진을 확인한 뒤에 보냈다(`> 사용자: 사진 확인했어, 올리기 진행해줘`).
+- 보낸 뒤 카드 확인: 앱 안 브라우저에서 컴포넌트 절을 열어 카드가 모두 그려지고 칸 아래가 잘리지 않음을 보았다. Button 행은 처음에 비어 보였으나 늦게 그려진 것이었다. Icon 카드도 그려졌다. 다만 그 카드는 쓰임 열세 개(대화, 계정, 링크 복사 등)만 보여 주고 아이콘 이름 스물여덟을 모두 늘어놓지 않아, 새 아이콘 둘(external-link, chevron-down)이 카드에서 보이지는 않는다. 두 아이콘의 반영은 Icon의 README 문장("이름은 스물여덟입니다")으로 확인했다.
+- 출력 경로 목록(`previous-output.json`)은 이번 산출과 같아서 바꾸지 않았다.
+- 주 체크아웃 미갱신: 루트는 dev. 주 체크아웃 세션에서 `/tidy-checkouts`가 필요하다.
+- 이 후속 변경(티켓 체크박스와 이 절)은 새 브랜치 `chore/portal-admin-02-upload-record`로 낸다.
+
+### 후속 커밋의 pytest를 건너뛴 결정
+
+이 후속 변경(문서 두 개)을 커밋할 때도 pre-commit의 pytest(수집 9766개, 에이전트가 `--collect-only`로 센 값)를 어떻게 할지 `AskUserQuestion`으로 물었다. 답은 다음이다.
+
+> 사용자: pytest만 빼고 커밋 (Recommended) — 이 커밋 한 번만 `SKIP=pytest`로 건너뜁니다. 앞 세션의 같은 pre-commit에서 이 검사가 네 번 연속 빨갰던 일(부하 탓이라는 건 어림)을 피합니다. 나머지 검사는 그대로 돌고, 푸시하면 PR의 CI가 pytest 전체를 거릅니다.
+
+`/code-review`는 문서 두 개만 바뀐 변경이라 서브에이전트를 띄우지 않고 에이전트가 변경 전문을 한 번 읽어 확인했다.
+
+### 후속 PR 724의 봇 회차와 둘째 pytest 건너뛰기
+
+- 첫 회차: CodeRabbit이 머리 `d7b4604`에서 Minor 하나를 냈다. 위 "병합과 올리기"의 카드 확인 문장이 "카드가 모두 그려졌다"와 "Icon 카드는 이 절에 없다"를 함께 말해 앞뒤가 맞지 않는다는 것이다. 맞는 지적이라 고쳤다(Icon 카드는 그려졌고, 쓰임 열세 개만 보여 새 아이콘 둘이 카드에서 보이지는 않는다). claude-review는 지적 없음이었다.
+- 고친 커밋을 pytest까지 모두 돌렸더니 25분 35초 만에 9761개 통과, 4개 실패와 1개 오류로 끝났다(워커 하나가 죽었고, `test_probe_kit`의 배출 시험과 `test_rerun_runner` 둘이 또 빨갰다. 이 변경은 문서 한 줄이라 닿는 코드는 없다. 부하 탓이라는 설명은 어림이다). 사용자에게 물었고 답은 다음이다.
+
+> 사용자: pytest만 빼고 커밋 (Recommended) — 이 커밋 한 번만 `SKIP=pytest`로 건너뜁니다. 나머지 검사는 이번 실행에서 모두 통과했습니다(web-verify, pyright, 지침·노트·티켓 검사 등). 푸시하면 PR의 CI가 pytest 전체를 거릅니다.
