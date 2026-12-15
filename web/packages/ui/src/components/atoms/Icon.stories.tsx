@@ -55,7 +55,7 @@ export const Sizes: Story = {
 };
 
 export const AllNames: Story = {
-  name: "스물여섯 이름이 모두 화면 1.5px 의 선으로 그려진다",
+  name: "스물여덟 이름이 모두 화면 1.5px 의 선으로 그려진다",
   render: (args) => (
     <ul className="flex flex-wrap gap-4 text-text">
       {ICON_NAMES.map((name) => (
@@ -68,8 +68,8 @@ export const AllNames: Story = {
   ),
   play: async ({ canvasElement }) => {
     // 관리 화면 탐색의 설정(admin-style)까지 열일곱이고, 운영자 로그인(admin-login)의 일곱을 더해 스물넷이며, 백업
-    // (ops-backup-upgrade)의 둘을 더해 스물여섯이다.
-    await expect(ICON_NAMES).toHaveLength(26);
+    // (ops-backup-upgrade)의 둘을 더해 스물여섯이며, 위젯 관리 화면(portal-admin)의 둘을 더해 스물여덟이다.
+    await expect(ICON_NAMES).toHaveLength(28);
     await expect(ICON_NAMES).toContain("settings");
     for (const name of [
       "message-square",
@@ -81,6 +81,8 @@ export const AllNames: Story = {
       "circle",
       "database-backup",
       "loader-circle",
+      "external-link",
+      "chevron-down",
     ] as const) {
       await expect(ICON_NAMES).toContain(name);
     }
@@ -96,7 +98,7 @@ export const AllNames: Story = {
 
 export const AllNamesDark: Story = {
   ...AllNames,
-  name: "다크 모드에서도 스물여섯 이름이 화면 1.5px 의 선으로 그려진다",
+  name: "다크 모드에서도 스물여덟 이름이 화면 1.5px 의 선으로 그려진다",
   globals: { mode: "dark" },
 };
 
