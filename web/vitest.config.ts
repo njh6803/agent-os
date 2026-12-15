@@ -33,6 +33,8 @@ const WIDGET_STORYBOOK = join(import.meta.dirname, "apps", "widget", ".storybook
 // (.scratch/admin-style/probes/storybook_viewport.mjs).
 const ADMIN_STORYBOOK = join(import.meta.dirname, "apps", "admin", ".storybook");
 const ADMIN_VIEWPORTS = ["wide", "narrow"] as const satisfies readonly ViewportKey[];
+// 위젯 관리 화면(portal-admin 티켓 04)도 관리 화면과 같은 두 폭으로 같은 방식의 Storybook 을 돈다.
+const WIDGET_ADMIN_STORYBOOK = join(import.meta.dirname, "apps", "widget-admin-ui", ".storybook");
 // 관리 화면의 페이지 테스트가 도는 시간대. 대화 목록이 시각을 이 브라우저의 시간대로 적는다(admin-style 명세 "실행
 // 목록"). 이 PC 의 시간대(Asia/Seoul)와 다른 것을 골라, 고정이 듣지 않거나 구현이 이 PC 의 시간대를 박았으면 빨개진다.
 // 이 값을 박은 구현은 잡지 못해, Asia/Seoul 로 고정한 관리 화면 e2e(apps/admin/e2e/chat.e2e.ts)가 잡는다. 시간대가
@@ -156,6 +158,16 @@ export default defineConfig({
           }),
         ],
         test: { name: `admin-storybook-${viewport}`, browser: chromium() },
+      })),
+      ...ADMIN_VIEWPORTS.map((viewport) => ({
+        extends: true,
+        plugins: [
+          storybookTest({
+            configDir: WIDGET_ADMIN_STORYBOOK,
+            initialGlobals: { viewport: { value: viewport, isRotated: false } },
+          }),
+        ],
+        test: { name: `widget-admin-storybook-${viewport}`, browser: chromium() },
       })),
     ],
   },

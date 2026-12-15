@@ -122,6 +122,14 @@ Critical과 Major는 없었다. Minor: (1) `e2e/stack.ts` 주석이 없는 `e2e/
 
 PR 직전 리뷰는 CodeRabbit CLI가 끝까지 돌았으므로(위 절) `/security-review`와 `bug-perf-review`는 돌리지 않는다. PR 체크리스트에 적을 것: 보류한 지적(갱신 세대 번호, 위 절)과 그 값, 관리 화면 e2e의 흔들리는 두 사례(`chat-write.e2e.ts:57`, `decision.e2e.ts:13`, 위 절), 단독 배포 e2e 33건 통과(14.7분, 출처 검사를 넓히기 전 판이다. 넓힌 뒤에는 위젯 테스트 페이지 e2e 52건과 서버 단위 시험 287건과 `pnpm -C web verify`와 pre-commit 전체를 봤고 단독 배포 e2e는 다시 치지 않았다. 바뀐 것은 포털 서버의 출처 검사 한 줄과 `deploy/standalone/README.md`의 한 문단이다).
 
-PR 직전 `bug-perf-review`가 밀 주장으로 넘길 새 문장(code-review 6단계 1): 이 일지의 "PR 직전 리뷰" 절에 적은 "새는 것은 사이트 이름뿐", "실제 브라우저는 같은 출처의 POST에도 `Origin`을 싣는다", README 터널 절의 "쿠키는 포트를 가리지 않고 호스트 이름에만 묶이므로 로그인은 그대로 유지될 것으로 본다(재 보지 않았다)". CLI가 도는 PR이라 넘기는 길이 없으니 PR 봇 회차에서 짚이면 근거를 다시 연다.
+PR 직전 `bug-perf-review`가 밀 주장으로 넘길 새 문장(code-review 6단계 1): 이 일지의 "PR 직전 리뷰" 절에 적은 "새는 것은 사이트 이름뿐", "실제 브라우저는 같은 출처의 POST에도 `Origin`을 싣는다", README 터널 절의 "브라우저의 쿠키는 포트를 가리지 않고 호스트 이름에만 묶이므로 로그인은 그대로 유지될 것으로 보지만, 이 안내에서 재 보지는 않았습니다". CLI가 도는 PR이라 넘기는 길이 없으니 PR 봇 회차에서 짚이면 근거를 다시 연다.
 
 open-session을 부른다 2026-12-15T17:34:11Z
+
+## 이어받은 세션: 푸시, PR, 병합
+
+사용자 프롬프트는 지시문 그대로이고 정정은 없었다(`/implement .scratch/portal-admin/issues/13-test-page-operator-door.md`, 범위는 PR과 병합까지). 이 절의 결과는 이 세션이 손으로 친 명령에서 읽은 것이다.
+
+- 일지의 인계 절 두 줄을 커밋했다(`80774b87`). 그 커밋의 pre-commit은 전부 `Passed`였다(`parallel-checks` 1041.58초, 같은 커밋의 출력에서 읽음). 인용 대조가 인계 절의 README 인용이 원문과 다르다고 경고해 원문(`deploy/standalone/README.md`의 터널 절)대로 고쳤다.
+- 푸시하고 PR 727을 열었다. 제목은 `feat!:`로 시작하고 본문 끝에 Generated with Claude Code 줄을 넣었다. `@coderabbitai review`를 코멘트로 요청했다.
+- PR을 연 직후 `gh pr view`가 `CONFLICTING`을 냈다. 그사이 `dev`에 #726(portal-admin 04, 헌법 3.1.22)이 병합되어 있었다. `origin/dev`를 이 브랜치에 병합하니 충돌은 `docs/constitution/README.md`의 판 번호 한 줄뿐이었고(`git merge`의 출력에서 읽음), 높은 쪽인 3.1.23을 남겼다. 3.1.22는 04가 먼저 병합되어 건너뛴 번호가 아니다.

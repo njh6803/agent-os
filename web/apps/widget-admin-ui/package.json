@@ -5,7 +5,9 @@
   "scripts": {
     "dev": "node tools/start.ts dev",
     "build": "node tools/start.ts build",
-    "start": "node tools/start.ts start"
+    "start": "node tools/start.ts start",
+    "storybook": "storybook dev -p 6009",
+    "build-storybook": "storybook build"
   },
   "dependencies": {
     "@agent-os/ui": "workspace:*",
@@ -19,6 +21,7 @@
     "@agent-os/e2e-stack": "workspace:*",
     "@playwright/test": "^1.63.0",
     "@tailwindcss/postcss": "^4.3.3",
+    "@tailwindcss/vite": "^4.3.3",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/react": "^16.3.3",
     "@testing-library/user-event": "^14.6.7",
@@ -27,6 +30,7 @@
     "@types/react-dom": "19.3.0",
     "msw": "^3.0.0",
     "tailwindcss": "^4.3.3",
-    "typescript": "~5.9.3"
+    "typescript": "~5.9.3",
+    "vite": "^8.3.1"
   }
 }
