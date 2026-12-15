@@ -60,3 +60,31 @@ pre-commit의 pytest 단계가 네 번 연속 실패했다(근거는 각 시도�
 - 올리기(`/sync-design-system 올리기`)는 PR 병합 뒤 `origin/dev`에서 한다(`upload.md` 1). 티켓의 해당 체크박스는 비어 있다.
 
 open-session을 부른다 2026-12-14T19:19:09Z
+
+## 두 번째 인계: 커밋 뒤 (2026-12-15)
+
+지시문으로 연 두 번째 세션이다(제목 `feature/02-design-system-icons-external-link-and-chevron-down`, 지시문의 이어받을 상태는 `인계: 셀프 리뷰 직전`). 이 세션이 한 일과 남은 일이다.
+
+- 한 일: `sync-design-system 확인`(`clean`), `/code-review` 두 축(위 "이어받은 세션: 셀프 리뷰"), 사진 비교 `pnpm -C web visual`(144 통과), 티켓과 독스트링의 문장 고침, 커밋 `b0c2f36ce`(`SKIP=pytest`, 위 "pre-commit의 pytest가 네 번 실패한 일과 사용자의 결정").
+- 아직 푸시하지 않았고 PR도 없다. 일지의 이 절과 위 절은 커밋하지 않은 변경이다. 새 세션이 같은 일지를 이어 쓰고 커밋한다.
+- 남은 일(순서대로): 푸시, PR을 연다(본문에 적을 것: 사진 비교 셋의 통과 수 144·112·248은 이전 세션과 이 세션이 `visual`·`visual:widget`·`visual:admin`의 출력 끝에서 읽은 값, 러너의 pytest 실패는 이전 세션 3건과 이 세션의 pre-commit 네 번 연속이고 같은 시험을 단독으로 다시 치면 통과했다는 것과 부하 탓은 어림이라는 것, 이 커밋은 사용자의 결정으로 `SKIP=pytest`로 pytest를 건너뛰었고 CI가 pytest를 거른다는 것), `merge.md` 2의 봇 회차, 병합, 병합 뒤 `/sync-design-system 올리기`와 티켓 넷째 체크박스 채우기. 병합은 이 워크트리 사본의 `merge.md`의 "워크트리에서 병합할 때"를 따른다.
+- CI가 pytest에서 빨개지면 이 변경이 닿지 않는 시간 시험일 가능성이 높다(어림). 같은 시험이 두 번 빨개지면 `diagnosing-bugs`로 간다.
+- 확인하지 못한 것: 이름 바꾸기 chore(PR 719, `chore/widget-test-page-term-leftovers`)와의 병합 순서. `sibling_overlap`은 이 브랜치와 겹치는 파일을 내지 않았다.
+
+open-session을 부른다 2026-12-15T06:35:30Z
+
+## 세 번째 인계: PR을 연 세션 (2026-12-15)
+
+지시문으로 연 세 번째 세션이다(제목은 브랜치 이름). 이 세션이 한 일이다.
+
+- 푸시하려 하자 훅이 막았다. 이 브랜치가 `origin/dev`보다 3커밋 뒤처져 있어(위젯 화면 부품 이동, 운영자 로그인 확인, 이름 바꾸기 chore가 그 사이 dev에 들어갔다) `git merge origin/dev`로 합쳤고 충돌은 없었다. 합친 뒤 `uv run python tools/sibling_overlap.py`는 번호 겹침과 함께 고친 파일이 없다고 냈고 `plan_table.py`를 다시 돌려도 바뀐 것이 없었다. 합친 뒤에 사진 비교나 러너를 다시 돌리지는 않았다. 합쳐진 변경이 `Icon`의 이름 목록과 닿지 않는다는 판단은 파일 목록을 읽은 것이다.
+- 푸시하고 PR 722(`feature/02-design-system-icons-external-link-and-chevron-down` → `dev`)를 열었다. 본문에 사진 비교 셋의 통과 수, 러너 pytest 실패의 사정과 어림, 이 커밋의 `SKIP=pytest`를 적었다.
+- PR 직전 리뷰: `coderabbit-review` 서브에이전트가 `coderabbit review --agent --include-untracked`로 origin/dev 기준 변경 11개 파일을 보았고 지적은 0건이었다(`Plan: Free`, `Seat: not assigned`였지만 `review_completed`로 끝까지 돌았다). 서브에이전트가 손으로 읽어 확인한 것은 `lucide-react` 서브패스 import, 아이콘 수 스물여덟(스토리 시험, 스토리 이름, `Icon.md`), 옛 "스물여섯"의 잔존 0이다. 참고로 티켓이 `done`인데 올리기 체크박스가 열려 있는 것을 짚었고, 커밋의 `check-ticket`은 `Passed`였으며 티켓 본문이 병합 뒤에 올리는 까닭을 적어 두었다.
+- 남은 일(순서대로): 이 일지 커밋의 푸시(위 변경 사항은 커밋하지 않은 상태다), `merge.md` 2의 봇 회차(`@coderabbitai review` 코멘트와 `tools/wait_ci.py 722`), 병합(`--squash --match-head-commit`, `--delete-branch` 없이), 병합 뒤 `/sync-design-system 올리기`와 티켓 넷째 체크박스 채우기(`upload.md` 6의 "목록 갱신과 돌아가기"가 싣는 자리를 정한다).
+- 이번 요청의 범위는 "PR과 병합까지"라 다음 작업 지시문은 내지 않았다.
+
+### 일지 커밋의 pytest를 건너뛴 결정
+
+이 일지 변경도 커밋할 때 pre-commit의 pytest(약 9650개)가 돌아 앞 세션에서 네 번 빨갰던 시간 시험을 다시 만날 수 있어, `AskUserQuestion`으로 물었다(선택지: "pytest만 빼고 커밋 (Recommended)", "전체 검사를 그대로 돌림"). 답은 다음이다.
+
+> 사용자: pytest만 빼고 커밋 (Recommended) — `SKIP=pytest`로 이 커밋 한 번만 건너뜁니다(러너 독스트링이 이 id를 읽는다고 적었습니다). 바뀐 것은 일지 문서 하나뿐이고(`git status`로 확인) 나머지 검사는 그대로 돕니다. 푸시하면 PR의 CI가 pytest 전체를 다시 돌려 거릅니다.
