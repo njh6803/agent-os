@@ -33,23 +33,77 @@ async function loginCookieValues(context: BrowserContext): Promise<Record<string
   return Object.fromEntries(found.map(({ name, value }) => [name, value]));
 }
 
-test("로그인한 브라우저로 앱을 열면 계정 이름 한 줄이 보인다", async ({ page, context }) => {
+test("로그인한 브라우저로 앱을 열면 사이트 화면으로 넘어가 틀과 계정 이름이 보인다", async ({
+  page,
+  context,
+}) => {
   const { appUrl, accountName } = stack();
   await signIn(context);
 
   await page.goto(appUrl);
 
-  await expect(page.getByText(accountName, { exact: true })).toBeVisible();
-  await expect(page.getByText("로그인하지 않았다")).toHaveCount(0);
+  await expect(page).toHaveURL(`${appUrl}/sites`);
+  const nav = page.getByRole("navigation", { name: "위젯 관리 화면" });
+  await expect(nav.getByRole("link", { name: "사이트" })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("button", { name: new RegExp(accountName) })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "로그인이 필요하다" })).toHaveCount(0);
 });
 
-test("로그인하지 않은 브라우저로 열면 로그인하지 않았다는 한 줄이 보인다", async ({ page }) => {
+test("로그인하지 않은 브라우저로 열면 그 주소에서 로그인이 필요하다는 화면이 선다", async ({
+  page,
+}) => {
   const { appUrl, accountName } = stack();
 
-  await page.goto(appUrl);
+  await page.goto(`${appUrl}/sites/e2e-site`);
 
-  await expect(page.getByText("로그인하지 않았다")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "로그인이 필요하다" })).toBeVisible();
+  // 다른 주소로 옮기지 않는다. 로그인한 뒤 이 탭으로 돌아오면 열려던 화면이 열려야 한다.
+  await expect(page).toHaveURL(`${appUrl}/sites/e2e-site`);
+  await expect(page.getByRole("navigation")).toHaveCount(0);
+  await expect(page.getByRole("link", { name: /관리 화면에서 로그인/ })).toHaveAttribute(
+    "target",
+    "_blank",
+  );
   await expect(page.getByText(accountName, { exact: true })).toHaveCount(0);
+});
+
+test("로그인이 필요하다는 화면에서 다른 탭이 로그인한 뒤 다시 확인하면 새로 고치지 않아도 열려던 화면이 선다", async ({
+  page,
+  context,
+}) => {
+  const { appUrl, accountName } = stack();
+  await page.goto(`${appUrl}/sites/e2e-site`);
+  await expect(page.getByRole("heading", { name: "로그인이 필요하다" })).toBeVisible();
+
+  // 관리 화면의 탭에서 로그인한 것을 흉내 낸다. 쿠키는 문맥 전체가 나눈다.
+  await signIn(context);
+  await page.getByRole("button", { name: "다시 확인" }).click();
+
+  await expect(page.getByRole("heading", { name: "e2e-site" })).toBeVisible();
+  await expect(page).toHaveURL(`${appUrl}/sites/e2e-site`);
+  await expect(page.getByRole("button", { name: new RegExp(accountName) })).toBeVisible();
+});
+
+test("짧은 로그인이 끝났어도 갱신이 이어 주어 로그인이 필요하다는 화면은 서지 않는다", async ({
+  page,
+  context,
+}) => {
+  const { appUrl, accountName } = stack();
+  await signIn(context);
+  // 접근 쿠키만 없애 짧은 로그인이 끝난 모양을 만든다. 갱신 쿠키는 남는다.
+  await context.clearCookies({ name: "__Host-aos_at" });
+  const refreshes: string[] = [];
+  page.on("request", (request) => {
+    if (new URL(request.url()).pathname === "/operator/refresh") {
+      refreshes.push(request.method());
+    }
+  });
+
+  await page.goto(`${appUrl}/sites`);
+
+  await expect(page.getByRole("button", { name: new RegExp(accountName) })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "로그인이 필요하다" })).toHaveCount(0);
+  expect(refreshes).toEqual(["POST"]);
 });
 
 test("`/operator/` 아래는 위젯 관리 서버로 넘어가 답이 그대로 온다", async ({ request }) => {

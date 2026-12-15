@@ -1,0 +1,101 @@
+# portal-admin 티켓 04(위젯 관리 화면의 틀과 "로그인이 필요하다" 화면)의 변이 표. 화면 시험(OperatorScreen.test.tsx,
+# OperatorScreen.refresh.test.tsx)은 구현 전에 써서 빨강을 봤지만, 갱신 층(api/operator/session.ts)과 로그인 훅(hooks/queries/operator)의
+# 분기 하나하나가 그 시험의 어느 단언에 묶였는지는 보지 못했다. 변이마다 그 분기 하나만 바꿔 그 시험이 빨개지는지 본다.
+#   PYTHONUTF8=1 uv run python tools/mutate.py .scratch/portal-admin/probes/operator_screen_mutations.toml [번호 ...]
+# 네트워크를 타지 않는다. `uv sync` 와 `pnpm -C web install` 이 된 체크아웃에서 돈다.
+
+[runner.pages]
+command = ["pnpm", "exec", "vitest", "run", "--project", "widget-admin-pages"]
+cwd = "web"
+judge = "vitest"
+
+# --- 갱신 층 ---------------------------------------------------------------------------------------------------
+
+[[mutation]]
+name = "도는 갱신을 함께 기다리지 않고 요청마다 갱신을 보내면 동시 요청 사례가 빨갛다"
+runner = "pages"
+tests = ["apps/widget-admin-ui/components/pages/OperatorScreen.refresh.test.tsx"]
+expect = "red"
+expect_output = ["OperatorScreen.refresh.test.tsx:83:28"]
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/api/operator/session.ts"
+old = '''  renewing ??= renew().finally(() => {'''
+new = '''  renewing = renew().finally(() => {'''
+
+[[mutation]]
+name = "갱신이 거절돼도 같은 요청을 다시 보내면 갱신 401 사례가 빨갛다"
+runner = "pages"
+tests = ["apps/widget-admin-ui/components/pages/OperatorScreen.refresh.test.tsx"]
+expect = "red"
+expect_output = ["OperatorScreen.refresh.test.tsx:129:23"]
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/api/operator/session.ts"
+old = '''  if (renewal === "signed-out") {'''
+new = '''  if (renewal === "never") {'''
+
+[[mutation]]
+name = "갱신이 거절된 결말을 알리지 않으면 문이 묻지 않은 다른 요청의 결말이 화면에 닿지 않는다"
+runner = "pages"
+tests = ["apps/widget-admin-ui/components/pages/OperatorScreen.refresh.test.tsx"]
+expect = "red"
+expect_output = ["OperatorScreen.refresh.test.tsx:169:25"]
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/api/operator/session.ts"
+old = '''  if (renewal === "signed-out") {
+    announce("signed-out");
+    return first;'''
+new = '''  if (renewal === "signed-out") {
+    return first;'''
+
+# --- 로그인 훅 -------------------------------------------------------------------------------------------------
+
+[[mutation]]
+name = "로그인이 확인된 적을 기억하지 않으면 끊긴 뒤에도 로그인이 끝났다는 알림이 서지 않는다"
+runner = "pages"
+tests = ["apps/widget-admin-ui/components/pages/OperatorScreen.test.tsx"]
+expect = "red"
+expect_output = ["OperatorScreen.test.tsx:189:27"]
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/hooks/queries/operator/index.ts"
+old = '''      return { kind: "signed-out", expired: seenSignedIn };'''
+new = '''      return { kind: "signed-out", expired: false };'''
+
+[[mutation]]
+name = "탭이 숨겨질 때도 다시 물으면 숨김 사례가 빨갛다"
+runner = "pages"
+tests = ["apps/widget-admin-ui/components/pages/OperatorScreen.test.tsx"]
+expect = "red"
+expect_output = ["OperatorScreen.test.tsx:332:19"]
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/hooks/queries/operator/index.ts"
+old = '''      if (document.visibilityState === "visible") {'''
+new = '''      if (document.visibilityState !== "never") {'''
+
+[[mutation]]
+name = "보안 맥락이 아니어도 묻으면 https 가 아닌 주소 사례가 빨갛다"
+runner = "pages"
+tests = ["apps/widget-admin-ui/components/pages/OperatorScreen.test.tsx"]
+expect = "red"
+expect_output = ["OperatorScreen.test.tsx:255:25"]
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/hooks/queries/operator/index.ts"
+old = '''  return reported === false ? "insecure" : "secure";'''
+new = '''  return "secure";'''
+
+[[mutation]]
+name = "서버가 그린 화면을 이어받는 첫 그림에서 이미 안전하다고 하면 이어받기 사례가 빨갛다"
+runner = "pages"
+tests = ["apps/widget-admin-ui/components/pages/OperatorScreen.test.tsx"]
+expect = "red"
+expect_output = ["OperatorScreen.test.tsx:293:21"]
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/hooks/queries/operator/index.ts"
+old = '''  return "unknown";'''
+new = '''  return "secure";'''
