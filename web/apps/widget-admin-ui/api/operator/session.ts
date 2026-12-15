@@ -9,8 +9,9 @@
 // - 갱신의 답도 같은 가름으로 읽는다. 401 이면 다시 보내지 않고 로그인하지 않은 것으로, 그 밖의 답이거나 닿지 못했으면 다시 보내지
 //   않고 확인하지 못한 것으로 다룬다. 확인하지 못했을 때 로그인이 끝났다고 보이지 않는다.
 //
-// 끝내 로그인하지 않았거나 확인하지 못한 것으로 끝나면 그 결말을 알린다(`onSessionVerdict`). 문(`OperatorScreen`)이 그것을 받아 화면을
-// 바꾸므로, 문이 묻지 않은 다른 화면의 요청이 끝난 결말도 같은 곳에 닿는다.
+// 401 을 받아 갱신까지 해 보고도 끝내 로그인하지 않았거나 확인하지 못한 것으로 끝나면 그 결말을 알린다(`onSessionVerdict`). 문
+// (`OperatorScreen`)이 그것을 받아 화면을 바꾸므로, 문이 묻지 않은 다른 화면의 요청이 끝난 결말도 같은 곳에 닿는다. 401 이 없던
+// 요청의 실패(503, 닿지 못함)는 로그인의 결말이 아니라 그 요청을 보낸 화면의 일이라 알리지 않고 `RequestFailure` 로 던진다.
 
 import { createOperatorClient, type OperatorClient } from "@agent-os/widget-admin-client";
 import { failureOf, unreachable } from "../failure";
@@ -28,6 +29,8 @@ export function operatorClient(): OperatorClient {
 /** 요청이 끝내 이른 결말. 로그인하지 않았다, 로그인을 확인하지 못했다. */
 export type SessionVerdict = "signed-out" | "unverified";
 
+// 이 모듈의 상태(`listeners`, 아래 `renewing`)는 같은 탭에서 하나여야 해서 전역이다. 시험 사이에는 새지 않는다. `renewing` 은 갱신이
+// 끝나면 스스로 비고, `listeners` 는 받는 쪽이 화면을 내릴 때 돌려받은 함수로 지운다(`testing/setup.ts` 가 시험마다 화면을 내린다).
 const listeners = new Set<(verdict: SessionVerdict) => void>();
 
 /** 결말을 받는다. 돌려주는 함수가 받기를 그만둔다. */

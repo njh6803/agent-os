@@ -35,14 +35,19 @@ function subscribeNothing(): () => void {
   return () => undefined;
 }
 
-function isSecure(): boolean {
-  // 브라우저가 보안 맥락이 아니라고 말할 때만 거짓이다. 이 값을 갖추지 않은 환경(시험의 jsdom 등)에서는 값이 없고, 모르면 묻는다.
+/** 이 페이지의 보안 맥락. 서버가 그리거나 그 그림을 이어받는 첫 그림에서는 브라우저에 물을 수 없어 `unknown`이다. */
+type Secure = "unknown" | "secure" | "insecure";
+
+function readSecure(): Secure {
+  // 브라우저가 보안 맥락이 아니라고 말할 때만 안전하지 않다. 이 값을 갖추지 않은 환경(시험의 jsdom 등)에서는 값이 없고, 모르면 묻는다.
   const reported: unknown = Reflect.get(window, "isSecureContext");
-  return reported !== false;
+  return reported === false ? "insecure" : "secure";
 }
 
-function assumeSecure(): boolean {
-  return true;
+function secureBeforeAsking(): Secure {
+  // 서버가 미리 그린 화면을 이어받는 첫 그림은 이 값으로 그린다. 여기서 "안전하다"고 하면 요청이 그 첫 그림에서 이미 나가, 안전하지
+  // 않은 주소에서도 한 번 나간다. 이어받은 뒤 브라우저의 값으로 다시 그릴 때 요청을 연다.
+  return "unknown";
 }
 
 /**
@@ -52,9 +57,9 @@ function assumeSecure(): boolean {
  * 문이 묻지 않은 다른 요청이 끝내 로그인하지 않았거나 확인하지 못한 것으로 끝나면(`onSessionVerdict`) 그 결말을 같은 값에 넣는다.
  */
 export function useOperatorLogin(): OperatorLoginState {
-  const secure = useSyncExternalStore(subscribeNothing, isSecure, assumeSecure);
+  const secure = useSyncExternalStore(subscribeNothing, readSecure, secureBeforeAsking);
   const { data, mutate, isValidating } = useSWR<WhoAmI>(
-    secure ? operatorKeys.whoAmI() : null,
+    secure === "secure" ? operatorKeys.whoAmI() : null,
     readWhoAmI,
     {
       revalidateOnFocus: false,
@@ -98,7 +103,7 @@ export function useOperatorLogin(): OperatorLoginState {
 }
 
 interface LoginInputs {
-  readonly secure: boolean;
+  readonly secure: Secure;
   /** 지금 누구인지의 답. 아직 읽지 못했으면 없다. */
   readonly answer: WhoAmI | undefined;
   /** 이 탭에서 로그인이 한 번이라도 확인된 적이 있다. */
@@ -106,7 +111,7 @@ interface LoginInputs {
 }
 
 function loginOf({ secure, answer: data, seenSignedIn }: LoginInputs): OperatorLogin {
-  if (!secure) {
+  if (secure === "insecure") {
     return { kind: "insecure" };
   }
   if (data === undefined) {

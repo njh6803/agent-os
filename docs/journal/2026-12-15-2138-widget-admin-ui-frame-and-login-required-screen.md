@@ -52,6 +52,7 @@
 - 변이 표 여섯: 모두 기대대로 빨강(위 "변이 확인").
 - `uv run python tools/run_checks.py`: 이 세션의 첫 한 바퀴가 린트·타입·경계·훅 러너·`web-verify`를 통과했고 `check-ticket`만 실패했다. 아무것도 스테이지하지 않아 티켓 파일이 커밋에 들지 않는다는 알림이었고, 커밋하면서 다시 판정된다. 그 한 바퀴는 셀프 리뷰 반영 앞이라, 반영 뒤에는 `web verify`와 ruff만 따로 다시 쳤다. 나머지(pytest, pyright, lint-imports, check-instructions, 훅 러너)는 이 커밋의 pre-commit이 갈음한다.
 - 커밋 시도: 첫 시도는 다른 기능의 변이 표 `.scratch/admin-style/probes/admin_storybook_mutations.toml`이 막았다. 이 변경이 `web/vitest.config.ts`에 위젯 관리 화면 Storybook 프로젝트를 더하면서 그 표의 원문(`initialGlobals: …` 한 줄)이 파일에 두 번 있게 됐다. 표의 `old`에 앞 줄(`configDir: ADMIN_STORYBOOK,`)을 더해 한 번만 맞게 고쳤고 `tools/mutate.py --staged`가 문제 0을 냈다. 둘째 시도는 pytest의 시간 시험 `tests/tools/test_rerun_runner.py::test_파일럿에서는_인계로_멈추지_않는다` 하나가 빨갰다(`1 failed, 9935 passed`, 18분). 이 변경과 닿지 않는 하네스 도구 시험이고, 그 파일만 혼자 다시 치니 63건 통과(5.5분)였다. 부하에서만 빨간 시간 시험은 대기열 0306이 받아들인 종류라 일지에만 적고 회차로 세지 않는다. 셋째 시도(둘째 pytest 실패)에서도 같은 파일의 다른 시험 둘(`test_동시에_둘까지_돌고_셋째는_자리가_빌_때_연다`의 `assert 1 == 2`, `test_오염이_한_번이면_다시_돌고_두_번이면_그_과제를_모든_갈래에서_뺀다`)이 빨갰다(`2 failed, 9934 passed`, 21분, 같은 시각 형제 세션 둘이 돌았다). 실패 출력에서 시험이 `hang=1.5`·`hang=3.0`초 같은 실제 시간 길이에 기대는 것을 보았고, 그 파일 전체는 혼자 다시 쳐 통과했다. 부하가 원인이라는 것은 두 번의 실패가 모두 18분 넘게 걸린 한 바퀴에서만 났고 혼자 치면 지난다는 관찰로 읽은 것이다. 넷째 시도는 테스트 데이터베이스(`127.0.0.1:25432`)에 닿지 못해 DB를 쓰는 시험이 `TimeoutError`로 한꺼번에 죽었다. 같은 컨테이너를 쓰는 다른 세션이 그 사이 내렸거나 다시 띄운 것으로 보이나 이유는 확인하지 못했다. `docker compose -f compose.test.yaml up -d --wait`가 `Healthy`를 알린 것을 확인하고 다섯째 시도를 했다.
+- 첫 봇 회차의 고침 뒤(위 "PR과 봇 첫 회차", 이 세션이 손으로 쳤다): `pnpm -C web verify` 종료 0(`Test Files 230 passed`, `Tests 4310 passed | 1 skipped`, 첫 시도는 새 시험의 `async`에 `await`이 없어 `@typescript-eslint/require-await`로 빨개 동기 `act`로 고쳤다), `uv run ruff check .`와 `ruff format --check .` 종료 0, `tools/mutate.py` 변이 4·5·6·7 기대대로 빨강(동기 `act`로 바꾼 뒤 6·7을 다시 쳤다), `--check` 변이 일곱 모두 원문 한 번씩.
 - 치지 않은 것: 관리 화면·위젯·위젯 테스트 페이지 e2e(이 변경은 `web/packages/`와 그 앱들의 코드를 건드리지 않았다. `tools/visual.ts`는 머리 주석만 고쳤다), 단독 배포 e2e(CI만 돈다), 다른 앱의 사진 비교(`packages/ui`를 건드리지 않았다), 카나리아 라이브 실행(위 "카나리아").
 
 ## 회고
@@ -66,10 +67,31 @@
 
 만료 확인: `uv run python tools/queue_open_rows.py`의 "만료할 항목"은 없음이었다. `git fetch origin` 뒤 `--ref origin/dev` 판은 병합 단계에서 한 번 더 돌린다.
 
+## 인계
+
+컨텍스트가 인계 문턱(20만 토큰)을 넘은 채 커밋(`46dfd08b`)이 끝나 `커밋 뒤` 경계에서 새 세션에 넘긴다(`handoff.md`). 푸시와 PR과 병합이 남았다. 지시문은 스크래치패드에 두었고 내용은 "이어받을 상태"가 이 일지를 가리킨다. 이 세션의 제목은 `<브랜치> (인계함)`으로 바꿨다.
+
+open-session을 부른다 2026-12-15T15:49:27Z
+
+## PR과 봇 첫 회차
+
+인계받은 세션이 이어 했다. PR은 [#726](https://github.com/njh6803/agent-os/pull/726)(dev 기준, 제목에 느낌표 없음)이다. 디자인 시스템 아티팩트 확인(`sync-design-system 확인`)은 웹 편집 없음(`clean`)이었다.
+
+- **PR 직전 CodeRabbit CLI.** `coderabbit-review` 서브에이전트의 보고에 따르면 CLI 0.7.5(`Seat: not assigned`, `Plan: Free`)가 끝까지 돌아 지적 1건이었다(서브에이전트의 보고이고 이 세션이 CLI를 직접 치지 않았다). 지적은 "첫 요청이 503이거나 닿지 못해도 `announce("unverified")`가 불리지 않는다"인데, `api/operator/index.ts`의 `readWhoAmI`가 모든 실패를 `unverified`로 돌려주는 것은 코드를 읽어 확인했고(`try/catch` 전체), 06~09 화면의 저장 실패를 각 화면이 알림으로 다루는 것이 명세(`spec.md`의 "저장하지 않은 바뀜은 화면이 지킨다")의 뜻이라는 것은 서브에이전트가 명세에서 읽은 것을 옮겼다. 그래서 오탐으로 두었다.
+- **봇 첫 회차(CodeRabbit과 claude-review)의 지적과 판정.** 둘 다 이 PR의 첫 리뷰다. 검사는 모두 초록이었다.
+  - 고쳤다, CodeRabbit Minor "보안 맥락을 확인하기 전에는 SWR 키를 활성화하지 마세요". 서버가 미리 그린 화면을 이어받는 첫 그림이 보안 여부를 "안전하다"로 두어, 안전하지 않은 주소에서도 `/operator/me`가 한 번 나갔다. 티켓의 "요청을 보내지 않고"를 어긴 것이었다. 실패하는 시험(`서버가 미리 그려 둔 화면을 이어받는 때에도 요청을 보내지 않는다`)을 먼저 썼고, `pnpm -C web exec vitest run --project widget-admin-pages …/OperatorScreen.test.tsx`를 손으로 쳐 `expected 1 to be +0`으로 빨간 것을 봤다(요청이 실제로 한 번 나갔다). 이어받는 첫 그림의 값을 `unknown`으로 두는 세 갈래(`unknown`, `secure`, `insecure`)로 고친 뒤 같은 명령이 위젯 관리 화면 화면 시험 33건을 통과시켰다(손으로 쳤다). 변이를 일곱째로 더했고, `tools/mutate.py … 4 5 6 7`을 손으로 쳐 넷 모두 기대대로 빨간 것을 봤다. 일곱째(표의 `return "unknown"`을 `"secure"`로 바꾼다)는 이 시험 하나만 빨갛다. 보안 맥락 변이의 원문과 줄 번호를 새 코드에 맞췄고 `--check`는 변이 일곱 모두 원문이 한 번씩 있다고 알렸다(손으로 쳤다).
+  - 고쳤다, CodeRabbit Minor "최초 요청과 재전송의 연결 실패도 세션 판정으로 알리세요"의 머리 주석 몫. `session.ts` 머리말이 "확인하지 못한 것으로 끝난 요청의 결말을 모두 알린다"고 넓게 적었는데, 알리는 것은 401을 받아 갱신까지 해 본 결말이다. 코드는 두고 머리말을 맞췄다. 코드를 두는 까닭은 위 CLI 지적과 같다.
+  - 고쳤다, claude-review Minor "모듈 전역 상태의 격리 설명". `listeners`와 `renewing`이 시험 사이에 새지 않는 까닭을 주석으로 적었다.
+  - 두었다, claude-review Minor "`readWhoAmI`의 빈 `catch`가 `RequestFailure`가 아닌 오류까지 삼킨다". 다시 던지면 SWR의 `data`가 비어 `loginOf`가 `checking`을 돌려주므로(`hooks/queries/operator/index.ts`를 읽은 것이고 돌려 보지는 않았다) 화면이 "확인 중"에 머물 것으로 본다. 티켓은 그 밖의 실패를 모두 확인하지 못한 것으로 읽게 한다.
+  - 두었다, claude-review Nit 둘. `usePopupMenu` 머리 주석의 길이(읽기 편의의 문제이고 복사 출처 설명이라 둔다)와 쓰는 곳이 아직 없는 갈래(`NavItem`의 `current=false`, `initiallyOpen`)는 06·07이 쓸 자리이고, 쓰지 않으면 정리하는 일은 아래 "다음"에 적었다.
+  - 넘겼다, CodeRabbit Minor "이전 요청의 판정이 최신 로그인 확인을 덮지 않게 하세요"(요청 세대). 갱신 중이던 요청 A의 늦은 503이 그 사이 다른 탭에서 로그인하고 돌아와 얻은 `/me` 200을 덮는 경로다. 일어나려면 갱신이 오래 걸리고 탭 전환이 겹쳐야 하고, 다시 확인 단추 한 번으로 풀릴 것으로 본다(`session.ts`와 훅을 읽고 한 어림이고 이 경로를 시험으로 재현하지 않았다). 판정에 세대를 실어 나르는 구조 변경이라 이 티켓의 범위 밖으로 보고 "다음"에 적었다.
+
 ## 다음
 
 - 카나리아: 사용자가 `claude auth login`으로 로그인한 뒤 첫 세션이 `web_design_app_storybook.toml`과 `web_design_density.toml`을 `uv run python tools/canary.py <명세> <출력 디렉터리>`로 돌려 통과하는지 보고 각 `# 최신 결과:` 줄을 고친다. 나머지 여섯 명세도 같은 길로 돌린다. 사전 확인에서 실패한 셋은 이 PR 이전부터 `web-design.md`에 카나리아 문구가 없으니, 그 명세의 문구를 지금 규칙에 맞춰 고치거나 접는 일이 따로 필요하다.
 - 디자인 시스템 아티팩트: `.claude/rules/web-design.md`의 새 문단(위젯 관리 화면 앱의 Storybook·사진 명령)과 밀도 두 문장을 올리는 일은 하지 않았다. `sync-design-system 올리기`로 올린다.
 - 자리 표시 화면 셋(`SitesPage`, `SitePage`, `NewSitePage`)의 본문은 06, 07, 09가 채운다. 응답 머리의 `frame-ancestors`와 `X-Frame-Options`는 변경 화면을 더하는 티켓이 정한다.
-- 이 앱이 쓰는 갱신은 `session.ts`의 요청 층 하나다. 06부터 09까지의 화면은 `sendOperator`를 거쳐 요청을 보내야 이 규칙을 받는다.
+- 이 앱이 쓰는 갱신은 `session.ts`의 요청 층 하나다. 06부터 09까지의 화면은 `sendOperator`를 거쳐 요청을 보내야 이 규칙을 받는다. 그 화면들은 `sendOperator`가 던지는 `RequestFailure`(401이 아닌 실패, 닿지 못함)를 자기 알림으로 다룬다. 전체 화면을 "로그인을 확인하지 못했다"로 바꾸는 것은 문의 일이고 이 실패의 일이 아니다.
+- 봇이 넘긴 일(PR #726, CodeRabbit): 갱신 중이던 요청의 늦은 `unverified`가 그 사이 얻은 새 로그인 확인을 덮을 수 있다(`onSessionVerdict`에 요청 세대가 없다). 일어나기 어렵고 "다시 확인"으로 풀린다. 08이 저장하지 않은 바뀜 규칙을 이 층 위에 얹을 때 판정에 세대를 실을지 함께 정한다.
+- 06·07이 `NavItem`의 `current=false`와 `usePopupMenu`의 `initiallyOpen`을 쓰지 않으면 지운다(claude-review Nit).
 - 형제 티켓 13과 14가 `docs/constitution/operations.md`·`README.md`·`.github/workflows/ci.yml`을 함께 고쳤다(`sibling_overlap` 출력). 나중에 병합하는 쪽이 글자 충돌을 푼다.

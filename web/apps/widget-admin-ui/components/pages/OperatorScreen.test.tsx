@@ -4,6 +4,9 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { delay, http, HttpResponse } from "msw";
+import { hydrateRoot } from "react-dom/client";
+import { renderToString } from "react-dom/server";
+import { SWRConfig } from "swr";
 import { afterEach, describe, expect, test } from "vitest";
 import { StartValuesProvider } from "../../hooks/links";
 import { envelope, network, operatorPath } from "../../testing/network";
@@ -256,6 +259,41 @@ describe("https 가 아닌 주소로 열었으면", () => {
     showTabAgain();
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(asked).toBe(0);
+  });
+
+  test("서버가 미리 그려 둔 화면을 이어받는 때에도 요청을 보내지 않는다", async () => {
+    stubInsecureContext();
+    let asked = 0;
+    network.use(
+      http.get(operatorPath("/me"), () => {
+        asked += 1;
+        return HttpResponse.json({ name: "ops-lead" });
+      }),
+    );
+    const page = (
+      <SWRConfig value={{ provider: () => new Map() }}>
+        <StartValuesProvider values={VALUES}>
+          <OperatorScreen>
+            <h1>사이트 목록 본문</h1>
+          </OperatorScreen>
+        </StartValuesProvider>
+      </SWRConfig>
+    );
+    const container = document.createElement("div");
+    container.innerHTML = renderToString(page);
+    document.body.append(container);
+
+    try {
+      act(() => {
+        hydrateRoot(container, page);
+      });
+
+      expect(await within(container).findByText("이 주소에서는 로그인할 수 없다")).toBeTruthy();
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(asked).toBe(0);
+    } finally {
+      container.remove();
+    }
   });
 });
 

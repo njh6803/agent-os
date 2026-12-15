@@ -57,7 +57,7 @@ name = "로그인이 확인된 적을 기억하지 않으면 끊긴 뒤에도 �
 runner = "pages"
 tests = ["apps/widget-admin-ui/components/pages/OperatorScreen.test.tsx"]
 expect = "red"
-expect_output = ["OperatorScreen.test.tsx:186:27"]
+expect_output = ["OperatorScreen.test.tsx:189:27"]
 
 [[mutation.edit]]
 file = "web/apps/widget-admin-ui/hooks/queries/operator/index.ts"
@@ -69,7 +69,7 @@ name = "탭이 숨겨질 때도 다시 물으면 숨김 사례가 빨갛다"
 runner = "pages"
 tests = ["apps/widget-admin-ui/components/pages/OperatorScreen.test.tsx"]
 expect = "red"
-expect_output = ["OperatorScreen.test.tsx:294:19"]
+expect_output = ["OperatorScreen.test.tsx:332:19"]
 
 [[mutation.edit]]
 file = "web/apps/widget-admin-ui/hooks/queries/operator/index.ts"
@@ -81,9 +81,21 @@ name = "보안 맥락이 아니어도 묻으면 https 가 아닌 주소 사례�
 runner = "pages"
 tests = ["apps/widget-admin-ui/components/pages/OperatorScreen.test.tsx"]
 expect = "red"
-expect_output = ["OperatorScreen.test.tsx:252:25"]
+expect_output = ["OperatorScreen.test.tsx:255:25"]
 
 [[mutation.edit]]
 file = "web/apps/widget-admin-ui/hooks/queries/operator/index.ts"
-old = '''  return reported !== false;'''
-new = '''  return true;'''
+old = '''  return reported === false ? "insecure" : "secure";'''
+new = '''  return "secure";'''
+
+[[mutation]]
+name = "서버가 그린 화면을 이어받는 첫 그림에서 이미 안전하다고 하면 이어받기 사례가 빨갛다"
+runner = "pages"
+tests = ["apps/widget-admin-ui/components/pages/OperatorScreen.test.tsx"]
+expect = "red"
+expect_output = ["OperatorScreen.test.tsx:293:21"]
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/hooks/queries/operator/index.ts"
+old = '''  return "unknown";'''
+new = '''  return "secure";'''
