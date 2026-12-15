@@ -51,6 +51,20 @@
 
 이 반영으로 새로 쓴 사실 문장(PR 직전 리뷰에 밀 주장): "시간 제한을 30분으로 올렸다. 이 PC의 한 바퀴 14.3분", "방화벽이 처음부터 막는 서버에서는 운영자가 쓰는 주소에 대해서만 8444를 열어야 닿는다", "메모리 제한은 두지 않는다. 오래 띄운 이 서비스의 메모리를 재지 않아 값을 고를 근거가 모자라다", "인코딩 우회 응답은 300 이상 500 미만이다".
 
+## 커밋
+
+- 브랜치 끝 커밋 `feat!: 단독 compose와 프록시에 위젯 관리 화면을 더한다 (portal-admin 14)`(파일 38개). pre-commit이 모두 통과했다(`checks` 묶음 799.0초: web-verify 449.6초, pytest 796.5초, 헌법 판 검사와 변이 표 검사 포함). 이 커밋의 pre-commit이 손으로 치는 다섯(pytest, pyright, lint-imports, web verify, ruff 둘)을 갈음한다. ruff는 위 "확인한 것"에서 손으로 쳤다.
+- 인용 대조 경고 8건(막지 않는다). 모두 이 일지가 셀프 리뷰에서 고치기 전의 옛 문구나 판정 문구를 따옴표로 옮긴 것이다. 새 세션이 일지를 고칠 때 따옴표를 떼도 된다.
+- PR 제목은 `feat!:`이다. 운영자가 올릴 때 손댈 것이 생겼다(방화벽에서 8444, 환경 변수 `AGENT_OS_WIDGET_ADMIN_ADDRESS`·`AGENT_OS_WIDGET_ADMIN_PORT`, 위젯 관리 화면의 시작 값 `WIDGET_ADMIN_UI_ADMIN_URL`·`WIDGET_ADMIN_UI_PORTAL_URL`). 원고는 `docs/release-notes/upgrade/widget-admin-ui-port.md`다.
+
+## 인계 (커밋 뒤)
+
+컨텍스트가 인계 문턱(20만 토큰)을 넘은 채 `커밋 뒤` 경계에 와서 같은 브랜치·워크트리의 새 세션에 넘긴다. 이 세션이 받은 범위("PR과 병합까지")는 이 경계에서 끝나지 않는다. 열린 PR은 없고 푸시도 아직이다. `origin/dev`가 한 커밋 앞서 있다(티켓 02의 일지와 티켓 파일만 바뀌어 이 브랜치와 겹치는 파일이 없다. `git diff --name-only HEAD...origin/dev`로 봤다). 푸시 훅이 뒤처졌다며 막으면 `git merge origin/dev`로 합치고 `uv run python tools/plan_table.py`를 친다. 새 세션은 푸시, PR 열기, 봇 회차(`merge.md` 2), 병합(`merge.md`의 "워크트리에서 병합할 때")을 한다. 병합 뒤 일지의 "다음"을 채운다.
+
+사용자에게 알릴 것(마지막 보고에 옮긴다): 첫 `run_checks.py`의 pytest가 4200초 제한에 닿아 어떤 시험이 `F`·`E`였는지 알 수 없고 같은 전체를 다시 치니 9941건이 통과한 것, 셀프 리뷰 뒤 e2e 재실행의 첫 번째에서 `portal`이 재시작을 되풀이한 원인을 확인하지 못한 것(다시 치니 통과), `e2e-standalone`의 시간 제한을 20분에서 30분으로 올린 것(이 잡은 main으로 가는 PR에서만 시험까지 돈다).
+
+open-session을 부른다 2026-12-15T15:11:20Z
+
 ## 다음
 
 (병합 뒤 채운다.)
