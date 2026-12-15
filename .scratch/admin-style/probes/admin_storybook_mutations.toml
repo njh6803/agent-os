@@ -44,9 +44,11 @@ expect_output = ["viewport 항목을 고르지 않았다: expected null not to b
 [[mutation.edit]]
 file = "web/vitest.config.ts"
 old = '''
+            configDir: ADMIN_STORYBOOK,
             initialGlobals: { viewport: { value: viewport, isRotated: false } },
 '''
 new = '''
+            configDir: ADMIN_STORYBOOK,
 '''
 
 [[mutation]]
