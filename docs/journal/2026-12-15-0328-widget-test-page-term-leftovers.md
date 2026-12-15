@@ -54,11 +54,21 @@
 
 `web`·`verify` 검사는 빨갛게 끝났다. 로그의 실패는 `apps/admin/components/pages/ConversationPage.write.test.tsx:518`의 `expect(read.count("r1")).toBe(1)`이 2를 받은 것 하나다. 이 PR은 관리 화면의 대화 페이지와 그 시험을 바꾸지 않았다(`git diff --name-only c2da7f440 HEAD -- web/apps/admin/components/pages`가 비었다). 시간 의존 시험의 흔들림으로 보고(어림이다) 새 푸시의 실행에서 다시 본다. 다시 빨가면 추측으로 고치지 않고 `diagnosing-bugs`로 간다.
 
+반영 커밋 `af58c0a69`를 푸시하고 `@coderabbitai review`를 다시 남긴 뒤 `tools/wait_ci.py`가 낸 줄을 읽었다. `web`·`verify`를 포함해 CodeRabbit 밖의 검사가 모두 SUCCESS였다(앞 헤드에서 빨갛던 `ConversationPage` 시험이 이 실행에서는 통과했다. 같은 시험이 두 번 연속 빨간 것은 아니어서 `diagnosing-bugs`로 가지 않는다). CodeRabbit은 이 푸시에서 시간당 한도로 리뷰를 내지 않았다(PR의 CodeRabbit 요약 코멘트가 `rate limit`을 말하고 헤드 `af58c0a`를 적은 것을 `gh api`로 읽었다). 회차 세기대로 이 푸시는 CodeRabbit의 둘째 회차로 세지 않는다. claude-review는 이 푸시에서도 SUCCESS였다.
+
+## 로컬 모델 시험
+
+병합 전에 사용자에게 `llm_local`을 돌릴지 물었다(질문은 비용 확인이 아니라 건너뛸지의 판단이다). 근거로 `git diff c2da7f440 HEAD -- src/agent_os/main.py`가 주석 한 줄(`# ... 위젯 테스트 페이지의 설정`)의 바뀜만 내는 것을 손으로 봤고, `main.py`가 범위에 드는 것은 `docs/constitution/operations.md` LLM 테스트 절의 범위 줄에서 읽었다. 한 바퀴 어림 30분은 `tools/llm_local.py` 독스트링의 설명이다(돌려 보지 않았다).
+
+> 사용자: 건너뛰고 병합 (Recommended). 주석 한 줄이라 모델 호출 동작이 같습니다. 건너뛰기로 한 사실과 까닭을 일지와 PR 코멘트에 남기고 병합합니다.
+
+위는 선택 화면에서 사용자가 고른 선택지의 라벨과 설명을 글자 그대로 옮긴 것이다. 그래서 `llm_local`은 돌리지 않고 병합하며, 건너뛴 까닭은 이 절과 PR 코멘트에 남긴다. 돌리지 않았으므로 `sweep`도 치지 않는다.
+
 ## 인계
 
 경계 `PR 연 뒤`(2026-12-15, 이어받은 세션). 앞 세션이 위의 일을 모두 마쳤고 PR 719(`https://github.com/njh6803/agent-os/pull/719`)를 열었다. 커밋은 `10e9fddb9` 하나가 푸시됐고, 일지의 이 편집(셀프 리뷰·PR 직전 리뷰 절, 인용 고침, 이 인계 절)은 아직 커밋하지 않았다. 다음 세션이 할 일: `merge.md` 2(봇 회차)부터. 첫 `@coderabbitai review` 코멘트를 남기고 `tools/wait_ci.py`로 기다린다. 일지 편집은 봇 회차에 고친 것이 있으면 그 커밋에 싣고, 없으면 병합 전에 일지만 실은 커밋으로 푸시한다.
 
-병합 전에 사용자에게 물을 것 하나: `src/agent_os/main.py`가 로컬 모델 시험(`llm_local`)의 병합 조건 범위에 드는데 이 PR은 그 파일의 주석 한 줄만 바꿨다. `merge.md` 3은 범위의 경로가 하나라도 있으면 돌리라 하고 돌리면 비용 확인을 받는다. 모델 호출 동작이 바뀐 것이 없어 건너뛰어도 되는지를 사용자에게 묻는다(비용 확인이 아니라 건너뛸지의 판단이다). PR 본문은 "돌리지 않았고 병합 전에 사용자에게 묻는다"로 적었다.
+병합 전에 사용자에게 물을 것 하나: `src/agent_os/main.py`가 로컬 모델 시험(`llm_local`)의 병합 조건 범위에 드는데 이 PR은 그 파일의 주석 한 줄만 바꿨다. `merge.md` 3은 범위의 경로가 하나라도 있으면 돌리라 하고 돌리면 비용 확인을 받는다. 모델 호출 동작이 바뀐 것이 없어 건너뛰어도 되는지를 사용자에게 묻는다(비용 확인이 아니라 건너뛸지의 판단이다). PR 본문은 `llm_local`을 돌리지 않았고 병합 전에 사용자에게 묻는다고 적었다.
 
 병합 뒤: 대기열 항목과 티켓은 이미 닫았고 `.scratch/plan.md`는 `tools/plan_table.py`가 바꾸지 않았다. 워크트리에서 병합하므로 `merge.md` "워크트리에서 병합할 때" 1~5를 밟는다.
 
