@@ -40,18 +40,21 @@ export interface PortalConfigInput {
 }
 
 /**
- * 위젯 테스트 페이지 설정(판 "2"). 듣는 주소와 포트는 틀의 값(`0.0.0.0`, 3000)이고 개인 키는 설정 폴더의 `keys/portal.pem`
- * 이다. 사이트는 이름과 발급자와 신원 확인 방식만 든다. 에이전트와 제목과 테마와 고지 글은 위젯 설정이 든다(`widgetSettingsSql`).
+ * 위젯 테스트 페이지 설정(판 "3"). 듣는 주소와 포트는 틀의 값(`0.0.0.0`, 3000)이고 개인 키는 설정 폴더의 `keys/portal.pem`
+ * 이다. 로그인을 묻는 Agent OS 서버는 틀의 값(`http://serve:8000`, 같은 네트워크의 serve 서비스)이다. 관리 화면 주소는 적지 않아
+ * 기본값을 쓴다. 사이트는 이름과 발급자와 신원 확인 방식만 든다. 에이전트와 제목과 테마와 고지 글은 위젯 설정이 든다
+ * (`widgetSettingsSql`).
  */
 export function portalConfigToml(input: PortalConfigInput): string {
   return stringify({
-    schema_version: "2",
+    schema_version: "3",
     portal: {
       public_origin: input.origin,
       private_key: "keys/portal.pem",
       kid: input.kid,
       host: "0.0.0.0",
       port: 3000,
+      agent_os_url: "http://serve:8000",
     },
     sites: input.sites.map((site) => ({
       name: site.name,

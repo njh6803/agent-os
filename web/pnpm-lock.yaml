@@ -126,6 +126,9 @@ importers:
 
   apps/portal:
     dependencies:
+      '@agent-os/api-client':
+        specifier: workspace:*
+        version: link:../../packages/api-client
       '@agent-os/site-file':
         specifier: workspace:*
         version: link:../../packages/site-file

@@ -19,8 +19,15 @@ afterEach(() => {
   }
 });
 
-async function start(handler: (request: PortalRequest) => PortalResponse): Promise<number> {
-  const server = await listen(handler, "127.0.0.1", 0);
+/** 동기 처리기도 받는다. 던지는 처리기는 `async` 로 감싸 거부로 바꾼다(실제 처리기는 늘 비동기다). */
+async function start(
+  handler: (request: PortalRequest) => PortalResponse | Promise<PortalResponse>,
+): Promise<number> {
+  const server = await listen(
+    (incoming) => Promise.resolve().then(() => handler(incoming)),
+    "127.0.0.1",
+    0,
+  );
   servers.push(server);
   const address = server.address();
   if (address === null || typeof address === "string") {
@@ -161,6 +168,46 @@ test("204 응답은 본문 없이 나간다", async () => {
   expect(answer.status).toBe(204);
   expect(answer.body).toBe("");
   expect(answer.headers["set-cookie"]).toEqual(["a=b"]);
+});
+
+test("Set-Cookie 목록은 줄마다 따로 내고 합치지 않는다", async () => {
+  const lines = [
+    "__Host-aos_at=new-at; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=900",
+    "__Host-aos_rt=new-rt; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=604800",
+  ];
+  const port = await start(() => ({
+    status: 204,
+    headers: { "Cache-Control": "no-store" },
+    body: "",
+    setCookies: lines,
+  }));
+
+  const answer = await send(port, "POST", "/portal/refresh");
+
+  expect(answer.status).toBe(204);
+  expect(answer.headers["set-cookie"]).toEqual(lines);
+  expect(answer.headers["cache-control"]).toBe("no-store");
+});
+
+test("비동기 처리기가 거부해도 500 으로 답하고 서버는 다음 요청을 받는다", async () => {
+  const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+  let calls = 0;
+  const port = await start(async () => {
+    calls += 1;
+    await Promise.resolve();
+    if (calls === 1) {
+      throw new Error("비밀이 든 메시지 __Host-aos_at=SECRET");
+    }
+    return { status: 200, headers: {}, body: "살아 있다" };
+  });
+
+  const failed = await send(port, "GET", "/x");
+  const next = await send(port, "GET", "/x");
+
+  expect(failed.status).toBe(500);
+  expect(failed.body).not.toContain("SECRET");
+  expect(next.body).toBe("살아 있다");
+  expect(String(log.mock.calls[0]?.[0])).not.toContain("SECRET");
 });
 
 test("처리기가 던지면 500 으로 답하고 서버는 다음 요청을 받는다", async () => {

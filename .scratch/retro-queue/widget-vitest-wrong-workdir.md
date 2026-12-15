@@ -1,6 +1,6 @@
 # widget-vitest-wrong-workdir: 위젯 페이지 시험을 `web/apps/widget`에서 `vitest`로 돌리면 `window`가 없어 빨개지고 원인이 시험 환경이라는 것을 알려 주지 않는다
 
-**상태:** 열림
+**상태:** 만료 2026-12-16 (ADR 0036)
 **어디로:** `web/apps/widget/package.json`의 시험 스크립트(위젯 페이지 시험을 `web` 루트의 `--project widget-pages`로 돌리는 한 줄)나 `.claude/rules/web-workspace.md`(층이 아니라 시험을 돌리는 자리 한 줄). 어느 쪽인지는 반영할 때 두 자리를 읽고 정한다.
 **승인:** 자체 승인 2026-12-01, 1회차, 일지 2026-12-01-2034-widget-token-reuse.md. ADR 불필요
 

@@ -188,41 +188,20 @@ new = '''  if (matches(request, font.etag)) {'''
 
 # --- 페이지 HTML -----------------------------------------------------------------------------------------------
 
+# portal-admin 티켓 13 이 페이지에서 사이트의 값(이름, 데이터 블록)을 걷어 냈다. 그 값을 이스케이프하던 변이 둘(JSON 의 꺾쇠,
+# h1 의 이름)도 걷었고, 지금 이스케이프하는 것은 문의 "관리 화면에서 로그인" 링크 주소 하나다.
+
 [[mutation]]
-name = "JSON 의 꺾쇠를 글자 코드로 바꾸지 않으면 </script> 사례가 빨갛다"
+name = "관리 화면의 주소의 꺾쇠를 이스케이프하지 않으면 이스케이프 사례가 빨갛다"
 runner = "node"
-tests = ["apps/portal/server/page.test.ts", "-t", "</script> 가 든 이름을 이스케이프"]
+tests = ["apps/portal/server/page.test.ts", "-t", "관리 화면의 주소는 속성에 넣을 때 이스케이프한다"]
 expect = "red"
-expect_output = ["to have a length of 3 but got 4"]
+expect_output = ["to contain '&quot;&gt;&lt;script&gt;'"]
 
 [[mutation.edit]]
 file = "web/apps/portal/server/page.ts"
-old = '''  return JSON.stringify(value).replace(/</gu, "\\u003c");'''
-new = '''  return JSON.stringify(value);'''
-
-[[mutation]]
-name = "이름의 앰퍼샌드를 이스케이프하지 않으면 이스케이프 사례가 빨갛다"
-runner = "node"
-tests = ["apps/portal/server/page.test.ts", "-t", "이름의 꺾쇠와 앰퍼샌드와 따옴표는"]
-expect = "red"
-expect_output = ["&quot;A&quot; & &#39;B&#39;"]
-
-[[mutation.edit]]
-file = "web/apps/portal/server/page.ts"
-old = '''  "&": "&amp;",'''
-new = '''  "&": "&",'''
-
-[[mutation]]
-name = "h1 에 이스케이프하지 않은 이름을 넣으면 이스케이프 사례가 빨갛다"
-runner = "node"
-tests = ["apps/portal/server/page.test.ts", "-t", "이름의 꺾쇠와 앰퍼샌드와 따옴표는"]
-expect = "red"
-expect_output = ["not to contain '<b>'"]
-
-[[mutation.edit]]
-file = "web/apps/portal/server/page.ts"
-old = '''id="pp-heading">${name}</h1>`,'''
-new = '''id="pp-heading">${first.name}</h1>`,'''
+old = '''  "<": "&lt;",'''
+new = '''  "<": "<",'''
 
 [[mutation]]
 name = "뿌리의 lang 이 바뀌면 뿌리 사례가 빨갛다"

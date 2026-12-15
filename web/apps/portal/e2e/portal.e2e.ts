@@ -2,7 +2,7 @@
 // 테스트 페이지와 위젯을 실제 브라우저로 연다. 페이지는 위젯에 사이트 이름만 넘기고, 제목과 소개 글과 테마와 모드와 고지는
 // 위젯이 위젯 관리 서버에서 받은 위젯 설정으로 그린다.
 
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures.ts";
 import { stack } from "./env.ts";
 import { SITES } from "./sites.ts";
 

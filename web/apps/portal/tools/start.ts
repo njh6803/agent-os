@@ -18,6 +18,7 @@
 import { randomUUID } from "node:crypto";
 import { resolve } from "node:path";
 import { parseArgs } from "node:util";
+import { createAgentOs } from "../server/agent-os.ts";
 import { buildAssets } from "../server/assets.ts";
 import { portalContext } from "../server/context.ts";
 import { configErrorText, listenLine } from "../server/diagnostics.ts";
@@ -80,16 +81,17 @@ async function main(argv: readonly string[]): Promise<void> {
     process.exitCode = 1;
     return;
   }
-  const { host, port, sites } = loaded.config;
+  const { host, port, sites, adminUrl, agentOsUrl } = loaded.config;
   let assets;
   try {
-    assets = await buildAssets(sites);
+    assets = await buildAssets(adminUrl);
   } catch (error: unknown) {
     console.error(`위젯 테스트 페이지의 정적 파일을 짓지 못했다(${failureCode(error)})`);
     process.exitCode = 1;
     return;
   }
   const context = portalContext(loaded, assets, {
+    agentOs: createAgentOs(agentOsUrl),
     now: () => Date.now(),
     newAnonymousId: () => randomUUID(),
   });
