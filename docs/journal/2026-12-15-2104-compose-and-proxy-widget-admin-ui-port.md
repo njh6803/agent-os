@@ -51,6 +51,14 @@
 
 이 반영으로 새로 쓴 사실 문장(PR 직전 리뷰에 밀 주장): "시간 제한을 30분으로 올렸다. 이 PC의 한 바퀴 14.3분", "방화벽이 처음부터 막는 서버에서는 운영자가 쓰는 주소에 대해서만 8444를 열어야 닿는다", "메모리 제한은 두지 않는다. 오래 띄운 이 서비스의 메모리를 재지 않아 값을 고를 근거가 모자라다", "인코딩 우회 응답은 300 이상 500 미만이다".
 
+## PR 직전 리뷰(CodeRabbit CLI)
+
+인계받은 세션이 PR 앞에 `coderabbit-review` 서브에이전트를 돌렸다. `coderabbit auth status`의 `Seat:` 줄은 `not assigned`(Plan Free, CLI 0.7.5)였고 리뷰는 끝까지 돌았다(지적 4건, 변경 파일 38개라 한도에 걸리지 않았다). 지적마다 파일을 열어 확인했다.
+
+- **고쳤다 (Minor 셋, 모두 문서).** 루트 `README.md`의 `deploy/` 설명이 위젯 관리 화면 이미지에도 컨텍스트는 저장소 루트이고 인자는 `APP_VERSION`이라는 문장을 붙여 Dockerfile 머리 주석(컨텍스트 `web/`, 인자 `IMAGE_VERSION`·`IMAGE_REVISION`·`IMAGE_SOURCE`)과 어긋났다. 이미지별로 갈라 적었다. `deploy/standalone/README.md`의 터널 절차는 "위젯 테스트 페이지" 링크가 내 PC의 443으로 가는데 443 터널이 없는 점을 적고 두 길(443 터널 더하기, `WIDGET_ADMIN_UI_PORTAL_URL` 채우기)을 더했다. 업그레이드 노트의 터널 명령은 8443 터널도 함께 열라고 더했다(로그인이 8443에서 이뤄지기 때문이다).
+- **오탐 하나.** `e2e/stack.ts`의 `repositoryName("widget-admin-ui")`가 해석되지 않는다는 Major 지적은 `tools/release_ci.py`의 `IMAGES`와 `docker-bake.hcl`에 그 이름이 있어 오탐이다.
+- 보안·버그·성능 축의 유효 지적은 없었다.
+
 ## 커밋
 
 - 브랜치 끝 커밋 `feat!: 단독 compose와 프록시에 위젯 관리 화면을 더한다 (portal-admin 14)`(파일 38개). pre-commit이 모두 통과했다(`checks` 묶음 799.0초: web-verify 449.6초, pytest 796.5초, 헌법 판 검사와 변이 표 검사 포함). 이 커밋의 pre-commit이 손으로 치는 다섯(pytest, pyright, lint-imports, web verify, ruff 둘)을 갈음한다. ruff는 위 "확인한 것"에서 손으로 쳤다.
