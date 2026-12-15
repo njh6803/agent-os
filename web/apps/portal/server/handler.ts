@@ -303,9 +303,10 @@ async function refresh(request: PortalRequest, context: PortalContext): Promise<
 }
 
 /**
- * 사이트 끝점은 들어온(운영자로 로그인한) 브라우저에만 답한다. 차례는 이렇다. 요청 출처를 보고(알려진 익명 사이트의 POST 만.
- * 다른 사이트에서 일으킨 요청이 Agent OS 를 부르게 하지 않는다), 로그인을 묻고, 그다음에야 사이트가 있는지, 로그인 사이트인지,
- * 메서드가 맞는지를 가린다. 들어오지 않은 브라우저에는 사이트가 있는지도 알리지 않는다.
+ * 사이트 끝점은 들어온(운영자로 로그인한) 브라우저에만 답한다. 차례는 이렇다. 요청 출처를 보고(모든 POST 에. 사이트가 있는지와
+ * 상관없이 같은 검사를 해야 출처가 어긋난 요청에 사이트가 있는지 드러나지 않는다. 다른 사이트에서 일으킨 요청이 Agent OS 를
+ * 부르게 하지도 않는다), 로그인을 묻고, 그다음에야 사이트가 있는지, 로그인 사이트인지, 메서드가 맞는지를 가린다.
+ * 들어오지 않은 브라우저에는 사이트가 있는지도 알리지 않는다.
  */
 async function siteEndpoint(
   request: PortalRequest,
@@ -318,7 +319,7 @@ async function siteEndpoint(
     return notFound();
   }
   const site = context.sites.find((candidate) => candidate.name === name);
-  if (request.method === "POST" && site !== undefined && site.assurance !== "login") {
+  if (request.method === "POST") {
     const allowed =
       endpoint === "acknowledgement"
         ? fetchSiteAllows(request) && request.headers["origin"] === context.publicOrigin

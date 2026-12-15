@@ -12,7 +12,7 @@
 
 ## 한 일
 
-- 서버: `server/agent-os.ts`(Agent OS의 `/auth/me`와 `/auth/refresh`를 부르는 얇은 층, 제한 시간 2초, 쿠키 항아리 없음), `server/handler.ts`(`/portal/me`, `/portal/refresh`, 사이트 끝점의 차례를 정규식 매치, 익명 사이트 POST의 출처 검사, 로그인 질문, 사이트 없음, 로그인 사이트, 메서드, 처리의 순서로 정함), `server/serve.ts`(`Set-Cookie`를 줄마다 그대로 되돌림, 처리기가 거부해도 500). `web/packages/api-client`에 `createLoginClient`를 더했다.
+- 서버: `server/agent-os.ts`(Agent OS의 `/auth/me`와 `/auth/refresh`를 부르는 얇은 층, 제한 시간 2초, 쿠키 항아리 없음), `server/handler.ts`(`/portal/me`, `/portal/refresh`, 사이트 끝점의 차례를 정규식 매치, 모든 POST의 출처 검사(PR 직전 CodeRabbit 리뷰 뒤에 익명 사이트만에서 넓혔다, 아래), 로그인 질문, 사이트 없음, 로그인 사이트, 메서드, 처리의 순서로 정함), `server/serve.ts`(`Set-Cookie`를 줄마다 그대로 되돌림, 처리기가 거부해도 500). `web/packages/api-client`에 `createLoginClient`를 더했다.
 - 설정: `server/config.ts`가 판 "3"과 `agent_os_url`(필수), `admin_url`(선택, 기본은 공개 출처의 호스트에 :8443)을 받는다. 판 "2"는 고치는 방법과 함께 거절한다.
 - 페이지: `server/page.ts`가 사이트 값 없이 숨은 띠·문(가/나/다)·사이트 화면을 내고, `browser/portal.ts`가 "들어온 사람"을 물어 화면을 가른다. 401이면 갱신을 하나만 나눠 쓰고, 갱신이 받아졌을 때만 한 번 다시 보낸다.
 - 단독 배포: `deploy/standalone/portal/portal.toml`과 `README.md`를 판 "3"으로 고쳤고, e2e의 설정 짓기(`files.ts`)도 판 "3"과 `agent_os_url`로 올렸다.
@@ -105,3 +105,13 @@ Critical과 Major는 없었다. Minor: (1) `e2e/stack.ts` 주석이 없는 `e2e/
 | `api-client`를 기준 그대로 두고 새 입구 `login.ts`를 더한 상태(지금 상태) | 세 번 쳤다. 두 사례를 한 번씩 친 것은 6건 중 5건 통과(`chat-write.e2e.ts:57` 실패), 세 번씩 되풀이한 것은 6건 모두 실패, 이어서 되풀이한 것은 6건 모두 통과 |
 
 기준 상태에서도 실패가 나므로 이 변경이 원인이라는 증거는 없다. 이 두 사례는 5초 안에 모델이 끝나기를 기다리는 시간 의존 사례라 흔들린다(어림. 모델 호출의 지연을 따로 재지는 않았다). 원인을 `index.ts`의 `.ts` 확장자로 단정하지 않는다. 다만 앞 세션이 `index.ts`·`clients.ts`·`stream.ts`와 두 테스트 파일에 `.ts` 확장자를 붙여 관리 화면이 읽는 입구를 바꿨던 것은 그대로 두면 이 PR이 필요 이상으로 넓다. 그래서 포털 서버만 쓰는 클라이언트를 새 입구 `@agent-os/api-client/login`(`src/login.ts`)으로 따로 두고, 입구와 기존 파일은 기준 그대로 되돌렸다. 시험은 `login.test.ts`와 `login.test-d.ts`로 옮겼다. 패키지의 `tsconfig.json`에는 `allowImportingTsExtensions`를 더했다(`login.ts`의 생성 타입 import가 `.ts` 확장자를 쓰고, 포털의 타입 검사가 `nodenext`라 그 확장자를 요구한다). 이 구조의 관리 화면 e2e 결과는 위 표의 마지막 줄이 전부이고, 전체 21건을 이 구조로 한 번에 다시 치지는 않았다. CI의 `e2e` 잡이 깨끗한 체크아웃으로 다시 잰다.
+
+## PR 직전 리뷰(CodeRabbit CLI)
+
+커밋과 dev 병합 뒤 `coderabbit review --agent --include-untracked --base origin/dev`가 끝까지 돌아 `review_completed`를 냈다(`Seat: not assigned`, `Plan: Free`에서도 돈 것은 운영 규약에 적힌 대로다). 변경 파일 52개라 `--dir`로 좁히지 않았다. 지적은 Minor 셋이다. Critical과 Major는 없었다.
+
+- 유효, 고침: `server/handler.ts`의 사이트 끝점이 출처 검사를 알려진 익명 사이트의 POST에만 걸어, 로그인하지 않고 출처가 어긋난 POST가 사이트에 따라 403(익명·둘 다 모드 사이트)과 401(없는 사이트, 로그인 모드 사이트)로 갈렸다. 코드 주석과 티켓이 말한 대로 들어오지 않은 브라우저에 사이트가 있는지 드러났다. 새는 것은 사이트 이름뿐이라 영향은 작다. 출처 검사를 모든 POST에 걸었다(끝점 종류로만 가른다). 곁효과: 출처 머리가 없는 로그인 사이트의 확인 POST는 로그인 안내 대신 출처 거절 문구를 받는다(상태 403은 같다. 실제 브라우저는 같은 출처의 POST에도 `Origin`을 싣는다). 기존 시험(`로그인 사이트의 세 끝점은 …`)의 문구 기대를 그 사례에 맞게 갈랐다. 새 시험 `출처가 어긋난 POST 는 로그인하지 않았어도 …`가 일곱 경로(익명, 둘 다, 로그인, 없는 사이트의 두 끝점)가 끝점마다 같은 답을 받고 Agent OS를 부르지 않는 것을 본다. 변이 표 `endpoints_mutations.toml` 17번(옛 조건으로 되돌리면 `/portal/sites/gate/token: expected 401 to be 403`으로 빨갛다)으로 빨강을 봤고, 서버 단위 시험은 287건이 통과했다.
+- 유효, 고침: `deploy/standalone/README.md`의 SSH 터널 절에 터널로 관리 화면에 로그인한 뒤 위젯 테스트 페이지로 돌아오는 순서가 없었다. hosts 줄이 남으면 `<이름>`의 443도 내 PC로 풀려 위젯 테스트 페이지가 열리지 않는다. 줄을 지우고 터널을 닫은 뒤 `https://<이름>/`을 새로 여는 순서를 적었다. 쿠키가 포트를 가리지 않아 로그인이 유지될 것이라는 점은 재 보지 않았다고 README에 적었다.
+- 보류: `browser/portal.ts`의 `refreshOnce()`는 진행 중인 갱신만 나눠 써서, 갱신이 끝난 뒤에 도착한 낡은 401이 갱신을 한 번 더 일으킬 수 있다. 호출이 하나 더 나가는 정도이고(브라우저가 새 쿠키를 갖고 있어 두 번째 갱신도 대개 받아진다), "들어온 사람"을 먼저 묻고 위젯이 그 뒤에 붙어 요청이 겹칠 일이 드물다. Agent OS가 갱신 토큰 재사용을 막는지는 열어 보지 못했다. 고치는 값(갱신 세대 번호)은 작지 않고 Agent OS 쪽 확인이 먼저라 이번에는 두고 PR 체크리스트에 적는다.
+
+반영 뒤 `pnpm -C web/apps/portal exec playwright test`: 52건 통과(3.8분). 나머지 검사는 이 수정 커밋의 pre-commit 결과로 갈음한다.

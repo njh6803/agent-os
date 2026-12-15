@@ -24,6 +24,7 @@ const OTHER_ID = "9c1d7e22-0b3f-4a58-8d2e-6f4a1b9c3d70";
 const FRESH_ID = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
 const NOW_MS = 1_800_000_000_000;
 const LOGIN_NOTICE = "이 사이트는 로그인이 필요합니다. 로그인은 아직 제공하지 않습니다.";
+const ORIGIN_REFUSED = "허용하지 않는 출처입니다.";
 const SIGNED_OUT = { status: "signed-out" };
 const UNVERIFIED = { status: "unverified" };
 
@@ -567,7 +568,12 @@ test("로그인 사이트의 세 끝점은 메서드와 쿠키와 Origin 과 상
       expect(response.headers["Content-Type"], `${method} ${path}`).toBe(
         "text/plain; charset=utf-8",
       );
-      expect(response.body, `${method} ${path}`).toBe(LOGIN_NOTICE);
+      // 출처는 모든 POST 가 먼저 본다. 고지 확인은 Origin 이 공개 출처와 같아야 하므로 머리가 없으면 출처 거절이 먼저 온다.
+      const originRefusedFirst =
+        method === "POST" && path.endsWith("/acknowledgement") && extras.headers === undefined;
+      expect(response.body, `${method} ${path}`).toBe(
+        originRefusedFirst ? ORIGIN_REFUSED : LOGIN_NOTICE,
+      );
       expect(response.headers["Set-Cookie"], `${method} ${path}`).toBeUndefined();
     }
   }
@@ -797,6 +803,35 @@ test("토큰과 고지 확인의 기록은 들어오지 않았으면 401 이고 
     expect(json(response), path).toEqual(SIGNED_OUT);
     expect(response.headers["Set-Cookie"], path).toBeUndefined();
     expect(response.headers["Cache-Control"], path).toBe("no-store");
+  }
+  expect(stub.requests).toEqual([]);
+});
+
+test("출처가 어긋난 POST 는 로그인하지 않았어도 사이트가 있든 없든 모드가 어떻든 같은 403 이고 Agent OS 를 부르지 않는다", async () => {
+  const wrongOrigin = { origin: "http://evil.example", "sec-fetch-site": "cross-site" };
+  const answersByEndpoint = new Map<string, Set<string>>();
+
+  for (const path of [
+    "/portal/sites/demo/token",
+    "/portal/sites/wide/token",
+    "/portal/sites/gate/token",
+    "/portal/sites/missing/token",
+    "/portal/sites/demo/acknowledgement",
+    "/portal/sites/gate/acknowledgement",
+    "/portal/sites/missing/acknowledgement",
+  ]) {
+    const response = await call("POST", path, { ...LOCKED, headers: wrongOrigin });
+
+    expect(response.status, path).toBe(403);
+    expect(response.headers["Set-Cookie"], path).toBeUndefined();
+    const endpoint = path.slice(path.lastIndexOf("/") + 1);
+    const answers = answersByEndpoint.get(endpoint) ?? new Set<string>();
+    answers.add(`${String(response.status)} ${response.body}`);
+    answersByEndpoint.set(endpoint, answers);
+  }
+  expect([...answersByEndpoint.keys()].sort()).toEqual(["acknowledgement", "token"]);
+  for (const [endpoint, answers] of answersByEndpoint) {
+    expect(answers.size, endpoint).toBe(1);
   }
   expect(stub.requests).toEqual([]);
 });
