@@ -124,7 +124,7 @@ expect = "red"
 expect_output = ['name "refunds.issue 부르는 중"']
 
 [[mutation.edit]]
-file = "web/apps/widget/lib/conversation.ts"
+file = "web/packages/widget-ui/src/lib/conversation.ts"
 old = '''
         calling: withoutFirst(exchange.calling, item.tool),
 '''
@@ -141,7 +141,7 @@ expect = "red"
 expect_output = ['Unable to find role="alert"']
 
 [[mutation.edit]]
-file = "web/apps/widget/lib/conversation.ts"
+file = "web/packages/widget-ui/src/lib/conversation.ts"
 old = '''
           continueFrom: running.runId ?? state.continueFrom,
           reattach: null,
@@ -158,7 +158,7 @@ expect = "red"
 expect_output = ["expected [ [ …(2) ], [ …(2) ] ] to deeply equal"]
 
 [[mutation.edit]]
-file = "web/apps/widget/lib/conversation.ts"
+file = "web/packages/widget-ui/src/lib/conversation.ts"
 old = '''
         ...settle(state, { kind: "failed", cause: item.cause, runId: item.run_id }),
         reattach: null,
@@ -177,7 +177,7 @@ expect = "red"
 expect_output = ["to contain '로그인 정보를 받지 못했습니다.'"]
 
 [[mutation.edit]]
-file = "web/apps/widget/lib/conversation.ts"
+file = "web/packages/widget-ui/src/lib/conversation.ts"
 old = '''
         case 401:
           return settle(state, { kind: "unauthorized" });
@@ -193,7 +193,7 @@ expect = "red"
 expect_output = ["expected [ '도착 예정입니다.' ] to deeply equal [ 'orders.lookup 성공'"]
 
 [[mutation.edit]]
-file = "web/apps/widget/lib/conversation.ts"
+file = "web/packages/widget-ui/src/lib/conversation.ts"
 old = '''
       return announce(next, "note", `${item.tool} ${item.ok ? "성공" : "실패"}`);
 '''
@@ -231,7 +231,7 @@ expect = "red"
 expect_output = ["expected [ { …(3) } ] to deeply equal []"]
 
 [[mutation.edit]]
-file = "web/apps/widget/components/organisms/Composer.tsx"
+file = "web/packages/widget-ui/src/components/organisms/Composer.tsx"
 old = '''
             if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
 '''
@@ -247,7 +247,7 @@ expect = "red"
 expect_output = ["-note' to be null"]
 
 [[mutation.edit]]
-file = "web/apps/widget/lib/chars.ts"
+file = "web/packages/widget-ui/src/lib/chars.ts"
 old = '''
 const NEAR_LIMIT = 0.9;
 '''
@@ -263,7 +263,7 @@ expect = "red"
 expect_output = ["expected '19 / 20' to be '18 / 20'"]
 
 [[mutation.edit]]
-file = "web/apps/widget/lib/chars.ts"
+file = "web/packages/widget-ui/src/lib/chars.ts"
 old = '''
   return Array.from(text).length;
 '''
@@ -279,7 +279,7 @@ expect = "red"
 expect_output = ['to have property "disabled" with value true']
 
 [[mutation.edit]]
-file = "web/apps/widget/components/organisms/Composer.tsx"
+file = "web/packages/widget-ui/src/components/organisms/Composer.tsx"
 old = '''
   const sendable = !disabled && !blocked && !note.over && value.trim() !== "";
 '''
@@ -290,13 +290,13 @@ new = '''
 [[mutation]]
 name = "칸 아래 글만큼 버튼을 띄우지 않으면 NearLimit 의 정렬 단언이 빨갛다"
 runner = "stories"
-tests = ["apps/widget/components/pages/WidgetScreen.stories.tsx", "-t", "Near Limit"]
+tests = ["packages/widget-ui/src/components/pages/WidgetScreen.stories.tsx", "-t", "Near Limit"]
 expect = "red"
 # 칸 아래 글의 줄 높이 16px 와 사이 4px 가운데 4px 만큼 버튼이 입력창 아래 끝보다 내려간다.
 expect_output = ["expected 531 to be 527"]
 
 [[mutation.edit]]
-file = "web/apps/widget/components/organisms/Composer.tsx"
+file = "web/packages/widget-ui/src/components/organisms/Composer.tsx"
 old = '''
         <div style={{ marginBottom: lift }}>
 '''
@@ -309,13 +309,13 @@ new = '''
 [[mutation]]
 name = "끝을 보고 있었는지 보지 않고 늘 내리면 Scroll 스토리가 빨갛다"
 runner = "stories"
-tests = ["apps/widget/components/organisms/Conversation.stories.tsx", "-t", "Scroll"]
+tests = ["packages/widget-ui/src/components/organisms/Conversation.stories.tsx", "-t", "Scroll"]
 expect = "red"
 # 위로 올려 둔 뒤 새 내용이 와도 scrollTop 이 0 이어야 하는데 끝으로 내려간다.
 expect_output = ["to be +0 // Object.is equality"]
 
 [[mutation.edit]]
-file = "web/apps/widget/components/organisms/Conversation.tsx"
+file = "web/packages/widget-ui/src/components/organisms/Conversation.tsx"
 old = '''
     if (element !== null && atBottom.current) {
 '''
@@ -331,7 +331,7 @@ expect = "red"
 expect_output = ["expected [ <button …(2)>…(1)</button>, …(4) ] to deeply equal"]
 
 [[mutation.edit]]
-file = "web/apps/widget/components/organisms/Conversation.tsx"
+file = "web/packages/widget-ui/src/components/organisms/Conversation.tsx"
 old = '''
       aria-label="대화"
       tabIndex={0}
@@ -344,12 +344,12 @@ new = '''
 # 넘치는 내용이 있어야 axe 가 그 영역을 본다. 도구 줄 없는 끝난 교환이 넘치는 Scroll 이 그 자리다.
 name = "대화 영역이 포커스를 받지 않으면 도구 줄 없이 넘치는 대화의 axe 가 빨갛다"
 runner = "stories"
-tests = ["apps/widget/components/organisms/Conversation.stories.tsx", "-t", "Scroll"]
+tests = ["packages/widget-ui/src/components/organisms/Conversation.stories.tsx", "-t", "Scroll"]
 expect = "red"
 expect_output = ["scrollable-region-focusable"]
 
 [[mutation.edit]]
-file = "web/apps/widget/components/organisms/Conversation.tsx"
+file = "web/packages/widget-ui/src/components/organisms/Conversation.tsx"
 old = '''
       aria-label="대화"
       tabIndex={0}
@@ -391,7 +391,7 @@ expect = "red"
 expect_output = ['<button type="button" …(1)>…(1)</button> to have property "disabled" with value true']
 
 [[mutation.edit]]
-file = "web/apps/widget/components/organisms/FailureAlert.tsx"
+file = "web/packages/widget-ui/src/components/organisms/FailureAlert.tsx"
 old = '''
       <Button key={step} variant="secondary" disabled={retryBlocked} onClick={onRetry}>
 '''
@@ -407,7 +407,7 @@ expect = "red"
 expect_output = ['<textarea …(4)></textarea> to have property "disabled" with value true']
 
 [[mutation.edit]]
-file = "web/apps/widget/components/pages/WidgetScreen.tsx"
+file = "web/packages/widget-ui/src/components/pages/WidgetScreen.tsx"
 old = '''
     received !== "ready" ||
     paused ||
@@ -424,7 +424,7 @@ expect = "red"
 expect_output = ["expected null to be 'false'"]
 
 [[mutation.edit]]
-file = "web/apps/widget/components/pages/WidgetScreen.tsx"
+file = "web/packages/widget-ui/src/components/pages/WidgetScreen.tsx"
 old = '''
           <div role="status" aria-atomic="false" className="sr-only">
 '''
@@ -462,7 +462,7 @@ expect = "red"
 expect_output = ['Unable to find role="alert"']
 
 [[mutation.edit]]
-file = "web/apps/widget/lib/conversation.ts"
+file = "web/packages/widget-ui/src/lib/conversation.ts"
 old = '''
     case "ended":
       return settleError(state);

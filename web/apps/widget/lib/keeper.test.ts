@@ -2,7 +2,7 @@
 // 다시 쓰는 규칙", "묻는 때가 겹칠 때와 401"). 사이트는 직접 만든 통로 하나로 흉내 내고, 시간은 가짜 시계로 돌린다.
 
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import type { TokenAnswer, TokenReason } from "./answer";
+import type { TokenAnswer, TokenReason } from "@agent-os/widget-ui";
 import { createKeeper } from "./keeper";
 import { siteToken } from "../testing/site";
 

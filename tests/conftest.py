@@ -58,7 +58,7 @@ CHECKOUT = Path(run_hooks.__file__).resolve().parents[1]
 DATABASE_PREFIX = "agent_os"
 
 # 실제 모델을 부르는 시험의 마커. `llm` 은 원칙 I 의 판정이고 `llm_widget` 과 `llm_portal` 은 위젯
-# e2e 와 위젯 미리보기 페이지 e2e 를 감싸며, `llm_local` 은 빌린 모델 서버(로컬 모델)에 붙는 calc
+# e2e 와 위젯 테스트 페이지 e2e 를 감싸며, `llm_local` 은 빌린 모델 서버(로컬 모델)에 붙는 calc
 # 시험이다.
 _LLM_MARKERS = ("llm", "llm_widget", "llm_portal", "llm_local")
 

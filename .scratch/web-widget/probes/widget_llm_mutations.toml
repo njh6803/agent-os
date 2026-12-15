@@ -53,7 +53,7 @@ expect = "red"
 expect_output = ["zqxj'] 이 트레이스의 run_finished 출력 ['"]
 
 [[mutation.edit]]
-file = "web/apps/widget/components/organisms/Conversation.tsx"
+file = "web/packages/widget-ui/src/components/organisms/Conversation.tsx"
 old = '''
             <Markdown text={outcome.output} />
 '''

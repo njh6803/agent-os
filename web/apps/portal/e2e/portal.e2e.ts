@@ -1,5 +1,5 @@
-// 위젯 미리보기 페이지 e2e 의 사례(pilot-portal 티켓 06 의 몫, widget-login-state 티켓 12 에서 고침). 준비가 띄운 실제 위젯
-// 미리보기 페이지와 위젯을 실제 브라우저로 연다. 페이지는 위젯에 사이트 이름만 넘기고, 제목과 소개 글과 테마와 모드와 고지는
+// 위젯 테스트 페이지 e2e 의 사례(pilot-portal 티켓 06 의 몫, widget-login-state 티켓 12 에서 고침). 준비가 띄운 실제 위젯
+// 테스트 페이지와 위젯을 실제 브라우저로 연다. 페이지는 위젯에 사이트 이름만 넘기고, 제목과 소개 글과 테마와 모드와 고지는
 // 위젯이 위젯 관리 서버에서 받은 위젯 설정으로 그린다.
 
 import { expect, test } from "@playwright/test";
@@ -98,7 +98,7 @@ test("페이지 배경은 기기 설정을 따르고 위젯의 모드와 무관�
   expect(dark).not.toBe(light);
 });
 
-test("루트로 들어오면 질의를 지킨 채 위젯 미리보기 페이지로 넘어간다", async ({ page }) => {
+test("루트로 들어오면 질의를 지킨 채 위젯 테스트 페이지로 넘어간다", async ({ page }) => {
   await page.goto(`${stack().portalOrigin}/?site=${SECOND.name}`);
 
   await expect(page).toHaveURL(`${stack().portalOrigin}/portal/?site=${SECOND.name}`);

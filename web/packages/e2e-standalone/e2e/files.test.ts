@@ -49,7 +49,7 @@ test("사이트 파일은 사이트마다 항목 하나이고 허용 출처와 �
   });
 });
 
-test("위젯 미리보기 페이지 설정은 0.0.0.0 의 3000 에 서고 개인 키를 설정 폴더의 keys 에서 읽는다", () => {
+test("위젯 테스트 페이지 설정은 0.0.0.0 의 3000 에 서고 개인 키를 설정 폴더의 keys 에서 읽는다", () => {
   const parsed = parse(portalConfigToml({ origin: "https://localhost", kid: "k1", sites: [SITE] }));
   expect(parsed).toMatchObject({
     portal: {
@@ -61,7 +61,7 @@ test("위젯 미리보기 페이지 설정은 0.0.0.0 의 3000 에 서고 개인
   });
 });
 
-test('위젯 미리보기 페이지 설정은 판 "2" 이고 사이트마다 이름과 발급자와 신원 확인 방식만 든다', () => {
+test('위젯 테스트 페이지 설정은 판 "2" 이고 사이트마다 이름과 발급자와 신원 확인 방식만 든다', () => {
   const parsed = parse(portalConfigToml({ origin: "https://localhost", kid: "k1", sites: [SITE] }));
 
   expect(parsed).toMatchObject({ schema_version: "2" });

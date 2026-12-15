@@ -7,11 +7,24 @@
 // 2. 요청 하나를 연다(`open`). 다시 쓴 토큰이 401 이면 든 것을 버리고 한 번 새로 물어 같은 요청을 다시 보낸다. 그 밖의
 //    거절은 상태 코드를 lib/rejection 의 걸음으로 옮겨 밟는다.
 // 3. 받아들여지면 스트림을 끝까지 넘긴다(`pump`). 닫히거나 읽다 끊기거나 45초 동안 아무것도 오지 않으면 돌아온다.
-// 4. 그 실행에서 마지막으로 받은 항목으로 갈라(lib/reconnect), 결말 전에 끊겼으면 다시 잇는다.
+// 4. 그 실행에서 마지막으로 받은 항목으로 갈라(패키지 lib/reconnect), 결말 전에 끊겼으면 다시 잇는다.
 //
 // 일 하나는 `Session` 하나를 받는다. 새 요청, 새 대화, 위젯이 걷히는 것이 그 신호를 끊고, 끊은 뒤에 온 결과는 부르는
 // 쪽(useConversation)이 버린다.
 
+import {
+  bundleOf,
+  conversationOf,
+  endingOf,
+  reconnectDelay,
+  SILENCE_MS,
+  startWait,
+  type Action,
+  type Bundle,
+  type Reconnect,
+  type Restore,
+  type Saved,
+} from "@agent-os/widget-ui";
 import {
   RunRejected,
   sendDecision,
@@ -22,10 +35,7 @@ import {
   type EndUserItem,
 } from "../../api/runs";
 import type { Connection } from "../../lib/connection";
-import type { Action } from "../../lib/conversation";
 import type { Used } from "../../lib/keeper";
-import { startWait } from "../../lib/limit";
-import { endingOf, reconnectDelay, SILENCE_MS, type Reconnect } from "../../lib/reconnect";
 import {
   decisionStep,
   ERRORS_UNTIL_LOST,
@@ -34,7 +44,6 @@ import {
   runStep,
   subscriptionStep,
 } from "../../lib/rejection";
-import { bundleOf, conversationOf, type Bundle, type Saved } from "../../lib/storage";
 
 type Frames = AsyncGenerator<EndUserFrame, void, undefined>;
 
@@ -662,12 +671,11 @@ async function reconnect(
   }
 }
 
-/** 되돌린 뒤 화면이 설 자리. */
-export type Restored =
-  /** 토큰을 받지 못했다. 저장을 지우지도 그리지도 않는다. */
-  | "unauthorized"
-  /** 그렸다. 묶음이 달랐으면 빈 화면이다. */
-  | "ready";
+/**
+ * 되돌린 뒤 화면이 설 자리. 화면이 읽는 `Restore` 에서 진행 중인 `loading` 을 뺀 것이다(`unauthorized` 와 `ready` 의 뜻은
+ * 그 타입의 설명).
+ */
+export type Restored = Exclude<Restore, "loading">;
 
 /**
  * 저장한 대화를 되돌린다(명세 "저장"의 묶음 견주기). 먼저 토큰을 받아 그 묶음을 저장한 것과 견준 뒤에 그린다. 같으면

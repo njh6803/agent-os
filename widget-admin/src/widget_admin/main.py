@@ -62,6 +62,7 @@ from widget_admin.database import (
     parse_database_url,
 )
 from widget_admin.exit_codes import EXIT_FAILED, EXIT_FINISHED
+from widget_admin.operator_login import AGENT_OS_URL_ENV, parse_agent_os_url
 from widget_admin.server import create_app
 
 DEFAULT_HOST = "127.0.0.1"
@@ -121,6 +122,15 @@ UNREADABLE_DATABASE_URL_DIAGNOSTIC = (
     " postgresql://계정:비밀번호@호스트:포트/데이터베이스 꼴이어야 합니다.\n"
     "  값에는 비밀번호가 들어 있어 여기 찍지 않습니다. 비밀번호에 @ 가 들면 주소를 읽지 못하므로,"
     " 비밀번호는 영문자와 숫자만 씁니다."
+)
+# Agent OS 서버의 주소의 진단도 높임말이고 데이터베이스 주소의 글과 같은 꼴이다. 값이 없는 것과 읽지
+# 못한 것을 한 글로 말한다. 주소에 사용자 정보가 들 수 있어 값은 싣지 않는다(원칙 V).
+NO_AGENT_OS_URL_DIAGNOSTIC = (
+    f"{AGENT_OS_URL_ENV} 이 비어 있거나 읽지 못했습니다. widget-admin 의 serve 는 로그인을 확인할"
+    " Agent OS 서버의 주소가 있어야 뜹니다.\n"
+    "  http:// 나 https:// 로 시작하는 서버의 주소 하나여야 하고,"
+    " 경로, 사용자 정보, 쿼리, 조각은 들 수 없습니다. 값은 여기 찍지 않습니다.\n"
+    "  단독 배포에서는 compose 가 이 값을 줍니다."
 )
 
 
@@ -203,13 +213,16 @@ def _serve(host: str, port: int, backups: Path) -> int:
     지어 앱에 넘기기만 한다. 닿는지와 표의 판은 앱의 수명이 열릴 때 가장 바깥 미들웨어가 본다.
     """
     database_url = _read_database_url()
+    agent_os_url = _read_agent_os_url()
     problems: list[str] = []
     binding = binding_problem(host, str(port), _container_network())
     if binding is not None:
         problems.append(binding)
     if isinstance(database_url, str):
         problems.append(database_url)
-    if problems or isinstance(database_url, str):
+    if agent_os_url is None:
+        problems.append(_agent_os_url_problem())
+    if problems or isinstance(database_url, str) or agent_os_url is None:
         sys.stderr.write("".join(f"{problem}\n" for problem in problems))
         return EXIT_FAILED
     # 서버 잠금은 설정을 다 확인한 뒤, 소켓을 열기 전에 쥔다(명세 "한 번에 하나")
@@ -220,7 +233,11 @@ def _serve(host: str, port: int, backups: Path) -> int:
     try:
         _sweep_on_start(volume)
         uvicorn.run(
-            create_app(database=_build_database(database_url), stderr=sys.stderr),
+            create_app(
+                database=_build_database(database_url),
+                stderr=sys.stderr,
+                agent_os_url=agent_os_url,
+            ),
             host=host,
             port=port,
             timeout_graceful_shutdown=SHUTDOWN_GRACE_SECONDS,
@@ -271,6 +288,20 @@ def _read_database_url() -> DatabaseUrl | str:
     if url is None:
         return UNREADABLE_DATABASE_URL_DIAGNOSTIC
     return url
+
+
+def _read_agent_os_url() -> str | None:
+    """환경 변수의 Agent OS 서버 주소를 읽는다. 읽었으면 주소, 없거나 못 읽었으면 `None`.
+
+    `serve` 만 읽는다. 로그인 확인이 이 주소로 가고, `migrate` 와 백업 명령은 Agent OS 를 부르지
+    않는다. 값이 없는 것과 읽지 못한 것은 같은 진단으로 멈춘다. 둘 다 운영자가 같은 자리를 고친다.
+    """
+    return parse_agent_os_url(os.environ.get(AGENT_OS_URL_ENV, ""))
+
+
+def _agent_os_url_problem() -> str:
+    """Agent OS 서버의 주소가 없거나 읽지 못했을 때의 멈출 때의 글. 값은 싣지 않는다."""
+    return NO_AGENT_OS_URL_DIAGNOSTIC
 
 
 def _build_database(url: DatabaseUrl) -> WidgetAdminDatabase:

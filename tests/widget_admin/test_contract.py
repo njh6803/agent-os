@@ -62,6 +62,73 @@ def test_판_표시는_필수_정수이고_한_값으로_못_박히지_않는다
     assert version == {"title": "Schema Version", "type": "integer"}
 
 
+def test_오류_코드의_어휘는_일곱이고_거절_한_줄은_까닭과_사이트를_필수로_싣는다() -> None:
+    schemas = _committed()["components"]["schemas"]
+    violation = schemas["Violation"]
+
+    assert schemas["ErrorCode"]["enum"] == [
+        "unauthorized",
+        "forbidden",
+        "invalid_request",
+        "not_found",
+        "conflict",
+        "service_unavailable",
+        "internal_error",
+    ]
+    assert set(violation["required"]) == {"field", "message", "reason", "site"}
+    assert violation["properties"]["reason"] == {"$ref": "#/components/schemas/Reason"}
+    assert violation["properties"]["site"]["anyOf"] == [{"type": "string"}, {"type": "null"}]
+    assert schemas["Reason"]["enum"] == [
+        "required",
+        "bad_format",
+        "too_long",
+        "malformed",
+        "not_url",
+        "url_userinfo",
+        "name_taken",
+        "issuer_taken",
+    ]
+
+
+def test_운영자용_경로는_지금_누구인지와_갱신_둘뿐이다() -> None:
+    paths = _committed()["paths"]
+    operator = {path: sorted(methods) for path, methods in paths.items() if "/operator" in path}
+
+    assert operator == {"/operator/me": ["get"], "/operator/refresh": ["post"]}
+    assert paths["/operator/me"]["get"]["operationId"] == "read_operator_me"
+    assert paths["/operator/refresh"]["post"]["operationId"] == "refresh_operator_login"
+
+
+def test_운영자용_경로의_401은_인증_요구_머리를_싣지_않는다() -> None:
+    """화면은 브라우저의 로그인 창이 아니라 자기 로그인 화면을 띄운다."""
+    paths = _committed()["paths"]
+
+    for path, method in (("/operator/me", "get"), ("/operator/refresh", "post")):
+        unauthorized = paths[path][method]["responses"]["401"]
+        assert "WWW-Authenticate" not in unauthorized.get("headers", {})
+        schema = unauthorized["content"]["application/json"]["schema"]
+        assert schema == {"$ref": "#/components/schemas/ErrorEnvelope"}
+
+
+def test_갱신_경로는_Set_Cookie_머리를_문서에_싣고_응답의_갈래를_다_적는다() -> None:
+    responses = _committed()["paths"]["/operator/refresh"]["post"]["responses"]
+
+    assert set(responses) == {"204", "401", "403", "500", "503"}
+    for status in ("204", "401"):
+        assert "Set-Cookie" in responses[status]["headers"]
+    for status in ("403", "500", "503"):
+        assert "headers" not in responses[status]
+
+
+def test_지금_누구인지_경로의_응답은_계정_이름_하나다() -> None:
+    schemas = _committed()["components"]["schemas"]
+    responses = _committed()["paths"]["/operator/me"]["get"]["responses"]
+
+    assert set(responses) == {"200", "401", "403", "500", "503"}
+    assert set(schemas["OperatorMe"]["properties"]) == {"name"}
+    assert schemas["OperatorMe"]["required"] == ["name"]
+
+
 def test_위젯_설정의_열쇠는_판_표시와_열아홉_칸이고_모두_필수다() -> None:
     settings = _committed()["components"]["schemas"]["WidgetSettings"]
 

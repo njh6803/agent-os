@@ -52,12 +52,12 @@ new = '''  return typed === "" ? returned : `${returned}\n${typed}`;'''
 [[mutation]]
 name = "만료 화면을 눌러도 다시 묻지 않으면 규칙 시험이 빨갛다"
 runner = "node"
-tests = ["apps/widget/lib/login.test.ts"]
+tests = ["packages/widget-ui/src/lib/login.test.ts"]
 expect = "red"
 expect_output = ["AssertionError: expected false to be true"]
 
 [[mutation.edit]]
-file = "web/apps/widget/lib/login.ts"
+file = "web/packages/widget-ui/src/lib/login.ts"
 old = '''answer.kind === "signed-out" || answer.kind === "expired");'''
 new = '''answer.kind === "signed-out");'''
 
@@ -69,7 +69,7 @@ expect = "red"
 expect_output = ["Unable to find an element with the text: 다시 로그인하면 이 대화를 이어 갈 수 있습니다."]
 
 [[mutation.edit]]
-file = "web/apps/widget/components/pages/WidgetScreen.tsx"
+file = "web/packages/widget-ui/src/components/pages/WidgetScreen.tsx"
 old = '''kept: draft.trim() !== "" };'''
 new = '''kept: true };'''
 
@@ -93,6 +93,6 @@ expect = "red"
 expect_output = ["AssertionError: expected <p></p> to be null"]
 
 [[mutation.edit]]
-file = "web/apps/widget/components/pages/WidgetScreen.tsx"
+file = "web/packages/widget-ui/src/components/pages/WidgetScreen.tsx"
 old = '''            summary={locked ? null : notice.summary}'''
 new = '''            summary={notice.summary}'''

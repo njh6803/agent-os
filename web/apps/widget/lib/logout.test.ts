@@ -1,11 +1,16 @@
 // 로그아웃의 판정과 창 없이 부르는 요청(widget-login-state 명세 "로그아웃", 티켓 08). 판정은 새로 받은 토큰 답 하나와 앞서 든
 // 주체로만 가르고, 요청의 모양은 하네스가 아니라 `fetch` 에 넘긴 인자로 본다.
 
+import {
+  bundleOf,
+  judgeLogout,
+  LOGOUT_TIMEOUT_MS,
+  readTokenAnswer,
+  requestLogout,
+  type TokenAnswer,
+} from "@agent-os/widget-ui";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { siteToken } from "../testing/site";
-import { readTokenAnswer, type TokenAnswer } from "./answer";
-import { judgeLogout, LOGOUT_TIMEOUT_MS, requestLogout } from "./logout";
-import { bundleOf } from "./storage";
 
 const ISSUER = "https://shop.example";
 

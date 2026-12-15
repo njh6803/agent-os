@@ -187,7 +187,7 @@ expect = "red"
 expect_output = ["role=\"group\" …(2)>…(1)</div> to be null"]
 
 [[mutation.edit]]
-file = "web/apps/widget/components/organisms/SettingsMenu.tsx"
+file = "web/packages/widget-ui/src/components/organisms/SettingsMenu.tsx"
 old = '''
     if (open && event.key === "Escape") {
 '''
@@ -203,7 +203,7 @@ expect = "red"
 expect_output = ["expected <body><div>…(1)</div></body> to be <button …(5)>…(1)</button>"]
 
 [[mutation.edit]]
-file = "web/apps/widget/components/organisms/SettingsMenu.tsx"
+file = "web/packages/widget-ui/src/components/organisms/SettingsMenu.tsx"
 old = '''
       event.stopPropagation();
       setOpen(false);
@@ -222,7 +222,7 @@ expect = "red"
 expect_output = ["role=\"group\" …(2)>…(1)</div> to be null"]
 
 [[mutation.edit]]
-file = "web/apps/widget/components/organisms/SettingsMenu.tsx"
+file = "web/packages/widget-ui/src/components/organisms/SettingsMenu.tsx"
 old = '''
       if (!inside) {
         setOpen(false);
@@ -239,7 +239,7 @@ expect = "red"
 expect_output = ["expected <body><div>…(1)</div></body> to be <button …(5)>…(1)</button>"]
 
 [[mutation.edit]]
-file = "web/apps/widget/components/organisms/SettingsMenu.tsx"
+file = "web/packages/widget-ui/src/components/organisms/SettingsMenu.tsx"
 old = '''
           if (active === null || active === document.body) {
             button.current?.focus({ preventScroll: true });
@@ -256,12 +256,12 @@ new = '''
 [[mutation]]
 name = "덮개가 서도 덮인 자리를 막지(inert) 않으면 빨갛다"
 runner = "stories"
-tests = ["apps/widget/components/pages/WidgetScreen.stories.tsx", "-t", "Covered"]
+tests = ["packages/widget-ui/src/components/pages/WidgetScreen.stories.tsx", "-t", "Covered"]
 expect = "red"
 expect_output = ["Received element is focused:"]
 
 [[mutation.edit]]
-file = "web/apps/widget/components/templates/WidgetFrame.tsx"
+file = "web/packages/widget-ui/src/components/templates/WidgetFrame.tsx"
 old = '''
         <div inert={overlay !== null} className="flex min-h-0 flex-1 flex-col">
 '''
@@ -272,12 +272,12 @@ new = '''
 [[mutation]]
 name = "덮개가 열려도 포커스가 안으로 들어가지 않으면 빨갛다"
 runner = "stories"
-tests = ["apps/widget/components/pages/WidgetScreen.stories.tsx", "-t", "Covered"]
+tests = ["packages/widget-ui/src/components/pages/WidgetScreen.stories.tsx", "-t", "Covered"]
 expect = "red"
 expect_output = ["Received: \"false\""]
 
 [[mutation.edit]]
-file = "web/apps/widget/components/organisms/Overlay.tsx"
+file = "web/packages/widget-ui/src/components/organisms/Overlay.tsx"
 old = '''
       (element.querySelector<HTMLElement>(TABBABLE) ?? element).focus();
 '''
@@ -287,12 +287,12 @@ new = '''
 [[mutation]]
 name = "덮개가 모달이라고 알리면 빨갛다"
 runner = "pages"
-tests = ["apps/widget/components/organisms/Overlay.test.tsx", "-t", "모달이라고 알리지 않으며"]
+tests = ["packages/widget-ui/src/components/organisms/Overlay.test.tsx", "-t", "모달이라고 알리지 않으며"]
 expect = "red"
 expect_output = ["expected 'true' to be null"]
 
 [[mutation.edit]]
-file = "web/apps/widget/components/organisms/Overlay.tsx"
+file = "web/packages/widget-ui/src/components/organisms/Overlay.tsx"
 old = '''
       role="dialog"
       aria-label={name}
@@ -306,12 +306,12 @@ new = '''
 [[mutation]]
 name = "스크롤하는 칸(tabindex 0)이 첫 포커스를 받지 못하면 빨갛다"
 runner = "pages"
-tests = ["apps/widget/components/organisms/Overlay.test.tsx", "-t", "스크롤하는 칸"]
+tests = ["packages/widget-ui/src/components/organisms/Overlay.test.tsx", "-t", "스크롤하는 칸"]
 expect = "red"
 expect_output = ["expected <button"]
 
 [[mutation.edit]]
-file = "web/apps/widget/components/organisms/Overlay.tsx"
+file = "web/packages/widget-ui/src/components/organisms/Overlay.tsx"
 old = '''
 textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 '''
@@ -322,12 +322,12 @@ textarea:not([disabled])';
 [[mutation]]
 name = "덮개가 닫혀도 포커스를 입력창으로 보내지 않으면 빨갛다"
 runner = "stories"
-tests = ["apps/widget/components/pages/WidgetScreen.stories.tsx", "-t", "Cover And Close"]
+tests = ["packages/widget-ui/src/components/pages/WidgetScreen.stories.tsx", "-t", "Cover And Close"]
 expect = "red"
 expect_output = ["Expected element with focus:"]
 
 [[mutation.edit]]
-file = "web/apps/widget/components/pages/WidgetScreen.tsx"
+file = "web/packages/widget-ui/src/components/pages/WidgetScreen.tsx"
 old = '''
               refocus={closedCount + askedCount}
 '''
@@ -344,7 +344,7 @@ expect = "red"
 expect_output = ["expected <button …(5)>…(1)</button> to be null"]
 
 [[mutation.edit]]
-file = "web/apps/widget/components/organisms/SettingsMenu.tsx"
+file = "web/packages/widget-ui/src/components/organisms/SettingsMenu.tsx"
 old = '''
         if (widgetRoot === undefined || !path.includes(widgetRoot)) {
           return;

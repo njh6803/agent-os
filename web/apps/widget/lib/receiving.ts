@@ -7,9 +7,9 @@
 //   "다시 시도" 는 실패한 받기만 다시 부른다(hooks/queries/receiving). 이미 받은 것은 다시 부르지 않는다.
 // - 위젯 설정이 null 이면(`site` 가 없어 받지 않는다) 값 파일 하나만 보고, 넷의 뜻은 같다.
 
+import type { WidgetSettings } from "@agent-os/widget-ui";
 import type { Receipt } from "./received";
 import type { RuntimeValues } from "./runtime";
-import type { WidgetSettings } from "./widgetSettings";
 
 export type Receiving =
   | { readonly status: "receiving" }

@@ -29,7 +29,7 @@ expect = "red"
 expect_output = ["> U+0085 만 든 사유는 '거부'가 막힌다", "> U+FEFF 만 든 사유는 '거부'가 막히지 않는다"]
 
 [[mutation.edit]]
-file = "web/apps/widget/lib/approval.ts"
+file = "web/packages/widget-ui/src/lib/approval.ts"
 old = '''
   return Array.from(reason).every((char) => PYTHON_SPACE.has(char));
 '''
@@ -61,7 +61,7 @@ expect = "red"
 expect_output = ["to have property \"disabled\" with value true"]
 
 [[mutation.edit]]
-file = "web/apps/widget/components/organisms/ApprovalCard.tsx"
+file = "web/packages/widget-ui/src/components/organisms/ApprovalCard.tsx"
 old = '''
             disabled={blocked || state.sending === "approve" || note.over || blankReason(reason)}
 '''
@@ -79,7 +79,7 @@ expect = "red"
 expect_output = ["Unable to find role=\"progressbar\" and name \"payments.refund 부르는 중\""]
 
 [[mutation.edit]]
-file = "web/apps/widget/lib/conversation.ts"
+file = "web/packages/widget-ui/src/lib/conversation.ts"
 old = '''
         approvals: [...exchange.approvals, approval],
         outcome: { kind: "paused" },
@@ -201,7 +201,7 @@ expect = "red"
 expect_output = ["2초 뒤에 다시 보낼…' to be"]
 
 [[mutation.edit]]
-file = "web/apps/widget/components/organisms/Composer.tsx"
+file = "web/packages/widget-ui/src/components/organisms/Composer.tsx"
 old = '''
   const { before, after } = limitSentence(wait.limit, wait.purpose);
 '''
@@ -217,7 +217,7 @@ expect = "red"
 expect_output = ["to have property \"disabled\" with value true"]
 
 [[mutation.edit]]
-file = "web/apps/widget/components/pages/WidgetScreen.tsx"
+file = "web/packages/widget-ui/src/components/pages/WidgetScreen.tsx"
 old = '''
         decisionBlocked={wait !== null && wait.purpose === "decide" && wait.remaining > 0}
 '''
@@ -233,7 +233,7 @@ expect = "red"
 expect_output = ["Received: \"이제 다시 보낼 수 있습니다.\""]
 
 [[mutation.edit]]
-file = "web/apps/widget/components/organisms/Composer.tsx"
+file = "web/packages/widget-ui/src/components/organisms/Composer.tsx"
 old = '''
     return wait.purpose === "decide" ? null : { kind: "notice", icon: "info", text: READY };
 '''
@@ -246,12 +246,12 @@ new = '''
 [[mutation]]
 name = "제목으로 포커스를 옮기며 대화를 굴리면 멈춤 화면의 스토리가 빨갛다"
 runner = "stories"
-tests = ["apps/widget/components/pages/WidgetScreen.stories.tsx", "-t", "^Paused$"]
+tests = ["packages/widget-ui/src/components/pages/WidgetScreen.stories.tsx", "-t", "^Paused$"]
 expect = "red"
 expect_output = ["to be less than or equal to 2"]
 
 [[mutation.edit]]
-file = "web/apps/widget/components/organisms/ApprovalCard.tsx"
+file = "web/packages/widget-ui/src/components/organisms/ApprovalCard.tsx"
 old = '''
       title.current?.focus({ preventScroll: true });
 '''
@@ -262,12 +262,12 @@ new = '''
 [[mutation]]
 name = "이미 결정된 카드가 포커스를 가져가면 결정 뒤 스토리가 빨갛다"
 runner = "stories"
-tests = ["apps/widget/components/organisms/ApprovalCard.stories.tsx", "-t", "Decided"]
+tests = ["packages/widget-ui/src/components/organisms/ApprovalCard.stories.tsx", "-t", "Decided"]
 expect = "red"
 expect_output = ["expected true to be false"]
 
 [[mutation.edit]]
-file = "web/apps/widget/components/organisms/ApprovalCard.tsx"
+file = "web/packages/widget-ui/src/components/organisms/ApprovalCard.tsx"
 old = '''
   const waited = useRef(state.kind === "waiting");
 '''
@@ -278,12 +278,12 @@ new = '''
 [[mutation]]
 name = "좁은 폭에서도 버튼을 나란히 세우면 기다림 스토리가 빨갛다"
 runner = "stories"
-tests = ["apps/widget/components/organisms/ApprovalCard.stories.tsx", "-t", "^Waiting$"]
+tests = ["packages/widget-ui/src/components/organisms/ApprovalCard.stories.tsx", "-t", "^Waiting$"]
 expect = "red"
 expect_output = ["ApprovalCard.stories.tsx:97:"]
 
 [[mutation.edit]]
-file = "web/apps/widget/components/organisms/ApprovalCard.tsx"
+file = "web/packages/widget-ui/src/components/organisms/ApprovalCard.tsx"
 old = '''
         <div className="grid gap-2 @wide:flex @wide:justify-end">
 '''

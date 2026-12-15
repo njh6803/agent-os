@@ -1,5 +1,5 @@
 // 대화를 돌린다. 요청마다 임베드가 준 길(lib/connection)로 토큰을 받아(든 토큰이 끝나지 않았으면 그것을 다시 쓴다) 최종
-// 사용자 경로로 실행을 일으키고, 스트림의 항목을 대화의 규칙(lib/conversation)에 넘긴다. 뜰 때와 돌아온 신호에는 요청과
+// 사용자 경로로 실행을 일으키고, 스트림의 항목을 대화의 규칙(패키지 lib/conversation)에 넘긴다. 뜰 때와 돌아온 신호에는 요청과
 // 상관없이 토큰을 묻고, 주체가 바뀌었으면 대화를 비운다(`useTokenWatch`). 비동기 일(시작·이어 가기, 결정, 다시 잇기,
 // 되돌리기)은 drivers 가 하고, 이 훅은 그 일의 자리와 화면의 상태를 든다. 열린 일은 하나이고, 새 요청이나 결정이 앞의
 // 것을 끊고 자리를 잇는다. 새 대화와 위젯이 걷히는 것(iframe 페이지를 떠나거나 사이트가 요소를 뗀다)도 그것을 끊는다.
@@ -17,44 +17,34 @@
 // 저장(lib/storage). 처음 그릴 때 저장한 대화가 있으면 토큰을 받아 묶음을 견주기 전에는 진행 표시만 보인다(`restore`).
 // 그 뒤로는 대화가 바뀔 때마다 저장한다. 토큰을 받지 못해 그리지 못한 동안에는 저장을 건드리지 않는다.
 
-import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState } from "react";
-import type { DecisionBody } from "../../api/runs";
-import type { TokenAnswer } from "../../lib/answer";
-import type { Connection } from "../../lib/connection";
-import {
-  INITIAL,
-  reduce,
-  waitingApproval,
-  type Conversation,
-  type Decision,
-} from "../../lib/conversation";
-import { remainingAt, startWait, untilNextTick, type LimitWait } from "../../lib/limit";
-import type { Reconnect } from "../../lib/reconnect";
 import {
   bundleOf,
+  INITIAL,
   load,
+  reduce,
+  remainingAt,
   remove,
   sameBundle,
   save,
   sessionStore,
   snapshotOf,
+  startWait,
   storageKey,
+  untilNextTick,
+  waitingApproval,
   type Bundle,
-} from "../../lib/storage";
-import {
-  decide as runDecision,
-  restore as restoreSaved,
-  run,
-  type Restored,
-  type Session,
-} from "./drivers";
+  type Conversation,
+  type Decision,
+  type LimitWait,
+  type Reconnect,
+  type Restore,
+  type TokenAnswer,
+} from "@agent-os/widget-ui";
+import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState } from "react";
+import type { DecisionBody } from "../../api/runs";
+import type { Connection } from "../../lib/connection";
+import { decide as runDecision, restore as restoreSaved, run, type Session } from "./drivers";
 import { useTokenWatch } from "./useTokenWatch";
-
-/**
- * 저장한 대화를 되돌린 자리. `loading` 은 토큰을 받아 묶음을 견주는 중이라 진행 표시만 보인다. 되돌린 뒤의 자리는
- * drivers 의 `Restored` 다.
- */
-export type Restore = "loading" | Restored;
 
 export interface ConversationControls {
   readonly conversation: Conversation;

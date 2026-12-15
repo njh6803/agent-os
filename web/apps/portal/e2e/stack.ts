@@ -1,7 +1,7 @@
 /**
- * 위젯 미리보기 페이지 e2e 의 준비(globalSetup, pilot-portal 티켓 06). 실제 `serve`(픽스처 플러그인), 실제 위젯 관리 서버와
- * 그 데이터베이스(사이트마다 위젯 설정 한 줄을 넣는다), 실제 위젯 Next, 실제 위젯 미리보기 페이지, 넷을 한 출처 아래에 모으는
- * 같은 출처의 중계, 폼으로 확인 끝점을 부르는 다른 출처의 페이지를 띄운다. 프로세스와 서버를 띄우고 거두는 몸통은 패키지 `@agent-os/e2e-stack` 이 내고, 여기에는 위젯 미리보기 페이지만의 몫(설정과
+ * 위젯 테스트 페이지 e2e 의 준비(globalSetup, pilot-portal 티켓 06). 실제 `serve`(픽스처 플러그인), 실제 위젯 관리 서버와
+ * 그 데이터베이스(사이트마다 위젯 설정 한 줄을 넣는다), 실제 위젯 Next, 실제 위젯 테스트 페이지, 넷을 한 출처 아래에 모으는
+ * 같은 출처의 중계, 폼으로 확인 끝점을 부르는 다른 출처의 페이지를 띄운다. 프로세스와 서버를 띄우고 거두는 몸통은 패키지 `@agent-os/e2e-stack` 이 내고, 여기에는 위젯 테스트 페이지만의 몫(설정과
  * 사이트 파일, 두 번째 앱 프로세스, 출처의 모양)이 남는다. 선례는 위젯 e2e 의 준비(`apps/widget/e2e/stack.ts`)다.
  *
  * 기본은 모델을 부르지 않는다. 실제 모델 e2e(티켓 09)를 감싸는 파이썬 시험이 `LLM_ENV` 를 `1` 로 주면 둘이 더해진다. 임시
@@ -9,16 +9,16 @@
  * 그것이고 사이트 파일의 에이전트에도 든다). 그 에이전트만 모델을 부르고, 키는 serve 환경이 물려준다. 그 시험이
  * `TRACES_ENV` 로 준 자리에 serve 가 트레이스를 남기고, 주지 않으면 작업 폴더에 남겨 끝에 지운다.
  *
- * - 출처는 모두 `*.localhost` 호스트 이름이다. 위젯 미리보기 페이지는 `portal.localhost`(중계의 포트), 다른 출처의 페이지는
- *   `other.localhost`, 사이트 하나만 적은 둘째 위젯 미리보기 페이지는 `second.localhost` 이고 포트로 가른다. 이름 풀기는 Playwright
- *   설정이 맡는다. 첫 위젯 미리보기 페이지의 `public_origin` 은 중계의 주소이고 사이트 파일의 모든 사이트가 그것과 둘째 출처를 허용
- *   출처로 든다. 둘째 위젯 미리보기 페이지는 중계를 거치지 않고 제 주소로 열고, 그 `public_origin` 이 둘째 출처다.
- * - 사이트는 넷이다(`sites.ts`). 키 쌍은 `node:crypto` 가 짓고 개인 키는 작업 폴더의 파일로만 간다. 위젯 미리보기 페이지의 `kid` 는
+ * - 출처는 모두 `*.localhost` 호스트 이름이다. 위젯 테스트 페이지는 `portal.localhost`(중계의 포트), 다른 출처의 페이지는
+ *   `other.localhost`, 사이트 하나만 적은 둘째 위젯 테스트 페이지는 `second.localhost` 이고 포트로 가른다. 이름 풀기는 Playwright
+ *   설정이 맡는다. 첫 위젯 테스트 페이지의 `public_origin` 은 중계의 주소이고 사이트 파일의 모든 사이트가 그것과 둘째 출처를 허용
+ *   출처로 든다. 둘째 위젯 테스트 페이지는 중계를 거치지 않고 제 주소로 열고, 그 `public_origin` 이 둘째 출처다.
+ * - 사이트는 넷이다(`sites.ts`). 키 쌍은 `node:crypto` 가 짓고 개인 키는 작업 폴더의 파일로만 간다. 위젯 테스트 페이지의 `kid` 는
  *   사이트 파일의 모든 사이트가 같은 공개 키로 든다.
- * - 위젯 Next 는 미끼 사이트 파일로 빌드하고 위젯 미리보기 페이지가 쓰는 사이트 파일로 띄운다. 빌드는 사이트 파일을 읽지 않고,
+ * - 위젯 Next 는 미끼 사이트 파일로 빌드하고 위젯 테스트 페이지가 쓰는 사이트 파일로 띄운다. 빌드는 사이트 파일을 읽지 않고,
  *   허용 출처는 띄울 때 받는다(widget-runtime-values 티켓 02). 위젯의 시작 래퍼는 이 앱이 import 하지 않고 프로세스로만
  *   부른다(앱 사이 import 는 층 경계가 막는다).
- * - 위젯 미리보기 페이지 프로세스의 출력은 러너가 받는 대로 작업 폴더의 파일에 이어 쓰고 그 경로를 시험에 넘긴다(`env.ts` 의
+ * - 위젯 테스트 페이지 프로세스의 출력은 러너가 받는 대로 작업 폴더의 파일에 이어 쓰고 그 경로를 시험에 넘긴다(`env.ts` 의
  *   `portalOutput()`). 끝에 `test-results/` 의 로그로도 남는다. 쿠키와 토큰이 출력에 없는지는 시험(티켓 07)이 본다.
  * - 거두는 것은 위젯 e2e 와 같이 `kill()` 이다. 중계와 다른 출처의 페이지는 이 프로세스 안의 서버라 닫는다.
  */
@@ -65,7 +65,7 @@ const APP = dirname(import.meta.dirname);
 const WIDGET = join(dirname(APP), "widget");
 const LOGS = join(APP, "test-results");
 const QUIET = { NEXT_TELEMETRY_DISABLED: "1" };
-// 위젯 미리보기 페이지가 서면 찍는 시작 로그의 가운데 글(`server/diagnostics.ts` 의 `listenLine`).
+// 위젯 테스트 페이지가 서면 찍는 시작 로그의 가운데 글(`server/diagnostics.ts` 의 `listenLine`).
 const LISTENING = "에 섰다";
 // 위젯을 빌드할 때만 주는 미끼 사이트 파일의 허용 출처. 어느 사이트도 아니다.
 const DECOY_ORIGIN = "http://decoy.localhost:9";
@@ -105,7 +105,7 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
 
     // 위젯은 사이트 이름만으로 위젯 설정을 받아 읽는다(widget-login-state 티켓 12). 위젯 관리 서버와 그 데이터베이스를 띄우고
     // 사이트마다 위젯 설정 한 줄을 넣는다. 저장하는 길이 아직 없어 데이터베이스에 직접 넣는다.
-    const widgetAdmin = await startWidgetAdmin(stack, python);
+    const widgetAdmin = await startWidgetAdmin(stack, python, serveUrl);
     for (const site of SITES) {
       insertSite(python, widgetAdmin.databaseUrl, site.name, widgetSettings(site, firstAgent));
     }
@@ -137,7 +137,7 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
       key,
       output,
     });
-    // 둘째 인스턴스. 설정에 사이트 하나만 적은 위젯 미리보기 페이지가 제 루프백 주소에 선다(중계 뒤가 아니다). 위젯 번들은 그 출처에
+    // 둘째 인스턴스. 설정에 사이트 하나만 적은 위젯 테스트 페이지가 제 루프백 주소에 선다(중계 뒤가 아니다). 위젯 번들은 그 출처에
     // 없어 위젯은 그리지 않고, 사이트가 하나일 때 셀렉트와 라벨이 숨는 것만 본다(명세 "Playwright e2e").
     const [onlySite] = SITES;
     if (onlySite === undefined) {
@@ -204,7 +204,7 @@ function siteFileToml(origins: readonly string[], key: SiteKey, firstAgent: stri
 }
 
 /**
- * 위젯 미리보기 페이지 설정(판 "2"). 개인 키는 설정 파일 옆 `keys/` 에 둔다. 사이트는 이름과 발급자와 보고서 주소와 신원 확인
+ * 위젯 테스트 페이지 설정(판 "2"). 개인 키는 설정 파일 옆 `keys/` 에 둔다. 사이트는 이름과 발급자와 보고서 주소와 신원 확인
  * 방식만 든다. 에이전트와 제목과 테마와 고지 글은 위젯 설정이 든다(`widgetSettings`).
  */
 function configToml(publicOrigin: string, port: number, sites: readonly E2eSite[]): string {
@@ -238,7 +238,7 @@ function widgetSettings(site: E2eSite, firstAgent: string): Record<string, strin
 }
 
 interface PortalLaunch {
-  /** 프로세스와 설정 파일의 이름. 같은 작업 폴더에서 위젯 미리보기 페이지가 둘 서므로 가른다. */
+  /** 프로세스와 설정 파일의 이름. 같은 작업 폴더에서 위젯 테스트 페이지가 둘 서므로 가른다. */
   readonly name: string;
   readonly portalOrigin: string;
   readonly portalPort: number;
@@ -249,7 +249,7 @@ interface PortalLaunch {
   readonly output?: string;
 }
 
-/** 위젯 미리보기 페이지를 띄우고 서는 것을 기다린다. 설정과 개인 키는 작업 폴더에 쓴다. */
+/** 위젯 테스트 페이지를 띄우고 서는 것을 기다린다. 설정과 개인 키는 작업 폴더에 쓴다. */
 async function startPortal(stack: Stack, launch: PortalLaunch): Promise<void> {
   const dir = join(stack.work, launch.name);
   mkdirSync(join(dir, "keys"), { recursive: true });
@@ -281,7 +281,7 @@ async function startPortal(stack: Stack, launch: PortalLaunch): Promise<void> {
       });
     }
   }
-  await until(portal, "위젯 미리보기 페이지가 서지 않았다", () =>
+  await until(portal, "위젯 테스트 페이지가 서지 않았다", () =>
     portal.output().includes(LISTENING) ? true : null,
   );
 }

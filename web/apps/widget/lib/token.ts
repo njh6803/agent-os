@@ -16,7 +16,7 @@
 // - `crypto.randomUUID` 는 보안 맥락(https, localhost)에만 있다. 그 밖에서 `id` 를 만들지 못하면 묻지 않고 받지 못한
 //   것으로 끝낸다. 던지게 두면 부르는 쪽의 교환이 결말 없이 남는다.
 
-import { receiveMessageAnswer, type TokenAnswer, type TokenReason } from "./answer";
+import { receiveMessageAnswer, type TokenAnswer, type TokenReason } from "@agent-os/widget-ui";
 
 export const TOKEN_TIMEOUT_MS = 10_000;
 
