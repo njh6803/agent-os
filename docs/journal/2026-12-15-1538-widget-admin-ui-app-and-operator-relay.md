@@ -80,6 +80,18 @@ open-session을 부른다 2026-12-15T06:40:20Z
 - `uv run python tools/sibling_overlap.py`: 번호 겹침 없음, 헌법 판 3.1.21. 같은 파일을 고친 형제는 `web/pnpm-lock.yaml`을 고친 워크트리 하나다(병합할 때 글자 충돌 후보).
 - 치지 않은 것: 관리 화면·위젯·위젯 테스트 페이지 e2e는 이 반영 뒤에는 다시 치지 않았다. 앞 구간(위 "확인한 것")에서 쳤고, 반영이 닿은 `operator.ts`는 그 셋이 쓰는 `e2e-stack`의 새 파일이지만 셋의 준비는 부르지 않는다(`createOperatorAccount`·`loginOperator`·`cookiesOf`를 `web/`에서 grep하니 `operator.ts`와 그 시험, 새 앱의 `e2e/stack.ts`와 `e2e/relay.e2e.ts` 넷뿐이었다). 단독 배포 e2e와 사진 비교는 CI만 돈다(`CLAUDE.md` 검증 명령). 이미지 Dockerfile 셋을 고쳤으므로 `e2e-standalone` 잡이 본다.
 
+## 커밋
+
+- 커밋 `c25066e99`("feat: 위젯 관리 화면 앱을 세우고 `/operator/` 중계로 위젯 관리 서버에 닿는다 (portal-admin 03)", 파일 63개). pre-commit이 전부 통과했다(`checks` 묶음 1221초: web-verify 454초, pytest 1220초). 이 커밋의 pre-commit이 손으로 치는 다섯(pytest, pyright, lint-imports, web verify, ruff 둘 가운데 ruff는 `.py`가 없어 `Skipped`였다)의 결과를 갈음한다. ruff는 위 "다시 돌린 명령"에서 손으로 쳤다.
+- 인용 대조 경고 1건: 이 일지 64행의 "테스트 데이터베이스를 계정을 만들지 못했다"는 고치기 전 옛 문구를 따옴표로 옮긴 것이다. 지금 코드에는 그 문구가 없고(고쳤다), 경고만이고 막지 않는다. 다음 세션이 일지를 고칠 때 따옴표를 떼면 된다.
+- PR 제목은 `feat:`이고 `!`는 붙이지 않는다. 운영자가 보는 바뀜이 없다(새 앱이 서고 중계가 열리지만 아직 아무 설정도 넘어오지 않는다). 본문 끝에 `🤖 Generated with [Claude Code](https://claude.com/claude-code)`를 붙인다.
+
+## 인계 (커밋 뒤)
+
+컨텍스트가 인계 문턱(20만 토큰)을 넘은 채 `커밋 뒤` 경계에 와서 같은 브랜치·워크트리의 새 세션에 넘긴다. 이 세션이 받은 범위는 "PR과 병합까지"라 경계에서 끝나지 않고, 이어받은 지시문의 경계는 `셀프 리뷰 직전`이라 같은 경계도 아니다. 열린 PR은 없다. 새 세션은 푸시, PR 열기, 봇 회차(`merge.md` 2), 병합(`merge.md`의 "워크트리에서 병합할 때")을 한다. 지시문 파일은 세션 스크래치패드의 `handoff-03-widget-admin-ui-after-commit.txt`다. 제목은 바꿨고 워크트리 잠금은 이미 풀려 있었다(`is not locked`).
+
+open-session을 부른다 2026-12-15T07:48:15Z
+
 ## 남은 것
 
-- 커밋·PR·병합은 이 아래에 이어 적는다.
+- PR 열기, 봇 회차, 병합은 이 아래에 이어 적는다.
