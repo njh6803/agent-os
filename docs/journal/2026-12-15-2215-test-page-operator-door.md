@@ -133,3 +133,32 @@ open-session을 부른다 2026-12-15T17:34:11Z
 - 일지의 인계 절 두 줄을 커밋했다(`80774b87`). 그 커밋의 pre-commit은 전부 `Passed`였다(`parallel-checks` 1041.58초, 같은 커밋의 출력에서 읽음). 인용 대조가 인계 절의 README 인용이 원문과 다르다고 경고해 원문(`deploy/standalone/README.md`의 터널 절)대로 고쳤다.
 - 푸시하고 PR 727을 열었다. 제목은 `feat!:`로 시작하고 본문 끝에 Generated with Claude Code 줄을 넣었다. `@coderabbitai review`를 코멘트로 요청했다.
 - PR을 연 직후 `gh pr view`가 `CONFLICTING`을 냈다. 그사이 `dev`에 #726(portal-admin 04, 헌법 3.1.22)이 병합되어 있었다. `origin/dev`를 이 브랜치에 병합하니 충돌은 `docs/constitution/README.md`의 판 번호 한 줄뿐이었고(`git merge`의 출력에서 읽음), 높은 쪽인 3.1.23을 남겼다. 3.1.22는 04가 먼저 병합되어 건너뛴 번호가 아니다.
+
+### 봇 회차와 병합 준비
+
+- 병합 커밋(`90e4d6e3`)을 만들 때 pre-commit은 전부 `Passed`였고(`parallel-checks` 1237.84초, 출력에서 읽음) `git commit`이 마지막에 git 2.32의 `BUG: commit-reach.c:83: bad generation skip`으로 두 번 죽었다. `git commit-graph verify`는 통과했고 `git merge-base --independent`는 같은 부모에서 죽지 않았다(둘 다 손으로 침). 원인은 가리지 못했다. 훅이 확인한 스테이지된 트리 그대로 `git write-tree`, `git commit-tree -p 80774b87 -p 778ad06e`, `git merge --quit`, `git reset --soft`로 병합 커밋을 만들었다. 훅을 건너뛴 것은 아니고 `git commit`의 끝 단계만 대신했다. 같은 오류가 다시 나는 워크트리가 있으면 이 순서를 쓴다.
+- CI 첫 실행은 `web`이 `apps/admin/components/pages/ConversationPage.write.test.tsx`의 "끝난 대화는 끝 실행에서 이어 가고 앞 실행을 다시 읽지 않는다"(`expected 2 to be 1`)에서 빨갰다. 이 브랜치는 `apps/admin`을 건드리지 않았다(`git diff --stat origin/dev...HEAD -- web/apps/admin`이 비었다). `gh run rerun --failed`로 실패한 잡만 다시 돌리니 `web`과 `verify`가 초록이었다. 같은 시험이 두 번 연속 실패하지 않아 원인은 가리지 않았고 흔들리는 시험으로만 적는다(어림. 실패 사례가 한 번이다).
+- 봇 회차: CodeRabbit은 `Review limit reached`(무료 OSS 리뷰 한도)로 리뷰하지 않았다(PR 코멘트와 체크의 `Review skipped` 줄에서 읽음). 한도에 걸린 푸시는 회차로 세지 않고, 보안·버그·성능 축은 PR 직전 CodeRabbit CLI 리뷰가 대신한다. `claude-review`는 "지적 없음"이고 느낌표가 맞다고 확인했다(첫 회차). 반영할 지적이 없다.
+- 로컬 모델 시험은 범위 밖이다. 이 PR의 변경 경로(`web/`, `deploy/`, `docs/`, `.scratch/`)에 `operations.md` LLM 테스트의 범위(`src/agent_os/adapters/`, `core/loop.py`·`model.py`·`run.py`, `channel/`, `main.py` 등)가 없다.
+- 뒤로 넘긴 일은 PR 본문 "남긴 위험"에 있다(갱신 세대 번호, 프록시 요청 한도, 용어집 등재). 일지의 "다음"은 다음 지시문이 짓는다.
+
+## 회고
+
+후보 둘을 냈다. 승인 1(대기열에 둠), 기각 1.
+
+- **승인(대기열 `git-commit-graph-merge-crash`, 1회차):** 병합 커밋을 만드는 `git commit`이 모든 훅을 통과한 뒤 git 2.32의 `BUG: commit-reach.c:83: bad generation skip 9223372036854775807 > 750`으로 두 번 연달아 죽어 병합 커밋이 만들어지지 않았다(출력에서 읽음. 훅 통과에 17~20분이 두 번 들었다). 같은 부모에 대한 `git merge-base --independent`와 `git commit-graph verify`는 죽지 않아 원인은 가리지 못했다. 사건 하나는 있으나 더하는 것(`CLAUDE.md` 환경 함정 한 줄)이라 다섯 번째 반복이거나 손상이 한 번 났을 때 반영한다. 지금은 작업을 잃지 않았으므로(스테이지된 트리가 그대로였고 배관 명령으로 커밋을 만들었다) 회차를 세는 항목으로 둔다. 층은 지침이고, 같은 실수가 쌓이면 훅이 `commit-reach.c` 문구를 보고 배관 우회 순서를 알리는 길을 본다.
+- **기각:** `web` 잡의 `ConversationPage.write.test.tsx` 흔들림. 시간에 기대는 시험이 부하에서 빨간 종류이고, 대기열 306(11회차)과 332(7회차)가 ADR 0036으로 "받아들이고 사례를 더 고치지 않는다"고 닫았다. 새 사례는 회차를 더하지 않고 일지에만 적는다(위 "봇 회차와 병합 준비").
+- 문서만 바뀐 커밋을 포함해 pre-commit이 17~20분 걸린 것은 대기열 0309가 이미 다룬 일이다. 새 후보로 올리지 않았다.
+- **만료:** `uv run python tools/queue_open_rows.py`와 `--ref origin/dev`를 붙인 출력이 같은 아홉 항목(`adr-quote-cites-wrong-section`, `glossary-entry-carries-detail`, `hook-report-flags-silent-setup-hook`, `kickoff-runbook-lags-harness`, `omitted-long-line-read-costs-whole-line`, `probe-ranges-hand-merged-across-docs`, `review-fix-started-while-axis-running`, `ticket-numbered-before-its-blocker`, `widget-vitest-wrong-workdir`)을 만료할 항목으로 냈다(승인 날짜 2026-12-01, 14일 넘게 지났고 사람 몫도 회차 5 이상도 아니다). 상태 줄을 `만료 2026-12-16 (ADR 0036)`으로 고쳤다. 고쳐졌다는 판정이 아니라 목록에서 내린 것이다.
+
+## 다음
+
+- **다음 작업 후보(결정은 병합 뒤 `next-session`이 한다):** portal-admin 티켓 06(사이트 목록 화면), 07(사이트 화면에서 고쳐 저장), 12(위젯이 예시 스타일을 읽고 URL 검사를 엄격히)가 막는 티켓이 모두 done이라 열려 있다(`.scratch/portal-admin/issues/`의 `Status`와 `Blocked by` 줄에서 읽음). 14는 형제 세션이 진행 중이고, 15는 09·14를, 08은 07을, 09는 06·08을, 11은 07을, 16·17은 그 뒤를 기다린다.
+- **보류한 일(PR #727 본문 "남긴 위험"에도 있다):**
+  - `browser/portal.ts`의 `refreshOnce()` 갱신 세대 번호: 갱신이 끝난 뒤 도착한 낡은 401이 갱신을 한 번 더 일으킬 수 있다. Agent OS가 갱신 토큰 재사용을 막는지 먼저 확인해야 한다.
+  - `/portal/me`와 `/portal/refresh`의 요청 한도: 티켓이 요구하지 않았다.
+  - 용어집(`CONTEXT.md`)의 "문"·"들어온 사람" 등재: domain-modeling의 몫이다.
+  - 첫 로드에서 갱신까지 거절된 방문자가 문의 (나)가 아니라 (가)를 보는 것: 서버가 쿠키 없음과 만료를 가르지 못한다.
+  - `MOVE_HINT`의 "위젯 관리 화면이 아직 없어" 문장: 티켓 15가 판 "4"와 함께 고친다.
+- **확인하지 못한 가정:** README 터널 절의 쿠키가 포트를 가리지 않는다는 점, 단독 배포 e2e를 출처 검사를 넓힌 뒤 다시 치지 않은 것(CI의 `e2e-standalone`이 PR 머리에서 통과했다).
+- 형제 14가 `deploy/standalone/README.md`·`web/apps/portal/server/config.ts`·`docs/constitution/`을 함께 고쳐 나중에 병합하는 쪽이 글자 충돌을 푼다(`sibling_overlap` 출력). 14의 헌법 판은 3.1.24다.
