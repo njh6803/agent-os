@@ -17,6 +17,9 @@ from widget_admin.errors import Reason
 # 글자 수(유니코드 코드 포인트)의 상한.
 URL_MAX_LENGTH = 2000
 _LOCAL = "localhost"
+# 브라우저의 주소 해석(`new URL()`)이 호스트에서 거절하는 글자 가운데, 주소를 나누는 `/?#@:` 와
+# 공백·제어 문자(앞에서 걸러진다) 밖의 것이다.
+_FORBIDDEN_HOST_CHARS = frozenset("%|^<>[]")
 
 
 def url_problem(text: str) -> Reason | None:
@@ -36,8 +39,10 @@ def url_problem(text: str) -> Reason | None:
     if "\\" in parts.netloc:
         return Reason.NOT_URL
     host = parts.hostname
-    # 호스트에 `%` 가 있으면(`a%20b.com`) 브라우저가 열지 못한다. 경로의 `%20` 은 받는다.
-    if not host or "%" in host:
+    # 호스트에 브라우저가 거절하는 글자(`%` 는 `a%20b.com`, `|`, `^`, `<`, `>`, 대괄호)가 있으면
+    # 열지 못한다. 경로의 `%20` 은 받는다. 호스트 글자 전체를 허용 목록으로 좁히지는 않는다.
+    # 한글 도메인(IDN)도 열리기 때문이다.
+    if not host or any(char in _FORBIDDEN_HOST_CHARS for char in host):
         return Reason.NOT_URL
     # 호스트 이름은 주소를 풀어 이름 전체로 견준다. `localhost.example.test` 는 `localhost` 로
     # 시작하지만 다른 이름이다.

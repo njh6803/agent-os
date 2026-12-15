@@ -29,6 +29,9 @@
     { "url": "https://help.example.com\\login", "accepted": false, "reason": "not_url" },
     { "url": "https://help%20desk.example.com/login", "accepted": false, "reason": "not_url" },
     { "url": "https://help.example.com/a%20b", "accepted": true, "reason": null },
+    { "url": "https://example.com|evil/path", "accepted": false, "reason": "not_url" },
+    { "url": "https://exa^mple.com/path", "accepted": false, "reason": "not_url" },
+    { "url": "https://exa<mple.com/path", "accepted": false, "reason": "not_url" },
     { "url": "https://help.example.com/", "pad_to": 2000, "accepted": true, "reason": null },
     { "url": "https://help.example.com/", "pad_to": 2001, "accepted": false, "reason": "too_long" }
   ]

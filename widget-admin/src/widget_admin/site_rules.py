@@ -78,9 +78,16 @@ def _has_break(value: str) -> bool:
     return len(value.splitlines()) > 1
 
 
-def _has_nul(value: str) -> bool:
-    """NUL 문자가 있는가. 데이터베이스의 글 칸은 받지 못해, 쓰기까지 가면 500 이 된다."""
-    return "\x00" in value
+def _unstorable(value: str) -> bool:
+    """데이터베이스의 글 칸이 받지 못하는 글인가(질의). NUL 문자와, UTF-8 로 쓸 수 없는 짝 없는
+    surrogate 가 그렇다. 쓰기까지 가면 500 이 된다."""
+    if "\x00" in value:
+        return True
+    try:
+        value.encode("utf-8")
+    except UnicodeEncodeError:
+        return True
+    return False
 
 
 def _line(
@@ -92,7 +99,7 @@ def _line(
         if required:
             found.append(violation(name, Reason.REQUIRED))
         return None
-    if _has_break(text) or _has_nul(text):
+    if _has_break(text) or _unstorable(text):
         found.append(violation(name, Reason.BAD_FORMAT))
     elif len(text) > limit:
         found.append(violation(name, Reason.TOO_LONG))
@@ -119,7 +126,7 @@ def _notice_full(value: str | None, *, required: bool, found: list[Violation]) -
         if required:
             found.append(violation("notice_full", Reason.REQUIRED))
         return None
-    if _has_nul(text):
+    if _unstorable(text):
         found.append(violation("notice_full", Reason.BAD_FORMAT))
     elif len(text) > _NOTICE_FULL_MAX_LENGTH:
         found.append(violation("notice_full", Reason.TOO_LONG))
@@ -134,7 +141,7 @@ def _questions(values: list[str], found: list[Violation]) -> list[str]:
         if text is None:
             continue
         kept.append(text)
-        if _has_break(text) or _has_nul(text):
+        if _has_break(text) or _unstorable(text):
             found.append(violation(f"example_questions.{index}", Reason.BAD_FORMAT))
         elif len(text) > EXAMPLE_QUESTION_MAX_LENGTH:
             found.append(violation(f"example_questions.{index}", Reason.TOO_LONG))

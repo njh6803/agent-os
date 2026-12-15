@@ -7,6 +7,8 @@
 
 from __future__ import annotations
 
+import json
+
 import pytest
 from sqlalchemy import text
 from tests.postgres_support import plain
@@ -62,6 +64,14 @@ CASES: list[tuple[str, dict[str, object], tuple[str, str]]] = [
         "예시 질문 하나에 NUL 문자가 있다",
         {"example_questions": ["가", "나\x00다"]},
         ("body.example_questions.1", "bad_format"),
+    ),
+    # 이름과 발급자는 다른 사이트를 찾는 질의에 묶여 가는 값이다. NUL 이 그 질의까지 가면
+    # 데이터베이스가 거절해 500 이 된다.
+    ("이름에 NUL 문자가 있다", {"name": "ac\x00me"}, ("body.name", "bad_format")),
+    (
+        "발급자에 NUL 문자가 있다",
+        portal_body(issuer="iss\x00uer"),
+        ("body.issuer", "bad_format"),
     ),
     ("고지 전문이 길다", {"notice_full": _text(4001)}, ("body.notice_full", "too_long")),
     (
@@ -139,6 +149,60 @@ async def test_틀린_값은_칸마다_까닭과_함께_422로_거절되고_아�
     assert expected in reasons(response)
     assert await count(database, "sites") == 0
     assert await count(database, "site_changes") == 0
+
+
+LONE_SURROGATE = "가\ud800나"
+
+SURROGATE_CASES: list[tuple[str, dict[str, object], tuple[str, str]]] = [
+    ("소개 한 줄", {"intro": LONE_SURROGATE}, ("body.intro", "bad_format")),
+    ("고지 전문", {"notice_full": LONE_SURROGATE}, ("body.notice_full", "bad_format")),
+    (
+        "예시 질문 하나",
+        {"example_questions": ["가", LONE_SURROGATE]},
+        ("body.example_questions.1", "bad_format"),
+    ),
+    ("발급자", portal_body(issuer=LONE_SURROGATE), ("body.issuer", "bad_format")),
+    ("이름", {"name": LONE_SURROGATE}, ("body.name", "bad_format")),
+]
+
+
+@pytest.mark.parametrize(
+    ("body", "expected"),
+    [case[1:] for case in SURROGATE_CASES],
+    ids=[c[0] for c in SURROGATE_CASES],
+)
+async def test_짝_없는_surrogate가_든_글은_500이_아니라_422로_거절된다(
+    database: ScopedDatabase,
+    opened: WidgetAdminDatabase,
+    agent_os: AgentOsStub,
+    body: dict[str, object],
+    expected: tuple[str, str],
+) -> None:
+    # 짝 없는 surrogate 는 UTF-8 로 쓸 수 없어 데이터베이스까지 가면 500 이 된다. 클라이언트의
+    # 인코딩이 이 값을 막지 않도록 `\ud800` 이스케이프로 직접 보낸다.
+    sent = {"name": "acme", **site_body(), **body}
+    async with operator(opened, agent_os) as client:
+        response = await client.post(
+            SITES, content=json.dumps(sent), headers={"content-type": "application/json"}
+        )
+
+    assert response.status_code == 422
+    assert expected in reasons(response)
+    assert await count(database, "sites") == 0
+    assert await count(database, "site_changes") == 0
+
+
+async def test_고치기의_발급자에_NUL_문자가_있어도_500이_아니라_422다(
+    database: ScopedDatabase, opened: WidgetAdminDatabase, agent_os: AgentOsStub
+) -> None:
+    async with operator(opened, agent_os) as client:
+        created = await register(client, "acme", site_body())
+        saved = created.json()["save_number"]
+        response = await replace(client, "acme", saved, portal_body(issuer="iss\x00uer"))
+
+    assert response.status_code == 422
+    assert ("body.issuer", "bad_format") in reasons(response)
+    assert await count(database, "site_changes") == 1
 
 
 async def test_여러_칸이_어긋나면_까닭이_모두_온다(

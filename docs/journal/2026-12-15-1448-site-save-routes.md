@@ -86,11 +86,46 @@
 - `database.py`의 "같은 연결과 트랜잭션으로 처리하라"(Major): 이미 한 연결의 한 트랜잭션이다(`transaction()` 안에서 `_locked`, 쓰기, `_log`).
 - `test_site_routes.py`의 "서명 토큰이 든 보고서 링크가 기록에 남는다"(Critical로 달렸으나 정책이다): 명세 "주소의 검사"가 쿼리를 받기로 했고 비밀인지는 검사가 가를 수 없어, 칸 도움말에 "주소에 비밀 값을 넣지 않는다"를 두기로 했다. 그 도움말은 화면 티켓 08의 몫이다.
 
+## 봇 회차 (넷째 세션, 2026-12-15)
+
+PR #723, 머리 `b20ad02df`. `@coderabbitai review` 코멘트를 남기고 `wait_ci`로 기다렸다. 검사는 모두 통과했다(`llm` 건너뜀). CodeRabbit과 claude-review 모두 이 PR의 첫 리뷰라 첫 회차이고, 지적마다 판단했다. Critical·Major는 없었다.
+
+**CodeRabbit(Minor 다섯)**
+- 고침: 호스트에 `| ^ < > [ ]`가 든 주소(`https://example.com|evil/path`)를 받았다. 브라우저의 `new URL()`은 거절하므로 저장은 되고 로그인 주소는 못 쓰게 된다. `%`와 함께 호스트 금지 글자 집합으로 거절하고 사례 표에 셋을 더했다(한글 도메인을 막지 않으려고 호스트 허용 목록으로는 좁히지 않았다). 티켓 08과 12의 메모에 같은 규칙을 적었다.
+- 고침: 짝 없는 surrogate(`\ud800`)가 든 글 칸이 UTF-8로 쓸 수 없어 500이 났다. `_has_nul`을 `_unstorable`(NUL과 짝 없는 surrogate)로 넓혀 `bad_format`으로 거절한다.
+- 고침: 검사에서 이미 어긋난 이름과 발급자가 다른 사이트를 찾는 질의에 묶여 가서 NUL이 있으면 500이 났다. 어긋난 칸은 그 질의를 건너뛴다(등록의 이름·발급자, 고치기의 발급자).
+- 보류: 에이전트 이름에 위젯의 `AGENT_PATTERN`(`^[a-z][a-z0-9-]{1,62}$`)을 거는 일. 명세 표는 에이전트를 "한 줄, 100자까지"로 정했고 화면 07·08의 검사도 그 표를 따르므로, 꼴을 더하면 명세와 화면과 서버가 함께 바뀐다. 이 티켓의 체크박스 밖이다.
+- 보류: 재시도 세 번을 모두 쓰고도 500이 되는 경로. 같은 발급자의 주인이 세 번 연달아 사라져야 나는 경로라 이 티켓에서 두기로 한 것이고(위 "남긴 것"), claude-review도 범위 밖으로 둘 만하다고 했다.
+
+**claude-review(Minor 셋, Nit 하나)**
+- 받지 않음: 제목의 `feat!`가 맞지 않는다는 지적. 위젯 쪽 마이그레이션을 더한 PR은 느낌표와 올림 원고가 있어야 노트 검사(`tools/check_notes.py`의 `WIDGET_MIGRATIONS`)를 지난다. `feat:`로 바꾸면 CI가 빨개질 것으로 본다(`check_notes.py`와 명세 454줄을 읽었고 제목을 바꿔 돌려 보지는 않았다. 어림). 명세와 티켓도 그렇게 정했다.
+- 보류(설계 냄새): `_explain`이 던지거나 돌아오는 것으로 재시도를 알리는 구조(CQS), `_issuer_violations`와 `_explain`이 같은 `ISSUER_TAKEN` 거절을 각자 만드는 것, `_log`의 `action` 문자열. 모두 위 "남긴 것"에 이미 적은 판단 항목이고 이 티켓의 체크박스가 요구하지 않는다. 뒤의 정리 작업으로 넘긴다(아래 "다음").
+
+고친 세 건의 빨강은 소스 변경만 되돌려 새 시험 열한 건이 모두 실패하는 것을 본 뒤 되살려 94 통과를 확인했다(`tests/widget_admin/test_site_save_checks.py`, `test_address.py`. 손으로 쳤다). ruff 둘과 pyright(0 오류)도 통과했다.
+
 ## 남은 것
 
-- 커밋(pre-commit), PR(제목에 느낌표), 봇 회차, 병합, 일지 마무리와 회고. 카나리아는 로그인을 새로 한 뒤 다시 돌린다.
-- 티켓 체크박스와 `Status: done`, `uv run python tools/plan_table.py`로 `.scratch/plan.md`를 갱신한다. 이 티켓은 기능 `portal-admin`의 마지막 열린 티켓이 아니므로 `**끝:**` 줄은 쓰지 않는다.
-- 커밋, PR(제목에 느낌표), 봇 회차, 병합, 일지 마무리와 회고.
+- 푸시 뒤 둘째 회차의 봇 리뷰(Critical·Major만 고친다), 병합. 카나리아는 로그인을 새로 한 뒤 다시 돌린다.
+- 이 티켓은 기능 `portal-admin`의 마지막 열린 티켓이 아니므로 `**끝:**` 줄은 쓰지 않는다.
+
+## 회고 (넷째 세션, 2026-12-15)
+
+후보 넷: 승인 둘(둘 다 대기열에 두고 이 세션에서 반영하지 않음), 기각 둘. 넘김은 없다. 근거는 이 일지의 "봇 회차"와 이 세션이다.
+
+- **승인, 대기열 `review-bot-bang-ignores-migration-rule` 1회차.** 사건: claude-review 첫 회차가 마이그레이션 PR(#723)의 `feat!`를 Minor로 짚었으나 `tools/check_notes.py`가 그 PR에 느낌표와 올림 원고를 강제한다(코드를 읽었다). 층: 리뷰 프롬프트에 한 문장(린터로 옮길 수 없는 리뷰 봇의 판정 기준). 되돌림: PR 하나. 틀린 사실의 고침이고 워크플로 파일은 다른 파일과 함께 싣지 않아 이 PR에서 반영하지 않았다. 같은 줄의 다른 결함인 만료 항목 `review-bot-bang-grep-two-lines`와는 일이 달라 새 항목으로 쓰고 서로 가리키게 했다.
+- **승인, 대기열 `unstorable-text-reaches-database` 2회차.** 사건: NUL(셀프 리뷰) 다음에 짝 없는 surrogate와 검색 키로 간 NUL(CodeRabbit)이 같은 종류로 샜다. 층: 시험(글 칸을 모두 훑는 시험 하나). 더하는 것이라 다섯 번째이거나 손상 한 번일 때 반영하고 그 전에는 회차를 센다. 손상은 없다.
+- **기각.** 맨 `python3` 호출과 파이프로 게이트를 읽으려던 시도(이미 있는 훅이 그 자리에서 막았다). 큰 도구 결과(`merge.md` 23KB, 대기열 검색 13KB)가 컨텍스트에 남는다는 알림(전체가 필요했고 훅이 알렸다).
+
+만료할 항목은 없었다(`queue_open_rows.py`, 만료 기준 2026-12-01).
+
+## 다음
+
+- 이 PR(#723)이 병합되면 portal-admin의 05는 끝이다. 이어 할 티켓은 `.scratch/plan.md`에서 고른다. 05가 닫아 주는 화면 쪽 티켓(06 사이트 목록, 07 사이트 화면 고치기와 저장, 08 저장 실패와 떠날 때)이 서버의 저장 경로와 계약(`widget-admin/openapi.json`)을 이제 쓸 수 있다.
+- **뒤로 넘긴 일.** 티켓 08과 12의 메모에 주소 판정의 경계(역슬래시, 호스트 금지 글자)를 적었다. 둘은 TypeScript 판정을 짤 때 사례 표에 `https://.`, `https://example.com:`, 파이썬 `strip()`과 자바스크립트 `trim()`이 다르게 자르는 공백을 더해 서버와 같은 판정을 내는지 본다.
+- **에이전트 이름 꼴.** CodeRabbit이 저장 전에 `agent`에 위젯의 `AGENT_PATTERN`(`^[a-z][a-z0-9-]{1,62}$`)을 걸라고 했다. 명세 표는 에이전트를 "한 줄, 100자까지"로 정했으므로 꼴을 더하려면 명세와 화면 07·08의 검사와 서버가 함께 바뀐다. 사용자가 정할 일이라 이 PR에서 하지 않았다. 이대로면 `agent`에 꼴이 틀린 값을 저장해도 받고, 위젯은 그 값을 거절해 위젯 연결이 생기지 않는다.
+- **재시도 소진의 500.** 제약 재시도 세 번을 모두 쓰면 `IntegrityError`가 그대로 올라가 500이 된다. 같은 발급자의 주인이 세 번 연달아 사라져야 나서 이 티켓에서 두었다.
+- **설계 정리 후보.** `_explain`이 던지거나 돌아오는 것으로 재시도를 알리는 구조(CQS), `_issuer_violations`와 `_explain`이 같은 `ISSUER_TAKEN` 거절을 각자 만드는 것, `_log`의 `action` 문자열(열거로). 모두 이 티켓의 체크박스 밖이고 위젯 관리 서버를 정리하는 뒤 작업으로 넘긴다.
+- **카나리아.** `.scratch/portal-admin/probes/canary/widget_admin_rule_site_saves.toml`은 로그인 만료로 측정 아님이다. 사용자가 로그인을 새로 한 뒤 다시 돌려 그 머리 줄을 고친다.
 
 ## 인계 지시문
 
@@ -129,3 +164,23 @@ open-session을 부른다 2026-12-15T05:53Z
 ```
 
 open-session을 부른다 2026-12-15T07:14Z
+
+## 인계 지시문 (PR 연 뒤)
+
+셋째 세션(Sonnet 5.5 / high, 이 세션 제목 `feature/05-site-save-routes-and-change-log`)이 PR 직전 CodeRabbit CLI 리뷰와 그 반영(`11f624209`), `origin/dev` 합치기, 푸시, PR #723 열기까지 마치고 컨텍스트가 인계 문턱을 넘은 채 `PR 연 뒤` 경계에서 아래 지시문으로 넘겼다. 사용자 프롬프트의 새 결정이나 방향 전환은 이 세션에 없었다(지시문 그대로 PR과 병합까지). 보안 검토 훅이 주소 검사의 역슬래시 우회를 다시 짚었으나 `11f624209`의 고침이 이미 막고 있고(사례 표에 `http://evil.com\.localhost/x`), 호스트 문자를 알파벳·숫자·`-`·`.`으로만 제한하라는 제안은 한글 도메인(IDN)까지 거절하게 되고 세 자리가 읽는 표를 넓히는 일이라 받아들이지 않았다. 이 일지의 이 절은 아직 커밋하지 않았다(다음 세션이 병합 전에 일지와 함께 커밋한다).
+
+```
+다음 작업: .scratch/portal-admin/issues/05-site-save-routes-and-change-log.md. 위젯 관리 서버에 사이트를 등록·조회·고치기·지우는 운영자용 경로와 바꾼 기록을 만든다
+다음 단계: PR 반영·병합
+어디서: 새 세션. 같은 브랜치와 워크트리를 이어 받는다. git worktree list에서 그 브랜치가 체크아웃된 자리를 찾아 워크트리면 EnterWorktree(path)로 들어가고 주 체크아웃이면 거기서 잇는다
+시작 프롬프트: /implement .scratch/portal-admin/issues/05-site-save-routes-and-change-log.md
+브랜치: feature/05-site-save-routes-and-change-log
+모델: Sonnet 5.5 / high. 2의 잇는 지시문
+읽을 것: docs/journal/2026-12-15-1448-site-save-routes.md(PR 직전 CodeRabbit CLI, 남은 것, 이 절)
+이어받을 상태: 인계: PR 연 뒤. 일지 docs/journal/2026-12-15-1448-site-save-routes.md. PR #723(https://github.com/njh6803/agent-os/pull/723, base dev)을 열었고 커밋 11ef101c8(구현), 11f624209(PR 직전 리뷰 반영), dev 합치기 커밋까지 푸시했다. 첫 @coderabbitai review 코멘트는 아직 남기지 않았으니 새 세션이 남긴다. 남은 것은 merge.md 2(봇 회차: 대기, 회차 세기, 반영), 3(로컬 모델 시험이 필요한지 가르기), 4(일지: 봇 회차에서 보류한 일, "다음", 회고 retro), 5(병합)이다. 이 세션이 쓴 일지의 "PR 직전 CodeRabbit CLI"와 이 절은 커밋하지 않았으니 반영 커밋에 함께 싣는다. 카나리아 .scratch/portal-admin/probes/canary/widget_admin_rule_site_saves.toml은 로그인 만료로 측정 아님이라 사용자가 로그인을 새로 한 뒤 다시 돌려 그 머리 줄을 고쳐야 한다(PR 본문에 적었다). 이 티켓은 portal-admin의 마지막 열린 티켓이 아니라 **끝:** 줄은 쓰지 않는다. 위 두 커밋 뒤에 dev 합치기 말고 코드 변경은 없고, 합친 뒤의 전체 검증(run_checks)은 돌리지 않았다(CI가 돈다)
+확인할 선행 조건: 병합은 이 워크트리 사본의 next-session merge.md(없으면 SKILL.md)의 "워크트리에서 병합할 때"를 Read로 열어 따른다. 이 세션은 tidy-checkouts를 돌지 않는다. 이 PR의 변경이 operations.md LLM 테스트의 병합 조건 범위(로컬 모델 시험)에 드는지는 이 세션이 그 문서와 맞대어 가르지 않았다(PR 본문은 들지 않는다고 적었다). merge.md 3대로 한 번 가른다. 형제 03(위젯 관리 화면 앱)과 13(위젯 테스트 페이지 운영자 문)이 나란히 돌아 계약 파일과 생성 타입이 겹칠 수 있으니 병합 전에 sibling_overlap을 다시 친다
+이번 요청 범위: PR과 병합까지
+```
+
+
+open-session을 부른다 2026-12-15T08:08Z

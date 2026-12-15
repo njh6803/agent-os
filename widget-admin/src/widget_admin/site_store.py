@@ -22,7 +22,7 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from datetime import datetime
 
 from sqlalchemy import RowMapping, text
@@ -43,7 +43,7 @@ from widget_admin.site_models import (
     SiteList,
     SiteSummary,
 )
-from widget_admin.site_rules import Checked, violation
+from widget_admin.site_rules import BODY, Checked, violation
 
 FIELD_NAMES: tuple[str, ...] = tuple(SiteFields.model_fields)
 _FIELD_LIST = ", ".join(FIELD_NAMES)
@@ -187,12 +187,19 @@ async def _issuer_holder(connection: AsyncConnection, name: str, issuer: str | N
     return found.scalar_one_or_none()
 
 
+def _flagged(violations: Sequence[Violation], field: str) -> bool:
+    """그 칸이 이미 검사에서 어긋났는가(질의). 어긋난 값은 다른 사이트를 찾는 질의에 보내지
+    않는다. 데이터베이스가 받지 못하는 글(NUL 등)이면 그 질의가 500 이 되기 때문이다."""
+    return any(line.field == f"{BODY}.{field}" for line in violations)
+
+
 async def _issuer_violations(
-    connection: AsyncConnection, name: str, fields: SiteFields
+    connection: AsyncConnection, name: str, checked: Checked
 ) -> list[Violation]:
-    holder = await _issuer_holder(
-        connection, name, fields.issuer if fields.portal_enabled else None
-    )
+    fields = checked.fields
+    if _flagged(checked.violations, "issuer") or not fields.portal_enabled:
+        return []
+    holder = await _issuer_holder(connection, name, fields.issuer)
     return [] if holder is None else [violation("issuer", Reason.ISSUER_TAKEN, site=holder)]
 
 
@@ -271,10 +278,11 @@ class SiteStore:
         self, connection: AsyncConnection, account: str, name: str, checked: Checked
     ) -> Site:
         found: list[Violation] = list(checked.violations)
-        taken = await connection.execute(_NAME_TAKEN, {"name": name})
-        if taken.first() is not None:
-            found.append(violation("name", Reason.NAME_TAKEN))
-        found.extend(await _issuer_violations(connection, name, checked.fields))
+        if not _flagged(checked.violations, "name"):
+            taken = await connection.execute(_NAME_TAKEN, {"name": name})
+            if taken.first() is not None:
+                found.append(violation("name", Reason.NAME_TAKEN))
+        found.extend(await _issuer_violations(connection, name, checked))
         if found:
             raise RejectedValues(found)
         values = checked.fields.model_dump(mode="json")
@@ -291,7 +299,7 @@ class SiteStore:
         checked: Checked,
     ) -> Site:
         row = await _locked(connection, name, save_number)
-        found = [*checked.violations, *await _issuer_violations(connection, name, checked.fields)]
+        found = [*checked.violations, *await _issuer_violations(connection, name, checked)]
         if found:
             raise RejectedValues(found)
         changes = _changed(_fields_of(row), checked.fields)
