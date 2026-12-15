@@ -24,6 +24,7 @@ ROOT = Path(__file__).resolve().parent.parent
 OPENAPI_PATH = ROOT / "widget-admin" / "openapi.json"
 
 _PLACEHOLDER_URL = "postgresql://openapi-export-only:unused@127.0.0.1:1/unused"
+_PLACEHOLDER_AGENT_OS = "http://127.0.0.1:1"
 
 
 def _ignore(_message: str) -> None:
@@ -41,7 +42,7 @@ def document() -> str:
     if url is None:
         raise SystemExit("내보내기 도구의 자리 주소를 읽지 못했다")
     database = WidgetAdminDatabase(url, notice=_ignore)
-    app = create_app(database=database, stderr=io.StringIO())
+    app = create_app(database=database, stderr=io.StringIO(), agent_os_url=_PLACEHOLDER_AGENT_OS)
     return json.dumps(app.openapi(), indent=2, ensure_ascii=False, sort_keys=True) + "\n"
 
 

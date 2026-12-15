@@ -121,7 +121,7 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
     const databaseUrl = prepareDatabase(stack, python);
     const serveUrl = await startServe(stack, { plugins, traces, siteFile, python, databaseUrl });
     // 위젯 설정은 위젯 관리 서버가 준다. 그 서버의 데이터베이스는 `serve` 의 것과 따로이고, 시험이 줄을 직접 넣는다.
-    const widgetAdmin = await startWidgetAdmin(stack, python);
+    const widgetAdmin = await startWidgetAdmin(stack, python, serveUrl);
 
     // 빌드는 미끼 사이트 파일로, 띄우기는 진짜 사이트 파일로 한다. 빌드가 사이트 파일을 읽어 값을 산출물에 굳히면 응답 머리의
     // 자리가 미끼 출처로 차 있어, 서비스 시작이 바꿀 자리를 찾지 못하고 아래 `startWidget` 이 그 진단과 함께 던진다.

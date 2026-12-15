@@ -21,6 +21,8 @@
 from __future__ import annotations
 
 import importlib.metadata
+from collections.abc import AsyncGenerator
+from contextlib import asynccontextmanager
 from typing import Literal, TextIO
 
 from fastapi import APIRouter, FastAPI, HTTPException, Request, Response
@@ -29,15 +31,20 @@ from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoin
 
 from widget_admin.database import WidgetAdminDatabase
 from widget_admin.errors import (
-    INTERNAL_MESSAGE,
-    INVALID_REQUEST_MESSAGE,
-    NOT_FOUND_MESSAGE,
     AssignRequestId,
     CatchUnexpected,
-    ErrorEnvelope,
+    documented_errors,
     install_error_handlers,
 )
 from widget_admin.lifespan import CheckDatabase
+from widget_admin.operator_login import (
+    LOGIN_TIMEOUT_SECONDS,
+    OPERATOR_PREFIX,
+    AgentOsLogin,
+    login_check,
+    operator_router,
+)
+from widget_admin.origin import CheckOrigin
 from widget_admin.paths import is_under
 from widget_admin.settings import WidgetSettings, is_site_name
 
@@ -51,15 +58,6 @@ _OPEN_HEADERS = {
     "Access-Control-Allow-Origin": "*",
     "Access-Control-Expose-Headers": "X-Request-Id",
     "Cache-Control": "no-store",
-}
-
-# 라우트가 계약에 적는 에러와 그 설명. 422 를 적지 않으면 FastAPI 가 자기 모양
-# (`HTTPValidationError`)을 붙여 계약이 봉투가 아닌 것을 약속한다. 이 라우트는 경로 인자에 제약이
-# 없어 422 를 내지 않지만, 라우터가 모든 라우트에 붙이는 것이라 봉투로 적어 둔다.
-_DOCUMENTED_ERRORS = {
-    404: NOT_FOUND_MESSAGE,
-    422: INVALID_REQUEST_MESSAGE,
-    500: INTERNAL_MESSAGE,
 }
 
 
@@ -82,26 +80,24 @@ class _OpenHeaders(BaseHTTPMiddleware):
         return response
 
 
-def _documented_errors() -> dict[int | str, dict[str, object]]:
-    return {
-        status: {"model": ErrorEnvelope, "description": description}
-        for status, description in _DOCUMENTED_ERRORS.items()
-    }
-
-
 def _product_version() -> str:
     """계약의 `info.version`. 설치된 `widget-admin` 묶음의 판이다."""
     return importlib.metadata.version("widget-admin")
 
 
-def _router(database: WidgetAdminDatabase) -> APIRouter:
+def _router(database: WidgetAdminDatabase, login: AgentOsLogin) -> APIRouter:
     router = APIRouter()
+    # 운영자용 경로는 라우터마다 로그인 확인 의존성을 건다. 뒤 티켓이 더하는 경로도 같은 `check` 를
+    # 쓴다.
+    router.include_router(operator_router(login, login_check(login)))
 
     @router.get(
         f"{WIDGET_SETTINGS_PREFIX}/{{site}}",
         operation_id="read_widget_settings",
         response_model=WidgetSettings,
-        responses=_documented_errors(),
+        # 422 는 이 라우트가 내지 않는다(경로 인자에 제약이 없다). 라우터가 모든 라우트에 붙이는
+        # 것이라 봉투로 적어 둔다.
+        responses=documented_errors(404, 422, 500),
         summary="사이트 하나의 위젯 설정을 읽는다",
     )
     async def read_widget_settings(site: str) -> WidgetSettings:
@@ -121,18 +117,42 @@ def _router(database: WidgetAdminDatabase) -> APIRouter:
     return router
 
 
-def create_app(*, database: WidgetAdminDatabase, stderr: TextIO) -> FastAPI:
-    """위젯 관리 서버의 앱을 짓는다. 데이터베이스 객체와 실패 기록을 남길 출력을 받는다."""
+def create_app(
+    *,
+    database: WidgetAdminDatabase,
+    stderr: TextIO,
+    agent_os_url: str,
+    login_timeout: float = LOGIN_TIMEOUT_SECONDS,
+) -> FastAPI:
+    """위젯 관리 서버의 앱을 짓는다.
+
+    데이터베이스 객체와 실패 기록을 남길 출력과 Agent OS 서버의 주소를 받는다. 로그인 확인의 제한
+    시간은 시험이 짧은 값으로 줄 수 있게 인자로 둔다.
+    """
+    login = AgentOsLogin(agent_os_url, timeout=login_timeout)
+
+    @asynccontextmanager
+    async def lifespan(_: FastAPI) -> AsyncGenerator[None]:
+        try:
+            yield
+        finally:
+            await login.close()
+
     # 끝 `/` 를 다르게 쓴 경로를 다른 경로로 돌려보내지 않는다. 돌려보내면 사이트 이름 뒤에 `/` 를
     # 붙인 요청이 307 로 갈라 위젯이 갈래를 가르게 된다.
     app = FastAPI(
         title="위젯 관리 서버",
         version=_product_version(),
         redirect_slashes=False,
+        lifespan=lifespan,
     )
+    # 수명이 닫지 않는 ASGI 전송으로 부르는 시험이 Agent OS 클라이언트를 직접 닫을 수 있게 둔다.
+    app.state.operator_login = login
     install_error_handlers(app)
-    app.include_router(_router(database))
-    # 나중에 건 것이 바깥이다. 안쪽에서 바깥으로 변환, 머리, 식별자, 데이터베이스 확인 순이다.
+    app.include_router(_router(database, login))
+    # 나중에 건 것이 바깥이다. 안쪽에서 바깥으로 요청 출처 검사, 변환, 머리, 식별자, 데이터베이스
+    # 확인 순이다. 출처 검사는 운영자용 접두사 아래에만 서고 로그인 확인보다 앞이다.
+    app.add_middleware(CheckOrigin, prefix=OPERATOR_PREFIX)
     app.add_middleware(CatchUnexpected)
     app.add_middleware(_OpenHeaders)
     app.add_middleware(AssignRequestId, stderr=stderr)

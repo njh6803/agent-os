@@ -18,6 +18,8 @@ import type { Stack } from "./stack.ts";
 export const WIDGET_ADMIN_DATABASE_PREFIX = "widget_admin";
 /** 위젯 관리 서버가 주소를 읽는 환경 변수. */
 export const WIDGET_ADMIN_DATABASE_URL_ENV = "WIDGET_ADMIN_DATABASE_URL";
+/** 위젯 관리 서버가 운영자의 로그인을 확인하러 부를 Agent OS 서버의 주소를 읽는 환경 변수. */
+export const WIDGET_ADMIN_AGENT_OS_URL_ENV = "WIDGET_ADMIN_AGENT_OS_URL";
 
 const LISTENING = /Uvicorn running on (http:\/\/127\.0\.0\.1:\d+)/;
 /** 표 `sites` 의 칸 이름. 소문자와 밑줄뿐이다. 글자 하나라도 다르면 SQL 에 싣지 않는다. */
@@ -30,8 +32,15 @@ export interface WidgetAdmin {
   readonly databaseUrl: string;
 }
 
-/** 데이터베이스를 만들어 표를 올리고 서버를 띄워 서는 것을 기다린다. */
-export async function startWidgetAdmin(stack: Stack, python: string): Promise<WidgetAdmin> {
+/**
+ * 데이터베이스를 만들어 표를 올리고 서버를 띄워 서는 것을 기다린다. `agentOsUrl` 은 먼저 뜬 Agent OS 서버의 주소이고,
+ * 위젯 관리 서버는 이 주소가 없으면 뜨지 않는다.
+ */
+export async function startWidgetAdmin(
+  stack: Stack,
+  python: string,
+  agentOsUrl: string,
+): Promise<WidgetAdmin> {
   const databaseUrl = createDatabase(stack, python, WIDGET_ADMIN_DATABASE_PREFIX);
   // 서버와 같은 길로 표를 올린다. 작업 폴더는 임시 폴더의 루트다.
   succeed(
@@ -55,7 +64,12 @@ export async function startWidgetAdmin(stack: Stack, python: string): Promise<Wi
       join(stack.work, "widget-admin-backups"),
     ],
     tmpdir(),
-    { ...process.env, PYTHONUTF8: "1", [WIDGET_ADMIN_DATABASE_URL_ENV]: databaseUrl },
+    {
+      ...process.env,
+      PYTHONUTF8: "1",
+      [WIDGET_ADMIN_DATABASE_URL_ENV]: databaseUrl,
+      [WIDGET_ADMIN_AGENT_OS_URL_ENV]: agentOsUrl,
+    },
   );
   const url = await until(
     serve,

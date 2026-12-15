@@ -657,9 +657,11 @@ test("루프백이 아닌 주소에 묶으려는 위젯 관리 서버는 예외 
       "--rm",
       "--network",
       "none",
-      // 연결 문자열이 있어야 멈춘 까닭이 주소 판정 하나로 좁혀진다(없으면 변수 진단도 함께 찍는다). 접속은 시도하지 않는다.
+      // 연결 문자열과 Agent OS 주소가 있어야 멈춘 까닭이 주소 판정 하나로 좁혀진다(없으면 변수 진단도 함께 찍는다). 접속은 시도하지 않는다.
       "--env",
       "WIDGET_ADMIN_DATABASE_URL=postgresql://unused:unused@127.0.0.1:5432/unused",
+      "--env",
+      "WIDGET_ADMIN_AGENT_OS_URL=http://unused:8000",
       image,
       "widget-admin",
       "serve",

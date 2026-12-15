@@ -171,6 +171,8 @@ docker compose -f compose.test.yaml up -d --wait
 # 이미 있으면 "database "widget_admin" already exists" 로 1 로 끝난다. 그대로 두고 다음으로 가도 된다.
 docker compose -f compose.test.yaml exec -T postgres createdb -U agent_os widget_admin
 export WIDGET_ADMIN_DATABASE_URL=postgresql://agent_os:agent_os@127.0.0.1:25432/widget_admin
+# serve 는 운영자의 로그인을 확인할 Agent OS 서버의 주소도 있어야 뜬다(경로 없이 http:// 로 시작하는 주소 하나).
+export WIDGET_ADMIN_AGENT_OS_URL=http://127.0.0.1:8000
 uv run widget-admin migrate
 uv run widget-admin serve --backups widget-backups          # http://127.0.0.1:8100
 ```

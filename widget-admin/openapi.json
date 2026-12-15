@@ -4,8 +4,12 @@
       "ErrorCode": {
         "description": "에러 봉투의 어휘. 표 안의 상태 코드와 1:1 이다.",
         "enum": [
+          "unauthorized",
+          "forbidden",
           "invalid_request",
           "not_found",
+          "conflict",
+          "service_unavailable",
           "internal_error"
         ],
         "title": "ErrorCode",
@@ -107,6 +111,36 @@
         "title": "NoticeFullStyle",
         "type": "string"
       },
+      "OperatorMe": {
+        "additionalProperties": false,
+        "description": "로그인한 운영자 계정의 이름.",
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "OperatorMe",
+        "type": "object"
+      },
+      "Reason": {
+        "description": "거절 한 줄의 까닭 이름.",
+        "enum": [
+          "required",
+          "bad_format",
+          "too_long",
+          "malformed",
+          "not_url",
+          "url_userinfo",
+          "name_taken",
+          "issuer_taken"
+        ],
+        "title": "Reason",
+        "type": "string"
+      },
       "Theme": {
         "description": "위젯의 색 이름.",
         "enum": [
@@ -120,7 +154,7 @@
       },
       "Violation": {
         "additionalProperties": false,
-        "description": "형식 오류 하나. field 는 `query.limit` 처럼 점으로 이은 경로 문자열이다.",
+        "description": "거절 한 줄. field 는 `body.login_url` 처럼 점으로 이은 경로 문자열이다.",
         "properties": {
           "field": {
             "title": "Field",
@@ -129,11 +163,27 @@
           "message": {
             "title": "Message",
             "type": "string"
+          },
+          "reason": {
+            "$ref": "#/components/schemas/Reason"
+          },
+          "site": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Site"
           }
         },
         "required": [
           "field",
-          "message"
+          "message",
+          "reason",
+          "site"
         ],
         "title": "Violation",
         "type": "object"
@@ -388,6 +438,131 @@
           }
         },
         "summary": "Read Health"
+      }
+    },
+    "/operator/me": {
+      "get": {
+        "operationId": "read_operator_me",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorMe"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "로그인하지 않았다"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "이 요청의 출처를 받지 않는다"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "서버가 요청을 처리하지 못했다"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "로그인을 확인하지 못했다"
+          }
+        },
+        "summary": "로그인한 운영자 계정의 이름을 답한다"
+      }
+    },
+    "/operator/refresh": {
+      "post": {
+        "operationId": "refresh_operator_login",
+        "responses": {
+          "204": {
+            "description": "갱신했다",
+            "headers": {
+              "Set-Cookie": {
+                "description": "Agent OS 가 낸 `Set-Cookie` 줄들을 줄마다 글자 그대로 옮긴다",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "로그인하지 않았다",
+            "headers": {
+              "Set-Cookie": {
+                "description": "Agent OS 가 낸 `Set-Cookie` 줄들을 줄마다 글자 그대로 옮긴다",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "이 요청의 출처를 받지 않는다"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "서버가 요청을 처리하지 못했다"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "로그인을 확인하지 못했다"
+          }
+        },
+        "summary": "받은 로그인 쿠키로 Agent OS 의 로그인을 갱신하고 새 쿠키를 그대로 돌려준다"
       }
     },
     "/widget-settings/{site}": {
