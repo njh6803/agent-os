@@ -1,5 +1,6 @@
 export * from "./database.ts";
 export * from "./env.ts";
+export * from "./operator.ts";
 export * from "./plugins.ts";
 export * from "./process.ts";
 export * from "./relay.ts";

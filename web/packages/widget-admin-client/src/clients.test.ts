@@ -4,7 +4,7 @@
 // openapi-fetch 는 클라이언트를 만들 때 전역 fetch 를 쥐므로, 가짜는 만들기 전에 건다.
 
 import { afterEach, expect, test, vi } from "vitest";
-import { createPublicClient } from "./clients";
+import { createOperatorClient, createPublicClient } from "./clients";
 
 const requests: Request[] = [];
 
@@ -90,4 +90,34 @@ test("404 봉투는 error 로 돌아오고 data 는 없다", async () => {
     violations: [],
     request_id: "r-1",
   });
+});
+
+// 운영자용 클라이언트(portal-admin 티켓 03). 위젯 관리 화면이 같은 출처의 중계(`/operator/` 아래)로 부른다. 공개 경로용과 달리
+// 브라우저가 로그인 쿠키를 같은 출처의 요청에 스스로 싣게 둔다.
+
+test("운영자용 클라이언트는 지금 누구인지를 GET 으로 기준 주소 아래 /operator/me 에 묻는다", async () => {
+  stubFetch();
+
+  await createOperatorClient(WIDGET_ADMIN).GET("/operator/me");
+
+  expect(requests[0]?.method).toBe("GET");
+  expect(requests[0]?.url).toBe("https://admin.example/operator/me");
+});
+
+test("운영자용 클라이언트는 갱신을 POST 로 기준 주소 아래 /operator/refresh 에 보낸다", async () => {
+  stubFetch();
+
+  await createOperatorClient(WIDGET_ADMIN).POST("/operator/refresh");
+
+  expect(requests[0]?.method).toBe("POST");
+  expect(requests[0]?.url).toBe("https://admin.example/operator/refresh");
+});
+
+test("운영자용 클라이언트는 자격 증명을 끄지 않아 브라우저의 같은 출처 쿠키가 실린다", async () => {
+  stubFetch();
+
+  await createOperatorClient(WIDGET_ADMIN).GET("/operator/me");
+
+  // 요청의 기본값은 same-origin 이다. 공개 경로용 클라이언트의 omit 이 아니다.
+  expect(requests[0]?.credentials).toBe("same-origin");
 });

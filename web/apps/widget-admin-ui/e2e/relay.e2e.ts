@@ -1,0 +1,120 @@
+// 위젯 관리 화면 앱의 중계(portal-admin 티켓 03). 앱은 `/operator/` 아래만 위젯 관리 서버로 넘기고, 그 밖의 길은 위젯 관리 서버에
+// 닿지 않은 채 404 다. 로그인 쿠키와 요청 출처 머리는 고치지 않고 전해지며, 갱신의 `Set-Cookie` 두 줄은 브라우저의 쿠키가 된다.
+//
+// 로그인은 Agent OS(`serve`)에 직접 하고 받은 쿠키 둘을 브라우저 문맥에 더한다(`loginOperator`). 쿠키는 앱과 같은 이름(`127.0.0.1`)에
+// 더하므로 앱의 포트와 상관없이 같은 호스트의 요청에 실린다.
+
+import { loginOperator } from "@agent-os/e2e-stack";
+import { type BrowserContext, expect, test } from "@playwright/test";
+import { stack } from "./env.ts";
+
+/** 계정으로 로그인해 그 쿠키 둘을 브라우저 문맥에 더한다. */
+async function signIn(context: BrowserContext): Promise<void> {
+  const { appUrl, serveUrl, accountName, accountPassword } = stack();
+  const cookies = await loginOperator(serveUrl, accountName, accountPassword);
+  // `url` 로 주면 Chromium 이 http 주소의 `Secure` 쿠키를 거부한다. 이름(호스트)과 경로로 준다. 쿠키는 포트를 가리지 않는다.
+  const { hostname } = new URL(appUrl);
+  await context.addCookies(
+    cookies.map(({ name, value }) => ({
+      name,
+      value,
+      domain: hostname,
+      path: "/",
+      httpOnly: true,
+      secure: true,
+      sameSite: "Strict" as const,
+    })),
+  );
+}
+
+/** 문맥이 든 로그인 쿠키 둘의 값을 이름순으로 준다. */
+async function loginCookieValues(context: BrowserContext): Promise<Record<string, string>> {
+  const found = (await context.cookies()).filter(({ name }) => name.startsWith("__Host-aos_"));
+  return Object.fromEntries(found.map(({ name, value }) => [name, value]));
+}
+
+test("로그인한 브라우저로 앱을 열면 계정 이름 한 줄이 보인다", async ({ page, context }) => {
+  const { appUrl, accountName } = stack();
+  await signIn(context);
+
+  await page.goto(appUrl);
+
+  await expect(page.getByText(accountName, { exact: true })).toBeVisible();
+  await expect(page.getByText("로그인하지 않았다")).toHaveCount(0);
+});
+
+test("로그인하지 않은 브라우저로 열면 로그인하지 않았다는 한 줄이 보인다", async ({ page }) => {
+  const { appUrl, accountName } = stack();
+
+  await page.goto(appUrl);
+
+  await expect(page.getByText("로그인하지 않았다")).toBeVisible();
+  await expect(page.getByText(accountName, { exact: true })).toHaveCount(0);
+});
+
+test("`/operator/` 아래는 위젯 관리 서버로 넘어가 답이 그대로 온다", async ({ request }) => {
+  const { appUrl } = stack();
+
+  // 로그인 쿠키도 요청 출처 머리도 없는 프로그램의 요청. 서버의 답(로그인하지 않았다)이 중계를 지나 그대로 온다.
+  const response = await request.get(`${appUrl}/operator/me`);
+
+  expect(response.status()).toBe(401);
+  expect(await response.json()).toMatchObject({ code: "unauthorized" });
+});
+
+test("`/operator/` 밖의 길은 위젯 관리 서버에 닿지 않은 채 404 다", async ({ request }) => {
+  const { appUrl, widgetAdminUrl, site } = stack();
+
+  // 위젯 관리 서버가 직접 답하는 길 둘을 먼저 본다. 그래야 아래의 404 가 "그 길이 서버에 없어서"가 아니다.
+  expect((await request.get(`${widgetAdminUrl}/widget-settings/${site}`)).status()).toBe(200);
+  expect((await request.get(`${widgetAdminUrl}/health`)).status()).toBe(200);
+
+  const settings = await request.get(`${appUrl}/widget-settings/${site}`);
+  expect(settings.status()).toBe(404);
+  // 위젯 설정이 실리지 않았다.
+  expect(await settings.text()).not.toContain("e2e 사이트");
+  expect((await request.get(`${appUrl}/health`)).status()).toBe(404);
+  const internal = await request.get(`${appUrl}/internal/anything`);
+  expect(internal.status()).toBe(404);
+  // 그 404 는 앱이 낸 것이다. 위젯 관리 서버의 오류 봉투(JSON, `code` 칸)가 아니다.
+  expect(internal.headers()["content-type"] ?? "").not.toContain("application/json");
+  expect(await internal.text()).not.toContain('"code"');
+});
+
+test("로그인한 브라우저의 갱신 요청은 중계를 지나 쿠키 둘의 값을 바꾼다", async ({
+  page,
+  context,
+}) => {
+  const { appUrl } = stack();
+  await signIn(context);
+  await page.goto(appUrl);
+  const before = await loginCookieValues(context);
+  expect(Object.keys(before).toSorted()).toEqual(["__Host-aos_at", "__Host-aos_rt"]);
+  // 짧은 JWT 의 발급 시각(`iat`)은 초 단위다. 로그인한 같은 초에 갱신하면 새로 발급해도 값이 같다. 수명이 끝나기를 기다리지는
+  // 않고 초가 바뀔 만큼만 기다린다.
+  await page.waitForTimeout(1100);
+
+  // 같은 출처의 폼 제출이라 브라우저가 `Sec-Fetch-Site: same-origin` 과 쿠키를 스스로 싣는다. 응답이 204 라 페이지는 그대로다.
+  const [response] = await Promise.all([
+    page.waitForResponse((reply) => new URL(reply.url()).pathname === "/operator/refresh"),
+    page.evaluate(() => {
+      const form = document.createElement("form");
+      form.method = "post";
+      form.action = "/operator/refresh";
+      document.body.append(form);
+      form.submit();
+    }),
+  ]);
+
+  expect(response.status()).toBe(204);
+  // 응답의 `Set-Cookie` 줄이 줄마다 온다(두 줄).
+  const lines = (await response.headersArray()).filter(
+    ({ name }) => name.toLowerCase() === "set-cookie",
+  );
+  expect(lines).toHaveLength(2);
+  const after = await loginCookieValues(context);
+  // 갱신이 쿠키를 지워도 `undefined` 는 이전 값과 다르다. 먼저 둘이 남아 있는지 본다.
+  expect(Object.keys(after).toSorted()).toEqual(["__Host-aos_at", "__Host-aos_rt"]);
+  expect(after["__Host-aos_at"]).not.toBe(before["__Host-aos_at"]);
+  expect(after["__Host-aos_rt"]).not.toBe(before["__Host-aos_rt"]);
+});
