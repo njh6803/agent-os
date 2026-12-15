@@ -8,7 +8,8 @@ import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { startedRuns } from "@agent-os/e2e-stack";
-import { expect, test, type Locator, type Page, type Route } from "@playwright/test";
+import type { Locator, Page, Route } from "@playwright/test";
+import { cookieHeader, expect, signInCookies, test } from "./fixtures.ts";
 import { portalOutput, stack, traces } from "./env.ts";
 import { ACKNOWLEDGE, COVER_TITLE, FIRST_NOTICE_FULL, SITES, type E2eSite } from "./sites.ts";
 
@@ -96,7 +97,7 @@ function waitForIssuedToken(page: Page, site: E2eSite): Promise<string> {
     .then(async (response) => tokenIn(await response.text()));
 }
 
-test("처음 온 브라우저에는 위젯의 덮개가 서 입력창이 막혀 있고, 토큰 끝점은 쿠키 없이 200으로 확인이 필요하다고 답한다", async ({
+test("처음 온 브라우저에는 위젯의 덮개가 서 입력창이 막혀 있고, 토큰 끝점은 익명 쿠키 없이 200으로 확인이 필요하다고 답한다", async ({
   page,
   request,
 }) => {
@@ -104,10 +105,28 @@ test("처음 온 브라우저에는 위젯의 덮개가 서 입력창이 막혀 
 
   await expect(gate(page)).toBeVisible();
   await expect(field(page)).toBeDisabled();
-  const token = await request.post(loopback(endpoint(FIRST, "token")));
+  // 브라우저 밖의 요청이라 로그인 쿠키를 머리로 직접 싣는다. 운영자로 들어온 요청에만 토큰 끝점이 답한다.
+  const token = await request.post(loopback(endpoint(FIRST, "token")), {
+    headers: { cookie: cookieHeader(await signInCookies()) },
+  });
   expect(token.status()).toBe(200);
   expect(await token.json()).toEqual(NOTICE_REQUIRED);
   expect(token.headers()["set-cookie"]).toBeUndefined();
+});
+
+test("로그인 쿠키가 없는 요청에는 토큰 끝점도 확인 끝점도 들어오지 않았다고 401로 답하고 쿠키를 내지 않는다", async ({
+  request,
+}) => {
+  for (const name of ["token", "acknowledgement"] as const) {
+    // 확인 끝점은 `Origin` 이 공개 출처와 같아야 하고, 토큰 끝점은 브라우저 밖의 요청처럼 `Origin` 이 없어야 한다.
+    const headers: Record<string, string> =
+      name === "acknowledgement" ? { origin: stack().portalOrigin } : {};
+    const answer = await request.post(loopback(endpoint(FIRST, name)), { headers });
+
+    expect(answer.status(), name).toBe(401);
+    expect(await answer.json(), name).toEqual({ status: "signed-out" });
+    expect(answer.headers()["set-cookie"], name).toBeUndefined();
+  }
 });
 
 test("위젯 설정의 고지 전문이 덮개의 본문이 되고 쿠키 문장도 그 글에 들어 있다", async ({
@@ -178,7 +197,8 @@ test("확인한 뒤 쿠키를 지우고 창이 포커스를 되찾으면 위젯�
       (await response.text()) === JSON.stringify(NOTICE_REQUIRED),
   );
 
-  await page.context().clearCookies();
+  // 익명 식별자 쿠키만 지운다. 로그인 쿠키까지 지우면 문으로 나간다.
+  await page.context().clearCookies({ name: COOKIE_NAME });
   // 위젯은 받은 토큰을 끝나기 전까지 다시 쓴다. 쿠키를 지운 것은 돌아온 신호(창이 포커스를 받는다)로 다시 물을 때 닿는다.
   await page.evaluate(() => {
     window.dispatchEvent(new Event("focus"));

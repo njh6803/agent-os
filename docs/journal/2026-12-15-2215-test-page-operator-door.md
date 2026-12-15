@@ -1,0 +1,107 @@
+# 2026-12-15 (22:15) 위젯 테스트 페이지에 운영자 문을 낸다 (portal-admin 티켓 13)
+
+브랜치 `feature/13-test-page-operator-door`, 워크트리 `.claude/worktrees/13-test-page-operator-door`. 모델 Sonnet 5.5 / high. 나란히 도는 세션 셋 가운데 셋째다(형제는 04와 14).
+
+## 사용자 프롬프트
+
+지시문으로 연 세션이다. 사용자가 붙여 넣은 지시문의 요지는 아래와 같다.
+
+> 사용자: /implement .scratch/portal-admin/issues/13-test-page-operator-door.md
+
+범위는 "PR과 병합까지"다. 병합은 워크트리 사본의 `next-session` `merge.md`의 "워크트리에서 병합할 때"를 Read로 열어 따른다. 사용자의 정정이나 방향 전환은 없었다.
+
+## 한 일
+
+- 서버: `server/agent-os.ts`(Agent OS의 `/auth/me`와 `/auth/refresh`를 부르는 얇은 층, 제한 시간 2초, 쿠키 항아리 없음), `server/handler.ts`(`/portal/me`, `/portal/refresh`, 사이트 끝점의 차례를 정규식 매치, 익명 사이트 POST의 출처 검사, 로그인 질문, 사이트 없음, 로그인 사이트, 메서드, 처리의 순서로 정함), `server/serve.ts`(`Set-Cookie`를 줄마다 그대로 되돌림, 처리기가 거부해도 500). `web/packages/api-client`에 `createLoginClient`를 더했다.
+- 설정: `server/config.ts`가 판 "3"과 `agent_os_url`(필수), `admin_url`(선택, 기본은 공개 출처의 호스트에 :8443)을 받는다. 판 "2"는 고치는 방법과 함께 거절한다.
+- 페이지: `server/page.ts`가 사이트 값 없이 숨은 띠·문(가/나/다)·사이트 화면을 내고, `browser/portal.ts`가 "들어온 사람"을 물어 화면을 가른다. 401이면 갱신을 하나만 나눠 쓰고, 갱신이 받아졌을 때만 한 번 다시 보낸다.
+- 단독 배포: `deploy/standalone/portal/portal.toml`과 `README.md`를 판 "3"으로 고쳤고, e2e의 설정 짓기(`files.ts`)도 판 "3"과 `agent_os_url`로 올렸다.
+- 문서: `docs/constitution/operations.md`의 `llm_portal` 흐름에 운영자 입장 단계를 적었고, 릴리스 노트 `docs/release-notes/upgrade/portal-operator-door.md`를 썼다. PR 제목에는 `!`를 붙인다.
+
+## 고친 것과 번복한 것
+
+- 단독 배포 e2e가 이미지의 진짜 결함을 찾았다. 위젯 테스트 페이지 이미지(`deploy/images/portal.Dockerfile`)가 `packages/api-client`를 담지 않아 컨테이너가 `ERR_MODULE_NOT_FOUND`로 종료 코드 1을 내며 계속 재시작했다. `COPY packages/api-client packages/api-client`를 더했다. 포털 e2e와 단위 시험은 작업공간에서 도므로 이 결함을 보지 못했다.
+- 같은 e2e에서 안내의 명령으로 `serve`를 다시 띄운 직후 로그인을 다시 하다 500을 받았다. 로그인은 다시 띄우기 전에 한 번만 하고 쿠키를 재사용하며, 새 화면을 열기 전에 `/portal/me`가 200일 때까지 기다리게 했다.
+- 포털 e2e의 동시 401 사례는 위젯이 토큰을 기다리는 동안 다시 묻지 않아 둘째 요청이 생기지 않았다. 셀렉트로 다른 사이트를 골라 새 위젯이 토큰을 묻게 하고, 갱신은 401이 둘 닿을 때까지 붙들어 두는 모양으로 바꿨다.
+- 사이트가 하나일 때 "라벨과 셀렉트가 없다"를 세던 사례는 띠가 늘 문서에 남으므로 "보이지 않는다"(`toBeHidden`)로 바꿨다. 보는 것(사용자에게 안 보인다)은 같다.
+- 린트가 불리언 매개변수 둘을 걸었다(`setChecking`, `serverUrlOf`). 함수를 둘로 나눴다.
+- 판정자가 걸 `as`와 꺾쇠 타입 단언을 sed로 넣었다가 알아채고 바로 타입 선언 상수로 바꿨다.
+
+## 확인한 것
+
+아래는 이 PC에서 손으로 친 명령의 결과다.
+
+- 위젯 테스트 페이지 e2e(`pnpm -C web/apps/portal exec playwright test`): 첫 실행 51건 가운데 49 통과, 2 실패(위 동시 401, 사이트 하나). 고친 뒤 그 둘을 다시 쳐 통과했다.
+- `uv run --env-file ../../../.env pytest -m llm_portal`: 1 통과(530.69초). `LLM 토큰 합계 6,997(입력 6,925, 출력 72). 트레이스 1개, 모델 호출 2건.`
+- 단독 배포 e2e(`pnpm -C web/packages/e2e-standalone exec playwright test`): 첫 실행은 이미지 빌드가 제한 시간(15분)을 넘겨 끝났다(의존성 설치가 8분 넘게 걸렸다. 테스트 실패가 아니다). 둘째 실행은 포털 이미지 결함으로 `docker compose up`이 실패했다. 이미지를 고친 셋째 실행에서 33건 가운데 32 통과, 1 실패(안내의 명령으로 다시 띄우는 사례, 위 로그인 500)였다. 그 사례를 고쳐 다시 치니 통과했다(21.6초). 고친 뒤의 전체 33건을 한 번에 다시 치지는 않았다.
+- `uv run ruff check .`, `ruff format --check .`: 통과. `uv run pyright`: 0 오류. `uv run lint-imports`: 9 계약 모두 유지.
+- `pnpm -C web verify`: 첫 두 번은 린트와 prettier에서 빨개 고쳤다. 셋째에서 Vitest 224 파일, 4314 통과 1 건너뜀, `check:tsconfig`까지 통과했다.
+- `uv run pytest tests/tools/test_deploy_guide.py`: 84 통과.
+- `uv run python tools/run_checks.py`: 종료 0. check-ticket, check-notes, lint-imports, zizmor, check-instructions, check-type-escapes, pyright 둘, run-hooks, web-verify(600초), pytest(872초)가 모두 `Passed`였다.
+- 변이 시험(`tools/mutate.py`, 표는 세션 스크래치패드의 `portal_door_mutations.toml`이고 커밋하지 않았다): 변이 넷(출처 규칙에서 `Origin` 검사 빼기, 갱신의 `Set-Cookie`를 첫 줄만 되돌리기, 로그인 쿠키 밖의 쿠키도 전하기, 거절 때 `Set-Cookie` 버리기)이 모두 기대대로 빨갰다. 기준선은 `handler.test.ts` 66 통과, `agent-os.test.ts`와 합쳐 80 통과였다.
+
+## 인계
+
+컨텍스트가 인계 문턱(20만 토큰)을 넘은 채 `셀프 리뷰 직전` 경계에 와서 같은 브랜치·워크트리의 새 세션에 넘긴다. 커밋하지 않은 변경이 워크트리에 있다. 지시문 파일은 세션 스크래치패드의 `handoff-13-test-page-operator-door.txt`다. 지시문의 요지는 아래와 같다.
+
+- 다음 단계는 구현(셀프 리뷰 `/code-review origin/dev`부터), 모델은 Sonnet 5.5 / high, 범위는 PR과 병합까지다.
+- 이어받을 상태: `인계: 셀프 리뷰 직전`. 헌법 판은 3.1.23으로 올렸다(형제 04가 3.1.22를 쥐고 있다). 변이 표는 스크래치패드 파일이라 커밋하지 않았다. 단독 배포 e2e는 고친 뒤 전체 33건을 한 번에 다시 치지 않았다. origin/dev는 #724(티켓 02 기록)로 앞섰고 겹치는 파일은 없다. PR 제목은 `feat!:`로 시작한다.
+- 선행 조건: 주 체크아웃 미갱신(루트는 dev). 병합은 이 워크트리 사본의 `next-session` `merge.md`의 "워크트리에서 병합할 때"를 Read로 열어 따른다.
+
+이 세션의 지금 제목은 `feature/13-test-page-operator-door`였다(인계 때 `(인계함)`을 붙인다).
+
+open-session을 부른다 2026-12-15T13:41:25Z
+
+## 이어받은 세션: 셀프 리뷰
+
+이 절은 인계받은 새 세션(같은 브랜치, 같은 워크트리)이 쓴다. 사용자 프롬프트는 지시문 그대로이고 정정은 없었다. 디자인 시스템 웹 편집 확인(`sync-design-system 확인`)은 `clean`이라 찾은 것이 없었다.
+
+범위: 기준 `d0267061`(origin/dev와의 merge-base), 43개 파일 변경(+1997 -524), 커밋 0, 미추적 7개. 표준 축은 sonnet·high, 명세 축은 세션 모델.
+
+### 명세 축 보고
+
+- Major 1: `tokenProviderOf`가 확인하지 못함(503, 닿지 못함, 갱신 503)을 받으면 `leave`로 화면까지 문의 (다)로 바꿨다. 티켓은 토큰 함수가 끝점이 답하지 못한 것으로 끝나고, 들어온 사람의 확인은 문의 (다)로 간다고 적는다. e2e 사례가 그 어긋남을 고정하고 있었다.
+- 빠진 것(부분 구현): e2e가 "들어온 사람"과 토큰에 401을 한 번씩 돌려주고 갱신이 하나인지 세는 한 사례가 없다. 갱신 503 회차에서 "들어온 사람" 쪽 재전송 없음을 세지 않았다. 첫 로드에서 갱신까지 거절된 방문자는 (나)가 아니라 (가)를 본다.
+- 범위 추가(가벼움): 열 사이트가 없을 때의 안내(`EMPTY_*`), 고지 확인의 `Sec-Fetch-Site` 검사. 이미지 Dockerfile과 `.ts` 확장자 import는 단독 배포 e2e가 찾은 결함의 수정이라 정당하다.
+- Minor: `/portal/me`와 `/portal/refresh`에 요청 한도가 없다. `config.test.ts` 제목이 "적은 그대로"인데 끝 슬래시를 뗀다.
+
+### 표준 축 보고
+
+Critical과 Major는 없었다. Minor: (1) `e2e/stack.ts` 주석이 없는 `e2e/operator.ts`를 가리킨다. (2) `serverUrl`이 `http:agent.example`, 앞 공백, `?`·`#`만 붙은 주소를 받는다. (3) "문", "들어온 사람", "로그인 시간"이 `CONTEXT.md`에 없다. (4) 오래된 브라우저(`Sec-Fetch-Site`가 없고 `Origin`이 있는 POST)가 토큰에서 거절되는 것을 릴리스 노트가 적지 않았다. (5) `api-client`를 건드렸는데 관리 화면 e2e가 일지에 없다. (6) 헌법 판이 3.1.21에서 3.1.23으로 건너뛴다. 판단 항목: `check()`의 중첩 삼항, `fetchSiteAllows`와 `sameOriginAsAgentOs`의 이름이 비슷한 것, "관리 화면 호스트 일치" 규칙이 세 문서에 있고 코드가 검사하지 않는 것.
+
+### 판정과 반영
+
+고친 것:
+- 명세 Major: 토큰 함수는 확인하지 못함에서 화면을 바꾸지 않고 던지기만 한다. 로그인 시간이 끝난 경우(갱신 거절)에만 문의 (나)로 나간다(`browser/portal.ts`의 `leaveSignedOut`). 기존 e2e 사례를 둘로 나눴다. "들어온 사람" 401 + 갱신 503은 문의 (다)이고 재전송이 없다. 토큰 401 + 갱신 503은 화면이 문으로 바뀌지 않고 재전송이 없다.
+- `e2e/stack.ts` 주석을 `e2e/fixtures.ts`의 `signIn`으로 고쳤다.
+- `serverUrl`이 글자 그대로 `http://`나 `https://`로 시작하고 공백과 `?`·`#`가 없는 꼴만 받는다. 시험 사례 넷(`?`만, `#`만, 슬래시 없음, 앞 공백)을 더했다.
+- 릴리스 노트에 오래된 브라우저 한 문단을 더했다.
+
+남긴 것과 이유:
+- "문"·"들어온 사람" 용어집 등재: 명세 `.scratch/portal-admin/spec.md`와 ADR 0065가 쓰는 말이고 티켓 문구와 같아 이 PR에서 바꾸지 않는다. 용어집 정리는 domain-modeling의 몫이라 retro 후보로 둔다. "로그인 시간"은 디자인과 명세의 문구다.
+- 첫 로드에서 갱신 거절이 (가)로 보이는 것: 서버가 쿠키 없음과 만료를 가르지 못하고, 티켓의 (나)는 갱신이 거절된 흐름(한 번 들어온 뒤)을 말한다고 읽었다. 판단 항목으로 남긴다.
+- "들어온 사람"과 토큰이 한 갱신을 함께 기다리는 e2e: 위젯은 "들어온 사람"이 열린 뒤에야 마운트되어 두 요청이 같은 갱신을 기다릴 수 없다. 갱신 공유는 토큰 요청 둘 사례가, "들어온 사람" 재전송은 앞의 사례가 본다.
+- 프록시 요청 한도(`/portal/me`, `/portal/refresh`): 티켓이 요구하지 않았다. 후속 후보로 둔다.
+- 판 번호 3.1.22 줄: 형제 04가 쓴다. 커밋 직전 `sibling_overlap`으로 다시 본다.
+- `MOVE_HINT`의 "위젯 관리 화면이 아직 없어" 문장: 티켓은 문체만 따르라고 했고, 15가 판 "4"와 함께 고친다.
+
+### 다시 돌린 것(이 세션이 손으로 친 명령의 결과)
+
+- `pnpm -C web/apps/portal exec playwright test`: 반영 직후 52건 통과(2.4분), `api-client` 입구를 바꾼 뒤 다시 쳐 52건 통과(1.3분).
+- `pnpm -C web/packages/e2e-standalone exec playwright test`: 33건을 한 번에 쳐 모두 통과(14.7분). 앞 세션이 남긴, 고친 뒤 전체를 한 번에 다시 치지 않은 공백이 닫혔다.
+- `pnpm -C web/apps/portal exec vitest run server`: 286건 통과. `uv run ruff check .`와 `ruff format --check .`: 통과.
+- `uv run python tools/run_checks.py`: 전부 통과. 다만 첫 커밋 시도에서 pre-commit의 변이 표 검사(`--staged`)가 원문 아홉 곳이 사라졌다며 막았다. 코드 변경으로 원문이 바뀐 변이를 새 코드에 맞춰 고쳤다. `acknowledge`(토큰·확인 끝점 경로의 원문 둘), `endpoints`(Origin 둘, no-store), `page_and_static`(JSON 꺾쇠와 h1 이름 변이는 시험이 그 자리를 보지 않게 되어 삭제하고, 앰퍼샌드 변이는 시험이 실제로 보는 `<` 이스케이프 변이로 바꿈), `site_switching`(토큰 함수의 인자 하나, 사이트 하나일 때의 띠 숨김이 서버에서 페이지 스크립트로 옮겨 감). 네 표 모두 `--check`에서 원문이 한 번씩 있고, 바뀐 변이 여덟(`acknowledge` 1·3, `endpoints` 1·2·17, `page_and_static` 14, `site_switching` 4·9)을 돌려 모두 기대한 빨강과 표지를 봤다. `page_and_static` 14와 `site_switching` 9는 `expect_output`을 실제 실패 출력의 문구로 새로 정했다.
+
+### 관리 화면 e2e와 `api-client` 입구(코드를 읽고 손으로 대조한 것)
+
+`api-client`를 건드렸으므로 `pnpm -C web/apps/admin exec playwright test`를 쳤다. 첫 전체 실행은 21건 가운데 19 통과, 2 실패였고(`chat-write.e2e.ts:57`, `decision.e2e.ts:13`, 둘 다 승인 뒤 5초 안에 "끝남"이 뜨지 않은 시간 초과) 그 둘만 다시 쳐도 실패했다(연달아 세 번). 같은 모양의 실패가 12월 8일·9일·15일 일지에 이미 있다(대기열 항목 없음, 일지의 "부하 탓" 서술).
+
+원인을 가르려고 같은 두 사례를 `--repeat-each=3`으로 대조했다.
+
+| 상태 | 결과 |
+|---|---|
+| 변경을 `git stash`로 치운 기준 상태(HEAD) | 6건 통과, 뒤의 반복에서는 6건 중 1건 실패 |
+| `api-client/src/index.ts`의 재내보내기에서 `.ts` 확장자를 임시로 뺀 상태 | 6건 통과 |
+| `api-client`를 기준 그대로 두고 새 입구 `login.ts`를 더한 상태(지금 상태) | 세 번 쳤다. 두 사례를 한 번씩 친 것은 6건 중 5건 통과(`chat-write.e2e.ts:57` 실패), 세 번씩 되풀이한 것은 6건 모두 실패, 이어서 되풀이한 것은 6건 모두 통과 |
+
+기준 상태에서도 실패가 나므로 이 변경이 원인이라는 증거는 없다. 이 두 사례는 5초 안에 모델이 끝나기를 기다리는 시간 의존 사례라 흔들린다(어림. 모델 호출의 지연을 따로 재지는 않았다). 원인을 `index.ts`의 `.ts` 확장자로 단정하지 않는다. 다만 앞 세션이 `index.ts`·`clients.ts`·`stream.ts`와 두 테스트 파일에 `.ts` 확장자를 붙여 관리 화면이 읽는 입구를 바꿨던 것은 그대로 두면 이 PR이 필요 이상으로 넓다. 그래서 포털 서버만 쓰는 클라이언트를 새 입구 `@agent-os/api-client/login`(`src/login.ts`)으로 따로 두고, 입구와 기존 파일은 기준 그대로 되돌렸다. 시험은 `login.test.ts`와 `login.test-d.ts`로 옮겼다. 패키지의 `tsconfig.json`에는 `allowImportingTsExtensions`를 더했다(`login.ts`의 생성 타입 import가 `.ts` 확장자를 쓰고, 포털의 타입 검사가 `nodenext`라 그 확장자를 요구한다). 이 구조의 관리 화면 e2e 결과는 위 표의 마지막 줄이 전부이고, 전체 21건을 이 구조로 한 번에 다시 치지는 않았다. CI의 `e2e` 잡이 깨끗한 체크아웃으로 다시 잰다.

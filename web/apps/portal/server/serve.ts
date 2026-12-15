@@ -7,13 +7,21 @@ import {
   createServer,
   type IncomingHttpHeaders,
   type IncomingMessage,
+  type OutgoingHttpHeaders,
   type Server,
   type ServerResponse,
 } from "node:http";
 import { parseCookieHeader } from "./cookies.ts";
 import { type PortalRequest, type PortalResponse, SERVER_ERROR } from "./handler.ts";
 
-export type Handler = (request: PortalRequest) => PortalResponse;
+export type Handler = (request: PortalRequest) => Promise<PortalResponse>;
+
+/** 응답의 머리. `Set-Cookie` 는 줄마다 하나씩 쓰려고 배열로 둔다(합치면 쿠키 속성이 섞인다). */
+function headersOf(response: PortalResponse): OutgoingHttpHeaders {
+  return response.setCookies === undefined
+    ? response.headers
+    : { ...response.headers, "Set-Cookie": [...response.setCookies] };
+}
 
 /** 요청 대상을 경로와 질의(물음표 포함, 없으면 빈 글)로 가른다. 퍼센트 인코딩은 풀지 않는다. */
 function splitTarget(target: string | undefined): { path: string; query: string } {
@@ -45,9 +53,9 @@ function toRequest(incoming: IncomingMessage): PortalRequest {
  * 처리기가 던져도 그 요청만 500 으로 답한다. 던진 예외를 그대로 두면 프로세스가 죽어 요청 하나가 모든 사이트의 서비스를
  * 멈춘다. 오류의 이름만 stderr 에 남기고 메시지는 싣지 않는다(메시지에 쿠키 값이나 토큰이 섞일 수 있다).
  */
-function answer(handler: Handler, incoming: IncomingMessage): PortalResponse {
+async function answer(handler: Handler, incoming: IncomingMessage): Promise<PortalResponse> {
   try {
-    return handler(toRequest(incoming));
+    return await handler(toRequest(incoming));
   } catch (error: unknown) {
     logFailure(error);
     return SERVER_ERROR;
@@ -68,7 +76,7 @@ function logFailure(error: unknown): void {
 function sendFile(response: PortalResponse, file: string, outgoing: ServerResponse): void {
   const stream = createReadStream(file);
   stream.once("open", () => {
-    outgoing.writeHead(response.status, response.headers);
+    outgoing.writeHead(response.status, headersOf(response));
     stream.pipe(outgoing);
   });
   stream.on("error", (error: unknown) => {
@@ -91,13 +99,14 @@ function sendFile(response: PortalResponse, file: string, outgoing: ServerRespon
  */
 export function listen(handler: Handler, host: string, port: number): Promise<Server> {
   const server = createServer((incoming, outgoing) => {
-    const response = answer(handler, incoming);
-    if (response.file !== undefined) {
-      sendFile(response, response.file, outgoing);
-      return;
-    }
-    outgoing.writeHead(response.status, response.headers);
-    outgoing.end(response.body);
+    void answer(handler, incoming).then((response) => {
+      if (response.file !== undefined) {
+        sendFile(response, response.file, outgoing);
+        return;
+      }
+      outgoing.writeHead(response.status, headersOf(response));
+      outgoing.end(response.body);
+    });
   });
   return new Promise((resolve, reject) => {
     server.once("error", reject);

@@ -19,9 +19,11 @@ import {
   FONTS_CSS,
   FONTS_PREFIX,
   HEALTH,
+  ME,
   PAGE,
   PAGE_CSS,
   PAGE_SCRIPT,
+  REFRESH,
   ROOT,
   SITE_ENDPOINT,
   SITES_PREFIX,
@@ -46,6 +48,8 @@ export interface PortalResponse {
   readonly body: string;
   /** 주면 본문 대신 이 파일을 흘려보낸다. 이때 `body` 는 비어 있다. */
   readonly file?: string;
+  /** 줄마다 하나씩 쓸 `Set-Cookie`. 한 머리로 합치지 않는다(Agent OS 가 낸 갱신 쿠키가 이 길로 간다). */
+  readonly setCookies?: readonly string[];
 }
 
 /** 모든 응답에 단다. 브라우저가 내용을 추측해 다른 형식으로 읽지 못하게 한다. */
@@ -88,8 +92,17 @@ export const SERVER_ERROR: PortalResponse = respond(500, TEXT, "서버 오류입
   "Cache-Control": "no-store",
 });
 
-export function handle(request: PortalRequest, context: PortalContext): PortalResponse {
+export async function handle(
+  request: PortalRequest,
+  context: PortalContext,
+): Promise<PortalResponse> {
   const { path } = request;
+  if (path === ME) {
+    return noStore(await me(request, context));
+  }
+  if (path === REFRESH) {
+    return noStore(await refresh(request, context));
+  }
   if (path === ROOT) {
     return request.method === "GET" ? redirectToPage(request) : methodNotAllowed("GET");
   }
@@ -101,8 +114,7 @@ export function handle(request: PortalRequest, context: PortalContext): PortalRe
       : methodNotAllowed("GET");
   }
   if (path.startsWith(SITES_PREFIX)) {
-    const response = siteEndpoint(request, context);
-    return { ...response, headers: { ...response.headers, "Cache-Control": "no-store" } };
+    return noStore(await siteEndpoint(request, context));
   }
   if (path.startsWith(FONTS_PREFIX)) {
     return fontFile(request, context, path.slice(FONTS_PREFIX.length));
@@ -201,12 +213,128 @@ function fontFile(request: PortalRequest, context: PortalContext, name: string):
   };
 }
 
-function siteEndpoint(request: PortalRequest, context: PortalContext): PortalResponse {
+function noStore(response: PortalResponse): PortalResponse {
+  return { ...response, headers: { ...response.headers, "Cache-Control": "no-store" } };
+}
+
+const SIGNED_OUT_BODY = JSON.stringify({ status: "signed-out" });
+const UNVERIFIED_BODY = JSON.stringify({ status: "unverified" });
+
+function signedOut(): PortalResponse {
+  return respond(401, JSON_TYPE, SIGNED_OUT_BODY);
+}
+
+function unverified(): PortalResponse {
+  return respond(503, JSON_TYPE, UNVERIFIED_BODY);
+}
+
+function forbiddenOrigin(): PortalResponse {
+  return respond(403, TEXT, "허용하지 않는 출처입니다.");
+}
+
+/**
+ * `Sec-Fetch-Site` 가 있으면 `same-origin` 만 지나간다. 요청을 낸 브라우저가 이 머리를 스스로 단다. 이 머리가 없으면 오래된
+ * 브라우저이거나 브라우저가 아닌 호출이다.
+ */
+function fetchSiteAllows(request: PortalRequest): boolean {
+  const site = request.headers["sec-fetch-site"];
+  return site === undefined || site === "same-origin";
+}
+
+/**
+ * Agent OS 와 같은 규칙(ADR 0062). `Sec-Fetch-Site` 가 있으면 `same-origin` 만 지나가고, 없으면 `Origin` 도 없어야 한다. 쿠키로
+ * 일을 시키는 끝점(들어온 사람, 갱신, 토큰)이 다른 사이트에서 일으킨 요청에 답하지 않게 한다.
+ */
+function sameOriginAsAgentOs(request: PortalRequest): boolean {
+  return request.headers["sec-fetch-site"] === undefined
+    ? request.headers["origin"] === undefined
+    : request.headers["sec-fetch-site"] === "same-origin";
+}
+
+/** 들어온 사람. 계정 이름과 그 운영자에게 열린 사이트의 목록이다. 사이트 파일의 값(발급자, audience)은 싣지 않는다. */
+async function me(request: PortalRequest, context: PortalContext): Promise<PortalResponse> {
+  if (request.method !== "GET") {
+    return methodNotAllowed("GET");
+  }
+  if (!sameOriginAsAgentOs(request)) {
+    return forbiddenOrigin();
+  }
+  const who = await context.agentOs.who(request.cookies);
+  if (who.kind === "out") {
+    return signedOut();
+  }
+  if (who.kind === "unverified") {
+    return unverified();
+  }
+  return respond(
+    200,
+    JSON_TYPE,
+    JSON.stringify({
+      name: who.name,
+      sites: context.sites.map((site) => ({
+        name: site.name,
+        assurance: site.assurance,
+        reportUrl: site.reportUrl ?? null,
+      })),
+    }),
+  );
+}
+
+/**
+ * 갱신. 받은 로그인 쿠키를 Agent OS 의 갱신에 전하고 그 `Set-Cookie` 를 줄마다 그대로 되돌린다. 서버는 스스로 갱신하지 않는다.
+ * 화면이 부를 때만 일어난다.
+ */
+async function refresh(request: PortalRequest, context: PortalContext): Promise<PortalResponse> {
+  if (request.method !== "POST") {
+    return methodNotAllowed("POST");
+  }
+  if (!sameOriginAsAgentOs(request)) {
+    return forbiddenOrigin();
+  }
+  const result = await context.agentOs.refresh(request.cookies);
+  if (result.kind === "unverified") {
+    return unverified();
+  }
+  const lines = result.setCookies.length === 0 ? {} : { setCookies: result.setCookies };
+  if (result.kind === "rejected") {
+    return { ...signedOut(), ...lines };
+  }
+  return { ...noContent({}), ...lines };
+}
+
+/**
+ * 사이트 끝점은 들어온(운영자로 로그인한) 브라우저에만 답한다. 차례는 이렇다. 요청 출처를 보고(알려진 익명 사이트의 POST 만.
+ * 다른 사이트에서 일으킨 요청이 Agent OS 를 부르게 하지 않는다), 로그인을 묻고, 그다음에야 사이트가 있는지, 로그인 사이트인지,
+ * 메서드가 맞는지를 가린다. 들어오지 않은 브라우저에는 사이트가 있는지도 알리지 않는다.
+ */
+async function siteEndpoint(
+  request: PortalRequest,
+  context: PortalContext,
+): Promise<PortalResponse> {
   const match = SITE_ENDPOINT.exec(request.path);
   const name = match?.[1];
   const endpoint = match?.[2];
+  if (endpoint === undefined) {
+    return notFound();
+  }
   const site = context.sites.find((candidate) => candidate.name === name);
-  if (site === undefined || endpoint === undefined) {
+  if (request.method === "POST" && site !== undefined && site.assurance !== "login") {
+    const allowed =
+      endpoint === "acknowledgement"
+        ? fetchSiteAllows(request) && request.headers["origin"] === context.publicOrigin
+        : sameOriginAsAgentOs(request);
+    if (!allowed) {
+      return forbiddenOrigin();
+    }
+  }
+  const who = await context.agentOs.who(request.cookies);
+  if (who.kind === "out") {
+    return signedOut();
+  }
+  if (who.kind === "unverified") {
+    return unverified();
+  }
+  if (site === undefined) {
     return notFound();
   }
   // 로그인 사이트는 메서드와 쿠키와 상관없이 막는다. 로그인은 아직 없다.
@@ -231,18 +359,15 @@ function acknowledgement(
   if (request.method !== "POST") {
     return methodNotAllowed("POST");
   }
-  // 다른 사이트에서 일으킨 고지 확인에 쿠키를 내지 않는다. `Origin` 을 글자 그대로 공개 출처와 견준다.
-  if (request.headers["origin"] !== context.publicOrigin) {
-    return respond(403, TEXT, "허용하지 않는 출처입니다.");
-  }
+  // 출처는 `siteEndpoint` 가 이미 봤다(`Sec-Fetch-Site` 와 `Origin` 을 글자 그대로 공개 출처와 견줌).
   const id = anonymousIdOf(request.cookies) ?? context.newAnonymousId();
   return noContent({ "Set-Cookie": cookieFor(id, site, context) });
 }
 
 /**
  * 쿠키가 없으면 200 으로 `{"status":"notice-required"}`, 있으면 200 으로 `{"token":"…"}` 를 JSON 으로 낸다. 위젯이 두 답을
- * 그대로 받아 고지 확인 덮개를 그리거나 토큰을 쓴다. `Origin` 을 보지 않는다. 쿠키가 `SameSite=Strict` 라 다른 사이트에서
- * 일으킨 요청에는 쿠키가 실리지 않는다.
+ * 그대로 받아 고지 확인 덮개를 그리거나 토큰을 쓴다. 토큰에는 운영자의 계정 이름을 싣지 않는다. 운영자로 들어왔는지는
+ * `siteEndpoint` 가 이미 가렸고, 요청 출처도 거기서 봤다.
  */
 function token(request: PortalRequest, context: PortalContext, site: SiteContext): PortalResponse {
   if (request.method !== "POST") {

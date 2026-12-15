@@ -2,6 +2,7 @@
 // 받아 시험이 고정한다(pilot-portal 명세 "HTTP 요청 처리기와 서버").
 
 import type { KeyObject } from "node:crypto";
+import type { AgentOs } from "./agent-os.ts";
 import type { Assets } from "./assets.ts";
 import type { Assurance } from "./config.ts";
 import type { LoadedPortal } from "./load.ts";
@@ -12,10 +13,14 @@ export interface SiteContext {
   /** 사이트 파일의 그 사이트 `audience`. 토큰의 `aud` 가 된다. */
   readonly audience: string;
   readonly assurance: Assurance;
+  /** 설정의 보고서 링크. 없으면 undefined 이고 "들어온 사람"의 답에서는 null 이다. */
+  readonly reportUrl: string | undefined;
 }
 
-/** 요청 처리가 바깥에서 받는 둘. 서버는 실제 시계와 `randomUUID` 를, 시험은 고정한 값을 준다. */
+/** 요청 처리가 바깥에서 받는 셋. 서버는 실제 시계와 `randomUUID` 와 Agent OS 클라이언트를, 시험은 고정한 값과 대역을 준다. */
 export interface PortalSources {
+  /** 운영자의 로그인을 묻는 길. 지금 누구인지와 갱신 둘뿐이다. */
+  readonly agentOs: AgentOs;
   /** 지금. 에포크 밀리초다(`Date.now` 와 같다). */
   readonly now: () => number;
   /** 새 익명 식별자. 소문자 UUID v4 여야 한다. */
@@ -52,6 +57,7 @@ export function portalContext(
       issuer: site.issuer,
       audience: entry.audience,
       assurance: site.assurance,
+      reportUrl: site.reportUrl,
     };
   });
   return {
@@ -60,6 +66,7 @@ export function portalContext(
     privateKey,
     sites,
     assets,
+    agentOs: sources.agentOs,
     now: sources.now,
     newAnonymousId: sources.newAnonymousId,
   };

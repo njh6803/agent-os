@@ -9,7 +9,7 @@
 // 규칙(tests/screen_text.py)이 한다.
 
 import { startedRuns } from "@agent-os/e2e-stack";
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures.ts";
 import { stack, traces } from "./env.ts";
 import { ACKNOWLEDGE, COVER_TITLE, SITES } from "./sites.ts";
 

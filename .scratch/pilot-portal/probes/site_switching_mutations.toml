@@ -76,10 +76,10 @@ expect_output = ["Expect \"toBeVisible\" getByRole('status').getByText('사이�
 [[mutation.edit]]
 file = "web/apps/portal/browser/portal.ts"
 old = '''
-    Reflect.set(element, "tokenProvider", tokenProviderOf(site));
+    Reflect.set(element, "tokenProvider", tokenProviderOf(parts, site));
 '''
 new = '''
-    const touchedProvider = tokenProviderOf(site);
+    const touchedProvider = tokenProviderOf(parts, site);
     Reflect.set(element, "tokenProvider", async (argument?: unknown): Promise<unknown> => {
       clearSwitched(parts);
       return touchedProvider(argument);
@@ -161,13 +161,9 @@ name = "사이트가 하나여도 셀렉트와 라벨을 그리면 빨갛다"
 runner = "e2e"
 tests = ["-g", "사이트 하나만 적은"]
 expect = "red"
-expect_output = ["Expect \"toHaveCount\" getByText('사이트', { exact: true })"]
+expect_output = ["Expect \"toBeHidden\" getByText('사이트', { exact: true })"]
 
 [[mutation.edit]]
-file = "web/apps/portal/server/page.ts"
-old = '''
-  if (sites.length < 2) {
-'''
-new = '''
-  if (sites.length < 1) {
-'''
+file = "web/apps/portal/browser/portal.ts"
+old = '''parts.group.hidden = sites.length < 2;'''
+new = '''parts.group.hidden = sites.length < 1;'''

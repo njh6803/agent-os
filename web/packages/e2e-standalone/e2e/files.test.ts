@@ -61,10 +61,20 @@ test("위젯 테스트 페이지 설정은 0.0.0.0 의 3000 에 서고 개인 �
   });
 });
 
-test('위젯 테스트 페이지 설정은 판 "2" 이고 사이트마다 이름과 발급자와 신원 확인 방식만 든다', () => {
+test('위젯 테스트 페이지 설정은 판 "3" 이고 같은 네트워크의 serve 를 Agent OS 서버로 가리킨다', () => {
   const parsed = parse(portalConfigToml({ origin: "https://localhost", kid: "k1", sites: [SITE] }));
 
-  expect(parsed).toMatchObject({ schema_version: "2" });
+  expect(parsed).toMatchObject({
+    schema_version: "3",
+    portal: { agent_os_url: "http://serve:8000" },
+  });
+  // 관리 화면 주소는 적지 않아 기본값(공개 출처의 호스트와 8443)을 쓴다.
+  expect(parsed["portal"]).not.toHaveProperty("admin_url");
+});
+
+test("위젯 테스트 페이지 설정의 사이트마다 이름과 발급자와 신원 확인 방식만 든다", () => {
+  const parsed = parse(portalConfigToml({ origin: "https://localhost", kid: "k1", sites: [SITE] }));
+
   expect(parsed["sites"]).toEqual([
     { name: "preview", issuer: "https://preview.example", assurance: "anonymous" },
   ]);

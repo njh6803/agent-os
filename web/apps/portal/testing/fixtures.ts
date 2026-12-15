@@ -9,6 +9,9 @@ import { stringify, type TomlValue } from "smol-toml";
 import { type Assets, staticText } from "../server/assets.ts";
 
 export const PUBLIC_ORIGIN = "http://portal.localhost:8080";
+export const AGENT_OS_URL = "http://agent-os.localhost:8000";
+/** `PUBLIC_ORIGIN` 의 이름에 관리 화면용 기본 포트를 붙인 주소. 설정이 `admin_url` 을 주지 않을 때의 값이다. */
+export const DEFAULT_ADMIN_URL = "http://portal.localhost:8443";
 export const ISSUER = "https://demo.example";
 export const KID = "portal-1";
 
@@ -81,9 +84,10 @@ export interface ConfigDoc {
 /** 맞는 위젯 테스트 페이지 설정. 시험이 한 칸씩 고쳐 stringify 한다. 부를 때마다 새 객체다. */
 export function configDoc(): ConfigDoc {
   return {
-    schema_version: "2",
+    schema_version: "3",
     portal: {
       public_origin: PUBLIC_ORIGIN,
+      agent_os_url: AGENT_OS_URL,
       private_key: "keys/portal.pem",
       kid: KID,
       port: 8080,

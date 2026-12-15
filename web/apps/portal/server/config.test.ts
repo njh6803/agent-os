@@ -5,7 +5,14 @@ import { resolve } from "node:path";
 import type { TomlValue } from "smol-toml";
 import { expect, test } from "vitest";
 import { CASES, expectSignals, nameOf, OUTSIDE } from "../testing/container-network.ts";
-import { type ConfigDoc, configDoc, configToml, PUBLIC_ORIGIN } from "../testing/fixtures.ts";
+import {
+  AGENT_OS_URL,
+  type ConfigDoc,
+  configDoc,
+  configToml,
+  DEFAULT_ADMIN_URL,
+  PUBLIC_ORIGIN,
+} from "../testing/fixtures.ts";
 import { type PortalConfig, parseConfig } from "./config.ts";
 
 const DIR = resolve("some", "operator", "dir");
@@ -45,6 +52,8 @@ test("맞는 설정이 읽힌다. 사이트가 드는 것은 이름, 발급자, 
 
   expect(config).toMatchObject({
     publicOrigin: PUBLIC_ORIGIN,
+    agentOsUrl: AGENT_OS_URL,
+    adminUrl: DEFAULT_ADMIN_URL,
     kid: "portal-1",
     host: "127.0.0.1",
     port: 8080,
@@ -86,8 +95,84 @@ test("개인 키의 상대 경로는 설정 파일의 폴더에서 풀고 절대
   expect(accepted(doc).privateKeyPath).toBe(absolute);
 });
 
+test("Agent OS 서버의 주소는 끝 슬래시 없이 읽고 관리 화면의 주소는 적은 그대로 읽는다", () => {
+  const doc = configDoc();
+  doc.portal["agent_os_url"] = "https://agent.example.com:8443/";
+  doc.portal["admin_url"] = "https://portal.example.com:9443";
+
+  const config = accepted(doc);
+
+  expect(config.agentOsUrl).toBe("https://agent.example.com:8443");
+  expect(config.adminUrl).toBe("https://portal.example.com:9443");
+});
+
+test("관리 화면의 주소를 적지 않으면 공개 주소의 이름에 관리 화면용 기본 포트를 붙인다", () => {
+  const secure = configDoc();
+  secure.portal["public_origin"] = "https://portal.example.com";
+  const ipv6 = configDoc();
+  ipv6.portal["public_origin"] = "http://[::1]:8080";
+
+  expect(accepted(secure).adminUrl).toBe("https://portal.example.com:8443");
+  expect(accepted(ipv6).adminUrl).toBe("http://[::1]:8443");
+});
+
+const BAD_URLS: readonly (readonly [string, TomlValue])[] = [
+  ["글자가 아니다", 5],
+  ["비었다", ""],
+  ["http 나 https 가 아니다", "ftp://agent.example"],
+  ["주소가 아니다", "agent.example"],
+  ["사용자 정보 자리가 있다", `https://${SENTINEL}:pw@agent.example`],
+  ["질의가 있다", "https://agent.example/?a=1"],
+  ["질의 표지만 있다", "https://agent.example/?"],
+  ["조각 표지만 있다", "https://agent.example/#"],
+  ["슬래시 둘이 없다", "http:agent.example"],
+  ["앞에 공백이 있다", " https://agent.example"],
+];
+
+test.each(["agent_os_url", "admin_url"])(
+  "%s 가 어긋나면 그 자리에 까닭을 싣고 값은 싣지 않는다",
+  (key) => {
+    for (const [label, value] of BAD_URLS) {
+      const doc = configDoc();
+      doc.portal[key] = value;
+
+      const problems = problemsOf(doc);
+
+      expect(
+        problems.some((problem) => problem.startsWith(`portal.${key}: `)),
+        `${key} ${label}`,
+      ).toBe(true);
+      expect(problems.join("\n"), `${key} ${label}`).not.toContain(SENTINEL);
+    }
+  },
+);
+
+test("Agent OS 서버의 주소가 없으면 뜨지 않는다", () => {
+  const doc = configDoc();
+  Reflect.deleteProperty(doc.portal, "agent_os_url");
+
+  expect(problemsOf(doc)).toEqual(["portal.agent_os_url: 빠졌다"]);
+});
+
 // 판 "1" 의 사이트 표에서 빠진 칸 여섯. 위젯 설정(위젯 관리 서버)이 들게 됐다.
 const MOVED_KEYS = ["agent", "heading", "intro", "theme", "mode", "notice"] as const;
+
+test('판 "2" 의 파일은 받지 않고 진단이 판을 "3" 으로 올리고 Agent OS 서버의 주소를 더하라고 말한다', () => {
+  const doc = configDoc();
+  doc.schema_version = "2";
+  Reflect.deleteProperty(doc.portal, "agent_os_url");
+
+  const problems = problemsOf(doc);
+  const message = problems.find((problem) => problem.startsWith("schema_version: "));
+
+  expect(message).toContain('판 "2"');
+  expect(message).toContain('"3"');
+  expect(message).toContain("agent_os_url");
+  expect(message).toContain("Agent OS 서버의 주소");
+  expect(message).toContain("admin_url");
+  expect(message).toContain("[[sites]]");
+  expect(message).not.toContain('"4"');
+});
 
 test('판 "1" 의 파일은 받지 않고 진단이 판을 올리고 칸 여섯을 위젯 설정으로 옮기라고 말한다', () => {
   const doc = configDoc();
@@ -96,7 +181,8 @@ test('판 "1" 의 파일은 받지 않고 진단이 판을 올리고 칸 여섯�
   const message = problemsOf(doc).find((problem) => problem.startsWith("schema_version: "));
 
   expect(message).toBeDefined();
-  expect(message).toContain('"2"');
+  expect(message).toContain('"3"');
+  expect(message).toContain("agent_os_url");
   for (const key of MOVED_KEYS) {
     expect(message, key).toContain(key);
   }
@@ -135,7 +221,7 @@ test('판 "1" 의 파일은 판의 진단과 옛 칸의 진단을 함께 낸다'
 });
 
 const MISMATCHES: readonly (readonly [string, (doc: ConfigDoc) => void, string])[] = [
-  ["판이 다르다", (doc) => void (doc.schema_version = "3"), "schema_version"],
+  ["판이 다르다", (doc) => void (doc.schema_version = "4"), "schema_version"],
   ["판이 없다", (doc) => void Reflect.deleteProperty(doc, "schema_version"), "schema_version"],
   ["판이 글자가 아니다", (doc) => void (doc.schema_version = 1n), "schema_version"],
   [

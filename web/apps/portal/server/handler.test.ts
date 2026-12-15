@@ -1,11 +1,22 @@
-// HTTP 요청 처리기. 순수 함수라 요청을 값으로 만들어 부른다. 시계와 UUID 만들기는 시험이 고정한다. 실제 소켓은 e2e 가 지난다.
+// HTTP 요청 처리기. 요청을 값으로 만들어 부른다. 시계와 UUID 만들기는 시험이 고정한다. Agent OS 는 진짜 소켓 위의 대역이라
+// 서버가 생성 클라이언트로 부르는 길을 그대로 지난다. 실제 소켓의 서버와 브라우저는 e2e 가 지난다.
 
 import { createHash, createPrivateKey, createPublicKey, verify } from "node:crypto";
-import { expect, test } from "vitest";
+import { afterAll, afterEach, expect, test, vi } from "vitest";
+import {
+  type AgentOsStub,
+  CLEARING_LINES,
+  COOKIE_AT,
+  COOKIE_RT,
+  OPERATOR_NAME,
+  REFRESH_LINES,
+  startAgentOsStub,
+} from "../testing/agent-os-stub.ts";
 import { rsaKey, testAssets } from "../testing/fixtures.ts";
+import { createAgentOs } from "./agent-os.ts";
+import type { PortalContext } from "./context.ts";
 import type { Cookie } from "./cookies.ts";
 import { handle, type PortalRequest, type PortalResponse } from "./handler.ts";
-import type { PortalContext } from "./context.ts";
 
 const ORIGIN = "http://portal.localhost:8080";
 const ID = "3f2b8c1e-5d4a-4e7b-9a6c-0d1e2f3a4b5c";
@@ -13,6 +24,23 @@ const OTHER_ID = "9c1d7e22-0b3f-4a58-8d2e-6f4a1b9c3d70";
 const FRESH_ID = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
 const NOW_MS = 1_800_000_000_000;
 const LOGIN_NOTICE = "이 사이트는 로그인이 필요합니다. 로그인은 아직 제공하지 않습니다.";
+const SIGNED_OUT = { status: "signed-out" };
+const UNVERIFIED = { status: "unverified" };
+
+// 제한 시간을 짧게 줘 답하지 않는 대역에도 제한 시간 안에 답이 오는지 본다.
+const TIMEOUT_MS = 300;
+const stub: AgentOsStub = await startAgentOsStub();
+
+afterAll(async () => {
+  await stub.close();
+});
+
+afterEach(() => {
+  stub.requests.splice(0);
+  stub.me = { status: 200, name: OPERATOR_NAME };
+  stub.refresh = { status: 204, setCookies: REFRESH_LINES };
+  vi.restoreAllMocks();
+});
 
 function context(overrides: Partial<PortalContext> = {}): PortalContext {
   return {
@@ -25,20 +53,43 @@ function context(overrides: Partial<PortalContext> = {}): PortalContext {
         issuer: "https://demo.example",
         audience: "agent-os",
         assurance: "anonymous",
+        reportUrl: "https://report.example/demo",
       },
-      { name: "wide", issuer: "https://wide.example", audience: "wide-aud", assurance: "both" },
-      { name: "gate", issuer: "https://gate.example", audience: "agent-os", assurance: "login" },
+      {
+        name: "wide",
+        issuer: "https://wide.example",
+        audience: "wide-aud",
+        assurance: "both",
+        reportUrl: undefined,
+      },
+      {
+        name: "gate",
+        issuer: "https://gate.example",
+        audience: "agent-os",
+        assurance: "login",
+        reportUrl: undefined,
+      },
     ],
     assets: testAssets(),
+    agentOs: createAgentOs(stub.url, TIMEOUT_MS),
     now: () => NOW_MS,
     newAnonymousId: () => FRESH_ID,
     ...overrides,
   };
 }
 
+/** 로그인 쿠키 둘. 사이트 끝점과 들어온 사람은 이 쿠키로 들어온 브라우저를 안다. */
+const LOGIN: readonly Cookie[] = [
+  { name: COOKIE_AT, value: "at-value" },
+  { name: COOKIE_RT, value: "rt-value" },
+];
+
 interface Extras {
   readonly headers?: Record<string, string>;
+  /** 익명 식별자 쿠키 같은 그 밖의 쿠키. 로그인 쿠키 둘은 `signedOut` 이 아니면 늘 실린다. */
   readonly cookies?: readonly Cookie[];
+  /** 참이면 로그인 쿠키를 싣지 않는다. */
+  readonly signedOut?: boolean;
   /** 물음표를 포함한 질의. 주지 않으면 비어 있다. */
   readonly query?: string;
 }
@@ -49,23 +100,37 @@ function request(method: string, path: string, extras: Extras = {}): PortalReque
     path,
     query: extras.query ?? "",
     headers: extras.headers ?? {},
-    cookies: extras.cookies ?? [],
+    cookies: [...(extras.signedOut === true ? [] : LOGIN), ...(extras.cookies ?? [])],
   };
 }
 
-function call(method: string, path: string, extras: Extras = {}, ctx = context()): PortalResponse {
+function call(
+  method: string,
+  path: string,
+  extras: Extras = {},
+  ctx = context(),
+): Promise<PortalResponse> {
   return handle(request(method, path, extras), ctx);
 }
 
 const anon = (value: string): Cookie => ({ name: "portal_anon", value });
-const fromOrigin = (origin = ORIGIN): Record<string, string> => ({ origin });
+/** 같은 출처의 브라우저가 싣는 머리. `Sec-Fetch-Site` 와 `Origin` 이 함께 온다. */
+const fromOrigin = (origin = ORIGIN): Record<string, string> => ({
+  origin,
+  "sec-fetch-site": "same-origin",
+});
 
 function setCookieOf(response: PortalResponse): string[] {
   return (response.headers["Set-Cookie"] ?? "").split("; ").filter((piece) => piece !== "");
 }
 
-test("health 는 살아 있다고 JSON 으로 답하고 캐시하지 않는다", () => {
-  const response = call("GET", "/portal/health");
+function json(response: PortalResponse): unknown {
+  const parsed: unknown = JSON.parse(response.body);
+  return parsed;
+}
+
+test("health 는 살아 있다고 JSON 으로 답하고 캐시하지 않는다", async () => {
+  const response = await call("GET", "/portal/health");
 
   expect(response.status).toBe(200);
   expect(response.headers["Content-Type"]).toBe("application/json");
@@ -73,20 +138,20 @@ test("health 는 살아 있다고 JSON 으로 답하고 캐시하지 않는다",
   expect(JSON.parse(response.body)).toEqual({ status: "ok" });
 });
 
-test("모르는 경로는 404 다", () => {
-  expect(call("GET", "/nothing").status).toBe(404);
+test("모르는 경로는 404 다", async () => {
+  expect((await call("GET", "/nothing")).status).toBe(404);
   // 끝 슬래시가 없는 /portal 은 넘기지 않고 404 다(운영의 프록시가 그 경로를 404 로 답한다).
-  expect(call("GET", "/portal").status).toBe(404);
-  expect(call("GET", "/portal/nothing").status).toBe(404);
-  expect(call("GET", "/portal/portal.js/extra").status).toBe(404);
+  expect((await call("GET", "/portal")).status).toBe(404);
+  expect((await call("GET", "/portal/nothing")).status).toBe(404);
+  expect((await call("GET", "/portal/portal.js/extra")).status).toBe(404);
 });
 
 const CSP =
   "default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; frame-ancestors 'none'; base-uri 'none'";
 
-test("페이지는 질의와 쿠키를 보지 않고 같은 HTML 을 낸다", () => {
-  const plain = call("GET", "/portal/");
-  const withQuery = call("GET", "/portal/", {
+test("페이지는 질의와 쿠키를 보지 않고 같은 HTML 을 낸다", async () => {
+  const plain = await call("GET", "/portal/");
+  const withQuery = await call("GET", "/portal/", {
     query: "?site=other",
     cookies: [anon(ID)],
     headers: { cookie: `portal_anon=${ID}` },
@@ -98,15 +163,15 @@ test("페이지는 질의와 쿠키를 보지 않고 같은 HTML 을 낸다", ()
   expect(withQuery.body).toBe(plain.body);
 });
 
-test("페이지 응답의 Content-Security-Policy 는 글자 그대로다", () => {
-  const response = call("GET", "/portal/");
+test("페이지 응답의 Content-Security-Policy 는 글자 그대로다", async () => {
+  const response = await call("GET", "/portal/");
 
   expect(response.headers["Content-Security-Policy"]).toBe(CSP);
 });
 
-test("페이지와 정적 파일은 no-cache 와 ETag 와 nosniff 를 단다", () => {
+test("페이지와 정적 파일은 no-cache 와 ETag 와 nosniff 를 단다", async () => {
   for (const path of ["/portal/", "/portal/portal.js", "/portal/portal.css", "/portal/theme.css"]) {
-    const response = call("GET", path);
+    const response = await call("GET", path);
 
     expect(response.status, path).toBe(200);
     expect(response.headers["Cache-Control"], path).toBe("no-cache");
@@ -115,22 +180,23 @@ test("페이지와 정적 파일은 no-cache 와 ETag 와 nosniff 를 단다", (
   }
 });
 
-test("정적 파일의 콘텐츠 타입은 명세 표대로다", () => {
-  const types = (path: string): string | undefined => call("GET", path).headers["Content-Type"];
+test("정적 파일의 콘텐츠 타입은 명세 표대로다", async () => {
+  const types = async (path: string): Promise<string | undefined> =>
+    (await call("GET", path)).headers["Content-Type"];
 
-  expect(types("/portal/portal.js")).toBe("text/javascript; charset=utf-8");
-  expect(types("/portal/portal.css")).toBe("text/css; charset=utf-8");
-  expect(types("/portal/theme.css")).toBe("text/css; charset=utf-8");
-  expect(types("/portal/fonts.css")).toBe("text/css; charset=utf-8");
-  expect(types("/portal/fonts/font-a.woff2")).toBe("font/woff2");
+  expect(await types("/portal/portal.js")).toBe("text/javascript; charset=utf-8");
+  expect(await types("/portal/portal.css")).toBe("text/css; charset=utf-8");
+  expect(await types("/portal/theme.css")).toBe("text/css; charset=utf-8");
+  expect(await types("/portal/fonts.css")).toBe("text/css; charset=utf-8");
+  expect(await types("/portal/fonts/font-a.woff2")).toBe("font/woff2");
 });
 
-test("조건부 요청이 같은 ETag 를 보내면 304 와 빈 본문으로 답한다", () => {
+test("조건부 요청이 같은 ETag 를 보내면 304 와 빈 본문으로 답한다", async () => {
   for (const path of ["/portal/", "/portal/portal.js", "/portal/fonts/font-a.woff2"]) {
-    const first = call("GET", path);
+    const first = await call("GET", path);
     const etag = first.headers["ETag"] ?? "";
 
-    const second = call("GET", path, { headers: { "if-none-match": etag } });
+    const second = await call("GET", path, { headers: { "if-none-match": etag } });
 
     expect(second.status, path).toBe(304);
     expect(second.body, path).toBe("");
@@ -140,30 +206,30 @@ test("조건부 요청이 같은 ETag 를 보내면 304 와 빈 본문으로 답
   }
 });
 
-const PAGE_ETAG = call("GET", "/portal/").headers["ETag"] ?? "";
+const PAGE_ETAG = (await call("GET", "/portal/")).headers["ETag"] ?? "";
 
-function conditional(value: string): number {
-  return call("GET", "/portal/", { headers: { "if-none-match": value } }).status;
+async function conditional(value: string): Promise<number> {
+  return (await call("GET", "/portal/", { headers: { "if-none-match": value } })).status;
 }
 
-test("다른 ETag 를 보내면 304 가 아니라 200 이다", () => {
-  expect(conditional('"other"')).toBe(200);
+test("다른 ETag 를 보내면 304 가 아니라 200 이다", async () => {
+  expect(await conditional('"other"')).toBe(200);
 });
 
-test("쉼표로 이은 목록의 가운데에 같은 ETag 가 있으면 304 다", () => {
-  expect(conditional(`"x", ${PAGE_ETAG}`)).toBe(304);
+test("쉼표로 이은 목록의 가운데에 같은 ETag 가 있으면 304 다", async () => {
+  expect(await conditional(`"x", ${PAGE_ETAG}`)).toBe(304);
 });
 
-test("약한 표시(W/)가 붙은 같은 ETag 도 304 다", () => {
-  expect(conditional(`W/${PAGE_ETAG}`)).toBe(304);
+test("약한 표시(W/)가 붙은 같은 ETag 도 304 다", async () => {
+  expect(await conditional(`W/${PAGE_ETAG}`)).toBe(304);
 });
 
-test("별표는 어느 ETag 와도 맞아 304 다", () => {
-  expect(conditional("*")).toBe(304);
+test("별표는 어느 ETag 와도 맞아 304 다", async () => {
+  expect(await conditional("*")).toBe(304);
 });
 
-test("글꼴 파일은 목록의 이름만 파일 경로로 내고 본문은 비운다", () => {
-  const response = call("GET", "/portal/fonts/font-a.woff2");
+test("글꼴 파일은 목록의 이름만 파일 경로로 내고 본문은 비운다", async () => {
+  const response = await call("GET", "/portal/fonts/font-a.woff2");
 
   expect(response.status).toBe(200);
   expect(response.body).toBe("");
@@ -171,17 +237,17 @@ test("글꼴 파일은 목록의 이름만 파일 경로로 내고 본문은 비
   expect(response.headers["Content-Length"]).toBe("3");
 });
 
-test("글꼴 목록 밖 이름은 404 다", () => {
-  expect(call("GET", "/portal/fonts/not-in-list.woff2").status).toBe(404);
-  expect(call("GET", "/portal/fonts/").status).toBe(404);
+test("글꼴 목록 밖 이름은 404 다", async () => {
+  expect((await call("GET", "/portal/fonts/not-in-list.woff2")).status).toBe(404);
+  expect((await call("GET", "/portal/fonts/")).status).toBe(404);
   // 경로를 거슬러 오르는 이름도 목록에 없어 404 다.
-  expect(call("GET", "/portal/fonts/../portal.js").status).toBe(404);
-  expect(call("GET", "/portal/fonts/%2e%2e%2fportal.js").status).toBe(404);
+  expect((await call("GET", "/portal/fonts/../portal.js")).status).toBe(404);
+  expect((await call("GET", "/portal/fonts/%2e%2e%2fportal.js")).status).toBe(404);
 });
 
-test("루트는 질의를 그대로 붙여 /portal/ 로 302 한다", () => {
-  const plain = call("GET", "/");
-  const withQuery = call("GET", "/", { query: "?site=other&x=1" });
+test("루트는 질의를 그대로 붙여 /portal/ 로 302 한다", async () => {
+  const plain = await call("GET", "/");
+  const withQuery = await call("GET", "/", { query: "?site=other&x=1" });
 
   expect(plain.status).toBe(302);
   expect(plain.headers["Location"]).toBe("/portal/");
@@ -189,37 +255,37 @@ test("루트는 질의를 그대로 붙여 /portal/ 로 302 한다", () => {
   expect(withQuery.headers["Location"]).toBe("/portal/?site=other&x=1");
 });
 
-test("정적 경로와 루트의 다른 메서드는 405 와 Allow 로 답한다", () => {
+test("정적 경로와 루트의 다른 메서드는 405 와 Allow 로 답한다", async () => {
   for (const path of ["/", "/portal/", "/portal/portal.js", "/portal/fonts/font-a.woff2"]) {
-    const response = call("POST", path);
+    const response = await call("POST", path);
 
     expect(response.status, path).toBe(405);
     expect(response.headers["Allow"], path).toBe("GET");
   }
 });
 
-test("아는 경로의 다른 메서드는 405 와 Allow 로 답한다", () => {
+test("아는 경로의 다른 메서드는 405 와 Allow 로 답한다", async () => {
   for (const method of ["POST", "PUT", "DELETE", "HEAD"]) {
-    const response = call(method, "/portal/health");
+    const response = await call(method, "/portal/health");
 
     expect(response.status, method).toBe(405);
     expect(response.headers["Allow"], method).toBe("GET");
   }
 });
 
-test("모든 응답에 nosniff 를 단다", () => {
+test("모든 응답에 nosniff 를 단다", async () => {
   const responses = [
-    call("GET", "/portal/health"),
-    call("GET", "/nothing"),
-    call("POST", "/portal/health"),
-    call("GET", "/portal/sites/demo/acknowledgement"),
-    call("POST", "/portal/sites/demo/acknowledgement", { headers: fromOrigin() }),
-    call("POST", "/portal/sites/demo/acknowledgement"),
-    call("POST", "/portal/sites/demo/token"),
-    call("POST", "/portal/sites/demo/token", { cookies: [anon(ID)] }),
-    call("GET", "/portal/sites/gate/acknowledgement"),
-    call("GET", "/portal/sites/missing/acknowledgement"),
-    call("GET", "/portal/sites/demo/token"),
+    await call("GET", "/portal/health"),
+    await call("GET", "/nothing"),
+    await call("POST", "/portal/health"),
+    await call("GET", "/portal/sites/demo/acknowledgement"),
+    await call("POST", "/portal/sites/demo/acknowledgement", { headers: fromOrigin() }),
+    await call("POST", "/portal/sites/demo/acknowledgement"),
+    await call("POST", "/portal/sites/demo/token"),
+    await call("POST", "/portal/sites/demo/token", { cookies: [anon(ID)] }),
+    await call("GET", "/portal/sites/gate/acknowledgement"),
+    await call("GET", "/portal/sites/missing/acknowledgement"),
+    await call("GET", "/portal/sites/demo/token"),
   ];
 
   for (const response of responses) {
@@ -227,9 +293,9 @@ test("모든 응답에 nosniff 를 단다", () => {
   }
 });
 
-test("고지 확인을 읽는 길(GET)은 없다. 쿠키가 있어도 405 이고 쿠키를 내지 않는다", () => {
+test("고지 확인을 읽는 길(GET)은 없다. 쿠키가 있어도 405 이고 쿠키를 내지 않는다", async () => {
   for (const cookies of [[], [anon(ID)]]) {
-    const response = call("GET", "/portal/sites/demo/acknowledgement", { cookies });
+    const response = await call("GET", "/portal/sites/demo/acknowledgement", { cookies });
 
     expect(response.status).toBe(405);
     expect(response.headers["Allow"]).toBe("POST");
@@ -237,8 +303,10 @@ test("고지 확인을 읽는 길(GET)은 없다. 쿠키가 있어도 405 이고
   }
 });
 
-test("고지 확인은 Origin 이 공개 출처와 같으면 204 와 새 식별자 쿠키를 낸다", () => {
-  const response = call("POST", "/portal/sites/demo/acknowledgement", { headers: fromOrigin() });
+test("고지 확인은 Origin 이 공개 출처와 같으면 204 와 새 식별자 쿠키를 낸다", async () => {
+  const response = await call("POST", "/portal/sites/demo/acknowledgement", {
+    headers: fromOrigin(),
+  });
 
   expect(response.status).toBe(204);
   expect(response.body).toBe("");
@@ -251,8 +319,8 @@ test("고지 확인은 Origin 이 공개 출처와 같으면 204 와 새 식별�
   ]);
 });
 
-test("고지 확인은 꼴이 맞는 쿠키가 있으면 같은 값으로 만료만 다시 적는다", () => {
-  const response = call("POST", "/portal/sites/demo/acknowledgement", {
+test("고지 확인은 꼴이 맞는 쿠키가 있으면 같은 값으로 만료만 다시 적는다", async () => {
+  const response = await call("POST", "/portal/sites/demo/acknowledgement", {
     headers: fromOrigin(),
     cookies: [anon(ID)],
   });
@@ -262,8 +330,8 @@ test("고지 확인은 꼴이 맞는 쿠키가 있으면 같은 값으로 만료
   expect(setCookieOf(response)).toContain("Max-Age=2592000");
 });
 
-test("고지 확인은 꼴이 틀린 쿠키가 있으면 새 값을 낸다", () => {
-  const response = call("POST", "/portal/sites/demo/acknowledgement", {
+test("고지 확인은 꼴이 틀린 쿠키가 있으면 새 값을 낸다", async () => {
+  const response = await call("POST", "/portal/sites/demo/acknowledgement", {
     headers: fromOrigin(),
     cookies: [anon("broken")],
   });
@@ -271,8 +339,8 @@ test("고지 확인은 꼴이 틀린 쿠키가 있으면 새 값을 낸다", () 
   expect(setCookieOf(response)[0]).toBe(`portal_anon=${FRESH_ID}`);
 });
 
-test("고지 확인은 같은 이름의 쿠키가 둘이면 첫 것의 값을 다시 적는다", () => {
-  const response = call("POST", "/portal/sites/demo/acknowledgement", {
+test("고지 확인은 같은 이름의 쿠키가 둘이면 첫 것의 값을 다시 적는다", async () => {
+  const response = await call("POST", "/portal/sites/demo/acknowledgement", {
     headers: fromOrigin(),
     cookies: [anon(ID), anon(OTHER_ID)],
   });
@@ -280,15 +348,15 @@ test("고지 확인은 같은 이름의 쿠키가 둘이면 첫 것의 값을 �
   expect(setCookieOf(response)[0]).toBe(`portal_anon=${ID}`);
 });
 
-test("고지 확인은 Origin 이 없으면 쿠키 없이 403 이다", () => {
-  const response = call("POST", "/portal/sites/demo/acknowledgement");
+test("고지 확인은 Origin 이 없으면 쿠키 없이 403 이다", async () => {
+  const response = await call("POST", "/portal/sites/demo/acknowledgement");
 
   expect(response.status).toBe(403);
   expect(response.headers["Content-Type"]).toBe("text/plain; charset=utf-8");
   expect(response.headers["Set-Cookie"]).toBeUndefined();
 });
 
-test("고지 확인은 Origin 이 공개 출처와 다르면 쿠키 없이 403 이다", () => {
+test("고지 확인은 Origin 이 공개 출처와 다르면 쿠키 없이 403 이다", async () => {
   const different = [
     "http://evil.example",
     "https://portal.localhost:8080",
@@ -301,7 +369,7 @@ test("고지 확인은 Origin 이 공개 출처와 다르면 쿠키 없이 403 �
   ];
 
   for (const origin of different) {
-    const response = call("POST", "/portal/sites/demo/acknowledgement", {
+    const response = await call("POST", "/portal/sites/demo/acknowledgement", {
       headers: fromOrigin(origin),
       cookies: [anon(ID)],
     });
@@ -311,21 +379,21 @@ test("고지 확인은 Origin 이 공개 출처와 다르면 쿠키 없이 403 �
   }
 });
 
-test("Secure 는 공개 출처가 https 일 때만 붙는다", () => {
-  const secure = call(
+test("Secure 는 공개 출처가 https 일 때만 붙는다", async () => {
+  const secure = await call(
     "POST",
     "/portal/sites/demo/acknowledgement",
     { headers: fromOrigin("https://portal.example") },
     context({ publicOrigin: "https://portal.example" }),
   );
-  const plain = call("POST", "/portal/sites/demo/acknowledgement", { headers: fromOrigin() });
+  const plain = await call("POST", "/portal/sites/demo/acknowledgement", { headers: fromOrigin() });
 
   expect(setCookieOf(secure)).toContain("Secure");
   expect(setCookieOf(plain)).not.toContain("Secure");
 });
 
-test("토큰은 쿠키가 없으면 200 과 notice-required 상태를 JSON 으로 낸다", () => {
-  const response = call("POST", "/portal/sites/demo/token");
+test("토큰은 쿠키가 없으면 200 과 notice-required 상태를 JSON 으로 낸다", async () => {
+  const response = await call("POST", "/portal/sites/demo/token");
 
   expect(response.status).toBe(200);
   expect(response.headers["Content-Type"]).toBe("application/json");
@@ -333,8 +401,8 @@ test("토큰은 쿠키가 없으면 200 과 notice-required 상태를 JSON 으�
   expect(response.headers["Set-Cookie"]).toBeUndefined();
 });
 
-test("토큰은 꼴이 틀린 쿠키를 없는 것으로 보고 같은 상태를 낸다", () => {
-  const response = call("POST", "/portal/sites/demo/token", { cookies: [anon("broken")] });
+test("토큰은 꼴이 틀린 쿠키를 없는 것으로 보고 같은 상태를 낸다", async () => {
+  const response = await call("POST", "/portal/sites/demo/token", { cookies: [anon("broken")] });
 
   expect(response.status).toBe(200);
   expect(JSON.parse(response.body)).toEqual({ status: "notice-required" });
@@ -366,16 +434,16 @@ function parseToken(response: PortalResponse) {
   return { head, claimsPart, signature, header, claims };
 }
 
-test("토큰은 꼴이 맞는 쿠키가 있으면 200 과 {token} 하나를 JSON 으로 낸다", () => {
-  const response = call("POST", "/portal/sites/demo/token", { cookies: [anon(ID)] });
+test("토큰은 꼴이 맞는 쿠키가 있으면 200 과 {token} 하나를 JSON 으로 낸다", async () => {
+  const response = await call("POST", "/portal/sites/demo/token", { cookies: [anon(ID)] });
 
   expect(response.status).toBe(200);
   expect(response.headers["Content-Type"]).toBe("application/json");
   expect(tokenOf(response)).toMatch(/^[\w-]+\.[\w-]+\.[\w-]+$/u);
 });
 
-test("토큰은 공개 키로 검증되고 클레임이 그 사이트의 것이다", () => {
-  const response = call("POST", "/portal/sites/demo/token", { cookies: [anon(ID)] });
+test("토큰은 공개 키로 검증되고 클레임이 그 사이트의 것이다", async () => {
+  const response = await call("POST", "/portal/sites/demo/token", { cookies: [anon(ID)] });
   const { head, claimsPart, signature, header, claims } = parseToken(response);
 
   expect(
@@ -397,8 +465,8 @@ test("토큰은 공개 키로 검증되고 클레임이 그 사이트의 것이�
   });
 });
 
-test("토큰의 발급자와 audience 는 사이트마다 그 사이트의 것이다", () => {
-  const response = call("POST", "/portal/sites/wide/token", { cookies: [anon(ID)] });
+test("토큰의 발급자와 audience 는 사이트마다 그 사이트의 것이다", async () => {
+  const response = await call("POST", "/portal/sites/wide/token", { cookies: [anon(ID)] });
 
   expect(parseToken(response).claims).toMatchObject({
     iss: "https://wide.example",
@@ -406,8 +474,8 @@ test("토큰의 발급자와 audience 는 사이트마다 그 사이트의 것�
   });
 });
 
-test("토큰과 토큰 응답의 어느 곳에도 쿠키 값 원문이 없다", () => {
-  const response = call("POST", "/portal/sites/demo/token", { cookies: [anon(ID)] });
+test("토큰과 토큰 응답의 어느 곳에도 쿠키 값 원문이 없다", async () => {
+  const response = await call("POST", "/portal/sites/demo/token", { cookies: [anon(ID)] });
 
   expect(response.body).not.toContain(ID);
   expect(
@@ -415,8 +483,8 @@ test("토큰과 토큰 응답의 어느 곳에도 쿠키 값 원문이 없다", 
   ).not.toContain(ID);
 });
 
-test("토큰 200 은 받은 쿠키와 같은 값으로 만료를 다시 적는다", () => {
-  const response = call("POST", "/portal/sites/demo/token", { cookies: [anon(ID)] });
+test("토큰 200 은 받은 쿠키와 같은 값으로 만료를 다시 적는다", async () => {
+  const response = await call("POST", "/portal/sites/demo/token", { cookies: [anon(ID)] });
 
   expect(setCookieOf(response)).toEqual([
     `portal_anon=${ID}`,
@@ -427,8 +495,8 @@ test("토큰 200 은 받은 쿠키와 같은 값으로 만료를 다시 적는�
   ]);
 });
 
-test("토큰은 같은 이름의 쿠키가 둘이면 첫 것의 주체로 낸다", () => {
-  const response = call("POST", "/portal/sites/demo/token", {
+test("토큰은 같은 이름의 쿠키가 둘이면 첫 것의 주체로 낸다", async () => {
+  const response = await call("POST", "/portal/sites/demo/token", {
     cookies: [anon(ID), anon(OTHER_ID)],
   });
 
@@ -437,16 +505,38 @@ test("토큰은 같은 이름의 쿠키가 둘이면 첫 것의 주체로 낸다
   });
 });
 
-test("토큰 끝점은 Origin 을 보지 않는다", () => {
-  for (const headers of [{}, fromOrigin(), fromOrigin("http://evil.example")]) {
-    const response = call("POST", "/portal/sites/demo/token", { headers, cookies: [anon(ID)] });
+test("토큰 끝점은 Agent OS 와 같은 규칙으로 요청 출처를 본다. 같은 출처의 요청과 머리가 없는 요청만 받는다", async () => {
+  for (const headers of [{}, fromOrigin(), { "sec-fetch-site": "same-origin" }]) {
+    const response = await call("POST", "/portal/sites/demo/token", {
+      headers,
+      cookies: [anon(ID)],
+    });
 
     expect(response.status, JSON.stringify(headers)).toBe(200);
   }
+  const refused: Record<string, string>[] = [
+    { "sec-fetch-site": "cross-site" },
+    { "sec-fetch-site": "same-site" },
+    { "sec-fetch-site": "none" },
+    { origin: "http://evil.example" },
+    { origin: ORIGIN },
+    { origin: ORIGIN, "sec-fetch-site": "cross-site" },
+  ];
+  for (const headers of refused) {
+    stub.requests.splice(0);
+    const response = await call("POST", "/portal/sites/demo/token", {
+      headers,
+      cookies: [anon(ID)],
+    });
+
+    expect(response.status, JSON.stringify(headers)).toBe(403);
+    expect(response.headers["Set-Cookie"], JSON.stringify(headers)).toBeUndefined();
+    expect(stub.requests, JSON.stringify(headers)).toEqual([]);
+  }
 });
 
-test("토큰 끝점의 Secure 도 공개 출처가 https 일 때만 붙는다", () => {
-  const secure = call(
+test("토큰 끝점의 Secure 도 공개 출처가 https 일 때만 붙는다", async () => {
+  const secure = await call(
     "POST",
     "/portal/sites/demo/token",
     { cookies: [anon(ID)] },
@@ -455,11 +545,11 @@ test("토큰 끝점의 Secure 도 공개 출처가 https 일 때만 붙는다", 
 
   expect(setCookieOf(secure)).toContain("Secure");
   expect(
-    setCookieOf(call("POST", "/portal/sites/demo/token", { cookies: [anon(ID)] })),
+    setCookieOf(await call("POST", "/portal/sites/demo/token", { cookies: [anon(ID)] })),
   ).not.toContain("Secure");
 });
 
-test("로그인 사이트의 세 끝점은 메서드와 쿠키와 Origin 과 상관없이 403 이다", () => {
+test("로그인 사이트의 세 끝점은 메서드와 쿠키와 Origin 과 상관없이 403 이다", async () => {
   const cases: [string, string][] = [
     ["GET", "/portal/sites/gate/acknowledgement"],
     ["POST", "/portal/sites/gate/acknowledgement"],
@@ -471,7 +561,7 @@ test("로그인 사이트의 세 끝점은 메서드와 쿠키와 Origin 과 상
 
   for (const [method, path] of cases) {
     for (const extras of [{}, { cookies: [anon(ID)], headers: fromOrigin() }]) {
-      const response = call(method, path, extras);
+      const response = await call(method, path, extras);
 
       expect(response.status, `${method} ${path}`).toBe(403);
       expect(response.headers["Content-Type"], `${method} ${path}`).toBe(
@@ -483,17 +573,17 @@ test("로그인 사이트의 세 끝점은 메서드와 쿠키와 Origin 과 상
   }
 });
 
-test("both 사이트는 anonymous 와 같이 고지 확인과 토큰을 낸다", () => {
-  const acknowledged = call("POST", "/portal/sites/wide/acknowledgement", {
+test("both 사이트는 anonymous 와 같이 고지 확인과 토큰을 낸다", async () => {
+  const acknowledged = await call("POST", "/portal/sites/wide/acknowledgement", {
     headers: fromOrigin(),
   });
-  const token = call("POST", "/portal/sites/wide/token", { cookies: [anon(ID)] });
+  const token = await call("POST", "/portal/sites/wide/token", { cookies: [anon(ID)] });
 
   expect(acknowledged.status).toBe(204);
   expect(token.status).toBe(200);
 });
 
-test("모르는 사이트 이름과 모르는 끝점은 404 다", () => {
+test("모르는 사이트 이름과 모르는 끝점은 404 다", async () => {
   for (const path of [
     "/portal/sites/missing/acknowledgement",
     "/portal/sites/missing/token",
@@ -506,42 +596,45 @@ test("모르는 사이트 이름과 모르는 끝점은 404 다", () => {
     "/portal/sites/DEMO/token",
     "/portal/sites/de%6Do/token",
   ]) {
-    expect(call("POST", path, { cookies: [anon(ID)], headers: fromOrigin() }).status, path).toBe(
-      404,
-    );
+    expect(
+      (await call("POST", path, { cookies: [anon(ID)], headers: fromOrigin() })).status,
+      path,
+    ).toBe(404);
   }
 });
 
-test("고지 확인 끝점의 다른 메서드는 405 와 Allow 로 답한다", () => {
+test("고지 확인 끝점의 다른 메서드는 405 와 Allow 로 답한다", async () => {
   for (const method of ["GET", "PUT", "DELETE", "PATCH", "HEAD"]) {
-    const response = call(method, "/portal/sites/demo/acknowledgement", { headers: fromOrigin() });
+    const response = await call(method, "/portal/sites/demo/acknowledgement", {
+      headers: fromOrigin(),
+    });
 
     expect(response.status, method).toBe(405);
     expect(response.headers["Allow"], method).toBe("POST");
   }
 });
 
-test("토큰 끝점의 다른 메서드는 405 와 Allow 로 답한다", () => {
+test("토큰 끝점의 다른 메서드는 405 와 Allow 로 답한다", async () => {
   for (const method of ["GET", "PUT", "DELETE", "HEAD"]) {
-    const response = call(method, "/portal/sites/demo/token", { cookies: [anon(ID)] });
+    const response = await call(method, "/portal/sites/demo/token", { cookies: [anon(ID)] });
 
     expect(response.status, method).toBe(405);
     expect(response.headers["Allow"], method).toBe("POST");
   }
 });
 
-test("사이트 끝점의 모든 응답은 캐시하지 않는다", () => {
+test("사이트 끝점의 모든 응답은 캐시하지 않는다", async () => {
   const responses = [
-    call("GET", "/portal/sites/demo/acknowledgement"),
-    call("GET", "/portal/sites/demo/acknowledgement", { cookies: [anon(ID)] }),
-    call("POST", "/portal/sites/demo/acknowledgement", { headers: fromOrigin() }),
-    call("POST", "/portal/sites/demo/acknowledgement"),
-    call("POST", "/portal/sites/demo/token"),
-    call("POST", "/portal/sites/demo/token", { cookies: [anon(ID)] }),
-    call("GET", "/portal/sites/gate/acknowledgement"),
-    call("PUT", "/portal/sites/demo/acknowledgement"),
-    call("GET", "/portal/sites/demo/token"),
-    call("GET", "/portal/sites/missing/token"),
+    await call("GET", "/portal/sites/demo/acknowledgement"),
+    await call("GET", "/portal/sites/demo/acknowledgement", { cookies: [anon(ID)] }),
+    await call("POST", "/portal/sites/demo/acknowledgement", { headers: fromOrigin() }),
+    await call("POST", "/portal/sites/demo/acknowledgement"),
+    await call("POST", "/portal/sites/demo/token"),
+    await call("POST", "/portal/sites/demo/token", { cookies: [anon(ID)] }),
+    await call("GET", "/portal/sites/gate/acknowledgement"),
+    await call("PUT", "/portal/sites/demo/acknowledgement"),
+    await call("GET", "/portal/sites/demo/token"),
+    await call("GET", "/portal/sites/missing/token"),
   ];
 
   for (const response of responses) {
@@ -549,17 +642,381 @@ test("사이트 끝점의 모든 응답은 캐시하지 않는다", () => {
   }
 });
 
-test("403 의 본문과 notice-required 의 본문에 쿠키 값이 들지 않는다", () => {
-  const refused = call("POST", "/portal/sites/demo/acknowledgement", {
+test("403 의 본문과 notice-required 의 본문에 쿠키 값이 들지 않는다", async () => {
+  const refused = await call("POST", "/portal/sites/demo/acknowledgement", {
     headers: fromOrigin("http://evil.example"),
     cookies: [anon(ID)],
   });
-  const gated = call("POST", "/portal/sites/gate/token", { cookies: [anon(ID)] });
-  const noticeRequired = call("POST", "/portal/sites/demo/token", {
+  const gated = await call("POST", "/portal/sites/gate/token", { cookies: [anon(ID)] });
+  const noticeRequired = await call("POST", "/portal/sites/demo/token", {
     cookies: [anon("broken-" + ID)],
   });
 
   for (const response of [refused, gated, noticeRequired]) {
     expect(response.body).not.toContain(ID);
+  }
+});
+
+// ---------------------------------------------------------------------------------------------------------------------
+// 운영자 문(portal-admin 13). 들어왔는지는 요청마다 로그인 쿠키를 Agent OS 에 물어 알고 서버는 기억하지 않는다.
+
+// 쿠키 값과 헤더에 그대로 실리므로 ASCII 다.
+const MARKER = "marker-cookie-91c2";
+const LOCKED = { signedOut: true } as const;
+
+/** Agent OS 대역이 받은 요청을 `메서드 경로` 글로 모은다. */
+function seen(): string[] {
+  return stub.requests.map((entry) => `${entry.method} ${entry.path}`);
+}
+
+test("페이지와 정적 파일과 상태 확인은 Agent OS 를 부르지 않고 쿠키가 없어도 같은 답이다", async () => {
+  for (const path of [
+    "/",
+    "/portal/",
+    "/portal/portal.js",
+    "/portal/portal.css",
+    "/portal/theme.css",
+    "/portal/fonts.css",
+    "/portal/fonts/font-a.woff2",
+    "/portal/health",
+  ]) {
+    const response = await call("GET", path, LOCKED);
+
+    expect(response.status, path).not.toBe(401);
+  }
+
+  expect(stub.requests).toEqual([]);
+});
+
+test("들어온 사람: 로그인 쿠키가 없으면 들어오지 않았다는 답이고 사이트를 싣지 않으며 Agent OS 를 부르지 않는다", async () => {
+  const response = await call("GET", "/portal/me", { ...LOCKED, cookies: [anon(ID)] });
+
+  expect(response.status).toBe(401);
+  expect(response.headers["Content-Type"]).toBe("application/json");
+  expect(response.headers["Cache-Control"]).toBe("no-store");
+  expect(json(response)).toEqual(SIGNED_OUT);
+  for (const name of ["demo", "wide", "gate", "report.example"]) {
+    expect(response.body, name).not.toContain(name);
+  }
+  expect(stub.requests).toEqual([]);
+});
+
+test("들어온 사람: 로그인 쿠키가 있고 Agent OS 가 받아 주면 계정 이름과 사이트 목록을 답한다", async () => {
+  const response = await call("GET", "/portal/me");
+
+  expect(response.status).toBe(200);
+  expect(response.headers["Content-Type"]).toBe("application/json");
+  expect(response.headers["Cache-Control"]).toBe("no-store");
+  expect(json(response)).toEqual({
+    name: OPERATOR_NAME,
+    sites: [
+      { name: "demo", assurance: "anonymous", reportUrl: "https://report.example/demo" },
+      { name: "wide", assurance: "both", reportUrl: null },
+      { name: "gate", assurance: "login", reportUrl: null },
+    ],
+  });
+  expect(seen()).toEqual(["GET /auth/me"]);
+});
+
+test("들어온 사람: 사이트 목록에 발급자와 audience 같은 사이트 파일의 값은 싣지 않는다", async () => {
+  const response = await call("GET", "/portal/me");
+
+  for (const secret of ["issuer", "audience", "demo.example", "wide-aud", "private", "kid"]) {
+    expect(response.body, secret).not.toContain(secret);
+  }
+});
+
+test("들어온 사람: Agent OS 가 들어오지 않았다고 답하면 401 이고 스스로 갱신하지 않는다", async () => {
+  stub.me = { status: 401 };
+
+  const response = await call("GET", "/portal/me");
+
+  expect(response.status).toBe(401);
+  expect(json(response)).toEqual(SIGNED_OUT);
+  expect(seen()).toEqual(["GET /auth/me"]);
+});
+
+test("들어온 사람: Agent OS 가 서버 오류를 답하면 로그인을 확인하지 못했다는 503 이고 들어오지 않았다는 답과 다르다", async () => {
+  stub.me = { status: 500 };
+
+  const response = await call("GET", "/portal/me");
+
+  expect(response.status).toBe(503);
+  expect(json(response)).toEqual(UNVERIFIED);
+  expect(json(response)).not.toEqual(SIGNED_OUT);
+});
+
+test("들어온 사람: Agent OS 가 제한 시간 안에 답하지 않아도 제한 시간 안에 503 이 온다", async () => {
+  stub.me = { status: 200, name: OPERATOR_NAME, delayMs: 3000 };
+
+  const started = Date.now();
+  const response = await call("GET", "/portal/me");
+
+  expect(response.status).toBe(503);
+  expect(Date.now() - started).toBeLessThan(2500);
+});
+
+test("기억하지 않는다: 들어온 뒤 Agent OS 가 들어오지 않았다고 답하면 다음 요청부터 닫힌다", async () => {
+  expect((await call("POST", "/portal/sites/demo/token", { cookies: [anon(ID)] })).status).toBe(
+    200,
+  );
+
+  stub.me = { status: 401 };
+
+  expect((await call("POST", "/portal/sites/demo/token", { cookies: [anon(ID)] })).status).toBe(
+    401,
+  );
+  expect((await call("GET", "/portal/me")).status).toBe(401);
+});
+
+test("요청마다 지금 누구인지를 한 번 묻는다", async () => {
+  await call("POST", "/portal/sites/demo/token", { cookies: [anon(ID)] });
+  await call("POST", "/portal/sites/demo/acknowledgement", { headers: fromOrigin() });
+  await call("GET", "/portal/me");
+
+  expect(seen()).toEqual(["GET /auth/me", "GET /auth/me", "GET /auth/me"]);
+});
+
+test("토큰과 고지 확인의 기록은 들어오지 않았으면 401 이고 쿠키를 내지 않으며 사이트가 있는지도 알리지 않는다", async () => {
+  for (const path of [
+    "/portal/sites/demo/token",
+    "/portal/sites/wide/token",
+    "/portal/sites/gate/token",
+    "/portal/sites/missing/token",
+    "/portal/sites/demo/acknowledgement",
+    "/portal/sites/gate/acknowledgement",
+    "/portal/sites/missing/acknowledgement",
+  ]) {
+    const response = await call("POST", path, {
+      ...LOCKED,
+      headers: fromOrigin(),
+      cookies: [anon(ID)],
+    });
+
+    expect(response.status, path).toBe(401);
+    expect(json(response), path).toEqual(SIGNED_OUT);
+    expect(response.headers["Set-Cookie"], path).toBeUndefined();
+    expect(response.headers["Cache-Control"], path).toBe("no-store");
+  }
+  expect(stub.requests).toEqual([]);
+});
+
+test("토큰과 고지 확인의 기록은 로그인을 확인하지 못하면 503 이다", async () => {
+  stub.me = { status: 500 };
+
+  for (const [path, headers] of [
+    ["/portal/sites/demo/token", {}],
+    ["/portal/sites/demo/acknowledgement", fromOrigin()],
+  ] as const) {
+    const response = await call("POST", path, { headers, cookies: [anon(ID)] });
+
+    expect(response.status, path).toBe(503);
+    expect(json(response), path).toEqual(UNVERIFIED);
+    expect(response.headers["Set-Cookie"], path).toBeUndefined();
+  }
+});
+
+test("토큰은 운영자로 들어온 브라우저에 익명 모드 사이트의 것이 나오고 주장에 계정 이름이 없다", async () => {
+  const response = await call("POST", "/portal/sites/demo/token", { cookies: [anon(ID)] });
+
+  expect(response.status).toBe(200);
+  const { claims, claimsPart } = parseToken(response);
+  expect(JSON.stringify(claims)).not.toContain(OPERATOR_NAME);
+  expect(Buffer.from(claimsPart, "base64url").toString("utf-8")).not.toContain(OPERATOR_NAME);
+  expect(claims).toMatchObject({
+    iss: "https://demo.example",
+    sub: `anon-${createHash("sha256").update(ID, "utf8").digest("hex").slice(0, 32)}`,
+  });
+  expect(response.body).not.toContain(OPERATOR_NAME);
+});
+
+test("고지 확인의 기록은 같은 출처만 받는다. Sec-Fetch-Site 가 다른 출처이면 Origin 이 맞아도 403 이다", async () => {
+  for (const site of ["cross-site", "same-site", "none"]) {
+    stub.requests.splice(0);
+    const response = await call("POST", "/portal/sites/demo/acknowledgement", {
+      headers: { origin: ORIGIN, "sec-fetch-site": site },
+    });
+
+    expect(response.status, site).toBe(403);
+    expect(response.headers["Set-Cookie"], site).toBeUndefined();
+    expect(stub.requests, site).toEqual([]);
+  }
+});
+
+test("로그인 사이트는 들어온 브라우저에도 끝점이 거절하고 쿠키를 내지 않는다", async () => {
+  const response = await call("POST", "/portal/sites/gate/token", { headers: fromOrigin() });
+
+  expect(response.status).toBe(403);
+  expect(response.body).toBe(LOGIN_NOTICE);
+});
+
+// ---- 갱신 ----
+
+test("갱신: Agent OS 가 낸 Set-Cookie 를 줄의 수와 차례와 글자 그대로 되돌리고 합치지 않는다", async () => {
+  const response = await call("POST", "/portal/refresh", { headers: fromOrigin() });
+
+  expect(response.status).toBe(204);
+  expect(response.body).toBe("");
+  expect(response.setCookies).toEqual(REFRESH_LINES);
+  expect(response.setCookies).toHaveLength(2);
+  expect(response.headers["Set-Cookie"]).toBeUndefined();
+  expect(response.headers["Cache-Control"]).toBe("no-store");
+  expect(seen()).toEqual(["POST /auth/refresh"]);
+});
+
+test("갱신: 거절되면 401 이고 Agent OS 가 쿠키를 지우는 줄도 그대로 되돌린다", async () => {
+  stub.refresh = { status: 401, setCookies: CLEARING_LINES };
+
+  const response = await call("POST", "/portal/refresh", { headers: fromOrigin() });
+
+  expect(response.status).toBe(401);
+  expect(json(response)).toEqual(SIGNED_OUT);
+  expect(response.setCookies).toEqual(CLEARING_LINES);
+});
+
+test("갱신: 서버 오류이거나 제한 시간을 넘기면 503 이고 쿠키를 내지 않는다", async () => {
+  stub.refresh = { status: 500, setCookies: ["ignored=1"] };
+  const failed = await call("POST", "/portal/refresh", { headers: fromOrigin() });
+
+  stub.refresh = { status: 204, setCookies: REFRESH_LINES, delayMs: 3000 };
+  const slow = await call("POST", "/portal/refresh", { headers: fromOrigin() });
+
+  for (const response of [failed, slow]) {
+    expect(response.status).toBe(503);
+    expect(json(response)).toEqual(UNVERIFIED);
+    expect(response.setCookies).toBeUndefined();
+  }
+});
+
+test("갱신: 로그인 쿠키가 없으면 Agent OS 를 부르지 않고 401 이다", async () => {
+  const response = await call("POST", "/portal/refresh", { ...LOCKED, headers: fromOrigin() });
+
+  expect(response.status).toBe(401);
+  expect(response.setCookies).toBeUndefined();
+  expect(stub.requests).toEqual([]);
+});
+
+test("갱신은 POST 만 받고 들어온 사람은 GET 만 받는다", async () => {
+  for (const method of ["GET", "PUT", "DELETE", "HEAD"]) {
+    const response = await call(method, "/portal/refresh", { headers: fromOrigin() });
+
+    expect(response.status, method).toBe(405);
+    expect(response.headers["Allow"], method).toBe("POST");
+  }
+  for (const method of ["POST", "PUT", "DELETE"]) {
+    const response = await call(method, "/portal/me", { headers: fromOrigin() });
+
+    expect(response.status, method).toBe(405);
+    expect(response.headers["Allow"], method).toBe("GET");
+  }
+  expect(stub.requests).toEqual([]);
+});
+
+test("들어온 사람과 갱신은 Agent OS 와 같은 규칙으로 요청 출처를 본다", async () => {
+  const refused: Record<string, string>[] = [
+    { "sec-fetch-site": "cross-site" },
+    { "sec-fetch-site": "same-site" },
+    { "sec-fetch-site": "none" },
+    { origin: "http://evil.example" },
+  ];
+  const accepted: Record<string, string>[] = [
+    {},
+    { "sec-fetch-site": "same-origin" },
+    fromOrigin(),
+  ];
+
+  for (const [method, path] of [
+    ["GET", "/portal/me"],
+    ["POST", "/portal/refresh"],
+  ] as const) {
+    for (const headers of refused) {
+      stub.requests.splice(0);
+      const response = await call(method, path, { headers });
+
+      expect(response.status, `${path} ${JSON.stringify(headers)}`).toBe(403);
+      expect(response.setCookies, path).toBeUndefined();
+      expect(stub.requests, `${path} ${JSON.stringify(headers)}`).toEqual([]);
+    }
+    for (const headers of accepted) {
+      const response = await call(method, path, { headers });
+
+      expect(response.status, `${path} ${JSON.stringify(headers)}`).not.toBe(403);
+    }
+  }
+});
+
+// ---- Agent OS 에 보내는 것 ----
+
+test("Agent OS 에 보낸 요청은 지금 누구인지와 갱신 둘뿐이고 서버가 스스로 갱신하지 않는다", async () => {
+  stub.me = { status: 401 };
+
+  await call("GET", "/portal/me");
+  await call("POST", "/portal/sites/demo/token", { cookies: [anon(ID)] });
+  await call("POST", "/portal/sites/demo/acknowledgement", { headers: fromOrigin() });
+  await call("POST", "/portal/refresh", { headers: fromOrigin() });
+
+  expect(seen()).toEqual(["GET /auth/me", "GET /auth/me", "GET /auth/me", "POST /auth/refresh"]);
+});
+
+test("Agent OS 에는 로그인 쿠키 둘을 담은 Cookie 만 전하고 브라우저의 다른 머리와 쿠키는 전하지 않는다", async () => {
+  const headers = {
+    origin: ORIGIN,
+    "sec-fetch-site": "same-origin",
+    referer: `${ORIGIN}/portal/`,
+    "x-forwarded-for": "203.0.113.9",
+    authorization: "Bearer other",
+  };
+
+  await call("GET", "/portal/me", {
+    headers,
+    cookies: [anon(ID), { name: "marker", value: MARKER }],
+  });
+  await call("POST", "/portal/refresh", { headers, cookies: [anon(ID)] });
+
+  expect(stub.requests).toHaveLength(2);
+  for (const entry of stub.requests) {
+    expect(entry.headers["cookie"]).toBe(`${COOKIE_AT}=at-value; ${COOKIE_RT}=rt-value`);
+    for (const name of Object.keys(headers)) {
+      expect(entry.headers[name], `${entry.path} ${name}`).toBeUndefined();
+    }
+  }
+});
+
+test("서버의 클라이언트는 갱신 답의 쿠키를 기억하지 않는다. Secure 가 없는 표식 쿠키도 다음 요청에 싣지 않는다", async () => {
+  stub.refresh = { status: 204, setCookies: [...REFRESH_LINES, `marker=${MARKER}; Path=/`] };
+
+  await call("POST", "/portal/refresh", { headers: fromOrigin() });
+  await call("GET", "/portal/me");
+
+  expect(stub.requests[1]?.headers["cookie"]).toBe(`${COOKIE_AT}=at-value; ${COOKIE_RT}=rt-value`);
+  expect(JSON.stringify(stub.requests[1]?.headers)).not.toContain(MARKER);
+});
+
+test("표식을 넣은 쿠키로 모든 경로를 부른 뒤 로그에 표식과 계정 이름이 없다", async () => {
+  const lines: string[] = [];
+  for (const method of ["log", "info", "warn", "error", "debug"] as const) {
+    vi.spyOn(console, method).mockImplementation((...args: unknown[]) => {
+      lines.push(args.map(String).join(" "));
+    });
+  }
+  const marked = [anon(MARKER), { name: "marker", value: MARKER }];
+
+  for (const me of [{ status: 200, name: OPERATOR_NAME }, { status: 401 }, { status: 500 }]) {
+    stub.me = me;
+    for (const [method, path] of [
+      ["GET", "/portal/me"],
+      ["POST", "/portal/sites/demo/token"],
+      ["POST", "/portal/sites/demo/acknowledgement"],
+      ["POST", "/portal/refresh"],
+    ] as const) {
+      await call(method, path, { headers: fromOrigin(), cookies: marked });
+    }
+  }
+  stub.refresh = { status: 500, setCookies: [] };
+  await call("POST", "/portal/refresh", { headers: fromOrigin(), cookies: marked });
+
+  const logged = lines.join("\n");
+  for (const secret of [MARKER, OPERATOR_NAME, "at-value", "rt-value"]) {
+    expect(logged, secret).not.toContain(secret);
   }
 });
