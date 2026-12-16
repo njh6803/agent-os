@@ -117,6 +117,7 @@ COLUMNS = (
     "hide_mode_switch",
     "login_prompt_style",
     "notice_full_style",
+    "example_questions_style",
 )
 
 
@@ -148,3 +149,4 @@ class WidgetSettings(BaseModel):
     hide_mode_switch: bool
     login_prompt_style: LoginPromptStyle | None
     notice_full_style: NoticeFullStyle | None
+    example_questions_style: ExampleQuestionsStyle | None

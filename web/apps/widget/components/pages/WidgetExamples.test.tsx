@@ -207,6 +207,62 @@ describe("예시 질문", () => {
     expect(errors.some((error) => error.includes(tooLong))).toBe(false);
   });
 
+  // 모양마다 묶음이 입는 클래스가 다르다(molecules/ExampleQuestions). jsdom 은 스타일을 풀지 않으므로 그 클래스로 가른다.
+  test.each([
+    ["list", "flex-col"],
+    ["pills", "justify-center"],
+    ["band", "border-t"],
+  ])("위젯 설정의 예시 질문의 모양 %s 이 답으로 닿아 그 모양으로 선다", async (style, marker) => {
+    serveSettings({ example_questions_style: style });
+    serveToken();
+
+    openWidget("site=shop");
+    await opened();
+
+    const group = screen.getByRole("group", { name: "예시 질문" });
+    expect(group.className).toContain(marker);
+    for (const other of ["flex-col", "justify-center", "border-t"].filter((m) => m !== marker)) {
+      expect(group.className).not.toContain(other);
+    }
+  });
+
+  test("예시 질문의 모양이 없거나 비어 있으면 세로 목록으로 서고 문제를 남기지 않는다", async () => {
+    serveSettings({ example_questions_style: null });
+    serveToken();
+    const errors = captureErrors();
+
+    openWidget("site=shop");
+    await opened();
+
+    expect(screen.getByRole("group", { name: "예시 질문" }).className).toContain("flex-col");
+    expect(errors.some((error) => error.includes("example_questions_style"))).toBe(false);
+  });
+
+  test("예시 질문의 모양 칸이 아예 없는 답을 받아도 세로 목록으로 서고 문제를 남기지 않는다", async () => {
+    // 기본 답(serveSettings)에는 이 칸이 없다. 판을 올리지 않고 칸을 더했으므로 옛 답도 같은 길로 읽혀야 한다.
+    serveSettings();
+    serveToken();
+    const errors = captureErrors();
+
+    openWidget("site=shop");
+    await opened();
+
+    expect(screen.getByRole("group", { name: "예시 질문" }).className).toContain("flex-col");
+    expect(errors.some((error) => error.includes("example_questions_style"))).toBe(false);
+  });
+
+  test("예시 질문의 모양이 모르는 값이면 세로 목록으로 서고 항목의 이름을 든 console.error 를 남긴다", async () => {
+    serveSettings({ example_questions_style: "carousel" });
+    serveToken();
+    const errors = captureErrors();
+
+    openWidget("site=shop");
+    await opened();
+
+    expect(screen.getByRole("group", { name: "예시 질문" }).className).toContain("flex-col");
+    expect(errors.some((error) => error.includes("example_questions_style"))).toBe(true);
+  });
+
   test("넷을 넘는 목록은 앞의 넷만 그린다", async () => {
     serveSettings({ example_questions: ["하나", "둘", "셋", "넷", "다섯"] });
     serveToken();

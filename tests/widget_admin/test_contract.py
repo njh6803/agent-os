@@ -216,9 +216,10 @@ def test_지금_누구인지_경로의_응답은_계정_이름_하나다() -> No
     assert schemas["OperatorMe"]["required"] == ["name"]
 
 
-def test_위젯_설정의_열쇠는_판_표시와_열아홉_칸이고_모두_필수다() -> None:
+def test_위젯_설정의_열쇠는_판_표시와_스무_칸이고_모두_필수다() -> None:
     settings = _committed()["components"]["schemas"]["WidgetSettings"]
 
-    assert len(settings["properties"]) == 20
+    assert len(settings["properties"]) == 21
+    assert "example_questions_style" in settings["properties"]
     assert set(settings["required"]) == set(settings["properties"])
     assert settings["additionalProperties"] is False

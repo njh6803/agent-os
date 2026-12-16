@@ -54,7 +54,8 @@ def main_with_backups(argv: Sequence[str]) -> int:
     return real_main(serve_argv(argv))
 
 
-# 위젯 설정의 열아홉 칸을 전부 채운 값. 답의 열쇠는 `schema_version` 과 이 열아홉이다.
+# 첫 판(마이그레이션 0001)의 위젯 설정 열아홉 칸을 전부 채운 값. 0001 판의 표에도 들어가야 해서
+# 둘째 판이 더한 예시 질문의 모양(`EXAMPLE_STYLE_SETTING`)은 넣지 않는다.
 FULL_SETTINGS: Mapping[str, object] = {
     "agent": "assistant",
     "heading": "도우미",
@@ -77,14 +78,17 @@ FULL_SETTINGS: Mapping[str, object] = {
     "notice_full_style": "overlay",
 }
 
-BODY_KEYS = frozenset({"schema_version", *FULL_SETTINGS})
+# 마이그레이션 0002 가 더한 예시 질문의 모양. 위젯 설정을 받아 가는 답이 싣는 스무째 칸이다.
+EXAMPLE_STYLE_SETTING: Mapping[str, object] = {"example_questions_style": "pills"}
+
+# 답의 열쇠는 `schema_version` 과 위젯 설정 스무 칸(`FULL_SETTINGS` 의 열아홉과 예시 질문의
+# 모양)이다.
+BODY_KEYS = frozenset({"schema_version", *FULL_SETTINGS, *EXAMPLE_STYLE_SETTING})
 
 # 마이그레이션 0002 가 더한 칸(`example_questions_style` 과 위젯 테스트 페이지 설정의 넷). 저장 번호
-# 는 수열이 줄마다 채워서 줄에 넣을 값이 아니다. `insert_site` 가 이 칸들도 그대로 받는다. 위젯
-# 설정을 받아 가는 답은 `example_questions_style` 을 아직 싣지 않으므로(티켓 12) `FULL_SETTINGS`
-# 에는 넣지 않는다.
+# 는 수열이 줄마다 채워서 줄에 넣을 값이 아니다. `insert_site` 가 이 칸들도 그대로 받는다.
 SITE_SAVE_SETTINGS: Mapping[str, object] = {
-    "example_questions_style": "pills",
+    **EXAMPLE_STYLE_SETTING,
     "portal_enabled": True,
     "issuer": "https://issuer.example.test",
     "assurance": "both",

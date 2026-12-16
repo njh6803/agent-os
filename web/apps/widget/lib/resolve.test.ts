@@ -76,6 +76,17 @@ test("고지의 세 항목은 위젯 설정이 정하고 임베드 속성이 없
   expect(resolved.noticeFullStyle).toBe("card");
 });
 
+test("예시 질문의 모양은 위젯 설정이 정하고 임베드 속성이 없다. 값이 없으면 세로 목록이다", () => {
+  for (const style of ["list", "pills", "band"] as const) {
+    const resolved = resolveWidget(
+      WITH_SITE,
+      settingsOf({ agent: "order-helper", example_questions_style: style }),
+    );
+    expect(resolved.exampleStyle).toBe(style);
+  }
+  expect(resolveWidget(WITH_SITE, settingsOf({ agent: "order-helper" })).exampleStyle).toBe("list");
+});
+
 test("속성이 없으면 위젯 설정의 값으로 뜬다", () => {
   const resolved = resolveWidget(
     WITH_SITE,
