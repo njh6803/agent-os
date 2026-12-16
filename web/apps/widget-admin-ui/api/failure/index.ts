@@ -32,6 +32,20 @@ export function unreachable(cause: unknown): RequestFailure {
   return new RequestFailure(null, null, { cause });
 }
 
+/** 화면이 실패 알림에 보이는 글. `requestId` 는 서버의 에러 봉투가 있을 때만 있다. */
+export interface FailureText {
+  readonly message: string;
+  readonly requestId: string | null;
+}
+
+/** 던져진 실패를 화면에 보일 글로 푼다. 봉투가 없으면 "서버에 닿지 못했다"다. */
+export function describeFailure(cause: unknown): FailureText {
+  if (cause instanceof RequestFailure) {
+    return { message: cause.message, requestId: cause.envelope?.request_id ?? null };
+  }
+  return { message: UNREACHABLE, requestId: null };
+}
+
 function isEnvelope(value: unknown): value is ErrorEnvelope {
   return (
     typeof value === "object" &&

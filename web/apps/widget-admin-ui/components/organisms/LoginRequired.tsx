@@ -11,6 +11,7 @@
 // - `insecure`: 브라우저가 이 페이지를 보안 맥락으로 보지 않아 로그인 쿠키를 쓸 수 없다. 요청을 보내지 않으므로 다시 확인도 없다.
 import { Alert, Button, Card } from "@agent-os/ui";
 import { NewTabMark } from "../molecules/NewTabMark";
+import { PRIMARY_LINK_CLASS } from "../molecules/PrimaryLink";
 
 export type LoginRequiredState = "signed-out" | "expired" | "unverified" | "insecure";
 
@@ -22,10 +23,6 @@ interface LoginRequiredProps {
   readonly rechecking: boolean;
   readonly onRecheck: () => void;
 }
-
-// 주 버튼과 같은 모양의 링크다. 링크는 버튼 컴포넌트로 지을 수 없어 같은 클래스를 쓴다(admin-style 의 로그인 틀과 같은 어림).
-const LOGIN_LINK =
-  "inline-flex h-control items-center justify-center gap-2 whitespace-nowrap rounded-m border border-transparent bg-primary px-3 text-body font-medium text-on-primary hover:bg-primary-hover active:bg-primary-active focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring";
 
 export function LoginRequired({ state, adminLink, rechecking, onRecheck }: LoginRequiredProps) {
   const canLogIn = state === "signed-out" || state === "expired";
@@ -67,7 +64,7 @@ export function LoginRequired({ state, adminLink, rechecking, onRecheck }: Login
                   href={adminLink}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className={LOGIN_LINK}
+                  className={PRIMARY_LINK_CLASS}
                 >
                   관리 화면에서 로그인
                   <NewTabMark />

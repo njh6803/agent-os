@@ -1,5 +1,11 @@
-// 사이트 목록 화면의 자리(portal-admin 티켓 04). 틀 안의 본문은 티켓 06 이 채운다. 지금은 화면의 제목만 있다.
+// 사이트 목록 화면(portal-admin 티켓 06). 읽기는 `useSites` 가 하고 organisms 에는 값과 처리기만 넘긴다. 로그인을 확인하는 일은
+// 문(`OperatorScreen`)이 이미 했다.
+"use client";
+
+import { useSites } from "../../hooks/queries/sites";
+import { SiteList } from "../organisms/SiteList";
 
 export function SitesPage() {
-  return <h1 className="text-title wrap-anywhere">사이트</h1>;
+  const { data, error, isValidating, refresh } = useSites();
+  return <SiteList data={data} error={error} isValidating={isValidating} onRefresh={refresh} />;
 }
