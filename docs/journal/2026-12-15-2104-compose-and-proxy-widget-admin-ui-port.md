@@ -128,9 +128,16 @@ open-session을 부른다 2026-12-15T18:37:01Z
 
 open-session을 부른다 2026-12-16T04:41:00Z
 
+## 둘째 봇 회차와 병합 (2026-12-16 새 세션)
+
+`커밋 뒤, 봇 첫 회차 반영` 인계를 받은 세션이 이어 했다. 주 체크아웃의 `tidy-checkouts`를 먼저 돌아 루트를 `778ad06e`에서 `b443ba2c`로 당겼고(지운 워크트리는 없다) 이 워크트리로 들어왔다. `origin/dev`(PR #727 하나)를 합쳤고 글자 충돌은 `docs/constitution/README.md`의 판 줄 하나였다. 이 브랜치의 3.1.24를 남겼다(`origin/dev`는 3.1.23). `plan_table.py`는 쳤더니 `git status`에 `.scratch/plan.md` 변경이 없었다(손으로 봤다). 합치기 커밋 `ab7b431f`는 pre-commit 출력이 모든 검사를 `Passed`로 찍었고(`canary specs`는 `Skipped`), 가장 긴 `pytest`가 1060초, `web-verify`가 640초였다(출력을 읽었다. 이번에는 메모리 부족 흔들림이 출력에 없었다). 푸시한 뒤 `@coderabbitai review`를 다시 남겼고 `tools/wait_ci.py 728`이 `끝: 모두 통과. CodeRabbit: Finished`를 찍었다(그 출력의 `web`, `verify`, `e2e-*` 줄이 `SUCCESS`, `llm`은 `SKIPPED`). 앞 회차에 빨갰던 `ConversationPage.write.test.tsx`는 이 실행에서 `web` 잡이 통과해 같이 통과한 것으로 본다(그 시험만 따로 확인하지는 않았고, 원인은 끝내 확인하지 못했다).
+
+CodeRabbit 둘째 회차는 `gh api repos/njh6803/agent-os/pulls/728/comments`에 Minor 둘이 올라왔고(손으로 읽었다), 둘째 회차부터는 Critical·Major만 고치는 규약대로 고치지 않았다. 보류 이유는 PR 코멘트에 지적마다 남겼다. (1) 포털 링크의 대안으로 다른 공개 이름을 안내하지 말라는 지적(`deploy/standalone/README.md`)은 쿠키가 다른 이름으로 넘어가지 않는 동작을 이 세션이 코드로 확인하지 못했다. (2) 우회 시험이 다른 시험의 `insertWidgetSite()`에 기댄다는 지적(`deployment.e2e.ts`)은 `--grep`으로 따로 돌릴 때의 견고함이다. 둘 모두 뒤의 작업으로 넘기는 일로 적는다(아래 "다음").
+
 ## 다음
 
 - 이 기능(portal-admin)의 남은 티켓은 `ready-for-agent`다: 06(사이트 목록 화면), 07(사이트 화면에서 고치고 저장), 08(저장 실패와 바뀐 채 떠나기), 09(사이트 등록과 삭제), 11(양식 옆 미리보기), 12(위젯이 예시 모양을 읽고 주소 검사를 엄격히), 13(위젯 테스트 페이지의 운영자 문, PR #727이 열려 있다), 15(위젯 테스트 페이지가 사이트를 위젯 관리 서버에서 받는다), 16(닫힌 사이트의 안내), 17(끝에서 끝까지 브라우저 시험). 막힌 것과 나란히 돌릴 수 있는 것은 새 세션이 결정표로 가른다.
 - 단독 배포 e2e와 이 PR이 더한 위젯 관리 화면용 포트(8444) 사례는 `main`으로 가는 PR에서만 시험까지 돈다. 첫 출시 PR에서 처음 도는 것을 지켜본다(`ci.yml`의 14.3분 근거는 위 "확인한 것"의 손으로 친 값이다).
 - 일지 위쪽 "사용자에게 알릴 것"(첫 `run_checks.py`의 pytest 시간 초과, 셀프 리뷰 뒤 e2e 첫 번째 재실행에서 `portal`이 재시작을 되풀이한 것, `e2e-standalone` 시간 제한 20→30분, pre-commit의 시간 의존 시험 흔들림, `commit-reach.c: bad generation skip`)은 병합 뒤 마지막 보고에 옮긴다.
-- 이 PR의 `web` 잡이 빨갰던 시험(`ConversationPage.write.test.tsx`의 이어 가기)은 다시 돌려 초록이 되었는지 이 PR의 마지막 검사에서 본다. 또 빨가면 이 PR과 무관한 흔들림으로 보고 대기열 후보로 올린다.
+- 이 PR의 `web` 잡이 빨갰던 시험(`ConversationPage.write.test.tsx`의 이어 가기)은 마지막 푸시(`ab7b431f`)의 `web` 잡이 통과했다(`wait_ci.py` 출력). 원인은 확인하지 못한 채 닫는다. 또 빨가면 이 PR과 무관한 흔들림으로 보고 대기열 후보로 올린다.
+- 봇이 둘째 회차에 짚어 이 PR에서 고치지 않은 Minor 둘을 위젯 관리 화면 쪽 뒤의 작업에서 판단한다. (1) `deploy/standalone/README.md`의 "위젯 관리 화면용 포트" 절이 `WIDGET_ADMIN_UI_PORTAL_URL`에 다른 공개 이름을 쓰는 길을 남겨 두었다. 그 길에서 포털 로그인 쿠키가 넘어가는지 `web/apps/portal/server/agent-os.ts`와 `config.ts`로 확인하고, 안 넘어가면 그 길을 문서에서 뺀다. (2) `web/packages/e2e-standalone/e2e/deployment.e2e.ts`의 우회 시험(`/widget-settings/e2e-widget`)이 앞 시험의 `insertWidgetSite()`에 기대므로, 그 시험 앞에서 직접 등록하게 한다.
