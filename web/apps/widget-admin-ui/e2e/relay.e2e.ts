@@ -49,6 +49,24 @@ test("로그인한 브라우저로 앱을 열면 사이트 화면으로 넘어�
   await expect(page.getByRole("heading", { name: "로그인이 필요하다" })).toHaveCount(0);
 });
 
+test("로그인한 브라우저의 사이트 목록에 등록된 사이트가 서고 그 이름은 사이트 화면으로 간다", async ({
+  page,
+  context,
+}) => {
+  const { appUrl, site } = stack();
+  await signIn(context);
+
+  await page.goto(`${appUrl}/sites`);
+
+  // 실제 위젯 관리 서버가 `/operator/sites` 로 답한 줄이 화면의 표나 카드에 선다(어느 쪽이 보이는지는 창 폭이 가른다).
+  const link = page.getByRole("link", { name: site, exact: true });
+  await expect(link).toBeVisible();
+  await expect(link).toHaveAttribute("href", `/sites/${site}`);
+  await expect(page.getByRole("heading", { name: "등록된 사이트가 없다" })).toHaveCount(0);
+  // 빈 `alert` 하나는 Next 가 모든 쪽에 두는 경로 안내 요소라 역할이 아니라 이 화면의 실패 알림 글로 본다.
+  await expect(page.getByText("사이트 목록을 읽지 못했다")).toHaveCount(0);
+});
+
 test("로그인하지 않은 브라우저로 열면 그 주소에서 로그인이 필요하다는 화면이 선다", async ({
   page,
 }) => {

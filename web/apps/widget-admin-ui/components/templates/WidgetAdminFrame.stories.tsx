@@ -27,7 +27,7 @@ interface SitesScreenProps {
   readonly menuOpen: boolean;
 }
 
-/** 사이트 화면의 틀. 본문은 티켓 06 이 채우므로 여기서는 제목 한 줄이다. */
+/** 사이트 화면의 틀. 틀만 보이도록 본문은 제목 한 줄이다(사이트 목록을 담은 모양은 `SitesScreen`). */
 function SitesScreen({ signedIn, menuOpen }: SitesScreenProps) {
   return (
     <WidgetAdminFrame
