@@ -2,9 +2,10 @@
  * 위젯 테스트 페이지 설정 읽기(pilot-portal 명세 "위젯 미리보기 페이지 설정" 절. 명세의 제목은 옛 이름 그대로다). TOML 글을 받아 칸과 규칙을 판정하는 순수 함수다. 파일을
  * 읽는 것도, 사이트 파일과 개인 키를 대 보는 것도 하지 않는다. 그 둘은 `load.ts` 가 한다.
  *
- * - `schema_version = "2"` 이 필수이고 모르는 칸은 거부한다(사이트 파일과 같은 규약). 판 "1" 은 받지 않는다. 사이트 표에서 칸
- *   여섯(`agent`, `heading`, `intro`, `theme`, `mode`, `notice`)이 빠지고 위젯 설정(위젯 관리 서버)이 들게 됐다. 진단이 그
- *   여섯을 위젯 설정으로 옮기라고 말하고, 넣는 길로 단독 배포 안내를 가리킨다.
+ * - `schema_version = "3"` 이 필수이고 모르는 칸은 거부한다(사이트 파일과 같은 규약). 판 "1" 과 "2" 는 받지 않는다. 판 "2" 에서
+ *   사이트 표의 칸 여섯(`agent`, `heading`, `intro`, `theme`, `mode`, `notice`)이 빠지고 위젯 설정(위젯 관리 서버)이 들게 됐다.
+ *   판 "3" 은 시작 값 둘(`portal.agent_os_url`, 없어도 되는 `portal.admin_url`)을 더했다. 진단이 판을 올리고 더할 것을 말하고, 판 "1" 이면
+ *   여섯을 위젯 설정으로 옮기라고도 말한다(넣는 길로 단독 배포 안내를 가리킨다).
  * - 어긋남은 첫 것에서 멈추지 않고 모두 모아 `<자리>: <까닭>` 줄로 낸다. 자리는 `sites[0].agent`, `portal.public_origin`
  *   꼴이고 까닭에 어긋난 값은 싣지 않는다. 예외는 루프백 밖의 `portal.host` 하나다(받은 값을 싣는다. 호스트는 비밀이
  *   아니고 위젯의 시작 래퍼도 싣는다).
@@ -45,6 +46,10 @@ export interface PortalSite {
 
 export interface PortalConfig {
   readonly publicOrigin: string;
+  /** Agent OS 서버의 주소(끝 슬래시 없음). 운영자의 로그인을 물을 때 쓴다. */
+  readonly agentOsUrl: string;
+  /** 관리 화면의 주소(끝 슬래시 없음). 들어오는 문의 링크가 새 탭으로 연다. */
+  readonly adminUrl: string;
   /** 설정 파일의 폴더에서 푼 절대 경로. */
   readonly privateKeyPath: string;
   readonly kid: string;
@@ -74,12 +79,25 @@ function envProblems({ env }: ContainerNetwork): readonly string[] {
 }
 
 const FILE_KEYS: readonly string[] = ["schema_version", "portal", "sites"];
-const PORTAL_KEYS: readonly string[] = ["public_origin", "private_key", "kid", "host", "port"];
+const PORTAL_KEYS: readonly string[] = [
+  "public_origin",
+  "agent_os_url",
+  "admin_url",
+  "private_key",
+  "kid",
+  "host",
+  "port",
+];
 const SITE_KEYS: readonly string[] = ["name", "issuer", "assurance", "report_url"];
-// 판 "1" 의 사이트 표에 있던 칸 가운데 판 "2" 에서 빠진 여섯. 모르는 칸이라 하지 않고 어디로 옮기는지 말한다.
+// 판 "1" 의 사이트 표에 있던 칸 가운데 판 "2" 부터 빠진 여섯. 모르는 칸이라 하지 않고 어디로 옮기는지 말한다.
 const MOVED_SITE_KEYS: readonly string[] = ["agent", "heading", "intro", "theme", "mode", "notice"];
 const MOVE_HINT =
   '위젯 설정(위젯 관리 서버)으로 옮긴다. 위젯 관리 화면이 아직 없어 배포 파일 묶음의 안내(README.md)의 "위젯 설정 넣기" 절차로 넣는다';
+// 로그인 확인이 더한 시작 값 둘의 안내. 판 "2" 와 "1" 의 거절 글이 함께 쓴다.
+const ADD_HINT =
+  "[portal] 에 Agent OS 서버의 주소(agent_os_url)를 더한다. 관리 화면의 주소(admin_url)는 공개 주소의 이름에 관리 화면용 기본 포트를 붙인 값이 맞지 않을 때만 더한다";
+// 관리 화면용 기본 포트. 관리 화면의 주소를 적지 않았을 때 공개 주소의 이름에 붙인다(ADR 0062 결정 "포트와 TLS").
+const DEFAULT_ADMIN_PORT = "8443";
 
 /**
  * 설정의 글에서 설정을, 또는 받아들일 수 없는 이유들을 읽는다. `configDir` 은 개인 키의 상대 경로를 푸는 기준이다. `network`
@@ -123,10 +141,15 @@ function versionProblems(version: TomlValue | undefined): readonly string[] {
   }
   if (version === "1") {
     return [
-      `schema_version: 판 "1" 은 받지 않는다. 판을 "2" 로 올리고 [[sites]] 의 칸 여섯(${MOVED_SITE_KEYS.join(", ")})을 지운 뒤 그 값을 ${MOVE_HINT}`,
+      `schema_version: 판 "1" 은 받지 않는다. 판을 "3" 으로 올리고 [[sites]] 의 칸 여섯(${MOVED_SITE_KEYS.join(", ")})을 지운 뒤 그 값을 ${MOVE_HINT}. 그리고 ${ADD_HINT}`,
     ];
   }
-  return version === "2" ? [] : ['schema_version: 글자 "2" 이어야 한다'];
+  if (version === "2") {
+    return [
+      `schema_version: 판 "2" 는 받지 않는다. 판을 "3" 으로 올리고 ${ADD_HINT}. [[sites]] 는 그대로 둔다`,
+    ];
+  }
+  return version === "3" ? [] : ['schema_version: 글자 "3" 이어야 한다'];
 }
 
 function isTable(value: TomlValue | undefined): value is TomlTable {
@@ -197,6 +220,8 @@ function portalOf(
   const before = problems.length;
   problems.push(...unknownKeys(value, PORTAL_KEYS, "portal"));
   const publicOrigin = publicOriginOf(value, problems);
+  const agentOsUrl = requiredServerUrl(value, "agent_os_url", problems);
+  const adminUrl = optionalServerUrl(value, "admin_url", problems);
   const privateKey = requiredText(value, "private_key", "portal.private_key", problems);
   const kid = requiredText(value, "kid", "portal.kid", problems);
   const host = hostOf(value, network, problems);
@@ -204,6 +229,7 @@ function portalOf(
   if (
     problems.length > before ||
     publicOrigin === undefined ||
+    agentOsUrl === undefined ||
     privateKey === undefined ||
     kid === undefined ||
     host === undefined ||
@@ -211,7 +237,75 @@ function portalOf(
   ) {
     return undefined;
   }
-  return { publicOrigin, privateKeyPath: resolve(configDir, privateKey), kid, host, port };
+  return {
+    publicOrigin,
+    agentOsUrl,
+    adminUrl: adminUrl ?? defaultAdminUrl(publicOrigin),
+    privateKeyPath: resolve(configDir, privateKey),
+    kid,
+    host,
+    port,
+  };
+}
+
+/**
+ * 서버 주소 칸(`agent_os_url`, `admin_url`). http 나 https 이고 사용자 정보 자리와 질의와 조각이 없어야 한다. 끝 슬래시는
+ * 떼어 낸다. 어긋난 값은 진단에 싣지 않는다. 필수 칸이 비면 문제로 적고, 선택 칸이 비면 문제가 아니고 undefined 다.
+ */
+function requiredServerUrl(portal: TomlTable, key: string, problems: string[]): string | undefined {
+  const place = `portal.${key}`;
+  return checkedServerUrl(requiredText(portal, key, place, problems), place, problems);
+}
+
+function optionalServerUrl(portal: TomlTable, key: string, problems: string[]): string | undefined {
+  const place = `portal.${key}`;
+  return checkedServerUrl(optionalText(portal, key, place, problems), place, problems);
+}
+
+function checkedServerUrl(
+  text: string | undefined,
+  place: string,
+  problems: string[],
+): string | undefined {
+  if (text === undefined) {
+    return undefined;
+  }
+  const url = serverUrl(text);
+  if (url === undefined) {
+    problems.push(`${place}: 사용자 정보와 질의가 없는 http 나 https 주소여야 한다`);
+  }
+  return url;
+}
+
+/** 글자 그대로 `http://` 나 `https://` 로 시작하고 공백과 질의·조각 표지(`?`, `#`)가 없는 꼴. `new URL` 은 이 꼴 밖도 받는다. */
+const SERVER_URL_SHAPE = /^https?:\/\/[^\s?#]+$/u;
+
+function serverUrl(text: string): string | undefined {
+  if (!SERVER_URL_SHAPE.test(text)) {
+    return undefined;
+  }
+  try {
+    const url = new URL(text);
+    const web = url.protocol === "http:" || url.protocol === "https:";
+    if (
+      !web ||
+      url.username !== "" ||
+      url.password !== "" ||
+      url.search !== "" ||
+      url.hash !== ""
+    ) {
+      return undefined;
+    }
+    return text.replace(/\/+$/u, "");
+  } catch {
+    return undefined;
+  }
+}
+
+/** 관리 화면의 주소를 적지 않았을 때의 값. 공개 주소와 같은 방식(http 나 https)과 이름에 관리 화면용 기본 포트를 붙인다. */
+function defaultAdminUrl(publicOrigin: string): string {
+  const { protocol, hostname } = new URL(publicOrigin);
+  return `${protocol}//${hostname}:${DEFAULT_ADMIN_PORT}`;
 }
 
 function publicOriginOf(portal: TomlTable, problems: string[]): string | undefined {
@@ -373,7 +467,7 @@ function siteKeyProblems(site: TomlTable, place: string): readonly string[] {
     .filter((key) => !SITE_KEYS.includes(key))
     .map((key) =>
       MOVED_SITE_KEYS.includes(key)
-        ? `${place}.${key}: 판 "2" 에서 빠진 칸이다. 그 값을 ${MOVE_HINT}`
+        ? `${place}.${key}: 판 "2" 부터 빠진 칸이다. 그 값을 ${MOVE_HINT}`
         : `${place}.${key}: 모르는 칸이다`,
     );
 }

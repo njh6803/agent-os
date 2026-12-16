@@ -7,6 +7,7 @@
     "make-key": "node tools/make-key.ts"
   },
   "dependencies": {
+    "@agent-os/api-client": "workspace:*",
     "@agent-os/site-file": "workspace:*",
     "@agent-os/ui": "workspace:*",
     "@tailwindcss/cli": "^4.3.3",

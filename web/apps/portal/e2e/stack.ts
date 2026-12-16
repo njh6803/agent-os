@@ -28,6 +28,7 @@ import { dirname, join } from "node:path";
 import {
   accepts,
   AUDIENCE,
+  createOperatorAccount,
   createStack,
   copyRepoPlugins,
   freePort,
@@ -50,11 +51,14 @@ import {
 } from "@agent-os/e2e-stack";
 import { stringify } from "smol-toml";
 import {
+  ACCOUNT_NAME_ENV,
+  ACCOUNT_PASSWORD_ENV,
   LLM_ENV,
   OTHER_ORIGIN_ENV,
   PORTAL_ORIGIN_ENV,
   PORTAL_OUTPUT_ENV,
   SECOND_ORIGIN_ENV,
+  SERVE_URL_ENV,
   TRACES_DIR_ENV,
   TRACES_ENV,
 } from "./env.ts";
@@ -69,6 +73,8 @@ const QUIET = { NEXT_TELEMETRY_DISABLED: "1" };
 const LISTENING = "에 섰다";
 // 위젯을 빌드할 때만 주는 미끼 사이트 파일의 허용 출처. 어느 사이트도 아니다.
 const DECOY_ORIGIN = "http://decoy.localhost:9";
+// 이 준비가 만드는 운영자 계정의 이름(소문자 3~32자).
+const ACCOUNT_NAME = "e2e-operator";
 
 export default async function globalSetup(): Promise<() => Promise<void>> {
   const stack = createStack({ prefix: "agent-os-portal-e2e-", logs: LOGS });
@@ -101,6 +107,8 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
 
     // `serve` 는 표의 판이 맞는 데이터베이스가 있어야 뜬다. 이 준비만의 데이터베이스를 만들어 표를 올려 넘긴다.
     const databaseUrl = prepareDatabase(stack, python);
+    // 위젯 테스트 페이지는 운영자로 로그인한 브라우저에만 열린다. 계정은 여기서 만들고 로그인은 시험이 한다(`e2e/fixtures.ts`의 `signIn`).
+    const accountPassword = createOperatorAccount(python, databaseUrl, ACCOUNT_NAME);
     const serveUrl = await startServe(stack, { plugins, traces, siteFile, python, databaseUrl });
 
     // 위젯은 사이트 이름만으로 위젯 설정을 받아 읽는다(widget-login-state 티켓 12). 위젯 관리 서버와 그 데이터베이스를 띄우고
@@ -135,6 +143,7 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
       sites: SITES,
       siteFile,
       key,
+      serveUrl,
       output,
     });
     // 둘째 인스턴스. 설정에 사이트 하나만 적은 위젯 테스트 페이지가 제 루프백 주소에 선다(중계 뒤가 아니다). 위젯 번들은 그 출처에
@@ -150,6 +159,7 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
       sites: [onlySite],
       siteFile,
       key,
+      serveUrl,
     });
 
     stack.own(
@@ -171,6 +181,9 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
     publish(SECOND_ORIGIN_ENV, secondOrigin);
     publish(TRACES_DIR_ENV, traces);
     publish(PORTAL_OUTPUT_ENV, output);
+    publish(SERVE_URL_ENV, serveUrl);
+    publish(ACCOUNT_NAME_ENV, ACCOUNT_NAME);
+    publish(ACCOUNT_PASSWORD_ENV, accountPassword);
     return () => stack.teardown();
   } catch (error: unknown) {
     await stack.teardown();
@@ -204,17 +217,24 @@ function siteFileToml(origins: readonly string[], key: SiteKey, firstAgent: stri
 }
 
 /**
- * 위젯 테스트 페이지 설정(판 "2"). 개인 키는 설정 파일 옆 `keys/` 에 둔다. 사이트는 이름과 발급자와 보고서 주소와 신원 확인
- * 방식만 든다. 에이전트와 제목과 테마와 고지 글은 위젯 설정이 든다(`widgetSettings`).
+ * 위젯 테스트 페이지 설정(판 "3"). 개인 키는 설정 파일 옆 `keys/` 에 둔다. `agent_os_url` 은 로그인을 묻는 Agent OS 서버의
+ * 주소다. 관리 화면 주소(`admin_url`)는 적지 않아 기본값(공개 출처의 호스트와 8443)이 든다. 사이트는 이름과 발급자와 보고서 주소와
+ * 신원 확인 방식만 든다. 에이전트와 제목과 테마와 고지 글은 위젯 설정이 든다(`widgetSettings`).
  */
-function configToml(publicOrigin: string, port: number, sites: readonly E2eSite[]): string {
+function configToml(
+  publicOrigin: string,
+  port: number,
+  agentOsUrl: string,
+  sites: readonly E2eSite[],
+): string {
   return stringify({
-    schema_version: "2",
+    schema_version: "3",
     portal: {
       public_origin: publicOrigin,
       private_key: "keys/portal.pem",
       kid: KEY_ID,
       port,
+      agent_os_url: agentOsUrl,
     },
     sites: sites.map((site) => ({
       name: site.name,
@@ -245,6 +265,8 @@ interface PortalLaunch {
   readonly sites: readonly E2eSite[];
   readonly siteFile: string;
   readonly key: SiteKey;
+  /** 로그인을 묻는 Agent OS 서버의 주소. */
+  readonly serveUrl: string;
   /** 프로세스의 출력을 받는 대로 이어 쓸 파일. 없으면 모으지 않는다. */
   readonly output?: string;
 }
@@ -254,7 +276,10 @@ async function startPortal(stack: Stack, launch: PortalLaunch): Promise<void> {
   const dir = join(stack.work, launch.name);
   mkdirSync(join(dir, "keys"), { recursive: true });
   const config = join(dir, "portal.toml");
-  writeFileSync(config, configToml(launch.portalOrigin, launch.portalPort, launch.sites));
+  writeFileSync(
+    config,
+    configToml(launch.portalOrigin, launch.portalPort, launch.serveUrl, launch.sites),
+  );
   writeFileSync(
     join(dir, "keys", "portal.pem"),
     launch.key.privateKey.export({ type: "pkcs8", format: "pem" }),

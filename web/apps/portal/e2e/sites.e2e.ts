@@ -2,7 +2,8 @@
 // 셀렉트로 사이트를 바꾸면 위젯이 그 사이트의 위젯 설정으로 다시 그려지고, 로그인 사이트가 제 모습을 보이며, 밝기는 위젯의 설정
 // 메뉴가 맡고 보고서 링크가 화면에 서는 것을 실제 브라우저로 지난다. 고지 확인 흐름 자체는 `acknowledge.e2e.ts` 가 본다.
 
-import { expect, test, type Locator, type Page, type Route } from "@playwright/test";
+import type { Locator, Page, Route } from "@playwright/test";
+import { expect, test } from "./fixtures.ts";
 import { stack } from "./env.ts";
 import { ACKNOWLEDGE, COVER_TITLE, SITES, type E2eSite } from "./sites.ts";
 
@@ -259,7 +260,8 @@ test("쿠키를 잃어 저장한 대화만 남은 브라우저가 다시 확인�
   await expect(echoed(page, "before-cookie-loss")).toBeVisible();
 
   // 덮개 뒤에 숨은 위젯이 저장한 대화를 되돌리려고 토큰을 받다 확인이 필요하다는 답을 받는다. 확인한 뒤에도 입력창이 막히면 안 된다.
-  await page.context().clearCookies();
+  // 익명 식별자 쿠키만 지운다. 로그인 쿠키까지 지우면 문으로 나간다.
+  await page.context().clearCookies({ name: "portal_anon" });
   await page.reload();
   await expect(gate(page)).toBeVisible();
   await acknowledgeButton(page).click();
@@ -451,14 +453,16 @@ test("읽는 차례는 셀렉트, 위젯의 설정과 새 대화, 입력창, 고
 
 // ---- 사이트 하나 ----------------------------------------------------------------------------------------------
 
-test("설정에 사이트 하나만 적은 위젯 테스트 페이지에는 셀렉트도 라벨 사이트도 없다", async ({
+test("설정에 사이트 하나만 적은 위젯 테스트 페이지에는 셀렉트도 라벨 사이트도 보이지 않는다", async ({
   page,
 }) => {
   await page.goto(`${stack().secondOrigin}/portal/`);
 
-  // 스크립트가 돌아 사이트를 골랐는지 먼저 본다. 그래야 "없다"가 스크립트가 돌기 전의 빈 화면이 아니다.
+  // 스크립트가 돌아 사이트를 골랐는지 먼저 본다. 그래야 "안 보인다"가 스크립트가 돌기 전의 빈 화면이 아니다.
+  // 위쪽 띠는 들어온 뒤에 늘 있어 라벨과 셀렉트는 문서에 남고, 사이트가 하나면 숨겨 둔다.
   await expect(page.locator("#pp-heading")).toHaveText(FIRST.name);
   await expect(page).toHaveTitle(FIRST.name);
-  await expect(page.getByText("사이트", { exact: true })).toHaveCount(0);
-  await expect(page.locator("select")).toHaveCount(0);
+  await expect(page.locator("#pp-band")).toBeVisible();
+  await expect(page.getByText("사이트", { exact: true })).toBeHidden();
+  await expect(page.locator("select")).toBeHidden();
 });

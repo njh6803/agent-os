@@ -24,12 +24,8 @@ expect_output = ["Expect \"toBeVisible\" getByRole('dialog', { name: '질문하�
 
 [[mutation.edit]]
 file = "web/apps/portal/browser/portal.ts"
-old = '''
-      const response = await fetch(endpoint(site, "token"), {
-'''
-new = '''
-      const response = await fetch(`${endpoint(site, "token")}s`, {
-'''
+old = '''sendWithRefresh(endpoint(site, "token"), "POST")'''
+new = '''sendWithRefresh(`${endpoint(site, "token")}s`, "POST")'''
 
 [[mutation]]
 name = "서버의 토큰 끝점 경로가 페이지 스크립트와 어긋나면 위젯이 처음 토큰을 받지 못해 덮개가 서지 않아 빨갛다"
@@ -56,11 +52,5 @@ expect_output = ["Received: 404"]
 
 [[mutation.edit]]
 file = "web/apps/portal/browser/portal.ts"
-old = '''
-      const response = await fetch(endpoint(site, "acknowledgement"), {
-        method: "POST",
-'''
-new = '''
-      const response = await fetch(`${endpoint(site, "acknowledgement")}s`, {
-        method: "POST",
-'''
+old = '''sendWithRefresh(endpoint(site, "acknowledgement"), "POST")'''
+new = '''sendWithRefresh(`${endpoint(site, "acknowledgement")}s`, "POST")'''

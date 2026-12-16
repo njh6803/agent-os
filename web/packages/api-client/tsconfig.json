@@ -5,6 +5,7 @@
     "lib": ["es2024", "dom"],
     "module": "preserve",
     "moduleResolution": "bundler",
+    "allowImportingTsExtensions": true,
     "types": []
   },
   "include": ["src/**/*"]

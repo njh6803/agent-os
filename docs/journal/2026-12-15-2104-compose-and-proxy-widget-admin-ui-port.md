@@ -113,6 +113,21 @@ open-session을 부른다 2026-12-15T18:37:01Z
 
 만료: `queue_open_rows.py`의 로컬 출력은 아홉 항목을 만료로 냈지만 `--ref origin/dev` 출력은 없음이라, 두 출력에 모두 든 항목이 없어 닫지 않았다.
 
+## 인계 (커밋 뒤, 봇 첫 회차 반영)
+
+`PR 연 뒤` 인계를 받은 세션이 봇 첫 회차까지 하고, 컨텍스트가 인계 문턱을 다시 넘은 채 `커밋 뒤` 경계에 와서 같은 브랜치·워크트리의 새 세션에 넘긴다. 이 세션이 받은 범위("PR과 병합까지")는 여기서 끝나지 않는다.
+
+- 사용자 프롬프트 원문(결정): 로컬 모델 시험의 비용을 보이고 건너뛸지 물은 선택 화면에서 사용자가 `건너뛴다 (Recommended)`를 골랐다. 위 "PR과 봇 첫 회차"에 있다.
+- 로컬 커밋 `38a5c392`(봇 첫 회차 반영과 일지)가 있고 아직 푸시하지 않았다. PR #728의 원격 머리는 여전히 `c6737e5d`다.
+- 첫 `@coderabbitai review`는 남겼고 CodeRabbit은 Minor 셋을 냈으며 셋 모두 고쳤다(위). 이 PR에서 CodeRabbit의 첫 회차가 끝났다. 푸시 뒤 새로 나오는 리뷰가 둘째 회차이고 그때부터는 Critical·Major만 고친다. 푸시한 뒤에는 `@coderabbitai review`를 다시 남긴다.
+- 원격 `web`·`verify` 잡이 이 PR이 건드리지 않은 시험(`ConversationPage.write.test.tsx`)에서 빨개 `gh run rerun --failed`로 다시 돌렸다(실행 49616873165). 결과는 확인하지 못했다. 푸시하면 새 실행이 돌아 그 결과가 우선이다.
+- **푸시 전에 할 일.** 마지막 확인 때 `origin/dev`가 `b443ba2`로 앞서 있고(`sibling_overlap` 출력) 그 커밋이 `deploy/standalone/README.md`, `docs/constitution/README.md`, `docs/constitution/operations.md`, `web/apps/portal/server/config.ts`, `web/packages/e2e-standalone/e2e/deployment.e2e.ts`를 바꿨다. 이 브랜치도 앞의 셋을 고쳤으니 `git fetch origin` 뒤 `git merge origin/dev`로 합치고 글자 충돌을 푼다. 헌법 판은 `origin/dev`가 3.1.23까지 올렸고 이 브랜치는 3.1.24이므로 번호 겹침이 없어야 한다(`sibling_overlap`이 겹침 없음을 냈다). 합친 뒤 `uv run python tools/plan_table.py`를 쳐 `.scratch/plan.md`를 맞춘다. 푸시 훅이 뒤처졌다고 막을 수도 있다.
+- **윈도에서 파이썬으로 문서를 고칠 때.** `Path.write_text`가 LF를 CRLF로 바꿔 써서 이 세션의 첫 커밋 시도에서 `tests/tools/test_deploy_guide.py`가 빨갰다(위 회고 앞 줄). `.gitattributes`가 `eol=lf`라 `git ls-files --eol`의 `w/`가 `crlf`로 나오면 작업 사본이 어긋난 것이다. 문서는 Edit 도구로 고치거나 `newline="\n"`을 준다.
+- **pre-commit이 이 PC에서 메모리 부족으로 흔들린다.** 이 세션의 커밋 시도 셋 가운데 첫 번은 `WinError 1455`와 `cannot spawn git`으로 pytest 열다섯 건과 `web-verify`가 실패했고(그때 빈 메모리 4.2GB), 둘째는 시간 시험 하나, 셋째는 모두 통과했다. 한 바퀴가 20~26분이다. 다른 세션이 함께 돌 때 `pytest -n`과 vitest가 겹친다.
+- 일지 "다음"은 위에 이미 있다. 병합이 끝나면 그 "다음"을 병합 결과에 맞게 고치고(병합 PR 번호, 로컬 모델 시험을 건너뛴 것), 마지막 보고에 사용자에게 알릴 것(앞 인계의 둘과 이 인계의 위 셋)을 옮긴다.
+
+open-session을 부른다 2026-12-16T04:41:00Z
+
 ## 다음
 
 - 이 기능(portal-admin)의 남은 티켓은 `ready-for-agent`다: 06(사이트 목록 화면), 07(사이트 화면에서 고치고 저장), 08(저장 실패와 바뀐 채 떠나기), 09(사이트 등록과 삭제), 11(양식 옆 미리보기), 12(위젯이 예시 모양을 읽고 주소 검사를 엄격히), 13(위젯 테스트 페이지의 운영자 문, PR #727이 열려 있다), 15(위젯 테스트 페이지가 사이트를 위젯 관리 서버에서 받는다), 16(닫힌 사이트의 안내), 17(끝에서 끝까지 브라우저 시험). 막힌 것과 나란히 돌릴 수 있는 것은 새 세션이 결정표로 가른다.

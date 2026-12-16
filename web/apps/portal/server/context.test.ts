@@ -1,6 +1,7 @@
 // 시작 검사를 지난 결과를 요청 처리기가 쓰는 값으로 잇는 일. 설정의 사이트와 사이트 파일의 audience 를 발급자로 맞댄다.
 
 import { expect, test } from "vitest";
+import type { AgentOs } from "./agent-os.ts";
 import { portalContext } from "./context.ts";
 import { loadPortal } from "./load.ts";
 import { OUTSIDE } from "../testing/container-network.ts";
@@ -15,14 +16,44 @@ function loaded(edits: Parameters<typeof writeSetup>[0] = {}) {
   return result;
 }
 
-const CLOCK = { now: () => 1_800_000_000_000, newAnonymousId: () => "id" };
+const AGENT_OS: AgentOs = {
+  who: () => Promise.resolve({ kind: "out" }),
+  refresh: () => Promise.resolve({ kind: "unverified" }),
+};
+const CLOCK = { now: () => 1_800_000_000_000, newAnonymousId: () => "id", agentOs: AGENT_OS };
 
-test("설정의 사이트마다 이름과 발급자와 신원 확인 방식에 사이트 파일의 audience 를 붙인다", () => {
-  const context = portalContext(loaded(), testAssets(), CLOCK);
+test("설정의 사이트마다 이름과 발급자와 신원 확인 방식과 보고서 주소에 사이트 파일의 audience 를 붙인다", () => {
+  const context = portalContext(
+    loaded({
+      config: (doc) => {
+        Object.assign(doc.sites[0] ?? {}, { report_url: "https://report.example/demo" });
+      },
+    }),
+    testAssets(),
+    CLOCK,
+  );
 
   expect(context.sites).toEqual([
-    { name: "demo", issuer: "https://demo.example", audience: "agent-os", assurance: "anonymous" },
+    {
+      name: "demo",
+      issuer: "https://demo.example",
+      audience: "agent-os",
+      assurance: "anonymous",
+      reportUrl: "https://report.example/demo",
+    },
   ]);
+});
+
+test("보고서 주소가 없는 사이트는 undefined 로 든다", () => {
+  const context = portalContext(loaded(), testAssets(), CLOCK);
+
+  expect(context.sites[0]?.reportUrl).toBeUndefined();
+});
+
+test("Agent OS 클라이언트는 받은 것을 그대로 든다", () => {
+  const context = portalContext(loaded(), testAssets(), CLOCK);
+
+  expect(context.agentOs).toBe(AGENT_OS);
 });
 
 test("공개 출처와 kid 와 시작 때 읽은 개인 키를 그대로 든다", () => {

@@ -28,6 +28,7 @@ import {
 import { saveLogsAtFailure } from "./failure-logs.ts";
 import { loginCookie } from "./login.ts";
 import { productRevision, WIDGET_VERSIONS } from "./migrations.ts";
+import { addOperatorCookies, operatorCookieHeader, signInOperator } from "./operator.ts";
 
 const SERVICES = [
   "proxy",
@@ -98,9 +99,35 @@ function echoed(request: string): string {
   return `출력: chars:${String(request.length)}`;
 }
 
-test("위젯 테스트 페이지가 프록시 뒤에서 CSP 위반 없이 그려지고 토큰 CSS 와 글꼴이 풀린다", async ({
+test("들어오지 않은 브라우저는 프록시를 지나도 문만 보고, 운영자로 들어온 브라우저는 사이트 화면과 운영자 이름을 본다", async ({
+  context,
   page,
+  request,
 }) => {
+  const { accountName } = deployment();
+
+  // 들어오지 않은 브라우저. 사이트 화면은 열리지 않고 "들어온 사람" 끝점도 갱신 끝점도 401 이다. 프록시가 두 경로를 지나 보낸다.
+  expect((await request.get(`${ORIGIN}/portal/me`)).status()).toBe(401);
+  expect((await request.post(`${ORIGIN}/portal/refresh`)).status()).toBe(401);
+  await page.goto(`${ORIGIN}/portal/`);
+  await expect(page.locator("#pp-door")).toBeVisible();
+  await expect(page.locator("#pp-tester")).toBeHidden();
+  await expect(page.locator("agent-os-widget")).toHaveCount(0);
+
+  // 같은 브라우저가 운영자로 들어오면 다시 확인으로 사이트 화면이 열린다.
+  await signInOperator(context, request);
+  await page.locator("#pp-door-recheck").click();
+  await expect(page.locator("#pp-tester")).toBeVisible();
+  await expect(page.locator("#pp-door")).toBeHidden();
+  await expect(page.locator("#pp-operator-name")).toHaveText(accountName);
+});
+
+test("위젯 테스트 페이지가 프록시 뒤에서 CSP 위반 없이 그려지고 토큰 CSS 와 글꼴이 풀린다", async ({
+  context,
+  page,
+  request,
+}) => {
+  await signInOperator(context, request);
   const messages: string[] = [];
   page.on("console", (message) => {
     messages.push(message.text());
@@ -141,9 +168,12 @@ test("위젯 테스트 페이지가 프록시 뒤에서 CSP 위반 없이 그려
 });
 
 test("고지를 확인한 최종 사용자의 질문에 모델 없는 에이전트가 프록시, 위젯, serve 를 지나 답한다", async ({
+  context,
   page,
+  request: operator,
 }) => {
   const request = "standalone-e2e";
+  await signInOperator(context, operator);
   await page.goto(`${ORIGIN}/portal/`);
   // 고지 확인 덮개는 위젯이 그린다(위젯 설정의 고지 전문). 덮개의 단추를 누르면 위젯이 까닭을 실어 토큰을 다시 묻는다.
   await page
@@ -861,10 +891,14 @@ const GUIDE_RESTART = ["restart", "serve", "widget", "portal"];
 
 test("사이트 파일의 요청 글자 수 상한을 고치고 안내의 명령으로 다시 띄우면 값 파일과 입력창이 새 상한을 따른다", async ({
   browser,
+  context,
   page,
   request,
 }, testInfo) => {
   test.setTimeout(RESTART_TIMEOUT_MS);
+  // 다시 띄우는 동안 serve 가 로그인에 답하지 못하므로 로그인은 다시 띄우기 전에 한 번만 하고 쿠키를 재사용한다.
+  const operatorHeader = await operatorCookieHeader(request);
+  await addOperatorCookies(context, operatorHeader);
   const siteFile = join(deployment().dir, "site", "sites.toml");
   const original = readFileSync(siteFile, "utf-8");
   const over = `${CHANGED_REQUEST_CHARS.toLocaleString("en-US")}자를 넘었습니다`;
@@ -950,6 +984,23 @@ test("사이트 파일의 요청 글자 수 상한을 고치고 안내의 명령
 
     const fresh = await browser.newContext({ ignoreHTTPSErrors: true });
     try {
+      // 다시 띄운 serve 가 로그인에 다시 답해야 위젯 테스트 페이지가 들어온 사람을 알아본다.
+      await expect
+        .poll(
+          async () =>
+            (
+              await request.get(`${ORIGIN}/portal/me`, {
+                headers: { Cookie: operatorHeader },
+                timeout: 5_000,
+              })
+            ).status(),
+          {
+            timeout: 60_000,
+            message: "다시 띄운 뒤 위젯 테스트 페이지가 들어온 사람을 알아보지 못했다",
+          },
+        )
+        .toBe(200);
+      await addOperatorCookies(fresh, operatorHeader);
       const reopened = await fresh.newPage();
       await reopened.goto(`${ORIGIN}/portal/`);
       await acknowledge(reopened);
@@ -1146,10 +1197,12 @@ test("토큰 끝점은 짧은 시간에 요청이 몰리면 429 를 내고 앞�
   request,
 }) => {
   const url = `${ORIGIN}/portal/sites/${PREVIEW_SITE}/token`;
+  // 토큰 끝점은 들어온 브라우저에만 답하므로 운영자 로그인 쿠키를 머리로 싣는다. 429 는 프록시가 앱 앞에서 내 로그인과 무관하다.
+  const headers = { Cookie: await operatorCookieHeader(request) };
   const statuses: number[] = [];
   let firstBody = "";
   for (let sent = 0; sent < 60; sent += 1) {
-    const response = await request.post(url);
+    const response = await request.post(url, { headers });
     statuses.push(response.status());
     if (sent === 0) firstBody = await response.text();
   }
