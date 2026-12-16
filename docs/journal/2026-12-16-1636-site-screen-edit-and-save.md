@@ -71,6 +71,41 @@ pre-commit이 두 번(1952초, 1957초) 막혔다. 두 번 모두 `web-verify`�
 
 만료할 항목은 `tools/queue_open_rows.py`의 두 실행(이 브랜치와 `origin/dev` 기준) 모두 없었다.
 
+## PR 직전 리뷰(인계받은 세션)
+
+인계받은 세션이 `git fetch origin`으로 `origin/dev`가 `2cddaed1` 그대로인 것을 확인했다(06과 12는 아직 병합되지 않아 rebase하지 않았다). 이어서 `coderabbit-review` 서브에이전트로 보안·버그·성능 축을 한 번 돌렸다.
+
+- CLI(0.7.5)는 `Plan: Free`, `Seat: not assigned`인데도 끝까지 돌아 `review_completed`를 냈고 종료 코드는 0이었다. 명령은 `coderabbit review --agent --include-untracked --base origin/dev --dir web/apps/widget-admin-ui`다. `--dir`가 경로 하나만 받아 `web/packages/widget-admin-client/src`(`clients.ts`의 `OperatorPaths`에 한 줄을 더한 7줄)는 CLI가 보지 못했고, 서브에이전트가 diff로 읽어 문제가 없다고 보았다. 위젯 관리 서버와 문서·일지·티켓·프로브도 CLI의 범위 밖이었다.
+- 지적 5건을 트리아지했다: 유효 1건(Minor), 오탐 4건, 보류 0건. 보안 문제는 찾지 못했다.
+- **유효(Minor), 고치지 않고 뒀다.** `ChoiceCards.tsx`가 저장을 보내는 동안(`locked`)에도 카드에 `hover:bg-bg-hover`와 `cursor-pointer`가 남아 누를 수 있는 것처럼 보인다. 값은 `onChange`에서 막혀 데이터는 안전하고 겉모양만의 문제다. `CheckField`와 `RadioGroup`의 라벨에도 `cursor-pointer`가 `locked` 분기 없이 붙어 있다(Grep으로 읽었다. 둘에는 `hover:` 배경이 없다). 한 부품만 고치면 셋이 어긋나고, 셋을 고치면 한 번 더 커밋과 사진 확인을 돈다. 값에 비해 얻는 것이 적어 08(저장 실패와 떠날 때 확인)이 같은 부품들을 만질 때 함께 다루기로 하고 PR 체크리스트에 적는다.
+- **오탐 넷.** `api/site/index.ts`의 인증 실패 예외 변환은 `sendOperator`가 갱신 뒤에도 401이면 직접 `signed-out`을 알리고 문이 화면을 바꾸는 설계대로다. `SiteEditor.tsx`의 저장 중 잠금이 남는다는 지적은 `saveSite`가 모든 갈래를 `SaveResult`로 끝내서 남는 길이 SWR `mutate` 하나뿐이다(`try/finally` 한 줄로 막을 수는 있으나 필수는 아니라 뒀다). `state.ts`의 두 번 제출은 저장 단추가 `loading` 동안 누름을 무시하고 `saving`일 때 `edit`를 거부해서 없다. e2e의 재시도 때 같은 값이라는 지적은 `playwright.config.ts`의 `retries`가 0이고 사이트 줄이 실행마다 새 데이터베이스라 성립하지 않는다.
+- 이 일지의 '반영으로 새로 쓴 사실 문장' 넷(`header.ts`의 시간대, `SitePanels.tsx`의 다시 켜기, `hooks/queries/site/index.ts`의 낡은 저장 번호, `SiteHeader.tsx`의 CSS 갈래)을 서브에이전트가 코드와 마이그레이션을 읽어 대조했고 넷 다 맞았다. 서버를 띄워 본 것은 아니다. 결과 원본은 서브에이전트의 보고에만 있고 저장소에 두지 않았다.
+
+### 일지 커밋의 pre-commit과 사용자의 결정
+
+이 일지만 고친 커밋(스테이지한 파일은 일지 하나, 29줄 추가)을 pre-commit에 올리자 약 9분 만에 막혔다(`git diff --cached --stat`와 커밋 로그를 손으로 읽었다). `web-verify`는 Node의 `Zone Allocation failed - process out of memory`로 종료 코드 134, `pytest`는 xdist 일꾼의 `MemoryError`(`INTERNALERROR`), `run-hooks`는 훅 둘(`hook_pr_head_sync.py`, `hook_bash_gate_pipe.py`)이 종료 코드 3221225794와 3221226505로 죽었다. 타입 검사 둘, 경계, 지침, 타입 우회, 티켓, 노트, zizmor, 표·줄 구분 문자 검사, 변이 표, 따옴표 대조는 통과했다. 사용자에게 물었고 받은 답은 라벨 '이번 커밋만 세 검사를 건너뛰기 (권장)'이고 그 설명은 다음과 같다.
+
+> 사용자: 이번 커밋만 세 검사를 건너뛰기 (권장) — SKIP=pytest,web-verify,run-hooks로 이번 커밋만 건너뛰고 PR 본문에 사실과 까닭을 적습니다. 이 커밋은 코드 없이 일지 한 파일이라 그 세 검사가 볼 대상이 바뀌지 않았습니다. 저장소의 CI가 PR에서 같은 검사를 다시 돕니다.
+
+## 인계
+
+이 세션(제목 `feature/07-site-screen-edit-and-save`)은 커밋 `d062ecb0` 뒤에 컨텍스트가 20만 토큰을 넘어 `커밋 뒤` 경계에서 인계한다. 아래가 새 세션에 낸 지시문이다.
+
+```
+다음 작업: .scratch/portal-admin/issues/07-site-screen-edit-and-save.md. 위젯 관리 화면의 사이트 화면에서 설정을 고치고 저장한다(구현과 첫 커밋까지 끝났고 PR 직전 리뷰부터 남았다)
+다음 단계: 구현
+어디서: 새 세션. 같은 브랜치·워크트리라 git worktree list에서 그 브랜치가 체크아웃된 자리를 찾아 워크트리면 EnterWorktree(path)로 들어가고 주 체크아웃이면 거기서 잇는다
+시작 프롬프트: /implement .scratch/portal-admin/issues/07-site-screen-edit-and-save.md
+브랜치: feature/07-site-screen-edit-and-save
+모델: Sonnet 5.5 / high. 2의 잇는 지시문
+읽을 것: docs/journal/2026-12-16-1636-site-screen-edit-and-save.md의 '커밋 시도와 사용자의 결정'과 '다음'
+이어받을 상태: 인계: 커밋 뒤. 일지 docs/journal/2026-12-16-1636-site-screen-edit-and-save.md. 구현, 시험, 변이 표, 사진 정답, 셀프 리뷰(/code-review) 반영, 회고(retro, 대기열 run-checks-out-of-memory-with-parallel-sessions 8회차)와 티켓 done 표시는 끝났고 커밋 d062ecb0에 있다. 다시 하지 않는다. 일지에 '## 회고' 절이 있다. 그 커밋은 pre-commit이 메모리 부족으로 두 번 막혀 사용자가 허락해 SKIP=pytest,web-verify로 건너뛴 것이다(web 단계는 직접 돌려 초록이었다). PR 본문에 그 사실과 근거를 적는다. 일지에 아직 커밋하지 않은 줄이 있다(인계 절). 남은 일은 순서대로: (1) git fetch origin 뒤 origin/dev 확인(마지막 확인은 2cddaed1이고 06 세션이 먼저 병합했을 수 있다. 먼저 병합됐으면 PR 전에 rebase하고 web/packages/widget-admin-client/src/clients.ts의 OperatorPaths 한 줄은 두 경로를 모두 남긴다) (2) PR 직전 리뷰(operations.md 리뷰 파이프라인 2. 일지의 '반영으로 새로 쓴 사실 문장' 줄을 밀 주장으로 넘긴다) (3) PR을 dev로 열고(제목 `feat: … (portal-admin 07)`, 본문 끝에 Claude Code 줄) 첫 @coderabbitai review 코멘트를 남긴다 (4) merge.md의 '워크트리에서 병합할 때'로 반영과 병합
+확인할 선행 조건: origin/dev가 2cddaed1에서 움직였는지는 마지막 fetch 뒤로 확인하지 못했다. 06 세션이 같은 시각에 커밋 중이었다. PC의 메모리가 모자란 때에는 pre-commit이 또 막힐 수 있다(대기열 run-checks-out-of-memory-with-parallel-sessions)
+이번 요청 범위: PR과 병합까지
+```
+
+open-session을 부른다 2026-12-16T11:53:04Z
+
 ## 다음
 
 - 티켓 08(저장 실패, 거절, 떠날 때 확인)이 이 화면 위에 얹힌다. 저장이 되지 못한 응답에서 양식은 그대로 두고(`state.ts`의 `not-saved`) 까닭을 보이는 일이 남았다. 다른 계정이 그 사이 저장해 낡은 저장 번호로 저장하는 경우도 그 길로 온다. 화면은 처음 받은 값으로 양식을 세우고 다시 확인해 온 값으로 다시 세우지 않는다(두 리뷰가 모두 짚었다). 저장이 끝나 저장 띠가 사라질 때 저장 단추의 포커스가 문서 맨 앞으로 가는 문제도 08이나 접근성 점검에서 다룬다.
