@@ -61,13 +61,13 @@ pre-commit이 두 번(1952초, 1957초) 막혔다. 두 번 모두 `web-verify`�
 
 후보 다섯: 승인 1, 기각 4, 넘김 0. 넘긴 것이 없어 사용자에게 묻지 않았다.
 
-1. **승인.** 나란히 도는 세션들이 메모리를 쓰는 때에 `pnpm -C web verify`가 두 번 메모리 부족으로 죽었다(`VirtualAlloc failed`, 종료 코드 134와 3221226505). 이어서 vitest 일꾼 하나도 메모리 부족으로 끝났다. 일꾼을 둘로 줄여 다시 치고 죽은 파일을 따로 돌려서야 지나갔다. 승인의 근거는 사건(검증이 두 번 죽어 다시 쳤다)과, 되돌림(러너의 구성 변경 하나로 되돌릴 수 있다)과, 층(새 지침이 아니라 `tools/run_checks.py`가 메모리를 재는 검사 쪽 처방이 이미 항목에 있다)이다. 같은 일을 다룬 열린 항목 `run-checks-out-of-memory-with-parallel-sessions`가 있어(`tools/queue_open_rows.py --search`로 찾았다) 새 항목을 쓰지 않고 그 승인 줄에 8회차와 이 일지의 파일명을 더했다. 항목은 이미 5회차를 넘겨 chore가 반영할 몫이다.
+1. **승인.** 나란히 도는 세션들이 메모리를 쓰는 때에 `pnpm -C web verify`가 두 번 메모리 부족으로 죽었다(`VirtualAlloc failed`, 종료 코드 134와 3221226505). 이어서 vitest 일꾼 하나도 메모리 부족으로 끝났다. 일꾼을 둘로 줄여 다시 치고 죽은 파일을 따로 돌려서야 지나갔다. 승인의 근거는 사건(검증이 두 번 죽어 다시 쳤다)과, 되돌림(러너의 구성 변경 하나로 되돌릴 수 있다)과, 층(새 지침이 아니라 `tools/run_checks.py`가 메모리를 재는 검사 쪽 처방이 이미 항목에 있다)이다. 같은 일을 다룬 열린 항목 `run-checks-out-of-memory-with-parallel-sessions`가 있어(`tools/queue_open_rows.py --search`로 찾았다) 새 항목을 쓰지 않고 그 승인 줄에 9회차와 이 일지의 파일명을 더했다. 항목은 이미 5회차를 넘겨 chore가 반영할 몫이다.
 2. **기각.** 위젯 관리 화면 e2e의 `relay.e2e.ts` 한 건이 같은 부하에서 5초 안에 넘어가지 못해 빨갰고 혼자 치면 지났다. 부하에서만 빨간 시간 시험은 닫힌 0306이 받아들인 종류라 새 항목으로 세지 않고 일지에만 남긴다.
 3. **기각.** 새 e2e 파일의 서식(Prettier)이 `run_checks.py`의 `web-verify`에서 빨갰다. 이미 있는 검사가 그 자리에서 알렸고 서식을 적용한 뒤 `web verify`가 지났다.
 4. **기각.** 셀프 리뷰가 이번에 새로 쓴 주석과 문서 문장(헤더 주석이 CSS 분기와 어긋남, `header.ts`의 시간대 설명)의 틀린 곳을 잡았다. 리뷰가 잡도록 둔 기준을 리뷰가 잡은 것이라 회차로 세지 않는다.
 5. **기각.** 시험을 구현 뒤에 써서 변이 표를 돌렸을 때 열 번째 변이가 초록이었고, 시험 둘을 더해 빨강으로 바꿨다. 변이 표가 제 몫을 한 사건이고, `mutation-table-checked-late`가 센 '표지(`expect_output`)를 정하지 않고 지나간 것'과 다른 사건이라 그 항목에 세지 않는다.
 
-첫 커밋 시도(pre-commit 1952초)는 `web-verify`의 vitest가 종료 코드 3221226505(메모리 부족, 위 1번과 같은 코드)로, pytest가 2건(`test_release.py`의 시험 안 `git add -A`가 종료 128, `test_rerun_runner.py`의 동시 실행 수 시험)으로 빨갰다. 이 변경은 `web/`와 `.scratch/`, `docs/`만 바꿔 파이썬 시험에 닿지 않는다. pytest 두 건을 따로 치니 둘 다 통과했다(248초. 같은 시각 06 세션의 커밋과 겹쳤다). 부하에서만 빨간 시간 시험은 위 2번과 같은 닫힌 0306 종류라 새 항목으로 세지 않고, vitest의 메모리 부족은 위 1번의 8회차에 같은 시도의 사건으로 포함한다.
+첫 커밋 시도(pre-commit 1952초)는 `web-verify`의 vitest가 종료 코드 3221226505(메모리 부족, 위 1번과 같은 코드)로, pytest가 2건(`test_release.py`의 시험 안 `git add -A`가 종료 128, `test_rerun_runner.py`의 동시 실행 수 시험)으로 빨갰다. 이 변경은 `web/`와 `.scratch/`, `docs/`만 바꿔 파이썬 시험에 닿지 않는다. pytest 두 건을 따로 치니 둘 다 통과했다(248초. 같은 시각 06 세션의 커밋과 겹쳤다). 부하에서만 빨간 시간 시험은 위 2번과 같은 닫힌 0306 종류라 새 항목으로 세지 않고, vitest의 메모리 부족은 위 1번의 9회차에 같은 시도의 사건으로 포함한다.
 
 만료할 항목은 `tools/queue_open_rows.py`의 두 실행(이 브랜치와 `origin/dev` 기준) 모두 없었다.
 
@@ -87,6 +87,15 @@ pre-commit이 두 번(1952초, 1957초) 막혔다. 두 번 모두 `web-verify`�
 
 > 사용자: 이번 커밋만 세 검사를 건너뛰기 (권장) — SKIP=pytest,web-verify,run-hooks로 이번 커밋만 건너뛰고 PR 본문에 사실과 까닭을 적습니다. 이 커밋은 코드 없이 일지 한 파일이라 그 세 검사가 볼 대상이 바뀌지 않았습니다. 저장소의 CI가 PR에서 같은 검사를 다시 돕니다.
 
+### 06과 12가 먼저 병합되어 rebase했다
+
+푸시한 뒤 `git fetch origin`을 다시 치니 `origin/dev`가 `f8762a01`로 두 커밋(06 사이트 목록 #729, 12 위젯 예시 모양 #730) 앞서 있었다(`git log --oneline HEAD..origin/dev`로 봤다). `git rebase origin/dev`에서 충돌이 둘 났고 풀었다.
+
+- `web/packages/widget-admin-client/src/clients.ts`의 `OperatorPaths`: 06의 `/operator/sites`와 이 티켓의 `/operator/sites/{name}`을 모두 남겼다. 머리 주석도 목록과 하나(읽기와 저장)를 함께 적었다.
+- `.scratch/retro-queue/run-checks-out-of-memory-with-parallel-sessions.md`의 `승인:` 줄: 06 세션이 같은 줄에 먼저 '8회차(2026-12-16)'를 더해 병합했다. 이 세션의 몫은 둘째로 남기고 '9회차'로 번호를 옮겼으며, 이 일지의 '8회차' 인용 셋도 '9회차'로 고쳤다. 줄의 나머지는 두 쪽이 같았다(세 판의 줄을 대조하는 스크래치 스크립트로 봤다).
+
+rebase 뒤 손으로 친 것: `pnpm -C web run format`, `typecheck`, `lint` 모두 종료 0, `pnpm -C web exec vitest run --project widget-admin-pages --maxWorkers=2`는 6 파일 78건 통과, `uv run python tools/plan_table.py --check` 종료 0.
+
 ## 인계
 
 이 세션(제목 `feature/07-site-screen-edit-and-save`)은 커밋 `d062ecb0` 뒤에 컨텍스트가 20만 토큰을 넘어 `커밋 뒤` 경계에서 인계한다. 아래가 새 세션에 낸 지시문이다.
@@ -99,7 +108,7 @@ pre-commit이 두 번(1952초, 1957초) 막혔다. 두 번 모두 `web-verify`�
 브랜치: feature/07-site-screen-edit-and-save
 모델: Sonnet 5.5 / high. 2의 잇는 지시문
 읽을 것: docs/journal/2026-12-16-1636-site-screen-edit-and-save.md의 '커밋 시도와 사용자의 결정'과 '다음'
-이어받을 상태: 인계: 커밋 뒤. 일지 docs/journal/2026-12-16-1636-site-screen-edit-and-save.md. 구현, 시험, 변이 표, 사진 정답, 셀프 리뷰(/code-review) 반영, 회고(retro, 대기열 run-checks-out-of-memory-with-parallel-sessions 8회차)와 티켓 done 표시는 끝났고 커밋 d062ecb0에 있다. 다시 하지 않는다. 일지에 '## 회고' 절이 있다. 그 커밋은 pre-commit이 메모리 부족으로 두 번 막혀 사용자가 허락해 SKIP=pytest,web-verify로 건너뛴 것이다(web 단계는 직접 돌려 초록이었다). PR 본문에 그 사실과 근거를 적는다. 일지에 아직 커밋하지 않은 줄이 있다(인계 절). 남은 일은 순서대로: (1) git fetch origin 뒤 origin/dev 확인(마지막 확인은 2cddaed1이고 06 세션이 먼저 병합했을 수 있다. 먼저 병합됐으면 PR 전에 rebase하고 web/packages/widget-admin-client/src/clients.ts의 OperatorPaths 한 줄은 두 경로를 모두 남긴다) (2) PR 직전 리뷰(operations.md 리뷰 파이프라인 2. 일지의 '반영으로 새로 쓴 사실 문장' 줄을 밀 주장으로 넘긴다) (3) PR을 dev로 열고(제목 `feat: … (portal-admin 07)`, 본문 끝에 Claude Code 줄) 첫 @coderabbitai review 코멘트를 남긴다 (4) merge.md의 '워크트리에서 병합할 때'로 반영과 병합
+이어받을 상태: 인계: 커밋 뒤. 일지 docs/journal/2026-12-16-1636-site-screen-edit-and-save.md. 구현, 시험, 변이 표, 사진 정답, 셀프 리뷰(/code-review) 반영, 회고(retro, 대기열 run-checks-out-of-memory-with-parallel-sessions 9회차)와 티켓 done 표시는 끝났고 커밋 d062ecb0에 있다. 다시 하지 않는다. 일지에 '## 회고' 절이 있다. 그 커밋은 pre-commit이 메모리 부족으로 두 번 막혀 사용자가 허락해 SKIP=pytest,web-verify로 건너뛴 것이다(web 단계는 직접 돌려 초록이었다). PR 본문에 그 사실과 근거를 적는다. 일지에 아직 커밋하지 않은 줄이 있다(인계 절). 남은 일은 순서대로: (1) git fetch origin 뒤 origin/dev 확인(마지막 확인은 2cddaed1이고 06 세션이 먼저 병합했을 수 있다. 먼저 병합됐으면 PR 전에 rebase하고 web/packages/widget-admin-client/src/clients.ts의 OperatorPaths 한 줄은 두 경로를 모두 남긴다) (2) PR 직전 리뷰(operations.md 리뷰 파이프라인 2. 일지의 '반영으로 새로 쓴 사실 문장' 줄을 밀 주장으로 넘긴다) (3) PR을 dev로 열고(제목 `feat: … (portal-admin 07)`, 본문 끝에 Claude Code 줄) 첫 @coderabbitai review 코멘트를 남긴다 (4) merge.md의 '워크트리에서 병합할 때'로 반영과 병합
 확인할 선행 조건: origin/dev가 2cddaed1에서 움직였는지는 마지막 fetch 뒤로 확인하지 못했다. 06 세션이 같은 시각에 커밋 중이었다. PC의 메모리가 모자란 때에는 pre-commit이 또 막힐 수 있다(대기열 run-checks-out-of-memory-with-parallel-sessions)
 이번 요청 범위: PR과 병합까지
 ```
