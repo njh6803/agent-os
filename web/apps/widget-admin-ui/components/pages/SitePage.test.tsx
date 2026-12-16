@@ -408,6 +408,8 @@ describe("위젯 테스트 페이지에 담는다를 끄면", () => {
       assurance: null,
       report_url: null,
     });
+    // 저장 응답이 적용되기 전에는 칸이 잠겨 있으므로, 안내가 뜬 뒤에 다시 켠다.
+    await screen.findByText(/저장했다/);
     // 저장이 되면 다시 켜도 세 칸은 빈 채로 선다.
     await user.click(screen.getByRole("checkbox", { name: /^위젯 테스트 페이지에 담는다/ }));
     expect(screen.getByRole("textbox", { name: /^발급자/ })).toHaveProperty("value", "");

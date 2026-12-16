@@ -115,6 +115,30 @@ rebase 뒤 손으로 친 것: `pnpm -C web run format`, `typecheck`, `lint` 모�
 
 open-session을 부른다 2026-12-16T11:53:04Z
 
+### 둘째 인계(PR 연 뒤)
+
+둘째 세션이 위 '06과 12가 먼저 병합되어 rebase했다'까지 하고 푸시한 뒤 PR [#731](https://github.com/njh6803/agent-os/pull/731)을 dev로 열었다(PR 본문의 '건너뛴 검사'에 위 두 건너뛰기와 마지막 커밋이 전체 검사를 지났다는 것을 적었다). 첫 `@coderabbitai review` 코멘트도 푸시와 PR 머리가 같은 것을 `gh pr view`로 본 뒤 남겼다. 컨텍스트가 20만 토큰을 넘어 `PR 연 뒤` 경계에서 인계한다. 이 줄을 쓸 때 CI는 막 시작해 통과 2, 진행 중 8, 실패 0이었다(앱의 PR 상태를 읽었다). 아래가 새 세션에 낸 지시문이다.
+
+```
+다음 작업: .scratch/portal-admin/issues/07-site-screen-edit-and-save.md. 위젯 관리 화면의 사이트 화면에서 설정을 고치고 저장한다(PR #731을 열었고 봇 회차와 병합이 남았다)
+다음 단계: PR 반영·병합
+어디서: 새 세션. 같은 브랜치·워크트리라 git worktree list에서 그 브랜치가 체크아웃된 자리를 찾아 워크트리면 EnterWorktree(path)로 들어가고 주 체크아웃이면 거기서 잇는다
+시작 프롬프트: /implement .scratch/portal-admin/issues/07-site-screen-edit-and-save.md
+브랜치: feature/07-site-screen-edit-and-save
+모델: Sonnet 5.5 / high. 2의 잇는 지시문
+읽을 것: docs/journal/2026-12-16-1636-site-screen-edit-and-save.md의 'PR 직전 리뷰', '06과 12가 먼저 병합되어 rebase했다', '다음'
+이어받을 상태: 인계: PR 연 뒤. 일지 docs/journal/2026-12-16-1636-site-screen-edit-and-save.md. 구현, 시험, 변이 표, 사진 정답, 셀프 리뷰, 회고, PR 직전 CodeRabbit CLI 리뷰, 06과 12 병합 뒤 rebase, 푸시, PR #731 열기, 첫 @coderabbitai review 코멘트는 끝났다. 다시 하지 않는다. 지시문을 낼 때의 일지 편집(이 절)이 커밋되지 않았을 수 있으니 git status로 보고, 있으면 병합 전 마지막 푸시에 함께 싣는다. 푸시하면 코멘트 뒤 푸시라 CodeRabbit이 "Head commit changed"로 아무것도 하지 않으므로 그 푸시 뒤 @coderabbitai review를 다시 남긴다. 남은 일은 merge.md의 2(봇 회차)부터 4(일지)와 '워크트리에서 병합할 때'다. 이 PR의 유효 지적 하나(ChoiceCards의 잠긴 동안 hover 표시)는 PR 직전 리뷰에서 08로 미뤘다고 이미 본문과 일지에 적었다. 봇이 같은 것을 짚으면 그 판정을 따른다
+확인할 선행 조건: CI의 e2e-widget-admin과 visual 잡은 rebase 뒤 로컬에서 다시 치지 않았다. 06이 같은 앱에 사진을 더했으므로 빨가면 그 잡의 실패 사진을 보고 pnpm -C web visual:widget-admin:update로 정답을 다시 만들지 판정한다. pre-commit은 이 PC에서 다른 세션들과 순서를 정해 돈다(커밋 실패 중재 세션이 만든 규칙으로, pytest나 pre-commit을 돌리기 전에 그 세션에 슬롯을 요청한다)
+이번 요청 범위: PR과 병합까지
+```
+
+### 봇 회차(셋째 세션)
+
+CI는 모두 초록이었고(`e2e-widget-admin`, `visual` 포함, `tools/wait_ci.py 731`의 출력으로 봤다) claude-review는 지적이 없었다(PR 코멘트를 읽었다). CodeRabbit 첫 회차는 Minor 둘이었다.
+
+- 고침: `SitePage.test.tsx`에서 저장 뒤 "다시 켜기" 클릭이 저장 응답을 적용하기 전에 실행될 수 있었다. 요청 본문이 쌓였는지만 기다려서, 응답 전에는 칸이 잠겨 있어 간헐로 빨개질 수 있다. 클릭 전에 "저장했다" 안내를 기다리게 했다(`web` 뿌리에서 `--project widget-admin-pages`로 31개 통과).
+- 보류: `site-save.e2e.ts`의 실패 trace에 쿠키가 남는다는 지적. 쿠키는 e2e 준비가 만든 시험 계정으로 로그인해 받은 것이다(`site-save.e2e.ts`의 `signIn`을 읽었다). `ci.yml`에서 `e2e-widget-admin` 잡(353~428행)에는 `upload-artifact`가 없다(Grep으로 확인했고 490행의 것은 `e2e-standalone` 잡 몫이다). 그래서 trace는 실행한 기계의 디스크에만 남는다고 본다. 앱 전체 설정(`playwright.config.ts`의 `retain-on-failure`)과 `relay.e2e.ts`가 같은 모양이라(Grep으로 확인했다) 이 PR에서 한 파일만 다르게 두지 않는다. 뒤로 넘긴 일이 아니라 거절이다.
+
 ## 다음
 
 - 티켓 08(저장 실패, 거절, 떠날 때 확인)이 이 화면 위에 얹힌다. 저장이 되지 못한 응답에서 양식은 그대로 두고(`state.ts`의 `not-saved`) 까닭을 보이는 일이 남았다. 다른 계정이 그 사이 저장해 낡은 저장 번호로 저장하는 경우도 그 길로 온다. 화면은 처음 받은 값으로 양식을 세우고 다시 확인해 온 값으로 다시 세우지 않는다(두 리뷰가 모두 짚었다). 저장이 끝나 저장 띠가 사라질 때 저장 단추의 포커스가 문서 맨 앞으로 가는 문제도 08이나 접근성 점검에서 다룬다.
