@@ -531,6 +531,54 @@ test("위젯 설정의 예시 질문은 첫 화면에 서고, 누르면 입력�
   await expect(examples.getByRole("button")).toHaveText(EXAMPLE_QUESTIONS);
 });
 
+// 위젯 관리 서버의 표에 든 예시 질문의 모양이 답으로 닿아 그 모양으로 선다. 모양마다 묶음의 자리와 줄 나눔이 다르다
+// (감기는 알약은 가운데부터, 입력창 위 띠는 입력창 바로 위 왼쪽부터). 부품이 그리는 모양 자체는 사진 비교가 본다.
+test("예시 질문의 모양이 답으로 닿는다. 알약은 가운데 정렬로, 띠는 입력창 위에, 모르는 값과 값이 없는 것은 세로 목록으로 선다", async ({
+  page,
+}) => {
+  const { siteOrigin } = stack();
+  const errors: string[] = [];
+  page.on("console", (message) => {
+    if (message.type() === "error") {
+      errors.push(message.text());
+    }
+  });
+
+  async function groupOf(style: string | null, name: string) {
+    const site = registerSite(name, {
+      agent: "echo",
+      example_questions: EXAMPLE_QUESTIONS,
+      example_questions_style: style,
+    });
+    await page.goto(`${siteOrigin}/?site=${site}`);
+    const group = widget(page).getByRole("group", { name: "예시 질문" });
+    await expect(group.getByRole("button")).toHaveText(EXAMPLE_QUESTIONS);
+    return group;
+  }
+
+  const list = await groupOf("list", "e2e-style-list");
+  await expect(list).toHaveCSS("flex-direction", "column");
+
+  const pills = await groupOf("pills", "e2e-style-pills");
+  await expect(pills).toHaveCSS("flex-direction", "row");
+  await expect(pills).toHaveCSS("justify-content", "center");
+
+  const band = await groupOf("band", "e2e-style-band");
+  await expect(band).toHaveCSS("flex-direction", "row");
+  await expect(band).toHaveCSS("border-top-width", "1px");
+  const box = await band.boundingBox();
+  const input = await widget(page).getByRole("textbox", { name: "질문" }).boundingBox();
+  expect(box).not.toBeNull();
+  expect(input).not.toBeNull();
+  expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThanOrEqual(input?.y ?? 0);
+
+  const unset = await groupOf(null, "e2e-style-unset");
+  await expect(unset).toHaveCSS("flex-direction", "column");
+  expect(errors.some((text) => text.includes("example_questions_style"))).toBe(false);
+
+  // 서버의 표는 목록 밖의 값을 막으므로(CHECK) 모르는 값은 서버를 거치지 않는 단위 시험(WidgetExamples)이 본다.
+});
+
 test("예시 질문은 넷까지만 서고, 100자를 넘는 질문은 서지 않으며 기록에 질문의 글이 없다", async ({
   page,
 }) => {

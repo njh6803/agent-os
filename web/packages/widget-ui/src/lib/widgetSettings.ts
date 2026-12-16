@@ -9,6 +9,8 @@
 // - 글인데 고르는 값의 목록 밖이면(모르는 테마, 모르는 모양) 그 항목만 기본값으로 담고 항목의 이름을 든 글을 문제로 낸다.
 //   판을 올리지 않고 목록에 값을 더하는 것이 허락된 바꿈이기 때문이다.
 // - 주소 셋(`login_url`, `logout_url`, `contact_url`)은 주소의 형식을 지나지 못하면 없는 것으로 담고 문제를 낸다(lib/address.ts).
+// - 예시 질문의 모양(`example_questions_style`)은 다른 모양 칸 셋과 같게 읽는다. 없으면 세로 목록이고 목록 밖의 값이면 세로
+//   목록과 문제 하나다.
 // - `null`, 빈 목록 `[]`, 밝기 스위치 숨기기의 `false` 와 빈 글은 그 항목이 없는 것으로 담는다. 위젯 설정의 에이전트는
 //   여기서 꼴을 보지 않는다. 임베드 속성 `agent` 가 있으면 위젯 설정의 에이전트를 쓰지 않으므로, 꼴 검사는 임베드 속성과
 //   합친 뒤 고르는 자리가 한다(`apps/widget/lib/resolve.ts`).
@@ -16,7 +18,8 @@
 //   값은 싣지 않는다.
 
 import { MODES, THEMES, type Mode, type ThemeKey } from "@agent-os/ui";
-import { isAcceptedAddress } from "./address";
+import { isAcceptedAddress, MAX_ADDRESS_CHARS } from "./address";
+import { DEFAULT_EXAMPLE_STYLE, EXAMPLE_STYLES, type ExampleStyle } from "./examples";
 
 /** 위젯 설정 답의 판. 모르는 판은 옮기지 못한 답이다. */
 export const SCHEMA_VERSION = 1;
@@ -58,6 +61,8 @@ export interface WidgetSettings {
   readonly hideModeSwitch: boolean;
   readonly loginPromptStyle: LoginPromptStyle;
   readonly noticeFullStyle: NoticeFullStyle;
+  /** 예시 질문을 보이는 모양. 없거나 목록 밖이면 세로 목록이다. */
+  readonly exampleQuestionsStyle: ExampleStyle;
 }
 
 export type WidgetSettingsReading =
@@ -117,7 +122,7 @@ export function readWidgetSettings(body: unknown): WidgetSettingsReading {
     // 주소에는 `사용자:암호@` 자리가 들 수 있어 그 자리를 지우고 싣는다. 암호가 console.error 에 남지 않게 한다.
     const shown = value.replace(/\/\/[^/?#]*@/, "//");
     problems.push(
-      `위젯 설정 ${key}: https:// 로 시작하거나 localhost 의 http:// 인 주소여야 한다. 받은 값: ${JSON.stringify(shown)}. 없는 것으로 다룬다`,
+      `위젯 설정 ${key}: https:// 로 시작하거나 localhost 의 http:// 인 주소여야 하고 공백과 사용자 정보 자리가 없고 호스트 자리에 \`\\\`나 \`%\` 가 없으며 ${String(MAX_ADDRESS_CHARS)}자까지다. 받은 값: ${JSON.stringify(shown)}. 없는 것으로 다룬다`,
     );
     return null;
   };
@@ -195,6 +200,7 @@ export function readWidgetSettings(body: unknown): WidgetSettingsReading {
     hideModeSwitch: flag("hide_mode_switch"),
     loginPromptStyle: choice("login_prompt_style", LOGIN_PROMPT_STYLES, "card"),
     noticeFullStyle: choice("notice_full_style", NOTICE_FULL_STYLES, DEFAULT_NOTICE_FULL_STYLE),
+    exampleQuestionsStyle: choice("example_questions_style", EXAMPLE_STYLES, DEFAULT_EXAMPLE_STYLE),
   };
 
   if (wrongShape.length > 0) {

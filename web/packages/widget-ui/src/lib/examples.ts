@@ -13,7 +13,7 @@ export const MAX_EXAMPLES = 4;
 /** 예시 질문 하나의 글자 수 상한(코드 포인트). */
 export const MAX_EXAMPLE_CHARS = 100;
 
-/** 예시 질문을 보이는 모양. 위젯 설정의 답으로 닿는 것은 없고 기본값(세로 목록)으로만 선다(명세 "모양 값 넷이 닿는 길"). */
+/** 예시 질문을 보이는 모양. 위젯 설정의 답(`example_questions_style`)이 고르고, 없으면 기본값(세로 목록)이다. */
 export const EXAMPLE_STYLES = ["list", "pills", "band"] as const;
 
 export type ExampleStyle = (typeof EXAMPLE_STYLES)[number];

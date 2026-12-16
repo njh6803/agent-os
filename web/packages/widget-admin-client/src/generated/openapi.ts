@@ -419,6 +419,7 @@ export interface components {
       contact_url: string | null;
       /** Example Questions */
       example_questions: string[];
+      example_questions_style: components["schemas"]["ExampleQuestionsStyle"] | null;
       expiry_notice_style: components["schemas"]["ExpiryNoticeStyle"] | null;
       /** Heading */
       heading: string | null;

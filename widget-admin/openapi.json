@@ -1074,6 +1074,16 @@
             "title": "Example Questions",
             "type": "array"
           },
+          "example_questions_style": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExampleQuestionsStyle"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "expiry_notice_style": {
             "anyOf": [
               {
@@ -1262,7 +1272,8 @@
           "example_questions",
           "hide_mode_switch",
           "login_prompt_style",
-          "notice_full_style"
+          "notice_full_style",
+          "example_questions_style"
         ],
         "title": "WidgetSettings",
         "type": "object"

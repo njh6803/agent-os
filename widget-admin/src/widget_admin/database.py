@@ -59,6 +59,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine, create_async_en
 from widget_admin.settings import (
     COLUMNS,
     SCHEMA_VERSION,
+    ExampleQuestionsStyle,
     ExpiryNoticeStyle,
     LoginPromptStyle,
     LogoutMethod,
@@ -445,6 +446,7 @@ class WidgetAdminDatabase:
             hide_mode_switch=row["hide_mode_switch"],
             login_prompt_style=_word(LoginPromptStyle, row["login_prompt_style"]),
             notice_full_style=_word(NoticeFullStyle, row["notice_full_style"]),
+            example_questions_style=_word(ExampleQuestionsStyle, row["example_questions_style"]),
         )
 
     @asynccontextmanager
@@ -531,9 +533,17 @@ class WidgetAdminDatabase:
         command.upgrade(config, "head")
 
 
-def _word[Word: (Theme, Mode, LogoutMethod, ExpiryNoticeStyle, LoginPromptStyle, NoticeFullStyle)](
-    kind: type[Word], value: object
-) -> Word | None:
+def _word[
+    Word: (
+        Theme,
+        Mode,
+        LogoutMethod,
+        ExpiryNoticeStyle,
+        LoginPromptStyle,
+        NoticeFullStyle,
+        ExampleQuestionsStyle,
+    )
+](kind: type[Word], value: object) -> Word | None:
     """표의 글을 이름 있는 어휘로 바꾼다(질의). 칸이 비었으면 `None`. 어휘 밖의 글은 표의 `CHECK` 가
     막으므로 여기서 예외가 나면 표가 규칙을 어긴 것이다."""
     if value is None:

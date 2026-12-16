@@ -4,7 +4,7 @@
 import { expect, test } from "vitest";
 import { readWidgetSettings, type WidgetSettings } from "./widgetSettings.ts";
 
-/** 열아홉 칸이 모두 든 답. */
+/** 스무 칸이 모두 든 답. */
 const FULL = {
   schema_version: 1,
   agent: "order-helper",
@@ -26,9 +26,10 @@ const FULL = {
   hide_mode_switch: true,
   login_prompt_style: "intro_button",
   notice_full_style: "overlay",
+  example_questions_style: "pills",
 };
 
-/** 값이 모두 비어 있는 답. 서버는 이 꼴로 늘 열아홉 칸을 싣는다. */
+/** 값이 모두 비어 있는 답. 서버는 이 꼴로 늘 스무 칸을 싣는다. */
 const EMPTY = {
   schema_version: 1,
   agent: null,
@@ -50,6 +51,7 @@ const EMPTY = {
   hide_mode_switch: false,
   login_prompt_style: null,
   notice_full_style: null,
+  example_questions_style: null,
 };
 
 const NOTHING: WidgetSettings = {
@@ -72,9 +74,10 @@ const NOTHING: WidgetSettings = {
   hideModeSwitch: false,
   loginPromptStyle: "card",
   noticeFullStyle: "inline",
+  exampleQuestionsStyle: "list",
 };
 
-test("열아홉 칸이 모두 든 답은 그대로 모형이 되고 문제가 없다", () => {
+test("스무 칸이 모두 든 답은 그대로 모형이 되고 문제가 없다", () => {
   expect(readWidgetSettings(FULL)).toEqual({
     kind: "ok",
     settings: {
@@ -97,6 +100,7 @@ test("열아홉 칸이 모두 든 답은 그대로 모형이 되고 문제가 �
       hideModeSwitch: true,
       loginPromptStyle: "intro_button",
       noticeFullStyle: "overlay",
+      exampleQuestionsStyle: "pills",
     },
     problems: [],
   });
@@ -122,7 +126,7 @@ test("빈 글과 공백만 든 글은 없는 것이다", () => {
 });
 
 test("모르는 칸이 더 들어도 무시하고 모형에는 아는 칸만 든다", () => {
-  const reading = readWidgetSettings({ ...EMPTY, next_feature: "x", example_questions_style: 1 });
+  const reading = readWidgetSettings({ ...EMPTY, next_feature: "x", another: 1 });
   expect(reading).toEqual({ kind: "ok", settings: NOTHING, problems: [] });
 });
 
@@ -156,6 +160,8 @@ for (const [key, value] of [
   ["logout_method", 0],
   ["example_questions", "글"],
   ["example_questions", ["글", 2]],
+  ["example_questions_style", 1],
+  ["example_questions_style", ["list"]],
   ["hide_mode_switch", "false"],
   ["hide_mode_switch", 0],
 ] as const) {
@@ -184,13 +190,14 @@ test("목록 밖의 테마와 모드는 없는 것으로 담고 칸의 이름과
   expect(reading.kind === "ok" && reading.problems[1]).toContain("mode");
 });
 
-test("목록 밖의 모양 넷은 각자의 기본값으로 담고 칸마다 문제를 낸다", () => {
+test("목록 밖의 모양 다섯은 각자의 기본값으로 담고 칸마다 문제를 낸다", () => {
   const reading = readWidgetSettings({
     ...FULL,
     logout_method: "popup",
     expiry_notice_style: "toast",
     login_prompt_style: "modal",
     notice_full_style: "drawer",
+    example_questions_style: "grid",
   });
   expect(reading.kind).toBe("ok");
   if (reading.kind !== "ok") {
@@ -200,11 +207,13 @@ test("목록 밖의 모양 넷은 각자의 기본값으로 담고 칸마다 문
   expect(reading.settings.expiryNoticeStyle).toBe("card");
   expect(reading.settings.loginPromptStyle).toBe("card");
   expect(reading.settings.noticeFullStyle).toBe("inline");
+  expect(reading.settings.exampleQuestionsStyle).toBe("list");
   expect(reading.problems.map((problem) => problem.split(":")[0])).toEqual([
     "위젯 설정 logout_method",
     "위젯 설정 expiry_notice_style",
     "위젯 설정 login_prompt_style",
     "위젯 설정 notice_full_style",
+    "위젯 설정 example_questions_style",
   ]);
 });
 
@@ -243,6 +252,28 @@ test("받지 못한 주소의 문제는 사용자 이름과 암호 자리를 지
   expect(problem).toContain("http://shop.example/login");
   expect(problem).not.toContain("secret-pw");
   expect(problem).not.toContain("alice");
+});
+
+test("사용자 정보 자리가 있거나 2,000자를 넘는 주소는 없는 것으로 담고 칸의 이름을 든 문제를 낸다", () => {
+  const reading = readWidgetSettings({
+    ...FULL,
+    login_url: "https://alice:secret-pw@shop.example/login",
+    logout_url: "https://alice@shop.example/logout",
+    contact_url: `https://shop.example/${"a".repeat(2000)}`,
+  });
+  expect(reading.kind).toBe("ok");
+  if (reading.kind !== "ok") {
+    return;
+  }
+  expect(reading.settings.loginUrl).toBeNull();
+  expect(reading.settings.logoutUrl).toBeNull();
+  expect(reading.settings.contactUrl).toBeNull();
+  expect(reading.problems.map((problem) => problem.split(":")[0])).toEqual([
+    "위젯 설정 login_url",
+    "위젯 설정 logout_url",
+    "위젯 설정 contact_url",
+  ]);
+  expect(reading.problems.join("\n")).not.toContain("secret-pw");
 });
 
 test("자기 PC 시험용 http 주소는 받는다", () => {
