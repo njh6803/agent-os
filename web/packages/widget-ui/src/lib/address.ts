@@ -24,7 +24,7 @@ const HTTPS = /^https:\/\//i;
 const HTTP = /^http:\/\//i;
 // 공백(`Z`), 제어 문자와 서식 문자와 짝 없는 서로게이트와 사용자 지정 영역과 배정되지 않은 글자(`C`). 파이썬의
 // `isspace() or not isprintable()` 이 거르는 것과 같은 범주다. 두 언어가 쓰는 유니코드 판이 다르면 새로 배정된 글자는
-// 한쪽만 받을 수 있다(파이썬 3.12 는 15.0, node 24 는 17.0 이다).
+// 한쪽만 받을 수 있다(이 저장소가 시험하는 파이썬 3.12 는 15.0, node 24.19 는 17.0 이다. 브라우저는 판이 또 다를 수 있다).
 const SPACE_OR_INVISIBLE = /[\p{C}\p{Z}]/u;
 
 function isLocalHost(hostname: string): boolean {

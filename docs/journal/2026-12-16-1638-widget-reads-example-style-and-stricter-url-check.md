@@ -73,7 +73,7 @@
 
 - 서버가 받는 잘못된 퓨니코드와 IPv4 꼴 호스트를 위젯이 거절하는 것: 위젯이 더 엄격한 쪽이라 잘못 열릴 주소는 없고, 운영자가 저장한 주소를 위젯이 조용히 버릴 수 있는 쪽이다. 서버를 더 엄격하게 고치려면 서버·화면 규칙과 사례 표를 함께 바꾸는 변경이라 이 티켓의 범위(위젯의 규칙을 서버와 맞추는 것)를 넘는다. 후속 후보로 둔다.
 - 유니코드 판 차이(10,615개 코드 포인트, 파이썬 쪽이 더 엄격): 두 런타임이 다른 판을 쓰는 한 없앨 수 없다. 서버가 더 엄격한 쪽이라 위험은 작고 주석으로 사실을 적었다.
-- 주소 문제 글이 받은 값을 그대로 싣는 것(2,000자를 넘는 값 포함): 서버가 이미 2,000자로 막는 값이라 보류한다.
+- 주소 문제 글이 받은 값을 그대로 싣는 것(2,000자를 넘는 값 포함): 서버가 이미 2,000자로 막는 값이라 보류한다(PR 직전 리뷰가 이 근거를 고쳤다. 서버가 막는 곳은 쓰기 길이고, 저장 계층에는 길이 제약이 없고 읽기 길은 다시 검사하지 않는다. 아래 "PR 직전 리뷰").
 - e2e에서 "칸이 없음"을 따로 두지 않은 것: 서버가 답에 이 칸을 항상 싣고(계약의 `required`) 없는 경우는 `null`로 같은 길을 밟아, 실제 서버에서는 칸이 빠질 수 없다. 칸이 없는 답은 전체 위젯 시험이 본다.
 - `.scratch/widget-admin-server/spec.md`와 그 티켓 01의 "열아홉" 서술, `widget-login-state`의 미래형 문장: 끝난 기능의 명세와 티켓은 당시의 계약을 적은 기록으로 두고 고치지 않았다. 어느 쪽이 기록인지는 `docs/constitution/operations.md` 문서 위치 절이 정한다. 이 판단은 PR 직전 리뷰가 다시 볼 수 있게 PR 본문 체크리스트에 적는다.
 
@@ -85,3 +85,51 @@
 - 나머지 손으로 치는 명령은 이 커밋의 pre-commit 결과로 갈음한다. 위젯 e2e·`llm_widget`·`visual:widget`은 위 "확인한 것"의 값이고, 고친 것은 위젯 주소 검사 한 줄과 주석, 문제 글이며 e2e가 쓰는 주소는 모두 평범한 `https://` 주소라 다시 치지 않았다.
 
 PR 직전 리뷰가 밀 주장으로 넘길 새 문장(code-review 6단계 1): `address.ts`의 "`new URL` 은 호스트의 `%41` 을 `a` 로 풀어 받지만 서버는 호스트에 `%` 가 있으면 받지 않는다", "파이썬 3.12 는 15.0, node 24 는 17.0 이다", 위 "남긴 것"의 "서버가 이미 2,000자로 막는 값이라", "서버가 답에 이 칸을 항상 싣고(계약의 `required`)".
+
+## 커밋
+
+커밋 `711a2aa2`(21개 파일, 723 추가, 87 삭제)를 만들었다. 단독으로 돈 pre-commit이 17분 18초 걸렸고 pytest 977.8초, web-verify 508.0초, run-hooks 104.5초를 포함해 모두 통과했다. 훅은 건너뛰지 않았다.
+
+앞선 네 번은 이 PC에서 다른 세션의 pre-commit이 함께 돌아 부하가 높은 때(node와 python 프로세스 합계가 200이 넘었다) 실패했다. 실패한 시험은 시도마다 달랐고(`test_serve_server_lock`, `test_mutate`, `test_check_notes`, `test_rerun_runner`, `test_release`와 `web-verify`의 메모리 부족) 우리 변경과 닿지 않았다. 마지막 실패의 다섯 파일은 단독으로 돌리면 587개가 모두 통과했다(637.95초). 사용자 승인 아래 `커밋 실패 중재 처리` 세션(`local_617377f8-ccf1-44d9-96f4-1f02ffebb2a0`)이 PC에서 커밋을 한 번에 한 세션씩 순서대로 하게 했고, 이 세션은 네 번째 차례로 커밋했다. 결과는 그 세션에 보고했다.
+
+## 인계
+
+`인계: 커밋 뒤`. 컨텍스트가 문턱을 넘어 `handoff.md`대로 새 세션에 넘긴다. 이 세션은 곁 세션이 아니고(`get_session`에 `parentSessionId`가 없다) 범위가 "PR과 병합까지"라 커밋에서 끝나지 않는다. 새 세션은 이 일지를 이어 쓴다.
+
+남은 일은 `uv run python tools/sibling_overlap.py`, PR 직전 리뷰(위 밀 주장 목록을 넘긴다), 푸시, PR 열기, 봇 회차, 병합이다. PR 본문 체크리스트에 적을 것은 셋이다. 하나는 끝난 기능의 명세와 티켓에 남은 "열아홉"과 미래형 문장을 기록으로 두고 고치지 않았다는 판단(위 "남긴 것")이다. 다른 하나는 위젯이 서버보다 엄격한 갈래(잘못된 퓨니코드 `xn--`, IPv4 꼴 호스트, 전각 `％`)와 유니코드 판 차이이다. 마지막은 pre-commit이 부하가 높을 때 시험을 흔들어 한 번에 한 세션씩 커밋했다는 관찰이다. 로컬 모델 시험(`tools/llm_local.py`)은 이 변경이 병합 조건의 범위(`docs/constitution/operations.md` LLM 테스트)에 드는지 새 세션이 그 문서로 확인한다.
+
+지시문(새 세션에 보낸 전문):
+
+```
+다음 작업: .scratch/portal-admin/issues/12-widget-reads-example-style-and-stricter-url-check.md 위젯이 예시 질문의 모양을 답에서 읽고 주소 검사를 좁힌다. 구현은 커밋 711a2aa2로 끝났고 PR을 열고 병합한다
+다음 단계: 구현
+어디서: 새 세션. 나란히 여는 3 중 3. git worktree list에서 그 브랜치가 체크아웃된 자리를 찾아 워크트리면 EnterWorktree(path)로 들어가고 주 체크아웃이면 거기서 잇는다
+시작 프롬프트: /implement .scratch/portal-admin/issues/12-widget-reads-example-style-and-stricter-url-check.md
+브랜치: feature/12-widget-reads-example-style-and-stricter-url-check
+모델: Sonnet 5.5 / high. 2의 잇는 지시문
+읽을 것: docs/journal/2026-12-16-1638-widget-reads-example-style-and-stricter-url-check.md 끝의 "커밋"과 "인계"
+이어받을 상태: 인계: 커밋 뒤. docs/journal/2026-12-16-1638-widget-reads-example-style-and-stricter-url-check.md. 커밋 711a2aa2까지 끝나 구현과 셀프 리뷰와 pre-commit은 다시 하지 않는다. 푸시 전에 sibling_overlap을 다시 치고, 이 일지가 이 세션의 덧붙임으로 바뀐 채 있으니 PR 전에 함께 커밋한다. PC에서 pre-commit이 겹치면 시험이 흔들려, 커밋은 다른 세션이 pre-commit을 돌리지 않을 때 한 번씩 한다
+확인할 선행 조건: 주 체크아웃 미갱신: 루트는 dev. tidy-checkouts는 묶음의 첫 세션이 돈다. 병합은 이 워크트리 사본의 next-session merge.md(없으면 SKILL.md)의 "워크트리에서 병합할 때"를 Read로 열어 따른다
+이번 요청 범위: PR과 병합까지
+```
+
+제목을 `feature/12-widget-reads-example-style-and-stricter-url-check (인계함)`으로 바꿨고, 이 워크트리의 잠금을 풀었다. 이 세션이 띄운 백그라운드 작업은 모두 끝났다.
+
+open-session을 부른다 2026-12-16T13:18:00Z
+
+## PR 직전 리뷰 (이어받은 세션)
+
+이어받은 세션이 `uv run python tools/sibling_overlap.py`를 쳤고 번호 겹침과 함께 고친 파일이 없다고 나왔다(명령 출력). 로컬 모델 시험은 건너뛴다. 이 변경의 파일(`git diff --name-only origin/dev...HEAD`)에 `docs/constitution/operations.md` LLM 테스트의 범위 경로(`adapters/`, `core/loop.py`, `channel/` 등)가 하나도 없다(두 목록을 읽어 맞댔다).
+
+`coderabbit-review` 서브에이전트가 CLI 0.7.5로 돌았다. `Plan: Free`, `Seat: not assigned`였지만 리뷰는 끝까지 돌아 `review_completed`, findings 4건이었다(서브에이전트가 이 PC에서 한 번 돌려 본 관찰). Critical·Major는 없다. 밀 주장 넷은 서브에이전트가 코드를 읽고 직접 돌려 확인했다.
+
+- "`new URL`은 호스트의 `%41`을 `a`로 풀고 서버는 호스트의 `%`를 받지 않는다": 맞다(node 24.19에서 `new URL('https://%41.com/').hostname`이 `a.com`, 서버 `url_problem`이 `NOT_URL`).
+- "파이썬 3.12는 15.0, node 24는 17.0": 이 PC의 두 값은 맞다(`unicodedata.unidata_version` 15.0.0, `process.versions.unicode` 17.0). 일반론으로는 과해서 주석을 시험하는 판(node 24.19)으로 좁히고 브라우저는 다를 수 있다고 적었다.
+- "서버가 이미 2,000자로 막는 값이라": 쓰기 길(`site_rules._address` → `url_problem`)에서만 맞다. 저장 계층에 길이 제약이 없고 읽기 길 `GET /widget-settings/{site}`는 다시 검사하지 않는다(코드를 읽었다). 위 "남긴 것"의 문장을 고쳤다.
+- "서버가 답에 이 칸을 항상 싣고(계약의 `required`)": 맞다(`openapi.json`의 `required`, `response_model=WidgetSettings`).
+
+CLI 지적 넷의 판정은 이렇다. 둘은 오탐이다(`exampleQuestionsStyle`이 렌더에 닿지 않는다는 지적은 `resolve.ts`가 읽어 `ConnectedWidget.tsx`가 넘기고, `EXAMPLE_STYLES`에 `pills`·`band`가 빠졌다는 지적은 `examples.ts`에 셋이 다 있다). 둘은 같은 문제(주소 거절 글이 받은 값을 `console.error`에 싣는다)라 Minor 하나로 합쳤다.
+
+- 고친 것: `address.ts`의 유니코드 판 주석(위), 일지의 보류 이유 문장.
+- 보류한 것: 거절 글에 주소 값을 싣는 일(`widgetSettings.ts`의 `address`). 값을 싣는 것도 사용자 정보 자리를 지우는 것도 이 변경 전부터 있던 동작이다(`origin/dev`의 같은 줄을 읽었다). 이번 변경은 거절 범위를 넓혔을 뿐이다. 로그는 방문자 브라우저 콘솔로만 가고 서버가 쓰기 때 거르므로 서버가 이상할 때만 닿는다. 다만 `//` 없이 `https:\\user:pw@host` 꼴이면 사용자 정보가 안 가려지고 길이 제한이 없다. 후속 후보: 거절 글에는 칸 이름과 까닭만 싣고 값을 싣지 않는다(`unreadable`이 값을 싣지 않는 방침과 같게).
+- 보류한 것: 전각 `％`(`https://％41.com/`)는 서버가 받고 위젯이 거절한다. 위젯이 더 엄격한 쪽이라 안전하게 실패한다. 위 "서버가 받는 잘못된 퓨니코드와 IPv4 꼴 호스트"와 같은 갈래이고 서버 `address.py`의 `_FORBIDDEN_HOST_CHARS` 보강과 사례 표 추가가 함께 가는 후속 후보다.
