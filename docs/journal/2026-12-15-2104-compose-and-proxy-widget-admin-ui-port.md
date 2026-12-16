@@ -73,6 +73,49 @@
 
 open-session을 부른다 2026-12-15T15:11:20Z
 
+## 인계 (PR 연 뒤)
+
+앞 세션의 인계(`커밋 뒤`)를 받은 세션이 푸시와 PR 열기까지 하고, 컨텍스트가 인계 문턱을 다시 넘은 채 `PR 연 뒤` 경계에 와서 같은 브랜치·워크트리의 새 세션에 넘긴다. 이 경계는 앞 인계와 다르고 받은 범위("PR과 병합까지")가 여기서 끝나지 않는다.
+
+- PR은 `njh6803/agent-os#728`(base dev, 제목 `feat!: …(portal-admin 14)`)이고 푸시한 머리는 `c6737e5d`다(`gh pr create`가 낸 주소와 `git push`의 출력이다). 본문은 PR 템플릿을 채웠고 끝에 생성 표지를 붙였다. `origin/dev`에 티켓 04(#726)가 먼저 병합돼 있어 푸시 전에 합쳤다. 충돌 셋(`CLAUDE.md`, 헌법 `README.md`, `operations.md`)은 04의 사진 비교 문장을 살리고 이 브랜치의 8444 포트와 이미지 여섯을 다시 얹어 풀었다. 헌법 판은 3.1.24를 유지했다(`sibling_overlap`이 번호 겹침 없음을 냈다).
+- 새 세션이 할 일: 첫 `@coderabbitai review` 코멘트를 남기고 `merge.md` 2(봇 회차)부터 한다. 일지 "다음"은 병합 뒤에 채운다.
+- PR 직전 CodeRabbit CLI 리뷰는 위 "PR 직전 리뷰"에 있고 PR 본문에도 옮겼다.
+- **사용자가 정할 것(로컬 모델 시험).** `src/agent_os/main.py`는 `operations.md` LLM 테스트의 병합 조건 범위에 드는 경로인데, 이 PR의 변경은 머리 주석 몇 줄뿐이다. `origin/dev`의 파일과 `ast.dump`로 비교해 같은 것을 손으로 확인했다. 범위의 경로가 하나라도 있으면 돈다는 규칙(`merge.md` 3)을 글자대로 읽으면 `-m llm`과 `llm_local.py run`을 돌려야 하고, 그것은 사용자의 비용 확인이 앞선다. 새 세션은 `--yes` 없이 쳐 예상 비용을 찍어 사용자에게 보이고, 주석뿐이라 건너뛸지 같이 묻는다. PR 본문 "남긴 위험"에 이 판단이 적혀 있다.
+- **사용자에게 알릴 것(추가).** 이 브랜치의 문서 커밋을 만들 때 pre-commit이 이 PR이 건드리지 않은 시간 의존 시험에서 세 번 빨갰다(`test_rerun_runner.py`의 서로 다른 둘, 위젯 `WidgetFailures.test.tsx` 카운트다운 하나). 파일 단독으로 다시 치면 통과했고 네 번째 시도에서 전부 통과했다. 원인은 확인하지 못했고 검사 열 개가 한꺼번에 도는 부하라는 어림이다. 병합 커밋 때는 git 2.32가 `commit-reach.c: bad generation skip`으로 죽었고(검사는 모두 통과한 뒤), `git commit-graph write --reachable`로 캐시를 다시 쓰니 풀렸다(손으로 쳤다).
+
+open-session을 부른다 2026-12-15T18:37:01Z
+
+## PR과 봇 첫 회차
+
+`PR 연 뒤` 인계를 받은 세션이 이어 했다(2026-12-16 새 세션). 이 PR의 첫 `@coderabbitai review` 코멘트를 남겼고, 그 리뷰가 이 PR에서 CodeRabbit의 첫 회차다. claude-review는 푸시(`c6737e5d`)에서 이미 한 번 돌아 지적 없음이었다. 검사 열세 개 가운데 `web`과 `verify`가 빨갰다.
+
+- **빨강의 원인.** 잡 로그를 읽으니 `apps/admin/components/pages/ConversationPage.write.test.tsx`의 `이어 가기 > 끝난 대화는 끝 실행에서 이어 가고 앞 실행을 다시 읽지 않는다`에서 `read.count("r1")`이 1이어야 하는데 2였다(`web` 잡의 `pnpm -C web verify` 출력, 4342건 가운데 1건). 이 PR이 `apps/admin`에서 바꾼 파일은 `tools/loopback.ts` 하나뿐이라(`git diff --name-only origin/dev...HEAD`) 이 시험과 이어지는 코드는 바꾸지 않았다. 같은 시험이 `origin/dev`의 push 실행들(`778ad06e` 등)에서는 초록이었다. 원인은 확인하지 못했고 부하나 시간 겹침의 흔들림이라는 어림이다. `gh run rerun --failed`로 그 잡만 다시 돌렸다.
+- **고쳤다, CodeRabbit Minor 셋(모두 `deploy/standalone/README.md`).** (1) 위젯 관리 화면을 "위젯 설정을 고치는 화면"이라고 적은 두 곳(표의 `widget-admin-ui` 줄과 "위젯 관리 화면용 포트" 절의 첫 문장)을 지금은 로그인과 사이트 목록·등록·상세의 틀만 있고 편집은 뒤의 작업에서 더한다고 고쳤다. 틀만 있다는 것은 CodeRabbit의 지적을 따랐고 화면 코드를 이 세션이 열어 확인하지는 않았다. (2) 터널 명령이 `AGENT_OS_WIDGET_ADMIN_PORT`로 바꾼 번호를 따르지 않는다는 지적으로, README와 업그레이드 노트(`docs/release-notes/upgrade/widget-admin-ui-port.md`)에 번호를 바꿨다면 `-L`의 서버 쪽 번호와 내 PC 쪽 번호와 접속 주소를 같은 번호로 맞추라고 더했다. (3) `WIDGET_ADMIN_UI_PORTAL_URL`에 hosts 줄과 같은 이름을 적는 길은 그 이름이 내 PC로 풀려 링크가 내 PC의 443으로 가므로 쓰지 말라고 고치고, 443 터널을 더하거나 hosts 줄과 다른 공개 이름이 있을 때만 쓰라고 적었다. 셋 모두 문서이고 코드와 시험은 바뀌지 않았다.
+- **로컬 모델 시험.** `src/agent_os/main.py`의 변경이 주석뿐이라는 것은 `PR 연 뒤` 인계가 `ast.dump`로 비교해 적었다. `llm_local.py run`을 `--yes` 없이 쳐 예상 비용(어림 30분 $0.27~$0.59, 최악 90분 $0.81~$1.77)을 찍었고 사용자에게 보여 건너뛸지 물었다. 사용자가 "건너뛴다 (Recommended)"를 골랐다(선택 화면의 답 그대로). 이 세션도 `git diff origin/dev...HEAD -- src/agent_os/main.py`에서 주석이 아닌 줄의 변경이 없고, 시험 범위의 다른 경로(`src/agent_os`의 다른 파일, `plugins/`, `tools/llm_local.py`)가 이 PR에 없는 것을 `git diff --name-only`로 손으로 확인했다. 그래서 `llm_local.py run --yes`와 `sweep`은 치지 않았다.
+
+## 새 세션 첫 턴의 `tidy-checkouts` 보고
+
+`tools/tidy_checkouts.py judge`를 `list_sessions`의 쉬는 세션 서른한 개(`--idle`)와 돌고 있던 인계한 세션 하나(`--running`)로 쳤다(손으로 쳤다). 주 체크아웃은 dev였고 깨끗했으며 `e554ccb7`에서 `778ad06e`(`origin/dev`)로 `git merge --ff-only --no-overwrite-ignore`로 당겼다. 이 스킬 파일은 당긴 커밋에서 바뀌지 않았다. 지운 워크트리와 브랜치는 없다. 남긴 것은 줄마다 이유가 붙었고(개수는 세지 않았다), 이유는 `다시 만들 수 없는 무시된 항목`(`web/apps/widget/public/runtime.json` 등), `바뀐 파일이 있다`, `병합된 PR이 없다`, `작업 디렉터리로 쥔 프로세스`(`claude.exe`, `wslhost.exe`, `python.exe`), 앱의 표지가 있어 앱의 정리에 맡김이다. 등록 없는 폴더 `elegant-dijkstra-aaddb9`는 커밋에 없는 파일 `grep.exe.stackdump`가 있어 남겼다. 사람에게 넘길 것은 없었다. 출력을 `tail -80`으로 잘랐는데 첫 줄이 알파벳 순서의 첫 워크트리여서 앞이 잘리지는 않았다고 본다.
+
+## 회고
+
+이 세션이 단계를 닫는 경계는 아니고 병합 전 일지 마무리라서, 후보는 이 세션과 위 일지로 한정했다. `sibling_overlap --journal`이 이 일지 하나를 냈다.
+
+후보 다섯: 승인 하나, 기각 넷. 넘김은 없다.
+
+- **승인: `merge.md`를 통째로 읽었다(도구 경제).** 사건: 이 PR의 병합을 이어받은 세션이 `next-session/merge.md`(41,708바이트)를 한 번에 열었고 PostToolUse 알림이 약 23,341자라고 알렸다. 이 병합에 쓴 것은 "병합 전", "병합 방법", "워크트리에서 병합할 때"였다. 층: 지침을 갈래별 파일로 가르는 고침(스킬 구조, 알림 훅은 읽은 뒤에야 알린다). 되돌림: PR 하나. 더하는 것이 아니라 가르는 것이지만 1회차로 세어 대기열에 뒀다(`merge-md-read-whole-for-ticket-merge`, 1회차). 이 세션에서는 반영하지 않는다.
+- **기각: CI의 `web`·`verify`가 이 PR이 건드리지 않은 시험(`ConversationPage.write.test.tsx`)에서 빨갰다.** 같은 결함 종류(부하나 시간 겹침에서 따로 돌리면 지나는 시험)는 대기열 0306이 "다시 치는 값을 받아들인다"로 닫았고(상태 줄을 읽었다), 닫은 종류의 새 사례는 회차를 더하지 않고 일지에만 적는다. 일지의 위 "PR과 봇 첫 회차"에 있다. 이 사례가 부하 탓인지는 확인하지 못했다(어림).
+- **기각: `python3`과 하위 폴더 `cd`로 막는 훅이 두 번 막았다.** 이미 있는 훅이 그 자리에서 막았다(4단계의 기각 조건).
+- **기각: 선택 화면 훅이 두 번 막았다.** 첫 번은 사실을 대 보라는 것이 맞았고(`git diff`로 대 보았다), 둘째는 내가 질문 문장을 바꿔 다시 막혔다. 훅의 설명대로 동작했다.
+- **기각: 도구 호출 사이의 문장을 영어로 쓴 것을 훅이 두 번 알렸다.** `CLAUDE.md`의 한국어 원칙은 이미 있고 알림 훅이 그 자리에서 알렸다(4단계의 기각 조건). 이어 쓴 문장은 한국어로 고쳤다.
+
+이 세션의 커밋 시도 결과(일지에만 적는 사례, 0306이 받아들여 닫은 종류): 첫 시도는 메모리 부족으로 pytest 열다섯 건 실패와 오류 셋, `web-verify` 실패였다(`WinError 1455 페이징 파일이 너무 작습니다`, `cannot spawn git: Function not implemented`, `Mingw-w64 VirtualProtect failed`, vitest 작업 프로세스 시작 실패가 출력에 있었다. 그때 이 PC의 빈 메모리는 4.2GB(전체 31.9GB)였다). 그 가운데 하나(`tests/tools/test_deploy_guide.py`)는 이 세션이 만든 진짜 회귀였다. 파이썬 `write_text`가 윈도에서 LF를 CRLF로 바꿔 쓰는 바람에 `deploy/standalone/README.md`와 업그레이드 노트의 작업 사본이 CRLF가 되었고 묶음의 안내문과 글자가 달랐다. `sed -i 's/\r$//'`로 되돌리고 그 시험 파일을 단독으로 쳐 92건 통과를 봤다. 둘째 시도는 9943건 통과에 `tests/test_backup_schedule_watcher.py`의 시간 시험 하나가 실패했고, 그 파일을 단독으로 치니 19건 모두 통과했다(111초). 셋째 시도로 이어 간다.
+
+만료: `queue_open_rows.py`의 로컬 출력은 아홉 항목을 만료로 냈지만 `--ref origin/dev` 출력은 없음이라, 두 출력에 모두 든 항목이 없어 닫지 않았다.
+
 ## 다음
 
-(병합 뒤 채운다.)
+- 이 기능(portal-admin)의 남은 티켓은 `ready-for-agent`다: 06(사이트 목록 화면), 07(사이트 화면에서 고치고 저장), 08(저장 실패와 바뀐 채 떠나기), 09(사이트 등록과 삭제), 11(양식 옆 미리보기), 12(위젯이 예시 모양을 읽고 주소 검사를 엄격히), 13(위젯 테스트 페이지의 운영자 문, PR #727이 열려 있다), 15(위젯 테스트 페이지가 사이트를 위젯 관리 서버에서 받는다), 16(닫힌 사이트의 안내), 17(끝에서 끝까지 브라우저 시험). 막힌 것과 나란히 돌릴 수 있는 것은 새 세션이 결정표로 가른다.
+- 단독 배포 e2e와 이 PR이 더한 위젯 관리 화면용 포트(8444) 사례는 `main`으로 가는 PR에서만 시험까지 돈다. 첫 출시 PR에서 처음 도는 것을 지켜본다(`ci.yml`의 14.3분 근거는 위 "확인한 것"의 손으로 친 값이다).
+- 일지 위쪽 "사용자에게 알릴 것"(첫 `run_checks.py`의 pytest 시간 초과, 셀프 리뷰 뒤 e2e 첫 번째 재실행에서 `portal`이 재시작을 되풀이한 것, `e2e-standalone` 시간 제한 20→30분, pre-commit의 시간 의존 시험 흔들림, `commit-reach.c: bad generation skip`)은 병합 뒤 마지막 보고에 옮긴다.
+- 이 PR의 `web` 잡이 빨갰던 시험(`ConversationPage.write.test.tsx`의 이어 가기)은 다시 돌려 초록이 되었는지 이 PR의 마지막 검사에서 본다. 또 빨가면 이 PR과 무관한 흔들림으로 보고 대기열 후보로 올린다.
