@@ -1,0 +1,258 @@
+// 사이트 하나를 고치는 화면(SiteEditor)을 틀(WidgetAdminFrame) 안에 그린다. 서버에 묻는 `SitePage` 대신 편집기를 바로 그리는 까닭은
+// 사진 비교가 클릭하기 전의 그림이고 네트워크를 쓰지 않기 때문이다(portal-admin 티켓 07, 화면 디자인 mk-site, ch-form-4,
+// mk-site-m, mk-site-dark). 스토리 테스트의 넓은 폭(widget-admin-storybook-wide)과 좁은 폭(widget-admin-storybook-narrow) 둘에서 돈다.
+// 넓은 폭에서는 머리 오른쪽에 "위젯 테스트 페이지에서 열기"와 저장 띠의 흐린 문장이 서고, 좁은 폭에서는 그 링크가 더 보기 메뉴로 들어가고
+// 흐린 문장이 빠진다. 탭마다 한 장씩, 바뀐 모양, 저장한 직후, 다크를 둔다. 고치고 저장하는 행동은 페이지 시험(pages/SitePage.test)이 본다.
+import { semanticColor } from "@agent-os/ui/storybook/expect";
+import type { Meta, StoryObj } from "@storybook/react-vite";
+import { expect, within } from "storybook/test";
+import { siteFixture } from "../../testing/site";
+import type { StartPreview } from "../../lib/site-form/state";
+import { AccountMenu } from "../organisms/AccountMenu";
+import { SiteEditor } from "../organisms/SiteEditor";
+import { WidgetAdminNav } from "../organisms/WidgetAdminNav";
+import { WidgetAdminFrame } from "../templates/WidgetAdminFrame";
+
+const PORTAL = "https://visit.example.com/portal/";
+
+/** 문서 뿌리에 선언된 디자인 토큰의 값. */
+function rootToken(name: string): string {
+  return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+}
+
+/** 본문 칸의 폭이 컨테이너 기준 폭 `split` 이상인가. 머리의 링크와 저장 띠의 흐린 문장이 이것으로 갈린다. */
+function isSplit(main: HTMLElement): boolean {
+  return main.getBoundingClientRect().width >= Number.parseFloat(rootToken("--container-split"));
+}
+
+function SiteScreen({ preview }: { readonly preview: StartPreview }) {
+  return (
+    <WidgetAdminFrame
+      nav={<WidgetAdminNav portalLink={PORTAL} />}
+      account={<AccountMenu name="ops-lead" adminLink="https://admin.example.com:8443/" />}
+    >
+      <SiteEditor
+        site={siteFixture()}
+        portalLink={PORTAL}
+        preview={preview}
+        onSave={() => Promise.resolve({ kind: "failed" })}
+      />
+    </WidgetAdminFrame>
+  );
+}
+
+const meta = {
+  title: "pages/SitePage",
+  component: SiteScreen,
+  parameters: { layout: "fullscreen" },
+  args: { preview: {} },
+} satisfies Meta<typeof SiteScreen>;
+
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+/**
+ * 처음 연 모양. "기본" 탭이 골라져 있고 그 탭의 칸(사이트 이름은 쓸 수 없는 칸, 에이전트)만 보인다. 저장 띠도 바뀜 표시도 없다. 머리에 사이트
+ * 이름과 위젯 이름과 마지막으로 바꾼 때와 계정이 서고, 위젯 테스트 페이지에서 열기는 넓은 폭에서만 머리에 서고 좁은 폭에서는 더 보기 메뉴 안에 든다.
+ */
+export const FirstOpen: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const tabs = canvas.getAllByRole("tab");
+    await expect(tabs.map((tab) => tab.textContent.trim())).toEqual([
+      "기본",
+      "글",
+      "모양",
+      "로그인과 로그아웃",
+      "고지",
+      "창으로 열 때",
+      "위젯 테스트 페이지",
+    ]);
+    await expect(canvas.getByRole("tab", { name: "기본" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    await expect(canvas.getByRole("textbox", { name: /^에이전트/ })).toHaveValue("support-bot");
+    await expect(canvas.getByRole("textbox", { name: "사이트 이름" })).toBeDisabled();
+    await expect(canvas.queryByRole("group", { name: "저장" })).toBeNull();
+    await expect(canvas.getByText("2026-11-16 10:42")).toBeVisible();
+    // 화면에 보이지 않는 요소는 역할 조회에서도 빠진다. 보이는 쪽만 잡히고 다른 쪽은 없다.
+    const link = canvas.queryByRole("link", { name: /위젯 테스트 페이지에서 열기/ });
+    const more = canvas.queryByRole("button", { name: "더 보기" });
+    if (isSplit(canvas.getByRole("main"))) {
+      await expect(link).toHaveAttribute("href", `${PORTAL}?site=help-center`);
+      await expect(link).toBeVisible();
+      await expect(more).toBeNull();
+    } else {
+      await expect(link).toBeNull();
+      await expect(more).toBeVisible();
+    }
+  },
+};
+
+/** "글" 탭. 예시 질문은 줄마다 입력과 지우기 단추, 아래에 더하기 단추가 서고 예시 질문의 모양은 작은 그림 고르기다. */
+export const TextTab: Story = {
+  args: { preview: { tab: "text" } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole("tab", { name: "글" })).toHaveAttribute("aria-selected", "true");
+    await expect(canvas.getAllByRole("textbox", { name: /^예시 질문 \d$/ })).toHaveLength(2);
+    await expect(canvas.getByRole("button", { name: "예시 질문 더하기" })).toBeEnabled();
+    const group = canvas.getByRole("group", { name: /^예시 질문의 모양/ });
+    // 고른 카드는 테두리를 강조색으로 두 줄 두께로 칠하고 체크 아이콘을 함께 둔다. 고르지 않은 카드는 쉬는 테두리다.
+    const chosen = within(group).getByRole("radio", { name: /세로 목록/ });
+    const chosenCard = chosen.nextElementSibling;
+    const otherCard = within(group).getByRole("radio", { name: /감기는 알약/ }).nextElementSibling;
+    await expect(chosen).toBeChecked();
+    if (chosenCard === null || otherCard === null) {
+      throw new Error("고르기 카드가 라디오 뒤에 서지 않는다");
+    }
+    await expect(getComputedStyle(chosenCard).borderTopColor).toBe(
+      semanticColor(chosenCard, "accent"),
+    );
+    await expect(getComputedStyle(chosenCard).borderTopWidth).toBe("2px");
+    await expect(getComputedStyle(otherCard).borderTopColor).toBe(
+      semanticColor(otherCard, "border"),
+    );
+    await expect(chosenCard.closest("label")?.querySelector("svg.size-icon-s")).not.toBeNull();
+  },
+};
+
+/** "모양" 탭. 색 테마의 라디오마다 그 테마의 주 버튼 색으로 칠한 작은 점이 서고, 처음 밝기는 기기 설정을 따른다가 골라져 있다. */
+export const LookTab: Story = {
+  args: { preview: { tab: "look" } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole("radio", { name: "녹청 (기본)" })).toBeChecked();
+    await expect(canvas.getByRole("radio", { name: "기기 설정을 따른다" })).toBeChecked();
+    await expect(
+      canvas.getByRole("checkbox", { name: "위젯에서 밝기 스위치를 숨긴다" }),
+    ).not.toBeChecked();
+  },
+};
+
+/** "로그인과 로그아웃" 탭. 주소 칸에는 칸의 도움말 뒤에 주소의 도움말이 서고, 작은 그림 고르기가 둘이다. */
+export const LoginTab: Story = {
+  args: { preview: { tab: "login" } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole("textbox", { name: /^로그인 주소/ })).toHaveValue(
+      "https://help.example.com/widget-login",
+    );
+    await expect(canvas.getByRole("radio", { name: /창 없이 부르기/ })).toBeChecked();
+    await expect(canvas.getByRole("group", { name: /^로그인 전 모양/ })).toBeVisible();
+    await expect(
+      canvas.getByRole("group", { name: /^로그인 시간이 끝났을 때 알림의 모양/ }),
+    ).toBeVisible();
+  },
+};
+
+/** "고지" 탭. 고지 전문은 여러 줄 칸이다. */
+export const NoticeTab: Story = {
+  args: { preview: { tab: "notice" } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const full = canvas.getByRole("textbox", { name: /^고지 전문$/ });
+    await expect(full.tagName).toBe("TEXTAREA");
+    await expect(canvas.getByRole("radio", { name: /고지 줄 안에서 펼침/ })).toBeChecked();
+  },
+};
+
+/** "창으로 열 때" 탭. */
+export const WindowTab: Story = {
+  args: { preview: { tab: "window" } },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByRole("textbox", { name: /^탭 제목/ })).toHaveValue(
+      "고객센터 도우미 | Help Center",
+    );
+  },
+};
+
+/** "위젯 테스트 페이지" 탭. 담는 사이트라 발급자와 신원 확인 방식과 보고서 링크가 보인다. */
+export const PortalTab: Story = {
+  args: { preview: { tab: "portal" } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(
+      canvas.getByRole("checkbox", { name: /^위젯 테스트 페이지에 담는다/ }),
+    ).toBeChecked();
+    await expect(canvas.getByRole("textbox", { name: /^발급자/ })).toHaveValue(
+      "https://help.example.com",
+    );
+    await expect(canvas.getByRole("radio", { name: /둘 다/ })).toBeChecked();
+  },
+};
+
+/** 담지 않는 사이트. 세 칸이 사라지고 머리에는 위젯 테스트 페이지에서 열기가 없다. */
+export const PortalOff: Story = {
+  args: { preview: { tab: "portal", edit: { portal_enabled: false } } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.queryByRole("textbox", { name: /^발급자/ })).toBeNull();
+    await expect(canvas.queryByRole("group", { name: /^신원 확인 방식/ })).toBeNull();
+    // 이 꺼짐 하나만 바뀐 칸이다.
+    await expect(
+      within(canvas.getByRole("group", { name: "저장" })).getByText("바뀐 칸 1개"),
+    ).toBeVisible();
+  },
+};
+
+/**
+ * 칸 셋을 고치고 아직 저장하지 않았다. 고친 칸의 라벨 뒤에 흐린 "바뀜"이, 그 칸이 든 탭 이름 뒤에 바뀐 칸 수가 서고, 화면 아래에 저장 띠가
+ * 붙는다. 흐린 문장은 넓은 폭에서만 선다.
+ */
+export const Changed: Story = {
+  args: {
+    preview: {
+      tab: "login",
+      edit: {
+        intro: "주문, 배송, 환불을 물어보세요. 밤에도 답합니다.",
+        theme: "guncheong",
+        login_prompt_style: "input_button",
+      },
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const bar = canvas.getByRole("group", { name: "저장" });
+    await expect(within(bar).getByText("바뀐 칸 3개")).toBeVisible();
+    await expect(canvas.getByRole("tab", { name: "글 바뀐 칸 1개" })).toBeVisible();
+    await expect(canvas.getByRole("tab", { name: "모양 바뀐 칸 1개" })).toBeVisible();
+    await expect(canvas.getByRole("tab", { name: "로그인과 로그아웃 바뀐 칸 1개" })).toBeVisible();
+    await expect(canvas.getByRole("group", { name: "로그인 전 모양 바뀜" })).toBeVisible();
+    const note = within(bar).getByText(/저장하면 다음에 위젯을 여는 사람부터 바뀐다/);
+    if (isSplit(canvas.getByRole("main"))) {
+      await expect(note).toBeVisible();
+    } else {
+      await expect(note).not.toBeVisible();
+    }
+    await expect(within(bar).getByRole("button", { name: "되돌리기" })).toBeEnabled();
+    await expect(within(bar).getByRole("button", { name: "저장" })).toBeEnabled();
+  },
+};
+
+/** 저장한 직후. 저장 띠가 없고 머리 아래에 흐린 한 줄이 다음 바뀜까지 남는다. 고른 탭은 저장할 때의 탭 그대로다. */
+export const JustSaved: Story = {
+  args: { preview: { tab: "login", justSaved: true } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText("저장했다. 다음에 위젯을 여는 사람부터 바뀐다.")).toBeVisible();
+    await expect(canvas.queryByRole("group", { name: "저장" })).toBeNull();
+    await expect(canvas.getByRole("tab", { name: "로그인과 로그아웃" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+  },
+};
+
+/** 다크. 같은 화면을 다크 모드로 그린다. 색은 모두 쓰임새 토큰이라 모드가 바꾼다. 바뀐 모양으로 그려 저장 띠까지 본다. */
+export const ChangedDark: Story = {
+  globals: { mode: "dark" },
+  args: { preview: { tab: "text", edit: { intro: "밤에도 답합니다." } } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const bar = canvas.getByRole("group", { name: "저장" });
+    await expect(getComputedStyle(bar).backgroundColor).toBe(semanticColor(bar, "bg-raised"));
+    await expect(within(bar).getByText("바뀐 칸 1개")).toBeVisible();
+  },
+};

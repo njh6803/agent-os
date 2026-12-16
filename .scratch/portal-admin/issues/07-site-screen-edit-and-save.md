@@ -8,7 +8,7 @@
 
 **Blocked by:** 04 (틀과 로그인 화면), 05 (저장 경로)
 
-**Status:** ready-for-agent
+**Status:** done
 
 ### 화면 머리
 

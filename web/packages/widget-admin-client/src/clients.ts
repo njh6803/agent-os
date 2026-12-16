@@ -26,8 +26,11 @@ export function createPublicClient(baseUrl: URL): PublicClient {
   return createClient<PublicPaths>({ baseUrl: baseUrl.href, credentials: "omit" });
 }
 
-/** 운영자용 클라이언트가 아는 경로. 지금 누구인지, 갱신, 사이트 목록이다. 나머지 운영자용 경로는 짓는 티켓이 더한다. */
-export type OperatorPaths = Pick<paths, "/operator/me" | "/operator/refresh" | "/operator/sites">;
+/** 운영자용 클라이언트가 아는 경로. 지금 누구인지, 갱신, 사이트 목록, 사이트 하나(읽기와 저장)다. 나머지 운영자용 경로는 짓는 티켓이 더한다. */
+export type OperatorPaths = Pick<
+  paths,
+  "/operator/me" | "/operator/refresh" | "/operator/sites" | "/operator/sites/{name}"
+>;
 
 export type OperatorClient = Client<OperatorPaths>;
 
