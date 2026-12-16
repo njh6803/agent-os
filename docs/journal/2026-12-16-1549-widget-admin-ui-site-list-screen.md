@@ -64,6 +64,7 @@
 - **PR 직전 리뷰.** `coderabbit-review` 서브에이전트가 CodeRabbit CLI 0.7.5(`Plan: Free`, `Seat: not assigned`)를 `coderabbit review --agent --include-untracked`로 돌렸다. 종료 코드 0, `review_completed`, 지적 0건이었고 `reviewedFiles`에 변경 41개가 모두 들었다. 대체 둘(`/security-review`, `bug-perf-review`)은 CLI가 돌았으므로 돌리지 않았다. 서브에이전트가 읽은 `SiteList.tsx`, `useSites`, `clock.ts`, `sites.ts`, `clients.ts`에서도 눈에 띄는 문제는 없었다고 했다.
 - **PR.** [#729](https://github.com/njh6803/agent-os/pull/729) `feat: 위젯 관리 화면에 사이트 목록 화면을 더한다 (portal-admin 06)`, 머리 `a798c688`. 느낌표는 없다(운영자가 올릴 때 손댈 것이 없다). 푸시 뒤 `@coderabbitai review`를 남겼다.
 - **봇 회차.** 첫 회차 하나뿐이다. 검사 열세 줄 가운데 `llm`만 SKIPPED이고 나머지는 모두 SUCCESS였다(`verify`, `e2e`, `e2e-widget`, `e2e-widget-admin`, `e2e-portal`, `e2e-standalone`, `visual`, `web`, `python`, `ticket`, `title`, `claude-review`, CodeRabbit). claude-review는 지적 없음(유지보수성·경계 두 축과 제목 느낌표를 봤다고 적었다)이고, CodeRabbit은 "No actionable comments"였다. 인라인 코멘트는 0개이고 두 봇 모두 실제 코멘트가 있다. 고친 것도 보류한 것도 없다.
+- **봇 회차, 둘째(일지 커밋 `63bdad8a`의 푸시).** 검사 열세 줄이 같은 결과(`llm`만 SKIPPED)였다. CodeRabbit은 "No actionable comments"(`63bdad8`까지 읽었다고 요약 코멘트에 적혔다)이고 인라인 코멘트는 0개다. claude-review는 Minor 하나와 Nit 하나를 냈다. 둘째 회차라 Critical·Major만 고치므로 둘 다 고치지 않고 보류 이유를 PR 코멘트에 남겼다(회차 세기는 `merge.md` 2). Minor: `PrimaryLink.tsx`가 `@agent-os/ui` `Button`의 primary 클래스 문자열을 사본으로 들고 있어 `Button`이 바뀌면 따로 어긋나고 맞대는 검사가 없다. 보류 이유: 링크 변형을 패키지에 더하는 일은 디자인 시스템(`packages/ui`)의 결정이고 사진 비교 넷이 돈다. 이 티켓의 체크박스 밖이다. 뒤로 넘긴 일은 아래 "다음"에 적었다. Nit: `SiteList.tsx`의 본문 분기가 중첩 삼항이라 읽기 어렵다는 지적이다. 07·09가 같은 분기를 또 쓸 때 공통으로 뺀다는 앞 절의 "남겼다"와 같은 자리다.
 - **로컬 모델 시험.** 이 PR은 `web/`와 `.scratch`, 일지만 바꿔 병합 조건의 범위(`adapters/`, `core/loop.py`·`model.py`·`run.py`, `channel/`, `main.py` 등)에 들지 않아 건너뛴다.
 - **병합 방법.** 워크트리에서 열었으므로 `merge.md`의 "워크트리에서 병합할 때"대로 `gh pr merge 729 --squash --match-head-commit <HEAD>`를 친다(`--delete-branch` 없이).
 
@@ -87,5 +88,6 @@
 - 08(저장이 안 될 때와 떠날 때)은 07이 막고, 09(사이트 등록과 지우기)는 08이 막으며, 11(미리보기)은 07이 막고, 15(위젯 테스트 페이지가 사이트를 위젯 관리 서버에서 받는다)는 09가 막고, 16은 07과 15가, 17은 09와 11과 16이 막는다.
 - 07이 병합되면 08과 11이 함께 열려 나란히 돈다(08과 11이 같은 앱 파일을 고치는지는 그때 대 본다). 07과 06이 같이 만지는 `web/packages/widget-admin-client/src/clients.ts`의 `OperatorPaths`는 먼저 병합되는 쪽이 이 글자를 차지하고 뒤의 쪽이 `origin/dev`를 합쳐 푼다.
 - 스스로 남긴 일: `useSites`의 SWR 옵션 복제, `SiteList`의 `data`·`error` 분기 되풀이, 스토리 두 파일의 같은 이름 지역 함수 `SitesScreen`은 07·09가 같은 훅 꼴을 또 쓸 때 공통으로 뺄 자리다(앞 절 "남겼다"). 서버가 `agent`에 실제로 null을 내는지는 아직 보지 않았다.
+- 뒤로 넘긴 일(PR #729 claude-review 둘째 회차의 Minor): `web/apps/widget-admin-ui/components/molecules/PrimaryLink.tsx`의 `PRIMARY_LINK_CLASS`는 `@agent-os/ui` `Button` primary 변형의 클래스를 앱에 옮긴 사본이다. 디자인 시스템에 링크 모양(변형)을 더해 이 사본을 없애거나, 사본이 `Button`과 같은 값인지 맞대는 시험을 두어야 한다. 디자인 시스템을 건드리는 일이라 이 티켓 밖이다. 사본을 지금 쓰는 곳은 `LoginRequired`와 `SiteList`의 "사이트 등록" 링크다(`PrimaryLink`가 `PRIMARY_LINK_CLASS`를 내보내고 `LoginRequired`가 가져다 쓴다, 일지 앞 절). 아직 티켓이 없다.
 
 병합 뒤에 새 세션을 열 일은 없다. 결정표의 나란히 여는 묶음은 막힌 것이 없는 07·12뿐이고, 두 티켓의 세션과 워크트리가 이미 있어 중복으로 열지 않는다.
