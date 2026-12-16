@@ -199,17 +199,42 @@ describe("컨테이너 네트워크 예외의 상류", () => {
   });
 });
 
-// 바인딩의 사례 표(tests/fixtures/container_network/cases.json). 파이썬의 tests/test_main.py 와 관리 화면, 위젯, 위젯 테스트
-// 페이지의 시험이 함께 읽는다. 이 앱을 표에 더하는 일은 단독 compose 에 이 앱의 컨테이너를 더하는 티켓(portal-admin 티켓 14)이
-// 한다. 그때까지 바인딩 판정이 표와 같은 답을 내는지 이 시험이 맞댄다.
-describe("컨테이너 네트워크 예외의 바인딩 사례 표", () => {
+// 컨테이너 네트워크 예외의 사례 표(tests/fixtures/container_network/cases.json). 파이썬의 tests/test_main.py 와
+// tests/widget_admin/test_loopback.py, 관리 화면, 위젯, 위젯 테스트 페이지의 시험이 함께 읽는다. 이 앱은 듣는 주소(`binding`)를
+// 그들과 같이 읽고, 상류는 위젯 관리 서버의 서비스 이름(`widget-admin`)이 열리는 호스트인 `widget_admin_upstream` 칸을 읽는다.
+describe("컨테이너 네트워크 예외의 사례 표", () => {
   test("표가 판정의 종류를 모두 갖고 있고 이름과 자리가 코드의 것과 같다", () => {
     expect(new Set(CASES.binding.map(({ verdict }) => verdict))).toEqual(
       new Set(["ok", ...Object.keys(CASES.bindingSignals)]),
     );
+    expect(new Set(CASES.upstream.map(({ verdict }) => verdict))).toEqual(
+      new Set(["ok", ...Object.keys(CASES.upstreamSignals)]),
+    );
     expect(CASES.envName).toBe(CONTAINER_NETWORK_ENV);
     expect(CASES.markerPath).toBe(IMAGE_MARKER);
   });
+
+  test("상류 칸의 호스트는 서비스 이름 widget-admin 이고 serve 가 아니다", () => {
+    const hosts = new Set(CASES.upstream.map(({ host }) => host));
+
+    expect(hosts.has("widget-admin")).toBe(true);
+    expect(hosts.has("serve")).toBe(false);
+  });
+
+  for (const item of CASES.upstream) {
+    test(`상류: ${nameOf(item)}`, () => {
+      const found = upstreamProblem(`http://${item.host}:8100`, {
+        imageMarker: item.marker,
+        env: item.env,
+      });
+
+      if (item.verdict === "ok") {
+        expect(found).toBeNull();
+      } else {
+        expectSignals(problem(found), CASES.upstreamSignals, item);
+      }
+    });
+  }
 
   for (const item of CASES.binding) {
     test(`듣는 주소: ${nameOf(item)}`, () => {

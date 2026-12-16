@@ -1,8 +1,8 @@
-// 컨테이너 네트워크 예외의 사례 표에서 바인딩 몫만 읽는다(release-image 티켓 03의 표, portal-admin 티켓 03). 파이썬 둘과 TS
-// 앱들이 같은 표를 따로 읽는다. 표의 모양과 판정의 종류는 tests/fixtures/container_network/README.md 가 원천이다. 앱 사이
-// import 는 층 경계가 막아 읽는 자리는 앱마다 한 벌이다. 상류의 사례는 읽지 않는다. 표의 상류 호스트가 `serve` 이고 이 앱의
-// 상류는 위젯 관리 서버(`widget-admin`)라서 `tools/loopback.test.ts` 가 따로 든다. 단독 compose 에 이 앱의 컨테이너를 더하는 티켓
-// (portal-admin 티켓 14)이 이 앱을 표에 더할 때 상류 칸도 함께 맞춘다.
+// 컨테이너 네트워크 예외의 사례 표를 읽는다(release-image 티켓 03의 표, portal-admin 티켓 03과 14). 파이썬 둘과 TS 앱들이
+// 같은 표를 따로 읽는다. 표의 모양과 판정의 종류는 tests/fixtures/container_network/README.md 가 원천이다. 앱 사이 import 는
+// 층 경계가 막아 읽는 자리는 앱마다 한 벌이다. 이 앱은 표의 두 몫을 읽는다. 듣는 주소(`binding`)는 다른 앱과 같이 읽고, 상류는
+// 관리 화면과 달리 표의 `upstream`(상류 호스트가 `serve`)이 아니라 `widget_admin_upstream`(상류 호스트가 위젯 관리 서버의 서비스
+// 이름 `widget-admin`)을 읽는다. 둘은 사례의 모양이 같고 진단의 글만 호스트 이름만큼 다르다.
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -39,6 +39,9 @@ export interface NetworkCases {
   readonly markerPath: string;
   readonly binding: readonly NetworkCase[];
   readonly bindingSignals: Readonly<Record<string, Signal>>;
+  /** 상류 호스트가 위젯 관리 서버의 서비스 이름(`widget-admin`)인 사례. 표의 `widget_admin_upstream` 이다. */
+  readonly upstream: readonly NetworkCase[];
+  readonly upstreamSignals: Readonly<Record<string, Signal>>;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -119,6 +122,8 @@ function load(): NetworkCases {
     markerPath: textAt(document, "marker_path"),
     binding: casesOf(listAt(document, "binding")),
     bindingSignals: signalsOf(document, "binding_signals"),
+    upstream: casesOf(listAt(document, "widget_admin_upstream")),
+    upstreamSignals: signalsOf(document, "widget_admin_upstream_signals"),
   };
 }
 

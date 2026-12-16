@@ -7,10 +7,10 @@
  * - 시작 값 읽기(`startValues`)의 위젯 관리 서버 주소. 설정 파일(`next.config.ts`)과 시작 래퍼가 모두 같은 읽기를 지난다.
  *
  * 규칙은 관리 화면(`web/apps/admin/tools/loopback.ts`)과 같다. 앱 사이 import 는 층 경계가 막아 이 파일에 따로 든다. 바꾸면
- * 관리 화면, 위젯, 위젯 테스트 페이지의 같은 판정과 함께 고치고, 같은 판정을 내는지는 사례 표
- * (`tests/fixtures/container_network/cases.json`)가 잠근다. 이 앱을 그 표에 더하는 일은 단독 compose 에 이 앱의 컨테이너를
- * 더하는 티켓(portal-admin 티켓 14)이 한다. 그때까지 바인딩의 사례는 아래 시험이 같은 표를 읽어 맞대고, 상류의 사례는 이 앱의
- * 시험이 따로 든다(표의 상류 호스트가 `serve` 이고 이 앱의 상류는 위젯 관리 서버라서다).
+ * 관리 화면, 위젯, 위젯 테스트 페이지, `serve`, 위젯 관리 서버의 같은 판정과 함께 고치고(여섯), 같은 판정을 내는지는 사례 표
+ * (`tests/fixtures/container_network/cases.json`)가 잠근다. 듣는 주소는 `binding` 칸이고, 상류는 관리 화면의 `upstream` 칸
+ * (호스트가 `serve`)이 아니라 이 앱의 `widget_admin_upstream` 칸(호스트가 위젯 관리 서버의 서비스 이름 `widget-admin`)이다.
+ * 읽는 시험은 `tools/loopback.test.ts` 이다.
  *
  * 상류는 호스트를 `127.0.0.1` 하나로 좁힌다. Next 16.3.6 의 `rewrites` 는 목적지의 호스트 이름을 경로 틀로 컴파일해 `[::1]` 이
  * 요청마다 500 이었다(ADR 0011 의 2026-09-30 이력). 요청 때 드러날 것을 시작 값을 읽을 때 막는다.

@@ -70,13 +70,13 @@ DEFAULT_PORT = 8100
 # 데이터베이스 주소도 환경 변수로만 들어온다. 비밀번호가 든 값이라 명령줄 인자로 받지 않는다.
 DATABASE_URL_ENV = "WIDGET_ADMIN_DATABASE_URL"
 # 바인딩을 허용하는 주소 전부. 진단에 그대로 실려서, 순서가 실행마다 달라지면 운영자가 읽는 문장이
-# 달라진다. Agent OS 의 `serve`(`agent_os.main`)와 관리 화면, 위젯, 위젯 테스트 페이지가 같은 목록과
-# 같은 예외를 따로 든다. 바꾸면 다섯을 함께 고치고, 같은 판정을 내는지는
+# 달라진다. Agent OS 의 `serve`(`agent_os.main`)와 관리 화면, 위젯, 위젯 테스트 페이지, 위젯 관리
+# 화면이 같은 목록과 같은 예외를 따로 든다. 바꾸면 여섯을 함께 고치고, 같은 판정을 내는지는
 # `tests/fixtures/container_network/cases.json` 이 잠근다.
 LOOPBACK_HOSTS = ("127.0.0.1", "::1")
 # 루프백 규칙의 예외. 둘이 함께 있을 때만 `0.0.0.0` 하나가 더 허용된다. 표지 파일은 이미지를 지을 때
 # root 소유로 굽고(앱 사용자는 만들 수 없고 개발 PC 에는 그 경로가 없다) "이미지 안에서만"을,
-# compose 가 주는 환경 변수가 "명시적"을 맡는다. 이름과 경로는 다섯 프로세스가 같은 것을 쓴다.
+# compose 가 주는 환경 변수가 "명시적"을 맡는다. 이름과 경로는 여섯 프로세스가 같은 것을 쓴다.
 IMAGE_MARKER = Path("/etc/agent-os/image")
 CONTAINER_NETWORK_ENV = "AGENT_OS_CONTAINER_NETWORK"
 CONTAINER_NETWORK_HOST = "0.0.0.0"

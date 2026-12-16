@@ -527,7 +527,7 @@ def test_짓기_설정의_기본_묶음은_IMAGES와_같은_이름들이다() ->
 
 def test_짓기_설정의_기본_묶음에서_이미지_하나가_빠지면_IMAGES와_달라진다() -> None:
     text = BAKE.read_text("utf-8")
-    changed = text.replace(', "widget-admin"]', "]", 1)
+    changed = text.replace(', "widget-admin-ui"]', "]", 1)
     assert changed != text
     assert sorted(default_group_targets(changed)) != sorted(IMAGES)
 

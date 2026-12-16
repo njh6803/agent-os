@@ -215,6 +215,98 @@
       }
     }
   ],
+  "widget_admin_upstream": [
+    {
+      "marker": false,
+      "env": null,
+      "verdicts": {
+        "127.0.0.1": "ok",
+        "widget-admin": "loopback",
+        "other.example": "loopback"
+      }
+    },
+    {
+      "marker": false,
+      "env": "",
+      "verdicts": {
+        "127.0.0.1": "ok",
+        "widget-admin": "loopback",
+        "other.example": "loopback"
+      }
+    },
+    {
+      "marker": false,
+      "env": "1",
+      "verdicts": {
+        "127.0.0.1": "ok",
+        "widget-admin": "outside-image",
+        "other.example": "loopback"
+      }
+    },
+    {
+      "marker": false,
+      "env": "true",
+      "verdicts": {
+        "127.0.0.1": "invalid-env",
+        "widget-admin": "invalid-env",
+        "other.example": "invalid-env"
+      }
+    },
+    {
+      "marker": false,
+      "env": "0",
+      "verdicts": {
+        "127.0.0.1": "invalid-env",
+        "widget-admin": "invalid-env",
+        "other.example": "invalid-env"
+      }
+    },
+    {
+      "marker": true,
+      "env": null,
+      "verdicts": {
+        "127.0.0.1": "ok",
+        "widget-admin": "env-hint",
+        "other.example": "loopback"
+      }
+    },
+    {
+      "marker": true,
+      "env": "",
+      "verdicts": {
+        "127.0.0.1": "ok",
+        "widget-admin": "env-hint",
+        "other.example": "loopback"
+      }
+    },
+    {
+      "marker": true,
+      "env": "1",
+      "verdicts": {
+        "127.0.0.1": "ok",
+        "widget-admin": "ok",
+        "other.example": "container"
+      }
+    },
+    {
+      "marker": true,
+      "env": "true",
+      "verdicts": {
+        "127.0.0.1": "invalid-env",
+        "widget-admin": "invalid-env",
+        "other.example": "invalid-env"
+      }
+    },
+    {
+      "marker": true,
+      "env": "0",
+      "verdicts": {
+        "127.0.0.1": "invalid-env",
+        "widget-admin": "invalid-env",
+        "other.example": "invalid-env"
+      }
+    }
+  ],
   "binding_signals": {
     "loopback": {
       "contains": [
@@ -299,6 +391,57 @@
     "container": {
       "contains": [
         "호스트는 127.0.0.1 과 serve 만 받는다",
+        "받은 값: {host}"
+      ],
+      "excludes": [
+        "이미지 밖에서는",
+        "루프백 127.0.0.1 만"
+      ]
+    },
+    "invalid-env": {
+      "contains": [
+        "AGENT_OS_CONTAINER_NETWORK",
+        "받은 값: {env}"
+      ],
+      "excludes": [
+        "호스트는",
+        "이미지 밖에서는"
+      ]
+    }
+  },
+  "widget_admin_upstream_signals": {
+    "loopback": {
+      "contains": [
+        "호스트는 루프백 127.0.0.1 만 받는다",
+        "받은 값: {host}"
+      ],
+      "excludes": [
+        "AGENT_OS_CONTAINER_NETWORK",
+        "이미지 밖에서는"
+      ]
+    },
+    "env-hint": {
+      "contains": [
+        "호스트는 루프백 127.0.0.1 만 받는다",
+        "받은 값: {host}",
+        "AGENT_OS_CONTAINER_NETWORK=1"
+      ],
+      "excludes": [
+        "이미지 밖에서는"
+      ]
+    },
+    "outside-image": {
+      "contains": [
+        "호스트는 루프백 127.0.0.1 만 받는다",
+        "받은 값: {host}",
+        "AGENT_OS_CONTAINER_NETWORK",
+        "이미지 밖에서는 켜지지 않는다"
+      ],
+      "excludes": []
+    },
+    "container": {
+      "contains": [
+        "호스트는 127.0.0.1 과 widget-admin 만 받는다",
         "받은 값: {host}"
       ],
       "excludes": [

@@ -1,14 +1,14 @@
 # 컨테이너 네트워크 예외 픽스처
 
-`serve`, 위젯 관리 서버(`widget-admin serve`), 관리 화면, 위젯, 위젯 테스트 페이지가 이미지 안의 명시적 설정이 있을 때만 `0.0.0.0`에 묶이고, 관리 화면의 상류가 그때만 `serve`를 받는다는 것을 두 언어의 시험이 같은 표로 고정하는 자리다(release-image 티켓 03, ADR 0056 결정 "루프백 규칙의 예외"). 다섯 프로세스가 같은 규칙을 따로 들고 있으므로(앱 사이 import는 층 경계가 막는다), 한 곳의 판정만 바뀌면 그 곳의 시험이 빨개지게 하는 것이 이 표의 일이다. 선례는 `tests/fixtures/site_file/`이다.
+`serve`, 위젯 관리 서버(`widget-admin serve`), 관리 화면, 위젯, 위젯 테스트 페이지, 위젯 관리 화면이 이미지 안의 명시적 설정이 있을 때만 `0.0.0.0`에 묶이고, 관리 화면의 상류가 그때만 `serve`를, 위젯 관리 화면의 상류가 그때만 위젯 관리 서버의 서비스 이름 `widget-admin`을 받는다는 것을 두 언어의 시험이 같은 표로 고정하는 자리다(release-image 티켓 03, portal-admin 티켓 14, ADR 0056 결정 "루프백 규칙의 예외"). 여섯 프로세스가 같은 규칙을 따로 들고 있으므로(앱 사이 import는 층 경계가 막는다), 한 곳의 판정만 바뀌면 그 곳의 시험이 빨개지게 하는 것이 이 표의 일이다. 선례는 `tests/fixtures/site_file/`이다.
 
-읽는 시험은 `tests/test_main.py`(`serve`의 `--host`), `tests/widget_admin/test_loopback.py`(`widget-admin serve`의 `--host`. 진단의 까닭 줄 하나만 `serve`와 다르다), `web/apps/admin/tools/loopback.test.ts`·`start.test.ts`·`start.spawn.test.ts`·`next.config.test.ts`(관리 화면의 `--hostname`과 상류), `web/apps/widget/tools/start.test.ts`·`start.spawn.test.ts`(위젯의 `--hostname`), `web/apps/portal/server/config.test.ts`(위젯 테스트 페이지의 `portal.host`)다. 파이썬은 `binding`만 읽고, 상류는 TS만 가진다.
+읽는 시험은 `tests/test_main.py`(`serve`의 `--host`), `tests/widget_admin/test_loopback.py`(`widget-admin serve`의 `--host`. 진단의 까닭 줄 하나만 `serve`와 다르다), `web/apps/admin/tools/loopback.test.ts`·`start.test.ts`·`start.spawn.test.ts`·`next.config.test.ts`(관리 화면의 `--hostname`과 상류), `web/apps/widget/tools/start.test.ts`·`start.spawn.test.ts`(위젯의 `--hostname`), `web/apps/portal/server/config.test.ts`(위젯 테스트 페이지의 `portal.host`), `web/apps/widget-admin-ui/tools/loopback.test.ts`·`start.test.ts`·`start.spawn.test.ts`(위젯 관리 화면의 `--hostname`과 상류)다. 파이썬은 `binding`만 읽고, 상류는 TS만 가진다. 상류의 칸은 둘이다. `upstream`은 관리 화면이 읽고(호스트 `serve`), `widget_admin_upstream`은 위젯 관리 화면이 읽는다(호스트 `widget-admin`). 둘은 사례의 모양과 판정의 종류가 같고, 진단의 글(`upstream_signals`, `widget_admin_upstream_signals`)만 열리는 호스트 이름만큼 다르다.
 
 ## 입력
 
 - `marker`: 표지 파일 `/etc/agent-os/image`가 있는가. 판정은 이 값을 인자로 받는 순수 함수이고, 표지 파일을 실제로 읽는 길은 이미지를 띄우는 시험(티켓 07·08·09)이 본다.
 - `env`: 환경 변수 `AGENT_OS_CONTAINER_NETWORK`의 값. `null`은 없음이다.
-- `verdicts`: 호스트 → 판정의 종류. `binding`은 듣는 주소(`--host`, `--hostname`, `portal.host`)를, `upstream`은 관리 화면의 상류 `AGENT_OS_UPSTREAM`의 호스트를 뜻한다.
+- `verdicts`: 호스트 → 판정의 종류. `binding`은 듣는 주소(`--host`, `--hostname`, `portal.host`)를, `upstream`은 관리 화면의 상류 `AGENT_OS_UPSTREAM`의 호스트를, `widget_admin_upstream`은 위젯 관리 화면의 상류 `WIDGET_ADMIN_UI_SERVER_URL`의 호스트를 뜻한다.
 
 ## 판정의 종류
 

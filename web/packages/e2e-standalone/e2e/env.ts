@@ -5,7 +5,7 @@ import { delimiter } from "node:path";
 import { received } from "@agent-os/e2e-stack";
 
 // 입력. 이미지의 이름공간과 태그. 둘 다 주면 이미지를 짓지 않고 그 이미지로 띄운다(첫 판을 지켜보는 세션이 레지스트리에서
-// 받은 이미지로 같은 시험을 돌린다. 명세 Testing Decisions 의 넷째). 둘 다 없으면 저장소에서 이미지 다섯을 지어 지역 이름공간
+// 받은 이미지로 같은 시험을 돌린다. 명세 Testing Decisions 의 넷째). 둘 다 없으면 저장소에서 이미지 여섯을 지어 지역 이름공간
 // `LOCAL_NAMESPACE` 와 `LOCAL_VERSION` 으로 띄운다. 하나만 주면 던진다.
 export const NAMESPACE_ENV = "AGENT_OS_STANDALONE_NAMESPACE";
 export const VERSION_ENV = "AGENT_OS_STANDALONE_VERSION";
@@ -43,6 +43,11 @@ export const ORIGIN = "https://localhost";
  * 주소(`127.0.0.1`)로 열지만 준비가 지은 인증서의 SAN 에 그 주소가 있다.
  */
 export const ADMIN_ORIGIN = "https://127.0.0.1:8443";
+/**
+ * 프록시가 위젯 관리 화면용 포트(호스트의 8444, 컨테이너 안의 9444)로 여는 위젯 관리 화면. 운영자가 쓰는 길이고 ADMIN_ORIGIN 과
+ * 같은 인증서를 쓴다.
+ */
+export const WIDGET_ADMIN_UI_ORIGIN = "https://127.0.0.1:8444";
 /** 서버의 127.0.0.1 에만 발행하는 관리 화면의 3000. 프록시를 거치지 않는다. */
 export const ADMIN_DIRECT_ORIGIN = "http://127.0.0.1:3000";
 

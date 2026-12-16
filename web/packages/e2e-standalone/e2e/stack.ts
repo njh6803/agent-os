@@ -1,20 +1,21 @@
 /**
- * 단독 배포 e2e 의 준비(globalSetup, release-image 티켓 09). 지은 이미지 다섯과 배포 파일 묶음(`deploy/standalone/`)을 04 의
+ * 단독 배포 e2e 의 준비(globalSetup, release-image 티켓 09). 지은 이미지 여섯과 배포 파일 묶음(`deploy/standalone/`)을 04 의
  * 도구(`tools/release.py bundle`)로 묶어 임시 폴더에 풀고, 운영자가 채울 것(인증서와 키, 사이트 파일, 위젯 테스트 페이지
  * 설정과 개인 키, 환경 변수 파일)을 시험 값으로 채워 `docker compose up` 으로 띄운다. 뜬 뒤 배포 안내가 운영자에게 시키는
  * 것과 같은 서버 명령(`docker compose exec serve agent-os operator system-admin <이름>`)으로 시스템 관리자 계정을 만든다.
  * 비밀번호는 표준 입력으로 넣는다. 시험이 끝나면 그 실행이 만든 컨테이너,
  * 볼륨, 네트워크를 지운다.
  *
- * - 이미지: 이름공간과 태그를 환경 변수로 받으면(`NAMESPACE_ENV`, `VERSION_ENV`) 그 이미지로 띄운다. 없으면 저장소에서 다섯을
- *   지어 `LOCAL_NAMESPACE`/`LOCAL_VERSION` 으로 띄운다. PostgreSQL 은 묶음의 compose 가 digest 로 고정한 공식 이미지를 받고,
+ * - 이미지: 이름공간과 태그를 환경 변수로 받으면(`NAMESPACE_ENV`, `VERSION_ENV`) 그 이미지로 띄운다. 없으면 저장소에서 여섯을
+ *   지어 `LOCAL_NAMESPACE`/`LOCAL_VERSION` 으로 띄운다(serve, 관리 화면, 위젯, 위젯 테스트 페이지, 위젯 관리 서버,
+ *   위젯 관리 화면이다). PostgreSQL 은 묶음의 compose 가 digest 로 고정한 공식 이미지를 받고,
  *   migrate 는 serve 와 같은 이미지다(postgres-foundation 티켓 02). 위젯 쪽도 PostgreSQL 이 하나 더 있고 widget-admin-migrate 는 위젯 관리 서버와 같은 이미지다(widget-admin-server 티켓 04).
  * - 픽스처: serve 에는 모델 없이 정해진 답을 내는 `echo` 에이전트를 넣는다. 길은 시험만 쓰는 덧씌움 `compose.fixtures.yaml`
  *   의 일회용 서비스다. serve 와 같은 이미지에 플러그인 볼륨을 붙여 `cp` 로 복사하므로 이름 있는 볼륨의 첫 채움(이미지의
  *   내용을 소유자째 복사)을 깨지 않는다. 그 파일은 이 패키지가 가진다.
  * - 거두기: 프로젝트 이름이 실행마다 새로 지어져(`agent-os-e2e-<무작위>`) `down --volumes` 가 그 실행의 것만 지운다. 이미지는
  *   지우지 않는다(다음 실행의 캐시다).
- * - 발행 포트는 배포 파일 묶음의 것 그대로(443, 80, 관리 화면용 8443, 127.0.0.1:3000)라 같은 포트를 쓰는 다른 실행이 있으면
+ * - 발행 포트는 배포 파일 묶음의 것 그대로(443, 80, 관리 화면용 8443, 위젯 관리 화면용 8444, 127.0.0.1:3000)라 같은 포트를 쓰는 다른 실행이 있으면
  *   시작에서 던진다.
  */
 
@@ -67,7 +68,7 @@ const LOGS = join(PACKAGE, "test-results");
 const OVERLAY = join(PACKAGE, "compose.fixtures.yaml");
 const NO_IPV6_OVERLAY = join(PACKAGE, "compose.no-ipv6.yaml");
 const SOURCE_LABEL = "agent-os-e2e";
-const PUBLISHED_PORTS = [443, 80, 8443, 3000];
+const PUBLISHED_PORTS = [443, 80, 8443, 8444, 3000];
 // 준비가 만드는 시스템 관리자 계정의 이름(소문자 3~32자).
 const ACCOUNT_NAME = "e2e-operator";
 
@@ -106,7 +107,7 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
     let downFailure: string | undefined;
     try {
       if (compose !== undefined) {
-        // 로그를 못 남겨도 배치는 내려야 한다. 남은 컨테이너가 443·80·8443·3000 을 쥐면 다음 실행이 포트 확인에서 막힌다.
+        // 로그를 못 남겨도 배치는 내려야 한다. 남은 컨테이너가 443·80·8443·8444·3000 을 쥐면 다음 실행이 포트 확인에서 막힌다.
         try {
           const logs = await compose.call(["logs", "--no-color", "--timestamps"], MINUTE_MS);
           mkdirSync(LOGS, { recursive: true });
@@ -235,12 +236,12 @@ async function requireFreePorts(): Promise<void> {
   }
   if (busy.length > 0) {
     throw new Error(
-      `호스트의 포트 ${busy.join(", ")} 를 다른 프로세스가 듣고 있다. 단독 배포는 443, 80, 8443, 127.0.0.1:3000 에 발행한다. 비운 뒤 다시 친다`,
+      `호스트의 포트 ${busy.join(", ")} 를 다른 프로세스가 듣고 있다. 단독 배포는 443, 80, 8443, 8444, 127.0.0.1:3000 에 발행한다. 비운 뒤 다시 친다`,
     );
   }
 }
 
-/** 이름공간과 태그를 고른다. 둘 다 환경 변수로 받았으면 그대로 쓰고, 없으면 저장소에서 다섯을 짓는다. */
+/** 이름공간과 태그를 고른다. 둘 다 환경 변수로 받았으면 그대로 쓰고, 없으면 저장소에서 여섯을 짓는다. */
 async function imagesToRun(): Promise<{ namespace: string; version: string }> {
   const given = process.env[NAMESPACE_ENV];
   const tag = process.env[VERSION_ENV];
@@ -259,12 +260,14 @@ async function imagesToRun(): Promise<{ namespace: string; version: string }> {
     widgetRepository,
     portalRepository,
     widgetAdminRepository,
+    widgetAdminUiRepository,
   ] = await Promise.all([
     repositoryName("serve"),
     repositoryName("admin"),
     repositoryName("widget"),
     repositoryName("portal"),
     repositoryName("widget-admin"),
+    repositoryName("widget-admin-ui"),
   ]);
   const name = (repository: string): string => `${LOCAL_NAMESPACE}/${repository}:${LOCAL_VERSION}`;
   const label = [
@@ -312,6 +315,7 @@ async function imagesToRun(): Promise<{ namespace: string; version: string }> {
     web("widget", widgetRepository),
     web("portal", portalRepository),
     python("widget-admin", widgetAdminRepository),
+    web("widget-admin-ui", widgetAdminUiRepository),
   ]);
   return { namespace: LOCAL_NAMESPACE, version: LOCAL_VERSION };
 }
