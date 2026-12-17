@@ -26,8 +26,8 @@ file = "web/apps/widget-admin-ui/lib/site-form/state.ts"
 old = '''      if (state.saving) {
         return state;
       }
-      return { ...state, form: { ...state.form, ...action.patch }, justSaved: false };'''
-new = '''      return { ...state, form: { ...state.form, ...action.patch }, justSaved: false };'''
+      const form = { ...state.form, ...action.patch };'''
+new = '''      const form = { ...state.form, ...action.patch };'''
 
 [[mutation]]
 name = "저장을 보내는 동안에도 되돌리기를 받으면 되돌리기 사례가 빨갛다"
@@ -38,8 +38,10 @@ expect_output = ["expected '주문, 배송, 환불을 물어보세요.' to be '�
 
 [[mutation.edit]]
 file = "web/apps/widget-admin-ui/lib/site-form/state.ts"
-old = '''      return state.saving ? state : { ...state, form: state.saved };'''
-new = '''      return { ...state, form: state.saved };'''
+old = '''      return state.saving
+        ? state
+        : { ...state, form: state.saved, errors: NO_ERRORS, notice: null, focus: null };'''
+new = '''      return { ...state, form: state.saved, errors: NO_ERRORS, notice: null, focus: null };'''
 
 [[mutation]]
 name = "저장이 되어도 기준선을 새 값으로 바꾸지 않으면 저장한 뒤에도 바뀐 칸이 남는 사례가 빨갛다"
@@ -60,12 +62,13 @@ name = "고쳐도 저장했다는 안내를 지우지 않으면 다음 바뀜까
 runner = "vitest"
 tests = ["apps/widget-admin-ui/lib/site-form/state.test.ts"]
 expect = "red"
-expect_output = ["state.test.ts:31:80"]
+expect_output = ["state.test.ts:32:80"]
 
 [[mutation.edit]]
 file = "web/apps/widget-admin-ui/lib/site-form/state.ts"
-old = '''      return { ...state, form: { ...state.form, ...action.patch }, justSaved: false };'''
-new = '''      return { ...state, form: { ...state.form, ...action.patch } };'''
+old = '''        notice: noticeAfterEdit(state.notice, errors, form),
+        justSaved: false,'''
+new = '''        notice: noticeAfterEdit(state.notice, errors, form),'''
 
 # --- 저장 요청의 본문(lib/site-form/form.ts) -----------------------------------------------------------------------
 

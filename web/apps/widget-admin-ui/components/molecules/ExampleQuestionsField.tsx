@@ -15,6 +15,8 @@ interface ExampleQuestionsFieldProps {
   readonly locked: boolean;
   readonly onChange: (values: readonly string[]) => void;
   readonly help: string;
+  /** 줄마다의 오류. 키는 0부터 센 줄의 순번이다. */
+  readonly errors?: ReadonlyMap<number, string>;
 }
 
 export function ExampleQuestionsField({
@@ -26,6 +28,7 @@ export function ExampleQuestionsField({
   locked,
   onChange,
   help,
+  errors,
 }: ExampleQuestionsFieldProps) {
   const full = values.length >= max;
   return (
@@ -43,6 +46,7 @@ export function ExampleQuestionsField({
               label={`예시 질문 ${String(at + 1)}`}
               hideLabel
               value={value}
+              error={errors?.get(at) ?? null}
               readOnly={locked}
               onChange={(next) => {
                 onChange(values.map((old, index) => (index === at ? next : old)));

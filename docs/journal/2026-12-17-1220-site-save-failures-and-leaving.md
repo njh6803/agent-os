@@ -1,0 +1,70 @@
+# 2026-12-17 (12:20) 위젯 관리 화면의 사이트 화면에서 저장 실패의 표시와 바뀐 채 떠날 때의 확인을 더한다 (portal-admin 티켓 08)
+
+브랜치 `feature/08-save-failures-and-leaving-with-changes`, 워크트리 `.claude/worktrees/08-save-failures-and-leaving-with-changes`. 모델 Sonnet 5.5. 한 세션이 컨텍스트 압축을 한 번 거치며 구현부터 셀프 리뷰까지 했다.
+
+## 사용자 프롬프트
+
+지시문으로 연 세션이다. 사용자가 붙여 넣은 지시문의 요지는 아래와 같다.
+
+> 사용자: `.claude/skills/implement/SKILL.md` 를 읽어 그대로 따른다. … 인자: .scratch/portal-admin/issues/08-save-failures-and-leaving-with-changes.md
+
+범위는 "PR과 병합까지"다. 병합은 워크트리 사본의 `next-session` `merge.md`의 "워크트리에서 병합할 때"를 따른다. 티켓 11이 같은 화면의 사진 정답을 건드리므로 08이 병합된 뒤에 간다. 무거운 실행(전체 pytest, 전체 pre-commit, 사진 정답 갱신)은 중재 세션에 순서를 청해서 한다는 지시도 있었다. 중간에 "작업 중에 문제가 발생했습니다. 중단된 지점부터 이어서 계속해 주세요."라는 이어가기 요청이 한 번 있었다. 사용자의 정정이나 방향 전환은 없었다.
+
+## 셀프 리뷰(`/code-review`)와 고친 것
+
+범위는 base `754a3be4`(`origin/dev`), 수정한 파일 21, 커밋 0, 미추적 파일 31(사진 정답 12장 포함). 표준 축(sonnet, high)과 명세 축을 서브에이전트로 나란히 돌렸다. 전체 시험과 전체 검사는 중재 세션이 순서를 쥐고 있어 두 축에 돌리지 말라고 했고, 두 축은 읽기와 파일 단위 확인만 했다. 아래 판정은 보고의 말을 코드와 소스에서 직접 열어 확인한 뒤 한 것이다.
+
+- **고쳤다, Major: 새로 읽기가 실패해도 양식이 낡은 값으로 다시 섰다(표준 축).** `SitePage.reload()`가 `site.mutate()`의 반환값이 `undefined`가 아닌지로 성공을 가렸다. swr 2.5.1의 `internalMutate`는 재검증이 끝난 뒤 `get().data`를 돌려주어 읽기가 실패해도 낡은 캐시가 돌아온다(소스를 읽었다. `config-context-ext53wcz.mjs` 285행, 세션이 직접 열어 확인했다). 그러면 `generation`이 올라 운영자가 고친 값이 사라진다. `hooks/queries/site`에 `useReloadSite`를 더해 `readSite`를 직접 부르고, 성공해야 읽은 값을 넣고 `true`를, 예외면 `false`를 돌려주게 했다. 새 시험 "새로 읽지 못하면 바뀜을 버리지 않고 저장 띠의 글과 새로 불러오기가 그대로 남는다"가 단언한다(`SitePage.failure.test.tsx` 10건 통과, 손으로 쳤다). 변이 19번(`catch`가 `true`를 돌려준다)을 넣으면 그 시험이 `Unable to find an accessible element with the role "textbox"`로 빨갛다(손으로 먼저 넣어 출력을 보고 표지를 정했고, `mutate.py … 19`가 기대대로 빨강이라고 알렸다).
+- **고쳤다, 주소 판정 주석이 사실보다 넓었다(표준 축 Minor).** `address.ts`의 "세 자리가 같은 판정"은 사례 표에 든 입력에만 맞는다. `https://999.1.1.1/`, `https://1.2.3.4.5/`, `https://xn--/`는 서버 `url_problem`이 받고(`uv run --project widget-admin python`으로 쳤다) 화면은 `not_url`로 막는다(`node`로 `address.ts`를 불러 쳤다). 주석을 표에 든 입력으로 한정하고 갈리는 입력을 적었다. 사례 표에 넣으면 서버를 읽는 시험이 빨개지므로 넣지 않고 티켓 08에 메모로 넘겼다. 같은 자리의 "`trim()`은 그 반대"는 `trim()`이 U+001C~001F와 U+0085를 자르지 않고 U+FEFF를 자른다고 고쳤다(시험 파일의 주석도 같게 고쳤다. 서버 쪽은 05 일지의 진술이고 이번에 다시 재지 않았다).
+- **고쳤다, 접근성(표준 축 Minor).** `RadioGroup`의 `<fieldset aria-invalid>`는 암묵적 역할이 `group`이라 허용되는 속성이 아니다. 걷고 오류 글은 `aria-describedby`로만 잇는다(코드를 읽은 판단이고, 라디오 묶음의 오류는 스토리의 axe가 밟지 않아 돌려 보지 않았다).
+- **고쳤다, Nit 셋.** "청한 자리"를 "요청한 자리"로(`state.ts`, `SiteEditor.tsx`, `state.test.ts`의 글), `address.test.ts`의 보이지 않는 U+FEFF를 `﻿` 이스케이프로, `signedout.test.tsx`의 `visibilityState` 정리를 `afterEach`로 옮겼다. 위치가 밀린 변이 표지를 `114:11`로 고치고 변이 17·18을 번호를 골라 돌려 기대대로 빨강을 봤다(손으로 쳤다). 프로브 README 새 행의 "한 줄씩"은 "한 곳씩"으로 바로잡고 열아홉으로 고쳤다.
+- **고쳤다, 티켓 표기(명세 축 a1).** 다른 done 티켓 열은 수용 기준이 `[x]`이고 07만 `[ ]`였다(`grep`으로 셌다). 08의 수용 기준을 `[x]`로 바꿨다.
+- **남겼다, 뒤로 가기(`popstate`)는 막지 않는다(명세 축 a2).** 명세 "바뀜, 저장 띠, 떠날 때"는 이 예외를 적지 않았다. 링크 누름만 가로채는 설계라 뒤로 가기는 새 방식이 필요하다. 티켓 08 끝에 "08이 남긴 메모"로 적었고 PR 본문에도 적는다. 시험이 없는 것은 막지 않는 동작이라서다.
+- **남겼다, `unverified`에서도 화면을 지킨다(명세 축 b).** 명세는 로그인이 끝난 답만 말하지만 양식을 잃지 않는 쪽이라 두었고, 시험(`signedout.test.tsx` 넷째)이 단언한다. 티켓 메모에 같이 적었다.
+- **남겼다, `name_taken` 글(명세 축 a3).** 사이트 이름 칸이 이 화면에 없어 닿지 않고, 글은 09 티켓의 수용 기준에 이미 있다(`09-site-register-and-delete.md` 23행을 열어 확인했다).
+- **남겼다, 시험 틈(표준 축 Minor).** `Dialog`의 "Esc는 포커스가 창 밖이어도 닫는다"와 "막을 눌러도 닫지 않는다", leaveGuard의 "내려받기와 같은 주소 링크는 막지 않는다"를 밟는 시험이 없다. 동작은 구현이 하고 있으나 단언이 없다는 보고를 받았고 이번에는 시험을 더하지 않았다.
+- **남겼다, 냄새(표준 축, 판단 항목).** `Dialog.tsx`는 관리 화면 앱의 사본이다(주석이 밝혔고 앱 사이 import를 막는 층 경계가 까닭이다). 주소 상한 2000과 `PORTAL_ONLY`의 되풀이, `focusOn`의 id 문자열, `visibleErrors`와 `changed.size`의 되풀이, `useUnsavedHold`·`useUnsavedHeld`의 이름 차이, `SiteEditor`가 맡은 일의 수는 모두 읽을 만한 크기라 두었다. `SitePage.stories.tsx`의 `leaving?: boolean`은 스토리 전용 칸이라 두었다.
+- **남겼다, 엣지.** 거절 줄이 모두 가려진 칸에만 있으면(포털에 담지 않는 사이트) 저장 띠가 "칸 0개를 고친다."로 뜰 수 있다는 보고다. 서버가 담지 않는 사이트의 포털 칸을 거절하는 길이 있는지 열어 보지 않았고 어림이다.
+
+반영으로 새로 쓴 사실 문장(PR 직전 리뷰에 밀 주장): 'swr 2.5.1의 `mutate()`는 다시 읽기가 실패해도 낡은 값을 돌려주어 성공과 실패를 가를 수 없다'(`hooks/queries/site/index.ts` 머리 주석. 소스를 읽은 것이고 돌려 재지 않았다), '`https://999.1.1.1/`·`https://1.2.3.4.5/`·`https://xn--/`는 서버가 받고 화면은 `not_url`이다'(`address.ts` 머리 주석과 티켓 메모. 두 쪽에 넣어 돌렸다), '`trim()`은 U+001C~001F와 U+0085를 자르지 않고 U+FEFF를 자른다'(`address.ts`와 `address.test.ts` 주석. 서버 쪽 `strip()`과의 비교는 코드 주석이 05 일지를 따른 것이고 이번에 재지 않았다), '`fieldset`(역할 `group`)에는 `aria-invalid`를 달 수 없다'(`RadioGroup.tsx` 주석. WAI-ARIA 1.2의 허용 역할 목록을 기억으로 적은 것이고 원문을 열어 보지 않았다), '뒤로 가기는 막지 않는다. 막는 길은 기록을 건드리는 방식이라 짓지 않았다'(티켓 메모. 설계 판단이고 재지 않았다).
+
+## 변이 확인
+
+`.scratch/portal-admin/probes/site_failure_mutations.toml`(변이 열아홉)을 더했다. 규칙 시험(`violations.test.ts`, `state.test.ts`, `address.test.ts`)과 화면 시험(`SitePage.failure/leave/signedout.test.tsx`)은 구현을 지은 뒤에 써서 빨강을 본 적이 없었다(`implement` 스킬). 대상은 칸을 고치면 그 칸의 오류만 지우기, 되돌리면 오류 지우기, 거절되면 첫 오류의 탭 고르기와 포커스, 칸으로 읽지 못하는 줄이 요청 실패로 보이기, 보이지 않는 칸의 오류 거르기, 주소 칸을 떠날 때의 검사, 저장 띠가 사라질 때의 포커스, 떠날 때 링크 거르기(조합 키, 새 탭)와 통과 표지와 브라우저 닫기 확인, 창의 Esc와 Tab, 문이 바뀜을 붙잡아 두는 것, 새로 읽지 못했을 때 바뀜을 버리지 않기다.
+
+- 처음 돌린 열여덟은 모두 기대대로 빨갰다. 표지는 변이를 넣어 돌린 실패 출력에서 고른 단언의 머리 줄이나 위치(`파일:줄:열`)다. 어느 변이에도 나올 수 없는 임시 표지를 넣은 스크래치 사본으로 도구가 내는 실패 출력을 먼저 읽어 골랐다(세션이 손으로 쳤다).
+- 열아홉째는 셀프 리뷰가 짚은 Major(새로 읽기가 실패해도 양식이 다시 선다)를 막은 변이다. 고치기 전의 시험은 이 길을 밟지 않았다. 변이를 손으로 한 번 넣어 출력(`Unable to find an accessible element with the role "textbox"`)을 본 뒤 표지를 정했고, `mutate.py … 19`가 기대대로 빨강이라고 알렸다.
+- 시험 파일이 4줄 밀려 위치 표지를 옮긴 17·18번과, 08이 `state.ts`를 고쳐 원문이 0번이 된 07의 변이 표 셋(`site_edit_mutations.toml`의 1·2·4번. 아래 "커밋 시도")도 번호를 골라 돌렸고 모두 기대대로 빨강이었다. 4번은 08이 `state.test.ts`에 한 줄을 더해 위치 표지가 `31:80`에서 `32:80`으로 밀려 있었고, 처음에는 `!! 어긋남 — 표지 없음`으로 알려 고쳤다.
+- 변이 표 둘 모두 `mutate.py --check`가 원문이 한 번씩이라고 알렸다(07의 표 11, 08의 표 19).
+- 전체 표를 한 번에 돌린 실행은 없다. 중재 세션이 순서를 쥐어 번호를 골라 돌렸다. 17·18·19와 07의 1·2·4를 번호로 돌렸고, 나머지(1~16번)는 처음 돌린 열여덟에서 빨강을 본 뒤 코드를 건드린 곳이 없는 것으로 읽었으나 다시 돌려 보지는 않았다.
+
+## 확인한 것
+
+아래는 이 PC에서 손으로 친 명령의 결과다. 셀프 리뷰 반영(새로 읽기, 주소 주석, 접근성, 서식)을 마친 뒤의 것을 적는다.
+
+- `pnpm -C web exec vitest run apps/widget-admin-ui/components/pages/SitePage.failure.test.tsx`: 10건 통과. `SitePage.signedout.test.tsx`와 `lib/site-form`을 함께 친 실행은 6 파일 148건 통과.
+- `pnpm -C web exec prettier --check`와 `eslint`(바뀐 파일 열 개): 서식과 린트 모두 문제 없음. `pnpm -C web run typecheck`: 종료 0.
+- 사진 비교: 위젯 관리 화면 정답에 새 파일 12장(저장 실패, 충돌, 떠날 때의 확인 창 × 폭 둘 × 모드 둘)을 `:update`로 더했고 기존 정답은 바뀌지 않았다. 갱신 뒤 비교 실행은 62건 통과, 2.2분이었다. 사진 몇 장은 열어 보았으나 12장을 모두 열어 보지는 않았다.
+- e2e: `e2e/site-save.e2e.ts`는 새 시험 둘을 더해 통과했다(파일 하나로 쳤다). 앱 전체 e2e(`pnpm -C web/apps/widget-admin-ui exec playwright test`)는 중재 세션의 순서를 받아 한 번 쳤고 11건 통과, 1.1분이었다(셀프 리뷰 반영을 마친 뒤의 코드다). 중간에 순서가 엇갈려 한 번 시작했다가 바로 멈춘 실행이 있고, 그 결과는 쓰지 않았다.
+- `uv run python tools/plan_table.py --check`: 종료 0. 티켓을 `done`으로 바꿨고 `.scratch/plan.md`는 바뀌지 않았다(포털 관리 기능에 아직 열린 티켓이 있다).
+- `uv run python tools/sibling_overlap.py`: 번호 겹침과 함께 고친 파일 없음. `git fetch origin` 뒤 `origin/dev`는 `754a3be4` 그대로여서 rebase하지 않았다.
+- 파이썬: `tests/widget_admin/test_address.py`(`READERS`에 화면이 든다)와 사례 표는 첫 커밋 시도의 `pytest`가 통과했다(아래).
+
+## 커밋 시도
+
+중재 세션이 순서를 쥐고 있어, 전체 검사(`run_checks.py`)를 두 번 시작했다가 안내에 따라 중단했다. 첫 번째는 중재 세션이 끝냈고 두 번째는 안내를 받자마자 내가 멈췄다. 두 번 모두 결과를 근거로 쓰지 않았다. "[커밋 시작]"을 받아 친 첫 커밋의 pre-commit은 `ruff` 둘, `check-notes`, `check-ticket`, `lint-imports`, `zizmor`, `check-instructions`, `check-type-escapes`, `pyright` 둘(61.5·63.1초), `run-hooks`(83.3초), `web-verify`(449.7초), `pytest`(871.0초), 마크다운 표, 줄 구분 문자, 따옴표 인용이 모두 `Passed`였고, 마지막 `mutation tables`(`check-mutations`) 하나만 빨갰다. 08이 `state.ts`의 줄 모양을 바꾸자 07의 변이 표 `site_edit_mutations.toml`의 원문 셋이 0번이 됐다는 알림이었다("부모 판에서 맞던 원문을 이 커밋이 깼다"). 원문 셋을 현재 `state.ts`의 같은 코드로 고치고(뜻은 그대로) 위의 "변이 확인"대로 `mutate.py`를 번호를 골라 손으로 다시 돌려 확인했다. 건너뛴 검사는 없다. 두 번째 커밋의 결과는 커밋 뒤 PR 본문에 적는다(이 일지가 그 커밋에 들어가므로 결과를 미리 적을 수 없다).
+
+## 회고
+
+후보 둘: 승인 1, 기각 1, 넘김 0. 넘긴 것이 없어 사용자에게 묻지 않았다.
+
+1. **승인(회차를 더함).** 첫 커밋의 pre-commit이 몇 초짜리 변이 표 검사를 `web-verify`와 `pytest` 약 25분 뒤에야 돌려, 07의 낡은 표 원문 때문에 빨개질 커밋도 그 시간을 쓴 뒤에 멈췄다. 사건은 위 "커밋 시도"의 첫 시도다(`mutate.py --check`는 몇 초에 같은 문제를 알릴 수 있었는데 커밋 전에 치지 않았다). 층은 `.pre-commit-config.yaml`의 훅 순서로 이미 처방돼 있다. 같은 일을 다룬 열린 항목 `precommit-cheap-checks-after-slow`(`queue_open_rows.py --search`로 찾았다)가 있어 새 항목을 쓰지 않고 그 승인 줄에 6회차와 이 일지의 파일명을 더했다. 5회차를 넘겨 chore가 반영할 몫이다. 4회차(widget-login-state 07)와 같은 꼴이다.
+2. **기각.** 셀프 리뷰 표준 축이 `SitePage.reload()`가 swr `mutate()`의 반환값으로 성공을 가린 Major를 잡았다. 리뷰가 잡도록 둔 기준이고 리뷰가 제 몫을 한 것이라 회차로 세지 않는다. 검사로 옮길 수 있는 꼴이 아니고(swr 소스를 읽어야 아는 사실) 표준에 더할 새 판단 기준도 아니다.
+
+만료할 항목은 `tools/queue_open_rows.py`에서 없었다.
+
+## 다음
+
+- 커밋 뒤 PR(`dev`로)을 열고 PR 본문에 아래를 적는다: 뒤로 가기 단추는 막지 않는다(티켓 08 끝 메모), 화면의 주소 판정과 서버가 갈리는 입력 셋(같은 메모), `unverified`에서도 화면을 지키는 동작, 07에서 이어받은 Minor(`ChoiceCards`·`CheckField`·`RadioGroup`의 `cursor-pointer`와 hover가 저장하는 동안에도 남는다. 값은 막혀 있어 동작은 맞고 모양만이다)와 고정폭 칸 미반영, 시험 틈(`Dialog`의 Esc 포커스 밖과 막 누름, leaveGuard의 내려받기 링크). 첫 `@coderabbitai review` 코멘트, `get_status`, 봇 회차, 병합은 `merge.md`의 "워크트리에서 병합할 때"를 따른다.
+- 티켓 11이 같은 화면의 사진 정답을 건드리므로 08이 병합된 뒤에 간다.
+- 회차 5 이상인 열린 항목 가운데 이 세션이 더한 `precommit-cheap-checks-after-slow`(6회차)는 chore가 반영할 몫이다.

@@ -2,7 +2,8 @@
 
 import { describe, expect, test } from "vitest";
 import { siteFixture } from "../../testing/site";
-import { changedOf, initialState, reduce } from "./state";
+import { changedOf, initialState, reduce, rejectedOf, type EditorState } from "./state";
+import { errorCount } from "./violations";
 
 const start = () => initialState(siteFixture());
 
@@ -102,14 +103,147 @@ describe("저장이 되었다는 답이 오면", () => {
 });
 
 describe("저장되지 못했다는 답이 오면", () => {
-  test("칸이 풀리고 고친 값은 그대로 남는다", () => {
-    const sending = reduce(reduce(start(), { type: "edit", patch: { intro: "고친 글" } }), {
+  const sending = () =>
+    reduce(reduce(start(), { type: "edit", patch: { intro: "고친 글" } }), {
       type: "save-started",
     });
-    const state = reduce(sending, { type: "not-saved" });
+
+  test("칸이 풀리고 고친 값은 그대로 남는다", () => {
+    const state = reduce(sending(), { type: "not-saved", outcome: { kind: "failed" } });
     expect(state.saving).toBe(false);
     expect(state.form.intro).toBe("고친 글");
     expect(state.justSaved).toBe(false);
     expect(changedOf(state).size).toBe(1);
+  });
+
+  test("요청 실패, 저장 번호가 다름, 로그인이 끝남은 저장 띠의 글만 정하고 칸의 오류는 만들지 않는다", () => {
+    for (const kind of ["failed", "conflict", "signed-out"] as const) {
+      const state = reduce(sending(), { type: "not-saved", outcome: { kind } });
+      expect(state.notice).toBe(kind);
+      expect(errorCount(state.errors)).toBe(0);
+      expect(state.focus).toBeNull();
+      expect(state.tab).toBe("basic");
+    }
+  });
+
+  test("칸이 거절됐으면 그 칸의 오류를 세우고 첫 오류의 탭을 고르고 그 칸에 포커스를 요청한다", () => {
+    const outcome = rejectedOf([
+      { field: "body.tab_title", reason: "too_long", site: null, message: "x" },
+      { field: "body.login_url", reason: "not_url", site: null, message: "x" },
+    ]);
+    const state = reduce(sending(), { type: "not-saved", outcome });
+    expect(state.notice).toBe("rejected");
+    expect(state.errors.fields.get("login_url")).toBe("https://로 시작하는 완전한 주소를 넣는다.");
+    expect(state.errors.fields.get("tab_title")).toBe("100자까지 적을 수 있다.");
+    expect(state.tab).toBe("login");
+    expect(state.focus).toEqual({ kind: "field", field: "login_url" });
+    expect(state.saving).toBe(false);
+    expect(state.form.intro).toBe("고친 글");
+  });
+
+  test("화면이 글을 정하지 못하는 거절은 요청 실패로 읽는다", () => {
+    const outcome = rejectedOf([
+      { field: "body.theme", reason: "malformed", site: null, message: "x" },
+    ]);
+    expect(outcome).toEqual({ kind: "failed" });
+  });
+});
+
+describe("저장 띠와 칸의 오류는", () => {
+  const rejected = (): EditorState => {
+    const outcome = rejectedOf([
+      { field: "body.agent", reason: "required", site: null, message: "x" },
+      { field: "body.intro", reason: "too_long", site: null, message: "x" },
+    ]);
+    const edited = reduce(start(), { type: "edit", patch: { agent: "", intro: "고친 글" } });
+    return reduce(reduce(edited, { type: "save-started" }), { type: "not-saved", outcome });
+  };
+
+  test("그 칸의 값을 고치면 그 칸의 오류만 사라진다", () => {
+    const state = reduce(rejected(), { type: "edit", patch: { agent: "새 이름" } });
+    expect([...state.errors.fields.keys()]).toEqual(["intro"]);
+    expect(state.notice).toBe("rejected");
+  });
+
+  test("마지막 오류가 사라지면 저장 띠의 거절 글도 거둔다", () => {
+    const fixed = reduce(reduce(rejected(), { type: "edit", patch: { agent: "새 이름" } }), {
+      type: "edit",
+      patch: { intro: "짧은 글" },
+    });
+    expect(errorCount(fixed.errors)).toBe(0);
+    expect(fixed.notice).toBeNull();
+  });
+
+  test("다른 계정이 먼저 고쳤다는 글은 값을 고쳐도 남는다", () => {
+    const conflict = reduce(reduce(start(), { type: "edit", patch: { intro: "고친 글" } }), {
+      type: "not-saved",
+      outcome: { kind: "conflict" },
+    });
+    expect(reduce(conflict, { type: "edit", patch: { intro: "또 고침" } }).notice).toBe("conflict");
+  });
+
+  test("저장을 다시 시작하면 거둔다. 칸의 오류는 새 답이 올 때까지 남는다", () => {
+    const state = reduce(rejected(), { type: "save-started" });
+    expect(state.notice).toBeNull();
+    expect(errorCount(state.errors)).toBe(2);
+  });
+
+  test("되돌리기로 모두 사라진다", () => {
+    const state = reduce(rejected(), { type: "revert" });
+    expect(state.notice).toBeNull();
+    expect(errorCount(state.errors)).toBe(0);
+    expect(state.focus).toBeNull();
+  });
+
+  test("저장이 되면 모두 사라진다", () => {
+    const state = reduce(rejected(), { type: "saved", site: siteFixture({ save_number: "8" }) });
+    expect(state.notice).toBeNull();
+    expect(errorCount(state.errors)).toBe(0);
+  });
+
+  test("포커스를 옮기고 나면 요청한 것을 거둔다", () => {
+    expect(reduce(rejected(), { type: "focus-handled" }).focus).toBeNull();
+  });
+});
+
+describe("주소 칸을 떠날 때의 검사는", () => {
+  test("어긋나면 그 칸의 오류를 세우되 저장 띠는 바꾸지 않고 탭도 옮기지 않는다", () => {
+    const state = reduce(start(), {
+      type: "address-checked",
+      field: "contact_url",
+      problem: "not_url",
+    });
+    expect(state.errors.fields.get("contact_url")).toBe(
+      "https://로 시작하는 완전한 주소를 넣는다.",
+    );
+    expect(state.notice).toBeNull();
+    expect(state.focus).toBeNull();
+    expect(state.tab).toBe("basic");
+  });
+
+  test("너무 길면 주소인 칸의 상한을 싣는다", () => {
+    const state = reduce(start(), {
+      type: "address-checked",
+      field: "login_url",
+      problem: "too_long",
+    });
+    expect(state.errors.fields.get("login_url")).toBe("2,000자까지 적을 수 있다.");
+  });
+
+  test("맞으면 아무것도 바꾸지 않는다", () => {
+    const state = start();
+    expect(reduce(state, { type: "address-checked", field: "contact_url", problem: null })).toBe(
+      state,
+    );
+  });
+
+  test("칸을 고치면 오류가 사라진다", () => {
+    const wrong = reduce(start(), {
+      type: "address-checked",
+      field: "contact_url",
+      problem: "not_url",
+    });
+    const state = reduce(wrong, { type: "edit", patch: { contact_url: "https://a.example/" } });
+    expect(errorCount(state.errors)).toBe(0);
   });
 });

@@ -1,53 +1,24 @@
 // 사이트 하나의 화면에서 설정을 고치고 저장한다(portal-admin 티켓 07). 주 이음매다. 페이지를 jsdom 에 그리고 HTTP 만 MSW 가 받는다.
-// 저장이 되지 못한 까닭을 화면에 보이는 것은 티켓 08 이라 여기서는 양식이 그대로 남고 칸이 풀리는 것까지만 본다.
+// 저장이 되지 못한 까닭의 표시는 `SitePage.failure.test.tsx`, 바뀐 채 떠날 때의 확인은 `SitePage.leave.test.tsx` 가 본다. 여기서는
+// 양식이 그대로 남고 칸이 풀리는 것까지만 본다.
 
 import { screen, waitFor, within } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { describe, expect, test } from "vitest";
 import { StartValuesProvider } from "../../hooks/links";
-import { envelope, network, operatorPath } from "../../testing/network";
+import { envelope, network } from "../../testing/network";
 import { renderPage } from "../../testing/render";
-import { siteFixture, type Site } from "../../testing/site";
+import { siteFixture } from "../../testing/site";
+import {
+  openSite,
+  SITE_PATH,
+  saveBar,
+  serveSave,
+  serveSite,
+  tab,
+  VALUES,
+} from "../../testing/sitePage";
 import { SitePage } from "./SitePage";
-
-const VALUES = {
-  adminAddress: "https://admin.example.com:8443/",
-  portalAddress: "https://visit.example.com/portal/",
-};
-
-const SITE_PATH = () => operatorPath("/sites/help-center");
-
-function serveSite(site: Site = siteFixture()): void {
-  network.use(http.get(SITE_PATH(), () => HttpResponse.json(site)));
-}
-
-/** 저장 요청이 받은 본문을 쌓는다. 응답은 `reply` 가 정한다. */
-function serveSave(reply: (body: unknown) => Response | Promise<Response>): unknown[] {
-  const bodies: unknown[] = [];
-  network.use(
-    http.put(SITE_PATH(), async ({ request }) => {
-      const body: unknown = await request.json();
-      bodies.push(body);
-      return reply(body);
-    }),
-  );
-  return bodies;
-}
-
-async function openSite() {
-  const user = userEvent.setup();
-  renderPage(
-    <StartValuesProvider values={VALUES}>
-      <SitePage name="help-center" />
-    </StartValuesProvider>,
-  );
-  await screen.findByRole("heading", { name: "help-center" });
-  return user;
-}
-
-const tab = (name: RegExp | string) => screen.getByRole("tab", { name });
-const saveBar = () => screen.queryByRole("group", { name: "저장" });
 
 describe("처음 열면", () => {
   test("머리에 사이트 이름과 위젯 이름과 마지막으로 바꾼 때와 계정이 선다", async () => {
@@ -220,6 +191,18 @@ describe("되돌리기는", () => {
       "support-bot",
     );
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  test("누르던 단추가 저장 띠와 함께 사라져도 포커스가 문서 맨 앞으로 가지 않고 고른 탭에 선다", async () => {
+    serveSite();
+    const user = await openSite();
+    await user.click(tab("글"));
+    await user.type(screen.getByRole("textbox", { name: /^소개 한 줄/ }), "!");
+
+    await user.click(screen.getByRole("button", { name: "되돌리기" }));
+
+    expect(saveBar()).toBeNull();
+    expect(document.activeElement).toBe(tab("글"));
   });
 });
 
@@ -504,6 +487,19 @@ describe("저장은", () => {
     expect(screen.queryByText("바뀜")).toBeNull();
     // 저장한 탭이 그대로다.
     expect(tab("글").getAttribute("aria-selected")).toBe("true");
+  });
+
+  test("저장이 끝나 저장 띠가 사라져도 포커스가 문서 맨 앞으로 가지 않고 고른 탭에 선다", async () => {
+    serveSite();
+    serveSave(() => HttpResponse.json(siteFixture({ save_number: "8" })));
+    const user = await openSite();
+    await user.click(tab("글"));
+    await user.type(screen.getByRole("textbox", { name: /^소개 한 줄/ }), "!");
+
+    await user.click(screen.getByRole("button", { name: "저장" }));
+
+    await screen.findByText(/저장했다/);
+    expect(document.activeElement).toBe(tab("글"));
   });
 
   test("저장했다는 안내는 다음 바뀜까지 남고 칸을 고치면 사라진다", async () => {

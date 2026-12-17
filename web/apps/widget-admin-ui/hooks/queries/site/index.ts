@@ -1,6 +1,8 @@
-// 사이트 하나를 읽고 저장하는 훅(portal-admin 티켓 07). 읽은 것은 SWR 이 든다. 저장이 되면 서버가 돌려준 사이트를 같은 키에 넣어,
+// 사이트 하나를 읽고 저장하는 훅(portal-admin 티켓 07·08). 읽은 것은 SWR 이 든다. 저장이 되면 서버가 돌려준 사이트를 같은 키에 넣어,
 // 목록에서 돌아왔다가 다시 열 때 저장하기 전의 값이 잠깐 보이지 않게 한다. 다만 화면은 처음 받은 값으로 양식을 세우고 다시 확인해
-// 온 값으로는 다시 세우지 않는다. 그 사이 다른 계정이 저장했다면 낡은 저장 번호로 저장하게 되어 충돌로 거절되고, 그 길은 티켓 08이 맡는다.
+// 온 값으로는 다시 세우지 않는다. 그 사이 다른 계정이 저장했다면 낡은 저장 번호로 저장하게 되어 충돌로 거절되고, 화면이 "새로 불러오기"로
+// 읽은 값을 새로 받아(`useReloadSite`) 양식을 다시 세운다(`SitePage`). SWR 의 `mutate()` 는 다시 읽기가 실패해도 낡은 값을 돌려주어
+// (swr 2.5.1 의 `internalMutate` 가 재검증 뒤에 `get().data` 를 돌려주는 것을 소스에서 읽었다) 성공과 실패를 가를 수 없으므로 직접 읽는다.
 
 import { useCallback } from "react";
 import useSWR, { useSWRConfig } from "swr";
@@ -17,6 +19,23 @@ export function useSite(name: string) {
     revalidateOnReconnect: false,
     shouldRetryOnError: false,
   });
+}
+
+/**
+ * 사이트를 서버에서 새로 읽어 읽은 값으로 넣는 처리기. 새로 읽었으면 true, 읽지 못했으면 false 이고 읽은 값은 그대로다.
+ * 읽지 못했을 때 화면이 바뀜을 버리지 않으려고 성공 여부를 이 값으로 가른다.
+ */
+export function useReloadSite(name: string): () => Promise<boolean> {
+  const { mutate } = useSWRConfig();
+  return useCallback(async () => {
+    try {
+      const fresh = await readSite(name);
+      await mutate(siteKeys.one(name), fresh, { revalidate: false });
+      return true;
+    } catch {
+      return false;
+    }
+  }, [mutate, name]);
 }
 
 /** 저장을 보내는 처리기. 저장이 되면 읽은 값을 서버가 돌려준 사이트로 바꾼다. */

@@ -5,10 +5,10 @@
 ## 읽는 자리
 
 - 위젯 관리 서버: `tests/widget_admin/test_address.py`. 판정과 까닭을 함께 견준다
-- 위젯 관리 화면: 티켓 08이 그 앱의 시험에 더한다. 판정과 까닭을 함께 견준다
+- 위젯 관리 화면: `web/apps/widget-admin-ui/lib/site-form/address.test.ts`. 판정과 까닭을 함께 견준다
 - 위젯: `web/packages/widget-ui/src/lib/address.test.ts`. 판정만 견준다. 위젯은 통과하지 못한 주소를 없는 것으로 다룰 뿐 까닭을 보이지 않기 때문이다
 
-세 자리 가운데 이 표를 읽지 않는 자리를 잡는 시험은 `tests/widget_admin/test_address.py`에 있다. 화면의 시험 파일이 생기면 그 시험이 그 파일도 이 표를 읽는지 본다(읽는 파일의 목록은 그 시험의 `READERS`다).
+세 자리 가운데 이 표를 읽지 않는 자리를 잡는 시험은 `tests/widget_admin/test_address.py`에 있다. 화면의 시험 파일도 이 표를 읽는지 그 시험이 함께 본다(읽는 파일의 목록은 그 시험의 `READERS`다).
 
 ## 모양
 
