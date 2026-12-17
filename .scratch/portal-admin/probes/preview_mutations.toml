@@ -1,0 +1,227 @@
+# portal-admin 티켓 11(양식 옆의 미리보기)의 변이 표. 미리보기의 규칙 시험(lib/preview/screen.test.ts, view.test.ts)과 화면 시험
+# (SitePage.preview.test.tsx), 스토리 시험(SitePreview.stories.tsx)은 구현을 지은 뒤에 써서 빨강을 본 적이 없다. 규칙 하나하나가
+# 그 시험의 어느 단언에 묶였는지 변이마다 그 규칙 하나만 바꿔 본다. 표지는 변이를 넣어 돌린 실패 출력에서 고른 단언의 실패 문구다.
+#   PYTHONUTF8=1 uv run python tools/mutate.py .scratch/portal-admin/probes/preview_mutations.toml [번호 ...]
+# 네트워크를 타지 않는다. `uv sync` 와 `pnpm -C web install` 이 된 체크아웃에서 돈다. 스토리 시험(변이 15·16)은 Chromium 이 필요하다.
+#
+# 표에 없는 것: `previewSettingsOf` 의 `mode: form.mode === "device" ? null : form.mode` 를 `mode: form.mode` 로 바꾸는 변이는 넣지
+# 않았다. 위젯이 설정을 읽는 길(`readWidgetSettings`)은 목록 밖의 값("device")을 없는 것(null)으로 되돌리고 문제 목록에만 한 줄을
+# 더하는데, `previewSettingsOf` 는 그 문제 목록을 버린다. 그래서 바꾼 코드와 원래 코드는 같은 값을 내고 어떤 시험도 갈 수 없다
+# (돌려 보니 24건이 모두 초록이었다). 그 줄은 "기기 설정을 따른다"가 위젯 설정의 값이 아님을 코드에 적어 두는 구실만 한다.
+
+[runner.vitest]
+command = ["pnpm", "exec", "vitest", "run"]
+cwd = "web"
+judge = "vitest"
+
+[runner.storybook-narrow]
+command = ["pnpm", "exec", "vitest", "run", "--project", "widget-admin-storybook-narrow"]
+cwd = "web"
+judge = "vitest"
+
+# --- 처음 밝기를 따르는 밝기 단추(lib/preview/view.ts) --------------------------------------------------------------
+
+[[mutation]]
+name = "기기 설정을 따른다를 어둡게로 읽으면 처음 밝기 사례가 빨갛다"
+runner = "vitest"
+tests = ["apps/widget-admin-ui/lib/preview/view.test.ts"]
+expect = "red"
+expect_output = ["expected true to be false // Object.is equality"]
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/lib/preview/view.ts"
+old = '''  return mode === "dark";'''
+new = '''  return mode !== "light";'''
+
+[[mutation]]
+name = "처음 밝기를 고쳐도 밝기 단추가 따라가지 않으면 옮겨 가는 사례가 빨갛다"
+runner = "vitest"
+tests = ["apps/widget-admin-ui/lib/preview/view.test.ts"]
+expect = "red"
+expect_output = ["expected { mode: 'light', dark: false, …(1) } to deeply equal { mode: 'dark', dark: true, …(1) }"]
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/lib/preview/view.ts"
+old = '''  return view.mode === mode ? view : { ...view, mode, dark: darkOf(mode) };'''
+new = '''  return view;'''
+
+[[mutation]]
+name = "보는 상태를 고르면 밝기를 풀어 버리면 밝기를 지키는 사례가 빨갛다"
+runner = "vitest"
+tests = ["apps/widget-admin-ui/lib/preview/view.test.ts"]
+expect = "red"
+expect_output = ["expected { mode: 'light', dark: false, …(1) } to deeply equal { mode: 'light', dark: true, …(1) }"]
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/lib/preview/view.ts"
+old = '''  return { ...view, state };'''
+new = '''  return { ...view, state, dark: false };'''
+
+# --- 양식의 값과 보는 상태를 화면 부품의 입력으로(lib/preview/screen.ts) ---------------------------------------------
+
+[[mutation]]
+name = "요청 글자 수 상한을 줄이면 긴 예시 질문이 모두 보이는 사례가 빨갛다"
+runner = "vitest"
+tests = ["apps/widget-admin-ui/lib/preview/screen.test.ts"]
+expect = "red"
+expect_output = ["expected 40 to be 100 // Object.is equality"]
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/lib/preview/screen.ts"
+old = '''export const PREVIEW_REQUEST_CHARS = 100;'''
+new = '''export const PREVIEW_REQUEST_CHARS = 40;'''
+
+[[mutation]]
+name = "로그인 시간이 끝남에서 질문을 막지 않으면 막힌 질문 사례가 빨갛다"
+runner = "vitest"
+tests = ["apps/widget-admin-ui/lib/preview/screen.test.ts"]
+expect = "red"
+expect_output = ["expected false to be true // Object.is equality"]
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/lib/preview/screen.ts"
+old = '''    sendBlocked: state === "logged-out" || state === "expired",'''
+new = '''    sendBlocked: state === "logged-out",'''
+
+[[mutation]]
+name = "로그인 시간이 끝남에서도 로그인 줄을 세우면 실제 위젯과 같은 입력 사례가 빨갛다"
+runner = "vitest"
+tests = ["apps/widget-admin-ui/lib/preview/screen.test.ts"]
+expect = "red"
+expect_output = ["expected { Object (kind, button) } to be null"]
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/lib/preview/screen.ts"
+old = '''  } else if (loginButton !== null && state !== "expired") {'''
+new = '''  } else if (loginButton !== null) {'''
+
+[[mutation]]
+name = "전문이 없어도 고지 확인 덮개를 세우면 설정이 올바르지 않은 화면 사례가 빨갛다"
+runner = "vitest"
+tests = ["apps/widget-admin-ui/lib/preview/screen.test.ts"]
+expect = "red"
+expect_output = ["expected { acknowledging: false, …(1) } to be null"]
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/lib/preview/screen.ts"
+old = '''      gate: gating && !gateless ? { acknowledging: false, onAcknowledge: noop } : null,'''
+new = '''      gate: gating ? { acknowledging: false, onAcknowledge: noop } : null,'''
+
+[[mutation]]
+name = "설정이 올바르지 않은 화면에도 로그인 줄을 그리면 그 사례가 빨갛다"
+runner = "vitest"
+tests = ["apps/widget-admin-ui/lib/preview/screen.test.ts"]
+expect = "red"
+expect_output = ["expected { Object (kind, button) } to be null"]
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/lib/preview/screen.ts"
+old = '''    login: gateless ? { ...login, line: null } : login,'''
+new = '''    login,'''
+
+[[mutation]]
+name = "밝기 단추를 누를 때 서버에 요청을 보내면 서버에 묻지 않는 사례가 빨갛다"
+runner = "vitest"
+tests = ["apps/widget-admin-ui/components/pages/SitePage.preview.test.tsx"]
+expect = "red"
+expect_output = ['+   "http://localhost:3000/operator/ping",']
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/components/organisms/SiteEditor.tsx"
+old = '''    setView(chooseBrightness(view, brightness));'''
+new = '''    void fetch("http://localhost:3000/operator/ping");
+    setView(chooseBrightness(view, brightness));'''
+
+# --- 미리보기 칸(components/organisms/PreviewPanel.tsx, SiteEditor.tsx) ---------------------------------------------
+
+[[mutation]]
+name = "위젯을 감싼 요소에서 inert 를 빼면 가리는 법 사례가 빨갛다"
+runner = "vitest"
+tests = ["apps/widget-admin-ui/components/pages/SitePage.preview.test.tsx"]
+expect = "red"
+expect_output = ["expected false to be true // Object.is equality"]
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/components/organisms/PreviewPanel.tsx"
+old = '''        <div aria-hidden="true" inert style={WIDGET_BOX}>'''
+new = '''        <div aria-hidden="true" style={WIDGET_BOX}>'''
+
+[[mutation]]
+name = "위젯을 감싼 요소에서 aria-hidden 을 빼면 가리는 법 사례가 빨갛다"
+runner = "vitest"
+tests = ["apps/widget-admin-ui/components/pages/SitePage.preview.test.tsx"]
+expect = "red"
+expect_output = ["expected null to be 'true' // Object.is equality"]
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/components/organisms/PreviewPanel.tsx"
+old = '''        <div aria-hidden="true" inert style={WIDGET_BOX}>'''
+new = '''        <div inert style={WIDGET_BOX}>'''
+
+[[mutation]]
+name = "감싼 요소의 밀도를 촘촘으로 주면 보통 밀도 사례가 빨갛다"
+runner = "vitest"
+tests = ["apps/widget-admin-ui/components/pages/SitePage.preview.test.tsx"]
+expect = "red"
+expect_output = ["expected 'compact' to be 'regular' // Object.is equality"]
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/components/organisms/PreviewPanel.tsx"
+old = '''            data-density="regular"'''
+new = '''            data-density="compact"'''
+
+[[mutation]]
+name = "창 안에서도 칸의 제목을 그리면 창의 제목이 하나라는 사례가 빨갛다"
+runner = "vitest"
+tests = ["apps/widget-admin-ui/components/pages/SitePage.preview.test.tsx"]
+expect = "red"
+expect_output = ['Found multiple elements with the role "heading" and name "미리보기"']
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/components/organisms/PreviewPanel.tsx"
+old = '''  const titled = placement === "beside";'''
+new = '''  const titled = placement.length > 0;'''
+
+[[mutation]]
+name = "밝기 단추가 보는 값을 바꾸지 않으면 어둡게 사례가 빨갛다"
+runner = "vitest"
+tests = ["apps/widget-admin-ui/components/pages/SitePage.preview.test.tsx"]
+expect = "red"
+expect_output = ["expected 'light' to be 'dark' // Object.is equality"]
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/components/organisms/SiteEditor.tsx"
+old = '''    setView(chooseBrightness(view, brightness));'''
+new = '''    setView(view);'''
+
+# --- 스토리 시험(Chromium) -------------------------------------------------------------------------------------------
+
+[[mutation]]
+name = "창을 바깥 요소의 가운데 정렬로 되돌리면 좁은 폭에서 제목이 화면 위로 잘리는 스토리가 빨갛다"
+runner = "storybook-narrow"
+tests = ["apps/widget-admin-ui/components/pages/SitePreview.stories.tsx"]
+expect = "red"
+expect_output = ["expected -91 to be greater than or equal to 0"]
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/components/molecules/Dialog.tsx"
+old = '''    <div className={`fixed inset-0 z-20 flex overflow-y-auto ${fill ? "p-2" : "p-4"}`}>'''
+new = '''    <div className={`fixed inset-0 z-20 flex items-center justify-center overflow-y-auto ${fill ? "p-2" : "p-4"}`}>'''
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/components/molecules/Dialog.tsx"
+old = '''        className={`relative m-auto flex w-full flex-col gap-4'''
+new = '''        className={`relative flex w-full flex-col gap-4'''
+
+[[mutation]]
+name = "전역 CSS 가 공유 패키지의 CSS 를 들이지 않으면 규칙 없는 클래스로 미리보기 스토리가 빨갛다"
+runner = "storybook-narrow"
+tests = ["apps/widget-admin-ui/components/pages/SitePreview.stories.tsx"]
+expect = "red"
+expect_output = ["규칙 없는 클래스 min-h-0"]
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/styles/widget-admin-ui.css"
+old = '''@import "@agent-os/widget-ui/source.css";
+@source "../app";'''
+new = '''@source "../app";'''

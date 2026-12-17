@@ -3,9 +3,13 @@
  * 판정자가 pages·templates 와 next·react 만 들이게 막아 여기서 싣지 않는다(관리 화면 앱의 `styles/admin.css` 와 같은 모양).
  * 디자인 토큰 CSS 를 들이고 앱의 소스를 덮는다. 디자인 토큰 CSS 는 `source(none)` 이고 패키지의 소스만 덮으므로, 앱의 소스에만
  * 있는 클래스는 아래 `@source` 가 없으면 CSS 를 만들지 않는다.
+ * 미리보기(portal-admin 티켓 11)가 그리는 위젯의 화면 부품은 공유 패키지 `@agent-os/widget-ui` 에 있다. 그 소스는 패키지가
+ * 내보내는 `source.css` 한 줄이 훑게 한다. 그 줄이 빠지면 빌드는 통과하고 위젯은 규칙 없는 클래스로 그려진다. 그 실수는
+ * 미리보기를 그리는 스토리의 시험이 잡는다(미리보기의 afterEach 의 클래스 판정).
  *
  * 글꼴 CSS 는 여기 들이지 않는다. 자기 문서에 선언하는 쪽(WidgetAdminScreen)이 따로 싣는다.
  */
 @import "@agent-os/ui/theme.css";
+@import "@agent-os/widget-ui/source.css";
 @source "../app";
 @source "../components";
