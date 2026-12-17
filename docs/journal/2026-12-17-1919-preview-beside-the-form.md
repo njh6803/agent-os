@@ -131,3 +131,53 @@ PR 본문은 이미 앞 세션이 정리해 둔 "정직하게 적을 것"(화면
 
 open-session을 부른다 2026-12-17T12:51:51Z (둘째 인계, `PR 연 뒤`)
 인계 못함 PR 연 뒤: `open_session.ps1`이 같은 폴더 오류("새 세션 화면의 입력창 묶음에서 폴더 경로를 찾지 못했다. 보내지 않았다.")로 보내지 않고 멈췄다(`page=` 뒤, 21:52 KST. 앞 세션의 두 번에 이은 세 번째 같은 오류다). 제목을 되돌리고 이 세션에서 위 "둘째 인계" 절의 남은 일을 잇는다. 새 세션 화면에 지시문이 남아 있을 수 있으니 사람이 보내지 말고 지워야 한다(보내면 같은 브랜치의 세션이 둘이 된다).
+
+## 봇 회차와 병합
+
+반영 커밋 `e0edb2db`(전체 pre-commit이 한 번에 모두 통과, 736.7초. 중재 세션 슬롯)를 푸시하고 `@coderabbitai review`를 남겼다. 이 푸시로 돈 검사가 모두 초록이었다(`tools/wait_ci.py 735`, `llm`만 건너뜀).
+
+- claude-review는 이번이 2회차라 Critical·Major만 고치는데 없었다. Minor 하나와 Nit 둘은 모두 보류했다. Minor는 `lib/preview/screen.ts`가 `ConnectedWidget`의 상태별 입력을 손으로 따라 쓴다는 것이다.
+- CodeRabbit은 이번이 첫 리뷰였고(앞 푸시는 "수동 요청 필요"로 건너뛰었다) Minor 둘을 냈다. 좁은 폭에서 연 창을 넓힌 뒤 닫으면 포커스가 본문에 남는다는 것과, `SitePreview.stories.tsx`에 문서 다크 스토리가 없다는 것이다. 둘 다 보류했다. 앞의 것은 열린 창을 두고 폭을 바꾸는 드문 길이고, 뒤의 것은 `SitePage.stories.tsx`의 `ChangedDark`가 다크 문서에서 양식 옆 칸까지 그린다(그 파일을 열어 `globals: { mode: "dark" }`를 확인했다. 칸이 그려지는지는 스토리를 열어 보지 않았고 코드로 읽었다).
+- 보류 이유를 지적마다 PR 코멘트로 남겼다(코멘트 7809951623).
+- 병합 직전 `git fetch origin` 뒤 `git log HEAD..origin/dev`가 비어 09(등록 화면)는 dev에 아직 없었다. 그래서 등록 화면의 미리보기는 09가 붙인다(티켓 09의 26번째 줄이 그렇게 적고 있다).
+- 로컬 모델 시험은 해당이 없다. 변경이 `docs/constitution/operations.md`가 적은 범위(`adapters/`, `core/loop.py`·`model.py`·`run.py`, `channel/`, `main.py`, 로컬 모델 시험 자신, `langchain-openai`·`openai`의 판)에 닿지 않는다.
+- 병합: `gh pr merge 735 --squash --match-head-commit e0edb2db`, 병합 커밋 `f9c2e24a`(2026-12-17T14:56Z). `git fetch --prune origin`이 `origin/feature/11-preview-beside-the-form`을 걷었고 `git ls-remote --exit-code --heads`가 2로 끝나 원격 브랜치는 없다. 주 체크아웃 미갱신: 루트는 dev.
+
+## 회고
+
+후보 넷, 승인 둘, 기각 둘, 넘김 0. 사용자에게 묻지 않았다.
+
+- **기각: 부하에서만 빨간 `handler.test.ts`.** 이 변경에서 전체 pre-commit이 세 번 돌아 두 번(첫 판과 일지만 바꾼 커밋) `apps/portal/server/handler.test.ts`의 "고지 확인 끝점의 다른 메서드는 405 와 Allow 로 답한다"가 503(TimeoutError)으로 빨갰고 따로 돌리면 67건이 4초에 통과했다. 같은 종류는 닫힌 0306이 "사례마다 원인을 갈라 고친다"에서 받아들이는 쪽으로 닫은 것이라 새 사례는 일지에만 적는다(열린 `docs-only-commit-precommit-slow-again`의 승인 줄도 "시간 시험의 몫은 0306이 받아들인 종류라 세지 않고"라고 적는다). 이 파일이 같은 일로 `.scratch/retro-queue/`에 든 적은 없다(`handler.test`로 찾았다).
+- **승인, 이미 열린 항목의 3회차: 인계 열기가 폴더 경로를 읽지 못해 네 번 멈췄다.** 사건: `tools/open_session.ps1`이 이 브랜치에서 11:34Z, 11:40Z, 12:51Z에, 병합 뒤 다음 세션(09)을 열 때 2026-12-18 00:03(KST)에 같은 문구("새 세션 화면의 입력창 묶음에서 폴더 경로를 찾지 못했다")로 보내기 전에 멈췄다. 처방은 열린 `open-session-folder-path-not-read`의 것이다(고침이라 사건 하나로 반영한다). 그 항목의 승인 줄에 3회차를 더했다. 열린 PR 734(portal-login 명세 검토)가 같은 항목에 같은 날 17:15의 사건을 2회차로 더하므로 이 일지의 사건이 그 다음이다. 두 PR이 같은 줄을 고쳐 나중에 병합하는 쪽이 글자 충돌을 푼다(`sibling_overlap`가 알렸다).
+- **승인, 새 항목: 감시가 요청을 하나도 보지 못하는 시험이 통과했다.** 사건: `SitePage.preview.test.tsx`의 "서버에 아무것도 묻지 않는다"가 `vi.spyOn(globalThis, "fetch")`를 썼는데 `openapi-fetch`가 클라이언트를 만들 때 `fetch`를 쥐어 스파이는 처음부터 아무것도 보지 못했다. 아무 일이 없어도 통과했고, 셀프 리뷰의 두 축은 이것을 보지 못했다. PR 직전 리뷰(CodeRabbit CLI 서브에이전트)가 낸 다른 지적("처음 그림을 못 잰다")을 고치려 스파이에 "사이트 읽기가 잡힌다"는 양성 대조를 붙이자 0으로 빨개서 드러났다. 층: `CODING_STANDARDS.md`의 판단 기준 한 줄이 후보다. 요청을 스파이로 지켜보는 시험이 "감시가 실제 요청 하나를 본다"는 양성 대조를 하는지는 문법이 정하지 않아 린터가 판정하지 못한다. 같은 이름의 `CLAUDE.md` 환경 함정 줄("검사 도구가 내가 생각하는 것을 실제로 봤는지")은 검사 도구를 말하고 시험 안의 감시는 말하지 않는다. 더하는 것이라 회차를 센다. 새 항목 `test-spy-without-positive-control`(1회차)을 대기열에 썼다.
+- **기각: 이름을 바꾼 뒤 변이 표의 원문이 어긋난다.** `onDark`를 `onBrightness`로 바꾸자 표 두 변이의 `old` 문자열이 옛 코드를 가리켰다. 이 자리는 `tools/mutate.py --check`와 pre-commit의 `mutation tables`(`--staged`)가 "원문이 정확히 한 번 있는지"를 이미 판정한다. 이 세션은 `--check`를 먼저 쳐 그 판정을 받았다.
+
+## 다음
+
+다음 작업: `.scratch/portal-admin/issues/09-site-register-and-delete.md`(`ready-for-agent`, 막는 티켓 06·08이 모두 done). 이 PR이 병합되어 `PreviewPanel`·`PreviewDialog`·`previewScreenOf`·`chooseBrightness`가 dev에 있다. 09의 수용 기준 한 줄(26번째)이 등록 화면에도 같은 미리보기를 붙이라고 한다. 비운 칸마다 위젯의 기본값으로 그리고, 위젯의 이름과 에이전트가 모두 비어 있으면 위젯 머리에 흐린 "위젯의 이름"을 둔다.
+
+뒤로 넘긴 일(PR 735 코멘트 7809951623과 이 일지의 보류가 원천):
+
+- **미리보기의 입력 짓기를 위젯 쪽과 공유한다.** `lib/preview/screen.ts`의 `loginViewOf`와 `previewScreenOf`가 `ConnectedWidget`의 상태별 입력을 손으로 따라 쓴다(claude-review Minor). 위젯 규칙이 바뀌면 미리보기가 조용히 어긋난다. 입력을 짓는 순수 함수를 `@agent-os/widget-ui`로 옮겨 두 앱이 쓰는 후속 티켓 감이다. 새 티켓은 아직 쓰지 않았다.
+- **좁은 폭 창의 포커스.** 미리보기 창을 연 채 폭을 넓혀 머리 단추가 숨은 뒤 창을 닫으면 포커스가 문서 본문에 남는다(CodeRabbit Minor). `Dialog`의 닫을 때 포커스 규칙과 `SiteEditor`가 걸린다. 사례와 변이를 붙여야 한다.
+- **디자인과 다른 두 곳.** "화면 가득"은 폭만 채우고 위젯 틀 높이는 520px(넓은 폭의 칸과 같다), 닫기는 제목 줄의 X 대신 아래 "닫기" 단추다(위 셀프 리뷰 절의 남긴 것).
+- **낮은 창에서 `@split:sticky` 칸의 아래쪽이 잘릴 수 있다**(대략 790px 미만, 재지 않은 어림이다).
+
+### 다음 세션 지시문(09)
+
+```
+다음 작업: .scratch/portal-admin/issues/09-site-register-and-delete.md. 사이트를 등록하고 지우는 화면을 더한다. 등록 화면의 양식 옆에도 11이 만든 미리보기를 붙인다(수용 기준 26번째 줄)
+다음 단계: 구현
+어디서: 새 세션. 주 체크아웃 미갱신이라 Skill 도구로 tidy-checkouts를 먼저 돌고 그 뒤 주 체크아웃에서 브랜치를 따지 않고 EnterWorktree(name은 09-site-register-and-delete)로 새 워크트리에 먼저 들어가 거기서 브랜치를 바꾼다
+시작 프롬프트: /implement .scratch/portal-admin/issues/09-site-register-and-delete.md
+브랜치: feature/09-site-register-and-delete
+모델: Sonnet 5.5 / high
+읽을 것: 병합된 PR 735(병합 커밋 f9c2e24a)의 SiteEditor.tsx, PreviewPanel.tsx, PreviewDialog.tsx와 lib/preview/
+이어받을 상태: PR 735가 병합됐다. 위 뒤로 넘긴 일은 이 티켓의 수용 기준이 아니라 하지 않는다
+확인할 선행 조건: 주 체크아웃 미갱신: 루트는 dev
+이번 요청 범위: PR과 병합까지
+```
+
+open-session을 부른다 2026-12-18T00:03(KST). `open_session.ps1`이 `fired=`와 `page=` 뒤 같은 폴더 오류("새 세션 화면의 입력창 묶음에서 폴더 경로를 찾지 못했다. 보내지 않았다.")로 멈췄다(위 회고의 넷째). 지시문은 보내지 않은 채 새 세션 화면에 남았고 모델은 고르지 않았다. 같은 파일로 다시 돌리지 않았다. 사람이 그 화면의 환경에서 폴더가 `agent`인 환경을 고르고 모델을 Sonnet 5.5 / high로 맞춰 보내거나, 지워도 된다(보내면 09의 세션이 하나 생긴다).
+
+이 일지의 회고가 대기열에 쓴 것: `test-spy-without-positive-control`(새, 1회차), `open-session-folder-path-not-read`(3회차). 일지 마무리(이 절들)는 병합 뒤라 별도 PR(`chore/portal-admin-11-journal-close`)로 싣는다.
