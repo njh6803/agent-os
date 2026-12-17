@@ -195,8 +195,11 @@ export function previewScreenOf(form: SiteForm, choice: PreviewChoice): WidgetSc
 
   const shown = state === "conversation" || state === "expired";
 
+  // 설정이 올바르지 않은 화면에서는 실제 위젯이 줄도 세우지 않는다(`ConnectedWidget` 은 줄을 준비가 끝난 때만 짓는다).
+  const login = loginViewOf(settings, state);
+
   return {
-    login: loginViewOf(settings, state),
+    login: gateless ? { ...login, line: null } : login,
     heading: settings.heading ?? settings.agent ?? "",
     modeSwitch: settings.hideModeSwitch ? null : { dark, onChange: noop },
     notice: {

@@ -225,6 +225,8 @@ describe("보는 상태마다의 견본 입력", () => {
 
     expect(props.notice.gate).toBeNull();
     expect(props.misconfigured).toBe(true);
+    // 실제 위젯은 줄을 준비가 끝난 때만 세우므로 설정이 올바르지 않은 화면에는 줄이 없다.
+    expect(props.login.line).toBeNull();
   });
 
   test("고지 전문을 연 뒤는 첫 화면에서 전문을 열어 둔다", () => {

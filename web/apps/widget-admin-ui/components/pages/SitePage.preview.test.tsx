@@ -6,9 +6,10 @@
 // 17 의 4단계가 본다.
 
 import { screen, within } from "@testing-library/react";
-import { describe, expect, test, vi } from "vitest";
+import { describe, expect, test } from "vitest";
+import { network } from "../../testing/network";
 import { siteFixture } from "../../testing/site";
-import { openSite, serveSite, tab } from "../../testing/sitePage";
+import { openSite, serveSite, SITE_PATH, tab } from "../../testing/sitePage";
 
 const NAME = "미리보기, 저장하지 않은 값으로 그린 위젯";
 
@@ -146,9 +147,17 @@ describe("보기만 하는 그림", () => {
 
   test("그림을 일곱 상태로 바꿔 가며, 칸을 고쳐 다시 그려도 서버에 아무것도 묻지 않는다", async () => {
     serveSite();
-    // 처음 그림은 사이트를 불러오는 요청과 같은 때에 그려져 요청을 가를 수 없다. 사이트가 열린 뒤의 모든 다시 그리기를 감시한다.
+    // 처음 그림부터 감시하려고 사이트를 열기 전에 건다. 처음 그림은 사이트를 불러오는 요청과 같은 때에 그려지므로, 그 요청(사이트
+    // 읽기)만 허용하고 그 밖의 주소가 불리면 실패한다. 전역 `fetch` 에 스파이를 걸면 안 된다. 요청 클라이언트(`openapi-fetch`)가
+    // 만들 때 `fetch` 를 쥐어, 스파이는 요청을 하나도 보지 못한다(처음 써 본 판이 사이트 읽기도 0건으로 셌다). 요청을 받는 쪽인
+    // MSW 에서 본다. 감시가 실제로 요청을 보고 있다는 것은 사이트 읽기가 잡히는 것으로 본다.
+    const urls: string[] = [];
+    const listener = ({ request }: { request: Request }): void => {
+      urls.push(request.url);
+    };
+    network.events.on("request:start", listener);
     const user = await openSite();
-    const asked = vi.spyOn(globalThis, "fetch");
+    expect(urls.length).toBeGreaterThan(0);
 
     for (const state of [
       "대화가 한 번 오간 뒤",
@@ -166,8 +175,8 @@ describe("보기만 하는 그림", () => {
     await user.click(tab("글"));
     await user.type(screen.getByRole("textbox", { name: /^위젯의 이름/ }), "!");
 
-    expect(asked).not.toHaveBeenCalled();
-    asked.mockRestore();
+    network.events.removeListener("request:start", listener);
+    expect(urls.filter((url) => url !== SITE_PATH())).toEqual([]);
   });
 });
 
