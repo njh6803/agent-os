@@ -17,12 +17,14 @@ import {
 import {
   EXAMPLE_QUESTIONS_MAX_COUNT,
   textPatch,
+  URL_KEYS,
   type FieldKey,
   type SiteForm,
   type TextKey,
 } from "../../lib/site-form/form";
 import { HELP, withUrlHelp } from "../../lib/site-form/help";
 import type { TabId } from "../../lib/site-form/layout";
+import type { FieldErrors } from "../../lib/site-form/violations";
 import type { SketchKind } from "../atoms/ChoiceSketch";
 import { CheckField } from "../molecules/CheckField";
 import { ChoiceCards } from "../molecules/ChoiceCards";
@@ -38,7 +40,11 @@ interface SitePanelsProps {
   readonly changed: ReadonlySet<FieldKey>;
   /** 저장을 보내는 동안이다. 칸의 값이 바뀌지 않는다. */
   readonly locked: boolean;
+  /** 칸 아래에 보이는 오류. */
+  readonly errors: FieldErrors;
   readonly onEdit: (patch: Partial<SiteForm>) => void;
+  /** 주소인 칸을 떠났다. 형식을 보는 때다. */
+  readonly onAddressBlur: (field: TextKey, value: string) => void;
 }
 
 // 고르기 카드마다 그리는 도식 그림. 선택지의 값에서 그림의 이름을 찾는다.
@@ -53,7 +59,16 @@ const SKETCH = {
   notice: { inline: "notice-inline", overlay: "notice-overlay", card: "notice-card" },
 } satisfies Record<string, Record<string, SketchKind>>;
 
-export function SitePanels({ tab, siteName, form, changed, locked, onEdit }: SitePanelsProps) {
+export function SitePanels({
+  tab,
+  siteName,
+  form,
+  changed,
+  locked,
+  errors,
+  onEdit,
+  onAddressBlur,
+}: SitePanelsProps) {
   const is = (field: FieldKey) => changed.has(field);
   const text = (field: TextKey, label: string, value: string, help?: string, rows?: number) => (
     <SiteTextField
@@ -63,10 +78,18 @@ export function SitePanels({ tab, siteName, form, changed, locked, onEdit }: Sit
       changed={is(field)}
       locked={locked}
       help={help}
+      error={errors.fields.get(field) ?? null}
       rows={rows}
       onChange={(next) => {
         onEdit(textPatch(field, next));
       }}
+      onBlur={
+        URL_KEYS.includes(field)
+          ? () => {
+              onAddressBlur(field, value);
+            }
+          : undefined
+      }
     />
   );
 
@@ -92,6 +115,7 @@ export function SitePanels({ tab, siteName, form, changed, locked, onEdit }: Sit
             changed={is("example_questions")}
             locked={locked}
             help={HELP.exampleQuestions}
+            errors={errors.questions}
             onChange={(values) => {
               onEdit({ example_questions: values });
             }}
@@ -245,6 +269,7 @@ export function SitePanels({ tab, siteName, form, changed, locked, onEdit }: Sit
                 value={form.assurance}
                 changed={is("assurance")}
                 locked={locked}
+                error={errors.fields.get("assurance") ?? null}
                 onChange={(value) => {
                   onEdit({ assurance: value });
                 }}

@@ -68,3 +68,58 @@ test("사이트 화면에서 소개를 고쳐 저장하면 위젯이 읽는 설�
   );
   await expect(page.getByRole("group", { name: "저장" })).toHaveCount(0);
 });
+
+test("에이전트를 비워 저장하면 서버가 거절하고 그 칸 아래에 까닭이 서며 양식은 그대로다", async ({
+  page,
+  context,
+}) => {
+  const { appUrl, site } = stack();
+  await signIn(context);
+  await page.goto(`${appUrl}/sites/${site}`);
+  const agent = page.getByRole("textbox", { name: /^에이전트/ });
+  await agent.fill("");
+
+  const bar = page.getByRole("group", { name: "저장" });
+  await bar.getByRole("button", { name: "저장" }).click();
+
+  // 서버의 거절(422, 에이전트는 비울 수 없다)이 칸 아래의 글과 저장 띠의 글로 보인다. 그 칸에 포커스가 간다.
+  await expect(bar.getByRole("alert")).toContainText("저장하지 못했다. 칸 1개를 고친다.");
+  await expect(agent).toHaveAttribute("aria-invalid", "true");
+  await expect(page.getByText("비워 둘 수 없다.")).toBeVisible();
+  await expect(agent).toBeFocused();
+  await expect(agent).toHaveValue("");
+  await expect(page.getByRole("tab", { name: /^기본.*오류 칸 1개/ })).toBeVisible();
+
+  // 칸을 고치면 그 칸의 오류가 사라지고 저장 띠의 글도 사라진다.
+  await agent.fill("e2e-agent");
+  await expect(agent).not.toHaveAttribute("aria-invalid", "true");
+  await expect(bar.getByRole("alert")).toHaveCount(0);
+});
+
+test("바뀐 채 다른 곳으로 가는 링크를 누르면 확인 창이 묻고, 머무르면 그대로이고 버리고 떠나면 간다", async ({
+  page,
+  context,
+}) => {
+  const { appUrl, site } = stack();
+  await signIn(context);
+  await page.goto(`${appUrl}/sites/${site}`);
+  await page.getByRole("textbox", { name: /^에이전트/ }).fill("e2e-leaving");
+
+  await page.getByRole("link", { name: "사이트 목록" }).click();
+
+  const dialog = page.getByRole("dialog", { name: "저장하지 않은 바뀜이 있다" });
+  await expect(
+    dialog.getByText("바뀐 칸 1개를 저장하지 않았다. 떠나면 바뀜이 사라진다."),
+  ).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "머무르기" })).toBeFocused();
+
+  await dialog.getByRole("button", { name: "머무르기" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page).toHaveURL(`${appUrl}/sites/${site}`);
+  await expect(page.getByRole("textbox", { name: /^에이전트/ })).toHaveValue("e2e-leaving");
+
+  await page.getByRole("link", { name: "사이트 목록" }).click();
+  await dialog.getByRole("button", { name: "버리고 떠나기" }).click();
+
+  await expect(page).toHaveURL(`${appUrl}/sites`);
+});

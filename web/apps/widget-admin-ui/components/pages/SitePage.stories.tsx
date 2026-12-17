@@ -7,8 +7,9 @@ import { semanticColor } from "@agent-os/ui/storybook/expect";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, within } from "storybook/test";
 import { siteFixture } from "../../testing/site";
-import type { StartPreview } from "../../lib/site-form/state";
+import { rejectedOf, type StartPreview } from "../../lib/site-form/state";
 import { AccountMenu } from "../organisms/AccountMenu";
+import { LeaveDialog } from "../organisms/LeaveDialog";
 import { SiteEditor } from "../organisms/SiteEditor";
 import { WidgetAdminNav } from "../organisms/WidgetAdminNav";
 import { WidgetAdminFrame } from "../templates/WidgetAdminFrame";
@@ -25,7 +26,14 @@ function isSplit(main: HTMLElement): boolean {
   return main.getBoundingClientRect().width >= Number.parseFloat(rootToken("--container-split"));
 }
 
-function SiteScreen({ preview }: { readonly preview: StartPreview }) {
+function SiteScreen({
+  preview,
+  leaving = false,
+}: {
+  readonly preview: StartPreview;
+  /** 떠나기 확인 창을 연 채로 그린다. 창은 링크를 눌러야 열려 사진 비교는 이렇게 열어 찍는다. */
+  readonly leaving?: boolean;
+}) {
   return (
     <WidgetAdminFrame
       nav={<WidgetAdminNav portalLink={PORTAL} />}
@@ -36,7 +44,11 @@ function SiteScreen({ preview }: { readonly preview: StartPreview }) {
         portalLink={PORTAL}
         preview={preview}
         onSave={() => Promise.resolve({ kind: "failed" })}
+        onReload={() => Promise.resolve()}
       />
+      {leaving ? (
+        <LeaveDialog changedCount={3} onStay={() => undefined} onLeave={() => undefined} />
+      ) : null}
     </WidgetAdminFrame>
   );
 }
@@ -242,6 +254,77 @@ export const JustSaved: Story = {
       "aria-selected",
       "true",
     );
+  },
+};
+
+/**
+ * 저장하지 못했다(완성 화면 `mk-site-error.dc.html`). 서버가 두 칸을 거절했다. 첫 오류가 든 탭("로그인과 로그아웃")이 골라져 있고 그
+ * 칸 아래에 까닭이 서며, 탭 이름 뒤에는 바뀐 칸 수 대신 위험 아이콘과 오류 칸 수가 선다. 저장 띠는 위험 아이콘과 거절 글로 바뀐다. 고친
+ * 값은 그대로다.
+ */
+export const SaveFailed: Story = {
+  args: {
+    preview: {
+      edit: { login_url: "help.example.com/widget-login", tab_title: "가".repeat(101) },
+      notSaved: rejectedOf([
+        { field: "body.login_url", reason: "not_url", site: null, message: "invalid" },
+        { field: "body.tab_title", reason: "too_long", site: null, message: "invalid" },
+      ]),
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(
+      canvas.getByRole("tab", { name: /^로그인과 로그아웃 오류 칸 1개$/ }),
+    ).toHaveAttribute("aria-selected", "true");
+    await expect(canvas.getByRole("tab", { name: /^창으로 열 때 오류 칸 1개$/ })).toBeVisible();
+    const field = canvas.getByRole("textbox", { name: /^로그인 주소/ });
+    await expect(field).toHaveAttribute("aria-invalid", "true");
+    await expect(field).toHaveAccessibleDescription(
+      /^https:\/\/로 시작하는 완전한 주소를 넣는다\.$/,
+    );
+    await expect(canvas.getByRole("alert")).toHaveTextContent("저장하지 못했다. 칸 2개를 고친다.");
+    const bar = canvas.getByRole("group", { name: "저장" });
+    await expect(within(bar).getByRole("button", { name: "저장" })).toBeEnabled();
+  },
+};
+
+/** 다른 계정이 먼저 고쳤다. 저장 띠가 그 까닭을 말하고 보조 단추 "새로 불러오기"가 서며, 고친 칸은 그대로다. */
+export const Conflict: Story = {
+  args: {
+    preview: { tab: "text", edit: { intro: "밤에도 답합니다." }, notSaved: { kind: "conflict" } },
+  },
+  play: async ({ canvasElement }) => {
+    const bar = within(canvasElement).getByRole("group", { name: "저장" });
+    await expect(within(bar).getByRole("alert")).toHaveTextContent(
+      "다른 계정이 이 사이트를 먼저 고쳤다. 새로 불러온 뒤 다시 고친다.",
+    );
+    await expect(within(bar).getByRole("button", { name: "새로 불러오기" })).toBeEnabled();
+  },
+};
+
+/** 저장하지 않은 채 다른 곳으로 가려 한다(완성 화면 `mk-leave.dc.html`). 확인 창이 묻고 포커스는 "머무르기"에 있다. */
+export const Leaving: Story = {
+  args: {
+    preview: {
+      tab: "login",
+      edit: {
+        intro: "주문, 배송, 환불을 물어보세요. 밤에도 답합니다.",
+        theme: "guncheong",
+        login_prompt_style: "input_button",
+      },
+    },
+    leaving: true,
+  },
+  play: async ({ canvasElement }) => {
+    const dialog = within(canvasElement.ownerDocument.body).getByRole("dialog", {
+      name: "저장하지 않은 바뀜이 있다",
+    });
+    await expect(dialog).toHaveTextContent(
+      "바뀐 칸 3개를 저장하지 않았다. 떠나면 바뀜이 사라진다.",
+    );
+    await expect(within(dialog).getByRole("button", { name: "머무르기" })).toHaveFocus();
+    await expect(within(dialog).getByRole("button", { name: "버리고 떠나기" })).toBeEnabled();
   },
 };
 

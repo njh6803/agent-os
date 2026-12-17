@@ -85,21 +85,57 @@ export const FIELD_KEYS: readonly FieldKey[] = [
   "report_url",
 ];
 
-/** 글로 고치는 칸. 한 줄 칸과 여러 줄 칸이 모두 든다. */
-export type TextKey =
-  | "agent"
-  | "heading"
-  | "intro"
-  | "placeholder"
-  | "contact_url"
-  | "login_url"
-  | "login_label"
-  | "logout_url"
-  | "notice_summary"
-  | "notice_full"
-  | "tab_title"
-  | "issuer"
-  | "report_url";
+/** 글로 고치는 칸. 한 줄 칸과 여러 줄 칸이 모두 든다. 서버의 거절 한 줄의 칸 이름을 이 목록에서 찾는다. */
+export const TEXT_KEYS = [
+  "agent",
+  "heading",
+  "intro",
+  "placeholder",
+  "contact_url",
+  "login_url",
+  "login_label",
+  "logout_url",
+  "notice_summary",
+  "notice_full",
+  "tab_title",
+  "issuer",
+  "report_url",
+] as const;
+
+export type TextKey = (typeof TEXT_KEYS)[number];
+
+/** 글 칸마다의 글자 수(유니코드 코드 포인트) 상한. 명세 "사이트 하나의 화면과 칸"의 표다. 서버가 거절할 때 글에 싣는 수이고 화면은 막지 않는다. */
+export const TEXT_LIMITS: Readonly<Record<TextKey, number>> = {
+  agent: 100,
+  heading: 60,
+  intro: 200,
+  placeholder: 100,
+  contact_url: 2000,
+  login_url: 2000,
+  login_label: 40,
+  logout_url: 2000,
+  notice_summary: 200,
+  notice_full: 4000,
+  tab_title: 100,
+  issuer: 500,
+  report_url: 2000,
+};
+
+/** 예시 질문 한 줄의 글자 수 상한. */
+export const EXAMPLE_QUESTION_MAX_CHARS = 100;
+
+/** 주소인 칸 넷. 칸을 떠날 때 형식을 본다. */
+export const URL_KEYS: readonly TextKey[] = [
+  "contact_url",
+  "login_url",
+  "logout_url",
+  "report_url",
+];
+
+/** 서버가 보낸 칸 이름이 글 칸이면 그 칸이다. */
+export function textKeyOf(name: string): TextKey | null {
+  return TEXT_KEYS.find((key) => key === name) ?? null;
+}
 
 /**
  * 글 칸 하나를 고친 바뀜. `{ [field]: value }` 는 칸 이름이 합집합이면 이름 없는 색인 꼴로 넓어져 `Partial<SiteForm>` 에 맞지 않고,

@@ -3,6 +3,7 @@
 //
 // 저장을 보내는 동안 값을 바꾸지 못하게 하되 `disabled` 로 막지 않는다. 고른 라디오가 `disabled` 가 되면 포커스를 잃기 때문이다.
 // 막는 것은 양식의 상태(`state.ts` 의 `saving`)가 한다. 이 부품은 `locked` 인 동안 바뀌었다는 알림을 보내지 않고 고른 값을 그대로 둔다.
+import { Icon } from "@agent-os/ui";
 import type { ReactNode } from "react";
 import type { Choice } from "../../lib/site-form/choices";
 import { ChangedMark } from "../atoms/ChangedMark";
@@ -18,6 +19,8 @@ interface RadioGroupProps<Value extends string> {
   readonly locked: boolean;
   readonly onChange: (value: Value) => void;
   readonly help?: string;
+  /** 있으면 오류 상태이고 이 글이 선택지 아래에 보인다. 묶음(`fieldset`, 역할 `group`)에는 `aria-invalid` 를 달 수 없어 글을 설명으로만 잇는다. */
+  readonly error?: string | null;
   /** 선택지 앞의 작은 견본(색 테마의 색 점). */
   readonly sample?: (value: Value) => ReactNode;
 }
@@ -31,11 +34,17 @@ export function RadioGroup<Value extends string>({
   locked,
   onChange,
   help,
+  error = null,
   sample,
 }: RadioGroupProps<Value>) {
   const described = choices.some((choice) => choice.description !== undefined);
+  const errorId = `${field}-error`;
   return (
-    <fieldset data-field={field} className="flex min-w-0 flex-col gap-2">
+    <fieldset
+      data-field={field}
+      aria-describedby={error === null ? undefined : errorId}
+      className="flex min-w-0 flex-col gap-2"
+    >
       <legend className="mb-2 p-0 text-small font-medium text-text">
         {legend}
         {changed ? <ChangedMark /> : null}
@@ -77,6 +86,12 @@ export function RadioGroup<Value extends string>({
           </label>
         ))}
       </div>
+      {error === null ? null : (
+        <p id={errorId} className="flex items-center gap-1 text-small text-danger">
+          <Icon name="circle-x" size="14" />
+          {error}
+        </p>
+      )}
     </fieldset>
   );
 }

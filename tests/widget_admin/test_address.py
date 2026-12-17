@@ -19,10 +19,16 @@ from widget_admin.address import URL_MAX_LENGTH, url_problem
 
 ROOT = Path(__file__).resolve().parents[2]
 CASES_PATH = ROOT / "tests" / "fixtures" / "url_cases" / "cases.json"
-# 사례 표를 읽어야 하는 자리. 위젯 관리 화면의 자리는 티켓 08이 그 앱의 시험을 더하며 이 목록에
-# 더한다(값은 그 시험 파일의 경로다).
+# 사례 표를 읽어야 하는 자리(값은 그 시험 파일의 경로다).
 READERS: Mapping[str, Path] = {
     "위젯 관리 서버": Path(__file__),
+    "위젯 관리 화면": ROOT
+    / "web"
+    / "apps"
+    / "widget-admin-ui"
+    / "lib"
+    / "site-form"
+    / "address.test.ts",
     "위젯": ROOT / "web" / "packages" / "widget-ui" / "src" / "lib" / "address.test.ts",
 }
 # 표의 파일 이름. 읽는 시험은 이 이름을 자기 소스의 코드에 든다(이 줄과 주석은 세지 않는다).

@@ -232,6 +232,51 @@
       "reason": "url_userinfo"
     },
     {
+      "url": "https://.",
+      "accepted": true,
+      "reason": null
+    },
+    {
+      "url": "https://example.com:",
+      "accepted": true,
+      "reason": null
+    },
+    {
+      "url": "https://example.com:/login",
+      "accepted": true,
+      "reason": null
+    },
+    {
+      "url": "https://example.com/\u001c",
+      "accepted": false,
+      "reason": "not_url"
+    },
+    {
+      "url": "https://example.com/\u001f",
+      "accepted": false,
+      "reason": "not_url"
+    },
+    {
+      "url": "https://example.com/\u0085",
+      "accepted": false,
+      "reason": "not_url"
+    },
+    {
+      "url": "https://example.com/\ufeff",
+      "accepted": false,
+      "reason": "not_url"
+    },
+    {
+      "url": "\ufeffhttps://example.com/",
+      "accepted": false,
+      "reason": "not_url"
+    },
+    {
+      "url": "https://example.com/\u00a0",
+      "accepted": false,
+      "reason": "not_url"
+    },
+    {
       "url": "https://help.example.com/",
       "pad_to": 2000,
       "accepted": true,

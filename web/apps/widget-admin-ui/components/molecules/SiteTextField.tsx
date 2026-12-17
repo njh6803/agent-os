@@ -19,6 +19,10 @@ interface SiteTextFieldProps {
   readonly locked: boolean;
   readonly onChange: (value: string) => void;
   readonly help?: string | null;
+  /** 있으면 오류 상태이고 이 글이 도움말의 자리에 보인다. */
+  readonly error?: string | null;
+  /** 칸을 떠났다. 주소인 칸이 형식을 보는 때다. */
+  readonly onBlur?: () => void;
   /** 있으면 여러 줄 칸이고 처음 줄 수다. */
   readonly rows?: number;
 }
@@ -31,6 +35,8 @@ export function SiteTextField({
   locked,
   onChange,
   help = null,
+  error = null,
+  onBlur,
   rows,
 }: SiteTextFieldProps) {
   const id = useId();
@@ -41,10 +47,12 @@ export function SiteTextField({
     hideLabel: true,
     value,
     help,
+    error,
     readOnly: locked,
     "aria-labelledby": labelId,
     "data-field": field,
     onChange,
+    onBlur,
   };
   return (
     <div className="flex min-w-0 flex-col gap-2">
