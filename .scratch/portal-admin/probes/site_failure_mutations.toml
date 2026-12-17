@@ -150,7 +150,7 @@ name = "조합 키를 누른 링크도 막으면 새 탭으로 여는 사례가 
 runner = "vitest"
 tests = ["apps/widget-admin-ui/components/pages/SitePage.leave.test.tsx"]
 expect = "red"
-expect_output = ['AssertionError: expected <div role="dialog" …(4)>…(3)</div> to be null', "SitePage.leave.test.tsx:183:22"]
+expect_output = ['AssertionError: expected <div role="dialog" …(4)>…(3)</div> to be null', "SitePage.leave.test.tsx:208:22"]
 
 [[mutation.edit]]
 file = "web/apps/widget-admin-ui/hooks/leaveGuard/index.ts"
@@ -206,7 +206,7 @@ name = "바뀜이 없어도 브라우저의 닫기 확인을 띄우면 그 사�
 runner = "vitest"
 tests = ["apps/widget-admin-ui/components/pages/SitePage.leave.test.tsx"]
 expect = "red"
-expect_output = ['AssertionError: expected <div role="dialog" …(4)>…(3)</div> to be null', "SitePage.leave.test.tsx:211:22"]
+expect_output = ['AssertionError: expected <div role="dialog" …(4)>…(3)</div> to be null', "SitePage.leave.test.tsx:236:22"]
 
 [[mutation.edit]]
 file = "web/apps/widget-admin-ui/hooks/leaveGuard/index.ts"
@@ -293,7 +293,7 @@ name = "지키는 일이 끊겨도 멈춘 링크와 묻는 중 표시를 버리�
 runner = "vitest"
 tests = ["apps/widget-admin-ui/components/pages/SitePage.leave.test.tsx"]
 expect = "red"
-expect_output = ["SitePage.leave.test.tsx:225:22"]
+expect_output = ["SitePage.leave.test.tsx:250:22"]
 
 [[mutation.edit]]
 file = "web/apps/widget-admin-ui/hooks/leaveGuard/index.ts"
