@@ -32,6 +32,12 @@ export const NOTICE_FULL_STYLES = ["inline", "overlay", "card"] as const;
 /** 고지 전문을 보이는 법의 기본값. 위젯 설정이 없거나 값이 없을 때다. */
 export const DEFAULT_NOTICE_FULL_STYLE: NoticeFullStyle = "inline";
 
+/**
+ * 입력창 안내 문구의 기본값. 임베드 속성도 위젯 설정도 주지 않았을 때다. 위젯 앱(`lib/resolve.ts`)과 위젯 관리 화면의 미리보기가
+ * 같은 글을 쓰도록 이 패키지가 든다(portal-admin 티켓 11).
+ */
+export const DEFAULT_PLACEHOLDER = "무엇을 도와드릴까요?";
+
 export type LogoutMethod = (typeof LOGOUT_METHODS)[number];
 export type ExpiryNoticeStyle = (typeof EXPIRY_NOTICE_STYLES)[number];
 export type LoginPromptStyle = (typeof LOGIN_PROMPT_STYLES)[number];

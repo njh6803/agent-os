@@ -1,5 +1,7 @@
 // 사이트 하나 화면의 머리(portal-admin 티켓 07, 완성 화면 `mk-site.dc.html`). 돌아가기 링크 "사이트 목록", 사이트 이름(고정폭), 그 아래
 // 흐린 한 줄(위젯 이름과 마지막으로 바꾼 때와 계정)이 서고, 오른쪽 위에 "위젯 테스트 페이지에서 열기"와 더 보기 단추가 선다.
+// 좁은 폭에서는 양식 옆의 미리보기 칸이 없어, 오른쪽 위의 단추 줄에 "미리보기" 단추가 서서 미리보기를 창으로 연다(더 보기 단추가
+// 서는 사이트에서는 그 옆이다. 티켓 11, 완성 화면 `mk-site-m.dc.html`). 그 단추도 늘 그려 두고 넓은 폭에서 CSS 로 숨긴다(`@split:hidden`).
 //
 // "위젯 테스트 페이지에서 열기"는 그 사이트를 고른 위젯 테스트 페이지를 새 탭으로 연다. 위젯 테스트 페이지에 담은 사이트에만 서므로
 // 주소(`openLink`)가 없으면 서지 않는다. 좁은 폭에서는 그 링크가 더 보기 메뉴 안으로 들어간다(명세 "화면과 다르게 짓는 것"). 단추 줄의
@@ -9,7 +11,7 @@
 //
 // 머리 아래에 "저장했다. 다음에 위젯을 여는 사람부터 바뀐다."가 다음 바뀜까지 남는다. 화면 읽기 프로그램에 알려지게 그 자리(`role="status"`)는
 // 글이 없을 때도 그려 둔다.
-import { Icon } from "@agent-os/ui";
+import { Button, Icon } from "@agent-os/ui";
 import Link from "next/link";
 import { useId } from "react";
 import { usePopupMenu } from "../../hooks/usePopupMenu";
@@ -25,6 +27,8 @@ interface SiteHeaderProps {
   readonly openLink: string | null;
   /** 저장이 된 뒤 다음 바뀜까지 흐린 안내를 보인다. */
   readonly justSaved: boolean;
+  /** 좁은 폭의 "미리보기" 단추를 눌렀다. 넓은 폭에서는 양식 옆에 칸이 있어 그 단추가 보이지 않는다. */
+  readonly onPreview: () => void;
 }
 
 // 보임과 숨김(`hidden`, `@split:inline-flex`)은 쓰는 쪽이 붙인다. 여기에 `inline-flex` 가 있으면 `hidden` 을 덮는다.
@@ -41,6 +45,7 @@ export function SiteHeader({
   changedBy,
   openLink,
   justSaved,
+  onPreview,
 }: SiteHeaderProps) {
   const menu = usePopupMenu();
   const menuId = useId();
@@ -72,8 +77,13 @@ export function SiteHeader({
             )}
           </p>
         </div>
-        {openLink === null ? null : (
-          <div className="flex shrink-0 items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2">
+          <div className="@split:hidden">
+            <Button variant="secondary" onClick={onPreview}>
+              미리보기
+            </Button>
+          </div>
+          {openLink === null ? null : (
             <a
               href={openLink}
               target="_blank"
@@ -83,6 +93,8 @@ export function SiteHeader({
               위젯 테스트 페이지에서 열기
               <NewTabMark />
             </a>
+          )}
+          {openLink === null ? null : (
             <div ref={menu.rootRef} className="relative @split:hidden">
               <button
                 ref={menu.triggerRef}
@@ -120,8 +132,8 @@ export function SiteHeader({
                 </div>
               ) : null}
             </div>
-          </div>
-        )}
+          )}
+        </div>
       </div>
       <p role="status" className="min-h-4 text-small text-text-muted">
         {justSaved ? "저장했다. 다음에 위젯을 여는 사람부터 바뀐다." : null}

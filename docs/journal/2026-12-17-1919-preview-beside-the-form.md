@@ -1,0 +1,42 @@
+# 2026-12-17 (19:19) 위젯 관리 화면의 사이트 화면에 양식 옆의 미리보기를 붙인다 (portal-admin 티켓 11)
+
+브랜치 `feature/11-preview-beside-the-form`, 워크트리 `.claude/worktrees/11-preview-beside-the-form`. 모델 Sonnet 5.5. 한 세션이 컨텍스트 압축을 한 번 거치며 구현부터 셀프 리뷰까지 했다.
+
+## 사용자 프롬프트
+
+지시문으로 연 세션이다. 사용자가 붙여 넣은 지시문의 요지는 아래와 같다.
+
+> 사용자: `.claude/skills/implement/SKILL.md` 를 읽어 그대로 따른다. … 인자: .scratch/portal-admin/issues/11-preview-beside-the-form.md
+
+다음 작업은 "사이트 화면의 양식 옆에 저장하지 않은 값으로 그린 위젯 미리보기를 붙인다(보는 상태 일곱, 밝기 단추, 좁은 폭에서는 화면 머리의 "미리보기" 단추로 연다)"였고, 범위는 "PR과 병합까지"다. 지시문이 정한 것은 셋이다. 일지 "다음"이 뒤로 넘긴 일은 11의 수용 기준이 아니므로 하지 않는다. 09(등록 화면)와 나란히 돌아, 병합 직전에 `git fetch origin`으로 09가 dev에 들어왔는지 보고 들어왔으면 등록 화면에도 미리보기를 붙인다. 무거운 실행(전체 pytest, 전체 pre-commit, 전체 변이, e2e, 사진 갱신)은 중재 세션에 순서를 청해서 한다. 사용자의 정정이나 방향 전환은 없었다.
+
+## 셀프 리뷰(`/code-review`)와 고친 것
+
+범위는 base `86904322`(`origin/dev`), 수정한 파일 13, 커밋 0, 미추적 파일 8(디렉터리 `lib/preview/`의 넷 포함). 표준 축(sonnet, high)과 명세 축을 서브에이전트로 나란히 돌렸다. 전체 시험과 전체 검사는 중재 세션이 순서를 쥐어 두 축에 돌리지 말라고 했고, 명세 축은 앱의 시험(`SitePage.preview` 28건, 스토리 와이드 9건·내로우 23건)만 돌렸다. 아래 판정은 보고의 말을 코드와 문서에서 직접 열어 확인한 뒤 한 것이다.
+
+- **고쳤다, 표준 축 (a): 갈래를 고르는 불리언 칸 셋.** `CODING_STANDARDS.md`의 "갈래를 고르는 데이터클래스·인터페이스의 불리언 칸은 열거(TypeScript는 문자열 유니온)로 둔다"가 `PreviewPanel`의 `titled: boolean`, `Dialog`의 `fill?: boolean`, 스토리의 `dialog?: boolean`에 걸린다(그 줄을 읽었다). 린터는 이 자리를 보지 않는다. 각각 `placement: "beside" | "dialog"`, `width?: "form" | "fill"`, `place?: "panel" | "dialog"`로 바꿨다. 동작과 그림은 그대로다.
+- **고쳤다, 표준 축 (b): 중복과 이름.** `SiteEditor`에 같은 처리기 쌍이 두 번 있어 한 번씩만 만들어 둘 다에 넘긴다(`pickState`, `pickDark`). `PreviewDialog`가 `Parameters<typeof …>`로 얻던 props는 `PreviewPanelProps`를 내보내 쓴다. `screen.ts`의 `SITE_PLACEHOLDER`는 입력창 `placeholder`와 낱말이 겹쳐 `SAMPLE_SITE_NAME`으로, 약 100줄이던 `previewScreenOf`에서 로그인 쪽 조립(줄, 안내, 만료 알림)을 `loginViewOf`로 뺐다. `SiteHeader` 머리 주석의 "더 보기 단추 옆에"는 더 보기 단추가 없는 사이트에서 틀려 고쳤다.
+- **고쳤다, 명세 축 (a2): 좁은 폭 창에 흐린 안내 줄이 없었다.** 디자인 `mk-site-m.dc.html`의 창은 제목 줄 아래에 "저장하지 않은 값으로 그린다. 질문은 보내지 않는다."를 둔다(`-o`로 그 줄의 앞뒤를 잘라 읽었다). `PreviewPanel`이 안내 줄은 두 자리 모두에 그리고 제목(`h2`)만 칸에서 그린다. 시험(`SitePage.preview.test.tsx`)과 `NarrowDialog` 스토리가 창 안의 안내 줄을 단언한다. 이 줄이 더해져 창의 사진 정답이 바뀐다.
+- **고쳤다(일부), 명세 축 (a3): 네트워크 감시의 시작점.** 감시를 사이트를 연 뒤에 건다는 지적이다. 처음 그림은 사이트를 불러오는 요청과 같은 때에 그려져 둘을 가를 수 없어 그 한계를 시험 주석에 적었다. 대신 그 뒤의 다시 그리기를 넓혀, 보는 상태 일곱과 밝기 단추에 더해 칸을 고쳐 다시 그리는 길까지 감시한다(`XMLHttpRequest`와 `sendBeacon`은 보지 않는다. 위젯 화면 부품이 그것을 부르는지는 열어 보지 않았다).
+- **고쳤다, 사진을 열어 보다 찾은 것(두 리뷰가 보지 못했다): 좁은 폭 창의 위쪽이 잘렸다.** 사진 정답을 갱신한 뒤 `pages-sitepreview--narrow-dialog-320-light.png`를 열어 보니 제목과 안내 줄이 없고 "보는 상태" 선택 칸이 맨 위에 붙어 있었다. `Dialog`의 바깥 요소가 `items-center`로 가운데 정렬해, 창이 화면(640px)보다 높으면 위쪽이 스크롤 범위 밖으로 밀려 굴려도 닿지 못한다. 스토리 `NarrowDialog`에 "제목의 위쪽 좌표가 0 이상"이라는 단언을 먼저 더하자 `expected -91 to be greater than or equal to 0`으로 빨갰다(손으로 쳤다, 320×640). 바깥 요소의 `items-center justify-center`를 걷고 카드에 `m-auto`를 주었더니 두 폭의 스토리 시험이 12파일 84건 통과했다(손으로 쳤다). `m-auto`는 짧은 창은 가운데에 두고 긴 창은 위에서부터 굴리므로 08의 확인 창 사진은 달라지지 않아야 하고, 이것은 갱신한 사진으로 본다.
+- **남겼다, 명세 축 (a1): "화면 가득"의 높이.** 디자인의 창은 `inset: 0`이고 위젯이 남는 높이를 채운다. 구현은 폭만 채우고(`Dialog width="fill"`, 바깥 여백 `p-2`) 위젯 틀 높이는 넓은 폭의 칸과 같은 520px로 둔다. 같은 높이여야 "미리보기와 실제 위젯이 다른 것은 입력뿐"(명세 "미리보기")이 두 자리에서 같게 서고, 320×640 화면에서는 창이 내용보다 낮아 `overflow-y-auto`로 굴러 사실상 화면을 채운다는 까닭이다. 높이까지 채우려면 `Dialog`가 높이를 쥐고 위젯 박스가 남는 높이를 받게 바뀌어야 해 이 티켓에서는 하지 않았다. PR 본문에 적는다.
+- **남겼다, 명세 축 (a2의 닫기).** 디자인은 닫기를 제목 줄의 X 단추("미리보기 닫기")로 그린다. 구현은 아래쪽 "닫기" 보조 단추이고 Esc로도 닫힌다. `Dialog`에 제목 줄의 단추 자리를 더하는 일이라 이 티켓의 수용 기준 밖이다. PR 본문에 적는다.
+- **남겼다, 명세 축 (c): 만료 상태에 줄이 없다.** 디자인 `mk-preview-states.dc.html`의 "로그인 시간이 끝남"은 줄에 이름과 로그아웃을 그린다. 구현은 줄이 `null`이다. 명세 "미리보기"는 "미리보기와 실제 위젯이 다른 것은 입력뿐"이라 하고 상태마다 견본 입력이 `ConnectedWidget`의 같은 상태를 따른다. 그 파일의 345행은 `screen.kind !== "expired"`일 때만 로그아웃된 줄을 만든다(코드를 읽었다). 그림의 줄은 "화면과 다르게 짓는 것"에 없는 차이라 PR 본문에 정직하게 적는다.
+- **남겼다, 표준 축 냄새(판단).** `view.dark`와 `onDark`가 불리언이고 호출부에서 문자열로 한 번 오간다는 지적은, 밝게와 어둡게 둘 가운데 고르는 값이지 갈래를 고르는 플래그가 아니고(규칙 문구는 "갈래를 고르는") 바꾸면 스크린·뷰·시험 60여 건이 함께 바뀌어 두었다. `form, view, onState, onDark` 묶음이 세 곳(패널, 창, 스토리)을 오가는 것, `previewThemeOf`와 `previewScreenOf`가 한 렌더에서 설정을 두 번 읽는 것(`readWidgetSettings`가 순수 함수이고 입력이 작다), `WIDGET_BOX`의 인라인 px(위젯 래퍼에만 쓰는 인라인 style이다. 판정자가 막지 않는다), `SiteHeader`의 `openLink === null` 되풀이(07의 코드)는 모두 읽을 만한 크기라 두었다.
+- **근거를 확인했다(명세 축 c, CSS 주석).** `widget-admin-ui.css`의 "그 줄이 빠지면 미리보기를 그리는 스토리의 시험이 잡는다"는 이 세션이 `@import "@agent-os/widget-ui/source.css";`를 지우고 스토리 시험을 돌려 `SitePreview` 스토리 8건이 "규칙 없는 클래스"로 실패하는 것을 본 뒤 복원했다(손으로 쳤다. 명세의 옛 실험이 아니다).
+- **확인했다, 범위 밖.** 등록 화면 미리보기(09가 아직 dev에 없다. `git log HEAD..origin/dev`가 비어 있었다), 일지가 뒤로 넘긴 일, 14의 이미지 파일(`COPY packages/widget-ui/package.json`이 이미 있다), 견본 대화의 도구 이름 "주문 조회"(명세는 "도구 줄 하나"만 정한다).
+
+반영으로 새로 쓴 사실 문장(밀 주장): '실제 위젯은 로그인 시간이 끝남에서 로그아웃된 줄을 그리지 않는다'(`screen.ts`의 `loginViewOf` 주석, `ConnectedWidget.tsx` 345행을 읽었다), '처음 그림은 사이트를 불러오는 요청과 같은 때에 그려져 가를 수 없다'(`SitePage.preview.test.tsx` 주석. 시험으로 재지 않은 설명이다), '디자인의 창은 제목 줄 아래에 안내 줄을 둔다'(`mk-site-m.dc.html` 78행을 읽었다).
+
+## 변이 확인
+
+표는 `.scratch/portal-admin/probes/preview_mutations.toml`(변이 14건). 규칙 시험과 화면 시험과 스토리 시험이 구현을 지은 뒤에 쓰여 빨강을 본 적이 없으므로, 규칙 하나씩을 바꿔 그 시험의 어느 단언이 빨개지는지 봤다. 첫 판은 표지를 자리표시자로 두고 돌려 실패 출력을 모은 뒤, 고른 단언의 실패 문구(`expected 40 to be 100 // Object.is equality` 꼴)로 표지를 정했다. 코드 조각이나 시험 원문의 문구는 표지로 고르지 않았다. 변이 14의 실패 문구는 도구가 보여 준 출력에서는 빈 줄 뒤라 잘려 있어, 변이를 손으로 넣고 같은 시험을 돌려 원본에서 `expected -91 to be greater than or equal to 0`을 읽었다. 변이 15는 같은 방법으로 `규칙 없는 클래스 min-h-0`을 골랐다. `--check`가 통과했고 전체 실행이 14건 모두 기대대로 빨개졌다(종료 0). 돌린 뒤 변이가 남긴 흔적이 작업 트리에 없는 것을 grep으로 봤다.
+
+- 뺀 변이 하나: `previewSettingsOf`의 `mode: form.mode === "device" ? null : form.mode`를 `mode: form.mode`로 바꾸는 것. 돌려 보니 24건이 모두 초록이었다. 원인은 시험의 틈이 아니라 두 코드가 같은 값을 내는 것이다. `readWidgetSettings`가 목록 밖의 값 "device"를 null로 되돌리고 문제 목록에만 한 줄을 더하는데, `previewSettingsOf`가 그 문제 목록을 버린다(코드를 읽었다). 그래서 변이 표 머리 주석에 까닭을 적고 표에서 뺐다. 그 줄은 "기기 설정을 따른다"가 위젯 설정의 값이 아님을 코드에 적어 두는 구실만 한다.
+
+## 확인한 것
+
+- 앱 시험(node, widget-admin-pages): 26파일 600건 통과. 스토리(와이드, 내로우): 12파일 84건 통과. eslint, prettier, `tsc --noEmit`이 바꾼 파일에서 깨끗했다.
+- 중재 세션의 슬롯 안에서(모두 손으로 쳤다): `visual:widget-admin:update` 세 번 종료 0, 위젯 관리 화면 e2e 11건 두 번 통과(둘째는 Dialog 마지막 수정 뒤), `visual:widget-admin` 비교 80건, `visual:widget` 비교 112건, 위젯 e2e 58건, `deploy/images/widget-admin-ui.Dockerfile`로 이미지 빌드 성공(`COPY packages/widget-ui/package.json`이 이미 있어 줄은 더하지 않았다, 시험 이미지는 지움).
+- 위젯 사진 정답은 바뀌지 않았다. `web/tools/visual.test.ts`는 위젯 관리 화면의 작업공간 링크에 `@agent-os/widget-ui`를 더해 7건 통과.
+- 실제 모델을 부르는 위젯 e2e(`-m llm_widget`): 2건 통과, 186초. LLM 토큰 합계 24,055(입력 23,715, 출력 340), 트레이스 3개, 모델 호출 6건(손으로 쳤다). 돌린 까닭은 `CLAUDE.md`의 검증 명령이 위젯을 건드린 변경에 이것을 치라고 해서다(`web/apps/widget/lib/resolve.ts`가 상수를 `@agent-os/widget-ui`로 옮기고 다시 내보낸다). 중재 세션은 비용이 드는 실행의 승인을 정하지 않는다고 해서 시간 슬롯만 받았고, 승인은 이 지침에 따랐다.

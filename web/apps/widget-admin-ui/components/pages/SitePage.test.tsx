@@ -26,7 +26,8 @@ describe("처음 열면", () => {
     await openSite();
 
     expect(screen.getByRole("link", { name: "사이트 목록" }).getAttribute("href")).toBe("/sites");
-    expect(screen.getByText("고객센터 도우미")).toBeTruthy();
+    // 미리보기의 위젯 머리에도 같은 이름이 서므로 머리의 흐린 한 줄(`span`)로 좁힌다.
+    expect(screen.getByText("고객센터 도우미", { selector: "span" })).toBeTruthy();
     expect(screen.getByText("2026-11-16 10:42")).toBeTruthy();
     expect(screen.getByText("ops-lead")).toBeTruthy();
   });

@@ -18,6 +18,7 @@ import {
   DEFAULT_EXAMPLE_STYLE,
   DEFAULT_LOGIN_LABEL,
   DEFAULT_NOTICE_FULL_STYLE,
+  DEFAULT_PLACEHOLDER,
   type ExampleStyle,
   type ExpiryNoticeStyle,
   type LoginPromptStyle,
@@ -27,8 +28,8 @@ import {
 } from "@agent-os/widget-ui";
 import { AGENT_PATTERN, type Embed } from "./embed";
 
-/** 입력창 안내 문구의 기본값. 임베드 속성도 위젯 설정도 주지 않았을 때다. */
-export const DEFAULT_PLACEHOLDER = "무엇을 도와드릴까요?";
+// 입력창 안내 문구의 기본값은 공유 패키지가 든다. 위젯 관리 화면의 미리보기가 같은 글을 쓰기 때문이다(portal-admin 티켓 11).
+export { DEFAULT_PLACEHOLDER };
 
 export type ModeSwitchState = "shown" | "hidden" | "pending";
 
