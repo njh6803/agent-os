@@ -210,6 +210,21 @@ describe("바뀜이 없어지면", () => {
 
     expect(dialog()).toBeNull();
   });
+
+  test("확인 창이 뜬 채 바뀜이 없어졌다가 다시 고쳐도 낡은 확인 창이 저절로 뜨지 않는다", async () => {
+    serveSite();
+    const user = await openSite();
+    await changeAgent(user);
+    await user.click(leaveLink());
+    expect(dialog()).not.toBeNull();
+    await user.click(screen.getByRole("button", { name: "되돌리기" }));
+    expect(dialog()).toBeNull();
+
+    await changeAgent(user);
+
+    expect(dialog()).toBeNull();
+    expect(reached).toEqual([]);
+  });
 });
 
 describe("바뀜이 있는 채 브라우저 탭을 닫거나 새로 고치면", () => {

@@ -74,6 +74,9 @@ export function useLeaveGuard(changedCount: number): LeaveGuard {
     return () => {
       document.removeEventListener("click", onClick, true);
       window.removeEventListener("beforeunload", onBeforeUnload);
+      // 지키는 일이 끊기면 멈춘 링크와 묻는 중이라는 표시도 함께 버린다. 남기면 다음에 다시 고칠 때 낡은 확인 창이 저절로 뜬다.
+      stopped.current = null;
+      setAsking(false);
     };
   }, [active]);
 

@@ -27,8 +27,8 @@ test("앞뒤 공백은 자른 값을 판정한다", () => {
 test("파이썬이 자르는 글자는 자르고 자르지 않는 글자는 남긴다", () => {
   // `strip()` 은 U+001C~001F 와 U+0085 를 자르고 U+FEFF 는 자르지 않는다. 자바스크립트 `trim()` 은 U+001C~001F 와 U+0085 를 자르지 않고 U+FEFF 를 자른다.
   expect(trimLikeServer("\u001chttps://a.example/\u0085")).toBe("https://a.example/");
-  expect(trimLikeServer("FEFFhttps://a.example/")).toBe("FEFFhttps://a.example/");
-  expect(fieldAddressProblem("FEFFhttps://a.example/")).toBe("not_url");
+  expect(trimLikeServer("\uFEFFhttps://a.example/")).toBe("\uFEFFhttps://a.example/");
+  expect(fieldAddressProblem("\uFEFFhttps://a.example/")).toBe("not_url");
 });
 
 test("글 한가운데의 공백은 자르지 않아 받지 않는다", () => {
