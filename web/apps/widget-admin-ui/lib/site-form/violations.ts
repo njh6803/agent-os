@@ -190,13 +190,22 @@ export function clearEdited(
 // 위젯 테스트 페이지에 담지 않는 사이트에서 보이지 않는 칸. 이 칸들의 오류는 보이지도 세지도 않는다.
 const PORTAL_ONLY: readonly ErrorField[] = ["issuer", "assurance", "report_url"];
 
-/** 지금 화면에 보이는 칸의 오류만. 담는 것을 껐으면 그 탭의 세 칸 오류는 빠진다. */
+// 담는 것을 껐을 때 더는 맞지 않는 오류. 세 칸의 오류 전부와, 담을 때만 비울 수 없는 고지 전문의 "비울 수 없다"(글이 너무 길다는
+// 오류는 담지 않아도 맞아 남는다).
+function hiddenWhenPortalOff(key: ErrorField, text: string): boolean {
+  return PORTAL_ONLY.includes(key) || (key === "notice_full" && text === NOTICE_REQUIRED_TEXT);
+}
+
+/** 지금 화면에 보이는 칸의 오류만. 담는 것을 껐으면 그 탭의 세 칸 오류와 고지 전문의 "비울 수 없다"는 빠진다. */
 export function visibleErrors(errors: FieldErrors, form: SiteForm): FieldErrors {
-  if (form.portal_enabled || PORTAL_ONLY.every((key) => !errors.fields.has(key))) {
+  if (
+    form.portal_enabled ||
+    [...errors.fields].every(([key, text]) => !hiddenWhenPortalOff(key, text))
+  ) {
     return errors;
   }
   return {
-    fields: new Map([...errors.fields].filter(([key]) => !PORTAL_ONLY.includes(key))),
+    fields: new Map([...errors.fields].filter(([key, text]) => !hiddenWhenPortalOff(key, text))),
     questions: errors.questions,
   };
 }

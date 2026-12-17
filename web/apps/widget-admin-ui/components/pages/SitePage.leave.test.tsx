@@ -171,6 +171,31 @@ describe("떠나는 것이 아닌 이동은", () => {
     expect(reached).toEqual(["https://visit.example.com/portal/?site=help-center"]);
   });
 
+  test("주소를 풀 수 없는 링크는 막지 않고 오류도 내지 않는다", async () => {
+    serveSite();
+    const user = await openSite();
+    await changeAgent(user);
+    const broken = document.createElement("a");
+    broken.setAttribute("href", "http://[");
+    broken.textContent = "깨진 링크";
+    document.body.append(broken);
+    // 문서의 누름 처리기가 던지면 jsdom 이 창의 error 이벤트로 알린다. 던진 오류를 여기서 받아 단언으로 본다.
+    const thrown: string[] = [];
+    function collect(event: ErrorEvent): void {
+      event.preventDefault();
+      thrown.push(event.message);
+    }
+    window.addEventListener("error", collect);
+
+    await user.click(broken);
+    window.removeEventListener("error", collect);
+    broken.remove();
+
+    expect(thrown).toEqual([]);
+    expect(dialog()).toBeNull();
+    expect(reached).toEqual(["http://["]);
+  });
+
   test("조합 키를 누르고 누른 링크(새 탭으로 열기)는 묻지 않는다", async () => {
     serveSite();
     const user = await openSite();

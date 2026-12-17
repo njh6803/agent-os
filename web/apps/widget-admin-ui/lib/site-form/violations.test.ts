@@ -173,6 +173,17 @@ test("위젯 테스트 페이지에 담지 않으면 그 탭 칸의 오류는 �
   expect(visibleErrors(errors, formOf(SITE))).toBe(errors);
 });
 
+test("담는 것을 끄면 고지 전문의 비울 수 없다는 오류는 사라지고 너무 길다는 오류는 남는다", () => {
+  const form = { ...formOf(SITE), portal_enabled: false };
+
+  const required = errorsOf(violation("notice_full", "required"));
+  expect(visibleErrors(required, form).fields.size).toBe(0);
+  expect(visibleErrors(required, formOf(SITE))).toBe(required);
+
+  const tooLong = errorsOf(violation("notice_full", "too_long"));
+  expect(visibleErrors(tooLong, form)).toBe(tooLong);
+});
+
 test("오류 칸의 수는 줄 하나하나를 센다", () => {
   const errors = errorsOf(
     violation("agent", "required"),

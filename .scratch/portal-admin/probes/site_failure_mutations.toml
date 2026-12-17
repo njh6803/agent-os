@@ -1,6 +1,6 @@
 # portal-admin 티켓 08(저장이 안 될 때의 오류 표시와 바뀐 채 떠날 때의 확인)의 변이 표. 규칙 시험(violations.test.ts, state.test.ts,
 # address.test.ts)과 화면 시험(SitePage.failure/leave/signedout.test.tsx)은 구현을 지은 뒤에 써서 빨강을 본 적이 없다. 규칙 하나하나가
-# 그 시험의 어느 단언에 묶였는지 변이마다 그 규칙 하나만 바꿔 본다. 처음 돌렸을 때 열여덟 모두 기대대로 빨갰고(열아홉째와 스무째는 셀프 리뷰와 PR 직전 리뷰가 짚은 틈을 막은 변이로 따로 더했고 그것도 빨갰다), 표지는 변이를 넣어
+# 그 시험의 어느 단언에 묶였는지 변이마다 그 규칙 하나만 바꿔 본다. 처음 돌렸을 때 열여덟 모두 기대대로 빨갰고(열아홉째와 스무째는 셀프 리뷰와 PR 직전 리뷰가 짚은 틈을 막은 변이로, 21~26째는 PR 봇의 첫 리뷰를 반영한 변이로 따로 더했고 모두 빨갰다), 표지는 변이를 넣어
 # 돌린 실패 출력에서 고른 단언의 머리 줄(`AssertionError: …`)이나 위치(`파일:줄:열`)다. 위치 표지는 그 시험 파일의 줄이 바뀌면 옮긴다.
 #   PYTHONUTF8=1 uv run python tools/mutate.py .scratch/portal-admin/probes/site_failure_mutations.toml [번호 ...]
 # 네트워크를 타지 않는다. `uv sync` 와 `pnpm -C web install` 이 된 체크아웃에서 돈다.
@@ -93,7 +93,10 @@ expect_output = ["AssertionError: expected [ Array(4) ] to deeply equal [ 'agent
 
 [[mutation.edit]]
 file = "web/apps/widget-admin-ui/lib/site-form/violations.ts"
-old = '''  if (form.portal_enabled || PORTAL_ONLY.every((key) => !errors.fields.has(key))) {'''
+old = '''  if (
+    form.portal_enabled ||
+    [...errors.fields].every(([key, text]) => !hiddenWhenPortalOff(key, text))
+  ) {'''
 new = '''  if (true) {'''
 
 # --- 주소 칸을 떠날 때(components/organisms/SitePanels.tsx) ------------------------------------------------------------
@@ -300,3 +303,93 @@ old = '''      stopped.current = null;
   }, [active]);'''
 new = '''    };
   }, [active]);'''
+
+# --- 새로 읽는 동안의 잠금(components/organisms/SiteEditor.tsx, molecules/SaveBar.tsx) ---------------------------------
+
+[[mutation]]
+name = "새로 읽는 동안 칸을 잠그지 않으면 읽는 사이에 고친 값이 조용히 사라지는 사례가 빨갛다"
+runner = "vitest"
+tests = ["apps/widget-admin-ui/components/pages/SitePage.failure.test.tsx"]
+expect = "red"
+expect_output = ["SitePage.failure.test.tsx:221:44"]
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/components/organisms/SiteEditor.tsx"
+old = '''          locked={state.saving || reloading}'''
+new = '''          locked={state.saving}'''
+
+[[mutation]]
+name = "새로 읽는 동안 되돌리기를 막지 않으면 그 사례가 빨갛다"
+runner = "vitest"
+tests = ["apps/widget-admin-ui/components/pages/SitePage.failure.test.tsx"]
+expect = "red"
+expect_output = ["SitePage.failure.test.tsx:222:58"]
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/components/molecules/SaveBar.tsx"
+old = '''        <Button variant="secondary" disabled={saving || reloading} onClick={onRevert}>'''
+new = '''        <Button variant="secondary" disabled={saving} onClick={onRevert}>'''
+
+[[mutation]]
+name = "새로 읽는 동안 저장을 막지 않으면 그 사례가 빨갛다"
+runner = "vitest"
+tests = ["apps/widget-admin-ui/components/pages/SitePage.failure.test.tsx"]
+expect = "red"
+expect_output = ["SitePage.failure.test.tsx:223:56"]
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/components/molecules/SaveBar.tsx"
+old = '''        <Button loading={saving} disabled={reloading} onClick={onSave}>'''
+new = '''        <Button loading={saving} onClick={onSave}>'''
+
+# --- 주소 앞뒤 공백 자르기와 담기를 끈 뒤의 오류(lib/site-form/address.ts, violations.ts) -----------------------------
+
+[[mutation]]
+name = "공백 자르기를 정규식으로 되돌리면 공백이 길게 이어진 글의 사례가 빨갛다"
+runner = "vitest"
+tests = ["apps/widget-admin-ui/lib/site-form/address.test.ts"]
+expect = "red"
+expect_output = ["address.test.ts:42:39"]
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/lib/site-form/address.ts"
+old = '''  const chars = Array.from(value);
+  let start = 0;
+  let end = chars.length;
+  while (start < end && ONE_SPACE.test(chars[start] ?? "")) {
+    start += 1;
+  }
+  while (end > start && ONE_SPACE.test(chars[end - 1] ?? "")) {
+    end -= 1;
+  }
+  return chars.slice(start, end).join("");'''
+new = '''  return value.replace(new RegExp(`^[${PYTHON_SPACE}]+|[${PYTHON_SPACE}]+$`, "gu"), "");'''
+
+[[mutation]]
+name = "담기를 꺼도 고지 전문의 비울 수 없다는 오류를 남기면 그 사례가 빨갛다"
+runner = "vitest"
+tests = ["apps/widget-admin-ui/lib/site-form/violations.test.ts"]
+expect = "red"
+expect_output = ["violations.test.ts:180:53"]
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/lib/site-form/violations.ts"
+old = '''  return PORTAL_ONLY.includes(key) || (key === "notice_full" && text === NOTICE_REQUIRED_TEXT);'''
+new = '''  return PORTAL_ONLY.includes(key);'''
+
+[[mutation]]
+name = "풀 수 없는 주소를 거르지 않고 던지게 두면 깨진 링크 사례가 빨갛다"
+runner = "vitest"
+tests = ["apps/widget-admin-ui/components/pages/SitePage.leave.test.tsx"]
+expect = "red"
+expect_output = ["SitePage.leave.test.tsx:194:20"]
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/hooks/leaveGuard/index.ts"
+old = '''  let to: URL;
+  try {
+    to = new URL(link.href);
+  } catch {
+    return false;
+  }'''
+new = '''  const to = new URL(link.href);'''

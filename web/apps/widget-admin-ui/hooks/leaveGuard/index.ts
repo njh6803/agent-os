@@ -14,7 +14,14 @@ function leavesPage(link: HTMLAnchorElement): boolean {
   if ((link.target !== "" && link.target !== "_self") || link.hasAttribute("download")) {
     return false;
   }
-  const to = new URL(link.href);
+  // 풀 수 없는 주소(`http://[` 꼴)는 `new URL` 이 던진다. 문서 전체의 누름을 받는 처리기에서 던지면 그 누름이 깨지므로 떠나는 링크로
+  // 보지 않고 지나보낸다. 브라우저가 알아서 한다.
+  let to: URL;
+  try {
+    to = new URL(link.href);
+  } catch {
+    return false;
+  }
   if (to.protocol !== "https:" && to.protocol !== "http:") {
     return false;
   }

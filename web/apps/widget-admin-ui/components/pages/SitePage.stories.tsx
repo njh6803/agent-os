@@ -44,7 +44,7 @@ function SiteScreen({
         portalLink={PORTAL}
         preview={preview}
         onSave={() => Promise.resolve({ kind: "failed" })}
-        onReload={() => undefined}
+        onReload={() => Promise.resolve()}
       />
       {leaving ? (
         <LeaveDialog changedCount={3} onStay={() => undefined} onLeave={() => undefined} />

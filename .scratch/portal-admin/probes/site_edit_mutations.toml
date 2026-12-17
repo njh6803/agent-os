@@ -127,11 +127,11 @@ name = "저장하는 동안 되돌리기를 막지 않으면 저장 중 단추 �
 runner = "vitest"
 tests = ["apps/widget-admin-ui/components/pages/SitePage.test.tsx"]
 expect = "red"
-expect_output = ["SitePage.test.tsx:460:58"]
+expect_output = ["SitePage.test.tsx:445:58"]
 
 [[mutation.edit]]
 file = "web/apps/widget-admin-ui/components/molecules/SaveBar.tsx"
-old = '''        <Button variant="secondary" disabled={saving} onClick={onRevert}>'''
+old = '''        <Button variant="secondary" disabled={saving || reloading} onClick={onRevert}>'''
 new = '''        <Button variant="secondary" onClick={onRevert}>'''
 
 [[mutation]]

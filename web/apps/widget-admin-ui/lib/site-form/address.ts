@@ -23,11 +23,23 @@ const SPACE_OR_INVISIBLE = /[\p{C}\p{Z}]/u;
 // 자바스크립트 `trim()` 은 U+001C~001F 와 U+0085 를 자르지 않고 U+FEFF 를 자르므로 서버와 같게 자르려고 글자를 따로 적는다.
 const PYTHON_SPACE =
   "\\t\\n\\v\\f\\r\\x1c-\\x20\\x85\\xa0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000";
-const OUTER_SPACE = new RegExp(`^[${PYTHON_SPACE}]+|[${PYTHON_SPACE}]+$`, "gu");
+const ONE_SPACE = new RegExp(`^[${PYTHON_SPACE}]$`, "u");
 
-/** 서버가 저장하기 전에 하는 대로 앞뒤의 공백을 자른다. 화면이 서버와 같은 값을 판정하려는 것이다. */
+/**
+ * 서버가 저장하기 전에 하는 대로 앞뒤의 공백을 자른다. 화면이 서버와 같은 값을 판정하려는 것이다. 글자를 하나씩 앞뒤에서 훑어
+ * 걸리는 시간이 글자 수에 비례한다(`/[…]+$/` 꼴의 정규식은 공백이 길게 이어진 글에서 제곱에 가깝게 느려진다).
+ */
 export function trimLikeServer(value: string): string {
-  return value.replace(OUTER_SPACE, "");
+  const chars = Array.from(value);
+  let start = 0;
+  let end = chars.length;
+  while (start < end && ONE_SPACE.test(chars[start] ?? "")) {
+    start += 1;
+  }
+  while (end > start && ONE_SPACE.test(chars[end - 1] ?? "")) {
+    end -= 1;
+  }
+  return chars.slice(start, end).join("");
 }
 
 function isLocalHost(hostname: string): boolean {

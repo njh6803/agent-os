@@ -31,6 +31,17 @@ test("파이썬이 자르는 글자는 자르고 자르지 않는 글자는 남�
   expect(fieldAddressProblem("\uFEFFhttps://a.example/")).toBe("not_url");
 });
 
+test("공백이 아주 길게 이어진 글도 곧바로 잘라 낸다", () => {
+  const gap = " ".repeat(100000);
+  const started = performance.now();
+
+  expect(trimLikeServer(`${gap}https://a.example/${gap}`)).toBe("https://a.example/");
+  expect(trimLikeServer(`x${gap}x`)).toBe(`x${gap}x`);
+  expect(trimLikeServer(gap)).toBe("");
+  // 글자 수에 비례하는 길이면 몇십 밀리초이다. 정규식으로 자르면 한가운데에 공백이 길게 이어진 글에서 제곱으로 느려진다(변이 24가 그 모양을 되돌려 이 단언이 빨개지는 것을 본다).
+  expect(performance.now() - started).toBeLessThan(1000);
+});
+
 test("글 한가운데의 공백은 자르지 않아 받지 않는다", () => {
   expect(fieldAddressProblem("https://a.example/a b")).toBe("not_url");
 });

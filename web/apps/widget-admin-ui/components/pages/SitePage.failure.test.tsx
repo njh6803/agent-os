@@ -184,6 +184,59 @@ describe("다른 계정이 먼저 고쳤으면", () => {
     expect(barNotice().textContent).toContain("먼저 고쳤다");
     expect(screen.getByRole("button", { name: "새로 불러오기" })).toBeTruthy();
   });
+
+  test("새로 읽는 동안 칸과 단추가 막히고 한 번 더 눌러도 읽기는 하나뿐이며, 읽고 나면 서버의 값으로 선다", async () => {
+    serveSite();
+    serveSave(() => HttpResponse.json(envelope("conflict", "저장 번호가 다르다"), { status: 409 }));
+    const user = await openSite();
+    await user.click(tab("글"));
+    const intro = screen.getByRole("textbox", { name: /^소개 한 줄/ });
+    await user.type(intro, " 밤에도 답합니다.");
+    await user.click(screen.getByRole("button", { name: "저장" }));
+    await waitFor(() => {
+      expect(barNotice().textContent).toContain("먼저 고쳤다");
+    });
+
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let reads = 0;
+    network.use(
+      http.get(SITE_PATH(), async () => {
+        reads += 1;
+        await gate;
+        return HttpResponse.json(siteFixture({ intro: "다른 계정이 고쳤다", save_number: "9" }));
+      }),
+    );
+    const reload = screen.getByRole("button", { name: "새로 불러오기" });
+    await user.click(reload);
+    await waitFor(() => {
+      expect(reads).toBe(1);
+    });
+
+    // 읽는 동안: 칸은 읽기 전용이고 되돌리기와 저장은 막히며 새로 불러오기는 불러오는 중이다(포커스가 남는다).
+    expect(reload.getAttribute("aria-busy")).toBe("true");
+    expect(document.activeElement).toBe(reload);
+    expect(intro.hasAttribute("readonly")).toBe(true);
+    expect(screen.getByRole("button", { name: "되돌리기" })).toHaveProperty("disabled", true);
+    expect(screen.getByRole("button", { name: "저장" })).toHaveProperty("disabled", true);
+    await user.type(intro, "더");
+    expect(intro).toHaveProperty("value", "주문, 배송, 환불을 물어보세요. 밤에도 답합니다.");
+    await user.click(reload);
+    expect(reads).toBe(1);
+
+    release();
+    await waitFor(() => {
+      expect(saveBar()).toBeNull();
+    });
+    await user.click(tab("글"));
+    expect(screen.getByRole("textbox", { name: /^소개 한 줄/ })).toHaveProperty(
+      "value",
+      "다른 계정이 고쳤다",
+    );
+    expect(reads).toBe(1);
+  });
 });
 
 describe("요청이 닿지 않았거나 서버가 오류를 냈으면", () => {

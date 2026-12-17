@@ -16,6 +16,8 @@ interface SaveBarProps {
   readonly errorCount: number;
   readonly notice: SaveNotice | null;
   readonly saving: boolean;
+  /** 새로 읽는 중. 그동안 저장과 되돌리기는 막고 "새로 불러오기"는 불러오는 중으로 보여 한 번 더 눌려도 읽기가 겹치지 않는다. */
+  readonly reloading: boolean;
   readonly onRevert: () => void;
   readonly onSave: () => void;
   /** 저장 번호가 달라 새로 불러오는 단추. */
@@ -40,6 +42,7 @@ export function SaveBar({
   errorCount,
   notice,
   saving,
+  reloading,
   onRevert,
   onSave,
   onReload,
@@ -65,14 +68,14 @@ export function SaveBar({
       )}
       <div className="ml-auto flex items-center gap-2">
         {notice === "conflict" ? (
-          <Button variant="secondary" disabled={saving} onClick={onReload}>
+          <Button variant="secondary" loading={reloading} disabled={saving} onClick={onReload}>
             새로 불러오기
           </Button>
         ) : null}
-        <Button variant="secondary" disabled={saving} onClick={onRevert}>
+        <Button variant="secondary" disabled={saving || reloading} onClick={onRevert}>
           되돌리기
         </Button>
-        <Button loading={saving} onClick={onSave}>
+        <Button loading={saving} disabled={reloading} onClick={onSave}>
           저장
         </Button>
       </div>

@@ -35,9 +35,7 @@ export function SitePage({ name }: { readonly name: string }) {
         site={site.data}
         portalLink={links?.portalLink ?? null}
         onSave={save}
-        onReload={() => {
-          void reload();
-        }}
+        onReload={reload}
       />
     );
   }

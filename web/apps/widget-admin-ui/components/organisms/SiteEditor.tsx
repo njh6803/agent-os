@@ -9,7 +9,7 @@
 // 저장이 되지 못했을 때(거절, 저장 번호가 다름, 요청 실패, 로그인이 끝남) 양식은 그대로이고 칸이 풀린다. 그 까닭은 저장 띠의 글과 칸
 // 아래의 오류로 보인다. 거절이면 첫 오류가 든 탭이 골라지고 그 칸에 포커스가 간다. 바뀐 칸이 있는 채로 다른 곳으로 가는 링크를
 // 누르면 확인 창이 한 번 묻는다. 탭을 바꾸는 것은 떠나는 것이 아니라 묻지 않는다.
-import { useEffect, useId, useReducer, useRef } from "react";
+import { useEffect, useId, useReducer, useRef, useState } from "react";
 import type { SaveResult } from "../../api/site";
 import { useLeaveGuard } from "../../hooks/leaveGuard";
 import { useUnsavedHold } from "../../hooks/unsaved";
@@ -42,8 +42,11 @@ interface SiteEditorProps {
   /** 위젯 테스트 페이지의 주소. 서버에서 그릴 때처럼 아직 모르면 null. */
   readonly portalLink: string | null;
   readonly onSave: (body: SiteUpdate) => Promise<SaveResult>;
-  /** 다른 계정이 먼저 고쳐 새로 불러온다. 이 화면의 바뀜은 사라진다. */
-  readonly onReload: () => void;
+  /**
+   * 다른 계정이 먼저 고쳐 새로 불러온다. 이 화면의 바뀜은 사라진다. 읽는 일이 끝날 때까지 기다린다. 기다리는 동안 이 화면은 칸과
+   * 단추를 막아, 읽는 사이에 고친 값이 읽기가 끝나며 조용히 사라지지도, 읽기가 겹치지도 않게 한다. 읽지 못해도 끝나고 그때 풀린다.
+   */
+  readonly onReload: () => Promise<void>;
   /** 처음 상태를 고쳐 그린다. 화면(pages)은 쓰지 않는다. 사진에 고른 탭이나 바뀐 모양을 남기려는 스토리가 쓴다. */
   readonly preview?: StartPreview;
 }
@@ -81,6 +84,7 @@ function focusOn(panel: HTMLElement | null, target: FocusTarget): void {
 
 export function SiteEditor({ site, portalLink, onSave, onReload, preview }: SiteEditorProps) {
   const [state, dispatch] = useReducer(reduce, null, () => initialState(site, preview));
+  const [reloading, setReloading] = useState(false);
   const idPrefix = useId();
   const panel = useRef<HTMLDivElement>(null);
   const changed = changedOf(state);
@@ -100,6 +104,18 @@ export function SiteEditor({ site, portalLink, onSave, onReload, preview }: Site
         ? { type: "saved", site: result.site }
         : { type: "not-saved", outcome: notSavedOf(result) },
     );
+  }
+
+  async function reload(): Promise<void> {
+    if (reloading) {
+      return;
+    }
+    setReloading(true);
+    try {
+      await onReload();
+    } finally {
+      setReloading(false);
+    }
   }
 
   // 거절된 첫 칸에 포커스를 옮긴다. 고른 탭이 같은 렌더에서 바뀌므로 그 탭의 칸이 그려진 뒤에 찾는다.
@@ -162,7 +178,7 @@ export function SiteEditor({ site, portalLink, onSave, onReload, preview }: Site
           siteName={site.name}
           form={state.form}
           changed={changed}
-          locked={state.saving}
+          locked={state.saving || reloading}
           errors={errors}
           onEdit={(patch) => {
             dispatch({ type: "edit", patch });
@@ -176,13 +192,16 @@ export function SiteEditor({ site, portalLink, onSave, onReload, preview }: Site
           errorCount={errorCount(errors)}
           notice={state.notice}
           saving={state.saving}
+          reloading={reloading}
           onRevert={() => {
             dispatch({ type: "revert" });
           }}
           onSave={() => {
             void save();
           }}
-          onReload={onReload}
+          onReload={() => {
+            void reload();
+          }}
         />
       ) : null}
       {guard.asking ? (
