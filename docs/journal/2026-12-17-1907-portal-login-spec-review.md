@@ -146,3 +146,36 @@ Major 셋, Minor 다섯, Nit 다섯을 냈고 시키지 않은 동작은 없다�
 10. **중재 세션에 묻지 않고 커밋해 첫 커밋이 끊겼다.** 지시문은 "커밋 실패 중재 처리"가 돌고 있으면 차례를 묻게 했다. 커밋 직전 `get_session`의 `isRunning`이 거짓이라 묻지 않고 커밋했는데, 그 세션은 쉬는 상태로 portal-admin 11의 슬롯을 쥐고 있었고(`lastActivityAt`이 20:02) 이 커밋의 검사를 끊었다. 첫 시도의 검사 넷(`run-hooks`, `pyright`, `pytest`, `pyright-linux`)이 35.5초에 출력 없이 실패한 것이 그 끊김이다. → **기각.** 중재는 이 PC에서 사람이 세운 약속이라 저장소의 지침 층에 둘 자리가 없고(`.claude`와 `docs`에 그 약속을 적은 지침이 없다. 일지에만 있다), 중재 세션이 그 자리에서 막았다. 다음 세션의 지시문에 "쉬는 상태여도 중재 세션에 슬롯을 먼저 청한다"를 적는다.
 
 만료: `uv run python tools/queue_open_rows.py`와 `git fetch origin` 뒤의 `--ref origin/dev` 둘 다 "만료할 항목"이 없었다.
+
+## 커밋
+
+- 첫 시도(20:12 무렵): 커밋 직전에 본 중재 세션 "커밋 실패 중재 처리"가 `isRunning` 거짓이라 묻지 않고 쳤다. 검사 넷(`run-hooks`, `pyright`, `pytest`, `pyright-linux`)이 35.5초에 출력 없이 실패했다. 중재 세션이 portal-admin 11의 pre-commit과 겹친다며 이 워크트리의 프로세스를 끊었다고 알려 왔다(회고 10).
+- 그 뒤 러너의 쓰는 법을 보려고 친 `uv run python tools/run_checks.py --help`가 전체 검사를 띄웠고 중재 세션이 다시 끊었다(회고 9). 20:15에 다시 띄운 커밋은 중재 세션의 알림을 받고 이 세션이 `TaskStop`으로 멈췄다. 이 워크트리에 남은 python·node·git 프로세스가 없는 것을 `Get-CimInstance Win32_Process`로 봤다.
+- 중재 세션에 슬롯을 청했고, "[커밋 시작]"을 받은 20:32:17에 한 번 쳤다. 커밋 `f9ca15c8`이다. pre-commit의 병렬 검사가 799.3초였고(pytest 797.2초, web-verify 469.4초, run-hooks 93.5초, pyright 65.4초, pyright-linux 65.0초) 모두 Passed였다. 인용 대조는 경고만 냈다(이 일지가 옛 문장이나 줄임표를 든 인용을 옮긴 자리다). 끝난 뒤 중재 세션에 슬롯을 돌려주고 해시와 시간을 알렸다.
+- 커밋 뒤 인계 계기가 왔지만 곁 세션이라 `handoff.md` 1의 다섯째 불릿대로 넘기지 않고 이었다.
+
+## PR 직전 리뷰
+
+`coderabbit-review` 서브에이전트에 밀 주장(위 "### 반영"의 원문 목록을 자리로 옮긴 것)을 브리프에 실어 맡겼다. 보고의 요지는 아래와 같다.
+
+- CLI 0.7.5, `auth status`는 `Plan: Free`, `Seat: not assigned`였다. `coderabbit review --agent --base origin/dev --include-untracked`가 `review_completed`, `findings: 0`으로 끝났고, 훑은 파일은 이 커밋의 여덟이다. 트리아지할 지적이 없다.
+- 밀 주장 열하나 가운데 맞음 아홉, 확인 못함 하나, 부분 확인 하나, 틀림 0이라고 보고했다. 근거는 모두 코드를 읽었거나 grep으로 대 본 것이다.
+  - 맞음: ADR 0059 셋째 이력의 (가)~(라)(명세 249~275행의 쿠키 절과 대 봤다), 넷째 이력의 `SAFETY_MS = 10_000`(`expiry.ts` 11행)과 `TOKEN_LIFETIME_SECONDS = 120`(`token.ts` 8행), 명세의 "받아 오지 못했다"의 꼴(`session.ts` 머리 주석, `index.ts` 21~31행, 티켓 16 27행), 등록 화면의 저장 띠(티켓 09 22행), 인증서 선례(`playwright.config.ts` 43행, `stack.ts` 334행의 `openssl`), 새 창이 막힌 사례(`Login.tsx` 54·72행, `useLoginWindow.ts` 63~67행, `portal.ts` 390행, `loginWindow.ts` 20·41행, `login.e2e.ts` 404·436행).
+  - 확인 못함: 명세 195행 근처의 공개 키 기억. 브리프대로 라이브러리 소스를 내려받지 않았다.
+  - 부분 확인: 명세 555행 근처의 "창을 떠났다 오면 위젯이 토큰을 다시 물어". 위젯 코드에서 포커스·가시성 이벤트로 토큰을 다시 묻는 자리를 찾지 못했다고 했다. → 이 세션이 코드를 읽어 맞다고 확인했다. `web/apps/widget/components/pages/useTokenWatch.ts`가 `visibilitychange`(보이게 될 때), `focus`, `pageshow`(되살아난 페이지)에 `connection.check()`를 부르고, `web/apps/widget/lib/connection.ts`의 `check`는 "든 토큰과 상관없이 사이트에 묻는다". 명세는 고치지 않는다.
+  - "익명 주체의 토큰은 그대로 120초다"는 `token.ts`만으로는 직접 확인하지 못했고 명세와 어긋나는 곳은 없다고 했다.
+- 보안 축: CLI가 돌았으므로 대체 둘(`/security-review`, `bug-perf-review`)은 돌리지 않는다(`docs/constitution/operations.md` 리뷰 파이프라인 2).
+
+## 다음
+
+- **다음 단계는 portal-login의 티켓 쪼개기다.** 명세 검토와 그 반영은 이 세션에서 끝났다. 새 세션이 `/to-tickets .scratch/portal-login/spec.md`로 쪼갠다. 브랜치는 `docs/portal-login-tickets`다.
+- **선행 조건.** portal-admin의 티켓 15(사이트를 위젯 관리 서버에서 받아 오기)와 16(닫힌 사이트를 알리는 길)이 `done`이 된 뒤에 쪼갠다(명세 Further Notes "티켓을 쪼갤 때"). 이 절을 쓰는 지금(`origin/dev` `86904322`) 둘 다 `ready-for-agent`이고, portal-admin의 남은 티켓은 09, 11, 15, 16, 17이다.
+- **이어받을 상태.**
+  - 명세 서두가 정하는 법만 적고 값을 넘긴 결정이 둘이다. 위젯 관리 서버의 사이트 목록 줄(`SiteSummary`)에 로그인 서버 칸을 더할지는 쪼개는 세션이 티켓 16의 코드를 보고 정하고, 운영자용 목록 경로의 표시 칸 이름과 값은 계약 티켓이 정한다.
+  - 명세 검토가 확인하지 못한 셋(16이 목록에서 `<발급자>`를 얻는 길, 까닭 문장을 타입으로 묶을지, `same-site` 판정)은 16이 끝난 뒤 쪼개는 세션이 본다(위 "명세 검토").
+  - 앞 일지 `2026-12-17-1214-portal-login-spec.md`의 "다음"이 적은 이어받을 상태 가운데 계약 티켓이 다른 티켓을 막는다는 것, `.scratch/portal-admin/`의 옛 문장은 portal-login의 첫 티켓이 고친다는 것, 들르는 페이지의 첫 GET 검사는 구현 티켓의 처리기 시험과 e2e가 본다는 것, PRD의 1시간은 deploy-package가 정한다는 것은 그대로다.
+  - ADR 0059의 이력은 넷이다. 셋째(둘 다 사이트가 없음으로 읽으면 말없이 익명 토큰을 낸다)와 넷째(로그인 주체의 사이트 토큰은 로그인 상태가 끝나는 시각을 넘겨 쓰이지 않는다)는 이 세션이 쓰고 사용자가 승인했다(위 "ADR 승인"). 티켓은 넷째를 토큰을 내는 티켓의 수용 기준으로 옮긴다.
+  - 커밋과 전체 검사(pytest, pre-commit, web-verify) 전에는 중재 세션 "커밋 실패 중재 처리"에 슬롯을 청하고 "[커밋 시작]"을 받은 뒤 한 번 친다. 그 세션이 쉬는 상태(`isRunning` 거짓)여도 청한다(회고 10). `tools/run_checks.py`는 인자를 읽지 않으므로 쓰는 법을 보려고 부르지 않고 파일을 읽는다(회고 9).
+  - `tools/open_session.ps1`이 폴더 경로를 읽지 못해 다시 멈출 수 있다(`open-session-folder-path-not-read`). 멈추면 앱의 세션 시작 기능으로 연다.
+- **회고가 대기열에 둔 것.** 회차를 더한 항목은 0536(11회차), `adr-pointer-missed-on-uncited-sentence`(9회차), `open-session-folder-path-not-read`(2회차)이고, 새 항목은 `run-checks-help-starts-full-run`(0348의 4회차, 고침)이다.
+- **주 체크아웃.** 워크트리에서 병합하므로 병합 뒤 `주 체크아웃 미갱신: 루트는 dev` 한 줄을 보고에 남기고, 새 세션이 워크트리에 들어가기 전에 `tidy-checkouts`를 돈다.
