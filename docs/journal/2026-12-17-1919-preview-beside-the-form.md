@@ -97,7 +97,37 @@ open-session을 부른다 2026-12-17T11:40:38Z (사용자가 다시 시도하라
 - **고쳤다(Minor, 유효): 고지 전문이 빈 `gateless`에서 로그인 줄을 그렸다.** `ConnectedWidget.tsx`는 `ready = receiving.status === "ready" && !misconfigured`이고 줄을 `ready`일 때만 짓는다(265~270행, 329행을 열어 읽었다). 설정이 올바르지 않은 화면에는 줄이 없는데 미리보기는 `loginViewOf`가 지은 줄을 그대로 실었다. `previewScreenOf`가 `gateless`일 때 `{ ...login, line: null }`을 돌려주게 했다. `screen.test.ts`의 "고지 전문이 비면…" 사례에 `expect(props.login.line).toBeNull()`을 더했다. 고침을 풀어 시험을 돌리니(손으로 쳤다) `expected { Object (kind, button) } to be null`로 빨갛고 고치면 24건이 통과했다. 변이 표 8번(`preview_mutations.toml`)에 그 줄을 지우는 변이를 더했고 `tools/mutate.py`가 기대대로 빨강을 보였다.
 - **고쳤다(Minor, 유효): "서버에 아무것도 묻지 않는다" 시험의 감시가 요청을 하나도 보지 못했다.** 앞 세션 지적은 "처음 그림을 못 잰다"였다. 그것을 고치려 `vi.spyOn(globalThis, "fetch")`를 `openSite()` 앞으로 옮기고 사이트 읽기가 잡히는지 `calls.length > 0`을 단언하자 0으로 빨갰다(손으로 쳤다). 요청 클라이언트(`openapi-fetch`)가 클라이언트를 만들 때 전역 `fetch`를 쥔다는 것은 `web/packages/widget-admin-client/src/clients.test.ts` 머리 주석이 적고 있다(그 주석을 읽었다). 곧 스파이는 처음부터 어느 요청도 보지 못했고, 옛 시험은 아무 일이 없어도 통과했다. 감시를 MSW의 `network.events.on("request:start")`로 옮겨 사이트를 열기 전에 걸고, 사이트 읽기 하나가 잡히는 것(양성 대조)과 그 밖의 주소가 없는 것을 단언한다. 변이 표 9번(밝기 단추를 누르면 `fetch`를 부르는 변이)이 기대대로 빨갰고 4건이 실패했다(손으로 쳤다). 앞 일지가 적은 "처음 그림은 사이트를 불러오는 요청과 같은 때에 그려져 가를 수 없다"는 틀린 설명이었고 시험 머리 주석을 이 사실로 고쳤다.
 - **보류(Minor): 낮은 창(대략 790px 미만)에서 `@split:sticky` 칸의 아래쪽이 잘릴 수 있다.** 재 보지 않은 어림이다. 고치려면 임의값 클래스(판정이 막는다)나 안쪽 스크롤(포커스 링이 잘릴 수 있다)과 사진 재측정이 든다. PR 체크리스트의 그 줄에 판정과 고치는 값을 적는다.
-- **보류(Nit 셋):** `pickState`/`pickDark`가 렌더 시점의 view를 닫아 쓴다(클릭 하나에 처리기 하나라 실해가 없다), 미리보기 창과 이탈 확인 창이 함께 열리면 Esc 하나에 둘이 닫힌다(그럴 길이 어렵다), 좁은 폭에서 숨긴 칸도 마운트된다(읽기 비용이 작다).
+- **고쳤다(봇 1회차, claude-review Minor): 밝기 처리기가 불리언을 받아 곧바로 열거로 되돌렸다.** `onDark(dark: boolean)`을 `onBrightness(brightness: "light" | "dark")`로, `pickDark`를 `pickBrightness`로 바꿔 `chooseBrightness`에 값을 그대로 넘긴다(`PreviewPanel`, `PreviewDialog`, `SiteEditor`, `SitePreview.stories.tsx`). 변이 표 9번과 14번의 `old`/`new` 문자열도 새 코드에 맞췄다. `tsc`, eslint, prettier가 깨끗하고 `SitePage.preview.test.tsx` 28건이 통과했다. 변이 9·14·15가 기대대로 빨갰고 `--check`가 16건 모두 원문이 한 번씩 있다고 알렸다(모두 손으로 쳤다). 바로 위의 "남겼다" 중 `onDark` 불리언 항목은 이 고침으로 풀렸다(2회차가 아니라 1회차 반영이다).
+- **보류(봇 1회차 Nit): `previewThemeOf`와 `previewScreenOf`가 한 렌더에서 설정을 두 번 읽는다.** 읽는 함수(`readWidgetSettings`)가 순수하고 입력이 작아 비용이 무시할 만하다.
+- **보류(Nit 셋):** `pickState`/`pickBrightness`가 렌더 시점의 view를 닫아 쓴다(클릭 하나에 처리기 하나라 실해가 없다), 미리보기 창과 이탈 확인 창이 함께 열리면 Esc 하나에 둘이 닫힌다(그럴 길이 어렵다), 좁은 폭에서 숨긴 칸도 마운트된다(읽기 비용이 작다).
 - **디자인 시스템 웹 편집 확인:** `check judge`의 결과가 `clean`, `decide`가 `continue`였다(손으로 쳤다). 이 반영이 화면 코드(`web/apps/widget-admin-ui`)를 건드려 계기 훅이 부른 확인이다.
 
-일지만 바뀐 커밋의 전체 pre-commit이 `apps/portal/server/handler.test.ts` "고지 확인 끝점의 다른 메서드는 405 와 Allow 로 답한다"(DELETE가 405 대신 503, "로그인을 확인하지 못했다(TimeoutError)")로 한 번 더 실패했다(810초, 나머지 검사는 통과). 그 파일만 따로 치면 67건이 4초에 통과했다(손으로 쳤다). 앞 세션 첫 판의 실패와 같은 시험이다. 같은 변경에서 세 번 돌아 두 번 빨갰고 이 변경은 그 파일을 건드리지 않아, 전체 검사가 겹쳐 도는 부하에서 나는 타임아웃으로 본다(어림이다. 원인은 가르지 않았다).
+일지만 바뀐 커밋의 전체 pre-commit이 `apps/portal/server/handler.test.ts` "고지 확인 끝점의 다른 메서드는 405 와 Allow 로 답한다"(DELETE가 405 대신 503, "로그인을 확인하지 못했다(TimeoutError)")로 한 번 더 실패했다(810초, 나머지 검사는 통과). 그 파일만 따로 치면 67건이 4초에 통과했다(손으로 쳤다). 앞 세션 첫 판의 실패와 같은 시험이다. 반영 커밋의 전체 pre-commit은 다음 시도에 모두 통과했다(커밋 `64f4cb6f`, 685초, web-verify에서 같은 시험도 통과). 곧 이 변경 아래 세 번 돌아 두 번 그 시험이 빨갛고 한 번 초록이었다. 이 변경은 그 파일을 건드리지 않아, 전체 검사가 겹쳐 도는 부하에서 나는 타임아웃으로 본다(어림이다. 원인은 가르지 않았다. 중재 세션이 그 시험 자체가 문제일 수 있다고 짚었다).
+
+## 둘째 인계(`PR 연 뒤`)
+
+이어받은 세션이 반영 커밋 `64f4cb6f`(전체 pre-commit이 685초에 모두 통과)를 푸시하고 dev로 PR을 열었다(PR 735, 푸시와 `gh pr create`가 성공했다). 컨텍스트가 인계 문턱을 넘어 `PR 연 뒤` 경계에서 새 세션으로 넘긴다. 이 세션의 지시문은 앞 세션의 인계 지시문이고 범위는 "PR과 병합까지"다.
+
+남은 일(순서대로): (1) 푸시 뒤 `@coderabbitai review` 코멘트를 남기고 `mcp__ccd_pr__get_status`로 PR을 묶는다(이 세션은 둘 다 하지 않았다). (2) `merge.md` 2의 봇 회차, 반영. (3) 병합 직전에 `git fetch origin`으로 09가 dev에 들어왔는지 본다(이 세션이 푸시 직전에 본 `git log HEAD..origin/dev`는 비어 있었다). 들어왔으면 등록 화면(`NewSitePage.tsx`)에도 같은 미리보기를 붙이고 티켓의 09 줄과 PR 본문을 고친다. (4) 병합은 `merge.md`의 "워크트리에서 병합할 때"로 사용자에게 묻지 않고 한다. 병합 뒤 일지에 PR 직전 리뷰·회고·다음 절을 마무리한다. 이 일지의 PR 직전 리뷰는 위 "PR 직전 리뷰(CodeRabbit CLI)와 반영" 절이다.
+
+PR 본문은 이미 앞 세션이 정리해 둔 "정직하게 적을 것"(화면 가득의 높이, 닫기 단추, 로그인 시간이 끝남의 줄, 변이 `mode: form.mode` 제외)과 반영한 둘, 보류한 것을 담았다. 보류를 다시 일지 "다음"에 옮길 일은 없다(낮은 창에서의 칸 잘림은 PR 본문의 남긴 위험에 적었고 새 티켓으로 빼지 않았다).
+
+무거운 실행 규약은 위 "인계" 절 그대로다(중재 세션 `local_617377f8-ccf1-44d9-96f4-1f02ffebb2a0`에 SendMessage로 슬롯을 청한다). 이 세션이 받은 슬롯 둘은 반납했다. 일지의 이 절과 위 두 절은 아직 커밋하지 않았다. 푸시 전에 같은 브랜치에 커밋한다(푸시는 봇 회차의 반영과 함께 하면 claude-review가 한 번만 돈다).
+
+### 둘째 인계 지시문
+
+```
+다음 작업: .scratch/portal-admin/issues/11-preview-beside-the-form.md. 양식 옆의 미리보기 변경이 PR 735로 열렸다(커밋 64f4cb6f까지 푸시했다). 첫 @coderabbitai review, 봇 회차와 반영, 병합까지 잇는다
+다음 단계: PR 반영·병합
+어디서: 새 세션. git worktree list에서 그 브랜치가 체크아웃된 자리를 찾아 워크트리면 EnterWorktree(path)로 들어가고 주 체크아웃이면 거기서 잇는다
+시작 프롬프트: /implement .scratch/portal-admin/issues/11-preview-beside-the-form.md
+브랜치: feature/11-preview-beside-the-form
+모델: Sonnet 5.5 / high. 2의 잇는 지시문
+읽을 것: docs/journal/2026-12-17-1919-preview-beside-the-form.md 의 "둘째 인계(`PR 연 뒤`)" 절과 "인계" 절의 중재 세션 규약
+이어받을 상태: 인계: PR 연 뒤. 일지는 docs/journal/2026-12-17-1919-preview-beside-the-form.md 이고 이 일지의 새 절들(인계를 이어받은 세션, PR 직전 리뷰와 반영, 둘째 인계)은 커밋하지 않았다(푸시 전에 같은 브랜치에 커밋한다). PR 735에 @coderabbitai review 코멘트와 mcp__ccd_pr__get_status 묶기는 아직 하지 않았다
+확인할 선행 조건: 09(등록 화면)가 dev에 들어왔는지는 병합 직전에 git fetch origin으로 본다(푸시 직전에는 없었다)
+이번 요청 범위: PR과 병합까지
+```
+
+open-session을 부른다 2026-12-17T12:51:51Z (둘째 인계, `PR 연 뒤`)
+인계 못함 PR 연 뒤: `open_session.ps1`이 같은 폴더 오류("새 세션 화면의 입력창 묶음에서 폴더 경로를 찾지 못했다. 보내지 않았다.")로 보내지 않고 멈췄다(`page=` 뒤, 21:52 KST. 앞 세션의 두 번에 이은 세 번째 같은 오류다). 제목을 되돌리고 이 세션에서 위 "둘째 인계" 절의 남은 일을 잇는다. 새 세션 화면에 지시문이 남아 있을 수 있으니 사람이 보내지 말고 지워야 한다(보내면 같은 브랜치의 세션이 둘이 된다).

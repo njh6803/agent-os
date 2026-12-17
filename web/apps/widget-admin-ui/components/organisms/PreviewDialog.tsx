@@ -9,10 +9,16 @@ interface PreviewDialogProps extends Omit<PreviewPanelProps, "placement"> {
   readonly onClose: () => void;
 }
 
-export function PreviewDialog({ form, view, onState, onDark, onClose }: PreviewDialogProps) {
+export function PreviewDialog({ form, view, onState, onBrightness, onClose }: PreviewDialogProps) {
   return (
     <Dialog title="미리보기" onClose={onClose} width="fill">
-      <PreviewPanel form={form} view={view} onState={onState} onDark={onDark} placement="dialog" />
+      <PreviewPanel
+        form={form}
+        view={view}
+        onState={onState}
+        onBrightness={onBrightness}
+        placement="dialog"
+      />
       <div className="flex justify-end">
         <Button variant="secondary" onClick={onClose}>
           닫기

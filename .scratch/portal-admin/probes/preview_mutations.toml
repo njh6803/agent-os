@@ -128,9 +128,9 @@ expect_output = ['+   "http://localhost:3000/operator/ping",']
 
 [[mutation.edit]]
 file = "web/apps/widget-admin-ui/components/organisms/SiteEditor.tsx"
-old = '''    setView(chooseBrightness(view, dark ? "dark" : "light"));'''
+old = '''    setView(chooseBrightness(view, brightness));'''
 new = '''    void fetch("http://localhost:3000/operator/ping");
-    setView(chooseBrightness(view, dark ? "dark" : "light"));'''
+    setView(chooseBrightness(view, brightness));'''
 
 # --- 미리보기 칸(components/organisms/PreviewPanel.tsx, SiteEditor.tsx) ---------------------------------------------
 
@@ -191,7 +191,7 @@ expect_output = ["expected 'light' to be 'dark' // Object.is equality"]
 
 [[mutation.edit]]
 file = "web/apps/widget-admin-ui/components/organisms/SiteEditor.tsx"
-old = '''    setView(chooseBrightness(view, dark ? "dark" : "light"));'''
+old = '''    setView(chooseBrightness(view, brightness));'''
 new = '''    setView(view);'''
 
 # --- 스토리 시험(Chromium) -------------------------------------------------------------------------------------------

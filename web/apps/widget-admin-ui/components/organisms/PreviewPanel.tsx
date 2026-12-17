@@ -28,7 +28,7 @@ export interface PreviewPanelProps {
   readonly form: SiteForm;
   readonly view: PreviewView;
   readonly onState: (state: PreviewStateKey) => void;
-  readonly onDark: (dark: boolean) => void;
+  readonly onBrightness: (brightness: "light" | "dark") => void;
   /** 선 자리. `beside` 는 양식 옆의 칸이라 칸의 제목과 안내를 그리고, `dialog` 는 창 안이라 창의 제목이 있어 그리지 않는다. */
   readonly placement: "beside" | "dialog";
 }
@@ -39,7 +39,7 @@ const TOGGLE =
 /** 위젯을 그릴 자리. 위젯의 틀이 높이를 채우므로 높이를 준다. 좁은 창에서는 폭이 줄어든다. */
 const WIDGET_BOX = { width: "100%", maxWidth: 320, height: 520 } as const;
 
-export function PreviewPanel({ form, view, onState, onDark, placement }: PreviewPanelProps) {
+export function PreviewPanel({ form, view, onState, onBrightness, placement }: PreviewPanelProps) {
   const titleId = useId();
   const stateId = useId();
   const titled = placement === "beside";
@@ -87,7 +87,7 @@ export function PreviewPanel({ form, view, onState, onDark, placement }: Preview
             type="button"
             aria-pressed={!view.dark}
             onClick={() => {
-              onDark(false);
+              onBrightness("light");
             }}
             className={TOGGLE}
           >
@@ -98,7 +98,7 @@ export function PreviewPanel({ form, view, onState, onDark, placement }: Preview
             type="button"
             aria-pressed={view.dark}
             onClick={() => {
-              onDark(true);
+              onBrightness("dark");
             }}
             className={TOGGLE}
           >

@@ -104,8 +104,8 @@ export function SiteEditor({ site, portalLink, onSave, onReload, preview }: Site
   const pickState: PreviewPanelProps["onState"] = (next) => {
     setView(chooseState(view, next));
   };
-  const pickDark: PreviewPanelProps["onDark"] = (dark) => {
-    setView(chooseBrightness(view, dark ? "dark" : "light"));
+  const pickBrightness: PreviewPanelProps["onBrightness"] = (brightness) => {
+    setView(chooseBrightness(view, brightness));
   };
   const idPrefix = useId();
   const panel = useRef<HTMLDivElement>(null);
@@ -220,7 +220,7 @@ export function SiteEditor({ site, portalLink, onSave, onReload, preview }: Site
             form={state.form}
             view={view}
             onState={pickState}
-            onDark={pickDark}
+            onBrightness={pickBrightness}
             placement="beside"
           />
         </div>
@@ -251,7 +251,7 @@ export function SiteEditor({ site, portalLink, onSave, onReload, preview }: Site
           form={state.form}
           view={view}
           onState={pickState}
-          onDark={pickDark}
+          onBrightness={pickBrightness}
           onClose={() => {
             setPreviewOpen(false);
           }}

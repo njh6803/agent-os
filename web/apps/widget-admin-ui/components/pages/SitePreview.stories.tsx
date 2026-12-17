@@ -38,10 +38,16 @@ function PreviewScreen({ state, dark = false, edit = {}, place = "panel" }: Prev
       account={<AccountMenu name="ops-lead" adminLink="https://admin.example.com:8443/" />}
     >
       {place === "dialog" ? (
-        <PreviewDialog form={form} view={view} onState={none} onDark={none} onClose={none} />
+        <PreviewDialog form={form} view={view} onState={none} onBrightness={none} onClose={none} />
       ) : (
         <div className="max-w-wide">
-          <PreviewPanel form={form} view={view} onState={none} onDark={none} placement="beside" />
+          <PreviewPanel
+            form={form}
+            view={view}
+            onState={none}
+            onBrightness={none}
+            placement="beside"
+          />
         </div>
       )}
     </WidgetAdminFrame>
