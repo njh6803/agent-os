@@ -129,6 +129,9 @@ importers:
       '@agent-os/api-client':
         specifier: workspace:*
         version: link:../../packages/api-client
+      '@agent-os/portal-policy':
+        specifier: workspace:*
+        version: link:../../packages/portal-policy
       '@agent-os/site-file':
         specifier: workspace:*
         version: link:../../packages/site-file
@@ -227,6 +230,9 @@ importers:
 
   apps/widget-admin-ui:
     dependencies:
+      '@agent-os/portal-policy':
+        specifier: workspace:*
+        version: link:../../packages/portal-policy
       '@agent-os/ui':
         specifier: workspace:*
         version: link:../../packages/ui
@@ -317,6 +323,8 @@ importers:
       typescript:
         specifier: ~5.9.3
         version: 5.9.3
+
+  packages/portal-policy: {}
 
   packages/react-18:
     dependencies:

@@ -99,6 +99,17 @@ describe("양식의 칸을 화면 부품의 입력으로 옮긴다", () => {
     expect(at(form({ heading: "", agent: "" }), "first").heading).toBe("");
   });
 
+  test('위젯의 이름과 에이전트가 모두 비면 머리에 흐린 안내 글 "위젯의 이름"을 둔다', () => {
+    expect(at(form({ heading: "", agent: "" }), "first").headingPlaceholder).toBe("위젯의 이름");
+  });
+
+  test("이름이나 에이전트가 하나라도 있으면 안내 글을 두지 않는다", () => {
+    expect(at(form({ heading: "새 이름" }), "first").headingPlaceholder).toBeUndefined();
+    expect(at(form({ heading: "", agent: "support-bot" }), "first").headingPlaceholder).toBe(
+      undefined,
+    );
+  });
+
   test("형식이 틀린 주소는 없는 것으로 그린다", () => {
     const props = at(
       form({ contact_url: "javascript:alert(1)", login_url: "ftp://example.com" }),

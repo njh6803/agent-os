@@ -1,6 +1,9 @@
-// 저장 띠(portal-admin 티켓 07·08, 완성 화면 `mk-site.dc.html`, `mk-site-error.dc.html`). 바뀐 칸이 하나라도 있을 때 화면 아래에 붙는다.
+// 저장 띠(portal-admin 티켓 07·08·09, 완성 화면 `mk-site.dc.html`, `mk-site-error.dc.html`). 바뀐 칸이 하나라도 있을 때 화면 아래에 붙는다.
 // 왼쪽에 "바뀐 칸 N개"와 흐린 "저장하면 다음에 위젯을 여는 사람부터 바뀐다."가, 오른쪽에 "되돌리기"와 "저장"이 선다. 좁은 폭에서는 흐린
 // 문장을 뺀다.
+//
+// 새 사이트를 등록하는 화면(`kind="register"`)에서는 띠가 처음부터 서고, 왼쪽이 "새 사이트", 오른쪽이 "취소"(사이트 목록으로 가는
+// 링크)와 "등록"이다. 되돌릴 바뀜이 없어 "되돌리기"와 흐린 문장은 없다.
 //
 // 저장하지 못했으면 왼쪽이 위험 아이콘과 까닭의 글로 바뀐다(`notice`). 칸이 거절됐으면 "저장하지 못했다. 칸 N개를 고친다."이고,
 // 저장 번호가 다르면 "새로 불러오기"가 더해진다. 글은 `role="alert"` 라 화면 읽기 프로그램이 곧바로 읽는다.
@@ -8,9 +11,15 @@
 // 이 띠는 나타날 때 포커스를 옮기지 않는다(그리기만 하고 `autoFocus` 도 `focus()` 도 부르지 않는다). 저장을 보내는 동안 "저장"은 불러오는
 // 중이라 포커스가 그대로 남고, "되돌리기"는 쓸 수 없는 상태다. 눌러서 포커스를 가진 쪽이 "저장"이라 포커스를 잃지 않는다.
 import { Button, Icon } from "@agent-os/ui";
-import type { SaveNotice } from "../../lib/site-form/state";
+import type { EditorKind, SaveNotice } from "../../lib/site-form/state";
+import { SecondaryLink } from "./SecondaryLink";
 
 interface SaveBarProps {
+  /**
+   * `register`면 사이트를 등록하는 중이다. 띠가 처음부터 서고(바뀐 칸이 없어도) 왼쪽에 "새 사이트", 오른쪽에 "취소"(사이트 목록으로
+   * 가는 링크)와 "등록"이 선다. 저장하지 못한 까닭은 같은 글로 알린다.
+   */
+  readonly kind: EditorKind;
   readonly changedCount: number;
   /** 거절된 칸이 몇 개 남았는지. 저장하지 못한 까닭이 거절일 때의 글에 든다. */
   readonly errorCount: number;
@@ -38,6 +47,7 @@ function noticeText(notice: SaveNotice, errorCount: number): string {
 }
 
 export function SaveBar({
+  kind,
   changedCount,
   errorCount,
   notice,
@@ -47,6 +57,7 @@ export function SaveBar({
   onSave,
   onReload,
 }: SaveBarProps) {
+  const registering = kind === "register";
   return (
     <div
       role="group"
@@ -55,10 +66,14 @@ export function SaveBar({
     >
       {notice === null ? (
         <p className="flex min-w-0 flex-wrap items-baseline gap-x-3 text-body">
-          <span className="font-medium">바뀐 칸 {changedCount}개</span>
-          <span className="hidden text-small text-text-muted @split:inline">
-            저장하면 다음에 위젯을 여는 사람부터 바뀐다.
+          <span className="font-medium">
+            {registering ? "새 사이트" : `바뀐 칸 ${String(changedCount)}개`}
           </span>
+          {registering ? null : (
+            <span className="hidden text-small text-text-muted @split:inline">
+              저장하면 다음에 위젯을 여는 사람부터 바뀐다.
+            </span>
+          )}
         </p>
       ) : (
         <p role="alert" className="flex min-w-0 items-center gap-2 text-body text-danger">
@@ -72,11 +87,15 @@ export function SaveBar({
             새로 불러오기
           </Button>
         ) : null}
-        <Button variant="secondary" disabled={saving || reloading} onClick={onRevert}>
-          되돌리기
-        </Button>
+        {registering ? (
+          <SecondaryLink href="/sites">취소</SecondaryLink>
+        ) : (
+          <Button variant="secondary" disabled={saving || reloading} onClick={onRevert}>
+            되돌리기
+          </Button>
+        )}
         <Button loading={saving} disabled={reloading} onClick={onSave}>
-          저장
+          {registering ? "등록" : "저장"}
         </Button>
       </div>
     </div>

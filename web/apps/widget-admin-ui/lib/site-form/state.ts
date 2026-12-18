@@ -30,8 +30,12 @@ import {
   type TextKey,
 } from "./form";
 import { FIRST_TAB, type TabId } from "./layout";
+import { newSiteForm, startNoticeFull } from "./new-site";
 
 type Violation = components["schemas"]["Violation"];
+
+/** 양식 화면이 하는 일. 새 사이트를 등록하거나(`register`) 등록한 사이트를 고친다(`edit`). 저장 띠와 칸의 글이 이것으로 갈린다. */
+export type EditorKind = "register" | "edit";
 
 /** 저장 띠가 말하는 까닭. 저장하지 못한 답마다 하나다. */
 export type SaveNotice = "rejected" | "conflict" | "failed" | "signed-out";
@@ -104,16 +108,42 @@ export interface StartPreview {
 }
 
 export function initialState(site: Site, preview: StartPreview = {}): EditorState {
-  const saved = formOf(site);
+  return withPreview(
+    {
+      saved: formOf(site),
+      saveNumber: site.save_number,
+      lastChangedAt: site.last_changed_at,
+      lastChangedBy: site.last_changed_by,
+    },
+    preview,
+  );
+}
+
+/**
+ * 사이트 등록 화면의 처음 상태. 처음 값(`newSiteForm`)이 마지막으로 저장한 값이라 바뀐 칸이 없다. 저장 번호와 바꾼 때는 아직 없는
+ * 사이트라 비어 있다. 등록에 성공하면 서버가 돌려준 사이트로 `saved` 행동이 이 값들을 채운다.
+ */
+export function initialNewState(preview: StartPreview = {}): EditorState {
+  return withPreview(
+    { saved: newSiteForm(), saveNumber: "", lastChangedAt: null, lastChangedBy: null },
+    preview,
+  );
+}
+
+interface Baseline {
+  readonly saved: SiteForm;
+  readonly saveNumber: string;
+  readonly lastChangedAt: string | null;
+  readonly lastChangedBy: string | null;
+}
+
+function withPreview(baseline: Baseline, preview: StartPreview): EditorState {
   const start: EditorState = {
-    saved,
-    saveNumber: site.save_number,
-    form: { ...saved, ...preview.edit },
+    ...baseline,
+    form: { ...baseline.saved, ...preview.edit },
     tab: preview.tab ?? FIRST_TAB,
     saving: false,
     justSaved: preview.justSaved ?? false,
-    lastChangedAt: site.last_changed_at,
-    lastChangedBy: site.last_changed_by,
     errors: NO_ERRORS,
     notice: null,
     focus: null,
@@ -122,6 +152,17 @@ export function initialState(site: Site, preview: StartPreview = {}): EditorStat
     return start;
   }
   return { ...reduce(start, { type: "not-saved", outcome: preview.notSaved }), focus: null };
+}
+
+/**
+ * 위젯 테스트 페이지에 담기를 막 켜는 고침이면 비어 있던 고지 전문에 처음 값을 더한다. 담는 사이트는 고지 전문을 비울 수 없기
+ * 때문이다. 글이 있으면 그대로 두고, 같은 고침에 고지 전문이 들어 있으면 그 글을 따르며, 끌 때는 건드리지 않는다. 처음 값은 이 때와
+ * 등록 화면을 열 때만 들어가고 그 뒤 그 칸은 운영자의 것이다.
+ */
+function withStartNotice(form: SiteForm, patch: Partial<SiteForm>): Partial<SiteForm> {
+  const turningOn = patch.portal_enabled === true && !form.portal_enabled;
+  const empty = (patch.notice_full ?? form.notice_full).trim() === "";
+  return turningOn && empty ? { ...patch, notice_full: startNoticeFull() } : patch;
 }
 
 /** 저장 띠가 거절을 말하려면 보이는 오류가 하나는 남아 있어야 한다. */
@@ -142,8 +183,9 @@ export function reduce(state: EditorState, action: EditorAction): EditorState {
       if (state.saving) {
         return state;
       }
-      const form = { ...state.form, ...action.patch };
-      const errors = clearEdited(state.errors, state.form, action.patch);
+      const patch = withStartNotice(state.form, action.patch);
+      const form = { ...state.form, ...patch };
+      const errors = clearEdited(state.errors, state.form, patch);
       return {
         ...state,
         form,

@@ -39,6 +39,7 @@ COPY packages/api-client/package.json packages/api-client/package.json
 COPY packages/e2e-stack/package.json packages/e2e-stack/package.json
 COPY packages/e2e-standalone/package.json packages/e2e-standalone/package.json
 COPY packages/react-18/package.json packages/react-18/package.json
+COPY packages/portal-policy/package.json packages/portal-policy/package.json
 COPY packages/site-file/package.json packages/site-file/package.json
 COPY packages/ui/package.json packages/ui/package.json
 COPY packages/widget-admin-client/package.json packages/widget-admin-client/package.json

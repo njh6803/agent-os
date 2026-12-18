@@ -7,16 +7,20 @@
 
 import { Button } from "@agent-os/ui";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
+import type { DeleteResult } from "../../api/site";
 import { RequestFailure } from "../../api/failure";
 import { useLinks } from "../../hooks/links";
-import { useReloadSite, useSaveSite, useSite } from "../../hooks/queries/site";
+import { useDeleteSite, useReloadSite, useSaveSite, useSite } from "../../hooks/queries/site";
 import { SiteEditor } from "../organisms/SiteEditor";
 
 export function SitePage({ name }: { readonly name: string }) {
   const site = useSite(name);
   const save = useSaveSite(name);
   const reloadSite = useReloadSite(name);
+  const deleteSite = useDeleteSite(name);
+  const router = useRouter();
   const links = useLinks();
   // 새로 불러올 때마다 올려 양식을 새로 세운다. 양식은 처음 받은 값으로만 서기 때문이다.
   const [generation, setGeneration] = useState(0);
@@ -28,6 +32,14 @@ export function SitePage({ name }: { readonly name: string }) {
     }
   }
 
+  async function remove(saveNumber: string): Promise<DeleteResult> {
+    const result = await deleteSite(saveNumber);
+    if (result.kind === "deleted") {
+      router.push("/sites");
+    }
+    return result;
+  }
+
   if (site.data !== undefined) {
     return (
       <SiteEditor
@@ -36,6 +48,7 @@ export function SitePage({ name }: { readonly name: string }) {
         portalLink={links?.portalLink ?? null}
         onSave={save}
         onReload={reload}
+        onDelete={remove}
       />
     );
   }

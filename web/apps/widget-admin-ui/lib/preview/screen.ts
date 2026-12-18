@@ -68,6 +68,9 @@ export const SAMPLE_EXCHANGES: readonly Exchange[] = [
   },
 ];
 
+/** 위젯의 이름도 에이전트도 비었을 때 머리에 흐리게 보이는 안내 글. 등록 화면의 그림(`mk-site-new.dc.html`)의 제안 그대로다. */
+const HEADING_PLACEHOLDER = "위젯의 이름";
+
 /** 로그인 시간이 끝남에서 입력창에 남아 있는 견본 글. */
 const SAMPLE_DRAFT = "주문 번호는 A-1042예요.";
 
@@ -198,9 +201,13 @@ export function previewScreenOf(form: SiteForm, choice: PreviewChoice): WidgetSc
   // 설정이 올바르지 않은 화면에서는 실제 위젯이 줄도 세우지 않는다(`ConnectedWidget` 은 줄을 준비가 끝난 때만 짓는다).
   const login = loginViewOf(settings, state);
 
+  const heading = settings.heading ?? settings.agent ?? "";
+
   return {
     login: gateless ? { ...login, line: null } : login,
-    heading: settings.heading ?? settings.agent ?? "",
+    heading,
+    // 이름도 에이전트도 없으면 머리가 비어 보이지 않게 흐린 안내 글을 둔다. 실제 위젯은 그때 제목을 그리지 않는다.
+    headingPlaceholder: heading === "" ? HEADING_PLACEHOLDER : undefined,
     modeSwitch: settings.hideModeSwitch ? null : { dark, onChange: noop },
     notice: {
       summary: settings.noticeSummary,

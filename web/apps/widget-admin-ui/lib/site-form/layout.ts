@@ -1,7 +1,7 @@
 // 사이트 화면의 탭 일곱과 칸의 자리(portal-admin 티켓 07, 명세 "사이트 하나의 화면과 칸"의 표). 어느 칸이 어느 탭에 드는지를 한 자리에
 // 둔다. 탭 이름 뒤의 바뀐 칸 수와 거절된 칸이 든 탭을 고르는 일이 모두 이 표를 읽는다.
 //
-// "사이트 이름"은 이 표에 없다. 등록할 때만 쓰고 그 뒤에는 고치지 못하는 칸이라 양식의 값이 아니다(09 가 등록 화면에서 쓴다).
+// "사이트 이름"은 기본 탭의 첫 칸이다. 등록할 때만 고치고 그 뒤에는 고치지 못해(portal-admin 티켓 09), 사이트 화면에서는 읽기만 한다.
 
 import type { FieldKey } from "./form";
 
@@ -14,7 +14,7 @@ export interface TabEntry {
 }
 
 export const TABS: readonly TabEntry[] = [
-  { id: "basic", label: "기본", fields: ["agent"] },
+  { id: "basic", label: "기본", fields: ["name", "agent"] },
   {
     id: "text",
     label: "글",

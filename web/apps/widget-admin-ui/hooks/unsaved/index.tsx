@@ -37,7 +37,10 @@ export function UnsavedHoldProvider({ children }: { readonly children: ReactNode
   return <HoldContext value={value}>{children}</HoldContext>;
 }
 
-/** 바뀐 칸 수를 넘겨 부른다. 0 보다 큰 동안 자리를 잡는다. 문이 없는 자리(스토리 등)에서는 아무 일도 하지 않는다. */
+/**
+ * 바뀐 칸 수를 넘겨 부른다. 0 보다 큰 동안 자리를 잡는다. 문이 없는 자리(스토리 등)에서는 아무 일도 하지 않는다. 바뀐 칸이 없어도
+ * 화면을 지켜야 하는 창(지우기 확인 창)은 떠 있는 동안 1 을 넘긴다.
+ */
 export function useUnsavedHold(changedCount: number): void {
   const active = changedCount > 0;
   const hold = use(HoldContext);

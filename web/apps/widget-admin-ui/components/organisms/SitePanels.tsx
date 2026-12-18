@@ -24,6 +24,7 @@ import {
 } from "../../lib/site-form/form";
 import { HELP, withUrlHelp } from "../../lib/site-form/help";
 import type { TabId } from "../../lib/site-form/layout";
+import type { EditorKind } from "../../lib/site-form/state";
 import type { FieldErrors } from "../../lib/site-form/violations";
 import type { SketchKind } from "../atoms/ChoiceSketch";
 import { CheckField } from "../molecules/CheckField";
@@ -34,8 +35,11 @@ import { SiteTextField } from "../molecules/SiteTextField";
 
 interface SitePanelsProps {
   readonly tab: TabId;
-  /** 사이트 이름. 등록한 뒤에는 고치지 못하는 칸이라 값이 아니라 보이는 글이다. */
-  readonly siteName: string;
+  /**
+   * `register`면 사이트를 등록하는 중이다. 사이트 이름 칸을 쓸 수 있고 고지 전문의 도움말이 처음 값을 말한다. `edit`이면 이름은
+   * 읽기만 하는 칸이다(등록한 뒤에는 고치지 못한다).
+   */
+  readonly kind: EditorKind;
   readonly form: SiteForm;
   readonly changed: ReadonlySet<FieldKey>;
   /** 저장을 보내는 동안이다. 칸의 값이 바뀌지 않는다. */
@@ -61,7 +65,7 @@ const SKETCH = {
 
 export function SitePanels({
   tab,
-  siteName,
+  kind,
   form,
   changed,
   locked,
@@ -69,6 +73,7 @@ export function SitePanels({
   onEdit,
   onAddressBlur,
 }: SitePanelsProps) {
+  const registering = kind === "register";
   const is = (field: FieldKey) => changed.has(field);
   const text = (field: TextKey, label: string, value: string, help?: string, rows?: number) => (
     <SiteTextField
@@ -97,7 +102,17 @@ export function SitePanels({
     case "basic":
       return (
         <>
-          <TextField label="사이트 이름" value={siteName} disabled readOnly help={HELP.siteName} />
+          {registering ? (
+            text("name", "사이트 이름", form.name, HELP.siteNameNew)
+          ) : (
+            <TextField
+              label="사이트 이름"
+              value={form.name}
+              disabled
+              readOnly
+              help={HELP.siteName}
+            />
+          )}
           {text("agent", "에이전트", form.agent, HELP.agent)}
         </>
       );
@@ -229,7 +244,13 @@ export function SitePanels({
       return (
         <>
           {text("notice_summary", "고지의 짧은 줄", form.notice_summary, HELP.noticeSummary)}
-          {text("notice_full", "고지 전문", form.notice_full, HELP.noticeFull, 6)}
+          {text(
+            "notice_full",
+            "고지 전문",
+            form.notice_full,
+            registering ? HELP.noticeFullNew : HELP.noticeFull,
+            6,
+          )}
           <ChoiceCards
             field="notice_full_style"
             legend="고지 전문을 보이는 법"

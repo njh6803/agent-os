@@ -4,6 +4,7 @@
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
+import type { Cache } from "swr";
 import type { Violation } from "../api/site";
 import { SitePage } from "../components/pages/SitePage";
 import { StartValuesProvider } from "../hooks/links";
@@ -43,12 +44,25 @@ export function rejection(violations: readonly Violation[]): Response {
   );
 }
 
-export async function openSite() {
+/** 지우는 요청이 받은 저장 번호를 쌓는다(질의 `save_number`). 응답은 `reply` 가 정한다. */
+export function serveDelete(reply: () => Response | Promise<Response>): string[] {
+  const saveNumbers: string[] = [];
+  network.use(
+    http.delete(SITE_PATH(), ({ request }) => {
+      saveNumbers.push(new URL(request.url).searchParams.get("save_number") ?? "");
+      return reply();
+    }),
+  );
+  return saveNumbers;
+}
+
+export async function openSite(cache?: Cache) {
   const user = userEvent.setup();
   renderPage(
     <StartValuesProvider values={VALUES}>
       <SitePage name="help-center" />
     </StartValuesProvider>,
+    cache,
   );
   await screen.findByRole("heading", { name: "help-center" });
   return user;

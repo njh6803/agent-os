@@ -10,6 +10,7 @@
     "build-storybook": "storybook build"
   },
   "dependencies": {
+    "@agent-os/portal-policy": "workspace:*",
     "@agent-os/ui": "workspace:*",
     "@agent-os/widget-admin-client": "workspace:*",
     "@agent-os/widget-ui": "workspace:*",

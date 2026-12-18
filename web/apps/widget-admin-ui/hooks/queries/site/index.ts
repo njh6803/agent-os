@@ -6,7 +6,18 @@
 
 import { useCallback } from "react";
 import useSWR, { useSWRConfig } from "swr";
-import { readSite, saveSite, type SaveResult, type Site, type SiteUpdate } from "../../../api/site";
+import {
+  deleteSite,
+  readSite,
+  registerSite,
+  saveSite,
+  type DeleteResult,
+  type SaveResult,
+  type Site,
+  type SiteCreate,
+  type SiteUpdate,
+} from "../../../api/site";
+import { siteKeys as listKeys } from "../sites";
 
 export const siteKeys = {
   one: (name: string) => ["operator", "site", name] as const,
@@ -36,6 +47,46 @@ export function useReloadSite(name: string): () => Promise<boolean> {
       return false;
     }
   }, [mutate, name]);
+}
+
+/**
+ * 등록을 보내는 처리기. 등록이 되면 서버가 돌려준 사이트를 그 이름의 키에 넣어, 곧바로 그 사이트의 화면을 열 때 읽기를 기다리지
+ * 않게 하고, 사이트 목록의 읽은 값은 비워 새 사이트가 든 목록을 다시 읽게 한다. 목록은 이 화면이 그리지 않으므로 다시 읽기를
+ * 막지 않는다. 막으면 SWR 의 중복 요청 표지가 남아, 목록을 막 읽은 직후 돌아온 화면이 다시 읽지 않는다.
+ */
+export function useRegisterSite(): (body: SiteCreate) => Promise<SaveResult> {
+  const { mutate } = useSWRConfig();
+  return useCallback(
+    async (body) => {
+      const result = await registerSite(body);
+      if (result.kind === "saved") {
+        await mutate(siteKeys.one(result.site.name), result.site, { revalidate: false });
+        await mutate(listKeys.list(), undefined);
+      }
+      return result;
+    },
+    [mutate],
+  );
+}
+
+/**
+ * 지우기를 보내는 처리기. 받은 저장 번호를 그대로 싣는다. 지워지면 읽은 값과 사이트 목록의 읽은 값을 비워, 지운 사이트가 목록이나
+ * 같은 이름의 화면에 낡은 값으로 남지 않게 한다. 지운 사이트의 키는 이 화면이 아직 그리고 있어 다시 읽으면 없는 사이트(404)를
+ * 읽게 되므로 다시 읽기를 막고, 목록의 키는 그리지 않으므로 막지 않는다(등록과 같은 까닭).
+ */
+export function useDeleteSite(name: string): (saveNumber: string) => Promise<DeleteResult> {
+  const { mutate } = useSWRConfig();
+  return useCallback(
+    async (saveNumber) => {
+      const result = await deleteSite(name, saveNumber);
+      if (result.kind === "deleted") {
+        await mutate(siteKeys.one(name), undefined, { revalidate: false });
+        await mutate(listKeys.list(), undefined);
+      }
+      return result;
+    },
+    [mutate, name],
+  );
 }
 
 /** 저장을 보내는 처리기. 저장이 되면 읽은 값을 서버가 돌려준 사이트로 바꾼다. */

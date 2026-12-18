@@ -2,7 +2,7 @@
 // 쿠키를 가른다. 값이 소문자 UUID v4 가 아니면 없는 것으로 본다. 서명은 두지 않는다(ADR 0050 Consequences). `__Host-`·
 // `__Secure-` 접두는 쓰지 않는다.
 
-import { COOKIE_LIFETIME_DAYS } from "./cookie-policy.ts";
+import { COOKIE_LIFETIME_DAYS } from "@agent-os/portal-policy";
 import type { Cookie } from "./cookies.ts";
 import { siteCookiePath } from "./paths.ts";
 

@@ -24,13 +24,18 @@ export interface PopupMenu {
   readonly onMenuKeyDown: (event: ReactKeyboardEvent) => void;
 }
 
-/** 메뉴 안의 쓸 수 있는 항목들. 쓸 수 없는 항목(`aria-disabled`)은 건너뛴다. */
+/**
+ * 메뉴 안의 쓸 수 있는 항목들. 쓸 수 없는 항목(`aria-disabled`)과 CSS 로 숨긴 항목(`display: none`)은 건너뛴다. 숨긴 항목은
+ * 포커스를 받지 못해, 첫 항목이나 방향 키가 거기 닿으면 포커스가 어디에도 가지 않는다. 넓은 폭에서 머리의 단추 줄이 대신 보이는
+ * 항목을 메뉴 안에도 두는 사이트 화면이 그 사례다.
+ */
 function enabledItems(menu: HTMLElement | null): HTMLElement[] {
   if (menu === null) {
     return [];
   }
   return Array.from(menu.querySelectorAll<HTMLElement>('[role="menuitem"]')).filter(
-    (item) => item.getAttribute("aria-disabled") !== "true",
+    (item) =>
+      item.getAttribute("aria-disabled") !== "true" && getComputedStyle(item).display !== "none",
   );
 }
 

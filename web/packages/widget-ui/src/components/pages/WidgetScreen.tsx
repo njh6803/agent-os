@@ -200,6 +200,8 @@ export interface LoginView {
 export interface WidgetScreenProps {
   readonly login: LoginView;
   readonly heading: string;
+  /** 이름이 비었을 때 머리에 흐리게 보일 안내 글(`TopBar`). 실제 위젯은 주지 않는다. */
+  readonly headingPlaceholder?: string;
   /** 위젯 창의 모양. 기본은 떠 있는 창이고, URL 방식의 창 전체가 위젯인 모양은 `window` 다(templates/WidgetFrame). */
   readonly shape?: WidgetShape;
   /** 위쪽 띠의 설정 메뉴에 드는 다크 모드 스위치. null 이면(스위치를 숨겼거나 아직 모른다) 설정 단추를 그리지 않는다. */
@@ -262,6 +264,7 @@ function focusFor(exchanges: readonly Exchange[]): number | null {
 export function WidgetScreen({
   login,
   heading,
+  headingPlaceholder,
   shape,
   modeSwitch,
   notice,
@@ -522,6 +525,7 @@ export function WidgetScreen({
         <>
           <TopBar
             heading={heading}
+            headingPlaceholder={headingPlaceholder}
             modeSwitch={modeSwitch}
             onNewConversation={onNewConversation}
             newConversationDisabled={newConversationDisabled}
