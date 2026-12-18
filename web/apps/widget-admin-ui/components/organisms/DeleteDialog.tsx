@@ -7,9 +7,17 @@
 // 닫고 화면을 새로 불러와 고쳐진 값을 본 뒤에 다시 지우게 하려는 것이다. 요청 실패와 로그인이 끝남은 다시 누를 수 있다.
 //
 // 지워지면 쓰는 쪽이 사이트 목록으로 보낸다. 그때까지 "지우기"는 불러오는 중으로 남고 "취소"는 막힌다.
+//
+// 창이 떠 있는 동안은 바뀐 칸이 없는 화면에서도 문(`OperatorScreen`)이 본문을 "로그인이 필요하다"로 바꾸지 않게 붙잡아 둔다
+// (`useUnsavedHold`). 그러지 않으면 로그인이 끝났다는 답에 창이 통째로 사라져 위의 "로그인이 끝났다" 글을 보일 수 없다. 창을 닫으면
+// 자리가 풀려 문이 본래대로 로그인 화면을 그린다.
+//
+// 저장 번호가 달라 "지우기"가 꺼지면 포커스가 있던 그 단추가 비활성이 되어 포커스가 문서 맨 앞으로 간다. 창의 Tab 가두기는 창 안의
+// 키 입력에만 걸려 있어 그 뒤의 Tab 이 창 밖으로 나가므로, 그때 포커스를 "취소"로 옮긴다.
 import { Button } from "@agent-os/ui";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { DeleteResult } from "../../api/site";
+import { useUnsavedHold } from "../../hooks/unsaved";
 import { Dialog } from "../molecules/Dialog";
 
 interface DeleteDialogProps {
@@ -35,6 +43,13 @@ function problemText(problem: Problem): string {
 export function DeleteDialog({ name, onDelete, onCancel }: DeleteDialogProps) {
   const [deleting, setDeleting] = useState(false);
   const [problem, setProblem] = useState<Problem | null>(null);
+  const cancel = useRef<HTMLButtonElement>(null);
+  useUnsavedHold(1);
+  useEffect(() => {
+    if (problem === "conflict") {
+      cancel.current?.focus();
+    }
+  }, [problem]);
 
   async function remove(): Promise<void> {
     setDeleting(true);
@@ -69,7 +84,7 @@ export function DeleteDialog({ name, onDelete, onCancel }: DeleteDialogProps) {
         </p>
       )}
       <div className="flex justify-end gap-2">
-        <Button variant="secondary" disabled={deleting} onClick={onCancel}>
+        <Button ref={cancel} variant="secondary" disabled={deleting} onClick={onCancel}>
           취소
         </Button>
         <Button

@@ -231,6 +231,22 @@ describe("지워지지 않으면 창을 닫지 않고 단추 위에 까닭을 �
     expect(pushed).toEqual([]);
   });
 
+  test("지우기가 꺼져도 포커스는 창 안의 취소에 남는다", async () => {
+    serveSite();
+    serveDelete(() =>
+      HttpResponse.json(envelope("conflict", "저장 번호가 다르다"), { status: 409 }),
+    );
+    const user = await openSite();
+    await askToDelete(user);
+
+    await user.click(confirm().getByRole("button", { name: "지우기" }));
+
+    await screen.findByText(
+      "다른 계정이 이 사이트를 먼저 고쳤다. 창을 닫고 새로 불러온 뒤 다시 지운다.",
+    );
+    expect(document.activeElement).toBe(confirm().getByRole("button", { name: "취소" }));
+  });
+
   test("요청이 실패하면 까닭을 알리고 지우기를 다시 누를 수 있다", async () => {
     serveSite();
     let attempts = 0;

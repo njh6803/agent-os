@@ -102,3 +102,35 @@ PR 본문에 정직하게 적을 것:
 open-session을 부른다 2026-12-18T02:38:03Z
 인계 못함 셀프 리뷰 직전: `open_session.ps1`이 `fired=`와 `page=` 뒤 같은 폴더 오류("새 세션 화면의 입력창 묶음에서 폴더 경로를 찾지 못했다. 보내지 않았다.")로 멈췄다(11:38 KST). 이 브랜치의 11 일지가 센 네 번과 같은 오류다. 제목을 되돌리고 이 세션에서 위 "인계" 절의 남은 일을 잇는다. 같은 파일로 다시 돌리지 않았다. 지시문이 새 세션 화면에 남아 있을 수 있으니 사람이 보내지 말고 지워야 한다(보내면 같은 브랜치의 세션이 둘이 된다).
 
+## 커밋과 PR 직전 리뷰
+
+첫 커밋은 616초 만에 실패했다. 까닭은 셋이고 모두 고쳤다. web-verify의 Prettier가 `SitePanels.tsx`를 잡았다. 변이 표 색인 검사(`tools/mutate.py --staged`)가 5곳의 원문이 더는 맞지 않는다고 했다. `check-quotes`가 일지의 인용 두 줄을 경고했다. pytest는 613.6초에 통과해 부하 탓이 아니었다. 변이 표 둘(`site_edit_mutations.toml`, `widget_app_mutations.toml`)의 `old`와 `new` 원문을 새 코드 꼴로 옮기자 색인 검사가 문제 0이 됐다. 그 변이를 다시 돌려 빨강을 보지는 않았다. 둘째 커밋 `9f716571`은 통과했다(검사 묶음 667.2초, web-verify 394.0초, pytest 665.6초. web은 263파일 4920건 통과에 1건 skip).
+
+PR 직전 리뷰는 `coderabbit-review` 서브에이전트가 맡았다. CLI가 `review_completed`까지 돌았다(`Plan: Free`, `Seat: not assigned`). 지적은 4건이었다.
+
+- 유효 1건(Minor): `TopBar`의 `headingPlaceholder`가 빈 문자열이면 안이 빈 `<h1>`이 선다. 지금 호출부는 비어 있지 않은 상수만 넘긴다. 커밋마다 전체 pre-commit이 도므로 봇 회차의 반영 커밋에 함께 싣기로 했다.
+- 오탐 3건: 삭제 뒤 이탈 가드, 이름 입력값의 요청 본문, `portal-policy`의 `exports`와 Dockerfile 복사. 셋 모두 코드와 티켓에 근거가 있어 고치지 않았다.
+- 밀어 준 새 사실 문장 7개는 모두 코드와 맞았다.
+
+푸시하고 PR 737을 열었다. 인계는 위 "인계 못함" 때문에 하지 않고 이 세션이 병합까지 잇는다.
+
+## 봇 첫 회차
+
+CI는 13건이 통과하고 1건(`llm`)이 건너뛰어졌다. claude-review는 Critical과 Major가 없었고 Minor 둘, Nit 하나를 남겼다. CodeRabbit은 Minor 넷을 남겼다. 지적마다 코드와 맞춰 판단했다.
+
+고친 것(다섯):
+
+1. 떠난 등록 화면의 늦은 성공 답이 사이트 화면으로 보낸다(CodeRabbit). 유효하다. 등록하는 중에도 "취소"와 "사이트 목록" 링크가 눌리고 요청은 취소되지 않는다. `NewSitePage`가 화면이 내려갔는지를 ref로 쥐고, 내려간 뒤의 성공은 이동하지 않는다. 시험은 `NewSitePage.leave.test.tsx`다. 고치기 전에는 `/sites/new-site`로 이동해 빨갰다.
+2. 목록 캐시를 비울 때 다시 읽기를 막는다(CodeRabbit). 유효하다. SWR 2.5.1의 코드를 읽었다(`use-swr-emll9s78.mjs` 305행의 `shouldStartNewRequest`, `config-context-ext53wcz.mjs` 278~283행의 다시 읽기일 때만 중복 요청 표지를 지우는 분기). 목록 키 둘(등록, 지우기)에서만 다시 읽기를 막지 않게 했다. 시험 `hooks/queries/site/site.test.tsx`는 SWR 설정을 둔 채 목록 화면만 갈아 끼우고, 고치기 전에는 읽기 횟수가 1이라 둘 다 빨갰다. 지우기의 사이트 키는 이 화면이 아직 그리고 있어 다시 읽으면 없는 사이트(404)를 읽으므로 막음을 유지했다.
+3. 409 뒤 포커스가 확인 창 밖으로 나간다(CodeRabbit). 유효하다. 저장 번호가 달라 지우기가 꺼지면 `DeleteDialog`가 포커스를 취소로 옮긴다. 시험은 `SitePage.delete.test.tsx`에 더했고 고치기 전에는 활성 요소가 꺼진 지우기 단추라 빨갰다. jsdom은 꺼진 단추의 포커스를 문서 맨 앞으로 옮기지 않으므로, 실제 브라우저에서 포커스가 맨 앞으로 가는 것은 보지 못했다. 시험은 포커스가 취소에 있는지만 본다.
+4. 바뀐 칸이 없는 사이트에서 지우다 로그인이 끝나면 확인 창이 사라진다(CodeRabbit). 유효하다. 티켓 31줄은 창을 닫지 않고 까닭을 보이라고 한다. `DeleteDialog`가 떠 있는 동안 `useUnsavedHold(1)`로 문의 전환을 붙잡는다. 시험은 `SitePage.delete.signedout.test.tsx`(문과 사이트 화면을 함께 그린다)이고 둘 다 고치기 전에 빨갰다. 기존 로그인 끝남 시험은 문 없이 그려 이 길을 지나지 못했다.
+5. `TopBar`의 빈 문자열 안내 글(PR 직전 리뷰의 Minor, claude-review도 같은 말). 조건에 빈 문자열을 더했다. 시험은 `TopBar.test.tsx`이고 넷 가운데 마지막이 고치기 전에 빨갰다.
+
+남긴 것과 이유:
+
+- claude-review Minor, `SiteEditor`가 `props.registering`으로 갈리는 곳이 일곱이다. 셀프 리뷰 B-1과 같은 판단이고 이유도 같다. 갈래가 더 늘면 그때 나눈다.
+- claude-review Nit, 제목의 조사. PR 본문에 적은 알려진 위험이다. 사이트 이름은 영문 소문자·숫자·하이픈이라 발음으로 받침을 가르는 규칙을 코드에 넣으면 틀리는 이름이 생긴다.
+- claude-review, Esc 시험이 빨개지는 것을 아직 보지 못했다. 변이 표를 새로 만드는 일이라 후속으로 둔다(PR 본문에 적혀 있다).
+
+손으로 친 것: 새 시험 다섯 파일 27건 통과, 두 패키지의 `tsc --noEmit`, 바꾼 파일의 eslint와 prettier는 깨끗했다. 전체 검사는 커밋의 pre-commit이 돈다. 사진 정답은 바꾸지 않았다(포커스 이동과 보류는 그림에 나오지 않고, `TopBar`는 빈 문자열 갈래만 바뀐다).
+
