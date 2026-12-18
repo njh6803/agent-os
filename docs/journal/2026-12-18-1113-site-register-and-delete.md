@@ -134,3 +134,58 @@ CI는 13건이 통과하고 1건(`llm`)이 건너뛰어졌다. claude-review는 
 
 손으로 친 것: 새 시험 다섯 파일 27건 통과, 두 패키지의 `tsc --noEmit`, 바꾼 파일의 eslint와 prettier는 깨끗했다. 전체 검사는 커밋의 pre-commit이 돈다. 사진 정답은 바꾸지 않았다(포커스 이동과 보류는 그림에 나오지 않고, `TopBar`는 빈 문자열 갈래만 바뀐다).
 
+## 봇 둘째 회차와 병합
+
+반영 커밋 `c5940344`는 전체 pre-commit이 한 번에 통과했다(검사 묶음 727초, web-verify 409초, pytest 727초). 푸시한 뒤 PR 본문을 고치고 `@coderabbitai review`를 남겼다.
+
+- claude-review가 이 머리에 Critical과 Major 없이 Minor 둘과 Nit 하나를 남겼다. 둘째 회차부터는 Critical과 Major만 고치는 규약이라 셋 모두 고치지 않고, 이유를 PR 737에 코멘트로 남겼다. 내용은 `SiteEditor`의 갈래 판정 통일(첫 회차 B-1과 같다), 모드로 갈리는 곳 일곱, `web/tools/visual.ts` 머리 주석의 긴 줄이다. 판정 통일은 지역 변수로는 TypeScript가 props 유니온을 좁히지 못한다고 코드를 읽고 판단했지만 돌려 보지는 않았다. 코멘트에도 그렇게 적었다. 처음 쓴 초안은 타입 우회가 필요하다고 단정했는데, 재 보지 않은 것이라 게시 전에 고쳤다.
+- CodeRabbit은 이 머리를 리뷰하지 않았다. 체크는 `SKIPPED`(`Review skipped: manual review required for this OSS repository`)로 남았고, 요청 코멘트를 남긴 뒤에도 20분 넘게 그대로였다. `tools/wait_ci.py`는 두 번 모두 종료 4(리뷰가 요청되지 않았다)로 바로 끝났다. 요약 코멘트에서 `Review rate limited` 문구는 찾지 못해 한도 때문이라고는 말할 수 없다. 이 회차는 CodeRabbit 리뷰가 없는 채로 병합했으므로, 첫 회차(`9f716571`)의 지적 넷은 반영했지만 그 반영을 CodeRabbit이 다시 확인하지는 않았다.
+- CI는 `llm` 한 건이 건너뛰어졌고 나머지는 모두 통과했다.
+
+병합: PR 737을 `--match-head-commit c5940344`로 squash 병합했다(병합 커밋 `4849c6a7`). `--delete-branch`는 붙이지 않았고, `git ls-remote --exit-code --heads`가 종료 2로 끝나 원격 브랜치가 없어진 것을 확인했다. 주 체크아웃은 당기지 않았다. 주 체크아웃 미갱신: 루트는 dev(`69acf934`).
+
+정직하게 남기는 것:
+
+- 포커스 시험은 포커스가 취소 단추에 있는지만 본다. 꺼진 단추에서 포커스가 문서 맨 앞으로 가는 동작은 jsdom에 없어 실제 브라우저로 보지 못했다.
+- 변이 표 둘은 원문을 새 코드 꼴로 옮겼을 뿐 변이를 다시 돌려 빨강을 보지 않았다. Esc 시험도 빨강을 본 적이 없다.
+- 사이트 지우기가 404를 지운 것으로 읽는 판단은 PR 본문에 적은 이유(바라던 결과가 이미 서 있다)에 기댄다.
+- 확인 창 제목의 조사 "를"은 사이트 이름과 상관없이 고정이다.
+
+## 회고
+
+일지 `docs/journal/2026-12-18-1113-site-register-and-delete.md`와 이 세션을 읽었다. 후보 7개를 냈고 승인 4, 기각 3, 넘김 0이다. 이 세션에서 반영하는 것은 없고(병합 뒤라 반영은 새 harness 티켓이다), 승인 넷은 모두 기존 대기열 항목의 회차를 더했다. 새 항목은 쓰지 않았다.
+
+승인:
+
+1. **인계 열기가 폴더 경로를 읽지 못해 멈췄다.** 사건: 이 세션이 셀프 리뷰 직전 인계를 열다 `open_session.ps1`이 `fired=`와 `page=` 뒤 같은 문구로 멈췄고, 인계하지 못한 채 컨텍스트 압축을 지나 이었다. 층: 도구 고침이다. 조건: 사건 하나, 도구 고침, PR 하나로 되돌릴 수 있다. 간 자리: `open-session-folder-path-not-read`(4회차). 고침은 사건 하나로 반영하는 종류인데 4회차까지 열려 있다.
+2. **인계에 실패해 `인계 못함`을 적은 뒤에도 인계 계기가 다시 왔다.** 사건: 위와 같은 세션에서 단계 경계마다 계기가 다시 왔고 그때마다 넘기지 않는다고 판정했다. 횟수는 세지 않았다. 간 자리: `0518`(25회차).
+3. **pre-commit이 몇 초짜리 검사를 11분짜리 병렬 검사 뒤에 돈다.** 사건: 첫 커밋 시도가 616초 만에 Prettier(web-verify 안), 변이 표 색인 검사, 인용 검사에서 막혔다. 간 자리: `precommit-cheap-checks-after-slow`(8회차). 7회차에 이미 반영 조건을 채웠고 반영은 chore 몫이다.
+4. **CodeRabbit이 건너뛴 상태에서 `wait_ci`가 요청을 남긴 뒤에도 종료 4로 끝난다.** 사건: 둘째 회차 머리에서 요청 코멘트를 남겼는데도 두 번 모두 종료 4였다. 원인은 한도가 아니었다(요약 코멘트에 한도 문구가 없다). 같은 증상이라 회차로 세되, 그 항목이 처방한 요약 코멘트 읽기로는 이 사건이 풀리지 않을 수 있다고 항목에 적었다. 간 자리: `wait-ci-rate-limit-only-in-summary-comment`(2회차).
+
+기각:
+
+- 첫 `site.test.tsx`가 고치기 전에도 통과해 재현하지 못했다. 이 세션이 고치기 전에 빨간 것을 보는 절차(원칙 II)로 그 자리에서 잡았고 SWR의 알려지지 않은 성질(`SWRConfig`를 내리면 중복 요청 표지가 지워진다)을 시험 짜임에 반영했다. `test-spy-without-positive-control`은 요청을 지켜보는 감시가 빈 채 통과한 일이라 같은 일로 세지 않았다. 이미 있는 절차가 잡았다.
+- 대기열 넓은 검색 출력이 1만 자를 넘어 훅이 알렸다. 그 훅이 그 자리에서 알렸고, retro 5단계가 좁은 낱말을 쓰라고 이미 적고 있다.
+- 보류 코멘트 초안이 재 보지 않은 것을 단정했다. 게시 전에 이 세션이 고쳤고 밖으로 나간 것이 없다. 사건에 손상이 없다.
+
+만료: 같은 날짜 기준의 두 출력(`queue_open_rows.py`와 `--ref origin/dev`)에 모두 든 `story-chai-assertion-no-marker`(승인 2026-12-03)를 닫았다.
+
+회차 5 이상인 열린 항목이 다수라(`tools/queue_open_rows.py`가 센 것 가운데 `precommit-cheap-checks-after-slow`와 `0518` 포함) chore 배치의 조건은 차 있다. 그러나 이 PR은 portal-admin의 마지막 티켓이 아니므로 결정표의 chore 줄은 맞지 않는다.
+
+## 다음
+
+결정표를 위에서부터 봤다. 운영에서 개발로 합치기 줄은 `origin/main`이 `origin/dev`의 조상이라 맞지 않고, 출시 PR 줄은 `origin/main..origin/dev`에 기능 계획의 `**끝:**` 줄을 더한 커밋이 없어 맞지 않는다. portal-admin에 막힌 것이 없는 `ready-for-agent` 티켓은 15 하나다(13, 14, 09가 done이다). 16은 15에, 17은 16에 막혀 있다. 09가 마지막 티켓이 아니라서 하네스 chore 배치 줄도 맞지 않는다. 그래서 다음은 티켓 15의 구현이다.
+
+```
+다음 작업: .scratch/portal-admin/issues/15-test-page-fetches-sites-from-widget-admin.md. 위젯 테스트 페이지가 사이트를 위젯 관리 서버에서 받는다
+다음 단계: 구현
+어디서: 새 세션. 주 체크아웃 미갱신이라 Skill 도구로 tidy-checkouts를 먼저 돌고(그 스킬이 사람에게 넘기는 것은 보고만 하고 답을 기다리지 않는다) 그 뒤 주 체크아웃에서 브랜치를 따지 않고 EnterWorktree(name은 15-test-page-fetches-sites-from-widget-admin)로 새 워크트리에 먼저 들어가 거기서 브랜치를 바꾼다
+시작 프롬프트: /implement .scratch/portal-admin/issues/15-test-page-fetches-sites-from-widget-admin.md
+브랜치: feature/15-test-page-fetches-sites-from-widget-admin
+모델: Sonnet 5.5 / high
+읽을 것: docs/journal/2026-12-18-1113-site-register-and-delete.md 의 "회고"와 "다음" 절
+이어받을 상태: 없음. 09가 남긴 보류 지적(SiteEditor의 갈래 판정, 제목의 조사)은 이 티켓의 수용 기준이 아니다. 무거운 실행을 중재하는 세션 local_617377f8-ccf1-44d9-96f4-1f02ffebb2a0이 아직 돌고 있으면 슬롯 규약을 따르고, 돌고 있는지는 list_sessions로 본다
+확인할 선행 조건: 주 체크아웃 미갱신: 루트는 dev. 병합은 이 워크트리 사본의 next-session merge.md(없으면 SKILL.md)의 "워크트리에서 병합할 때"를 Read로 열어 따른다
+이번 요청 범위: PR과 병합까지
+```
+
