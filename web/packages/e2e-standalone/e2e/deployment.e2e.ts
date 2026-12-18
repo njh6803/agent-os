@@ -174,7 +174,8 @@ test("고지를 확인한 최종 사용자의 질문에 모델 없는 에이전�
 }) => {
   const request = "standalone-e2e";
   await signInOperator(context, operator);
-  await page.goto(`${ORIGIN}/portal/`);
+  // 사이트 목록은 이름 오름차순이라 기본 선택이 모델이 필요한 계산 에이전트의 사이트다. 모델 없는 에이전트의 사이트를 주소로 고른다.
+  await page.goto(`${ORIGIN}/portal/?site=${PREVIEW_SITE}`);
   // 고지 확인 덮개는 위젯이 그린다(위젯 설정의 고지 전문). 덮개의 단추를 누르면 위젯이 까닭을 실어 토큰을 다시 묻는다.
   await page
     .getByRole("dialog", { name: COVER_TITLE })
