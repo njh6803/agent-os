@@ -116,6 +116,15 @@ CLI는 `review_completed`, 종료 코드 0으로 끝났다. 지적 둘은 둘 �
 
 이번에 새로 쓴 사실 문장 다섯 묶음(셀프 리뷰 절의 "밀 주장")을 리뷰어가 코드와 대조해 모두 맞다고 보고했다(`portal.ts:502`의 `sites.length < 2`, 마이그레이션 0002의 세 제약, `server.py`의 두 `CheckOrigin`, `config.ts`의 판 거절, 443의 `site.conf`가 `/internal/`을 404로 끊는 것).
 
+## 봇 회차 (PR #739, 첫 회차)
+
+푸시 `f766b2ca`에 CodeRabbit과 claude-review가 한 번씩 리뷰했고 검사는 모두 초록이었다(`llm`만 건너뜀). 지적 셋은 모두 Minor이고 첫 회차라 셋 모두 고쳤다. 보류한 것은 없다.
+
+- CodeRabbit(변이 표, 범위 밖 지적): `.scratch/pilot-portal/probes/endpoints_mutations.toml`의 변이 17번이 `handler.ts`에서 `site`를 선언 앞에서 읽는다. 이 변경이 사이트 찾기를 로그인 뒤로 옮겨 `site` 선언이 `handler.ts:364`로 갔으므로 사실이었다. 변이를 "출처 검사를 로그인과 사이트 조회 뒤로 미룬다"로 다시 지었다(앞의 POST 검사를 지우고 사이트 찾기 앞에 넣는다). 표지는 처음에 `gate`로 적었는데 변이를 돌려 보니 첫 실패가 `demo` 사이트라 `demo`로 고쳤다. 슬롯에서 돌려 기대 빨강을 봤다.
+- CodeRabbit(`web/packages/e2e-stack/src/widget-admin.ts`): `saveSite`의 응답에 오류 처리기가 없어 본문이 끊기면 약속이 끝나지 않는다. `response.once("error", reject)`를 더했다.
+- claude-review(`widget-admin/src/widget_admin/origin.py`): `CheckOrigin`의 `from_browser: bool` 인자가 CODING_STANDARDS.md의 "불리언 플래그 인자를 만들지 않는다"에 걸린다. `caller: Literal["browser", "server"]`로 바꿨다(`server.py`의 안쪽 길 인스턴스는 `caller="server"`). 이 이름을 적은 `portal_settings.py` 독스트링과 `.claude/rules/widget-admin.md`도 같이 고쳤다. 위 일지의 옛 절("한 일")에 남은 `from_browser=False`는 그날의 기록이라 두었다.
+- 다시 돌린 것: 변이 17번(기대 빨강), `pnpm -C web verify` 통과(196.7초), `tests/widget_admin` 선택 35건 통과(8.2초), pyright 0 오류, ruff 통과. 이 규칙 문서(`.claude/rules/widget-admin.md`)를 또 고쳤으므로 카나리아 재측정 알림은 그대로 남는다(로그인 만료로 측정하지 못한 채다).
+
 ## 인계
 
 컨텍스트가 인계 문턱(20만 토큰)을 넘은 채 `셀프 리뷰 직전` 경계에 와서 새 세션으로 넘긴다. 이 세션의 제목은 `feature/15-test-page-fetches-sites-from-widget-admin`이었다. 받은 요청 범위는 "PR과 병합까지"다. 변경은 모두 커밋하지 않은 채 워크트리에 있다. 이 세션이 중재 세션에 보낸 슬롯 요청(커밋용 pre-commit과 Docker e2e)은 새 세션이 이어받는다. 중재 세션의 "[커밋 시작]"이 이 세션 앞으로 올 수 있으니, 새 세션은 첫 메시지로 중재 세션에 15를 이어받은 새 세션이라는 것을 알린다.

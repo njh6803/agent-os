@@ -26,6 +26,8 @@
 
 from __future__ import annotations
 
+from typing import Literal
+
 from fastapi import Request, Response
 from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
 from starlette.types import ASGIApp
@@ -42,14 +44,17 @@ _SAME_ORIGIN = "same-origin"
 class CheckOrigin(BaseHTTPMiddleware):
     """출처가 맞지 않는 요청은 403 이고 라우팅에 닿지 않는다.
 
-    `from_browser=False` 이면 브라우저가 붙이는 머리(`Sec-Fetch-Site`, `Origin`)가 하나라도 있는
-    요청을 `same-origin` 이어도 거절한다. 브라우저가 부르지 않는 안쪽 길의 규칙이다.
+    `caller` 가 `"server"` 이면 브라우저가 붙이는 머리(`Sec-Fetch-Site`, `Origin`)가 하나라도 있는
+    요청을 `same-origin` 이어도 거절한다. 브라우저가 부르지 않는 안쪽 길의 규칙이다. 기본값
+    `"browser"` 는 위 모듈 독스트링의 첫 규칙을 쓴다.
     """
 
-    def __init__(self, app: ASGIApp, *, prefix: str, from_browser: bool = True) -> None:
+    def __init__(
+        self, app: ASGIApp, *, prefix: str, caller: Literal["browser", "server"] = "browser"
+    ) -> None:
         super().__init__(app)
         self._prefix = prefix
-        self._from_browser = from_browser
+        self._caller = caller
 
     async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
         if not is_under(request.url.path, self._prefix) or self._accepted(request):
@@ -62,7 +67,7 @@ class CheckOrigin(BaseHTTPMiddleware):
         """출처 검사를 지나는가(질의). 위 모듈 독스트링의 규칙이 전부다."""
         site = request.headers.get(_FETCH_SITE)
         origin = request.headers.get(_ORIGIN)
-        if not self._from_browser:
+        if self._caller == "server":
             return site is None and origin is None
         if site is not None:
             return site == _SAME_ORIGIN

@@ -7,7 +7,7 @@
 기억하지 않는다.
 
 **로그인을 보지 않는다.** 이 길은 위젯 테스트 페이지 서버가 부르고 브라우저가 부르지 않는다. 막는
-것은 요청 출처 검사다(`widget_admin.origin.CheckOrigin`, `from_browser=False`). `Sec-Fetch-Site` 나
+것은 요청 출처 검사다(`widget_admin.origin.CheckOrigin`, `caller="server"`). `Sec-Fetch-Site` 나
 `Origin` 이 하나라도 있는 요청은 `same-origin` 이어도 403 이다.
 
 **담은 사이트의 발급자와 신원 확인 방식은 비어 있지 않다.** 표의 `sites_portal_check` 가 담은 줄에는

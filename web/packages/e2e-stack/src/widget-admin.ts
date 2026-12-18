@@ -160,6 +160,7 @@ export function saveSite(
       },
       (response) => {
         response.resume();
+        response.once("error", reject);
         response.on("end", () => {
           if (response.statusCode === 201) {
             resolve();

@@ -161,7 +161,7 @@ def create_app(
     # 확인 순이다. 출처 검사는 운영자용 접두사와 안쪽 접두사 아래에 서고, 운영자용 쪽은 로그인
     # 확인보다 앞이다.
     app.add_middleware(CheckOrigin, prefix=OPERATOR_PREFIX)
-    app.add_middleware(CheckOrigin, prefix=INTERNAL_PREFIX, from_browser=False)
+    app.add_middleware(CheckOrigin, prefix=INTERNAL_PREFIX, caller="server")
     app.add_middleware(CatchUnexpected)
     app.add_middleware(_OpenHeaders)
     app.add_middleware(AssignRequestId, stderr=stderr)
