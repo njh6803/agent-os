@@ -26,8 +26,8 @@ file = "web/apps/widget-admin-ui/lib/site-form/state.ts"
 old = '''      if (state.saving) {
         return state;
       }
-      const form = { ...state.form, ...action.patch };'''
-new = '''      const form = { ...state.form, ...action.patch };'''
+      const patch = withStartNotice(state.form, action.patch);'''
+new = '''      const patch = withStartNotice(state.form, action.patch);'''
 
 [[mutation]]
 name = "저장을 보내는 동안에도 되돌리기를 받으면 되돌리기 사례가 빨갛다"
@@ -143,8 +143,8 @@ expect_output = ['Unable to find an accessible element with the role "link"', "S
 
 [[mutation.edit]]
 file = "web/apps/widget-admin-ui/components/organisms/SiteEditor.tsx"
-old = '''  const openLink = state.saved.portal_enabled ? portalOpenLink(portalLink, site.name) : null;'''
-new = '''  const openLink = state.form.portal_enabled ? portalOpenLink(portalLink, site.name) : null;'''
+old = '''    props.registering !== true && state.saved.portal_enabled'''
+new = '''    props.registering !== true && state.form.portal_enabled'''
 
 [[mutation]]
 name = "저장 번호를 화면이 읽은 값이 아닌 것으로 보내면 저장 번호 사례가 빨갛다"
@@ -155,5 +155,5 @@ expect_output = ['"save_number": "0"', "SitePage.test.tsx:534:23"]
 
 [[mutation.edit]]
 file = "web/apps/widget-admin-ui/components/organisms/SiteEditor.tsx"
-old = '''    const result = await onSave(updateOf(state.form, state.saveNumber));'''
-new = '''    const result = await onSave(updateOf(state.form, "0"));'''
+old = '''        : await props.onSave(updateOf(state.form, state.saveNumber));'''
+new = '''        : await props.onSave(updateOf(state.form, "0"));'''

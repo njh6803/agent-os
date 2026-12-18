@@ -332,10 +332,10 @@ expect_output = ["></h1> to be null"]
 [[mutation.edit]]
 file = "web/packages/widget-ui/src/components/organisms/TopBar.tsx"
 old = '''
-      {heading === "" ? null : (
+      {heading !== "" ? (
 '''
 new = '''
-      {heading === "없는 이름" ? null : (
+      {heading !== "없는 이름" ? (
 '''
 
 # --- 스토리 테스트(widget-storybook) -------------------------------------------------------------------------
@@ -397,10 +397,10 @@ expect_output = ["empty-heading"]
 [[mutation.edit]]
 file = "web/packages/widget-ui/src/components/organisms/TopBar.tsx"
 old = '''
-      {heading === "" ? null : (
+      {heading !== "" ? (
 '''
 new = '''
-      {heading === "없는 이름" ? null : (
+      {heading !== "없는 이름" ? (
 '''
 
 # --- 사진 비교(visual/) ----------------------------------------------------------------------------------------

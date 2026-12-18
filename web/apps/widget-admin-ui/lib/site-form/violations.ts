@@ -3,7 +3,8 @@
 //
 // 서버는 까닭의 이름만 답하고 사람이 읽는 글은 화면이 든다(명세 "저장 경로"의 거절의 꼴, "문구"). 화면이 글을 정하지 못하는 답은
 // 오류로 옮기지 않고 `null` 로 돌려준다. 모르는 칸 이름, 칸에 어울리지 않는 까닭, 고르는 값이 아니라는 까닭(`malformed`), 예시 질문이
-// 넷을 넘는다는 줄, 이름이 겹친다는 줄(이 화면은 이름을 고치지 않는다)이 그렇다. 그 답은 저장 띠의 요청 실패 글로 알린다.
+// 넷을 넘는다는 줄이 그렇다. 이름이 겹친다는 줄은 이름 칸에만 어울려, 다른 칸에 오면 옮기지 못한다. 그 답은 저장 띠의 요청 실패
+// 글로 알린다.
 
 import type { components } from "@agent-os/widget-admin-client";
 import type { AddressProblem } from "./address";
@@ -35,8 +36,14 @@ export type FocusTarget =
   | { readonly kind: "field"; readonly field: ErrorField }
   | { readonly kind: "question"; readonly index: number };
 
-// 비워 둘 수 없는 칸. 서버가 `required` 를 내는 칸이다(명세 "저장할 때의 검사"). 사이트 이름은 이 화면이 고치지 않는다.
-const REQUIRED_FIELDS: readonly ErrorField[] = ["agent", "issuer", "notice_full", "assurance"];
+// 비워 둘 수 없는 칸. 서버가 `required` 를 내는 칸이다(명세 "저장할 때의 검사"). 사이트 이름은 등록할 때만 낸다.
+const REQUIRED_FIELDS: readonly ErrorField[] = [
+  "name",
+  "agent",
+  "issuer",
+  "notice_full",
+  "assurance",
+];
 
 function formatLimit(limit: number): string {
   return limit.toLocaleString("en-US");
@@ -51,6 +58,10 @@ const USERINFO_TEXT = "주소에 이름이나 비밀번호를 넣을 수 없다.
 const REQUIRED_TEXT = "비워 둘 수 없다.";
 const NOTICE_REQUIRED_TEXT = "위젯 테스트 페이지에 담는 사이트는 고지 전문을 비울 수 없다.";
 const ONE_LINE_TEXT = "한 줄로 적는다.";
+const NAME_TAKEN_TEXT = "이 이름의 사이트가 이미 있다.";
+// 사이트 이름의 꼴(영문 소문자로 시작하고 영문 소문자, 숫자, 하이픈으로 이어지는 2~63자)을 말로 옮긴 글. 서버가 정한 꼴이다.
+export const NAME_FORMAT_TEXT =
+  "영문 소문자로 시작하고 영문 소문자, 숫자, 하이픈으로 이어지는 2~63자로 적는다.";
 
 /** 칸을 떠날 때 본 주소의 까닭을 칸 아래의 글로 옮긴다. 상한은 주소인 칸의 상한(2,000자)이다. */
 export function addressErrorText(problem: AddressProblem, limit: number): string {
@@ -80,6 +91,9 @@ function fieldText(key: TextKey, violation: Violation): string | null {
     case "too_long":
       return tooLongText(TEXT_LIMITS[key]);
     case "bad_format":
+      if (key === "name") {
+        return NAME_FORMAT_TEXT;
+      }
       return key === "notice_full" ? null : ONE_LINE_TEXT;
     case "not_url":
       return URL_KEYS.includes(key) ? NOT_URL_TEXT : null;
@@ -89,8 +103,9 @@ function fieldText(key: TextKey, violation: Violation): string | null {
       return key === "issuer" && violation.site !== null
         ? `이 발급자는 사이트 ${violation.site}이 이미 쓴다. 발급자는 사이트마다 달라야 한다.`
         : null;
-    case "malformed":
     case "name_taken":
+      return key === "name" ? NAME_TAKEN_TEXT : null;
+    case "malformed":
       return null;
   }
 }

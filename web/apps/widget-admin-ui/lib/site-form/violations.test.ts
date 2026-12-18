@@ -232,3 +232,31 @@ test("첫 오류는 탭의 차례와 칸의 차례로 고른다", () => {
 test("오류가 없으면 첫 오류도 없다", () => {
   expect(firstErrorTarget(NO_ERRORS)).toBeNull();
 });
+
+test("사이트 이름이 이미 있다는 거절은 칸 아래의 글로 옮긴다", () => {
+  const errors = errorsOf(violation("name", "name_taken"));
+
+  expect(errors.fields.get("name")).toBe("이 이름의 사이트가 이미 있다.");
+});
+
+test("사이트 이름이 비었거나 꼴이 아니면 꼴을 말로 옮긴 글이 선다", () => {
+  expect(errorsOf(violation("name", "required")).fields.get("name")).toBe("비워 둘 수 없다.");
+  expect(errorsOf(violation("name", "bad_format")).fields.get("name")).toBe(
+    "영문 소문자로 시작하고 영문 소문자, 숫자, 하이픈으로 이어지는 2~63자로 적는다.",
+  );
+});
+
+test("이름이 겹친다는 줄은 이름 칸에만 어울린다", () => {
+  expect(fieldErrorsOf([violation("intro", "name_taken")])).toBeNull();
+});
+
+test("사이트 이름의 오류는 기본 탭에서 센다", () => {
+  expect(errorCountByTab(errorsOf(violation("name", "name_taken"))).get("basic")).toBe(1);
+});
+
+test("사이트 이름의 오류가 첫 오류면 기본 탭의 이름 칸에 포커스를 요청한다", () => {
+  expect(firstErrorTarget(errorsOf(violation("name", "name_taken")))).toEqual({
+    tab: "basic",
+    target: { kind: "field", field: "name" },
+  });
+});

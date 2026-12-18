@@ -9,6 +9,7 @@ import { expect, within } from "storybook/test";
 import { siteFixture } from "../../testing/site";
 import { rejectedOf, type StartPreview } from "../../lib/site-form/state";
 import { AccountMenu } from "../organisms/AccountMenu";
+import { DeleteDialog } from "../organisms/DeleteDialog";
 import { LeaveDialog } from "../organisms/LeaveDialog";
 import { SiteEditor } from "../organisms/SiteEditor";
 import { WidgetAdminNav } from "../organisms/WidgetAdminNav";
@@ -29,10 +30,13 @@ function isSplit(main: HTMLElement): boolean {
 function SiteScreen({
   preview,
   leaving = false,
+  deleting = false,
 }: {
   readonly preview: StartPreview;
   /** 떠나기 확인 창을 연 채로 그린다. 창은 링크를 눌러야 열려 사진 비교는 이렇게 열어 찍는다. */
   readonly leaving?: boolean;
+  /** 지우기 확인 창을 연 채로 그린다. 창은 더 보기 메뉴의 항목을 눌러야 열려 사진 비교는 이렇게 열어 찍는다. */
+  readonly deleting?: boolean;
 }) {
   return (
     <WidgetAdminFrame
@@ -45,9 +49,17 @@ function SiteScreen({
         preview={preview}
         onSave={() => Promise.resolve({ kind: "failed" })}
         onReload={() => Promise.resolve()}
+        onDelete={() => Promise.resolve({ kind: "failed" })}
       />
       {leaving ? (
         <LeaveDialog changedCount={3} onStay={() => undefined} onLeave={() => undefined} />
+      ) : null}
+      {deleting ? (
+        <DeleteDialog
+          name={siteFixture().name}
+          onDelete={() => Promise.resolve({ kind: "failed" })}
+          onCancel={() => undefined}
+        />
       ) : null}
     </WidgetAdminFrame>
   );
@@ -66,6 +78,7 @@ type Story = StoryObj<typeof meta>;
 /**
  * 처음 연 모양. "기본" 탭이 골라져 있고 그 탭의 칸(사이트 이름은 쓸 수 없는 칸, 에이전트)만 보인다. 저장 띠도 바뀜 표시도 없다. 머리에 사이트
  * 이름과 위젯 이름과 마지막으로 바꾼 때와 계정이 서고, 위젯 테스트 페이지에서 열기는 넓은 폭에서만 머리에 서고 좁은 폭에서는 더 보기 메뉴 안에 든다.
+ * 더 보기 메뉴에는 "사이트 지우기"가 늘 든다.
  */
 export const FirstOpen: Story = {
   play: async ({ canvasElement }) => {
@@ -88,16 +101,14 @@ export const FirstOpen: Story = {
     await expect(canvas.getByRole("textbox", { name: "사이트 이름" })).toBeDisabled();
     await expect(canvas.queryByRole("group", { name: "저장" })).toBeNull();
     await expect(canvas.getByText("2026-11-16 10:42")).toBeVisible();
-    // 화면에 보이지 않는 요소는 역할 조회에서도 빠진다. 보이는 쪽만 잡히고 다른 쪽은 없다.
+    // 화면에 보이지 않는 요소는 역할 조회에서도 빠진다. 열기 링크는 보이는 쪽만 잡힌다. 더 보기 단추는 "사이트 지우기"가 들어 있어 어느 폭에서나 선다.
     const link = canvas.queryByRole("link", { name: /위젯 테스트 페이지에서 열기/ });
-    const more = canvas.queryByRole("button", { name: "더 보기" });
+    await expect(canvas.getByRole("button", { name: "더 보기" })).toBeVisible();
     if (isSplit(canvas.getByRole("main"))) {
       await expect(link).toHaveAttribute("href", `${PORTAL}?site=help-center`);
       await expect(link).toBeVisible();
-      await expect(more).toBeNull();
     } else {
       await expect(link).toBeNull();
-      await expect(more).toBeVisible();
     }
   },
 };
@@ -325,6 +336,19 @@ export const Leaving: Story = {
     );
     await expect(within(dialog).getByRole("button", { name: "머무르기" })).toHaveFocus();
     await expect(within(dialog).getByRole("button", { name: "버리고 떠나기" })).toBeEnabled();
+  },
+};
+
+/** 사이트 지우기를 눌렀다(완성 화면 `mk-delete.dc.html`). 확인 창이 사이트 이름과 되돌릴 수 없다는 것을 묻고 포커스는 "취소"에 있다. */
+export const Deleting: Story = {
+  args: { deleting: true },
+  play: async ({ canvasElement }) => {
+    const dialog = within(canvasElement.ownerDocument.body).getByRole("dialog", {
+      name: `사이트 ${siteFixture().name}를 지울까`,
+    });
+    await expect(dialog).toHaveTextContent("되돌릴 수 없다.");
+    await expect(within(dialog).getByRole("button", { name: "취소" })).toHaveFocus();
+    await expect(within(dialog).getByRole("button", { name: "지우기" })).toBeEnabled();
   },
 };
 

@@ -11,6 +11,7 @@ type Schemas = components["schemas"];
 
 export type Site = Schemas["Site"];
 export type SiteUpdate = Schemas["SiteUpdate"];
+export type SiteCreate = Schemas["SiteCreate"];
 export type Theme = Schemas["Theme"];
 export type LogoutMethod = Schemas["LogoutMethod"];
 export type Assurance = Schemas["Assurance"];
@@ -26,6 +27,8 @@ export type ModeChoice = "device" | Schemas["Mode"];
 export const EXAMPLE_QUESTIONS_MAX_COUNT = 4;
 
 export interface SiteForm {
+  /** 사이트 이름. 등록할 때만 고치고 그 뒤에는 바꾸지 못한다(저장 요청에는 싣지 않는다). */
+  readonly name: string;
   readonly agent: string;
   readonly heading: string;
   readonly intro: string;
@@ -59,6 +62,7 @@ export type FieldKey = keyof SiteForm;
  * 양식의 모든 칸. 타입 단언 없이 칸을 돌려면 이름 목록이 있어야 한다. 빠진 칸이 없다는 것은 시험이 본다(`form.test.ts`).
  */
 export const FIELD_KEYS: readonly FieldKey[] = [
+  "name",
   "agent",
   "heading",
   "intro",
@@ -87,6 +91,7 @@ export const FIELD_KEYS: readonly FieldKey[] = [
 
 /** 글로 고치는 칸. 한 줄 칸과 여러 줄 칸이 모두 든다. 서버의 거절 한 줄의 칸 이름을 이 목록에서 찾는다. */
 export const TEXT_KEYS = [
+  "name",
   "agent",
   "heading",
   "intro",
@@ -106,6 +111,7 @@ export type TextKey = (typeof TEXT_KEYS)[number];
 
 /** 글 칸마다의 글자 수(유니코드 코드 포인트) 상한. 명세 "사이트 하나의 화면과 칸"의 표다. 서버가 거절할 때 글에 싣는 수이고 화면은 막지 않는다. */
 export const TEXT_LIMITS: Readonly<Record<TextKey, number>> = {
+  name: 63,
   agent: 100,
   heading: 60,
   intro: 200,
@@ -143,6 +149,8 @@ export function textKeyOf(name: string): TextKey | null {
  */
 export function textPatch(field: TextKey, value: string): Partial<SiteForm> {
   switch (field) {
+    case "name":
+      return { name: value };
     case "agent":
       return { agent: value };
     case "heading":
@@ -180,6 +188,7 @@ function text(value: string | null): string {
 /** 서버가 준 사이트에서 양식의 처음 값을 짓는다. 서버가 돌려준 값으로 양식을 다시 채울 때도 쓴다. */
 export function formOf(site: Site): SiteForm {
   return {
+    name: site.name,
     agent: text(site.agent),
     heading: text(site.heading),
     intro: text(site.intro),
@@ -212,6 +221,19 @@ export function formOf(site: Site): SiteForm {
  * 신원 확인 방식, 보고서 링크)은 보내지 않고 비운다. 그래서 끄고 저장하면 세 값이 지워진다.
  */
 export function updateOf(form: SiteForm, saveNumber: string): SiteUpdate {
+  return { ...valuesOf(form), save_number: saveNumber };
+}
+
+/**
+ * 등록 요청의 본문. 저장 요청과 같은 칸에 사이트 이름을 더한 것이다. 새 사이트라 저장 번호가 없다. 담지 않는 사이트의 세 칸을
+ * 비우는 규칙도 저장 요청과 같다.
+ */
+export function createOf(form: SiteForm): SiteCreate {
+  return { name: form.name, ...valuesOf(form) };
+}
+
+/** 저장 요청과 등록 요청이 함께 싣는 칸들. 사이트 이름과 저장 번호는 싣지 않는다. */
+function valuesOf(form: SiteForm): Omit<SiteUpdate, "save_number"> {
   const portal = form.portal_enabled;
   return {
     agent: form.agent,
@@ -238,7 +260,6 @@ export function updateOf(form: SiteForm, saveNumber: string): SiteUpdate {
     issuer: portal ? form.issuer : null,
     assurance: portal ? form.assurance : null,
     report_url: portal ? form.report_url : null,
-    save_number: saveNumber,
   };
 }
 

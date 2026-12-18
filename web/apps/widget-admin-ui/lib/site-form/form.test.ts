@@ -2,7 +2,7 @@
 
 import { describe, expect, test } from "vitest";
 import { siteFixture } from "../../testing/site";
-import { changedFields, FIELD_KEYS, formOf, updateOf } from "./form";
+import { changedFields, createOf, FIELD_KEYS, formOf, updateOf } from "./form";
 import { changedCountByTab, TABS } from "./layout";
 
 describe("양식의 칸 목록은", () => {
@@ -63,8 +63,58 @@ describe("저장 요청의 본문은", () => {
   });
 });
 
+describe("사이트 이름은", () => {
+  test("서버가 준 사이트의 이름을 양식 값으로 든다", () => {
+    expect(formOf(siteFixture({ name: "help-center" })).name).toBe("help-center");
+  });
+
+  test("저장 요청의 본문에 싣지 않는다. 등록한 뒤에는 바꾸지 못한다", () => {
+    expect(updateOf(formOf(siteFixture()), "1")).not.toHaveProperty("name");
+  });
+
+  test("기본 탭의 첫 칸이다", () => {
+    expect(TABS[0]?.fields[0]).toBe("name");
+  });
+});
+
+describe("등록 요청의 본문은", () => {
+  test("이름과 모든 칸을 보내고 저장 번호는 싣지 않는다", () => {
+    const body = createOf({ ...formOf(siteFixture()), name: "new-site" });
+
+    expect(body.name).toBe("new-site");
+    expect(body.agent).toBe("support-bot");
+    expect(body).not.toHaveProperty("save_number");
+  });
+
+  test("기기 설정을 따른다는 처음 밝기를 비운 값으로 보낸다", () => {
+    expect(createOf(formOf(siteFixture({ mode: null }))).mode).toBeNull();
+  });
+
+  test("담지 않으면 발급자와 신원 확인 방식과 보고서 링크를 비워 보낸다", () => {
+    const body = createOf({ ...formOf(siteFixture()), portal_enabled: false });
+
+    expect(body.issuer).toBeNull();
+    expect(body.assurance).toBeNull();
+    expect(body.report_url).toBeNull();
+  });
+
+  test("저장 요청과 같은 칸을 같은 값으로 보낸다. 다른 것은 이름과 저장 번호뿐이다", () => {
+    const form = formOf(siteFixture());
+    const { name, ...created } = createOf(form);
+    const { save_number: saveNumber, ...updated } = updateOf(form, "1");
+
+    expect(name).toBe("help-center");
+    expect(saveNumber).toBe("1");
+    expect(created).toEqual(updated);
+  });
+});
+
 describe("바뀐 칸은", () => {
   const saved = formOf(siteFixture());
+
+  test("사이트 이름은 세지 않는다. 등록한 사이트의 이름은 늘 같다", () => {
+    expect(changedFields(saved, { ...saved, intro: "새 글" }).has("name")).toBe(false);
+  });
 
   test("고치지 않았으면 없다", () => {
     expect(changedFields(saved, saved).size).toBe(0);

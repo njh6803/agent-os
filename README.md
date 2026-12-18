@@ -64,6 +64,9 @@ web/               pnpm 워크스페이스(Node 24, TypeScript 5.9). 파이썬�
                    내보내는 것과 src/styles/source.css(앱의 CSS 가 import 해 Tailwind 가 소스를 훑게 한다)가 공개 면이다. 소스를 그대로
                    내보내고(빌드 없음) 생성 클라이언트·swr 는 타입으로만 들이며 apps/ 를 import 하지 않는다. 사진 비교 정답은 위젯 앱
                    폴더에 남는다
+  packages/portal-policy/  위젯 테스트 페이지의 방침 값(@agent-os/portal-policy). 익명 식별자 쿠키가 남는 날 수와 새 사이트의 고지 전문 처음
+                   문장을 내서, 위젯 테스트 페이지(쿠키를 심는 쪽)와 위젯 관리 화면(사이트 등록의 처음 값)이 같은 값을 읽는다. 소스를
+                   그대로 내보내고(빌드 없음) 의존성이 없다
   packages/site-file/  사이트 파일 읽기(@agent-os/site-file). 서버와 같은 규칙으로 사이트 파일(ADR 0023)을 읽어 사이트마다
                    발급자·audience·열 에이전트·허용 출처·공개 키·요청 글자 수 상한을 든 모델과 위젯이 뜰 때 받을 값(허용 출처와 상한)을 낸다.
                    node 가 빌드 없이 읽는 꼴이라 상대 import 에 확장자를 붙인다. smol-toml 을 제 의존성으로 든다
@@ -106,7 +109,7 @@ web/               pnpm 워크스페이스(Node 24, TypeScript 5.9). 파이썬�
                    준비의 몸통은 packages/e2e-stack 이고 e2e/stack.ts 에는 위젯 빌드와 사이트 서버를 띄우는 일이 남는다),
                    EMBED.md(사이트 개발자가 읽는 임베드 안내)
   apps/portal/     위젯 테스트 페이지(@agent-os/portal. Next 가 아니라 node:http 서버 하나이고 빌드 없이 node 가 타입만 벗겨 .ts 를
-                   바로 돌린다). server/(설정 읽기 config, 쿠키 수명 cookie-policy, 쿠키 머리글 읽기
+                   바로 돌린다). server/(설정 읽기 config, 쿠키 머리글 읽기
                    cookies, 익명 식별자 쿠키 anonymous-cookie, 사이트 토큰 서명과 익명 주체 이름 token, 사이트 파일과
                    개인 키를 대는 시작 검사 site-check·load, 시작 검사 결과를 요청 처리기가 쓰는 값으로 잇는 context,
                    진단 글 diagnostics, 서버가 쓰는 경로의 한 자리 paths, 위젯 테스트 페이지 HTML을 짓는 page, 시작 때 짓는 정적 파일

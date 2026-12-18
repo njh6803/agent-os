@@ -5,7 +5,7 @@
 #     --build-arg IMAGE_SOURCE=<저장소 주소> -t portal web
 #
 # 빌드 산출물이 없다. 운영 의존성과 apps/portal, packages/api-client(로그인을 Agent OS 서버에 묻는 클라이언트),
-# packages/site-file, packages/ui 의 소스를 담고 node 가 .ts 를 빌드 없이 돈다. 읽기 전용 루트와 읽기 전용 설정 폴더로 돈다. 설정과 개인 키는 /etc/agent-os/portal/ 에, 사이트 파일은
+# packages/portal-policy(쿠키 수명), packages/site-file, packages/ui 의 소스를 담고 node 가 .ts 를 빌드 없이 돈다. 읽기 전용 루트와 읽기 전용 설정 폴더로 돈다. 설정과 개인 키는 /etc/agent-os/portal/ 에, 사이트 파일은
 # /etc/agent-os/site/sites.toml 에 얹힌다(둘은 다른 폴더다. 개인 키를 읽는 것은 이 컨테이너뿐이다).
 # 근거는 .scratch/release-image/spec.md 의 "이미지의 구성"의 위젯 테스트 페이지와 "배포 파일 묶음"이다.
 
@@ -39,6 +39,7 @@ COPY packages/api-client/package.json packages/api-client/package.json
 COPY packages/e2e-stack/package.json packages/e2e-stack/package.json
 COPY packages/e2e-standalone/package.json packages/e2e-standalone/package.json
 COPY packages/react-18/package.json packages/react-18/package.json
+COPY packages/portal-policy/package.json packages/portal-policy/package.json
 COPY packages/site-file/package.json packages/site-file/package.json
 COPY packages/ui/package.json packages/ui/package.json
 COPY packages/widget-admin-client/package.json packages/widget-admin-client/package.json
@@ -60,6 +61,7 @@ LABEL org.opencontainers.image.version=${IMAGE_VERSION} \
       org.opencontainers.image.source=${IMAGE_SOURCE}
 COPY apps/portal apps/portal
 COPY packages/api-client packages/api-client
+COPY packages/portal-policy packages/portal-policy
 COPY packages/site-file packages/site-file
 COPY packages/ui packages/ui
 WORKDIR /app/web/apps/portal

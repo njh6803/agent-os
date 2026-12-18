@@ -67,9 +67,10 @@ describe("컨테이너 안의 워크스페이스 패키지", () => {
     });
   });
 
-  test("위젯 관리 화면이 기대는 워크스페이스 패키지(생성 클라이언트 하나, e2e 준비, 디자인 시스템, 위젯의 화면 부품)를 컨테이너 안의 web/ 자리로 잇는다", () => {
+  test("위젯 관리 화면이 기대는 워크스페이스 패키지(생성 클라이언트 하나, e2e 준비, 디자인 시스템, 위젯의 화면 부품, 위젯 테스트 페이지의 방침 값)를 컨테이너 안의 web/ 자리로 잇는다", () => {
     expect(workspaceLinks(join(WEB, "apps", "widget-admin-ui"))).toEqual({
       "@agent-os/e2e-stack": "/web/packages/e2e-stack",
+      "@agent-os/portal-policy": "/web/packages/portal-policy",
       "@agent-os/ui": "/web/packages/ui",
       "@agent-os/widget-admin-client": "/web/packages/widget-admin-client",
       "@agent-os/widget-ui": "/web/packages/widget-ui",

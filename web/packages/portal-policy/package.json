@@ -1,0 +1,8 @@
+{
+  "name": "@agent-os/portal-policy",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  }
+}
