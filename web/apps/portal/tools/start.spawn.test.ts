@@ -88,9 +88,7 @@ test("맞는 설정과 사이트 파일이면 시작 로그 한 줄을 찍고 he
   try {
     const line = await firstLine(child);
 
-    expect(line).toBe(
-      `위젯 테스트 페이지가 http://127.0.0.1:${String(port)}/portal/ 에 섰다. 사이트 1개.`,
-    );
+    expect(line).toBe(`위젯 테스트 페이지가 http://127.0.0.1:${String(port)}/portal/ 에 섰다.`);
     const health = await get(port, "/portal/health");
     expect(health.status).toBe(200);
     expect(JSON.parse(health.body)).toEqual({ status: "ok" });
@@ -135,7 +133,7 @@ test("실험 기능 경고만 끄고 시작하면 stderr 는 비고 stdout 은 �
 
   expect(run.stderr).toBe("");
   expect(run.stdout.split("\n")).toEqual([
-    `위젯 테스트 페이지가 http://127.0.0.1:${String(run.port)}/portal/ 에 섰다. 사이트 1개.`,
+    `위젯 테스트 페이지가 http://127.0.0.1:${String(run.port)}/portal/ 에 섰다.`,
     "",
   ]);
   // 키 파일의 글과 쿠키 이름이 출력에 실리지 않는다.
@@ -168,19 +166,16 @@ test("상대 경로로 준 파일을 래퍼를 부른 자리에서 찾는다", a
     },
   );
   try {
-    expect(await firstLine(child)).toContain("에 섰다. 사이트 1개.");
+    expect(await firstLine(child)).toContain("/portal/ 에 섰다.");
   } finally {
     child.kill();
   }
 });
 
-test("발급자가 사이트 파일에 없으면 서지 않고 어긋난 자리를 stderr 에 찍고 종료 코드 1로 끝난다", () => {
+test("설정에 [[sites]] 가 남아 있으면 서지 않고 옮길 곳을 stderr 에 찍고 종료 코드 1로 끝난다", () => {
   const setup = writeSetup({
     config: (doc) => {
-      const [site] = doc.sites;
-      if (site !== undefined) {
-        site["issuer"] = "https://wrong.example";
-      }
+      doc.sites = [{ name: "demo", issuer: "https://issuer.example" }];
     },
   });
 
@@ -192,7 +187,28 @@ test("발급자가 사이트 파일에 없으면 서지 않고 어긋난 자리�
 
   expect(run.status).toBe(1);
   expect(run.stdout).toBe("");
-  expect(run.stderr.split("\n")).toEqual(["구성 오류:", "sites[0].issuer: 사이트 파일에 없다", ""]);
+  const lines = run.stderr.split("\n");
+  expect(lines[0]).toBe("구성 오류:");
+  expect(lines[1]).toContain('sites: 판 "4" 의 파일에는 두지 않는다');
+  expect(lines[1]).toContain("위젯 관리 화면");
+});
+
+test("사이트 파일에 없는 발급자의 사이트가 위젯 관리 서버에 있어도 서버는 선다", async () => {
+  const port = await freePort();
+  const setup = writeSetup({ config: withPort(port) });
+  const child = spawn(
+    process.execPath,
+    [START, "--config", setup.configPath, "--site-file", setup.siteFilePath],
+    { stdio: ["ignore", "pipe", "pipe"] },
+  );
+  try {
+    await firstLine(child);
+
+    // 위젯 관리 서버가 닿지 않아도(설정의 주소는 아무도 듣지 않는다) 시작과 health 는 막히지 않는다.
+    expect((await get(port, "/portal/health")).status).toBe(200);
+  } finally {
+    child.kill();
+  }
 });
 
 test("포트를 이미 다른 프로세스가 쥐고 있으면 서지 못한다고 알리고 종료 코드 1로 끝난다", async () => {

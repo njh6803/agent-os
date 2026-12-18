@@ -224,18 +224,47 @@ old = '''  if (site.assurance === "login") {'''
 new = '''  if (site.assurance === "never") {'''
 
 [[mutation]]
-name = "출처 검사를 알려진 익명 사이트에만 걸면 출처가 어긋난 로그인 사이트의 POST 가 401 로 사이트가 있음을 드러내 빨갛다"
+name = "출처 검사를 로그인과 사이트 조회 뒤로 미루면 출처가 어긋난 POST 가 로그인하지 않았을 때 401 로 드러나 빨갛다"
 runner = "node"
 tests = ["apps/portal/server/handler.test.ts", "-t", "출처가 어긋난 POST 는 로그인하지 않았어도 사이트가 있든 없든 모드가 어떻든 같은 403"]
 expect = "red"
-expect_output = ["/portal/sites/gate/token: expected 401 to be 403"]
+expect_output = ["/portal/sites/demo/token: expected 401 to be 403"]
 
 [[mutation.edit]]
 file = "web/apps/portal/server/handler.ts"
 old = '''  if (request.method === "POST") {
-    const allowed ='''
-new = '''  if (request.method === "POST" && site !== undefined && site.assurance !== "login") {
-    const allowed ='''
+    const allowed =
+      endpoint === "acknowledgement"
+        ? fetchSiteAllows(request) && request.headers["origin"] === context.publicOrigin
+        : sameOriginAsAgentOs(request);
+    if (!allowed) {
+      return forbiddenOrigin();
+    }
+  }
+  const who = await context.agentOs.who(request.cookies);'''
+new = '''  const who = await context.agentOs.who(request.cookies);'''
+
+[[mutation.edit]]
+file = "web/apps/portal/server/handler.ts"
+old = '''  const site = open.sites.find((candidate) => candidate.name === name);
+  if (site === undefined) {
+    return notFound();
+  }
+  // 로그인 사이트는'''
+new = '''  if (request.method === "POST") {
+    const allowed =
+      endpoint === "acknowledgement"
+        ? fetchSiteAllows(request) && request.headers["origin"] === context.publicOrigin
+        : sameOriginAsAgentOs(request);
+    if (!allowed) {
+      return forbiddenOrigin();
+    }
+  }
+  const site = open.sites.find((candidate) => candidate.name === name);
+  if (site === undefined) {
+    return notFound();
+  }
+  // 로그인 사이트는'''
 
 [[mutation]]
 name = "사이트 끝점에 no-store 를 달지 않으면 캐시 사례가 빨갛다"
@@ -259,9 +288,9 @@ expect = "red"
 expect_output = ['''+     "second-aud",''']
 
 [[mutation.edit]]
-file = "web/apps/portal/server/context.ts"
-old = '''candidate.issuer === site.issuer'''
-new = '''candidate.issuer.length > 0'''
+file = "web/apps/portal/server/site-check.ts"
+old = '''issuer === site.issuer'''
+new = '''issuer.length > 0'''
 
 [[mutation]]
 name = "처리기가 던지는 예외를 다시 던지면 서버가 500 으로 답하는 사례가 빨갛다"

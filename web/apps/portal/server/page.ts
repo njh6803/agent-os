@@ -22,6 +22,8 @@ const LOGIN_TITLE = "이 사이트는 로그인이 필요합니다.";
 const LOGIN_BODY = "로그인은 아직 제공하지 않습니다.";
 const EMPTY_TITLE = "열 수 있는 사이트가 없다.";
 const EMPTY_BODY = "위젯 관리 화면에서 사이트를 위젯 테스트 페이지에 담는다.";
+const UNAVAILABLE_TITLE = "위젯 관리 서버에 닿지 못했다";
+const UNAVAILABLE_BODY = "위젯 관리 서버가 답하지 않아 사이트 목록을 받아 오지 못했다.";
 const REPORT = "이 에이전트의 평가 보고서";
 const DOOR_LEAD = "위젯을 시험하거나 질문하려면 로그인한다.";
 const DOOR_OPERATOR = "운영자 계정";
@@ -71,8 +73,8 @@ function alertHtml(
 }
 
 /**
- * 위젯 자리. 로그인 사이트의 안내 상자와 열 사이트가 없다는 상자만 숨긴 채 들고, 위젯 요소는 페이지 스크립트가 이 상자 안에 만들어
- * 붙인다. 위젯이 제 면(고지 확인 덮개, 대화)을 그리므로 이 상자는 면을 가르지 않는다.
+ * 위젯 자리. 로그인 사이트의 안내 상자와 열 사이트가 없다는 상자와 위젯 관리 서버가 답하지 않을 때의 경고 상자(다시 확인 단추를
+ * 든다)만 숨긴 채 들고, 위젯 요소는 페이지 스크립트가 이 상자 안에 만들어 붙인다. 위젯이 제 면(고지 확인 덮개, 대화)을 그리므로 이 상자는 면을 가르지 않는다.
  */
 function widgetPlaceHtml(): string {
   return [
@@ -82,6 +84,10 @@ function widgetPlaceHtml(): string {
     "</div>",
     '<div class="pp-login" id="pp-empty" hidden>',
     ...alertHtml("info", EMPTY_TITLE, EMPTY_BODY, ""),
+    "</div>",
+    '<div class="pp-login" id="pp-unavailable" hidden>',
+    ...alertHtml("warning", UNAVAILABLE_TITLE, UNAVAILABLE_BODY, ""),
+    `<div class="pp-door-actions"><button class="pp-button" id="pp-unavailable-recheck" type="button">${DOOR_RECHECK}</button></div>`,
     "</div>",
     "</div>",
   ].join("\n");

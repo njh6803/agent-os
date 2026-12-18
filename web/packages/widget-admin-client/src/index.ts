@@ -9,3 +9,4 @@ export {
   type PublicClient,
   type PublicPaths,
 } from "./clients";
+export { createInternalClient, type InternalClient, type InternalPaths } from "./internal";

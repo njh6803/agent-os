@@ -12,11 +12,19 @@ import {
   REFRESH_LINES,
   startAgentOsStub,
 } from "../testing/agent-os-stub.ts";
-import { rsaKey, testAssets } from "../testing/fixtures.ts";
+import { fileSite, judgeBasis, rsaKey, testAssets } from "../testing/fixtures.ts";
+import {
+  startWidgetAdminStub,
+  type StubSite,
+  stubSite,
+  type WidgetAdminStub,
+} from "../testing/widget-admin-stub.ts";
 import { createAgentOs } from "./agent-os.ts";
 import type { PortalContext } from "./context.ts";
 import type { Cookie } from "./cookies.ts";
 import { handle, type PortalRequest, type PortalResponse } from "./handler.ts";
+import { createSiteGate } from "./site-gate.ts";
+import { createWidgetAdmin } from "./widget-admin.ts";
 
 const ORIGIN = "http://portal.localhost:8080";
 const ID = "3f2b8c1e-5d4a-4e7b-9a6c-0d1e2f3a4b5c";
@@ -31,46 +39,55 @@ const UNVERIFIED = { status: "unverified" };
 // 제한 시간을 짧게 줘 답하지 않는 대역에도 제한 시간 안에 답이 오는지 본다.
 const TIMEOUT_MS = 300;
 const stub: AgentOsStub = await startAgentOsStub();
+const widgetAdminStub: WidgetAdminStub = await startWidgetAdminStub();
 
 afterAll(async () => {
   await stub.close();
+  await widgetAdminStub.close();
 });
+
+/** 위젯 관리 서버 대역이 처음에 담고 있는 사이트 셋. 사이트 파일에는 셋 모두 맞는 사이트가 있다. */
+const STUB_SITES: readonly StubSite[] = [
+  stubSite({
+    name: "demo",
+    issuer: "https://demo.example",
+    report_url: "https://report.example/demo",
+    widget_name: "데모 위젯",
+  }),
+  stubSite({
+    name: "wide",
+    issuer: "https://wide.example",
+    assurance: "both",
+    widget_name: "",
+  }),
+  stubSite({ name: "gate", issuer: "https://gate.example", assurance: "login" }),
+];
+const FILE_SITES = [
+  fileSite({ issuer: "https://demo.example" }),
+  fileSite({ issuer: "https://wide.example", audience: "wide-aud" }),
+  fileSite({ issuer: "https://gate.example" }),
+];
 
 afterEach(() => {
   stub.requests.splice(0);
   stub.me = { status: 200, name: OPERATOR_NAME };
   stub.refresh = { status: 204, setCookies: REFRESH_LINES };
+  widgetAdminStub.requests.splice(0);
+  widgetAdminStub.setSites(STUB_SITES);
   vi.restoreAllMocks();
 });
+
+widgetAdminStub.setSites(STUB_SITES);
 
 function context(overrides: Partial<PortalContext> = {}): PortalContext {
   return {
     publicOrigin: ORIGIN,
     kid: "portal-1",
     privateKey: createPrivateKey(rsaKey().pkcs8),
-    sites: [
-      {
-        name: "demo",
-        issuer: "https://demo.example",
-        audience: "agent-os",
-        assurance: "anonymous",
-        reportUrl: "https://report.example/demo",
-      },
-      {
-        name: "wide",
-        issuer: "https://wide.example",
-        audience: "wide-aud",
-        assurance: "both",
-        reportUrl: undefined,
-      },
-      {
-        name: "gate",
-        issuer: "https://gate.example",
-        audience: "agent-os",
-        assurance: "login",
-        reportUrl: undefined,
-      },
-    ],
+    sites: createSiteGate(
+      createWidgetAdmin(widgetAdminStub.url, TIMEOUT_MS),
+      judgeBasis(FILE_SITES),
+    ),
     assets: testAssets(),
     agentOs: createAgentOs(stub.url, TIMEOUT_MS),
     now: () => NOW_MS,
@@ -716,12 +733,230 @@ test("들어온 사람: 로그인 쿠키가 있고 Agent OS 가 받아 주면 �
   expect(json(response)).toEqual({
     name: OPERATOR_NAME,
     sites: [
-      { name: "demo", assurance: "anonymous", reportUrl: "https://report.example/demo" },
-      { name: "wide", assurance: "both", reportUrl: null },
-      { name: "gate", assurance: "login", reportUrl: null },
+      {
+        name: "demo",
+        widgetName: "데모 위젯",
+        assurance: "anonymous",
+        reportUrl: "https://report.example/demo",
+      },
+      { name: "wide", widgetName: "", assurance: "both", reportUrl: null },
+      { name: "gate", widgetName: "gate 위젯", assurance: "login", reportUrl: null },
     ],
   });
   expect(seen()).toEqual(["GET /auth/me"]);
+});
+
+// ---- 사이트의 값은 요청마다 위젯 관리 서버에서 받는다 ----
+
+const widgetAdminSeen = (): string[] =>
+  widgetAdminStub.requests.map((request) => `${request.method} ${request.path}`);
+const SETTINGS_REQUEST = "GET /internal/portal-settings";
+const SETTINGS_UNAVAILABLE = { status: "settings-unavailable" };
+
+test("들어온 사람: 빈 위젯 이름은 빈 채로 싣는다", async () => {
+  const response = await call("GET", "/portal/me");
+
+  const body = json(response);
+  expect(JSON.stringify(body)).toContain('"name":"wide","widgetName":""');
+});
+
+test("위젯 관리 서버 대역의 값을 바꾼 뒤의 첫 요청이 새 값을 답한다", async () => {
+  const subject = context();
+  const before = await call("GET", "/portal/me", {}, subject);
+  widgetAdminStub.setSites([
+    stubSite({
+      name: "demo",
+      issuer: "https://demo.example",
+      report_url: "https://report.example/new",
+      widget_name: "바꾼 위젯",
+    }),
+  ]);
+  const after = await call("GET", "/portal/me", {}, subject);
+
+  expect(JSON.stringify(json(before))).toContain("데모 위젯");
+  expect(json(after)).toEqual({
+    name: OPERATOR_NAME,
+    sites: [
+      {
+        name: "demo",
+        widgetName: "바꾼 위젯",
+        assurance: "anonymous",
+        reportUrl: "https://report.example/new",
+      },
+    ],
+  });
+});
+
+test("신원 확인 방식을 익명에서 로그인으로 바꾸면 바로 다음 토큰 요청이 거절된다", async () => {
+  const subject = context();
+  const open = await call("POST", "/portal/sites/demo/token", { cookies: [anon(ID)] }, subject);
+  widgetAdminStub.setSites([
+    stubSite({ name: "demo", issuer: "https://demo.example", assurance: "login" }),
+  ]);
+  const closed = await call("POST", "/portal/sites/demo/token", { cookies: [anon(ID)] }, subject);
+
+  expect(open.status).toBe(200);
+  expect(closed.status).toBe(403);
+  expect(closed.body).toBe(LOGIN_NOTICE);
+  expect(closed.headers["Set-Cookie"]).toBeUndefined();
+});
+
+test("사이트 파일과 어긋난 사이트는 목록에 없고 끝점은 없는 사이트의 답을 내며 다른 사이트는 열린다", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => undefined);
+  widgetAdminStub.setSites([
+    stubSite({ name: "typo", issuer: "https://typo.example" }),
+    stubSite({ name: "demo", issuer: "https://demo.example" }),
+  ]);
+
+  const me = await call("GET", "/portal/me");
+  const missing = await call("POST", "/portal/sites/missing/token", { cookies: [anon(ID)] });
+  const closedToken = await call("POST", "/portal/sites/typo/token", { cookies: [anon(ID)] });
+  const closedAck = await call("POST", "/portal/sites/typo/acknowledgement", {
+    headers: fromOrigin(),
+  });
+  const missingAck = await call("POST", "/portal/sites/missing/acknowledgement", {
+    headers: fromOrigin(),
+  });
+  const otherToken = await call("POST", "/portal/sites/demo/token", { cookies: [anon(ID)] });
+
+  expect(JSON.stringify(json(me))).not.toContain("typo");
+  expect(closedToken.status).toBe(404);
+  expect(`${String(closedToken.status)} ${closedToken.body}`).toBe(
+    `${String(missing.status)} ${missing.body}`,
+  );
+  expect(`${String(closedAck.status)} ${closedAck.body}`).toBe(
+    `${String(missingAck.status)} ${missingAck.body}`,
+  );
+  expect(otherToken.status).toBe(200);
+});
+
+test("들어온 사람과 사이트 끝점은 요청마다 위젯 관리 서버에서 새로 받는다", async () => {
+  await call("GET", "/portal/me");
+  await call("POST", "/portal/sites/demo/token", { cookies: [anon(ID)] });
+  await call("POST", "/portal/sites/demo/acknowledgement", { headers: fromOrigin() });
+
+  expect(widgetAdminSeen()).toEqual([SETTINGS_REQUEST, SETTINGS_REQUEST, SETTINGS_REQUEST]);
+});
+
+test("운영자 쿠키가 없거나 Agent OS 가 들어오지 않았다고 답하거나 확인하지 못하면 위젯 관리 서버를 부르지 않는다", async () => {
+  await call("GET", "/portal/me", LOCKED);
+  await call("POST", "/portal/sites/demo/token", { ...LOCKED, cookies: [anon(ID)] });
+  stub.me = { status: 401 };
+  await call("GET", "/portal/me");
+  await call("POST", "/portal/sites/demo/token", { cookies: [anon(ID)] });
+  stub.me = { status: 500 };
+  await call("GET", "/portal/me");
+  await call("POST", "/portal/sites/demo/acknowledgement", { headers: fromOrigin() });
+
+  expect(widgetAdminSeen()).toEqual([]);
+});
+
+test("출처가 어긋난 요청은 위젯 관리 서버도 부르지 않는다", async () => {
+  const wrongOrigin = { origin: "http://evil.example", "sec-fetch-site": "cross-site" };
+  await call("GET", "/portal/me", { headers: wrongOrigin });
+  await call("POST", "/portal/sites/demo/token", { headers: wrongOrigin });
+
+  expect(widgetAdminSeen()).toEqual([]);
+});
+
+test("페이지와 정적 파일과 상태 확인은 Agent OS 도 위젯 관리 서버도 부르지 않는다", async () => {
+  for (const path of [
+    "/portal/",
+    "/portal/portal.js",
+    "/portal/portal.css",
+    "/portal/theme.css",
+    "/portal/fonts.css",
+    "/portal/fonts/font-a.woff2",
+    "/portal/health",
+  ]) {
+    await call("GET", path);
+  }
+
+  expect(widgetAdminSeen()).toEqual([]);
+  expect(stub.requests).toEqual([]);
+});
+
+const UNAVAILABLE_CASES: readonly (readonly [string, () => void])[] = [
+  ["오류를 답하면", () => void (widgetAdminStub.settings = { status: 500 })],
+  ["꼴에 맞지 않는 답을 내면", () => void (widgetAdminStub.settings = { status: 200, body: "x" })],
+  [
+    "답하지 않고 연결을 끊으면",
+    () => void (widgetAdminStub.settings = { status: 200, drop: true }),
+  ],
+];
+
+test("위젯 관리 서버가 받아 오지 못하게 하면 들어온 사람은 계정 이름과 그 사실을 답하고 문으로 돌려보내지 않는다", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => undefined);
+  for (const [label, arrange] of UNAVAILABLE_CASES) {
+    arrange();
+
+    const response = await call("GET", "/portal/me");
+
+    expect(response.status, label).toBe(200);
+    expect(json(response), label).toEqual({ name: OPERATOR_NAME, ...SETTINGS_UNAVAILABLE });
+  }
+});
+
+test("위젯 관리 서버가 제한 시간 안에 답하지 않아도 제한 시간 안에 받아 오지 못했다는 답이 온다", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => undefined);
+  widgetAdminStub.settings = { status: 200, body: { sites: [] }, delayMs: 3000 };
+
+  const started = Date.now();
+  const response = await call("GET", "/portal/me");
+
+  expect(json(response)).toEqual({ name: OPERATOR_NAME, ...SETTINGS_UNAVAILABLE });
+  expect(Date.now() - started).toBeLessThan(2500);
+});
+
+test("위젯 관리 서버에서 받아 오지 못하면 토큰도 고지 확인의 기록도 내지 않고 들어오지 않았다는 답과도 없는 사이트의 답과도 다르다", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => undefined);
+  const missing = await call("POST", "/portal/sites/missing/token", { cookies: [anon(ID)] });
+  for (const [label, arrange] of UNAVAILABLE_CASES) {
+    arrange();
+
+    for (const [path, headers] of [
+      ["/portal/sites/demo/token", {}],
+      ["/portal/sites/demo/acknowledgement", fromOrigin()],
+    ] as const) {
+      const response = await call("POST", path, { headers, cookies: [anon(ID)] });
+
+      expect(response.status, `${label} ${path}`).toBe(502);
+      expect(json(response), `${label} ${path}`).toEqual(SETTINGS_UNAVAILABLE);
+      expect(response.headers["Set-Cookie"], `${label} ${path}`).toBeUndefined();
+      expect(response.body, `${label} ${path}`).not.toContain("token");
+      expect(response.status).not.toBe(missing.status);
+      expect(json(response)).not.toEqual(SIGNED_OUT);
+      expect(json(response)).not.toEqual(UNVERIFIED);
+    }
+  }
+});
+
+test("받아 오지 못하면 앞서 받은 값을 대신 쓰지 않는다", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => undefined);
+  const subject = context();
+  const first = await call("POST", "/portal/sites/demo/token", { cookies: [anon(ID)] }, subject);
+  widgetAdminStub.settings = { status: 500 };
+  const second = await call("POST", "/portal/sites/demo/token", { cookies: [anon(ID)] }, subject);
+
+  expect(first.status).toBe(200);
+  expect(second.status).toBe(502);
+});
+
+test("받아 오지 못한 요청마다 까닭의 종류를 로그에 한 줄 남기고 쿠키와 계정 이름은 싣지 않는다", async () => {
+  const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+  widgetAdminStub.settings = { status: 500 };
+
+  await call("GET", "/portal/me", { cookies: [anon(ID)] });
+  await call("POST", "/portal/sites/demo/token", { cookies: [anon(ID)] });
+
+  const lines = log.mock.calls.map((callArguments) => callArguments.map(String).join(" "));
+  expect(lines).toEqual([
+    "위젯 테스트 페이지 설정을 받아 오지 못했다(오류 답)",
+    "위젯 테스트 페이지 설정을 받아 오지 못했다(오류 답)",
+  ]);
+  for (const secret of [OPERATOR_NAME, "at-value", "rt-value", ID]) {
+    expect(lines.join("\n"), secret).not.toContain(secret);
+  }
 });
 
 test("들어온 사람: 사이트 목록에 발급자와 audience 같은 사이트 파일의 값은 싣지 않는다", async () => {

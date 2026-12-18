@@ -16,11 +16,17 @@
 로그인을 요구하는지 다른 사이트에 알리지 않는다. 403 봉투의 문구는 고정이고 머리의 이름이나 값을
 싣지 않는다. 서버 기록에도 값을 남기지 않는다.
 
-**이 서버에서 검사가 서는 곳은 운영자용 접두사 아래뿐이다.** `/widget-settings` 는 다른 사이트의
-페이지가 부르는 것이 본래 용도이고 `/health` 는 프로세스가 답하는지만 본다.
+**이 서버에서 검사가 서는 곳은 운영자용 접두사와 안쪽 길 접두사 아래뿐이다.** `/widget-settings` 는
+다른 사이트의 페이지가 부르는 것이 본래 용도이고 `/health` 는 프로세스가 답하는지만 본다.
+
+**안쪽 길(`/internal/`)은 규칙이 다르다.** 위젯 테스트 페이지 서버가 부르고 브라우저는 부르지
+않는다. 그래서 `Sec-Fetch-Site` 나 `Origin` 이 하나라도 있으면 값이 무엇이든(`same-origin` 도) 403
+이다. 머리가 둘 다 없는 요청만 지난다.
 """
 
 from __future__ import annotations
+
+from typing import Literal
 
 from fastapi import Request, Response
 from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
@@ -36,23 +42,33 @@ _SAME_ORIGIN = "same-origin"
 
 
 class CheckOrigin(BaseHTTPMiddleware):
-    """출처가 맞지 않는 운영자용 요청은 403 이고 라우팅에 닿지 않는다."""
+    """출처가 맞지 않는 요청은 403 이고 라우팅에 닿지 않는다.
 
-    def __init__(self, app: ASGIApp, *, prefix: str) -> None:
+    `caller` 가 `"server"` 이면 브라우저가 붙이는 머리(`Sec-Fetch-Site`, `Origin`)가 하나라도 있는
+    요청을 `same-origin` 이어도 거절한다. 브라우저가 부르지 않는 안쪽 길의 규칙이다. 기본값
+    `"browser"` 는 위 모듈 독스트링의 첫 규칙을 쓴다.
+    """
+
+    def __init__(
+        self, app: ASGIApp, *, prefix: str, caller: Literal["browser", "server"] = "browser"
+    ) -> None:
         super().__init__(app)
         self._prefix = prefix
+        self._caller = caller
 
     async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
-        if not is_under(request.url.path, self._prefix) or _accepted(request):
+        if not is_under(request.url.path, self._prefix) or self._accepted(request):
             return await call_next(request)
         # 서버 기록의 문구에도 머리의 값을 싣지 않는다. 값은 요청하는 쪽이 정하는 글이다.
         remember_failure(request, "요청 출처 검사에 걸렸다")
         return error_envelope(request, status=403, message=FORBIDDEN_MESSAGE)
 
-
-def _accepted(request: Request) -> bool:
-    """출처 검사를 지나는가(질의). 위 모듈 독스트링의 두 규칙이 전부다."""
-    site = request.headers.get(_FETCH_SITE)
-    if site is not None:
-        return site == _SAME_ORIGIN
-    return request.headers.get(_ORIGIN) is None
+    def _accepted(self, request: Request) -> bool:
+        """출처 검사를 지나는가(질의). 위 모듈 독스트링의 규칙이 전부다."""
+        site = request.headers.get(_FETCH_SITE)
+        origin = request.headers.get(_ORIGIN)
+        if self._caller == "server":
+            return site is None and origin is None
+        if site is not None:
+            return site == _SAME_ORIGIN
+        return origin is None

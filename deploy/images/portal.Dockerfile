@@ -5,7 +5,8 @@
 #     --build-arg IMAGE_SOURCE=<저장소 주소> -t portal web
 #
 # 빌드 산출물이 없다. 운영 의존성과 apps/portal, packages/api-client(로그인을 Agent OS 서버에 묻는 클라이언트),
-# packages/portal-policy(쿠키 수명), packages/site-file, packages/ui 의 소스를 담고 node 가 .ts 를 빌드 없이 돈다. 읽기 전용 루트와 읽기 전용 설정 폴더로 돈다. 설정과 개인 키는 /etc/agent-os/portal/ 에, 사이트 파일은
+# packages/portal-policy(쿠키 수명), packages/site-file, packages/ui, packages/widget-admin-client(사이트의 값을 위젯 관리 서버에 묻는
+# 클라이언트)의 소스를 담고 node 가 .ts 를 빌드 없이 돈다. 읽기 전용 루트와 읽기 전용 설정 폴더로 돈다. 설정과 개인 키는 /etc/agent-os/portal/ 에, 사이트 파일은
 # /etc/agent-os/site/sites.toml 에 얹힌다(둘은 다른 폴더다. 개인 키를 읽는 것은 이 컨테이너뿐이다).
 # 근거는 .scratch/release-image/spec.md 의 "이미지의 구성"의 위젯 테스트 페이지와 "배포 파일 묶음"이다.
 
@@ -64,6 +65,7 @@ COPY packages/api-client packages/api-client
 COPY packages/portal-policy packages/portal-policy
 COPY packages/site-file packages/site-file
 COPY packages/ui packages/ui
+COPY packages/widget-admin-client packages/widget-admin-client
 WORKDIR /app/web/apps/portal
 USER agentos
 EXPOSE 3000

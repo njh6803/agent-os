@@ -13,7 +13,7 @@
 
 import { anonymousCookie, anonymousIdOf } from "./anonymous-cookie.ts";
 import type { StaticText } from "./assets.ts";
-import type { PortalContext, SiteContext } from "./context.ts";
+import type { PortalContext } from "./context.ts";
 import type { Cookie } from "./cookies.ts";
 import {
   FONTS_CSS,
@@ -29,6 +29,7 @@ import {
   SITES_PREFIX,
   THEME_CSS,
 } from "./paths.ts";
+import type { OpenSite } from "./site-gate.ts";
 import { anonymousSubject, signSiteToken } from "./token.ts";
 
 export interface PortalRequest {
@@ -219,6 +220,9 @@ function noStore(response: PortalResponse): PortalResponse {
 
 const SIGNED_OUT_BODY = JSON.stringify({ status: "signed-out" });
 const UNVERIFIED_BODY = JSON.stringify({ status: "unverified" });
+/** 사이트의 값을 위젯 관리 서버에서 받아 오지 못했다는 답의 표지. 들어오지 않았다는 답이나 없는 사이트의 답과 다르다. */
+const SETTINGS_UNAVAILABLE = "settings-unavailable";
+const SETTINGS_UNAVAILABLE_BODY = JSON.stringify({ status: SETTINGS_UNAVAILABLE });
 
 function signedOut(): PortalResponse {
   return respond(401, JSON_TYPE, SIGNED_OUT_BODY);
@@ -226,6 +230,11 @@ function signedOut(): PortalResponse {
 
 function unverified(): PortalResponse {
   return respond(503, JSON_TYPE, UNVERIFIED_BODY);
+}
+
+/** 사이트의 끝점이 사이트의 값을 받아 오지 못했을 때. 갱신으로 풀리는 일이 아니라 401 도 503 도 아니다. */
+function settingsUnavailable(): PortalResponse {
+  return respond(502, JSON_TYPE, SETTINGS_UNAVAILABLE_BODY);
 }
 
 function forbiddenOrigin(): PortalResponse {
@@ -251,7 +260,11 @@ function sameOriginAsAgentOs(request: PortalRequest): boolean {
     : request.headers["sec-fetch-site"] === "same-origin";
 }
 
-/** 들어온 사람. 계정 이름과 그 운영자에게 열린 사이트의 목록이다. 사이트 파일의 값(발급자, audience)은 싣지 않는다. */
+/**
+ * 들어온 사람. 계정 이름과 그 운영자에게 열린 사이트의 목록이다. 사이트의 값은 로그인을 확인한 뒤에야 위젯 관리 서버에서 받아
+ * 온다. 받아 오지 못하면 계정 이름과 그 사실(`status`)을 낸다. 로그인은 확인됐으므로 401 이 아니라 200 이고 페이지는 문으로
+ * 돌아가지 않는다. 발급자와 audience 는 싣지 않는다.
+ */
 async function me(request: PortalRequest, context: PortalContext): Promise<PortalResponse> {
   if (request.method !== "GET") {
     return methodNotAllowed("GET");
@@ -266,13 +279,22 @@ async function me(request: PortalRequest, context: PortalContext): Promise<Porta
   if (who.kind === "unverified") {
     return unverified();
   }
+  const open = await context.sites.open();
+  if (open.kind === "unavailable") {
+    return respond(
+      200,
+      JSON_TYPE,
+      JSON.stringify({ name: who.name, status: SETTINGS_UNAVAILABLE }),
+    );
+  }
   return respond(
     200,
     JSON_TYPE,
     JSON.stringify({
       name: who.name,
-      sites: context.sites.map((site) => ({
+      sites: open.sites.map((site) => ({
         name: site.name,
+        widgetName: site.widgetName,
         assurance: site.assurance,
         reportUrl: site.reportUrl ?? null,
       })),
@@ -318,7 +340,6 @@ async function siteEndpoint(
   if (endpoint === undefined) {
     return notFound();
   }
-  const site = context.sites.find((candidate) => candidate.name === name);
   if (request.method === "POST") {
     const allowed =
       endpoint === "acknowledgement"
@@ -335,6 +356,12 @@ async function siteEndpoint(
   if (who.kind === "unverified") {
     return unverified();
   }
+  // 사이트의 값은 들어온 것이 확인된 요청에서만 받아 온다. 받아 오지 못하면 토큰도 고지 확인의 기록도 내지 않는다.
+  const open = await context.sites.open();
+  if (open.kind === "unavailable") {
+    return settingsUnavailable();
+  }
+  const site = open.sites.find((candidate) => candidate.name === name);
   if (site === undefined) {
     return notFound();
   }
@@ -347,7 +374,7 @@ async function siteEndpoint(
     : token(request, context, site);
 }
 
-function cookieFor(id: string, site: SiteContext, context: PortalContext): string {
+function cookieFor(id: string, site: OpenSite, context: PortalContext): string {
   return anonymousCookie({ id, siteName: site.name, publicOrigin: context.publicOrigin });
 }
 
@@ -355,7 +382,7 @@ function cookieFor(id: string, site: SiteContext, context: PortalContext): strin
 function acknowledgement(
   request: PortalRequest,
   context: PortalContext,
-  site: SiteContext,
+  site: OpenSite,
 ): PortalResponse {
   if (request.method !== "POST") {
     return methodNotAllowed("POST");
@@ -370,7 +397,7 @@ function acknowledgement(
  * 그대로 받아 고지 확인 덮개를 그리거나 토큰을 쓴다. 토큰에는 운영자의 계정 이름을 싣지 않는다. 운영자로 들어왔는지는
  * `siteEndpoint` 가 이미 가렸고, 요청 출처도 거기서 봤다.
  */
-function token(request: PortalRequest, context: PortalContext, site: SiteContext): PortalResponse {
+function token(request: PortalRequest, context: PortalContext, site: OpenSite): PortalResponse {
   if (request.method !== "POST") {
     return methodNotAllowed("POST");
   }

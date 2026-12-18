@@ -138,6 +138,9 @@ importers:
       '@agent-os/ui':
         specifier: workspace:*
         version: link:../../packages/ui
+      '@agent-os/widget-admin-client':
+        specifier: workspace:*
+        version: link:../../packages/widget-admin-client
       '@tailwindcss/cli':
         specifier: ^4.3.3
         version: 4.3.3
