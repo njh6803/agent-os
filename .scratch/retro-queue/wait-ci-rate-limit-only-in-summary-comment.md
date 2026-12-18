@@ -2,6 +2,6 @@
 
 **상태:** 열림
 **어디로:** `tools/wait_ci.py`: 요청 코멘트(`@coderabbitai review`)가 건너뜀 체크 런보다 늦게 있고 CodeRabbit의 요약 코멘트(`coderabbit-ai-generated` 표지)에 `Review rate limited`가 있으면, 요청 전의 건너뜀이 아니라 한도로 리뷰 없음으로 읽어 통과 줄에 그렇게 적고 끝낸다(`Review rate limited`를 체크 런 제목으로 읽는 기존 갈래와 같은 끝). 그 시험과 변이, 독스트링의 CodeRabbit 상태 문단, 그 끝 줄을 읽는 `next-session` `merge.md` 2의 대기 문장. 같은 도구의 파일 수 한도 사례는 0374(만료)이고 체크 런 제목 변경은 0499다
-**승인:** 자체 승인 2026-12-15, 0374의 2회차, 일지 2026-12-15-0900-move-widget-parts-to-widget-ui-package.md. ADR 불필요
+**승인:** 자체 승인 2026-12-15, 0374의 2회차, 일지 2026-12-15-0900-move-widget-parts-to-widget-ui-package.md, 자체 승인 2026-12-18, 2회차(portal-admin 09의 PR 737. 둘째 회차 머리 `c5940344`에서 `@coderabbitai review`를 남겼는데도 `wait_ci`가 두 번 모두 종료 4로 바로 끝났고 CodeRabbit 체크는 20분 넘게 `SKIPPED`(`Review skipped: manual review required for this OSS repository`)였다. 같은 증상이지만 요약 코멘트에서 `Review rate limited` 문구는 찾지 못해 한도 때문이라고 말할 수 없다. 이 항목의 "어디로"가 말한 요약 코멘트 읽기로는 이 사건이 풀리지 않을 수 있고, 요청 코멘트가 건너뜀 체크 런보다 늦으면 종료 4를 내기 전에 정해진 시간 동안 기다리는 길이 두 사건을 함께 덮는다), 일지 2026-12-18-1113-site-register-and-delete.md. ADR 불필요
 
 한도에 걸린 시각은 모른다. 첫 요청 뒤 코멘트에 반응이 전혀 없었고(형제 PR 717~720은 요청 뒤 10여 분 안에 리뷰가 달렸다), 한도로 읽힌 것은 체크박스를 켠 뒤다. 그래서 요청 코멘트만으로는 한도가 걸렸는지 알 수 없고 요약 코멘트가 유일한 단서였다 **[어림]**. 손상은 없다(병합 전 대기 시간 1시간 20분 남짓).
