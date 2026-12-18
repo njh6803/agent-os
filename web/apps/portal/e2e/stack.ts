@@ -1,7 +1,8 @@
 /**
  * 위젯 테스트 페이지 e2e 의 준비(globalSetup, pilot-portal 티켓 06). 실제 `serve`(픽스처 플러그인), 실제 위젯 관리 서버와
- * 그 데이터베이스(사이트마다 위젯 설정 한 줄을 넣는다), 실제 위젯 Next, 실제 위젯 테스트 페이지, 넷을 한 출처 아래에 모으는
- * 같은 출처의 중계, 폼으로 확인 끝점을 부르는 다른 출처의 페이지를 띄운다. 프로세스와 서버를 띄우고 거두는 몸통은 패키지 `@agent-os/e2e-stack` 이 내고, 여기에는 위젯 테스트 페이지만의 몫(설정과
+ * 그 데이터베이스(운영자의 저장 경로로 사이트마다 등록한다. 사이트 하나만 담은 둘째 서버와 하나도 담지 않은 셋째 서버도 띄운다),
+ * 실제 위젯 Next, 실제 위젯 테스트 페이지, 넷을 한 출처 아래에 모으는 같은 출처의 중계, 폼으로 확인 끝점을 부르는 다른 출처의
+ * 페이지를 띄운다. 프로세스와 서버를 띄우고 거두는 몸통은 패키지 `@agent-os/e2e-stack` 이 내고, 여기에는 위젯 테스트 페이지만의 몫(설정과
  * 사이트 파일, 두 번째 앱 프로세스, 출처의 모양)이 남는다. 선례는 위젯 e2e 의 준비(`apps/widget/e2e/stack.ts`)다.
  *
  * 기본은 모델을 부르지 않는다. 실제 모델 e2e(티켓 09)를 감싸는 파이썬 시험이 `LLM_ENV` 를 `1` 로 주면 둘이 더해진다. 임시
@@ -32,14 +33,15 @@ import {
   createStack,
   copyRepoPlugins,
   freePort,
-  insertSite,
   interpreter,
   KEY_ID,
   LLM_AGENT,
+  loginOperator,
   MCP_FIXTURE_SERVER,
   prepareDatabase,
   publish,
   REPO,
+  saveSite,
   siteKey,
   startRelay,
   startServe,
@@ -47,12 +49,14 @@ import {
   until,
   writeFixturePlugins,
   type SiteKey,
+  type SiteSave,
   type Stack,
 } from "@agent-os/e2e-stack";
 import { stringify } from "smol-toml";
 import {
   ACCOUNT_NAME_ENV,
   ACCOUNT_PASSWORD_ENV,
+  EMPTY_ORIGIN_ENV,
   LLM_ENV,
   OTHER_ORIGIN_ENV,
   PORTAL_ORIGIN_ENV,
@@ -79,7 +83,8 @@ const ACCOUNT_NAME = "e2e-operator";
 export default async function globalSetup(): Promise<() => Promise<void>> {
   const stack = createStack({ prefix: "agent-os-portal-e2e-", logs: LOGS });
   try {
-    const [relayPort, portalPort, otherPort, secondPort, nextPort] = [
+    const [relayPort, portalPort, otherPort, secondPort, emptyPort, nextPort] = [
+      await freePort(),
       await freePort(),
       await freePort(),
       await freePort(),
@@ -89,6 +94,7 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
     const portalOrigin = `http://portal.localhost:${String(relayPort)}`;
     const otherOrigin = `http://other.localhost:${String(otherPort)}`;
     const secondOrigin = `http://second.localhost:${String(secondPort)}`;
+    const emptyOrigin = `http://empty.localhost:${String(emptyPort)}`;
 
     const llm = process.env[LLM_ENV] === "1";
     const firstAgent = llm ? LLM_AGENT : AGENT;
@@ -111,12 +117,22 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
     const accountPassword = createOperatorAccount(python, databaseUrl, ACCOUNT_NAME);
     const serveUrl = await startServe(stack, { plugins, traces, siteFile, python, databaseUrl });
 
-    // 위젯은 사이트 이름만으로 위젯 설정을 받아 읽는다(widget-login-state 티켓 12). 위젯 관리 서버와 그 데이터베이스를 띄우고
-    // 사이트마다 위젯 설정 한 줄을 넣는다. 저장하는 길이 아직 없어 데이터베이스에 직접 넣는다.
+    // 위젯은 사이트 이름만으로 위젯 설정을 받고, 위젯 테스트 페이지는 담은 사이트의 목록을 요청마다 위젯 관리 서버에서 받는다
+    // (portal-admin 티켓 15). 위젯 관리 서버와 그 데이터베이스를 띄우고 운영자의 로그인 쿠키로 저장 경로를 불러 사이트마다
+    // 등록한다. 설정 파일에는 사이트가 없다.
+    const cookies = await loginOperator(serveUrl, ACCOUNT_NAME, accountPassword);
     const widgetAdmin = await startWidgetAdmin(stack, python, serveUrl);
     for (const site of SITES) {
-      insertSite(python, widgetAdmin.databaseUrl, site.name, widgetSettings(site, firstAgent));
+      await saveSite(widgetAdmin.url, cookies, siteSaveOf(site, firstAgent));
     }
+    // 둘째 위젯 테스트 페이지가 받는 위젯 관리 서버는 사이트 하나만 담고, 셋째는 하나도 담지 않는다. 서버마다 데이터베이스가 따로다.
+    const [onlySite] = SITES;
+    if (onlySite === undefined) {
+      throw new Error("e2e 사이트 목록이 비었다");
+    }
+    const singleAdmin = await startWidgetAdmin(stack, python, serveUrl, "widget-admin-single");
+    await saveSite(singleAdmin.url, cookies, siteSaveOf(onlySite, firstAgent));
+    const emptyAdmin = await startWidgetAdmin(stack, python, serveUrl, "widget-admin-empty");
 
     // 빌드는 미끼 사이트 파일로, 띄우기는 진짜 사이트 파일로 한다(위젯 e2e 의 준비와 같다). 빌드가 사이트 파일을 읽어 값을
     // 산출물에 굳히면 응답 머리의 자리가 미끼 출처로 차 있어 아래 `start` 가 바꿀 자리를 찾지 못하고 준비가 멈춘다.
@@ -140,23 +156,29 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
       name: "portal",
       portalOrigin,
       portalPort,
-      sites: SITES,
+      widgetAdminUrl: widgetAdmin.url,
       siteFile,
       key,
       serveUrl,
       output,
     });
-    // 둘째 인스턴스. 설정에 사이트 하나만 적은 위젯 테스트 페이지가 제 루프백 주소에 선다(중계 뒤가 아니다). 위젯 번들은 그 출처에
-    // 없어 위젯은 그리지 않고, 사이트가 하나일 때 셀렉트와 라벨이 숨는 것만 본다(명세 "Playwright e2e").
-    const [onlySite] = SITES;
-    if (onlySite === undefined) {
-      throw new Error("e2e 사이트 목록이 비었다");
-    }
+    // 둘째 인스턴스. 사이트 하나만 담은 위젯 관리 서버를 보는 위젯 테스트 페이지가 제 루프백 주소에 선다(중계 뒤가 아니다). 위젯
+    // 번들은 그 출처에 없어 위젯은 그리지 않고, 사이트가 하나일 때 셀렉트와 라벨이 숨는 것만 본다(명세 "Playwright e2e").
     await startPortal(stack, {
       name: "portal-second",
       portalOrigin: secondOrigin,
       portalPort: secondPort,
-      sites: [onlySite],
+      widgetAdminUrl: singleAdmin.url,
+      siteFile,
+      key,
+      serveUrl,
+    });
+    // 셋째 인스턴스. 하나도 담지 않은 위젯 관리 서버를 보아 열 사이트가 없다는 안내가 서는 것을 본다.
+    await startPortal(stack, {
+      name: "portal-empty",
+      portalOrigin: emptyOrigin,
+      portalPort: emptyPort,
+      widgetAdminUrl: emptyAdmin.url,
       siteFile,
       key,
       serveUrl,
@@ -179,6 +201,7 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
     publish(PORTAL_ORIGIN_ENV, portalOrigin);
     publish(OTHER_ORIGIN_ENV, otherOrigin);
     publish(SECOND_ORIGIN_ENV, secondOrigin);
+    publish(EMPTY_ORIGIN_ENV, emptyOrigin);
     publish(TRACES_DIR_ENV, traces);
     publish(PORTAL_OUTPUT_ENV, output);
     publish(SERVE_URL_ENV, serveUrl);
@@ -217,52 +240,57 @@ function siteFileToml(origins: readonly string[], key: SiteKey, firstAgent: stri
 }
 
 /**
- * 위젯 테스트 페이지 설정(판 "3"). 개인 키는 설정 파일 옆 `keys/` 에 둔다. `agent_os_url` 은 로그인을 묻는 Agent OS 서버의
- * 주소다. 관리 화면 주소(`admin_url`)는 적지 않아 기본값(공개 출처의 호스트와 8443)이 든다. 사이트는 이름과 발급자와 보고서 주소와
- * 신원 확인 방식만 든다. 에이전트와 제목과 테마와 고지 글은 위젯 설정이 든다(`widgetSettings`).
+ * 위젯 테스트 페이지 설정(판 "4"). 개인 키는 설정 파일 옆 `keys/` 에 둔다. `agent_os_url` 은 로그인을 묻는 Agent OS 서버의
+ * 주소이고 `widget_admin_url` 은 사이트의 목록을 요청마다 받아 오는 위젯 관리 서버의 주소다. 관리 화면 주소(`admin_url`)는 적지
+ * 않아 기본값(공개 출처의 호스트와 8443)이 든다. 사이트는 설정에 없고 위젯 관리 서버가 든다(`siteSaveOf`).
  */
 function configToml(
   publicOrigin: string,
   port: number,
   agentOsUrl: string,
-  sites: readonly E2eSite[],
+  widgetAdminUrl: string,
 ): string {
   return stringify({
-    schema_version: "3",
+    schema_version: "4",
     portal: {
       public_origin: publicOrigin,
       private_key: "keys/portal.pem",
       kid: KEY_ID,
       port,
       agent_os_url: agentOsUrl,
+      widget_admin_url: widgetAdminUrl,
     },
-    sites: sites.map((site) => ({
-      name: site.name,
-      issuer: site.issuer,
-      ...(site.reportUrl === undefined ? {} : { report_url: site.reportUrl }),
-      assurance: site.assurance,
-    })),
   });
 }
 
-/** 사이트 하나의 위젯 설정 줄. 표 `sites` 의 칸 이름이 열쇠이고, 고지 전문이 비면 위젯이 질문을 막으므로 늘 적는다. */
-function widgetSettings(site: E2eSite, firstAgent: string): Record<string, string> {
+/**
+ * 사이트 하나를 저장 경로로 등록하는 값. 위젯 설정(에이전트, 제목, 소개 글, 테마, 모드, 고지 전문)과 위젯 테스트 페이지에 담는
+ * 칸(발급자, 신원 확인 방식, 보고서 주소)을 함께 든다. 고지 전문이 비면 위젯이 질문을 막으므로 늘 적는다.
+ */
+function siteSaveOf(site: E2eSite, firstAgent: string): SiteSave {
   return {
+    name: site.name,
     agent: agentOf(site, firstAgent),
     heading: site.heading,
     ...(site.intro === undefined ? {} : { intro: site.intro }),
     theme: site.theme,
     ...(site.mode === undefined ? {} : { mode: site.mode }),
-    notice_full: site.notice ?? DEFAULT_NOTICE_FULL,
+    noticeFull: site.notice ?? DEFAULT_NOTICE_FULL,
+    portal: {
+      issuer: site.issuer,
+      assurance: site.assurance,
+      ...(site.reportUrl === undefined ? {} : { reportUrl: site.reportUrl }),
+    },
   };
 }
 
 interface PortalLaunch {
-  /** 프로세스와 설정 파일의 이름. 같은 작업 폴더에서 위젯 테스트 페이지가 둘 서므로 가른다. */
+  /** 프로세스와 설정 파일의 이름. 같은 작업 폴더에서 위젯 테스트 페이지가 여럿 서므로 가른다. */
   readonly name: string;
   readonly portalOrigin: string;
   readonly portalPort: number;
-  readonly sites: readonly E2eSite[];
+  /** 사이트의 목록을 요청마다 받아 오는 위젯 관리 서버의 주소. */
+  readonly widgetAdminUrl: string;
   readonly siteFile: string;
   readonly key: SiteKey;
   /** 로그인을 묻는 Agent OS 서버의 주소. */
@@ -278,7 +306,7 @@ async function startPortal(stack: Stack, launch: PortalLaunch): Promise<void> {
   const config = join(dir, "portal.toml");
   writeFileSync(
     config,
-    configToml(launch.portalOrigin, launch.portalPort, launch.serveUrl, launch.sites),
+    configToml(launch.portalOrigin, launch.portalPort, launch.serveUrl, launch.widgetAdminUrl),
   );
   writeFileSync(
     join(dir, "keys", "portal.pem"),

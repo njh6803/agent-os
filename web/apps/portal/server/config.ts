@@ -2,13 +2,13 @@
  * 위젯 테스트 페이지 설정 읽기(pilot-portal 명세 "위젯 미리보기 페이지 설정" 절. 명세의 제목은 옛 이름 그대로다). TOML 글을 받아 칸과 규칙을 판정하는 순수 함수다. 파일을
  * 읽는 것도, 사이트 파일과 개인 키를 대 보는 것도 하지 않는다. 그 둘은 `load.ts` 가 한다.
  *
- * - `schema_version = "3"` 이 필수이고 모르는 칸은 거부한다(사이트 파일과 같은 규약). 판 "1" 과 "2" 는 받지 않는다. 판 "2" 에서
- *   사이트 표의 칸 여섯(`agent`, `heading`, `intro`, `theme`, `mode`, `notice`)이 빠지고 위젯 설정(위젯 관리 서버)이 들게 됐다.
- *   판 "3" 은 시작 값 둘(`portal.agent_os_url`, 없어도 되는 `portal.admin_url`)을 더했다. 진단이 판을 올리고 더할 것을 말하고, 판 "1" 이면
- *   여섯을 위젯 설정으로 옮기라고도 말한다(넣는 길로 단독 배포 안내를 가리킨다).
- * - 어긋남은 첫 것에서 멈추지 않고 모두 모아 `<자리>: <까닭>` 줄로 낸다. 자리는 `sites[0].agent`, `portal.public_origin`
- *   꼴이고 까닭에 어긋난 값은 싣지 않는다. 예외는 루프백 밖의 `portal.host` 하나다(받은 값을 싣는다. 호스트는 비밀이
- *   아니고 위젯의 시작 래퍼도 싣는다).
+ * - `schema_version = "4"` 가 필수이고 모르는 칸은 거부한다(사이트 파일과 같은 규약). 판 "1", "2", "3" 은 받지 않는다. 판 "4" 에서
+ *   사이트의 목록(`[[sites]]`)이 파일에서 빠지고 위젯 관리 서버에서 요청마다 받아 온다. 시작 값 하나(`portal.widget_admin_url`)가 늘었다.
+ *   옛 판의 진단은 `[[sites]]` 의 값을 위젯 관리 화면에 다시 넣고 판을 올리라고 말한다. 판 "4" 파일에 `[[sites]]` 가 남았어도
+ *   같은 안내로 거절한다.
+ * - 어긋남은 첫 것에서 멈추지 않고 모두 모아 `<자리>: <까닭>` 줄로 낸다. 자리는 `portal.public_origin` 꼴이고 까닭에 어긋난
+ *   값은 싣지 않는다. 예외는 루프백 밖의 `portal.host` 하나다(받은 값을 싣는다. 호스트는 비밀이 아니고 위젯의 시작 래퍼도 싣는다).
+ *   판이 옛것이면 그 판의 진단 한 줄만 낸다(나머지 어긋남은 판을 올린 뒤에 보인다).
  * - 읽는 TOML 파서는 smol-toml 이고 정수를 bigint 로 읽어 수(`8080`)와 실수(`8080.5`)를 가른다.
  *
  * 사이트 파일 쪽 규칙(허용 출처의 표기)은 `@agent-os/site-file` 의 `originRule` 로 판정한다.
@@ -30,24 +30,16 @@ export const IMAGE_MARKER = "/etc/agent-os/image";
 export const CONTAINER_NETWORK_ENV = "AGENT_OS_CONTAINER_NETWORK";
 const CONTAINER_HOST = "0.0.0.0";
 const MAX_PORT = 65_535;
-const NAME_SHAPE = /^[a-z][a-z0-9-]{1,62}$/u;
 
 export const ASSURANCES = ["anonymous", "login", "both"] as const;
 export type Assurance = (typeof ASSURANCES)[number];
-
-export interface PortalSite {
-  /** 경로와 쿠키 경로에 쓰는 이름. 위젯에 `site` 로 넘기는 값이고 위젯 설정의 이름과 같다. */
-  readonly name: string;
-  /** 사이트 파일의 항목을 고르는 열쇠. */
-  readonly issuer: string;
-  readonly assurance: Assurance;
-  readonly reportUrl: string | undefined;
-}
 
 export interface PortalConfig {
   readonly publicOrigin: string;
   /** Agent OS 서버의 주소(끝 슬래시 없음). 운영자의 로그인을 물을 때 쓴다. */
   readonly agentOsUrl: string;
+  /** 위젯 관리 서버의 주소(끝 슬래시 없음). 사이트의 값이 필요한 요청마다 위젯 테스트 페이지 설정을 받아 온다. */
+  readonly widgetAdminUrl: string;
   /** 관리 화면의 주소(끝 슬래시 없음). 들어오는 문의 링크가 새 탭으로 연다. */
   readonly adminUrl: string;
   /** 설정 파일의 폴더에서 푼 절대 경로. */
@@ -55,7 +47,6 @@ export interface PortalConfig {
   readonly kid: string;
   readonly host: string;
   readonly port: number;
-  readonly sites: readonly PortalSite[];
 }
 
 export interface Problems {
@@ -78,24 +69,24 @@ function envProblems({ env }: ContainerNetwork): readonly string[] {
     : [`${CONTAINER_NETWORK_ENV}: 비우거나 1 만 받는다. 받은 값: ${env}`];
 }
 
-const FILE_KEYS: readonly string[] = ["schema_version", "portal", "sites"];
+const FILE_KEYS: readonly string[] = ["schema_version", "portal"];
+// 판 "4" 부터 파일에서 빠진 사이트의 목록. 모르는 칸이라 하지 않고 어디로 옮기는지 말한다.
+const SITES_KEY = "sites";
 const PORTAL_KEYS: readonly string[] = [
   "public_origin",
   "agent_os_url",
+  "widget_admin_url",
   "admin_url",
   "private_key",
   "kid",
   "host",
   "port",
 ];
-const SITE_KEYS: readonly string[] = ["name", "issuer", "assurance", "report_url"];
-// 판 "1" 의 사이트 표에 있던 칸 가운데 판 "2" 부터 빠진 여섯. 모르는 칸이라 하지 않고 어디로 옮기는지 말한다.
-const MOVED_SITE_KEYS: readonly string[] = ["agent", "heading", "intro", "theme", "mode", "notice"];
-const MOVE_HINT =
-  '위젯 설정(위젯 관리 서버)으로 옮긴다. 위젯 관리 화면이 아직 없어 배포 파일 묶음의 안내(README.md)의 "위젯 설정 넣기" 절차로 넣는다';
-// 로그인 확인이 더한 시작 값 둘의 안내. 판 "2" 와 "1" 의 거절 글이 함께 쓴다.
-const ADD_HINT =
-  "[portal] 에 Agent OS 서버의 주소(agent_os_url)를 더한다. 관리 화면의 주소(admin_url)는 공개 주소의 이름에 관리 화면용 기본 포트를 붙인 값이 맞지 않을 때만 더한다";
+const MOVE_SITES_HINT =
+  '위젯 관리 화면의 "위젯 테스트 페이지" 탭에서 사이트마다 발급자(issuer)와 신원 확인 방식과 보고서 링크를 다시 넣고 "위젯 테스트 페이지에 담는다"를 켠다';
+// 옛 판 파일을 판 "4" 로 올리는 시작 값 안내. 판 "1", "2", "3" 의 거절 글이 함께 쓴다.
+const UPGRADE_HINT =
+  "[portal] 에 Agent OS 서버의 주소(agent_os_url)와 위젯 관리 서버의 주소(widget_admin_url)를 더하고, 마지막으로 [[sites]] 를 파일에서 지운다(지운 뒤에는 그 값이 남지 않으니 차례를 바꾸지 않는다). 관리 화면의 주소(admin_url)는 공개 주소의 이름에 관리 화면용 기본 포트를 붙인 값이 맞지 않을 때만 둔다";
 // 관리 화면용 기본 포트. 관리 화면의 주소를 적지 않았을 때 공개 주소의 이름에 붙인다(ADR 0062 결정 "포트와 TLS").
 const DEFAULT_ADMIN_PORT = "8443";
 
@@ -114,17 +105,22 @@ export function parseConfig(
   } catch (error: unknown) {
     return { problems: [`설정 파일: TOML 이 아니다: ${parseFailure(error)}`] };
   }
-  const problems: string[] = [
-    ...envProblems(network),
-    ...unknownKeys(document, FILE_KEYS, ""),
-    ...versionProblems(document["schema_version"]),
-  ];
+  const problems: string[] = [...envProblems(network)];
+  const version = versionProblems(document["schema_version"]);
+  if (version.retired) {
+    // 옛 판이면 그 판의 진단만 낸다. 나머지 어긋남은 판을 올린 뒤에 보인다.
+    return { problems: [...problems, ...version.problems] };
+  }
+  problems.push(
+    ...unknownKeys(document, [...FILE_KEYS, SITES_KEY], ""),
+    ...version.problems,
+    ...leftoverSitesProblems(document),
+  );
   const portal = portalOf(document["portal"], configDir, network, problems);
-  const sites = sitesOf(document["sites"], problems);
-  if (problems.length > 0 || portal === undefined || sites === undefined) {
+  if (problems.length > 0 || portal === undefined) {
     return { problems };
   }
-  return { ...portal, sites };
+  return portal;
 }
 
 function parseFailure(error: unknown): string {
@@ -135,21 +131,41 @@ function parseFailure(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-function versionProblems(version: TomlValue | undefined): readonly string[] {
+interface VersionReport {
+  /** 판이 옛것이라 이 판으로 읽지 않는다. */
+  readonly retired: boolean;
+  readonly problems: readonly string[];
+}
+
+function versionProblems(version: TomlValue | undefined): VersionReport {
   if (version === undefined) {
-    return ["schema_version: 빠졌다"];
+    return { retired: false, problems: ["schema_version: 빠졌다"] };
   }
-  if (version === "1") {
-    return [
-      `schema_version: 판 "1" 은 받지 않는다. 판을 "3" 으로 올리고 [[sites]] 의 칸 여섯(${MOVED_SITE_KEYS.join(", ")})을 지운 뒤 그 값을 ${MOVE_HINT}. 그리고 ${ADD_HINT}`,
-    ];
+  if (version === "1" || version === "2" || version === "3") {
+    const columns =
+      version === "1"
+        ? ' 판 "1" 의 [[sites]] 에 있던 칸 여섯(agent, heading, intro, theme, mode, notice)은 위젯 설정으로 옮긴다.'
+        : "";
+    return {
+      retired: true,
+      problems: [
+        `schema_version: 판 "${version}" 은 받지 않는다. 먼저 [[sites]] 의 값을 옮긴다: ${MOVE_SITES_HINT}.${columns} 그다음 판을 "4" 로 올리고 ${UPGRADE_HINT}`,
+      ],
+    };
   }
-  if (version === "2") {
-    return [
-      `schema_version: 판 "2" 는 받지 않는다. 판을 "3" 으로 올리고 ${ADD_HINT}. [[sites]] 는 그대로 둔다`,
-    ];
-  }
-  return version === "3" ? [] : ['schema_version: 글자 "3" 이어야 한다'];
+  return {
+    retired: false,
+    problems: version === "4" ? [] : ['schema_version: 글자 "4" 이어야 한다'],
+  };
+}
+
+/** 판 "4" 파일에 `[[sites]]` 가 남았으면 거절한다. 사이트의 값은 위젯 관리 서버가 든다. */
+function leftoverSitesProblems(document: TomlTable): readonly string[] {
+  return document[SITES_KEY] === undefined
+    ? []
+    : [
+        `${SITES_KEY}: 판 "4" 의 파일에는 두지 않는다. ${MOVE_SITES_HINT}. 그다음 [[sites]] 를 파일에서 지운다`,
+      ];
 }
 
 function isTable(value: TomlValue | undefined): value is TomlTable {
@@ -221,6 +237,7 @@ function portalOf(
   problems.push(...unknownKeys(value, PORTAL_KEYS, "portal"));
   const publicOrigin = publicOriginOf(value, problems);
   const agentOsUrl = requiredServerUrl(value, "agent_os_url", problems);
+  const widgetAdminUrl = requiredServerUrl(value, "widget_admin_url", problems);
   const adminUrl = optionalServerUrl(value, "admin_url", problems);
   const privateKey = requiredText(value, "private_key", "portal.private_key", problems);
   const kid = requiredText(value, "kid", "portal.kid", problems);
@@ -230,6 +247,7 @@ function portalOf(
     problems.length > before ||
     publicOrigin === undefined ||
     agentOsUrl === undefined ||
+    widgetAdminUrl === undefined ||
     privateKey === undefined ||
     kid === undefined ||
     host === undefined ||
@@ -240,6 +258,7 @@ function portalOf(
   return {
     publicOrigin,
     agentOsUrl,
+    widgetAdminUrl,
     adminUrl: adminUrl ?? defaultAdminUrl(publicOrigin),
     privateKeyPath: resolve(configDir, privateKey),
     kid,
@@ -249,7 +268,7 @@ function portalOf(
 }
 
 /**
- * 서버 주소 칸(`agent_os_url`, `admin_url`). http 나 https 이고 사용자 정보 자리와 질의와 조각이 없어야 한다. 끝 슬래시는
+ * 서버 주소 칸(`agent_os_url`, `widget_admin_url`, `admin_url`). http 나 https 이고 사용자 정보 자리와 질의와 조각이 없어야 한다. 끝 슬래시는
  * 떼어 낸다. 어긋난 값은 진단에 싣지 않는다. 필수 칸이 비면 문제로 적고, 선택 칸이 비면 문제가 아니고 undefined 다.
  */
 function requiredServerUrl(portal: TomlTable, key: string, problems: string[]): string | undefined {
@@ -384,137 +403,4 @@ function portOf(portal: TomlTable, problems: string[]): number | undefined {
     return undefined;
   }
   return Number(value);
-}
-
-function sitesOf(value: TomlValue | undefined, problems: string[]) {
-  if (value === undefined) {
-    problems.push("sites: 하나 이상 있어야 한다");
-    return undefined;
-  }
-  if (!Array.isArray(value)) {
-    problems.push("sites: 표의 배열이어야 한다");
-    return undefined;
-  }
-  if (value.length === 0) {
-    problems.push("sites: 하나 이상 있어야 한다");
-    return undefined;
-  }
-  const sites = value.map((entry, index) => siteOf(entry, index, problems));
-  problems.push(...overlaps(value.map(identityOf)));
-  const found = sites.filter((site) => site !== undefined);
-  return found.length === sites.length ? found : undefined;
-}
-
-/** 사이트를 가르는 두 값. 칸 하나가 유효한 값이면 담고 아니면 비운다. */
-interface Identity {
-  readonly issuer: string | undefined;
-  readonly name: string | undefined;
-}
-
-/** 다른 칸이 어긋난 사이트의 겹침도 함께 알리려고, 사이트가 통째로 유효한지와 상관없이 두 값만 뽑는다. */
-function identityOf(entry: TomlValue): Identity {
-  if (!isTable(entry)) {
-    return { issuer: undefined, name: undefined };
-  }
-  const { issuer, name } = entry;
-  return {
-    issuer: typeof issuer === "string" && issuer.trim() !== "" ? issuer : undefined,
-    name: typeof name === "string" && NAME_SHAPE.test(name) ? name : undefined,
-  };
-}
-
-/** 앞선 사이트와 `issuer` 나 `name` 이 겹친 사이트의 자리. 신원 확인 방식과 상관없이 본다. */
-function overlaps(identities: readonly Identity[]): readonly string[] {
-  return identities.flatMap(({ issuer, name }, index) => {
-    const earlier = identities.slice(0, index);
-    return [
-      ...(issuer !== undefined && earlier.some((other) => other.issuer === issuer)
-        ? [`sites[${String(index)}].issuer: 앞선 사이트와 겹친다`]
-        : []),
-      ...(name !== undefined && earlier.some((other) => other.name === name)
-        ? [`sites[${String(index)}].name: 앞선 사이트와 겹친다`]
-        : []),
-    ];
-  });
-}
-
-function siteOf(entry: TomlValue, index: number, problems: string[]): PortalSite | undefined {
-  const place = `sites[${String(index)}]`;
-  if (!isTable(entry)) {
-    problems.push(`${place}: 표여야 한다`);
-    return undefined;
-  }
-  const before = problems.length;
-  problems.push(...siteKeyProblems(entry, place));
-  const name = nameOf(entry, `${place}.name`, problems);
-  const issuer = requiredText(entry, "issuer", `${place}.issuer`, problems);
-  const assurance = assuranceOf(entry, `${place}.assurance`, problems);
-  const reportUrl = reportUrlOf(entry, `${place}.report_url`, problems);
-  if (
-    problems.length > before ||
-    name === undefined ||
-    issuer === undefined ||
-    assurance === undefined
-  ) {
-    return undefined;
-  }
-  return { name, issuer, assurance, reportUrl };
-}
-
-/** 사이트 표의 모르는 칸. 판 "1" 에 있다 빠진 여섯은 모르는 칸이 아니라 옮길 칸이라고 말한다. */
-function siteKeyProblems(site: TomlTable, place: string): readonly string[] {
-  return Object.keys(site)
-    .filter((key) => !SITE_KEYS.includes(key))
-    .map((key) =>
-      MOVED_SITE_KEYS.includes(key)
-        ? `${place}.${key}: 판 "2" 부터 빠진 칸이다. 그 값을 ${MOVE_HINT}`
-        : `${place}.${key}: 모르는 칸이다`,
-    );
-}
-
-function nameOf(site: TomlTable, place: string, problems: string[]): string | undefined {
-  const value = site["name"];
-  if (value === undefined) {
-    problems.push(`${place}: 빠졌다`);
-    return undefined;
-  }
-  if (typeof value !== "string" || !NAME_SHAPE.test(value)) {
-    problems.push(`${place}: 소문자로 시작하는 소문자·숫자·하이픈 2~63자여야 한다`);
-    return undefined;
-  }
-  return value;
-}
-
-function assuranceOf(site: TomlTable, place: string, problems: string[]): Assurance | undefined {
-  const value = site["assurance"];
-  if (value === undefined) {
-    problems.push(`${place}: 빠졌다`);
-    return undefined;
-  }
-  const assurance = ASSURANCES.find((candidate) => candidate === value);
-  if (assurance === undefined) {
-    problems.push(`${place}: ${ASSURANCES.join(", ")} 가운데 하나여야 한다`);
-  }
-  return assurance;
-}
-
-function reportUrlOf(site: TomlTable, place: string, problems: string[]): string | undefined {
-  const value = optionalText(site, "report_url", place, problems);
-  if (value === undefined) {
-    return undefined;
-  }
-  if (!isWebUrl(value)) {
-    problems.push(`${place}: http 나 https 주소여야 한다`);
-    return undefined;
-  }
-  return value;
-}
-
-function isWebUrl(text: string): boolean {
-  try {
-    const { protocol } = new URL(text);
-    return protocol === "http:" || protocol === "https:";
-  } catch {
-    return false;
-  }
 }

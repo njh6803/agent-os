@@ -1,0 +1,96 @@
+// 사이트 하나를 사이트 파일과 개인 키에 대 보는 순수 함수의 시험. 파일도 소켓도 쓰지 않는다.
+
+import { expect, test } from "vitest";
+import { fileSite, ISSUER, judgeBasis as basis, KID, rsaKey } from "../testing/fixtures.ts";
+import { judgeSite, REASONS } from "./site-check.ts";
+import type { PortalSiteSettings } from "./widget-admin.ts";
+
+function portalSite(overrides: Partial<PortalSiteSettings> = {}): PortalSiteSettings {
+  return {
+    name: "demo",
+    issuer: ISSUER,
+    assurance: "anonymous",
+    reportUrl: undefined,
+    widgetName: "데모 위젯",
+    ...overrides,
+  };
+}
+
+test("까닭 이름은 계약의 셋이다", () => {
+  expect(REASONS).toEqual(["issuer_not_in_site_file", "origin_not_allowed", "key_mismatch"]);
+});
+
+test("사이트 파일과 개인 키에 모두 맞으면 열리고 그 사이트의 audience 를 낸다", () => {
+  const verdict = judgeSite(portalSite(), basis([fileSite({ audience: "demo-audience" })]));
+
+  expect(verdict).toEqual({ kind: "open", audience: "demo-audience" });
+});
+
+test("발급자가 사이트 파일에 없으면 닫히고 까닭은 그것 하나다", () => {
+  const verdict = judgeSite(portalSite({ issuer: "https://other.example" }), basis());
+
+  expect(verdict).toEqual({ kind: "closed", reasons: ["issuer_not_in_site_file"] });
+});
+
+test("공개 출처가 그 사이트의 허용 출처에 없으면 닫힌다", () => {
+  const verdict = judgeSite(
+    portalSite(),
+    basis([fileSite({ allowedOrigins: ["https://elsewhere.example"] })]),
+  );
+
+  expect(verdict).toEqual({ kind: "closed", reasons: ["origin_not_allowed"] });
+});
+
+test("kid 가 그 사이트의 공개 키에 없으면 닫힌다", () => {
+  const verdict = judgeSite(
+    portalSite(),
+    basis([fileSite({ publicKeys: [{ kid: "other-kid", pem: rsaKey().spki }] })]),
+  );
+
+  expect(verdict).toEqual({ kind: "closed", reasons: ["key_mismatch"] });
+});
+
+test("kid 로 고른 공개 키가 개인 키와 짝이 아니면 닫힌다", () => {
+  const verdict = judgeSite(
+    portalSite(),
+    basis([fileSite({ publicKeys: [{ kid: KID, pem: rsaKey(1).spki }] })]),
+  );
+
+  expect(verdict).toEqual({ kind: "closed", reasons: ["key_mismatch"] });
+});
+
+test("kid 로 고른 공개 키가 읽히지 않거나 개인 키 글이면 닫힌다", () => {
+  for (const pem of ["not a pem", rsaKey().pkcs8]) {
+    const verdict = judgeSite(portalSite(), basis([fileSite({ publicKeys: [{ kid: KID, pem }] })]));
+
+    expect(verdict, pem.slice(0, 12)).toEqual({ kind: "closed", reasons: ["key_mismatch"] });
+  }
+});
+
+test("까닭이 둘이면 둘을 모두 낸다", () => {
+  const verdict = judgeSite(
+    portalSite(),
+    basis([
+      fileSite({
+        allowedOrigins: ["https://elsewhere.example"],
+        publicKeys: [{ kid: "other-kid", pem: rsaKey().spki }],
+      }),
+    ]),
+  );
+
+  expect(verdict).toEqual({ kind: "closed", reasons: ["origin_not_allowed", "key_mismatch"] });
+});
+
+test("발급자가 같은 사이트 파일의 사이트를 골라 견주고 다른 사이트의 허용 출처는 보지 않는다", () => {
+  const other = fileSite({ issuer: "https://other.example", allowedOrigins: [] });
+  const verdict = judgeSite(portalSite(), basis([other, fileSite()]));
+
+  expect(verdict).toEqual({ kind: "open", audience: "agent-os" });
+});
+
+test("같은 입력은 같은 판정을 낸다", () => {
+  const site = portalSite();
+  const given = basis();
+
+  expect(judgeSite(site, given)).toEqual(judgeSite(site, given));
+});

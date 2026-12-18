@@ -196,6 +196,23 @@ test("로그인 사이트의 상자와 열 사이트가 없다는 상자는 위�
   expect(html.indexOf('id="pp-empty"')).toBeGreaterThan(html.indexOf('id="pp-widget"'));
 });
 
+test("위젯 관리 서버가 답하지 않을 때의 경고 상자는 위젯 자리 안에서 처음에 숨겨져 있고 다시 확인 단추를 든다", () => {
+  const unavailable =
+    /<div class="pp-login" id="pp-unavailable" hidden>(.*?)<\/div>\s*<\/div>\s*<div class="pp-door-actions">(.*?)<\/div>\s*<\/div>/su.exec(
+      html,
+    );
+
+  expect(unavailable?.[1]).toContain('<div class="pp-alert pp-alert-warning" role="status">');
+  expect(unavailable?.[1]).toContain(
+    "위젯 관리 서버가 답하지 않아 사이트 목록을 받아 오지 못했다.",
+  );
+  expect(unavailable?.[1]).toMatch(/<svg[^>]*aria-hidden="true"/u);
+  expect(unavailable?.[2]).toContain(
+    '<button class="pp-button" id="pp-unavailable-recheck" type="button">다시 확인</button>',
+  );
+  expect(html.indexOf('id="pp-unavailable"')).toBeGreaterThan(html.indexOf('id="pp-widget"'));
+});
+
 test("위젯 자리는 안내 상자만 들고 위젯 요소는 페이지 스크립트가 만든다", () => {
   expect(html).toContain('<div class="pp-widget" id="pp-widget">');
   expect(html).not.toContain("<agent-os-widget");

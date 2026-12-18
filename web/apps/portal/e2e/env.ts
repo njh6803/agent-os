@@ -17,6 +17,7 @@ export const TRACES_ENV = "AGENT_OS_PORTAL_TRACES";
 export const PORTAL_ORIGIN_ENV = "AGENT_OS_PORTAL_E2E_ORIGIN";
 export const OTHER_ORIGIN_ENV = "AGENT_OS_PORTAL_E2E_OTHER_ORIGIN";
 export const SECOND_ORIGIN_ENV = "AGENT_OS_PORTAL_E2E_SECOND_ORIGIN";
+export const EMPTY_ORIGIN_ENV = "AGENT_OS_PORTAL_E2E_EMPTY_ORIGIN";
 export const TRACES_DIR_ENV = "AGENT_OS_PORTAL_E2E_TRACES";
 export const PORTAL_OUTPUT_ENV = "AGENT_OS_PORTAL_E2E_OUTPUT";
 export const SERVE_URL_ENV = "AGENT_OS_PORTAL_E2E_SERVE_URL";
@@ -24,14 +25,16 @@ export const ACCOUNT_NAME_ENV = "AGENT_OS_PORTAL_E2E_ACCOUNT_NAME";
 export const ACCOUNT_PASSWORD_ENV = "AGENT_OS_PORTAL_E2E_ACCOUNT_PASSWORD";
 
 /**
- * 위젯 테스트 페이지의 출처(같은 출처 중계의 주소), 확인 끝점으로 폼을 보내는 다른 출처의 페이지, 설정에 사이트 하나만 적은 둘째
- * 위젯 테스트 페이지의 루프백 출처(사이트 파일의 허용 출처에 들어 있다. 중계를 거치지 않는다). 운영자로 들어오는 길도 든다.
- * `serveUrl` 은 위젯 테스트 페이지가 로그인을 묻는 Agent OS 서버이고, 계정은 준비가 만든 운영자다(비밀번호는 시험만 아는 값이다).
+ * 위젯 테스트 페이지의 출처(같은 출처 중계의 주소), 확인 끝점으로 폼을 보내는 다른 출처의 페이지, 위젯 관리 서버에 사이트를 하나만
+ * 담은 둘째 위젯 테스트 페이지와 하나도 담지 않은 셋째 위젯 테스트 페이지의 루프백 출처(사이트 파일의 허용 출처에 들어 있다.
+ * 중계를 거치지 않는다). 운영자로 들어오는 길도 든다. `serveUrl` 은 위젯 테스트 페이지가 로그인을 묻는 Agent OS 서버이고,
+ * 계정은 준비가 만든 운영자다(비밀번호는 시험만 아는 값이다).
  */
 export function stack(): {
   readonly portalOrigin: string;
   readonly otherOrigin: string;
   readonly secondOrigin: string;
+  readonly emptyOrigin: string;
   readonly serveUrl: string;
   readonly accountName: string;
   readonly accountPassword: string;
@@ -40,6 +43,7 @@ export function stack(): {
     portalOrigin: received(PORTAL_ORIGIN_ENV),
     otherOrigin: received(OTHER_ORIGIN_ENV),
     secondOrigin: received(SECOND_ORIGIN_ENV),
+    emptyOrigin: received(EMPTY_ORIGIN_ENV),
     serveUrl: received(SERVE_URL_ENV),
     accountName: received(ACCOUNT_NAME_ENV),
     accountPassword: received(ACCOUNT_PASSWORD_ENV),

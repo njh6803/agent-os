@@ -1,0 +1,128 @@
+# portal-admin 티켓 15(위젯 테스트 페이지가 사이트를 위젯 관리 서버에서 받는다)의 변이 표. 시험(site-gate, site-check, handler, widget-admin)은
+# 구현과 함께 쓰여 한 번도 빨갛게 본 적이 없는 방어가 있다. 변이마다 줄 하나를 깨뜨려 그 방어를 지키는 단언이 빨개지는지 본다.
+#   PYTHONUTF8=1 uv run python tools/mutate.py .scratch/portal-admin/probes/portal_fetch_mutations.toml [번호 ...]
+# 네트워크를 타지 않는다. `pnpm -C web install` 이 된 체크아웃에서 돈다.
+
+[runner.node]
+command = ["pnpm", "exec", "vitest", "run", "--project", "node"]
+cwd = "web"
+judge = "vitest"
+
+[[mutation]]
+name = "같은 닫힘을 요청마다 다시 기록하면 되풀이해도 줄이 늘지 않는 사례가 빨갛다"
+runner = "node"
+tests = ["apps/portal/server/site-gate.test.ts"]
+expect = "red"
+expect_output = ["to have a length of 1 but got 2"]
+
+[[mutation.edit]]
+file = "web/apps/portal/server/site-gate.ts"
+old = '''        if (logged.get(name) !== line) {'''
+new = '''        if (true) {'''
+
+[[mutation]]
+name = "허용 출처를 보지 않으면 출처가 어긋난 사이트가 열려 닫힘 사례가 빨갛다"
+runner = "node"
+tests = ["apps/portal/server/site-check.test.ts"]
+expect = "red"
+expect_output = ["expected { kind: 'open', audience: 'agent-os' } to deeply equal { kind: 'closed', …(1) }"]
+
+[[mutation.edit]]
+file = "web/apps/portal/server/site-check.ts"
+old = '''    ...(entry.allowedOrigins.includes(basis.publicOrigin) ? [] : ["origin_not_allowed" as const]),'''
+new = '''    ...([] as Reason[]),'''
+
+[[mutation]]
+name = "공개 키를 개인 키와 견주지 않으면 키가 어긋난 사이트가 열려 닫힘 사례가 빨갛다"
+runner = "node"
+tests = ["apps/portal/server/site-check.test.ts"]
+expect = "red"
+expect_output = ["expected { kind: 'open', audience: 'agent-os' } to deeply equal { kind: 'closed', …(1) }"]
+
+[[mutation.edit]]
+file = "web/apps/portal/server/site-check.ts"
+old = '''  return published !== undefined && own !== undefined && published.equals(own);'''
+new = '''  return published !== undefined && own !== undefined;'''
+
+[[mutation]]
+name = "공개 키 PEM 의 표지를 보지 않으면 개인 키를 적어 둔 사이트가 열려 사례가 빨갛다"
+runner = "node"
+tests = ["apps/portal/server/site-check.test.ts"]
+expect = "red"
+expect_output = ["-----BEGIN P: expected { kind: 'open', audience: 'agent-os' } to deeply equal"]
+
+[[mutation.edit]]
+file = "web/apps/portal/server/site-check.ts"
+old = '''  if (typeof source === "string" && !source.includes("-----BEGIN PUBLIC KEY-----")) {'''
+new = '''  if (false) {'''
+
+[[mutation]]
+name = "위젯 관리 서버의 오류 응답을 받아들이면 받아 오지 못한 사례가 빨갛다"
+runner = "node"
+tests = ["apps/portal/server/widget-admin.test.ts"]
+expect = "red"
+expect_output = ["(꼴이 아님)' ] to deeply equal [ '위젯 테스트 페이지 설정을 받아 오지 못했다(오류 답)' ]"]
+
+[[mutation.edit]]
+file = "web/apps/portal/server/widget-admin.ts"
+old = '''        if (!response.ok) {'''
+new = '''        if (false) {'''
+
+[[mutation]]
+name = "들어온 사람 끝점이 로그인을 보기 전에 위젯 관리 서버를 부르면 들어오지 않은 요청에 부르지 않는 사례가 빨갛다"
+runner = "node"
+tests = ["apps/portal/server/handler.test.ts"]
+expect = "red"
+expect_output = ["expected [ …(3) ] to deeply equal []"]
+
+[[mutation.edit]]
+file = "web/apps/portal/server/handler.ts"
+old = '''  const who = await context.agentOs.who(request.cookies);
+  if (who.kind === "out") {
+    return signedOut();
+  }
+  if (who.kind === "unverified") {
+    return unverified();
+  }
+  const open = await context.sites.open();
+  if (open.kind === "unavailable") {
+    return respond('''
+new = '''  await context.sites.open();
+  const who = await context.agentOs.who(request.cookies);
+  if (who.kind === "out") {
+    return signedOut();
+  }
+  if (who.kind === "unverified") {
+    return unverified();
+  }
+  const open = await context.sites.open();
+  if (open.kind === "unavailable") {
+    return respond('''
+
+[[mutation]]
+name = "사이트 끝점이 받아 오지 못했을 때 502 가 아니라 404 로 답하면 받아 오지 못한 사례가 빨갛다"
+runner = "node"
+tests = ["apps/portal/server/handler.test.ts"]
+expect = "red"
+expect_output = ["expected 404 to be 502 // Object.is equality"]
+
+[[mutation.edit]]
+file = "web/apps/portal/server/handler.ts"
+old = '''  return respond(502, JSON_TYPE, SETTINGS_UNAVAILABLE_BODY);'''
+new = '''  return respond(404, JSON_TYPE, SETTINGS_UNAVAILABLE_BODY);'''
+
+[[mutation]]
+name = "들어온 사람 끝점이 받아 오지 못했을 때 로그인이 끝난 것으로 답하면 계정 이름을 지키는 사례가 빨갛다"
+runner = "node"
+tests = ["apps/portal/server/handler.test.ts"]
+expect = "red"
+expect_output = ["expected { status: 'signed-out' } to deeply equal { name:"]
+
+[[mutation.edit]]
+file = "web/apps/portal/server/handler.ts"
+old = '''    return respond(
+      200,
+      JSON_TYPE,
+      JSON.stringify({ name: who.name, status: SETTINGS_UNAVAILABLE }),
+    );'''
+new = '''    return signedOut();'''

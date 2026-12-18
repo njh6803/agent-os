@@ -5,11 +5,11 @@
 짓는 것만으로 데이터베이스에 닿게 된다. 데이터베이스 객체는 기본값 없는 인자로 받는다.
 
 **미들웨어는 바깥에서 안쪽으로 `CheckDatabase` → `AssignRequestId` → 응답 머리 →
-`CatchUnexpected` → 라우터다.** 데이터베이스 확인(`widget_admin.lifespan`)은 수명 메시지만 만지고
-요청은 그대로 지나보내므로 머리 이야기에 끼지 않는다. 추적 식별자를 심는 것이 요청에서는 가장
-바깥이라 모든 응답이 같은 식별자를 든다. 머리를 다는 자리가 `CatchUnexpected` 보다 바깥이라 핸들러가
-놓친 예외의 500에도 머리가 붙는다. 머리를 달아야 하는 경로는 경로로 가르고, 그 비교는 `is_under`
-하나다.
+`CatchUnexpected` → 요청 출처 검사(운영자용과 안쪽 길 둘) → 라우터다.** 데이터베이스
+확인(`widget_admin.lifespan`)은 수명 메시지만 만지고 요청은 그대로 지나보내므로 머리 이야기에 끼지
+않는다. 추적 식별자를 심는 것이 요청에서는 가장 바깥이라 모든 응답이 같은 식별자를 든다. 머리를 다는
+자리가 `CatchUnexpected` 보다 바깥이라 핸들러가 놓친 예외의 500에도 머리가 붙는다. 머리를 달아야
+하는 경로는 경로로 가르고, 그 비교는 `is_under` 하나다.
 
 **읽는 경로의 갈래는 넷이다.** 등록된 이름은 200, 등록되지 않은 이름과 꼴이 틀린 이름은 글자까지
 같은 404 봉투, 데이터베이스가 답하지 못하면 500 봉투다. 꼴은 `re.fullmatch` 로 이름 전체에 걸고 꼴이
@@ -46,6 +46,7 @@ from widget_admin.operator_login import (
 )
 from widget_admin.origin import CheckOrigin
 from widget_admin.paths import is_under
+from widget_admin.portal_settings import INTERNAL_PREFIX, portal_settings_router
 from widget_admin.settings import WidgetSettings, is_site_name
 from widget_admin.site_routes import sites_router
 from widget_admin.site_store import SiteStore
@@ -94,6 +95,8 @@ def _router(database: WidgetAdminDatabase, login: AgentOsLogin) -> APIRouter:
     check = login_check(login)
     router.include_router(operator_router(login, check))
     router.include_router(sites_router(SiteStore(database), check, prefix=OPERATOR_PREFIX))
+    # 안쪽 길은 로그인 확인을 걸지 않는다. 막는 것은 요청 출처 검사(브라우저의 머리가 있으면 403)다.
+    router.include_router(portal_settings_router(database))
 
     @router.get(
         f"{WIDGET_SETTINGS_PREFIX}/{{site}}",
@@ -155,8 +158,10 @@ def create_app(
     install_error_handlers(app)
     app.include_router(_router(database, login))
     # 나중에 건 것이 바깥이다. 안쪽에서 바깥으로 요청 출처 검사, 변환, 머리, 식별자, 데이터베이스
-    # 확인 순이다. 출처 검사는 운영자용 접두사 아래에만 서고 로그인 확인보다 앞이다.
+    # 확인 순이다. 출처 검사는 운영자용 접두사와 안쪽 접두사 아래에 서고, 운영자용 쪽은 로그인
+    # 확인보다 앞이다.
     app.add_middleware(CheckOrigin, prefix=OPERATOR_PREFIX)
+    app.add_middleware(CheckOrigin, prefix=INTERNAL_PREFIX, from_browser=False)
     app.add_middleware(CatchUnexpected)
     app.add_middleware(_OpenHeaders)
     app.add_middleware(AssignRequestId, stderr=stderr)

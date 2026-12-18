@@ -1,0 +1,103 @@
+# 2026-12-18 (22:39) 위젯 테스트 페이지가 사이트를 위젯 관리 서버에서 받는다 (portal-admin 티켓 15)
+
+브랜치 `feature/15-test-page-fetches-sites-from-widget-admin`, 워크트리 `.claude/worktrees/15-test-page-fetches-sites-from-widget-admin`. 모델 Sonnet 5.5. 이 일지는 인계 직전까지의 몫이고, 커밋하지 않았다. 새 세션이 같은 파일을 이어 쓰고 커밋한다.
+
+## 사용자 프롬프트
+
+지시문으로 연 세션이다. 사용자가 붙여 넣은 지시문의 요지는 아래와 같다.
+
+> 사용자: `.claude/skills/implement/SKILL.md` 를 읽어 그대로 따른다. … 인자: .scratch/portal-admin/issues/15-test-page-fetches-sites-from-widget-admin.md
+
+범위는 "PR과 병합까지"다. 지시문이 정한 것은 둘이다. 티켓 09의 미룬 리뷰 지적(`SiteEditor`의 갈래 판정, 제목의 조사)은 이 티켓의 수용 기준이 아니다. 무거운 실행은 중재 세션(`local_617377f8-ccf1-44d9-96f4-1f02ffebb2a0`)의 슬롯 규약을 따른다. 사용자의 정정이나 방향 전환은 없었다.
+
+## 한 일 (커밋하지 않은 채 워크트리에 있다)
+
+- **위젯 관리 서버 쪽.** `GET /internal/portal-settings`(`widget-admin/src/widget_admin/portal_settings.py`), 요청 출처 검사의 안쪽 길 규칙(`origin.py`의 `from_browser=False`), `server.py` 연결, 계약(`widget-admin/openapi.json`)과 생성 클라이언트(`@agent-os/widget-admin-client`의 `/internal` 서브패스), 규칙 문서(`.claude/rules/widget-admin.md`), 시험(`tests/widget_admin/test_internal_portal_settings.py`). 서브에이전트가 지었고 이 세션이 코드를 읽어 검토했다. 대상 시험과 계약 시험 35건이 통과했다.
+- **위젯 테스트 페이지 서버(`web/apps/portal/server/`).** 설정 판 "4"(`[[sites]]` 없음, `portal.widget_admin_url` 필수, 판 "1"~"3"과 남은 `[[sites]]`는 안내와 함께 거절), 위젯 관리 서버 클라이언트(`widget-admin.ts`, 제한 2초, 캐시 없음), 사이트마다의 판정(`site-check.ts`의 `judgeSite`, 까닭 셋), 요청마다 받아 판정하고 상태가 바뀔 때만 로그에 남기는 `site-gate.ts`, 처리기와 `me`·사이트 끝점의 새 순서(출처, 로그인, 위젯 관리 서버, 사이트 판정), 받아 오지 못했을 때의 답(`/portal/me`는 200과 `settings-unavailable`, 토큰과 고지 확인은 502).
+- **페이지(`browser/portal.ts`, `server/page.ts`).** 셀렉트 항목이 "위젯의 이름 (사이트 이름)"이고 위젯의 이름이 비면 사이트 이름만 쓴다. 열 사이트가 없으면 안내, 받아 오지 못했으면 경고와 "다시 확인" 단추(계정 이름은 그대로, 갱신은 부르지 않음).
+- **e2e 준비와 단독 배포.** `web/packages/e2e-stack/src/widget-admin.ts`에 `saveSite`·`siteSaveBody`·`cookieHeaderOf`와 서버를 여럿 띄우는 이름 인자를 더했다. `web/apps/portal/e2e/`는 사이트를 저장 경로로 넣고 위젯 관리 서버를 셋(전부, 하나만, 비움) 띄운다. 단독 배포 e2e(`web/packages/e2e-standalone/e2e/files.ts`, `stack.ts`)는 SQL 대신 위젯 관리 서버 컨테이너 안에서 저장 경로를 부르는 파이썬 스크립트로 사이트를 넣는다. `deploy/standalone/portal/portal.toml`은 판 "4"다.
+- **문서.** `deploy/standalone/README.md`에서 psql 절("위젯 설정 넣기")을 "첫 사이트 등록하기"로 바꿨다(위젯 관리 화면의 양식 칸, 고지를 고쳐도 다시 확인받지 않는다는 것, 닫힌 까닭 셋과 로그, 받아 오지 못했을 때). `deploy/standalone/site/sites.toml` 주석도 고쳤다. 업그레이드 원고 `docs/release-notes/upgrade/portal-fetches-sites-from-widget-admin.md`는 명세 "판을 올릴 때"의 순서(화면에 먼저 넣고 파일을 나중에 고침)를 따른다. 제목에 느낌표가 필요하다.
+- **변이 표.** `.scratch/portal-admin/probes/portal_fetch_mutations.toml` 변이 8개. 모두 기대한 단언에서 빨개졌다(`expect_output`의 표지로 확인했다). 로그 되풀이, 허용 출처 무시, 키 견주기 무시, 공개 키 표지 무시, 위젯 관리 서버의 오류 답 수용, 로그인 전 위젯 관리 서버 호출, 502를 404로, 받아 오지 못했을 때의 200을 401로 바꾼 변이다.
+
+## 확인한 것
+
+- 위젯 테스트 페이지 e2e(`pnpm -C web/apps/portal exec playwright test`): 54건 통과(2.0분). 첫 실행은 7건이 실패했다. 사이트 목록이 이름 오름차순이 되어 기본 선택이 달라졌기 때문이다. 시험 사이트 이름 `either`를 `mixed`로 바꾸고 셀렉트 차례를 `SITES_BY_NAME`으로 맞춰 고쳤다.
+- 위젯 관리 서버의 안쪽 길과 계약 시험: 35건 통과.
+- `uv run ruff check .`와 `uv run ruff format --check .`: 통과. `tools/check_notes.py`, `tools/check_md_tables.py`: 출력 없이 통과.
+- 변이 표: 위 8개 모두 기대대로(두 번 돌렸다. 둘째 판은 표지 포함).
+- 하지 않은 것: 단독 배포 e2e, `-m llm_portal`, Docker로 "들어온 사람" 응답 시간 재기(티켓 55줄), `pnpm -C web verify`, 전체 pytest. `tools/run_checks.py`를 슬롯 신호 없이 돌려 중재 세션이 전체 pytest를 끊었다(그 결과는 이 변경의 실패로 치지 않는다). 중재 세션에 슬롯을 청했다(커밋용 pre-commit과 Docker e2e, 둘 다 순서 대기).
+- 셀프 리뷰는 아직 하지 않았다.
+
+## 남은 일 (인계 지시문에 같다)
+
+1. 셀프 리뷰(`/code-review`). 두 서브에이전트에게 전체 시험과 전체 검사를 돌리지 말라고 적는다.
+2. 티켓 `.scratch/portal-admin/issues/15-test-page-fetches-sites-from-widget-admin.md`의 체크박스와 `Status`를 닫는다. 위 "하지 않은 것"의 e2e와 재기는 슬롯을 받아 돌린 뒤에 체크한다. 닫고 나면 `uv run python tools/plan_table.py`를 돌려 같은 커밋에 싣는다.
+3. 슬롯을 받아 단독 배포 e2e, `-m llm_portal`, Docker 응답 시간 재기를 돌리고 이 일지에 적는다. 응답 시간은 위젯 관리 서버 컨테이너가 떠 있을 때와 멈췄을 때를 재고, 멈췄을 때 2초 안에 "받아 오지 못했다"가 오는지 본다(위젯 관리 서버의 드라이버가 프로브의 대역과 다른 몫이 값에 든다).
+4. 다른 e2e의 SQL(`backup-restore.e2e.ts:189`, `deployment.e2e.ts:487`의 `INSERT INTO sites`)은 위젯 설정 줄만 필요해 의도적으로 남겼다. 그 까닭을 이 일지에 적는다.
+5. 커밋 직전에 `git branch --show-current`와 `uv run python tools/sibling_overlap.py`. 커밋용 pre-commit은 중재 세션의 슬롯을 받은 뒤에 한다. PR 제목은 `feat!:` 꼴이다(업그레이드 원고가 있다). 병합은 `merge.md`의 "워크트리에서 병합할 때"를 따른다.
+6. ADR 0064에는 이력을 더하지 않기로 했다. 이 티켓이 정한 결정을 바꾼 것이 없고, 판을 받은 운영자가 화면에서 다시 넣는다는 이력은 2026-12-14에 이미 있다.
+
+PR 본문에 정직하게 적을 것: 위 "하지 않은 것"의 결과(돌린 뒤), 변이 표는 만들었고 8개 모두 빨강을 봤다는 것, 첫 e2e의 7건 실패와 까닭.
+
+## 셀프 리뷰 (`/code-review`, 기준점 `467545f1`, 수정 42개와 미추적 11개, 커밋 0)
+
+표준 축은 문서화된 표준의 하드 위반을 내지 않았고 타입 우회도 없었다. 명세 축은 티켓의 체크박스마다 대응하는 코드와 시험을 찾았다(대응 못 찾은 항목 없음). 두 축 모두 Critical·Major가 없고, 아래는 근거를 코드로 열어 확인한 뒤의 판정이다.
+
+**고친 것(모두 Minor 이하, 글과 주석)**
+
+- `web/apps/portal/server/config.ts`의 `MOVE_SITES_HINT`가 "보증과 신고 링크"라고 적었다. 화면의 칸 이름은 "신원 확인 방식"과 "보고서 링크"라서 고쳤다. 두 축이 함께 짚었다.
+- `widget-admin/src/widget_admin/server.py` 주석이 "출처 검사는 운영자용 접두사 아래에만 서고"라고 했다. 이 변경이 안쪽 접두사에도 검사를 건다. 주석을 고쳤다.
+- `web/apps/portal/e2e/sites.ts` 머리 주석이 판 "3"의 설정을 말했다. 판 "4"의 사실로 고쳤다. 두 축이 함께 짚었다.
+- `web/apps/portal/server/site-check.ts` 머리 주석의 "이름은 위젯 관리 서버의 계약과 같은 글자다"는 거짓이었다. `widget-admin/`에서 까닭 이름을 grep하면 0건이다. 로그에 남는 이름이고 티켓 16이 안쪽 길에 더할 때 같은 글자를 쓴다는 문장으로 바꿨다.
+- `deploy/standalone/README.md`와 업그레이드 원고가 "사이트가 셀렉트에 보인다"고 적었다. `portal.ts`는 열린 사이트가 둘 이상일 때만 셀렉트를 보인다(`group.hidden = sites.length < 2`). 둘 다 "그 사이트의 위젯이 뜬다, 고르는 칸은 둘 이상일 때만 보인다"로 고쳤다. 명세 축이 짚었다.
+- 업그레이드 원고 첫 단락의 "아래 1단계는 운영자가 직접 합니다"는 2단계가 맞다(1단계는 포트 열기). "판이 2나 3인 파일"도 "4보다 낮은 파일"로 고쳤다.
+- `portal_settings.py` 독스트링과 `.claude/rules/widget-admin.md`가 `sites_portal_check`가 비어 있지 않음을 보장한다고 썼다. 그 제약은 NULL 아님만 보장한다. 빈 글자는 `sites_issuer_check`가, 신원 확인 방식의 세 값은 `sites_assurance_check`가 막는다. 셋을 나누어 적었다.
+
+**남긴 것과 이유**
+
+- 명세 축 (a-3) "handler의 제한 시간 시험이 2초 기본값을 쓴다"는 틀렸다. `handler.test.ts:40`의 `TIMEOUT_MS = 300`이 위젯 관리 서버와 Agent OS 클라이언트에 모두 들어간다. 고치지 않았다.
+- 명세 축 (a-2) 페이지의 "받아 오지 못했다" 경고와 "다시 확인" 단추의 브라우저 동작에는 단위 시험이 없다. 티켓의 시험 항목에 없고 위젯 테스트 페이지 e2e가 이 화면을 본다. 필수 누락이 아니라서 남긴다.
+- 표준 축의 "경고가 2초 안에 답하지 않을 때만 뜬다고 쓰지만 연결 실패와 오류 답에도 뜬다"는 Nit이다. 문장이 좁게 쓰였을 뿐 틀리지 않았다.
+- 표준 축의 `widget-admin.ts`의 `siteOf`/`sitesOf`가 생성 타입이 이미 보장하는 꼴을 `unknown`으로 다시 검사한다는 지적은 Nit이다. 다른 서버의 답을 믿지 않는 방어라 두었다.
+- 명세 축의 경고 알림 제목 "위젯 관리 서버에 닿지 못했다"는 명세가 본문만 정했다는 범위 넘침이다. 알림의 짜임에 필요한 정도라 두었다.
+
+**PR 직전 리뷰에 밀 주장(이번에 새로 쓴 사실 문장)**
+
+- "사이트 고르는 칸은 열린 사이트가 둘 이상일 때만 보인다"(README "첫 사이트 등록하기" 4단계, 업그레이드 원고 5단계). 근거는 `portal.ts`의 `group.hidden = sites.length < 2`다.
+- "`sites_portal_check`는 NULL 아님을, `sites_issuer_check`는 빈 글자 아님을, `sites_assurance_check`는 세 값 중 하나임을 보장한다"(`portal_settings.py`, `.claude/rules/widget-admin.md`). 근거는 마이그레이션 0002다.
+- "출처 검사는 운영자용 접두사와 안쪽 접두사 아래에 서고, 운영자용 쪽은 로그인 확인보다 앞이다"(`server.py`).
+- 판 "4"의 설정에는 사이트가 없고 사이트의 값은 모두 위젯 관리 서버의 데이터베이스가 든다(`e2e/sites.ts`).
+
+**다시 돌린 것**: 바꾼 두 파이썬 파일에 `ruff check`(통과)와 `pyright`(오류 0). 나머지는 커밋의 pre-commit으로 갈음한다. 바꾼 TS 파일은 주석과 글(`config.ts`의 진단 글 한 줄 포함)뿐이고 시험이 그 글자를 쥐고 있지 않은 것을 grep으로 확인했다. 단위 시험과 web verify는 슬롯을 받은 뒤 pre-commit이 돈다.
+
+**카나리아.** `.claude/rules/widget-admin.md`를 고쳐 `tools/sibling_overlap.py`가 규칙을 원천으로 든 명세 일곱을 다시 재라고 알렸다(종료 코드 1). 그 가운데 이 티켓이 더한 문장(안쪽 길)을 겨냥한 새 명세 `.scratch/portal-admin/probes/canary/widget_admin_rule_internal_route.toml`을 썼다. `--preflight`와 `--shape`는 통과했다. 실제 회차는 네 개 모두 자식 `claude -p`가 "this login reached its time limit and cannot be renewed"로 답을 내지 못해 측정이 아니다(2026-12-15 티켓 05 세션과 같은 증상이다). 명세의 `# 최신 결과:` 줄에 그대로 적었고, 로그인을 새로 한 뒤 돌리는 몫은 남는다. 나머지 여섯 명세는 이 티켓이 건드린 문장이 아니라서 다시 재지 않았다(이 티켓이 바꾼 것은 "출처 검사" 항목에 안쪽 접두사를 더한 한 문장, 안쪽 길 항목, 앱을 짓는 곳 항목의 미들웨어 설명 한 줄이다). 알림은 남은 채 커밋한다.
+
+## 두 세션이 같은 티켓을 맡은 일
+
+인계 열기가 폴더 오류로 멈춘 뒤 새 세션 화면에 남은 지시문이 보내져, 새 세션(`local_de302d8c`, 13:56 UTC 생성)이 같은 브랜치를 맡았다. 중재 세션이 두 세션이 같은 슬롯을 요청한 것을 알렸고(둘 다 무거운 실행은 하지 않은 상태였다), 사용자에게 어느 쪽이 이어 갈지 물었다.
+
+> 사용자: 같은 티켓(portal-admin 15)을 맡은 세션이 둘입니다. … 어느 쪽이 이어 갈까요? → "앞 세션이 계속 (Recommended)" (선택지 설명: 셀프 리뷰 반영과 티켓 정리를 이미 마쳐 컨텍스트가 있는 이 세션이 커밋, PR, 병합까지 잇고 새 세션은 멈춘다)
+
+그래서 앞 세션(`local_c5f76f8f`)이 계속 맡고 새 세션은 멈춘다. 새 세션이 그사이 이 워크트리를 건드렸는지는 아래 커밋 직전의 `git status`로 본다.
+
+## 인계
+
+컨텍스트가 인계 문턱(20만 토큰)을 넘은 채 `셀프 리뷰 직전` 경계에 와서 새 세션으로 넘긴다. 이 세션의 제목은 `feature/15-test-page-fetches-sites-from-widget-admin`이었다. 받은 요청 범위는 "PR과 병합까지"다. 변경은 모두 커밋하지 않은 채 워크트리에 있다. 이 세션이 중재 세션에 보낸 슬롯 요청(커밋용 pre-commit과 Docker e2e)은 새 세션이 이어받는다. 중재 세션의 "[커밋 시작]"이 이 세션 앞으로 올 수 있으니, 새 세션은 첫 메시지로 중재 세션에 15를 이어받은 새 세션이라는 것을 알린다.
+
+### 인계 지시문
+
+```
+다음 작업: .scratch/portal-admin/issues/15-test-page-fetches-sites-from-widget-admin.md. 위젯 테스트 페이지가 사이트를 위젯 관리 서버에서 받는다. 변경이 커밋 전 워크트리에 끝나 있다. 셀프 리뷰, 티켓 마감, 커밋, PR, 병합까지 잇는다
+다음 단계: 구현
+어디서: 새 세션. git worktree list에서 그 브랜치가 체크아웃된 자리를 찾아 워크트리면 EnterWorktree(path)로 들어가고 주 체크아웃이면 거기서 잇는다
+시작 프롬프트: /implement .scratch/portal-admin/issues/15-test-page-fetches-sites-from-widget-admin.md
+브랜치: feature/15-test-page-fetches-sites-from-widget-admin
+모델: Sonnet 5.5 / high. 2의 잇는 지시문
+읽을 것: docs/journal/2026-12-18-2239-test-page-fetches-sites-from-widget-admin.md 의 "한 일", "확인한 것", "남은 일"
+이어받을 상태: 인계: 셀프 리뷰 직전. 일지는 docs/journal/2026-12-18-2239-test-page-fetches-sites-from-widget-admin.md 이고 이 일지와 변경 전부가 커밋되지 않았다(같은 브랜치에 커밋한다). 티켓은 아직 ready-for-agent이고 체크박스가 비어 있다. 중재 세션 local_617377f8-ccf1-44d9-96f4-1f02ffebb2a0에 슬롯 요청을 보내 둔 상태이니 이어받았다고 알린다. 슬롯 신호 없이는 전체 pytest, 전체 pre-commit, web-verify, Docker e2e, 선택 파일 시험도 돌리지 않는다
+확인할 선행 조건: 없음
+이번 요청 범위: PR과 병합까지
+```
+
+open-session을 부른다 2026-12-18T13:41:06Z
+인계 못함 셀프 리뷰 직전: `open_session.ps1`이 `fired=`와 `page=` 뒤 폴더 오류("새 세션 화면의 입력창 묶음에서 폴더 경로를 찾지 못했다. 보내지 않았다.")로 멈췄다(22:42 KST). 티켓 09 일지가 센 같은 오류이고 대기열 `open-session-folder-path-not-read`의 다섯째 회차다. 제목을 되돌리고 이 세션에서 잇는다. 같은 파일로 다시 돌리지 않았다. 지시문이 새 세션 화면에 남아 있을 수 있으니 사람이 보내지 말고 지워야 한다(보내면 같은 브랜치의 세션이 둘이 된다).

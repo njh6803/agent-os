@@ -19,6 +19,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/internal/portal-settings": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** 위젯 테스트 페이지에 담은 사이트의 설정을 답한다 */
+    get: operations["read_portal_settings"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/operator/me": {
     parameters: {
       query?: never;
@@ -197,6 +214,29 @@ export interface components {
     OperatorMe: {
       /** Name */
       name: string;
+    };
+    /**
+     * PortalSettings
+     * @description 위젯 테스트 페이지에 담은 사이트의 목록. 사이트 이름의 오름차순이다.
+     */
+    PortalSettings: {
+      /** Sites */
+      sites: components["schemas"]["PortalSite"][];
+    };
+    /**
+     * PortalSite
+     * @description 위젯 테스트 페이지에 담은 사이트 하나. 사이트 이름과 신원 확인에 필요한 칸만 싣는다.
+     */
+    PortalSite: {
+      assurance: components["schemas"]["Assurance"];
+      /** Issuer */
+      issuer: string;
+      /** Name */
+      name: string;
+      /** Report Url */
+      report_url: string | null;
+      /** Widget Name */
+      widget_name: string;
     };
     /**
      * Reason
@@ -474,6 +514,44 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["Health"];
+        };
+      };
+    };
+  };
+  read_portal_settings: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["PortalSettings"];
+        };
+      };
+      /** @description 이 요청의 출처를 받지 않는다 */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 서버가 요청을 처리하지 못했다 */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
         };
       };
     };

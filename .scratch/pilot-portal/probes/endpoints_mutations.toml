@@ -259,9 +259,9 @@ expect = "red"
 expect_output = ['''+     "second-aud",''']
 
 [[mutation.edit]]
-file = "web/apps/portal/server/context.ts"
-old = '''candidate.issuer === site.issuer'''
-new = '''candidate.issuer.length > 0'''
+file = "web/apps/portal/server/site-check.ts"
+old = '''issuer === site.issuer'''
+new = '''issuer.length > 0'''
 
 [[mutation]]
 name = "처리기가 던지는 예외를 다시 던지면 서버가 500 으로 답하는 사례가 빨갛다"

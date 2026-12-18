@@ -1,6 +1,7 @@
 /**
- * 위젯 테스트 페이지의 시작 명령. 위젯 테스트 페이지 설정과 사이트 파일, 설정이 가리키는 개인 키를 읽어 서로 맞을 때만 서버를 띄운다
- * (pilot-portal 명세 "띄우기와 타입 검사", "시작 검사와 진단").
+ * 위젯 테스트 페이지의 시작 명령. 위젯 테스트 페이지 설정과 사이트 파일, 설정이 가리키는 개인 키를 읽어 셋이 모두 읽힐 때만 서버를
+ * 띄운다(pilot-portal 명세 "띄우기와 타입 검사", "시작 검사와 진단"). 사이트의 목록은 설정에 없고 요청마다 위젯 관리 서버에서 받아
+ * 오므로(portal-admin 명세) 시작 때는 위젯 관리 서버를 부르지 않고 닿는지도 보지 않는다.
  *
  * - 빌드 단계와 `dist` 폴더가 없다. node 가 타입만 벗겨 `.ts` 를 바로 돌리고, 앱 폴더에 산출을 쓰지 않는다. 페이지 스크립트와
  *   토큰 CSS 와 글꼴 표는 서버가 뜨기 전에 메모리에 짓는다(`server/assets.ts`). 하나라도 못 지으면 서지 않고 1로 끝난다.
@@ -25,6 +26,7 @@ import { configErrorText, listenLine } from "../server/diagnostics.ts";
 import { handle } from "../server/handler.ts";
 import { currentNetwork, loadPortal } from "../server/load.ts";
 import { listen } from "../server/serve.ts";
+import { createWidgetAdmin } from "../server/widget-admin.ts";
 import { withoutSeparator } from "./args.ts";
 
 const USAGE =
@@ -81,7 +83,7 @@ async function main(argv: readonly string[]): Promise<void> {
     process.exitCode = 1;
     return;
   }
-  const { host, port, sites, adminUrl, agentOsUrl } = loaded.config;
+  const { host, port, adminUrl, agentOsUrl, widgetAdminUrl } = loaded.config;
   let assets;
   try {
     assets = await buildAssets(adminUrl);
@@ -92,6 +94,7 @@ async function main(argv: readonly string[]): Promise<void> {
   }
   const context = portalContext(loaded, assets, {
     agentOs: createAgentOs(agentOsUrl),
+    widgetAdmin: createWidgetAdmin(widgetAdminUrl),
     now: () => Date.now(),
     newAnonymousId: () => randomUUID(),
   });
@@ -102,7 +105,7 @@ async function main(argv: readonly string[]): Promise<void> {
     process.exitCode = 1;
     return;
   }
-  console.log(listenLine(host, port, sites.length));
+  console.log(listenLine(host, port));
 }
 
 if (import.meta.main) {

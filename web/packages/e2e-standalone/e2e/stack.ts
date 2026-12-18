@@ -58,9 +58,10 @@ import {
   DEFAULT_NOTICE_FULL,
   fillEnv,
   portalConfigToml,
+  REGISTER_SITES_SCRIPT,
+  registerSitesInput,
   siteFileToml,
   type E2eSite,
-  widgetSettingsSql,
 } from "./files.ts";
 
 const PACKAGE = dirname(import.meta.dirname);
@@ -192,17 +193,6 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
       );
     }
 
-    // 위젯 설정(에이전트, 제목, 테마, 고지 글)은 배포 안내 "위젯 설정 넣기"가 운영자에게 시키는 길과 같다. SQL 을 위젯 쪽 PostgreSQL 컨테이너
-    // 안의 psql 표준 입력으로 넣는다. 위젯 관리 서버가 `healthy` 가 된 뒤라 표는 이미 올라가 있다.
-    for (const site of [PREVIEW, CALC]) {
-      await compose.inService(
-        "widget-admin-postgres",
-        ["psql", "-U", "widget_admin", "-d", "widget_admin", "-v", "ON_ERROR_STOP=1"],
-        MINUTE_MS,
-        widgetSettingsSql(site, DEFAULT_NOTICE_FULL),
-      );
-    }
-
     // 계정 하나를 서버 명령으로 만든다. 비밀번호는 규칙(대문자, 숫자, 특수문자 하나씩, 8자 이상)을 채우는 머리에 무작위 꼬리를
     // 붙인 값이고 시험이 로그인하도록 넘기며 어디에도 싣지 않는다.
     const accountPassword = `Aa1!${randomBytes(12).toString("hex")}`;
@@ -211,6 +201,16 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
       ["agent-os", "operator", "system-admin", ACCOUNT_NAME],
       2 * MINUTE_MS,
       `${accountPassword}\n`,
+    );
+
+    // 사이트(위젯 설정과 위젯 테스트 페이지에 담는 칸)는 운영자가 위젯 관리 화면에서 등록하는 길과 같은 저장 경로로 등록한다.
+    // 위젯 관리 서버의 컨테이너 안에서 계정으로 로그인해 사이트마다 저장 경로를 부른다(`REGISTER_SITES_SCRIPT`). 위젯 관리 서버가
+    // `healthy` 가 된 뒤라 표는 이미 올라가 있다.
+    await compose.inService(
+      "widget-admin",
+      ["python", "-c", REGISTER_SITES_SCRIPT],
+      MINUTE_MS,
+      registerSitesInput(ACCOUNT_NAME, accountPassword, [PREVIEW, CALC], DEFAULT_NOTICE_FULL),
     );
 
     publish(PROJECT_ENV, project);
@@ -366,7 +366,7 @@ async function fillOperatorFiles(dir: string, mode: Mode): Promise<void> {
   );
   writeFileSync(
     join(dir, "portal", "portal.toml"),
-    portalConfigToml({ origin: ORIGIN, kid: KEY_ID, sites: [PREVIEW, CALC] }),
+    portalConfigToml({ origin: ORIGIN, kid: KEY_ID }),
   );
   const privatePem = join(dir, "portal", "keys", "portal.pem");
   writeFileSync(privatePem, key.privateKey.export({ type: "pkcs8", format: "pem" }));

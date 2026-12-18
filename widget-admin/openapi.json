@@ -146,6 +146,65 @@
         "title": "OperatorMe",
         "type": "object"
       },
+      "PortalSettings": {
+        "additionalProperties": false,
+        "description": "위젯 테스트 페이지에 담은 사이트의 목록. 사이트 이름의 오름차순이다.",
+        "properties": {
+          "sites": {
+            "items": {
+              "$ref": "#/components/schemas/PortalSite"
+            },
+            "title": "Sites",
+            "type": "array"
+          }
+        },
+        "required": [
+          "sites"
+        ],
+        "title": "PortalSettings",
+        "type": "object"
+      },
+      "PortalSite": {
+        "additionalProperties": false,
+        "description": "위젯 테스트 페이지에 담은 사이트 하나. 사이트 이름과 신원 확인에 필요한 칸만 싣는다.",
+        "properties": {
+          "assurance": {
+            "$ref": "#/components/schemas/Assurance"
+          },
+          "issuer": {
+            "title": "Issuer",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "report_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Report Url"
+          },
+          "widget_name": {
+            "title": "Widget Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "issuer",
+          "assurance",
+          "report_url",
+          "widget_name"
+        ],
+        "title": "PortalSite",
+        "type": "object"
+      },
       "Reason": {
         "description": "거절 한 줄의 까닭 이름.",
         "enum": [
@@ -1302,6 +1361,44 @@
           }
         },
         "summary": "Read Health"
+      }
+    },
+    "/internal/portal-settings": {
+      "get": {
+        "operationId": "read_portal_settings",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortalSettings"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "이 요청의 출처를 받지 않는다"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "서버가 요청을 처리하지 못했다"
+          }
+        },
+        "summary": "위젯 테스트 페이지에 담은 사이트의 설정을 답한다"
       }
     },
     "/operator/me": {

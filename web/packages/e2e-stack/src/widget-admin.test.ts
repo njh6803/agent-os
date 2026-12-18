@@ -1,5 +1,63 @@
 import { expect, test } from "vitest";
-import { assertColumns } from "./widget-admin.ts";
+import { assertColumns, cookieHeaderOf, siteSaveBody } from "./widget-admin.ts";
+
+test("저장 요청의 본문은 이름과 모든 칸을 싣고 안 적은 선택 칸은 값 없음이다", () => {
+  const body = siteSaveBody({
+    name: "demo",
+    agent: "echo",
+    heading: "제목",
+    theme: "jacho",
+    noticeFull: "고지",
+  });
+
+  expect(body).toMatchObject({
+    name: "demo",
+    agent: "echo",
+    heading: "제목",
+    intro: null,
+    theme: "jacho",
+    mode: null,
+    notice_full: "고지",
+    portal_enabled: false,
+    issuer: null,
+    assurance: null,
+    report_url: null,
+    example_questions: [],
+    hide_mode_switch: false,
+    logout_method: "background",
+    expiry_notice_style: "card",
+    login_prompt_style: "card",
+    notice_full_style: "inline",
+    example_questions_style: "list",
+  });
+});
+
+test("위젯 테스트 페이지에 담는 사이트는 발급자와 신원 확인 방식과 보고서 주소를 싣는다", () => {
+  const body = siteSaveBody({
+    name: "demo",
+    agent: "echo",
+    heading: "제목",
+    theme: "jacho",
+    noticeFull: "고지",
+    portal: { issuer: "https://a.example", assurance: "both", reportUrl: "https://r.example/x" },
+  });
+
+  expect(body).toMatchObject({
+    portal_enabled: true,
+    issuer: "https://a.example",
+    assurance: "both",
+    report_url: "https://r.example/x",
+  });
+});
+
+test("로그인 쿠키는 Cookie 머리의 글 하나로 이어 붙인다", () => {
+  expect(
+    cookieHeaderOf([
+      { name: "a", value: "1" },
+      { name: "b", value: "2" },
+    ]),
+  ).toBe("a=1; b=2");
+});
 
 test("표의 칸 이름으로 쓸 수 있는 열쇠는 지난다", () => {
   expect(() => {

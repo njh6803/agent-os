@@ -15,9 +15,15 @@
 //
 // 문에서는 탭이 다시 보일 때와 "다시 확인"을 누를 때 "들어온 사람"을 다시 묻는다(관리 화면에서 로그인하고 돌아오는 길이다).
 //
+// 사이트의 목록은 요청마다 위젯 관리 서버에서 받아 온다. 받아 오지 못하면 "들어온 사람"이 계정 이름과 함께 `status:
+// "settings-unavailable"` 로 답한다. 그때는 위쪽 띠의 계정 이름을 두고 앞서 받은 목록과 위젯을 지운 채 위젯 자리에 경고와
+// "다시 확인"을 보인다. 토큰과 고지 확인 끝점도 같은 때 502 로 답하는데, 이 스크립트는 그 답에 갱신을 부르지 않고(401 만 갱신한다)
+// `tokenProvider` 가 끝점이 답하지 못한 것으로 읽어 던진다.
+//
 // 사이트 화면은 다른 사이트에 심은 위젯처럼 행동한다. 위젯 요소에는 `site` 속성 하나만 달고(값은 "들어온 사람"의 답에 든 사이트
 // 이름), 에이전트와 제목과 테마와 고지 글은 위젯이 위젯 설정에서 받아 그린다. 고지 확인 덮개와 다크 모드 스위치도 위젯이 그린다.
-// 이 스크립트가 하는 일은 사이트 목록으로 셀렉트를 채우고, `?site=` 의 사이트를(없거나 모르면 첫 사이트를) 고르고, 제목과 `<h1>` 과
+// 이 스크립트가 하는 일은 사이트 목록으로 셀렉트를 채우고(항목은 "<위젯의 이름> (<사이트 이름>)" 이고 위젯의 이름이 없으면 사이트
+// 이름만이다), `?site=` 의 사이트를(없거나 닫혀 목록에 없으면 첫 사이트를) 고르고, 제목과 `<h1>` 과
 // 보고서 링크를 그 사이트의 값으로 채우고, 위젯 요소를 새로 만들어 `site` 속성과 `tokenProvider` 를 두는 것이다. 로그인 사이트는
 // 위젯 요소 없이 로그인 안내 상자를 보인다.
 //
@@ -41,6 +47,7 @@
 
   interface SiteData {
     readonly name: string;
+    readonly widgetName: string;
     readonly assurance: Assurance;
     readonly reportUrl: string | null;
   }
@@ -59,6 +66,7 @@
     readonly box: HTMLElement;
     readonly login: HTMLElement;
     readonly empty: HTMLElement;
+    readonly unavailable: HTMLElement;
     readonly switched: HTMLElement;
     readonly switchedTemplate: HTMLTemplateElement;
     readonly report: HTMLAnchorElement;
@@ -67,6 +75,7 @@
   /** "들어온 사람"에 대한 답. */
   type Asked =
     | { readonly kind: "in"; readonly name: string; readonly sites: readonly SiteData[] }
+    | { readonly kind: "settings-unavailable"; readonly name: string }
     | { readonly kind: "out" }
     | { readonly kind: "unverified" };
 
@@ -94,21 +103,31 @@
     if (!isRecord(value)) {
       return undefined;
     }
-    const { name, assurance, reportUrl } = value;
+    const { name, widgetName, assurance, reportUrl } = value;
     const assuranceValue = assuranceOf(assurance);
     if (
       typeof name !== "string" ||
+      typeof widgetName !== "string" ||
       assuranceValue === undefined ||
       (reportUrl !== null && typeof reportUrl !== "string")
     ) {
       return undefined;
     }
-    return { name, assurance: assuranceValue, reportUrl };
+    return { name, widgetName, assurance: assuranceValue, reportUrl };
   }
 
-  /** "들어온 사람"의 200 답을 읽는다. 꼴이 다르면 확인하지 못한 것으로 읽는다. */
+  /**
+   * "들어온 사람"의 200 답을 읽는다. 위젯 관리 서버에서 사이트 목록을 받아 오지 못했다는 답(`status`)은 계정 이름과 함께 따로
+   * 읽는다. 꼴이 다르면 확인하지 못한 것으로 읽는다.
+   */
   function readMe(value: unknown): Asked {
-    if (!isRecord(value) || typeof value["name"] !== "string" || !Array.isArray(value["sites"])) {
+    if (!isRecord(value) || typeof value["name"] !== "string") {
+      return { kind: "unverified" };
+    }
+    if (value["status"] === "settings-unavailable") {
+      return { kind: "settings-unavailable", name: value["name"] };
+    }
+    if (!Array.isArray(value["sites"])) {
       return { kind: "unverified" };
     }
     const entries: unknown[] = value["sites"];
@@ -257,6 +276,8 @@
     const box = byId("pp-widget");
     const login = byId("pp-login");
     const empty = byId("pp-empty");
+    const unavailable = byId("pp-unavailable");
+    const recheckUnavailable = buttonById("pp-unavailable-recheck");
     const switched = byId("pp-switched");
     const switchedTemplate = templateById("pp-switched-template");
     const report = anchorById("pp-report");
@@ -275,6 +296,8 @@
       box === null ||
       login === null ||
       empty === null ||
+      unavailable === null ||
+      recheckUnavailable === null ||
       switched === null ||
       switchedTemplate === null ||
       report === null
@@ -290,11 +313,12 @@
       expired,
       signin,
       unverified,
-      recheck: [recheck, recheckUnverified],
+      recheck: [recheck, recheckUnverified, recheckUnavailable],
       tester,
       box,
       login,
       empty,
+      unavailable,
       switched,
       switchedTemplate,
       report,
@@ -432,6 +456,39 @@
     draw(parts, site);
   }
 
+  /** 셀렉트 항목의 글. 위젯의 이름이 있으면 "<위젯의 이름> (<사이트 이름>)", 없으면 사이트 이름만이다. */
+  function optionLabel(site: SiteData): string {
+    return site.widgetName === "" ? site.name : `${site.widgetName} (${site.name})`;
+  }
+
+  /** 위젯 자리에 상자 하나만 보이고 나머지는 숨긴다. 위젯 요소는 따로 지운다. */
+  function showOnlyNotice(parts: Parts, notice: "empty" | "unavailable" | "none"): void {
+    parts.empty.hidden = notice !== "empty";
+    parts.unavailable.hidden = notice !== "unavailable";
+  }
+
+  /**
+   * 위젯 관리 서버에서 사이트 목록을 받아 오지 못했을 때의 화면. 위쪽 띠의 계정 이름은 그대로 두고 사이트 고르기와 보고서 링크와
+   * 앞서 만든 위젯은 지운다(앞서 받은 목록을 쓰지 않는다). 위젯 자리에 경고와 "다시 확인"을 보인다.
+   */
+  function showUnavailable(parts: Parts, name: string): void {
+    wasEntered = true;
+    known = [];
+    current = undefined;
+    parts.operatorName.textContent = name;
+    parts.door.hidden = true;
+    parts.band.hidden = false;
+    parts.tester.hidden = false;
+    clearSwitched(parts);
+    removeWidget(parts);
+    parts.select.replaceChildren();
+    parts.group.hidden = true;
+    parts.login.hidden = true;
+    parts.report.hidden = true;
+    showOnlyNotice(parts, "unavailable");
+    document.title = PAGE_TITLE;
+  }
+
   /** 들어온 사람의 화면. 사이트가 둘 이상일 때만 셀렉트가 보이고, 하나도 없으면 안내 상자만 보인다. */
   function showTester(parts: Parts, name: string, sites: readonly SiteData[]): void {
     wasEntered = true;
@@ -441,9 +498,9 @@
     parts.band.hidden = false;
     parts.tester.hidden = false;
     clearSwitched(parts);
-    parts.select.replaceChildren(...sites.map((site) => new Option(site.name, site.name)));
+    parts.select.replaceChildren(...sites.map((site) => new Option(optionLabel(site), site.name)));
     parts.group.hidden = sites.length < 2;
-    parts.empty.hidden = sites.length > 0;
+    showOnlyNotice(parts, sites.length > 0 ? "none" : "empty");
     const wanted = new URLSearchParams(window.location.search).get("site");
     const chosen = sites.find((site) => site.name === wanted) ?? sites[0];
     if (chosen === undefined) {
@@ -485,6 +542,8 @@
       const asked = await askWho();
       if (asked.kind === "in") {
         showTester(parts, asked.name, asked.sites);
+      } else if (asked.kind === "settings-unavailable") {
+        showUnavailable(parts, asked.name);
       } else {
         showDoor(
           parts,
