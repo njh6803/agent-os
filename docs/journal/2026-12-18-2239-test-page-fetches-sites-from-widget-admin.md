@@ -144,5 +144,63 @@ CLI는 `review_completed`, 종료 코드 0으로 끝났다. 지적 둘은 둘 �
 이번 요청 범위: PR과 병합까지
 ```
 
+## 봇 둘째 회차와 병합
+
+푸시 `196e55d8`은 전체 pre-commit이 한 번에 통과했다(pytest 891초, web-verify 493초). 검사는 모두 초록이었고 `llm`만 건너뛰었다.
+
+- claude-review가 Critical과 Major 없이 Minor 하나(`site-check.ts` 머리 주석이 닫히지 않은 티켓 16을 가리킨다)와 Nit 하나(`siteOf`의 인자 타입)를 냈다.
+- CodeRabbit은 푸시 뒤 요청 코멘트를 남겼는데도 체크가 `SKIPPED`(`Review skipped: manual review required for this OSS repository`)로 남아 `wait_ci`가 세 번 종료 4로 끝났다. 첫 요청 코멘트(18:25Z)에서 약 30분 뒤 두 번째 요청을 남기자 약 4분 안에 리뷰가 제출됐다(19:00:21Z). 요약 코멘트의 한도 문구는 읽어 보지 않았고, 첫 요청이 무시된 까닭은 재지 않았다.
+- 둘째 회차 리뷰는 Minor 하나(Low value 표시. `saveSite`의 요청 시간 제한)만 냈다. 셋 모두 둘째 회차라 고치지 않고 보류 이유를 PR 739에 코멘트로 남겼다. 뒤의 작업으로 넘기는 일은 없다.
+
+병합: PR 739를 `--squash --match-head-commit 196e55d8`로 병합했다(병합 커밋 `4b92009b`, 19:04:28Z). `--delete-branch`는 붙이지 않았고, `git ls-remote --exit-code --heads`가 종료 2로 끝나 원격 브랜치가 없어진 것을 확인했다. 주 체크아웃은 당기지 않았다. 주 체크아웃 미갱신: 루트는 dev(`467545f1`). 중재 세션에는 슬롯 반납을 보냈다.
+
+이 회고를 싣는 PR 740의 봇 첫 회차: claude-review는 지적이 없었다. CodeRabbit은 Minor 하나(`canary-relogin-remeasure`의 재측정 지시가 `widget_admin_rule_startup.toml` 머리의 `--control-commit HEAD`를 그대로 따르게 해, 병합된 HEAD의 규칙 사본에 카나리아 구절이 있으면 돌리기 전 확인이 멈춘다)를 냈다. `tools/canary.py`의 `source_problems`를 읽어 맞는 지적임을 확인했고(같은 체크아웃의 대조군이면 그 검사를 건너뛴다), 그 항목에 대조군이 `paths` 밖 파일인 명세는 `--control-commit`을 빼고 친다는 문장을 더해 고쳤다. 돌려 보지는 않았고 코드를 읽어 한 판단이다.
+
+## 회고
+
+일지 `docs/journal/2026-12-18-2239-test-page-fetches-sites-from-widget-admin.md`와 이 세션을 읽었다. 후보 6개를 냈고 승인 4, 기각 1, 넘김 1이다. 넘김은 사용자가 답했다. 이 세션에서 반영하는 것은 없다(병합 뒤라 반영은 새 harness 티켓이다).
+
+승인:
+
+1. **코드를 옮긴 PR이 그 코드를 가리키는 기존 변이를 돌려 보지 않아, 선언 앞에서 변수를 읽는 변이가 남았다.** 사건: 사이트 찾기를 로그인과 위젯 관리 서버 조회 뒤로 옮겨 `handler.ts`의 `site` 선언(364행)이 POST 검사(343행)보다 뒤가 되었다. `endpoints_mutations.toml`의 17번 변이가 그 앞에서 `site`를 읽는데, `mutate.py --check`와 pre-commit의 `--staged`는 원문이 한 번 있는지만 보아 지나갔고 CodeRabbit이 첫 회차에 짚었다. 층: 원문 검사로는 못 잡고 변이를 돌려야 알 수 있어 지침 후보다. 간 자리: 새 항목 `mutation-semantics-stale-after-code-move`(1회차). 옛 17번을 돌려 `ReferenceError`가 났는지는 재지 않았고 선언 순서를 읽어 판단했다.
+2. **인계 열기가 폴더 경로를 읽지 못해 멈췄고, 새 세션 화면에 남은 지시문이 보내져 같은 티켓을 맡은 세션이 둘이 되었다.** 사건: 일지 "인계 못함" 줄과 "두 세션이 같은 티켓을 맡은 일" 절. 간 자리: `open-session-folder-path-not-read`(5회차). 고침 항목인데 5회차이고 chore가 반영한다. 남은 화면이 보내지는 것을 막는 길은 이 항목의 처방에 없어 본문에 적었다.
+3. **인계에 실패해 `인계 못함`을 적은 뒤에도 인계 계기가 다시 왔다.** 사건: 커밋 뒤와 PR 연 뒤에 계기가 다시 왔고 그때마다 넘기지 않는다고 판정했다. 간 자리: `0518`(26회차).
+4. **CodeRabbit이 요청 코멘트 뒤에도 건너뜀 상태로 남아 `wait_ci`가 종료 4로 끝났다.** 사건: 위 "봇 둘째 회차와 병합"의 둘째 항목. 같은 증상이라 회차로 세되 요약 코멘트의 한도 문구는 읽어 보지 않았다. 간 자리: `wait-ci-rate-limit-only-in-summary-comment`(3회차).
+
+넘김과 사용자의 답:
+
+- **카나리아 명세의 자식 `claude -p`가 로그인 시간 제한으로 답하지 못해 재측정하지 못했다.** 로그인은 에이전트가 할 수 없는 일이라(사람만 할 수 있는 것) 사용자에게 물었다. 사용자는 "대기열에 사람 몫 항목으로 남긴다 (Recommended)"를 골랐다.
+
+> 사용자: 대기열에 사람 몫 항목으로 남긴다 (Recommended) — `.scratch/retro-queue/`에 "로그인을 새로 한 뒤 명세 일곱을 다시 잰다"를 사람 몫 항목으로 적습니다. 회차를 세지 않고 chore 계기에도 들지 않으며, 이 일지에 사용자가 정했다고 기록합니다.
+
+  간 자리: 새 항목 `canary-relogin-remeasure`(사람 몫).
+
+기각:
+
+- 다시 쓴 변이 17번의 표지를 처음에 `gate`로 적었다가 돌려 보니 `demo`였다. 이미 있는 검사(`tools/mutate.py`가 "표지 없음"을 그 자리에서 알렸다)가 커밋 전에 잡았다.
+
+만료: 같은 날짜 기준의 두 출력(`queue_open_rows.py`와 `--ref origin/dev`)에 모두 든 다섯(`coderabbit-review-findings-judged-unopened`, `embed-toc-lags-headings`, `spec-measurement-deferred-to-ticket-again`, `spec-names-new-implementation-paths`, `web-edit-hook-skips-server-code`. 모두 승인 2026-12-04)을 닫았다.
+
+회차 5 이상인 열린 항목이 여럿이라(`open-session-folder-path-not-read` 5회차, `0518` 26회차 등) chore 배치의 조건은 차 있다. 그러나 이 PR은 portal-admin의 마지막 티켓이 아니므로 결정표의 chore 줄은 맞지 않는다.
+
+이 chore 커밋의 첫 pre-commit(915초)은 pytest 한 건에서 막혔다(`tests/tools/test_rerun_runner.py::test_같은_갈래가_두_번_든_파일럿의_두_회차가_함께_돌아도_번호가_다르다`, `max(running)`이 2여야 하는데 1). 둘이 1초 안에 겹쳐 돌아야 하는 시간 시험이고, 같은 때 web-verify(590초)가 돌았다. 이 커밋은 마크다운만 바꿔 그 시험의 입력이 닿지 않는다. 부하에서만 빨개지는 시간 시험은 0306이 받아들인 종류라(`docs-only-commit-precommit-slow-again`이 그렇게 센다) 새 항목을 쓰지 않고 여기에만 적는다.
+
+## 다음
+
+결정표를 위에서부터 봤다. 운영에서 개발로 합치기 줄은 `origin/main`이 `origin/dev`의 조상이라(`git merge-base --is-ancestor`가 0) 맞지 않고, 출시 PR 줄은 `origin/main..origin/dev`에 기능 계획의 `**끝:**` 줄을 더한 커밋이 없어 맞지 않는다. portal-admin에 막힌 것이 없는 `ready-for-agent` 티켓은 16 하나다(06, 07, 15가 done이다). 17은 16에 막혀 있다. 15가 마지막 티켓이 아니라서 하네스 chore 배치 줄도 맞지 않는다. 티켓 16을 맡은 실행 중인 세션은 `list_sessions`에 없다. 그래서 다음은 티켓 16의 구현이다.
+
+```
+다음 작업: .scratch/portal-admin/issues/16-closed-site-notice.md. 닫힌 사이트를 위젯 관리 화면에 알린다
+다음 단계: 구현
+어디서: 새 세션. 주 체크아웃 미갱신이라 Skill 도구로 tidy-checkouts를 먼저 돌고(그 스킬이 사람에게 넘기는 것은 보고만 하고 답을 기다리지 않는다) 그 뒤 주 체크아웃에서 브랜치를 따지 않고 EnterWorktree(name은 16-closed-site-notice)로 새 워크트리에 먼저 들어가 거기서 브랜치를 바꾼다
+시작 프롬프트: /implement .scratch/portal-admin/issues/16-closed-site-notice.md
+브랜치: feature/16-closed-site-notice
+모델: Sonnet 5.5 / high
+읽을 것: docs/journal/2026-12-18-2239-test-page-fetches-sites-from-widget-admin.md 의 "회고"와 "다음" 절. 그 일지의 "한 일"과 "확인한 것"이 위젯 테스트 페이지 서버의 새 구조(`site-check.ts`의 `judgeSite`, `site-gate.ts`의 닫힘 까닭 셋, `widget-admin.ts`)를 적었다
+이어받을 상태: 카나리아 재측정은 사람 몫(대기열 canary-relogin-remeasure)이라 이 티켓이 기다리지 않는다. 이 티켓이 `.claude/rules/widget-admin.md`를 또 고치면 같은 알림이 다시 나고, 로그인이 풀리지 않았으면 그 회차도 측정이 아니라고 적고 이어 간다. `judgeSite`의 닫힘 까닭 이름 셋(`issuer_not_in_site_file`, `origin_not_allowed`, `key_mismatch`)은 이 티켓의 안쪽 길이 위젯 관리 서버의 계약에 같은 글자로 더한다. 무거운 실행을 중재하는 세션 local_617377f8-ccf1-44d9-96f4-1f02ffebb2a0이 돌고 있으면(list_sessions로 본다) 슬롯 규약(요청, 신호, 반납)을 따르고, 돌고 있지 않으면 규약 없이 돌린다. 15의 두 세션 사건 때문에 같은 브랜치의 세션이 이미 있는지 시작 전에 list_sessions로 본다
+확인할 선행 조건: 주 체크아웃 미갱신: 루트는 dev. 병합은 이 워크트리 사본의 next-session merge.md(없으면 SKILL.md)의 "워크트리에서 병합할 때"를 Read로 열어 따른다
+이번 요청 범위: PR과 병합까지
+```
+
 open-session을 부른다 2026-12-18T13:41:06Z
 인계 못함 셀프 리뷰 직전: `open_session.ps1`이 `fired=`와 `page=` 뒤 폴더 오류("새 세션 화면의 입력창 묶음에서 폴더 경로를 찾지 못했다. 보내지 않았다.")로 멈췄다(22:42 KST). 티켓 09 일지가 센 같은 오류이고 대기열 `open-session-folder-path-not-read`의 다섯째 회차다. 제목을 되돌리고 이 세션에서 잇는다. 같은 파일로 다시 돌리지 않았다. 지시문이 새 세션 화면에 남아 있을 수 있으니 사람이 보내지 말고 지워야 한다(보내면 같은 브랜치의 세션이 둘이 된다).
