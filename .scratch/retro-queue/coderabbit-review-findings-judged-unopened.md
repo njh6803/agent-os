@@ -1,6 +1,6 @@
 # coderabbit-review-findings-judged-unopened: **`coderabbit-review`가 CLI 지적 일부를 그 줄을 열지 않고 오탐으로 갈랐고, 보고의 수(17)와 나열한 항목(16)이 어긋났으며, 오탐으로 가른 넷 가운데 하나는 유효였다**
 
-**상태:** 열림
+**상태:** 만료 2026-12-19 (ADR 0036)
 **어디로:** `.claude/agents/coderabbit-review.md`: 지적마다 가리킨 파일의 줄을 열어 판정의 근거를 적게 하고, 보고 끝에 CLI가 낸 지적의 수와 나열한 항목의 수를 대 보게 한다. 바꾼 정의는 카나리아로 확인한다. 같은 정의 파일을 다루는 559(턴 한도에서 보고 없이 멈춤)와 묶어 반영한다
 **승인:** 자체 승인 2026-11-13, 1회차, 일지 2026-11-12-1937-portal-login-design.md. 2회차 2026-11-14, 일지 2026-11-13-1843-release-image-spec.md. 3회차 2026-11-27, 일지 2026-11-27-0407-widget-runtime-values-spec.md. 4회차 2026-12-04, 일지 2026-12-04-0450-ops-backup-upgrade-spec.md. ADR 불필요
 
