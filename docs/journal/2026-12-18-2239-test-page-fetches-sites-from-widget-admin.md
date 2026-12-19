@@ -154,6 +154,8 @@ CLI는 `review_completed`, 종료 코드 0으로 끝났다. 지적 둘은 둘 �
 
 병합: PR 739를 `--squash --match-head-commit 196e55d8`로 병합했다(병합 커밋 `4b92009b`, 19:04:28Z). `--delete-branch`는 붙이지 않았고, `git ls-remote --exit-code --heads`가 종료 2로 끝나 원격 브랜치가 없어진 것을 확인했다. 주 체크아웃은 당기지 않았다. 주 체크아웃 미갱신: 루트는 dev(`467545f1`). 중재 세션에는 슬롯 반납을 보냈다.
 
+이 회고를 싣는 PR 740의 봇 첫 회차: claude-review는 지적이 없었다. CodeRabbit은 Minor 하나(`canary-relogin-remeasure`의 재측정 지시가 `widget_admin_rule_startup.toml` 머리의 `--control-commit HEAD`를 그대로 따르게 해, 병합된 HEAD의 규칙 사본에 카나리아 구절이 있으면 돌리기 전 확인이 멈춘다)를 냈다. `tools/canary.py`의 `source_problems`를 읽어 맞는 지적임을 확인했고(같은 체크아웃의 대조군이면 그 검사를 건너뛴다), 그 항목에 대조군이 `paths` 밖 파일인 명세는 `--control-commit`을 빼고 친다는 문장을 더해 고쳤다. 돌려 보지는 않았고 코드를 읽어 한 판단이다.
+
 ## 회고
 
 일지 `docs/journal/2026-12-18-2239-test-page-fetches-sites-from-widget-admin.md`와 이 세션을 읽었다. 후보 6개를 냈고 승인 4, 기각 1, 넘김 1이다. 넘김은 사용자가 답했다. 이 세션에서 반영하는 것은 없다(병합 뒤라 반영은 새 harness 티켓이다).
