@@ -101,6 +101,7 @@ test("등록한 사이트가 위젯 테스트 페이지의 위젯이 되고, 사
 
     // 저장하지 않았는데 미리보기의 위젯이 고친 이름으로 그려진다.
     await expect(preview(page).getByText(HEADING)).toBeVisible();
+    await expect(preview(page).getByText(SUMMARY)).toBeVisible();
     const bar = saveBar(page);
     await expect(bar.getByText("바뀐 칸 2개")).toBeVisible();
 

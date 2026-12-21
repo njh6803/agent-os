@@ -58,4 +58,23 @@
 - 카나리아: `.claude/rules/widget-admin.md`는 고치지 않았고 `CLAUDE.md`를 고쳤지만 `tools/sibling_overlap.py`가 카나리아 알림을 내지 않았다(종료 코드 0, 도구의 출력). 재측정 항목 `canary-relogin-remeasure`는 그대로 사람 몫이다.
 - 실제 모델 e2e(`llm_widget`, `llm_portal`)와 로컬 모델 시험, 단독 배포 e2e, 사진 비교는 돌리지 않았다. 이 변경이 위젯, 위젯 테스트 페이지의 서버, 서버의 최종 사용자 경로, `deploy/`, `packages/ui`, `apps/widget-admin-ui`의 화면을 고치지 않고 e2e 준비와 시험과 문서만 더하기 때문이다(범위는 CLAUDE.md 검증 명령 줄에서 읽었다).
 
-(봇 회차, 회고, 다음은 각 단계가 끝난 턴에 채운다.)
+## PR 직전 리뷰
+
+`coderabbit-review` 서브에이전트가 base `origin/dev`와 커밋 하나(`0e012696`)를 봤다. CLI는 `Seat: not assigned`에서 `review_completed`로 끝났고 지적은 둘이었다(첫 실행은 `--committed`와 `--include-untracked`를 함께 쓸 수 없다는 오류로 막혀, 작업 트리가 깨끗한 채로 `--include-untracked` 없이 다시 돌렸다). 셀프 리뷰 반영에서 새로 쓴 사실 문장 다섯(Tab 출발점과 몸통 복귀, `_present`와 `_changed`의 꼴, CI 잡이 Next 앱 셋을 빌드하는 것, `CLAUDE.md`의 치는 때, 변이 표의 겹침과 배선)은 서브에이전트가 코드를 읽어 모두 맞다고 보고했다(시험을 돌리지 않은 읽기).
+
+- Major로 낸 `widget-admin.ts`의 출력 끝 개행 지적은 오탐이다. `database.ts`의 `succeed`가 `stdout.trim()`을 돌려줘 빈 행이 생기지 않는다.
+- Minor로 낸 계정 비밀번호가 Playwright trace(`retain-on-failure`)에 남을 수 있다는 지적은 남겼다. 비밀번호는 실행마다 만든 임시 값이고 그 데이터베이스는 시험 뒤에 지워지며 `e2e-widget-admin` 잡에는 아티팩트 올리기가 없다. `fill` 값이 trace에 평문으로 남는지는 확인하지 못했다.
+- 서브에이전트가 직접 본 Minor: `stack.ts`가 `relayPort`를 일찍 골라 빌드 몇 분 뒤에 바인딩한다. 위젯 테스트 페이지 e2e 준비도 같은 패턴이고 확률이 낮아 남겼다.
+- 변이 표 둘째와 셋째의 표지는 고른 단언의 locator 줄이고 사이트 행이 아예 없어도 같은 문구가 나와 판별력이 약하다는 말이 있었다. 행이 없는 실패는 등록 단계(`toHaveURL`)가 먼저 빨개져 이 표지가 나오지 않으므로 남겼다(코드를 읽은 판단).
+
+## 봇 회차와 병합 (PR #744)
+
+푸시 `0e012696`으로 PR [744](https://github.com/njh6803/agent-os/pull/744)를 열었다. 검사는 모두 초록이었고 `llm`만 건너뛰었다(`wait_ci`의 출력). `e2e-widget-admin`이 CI에서 처음으로 이 시험을 돌아 통과했다.
+
+- **claude-review(첫 회차).** 지적 없음, 느낌표 맞음.
+- **CodeRabbit(첫 회차).** Merge Risk Low, Minor 둘. 둘 다 맞아서 고쳤다.
+  - 릴리스 노트의 "저장하면 새 값을 따른다"가 임베드 속성이 있는 항목(`agent`, `heading`, `intro`, `theme`, `mode`)에서는 속성이 저장값보다 앞서는 것(`web/apps/widget/lib/resolve.ts` 머리 주석을 읽었다)을 말하지 않는다. 한 문장을 더했고 391자 한 단락이다(`check_notes.py` 통과).
+  - 4단계가 저장 전 미리보기에서 위젯의 이름만 보고 고지의 짧은 줄은 보지 않는다. 명세 4단계는 둘 다 요구하므로 `preview(page).getByText(SUMMARY)` 단언을 더했다. `walkthrough` 시험이 이 PC에서 통과했다(도구의 출력).
+- **로컬 모델 시험.** 변경이 `adapters/`, `core/`, `channel/`, `main.py`에 닿지 않아 건너뛰었다.
+
+(병합 결과, 회고, 다음은 병합 뒤 일지 PR에서 채운다.)
