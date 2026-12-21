@@ -606,7 +606,8 @@ function Read-ShownFoldersFromMenu($win, $box) {
             if (Test-Expanded $button) { Invoke-PatternTimed $button 'collapse' | Out-Null }
             # 접힌 메뉴가 트리에서 사라질 때까지 기다린다. 읽은 직후에 본 회차에서 하위 메뉴 요소가 남아 있었다(프로브의 menu-closed=False).
             for ($i = 0; $i -lt 10 -and -not $closed; $i++) {
-                try { if (-not (Find-FolderByName $win $Types::Menu '폴더')) { $closed = $true; break } } catch { }
+                # 부모 환경 버튼까지 접혔는지도 본다. 하위 메뉴 펼치기가 실패해 하위 메뉴가 없고 부모 접기도 실패하면 부모가 열린 채 닫힘이 된다.
+                try { if (-not (Find-FolderByName $win $Types::Menu '폴더') -and -not (Test-Expanded $button)) { $closed = $true; break } } catch { }
                 Start-Sleep -Milliseconds 300
             }
         }
@@ -691,8 +692,7 @@ function Select-ComposerFolder($win, $box, [string] $folder) {
 
 # 화면의 폴더를 -Folder 로 고친다. 환경을 고른 뒤 지시문이 든 입력창을 다시 찾고(요소가 같았지만 보내기 전의 확인은 이 요소를
 # 쓴다) 화면의 폴더를 다시 읽어, -Folder 와 같을 때만 입력창과 읽은 폴더를 준다(묶음의 글만 6초 동안 읽는다). 6초 안에 같아지지 않으면
-# 던진다. 그때 앱의
-# 마지막 폴더는 이미 바뀌었다.
+# 던진다. 그때 앱의 마지막 폴더는 이미 바뀌었다.
 function Repair-ShownFolder($win, $box, [string] $needle, [string] $folder) {
     $name = Select-ComposerFolder $win $box $folder
     $shown = @()

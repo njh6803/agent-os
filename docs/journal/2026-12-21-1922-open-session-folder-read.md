@@ -48,6 +48,17 @@
   - **Minor 3(고쳤다): 문구의 "3초".** 접힘 대기는 10번 반복이고 매번 요소 탐색 비용이 더해져 3초가 아니다. 문구를 "약 3초 기다려도"로 바꿨다. 호출 수는 늘었으나 UIA 호출에 시간 제한이 없는 모양은 `Select-ComposerFolder`의 catch에도 있던 것이라 이 변경이 새로 연 위험은 아니다.
   - **Nit(고치지 않았다).** 새 앱에서는 묶음의 글을 6번(약 3초) 읽고 나서야 메뉴 길로 간다. 옛 앱의 늦게 그려지는 글을 기다리는 값이라 두었다. 던지는 문구와 `-like` 패턴이 따로 적혀 둘이 어긋날 수 있다는 지적은 구조 시험이 두 곳의 문구를 함께 본다(위 Minor 2의 시험). `Get-EditValue`가 일시적으로 비면 "지시문이 바뀌었다"로 거짓 멈춤이 날 수 있다는 것은 멈춤 쪽이라 두었다.
 
+## 봇 회차(PR 741, 첫 회차)
+
+CodeRabbit이 Minor 여섯을, claude-review가 Nit 셋을 냈고 Critical·Major는 없었다. 첫 회차라 지적마다 판단했다.
+
+- **고쳤다: 부모 환경 버튼의 접힘(CodeRabbit, `open_session.ps1`).** 닫힘 확인이 하위 메뉴의 부재만 보면, 하위 메뉴 펼치기가 실패한 채 부모 접기도 실패했을 때 부모가 열린 채 닫힘으로 센다. 닫힘 조건에 부모 접힘(`Test-Expanded`)을 더했다. 거짓 멈춤 쪽으로만 움직이는 변경이다. 코드를 읽어 판정했고 부모 접기가 멈추는 화면을 만들어 재지는 않았다.
+- **고쳤다: 시험의 `break` 단언 둘(CodeRabbit, `test_open_session.py`).** `break`만 지워도 다른 분기의 `break`가 단언을 통과시켰다. 같은 분기 안의 `break`를 정규식으로 본다(`-like '*사라지지 않았다*') { break }`, `if ($script:HungCalls -gt 0) { break }`). 지적이 말한 변이(그 `break`만 `{ $null }`로 바꾸기)를 두 줄에 손으로 하나씩 넣어, 앞의 것은 `test_접은_메뉴가_사라지지_않으면_…`가, 뒤의 것은 `test_메뉴를_읽다_멈춘_호출이_…`가 빨개지는 것을 봤고 되돌렸다. `git diff`로 변이가 남지 않은 것을 확인했다. 시험 파일은 변이 전에 175건 통과했다.
+- **고쳤다: 프로브 셋(CodeRabbit, `composer_folder_source.ps1`).** 읽기 회차가 0이면 측정이 아니라고 1로 끝난다(`-Seconds 0`). `route=`는 앞서 글을 따로 읽어 추정하지 않고 `Read-ShownFoldersFromMenu`를 감싸 실제로 불렸는지로 기록한다. 시간을 넘긴 호출이 스레드를 남기면 출력을 마친 뒤 `[Environment]::Exit`로 끝낸다(`.claude/rules/tools.md`). 프로브는 `rounds=`도 찍는다.
+- **고쳤다(claude-review Nit): `Repair-ShownFolder` 위 주석의 끊긴 줄을 이었다.**
+- **고치지 않았다(claude-review Nit): `Send-Prompt`의 메뉴 읽기 재시도 루프와 `$menuNote`·`$pickNote` 조립을 `Read-ShownFolders` 쪽으로 내리기.** 병합을 막을 일이 아니라고 리뷰가 적었고, 이 함수는 이미 길어 옮기는 일이 이 PR의 범위(오류 고침)를 넘는다. 후보로 남긴다(회차 1).
+- **고치지 않았다(claude-review Nit): `Read-ShownFoldersFromMenu`가 열기·닫기와 읽기를 한 함수에서 하는 것(CQS).** 리뷰가 그대로 둬도 된다고 적었다. 읽으려면 열어야 하고 닫힘 확인을 함수 안에서 닫아 호출부로 새지 않게 했다.
+
 ## 남긴 위험
 
 - 켜진 항목 가운데 경로로 알아볼 수 없는 것이 하나라도 있으면 멈춘다(`bug-perf-review` Minor 1). 폴더 하위 메뉴에 폴더가 아닌 켜진 CheckBox가 드는 화면이면 정상인데도 읽지 못해 멈춘다. 한 화면(마지막 폴더가 `agent`일 때와 `rag-engine`일 때)에서는 들지 않았다. 멈춤 쪽이라 사람이 보내면 된다.

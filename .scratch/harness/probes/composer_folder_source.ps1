@@ -70,19 +70,28 @@ if (-not $group) { '측정 아님: 입력창 묶음(모델: 버튼이 든 조상
 
 $state = 'unread'
 $errors = 0
+$rounds = 0
 $attempts = if ($Reader -eq 'text') { $Seconds * 2 } else { 3 }
+if ($attempts -lt 1) { "측정 아님: 읽기 회차가 없다(-Seconds $Seconds). 읽지 않고 얻은 unread 는 이 오류의 재현이 아니다"; exit 1 }
+if ($Reader -eq 'full') {
+    # 실제로 메뉴 읽기를 불렀는지 센다. 앞서 글을 따로 읽어 길을 추정하지 않는다(글이 늦게 나타나면 추정이 어긋난다).
+    $script:MenuCalls = 0
+    $menuReader = ${function:Read-ShownFoldersFromMenu}
+    function Read-ShownFoldersFromMenu($win, $box) { $script:MenuCalls++; & $menuReader $win $box }
+}
 for ($i = 0; $i -lt $attempts; $i++) {
     $note = ''
     $route = 'text'
+    $rounds++
     try {
         if ($Reader -eq 'text') {
             $shown = @(Read-ShownFolderTexts $box)
         } else {
-            # 같은 회차에서 글 길이 이겼는지 메뉴 길로 갔는지 가른다(Read-ShownFolders 가 글을 먼저 읽는다).
-            if (@(Read-ShownFolderTexts $box).Count -eq 0) { $route = 'menu' }
+            $before = $script:MenuCalls
             $shown = @(Read-ShownFolders $win $box)
+            if ($script:MenuCalls -gt $before) { $route = 'menu' }
         }
-    } catch { $shown = @(); $errors++; $note = " error=$($_.Exception.Message)" }
+    } catch { $shown = @(); $errors++; $note = " error=$($_.Exception.Message)"; if ($Reader -eq 'full' -and $script:MenuCalls -gt $before) { $route = 'menu' } }
     $mismatch = Get-FolderMismatch $shown $Folder
     $state = if (-not $mismatch) { 'same' } elseif ($shown.Count -eq 0) { 'unread' } else { 'other' }
     "t=$([Math]::Round(((Get-Date) - $t0).TotalSeconds, 2))s route=$route read=[$($shown -join '|')] verdict=$state$note"
@@ -136,7 +145,8 @@ if ($button) {
 
 try { $box.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue(''); Start-Sleep -Milliseconds 300 } catch { "clear=실패 $($_.Exception.Message)" }
 "box-after=[$(Get-EditValue $box)]"
-"verdict=$state expect=$Expect errors=$errors"
-if ($errors -gt 0) { exit 1 }
-if ($state -eq $Expect) { exit 0 }
-exit 2
+"verdict=$state expect=$Expect errors=$errors rounds=$rounds"
+$code = if ($errors -gt 0) { 1 } elseif ($state -eq $Expect) { 0 } else { 2 }
+# 시간을 넘긴 호출이 스레드를 남겼으면 일반 exit 는 그 스레드가 끝나길 기다린다. 출력을 마친 뒤 프로세스를 바로 끝낸다(.claude/rules/tools.md).
+if ($script:HungCalls -gt 0) { "hung-calls=$($script:HungCalls)"; [Environment]::Exit($code) }
+exit $code

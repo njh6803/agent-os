@@ -1523,10 +1523,11 @@ def test_접은_메뉴가_사라지지_않으면_읽은_값이_있어도_던지�
     assert menu.count("if (-not $closed) { throw") == 2
     assert "사라지지 않았다" in menu
     send = _send_prompt_text()
-    assert "*사라지지 않았다*" in send
-    assert send.index("*사라지지 않았다*") < send.index(
-        "break", send.index("*사라지지 않았다*") - 1
-    )
+    # break 는 그 조건의 같은 분기 안에 있어야 한다. 아래 HungCalls 분기의 break 가 대신 맞으면 안
+    # 된다
+    assert re.search(r"-like '\*사라지지 않았다\*'\) \{ break \}", send)
+    # 닫힘 확인은 하위 메뉴가 사라진 것뿐 아니라 부모 환경 버튼이 접힌 것도 본다
+    assert "-not (Test-Expanded $button)) { $closed = $true; break }" in menu
 
 
 def test_입력창_묶음에서_경로를_못_읽으면_환경_메뉴의_폴더_하위_메뉴로_읽는다() -> None:
@@ -1663,8 +1664,9 @@ def test_메뉴를_읽다_멈춘_호출이_남으면_되풀이하지_않고_까�
     start = text.index("$menuNote = ''")
     loop = text[start : text.index("$mismatch = Get-FolderMismatch", start)]
     # 시간을 넘겨 스레드가 남았으면(Invoke-PatternTimed) 같은 곳에서 또 멈추므로 되풀이하지 않는다
-    assert "$script:HungCalls -gt 0" in loop
-    assert "break" in loop
+    # break 는 그 조건의 같은 분기 안에 있어야 한다(메뉴 닫힘 오류 분기의 break 가 대신 맞으면 안
+    # 된다)
+    assert re.search(r"if \(\$script:HungCalls -gt 0\) \{ break \}", loop)
     # 첫 회차의 실패 까닭이 둘째 회차의 성공 뒤에 남아 멈춤 문구에 붙지 않게 회차마다 비운다
     # (루프 앞의 초기화 하나와 루프 안의 하나)
     assert loop.count("$menuNote = ''") == 2
