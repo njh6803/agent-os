@@ -89,6 +89,8 @@ PR 직전 리뷰에 밀 주장(이번에 새로 쓴 사실 문장):
 - **로컬 모델 시험.** `git diff --name-only origin/dev...HEAD`에 `src/agent_os/adapters/`, `core/loop.py`·`model.py`·`run.py`, `channel/`, `src/agent_os/main.py`가 하나도 없어 건너뛰었다(`widget-admin/src/widget_admin/main.py`는 다른 파일이다).
 - **병합.** `gh pr merge 742 --squash --match-head-commit ff964d147fd6c63ac1d2fd17bd5f9739e2f10c38`(병합 커밋 `d4920ad6`, 14:23:50Z). `--delete-branch`는 붙이지 않았고, `git fetch --prune origin` 뒤 `git ls-remote --exit-code --heads`가 종료 2로 끝나 원격 브랜치가 없어진 것을 확인했다. `주 체크아웃 미갱신: 루트는 dev(498d249a)`. 중재 세션에는 슬롯 반납을 보냈다.
 
+회고 PR [743](https://github.com/njh6803/agent-os/pull/743)의 봇 첫 회차(머리 `821b7d13`). claude-review는 지적 없음, 느낌표 맞음이었다. CodeRabbit은 Minor 하나를 냈다. 대기열 항목 `wait-ci-rate-limit-only-in-summary-comment`의 "어디로" 줄이 `Review rate limited`만 읽는다고 적었는데, 4회차가 본 한도 문구는 `Review limit reached`라서 "이 사건을 푼다"는 내 문장과 어긋난다는 지적이다. 맞는 지적이라 "어디로" 줄이 두 문구를 모두 읽게 고쳤다.
+
 ## 회고
 
 일지 `docs/journal/2026-12-21-2047-closed-site-notice.md`와 이 세션을 읽었다. 후보 8개를 냈고 승인 3, 기각 5, 넘김 0이다. 이 세션에서 반영하는 것은 없다(병합 뒤라 반영은 새 harness 티켓이다).
