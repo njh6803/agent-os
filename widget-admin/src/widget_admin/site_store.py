@@ -24,6 +24,7 @@ from __future__ import annotations
 import json
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from datetime import datetime
+from typing import NamedTuple
 
 from sqlalchemy import RowMapping, text
 from sqlalchemy.exc import IntegrityError
@@ -31,6 +32,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 
 from widget_admin.database import WidgetAdminDatabase, constraint_of
 from widget_admin.errors import Reason, RejectedValues, Violation
+from widget_admin.portal_check import SiteToCheck
 from widget_admin.site_models import (
     DEFAULT_EXAMPLE_QUESTIONS_STYLE,
     DEFAULT_EXPIRY_NOTICE_STYLE,
@@ -79,7 +81,8 @@ _READ = text(
 # 목록은 사이트 이름 차례를 `C` 정렬로 정한다. 이름의 붙임표를 무시하는 언어 설정의 정렬이면 차례가
 # 데이터베이스마다 달라진다.
 _LIST = text(
-    "SELECT s.name, s.heading, s.agent, s.portal_enabled, s.assurance, c.changed_at, c.account "
+    "SELECT s.name, s.heading, s.agent, s.portal_enabled, s.issuer, s.assurance, "
+    "c.changed_at, c.account "
     f"FROM sites s {_LATEST} "
     'ORDER BY c.changed_at DESC NULLS LAST, s.name COLLATE "C"'
 )
@@ -101,6 +104,13 @@ _LOG = text(
     "INSERT INTO site_changes (account, site, action, changes) "
     "VALUES (:account, :site, :action, CAST(:changes AS jsonb))"
 )
+
+
+class Listing(NamedTuple):
+    """사이트 목록과, 그 줄 가운데 위젯 테스트 페이지에 열림을 물을 사이트(같은 읽기의 값)."""
+
+    sites: SiteList
+    to_check: list[SiteToCheck]
 
 
 class SiteNotFound(Exception):
@@ -129,6 +139,8 @@ def _site_of(row: Mapping[str, object]) -> Site:
         save_number=str(save_number),
         last_changed_at=changed_at if isinstance(changed_at, datetime) else None,
         last_changed_by=account if isinstance(account, str) else None,
+        # 열림은 위젯 테스트 페이지의 서버에 물어야 알고(`portal_check`) 저장소는 묻지 않는다.
+        portal_openness=None,
     )
 
 
@@ -209,23 +221,36 @@ class SiteStore:
     def __init__(self, database: WidgetAdminDatabase) -> None:
         self._database = database
 
-    async def listing(self) -> SiteList:
-        """사이트 목록. 마지막으로 바꾼 때가 가까운 차례이고 기록이 없는 줄은 뒤에 이름 차례다."""
+    async def listing(self) -> Listing:
+        """사이트 목록. 마지막으로 바꾼 때가 가까운 차례이고 기록이 없는 줄은 뒤에 이름 차례다.
+
+        열림은 싣지 않는다(`null`). 위젯 테스트 페이지에 담은 줄의 이름과 발급자와 신원 확인 방식은
+        같은 읽기에서 따로 돌려준다. 목록과 물음이 같은 값을 보게 하려는 것이다.
+        """
         async with self._database.reading() as connection:
             rows = (await connection.execute(_LIST)).mappings().all()
-        return SiteList(
-            sites=[
-                SiteSummary(
-                    name=row["name"],
-                    heading=row["heading"],
-                    agent=row["agent"],
-                    portal_enabled=row["portal_enabled"],
-                    assurance=row["assurance"],
-                    last_changed_at=row["changed_at"],
-                    last_changed_by=row["account"],
-                )
+        return Listing(
+            sites=SiteList(
+                sites=[
+                    SiteSummary(
+                        name=row["name"],
+                        heading=row["heading"],
+                        agent=row["agent"],
+                        portal_enabled=row["portal_enabled"],
+                        issuer=row["issuer"],
+                        assurance=row["assurance"],
+                        last_changed_at=row["changed_at"],
+                        last_changed_by=row["account"],
+                        portal_openness=None,
+                    )
+                    for row in rows
+                ]
+            ),
+            to_check=[
+                SiteToCheck(name=row["name"], issuer=row["issuer"], assurance=row["assurance"])
                 for row in rows
-            ]
+                if row["portal_enabled"]
+            ],
         )
 
     async def read(self, name: str) -> Site | None:

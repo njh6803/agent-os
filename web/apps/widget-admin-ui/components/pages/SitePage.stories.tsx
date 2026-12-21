@@ -6,7 +6,7 @@
 import { semanticColor } from "@agent-os/ui/storybook/expect";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, within } from "storybook/test";
-import { siteFixture } from "../../testing/site";
+import { siteFixture, type Site } from "../../testing/site";
 import { rejectedOf, type StartPreview } from "../../lib/site-form/state";
 import { AccountMenu } from "../organisms/AccountMenu";
 import { DeleteDialog } from "../organisms/DeleteDialog";
@@ -29,10 +29,13 @@ function isSplit(main: HTMLElement): boolean {
 
 function SiteScreen({
   preview,
+  site = siteFixture(),
   leaving = false,
   deleting = false,
 }: {
   readonly preview: StartPreview;
+  /** 고치는 사이트. 정하지 않으면 완성 화면 `mk-site` 의 help-center 다. */
+  readonly site?: Site;
   /** 떠나기 확인 창을 연 채로 그린다. 창은 링크를 눌러야 열려 사진 비교는 이렇게 열어 찍는다. */
   readonly leaving?: boolean;
   /** 지우기 확인 창을 연 채로 그린다. 창은 더 보기 메뉴의 항목을 눌러야 열려 사진 비교는 이렇게 열어 찍는다. */
@@ -44,7 +47,7 @@ function SiteScreen({
       account={<AccountMenu name="ops-lead" adminLink="https://admin.example.com:8443/" />}
     >
       <SiteEditor
-        site={siteFixture()}
+        site={site}
         portalLink={PORTAL}
         preview={preview}
         onSave={() => Promise.resolve({ kind: "failed" })}
@@ -203,6 +206,40 @@ export const PortalTab: Story = {
       "https://help.example.com",
     );
     await expect(canvas.getByRole("radio", { name: /둘 다/ })).toBeChecked();
+  },
+};
+
+/**
+ * 위젯 테스트 페이지가 열지 않는 사이트(완성 화면 `mk-site-broken.dc.html`). 발급자가 사이트 파일에 없다. 머리 아래에 경고 알림이 서서
+ * 까닭과 고치는 법을 적고 끝에 위젯 설정은 그대로 쓰인다고 말한다. 머리에는 위젯 테스트 페이지에서 열기가 없고 더 보기 단추만 있다. 알림은
+ * 탭 줄 위에 서므로 어느 탭에서나 보이고, 이 그림은 고칠 칸이 있는 "위젯 테스트 페이지" 탭을 골랐다.
+ */
+export const Broken: Story = {
+  args: {
+    preview: { tab: "portal" },
+    site: siteFixture({
+      name: "partner-trial",
+      agent: "calc",
+      heading: "파트너 체험",
+      issuer: "https://partner.example",
+      assurance: "anonymous",
+      report_url: "https://agent.example.com/reports/partner-trial.html",
+      last_changed_at: "2026-11-16T09:15:00",
+      last_changed_by: "kim.dev",
+      portal_openness: { state: "closed", reasons: ["issuer_not_in_site_file"] },
+    }),
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const alert = canvas.getByText("위젯 테스트 페이지가 이 사이트를 열지 않는다").closest("div");
+    await expect(alert?.parentElement).toHaveTextContent(
+      "발급자 https://partner.example이 사이트 파일에 없다. 사이트 파일에 그 발급자를 더하고 위젯 테스트 페이지를 다시 띄우거나, 아래 발급자를 고친다. 위젯 설정은 그대로 쓰인다.",
+    );
+    await expect(canvas.queryByRole("link", { name: /위젯 테스트 페이지에서 열기/ })).toBeNull();
+    await expect(canvas.getByRole("button", { name: "더 보기" })).toBeVisible();
+    await expect(canvas.getByRole("textbox", { name: /^발급자/ })).toHaveValue(
+      "https://partner.example",
+    );
   },
 };
 

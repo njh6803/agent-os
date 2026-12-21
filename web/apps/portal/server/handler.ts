@@ -6,7 +6,8 @@
 // 경로는 `GET /` 의 302, 페이지 `GET /portal/`, 메모리의 정적 파일 넷, 글꼴 `GET /portal/fonts/<이름>`, `GET /portal/health`,
 // 사이트마다의 `POST /portal/sites/<이름>/acknowledgement`(쿠키를 남긴다)와 `POST /portal/sites/<이름>/token`(쿠키가 없으면
 // notice-required, 있으면 토큰을 JSON 으로 답한다)이다. 경로의 글자는 `paths.ts` 가
-// 한 곳에서 정한다. 쿠키 값과 토큰은 응답에만 싣고 어디에도 기록하지 않는다(ADR 0050 결정 "기록").
+// 한 곳에서 정한다. 쿠키 값과 토큰은 응답에만 싣고 어디에도 기록하지 않는다(ADR 0050 결정 "기록"). `/portal/` 밖에 `POST
+// /internal/site-openness` 가 하나 더 있다. 위젯 관리 서버가 사이트가 열리는지 묻는 안쪽 길이다.
 //
 // 페이지와 정적 파일은 `Cache-Control: no-cache` 와 내용 해시의 `ETag` 를 달고 조건부 요청에 304 로 답한다. 글꼴 파일은
 // 본문 대신 `file` 에 경로를 돌려주고 `serve.ts` 가 흘려보낸다.
@@ -26,10 +27,12 @@ import {
   REFRESH,
   ROOT,
   SITE_ENDPOINT,
+  SITE_OPENNESS,
   SITES_PREFIX,
   THEME_CSS,
 } from "./paths.ts";
 import type { OpenSite } from "./site-gate.ts";
+import { answerOpenness, parseAskedSites } from "./site-openness.ts";
 import { anonymousSubject, signSiteToken } from "./token.ts";
 
 export interface PortalRequest {
@@ -41,6 +44,8 @@ export interface PortalRequest {
   /** 소문자 이름의 요청 헤더. 같은 이름이 여럿이면 `node:http` 가 이은 한 글이다(`cookie` 는 `; ` 로 잇는다). */
   readonly headers: Readonly<Record<string, string>>;
   readonly cookies: readonly Cookie[];
+  /** 요청 본문의 글. 본문을 읽는 끝점(열림을 알리는 안쪽 길)만 쓰고, 없으면 빈 글이다. */
+  readonly body?: string;
 }
 
 export interface PortalResponse {
@@ -103,6 +108,9 @@ export async function handle(
   }
   if (path === REFRESH) {
     return noStore(await refresh(request, context));
+  }
+  if (path === SITE_OPENNESS) {
+    return noStore(siteOpenness(request, context));
   }
   if (path === ROOT) {
     return request.method === "GET" ? redirectToPage(request) : methodNotAllowed("GET");
@@ -300,6 +308,26 @@ async function me(request: PortalRequest, context: PortalContext): Promise<Porta
       })),
     }),
   );
+}
+
+/**
+ * 위젯 관리 서버가 사이트가 열리는지 묻는 안쪽 길(티켓 16). 브라우저가 부르는 길이 아니고 로그인도 보지 않는다. 브라우저가 붙이는
+ * `Sec-Fetch-Site` 나 `Origin` 이 하나라도 있으면 값이 무엇이든 거절한다(위젯 관리 서버의 안쪽 길과 같은 규칙이다. Node 의 fetch 는
+ * 이 둘을 붙이지 않는다). 처리기는 거절을 메서드와 본문 해석보다 먼저 가려, 브라우저로 닿은 요청의 본문은 해석하지 않는다(본문을 글로 읽어 넘기는 것은 `serve.ts` 이고 상한을 넘은 본문은 거기서 413 으로 끊긴다).
+ * 받은 발급자로 시작 때 읽은 사이트 파일과 개인 키에 대 보고 사이트마다 열림이나 닫힘(까닭)을 답한다. 사이트의 값을 기억하지 않는다.
+ */
+function siteOpenness(request: PortalRequest, context: PortalContext): PortalResponse {
+  if (request.headers["sec-fetch-site"] !== undefined || request.headers["origin"] !== undefined) {
+    return forbiddenOrigin();
+  }
+  if (request.method !== "POST") {
+    return methodNotAllowed("POST");
+  }
+  const asked = parseAskedSites(request.body ?? "");
+  if (asked === undefined) {
+    return respond(400, TEXT, "요청의 꼴이 맞지 않습니다.");
+  }
+  return respond(200, JSON_TYPE, JSON.stringify(answerOpenness(asked, context.judge)));
 }
 
 /**

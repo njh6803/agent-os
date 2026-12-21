@@ -63,6 +63,7 @@ from widget_admin.database import (
 )
 from widget_admin.exit_codes import EXIT_FAILED, EXIT_FINISHED
 from widget_admin.operator_login import AGENT_OS_URL_ENV, parse_agent_os_url
+from widget_admin.portal_check import PORTAL_URL_ENV, parse_portal_url
 from widget_admin.server import create_app
 
 DEFAULT_HOST = "127.0.0.1"
@@ -128,6 +129,17 @@ UNREADABLE_DATABASE_URL_DIAGNOSTIC = (
 NO_AGENT_OS_URL_DIAGNOSTIC = (
     f"{AGENT_OS_URL_ENV} 이 비어 있거나 읽지 못했습니다. widget-admin 의 serve 는 로그인을 확인할"
     " Agent OS 서버의 주소가 있어야 뜹니다.\n"
+    "  http:// 나 https:// 로 시작하는 서버의 주소 하나여야 하고,"
+    " 경로, 사용자 정보, 쿼리, 조각은 들 수 없습니다. 값은 여기 찍지 않습니다.\n"
+    "  단독 배포에서는 compose 가 이 값을 줍니다."
+)
+
+
+# 환경 변수에 값이 있는데 읽지 못했다는 표지. 주소는 `http://` 로 시작하므로 이 값과 겹치지 않는다.
+UNREADABLE_PORTAL_URL = "unreadable"
+UNREADABLE_PORTAL_URL_DIAGNOSTIC = (
+    f"{PORTAL_URL_ENV} 을 읽지 못했습니다. 위젯 테스트 페이지의 서버의 주소는 선택 값이지만"
+    " 적었으면 읽을 수 있어야 뜹니다.\n"
     "  http:// 나 https:// 로 시작하는 서버의 주소 하나여야 하고,"
     " 경로, 사용자 정보, 쿼리, 조각은 들 수 없습니다. 값은 여기 찍지 않습니다.\n"
     "  단독 배포에서는 compose 가 이 값을 줍니다."
@@ -214,6 +226,7 @@ def _serve(host: str, port: int, backups: Path) -> int:
     """
     database_url = _read_database_url()
     agent_os_url = _read_agent_os_url()
+    portal_url = _read_portal_url()
     problems: list[str] = []
     binding = binding_problem(host, str(port), _container_network())
     if binding is not None:
@@ -222,6 +235,8 @@ def _serve(host: str, port: int, backups: Path) -> int:
         problems.append(database_url)
     if agent_os_url is None:
         problems.append(_agent_os_url_problem())
+    if portal_url == UNREADABLE_PORTAL_URL:
+        problems.append(UNREADABLE_PORTAL_URL_DIAGNOSTIC)
     if problems or isinstance(database_url, str) or agent_os_url is None:
         sys.stderr.write("".join(f"{problem}\n" for problem in problems))
         return EXIT_FAILED
@@ -237,6 +252,7 @@ def _serve(host: str, port: int, backups: Path) -> int:
                 database=_build_database(database_url),
                 stderr=sys.stderr,
                 agent_os_url=agent_os_url,
+                portal_url=None if portal_url == UNREADABLE_PORTAL_URL else portal_url,
             ),
             host=host,
             port=port,
@@ -297,6 +313,19 @@ def _read_agent_os_url() -> str | None:
     않는다. 값이 없는 것과 읽지 못한 것은 같은 진단으로 멈춘다. 둘 다 운영자가 같은 자리를 고친다.
     """
     return parse_agent_os_url(os.environ.get(AGENT_OS_URL_ENV, ""))
+
+
+def _read_portal_url() -> str | None:
+    """환경 변수의 위젯 테스트 페이지의 서버 주소를 읽는다. 없으면 `None`, 읽지 못하면 표지.
+
+    `serve` 만 읽는다. 사이트가 위젯 테스트 페이지에서 열리는지 묻는 주소이고 없어도 뜬다(없으면
+    열림을 "확인하지 못했다"로 답한다). 적었는데 읽지 못한 값은 운영자가 잘못 적은 것이라 뜨지
+    않는다.
+    """
+    value = os.environ.get(PORTAL_URL_ENV, "").strip()
+    if not value:
+        return None
+    return parse_portal_url(value) or UNREADABLE_PORTAL_URL
 
 
 def _agent_os_url_problem() -> str:

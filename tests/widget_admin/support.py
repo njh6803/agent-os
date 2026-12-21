@@ -21,6 +21,7 @@ from tools.database_for_tests import ScopedDatabase
 from widget_admin.database import DatabaseUrl, WidgetAdminDatabase, parse_database_url
 from widget_admin.main import main as real_main
 from widget_admin.operator_login import AgentOsLogin
+from widget_admin.portal_check import PortalCheck
 from widget_admin.server import create_app
 
 # 시험이 짧게 주는 다시 시도 시간과 시도 하나의 제한 시간. 기본값(30초, 5초)을 쓰면 시험이 느리다.
@@ -147,10 +148,19 @@ SITES = "/operator/sites"
 
 @asynccontextmanager
 async def operator(
-    opened: WidgetAdminDatabase, agent_os: AgentOsStub
+    opened: WidgetAdminDatabase,
+    agent_os: AgentOsStub,
+    *,
+    portal_url: str | None = None,
+    portal_timeout: float = PATIENT_ATTEMPT,
 ) -> AsyncGenerator[AsyncClient]:
-    """로그인한 운영자의 쿠키를 싣고 Agent OS 대역을 부르는 클라이언트."""
-    async with client_for(opened, agent_os_url=agent_os.url) as client:
+    """로그인한 운영자의 쿠키를 싣고 Agent OS 대역을 부르는 클라이언트.
+
+    위젯 테스트 페이지의 서버의 주소를 주면 사이트의 열림을 그 주소에 묻고, 주지 않으면 묻지 않는다.
+    """
+    async with client_for(
+        opened, agent_os_url=agent_os.url, portal_url=portal_url, portal_timeout=portal_timeout
+    ) as client:
         client.headers.update(OPERATOR_HEADERS)
         yield client
 
@@ -203,6 +213,8 @@ async def client_for(
     *,
     agent_os_url: str = UNUSED_AGENT_OS,
     login_timeout: float = PATIENT_ATTEMPT,
+    portal_url: str | None = None,
+    portal_timeout: float = PATIENT_ATTEMPT,
 ) -> AsyncGenerator[AsyncClient]:
     """지은 앱을 `ASGITransport` 로 부르는 클라이언트."""
     app = create_app(
@@ -210,6 +222,8 @@ async def client_for(
         stderr=stderr or io.StringIO(),
         agent_os_url=agent_os_url,
         login_timeout=login_timeout,
+        portal_url=portal_url,
+        portal_timeout=portal_timeout,
     )
     async with client_of(app) as client:
         yield client
@@ -226,11 +240,14 @@ async def client_of(app: FastAPI) -> AsyncGenerator[AsyncClient]:
     transport = ASGITransport(app=app)
     login = app.state.operator_login
     assert isinstance(login, AgentOsLogin)
+    portal = app.state.portal_check
+    assert isinstance(portal, PortalCheck)
     try:
         async with AsyncClient(transport=transport, base_url="http://widget-admin.test") as client:
             yield client
     finally:
         await login.close()
+        await portal.close()
 
 
 def database_url(value: str) -> DatabaseUrl:

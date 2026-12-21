@@ -11,6 +11,16 @@
         "title": "Assurance",
         "type": "string"
       },
+      "ClosedReason": {
+        "description": "사이트가 위젯 테스트 페이지에서 닫히는 까닭. 이름은 위젯 테스트 페이지의 서버 로그에도\n남는다.",
+        "enum": [
+          "issuer_not_in_site_file",
+          "origin_not_allowed",
+          "key_mismatch"
+        ],
+        "title": "ClosedReason",
+        "type": "string"
+      },
       "ErrorCode": {
         "description": "에러 봉투의 어휘. 표 안의 상태 코드와 1:1 이다.",
         "enum": [
@@ -146,6 +156,47 @@
         "title": "OperatorMe",
         "type": "object"
       },
+      "PortalClosed": {
+        "additionalProperties": false,
+        "description": "위젯 테스트 페이지가 그 사이트를 열지 않는다. 까닭이 하나 이상 붙는다.",
+        "properties": {
+          "reasons": {
+            "items": {
+              "$ref": "#/components/schemas/ClosedReason"
+            },
+            "minItems": 1,
+            "title": "Reasons",
+            "type": "array"
+          },
+          "state": {
+            "const": "closed",
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "reasons"
+        ],
+        "title": "PortalClosed",
+        "type": "object"
+      },
+      "PortalOpen": {
+        "additionalProperties": false,
+        "description": "위젯 테스트 페이지가 그 사이트를 연다.",
+        "properties": {
+          "state": {
+            "const": "open",
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state"
+        ],
+        "title": "PortalOpen",
+        "type": "object"
+      },
       "PortalSettings": {
         "additionalProperties": false,
         "description": "위젯 테스트 페이지에 담은 사이트의 목록. 사이트 이름의 오름차순이다.",
@@ -205,6 +256,22 @@
         "title": "PortalSite",
         "type": "object"
       },
+      "PortalUnknown": {
+        "additionalProperties": false,
+        "description": "위젯 테스트 페이지에 묻지 못했거나 답을 읽지 못해 열리는지 확인하지 못했다.",
+        "properties": {
+          "state": {
+            "const": "unknown",
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state"
+        ],
+        "title": "PortalUnknown",
+        "type": "object"
+      },
       "Reason": {
         "description": "거절 한 줄의 까닭 이름.",
         "enum": [
@@ -222,7 +289,7 @@
       },
       "Site": {
         "additionalProperties": false,
-        "description": "사이트 하나. 모든 칸과 저장 번호와 마지막으로 바꾼 때와 계정이다.",
+        "description": "사이트 하나. 모든 칸과 저장 번호와 마지막으로 바꾼 때와 계정과 열림이다.",
         "properties": {
           "agent": {
             "anyOf": [
@@ -422,6 +489,35 @@
             "title": "Portal Enabled",
             "type": "boolean"
           },
+          "portal_openness": {
+            "anyOf": [
+              {
+                "discriminator": {
+                  "mapping": {
+                    "closed": "#/components/schemas/PortalClosed",
+                    "open": "#/components/schemas/PortalOpen",
+                    "unknown": "#/components/schemas/PortalUnknown"
+                  },
+                  "propertyName": "state"
+                },
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/PortalOpen"
+                  },
+                  {
+                    "$ref": "#/components/schemas/PortalClosed"
+                  },
+                  {
+                    "$ref": "#/components/schemas/PortalUnknown"
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Portal Openness"
+          },
           "report_url": {
             "anyOf": [
               {
@@ -480,7 +576,8 @@
           "name",
           "save_number",
           "last_changed_at",
-          "last_changed_by"
+          "last_changed_by",
+          "portal_openness"
         ],
         "title": "Site",
         "type": "object"
@@ -738,6 +835,76 @@
         "title": "SiteList",
         "type": "object"
       },
+      "SiteOpenness": {
+        "additionalProperties": false,
+        "description": "물은 사이트 하나의 답. 위젯 테스트 페이지의 서버가 정하므로 열림과 닫힘 둘뿐이다.",
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "openness": {
+            "discriminator": {
+              "mapping": {
+                "closed": "#/components/schemas/PortalClosed",
+                "open": "#/components/schemas/PortalOpen"
+              },
+              "propertyName": "state"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PortalOpen"
+              },
+              {
+                "$ref": "#/components/schemas/PortalClosed"
+              }
+            ],
+            "title": "Openness"
+          }
+        },
+        "required": [
+          "name",
+          "openness"
+        ],
+        "title": "SiteOpenness",
+        "type": "object"
+      },
+      "SiteOpennessAnswer": {
+        "additionalProperties": false,
+        "description": "위젯 테스트 페이지의 서버가 답하는 사이트마다의 열림. 받은 사이트의 이름만 싣는다.",
+        "properties": {
+          "sites": {
+            "items": {
+              "$ref": "#/components/schemas/SiteOpenness"
+            },
+            "title": "Sites",
+            "type": "array"
+          }
+        },
+        "required": [
+          "sites"
+        ],
+        "title": "SiteOpennessAnswer",
+        "type": "object"
+      },
+      "SiteOpennessRequest": {
+        "additionalProperties": false,
+        "description": "위젯 테스트 페이지의 서버에 보내는 물음. 사이트의 목록이다.",
+        "properties": {
+          "sites": {
+            "items": {
+              "$ref": "#/components/schemas/SiteToCheck"
+            },
+            "title": "Sites",
+            "type": "array"
+          }
+        },
+        "required": [
+          "sites"
+        ],
+        "title": "SiteOpennessRequest",
+        "type": "object"
+      },
       "SiteSummary": {
         "additionalProperties": false,
         "description": "사이트 목록의 줄 하나.",
@@ -774,6 +941,17 @@
             ],
             "title": "Heading"
           },
+          "issuer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Issuer"
+          },
           "last_changed_at": {
             "anyOf": [
               {
@@ -804,6 +982,35 @@
           "portal_enabled": {
             "title": "Portal Enabled",
             "type": "boolean"
+          },
+          "portal_openness": {
+            "anyOf": [
+              {
+                "discriminator": {
+                  "mapping": {
+                    "closed": "#/components/schemas/PortalClosed",
+                    "open": "#/components/schemas/PortalOpen",
+                    "unknown": "#/components/schemas/PortalUnknown"
+                  },
+                  "propertyName": "state"
+                },
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/PortalOpen"
+                  },
+                  {
+                    "$ref": "#/components/schemas/PortalClosed"
+                  },
+                  {
+                    "$ref": "#/components/schemas/PortalUnknown"
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Portal Openness"
           }
         },
         "required": [
@@ -811,11 +1018,37 @@
           "heading",
           "agent",
           "portal_enabled",
+          "issuer",
           "assurance",
           "last_changed_at",
-          "last_changed_by"
+          "last_changed_by",
+          "portal_openness"
         ],
         "title": "SiteSummary",
+        "type": "object"
+      },
+      "SiteToCheck": {
+        "additionalProperties": false,
+        "description": "열리는지 물을 사이트 하나. 사이트 이름, 발급자, 신원 확인 방식이다.",
+        "properties": {
+          "assurance": {
+            "$ref": "#/components/schemas/Assurance"
+          },
+          "issuer": {
+            "title": "Issuer",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "issuer",
+          "assurance"
+        ],
+        "title": "SiteToCheck",
         "type": "object"
       },
       "SiteUpdate": {

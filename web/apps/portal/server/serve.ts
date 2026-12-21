@@ -40,14 +40,55 @@ function flatten(headers: IncomingHttpHeaders): Record<string, string> {
   return flat;
 }
 
-function toRequest(incoming: IncomingMessage): PortalRequest {
+/**
+ * 읽는 본문의 상한(바이트). 모든 요청의 본문을 이 상한까지 읽고, 넘으면 처리기를 부르지 않고 413 으로 답한다(그래서 브라우저 머리를 단
+ * 요청이 큰 본문을 달고 오면 처리기의 403 이 아니라 413 이 난다. 둘 다 거절이다). 본문을 쓰는 끝점은 열림을 묻는 안쪽 길 하나이고 그
+ * 물음은 이보다 훨씬 작다.
+ */
+export const MAX_BODY_BYTES = 1024 * 1024;
+
+/** 본문이 상한을 넘었다는 표지. 처리기를 부르지 않고 413 으로 답한다. */
+const TOO_LARGE = Symbol("too-large");
+
+/**
+ * 본문을 글로 읽는다. 상한을 넘으면 쌓은 것을 버리고 나머지는 쌓지 않고 흘려보내 끝까지 받은 뒤 표지를 낸다(넘는 본문을 메모리에
+ * 쌓지 않는다. 읽다 멈추면 스트림이 소켓을 끊어 413 응답이 나가지 못한다). 느린 큰 본문이 연결을 오래 쥐는 것은 따로 막지 않는다.
+ * 방문자 쪽 nginx 가 1m 에서 끊고 안쪽 길은 같은 네트워크에서만 닿으며, 그 밖은 Node 의 기본 요청 제한 시간이 끊는다.
+ */
+function readBody(incoming: IncomingMessage): Promise<string | typeof TOO_LARGE> {
+  return new Promise((resolve, reject) => {
+    const chunks: Buffer[] = [];
+    let size = 0;
+    incoming.on("data", (chunk: Buffer) => {
+      size += chunk.length;
+      if (size > MAX_BODY_BYTES) {
+        chunks.length = 0;
+      } else {
+        chunks.push(chunk);
+      }
+    });
+    incoming.once("end", () => {
+      resolve(size > MAX_BODY_BYTES ? TOO_LARGE : Buffer.concat(chunks).toString("utf8"));
+    });
+    incoming.once("error", reject);
+  });
+}
+
+function toRequest(incoming: IncomingMessage, body: string): PortalRequest {
   return {
     method: incoming.method ?? "GET",
     ...splitTarget(incoming.url),
     headers: flatten(incoming.headers),
     cookies: parseCookieHeader(incoming.headers.cookie),
+    body,
   };
 }
+
+const PAYLOAD_TOO_LARGE: PortalResponse = {
+  status: 413,
+  headers: { "Content-Type": "text/plain; charset=utf-8", "X-Content-Type-Options": "nosniff" },
+  body: "요청이 너무 큽니다.",
+};
 
 /**
  * 처리기가 던져도 그 요청만 500 으로 답한다. 던진 예외를 그대로 두면 프로세스가 죽어 요청 하나가 모든 사이트의 서비스를
@@ -55,7 +96,8 @@ function toRequest(incoming: IncomingMessage): PortalRequest {
  */
 async function answer(handler: Handler, incoming: IncomingMessage): Promise<PortalResponse> {
   try {
-    return await handler(toRequest(incoming));
+    const body = await readBody(incoming);
+    return body === TOO_LARGE ? PAYLOAD_TOO_LARGE : await handler(toRequest(incoming, body));
   } catch (error: unknown) {
     logFailure(error);
     return SERVER_ERROR;

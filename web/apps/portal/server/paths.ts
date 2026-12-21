@@ -13,6 +13,11 @@ export const ME = "/portal/me";
 /** 갱신. 받은 로그인 쿠키를 Agent OS 의 갱신에 전하고 그 `Set-Cookie` 를 줄마다 되돌린다. */
 export const REFRESH = "/portal/refresh";
 export const FONTS_PREFIX = "/portal/fonts/";
+/**
+ * 위젯 관리 서버가 사이트가 열리는지 묻는 안쪽 길. `/portal/` 밖에 둔다. 프록시가 위젯 테스트 페이지의 서버로 넘기는 것은 `/` 와
+ * `/portal/` 아래뿐이라 밖에서 닿지 않는다. 브라우저의 페이지 스크립트가 부르는 길이 아니어서 `browser/portal.ts` 에는 없다.
+ */
+export const SITE_OPENNESS = "/internal/site-openness";
 
 /** 메모리의 글로 내는 정적 파일 넷. 페이지가 링크로 든다. */
 export const PAGE_SCRIPT = "/portal/portal.js";

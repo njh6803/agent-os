@@ -3,7 +3,7 @@
  * 읽지 않고 소켓도 쓰지 않는다. 사이트의 값은 요청마다 위젯 관리 서버에서 받아 오므로(`widget-admin.ts`) 판정도 요청마다 한다. 같은
  * 함수를 위젯 관리 서버에 열림을 알리는 안쪽 길(티켓 16)이 쓴다. 두 자리가 같은 사이트를 다르게 판정하지 않게 하기 위해서다.
  *
- * 까닭은 셋이다. 이 이름은 로그에 남고, 열림을 알리는 안쪽 길(티켓 16)이 위젯 관리 서버의 계약에 더할 때도 같은 글자를 쓴다.
+ * 까닭은 셋이다. 이 이름은 로그에 남고, 열림을 알리는 안쪽 길(티켓 16)이 위젯 관리 서버의 계약(`ClosedReason`)에서 가져온 같은 글자다.
  * - `issuer_not_in_site_file`: 그 발급자를 가진 사이트가 사이트 파일에 없다. 다른 까닭은 사이트 파일의 그 사이트가 있어야 볼 수
  *   있어 이 까닭이 있으면 이것 하나만 낸다.
  * - `origin_not_allowed`: 위젯 테스트 페이지의 공개 출처가 그 사이트의 허용 출처에 없다.
@@ -17,12 +17,22 @@
 
 import { createPrivateKey, createPublicKey, type KeyObject } from "node:crypto";
 import type { Site, SiteFile } from "@agent-os/site-file";
+import type { components } from "@agent-os/widget-admin-client/internal";
 import type { PortalSiteSettings } from "./widget-admin.ts";
 
 export type PrivateKeyRead = { readonly key: KeyObject } | { readonly problem: string };
 
-export const REASONS = ["issuer_not_in_site_file", "origin_not_allowed", "key_mismatch"] as const;
-export type Reason = (typeof REASONS)[number];
+/**
+ * 까닭의 이름은 위젯 관리 서버의 계약(`ClosedReason`)이 정한 글자다. 이름을 계약에서 가져와, 계약에서 바뀌면 이 파일의 타입
+ * 검사가 빨개진다. 아래 목록에 계약에 없는 이름이 있으면 여기서, 계약에만 있는 이름이 빠졌으면 `site-check.test.ts` 의 타입
+ * 시험에서 컴파일되지 않는다.
+ */
+export type Reason = components["schemas"]["ClosedReason"];
+export const REASONS = [
+  "issuer_not_in_site_file",
+  "origin_not_allowed",
+  "key_mismatch",
+] as const satisfies readonly Reason[];
 
 /** 판정이 사이트의 값과 함께 받는 것. 뜰 때 읽은 사이트 파일과 설정의 공개 출처, kid 와 개인 키다. */
 export interface JudgeBasis {

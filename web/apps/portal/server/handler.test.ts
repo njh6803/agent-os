@@ -23,7 +23,9 @@ import { createAgentOs } from "./agent-os.ts";
 import type { PortalContext } from "./context.ts";
 import type { Cookie } from "./cookies.ts";
 import { handle, type PortalRequest, type PortalResponse } from "./handler.ts";
+import { judgeSite } from "./site-check.ts";
 import { createSiteGate } from "./site-gate.ts";
+import { MAX_ASKED_SITES } from "./site-openness.ts";
 import { createWidgetAdmin } from "./widget-admin.ts";
 
 const ORIGIN = "http://portal.localhost:8080";
@@ -88,6 +90,7 @@ function context(overrides: Partial<PortalContext> = {}): PortalContext {
       createWidgetAdmin(widgetAdminStub.url, TIMEOUT_MS),
       judgeBasis(FILE_SITES),
     ),
+    judge: (site) => judgeSite(site, judgeBasis(FILE_SITES)),
     assets: testAssets(),
     agentOs: createAgentOs(stub.url, TIMEOUT_MS),
     now: () => NOW_MS,
@@ -110,6 +113,8 @@ interface Extras {
   readonly signedOut?: boolean;
   /** 물음표를 포함한 질의. 주지 않으면 비어 있다. */
   readonly query?: string;
+  /** 요청 본문의 글. 주지 않으면 본문이 없다. */
+  readonly body?: string;
 }
 
 function request(method: string, path: string, extras: Extras = {}): PortalRequest {
@@ -119,6 +124,7 @@ function request(method: string, path: string, extras: Extras = {}): PortalReque
     query: extras.query ?? "",
     headers: extras.headers ?? {},
     cookies: [...(extras.signedOut === true ? [] : LOGIN), ...(extras.cookies ?? [])],
+    ...(extras.body === undefined ? {} : { body: extras.body }),
   };
 }
 
@@ -1288,5 +1294,164 @@ test("표식을 넣은 쿠키로 모든 경로를 부른 뒤 로그에 표식과
   const logged = lines.join("\n");
   for (const secret of [MARKER, OPERATOR_NAME, "at-value", "rt-value"]) {
     expect(logged, secret).not.toContain(secret);
+  }
+});
+
+// 위젯 관리 서버가 사이트가 열리는지 묻는 안쪽 길(`POST /internal/site-openness`, 티켓 16).
+const OPENNESS = "/internal/site-openness";
+
+function asking(...sites: readonly { name: string; issuer: string }[]): string {
+  return JSON.stringify({ sites: sites.map((site) => ({ ...site, assurance: "anonymous" })) });
+}
+
+test("열림을 묻는 길은 사이트마다 열림이나 닫힘과 까닭을 답하고 캐시하지 않는다", async () => {
+  const body = asking(
+    { name: "demo", issuer: "https://demo.example" },
+    { name: "ghost", issuer: "https://ghost.example" },
+  );
+
+  const response = await call("POST", OPENNESS, { body, signedOut: true });
+
+  expect(response.status).toBe(200);
+  expect(response.headers["Content-Type"]).toBe("application/json");
+  expect(response.headers["Cache-Control"]).toBe("no-store");
+  expect(json(response)).toEqual({
+    sites: [
+      { name: "demo", openness: { state: "open" } },
+      { name: "ghost", openness: { state: "closed", reasons: ["issuer_not_in_site_file"] } },
+    ],
+  });
+});
+
+test("열림을 묻는 길은 위젯 테스트 페이지가 사이트를 열 때와 같은 판정을 낸다", async () => {
+  // demo 는 허용 출처가 어긋나고 wide 는 맞으며 gate 는 사이트 파일에 없다.
+  const file = [
+    fileSite({ issuer: "https://demo.example", allowedOrigins: ["https://elsewhere.example"] }),
+    fileSite({ issuer: "https://wide.example" }),
+  ];
+  const ctx = context({
+    sites: createSiteGate(createWidgetAdmin(widgetAdminStub.url, TIMEOUT_MS), judgeBasis(file)),
+    judge: (site) => judgeSite(site, judgeBasis(file)),
+  });
+  vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+  const opened = await ctx.sites.open();
+  const answered = await call(
+    "POST",
+    OPENNESS,
+    { body: asking(...STUB_SITES.map(({ name, issuer }) => ({ name, issuer }))) },
+    ctx,
+  );
+
+  expect(opened.kind === "ok" ? opened.sites.map((site) => site.name) : []).toEqual(["wide"]);
+  expect(json(answered)).toEqual({
+    sites: [
+      { name: "demo", openness: { state: "closed", reasons: ["origin_not_allowed"] } },
+      { name: "wide", openness: { state: "open" } },
+      { name: "gate", openness: { state: "closed", reasons: ["issuer_not_in_site_file"] } },
+    ],
+  });
+});
+
+test("열림을 묻는 길은 브라우저의 머리가 하나라도 있으면 값과 상관없이 거절한다", async () => {
+  const body = asking({ name: "demo", issuer: "https://demo.example" });
+  const browserHeaders = [
+    { "sec-fetch-site": "same-origin" },
+    { "sec-fetch-site": "cross-site" },
+    { origin: ORIGIN },
+    { origin: "null" },
+    fromOrigin(),
+  ];
+
+  for (const headers of browserHeaders) {
+    const response = await call("POST", OPENNESS, { headers, body });
+
+    expect(response.status, JSON.stringify(headers)).toBe(403);
+    expect(response.body).toBe(ORIGIN_REFUSED);
+  }
+});
+
+test("열림을 묻는 길은 브라우저의 머리가 있으면 메서드나 본문이 틀려도 같은 403 이다", async () => {
+  const headers = { "sec-fetch-site": "same-origin" };
+
+  expect((await call("GET", OPENNESS, { headers })).status).toBe(403);
+  expect((await call("POST", OPENNESS, { headers, body: "꼴이 아니다" })).status).toBe(403);
+});
+
+test("열림을 묻는 길은 POST 만 받는다", async () => {
+  for (const method of ["GET", "PUT", "DELETE"]) {
+    const response = await call(method, OPENNESS);
+
+    expect(response.status, method).toBe(405);
+    expect(response.headers["Allow"]).toBe("POST");
+  }
+});
+
+test("열림을 묻는 길은 꼴이 맞지 않는 본문을 400 으로 거절한다", async () => {
+  const tooMany = JSON.stringify({
+    sites: Array.from({ length: MAX_ASKED_SITES + 1 }, (_unused, index) => ({
+      name: `site-${String(index)}`,
+      issuer: `https://site-${String(index)}.example`,
+    })),
+  });
+  const bodies = [
+    undefined,
+    "",
+    "JSON 이 아니다",
+    "[]",
+    "{}",
+    '{"sites":"목록이 아니다"}',
+    '{"sites":[1]}',
+    '{"sites":[{"name":"demo"}]}',
+    '{"sites":[{"name":1,"issuer":"https://demo.example"}]}',
+    tooMany,
+  ];
+
+  for (const body of bodies) {
+    const response = await call("POST", OPENNESS, body === undefined ? {} : { body });
+
+    expect(response.status, String(body).slice(0, 40)).toBe(400);
+  }
+});
+
+test("열림을 묻는 길은 빈 목록에 빈 목록으로 답한다", async () => {
+  const response = await call("POST", OPENNESS, { body: asking() });
+
+  expect(response.status).toBe(200);
+  expect(json(response)).toEqual({ sites: [] });
+});
+
+test("열림을 묻는 길은 로그인도 위젯 관리 서버도 부르지 않고 앞서 받은 값을 기억하지 않는다", async () => {
+  const body = asking({ name: "demo", issuer: "https://demo.example" });
+  const before = await call("POST", OPENNESS, { body });
+  const drifted = context({
+    judge: (site) => judgeSite(site, judgeBasis([fileSite({ issuer: "https://other.example" })])),
+  });
+
+  const after = await call("POST", OPENNESS, { body }, drifted);
+
+  expect(json(before)).toEqual({ sites: [{ name: "demo", openness: { state: "open" } }] });
+  expect(json(after)).toEqual({
+    sites: [{ name: "demo", openness: { state: "closed", reasons: ["issuer_not_in_site_file"] } }],
+  });
+  expect(stub.requests).toEqual([]);
+  expect(widgetAdminStub.requests).toEqual([]);
+});
+
+test("열림을 묻는 길의 답과 로그에 개인 키와 공개 키와 audience 가 없다", async () => {
+  const lines: string[] = [];
+  for (const method of ["log", "info", "warn", "error", "debug"] as const) {
+    vi.spyOn(console, method).mockImplementation((...args: unknown[]) => {
+      lines.push(args.map(String).join(" "));
+    });
+  }
+
+  const response = await call("POST", OPENNESS, {
+    body: asking({ name: "wide", issuer: "https://wide.example" }),
+  });
+
+  const everything = `${response.body}\n${lines.join("\n")}`;
+  for (const secret of ["wide-aud", "BEGIN", "portal-1"]) {
+    expect(everything, secret).not.toContain(secret);
   }
 });

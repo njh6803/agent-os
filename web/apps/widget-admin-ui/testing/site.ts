@@ -36,6 +36,8 @@ export function siteFixture(overrides: Partial<Site> = {}): Site {
     save_number: "7",
     last_changed_at: "2026-11-16T10:42:00",
     last_changed_by: "ops-lead",
+    // 위젯 테스트 페이지에 담은 사이트는 열린다. 담지 않은 사이트는 열림을 묻지 않아 비어 있다.
+    portal_openness: overrides.portal_enabled === false ? null : { state: "open" },
     ...overrides,
   };
 }

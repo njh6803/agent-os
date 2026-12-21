@@ -10,7 +10,8 @@ import { randomBytes } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { request as httpsRequest } from "node:https";
 import { dirname, join } from "node:path";
-import { expect, test } from "@playwright/test";
+import { siteSaveBody } from "@agent-os/e2e-stack";
+import { expect, test, type APIRequestContext } from "@playwright/test";
 import { signedDirectToken } from "./direct.ts";
 import { Compose, repositoryName, run, succeed } from "./docker.ts";
 import {
@@ -603,6 +604,160 @@ test("위젯 관리 화면용 포트 8444 는 방문자용 경로와 관리 화�
   for (const path of ["/widget", "/portal/health", "/api/plugins"]) {
     const response = await request.get(`${WIDGET_ADMIN_UI_ORIGIN}${path}`);
     expect(response.status(), path).toBe(404);
+  }
+});
+
+// 위젯 테스트 페이지의 서버 안에서 안쪽 길(`/internal/site-openness`)을 두 번 부르는 노드 스크립트다. 한 번은 평범한 요청이고 한 번은
+// 브라우저가 보내는 `Origin` 머리를 단 요청이다. 두 답의 상태와 본문을 한 줄의 JSON 으로 찍는다.
+const ASK_OPENNESS_INSIDE_PORTAL = `
+const http = require("node:http");
+const body = JSON.stringify({ sites: [{ name: "${PREVIEW_SITE}", issuer: "https://preview.standalone.e2e.example" }] });
+const send = (extra) => new Promise((resolve, reject) => {
+  const headers = { "content-type": "application/json", "content-length": Buffer.byteLength(body), ...extra };
+  const call = http.request({ host: "127.0.0.1", port: 3000, path: "/internal/site-openness", method: "POST", headers }, (response) => {
+    let text = "";
+    response.on("data", (chunk) => { text += chunk; });
+    response.on("end", () => resolve({ status: response.statusCode, text }));
+  });
+  call.on("error", reject);
+  call.end(body);
+});
+(async () => {
+  console.log(JSON.stringify({ plain: await send({}), browser: await send({ origin: "https://other.example" }) }));
+})();
+`;
+
+test("위젯 테스트 페이지의 안쪽 길은 방문자용 포트와 8444 에서 프록시가 404 로 끊고, 서버 안에서는 닿아 브라우저의 요청만 거절한다", async () => {
+  for (const port of [443, 8444]) {
+    const response = await rawGet("/internal/site-openness", port);
+    expect(response.status, `${String(port)} 의 상태`).toBe(404);
+    expect(response.headers["x-request-id"], `${String(port)} 의 X-Request-Id`).toBeUndefined();
+    expect(response.body, `${String(port)} 의 본문`).not.toContain('"sites"');
+  }
+
+  // 양성 대조. 같은 길이 위젯 테스트 페이지의 서버 안에서는 열려 있어야 위의 404 가 프록시의 끊음임을 읽는다.
+  const printed = await compose().inService("portal", ["node", "-e", ASK_OPENNESS_INSIDE_PORTAL]);
+  const answers: unknown = JSON.parse(printed.trim());
+  expect(answers).toMatchObject({
+    plain: {
+      status: 200,
+      text: expect.stringContaining(`"name":"${PREVIEW_SITE}"`),
+    },
+    browser: { status: 403 },
+  });
+  expect(answers).toMatchObject({ plain: { text: expect.stringContaining('"state":"open"') } });
+});
+
+/** 사이트 하나의 답에서 저장 번호를 읽는다. 지우는 요청이 싣는 값이다. */
+function saveNumberOf(site: unknown): string {
+  if (
+    typeof site !== "object" ||
+    site === null ||
+    !("save_number" in site) ||
+    typeof site.save_number !== "string"
+  ) {
+    throw new Error("사이트의 답에 저장 번호가 없다");
+  }
+  return site.save_number;
+}
+
+interface OperatorSite {
+  readonly name: string;
+  readonly portal_openness: { readonly state: string; readonly reasons?: readonly string[] } | null;
+}
+
+/** 위젯 관리 화면의 중계를 거쳐 사이트 목록을 읽는다. 위젯 관리 서버가 운영자의 로그인 쿠키로 답한다. */
+async function operatorSites(
+  request: APIRequestContext,
+  cookie: string,
+): Promise<readonly OperatorSite[]> {
+  const response = await request.get(`${WIDGET_ADMIN_UI_ORIGIN}/operator/sites`, {
+    headers: { Cookie: cookie },
+  });
+  expect(response.status()).toBe(200);
+  const parsed: unknown = await response.json();
+  if (typeof parsed !== "object" || parsed === null || !("sites" in parsed)) {
+    throw new Error("사이트 목록의 답이 꼴에 맞지 않는다");
+  }
+  const list: unknown = parsed.sites;
+  if (!Array.isArray(list)) {
+    throw new Error("사이트 목록의 답에 sites 가 없다");
+  }
+  const items: readonly unknown[] = list;
+  return items.map((item) => {
+    if (
+      typeof item === "object" &&
+      item !== null &&
+      "name" in item &&
+      typeof item.name === "string" &&
+      "portal_openness" in item
+    ) {
+      const openness = item.portal_openness;
+      if (openness === null) {
+        return { name: item.name, portal_openness: null };
+      }
+      if (
+        typeof openness === "object" &&
+        "state" in openness &&
+        typeof openness.state === "string"
+      ) {
+        const reasons =
+          "reasons" in openness && Array.isArray(openness.reasons)
+            ? openness.reasons.filter((reason): reason is string => typeof reason === "string")
+            : undefined;
+        return { name: item.name, portal_openness: { state: openness.state, reasons } };
+      }
+    }
+    throw new Error(`사이트 줄을 읽지 못했다: ${JSON.stringify(item)}`);
+  });
+}
+
+test("위젯 관리 서버가 위젯 테스트 페이지의 서버에 물어 담은 사이트는 열림을, 사이트 파일에 없는 발급자는 닫힘과 까닭을 목록에 싣는다", async ({
+  request,
+}) => {
+  const cookie = await operatorCookieHeader(request);
+  const closedName = "e2e-closed";
+  const headers = { Cookie: cookie };
+  try {
+    // 사이트 파일에 없는 발급자로 담은 사이트를 등록한다. 저장은 되고 위젯 테스트 페이지만 그 사이트를 열지 않는다.
+    const created = await request.post(`${WIDGET_ADMIN_UI_ORIGIN}/operator/sites`, {
+      headers,
+      data: siteSaveBody({
+        name: closedName,
+        agent: FIXTURE_AGENT,
+        heading: "닫힌 사이트",
+        theme: "jacho",
+        noticeFull: "이 위젯에서 보낸 질문은 기록됩니다.",
+        portal: { issuer: "https://closed.standalone.e2e.example", assurance: "anonymous" },
+      }),
+    });
+    expect(created.status()).toBe(201);
+    expect(await created.json()).toMatchObject({
+      name: closedName,
+      portal_openness: { state: "closed", reasons: ["issuer_not_in_site_file"] },
+    });
+
+    const listed = new Map((await operatorSites(request, cookie)).map((site) => [site.name, site]));
+    // 준비가 담은 사이트는 사이트 파일에 있는 발급자라 열린다. 담지 않은 사이트는 열림을 묻지 않아 비어 있다.
+    expect(listed.get(PREVIEW_SITE)?.portal_openness).toEqual({ state: "open" });
+    expect(listed.get(closedName)?.portal_openness).toEqual({
+      state: "closed",
+      reasons: ["issuer_not_in_site_file"],
+    });
+    // 목록에서 그 사이트가 빠져도 지나지 않게 먼저 있는지를 본다.
+    expect(listed.has(WIDGET_SITE)).toBe(true);
+    expect(listed.get(WIDGET_SITE)?.portal_openness ?? null).toBeNull();
+  } finally {
+    const read = await request.get(`${WIDGET_ADMIN_UI_ORIGIN}/operator/sites/${closedName}`, {
+      headers,
+    });
+    if (read.status() === 200) {
+      const saveNumber = saveNumberOf(await read.json());
+      await request.delete(
+        `${WIDGET_ADMIN_UI_ORIGIN}/operator/sites/${closedName}?save_number=${saveNumber}`,
+        { headers },
+      );
+    }
   }
 });
 

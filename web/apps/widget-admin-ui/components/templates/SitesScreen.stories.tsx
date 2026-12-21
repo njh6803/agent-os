@@ -31,45 +31,55 @@ const SITES: SiteListProps["data"] = [
     heading: "고객센터 도우미",
     agent: "support-bot",
     portal_enabled: true,
+    issuer: "https://help.example.com",
     assurance: "both",
     last_changed_at: "2026-11-16T10:42:00Z",
     last_changed_by: "ops-lead",
+    portal_openness: { state: "open" },
   },
   {
     name: "partner-trial",
     heading: "파트너 체험",
     agent: "calc",
     portal_enabled: true,
+    issuer: "https://partner.example",
     assurance: "login",
     last_changed_at: "2026-11-16T09:15:00Z",
     last_changed_by: "kim.dev",
+    portal_openness: { state: "open" },
   },
   {
     name: "demo",
     heading: "Agent OS 데모",
     agent: "support-bot",
     portal_enabled: true,
+    issuer: "https://demo.example.com",
     assurance: "anonymous",
     last_changed_at: "2026-11-15T18:20:00Z",
     last_changed_by: "ops-lead",
+    portal_openness: { state: "open" },
   },
   {
     name: "shop",
     heading: null,
     agent: "support-bot",
     portal_enabled: false,
+    issuer: null,
     assurance: null,
     last_changed_at: "2026-11-14T11:30:00Z",
     last_changed_by: "ops-lead",
+    portal_openness: null,
   },
   {
     name: "legacy-intranet",
     heading: "사내 도우미",
     agent: "helpdesk",
     portal_enabled: false,
+    issuer: null,
     assurance: null,
     last_changed_at: null,
     last_changed_by: null,
+    portal_openness: null,
   },
 ];
 
@@ -145,6 +155,57 @@ export const FilledDark: Story = {
     await expect(
       within(canvasElement).getByRole("heading", { level: 1, name: "사이트" }),
     ).toBeVisible();
+  },
+};
+
+/**
+ * 위젯 테스트 페이지가 열지 않는 사이트가 있을 때(완성 화면 `Main.dc.html`, `mk-sites-m.dc.html`). `partner-trial`의 발급자가 사이트
+ * 파일에 없다. 그 줄의 위젯 테스트 페이지 칸은 경고 아이콘과 "열리지 않음"이고, 표 위에 경고 알림이 사이트 이름과 까닭과 고치는 법을 한
+ * 줄로 적는다. 다른 줄은 신원 확인 방식 그대로다.
+ */
+export const WithClosedSite: Story = {
+  args: {
+    data: SITES.map((site) =>
+      site.name === "partner-trial"
+        ? {
+            ...site,
+            portal_openness: { state: "closed", reasons: ["issuer_not_in_site_file"] },
+          }
+        : site,
+    ),
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const alert = canvas.getByText("위젯 테스트 페이지가 열지 않는 사이트가 있다").closest("div");
+    await expect(alert?.parentElement).toHaveTextContent(
+      "partner-trial: 발급자 https://partner.example이 사이트 파일에 없다. 사이트 파일에 그 발급자를 더하고 위젯 테스트 페이지를 다시 띄우거나, 이 사이트의 발급자를 고친다.",
+    );
+    await expect(alert?.parentElement).toHaveTextContent("다른 사이트는 그대로 열린다.");
+    const table = canvas.queryByRole("table");
+    const cards = canvas.queryByRole("list", { name: "사이트" });
+    // 표와 카드는 같은 줄을 그리고 폭이 어느 쪽이 보일지 가른다. 보이는 쪽에서 닫힌 줄이 하나다.
+    const shown = table ?? cards;
+    if (shown === null) {
+      throw new Error("표도 카드도 서지 않았다");
+    }
+    await expect(within(shown).getAllByText("열리지 않음")).toHaveLength(1);
+  },
+};
+
+/** 위젯 테스트 페이지가 답하지 않아 열리는지 확인하지 못했다. 칸은 신원 확인 방식 그대로이고 표 위에 정보 알림 하나만 선다. */
+export const OpennessUnknown: Story = {
+  args: {
+    data: SITES.map((site) =>
+      site.portal_enabled ? { ...site, portal_openness: { state: "unknown" } } : site,
+    ),
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(
+      canvas.getByText("위젯 테스트 페이지가 답하지 않아 사이트가 열리는지 확인하지 못했다."),
+    ).toBeVisible();
+    await expect(canvas.queryByText("열리지 않음")).toBeNull();
+    await expect(canvas.queryByText("위젯 테스트 페이지가 열지 않는 사이트가 있다")).toBeNull();
   },
 };
 

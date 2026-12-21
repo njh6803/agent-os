@@ -180,6 +180,7 @@ def test_사이트의_모델은_본문의_스물네_칸과_저장_번호를_글�
         "save_number",
         "last_changed_at",
         "last_changed_by",
+        "portal_openness",
     }
     for model in ("Site", "SiteUpdate"):
         assert schemas[model]["properties"]["save_number"]["type"] == "string"
@@ -188,13 +189,51 @@ def test_사이트의_모델은_본문의_스물네_칸과_저장_번호를_글�
         "heading",
         "agent",
         "portal_enabled",
+        "issuer",
         "assurance",
         "last_changed_at",
         "last_changed_by",
+        "portal_openness",
     }
     for model in ("SiteCreate", "SiteUpdate"):
         assert schemas[model]["additionalProperties"] is False
         assert set(schemas[model]["required"]) == set(schemas[model]["properties"])
+
+
+def test_닫힌_사이트를_알리는_길의_요청과_답은_컴포넌트로만_있고_경로는_없다() -> None:
+    committed = _committed()
+    schemas = committed["components"]["schemas"]
+
+    assert {"SiteOpennessRequest", "SiteOpennessAnswer", "SiteToCheck", "SiteOpenness"} <= set(
+        schemas
+    )
+    assert not [path for path in committed["paths"] if "openness" in path or "contract" in path]
+
+
+def test_까닭의_이름은_셋이고_열림은_열림과_닫힘과_확인하지_못함_셋이다() -> None:
+    schemas = _committed()["components"]["schemas"]
+
+    assert schemas["ClosedReason"]["enum"] == [
+        "issuer_not_in_site_file",
+        "origin_not_allowed",
+        "key_mismatch",
+    ]
+    for model, state in (
+        ("PortalOpen", "open"),
+        ("PortalClosed", "closed"),
+        ("PortalUnknown", "unknown"),
+    ):
+        assert schemas[model]["properties"]["state"]["const"] == state
+    # 닫힘만 까닭을 싣고 하나 이상이다.
+    assert set(schemas["PortalClosed"]["properties"]) == {"state", "reasons"}
+    assert schemas["PortalClosed"]["properties"]["reasons"]["minItems"] == 1
+
+
+def test_위젯_테스트_페이지의_답은_열림과_닫힘만_싣고_확인하지_못함은_싣지_않는다() -> None:
+    answer = _committed()["components"]["schemas"]["SiteOpenness"]["properties"]["openness"]
+    refs = {item["$ref"] for item in answer["oneOf"]}
+
+    assert refs == {"#/components/schemas/PortalOpen", "#/components/schemas/PortalClosed"}
 
 
 def test_갱신_경로는_Set_Cookie_머리를_문서에_싣고_응답의_갈래를_다_적는다() -> None:

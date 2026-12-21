@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, expect, test, vi } from "vitest";
 import type { PortalRequest, PortalResponse } from "./handler.ts";
-import { listen } from "./serve.ts";
+import { listen, MAX_BODY_BYTES } from "./serve.ts";
 
 const servers: Server[] = [];
 
@@ -47,6 +47,7 @@ function send(
   method: string,
   path: string,
   headers: Record<string, string> = {},
+  body = "",
 ): Promise<Answer> {
   return new Promise((resolve, reject) => {
     const outgoing = request({ host: "127.0.0.1", port, method, path, headers }, (incoming) => {
@@ -65,7 +66,8 @@ function send(
     outgoing.setTimeout(5000, () => {
       outgoing.destroy(new Error("응답이 없다"));
     });
-    outgoing.end();
+    // 큰 본문을 보내는 도중 서버가 413 을 쓰고 소켓을 닫을 수 있어 쓰기 오류는 응답으로 가린다(응답이 오면 아래가 풀린다).
+    outgoing.end(body);
   });
 }
 
@@ -103,6 +105,35 @@ test("요청을 메서드와 질의를 뗀 경로와 소문자 헤더와 쿠키�
     { name: "portal_anon", value: "abc" },
     { name: "other", value: "1" },
   ]);
+});
+
+test("요청 본문을 글로 읽어 요청에 싣고 본문이 없으면 빈 글이다", async () => {
+  const seen: PortalRequest[] = [];
+  const port = await start((incoming) => {
+    seen.push(incoming);
+    return { status: 204, headers: {}, body: "" };
+  });
+
+  await send(port, "POST", "/internal/site-openness", {}, '{"sites":[{"이름":"한글"}]}');
+  await send(port, "GET", "/portal/health");
+
+  expect(seen.map((one) => one.body)).toEqual(['{"sites":[{"이름":"한글"}]}', ""]);
+});
+
+test("상한을 넘는 본문은 처리기를 부르지 않고 413 으로 답하고 서버는 다음 요청을 받는다", async () => {
+  let calls = 0;
+  const port = await start(() => {
+    calls += 1;
+    return { status: 200, headers: {}, body: "살아 있다" };
+  });
+
+  const refused = await send(port, "POST", "/x", {}, "가".repeat(MAX_BODY_BYTES));
+  const next = await send(port, "POST", "/x", {}, "작은 본문");
+
+  expect(refused.status).toBe(413);
+  expect(refused.body).toBe("요청이 너무 큽니다.");
+  expect(next.body).toBe("살아 있다");
+  expect(calls).toBe(1);
 });
 
 test("질의는 물음표를 붙여 그대로 요청에 싣는다", async () => {

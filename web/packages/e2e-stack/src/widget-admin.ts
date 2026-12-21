@@ -23,6 +23,8 @@ export const WIDGET_ADMIN_DATABASE_PREFIX = "widget_admin";
 export const WIDGET_ADMIN_DATABASE_URL_ENV = "WIDGET_ADMIN_DATABASE_URL";
 /** 위젯 관리 서버가 운영자의 로그인을 확인하러 부를 Agent OS 서버의 주소를 읽는 환경 변수. */
 export const WIDGET_ADMIN_AGENT_OS_URL_ENV = "WIDGET_ADMIN_AGENT_OS_URL";
+/** 위젯 관리 서버가 사이트가 열리는지 물으러 부를 위젯 테스트 페이지 서버의 주소를 읽는 환경 변수. 없어도 뜬다. */
+export const WIDGET_ADMIN_PORTAL_URL_ENV = "WIDGET_ADMIN_PORTAL_URL";
 
 const LISTENING = /Uvicorn running on (http:\/\/127\.0\.0\.1:\d+)/;
 /** 표 `sites` 의 칸 이름. 소문자와 밑줄뿐이다. 글자 하나라도 다르면 SQL 에 싣지 않는다. */
@@ -74,6 +76,8 @@ export async function startWidgetAdmin(
       PYTHONUTF8: "1",
       [WIDGET_ADMIN_DATABASE_URL_ENV]: databaseUrl,
       [WIDGET_ADMIN_AGENT_OS_URL_ENV]: agentOsUrl,
+      // 이 묶음의 위젯 관리 서버는 위젯 테스트 페이지 서버에 묻지 않는다. 부모의 환경에 같은 변수가 있어도 비운다.
+      [WIDGET_ADMIN_PORTAL_URL_ENV]: undefined,
     },
   );
   const url = await until(
