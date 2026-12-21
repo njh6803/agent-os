@@ -301,7 +301,11 @@ function Send-Prompt {
     for ($i = 0; $i -lt 2 -and $shown.Count -eq 0; $i++) {
         if ($i -gt 0) { Start-Sleep -Milliseconds 500 }
         $menuNote = ''
-        try { $shown = @(Read-ShownFolders $win $box) } catch { $menuNote = " 환경 메뉴의 폴더 하위 메뉴에서도 읽지 못했다: $($_.Exception.Message)" }
+        try { $shown = @(Read-ShownFolders $win $box) } catch {
+            $menuNote = " 환경 메뉴의 폴더 하위 메뉴에서도 읽지 못했다: $($_.Exception.Message)"
+            # 접은 메뉴가 사라지지 않았으면 그 위에서 다시 펼치지 않는다.
+            if ($_.Exception.Message -like '*사라지지 않았다*') { break }
+        }
         if ($script:HungCalls -gt 0) { break }
     }
     $pickNote = if ($pick) { " 모델은 아직 고르지 않았다. 보내기 전에 모델 버튼에서 지시문의 모델 줄대로 '$($pick.Model) / $($pick.Effort)' 도 고른다." } else { '' }
@@ -546,7 +550,15 @@ function Read-ShownFolderTexts($box) {
 # 아래 첫째는 순수하다. 항목들(`Help`=도움말, `Checked`=켜짐)에서 드라이브 경로(`X:\`)이고 줄바꿈이 없는 도움말만 켜진 것 가운데서
 # 같은 글은 한 번 든다. 켜진 항목이 둘이면(세션에 폴더를 더했다) 둘 다 돌려줘 견줌이 멈추게 한다.
 function Select-CheckedFolderPaths([object[]] $items) {
-    return @($items | Where-Object { $_ -and $_.Checked -and $_.Help -and ([string]$_.Help) -cmatch '^[A-Za-z]:\\' -and ([string]$_.Help) -notmatch '[\r\n]' } | ForEach-Object { [string]$_.Help } | Select-Object -Unique)
+    # 읽지 못한 항목(`Unread`)이 하나라도 있으면 켜졌는지 모르는 항목이 있는 것이다(세션에 폴더가 더해졌을 수 있다). 읽은 것만으로
+    # 통과시키지 않고 빈 값으로 멈추게 한다.
+    if (@($items | Where-Object { $_ -and $_.Unread }).Count -gt 0) { return @() }
+    # 켜졌는데 경로로 알아볼 수 없는 항목(도움말이 비었거나 드라이브 경로가 아니다)이 있어도 같다. 그것을 버리고 알아본 것만 내면
+    # 세션에 폴더가 하나 더 더해진 채 하나만 읽고 통과한다.
+    $checked = @($items | Where-Object { $_ -and $_.Checked })
+    $paths = @($checked | Where-Object { $_.Help -and ([string]$_.Help) -cmatch '^[A-Za-z]:\\' -and ([string]$_.Help) -notmatch '[\r\n]' })
+    if ($paths.Count -ne $checked.Count) { return @() }
+    return @($paths | ForEach-Object { [string]$_.Help } | Select-Object -Unique)
 }
 
 function Find-FolderByName($win, $type, [string] $name) {
@@ -559,14 +571,15 @@ function Find-FolderByName($win, $type, [string] $name) {
     return $null
 }
 
-# 폴더 하위 메뉴의 항목(CheckBox)을 `Help`·`Checked` 로 읽는다. 읽지 못한 항목은 뺀다(다시 그려지는 중일 수 있다).
+# 폴더 하위 메뉴의 항목(CheckBox)을 `Help`·`Checked` 로 읽는다. 읽지 못한 항목은 빼지 않고 `Unread` 로 표시한다(다시 그려지는 중일 수
+# 있다. 빼면 켜진 폴더가 둘인데 하나만 읽은 채 통과한다. Select-CheckedFolderPaths 가 이를 빈 값으로 멈춘다).
 function Read-FolderMenuItems($menu) {
     $boxCond = New-Object System.Windows.Automation.PropertyCondition($Auto::ControlTypeProperty, $Types::CheckBox)
     return @($menu.FindAll($Scope::Descendants, $boxCond) | ForEach-Object {
         try {
             $state = $_.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Current.ToggleState
-            [pscustomobject]@{ Help = $_.Current.HelpText; Checked = ($state -eq 'On') }
-        } catch { }
+            [pscustomobject]@{ Help = $_.Current.HelpText; Checked = ($state -eq 'On'); Unread = $false }
+        } catch { [pscustomobject]@{ Help = $null; Checked = $false; Unread = $true } }
     })
 }
 
@@ -576,25 +589,36 @@ function Read-ShownFoldersFromMenu($win, $box) {
     $button = Find-ComposerButton $box '환경:'
     if (-not $button) { throw "입력창 묶음에서 '환경:' 버튼을 찾지 못했다." }
     $opened = Invoke-PatternTimed $button 'expand'
+    $closed = $false
+    $notClosed = "환경 메뉴의 '폴더' 하위 메뉴가 접은 뒤에도 약 3초 기다려도 사라지지 않았다. 열린 메뉴 위에서 이어 가지 않는다."
     try {
-        if ($opened -ne 'ok') { throw "환경 메뉴를 펼치지 못했다($opened)." }
-        $item = Wait-For { Find-FolderByName $win $Types::MenuItem '폴더' } "환경 메뉴의 '폴더' 항목" 5
-        $sub = Invoke-PatternTimed $item 'expand'
-        if ($sub -ne 'ok') { throw "'폴더' 하위 메뉴를 펼치지 못했다($sub)." }
-        $menu = Wait-For {
-            $m = Find-FolderByName $win $Types::Menu '폴더'
-            if ($m -and @(Read-FolderMenuItems $m | Where-Object { $_.Help }).Count -gt 0) { $m }
-        } "'폴더' 하위 메뉴의 항목(도움말이 있는 것)" 5
-        return @(Select-CheckedFolderPaths (Read-FolderMenuItems $menu))
-    } finally {
-        if (Test-Expanded $button) { Invoke-PatternTimed $button 'collapse' | Out-Null }
-        # 접힌 메뉴가 트리에서 사라질 때까지 기다린다. 읽은 직후에 본 회차에서 하위 메뉴 요소가 남아 있었다(프로브의 menu-closed=False).
-        # 남은 메뉴 위에서 다음 단계(모델 고르기, 보내기)가 돌지 않게 한다. 끝내 사라지지 않아도 던지지 않는다(읽은 값은 이미 있다).
-        for ($i = 0; $i -lt 10; $i++) {
-            try { if (-not (Find-FolderByName $win $Types::Menu '폴더')) { break } } catch { }
-            Start-Sleep -Milliseconds 300
+        try {
+            if ($opened -ne 'ok') { throw "환경 메뉴를 펼치지 못했다($opened)." }
+            $item = Wait-For { Find-FolderByName $win $Types::MenuItem '폴더' } "환경 메뉴의 '폴더' 항목" 5
+            $sub = Invoke-PatternTimed $item 'expand'
+            if ($sub -ne 'ok') { throw "'폴더' 하위 메뉴를 펼치지 못했다($sub)." }
+            $menu = Wait-For {
+                $m = Find-FolderByName $win $Types::Menu '폴더'
+                if ($m -and @(Read-FolderMenuItems $m | Where-Object { $_.Help }).Count -gt 0) { $m }
+            } "'폴더' 하위 메뉴의 항목(도움말이 있는 것)" 5
+            $paths = @(Select-CheckedFolderPaths (Read-FolderMenuItems $menu))
+        } finally {
+            if (Test-Expanded $button) { Invoke-PatternTimed $button 'collapse' | Out-Null }
+            # 접힌 메뉴가 트리에서 사라질 때까지 기다린다. 읽은 직후에 본 회차에서 하위 메뉴 요소가 남아 있었다(프로브의 menu-closed=False).
+            for ($i = 0; $i -lt 10 -and -not $closed; $i++) {
+                try { if (-not (Find-FolderByName $win $Types::Menu '폴더')) { $closed = $true; break } } catch { }
+                Start-Sleep -Milliseconds 300
+            }
         }
+    } catch {
+        # 읽다가 난 오류여도 메뉴가 남았으면 그 까닭을 앞세운다. Send-Prompt 가 그 위에서 메뉴를 다시 펼치지 않게 한다.
+        if (-not $closed) { throw "$notClosed (읽다 난 오류: $($_.Exception.Message))" }
+        throw
     }
+    # 읽은 값이 있어도 메뉴가 닫혔다고 확인하지 못하면 돌려주지 않는다. 열린 폴더 메뉴가 남은 채 다음 단계(모델 고르기, 보내기의
+    # 포커스+Enter)가 돌면 Enter 가 폴더 항목을 켜고 꺼 확인한 폴더를 바꿀 수 있다. 던지면 Send-Prompt 가 읽지 못한 것으로 보고 멈춘다.
+    if (-not $closed) { throw $notClosed }
+    return @($paths)
 }
 
 # 화면의 폴더를 읽는다. 입력창 묶음의 Text 를 먼저 보고(옛 앱), 비었을 때만 환경 메뉴의 폴더 하위 메뉴에서 읽는다.
@@ -666,8 +690,8 @@ function Select-ComposerFolder($win, $box, [string] $folder) {
 }
 
 # 화면의 폴더를 -Folder 로 고친다. 환경을 고른 뒤 지시문이 든 입력창을 다시 찾고(요소가 같았지만 보내기 전의 확인은 이 요소를
-# 쓴다) 화면의 폴더를 다시 읽어, -Folder 와 같을 때만 입력창과 읽은 폴더를 준다(묶음의 글을 6초 동안 읽고, 마지막 회차에서만 환경
-# 메뉴로도 읽는다). 6초 안에 같아지지 않으면 던진다. 그때 앱의
+# 쓴다) 화면의 폴더를 다시 읽어, -Folder 와 같을 때만 입력창과 읽은 폴더를 준다(묶음의 글만 6초 동안 읽는다). 6초 안에 같아지지 않으면
+# 던진다. 그때 앱의
 # 마지막 폴더는 이미 바뀌었다.
 function Repair-ShownFolder($win, $box, [string] $needle, [string] $folder) {
     $name = Select-ComposerFolder $win $box $folder
@@ -678,11 +702,9 @@ function Repair-ShownFolder($win, $box, [string] $needle, [string] $folder) {
         $again = Find-PromptBox $win $needle
         if (-not $again) { continue }
         $lastBox = $again
-        # 매 회차는 묶음의 글만 읽는다(메뉴를 여닫지 않는다). 메뉴는 마지막 회차에서만 읽고, 못 읽어도 던지지 않고 빈 값으로 둔다.
+        # 묶음의 글만 읽는다(메뉴를 여닫지 않는다). 환경을 고르는 길은 묶음에 경로 글이 있던 옛 화면에서만 항목을 찾으므로, 메뉴로 읽는
+        # 길은 여기서 필요하지 않다(새 화면은 Select-ComposerFolder 가 항목을 못 찾고 이 읽기 앞에서 던진다).
         $shown = @(Read-ShownFolderTexts $again)
-        if ($shown.Count -eq 0 -and $i -eq 11) {
-            try { $shown = @(Read-ShownFoldersFromMenu $win $again) } catch { }
-        }
         if ($shown.Count -gt 0 -and -not (Get-FolderMismatch $shown $folder)) {
             return [pscustomobject]@{ Box = $again; Shown = $shown }
         }
