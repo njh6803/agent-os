@@ -77,3 +77,53 @@ PR 직전 리뷰에 밀 주장(이번에 새로 쓴 사실 문장):
 - e2e 셋(이 PC, 중재 세션의 슬롯 안, 도구의 출력): 단독 배포 `pnpm -C web/packages/e2e-standalone exec playwright test` 39개 통과(6.9분, 새 시험 둘 포함), 위젯 관리 화면 11개 통과(1.0분), 위젯 테스트 페이지 54개 통과(1.3분). 세 로그 모두 건너뜀과 실패가 0이다. 새 단독 배포 시험 둘은 방문자용 포트 443과 8444에서 안쪽 길이 404로 끊기고 서버 안에서는 닿아 브라우저 머리가 있는 요청만 거절하는 것, 위젯 관리 서버가 실제 위젯 테스트 페이지 서버에 물어 사이트 파일에 없는 발급자를 닫힘과 까닭으로 싣는 것이다. 끝난 뒤 `docker ps`로 시험용 postgres 둘(다른 세션의 것)만 남은 것을 봤다.
 - 카나리아(측정 아님): `.claude/rules/widget-admin.md`를 또 고쳐 `tools/sibling_overlap.py`가 그 규칙을 원천으로 든 명세 여덟을 다시 재라고 알렸다(종료 코드 1). 자식 `claude -p`에 짧은 질문 하나(`claude -p --setting-sources project,local --strict-mcp-config --model sonnet`, 질문은 파일로)를 보내 봤더니 `Failed to authenticate: this login reached its time limit and cannot be renewed`로 답했다(손으로 봤다). 로그인은 사람만 할 수 있는 일이라 측정하지 못했다. 티켓 15와 같은 증상이고 사용자가 정한 대기열 항목 `canary-relogin-remeasure`(상태 열림, 사람 몫)가 그대로 받는다. `uv run python tools/canary.py --preflight`로 여덟 명세의 돌리기 전 확인만 돌려 모두 통과했다(`사전 확인 통과 8 · 실패 0. claude 는 돌리지 않았다`, 도구의 출력). 이 확인은 규칙이 실리는지를 재지 않는다. 이 알림이 남은 채 커밋한다. 이번에 고친 곳은 `create_app` 줄(인자 둘 더함)과 새 항목 하나(`portal_openness`)뿐이고, 명세 여덟의 카나리아 문구가 든 항목은 건드리지 않았다(`git diff`를 읽었다).
 - 실제 모델 e2e `uv run --env-file ../../../.env pytest -m llm_portal -q`: 1개 통과(145초). `LLM 토큰 합계 6,997(입력 6,925, 출력 72). 트레이스 1개, 모델 호출 2건.` 계기는 `web/apps/portal/server`를 건드린 것이다(`operations.md` LLM 테스트).
+- 둘째 커밋(PR 직전 리뷰 반영, `ff964d14`): 전체 pre-commit이 한 번에 통과했다(`parallel-checks` 771.7초. pytest 770.5초, web-verify 450.4초, 도구의 출력). `check-quotes`가 이 일지 63행의 따옴표 인용(고치기 전의 배포 안내 문장)이 저장소에 그대로 없다고 경고 한 건을 냈고, 막지 않는 경고라 그대로 두었다. 바뀐 시험 파일 `test_portal_openness.py`의 17개는 선택 실행으로 통과했고, 제한 시간 시험은 제한 시간을 30초로 늘린 변이를 손으로 넣어 `{'state': 'open'} != {'state': 'unknown'}`로 빨강인 것을 본 뒤 되돌렸다. e2e의 `listed.has` 단언은 `tsc --noEmit`과 prettier만 돌렸고 e2e는 다시 돌리지 않았다.
+- 슬롯 규약을 어긴 일: 둘째 커밋의 슬롯을 요청하기 전에 `test_portal_openness.py` 하나를 `-n` 없이 두 번(약 2분과 5초) 돌렸다. 그 시각에 다른 세션의 전체 pre-commit이 돌고 있어 두 실행이 겹쳤고 중재 세션이 여유 메모리가 0.6GB까지 내려갔다고 알렸다. 슬롯 주인이 있는지 먼저 보지 않은 내 잘못이다. 이 세션에서 앞서도 `tests/widget_admin` 선택 실행이 다른 세션의 pre-commit과 겹쳐 3.9GB까지 내려갔다는 같은 알림을 받았다. 이후 시험은 "[커밋 시작]" 신호를 받은 뒤에만 돌렸다.
+
+## 봇 회차와 병합 (PR #742)
+
+푸시 `ff964d14`로 PR [742](https://github.com/njh6803/agent-os/pull/742)를 열었다. 검사는 모두 초록이었고 `llm`만 건너뛰었다(`wait_ci`의 출력).
+
+- **CodeRabbit.** 체크가 `SKIPPED`(`Review skipped: manual review required for this OSS repository`)이고 `wait_ci`가 종료 4로 `끝: CodeRabbit 리뷰가 요청되지 않았다`를 냈다. PR 코멘트를 읽어 보니 CodeRabbit의 요약 코멘트가 `Review limit reached`(무료 OSS 리뷰를 다 썼다는 글)였다(14:03:41Z. 내 요청 코멘트는 14:03:45Z). 그래서 안내대로 `wait_ci`를 다시 띄우지 않고 한도로 읽어 리뷰 없음으로 보았다. 이 PR의 보안·버그·성능 축은 PR 직전 CLI 리뷰가 대신한다고 PR 코멘트에 적었다.
+- **claude-review(첫 회차).** Critical·Major가 없고 느낌표 맞춤은 "맞음"이다. Minor 둘과 Nit 하나를 냈다. Minor는 `site_store.listing()`이 `portal_check.SiteToCheck`를 알고 같은 짓기가 `site_routes._to_check`와 둘이라는 것, `site_models.py`가 `portal_check.PortalOpenness`에 기댄다는 것이다. 둘 다 위 "남긴 것과 이유"에 이미 있던 구조 지적이고, 고치려면 `site_store`, `site_models`, `portal_check`의 경계를 함께 옮겨야 해서 보류했다. 이유를 PR 코멘트에 적었다. Nit(`_install_contract_components`)는 독스트링이 이유를 적고 있다는 평가라 할 일이 없다.
+- **로컬 모델 시험.** `git diff --name-only origin/dev...HEAD`에 `src/agent_os/adapters/`, `core/loop.py`·`model.py`·`run.py`, `channel/`, `src/agent_os/main.py`가 하나도 없어 건너뛰었다(`widget-admin/src/widget_admin/main.py`는 다른 파일이다).
+- **병합.** `gh pr merge 742 --squash --match-head-commit ff964d147fd6c63ac1d2fd17bd5f9739e2f10c38`(병합 커밋 `d4920ad6`, 14:23:50Z). `--delete-branch`는 붙이지 않았고, `git fetch --prune origin` 뒤 `git ls-remote --exit-code --heads`가 종료 2로 끝나 원격 브랜치가 없어진 것을 확인했다. `주 체크아웃 미갱신: 루트는 dev(498d249a)`. 중재 세션에는 슬롯 반납을 보냈다.
+
+## 회고
+
+일지 `docs/journal/2026-12-21-2047-closed-site-notice.md`와 이 세션을 읽었다. 후보 8개를 냈고 승인 3, 기각 5, 넘김 0이다. 이 세션에서 반영하는 것은 없다(병합 뒤라 반영은 새 harness 티켓이다).
+
+승인:
+
+1. **고친 파일을 원문으로 든 옛 변이 표를 커밋 전에 보지 않아, 느린 검사 뒤의 `check-mutations`에서야 막혔다.** 사건: `SiteList.tsx`의 `portalOf`가 `content`를 돌려주도록 고치자 티켓 06의 `site_list_mutations.toml` 4번 원문이 0번이 되었고, 684.6초를 돈 첫 커밋 시도가 막혔다. 간 자리: `mutation-table-checked-late`(7회차).
+2. **같은 첫 커밋 시도가 몇 초짜리 변이 표 검사를 약 11분짜리 병렬 검사 뒤에 돌려, 낡은 표 원문을 알려 주기까지 그 시간을 썼다.** 사건: 위 1과 같은 시도(`parallel-checks` 684.6초, pytest 683.5초, web-verify 460.4초가 모두 통과한 뒤에야 막힘). 간 자리: `precommit-cheap-checks-after-slow`(9회차).
+3. **CodeRabbit이 한도로 리뷰를 못 하는데 `wait_ci`가 "요청되지 않았다"(종료 4)로 끝났다.** 사건: 위 "봇 회차와 병합"의 첫 항목. 이번에는 PR 코멘트를 읽어 요약 코멘트의 `Review limit reached`를 찾았고, 그 코멘트가 내 요청보다 4초 앞섰다. 간 자리: `wait-ci-rate-limit-only-in-summary-comment`(4회차).
+
+기각:
+
+- PR 직전 CLI 리뷰가 제한 시간 시험이 회귀를 못 잡는다는 것(대역의 늦은 답이 `{"sites": []}`라 끝까지 기다려도 `unknown`)과 e2e의 `?? null` 단언이 사이트가 빠져도 통과한다는 것을 잡았다. 셀프 리뷰 두 축은 놓쳤다. 리뷰가 잡도록 둔 기준(`CODING_STANDARDS.md`의 실패를 기대하는 테스트)을 어긴 사건을 다른 리뷰 층이 잡은 것이라 리뷰가 제 몫을 했고 이 셈에서 뺀다. 검사로 옮길 수 있는 꼴도 아니다.
+- 슬롯 규약을 어기고 선택 시험을 돌렸다(위 검증 절). 규약은 저장소의 규칙, 스킬, 문서에 적혀 있지 않고 중재 세션이 메시지로 낸 것이다(`슬롯 요청`이라는 글이 든 마크다운은 일지 넷뿐이다). 저장소 밖의 조율이라 저장소의 층으로 옮길 수 없고, 중재 세션이 그 자리에서 알렸다.
+- `check-quotes`가 일지에서 고치기 전의 배포 안내 문장을 따옴표로 옮긴 줄을 경고했다. 막지 않는 경고가 그 자리에서 알렸고 원문과 달라진 인용임을 확인했다.
+- 곁 세션인데 인계 계기 훅이 두 번 왔다. `handoff.md`의 "인계하지 않는 때"가 곁 세션을 걸러 내므로 이미 있는 지침이 처리했다.
+- 변이 표 첫 판이 `expect_output`을 비워 두어 `MUTATE-FILL`이 났다. `tools/mutate.py`가 그 자리에서 알렸고 실제 실패 출력으로 채웠다.
+
+만료: `--ref origin/dev` 출력과 이 브랜치의 출력이 모두 가리킨 둘(`coderabbit-auth-error-report-carries-account`, `contract-ticket-not-first-unexplained`. 승인 2026-12-05)을 닫았다.
+
+회차 5 이상인 열린 항목이 여럿이라(`mutation-table-checked-late` 7회차, `precommit-cheap-checks-after-slow` 9회차, `0518` 26회차 등) chore 배치의 조건은 차 있다. 그러나 portal-admin의 마지막 티켓이 아직 남아(17) 결정표의 chore 줄은 맞지 않는다.
+
+## 다음
+
+결정표를 위에서부터 봤다. 운영에서 개발로 합치기 줄은 `origin/main`이 `origin/dev`의 조상이라(`git merge-base --is-ancestor`가 0) 맞지 않고, 출시 PR 줄은 `origin/main..origin/dev`에 기능 계획의 `**끝:**` 줄을 더한 커밋이 없어 맞지 않는다. portal-admin에서 막힌 것이 없는 `ready-for-agent` 티켓은 17 하나다(막는 09, 11, 16이 모두 done이다). 16이 마지막 티켓이 아니라서 하네스 chore 배치 줄도 맞지 않는다. 티켓 17을 맡은 실행 중인 세션은 `list_sessions`에 없다. 그래서 다음은 티켓 17의 구현이다. 17이 닫히면 기능 계획의 `**끝:**` 줄과 기능 단락을 싣고, 그 뒤 출시 PR 줄이 맞는다.
+
+```
+다음 작업: .scratch/portal-admin/issues/17-end-to-end-browser-test.md. 등록부터 위젯 테스트 페이지까지 브라우저로 한 번 끝까지 간다
+다음 단계: 구현
+어디서: 새 세션. 주 체크아웃 미갱신이라 Skill 도구로 tidy-checkouts를 먼저 돌고(그 스킬이 사람에게 넘기는 것은 보고만 하고 답을 기다리지 않는다) 그 뒤 주 체크아웃에서 브랜치를 따지 않고 EnterWorktree(name은 17-end-to-end-browser-test)로 새 워크트리에 먼저 들어가 거기서 브랜치를 바꾼다
+시작 프롬프트: /implement .scratch/portal-admin/issues/17-end-to-end-browser-test.md
+브랜치: feature/17-end-to-end-browser-test
+모델: Sonnet 5.5 / high
+읽을 것: docs/journal/2026-12-21-2047-closed-site-notice.md 의 "한 일", "회고", "다음" 절. 그 티켓의 8단계(닫힌 사이트)가 16의 단독 배포 e2e 둘째 시험과 가깝다
+이어받을 상태: 이 티켓은 portal-admin의 마지막 티켓이다. 병합하는 커밋이 기능 계획(.scratch/portal-admin/plan.md)에 `**끝:** YYYY-MM-DD`를 적고 제품 변경을 담은 기능이면 기능 단락도 싣는다(규칙은 docs/agents/issue-tracker.md). 그 PR 병합 뒤 결정표의 출시 PR 줄이 맞는지 본다. 16이 남긴 단독 배포 e2e 둘째 시험(실제 두 서버로 닫힌 사이트를 등록해 API로 `closed`와 까닭을 읽는다)은 compose가 잇는 주소가 이어지는지를 보고, 17의 8단계는 브라우저로 화면을 본다. 17에서 중복이 드러나면 그때 줄인다. 카나리아 재측정은 사람 몫(대기열 canary-relogin-remeasure)이라 이 티켓이 기다리지 않는다. 17이 `.claude/rules/widget-admin.md`를 또 고치면 같은 알림이 다시 나고, 로그인이 풀리지 않았으면 그 회차도 측정이 아니라고 적고 이어 간다. 16의 PR 봇이 짚어 보류한 구조 지적 둘(`site_store.listing()`이 `portal_check.SiteToCheck`를 아는 것과 `_to_check`와의 중복, `site_models.py`가 `portal_check.PortalOpenness`에 기대는 것)은 17의 범위가 아니다. 같은 모양이 `agent_os_url` 쪽에도 있어 한 번에 손댈 일이므로 17에서 건드리지 않는다. 무거운 실행을 중재하는 세션 local_617377f8-ccf1-44d9-96f4-1f02ffebb2a0이 돌고 있으면(list_sessions로 본다) 슬롯 규약(요청, 신호, 반납)을 따르고, 신호 전에는 선택 파일 시험도 돌리지 않는다. 돌고 있지 않으면 규약 없이 돌린다. 같은 브랜치의 세션이 이미 있는지 시작 전에 list_sessions로 본다
+확인할 선행 조건: 주 체크아웃 미갱신: 루트는 dev. 병합은 이 워크트리 사본의 next-session merge.md(없으면 SKILL.md)의 "워크트리에서 병합할 때"를 Read로 열어 따른다
+이번 요청 범위: PR과 병합까지
+```
