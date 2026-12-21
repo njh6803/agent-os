@@ -40,12 +40,14 @@ export interface WidgetAdmin {
 /**
  * 데이터베이스를 만들어 표를 올리고 서버를 띄워 서는 것을 기다린다. `agentOsUrl` 은 먼저 뜬 Agent OS 서버의 주소이고,
  * 위젯 관리 서버는 이 주소가 없으면 뜨지 않는다. `name` 은 프로세스와 백업 폴더의 이름이고, 한 묶음에 서버를 여럿 띄울 때 가른다.
+ * `portalUrl` 은 사이트가 열리는지 물으러 부를 위젯 테스트 페이지 서버의 주소다. 주지 않으면 비워서 묻지 않는다.
  */
 export async function startWidgetAdmin(
   stack: Stack,
   python: string,
   agentOsUrl: string,
   name = "widget-admin",
+  portalUrl?: string,
 ): Promise<WidgetAdmin> {
   const databaseUrl = createDatabase(stack, python, WIDGET_ADMIN_DATABASE_PREFIX);
   // 서버와 같은 길로 표를 올린다. 작업 폴더는 임시 폴더의 루트다.
@@ -76,8 +78,8 @@ export async function startWidgetAdmin(
       PYTHONUTF8: "1",
       [WIDGET_ADMIN_DATABASE_URL_ENV]: databaseUrl,
       [WIDGET_ADMIN_AGENT_OS_URL_ENV]: agentOsUrl,
-      // 이 묶음의 위젯 관리 서버는 위젯 테스트 페이지 서버에 묻지 않는다. 부모의 환경에 같은 변수가 있어도 비운다.
-      [WIDGET_ADMIN_PORTAL_URL_ENV]: undefined,
+      // 주소를 주지 않은 묶음의 위젯 관리 서버는 위젯 테스트 페이지 서버에 묻지 않는다. 부모의 환경에 같은 변수가 있어도 비운다.
+      [WIDGET_ADMIN_PORTAL_URL_ENV]: portalUrl,
     },
   );
   const url = await until(
@@ -179,6 +181,79 @@ export function saveSite(
     call.once("error", reject);
     call.end(body);
   });
+}
+
+/**
+ * 표 `site_changes` 의 한 줄(바꾼 기록). `changes` 는 칸 이름을 열쇠로 하는 객체다. 등록에서는 값이 있는 칸마다 `{ after }`,
+ * 지움에서는 `{ before }` 한 쪽만 있고, 고침에서는 바뀐 칸마다 `{ before, after }` 쌍이다.
+ */
+export interface SiteChange {
+  readonly account: string;
+  readonly action: string;
+  readonly changes: Readonly<Record<string, unknown>>;
+}
+
+/** 그 사이트의 바꾼 기록을 오래된 것부터 JSON 한 줄씩 찍는 파이썬. 사이트 이름은 환경 변수로 받는다. */
+const READ_CHANGES = `
+import asyncio, json, os, sys
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import create_async_engine
+from sqlalchemy.pool import NullPool
+
+async def main():
+    url = os.environ["${WIDGET_ADMIN_DATABASE_URL_ENV}"].replace("postgresql://", "postgresql+asyncpg://", 1)
+    engine = create_async_engine(url, poolclass=NullPool, hide_parameters=True)
+    try:
+        async with engine.begin() as connection:
+            rows = await connection.execute(
+                text("SELECT account, action, changes FROM site_changes WHERE site = :site ORDER BY id"),
+                {"site": os.environ["E2E_SITE"]},
+            )
+            for account, action, changes in rows:
+                print(json.dumps({"account": account, "action": action, "changes": changes}, ensure_ascii=False))
+    finally:
+        await engine.dispose()
+
+asyncio.run(main())
+`;
+
+/** 위젯 관리 서버의 데이터베이스에서 그 사이트의 바꾼 기록을 오래된 것부터 읽는다. */
+export function readSiteChanges(
+  python: string,
+  databaseUrl: string,
+  site: string,
+): readonly SiteChange[] {
+  const printed = succeed(
+    python,
+    ["-c", READ_CHANGES],
+    tmpdir(),
+    { [WIDGET_ADMIN_DATABASE_URL_ENV]: databaseUrl, E2E_SITE: site },
+    "바꾼 기록을 읽지 못했다",
+  );
+  return printed === "" ? [] : printed.split("\n").map((line): SiteChange => parseChange(line));
+}
+
+function parseChange(line: string): SiteChange {
+  const parsed: unknown = JSON.parse(line);
+  if (
+    typeof parsed === "object" &&
+    parsed !== null &&
+    "account" in parsed &&
+    typeof parsed.account === "string" &&
+    "action" in parsed &&
+    typeof parsed.action === "string" &&
+    "changes" in parsed &&
+    typeof parsed.changes === "object" &&
+    parsed.changes !== null &&
+    !Array.isArray(parsed.changes)
+  ) {
+    return {
+      account: parsed.account,
+      action: parsed.action,
+      changes: Object.fromEntries(Object.entries(parsed.changes)),
+    };
+  }
+  throw new Error(`바꾼 기록의 꼴이 기대와 다르다: ${line}`);
 }
 
 /** 칸 이름이 표의 것으로 쓸 수 있는 꼴인가. 아니면 던진다. */

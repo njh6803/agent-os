@@ -9,11 +9,19 @@ export const SERVE_URL_ENV = "AGENT_OS_E2E_SERVE_URL";
 export const ACCOUNT_NAME_ENV = "AGENT_OS_E2E_ACCOUNT_NAME";
 export const ACCOUNT_PASSWORD_ENV = "AGENT_OS_E2E_ACCOUNT_PASSWORD";
 export const SITE_ENV = "AGENT_OS_E2E_SITE";
+export const ADMIN_URL_ENV = "AGENT_OS_E2E_ADMIN_URL";
+export const PORTAL_ORIGIN_ENV = "AGENT_OS_E2E_PORTAL_ORIGIN";
+export const PYTHON_ENV = "AGENT_OS_E2E_PYTHON";
+export const WIDGET_ADMIN_DATABASE_ENV = "AGENT_OS_E2E_WIDGET_ADMIN_DATABASE_URL";
 
 /**
  * 준비가 띄운 것과 만든 것. `appUrl` 은 위젯 관리 화면 앱, `widgetAdminUrl` 은 그 중계가 닿는 위젯 관리 서버(시험이 중계
  * 밖의 길과 견주려고 직접 부른다), `serveUrl` 은 로그인을 확인하는 Agent OS 서버다. 계정의 비밀번호는 시험만 아는 값이다.
  * `site` 는 위젯 관리 서버의 데이터베이스에 위젯 설정을 넣어 둔 사이트의 이름이다.
+ *
+ * 끝까지 가는 시험(`walkthrough.e2e.ts`)이 쓰는 것 넷이 더 있다. `adminUrl` 은 관리 화면 앱의 주소이고, `portalOrigin` 은
+ * 방문자용 주소(위젯 테스트 페이지와 위젯이 한 출처 아래 선다)다. 둘과 `appUrl` 이 같은 이름(`127.0.0.1`)의 다른 포트라
+ * 로그인 쿠키가 셋에 같이 실린다. `python` 과 `widgetAdminDatabaseUrl` 은 위젯 쪽 데이터베이스의 바꾼 기록을 읽는 데 쓴다.
  */
 export function stack(): {
   readonly appUrl: string;
@@ -22,6 +30,10 @@ export function stack(): {
   readonly accountName: string;
   readonly accountPassword: string;
   readonly site: string;
+  readonly adminUrl: string;
+  readonly portalOrigin: string;
+  readonly python: string;
+  readonly widgetAdminDatabaseUrl: string;
 } {
   return {
     appUrl: received(APP_URL_ENV),
@@ -30,5 +42,9 @@ export function stack(): {
     accountName: received(ACCOUNT_NAME_ENV),
     accountPassword: received(ACCOUNT_PASSWORD_ENV),
     site: received(SITE_ENV),
+    adminUrl: received(ADMIN_URL_ENV),
+    portalOrigin: received(PORTAL_ORIGIN_ENV),
+    python: received(PYTHON_ENV),
+    widgetAdminDatabaseUrl: received(WIDGET_ADMIN_DATABASE_ENV),
   };
 }
