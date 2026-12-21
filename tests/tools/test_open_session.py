@@ -1343,6 +1343,10 @@ def test_보이는_폴더가_모두_Folder_와_같으면_보낸다(shown: list[s
         ),
         (["C:\\project\\agent2"], "'C:\\project\\agent2' 이고"),  # 앞부분만 같은 것은 다른 폴더다
         ([], "폴더 경로를 찾지 못했다"),  # 앱이 모양을 바꿨으면 확인하지 못한 채 보내지 않는다
+        # 마지막 토막이 같은 다른 폴더는 다른 폴더다. 환경 버튼의 이름(`agent`)만 보고 통과시키지
+        # 않는다
+        (["D:\\other\\agent"], "'D:\\other\\agent' 이고"),
+        (["C:\\project\\agent\\agent"], "'C:\\project\\agent\\agent' 이고"),
     ],
 )
 def test_보이는_폴더가_Folder_가_아니면_보내지_않고_멈춘다(shown: list[str], cause: str) -> None:
@@ -1355,6 +1359,195 @@ def test_보이는_폴더가_Folder_가_아니면_보내지_않고_멈춘다(sho
     assert out.startswith("멈춤: "), out
     assert cause in out
     assert "보내지 않았다" in out
+
+
+# 앱 7.37095.0 의 새 세션 화면은 입력창 묶음에 폴더의 전체 경로 Text 를 보이지 않는다(`환경: agent`
+# 버튼의 이름은 마지막 토막뿐이다). 전체 경로는 환경 메뉴의 `폴더` 하위 메뉴 항목(CheckBox)의
+# 도움말에 있고, 그 화면의 폴더는 켜진(On) 항목이다
+# (.scratch/harness/probes/composer_folder_source.ps1, 2026-12-21, 손으로 돌렸다). harness 티켓
+# open-session-folder-read, 대기열 open-session-folder-path-not-read.
+_CHECKED_FOLDER_PATHS = """
+$paths = @(Select-CheckedFolderPaths @($given.items))
+$paths -join '|'
+"""
+
+
+@pytest.mark.parametrize(
+    ("items", "paths"),
+    [
+        # 켜진 항목의 도움말이 그 화면의 폴더다
+        ([{"Help": "C:\\project\\agent", "Checked": True}], "C:\\project\\agent"),
+        # 꺼진 항목은 폴더가 아니다
+        (
+            [
+                {"Help": "C:\\project\\agent", "Checked": True},
+                {"Help": "C:\\project\\rag-engine", "Checked": False},
+            ],
+            "C:\\project\\agent",
+        ),
+        # 세션에 폴더를 더해 둘이 켜졌으면 둘 다 돌려줘 견줌이 멈추게 한다
+        (
+            [
+                {"Help": "C:\\project\\agent", "Checked": True},
+                {"Help": "C:\\project\\rag-engine", "Checked": True},
+            ],
+            "C:\\project\\agent|C:\\project\\rag-engine",
+        ),
+        # 이름이 같은 다른 폴더는 다른 경로로 보인다
+        ([{"Help": "D:\\other\\agent", "Checked": True}], "D:\\other\\agent"),
+        # 경로가 아닌 도움말, 줄바꿈이 든 글, 도움말이 없는 항목은 폴더가 아니다
+        (
+            [
+                {"Help": "검색", "Checked": True},
+                {"Help": "C:\\a\nD:\\b", "Checked": True},
+                {"Help": "", "Checked": True},
+                {"Help": None, "Checked": True},
+                {"Help": "C:/project/agent", "Checked": True},
+            ],
+            "",
+        ),
+        # 같은 경로는 한 번
+        (
+            [
+                {"Help": "C:\\project\\agent", "Checked": True},
+                {"Help": "C:\\project\\agent", "Checked": True},
+            ],
+            "C:\\project\\agent",
+        ),
+        ([], ""),
+        # 켜졌는데 경로로 알아볼 수 없는 항목이 섞이면 알아본 것만으로 통과하지 않는다
+        (
+            [
+                {"Help": "C:\\project\\agent", "Checked": True},
+                {"Help": "", "Checked": True},
+            ],
+            "",
+        ),
+        (
+            [
+                {"Help": "C:\\project\\agent", "Checked": True},
+                {"Help": "\\\\srv\\share", "Checked": True},
+            ],
+            "",
+        ),
+        # 꺼진 항목의 알아볼 수 없는 도움말은 상관없다
+        (
+            [
+                {"Help": "C:\\project\\agent", "Checked": True},
+                {"Help": "", "Checked": False},
+            ],
+            "C:\\project\\agent",
+        ),
+        # 읽지 못한 항목이 하나라도 있으면 켜졌는지 모르는 항목이 있는 것이라 읽은 폴더도 내놓지
+        # 않는다
+        (
+            [
+                {"Help": "C:\\project\\agent", "Checked": True, "Unread": False},
+                {"Help": None, "Checked": False, "Unread": True},
+            ],
+            "",
+        ),
+    ],
+)
+def test_폴더_하위_메뉴에서_켜진_항목의_도움말만_화면의_폴더로_읽는다(
+    items: list[dict[str, object]], paths: str
+) -> None:
+    completed = _call("Select-CheckedFolderPaths", _CHECKED_FOLDER_PATHS, {"items": items})
+
+    assert completed.returncode == 0, completed.stderr
+    assert completed.stdout.strip() == paths
+
+
+_CHECKED_THEN_MISMATCH = """
+$shown = @(Select-CheckedFolderPaths @($given.items))
+$mismatch = Get-FolderMismatch $shown $given.folder
+if ($mismatch) { "멈춤: $mismatch" } else { 'ok' }
+"""
+
+
+@pytest.mark.parametrize(
+    ("items", "folder", "stops"),
+    [
+        ([{"Help": "C:\\project\\agent", "Checked": True}], "C:\\project\\agent", False),
+        # 마지막 토막만 같은 다른 폴더(드라이브가 다르다, 아래 하위 폴더다)는 멈춘다
+        ([{"Help": "D:\\other\\agent", "Checked": True}], "C:\\project\\agent", True),
+        ([{"Help": "C:\\other\\agent", "Checked": True}], "C:\\project\\agent", True),
+        ([{"Help": "C:\\project\\agent\\agent", "Checked": True}], "C:\\project\\agent", True),
+        # 세션에 폴더를 더해 둘이 켜졌으면, 하나가 -Folder 와 같아도 멈춘다
+        (
+            [
+                {"Help": "C:\\project\\agent", "Checked": True},
+                {"Help": "C:\\project\\rag-engine", "Checked": True},
+            ],
+            "C:\\project\\agent",
+            True,
+        ),
+        # 켜진 항목이 없으면(읽지 못했다) 확인하지 못한 채 보내지 않는다
+        ([{"Help": "C:\\project\\agent", "Checked": False}], "C:\\project\\agent", True),
+    ],
+)
+def test_메뉴로_읽은_폴더는_견줌까지_이어_다른_폴더를_멈춘다(
+    items: list[dict[str, object]], folder: str, *, stops: bool
+) -> None:
+    completed = _call(
+        "Select-CheckedFolderPaths,Get-FolderMismatch",
+        _CHECKED_THEN_MISMATCH,
+        {"items": items, "folder": folder},
+    )
+
+    assert completed.returncode == 0, completed.stderr
+    assert completed.stdout.strip().startswith("멈춤:") is stops
+
+
+def test_보내기는_묶음에서_못_읽은_폴더를_환경_메뉴로_읽는_길을_부른다() -> None:
+    text = _send_prompt_text()
+
+    # 이 줄이 오류를 고친 줄이다. 묶음의 글만 읽는 옛 읽기로 되돌리면 새 화면에서 다시 읽지 못해
+    # 멈춘다
+    assert "Read-ShownFolders $win $box" in text
+    assert text.index("Read-ShownFolderTexts $box") < text.index("Read-ShownFolders $win $box")
+    assert text.index("Read-ShownFolders $win $box") < text.index(
+        "Get-FolderMismatch $shown $Folder"
+    )
+
+
+def test_접은_메뉴가_사라지지_않으면_읽은_값이_있어도_던지고_다시_펼치지_않는다() -> None:
+    menu = _function_text("Read-ShownFoldersFromMenu")
+
+    # 열린 폴더 메뉴가 남은 채 모델 고르기와 보내기(포커스+Enter)가 돌면 Enter 가 폴더 항목을 바꿀
+    # 수 있다
+    assert menu.index("finally") < menu.index("if (-not $closed) { throw")
+    assert menu.rindex("if (-not $closed) { throw") < menu.index("return @($paths)")
+    # 읽다가 난 오류의 길(catch)과 성공한 뒤의 길 둘 다 확인한다. 같은 문구라
+    # Send-Prompt 가 한 갈래로 잡는다
+    assert menu.count("if (-not $closed) { throw") == 2
+    assert "사라지지 않았다" in menu
+    send = _send_prompt_text()
+    # break 는 그 조건의 같은 분기 안에 있어야 한다. 아래 HungCalls 분기의 break 가 대신 맞으면 안
+    # 된다
+    assert re.search(r"-like '\*사라지지 않았다\*'\) \{ break \}", send)
+    # 닫힘 확인은 하위 메뉴가 사라진 것뿐 아니라 부모 환경 버튼이 접힌 것도 본다
+    assert "-not (Test-Expanded $button)) { $closed = $true; break }" in menu
+
+
+def test_입력창_묶음에서_경로를_못_읽으면_환경_메뉴의_폴더_하위_메뉴로_읽는다() -> None:
+    text = _function_text("Read-ShownFolders(")  # `Read-ShownFoldersFromMenu` 와 앞이 같다
+
+    # 묶음의 Text 를 먼저 읽고(옛 앱), 비었을 때만 메뉴를 연다
+    assert text.index("Read-ShownFolderTexts") < text.index("Read-ShownFoldersFromMenu")
+    assert "$texts.Count -gt 0" in text
+
+
+def test_메뉴로_읽는_길은_펼친_메뉴를_접고_항목은_켜진_상태와_도움말로_가른다() -> None:
+    text = _function_text("Read-ShownFoldersFromMenu")
+
+    # 던지는 길에서도 접는다(펼친 메뉴가 남으면 다음 읽기와 보내기가 그 위에서 돈다)
+    assert text.index("finally") < text.index("'collapse'")
+    assert "Select-CheckedFolderPaths (Read-FolderMenuItems $menu)" in text
+    assert "Unread" in _function_text("Read-FolderMenuItems")  # 읽지 못한 항목을 빼지 않고 표시한다
+    items = _function_text("Read-FolderMenuItems")
+    assert "TogglePattern" in items
+    assert "HelpText" in items
 
 
 # 화면의 폴더가 -Folder 가 아니면 환경 버튼으로 -Folder 를 고른다(harness 티켓
@@ -1448,10 +1641,45 @@ def test_폴더를_고치는_길은_저장소_뿌리_검사_뒤_모델을_고르
 def test_환경을_고른_뒤에는_화면의_폴더를_다시_읽어_견준_뒤에만_돌려준다() -> None:
     text = _function_text("Repair-ShownFolder")
 
-    assert text.index("Select-ComposerFolder $win $box $folder") < text.index("Read-ShownFolders")
+    assert text.index("Select-ComposerFolder $win $box $folder") < text.index(
+        "Read-ShownFolderTexts $again"
+    )
     # 견줌의 결과를 뒤집지 않는다: 같다는 확인(null)일 때만 돌려준다
     assert "$shown.Count -gt 0 -and -not (Get-FolderMismatch $shown $folder)" in text
     assert text.index("Get-FolderMismatch") < text.index("return [pscustomobject]")
+
+
+def test_고친_뒤_다시_읽을_때는_묶음의_글만_읽고_환경_메뉴를_여닫지_않는다() -> None:
+    text = _function_text("Repair-ShownFolder")
+
+    # 매 회차(0.5초)마다 환경 메뉴를 여닫으면 고른 직후의 화면 위에서 메뉴가 계속 열렸다 닫힌다
+    assert "Read-ShownFolderTexts $again" in text
+    assert "Read-ShownFoldersFromMenu" not in text
+    assert "Read-ShownFolders $win" not in text
+
+
+def test_메뉴를_읽다_멈춘_호출이_남으면_되풀이하지_않고_까닭은_회차마다_비운다() -> None:
+    text = _send_prompt_text()
+
+    start = text.index("$menuNote = ''")
+    loop = text[start : text.index("$mismatch = Get-FolderMismatch", start)]
+    # 시간을 넘겨 스레드가 남았으면(Invoke-PatternTimed) 같은 곳에서 또 멈추므로 되풀이하지 않는다
+    # break 는 그 조건의 같은 분기 안에 있어야 한다(메뉴 닫힘 오류 분기의 break 가 대신 맞으면 안
+    # 된다)
+    assert re.search(r"if \(\$script:HungCalls -gt 0\) \{ break \}", loop)
+    # 첫 회차의 실패 까닭이 둘째 회차의 성공 뒤에 남아 멈춤 문구에 붙지 않게 회차마다 비운다
+    # (루프 앞의 초기화 하나와 루프 안의 하나)
+    assert loop.count("$menuNote = ''") == 2
+    assert "if ($i -gt 0) { Start-Sleep -Milliseconds 500 }\n        $menuNote = ''" in loop
+
+
+def test_읽는_사이_입력창이_바뀌어_멈출_때도_모델은_아직_고르지_않았다고_알린다() -> None:
+    text = _send_prompt_text()
+
+    assert "$pickNote" in text
+    throw_line = next(line for line in text.splitlines() if "폴더를 읽는 사이" in line)
+    assert "$pickNote" in throw_line
+    assert text.index("$pickNote =") < text.index(throw_line)
 
 
 def test_읽은_경로_가운데_Folder_가_이미_있으면_환경을_고르지_않고_멈춘다() -> None:
