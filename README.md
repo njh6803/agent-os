@@ -183,6 +183,8 @@ docker compose -f compose.test.yaml exec -T postgres createdb -U agent_os widget
 export WIDGET_ADMIN_DATABASE_URL=postgresql://agent_os:agent_os@127.0.0.1:25432/widget_admin
 # serve 는 운영자의 로그인을 확인할 Agent OS 서버의 주소도 있어야 뜬다(경로 없이 http:// 로 시작하는 주소 하나).
 export WIDGET_ADMIN_AGENT_OS_URL=http://127.0.0.1:8000
+# 선택 값. 위젯 테스트 페이지 서버의 주소이고, 있으면 사이트가 위젯 테스트 페이지에서 열리는지 묻는다(없으면 위젯 관리 화면이 사이트가 열리는지 확인하지 못했다고 알린다).
+# export WIDGET_ADMIN_PORTAL_URL=http://127.0.0.1:8080
 uv run widget-admin migrate
 uv run widget-admin serve --backups widget-backups          # http://127.0.0.1:8100
 ```

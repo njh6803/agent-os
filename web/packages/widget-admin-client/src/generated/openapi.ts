@@ -135,6 +135,13 @@ export interface components {
      */
     Assurance: "anonymous" | "login" | "both";
     /**
+     * ClosedReason
+     * @description 사이트가 위젯 테스트 페이지에서 닫히는 까닭. 이름은 위젯 테스트 페이지의 서버 로그에도
+     *     남는다.
+     * @enum {string}
+     */
+    ClosedReason: "issuer_not_in_site_file" | "origin_not_allowed" | "key_mismatch";
+    /**
      * ErrorCode
      * @description 에러 봉투의 어휘. 표 안의 상태 코드와 1:1 이다.
      * @enum {string}
@@ -216,6 +223,30 @@ export interface components {
       name: string;
     };
     /**
+     * PortalClosed
+     * @description 위젯 테스트 페이지가 그 사이트를 열지 않는다. 까닭이 하나 이상 붙는다.
+     */
+    PortalClosed: {
+      /** Reasons */
+      reasons: components["schemas"]["ClosedReason"][];
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      state: "closed";
+    };
+    /**
+     * PortalOpen
+     * @description 위젯 테스트 페이지가 그 사이트를 연다.
+     */
+    PortalOpen: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      state: "open";
+    };
+    /**
      * PortalSettings
      * @description 위젯 테스트 페이지에 담은 사이트의 목록. 사이트 이름의 오름차순이다.
      */
@@ -239,6 +270,17 @@ export interface components {
       widget_name: string;
     };
     /**
+     * PortalUnknown
+     * @description 위젯 테스트 페이지에 묻지 못했거나 답을 읽지 못해 열리는지 확인하지 못했다.
+     */
+    PortalUnknown: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      state: "unknown";
+    };
+    /**
      * Reason
      * @description 거절 한 줄의 까닭 이름.
      * @enum {string}
@@ -254,7 +296,7 @@ export interface components {
       | "issuer_taken";
     /**
      * Site
-     * @description 사이트 하나. 모든 칸과 저장 번호와 마지막으로 바꾼 때와 계정이다.
+     * @description 사이트 하나. 모든 칸과 저장 번호와 마지막으로 바꾼 때와 계정과 열림이다.
      */
     Site: {
       /** Agent */
@@ -298,6 +340,14 @@ export interface components {
       placeholder: string | null;
       /** Portal Enabled */
       portal_enabled: boolean;
+      /** Portal Openness */
+      portal_openness:
+        | (
+            | components["schemas"]["PortalOpen"]
+            | components["schemas"]["PortalClosed"]
+            | components["schemas"]["PortalUnknown"]
+          )
+        | null;
       /** Report Url */
       report_url: string | null;
       /** Save Number */
@@ -363,6 +413,32 @@ export interface components {
       sites: components["schemas"]["SiteSummary"][];
     };
     /**
+     * SiteOpenness
+     * @description 물은 사이트 하나의 답. 위젯 테스트 페이지의 서버가 정하므로 열림과 닫힘 둘뿐이다.
+     */
+    SiteOpenness: {
+      /** Name */
+      name: string;
+      /** Openness */
+      openness: components["schemas"]["PortalOpen"] | components["schemas"]["PortalClosed"];
+    };
+    /**
+     * SiteOpennessAnswer
+     * @description 위젯 테스트 페이지의 서버가 답하는 사이트마다의 열림. 받은 사이트의 이름만 싣는다.
+     */
+    SiteOpennessAnswer: {
+      /** Sites */
+      sites: components["schemas"]["SiteOpenness"][];
+    };
+    /**
+     * SiteOpennessRequest
+     * @description 위젯 테스트 페이지의 서버에 보내는 물음. 사이트의 목록이다.
+     */
+    SiteOpennessRequest: {
+      /** Sites */
+      sites: components["schemas"]["SiteToCheck"][];
+    };
+    /**
      * SiteSummary
      * @description 사이트 목록의 줄 하나.
      */
@@ -372,6 +448,8 @@ export interface components {
       assurance: components["schemas"]["Assurance"] | null;
       /** Heading */
       heading: string | null;
+      /** Issuer */
+      issuer: string | null;
       /** Last Changed At */
       last_changed_at: string | null;
       /** Last Changed By */
@@ -380,6 +458,25 @@ export interface components {
       name: string;
       /** Portal Enabled */
       portal_enabled: boolean;
+      /** Portal Openness */
+      portal_openness:
+        | (
+            | components["schemas"]["PortalOpen"]
+            | components["schemas"]["PortalClosed"]
+            | components["schemas"]["PortalUnknown"]
+          )
+        | null;
+    };
+    /**
+     * SiteToCheck
+     * @description 열리는지 물을 사이트 하나. 사이트 이름, 발급자, 신원 확인 방식이다.
+     */
+    SiteToCheck: {
+      assurance: components["schemas"]["Assurance"];
+      /** Issuer */
+      issuer: string;
+      /** Name */
+      name: string;
     };
     /**
      * SiteUpdate

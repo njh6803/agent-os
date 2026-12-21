@@ -24,6 +24,7 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict
 
+from widget_admin.portal_check import PortalOpenness
 from widget_admin.settings import (
     Assurance,
     ExampleQuestionsStyle,
@@ -93,12 +94,15 @@ class SiteUpdate(SiteFields):
 
 
 class Site(SiteFields):
-    """사이트 하나. 모든 칸과 저장 번호와 마지막으로 바꾼 때와 계정이다."""
+    """사이트 하나. 모든 칸과 저장 번호와 마지막으로 바꾼 때와 계정과 열림이다."""
 
     name: str
     save_number: str
     last_changed_at: datetime | None
     last_changed_by: str | None
+    # 위젯 테스트 페이지에 담지 않은 사이트는 열림을 묻지 않으므로 `null` 이다. 저장 요청에는 싣지
+    # 않는 칸이라 `SiteFields` 가 아니라 이 답에만 있다.
+    portal_openness: PortalOpenness | None
 
 
 class SiteSummary(BaseModel):
@@ -110,9 +114,13 @@ class SiteSummary(BaseModel):
     heading: str | None
     agent: str | None
     portal_enabled: bool
+    # 닫힌 사이트를 알리는 목록의 알림이 "발급자 <값>이 사이트 파일에 없다"를 적는 데 쓴다.
+    # 사이트 하나의 답과 같이 저장된 값 그대로이고, 담지 않은 사이트는 저장 경로가 비워 `null` 이다.
+    issuer: str | None
     assurance: Assurance | None
     last_changed_at: datetime | None
     last_changed_by: str | None
+    portal_openness: PortalOpenness | None
 
 
 class SiteList(BaseModel):

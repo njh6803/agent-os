@@ -9,6 +9,10 @@
 import createClient, { type Client } from "openapi-fetch";
 import type { paths } from "./generated/openapi.ts";
 
+// 위젯 테스트 페이지의 서버가 열림을 알리는 안쪽 길의 요청과 답은 계약의 컴포넌트로만 있고 경로가 없다. 서버가 그 타입으로 답을
+// 지을 수 있게 컴포넌트의 타입을 여기서도 내보낸다(입구의 `index.ts` 는 확장자 없는 import 라 Node 의 타입 검사가 따라가지 못한다).
+export type { components } from "./generated/openapi.ts";
+
 /** 안쪽 길 클라이언트가 아는 경로. 위젯 테스트 페이지에 담은 사이트의 설정 하나뿐이다. */
 export type InternalPaths = Pick<paths, "/internal/portal-settings">;
 

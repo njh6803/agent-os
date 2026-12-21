@@ -2,7 +2,9 @@
 // 그대로 보인다. 쪽을 나누지 않고 찾기도 거르기도 없다. 본문 칸이 `split` 이상이면 표, 미만이면 사이트마다 카드다(가로로 밀지 않는다).
 //
 // - 위젯 이름이 비어 있으면 에이전트의 이름을 흐리게 보인다. 위젯이 그때 에이전트의 이름을 그리기 때문이다.
-// - 위젯 테스트 페이지 칸은 담지 않았으면 흐린 "담지 않음", 담았으면 신원 확인 방식이다. 열리지 않는 사이트의 표시는 티켓 16이 더한다.
+// - 위젯 테스트 페이지 칸은 담지 않았으면 흐린 "담지 않음", 담았으면 신원 확인 방식이다. 위젯 테스트 페이지가 열지 않는 사이트(티켓 16)는
+//   경고 아이콘과 "열리지 않음"이고, 열리지 않는 사이트가 있으면 표 위에 경고 알림 하나가 사이트마다 까닭을 한 줄씩 적는다. 위젯 테스트
+//   페이지가 답하지 않아 열리는지 확인하지 못했으면 칸은 신원 확인 방식 그대로이고 표 위에 정보 알림 하나만 선다.
 // - 바꾼 기록이 없는 줄은 마지막으로 바꾼 때와 계정 칸이 비어 보인다.
 // - 받는 중에는 진행 표시, 이미 보인 것을 다시 받는 중에는 "새로 고침"이 불러오는 중이 되고 보인 줄을 지우지 않는다. 다시 읽다
 //   실패하면 보인 줄을 지우고 실패만 보인다. 운영자가 옛 값을 믿지 않게 한다(관리 화면 앱의 읽기 골격과 같다).
@@ -12,6 +14,8 @@ import { type ReactNode, useId } from "react";
 import type { SiteSummary } from "../../api/operator";
 import { describeFailure } from "../../api/failure";
 import { formatMinute } from "../../lib/clock";
+import { closedReasonsOf, isClosed, isUnknown } from "../../lib/openness";
+import { ClosedReasons } from "../molecules/ClosedReasons";
 import { PrimaryLink } from "../molecules/PrimaryLink";
 
 /** 신원 확인 방식의 화면 이름. 계약의 값 셋에 하나씩 맞는다. */
@@ -70,11 +74,49 @@ export function SiteList({ data, error, isValidating, onRefresh }: SiteListProps
         <Empty />
       ) : (
         <>
+          <OpennessNotices sites={data} />
           <SiteTable sites={data} />
           <SiteCards sites={data} />
         </>
       )}
     </section>
+  );
+}
+
+/**
+ * 위젯 테스트 페이지가 사이트를 여는지를 알리는 알림. 열지 않는 사이트가 있으면 경고 하나가 사이트마다 한 줄씩 까닭을 적고, 열리는지
+ * 확인하지 못한 사이트가 있으면 정보 하나가 그것을 알린다. 둘 다 없으면 아무것도 서지 않는다.
+ */
+function OpennessNotices({ sites }: { readonly sites: readonly SiteSummary[] }) {
+  const closed = sites.filter(isClosed);
+  return (
+    <>
+      {closed.length === 0 ? null : (
+        <Alert tone="warning" title="위젯 테스트 페이지가 열지 않는 사이트가 있다">
+          <div className="flex flex-col gap-1">
+            <ul className="flex flex-col gap-1">
+              {closed.map((site) => (
+                <li key={site.name}>
+                  <span className={`${MONO} wrap-anywhere`}>{site.name}</span>:{" "}
+                  <ClosedReasons
+                    reasons={closedReasonsOf(site)}
+                    issuer={site.issuer}
+                    place="list"
+                  />
+                </li>
+              ))}
+            </ul>
+            <p>다른 사이트는 그대로 열린다.</p>
+          </div>
+        </Alert>
+      )}
+      {sites.some(isUnknown) ? (
+        <Alert
+          tone="info"
+          title="위젯 테스트 페이지가 답하지 않아 사이트가 열리는지 확인하지 못했다."
+        />
+      ) : null}
+    </>
   );
 }
 
@@ -143,12 +185,34 @@ function widgetNameOf(site: SiteSummary): { readonly text: string; readonly mute
   return { text: site.agent ?? "", muted: true };
 }
 
-/** 위젯 테스트 페이지 칸의 글과 흐림. */
-function portalOf(site: SiteSummary): { readonly text: string; readonly muted: boolean } {
+/**
+ * 위젯 테스트 페이지 칸의 내용. 담지 않았으면 흐린 "담지 않음", 열지 않는 사이트면 경고 아이콘과 "열리지 않음", 그 밖에는 신원
+ * 확인 방식이다. 상태를 색만으로 보이지 않으려고 경고는 아이콘 모양과 글자를 함께 쓴다.
+ */
+function portalOf(site: SiteSummary): {
+  readonly content: ReactNode;
+  readonly muted: boolean;
+} {
   if (!site.portal_enabled) {
-    return { text: "담지 않음", muted: true };
+    return { content: "담지 않음", muted: true };
   }
-  return { text: site.assurance === null ? "" : ASSURANCE_LABEL[site.assurance], muted: false };
+  if (isClosed(site)) {
+    return {
+      content: (
+        <span className="flex items-center gap-2">
+          <span className="inline-flex text-warning">
+            <Icon name="triangle-alert" size="16" />
+          </span>
+          열리지 않음
+        </span>
+      ),
+      muted: false,
+    };
+  }
+  return {
+    content: site.assurance === null ? "" : ASSURANCE_LABEL[site.assurance],
+    muted: false,
+  };
 }
 
 /** 마지막으로 바꾼 때와 계정. 바꾼 기록이 없는 줄은 비어 보인다. */
@@ -205,7 +269,7 @@ function SiteTable({ sites }: { readonly sites: readonly SiteSummary[] }) {
                   {widgetName.text}
                 </td>
                 <td className={`${CELL} ${MONO}`}>{site.agent}</td>
-                <td className={`${CELL}${portal.muted ? ` ${MUTED}` : ""}`}>{portal.text}</td>
+                <td className={`${CELL}${portal.muted ? ` ${MUTED}` : ""}`}>{portal.content}</td>
                 <td className={`${CELL} ${MONO} whitespace-nowrap`}>
                   <ChangedAt site={site} />
                 </td>
@@ -250,7 +314,7 @@ function SiteCards({ sites }: { readonly sites: readonly SiteSummary[] }) {
                   <span className={MONO}>{site.agent}</span>
                 </Field>
                 <Field term="위젯 테스트 페이지">
-                  <span className={portal.muted ? MUTED : undefined}>{portal.text}</span>
+                  <span className={portal.muted ? MUTED : undefined}>{portal.content}</span>
                 </Field>
                 <Field term="마지막으로 바꾼 때">
                   <span className={MONO}>

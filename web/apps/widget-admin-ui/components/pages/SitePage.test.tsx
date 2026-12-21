@@ -401,6 +401,119 @@ describe("위젯 테스트 페이지에 담는다를 끄면", () => {
   });
 });
 
+describe("위젯 테스트 페이지가 이 사이트를 여는지", () => {
+  const BROKEN = "위젯 테스트 페이지가 이 사이트를 열지 않는다";
+  const OPEN_LINK = { name: /위젯 테스트 페이지에서 열기/ };
+  const closedSite = () =>
+    siteFixture({
+      issuer: "https://partner.example",
+      portal_openness: { state: "closed", reasons: ["issuer_not_in_site_file"] },
+    });
+
+  /** 그 제목을 단 알림(`role="status"` 의 상자). 없으면 던진다. */
+  function alertOf(title: string): HTMLElement {
+    const box = screen.getByText(title).closest("[role='status']");
+    if (!(box instanceof HTMLElement)) {
+      throw new Error(`알림 "${title}" 이 서지 않았다`);
+    }
+    return box;
+  }
+
+  test("닫힌 사이트는 머리 아래에 경고 알림이 서고 까닭과 위젯 설정이 그대로 쓰인다는 말을 적는다", async () => {
+    serveSite(closedSite());
+    await openSite();
+
+    const alert = alertOf(BROKEN);
+    expect(alert.textContent).toContain(
+      "발급자 https://partner.example이 사이트 파일에 없다. 사이트 파일에 그 발급자를 더하고 위젯 테스트 페이지를 다시 띄우거나, 아래 발급자를 고친다.",
+    );
+    expect(alert.textContent.trim().endsWith("위젯 설정은 그대로 쓰인다.")).toBe(true);
+    // 머리 아래, 탭 줄 위에 선다.
+    const header = screen.getByRole("heading", { name: "help-center" });
+    const tabs = screen.getByRole("tablist");
+    expect(header.compareDocumentPosition(alert) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
+    expect(alert.compareDocumentPosition(tabs) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
+  });
+
+  test("닫힌 사이트에는 위젯 테스트 페이지에서 열기가 없다", async () => {
+    serveSite(closedSite());
+    await openSite();
+
+    expect(screen.queryByRole("link", OPEN_LINK)).toBeNull();
+  });
+
+  test("까닭이 여럿이면 문장을 이어 적는다", async () => {
+    serveSite(
+      siteFixture({
+        portal_openness: { state: "closed", reasons: ["origin_not_allowed", "key_mismatch"] },
+      }),
+    );
+    await openSite();
+
+    const text = alertOf(BROKEN).textContent;
+    expect(text).toContain("허용한 출처에 위젯 테스트 페이지의 주소가 없다");
+    expect(text).toContain("공개 키에 위젯 테스트 페이지의 키가 없다");
+  });
+
+  test("열리는지 확인하지 못한 사이트는 열기가 서고 머리 아래에 알림을 두지 않는다", async () => {
+    serveSite(siteFixture({ portal_openness: { state: "unknown" } }));
+    await openSite();
+
+    expect(screen.getByRole("link", OPEN_LINK)).toBeTruthy();
+    expect(screen.queryByText(BROKEN)).toBeNull();
+    // 머리 아래에는 알림이 없다. 저장했다는 안내 자리(`role="status"`)는 비어 있다.
+    expect(screen.getByRole("status").textContent).toBe("");
+  });
+
+  test("열리는 사이트와 담지 않은 사이트에는 알림이 없다", async () => {
+    serveSite();
+    await openSite();
+
+    expect(screen.queryByText(BROKEN)).toBeNull();
+    expect(screen.getByRole("link", OPEN_LINK)).toBeTruthy();
+  });
+
+  test("저장한 직후에는 방금 저장한 값의 열림으로 알림이 서고 저장 요청은 열림을 싣지 않는다", async () => {
+    serveSite();
+    const bodies = serveSave(() =>
+      HttpResponse.json(
+        siteFixture({
+          issuer: "https://partner.example",
+          save_number: "8",
+          portal_openness: { state: "closed", reasons: ["issuer_not_in_site_file"] },
+        }),
+      ),
+    );
+    const user = await openSite();
+    await user.click(tab("위젯 테스트 페이지"));
+    const issuer = screen.getByRole("textbox", { name: /^발급자/ });
+    await user.clear(issuer);
+    await user.type(issuer, "https://partner.example");
+    expect(screen.queryByText(BROKEN)).toBeNull();
+
+    await user.click(screen.getByRole("button", { name: "저장" }));
+
+    await waitFor(() => {
+      expect(screen.getByText(BROKEN)).toBeTruthy();
+    });
+    expect(bodies).toHaveLength(1);
+    expect(bodies[0]).not.toHaveProperty("portal_openness");
+    expect(screen.queryByRole("link", OPEN_LINK)).toBeNull();
+  });
+
+  test("저장하지 않은 바뀜이 있어도 알림과 열기는 마지막으로 저장한 값을 따른다", async () => {
+    serveSite(closedSite());
+    const user = await openSite();
+    await user.click(tab("위젯 테스트 페이지"));
+    const issuer = screen.getByRole("textbox", { name: /^발급자/ });
+    await user.clear(issuer);
+    await user.type(issuer, "https://other.example");
+
+    expect(alertOf(BROKEN).textContent).toContain("https://partner.example");
+    expect(screen.queryByRole("link", OPEN_LINK)).toBeNull();
+  });
+});
+
 describe("저장은", () => {
   test("모든 칸과 읽은 저장 번호를 한 번에 보낸다", async () => {
     serveSite();

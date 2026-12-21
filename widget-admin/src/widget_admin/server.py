@@ -26,6 +26,8 @@ from contextlib import asynccontextmanager
 from typing import Literal, TextIO
 
 from fastapi import APIRouter, FastAPI, HTTPException, Request, Response
+from fastapi.openapi.utils import get_openapi
+from fastapi.routing import APIRoute
 from pydantic import BaseModel, ConfigDict
 from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
 
@@ -46,6 +48,12 @@ from widget_admin.operator_login import (
 )
 from widget_admin.origin import CheckOrigin
 from widget_admin.paths import is_under
+from widget_admin.portal_check import (
+    PORTAL_TIMEOUT_SECONDS,
+    PortalCheck,
+    SiteOpennessAnswer,
+    SiteOpennessRequest,
+)
 from widget_admin.portal_settings import INTERNAL_PREFIX, portal_settings_router
 from widget_admin.settings import WidgetSettings, is_site_name
 from widget_admin.site_routes import sites_router
@@ -88,13 +96,13 @@ def _product_version() -> str:
     return importlib.metadata.version("widget-admin")
 
 
-def _router(database: WidgetAdminDatabase, login: AgentOsLogin) -> APIRouter:
+def _router(database: WidgetAdminDatabase, login: AgentOsLogin, portal: PortalCheck) -> APIRouter:
     router = APIRouter()
     # 운영자용 경로는 라우터마다 로그인 확인 의존성을 건다. 운영자용 경로를 더하는 라우터는 같은
     # `check` 를 받는다.
     check = login_check(login)
     router.include_router(operator_router(login, check))
-    router.include_router(sites_router(SiteStore(database), check, prefix=OPERATOR_PREFIX))
+    router.include_router(sites_router(SiteStore(database), check, portal, prefix=OPERATOR_PREFIX))
     # 안쪽 길은 로그인 확인을 걸지 않는다. 막는 것은 요청 출처 검사(브라우저의 머리가 있으면 403)다.
     router.include_router(portal_settings_router(database))
 
@@ -124,19 +132,67 @@ def _router(database: WidgetAdminDatabase, login: AgentOsLogin) -> APIRouter:
     return router
 
 
+_CONTRACT_ONLY_PATH = "/contract-only"
+
+
+def _contract_only_route() -> APIRoute:
+    """위젯 테스트 페이지의 안쪽 길의 요청과 답을 계약 파일의 컴포넌트로 싣기 위한 길.
+
+    이 경로는 앱에 달지 않는다. 계약을 지을 때만 스키마를 뽑는 데 쓰고 그 경로는 계약에 싣지 않는다.
+    위젯 관리 서버의 경로가 아니기 때문이다(명세 portal-admin "닫힌 사이트를 알리는 길").
+    """
+
+    async def contract_only(body: SiteOpennessRequest) -> SiteOpennessAnswer:
+        raise NotImplementedError(body)
+
+    return APIRoute(
+        _CONTRACT_ONLY_PATH,
+        contract_only,
+        methods=["POST"],
+        response_model=SiteOpennessAnswer,
+        responses=documented_errors(422),
+    )
+
+
+def _install_contract_components(app: FastAPI) -> None:
+    """계약 파일에 경로 없이 컴포넌트만 더한다.
+
+    앱의 계약(`app.openapi()`)에 `_contract_only_route` 의 스키마를 합치고 그 경로는 싣지 않는다.
+    """
+    default = app.openapi
+
+    def openapi() -> dict[str, object]:
+        if app.openapi_schema is None:
+            schema = default()
+            extra = get_openapi(
+                title=app.title, version=app.version, routes=[_contract_only_route()]
+            )
+            schemas = schema["components"]["schemas"]
+            for name, definition in extra["components"]["schemas"].items():
+                schemas.setdefault(name, definition)
+            app.openapi_schema = schema
+        return app.openapi_schema
+
+    app.openapi = openapi
+
+
 def create_app(
     *,
     database: WidgetAdminDatabase,
     stderr: TextIO,
     agent_os_url: str,
     login_timeout: float = LOGIN_TIMEOUT_SECONDS,
+    portal_url: str | None = None,
+    portal_timeout: float = PORTAL_TIMEOUT_SECONDS,
 ) -> FastAPI:
     """위젯 관리 서버의 앱을 짓는다.
 
-    데이터베이스 객체와 실패 기록을 남길 출력과 Agent OS 서버의 주소를 받는다. 로그인 확인의 제한
-    시간은 시험이 짧은 값으로 줄 수 있게 인자로 둔다.
+    데이터베이스 객체와 실패 기록을 남길 출력과 Agent OS 서버의 주소를 받는다. 위젯 테스트 페이지의
+    서버의 주소는 없어도 된다. 없으면 사이트가 열리는지를 "확인하지 못했다"로 답한다. 로그인 확인과
+    열림 확인의 제한 시간은 시험이 짧은 값으로 줄 수 있게 인자로 둔다.
     """
     login = AgentOsLogin(agent_os_url, timeout=login_timeout)
+    portal = PortalCheck(portal_url, timeout=portal_timeout)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncGenerator[None]:
@@ -144,6 +200,7 @@ def create_app(
             yield
         finally:
             await login.close()
+            await portal.close()
 
     # 끝 `/` 를 다르게 쓴 경로를 다른 경로로 돌려보내지 않는다. 돌려보내면 사이트 이름 뒤에 `/` 를
     # 붙인 요청이 307 로 갈라 위젯이 갈래를 가르게 된다.
@@ -155,8 +212,10 @@ def create_app(
     )
     # 수명이 닫지 않는 ASGI 전송으로 부르는 시험이 Agent OS 클라이언트를 직접 닫을 수 있게 둔다.
     app.state.operator_login = login
+    app.state.portal_check = portal
     install_error_handlers(app)
-    app.include_router(_router(database, login))
+    app.include_router(_router(database, login, portal))
+    _install_contract_components(app)
     # 나중에 건 것이 바깥이다. 안쪽에서 바깥으로 요청 출처 검사, 변환, 머리, 식별자, 데이터베이스
     # 확인 순이다. 출처 검사는 운영자용 접두사와 안쪽 접두사 아래에 서고, 운영자용 쪽은 로그인
     # 확인보다 앞이다.

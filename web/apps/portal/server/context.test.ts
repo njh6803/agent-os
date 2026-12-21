@@ -94,6 +94,18 @@ test("사이트 파일에 없는 발급자의 사이트가 있어도 서버가 �
   expect(answer.kind === "ok" && answer.sites.map((open) => open.name)).toEqual(["demo"]);
 });
 
+test("판정은 사이트를 여는 판정과 같은 사이트 파일에 같은 답을 낸다", async () => {
+  const context = portalContext(loaded(), testAssets(), sources());
+
+  expect(context.judge({ issuer: ISSUER })).toEqual({ kind: "open", audience: "agent-os" });
+  expect(context.judge({ issuer: "https://lost.example" })).toEqual({
+    kind: "closed",
+    reasons: ["issuer_not_in_site_file"],
+  });
+  const opened = await context.sites.open();
+  expect(opened.kind === "ok" && opened.sites.map((open) => open.issuer)).toEqual([ISSUER]);
+});
+
 test("Agent OS 클라이언트는 받은 것을 그대로 든다", () => {
   const context = portalContext(loaded(), testAssets(), sources());
 

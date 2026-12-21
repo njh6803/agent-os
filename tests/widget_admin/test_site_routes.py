@@ -39,16 +39,27 @@ from widget_admin.database import WidgetAdminDatabase
 from widget_admin.server import create_app
 
 # 사이트 하나의 답이 싣는 칸. 요청 본문의 칸(위젯 설정과 위젯 테스트 페이지 설정 전부)과
-# 이름, 저장 번호, 마지막으로 바꾼 때와 계정이다.
-SITE_KEYS = frozenset({*site_body(), "name", "save_number", "last_changed_at", "last_changed_by"})
+# 이름, 저장 번호, 마지막으로 바꾼 때와 계정, 위젯 테스트 페이지의 열림이다.
+SITE_KEYS = frozenset(
+    {
+        *site_body(),
+        "name",
+        "save_number",
+        "last_changed_at",
+        "last_changed_by",
+        "portal_openness",
+    }
+)
 SUMMARY_KEYS = {
     "name",
     "heading",
     "agent",
     "portal_enabled",
+    "issuer",
     "assurance",
     "last_changed_at",
     "last_changed_by",
+    "portal_openness",
 }
 
 
@@ -222,6 +233,19 @@ async def test_사이트_목록의_줄은_위젯의_이름과_에이전트와_�
     assert by_name["login"]["heading"] is None
     assert (by_name["login"]["portal_enabled"], by_name["login"]["assurance"]) == (True, "login")
     assert by_name["login"]["last_changed_by"] == "alice"
+
+
+async def test_사이트_목록의_줄은_발급자를_싣고_담지_않은_줄은_비운다(
+    opened: WidgetAdminDatabase, agent_os: AgentOsStub
+) -> None:
+    async with operator(opened, agent_os) as client:
+        await register(client, "plain", site_body())
+        await register(client, "login", portal_body(assurance="login"))
+        listed = (await client.get(SITES)).json()["sites"]
+
+    by_name = {site["name"]: site for site in listed}
+    assert by_name["login"]["issuer"] == "https://issuer.example.test"
+    assert by_name["plain"]["issuer"] is None
 
 
 async def test_사이트_목록과_사이트_하나의_마지막으로_바꾼_때와_계정은_가장_새_기록과_같다(

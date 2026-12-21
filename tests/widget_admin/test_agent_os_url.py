@@ -58,9 +58,17 @@ def served(monkeypatch: pytest.MonkeyPatch) -> Recorder:
     recorder = Recorder()
     real = main_module.create_app
 
-    def create_app(*, database: WidgetAdminDatabase, stderr: TextIO, agent_os_url: str) -> FastAPI:
+    def create_app(
+        *,
+        database: WidgetAdminDatabase,
+        stderr: TextIO,
+        agent_os_url: str,
+        portal_url: str | None = None,
+    ) -> FastAPI:
         recorder.addresses.append(agent_os_url)
-        return real(database=database, stderr=stderr, agent_os_url=agent_os_url)
+        return real(
+            database=database, stderr=stderr, agent_os_url=agent_os_url, portal_url=portal_url
+        )
 
     def run(app: object, **kwargs: object) -> None:
         del app, kwargs

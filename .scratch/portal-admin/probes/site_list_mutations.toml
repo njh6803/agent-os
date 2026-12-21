@@ -55,8 +55,8 @@ expect_output = ["expected '' to be '담지 않음'"]
 
 [[mutation.edit]]
 file = "web/apps/widget-admin-ui/components/organisms/SiteList.tsx"
-old = '''    return { text: "담지 않음", muted: true };'''
-new = '''    return { text: "", muted: true };'''
+old = '''    return { content: "담지 않음", muted: true };'''
+new = '''    return { content: "", muted: true };'''
 
 [[mutation]]
 name = "신원 확인 방식의 이름을 로그인과 둘 다에서 바꾸면 값이 있을 때의 사례가 빨갛다"

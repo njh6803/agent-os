@@ -12,6 +12,10 @@
 // 단추가 같은 미리보기를 창으로 연다. 보는 상태와 밝기 단추의 값은 이 부품이 쥐어 둘이 같은 값을 본다. 저장 요청도 서버 읽기도
 // 미리보기와 무관하다.
 //
+// 위젯 테스트 페이지가 이 사이트를 열지 않으면(티켓 16) 머리 아래, 탭 줄 위에 경고 알림이 서서 까닭과 고치는 법을 적고 "위젯 설정은 그대로
+// 쓰인다"고 말한다. 그 사이트에서는 머리의 "위젯 테스트 페이지에서 열기"가 서지 않는다. 열리는지 확인하지 못했으면 열기가 서고 알림은
+// 두지 않는다. 열림은 양식의 값이 아니라 서버가 돌려준 사이트(`site`)의 읽기 전용 값이라 저장 요청에 싣지 않는다.
+//
 // 이 화면은 처음 받은 사이트(`site`)로 양식을 세우고 그 뒤 prop 이 바뀌어도 양식을 다시 세우지 않는다. 저장이 되면 읽어 둔 값이
 // 서버가 돌려준 값으로 바뀌어 prop 도 바뀌지만, 양식은 이미 같은 값으로 다시 채워져 있다. 다른 계정이 먼저 고쳐서 새로 불러올 때는
 // 쓰는 쪽(`SitePage`)이 이 부품을 새로 세운다.
@@ -19,6 +23,7 @@
 // 저장이 되지 못했을 때(거절, 저장 번호가 다름, 요청 실패, 로그인이 끝남) 양식은 그대로이고 칸이 풀린다. 그 까닭은 저장 띠의 글과 칸
 // 아래의 오류로 보인다. 거절이면 첫 오류가 든 탭이 골라지고 그 칸에 포커스가 간다. 바뀐 칸이 있는 채로 다른 곳으로 가는 링크를
 // 누르면 확인 창이 한 번 묻는다. 탭을 바꾸는 것은 떠나는 것이 아니라 묻지 않는다.
+import { Alert } from "@agent-os/ui";
 import { useEffect, useId, useReducer, useRef, useState } from "react";
 import type { DeleteResult, SaveResult } from "../../api/site";
 import { useLeaveGuard } from "../../hooks/leaveGuard";
@@ -32,6 +37,7 @@ import {
   type SiteUpdate,
   type TextKey,
 } from "../../lib/site-form/form";
+import { closedReasonsOf, isClosed } from "../../lib/openness";
 import { portalOpenLink, widgetNameOf } from "../../lib/site-form/header";
 import { chooseBrightness, chooseState, followMode, initialView } from "../../lib/preview/view";
 import { changedCountByTab, TABS } from "../../lib/site-form/layout";
@@ -52,6 +58,7 @@ import {
   visibleErrors,
   type FocusTarget,
 } from "../../lib/site-form/violations";
+import { ClosedReasons } from "../molecules/ClosedReasons";
 import { SaveBar } from "../molecules/SaveBar";
 import { panelId, tabId, TabBar } from "../molecules/TabBar";
 import { DeleteDialog } from "./DeleteDialog";
@@ -213,9 +220,13 @@ export function SiteEditor(props: SiteEditorProps) {
     dispatch({ type: "address-checked", field, problem: fieldAddressProblem(value) });
   }
 
-  // "열기"는 마지막으로 저장한 값을 보인다. 저장하지 않은 바뀜이 있어도 이 주소는 그 바뀜을 싣지 않는다.
+  // 위젯 테스트 페이지가 이 사이트를 열지 않는다는 알림(티켓 16). 서버가 저장할 때마다 돌려주는 사이트(`props.site`)의 열림을 읽어, 저장한
+  // 직후의 화면이 방금 저장한 값의 판정을 보인다. 저장하지 않은 바뀜은 판정에 들지 않는다.
+  const closed = props.registering !== true && isClosed(props.site);
+  // "열기"는 마지막으로 저장한 값을 보인다. 저장하지 않은 바뀜이 있어도 이 주소는 그 바뀜을 싣지 않는다. 위젯 테스트 페이지가 열지 않는
+  // 사이트에서는 열어도 그 사이트를 고를 수 없어 서지 않는다. 열리는지 확인하지 못한 사이트에는 선다.
   const openLink =
-    props.registering !== true && state.saved.portal_enabled
+    props.registering !== true && state.saved.portal_enabled && !closed
       ? portalOpenLink(props.portalLink, props.site.name)
       : null;
   const openPreview = () => {
@@ -240,6 +251,16 @@ export function SiteEditor(props: SiteEditorProps) {
           }}
         />
       )}
+      {props.registering !== true && closed ? (
+        <Alert tone="warning" title="위젯 테스트 페이지가 이 사이트를 열지 않는다">
+          <ClosedReasons
+            reasons={closedReasonsOf(props.site)}
+            issuer={props.site.issuer}
+            place="site"
+          />{" "}
+          위젯 설정은 그대로 쓰인다.
+        </Alert>
+      ) : null}
       <div className="flex flex-col gap-6 @split:flex-row @split:items-start">
         <div className="flex min-w-0 flex-1 flex-col gap-6">
           <TabBar

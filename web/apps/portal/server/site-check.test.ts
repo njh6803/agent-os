@@ -1,8 +1,8 @@
 // 사이트 하나를 사이트 파일과 개인 키에 대 보는 순수 함수의 시험. 파일도 소켓도 쓰지 않는다.
 
-import { expect, test } from "vitest";
+import { expect, expectTypeOf, test } from "vitest";
 import { fileSite, ISSUER, judgeBasis as basis, KID, rsaKey } from "../testing/fixtures.ts";
-import { judgeSite, REASONS } from "./site-check.ts";
+import { judgeSite, type Reason, REASONS } from "./site-check.ts";
 import type { PortalSiteSettings } from "./widget-admin.ts";
 
 function portalSite(overrides: Partial<PortalSiteSettings> = {}): PortalSiteSettings {
@@ -18,6 +18,11 @@ function portalSite(overrides: Partial<PortalSiteSettings> = {}): PortalSiteSett
 
 test("까닭 이름은 계약의 셋이다", () => {
   expect(REASONS).toEqual(["issuer_not_in_site_file", "origin_not_allowed", "key_mismatch"]);
+});
+
+test("까닭 목록은 위젯 관리 서버의 계약에 있는 이름을 모두 든다", () => {
+  // 계약에만 있는 이름이 목록에 없으면 이 타입 단언이 컴파일되지 않는다(타입 검사가 판정한다).
+  expectTypeOf<Exclude<Reason, (typeof REASONS)[number]>>().toEqualTypeOf<never>();
 });
 
 test("사이트 파일과 개인 키에 모두 맞으면 열리고 그 사이트의 audience 를 낸다", () => {

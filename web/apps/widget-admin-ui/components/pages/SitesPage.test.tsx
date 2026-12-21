@@ -18,11 +18,28 @@ function site(name: string, rest: Partial<SiteSummary> = {}): SiteSummary {
     heading: null,
     agent: "support-bot",
     portal_enabled: false,
+    issuer: null,
     assurance: null,
     last_changed_at: null,
     last_changed_by: null,
+    portal_openness: null,
     ...rest,
   };
+}
+
+/** 위젯 테스트 페이지가 열지 않는 사이트. 까닭을 정하지 않으면 발급자가 사이트 파일에 없다. */
+function closed(
+  name: string,
+  issuer: string,
+  reasons: readonly components["schemas"]["ClosedReason"][] = ["issuer_not_in_site_file"],
+): SiteSummary {
+  return site(name, {
+    heading: "파트너 체험",
+    portal_enabled: true,
+    issuer,
+    assurance: "login",
+    portal_openness: { state: "closed", reasons: [...reasons] },
+  });
 }
 
 /** 위젯 관리 서버가 사이트 목록으로 답한다. 호출 횟수를 센다. */
@@ -235,6 +252,133 @@ describe("빈 칸의 표시", () => {
     const rows = await tableRows();
     expect(rows[0]?.[4]).toBe(`${localMinute("2026-11-16T10:42:00+09:00")} ops-lead`);
     expect(rows[1]?.[4]).toBe("");
+  });
+});
+
+/** 그 제목을 단 알림(`role="status"`의 상자). 없으면 던진다. */
+function alertTitled(title: string): HTMLElement {
+  const box = screen.getByText(title).closest("[role='status']");
+  if (!(box instanceof HTMLElement)) {
+    throw new Error(`알림 "${title}"이 서지 않았다`);
+  }
+  return box;
+}
+
+describe("위젯 테스트 페이지가 열지 않는 사이트", () => {
+  const WARNING = "위젯 테스트 페이지가 열지 않는 사이트가 있다";
+  const UNKNOWN = "위젯 테스트 페이지가 답하지 않아 사이트가 열리는지 확인하지 못했다.";
+
+  test("닫힌 줄의 위젯 테스트 페이지 칸은 경고 아이콘과 열리지 않음이고, 열린 줄은 신원 확인 방식이다", async () => {
+    serveSites([
+      closed("partner-trial", "https://partner.example"),
+      site("demo", {
+        portal_enabled: true,
+        issuer: "https://demo.example",
+        assurance: "anonymous",
+        portal_openness: { state: "open" },
+      }),
+    ]);
+
+    renderPage(<SitesPage />);
+
+    const table = await screen.findByRole("table");
+    const cell = within(within(table).getByRole("row", { name: /partner-trial/ })).getAllByRole(
+      "cell",
+    )[3];
+    const open = within(within(table).getByRole("row", { name: /demo/ })).getAllByRole("cell")[3];
+    expect(cell?.textContent.trim()).toBe("열리지 않음");
+    expect(cell?.querySelector("svg")).not.toBeNull();
+    expect(cell?.querySelector(".text-warning")).not.toBeNull();
+    expect(open?.textContent.trim()).toBe("익명");
+    expect(open?.querySelector("svg")).toBeNull();
+  });
+
+  test("닫힌 사이트가 있으면 표 위에 경고 알림이 서고 사이트마다 한 줄로 발급자와 고치는 법을 적는다", async () => {
+    serveSites([
+      closed("partner-trial", "https://partner.example"),
+      closed("other", "https://other.example"),
+      site("shop"),
+    ]);
+
+    renderPage(<SitesPage />);
+
+    await screen.findByRole("table");
+    const alert = alertTitled(WARNING);
+    const lines = within(alert).getAllByRole("listitem");
+    expect(lines.map((line) => line.textContent.trim())).toEqual([
+      "partner-trial: 발급자 https://partner.example이 사이트 파일에 없다. 사이트 파일에 그 발급자를 더하고 위젯 테스트 페이지를 다시 띄우거나, 이 사이트의 발급자를 고친다.",
+      "other: 발급자 https://other.example이 사이트 파일에 없다. 사이트 파일에 그 발급자를 더하고 위젯 테스트 페이지를 다시 띄우거나, 이 사이트의 발급자를 고친다.",
+    ]);
+    expect(alert.textContent).toContain("다른 사이트는 그대로 열린다.");
+    expect(
+      alert.compareDocumentPosition(screen.getByRole("table")) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).not.toBe(0);
+  });
+
+  test("까닭이 여럿이면 까닭마다의 문장을 이어 적는다", async () => {
+    serveSites([
+      closed("partner-trial", "https://partner.example", ["origin_not_allowed", "key_mismatch"]),
+    ]);
+
+    renderPage(<SitesPage />);
+
+    await screen.findByRole("table");
+    const line = within(alertTitled(WARNING)).getByRole("listitem").textContent.trim();
+    expect(line).toBe(
+      "partner-trial: 사이트 파일이 이 사이트에 허용한 출처에 위젯 테스트 페이지의 주소가 없다. 사이트 파일에 그 주소를 더하고 위젯 테스트 페이지를 다시 띄운다. 사이트 파일의 이 사이트 공개 키에 위젯 테스트 페이지의 키가 없다. 사이트 파일에 그 공개 키를 더하고 위젯 테스트 페이지를 다시 띄운다.",
+    );
+  });
+
+  test("좁은 폭의 카드도 열리지 않음을 보인다", async () => {
+    serveSites([closed("partner-trial", "https://partner.example")]);
+
+    renderPage(<SitesPage />);
+
+    const card = within(await screen.findByRole("list", { name: "사이트" })).getByRole("listitem");
+    expect(card.textContent).toContain("열리지 않음");
+  });
+
+  test("열리는지 확인하지 못했으면 칸은 신원 확인 방식만 보이고 표 위에 정보 알림 하나만 선다", async () => {
+    serveSites([
+      site("help-center", {
+        portal_enabled: true,
+        issuer: "https://help.example",
+        assurance: "both",
+        portal_openness: { state: "unknown" },
+      }),
+      site("demo", {
+        portal_enabled: true,
+        issuer: "https://demo.example",
+        assurance: "login",
+        portal_openness: { state: "unknown" },
+      }),
+    ]);
+
+    renderPage(<SitesPage />);
+
+    const rows = await tableRows();
+    expect(rows.map((row) => row[3])).toEqual(["둘 다", "로그인"]);
+    expect(screen.getAllByText(UNKNOWN)).toHaveLength(1);
+    expect(screen.queryByText(WARNING)).toBeNull();
+  });
+
+  test("모두 열리거나 담지 않은 사이트뿐이면 알림이 서지 않는다", async () => {
+    serveSites([
+      site("shop"),
+      site("demo", {
+        portal_enabled: true,
+        issuer: "https://demo.example",
+        assurance: "anonymous",
+        portal_openness: { state: "open" },
+      }),
+    ]);
+
+    renderPage(<SitesPage />);
+
+    await screen.findByRole("table");
+    expect(screen.queryByText(WARNING)).toBeNull();
+    expect(screen.queryByText(UNKNOWN)).toBeNull();
+    expect(screen.queryByRole("status")).toBeNull();
   });
 });
 

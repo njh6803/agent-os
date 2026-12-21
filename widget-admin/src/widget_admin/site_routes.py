@@ -21,6 +21,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response
 
 from widget_admin.errors import CONFLICT_MESSAGE, documented_errors
 from widget_admin.operator_login import LoginCheck
+from widget_admin.portal_check import PortalCheck, SiteToCheck
 from widget_admin.settings import is_site_name
 from widget_admin.site_models import Site, SiteCreate, SiteFields, SiteList, SiteUpdate
 from widget_admin.site_rules import checked_fields, trimmed_name
@@ -34,8 +35,30 @@ def _not_found() -> HTTPException:
     return HTTPException(status_code=404)
 
 
-def sites_router(store: SiteStore, check: LoginCheck, *, prefix: str) -> APIRouter:
-    """사이트를 읽고 저장하는 다섯 경로. 운영자용 접두사 아래에 선다."""
+def _to_check(site: Site) -> SiteToCheck | None:
+    """위젯 테스트 페이지에 담은 사이트면 열림을 물을 값, 아니면 `None`."""
+    if not site.portal_enabled or site.issuer is None or site.assurance is None:
+        return None
+    return SiteToCheck(name=site.name, issuer=site.issuer, assurance=site.assurance)
+
+
+async def _with_openness(portal: PortalCheck, site: Site) -> Site:
+    """사이트 하나의 답에 열림을 싣는다. 담지 않은 사이트는 묻지 않고 `null` 로 둔다."""
+    candidate = _to_check(site)
+    if candidate is None:
+        return site
+    found = await portal.opennesses([candidate])
+    return site.model_copy(update={"portal_openness": found[site.name]})
+
+
+def sites_router(
+    store: SiteStore, check: LoginCheck, portal: PortalCheck, *, prefix: str
+) -> APIRouter:
+    """사이트를 읽고 저장하는 다섯 경로. 운영자용 접두사 아래에 선다.
+
+    목록과 "사이트 하나"와 등록과 고치기의 답이 위젯 테스트 페이지의 열림을 싣는다. 저장 뒤의 답도
+    방금 저장한 값으로 묻는다. 묻지 못해도 저장은 되고 열림만 `unknown` 이다.
+    """
     router = APIRouter(prefix=prefix)
 
     @router.get(
@@ -47,7 +70,14 @@ def sites_router(store: SiteStore, check: LoginCheck, *, prefix: str) -> APIRout
     )
     async def list_sites(account: Annotated[str, Depends(check)]) -> SiteList:
         del account
-        return await store.listing()
+        listing = await store.listing()
+        found = await portal.opennesses(listing.to_check)
+        return SiteList(
+            sites=[
+                site.model_copy(update={"portal_openness": found.get(site.name)})
+                for site in listing.sites.sites
+            ]
+        )
 
     @router.get(
         _ONE_PATH,
@@ -63,7 +93,7 @@ def sites_router(store: SiteStore, check: LoginCheck, *, prefix: str) -> APIRout
         found = await store.read(name)
         if found is None:
             raise _not_found()
-        return found
+        return await _with_openness(portal, found)
 
     @router.post(
         SITES_PATH,
@@ -77,7 +107,8 @@ def sites_router(store: SiteStore, check: LoginCheck, *, prefix: str) -> APIRout
         name, name_violations = trimmed_name(body.name)
         fields = SiteFields.model_validate(body.model_dump(exclude={"name"}))
         # 이름의 어긋남도 다른 칸의 어긋남과 함께 모아 한 번에 낸다.
-        return await store.create(account, name, checked_fields(fields, name_violations))
+        created = await store.create(account, name, checked_fields(fields, name_violations))
+        return await _with_openness(portal, created)
 
     @router.put(
         _ONE_PATH,
@@ -93,11 +124,12 @@ def sites_router(store: SiteStore, check: LoginCheck, *, prefix: str) -> APIRout
             raise _not_found()
         fields = SiteFields.model_validate(body.model_dump(exclude={"save_number"}))
         try:
-            return await store.update(account, name, body.save_number, checked_fields(fields))
+            updated = await store.update(account, name, body.save_number, checked_fields(fields))
         except SiteNotFound:
             raise _not_found() from None
         except SaveNumberMismatch:
             raise HTTPException(status_code=409, detail=CONFLICT_MESSAGE) from None
+        return await _with_openness(portal, updated)
 
     @router.delete(
         _ONE_PATH,

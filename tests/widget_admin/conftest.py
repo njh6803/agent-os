@@ -25,6 +25,8 @@ from tests.database import (
     empty_database_fixture,
 )
 from tests.widget_admin.agent_os_stub import AgentOsStub, serving
+from tests.widget_admin.portal_stub import PortalStub
+from tests.widget_admin.portal_stub import serving as portal_serving
 from tests.widget_admin.support import SERVE_BACKUPS, UNUSED_AGENT_OS, database_url
 from tools.database_for_tests import ScopedDatabase
 
@@ -87,6 +89,13 @@ async def opened(database: ScopedDatabase) -> AsyncIterator[WidgetAdminDatabase]
 async def agent_os() -> AsyncIterator[AgentOsStub]:
     """루프백에 선 Agent OS 서버의 대역. 시험이 답을 바꾸고 받은 요청을 읽는다."""
     async with serving(AgentOsStub()) as stub:
+        yield stub
+
+
+@pytest_asyncio.fixture
+async def portal() -> AsyncIterator[PortalStub]:
+    """루프백에 선 위젯 테스트 페이지 서버의 대역. 시험이 열림을 정하고 받은 요청을 읽는다."""
+    async with portal_serving(PortalStub()) as stub:
         yield stub
 
 
