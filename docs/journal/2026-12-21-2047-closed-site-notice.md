@@ -53,6 +53,19 @@ PR 직전 리뷰에 밀 주장(이번에 새로 쓴 사실 문장):
 - "알림은 목록 위의 정보 알림 하나이고 사이트 화면에는 두지 않는다(주소 없음, 2초 초과, 닿지 못함, 알아볼 수 없는 답 모두 `unknown`)."
 - "`compose.override.yaml`로 `widget-admin`의 `environment:`를 통째로 다시 정의했다면 `WIDGET_ADMIN_PORTAL_URL`을 더해야 알림이 늘 서지 않는다."
 
+## PR 직전 리뷰
+
+`coderabbit-review` 서브에이전트가 기준점 `498d249a`(origin/dev와 같다) 이후 커밋 하나를 봤다. CLI 0.7.5, `Seat: not assigned`(Plan: Free)에서 `coderabbit review --agent --committed --base origin/dev`가 파일 60개를 한 번에 돌아 종료 코드 0, `review_completed`, findings 3건(major 1, minor 2)을 냈다. 위 세 밀 주장도 서브에이전트가 코드를 읽어 대 봤다(손으로 읽은 것이고 시험을 돌리지 않았다).
+
+고친 것(PR 열기 전, 값이 작아서):
+- 제한 시간 시험(`test_portal_openness.py`)의 대역이 `{"sites": []}`를 늦게 줘서, 끝까지 기다리는 클라이언트도 `unknown`이 되어 같이 통과했다. 늦은 답을 물은 사이트(`acme`)의 `open`으로 바꿨다. 제한 시간을 30초로 늘린 변이를 손으로 넣어 `{'state': 'open'} != {'state': 'unknown'}`로 빨강인 것을 봤고 되돌렸다. 그 파일의 17개는 초록이다.
+- 단독 배포 e2e의 `listed.get(WIDGET_SITE)?.portal_openness ?? null`이 목록에서 그 사이트가 빠져도 통과해서, 앞에 `listed.has(WIDGET_SITE)`를 단언했다.
+- 배포 안내 둘째 밀 주장의 불완전함. "사이트 화면에는 알림을 두지 않습니다"가 `unknown` 알림에 한한다는 말이 없어 앞 문장의 "사이트 화면 머리 아래의 알림"과 부딪혀 보였다. 또 알림은 담은 사이트가 하나 이상일 때만 선다는 조건이 빠져 있었다. 둘 다 적었다.
+- 배포 안내 셋째 밀 주장의 표현. 서브에이전트는 compose가 override 파일의 `environment:`를 키별로 합치므로 "통째로 다시 정의"는 `!override`를 쓸 때만 일어난다고 짚었다(그 합침은 내가 확인하지 못했다). 합침 방식을 단정하지 않는 말로 바꿨다. 자기 파일에서 `widget-admin`의 `environment:`를 다시 적었다면 `WIDGET_ADMIN_PORTAL_URL`이 남았는지 보라고 하고, 고쳐 쓴 `compose.yaml`도 같은 영향을 받는다고 더했다.
+
+남긴 것과 이유:
+- `serve.ts`가 상한을 넘은 본문을 끝까지 흘려보내 느린 큰 본문이 연결을 오래 쥘 수 있다는 지적(CLI는 Major, 우리는 Minor로 내림). 방문자 쪽 nginx의 세 리스너가 `client_max_body_size 1m`로 끊고(`deploy/standalone/proxy/site.conf`), 안쪽 길은 프록시가 넘기지 않아 같은 네트워크에서만 닿으며, `createServer`에 요청 제한 시간을 따로 주지 않아 Node의 기본값이 끊는다. 흘려보내는 까닭(읽다 멈추면 소켓이 끊겨 413이 나가지 못한다)은 주석에 있어, 이 판단 근거 한 문장을 `readBody` 주석에 더하는 데 그쳤다.
+
 ## 검증
 
 (아래는 각 명령이 끝난 턴에 채운다.)

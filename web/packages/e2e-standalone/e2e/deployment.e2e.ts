@@ -744,6 +744,8 @@ test("위젯 관리 서버가 위젯 테스트 페이지의 서버에 물어 담
       state: "closed",
       reasons: ["issuer_not_in_site_file"],
     });
+    // 목록에서 그 사이트가 빠져도 지나지 않게 먼저 있는지를 본다.
+    expect(listed.has(WIDGET_SITE)).toBe(true);
     expect(listed.get(WIDGET_SITE)?.portal_openness ?? null).toBeNull();
   } finally {
     const read = await request.get(`${WIDGET_ADMIN_UI_ORIGIN}/operator/sites/${closedName}`, {

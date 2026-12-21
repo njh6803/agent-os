@@ -52,7 +52,8 @@ const TOO_LARGE = Symbol("too-large");
 
 /**
  * 본문을 글로 읽는다. 상한을 넘으면 쌓은 것을 버리고 나머지는 쌓지 않고 흘려보내 끝까지 받은 뒤 표지를 낸다(넘는 본문을 메모리에
- * 쌓지 않는다. 읽다 멈추면 스트림이 소켓을 끊어 413 응답이 나가지 못한다).
+ * 쌓지 않는다. 읽다 멈추면 스트림이 소켓을 끊어 413 응답이 나가지 못한다). 느린 큰 본문이 연결을 오래 쥐는 것은 따로 막지 않는다.
+ * 방문자 쪽 nginx 가 1m 에서 끊고 안쪽 길은 같은 네트워크에서만 닿으며, 그 밖은 Node 의 기본 요청 제한 시간이 끊는다.
  */
 function readBody(incoming: IncomingMessage): Promise<string | typeof TOO_LARGE> {
   return new Promise((resolve, reject) => {

@@ -25,7 +25,7 @@ from tests.widget_admin.support import (
 )
 
 from widget_admin.database import WidgetAdminDatabase
-from widget_admin.portal_check import ClosedReason
+from widget_admin.portal_check import ClosedReason, PortalOpen, SiteOpenness, SiteOpennessAnswer
 
 OPEN = {"state": "open"}
 UNKNOWN = {"state": "unknown"}
@@ -225,7 +225,12 @@ async def test_답이_계약에_맞지_않으면_확인하지_못함이고_저�
 async def test_답이_제한_시간_안에_오지_않으면_확인하지_못함이다(
     opened: WidgetAdminDatabase, agent_os: AgentOsStub, portal: PortalStub
 ) -> None:
-    portal.raw = Raw(200, json.dumps({"sites": []}), delay=LATE)
+    # 늦게 오는 답은 물은 사이트를 열림으로 답한다. 끝까지 기다리는 클라이언트라면 `open` 이 되어
+    # 이 시험이 빨개지고, 제한 시간에 끊어야만 `unknown` 이다.
+    late_answer = SiteOpennessAnswer(
+        sites=[SiteOpenness(name="acme", openness=PortalOpen(state="open"))]
+    )
+    portal.raw = Raw(200, late_answer.model_dump_json(), delay=LATE)
     async with operator(opened, agent_os, portal_url=portal.url, portal_timeout=SHORT) as client:
         created = await register(client, "acme", portal_body(issuer=_issuer("acme")))
 
