@@ -99,7 +99,7 @@
 
 만료: `ci-job-context-in-job-env`(승인 2026-12-07, 1회차 뒤 15일 동안 재발이 없었다)를 만료로 내렸다. `--ref origin/dev` 출력과 이 브랜치의 출력이 모두 그 하나만 가리켰다.
 
-회차 5 이상인 열린 항목이 여럿이라(`565` 168회차, `docs-only-commit-precommit-slow-again` 40회차, `wait-ci-rate-limit-only-in-summary-comment` 5회차 등) chore 배치의 조건은 차 있다. portal-admin의 마지막 티켓이 닫혔지만 결정표에서 출시 PR 줄이 chore 줄보다 앞서므로 chore 배치는 출시 PR 뒤다.
+회차 5 이상인 열린 항목이 여럿이라(`565` 168회차, `docs-only-commit-precommit-slow-again` 40회차, `wait-ci-rate-limit-only-in-summary-comment` 5회차 등) chore 배치의 조건은 차 있다. portal-admin의 마지막 티켓이 닫혔지만 결정표에서 출시 PR 줄이 chore 줄보다 앞서므로 chore 배치는 출시 PR을 병합하고 main을 dev에 합친 뒤다.
 
 ## 다음
 
@@ -113,7 +113,7 @@
 브랜치: 없음(머리는 dev, 지우지 않는다)
 모델: Sonnet 5.5 / high
 읽을 것: docs/journal/2026-12-22-0519-end-to-end-browser-test.md 의 "봇 회차와 병합", "회고", "다음" 절
-이어받을 상태: 전제 확인 1(main CI 초록, `--event push`)과 2(is-ancestor 0)를 먼저 본다. 어긋나면 열지 않고 `출시 보류: <까닭>`을 보고에 적는다. 출시 뒤에는 결정표가 하네스 chore 배치 줄을 고른다(회차 5 이상인 열린 항목이 여럿이다). 카나리아 재측정은 사람 몫(대기열 canary-relogin-remeasure)이라 기다리지 않는다
+이어받을 상태: 전제 확인 1(main CI 초록, `--event push`)과 2(is-ancestor 0)를 먼저 본다. 어긋나면 열지 않고 `출시 보류: <까닭>`을 보고에 적는다. 병합 뒤에는 `merge.md`의 "출시 PR" 병합 뒤대로 main을 dev에 합치고(`git merge-base --is-ancestor origin/main origin/dev`가 0인지 본다) 판 내기의 결과를 적는다. 그 뒤에 결정표가 하네스 chore 배치 줄을 고른다(회차 5 이상인 열린 항목이 여럿이다). 카나리아 재측정은 사람 몫(대기열 canary-relogin-remeasure)이라 기다리지 않는다
 확인할 선행 조건: 주 체크아웃 미갱신: 루트는 dev. 열린 출시 PR이 없다(`gh pr list --base main --head dev --state open`이 비었다)
 이번 요청 범위: 출시 PR을 열고 병합까지(ADR 0043, 사용자 승인 없음)
 ```
