@@ -1,6 +1,6 @@
 # ci-job-context-in-job-env: **`.github/workflows/ci.yml`의 잡 수준 `env`에 `job` 컨텍스트(`${{ job.services.postgres.id }}`)를 쓴 것을 검사가 아니라 리뷰어의 기억이 잡았다.** 워크플로의 식 컨텍스트를 맞춰 보는 검사가 저장소에 없다.
 
-**상태:** 열림
+**상태:** 만료 2026-12-22 (ADR 0036)
 **어디로:** 다섯 번째에 `.github/workflows/`의 컨텍스트 검사. 처방 후보는 actionlint(워크플로 식의 컨텍스트 사용처를 정적으로 검사한다)를 pre-commit이나 CI의 `zizmor` 곁에 더하는 것이다. 개발 의존성이나 새 도구를 들이므로 ADR 필요 여부를 그때 가른다. 이미 있는 `zizmor`(ADR 0027)가 이 종류를 잡는지는 아직 재 보지 않았다. 반영 전에 같은 꼴의 잘못된 워크플로를 임시 파일로 만들어 `zizmor`와 `actionlint`가 각각 잡는지 손으로 확인한다
 **승인:** 자체 승인 2026-12-07, 1회차(PR이 열리기 전 셀프 리뷰가 잡았고 손상은 없었다), 일지 2026-12-05-0551-agent-os-backup-create-and-list.md. ADR 필요 여부는 처방에 따른다
 

@@ -77,4 +77,43 @@
   - 4단계가 저장 전 미리보기에서 위젯의 이름만 보고 고지의 짧은 줄은 보지 않는다. 명세 4단계는 둘 다 요구하므로 `preview(page).getByText(SUMMARY)` 단언을 더했다. `walkthrough` 시험이 이 PC에서 통과했다(도구의 출력).
 - **로컬 모델 시험.** 변경이 `adapters/`, `core/`, `channel/`, `main.py`에 닿지 않아 건너뛰었다.
 
-(병합 결과, 회고, 다음은 병합 뒤 일지 PR에서 채운다.)
+- **claude-review(둘째 회차, 머리 `aac5e89e`).** 지적은 Nit 하나다. `startWidgetAdmin`이 선택 인자 `portalUrl`을 기본값이 있는 `name` 뒤의 위치 인자로 더해 호출부가 `name`을 되풀이해야 한다는 것이다. 둘째 회차부터는 Critical·Major만 고치므로 고치지 않았다. 호출부는 이 시험 준비 하나뿐이고, 인자가 더 늘면 옵션 객체로 묶는 편이 낫다는 말에 동의해 PR 코멘트에 적었다.
+- **CodeRabbit(둘째 회차).** 요약 코멘트가 `Review limit reached`이고 이 푸시의 리뷰 코멘트가 없었다. 체크는 `SKIPPED`(`Review skipped: manual review required for this OSS repository`)였고 `wait_ci`가 종료 4로 끝났다. 한도로 읽어 리뷰 없음으로 보았고 `wait_ci`를 다시 띄우지 않았다. 이 푸시의 변경은 첫 회차 Minor 둘을 고친 것과 일지뿐이다.
+- **병합.** 검사는 모두 초록이었고 `llm`만 건너뛰었다. squash 병합 커밋은 `81cb0afb`(PR 744)다. `--delete-branch`는 붙이지 않았고 `git ls-remote --exit-code --heads`가 종료 2로 끝나 원격 브랜치가 없어진 것을 확인했다. `주 체크아웃 미갱신: 루트는 dev`.
+
+## 회고
+
+일지 `docs/journal/2026-12-21-2047-closed-site-notice.md`의 다음 줄과 이 세션을 읽었다. 후보 6개를 냈고 승인 2, 기각 4, 넘김 0이다. 이 세션에서 반영하는 것은 없다(병합 뒤라 반영은 새 harness 티켓이다).
+
+승인:
+
+1. **CodeRabbit이 한도로 리뷰를 못 하는데 `wait_ci`가 "요청되지 않았다"(종료 4)로 끝났다.** 사건: 위 "봇 회차와 병합"의 CodeRabbit(둘째 회차). 첫 회차에는 리뷰가 돌아 Minor 둘을 냈고, 같은 PR의 둘째 푸시에서 요약 코멘트가 `Review limit reached`로 바뀌었다. 이번에도 요약 코멘트를 읽어 한도로 판정했다. 간 자리: `wait-ci-rate-limit-only-in-summary-comment`(5회차).
+2. **PR 직전 `coderabbit-review`의 첫 실행이 `--committed`와 `--include-untracked`를 함께 줘서 오류로 막혔다.** 사건: 위 "PR 직전 리뷰". 정의 3단계는 `--include-untracked`만 적고 커밋한 변경에 쓸 옵션은 적지 않았다. 서브에이전트의 보고에서 옮긴 사건이라 오류 문구를 이 세션이 직접 보지는 않았다(어림). 간 자리: 새 항목 `coderabbit-review-committed-conflicts-with-untracked`(1회차).
+
+기각:
+
+- 러너의 pytest 제한 시간 시험 하나와 web의 vitest 제한 시간 시험 하나가 부하 아래에서 빨갰다가 단독으로 통과했다(위 검증 절). 부하로 흔들리는 시간 시험은 받아들여 닫은 종류(대기열 306 계열)라 새 항목을 쓰지 않고 일지에만 적는다.
+- 준비 코드가 `apps/portal/e2e/stack.ts`와 `apps/admin/e2e/stack.ts`의 복사라는 셀프 리뷰 지적. 제품 쪽 구조의 중복이고 하네스의 반복 실수가 아니다. 합치려면 세 앱의 e2e 준비를 함께 고치는 일이 따로 있어야 하고, 이 기능의 범위 밖이라 일지의 "남긴 것"에 둔다.
+- 셀프 리뷰 명세 축이 4단계 Tab 루프와 7단계의 이전 값 단언이 약하다는 것을 잡았다. 리뷰 층이 제 몫을 한 것이다. 검사로 옮길 수 있는 꼴도 아니다.
+- claude-review 둘째 회차의 Nit(`startWidgetAdmin`의 위치 인자). 둘째 회차 이후는 Critical·Major만 고친다는 규약대로 처리했고 규약이 어긋난 것이 아니다.
+
+만료: `ci-job-context-in-job-env`(승인 2026-12-07, 1회차 뒤 15일 동안 재발이 없었다)를 만료로 내렸다. `--ref origin/dev` 출력과 이 브랜치의 출력이 모두 그 하나만 가리켰다.
+
+회차 5 이상인 열린 항목이 여럿이라(`565` 168회차, `docs-only-commit-precommit-slow-again` 40회차, `wait-ci-rate-limit-only-in-summary-comment` 5회차 등) chore 배치의 조건은 차 있다. portal-admin의 마지막 티켓이 닫혔지만 결정표에서 출시 PR 줄이 chore 줄보다 앞서므로 chore 배치는 출시 PR 뒤다.
+
+## 다음
+
+결정표를 위에서부터 봤다. 운영에서 개발로 합치기 줄은 `git merge-base --is-ancestor origin/main origin/dev`가 0이라 맞지 않는다. 출시 PR 줄은 맞는다. `git log origin/main..origin/dev -G'^\*\*끝:\*\*' -- '.scratch/*/plan.md'`가 `81cb0afb`(이 기능의 마지막 티켓 PR 744, `.scratch/portal-admin/plan.md`) 한 줄을 내고, `gh pr list --base main --head dev --state open`이 비었다. 전제 확인 1(main CI가 초록인지)은 이 세션이 보지 않았다. 열기 전에 `merge.md`의 "출시 PR" 전제 확인대로 본다. portal-admin의 다른 티켓은 모두 done이다.
+
+```
+다음 작업: portal-admin의 출시 PR을 연다(dev → main). 끝 줄을 적은 커밋은 81cb0afb(PR 744)
+다음 단계: 출시
+어디서: 새 세션. 주 체크아웃 미갱신이라 Skill 도구로 tidy-checkouts를 먼저 돈다(그 스킬이 사람에게 넘기는 것은 보고만 하고 답을 기다리지 않는다)
+시작 프롬프트: next-session의 merge.md "출시 PR" 절을 Read로 열어 따른다
+브랜치: 없음(머리는 dev, 지우지 않는다)
+모델: Sonnet 5.5 / high
+읽을 것: docs/journal/2026-12-22-0519-end-to-end-browser-test.md 의 "봇 회차와 병합", "회고", "다음" 절
+이어받을 상태: 전제 확인 1(main CI 초록, `--event push`)과 2(is-ancestor 0)를 먼저 본다. 어긋나면 열지 않고 `출시 보류: <까닭>`을 보고에 적는다. 출시 뒤에는 결정표가 하네스 chore 배치 줄을 고른다(회차 5 이상인 열린 항목이 여럿이다). 카나리아 재측정은 사람 몫(대기열 canary-relogin-remeasure)이라 기다리지 않는다
+확인할 선행 조건: 주 체크아웃 미갱신: 루트는 dev. 열린 출시 PR이 없다(`gh pr list --base main --head dev --state open`이 비었다)
+이번 요청 범위: 출시 PR을 열고 병합까지(ADR 0043, 사용자 승인 없음)
+```
