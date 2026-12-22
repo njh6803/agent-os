@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>보고서 내려받기 창</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/agent-os/styles.css">
+<link rel="stylesheet" href="ds/agent-os/fonts/fonts.css">
+<link rel="stylesheet" href="ds/agent-os/_ds_bundle.css">
+<script src="ds/agent-os/_ds_bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:var(--accent)}a:hover{color:var(--text)}
+</style>
+</helmet>
+<div data-theme="nokcheong" data-mode="light" style="position: relative; min-height: 100vh; background: var(--bg); color: var(--text); font-family: var(--sans);">
+<dc-import name="run-b" hint-size="100%,1080px"></dc-import>
+<div aria-hidden="true" style="position: absolute; inset: 0; background: var(--text); opacity: 0.32;"></div>
+<dialog open aria-labelledby="d" style="position: absolute; top: 72px; left: 0; right: 0; margin: 0 auto; box-sizing: border-box; width: calc(100% - 32px); max-width: 520px; padding: 0; border: 0; background: transparent;"><div class="shadow-float rounded-l flex flex-col gap-4" style="box-sizing: border-box; width: 100%; padding: var(--spacing-6); background: var(--bg-raised); border: 1px solid var(--border); color: var(--text); font-family: var(--sans);">
+<div class="flex flex-col gap-2"><h2 id="d" style="margin: 0; font-size: var(--text-title); line-height: var(--text-title--line-height); font-weight: var(--text-title--font-weight);">평가 보고서 내려받기</h2></div>
+<div class="flex flex-col gap-4"><fieldset class="flex flex-col gap-2" style="margin: 0; padding: 0; border: 0;"><legend class="text-body font-medium" style="padding: 0; margin-bottom: var(--spacing-2);">파일의 꼴</legend><div class="flex items-start gap-2"><input id="rp-d" type="radio" name="rp" checked aria-describedby="rp-d-n" style="width: 16px; height: 16px; margin: 4px; accent-color: var(--accent); flex-shrink: 0;"><div class="flex flex-col min-w-0"><label for="rp-d" class="text-body font-medium" style="line-height: 24px;">사람이 읽는 문서</label><span id="rp-d-n" class="text-small text-text-muted">결과 화면의 숫자와 표를 그대로 담는다.</span></div></div><div class="flex items-start gap-2"><input id="rp-j" type="radio" name="rp" aria-describedby="rp-j-n" style="width: 16px; height: 16px; margin: 4px; accent-color: var(--accent); flex-shrink: 0;"><div class="flex flex-col min-w-0"><label for="rp-j" class="text-body font-medium" style="line-height: 24px;">JSON</label><span id="rp-j-n" class="text-small text-text-muted">숫자를 다른 프로그램에서 읽을 때 쓴다.</span></div></div></fieldset><div style="padding-top: var(--spacing-4); border-top: 1px solid var(--border);"><div class="flex items-start gap-2"><input id="rp-t" type="checkbox" aria-describedby="rp-t-n" style="width: 16px; height: 16px; margin: 4px; accent-color: var(--accent); flex-shrink: 0;"><div class="flex flex-col min-w-0"><label for="rp-t" class="text-body font-medium" style="line-height: 24px;">질문과 답의 글도 싣는다</label><span id="rp-t-n" class="text-small text-text-muted">켜면 질문과 답이 파일에 실리고, JSON에는 모델이 지은 검색어도 실린다. 끄면 숫자와 항목 번호만 실린다. 공개하면 안 되는 문서의 글이 답에 들어 있을 수 있다.</span></div></div></div><x-import component-from-global-scope="AgentOsUi.Alert" tone="info" title="판정이 17개 남았다">정답률은 확정한 32개만 센 값으로 실리고, 남은 수도 함께 적힌다.</x-import></div>
+<div class="flex gap-2" style="justify-content: flex-end;"><x-import component-from-global-scope="AgentOsUi.Button" variant="secondary">취소</x-import><x-import component-from-global-scope="AgentOsUi.Button" variant="primary">내려받기</x-import></div>
+</div></dialog>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 1280, "height": 1080}}'>
+class Component extends DCLogic {
+renderVals() {
+return { yes: true };
+}
+}
+</script>
+</body>
+</html>

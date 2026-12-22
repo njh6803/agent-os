@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>항목 수정 창</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/agent-os/styles.css">
+<link rel="stylesheet" href="ds/agent-os/fonts/fonts.css">
+<link rel="stylesheet" href="ds/agent-os/_ds_bundle.css">
+<script src="ds/agent-os/_ds_bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:var(--accent)}a:hover{color:var(--text)}
+</style>
+</helmet>
+<div data-theme="nokcheong" data-mode="light" style="position: relative; min-height: 100vh; background: var(--bg); color: var(--text); font-family: var(--sans);">
+<dc-import name="set-detail" hint-size="100%,880px"></dc-import>
+<div aria-hidden="true" style="position: absolute; inset: 0; background: var(--text); opacity: 0.32;"></div>
+<dialog open aria-labelledby="d" style="position: absolute; top: 32px; left: 0; right: 0; margin: 0 auto; box-sizing: border-box; width: calc(100% - 32px); max-width: 600px; padding: 0; border: 0; background: transparent;"><div class="shadow-float rounded-l flex flex-col gap-4" style="box-sizing: border-box; width: 100%; padding: var(--spacing-6); background: var(--bg-raised); border: 1px solid var(--border); color: var(--text); font-family: var(--sans);">
+<div class="flex flex-col gap-2"><h2 id="d" style="margin: 0; font-size: var(--text-title); line-height: var(--text-title--line-height); font-weight: var(--text-title--font-weight);">항목 수정</h2></div>
+<div class="flex flex-col gap-4"><div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--spacing-4);"><x-import component-from-global-scope="AgentOsUi.TextField" label="항목 번호" value="cons-16"></x-import><x-import component-from-global-scope="AgentOsUi.TextField" label="유형" value="소비자" optional="{{yes}}"></x-import></div><x-import component-from-global-scope="AgentOsUi.TextField" label="에이전트에게 보낼 요청" value="표준약관을 마련하라는 권고를 받은 사업자가 넉 달 안에 조치하지 않으면 공정위는 어떻게 할 수 있나요?" variant="multi" rows="2"></x-import><section class="flex flex-col"><div class="flex flex-col" style="padding-bottom: var(--spacing-3);"><h3 class="text-body font-semibold" style="margin: 0;">검사</h3><p class="text-small text-text-muted" style="margin: 0;">쓸 것만 펴서 적는다. 비워 둔 검사는 하지 않는다.</p></div><details open style="padding: var(--spacing-3) 0; border-top: 1px solid var(--border);"><summary class="text-body" style="cursor: pointer; min-height: 24px;"><span class="font-medium">문서 근거</span> <span class="text-small text-text-muted">검색 결과에 이 근거가 있는지와 답이 이 문서를 출처로 적었는지 본다.</span></summary><div class="flex flex-col gap-3" style="padding-top: var(--spacing-3);"><x-import component-from-global-scope="AgentOsUi.TextField" label="기대하는 근거의 문서 이름" value="약관규제법.hwpx"></x-import><x-import component-from-global-scope="AgentOsUi.TextField" label="문서에 있어야 하는 구절" value="권고를 받은 날부터 4개월 이내에 필요한 조치를 하지 아니하면" variant="multi" rows="2"></x-import></div></details><details open style="padding: var(--spacing-3) 0; border-top: 1px solid var(--border);"><summary class="text-body" style="cursor: pointer; min-height: 24px;"><span class="font-medium">판정 기준</span> <span class="text-small text-text-muted">판정 모델과 사람이 답을 이것에 견준다.</span></summary><div class="flex flex-col gap-3" style="padding-top: var(--spacing-3);"><x-import component-from-global-scope="AgentOsUi.TextField" label="기대하는 답의 요지" value="권고를 받은 날부터 4개월 안에 필요한 조치를 하지 않으면, 거래 당사자와 소비자단체 등의 의견을 듣고 관계 부처와 협의해 표준이 될 약관을 제정하거나 개정할 수 있다." variant="multi" rows="3"></x-import></div></details><details style="padding: var(--spacing-3) 0; border-top: 1px solid var(--border);"><summary class="text-body" style="cursor: pointer; min-height: 24px;"><span class="font-medium">도구 호출</span> <span class="text-small text-text-muted">꼭 불러야 하는 도구와 부르면 안 되는 도구</span></summary></details><details style="padding: var(--spacing-3) 0; border-top: 1px solid var(--border);"><summary class="text-body" style="cursor: pointer; min-height: 24px;"><span class="font-medium">답의 글귀</span> <span class="text-small text-text-muted">답에 들어 있어야 하는 말과 있으면 안 되는 말</span></summary></details></section></div>
+<div class="flex gap-2" style="justify-content: flex-end;"><x-import component-from-global-scope="AgentOsUi.Button" variant="secondary">취소</x-import><x-import component-from-global-scope="AgentOsUi.Button" variant="primary">목록에 반영</x-import></div>
+</div></dialog>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 1280, "height": 1060}}'>
+class Component extends DCLogic {
+renderVals() {
+return { yes: true };
+}
+}
+</script>
+</body>
+</html>
