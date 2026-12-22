@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>11 다른 확인 창 넷</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/agent-os/styles.css">
+<link rel="stylesheet" href="ds/agent-os/fonts/fonts.css">
+<link rel="stylesheet" href="ds/agent-os/_ds_bundle.css">
+<script src="ds/agent-os/_ds_bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:var(--accent)}a:hover{color:var(--text)}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.navlink{display:flex;align-items:center;gap:var(--spacing-2);height:var(--spacing-nav-item);padding:0 var(--spacing-3);border-radius:var(--radius-m);color:var(--text-muted);text-decoration:none;font-size:var(--body-size);line-height:var(--body-lh)}
+.navlink:hover{color:var(--text);background:var(--bg-hover)}
+.navlink[aria-current="page"]{background:var(--bg-selected);color:var(--text);font-weight:var(--font-weight-medium)}
+.topnav{display:flex;align-items:center;gap:var(--spacing-1);height:var(--control-h);padding:0 var(--spacing-2);border-radius:var(--radius-m);color:var(--text-muted);text-decoration:none;font-size:var(--body-size);line-height:var(--body-lh)}
+.topnav[aria-current="page"]{background:var(--bg-selected);color:var(--text);font-weight:var(--font-weight-medium)}
+.title{margin:0;font-size:var(--text-title);line-height:var(--text-title--line-height);font-weight:var(--text-title--font-weight)}
+.list{width:100%;border-collapse:separate;border-spacing:0}
+.list th,.list td{padding:var(--spacing-2) var(--spacing-3);border-bottom:1px solid var(--border);text-align:left;vertical-align:middle;font-size:var(--table-size);line-height:var(--table-lh);font-weight:var(--font-weight-regular)}
+.list thead th{font-size:var(--text-small);line-height:var(--text-small--line-height);font-weight:var(--font-weight-medium);color:var(--text-muted);white-space:nowrap}
+.state{display:inline-flex;align-items:center;gap:var(--spacing-2)}
+.state span{display:inline-flex}
+.group{display:flex;flex-direction:column;gap:var(--spacing-4)}
+.fields{display:flex;flex-direction:column;gap:var(--spacing-6);min-width:0}
+.fld{max-width:440px}
+.mono-field input{font-family:var(--mono);font-size:var(--mono-size)}
+.changed label::after,.chg::after{content:"바뀜";margin-left:var(--spacing-2);font-weight:var(--font-weight-regular);color:var(--text-muted)}
+.fs{border:0;margin:0;padding:0;min-width:0}
+.lg{display:block;padding:0;margin:0 0 var(--spacing-2);font-size:var(--text-small);line-height:var(--text-small--line-height);font-weight:var(--font-weight-medium);color:var(--text)}
+.received{padding:0;margin:0 0 var(--spacing-1);font-size:var(--body-size);line-height:var(--body-lh);font-weight:var(--font-weight-semibold)}
+.help{margin:0;font-size:var(--text-small);line-height:var(--text-small--line-height);color:var(--text-muted)}
+.choice2{display:flex;align-items:flex-start;gap:var(--spacing-2);padding:var(--spacing-1) 0;font-size:var(--body-size);line-height:var(--body-lh);cursor:pointer}
+.choice2 input{width:16px;height:16px;margin:3px 0 0;flex-shrink:0;accent-color:var(--primary)}
+.select{display:block;width:100%;box-sizing:border-box;height:var(--control-h);padding:0 var(--spacing-3);border:1px solid var(--border-control);border-radius:var(--radius-m);background:var(--bg-raised);color:var(--text);font:inherit;font-size:var(--body-size)}
+.minutes{width:112px;height:var(--control-h);box-sizing:border-box;padding:0 var(--spacing-3);border:1px solid var(--border-control);border-radius:var(--radius-m);background:var(--bg-raised);color:var(--text);font-family:var(--mono);font-size:var(--mono-size)}
+.handoff{max-width:640px;box-sizing:border-box;padding:var(--spacing-4);border:1px solid var(--border);border-radius:var(--radius-l);background:var(--bg-raised);display:flex;flex-direction:column;gap:var(--spacing-4)}
+.addr{display:flex;align-items:center;justify-content:space-between;gap:var(--spacing-3)}
+.url{min-width:0;font-family:var(--mono);font-size:var(--mono-size);line-height:var(--table-lh);color:var(--text-muted);overflow-wrap:anywhere}
+.url b{font-weight:var(--font-weight-semibold);color:var(--text)}
+.secret{display:flex;align-items:center;justify-content:space-between;gap:var(--spacing-3);min-height:var(--control-h);padding:var(--spacing-1) var(--spacing-1) var(--spacing-1) var(--spacing-3);border:1px solid var(--border);border-radius:var(--radius-m);font-size:var(--body-size);line-height:var(--body-lh)}
+.disc{display:inline-flex;align-items:center;gap:var(--spacing-2);height:var(--control-h);margin-left:calc(-1 * var(--spacing-2));padding:0 var(--spacing-2);border:0;border-radius:var(--radius-m);background:none;color:var(--text);font:inherit;font-size:var(--body-size);line-height:var(--body-lh);font-weight:var(--font-weight-semibold);cursor:pointer}
+.disc:hover{background:var(--bg-hover)}
+.disc .chev{display:inline-flex;transform:rotate(-90deg)}
+.disc[aria-expanded="true"] .chev{transform:none}
+.more{border-top:1px solid var(--border);padding-top:var(--spacing-4);max-width:640px}
+.savebar{position:sticky;bottom:0;box-sizing:border-box;padding:var(--spacing-3) var(--spacing-8);background:var(--bg-raised);border-top:1px solid var(--border)}
+.dlg{box-sizing:border-box;width:calc(100% - 32px);max-width:480px;padding:var(--spacing-6);background:var(--bg-raised);color:var(--text);border:1px solid var(--border);border-radius:var(--radius-l)}
+.dlist{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:var(--spacing-3);font-size:var(--body-size);line-height:var(--body-lh)}
+.tabs{display:flex;overflow-x:auto;border-bottom:1px solid var(--border)}
+.tab{display:inline-flex;align-items:center;gap:var(--spacing-1);height:var(--control-h);padding:0 var(--spacing-2);margin-bottom:-1px;border:0;border-bottom:2px solid transparent;background:none;color:var(--text-muted);font:inherit;font-size:var(--body-size);line-height:var(--body-lh);white-space:nowrap;cursor:pointer}
+.tab:hover{color:var(--text)}
+.tab[aria-selected="true"]{border-bottom-color:var(--accent);color:var(--text)}
+.count{font-size:var(--text-small);line-height:var(--text-small--line-height);font-weight:var(--font-weight-regular);color:var(--text-muted)}
+.btnlink{display:inline-flex;align-items:center;justify-content:center;gap:var(--spacing-2);height:var(--control-h);box-sizing:border-box;padding:0 var(--spacing-3);border:1px solid var(--border);border-radius:var(--radius-m);font-size:var(--body-size);line-height:var(--body-lh);font-weight:var(--font-weight-medium);white-space:nowrap;text-decoration:none;color:var(--text);background:transparent}
+.toggle{display:inline-flex;align-items:center;gap:var(--spacing-1);height:var(--control-h);box-sizing:border-box;padding:0 var(--spacing-3);border:1px solid var(--border);border-radius:var(--radius-m);background:transparent;color:var(--text);font:inherit;font-size:var(--body-size);font-weight:var(--font-weight-medium);cursor:pointer}
+.toggle[aria-pressed="true"]{background:var(--bg-selected)}
+.stage{display:flex;justify-content:center;padding:var(--spacing-6) 0;border:1px solid var(--border);border-radius:var(--radius-l);background:var(--bg)}
+.ellipsis{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.textlink{display:inline;min-height:24px;padding:0;border:0;background:none;color:var(--accent);text-decoration:underline;font:inherit;cursor:pointer}
+.dot{width:8px;height:8px;border-radius:9999px;background:var(--signed-in-dot);flex-shrink:0}
+.meta{margin:0;display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:var(--spacing-3);row-gap:var(--spacing-1);font-size:var(--text-small);line-height:var(--text-small--line-height)}
+.meta dt{color:var(--text-muted)}
+.meta dd{margin:0;overflow-wrap:anywhere}
+.items-end{align-items:flex-end}
+.cap{margin:0;font-size:var(--text-small);line-height:var(--text-small--line-height);font-weight:var(--font-weight-medium);color:var(--text-muted)}
+</style>
+</helmet>
+<div data-theme="nokcheong" data-mode="light" style="box-sizing: border-box; width: 1120px; min-height: 100vh; padding: var(--spacing-8); background: var(--bg); color: var(--text); font-family: var(--sans); display: grid; grid-template-columns: 1fr 1fr; gap: 48px var(--spacing-8); align-items: start; align-content: start;">
+<section class="flex flex-col gap-3"><h3 class="cap">로그인 서버 주소, 클라이언트 식별자, 사람을 구별하는 값의 이름 가운데 하나를 고치고 저장을 눌렀을 때</h3>
+<dialog open aria-labelledby="d1" class="dlg shadow-float" style="position: static; margin: 0;"><form method="dialog" class="flex flex-col gap-4" style="margin: 0;"><h2 id="d1" class="title">저장하면 로그인이 풀린다</h2><p class="text-body" style="margin: 0;">로그인 서버 주소를 고쳤다. 이 로그인 서버로 로그인해 있던 사람은 모두 로그인이 풀리고 다시 로그인해야 한다.</p><div class="flex gap-2" style="justify-content: flex-end;"><x-import component-from-global-scope="AgentOsUi.Button" variant="secondary">취소</x-import><x-import component-from-global-scope="AgentOsUi.Button" variant="primary">저장</x-import></div></form></dialog></section>
+<section class="flex flex-col gap-3"><h3 class="cap">사이트 화면에서 신원 확인 방식을 "로그인"으로 바꾸고 저장을 눌렀을 때</h3>
+<dialog open aria-labelledby="d2" class="dlg shadow-float" style="position: static; margin: 0;"><form method="dialog" class="flex flex-col gap-4" style="margin: 0;"><h2 id="d2" class="title">로그인한 사람만 질문하게 바꿀까</h2><p class="text-body" style="margin: 0;">익명으로 질문하던 사람은 저장한 뒤에도 최대 약 2분 30초 동안 더 질문할 수 있다. 그 뒤에는 로그인해야 질문할 수 있다.</p><div class="flex gap-2" style="justify-content: flex-end;"><x-import component-from-global-scope="AgentOsUi.Button" variant="secondary">취소</x-import><x-import component-from-global-scope="AgentOsUi.Button" variant="primary">저장</x-import></div></form></dialog></section>
+<section class="flex flex-col gap-3"><h3 class="cap">쓰는 사이트가 있는 로그인 서버에서 더 보기의 "로그인 서버 지우기"를 눌렀을 때</h3>
+<dialog open aria-labelledby="d3" class="dlg shadow-float" style="position: static; margin: 0;"><form method="dialog" class="flex flex-col gap-4" style="margin: 0;"><h2 id="d3" class="title">로그인 서버 <span class="font-mono">corp</span>를 지울 수 없다</h2><p class="text-body" style="margin: 0;">아래 사이트 2개가 쓰고 있다. 사이트에서 다른 로그인 서버를 고르거나 비운 뒤에 지운다.</p><ul class="dlist" style="gap: var(--spacing-1);"><li><a href="#" class="font-mono text-mono">help-center</a></li><li><a href="#" class="font-mono text-mono">intranet</a></li></ul><div class="flex gap-2" style="justify-content: flex-end;"><x-import component-from-global-scope="AgentOsUi.Button" variant="secondary">닫기</x-import></div></form></dialog></section>
+<section class="flex flex-col gap-3"><h3 class="cap">쓰는 사이트가 없는 로그인 서버에서 "로그인 서버 지우기"를 눌렀을 때</h3>
+<dialog open aria-labelledby="d4" class="dlg shadow-float" style="position: static; margin: 0;"><form method="dialog" class="flex flex-col gap-4" style="margin: 0;"><h2 id="d4" class="title">로그인 서버 <span class="font-mono">lab</span>을 지울까</h2><p class="text-body" style="margin: 0;">저장해 둔 비밀 값도 함께 지워진다. 되돌릴 수 없다.</p><div class="flex gap-2" style="justify-content: flex-end;"><x-import component-from-global-scope="AgentOsUi.Button" variant="secondary">취소</x-import><x-import component-from-global-scope="AgentOsUi.Button" variant="danger">지우기</x-import></div></form></dialog></section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1120,"height":760}}'>
+class Component extends DCLogic {
+renderVals() {
+return { yes: true, no: false };
+}
+}
+</script>
+</body>
+</html>
