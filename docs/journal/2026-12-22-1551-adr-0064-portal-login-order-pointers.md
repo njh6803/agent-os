@@ -192,11 +192,48 @@ CodeRabbit CLI는 이 컨테이너에 깔려 있지 않다(`which coderabbit`이
 6. **기각.** 세션을 여는 훅이 `claude/<이름>` 브랜치의 이름을 바꾸라고 알렸는데, 클라우드 세션은 앱이 정한 브랜치에만 올린다(위 "판단한 것"). 한 줄로 판단했고 값이 없었다. 그 훅을 좁히는 것은 가드레일을 느슨하게 하는 일이라, 값이 생기면 그때 사용자에게 넘긴다.
 7. **기각.** 셀프 리뷰 두 축과 PR 직전 리뷰가 낸 Minor와 Nit이다(열려 있던 티켓 둘, 보편 주장, 명세의 이력 셈, 낡은 브랜치 상태, 줄 번호). 리뷰가 제 몫을 한 것이다.
 
+## PR을 연 뒤
+
+커밋 `cedac08`을 올리고 PR 754를 dev로 열었다.
+
+- **보안 축.** 내장 `/security-review`를 커밋 뒤에 불렀다. 범위를 잡도록 이 컨테이너의 사본에 `git remote set-head origin dev`를 먼저 쳤다. 취약점을 찾는 하위 작업 하나를 띄웠고 발견은 없었다. 바뀐 파일 다섯이 모두 마크다운이고, 더한 줄에서 비밀 값과 개인 정보의 꼴(개인 키 머리, 토큰 꼴, 계정이 든 주소, 긴 16진수와 base64, 이메일)을 찾아 걸린 것은 문서 경로와 커밋 해시뿐이었다고 했다. 발견이 없어 오탐을 거르는 하위 작업은 띄우지 않았다. 결과는 PR 본문의 체크리스트에 적었다.
+- **봇과 CI.** PR에 CodeRabbit 리뷰를 청하는 코멘트를 남겼다. CodeRabbit은 무료 한도에 걸려 리뷰하지 못했다(요약 코멘트가 한도에 닿았다고 적었다). claude-review는 지적 없음이었다. CI는 `verify`, `python`, `web`, `ticket`, `visual`, e2e 다섯이 모두 success였다(`gh api`로 그 커밋의 check-runs를 봤다). 이 커밋이 건너뛴 pytest와 web-verify가 CI에서 초록이었다.
+- **다른 세션의 요청.** PR 753을 맡은 클라우드 세션이 PR 754의 병합을 PR 753 뒤로 미뤄 달라고 메시지를 보냈다. 까닭은 둘이었다. 충돌을 푸는 일이 파일 다섯인 이쪽에서 적다는 것과, 이력의 차례 문장을 ADR 0070과 다시 대 봐야 한다는 것이다. 사용자에게 그대로 알렸다. 그 세션에 보낸 답장은 그 세션이 신뢰하는 기기를 요구해 전달되지 않았다.
+- **사용자의 답.** PR 754를 지켜보며 지적을 반영하고 PR 753이 병합된 뒤에 dev에 병합할지 물었고, 답은 이랬다.
+
+> 사용자: 응
+
+### dev를 합쳤다
+
+PR 753이 2026-12-22 17:08(UTC)에 병합됐다(`6f65789`. 그 앞에 PR 752도 병합됐다). PR 754가 충돌로 바뀌어 `git merge --no-commit --no-ff origin/dev`로 합쳤다. 충돌한 파일은 둘이었다.
+
+- **ADR 0064.** dev 쪽 판을 받은 뒤 이 브랜치의 것 셋을 다시 얹었다. 두 문장 뒤의 포인터 둘과 이력 항목이다. 결정 "기능 행"에서는 이 브랜치의 포인터가 dev의 포인터와 다른 문장 뒤에 있다. Consequences "순서"에서는 이 브랜치의 포인터가 순서 문장 바로 뒤에 오고, dev의 `(바뀜: ADR 0070)`은 그다음 문장(portal-login-admin의 자리) 뒤에 온다.
+- **차례 문장.** dev에서 portal-login은 portal-login-admin도 기다리고 portal-login-admin은 portal-admin을 기다린다(두 기능 계획의 `**Blocked by:**` 줄을 `git show origin/dev:`로 봤다). 이력의 차례 문장 끝에 괄호 하나를 더했다. portal-admin과 portal-login 사이에 portal-login-admin이 서는 것은 ADR 0070이 정했다는 것이다. 버그·성능 축의 지적 5를 그때는 두었는데, 그 행이 dev에 들어와 이제 적었다.
+- **대기열.** `adr-pointer-missed-on-uncited-sentence`는 dev 쪽이 11회차를 먼저 가져가 이 세션의 회차를 12회차로 옮겼다(위 회고 1이 적은 11회차다). `cloud-session-precommit-needs-node24-and-test-database`가 dev에 들어와 이 세션의 회차를 더했다(0138의 4회차, 위 회고 3). `uv run python tools/queue_open_rows.py --search`로 세 항목의 회차가 12, 4, 1로 읽히는 것을 봤다.
+- `.scratch/portal-login/spec.md`는 줄이 겹치지 않아 git이 스스로 합쳤다.
+
+합친 상태에서 다시 돌린 것은 이렇다. 명령마다 종료 코드를 봤고 모두 0이었다.
+
+- `uv run python tools/check_adr_pointers.py`, `tools/check_md_tables.py`, `tools/check_line_separators.py`
+- `SKIP=pytest,web-verify uv run python tools/run_checks.py`: 여덟 검사가 Passed, `pytest`와 `web-verify`는 Skipped
+- `uv run ruff check .`와 `uv run ruff format --check .`
+- dev와 견준 차이는 파일 여섯이고(이 브랜치의 다섯과 회차를 더한 대기열 항목 하나), ADR 0064에서 지워진 글자는 0개다(`git diff --cached --word-diff=porcelain origin/dev`의 지움 줄로 봤다)
+
+### 합친 커밋도 두 검사를 건너뛴다
+
+선택 화면의 질문은 이랬다.
+
+> PR 753이 dev에 병합되어 PR 754에 충돌이 생겼고, dev를 이 브랜치에 합쳐 충돌을 풀어 두었습니다. 이 합치는 커밋도 지난번처럼 파이썬 시험(pytest)과 웹 검사(web-verify)를 건너뛰어야 커밋할 수 있습니다(이 클라우드 컨테이너에는 시험용 데이터베이스를 띄울 Docker가 없고 기본 Node가 22판입니다). 두 검사는 PR 754의 앞 커밋에서 CI가 돌려 통과했고, 나머지 검사(타입, 층 경계, 지침, 훅, 티켓, 문서 모양, 린트)는 합친 상태에서 방금 돌려 모두 통과했습니다. 이 합치는 커밋에서 두 검사를 건너뛰어도 될까요?
+
+> 사용자: "두 검사만 건너뛰고 커밋한다 (Recommended)" (설명: 합치는 커밋 한 번만 파이썬 시험과 웹 검사를 건너뛰고 브랜치 claude/funny-pasteur-e13e3v에 올립니다. 올리면 CI가 두 검사를 포함해 전부 다시 돌고(CI 설정 파일을 읽어 확인했습니다), 모두 통과하면 앞서 승인하신 대로 PR 754를 dev에 병합합니다.)
+
+고르지 않은 것은 하나다. 커밋하지 않고 두는 길이고, 설명은 PR 754가 충돌이 남은 채 열려 있고 푼 내용이 컨테이너 안에만 남는다는 것이었다.
+
+훅이 이 화면을 한 번 막아 질문의 사실을 대 봤다. `node --version`은 v22.24.0이고 `docker info`는 데몬에 붙지 못했다. `.github/workflows/ci.yml`의 `on:`은 `pull_request`에 `types`를 두지 않아 푸시마다 돈다(파일을 읽었다). 앞 커밋 `cedac08`의 check-runs에서 `python`과 `web`은 success였다.
+
 ## 다음
 
-- **이 브랜치.** 커밋 하나를 `claude/funny-pasteur-e13e3v`에 올리고 dev로 보내는 PR을 연다. 병합은 하지 않는다. PR 번호는 이 커밋에 싣지 못해 PR 본문과 대화에 있다. PR을 연 뒤의 수정 커밋도 이 컨테이너에서는 두 검사를 건너뛰어야 해 커밋마다 사용자 승인이 든다. 기준 브랜치는 `origin/dev`이고 `12de426`까지 당겼다.
-- **PR 753과의 충돌.** 두 PR 가운데 늦게 병합되는 쪽에서 ADR 0064의 34행과 62행, 대기열 `adr-pointer-missed-on-uncited-sentence`의 승인 줄을 손으로 푼다. 포인터는 양쪽 것을 다 남기고 회차 수는 다시 매긴다.
-- **PR 753이 병합된 뒤.** 대기열 `cloud-session-precommit-needs-node24-and-test-database`에 이 세션의 회차를 더한다(위 회고 3).
-- **보안 축.** `/security-review`는 커밋 뒤에 돌리고 결과를 PR 본문에 적는다.
-- **CI.** 이 커밋이 건너뛴 pytest와 web-verify는 PR의 CI가 돈다. 병합 전에 초록인지 본다.
-- **사용자에게 알릴 것.** 요청에 없던 파일인 portal-login의 명세에 세 문장을 더한 것, 이력의 날짜가 컨테이너 시계(UTC)의 날짜라 한국 날짜보다 하루 이른 것, PR 753과의 충돌이다.
+- **이 브랜치.** dev를 합친 커밋을 `claude/funny-pasteur-e13e3v`에 올리고, CI가 초록이면 PR 754를 squash로 병합한다. 사용자가 PR 753 뒤의 병합을 승인했다(위 "PR을 연 뒤"). 기준 브랜치는 `origin/dev`이고 `6f65789`까지 합쳤다.
+- **병합 뒤.** 이 일에서 남는 것은 없다. 지시문 없이 연 한 번짜리 문서 고침이다.
+- **대기열.** 이번 회고로 새 항목 `cloud-session-clock-utc-date-behind-korea`가 생겼다. `adr-pointer-missed-on-uncited-sentence`는 12회차로 회차 5 이상이라 chore 계기다(`next-session` 결정표).
+- **사용자에게 알린 것.** 요청에 없던 파일인 portal-login의 명세에 세 문장을 더한 것, 이력의 날짜가 컨테이너 시계(UTC)의 날짜라 한국 날짜보다 하루 이른 것, PR 753과의 충돌과 그것을 푼 것이다.

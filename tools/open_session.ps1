@@ -309,6 +309,8 @@ function Send-Prompt {
     # 메뉴의 폴더 하위 메뉴에서 읽는다. 그것도 못 읽으면 까닭을 멈춤 문구에 덧붙이고 보내지 않는다.
     # 멈춘 호출이 있으면(Invoke-PatternTimed 가 시간을 넘겨 스레드를 남겼다) 다시 펼치지 않는다. 남은 호출 위에 또 부르면 같은 곳에서 또 멈춘다.
     $menuNote = ''
+    # 메뉴를 처음 만지기 전의 지시문. 아래에서 메뉴를 만질 때마다 이것과 견준다. 도중에 다시 읽으면 그 전에 바뀐 글이 기준이 된다.
+    $kept = Get-EditValue $box
     for ($i = 0; $i -lt 2 -and $shown.Count -eq 0; $i++) {
         if ($i -gt 0) { Start-Sleep -Milliseconds 500 }
         $menuNote = ''
@@ -321,7 +323,7 @@ function Send-Prompt {
     }
     $pickNote = if ($pick) { " 모델은 아직 고르지 않았다. 보내기 전에 모델 버튼에서 지시문의 모델 줄대로 '$($pick.Model) / $($pick.Effort)' 도 고른다." } else { '' }
     # 메뉴를 열고 닫는 동안 지시문이 든 입력창이 바뀌었으면 보내지 않는다. 읽기는 패턴만 쓰고 키를 보내지 않지만 확인은 싸다.
-    if (-not (Test-Needle (Get-EditValue $box) $needle)) { throw "폴더를 읽는 사이 입력창의 지시문이 바뀌었다. 보내지 않았다. 사람이 입력창을 본다.$pickNote" }
+    if (-not (Test-PromptKept $kept (Get-EditValue $box) $needle)) { throw "폴더를 읽는 사이 입력창의 지시문이 바뀌었다. 보내지 않았다. 사람이 입력창을 본다.$pickNote" }
     $mismatch = Get-FolderMismatch $shown $Folder
     if ($mismatch -and $menuNote) { $mismatch += $menuNote }
     # 화면에서 폴더를 읽었는데 -Folder 가 아니면 환경 버튼으로 -Folder 를 고르고 다시 읽는다. 폴더를 읽지 못했으면(앱이 화면의 모양을
@@ -341,6 +343,8 @@ function Send-Prompt {
     }
     if ($mismatch -and $pick) { $mismatch += $pickNote }
     if ($mismatch) { throw $mismatch }
+    # 폴더를 고쳐 골랐으면 환경 메뉴를 또 만졌고 입력창도 다시 찾았다. 그 입력창의 글도 견준다.
+    if (-not (Test-PromptKept $kept (Get-EditValue $box) $needle)) { throw "폴더를 고르는 사이 입력창의 지시문이 바뀌었다. 보내지 않았다. 사람이 입력창을 본다.$pickNote" }
     "folder=$($shown -join ', ')"
 
     # 모델 줄은 아래 `held=` 보다 먼저 고른다. `held=` 면 사람이 첫 글자만 고쳐 보내므로, 그때도 첫 턴이 줄의 값으로 돈다.
@@ -352,7 +356,7 @@ function Send-Prompt {
             $draft = Read-DraftDefaults $box
             Set-ComposerModel $win $box $pick $draft
             # 메뉴를 여닫는 키가 입력창에 닿지 않았는지 본다. 지시문이 바뀌었으면 보내지 않는다.
-            if (-not (Test-Needle (Get-EditValue $box) $needle)) { throw '모델을 고르는 사이 입력창의 지시문이 바뀌었다. 보내지 않았다. 사람이 입력창을 본다.' }
+            if (-not (Test-PromptKept $kept (Get-EditValue $box) $needle)) { throw '모델을 고르는 사이 입력창의 지시문이 바뀌었다. 보내지 않았다. 사람이 입력창을 본다.' }
         }
 
         # 앱은 링크로 온 슬래시 명령을 그대로 실행하지 않는다. 첫 `/` 를 전각 `／`(U+FF0F)로 바꿔 넣어,
@@ -421,6 +425,13 @@ function Test-Needle([string] $s, [string] $needle) {
     # needle 비교는 여기 한 곳이다. 쏘기 전 스냅숏, 화면 확인, 입력창 찾기, 제출 확인이 모두 부른다. 규칙이
     # 네 자리에 흩어지면 하나를 빠뜨린 자리가 곧 다음 실패다 — 전각 슬래시 버그가 바로 그 모양이었다.
     return [bool]($s -and (Normalize-Slash $s).StartsWith($needle))
+}
+
+# 메뉴를 만지기 전과 뒤의 입력창 글이 글자까지 같은가. 앞머리(Test-Needle)만 보면 둘째 줄이 바뀌거나 끝에 글자가 더해져도 그대로
+# 보낸다(rag-engine PR 230 의 CodeRabbit). 읽지 못한 글과 처음부터 지시문이 아니던 글도 그대로가 아니다. `-ceq` 는 보이지 않는
+# 글자의 차이를 놓칠 수 있어 Ordinal 로 견준다. 순수하다.
+function Test-PromptKept([string] $before, [string] $after, [string] $needle) {
+    return (Test-Needle $before $needle) -and [string]::Equals($before, $after, [StringComparison]::Ordinal)
 }
 
 # 지시문이 든 입력창. 이름은 로케일에 따르므로 이름이 아니라 값으로 고른다. 값을 못 읽는 요소는 후보가 아니다.
@@ -582,6 +593,12 @@ function Find-FolderByName($win, $type, [string] $name) {
     return $null
 }
 
+# 체크 상자의 상태 하나를 항목으로 바꾼다. 꺼졌다고 읽힌 것만 꺼진 항목이다. 켜짐도 꺼짐도 아닌 상태(Indeterminate)는 켜졌는지
+# 모르는 것이라 `Unread` 로 둔다. 앱이 폴더 항목에 이 상태를 내는 것을 본 적은 없다. 순수하다.
+function New-FolderMenuItem([string] $help, [string] $state) {
+    return [pscustomobject]@{ Help = $help; Checked = ($state -eq 'On'); Unread = ($state -notin @('On', 'Off')) }
+}
+
 # 폴더 하위 메뉴의 항목(CheckBox)을 `Help`·`Checked` 로 읽는다. 읽지 못한 항목은 빼지 않고 `Unread` 로 표시한다(다시 그려지는 중일 수
 # 있다. 빼면 켜진 폴더가 둘인데 하나만 읽은 채 통과한다. Select-CheckedFolderPaths 가 이를 빈 값으로 멈춘다).
 function Read-FolderMenuItems($menu) {
@@ -589,9 +606,31 @@ function Read-FolderMenuItems($menu) {
     return @($menu.FindAll($Scope::Descendants, $boxCond) | ForEach-Object {
         try {
             $state = $_.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Current.ToggleState
-            [pscustomobject]@{ Help = $_.Current.HelpText; Checked = ($state -eq 'On'); Unread = $false }
+            New-FolderMenuItem $_.Current.HelpText $state
         } catch { [pscustomobject]@{ Help = $null; Checked = $false; Unread = $true } }
     })
+}
+
+# 환경 메뉴를 접고, 닫힌 것을 확인했으면 $true 를 준다. 접힌 메뉴가 트리에서 사라질 때까지 약 3초 본다(읽은 직후에 본 회차에서 하위
+# 메뉴 요소가 남아 있었다. 프로브의 menu-closed=False). 환경 버튼까지 접혔는지도 본다. 하위 메뉴 펼치기가 실패해 하위 메뉴가 없고 접기도
+# 실패하면 환경 메뉴가 열린 채 닫힘이 된다. 버튼의 상태를 읽지 못하면 접힌 것으로 치지 않고, 앱이 버튼을 다시 그렸을 수 있어 새로 찾아
+# 다음 회차에 다시 본다. 접기는 한 번만 부른다. 화면의 상태가 늦게 바뀌면 이미 접힌 메뉴에 또 부르게 되는데, 그때 앱이 어떻게 하는지는 모른다.
+function Close-FolderMenu($win, $box, $button) {
+    $asked = $false
+    for ($i = 0; $i -lt 10; $i++) {
+        try {
+            $state = Get-ExpandState $button
+            if ($state -eq 'Expanded' -and -not $asked) {
+                $asked = $true
+                Invoke-PatternTimed $button 'collapse' | Out-Null
+            }
+            if ($state -eq 'Collapsed' -and -not (Find-FolderByName $win $Types::Menu '폴더')) { return $true }
+        } catch {
+            try { $again = Find-ComposerButton $box '환경:'; if ($again) { $button = $again } } catch { }
+        }
+        Start-Sleep -Milliseconds 300
+    }
+    return $false
 }
 
 # 환경 버튼 → `폴더` 항목 → 켜진 폴더 항목의 도움말. 펼침은 시간을 끊어 부르고(Invoke-PatternTimed) 던지는 길에서도 접는다. 못 읽으면
@@ -601,7 +640,7 @@ function Read-ShownFoldersFromMenu($win, $box) {
     if (-not $button) { throw "입력창 묶음에서 '환경:' 버튼을 찾지 못했다." }
     $opened = Invoke-PatternTimed $button 'expand'
     $closed = $false
-    $notClosed = "환경 메뉴의 '폴더' 하위 메뉴가 접은 뒤에도 약 3초 기다려도 사라지지 않았다. 열린 메뉴 위에서 이어 가지 않는다."
+    $notClosed = '환경 메뉴가 사라지지 않았다(약 3초 동안 닫힌 것을 확인하지 못했다). 열린 메뉴 위에서 이어 가지 않는다.'
     try {
         try {
             if ($opened -ne 'ok') { throw "환경 메뉴를 펼치지 못했다($opened)." }
@@ -614,13 +653,7 @@ function Read-ShownFoldersFromMenu($win, $box) {
             } "'폴더' 하위 메뉴의 항목(도움말이 있는 것)" 5
             $paths = @(Select-CheckedFolderPaths (Read-FolderMenuItems $menu))
         } finally {
-            if (Test-Expanded $button) { Invoke-PatternTimed $button 'collapse' | Out-Null }
-            # 접힌 메뉴가 트리에서 사라질 때까지 기다린다. 읽은 직후에 본 회차에서 하위 메뉴 요소가 남아 있었다(프로브의 menu-closed=False).
-            for ($i = 0; $i -lt 10 -and -not $closed; $i++) {
-                # 부모 환경 버튼까지 접혔는지도 본다. 하위 메뉴 펼치기가 실패해 하위 메뉴가 없고 부모 접기도 실패하면 부모가 열린 채 닫힘이 된다.
-                try { if (-not (Find-FolderByName $win $Types::Menu '폴더') -and -not (Test-Expanded $button)) { $closed = $true; break } } catch { }
-                Start-Sleep -Milliseconds 300
-            }
+            $closed = Close-FolderMenu $win $box $button
         }
     } catch {
         # 읽다가 난 오류여도 메뉴가 남았으면 그 까닭을 앞세운다. Send-Prompt 가 그 위에서 메뉴를 다시 펼치지 않게 한다.
@@ -777,8 +810,14 @@ function Select-ComposerModelItem($win, $box, [string] $model) {
     Wait-For { Find-ComposerShowing $box -Model $model } "'$model' 을 보이는 모델 버튼" 5 | Out-Null
 }
 
+# 펼침 상태. 읽지 못하면 던진다. 접혔는지 확인해야 하는 자리는 이것을 쓴다. Test-Expanded 는 읽지 못한 것도 펼쳐지지 않은 것으로
+# 답해, 접힌 것을 확인한 근거가 되지 못한다.
+function Get-ExpandState($el) {
+    return [string]$el.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Current.ExpandCollapseState
+}
+
 function Test-Expanded($el) {
-    try { return [bool]($el.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Current.ExpandCollapseState -eq 'Expanded') } catch { return $false }
+    try { return (Get-ExpandState $el) -eq 'Expanded' } catch { return $false }
 }
 
 function Find-EffortSubmenu($win) {

@@ -73,5 +73,6 @@
 | [0067](0067-connection-check-lives-on-the-plugin-screen-and-there-is-no-diagnostic-bundle.md) | 접속 확인은 관리 화면의 플러그인 화면에 두어 켜 둔 원격 MCP 서버와 모델은 화면이 스스로 되풀이해 확인하고 stdio MCP 서버는 운영자가 누를 때만 확인하며, 진단 묶음 명령은 만들지 않는다 | accepted | 2026-11-20 |
 | [0068](0068-backups-are-made-per-side-by-the-server-into-docker-volumes-and-restore-upgrade-and-rollback-run-by-guide-commands.md) | 백업은 Agent OS 쪽과 위젯 쪽으로 나눠 각 서버가 Docker 볼륨에 만들고, Agent OS 쪽은 관리 화면의 백업 예약과 '지금 백업'으로도 만들며, 복원과 판 올림과 판 되돌리기는 배포 안내의 명령으로 한다 | accepted | 2026-12-01 |
 | [0069](0069-agent-evaluation-starts-from-an-admin-ui-menu-runs-on-a-new-worker-process-and-counts-only-human-confirmed-verdicts.md) | 에이전트 평가는 관리 화면의 평가 메뉴에서 평가 세트로 시작하고 새 worker 프로세스가 평가 실행을 차례로 돌리며, 판정 모델이 쓴 초벌 판정은 사람이 확정한 것만 정답률에 센다 | accepted | 2026-12-22 |
+| [0070](0070-login-server-entries-live-in-the-widget-side-database-edited-on-the-widget-admin-ui-and-the-client-secret-is-sealed-by-the-test-page-server.md) | 로그인 서버 항목은 위젯 쪽 데이터베이스에 두어 운영자가 위젯 관리 화면에서 고치고, 클라이언트 비밀은 위젯 테스트 페이지의 서버가 서명 키에서 끌어낸 열쇠로 암호화한 값만 저장하며, 이 일을 회사 로그인보다 먼저 짓는다 | accepted | 2026-12-22 |
 
 ADR을 먼저 확인하는 상황 넷: 스택이나 라이브러리를 바꿀 때, 디렉터리나 층 경계를 바꿀 때, 디스크 형식(매니페스트, 이벤트)을 바꿀 때, 기존 코드가 왜 이렇게 되어 있는지 이해되지 않을 때.
