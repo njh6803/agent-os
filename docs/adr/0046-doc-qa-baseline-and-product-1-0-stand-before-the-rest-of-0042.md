@@ -250,3 +250,12 @@ diag-bundle의 설계 인터뷰(ADR 0067, 일지 2026-11-20-1928)에서 사용�
 - **`.scratch/plan.md`의 Blocked by.** connection-check가 기다리는 행(release-image, mcp-http)은 그대로다. deploy-package가 기다리는 행의 이름은 diag-bundle에서 connection-check로 바뀐다. 그 행이 함께 기다리는 `rag-engine:diag-bundle`은 문서 검색 서버 저장소의 이름이라 그대로다.
 - **통합 배포의 관리 명령.** 본문 표의 deploy-package 행이 적은 "관리 명령"은 그대로다. 그 관리 명령에 진단 항목을 둘지와 문서 검색 서버 쪽 진단을 어떻게 내줄지는 그 행의 설계가 정한다(ADR 0067 결정 "다른 계획에 넘기는 것").
 - **계약.** connection-check는 `openapi.json`에 관리 경로를 더하고 sdk는 바꾸지 않는다(ADR 0067 Consequences "계약 변경이 첫 티켓이다").
+
+### 2026-12-23 공개 데모가 제품 0.1 판 뒤로 간다
+
+public-demo의 설계 인터뷰(ADR 0071, 일지 2026-12-23-0352)에서 사용자가 공개 데모를 여는 때로 "0.1 판을 낸 뒤"를 골랐다. 2026-11-06 이력 "기준선 열 안에서 공개 데모를 먼저 연다"의 차례를 뒤집는 것이고, 그 이력이 거부한 안("폐쇄망 기준선을 먼저 끝내고 공개 데모를 그 뒤에 둔다")을 받아들인 것이다. 까닭과 대가는 ADR 0071 결정 "여는 때"에 있다. 기준선의 기한(2027-03-05)은 그 인터뷰에서 바꾸지 않았다(ADR 0069 결정 "기한"이 명세와 티켓이 나온 뒤 다시 본다고 적은 그대로다).
+
+- **차례.** 공개 데모는 기준선의 행이 아니다. 제품 0.1 판(pilot-release)과 admin-answer-preview가 끝난 뒤에 열고, 날짜는 0.1 판을 낸 뒤에 정한다. 2026-11-06 이력의 "차례"가 적은 "공개 데모로 가는 mcp-http와 pilot-portal을 먼저 하고, 공개 데모에 필요 없는 local-model과 portal-login은 그 뒤에 한다."는 더 쓰지 않는다(mcp-http, pilot-portal, local-model은 그 사이에 끝났다).
+- **`.scratch/plan.md`의 Blocked by.** public-demo는 슬라이스 10으로 옮기고 pilot-release와 admin-answer-preview와 `rag-engine:search-eval`을 기다린다. 앞서 public-demo의 기능 계획에 적혀 있던 여덟(base-agent, release-image, answer-eval, answer-markdown, `rag-engine:release-image`, `rag-engine:search-eval`, admin-login, portal-admin) 가운데 일곱은 pilot-release가 직접이나 다른 기능을 거쳐 기다리고, `rag-engine:search-eval`은 어느 기능도 거치지 않아 그대로 적는다. pilot-release가 기다리는 행은 그대로다.
+- **공개 데모의 비용과 도구.** 2026-11-06 이력의 "공개 데모의 비용"과 "공개 인터넷에 먼저 선다", 2026-11-10 이력의 "공개 데모의 도구"와 "공개 데모의 비용"이 적은 것(시간당 비용의 최댓값을 셈해 묶는다, 도구는 읽기 전용 검색 하나만 연다, 공개 데모만의 규칙 파일로 전문 읽기를 막는다)은 로그인 없이 묻는 공개 데모를 두고 정한 것이라 더 쓰지 않는다. 공개용 배포는 화면과 도구를 막지 않고 비용의 한도도 두지 않는다(ADR 0071 결정 "막지 않는다"와 "두지 않는 장치"). 배포의 설정으로 접속 주소별 요청 수 제한을 걸고 검색 조각 수를 낮추는 것은 남는다(같은 ADR 결정 "거는 설정").
+- **PRD.** 성공의 정의의 공개 데모 줄을 제품 0.1 줄 뒤로 옮기고, 날짜 2027-01-08과 "시간당 비용에는 계산한 최댓값이 있고"를 뺐다(ADR 0071 Consequences "PRD").
