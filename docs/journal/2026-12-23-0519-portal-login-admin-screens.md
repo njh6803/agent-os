@@ -96,6 +96,20 @@ open-session을 부른다 2026-12-22T21:02:11Z
 
 **다시 돌린 것.** 커밋의 pre-commit으로 갈음한다. 결과는 PR 본문에 적는다.
 
+## PR 직전 리뷰
+
+커밋은 `abbd4fd3`이다. pre-commit이 돌린 검사는 모두 통과했고, ruff 둘은 바뀐 `.py`가 없어 Skipped였다. 다른 세션의 커밋과 함께 돌아 약 22분이 걸렸다.
+
+`coderabbit-review` 서브에이전트가 `coderabbit review --agent --committed --base origin/dev`를 돌렸다. 종료 코드 0, `review_completed`, 파일 22개, 지적 1건이다(CLI 0.7.5, `Plan: Free`, `Seat: not assigned`). 비밀 값으로 보이는 것은 없었다.
+
+- [Minor, 유효] `mk-item-more.dc.html`의 저장 띠가 로그아웃 방식을 고친 화면에 틀리다. 셀프 리뷰의 Major와 같은 문구다. **남긴 것이다.** 확정한 화면이라 고치지 않고, `design/README.md`의 "확정한 화면에 있지만 명세가 그대로 옮기면 틀리는 것"의 첫 항목이 이미 명세로 넘긴다.
+
+고친 것은 없다.
+
+## PR 봇
+
+PR #755(base `dev`)의 첫 회차는 `abbd4fd3`을 봤다. CI는 모두 통과했다. CodeRabbit은 파일 22개를 보고 "No actionable comments were generated in the recent review."라고 냈고, claude-review는 "지적 없음."이라고 냈다. 고친 것도 뒤로 넘긴 것도 없다. 이 절과 "PR 직전 리뷰" 절만 실은 커밋을 병합 전에 푸시한다.
+
 ## 회고
 
 후보 다섯을 냈고 승인 3, 기각 2, 넘김 0이다. 만료할 항목은 로컬과 `origin/dev`를 기준으로 돌린 출력에 모두 든 것이 없었다.
