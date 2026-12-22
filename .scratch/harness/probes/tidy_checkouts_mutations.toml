@@ -1993,7 +1993,7 @@ new = '''    listed = git(["status", "--porcelain", "-z", "--ignored"], path)'''
 name = "다시 만들 수 있는 자리: 워크트리 판정이 파일 자리를 보지 않는다"
 tests = ["tests/tools/test_tidy_checkouts.py", "-k", "다시_만들_수_있는_무시된_것만"]
 expect = "red"
-expect_output = ["Left contains one more item: 'web/apps/widget/public/element.js'"]
+expect_output = ["Left contains 2 more items, first extra item: 'web/apps/widget/public/element.js'"]
 
 [[mutation.edit]]
 file = "tools/tidy_checkouts.py"
