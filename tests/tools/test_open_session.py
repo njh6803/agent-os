@@ -1159,6 +1159,58 @@ def test_화면의_글이_지시문_첫_줄로_시작할_때만_그_화면으로
     assert completed.stdout.strip() == found
 
 
+_PROMPT_KEPT = """
+"$(Test-PromptKept $given.before $given.after $given.needle)"
+"""
+
+_PROMPT = NEEDLE + "sues/01-y.md\n\n브랜치: chore/a\n모델: Opus 5.6 / high"
+
+
+@pytest.mark.parametrize(
+    ("before", "after", "kept"),
+    [
+        (_PROMPT, _PROMPT, "True"),
+        ("／" + _PROMPT[1:], "／" + _PROMPT[1:], "True"),  # 앱이 첫 `/` 를 전각으로 바꿔 넣은 글
+        (_PROMPT, _PROMPT.replace("chore/a", "chore/b"), "False"),  # 첫 24자는 같다
+        (_PROMPT, _PROMPT + "o", "False"),  # 끝에 글자가 더해졌다
+        (_PROMPT, _PROMPT.replace("Opus", "opus"), "False"),
+        (_PROMPT, _PROMPT + "\u200b", "False"),  # 눈에 보이지 않는 글자
+        (_PROMPT, "", "False"),
+        ("", "", "False"),  # 두 번 다 읽지 못했다
+        ("다른 글", "다른 글", "False"),  # 견주기 전에 이미 다른 글이었다
+    ],
+)
+def test_지시문은_글_전체가_그대로일_때만_그대로라고_본다(
+    before: str, after: str, kept: str
+) -> None:
+    given: dict[str, object] = {"before": before, "after": after, "needle": NEEDLE}
+    completed = _call("Normalize-Slash,Test-Needle,Test-PromptKept", _PROMPT_KEPT, given)
+
+    assert completed.returncode == 0, completed.stderr
+    answer = completed.stdout.strip()
+    assert answer == kept, f"지시문 판정이 다르다: {answer}"
+
+
+def test_보내기는_메뉴를_만질_때마다_처음_읽어_둔_지시문과_견준다() -> None:
+    text = _send_prompt_text()
+    remember = "$kept = "
+    compare = "if (-not (Test-PromptKept $kept (Get-EditValue $box) $needle)) { throw "
+    touches = [
+        "Read-ShownFolders $win $box",
+        "Repair-ShownFolder $win $box",
+        "Set-ComposerModel $win $box",
+    ]
+
+    # 도중에 다시 읽으면 그 전에 바뀐 글이 새 기준이 되어 통과한다
+    reads = text.count(remember)
+    assert reads == 1, f"기준 글을 읽는 곳의 수가 다르다: {reads}"
+    at = [text.index(remember + "Get-EditValue $box"), *(text.index(touch) for touch in touches)]
+    assert at == sorted(at)
+    for touch, start, end in zip(touches, at[1:], [*at[2:], len(text)], strict=True):
+        name = touch.split()[0]
+        assert compare in text[start:end], f"메뉴를 만진 뒤 견주지 않는다: {name}"
+
+
 # 첫 줄의 스킬 명령을 스킬 파일을 읽으라는 한 줄로 옮긴다. 딥링크의 슬래시 명령은 앱이 전각으로 바꿔
 # 명령이 되지 못한다. 옮기지 못한 줄은 그대로 두고, 쏜 뒤 `held=` 가 받는다.
 _START_LINE = """
@@ -1547,6 +1599,42 @@ def test_메뉴로_읽은_폴더는_견줌까지_이어_다른_폴더를_멈춘�
     assert completed.stdout.strip().startswith("멈춤:") is stops
 
 
+_STATES_TO_PATHS = """
+$items = @($given.boxes | ForEach-Object { New-FolderMenuItem $_.path $_.state })
+@(Select-CheckedFolderPaths $items) -join '|'
+"""
+
+
+@pytest.mark.parametrize(
+    ("state", "paths"),
+    [
+        ("Off", "C:\\project\\agent"),
+        ("On", "C:\\project\\agent|C:\\project\\rag-engine"),
+        # 켜짐도 꺼짐도 아니면 켜졌는지 모른다. 그 폴더를 빼고 나머지만으로 맞다고 하지 않는다
+        ("Indeterminate", ""),
+        ("", ""),
+    ],
+)
+def test_폴더_항목은_꺼졌다고_읽힌_때만_꺼진_것으로_친다(state: str, paths: str) -> None:
+    boxes = [
+        {"path": "C:\\project\\agent", "state": "On"},
+        {"path": "C:\\project\\rag-engine", "state": state},
+    ]
+
+    completed = _call(
+        "New-FolderMenuItem,Select-CheckedFolderPaths",
+        _STATES_TO_PATHS,
+        {"boxes": boxes},
+    )
+
+    assert completed.returncode == 0, completed.stderr
+    read = completed.stdout.strip()
+    assert read == paths, f"폴더 항목을 잘못 갈랐다: {read}"
+    reader = _function_text("Read-FolderMenuItems")
+    convert = "New-FolderMenuItem $_.Current.HelpText $state"
+    assert convert in reader, "메뉴를 읽는 쪽이 이 변환을 쓰지 않는다"
+
+
 def test_보내기는_묶음에서_못_읽은_폴더를_환경_메뉴로_읽는_길을_부른다() -> None:
     text = _send_prompt_text()
 
@@ -1574,8 +1662,115 @@ def test_접은_메뉴가_사라지지_않으면_읽은_값이_있어도_던지�
     # break 는 그 조건의 같은 분기 안에 있어야 한다. 아래 HungCalls 분기의 break 가 대신 맞으면 안
     # 된다
     assert re.search(r"-like '\*사라지지 않았다\*'\) \{ break \}", send)
-    # 닫힘 확인은 하위 메뉴가 사라진 것뿐 아니라 부모 환경 버튼이 접힌 것도 본다
-    assert "-not (Test-Expanded $button)) { $closed = $true; break }" in menu
+
+
+# 앱을 만지는 함수의 가짜(ADR 0030). 환경 버튼(부모)과 폴더 하위 메뉴가 열렸는지를 흉내 낸다.
+# `sub` 는 하위 메뉴 펼치기의 답이고 `vanishes` 면 하위 메뉴가 읽힌 뒤 접기 없이 사라진다. 접기는
+# `stuck` 이면 불러도 닫히지 않고, `lingers` 면 하위 메뉴만 남고, `hangs` 면 제한 시간을 넘긴다.
+# 버튼의 상태는 `unread` 번 읽지 못하고, `redrawn` 이면 처음 찾은 버튼으로는 끝내 읽지 못하고,
+# `odd` 면 펼쳐져 있는데 펼침도 접힘도 아닌 값을 낸다.
+_READ_MENU = r"""
+class FakeTypes { static [string] $MenuItem = 'item'; static [string] $Menu = 'menu' }
+$Types = [FakeTypes]
+$script:parentOpen = $script:menuOpen = $false
+$script:unread = [int]$given.unread
+$script:HungCalls = $script:found = $script:collapses = 0
+function Get-ExpandState($el) {
+    if ($script:unread-- -gt 0) { throw '읽지 못했다' }
+    if ($given.redrawn -and $el -eq 'button1') { throw '다시 그려져 없어졌다' }
+    if ($script:parentOpen -and $given.odd) { return 'LeafNode' }
+    if ($script:parentOpen) { 'Expanded' } else { 'Collapsed' }
+}
+function Test-Expanded($el) { try { (Get-ExpandState $el) -eq 'Expanded' } catch { $false } }
+function Start-Sleep { }
+function Find-ComposerButton($box, $prefix) { $script:found++; return "button$script:found" }
+function Read-FolderMenuItems($menu) { return @($given.items) }
+function Wait-For($probe, $what, $seconds) {
+    $hit = & $probe
+    if ($hit) { return $hit }
+    throw "$what 없음"
+}
+function Find-FolderByName($win, $type, $name) {
+    if ($type -eq 'item' -and $script:parentOpen) { return 'item' }
+    if ($type -eq 'menu' -and $script:menuOpen) {
+        if ($given.vanishes) { $script:menuOpen = $false }
+        return 'menu'
+    }
+}
+function Invoke-PatternTimed($el, $action) {
+    if ($action -eq 'collapse') {
+        $script:collapses++
+        if ($given.hangs) { $script:HungCalls++; return 'hung' }
+        if (-not $given.stuck) { $script:parentOpen = $false }
+        if (-not $given.stuck -and -not $given.lingers) { $script:menuOpen = $false }
+        return 'ok'
+    }
+    if ($el -ne 'item') { $script:parentOpen = $true; return 'ok' }
+    if ($given.sub -ne 'ok') { return $given.sub }
+    $script:menuOpen = $true
+    return 'ok'
+}
+$read = try { @(Read-ShownFoldersFromMenu 'win' 'box') -join '|' } catch { $_.Exception.Message }
+"열림=$($script:parentOpen) 접기=$($script:collapses) $read"
+"""
+
+_READ_MENU_FUNCTIONS = "Read-ShownFoldersFromMenu,Close-FolderMenu,Select-CheckedFolderPaths"
+
+
+def _read_menu(**given: object) -> str:
+    items = [{"Help": "C:\\project\\agent", "Checked": True}]
+    completed = _call(_READ_MENU_FUNCTIONS, _READ_MENU, {"items": items, "sub": "ok", **given})
+
+    assert completed.returncode == 0, completed.stderr
+    return completed.stdout.strip()
+
+
+def test_폴더_메뉴는_읽은_뒤_접고_하위_메뉴를_펼치지_못해도_접는다() -> None:
+    assert _read_menu() == "열림=False 접기=1 C:\\project\\agent"
+
+    failed = _read_menu(sub="expand-hung")
+    assert failed.startswith("열림=False 접기=1 ")
+    assert "펼치지 못했다(expand-hung)" in failed
+
+
+@pytest.mark.parametrize(
+    "given",
+    [
+        {"stuck": True},
+        # 하위 메뉴를 펼치지 못했으면 하위 메뉴는 처음부터 없다. 부모 환경 버튼이 접혔는지도 본다
+        {"stuck": True, "sub": "expand-hung"},
+        # 환경 버튼은 접혔는데 하위 메뉴가 남았다
+        {"lingers": True},
+        # 하위 메뉴만 사라지고 환경 메뉴는 열려 있는데, 버튼의 상태를 끝내 읽지 못한다
+        {"vanishes": True, "unread": 99},
+        # 접힌 것으로 읽히지 않았으면 펼침이 아니어도 닫힌 것이 아니다
+        {"vanishes": True, "odd": True},
+    ],
+)
+def test_메뉴가_닫힌_것을_확인하지_못하면_읽은_폴더가_있어도_내지_않는다(
+    given: dict[str, object],
+) -> None:
+    read = _read_menu(**given)
+
+    assert "사라지지 않았다" in read, f"닫힌 것을 확인하지 못했는데 이어 갔다: {read}"
+    assert "C:\\project\\agent" not in read
+
+
+@pytest.mark.parametrize("given", [{"unread": 1}, {"redrawn": True}])
+def test_버튼의_상태를_뒤늦게_읽으면_그때_접고_읽은_폴더를_낸다(given: dict[str, object]) -> None:
+    # 하위 메뉴가 먼저 사라져, 읽지 못한 것을 접힌 것으로 치면 환경 메뉴가 열린 채 폴더를 낸다
+    read = _read_menu(vanishes=True, **given)
+
+    assert read == "열림=False 접기=1 C:\\project\\agent", f"뒤늦게 읽고도 접지 않았다: {read}"
+
+
+@pytest.mark.parametrize("given", [{"hangs": True}, {"stuck": True}])
+def test_접기는_멈추거나_먹지_않아도_한_번만_부른다(given: dict[str, object]) -> None:
+    # 화면의 상태가 늦게 바뀌는 동안 이미 접힌 메뉴에 또 부르지 않는다
+    read = _read_menu(**given)
+
+    assert read.startswith("열림=True 접기=1 "), f"접기를 부른 횟수가 다르다: {read}"
+    assert "사라지지 않았다" in read
 
 
 def test_입력창_묶음에서_경로를_못_읽으면_환경_메뉴의_폴더_하위_메뉴로_읽는다() -> None:
@@ -1590,7 +1785,7 @@ def test_메뉴로_읽는_길은_펼친_메뉴를_접고_항목은_켜진_상태
     text = _function_text("Read-ShownFoldersFromMenu")
 
     # 던지는 길에서도 접는다(펼친 메뉴가 남으면 다음 읽기와 보내기가 그 위에서 돈다)
-    assert text.index("finally") < text.index("'collapse'")
+    assert text.index("finally") < text.index("$closed = Close-FolderMenu $win $box $button")
     assert "Select-CheckedFolderPaths (Read-FolderMenuItems $menu)" in text
     assert "Unread" in _function_text("Read-FolderMenuItems")  # 읽지 못한 항목을 빼지 않고 표시한다
     items = _function_text("Read-FolderMenuItems")
