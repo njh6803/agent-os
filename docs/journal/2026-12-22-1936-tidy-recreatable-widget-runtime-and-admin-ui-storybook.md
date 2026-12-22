@@ -362,3 +362,40 @@ open-session을 부른다 2026-12-22T12:13:24Z
 - 이 티켓은 PR 750의 병합으로 끝난다.
 - 병합 뒤 주 체크아웃 세션의 `/tidy-checkouts`에서, 두 자리 때문에 남던 워크트리 스물다섯의 판정이 바뀌는지 본다(티켓의 "확인하지 못한 것". 스물다섯은 2026-12-22에 `judge`의 출력에서 손으로 센 수다).
 - 그다음 작업은 `next-session`의 결정표가 고른다.
+
+## 인계 (회고 커밋 뒤)
+
+회고 커밋이 끝난 뒤 `커밋 뒤` 계기가 왔다(훅이 적은 세션 컨텍스트는 282,243 토큰). 넘기지 않는 다섯 경우에 들지 않았다. 커밋이 성공했고, 받은 범위는 PR과 병합까지이고, 이 세션의 지시문의 "이어받을 상태"는 `인계: PR 연 뒤`로 시작하고, 이 세션이 쓴 `인계 못함` 줄이 없고, 곁 세션이 아니다(`get_session`의 `self`에 `parentSessionId`가 없다). 이 세션의 제목은 인계 전까지 `chore/tidy-recreatable-widget-runtime-and-admin-ui-storybook`이었다.
+
+- 커밋 `dd213ca0`은 중재 세션의 `[커밋 시작]` 신호 뒤에 한 번에 지났다(`parallel-checks` 881.67초, 모든 검사 `Passed`, 커밋 출력). `quotes` 경고 셋은 막지 않는다. 그 가운데 하나는 이 세션이 쓴 `open-session-inherited-title-row-not-found`의 따옴표 인용이 일지의 원문을 줄여 옮긴 것이다. 슬롯은 반납했다.
+- 이 세션이 번복하거나 고친 것. 차례 신호 없이 시험 파일 둘(`tests/test_retro_queue_names.py`, `tests/test_journal_names.py`)을 돌렸다. 그때 다른 세션이 슬롯을 쓰고 있었다고 중재 세션이 알렸다. 23개의 통과 표시 뒤에 명령이 끝나지 않아 `TaskStop`으로 멈췄다.
+
+새 세션이 알아야 하는 것.
+
+- **남은 단계.** `dd213ca0`은 아직 푸시하지 않았다. 푸시, `merge.md` 2(봇 회차), 병합, 병합 뒤의 일이 남았다. 이번이 두 봇의 둘째 회차라 Critical·Major만 고친다. 첫 회차(`a1eea36c`)는 두 봇 모두 지적이 없었고 로컬 모델 시험은 대상이 아니다. 회고와 "다음"은 `dd213ca0`에 실었다.
+- **커밋하지 않은 일지.** 이 절은 이 워크트리에만 있다. 커밋하지 않으면 워크트리가 깨끗하지 않아 `tidy-checkouts`가 남길 것이다(도구의 "바뀐 파일이 있다" 판정에서 미루어 본 것이다). 커밋한다면 푸시 전에 해서 한 번에 푸시한다. 커밋은 중재 세션에 "슬롯 요청"을 보내고 신호를 받은 뒤에 돈다(pre-commit 약 15분).
+
+지시문은 아래다.
+
+```
+다음 작업: .scratch/harness/issues/tidy-recreatable-widget-runtime-and-admin-ui-storybook.md. 정리 도구가 위젯의 값 파일과 위젯 관리 화면의 Storybook 빌드를 다시 만들 수 있는 것으로 보게 한다
+다음 단계: PR 반영·병합
+어디서: 새 세션. git worktree list에서 그 브랜치가 체크아웃된 자리를 찾아 워크트리면 EnterWorktree(path)로 들어가고 주 체크아웃이면 거기서 잇는다
+시작 프롬프트: 진행해 주세요
+브랜치: chore/tidy-recreatable-widget-runtime-and-admin-ui-storybook
+모델: Sonnet 5.6 / high. 2의 잇는 지시문
+읽을 것: 워크트리 안의 docs/journal/2026-12-22-1936-tidy-recreatable-widget-runtime-and-admin-ui-storybook.md 의 "인계 (회고 커밋 뒤)" 절
+이어받을 상태: 인계: 커밋 뒤. PR 750의 첫 봇 회차는 두 봇 모두 지적이 없었고 회고와 "다음"까지 커밋 dd213ca0에 실었다. 그 커밋은 아직 푸시하지 않았다. 남은 단계는 커밋하지 않은 일지(인계 절)의 커밋, 푸시, 둘째 봇 회차, 병합이다. 커밋 같은 무거운 실행은 중재 세션에 차례를 요청하고 신호를 받은 뒤에 돈다. 일지는 docs/journal/2026-12-22-1936-tidy-recreatable-widget-runtime-and-admin-ui-storybook.md
+확인할 선행 조건: 중재 세션(제목 "커밋 실패 중재 처리")이 아직 무거운 실행의 차례를 나눠 주는지. 병합은 이 워크트리 사본의 next-session merge.md(없으면 SKILL.md)의 "워크트리에서 병합할 때"를 Read로 열어 따른다
+이번 요청 범위: PR과 병합까지
+```
+
+open-session을 부른다 2026-12-22T13:05:59Z
+
+## 이어받은 세션 (일지 커밋과 둘째 회차부터)
+
+위 "인계 (회고 커밋 뒤)"의 지시문으로 연 새 세션이다. 주 체크아웃(`C:\project\agent`)에서 시작해 제목을 브랜치 이름으로 바꾸고 `EnterWorktree`로 이 워크트리에 들어왔다. 사용자의 첫 메시지는 그 지시문 그대로이고 새 결정은 없었다.
+
+- 커밋 전에 본 것. `gh pr view 750`은 `OPEN`, 머리 `a1eea36c`, `MERGEABLE`, `CLEAN`이었다. `uv run python tools/sibling_overlap.py`는 `번호 겹침 없음`, `함께 고친 파일 없음`을 냈다. 중재 세션은 `list_sessions`에 `live: true`로 있었다.
+- 지시문은 이 일지의 한 절을 가리켰는데 이 세션도 일지를 통째로 읽었고(약 34,199자), `merge.md`도 통째로 읽었다(약 23,341자). 둘 다 큰 결과 알림 훅이 알리거나 앞 회고의 후보에 든 모양이다.
+- 이 절과 "인계 (회고 커밋 뒤)" 절을 한 커밋에 싣고 푸시해 둘째 봇 회차를 받는다. 그 회차의 결과와 병합은 이 파일을 다시 푸시하지 않고 PR 코멘트와 끝 보고에 적는다(`merge.md`의 "뒤로 넘긴 일": 일지만 푸시하기를 되풀이하지 않는다).
