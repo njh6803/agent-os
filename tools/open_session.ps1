@@ -55,13 +55,24 @@ $Auto = [System.Windows.Automation.AutomationElement]
 $Scope = [System.Windows.Automation.TreeScope]
 $Types = [System.Windows.Automation.ControlType]
 
+# 데스크톱 앱의 창인지. 앱 19.39161.7.0 은 창 이름이 `<보고 있는 세션 제목> — Claude` 였고 그 창의 주인 프로세스 이름이
+# `claude` 였다(2026-12-22, UIA 최상위 창 목록을 손으로 봤다). 그 앞의 판은 이름이 `Claude` 였다. 이름만 보면 끝이 같은 다른
+# 프로그램의 창도 잡혀 프로세스 이름을 함께 본다. 본문의 param 은 Invoke-Row 가 이 본문을 잡에 그대로 넘겨 쓰기 때문이다(잡은
+# 다른 런스페이스라 함수를 못 본다).
+function Test-ClaudeWindow {
+    param([string] $name, [string] $processName)
+    return $processName -eq 'claude' -and ($name -ceq 'Claude' -or $name.EndsWith(' — Claude', [StringComparison]::Ordinal))
+}
+
 function Get-ClaudeWindow {
     $root = $Auto::RootElement
     $wins = $root.FindAll($Scope::Children, [System.Windows.Automation.Condition]::TrueCondition)
-    $found = @($wins | Where-Object { $_.Current.Name -eq 'Claude' })
+    $found = @($wins | Where-Object {
+            Test-ClaudeWindow $_.Current.Name (Get-Process -Id $_.Current.ProcessId -ErrorAction SilentlyContinue).ProcessName
+        })
     if ($found.Count -eq 0) { throw 'Claude 창을 찾지 못했다. 데스크톱 앱이 떠 있어야 한다.' }
     # 창이 둘이면 아무 창이나 골라 그 창에 보내기·신뢰·분할이 들어간다. 조용히 틀리지 않게 멈춘다.
-    if ($found.Count -gt 1) { throw "이름이 'Claude'인 창이 $($found.Count)개다. 팝아웃 창을 닫고 다시 돌린다." }
+    if ($found.Count -gt 1) { throw "Claude 앱의 창이 $($found.Count)개다. 팝아웃 창을 닫고 다시 돌린다." }
     return $found[0]
 }
 
@@ -445,7 +456,7 @@ function Find-EnabledSendButton($win) {
 # 높음, 엑스트라, 최대 3.5× 이상 사용량, Ultracode. .scratch/harness/probes/composer_effort_labels.ps1, 2026-10-16). Ultracode 는
 # 고르지 않는다.
 # 줄 머리에서 시작하는 줄만 본다. 지시문 형식은 불릿이나 인용 없이 줄 머리이고, 다른 칸의 글 속 `모델:` 은 줄이 아니다.
-# 결정표의 칸(`Opus 5.5 / xhigh`)을 그대로 옮긴 줄도 읽도록 백틱을 벗긴다(hook_prompt_directive 가 `브랜치:` 값에서 하는 것과 같다).
+# 결정표의 칸(`Opus 5.6 / xhigh`)을 그대로 옮긴 줄도 읽도록 백틱을 벗긴다(hook_prompt_directive 가 `브랜치:` 값에서 하는 것과 같다).
 function Get-EffortSteps { return @('low', 'medium', 'high', 'xhigh', 'max') }
 
 # 노력 칸의 이름(앱 2.37337.1.0, 한국어). Get-EffortSteps 와 차례가 같다. 입력창의 모델 버튼은 이 이름을 자식 Text 로 보이고
@@ -470,7 +481,7 @@ function Split-ComposerTexts([string[]] $texts) {
     return [pscustomobject]@{ Model = $parts[0]; EffortLabel = $parts[-1] }
 }
 
-# 메뉴 항목의 이름이 그 칸인지. 이름이 같거나 이름 뒤에 공백과 덧붙임이 온다(`Sonnet 5.5 기본값`, `중간 추천`).
+# 메뉴 항목의 이름이 그 칸인지. 이름이 같거나 이름 뒤에 공백과 덧붙임이 온다(`Sonnet 5.6 기본값`, `중간 추천`).
 function Test-NameShows([string] $name, [string] $label) {
     return [bool]($name -and ($name -ceq $label -or $name.StartsWith("$label ", [StringComparison]::Ordinal)))
 }
@@ -734,7 +745,7 @@ function Find-ComposerShowing($box, [string] $Model, [string] $EffortLabel) {
     return $button
 }
 
-# 모델 메뉴와 노력 하위 메뉴의 항목은 RadioButton 이고 이름 뒤에 덧붙임이 붙을 수 있다(`Sonnet 5.5 기본값`, `중간 추천`,
+# 모델 메뉴와 노력 하위 메뉴의 항목은 RadioButton 이고 이름 뒤에 덧붙임이 붙을 수 있다(`Sonnet 5.6 기본값`, `중간 추천`,
 # .scratch/harness/probes/composer_menu_tree.ps1). 그래서 Test-NameShows 로 고른다. 메뉴는 입력창 묶음이 아니라 창 전체에서
 # 찾는다. 한 번에 하나만 열려 있고, 방금 연 것이 그것이다.
 function Find-MenuRadio($win, [string] $label) {
@@ -980,17 +991,21 @@ function Split-Session {
 # 반응하지 않고 Invoke 에만 반응한다. Invoke 는 돌아오지 않은 적이 있어 잡 안에서 8초 제한으로 부른다.
 function Invoke-Row([string] $rowName) {
     $job = Start-Job -ScriptBlock {
-        param($name)
+        param($name, $isClaudeWindow)
         Add-Type -AssemblyName UIAutomationClient; Add-Type -AssemblyName UIAutomationTypes
         $Auto = [System.Windows.Automation.AutomationElement]; $Scope = [System.Windows.Automation.TreeScope]
-        # Get-ClaudeWindow 와 같은 가드. 잡은 다른 런스페이스라 함수를 못 쓴다. 창이 둘이면 조용히 고르지 않는다.
-        $wins = @($Auto::RootElement.FindAll($Scope::Children, [System.Windows.Automation.Condition]::TrueCondition) | Where-Object { $_.Current.Name -eq 'Claude' })
+        # Get-ClaudeWindow 와 같은 가드. 잡은 다른 런스페이스라 함수를 못 쓰므로 판정 본문을 글로 받아 만든다. 창이 둘이면 조용히
+        # 고르지 않는다.
+        $test = [scriptblock]::Create($isClaudeWindow)
+        $wins = @($Auto::RootElement.FindAll($Scope::Children, [System.Windows.Automation.Condition]::TrueCondition) | Where-Object {
+                & $test $_.Current.Name (Get-Process -Id $_.Current.ProcessId -ErrorAction SilentlyContinue).ProcessName
+            })
         if ($wins.Count -ne 1) { return "window-ambiguous:$($wins.Count)" }
         $row = $wins[0].FindFirst($Scope::Descendants, (New-Object System.Windows.Automation.PropertyCondition($Auto::NameProperty, $name)))
         if (-not $row) { return 'row-missing' }
         $row.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
         return 'invoke'
-    } -ArgumentList $rowName
+    } -ArgumentList $rowName, ${function:Test-ClaudeWindow}.ToString()
     try {
         if (Wait-Job $job -Timeout 8) { return (Receive-Job $job) }
         Stop-Job $job

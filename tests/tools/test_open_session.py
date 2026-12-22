@@ -763,6 +763,54 @@ def _decision_table_model_cells() -> list[str]:
     return cells
 
 
+# 뒤의 값은 Invoke-Row 의 잡이 함수를 쓰는 길이다. 잡은 함수를 못 봐서 본문 글로 스크립트 블록을
+# 만든다.
+_WINDOWS = """
+$fromBody = [scriptblock]::Create(${function:Test-ClaudeWindow}.ToString())
+"$(Test-ClaudeWindow $given.name $given.process),$(& $fromBody $given.name $given.process)"
+"""
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        # 앱 2.x 까지의 창 이름
+        "Claude",
+        # 앱 19.39161.7.0(2026-12-22)은 보고 있는 세션의 제목을 앞에 붙인다
+        "chore/default-models-5-6 — Claude",
+        "없음(머리는 dev, 지우지 않는다) — Claude",
+    ],
+)
+def test_데스크톱_앱의_창을_알아본다(name: str) -> None:
+    completed = _call("Test-ClaudeWindow", _WINDOWS, {"name": name, "process": "claude"})
+
+    assert completed.returncode == 0, completed.stderr
+    assert completed.stdout.strip() == "True,True"
+
+
+@pytest.mark.parametrize(
+    ("name", "process"),
+    [
+        ("", "claude"),
+        ("Claude Code", "claude"),
+        ("claude", "claude"),
+        # 브라우저 탭은 제목 뒤에 브라우저 이름이 붙는다
+        ("메모 — Claude - Google Chrome", "chrome"),
+        ("Claude — Google Chrome", "chrome"),
+        # 하이픈은 앱이 쓰는 구분이 아니다
+        ("메모 - Claude", "claude"),
+        # 이름이 같아도 다른 프로그램의 창은 아니다
+        ("메모 — Claude", "notepad"),
+        ("Claude", ""),
+    ],
+)
+def test_데스크톱_앱이_아닌_창은_알아보지_않는다(name: str, process: str) -> None:
+    completed = _call("Test-ClaudeWindow", _WINDOWS, {"name": name, "process": process})
+
+    assert completed.returncode == 0, completed.stderr
+    assert completed.stdout.strip() == "False,False"
+
+
 def test_이_저장소의_결정표_모델_칸은_스크립트가_읽는다() -> None:
     cells = _decision_table_model_cells()
     assert len(cells) >= 2, f"결정표에서 모델 칸을 찾지 못했다: {cells}"

@@ -6,9 +6,12 @@
 읽은 것이다. `claude-opus-4-7`은 Skill 도구로 실은 스킬 본문의 모델 표에만, `claude-haiku-4-5`는 그
 표와 동봉 문서 `shared/model-migration.md`에 있고, 나머지는 동봉 문서 `shared/models.md`에도 있다.
 캐시 읽기는 같은 번들의 `shared/prompt-caching.md` "Economics"가 적은 배수다. `claude-fable-5-1`
-0.025배($0.25), `claude-opus-5-5` 0.05배($0.20), 그 밖은 0.1배다. 캐시 쓰기는 5분이 입력의 1.25배,
+0.025배($0.25), `claude-opus-5-5` 0.05배($0.20), 그 번들에서 읽은
+나머지는 0.1배다. 캐시 쓰기는 5분이 입력의 1.25배,
 1시간이 2배다(같은 문단과 `shared/cost-optimization.md`). `claude-haiku-5-5`는 프롬프트 10만 토큰
-이하의 단가다. 웹 검색 요금은 표에 없다.
+이하의 단가다. 웹 검색 요금은 표에 없다. `claude-fable-5-2`·`claude-opus-5-6`·`claude-sonnet-5-6`은
+2026-12-22에 공식 가격표에서 더했고(캐시 읽기 $0.20, $0.20, $0.10) Claude Code의 셈과는 대 보지
+않았다.
 
 이 표가 Claude Code의 계산과 맞는지는 `collect.py`가 세션의 `cost-state` 기록(Claude Code가 모델마다
 남긴 토큰과 `costUSD`)으로 본다. 그 기록은 캐시 쓰기를 5분과 1시간으로 가르지 않아, 표의 단가로 셈한
@@ -34,6 +37,9 @@ class Price:
 
 
 PRICES: dict[str, Price] = {
+    "claude-fable-5-2": Price(8.0, 40.0, 0.20),
+    "claude-opus-5-6": Price(4.0, 20.0, 0.20),
+    "claude-sonnet-5-6": Price(2.0, 10.0, 0.10),
     "claude-opus-5-5": Price(4.0, 20.0, 0.20),
     "claude-fable-5-1": Price(10.0, 50.0, 0.25),
     "claude-sonnet-5-5": Price(2.0, 10.0, 0.20),

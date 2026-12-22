@@ -25,7 +25,7 @@ $Scope = [System.Windows.Automation.TreeScope]
 $Types = [System.Windows.Automation.ControlType]
 $True_ = [System.Windows.Automation.Condition]::TrueCondition
 
-$wins = @($Auto::RootElement.FindAll($Scope::Children, $True_) | Where-Object { $_.Current.Name -eq 'Claude' })
+$wins = @($Auto::RootElement.FindAll($Scope::Children, $True_) | Where-Object { $_.Current.Name -ceq 'Claude' -or $_.Current.Name.EndsWith(' — Claude', [StringComparison]::Ordinal) })
 if ($wins.Count -ne 1) { throw "Claude 창이 $($wins.Count)개다." }
 $win = $wins[0]
 $hwnd = [IntPtr]$win.Current.NativeWindowHandle
