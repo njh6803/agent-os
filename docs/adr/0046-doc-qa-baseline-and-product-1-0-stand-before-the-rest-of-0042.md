@@ -38,7 +38,7 @@ skill-plugin이 2026-11-05에 닫혀 ADR 0042의 열일곱 가운데 첫 행 app
 | pilot-portal | 위젯을 담는 독립 질문 페이지와 사이트 토큰 발급 (바뀜: 이력 2026-11-06 "기준선 열 안에서 공개 데모를 먼저 연다") |
 | doc-qa-agent | 출처를 달아 답하고 근거가 없으면 모른다고 답하는 참조 에이전트와 스킬 (바뀜: 이력 2026-11-10 "기본 에이전트 assistant가 참조 에이전트 doc-qa를 대신하고 공개 데모가 answer-markdown을 기다린다") |
 | release-image | 판마다의 이미지, 단독 compose와 배포 안내 |
-| answer-eval | 트레이스를 읽어 검색 적중, 출처 적중, 사람 판정을 합친 보고서와 모델 비교 |
+| answer-eval | 트레이스를 읽어 검색 적중, 출처 적중, 사람 판정을 합친 보고서와 모델 비교 (바뀜: ADR 0069) |
 | ops-backup-upgrade | agent-os 데이터의 백업, 복원, 판 올림 |
 | diag-bundle | 비밀과 최종 사용자 글을 기본으로 싣지 않는 진단 묶음 (바뀜: 이력 2026-11-20 "diag-bundle이 connection-check로 바뀌고 진단 묶음 대신 관리 화면의 접속 확인이 선다") |
 | deploy-package | 참조 배포: 문서 검색 서버와 함께 띄우는 compose, 밖으로 여는 포트 하나, 관리 명령 |
@@ -64,7 +64,7 @@ skill-plugin이 2026-11-05에 닫혀 ADR 0042의 열일곱 가운데 첫 행 app
 - **기준선 판의 강제.** 저자의 `requires_approval`, 꺼진 플러그인, 운영자의 규칙 파일까지다. MCP 서버의 신뢰 수준과 값 기반 마스킹이 없으므로, 제품 0.1의 지원 범위 문서(pilot-release)에 알려진 한계로 적는다.
 - **규칙 파일의 기본값.** 규칙 파일에 적지 않은 도구는 묻는 것이 기본이고, 최종 사용자가 주체인 실행에서 그 물음은 운영자의 검토가 아니라 최종 사용자 자신의 확인이다(ADR 0044). 그래서 doc-qa와 참조 배포는 검색 도구를 허락하는 규칙 파일을 함께 낸다. (바뀜: 이력 2026-11-10 "기본 에이전트 assistant가 참조 에이전트 doc-qa를 대신하고 공개 데모가 answer-markdown을 기다린다") 그러지 않으면 질문마다 검색 도구를 부르기 전에 실행이 멈추고, 위젯에서 질문한 사람이 그 호출을 직접 승인해야 답이 나온다.
 - **같은 파일을 고치는 두 행.** approval-rules와 mcp-http가 둘 다 `adapters/mcp.py`를 고친다. 나중에 병합하는 쪽이 충돌을 풀고, approval-rules가 도구마다 싣는 서버 이름이 원격 MCP 서버의 도구에도 실리는지를 시험으로 본다.
-- **단일 인스턴스와 JSONL.** 기준선과 제품 1.0은 `serve` 한 프로세스와 파일 트레이스다. (바뀜: 이력 2026-11-15 "PostgreSQL이 기준선의 postgres-foundation부터 든다") 1.0에 드는 value-masking은 프로세스를 늘리지 않는다. PRD의 프로세스 넷은 trace-postgres가 PostgreSQL과 Redis를 더하고 retention-worker가 worker를 더해 선다(ADR 0042 묶음 ②의 표). (바뀜: 이력 2026-11-15 "PostgreSQL이 기준선의 postgres-foundation부터 든다") 그래서 audit-export의 조회는 JSONL 위에서 먼저 돌고, 트레이스 저장소 포트의 읽기로 지어 trace-postgres 뒤에도 남게 한다.
+- **단일 인스턴스와 JSONL.** 기준선과 제품 1.0은 `serve` 한 프로세스와 파일 트레이스다. (바뀜: 이력 2026-11-15 "PostgreSQL이 기준선의 postgres-foundation부터 든다") (바뀜: ADR 0069) 1.0에 드는 value-masking은 프로세스를 늘리지 않는다. PRD의 프로세스 넷은 trace-postgres가 PostgreSQL과 Redis를 더하고 retention-worker가 worker를 더해 선다(ADR 0042 묶음 ②의 표). (바뀜: 이력 2026-11-15 "PostgreSQL이 기준선의 postgres-foundation부터 든다") (바뀜: ADR 0069) 그래서 audit-export의 조회는 JSONL 위에서 먼저 돌고, 트레이스 저장소 포트의 읽기로 지어 trace-postgres 뒤에도 남게 한다.
 - **원격 MCP 서버의 수명.** agent-os 밖(배포)이 관리한다. 서버가 꺼져 있으면 실행이 원인 `tool_connection`으로 끝난다. 실행마다 따로 뜨던 stdio 서버와 달리 여러 실행의 요청을 한 프로세스가 받으므로, 서버가 동시 요청을 안전하게 다뤄야 한다.
 - **문서 속 지시.** mcp-trust 전에는 런타임이 검색 결과를 바깥 글로 감싸지 않는다. 그때까지는 doc-qa의 프롬프트가 검색 결과를 데이터로 엮는 것에 기댄다. (바뀜: 이력 2026-11-10 "기본 에이전트 assistant가 참조 에이전트 doc-qa를 대신하고 공개 데모가 answer-markdown을 기다린다")
 - **늦어지는 것.** 나머지 열셋의 차례가 기준선과 1.0만큼(어림 대여섯 달) 늦어진다.
