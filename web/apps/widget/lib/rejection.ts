@@ -1,9 +1,9 @@
 // 요청이 거절될 때의 다음 걸음(web-widget 명세 "요청이 거절될 때"). 경로마다 상태 코드를 위젯이 할 일로 옮긴다. 응답 전의
 // 네트워크 실패는 상태 코드가 null 이다. 걸음을 밟는 것(기다리기, 다시 보내기, 대화에 넘기기)은 부르는 쪽이다.
 
-import type { DecisionNotice } from "./conversation";
+import type { DecisionNotice } from "@agent-os/widget-ui";
 
-/** 시작과 이어 가기의 거절. 결말은 대화의 규칙(lib/conversation 의 `rejected`)이 상태 코드로 고른다. */
+/** 시작과 이어 가기의 거절. 결말은 대화의 규칙(패키지 lib/conversation 의 `rejected`)이 상태 코드로 고른다. */
 export type RunStep =
   /** 이어 가기의 첫 404. 1초 뒤 한 번 더 보낸다. */
   | "retry"

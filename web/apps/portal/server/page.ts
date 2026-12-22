@@ -1,32 +1,50 @@
-// 위젯 미리보기 페이지의 HTML 을 짓는다(pilot-portal 명세 "페이지", widget-login-state 12). 서버는 질의와 쿠키를 보지 않고 늘 같은
-// 글을 내고, 어느 사이트를 그릴지는 페이지 스크립트가 `?site=` 를 읽어 정한다. 그래서 입력은 사이트 목록뿐이고 출력은 결정적이다.
+// 위젯 테스트 페이지의 HTML 을 짓는다(pilot-portal 명세 "페이지", widget-login-state 12, portal-admin 13). 서버는 질의와 쿠키를 보지
+// 않고 늘 같은 글을 낸다. 사이트의 목록도 사이트의 값도 싣지 않는다. 페이지 스크립트가 "들어온 사람"을 물어 그 답으로 들어오는 문이나
+// 사이트 화면을 그린다. 입력은 관리 화면의 주소 하나이고(문의 링크가 새 탭으로 연다), 출력은 결정적이다.
 //
 // 이 페이지는 다른 사이트에 심은 위젯처럼 행동한다. 고지 확인 덮개, 짧은 고지, 다크 모드 스위치, 로그인 단추 줄은 위젯이
 // 그리므로 여기 없다. 위젯 요소도 서버가 내리지 않고 페이지 스크립트가 사이트 이름만 속성으로 달아 만든다. 에이전트, 제목, 소개,
-// 테마, 모드, 고지 글은 위젯 설정(위젯 관리 서버)에 있다. 뿌리의 테마는 기본 테마이고 모드는 달지 않아 기기 설정을 따른다.
+// 테마, 모드, 고지 글은 위젯 설정(위젯 관리 서버)에 있다. 뿌리의 테마는 기본 테마이고 모드는 달지 않아 기기 설정을 따른다. 들어오는
+// 문의 띠에도 밝기 스위치가 없고 문은 기기의 설정을 따른다.
 //
-// 인라인 스크립트와 인라인 스타일이 없다(CSP 가 `script-src 'self'` 와 `style-src 'self'` 이다). 사이트마다의 값은 JSON 데이터
-// 블록(`type="application/json"`, 실행되지 않는다)에 싣고 페이지 스크립트가 읽는다.
-//
-// 위쪽 띠의 라벨 "사이트"와 셀렉트는 사이트가 둘 이상일 때만 그린다(설정이 정하는 것이라 HTML 이 요청에 따라 갈리지 않는다).
-// 셀렉트가 없는 페이지에는 띠도 없다. 로그인 사이트의 상자, 사이트를 바꾼 뒤의 정보 글, 보고서 링크는 숨긴 채 내고 스크립트가
-// 고른 사이트에 맞춰 보인다. 부품은 React 를 싣지 않는 페이지라 디자인 시스템 Alert 의 마크업과 ARIA 를 옮긴 HTML 이다.
+// 인라인 스크립트와 인라인 스타일이 없다(CSP 가 `script-src 'self'` 와 `style-src 'self'` 이다). 위쪽 띠, 문, 사이트 화면은 모두
+// 숨긴 채 내고 페이지 스크립트가 "들어온 사람"의 답에 맞춰 보인다. 부품은 React 를 싣지 않는 페이지라 디자인 시스템 Alert 와 Button 의
+// 마크업과 ARIA 를 옮긴 HTML 이다.
 
 import { DEFAULT_THEME } from "@agent-os/ui/themes";
-import type { PortalSite } from "./config.ts";
 import { FONTS_CSS, PAGE_CSS, PAGE_SCRIPT, THEME_CSS, WIDGET_BUNDLE } from "./paths.ts";
 
+const TITLE = "위젯 테스트 페이지";
 const NOSCRIPT = "이 페이지는 스크립트가 있어야 동작합니다.";
 const SITE_LABEL = "사이트";
 const SWITCHED = "사이트를 바꿔 새 대화로 시작합니다.";
 const LOGIN_TITLE = "이 사이트는 로그인이 필요합니다.";
 const LOGIN_BODY = "로그인은 아직 제공하지 않습니다.";
+const EMPTY_TITLE = "열 수 있는 사이트가 없다.";
+const EMPTY_BODY = "위젯 관리 화면에서 사이트를 위젯 테스트 페이지에 담는다.";
+const UNAVAILABLE_TITLE = "위젯 관리 서버에 닿지 못했다";
+const UNAVAILABLE_BODY = "위젯 관리 서버가 답하지 않아 사이트 목록을 받아 오지 못했다.";
 const REPORT = "이 에이전트의 평가 보고서";
+const DOOR_LEAD = "위젯을 시험하거나 질문하려면 로그인한다.";
+const DOOR_OPERATOR = "운영자 계정";
+const DOOR_OPERATOR_BODY =
+  "Agent OS 관리 화면에 로그인한 운영자 계정으로 들어와 모든 사이트를 시험한다.";
+const DOOR_LOGIN = "관리 화면에서 로그인";
+const DOOR_NEW_TAB = "(새 탭에서 열림)";
+const DOOR_RECHECK = "다시 확인";
+const DOOR_RECHECK_HELP = "관리 화면에서 로그인한 뒤 이 탭으로 돌아오면 다시 확인한다.";
+const EXPIRED_TITLE = "로그인이 끝났다";
+const EXPIRED_BODY = "다시 로그인하면 이어서 쓸 수 있다.";
+const UNVERIFIED_TITLE = "운영자 로그인을 확인하지 못했다";
+const UNVERIFIED_BODY =
+  "위젯 테스트 페이지는 운영자 로그인을 Agent OS 서버에 물어 확인하는데 그 서버가 답하지 않는다.";
 
 // 아이콘은 Lucide 모양의 인라인 SVG 이고 선은 크기와 상관없이 화면 1.5px 이다(명세 "모양"). 글자와 함께 놓이는 꾸밈이라 화면
 // 읽기 프로그램에서 숨긴다.
 const ICON_SHAPES = {
   info: '<circle cx="12" cy="12" r="10" vector-effect="non-scaling-stroke"/><path d="M12 16v-4" vector-effect="non-scaling-stroke"/><path d="M12 8h.01" vector-effect="non-scaling-stroke"/>',
+  "triangle-alert":
+    '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3" vector-effect="non-scaling-stroke"/><path d="M12 9v4" vector-effect="non-scaling-stroke"/><path d="M12 17h.01" vector-effect="non-scaling-stroke"/>',
   "chevron-down": '<path d="m6 9 6 6 6-6" vector-effect="non-scaling-stroke"/>',
   "external-link":
     '<path d="M15 3h6v6" vector-effect="non-scaling-stroke"/><path d="M10 14 21 3" vector-effect="non-scaling-stroke"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" vector-effect="non-scaling-stroke"/>',
@@ -36,48 +54,97 @@ function icon(name: keyof typeof ICON_SHAPES, size: number, className: string): 
   return `<svg class="${className}" aria-hidden="true" width="${String(size)}" height="${String(size)}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${ICON_SHAPES[name]}</svg>`;
 }
 
+/** 알림. 제목과 본문을 든 상자이고, 바깥 속성(`id`, `hidden`)은 부르는 쪽이 준다. */
+function alertHtml(
+  tone: "info" | "warning",
+  title: string,
+  body: string,
+  attributes: string,
+): string[] {
+  return [
+    `<div class="pp-alert pp-alert-${tone}" role="status"${attributes}>`,
+    `<span class="pp-alert-icon">${icon(tone === "info" ? "info" : "triangle-alert", 20, "pp-icon")}</span>`,
+    '<div class="pp-alert-text">',
+    `<p class="pp-alert-title">${title}</p>`,
+    `<p class="pp-alert-body">${body}</p>`,
+    "</div>",
+    "</div>",
+  ];
+}
+
 /**
- * 위젯 자리. 로그인 사이트의 안내 상자만 숨긴 채 들고, 위젯 요소는 페이지 스크립트가 이 상자 안에 만들어 붙인다. 위젯이 제 면
- * (고지 확인 덮개, 대화)을 그리므로 이 상자는 면을 가르지 않는다.
+ * 위젯 자리. 로그인 사이트의 안내 상자와 열 사이트가 없다는 상자와 위젯 관리 서버가 답하지 않을 때의 경고 상자(다시 확인 단추를
+ * 든다)만 숨긴 채 들고, 위젯 요소는 페이지 스크립트가 이 상자 안에 만들어 붙인다. 위젯이 제 면(고지 확인 덮개, 대화)을 그리므로 이 상자는 면을 가르지 않는다.
  */
 function widgetPlaceHtml(): string {
   return [
     '<div class="pp-widget" id="pp-widget">',
     '<div class="pp-login" id="pp-login" hidden>',
-    '<div class="pp-alert pp-alert-info" role="status">',
-    `<span class="pp-alert-icon">${icon("info", 20, "pp-icon")}</span>`,
-    '<div class="pp-alert-text">',
-    `<p class="pp-alert-title">${LOGIN_TITLE}</p>`,
-    `<p class="pp-alert-body">${LOGIN_BODY}</p>`,
+    ...alertHtml("info", LOGIN_TITLE, LOGIN_BODY, ""),
     "</div>",
+    '<div class="pp-login" id="pp-empty" hidden>',
+    ...alertHtml("info", EMPTY_TITLE, EMPTY_BODY, ""),
     "</div>",
+    '<div class="pp-login" id="pp-unavailable" hidden>',
+    ...alertHtml("warning", UNAVAILABLE_TITLE, UNAVAILABLE_BODY, ""),
+    `<div class="pp-door-actions"><button class="pp-button" id="pp-unavailable-recheck" type="button">${DOOR_RECHECK}</button></div>`,
     "</div>",
     "</div>",
   ].join("\n");
 }
 
 /**
- * 위쪽 띠. 사이트가 둘 이상일 때만 있고, 라벨 "사이트"와 셀렉트를 든다. 셀렉트의 항목은 사이트마다 하나이고 값과 글이 이름이다.
- * 어느 항목이 골라져 있는지는 스크립트가 `?site=` 로 정한다. 사이트가 하나면 빈 배열이다.
+ * 위쪽 띠. 들어온 뒤에만 보인다. 왼쪽에 라벨 "사이트"와 셀렉트(사이트가 둘 이상일 때만 스크립트가 보이고 항목을 채운다), 오른쪽 끝에
+ * 흐린 "운영자 <계정 이름>"이 선다. 어느 항목이 골라져 있는지는 스크립트가 `?site=` 로 정한다.
  */
-function bandHtml(sites: readonly PortalSite[]): string[] {
-  if (sites.length < 2) {
-    return [];
-  }
-  const options = sites.map(
-    (site) => `<option value="${escapeHtml(site.name)}">${escapeHtml(site.name)}</option>`,
-  );
+function bandHtml(): string {
   return [
-    '<header class="pp-band" id="pp-band">',
-    '<div class="pp-site">',
+    '<header class="pp-band" id="pp-band" hidden>',
+    '<div class="pp-site" id="pp-site-group" hidden>',
     `<label class="pp-site-label" for="pp-site">${SITE_LABEL}</label>`,
     '<span class="pp-select">',
-    `<select class="pp-select-control" id="pp-site">${options.join("")}</select>`,
+    '<select class="pp-select-control" id="pp-site"></select>',
     icon("chevron-down", 16, "pp-icon pp-select-icon"),
     "</span>",
     "</div>",
+    '<p class="pp-operator" id="pp-operator">운영자 <span id="pp-operator-name"></span></p>',
     "</header>",
-  ];
+  ].join("\n");
+}
+
+/** 바깥 링크가 새 탭으로 열린다는 것을 화면 읽기 프로그램에만 알리는 글. */
+const NEW_TAB_NOTE = `<span class="pp-sr-only">${DOOR_NEW_TAB}</span>`;
+
+/**
+ * 들어오는 문. 세 상태(들어오기 전, 로그인 시간이 끝남, 확인하지 못함)의 마크업을 모두 들고 스크립트가 보일 것을 고른다. 문은
+ * portal-login 전까지 운영자 문 하나다. 회사 계정 구역은 그때 더한다.
+ */
+function doorHtml(adminUrl: string): string {
+  return [
+    '<section class="pp-door" id="pp-door" hidden>',
+    '<div class="pp-door-head">',
+    `<h1 class="pp-door-title">${TITLE}</h1>`,
+    `<p class="pp-door-lead">${DOOR_LEAD}</p>`,
+    "</div>",
+    ...alertHtml("info", EXPIRED_TITLE, EXPIRED_BODY, ' id="pp-door-expired" hidden'),
+    '<section class="pp-door-part" aria-labelledby="pp-door-operator" id="pp-door-signin">',
+    '<div class="pp-door-part-head">',
+    `<h2 class="pp-door-part-title" id="pp-door-operator">${DOOR_OPERATOR}</h2>`,
+    `<p class="pp-door-part-body">${DOOR_OPERATOR_BODY}</p>`,
+    "</div>",
+    '<div class="pp-door-actions">',
+    `<a class="pp-button" id="pp-door-login" href="${escapeHtml(adminUrl)}" target="_blank" rel="noopener">${DOOR_LOGIN}${icon("external-link", 16, "pp-icon")}${NEW_TAB_NOTE}</a>`,
+    `<button class="pp-button" id="pp-door-recheck" type="button">${DOOR_RECHECK}</button>`,
+    "</div>",
+    `<p class="pp-door-help">${DOOR_RECHECK_HELP}</p>`,
+    "</section>",
+    '<section class="pp-door-part" aria-labelledby="pp-door-operator-unverified" id="pp-door-unverified" hidden>',
+    `<h2 class="pp-door-part-title" id="pp-door-operator-unverified">${DOOR_OPERATOR}</h2>`,
+    ...alertHtml("warning", UNVERIFIED_TITLE, UNVERIFIED_BODY, ""),
+    `<div class="pp-door-actions"><button class="pp-button" id="pp-door-recheck-unverified" type="button">${DOOR_RECHECK}</button></div>`,
+    "</section>",
+    "</section>",
+  ].join("\n");
 }
 
 /**
@@ -96,7 +163,7 @@ function switchedHtml(): string {
   ].join("\n");
 }
 
-/** 보고서 링크. 주소는 사이트마다 달라 스크립트가 데이터 블록에서 채우고, 없는 사이트는 숨긴 채로 둔다. */
+/** 보고서 링크. 주소는 사이트마다 달라 스크립트가 "들어온 사람"의 답에서 채우고, 없는 사이트는 숨긴 채로 둔다. */
 function reportHtml(): string {
   return `<a class="pp-report" id="pp-report" target="_blank" rel="noopener" hidden>${REPORT}${icon("external-link", 14, "pp-icon")}</a>`;
 }
@@ -113,50 +180,30 @@ function escapeHtml(text: string): string {
   return text.replace(/[&<>"']/gu, (char) => HTML_ESCAPES[char] ?? char);
 }
 
-/** JSON 을 `<script>` 안에 싣는 글로 바꾼다. `<` 를 글자 코드로 바꿔 `</script>` 가 블록을 닫지 못하게 한다. */
-function jsonForScript(value: unknown): string {
-  return JSON.stringify(value).replace(/</gu, "\\u003c");
-}
-
-function dataOf(sites: readonly PortalSite[]): unknown {
-  return {
-    sites: sites.map((site) => ({
-      name: site.name,
-      assurance: site.assurance,
-      reportUrl: site.reportUrl ?? null,
-    })),
-  };
-}
-
-export function pageHtml(sites: readonly PortalSite[]): string {
-  const [first] = sites;
-  if (first === undefined) {
-    throw new Error("위젯 미리보기 페이지에 사이트가 하나도 없다. 시작 검사가 어긋났다.");
-  }
-  const name = escapeHtml(first.name);
+export function pageHtml(adminUrl: string): string {
   return [
     "<!doctype html>",
     `<html lang="ko" data-density="regular" data-theme="${DEFAULT_THEME}">`,
     "<head>",
     '<meta charset="utf-8">',
     '<meta name="viewport" content="width=device-width, initial-scale=1">',
-    `<title>${name}</title>`,
+    `<title>${TITLE}</title>`,
     `<link rel="stylesheet" href="${THEME_CSS}">`,
     `<link rel="stylesheet" href="${FONTS_CSS}">`,
     `<link rel="stylesheet" href="${PAGE_CSS}">`,
     "</head>",
     '<body class="pp-body">',
-    ...bandHtml(sites),
+    bandHtml(),
     '<main class="pp-main">',
-    `<h1 class="pp-sr-only" id="pp-heading">${name}</h1>`,
-    '<div class="pp-column">',
+    doorHtml(adminUrl),
+    '<div class="pp-column" id="pp-tester" hidden>',
+    `<h1 class="pp-sr-only" id="pp-heading">${TITLE}</h1>`,
     switchedHtml(),
     widgetPlaceHtml(),
     reportHtml(),
     "</div>",
     `<noscript>${NOSCRIPT}</noscript>`,
     "</main>",
-    `<script type="application/json" id="pp-data">${jsonForScript(dataOf(sites))}</script>`,
     `<script defer src="${PAGE_SCRIPT}"></script>`,
     `<script defer src="${WIDGET_BUNDLE}"></script>`,
     "</body>",

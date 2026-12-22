@@ -1,9 +1,10 @@
 /*
- * 위젯 미리보기 페이지의 페이지 CSS(pilot-portal 명세 "모양"). 손으로 쓴 파일 하나이고 서버가 시작 때 읽어 `/portal/portal.css` 로 낸다.
+ * 위젯 테스트 페이지의 페이지 CSS(pilot-portal 명세 "모양"). 손으로 쓴 파일 하나이고 서버가 시작 때 읽어 `/portal/portal.css` 로 낸다.
  * 클래스 이름은 모두 `pp-` 접두이고, 색과 글꼴과 모서리와 밀도를 따르는 글자는 디자인 토큰을 `var(--…)` 로만 읽는다.
  * 토큰 CSS(`/portal/theme.css`) 산출의 유틸리티 클래스는 쓰지 않는다. 밀도는 뿌리의 `data-density="regular"` 가 정한다.
- * 이 파일이 그리는 것은 위쪽 띠(사이트가 둘 이상일 때의 셀렉트), 사이트를 바꾼 뒤의 정보 글, 위젯 자리와 그 안의 로그인 안내,
- * 보고서 링크다. 고지 확인 덮개와 짧은 고지와 다크 모드 스위치는 위젯이 그리므로 여기 없다(widget-login-state 12). 알림은 디자인
+ * 이 파일이 그리는 것은 들어오는 문, 위쪽 띠(사이트가 둘 이상일 때의 셀렉트와 운영자 글), 사이트를 바꾼 뒤의 정보 글, 위젯
+ * 자리와 그 안의 로그인 안내, 보고서 링크다. 고지 확인 덮개와 짧은 고지와 다크 모드 스위치는 위젯이 그리므로 여기 없다
+ * (widget-login-state 12). 알림은 디자인
  * 시스템 Alert 의 마크업과 ARIA 를 옮긴 HTML 을 이 파일로 칠한 것이다(React 를 싣지 않는 페이지라 부품을 쓰지 못한다).
  * 바탕색은 토큰이 정한다. 뿌리에 `data-mode` 가 없어 토큰 CSS 가 기기의 밝기 설정을 따른다.
  */
@@ -270,6 +271,131 @@
   border-radius: var(--radius-s);
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
+}
+
+/* 위쪽 띠의 운영자 글. 오른쪽 끝에 선다. 흐린 작은 글이고 계정 이름만 본문 색이다. */
+.pp-operator {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--text-small);
+  line-height: var(--text-small--line-height);
+}
+
+.pp-operator > span {
+  color: var(--text);
+}
+
+@media (min-width: 768px) {
+  .pp-operator {
+    margin-left: auto;
+  }
+}
+
+/*
+ * 들어오는 문. 세 모양(들어오기 전, 로그인 시간이 끝남, 확인하지 못함)이 같은 틀을 쓴다. 사이트 화면과 같은 폭 400px 의 한 줄기다.
+ * 위의 알림 하나와 아래의 운영자 계정 구역 하나로 이루어진다.
+ */
+.pp-door {
+  box-sizing: border-box;
+  display: flex;
+  width: 400px;
+  max-width: 100%;
+  flex-direction: column;
+  gap: var(--spacing-6);
+}
+
+.pp-door-head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-2);
+}
+
+.pp-door-title {
+  margin: 0;
+  font-size: var(--text-title);
+  font-weight: var(--text-title--font-weight);
+  line-height: var(--text-title--line-height);
+}
+
+.pp-door-lead,
+.pp-door-part-body,
+.pp-door-help {
+  margin: 0;
+  color: var(--text-muted);
+}
+
+.pp-door-help {
+  font-size: var(--text-small);
+  line-height: var(--text-small--line-height);
+}
+
+.pp-door-part {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-3);
+  padding: var(--spacing-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-l);
+  background: var(--bg-raised);
+}
+
+.pp-door-part-head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-1);
+}
+
+.pp-door-part-title {
+  margin: 0;
+  font-size: var(--body-size);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--body-lh);
+}
+
+.pp-door-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-2);
+}
+
+/* 단추. 디자인 시스템 Button 의 보조 모양을 옮겼다. 링크(`a`)와 단추(`button`)가 같은 모양을 쓴다. */
+.pp-button {
+  box-sizing: border-box;
+  display: inline-flex;
+  min-height: var(--control-h);
+  align-items: center;
+  justify-content: center;
+  gap: var(--spacing-2);
+  margin: 0;
+  padding: 0 var(--spacing-4);
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius-m);
+  background: var(--bg-raised);
+  color: var(--text);
+  font-family: inherit;
+  font-size: var(--body-size);
+  line-height: var(--body-lh);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.pp-button:hover {
+  background: var(--bg-hover);
+}
+
+.pp-button:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.pp-button:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+.pp-alert-warning .pp-alert-icon {
+  color: var(--warning);
 }
 
 /* 숨긴 면은 위의 `display` 지정(`.pp-widget > *` 과 면마다의 지정)에 이겨 숨긴다. 끝에 두고 `!important` 로 이긴다. */

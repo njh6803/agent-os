@@ -175,7 +175,7 @@ try {
         join(web, "node_modules", "vitest", "vitest.mjs"),
         "run",
         "--project",
-        "node",
+        "serial",
         "eslint.config.test.ts",
         "-t",
         "판정 범위",

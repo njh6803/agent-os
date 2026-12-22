@@ -1,4 +1,4 @@
-// 시작 때 지어 메모리에 쥐는 정적 파일(pilot-portal 명세 "페이지"와 "정적 파일"). 위젯 미리보기 페이지는 `dist` 폴더를 두지 않으므로
+// 시작 때 지어 메모리에 쥐는 정적 파일(pilot-portal 명세 "페이지"와 "정적 파일"). 위젯 테스트 페이지는 `dist` 폴더를 두지 않으므로
 // 페이지 스크립트는 `browser/portal.ts` 에서 타입만 벗겨 내고, 토큰 CSS 는 Tailwind CLI 를 자식 프로세스로 돌려 지으며,
 // 글꼴은 `@agent-os/ui/fonts` 의 목록을 내용 해시와 함께 표로 든다. 요청을 처리하는 동안에는 파일을 읽지 않는다.
 //
@@ -12,7 +12,6 @@ import { createRequire, stripTypeScriptTypes } from "node:module";
 import { basename, dirname, join } from "node:path";
 import { promisify } from "node:util";
 import { type FontFaceSource, fontFaces, fontFiles } from "@agent-os/ui/fonts";
-import type { PortalSite } from "./config.ts";
 import { pageHtml } from "./page.ts";
 import { fontPath } from "./paths.ts";
 
@@ -115,9 +114,9 @@ export async function themeCss(): Promise<string> {
 const CSS = "text/css; charset=utf-8";
 
 /** 시작 때 정적 파일을 모두 짓는다. 어느 하나라도 못 지으면 던져 서버가 뜨기 전에 멈춘다. */
-export async function buildAssets(sites: readonly PortalSite[]): Promise<Assets> {
+export async function buildAssets(adminUrl: string): Promise<Assets> {
   return {
-    page: staticText(pageHtml(sites), "text/html; charset=utf-8"),
+    page: staticText(pageHtml(adminUrl), "text/html; charset=utf-8"),
     pageScript: staticText(pageScript(), "text/javascript; charset=utf-8"),
     pageCss: staticText(readFileSync(join(BROWSER, "portal.css"), "utf-8"), CSS),
     themeCss: staticText(await themeCss(), CSS),

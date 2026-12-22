@@ -1,0 +1,292 @@
+{
+  "max_length": 2000,
+  "cases": [
+    {
+      "url": "https://help.example.com/login",
+      "accepted": true,
+      "reason": null
+    },
+    {
+      "url": "https://help.example.com/login?return=/orders#top",
+      "accepted": true,
+      "reason": null
+    },
+    { "url": "http://localhost:3000/login", "accepted": true, "reason": null },
+    {
+      "url": "http://site.localhost:3000/login",
+      "accepted": true,
+      "reason": null
+    },
+    {
+      "url": "http://localhost.example.test/login",
+      "accepted": false,
+      "reason": "not_url"
+    },
+    {
+      "url": "http://help.example.com/login",
+      "accepted": false,
+      "reason": "not_url"
+    },
+    {
+      "url": "https://user:pw@help.example.com/login",
+      "accepted": false,
+      "reason": "url_userinfo"
+    },
+    {
+      "url": "https://user@help.example.com/login",
+      "accepted": false,
+      "reason": "url_userinfo"
+    },
+    { "url": "javascript:alert(1)", "accepted": false, "reason": "not_url" },
+    { "url": "data:text/html,x", "accepted": false, "reason": "not_url" },
+    {
+      "url": "mailto:help@example.com",
+      "accepted": false,
+      "reason": "not_url"
+    },
+    {
+      "url": "//help.example.com/login",
+      "accepted": false,
+      "reason": "not_url"
+    },
+    { "url": "/login", "accepted": false, "reason": "not_url" },
+    { "url": "help.example.com/login", "accepted": false, "reason": "not_url" },
+    {
+      "url": "ftp://help.example.com/login",
+      "accepted": false,
+      "reason": "not_url"
+    },
+    { "url": "https://", "accepted": false, "reason": "not_url" },
+    {
+      "url": "http://evil.com\\.localhost/x",
+      "accepted": false,
+      "reason": "not_url"
+    },
+    {
+      "url": "https://help.example.com\\login",
+      "accepted": false,
+      "reason": "not_url"
+    },
+    {
+      "url": "https://help%20desk.example.com/login",
+      "accepted": false,
+      "reason": "not_url"
+    },
+    {
+      "url": "https://%41.example.com/login",
+      "accepted": false,
+      "reason": "not_url"
+    },
+    {
+      "url": "https://a%41.example.com/login",
+      "accepted": false,
+      "reason": "not_url"
+    },
+    {
+      "url": "https://%2e.example.com/login",
+      "accepted": false,
+      "reason": "not_url"
+    },
+    {
+      "url": "https://help.example.com/a%20b",
+      "accepted": true,
+      "reason": null
+    },
+    {
+      "url": "https://example.com|evil/path",
+      "accepted": false,
+      "reason": "not_url"
+    },
+    {
+      "url": "https://exa^mple.com/path",
+      "accepted": false,
+      "reason": "not_url"
+    },
+    {
+      "url": "https://exa<mple.com/path",
+      "accepted": false,
+      "reason": "not_url"
+    },
+    { "url": "https://.", "accepted": true, "reason": null },
+    { "url": "https://example.com:", "accepted": true, "reason": null },
+    { "url": "https://example.com:8443/x", "accepted": true, "reason": null },
+    { "url": "https://[::1]:8443/x", "accepted": true, "reason": null },
+    { "url": "https://한글.example/", "accepted": true, "reason": null },
+    { "url": "HTTPS://Help.Example.com/", "accepted": true, "reason": null },
+    { "url": "HTTP://LOCALHOST/", "accepted": true, "reason": null },
+    { "url": "http://localhost:/x", "accepted": true, "reason": null },
+    {
+      "url": "https://help.example.com/?a=b@c",
+      "accepted": true,
+      "reason": null
+    },
+    { "url": "https://help.example.com/#@x", "accepted": true, "reason": null },
+    {
+      "url": "https://example.com:99999",
+      "accepted": false,
+      "reason": "not_url"
+    },
+    {
+      "url": "https://example.com:abc",
+      "accepted": false,
+      "reason": "not_url"
+    },
+    { "url": "https://:80/", "accepted": false, "reason": "not_url" },
+    {
+      "url": "https:///help.example.com/",
+      "accepted": false,
+      "reason": "not_url"
+    },
+    {
+      "url": "https:////help.example.com/",
+      "accepted": false,
+      "reason": "not_url"
+    },
+    {
+      "url": "https:help.example.com/",
+      "accepted": false,
+      "reason": "not_url"
+    },
+    { "url": "http://[::1]/", "accepted": false, "reason": "not_url" },
+    {
+      "url": "http://localhost@evil.com/",
+      "accepted": false,
+      "reason": "not_url"
+    },
+    { "url": "https://exa[mple.com/", "accepted": false, "reason": "not_url" },
+    { "url": "https://exa]mple.com/", "accepted": false, "reason": "not_url" },
+    { "url": "https://exa>mple.com/", "accepted": false, "reason": "not_url" },
+    {
+      "url": "https://example.com/a b",
+      "accepted": false,
+      "reason": "not_url"
+    },
+    {
+      "url": "https://example.com/a\tb",
+      "accepted": false,
+      "reason": "not_url"
+    },
+    {
+      "url": "https://example.com/a\nb",
+      "accepted": false,
+      "reason": "not_url"
+    },
+    {
+      "url": "https://example.com/\u001c",
+      "accepted": false,
+      "reason": "not_url"
+    },
+    {
+      "url": "https://exam\u001dple.com/",
+      "accepted": false,
+      "reason": "not_url"
+    },
+    {
+      "url": "https://example.com/\u001e",
+      "accepted": false,
+      "reason": "not_url"
+    },
+    {
+      "url": "https://example.com/\u001f",
+      "accepted": false,
+      "reason": "not_url"
+    },
+    {
+      "url": "https://example.com/\u0085",
+      "accepted": false,
+      "reason": "not_url"
+    },
+    {
+      "url": "https://example.com/\ufeff",
+      "accepted": false,
+      "reason": "not_url"
+    },
+    {
+      "url": "\ufeffhttps://example.com/",
+      "accepted": false,
+      "reason": "not_url"
+    },
+    {
+      "url": "https://example.com/\u00a0",
+      "accepted": false,
+      "reason": "not_url"
+    },
+    {
+      "url": "https://example.com/\u3000",
+      "accepted": false,
+      "reason": "not_url"
+    },
+    {
+      "url": "https://example.com/\u200b",
+      "accepted": false,
+      "reason": "not_url"
+    },
+    {
+      "url": "https://@help.example.com/",
+      "accepted": false,
+      "reason": "url_userinfo"
+    },
+    {
+      "url": "https://help.example.com:80@evil.com/",
+      "accepted": false,
+      "reason": "url_userinfo"
+    },
+    {
+      "url": "https://.",
+      "accepted": true,
+      "reason": null
+    },
+    {
+      "url": "https://example.com:",
+      "accepted": true,
+      "reason": null
+    },
+    {
+      "url": "https://example.com:/login",
+      "accepted": true,
+      "reason": null
+    },
+    {
+      "url": "https://example.com/\u001c",
+      "accepted": false,
+      "reason": "not_url"
+    },
+    {
+      "url": "https://example.com/\u001f",
+      "accepted": false,
+      "reason": "not_url"
+    },
+    {
+      "url": "https://example.com/\u0085",
+      "accepted": false,
+      "reason": "not_url"
+    },
+    {
+      "url": "https://example.com/\ufeff",
+      "accepted": false,
+      "reason": "not_url"
+    },
+    {
+      "url": "\ufeffhttps://example.com/",
+      "accepted": false,
+      "reason": "not_url"
+    },
+    {
+      "url": "https://example.com/\u00a0",
+      "accepted": false,
+      "reason": "not_url"
+    },
+    {
+      "url": "https://help.example.com/",
+      "pad_to": 2000,
+      "accepted": true,
+      "reason": null
+    },
+    {
+      "url": "https://help.example.com/",
+      "pad_to": 2001,
+      "accepted": false,
+      "reason": "too_long"
+    }
+  ]
+}

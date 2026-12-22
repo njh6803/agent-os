@@ -21,8 +21,8 @@ expect_output = ['''"http://evil.example": expected 204 to be 403''']
 
 [[mutation.edit]]
 file = "web/apps/portal/server/handler.ts"
-old = '''  if (request.headers["origin"] !== context.publicOrigin) {'''
-new = '''  if (false) {'''
+old = '''fetchSiteAllows(request) && request.headers["origin"] === context.publicOrigin'''
+new = '''fetchSiteAllows(request)'''
 
 [[mutation]]
 name = "Origin 이 없는 요청을 같은 출처로 보면 쿠키 없이 403 이어야 하는 사례가 빨갛다"
@@ -33,8 +33,8 @@ expect_output = ["AssertionError: expected 204 to be 403"]
 
 [[mutation.edit]]
 file = "web/apps/portal/server/handler.ts"
-old = '''  if (request.headers["origin"] !== context.publicOrigin) {'''
-new = '''  if (request.headers["origin"] !== undefined && request.headers["origin"] !== context.publicOrigin) {'''
+old = '''fetchSiteAllows(request) && request.headers["origin"] === context.publicOrigin'''
+new = '''fetchSiteAllows(request) && (request.headers["origin"] === undefined || request.headers["origin"] === context.publicOrigin)'''
 
 # --- 쿠키 판정 -----------------------------------------------------------------------------------------------
 
@@ -224,6 +224,49 @@ old = '''  if (site.assurance === "login") {'''
 new = '''  if (site.assurance === "never") {'''
 
 [[mutation]]
+name = "출처 검사를 로그인과 사이트 조회 뒤로 미루면 출처가 어긋난 POST 가 로그인하지 않았을 때 401 로 드러나 빨갛다"
+runner = "node"
+tests = ["apps/portal/server/handler.test.ts", "-t", "출처가 어긋난 POST 는 로그인하지 않았어도 사이트가 있든 없든 모드가 어떻든 같은 403"]
+expect = "red"
+expect_output = ["/portal/sites/demo/token: expected 401 to be 403"]
+
+[[mutation.edit]]
+file = "web/apps/portal/server/handler.ts"
+old = '''  if (request.method === "POST") {
+    const allowed =
+      endpoint === "acknowledgement"
+        ? fetchSiteAllows(request) && request.headers["origin"] === context.publicOrigin
+        : sameOriginAsAgentOs(request);
+    if (!allowed) {
+      return forbiddenOrigin();
+    }
+  }
+  const who = await context.agentOs.who(request.cookies);'''
+new = '''  const who = await context.agentOs.who(request.cookies);'''
+
+[[mutation.edit]]
+file = "web/apps/portal/server/handler.ts"
+old = '''  const site = open.sites.find((candidate) => candidate.name === name);
+  if (site === undefined) {
+    return notFound();
+  }
+  // 로그인 사이트는'''
+new = '''  if (request.method === "POST") {
+    const allowed =
+      endpoint === "acknowledgement"
+        ? fetchSiteAllows(request) && request.headers["origin"] === context.publicOrigin
+        : sameOriginAsAgentOs(request);
+    if (!allowed) {
+      return forbiddenOrigin();
+    }
+  }
+  const site = open.sites.find((candidate) => candidate.name === name);
+  if (site === undefined) {
+    return notFound();
+  }
+  // 로그인 사이트는'''
+
+[[mutation]]
 name = "사이트 끝점에 no-store 를 달지 않으면 캐시 사례가 빨갛다"
 runner = "node"
 tests = ["apps/portal/server/handler.test.ts", "-t", "사이트 끝점의 모든 응답은 캐시하지 않는다"]
@@ -232,8 +275,8 @@ expect_output = ["405: expected undefined to be 'no-store'"]
 
 [[mutation.edit]]
 file = "web/apps/portal/server/handler.ts"
-old = '''    return { ...response, headers: { ...response.headers, "Cache-Control": "no-store" } };'''
-new = '''    return response;'''
+old = '''  return { ...response, headers: { ...response.headers, "Cache-Control": "no-store" } };'''
+new = '''  return response;'''
 
 # --- 사이트 파일의 audience 와 서버 겉 ---------------------------------------------------------------------------
 
@@ -245,9 +288,9 @@ expect = "red"
 expect_output = ['''+     "second-aud",''']
 
 [[mutation.edit]]
-file = "web/apps/portal/server/context.ts"
-old = '''candidate.issuer === site.issuer'''
-new = '''candidate.issuer.length > 0'''
+file = "web/apps/portal/server/site-check.ts"
+old = '''issuer === site.issuer'''
+new = '''issuer.length > 0'''
 
 [[mutation]]
 name = "처리기가 던지는 예외를 다시 던지면 서버가 500 으로 답하는 사례가 빨갛다"

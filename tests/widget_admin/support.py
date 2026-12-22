@@ -12,13 +12,16 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI
-from httpx import ASGITransport, AsyncClient
+from httpx import ASGITransport, AsyncClient, Response
 from sqlalchemy import text
 from tests.postgres_support import plain
+from tests.widget_admin.agent_os_stub import AgentOsStub
 from tools.database_for_tests import ScopedDatabase
 
 from widget_admin.database import DatabaseUrl, WidgetAdminDatabase, parse_database_url
 from widget_admin.main import main as real_main
+from widget_admin.operator_login import AgentOsLogin
+from widget_admin.portal_check import PortalCheck
 from widget_admin.server import create_app
 
 # 시험이 짧게 주는 다시 시도 시간과 시도 하나의 제한 시간. 기본값(30초, 5초)을 쓰면 시험이 느리다.
@@ -52,7 +55,8 @@ def main_with_backups(argv: Sequence[str]) -> int:
     return real_main(serve_argv(argv))
 
 
-# 위젯 설정의 열아홉 칸을 전부 채운 값. 답의 열쇠는 `schema_version` 과 이 열아홉이다.
+# 첫 판(마이그레이션 0001)의 위젯 설정 열아홉 칸을 전부 채운 값. 0001 판의 표에도 들어가야 해서
+# 둘째 판이 더한 예시 질문의 모양(`EXAMPLE_STYLE_SETTING`)은 넣지 않는다.
 FULL_SETTINGS: Mapping[str, object] = {
     "agent": "assistant",
     "heading": "도우미",
@@ -75,7 +79,114 @@ FULL_SETTINGS: Mapping[str, object] = {
     "notice_full_style": "overlay",
 }
 
-BODY_KEYS = frozenset({"schema_version", *FULL_SETTINGS})
+# 마이그레이션 0002 가 더한 예시 질문의 모양. 위젯 설정을 받아 가는 답이 싣는 스무째 칸이다.
+EXAMPLE_STYLE_SETTING: Mapping[str, object] = {"example_questions_style": "pills"}
+
+# 답의 열쇠는 `schema_version` 과 위젯 설정 스무 칸(`FULL_SETTINGS` 의 열아홉과 예시 질문의
+# 모양)이다.
+BODY_KEYS = frozenset({"schema_version", *FULL_SETTINGS, *EXAMPLE_STYLE_SETTING})
+
+# 마이그레이션 0002 가 더한 칸(`example_questions_style` 과 위젯 테스트 페이지 설정의 넷). 저장 번호
+# 는 수열이 줄마다 채워서 줄에 넣을 값이 아니다. `insert_site` 가 이 칸들도 그대로 받는다.
+SITE_SAVE_SETTINGS: Mapping[str, object] = {
+    **EXAMPLE_STYLE_SETTING,
+    "portal_enabled": True,
+    "issuer": "https://issuer.example.test",
+    "assurance": "both",
+    "report_url": "https://reports.example.test/acme",
+}
+
+# 로그인한 운영자의 쿠키. Agent OS 대역은 쿠키의 값을 보지 않고 정해진 답을 낸다.
+OPERATOR_COOKIE = "__Host-aos_at=ACCESS-1; __Host-aos_rt=REFRESH-1"
+OPERATOR_HEADERS = {"Cookie": OPERATOR_COOKIE}
+
+
+def site_body(**overrides: object) -> dict[str, object]:
+    """사이트를 저장하는 요청의 본문. 모든 칸이 있고 값은 가장 작게 유효한 것이다."""
+    body: dict[str, object] = {
+        "agent": "assistant",
+        "heading": None,
+        "intro": None,
+        "theme": "nokcheong",
+        "mode": None,
+        "placeholder": None,
+        "notice_summary": None,
+        "notice_full": None,
+        "login_url": None,
+        "login_label": None,
+        "logout_url": None,
+        "logout_method": "background",
+        "expiry_notice_style": "card",
+        "tab_title": None,
+        "contact_url": None,
+        "example_questions": [],
+        "example_questions_style": "list",
+        "hide_mode_switch": False,
+        "login_prompt_style": "card",
+        "notice_full_style": "inline",
+        "portal_enabled": False,
+        "issuer": None,
+        "assurance": None,
+        "report_url": None,
+    }
+    return {**body, **overrides}
+
+
+def portal_body(**overrides: object) -> dict[str, object]:
+    """위젯 테스트 페이지에 담는 사이트의 본문. 발급자와 신원 확인 방식과 고지 전문이 있다."""
+    portal: dict[str, object] = {
+        "portal_enabled": True,
+        "issuer": "https://issuer.example.test",
+        "assurance": "anonymous",
+        "notice_full": "이 위젯에서 보낸 질문은 기록됩니다.",
+    }
+    return site_body(**{**portal, **overrides})
+
+
+SITES = "/operator/sites"
+
+
+@asynccontextmanager
+async def operator(
+    opened: WidgetAdminDatabase,
+    agent_os: AgentOsStub,
+    *,
+    portal_url: str | None = None,
+    portal_timeout: float = PATIENT_ATTEMPT,
+) -> AsyncGenerator[AsyncClient]:
+    """로그인한 운영자의 쿠키를 싣고 Agent OS 대역을 부르는 클라이언트.
+
+    위젯 테스트 페이지의 서버의 주소를 주면 사이트의 열림을 그 주소에 묻고, 주지 않으면 묻지 않는다.
+    """
+    async with client_for(
+        opened, agent_os_url=agent_os.url, portal_url=portal_url, portal_timeout=portal_timeout
+    ) as client:
+        client.headers.update(OPERATOR_HEADERS)
+        yield client
+
+
+async def register(client: AsyncClient, name: str, body: Mapping[str, object]) -> Response:
+    """사이트 등록을 부른다."""
+    return await client.post(SITES, json={"name": name, **body})
+
+
+async def replace(
+    client: AsyncClient, name: str, save_number: str, body: Mapping[str, object]
+) -> Response:
+    """사이트 고치기를 부른다."""
+    return await client.put(f"{SITES}/{name}", json={**body, "save_number": save_number})
+
+
+async def table_count(database: ScopedDatabase, table: str) -> int:
+    """표의 줄 수."""
+    async with plain(database) as connection:
+        result = await connection.execute(text(f"SELECT count(*) FROM {table}"))
+        return int(result.scalar_one())
+
+
+def violation_pairs(response: Response) -> set[tuple[str, str]]:
+    """거절 한 줄마다의 (칸, 까닭)."""
+    return {(line["field"], line["reason"]) for line in response.json()["violations"]}
 
 
 async def insert_site(
@@ -90,21 +201,53 @@ async def insert_site(
         await connection.commit()
 
 
+# 운영자용 경로를 부르지 않는 시험이 앱을 지을 때 주는 Agent OS 서버의 주소. 닿는 서버가 없고,
+# 시험이 그 경로를 부르면 로그인을 확인하지 못했다는 답이 온다.
+UNUSED_AGENT_OS = "http://127.0.0.1:1"
+
+
 @asynccontextmanager
 async def client_for(
-    database: WidgetAdminDatabase, stderr: io.StringIO | None = None
+    database: WidgetAdminDatabase,
+    stderr: io.StringIO | None = None,
+    *,
+    agent_os_url: str = UNUSED_AGENT_OS,
+    login_timeout: float = PATIENT_ATTEMPT,
+    portal_url: str | None = None,
+    portal_timeout: float = PATIENT_ATTEMPT,
 ) -> AsyncGenerator[AsyncClient]:
     """지은 앱을 `ASGITransport` 로 부르는 클라이언트."""
-    app = create_app(database=database, stderr=stderr or io.StringIO())
+    app = create_app(
+        database=database,
+        stderr=stderr or io.StringIO(),
+        agent_os_url=agent_os_url,
+        login_timeout=login_timeout,
+        portal_url=portal_url,
+        portal_timeout=portal_timeout,
+    )
     async with client_of(app) as client:
         yield client
 
 
 @asynccontextmanager
 async def client_of(app: FastAPI) -> AsyncGenerator[AsyncClient]:
+    """앱을 `ASGITransport` 로 부르는 클라이언트.
+
+    `ASGITransport` 는 수명 메시지를 보내지 않는다. 그래서 앱이 열어 둔 Agent OS 클라이언트는 끝날
+    때 이 도우미가 직접 닫는다. 앱의 수명을 열지 않는 까닭은 수명을 재는 시험이 `LifespanDriver`
+    로만 수명을 보기 때문이다. 두 가지를 섞으면 시작과 닫기가 두 번 센다.
+    """
     transport = ASGITransport(app=app)
-    async with AsyncClient(transport=transport, base_url="http://widget-admin.test") as client:
-        yield client
+    login = app.state.operator_login
+    assert isinstance(login, AgentOsLogin)
+    portal = app.state.portal_check
+    assert isinstance(portal, PortalCheck)
+    try:
+        async with AsyncClient(transport=transport, base_url="http://widget-admin.test") as client:
+            yield client
+    finally:
+        await login.close()
+        await portal.close()
 
 
 def database_url(value: str) -> DatabaseUrl:

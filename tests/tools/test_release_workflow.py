@@ -60,7 +60,7 @@ def _upper(image: str) -> str:
 
 
 def image_list_problems(text: str, images: tuple[str, ...]) -> list[str]:
-    """워크플로의 이미지 목록 다섯 자리가 `IMAGES` 와 어긋난 까닭들. 비어 있으면 맞다.
+    """워크플로의 이미지 목록 자리 다섯이 `IMAGES` 와 어긋난 까닭들. 비어 있으면 맞다.
 
     보는 자리: `for image in …; do` 반복문, 첫째 잡의 `outputs:` 이름, `--grype 이름=` 인자, 둘째
     잡의 `DIGEST_<이름>` 환경 변수, `--digest "이름=` 인자. 각 자리의 이름 집합을 `IMAGES` 와
@@ -101,7 +101,7 @@ def image_list_problems(text: str, images: tuple[str, ...]) -> list[str]:
 
 def test_이_저장소의_판_내기_워크플로의_이미지_목록은_모두_IMAGES와_같다() -> None:
     text = WORKFLOW.read_text(encoding="utf-8")
-    assert len(IMAGES) == 5
+    assert len(IMAGES) == 6
     assert image_list_problems(text, IMAGES) == []
 
 
@@ -109,38 +109,57 @@ def test_이미지_목록_한_자리에서_이미지_하나가_빠진_워크플�
     text = WORKFLOW.read_text(encoding="utf-8")
     # 반복문은 셋(점검, 대조, 올린 것 붙이기)이고 하나씩 따로 견준다. 같은 줄이 셋이라 차례로 하나씩
     # 뺀다.
-    loop = "for image in serve admin widget portal widget-admin; do"
+    loop = "for image in serve admin widget portal widget-admin widget-admin-ui; do"
     assert text.count(loop) == 3
     parts = text.split(loop)
     for index in range(3):
         changed = (
             loop.join(parts[: index + 1])
-            + "for image in serve admin widget portal; do"
+            + "for image in serve admin widget portal widget-admin; do"
             + loop.join(parts[index + 1 :])
         )
         problems = image_list_problems(changed, IMAGES)
         assert any(problem.startswith(f"for 반복문 {index + 1}") for problem in problems), index
-    mutations = {
-        "--grype 인자": (" \\\n            --grype widget-admin=out/grype-widget-admin.json", ""),
-        "DIGEST 환경 변수": (
+    # 이미지마다 네 자리(점검 결과 인자, 올린 digest 환경 변수, 대조 인자, 첫째 잡의 출력)에서
+    # 빠진 워크플로를 잡는다. 앞의 넷은 위젯 관리 서버, 뒤의 넷은 위젯 관리 화면이다(이름이 접두로
+    # 겹쳐 따로 본다).
+    mutations = [
+        ("--grype 인자", " \\\n            --grype widget-admin=out/grype-widget-admin.json"),
+        (
+            "DIGEST 환경 변수",
             "      DIGEST_WIDGET_ADMIN: ${{ needs.build.outputs.widget-admin }}\n",
-            "",
         ),
-        "--digest 인자": (' \\\n            --digest "widget-admin=$DIGEST_WIDGET_ADMIN"', ""),
-        "첫째 잡의 outputs": (
+        ("--digest 인자", ' \\\n            --digest "widget-admin=$DIGEST_WIDGET_ADMIN"'),
+        (
+            "첫째 잡의 outputs",
             "      widget-admin: ${{ steps.digests.outputs.widget-admin }}\n",
-            "",
         ),
-    }
-    for place, (needle, replacement) in mutations.items():
+        (
+            "--grype 인자",
+            " \\\n            --grype widget-admin-ui=out/grype-widget-admin-ui.json",
+        ),
+        (
+            "DIGEST 환경 변수",
+            "      DIGEST_WIDGET_ADMIN_UI: ${{ needs.build.outputs.widget-admin-ui }}\n",
+        ),
+        (
+            "--digest 인자",
+            ' \\\n            --digest "widget-admin-ui=$DIGEST_WIDGET_ADMIN_UI"',
+        ),
+        (
+            "첫째 잡의 outputs",
+            "      widget-admin-ui: ${{ steps.digests.outputs.widget-admin-ui }}\n",
+        ),
+    ]
+    for place, needle in mutations:
         assert needle in text, f"{place}: 바꿀 글이 없다"
-        changed = text.replace(needle, replacement, 1)
+        changed = text.replace(needle, "", 1)
         problems = image_list_problems(changed, IMAGES)
-        assert any(problem.startswith(place) for problem in problems), place
+        assert any(problem.startswith(place) for problem in problems), (place, needle)
 
 
 def test_이_저장소의_판_내기_워크플로는_PostgreSQL_이미지도_같은_문턱으로_점검한다() -> None:
-    """점검 단계가 우리 이미지 다섯 말고 compose 의 PostgreSQL 이미지도 같은 함수로 훑는지, 그
+    """점검 단계가 우리 이미지 여섯 말고 compose 의 PostgreSQL 이미지도 같은 함수로 훑는지, 그
     결과를 노트의 경고 입력에 넘기는지 본다. 읽는 범위가 비어 조용히 초록이 되지 않게 점검 단계의
     글부터 확인한다."""
     text = WORKFLOW.read_text(encoding="utf-8")

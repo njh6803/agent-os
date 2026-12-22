@@ -62,9 +62,203 @@ def test_판_표시는_필수_정수이고_한_값으로_못_박히지_않는다
     assert version == {"title": "Schema Version", "type": "integer"}
 
 
-def test_위젯_설정의_열쇠는_판_표시와_열아홉_칸이고_모두_필수다() -> None:
+def test_오류_코드의_어휘는_일곱이고_거절_한_줄은_까닭과_사이트를_필수로_싣는다() -> None:
+    schemas = _committed()["components"]["schemas"]
+    violation = schemas["Violation"]
+
+    assert schemas["ErrorCode"]["enum"] == [
+        "unauthorized",
+        "forbidden",
+        "invalid_request",
+        "not_found",
+        "conflict",
+        "service_unavailable",
+        "internal_error",
+    ]
+    assert set(violation["required"]) == {"field", "message", "reason", "site"}
+    assert violation["properties"]["reason"] == {"$ref": "#/components/schemas/Reason"}
+    assert violation["properties"]["site"]["anyOf"] == [{"type": "string"}, {"type": "null"}]
+    assert schemas["Reason"]["enum"] == [
+        "required",
+        "bad_format",
+        "too_long",
+        "malformed",
+        "not_url",
+        "url_userinfo",
+        "name_taken",
+        "issuer_taken",
+    ]
+
+
+OPERATOR_OPERATIONS = {
+    ("/operator/me", "get"): "read_operator_me",
+    ("/operator/refresh", "post"): "refresh_operator_login",
+    ("/operator/sites", "get"): "list_sites",
+    ("/operator/sites", "post"): "create_site",
+    ("/operator/sites/{name}", "get"): "read_site",
+    ("/operator/sites/{name}", "put"): "update_site",
+    ("/operator/sites/{name}", "delete"): "delete_site",
+}
+
+
+def test_운영자용_경로는_누구인지와_갱신과_사이트_다섯이다() -> None:
+    paths = _committed()["paths"]
+    operator = {
+        (path, method): operation["operationId"]
+        for path, methods in paths.items()
+        if "/operator" in path
+        for method, operation in methods.items()
+    }
+
+    assert operator == OPERATOR_OPERATIONS
+
+
+def test_운영자용_경로의_401은_인증_요구_머리를_싣지_않는다() -> None:
+    """화면은 브라우저의 로그인 창이 아니라 자기 로그인 화면을 띄운다."""
+    paths = _committed()["paths"]
+
+    for path, method in OPERATOR_OPERATIONS:
+        unauthorized = paths[path][method]["responses"]["401"]
+        assert "WWW-Authenticate" not in unauthorized.get("headers", {})
+        schema = unauthorized["content"]["application/json"]["schema"]
+        assert schema == {"$ref": "#/components/schemas/ErrorEnvelope"}
+
+
+def test_사이트_경로의_응답_갈래와_에러_문서가_계약에_있다() -> None:
+    paths = _committed()["paths"]
+    expected = {
+        ("/operator/sites", "get"): {"200", "401", "403", "500", "503"},
+        ("/operator/sites", "post"): {"201", "401", "403", "422", "500", "503"},
+        ("/operator/sites/{name}", "get"): {"200", "401", "403", "404", "422", "500", "503"},
+        ("/operator/sites/{name}", "put"): {
+            "200",
+            "401",
+            "403",
+            "404",
+            "409",
+            "422",
+            "500",
+            "503",
+        },
+        ("/operator/sites/{name}", "delete"): {
+            "204",
+            "401",
+            "403",
+            "404",
+            "409",
+            "422",
+            "500",
+            "503",
+        },
+    }
+
+    for (path, method), statuses in expected.items():
+        responses = paths[path][method]["responses"]
+        assert set(responses) == statuses
+        for status in statuses - {"200", "201", "204"}:
+            schema = responses[status]["content"]["application/json"]["schema"]
+            assert schema == {"$ref": "#/components/schemas/ErrorEnvelope"}
+
+
+def test_지우기는_저장_번호를_질의_인자로_필수로_받는다() -> None:
+    parameters = _committed()["paths"]["/operator/sites/{name}"]["delete"]["parameters"]
+    query = {item["name"]: item for item in parameters if item["in"] == "query"}
+
+    assert set(query) == {"save_number"}
+    assert query["save_number"]["required"] is True
+    assert query["save_number"]["schema"]["type"] == "string"
+
+
+def test_사이트의_모델은_본문의_스물네_칸과_저장_번호를_글자로_싣는다() -> None:
+    schemas = _committed()["components"]["schemas"]
+    fields = set(schemas["SiteCreate"]["properties"]) - {"name"}
+
+    assert len(fields) == 24
+    assert set(schemas["SiteUpdate"]["properties"]) == fields | {"save_number"}
+    assert set(schemas["Site"]["properties"]) == fields | {
+        "name",
+        "save_number",
+        "last_changed_at",
+        "last_changed_by",
+        "portal_openness",
+    }
+    for model in ("Site", "SiteUpdate"):
+        assert schemas[model]["properties"]["save_number"]["type"] == "string"
+    assert set(schemas["SiteSummary"]["properties"]) == {
+        "name",
+        "heading",
+        "agent",
+        "portal_enabled",
+        "issuer",
+        "assurance",
+        "last_changed_at",
+        "last_changed_by",
+        "portal_openness",
+    }
+    for model in ("SiteCreate", "SiteUpdate"):
+        assert schemas[model]["additionalProperties"] is False
+        assert set(schemas[model]["required"]) == set(schemas[model]["properties"])
+
+
+def test_닫힌_사이트를_알리는_길의_요청과_답은_컴포넌트로만_있고_경로는_없다() -> None:
+    committed = _committed()
+    schemas = committed["components"]["schemas"]
+
+    assert {"SiteOpennessRequest", "SiteOpennessAnswer", "SiteToCheck", "SiteOpenness"} <= set(
+        schemas
+    )
+    assert not [path for path in committed["paths"] if "openness" in path or "contract" in path]
+
+
+def test_까닭의_이름은_셋이고_열림은_열림과_닫힘과_확인하지_못함_셋이다() -> None:
+    schemas = _committed()["components"]["schemas"]
+
+    assert schemas["ClosedReason"]["enum"] == [
+        "issuer_not_in_site_file",
+        "origin_not_allowed",
+        "key_mismatch",
+    ]
+    for model, state in (
+        ("PortalOpen", "open"),
+        ("PortalClosed", "closed"),
+        ("PortalUnknown", "unknown"),
+    ):
+        assert schemas[model]["properties"]["state"]["const"] == state
+    # 닫힘만 까닭을 싣고 하나 이상이다.
+    assert set(schemas["PortalClosed"]["properties"]) == {"state", "reasons"}
+    assert schemas["PortalClosed"]["properties"]["reasons"]["minItems"] == 1
+
+
+def test_위젯_테스트_페이지의_답은_열림과_닫힘만_싣고_확인하지_못함은_싣지_않는다() -> None:
+    answer = _committed()["components"]["schemas"]["SiteOpenness"]["properties"]["openness"]
+    refs = {item["$ref"] for item in answer["oneOf"]}
+
+    assert refs == {"#/components/schemas/PortalOpen", "#/components/schemas/PortalClosed"}
+
+
+def test_갱신_경로는_Set_Cookie_머리를_문서에_싣고_응답의_갈래를_다_적는다() -> None:
+    responses = _committed()["paths"]["/operator/refresh"]["post"]["responses"]
+
+    assert set(responses) == {"204", "401", "403", "500", "503"}
+    for status in ("204", "401"):
+        assert "Set-Cookie" in responses[status]["headers"]
+    for status in ("403", "500", "503"):
+        assert "headers" not in responses[status]
+
+
+def test_지금_누구인지_경로의_응답은_계정_이름_하나다() -> None:
+    schemas = _committed()["components"]["schemas"]
+    responses = _committed()["paths"]["/operator/me"]["get"]["responses"]
+
+    assert set(responses) == {"200", "401", "403", "500", "503"}
+    assert set(schemas["OperatorMe"]["properties"]) == {"name"}
+    assert schemas["OperatorMe"]["required"] == ["name"]
+
+
+def test_위젯_설정의_열쇠는_판_표시와_스무_칸이고_모두_필수다() -> None:
     settings = _committed()["components"]["schemas"]["WidgetSettings"]
 
-    assert len(settings["properties"]) == 20
+    assert len(settings["properties"]) == 21
+    assert "example_questions_style" in settings["properties"]
     assert set(settings["required"]) == set(settings["properties"])
     assert settings["additionalProperties"] is False

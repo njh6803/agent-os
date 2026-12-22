@@ -2,8 +2,8 @@
 상태 시험.
 
 안내는 운영자가 따라 치는 명령과 채울 파일 이름을 적는다. 그 이름과 소유가 틀(compose 파일, 프록시
-설정, 위젯 미리보기 페이지 설정, Dockerfile)과 어긋나면 운영자가 안내대로 하고도 컨테이너가 서지
-않는다(예: 키의 그룹이 컨테이너가 도는 사용자와 다르면 프록시나 위젯 미리보기 페이지가 시작에서
+설정, 위젯 테스트 페이지 설정, Dockerfile)과 어긋나면 운영자가 안내대로 하고도 컨테이너가 서지
+않는다(예: 키의 그룹이 컨테이너가 도는 사용자와 다르면 프록시나 위젯 테스트 페이지가 시작에서
 끝난다). 안내를 쓴 티켓이 이 PC의 리눅스 Docker에서 명령을 돌려 본 결과는 일지에 있고, 여기서는
 Docker 없이 그 정합이 깨지지 않는지만 잠근다.
 """
@@ -69,7 +69,7 @@ REQUIRED: dict[str, str] = {
     "userland-proxy": "0.0.0.0 을 지우면 IPv6 방문자가 주소 하나로 뭉치는 것",
     "chmod 600 .env": "환경 변수 파일은 운영자만 읽게 둘 것",
     "root:101": "프록시 키 파일의 소유",
-    "root:10001": "위젯 미리보기 페이지 개인 키의 소유",
+    "root:10001": "위젯 테스트 페이지 개인 키의 소유",
     "openssl req -x509": "스스로 서명한 인증서를 만드는 명령",
     "ssh -L 8443:127.0.0.1:8443": "관리 화면용 포트를 닫았을 때 닿는 SSH 포트 포워딩",
     "https://<이름>:8443/": "관리 화면의 주소",
@@ -583,7 +583,7 @@ def test_안내가_적은_인증서와_키의_이름은_프록시_설정이_읽�
     assert "tls/privkey.pem" in guide
 
 
-def test_안내가_적은_개인_키의_이름은_위젯_미리보기_페이지_설정이_읽는_이름이다() -> None:
+def test_안내가_적은_개인_키의_이름은_위젯_테스트_페이지_설정이_읽는_이름이다() -> None:
     guide = GUIDE.read_text(encoding="utf-8")
     config = tomllib.loads((STANDALONE / "portal" / "portal.toml").read_text(encoding="utf-8"))
     compose = (STANDALONE / "compose.yaml").read_text(encoding="utf-8")
@@ -712,7 +712,8 @@ def 프록시의_위젯_설정_문제(site: str) -> list[str]:
     - 그 위치에는 `add_header` 와 `limit_req` 를 적지 않는다. 열린 머리 셋은 서버가
       달고(`add_header` 를 하나라도 적으면 server 의 머리가 물려지지 않는다), 요청 수는 세지 않는다.
     """
-    forwards = re.findall(r"proxy_pass\s+http://up_widget_admin[^;]*;", site)
+    # `\b` 는 위젯 관리 화면의 상류 이름(`up_widget_admin_ui`)을 서버의 것으로 세지 않게 한다.
+    forwards = re.findall(r"proxy_pass\s+http://up_widget_admin\b[^;]*;", site)
     problems = (
         []
         if forwards == ["proxy_pass http://up_widget_admin/widget-settings/;"]
@@ -812,6 +813,17 @@ ADMIN_LISTENER_LINES: dict[str, str] = {
 ADMIN_FORWARDED = "proxy_set_header X-Forwarded-For $remote_addr;"
 
 
+# 관리 화면용과 위젯 관리 화면용 리스너가 두지 않는 지시문. 버퍼링을 끄거나 요청 수를 세거나 허용
+# 목록을 두면 이 포트로 온 요청이 방문자용 포트의 정책과 갈린다.
+LISTENER_FORBIDDEN_DIRECTIVES = (
+    "proxy_buffering",
+    "proxy_request_buffering",
+    "limit_req",
+    "allow",
+    "deny",
+)
+
+
 def 프록시의_서버_덩이(site: str) -> list[str]:
     """프록시 설정의 `server { … }` 덩이들의 본문. 닫는 괄호는 줄 머리에 있다."""
     return re.findall(r"^server \{\n(.*?)^\}", site, flags=re.MULTILINE | re.DOTALL)
@@ -845,13 +857,7 @@ def 프록시의_관리_화면용_리스너_문제(site: str) -> list[str]:
         problems.append(f"위치가 `/` 하나가 아니다(허용 목록을 두지 않는다): {locations}")
     problems += [
         f"`{directive}` 가 있다"
-        for directive in (
-            "proxy_buffering",
-            "proxy_request_buffering",
-            "limit_req",
-            "allow",
-            "deny",
-        )
+        for directive in LISTENER_FORBIDDEN_DIRECTIVES
         if re.search(rf"^\s*{directive}\b", block, flags=re.MULTILINE)
     ]
     if not re.search(r"upstream up_admin \{[^}]*server admin:3000 resolve;", site):
@@ -958,12 +964,115 @@ def test_방문자용_리스너가_관리_화면으로_넘기는_프록시를_�
     assert 프록시의_관리_화면용_리스너_문제(changed) == ["방문자용 덩이가 `up_admin` 을 쓴다"]
 
 
+def 프록시의_위젯_관리_화면용_리스너_문제(site: str) -> list[str]:
+    """프록시 설정이 위젯 관리 화면용 리스너의 규칙을 어긴 까닭들. 비면 맞다.
+
+    - 컨테이너 안의 9444 를 듣는 덩이가 하나이고, 관리 화면용 리스너와 같은 인증서·TLS 판·HSTS·본문
+      상한·전달 머리를 가진다(`ADMIN_LISTENER_LINES` 의 줄에서 `listen` 과 뒷단만 다르다).
+    - 위치는 `/` 하나이고 허용 목록을 두지 않으며, 그 위치가 `up_widget_admin_ui` 로 넘긴다.
+      버퍼링을 끄거나 요청 수를 세는 지시문을 따로 두지 않는다(`LISTENER_FORBIDDEN_DIRECTIVES`).
+    - 뒷단 `up_widget_admin_ui` 는 위젯 관리 화면 컨테이너의 3000 이고, 다른 덩이는 그 뒷단을 쓰지
+      않는다.
+    """
+    blocks = 프록시의_서버_덩이(site)
+    found = [block for block in blocks if "listen 9444 ssl;" in block]
+    if len(found) != 1:
+        return [f"컨테이너 안의 9444 를 듣는 덩이가 {len(found)}개다. 하나여야 한다"]
+    block = found[0]
+    lines = [line.split("#", 1)[0].strip() for line in block.splitlines()]
+    shared = {
+        line: why
+        for line, why in ADMIN_LISTENER_LINES.items()
+        if "listen" not in line and "proxy_pass" not in line
+    }
+    problems = [f"`{line}` 이 없다: {why}" for line, why in shared.items() if line not in lines]
+    if "proxy_pass http://up_widget_admin_ui;" not in lines:
+        problems.append("`/` 위치가 위젯 관리 화면 컨테이너로 넘기지 않는다")
+    locations = re.findall(r"^\s*location\s+(.*?)\s*\{", block, flags=re.MULTILINE)
+    if locations != ["/"]:
+        problems.append(f"위치가 `/` 하나가 아니다(허용 목록을 두지 않는다): {locations}")
+    problems += [
+        f"`{directive}` 가 있다"
+        for directive in LISTENER_FORBIDDEN_DIRECTIVES
+        if re.search(rf"^\s*{directive}\b", block, flags=re.MULTILINE)
+    ]
+    if not re.search(
+        r"upstream up_widget_admin_ui \{[^}]*server widget-admin-ui:3000 resolve;", site
+    ):
+        problems.append("뒷단 `up_widget_admin_ui` 가 위젯 관리 화면 컨테이너의 3000 이 아니다")
+    problems += [
+        "다른 덩이가 `up_widget_admin_ui` 를 쓴다"
+        for other in blocks
+        if other is not block and "up_widget_admin_ui" in other
+    ]
+    return problems
+
+
+def test_이_저장소의_프록시는_9444에서_듣고_위젯_관리_화면으로만_넘긴다() -> None:
+    site = (STANDALONE / "proxy" / "site.conf").read_text(encoding="utf-8")
+    assert 프록시의_위젯_관리_화면용_리스너_문제(site) == []
+
+
+@pytest.mark.parametrize(
+    "directive", ["proxy_buffering off;", "limit_req zone=portal_token;", "allow 10.0.0.0/8;"]
+)
+def test_위젯_관리_화면용_리스너에_버퍼링이나_요청_수나_허용_목록을_적은_프록시를_잡는다(
+    directive: str,
+) -> None:
+    site = (STANDALONE / "proxy" / "site.conf").read_text(encoding="utf-8")
+    changed = site.replace(
+        "    location / {\n        proxy_pass http://up_widget_admin_ui;",
+        f"    location / {{\n        {directive}\n        proxy_pass http://up_widget_admin_ui;",
+        1,
+    )
+    assert changed != site
+    assert 프록시의_위젯_관리_화면용_리스너_문제(changed) == [f"`{directive.split()[0]}` 가 있다"]
+
+
+def test_위젯_관리_화면용_리스너의_줄_하나가_빠지거나_다른_뒷단을_쓰는_프록시를_잡는다() -> None:
+    site = (STANDALONE / "proxy" / "site.conf").read_text(encoding="utf-8")
+    assert 프록시의_위젯_관리_화면용_리스너_문제(site.replace("listen 9444 ssl;", "")) == [
+        "컨테이너 안의 9444 를 듣는 덩이가 0개다. 하나여야 한다"
+    ]
+    # 9444 덩이의 인증서 줄만 지운다(뒤쪽 덩이이므로 마지막 한 곳).
+    head, _, tail = site.rpartition("    ssl_certificate /etc/nginx/tls/fullchain.pem;\n")
+    assert any(
+        "ssl_certificate /etc/nginx" in problem
+        for problem in 프록시의_위젯_관리_화면용_리스너_문제(head + tail)
+    )
+    other = site.replace("proxy_pass http://up_widget_admin_ui;", "proxy_pass http://up_admin;")
+    assert 프록시의_위젯_관리_화면용_리스너_문제(other) == [
+        "`/` 위치가 위젯 관리 화면 컨테이너로 넘기지 않는다"
+    ]
+    # 방문자용 덩이가 위젯 관리 화면으로 넘기면 `/operator/` 가 방문자에게 닿는다.
+    leaked = site.replace(
+        "    location = /end-user {\n",
+        "    location /operator/ {\n        proxy_pass http://up_widget_admin_ui;\n    }\n\n"
+        "    location = /end-user {\n",
+        1,
+    )
+    assert leaked != site
+    assert 프록시의_위젯_관리_화면용_리스너_문제(leaked) == [
+        "다른 덩이가 `up_widget_admin_ui` 를 쓴다"
+    ]
+
+
 # compose 가 밖에 발행하는 것 전부(서비스별 `ports` 항목). 관리 화면용 포트는 주소와 호스트의 번호를
 # `.env` 로 바꾸게 두고(`AGENT_OS_ADMIN_ADDRESS`, `AGENT_OS_ADMIN_PORT`) 기본은 서버의 IPv4 주소에
 # 연다.
 ADMIN_PORT_PUBLISH = "${AGENT_OS_ADMIN_ADDRESS:-0.0.0.0}:${AGENT_OS_ADMIN_PORT:-8443}:9443"
+# 위젯 관리 화면용 포트도 같은 식이다(`AGENT_OS_WIDGET_ADMIN_ADDRESS`,
+# `AGENT_OS_WIDGET_ADMIN_PORT`, 기본 8444).
+WIDGET_ADMIN_PORT_PUBLISH = (
+    "${AGENT_OS_WIDGET_ADMIN_ADDRESS:-0.0.0.0}:${AGENT_OS_WIDGET_ADMIN_PORT:-8444}:9444"
+)
 EXPECTED_PUBLISHED: dict[str, list[str]] = {
-    "proxy": ["0.0.0.0:443:8443", "0.0.0.0:80:8080", ADMIN_PORT_PUBLISH],
+    "proxy": [
+        "0.0.0.0:443:8443",
+        "0.0.0.0:80:8080",
+        ADMIN_PORT_PUBLISH,
+        WIDGET_ADMIN_PORT_PUBLISH,
+    ],
     "admin": ["127.0.0.1:3000:3000"],
 }
 
@@ -980,7 +1089,7 @@ def compose의_발행(compose: str) -> dict[str, list[str]]:
     return published
 
 
-def test_이_저장소의_compose는_프록시의_셋과_관리_화면의_루프백_3000만_밖에_발행한다() -> None:
+def test_이_저장소의_compose는_프록시의_넷과_관리_화면의_루프백_3000만_밖에_발행한다() -> None:
     compose = (STANDALONE / "compose.yaml").read_text(encoding="utf-8")
     assert compose의_발행(compose) == EXPECTED_PUBLISHED
 
@@ -994,15 +1103,25 @@ def test_관리_화면용_포트를_모든_주소에_고정하거나_다른_서�
         "  widget-admin:\n", '  widget-admin:\n    ports:\n      - "8100:8100"\n', 1
     )
     assert compose의_발행(opened) != EXPECTED_PUBLISHED
+    # 위젯 관리 화면용 포트도 같다. 주소를 고정하거나 컨테이너에 직접 발행하면 잡힌다.
+    fixed_ui = compose.replace(f'"{WIDGET_ADMIN_PORT_PUBLISH}"', '"8444:9444"', 1)
+    assert fixed_ui != compose
+    assert compose의_발행(fixed_ui) != EXPECTED_PUBLISHED
+    opened_ui = compose.replace(
+        "  widget-admin-ui:\n", '  widget-admin-ui:\n    ports:\n      - "3000:3000"\n', 1
+    )
+    assert opened_ui != compose
+    assert compose의_발행(opened_ui) != EXPECTED_PUBLISHED
 
 
-def test_compose와_프록시_설정의_머리_주석은_9443을_말하고_옛_문장을_두지_않는다() -> None:
+def test_compose와_프록시_설정의_머리_주석은_9443과_9444를_말하고_옛_문장을_두지_않는다() -> None:
     compose = (STANDALONE / "compose.yaml").read_text(encoding="utf-8")
     site = (STANDALONE / "proxy" / "site.conf").read_text(encoding="utf-8")
     site_head = site.split("\n\n", 1)[0]
     compose_head = compose.split("\n\nname:", 1)[0]
     for name, head in (("프록시 설정", site_head), ("compose", compose_head)):
         assert "9443" in head, f"{name} 의 머리 주석이 관리 화면용 9443 을 말하지 않는다"
+        assert "9444" in head, f"{name} 의 머리 주석이 위젯 관리 화면용 9444 를 말하지 않는다"
     # 옛 문장("셋뿐", "바꾸지 않는다")이 남아 번호 둘만 말하지 않는다.
     assert "셋뿐" not in compose_head
     assert "(8443, 8080)" not in site_head
@@ -1027,6 +1146,73 @@ def test_틀은_새_환경_변수_다섯을_기본값과_함께_주석으로_싣
         assert f"# {name}={default}" in lines, f"틀에 주석 줄이 없다: # {name}={default}"
         assert f"\n{name}=" not in "\n" + template, f"{name} 이 주석이 아니라 값으로 켜져 있다"
         assert name in guide, f"안내에 없는 환경 변수: {name}"
+
+
+# 위젯 관리 화면(portal-admin 티켓 14)이 새로 들인 환경 변수 넷과 틀의 주석 줄. 앞의 둘은
+# 위젯 관리 화면용 포트를 여닫고, 뒤의 둘은 화면이 링크로 쓰는 주소다(없으면 화면이 지금 열린
+# 이름으로 짓는다).
+WIDGET_ADMIN_UI_ENV_LINES: tuple[str, ...] = (
+    "# AGENT_OS_WIDGET_ADMIN_ADDRESS=0.0.0.0",
+    "# AGENT_OS_WIDGET_ADMIN_PORT=8444",
+    "# WIDGET_ADMIN_UI_ADMIN_URL=https://admin.example.com:8443",
+    "# WIDGET_ADMIN_UI_PORTAL_URL=https://admin.example.com/portal/",
+)
+
+
+def test_틀은_위젯_관리_화면의_환경_변수_넷을_주석으로_싣고_안내가_같은_이름을_적는다() -> None:
+    template = (STANDALONE / ".env.example").read_text(encoding="utf-8")
+    guide = GUIDE.read_text(encoding="utf-8")
+    lines = template.splitlines()
+    for line in WIDGET_ADMIN_UI_ENV_LINES:
+        assert line in lines, f"틀에 주석 줄이 없다: {line}"
+        name = line.removeprefix("# ").split("=", 1)[0]
+        assert f"\n{name}=" not in "\n" + template, f"{name} 이 주석이 아니라 값으로 켜져 있다"
+        assert name in guide, f"안내에 없는 환경 변수: {name}"
+    assert "관리 화면과 같은 이름" in guide, "안내가 같은 이름으로 열어야 한다는 조건을 적지 않았다"
+
+
+def test_이_저장소의_compose는_위젯_관리_화면을_루프백_예외와_시작_값과_상태_확인으로_띄운다() -> (
+    None
+):
+    compose = (STANDALONE / "compose.yaml").read_text(encoding="utf-8")
+    block = compose의_서비스(compose, "widget-admin-ui")
+    expected = (
+        "image: ${AGENT_OS_NAMESPACE}/agent-os-widget-admin-ui:${AGENT_OS_VERSION}",
+        'AGENT_OS_CONTAINER_NETWORK: "1"',
+        "WIDGET_ADMIN_UI_SERVER_URL: http://widget-admin:8100",
+        "WIDGET_ADMIN_UI_ADMIN_URL: ${WIDGET_ADMIN_UI_ADMIN_URL:-}",
+        "WIDGET_ADMIN_UI_PORTAL_URL: ${WIDGET_ADMIN_UI_PORTAL_URL:-}",
+        "read_only: true",
+        "- /run/agent-os-widget-admin-ui:uid=10001,gid=10001,mode=0700",
+        "healthcheck:",
+        "fetch('http://127.0.0.1:3000/')",
+    )
+    for text in expected:
+        assert text in block, f"위젯 관리 화면의 서비스에 없다: {text}"
+    # 환경 변수 파일을 통째로 받지 않는다(비밀 값이 든 .env 는 serve 하나가 받는다).
+    assert "env_file" not in block
+    assert "ports:" not in block
+    # 우리 이미지에 user 를 더하지 않는다(7절).
+    assert "user:" not in block
+
+
+def test_위젯_관리_화면_이미지는_경로_목록의_사본_자리를_쓰는_폴더_안의_링크로_둔다() -> None:
+    """루트를 읽기 전용으로 띄우면 시작 래퍼가 `.next/routes-manifest.json` 을 쓰지 못하고 재시작을
+    되풀이한다.
+
+    단독 배포 e2e 의 첫 실행이 `EROFS: read-only file system, open '.next/routes-manifest.json'`
+    으로 이 길을 잡았다(이 PC 에서 손으로 본 것. 일지
+    2026-12-15-2104-compose-and-proxy-widget-admin-ui-port). 이미지가 그 자리를 링크로 두고 compose
+    가 그 폴더를 메모리 폴더로 얹어야 선다.
+    """
+    dockerfile = (REPO / "deploy" / "images" / "widget-admin-ui.Dockerfile").read_text(
+        encoding="utf-8"
+    )
+    folder = "/run/agent-os-widget-admin-ui"
+    assert f"ln -s {folder}/routes-manifest.json .next/routes-manifest.json" in dockerfile
+    assert f"chown agentos:agentos {folder}" in dockerfile
+    compose = (STANDALONE / "compose.yaml").read_text(encoding="utf-8")
+    assert f"{folder}:uid=10001,gid=10001" in compose의_서비스(compose, "widget-admin-ui")
 
 
 def test_안내의_유지_시간_표는_변수마다_제품이_받는_범위와_기본값을_적는다() -> None:

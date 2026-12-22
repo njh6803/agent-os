@@ -5,7 +5,7 @@
 // 읽은 시각이다. PC 의 시계가 사이트보다 앞서 있으면 뒤의 것이 이미 지나 있고, 뒤처져 있으면 앞의 것이 끝을 정한다. 거기서
 // 10초를 더 일찍 끝난 것으로 친다. `serve` 가 `exp` 뒤 30초를 더 받으므로 10초는 요청이 가는 시간의 여유다.
 
-import { payloadOf } from "./payload";
+import { payloadOf } from "@agent-os/widget-ui";
 
 /** 끝보다 이만큼 앞서 끝난 것으로 친다. */
 export const SAFETY_MS = 10_000;

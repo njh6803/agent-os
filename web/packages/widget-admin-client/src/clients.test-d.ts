@@ -3,6 +3,7 @@
 
 import { expectTypeOf } from "vitest";
 import type { PublicClient, PublicPaths } from "./clients";
+import type { InternalClient, InternalPaths } from "./internal";
 import type { components } from "./generated/openapi";
 
 type Schemas = components["schemas"];
@@ -43,3 +44,32 @@ export async function 공개_클라이언트로_경로_밖을_부르면_컴파�
 
 // 경로 목록을 고정한다. 공개 경로가 늘면 이 목록과 `clients.ts` 의 경로 목록이 함께 컴파일에서 걸린다.
 expectTypeOf<keyof PublicPaths>().toEqualTypeOf<"/widget-settings/{site}">();
+
+// 안쪽 길 클라이언트(portal-admin 티켓 15). 위젯 테스트 페이지의 서버가 부르는 경로 하나다.
+declare const 안쪽: InternalClient;
+
+type PortalSettings = Schemas["PortalSettings"];
+type PortalSite = Schemas["PortalSite"];
+
+// 담은 사이트마다 칸이 정확히 다섯이고 모두 늘 있다. 보고서 링크만 비어 있을 수 있고, 위젯의 이름은 비면 빈 글자다.
+expectTypeOf<keyof PortalSite>().toEqualTypeOf<
+  "name" | "issuer" | "assurance" | "report_url" | "widget_name"
+>();
+expectTypeOf<PortalSite>().toEqualTypeOf<Required<PortalSite>>();
+expectTypeOf<PortalSite["report_url"]>().toEqualTypeOf<string | null>();
+expectTypeOf<PortalSite["widget_name"]>().toEqualTypeOf<string>();
+expectTypeOf<PortalSite["assurance"]>().toEqualTypeOf<"anonymous" | "login" | "both">();
+expectTypeOf<PortalSettings["sites"]>().toEqualTypeOf<PortalSite[]>();
+
+export async function 안쪽_클라이언트는_위젯_테스트_페이지_설정을_읽는다(): Promise<void> {
+  const { data, error } = await 안쪽.GET("/internal/portal-settings");
+  expectTypeOf(data).toEqualTypeOf<PortalSettings | undefined>();
+  expectTypeOf(error).toEqualTypeOf<Schemas["ErrorEnvelope"] | undefined>();
+}
+
+export async function 안쪽_클라이언트로_경로_밖을_부르면_컴파일이_실패한다(): Promise<void> {
+  // @ts-expect-error: 안쪽 클라이언트는 위젯 테스트 페이지 설정 경로 하나만 안다. 운영자용 경로를 부르지 않는다
+  await 안쪽.GET("/operator/me");
+}
+
+expectTypeOf<keyof InternalPaths>().toEqualTypeOf<"/internal/portal-settings">();

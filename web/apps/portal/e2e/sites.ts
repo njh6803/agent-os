@@ -1,8 +1,8 @@
-// 위젯 미리보기 페이지 e2e 가 설정과 사이트 파일에 싣는 사이트 넷(pilot-portal 명세 "Playwright e2e"). 준비(`stack.ts`)가 설정과 사이트
+// 위젯 테스트 페이지 e2e 가 설정과 사이트 파일에 싣는 사이트 넷(pilot-portal 명세 "Playwright e2e"). 준비(`stack.ts`)가 설정과 사이트
 // 파일을 짓고 위젯 관리 서버의 데이터베이스에 위젯 설정을 넣는 데, 시험이 기대하는 값을 읽는 데 같은 목록을 쓴다.
 //
-// 위젯 미리보기 페이지의 설정에는 이름과 발급자와 보고서 주소와 신원 확인 방식만 든다(판 "2"). 에이전트와 제목과 소개 글과
-// 테마와 모드와 고지 글은 위젯 설정이 들고, 준비가 사이트마다 한 줄씩 데이터베이스에 넣는다(widget-login-state 티켓 12).
+// 위젯 테스트 페이지의 설정(판 "4")에는 사이트가 없다. 이름과 발급자와 보고서 주소와 신원 확인 방식과 에이전트와 제목과
+// 소개 글과 테마와 모드와 고지 글은 모두 위젯 관리 서버의 데이터베이스가 들고, 준비가 사이트마다 저장 경로로 넣는다.
 //
 // - 익명 사이트 둘. 기본 모드에서는 같은 픽스처 에이전트를 열고(실제 모델 모드에서는 첫 사이트만 계산 에이전트를 연다. `stack.ts`)
 //   하나(`limited`)는 사이트의 시간당 실행 상한이 1이다.
@@ -51,6 +51,8 @@ export const DEFAULT_NOTICE_FULL = [
 export const FIRST_NOTICE_FULL =
   "첫째 사이트가 직접 적은 고지 글입니다.\n\n이 브라우저를 알아보기 위해 익명 식별자를 쿠키로 둡니다. 쿠키는 마지막으로 질문한 뒤 30일 동안 남습니다.";
 
+// 위젯 테스트 페이지는 사이트를 이름의 오름차순으로 받는다(위젯 관리 서버의 안쪽 길). 이름 없이 열면 목록의 첫 사이트가 열리므로,
+// 아래 이름은 첫째 사이트(`first`)가 가장 앞에 오도록 짓는다. 셀렉트의 항목 차례는 `SITES_BY_NAME` 이다.
 export const SITES: readonly E2eSite[] = [
   {
     name: "first",
@@ -72,11 +74,11 @@ export const SITES: readonly E2eSite[] = [
     hourlyRunsPerSite: 1,
   },
   {
-    name: "either",
-    issuer: "https://either.portal.e2e.example",
+    name: "mixed",
+    issuer: "https://mixed.portal.e2e.example",
     heading: "둘 다 되는 사이트",
     theme: "jjokbit",
-    reportUrl: "https://report.example/either",
+    reportUrl: "https://report.example/mixed",
     assurance: "both",
   },
   {
@@ -87,3 +89,8 @@ export const SITES: readonly E2eSite[] = [
     assurance: "login",
   },
 ];
+
+/** 셀렉트의 항목 차례. 위젯 관리 서버가 사이트를 이름의 오름차순(`COLLATE "C"`, 바이트 순)으로 낸다. */
+export const SITES_BY_NAME: readonly E2eSite[] = [...SITES].sort((a, b) =>
+  a.name < b.name ? -1 : a.name > b.name ? 1 : 0,
+);

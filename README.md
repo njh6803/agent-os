@@ -14,7 +14,7 @@ uv run pytest -q
 pnpm -C web verify
 ```
 
-`pre-commit install`은 주 체크아웃에서 한 번만 친다. git 훅은 워크트리와 공유된다. `uv sync`와 `pnpm -C web install --frozen-lockfile`은 워크트리마다 친다. claude.ai 클라우드 세션에서는 SessionStart 훅(`tools/hook_session_web_deps.py`)이 클론마다 `uv run pre-commit install`(빈 `.venv`를 맞추는 `uv sync`가 따라온다)과 pnpm 설치를 대신한다. chromium은 `pnpm -C web verify`의 스토리 테스트가 쓰고, 체크아웃마다가 아니라 기계마다 처음과 Playwright 판이 바뀔 때 한 번 친다(Playwright의 브라우저 캐시, Windows는 `%LOCALAPPDATA%\ms-playwright`). 사진 비교(`web/packages/ui`를 건드렸을 때 `pnpm -C web visual`, `pnpm -C web visual:widget`, `pnpm -C web visual:admin`, `web/apps/widget`이나 `web/apps/admin`을 건드렸을 때 그 앱의 것)는 Docker가 있어야 하고, 처음 치면 판을 고정한 Playwright 이미지(받는 양 약 956MB)를 받는다. `docker compose -f compose.test.yaml up -d --wait`는 데이터베이스 시험이 붙는 테스트 컨테이너(`127.0.0.1:25432`의 PostgreSQL, 데이터는 메모리에만 있다)를 띄운다. 모든 워크트리와 세션이 이 하나를 함께 쓰고, 커밋 때 도는 러너(`tools/run_checks.py`)는 컨테이너가 답하지 않으면 스스로 띄우되 내리지 않는다. 손으로 치는 `uv run pytest -q`는 띄우지 않으므로 컨테이너가 없으면 데이터베이스 시험이 띄우는 명령과 함께 실패한다(ADR 0066). `uv run pytest -q`는 PATH의 PowerShell 7(`pwsh`)로 `tools/open_session.ps1`의 함수를 부르므로 기계마다 pwsh가 있어야 하고, 없으면 그 시험이 실패한다(ADR 0030). 같은 pytest가 `.env` 읽기 훅을 실제 rg와 맞대므로 PATH에 `rg`나 Claude Code(`claude`)가 있어야 한다(ADR 0038).
+`pre-commit install`은 주 체크아웃에서 한 번만 친다. git 훅은 워크트리와 공유된다. `uv sync`와 `pnpm -C web install --frozen-lockfile`은 워크트리마다 친다. claude.ai 클라우드 세션에서는 SessionStart 훅(`tools/hook_session_web_deps.py`)이 클론마다 `uv run pre-commit install`(빈 `.venv`를 맞추는 `uv sync`가 따라온다)과 pnpm 설치를 대신한다. chromium은 `pnpm -C web verify`의 스토리 테스트가 쓰고, 체크아웃마다가 아니라 기계마다 처음과 Playwright 판이 바뀔 때 한 번 친다(Playwright의 브라우저 캐시, Windows는 `%LOCALAPPDATA%\ms-playwright`). 사진 비교(`web/packages/ui`를 건드렸을 때 `pnpm -C web visual`, `pnpm -C web visual:widget`, `pnpm -C web visual:admin`, `pnpm -C web visual:widget-admin`, `web/apps/widget`·`web/apps/admin`·`web/apps/widget-admin-ui`를 건드렸을 때 그 앱의 것)는 Docker가 있어야 하고, 처음 치면 판을 고정한 Playwright 이미지(받는 양 약 956MB)를 받는다. `docker compose -f compose.test.yaml up -d --wait`는 데이터베이스 시험이 붙는 테스트 컨테이너(`127.0.0.1:25432`의 PostgreSQL, 데이터는 메모리에만 있다)를 띄운다. 모든 워크트리와 세션이 이 하나를 함께 쓰고, 커밋 때 도는 러너(`tools/run_checks.py`)는 컨테이너가 답하지 않으면 스스로 띄우되 내리지 않는다. 손으로 치는 `uv run pytest -q`는 띄우지 않으므로 컨테이너가 없으면 데이터베이스 시험이 띄우는 명령과 함께 실패한다(ADR 0066). `uv run pytest -q`는 PATH의 PowerShell 7(`pwsh`)로 `tools/open_session.ps1`의 함수를 부르므로 기계마다 pwsh가 있어야 하고, 없으면 그 시험이 실패한다(ADR 0030). 같은 pytest가 `.env` 읽기 훅을 실제 rg와 맞대므로 PATH에 `rg`나 Claude Code(`claude`)가 있어야 한다(ADR 0038).
 
 ## 구조
 
@@ -46,7 +46,7 @@ plugins/
 widget-admin/      둘째 설치 묶음(uv 작업공간의 멤버, 패키지 widget_admin). 위젯 관리 서버이고 agent_os와 서로 import하지 않는다(ADR 0064).
                    src/widget_admin/ 에 main(명령 serve·migrate·backup과 루프백 규칙), backups(백업 하나의 규칙과 백업 폴더)·backup_command(백업 명령의 종료 코드와 찍는 글)·exit_codes(종료 코드 상수), lifespan(뜨기 전 데이터베이스 점검), server(앱 조립과 GET /widget-settings/<사이트 이름>),
                    database(연결 묶음과 뜰 때의 확인과 표 올리기와 설정 읽기), settings(응답 모델), errors·paths(Agent OS 의 같은 이름 배관의 사본), migrations/ 가 서고, 계약은 openapi.json
-tests/             src를 미러링. widget_admin/ 은 위젯 관리 서버의 시험(진짜 테스트 데이터베이스, 접두 widget_admin). fixtures/site_file/ 은 서버와 위젯의 시험이 함께 읽는 사이트 파일 픽스처, fixtures/container_network/ 는 다섯 프로세스의 시험이 함께 읽는 루프백 예외의 사례 표
+tests/             src를 미러링. widget_admin/ 은 위젯 관리 서버의 시험(진짜 테스트 데이터베이스, 접두 widget_admin). fixtures/site_file/ 은 서버와 위젯의 시험이 함께 읽는 사이트 파일 픽스처, fixtures/container_network/ 는 여섯 프로세스의 시험이 함께 읽는 루프백 예외의 사례 표
 web/               pnpm 워크스페이스(Node 24, TypeScript 5.9). 파이썬과 루트를 나눈다. 앱은 apps/*, 공유 패키지는 packages/*
   eslint.config.mjs  원칙 III의 TS 판정자와 층 경계. 변이 테스트는 eslint.config.test.ts
   tsconfig.base.json 기준 tsconfig. 다른 tsconfig는 이것을 extends 한다
@@ -59,13 +59,21 @@ web/               pnpm 워크스페이스(Node 24, TypeScript 5.9). 파이썬�
                    운영자·최종 사용자 스트림을 프레임으로 읽는 것(ADR 0021·0024)
   packages/widget-admin-client/  위젯 관리 서버의 생성 클라이언트(@agent-os/widget-admin-client). src/generated(생성물,
                    widget-admin/openapi.json 에서 만든다), 토큰 없는 공개 경로를 자격 증명과 머리 없이 부르는 팩토리(ADR 0064)
+  packages/widget-ui/  위젯 화면 부품(@agent-os/widget-ui). 위젯 앱과 위젯 관리 화면의 미리보기가 나눠 쓰는 화면 부품, 값 모양과
+                   글을 만드는 모듈(src/lib/), 스토리와 그 부품 시험을 층(src/components/molecules~pages)별로 든다. src/index.ts 가
+                   내보내는 것과 src/styles/source.css(앱의 CSS 가 import 해 Tailwind 가 소스를 훑게 한다)가 공개 면이다. 소스를 그대로
+                   내보내고(빌드 없음) 생성 클라이언트·swr 는 타입으로만 들이며 apps/ 를 import 하지 않는다. 사진 비교 정답은 위젯 앱
+                   폴더에 남는다
+  packages/portal-policy/  위젯 테스트 페이지의 방침 값(@agent-os/portal-policy). 익명 식별자 쿠키가 남는 날 수와 새 사이트의 고지 전문 처음
+                   문장을 내서, 위젯 테스트 페이지(쿠키를 심는 쪽)와 위젯 관리 화면(사이트 등록의 처음 값)이 같은 값을 읽는다. 소스를
+                   그대로 내보내고(빌드 없음) 의존성이 없다
   packages/site-file/  사이트 파일 읽기(@agent-os/site-file). 서버와 같은 규칙으로 사이트 파일(ADR 0023)을 읽어 사이트마다
                    발급자·audience·열 에이전트·허용 출처·공개 키·요청 글자 수 상한을 든 모델과 위젯이 뜰 때 받을 값(허용 출처와 상한)을 낸다.
                    node 가 빌드 없이 읽는 꼴이라 상대 import 에 확장자를 붙인다. smol-toml 을 제 의존성으로 든다
   packages/e2e-stack/  e2e 준비(@agent-os/e2e-stack, 앱의 devDependency). 같은 출처 중계, 픽스처 플러그인(저장소 플러그인 복사
                    포함), 실제 serve 띄우기와 빈 포트·기다리기·끄기 도우미(Stack), 사이트 키와 토큰 서명, 준비가 시험에 넘긴
                    트레이스 폴더에서 실행의 주체를 읽는 것. 환경 변수 이름은 앱이 준다. 상대 import 에 확장자를 붙인다
-  packages/e2e-standalone/  단독 배포 e2e(@agent-os/e2e-standalone). 묶음(deploy/standalone)을 실제 이미지 다섯과 프록시와 PostgreSQL 둘로 띄워
+  packages/e2e-standalone/  단독 배포 e2e(@agent-os/e2e-standalone). 묶음(deploy/standalone)을 실제 이미지 여섯과 프록시와 PostgreSQL 둘로 띄워
                    실제 브라우저와 HTTP 로 지난다. 이미지는 지은 것이나 환경 변수가 가리키는 것을 쓰고, 프로젝트 이름을
                    시험마다 따로 줘 끝나면 볼륨까지 지운다. 선택 모드로 실제 모델과 IPv6 없는 컨테이너가 있다
   packages/react-18/  React·ReactDOM 18.3.1 만 든 시험 전용 패키지(@agent-os/react-18, 판 고정). 디자인 시스템 카드 시험이
@@ -100,17 +108,24 @@ web/               pnpm 워크스페이스(Node 24, TypeScript 5.9). 파이썬�
                    e2e/·playwright.config.ts(실제 serve·Next 앞의 같은 출처 중계 뒤에서 세 방식(iframe, 페이지 안, URL)의 위젯을 미는 e2e.
                    준비의 몸통은 packages/e2e-stack 이고 e2e/stack.ts 에는 위젯 빌드와 사이트 서버를 띄우는 일이 남는다),
                    EMBED.md(사이트 개발자가 읽는 임베드 안내)
-  apps/portal/     위젯 미리보기 페이지(@agent-os/portal. Next 가 아니라 node:http 서버 하나이고 빌드 없이 node 가 타입만 벗겨 .ts 를
-                   바로 돌린다). server/(설정 읽기 config, 쿠키 수명 cookie-policy, 쿠키 머리글 읽기
+  apps/portal/     위젯 테스트 페이지(@agent-os/portal. Next 가 아니라 node:http 서버 하나이고 빌드 없이 node 가 타입만 벗겨 .ts 를
+                   바로 돌린다). server/(설정 읽기 config, 쿠키 머리글 읽기
                    cookies, 익명 식별자 쿠키 anonymous-cookie, 사이트 토큰 서명과 익명 주체 이름 token, 사이트 파일과
                    개인 키를 대는 시작 검사 site-check·load, 시작 검사 결과를 요청 처리기가 쓰는 값으로 잇는 context,
-                   진단 글 diagnostics, 서버가 쓰는 경로의 한 자리 paths, 위젯 미리보기 페이지 HTML을 짓는 page, 시작 때 짓는 정적 파일
-                   assets, 위젯 미리보기 페이지·정적 파일·고지 확인·토큰·health 끝점을 내는 요청 처리기 handler, node:http 에 거는
+                   진단 글 diagnostics, 서버가 쓰는 경로의 한 자리 paths, 위젯 테스트 페이지 HTML을 짓는 page, 시작 때 짓는 정적 파일
+                   assets, 위젯 테스트 페이지·정적 파일·고지 확인·토큰·health 끝점을 내는 요청 처리기 handler, node:http 에 거는
                    serve), browser/(브라우저가 받는 페이지 스크립트 portal.ts 와 페이지 CSS portal.css),
-                   e2e/·playwright.config.ts(실제 serve·위젯·위젯 미리보기 페이지를 한 출처로 모으는 중계 뒤에서 도는 e2e),
+                   e2e/·playwright.config.ts(실제 serve·위젯·위젯 테스트 페이지를 한 출처로 모으는 중계 뒤에서 도는 e2e),
                    tools/start.ts(설정과 사이트 파일을 대 본 뒤, 정적 파일을 짓고서야 뜨는 시작 명령),
                    tools/make-key.ts(RSA 키 쌍과 사이트 파일에 붙일 공개 키 조각을 내는 명령), tools/args.ts(두 명령이
                    함께 쓰는 인자 도우미), testing/(시험이 임시 폴더에 짓는 설정·사이트 파일·키)
+  apps/widget-admin-ui/ 위젯 관리 화면(@agent-os/widget-admin-ui. Next 앱). next.config.ts(`/operator/` 아래만 위젯 관리 서버로 넘기는 rewrites.
+                   `/operator/` 밖의 길은 서버에 닿지 않고 404), tools/start.ts(시작 래퍼. 위젯 관리 서버의 주소 WIDGET_ADMIN_UI_SERVER_URL 이
+                   없으면 뜨지 않고, 관리 화면 주소와 위젯 테스트 페이지 주소는 없으면 현재 화면과 같은 이름으로 짓는다. 빌드는 자리표시
+                   주소로 굳히고 `start` 때 그 굳은 표를 상류만 바꾼 사본으로 바꾼다), lib/start-values.ts·links.ts(시작 값 읽기와 링크 짓기),
+                   components/pages/(WidgetAdminScreen 은 요청마다 시작 값을 읽고, HomePage 는 첫 화면의 계정 이름 한 줄이나
+                   로그인하지 않았다는 한 줄), api/operator·hooks/(운영자 계정 조회, 시작 값과 링크), e2e/·playwright.config.ts
+                   (실제 serve·위젯 관리 서버·이 앱을 띄워 화면 사례 둘과 중계 사례 셋을 보는 e2e. 준비의 몸통은 packages/e2e-stack)
 docs/
   constitution/    헌법 (principles, tech, operations)
   adr/  agents/  journal/
@@ -120,7 +135,7 @@ docs/
   rules/           디렉터리별 규칙. 해당 파일을 Read 도구로 열 때만 로드
   skills/          엔지니어링 스킬
   settings.json    훅 등록, 권한(`.env` 읽기 거부), 플러그인, 스킬 덮어쓰기
-deploy/            배포에 드는 파일(제품 변경의 경로). images/serve.Dockerfile 이 serve 이미지를, images/widget-admin.Dockerfile 이 위젯 관리 서버 이미지를 짓는다(빌드 인자 APP_VERSION 필수, 컨텍스트는 저장소 루트이고 들일 파일은 각 Dockerfile 옆의 .dockerignore 가 고른다). images/docker-bake.hcl 은 판 내기 워크플로가 이미지 다섯을 한 번에 짓는 목록이다. release.toml 은 판 설정 파일(`candidate_for` 한 칸)이다. standalone/ 은 단독 배포의 compose 묶음(이미지 다섯과 nginx 프록시와 PostgreSQL 둘, 한 번씩 도는 migrate 둘, 사이트·포털 설정, 환경 변수 견본)이다
+deploy/            배포에 드는 파일(제품 변경의 경로). images/serve.Dockerfile 이 serve 이미지를, images/widget-admin.Dockerfile 이 위젯 관리 서버 이미지를, images/widget-admin-ui.Dockerfile 이 위젯 관리 화면 이미지를 짓는다(serve와 위젯 관리 서버 이미지는 빌드 인자 APP_VERSION 필수, 컨텍스트는 저장소 루트이고 들일 파일은 각 Dockerfile 옆의 .dockerignore 가 고른다. 위젯 관리 화면 이미지는 컨텍스트가 web/ 이고 인자가 IMAGE_VERSION·IMAGE_REVISION·IMAGE_SOURCE 이다). images/docker-bake.hcl 은 판 내기 워크플로가 이미지 여섯을 한 번에 짓는 목록이다. release.toml 은 판 설정 파일(`candidate_for` 한 칸)이다. standalone/ 은 단독 배포의 compose 묶음(이미지 여섯과 nginx 프록시와 PostgreSQL 둘, 한 번씩 도는 migrate 둘, 사이트·포털 설정, 환경 변수 견본)이다
 tools/             배포되지 않는 저장소 유틸. 훅(hook_*)과 그 실행 래퍼(launch_hook), 검사(check_*), 검사 러너(run_checks), 훅 러너(run_hooks + hook_payloads.toml), 변이 도구, 체크아웃 정리(tidy_checkouts), OpenAPI 내보내기, 전체 계획 생성(plan_table), Actions 요약, 커밋 직전 형제 번호 대조(sibling_overlap), 주석·독스트링 감기(rewrap_comments), PR 검사의 대기(wait_ci)
 kickoff/           다른 프로젝트용 킥오프 런북(KICKOFF.md)의 진행 규율(runner.md, /kickoff가 읽는다), 템플릿, 부록. 이 프로젝트의 문서가 아니다
 .coderabbit.yaml   CodeRabbit 설정. PR 봇과 로컬 CLI가 같이 읽는다
@@ -152,7 +167,7 @@ pnpm -C web/apps/admin start       # http://127.0.0.1:3000
 - **`serve`와 상류를 맞춘다.** 관리 화면이 넘기는 곳(상류)은 `AGENT_OS_UPSTREAM`이고, 기본은 `serve`의 기본 주소 `http://127.0.0.1:8000`이다. `serve`를 다른 포트로 띄우면 같은 주소를 `AGENT_OS_UPSTREAM`에 두고 빌드한다.
 - **상류 포트를 바꾸면 다시 빌드한다.** 상류는 빌드 산출물에 박힌다. `start` 때 준 값은 판정만 하고 넘기는 곳을 바꾸지 않는다. `dev`(`pnpm -C web/apps/admin dev`)는 설정에서 바로 읽는다.
 - **루프백에만 선다.** 관리 화면은 `127.0.0.1`(기본)이나 `::1`에만 서고, 받는 인자는 `--hostname`과 `--port` 둘이다. 상류는 `127.0.0.1`만 받는다(이미지 안의 예외는 아래). Next가 IPv6 주소로 넘기지 못한다(ADR 0011의 2026-09-30 이력). 원격에서 보려면 SSH 포트 포워딩을 쓴다: `ssh -L 3000:127.0.0.1:3000 <서버>`.
-- **컨테이너 이미지 안에서만 예외가 있다.** 이미지를 지을 때 root 소유로 굽는 표지 파일 `/etc/agent-os/image`와 compose가 주는 환경 변수 `AGENT_OS_CONTAINER_NETWORK=1`이 둘 다 있을 때만, `serve`와 `widget-admin serve`(`--host`)와 관리 화면·위젯(`--hostname`)과 위젯 미리보기 페이지(`portal.host`)가 `0.0.0.0` 하나를 더 받고, 관리 화면의 상류는 `serve` 하나를 더 받는다. 표지 파일 없이 환경 변수만 있으면(개발 PC에서 내보냈을 때) 켜지지 않고, 환경 변수 없이 표지 파일만 있어도(이미지를 `docker run`으로 띄웠을 때) 켜지지 않으며, `1`이 아닌 값은 구성 오류다(ADR 0056 결정 "루프백 규칙의 예외"). 다섯 프로세스의 판정은 `tests/fixtures/container_network/cases.json`의 사례 표 하나가 잠근다.
+- **컨테이너 이미지 안에서만 예외가 있다.** 이미지를 지을 때 root 소유로 굽는 표지 파일 `/etc/agent-os/image`와 compose가 주는 환경 변수 `AGENT_OS_CONTAINER_NETWORK=1`이 둘 다 있을 때만, `serve`와 `widget-admin serve`(`--host`)와 관리 화면·위젯·위젯 관리 화면(`--hostname`)과 위젯 테스트 페이지(`portal.host`)가 `0.0.0.0` 하나를 더 받고, 관리 화면의 상류는 `serve` 하나를, 위젯 관리 화면의 상류는 위젯 관리 서버(`widget-admin`) 하나를 더 받는다. 표지 파일 없이 환경 변수만 있으면(개발 PC에서 내보냈을 때) 켜지지 않고, 환경 변수 없이 표지 파일만 있어도(이미지를 `docker run`으로 띄웠을 때) 켜지지 않으며, `1`이 아닌 값은 구성 오류다(ADR 0056 결정 "루프백 규칙의 예외"). 여섯 프로세스의 판정은 `tests/fixtures/container_network/cases.json`의 사례 표 하나가 잠근다.
 - **컨테이너의 첫 프로세스로 띄우면 init을 둔다.** `serve`를 컨테이너의 첫 프로세스로 띄우려면 `docker run --init`처럼 고아 프로세스를 거두는 init을 함께 둔다. 상류는 PID 1인 클라이언트가 고아를 거두지 않으면 그룹이 사라지기를 기다리는 시간이 상한(2초)을 다 채운다고 적었다(ADR 0034, mcp 2.3.0 `terminate_posix_process_tree`의 독스트링). 그룹은 모든 구성원이 죽어 거두어져야 사라진다. 윈도우가 아닌 OS에서 `serve`의 직접 자식은 MCP 서버마다 선 런처이고 서버는 그 아래에 있다(`.claude/rules/adapters.md`의 런처 항목). 그래서 상류나 런처가 서버의 그룹을 끄면 런처 말고는 모두 고아가 되어 PID 1에 맡겨진다. asyncio의 기본 자식 감시자는 제가 띄운 자식(런처)의 번호만 `waitpid`하므로 맡겨진 고아는 거두지 않고, init이 없으면 그것들이 좀비로 남는다. 입력이 닫혀도 2초 안에 끝나지 않아 상류가 그룹째 끄는 서버는 상류가 그 기다림의 상한을 다 채우고, 입력이 닫혀 스스로 끝나며 자식을 남긴 서버는 런처가 끈 그 자식이 좀비로 남는다(Python 3.12 `asyncio/unix_events.py`와 상류 코드를 읽은 어림. init 없이는 재지 않았다).
 
 ## 위젯 관리 서버
@@ -166,6 +181,10 @@ docker compose -f compose.test.yaml up -d --wait
 # 이미 있으면 "database "widget_admin" already exists" 로 1 로 끝난다. 그대로 두고 다음으로 가도 된다.
 docker compose -f compose.test.yaml exec -T postgres createdb -U agent_os widget_admin
 export WIDGET_ADMIN_DATABASE_URL=postgresql://agent_os:agent_os@127.0.0.1:25432/widget_admin
+# serve 는 운영자의 로그인을 확인할 Agent OS 서버의 주소도 있어야 뜬다(경로 없이 http:// 로 시작하는 주소 하나).
+export WIDGET_ADMIN_AGENT_OS_URL=http://127.0.0.1:8000
+# 선택 값. 위젯 테스트 페이지 서버의 주소이고, 있으면 사이트가 위젯 테스트 페이지에서 열리는지 묻는다(없으면 위젯 관리 화면이 사이트가 열리는지 확인하지 못했다고 알린다).
+# export WIDGET_ADMIN_PORTAL_URL=http://127.0.0.1:8080
 uv run widget-admin migrate
 uv run widget-admin serve --backups widget-backups          # http://127.0.0.1:8100
 ```

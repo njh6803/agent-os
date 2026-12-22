@@ -1,0 +1,159 @@
+# portal-admin 티켓 07(사이트 화면에서 설정을 고치고 저장한다)의 변이 표. 양식 규칙의 시험(state.test.ts, form.test.ts)과 화면 시험
+# (SitePage.test.tsx)은 구현을 지은 뒤에 써서 빨강을 본 적이 없다. 규칙 하나하나가 그 시험의 어느 단언에 묶였는지 변이마다 그 규칙
+# 하나만 바꿔 본다. 처음 돌렸을 때 열 번째(위젯 테스트 페이지에서 열기가 저장한 값을 따른다)가 초록이었다. 그 규칙을 지키는 시험이
+# 없다는 뜻이라 SitePage.test.tsx 에 "열기는 저장한 값을 따라서…" 둘을 더했고, 그 뒤 열하나 모두 빨갛다.
+# 표지는 변이를 넣어 돌린 실패 출력에서 고른 단언의 머리 줄(`AssertionError: …`)이나 위치(`파일:줄:열`)다. 위치 표지는 그 시험 파일의
+# 줄이 바뀌면 옮긴다.
+#   PYTHONUTF8=1 uv run python tools/mutate.py .scratch/portal-admin/probes/site_edit_mutations.toml [번호 ...]
+# 네트워크를 타지 않는다. `uv sync` 와 `pnpm -C web install` 이 된 체크아웃에서 돈다.
+
+[runner.vitest]
+command = ["pnpm", "exec", "vitest", "run"]
+cwd = "web"
+judge = "vitest"
+
+# --- 양식 상태(lib/site-form/state.ts) ---------------------------------------------------------------------------
+
+[[mutation]]
+name = "저장을 보내는 동안에도 칸의 고침을 받으면 저장 중 값 고정 사례가 빨갛다"
+runner = "vitest"
+tests = ["apps/widget-admin-ui/lib/site-form/state.test.ts"]
+expect = "red"
+expect_output = ["expected '그사이 고친 글' to be '보내는 글'"]
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/lib/site-form/state.ts"
+old = '''      if (state.saving) {
+        return state;
+      }
+      const patch = withStartNotice(state.form, action.patch);'''
+new = '''      const patch = withStartNotice(state.form, action.patch);'''
+
+[[mutation]]
+name = "저장을 보내는 동안에도 되돌리기를 받으면 되돌리기 사례가 빨갛다"
+runner = "vitest"
+tests = ["apps/widget-admin-ui/lib/site-form/state.test.ts"]
+expect = "red"
+expect_output = ["expected '주문, 배송, 환불을 물어보세요.' to be '보내는 글'"]
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/lib/site-form/state.ts"
+old = '''      return state.saving
+        ? state
+        : { ...state, form: state.saved, errors: NO_ERRORS, notice: null, focus: null };'''
+new = '''      return { ...state, form: state.saved, errors: NO_ERRORS, notice: null, focus: null };'''
+
+[[mutation]]
+name = "저장이 되어도 기준선을 새 값으로 바꾸지 않으면 저장한 뒤에도 바뀐 칸이 남는 사례가 빨갛다"
+runner = "vitest"
+tests = ["apps/widget-admin-ui/lib/site-form/state.test.ts"]
+expect = "red"
+expect_output = ["expected '주문, 배송, 환불을 물어보세요.' to be '공백이 있다'"]
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/lib/site-form/state.ts"
+old = '''        saved: form,
+        form,'''
+new = '''        saved: state.saved,
+        form,'''
+
+[[mutation]]
+name = "고쳐도 저장했다는 안내를 지우지 않으면 다음 바뀜까지 사례가 빨갛다"
+runner = "vitest"
+tests = ["apps/widget-admin-ui/lib/site-form/state.test.ts"]
+expect = "red"
+expect_output = ["state.test.ts:32:80"]
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/lib/site-form/state.ts"
+old = '''        notice: noticeAfterEdit(state.notice, errors, form),
+        justSaved: false,'''
+new = '''        notice: noticeAfterEdit(state.notice, errors, form),'''
+
+# --- 저장 요청의 본문(lib/site-form/form.ts) -----------------------------------------------------------------------
+
+[[mutation]]
+name = "위젯 테스트 페이지에 담지 않아도 발급자를 그대로 보내면 세 칸을 비워 보내는 사례가 빨갛다"
+runner = "vitest"
+tests = ["apps/widget-admin-ui/lib/site-form/form.test.ts"]
+expect = "red"
+expect_output = ["expected 'https://help.example.com' to be null"]
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/lib/site-form/form.ts"
+old = '''    issuer: portal ? form.issuer : null,'''
+new = '''    issuer: form.issuer,'''
+
+[[mutation]]
+name = "기기 설정을 따른다를 비운 값으로 바꾸지 않고 보내면 처음 밝기 사례가 빨갛다"
+runner = "vitest"
+tests = ["apps/widget-admin-ui/lib/site-form/form.test.ts"]
+expect = "red"
+expect_output = ["expected 'device' to be null"]
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/lib/site-form/form.ts"
+old = '''    mode: form.mode === "device" ? null : form.mode,'''
+new = '''    mode: form.mode,'''
+
+# --- 화면(components) ---------------------------------------------------------------------------------------------
+
+[[mutation]]
+name = "예시 질문이 넷이어도 더하기를 막지 않으면 넷에서 쓸 수 없는 사례가 빨갛다"
+runner = "vitest"
+tests = ["apps/widget-admin-ui/components/pages/SitePage.test.tsx"]
+expect = "red"
+expect_output = ["SitePage.test.tsx:325:17"]
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/components/molecules/ExampleQuestionsField.tsx"
+old = '''          disabled={full}'''
+new = '''          disabled={false}'''
+
+[[mutation]]
+name = "탭이 모두 탭 순서에 들면 고른 탭 하나로만 들어가는 키보드 사례가 빨갛다"
+runner = "vitest"
+tests = ["apps/widget-admin-ui/components/pages/SitePage.test.tsx"]
+expect = "red"
+expect_output = ["expected '0' to be '-1' // Object.is equality"]
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/components/molecules/TabBar.tsx"
+old = '''            tabIndex={current ? 0 : -1}'''
+new = '''            tabIndex={0}'''
+
+[[mutation]]
+name = "저장하는 동안 되돌리기를 막지 않으면 저장 중 단추 사례가 빨갛다"
+runner = "vitest"
+tests = ["apps/widget-admin-ui/components/pages/SitePage.test.tsx"]
+expect = "red"
+expect_output = ["SitePage.test.tsx:445:58"]
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/components/molecules/SaveBar.tsx"
+old = '''        <Button variant="secondary" disabled={saving || reloading} onClick={onRevert}>'''
+new = '''        <Button variant="secondary" onClick={onRevert}>'''
+
+[[mutation]]
+name = "위젯 테스트 페이지에서 열기를 고치는 중인 값으로 가르면 저장한 값 기준 사례가 빨갛다"
+runner = "vitest"
+tests = ["apps/widget-admin-ui/components/pages/SitePage.test.tsx"]
+expect = "red"
+expect_output = ['Unable to find an accessible element with the role "link"', "SitePage.test.tsx:126:69"]
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/components/organisms/SiteEditor.tsx"
+old = '''    props.registering !== true && state.saved.portal_enabled'''
+new = '''    props.registering !== true && state.form.portal_enabled'''
+
+[[mutation]]
+name = "저장 번호를 화면이 읽은 값이 아닌 것으로 보내면 저장 번호 사례가 빨갛다"
+runner = "vitest"
+tests = ["apps/widget-admin-ui/components/pages/SitePage.test.tsx"]
+expect = "red"
+expect_output = ['"save_number": "0"', "SitePage.test.tsx:534:23"]
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/components/organisms/SiteEditor.tsx"
+old = '''        : await props.onSave(updateOf(state.form, state.saveNumber));'''
+new = '''        : await props.onSave(updateOf(state.form, "0"));'''

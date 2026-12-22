@@ -1,6 +1,6 @@
 # hook-report-flags-silent-setup-hook: `tools/hook_report.py`가 성공하면 아무것도 내지 않는 설치 훅 `hook_session_web_deps.py`를 "창 안에서 알리지도 막지도 않았다"며 뺄 후보로 낸다
 
-**상태:** 열림
+**상태:** 만료 2026-12-16 (ADR 0036)
 **어디로:** `tools/hook_report.py`: 알리거나 막는 것이 본분이 아닌 훅(성공하면 침묵하는 SessionStart 설치 훅)을 뺄 후보에서 빼고 "판단하지 않는 훅"으로 가르거나, 그 훅이 실제로 깐 횟수를 세는 길을 둔다. 도구의 판정을 고치는 일이라 사건 하나로 반영한다
 **승인:** 자체 승인 2026-11-11, 자체 승인 2026-11-16, 2회차(고침), 일지 2026-11-11-1532-release-image-design-round3.md·2026-11-16-1705-portal-admin-spec.md. 3회차(2026-12-01), 일지 2026-12-01-1218-widget-login-state-tickets.md. ADR 불필요
 

@@ -1,0 +1,120 @@
+# portal-admin 티켓 16(닫힌 사이트 알림)의 변이 표. 목록 화면의 시험(SitesPage.test.tsx)은 구현 전에 써서 빨강을 봤지만, 사이트 화면의 시험
+# (SitePage.test.tsx)은 구현과 함께 처음 돌아 초록이었다. 변이마다 한 곳을 바꿔 그 시험의 어느 단언이 빨개지는지 본다.
+# 표지 가운데 `파일:줄:칸` 꼴(4·8번)은 그 시험 파일의 줄이 옮겨 가면 맞지 않게 되므로, 시험 파일을 고친 뒤에는 번호를 골라 다시 돌려 맞춘다.
+#   PYTHONUTF8=1 uv run python tools/mutate.py .scratch/portal-admin/probes/closed_site_notice_mutations.toml [번호 ...]
+# 네트워크를 타지 않는다. 파이썬 변이는 테스트 컨테이너가 떠 있어야 돈다. `uv sync` 와 `pnpm -C web install` 이 된 체크아웃에서 돈다.
+
+[runner.pages]
+command = ["pnpm", "exec", "vitest", "run", "--project", "widget-admin-pages"]
+cwd = "web"
+judge = "vitest"
+
+[[mutation]]
+name = "닫힘을 닫힘으로 읽지 않으면 닫힌 줄과 사이트 화면의 알림 사례가 빨갛다"
+runner = "pages"
+tests = [
+  "apps/widget-admin-ui/components/pages/SitesPage.test.tsx",
+  "apps/widget-admin-ui/components/pages/SitePage.test.tsx",
+]
+expect = "red"
+expect_output = [
+  'Received: "로그인"',
+  "Unable to find an element with the text: 위젯 테스트 페이지가 이 사이트를 열지 않는다",
+]
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/lib/openness.ts"
+old = '''  return site.portal_openness?.state === "closed";'''
+new = '''  return site.portal_openness?.state === "never";'''
+
+[[mutation]]
+name = "확인하지 못함의 정보 알림을 빼면 목록의 unknown 사례가 빨갛다"
+runner = "pages"
+tests = ["apps/widget-admin-ui/components/pages/SitesPage.test.tsx"]
+expect = "red"
+expect_output = ["Unable to find an element with the text: 위젯 테스트 페이지가 답하지 않아"]
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/components/organisms/SiteList.tsx"
+old = '''      {sites.some(isUnknown) ? ('''
+new = '''      {sites.some(isUnknown) && sites.length < 0 ? ('''
+
+[[mutation]]
+name = "경고 알림에서 다른 사이트는 그대로 열린다는 말을 빼면 목록 알림의 사례가 빨갛다"
+runner = "pages"
+tests = ["apps/widget-admin-ui/components/pages/SitesPage.test.tsx"]
+expect = "red"
+expect_output = ["다른 사이트도 확인한다."]
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/components/organisms/SiteList.tsx"
+old = '''            <p>다른 사이트는 그대로 열린다.</p>'''
+new = '''            <p>다른 사이트도 확인한다.</p>'''
+
+[[mutation]]
+name = "닫힌 줄의 경고 아이콘을 빼면 위젯 테스트 페이지 칸의 사례가 빨갛다"
+runner = "pages"
+tests = ["apps/widget-admin-ui/components/pages/SitesPage.test.tsx"]
+expect = "red"
+expect_output = ["SitesPage.test.tsx:290:44"]
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/components/organisms/SiteList.tsx"
+old = '''            <Icon name="triangle-alert" size="16" />
+          </span>
+          열리지 않음'''
+new = '''            {null}
+          </span>
+          열리지 않음'''
+
+[[mutation]]
+name = "닫힌 사이트에서도 열기를 세우면 사이트 화면의 열기 숨김 사례가 빨갛다"
+runner = "pages"
+tests = ["apps/widget-admin-ui/components/pages/SitePage.test.tsx"]
+expect = "red"
+expect_output = ["AssertionError: expected <a …(4)>…(2)</a> to be null"]
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/components/organisms/SiteEditor.tsx"
+old = '''    props.registering !== true && state.saved.portal_enabled && !closed'''
+new = '''    props.registering !== true && state.saved.portal_enabled'''
+
+[[mutation]]
+name = "사이트 화면의 알림이 마지막으로 저장한 사이트가 아니라 처음 받은 값에 묶이면 저장 직후의 사례가 빨갛다"
+runner = "pages"
+tests = ["apps/widget-admin-ui/components/pages/SitePage.test.tsx"]
+expect = "red"
+expect_output = [
+  "Unable to find an element with the text: 위젯 테스트 페이지가 이 사이트를 열지 않는다",
+  "SitePage.test.tsx:496:11",
+]
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/components/organisms/SiteEditor.tsx"
+old = '''  const closed = props.registering !== true && isClosed(props.site);'''
+new = '''  const [firstSite] = useState(() => (props.registering === true ? null : props.site));
+  const closed = firstSite !== null && isClosed(firstSite);'''
+
+[[mutation]]
+name = "발급자를 고치라는 말이 목록과 사이트 화면에서 같아지면 사이트 화면의 문장 사례가 빨갛다"
+runner = "pages"
+tests = ["apps/widget-admin-ui/components/pages/SitePage.test.tsx"]
+expect = "red"
+expect_output = ["띄우거나, 이 사이트의 발급자를 고친다. 위젯 설정은 그대로 쓰인다."]
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/components/molecules/ClosedReasons.tsx"
+old = '''{place === "list" ? "이 사이트의" : "아래"}'''
+new = '''{place === "site" ? "이 사이트의" : "아래"}'''
+
+[[mutation]]
+name = "목록 줄에서 발급자를 비우면 목록 줄의 발급자 사례가 빨갛다"
+runner = "pytest"
+tests = ["tests/widget_admin/test_site_routes.py"]
+expect = "red"
+expect_output = ["test_site_routes.py:247: AssertionError"]
+
+[[mutation.edit]]
+file = "widget-admin/src/widget_admin/site_store.py"
+old = '''                        issuer=row["issuer"],'''
+new = '''                        issuer=None,'''

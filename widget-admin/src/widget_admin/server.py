@@ -5,11 +5,11 @@
 짓는 것만으로 데이터베이스에 닿게 된다. 데이터베이스 객체는 기본값 없는 인자로 받는다.
 
 **미들웨어는 바깥에서 안쪽으로 `CheckDatabase` → `AssignRequestId` → 응답 머리 →
-`CatchUnexpected` → 라우터다.** 데이터베이스 확인(`widget_admin.lifespan`)은 수명 메시지만 만지고
-요청은 그대로 지나보내므로 머리 이야기에 끼지 않는다. 추적 식별자를 심는 것이 요청에서는 가장
-바깥이라 모든 응답이 같은 식별자를 든다. 머리를 다는 자리가 `CatchUnexpected` 보다 바깥이라 핸들러가
-놓친 예외의 500에도 머리가 붙는다. 머리를 달아야 하는 경로는 경로로 가르고, 그 비교는 `is_under`
-하나다.
+`CatchUnexpected` → 요청 출처 검사(운영자용과 안쪽 길 둘) → 라우터다.** 데이터베이스
+확인(`widget_admin.lifespan`)은 수명 메시지만 만지고 요청은 그대로 지나보내므로 머리 이야기에 끼지
+않는다. 추적 식별자를 심는 것이 요청에서는 가장 바깥이라 모든 응답이 같은 식별자를 든다. 머리를 다는
+자리가 `CatchUnexpected` 보다 바깥이라 핸들러가 놓친 예외의 500에도 머리가 붙는다. 머리를 달아야
+하는 경로는 경로로 가르고, 그 비교는 `is_under` 하나다.
 
 **읽는 경로의 갈래는 넷이다.** 등록된 이름은 200, 등록되지 않은 이름과 꼴이 틀린 이름은 글자까지
 같은 404 봉투, 데이터베이스가 답하지 못하면 500 봉투다. 꼴은 `re.fullmatch` 로 이름 전체에 걸고 꼴이
@@ -21,25 +21,43 @@
 from __future__ import annotations
 
 import importlib.metadata
+from collections.abc import AsyncGenerator
+from contextlib import asynccontextmanager
 from typing import Literal, TextIO
 
 from fastapi import APIRouter, FastAPI, HTTPException, Request, Response
+from fastapi.openapi.utils import get_openapi
+from fastapi.routing import APIRoute
 from pydantic import BaseModel, ConfigDict
 from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
 
 from widget_admin.database import WidgetAdminDatabase
 from widget_admin.errors import (
-    INTERNAL_MESSAGE,
-    INVALID_REQUEST_MESSAGE,
-    NOT_FOUND_MESSAGE,
     AssignRequestId,
     CatchUnexpected,
-    ErrorEnvelope,
+    documented_errors,
     install_error_handlers,
 )
 from widget_admin.lifespan import CheckDatabase
+from widget_admin.operator_login import (
+    LOGIN_TIMEOUT_SECONDS,
+    OPERATOR_PREFIX,
+    AgentOsLogin,
+    login_check,
+    operator_router,
+)
+from widget_admin.origin import CheckOrigin
 from widget_admin.paths import is_under
+from widget_admin.portal_check import (
+    PORTAL_TIMEOUT_SECONDS,
+    PortalCheck,
+    SiteOpennessAnswer,
+    SiteOpennessRequest,
+)
+from widget_admin.portal_settings import INTERNAL_PREFIX, portal_settings_router
 from widget_admin.settings import WidgetSettings, is_site_name
+from widget_admin.site_routes import sites_router
+from widget_admin.site_store import SiteStore
 
 WIDGET_SETTINGS_PREFIX = "/widget-settings"
 
@@ -51,15 +69,6 @@ _OPEN_HEADERS = {
     "Access-Control-Allow-Origin": "*",
     "Access-Control-Expose-Headers": "X-Request-Id",
     "Cache-Control": "no-store",
-}
-
-# 라우트가 계약에 적는 에러와 그 설명. 422 를 적지 않으면 FastAPI 가 자기 모양
-# (`HTTPValidationError`)을 붙여 계약이 봉투가 아닌 것을 약속한다. 이 라우트는 경로 인자에 제약이
-# 없어 422 를 내지 않지만, 라우터가 모든 라우트에 붙이는 것이라 봉투로 적어 둔다.
-_DOCUMENTED_ERRORS = {
-    404: NOT_FOUND_MESSAGE,
-    422: INVALID_REQUEST_MESSAGE,
-    500: INTERNAL_MESSAGE,
 }
 
 
@@ -82,26 +91,28 @@ class _OpenHeaders(BaseHTTPMiddleware):
         return response
 
 
-def _documented_errors() -> dict[int | str, dict[str, object]]:
-    return {
-        status: {"model": ErrorEnvelope, "description": description}
-        for status, description in _DOCUMENTED_ERRORS.items()
-    }
-
-
 def _product_version() -> str:
     """계약의 `info.version`. 설치된 `widget-admin` 묶음의 판이다."""
     return importlib.metadata.version("widget-admin")
 
 
-def _router(database: WidgetAdminDatabase) -> APIRouter:
+def _router(database: WidgetAdminDatabase, login: AgentOsLogin, portal: PortalCheck) -> APIRouter:
     router = APIRouter()
+    # 운영자용 경로는 라우터마다 로그인 확인 의존성을 건다. 운영자용 경로를 더하는 라우터는 같은
+    # `check` 를 받는다.
+    check = login_check(login)
+    router.include_router(operator_router(login, check))
+    router.include_router(sites_router(SiteStore(database), check, portal, prefix=OPERATOR_PREFIX))
+    # 안쪽 길은 로그인 확인을 걸지 않는다. 막는 것은 요청 출처 검사(브라우저의 머리가 있으면 403)다.
+    router.include_router(portal_settings_router(database))
 
     @router.get(
         f"{WIDGET_SETTINGS_PREFIX}/{{site}}",
         operation_id="read_widget_settings",
         response_model=WidgetSettings,
-        responses=_documented_errors(),
+        # 422 는 이 라우트가 내지 않는다(경로 인자에 제약이 없다). 라우터가 모든 라우트에 붙이는
+        # 것이라 봉투로 적어 둔다.
+        responses=documented_errors(404, 422, 500),
         summary="사이트 하나의 위젯 설정을 읽는다",
     )
     async def read_widget_settings(site: str) -> WidgetSettings:
@@ -121,18 +132,95 @@ def _router(database: WidgetAdminDatabase) -> APIRouter:
     return router
 
 
-def create_app(*, database: WidgetAdminDatabase, stderr: TextIO) -> FastAPI:
-    """위젯 관리 서버의 앱을 짓는다. 데이터베이스 객체와 실패 기록을 남길 출력을 받는다."""
+_CONTRACT_ONLY_PATH = "/contract-only"
+
+
+def _contract_only_route() -> APIRoute:
+    """위젯 테스트 페이지의 안쪽 길의 요청과 답을 계약 파일의 컴포넌트로 싣기 위한 길.
+
+    이 경로는 앱에 달지 않는다. 계약을 지을 때만 스키마를 뽑는 데 쓰고 그 경로는 계약에 싣지 않는다.
+    위젯 관리 서버의 경로가 아니기 때문이다(명세 portal-admin "닫힌 사이트를 알리는 길").
+    """
+
+    async def contract_only(body: SiteOpennessRequest) -> SiteOpennessAnswer:
+        raise NotImplementedError(body)
+
+    return APIRoute(
+        _CONTRACT_ONLY_PATH,
+        contract_only,
+        methods=["POST"],
+        response_model=SiteOpennessAnswer,
+        responses=documented_errors(422),
+    )
+
+
+def _install_contract_components(app: FastAPI) -> None:
+    """계약 파일에 경로 없이 컴포넌트만 더한다.
+
+    앱의 계약(`app.openapi()`)에 `_contract_only_route` 의 스키마를 합치고 그 경로는 싣지 않는다.
+    """
+    default = app.openapi
+
+    def openapi() -> dict[str, object]:
+        if app.openapi_schema is None:
+            schema = default()
+            extra = get_openapi(
+                title=app.title, version=app.version, routes=[_contract_only_route()]
+            )
+            schemas = schema["components"]["schemas"]
+            for name, definition in extra["components"]["schemas"].items():
+                schemas.setdefault(name, definition)
+            app.openapi_schema = schema
+        return app.openapi_schema
+
+    app.openapi = openapi
+
+
+def create_app(
+    *,
+    database: WidgetAdminDatabase,
+    stderr: TextIO,
+    agent_os_url: str,
+    login_timeout: float = LOGIN_TIMEOUT_SECONDS,
+    portal_url: str | None = None,
+    portal_timeout: float = PORTAL_TIMEOUT_SECONDS,
+) -> FastAPI:
+    """위젯 관리 서버의 앱을 짓는다.
+
+    데이터베이스 객체와 실패 기록을 남길 출력과 Agent OS 서버의 주소를 받는다. 위젯 테스트 페이지의
+    서버의 주소는 없어도 된다. 없으면 사이트가 열리는지를 "확인하지 못했다"로 답한다. 로그인 확인과
+    열림 확인의 제한 시간은 시험이 짧은 값으로 줄 수 있게 인자로 둔다.
+    """
+    login = AgentOsLogin(agent_os_url, timeout=login_timeout)
+    portal = PortalCheck(portal_url, timeout=portal_timeout)
+
+    @asynccontextmanager
+    async def lifespan(_: FastAPI) -> AsyncGenerator[None]:
+        try:
+            yield
+        finally:
+            await login.close()
+            await portal.close()
+
     # 끝 `/` 를 다르게 쓴 경로를 다른 경로로 돌려보내지 않는다. 돌려보내면 사이트 이름 뒤에 `/` 를
     # 붙인 요청이 307 로 갈라 위젯이 갈래를 가르게 된다.
     app = FastAPI(
         title="위젯 관리 서버",
         version=_product_version(),
         redirect_slashes=False,
+        lifespan=lifespan,
     )
+    # 수명이 닫지 않는 ASGI 전송으로 부르는 시험이 Agent OS 클라이언트를 직접 닫을 수 있게 둔다.
+    app.state.operator_login = login
+    app.state.portal_check = portal
     install_error_handlers(app)
-    app.include_router(_router(database))
-    # 나중에 건 것이 바깥이다. 안쪽에서 바깥으로 변환, 머리, 식별자, 데이터베이스 확인 순이다.
+    app.include_router(_router(database, login, portal))
+    _install_contract_components(app)
+    # 나중에 건 것이 바깥이다. 안쪽에서 바깥으로 요청 출처 검사, 변환, 머리, 식별자, 데이터베이스
+    # 확인 순이다. 출처 검사는 운영자용 접두사와 안쪽 접두사 아래에 서고, 운영자용 쪽은 로그인
+    # 확인보다 앞이다.
+    app.add_middleware(CheckOrigin, prefix=OPERATOR_PREFIX)
+    app.add_middleware(CheckOrigin, prefix=INTERNAL_PREFIX, caller="server")
     app.add_middleware(CatchUnexpected)
     app.add_middleware(_OpenHeaders)
     app.add_middleware(AssignRequestId, stderr=stderr)

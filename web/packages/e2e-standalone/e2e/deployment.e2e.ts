@@ -1,4 +1,4 @@
-// 단독 배포 e2e 의 사례(release-image 티켓 09). 준비(stack.ts)가 실제 이미지 다섯과 프록시로 띄운 배치를 실제 브라우저와 HTTP 로
+// 단독 배포 e2e 의 사례(release-image 티켓 09). 준비(stack.ts)가 실제 이미지 여섯과 프록시로 띄운 배치를 실제 브라우저와 HTTP 로
 // 지난다. 배치가 약속한 것(공개 면의 모양, 발행 포트, 컨테이너의 사용자, 재생성 뒤의 길, 네트워크 없는 MCP 실행, 데이터베이스의
 // 판과 남는 데이터)을 잠근다.
 //
@@ -10,7 +10,8 @@ import { randomBytes } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { request as httpsRequest } from "node:https";
 import { dirname, join } from "node:path";
-import { expect, test } from "@playwright/test";
+import { siteSaveBody } from "@agent-os/e2e-stack";
+import { expect, test, type APIRequestContext } from "@playwright/test";
 import { signedDirectToken } from "./direct.ts";
 import { Compose, repositoryName, run, succeed } from "./docker.ts";
 import {
@@ -23,10 +24,12 @@ import {
   ORIGIN,
   PREVIEW_SITE,
   UP_WAIT_SECONDS,
+  WIDGET_ADMIN_UI_ORIGIN,
 } from "./env.ts";
 import { saveLogsAtFailure } from "./failure-logs.ts";
 import { loginCookie } from "./login.ts";
 import { productRevision, WIDGET_VERSIONS } from "./migrations.ts";
+import { addOperatorCookies, operatorCookieHeader, signInOperator } from "./operator.ts";
 
 const SERVICES = [
   "proxy",
@@ -37,13 +40,14 @@ const SERVICES = [
   "portal",
   "widget-admin-postgres",
   "widget-admin",
+  "widget-admin-ui",
 ] as const;
 // 배치를 내렸다 다시 띄우는 사례의 상한. `up --wait` 의 상한(UP_WAIT_SECONDS)에 내리기와 확인의 여유를 더한다. 위젯은 이미지에
 // 지어 둔 빌드로 서므로 다시 띄워도 빌드하지 않는다.
 const RESTART_TIMEOUT_MS = (UP_WAIT_SECONDS + 180) * 1000;
 const COVER_TITLE = "질문하기 전에 읽어 주세요";
 const ACKNOWLEDGE = "확인하고 질문하기";
-const PUBLISHED = [80, 443, 3000, 8443];
+const PUBLISHED = [80, 443, 3000, 8443, 8444];
 // 재생성한 뒤 프록시가 새 주소를 따라 다시 200 을 내기까지 기다리는 상한(명세 사용자 이야기 20).
 const RECOVER_MS = 15_000;
 
@@ -62,7 +66,10 @@ test.afterEach(async ({}, testInfo) => {
  * 경로를 다듬지 않고 그대로 보낸다. Playwright 의 요청과 `fetch` 는 URL 을 만들며 `..` 를 접어 버려 우회 시도가 프록시에
  * 닿기 전에 사라진다.
  */
-function rawGet(path: string): Promise<{
+function rawGet(
+  path: string,
+  port = 443,
+): Promise<{
   status: number;
   body: string;
   headers: Record<string, string | string[] | undefined>;
@@ -71,7 +78,7 @@ function rawGet(path: string): Promise<{
   const ca = readFileSync(join(deployment().dir, "tls", "fullchain.pem"));
   return new Promise((resolve, reject) => {
     const req = httpsRequest(
-      { host: "127.0.0.1", port: 443, path, method: "GET", ca, servername: "localhost" },
+      { host: "127.0.0.1", port, path, method: "GET", ca, servername: "localhost" },
       (response) => {
         const chunks: Buffer[] = [];
         response.on("data", (chunk: Buffer) => chunks.push(chunk));
@@ -93,9 +100,35 @@ function echoed(request: string): string {
   return `출력: chars:${String(request.length)}`;
 }
 
-test("위젯 테스트 페이지가 프록시 뒤에서 CSP 위반 없이 그려지고 토큰 CSS 와 글꼴이 풀린다", async ({
+test("들어오지 않은 브라우저는 프록시를 지나도 문만 보고, 운영자로 들어온 브라우저는 사이트 화면과 운영자 이름을 본다", async ({
+  context,
   page,
+  request,
 }) => {
+  const { accountName } = deployment();
+
+  // 들어오지 않은 브라우저. 사이트 화면은 열리지 않고 "들어온 사람" 끝점도 갱신 끝점도 401 이다. 프록시가 두 경로를 지나 보낸다.
+  expect((await request.get(`${ORIGIN}/portal/me`)).status()).toBe(401);
+  expect((await request.post(`${ORIGIN}/portal/refresh`)).status()).toBe(401);
+  await page.goto(`${ORIGIN}/portal/`);
+  await expect(page.locator("#pp-door")).toBeVisible();
+  await expect(page.locator("#pp-tester")).toBeHidden();
+  await expect(page.locator("agent-os-widget")).toHaveCount(0);
+
+  // 같은 브라우저가 운영자로 들어오면 다시 확인으로 사이트 화면이 열린다.
+  await signInOperator(context, request);
+  await page.locator("#pp-door-recheck").click();
+  await expect(page.locator("#pp-tester")).toBeVisible();
+  await expect(page.locator("#pp-door")).toBeHidden();
+  await expect(page.locator("#pp-operator-name")).toHaveText(accountName);
+});
+
+test("위젯 테스트 페이지가 프록시 뒤에서 CSP 위반 없이 그려지고 토큰 CSS 와 글꼴이 풀린다", async ({
+  context,
+  page,
+  request,
+}) => {
+  await signInOperator(context, request);
   const messages: string[] = [];
   page.on("console", (message) => {
     messages.push(message.text());
@@ -136,10 +169,14 @@ test("위젯 테스트 페이지가 프록시 뒤에서 CSP 위반 없이 그려
 });
 
 test("고지를 확인한 최종 사용자의 질문에 모델 없는 에이전트가 프록시, 위젯, serve 를 지나 답한다", async ({
+  context,
   page,
+  request: operator,
 }) => {
   const request = "standalone-e2e";
-  await page.goto(`${ORIGIN}/portal/`);
+  await signInOperator(context, operator);
+  // 사이트 목록은 이름 오름차순이라 기본 선택이 모델이 필요한 계산 에이전트의 사이트다. 모델 없는 에이전트의 사이트를 주소로 고른다.
+  await page.goto(`${ORIGIN}/portal/?site=${PREVIEW_SITE}`);
   // 고지 확인 덮개는 위젯이 그린다(위젯 설정의 고지 전문). 덮개의 단추를 누르면 위젯이 까닭을 실어 토큰을 다시 묻는다.
   await page
     .getByRole("dialog", { name: COVER_TITLE })
@@ -252,7 +289,7 @@ test("로그인 기록의 접속 주소는 프록시가 본 주소 하나이고 
   expect(recorded).not.toBe(forged);
 });
 
-test("발행된 호스트 포트는 80, 443, 3000, 8443 넷뿐이고 3000 은 루프백에만 묶인다", async () => {
+test("발행된 호스트 포트는 80, 443, 3000, 8443, 8444 다섯뿐이고 3000 은 루프백에만 묶인다", async () => {
   const outcome = await compose().call(["ps", "--all", "--format", "json"], 60_000);
   expect(outcome.code).toBe(0);
   const publishers = new Map<number, Set<string>>();
@@ -266,10 +303,10 @@ test("발행된 호스트 포트는 80, 443, 3000, 8443 넷뿐이고 3000 은 �
     }
   }
   expect([...publishers.keys()].toSorted((a, b) => a - b)).toEqual(PUBLISHED);
-  // 3000 은 루프백에만 묶이고, 공개 면인 80 과 443 과 관리 화면용 8443(기본 주소)은 모든 IPv4 주소(0.0.0.0)에 묶이며
-  // 루프백에 갇히지 않는다.
+  // 3000 은 루프백에만 묶이고, 공개 면인 80 과 443 과 관리 화면용 8443 과 위젯 관리 화면용 8444(기본 주소)는 모든 IPv4
+  // 주소(0.0.0.0)에 묶이며 루프백에 갇히지 않는다.
   expect([...(publishers.get(3000) ?? [])]).toEqual(["127.0.0.1"]);
-  for (const port of [80, 443, 8443]) {
+  for (const port of [80, 443, 8443, 8444]) {
     const addresses = publishers.get(port) ?? new Set<string>();
     expect(addresses.has("0.0.0.0"), `${String(port)} 의 묶은 주소`).toBe(true);
     expect(addresses.has("127.0.0.1"), `${String(port)} 가 루프백에 갇히지 않는다`).toBe(false);
@@ -511,6 +548,219 @@ test("방문자용 포트에서 /operator/, /internal/, /health, 끝 / 없는 /w
   }
 });
 
+test("위젯 관리 화면용 포트 8444 에서 화면이 서고 /operator/ 는 위젯 관리 서버까지 닿는다", async () => {
+  // 화면이 선다. 로그인 쿠키가 없어도 껍데기는 200 으로 열린다.
+  const page = await rawGet("/", 8444);
+  expect(page.status).toBe(200);
+  expect(page.headers["content-type"]).toContain("text/html");
+  expect(page.headers["strict-transport-security"]).toBeTruthy();
+
+  // 로그인하지 않은 /operator/me 는 위젯 관리 서버가 직접 낸 401 이다. 봉투의 code 와 X-Request-Id 가 있어, 중계가 상류까지
+  // 닿았음을 뜻한다(Next 가 낸 응답에는 둘 다 없다).
+  const relayed = await rawGet("/operator/me", 8444);
+  expect(relayed.status).toBe(401);
+  expect(relayed.headers["x-request-id"]).toBeTruthy();
+  expect(JSON.parse(relayed.body)).toMatchObject({ code: "unauthorized" });
+});
+
+test("위젯 관리 화면용 포트 8444 는 /internal/, /widget-settings/, /health 를 위젯 관리 서버로 넘기지 않는다", async () => {
+  for (const path of ["/internal/sites", "/widget-settings/nobody-here", "/health"]) {
+    const response = await rawGet(path, 8444);
+    expect(response.status, path).toBe(404);
+    expect(response.headers["x-request-id"], `${path} 의 X-Request-Id`).toBeUndefined();
+    expect(response.body, `${path} 의 본문`).not.toContain('"code"');
+  }
+});
+
+test("위젯 관리 화면의 /operator/ 중계는 인코딩한 점 둘(..)로 /internal/ 에 닿지 못한다", async () => {
+  // 중계의 넘김 규칙은 `/operator/:path*` 하나다. `..` 를 한 번 또는 두 번 인코딩해 /operator/ 밖으로 나가려는 길이 안쪽 길의
+  // 응답을 받지 못해야 한다. 상류가 어느 상태 코드로 막든 2xx 가 아니고 중계가 깨진 5xx 도 아니며, 본문에 사이트 목록이
+  // 실리지 않는다.
+  for (const path of [
+    "/operator/%2e%2e/internal/sites",
+    "/operator/%252e%252e/internal/sites",
+    "/operator/..%2finternal/sites",
+    "/operator/%2e%2e%2finternal/sites",
+    "/operator/%252e%252e%252finternal/sites",
+    "/operator/..%5cinternal/sites",
+    // 등록된 사이트의 설정 경로다. 우회가 닿았다면 위젯 관리 서버가 200 으로 설정을 내므로 상태 코드가 갈린다.
+    `/operator/%2e%2e/widget-settings/${WIDGET_SITE}`,
+    `/operator/%252e%252e/widget-settings/${WIDGET_SITE}`,
+  ]) {
+    const response = await rawGet(path, 8444);
+    expect(response.status, path).toBeGreaterThanOrEqual(300);
+    expect(response.status, `${path} 가 중계를 깼다(5xx)`).toBeLessThan(500);
+    // 앱의 404 쪽은 본문에 경로를 되풀이해 싣는다. 위젯 관리 서버의 사이트 목록이나 설정의 칸이 실리지 않는 것만 본다.
+    expect(response.body, `${path} 의 본문`).not.toContain('"sites"');
+    expect(response.body, `${path} 의 본문`).not.toContain('"heading"');
+  }
+});
+
+test("위젯 관리 화면용 포트 8444 는 방문자용 경로와 관리 화면의 중계를 열지 않는다", async ({
+  request,
+}) => {
+  // 방문자용 포트의 /operator/ 는 프록시가 끊는다(위 사례). 반대로 8444 에서는 방문자용 경로(/widget, /portal/)와 관리 화면의
+  // 중계(/api/)가 열리지 않는다.
+  for (const path of ["/widget", "/portal/health", "/api/plugins"]) {
+    const response = await request.get(`${WIDGET_ADMIN_UI_ORIGIN}${path}`);
+    expect(response.status(), path).toBe(404);
+  }
+});
+
+// 위젯 테스트 페이지의 서버 안에서 안쪽 길(`/internal/site-openness`)을 두 번 부르는 노드 스크립트다. 한 번은 평범한 요청이고 한 번은
+// 브라우저가 보내는 `Origin` 머리를 단 요청이다. 두 답의 상태와 본문을 한 줄의 JSON 으로 찍는다.
+const ASK_OPENNESS_INSIDE_PORTAL = `
+const http = require("node:http");
+const body = JSON.stringify({ sites: [{ name: "${PREVIEW_SITE}", issuer: "https://preview.standalone.e2e.example" }] });
+const send = (extra) => new Promise((resolve, reject) => {
+  const headers = { "content-type": "application/json", "content-length": Buffer.byteLength(body), ...extra };
+  const call = http.request({ host: "127.0.0.1", port: 3000, path: "/internal/site-openness", method: "POST", headers }, (response) => {
+    let text = "";
+    response.on("data", (chunk) => { text += chunk; });
+    response.on("end", () => resolve({ status: response.statusCode, text }));
+  });
+  call.on("error", reject);
+  call.end(body);
+});
+(async () => {
+  console.log(JSON.stringify({ plain: await send({}), browser: await send({ origin: "https://other.example" }) }));
+})();
+`;
+
+test("위젯 테스트 페이지의 안쪽 길은 방문자용 포트와 8444 에서 프록시가 404 로 끊고, 서버 안에서는 닿아 브라우저의 요청만 거절한다", async () => {
+  for (const port of [443, 8444]) {
+    const response = await rawGet("/internal/site-openness", port);
+    expect(response.status, `${String(port)} 의 상태`).toBe(404);
+    expect(response.headers["x-request-id"], `${String(port)} 의 X-Request-Id`).toBeUndefined();
+    expect(response.body, `${String(port)} 의 본문`).not.toContain('"sites"');
+  }
+
+  // 양성 대조. 같은 길이 위젯 테스트 페이지의 서버 안에서는 열려 있어야 위의 404 가 프록시의 끊음임을 읽는다.
+  const printed = await compose().inService("portal", ["node", "-e", ASK_OPENNESS_INSIDE_PORTAL]);
+  const answers: unknown = JSON.parse(printed.trim());
+  expect(answers).toMatchObject({
+    plain: {
+      status: 200,
+      text: expect.stringContaining(`"name":"${PREVIEW_SITE}"`),
+    },
+    browser: { status: 403 },
+  });
+  expect(answers).toMatchObject({ plain: { text: expect.stringContaining('"state":"open"') } });
+});
+
+/** 사이트 하나의 답에서 저장 번호를 읽는다. 지우는 요청이 싣는 값이다. */
+function saveNumberOf(site: unknown): string {
+  if (
+    typeof site !== "object" ||
+    site === null ||
+    !("save_number" in site) ||
+    typeof site.save_number !== "string"
+  ) {
+    throw new Error("사이트의 답에 저장 번호가 없다");
+  }
+  return site.save_number;
+}
+
+interface OperatorSite {
+  readonly name: string;
+  readonly portal_openness: { readonly state: string; readonly reasons?: readonly string[] } | null;
+}
+
+/** 위젯 관리 화면의 중계를 거쳐 사이트 목록을 읽는다. 위젯 관리 서버가 운영자의 로그인 쿠키로 답한다. */
+async function operatorSites(
+  request: APIRequestContext,
+  cookie: string,
+): Promise<readonly OperatorSite[]> {
+  const response = await request.get(`${WIDGET_ADMIN_UI_ORIGIN}/operator/sites`, {
+    headers: { Cookie: cookie },
+  });
+  expect(response.status()).toBe(200);
+  const parsed: unknown = await response.json();
+  if (typeof parsed !== "object" || parsed === null || !("sites" in parsed)) {
+    throw new Error("사이트 목록의 답이 꼴에 맞지 않는다");
+  }
+  const list: unknown = parsed.sites;
+  if (!Array.isArray(list)) {
+    throw new Error("사이트 목록의 답에 sites 가 없다");
+  }
+  const items: readonly unknown[] = list;
+  return items.map((item) => {
+    if (
+      typeof item === "object" &&
+      item !== null &&
+      "name" in item &&
+      typeof item.name === "string" &&
+      "portal_openness" in item
+    ) {
+      const openness = item.portal_openness;
+      if (openness === null) {
+        return { name: item.name, portal_openness: null };
+      }
+      if (
+        typeof openness === "object" &&
+        "state" in openness &&
+        typeof openness.state === "string"
+      ) {
+        const reasons =
+          "reasons" in openness && Array.isArray(openness.reasons)
+            ? openness.reasons.filter((reason): reason is string => typeof reason === "string")
+            : undefined;
+        return { name: item.name, portal_openness: { state: openness.state, reasons } };
+      }
+    }
+    throw new Error(`사이트 줄을 읽지 못했다: ${JSON.stringify(item)}`);
+  });
+}
+
+test("위젯 관리 서버가 위젯 테스트 페이지의 서버에 물어 담은 사이트는 열림을, 사이트 파일에 없는 발급자는 닫힘과 까닭을 목록에 싣는다", async ({
+  request,
+}) => {
+  const cookie = await operatorCookieHeader(request);
+  const closedName = "e2e-closed";
+  const headers = { Cookie: cookie };
+  try {
+    // 사이트 파일에 없는 발급자로 담은 사이트를 등록한다. 저장은 되고 위젯 테스트 페이지만 그 사이트를 열지 않는다.
+    const created = await request.post(`${WIDGET_ADMIN_UI_ORIGIN}/operator/sites`, {
+      headers,
+      data: siteSaveBody({
+        name: closedName,
+        agent: FIXTURE_AGENT,
+        heading: "닫힌 사이트",
+        theme: "jacho",
+        noticeFull: "이 위젯에서 보낸 질문은 기록됩니다.",
+        portal: { issuer: "https://closed.standalone.e2e.example", assurance: "anonymous" },
+      }),
+    });
+    expect(created.status()).toBe(201);
+    expect(await created.json()).toMatchObject({
+      name: closedName,
+      portal_openness: { state: "closed", reasons: ["issuer_not_in_site_file"] },
+    });
+
+    const listed = new Map((await operatorSites(request, cookie)).map((site) => [site.name, site]));
+    // 준비가 담은 사이트는 사이트 파일에 있는 발급자라 열린다. 담지 않은 사이트는 열림을 묻지 않아 비어 있다.
+    expect(listed.get(PREVIEW_SITE)?.portal_openness).toEqual({ state: "open" });
+    expect(listed.get(closedName)?.portal_openness).toEqual({
+      state: "closed",
+      reasons: ["issuer_not_in_site_file"],
+    });
+    // 목록에서 그 사이트가 빠져도 지나지 않게 먼저 있는지를 본다.
+    expect(listed.has(WIDGET_SITE)).toBe(true);
+    expect(listed.get(WIDGET_SITE)?.portal_openness ?? null).toBeNull();
+  } finally {
+    const read = await request.get(`${WIDGET_ADMIN_UI_ORIGIN}/operator/sites/${closedName}`, {
+      headers,
+    });
+    if (read.status() === 200) {
+      const saveNumber = saveNumberOf(await read.json());
+      await request.delete(
+        `${WIDGET_ADMIN_UI_ORIGIN}/operator/sites/${closedName}?save_number=${saveNumber}`,
+        { headers },
+      );
+    }
+  }
+});
+
 test("위젯 관리 서버는 uid 10001 로 돌고 이미지에 Agent OS 의 코드가 없으며 묶음 판이 판 번호와 같다", async () => {
   const { version } = deployment();
   expect((await compose().inService("widget-admin", ["id", "-u"])).trim()).toBe("10001");
@@ -657,9 +907,11 @@ test("루프백이 아닌 주소에 묶으려는 위젯 관리 서버는 예외 
       "--rm",
       "--network",
       "none",
-      // 연결 문자열이 있어야 멈춘 까닭이 주소 판정 하나로 좁혀진다(없으면 변수 진단도 함께 찍는다). 접속은 시도하지 않는다.
+      // 연결 문자열과 Agent OS 주소가 있어야 멈춘 까닭이 주소 판정 하나로 좁혀진다(없으면 변수 진단도 함께 찍는다). 접속은 시도하지 않는다.
       "--env",
       "WIDGET_ADMIN_DATABASE_URL=postgresql://unused:unused@127.0.0.1:5432/unused",
+      "--env",
+      "WIDGET_ADMIN_AGENT_OS_URL=http://unused:8000",
       image,
       "widget-admin",
       "serve",
@@ -795,10 +1047,14 @@ const GUIDE_RESTART = ["restart", "serve", "widget", "portal"];
 
 test("사이트 파일의 요청 글자 수 상한을 고치고 안내의 명령으로 다시 띄우면 값 파일과 입력창이 새 상한을 따른다", async ({
   browser,
+  context,
   page,
   request,
 }, testInfo) => {
   test.setTimeout(RESTART_TIMEOUT_MS);
+  // 다시 띄우는 동안 serve 가 로그인에 답하지 못하므로 로그인은 다시 띄우기 전에 한 번만 하고 쿠키를 재사용한다.
+  const operatorHeader = await operatorCookieHeader(request);
+  await addOperatorCookies(context, operatorHeader);
   const siteFile = join(deployment().dir, "site", "sites.toml");
   const original = readFileSync(siteFile, "utf-8");
   const over = `${CHANGED_REQUEST_CHARS.toLocaleString("en-US")}자를 넘었습니다`;
@@ -884,6 +1140,23 @@ test("사이트 파일의 요청 글자 수 상한을 고치고 안내의 명령
 
     const fresh = await browser.newContext({ ignoreHTTPSErrors: true });
     try {
+      // 다시 띄운 serve 가 로그인에 다시 답해야 위젯 테스트 페이지가 들어온 사람을 알아본다.
+      await expect
+        .poll(
+          async () =>
+            (
+              await request.get(`${ORIGIN}/portal/me`, {
+                headers: { Cookie: operatorHeader },
+                timeout: 5_000,
+              })
+            ).status(),
+          {
+            timeout: 60_000,
+            message: "다시 띄운 뒤 위젯 테스트 페이지가 들어온 사람을 알아보지 못했다",
+          },
+        )
+        .toBe(200);
+      await addOperatorCookies(fresh, operatorHeader);
       const reopened = await fresh.newPage();
       await reopened.goto(`${ORIGIN}/portal/`);
       await acknowledge(reopened);
@@ -1080,10 +1353,12 @@ test("토큰 끝점은 짧은 시간에 요청이 몰리면 429 를 내고 앞�
   request,
 }) => {
   const url = `${ORIGIN}/portal/sites/${PREVIEW_SITE}/token`;
+  // 토큰 끝점은 들어온 브라우저에만 답하므로 운영자 로그인 쿠키를 머리로 싣는다. 429 는 프록시가 앱 앞에서 내 로그인과 무관하다.
+  const headers = { Cookie: await operatorCookieHeader(request) };
   const statuses: number[] = [];
   let firstBody = "";
   for (let sent = 0; sent < 60; sent += 1) {
-    const response = await request.post(url);
+    const response = await request.post(url, { headers });
     statuses.push(response.status());
     if (sent === 0) firstBody = await response.text();
   }

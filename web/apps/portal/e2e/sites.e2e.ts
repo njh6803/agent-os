@@ -1,10 +1,11 @@
-// 위젯 미리보기 페이지 e2e 의 사이트 바꾸기와 신원 확인 방식 사례(pilot-portal 티켓 08 의 몫, widget-login-state 티켓 12 에서 고침).
+// 위젯 테스트 페이지 e2e 의 사이트 바꾸기와 신원 확인 방식 사례(pilot-portal 티켓 08 의 몫, widget-login-state 티켓 12 에서 고침).
 // 셀렉트로 사이트를 바꾸면 위젯이 그 사이트의 위젯 설정으로 다시 그려지고, 로그인 사이트가 제 모습을 보이며, 밝기는 위젯의 설정
 // 메뉴가 맡고 보고서 링크가 화면에 서는 것을 실제 브라우저로 지난다. 고지 확인 흐름 자체는 `acknowledge.e2e.ts` 가 본다.
 
-import { expect, test, type Locator, type Page, type Route } from "@playwright/test";
+import type { Locator, Page, Route } from "@playwright/test";
+import { expect, test } from "./fixtures.ts";
 import { stack } from "./env.ts";
-import { ACKNOWLEDGE, COVER_TITLE, SITES, type E2eSite } from "./sites.ts";
+import { ACKNOWLEDGE, COVER_TITLE, SITES, SITES_BY_NAME, type E2eSite } from "./sites.ts";
 
 const [FIRST, LIMITED, EITHER, GATED] = SITES;
 if (
@@ -23,6 +24,11 @@ const LOGIN_TITLE = "이 사이트는 로그인이 필요합니다.";
 const LOGIN_BODY = "로그인은 아직 제공하지 않습니다.";
 const LOGIN_BUTTON = "로그인하고 질문하기";
 const REPORT = "이 에이전트의 평가 보고서";
+
+/** 사이트 고르기의 항목에 보이는 글. 위젯의 이름(위젯 설정의 제목)과 사이트 이름을 괄호로 붙인다. */
+function optionLabel(site: E2eSite): string {
+  return `${site.heading} (${site.name})`;
+}
 
 function endpoint(site: E2eSite, name: "acknowledgement" | "token"): string {
   return `${stack().portalOrigin}/portal/sites/${site.name}/${name}`;
@@ -112,8 +118,33 @@ test("사이트가 여럿이면 라벨 사이트와 셀렉트가 있고 항목�
 
   const select = siteSelect(page);
   await expect(select).toBeVisible();
-  await expect(select.locator("option")).toHaveText(SITES.map((site) => site.name));
+  await expect(select.locator("option")).toHaveText(SITES_BY_NAME.map(optionLabel));
   await expect(select).toHaveValue(LIMITED.name);
+});
+
+test("사이트 고르기의 항목은 위젯의 이름과 사이트 이름을 괄호로 붙여 보이고 고른 값은 사이트 이름이다", async ({
+  page,
+}) => {
+  await open(page, EITHER);
+
+  const select = siteSelect(page);
+  await expect(
+    select.getByRole("option", { name: `${EITHER.heading} (${EITHER.name})` }),
+  ).toHaveCount(1);
+  await expect(select).toHaveValue(EITHER.name);
+});
+
+test("담은 사이트가 하나도 없으면 위젯 자리에 열 사이트가 없다는 안내가 서고 위젯도 사이트 고르기도 없다", async ({
+  page,
+}) => {
+  await page.goto(`${stack().emptyOrigin}/portal/`);
+
+  const notice = page.getByRole("status").filter({ hasText: "열 수 있는 사이트가 없다." });
+  await expect(notice).toBeVisible();
+  await expect(notice).toContainText("위젯 관리 화면에서 사이트를 위젯 테스트 페이지에 담는다.");
+  await expect(page.locator("#pp-band")).toBeVisible();
+  await expect(widget(page)).toHaveCount(0);
+  await expect(page.locator("select")).toBeHidden();
 });
 
 test("셀렉트로 바꾸면 위젯이 그 사이트의 위젯 설정으로 다시 그려지고 주소와 제목이 따라 바뀐다", async ({
@@ -259,7 +290,8 @@ test("쿠키를 잃어 저장한 대화만 남은 브라우저가 다시 확인�
   await expect(echoed(page, "before-cookie-loss")).toBeVisible();
 
   // 덮개 뒤에 숨은 위젯이 저장한 대화를 되돌리려고 토큰을 받다 확인이 필요하다는 답을 받는다. 확인한 뒤에도 입력창이 막히면 안 된다.
-  await page.context().clearCookies();
+  // 익명 식별자 쿠키만 지운다. 로그인 쿠키까지 지우면 문으로 나간다.
+  await page.context().clearCookies({ name: "portal_anon" });
   await page.reload();
   await expect(gate(page)).toBeVisible();
   await acknowledgeButton(page).click();
@@ -451,14 +483,16 @@ test("읽는 차례는 셀렉트, 위젯의 설정과 새 대화, 입력창, 고
 
 // ---- 사이트 하나 ----------------------------------------------------------------------------------------------
 
-test("설정에 사이트 하나만 적은 위젯 미리보기 페이지에는 셀렉트도 라벨 사이트도 없다", async ({
+test("위젯 관리 서버에 사이트를 하나만 담았으면 셀렉트도 라벨 사이트도 보이지 않는다", async ({
   page,
 }) => {
   await page.goto(`${stack().secondOrigin}/portal/`);
 
-  // 스크립트가 돌아 사이트를 골랐는지 먼저 본다. 그래야 "없다"가 스크립트가 돌기 전의 빈 화면이 아니다.
+  // 스크립트가 돌아 사이트를 골랐는지 먼저 본다. 그래야 "안 보인다"가 스크립트가 돌기 전의 빈 화면이 아니다.
+  // 위쪽 띠는 들어온 뒤에 늘 있어 라벨과 셀렉트는 문서에 남고, 사이트가 하나면 숨겨 둔다.
   await expect(page.locator("#pp-heading")).toHaveText(FIRST.name);
   await expect(page).toHaveTitle(FIRST.name);
-  await expect(page.getByText("사이트", { exact: true })).toHaveCount(0);
-  await expect(page.locator("select")).toHaveCount(0);
+  await expect(page.locator("#pp-band")).toBeVisible();
+  await expect(page.getByText("사이트", { exact: true })).toBeHidden();
+  await expect(page.locator("select")).toBeHidden();
 });

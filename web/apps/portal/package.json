@@ -7,8 +7,11 @@
     "make-key": "node tools/make-key.ts"
   },
   "dependencies": {
+    "@agent-os/api-client": "workspace:*",
+    "@agent-os/portal-policy": "workspace:*",
     "@agent-os/site-file": "workspace:*",
     "@agent-os/ui": "workspace:*",
+    "@agent-os/widget-admin-client": "workspace:*",
     "@tailwindcss/cli": "^4.3.3",
     "smol-toml": "1.9.1"
   },

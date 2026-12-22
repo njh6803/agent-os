@@ -1,0 +1,195 @@
+# portal-admin 티켓 06(사이트 목록 화면)의 변이 표. 화면 시험(SitesPage.test.tsx)은 구현 전에 썼지만 구현 뒤에 처음 돌려 모두 초록이었다.
+# 빨강을 본 적이 없으므로, 변이마다 줄 하나를 바꿔 그 시험의 어느 단언이 빨개지는지 본다.
+#   PYTHONUTF8=1 uv run python tools/mutate.py .scratch/portal-admin/probes/site_list_mutations.toml [번호 ...]
+# 네트워크를 타지 않는다. `uv sync` 와 `pnpm -C web install` 이 된 체크아웃에서 돈다.
+
+[runner.pages]
+command = ["pnpm", "exec", "vitest", "run", "--project", "widget-admin-pages"]
+cwd = "web"
+judge = "vitest"
+
+[[mutation]]
+name = "줄을 사이트 이름 차례로 다시 늘어놓으면 서버가 답한 차례를 지키는 사례가 빨갛다"
+runner = "pages"
+tests = ["apps/widget-admin-ui/components/pages/SitesPage.test.tsx"]
+expect = "red"
+expect_output = ["expected [ …(3) ] to deeply equal [ [ 'help-center', …(4) ], …(2) ]"]
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/components/organisms/SiteList.tsx"
+old = '''        <tbody>
+          {sites.map((site) => {'''
+new = '''        <tbody>
+          {[...sites].sort((a, b) => a.name.localeCompare(b.name)).map((site) => {'''
+
+[[mutation]]
+name = "위젯 이름이 비었을 때 에이전트의 이름을 보이지 않으면 흐리게 보이는 사례가 빨갛다"
+runner = "pages"
+tests = ["apps/widget-admin-ui/components/pages/SitesPage.test.tsx"]
+expect = "red"
+expect_output = ["expected '' to be 'support-bot'"]
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/components/organisms/SiteList.tsx"
+old = '''  return { text: site.agent ?? "", muted: true };'''
+new = '''  return { text: "", muted: true };'''
+
+[[mutation]]
+name = "위젯 이름이 비었을 때 흐리게 칠하지 않으면 흐린 칸의 사례가 빨갛다"
+runner = "pages"
+tests = ["apps/widget-admin-ui/components/pages/SitesPage.test.tsx"]
+expect = "red"
+expect_output = ['Received: "h-row border-b border-border px-3 wrap-anywhere"']
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/components/organisms/SiteList.tsx"
+old = '''  return { text: site.agent ?? "", muted: true };'''
+new = '''  return { text: site.agent ?? "", muted: false };'''
+
+[[mutation]]
+name = "담지 않은 사이트를 담지 않음으로 적지 않으면 위젯 테스트 페이지 칸의 사례가 빨갛다"
+runner = "pages"
+tests = ["apps/widget-admin-ui/components/pages/SitesPage.test.tsx"]
+expect = "red"
+expect_output = ["expected '' to be '담지 않음'"]
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/components/organisms/SiteList.tsx"
+old = '''    return { content: "담지 않음", muted: true };'''
+new = '''    return { content: "", muted: true };'''
+
+[[mutation]]
+name = "신원 확인 방식의 이름을 로그인과 둘 다에서 바꾸면 값이 있을 때의 사례가 빨갛다"
+runner = "pages"
+tests = ["apps/widget-admin-ui/components/pages/SitesPage.test.tsx"]
+expect = "red"
+expect_output = ['+     "로그인",']
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/components/organisms/SiteList.tsx"
+old = '''  both: "둘 다",'''
+new = '''  both: "로그인",'''
+
+[[mutation]]
+name = "바꾼 기록이 없는 줄에 시각 자리를 채우면 비어 보여야 하는 사례가 빨갛다"
+runner = "pages"
+tests = ["apps/widget-admin-ui/components/pages/SitesPage.test.tsx"]
+expect = "red"
+expect_output = ["expected '-' to be ''"]
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/components/organisms/SiteList.tsx"
+old = '''  if (site.last_changed_at === null) {
+    return null;
+  }'''
+new = '''  if (site.last_changed_at === null) {
+    return <>-</>;
+  }'''
+
+[[mutation]]
+name = "사이트 이름을 주소 조각으로 부호화하지 않으면 이름의 특수 글자 사례가 빨갛다"
+runner = "pages"
+tests = ["apps/widget-admin-ui/components/pages/SitesPage.test.tsx"]
+expect = "red"
+expect_output = ['Received: "/sites/a b/c"']
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/components/organisms/SiteList.tsx"
+old = '''  return `/sites/${encodeURIComponent(name)}`;'''
+new = '''  return `/sites/${name}`;'''
+
+[[mutation]]
+name = "빈 목록을 가르는 조건을 어긋나게 하면 빈 목록의 사례가 빨갛다"
+runner = "pages"
+tests = ["apps/widget-admin-ui/components/pages/SitesPage.test.tsx"]
+expect = "red"
+expect_output = ['Unable to find role="heading" and name "등록된 사이트가 없다"']
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/components/organisms/SiteList.tsx"
+old = '''data.length === 0 ? ('''
+new = '''data.length === -1 ? ('''
+
+[[mutation]]
+name = "새로 고침 단추가 다시 받아 오지 않으면 새로 고침의 사례가 빨갛다"
+runner = "pages"
+tests = ["apps/widget-admin-ui/components/pages/SitesPage.test.tsx"]
+expect = "red"
+expect_output = ["expected [ 'help-center', 'demo' ] to deeply equal [ 'help-center', 'demo', 'shop' ]"]
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/hooks/queries/sites/index.ts"
+old = '''    void mutate();'''
+new = '''    void 0;'''
+
+[[mutation]]
+name = "실패했을 때 보인 줄을 지우지 않으면 다시 읽다 실패한 사례가 빨갛다"
+runner = "pages"
+tests = ["apps/widget-admin-ui/components/pages/SitesPage.test.tsx"]
+expect = "red"
+expect_output = ["expected <table …(1)>…(2)</table> to be null"]
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/components/organisms/SiteList.tsx"
+old = '''{error !== undefined || data === undefined ? null : data.length === 0 ? ('''
+new = '''{data === undefined ? null : data.length === 0 ? ('''
+
+[[mutation]]
+name = "처음 받아 오는 동안 진행 표시를 빼면 읽는 중의 사례가 빨갛다"
+runner = "pages"
+tests = ["apps/widget-admin-ui/components/pages/SitesPage.test.tsx"]
+expect = "red"
+expect_output = ['Unable to find role="progressbar" and name "사이트 목록을 불러오는 중"']
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/components/organisms/SiteList.tsx"
+old = '''      {shown ? null : <Progress label="사이트 목록을 불러오는 중" />}'''
+new = '''      {shown ? null : null}'''
+
+[[mutation]]
+name = "서버의 요청 식별자를 알림에서 빼면 받지 못했을 때의 사례가 빨갛다"
+runner = "pages"
+tests = ["apps/widget-admin-ui/components/pages/SitesPage.test.tsx"]
+expect = "red"
+expect_output = ["Expected: \"req-0042\""]
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/api/failure/index.ts"
+old = '''    return { message: cause.message, requestId: cause.envelope?.request_id ?? null };'''
+new = '''    return { message: cause.message, requestId: null };'''
+
+[[mutation]]
+name = "다시 받아 오는 동안 새로 고침 단추를 불러오는 중으로 두지 않으면 다시 받는 중의 사례가 빨갛다"
+runner = "pages"
+tests = ["apps/widget-admin-ui/components/pages/SitesPage.test.tsx"]
+expect = "red"
+expect_output = ["expected null to be 'true'"]
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/components/organisms/SiteList.tsx"
+old = '''<Button variant="secondary" loading={refreshing} onClick={onRefresh}>'''
+new = '''<Button variant="secondary" loading={false} onClick={onRefresh}>'''
+
+[[mutation]]
+name = "머리의 사이트 수를 어긋나게 하면 머리의 사례가 빨갛다"
+runner = "pages"
+tests = ["apps/widget-admin-ui/components/pages/SitesPage.test.tsx"]
+expect = "red"
+expect_output = ["Unable to find an element with the text: 2"]
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/components/organisms/SiteList.tsx"
+old = '''<span className="text-body text-text-muted">{data.length}</span>'''
+new = '''<span className="text-body text-text-muted">{data.length + 1}</span>'''
+
+[[mutation]]
+name = "좁은 폭 카드의 에이전트 칸에 다른 값을 적으면 카드의 사례가 빨갛다"
+runner = "pages"
+tests = ["apps/widget-admin-ui/components/pages/SitesPage.test.tsx"]
+expect = "red"
+expect_output = ['Expected: "support-bot"']
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/components/organisms/SiteList.tsx"
+old = '''<span className={MONO}>{site.agent}</span>'''
+new = '''<span className={MONO}>{site.name}</span>'''

@@ -62,6 +62,8 @@ from widget_admin.database import (
     parse_database_url,
 )
 from widget_admin.exit_codes import EXIT_FAILED, EXIT_FINISHED
+from widget_admin.operator_login import AGENT_OS_URL_ENV, parse_agent_os_url
+from widget_admin.portal_check import PORTAL_URL_ENV, parse_portal_url
 from widget_admin.server import create_app
 
 DEFAULT_HOST = "127.0.0.1"
@@ -69,13 +71,13 @@ DEFAULT_PORT = 8100
 # 데이터베이스 주소도 환경 변수로만 들어온다. 비밀번호가 든 값이라 명령줄 인자로 받지 않는다.
 DATABASE_URL_ENV = "WIDGET_ADMIN_DATABASE_URL"
 # 바인딩을 허용하는 주소 전부. 진단에 그대로 실려서, 순서가 실행마다 달라지면 운영자가 읽는 문장이
-# 달라진다. Agent OS 의 `serve`(`agent_os.main`)와 관리 화면, 위젯, 위젯 테스트 페이지가 같은 목록과
-# 같은 예외를 따로 든다. 바꾸면 다섯을 함께 고치고, 같은 판정을 내는지는
+# 달라진다. Agent OS 의 `serve`(`agent_os.main`)와 관리 화면, 위젯, 위젯 테스트 페이지, 위젯 관리
+# 화면이 같은 목록과 같은 예외를 따로 든다. 바꾸면 여섯을 함께 고치고, 같은 판정을 내는지는
 # `tests/fixtures/container_network/cases.json` 이 잠근다.
 LOOPBACK_HOSTS = ("127.0.0.1", "::1")
 # 루프백 규칙의 예외. 둘이 함께 있을 때만 `0.0.0.0` 하나가 더 허용된다. 표지 파일은 이미지를 지을 때
 # root 소유로 굽고(앱 사용자는 만들 수 없고 개발 PC 에는 그 경로가 없다) "이미지 안에서만"을,
-# compose 가 주는 환경 변수가 "명시적"을 맡는다. 이름과 경로는 다섯 프로세스가 같은 것을 쓴다.
+# compose 가 주는 환경 변수가 "명시적"을 맡는다. 이름과 경로는 여섯 프로세스가 같은 것을 쓴다.
 IMAGE_MARKER = Path("/etc/agent-os/image")
 CONTAINER_NETWORK_ENV = "AGENT_OS_CONTAINER_NETWORK"
 CONTAINER_NETWORK_HOST = "0.0.0.0"
@@ -121,6 +123,26 @@ UNREADABLE_DATABASE_URL_DIAGNOSTIC = (
     " postgresql://계정:비밀번호@호스트:포트/데이터베이스 꼴이어야 합니다.\n"
     "  값에는 비밀번호가 들어 있어 여기 찍지 않습니다. 비밀번호에 @ 가 들면 주소를 읽지 못하므로,"
     " 비밀번호는 영문자와 숫자만 씁니다."
+)
+# Agent OS 서버의 주소의 진단도 높임말이고 데이터베이스 주소의 글과 같은 꼴이다. 값이 없는 것과 읽지
+# 못한 것을 한 글로 말한다. 주소에 사용자 정보가 들 수 있어 값은 싣지 않는다(원칙 V).
+NO_AGENT_OS_URL_DIAGNOSTIC = (
+    f"{AGENT_OS_URL_ENV} 이 비어 있거나 읽지 못했습니다. widget-admin 의 serve 는 로그인을 확인할"
+    " Agent OS 서버의 주소가 있어야 뜹니다.\n"
+    "  http:// 나 https:// 로 시작하는 서버의 주소 하나여야 하고,"
+    " 경로, 사용자 정보, 쿼리, 조각은 들 수 없습니다. 값은 여기 찍지 않습니다.\n"
+    "  단독 배포에서는 compose 가 이 값을 줍니다."
+)
+
+
+# 환경 변수에 값이 있는데 읽지 못했다는 표지. 주소는 `http://` 로 시작하므로 이 값과 겹치지 않는다.
+UNREADABLE_PORTAL_URL = "unreadable"
+UNREADABLE_PORTAL_URL_DIAGNOSTIC = (
+    f"{PORTAL_URL_ENV} 을 읽지 못했습니다. 위젯 테스트 페이지의 서버의 주소는 선택 값이지만"
+    " 적었으면 읽을 수 있어야 뜹니다.\n"
+    "  http:// 나 https:// 로 시작하는 서버의 주소 하나여야 하고,"
+    " 경로, 사용자 정보, 쿼리, 조각은 들 수 없습니다. 값은 여기 찍지 않습니다.\n"
+    "  단독 배포에서는 compose 가 이 값을 줍니다."
 )
 
 
@@ -203,13 +225,19 @@ def _serve(host: str, port: int, backups: Path) -> int:
     지어 앱에 넘기기만 한다. 닿는지와 표의 판은 앱의 수명이 열릴 때 가장 바깥 미들웨어가 본다.
     """
     database_url = _read_database_url()
+    agent_os_url = _read_agent_os_url()
+    portal_url = _read_portal_url()
     problems: list[str] = []
     binding = binding_problem(host, str(port), _container_network())
     if binding is not None:
         problems.append(binding)
     if isinstance(database_url, str):
         problems.append(database_url)
-    if problems or isinstance(database_url, str):
+    if agent_os_url is None:
+        problems.append(_agent_os_url_problem())
+    if portal_url == UNREADABLE_PORTAL_URL:
+        problems.append(UNREADABLE_PORTAL_URL_DIAGNOSTIC)
+    if problems or isinstance(database_url, str) or agent_os_url is None:
         sys.stderr.write("".join(f"{problem}\n" for problem in problems))
         return EXIT_FAILED
     # 서버 잠금은 설정을 다 확인한 뒤, 소켓을 열기 전에 쥔다(명세 "한 번에 하나")
@@ -220,7 +248,12 @@ def _serve(host: str, port: int, backups: Path) -> int:
     try:
         _sweep_on_start(volume)
         uvicorn.run(
-            create_app(database=_build_database(database_url), stderr=sys.stderr),
+            create_app(
+                database=_build_database(database_url),
+                stderr=sys.stderr,
+                agent_os_url=agent_os_url,
+                portal_url=None if portal_url == UNREADABLE_PORTAL_URL else portal_url,
+            ),
             host=host,
             port=port,
             timeout_graceful_shutdown=SHUTDOWN_GRACE_SECONDS,
@@ -271,6 +304,33 @@ def _read_database_url() -> DatabaseUrl | str:
     if url is None:
         return UNREADABLE_DATABASE_URL_DIAGNOSTIC
     return url
+
+
+def _read_agent_os_url() -> str | None:
+    """환경 변수의 Agent OS 서버 주소를 읽는다. 읽었으면 주소, 없거나 못 읽었으면 `None`.
+
+    `serve` 만 읽는다. 로그인 확인이 이 주소로 가고, `migrate` 와 백업 명령은 Agent OS 를 부르지
+    않는다. 값이 없는 것과 읽지 못한 것은 같은 진단으로 멈춘다. 둘 다 운영자가 같은 자리를 고친다.
+    """
+    return parse_agent_os_url(os.environ.get(AGENT_OS_URL_ENV, ""))
+
+
+def _read_portal_url() -> str | None:
+    """환경 변수의 위젯 테스트 페이지의 서버 주소를 읽는다. 없으면 `None`, 읽지 못하면 표지.
+
+    `serve` 만 읽는다. 사이트가 위젯 테스트 페이지에서 열리는지 묻는 주소이고 없어도 뜬다(없으면
+    열림을 "확인하지 못했다"로 답한다). 적었는데 읽지 못한 값은 운영자가 잘못 적은 것이라 뜨지
+    않는다.
+    """
+    value = os.environ.get(PORTAL_URL_ENV, "").strip()
+    if not value:
+        return None
+    return parse_portal_url(value) or UNREADABLE_PORTAL_URL
+
+
+def _agent_os_url_problem() -> str:
+    """Agent OS 서버의 주소가 없거나 읽지 못했을 때의 멈출 때의 글. 값은 싣지 않는다."""
+    return NO_AGENT_OS_URL_DIAGNOSTIC
 
 
 def _build_database(url: DatabaseUrl) -> WidgetAdminDatabase:

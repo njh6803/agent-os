@@ -1,0 +1,202 @@
+===== test =====
+$ vitest run "--reporter=default" "--reporter=json" "--outputFile.json=C:\\project\\agent\\.claude\\worktrees\\precommit-slow-run-breakdown\\.scratch\\harness\\probes\\precommit_run_breakdown\\results\\web_old17e80b3_20261214-043549_vitest.json"
+Plugin "vitest:mocks:interceptor" defines Vite-specific hooks (configureServer) in a plugin returned from applyToEnvironment. These hooks will be ignored.
+
+ RUN  v5.0.2 C:/project/old-web-17e80b3/web
+
+ ✓ |storybook (chromium)| src/styles/DesignTokens.stories.tsx (8 tests) 1195ms
+   ✓ 여덟 벌 모두 쓰임새 토큰 23개가 풀리고 명암비 짝 43개가 기준을 넘으며 주 버튼이 테마의 갈래이고 글꼴과 모서리는 테마마다 같다 472ms
+ ✓ |storybook (chromium)| src/components/molecules/TextField.stories.tsx (14 tests) 1247ms
+ ✓ |storybook (chromium)| src/components/molecules/Alert.stories.tsx (12 tests) 1010ms
+ ✓ |storybook (chromium)| src/components/atoms/Button.stories.tsx (17 tests) 1118ms
+ ✓ |storybook (chromium)| src/components/molecules/Switch.stories.tsx (8 tests) 724ms
+ ✓ |storybook (chromium)| src/components/atoms/IconButton.stories.tsx (13 tests) 837ms
+ ✓ |storybook (chromium)| src/components/atoms/Progress.stories.tsx (5 tests) 400ms
+ ✓ |storybook (chromium)| src/testing/Checks.stories.tsx (5 tests) 112ms
+ ✓ |storybook (chromium)| src/components/atoms/StatusBadge.stories.tsx (7 tests) 500ms
+ ✓ |storybook (chromium)| src/components/atoms/Card.stories.tsx (6 tests) 517ms
+ ✓ |storybook (chromium)| src/components/atoms/Icon.stories.tsx (6 tests) 551ms
+ ✓ |storybook (chromium)| src/Entrypoints.stories.tsx (1 test) 141ms
+ ✓ |node| eslint.config.test.ts (61 tests) 57573ms
+   ✓ 실제 생성 클라이언트 자리 (4)
+     ✓ 커밋된 생성물은 판정 범위 안이고 아무것도 보고되지 않는다 1262ms
+   ✓ 실제 관리 화면 자리 (5)
+     ✓ app/ 이 next 와 react 를 import 하는 것은 아무것도 보고되지 않는다 13474ms
+     ✓ 앱의 요청 함수 자리에서 openapi-fetch 로 클라이언트를 직접 만들면 빨갛다 343ms
+   ✓ 끄기 주석 (2)
+     ✓ 끄기 주석이 끄려던 위반은 verify 의 린트 명령에서 그대로 보고되고 빨갛다 15149ms
+     ✓ 가릴 위반이 없는 끄기 주석 하나만으로도 verify 의 린트 명령은 빨갛다 10568ms
+ ✓ |node| packages/api-client/src/stream.test.ts (26 tests) 26ms
+ ✓ |node| tools/check-tsconfig.test.ts (14 tests) 1874ms
+   ✓ 한 tsconfig 의 판정 (9)
+     ✓ strict 계열 목록은 TypeScript 가 strict 로 켜는 플래그와 같다 603ms
+   ✓ web 워크스페이스 (5)
+     ✓ CLI 진입점이 임시 트리의 빨강을 출력하고 1 로 끝난다 646ms
+ ✓ |node| apps/admin/tools/loopback.test.ts (23 tests) 10ms
+ ✓ |node| tools/generate-api-client.test.ts (6 tests) 6300ms
+   ✓ 생성물 최신성 (3)
+     ✓ 이 저장소의 생성물은 루트 openapi.json 에서 다시 생성한 것과 바이트까지 같다 806ms
+     ✓ openapi.json 의 설명 한 줄을 바꾼 사본에서 최신성 검사가 빨갛고 다시 생성하라고 말한다 2541ms
+     ✓ 최신성 검사는 어긋남을 찾아도 커밋된 생성물을 고쳐 쓰지 않는다 2947ms
+ ✓ |node| apps/admin/tools/start.spawn.test.ts (2 tests) 699ms
+   ✓ 루프백이 아닌 호스트로 띄우면 포트를 열지 않고 실패 종료 코드로 끝난다 321ms
+   ✓ 포트를 주지 않으면 SSH 포트 포워딩 안내는 next 가 쓸 PORT 를 싣는다 376ms
+ ✓ |node| apps/admin/tools/start.test.ts (8 tests) 10ms
+ ✓ |node| apps/admin/next.config.test.ts (5 tests) 42ms
+ ✓ |node| tools/visual.test.ts (3 tests) 63ms
+ ✓ |node| packages/api-client/src/clients.test.ts (2 tests) 44ms
+ ✓ |node| apps/admin/tools/next-version.test.ts (1 test) 12ms
+(node:48796) TimeoutNaNWarning: NaN is not a number.
+Timeout duration was set to 1.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ |pages| apps/admin/components/pages/HomePage.test.tsx (40 tests) 25889ms
+   ✓ 관리 토큰 (9)
+     ✓ 넣은 관리 토큰이 확인 요청의 Authorization 에 실리고 받아들여지면 플러그인 목록이 보인다 711ms
+     ✓ 확인 요청이 401 이면 관리 토큰이 거부됐다를 보이고 토큰을 저장하지 않는다 631ms
+     ✓ 받아들여진 관리 토큰과 넣은 채널 토큰은 sessionStorage 에만 남고 그 밖의 상태는 저장되지 않는다 921ms
+     ✓ 같은 탭에서 새로 고쳐도 관리 토큰을 다시 넣지 않는다 498ms
+     ✓ 관리 요청이 401 을 받으면 관리 토큰을 지우고 입력 화면으로 돌아가 거부됐다고 말한다 548ms
+     ✓ 지운 토큰의 늦은 401 은 그 사이 넣은 새 토큰의 목록에 섞이지 않고 새 토큰을 내려놓지 않는다 1448ms
+     ✓ 토큰 지우기를 누르면 관리 토큰이 사라지고 입력 화면으로 돌아간다 559ms
+     ✓ 관리 토큰이 주소에도 화면의 글자에도 콘솔에도 나오지 않는다 1136ms
+   ✓ 채널 토큰 (7)
+     ✓ 채널 토큰을 넣어도 확인 요청을 보내지 않고 넣었다고만 말한다 1045ms
+     ✓ 채널 토큰을 넣어도 관리 요청에는 관리 토큰만 실린다 968ms
+     ✓ 같은 탭에서 새로 고쳐도 채널 토큰을 다시 넣지 않는다 893ms
+     ✓ 관리 요청이 401 을 받으면 관리 토큰만 지우고 채널 토큰은 sessionStorage 에 남는다 1018ms
+     ✓ 관리 토큰이 거부돼 넣는 자리로 돌아가도 남은 채널 토큰을 토큰 지우기로 지울 수 있다 1156ms
+     ✓ 토큰 지우기를 누르면 두 토큰이 모두 사라진다 1432ms
+     ✓ 채널 토큰이 주소에도 화면의 글자에도 콘솔에도 나오지 않는다 945ms
+   ✓ 플러그인 목록 (8)
+     ✓ 플러그인이 종류별로 묶여 켜짐과 함께 보인다 594ms
+     ✓ 표지 행은 읽을 수 없는 이유를 글자로 보인다 422ms
+     ✓ 행마다 그 플러그인을 여는 링크가 있고 표지 행도 그렇다 441ms
+     ✓ 스킬과 모델 행에만 로더가 생기기 전에는 효과가 없다가 보인다 450ms
+     ✓ 운영자 파일이 깨지면 목록 대신 봉투의 메시지와 추적 식별자가 보인다 446ms
+     ✓ 이미 보인 목록도 다시 읽다 실패하면 옛 행을 지우고 실패를 보인다 551ms
+     ✓ 네트워크 실패도 중계가 상류에 닿지 못한 것도 서버에 닿지 못했다로 보인다 547ms
+     ✓ 관리 토큰을 확인하다 서버에 닿지 못하면 그렇게 말하고 토큰을 저장하지 않는다 446ms
+   ✓ 켜고 끄기 (10)
+     ✓ 스위치를 누르면 관리 토큰을 실은 PUT 이 끄기를 보내고 204 뒤에 다시 읽은 목록이 꺼짐을 보인다 588ms
+     ✓ 꺼진 행의 스위치를 누르면 켜기를 보낸다 527ms
+     ✓ 다시 읽을 때까지 스위치는 뒤집히지 않은 채 막혀 있고 그동안의 누름은 요청을 더 보내지 않는다 868ms
+     ✓ 켜고 끄기가 실패하면 메시지와 추적 식별자를 보이고 스위치는 다시 읽은 값이다 551ms
+     ✓ 그 사이 플러그인이 사라져 404 이면 다시 읽은 목록에 그 행이 없어도 메시지가 남는다 473ms
+     ✓ 다음 켜고 끄기를 시작하면 앞의 실패가 걷힌다 656ms
+     ✓ 표지 행도 끌 수 있다 567ms
+     ✓ 켜고 끄기가 401 을 받으면 관리 토큰을 지우고 입력 화면으로 돌아가며 목록을 다시 읽지 않는다 635ms
+     ✓ 켜고 끈 뒤 다시 읽기도 실패하면 스위치 대신 목록의 실패가 보인다 605ms
+     ✓ 켜고 끈 뒤 전에 열어 본 그 플러그인을 다시 열면 옛 켜짐 없이 새로 읽는다 557ms
+   ✓ 새로 고침과 상태 (6)
+     ✓ 새로 고침 버튼이 목록을 다시 읽는다 573ms
+     ✓ 처음 불러오는 중에는 자리표시가 보이고 다시 확인하는 동안에는 이미 보인 행이 남는다 678ms
+(node:23748) TimeoutNaNWarning: NaN is not a number.
+Timeout duration was set to 1.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ |pages| apps/admin/components/pages/RunPage.decision.test.tsx (24 tests) 28293ms
+   ✓ 결정 자리 (8)
+     ✓ 채널 토큰이 없으면 멈춘 실행에도 결정 자리가 없고 채널 토큰을 넣는 자리가 있다 900ms
+     ✓ 채널 토큰을 넣으면 멈춘 실행에 결정 자리가 서고 무엇을 승인하는지 도구와 인자가 보인다 1137ms
+     ✓ 결정 자리는 승인자가 serve 를 띄운 OS 사용자로 기록된다고 말한다 1134ms
+     ✓ 끝난 실행에는 채널 토큰이 있어도 결정 자리가 없다 1148ms
+     ✓ 형식 1 트레이스는 멈춰 있어도 결정 자리가 없고 재개할 수 없다는 말 하나만 있다 1117ms
+     ✓ 형식 3 트레이스의 멈춘 실행에도 결정 자리가 선다 1126ms
+     ✓ 최종 사용자의 멈춘 실행에는 채널 토큰이 있어도 결정 자리가 없고 결정은 그 사람만 낸다는 말 하나가 있다 1149ms
+     ✓ 최종 사용자의 실행에서도 주체는 구분자 `|` 를 든 글자 그대로 이벤트에 보인다 566ms
+   ✓ 허가와 거부 (4)
+     ✓ 허가는 채널 토큰만 싣고 판별자와 트레이스 상세에서 읽은 자리를 보낸다 1251ms
+     ✓ 거부는 사유가 비어 있거나 공백뿐이면 보낼 수 없다 1266ms
+     ✓ 거부는 적은 사유를 다듬어 판별자와 자리와 함께 보낸다 1421ms
+     ✓ 거부가 422 를 받으면 violations 를 사유 옆에 보인다 1303ms
+   ✓ 재개 스트림 (6)
+     ✓ 재개된 실행의 이벤트가 스트림이 닫히기 전에 받는 대로 트레이스 아래에 붙고 그동안 결정 버튼이 막힌다 1333ms
+     ✓ 재개 스트림이 결말로 끝나면 트레이스를 다시 읽고 그 기록으로 보인다 1452ms
+     ✓ 재개 스트림이 결말 없이 끊겨도 결정을 다시 보내지 않고 트레이스를 다시 읽으며 끊겼다고 말한다 1280ms
+     ✓ 다시 읽은 트레이스가 새 일시정지에서 끝나면 새 자리로 결정 자리가 다시 서고 그 자리로 결정한다 1728ms
+     ✓ 술어를 지나지 못한 프레임은 원문 그대로 보이고 뒤의 프레임도 계속 붙는다 1267ms
+     ✓ 재개 스트림 도중에 떠났다가 돌아오면 떠난 결정은 스트림이 끝나도 트레이스를 다시 읽지 않는다 1477ms
+   ✓ 409 와 꺼짐 (5)
+     ✓ 409 면 봉투의 메시지를 보이고 트레이스와 플러그인 목록을 다시 읽어 지금의 일시정지를 보인다 1177ms
+     ✓ 에이전트가 꺼졌으면 결정 버튼이 막히고 꺼진 에이전트가 보인다 1236ms
+     ✓ 에이전트가 쓰는 MCP 가 꺼졌으면 결정 버튼이 막히고 꺼진 MCP 가 보인다 1152ms
+     ✓ 에이전트 행이 표지면 미리 알 수 없어 결정 버튼을 막지 않는다 1229ms
+   ✓ 채널 토큰의 거부 (1)
+     ✓ 결정이 401 을 받으면 채널 토큰만 지우고 채널 토큰이 거부됐다고 말하며 관리 화면은 그대로 쓴다 1155ms
+(node:83788) TimeoutNaNWarning: NaN is not a number.
+Timeout duration was set to 1.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ |pages| apps/admin/components/pages/RunsPage.test.tsx (26 tests) 14670ms
+   ✓ 실행 목록 (14)
+     ✓ 행이 서버가 준 순서 그대로 보이고 화면이 다시 정렬하지 않는다 925ms
+     ✓ 처음에는 전부를 읽고 질의에 상태도 커서도 싣지 않는다 598ms
+     ✓ 상태로 거르면 질의에 그 상태가 실리고 그 상태의 행만 보인다 634ms
+     ✓ 상태 넷의 거르기가 저마다의 상태를 싣는다 822ms
+     ✓ 다음 쪽이 있으면 더 보기가 앞 쪽의 커서를 싣고 행을 뒤에 잇는다 589ms
+     ✓ 거른 채로 더 보면 상태와 커서가 함께 실린다 609ms
+     ✓ 다음 쪽이 없으면 더 보기가 없다 522ms
+     ✓ 상태의 이름은 용어집의 말이고 실행 중은 어디에도 없다 558ms
+     ✓ 멈춘 실행은 상태가 두드러져 목록에서 바로 알아본다 512ms
+     ✓ 요약 행은 에이전트와 주체와 시각을 보인다 500ms
+     ✓ 읽을 수 없는 트레이스의 행은 실행 식별자와 이유를 보인다 447ms
+     ✓ 행마다 그 실행을 여는 링크가 있고 읽을 수 없는 트레이스의 행도 그렇다 512ms
+     ✓ 실행이 없으면 없다고 말한다 464ms
+     ✓ 머리에 플러그인 목록과 실행 목록으로 가는 링크가 있다 473ms
+   ✓ 실행 목록의 새로 고침과 에러 (12)
+     ✓ 새로 고침 버튼이 목록을 다시 읽는다 527ms
+     ✓ 더 본 뒤의 새로 고침은 커서가 그대로여도 본 쪽을 모두 다시 읽는다 670ms
+     ✓ 다음 쪽을 읽는 동안에는 더 보기가 막혀 있다 648ms
+     ✓ 더 본 뒤의 새로 고침은 본 쪽을 모두 다시 읽고 다음 쪽은 새로 읽은 커서로 잇는다 660ms
+     ✓ 처음 불러오는 중에는 자리표시가 보이고 다시 확인하는 동안에는 이미 보인 행이 남는다 603ms
+     ✓ 이미 보인 목록도 다시 읽다 실패하면 옛 행을 지우고 봉투의 메시지와 추적 식별자를 보인다 550ms
+     ✓ 목록을 읽다 401 을 받으면 관리 토큰을 지우고 입력 화면으로 돌아가 거부됐다고 말한다 493ms
+     ✓ 네트워크 실패는 서버에 닿지 못했다로 보인다 476ms
+     ✓ 지운 토큰의 늦은 401 은 그 사이 넣은 새 토큰의 목록에 섞이지 않고 새 토큰을 내려놓지 않는다 1321ms
+ ✓ |pages| apps/admin/components/pages/RunPage.test.tsx (25 tests) 13525ms
+   ✓ 실행 하나 (25)
+     ✓ 목록을 거치지 않고 곧장 열어도 그 실행의 트레이스 하나만 읽어 선다 951ms
+     ✓ 이벤트가 쓴 순서대로 전부 보인다 542ms
+     ✓ 종류별 필드가 들어온 모양 그대로 글자로 보인다 526ms
+     ✓ 필드의 이름은 용어집의 말과 계약의 이름을 함께 보인다 525ms
+     ✓ 앞 실행과 요약이 덮는 끝은 그 실행의 상세로 가는 링크이고 주소는 인코딩한 식별자다 505ms
+     ✓ 이어 가지 않은 실행의 앞 실행은 링크가 아니라 글자다 489ms
+     ✓ 앞 실행이 . 이면 주소가 /runs/ 밖으로 풀리므로 링크가 아니라 글자다 522ms
+     ✓ 앞 실행이 .. 이면 주소가 /runs/ 밖으로 풀리므로 링크가 아니라 글자다 461ms
+     ✓ 요약 이벤트의 필드는 용어집의 말과 계약의 이름을 함께 보이고 글과 토큰 수는 글자다 470ms
+     ✓ 인자와 도구 호출 같은 JSON 값은 들여 적은 글자로 보인다 576ms
+     ✓ 마스킹된 인자는 *** 로 보인다 474ms
+     ✓ 모르는 종류의 이벤트는 원문 문자열을 그대로 보인다 440ms
+     ✓ 형식 1 트레이스는 읽을 수 있지만 재개할 수 없다고 말한다 469ms
+     ✓ 형식 2 트레이스에는 재개할 수 없다는 말이 없다 436ms
+     ✓ 형식 3 트레이스에는 재개할 수 없다는 말이 없다 497ms
+     ✓ 트레이스에 든 HTML 은 글자 그대로 보이고 요소로 그려지지 않는다 547ms
+     ✓ 없는 실행을 열면 404 봉투의 메시지와 추적 식별자가 보인다 460ms
+     ✓ 읽을 수 없는 트레이스를 열면 500 봉투의 메시지와 추적 식별자가 보인다 438ms
+     ✓ 트레이스를 읽다 401 을 받으면 관리 토큰을 지우고 입력 화면으로 돌아가 거부됐다고 말한다 458ms
+     ✓ 지운 토큰의 늦은 401 은 그 사이 넣은 새 토큰의 트레이스에 섞이지 않고 새 토큰을 내려놓지 않는다 1229ms
+     ✓ 새로 고침 버튼이 그 트레이스를 다시 읽는다 558ms
+     ✓ 이미 보인 트레이스도 다시 읽다 실패하면 이벤트를 지우고 실패를 보인다 599ms
+     ✓ 주소의 조각이 인코딩된 채로 와도 풀어서 보이고 요청은 한 번만 인코딩한다 442ms
+     ✓ 풀 수 없는 주소의 조각이면 요청을 보내지 않고 그렇다고 말한다 422ms
+     ✓ 실행 목록으로 돌아가는 링크가 있다 476ms
+ ✓ |pages| apps/admin/components/pages/PluginPage.test.tsx (12 tests) 8703ms
+   ✓ 플러그인 하나 (12)
+     ✓ 읽히는 플러그인을 열면 켜짐과 들여 적은 매니페스트가 통째로 보인다 1019ms
+     ✓ 매니페스트를 읽을 수 없는 플러그인을 열면 500 봉투의 경로와 이유와 추적 식별자가 보인다 521ms
+     ✓ 없는 이름을 열면 404 봉투의 메시지가 보인다 589ms
+     ✓ 플러그인 하나를 읽다 401 을 받으면 관리 토큰을 지우고 입력 화면으로 돌아가 거부됐다고 말한다 672ms
+     ✓ 새로 고침 버튼이 그 플러그인을 다시 읽는다 733ms
+     ✓ 다시 확인하는 동안에는 이미 보인 매니페스트가 남는다 821ms
+     ✓ 이미 보인 플러그인도 다시 읽다 실패하면 매니페스트를 지우고 실패를 보인다 653ms
+     ✓ 지운 토큰의 늦은 401 은 그 사이 넣은 새 토큰의 플러그인 하나에 섞이지 않고 새 토큰을 내려놓지 않는다 1366ms
+     ✓ 주소의 종류가 플러그인의 종류가 아니면 요청을 보내지 않고 그렇다고 말한다 601ms
+     ✓ 주소의 조각이 인코딩된 채로 와도 풀어서 보이고 요청은 한 번만 인코딩한다 566ms
+     ✓ 풀 수 없는 주소의 조각이면 요청을 보내지 않고 그렇다고 말한다 645ms
+     ✓ 플러그인 목록으로 돌아가는 링크가 있다 498ms
+
+ Test Files  28 passed (28)
+      Tests  380 passed (380)
+   Start at  13:36:03
+   Duration  199.94s (tests 45%, worker 44%, import 5%, environment 4%, setup 2%, transform 1%)
+
+JSON report written to C:/project/agent/.claude/worktrees/precommit-slow-run-breakdown/.scratch/harness/probes/precommit_run_breakdown/results/web_old17e80b3_20261214-043549_vitest.json
+

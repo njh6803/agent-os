@@ -403,7 +403,7 @@ describe("사이트 파일의 경로", () => {
   });
 });
 
-// 사례 표(tests/fixtures/container_network/cases.json)의 듣는 주소. 파이썬의 tests/test_main.py 와 관리 화면, 위젯 미리보기
+// 사례 표(tests/fixtures/container_network/cases.json)의 듣는 주소. 파이썬의 tests/test_main.py 와 관리 화면, 위젯 테스트
 // 페이지의 시험이 같은 표를 읽는다. 표지 파일을 실제로 읽는 길은 이미지를 띄우는 시험(release-image 07·08·09)이 본다.
 describe("컨테이너 네트워크 예외의 사례 표", () => {
   test("표가 판정의 종류를 모두 갖고 있다", () => {

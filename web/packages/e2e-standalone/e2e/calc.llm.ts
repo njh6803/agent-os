@@ -8,12 +8,14 @@ import { expect, test } from "@playwright/test";
 import { signedDirectToken } from "./direct.ts";
 import { Compose } from "./docker.ts";
 import { CALC_AGENT, deployment, ORIGIN } from "./env.ts";
+import { signInOperator } from "./operator.ts";
 
 const ANSWER_MS = 150_000;
 // 429 사례(deployment.e2e.ts)가 토큰 끝점의 상한을 소모했을 수 있어, 끝점이 다시 받을 때까지 기다리는 상한.
 const UNTHROTTLE_MS = 90_000;
 
 test("최종 사용자의 요청 하나에 계산 에이전트가 이미지 안의 MCP 서버와 실제 모델로 답한다", async ({
+  context,
   page,
   request,
 }) => {
@@ -39,7 +41,8 @@ test("최종 사용자의 요청 하나에 계산 에이전트가 이미지 안�
 
   const traces = await compose.inService("serve", ["sh", "-c", "cat /data/traces/*.jsonl"]);
   expect(traces).toContain('"type":"llm_called"');
-  // 화면 쪽도 같은 배치로 열린다. 위젯 미리보기 페이지가 계산 사이트를 그린다.
+  // 화면 쪽도 같은 배치로 열린다. 운영자로 들어간 브라우저에서 위젯 테스트 페이지가 계산 사이트를 그린다.
+  await signInOperator(context, request);
   await page.goto(`${ORIGIN}/portal/?site=calc`);
   await expect(page.locator("agent-os-widget")).toHaveAttribute("agent", CALC_AGENT);
 });

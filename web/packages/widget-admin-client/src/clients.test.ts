@@ -4,7 +4,8 @@
 // openapi-fetch 는 클라이언트를 만들 때 전역 fetch 를 쥐므로, 가짜는 만들기 전에 건다.
 
 import { afterEach, expect, test, vi } from "vitest";
-import { createPublicClient } from "./clients";
+import { createOperatorClient, createPublicClient } from "./clients";
+import { createInternalClient } from "./internal";
 
 const requests: Request[] = [];
 
@@ -90,4 +91,93 @@ test("404 봉투는 error 로 돌아오고 data 는 없다", async () => {
     violations: [],
     request_id: "r-1",
   });
+});
+
+// 운영자용 클라이언트(portal-admin 티켓 03). 위젯 관리 화면이 같은 출처의 중계(`/operator/` 아래)로 부른다. 공개 경로용과 달리
+// 브라우저가 로그인 쿠키를 같은 출처의 요청에 스스로 싣게 둔다.
+
+test("운영자용 클라이언트는 지금 누구인지를 GET 으로 기준 주소 아래 /operator/me 에 묻는다", async () => {
+  stubFetch();
+
+  await createOperatorClient(WIDGET_ADMIN).GET("/operator/me");
+
+  expect(requests[0]?.method).toBe("GET");
+  expect(requests[0]?.url).toBe("https://admin.example/operator/me");
+});
+
+test("운영자용 클라이언트는 갱신을 POST 로 기준 주소 아래 /operator/refresh 에 보낸다", async () => {
+  stubFetch();
+
+  await createOperatorClient(WIDGET_ADMIN).POST("/operator/refresh");
+
+  expect(requests[0]?.method).toBe("POST");
+  expect(requests[0]?.url).toBe("https://admin.example/operator/refresh");
+});
+
+test("운영자용 클라이언트는 자격 증명을 끄지 않아 브라우저의 같은 출처 쿠키가 실린다", async () => {
+  stubFetch();
+
+  await createOperatorClient(WIDGET_ADMIN).GET("/operator/me");
+
+  // 요청의 기본값은 same-origin 이다. 공개 경로용 클라이언트의 omit 이 아니다.
+  expect(requests[0]?.credentials).toBe("same-origin");
+});
+
+// 안쪽 길 클라이언트(portal-admin 티켓 15). 위젯 테스트 페이지의 서버가 위젯 관리 서버의 `/internal/` 아래를 부른다. 브라우저가
+// 아니므로 쿠키도 토큰도 싣지 않고, 위젯 관리 서버는 요청 출처 머리(`Sec-Fetch-Site`, `Origin`)가 있는 요청을 거절한다.
+
+const PORTAL_SETTINGS = { sites: [] };
+
+async function 안쪽을_부른다(signal?: AbortSignal): Promise<Request> {
+  vi.stubGlobal("fetch", (input: unknown) => {
+    if (input instanceof Request) {
+      requests.push(input);
+    }
+    return Promise.resolve(Response.json(PORTAL_SETTINGS));
+  });
+  await createInternalClient(WIDGET_ADMIN).GET("/internal/portal-settings", { signal });
+  const request = requests[0];
+  if (request === undefined) {
+    throw new Error("가짜 fetch 가 요청을 받지 못했다");
+  }
+  return request;
+}
+
+test("안쪽 길 클라이언트는 GET 으로 기준 주소 아래 /internal/portal-settings 를 부른다", async () => {
+  const request = await 안쪽을_부른다();
+
+  expect(request.method).toBe("GET");
+  expect(request.url).toBe("https://admin.example/internal/portal-settings");
+});
+
+test("안쪽 길 클라이언트는 자격 증명을 싣지 않는다", async () => {
+  const request = await 안쪽을_부른다();
+
+  expect(request.credentials).toBe("omit");
+});
+
+test("안쪽 길 요청에 토큰 머리를 포함해 머리가 하나도 더해지지 않는다", async () => {
+  const request = await 안쪽을_부른다();
+  const names: string[] = [];
+  request.headers.forEach((_value, name) => names.push(name));
+
+  expect(names).toEqual([]);
+});
+
+test("안쪽 길 호출이 넘긴 신호가 요청에 닿아 신호가 끊기면 요청도 끊긴다", async () => {
+  const controller = new AbortController();
+  const request = await 안쪽을_부른다(controller.signal);
+
+  expect(request.signal.aborted).toBe(false);
+  controller.abort();
+  expect(request.signal.aborted).toBe(true);
+});
+
+test("안쪽 길의 답은 data 로 돌아온다", async () => {
+  vi.stubGlobal("fetch", () => Promise.resolve(Response.json(PORTAL_SETTINGS)));
+
+  const { data, error } = await createInternalClient(WIDGET_ADMIN).GET("/internal/portal-settings");
+
+  expect(data).toEqual(PORTAL_SETTINGS);
+  expect(error).toBeUndefined();
 });

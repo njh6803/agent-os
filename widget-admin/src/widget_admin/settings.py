@@ -79,6 +79,22 @@ class NoticeFullStyle(StrEnum):
     CARD = "card"
 
 
+class ExampleQuestionsStyle(StrEnum):
+    """예시 질문을 보이는 모양."""
+
+    LIST = "list"
+    PILLS = "pills"
+    BAND = "band"
+
+
+class Assurance(StrEnum):
+    """위젯 테스트 페이지가 그 사이트에 어떤 신원 확인을 허락하는가."""
+
+    ANONYMOUS = "anonymous"
+    LOGIN = "login"
+    BOTH = "both"
+
+
 # 칸의 순서가 응답의 열쇠 순서다. 표의 칸 이름과 같은 글자이고, 질의는 이 목록으로 칸을 이름으로
 # 골라 읽는다(`SELECT *` 가 아니다). 표에 칸이 더 생겨도 응답에 새지 않는다.
 COLUMNS = (
@@ -101,6 +117,7 @@ COLUMNS = (
     "hide_mode_switch",
     "login_prompt_style",
     "notice_full_style",
+    "example_questions_style",
 )
 
 
@@ -132,3 +149,4 @@ class WidgetSettings(BaseModel):
     hide_mode_switch: bool
     login_prompt_style: LoginPromptStyle | None
     notice_full_style: NoticeFullStyle | None
+    example_questions_style: ExampleQuestionsStyle | None

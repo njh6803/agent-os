@@ -85,7 +85,7 @@ expect = "red"
 expect_output = ["getByText('출력: <img"]
 
 [[mutation.edit]]
-file = "web/apps/widget/components/organisms/Conversation.tsx"
+file = "web/packages/widget-ui/src/components/organisms/Conversation.tsx"
 old = '''
             <span className="sr-only">출력: </span>
             <Markdown text={outcome.output} />
@@ -140,7 +140,7 @@ expect = "red"
 expect_output = ["Error: expect(locator).toBeVisible() failed", "widget.e2e.ts:243:22"]
 
 [[mutation.edit]]
-file = "web/apps/widget/lib/conversation.ts"
+file = "web/packages/widget-ui/src/lib/conversation.ts"
 old = '''
       return announce(next, "note", `승인이 필요합니다: ${item.tool}`);
 '''

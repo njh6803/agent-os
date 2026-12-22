@@ -1,0 +1,4 @@
+# Vitest JSON 리포트 원본(40MB급). 프로브가 요약만 results/*.jsonl 에 남기므로 원본은 커밋하지 않는다.
+results/*_vitest.json
+results/*_serial*.json
+results/*_parallel*.json

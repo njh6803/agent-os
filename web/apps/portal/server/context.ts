@@ -1,40 +1,49 @@
-// 요청 처리기가 쓰는 값. 시작 검사를 지난 결과(`load.ts`)에서 요청마다 필요한 것만 뽑아 두고, 시계와 식별자 만들기는 인자로
-// 받아 시험이 고정한다(pilot-portal 명세 "HTTP 요청 처리기와 서버").
+// 요청 처리기가 쓰는 값. 시작 검사를 지난 결과(`load.ts`)에서 요청마다 필요한 것만 뽑아 두고, 시계와 식별자 만들기와 바깥 서버를
+// 부르는 길은 인자로 받아 시험이 고정한다(pilot-portal 명세 "HTTP 요청 처리기와 서버"). 사이트의 값은 여기 두지 않는다. 요청마다
+// 위젯 관리 서버에서 받아 오는 것이라 `sites` 가 그 일을 하는 묶음이다(`site-gate.ts`).
 
 import type { KeyObject } from "node:crypto";
+import type { AgentOs } from "./agent-os.ts";
 import type { Assets } from "./assets.ts";
-import type { Assurance } from "./config.ts";
 import type { LoadedPortal } from "./load.ts";
+import { judgeSite, type SiteVerdict } from "./site-check.ts";
+import { createSiteGate, type SiteGate } from "./site-gate.ts";
+import type { PortalSiteSettings, WidgetAdmin } from "./widget-admin.ts";
 
-export interface SiteContext {
-  readonly name: string;
-  readonly issuer: string;
-  /** 사이트 파일의 그 사이트 `audience`. 토큰의 `aud` 가 된다. */
-  readonly audience: string;
-  readonly assurance: Assurance;
-}
-
-/** 요청 처리가 바깥에서 받는 둘. 서버는 실제 시계와 `randomUUID` 를, 시험은 고정한 값을 준다. */
+/** 요청 처리가 바깥에서 받는 넷. 서버는 실제 시계와 `randomUUID` 와 두 서버의 클라이언트를, 시험은 고정한 값과 대역을 준다. */
 export interface PortalSources {
+  /** 운영자의 로그인을 묻는 길. 지금 누구인지와 갱신 둘뿐이다. */
+  readonly agentOs: AgentOs;
+  /** 사이트의 값을 받아 오는 길. 위젯 테스트 페이지에 담은 사이트의 목록 하나뿐이다. */
+  readonly widgetAdmin: WidgetAdmin;
   /** 지금. 에포크 밀리초다(`Date.now` 와 같다). */
   readonly now: () => number;
   /** 새 익명 식별자. 소문자 UUID v4 여야 한다. */
   readonly newAnonymousId: () => string;
 }
 
-export interface PortalContext extends PortalSources {
+export interface PortalContext {
   readonly publicOrigin: string;
   readonly kid: string;
   /** 시작 때 읽어 둔 개인 키. 모든 사이트의 토큰에 서명한다. */
   readonly privateKey: KeyObject;
-  readonly sites: readonly SiteContext[];
+  /** 요청마다 위젯 관리 서버에서 사이트를 받아 판정해 열 수 있는 사이트를 낸다. */
+  readonly sites: SiteGate;
+  /**
+   * 사이트 하나가 열리는지 시작 때 읽은 사이트 파일과 개인 키에 대 본다. `sites` 가 쓰는 판정과 같은 함수다. 위젯 관리 서버가
+   * 요청에 실어 보낸 발급자로 부르는 안쪽 길이 쓴다.
+   */
+  readonly judge: (site: Pick<PortalSiteSettings, "issuer">) => SiteVerdict;
   /** 시작 때 지어 둔 페이지와 정적 파일과 글꼴 표. 요청 처리 중에는 파일을 읽지 않는다. */
   readonly assets: Assets;
+  readonly agentOs: AgentOs;
+  readonly now: () => number;
+  readonly newAnonymousId: () => string;
 }
 
 /**
- * 시작 검사를 지난 결과의 사이트마다 사이트 파일에서 발급자로 `audience` 를 찾아 붙인다. 시작 검사가 발급자가 사이트 파일에
- * 있음을 이미 보았으므로 못 찾으면 시작 검사가 어긋난 것이라, 서버가 뜨기 전에 오류로 멈춘다.
+ * 시작 검사를 지난 결과와 바깥에서 받는 것으로 요청 처리가 쓰는 값을 짓는다. 사이트의 판정은 시작 때 읽은 사이트 파일과 개인 키를
+ * 쓰고, 어긋난 사이트는 서버가 뜨는 것을 막지 않는다. 그 사이트만 요청마다 닫힌다.
  */
 export function portalContext(
   loaded: LoadedPortal,
@@ -42,24 +51,15 @@ export function portalContext(
   sources: PortalSources,
 ): PortalContext {
   const { config, privateKey, siteFile } = loaded;
-  const sites = config.sites.map((site): SiteContext => {
-    const entry = siteFile.sites.find((candidate) => candidate.issuer === site.issuer);
-    if (entry === undefined) {
-      throw new Error(`사이트 ${site.name} 의 발급자가 사이트 파일에 없다. 시작 검사가 어긋났다.`);
-    }
-    return {
-      name: site.name,
-      issuer: site.issuer,
-      audience: entry.audience,
-      assurance: site.assurance,
-    };
-  });
+  const basis = { siteFile, publicOrigin: config.publicOrigin, kid: config.kid, privateKey };
   return {
     publicOrigin: config.publicOrigin,
     kid: config.kid,
     privateKey,
-    sites,
+    sites: createSiteGate(sources.widgetAdmin, basis),
+    judge: (site) => judgeSite(site, basis),
     assets,
+    agentOs: sources.agentOs,
     now: sources.now,
     newAnonymousId: sources.newAnonymousId,
   };

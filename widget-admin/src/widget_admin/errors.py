@@ -3,10 +3,15 @@
 `agent_os.http.errors` 의 사본이고 봉투의 네 필드 `{code, message, violations, request_id}` 가 같다.
 두 설치 묶음은 서로를 import 하지 않으므로 사본을 둔다. 사본은 위젯 관리 서버가 쓰는 만큼만 든다.
 면이 하나이고 core 의 예외가 없어, 표는 예외 셋(프레임워크의 HTTP 예외, 요청 검증 오류, 그 밖)만
-가른다. `code` 의 어휘는 `invalid_request` 422, `not_found` 404, `internal_error` 500 이고 표 안의
-상태 코드와 1:1 이다. 표 밖의 상태 코드는 계열로 접는다(5xx 는 `internal_error`, 그 밖의 4xx 는
-`invalid_request`). portal-admin 이 401, 409 같은 갈래를 더할 때 어휘를 늘리고, 그 값은 Agent OS 의
-같은 상태 코드의 값과 같은 글자로 둔다.
+가른다. `code` 의 어휘는 일곱이고 표 안의 상태 코드와 1:1 이다. 같은 상태 코드에는 Agent OS 와 같은
+글자를 쓴다(`unauthorized` 401, `forbidden` 403, `invalid_request` 422, `not_found` 404,
+`conflict` 409, `internal_error` 500). Agent OS 에 없는 503 만 새 글자 `service_unavailable` 이다.
+표 밖의 상태 코드는 계열로 접는다(5xx 는 `internal_error`, 그 밖의 4xx 는 `invalid_request`).
+
+**거절 한 줄(`Violation`)은 Agent OS 의 사본에서 칸 둘이 갈라졌다.** 늘 있는 `reason`(까닭의 이름,
+여덟 값의 닫힌 목록)과, 발급자가 겹쳤을 때만 값이 있고 그 밖에는 `None` 인 `site` 다. 프레임워크가
+요청의 형을 보다 낸 어긋남(422)은 형의 어긋남만 모아 `reason` 을 `malformed`, `site` 를 `None` 으로
+낸다. 글자 수와 꼴과 겹침을 보는 검사는 그것을 짓는 티켓이 더한다.
 
 **실패 하나가 기록 한 줄이다.** 봉투를 만드는 것과 기록하는 것을 가른다. 봉투 만들기는 질의라
 부수효과가 없고, 기록은 `AssignRequestId` 가 응답이 나갈 때 한 번 한다. 기록에는 경로도 사이트
@@ -34,6 +39,17 @@ from starlette.types import ASGIApp
 
 REQUEST_ID_HEADER = "X-Request-Id"
 INVALID_REQUEST_MESSAGE = "요청의 형식이 올바르지 않다"
+# 로그인하지 않았거나 로그인 시간이 끝났다는 것의 문구. 쿠키가 없는 것과 시간이 끝난 것과 갱신이
+# 거절된 것을 가르지 않는다. 가르면 다른 사이트가 어느 쪽인지 알아낸다.
+UNAUTHORIZED_MESSAGE = "로그인하지 않았다"
+# 요청 출처 검사에 걸린 것의 문구. 머리의 이름이나 값을 싣지 않는다. 값은 요청하는 쪽이 정하는
+# 글이다.
+FORBIDDEN_MESSAGE = "이 요청의 출처를 받지 않는다"
+# Agent OS 가 답하지 않아 로그인을 확인하지 못했다는 것의 문구. 로그인하지 않았다는 것과 다르다.
+UNAVAILABLE_MESSAGE = "로그인을 확인하지 못했다"
+# 저장 번호가 다르다는 것의 문구. 다른 운영자가 그사이 같은 사이트를 저장했거나 지우고 다시
+# 등록했다는 말이고, 둘을 가르지 않는다.
+CONFLICT_MESSAGE = "다른 저장이 먼저 있었다"
 # 없다는 것의 문구. 계약의 404 설명이고 404 는 전부 이 문구 하나다. 등록되지 않은 이름과 꼴이 틀린
 # 이름과 라우터가 찾지 못한 경로가 글자까지 같아야 위젯이 갈래를 가르지 못한다. Agent OS 의 최종
 # 사용자 면이 쓰는 고정 문구와 같다.
@@ -53,18 +69,43 @@ _FAILURE_KEY = "widget_admin.failure_detail"
 class ErrorCode(StrEnum):
     """에러 봉투의 어휘. 표 안의 상태 코드와 1:1 이다."""
 
+    UNAUTHORIZED = "unauthorized"
+    FORBIDDEN = "forbidden"
     INVALID_REQUEST = "invalid_request"
     NOT_FOUND = "not_found"
+    CONFLICT = "conflict"
+    SERVICE_UNAVAILABLE = "service_unavailable"
     INTERNAL_ERROR = "internal_error"
 
 
+# StrEnum 인 이유는 에러 코드와 같다. 이름 여덟은 계약에 고르는 값의 목록으로 박히므로 늘리거나
+# 바꾸는 것은 계약 변경이다. 화면은 모르는 이름을 받으면 요청 실패의 글을 보인다. 값의 뜻은 명세
+# portal-admin "저장할 때의 검사"의 표가 원천이다.
+class Reason(StrEnum):
+    """거절 한 줄의 까닭 이름."""
+
+    REQUIRED = "required"
+    BAD_FORMAT = "bad_format"
+    TOO_LONG = "too_long"
+    MALFORMED = "malformed"
+    NOT_URL = "not_url"
+    URL_USERINFO = "url_userinfo"
+    NAME_TAKEN = "name_taken"
+    ISSUER_TAKEN = "issuer_taken"
+
+
+# `reason` 과 `site` 에 기본값을 두지 않는 까닭은 봉투의 `violations` 와 같다. 기본값이 있으면
+# 스키마의 required 에서 빠져 서버는 언제나 싣는데 생성 클라이언트는 선택 필드로 받는다. `message`
+# 는 사람이 읽는 영어 한 줄이고 화면은 읽지 않는다. 화면에 보일 문장은 화면이 든다.
 class Violation(BaseModel):
-    """형식 오류 하나. field 는 `query.limit` 처럼 점으로 이은 경로 문자열이다."""
+    """거절 한 줄. field 는 `body.login_url` 처럼 점으로 이은 경로 문자열이다."""
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     field: str
     message: str
+    reason: Reason
+    site: str | None
 
 
 # violations 에 기본값을 두지 않는 이유는 그것이 곧 스키마의 required 에서 빠지는 것이라, 서버는
@@ -98,6 +139,14 @@ class _ErrorDetail(BaseModel):
 _DETAILS = TypeAdapter[tuple[_ErrorDetail, ...]](tuple[_ErrorDetail, ...])
 
 
+class RejectedValues(Exception):
+    """저장하려는 값이 어긋났다. 어긋난 칸마다의 까닭을 모아 422 로 낸다."""
+
+    def __init__(self, violations: Sequence[Violation]) -> None:
+        super().__init__()
+        self.violations = tuple(violations)
+
+
 @dataclass(frozen=True)
 class _Failure:
     """예외 하나가 밖에서 어떻게 보이는가. 상태 코드와 문구와 형식 오류와 헤더가 한 항목이다.
@@ -113,9 +162,13 @@ class _Failure:
 
 
 _CODE_BY_STATUS = {
+    401: ErrorCode.UNAUTHORIZED,
+    403: ErrorCode.FORBIDDEN,
     404: ErrorCode.NOT_FOUND,
+    409: ErrorCode.CONFLICT,
     422: ErrorCode.INVALID_REQUEST,
     500: ErrorCode.INTERNAL_ERROR,
+    503: ErrorCode.SERVICE_UNAVAILABLE,
 }
 
 
@@ -135,8 +188,43 @@ def failure_for(error: Exception) -> _Failure:
             return _Failure(
                 status=422, message=INVALID_REQUEST_MESSAGE, violations=_violations(error)
             )
+        case RejectedValues():
+            return _Failure(
+                status=422, message=INVALID_REQUEST_MESSAGE, violations=error.violations
+            )
         case _:
             return _Failure(status=500, message=INTERNAL_MESSAGE)
+
+
+# 라우트가 계약에 적는 에러의 설명. 상태 코드마다 하나이고 계약의 설명이 이 글이다. 422 를 적지
+# 않으면 FastAPI 가 제 모양(`HTTPValidationError`)을 붙여 계약이 봉투가 아닌 것을 약속한다.
+_DESCRIPTIONS = {
+    401: UNAUTHORIZED_MESSAGE,
+    403: FORBIDDEN_MESSAGE,
+    404: NOT_FOUND_MESSAGE,
+    409: CONFLICT_MESSAGE,
+    422: INVALID_REQUEST_MESSAGE,
+    500: INTERNAL_MESSAGE,
+    503: UNAVAILABLE_MESSAGE,
+}
+
+
+def documented_errors(
+    *statuses: int, headers: Mapping[int, Mapping[str, object]] | None = None
+) -> dict[int | str, dict[str, object]]:
+    """라우트의 `responses=` 에 넣을 에러 문서. 상태 코드마다 봉투 스키마와 설명을 단다.
+
+    `headers` 는 상태 코드가 요구하는 머리를 문서에 더한다(갱신의 401 이 싣는 `Set-Cookie`).
+    """
+    extra = headers or {}
+    return {
+        status: {
+            "model": ErrorEnvelope,
+            "description": _DESCRIPTIONS[status],
+            **({"headers": dict(extra[status])} if status in extra else {}),
+        }
+        for status in statuses
+    }
 
 
 def _code_for(status: int) -> ErrorCode:
@@ -149,7 +237,12 @@ def _code_for(status: int) -> ErrorCode:
 def _violations(error: RequestValidationError) -> tuple[Violation, ...]:
     details = _DETAILS.validate_python(error.errors())
     return tuple(
-        Violation(field=".".join(str(part) for part in detail.loc), message=detail.msg)
+        Violation(
+            field=".".join(str(part) for part in detail.loc),
+            message=detail.msg,
+            reason=Reason.MALFORMED,
+            site=None,
+        )
         for detail in details
     )
 
@@ -242,6 +335,7 @@ def install_error_handlers(app: FastAPI) -> None:
 
     app.add_exception_handler(StarletteHTTPException, handle)
     app.add_exception_handler(RequestValidationError, handle)
+    app.add_exception_handler(RejectedValues, handle)
 
 
 def _answered(request: Request, error: Exception) -> JSONResponse:
@@ -276,7 +370,9 @@ def _detail_of(error: Exception, failure: _Failure) -> str:
     if failure.violations:
         return f"{name}: " + "; ".join(f"{v.field}: {v.message}" for v in failure.violations)
     if isinstance(error, StarletteHTTPException):
-        return f"{name}: {error.detail}"
+        # 코드가 `from` 으로 일부러 이은 원인만 클래스 이름으로 덧붙인다(글은 싣지 않는다).
+        causes = _chain(error.__cause__) if error.__cause__ is not None else []
+        return " <- ".join([f"{name}: {error.detail}", *(type(item).__name__ for item in causes)])
     return " <- ".join(type(item).__name__ for item in _chain(error))
 
 

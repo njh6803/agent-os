@@ -4,7 +4,7 @@
 픽스처 에이전트는 tmp_path 아래 plugins/ 에 쓰고 저장소의 plugins/ 에 두지 않는다.
 이 파일에서는 llm 마커가 붙은 것만 실제 모델을 부른다 — CLI 의 것들과 실제 serve 를 띄우는 둘. 바깥
 이음매다. 위젯 화면에서 실제 모델까지 가는 것은 llm_widget 마커의 `tests/test_widget_llm.py` 이고,
-위젯 미리보기 페이지에서 가는 것은 llm_portal 마커의 `tests/test_portal_llm.py` 이고, 빌린 모델
+위젯 테스트 페이지에서 가는 것은 llm_portal 마커의 `tests/test_portal_llm.py` 이고, 빌린 모델
 서버로 calc 를 돌리는 것은 llm_local 마커의 `tests/test_local_model_llm.py` 다. 가짜 모델 서버로
 같은 줄을 도는 두 시험(`_local_model_plugins` 를 쓰는 것)은 마커 없이 기본 실행에서 돈다.
 """
@@ -1636,7 +1636,7 @@ def test_사례_표는_판정의_종류를_모두_갖고_있다() -> None:
 def test_듣는_주소의_판정이_사례_표와_같다(
     *, marker: bool, env: str | None, host: str, verdict: str
 ) -> None:
-    """다섯 프로세스가 같은 규칙을 따로 들어서, 이 표를 TS 시험도 읽는다(release-image 티켓 03)."""
+    """여섯 프로세스가 같은 규칙을 따로 들어서, 이 표를 TS 시험도 읽는다(release-image 티켓 03)."""
     found = binding_problem(host, "8000", ContainerNetwork(image_marker=marker, env=env))
 
     if verdict == "ok":

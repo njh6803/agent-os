@@ -8,11 +8,9 @@
 //
 // 돌려주는 상태는 단추를 누른 뒤의 것이다(`opened`, `blocked`). 그 글을 언제 걷을지는 부르는 쪽이 지난 토큰 답으로 정한다.
 
+import { isSignedInAnswer, WATCH_MS, type NewWindow, type TokenAnswer } from "@agent-os/widget-ui";
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { TokenAnswer } from "../../lib/answer";
 import type { Connection } from "../../lib/connection";
-import { isSignedInAnswer } from "../../lib/login";
-import { WATCH_MS, type NewWindow } from "../../lib/newWindow";
 
 export interface LoginWindowControls {
   readonly state: NewWindow;

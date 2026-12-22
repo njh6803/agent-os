@@ -1,14 +1,20 @@
-// 시험이 쓰는 설정과 사이트 파일, 키의 도우미. 위젯 미리보기 페이지의 시험은 파일을 임시 폴더에 짓고 키 파일은 커밋하지 않는다.
+// 시험이 쓰는 설정과 사이트 파일, 키의 도우미. 위젯 테스트 페이지의 시험은 파일을 임시 폴더에 짓고 키 파일은 커밋하지 않는다.
 // 키는 `node:crypto` 가 짓고 같은 시험 프로세스 안에서는 두 벌만 만든다(2048 비트 RSA 키 생성은 느려서 시험마다 새로 만들지 않는다).
 
 import { createPrivateKey, generateKeyPairSync } from "node:crypto";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import type { Site } from "@agent-os/site-file";
 import { stringify, type TomlValue } from "smol-toml";
 import { type Assets, staticText } from "../server/assets.ts";
+import type { JudgeBasis } from "../server/site-check.ts";
 
 export const PUBLIC_ORIGIN = "http://portal.localhost:8080";
+export const AGENT_OS_URL = "http://agent-os.localhost:8000";
+export const WIDGET_ADMIN_URL = "http://widget-admin.localhost:8100";
+/** `PUBLIC_ORIGIN` 의 이름에 관리 화면용 기본 포트를 붙인 주소. 설정이 `admin_url` 을 주지 않을 때의 값이다. */
+export const DEFAULT_ADMIN_URL = "http://portal.localhost:8443";
 export const ISSUER = "https://demo.example";
 export const KID = "portal-1";
 
@@ -75,26 +81,22 @@ export function siteFileToml(sites: readonly SiteSpec[]): string {
 export interface ConfigDoc {
   schema_version: TomlValue;
   portal: Record<string, TomlValue>;
-  sites: Record<string, TomlValue>[];
+  /** 판 "4" 파일에는 없다. 옛 판이 남긴 사이트의 목록을 시험이 덧붙일 때만 쓴다. */
+  sites?: Record<string, TomlValue>[];
 }
 
-/** 맞는 위젯 미리보기 페이지 설정. 시험이 한 칸씩 고쳐 stringify 한다. 부를 때마다 새 객체다. */
+/** 맞는 위젯 테스트 페이지 설정(판 "4"). 시험이 한 칸씩 고쳐 stringify 한다. 부를 때마다 새 객체다. */
 export function configDoc(): ConfigDoc {
   return {
-    schema_version: "2",
+    schema_version: "4",
     portal: {
       public_origin: PUBLIC_ORIGIN,
+      agent_os_url: AGENT_OS_URL,
+      widget_admin_url: WIDGET_ADMIN_URL,
       private_key: "keys/portal.pem",
       kid: KID,
       port: 8080,
     },
-    sites: [
-      {
-        name: "demo",
-        issuer: ISSUER,
-        assurance: "anonymous",
-      },
-    ],
   };
 }
 
@@ -112,6 +114,29 @@ export function siteSpec(): SiteSpec {
     agents: ["calc"],
     allowedOrigins: [PUBLIC_ORIGIN],
     keys: [{ kid: KID, pem: rsaKey().spki }],
+  };
+}
+
+/** 읽은 사이트 파일의 사이트 하나. 기본은 `siteSpec()` 과 같은 값이고 `overrides` 로 고친다. */
+export function fileSite(overrides: Partial<Site> = {}): Site {
+  return {
+    issuer: ISSUER,
+    audience: "agent-os",
+    agents: ["calc"],
+    allowedOrigins: [PUBLIC_ORIGIN],
+    publicKeys: [{ kid: KID, pem: rsaKey().spki }],
+    requestChars: 2000,
+    ...overrides,
+  };
+}
+
+/** 사이트마다의 판정이 받는 것. 기본 사이트 파일과 `rsaKey()` 의 개인 키라 `fileSite()` 의 사이트는 열린다. */
+export function judgeBasis(sites: readonly Site[] = [fileSite()]): JudgeBasis {
+  return {
+    siteFile: { sites },
+    publicOrigin: PUBLIC_ORIGIN,
+    kid: KID,
+    privateKey: createPrivateKey(rsaKey().pkcs8),
   };
 }
 

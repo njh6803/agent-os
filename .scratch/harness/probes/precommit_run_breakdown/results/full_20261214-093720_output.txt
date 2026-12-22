@@ -1,0 +1,21 @@
+check-notes.............................Passed (1.2s)
+check-ticket............................Passed (1.6s)
+lint-imports............................Passed (2.2s)
+zizmor..................................Passed (3.4s)
+check-instructions......................Passed (12.8s)
+check-type-escapes......................Passed (15.1s)
+pyright.................................Passed (69.7s)
+pyright-linux...........................Passed (71.1s)
+run-hooks...............................Passed (122.2s)
+web-verify..............................Failed (148.4s)
+$ pnpm run clean:judge-trees && pnpm run check:api-client && pnpm run lint && pnpm run format && pnpm run typecheck && pnpm run test && pnpm run check:tsconfig
+$ node tools/judge-trees.ts
+$ node tools/generate-api-client.ts --check
+$ eslint --max-warnings 0
+$ prettier --check . --ignore-path ../.gitignore --ignore-path .prettierignore
+Checking formatting...
+[[33mwarn[39m] vitest.config.ts
+[[33mwarn[39m] Code style issues found in the above file. Run Prettier with --write to fix.
+[ELIFECYCLE] Command failed with exit code 1.
+[ELIFECYCLE] Command failed with exit code 1.
+pytest..................................Passed (808.6s)

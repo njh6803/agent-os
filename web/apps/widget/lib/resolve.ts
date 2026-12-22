@@ -14,20 +14,22 @@
 //   값을 읽지 않는다. `site` 가 없으면 받을 위젯 설정이 없어 스위치는 늘 보이고 바로 안다.
 
 import { DEFAULT_THEME, type Mode, type ThemeKey } from "@agent-os/ui";
-import { AGENT_PATTERN, type Embed } from "./embed";
-import { DEFAULT_LOGIN_LABEL } from "./login";
-import { DEFAULT_EXAMPLE_STYLE, type ExampleStyle } from "./examples";
 import {
+  DEFAULT_EXAMPLE_STYLE,
+  DEFAULT_LOGIN_LABEL,
   DEFAULT_NOTICE_FULL_STYLE,
+  DEFAULT_PLACEHOLDER,
+  type ExampleStyle,
   type ExpiryNoticeStyle,
   type LoginPromptStyle,
   type LogoutMethod,
   type NoticeFullStyle,
   type WidgetSettings,
-} from "./widgetSettings";
+} from "@agent-os/widget-ui";
+import { AGENT_PATTERN, type Embed } from "./embed";
 
-/** 입력창 안내 문구의 기본값. 임베드 속성도 위젯 설정도 주지 않았을 때다. */
-export const DEFAULT_PLACEHOLDER = "무엇을 도와드릴까요?";
+// 입력창 안내 문구의 기본값은 공유 패키지가 든다. 위젯 관리 화면의 미리보기가 같은 글을 쓰기 때문이다(portal-admin 티켓 11).
+export { DEFAULT_PLACEHOLDER };
 
 export type ModeSwitchState = "shown" | "hidden" | "pending";
 
@@ -67,10 +69,7 @@ export interface Resolved {
   readonly noticeFullStyle: NoticeFullStyle;
   /** 예시 질문. 위젯 설정이 준 그대로이고 거르는 것은 부르는 쪽이 한다(lib/examples.ts). 없으면 빈 목록이다. */
   readonly exampleQuestions: readonly string[];
-  /**
-   * 예시 질문을 보이는 모양. 위젯 설정의 답으로 닿지 않아(명세 "모양 값 넷이 닿는 길") 늘 기본값이다. 그 값을 답에 싣는 일은
-   * portal-admin 이 하고, 그때 이 줄이 위젯 설정에서 읽는다.
-   */
+  /** 예시 질문을 보이는 모양. 위젯 설정이 고르고, 위젯 설정이 없거나 값이 없으면 세로 목록이다. */
   readonly exampleStyle: ExampleStyle;
   /** 문의 링크의 주소. 주소의 검사를 지난 값만 든다. 없으면 링크를 그리지 않는다. */
   readonly contactUrl: string | null;
@@ -131,7 +130,7 @@ export function resolveWidget(
     noticeFull: settings?.noticeFull ?? null,
     noticeFullStyle: settings?.noticeFullStyle ?? DEFAULT_NOTICE_FULL_STYLE,
     exampleQuestions: settings?.exampleQuestions ?? [],
-    exampleStyle: DEFAULT_EXAMPLE_STYLE,
+    exampleStyle: settings?.exampleQuestionsStyle ?? DEFAULT_EXAMPLE_STYLE,
     contactUrl: settings?.contactUrl ?? null,
     loginUrl: settings?.loginUrl ?? null,
     loginLabel: settings?.loginLabel ?? DEFAULT_LOGIN_LABEL,

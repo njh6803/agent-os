@@ -1,0 +1,179 @@
+"""사이트가 위젯 테스트 페이지에서 열리는지 위젯 테스트 페이지의 서버에 묻는 길(명세 portal-admin
+"닫힌 사이트를 알리는 길", ADR 0064 결정 "시작 검사가 가는 자리"의 끝).
+
+사이트 파일과 개인 키를 든 프로그램은 위젯 테스트 페이지의 서버뿐이라 이 서버는 사이트가 열리는지를
+스스로 알 수 없다. 운영자용 답에 열림을 실을 때마다 그 서버의 안쪽
+길(`POST /internal/site-openness`)에 묻는다. 받은 답을 기억하지 않는다. 그래서 저장한 직후의 화면이
+방금 저장한 값의 판정을 본다.
+
+**묻지 못했거나 답이 계약에 맞지 않으면 열림은 `unknown` 이고 나머지 답은 그대로 나간다.** 주소가
+없는 것, 제한 시간 안에 답이 오지 않은 것, 연결이 되지 않은 것, 오류 상태를 받은 것, 몸이 계약의
+모양이 아닌 것(계약에 없는 까닭의 이름을 포함한다)이 모두 그렇다. 저장은 이 물음이 실패해도 된다.
+요청한 사이트가 답에 없으면 그 사이트만 `unknown` 이다.
+
+이 길의 요청과 답의 모양과 까닭 이름은 계약 파일(`widget-admin/openapi.json`)에 컴포넌트로만 싣고
+경로는 싣지 않는다. 위젯 테스트 페이지의 서버가 생성 클라이언트의 같은 타입으로 답을 짓는다.
+"""
+
+# `from __future__ import annotations` 를 두지 않는다. pydantic 이 주해를 곧바로 읽고, 이 모듈의
+# 모델이 계약 파일의 컴포넌트가 된다.
+
+import asyncio
+from collections.abc import Sequence
+from enum import StrEnum
+from http.cookiejar import CookieJar, DefaultCookiePolicy
+from typing import Annotated, Literal
+
+import httpx2
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
+
+from widget_admin.operator_login import parse_agent_os_url
+from widget_admin.settings import Assurance
+
+PORTAL_URL_ENV = "WIDGET_ADMIN_PORTAL_URL"
+# 물음 하나의 제한 시간(초). 시험이 짧은 값으로 도는 자리는 `create_app` 의 인자다.
+PORTAL_TIMEOUT_SECONDS = 2.0
+# 위젯 테스트 페이지의 서버가 이 길을 내는 경로. `/portal/` 밖이라 프록시가 밖으로 내지 않는다.
+SITE_OPENNESS_PATH = "/internal/site-openness"
+
+
+def parse_portal_url(text: str) -> str | None:
+    """위젯 테스트 페이지의 서버의 주소를 읽는다. 읽지 못하면 `None`(질의).
+
+    Agent OS 서버의 주소와 같은 꼴이다. `http://` 나 `https://` 로 시작하는 서버의 주소 하나이고
+    경로, 사용자 정보, 쿼리, 조각은 들 수 없다.
+    """
+    return parse_agent_os_url(text)
+
+
+class ClosedReason(StrEnum):
+    """사이트가 위젯 테스트 페이지에서 닫히는 까닭. 이름은 위젯 테스트 페이지의 서버 로그에도
+    남는다."""
+
+    ISSUER_NOT_IN_SITE_FILE = "issuer_not_in_site_file"
+    ORIGIN_NOT_ALLOWED = "origin_not_allowed"
+    KEY_MISMATCH = "key_mismatch"
+
+
+class PortalOpen(BaseModel):
+    """위젯 테스트 페이지가 그 사이트를 연다."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    state: Literal["open"]
+
+
+class PortalClosed(BaseModel):
+    """위젯 테스트 페이지가 그 사이트를 열지 않는다. 까닭이 하나 이상 붙는다."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    state: Literal["closed"]
+    reasons: Annotated[list[ClosedReason], Field(min_length=1)]
+
+
+class PortalUnknown(BaseModel):
+    """위젯 테스트 페이지에 묻지 못했거나 답을 읽지 못해 열리는지 확인하지 못했다."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    state: Literal["unknown"]
+
+
+# 운영자용 답에 싣는 열림. 위젯 테스트 페이지에 담지 않은 사이트에는 싣지 않고 `null` 이다.
+PortalOpenness = Annotated[PortalOpen | PortalClosed | PortalUnknown, Field(discriminator="state")]
+
+
+class SiteToCheck(BaseModel):
+    """열리는지 물을 사이트 하나. 사이트 이름, 발급자, 신원 확인 방식이다."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    name: str
+    issuer: str
+    assurance: Assurance
+
+
+class SiteOpennessRequest(BaseModel):
+    """위젯 테스트 페이지의 서버에 보내는 물음. 사이트의 목록이다."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    sites: list[SiteToCheck]
+
+
+class SiteOpenness(BaseModel):
+    """물은 사이트 하나의 답. 위젯 테스트 페이지의 서버가 정하므로 열림과 닫힘 둘뿐이다."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    name: str
+    openness: Annotated[PortalOpen | PortalClosed, Field(discriminator="state")]
+
+
+class SiteOpennessAnswer(BaseModel):
+    """위젯 테스트 페이지의 서버가 답하는 사이트마다의 열림. 받은 사이트의 이름만 싣는다."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    sites: list[SiteOpenness]
+
+
+_UNKNOWN = PortalUnknown(state="unknown")
+
+
+def _refusing_jar() -> CookieJar:
+    """어느 도메인의 쿠키도 받지 않고 싣지 않는 통."""
+    return CookieJar(policy=DefaultCookiePolicy(allowed_domains=[]))
+
+
+class PortalCheck:
+    """위젯 테스트 페이지의 서버에 사이트가 열리는지 묻는 클라이언트. 아무것도 기억하지 않는다."""
+
+    def __init__(self, base_url: str | None, *, timeout: float) -> None:
+        self._base_url = base_url
+        self._timeout = timeout
+        # 첫 호출 때 짓는다. 앱을 짓는 시점에는 이벤트 루프가 없을 수 있다.
+        self._client: httpx2.AsyncClient | None = None
+
+    async def opennesses(self, sites: Sequence[SiteToCheck]) -> dict[str, PortalOpenness]:
+        """사이트마다의 열림. 사이트가 없으면 묻지 않는다. 묻지 못하면 모두 `unknown` 이다."""
+        if not sites:
+            return {}
+        answer = await self._ask(sites)
+        found = {} if answer is None else {item.name: item.openness for item in answer.sites}
+        return {site.name: found.get(site.name, _UNKNOWN) for site in sites}
+
+    async def close(self) -> None:
+        if self._client is not None:
+            await self._client.aclose()
+
+    def _http(self, base_url: str) -> httpx2.AsyncClient:
+        if self._client is None:
+            # 쿠키를 기억하지 않고 머리도 싣지 않는다. 이 길은 로그인을 보지 않고, `Sec-Fetch-Site`
+            # 와 `Origin` 이 없는 요청만 받는다.
+            self._client = httpx2.AsyncClient(
+                base_url=base_url, timeout=self._timeout, cookies=_refusing_jar()
+            )
+        return self._client
+
+    async def _ask(self, sites: Sequence[SiteToCheck]) -> SiteOpennessAnswer | None:
+        if self._base_url is None:
+            return None
+        body = SiteOpennessRequest(sites=list(sites)).model_dump_json()
+        try:
+            # 클라이언트의 제한 시간은 단계마다 걸리므로, 호출 전체에 따로 건다.
+            async with asyncio.timeout(self._timeout):
+                response = await self._http(self._base_url).post(
+                    SITE_OPENNESS_PATH,
+                    content=body,
+                    headers={"Content-Type": "application/json"},
+                )
+        except (httpx2.HTTPError, TimeoutError, OSError):
+            return None
+        if response.status_code != 200:
+            return None
+        try:
+            return SiteOpennessAnswer.model_validate_json(response.content)
+        except ValidationError:
+            return None
