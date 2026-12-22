@@ -26,7 +26,7 @@ $Types = [System.Windows.Automation.ControlType]
 $True_ = [System.Windows.Automation.Condition]::TrueCondition
 
 $marker = "effort-probe-$(Get-Date -Format HHmmssfff)"
-$wins = @($Auto::RootElement.FindAll($Scope::Children, $True_) | Where-Object { $_.Current.Name -ceq 'Claude' -or $_.Current.Name.EndsWith(' — Claude', [StringComparison]::Ordinal) })
+$wins = @($Auto::RootElement.FindAll($Scope::Children, $True_) | Where-Object { ($_.Current.Name -ceq 'Claude' -or $_.Current.Name.EndsWith(' — Claude', [StringComparison]::Ordinal)) -and (Get-Process -Id $_.Current.ProcessId -ErrorAction SilentlyContinue).ProcessName -eq 'claude' })
 if ($wins.Count -ne 1) { throw "Claude 창이 $($wins.Count)개다." }
 $win = $wins[0]
 $hwnd = [IntPtr]$win.Current.NativeWindowHandle
