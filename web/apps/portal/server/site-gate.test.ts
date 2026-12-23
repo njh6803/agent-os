@@ -28,9 +28,11 @@ afterEach(() => {
 
 const GOOD = fileSite();
 const OTHER_ISSUER = "https://second.example";
+// 이 파일에는 제한 시간을 넘기는 시험이 없다. PC 가 바빠 대역의 답이 늦어도 넘기지 않게 넉넉히 준다.
+const TIMEOUT_MS = 30_000;
 
 function gate(...sites: Parameters<typeof judgeBasis>[0][]) {
-  return createSiteGate(createWidgetAdmin(stub.url, 300), judgeBasis(...sites));
+  return createSiteGate(createWidgetAdmin(stub.url, TIMEOUT_MS), judgeBasis(...sites));
 }
 
 function logs(spy: MockInstance<typeof console.error>): string[] {

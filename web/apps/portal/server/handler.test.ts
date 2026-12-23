@@ -13,6 +13,7 @@ import {
   startAgentOsStub,
 } from "../testing/agent-os-stub.ts";
 import { fileSite, judgeBasis, rsaKey, testAssets } from "../testing/fixtures.ts";
+import { ownStub } from "../testing/own-stub.ts";
 import {
   startWidgetAdminStub,
   type StubSite,
@@ -38,8 +39,10 @@ const ORIGIN_REFUSED = "허용하지 않는 출처입니다.";
 const SIGNED_OUT = { status: "signed-out" };
 const UNVERIFIED = { status: "unverified" };
 
-// 제한 시간을 짧게 줘 답하지 않는 대역에도 제한 시간 안에 답이 오는지 본다.
-const TIMEOUT_MS = 300;
+// 답이 와야 하는 시험의 제한 시간. PC 가 바빠 대역의 답이 늦어도 넘기지 않게 넉넉히 준다.
+const TIMEOUT_MS = 30_000;
+// 대역이 제한 시간을 일부러 넘기는 시험만 쓴다.
+const SHORT_TIMEOUT_MS = 300;
 const stub: AgentOsStub = await startAgentOsStub();
 const widgetAdminStub: WidgetAdminStub = await startWidgetAdminStub();
 
@@ -905,10 +908,14 @@ test("위젯 관리 서버가 받아 오지 못하게 하면 들어온 사람은
 
 test("위젯 관리 서버가 제한 시간 안에 답하지 않아도 제한 시간 안에 받아 오지 못했다는 답이 온다", async () => {
   vi.spyOn(console, "error").mockImplementation(() => undefined);
-  widgetAdminStub.settings = { status: 200, body: { sites: [] }, delayMs: 3000 };
+  const slow = await ownStub(startWidgetAdminStub);
+  slow.settings = { status: 200, body: { sites: [] }, delayMs: 3000 };
+  const ctx = context({
+    sites: createSiteGate(createWidgetAdmin(slow.url, SHORT_TIMEOUT_MS), judgeBasis(FILE_SITES)),
+  });
 
   const started = Date.now();
-  const response = await call("GET", "/portal/me");
+  const response = await call("GET", "/portal/me", {}, ctx);
 
   expect(json(response)).toEqual({ name: OPERATOR_NAME, ...SETTINGS_UNAVAILABLE });
   expect(Date.now() - started).toBeLessThan(2500);
@@ -994,10 +1001,12 @@ test("들어온 사람: Agent OS 가 서버 오류를 답하면 로그인을 확
 });
 
 test("들어온 사람: Agent OS 가 제한 시간 안에 답하지 않아도 제한 시간 안에 503 이 온다", async () => {
-  stub.me = { status: 200, name: OPERATOR_NAME, delayMs: 3000 };
+  const slow = await ownStub(startAgentOsStub);
+  slow.me = { status: 200, name: OPERATOR_NAME, delayMs: 3000 };
+  const ctx = context({ agentOs: createAgentOs(slow.url, SHORT_TIMEOUT_MS) });
 
   const started = Date.now();
-  const response = await call("GET", "/portal/me");
+  const response = await call("GET", "/portal/me", {}, ctx);
 
   expect(response.status).toBe(503);
   expect(Date.now() - started).toBeLessThan(2500);
@@ -1154,10 +1163,12 @@ test("갱신: 서버 오류이거나 제한 시간을 넘기면 503 이고 쿠�
   stub.refresh = { status: 500, setCookies: ["ignored=1"] };
   const failed = await call("POST", "/portal/refresh", { headers: fromOrigin() });
 
-  stub.refresh = { status: 204, setCookies: REFRESH_LINES, delayMs: 3000 };
-  const slow = await call("POST", "/portal/refresh", { headers: fromOrigin() });
+  const slow = await ownStub(startAgentOsStub);
+  slow.refresh = { status: 204, setCookies: REFRESH_LINES, delayMs: 3000 };
+  const ctx = context({ agentOs: createAgentOs(slow.url, SHORT_TIMEOUT_MS) });
+  const late = await call("POST", "/portal/refresh", { headers: fromOrigin() }, ctx);
 
-  for (const response of [failed, slow]) {
+  for (const response of [failed, late]) {
     expect(response.status).toBe(503);
     expect(json(response)).toEqual(UNVERIFIED);
     expect(response.setCookies).toBeUndefined();
