@@ -9,8 +9,9 @@
 `이어받을 상태: 인계: <경계>` 를 이 글자로 견준다.
 
 판정의 차례. 도구 이름과 명령 문자열, 스킬 이름으로 경계인지 먼저 가르고, 경계일 때만 트랜스크립트
-끝 `TAIL_BYTES` 를 연다. 경계가 아닌 호출은 파이썬을 띄우는 값만 쓴다. 세션 컨텍스트는 메인 세션의
-마지막 모델 응답(사이드체인이 아니고 모델이 `<synthetic>` 이 아닌 assistant 기록)의 usage 에서
+끝 `TAIL_BYTES` 를 연다. 문턱을 넘었으면 아래의 `인계 못함` 줄을 찾아 전체를 한 번 더 훑는다.
+경계가 아닌 호출은 파이썬을 띄우는 값만 쓴다. 세션 컨텍스트는 메인 세션의 마지막
+모델 응답(사이드체인이 아니고 모델이 `<synthetic>` 이 아닌 assistant 기록)의 usage 에서
 `input_tokens + cache_creation_input_tokens + cache_read_input_tokens` 다. 그 응답은 경계를 일으킨
 도구 호출을 낸 응답이라 그 도구의 결과는 들지 않는다. 그 응답 뒤에 압축 경계 기록(`type: system`,
 `subtype: compact_boundary`)이 있으면 압축 전의 큰 값이라 침묵한다. 성공했는지는 가르지 않고
@@ -32,7 +33,7 @@
 사람이 없는 인계는 거기서 멈출 수 있으므로 작업 폴더 안의 사본을 먼저 고른다. 인계를 지시하면
 `hook_handoff_notice`(Stop)와 같은 이름의 표지를 만든다(이미 있으면 둔다). 그래서 문턱과 경계가 한
 턴에 함께 와 인계한 턴의 끝에는 "넘어갈 것이다"라는 알림이 나지 않는다. 표지는 Stop 알림만 거른다.
-인계 지시는 표지가 있든 없든 경계마다 낸다.
+인계 지시는 표지가 있든 없든, 아래의 침묵하는 자리가 아니면 경계마다 낸다.
 
 문턱, 세션 컨텍스트 셈(`session_context`, `tail_lines`), 표지 이름(`STATE_DIR`, `marker_name`)은
 `tools/hook_handoff_notice.py` 와 같아야 한다. 훅은 서로 import 하지 않아 따로 두고,
@@ -43,6 +44,19 @@ tests/tools/test_hook_handoff.py 의 `test_두_훅의_문턱과_셈과_표지_�
 침묵하는 자리: 서브에이전트(입력에 `agent_id` 가 온다. 그 기록은 메인 트랜스크립트에 없다), 클라우드
 세션(환경의 `CLAUDE_CODE_REMOTE` 가 `true`. `open-session` 을 쓸 수 없어 인계 지시가 사람 없는
 세션을 경계에서 멈추게 한다. 압축이 받는다).
+
+이 세션이 일지에 `인계 못함 <경계>` 줄을 적은 뒤(harness 티켓 `handoff-silent-after-failed-note`,
+대기열 0518)에도 침묵한다. 넘기려다 막힌 세션이 그 줄을 적고(`handoff.md` 4) 일을 잇는데, 전에는
+다음 경계마다 계기가 다시 와서 그 파일을 열어 넘기지 않는다고 판정했다. 백그라운드 커밋의 미룬
+문장도 내지 않는다. 판정(`wrote_failed_note`)은 메인 세션의 도구 호출만 본다.
+일지(`docs/journal/`)에 Edit·Write·Bash·PowerShell 이 더한 글에서, 줄 머리(목록 기호와 제목
+기호는 넘긴다)의 `인계 못함` 에 경계 이름이 이어진 줄을 센다. 셸에서는 일지로 보내는 조각의
+heredoc 본문과 따옴표로 묶은 글만 일지에 더한 글이다(`_shell_text`). 명령에 일지 경로가 든 것만
+보면, 같은 명령에서 커밋 메시지나 다른 파일로 간 글에도 침묵한다. 낱말만 찾으면 "`인계 못함` 줄이
+없어 넘긴다" 같은 반대 뜻의 설명에도 침묵한다. Edit 는 새 글의 줄이 옛 글보다 많을 때만 센다. 앞
+세션이 적은 줄을 함께 고친 편집은 이 세션이 적은 것이 아니다. 줄이 기록의 끝 `TAIL_BYTES` 보다
+앞에 있기 쉬워 기록 전체를 훑고, 그래서 문턱을 넘은 경계에서만 본다. 압축은 같은 파일에 이어
+쓰므로 압축 전에 적은 줄도 보인다.
 
 백그라운드로 띄운 커밋(harness 티켓 `handoff-hook-skips-background-commit`). 경계가 `커밋 뒤` 이고
 입력의 `run_in_background` 가 `true` 이면 호출은 명령을 띄운 때에 돌아와 pre-commit 이 아직 도는
@@ -56,6 +70,24 @@ tests/tools/test_hook_handoff.py 의 `test_두_훅의_문턱과_셈과_표지_�
 `셀프 리뷰 직전` 은 `run_in_background` 가 참이어도 바꾸지 않는다.
 
 못 보는 것:
+- 따옴표로 묶은 글이나 heredoc 이, 일지로 보내는 자리와 한 조각(`;`·`&&`·`|` 사이)에 있지 않은
+  셸 명령이 적은 `인계 못함` 줄. 다른 파일에 써서 붙인 것, 파이프로 넘긴 것(`| tee -a`,
+  `| Add-Content`), `&>>` 로 보낸 것(`&` 에서 갈린다), 중괄호로 묶어 돌린 것, 글이나 일지 경로를
+  셸 변수에 둔 것, 일지 폴더로 옮긴 뒤 쓴 것, 스크립트가 쓴 것, 따옴표 없이 쓴 것이 그 예다.
+  계기가 다시 오고(거짓 음성) `handoff.md` 1의 넷째 때가 받는다.
+- 줄 머리에 목록 기호와 제목 기호 밖의 꾸밈(굵게, 번호, `>`, 백틱)이 붙은 `인계 못함` 줄. 위와
+  같은 거짓 음성이다. 백틱은 그 줄을 인용한 설명이 쓰는 꼴이라 일부러 받지 않는다.
+- 줄 머리에서 `인계 못함` 과 경계 이름이 이어진 설명("인계 못함 커밋 뒤 계기가 다시 왔다"). 실제
+  기록과 가르지 못해 센다(거짓 양성. 계기가 오지 않고 압축이 받는다). 셸에서는 묶은 글을 저마다 새
+  줄로 보므로, 줄 중간에 끼워 넣은 인자(`printf '예: %s' '인계 못함 커밋 뒤'`)도 이렇게 센다.
+- 실패한 편집과, 앞 세션의 줄까지 통째로 다시 쓴 일지의 Write. 호출의 입력만 보고 결과를 보지
+  않아 이 세션이 적은 것으로 센다(위와 같은 거짓 양성).
+- 대화를 이어받아 갈라진 세션(fork). 앞 세션의 도구 호출이 기록에 함께 들어 있으면 이 세션이 적은
+  것으로 센다. 기록의 세션 ID 를 견주지 않는다. 갈라진 세션의 기록에 앞 호출이 실제로 드는지는
+  재지 않았다.
+- `인계 못함` 을 적은 뒤에 사정이 바뀐 같은 세션. 사람이 다시 열라고 해도, 다음 일로 이어 가 새
+  일지를 써도 계기는 다시 오지 않는다. 앞의 것은 사람의 말이 맡고(`handoff.md` 4의 "그 뒤"), 뒤의
+  것은 압축이 받는다.
 - 미룬 문장을 받은 모델이 끝 알림 뒤에 정말 파일을 여는지. 문장은 커밋 호출의 도구 결과에만 있어
   모델의 기억에 기댄다. 시험은 문장의 글자만 고정하고, 모델이 따르는지는 재지 않았다(카나리아 명세도
   없다). 알림 전에 컨텍스트 압축이 끼면 문장이 요약에서 사라질 수 있다. 그때는 크기가 문턱 아래로
@@ -106,7 +138,7 @@ import sys
 import tempfile
 from collections.abc import Mapping, Sequence
 from pathlib import Path
-from typing import Literal, TypedDict
+from typing import Literal, TypedDict, get_args
 
 Boundary = Literal["셀프 리뷰 직전", "커밋 뒤", "PR 연 뒤"]
 
@@ -176,6 +208,24 @@ _API_VALUE_OPTIONS = frozenset(
 _API_BODY_OPTIONS = frozenset({"-f", "--raw-field", "-F", "--field", "--input"})
 _CONTINUATION = re.compile(r"`\n")
 
+# 넘기려다 막힌 세션이 일지에 적는 줄(`handoff.md` 4). 뒤에 조사가 붙은 글("커밋 뒤에도")은
+# 설명이다.
+FAILED_NOTE = "인계 못함"
+JOURNAL_FOLDER = "docs/journal/"
+_FAILED_NOTE_LINE = re.compile(
+    rf"^[ \t]*(?:[-*#]+[ \t]+)?{FAILED_NOTE} (?:{'|'.join(get_args(Boundary))})(?!\w)", re.MULTILINE
+)
+
+# 셸 조각이 일지에 쓰는 자리. 일지로 돌린 출력(`>`·`>>`)과 PowerShell 의 쓰기 명령이다. 표준 오류만
+# 돌린 것(`2>`)은 글을 적은 것이 아니라 뺀다.
+_TO_JOURNAL = re.compile(
+    r"(?<!>)(?<!(?<!\S)[02-9])>>?[ \t]*"
+    rf"(?:'[^'\n]*|\"[^\"\n]*|[^\s'\"|;&<>]*){JOURNAL_FOLDER}"
+)
+_CONTENT_TO_JOURNAL = re.compile(
+    rf"\s*(?:Add-Content|Set-Content|Out-File)\b[^\n]*?{JOURNAL_FOLDER}", re.IGNORECASE
+)
+
 
 class HookPayload(TypedDict, total=False):
     """Claude Code 가 stdin 으로 주는 PostToolUse 훅 입력 중 이 훅이 읽는 부분."""
@@ -194,9 +244,16 @@ class Usage(TypedDict, total=False):
     cache_read_input_tokens: object
 
 
+class Block(TypedDict, total=False):
+    type: str
+    name: str
+    input: dict[str, object]
+
+
 class Message(TypedDict, total=False):
     model: str
     usage: Usage
+    content: list[Block] | str
 
 
 class Record(TypedDict, total=False):
@@ -307,8 +364,14 @@ def _api_segments(command: str) -> list[str]:
 
 
 def _without_heredoc_bodies(command: str) -> list[str]:
+    return _split_heredocs(command)[0]
+
+
+def _split_heredocs(command: str) -> tuple[list[str], list[tuple[str, str]]]:
+    """(heredoc 본문을 뺀 줄들, (heredoc 을 연 줄, 그 본문)들)."""
     lines = command.splitlines()
     kept: list[str] = []
+    heredocs: list[tuple[str, str]] = []
     index = 0
     while index < len(lines):
         line = lines[index]
@@ -319,12 +382,15 @@ def _without_heredoc_bodies(command: str) -> list[str]:
             continue
         strips_tabs = opener.group(1) == "-"
         terminator = opener.group(3)
+        body: list[str] = []
         while index < len(lines):
             candidate = lines[index].lstrip("\t") if strips_tabs else lines[index]
             index += 1
             if candidate == terminator:
                 break
-    return kept
+            body.append(candidate)
+        heredocs.append((line, "\n".join(body)))
+    return kept, heredocs
 
 
 def tail_lines(path: Path, limit: int) -> list[str]:
@@ -376,6 +442,95 @@ def session_context(lines: Sequence[str]) -> int | None:
             if isinstance(value, int)
         )
     return context
+
+
+def wrote_failed_note(transcript: Path) -> bool:
+    """메인 세션이 일지에 `인계 못함 <경계>` 줄을 더한 도구 호출이 기록에 있는가. 기록 전체를
+    훑되 그 낱말이 든 줄만 푼다. 읽지 못하면 없는 것으로 본다."""
+    needle = FAILED_NOTE.encode()
+    try:
+        with transcript.open("rb") as records:
+            return any(needle in line and _adds_failed_note(line) for line in records)
+    except OSError:
+        return False
+
+
+def _adds_failed_note(line: bytes) -> bool:
+    try:
+        record: Record = json.loads(line)
+    except ValueError:
+        return False
+    if record.get("type") != "assistant" or record.get("isSidechain"):
+        return False
+    message = record.get("message")
+    content = message.get("content") if isinstance(message, dict) else None
+    if not isinstance(content, list):
+        return False
+    for block in content:
+        if block.get("type") != "tool_use":
+            continue
+        added, removed = _journal_change(block.get("name", ""), block.get("input", {}))
+        if len(_FAILED_NOTE_LINE.findall(added)) > len(_FAILED_NOTE_LINE.findall(removed)):
+            return True
+    return False
+
+
+def _shell_text(command: str) -> str:
+    """셸 명령이 일지에 쓴 글. 일지로 보내는 조각(`_writes_journal`)이 연 heredoc 의 본문과 그
+    조각에서 따옴표로 묶은 글이다. 묶은 글은 저마다 새 줄에서 시작하고, 글자 `\\n` 은 줄 바꿈으로
+    본다."""
+    outside, heredocs = _split_heredocs(command)
+    written = [
+        body
+        for opener, body in heredocs
+        if any("<<" in piece and _writes_journal(piece) for piece in _pieces(opener))
+    ]
+    for piece in _pieces("\n".join(outside).replace("\\\n", " ")):
+        if _writes_journal(piece):
+            quoted = [match.group()[1:-1] for match in _QUOTED.finditer(piece)]
+            written += [text.replace("\\n", "\n") for text in quoted]
+    return "\n".join(written)
+
+
+def _pieces(command: str) -> list[str]:
+    """명령을 셸의 구분자에서 가른 조각들. `_executed_segments` 와 달리 인용 안의 글을 남긴다."""
+    pieces: list[str] = []
+    start = 0
+    for separator in _SEPARATOR.finditer(_masked(command)):
+        pieces.append(command[start : separator.start()])
+        start = separator.end()
+    return [*pieces, command[start:]]
+
+
+def _masked(command: str) -> str:
+    """인용 구간을 같은 길이의 `_` 로 가린 글. 자리가 원문과 같다."""
+    return _QUOTED.sub(lambda quoted: "_" * len(quoted.group()), command)
+
+
+def _writes_journal(piece: str) -> bool:
+    masked = _masked(piece)
+    plain = piece.replace("\\", "/")
+    redirected = any(masked[found.start()] == ">" for found in _TO_JOURNAL.finditer(plain))
+    return redirected or _CONTENT_TO_JOURNAL.match(plain) is not None
+
+
+def _journal_change(tool_name: str, tool_input: Mapping[str, object]) -> tuple[str, str]:
+    """이 도구 호출이 일지에 (더한 글, 그 자리에서 뺀 글). 일지를 쓰는 호출이 아니면 둘 다 빈
+    글이다. 셸은 명령에 일지 경로가 있을 때의 `_shell_text` 다."""
+
+    def text(key: str) -> str:
+        value = tool_input.get(key)
+        return value if isinstance(value, str) else ""
+
+    shell = tool_name in SHELL_TOOLS
+    target = text("command" if shell else "file_path")
+    if JOURNAL_FOLDER not in target.replace("\\", "/"):
+        return "", ""
+    if shell:
+        return _shell_text(target), ""
+    if tool_name == "Edit":
+        return text("new_string"), text("old_string")
+    return (text("content"), "") if tool_name == "Write" else ("", "")
 
 
 def marker_name(session_id: str) -> str:
@@ -482,7 +637,8 @@ def is_background_commit(
 
 def handoff_decision(payload: HookPayload, environ: Mapping[str, str]) -> tuple[str, bool] | None:
     """(문장, 인계 지시인가) 또는 None. 경계일 때만 트랜스크립트를 연다. 백그라운드로 띄운
-    커밋은 인계 지시가 아니라 미룸이다(`background_context_for`)."""
+    커밋은 인계 지시가 아니라 미룸이다(`background_context_for`). 이 세션이 이미 `인계 못함` 을
+    적었으면 None 이다(`wrote_failed_note`)."""
     if "agent_id" in payload or environ.get("CLAUDE_CODE_REMOTE") == "true":
         return None
     raw_input = payload.get("tool_input")
@@ -492,8 +648,9 @@ def handoff_decision(payload: HookPayload, environ: Mapping[str, str]) -> tuple[
     transcript_path = payload.get("transcript_path")
     if boundary is None or not transcript_path:
         return None
-    size = session_context(tail_lines(Path(transcript_path), TAIL_BYTES))
-    if size is None or size <= THRESHOLD:
+    transcript = Path(transcript_path)
+    size = session_context(tail_lines(transcript, TAIL_BYTES))
+    if size is None or size <= THRESHOLD or wrote_failed_note(transcript):
         return None
     skill = skill_for(payload.get("cwd"))
     if is_background_commit(tool_name, tool_input, boundary):

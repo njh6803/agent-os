@@ -156,3 +156,215 @@ expect_output = ["다만 인계 절차 파일을 Read 로 열어 따른다"]
 file = "tools/hook_pr_next_session.py"
 old = '''"다만 인계 계기(hook_handoff)가 함께 왔으면 Skill 도구로 부르지 말고 그 계기의 문장대로 "'''
 new = '''"다만 "'''
+
+[[mutation]]
+name = "인계 못함: 적은 줄이 있어도 침묵하지 않는다"
+tests = ["tests/tools/test_hook_handoff.py::test_이_세션이_일지에_인계_못함을_적었으면_침묵이다[콜론]"]
+expect = "red"
+expect_output = ["세션 컨텍스트가 250,000 토큰으로"]
+[[mutation.edit]]
+file = "tools/hook_handoff.py"
+old = '''size <= THRESHOLD or wrote_failed_note(transcript):'''
+new = '''size <= THRESHOLD:'''
+
+[[mutation]]
+name = "인계 못함: 줄 머리를 보지 않는다"
+tests = ["tests/tools/test_hook_handoff.py::test_인계_못함을_적은_것이_아니면_인계_문장이다[줄_중간의_줄]"]
+expect = "red"
+expect_output = ["assert None is not None"]
+[[mutation.edit]]
+file = "tools/hook_handoff.py"
+old = '''^[ \t]*(?:[-*#]+[ \t]+)?{FAILED_NOTE} (?:{'|'.join(get_args(Boundary))})(?!\w)'''
+new = '''{FAILED_NOTE} (?:{'|'.join(get_args(Boundary))})(?!\w)'''
+
+[[mutation]]
+name = "인계 못함: 목록 기호를 받지 않는다"
+tests = ["tests/tools/test_hook_handoff.py::test_이_세션이_일지에_인계_못함을_적었으면_침묵이다[목록]"]
+expect = "red"
+expect_output = ["세션 컨텍스트가 250,000 토큰으로"]
+[[mutation.edit]]
+file = "tools/hook_handoff.py"
+old = '''^[ \t]*(?:[-*#]+[ \t]+)?{FAILED_NOTE} (?:{'|'.join(get_args(Boundary))})(?!\w)'''
+new = '''^[ \t]*(?:#+[ \t]+)?{FAILED_NOTE} (?:{'|'.join(get_args(Boundary))})(?!\w)'''
+
+[[mutation]]
+name = "인계 못함: 경계 이름을 보지 않는다"
+tests = ["tests/tools/test_hook_handoff.py::test_인계_못함을_적은_것이_아니면_인계_문장이다[경계_없음]"]
+expect = "red"
+expect_output = ["assert None is not None"]
+[[mutation.edit]]
+file = "tools/hook_handoff.py"
+old = '''^[ \t]*(?:[-*#]+[ \t]+)?{FAILED_NOTE} (?:{'|'.join(get_args(Boundary))})(?!\w)'''
+new = '''^[ \t]*(?:[-*#]+[ \t]+)?{FAILED_NOTE}(?!\w)'''
+
+[[mutation]]
+name = "인계 못함: 조사가 붙은 경계도 받는다"
+tests = ["tests/tools/test_hook_handoff.py::test_인계_못함을_적은_것이_아니면_인계_문장이다[조사가_붙은_경계]"]
+expect = "red"
+expect_output = ["assert None is not None"]
+[[mutation.edit]]
+file = "tools/hook_handoff.py"
+old = '''^[ \t]*(?:[-*#]+[ \t]+)?{FAILED_NOTE} (?:{'|'.join(get_args(Boundary))})(?!\w)'''
+new = '''^[ \t]*(?:[-*#]+[ \t]+)?{FAILED_NOTE} (?:{'|'.join(get_args(Boundary))})'''
+
+[[mutation]]
+name = "인계 못함: 옛 글에 있던 줄도 이 세션이 적은 것으로 센다"
+tests = ["tests/tools/test_hook_handoff.py::test_앞_세션의_인계_못함_줄을_함께_고친_편집은_이_세션이_적은_것이_아니다"]
+expect = "red"
+expect_output = ["assert None is not None"]
+[[mutation.edit]]
+file = "tools/hook_handoff.py"
+old = '''if len(_FAILED_NOTE_LINE.findall(added)) > len(_FAILED_NOTE_LINE.findall(removed)):'''
+new = '''if len(_FAILED_NOTE_LINE.findall(added)) > 0 * len(removed):'''
+
+[[mutation]]
+name = "인계 못함: 일지가 아닌 파일도 본다"
+tests = ["tests/tools/test_hook_handoff.py::test_인계_못함을_적은_것이_아니면_인계_문장이다[일지가_아닌_Edit]"]
+expect = "red"
+expect_output = ["assert None is not None"]
+[[mutation.edit]]
+file = "tools/hook_handoff.py"
+old = '''    if JOURNAL_FOLDER not in target.replace("\\", "/"):'''
+new = '''    if False:'''
+
+[[mutation]]
+name = "인계 못함: 역슬래시 경로의 일지를 보지 않는다"
+tests = ["tests/tools/test_hook_handoff.py::test_이_세션이_일지에_인계_못함을_적었으면_침묵이다[콜론]"]
+expect = "red"
+expect_output = ["세션 컨텍스트가 250,000 토큰으로"]
+[[mutation.edit]]
+file = "tools/hook_handoff.py"
+old = '''    if JOURNAL_FOLDER not in target.replace("\\", "/"):'''
+new = '''    if JOURNAL_FOLDER not in target:'''
+
+[[mutation]]
+name = "인계 못함: 서브에이전트의 호출도 본다"
+tests = ["tests/tools/test_hook_handoff.py::test_인계_못함을_적은_것이_아니면_인계_문장이다[서브에이전트]"]
+expect = "red"
+expect_output = ["assert None is not None"]
+[[mutation.edit]]
+file = "tools/hook_handoff.py"
+old = '''if record.get("type") != "assistant" or record.get("isSidechain"):'''
+new = '''if record.get("type") != "assistant":'''
+
+[[mutation]]
+name = "인계 못함: 기록의 끝 2MiB 만 본다"
+tests = ["tests/tools/test_hook_handoff.py::test_인계_못함_줄이_끝_2MiB_보다_앞이고_그_뒤에_압축됐어도_침묵이다"]
+expect = "red"
+expect_output = ["세션 컨텍스트가 250,000 토큰으로"]
+[[mutation.edit]]
+file = "tools/hook_handoff.py"
+old = '''            return any(needle in line and _adds_failed_note(line) for line in records)'''
+new = '''            records.close()
+            tail = [line.encode() for line in tail_lines(transcript, TAIL_BYTES)]
+            return any(needle in line and _adds_failed_note(line) for line in tail)'''
+
+[[mutation]]
+name = "인계 못함: 제목 기호를 받지 않는다"
+tests = ["tests/tools/test_hook_handoff.py::test_이_세션이_일지에_인계_못함을_적었으면_침묵이다[제목]"]
+expect = "red"
+expect_output = ["세션 컨텍스트가 250,000 토큰으로"]
+[[mutation.edit]]
+file = "tools/hook_handoff.py"
+old = '''^[ \t]*(?:[-*#]+[ \t]+)?{FAILED_NOTE} (?:{'|'.join(get_args(Boundary))})(?!\w)'''
+new = '''^[ \t]*(?:[-*]+[ \t]+)?{FAILED_NOTE} (?:{'|'.join(get_args(Boundary))})(?!\w)'''
+
+[[mutation]]
+name = "인계 못함: 일지로 보내지 않는 조각의 글도 센다"
+tests = ["tests/tools/test_hook_handoff.py::test_인계_못함을_적은_것이_아니면_인계_문장이다[일지에는_다른_글을_보낸_명령]"]
+expect = "red"
+expect_output = ["assert None is not None"]
+[[mutation.edit]]
+file = "tools/hook_handoff.py"
+old = '''        if _writes_journal(piece):'''
+new = '''        if True:'''
+
+[[mutation]]
+name = "인계 못함: 셸의 따옴표 글을 보지 않는다"
+tests = ["tests/tools/test_hook_handoff.py::test_이_세션이_일지에_인계_못함을_적었으면_침묵이다[echo]"]
+expect = "red"
+expect_output = ["세션 컨텍스트가 250,000 토큰으로"]
+[[mutation.edit]]
+file = "tools/hook_handoff.py"
+old = '''for match in _QUOTED.finditer(piece)]'''
+new = '''for match in _QUOTED.finditer("")]'''
+
+[[mutation]]
+name = "인계 못함: printf 의 줄 바꿈을 줄 머리로 보지 않는다"
+tests = ["tests/tools/test_hook_handoff.py::test_이_세션이_일지에_인계_못함을_적었으면_침묵이다[printf_둘째_줄]"]
+expect = "red"
+expect_output = ["세션 컨텍스트가 250,000 토큰으로"]
+[[mutation.edit]]
+file = "tools/hook_handoff.py"
+old = '''[text.replace("\\n", "\n") for text in quoted]'''
+new = '''quoted'''
+
+[[mutation]]
+name = "인계 못함: 줄 끝 역슬래시로 이은 명령을 잇지 않는다"
+tests = ["tests/tools/test_hook_handoff.py::test_이_세션이_일지에_인계_못함을_적었으면_침묵이다[빈칸_든_경로와_줄_이음]"]
+expect = "red"
+expect_output = ["세션 컨텍스트가 250,000 토큰으로"]
+[[mutation.edit]]
+file = "tools/hook_handoff.py"
+old = '''"\n".join(outside).replace("\\\n", " ")'''
+new = '''"\n".join(outside)'''
+
+[[mutation]]
+name = "인계 못함: heredoc 본문의 코드도 가른다"
+tests = ["tests/tools/test_hook_handoff.py::test_인계_못함을_적은_것이_아니면_인계_문장이다[heredoc_본문의_코드]"]
+expect = "red"
+expect_output = ["assert None is not None"]
+[[mutation.edit]]
+file = "tools/hook_handoff.py"
+old = '''"\n".join(outside).replace("\\\n", " ")'''
+new = '''command'''
+
+[[mutation]]
+name = "인계 못함: 다른 곳으로 간 heredoc 도 센다"
+tests = ["tests/tools/test_hook_handoff.py::test_인계_못함을_적은_것이_아니면_인계_문장이다[커밋_메시지_heredoc]"]
+expect = "red"
+expect_output = ["assert None is not None"]
+[[mutation.edit]]
+file = "tools/hook_handoff.py"
+old = '''if any("<<" in piece and _writes_journal(piece) for piece in _pieces(opener))'''
+new = '''if opener'''
+
+[[mutation]]
+name = "인계 못함: heredoc 을 연 조각인지 보지 않는다"
+tests = ["tests/tools/test_hook_handoff.py::test_인계_못함을_적은_것이_아니면_인계_문장이다[한_줄에서_다른_파일로_간_heredoc]"]
+expect = "red"
+expect_output = ["assert None is not None"]
+[[mutation.edit]]
+file = "tools/hook_handoff.py"
+old = '''if any("<<" in piece and _writes_journal(piece) for piece in _pieces(opener))'''
+new = '''if any(_writes_journal(piece) for piece in _pieces(opener))'''
+
+[[mutation]]
+name = "인계 못함: 따옴표 안의 화살표도 돌린 출력으로 본다"
+tests = ["tests/tools/test_hook_handoff.py::test_인계_못함을_적은_것이_아니면_인계_문장이다[따옴표_안의_화살표]"]
+expect = "red"
+expect_output = ["assert None is not None"]
+[[mutation.edit]]
+file = "tools/hook_handoff.py"
+old = '''masked[found.start()] == ">"'''
+new = '''masked is not None'''
+
+[[mutation]]
+name = "인계 못함: PowerShell 의 쓰기 명령을 보지 않는다"
+tests = ["tests/tools/test_hook_handoff.py::test_이_세션이_일지에_인계_못함을_적었으면_침묵이다[PowerShell]"]
+expect = "red"
+expect_output = ["세션 컨텍스트가 250,000 토큰으로"]
+[[mutation.edit]]
+file = "tools/hook_handoff.py"
+old = '''return redirected or _CONTENT_TO_JOURNAL.match(plain) is not None'''
+new = '''return redirected'''
+
+[[mutation]]
+name = "인계 못함: 표준 오류만 일지로 돌린 명령도 센다"
+tests = ["tests/tools/test_hook_handoff.py::test_인계_못함을_적은_것이_아니면_인계_문장이다[표준_오류만_일지로_돌린_명령]"]
+expect = "red"
+expect_output = ["assert None is not None"]
+[[mutation.edit]]
+file = "tools/hook_handoff.py"
+old = '''(?<!(?<!\S)[02-9])'''
+new = ''''''
