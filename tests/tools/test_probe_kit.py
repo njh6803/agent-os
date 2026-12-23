@@ -181,10 +181,18 @@ def test_글_모드의_흐름에_풀지_못하는_바이트가_와도_앞뒤_줄
 
 
 def test_배출은_줄이_계속_와도_제한_시간에_끝난다(tmp_path: Path) -> None:
-    """제한 시간은 배출 전체의 마감이다. 줄 사이에만 걸면 계속 쓰는 자식 앞에서 돌아오지 않는다."""
+    """제한 시간은 배출 전체의 마감이다. 줄 사이에만 걸면 계속 쓰는 자식 앞에서 돌아오지 않는다.
+
+    자식이 뜨는 시간은 배출의 제한에 넣지 않는다. 자식이 0.5초 안에 첫 줄을 쓰지 못하면 배출이 빈
+    목록으로 끝나 바쁜 PC 에서 빨갰다. 그래서 첫 줄을 기다린 뒤에 배출하고, 배출이 모을 줄은 첫 줄과
+    한 번에 쓰게 한다.
+
+    쌓인 줄만 내고 바로 돌아오는 배출은 걸린 시간으로 잡는다. 자식이 끝나지 않으므로 맞는 배출은
+    제한보다 먼저 돌아오지 않고, 바쁜 PC 는 그 시간을 늘리기만 한다."""
     script = tmp_path / "child.py"
     script.write_text(
-        "import time\nwhile True:\n    print('줄', flush=True)\n    time.sleep(0.05)\n",
+        "import time\nprint('줄\\n' * 20, end='', flush=True)\n"
+        "while True:\n    print('줄', flush=True)\n    time.sleep(0.05)\n",
         encoding="utf-8",
     )
     process = subprocess.Popen(
@@ -193,9 +201,12 @@ def test_배출은_줄이_계속_와도_제한_시간에_끝난다(tmp_path: Pat
     assert process.stdout is not None
     reader = LineReader(process.stdout)
     try:
+        assert reader.readline(60) is not None
         started = time.monotonic()
         lines = reader.drain(0.5)
-        assert time.monotonic() - started < 10
+        elapsed = time.monotonic() - started
+        assert elapsed > 0.4
+        assert elapsed < 10
         assert lines
     finally:
         process.kill()

@@ -10,6 +10,7 @@ import {
   REFRESH_LINES,
   startAgentOsStub,
 } from "../testing/agent-os-stub.ts";
+import { ownStub } from "../testing/own-stub.ts";
 import { createAgentOs } from "./agent-os.ts";
 import type { Cookie } from "./cookies.ts";
 
@@ -32,6 +33,9 @@ afterEach(() => {
 
 const AT: Cookie = { name: COOKIE_AT, value: "at-value" };
 const RT: Cookie = { name: COOKIE_RT, value: "rt-value" };
+// 제한 시간을 일부러 넘기는 답의 늦춤. 기본 제한 시간(2초)보다 짧아야 한다. 길면 넘겨준 제한을 무시하고 기본값으로 끊는 잘못도
+// 같은 답을 내어 시험이 지나간다.
+const SLOW_MS = 1500;
 
 test("로그인 쿠키가 하나도 없으면 Agent OS 를 부르지 않고 들어오지 않았다고 답한다", async () => {
   const other: Cookie = { name: "portal_anon", value: "x" };
@@ -90,13 +94,14 @@ test("401 은 들어오지 않았다는 답이고 그 밖의 오류는 확인하
 });
 
 test("제한 시간 안에 답하지 않으면 확인하지 못했다는 답이다", async () => {
-  stub.me = { status: 200, name: OPERATOR_NAME, delayMs: 400 };
+  const slow = await ownStub(startAgentOsStub);
+  slow.me = { status: 200, name: OPERATOR_NAME, delayMs: SLOW_MS };
 
   const started = Date.now();
-  const answer = await createAgentOs(stub.url, 50).who([AT, RT]);
+  const answer = await createAgentOs(slow.url, 50).who([AT, RT]);
 
   expect(answer).toEqual({ kind: "unverified" });
-  expect(Date.now() - started).toBeLessThan(350);
+  expect(Date.now() - started).toBeLessThan(SLOW_MS);
 });
 
 test("닿지 못하면 확인하지 못했다는 답이다", async () => {
@@ -140,8 +145,9 @@ test("갱신이 서버 오류나 제한 시간을 넘기면 확인하지 못했�
   stub.refresh = { status: 500, setCookies: [] };
   expect(await createAgentOs(stub.url).refresh([AT, RT])).toEqual({ kind: "unverified" });
 
-  stub.refresh = { status: 204, setCookies: REFRESH_LINES, delayMs: 400 };
-  expect(await createAgentOs(stub.url, 50).refresh([AT, RT])).toEqual({ kind: "unverified" });
+  const slow = await ownStub(startAgentOsStub);
+  slow.refresh = { status: 204, setCookies: REFRESH_LINES, delayMs: SLOW_MS };
+  expect(await createAgentOs(slow.url, 50).refresh([AT, RT])).toEqual({ kind: "unverified" });
 });
 
 test("클라이언트는 응답의 쿠키를 기억하지 않는다. Secure 가 없는 표식 쿠키도 다음 요청에 싣지 않는다", async () => {
@@ -180,8 +186,9 @@ test("확인하지 못한 까닭은 한 줄로 남고 그 줄에 쿠키 값과 �
   stub.me = { status: 500 };
 
   await createAgentOs(stub.url).who([AT, RT]);
-  stub.me = { status: 200, name: OPERATOR_NAME, delayMs: 300 };
-  await createAgentOs(stub.url, 40).who([AT, RT]);
+  const slow = await ownStub(startAgentOsStub);
+  slow.me = { status: 200, name: OPERATOR_NAME, delayMs: SLOW_MS };
+  await createAgentOs(slow.url, 40).who([AT, RT]);
 
   expect(lines).toHaveLength(2);
   for (const line of lines) {
