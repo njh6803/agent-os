@@ -185,7 +185,10 @@ def test_배출은_줄이_계속_와도_제한_시간에_끝난다(tmp_path: Pat
 
     자식이 뜨는 시간은 배출의 제한에 넣지 않는다. 자식이 0.5초 안에 첫 줄을 쓰지 못하면 배출이 빈
     목록으로 끝나 바쁜 PC 에서 빨갰다. 그래서 첫 줄을 기다린 뒤에 배출하고, 배출이 모을 줄은 첫 줄과
-    한 번에 쓰게 한다."""
+    한 번에 쓰게 한다.
+
+    쌓인 줄만 내고 바로 돌아오는 배출은 걸린 시간으로 잡는다. 자식이 끝나지 않으므로 맞는 배출은
+    제한보다 먼저 돌아오지 않고, 바쁜 PC 는 그 시간을 늘리기만 한다."""
     script = tmp_path / "child.py"
     script.write_text(
         "import time\nprint('줄\\n' * 20, end='', flush=True)\n"
@@ -201,7 +204,9 @@ def test_배출은_줄이_계속_와도_제한_시간에_끝난다(tmp_path: Pat
         assert reader.readline(60) is not None
         started = time.monotonic()
         lines = reader.drain(0.5)
-        assert time.monotonic() - started < 10
+        elapsed = time.monotonic() - started
+        assert elapsed > 0.4
+        assert elapsed < 10
         assert lines
     finally:
         process.kill()
