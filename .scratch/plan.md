@@ -86,7 +86,7 @@ web/                       슬라이스 3부터. pnpm 워크스페이스. 파이
 | 10 | [portal-ldap-login](portal-ldap-login/plan.md) | 위젯 미리보기 페이지가 아이디와 비밀번호를 직접 받아 조직의 계정 디렉터리에 확인하는 로그인 방식을 더한다. | portal-login, pilot-release | todo |
 | 10 | [portal-login-recheck](portal-login-recheck/plan.md) | 위젯 미리보기 페이지가 refresh token으로 로그인 상태를 주기적으로 다시 확인해, 정지된 계정이 유지 시간보다 빨리 막히게 한다. | portal-login, pilot-release | todo |
 | 10 | [principal-propagation](principal-propagation/plan.md) | 운영자가 켠 MCP 서버에만 실행의 주체를 넘겨, 사용자가 볼 수 있는 문서로만 답하게 한다. | mcp-trust | todo |
-| 10 | [public-demo](public-demo/plan.md) | 제품 0.1 판을 낸 뒤에, 처음에 공개 정부 문서를 넣어 둔 배포 하나를 실제 운영할 배포와 따로 공개 주소에 열어, 누구나 공개 계정으로 로그인해 Agent OS와 문서 검색 서버의 화면을 모두 써 보고 출처가 붙은 답을 받게 한다. | pilot-release, admin-answer-preview, rag-engine:search-eval | todo |
+| 10 | [public-demo](public-demo/plan.md) | 제품 0.1 판과 문서 검색 서버의 첫 정식 판 0.1.0을 모두 낸 뒤에, 처음에 공개 정부 문서를 넣어 둔 배포 하나를 실제 운영할 배포와 따로 공개 주소에 열어, 누구나 공개 계정으로 로그인해 Agent OS와 문서 검색 서버의 화면을 모두 써 보고 출처가 붙은 답을 받게 한다. | pilot-release, admin-answer-preview, rag-engine:search-eval, rag-engine:release-0-1 | todo |
 | 10 | [run-feedback](run-feedback/plan.md) | 최종 사용자가 틀린 답을 신고하고, 운영자가 신고된 실행을 관리 화면에서 볼 수 있게 한다. | pilot-release | todo |
 | 10 | [server-login-requirement](server-login-requirement/plan.md) | 도구 서버가 로그인이 필요하다고 응답하면 그것을 로그인 요구로 받아, 익명인 사람에게 로그인 안내를 보인다. | step-up-login, principal-propagation, pilot-release | todo |
 | 10 | [site-limits-admin](site-limits-admin/plan.md) | 사이트 파일의 허용 출처와 요청 글자 수 상한을 화면에서 고쳐, 아무것도 다시 띄우지 않고 바꾼 값이 듣게 한다. | widget-runtime-values, pilot-release | todo |
