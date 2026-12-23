@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>항목을 눌렀을 때의 실행 패널</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/agent-os/styles.css">
+<link rel="stylesheet" href="ds/agent-os/fonts/fonts.css">
+<link rel="stylesheet" href="ds/agent-os/_ds_bundle.css">
+<script src="ds/agent-os/_ds_bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:var(--accent)}a:hover{color:var(--text)}
+.ev{display:grid;grid-template-columns:130px minmax(0,1fr);gap:var(--spacing-2) var(--spacing-3);margin:0}
+.ev dt,.ev dd{overflow-wrap:anywhere}.ev dd{margin:0}
+</style>
+</helmet>
+<div data-theme="nokcheong" data-mode="light" style="position: relative; min-height: 100vh; background: var(--bg); color: var(--text); font-family: var(--sans);">
+<dc-import name="run-b-items" hint-size="100%,860px"></dc-import>
+<aside aria-label="실행 패널" style="position: absolute; top: 0; right: 0; bottom: 0; width: 480px; box-sizing: border-box; display: flex; flex-direction: column; background: var(--bg); border-left: 1px solid var(--border); box-shadow: var(--shadow-float);">
+<div style="box-sizing: border-box; padding: var(--spacing-4) var(--spacing-6); display: flex; flex-direction: column; gap: var(--spacing-2); border-bottom: 1px solid var(--border);">
+<div class="flex items-center justify-between gap-2"><h2 class="text-body font-semibold" style="margin: 0;">실행</h2><div class="flex items-center gap-1"><x-import component-from-global-scope="AgentOsUi.Button" variant="secondary">판정 보기</x-import><x-import component-from-global-scope="AgentOsUi.IconButton" icon="x" label="닫기" size="m"></x-import></div></div>
+<p class="font-mono text-mono" style="margin: 0; overflow-wrap: anywhere;">b41d07e6-92c5-4a3f-8e17-5d60c2f9a834</p>
+<div class="flex flex-wrap items-center gap-3 text-body text-text-muted"><x-import component-from-global-scope="AgentOsUi.StatusBadge" status="done"></x-import><span>항목 <span class="font-mono text-mono">open-21</span></span><span>41초</span></div>
+</div>
+<div style="flex: 1; min-height: 0; overflow-y: auto; box-sizing: border-box; padding: var(--spacing-4) var(--spacing-6) var(--spacing-6); display: flex; flex-direction: column; gap: var(--spacing-6);">
+<p class="text-body font-medium" style="margin: 0;">긴급대응협력관을 새로 정하거나 바꾼 지원기관은 며칠 안에 어디에 알려야 하나요?</p>
+<section class="flex flex-col gap-2"><h3 class="text-body font-semibold" style="margin: 0;">검사</h3>
+<dl class="text-table" style="display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: var(--spacing-2) var(--spacing-3); margin: 0;">
+<dt class="text-text-muted">검색 적중</dt><dd style="margin: 0;"><span class="flex items-center gap-1 text-danger" style="white-space: nowrap;"><x-import component-from-global-scope="AgentOsUi.Icon" name="x" size="14"></x-import>3회 검색했지만 못 찾음</span></dd>
+<dt class="text-text-muted">출처 적중</dt><dd style="margin: 0;"><span class="flex items-center gap-1 text-danger" style="white-space: nowrap;"><x-import component-from-global-scope="AgentOsUi.Icon" name="x" size="14"></x-import>다른 출처</span></dd>
+<dt class="text-text-muted">기대한 문서</dt><dd style="margin: 0; overflow-wrap: anywhere;">전남광주_긴급구조전문교재.hwpx</dd>
+<dt class="text-text-muted">판정</dt><dd style="margin: 0;"><div class="flex flex-col gap-1"><span class="flex items-center gap-1 text-danger" style="white-space: nowrap;"><x-import component-from-global-scope="AgentOsUi.Icon" name="x" size="14"></x-import>틀림</span><span class="text-text-muted">kim.dev가 확정했다. 30일 이내라는 기한이 없다.</span></div></dd>
+</dl></section>
+<section class="flex flex-col gap-3"><h3 class="text-body font-semibold" style="margin: 0;">이벤트 <span class="font-regular text-text-muted">9</span></h3><ol class="flex flex-col gap-3" style="list-style: none; margin: 0; padding: 0;"><li><x-import component-from-global-scope="AgentOsUi.Card" padding="3"><div class="flex flex-col gap-3"><div class="flex flex-wrap items-center justify-between gap-2"><h4 class="font-mono text-mono font-medium" style="margin: 0;">run_started</h4><span class="font-mono text-mono text-text-muted">2026-12-22T07:31:08.204Z</span></div><dl class="ev"><dt class="text-small text-text-muted">에이전트 <code class="font-mono">agent</code></dt><dd class="text-table">assistant</dd><dt class="text-small text-text-muted">요청 <code class="font-mono">request</code></dt><dd class="text-table">긴급대응협력관을 새로 정하거나 바꾼 지원기관은 며칠 안에 어디에 알려야 하나요?</dd></dl></div></x-import></li><li><x-import component-from-global-scope="AgentOsUi.Card" padding="3"><div class="flex flex-col gap-3"><div class="flex flex-wrap items-center justify-between gap-2"><h4 class="font-mono text-mono font-medium" style="margin: 0;">llm_called</h4><span class="font-mono text-mono text-text-muted">2026-12-22T07:31:13.590Z</span></div><dl class="ev"><dt class="text-small text-text-muted">모델 <code class="font-mono">model</code></dt><dd class="text-table">gpt-oss-20b</dd><dt class="text-small text-text-muted">입력 토큰 수 <code class="font-mono">input_tokens</code></dt><dd class="font-mono text-mono">2,841</dd><dt class="text-small text-text-muted">응답 토큰 수 <code class="font-mono">output_tokens</code></dt><dd class="font-mono text-mono">96</dd></dl></div></x-import></li><li><x-import component-from-global-scope="AgentOsUi.Card" padding="3"><div class="flex flex-col gap-3"><div class="flex flex-wrap items-center justify-between gap-2"><h4 class="font-mono text-mono font-medium" style="margin: 0;">tool_called</h4><span class="font-mono text-mono text-text-muted">2026-12-22T07:31:14.377Z</span></div><dl class="ev"><dt class="text-small text-text-muted">도구 <code class="font-mono">tool</code></dt><dd class="font-mono text-mono font-medium">search</dd><dt class="text-small text-text-muted">인자 <code class="font-mono">args</code></dt><dd class="font-mono text-mono">{"query": "긴급대응협력관 지정 변경 통보 기한"}</dd><dt class="text-small text-text-muted">결과 내용 <code class="font-mono">content</code></dt><dd class="text-table">조각 5개. <a href="#">펼치기</a></dd></dl></div></x-import></li><li><x-import component-from-global-scope="AgentOsUi.Card" padding="3"><div class="flex flex-col gap-3"><div class="flex flex-wrap items-center justify-between gap-2"><h4 class="font-mono text-mono font-medium" style="margin: 0;">llm_called</h4><span class="font-mono text-mono text-text-muted">2026-12-22T07:31:21.046Z</span></div><dl class="ev"><dt class="text-small text-text-muted">모델 <code class="font-mono">model</code></dt><dd class="text-table">gpt-oss-20b</dd><dt class="text-small text-text-muted">입력 토큰 수 <code class="font-mono">input_tokens</code></dt><dd class="font-mono text-mono">5,122</dd><dt class="text-small text-text-muted">응답 토큰 수 <code class="font-mono">output_tokens</code></dt><dd class="font-mono text-mono">88</dd></dl></div></x-import></li></ol></section>
+</div>
+</aside>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 1280, "height": 1100}}'>
+class Component extends DCLogic {
+renderVals() {
+return { yes: true };
+}
+}
+</script>
+</body>
+</html>

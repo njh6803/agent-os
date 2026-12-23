@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>도는 평가의 결과, 항목 탭</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/agent-os/styles.css">
+<link rel="stylesheet" href="ds/agent-os/fonts/fonts.css">
+<link rel="stylesheet" href="ds/agent-os/_ds_bundle.css">
+<script src="ds/agent-os/_ds_bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:var(--accent)}a:hover{color:var(--text)}
+</style>
+</helmet>
+<div data-theme="nokcheong" data-mode="light" style="position: relative; min-height: 100vh; display: flex; flex-wrap: wrap; background: var(--bg); color: var(--text); font-family: var(--sans);">
+<dc-import name="ui-nav" mode="light" role="admin" hint-size="256px,860px"></dc-import>
+<main style="flex: 999 1 560px; min-width: 0; box-sizing: border-box; padding: var(--spacing-8);">
+<div style="max-width: 1040px; display: flex; flex-direction: column; gap: var(--spacing-6);">
+<div class="flex flex-col gap-3">
+<a href="#" class="text-body" style="align-self: flex-start;">평가</a>
+<header class="flex items-start justify-between gap-4">
+<div class="flex flex-col gap-1 min-w-0">
+<h1 style="margin: 0; font-size: var(--text-title); line-height: var(--text-title--line-height); font-weight: var(--text-title--font-weight);">공개 문서 질문 판 3</h1>
+<p class="text-body text-text-muted" style="margin: 0; max-width: 620px;">2026-12-23 15:32에 kim.dev가 시작했다. assistant 0.1.0, gemma-4-26b, 판정 모델 claude-opus-5, 1회.</p>
+</div>
+<div class="flex flex-wrap items-center gap-2 shrink-0"><x-import component-from-global-scope="AgentOsUi.Button" variant="secondary">새로 고침</x-import><x-import component-from-global-scope="AgentOsUi.Button" variant="secondary">중지</x-import></div></header>
+</div><section aria-label="진행" class="flex flex-col gap-2"><x-import component-from-global-scope="AgentOsUi.Progress" value="{{done}}" max="{{all}}" label="155개 가운데 24개가 끝났다"></x-import>
+<div class="flex flex-wrap items-center gap-4 text-table"><span class="flex items-center gap-1 text-danger"><x-import component-from-global-scope="AgentOsUi.Icon" name="circle-x" size="14"></x-import>실패 1</span><span class="text-text-muted">44분쯤 남았다(지금까지의 속도로 어림)</span></div></section><div role="tablist" aria-label="평가 결과" class="flex gap-4" style="border-bottom: 1px solid var(--border);">
+<button type="button" role="tab" aria-selected="false" class="text-body font-regular" style="height: 40px; margin-bottom: -1px; padding: 0 var(--spacing-1); border: 0; border-bottom: 2px solid transparent; color: var(--text-muted); background: transparent; font-family: inherit; cursor: pointer;">요약</button>
+<button type="button" role="tab" aria-selected="true" class="text-body font-medium" style="height: 40px; margin-bottom: -1px; padding: 0 var(--spacing-1); border: 0; border-bottom: 2px solid var(--text); color: var(--text); background: transparent; font-family: inherit; cursor: pointer;">항목 <span class="text-text-muted">155</span></button>
+<button type="button" role="tab" aria-selected="false" class="text-body font-regular" style="height: 40px; margin-bottom: -1px; padding: 0 var(--spacing-1); border: 0; border-bottom: 2px solid transparent; color: var(--text-muted); background: transparent; font-family: inherit; cursor: pointer;">조건과 모델카드</button>
+</div><section class="flex flex-col gap-3"><div role="group" aria-label="항목 거르기" class="flex flex-wrap items-center gap-2">
+<button type="button" aria-pressed="true" class="text-body font-medium rounded-m h-control px-3" style="border: 1px solid var(--border); background: var(--bg-selected); color: var(--text); font-family: inherit; cursor: pointer;">끝난 것 <span class="text-text-muted font-regular">24</span></button>
+<button type="button" aria-pressed="false" class="text-body font-regular rounded-m h-control px-3" style="border: 1px solid var(--border); background: transparent; color: var(--text); font-family: inherit; cursor: pointer;">실패 <span class="text-text-muted font-regular">1</span></button>
+<button type="button" aria-pressed="false" class="text-body font-regular rounded-m h-control px-3" style="border: 1px solid var(--border); background: transparent; color: var(--text); font-family: inherit; cursor: pointer;">남은 것 <span class="text-text-muted font-regular">131</span></button>
+</div><p class="text-small text-text-muted" style="margin: 0;">판정은 평가가 끝난 뒤에 확정한다.</p><table aria-label="끝난 항목" class="w-full text-table" style="border-collapse: separate; border-spacing: 0; overflow: clip; table-layout: fixed;">
+<thead><tr>
+<th scope="col" class="text-small font-medium text-text-muted" style="width: 8.5%; height: var(--row-h); padding: 0 var(--spacing-3); text-align: left; border-bottom: 1px solid var(--border);">항목</th>
+<th scope="col" class="text-small font-medium text-text-muted" style="width: 35.5%; height: var(--row-h); padding: 0 var(--spacing-3); text-align: left; border-bottom: 1px solid var(--border);">질문</th>
+<th scope="col" class="text-small font-medium text-text-muted" style="width: 10%; height: var(--row-h); padding: 0 var(--spacing-3); text-align: left; border-bottom: 1px solid var(--border);">유형</th>
+<th scope="col" class="text-small font-medium text-text-muted" style="width: 12%; height: var(--row-h); padding: 0 var(--spacing-3); text-align: left; border-bottom: 1px solid var(--border);">검색</th>
+<th scope="col" class="text-small font-medium text-text-muted" style="width: 9.5%; height: var(--row-h); padding: 0 var(--spacing-3); text-align: left; border-bottom: 1px solid var(--border);">출처</th>
+<th scope="col" class="text-small font-medium text-text-muted" style="width: 15%; height: var(--row-h); padding: 0 var(--spacing-3); text-align: left; border-bottom: 1px solid var(--border);">판정</th>
+<th scope="col" class="text-small font-medium text-text-muted" style="width: 9.5%; height: var(--row-h); padding: 0 var(--spacing-3); text-align: right; border-bottom: 1px solid var(--border);">걸린 시간</th>
+</tr></thead><tbody>
+<tr>
+<th scope="row" class="font-regular" style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);"><span class="font-mono text-mono">priv-24</span></th>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);"><a href="#" title="시스템에 접속한 사람의 기록은 어떤 항목을 저장하고 점검해야 하며 기본 보관 기간은 얼마인가요?" style="display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">시스템에 접속한 사람의 기록은 어떤 항목을 저장하고 점검해야 하며 기본 보관 기간은 얼마인가요?</a></td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);">개인정보</td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);">첫 검색 적중</td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);">적중</td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);"><span class="text-text-muted">초벌 맞음</span></td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: right; vertical-align: middle; border-bottom: 1px solid var(--border);"><span class="font-mono text-mono">21초</span></td>
+</tr>
+<tr>
+<th scope="row" class="font-regular" style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);"><span class="font-mono text-mono">priv-23</span></th>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);"><a href="#" title="개인정보가 새어 나갔음을 알게 된 처리자는 어디에, 얼마 안에 신고해야 하나요?" style="display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">개인정보가 새어 나갔음을 알게 된 처리자는 어디에, 얼마 안에 신고해야 하나요?</a></td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);">개인정보</td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);">2회째 적중</td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);">적중</td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);"><span class="text-text-muted">기준 없음</span></td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: right; vertical-align: middle; border-bottom: 1px solid var(--border);"><span class="font-mono text-mono">29초</span></td>
+</tr>
+<tr>
+<th scope="row" class="font-regular" style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);"><span class="font-mono text-mono">priv-09</span></th>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);"><a href="#" title="하드디스크 같은 저장장치의 내용을 자기장으로 지워 버리는 장비를 쓰는 것도 허용되는 파기 방법인가요?" style="display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">하드디스크 같은 저장장치의 내용을 자기장으로 지워 버리는 장비를 쓰는 것도 허용되는 파기 방법인가요?</a></td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);">개인정보</td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);">첫 검색 적중</td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);">적중</td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);"><span class="text-text-muted">초벌 틀림</span></td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: right; vertical-align: middle; border-bottom: 1px solid var(--border);"><span class="font-mono text-mono">18초</span></td>
+</tr>
+<tr>
+<th scope="row" class="font-regular" style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);"><span class="font-mono text-mono">priv-04</span></th>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);"><a href="#" title="내 개인정보를 보여 달라고 요구했을 때 처리자가 열람하게 해 주어야 하는 기간은 요구일로부터 며칠인가요?" style="display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">내 개인정보를 보여 달라고 요구했을 때 처리자가 열람하게 해 주어야 하는 기간은 요구일로부터 며칠인가요?</a></td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);">개인정보</td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);"><span class="flex items-center gap-1 text-danger" style="white-space: nowrap;"><x-import component-from-global-scope="AgentOsUi.Icon" name="circle-x" size="14"></x-import>실패</span></td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);"><span class="text-text-muted">세지 않음</span></td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);"><span class="text-text-muted">세지 않음</span></td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: right; vertical-align: middle; border-bottom: 1px solid var(--border);"><span class="font-mono text-mono">60초</span></td>
+</tr>
+<tr>
+<th scope="row" class="font-regular" style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);"><span class="font-mono text-mono">priv-03</span></th>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);"><a href="#" title="처리자가 일부러 또는 크게 부주의해서 정보가 새 나가 피해가 생겼다면, 배상액은 실제 손해의 몇 배까지 인정될 수 있나요?" style="display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">처리자가 일부러 또는 크게 부주의해서 정보가 새 나가 피해가 생겼다면, 배상액은 실제 손해의 몇 배까지 인정될 수 있나요?</a></td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);">개인정보</td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);">첫 검색 적중</td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);">적중</td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);"><span class="text-text-muted">기준 없음</span></td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: right; vertical-align: middle; border-bottom: 1px solid var(--border);"><span class="font-mono text-mono">17초</span></td>
+</tr>
+<tr>
+<th scope="row" class="font-regular" style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);"><span class="font-mono text-mono">priv-02</span></th>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);"><a href="#" title="회사 약관 같은 계약서와 공개된 처리방침의 서술이 서로 다를 때 어느 쪽을 따라야 하나요?" style="display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">회사 약관 같은 계약서와 공개된 처리방침의 서술이 서로 다를 때 어느 쪽을 따라야 하나요?</a></td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);">개인정보</td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);">첫 검색 적중</td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);">적중</td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);"><span class="text-text-muted">초벌 맞음</span></td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: right; vertical-align: middle; border-bottom: 1px solid var(--border);"><span class="font-mono text-mono">19초</span></td>
+</tr>
+<tr>
+<th scope="row" class="font-regular" style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);"><span class="font-mono text-mono">priv-01</span></th>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);"><a href="#" title="열네 살이 채 안 된 어린이의 정보를 동의에 기대어 처리해야 할 때, 누구에게 동의를 받고 무엇까지 확인해야 하나요?" style="display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">열네 살이 채 안 된 어린이의 정보를 동의에 기대어 처리해야 할 때, 누구에게 동의를 받고 무엇까지 확인해야 하나요?</a></td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);">개인정보</td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);">첫 검색 적중</td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);">적중</td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);"><span class="text-text-muted">초벌 맞음</span></td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: right; vertical-align: middle; border-bottom: 1px solid var(--border);"><span class="font-mono text-mono">15초</span></td>
+</tr>
+</tbody></table><div class="flex justify-center"><x-import component-from-global-scope="AgentOsUi.Button" variant="secondary">더 보기</x-import></div></section>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 1280, "height": 860}}'>
+class Component extends DCLogic {
+renderVals() {
+return { yes: true, done: 24, all: 155 };
+}
+}
+</script>
+</body>
+</html>

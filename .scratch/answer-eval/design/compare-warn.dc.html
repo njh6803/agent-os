@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>판이 다를 때의 알림</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/agent-os/styles.css">
+<link rel="stylesheet" href="ds/agent-os/fonts/fonts.css">
+<link rel="stylesheet" href="ds/agent-os/_ds_bundle.css">
+<script src="ds/agent-os/_ds_bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:var(--accent)}a:hover{color:var(--text)}
+</style>
+</helmet>
+<div data-theme="nokcheong" data-mode="light" style="box-sizing: border-box; min-height: 100vh; padding: var(--spacing-8); display: flex; flex-direction: column; gap: var(--spacing-3); background: var(--bg); color: var(--text); font-family: var(--sans);"><p class="text-body text-text-muted" style="margin: 0;">평가 세트의 판이 다른 둘을 골랐을 때, 고르는 칸 아래에 뜬다</p><x-import component-from-global-scope="AgentOsUi.Alert" tone="warning" title="평가 세트의 판이 다르다">견줄 평가는 판 3(항목 155개), 기준은 판 2(항목 150개)로 돌았다. 질문이 달라 숫자의 차이가 모델 때문이 아닐 수 있다.</x-import></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 1024, "height": 240}}'>
+class Component extends DCLogic {
+renderVals() {
+return { yes: true };
+}
+}
+</script>
+</body>
+</html>
