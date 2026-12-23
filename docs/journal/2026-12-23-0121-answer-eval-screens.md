@@ -169,7 +169,7 @@ open-session을 부른다 2026-12-22T21:06:13Z
 
 **표준 축**
 - S1(Major) `ci-browser-deps-install-stalls.md`가 0477의 두 회차를 모두 `e2e-widget` 잡이라 적었다. 2회차는 `web` 잡이다(일지 2026-10-27-02의 633줄).
-- S2(Major) `plan.md`가 사람이 확정한 "고친 항목을 모아 두었다가 한 번에 저장하기"를 명세가 다시 물을 것으로 들었다.
+- S2(Major) `plan.md`가 사람이 확정한 것(고친 항목을 모아 두었다가 한 번에 저장한다)을 명세가 다시 물을 것으로 들었다.
 - S3(Major) `screens-prompt.md` 50줄의 "쟀다 … 9.6"에 프로브도 명령도 없다.
 - S4(Minor) 충돌 목록의 "결과 화면의 숫자" 줄이 고르지 않은 (가)의 모양을 적었다. 고른 (나)는 숫자를 표의 칸에 둔다.
 - S5(Minor) 회고 절에 `open-session-env-menu-item-not-found`의 회차가 없다.
@@ -220,6 +220,17 @@ node scripts/validate_palette.js "#5caeae,#898d8f" --mode dark --surface "#10131
 
 라이트는 정상 시야의 차이 18.7, 색각 이상 14.6으로 지났고(회색이 채도 바닥에만 걸렸다), 다크는 정상 시야 9.6(문턱 15), 색각 이상 6.0으로 떨어졌다.
 
+**다시 돌린 명령과 결과.** 손으로 치는 다섯은 커밋의 pre-commit으로 갈음했다(커밋 `ee35916d`, 2026-12-23 08:15에 시작해 1069초). `check-ticket`, `check-notes`, `lint-imports`, `zizmor`, `check-instructions`, `check-type-escapes`, `pyright`, `pyright-linux`, `run-hooks`, `web-verify`, `pytest`가 모두 Passed였다. `.py`가 없어 Skipped였던 `uv run ruff check .`와 `uv run ruff format --check .`는 커밋 뒤에 손으로 쳐 둘 다 지났다.
+
+## 커밋 직전에 dev를 합친 것
+
+PR 직전 리뷰를 마친 뒤 커밋하려 할 때 `origin/dev`가 두 커밋 앞서 있었다(PR 756과 755). 커밋 뒤에 합치면 전체 검사를 한 번 더 돌려야 해서, 커밋하기 전에 브랜치를 `4602d8ee`로 앞당겼다.
+
+- 함께 고친 파일이 셋이었다. `.scratch/answer-eval/plan.md`는 서로 다른 문장을 고쳐 문장 단위로 나눠 합쳤다. 충돌 목록은 dev의 다섯 줄 뒤에 이 브랜치의 다섯 줄을 두었다. 대기열 `open-session-env-menu-item-not-found`는 6회차가 겹쳐 이 브랜치의 것을 7회차로 옮겼다.
+- PR 755가 만든 대기열 항목 `ui-design-copy-checked-after-confirm`에 2회차를 더했다(회고 10번).
+- 이 합치기는 CodeRabbit CLI가 본 뒤의 일이라 CLI는 보지 못했다. PR 봇이 본다.
+- PR 756이 ADR 0069에 더한 것은 공개 데모의 기한에 붙은 바뀜 표시 둘이라 화면에는 닿지 않는다.
+
 ## PR 직전 리뷰
 
 첫 커밋 전에 CodeRabbit CLI 0.7.5를 미커밋 변경에 돌렸다(`coderabbit-review` 서브에이전트). 끝까지 돌았고(`review_completed`, 종료 코드 0) 본 파일은 44개, 지적은 3개다. `auth status`는 `Plan: Free`, `Seat: not assigned`였다. 서브에이전트의 트리아지는 유효 2, 오탐 1, 보류 0이다.
@@ -227,3 +238,21 @@ node scripts/validate_palette.js "#5caeae,#898d8f" --mode dark --surface "#10131
 - C1(유효, Minor) `run-live`에서 "끝난 것 24"를 고른 표에 "도는 중"인 `priv-25`가 들어 있다. **고침:** 그 행을 뺐다. 남은 것은 131개라는 거르기 버튼의 수와도 맞는다.
 - C2(유효, Minor. CLI의 등급은 major) 디자인 시스템 올리기에서 보내기 직전의 둘째 확인을 `base_version`으로 갈음한 것이 그사이의 저장을 막는다는 근거가 없다. **고침:** 위 "ui-design 1~2"의 그 줄에 사실을 덧붙였고, 대기열 `ui-design-resend-without-relisting`에 같은 세션의 다른 자리로 적었다. 덮은 것이 있다는 증거는 없다.
 - C3(오탐) `run-item`의 "이벤트 9"인데 넷만 보인다. 앞의 넷만 그린 것은 캔버스 메모와 첫 차례의 확정 질문에 적은 것이다.
+
+## PR과 봇 회차
+
+PR 757(base dev)을 커밋 `ee35916d`로 열었다. CI는 모두 통과했다(`llm`은 이 PR에서 돌지 않는 잡이라 SKIPPED).
+
+**첫 회차**(머리 `ee35916d`). CodeRabbit이 Minor 둘, claude-review가 Minor 하나와 Nit 하나를 냈다. Critical·Major는 없다.
+
+- B1(CodeRabbit, Minor) 견주기의 정답률 칸에 판정 기준이 붙은 항목의 수와 확정하지 못한 수가 없다. **명세에 넘겼다.** ADR 0069 결정 "초벌 판정과 판정"이 평가 보고서의 정답률 옆에 세 수를 함께 적는다고 정해 지적이 맞다. 사용자가 확정한 화면에 내용을 더하는 일이라 화면은 두고, `design/README.md`의 명세에 넘기는 목록에 적었다.
+- B2(CodeRabbit, Minor) 대기열 `ci-browser-deps-install-stalls`의 처방 가운데 "캐시가 맞으면 `install-deps`를 건너뛴다"가 틀렸다. **고쳤다.** 캐시는 시스템 패키지를 담지 않는다고 `ci.yml`의 주석이 적는다. 만료된 0477의 처방을 `ci.yml`과 대 보지 않고 옮긴 탓이다.
+- R1(claude-review, Minor) README 표가 34줄 모두에 같은 근거 문서와 커밋과 주소를 되풀이한다. **보류.** 화면마다 한 줄에 그 칸을 두는 것은 `docs/agents/issue-tracker.md` 화면 디자인 절이 정한 형식이고, 화면 하나만 다시 그리면 그 줄의 값만 달라진다.
+- R2(claude-review, Nit) `.scratch/answer-eval/plan.md`의 본문이 한 줄짜리 긴 단락이라 바뀐 문장이 diff에서 보이지 않는다. **보류.** 이 파일의 원래 형식이고, 나누면 이 PR의 diff가 더 커진다.
+
+## 다음
+
+- **다음 단계는 명세다.** 시작 프롬프트는 `/to-spec`이고 사용자가 부르는 스킬이다. 새 세션에서 한다(`next-session` 결정표의 명세 줄, `Fable 5.2 / xhigh`). 화면을 근거로 읽기 전에 `/ui-design answer-eval`의 "웹 편집 확인"을 한다(`docs/agents/issue-tracker.md` 화면 디자인 절).
+- **화면이 명세에 넘긴 것.** `.scratch/answer-eval/design/README.md`의 "명세가 결정으로 바꾸거나 다시 묻는다" 목록과 `screens-prompt.md`의 두 "탐색용 가정" 문단이다. 이 PR의 봇 지적에서 넘긴 것 하나(견주기의 정답률 옆에 적을 두 수)도 그 목록에 있다.
+- **설계가 명세와 구현 티켓에 넘긴 것.** 일지 2026-12-22-1840의 "다음" 가운데 "명세가 정할 것"과 "구현 티켓이 할 것"이 그대로 남아 있다.
+- **새 세션 열기.** 이 세션의 인계 열기가 새 세션 화면의 폴더(`C:\project\rag-engine`) 때문에 멈췄다. 병합 뒤의 열기도 같은 자리에서 멈출 수 있다(대기열 `open-session-env-menu-item-not-found`, 7회차).
