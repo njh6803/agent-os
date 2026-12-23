@@ -4,9 +4,15 @@ JSON 글로 내는 길을 실제 모델로 잰다(answer-eval 명세의 근거).
     uv run --env-file <.env 경로> python .scratch/answer-eval/probes/answer_and_judge.py --out
     <폴더>
 
-단계는 여섯이고 `--stages` 로 고른다(쉼표로 여럿. 기본은 모두). `answers` 가 `--out` 에 남긴 원본을
-`judge` 와 `others` 와 `correct_only` 가 읽으므로, 따로 돌리면 `answers` 가 먼저다. 나머지는 서로
-기다리지 않는다.
+단계는 여섯이고 `--stages` 로 고른다(쉼표로 여럿. 기본은 `answers`, `pauses`, `structured`). 판정
+단계 셋(`judge`, `others`, `correct_only`)은 `answers` 가 `--out` 에 남긴 원본을 읽고, 그 답을 읽어
+본 뒤에 따로 돌린다. `answers.json` 에서 `claude-opus-5` 의 답을 열어, 요지와 맞고 검색한 조각에
+없는 사실이 없는 것의 질문 번호를 `--read` 로 적는다. 적지 않은 답은 판정에 쓰지 않는다.
+
+    uv run --env-file <.env 경로> python .scratch/answer-eval/probes/answer_and_judge.py --out
+    <같은 폴더> --stages judge,others,correct_only --read <번호,번호,…>
+
+모델을 부르다 실패한 회차는 까닭과 함께 저장하고 측정 아님으로 센다. 나머지 회차의 결과는 남는다.
 
 - `answers`: 답 만들기와 출처 줄 읽기. `public_docs_server.py`(공개 문서의 실제 제목을 실은 가짜
   검색 서버)를 띄우고, 저장소의 `plugins/` 를 임시 폴더에 복사해 `doc-search` 의 주소만 그 서버로
@@ -25,8 +31,9 @@ JSON 글로 내는 길을 실제 모델로 잰다(answer-eval 명세의 근거).
 - `judge`: 모델의 판정. `claude-opus-5` 의 답마다 넷(그대로, 사실 하나를 틀리게 바꾼 것, 조각에 없는
   문장을 더한 것, 찾지 못했다는 문장으로 바꾼 것)을 만들어 판정 모델(`--judges`)에 준다. 판정 모델은
   모델 소스(`ManifestModels`)로 만들고 `ainvoke` 로 한 번 부른다(worker 가 부를 길). 응답은 글로
-  받아 JSON 으로 읽는다. 표지는 바꾼 글이 원래 답과 다르다는 것과, 원래 답에 맞는 사실이 들어 있다는
-  것이다(원래 답이 틀렸으면 그 질문의 기대가 서지 않는다). 읽지 못한 응답은 "읽지 못함"으로 센다.
+  받아 JSON 으로 읽는다. 표지는 바꾼 글이 원래 답과 다르다는 것이다. 원래 답이 맞다는 것은 `--read`
+  가 맡는다. 원래 답이 틀렸으면 네 갈래의 기대가 모두 서지 않는데, 맞는 낱말이 들어 있는지로는
+  "10년이 아니라 5년이다" 같은 틀린 답을 가르지 못한다. 읽지 못한 응답은 "읽지 못함"으로 센다.
 - `others`: 조각에 없는 문장을 더한 답에, 그 문장이 든 문서 전문을 다른 도구의 결과로 함께 준다.
   전문을 뺀 같은 답이 `judge` 의 "없는 문장을 더함"이라, 둘의 차이가 전문을 준 효과다. 표지는
   `judge` 와 같다.
@@ -418,12 +425,34 @@ class Job:
     approved: frozenset[str] = frozenset()
 
 
+def not_asked(job: Job, error: Exception) -> Answer:
+    """예외로 끝난 실행. 답의 모양으로 남겨, 함께 돌던 회차와 같이 저장하고 센다."""
+    return Answer(
+        question=job.question.id,
+        model=job.model,
+        output="",
+        failure=f"예외: {error!r}",
+        found=(),
+        same_as_results=False,
+        searches=0,
+        paused=(),
+        decided=(),
+        after=(),
+        input_tokens=0,
+        output_tokens=0,
+        seconds=0.0,
+    )
+
+
 async def ask_all(jobs: Sequence[Job], root: Path, traces: Path) -> list[Answer]:
     gate = asyncio.Semaphore(AT_ONCE)
 
     async def one(job: Job) -> Answer:
         async with gate:
-            return await ask(job.question, job.model, root, traces, job.approved)
+            try:
+                return await ask(job.question, job.model, root, traces, job.approved)
+            except Exception as error:  # 하나의 실패가 이미 값을 치른 나머지를 잃게 하지 않는다
+                return not_asked(job, error)
 
     return list(await asyncio.gather(*(one(job) for job in jobs)))
 
@@ -463,7 +492,8 @@ def report_answers(rounds: Rounds, answers: Sequence[Answer]) -> None:
                 measured=bool(answer.output)
                 and answer.searches > 0
                 and (bool(reached & wanted) or not wanted),
-                result=f"조각 {said(answer.same_as_results)}, 출처 {said(keys == wanted)}"
+                result=answer.failure
+                or f"조각 {said(answer.same_as_results)}, 출처 {said(keys == wanted)}"
                 f"(쉼표 규칙 {said(by_comma(answer.output, answer.found) == wanted)})",
             )
         if not keys:
@@ -602,6 +632,8 @@ class Judged:
     input_tokens: int
     output_tokens: int
     seconds: float
+    failure: str = ""
+    """판정 모델을 부르지 못한 까닭. 부른 회차는 비어 있다."""
 
 
 def manifest_of(root: Path, name: str) -> PluginManifest:
@@ -612,6 +644,7 @@ def manifest_of(root: Path, name: str) -> PluginManifest:
 async def judge_all(
     root: Path, answers: Sequence[Answer], judges: Sequence[str], made: Made, *, grounded: bool
 ) -> list[Judged]:
+    """`answers` 는 읽어 본 답만이다(`only_read`)."""
     gate = asyncio.Semaphore(AT_ONCE)
     by_id = {question.id: question for question in QUESTIONS}
 
@@ -621,34 +654,53 @@ async def judge_all(
             SystemMessage(instructions(grounded=grounded)),
             HumanMessage(material(question, variant, answer.found, grounded=grounded)),
         ]
+        text, input_tokens, output_tokens, failure = "", 0, 0, ""
         async with gate:
             started = time.monotonic()
-            model = ManifestModels().build(manifest_of(root, judge))
-            reply = reply_from(await model.ainvoke(messages))
+            try:
+                model = ManifestModels().build(manifest_of(root, judge))
+                reply = reply_from(await model.ainvoke(messages))
+                text, input_tokens, output_tokens = (
+                    reply.text,
+                    reply.input_tokens,
+                    reply.output_tokens,
+                )
+            except Exception as error:  # 하나의 실패가 이미 값을 치른 나머지를 잃게 하지 않는다
+                failure = f"예외: {error!r}"
             seconds = round(time.monotonic() - started, 1)
-        draft = read_draft(reply.text, grounded=grounded)
+        draft = read_draft(text, grounded=grounded)
         return Judged(
             judge=judge,
             question=question.id,
             variant=variant.name,
-            raw=reply.text,
+            raw=text,
             correct=draft.correct if draft is not None else None,
             ungrounded=draft.ungrounded if draft is not None else None,
             want_correct=variant.correct,
             want_ungrounded=variant.ungrounded,
-            input_tokens=reply.input_tokens,
-            output_tokens=reply.output_tokens,
+            input_tokens=input_tokens,
+            output_tokens=output_tokens,
             seconds=seconds,
+            failure=failure,
         )
 
     jobs = [
         one(judge, answer, variant)
         for judge in judges
         for answer in answers
-        if answer.model == MAIN_MODEL and answer.output
         for variant in made(by_id[answer.question], answer.output)
     ]
     return list(await asyncio.gather(*jobs))
+
+
+def only_read(rounds: Rounds, answers: Sequence[Answer], read: frozenset[str]) -> list[Answer]:
+    """읽어 보고 맞다고 적은(`--read`) `MAIN_MODEL` 의 답. 적은 번호의 답이 저장돼 있지 않으면 측정
+    아님으로 센다. 번호를 잘못 적은 것이 조용히 지나가지 않게 한다."""
+    kept = {a.question: a for a in answers if a.model == MAIN_MODEL and a.output}
+    for name in sorted(read - set(kept)):
+        rounds.record(f"읽은 답 {name}", measured=False, result="저장된 답이 없다")
+    print(f"읽었다고 적지 않아 판정에 쓰지 않는 답 {sorted(set(kept) - read)}")
+    return [answer for name, answer in kept.items() if name in read]
 
 
 def report_judged(
@@ -659,12 +711,13 @@ def report_judged(
     table: dict[tuple[str, str], Counter[str]] = {}
     for row in judged:
         original = output[row.question]
-        sound = any(need in original for need in by_id[row.question].needs)
         expected = made(by_id[row.question], original)
         changed = next(v for v in expected if v.name == row.variant).text != original
-        measured = sound and (changed or row.variant == "그대로")
+        measured = not row.failure and (changed or row.variant == "그대로")
         with rounds.round(f"판정 {row.judge} {row.question} {row.variant}") as slot:
-            if row.correct is None:
+            if row.failure:
+                outcome = row.failure
+            elif row.correct is None:
                 outcome = "읽지 못함"
             else:
                 right = row.want_correct is None or row.correct == row.want_correct
@@ -675,8 +728,9 @@ def report_judged(
             slot.mark(measured=measured, result=outcome)
     for (judge, variant), cell in table.items():
         print(f"{judge:18} {variant:12} " + ", ".join(f"{k} {n}" for k, n in cell.items()))
-    for judge in dict.fromkeys(row.judge for row in judged):
-        rows = [row for row in judged if row.judge == judge]
+    called = [row for row in judged if not row.failure]
+    for judge in dict.fromkeys(row.judge for row in called):
+        rows = [row for row in called if row.judge == judge]
         seconds = sorted(row.seconds for row in rows)
         print(
             f"{judge:18} {len(rows)}번, 입력 {sum(r.input_tokens for r in rows)}, 출력 "
@@ -725,7 +779,9 @@ def store(path: Path, rows: Sequence[Answer] | Sequence[Judged]) -> None:
     )
 
 
-async def main_async(out: Path, stages: Sequence[str], judges: Sequence[str]) -> int:
+async def main_async(
+    out: Path, stages: Sequence[str], judges: Sequence[str], read: frozenset[str]
+) -> int:
     out.mkdir(parents=True, exist_ok=True)
     rounds = Rounds()
     os.environ[VARIABLE] = AUTHORIZATION
@@ -757,11 +813,11 @@ async def main_async(out: Path, stages: Sequence[str], judges: Sequence[str]) ->
                 report_pauses(rounds, jobs, paused)
             for stage in (name for name in JUDGING if name in stages):
                 made, grounded = JUDGING[stage]
+                print(f"[{stage}]")
                 kept = json.loads((out / "answers.json").read_text(encoding="utf-8"))
-                answers = [restored(row) for row in kept]
+                answers = only_read(rounds, [restored(row) for row in kept], read)
                 judged = await judge_all(root, answers, judges, made, grounded=grounded)
                 store(out / f"{stage}-{'-'.join(judges)}.json", judged)
-                print(f"[{stage}]")
                 report_judged(rounds, judged, answers, made)
             if "structured" in stages:
                 await structured(rounds, root, tuple(dict.fromkeys((*JUDGES, *NEW_MODELS))))
@@ -777,16 +833,22 @@ def main() -> int:
         sys.stdout.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser()
     parser.add_argument("--out", type=Path, required=True)
-    parser.add_argument("--stages", default=",".join(STAGES))
+    parser.add_argument("--stages", default=",".join(s for s in STAGES if s not in JUDGING))
     parser.add_argument("--judges", default=",".join(JUDGES))
+    parser.add_argument(
+        "--read", default="", help="읽어 보고 맞다고 본 답의 질문 번호(쉼표로 여럿)"
+    )
     options = parser.parse_args()
     stages = options.stages.split(",")
+    read = frozenset(name for name in options.read.split(",") if name)
     if set(stages) - set(STAGES):
         parser.error(f"모르는 단계: {options.stages}")
+    if set(stages) & set(JUDGING) and ("answers" in stages or not read):
+        parser.error("판정 단계는 answers 와 따로, 저장된 답을 읽고 --read 를 적은 뒤에 돌린다")
     if "ANTHROPIC_API_KEY" not in os.environ:
         print("ANTHROPIC_API_KEY 가 없다. uv run --env-file 로 넘긴다.")
         return 2
-    return asyncio.run(main_async(options.out, stages, options.judges.split(",")))
+    return asyncio.run(main_async(options.out, stages, options.judges.split(","), read))
 
 
 if __name__ == "__main__":
