@@ -61,6 +61,11 @@ open-session을 부른다 2026-12-24T22:51:21Z
 
 - `origin/dev`는 `f68d1308`에서 움직이지 않아 rebase할 것이 없었다(`git log HEAD..origin/dev`가 비었다). `sibling_overlap.py`는 번호 겹침 없음이고, 03 워크트리와 `.scratch/portal-login-admin/probes/README.md`를 함께 고친 것은 그대로다.
 - PR 직전 리뷰(`coderabbit-review` 서브에이전트, 07:59 전후): `coderabbit review --agent --include-untracked --base origin/dev`(CLI 0.7.5)가 `review_completed`, 지적 0건, 종료 코드 0이었다. `auth status`는 `Plan: Free`, `Seat: not assigned`였다. `reviewedFiles`는 191개(PNG 160개, 나머지 31개)이고 `--dir`로 좁히지 않았다. PNG의 그림 내용까지 봤는지는 출력으로 알 수 없다(서브에이전트의 보고를 옮겼다).
+- 일지 커밋 `503d58ae`: "커밋 실패 중재 처리" 세션의 차례를 받아 돌렸고 pre-commit의 검사가 모두 Passed였다. web-verify는 문서만 바꾼 커밋이라 Deferred to CI였다(커밋 출력에서 봤다). 차례는 반납했다(메시지는 대기열에 들어갔다는 응답만 받았다).
+- 커밋 뒤 인계 계기가 왔으나 넘기지 않았다. 이 세션을 연 지시문의 "이어받을 상태"가 `인계: 커밋 뒤`로 시작해 `handoff.md` 1의 셋째에 들었다.
+- 푸시하고 PR njh6803/agent-os#777(base `dev`)을 열었다. PR 뒤 인계 계기(251,082 토큰)가 와서 새 세션에 넘긴다. `@coderabbitai review` 코멘트는 남기지 않았다. PR을 연 직후 `get_status`의 검사는 통과 1, 진행 9, 건너뜀 2, 실패 0이었다.
+- 회고(`retro`)와 "다음" 절은 단계를 닫는 세션이 한다. 이 일지의 앞 절과 `2026-12-25-0559` 일지의 "그 밖" 절이 재료다.
+- 이 세션의 지금 제목: `feature/06-login-server-list-screen`(인계하며 `(인계함)`을 붙인다).
 
 ## 지시문
 
@@ -76,3 +81,55 @@ open-session을 부른다 2026-12-24T22:51:21Z
 확인할 선행 조건: 병합은 이 워크트리 사본의 next-session merge.md(없으면 SKILL.md)의 "워크트리에서 병합할 때"를 Read로 열어 따른다
 이번 요청 범위: PR과 병합까지
 ```
+
+open-session을 부른다 2026-12-24T23:06:55Z
+
+## 지시문 (PR 연 뒤 인계)
+
+```
+다음 작업: .scratch/portal-login-admin/issues/06-login-server-list-screen.md. 위젯 관리 화면의 로그인 서버 목록 화면 PR(https://github.com/njh6803/agent-os/pull/777)의 CI와 리뷰를 반영해 병합까지 마친다
+다음 단계: PR 반영·병합
+어디서: 새 세션. git worktree list에서 그 브랜치가 체크아웃된 자리를 찾아 워크트리면 EnterWorktree(path)로 들어가고 주 체크아웃이면 거기서 잇는다
+시작 프롬프트: /implement .scratch/portal-login-admin/issues/06-login-server-list-screen.md
+브랜치: feature/06-login-server-list-screen
+모델: Sonnet 5.6 / high. 2의 잇는 지시문
+읽을 것: docs/journal/2026-12-25-0612-login-server-list-review.md
+이어받을 상태: 인계: PR 연 뒤. PR은 열려 있고 push는 끝났다. merge.md 2(봇 회차)부터 한다. 첫 @coderabbitai review 코멘트도 아직 남기지 않았다. 커밋하지 않은 변경은 일지 하나뿐이고 받는 세션이 이어 써서 커밋한다. 커밋, pytest·vitest(파일 하나와 서브에이전트 포함), web 검증, 변이, e2e는 "커밋 실패 중재 처리" 세션(local_617377f8-ccf1-44d9-96f4-1f02ffebb2a0)에 "슬롯 요청"을 보내 "[커밋 시작]"이나 "[선택 시험 시작]"을 받은 뒤 돌리고 끝나면 "슬롯 반납"을 보낸다. 커밋 제목은 72자 이하이고 훅은 건너뛰지 않는다. 공용 agent-os-test-postgres 컨테이너는 내리지 않는다. 일지 docs/journal/2026-12-25-0612-login-server-list-review.md
+확인할 선행 조건: 병합은 이 워크트리 사본의 next-session merge.md(없으면 SKILL.md)의 "워크트리에서 병합할 때"를 Read로 열어 따른다
+이번 요청 범위: PR과 병합까지
+```
+
+## 봇 회차와 병합 (PR 뒤 인계를 받은 세션)
+
+이 세션의 사용자 메시지는 위 "지시문 (PR 연 뒤 인계)" 절의 글 하나다. 그 뒤의 것은 백그라운드 명령의 끝 알림과 훅 출력이다. 세션 제목을 브랜치 이름으로 바꾸고 워크트리에 들어갔다.
+
+- 봇 회차: `@coderabbitai review` 코멘트를 남기고 `tools/wait_ci.py 777`을 백그라운드로 돌렸다. 헤드 `503d58a`의 검사가 모두 통과했다(`wait_ci` 출력: CodeRabbit Finished, claude-review·e2e 넷·e2e-standalone·python·web·visual·ticket·title·verify SUCCESS, llm SKIPPED). CodeRabbit은 31개 파일을 보고 지적을 내지 않았다(정답 사진 160개는 경로 거르기로 제외, 요약 코멘트에서 읽었다). 인라인 코멘트와 리뷰는 비었다(`gh api`, `gh pr view --json reviews`).
+- claude-review 첫 회차의 Minor 하나는 고치지 않았다. `LoginServerList`의 머리(제목, 건수, "새로 고침", 받는 중, 실패)와 `hooks/queries/loginServers`의 SWR 옵션 넷이 사이트 목록의 것을 되풀이한다는 지적이다. 지금 같은 짜임을 쓰는 곳이 둘뿐이고, 티켓 06이 받는 중, 실패, "새로 고침"을 사이트 목록과 같게 하라고 적었다. 리뷰도 병합은 막지 않는다고 적었다. 셋째 자리에서 뽑도록 "다음"에 적고, 같은 이유를 PR 코멘트로 남긴다.
+- 로컬 모델 시험: 범위 밖이라 돌리지 않았다(`git diff --name-only origin/dev...HEAD -- src pyproject.toml uv.lock tools plugins tests deploy widget-admin`이 비었다).
+
+## 회고
+
+후보 8개: 승인 3, 기각 5, 넘김 0. 재료는 이 일지와 `2026-12-25-0559` 일지의 "이 세션이 고친 것", "그 밖" 절이다.
+
+승인:
+
+1. 낡은 변이 표 원문이 약 11분짜리 pre-commit의 끝에서야 막혀 커밋 한 바퀴를 버렸다(07:13~07:24의 첫 커밋 시도). 열린 항목이 이미 처방한 사건이다(4단계의 회차로 세는 것). `precommit-cheap-checks-after-slow`에 11회차를 더했다.
+2. 티켓 PR 하나를 병합하는 이 세션이 `next-session/merge.md`를 통째로 읽었다(약 23,341자, `hook_large_result`의 알림). 열린 항목이 이미 처방한 사건이다. `merge-md-read-whole-for-ticket-merge`에 13회차를 더했다.
+3. `tests/tools/test_proc_command_line.py`의 시험이 pre-commit 부하에서 한 번 빨갰다(둘째 커밋 시도). 고침이다. 원인을 재현하지 않아 이 PR에서는 고치지 않고 새 항목 `proc-command-line-partial-args-under-load`(0456의 5회차)로 넘겼다.
+
+기각:
+
+- 스토리 자료의 항목 순서가 서버가 줄 수 없는 모양이었다(셀프 리뷰 두 축이 잡았다): 표준 없이 리뷰가 잡았고, 더할 문장은 리뷰가 이미 하는 것을 적는 것이다.
+- `testing/setup.ts`의 주석과 앞 일지의 "모두 바뀌었다"가 사실과 달랐다(리뷰가 잡았다): 리뷰가 제 몫을 한 사건이다(닫힌 0020의 "전부" 주장 반례 찾기).
+- `font-normal`(디자인 토큰에 없는 클래스), molecules에서 `api` import, 새 시험의 Prettier 서식: 기존 검사(스토리 시험, ESLint, `web-verify`)가 그 자리에서 잡았다.
+- `python3` 호출과 40줄 넘는 heredoc: 기존 훅이 막았다.
+- 1280px 표에서 이름 `partner`가 낱말 중간에서 접혔다: 정해진 단계(정답 사진을 눈으로 보기)에서 잡혔다.
+
+만료할 항목은 없다(`queue_open_rows.py`를 이 브랜치와 `origin/dev`에 각각 돌려 "(없음)"이었다).
+
+## 다음
+
+- 티켓 07(`.scratch/portal-login-admin/issues/07-login-server-register-screen.md`): 06이 병합되면 막는 것이 없다(`Blocked by: 06`). 새 세션, Sonnet 5.6 / high.
+- 티켓 03은 다른 세션이 PR njh6803/agent-os#778로 진행 중이다. 두 브랜치가 `.scratch/portal-login-admin/probes/README.md`를 함께 고쳐, 03 쪽이 `dev`를 합칠 때 그 파일에서 충돌이 날 수 있다.
+- 넘긴 봇 지적(claude-review Minor, PR njh6803/agent-os#777): 목록 머리(제목, 건수, "새로 고침", 받는 중, 실패)와 SWR 읽기 옵션을 같이 쓰는 셋째 자리가 생길 때(티켓 08의 항목 읽기가 후보다) 공통 조각으로 뽑는다.
+- 주 체크아웃 미갱신: 루트는 `dev`다. 다음 새 세션이 워크트리에 들어가기 전에 `tidy-checkouts`를 돈다.
