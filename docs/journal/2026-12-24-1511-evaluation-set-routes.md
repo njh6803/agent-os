@@ -188,3 +188,17 @@ open-session을 부른다 2026-12-24T08:30:14Z
 - 반영: 시험 둘을 먼저 더해 빨강 둘(중복 줄 누락, 500)을 본 뒤 고쳤다. `uv run pytest -q tests/test_evaluation_sets_http.py` 88 passed, `ruff check`·`ruff format --check`·`pyright` 통과.
 
 open-session 실패 뒤 인계 대신 이 세션에서 이었다.
+
+PR: https://github.com/njh6803/agent-os/pull/772 (base dev). 로컬 모델 시험 기록은 PR 코멘트에 옮겼다(무효 기록이라고 함께 적음). CodeRabbit 리뷰를 요청하고 wait_ci 를 띄웠다.
+
+## 봇 회차 1(PR 772, 헤드 a53b30c8)
+
+검사는 모두 통과했다. 두 봇 모두 첫 회차이고 Critical·Major는 없다.
+
+- CodeRabbit Minor, 고친다: `?version=`으로 읽는 사이에 새 판이 저장되면 응답의 판이 `latest_version`보다 크다. `_view`가 읽은 최신 번호보다 큰 판을 없는 판으로 답한다.
+- claude-review Nit, 고친다: `_version_row`의 `criterion_count=0` 주석에 그 칸을 더하는 티켓(10)을 적는다.
+- claude-review Minor, 반영 않고 까닭을 적는다: 헌법 판은 minor가 맞다. 원칙 IV의 의존 방향에 층을 더한 선례(2.5.0, ADR 0016의 `http` 층)가 "열거가 는 것이라 minor"였다. 원칙 IV의 문장 개정 승인은 ADR 0069 결정 "층"의 "이 ADR의 승인이 그 개정의 승인이다"이다.
+- claude-review Minor, 보류: `_actor` 중복(문구가 라우터마다 다른 권한 전제를 설명하고, 옮기면 이 티켓이 계정 라우터를 건드린다), `_JSON` 두 벌(층이 다르다).
+- claude-review Minor, 보류: `_ro_particle`·`_da_ending`은 이 라우터의 409 문구 둘만 쓴다. 쓰는 곳이 늘면 그때 옮긴다.
+
+반영 결과: 새 시험 `test_읽는_사이에_저장된_판은_아직_없는_판이다`가 고치기 전에 실패했고(200 == 404, 88 passed) 고친 뒤 89 passed였다. ruff 둘, pyright, lint-imports는 통과했다.

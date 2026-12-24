@@ -74,7 +74,7 @@ def _version_row(
     settings: EvaluationSetSettings,
     items: tuple[EvaluationItem, ...],
 ) -> StoredVersion:
-    # 판정 기준은 그것을 듣는 티켓이 더한다. 그전의 판에는 하나도 없다
+    # 판정 기준 칸은 answer-eval 10이 더하고 그때 여기서 센다. 그전의 판에는 하나도 없다
     return StoredVersion(
         version=version,
         saved_at=at,
@@ -89,7 +89,9 @@ async def _view(work: EvaluationWork, set_id: UUID, version: int | None) -> SetV
     found = await work.find_set(set_id)
     if found is None:
         raise EvaluationSetAbsent
-    shown = await work.find_version(set_id, found.latest_version if version is None else version)
+    wanted = found.latest_version if version is None else version
+    # 세트의 줄을 읽은 뒤에 저장된 판은 이 응답의 최신 판보다 커서 없는 판으로 답한다
+    shown = None if wanted > found.latest_version else await work.find_version(set_id, wanted)
     if shown is None:
         raise EvaluationSetVersionAbsent
     summaries = await work.list_versions(set_id)

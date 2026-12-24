@@ -12,7 +12,7 @@ import asyncio
 import io
 import json
 from collections.abc import AsyncIterator, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
 
@@ -34,7 +34,7 @@ from agent_os.adapters.postgres.database import PostgresDatabase, parse_database
 from agent_os.adapters.postgres.evaluations import PostgresEvaluationWork
 from agent_os.core.ports import Clock
 from agent_os.evaluation.content import UNSTORABLE_REASON
-from agent_os.evaluation.store import EvaluationStore
+from agent_os.evaluation.store import EvaluationStore, StoredSet
 from agent_os.http.accounts import AccountStore, Tier
 from agent_os.http.login_tokens import ACCESS_COOKIE, LoginDurations
 from agent_os.http.passwords import hash_password
@@ -495,6 +495,22 @@ async def test_없는_세트와_판은_404이고_식별자의_꼴이_틀리면_4
     assert (await _read(client, editor, set_id, version=0)).status_code == 422
     # 판 번호 칸은 32비트 정수다. 그보다 큰 수는 데이터베이스에 닿기 전에 막는다
     assert (await _read(client, editor, set_id, version=2**31)).status_code == 422
+
+
+async def test_읽는_사이에_저장된_판은_아직_없는_판이다(
+    client: AsyncClient, editor: dict[str, str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    set_id = await _created(client, editor)
+    assert (await _save(client, editor, set_id, items=(OTHER_ITEM,))).status_code == 200
+    find_set = PostgresEvaluationWork.find_set
+
+    # 세트의 줄을 읽은 뒤에 판 2가 저장된 것을 포트에서 흉내 낸다
+    async def before_the_save(work: PostgresEvaluationWork, set_id: UUID) -> StoredSet | None:
+        found = await find_set(work, set_id)
+        return None if found is None else replace(found, latest_version=1)
+
+    monkeypatch.setattr(PostgresEvaluationWork, "find_set", before_the_save)
+    assert (await _read(client, editor, set_id, version=2)).status_code == 404
 
 
 async def test_목록은_세트마다_최신_판의_줄을_낸다(
