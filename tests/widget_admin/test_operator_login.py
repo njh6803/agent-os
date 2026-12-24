@@ -318,12 +318,15 @@ async def test_계약의_모든_운영자용_경로를_불러도_Agent_OS에_간
         agent_os.refresh = Answer(401, set_cookies=CLEARING)
         await _call_all(client, app, LOGIN_COOKIE)
 
-    # 훑은 범위가 비면 아무것도 부르지 않아 조용히 초록이 된다. 운영자용 경로는 일곱이다.
+    # 훑은 범위가 비면 아무것도 부르지 않아 조용히 초록이 된다. 운영자용 경로는 열이다.
     assert sorted(requests) == [
         ("DELETE", "/operator/sites/x"),
+        ("GET", "/operator/login-servers"),
+        ("GET", "/operator/login-servers/x"),
         ("GET", "/operator/me"),
         ("GET", "/operator/sites"),
         ("GET", "/operator/sites/x"),
+        ("POST", "/operator/login-servers"),
         ("POST", "/operator/refresh"),
         ("POST", "/operator/sites"),
         ("PUT", "/operator/sites/x"),

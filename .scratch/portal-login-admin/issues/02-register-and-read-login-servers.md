@@ -8,7 +8,7 @@
 
 **Blocked by:** 01 (비밀 값을 암호화하는 길)
 
-**Status:** ready-for-agent
+**Status:** in-progress
 
 ### 표
 

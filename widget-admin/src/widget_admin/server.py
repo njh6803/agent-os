@@ -39,6 +39,8 @@ from widget_admin.errors import (
     install_error_handlers,
 )
 from widget_admin.lifespan import CheckDatabase
+from widget_admin.login_server_routes import login_servers_router
+from widget_admin.login_server_store import LoginServerStore
 from widget_admin.operator_login import (
     LOGIN_TIMEOUT_SECONDS,
     OPERATOR_PREFIX,
@@ -107,6 +109,9 @@ def _router(database: WidgetAdminDatabase, login: AgentOsLogin, portal: PortalCh
     check = login_check(login)
     router.include_router(operator_router(login, check))
     router.include_router(sites_router(SiteStore(database), check, portal, prefix=OPERATOR_PREFIX))
+    router.include_router(
+        login_servers_router(LoginServerStore(database), check, portal, prefix=OPERATOR_PREFIX)
+    )
     # 안쪽 길은 로그인 확인을 걸지 않는다. 막는 것은 요청 출처 검사(브라우저의 머리가 있으면 403)다.
     router.include_router(portal_settings_router(database))
 
@@ -206,8 +211,9 @@ def create_app(
     """위젯 관리 서버의 앱을 짓는다.
 
     데이터베이스 객체와 실패 기록을 남길 출력과 Agent OS 서버의 주소를 받는다. 위젯 테스트 페이지의
-    서버의 주소는 없어도 된다. 없으면 사이트가 열리는지를 "확인하지 못했다"로 답한다. 로그인 확인과
-    열림 확인의 제한 시간은 시험이 짧은 값으로 줄 수 있게 인자로 둔다.
+    서버의 주소는 없어도 된다. 없으면 사이트의 열림과 로그인 서버 비밀 값의 상태를 "확인하지
+    못했다"로 답하고 로그인 서버 등록은 502 다. 로그인 확인과 위젯 테스트 페이지 서버를 부르는 일의
+    제한 시간은 시험이 짧은 값으로 줄 수 있게 인자로 둔다.
     """
     login = AgentOsLogin(agent_os_url, timeout=login_timeout)
     portal = PortalCheck(portal_url, timeout=portal_timeout)

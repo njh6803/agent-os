@@ -1,0 +1,103 @@
+# 2026-12-24 15:41 로그인 서버를 등록하고 읽는 서버 경로 (portal-login-admin 티켓 02)
+
+## 사용자 프롬프트
+
+이 세션의 사용자 메시지는 지시문 하나뿐이다. 그 뒤의 것은 시스템 알림과 훅 출력이다.
+
+> 사용자: .claude/skills/implement/SKILL.md 를 읽어 그대로 따른다. 이 세션을 연 저장소는 `C:\project\agent`이고 작업 폴더가 그곳이 아니면 따르지 말고 알린다. 스킬의 인자는 이 줄의 '인자:' 뒤부터 메시지 끝까지다. 인자: .scratch/portal-login-admin/issues/02-register-and-read-login-servers.md
+>
+> 다음 작업: .scratch/portal-login-admin/issues/02-register-and-read-login-servers.md. 로그인 서버를 등록하고 읽는 서버 경로를 만든다
+> 다음 단계: 구현
+> 어디서: 새 세션. 주 체크아웃 미갱신이라 Skill 도구로 tidy-checkouts를 먼저 돌고(그 스킬이 사람에게 넘기는 것은 보고만 하고 답을 기다리지 않는다) 그 뒤 주 체크아웃에서 브랜치를 따지 않고 EnterWorktree(name은 브랜치의 마지막 토막)로 새 워크트리에 먼저 들어가 거기서 브랜치를 바꾼다
+> 시작 프롬프트: /implement .scratch/portal-login-admin/issues/02-register-and-read-login-servers.md
+> 브랜치: feature/02-register-and-read-login-servers
+> 모델: Sonnet 5.6 / high
+> 읽을 것: docs/journal/2026-12-24-1215-seal-secret-and-report-login-server-states.md의 "다음"
+> 이어받을 상태: 무거운 검사의 차례를 "커밋 실패 중재 처리" 세션(local_617377f8-ccf1-44d9-96f4-1f02ffebb2a0)이 나눈다. pytest와 vitest(파일 하나와 --collect-only도 든다)와 커밋은 그 세션에 "슬롯 요청"을 보내 신호를 받은 뒤에만 돌리고 서브에이전트에게도 신호 전에는 시키지 않는다. 커밋은 훅을 건너뛰지 않고 끝나면 "슬롯 반납"으로 성공 여부와 해시와 걸린 시간과 실패한 검사를 보낸다. 공용 agent-os-test-postgres 컨테이너는 내리지 않는다. 티켓 01의 PR 768 2회차(머리 c69d3840)에서도 wait_ci가 CodeRabbit 한도를 "리뷰가 요청되지 않았다"(종료 4)로 읽었다(요청 2026-12-24T05:51:00Z, 요약 코멘트의 한도 문구 05:51:07Z). 병합 뒤라 대기열 wait-ci-rate-limit-only-in-summary-comment에 아직 못 더했으니 이 티켓의 회고에서 한 회차로 더한다
+> 확인할 선행 조건: 주 체크아웃 미갱신: 루트는 dev. 병합은 이 워크트리 사본의 next-session merge.md(없으면 SKILL.md)의 "워크트리에서 병합할 때"를 Read로 열어 따른다
+> 이번 요청 범위: PR과 병합까지
+
+## 한 것
+
+- tidy-checkouts: 주 체크아웃(dev)을 `7ffcae37`에서 `b728a78d`로 당기고 `.tidy-trash/portal-login-tickets~~.venv`를 지웠다. 워크트리에 들어가며 `worktree-02-register-and-read-login-servers` 브랜치가 남았다.
+- 시험을 먼저 쓰고 구현했다. 새 파일은 `widget-admin/src/widget_admin/`의 `login_server_models.py`, `login_server_rules.py`, `login_server_store.py`, `login_server_routes.py`, 마이그레이션 `0003_login_servers.py`, 시험 `test_login_servers.py`, `test_login_server_secrets.py`, `test_login_server_migration.py`다.
+- 계약 파일과 생성 클라이언트를 다시 뽑고, `violations.ts`(새 까닭 `out_of_range`), `clients.ts`(`OperatorPaths`), `.claude/rules/widget-admin.md`, 올림 원고 `docs/release-notes/upgrade/login-servers.md`를 고쳤다.
+- 화면 코드를 처음 고쳐 `/sync-design-system 확인`을 돌렸고 웹 편집이 없었다(`act: continue`).
+
+## 정한 것
+
+- 등록의 차례는 검사(이름 겹침 포함), 암호화, 저장이다. 어긋난 칸이 있으면 비밀 값을 보내지 않고, 암호화를 맡기는 동안 트랜잭션을 열지 않는다.
+- 암호화한 글을 얻지 못하면 502 `portal_unavailable`이다(새 오류 코드).
+- `accepted_by_sites`는 등록할 로그인 주소에 63자 이름을 넣어 사이트 주소 칸의 검사(`url_problem`)를 통과하는지로 정한다.
+- 비밀 값의 상태와 주소의 틀은 항목이 없어도 묻는다.
+- 커밋 제목에는 `!`가 필요하다(위젯 쪽 마이그레이션이 새로 생겼다).
+
+## 확인한 것
+
+아래는 이 세션에서 마지막 코드 수정 뒤에 친 명령의 출력이다.
+
+- `uv run pyright` 0 errors, `uv run ruff check .` 통과, `uv run ruff format --check .` 통과, `uv run lint-imports` 9 kept, `uv run python tools/check_instructions.py` 통과, web의 두 패키지 `tsc --noEmit`과 바뀐 폴더의 eslint 통과.
+- **pytest와 vitest는 하나도 돌리지 않았다.** 조율 세션에 "슬롯 요청"을 보냈고 답을 받기 전에 인계하게 되어 취소를 알린다. 변이 확인(`tools/mutate.py`)과 위젯 관리 화면 e2e도 아직이다.
+- `git add -A`로 모두 스테이지했다. 커밋은 없다.
+
+## 셀프 리뷰
+
+인계받은 세션(Sonnet 5.6)이 돌렸다. base `b728a78d`, 스테이지된 파일 30개, 커밋 0개, 미추적 1개(이 일지). 표준 축(sonnet, high)과 명세 축(본 세션 모델)을 서브에이전트로 나란히 돌렸다. 두 축 모두 pytest와 vitest는 돌리지 않았다.
+
+### 고친 것
+
+- 두 축(Major, Critical): `test_commands.py`와 `test_database_check.py`가 제품 마이그레이션의 마지막 판을 `0002`로 기대해, 돌리면 빨개질 상태였다(코드를 읽은 판단이고 고치기 전에 돌려 보지 않았다). `0003`으로 고치고 두 독스트링의 판 목록은 "제품 마이그레이션 폴더"로 일반화했다.
+- 명세 축(Major): "상태를 묻지 못해도 줄이 남지 않는다" 시험이 앱의 실패 출력을 받지 않아, 앱이 줄을 남겨도 초록일 모양이었다(코드를 읽은 판단). `operator()`에 `stderr`를 더해 받는다. 늦는 경우와 닿지 않는 경우도 더했다.
+- 명세 축(Major): 비밀 값 찾기의 대조가 표와 대역 본문뿐이었다. 일부러 남긴 값을 출력 통로마다, 표, 답의 머리와 본문에서 찾아내는 시험을 더했고, 잡힌 출력을 두 번 읽던 자리를 한 번으로 고쳤다.
+- 명세 축(Minor): 등록 경로로 만들 수 있는 처음 값을 표에 직접 넣던 시험 넷을 등록 경로로 바꿨다. 항목과 바꾼 기록이 한 트랜잭션인지 보는 시험도 더했다.
+- 표준 축(Minor, Nit): 거절 시험이 까닭까지 본다. 바꾼 기록의 제약 위반은 제약 이름까지 본다. 규칙 문서의 `SHARE` 잠금 표, `errors.py`의 낡은 미래형 문장, `server.py`·`main.py`·규칙의 위젯 테스트 페이지 주소 설명(주소가 없으면 등록이 502)을 고쳤다.
+- 명세 축(Minor): 올림 원고 3번의 "화면은 아직 없다"를 뺐다. 같은 판에 화면이 실리면 거짓이 된다.
+
+반영으로 새로 쓴 사실 문장(PR 직전 리뷰에 밀 주장):
+
+- "`serve` 만 읽는다. 사이트의 열림을 묻고 로그인 서버의 비밀 값 암호화와 상태를 맡기는 주소이고 없어도 뜬다(없으면 열림과 상태를 "확인하지 못했다"로 답하고 로그인 서버 등록은 502 다)."
+- "시험의 처음 값은 등록 경로로 넣고, 이것은 등록 경로를 거칠 수 없는 자리에서만 쓴다(표의 제약, 바꾼 기록이 없는 줄, 암호화를 맡긴 사이에 끼어드는 다른 쓰기가 그런 자리다)."
+
+### 남긴 것
+
+- 표준 축(Minor, 판단): `portal_check.py`의 `_post` → 200 확인 → 모델 검증이 세 번 나온다. 암호화의 길은 실패의 까닭을 갈라 던지고 나머지 둘은 `None`이라 셋을 하나로 모으지 않았다.
+- 명세 축(Minor): `OperatorPaths`의 두 줄을 지워도 빨개지는 타입 시험이 없다. 화면 티켓(06~08)이 그 경로를 부르면 `tsc`가 본다.
+- 표준 축(Nit): `PortalCheck`라는 이름이 이제 열림 말고도 맡는다. `_stored_of`의 `sites`만 `row`에서 꺼낸다.
+
+다시 돌린 것: `pyright tests/widget_admin widget-admin/src` 0 errors, `ruff check`와 `ruff format --check` 통과.
+
+조율 세션의 첫 슬롯에서 돌린 것:
+
+- `uv run pytest -q tests/widget_admin`: 966 통과, 1 실패(314초). 실패는 `test_operator_login.py`가 손으로 적어 둔 운영자용 경로 목록에 새 셋이 없는 것이었다. 티켓이 짚은 목록(`test_operator_origin.py`)과 다른 둘째 목록이다. 셋을 더하고 그 파일만 다시 돌려 25 통과.
+- `pnpm -C web exec vitest run apps/widget-admin-ui/lib/site-form/violations.test.ts`: 23 통과.
+- 카나리아(`widget_admin_rule_login_server_routes.toml`): 통과 4.
+
+나머지 검사는 커밋의 pre-commit이 돌린다. 변이(`.scratch/portal-login-admin/probes/login_server_routes_mutations.toml`, `--check`로 원문 7개만 봤다)와 위젯 관리 화면 e2e는 둘째 슬롯에서 돌린다.
+
+## 회고 몫
+
+- 지시문의 "이어받을 상태"에 있던 wait_ci 한 회차(대기열 `wait-ci-rate-limit-only-in-summary-comment`).
+- 40줄이 넘는 Bash heredoc을 세 번 시도해 훅이 막았다(훅은 설계대로다).
+
+## 세션 제목
+
+바꾸기 전 제목: `feature/02-register-and-read-login-servers`
+
+## 인계
+
+open-session을 부른다 2026-12-24T06:42:11Z
+
+## 인계 지시문
+
+```
+다음 작업: .scratch/portal-login-admin/issues/02-register-and-read-login-servers.md. 로그인 서버를 등록하고 읽는 서버 경로(구현을 다 썼고 셀프 리뷰부터 남았다)
+다음 단계: 구현
+어디서: 새 세션. git worktree list에서 그 브랜치가 체크아웃된 자리를 찾아 워크트리면 EnterWorktree(path)로 들어가고 주 체크아웃이면 거기서 잇는다
+시작 프롬프트: /implement .scratch/portal-login-admin/issues/02-register-and-read-login-servers.md
+브랜치: feature/02-register-and-read-login-servers
+모델: Sonnet 5.6 / high. 2의 잇는 지시문
+읽을 것: docs/journal/2026-12-24-1541-register-and-read-login-servers.md
+이어받을 상태: 인계: 셀프 리뷰 직전. 커밋하지 않은 변경(스테이지됨)이 워크트리에 있고 셀프 리뷰(/code-review origin/dev)부터 한다. 구현은 다시 하지 않는다. 일지는 docs/journal/2026-12-24-1541-register-and-read-login-servers.md이고 같은 파일을 이어 쓴다. pytest와 vitest는 아직 하나도 돌리지 않았다. 무거운 검사의 차례를 "커밋 실패 중재 처리" 세션(local_617377f8-ccf1-44d9-96f4-1f02ffebb2a0)이 나눈다. pytest와 vitest(파일 하나와 --collect-only도 든다)와 커밋은 그 세션에 "슬롯 요청"을 보내 신호를 받은 뒤에만 돌리고 서브에이전트에게도 신호 전에는 시키지 않는다. 커밋은 훅을 건너뛰지 않고 끝나면 "슬롯 반납"으로 성공 여부와 해시와 걸린 시간과 실패한 검사를 보낸다. 공용 agent-os-test-postgres 컨테이너는 내리지 않는다. 병합은 이 워크트리 사본의 next-session merge.md(없으면 SKILL.md)의 "워크트리에서 병합할 때"를 Read로 열어 따른다. 티켓 01의 PR 768 2회차(머리 c69d3840)에서도 wait_ci가 CodeRabbit 한도를 "리뷰가 요청되지 않았다"(종료 4)로 읽었다(요청 2026-12-24T05:51:00Z, 요약 코멘트의 한도 문구 05:51:07Z). 대기열 wait-ci-rate-limit-only-in-summary-comment에 이 티켓의 회고에서 한 회차로 더한다
+확인할 선행 조건: 없음
+이번 요청 범위: PR과 병합까지
+```

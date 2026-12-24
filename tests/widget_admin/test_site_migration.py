@@ -87,8 +87,8 @@ async def test_0001_판의_줄은_올린_뒤에도_남고_줄마다_저장_번�
     finally:
         await new.close()
 
-    assert (result.ok, result.message) == (True, "표를 0001에서 0002으로 올렸습니다.")
-    assert await revisions(empty_database) == ["0002"]
+    assert (result.ok, result.message) == (True, "표를 0001에서 0003으로 올렸습니다.")
+    assert await revisions(empty_database) == ["0003"]
     async with plain(empty_database) as connection:
         rows = (
             await connection.execute(

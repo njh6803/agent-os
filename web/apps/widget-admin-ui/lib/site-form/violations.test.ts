@@ -113,6 +113,7 @@ test("화면이 글을 정하지 못하는 답은 오류로 옮기지 않는다"
     [violation("issuer", "issuer_taken")],
     [violation("agent", "not_url")],
     [violation("notice_full", "bad_format")],
+    [violation("agent", "out_of_range")],
     [{ field: "body", reason: "required", site: null, message: "x" }],
     [violation("agent", "required"), violation("nothing", "required")],
   ];
