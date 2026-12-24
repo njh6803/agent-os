@@ -129,6 +129,20 @@ export type webhooks = Record<string, never>;
 export interface components {
   schemas: {
     /**
+     * AddressTemplates
+     * @description 회사에 등록할 주소 넷의 틀. 이름이 들 자리는 `{name}` 이다.
+     */
+    AddressTemplates: {
+      /** Login */
+      login: string;
+      /** Login Callback */
+      login_callback: string;
+      /** Logout */
+      logout: string;
+      /** Logout Done */
+      logout_done: string;
+    };
+    /**
      * Assurance
      * @description 위젯 테스트 페이지가 그 사이트에 어떤 신원 확인을 허락하는가.
      * @enum {string}
@@ -196,6 +210,57 @@ export interface components {
      * @enum {string}
      */
     LoginPromptStyle: "card" | "input_button" | "intro_button";
+    /**
+     * LoginServerSecretAnswer
+     * @description 위젯 테스트 페이지의 서버가 암호화한 글.
+     */
+    LoginServerSecretAnswer: {
+      /** Client Secret Sealed */
+      client_secret_sealed: string;
+    };
+    /**
+     * LoginServerSecretRequest
+     * @description 비밀 값 하나를 암호화해 달라는 물음. 발급자와 클라이언트 식별자에 묶인다.
+     */
+    LoginServerSecretRequest: {
+      /** Client Id */
+      client_id: string;
+      /** Client Secret */
+      client_secret: string;
+      /** Issuer */
+      issuer: string;
+    };
+    /**
+     * LoginServerStatesAnswer
+     * @description 풀리지 않는 항목의 이름들과 등록할 주소의 틀.
+     */
+    LoginServerStatesAnswer: {
+      addresses: components["schemas"]["AddressTemplates"];
+      /** Unreadable */
+      unreadable: string[];
+    };
+    /**
+     * LoginServerStatesRequest
+     * @description 위젯 테스트 페이지의 서버에 보내는 항목의 목록. 비어 있어도 되고 1,000개까지다.
+     */
+    LoginServerStatesRequest: {
+      /** Login Servers */
+      login_servers: components["schemas"]["LoginServerToCheck"][];
+    };
+    /**
+     * LoginServerToCheck
+     * @description 암호화한 글이 풀리는지 물을 항목 하나.
+     */
+    LoginServerToCheck: {
+      /** Client Id */
+      client_id: string;
+      /** Client Secret Sealed */
+      client_secret_sealed: string;
+      /** Issuer */
+      issuer: string;
+      /** Name */
+      name: string;
+    };
     /**
      * LogoutMethod
      * @description 로그아웃 주소를 부르는 방법.

@@ -136,6 +136,27 @@ test("상한을 넘는 본문은 처리기를 부르지 않고 413 으로 답하
   expect(calls).toBe(1);
 });
 
+test("브라우저의 머리가 있어도 상한을 넘는 본문은 처리기의 거절보다 먼저 413 이다", async () => {
+  let calls = 0;
+  const port = await start(() => {
+    calls += 1;
+    return { status: 403, headers: {}, body: "허용하지 않는 출처입니다." };
+  });
+
+  for (const path of ["/internal/login-server-secret", "/internal/login-server-states"]) {
+    const answer = await send(
+      port,
+      "POST",
+      path,
+      { Origin: "https://other.example" },
+      "가".repeat(MAX_BODY_BYTES),
+    );
+
+    expect(answer.status, path).toBe(413);
+  }
+  expect(calls).toBe(0);
+});
+
 test("질의는 물음표를 붙여 그대로 요청에 싣는다", async () => {
   const seen: PortalRequest[] = [];
   const port = await start((incoming) => {

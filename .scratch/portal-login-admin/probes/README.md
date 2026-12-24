@@ -1,6 +1,6 @@
 # portal-login-admin 프로브
 
-로그인 서버 항목을 위젯 관리 화면에서 고치는 일의 명세가 근거로 드는 측정 스크립트다. ADR 0070 Consequences "재지 않은 것"이 명세에 넘긴 셋을 잰다. 규약은 `docs/agents/issue-tracker.md`의 "프로브와 근거", 짓는 규칙은 `.claude/rules/probes.md`다. 이 폴더의 코드는 시제품이고 제품 코드가 아니다.
+로그인 서버 항목을 위젯 관리 화면에서 고치는 일의 명세가 근거로 드는 측정 스크립트다. ADR 0070 Consequences "재지 않은 것"이 명세에 넘긴 셋을 잰다. 변이 표 `portal_internal_paths_mutations.toml`은 그 셋과 별개로 티켓 01이 지은 제품 코드의 시험을 겨눈다. 규약은 `docs/agents/issue-tracker.md`의 "프로브와 근거", 짓는 규칙은 `.claude/rules/probes.md`다. 이 폴더의 코드는 시제품이고 제품 코드가 아니다.
 
 ## 돌리는 법
 
@@ -18,6 +18,7 @@ uv run python .scratch/portal-login-admin/probes/rename_saves.py
 | 파일 | 재는 것 | 근거로 드는 자리 | 다시 돌 때 | 잰 판 |
 |---|---|---|---|---|
 | `secret_seal/` | 사이트 토큰을 서명하는 RSA 개인 키에서 대칭 열쇠를 끌어내 비밀 값을 암호화하고 푸는 일을 Node에 내장된 `crypto`만으로 하는 것. 발급자와 클라이언트 식별자를 묶은 값이 둘 가운데 하나라도 달라지면 풀리지 않는 것. 저장하는 값의 길이와, 그 안에 원래 값이 보이지 않는 것 | 명세 "비밀 값의 암호화", ADR 0070 이력 2026-12-23 | 암호화 방식이나 저장하는 값의 꼴을 바꿀 때, Node의 큰 판을 올릴 때 | Node v24.19.0, OpenSSL 3.5.7(2026-12-23, Windows 10) |
+| `portal_internal_paths_mutations.toml` | 위젯 테스트 페이지 서버의 안쪽 길 둘의 시험을 겨누는 변이 넷. 상한을 넘는 본문을 처리기에 넘기기, 발급자와 클라이언트 식별자를 그냥 이어 붙여 묶기, 열쇠의 쓰임 이름 바꾸기, 풀리지 않는 항목을 로그에 남기기 | 티켓 01 메모 | `serve.ts`, `secret-seal.ts`, `login-server-internal.ts`나 그 시험을 고칠 때. `PYTHONUTF8=1 uv run python tools/mutate.py .scratch/portal-login-admin/probes/portal_internal_paths_mutations.toml`. 네트워크를 타지 않는다 | 2026-12-24, 변이 넷 모두 기대대로 빨강(표지 포함). Node v24.19.0, Vitest 5.0.2, Windows 10 |
 | `rename_saves.py` | 로그인 서버의 이름을 바꾸는 저장 하나가 항목과 사이트 여러 줄을 한 트랜잭션에서 고칠 때, 겹쳐 들어온 사이트 저장·항목 저장·지우기가 앞선 저장을 덮거나 없는 항목을 가리키는지. 표와 저장은 시제품이고, 그 밑의 표는 제품의 마이그레이션 0002까지 올린 것이다 | 명세 "이름 바꾸기"와 "데이터베이스", ADR 0070 이력 2026-12-23 | 항목을 가리키는 값이나 잠그는 차례를 바꿀 때 | PostgreSQL 18.7(테스트 컨테이너, 2026-12-23) |
 
 ## 결과
