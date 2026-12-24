@@ -75,5 +75,6 @@
 | [0069](0069-agent-evaluation-starts-from-an-admin-ui-menu-runs-on-a-new-worker-process-and-counts-only-human-confirmed-verdicts.md) | 에이전트 평가는 관리 화면의 평가 메뉴에서 평가 세트로 시작하고 새 worker 프로세스가 평가 실행을 차례로 돌리며, 판정 모델이 쓴 초벌 판정은 사람이 확정한 것만 정답률에 센다 (바뀜: 이력 2026-12-23 "정답률은 모델의 판정으로 세고 사람은 원할 때만 고친다") | accepted | 2026-12-22 |
 | [0070](0070-login-server-entries-live-in-the-widget-side-database-edited-on-the-widget-admin-ui-and-the-client-secret-is-sealed-by-the-test-page-server.md) | 로그인 서버 항목은 위젯 쪽 데이터베이스에 두어 운영자가 위젯 관리 화면에서 고치고, 클라이언트 비밀은 위젯 테스트 페이지의 서버가 서명 키에서 끌어낸 열쇠로 암호화한 값만 저장하며, 이 일을 회사 로그인보다 먼저 짓는다 | accepted | 2026-12-22 |
 | [0071](0071-public-demo-opens-after-product-0-1-with-every-screen-open-to-the-public-account-and-only-a-guide-page-is-built.md) | 공개 데모는 제품 0.1 판과 실행 상세의 답 미리보기 뒤에 열고, 공개용 배포는 화면을 하나도 막지 않고 공개 계정에 내놓으며, 새로 짓는 것은 공개 데모 안내 페이지 하나다 | accepted | 2026-12-23 |
+| [0072](0072-reference-deployment-ships-both-bundles-side-by-side-joined-by-one-inner-network-and-run-by-a-shell-management-command.md) | 통합 배포는 Agent OS와 문서 검색 서버의 배포 파일 묶음을 폴더 둘로 그대로 담아 안쪽 통로 하나로 잇고, 셸 스크립트로 된 관리 명령 하나로 다루며, 문서 검색 서버의 관리자 페이지도 기본으로 밖에 연다 | accepted | 2026-12-24 |
 
 ADR을 먼저 확인하는 상황 넷: 스택이나 라이브러리를 바꿀 때, 디렉터리나 층 경계를 바꿀 때, 디스크 형식(매니페스트, 이벤트)을 바꿀 때, 기존 코드가 왜 이렇게 되어 있는지 이해되지 않을 때.
