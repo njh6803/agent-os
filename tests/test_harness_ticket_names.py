@@ -23,6 +23,8 @@ import re
 from collections.abc import Iterable
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parent.parent
 ISSUES = ROOT / ".scratch" / "harness" / "issues"
 _TICKET_NAME = re.compile(r"(?P<number>\d{3})-.+\.md")
@@ -62,6 +64,7 @@ def _ticket_names() -> list[str]:
     return sorted(path.name for path in ISSUES.glob("*.md"))
 
 
+@pytest.mark.repo_docs
 def test_harness_티켓_파일을_하나는_읽는다() -> None:
     """읽은 것이 없는데 겹침 0 으로 초록이 되는 것을 막는다(tests.md, 대기열 98).
 
@@ -72,10 +75,12 @@ def test_harness_티켓_파일을_하나는_읽는다() -> None:
     assert any(_TICKET_NAME.fullmatch(name) for name in names), f"번호 꼴의 티켓 없음: {names}"
 
 
+@pytest.mark.repo_docs
 def test_이_저장소의_harness_티켓_이름은_규칙을_지킨다() -> None:
     assert ticket_name_problems(_ticket_names()) == []
 
 
+@pytest.mark.repo_docs
 def test_상수는_이_저장소의_옛_티켓_가운데_가장_큰_번호다() -> None:
     """상수가 실제 최대보다 작으면 위 시험이 빨갛고, 크면 새 번호 티켓이 조용히 지난다."""
     numbers = [
