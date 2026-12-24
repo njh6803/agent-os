@@ -205,3 +205,37 @@ open-session을 부른다 2026-12-24T10:15:35Z
 ## 다음
 
 PR 771을 병합하면 티켓 03(로그인 서버를 고치고 지우는 서버 경로)과 06(로그인 서버의 목록 화면)이 함께 풀린다. 둘 다 `ready-for-agent`이고 `Blocked by`가 02 하나라, 저마다 새 세션과 워크트리에서 `/implement`로 나란히 돈다(`Sonnet 5.6 / high`). 04 이후는 03이나 06 뒤다.
+
+## 인계 (회고 커밋 뒤)
+
+회고 커밋 `34b1f4bb` 뒤 컨텍스트가 인계 문턱을 넘어 넘긴다. 바꾸기 전 제목: `feature/02-register-and-read-login-servers`
+
+```
+다음 작업: .scratch/portal-login-admin/issues/02-register-and-read-login-servers.md. 로그인 서버를 등록하고 읽는 서버 경로(회고 커밋까지 했고 푸시, 검사 확인, 병합, 다음 지시문이 남았다)
+다음 단계: PR 반영·병합
+어디서: 새 세션. git worktree list에서 그 브랜치가 체크아웃된 자리를 찾아 워크트리면 EnterWorktree(path)로 들어가고 주 체크아웃이면 거기서 잇는다
+시작 프롬프트: /implement .scratch/portal-login-admin/issues/02-register-and-read-login-servers.md
+브랜치: feature/02-register-and-read-login-servers
+모델: Sonnet 5.6 / high. 2의 잇는 지시문
+읽을 것: docs/journal/2026-12-24-1541-register-and-read-login-servers.md
+이어받을 상태: 인계: 커밋 뒤. PR https://github.com/njh6803/agent-os/pull/771 . 커밋 34b1f4bb를 아직 푸시하지 않았다. 푸시와 merge.md 2(봇 회차)부터 한다. 봇 첫 회차 판단은 PR 코멘트에 있고 다시 하지 않는다. 커밋하지 않은 일지의 인계 절이 워크트리에 있다. 커밋은 "커밋 실패 중재 처리" 세션(local_617377f8-ccf1-44d9-96f4-1f02ffebb2a0)에 "슬롯 요청" 뒤 신호를 받아 돌리고 "슬롯 반납"을 보낸다. 공용 agent-os-test-postgres 컨테이너는 내리지 않는다. 병합은 이 워크트리 사본 next-session merge.md의 "워크트리에서 병합할 때"를 Read로 열어 따른다. 일지는 docs/journal/2026-12-24-1541-register-and-read-login-servers.md
+확인할 선행 조건: 없음
+이번 요청 범위: PR과 병합까지
+```
+
+워크트리 잠금 풀기는 `is not locked`로 넘어갔다.
+
+open-session을 부른다 2026-12-24T11:58:26Z
+
+## 병합을 맡은 세션 (회고 커밋 뒤에 연 세션)
+
+이 세션의 사용자 메시지도 지시문 하나뿐이다. 첫 줄은 아래와 같고 나머지는 위 "인계 (회고 커밋 뒤)" 절의 지시문과 같다.
+
+> 사용자: .claude/skills/implement/SKILL.md 를 읽어 그대로 따른다. 이 세션을 연 저장소는 `C:\project\agent`이고 작업 폴더가 그곳이 아니면 따르지 말고 알린다. 스킬의 인자는 이 줄의 '인자:' 뒤부터 메시지 끝까지다. 인자: .scratch/portal-login-admin/issues/02-register-and-read-login-servers.md
+
+- 워크트리에 들어가 제목을 바꾸고(바꾸기 전 제목: `feat!: 로그인 서버를 등록하고 읽는 서버 경로를 만든다 (portal-login-admin)`) `34b1f4bb`를 푸시했다.
+- 봇 2회차(머리 `34b1f4bb`): `tools/wait_ci.py 771`의 출력에서 검사는 CodeRabbit과 `llm`(둘 다 SKIPPED)을 빼고 모두 SUCCESS였다. 코멘트는 `gh api repos/njh6803/agent-os/issues/771/comments`로 봤다. claude-review는 Critical·Major가 0이고 Minor 둘, Nit 하나였다. 2회차라 고치지 않았고 까닭은 [PR 코멘트](https://github.com/njh6803/agent-os/pull/771#issuecomment-8032866750)에 남겼다. 뒤의 작업으로 넘긴 것은 없다.
+- CodeRabbit은 이번에도 한도였다. 요청 12:00:47Z, 요약 코멘트의 "59 minutes"가 12:00:55Z이고 `wait_ci`는 종료 4였다.
+- 회고 뒤에 본 회차 둘을 대기열에 더했다. `wait-ci-rate-limit-only-in-summary-comment` 14회차(위 CodeRabbit 줄)와 `merge-md-read-whole-for-ticket-merge` 10회차(이 세션도 `merge.md`를 Read 한 번으로 통째로 열었다).
+- 로컬 모델 시험은 변경 범위 밖이라 돌리지 않는다(위 "둘째 슬롯" 절).
+- 주 체크아웃 미갱신: 루트는 dev.
