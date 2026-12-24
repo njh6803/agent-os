@@ -23,5 +23,3 @@
 3.1.9는 함께 돌던 형제 브랜치(`feature/04-standalone-compose-adds-widget-admin`)가 먼저 매겨 비워 두었다. 그 브랜치는 3.1.10 뒤에 병합되어 3.1.11로 올렸다.
 
 3.1.18은 함께 돌던 형제 브랜치(`feature/10-move-widget-parts-to-widget-ui-package`)가 먼저 매겨 비워 두었다. 그 브랜치는 3.1.19 뒤에 병합되어 3.1.20으로 올렸다.
-
-3.2.0은 함께 돌던 형제 브랜치(`feature/01-evaluation-set-save-and-read-routes`)가 먼저 매겨 비워 두었다.

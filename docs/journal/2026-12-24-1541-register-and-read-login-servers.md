@@ -239,4 +239,5 @@ open-session을 부른다 2026-12-24T11:58:26Z
 - 회고 뒤에 본 회차 둘을 대기열에 더했다. `wait-ci-rate-limit-only-in-summary-comment` 14회차(위 CodeRabbit 줄)와 `merge-md-read-whole-for-ticket-merge` 10회차(이 세션도 `merge.md`를 Read 한 번으로 통째로 열었다).
 - 로컬 모델 시험은 변경 범위 밖이라 돌리지 않는다(위 "둘째 슬롯" 절).
 - 주 체크아웃 미갱신: 루트는 dev.
-- `dev`를 합치면서 `merge-md-read-whole-for-ticket-merge`의 회차 번호가 바뀌었다. 위에 9회차·10회차라고 적은 두 번은 11회차·12회차다. PR 769가 8회차와 10회차를, `docs-only-commit-light-checks` 작업이 9회차를 먼저 적었다.
+- `dev`를 합치면서 `merge-md-read-whole-for-ticket-merge`의 회차 번호가 바뀌었다. 위에 9회차·10회차라고 적은 두 번은 11회차·12회차다. PR 769가 8회차와 10회차를, `docs-only-commit-light-checks` 작업이 9회차를 먼저 적었다. 그 뒤 PR 772를 합치면서 `ticket-misses-tests-it-breaks`의 회차도 바뀌었다. 위에 2회차라고 적은 것은 3회차다(PR 772의 세션이 2회차를 먼저 적었다).
+- 머리 `6eb09676`의 claude-review가 `feat!` 제목을 Major로 짚었다. 마이그레이션 `0003`을 더한 PR이라 노트 검사가 느낌표를 강제하므로(`feat:`로 돌리면 `check_notes.py --title-only`가 종료 1) 제목을 고치지 않는다. 대기열 `review-bot-bang-ignores-migration-rule` 2회차로 적었다.

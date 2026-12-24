@@ -1,0 +1,21 @@
+"""평가 저장소 포트(`agent_os.evaluation.store.EvaluationStore`)의 가짜.
+
+평가를 다루지 않는 시험이 `create_app`에 넘긴다. 포트를 상속하지 않고 시그니처로 만족한다. 평가
+경로를 미는 시험(`test_evaluation_sets_http.py`)은 가짜가 아니라 진짜 테스트 데이터베이스를 쓴다.
+저장의 겹침과 지우기의 거부가 트랜잭션과 외래 키에 기대기 때문이다.
+"""
+
+from __future__ import annotations
+
+from contextlib import AbstractAsyncContextManager
+
+from agent_os.evaluation.store import EvaluationWork
+
+_UNUSED = "이 시험은 평가 저장소를 쓰지 않는다"
+
+
+class UnusedEvaluations:
+    """트랜잭션을 열면 시험의 전제가 틀린 것이라 터뜨린다."""
+
+    def transaction(self) -> AbstractAsyncContextManager[EvaluationWork]:
+        raise AssertionError(_UNUSED)

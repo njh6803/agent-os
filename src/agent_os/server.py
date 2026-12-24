@@ -21,11 +21,14 @@ from agent_os.admin.auth import auth_router
 from agent_os.admin.backup_schedules import backup_schedules_router
 from agent_os.admin.backups import backups_router
 from agent_os.admin.connection_check import AutomaticChecks, LaunchingChecks
+from agent_os.admin.evaluation_sets import evaluation_sets_router
 from agent_os.admin.http import Health, admin_router
 from agent_os.channel.http.end_user import END_USER_PREFIX
 from agent_os.channel.http.router import channel_router
 from agent_os.core.ports import Clock, ModelSource, PluginSource, ToolSource, TraceStore
 from agent_os.core.run import DEFAULT_RUN_TIMEOUT_SECONDS
+from agent_os.evaluation.set_admin import EvaluationSetAdmin
+from agent_os.evaluation.store import EvaluationStore
 from agent_os.http.account_admin import AccountAdmin
 from agent_os.http.accounts import AccountStore
 from agent_os.http.auth import RequireToken, SiteSigned
@@ -81,6 +84,7 @@ def create_app(
     backup_inputs: BackupInputs,
     schedules: ScheduleStore,
     sleep: Sleep,
+    evaluations: EvaluationStore,
 ) -> FastAPI:
     """관리 API 와 HTTP 채널과 최종 사용자 경로가 선 앱 하나. 포트는 부르는 쪽이 만들어 넘긴다.
 
@@ -122,6 +126,9 @@ def create_app(
     때가 되면 백업을 만드는 지켜보는 작업(`ScheduleWatcher`)도 같은 표와 볼륨과 시계로 여기서 지어
     예약 라우터의 수명에 건다. 서버가 앱의 수명을 열면 뜨고 닫으면 그 작업이 띄운 백업과 함께
     취소된다. 잠드는 함수(`sleep`)는 부르는 쪽이 넘긴다. 시험이 시간을 쥐게 하려는 것이다.
+
+    평가 저장소(`evaluations`)는 평가 세트 경로의 몫이다. 규칙은 `agent_os.evaluation`이 갖고 같은
+    시계로 저장한 때를 적는다(ADR 0069).
 
     미들웨어의 순서가 의도다. 나중에 건 것이 바깥이므로 안쪽부터 건다. 바깥에서 안쪽으로 추적
     식별자 → CORS 분기 → 핸들러가 놓친 예외의 변환 → 요청 출처 검사 → 인증 → 라우터다. 추적
@@ -181,6 +188,8 @@ def create_app(
             ),
         )
     )
+    # 평가 세트를 다루는 경로. 규칙은 `agent_os.evaluation`이 갖는다(ADR 0069)
+    app.include_router(evaluation_sets_router(admin=EvaluationSetAdmin(evaluations, clock)))
     # 접속 확인은 포트가 아니라 포트에서 꺼낸 확인 함수만 관리에 넘긴다. `connect` 는 넘기지 않는다.
     app.include_router(
         admin_router(

@@ -303,6 +303,7 @@ def _serve(args: ServeArgs) -> int:
                 database=database,
                 accounts=database.accounts(),
                 schedules=database.backup_schedules(),
+                evaluations=database.evaluations(),
                 sleep=anyio.sleep,
                 login_durations=durations,
                 backups=volume,

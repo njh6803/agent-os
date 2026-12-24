@@ -57,7 +57,7 @@ web/                       슬라이스 3부터. pnpm 워크스페이스. 파이
 | 7 | [local-model](local-model/plan.md) | 바깥 API를 쓸 수 없는 환경에서도 OpenAI 호환 모델 서버로 에이전트를 돌릴 수 있게 한다. | 없음 | done |
 | 7 | [mcp-http](mcp-http/plan.md) | 원격 MCP 서버에 주소로 접속해, 실행마다 서버를 새로 띄우는 시작 비용을 없앤다. | 없음 | done |
 | 7 | [pilot-portal](pilot-portal/plan.md) | 위젯을 담는 위젯 미리보기 페이지가 로그인 없이 온 사람에게 사이트 토큰을 내, 위젯을 붙일 사이트가 없는 공개 데모와 배포 환경을 돕는다. | 없음 | done |
-| 8 | [answer-eval](answer-eval/plan.md) | 운영자가 관리 화면에서 평가 세트로 에이전트를 돌려 도구 호출과 답과 문서 근거를 검사하고, 답이 맞았는지는 모델이 판정하고 사람이 고칠 수 있는 평가 보고서를 낸다. | base-agent, rag-engine:release-image | todo |
+| 8 | [answer-eval](answer-eval/plan.md) | 운영자가 관리 화면에서 평가 세트로 에이전트를 돌려 도구 호출과 답과 문서 근거를 검사하고, 답이 맞았는지는 모델이 판정하고 사람이 고칠 수 있는 평가 보고서를 낸다. | base-agent, rag-engine:release-image | in-progress |
 | 8 | [answer-markdown](answer-markdown/plan.md) | 모델이 지은 답을 마크다운으로 그리는 공유 부품을 만들어 위젯에 적용해, 제목·목록·표·링크가 든 답이 기호 없이 읽히게 한다. | 없음 | done |
 | 8 | [base-agent](base-agent/plan.md) | 기본 에이전트 assistant와 문서 검색 스킬·연결·규칙을 함께 내, 요구가 없으면 그대로 쓰고 요구가 있으면 복사해 커스텀 에이전트를 만들게 한다. | mcp-http, approval-rules | done |
 | 8 | [release-image](release-image/plan.md) | 판마다 서버와 관리 화면과 위젯과 위젯 미리보기 페이지의 컨테이너 이미지를 짓고 올리며 단독 배포 안내도 낸다. | pilot-portal | done |
