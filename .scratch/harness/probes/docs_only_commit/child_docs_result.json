@@ -1,0 +1,148 @@
+{
+ "장치 끔": {
+  "있는지만 물은 문서": {
+   "tests/test_retro_queue_names.py::test_옛_대기열_파일이_없다": {
+    "마커": true,
+    "문서 수": 1,
+    "첫 경로": [
+     ".scratch/retro-queue.md"
+    ]
+   },
+   "tests/tools/test_check_quotes.py::test_CLI_는_경고가_없어도_본_인용_수를_출력한다": {
+    "마커": true,
+    "문서 수": 2189,
+    "첫 경로": [
+     ".scratch/admin-2fa/plan.md",
+     ".scratch/admin-answer-preview/plan.md",
+     ".scratch/admin-api/issues/01-contract-list-ports-and-run-summary.md"
+    ]
+   },
+   "tests/tools/test_check_quotes.py::test_CLI_진입점이_알려진_빨강을_출력한다": {
+    "마커": true,
+    "문서 수": 2189,
+    "첫 경로": [
+     ".scratch/admin-2fa/plan.md",
+     ".scratch/admin-answer-preview/plan.md",
+     ".scratch/admin-api/issues/01-contract-list-ports-and-run-summary.md"
+    ]
+   },
+   "tests/tools/test_hook_web_edit_check.py::test_티켓_폴더는_이_기능의_것이다": {
+    "마커": true,
+    "문서 수": 1,
+    "첫 경로": [
+     ".scratch/design-reverse-sync/issues/09-web-edit-hook.md"
+    ]
+   }
+  },
+  "자식이 연 문서": {
+   "tests/tools/test_check_quotes.py::test_CLI_는_경고가_없어도_본_인용_수를_출력한다": {
+    "마커": true,
+    "문서 수": 2189,
+    "자식": [
+     "check_quotes.py"
+    ],
+    "첫 경로": [
+     ".scratch/admin-2fa/plan.md",
+     ".scratch/admin-answer-preview/plan.md",
+     ".scratch/admin-api/issues/01-contract-list-ports-and-run-summary.md"
+    ]
+   },
+   "tests/tools/test_check_quotes.py::test_CLI_진입점이_알려진_빨강을_출력한다": {
+    "마커": true,
+    "문서 수": 2189,
+    "자식": [
+     "check_quotes.py"
+    ],
+    "첫 경로": [
+     ".scratch/admin-2fa/plan.md",
+     ".scratch/admin-answer-preview/plan.md",
+     ".scratch/admin-api/issues/01-contract-list-ports-and-run-summary.md"
+    ]
+   },
+   "tests/tools/test_run_hooks.py::test_이_저장소의_표에서_contains_를_단_사례는_지금_훅의_문장에_조각이_모두_있다": {
+    "마커": false,
+    "문서 수": 1,
+    "자식": [
+     "hook_journal_retro.py"
+    ],
+    "첫 경로": [
+     "docs/journal/2026-11-07-03-x.md"
+    ]
+   }
+  },
+  "집계 줄": "10284 passed, 16 warnings in 701.78s (0:11:41)"
+ },
+ "장치 켬": {
+  "있는지만 물은 문서": {
+   "tests/test_retro_queue_names.py::test_옛_대기열_파일이_없다": {
+    "마커": true,
+    "문서 수": 1,
+    "첫 경로": [
+     ".scratch/retro-queue.md"
+    ]
+   },
+   "tests/tools/test_check_quotes.py::test_CLI_는_경고가_없어도_본_인용_수를_출력한다": {
+    "마커": true,
+    "문서 수": 2189,
+    "첫 경로": [
+     ".scratch/admin-2fa/plan.md",
+     ".scratch/admin-answer-preview/plan.md",
+     ".scratch/admin-api/issues/01-contract-list-ports-and-run-summary.md"
+    ]
+   },
+   "tests/tools/test_check_quotes.py::test_CLI_진입점이_알려진_빨강을_출력한다": {
+    "마커": true,
+    "문서 수": 2189,
+    "첫 경로": [
+     ".scratch/admin-2fa/plan.md",
+     ".scratch/admin-answer-preview/plan.md",
+     ".scratch/admin-api/issues/01-contract-list-ports-and-run-summary.md"
+    ]
+   },
+   "tests/tools/test_hook_web_edit_check.py::test_티켓_폴더는_이_기능의_것이다": {
+    "마커": true,
+    "문서 수": 1,
+    "첫 경로": [
+     ".scratch/design-reverse-sync/issues/09-web-edit-hook.md"
+    ]
+   }
+  },
+  "자식이 연 문서": {
+   "tests/tools/test_check_quotes.py::test_CLI_는_경고가_없어도_본_인용_수를_출력한다": {
+    "마커": true,
+    "문서 수": 2189,
+    "자식": [
+     "check_quotes.py"
+    ],
+    "첫 경로": [
+     ".scratch/admin-2fa/plan.md",
+     ".scratch/admin-answer-preview/plan.md",
+     ".scratch/admin-api/issues/01-contract-list-ports-and-run-summary.md"
+    ]
+   },
+   "tests/tools/test_check_quotes.py::test_CLI_진입점이_알려진_빨강을_출력한다": {
+    "마커": true,
+    "문서 수": 2189,
+    "자식": [
+     "check_quotes.py"
+    ],
+    "첫 경로": [
+     ".scratch/admin-2fa/plan.md",
+     ".scratch/admin-answer-preview/plan.md",
+     ".scratch/admin-api/issues/01-contract-list-ports-and-run-summary.md"
+    ]
+   },
+   "tests/tools/test_run_hooks.py::test_이_저장소의_표에서_contains_를_단_사례는_지금_훅의_문장에_조각이_모두_있다": {
+    "마커": false,
+    "문서 수": 1,
+    "자식": [
+     "hook_journal_retro.py"
+    ],
+    "첫 경로": [
+     "docs/journal/2026-11-07-03-x.md"
+    ]
+   }
+  },
+  "집계 줄": "10284 passed, 16 warnings, 8 errors in 797.73s (0:13:17)"
+ }
+}

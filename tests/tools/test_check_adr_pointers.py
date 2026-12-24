@@ -184,5 +184,6 @@ def test_CLI가_인자로_받은_디렉터리를_판정하고_어긋남을_찍�
     assert "0001-a.md:3: (바뀜: ADR 0009) — ADR 0009이 없다" in process.stdout
 
 
+@pytest.mark.repo_docs
 def test_이_저장소의_ADR_포인터는_전부_이력_제목과_맞는다() -> None:
     assert main() == 0

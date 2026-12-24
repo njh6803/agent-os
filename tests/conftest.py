@@ -33,6 +33,10 @@ pre-commit 이 워크트리에서 훅을 돌리면 git 이 `GIT_DIR` 같은 저�
 문자열 값에 그런 문자가 있으면 그 문자만 `\\n` 꼴로 되돌린다. 바이트 값은 그 옵션이 켜지면 pytest
 가 문자열로 바꾸지 않아 수집이 죽으므로 언제나 `\\xff` 꼴의 문자열로 바꿔 같은 길로 보낸다. 손으로
 준 id(`ids=` 의 목록과 함수, `pytest.param(id=...)`)는 이 훅을 거치지 않아 보지 않는다.
+
+문서만 바꾼 커밋은 `repo_docs` 마커의 시험만 돈다(`tools/run_checks.py`, ADR 0035 이력 2026-12-24).
+그래서 마커 없이 이 저장소의 문서를 연 시험을 실패시키는 플러그인(`tests/repo_docs_watch.py`)을
+세션마다 등록한다.
 """
 
 import importlib.util
@@ -48,6 +52,7 @@ from tests.database import (
     database_template_fixture,
     empty_database_fixture,
 )
+from tests.repo_docs_watch import RepoDocsWatch
 
 from tools import llm_tokens, run_hooks
 
@@ -108,6 +113,7 @@ def pytest_configure(config: pytest.Config) -> None:
     spec = importlib.util.find_spec("agent_os")
     origin = None if spec is None or spec.origin is None else Path(spec.origin).resolve()
     if origin is not None and origin.is_relative_to(CHECKOUT / "src"):
+        config.pluginmanager.register(RepoDocsWatch(CHECKOUT), "repo-docs-watch")
         return
     raise pytest.UsageError(
         f"agent_os 가 이 체크아웃({CHECKOUT})의 src 가 아니라 {origin} 에서 불린다. 다른 체크아웃의"

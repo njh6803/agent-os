@@ -10,13 +10,12 @@
 name = "conftest 가 다른 체크아웃의 agent_os 를 막지 않는다"
 tests = ["tests/test_conftest.py", "-k", "다른_체크아웃에서_불리면"]
 expect = "red"
+expect_output = ["않는다.py . "]
 
 [[mutation.edit]]
 file = "tests/conftest.py"
-old = '''    if origin is not None and origin.is_relative_to(CHECKOUT / "src"):
-        return'''
-new = '''    if origin is not None:
-        return'''
+old = '''    if origin is not None and origin.is_relative_to(CHECKOUT / "src"):'''
+new = '''    if origin is not None:'''
 
 [[mutation]]
 name = "지시문 훅이 표지를 못 읽으면 지나간다"

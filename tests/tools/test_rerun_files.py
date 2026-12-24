@@ -403,6 +403,7 @@ def test_판_2_기록에서_other_usd가_빠지면_거부한다() -> None:
         parse_record(json.dumps(뿌리))
 
 
+@pytest.mark.repo_docs
 def test_이_저장소의_커밋한_회차_기록을_모두_읽는다() -> None:
     """러너의 예산 셈과 판정이 `records/`를 모두 읽으므로, 판을 올려도 커밋한 기록이 읽혀야 한다."""
     records = Path(__file__).resolve().parents[2] / ".scratch/model-rerun/probes/records"
