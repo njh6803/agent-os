@@ -290,7 +290,7 @@ PR 774의 봇 회차를 맡은 세션(제목 `chore/docs-only-commit-light-check
 - 첫 `@coderabbitai review`(14:49:52Z)는 무료 리뷰 한도에 걸려 리뷰가 없었고, 15:05:21Z에 다시 남겨 리뷰를 받았다. Critical·Major는 없고 Minor 다섯이다(인라인 둘, 추가 셋). CodeRabbit의 남은 무료 리뷰는 0건이고 시간당 1건이라, 다음 푸시의 리뷰는 한 시간 안에는 받기 어렵다
 - 고친 것 셋. `operations.md`와 `tech.md`의 "논리 CPU 수의 절반만큼"에 문서만 바꾼 커밋의 줄인 검사는 둘이라고 더했다(`tech.md`는 지적에 없던 같은 문장이다). ADR 0066의 바뀜 표시를 바뀐 문장 묶음의 끝("Docker가 꺼져 있으면 …" 뒤)으로 옮겼다. `KICKOFF.md`의 줄임을 걷는 절차에 pre-commit `entry`를 단언하는 `test_run_checks.py`의 시험도 고친다고 더했다
 - 보류 둘(PR 코멘트에 까닭을 남긴다. 아직 남기지 않았다)
-  - `child_docs_reads.py`의 `clean` 판정. teardown 오류는 시험 본문이 돈 뒤에 나므로 본문의 읽기 기록은 온전하다고 본다(코드를 읽은 것). 판정 기준은 독스트링의 "돌지 못한 시험이 있으므로 측정이 아니다"이고 setup과 수집 오류를 거른다. 프로브를 다시 돌리지 않았다. 이 보류는 다음 셀프 리뷰에서 거뒀다(아래 "셀프 리뷰 (CodeRabbit 반영)")
+  - `child_docs_reads.py`의 `clean` 판정. teardown 오류는 시험 본문이 돈 뒤에 나므로 본문의 읽기 기록은 온전하다고 본다(코드를 읽은 것). 판정 기준은 독스트링(`bacea87f`의 판)의 "돌지 못한 시험이 있으므로 측정이 아니다"이고 setup과 수집 오류를 거른다. 프로브를 다시 돌리지 않았다. 이 보류는 다음 셀프 리뷰에서 거뒀다(아래 "셀프 리뷰 (CodeRabbit 반영)")
   - `.claude/rules/tests.md`에 마커 누락을 잡는 실행 범위를 적으라는 것. 새 시험을 더하는 커밋은 `.py`가 바뀌어 전부 돈다
 - `tools/check_adr_pointers.py`는 0으로 끝났다. 셀프 리뷰(`/code-review HEAD`, 커밋하지 않은 변경)는 부른 직후 인계 계기가 와서 새 세션이 한다. 커밋과 푸시는 아직이다
 - `git fetch origin` 뒤 `origin/dev`는 `9e2e58d8` 그대로였고 `sibling_overlap`은 번호 겹침이 없었다(14:50Z 무렵). PR 772가 `CLAUDE.md`, `docs/constitution/README.md`, `pyproject.toml`을 함께 고쳤다
@@ -349,3 +349,22 @@ open-session을 부른다 2026-12-24T15:16:53Z
 ### 다시 돌린 명령
 
 `tools/check_adr_pointers.py`, `tools/check_md_tables.py`(고친 문서 셋), 프로브의 ruff check와 format이 0으로 끝났다. 새 판정 `only_marker_errors`는 커밋하지 않은 스크래치 스크립트로 임시 시험의 실제 pytest 출력 넷(마커 오류만, 다른 정리 오류 섞임, 준비 오류 섞임, 오류 없음)에 대 보아 넷 모두 기대대로였다. 긴 시험 이름이라 머리 밑줄이 하나뿐인 경우가 그 안에 있었다. 나머지는 커밋의 pre-commit이 갈음한다.
+
+커밋 `8e378f5d`는 코드(프로브)가 들어 전부 돌았고 모두 통과했다. `git commit`이 10분 13초였고 pytest 568.3초, web-verify 477.8초다. 카나리아 명세 검사는 대상 파일이 없어 `Skipped`였다. 푸시한 뒤 PR 774에 반영한 것과 남긴 것을 코멘트로 적었다.
+
+## 회고
+
+`retro`를 돌렸다. 후보는 여섯이고 승인 셋(모두 회차만 센다), 기각 셋, 넘김은 없다. 만료할 대기열 항목은 없었다. 이 세션에서 반영한 것은 없다.
+
+- 승인: 프로브 `child_docs_reads.py`의 `clean` 판정이 다른 원인의 teardown 오류까지 측정으로 셌다(`.claude/rules/probes.md`를 어겨 CodeRabbit이 잡았다). 대기열 `probe-round-marked-measured-unconditionally`, 21회차
+- 승인: 결정을 바꾸고 옛 문장 둘(`operations.md`의 컨테이너 문장, ADR 0035의 프로세스 수 문장)이 남아 셀프 리뷰가 잡았다. 대기열 `0420`, 24회차
+- 승인: 티켓 PR 하나를 병합하려고 `next-session`의 `merge.md`를 통째로 읽었다(약 2만 3천 자). 대기열 `merge-md-read-whole-for-ticket-merge`, 8회차
+- 기각: `hook_scratch_probe_reread`가 이미 실린 rules를 Read로 열지 않았다고 막았다. 그 훅의 독스트링이 받아들인 거짓 양성으로 적어 둔 것이다
+- 기각: 고친 뒤 일지의 인용이 원문과 달라졌다. `check_quotes`가 pre-commit에서 알렸고 리뷰가 잡았다
+- 기각: 반영분이 커밋되지 않았는데 중재 세션이 사용자에게 병합을 청했다. 저장소의 하네스로 고칠 자리가 없고 손상은 없었다. 이 세션이 푸시 전에 사용자에게 병합하지 말라고 알렸다
+
+## 다음
+
+- PR 774는 이 일지 커밋을 올린 뒤 CI와 봇 리뷰를 보고 병합한다
+- 뒤로 넘긴 일. `implement` 스킬의 전체 검사 단계를 빼는 것과 문서만 바꾼 PR의 CI를 줄이는 ADR 초안은 세션 "개발 속도 저하와 커밋 속도"가 맡았다. 이 세션이 내는 지시문에 넣지 않는다
+- 프로브 `child_docs_reads.py`는 좁힌 측정 판정으로 전체를 다시 돌리지 않았다
