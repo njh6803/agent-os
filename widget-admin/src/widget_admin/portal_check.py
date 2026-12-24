@@ -13,6 +13,9 @@
 
 이 길의 요청과 답의 모양과 까닭 이름은 계약 파일(`widget-admin/openapi.json`)에 컴포넌트로만 싣고
 경로는 싣지 않는다. 위젯 테스트 페이지의 서버가 생성 클라이언트의 같은 타입으로 답을 짓는다.
+
+로그인 서버 항목의 비밀 값을 암호화하는 길과 항목의 상태를 묻는 길도 그 서버의 안쪽 길이라, 요청과
+답의 모양을 여기에 두고 같은 방법으로 계약에 싣는다(명세 portal-login-admin "비밀 값이 지나는 길").
 """
 
 # `from __future__ import annotations` 를 두지 않는다. pydantic 이 주해를 곧바로 읽고, 이 모듈의
@@ -117,6 +120,68 @@ class SiteOpennessAnswer(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     sites: list[SiteOpenness]
+
+
+# 아래는 로그인 서버 항목의 안쪽 길 둘(`POST /internal/login-server-secret`, `POST
+# /internal/login-server-states`)의 요청과 답이다. 비밀 값의 원래 값과 암호화한 글은 모델을 글로
+# 찍어도 보이지 않게 `repr=False` 를 준다.
+
+
+class LoginServerSecretRequest(BaseModel):
+    """비밀 값 하나를 암호화해 달라는 물음. 발급자와 클라이언트 식별자에 묶인다."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True, hide_input_in_errors=True)
+
+    issuer: str
+    client_id: str
+    client_secret: str = Field(repr=False)
+
+
+class LoginServerSecretAnswer(BaseModel):
+    """위젯 테스트 페이지의 서버가 암호화한 글."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True, hide_input_in_errors=True)
+
+    client_secret_sealed: str = Field(repr=False)
+
+
+class LoginServerToCheck(BaseModel):
+    """암호화한 글이 풀리는지 물을 항목 하나."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True, hide_input_in_errors=True)
+
+    name: str
+    issuer: str
+    client_id: str
+    client_secret_sealed: str = Field(repr=False)
+
+
+class LoginServerStatesRequest(BaseModel):
+    """위젯 테스트 페이지의 서버에 보내는 항목의 목록. 비어 있어도 되고 1,000개까지다."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True, hide_input_in_errors=True)
+
+    login_servers: list[LoginServerToCheck]
+
+
+class AddressTemplates(BaseModel):
+    """회사에 등록할 주소 넷의 틀. 이름이 들 자리는 `{name}` 이다."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    login: str
+    logout: str
+    login_callback: str
+    logout_done: str
+
+
+class LoginServerStatesAnswer(BaseModel):
+    """풀리지 않는 항목의 이름들과 등록할 주소의 틀."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    unreadable: list[str]
+    addresses: AddressTemplates
 
 
 _UNKNOWN = PortalUnknown(state="unknown")

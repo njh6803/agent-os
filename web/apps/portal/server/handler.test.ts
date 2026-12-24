@@ -24,6 +24,7 @@ import { createAgentOs } from "./agent-os.ts";
 import type { PortalContext } from "./context.ts";
 import type { Cookie } from "./cookies.ts";
 import { handle, type PortalRequest, type PortalResponse } from "./handler.ts";
+import { secretSeal } from "./secret-seal.ts";
 import { judgeSite } from "./site-check.ts";
 import { createSiteGate } from "./site-gate.ts";
 import { MAX_ASKED_SITES } from "./site-openness.ts";
@@ -94,6 +95,7 @@ function context(overrides: Partial<PortalContext> = {}): PortalContext {
       judgeBasis(FILE_SITES),
     ),
     judge: (site) => judgeSite(site, judgeBasis(FILE_SITES)),
+    secretSeal: secretSeal(createPrivateKey(rsaKey().pkcs8)),
     assets: testAssets(),
     agentOs: createAgentOs(stub.url, TIMEOUT_MS),
     now: () => NOW_MS,

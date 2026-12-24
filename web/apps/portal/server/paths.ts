@@ -18,6 +18,21 @@ export const FONTS_PREFIX = "/portal/fonts/";
  * `/portal/` 아래뿐이라 밖에서 닿지 않는다. 브라우저의 페이지 스크립트가 부르는 길이 아니어서 `browser/portal.ts` 에는 없다.
  */
 export const SITE_OPENNESS = "/internal/site-openness";
+/** 로그인 서버의 비밀 값을 암호화하는 안쪽 길. 푼 값을 돌려주는 길은 없다. */
+export const LOGIN_SERVER_SECRET = "/internal/login-server-secret";
+/** 로그인 서버 항목의 비밀 값이 풀리는지와 등록할 주소의 틀을 묻는 안쪽 길. */
+export const LOGIN_SERVER_STATES = "/internal/login-server-states";
+
+/**
+ * 로그인 서버 항목마다의 등록할 주소 넷의 경로(portal-login-admin 명세 "등록할 주소"). `{name}` 은 항목의 이름이 들 자리다. 이
+ * 경로의 페이지는 portal-login 이 짓는다.
+ */
+export const LOGIN_SERVER_ADDRESS_PATHS = {
+  login: "/portal/login/{name}",
+  logout: "/portal/logout/{name}",
+  loginCallback: "/portal/login/{name}/callback",
+  logoutDone: "/portal/logout/{name}/done",
+} as const;
 
 /** 메모리의 글로 내는 정적 파일 넷. 페이지가 링크로 든다. */
 export const PAGE_SCRIPT = "/portal/portal.js";
