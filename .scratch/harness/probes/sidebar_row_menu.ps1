@@ -1,6 +1,7 @@
-# 진단 전용(harness 티켓 open-session-finds-renamed-sidebar-rows). 사이드바에서 제목이 -Title 인 세션의 행과 옵션 버튼이 접근성 트리에
+# 진단 전용(harness 티켓 open-session-finds-renamed-sidebar-rows·open-session-skips-pr-rows). 사이드바에서 제목이 -Title 인 세션의 행과 옵션 버튼이 접근성 트리에
 # 어떤 종류와 이름으로 있는지 찍는다. -Open 이면 그 옵션 버튼의 메뉴를 펼쳐 새로 생긴 항목을 찍고, 이름이 -Submenu 인 항목의 하위
-# 메뉴도 열어 찍은 뒤 접는다. 아무 항목도 고르지 않는다.
+# 메뉴도 열어 찍은 뒤 접는다. 아무 항목도 고르지 않는다. 창의 모든 옵션 버튼마다 둘레의 링크와 그 주소, 이름이 있는 조상을 찍고,
+# 이름이 `사이드바` 인 요소마다 든 옵션 버튼의 수(sidebars=)를 찍는다.
 # 메뉴는 펼치기 패턴으로 연다(tools/open_session.ps1 의 Invoke-PatternTimed, 8초 제한). 하위 메뉴가 펼치기 패턴으로 열리지 않으면 항목에
 # 포커스를 준 뒤 → 키를 PostMessage 로 Claude 창 핸들에 넣는다. 앞에 있는 창으로 가는 키(SendKeys)는 쓰지 않는다.
 # 측정의 표지: app= 줄(앱 판)과 option-button= 줄(제목이 맞고 그 세션의 링크가 둘레에 있는 옵션 버튼을 찾았다. 제목 줄의 것은 뺀다).
@@ -54,6 +55,21 @@ function Show-Patterns($el) { ($el.GetSupportedPatterns() | ForEach-Object { $_.
 function Show-Element($el) {
     $c = $el.Current
     "$($c.ControlType.ProgrammaticName -replace 'ControlType\.', '')|$($c.Name)|help=$($c.HelpText)|offscreen=$($c.IsOffscreen)|patterns=$(Show-Patterns $el)"
+}
+# 링크가 가리키는 주소. 값 패턴이 없으면 `없음` 이다.
+function Show-Value($el) {
+    try { $el.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value } catch { '없음' }
+}
+# 창까지 올라가며 만나는 조상 가운데 이름이나 자동화 ID 가 있는 것(가까운 순). 지역화된 종류를 함께 찍는다.
+function Show-Ancestors($el) {
+    $names = @()
+    $node = $walker.GetParent($el)
+    for ($up = 1; $up -le 60 -and $node; $up++) {
+        $c = $node.Current
+        if ($c.Name -or $c.AutomationId) { $names += "$up/$($c.LocalizedControlType)/$($c.Name)#$($c.AutomationId)" }
+        $node = $walker.GetParent($node)
+    }
+    return $names -join ' < '
 }
 function Show-State($el) { try { Get-ExpandState $el } catch { "읽지 못함($($_.Exception.Message))" } }
 function Get-Snapshot {
@@ -113,10 +129,21 @@ foreach ($el in $options) {
         if ($found) { $linked += $el }
         $hover = if ($found -and $cursor) { $node.Current.BoundingRectangle.Contains($cursor[0], $cursor[1]) } else { '-' }
         "  거리=$distance 마우스=$hover offscreen=$($el.Current.IsOffscreen) [$rowTitle] 링크 [$(if ($found) { $found.Current.Name })]"
+        if ($found) { "    주소=$(Show-Value $found)" }
+        "    조상=$(Show-Ancestors $el)"
     } catch { $distances += '읽지 못함'; "  읽지 못한 행: $($_.Exception.Message)" }
 }
 "distances: $(($distances | Group-Object | Sort-Object Name | ForEach-Object { "$($_.Name)=$($_.Count)" }) -join ', ')"
 "제목이 둘 이상인 것: $((@($rowTitles | Group-Object | Where-Object Count -gt 1 | ForEach-Object { "$($_.Name)=$($_.Count)" })) -join ', ')"
+
+# 이름이 `사이드바` 인 요소마다 종류와 그 안의 옵션 버튼 수(창에 있는 차례). tools/open_session.ps1 의 Find-SessionRow 가 뒤지는 자리다.
+$sidebarCond = New-Object System.Windows.Automation.PropertyCondition($Auto::NameProperty, '사이드바')
+$buttonCond = New-Object System.Windows.Automation.PropertyCondition($Auto::ControlTypeProperty, $Types::Button)
+$sidebars = @($win.FindAll($Scope::Descendants, $sidebarCond))
+"sidebars=$($sidebars.Count) $((@($sidebars | ForEach-Object {
+    $inside = @($_.FindAll($Scope::Descendants, $buttonCond) | Where-Object { try { $_.Current.Name.EndsWith(' 추가 옵션') } catch { $false } })
+    "$($_.Current.LocalizedControlType)=$($inside.Count)"
+})) -join ', ')"
 
 $button = @($linked | Where-Object { $_.Current.Name -ceq "$Title 추가 옵션" })
 "option-button=$($button.Count)"
