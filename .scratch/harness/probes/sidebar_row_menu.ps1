@@ -30,6 +30,15 @@ $Scope = [System.Windows.Automation.TreeScope]
 $Types = [System.Windows.Automation.ControlType]
 $True_ = [System.Windows.Automation.Condition]::TrueCondition
 $script:HungCalls = 0
+# 시간을 넘겨 남긴 잡이 있을 때 오류가 나면 문구를 내고 바로 끝낸다. 그냥 던지면 pwsh 가 그 잡이 끝날 때까지 기다린다
+# (.claude/rules/tools.md 의 스레드 잡 항목). 남긴 잡이 없으면 오류를 그대로 던진다.
+trap {
+    if ($script:HungCalls -gt 0) {
+        [Console]::Error.WriteLine("$($_.Exception.Message) (멈춘 접근성 호출 $script:HungCalls 개가 남아 프로세스를 끝낸다)")
+        [Environment]::Exit(1)
+    }
+    break
+}
 
 # 실제 함수를 스크립트에서 떼어 온다. 스크립트 전체를 돌리면 동작이 시작된다.
 $repoScript = Join-Path (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $PSScriptRoot))) 'tools\open_session.ps1'
