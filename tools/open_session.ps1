@@ -132,10 +132,15 @@ function Wait-For([scriptblock] $probe, [string] $what, [int] $Seconds = $Timeou
     throw "${Seconds}초 안에 $what 을(를) 찾지 못했다."
 }
 
+# 앞에 있는 창으로 키를 보낸다. 이 스크립트에서 SendKeys 를 부르는 자리는 여기 하나다. 시험이 이 함수를 가짜로 바꿔, 시험을 돌리는
+# PC 의 앞에 있는 창(도는 세션일 수 있다)에 진짜 키가 가지 않게 한다.
+function Send-Key([string] $key) { [System.Windows.Forms.SendKeys]::SendWait($key) }
+
 # 마우스를 쓰지 않는다. 사용자가 마우스를 움직이는 중에도 돌아야 한다. Invoke 를 지원하는 요소
 # ("분할 보기", "보내기")는 Invoke 로, 아니면(행 옵션 버튼, "다음에서 열기") 포커스를 주고 키를
-# 보낸다(Enter, 하위 메뉴는 →). 키는 포커스된 요소로만 간다. ExpandCollapse 는 쓰지 않는다.
-# 실측에서 호출이 돌아오지 않고 멈춘 적이 있다(일지 2026-09-21 open-session).
+# 보낸다(Enter, 하위 메뉴는 →). 키는 요소가 아니라 앞에 있는 창으로 간다(Send-Key). 포커스를 주고 키를 보내는 사이에 사람이 다른
+# 창을 누르면 그 창에 들어간다. 여기서는 ExpandCollapse 로 펼치지 않는다. 실측에서 호출이 돌아오지 않고 멈춘 적이 있다(일지
+# 2026-09-21 open-session). 실패한 뒤 메뉴를 접는 것은 Close-RowMenu 가 시간을 끊어 부른다.
 function Press-Element($el, [string] $key = '{ENTER}') {
     try { $el.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke(); Start-Sleep -Milliseconds 600; return 'invoke' } catch {}
     # 이름을 바꾼 직후에는 사이드바가 다시 그려지는 사이라 SetFocus 가 빈 메시지로 던진다. 짧게 다시 시도한다.
@@ -146,7 +151,7 @@ function Press-Element($el, [string] $key = '{ENTER}') {
     }
     if (-not $focused) { throw "요소 '$($el.Current.Name)'에 포커스를 줄 수 없다." }
     Start-Sleep -Milliseconds 300
-    [System.Windows.Forms.SendKeys]::SendWait($key)
+    Send-Key $key
     Start-Sleep -Milliseconds 600
     return "key:$key"
 }
@@ -611,11 +616,12 @@ function Read-FolderMenuItems($menu) {
     })
 }
 
-# 환경 메뉴를 접고, 닫힌 것을 확인했으면 $true 를 준다. 접힌 메뉴가 트리에서 사라질 때까지 약 3초 본다(읽은 직후에 본 회차에서 하위
-# 메뉴 요소가 남아 있었다. 프로브의 menu-closed=False). 환경 버튼까지 접혔는지도 본다. 하위 메뉴 펼치기가 실패해 하위 메뉴가 없고 접기도
-# 실패하면 환경 메뉴가 열린 채 닫힘이 된다. 버튼의 상태를 읽지 못하면 접힌 것으로 치지 않고, 앱이 버튼을 다시 그렸을 수 있어 새로 찾아
-# 다음 회차에 다시 본다. 접기는 한 번만 부른다. 화면의 상태가 늦게 바뀌면 이미 접힌 메뉴에 또 부르게 되는데, 그때 앱이 어떻게 하는지는 모른다.
-function Close-FolderMenu($win, $box, $button) {
+# 버튼이 연 메뉴를 접고, 닫힌 것을 확인했으면 $true 를 준다. 약 3초 본다(접기가 돌아오지 않으면 Invoke-PatternTimed 의 제한 8초가 더
+# 든다). 메뉴가 열렸는지는 버튼의 펼침 상태로 보고, 접을 때 키를 쓰지 않는다. 버튼의 상태를 읽지 못하면 접힌 것으로 치지 않고, 앱이
+# 버튼을 다시 그렸을 수 있어 $findAgain 으로 새로 찾아 다음 회차에 다시 본다. $gone 은 버튼이 접힌 뒤에도 더 볼 것이 있을 때 그것이
+# 사라졌는지다. 접기는 한 번만 부른다. 화면의 상태가 늦게 바뀌면 이미 접힌 메뉴에 또 부르게 되는데, 그때 앱이 어떻게 하는지는 모른다.
+# 그래서 접기가 실패하면(상태를 읽은 뒤 앱이 버튼을 다시 그린 것이 그 예다) 다시 접지 않고, 버튼이 펼쳐진 것으로 읽히는 동안은 $true 를 주지 않는다.
+function Close-ButtonMenu($button, [scriptblock] $findAgain, [scriptblock] $gone) {
     $asked = $false
     for ($i = 0; $i -lt 10; $i++) {
         try {
@@ -624,13 +630,20 @@ function Close-FolderMenu($win, $box, $button) {
                 $asked = $true
                 Invoke-PatternTimed $button 'collapse' | Out-Null
             }
-            if ($state -eq 'Collapsed' -and -not (Find-FolderByName $win $Types::Menu '폴더')) { return $true }
+            if ($state -eq 'Collapsed' -and (& $gone)) { return $true }
         } catch {
-            try { $again = Find-ComposerButton $box '환경:'; if ($again) { $button = $again } } catch { }
+            try { $again = & $findAgain; if ($again) { $button = $again } } catch { }
         }
         Start-Sleep -Milliseconds 300
     }
     return $false
+}
+
+# 환경 메뉴를 접는다. 접힌 메뉴가 트리에서 사라졌는지까지 본다(읽은 직후에 본 회차에서 하위 메뉴 요소가 남아 있었다. 프로브의
+# menu-closed=False). 환경 버튼의 상태도 함께 보는 것은, 하위 메뉴 펼치기가 실패해 하위 메뉴가 없고 접기도 실패하면 환경 메뉴가 열린
+# 채 닫힘이 되기 때문이다.
+function Close-FolderMenu($win, $box, $button) {
+    return Close-ButtonMenu $button { Find-ComposerButton $box '환경:' } { -not (Find-FolderByName $win $Types::Menu '폴더') }
 }
 
 # 환경 버튼 → `폴더` 항목 → 켜진 폴더 항목의 도움말. 펼침은 시간을 끊어 부르고(Invoke-PatternTimed) 던지는 길에서도 접는다. 못 읽으면
@@ -991,6 +1004,19 @@ function Set-Defaults {
     "defaults=$Model / $Effort$left"
 }
 
+function Find-RowMenuButton($win, [string] $title) {
+    return Find-ByName $win @("${title}에 대한 더 많은 옵션", "More options for ${title}") $Types::Button
+}
+
+# 행 옵션 버튼의 메뉴가 펼쳐져 있으면 접는다. Esc 로 접지 않는다. Esc 는 앞에 있는 창으로 가고, 메뉴가 없으면 앞에 있는 세션의 도는
+# 턴을 끊을 수 있다(대기열 open-session-split-interrupts-new-session). 메뉴가 있는지를 메뉴 항목의 이름으로 보지 않는 것은 앱이
+# 이름을 바꾸면 열린 메뉴를 놓치기 때문이다(앱 19.39161.7.0 의 옵션 버튼은 이름이 `<제목> 추가 옵션` 이었다, 2026-12-24 에 손으로 봤다).
+# 못 보는 것: 메뉴가 열렸는데 버튼이 `Collapsed` 로 읽히면 닫힌 것으로 친다. 이 버튼이 닫힌 상태에서 `Collapsed` 로 읽히는 것까지만
+# 같은 날 손으로 봤고, 펼친 상태에서 `Expanded` 로 읽히는지는 보지 않았다.
+function Close-RowMenu($win, $button, [string] $title) {
+    return Close-ButtonMenu $button { Find-RowMenuButton $win $title } { $true }
+}
+
 function Split-Session {
     if (-not $Title) { throw 'split 에는 -Title 이 필요하다.' }
     $win = Get-ClaudeWindow
@@ -998,12 +1024,14 @@ function Split-Session {
     # 메뉴는 사용자가 앱 안 다른 곳을 클릭하면 닫힌다. 열려 있는 시간을 짧게(단계마다 3초) 두고
     # 세 번까지 다시 연다. 행은 시도마다 다시 찾는다. 다시 그려지면 앞서 잡은 요소가 무효다.
     $last = $null
+    $menuLeft = ''
     # 화면이 방금 바뀌었으면 사이드바가 다시 그려지는 중이다. 잠깐 정착시킨다.
     Start-Sleep -Milliseconds 1000
     for ($attempt = 1; $attempt -le 3; $attempt++) {
+        $menuButton = $null
         try {
-            $row = Wait-For { Find-ByName $win @("${Title}에 대한 더 많은 옵션", "More options for ${Title}") $Types::Button } "사이드바 행 '${Title}'의 옵션 버튼"
-            $how1 = Press-Element $row
+            $menuButton = Wait-For { Find-RowMenuButton $win $Title } "사이드바 행 '${Title}'의 옵션 버튼"
+            $how1 = Press-Element $menuButton
             $openIn = Wait-For { Find-ByName $win @('다음에서 열기', 'Open in') $Types::MenuItem } "'다음에서 열기' 메뉴" 6
             $how2 = Press-Element $openIn '{RIGHT}'
             $split = Wait-For { Find-ByName $win @('분할 보기', 'Split view') $Types::MenuItem } "'분할 보기' 메뉴" 6
@@ -1012,18 +1040,23 @@ function Split-Session {
             return
         } catch {
             $last = $_
-            # 메뉴를 연 채로 다음 시도로 가지 않는다.
-            [System.Windows.Forms.SendKeys]::SendWait('{ESC}{ESC}')
-            Start-Sleep -Milliseconds 700
+            # 옵션 버튼을 찾지 못했으면 연 메뉴가 없으니 아무것도 하지 않고 다시 찾는다. 메뉴가 닫힌 것을 확인하지 못하면 다시
+            # 누르지 않는다. 열린 메뉴 위에서 누르는 Enter 는 메뉴의 다른 항목을 고를 수 있다.
+            if ($menuButton -and -not (Close-RowMenu $win $menuButton $Title)) {
+                $menuLeft = '연 메뉴가 닫힌 것을 확인하지 못했다. '
+                break
+            }
         }
     }
-    # 세 번 다 닫혔으면 옆 패널을 포기하고 그 세션 행을 눌러 메인 패널에 포커스로 띄운다.
+    # 붙이지 못했으면 옆 패널을 포기하고 그 세션 행을 눌러 메인 패널에 포커스로 띄운다.
+    $why = "${menuLeft}마지막 오류: $($last.Exception.Message)"
     $rowButton = $null
     try { $rowButton = Find-RowByTitle $win $Title } catch {}
-    if (-not $rowButton) { throw "분할 메뉴가 세 번 닫혔고 행 '${Title}'도 못 찾았다. 새 세션은 열려 있다. 마지막 오류: $($last.Exception.Message)" }
-    $how = Invoke-Row $rowButton.Current.Name
-    if ($how -ne 'invoke') { throw "분할 메뉴가 세 번 닫혔고 행 '${Title}'도 누르지 못했다($how). 새 세션은 열려 있다." }
-    "focus=$(Get-Date -Format HH:mm:ss.fff) via $how (분할 메뉴가 세 번 닫혀 포커스로 대신했다: $($last.Exception.Message))"
+    if (-not $rowButton) { throw "옆 패널에 붙이지 못했고 행 '${Title}'도 못 찾았다. 새 세션은 열려 있다. $why" }
+    # 행을 누르다 난 오류(Invoke-Row 의 잡이 던진 것, 다시 그려진 행)도 $why 와 함께 알린다. 그냥 두면 그 오류만 남는다.
+    $how = try { Invoke-Row $rowButton.Current.Name } catch { "오류: $($_.Exception.Message)" }
+    if ($how -ne 'invoke') { throw "옆 패널에 붙이지 못했고 행 '${Title}'도 누르지 못했다($how). 새 세션은 열려 있다. $why" }
+    "focus=$(Get-Date -Format HH:mm:ss.fff) via $how (옆 패널에 붙이지 못해 포커스로 대신했다. $why)"
 }
 
 # 세션 행을 눌러 메인 패널에 포커스로 띄운다(사이드바 행 클릭과 같다). 행 버튼은 키(Enter, Space)에
@@ -1181,9 +1214,9 @@ function Get-AppQuitMarker {
 # 되었다(셀프 리뷰, 2026-10-26 에 pwsh 로 손으로 봤다). `param` 안에 `$private:` 를 붙인 판도 샜고, 몸에 들어가기 전에
 # `Set-Variable -Option Private` 로 다시 매기니 막혔다.
 # 못 보는 것: 잠금을 놓은 뒤 새 세션 화면에 남은 지시문(`held=`, 폴더·모델 오류로 멈춰 사람이 보내기를 기다리는 화면)은 다음
-# 열기의 딥링크가 덮는다. `split`·`focus` 는 딥링크를 쏘지 않아 잠그지 않는다. 그 둘은 사이드바 행을 누르고(Invoke) 메뉴에
-# 포커스를 준 뒤 키(Enter, →, Esc)를 보내는데, 그것이 다른 열기의 새 세션 화면을 옮겨 놓거나 그 입력창에 키를 넣는지는 재지
-# 않았다. 잠금은 앞 열기가 놓자마자 기다리던 열기를 쏘게 해, 앞 열기를 부른 세션이 이어 거는 `split`·`focus` 가 뒤 열기와
+# 열기의 딥링크가 덮는다. `split`·`focus` 는 딥링크를 쏘지 않아 잠그지 않는다. `focus` 는 사이드바 행을 누르고(Invoke),
+# `split` 은 행의 옵션 버튼과 메뉴에 포커스를 준 뒤 키(Enter, →)를 보내고 '분할 보기'를 누르며(Invoke), 붙이지 못하면 `focus` 처럼
+# 행을 누른다. 그것이 다른 열기의 새 세션 화면을 옮겨 놓거나 그 입력창에 키를 넣는지는 재지 않았다. 잠금은 앞 열기가 놓자마자 기다리던 열기를 쏘게 해, 앞 열기를 부른 세션이 이어 거는 `split`·`focus` 가 뒤 열기와
 # 겹치는 차례를 만든다(PR 직전 bug-perf-review 가 코드를 읽어 짚었다. 겹친 회차는 세지 않았다). 이 잠금을 잡지 않고
 # 새 세션 화면을 쓰는 것과는 겨루지 않는다. 잠금을 모르는 옛 사본의 스크립트(다른 워크트리), 딥링크를 쏘는 진단 프로브
 # (`.scratch/harness/probes/` 의 `composer_*.ps1`·`probe_deeplink.ps1`), 사람의 클릭과 손으로 쓰는 글이 그 예다.

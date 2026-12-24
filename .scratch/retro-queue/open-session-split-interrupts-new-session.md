@@ -1,6 +1,6 @@
 # open-session-split-interrupts-new-session: **`tools/open_session.ps1`의 `split`이 도는 동안 방금 연 새 세션의 첫 턴이 끊겨, 사람이 그 세션에 직접 이어 달라고 말해야 했다**
 
-**상태:** 열림
+**상태:** 닫힘 (.scratch/harness/issues/split-esc-only-when-menu-opened.md, 2026-12-24, `split`이 실패한 뒤 메뉴를 접는 데 Esc를 쓰지 않게 했다. 옵션 버튼이 펼쳐져 있을 때만 접기 패턴으로 접고, 닫힌 것을 확인하지 못하면 다시 누르지 않는다. 그 키가 새 세션을 끊었다는 것은 끝내 재현하지 않았다)
 **어디로:** `tools/open_session.ps1`의 `split`: 행의 옵션 버튼을 찾지 못해 메뉴를 연 적이 없는 실패에서는 키를 보내지 않게 하고, 그 갈래를 시험으로 고정한다(고침. 원인은 3회차에서 코드와 시각으로 맞춰 봤고 재현은 하지 않았다). `open-session-inherited-title-row-not-found`와 같은 열기에서 났다
 **승인:** 자체 승인 2026-12-22, 3회차, 일지 2026-12-22-1936-tidy-recreatable-widget-runtime-and-admin-ui-storybook.md·2026-12-22-1840-answer-eval-design.md·2026-12-23-1347-public-demo-waits-for-rag-engine-0-1.md. ADR 불필요
 

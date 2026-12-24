@@ -1,0 +1,146 @@
+# open_session.ps1 의 `split` 이 실패한 뒤 메뉴를 정리하는 길(harness 티켓 split-esc-only-when-menu-opened. `Close-RowMenu`(판정은 `Close-ButtonMenu`),
+# `Split-Session` 의 실패 갈래, `Send-Key`)의 테스트가 무엇을 재는지 변이로 본다(열셋). 규칙 하나를 빼면 빨강이어야 한다.
+#   PYTHONUTF8=1 uv run python tools/mutate.py .scratch/harness/probes/open_session_split_mutations.toml
+# 테스트는 pwsh 서버로 함수를 부르고, 앱을 만지는 함수(요소 찾기, 누르기, 펼침 상태 읽기, 접기, 키 보내기)는 가짜다. 그래서 변이가
+# Esc 를 되살려도 이 PC 의 창에는 키가 가지 않는다. 실제 앱의 메뉴가 접기 패턴으로 접히는지는 이 표가 보지 않는다.
+# 표지는 겨냥한 단언의 실패 메시지이고, 되도록 변이가 낸 값까지 적는다.
+
+[[mutation]]
+name = "실패하면 까닭을 가리지 않고 Esc 를 보낸다"
+tests = ["tests/tools/test_open_session.py", "-k", "키를_보내지_않는다"]
+expect = "red"
+expect_output = ["AssertionError: 실패한 뒤 키를 보냈다: {ESC}{ESC},{ESC}{ESC},{ESC}{ESC}"]
+[[mutation.edit]]
+file = "tools/open_session.ps1"
+old = '''            if ($menuButton -and -not (Close-RowMenu $win $menuButton $Title)) {'''
+new = '''            Send-Key '{ESC}{ESC}'
+            if ($false) {'''
+
+[[mutation]]
+name = "펼쳐진 메뉴를 접기 대신 Esc 로 닫는다"
+tests = ["tests/tools/test_open_session.py", "-k", "키를_보내지_않는다"]
+expect = "red"
+expect_output = ["AssertionError: 실패한 뒤 키를 보냈다: {ESC}"]
+[[mutation.edit]]
+file = "tools/open_session.ps1"
+old = '''
+                $asked = $true
+                Invoke-PatternTimed $button 'collapse' | Out-Null
+'''
+new = '''
+                $asked = $true
+                Send-Key '{ESC}'
+'''
+
+[[mutation]]
+name = "펼쳐진 메뉴를 접지 않는다"
+tests = ["tests/tools/test_open_session.py", "-k", "세_번까지_다시"]
+expect = "red"
+expect_output = ["AssertionError: 메뉴를 연 채로 남겼다: 층 2"]
+[[mutation.edit]]
+file = "tools/open_session.ps1"
+old = '''if ($state -eq 'Expanded' -and -not $asked) {'''
+new = '''if ($false) {'''
+
+[[mutation]]
+name = "접기를 회차마다 다시 부른다"
+tests = ["tests/tools/test_open_session.py", "-k", "그_위에서"]
+expect = "red"
+expect_output = ["AssertionError: 접은 횟수가 다르다: 10"]
+[[mutation.edit]]
+file = "tools/open_session.ps1"
+old = '''if ($state -eq 'Expanded' -and -not $asked) {'''
+new = '''if ($state -eq 'Expanded') {'''
+
+[[mutation]]
+name = "다시 그려진 버튼을 새로 찾지 않는다"
+tests = ["tests/tools/test_open_session.py", "-k", "세_번까지_다시"]
+expect = "red"
+expect_output = ["AssertionError: 메뉴를 연 채로 남겼다: 층 2"]
+[[mutation.edit]]
+file = "tools/open_session.ps1"
+old = '''{ Find-RowMenuButton $win $title }'''
+new = '''{ $null }'''
+
+[[mutation]]
+name = "상태를 읽지 못하면 닫힌 것으로 친다"
+tests = ["tests/tools/test_open_session.py", "-k", "그_위에서"]
+expect = "red"
+expect_output = ["AssertionError: 열린 메뉴 위에서 눌렀다: 층 0,2,2"]
+[[mutation.edit]]
+file = "tools/open_session.ps1"
+old = '''$state = Get-ExpandState $button'''
+new = '''$state = try { Get-ExpandState $button } catch { 'Collapsed' }'''
+
+[[mutation]]
+name = "메뉴가 닫힌 것을 확인하지 못해도 다시 누른다"
+tests = ["tests/tools/test_open_session.py", "-k", "그_위에서"]
+expect = "red"
+expect_output = ["AssertionError: 열린 메뉴 위에서 눌렀다: 층 0,2,2"]
+[[mutation.edit]]
+file = "tools/open_session.ps1"
+old = '''            if ($menuButton -and -not (Close-RowMenu $win $menuButton $Title)) {'''
+new = '''            if ($menuButton) { Close-RowMenu $win $menuButton $Title | Out-Null }
+            if ($false) {'''
+
+[[mutation]]
+name = "행을 한 번 못 찾으면 다시 찾지 않는다"
+tests = ["tests/tools/test_open_session.py", "-k", "세_번까지_다시"]
+expect = "red"
+expect_output = ["AssertionError: 시도한 횟수가 다르다: 1"]
+[[mutation.edit]]
+file = "tools/open_session.ps1"
+old = '''if ($menuButton -and -not (Close-RowMenu $win $menuButton $Title)) {'''
+new = '''if (-not $menuButton -or -not (Close-RowMenu $win $menuButton $Title)) {'''
+
+[[mutation]]
+name = "옵션 버튼을 세션의 제목 없이 찾는다"
+tests = ["tests/tools/test_open_session.py", "-k", "키를_보내지_않는다"]
+expect = "red"
+expect_output = ["AssertionError: 다른 단계에서 실패했다: {'error': "]
+[[mutation.edit]]
+file = "tools/open_session.ps1"
+old = '''@("${title}에 대한 더 많은 옵션", "More options for ${title}")'''
+new = '''@('에 대한 더 많은 옵션', 'More options for')'''
+
+[[mutation]]
+name = "메뉴가 남았을 수 있다는 말을 빼고 알린다"
+tests = ["tests/tools/test_open_session.py", "-k", "알리는_글은"]
+expect = "red"
+expect_output = ["AssertionError: 일어난 일과 다르게 알렸다: 옆 패널에 붙이지 못했고"]
+[[mutation.edit]]
+file = "tools/open_session.ps1"
+old = '''$menuLeft = '연 메뉴가 닫힌 것을 확인하지 못했다. ''''
+new = '''$menuLeft = '''''
+
+[[mutation]]
+name = "까닭을 가리지 않고 메뉴가 세 번 닫혔다고 알린다"
+tests = ["tests/tools/test_open_session.py", "-k", "알리는_글은"]
+expect = "red"
+expect_output = ["AssertionError: 일어난 일과 다르게 알렸다: 분할 메뉴가 세 번 닫혔고"]
+[[mutation.edit]]
+file = "tools/open_session.ps1"
+old = '''"옆 패널에 붙이지 못했고 행 '${Title}'도 못 찾았다.'''
+new = '''"분할 메뉴가 세 번 닫혔고 행 '${Title}'도 못 찾았다.'''
+
+[[mutation]]
+name = "행을 누르다 난 오류를 받지 않아 앞의 까닭을 잃는다"
+tests = ["tests/tools/test_open_session.py", "-k", "알리는_글은"]
+expect = "red"
+expect_output = ["AssertionError: 일어난 일과 다르게 알렸다: 행이 사라졌다"]
+[[mutation.edit]]
+file = "tools/open_session.ps1"
+old = '''$how = try { Invoke-Row $rowButton.Current.Name } catch { "오류: $($_.Exception.Message)" }'''
+new = '''$how = Invoke-Row $rowButton.Current.Name'''
+
+[[mutation]]
+name = "시험이 가짜로 바꾸지 못하는 자리에서 키를 보낸다"
+tests = ["tests/tools/test_open_session.py", "-k", "함수_하나다"]
+expect = "red"
+expect_output = ["AssertionError: Send-Key 밖에서 키를 보낸다: ["]
+[[mutation.edit]]
+file = "tools/open_session.ps1"
+old = '''    Send-Key $key
+    Start-Sleep -Milliseconds 600'''
+new = '''    [System.Windows.Forms.SendKeys]::SendWait($key)
+    Start-Sleep -Milliseconds 600'''
