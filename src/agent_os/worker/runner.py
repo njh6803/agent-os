@@ -144,7 +144,7 @@ class Worker:
 
     async def _close_unfinished(self, evaluation_id: UUID) -> None:
         """끝난 때가 없는 시도는 앞선 worker가 돌리다 멈춘 것이다. 실행 기록이 읽히면 거기까지의
-        호출 수와 토큰을 센다. 읽지 못하면 그 칸은 재지 않은 것이라 비운다."""
+        호출 수와 토큰과 거부한 도구를 센다. 읽지 못하면 그 칸은 재지 않은 것이라 비운다."""
         async with self._evaluations.transaction() as work:
             record = await work.find_evaluation(evaluation_id)
             attempts = await work.list_attempts([evaluation_id])
@@ -162,7 +162,7 @@ class Worker:
                 answered=False,
                 cause="cut_off",
                 text=_CUT_OFF_TEXT,
-                denied={},
+                denied=_denied_tools(events or []),
             )
             # 걸린 시간은 마지막 이벤트까지다. worker가 죽어 있던 시간은 들지 않는다(명세 "셈")
             ran_until = events[-1].ts if events else None
@@ -337,10 +337,11 @@ class Worker:
 
 def _denied_tools(events: list[Event]) -> dict[str, int]:
     """거부로 이어 돌린 도구(`서버:도구`)와 횟수. 멈춤 뒤에 온 이벤트가 있으면 그 멈춤의 거부가
-    적힌 것이다."""
+    적힌 것이다. 런타임의 멈춤은 서버를 채운다. 서버가 빈 것은 에이전트가 지어낸 것이라 세지
+    않는다."""
     denied: dict[str, int] = {}
     for event in events[:-1]:
-        if isinstance(event, RunPaused):
+        if isinstance(event, RunPaused) and event.server is not None:
             tool = f"{event.server}:{event.tool}"
             denied[tool] = denied.get(tool, 0) + 1
     return denied
@@ -376,6 +377,7 @@ def _unmeasured(attempt: StoredAttempt) -> StoredAttempt:
         model_call_count=None,
         input_tokens=None,
         output_tokens=None,
+        denied_tools=None,
     )
 
 

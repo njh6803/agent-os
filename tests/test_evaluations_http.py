@@ -76,7 +76,9 @@ async def opened(
         yield pair
 
 
-async def _start(client: AsyncClient, items: tuple[dict[str, object], ...]) -> dict[str, object]:
+async def _start(
+    client: AsyncClient, items: tuple[dict[str, object], ...], *, agent: str = "assistant"
+) -> dict[str, object]:
     created = await client.post(
         "/evaluation-sets",
         json={"name": "휴가 규정", "settings": {"reading": READING}, "items": list(items)},
@@ -87,7 +89,7 @@ async def _start(client: AsyncClient, items: tuple[dict[str, object], ...]) -> d
         json={
             "set_id": created.json()["id"],
             "version": 1,
-            "agent": "assistant",
+            "agent": agent,
             "model": CHOSEN_MODEL,
             "model_card": {"license": "apache-2.0", "quantization": "int8"},
         },
@@ -464,8 +466,8 @@ async def test_끊긴_시도는_다시_띄운_worker가_실패로_적고_나머�
     def stop(*_arguments: object) -> NoReturn:
         raise RuntimeError("worker가 멈췄다")
 
-    # 실행은 끝났는데 결과를 적기 전에 worker가 멈춘 모양이다
-    first, _ = rig.worker(model(_metered("1년")))
+    # 실행은 끝났는데 결과를 적기 전에 worker가 멈춘 모양이다. 그 전에 도구 하나를 거부했다
+    first, _ = rig.worker(model(reads(), _metered("1년")))
     with monkeypatch.context() as patched:
         patched.setattr("agent_os.worker.runner.measure", stop)
         with pytest.raises(RuntimeError, match="worker가 멈췄다"):
@@ -488,9 +490,46 @@ async def test_끊긴_시도는_다시_띄운_worker가_실패로_적고_나머�
     if damaged:
         # 읽지 못한 기록에서 세는 칸은 0이 아니라 비어 있다
         assert (stored.input_tokens, stored.search_count, stored.duration_ms) == (None, None, None)
+        assert stored.denied_tools is None
     else:
         assert stored.input_tokens == 11
         assert stored.duration_ms is not None and stored.duration_ms < 60 * 60 * 1000
+        assert stored.denied_tools == {ASKING: 1}
+
+
+FORGER_AGENT = """
+from collections.abc import AsyncIterator
+
+from agent_os.sdk import AgentContext, Event, RunFinished, RunPaused
+
+
+class Forger:
+    async def run(self, request: str, ctx: AgentContext) -> AsyncIterator[Event]:
+        yield RunPaused(run_id=ctx.run_id, ts=ctx.now(), tool="get_document", args={})
+        yield RunFinished(run_id=ctx.run_id, ts=ctx.now(), output="답")
+"""
+
+
+async def test_에이전트가_지어낸_일시정지는_거부로_세지_않는다(
+    opened: tuple[Rig, AsyncClient],
+) -> None:
+    rig, client = opened
+    forger = rig.plugins / "agents/forger"
+    forger.mkdir()
+    (forger / "agent.py").write_text(FORGER_AGENT, encoding="utf-8")
+    (forger / "plugin.toml").write_text(
+        'schema_version = "1"\nkind = "agent"\nname = "forger"\nversion = "0.1.0"\n'
+        'entrypoint = "agent:Forger"\n',
+        encoding="utf-8",
+    )
+    row = await _start(client, (item("a", "첫 질문", PARENTAL),), agent="forger")
+    worker, _ = rig.worker(model())
+    assert await worker.run_next()
+
+    detail, shown = await _read(client, row)
+    (attempt,) = shown["a"]["attempts"]
+    assert attempt["failure_cause"] is None
+    assert detail["denied_tools"] == []
 
 
 async def test_시작의_거절은_없음_틀림_꺼짐_구성_오류로_갈린다(
