@@ -202,3 +202,65 @@ PR: https://github.com/njh6803/agent-os/pull/772 (base dev). 로컬 모델 시�
 - claude-review Minor, 보류: `_ro_particle`·`_da_ending`은 이 라우터의 409 문구 둘만 쓴다. 쓰는 곳이 늘면 그때 옮긴다.
 
 반영 결과: 새 시험 `test_읽는_사이에_저장된_판은_아직_없는_판이다`가 고치기 전에 실패했고(200 == 404, 88 passed) 고친 뒤 89 passed였다. ruff 둘, pyright, lint-imports는 통과했다.
+
+헤드 db8b76c0의 첫 CI 실행(51598697394)에서 `e2e-portal`이 `playwright install-deps chromium` 단계에서 작업 제한 15분을 넘겨 취소됐고 `verify`가 따라 빨갰다. 시험은 시작하지 못했다. 실패한 작업만 다시 돌렸고 모두 통과했다. 봇 둘째 회차는 고칠 지적이 없었다(CodeRabbit은 db8b76c0까지 읽고 조치할 지적 없음, claude-review는 첫 회차에 보류한 것과 같은 Nit 둘). 대기열 `ci-browser-deps-install-stalls`(0477에서 이은 셋)의 네 번째 회차로 본다.
+
+## 로컬 모델 시험(병합 조건)
+
+> 사용자: "응"
+
+(비용 어림을 보여 주고 "최대 $1.77까지 들 수 있는 로컬 모델 시험을 지금 돌릴까요?"라고 물은 것의 답이다.)
+
+`tools/llm_local.py run --yes`: 4 passed, 10359 deselected(47.52초). `LLM 토큰 합계 6,328(입력 6,191, 출력 137). 트레이스 2개, 모델 호출 4건`(트레이스를 남기지 않은 LLM 테스트 2개는 세지 못했다). `pods` 배치의 후보 셋(RTX A5000, RTX 3090, A40)은 재고가 없어 실패했고 `shared`/A40 한 대로 돌았다. A40 파드 2 시도에서 파드 하나는 만들어졌으나, 끝난 뒤 Runpod `list-pods`는 0개였다.
+
+```json
+{
+  "commit": "db8b76c01be0e53a048a7ae3af3b759f08141ab1",
+  "models": ["GotoAI-Inc/gemma-4-26B-A4B-it-W4A16", "openai/gpt-oss-20b"],
+  "engine": "vLLM 0.33.0 (이미지 vllm/vllm-openai:v0.33.0)",
+  "server_options": [
+    "vllm serve GotoAI-Inc/gemma-4-26B-A4B-it-W4A16 --host 0.0.0.0 --port 8000 --enable-auto-tool-choice --tool-call-parser gemma4 --max-model-len 32768 --revision fdb4e380603cf157783227bd790bfbe921b64610 --gpu-memory-utilization 0.45 --kv-cache-memory=4294967296",
+    "vllm serve openai/gpt-oss-20b --host 0.0.0.0 --port 8001 --enable-auto-tool-choice --tool-call-parser openai --gpu-memory-utilization 0.45 --kv-cache-memory=4294967296"
+  ],
+  "gpu": "A40",
+  "layout": "shared",
+  "passed": 4,
+  "tokens": {"input_tokens": 6191, "output_tokens": 137, "calls": 4, "traces": 2},
+  "elapsed_seconds": 781.4,
+  "cost_per_hour": 0.59,
+  "price_table_date": "2026-11-13",
+  "test_exit_code": 0,
+  "exit_code": 0
+}
+```
+
+마지막 푸시 앞에 dev(b047701a)를 합쳤다. 헌법 README의 판 줄이 겹쳤는데, dev의 README가 3.2.0을 이 브랜치 몫으로 비워 두어 판 줄은 3.2.1 그대로 두고 비워 둔 문장을 지웠다. dev에서 들어온 변경에는 로컬 모델 시험 범위의 경로가 없고 `pyproject.toml`은 `repo_docs` 마커 한 줄만 늘어, 위 기록은 유효하다.
+
+## 회고
+
+후보 13건, 승인 6, 기각 7, 넘김 0. 새 훅이나 검사는 없어 `hook_report`는 돌리지 않았다. 만료할 대기열 항목은 없었다.
+
+승인(대기열에 두고 이 PR에서는 반영하지 않는다):
+
+1. `e2e-portal`의 `install-deps`가 시간 제한에 걸린 것: 회차. `ci-browser-deps-install-stalls` 4회차.
+2. 인계 열기가 '환경:' 버튼을 찾지 못해 멈춘 것: 고침이지만 앱 화면을 조사해야 해서 이 PR에 싣지 않는다. 새 항목 `open-session-env-button-not-found`(`open-session-folder-path-not-read`의 7회차).
+3. 열기 실패 뒤 새 세션 화면에 남은 지시문을 두 지침이 다르게 다루는 것: 회차. `handoff-failed-open-asks-to-send-leftover` 5회차. chore 조건을 채웠다.
+4. 로컬 모델 시험을 PR 전 커밋 전 작업 트리로 돌려 기록이 무효가 된 것: 회차(지침 `merge.md` 3을 어겼고 만료한 항목이 처방한 사건이다). 새 항목 `llm-local-run-before-last-bot-round`(`llm-local-record-uncommitted-tree`의 2회차).
+5. 권한을 늘린 뒤 "권한 넷" 둘이 남아 셀프 리뷰가 잡은 것: 회차(`CLAUDE.md` 작업 규약 4). `0420` 25회차(24회차는 함께 돌던 `docs-only-commit-light-checks`가 먼저 적었다).
+6. 티켓이 새 경로로 깨지는 시험(409 경로 목록, 계약 컴포넌트 목록, `_GATED`)을 들지 않은 것: 회차. `ticket-misses-tests-it-breaks` 2회차.
+
+기각(근거가 된 4단계의 조건):
+
+- 전체 검사를 돌리기 전에 인계해 pytest 75건 빨강을 몰랐던 것: 커밋 전의 러너가 막았다(이미 있는 검사).
+- 새 시험에 `# type: ignore`를 쓴 것: `check_type_escapes`가 판정한다.
+- 시험 도우미의 실수(봉투의 자리, 5분 당긴 시계, 식별자의 꼴): 시험이 바로 빨개졌다.
+- 리뷰가 잡은 거짓 문장 여럿: `code-review`의 주장 검증이 제 몫을 했다.
+- 봇과 PR 직전 리뷰가 잡은 버그 셋(읽는 사이 저장, 저장 못 하는 글자 줄의 번호, 검사 중 삭제): 리뷰가 제 몫을 했다.
+- 일지에 `python -c`로 덧붙이다 백틱 글이 빠진 것: 바로 되살려 손상이 없고 한 번이다.
+- 중재 세션이 비용 어림 실행을 실제 실행으로 본 것: 손상이 없다.
+
+## 다음
+
+- 다음 작업은 answer-eval 티켓 02(`.scratch/answer-eval/issues/02-worker-runs-one-evaluation-end-to-end.md`)다. 티켓 02를 병합한 세션은 01·02에 걸린 시간을 보이고 제품 0.1의 날짜를 묻는다(메모리).
+- 봇 지적 가운데 보류한 것은 `_actor`·`_JSON` 두 벌과 `_ro_particle`·`_da_ending`의 자리다. 쓰는 곳이 늘면 그때 `agent_os.http`로 옮긴다. 따로 티켓은 만들지 않았다.
+- `tidy-checkouts` 때 `.claude/worktrees/.tidy-trash/portal-login-tickets~~.venv`가 파일을 쥔 프로세스 때문에 남았다.
