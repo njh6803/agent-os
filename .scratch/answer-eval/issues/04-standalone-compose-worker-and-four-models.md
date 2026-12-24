@@ -14,7 +14,7 @@
 
 - [ ] 단독 배포의 compose에 `worker` 서비스를 더한다. 이미지, 환경 변수, 볼륨, 뜨는 차례, 나머지 설정은 명세 "배포"의 첫 항목을 따른다. 플러그인 볼륨은 읽기 전용이고, 포트를 열지 않고, 상태 확인을 두지 않는다
 - [ ] compose의 주석 "환경 변수 파일을 통째로 받는 것(…)은 serve 하나다."를 고친다
-- [ ] 안내가 서버를 멈추라고 적는 곳마다 `docker compose stop serve worker widget-admin`이 된다. "판 올리기" 2번에는 지금 `compose.yaml`에 `worker`가 없으면 빼고 치라고 덧붙인다(명세 "배포")
+- [ ] 안내가 서버를 멈추라고 적는 곳마다 `docker compose stop serve worker widget-admin`이 된다. "판 올리기" 2번에는 지금 `compose.yaml`에 `worker`가 없으면 빼고 치라고 덧붙인다(명세 "배포"). 판 알림이 서버를 멈추라고 적는 문장에도 같은 조건을 붙인다(PR 766의 CodeRabbit 지적)
 - [ ] 서비스 표에 worker의 줄을 더하고, 프록시를 `Up`만 보면 된다고 적은 두 곳에 worker를 함께 적는다. worker가 떠 있는지 보는 법과, 평가가 대화와 같은 모델 서버를 쓴다는 문단(명세의 글 그대로)을 더한다
 - [ ] 안내와 묶음을 지키는 시험(`tests/tools/test_deploy_guide.py`, `test_release_ci.py`)이 새 서비스와 명령을 본다
 

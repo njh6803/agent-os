@@ -154,13 +154,13 @@ type = "independence"
 modules = ["agent_os", "widget_admin"]
 
 [[tool.importlinter.contracts]]
-name = "main -> server -> {channel | admin | adapters} -> http -> core -> sdk (principle IV)"
+name = "main -> server -> {channel | admin | adapters} -> {http | evaluation} -> core -> sdk (principle IV)"
 type = "layers"
 layers = [
     "agent_os.main",
     "(agent_os.server)",
     "agent_os.channel | agent_os.admin | agent_os.adapters",
-    "agent_os.http",
+    "agent_os.http | agent_os.evaluation",
     "agent_os.core",
     "agent_os.sdk",
 ]
@@ -207,11 +207,20 @@ source_modules = [
     "agent_os.channel",
     "agent_os.admin",
     "agent_os.http",
+    "agent_os.evaluation",
     "agent_os.server",
     "agent_os.main",
 ]
 forbidden_modules = ["sqlalchemy", "asyncpg", "alembic"]
 allow_indirect_imports = true
+
+# 평가의 규칙은 파일도 웹 프레임워크도 모른다. 관리 API 와 뒷날의 worker 가 함께 쓰는 층이라
+# HTTP 모양과 저장 방식은 부르는 쪽이 정한다(ADR 0069). DB 라이브러리는 위 계약이 막는다.
+[[tool.importlinter.contracts]]
+name = "evaluation knows no filesystem or web framework (ADR 0069)"
+type = "forbidden"
+source_modules = ["agent_os.evaluation"]
+forbidden_modules = ["pathlib", "os", "sqlite3", "fastapi", "starlette", "uvicorn", "httpx2"]
 
 # 모델 제공사 SDK 를 import 하는 층은 어댑터 하나다. 위 계약은 core 와 sdk 만 막으므로 나머지 층이
 # 직접 import 하는 길을 따로 막는다(DB 라이브러리와 같은 모양, ADR 0066). 지금 어댑터 밖에서 이 넷을
@@ -223,6 +232,7 @@ source_modules = [
     "agent_os.channel",
     "agent_os.admin",
     "agent_os.http",
+    "agent_os.evaluation",
     "agent_os.server",
     "agent_os.main",
 ]
@@ -244,8 +254,8 @@ forbidden_modules = [
     "httpx2",
 ]
 
-# YAML 을 읽는 층은 sdk 의 스킬 문서 모듈 하나다(ADR 0041). sdk 밖의 일곱 층이 직접 import 하지
-# 못한다. `allow_indirect_imports` 가 없으면 기본이 간접 import 까지 막아 일곱 층 모두
+# YAML 을 읽는 층은 sdk 의 스킬 문서 모듈 하나다(ADR 0041). sdk 밖의 여덟 층이 직접 import 하지
+# 못한다. `allow_indirect_imports` 가 없으면 기본이 간접 import 까지 막아 여덟 층 모두
 # `agent_os.sdk -> agent_os.sdk.skill -> yaml` 사슬로 깨진다. 그래서 이 계약이 막는 것은 직접
 # import 다. sdk 가 YAML 을 import 하는 것은 위 "sdk knows no engine" 이 막는 넷에 yaml 이 없어 허락된다.
 [[tool.importlinter.contracts]]
@@ -257,6 +267,7 @@ source_modules = [
     "agent_os.channel",
     "agent_os.admin",
     "agent_os.http",
+    "agent_os.evaluation",
     "agent_os.server",
     "agent_os.main",
 ]
