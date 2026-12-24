@@ -47,7 +47,7 @@
 ### 고친 것
 
 - 두 축(Major, Critical): `test_commands.py`와 `test_database_check.py`가 제품 마이그레이션의 마지막 판을 `0002`로 기대해, 돌리면 빨개질 상태였다(코드를 읽은 판단이고 고치기 전에 돌려 보지 않았다). `0003`으로 고치고 두 독스트링의 판 목록은 "제품 마이그레이션 폴더"로 일반화했다.
-- 명세 축(Major): "상태를 묻지 못해도 줄이 남지 않는다" 시험이 앱의 실패 출력을 받지 않아, 앱이 줄을 남겨도 초록일 모양이었다(코드를 읽은 판단). `operator()`에 `stderr`를 더해 받는다. 늦는 경우와 닿지 않는 경우도 더했다.
+- 명세 축(Major): 상태를 묻지 못하는 경우의 시험이 앱의 실패 출력을 받지 않아, 앱이 줄을 남겨도 초록일 모양이었다(코드를 읽은 판단). `operator()`에 `stderr`를 더해 받는다. 늦는 경우와 닿지 않는 경우도 더했다.
 - 명세 축(Major): 비밀 값 찾기의 대조가 표와 대역 본문뿐이었다. 일부러 남긴 값을 출력 통로마다, 표, 답의 머리와 본문에서 찾아내는 시험을 더했고, 잡힌 출력을 두 번 읽던 자리를 한 번으로 고쳤다.
 - 명세 축(Minor): 등록 경로로 만들 수 있는 처음 값을 표에 직접 넣던 시험 넷을 등록 경로로 바꿨다. 항목과 바꾼 기록이 한 트랜잭션인지 보는 시험도 더했다.
 - 표준 축(Minor, Nit): 거절 시험이 까닭까지 본다. 바꾼 기록의 제약 위반은 제약 이름까지 본다. 규칙 문서의 `SHARE` 잠금 표, `errors.py`의 낡은 미래형 문장, `server.py`·`main.py`·규칙의 위젯 테스트 페이지 주소 설명(주소가 없으면 등록이 502)을 고쳤다.
@@ -73,6 +73,29 @@
 - 카나리아(`widget_admin_rule_login_server_routes.toml`): 통과 4.
 
 나머지 검사는 커밋의 pre-commit이 돌린다. 변이(`.scratch/portal-login-admin/probes/login_server_routes_mutations.toml`, `--check`로 원문 7개만 봤다)와 위젯 관리 화면 e2e는 둘째 슬롯에서 돌린다.
+
+## 커밋
+
+- `a2db7d2d6` "feat!: 로그인 서버를 등록하고 읽는 서버 경로를 만든다 (portal-login-admin)". base는 `b728a78d`이고 아직 푸시하지 않았다. PR은 없다.
+- pre-commit이 모두 통과했다. parallel-checks 910초(pytest 908초, web-verify 577초). constitution version은 대상 파일이 없어 `Skipped`다. quotes 검사가 위 '고친 것'의 인용 하나를 저장소에 없는 문구로 알려(막지 않는 알림) 따옴표 없는 말로 고쳤고, 그 고침은 다음 커밋에 실린다.
+- 조율 세션에 첫 슬롯을 반납했다(보낸 메시지는 그 세션의 턴이 도는 중이라 대기열에 들어갔다). 둘째 슬롯은 인계받은 세션이 "슬롯 요청"으로 직접 청한다.
+
+남은 단계: 둘째 슬롯의 변이(7개)와 위젯 관리 화면 e2e, 티켓의 체크박스와 Status `done`, `uv run python tools/plan_table.py`, 마무리 커밋, PR 직전 리뷰, 푸시와 PR, CI와 리뷰 반영, 병합, 회고. 기능의 마지막 티켓이 아니다(03~13이 남았다).
+
+## PR 직전 리뷰
+
+커밋 뒤에 연 세션(Sonnet 5.6)이 `coderabbit-review` 서브에이전트로 돌렸다. 아래는 그 서브에이전트의 보고다(본 세션은 CLI 출력을 직접 보지 않았다). `coderabbit review --agent --committed --base origin/dev`(CLI 0.7.5, `Seat: not assigned`, `Plan: Free`)가 끝까지 돌아 `review_completed`를 냈고 지적은 0건이다. 검토한 파일은 35개로 `git diff --stat origin/dev...HEAD`의 파일 수와 같다. 마무리 커밋에 실리는 변경(티켓 체크박스, 일지)은 이 리뷰가 보지 않았다.
+
+## 둘째 슬롯
+
+커밋 뒤에 연 세션이 조율 세션의 "[선택 시험 시작]"을 받고 친 것이다. 셋 모두 이 세션이 출력에서 직접 봤다.
+
+- 변이(`.scratch/portal-login-admin/probes/login_server_routes_mutations.toml`): 기준선 여섯이 초록이고 변이 7개가 모두 기대한 빨강이었다.
+- 위젯 관리 화면 e2e(`pnpm -C web/apps/widget-admin-ui exec playwright test`): 12 통과.
+- 사진 비교(`pnpm -C web visual:widget-admin`): 94 통과. 이 브랜치가 `apps/widget-admin-ui`의 `violations.ts`를 고쳐 그 앱의 것을 쳤다. 앞 세션들의 일지에는 친 기록이 없다.
+- 로컬 모델 시험은 병합 조건의 범위(`docs/constitution/operations.md` LLM 테스트)에 드는 파일이 없어 돌리지 않는다. `git diff --stat origin/dev...HEAD`의 35개 파일을 대 봤다.
+
+티켓의 체크박스를 모두 체크하고 `done`으로 닫았다. 항목의 근거는 위 셀프 리뷰 명세 축과 커밋의 pre-commit, 위 세 검사다. `writing-for-agents` 호출은 구현한 세션의 기록(`a2e9ba5a` jsonl)에서 찾았다.
 
 ## 회고 몫
 
@@ -101,3 +124,22 @@ open-session을 부른다 2026-12-24T06:42:11Z
 확인할 선행 조건: 없음
 이번 요청 범위: PR과 병합까지
 ```
+
+## 인계 (커밋 뒤)
+
+바꾸기 전 제목: `feature/02-register-and-read-login-servers`
+
+```
+다음 작업: .scratch/portal-login-admin/issues/02-register-and-read-login-servers.md. 로그인 서버를 등록하고 읽는 서버 경로(커밋까지 했고 변이, e2e, PR, 병합이 남았다)
+다음 단계: 구현
+어디서: 새 세션. git worktree list에서 그 브랜치가 체크아웃된 자리를 찾아 워크트리면 EnterWorktree(path)로 들어가고 주 체크아웃이면 거기서 잇는다
+시작 프롬프트: /implement .scratch/portal-login-admin/issues/02-register-and-read-login-servers.md
+브랜치: feature/02-register-and-read-login-servers
+모델: Sonnet 5.6 / high. 2의 잇는 지시문
+읽을 것: docs/journal/2026-12-24-1541-register-and-read-login-servers.md
+이어받을 상태: 인계: 커밋 뒤. 구현과 셀프 리뷰는 끝났고 다시 하지 않는다. 남은 단계는 일지의 '커밋' 절에 있고 일지는 docs/journal/2026-12-24-1541-register-and-read-login-servers.md (같은 파일을 이어 쓴다, 커밋하지 않은 일지 수정이 워크트리에 있다). 무거운 검사의 차례를 "커밋 실패 중재 처리" 세션(local_617377f8-ccf1-44d9-96f4-1f02ffebb2a0)이 나눈다. pytest와 vitest(파일 하나와 --collect-only도 든다)와 커밋, 변이, 관리 화면 e2e는 그 세션에 "슬롯 요청"(예상 시간을 함께)을 보내 신호를 받은 뒤에만 돌리고 서브에이전트에게도 신호 전에는 시키지 않는다. 첫 슬롯은 반납했고 둘째 슬롯은 아직 청하지 않았다. 커밋은 훅을 건너뛰지 않고 끝나면 "슬롯 반납"으로 성공 여부와 해시와 걸린 시간과 실패한 검사를 보낸다. 공용 agent-os-test-postgres 컨테이너는 내리지 않는다. 병합은 이 워크트리 사본의 next-session merge.md(없으면 SKILL.md)의 "워크트리에서 병합할 때"를 Read로 열어 따른다. 회고 몫은 일지의 '회고 몫' 절에 있다
+확인할 선행 조건: 없음
+이번 요청 범위: PR과 병합까지
+```
+
+open-session을 부른다 2026-12-24T08:02:12Z
