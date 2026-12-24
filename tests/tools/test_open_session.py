@@ -1323,8 +1323,10 @@ def test_옮긴_첫_줄을_받는_세션의_훅이_알아보고_작업_폴더를
 # 19.39161.7 의 모양이다(.scratch/harness/probes/sidebar_row_menu.ps1). 메인 화면의 제목 줄
 # (`header`)이 앞에 있고 거기에도 `<제목> 추가 옵션` 버튼이 있다. 사이드바는 세션마다 이름 없는 묶음
 # 하나이고 그 안에 링크(`<제목> <상태>`)와 옵션 버튼이 있다. `rows` 의 원소는 [제목, 상태]이고, 셋째
-# 칸이 참이면 옵션 버튼이 묶음 하나 더 안쪽에 있다. 제목 줄의 링크는 실제 앱에서 보지 못했고, 이름이
-# 다른 링크를 행으로 치지 않는지 보려고 두었다.
+# 칸이 참이면 옵션 버튼이 묶음 하나 더 안쪽에 있다. 이름이 `사이드바` 인 묶음은 둘이고 앞의 것에는
+# 행이 없다. 사이드바 끝의 `#1` 묶음(옵션 버튼의 이름은 `header` 를 따른다)은 실제 앱에서 보지
+# 못했고, 이름이 다른 링크를 행으로 치지 않는지 보려고 두었다. `pr` 은 대화 화면(`활동 패널`)에
+# 보이는 PR 의 제목이다. 그 줄도 링크와 옵션 버튼이 나란하다.
 _SIDEBAR = """
 class FakeUia {
     static [string] $NameProperty = 'Name'
@@ -1371,15 +1373,24 @@ function New-Object {
 }
 function New-Options([string] $title) { [FakeElement]::new('Button', "$title 추가 옵션", @()) }
 function New-Window([object[]] $rows) {
-    $other = [FakeElement]::new('Hyperlink', '#1', @())
-    $bar = [FakeElement]::new('ToolBar', '세션 도구', @((New-Options $given.header), $other))
+    $bar = [FakeElement]::new('ToolBar', '세션 도구', @((New-Options $given.header)))
     $groups = @(foreach ($row in $rows) {
             $link = [FakeElement]::new('Hyperlink', "$($row[0]) $($row[1])".Trim(), @())
             $options = New-Options $row[0]
             if ($row[2]) { $options = [FakeElement]::new('Group', '', @($options)) }
             [FakeElement]::new('Group', '', @($link, $options))
         })
-    [FakeElement]::new('Window', '', @($bar, [FakeElement]::new('Group', '탐색', $groups)))
+    $other = [FakeElement]::new('Hyperlink', '#1', @())
+    $groups += [FakeElement]::new('Group', '', @((New-Options $given.header), $other))
+    $empty = [FakeElement]::new('Group', '사이드바', @())
+    $list = [FakeElement]::new('Group', '탐색', $groups)
+    $sidebar = [FakeElement]::new('Group', '사이드바', @($list))
+    $pr = @(if ($given.pr) {
+            $link = [FakeElement]::new('Hyperlink', $given.pr, @())
+            [FakeElement]::new('ListItem', '', @($link, (New-Options $given.pr)))
+        })
+    $activity = [FakeElement]::new('Group', '활동 패널', $pr)
+    [FakeElement]::new('Window', '', @($bar, $empty, $sidebar, $activity))
 }
 """
 
@@ -1428,6 +1439,7 @@ def _focus(**given: object) -> dict[str, str]:
     app: dict[str, object] = {
         "title": TITLE,
         "header": TITLE,
+        "pr": None,
         "timeout": 5,
         "shows_at": 1,
         "rows_before": [],
@@ -1519,6 +1531,22 @@ def test_행을_읽다_오류가_나면_읽은_것만으로_고르지_않고_다
     shown = _focus(stale=True, rows=[[TITLE, "실행 중"], [TITLE, "읽지 않은 응답"]])
 
     assert shown["pressed"] == f"invoke Hyperlink {TITLE} 실행 중", f"다른 행을 눌렀다: {shown}"
+
+
+# 대화 화면의 PR 줄은 세션의 행과 모양이 같다. 세션의 제목이 그 PR 제목과 글자까지 같을 때 본다.
+def test_focus_는_제목이_같은_PR_링크만_보이면_누르지_않고_행을_기다린다() -> None:
+    shown = _focus(timeout=1, rows=OTHER_ROWS, pr=TITLE)
+
+    assert shown["pressed"] == "", f"PR 링크를 눌렀다: {shown['pressed']}"
+    assert shown.get("error") == f"1초 안에 사이드바 행 '{TITLE}' 을(를) 찾지 못했다.", shown
+
+
+def test_제목이_같은_PR_링크가_함께_보여도_쉬는_세션의_행을_고른다() -> None:
+    shown = _focus(timeout=1, rows=[[TITLE, "읽지 않은 응답"]], pr=TITLE)
+
+    assert shown["pressed"] == f"invoke Hyperlink {TITLE} 읽지 않은 응답", (
+        f"PR 링크를 행으로 셌다: {shown}"
+    )
 
 
 _ROW_HUNG = f"사이드바 행 '{TITLE}': invoke 가 듣지 않았다(invoke-hung)."
@@ -1623,6 +1651,7 @@ def _split(**given: object) -> dict[str, str]:
     app: dict[str, object] = {
         "title": TITLE,
         "header": TITLE,
+        "pr": None,
         "rows": [*OTHER_ROWS, ROW],
         "rows_later": None,
         "opens": [1, 2],
@@ -1652,6 +1681,9 @@ _SPLIT_HUNG = "'분할 보기': invoke 가 듣지 않았다(invoke-hung)."
     ("given", "opened_at", "failure"),
     [
         pytest.param({"rows": OTHER_ROWS}, "", _NO_ROW, id="행을_못_찾아_메뉴를_연_적이_없다"),
+        pytest.param(
+            {"rows": OTHER_ROWS, "pr": TITLE}, "", _NO_ROW, id="제목이_같은_PR_링크만_있다"
+        ),
         pytest.param({"expand": "expand-hung"}, "0,0,0", _EXPAND_HUNG, id="메뉴를_펼치지_못했다"),
         pytest.param({"opens": [0, 0]}, "0,0,0", _NO_OPEN_IN, id="펼쳤지만_메뉴가_안_보인다"),
         pytest.param(

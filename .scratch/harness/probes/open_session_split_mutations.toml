@@ -1,7 +1,7 @@
 # open_session.ps1 이 사이드바에서 세션의 행을 찾아 앞에 띄우는 길(`Find-SessionRow`, `Show-SessionRow`, harness 티켓
-# open-session-finds-renamed-sidebar-rows)과
+# open-session-finds-renamed-sidebar-rows·open-session-skips-pr-rows)과
 # `split` 이 패턴으로만 누르고 실패한 뒤 메뉴를 정리하는 길(`Close-RowMenu`(판정은 `Close-ButtonMenu`), `Split-Session`, `Send-Key`,
-# harness 티켓 split-esc-only-when-menu-opened)의 테스트가 무엇을 재는지 변이로 본다(스물여섯). 규칙 하나를 빼면 빨강이어야 한다.
+# harness 티켓 split-esc-only-when-menu-opened)의 테스트가 무엇을 재는지 변이로 본다(서른). 규칙 하나를 빼면 빨강이어야 한다.
 #   PYTHONUTF8=1 uv run python tools/mutate.py .scratch/harness/probes/open_session_split_mutations.toml
 # 테스트는 pwsh 서버로 함수를 부르고, 앱을 만지는 것(접근성 트리, 누르기, 펼침 상태 읽기, 접기, 키 보내기)은 가짜다. 그래서 변이가
 # 키를 되살려도 이 PC 의 창에는 키가 가지 않는다. 실제 앱의 이름과 구조, 메뉴가 패턴으로 열리고 접히는지는 이 표가 보지 않는다
@@ -18,7 +18,7 @@ old = '''$optionsCond = New-Object System.Windows.Automation.AndCondition($butto
 new = '''$optionsCond = $buttonCond'''
 
 [[mutation]]
-name = "메인 화면 제목 줄의 옵션 버튼도 행으로 친다"
+name = "둘레에 그 세션의 링크가 없는 옵션 버튼도 행으로 친다"
 tests = ["tests/tools/test_open_session.py", "-k", "키를_보내지_않는다"]
 expect = "red"
 expect_output = ["앞에 띄우지도 못했다. 가짜가 모르는 호출: invoke Button"]
@@ -96,6 +96,47 @@ expect_output = ["AssertionError: 다른 행을 눌렀다: {"]
 file = "tools/open_session.ps1"
 old = '''$around = $Walker.GetParent($around)'''
 new = '''$around = try { $Walker.GetParent($around) } catch { break }'''
+
+[[mutation]]
+name = "사이드바 밖에서도 행을 찾아 PR 링크를 누른다"
+tests = ["tests/tools/test_open_session.py", "-k", "PR_링크만_보이면"]
+expect = "red"
+expect_output = ["AssertionError: PR 링크를 눌렀다: invoke Hyperlink feature/01-y"]
+[[mutation.edit]]
+file = "tools/open_session.ps1"
+old = '''foreach ($sidebar in $win.FindAll($Scope::Descendants, $sidebarCond))'''
+new = '''foreach ($sidebar in @($win))'''
+
+# 이 변이와 다음 변이는 위와 같은 편집이다. 도구가 첫 실패에서 멈춰(`-x`) 한 변이로는 세 시험을 함께 볼 수 없다.
+[[mutation]]
+name = "사이드바 밖에서도 행을 찾아 PR 링크를 세션의 행과 함께 센다"
+tests = ["tests/tools/test_open_session.py", "-k", "PR_링크가_함께_보여도"]
+expect = "red"
+expect_output = ["AssertionError: PR 링크를 행으로 셌다: {"]
+[[mutation.edit]]
+file = "tools/open_session.ps1"
+old = '''foreach ($sidebar in $win.FindAll($Scope::Descendants, $sidebarCond))'''
+new = '''foreach ($sidebar in @($win))'''
+
+[[mutation]]
+name = "사이드바 밖에서도 행을 찾아 PR 의 옵션 메뉴를 펼친다"
+tests = ["tests/tools/test_open_session.py", "-k", "키를_보내지_않는다"]
+expect = "red"
+expect_output = ["AssertionError: 다른 단계에서 실패했다: {", "'pressed': 'feature/01-y'}"]
+[[mutation.edit]]
+file = "tools/open_session.ps1"
+old = '''foreach ($sidebar in $win.FindAll($Scope::Descendants, $sidebarCond))'''
+new = '''foreach ($sidebar in @($win))'''
+
+[[mutation]]
+name = "이름이 `사이드바` 인 묶음 가운데 첫 것만 뒤진다"
+tests = ["tests/tools/test_open_session.py", "-k", "행이_나타나면"]
+expect = "red"
+expect_output = ["AssertionError: 행을 찾지 못했다: {"]
+[[mutation.edit]]
+file = "tools/open_session.ps1"
+old = '''foreach ($sidebar in $win.FindAll($Scope::Descendants, $sidebarCond))'''
+new = '''foreach ($sidebar in $win.FindAll($Scope::Descendants, $sidebarCond) | Select-Object -First 1)'''
 
 [[mutation]]
 name = "옵션 메뉴를 앞에 있는 창으로 보내는 키로 연다"
