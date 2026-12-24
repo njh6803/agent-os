@@ -30,7 +30,10 @@ src/agent_os/
                    요청 본문),
                    runs(실행을 앱의 수명에 묶는 것과 실행 중 목록, 연결마다의 백로그),
                    limits(최종 사용자 경로의 상한. 기본값 일곱과 셈)
-  admin/           구성을 바꾸고 관찰하는 면. http(라우터와 관리의 응답 모델), traces(목록과 상세의 모양)
+  admin/           구성을 바꾸고 관찰하는 면. http(라우터와 관리의 응답 모델), traces(목록과 상세의 모양),
+                   evaluation_sets(평가 세트의 경로)
+  evaluation/      에이전트 평가의 규칙과 저장소 포트(ADR 0069). content(세트의 내용과 그 규칙),
+                   set_file(파일 검사), set_admin(만들기·저장·지우기의 판정), store(저장소 포트)
   http/            채널과 관리가 같이 쓰는 HTTP 배관. errors(봉투와 면별 상태 코드 표), routes(에러 문서와 verbatim),
                    auth(fail-closed 인증. 운영자 로그인 쿠키와 사이트가 서명한 토큰), sites(사이트 목록과 서명 토큰 검증),
                    cors(최종 사용자 접두사에만 거는 CORS), paths(접두사 비교)
