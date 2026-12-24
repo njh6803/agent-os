@@ -78,7 +78,7 @@
 
 고친 것:
 
-- `serve.ts` 주석. "항목의 값이 터무니없이 길지 않으면 이보다 작다"가 틀렸다. 두 축이 `node`로 재서 비밀 값 700~800자인 항목 1,000개의 본문이 1MiB를 넘는 것을 봤다(서브에이전트의 측정이고 프로브로 남기지 않았다).
+- `serve.ts` 주석. 항목의 값이 아주 길지 않으면 본문이 상한보다 작다고 적은 문장이 틀렸다. 두 축이 `node`로 재서 비밀 값 700~800자인 항목 1,000개의 본문이 1MiB를 넘는 것을 봤다(서브에이전트의 측정이고 프로브로 남기지 않았다).
 - `.claude/rules/widget-admin.md`. 아직 없는 표를 있는 것처럼 읽히던 문장을 규칙 문장으로 고쳤고, 검사 함수의 글이 표준 오류의 실패 줄에도 실린다는 것을 적었다(`errors.py`의 `_detail_of`를 읽었다).
 - 명세의 암호화 방식을 `node:crypto`로 따로 짜 푸는 시험 하나와 그 변이("열쇠의 쓰임 이름을 바꿈")를 더했다. 있던 시험은 모두 `seal`과 `open`의 왕복이라 방식이 바뀌어도 초록이었다.
 - 상태의 길의 400 사례에 `issuer`와 `client_id`의 형이 틀린 것을 더했다.
@@ -116,3 +116,106 @@ open-session을 부른다 2026-12-24T03:16:02Z
 확인할 선행 조건: 없음
 이번 요청 범위: PR과 병합까지
 ```
+
+## PR 직전 리뷰
+
+커밋 뒤를 인계받은 세션이 2026-12-24에 `coderabbit-review` 서브에이전트를 돌렸다.
+
+- `coderabbit review --agent --include-untracked --base origin/dev`(CLI 0.7.5): `review_completed`, `findings: 0`, 종료 코드 0. `Plan: Free`, `Seat: not assigned`.
+- 셀프 리뷰 절에 밀어 둔 주장 둘은 모두 코드와 맞았다(서브에이전트의 확인이다. 첫째는 명세의 칸 상한으로 계산했고 둘째는 작은 앱으로 돌려 봤다. 프로브로 남기지 않았다).
+
+## 인계받은 세션: 셀프 리뷰부터 커밋까지
+
+세션을 연 지시문의 첫 줄은 아래이고, 이어지는 열 줄은 바로 위 코드 블록과 글자 그대로 같다.
+
+> 사용자: `.claude/skills/implement/SKILL.md` 를 읽어 그대로 따른다. 이 세션을 연 저장소는 `C:\project\agent`이고 작업 폴더가 그곳이 아니면 따르지 말고 알린다. 스킬의 인자는 이 줄의 '인자:' 뒤부터 메시지 끝까지다. 인자: .scratch/portal-login-admin/issues/01-seal-secret-and-report-login-server-states.md
+
+그 뒤에 온 사용자 메시지는 없다. 셀프 리뷰, 반영, 검증의 내용은 위 두 절(셀프 리뷰, 셀프 리뷰 뒤의 검사)에 있다.
+
+- 커밋 10164c2e(13:15:19~13:28:51). pre-commit은 `constitution version`만 Skipped이고 나머지는 모두 Passed였다(pytest 771초, web-verify 447초). 조율 세션에 슬롯 반납을 보냈다(상대 세션에 대기 중이라는 답이었다).
+- 커밋 때 막지 않는 경고가 둘 있었다. 인용 대조가 셀프 리뷰 절에 옮긴 지운 옛 문장을 짚어 따옴표를 뗐다. git은 `too many unreachable loose objects`를 알렸고 조치하지 않았다.
+- 티켓 밖에서 바꾼 것: 티켓 02에 메모 한 줄, `.scratch/plan.md` 다시 생성.
+- 위 남은 것 가운데 4(PR부터)가 남았다. 푸시하지 않았고 PR은 없다.
+- 이 세션의 지금 제목: `feature/01-seal-secret-and-report-login-server-states`.
+- open-session을 부른다 2026-12-24T04:30:54Z
+
+## 인계 지시문 (커밋 뒤)
+
+```
+다음 작업: .scratch/portal-login-admin/issues/01-seal-secret-and-report-login-server-states.md. 로그인 서버의 비밀 값을 암호화하는 길과 로그인 서버의 상태를 알리는 길을 만든다
+다음 단계: 구현
+어디서: 새 세션. git worktree list에서 그 브랜치가 체크아웃된 자리를 찾아 워크트리면 EnterWorktree(path)로 들어가고 주 체크아웃이면 거기서 잇는다
+시작 프롬프트: /implement .scratch/portal-login-admin/issues/01-seal-secret-and-report-login-server-states.md
+브랜치: feature/01-seal-secret-and-report-login-server-states
+모델: Sonnet 5.6 / high. 2의 잇는 지시문
+읽을 것: docs/journal/2026-12-24-1215-seal-secret-and-report-login-server-states.md
+이어받을 상태: 인계: 커밋 뒤. 구현, 셀프 리뷰 반영, 검증, 커밋(10164c2e, 티켓 done)까지 끝났고 푸시하지 않았다. PR 열기(base dev)부터 잇고 병합까지 간다. PR 직전 리뷰에 밀 주장은 일지의 셀프 리뷰 절에 있다. 일지에 커밋하지 않은 덧붙임이 있으니 다음 일지 커밋에 싣는다. 무거운 검사의 차례는 "커밋 실패 중재 처리" 세션(local_617377f8-ccf1-44d9-96f4-1f02ffebb2a0)이 나눈다. pytest와 vitest(파일 하나와 --collect-only도 든다)와 커밋은 그 세션에 "슬롯 요청"을 보내 신호를 받은 뒤에만 돌리고 서브에이전트에게도 신호 전에는 시키지 않는다. 커밋은 "[커밋 시작]"을 받은 뒤 훅을 건너뛰지 않고 돌리고 끝나면 "슬롯 반납"으로 성공 여부와 해시와 걸린 시간과 실패한 검사를 보낸다. 공용 agent-os-test-postgres 컨테이너는 내리지 않는다. 병합은 이 워크트리 사본의 next-session merge.md의 "워크트리에서 병합할 때"를 Read로 열어 따른다. 일지 docs/journal/2026-12-24-1215-seal-secret-and-report-login-server-states.md
+확인할 선행 조건: 없음
+이번 요청 범위: PR과 병합까지
+```
+
+## 인계받은 세션: PR 열기
+
+세션을 연 지시문의 첫 줄은 아래이고, 이어지는 열 줄은 바로 위 "인계 지시문 (커밋 뒤)" 코드 블록과 같다.
+
+> 사용자: `.claude/skills/implement/SKILL.md` 를 읽어 그대로 따른다. 이 세션을 연 저장소는 `C:\project\agent`이고 작업 폴더가 그곳이 아니면 따르지 말고 알린다. 스킬의 인자는 이 줄의 '인자:' 뒤부터 메시지 끝까지다. 인자: .scratch/portal-login-admin/issues/01-seal-secret-and-report-login-server-states.md
+
+그 뒤에 온 사용자 메시지는 없다.
+
+- PR 직전 리뷰의 결과는 위 "PR 직전 리뷰" 절에 있다.
+- `uv run python tools/sibling_overlap.py`는 번호 겹침이 없다고 냈다(도구 출력). `git log HEAD..origin/dev`는 비었다.
+- 브랜치를 푸시하고 `gh pr create --base dev`로 PR #768을 열었다(명령이 낸 주소를 손으로 봤다).
+- `-m llm_portal`은 돌리지 않았다. 이 일지의 앞 검사 절에 그 기록이 없다. 이 브랜치는 `web/apps/portal/server/`를 고쳐 `docs/constitution/operations.md` LLM 테스트의 `llm_portal` 계기에 든다. 병합 전에 돌린다. `-m llm_local`은 이 브랜치의 경로가 병합 조건 범위에 없어 돌리지 않는다(`git diff --stat origin/dev...HEAD`를 그 절의 범위와 견줬다).
+- 조율 세션에 `llm_portal`의 슬롯을 요청해 "[대기]" 답을 받았고, 인계하며 그 요청을 거뒀다.
+- 이 세션의 지금 제목: `feature/01-seal-secret-and-report-login-server-states`.
+
+## 인계 지시문 (PR 연 뒤)
+
+```
+다음 작업: .scratch/portal-login-admin/issues/01-seal-secret-and-report-login-server-states.md. 로그인 서버의 비밀 값을 암호화하는 길과 로그인 서버의 상태를 알리는 길을 만든다
+다음 단계: PR 반영·병합
+어디서: 새 세션. git worktree list에서 그 브랜치가 체크아웃된 자리를 찾아 워크트리면 EnterWorktree(path)로 들어가고 주 체크아웃이면 거기서 잇는다
+시작 프롬프트: /implement .scratch/portal-login-admin/issues/01-seal-secret-and-report-login-server-states.md
+브랜치: feature/01-seal-secret-and-report-login-server-states
+모델: Sonnet 5.6 / high. 2의 잇는 지시문
+읽을 것: docs/journal/2026-12-24-1215-seal-secret-and-report-login-server-states.md
+이어받을 상태: 인계: PR 연 뒤. PR #768(base dev)을 열었다. merge.md 2(봇 회차)부터 하고 첫 `@coderabbitai review` 코멘트도 새 세션이 남긴다. 병합 전에 `uv run --env-file ../../../.env pytest -m llm_portal`을 아직 안 돌렸다(조율 세션에 슬롯 요청부터 한다). 결과는 일지 검사 절에 통과 수와 토큰 합계를 적는다. 일지에 커밋하지 않은 덧붙임이 있으니 다음 일지 커밋에 싣는다. 무거운 검사의 차례는 "커밋 실패 중재 처리" 세션(local_617377f8-ccf1-44d9-96f4-1f02ffebb2a0)이 나눈다. pytest와 vitest(파일 하나와 --collect-only도 든다)와 커밋은 그 세션에 "슬롯 요청"을 보내 신호를 받은 뒤에만 돌리고 서브에이전트에게도 신호 전에는 시키지 않는다. 커밋은 "[커밋 시작]"을 받은 뒤 훅을 건너뛰지 않고 돌리고 끝나면 "슬롯 반납"으로 성공 여부와 해시와 걸린 시간과 실패한 검사를 보낸다. 공용 agent-os-test-postgres 컨테이너는 내리지 않는다. 병합은 이 워크트리 사본의 next-session merge.md의 "워크트리에서 병합할 때"를 Read로 열어 따른다. 일지 docs/journal/2026-12-24-1215-seal-secret-and-report-login-server-states.md
+확인할 선행 조건: 없음
+이번 요청 범위: PR과 병합까지
+```
+
+open-session을 부른다 2026-12-24T04:39:48Z
+
+## 인계받은 세션: PR 반영과 병합
+
+세션을 연 지시문의 첫 줄은 아래이고, 이어지는 열 줄은 바로 위 "인계 지시문 (PR 연 뒤)" 코드 블록과 같다(붙여 넣은 글에서는 `coderabbitai` 앞의 골뱅이가 전각이었다).
+
+> 사용자: `.claude/skills/implement/SKILL.md` 를 읽어 그대로 따른다. 이 세션을 연 저장소는 `C:\project\agent`이고 작업 폴더가 그곳이 아니면 따르지 말고 알린다. 스킬의 인자는 이 줄의 '인자:' 뒤부터 메시지 끝까지다. 인자: .scratch/portal-login-admin/issues/01-seal-secret-and-report-login-server-states.md
+
+그 뒤에 온 사용자 메시지는 없다.
+
+- CI는 `verify`까지 모두 SUCCESS였다(`tools/wait_ci.py`의 출력, 머리 10164c2).
+- claude-review 1회차는 Critical·Major 0, Minor 2, Nit 1이었다. 셋 다 고치지 않고 까닭을 PR 코멘트에 남겼다. 겹친 작은 함수는 두 길의 해석을 서로 떼어 두려는 것이고, 1,000개 상한은 보내는 쪽에 두면 위젯 관리 서버가 보내기 전에 오류를 내며, 시험의 주소 틀 글자는 구현의 상수를 import하지 않아야 경로가 바뀌면 빨개진다.
+- CodeRabbit은 무료 한도에 걸려 리뷰가 없었다(요약 코멘트의 `Review limit reached`). 요청 코멘트를 남겼는데도 체크가 건너뜀이라 `wait_ci`는 종료 4로 끝났다. 보안·버그·성능 축은 PR 직전 CLI 리뷰(지적 0건)로 대신한다(`docs/constitution/operations.md` 리뷰 파이프라인).
+
+## 병합 전 실제 모델 시험
+
+2026-12-24, 조율 세션의 슬롯을 받아 머리 10164c2(작업 트리의 바뀐 파일은 일지와 대기열 항목뿐)에서 돌리고 출력을 봤다.
+
+- `uv run --env-file ../../../.env pytest -m llm_portal -rs`: 1개 통과, 건너뜀 0, 187.29초. 출력의 토큰 합계 줄은 6,997(입력 6,925, 출력 72), 트레이스 1개, 모델 호출 2건이었다.
+
+## 회고
+
+낸 후보 일곱: 승인 3(모두 열린 항목의 회차), 기각 4(같은 갈래는 한 줄로 묶었다), 넘김 0. 이 세션에서 반영한 것은 없다. 만료할 항목은 없었다(`tools/queue_open_rows.py`의 출력).
+
+- 승인(열린 항목이 이미 처방한 사건): 한도에 걸린 CodeRabbit을 `wait_ci`가 요청 전으로 읽었다. `wait-ci-rate-limit-only-in-summary-comment` 9회차.
+- 승인(같은 일의 열린 항목): 티켓 01의 검증 줄이 `-m llm_portal`을 빠뜨려 구현 세션이 남은 일에서도 빠뜨렸고, PR을 연 세션이 찾았다. `ticket-verify-line-misses-conditional-runs` 2회차.
+- 승인(같은 일의 열린 항목): 병합 세션이 `next-session` `merge.md`를 통째로 읽어 큰 결과 알림(23,341자)이 떴다. `merge-md-read-whole-for-ticket-merge` 6회차.
+- 기각(리뷰가 제 몫을 했다): 셀프 리뷰가 잡은 `serve.ts` 주석의 틀린 셈, 규칙의 없는 표를 있는 것처럼 읽히는 문장, 왕복만 보던 시험, 늘 초록인 e2e 단언.
+- 기각(있는 검사·장치가 알렸다): `tsc`가 잡은 합집합 추론, 일부러 깨뜨린 경계를 백그라운드 보안 검토가 짚은 것, 커밋 때의 인용 대조 경고.
+- 기각(실수도 손상도 없다): git의 `too many unreachable loose objects` 경고.
+- 기각(있는 알림이 알렸다): 대기열 찾기를 넓은 낱말로 쳐 출력이 컸다.
+
+## 다음
+
+- 병합 뒤 다음 작업은 티켓 02 `.scratch/portal-login-admin/issues/02-register-and-read-login-servers.md`다. 01이 done이 되어 막힌 것이 없는 티켓은 02 하나다(나머지는 02 뒤에 걸린다). 새 세션, `/implement`, Sonnet 5.6 / high.
