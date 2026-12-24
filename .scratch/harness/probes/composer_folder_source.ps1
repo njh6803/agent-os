@@ -40,7 +40,7 @@ $script:HungCalls = 0
 $repoScript = Join-Path (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $PSScriptRoot))) 'tools\open_session.ps1'
 $ast = [System.Management.Automation.Language.Parser]::ParseFile($repoScript, [ref]$null, [ref]$null)
 $names = 'Normalize-Slash', 'Test-Needle', 'Get-EditValue', 'Find-PromptBox', 'Find-ComposerButton', 'Select-ShownFolders', 'Read-ShownFolderTexts', 'Get-FolderMismatch', 'Wait-For', 'Invoke-PatternTimed', 'Get-ExpandState', 'Test-Expanded'
-if ($Reader -eq 'full') { $names += 'Select-CheckedFolderPaths', 'Find-FolderByName', 'New-FolderMenuItem', 'Read-FolderMenuItems', 'Close-FolderMenu', 'Read-ShownFoldersFromMenu', 'Read-ShownFolders' }
+if ($Reader -eq 'full') { $names += 'Select-CheckedFolderPaths', 'Find-FolderByName', 'New-FolderMenuItem', 'Read-FolderMenuItems', 'Close-ButtonMenu', 'Close-FolderMenu', 'Read-ShownFoldersFromMenu', 'Read-ShownFolders' }
 foreach ($name in $names) {
     $fn = $ast.Find({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq $name }, $true)
     if (-not $fn) { throw "$name 가 $repoScript 에 없다" }

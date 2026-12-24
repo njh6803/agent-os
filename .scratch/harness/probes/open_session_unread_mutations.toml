@@ -1,5 +1,5 @@
 # open_session.ps1 이 확인하지 못한 것을 괜찮은 것으로 치지 않는 판정 셋(harness 티켓 open-session-unread-is-not-closed.
-# `Close-FolderMenu`, `New-FolderMenuItem`, `Test-PromptKept` 와 `Send-Prompt` 의 연결)의 테스트가 무엇을
+# `Close-FolderMenu`(판정은 `Close-ButtonMenu`), `New-FolderMenuItem`, `Test-PromptKept` 와 `Send-Prompt` 의 연결)의 테스트가 무엇을
 # 재는지 변이로 본다(열다섯). 규칙 하나를 빼면 빨강이어야 한다.
 #   PYTHONUTF8=1 uv run python tools/mutate.py .scratch/harness/probes/open_session_unread_mutations.toml
 # 테스트는 pwsh 서버로 함수를 부르고, 앱을 만지는 함수(메뉴 찾기, 펼치기·접기, 버튼 상태 읽기)는 가짜다. `Get-ExpandState` 와
@@ -8,7 +8,7 @@
 
 [[mutation]]
 name = "버튼의 상태를 읽지 못하면 접힌 것으로 친다"
-tests = ["tests/tools/test_open_session.py", "-k", "닫힌_것을_확인하지"]
+tests = ["tests/tools/test_open_session.py", "-k", "읽은_폴더가_있어도"]
 expect = "red"
 expect_output = ['AssertionError: 닫힌 것을 확인하지 못했는데 이어 갔다: 열림=True 접기=0 C:\project\agent']
 [[mutation.edit]]
@@ -18,13 +18,13 @@ new = '''$state = if (Test-Expanded $button) { 'Expanded' } else { 'Collapsed' }
 
 [[mutation]]
 name = "환경 버튼만 접히면 하위 메뉴가 남아도 닫힌 것으로 친다"
-tests = ["tests/tools/test_open_session.py", "-k", "닫힌_것을_확인하지"]
+tests = ["tests/tools/test_open_session.py", "-k", "읽은_폴더가_있어도"]
 expect = "red"
 expect_output = ['AssertionError: 닫힌 것을 확인하지 못했는데 이어 갔다: 열림=False 접기=1 C:\project\agent']
 [[mutation.edit]]
 file = "tools/open_session.ps1"
-old = '''$state -eq 'Collapsed' -and -not (Find-FolderByName $win $Types::Menu '폴더')'''
-new = '''$state -eq 'Collapsed''''
+old = '''{ -not (Find-FolderByName $win $Types::Menu '폴더') }'''
+new = '''{ $true }'''
 
 [[mutation]]
 name = "상태를 읽지 못한 버튼을 새로 찾지 않는다"
@@ -88,17 +88,17 @@ new = '''return [string]::Equals('''
 
 [[mutation]]
 name = "환경 버튼의 상태를 보지 않고 하위 메뉴만 없으면 닫힌 것으로 친다"
-tests = ["tests/tools/test_open_session.py", "-k", "닫힌_것을_확인하지"]
+tests = ["tests/tools/test_open_session.py", "-k", "읽은_폴더가_있어도"]
 expect = "red"
 expect_output = ["AssertionError: 닫힌 것을 확인하지 못했는데 이어 갔다: 열림=True 접기=1 '폴더' 하위 메뉴를 펼치지 못했다"]
 [[mutation.edit]]
 file = "tools/open_session.ps1"
-old = '''if ($state -eq 'Collapsed' -and -not (Find-FolderByName'''
-new = '''if (-not (Find-FolderByName'''
+old = '''if ($state -eq 'Collapsed' -and (& $gone))'''
+new = '''if (& $gone)'''
 
 [[mutation]]
 name = "펼침이 아니면 접힌 것으로 친다"
-tests = ["tests/tools/test_open_session.py", "-k", "닫힌_것을_확인하지"]
+tests = ["tests/tools/test_open_session.py", "-k", "읽은_폴더가_있어도"]
 expect = "red"
 expect_output = ['AssertionError: 닫힌 것을 확인하지 못했는데 이어 갔다: 열림=True 접기=0 C:\project\agent']
 [[mutation.edit]]
