@@ -10,8 +10,10 @@ import { afterAll, afterEach, beforeAll, expect, vi } from "vitest";
 import { pushed } from "./navigation";
 import { network, unhandled } from "./network";
 
-// 앱 라우터가 없는 jsdom 에서 `useRouter` 는 던진다. 코드로 옮겨 가는 이동(`push`)을 `pushed` 에 적어 시험이 본다.
+// 앱 라우터가 없는 jsdom 에서 `useRouter` 는 던진다. 코드로 옮겨 가는 이동(`push`)을 `pushed` 에 적어 시험이 본다. `usePathname` 은
+// jsdom 의 지금 주소를 돌려준다. 시험은 `history.replaceState` 로 주소를 고른다.
 vi.mock("next/navigation", () => ({
+  usePathname: () => location.pathname,
   useRouter: () => ({
     push: (href: string) => {
       pushed.push(href);

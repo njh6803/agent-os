@@ -1,0 +1,92 @@
+# 티켓 06(로그인 서버의 목록 화면)의 부품 시험이 화면의 규칙을 가르는지 변이로 본다.
+# 돌리기: PYTHONUTF8=1 uv run python tools/mutate.py .scratch/portal-login-admin/probes/login_server_list_mutations.toml
+
+[runner.vitest]
+command = ["pnpm", "exec", "vitest", "run", "--project", "widget-admin-pages"]
+cwd = "web"
+judge = "vitest"
+
+# 알림은 "다시 넣어야 함"만 센다. "확인하지 못함"까지 세면 고칠 것이 없는 사람에게 다시 넣으라고 한다.
+[[mutation]]
+name = "확인하지 못함도 알림에 넣음"
+runner = "vitest"
+tests = ["apps/widget-admin-ui/components/pages/LoginServersPage.test.tsx"]
+expect = "red"
+expect_output = ['''expected <p class="text-body font-semibold"></p> to be null''']
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/components/organisms/LoginServerList.tsx"
+old = '''.filter((server) => server.secret_state === "must_reenter")'''
+new = '''.filter((server) => server.secret_state !== "set")'''
+
+[[mutation]]
+name = "다시 넣을 것이 없어도 알림을 세움"
+runner = "vitest"
+tests = ["apps/widget-admin-ui/components/pages/LoginServersPage.test.tsx"]
+expect = "red"
+expect_output = ['''expected <p class="text-body font-semibold"></p> to be null''']
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/components/organisms/LoginServerList.tsx"
+old = '''if (names.length === 0) {'''
+new = '''if (names.length < 0) {'''
+
+[[mutation]]
+name = "다시 읽기에 실패해도 옛 줄을 남김"
+runner = "vitest"
+tests = ["apps/widget-admin-ui/components/pages/LoginServersPage.test.tsx"]
+expect = "red"
+expect_output = ['''</table> to be null''']
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/components/organisms/LoginServerList.tsx"
+old = '''{error !== undefined || data === undefined ? null : data.length === 0 ? ('''
+new = '''{data === undefined ? null : data.length === 0 ? ('''
+
+[[mutation]]
+name = "다시 받는 동안 보인 줄을 지움"
+runner = "vitest"
+tests = ["apps/widget-admin-ui/components/pages/LoginServersPage.test.tsx"]
+expect = "red"
+expect_output = ['''TestingLibraryElementError: Unable to find role="table"''']
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/components/organisms/LoginServerList.tsx"
+old = '''{error !== undefined || data === undefined ? null : data.length === 0 ? ('''
+new = '''{error !== undefined || data === undefined || isValidating ? null : data.length === 0 ? ('''
+
+[[mutation]]
+name = "사이트 이름을 부호화하지 않고 주소에 넣음"
+runner = "vitest"
+tests = ["apps/widget-admin-ui/components/pages/LoginServersPage.test.tsx"]
+expect = "red"
+expect_output = ['''"/sites/a b/c",''']
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/lib/paths.ts"
+old = '''return `/sites/${encodeURIComponent(name)}`;'''
+new = '''return `/sites/${name}`;'''
+
+[[mutation]]
+name = "등록 화면의 주소에서 로그인 서버가 지금 자리가 아님"
+runner = "vitest"
+tests = ["apps/widget-admin-ui/components/organisms/WidgetAdminNav.test.tsx"]
+expect = "red"
+expect_output = ["expected [ '사이트' ] to deeply equal [ '로그인 서버' ]"]
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/components/organisms/WidgetAdminNav.tsx"
+old = '''path === NEW_LOGIN_SERVER_PATH;'''
+new = '''path === "";'''
+
+[[mutation]]
+name = "항목 하나의 화면 주소에서 로그인 서버가 지금 자리가 아님"
+runner = "vitest"
+tests = ["apps/widget-admin-ui/components/organisms/WidgetAdminNav.test.tsx"]
+expect = "red"
+expect_output = ["expected [ '사이트' ] to deeply equal [ '로그인 서버' ]"]
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/components/organisms/WidgetAdminNav.tsx"
+old = '''path.startsWith(`${LOGIN_SERVERS_PATH}/`) ||'''
+new = '''path === `${LOGIN_SERVERS_PATH}/` ||'''
