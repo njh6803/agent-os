@@ -763,12 +763,7 @@ def _decision_table_model_cells() -> list[str]:
     return cells
 
 
-# 뒤의 값은 Invoke-Row 의 잡이 함수를 쓰는 길이다. 잡은 함수를 못 봐서 본문 글로 스크립트 블록을
-# 만든다.
-_WINDOWS = """
-$fromBody = [scriptblock]::Create(${function:Test-ClaudeWindow}.ToString())
-"$(Test-ClaudeWindow $given.name $given.process),$(& $fromBody $given.name $given.process)"
-"""
+_WINDOWS = "Test-ClaudeWindow $given.name $given.process"
 
 
 @pytest.mark.parametrize(
@@ -785,7 +780,7 @@ def test_데스크톱_앱의_창을_알아본다(name: str) -> None:
     completed = _call("Test-ClaudeWindow", _WINDOWS, {"name": name, "process": "claude"})
 
     assert completed.returncode == 0, completed.stderr
-    assert completed.stdout.strip() == "True,True"
+    assert completed.stdout.strip() == "True"
 
 
 @pytest.mark.parametrize(
@@ -808,7 +803,7 @@ def test_데스크톱_앱이_아닌_창은_알아보지_않는다(name: str, pro
     completed = _call("Test-ClaudeWindow", _WINDOWS, {"name": name, "process": process})
 
     assert completed.returncode == 0, completed.stderr
-    assert completed.stdout.strip() == "False,False"
+    assert completed.stdout.strip() == "False"
 
 
 def test_이_저장소의_결정표_모델_칸은_스크립트가_읽는다() -> None:
@@ -995,6 +990,46 @@ def test_패턴_호출은_제한_시간에_돌아오고_멈춘_호출을_센다(
     assert result == got
     assert int(elapsed) < within_ms
     assert int(counted) == hung
+
+
+# 모르는 동작 이름은 아무것도 부르지 않고 `ok` 로 끝나므로, 이름마다 무엇을 불렀는지를 본다.
+_PATTERN_CALLS = r"""
+try { Add-Type -AssemblyName UIAutomationClient -ErrorAction Stop } catch { }
+foreach ($name in 'ExpandCollapsePattern', 'SelectionItemPattern', 'InvokePattern') {
+    if (-not ("System.Windows.Automation.$name" -as [type])) {
+        $body = "public class $name { public static object Pattern = null; }"
+        Add-Type -TypeDefinition "namespace System.Windows.Automation { $body }"
+    }
+}
+if (-not ('OpenSessionCalledElement' -as [type])) {
+    Add-Type -TypeDefinition @'
+public class OpenSessionCalledPattern {
+    public OpenSessionCalledElement Owner;
+    public void Expand() { Owner.Called += "Expand"; }
+    public void Collapse() { Owner.Called += "Collapse"; }
+    public void Select() { Owner.Called += "Select"; }
+    public void Invoke() { Owner.Called += "Invoke"; }
+}
+public class OpenSessionCalledElement {
+    public string Called = "";
+    public object GetCurrentPattern(object pattern) {
+        return new OpenSessionCalledPattern { Owner = this };
+    }
+}
+'@
+}
+$element = New-Object OpenSessionCalledElement
+"$(Invoke-PatternTimed $element $given.action 30)|$($element.Called)"
+"""
+
+
+@pytest.mark.parametrize("action", ["expand", "collapse", "select", "invoke"])
+def test_동작_이름대로_요소의_함수를_부른다(action: str) -> None:
+    completed = _call("Invoke-PatternTimed", _PATTERN_CALLS, {"action": action})
+
+    assert completed.returncode == 0, completed.stderr
+    called = completed.stdout.strip()
+    assert called == f"ok|{action.capitalize()}", f"부른 것이 다르다: {called}"
 
 
 # 고르기 전의 값(Read-DraftDefaults 가 돌려주는 모양)을 받아 쓰는 순수 함수들.
@@ -1284,25 +1319,99 @@ def test_옮긴_첫_줄을_받는_세션의_훅이_알아보고_작업_폴더를
 # 넘기는데, 행을 찾는 함수의 10초가 그 값을 덮고 있었다(PR #60). 앱의 접근성 트리 대신 가짜를 준다.
 # UIAutomation 타입은 ubuntu 러너에 없고 윈도의 pwsh 에도 `Add-Type` 전에는 없어
 # (.scratch/harness/probes/quit_marker_real_app.ps1), 조건을 만드는 `New-Object` 를 같은 이름의
-# 함수로 가리고 `$Auto`·`$Types`·`$Scope` 의 정적 멤버를 클래스로 흉내 낸다. 창은 `shows_at` 번째
-# 탐색부터 `rows` 를, 그 전에는 `rows_before` 를 버튼 이름으로 준다.
-_FOCUS = """
+# 함수로 가리고 `$Auto`·`$Types`·`$Scope` 의 정적 멤버를 클래스로 흉내 낸다. 가짜 요소의 나무는 앱
+# 19.39161.7 의 모양이다(.scratch/harness/probes/sidebar_row_menu.ps1). 메인 화면의 제목 줄
+# (`header`)이 앞에 있고 거기에도 `<제목> 추가 옵션` 버튼이 있다. 사이드바는 세션마다 이름 없는 묶음
+# 하나이고 그 안에 링크(`<제목> <상태>`)와 옵션 버튼이 있다. `rows` 의 원소는 [제목, 상태]이고, 셋째
+# 칸이 참이면 옵션 버튼이 묶음 하나 더 안쪽에 있다. 제목 줄의 링크는 실제 앱에서 보지 못했고, 이름이
+# 다른 링크를 행으로 치지 않는지 보려고 두었다.
+_SIDEBAR = """
 class FakeUia {
-    static [string] $ControlTypeProperty = 'ControlType'
+    static [string] $NameProperty = 'Name'
+    static [string] $ControlTypeProperty = 'Kind'
     static [string] $Button = 'Button'
+    static [string] $Hyperlink = 'Hyperlink'
+    static [string] $MenuItem = 'MenuItem'
     static [string] $Descendants = 'Descendants'
+    static [string] $Children = 'Children'
+}
+class FakeElement {
+    [string] $Kind; [string] $Name; [object[]] $Kids
+    [int] $Drawn; [object] $Parent; [object] $Current
+    FakeElement([string] $kind, [string] $name, [object[]] $kids) {
+        $this.Kind = $kind; $this.Name = $name; $this.Kids = $kids; $this.Current = $this
+        $this.Drawn = [int]$global:drawn
+        foreach ($kid in $kids) { $kid.Parent = $this }
+    }
+    [bool] Fits([object] $condition) {
+        foreach ($one in $condition.All) {
+            if ($this.($one.Property) -cne $one.Value) { return $false }
+        }
+        return $true
+    }
+    [object[]] FindAll([string] $scope, [object] $condition) {
+        $found = @(foreach ($kid in $this.Kids) {
+                if ($kid.Fits($condition)) { $kid }
+                if ($scope -eq 'Descendants') { $kid.FindAll($scope, $condition) }
+            })
+        return $found
+    }
+    [object] FindFirst([string] $scope, [object] $condition) {
+        return ($this.FindAll($scope, $condition) | Select-Object -First 1)
+    }
 }
 $Auto = $Types = $Scope = [FakeUia]
-function New-Object { param([string] $TypeName, [object[]] $ArgumentList) $TypeName }
+$Walker = [pscustomobject]@{}
+$Walker | Add-Member -MemberType ScriptMethod -Name GetParent -Value { param($el) $el.Parent }
+function New-Object {
+    param([string] $TypeName, [object[]] $ArgumentList)
+    if ($TypeName -like '*.AndCondition') { return [pscustomobject]@{ All = @($ArgumentList.All) } }
+    $one = [pscustomobject]@{ Property = $ArgumentList[0]; Value = $ArgumentList[1] }
+    [pscustomobject]@{ All = @($one) }
+}
+function New-Options([string] $title) { [FakeElement]::new('Button', "$title 추가 옵션", @()) }
+function New-Window([object[]] $rows) {
+    $other = [FakeElement]::new('Hyperlink', '#1', @())
+    $bar = [FakeElement]::new('ToolBar', '세션 도구', @((New-Options $given.header), $other))
+    $groups = @(foreach ($row in $rows) {
+            $link = [FakeElement]::new('Hyperlink', "$($row[0]) $($row[1])".Trim(), @())
+            $options = New-Options $row[0]
+            if ($row[2]) { $options = [FakeElement]::new('Group', '', @($options)) }
+            [FakeElement]::new('Group', '', @($link, $options))
+        })
+    [FakeElement]::new('Window', '', @($bar, [FakeElement]::new('Group', '탐색', $groups)))
+}
+"""
+
+TITLE = "feature/01-y"
+
+# 이 제목의 행이 아닌 것. 인계한 세션은 이 제목으로 시작하고, 다른 세션은 이 제목으로 끝난다.
+OTHER_ROWS = [[f"{TITLE} (인계함)", "읽지 않은 응답"], [f"chore/{TITLE}", "실행 중"]]
+
+# 창은 `shows_at` 번째 탐색부터 `rows` 를, 그 전에는 `rows_before` 를 보인다. `stale` 이면
+# 사이드바의 첫 행을 처음 읽을 때 한 번, 앱이 그 사이 다시 그린 것처럼 오류를 낸다.
+_FOCUS = (
+    _SIDEBAR
+    + """
+$global:stale = $given.stale
+$Walker | Add-Member -Force -MemberType ScriptMethod -Name GetParent -Value {
+    param($el)
+    if ($global:stale -and $el.Parent.Kind -eq 'Group') { $global:stale = $false; throw '무효다' }
+    $el.Parent
+}
 $win = [pscustomobject]@{ Polls = 0 }
 $win | Add-Member -MemberType ScriptMethod -Name FindAll -Value {
     param($scope, $condition)
     $this.Polls++
-    $names = if ($this.Polls -ge $given.shows_at) { $given.rows } else { $given.rows_before }
-    foreach ($name in $names) { [pscustomobject]@{ Current = [pscustomobject]@{ Name = $name } } }
+    # @() 가 없으면 행이 하나일 때 바깥 배열이 풀려 [제목, 상태] 가 행 둘로 읽힌다.
+    $rows = @(if ($this.Polls -ge $given.shows_at) { $given.rows } else { $given.rows_before })
+    (New-Window $rows).FindAll($scope, $condition)
 }
 function Get-ClaudeWindow { $win }
-function Invoke-Row([string] $rowName) { $global:pressed = $rowName; 'invoke' }
+function Invoke-PatternTimed($el, [string] $action) {
+    $global:pressed = "$action $($el.Kind) $($el.Name)"
+    $given.invoke
+}
 $Title = $given.title
 $TimeoutSec = $given.timeout
 $watch = [Diagnostics.Stopwatch]::StartNew()
@@ -1310,69 +1419,144 @@ try { Focus-Session } catch { "error=$($_.Exception.Message)" }
 "pressed=$global:pressed"
 "waited=$($watch.Elapsed.TotalSeconds)"
 """
+)
 
-_FOCUS_FUNCTIONS = "Wait-For,Find-RowByTitle,Focus-Session"
-
-TITLE = "feature/01-y"
-
-# 행이 아닌 버튼. 옵션 버튼은 제목 뒤에 글이 붙고, 다른 세션의 제목은 이 제목으로 끝나도 앞이 공백이
-# 아니다.
-OTHER_BUTTONS = [f"{TITLE}에 대한 더 많은 옵션", f"유휴 chore/{TITLE}"]
+_FOCUS_FUNCTIONS = "Wait-For,Find-SessionRow,Use-Pattern,Show-SessionRow,Focus-Session"
 
 
-def _focus(given: dict[str, object]) -> dict[str, str]:
-    completed = _call(_FOCUS_FUNCTIONS, _FOCUS, {"title": TITLE, **given})
+def _focus(**given: object) -> dict[str, str]:
+    app: dict[str, object] = {
+        "title": TITLE,
+        "header": TITLE,
+        "timeout": 5,
+        "shows_at": 1,
+        "rows_before": [],
+        "stale": False,
+        "invoke": "ok",
+    }
+    completed = _call(_FOCUS_FUNCTIONS, _FOCUS, {**app, **given})
     assert completed.returncode == 0, completed.stderr
     lines = completed.stdout.strip().splitlines()
     return {key: value for key, _, value in (line.partition("=") for line in lines)}
 
 
 def test_focus_는_스킬이_넘긴_시간만큼_행을_기다린다() -> None:
-    shown = _focus({"timeout": 1, "shows_at": 1, "rows": OTHER_BUTTONS, "rows_before": []})
+    shown = _focus(timeout=1, rows=OTHER_ROWS)
 
-    assert shown["error"] == f"1초 안에 행 '{TITLE}' 을(를) 찾지 못했다."
-    assert float(shown["waited"]) < 9, shown  # 행을 찾는 함수의 기본값 10초가 아니다
+    assert shown.get("error") == f"1초 안에 사이드바 행 '{TITLE}' 을(를) 찾지 못했다.", shown
+    assert float(shown["waited"]) < 9, shown  # 다른 자리의 제한 10초가 아니다
     assert shown["pressed"] == ""
 
 
-def test_focus_는_제목으로_끝나는_행이_나타나면_그_행을_누른다() -> None:
-    row = f"실행 중 {TITLE}"
-    given: dict[str, object] = {
-        "timeout": 5,
-        "shows_at": 2,
-        "rows": [*OTHER_BUTTONS, row],
-        "rows_before": OTHER_BUTTONS,
-    }
+@pytest.mark.parametrize(
+    ("row", "link"),
+    [
+        pytest.param([TITLE, "실행 중 병합됨"], f"{TITLE} 실행 중 병합됨", id="상태가_붙었다"),
+        pytest.param([TITLE, ""], TITLE, id="상태가_없다"),
+        pytest.param([TITLE, "실행 중", True], f"{TITLE} 실행 중", id="옵션_버튼이_더_안쪽에_있다"),
+    ],
+)
+def test_focus_는_제목이_맞는_행이_나타나면_그_행의_링크를_누른다(
+    row: list[object], link: str
+) -> None:
+    shown = _focus(shows_at=2, rows_before=OTHER_ROWS, rows=[*OTHER_ROWS, row])
 
-    shown = _focus(given)
-
-    assert "error" not in shown, shown
+    assert "error" not in shown, f"행을 찾지 못했다: {shown}"
     assert shown["focus"].endswith(" via invoke")
-    assert shown["pressed"] == row
+    assert shown["pressed"] == f"invoke Hyperlink {link}"
 
 
-# `split` 은 실패한 뒤 메뉴를 접으려고 키(Esc)를 보내지 않는다. 메뉴가 없을 때 보낸 Esc 는 앞에 있는
-# 세션에 들어가 도는 턴을 끊을 수 있다(대기열 open-session-split-interrupts-new-session). 메뉴가
-# 펼쳐졌는지는 그 메뉴를 여는 옵션 버튼의 펼침 상태로 보고, 접기 패턴으로 접는다. 가짜 앱은 열린
-# 메뉴의 층(0 없음, 1 행 메뉴, 2 하위 메뉴까지)을 센다. `row` 는 옵션 버튼이 있는지, `opens` 는 옵션
-# 버튼과 '다음에서 열기'를 누른 뒤의 층(0이면 사람이 닫았다), `split_item` 은 '분할 보기'가
-# 보이는지, `collapses` 는 접기가 듣는지, `readable` 은 버튼의 상태를 읽을 수 있는지, `looks_closed`
-# 는 메뉴가 열렸는데도 버튼이 `Collapsed` 로 읽히는지, `redraws` 는 누른 뒤 앱이 버튼을 다시 그려
-# 앞서 잡은 요소가 무효가 되는지, `focusable` 은 붙이지 못한 뒤 누를 세션 행이 있는지, `invoke` 는
-# 그 행을 누른 결과(`throws` 면 던진다)다. 옵션 버튼은 이름에 세션의 제목이 들어야 찾는다. `keys=`
-# 는 메뉴를 접으려고 보낸 키다. 요소를 누르는 `Press-Element` 도 가짜라, 거기서 보내는 Enter 와 →
-# 는 세지 않는다. `pressed_at=` 은 옵션 버튼을 누를 때마다의 층이다(0이 아니면 열린 메뉴 위에서
-# 눌렀다).
-_SPLIT = """
-class FakeTypes { static [string] $Button = 'Button'; static [string] $MenuItem = 'MenuItem' }
-$Types = [FakeTypes]
-$global:depth = 0
+# 인계를 거듭하면 `<브랜치> (인계함)` 인 세션이 쌓인다(2026-12-24 에 셋이 함께 있었다).
+def test_제목이_같은_행이_여럿이면_도는_세션을_고른다() -> None:
+    shown = _focus(
+        rows=[[TITLE, "읽지 않은 응답 열림"], [TITLE, "실행 중"], [TITLE, "읽지 않은 응답"]]
+    )
+
+    assert shown["pressed"] == f"invoke Hyperlink {TITLE} 실행 중", f"다른 행을 눌렀다: {shown}"
+
+
+@pytest.mark.parametrize(
+    ("states", "running"),
+    [
+        pytest.param(["읽지 않은 응답", "읽지 않은 응답"], 0, id="도는_것이_없다"),
+        pytest.param(["실행 중", "읽지 않은 응답", "실행 중 열림"], 2, id="도는_것이_둘이다"),
+    ],
+)
+def test_제목이_같은_행을_하나로_가르지_못하면_고르지_않고_알린다(
+    states: list[str], running: int
+) -> None:
+    shown = _focus(timeout=1, rows=[[TITLE, state] for state in states])
+
+    assert shown["pressed"] == "", f"가르지 못했는데 눌렀다: {shown['pressed']}"
+    assert shown.get("error") == (
+        f"사이드바에 제목이 '{TITLE}'인 세션이 {len(states)}개이고 도는 세션이 {running}개라 "
+        "어느 것인지 가를 수 없다."
+    ), f"까닭이 다르다: {shown}"
+
+
+# 새 세션은 첫 턴에 스스로 이름을 붙인다. 그 전에는 제목이 같은 쉬는 세션들만 보일 수 있다.
+def test_focus_는_행을_하나로_가르지_못하는_동안에도_제한까지_기다린다() -> None:
+    idle = [[TITLE, "읽지 않은 응답"], [TITLE, ""]]
+
+    shown = _focus(shows_at=3, rows_before=idle, rows=[*idle, [TITLE, "실행 중"]])
+
+    assert shown["pressed"] == f"invoke Hyperlink {TITLE} 실행 중", f"기다리지 않았다: {shown}"
+
+
+# `Find-SessionRow` 의 주석이 적은 "못 보는 것"을 그대로 고정한다. 바라는 동작이 아니라 지금의
+# 한계다.
+def test_focus_는_새_세션이_이름을_붙이기_전이면_제목이_같은_쉬는_세션을_누른다() -> None:
+    idle = [TITLE, "읽지 않은 응답"]
+
+    shown = _focus(shows_at=2, rows_before=[idle], rows=[idle, [TITLE, "실행 중"]])
+
+    assert shown["pressed"] == f"invoke Hyperlink {' '.join(idle)}", f"한계가 달라졌다: {shown}"
+
+
+# 앱이 사이드바를 다시 그리는 사이에는 행 하나만 읽지 못할 수 있다. 읽은 것만으로 고르면 여럿인 것을
+# 하나로 보고 다른 세션을 누른다. 읽지 못하는 첫 행이 도는 세션이다.
+def test_행을_읽다_오류가_나면_읽은_것만으로_고르지_않고_다시_찾는다() -> None:
+    shown = _focus(stale=True, rows=[[TITLE, "실행 중"], [TITLE, "읽지 않은 응답"]])
+
+    assert shown["pressed"] == f"invoke Hyperlink {TITLE} 실행 중", f"다른 행을 눌렀다: {shown}"
+
+
+_ROW_HUNG = f"사이드바 행 '{TITLE}': invoke 가 듣지 않았다(invoke-hung)."
+
+
+def test_focus_는_행을_누르지_못하면_까닭을_알리고_멈춘다() -> None:
+    shown = _focus(rows=[[TITLE, "실행 중"]], invoke="invoke-hung")
+
+    assert shown.get("error") == _ROW_HUNG, f"누르지 못한 것을 알리지 않았다: {shown}"
+
+
+# `split` 은 앞에 있는 창으로 키를 보내지 않는다. 메뉴가 없을 때 보낸 Esc 는 앞에 있는 세션에 들어가
+# 도는 턴을 끊을 수 있고(대기열 open-session-split-interrupts-new-session), 메뉴에는 `보관`과
+# `삭제`도 있어 Enter 도 위험하다. 메뉴는 패턴으로 펼치고 접으며, 펼쳐졌는지는 그 메뉴를 여는 옵션
+# 버튼의 펼침 상태로 본다. 가짜 앱은 열린 메뉴의 층(0 없음, 1 행 메뉴, 2 하위 메뉴까지)을 센다.
+# `rows` 는 사이드바의 행, `rows_later` 는 메뉴를 한 번 연 뒤의 행(`None` 이면 그대로다), `opens` 는
+# 옵션 버튼과 '다음에서 열기'를 펼친 뒤의 층(0이면 사람이 닫았다), `expand` 는 옵션 버튼을 펼친
+# 결과, `split_item` 은 '분할 보기'가 보이는지, `split_invoke` 는 그것을 누른 결과, `collapses` 는
+# 접기가 듣는지, `readable` 은 버튼의 상태를 읽을 수 있는지, `looks_closed` 는 메뉴가 열렸는데도
+# 버튼이 `Collapsed` 로 읽히는지, `redraws` 는 펼친 뒤 앱이 사이드바를 다시 그려 앞서 잡은 요소가
+# 무효가 되는지, `invoke` 는 붙이지 못한 뒤 행의 링크를 누른 결과다. `keys=` 는 앞에 있는 창으로
+# 보낸 키, `opened_at=` 은 옵션 버튼을 펼칠 때마다의 층이다(0이 아니면 열린 메뉴 위에서 또 펼쳤다).
+_SPLIT = (
+    _SIDEBAR
+    + """
 $global:drawn = 0
+$global:depth = 0
 $global:searches = 0
 $global:collapses = 0
 $global:keys = @()
-$global:pressed = @()
-function Get-ClaudeWindow { 'win' }
+$global:opened = @()
+$global:pressed = ''
+$global:window = New-Window $given.rows
+$win = [pscustomobject]@{}
+$win | Add-Member -MemberType ScriptMethod -Name FindAll -Value {
+    param($scope, $condition) $global:window.FindAll($scope, $condition)
+}
+function Get-ClaudeWindow { $win }
 function Start-Sleep { }
 function Wait-For([scriptblock] $probe, [string] $what, [int] $Seconds) {
     if ($what -like '사이드바 행*') { $global:searches++ }
@@ -1381,65 +1565,75 @@ function Wait-For([scriptblock] $probe, [string] $what, [int] $Seconds) {
     throw "찾지 못했다: $what"
 }
 function Find-ByName($win, [string[]] $names, $type) {
-    if ($type -eq 'Button') {
-        $named = ($names -join '|').Contains($given.title)
-        if ($given.row -and $named) { return "row@$global:drawn" } else { return $null }
-    }
     if ($names -contains '다음에서 열기' -and $global:depth -ge 1) { return 'open-in' }
     $shown = $global:depth -ge 2 -and $given.split_item
     if ($names -contains '분할 보기' -and $shown) { return 'split' }
     return $null
 }
-function Press-Element($el, [string] $key) {
-    if ($el -like 'row@*') {
-        $global:pressed += $global:depth
-        if ($given.redraws) { $global:drawn++ }
-        $global:depth = $given.opens[0]
-    } elseif ($el -eq 'open-in') { $global:depth = $given.opens[1] } else { $global:depth = 0 }
-    'pressed'
-}
 function Get-ExpandState($el) {
-    if (-not $given.readable -or $el -ne "row@$global:drawn") { throw '요소가 무효다' }
+    if (-not $given.readable -or $el.Drawn -ne $global:drawn) { throw '요소가 무효다' }
     if ($global:depth -gt 0 -and -not $given.looks_closed) { 'Expanded' } else { 'Collapsed' }
 }
 function Invoke-PatternTimed($el, [string] $action) {
-    if ($el -ne "row@$global:drawn") { return "$action-error: 요소가 무효다" }
-    $global:collapses++
-    if ($given.collapses) { $global:depth = 0 }
-    'ok'
+    if ("$el $action" -eq 'open-in expand') { $global:depth = $given.opens[1]; return 'ok' }
+    if ("$el $action" -eq 'split invoke') {
+        if ($given.split_invoke -eq 'ok') { $global:depth = 0 }
+        return $given.split_invoke
+    }
+    if ($el.Drawn -ne $global:drawn) { return "$action-error: 요소가 무효다" }
+    switch ("$($el.Kind) $action") {
+        'Button expand' {
+            $global:opened += $global:depth
+            if ($given.expand -ne 'ok') { return $given.expand }
+            if ($given.redraws) { $global:drawn++; $global:window = New-Window $given.rows }
+            if ($null -ne $given.rows_later) { $global:window = New-Window $given.rows_later }
+            $global:depth = $given.opens[0]
+            return 'ok'
+        }
+        'Button collapse' {
+            $global:collapses++
+            if ($given.collapses) { $global:depth = 0 }
+            return 'ok'
+        }
+        'Hyperlink invoke' { $global:pressed = $el.Name; return $given.invoke }
+    }
+    throw "가짜가 모르는 호출: $action $($el.Kind)"
 }
 function Send-Key([string] $key) { $global:keys += $key }
-function Find-RowByTitle {
-    if ($given.focusable) { [pscustomobject]@{ Current = [pscustomobject]@{ Name = 'row' } } }
-}
-function Invoke-Row {
-    if ($given.invoke -eq 'throws') { throw '행이 사라졌다' }
-    $given.invoke
-}
+function Press-Element($el) { Send-Key '{ENTER}' }
 $Title = $given.title
 try { Split-Session } catch { "error=$($_.Exception.Message)" }
 "keys=$($global:keys -join ',')"
 "left=$global:depth"
 "searches=$global:searches"
-"pressed_at=$($global:pressed -join ',')"
+"opened_at=$($global:opened -join ',')"
 "collapses=$global:collapses"
+"pressed=$global:pressed"
 """
+)
 
-_SPLIT_FUNCTIONS = "Find-RowMenuButton,Close-ButtonMenu,Close-RowMenu,Split-Session"
+_SPLIT_FUNCTIONS = (
+    "Find-SessionRow,Use-Pattern,Show-SessionRow,Close-ButtonMenu,Close-RowMenu,Split-Session"
+)
+
+ROW = [TITLE, "실행 중"]
 
 
 def _split(**given: object) -> dict[str, str]:
     app: dict[str, object] = {
         "title": TITLE,
-        "row": True,
+        "header": TITLE,
+        "rows": [*OTHER_ROWS, ROW],
+        "rows_later": None,
         "opens": [1, 2],
+        "expand": "ok",
         "split_item": False,
+        "split_invoke": "ok",
         "collapses": True,
         "readable": True,
         "looks_closed": False,
         "redraws": False,
-        "focusable": False,
-        "invoke": "invoke",
+        "invoke": "ok",
     }
     completed = _call(_SPLIT_FUNCTIONS, _SPLIT, {**app, **given})
     assert completed.returncode == 0, completed.stderr
@@ -1447,75 +1641,90 @@ def _split(**given: object) -> dict[str, str]:
     return {key: value for key, _, value in (line.partition("=") for line in lines)}
 
 
-_NO_BUTTON = f"찾지 못했다: 사이드바 행 '{TITLE}'의 옵션 버튼"
+_NO_ROW = f"찾지 못했다: 사이드바 행 '{TITLE}'"
 _NO_OPEN_IN = "찾지 못했다: '다음에서 열기' 메뉴"
 _NO_SPLIT_ITEM = "찾지 못했다: '분할 보기' 메뉴"
+_EXPAND_HUNG = "사이드바 행의 옵션 메뉴: expand 가 듣지 않았다(expand-hung)."
+_SPLIT_HUNG = "'분할 보기': invoke 가 듣지 않았다(invoke-hung)."
 
 
 @pytest.mark.parametrize(
-    ("given", "pressed_at", "failure"),
+    ("given", "opened_at", "failure"),
     [
-        pytest.param({"row": False}, "", _NO_BUTTON, id="행을_못_찾아_메뉴를_연_적이_없다"),
-        pytest.param({"opens": [0, 0]}, "0,0,0", _NO_OPEN_IN, id="행을_눌렀지만_메뉴가_안_보인다"),
+        pytest.param({"rows": OTHER_ROWS}, "", _NO_ROW, id="행을_못_찾아_메뉴를_연_적이_없다"),
+        pytest.param({"expand": "expand-hung"}, "0,0,0", _EXPAND_HUNG, id="메뉴를_펼치지_못했다"),
+        pytest.param({"opens": [0, 0]}, "0,0,0", _NO_OPEN_IN, id="펼쳤지만_메뉴가_안_보인다"),
         pytest.param(
             {"opens": [1, 0]}, "0,0,0", _NO_SPLIT_ITEM, id="하위_메뉴를_열다_사람이_닫았다"
         ),
         pytest.param({"opens": [1, 1]}, "0,0,0", _NO_SPLIT_ITEM, id="행_메뉴가_남았다"),
         pytest.param({"opens": [1, 2]}, "0,0,0", _NO_SPLIT_ITEM, id="하위_메뉴까지_남았다"),
+        pytest.param(
+            {"split_item": True, "split_invoke": "invoke-hung"},
+            "0,0,0",
+            _SPLIT_HUNG,
+            id="분할_보기를_누르지_못했다",
+        ),
         pytest.param({"collapses": False}, "0", _NO_SPLIT_ITEM, id="메뉴가_접히지_않는다"),
         pytest.param({"readable": False}, "0", _NO_SPLIT_ITEM, id="메뉴의_상태를_읽지_못한다"),
     ],
 )
-def test_split_은_어느_단계에서_실패해도_메뉴를_접으려고_키를_보내지_않는다(
-    given: dict[str, object], pressed_at: str, failure: str
+def test_split_은_어느_단계에서_실패해도_앞에_있는_창으로_키를_보내지_않는다(
+    given: dict[str, object], opened_at: str, failure: str
 ) -> None:
     shown = _split(**given)
 
-    assert shown["keys"] == "", f"실패한 뒤 키를 보냈다: {shown['keys']}"
-    assert shown.get("error", "").endswith(failure), f"다른 단계에서 실패했다: {shown}"
-    assert shown["pressed_at"] == pressed_at, f"누른 횟수가 다르다: {shown['pressed_at']}"
+    said = shown.get("error", "") + shown.get("focus", "").removesuffix(")")
+    assert shown["keys"] == "", f"키를 보냈다: {shown['keys']}"
+    assert said.endswith(failure), f"다른 단계에서 실패했다: {shown}"
+    assert shown["opened_at"] == opened_at, f"펼친 횟수가 다르다: {shown['opened_at']}"
+
+
+_OPENED = "새 세션은 열려 있다. "
+_MENU_LEFT = "연 메뉴가 닫힌 것을 확인하지 못했다. "
 
 
 @pytest.mark.parametrize(
     ("given", "happened"),
     [
-        pytest.param({}, "도 못 찾았다. 새 세션은 열려 있다. ", id="메뉴를_접었다"),
         pytest.param(
-            {"collapses": False},
-            "도 못 찾았다. 새 세션은 열려 있다. 연 메뉴가 닫힌 것을 확인하지 못했다. ",
-            id="메뉴가_접히지_않는다",
+            {"rows": OTHER_ROWS},
+            f"{_NO_ROW} {_OPENED}마지막 오류: {_NO_ROW}",
+            id="행이_없다",
         ),
         pytest.param(
-            {"readable": False},
-            "도 못 찾았다. 새 세션은 열려 있다. 연 메뉴가 닫힌 것을 확인하지 못했다. ",
-            id="메뉴의_상태를_읽지_못한다",
+            {"rows_later": [], "collapses": False},
+            f"{_NO_ROW} {_OPENED}{_MENU_LEFT}마지막 오류: {_NO_SPLIT_ITEM}",
+            id="메뉴가_접히지_않고_행이_사라졌다",
         ),
         pytest.param(
-            {"focusable": True, "invoke": "no-pattern"},
-            "도 누르지 못했다(no-pattern). 새 세션은 열려 있다. ",
+            {"rows_later": [ROW, ROW], "collapses": False},
+            f"사이드바에 제목이 '{TITLE}'인 세션이 2개이고 도는 세션이 2개라 어느 것인지 가를 수 "
+            f"없다. {_OPENED}{_MENU_LEFT}마지막 오류: {_NO_SPLIT_ITEM}",
+            id="메뉴가_접히지_않고_행을_가르지_못하게_됐다",
+        ),
+        pytest.param(
+            {"invoke": "invoke-hung"},
+            f"{_ROW_HUNG} {_OPENED}마지막 오류: {_NO_SPLIT_ITEM}",
             id="행을_누르지_못했다",
-        ),
-        pytest.param(
-            {"focusable": True, "invoke": "throws"},
-            "도 누르지 못했다(오류: 행이 사라졌다). 새 세션은 열려 있다. ",
-            id="행을_누르다_오류가_났다",
         ),
     ],
 )
-def test_split_이_실패를_알리는_글은_메뉴가_남았을_수_있는지까지_말한다(
+def test_split_이_실패를_알리는_글은_두_까닭과_메뉴가_남았을_수_있는지를_말한다(
     given: dict[str, object], happened: str
 ) -> None:
     shown = _split(**given)
 
     said = shown.get("error", "")
-    expected = f"옆 패널에 붙이지 못했고 행 '{TITLE}'{happened}마지막 오류: {_NO_SPLIT_ITEM}"
-    assert said == expected, f"일어난 일과 다르게 알렸다: {said}"
+    assert said == f"옆 패널에 붙이지 못했고 앞에 띄우지도 못했다. {happened}", (
+        f"일어난 일과 다르게 알렸다: {said or shown}"
+    )
 
 
 @pytest.mark.parametrize(
     ("given", "collapses"),
     [
-        pytest.param({"row": False}, "0", id="연_메뉴가_없으면_접지_않는다"),
+        pytest.param({"rows": OTHER_ROWS}, "0", id="연_메뉴가_없으면_접지_않는다"),
         pytest.param({"opens": [1, 0]}, "0", id="사람이_닫은_메뉴는_접지_않는다"),
         pytest.param({"opens": [1, 2]}, "3", id="남은_메뉴는_시도마다_접는다"),
         pytest.param({"redraws": True}, "3", id="버튼이_다시_그려지면_새로_찾아_접는다"),
@@ -1527,7 +1736,8 @@ def test_split_은_남은_메뉴를_접고_세_번까지_다시_시도한다(
     shown = _split(**given)
 
     assert shown["left"] == "0", f"메뉴를 연 채로 남겼다: 층 {shown['left']}"
-    assert shown["searches"] == "3", f"시도한 횟수가 다르다: {shown['searches']}"
+    # 시도 셋과, 붙이지 못한 뒤 앞에 띄우려고 찾는 한 번.
+    assert shown["searches"] == "4", f"찾은 횟수가 다르다: {shown['searches']}"
     assert shown["collapses"] == collapses, f"접은 횟수가 다르다: {shown['collapses']}"
 
 
@@ -1538,31 +1748,33 @@ def test_split_은_남은_메뉴를_접고_세_번까지_다시_시도한다(
         pytest.param({"readable": False}, "0", id="상태를_읽지_못한다"),
     ],
 )
-def test_split_은_메뉴가_닫힌_것을_확인하지_못하면_그_위에서_다시_누르지_않는다(
+def test_split_은_메뉴가_닫힌_것을_확인하지_못하면_다시_펼치지_않고_행을_앞에_띄운다(
     given: dict[str, object], collapses: str
 ) -> None:
-    shown = _split(focusable=True, **given)
+    shown = _split(**given)
 
-    assert shown["pressed_at"] == "0", f"열린 메뉴 위에서 눌렀다: 층 {shown['pressed_at']}"
+    assert shown["opened_at"] == "0", f"열린 메뉴 위에서 펼쳤다: 층 {shown['opened_at']}"
     assert shown["collapses"] == collapses, f"접은 횟수가 다르다: {shown['collapses']}"
+    assert shown["pressed"] == " ".join(ROW), f"행을 앞에 띄우지 않았다: {shown}"
     focus = shown.get("focus", "")
-    assert " via invoke " in focus, f"행을 앞에 띄우지 않았다: {shown}"
-    assert "연 메뉴가 닫힌 것을 확인하지 못했다" in focus, f"남은 메뉴를 알리지 않았다: {focus}"
+    assert " via invoke " in focus, f"행을 앞에 띄웠다고 알리지 않았다: {shown}"
+    assert _MENU_LEFT in focus, f"남은 메뉴를 알리지 않았다: {focus}"
 
 
 # `Close-RowMenu` 의 주석이 적은 "못 보는 것"을 그대로 고정한다. 바라는 동작이 아니라 지금의 한계다.
-def test_split_은_열린_메뉴의_버튼이_닫힌_것으로_읽히면_그_위에서_다시_누른다() -> None:
+def test_split_은_열린_메뉴의_버튼이_닫힌_것으로_읽히면_그_위에서_다시_펼친다() -> None:
     shown = _split(looks_closed=True)
 
-    assert shown["pressed_at"] == "0,2,2", f"한계가 달라졌다: 층 {shown['pressed_at']}"
+    assert shown["opened_at"] == "0,2,2", f"한계가 달라졌다: 층 {shown['opened_at']}"
     assert (shown["keys"], shown["collapses"]) == ("", "0"), f"메뉴를 접으려 했다: {shown}"
 
 
 def test_split_은_분할_보기를_누르면_메뉴를_건드리지_않고_끝난다() -> None:
     shown = _split(split_item=True)
 
-    assert " attempt=1 " in shown.get("split", ""), f"한 번에 붙이지 못했다: {shown}"
-    assert (shown["keys"], shown["collapses"]) == ("", "0"), f"끝난 뒤 메뉴를 건드렸다: {shown}"
+    assert " attempt=1" in shown.get("split", ""), f"한 번에 붙이지 못했다: {shown}"
+    assert (shown["keys"], shown["collapses"]) == ("", "0"), f"키나 접기를 썼다: {shown}"
+    assert shown["pressed"] == "", f"행을 앞에 띄웠다: {shown['pressed']}"
 
 
 def test_앞에_있는_창으로_키를_보내는_자리는_시험이_가짜로_바꾸는_함수_하나다() -> None:
