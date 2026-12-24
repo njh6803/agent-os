@@ -160,6 +160,9 @@ def read_set_file(text: str, previous: EvaluationSetSettings | None) -> FileChec
         if is_settings and not is_first:
             report(number, [Problem(("settings",), "설정 줄은 첫 줄에만 적는다")])
             continue
+        # 앞 줄이 다른 까닭으로 틀렸어도 그 번호는 이미 쓴 것이다
+        item_id = None if is_settings else value.get("id")
+        earlier = lines_of.setdefault(item_id, number) if isinstance(item_id, str) else number
         unstorable = unstorable_path(value)
         if unstorable is not None:
             broken_settings = broken_settings or is_settings
@@ -173,9 +176,6 @@ def read_set_file(text: str, previous: EvaluationSetSettings | None) -> FileChec
             report(number, found)
             continue
         item, found = _item_line(value)
-        # 앞 줄이 다른 까닭으로 틀렸어도 그 번호는 이미 쓴 것이다
-        item_id = value.get("id")
-        earlier = lines_of.setdefault(item_id, number) if isinstance(item_id, str) else number
         if item is not None and earlier != number:
             item, found = None, [Problem(("id",), f"{earlier}번 줄과 항목 번호가 같다")]
         report(number, found)

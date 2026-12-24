@@ -287,7 +287,8 @@ def evaluation_sets_router(*, admin: EvaluationSetAdmin) -> APIRouter:
     async def check_file(body: EvaluationSetFile) -> EvaluationSetFileCheck:
         try:
             checked = await admin.check_file(body.text, body.set_id)
-        except EvaluationSetAbsent:
+        # 판이 없는 것은 바탕 세트를 읽는 사이에 지워진 것이다
+        except (EvaluationSetAbsent, EvaluationSetVersionAbsent):
             raise HTTPException(status_code=404, detail=SET_ABSENT_MESSAGE) from None
         except SetFileTooLarge as error:
             raise _rejected([Problem(("text",), str(error))]) from None

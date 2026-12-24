@@ -147,3 +147,44 @@ Major 1, Minor 2~13, Nit. 판정:
 ```
 
 open-session을 부른다 2026-12-24T06:12:29Z
+
+## 커밋 뒤의 상태(인계로 연 세션, 2026-12-24)
+
+- 지금 제목: `feature/01-evaluation-set-save-and-read-routes`.
+- 커밋 `7b06f419`(`feat!: …(answer-eval 01)`)를 만들었다. pre-commit 전체가 Skipped 없이 Passed였다(pytest 893.5초, web-verify 461.1초). 푸시와 PR은 아직이다. 이 절과 뒤의 일지 줄은 아직 커밋하지 않았다.
+- `origin/dev`에 PR 768(`b728a78d`) 하나가 더 있고 아직 병합하지 않았다. 함께 고친 파일은 없었다(`tools/sibling_overlap.py` 종료 0).
+- 결정: 전체 검사의 실패는 시험의 목록과 가짜를 늘려 고쳤다. 로컬 모델 시험은 사용자 확인("응, 로컬 모델 시험 돌려") 뒤에 돌렸다. 위 "남은 일" 1~6은 끝났고 7만 남았다.
+- 번복·고친 것: 앞 세션의 "남은 일" 1(web verify 빨강)은 고쳐진 상태였고, 러너를 끝까지 돌리자 pytest 75건이 빨갰다(위 "전체 검사의 실패와 고침").
+- 남은 일: (1) `origin/dev` 병합, (2) PR 직전 `coderabbit-review`(밀 주장은 위 "셀프 리뷰" 절의 목록), (3) 푸시와 PR(base dev, 제목에 `!`, "올릴 때 운영자가 손댈 것" 칸, `.github/PULL_REQUEST_TEMPLATE.md`), 로컬 모델 시험의 기록 묶음을 PR 코멘트에도 옮긴다, (4) `merge.md`의 봇 회차와 병합(워크트리에서 병합할 때), (5) 일지 `## 다음`, 회고(retro).
+- 이 PC의 무거운 실행(pytest·vitest·e2e·커밋)은 다른 세션 "커밋 실패 중재 처리"가 한 번에 하나씩 돌리도록 중재한다. 돌리기 전에 그 세션(ListAgents의 이름으로 찾는다)에 "슬롯 요청"을 보내고 "[선택 시험 시작]"이나 "[커밋 시작]"을 받은 뒤 돌리고, 끝나면 "슬롯 반납"을 보낸다. 정적 검사와 편집은 신호 없이 해도 된다.
+- 끝 보고에 적을 것: `tidy-checkouts` 때 `.claude/worktrees/.tidy-trash/portal-login-tickets~~.venv`가 python.exe(pid 47392)가 파일을 쥐어 남았다.
+
+### 인계 지시문(커밋 뒤)
+
+```
+다음 작업: .scratch/answer-eval/issues/01-evaluation-set-save-and-read-routes.md. 평가 세트를 저장하고 읽는 서버 경로를 만든다
+다음 단계: 구현
+어디서: 새 세션. git worktree list에서 그 브랜치가 체크아웃된 자리를 찾아 워크트리면 EnterWorktree(path)로 들어가고 주 체크아웃이면 거기서 잇는다
+시작 프롬프트: /implement .scratch/answer-eval/issues/01-evaluation-set-save-and-read-routes.md
+브랜치: feature/01-evaluation-set-save-and-read-routes
+모델: Sonnet 5.6 / high. 2의 잇는 지시문
+읽을 것: docs/journal/2026-12-24-1511-evaluation-set-routes.md
+이어받을 상태: 인계: 커밋 뒤. 구현·셀프 리뷰·커밋과 검증(전체 검사, -m llm, 관리 e2e, 로컬 모델 시험)은 끝났고 origin/dev 병합, PR 직전 리뷰, 푸시와 PR, 봇 회차, 병합, 일지 다음, 회고가 남았다. 일지의 뒤쪽 줄은 커밋하지 않았다. 무거운 실행(pytest·vitest·e2e·커밋)은 "커밋 실패 중재 처리" 세션에 슬롯을 요청해 신호를 받고 돌린다. 자세한 것은 docs/journal/2026-12-24-1511-evaluation-set-routes.md의 "커밋 뒤의 상태"
+확인할 선행 조건: 없음
+이번 요청 범위: PR과 병합까지
+```
+
+open-session을 부른다 2026-12-24T08:30:14Z
+인계 못함 커밋 뒤: open_session.ps1 이 새 세션 화면에서 폴더 경로를 찾지 못해 지시문을 보내지 않았다(2026-12-24T08:31Z). 이 세션에서 잇는다.
+
+- 위 로컬 모델 시험 기록은 병합 조건에 쓰지 못한다. 기록의 커밋 7ffcae37 과 브랜치 끝의 차이에 adapters/ 가 든다(operations.md 「기록과 유효함」). merge.md 3 대로 마지막 봇 회차 반영 뒤에 비용을 다시 확인받고 돌린다.
+
+## PR 직전 리뷰(coderabbit-review)
+
+- CodeRabbit CLI 0.7.5, `--base origin/dev`, findings 2건(Minor). `Seat: not assigned`(Plan Free)에서도 끝까지 돌았다.
+- 유효(Minor), 고친다: `set_file.py`에서 저장할 수 없는 글자가 든 줄은 번호를 적기 전에 건너뛰어, 뒤의 같은 번호 줄이 중복으로 알려지지 않는다.
+- 오탐: 검사 경로의 `text`를 본문 글자 검사에서 빼라는 지적. 명세 "저장"과 티켓 수용 기준이 422를 정한다.
+- CLI 밖에서 서브에이전트가 본 Minor, 고친다: 파일 검사 중에 바탕 세트가 지워지면 404가 아니라 500이다(`check_file`은 잠금 없이 읽는다).
+- 반영: 시험 둘을 먼저 더해 빨강 둘(중복 줄 누락, 500)을 본 뒤 고쳤다. `uv run pytest -q tests/test_evaluation_sets_http.py` 88 passed, `ruff check`·`ruff format --check`·`pyright` 통과.
+
+open-session 실패 뒤 인계 대신 이 세션에서 이었다.

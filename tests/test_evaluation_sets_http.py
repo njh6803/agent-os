@@ -14,7 +14,7 @@ import json
 from collections.abc import AsyncIterator, Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import anyio
 import pytest
@@ -31,6 +31,7 @@ from tests.test_server import FakePlugins, FakeTrace, IdleTools
 from tools.database_for_tests import ScopedDatabase
 
 from agent_os.adapters.postgres.database import PostgresDatabase, parse_database_url
+from agent_os.adapters.postgres.evaluations import PostgresEvaluationWork
 from agent_os.core.ports import Clock
 from agent_os.evaluation.content import UNSTORABLE_REASON
 from agent_os.evaluation.store import EvaluationStore
@@ -735,6 +736,18 @@ async def test_앞_줄이_다른_까닭으로_틀려도_같은_항목_번호는_
     assert body["items"] == []
 
 
+async def test_앞_줄이_저장할_수_없는_글자로_틀려도_같은_항목_번호는_알린다(
+    client: AsyncClient, editor: dict[str, str]
+) -> None:
+    unstorable = {**ITEM, "request": "값이 0인 글자 \u0000"}
+    body = (await _check(client, editor, _file(unstorable, ITEM))).json()
+    assert [(one["line"], one["field"]) for one in body["problems"]] == [
+        (2, "request"),
+        (3, "id"),
+    ]
+    assert body["items"] == []
+
+
 async def test_첫_줄을_읽지_못하면_읽는_법이_비었다고_따로_말하지_않는다(
     client: AsyncClient, editor: dict[str, str]
 ) -> None:
@@ -851,6 +864,20 @@ async def test_틀린_줄은_앞의_100개까지_싣고_모두_몇_개인지_함
 
 async def test_바탕_세트가_없으면_404다(client: AsyncClient, editor: dict[str, str]) -> None:
     response = await _check(client, editor, _file(ITEM), set_id=str(uuid4()))
+    assert response.status_code == 404
+
+
+async def test_검사하는_사이에_바탕_세트가_지워지면_404다(
+    client: AsyncClient, editor: dict[str, str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    set_id = await _created(client, editor)
+
+    # 세트의 줄을 읽은 뒤 판을 읽기 전에 지워진 것을 포트에서 흉내 낸다
+    async def gone(work: PostgresEvaluationWork, set_id: UUID, version: int) -> None:
+        return None
+
+    monkeypatch.setattr(PostgresEvaluationWork, "find_version", gone)
+    response = await _check(client, editor, _file(ITEM), set_id=set_id)
     assert response.status_code == 404
 
 
