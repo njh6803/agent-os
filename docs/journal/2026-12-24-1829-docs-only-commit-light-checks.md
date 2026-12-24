@@ -63,8 +63,8 @@
 
 ## 남은 것
 
-1. 시험은 하나라도 중재 세션("커밋 실패 중재 처리")에 차례를 청하고 신호를 받은 뒤 돌린다. 선택 시험(새 시험 세 파일, `repo_docs` 마커 전부, 변이 `docs_only_commit_mutations.toml`)을 청해 두었다
-2. 커밋한다. 이어 일지만 바꾼 커밋의 시간과 망가진 문서 셋의 빨강을 보고, PR을 연다(사용자가 커밋과 PR까지 하라고 했다)
+1. 이 일지와 티켓의 done과 ADR 0035에 더한 걸린 시간은 이어받은 세션이 문서만의 커밋 하나로 올린다. 그 전에 `git fetch origin` 뒤 `git log HEAD..origin/dev`가 비어 `origin/dev`는 그대로 `9e2e58d8`이고, `tools/sibling_overlap.py`가 번호 겹침이 없다고 찍은 것을 손으로 봤다(함께 고친 파일은 PR 772의 `CLAUDE.md`, `docs/constitution/README.md`, `pyproject.toml`). 커밋과 시험은 하나라도 중재 세션("커밋 실패 중재 처리")에 차례를 청하고 "[커밋 시작]"을 받은 뒤 돌린다
+2. 푸시하고 base `dev`로 PR을 연다. 그 뒤는 `merge.md` 2다
 3. 병합 뒤 `implement` 스킬의 전체 검사 단계를 빼는 것과 문서만 바꾼 PR의 CI를 줄이는 ADR 초안은 세션 "개발 속도 저하와 커밋 속도"가 맡았다. 이 PR에 넣지 않고 다음 지시문에서도 뺀다
 
 ## 셀프 리뷰 (이어받은 세션)
@@ -207,6 +207,12 @@ ruff check와 format, pyright, 변이 표 둘의 `--check`, `check_instructions`
 - 커밋 전에 `origin/dev`(`9e2e58d8`)로 앞당겼다. 겹친 파일은 `.scratch/harness/probes/README.md` 하나였고 충돌은 없었다
 - 스테이지한 뒤 `tools/mutate.py --staged`를 먼저 쳐서 변이 표의 문제 셋을 커밋 전에 찾았다. 하나는 표지(`expect_output`)가 없었고, 둘은 이 브랜치가 고친 줄을 옛 원문으로 가리켰다. 고친 뒤 셋을 돌려 모두 빨강을 봤다
 - 첫 커밋 `1ca96308`은 코드가 들어 전부 돌았고 모두 통과했다(23:07~23:18). 긴 것은 pytest 564.8초, web-verify 447.9초, run-hooks 69.5초다
+- 둘째 커밋 `5c894500`은 이 일지 한 파일만 바꿨다. 러너가 줄였다고 찍고 `web-verify`를 `Deferred to CI`로 적었다. 훅 전부를 더해 1분 30초, 그 가운데 pytest가 67.6초, run-hooks가 45.9초다
+- 망가뜨린 문서를 하나씩 스테이지하고 `uv run python tools/run_checks.py --commit`을 쳤다. 커밋은 하지 않고 되돌렸다. 셋 다 종료 코드 1이고 pytest만 빨강이다
+  - 어긋난 일지 이름(`2026-12-24-1-wrong-name.md`): `test_이_저장소의_일지_이름은_규칙을_지킨다`, 64.3초
+  - 없는 이력 제목을 가리킨 ADR 포인터(0035의 17행): `test_이_저장소의_ADR_포인터는_전부_이력_제목과_맞는다`, 133.6초
+  - 라벨 줄이 없는 대기열 항목(`zz-broken-probe.md`): `tests/test_retro_queue_names.py`의 둘, 65.0초
+- 133.6초의 까닭을 보려고 같은 ADR 상태에서 문서 시험만 다시 돌리니 52.15초였다. 문서 탓은 아니고 까닭은 찾지 못했다. 그때 함께 돈 pyright와 run-hooks의 시간은 다른 두 번과 같았다
 
 ## 앞 세션의 인계 지시문
 
@@ -228,3 +234,22 @@ ruff check와 format, pyright, 변이 표 둘의 `--check`, `check_instructions`
 ## 인계
 
 open-session을 부른다 2026-12-24T09:30:30Z
+
+## 구현 세션의 인계
+
+구현과 커밋 둘까지 한 세션(제목 `chore/docs-only-commit-light-checks`)이 커밋 뒤의 인계 계기를 받아 넘겼다.
+
+```
+다음 작업: .scratch/harness/issues/docs-only-commit-light-checks.md. 문서만 바꾼 커밋은 문서를 읽는 시험만 돌리게 한 구현을 문서 커밋 하나로 마무리하고 PR을 연다
+다음 단계: 구현
+어디서: 새 세션. git worktree list에서 그 브랜치가 체크아웃된 자리를 찾아 워크트리면 EnterWorktree(path)로 들어가고 주 체크아웃이면 거기서 잇는다
+시작 프롬프트: 문서만 바꾼 커밋의 검사 줄이기를 커밋하고 PR까지 진행한다
+브랜치: chore/docs-only-commit-light-checks
+모델: Opus 5.6 / xhigh. 2의 잇는 지시문
+읽을 것: docs/journal/2026-12-24-1829-docs-only-commit-light-checks.md의 "남은 것"과 "시험을 돌린 결과"
+이어받을 상태: 인계: 커밋 뒤. 구현 커밋과 일지 커밋까지 했고 푸시와 PR은 아직이다. 커밋하지 않은 문서 셋(일지, 티켓의 done, ADR 0035의 실측값)을 문서만의 커밋 하나로 올린 뒤 푸시하고 base dev로 PR을 연다. PR 본문은 C:/Users/User/AppData/Local/Temp/claude/s/308695415356/scratchpad/pr_body.md에 다 채워 두었다. 일지는 docs/journal/2026-12-24-1829-docs-only-commit-light-checks.md
+확인할 선행 조건: 커밋과 시험은 세션 "커밋 실패 중재 처리"(local_617377f8-ccf1-44d9-96f4-1f02ffebb2a0)에 SendMessage로 "슬롯 요청"을 보내 "[커밋 시작]"을 받은 뒤 돌리고, 끝나면 "슬롯 반납"을 보낸다. 이 세션의 차례는 반납했다. 구현 커밋 뒤에 dev가 움직였는지와 sibling_overlap은 다시 보지 않았다
+이번 요청 범위: PR까지. 사용자의 말은 "커밋하고 PR까지 진행해줘"이고 병합은 따로 말하지 않았다
+```
+
+open-session을 부른다 2026-12-24T14:28:13Z
