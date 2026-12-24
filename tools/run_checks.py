@@ -15,11 +15,18 @@ ADR 0005 의 2026-10-07 이력). 그래서
 하나다. CI 는 잡마다 명령을 직접 돈다(`.github/workflows/ci.yml`).
 
 pytest 는 pytest-xdist 로 논리 CPU 수의 절반만큼 프로세스를 나눠 돈다(ADR 0035). 함께 띄운 뒤에도
-한 프로세스 pytest 가 가장 긴 막대라, 문서만 바꾼 커밋도 약 11.5분 걸렸다(대기열 309). 나누는
+한 프로세스 pytest 가 가장 긴 막대라, 그때는 문서만 바꾼 커밋도 약 11.5분 걸렸다(대기열 309). 나누는
 자리는 이 러너뿐이다. 손으로 치는 `uv run pytest`, `tools/mutate.py` 가 띄우는 pytest, LLM
 테스트(`-m llm`), CI 는 한 프로세스로 돈다. 그래서 테스트끼리 부딪혀서 나는 실패는 이 러너에서만
 나고, CI 의 빨강과 따로 읽는다. 변경을 마치고 손으로 전체를 볼 때도 이 러너를 친다(ADR 0035 이력
 2026-10-19).
+
+문서만 바꾼 커밋. pre-commit 은 `--commit` 을 붙여 부르고, 그때만 커밋에 들 파일(색인과 `HEAD` 의
+차이)을 본다. 모두 문서(`tools/repo_docs.py` 의 `is_document`)면 pytest 는 `repo_docs` 마커의 시험만
+프로세스 둘로 돌리고 `web-verify` 는 돌리지 않은 채 `Deferred to CI` 로 찍는다. 전체 시험은 PR 마다
+CI 가 돌리고 빨가면 병합이 막힌다(ADR 0035 이력 2026-12-24). 하나라도 문서가 아니거나, 바뀐 파일이
+없거나, git 이 답하지 못하면 전부 돌린다. 손으로 치는 러너는 `--commit` 이 없어 언제나 전부 돌린다.
+줄인 검사는 데이터베이스를 쓰지 않아 테스트 컨테이너도 챙기지 않는다.
 
 통과한 검사는 한 줄을, 실패한 검사는 그 줄 뒤에 모은 출력(stdout 과 stderr)을 끝난 차례로 찍는다.
 하나라도 실패하면 1로 끝난다. pre-commit 의 `SKIP` 을 같은 id 로 읽어, `SKIP=pytest git commit` 이
@@ -48,7 +55,11 @@ pytest 작업 프로세스 여덟이 일을 받지 못한 채 약 11시간 남�
 줄을 찍은 뒤 pytest 를 띄운다. 그 뒤의 판정은 pytest 의 setup 오류가 한다(ADR 0066, 명세
 postgres-foundation "러너가 테스트 컨테이너를 띄우는 길"). `SKIP=pytest` 면 보지 않는다.
 
-못 보는 것: 제한 안에서 멈춘 검사는 제한까지 러너를 붙잡는다. 시간 제한과 Ctrl-C 의 테스트가
+못 보는 것: 문서만 바꾼 커밋의 앞 커밋이 전체 검사를 지났는지는 보지 않는다. 기준 브랜치를 충돌
+없이 합친 커밋에는 pre-commit 이 돌지 않아, 그 위에 문서만 커밋하면 합친 코드는 CI 가 처음 본다.
+코드를 담은 커밋을 문서만 더해 `git commit --amend` 로 고쳐 쓸 때도 고치기 전 커밋과의 차이만 보여
+줄인다. 앞 커밋이 전체 검사를 지났으면 잃는 것이 없고, `SKIP` 으로 건너뛴 커밋이면 CI 가 처음 본다.
+제한 안에서 멈춘 검사는 제한까지 러너를 붙잡는다. 시간 제한과 Ctrl-C 의 테스트가
 윈도우의 `taskkill /T` 길은 이 PC 에서 재고, POSIX 의 프로세스 그룹 길은 CI 의 Linux 에서 잰다.
 그룹을 떠난 손자(제 세션을 새로 연 것)는 POSIX 에서 끝내지 못한다. CPU 가
 넷보다 적은 기계에서 함께 띄운 것이 차례로 돈 것보다 느린지는 재지 않았다. Windows 의
@@ -61,6 +72,7 @@ postgres-foundation "러너가 테스트 컨테이너를 띄우는 길"). `SKIP=
 
 from __future__ import annotations
 
+import argparse
 import asyncio
 import contextlib
 import os
@@ -72,7 +84,7 @@ import threading
 import time
 from collections.abc import Callable, Mapping, Sequence
 from concurrent.futures import Future, ThreadPoolExecutor, as_completed
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import BinaryIO
 
@@ -85,6 +97,7 @@ from tools.database_for_tests import (  # noqa: E402
     resolve_address,
     server_problem,
 )
+from tools.repo_docs import MARKER, is_document  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 _NAME_WIDTH = 40
@@ -97,6 +110,15 @@ _DRAIN_SECONDS = 10  # 끝낸 뒤 남은 출력을 기다리는 시간
 # 시간은 막지 않아, 호출에도 제한을 따로 둔다(명세 postgres-foundation).
 COMPOSE_UP = tuple("docker compose -f compose.test.yaml up -d --wait --wait-timeout 60".split())
 COMPOSE_UP_SECONDS = 180
+GIT_SECONDS = 60
+# 명령줄의 `-m` 은 `pyproject.toml` 의 `addopts` 에 있는 `-m` 을 덮어쓴다. 그래서 LLM 마커를 빼는
+# 조건을 함께 적는다. 두 식이 갈리면 `tests/tools/test_run_checks.py` 가 빨개진다
+DOCUMENT_TESTS = f"{MARKER} and not llm and not llm_widget and not llm_portal and not llm_local"
+# 문서 시험의 프로세스 수. 프로세스마다 시험 파일 전부를 모으므로 고른 시험이 적으면 많이 나눌수록
+# 느리다. 여덟이면 131.6초, 둘이면 53.1초였다(ADR 0035 이력 2026-12-24)
+DOCUMENT_WORKERS = 2
+# 문서만 바꾼 커밋에서 돌리지 않고 CI 에 맡기는 검사
+DEFERRED_FOR_DOCUMENTS = ("web-verify",)
 
 
 @dataclass(frozen=True)
@@ -125,6 +147,10 @@ def pytest_workers(cpu_count: int | None) -> int:
     return max(1, (cpu_count or 1) // 2)
 
 
+def pytest_command(workers: int, *selection: str) -> tuple[str, ...]:
+    return ("uv", "run", "pytest", "-q", "-n", str(workers), *selection)
+
+
 def pyright_checks(platform: str) -> tuple[Check, ...]:
     """pyright 검사. 리눅스가 아니면 `--pythonplatform Linux` 로 한 번 더 돈다.
 
@@ -143,7 +169,7 @@ def pyright_checks(platform: str) -> tuple[Check, ...]:
 CHECKS: tuple[Check, ...] = (
     *pyright_checks(sys.platform),
     Check("lint-imports", ("uv", "run", "lint-imports")),
-    Check("pytest", ("uv", "run", "pytest", "-q", "-n", str(pytest_workers(os.cpu_count())))),
+    Check("pytest", pytest_command(pytest_workers(os.cpu_count()))),
     Check("check-instructions", ("uv", "run", "python", "tools/check_instructions.py")),
     Check("check-type-escapes", ("uv", "run", "python", "tools/check_type_escapes.py")),
     Check("run-hooks", ("uv", "run", "python", "tools/run_hooks.py")),
@@ -156,6 +182,52 @@ CHECKS: tuple[Check, ...] = (
     ),
     Check("web-verify", ("pnpm", "-C", "web", "verify")),
 )
+
+
+@dataclass(frozen=True)
+class Plan:
+    """이번에 돌릴 검사, CI 에 맡긴 검사의 id, 줄였을 때 먼저 찍을 한 줄."""
+
+    checks: tuple[Check, ...]
+    deferred: tuple[str, ...] = ()
+    notice: str | None = None
+
+
+def committed_paths(root: Path) -> tuple[str, ...] | None:
+    """커밋에 들 파일(색인과 `HEAD` 의 차이). 이름 바꾸기는 지움과 더함 둘로 낸다. git 이 답하지
+    못하면 `None`. 일부만 커밋할 때 git 이 준 임시 색인(`GIT_INDEX_FILE`)을 그대로 본다."""
+    try:
+        done = subprocess.run(
+            "git diff-index --cached --name-only --no-renames -z HEAD --".split(),
+            cwd=root,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            check=False,
+            timeout=GIT_SECONDS,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    if done.returncode != 0:
+        return None
+    return tuple(os.fsdecode(path) for path in done.stdout.split(b"\0") if path)
+
+
+def plan_for(paths: Sequence[str] | None) -> Plan:
+    """커밋에 문서만 들었으면 줄인 검사, 아니면 전부. 바뀐 파일이 없거나 모르면(`None`) 전부다."""
+    if not paths or not all(is_document(path) for path in paths):
+        return Plan(CHECKS)
+    checks = tuple(
+        replace(check, command=pytest_command(DOCUMENT_WORKERS, "-m", DOCUMENT_TESTS))
+        if check.id == "pytest"
+        else check
+        for check in CHECKS
+        if check.id not in DEFERRED_FOR_DOCUMENTS
+    )
+    notice = (
+        f"문서만 바꾼 커밋이라(파일 {len(paths)}개) pytest 는 {MARKER} 마커의 시험만 돌리고"
+        f" {', '.join(DEFERRED_FOR_DOCUMENTS)} 는 CI 에 맡깁니다(ADR 0035)."
+    )
+    return Plan(checks, DEFERRED_FOR_DOCUMENTS, notice)
 
 
 def skipped_ids(environ: Mapping[str, str]) -> frozenset[str]:
@@ -394,14 +466,29 @@ def run(checks: Sequence[Check], environ: Mapping[str, str], cwd: Path, out: Bin
     return 1 if failed else 0
 
 
-def main() -> int:
-    if "pytest" not in skipped_ids(os.environ):
+def main(argv: Sequence[str] = ()) -> int:
+    parser = argparse.ArgumentParser(
+        description="검사를 함께 띄우고 결과를 모은다. 인자가 없으면 언제나 전부 돌린다.",
+        allow_abbrev=False,
+    )
+    parser.add_argument(
+        "--commit",
+        action="store_true",
+        help="pre-commit 이 붙인다. 커밋에 문서만 들었으면 검사를 줄인다",
+    )
+    plan = plan_for(committed_paths(ROOT)) if parser.parse_args(argv).commit else Plan(CHECKS)
+    if plan.notice is not None:
+        sys.stdout.buffer.write(f"{plan.notice}\n".encode())
+        for check_id in plan.deferred:
+            sys.stdout.buffer.write(status_line(check_id, "Deferred to CI"))
+        sys.stdout.buffer.flush()
+    elif "pytest" not in skipped_ids(os.environ):
         line = prepare_test_database(os.environ, answers=database_answers, bring_up=docker_up)
         if line is not None:
             sys.stdout.write(f"{line}\n")
             sys.stdout.flush()
-    return run(CHECKS, os.environ, ROOT, sys.stdout.buffer)
+    return run(plan.checks, os.environ, ROOT, sys.stdout.buffer)
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(sys.argv[1:]))

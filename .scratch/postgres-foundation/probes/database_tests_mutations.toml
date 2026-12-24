@@ -191,8 +191,8 @@ expect = "red"
 expect_output = ["At index 1 diff: ['챙긴 1번째']"]
 [[mutation.edit]]
 file = "tools/run_checks.py"
-old = '''    if "pytest" not in skipped_ids(os.environ):'''
-new = '''    if True:'''
+old = '''    elif "pytest" not in skipped_ids(os.environ):'''
+new = '''    elif True:'''
 
 [[mutation]]
 name = "CI 의 PostgreSQL 이미지 digest 만 다르다"

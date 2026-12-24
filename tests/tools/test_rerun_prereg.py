@@ -127,40 +127,48 @@ def test_표를_둔_모듈은_모두_대조에_든다() -> None:
     assert having == sorted(module for module, _ in TABLES)
 
 
+@pytest.mark.repo_docs
 def test_이_저장소의_사전_등록_절이_표의_값을_모두_든다() -> None:
     assert _빠진_줄(_이_저장소의_절()) == [], (
         "사전 등록 절에 없거나 값이 다른 상수(코드가 바뀌었으면 결과를 보기 전인지 본다)"
     )
 
 
+@pytest.mark.repo_docs
 def test_이_저장소의_사전_등록_절의_상수_줄은_모두_표에_있다() -> None:
     assert _남는_줄(_이_저장소의_절()) == []
 
 
+@pytest.mark.repo_docs
 def test_이_저장소의_사전_등록_절의_상수_줄은_한_번씩이다() -> None:
     assert _겹친_줄(_이_저장소의_절()) == []
 
 
+@pytest.mark.repo_docs
 def test_값이_바뀐_상수를_잡는다() -> None:
     line = _기대한_줄()[0]
     changed = _이_저장소의_절().replace(f"\n{line}\n", f"\n{line}0\n", 1)
     assert _빠진_줄(changed) == [line]
 
 
+@pytest.mark.repo_docs
 def test_표에_없는_상수_줄을_잡는다() -> None:
     extra = "rerun_files.NOT_IN_TABLE = 1"
     assert _남는_줄(_이_저장소의_절() + f"\n{extra}\n") == [extra]
 
 
+@pytest.mark.repo_docs
 def test_두_번_적은_상수_줄을_잡는다() -> None:
     line = _기대한_줄()[0]
     assert _겹친_줄(_이_저장소의_절() + f"\n{line}\n") == [line]
 
 
+@pytest.mark.repo_docs
 def test_판정_도구의_해시가_이_저장소의_사전_등록_절과_맞는다() -> None:
     assert prereg_problem(PREREG_README.read_text(encoding="utf-8"), PREREG_SHA256) is None
 
 
+@pytest.mark.repo_docs
 def test_절의_글이_한_글자_바뀌면_해시가_맞지_않는다() -> None:
     text = PREREG_README.read_text(encoding="utf-8")
     section = _이_저장소의_절()
@@ -173,6 +181,7 @@ def test_구간은_5와_95_백분위다() -> None:
     assert percentile_ci([float(i) for i in range(101)]) == (5.0, 95.0)
 
 
+@pytest.mark.repo_docs
 @pytest.mark.parametrize(("heading", "name"), _LISTS)
 def test_이_저장소의_사전_등록_절의_목록은_커밋한_파일과_같다(heading: str, name: str) -> None:
     path = PREREG_README.parent / name
