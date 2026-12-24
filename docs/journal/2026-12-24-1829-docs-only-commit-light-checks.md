@@ -64,7 +64,8 @@
 ## 남은 것
 
 1. 이 일지와 티켓의 done과 ADR 0035에 더한 걸린 시간은 이어받은 세션이 문서만의 커밋 하나로 올린다. 그 전에 `git fetch origin` 뒤 `git log HEAD..origin/dev`가 비어 `origin/dev`는 그대로 `9e2e58d8`이고, `tools/sibling_overlap.py`가 번호 겹침이 없다고 찍은 것을 손으로 봤다(함께 고친 파일은 PR 772의 `CLAUDE.md`, `docs/constitution/README.md`, `pyproject.toml`). 커밋과 시험은 하나라도 중재 세션("커밋 실패 중재 처리")에 차례를 청하고 "[커밋 시작]"을 받은 뒤 돌린다
-2. 푸시하고 base `dev`로 PR을 연다. 그 뒤는 `merge.md` 2다
+   - 했다. 커밋 `bacea87f`이고, 푸시한 뒤 base `dev`로 PR 774를 열었다
+2. PR 774의 `merge.md` 2(봇 회차)부터 병합까지. 첫 회차는 받았다(아래 "봇 회차 첫째")
 3. 병합 뒤 `implement` 스킬의 전체 검사 단계를 빼는 것과 문서만 바꾼 PR의 CI를 줄이는 ADR 초안은 세션 "개발 속도 저하와 커밋 속도"가 맡았다. 이 PR에 넣지 않고 다음 지시문에서도 뺀다
 
 ## 셀프 리뷰 (이어받은 세션)
@@ -253,3 +254,98 @@ open-session을 부른다 2026-12-24T09:30:30Z
 ```
 
 open-session을 부른다 2026-12-24T14:28:13Z
+
+## PR을 연 세션의 인계
+
+문서 커밋과 푸시와 PR까지 한 세션(제목 `chore/docs-only-commit-light-checks`)이 PR 연 뒤의 인계 계기를 받아 넘겼다.
+
+- 셋째 커밋 `bacea87f`는 문서 셋만 바꿨다. `time git commit`이 1분 31.7초를 찍었고, 러너의 출력에서 pytest 68.8초, run-hooks 48.4초, `web-verify`는 `Deferred to CI`인 것을 손으로 봤다
+- 요청 범위를 "PR까지"로 받았지만 인계하지 않는 때로 보지 않았다. PR을 연 세션이 병합까지 묻지 않고 하는 것이 `merge.md` 5의 규약이고, 사용자가 2026-10-15에 "PR 열어"만 말한 때에도 그렇다고 짚었다(세션 메모리 `merge-without-asking`)
+- `git commit`과 `git fetch`가 `git prune`을 권하는 경고를 냈다. 다른 세션의 것까지 지울 수 있어 치지 않았다
+
+```
+다음 작업: .scratch/harness/issues/docs-only-commit-light-checks.md. 문서만 바꾼 커밋은 문서를 읽는 시험만 돌리게 한 PR 774의 봇 리뷰를 반영하고 병합한다
+다음 단계: PR 반영·병합
+어디서: 새 세션. git worktree list에서 그 브랜치가 체크아웃된 자리를 찾아 워크트리면 EnterWorktree(path)로 들어가고 주 체크아웃이면 거기서 잇는다
+시작 프롬프트: 문서만 바꾼 커밋의 검사 줄이기를 커밋하고 PR까지 진행한다
+브랜치: chore/docs-only-commit-light-checks
+모델: Sonnet 5.6 / high. 2의 잇는 지시문
+읽을 것: docs/journal/2026-12-24-1829-docs-only-commit-light-checks.md의 "남은 것"과 "PR 직전 리뷰"
+이어받을 상태: 인계: PR 연 뒤. PR 774를 열었고 merge.md 2(봇 회차)부터 한다. 첫 @coderabbitai review 코멘트도 새 세션이 남긴다. 일지의 이 인계 절과 "남은 것"은 커밋하지 않은 변경으로 워크트리에 있다. 반영 커밋이나 마무리 일지 커밋에 함께 싣는다. 일지는 docs/journal/2026-12-24-1829-docs-only-commit-light-checks.md. 병합 뒤 implement 스킬의 전체 검사 단계를 빼는 것과 문서만 바꾼 PR의 CI를 줄이는 ADR 초안은 세션 "개발 속도 저하와 커밋 속도"의 몫이라 다음 지시문에서 뺀다
+확인할 선행 조건: 커밋과 시험은 세션 "커밋 실패 중재 처리"(local_617377f8-ccf1-44d9-96f4-1f02ffebb2a0)에 SendMessage로 "슬롯 요청"을 보내 "[커밋 시작]"을 받은 뒤 돌리고, 끝나면 "슬롯 반납"을 보낸다. 앞 세션의 차례는 반납했다
+이번 요청 범위: PR까지. 사용자의 말은 "커밋하고 PR까지 진행해줘"이고 병합은 따로 말하지 않았다. 병합은 merge.md 5의 규약대로 묻지 않고 한다
+```
+
+open-session을 부른다 2026-12-24T14:47:51Z
+
+## 봇 회차 첫째
+
+PR 774의 봇 회차를 맡은 세션(제목 `chore/docs-only-commit-light-checks`)이 적는다.
+
+> 사용자: 병합까지
+
+리뷰 반영을 하던 중에 왔다.
+
+- CI는 `llm`(건너뜀)을 빼고 모두 통과했다. claude-review는 지적이 없었다
+- 첫 `@coderabbitai review`(14:49:52Z)는 무료 리뷰 한도에 걸려 리뷰가 없었고, 15:05:21Z에 다시 남겨 리뷰를 받았다. Critical·Major는 없고 Minor 다섯이다(인라인 둘, 추가 셋). CodeRabbit의 남은 무료 리뷰는 0건이고 시간당 1건이라, 다음 푸시의 리뷰는 한 시간 안에는 받기 어렵다
+- 고친 것 셋. `operations.md`와 `tech.md`의 "논리 CPU 수의 절반만큼"에 문서만 바꾼 커밋의 줄인 검사는 둘이라고 더했다(`tech.md`는 지적에 없던 같은 문장이다). ADR 0066의 바뀜 표시를 바뀐 문장 묶음의 끝("Docker가 꺼져 있으면 …" 뒤)으로 옮겼다. `KICKOFF.md`의 줄임을 걷는 절차에 pre-commit `entry`를 단언하는 `test_run_checks.py`의 시험도 고친다고 더했다
+- 보류 둘(PR 코멘트에 까닭을 남긴다. 아직 남기지 않았다)
+  - `child_docs_reads.py`의 `clean` 판정. teardown 오류는 시험 본문이 돈 뒤에 나므로 본문의 읽기 기록은 온전하다고 본다(코드를 읽은 것). 판정 기준은 독스트링의 "돌지 못한 시험이 있으므로 측정이 아니다"이고 setup과 수집 오류를 거른다. 프로브를 다시 돌리지 않았다. 이 보류는 다음 셀프 리뷰에서 거뒀다(아래 "셀프 리뷰 (CodeRabbit 반영)")
+  - `.claude/rules/tests.md`에 마커 누락을 잡는 실행 범위를 적으라는 것. 새 시험을 더하는 커밋은 `.py`가 바뀌어 전부 돈다
+- `tools/check_adr_pointers.py`는 0으로 끝났다. 셀프 리뷰(`/code-review HEAD`, 커밋하지 않은 변경)는 부른 직후 인계 계기가 와서 새 세션이 한다. 커밋과 푸시는 아직이다
+- `git fetch origin` 뒤 `origin/dev`는 `9e2e58d8` 그대로였고 `sibling_overlap`은 번호 겹침이 없었다(14:50Z 무렵). PR 772가 `CLAUDE.md`, `docs/constitution/README.md`, `pyproject.toml`을 함께 고쳤다
+
+## 봇 회차 세션의 인계
+
+셀프 리뷰 직전의 인계 계기를 받아 넘긴다. 이 세션의 제목은 바꾸기 전 `chore/docs-only-commit-light-checks`다.
+
+```
+다음 작업: .scratch/harness/issues/docs-only-commit-light-checks.md. 문서만 바꾼 커밋은 문서를 읽는 시험만 돌리게 한 PR 774의 CodeRabbit 반영분을 셀프 리뷰·커밋·푸시하고 병합한다
+다음 단계: PR 반영·병합
+어디서: 새 세션. git worktree list에서 그 브랜치가 체크아웃된 자리를 찾아 워크트리면 EnterWorktree(path)로 들어가고 주 체크아웃이면 거기서 잇는다
+시작 프롬프트: 문서만 바꾼 커밋의 검사 줄이기를 커밋하고 PR까지 진행한다
+브랜치: chore/docs-only-commit-light-checks
+모델: Sonnet 5.6 / high. 2의 잇는 지시문
+읽을 것: docs/journal/2026-12-24-1829-docs-only-commit-light-checks.md의 "봇 회차 첫째"와 "남은 것"
+이어받을 상태: 인계: 셀프 리뷰 직전. CodeRabbit 첫 회차의 Minor 다섯 가운데 셋을 고친 변경과 일지가 워크트리에 커밋하지 않은 채 있다. /code-review HEAD(커밋하지 않은 변경만)부터 하고, 커밋·푸시하며 보류 둘의 까닭을 PR 코멘트에 남긴 뒤 merge.md 2(봇 회차)를 잇는다. CodeRabbit의 남은 무료 리뷰는 0건이고 시간당 1건이다. 병합 뒤 implement 스킬의 전체 검사 단계를 빼는 것과 문서만 바꾼 PR의 CI를 줄이는 ADR 초안은 세션 "개발 속도 저하와 커밋 속도"의 몫이라 다음 지시문에서 뺀다. 일지는 docs/journal/2026-12-24-1829-docs-only-commit-light-checks.md
+확인할 선행 조건: 커밋과 시험은 세션 "커밋 실패 중재 처리"(local_617377f8-ccf1-44d9-96f4-1f02ffebb2a0)에 SendMessage로 "슬롯 요청"을 보내 "[커밋 시작]"을 받은 뒤 돌리고, 끝나면 "슬롯 반납"을 보낸다. 앞 세션은 차례를 청하지 않았다
+이번 요청 범위: PR과 병합까지. 사용자의 말은 "커밋하고 PR까지 진행해줘"였고 봇 회차 세션에 "병합까지"라고 더 말했다. 병합은 merge.md 5의 규약대로 묻지 않고 한다
+```
+
+open-session을 부른다 2026-12-24T15:16:53Z
+
+## 셀프 리뷰 (CodeRabbit 반영)
+
+인계를 받은 세션(제목 `chore/docs-only-commit-light-checks`)이 `/code-review HEAD`를 커밋하지 않은 변경에 돌렸다. 범위는 base `bacea87f`, 파일 5개, 커밋 0개, 미추적 0개다. 두 서브에이전트는 시험을 돌리지 않았다.
+
+### 표준 축의 보고 (Critical·Major 없음, Minor 다섯, Nit 셋)
+
+- ADR 0035 본문의 "프로세스 수" 문장에 바뀜 표시가 없다
+- ADR 0066 결정의 "pre-commit 러너, CI)에 든다"도 같은 후보다
+- 일지의 인용이 프로브 독스트링과 다르다("있으면" 대 "있으므로")
+- `KICKOFF.md`의 걷기 절차에서 DB 시험이 없고 줄임은 쓰는 갈래에 `_spy_main`의 `prepare_test_database`가 빠졌다
+- `operations.md`의 "러너는 pytest 검사를 띄우기 전에 컨테이너가 답하는지 보고"가 문서 커밋에서는 거짓이다
+- Nit: `KICKOFF.md`가 `test_run_checks.py`에 `tools.repo_docs` import가 있다고 적었다(없다), "줄인 검사는 둘"이 검사 두 개로 읽힌다, "남은 것" 2가 낡았다
+
+### 명세 축의 보고 (Critical·Major 없음, Minor 셋, Nit 둘, 범위 넘침 없음)
+
+- `child_docs_reads.py`의 `clean` 판정 보류는 근거가 부족하다. 다른 원인의 teardown 오류와 종료 코드를 보지 않는다
+- 첫 회차의 보류는 `operations.md` 리뷰 파이프라인 4대로 티켓이 있어야 코멘트로 닫을 수 있다
+- ADR 0035의 바뀜 표시 누락, 일지의 인용(표준 축과 같다)
+- `.claude/rules/tests.md`에 실행 범위를 적으라는 지적의 보류는 타당하다
+
+### 고친 것
+
+- 문서 프로세스 수를 "프로세스 둘"로 적고, `operations.md`에 문서 커밋은 컨테이너를 챙기지 않는다고 더했다
+- ADR 0035와 ADR 0066 결정 문장에 바뀜 표시를 하나씩 달았다
+- `KICKOFF.md`의 걷기 절차에 `_spy_main`의 두 줄을 더하고, 없는 import를 뺐다
+- `child_docs_reads.py`의 측정 판정을 좁혔다. 집계 줄의 오류 수가 마커 오류의 수와 같고 종료 코드가 0이나 1일 때만 측정이다. 프로브 README에 이 판으로 전체를 다시 돌리지 않았다고 적었다
+- 일지의 인용과 "남은 것" 2
+
+### 남긴 것과 이유
+
+- `.claude/rules/tests.md`에 마커 누락을 잡는 실행 범위를 적으라는 지적은 오탐으로 본다. 새 시험을 더하는 커밋은 `.py`가 바뀌어 전부 돌고, CI는 PR마다 전부 돈다. 다음 봇 코멘트에 이 까닭을 남긴다
+
+### 다시 돌린 명령
+
+`tools/check_adr_pointers.py`, `tools/check_md_tables.py`(고친 문서 셋), 프로브의 ruff check와 format이 0으로 끝났다. 새 판정 `only_marker_errors`는 커밋하지 않은 스크래치 스크립트로 임시 시험의 실제 pytest 출력 넷(마커 오류만, 다른 정리 오류 섞임, 준비 오류 섞임, 오류 없음)에 대 보아 넷 모두 기대대로였다. 긴 시험 이름이라 머리 밑줄이 하나뿐인 경우가 그 안에 있었다. 나머지는 커밋의 pre-commit이 갈음한다.

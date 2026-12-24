@@ -13,13 +13,13 @@
 
 회차는 실행 하나다. 양성 대조 둘(자식이 저장소의 글 전체를 읽는 시험과 티켓 파일이 있는지만 묻는
 시험. 둘 다 코드로 안다, `CONTROLS`)이 제 길로 잡히고 pytest 의 집계 줄에 실패가 없을 때만 측정으로
-센다. 마커가 빠진
-시험의 teardown 오류는 이 측정을 돌리는 까닭이라 실패로 세지 않고 집계 줄에 남긴다. 준비나 수집의
-오류가 있으면 돌지 못한 시험이 있으므로 측정이 아니다.
+센다. 마커가 빠진 시험의 teardown 오류는 이 측정을 돌리는 까닭이라 실패로 세지 않고 집계 줄에
+남긴다. 집계 줄의 오류 수가 그 오류의 수와 다르거나(준비, 수집, 다른 픽스처의 정리) pytest 의
+종료 코드가 0 도 1 도 아니면 측정이 아니다.
 
 못 보는 것: 파이썬이 아닌 자식(git, pwsh, node)이 연 문서, 환경을 비우거나 `PYTHONPATH` 를 바꿔
 띄운 자식(`python -I`, `tests/test_conftest.py` 의 subprocess 시험), 감싼 함수를 거치지 않고 물은 것
-(`os.lstat`, `os.access`).
+(`os.lstat`, `os.access`). teardown 하나에 마커 오류와 다른 정리 오류가 함께 나면 마커 오류로 센다.
 """
 
 from __future__ import annotations
@@ -28,6 +28,7 @@ import argparse
 import ast
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -43,6 +44,8 @@ CONTROLS = {
     ASK: "tests/tools/test_hook_web_edit_check.py::test_티켓_폴더는_이_기능의_것이다",
 }
 TIMEOUT = 3600
+# `tests/repo_docs_watch.py` 의 `unmarked_message` 머리
+MARKER_MESSAGE = "이 시험은 저장소의 문서를 읽는다("
 
 
 def marked(test: str) -> bool:
@@ -93,6 +96,18 @@ def collect(folder: Path) -> dict[str, dict[str, dict[str, object]]]:
     return result
 
 
+def only_marker_errors(output: str, tail: str) -> bool:
+    """집계 줄의 오류가 모두 마커가 빠진 시험의 teardown 오류인가. 수가 다르면 섞였다."""
+    counted = re.search(r"(\d+) errors?\b", tail)
+    # 긴 시험 이름의 머리는 밑줄이 하나뿐일 수 있다. 트레이스백의 `_ _ _` 줄에서는 가르지 않는다
+    sections = re.split(r"^(?:_+|=+) (?![_ ])", output, flags=re.MULTILINE)
+    marked = sum(
+        section.startswith("ERROR at teardown of ") and MARKER_MESSAGE in section
+        for section in sections
+    )
+    return (int(counted.group(1)) if counted else 0) == marked
+
+
 def main() -> int:
     sys.path.insert(0, str(ROOT))
     from tools.probe_kit import Rounds
@@ -125,9 +140,8 @@ def main() -> int:
         output = done.stdout.decode("utf-8", errors="replace")
         tail = output.strip().splitlines()[-1]
         found = collect(Path(folder))
-        broken = ("ERROR at setup of", "ERROR collecting")
         clean = " passed" in tail and "failed" not in tail
-        clean = clean and not any(mark in output for mark in broken)
+        clean = clean and done.returncode in (0, 1) and only_marker_errors(output, tail)
         controlled = all(test in found[way] for way, test in CONTROLS.items())
         slot.mark(measured=controlled and clean, result=tail)
         print(output[-12000:])
