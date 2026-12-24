@@ -1,6 +1,6 @@
 # open-session-inherited-title-row-not-found: **인계 열기의 `split`과 `focus`가 사이드바의 행을 찾지 못해 실패했다**(그때 제목이 `… (인계함)`인 세션이 둘이었다)
 
-**상태:** 열림
+**상태:** 닫힘 (`.scratch/harness/issues/open-session-finds-renamed-sidebar-rows.md`, 2026-12-24, `tools/open_session.ps1`의 `split`과 `focus`가 `<제목> 추가 옵션` 버튼에서 두 단까지 올라가며 그 제목의 링크를 찾아 세션의 행으로 삼고, 제목이 같은 행이 여럿이면 도는 세션 하나를 고르며, 메뉴를 키 없이 펼치기 패턴으로 연다)
 **어디로:** `tools/open_session.ps1`의 `split`과 `focus`: 지금 앱의 사이드바에 맞는 이름과 종류로 옵션 버튼과 행을 찾게 한다(고침. 까닭은 본문 끝에 있다). `open-session-split-interrupts-new-session`은 같은 열기에서 본 다른 증상이다
 **승인:** 자체 승인 2026-12-22, 만료된 open-session-focus-sidebar-row-not-found의 4회차(그 항목이 3회차였다), 6회차, 일지 2026-12-22-1936-tidy-recreatable-widget-runtime-and-admin-ui-storybook.md·2026-12-22-1840-answer-eval-design.md·2026-12-23-1347-public-demo-waits-for-rag-engine-0-1.md. ADR 불필요
 
