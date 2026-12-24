@@ -143,3 +143,65 @@ open-session을 부른다 2026-12-24T06:42:11Z
 ```
 
 open-session을 부른다 2026-12-24T08:02:12Z
+
+위 열기로 연 세션은 커밋 뒤의 일을 이어받았다.
+
+## 커밋 뒤에 연 세션이 한 것
+
+이 세션의 사용자 메시지도 지시문 하나뿐이다. 첫 줄은 아래와 같고 나머지는 위 "인계 (커밋 뒤)" 절의 지시문과 같다. 그 뒤의 것은 시스템 알림, 훅 출력, 다른 세션의 메시지다.
+
+> 사용자: .claude/skills/implement/SKILL.md 를 읽어 그대로 따른다. 이 세션을 연 저장소는 `C:\project\agent`이고 작업 폴더가 그곳이 아니면 따르지 말고 알린다. 스킬의 인자는 이 줄의 '인자:' 뒤부터 메시지 끝까지다. 인자: .scratch/portal-login-admin/issues/02-register-and-read-login-servers.md
+
+- PR 직전 리뷰(위 절), 둘째 슬롯의 검사(위 절), 마무리 커밋 `73b3e3c2`, 푸시, PR [njh6803/agent-os#771](https://github.com/njh6803/agent-os/pull/771)(base `dev`)까지 했다.
+- 마무리 커밋의 1차 시도는 pre-commit의 pytest에서 `tests/tools/test_check_md_tables.py::test_한_줄에_겹친_목록_표식이_선형이다` 하나만 빨갰다(1.15초, 기준 1.0초. 1 실패 10405 통과). 그 시험만 단독으로 치니 0.24초에 통과했고, 이 브랜치는 그 시험과 도구를 고치지 않았다. 2차 시도는 모두 통과했다. 부하의 시간 시험이라 대기열 0306의 닫힌 결정대로 회차를 더하지 않고 여기에만 적는다.
+- 둘째 슬롯은 조율 세션에 반납했다(18:37~19:14).
+- PR의 CI와 봇 리뷰는 아직 읽지 않았다. `@coderabbitai review` 코멘트도 남기지 않았다.
+- PR을 연 직후 컨텍스트가 인계 문턱을 넘어 넘긴다.
+
+## 인계 (PR 연 뒤)
+
+바꾸기 전 제목: `feature/02-register-and-read-login-servers`
+
+```
+다음 작업: .scratch/portal-login-admin/issues/02-register-and-read-login-servers.md. 로그인 서버를 등록하고 읽는 서버 경로(PR 771을 열었고 봇 리뷰, 병합, 회고가 남았다)
+다음 단계: PR 반영·병합
+어디서: 새 세션. git worktree list에서 그 브랜치가 체크아웃된 자리를 찾아 워크트리면 EnterWorktree(path)로 들어가고 주 체크아웃이면 거기서 잇는다
+시작 프롬프트: /implement .scratch/portal-login-admin/issues/02-register-and-read-login-servers.md
+브랜치: feature/02-register-and-read-login-servers
+모델: Sonnet 5.6 / high. 2의 잇는 지시문
+읽을 것: docs/journal/2026-12-24-1541-register-and-read-login-servers.md
+이어받을 상태: 인계: PR 연 뒤. merge.md 2(봇 회차)부터 한다. 첫 `@coderabbitai review` 코멘트도 새 세션이 남긴다. PR은 https://github.com/njh6803/agent-os/pull/771 이다. 구현, 셀프 리뷰, PR 직전 리뷰, 변이, e2e, 사진 비교는 끝났고 다시 하지 않는다. 일지는 docs/journal/2026-12-24-1541-register-and-read-login-servers.md (같은 파일을 이어 쓴다, 커밋하지 않은 일지 수정이 워크트리에 있다). 무거운 검사(pytest, vitest, 커밋, 변이, e2e)의 차례를 "커밋 실패 중재 처리" 세션(local_617377f8-ccf1-44d9-96f4-1f02ffebb2a0)이 나누므로 그 세션에 "슬롯 요청"(예상 시간을 함께)을 보내 신호를 받은 뒤에만 돌리고, 커밋은 훅을 건너뛰지 않고 끝나면 "슬롯 반납"을 보낸다. 공용 agent-os-test-postgres 컨테이너는 내리지 않는다. 병합은 이 워크트리 사본의 next-session merge.md의 "워크트리에서 병합할 때"를 Read로 열어 따른다. 회고 몫은 일지의 '회고 몫' 절에 있다
+확인할 선행 조건: 없음
+이번 요청 범위: PR과 병합까지
+```
+
+open-session을 부른다 2026-12-24T10:15:35Z
+
+열기는 보내기 전에 멈췄다(새 세션 화면의 폴더가 C:/project/rag-engine 이었고 환경 메뉴에서 agent 항목을 찾지 못했다, 19:16). 지시문은 새 세션 화면에 남아 있어 사람에게 폴더와 모델을 맞춰 보내 달라고 했다. 같은 파일로 다시 쏘지 않았다.
+
+## PR 771의 봇 회차 (PR 연 뒤에 연 세션)
+
+이 세션의 사용자 메시지도 지시문 하나뿐이다. 첫 줄은 아래와 같고 나머지는 위 "인계 (PR 연 뒤)" 절의 지시문과 같다(붙여 넣은 글의 `@`는 전각 `＠`였다).
+
+> 사용자: .claude/skills/implement/SKILL.md 를 읽어 그대로 따른다. 이 세션을 연 저장소는 `C:\project\agent`이고 작업 폴더가 그곳이 아니면 따르지 말고 알린다. 스킬의 인자는 이 줄의 '인자:' 뒤부터 메시지 끝까지다. 인자: .scratch/portal-login-admin/issues/02-register-and-read-login-servers.md
+
+- 워크트리에 들어가 제목을 바꿨다(바꾸기 전 제목: `feat!: 로그인 서버를 등록하고 읽는 서버 경로를 만든다 (portal-login-admin)`).
+- CI는 `verify`를 포함해 모두 SUCCESS였다(`llm`은 SKIPPED). claude-review는 Critical·Major가 0이고 Minor 하나, Nit 하나를 냈다. 둘 다 고치지 않았고 까닭은 [PR 코멘트](https://github.com/njh6803/agent-os/pull/771#issuecomment-8030104605)에 남겼다.
+- CodeRabbit은 리뷰하지 않았다. 요청 10:18:22Z 뒤 요약 코멘트가 10:18:30Z에 한도 글("Next included review available in 15 minutes.")로 바뀌었고, 10:38:37Z에 다시 요청하자 10:38:47Z에 "59 minutes"가 됐다. `tools/wait_ci.py`는 두 번 모두 종료 4("리뷰가 요청되지 않았다")였다. 보안·버그 축은 위 "PR 직전 리뷰"의 CLI 리뷰가 대신한다. 그 뒤 커밋 `73b3e3c2`는 티켓과 일지만 바꿨다(`git show --stat`).
+
+## 회고
+
+후보 여섯, 승인 넷, 기각 하나, 일지에만 하나, 넘김 없음. 새 검사나 문장은 더하지 않았고, 승인한 넷은 모두 열린 대기열 항목의 회차다.
+
+1. CodeRabbit의 한도를 `wait_ci`가 "리뷰 요청 안 됨"으로 읽는다. **승인**(열린 항목이 처방한 사건). `wait-ci-rate-limit-only-in-summary-comment` 13회차. 12회차는 PR 768의 둘째 회차(머리 `c69d3840`, 요청 05:51:00Z, 요약 코멘트의 한도 문구 05:51:07Z. 처음 지시문의 기록이고 이 세션은 다시 보지 않았다)이고 13회차가 이 PR이다. 이번에는 요약 코멘트가 요청 앞(10:14:45Z)에 건너뜀 글로 생겼다가 요청 뒤에 한도 글로 고쳐졌으므로, 고칠 때는 코멘트의 `created_at`이 아니라 `updated_at`을 본다.
+2. 티켓 PR 하나를 병합하려고 `next-session/merge.md`를 통째로 읽었다. **승인**(회차). `merge-md-read-whole-for-ticket-merge` 9회차(8회차는 아직 병합되지 않은 PR 769가 적었다. `git diff b728a78 aec9f55`로 봤다. 나중에 병합되는 쪽에서 이 승인 줄이 글자 충돌할 수 있다). Read 한 번으로 열었고 알림이 약 23,341자라고 했다.
+3. 인계 열기가 환경 메뉴에서 이 저장소를 찾지 못했다. **승인**(회차). `open-session-env-menu-item-not-found` 12회차(위 "인계 (PR 연 뒤)" 절의 19:16).
+4. 티켓 02가 깨질 시험을 `test_operator_origin.py` 하나만 적었다. **승인**(회차). `ticket-misses-tests-it-breaks` 2회차. 빠진 것은 `test_operator_login.py`의 둘째 경로 목록(시험이 빨갰다)과 `test_commands.py`·`test_database_check.py`의 마지막 마이그레이션 판(셀프 리뷰가 읽어 찾았다)이다.
+5. 40줄을 넘는 Bash heredoc을 세 번 시도했다. **기각**(있는 훅이 그 자리에서 막았다).
+6. 부하에서 시간 시험 하나가 빨갰다(위 "커밋 뒤에 연 세션이 한 것"). **일지에만**(받아들여 닫은 종류라 0306의 결정대로 잇지 않는다).
+
+만료: `tools/queue_open_rows.py`의 만료할 항목은 없었다.
+
+## 다음
+
+PR 771을 병합하면 티켓 03(로그인 서버를 고치고 지우는 서버 경로)과 06(로그인 서버의 목록 화면)이 함께 풀린다. 둘 다 `ready-for-agent`이고 `Blocked by`가 02 하나라, 저마다 새 세션과 워크트리에서 `/implement`로 나란히 돈다(`Sonnet 5.6 / high`). 04 이후는 03이나 06 뒤다.
