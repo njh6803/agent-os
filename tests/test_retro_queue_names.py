@@ -89,21 +89,25 @@ def stray_problems(folder: Path) -> list[str]:
     return problems
 
 
+@pytest.mark.repo_docs
 def test_옛_대기열_파일이_없다() -> None:
     assert old_file_problems(OLD_FILE) == []
 
 
+@pytest.mark.repo_docs
 def test_이_저장소의_대기열_폴더에는_항목_파일과_README만_있다() -> None:
     assert any(FOLDER.iterdir()), "폴더가 비었다. 경로가 틀렸을 수 있다"
     assert stray_problems(FOLDER) == []
 
 
+@pytest.mark.repo_docs
 def test_이_저장소의_대기열_항목은_모두_라벨_줄_셋을_갖는다() -> None:
     files = read_folder(FOLDER)
     assert files, "항목 파일이 하나도 없다. 폴더 경로가 틀렸을 수 있다"
     assert label_problems(files) == []
 
 
+@pytest.mark.repo_docs
 def test_이_저장소의_대기열을_도구로_빠짐없이_읽는다(capsys: pytest.CaptureFixture[str]) -> None:
     assert main(["--queue", str(FOLDER)]) == 0
     first = capsys.readouterr().out.splitlines()[0]
@@ -112,6 +116,7 @@ def test_이_저장소의_대기열을_도구로_빠짐없이_읽는다(capsys: 
     assert int(match[1]) >= 1, "열린 항목이 하나도 없다. 경로나 상태 판정이 틀렸을 수 있다"
 
 
+@pytest.mark.repo_docs
 def test_이_저장소의_대기열_항목_이름은_규칙_안이다() -> None:
     names = list(read_folder(FOLDER))
     assert names, "항목 파일이 하나도 없다. 폴더 경로가 틀렸을 수 있다"

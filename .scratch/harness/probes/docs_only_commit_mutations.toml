@@ -1,0 +1,219 @@
+# 문서만 바꾼 커밋의 줄인 검사(ADR 0035 이력 2026-12-24)를 하나씩 깨는 변이. 형식은 tools/mutate.py.
+#   PYTHONUTF8=1 uv run python tools/mutate.py .scratch/harness/probes/docs_only_commit_mutations.toml
+# 러너의 판정(tools/run_checks.py), 문서의 범위와 감사 훅(tools/repo_docs.py), 마커를 빠뜨린 시험을
+# 잡는 플러그인(tests/repo_docs_watch.py)과 그 등록, pre-commit 의 배선을 본다.
+# 플러그인의 변이는 안쪽 pytest 가 찍는 진행 표시(`<시험 파일>.py .E`)를 표지로 쓴다. `E` 가 실패시킨 시험이다.
+# 시험 파일의 이름이 길면 그 표시가 줄 끝에서 나뉘므로, 그때는 결과 수의 차이를 쓴다.
+# 감사 훅의 판정을 넓히는 변이는 감시 장치부터 실패시켜, 장치를 끄고(`-p no:repo-docs-watch`) 본다.
+
+[[mutation]]
+name = "스킬과 규칙도 문서로 본다"
+tests = ["tests/tools/test_repo_docs.py", "-k", "그_밖의_파일"]
+expect = "red"
+expect_output = ["[.claude/rules/tests.md]"]
+[[mutation.edit]]
+file = "tools/repo_docs.py"
+old = '''_FOLDERS = ("docs", ".scratch")'''
+new = '''_FOLDERS = ("docs", ".scratch", ".claude")'''
+
+[[mutation]]
+name = "아무 폴더의 목록이나 문서로 센다"
+tests = ["tests/tools/test_repo_docs.py", "-k", "본_문서_폴더만", "-p", "no:repo-docs-watch"]
+expect = "red"
+expect_output = ["[os.scandir-tests-None]"]
+[[mutation.edit]]
+file = "tools/repo_docs.py"
+old = '''        return relative if judged.split("/")[0] in _FOLDERS else None'''
+new = '''        return relative'''
+
+[[mutation]]
+name = "윈도의 copy2 로 베낀 것을 세지 않는다"
+tests = ["tests/tools/test_repo_docs.py", "-k", "본_문서_폴더만"]
+expect = "red"
+expect_output = ["[_winapi.CopyFile2-docs/PRD.md-docs/PRD.md]"]
+[[mutation.edit]]
+file = "tools/repo_docs.py"
+old = '''_OPENS = ("open", "_winapi.CopyFile2")'''
+new = '''_OPENS = ("open",)'''
+
+[[mutation]]
+name = "끝난 기록을 지우지 않는다"
+tests = ["tests/tools/test_repo_docs.py", "-k", "안팎의_기록"]
+expect = "red"
+expect_output = ["['b.md', 'c.md', 'docs', 'docs/a.md']"]
+[[mutation.edit]]
+file = "tools/repo_docs.py"
+old = '''        del _records[next(i for i, other in enumerate(_records) if other is record)]'''
+new = '''        pass'''
+
+[[mutation]]
+name = "끝난 기록을 자리가 아니라 값으로 찾아 지운다"
+tests = ["tests/tools/test_repo_docs.py", "-k", "안팎의_기록"]
+expect = "red"
+expect_output = ["ValueError: list.remove(x): x not in list"]
+[[mutation.edit]]
+file = "tools/repo_docs.py"
+old = '''        del _records[next(i for i, other in enumerate(_records) if other is record)]'''
+new = '''        _records.remove(record)'''
+
+[[mutation]]
+name = "문서가 하나라도 들면 줄인다"
+tests = ["tests/tools/test_run_checks.py", "-k", "하나라도_있거나_모르면"]
+expect = "red"
+expect_output = ["[코드와 문서]"]
+[[mutation.edit]]
+file = "tools/run_checks.py"
+old = '''    if not paths or not all(is_document(path) for path in paths):'''
+new = '''    if not paths or not any(is_document(path) for path in paths):'''
+
+[[mutation]]
+name = "바뀐 파일이 없어도 줄인다"
+tests = ["tests/tools/test_run_checks.py", "-k", "하나라도_있거나_모르면"]
+expect = "red"
+expect_output = ["[바뀐 것 없음]"]
+[[mutation.edit]]
+file = "tools/run_checks.py"
+old = '''    if not paths or not all(is_document(path) for path in paths):'''
+new = '''    if paths is None or not all(is_document(path) for path in paths):'''
+
+[[mutation]]
+name = "이름 바꾸기를 한 파일로 묶는다"
+tests = ["tests/tools/test_run_checks.py", "-k", "밖으로_옮긴_커밋"]
+expect = "red"
+expect_output = ["Right contains one more item: 'web/일지.md'"]
+[[mutation.edit]]
+file = "tools/run_checks.py"
+old = '''--name-only --no-renames -z'''
+new = '''--name-only --find-renames -z'''
+
+[[mutation]]
+name = "스테이지하지 않은 편집까지 커밋에 든 것으로 본다"
+tests = ["tests/tools/test_run_checks.py", "-k", "스테이지한_것이고"]
+expect = "red"
+expect_output = ["Left contains one more item: 'src/a.py'"]
+[[mutation.edit]]
+file = "tools/run_checks.py"
+old = '''git diff-index --cached --name-only'''
+new = '''git diff-index --name-only'''
+
+[[mutation]]
+name = "git 의 실패를 바뀐 것 없음으로 읽는다"
+tests = ["tests/tools/test_run_checks.py", "-k", "답하지_못하면"]
+expect = "red"
+expect_output = ["assert () is None"]
+[[mutation.edit]]
+file = "tools/run_checks.py"
+old = '''    if done.returncode != 0:
+        return None
+    return tuple('''
+new = '''    return tuple('''
+
+[[mutation]]
+name = "손으로 치는 러너도 줄인다"
+tests = ["tests/tools/test_run_checks.py", "-k", "commit_없는_실행"]
+expect = "red"
+expect_output = ["At index 0 diff: '커밋을 봤다' != '컨테이너'"]
+[[mutation.edit]]
+file = "tools/run_checks.py"
+old = '''    plan = plan_for(committed_paths(ROOT)) if parser.parse_args(argv).commit else Plan(CHECKS)'''
+new = '''    parser.parse_args(argv)
+    plan = plan_for(committed_paths(ROOT))'''
+
+[[mutation]]
+name = "문서 커밋에서도 컨테이너를 챙긴다"
+tests = ["tests/tools/test_run_checks.py", "-k", "컨테이너를_챙기지_않는다"]
+expect = "red"
+expect_output = ["At index 1 diff: '컨테이너' != '줄임'"]
+[[mutation.edit]]
+file = "tools/run_checks.py"
+old = '''    elif "pytest" not in skipped_ids(os.environ):'''
+new = '''    if "pytest" not in skipped_ids(os.environ):'''
+
+[[mutation]]
+name = "문서 시험이 로컬 모델 시험을 거르지 않는다"
+tests = ["tests/tools/test_run_checks.py", "-k", "거르기를_모두_담는다"]
+expect = "red"
+expect_output = ["and not llm_local"]
+[[mutation.edit]]
+file = "tools/run_checks.py"
+old = ''' and not llm_portal and not llm_local"'''
+new = ''' and not llm_portal"'''
+
+[[mutation]]
+name = "문서 시험도 전체 시험만큼 나눠 돌린다"
+tests = ["tests/tools/test_run_checks.py", "-k", "문서만_든_커밋은"]
+expect = "red"
+expect_output = ["At index 5 diff: '99' != '2'"]
+[[mutation.edit]]
+file = "tools/run_checks.py"
+old = '''pytest_command(DOCUMENT_WORKERS, "-m", DOCUMENT_TESTS)'''
+new = '''pytest_command(99, "-m", DOCUMENT_TESTS)'''
+
+[[mutation]]
+name = "pre-commit 이 러너에 --commit 을 붙이지 않는다"
+tests = ["tests/tools/test_run_checks.py", "-k", "따로_등록하지_않는다"]
+expect = "red"
+expect_output = ["tools/run_checks.py --commit' in {"]
+[[mutation.edit]]
+file = ".pre-commit-config.yaml"
+old = '''uv run python tools/run_checks.py --commit'''
+new = '''uv run python tools/run_checks.py'''
+
+[[mutation]]
+name = "마커가 없어도 실패시키지 않는다"
+tests = ["tests/test_conftest.py", "-k", "마커_없이_문서를"]
+expect = "red"
+expect_output = ["말한다.py .."]
+[[mutation.edit]]
+file = "tests/repo_docs_watch.py"
+old = '''        if read and item.get_closest_marker(MARKER) is None:'''
+new = '''        if False:'''
+
+[[mutation]]
+name = "마커가 있어도 실패시킨다"
+tests = ["tests/test_conftest.py", "-k", "마커가_붙은_시험은"]
+expect = "red"
+expect_output = ["지나간다.py .E"]
+[[mutation.edit]]
+file = "tests/repo_docs_watch.py"
+old = '''        if read and item.get_closest_marker(MARKER) is None:'''
+new = '''        if read:'''
+
+[[mutation]]
+name = "시험 파일의 맨 위에서 연 것을 세지 않는다"
+tests = ["tests/test_conftest.py", "-k", "맨_위에서_문서를_열면"]
+expect = "red"
+expect_output = ["Differing items:\nE         {'errors': 0} != {'errors': 2}"]
+[[mutation.edit]]
+file = "tests/repo_docs_watch.py"
+old = '''        if isinstance(collector, pytest.Module | pytest.Class):'''
+new = '''        if isinstance(collector, pytest.Class):'''
+
+[[mutation]]
+name = "픽스처를 정리하기 전에 판정한다"
+tests = ["tests/test_conftest.py", "-k", "준비와_정리에서"]
+expect = "red"
+expect_output = ["몫이다.py .E. "]
+[[mutation.edit]]
+file = "tests/repo_docs_watch.py"
+old = '''        result = yield
+        read: set[str] = set()
+        for node in item.listchain():
+            read |= node.stash.get(_READ, None) or set()
+'''
+new = '''        read: set[str] = set()
+        for node in item.listchain():
+            read |= node.stash.get(_READ, None) or set()
+        result = yield
+'''
+
+[[mutation]]
+name = "conftest 가 플러그인을 등록하지 않는다"
+tests = ["tests/test_conftest.py", "-k", "마커_없이_문서를"]
+expect = "red"
+expect_output = ["말한다.py .."]
+[[mutation.edit]]
+file = "tests/conftest.py"
+old = '''        config.pluginmanager.register(RepoDocsWatch(CHECKOUT), "repo-docs-watch")
+'''
+new = ''''''

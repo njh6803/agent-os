@@ -10,9 +10,11 @@ from __future__ import annotations
 
 import io
 import os
+import shlex
 import subprocess
 import sys
 import time
+import tomllib
 from pathlib import Path
 
 import pytest
@@ -21,11 +23,15 @@ from tools.run_checks import (
     CHECKS,
     COMPOSE_UP,
     COMPOSE_UP_SECONDS,
+    DEFERRED_FOR_DOCUMENTS,
+    DOCUMENT_TESTS,
     Check,
     Running,
     UpResult,
+    committed_paths,
     database_answers,
     docker_up,
+    plan_for,
     prepare_test_database,
     pyright_checks,
     pytest_workers,
@@ -155,8 +161,9 @@ def test_명령을_찾지_못하면_실패로_알린다(tmp_path: Path) -> None:
 
 
 def test_띄우지_못한_명령도_실패로_알린다(tmp_path: Path) -> None:
-    """찾았지만 띄울 수 없는 파일(실행 형식이 아니다)도 traceback 이 아니라 실패 한 줄이다."""
-    program = tmp_path / "not-a-program"
+    """찾았지만 띄울 수 없는 파일(실행 형식이 아니다)도 traceback 이 아니라 실패 한 줄이다. 윈도의
+    `shutil.which` 는 확장자가 없는 파일을 찾지 못해 `.exe` 를 붙인다."""
+    program = tmp_path / "not-a-program.exe"
     program.write_bytes(b"\x00\x01 not an executable")
     program.chmod(0o755)
     out = io.BytesIO()
@@ -164,7 +171,7 @@ def test_띄우지_못한_명령도_실패로_알린다(tmp_path: Path) -> None:
     code = run((Check("broken", (str(program),)),), {}, tmp_path, out)
 
     assert code == 1
-    assert "not-a-program" in out.getvalue().decode()
+    assert "명령을 띄우지 못했다" in out.getvalue().decode()
 
 
 def _stops_growing(path: Path, within: float) -> bool:
@@ -286,14 +293,14 @@ def test_검사의_시간_제한은_관측_최대의_네_배_이상이다() -> N
     assert all(check.timeout >= 4 * 1048 for check in CHECKS)
 
 
-def _cli(path_dir: Path, skips: list[str]) -> subprocess.CompletedProcess[str]:
+def _cli(path_dir: Path, skips: list[str], *options: str) -> subprocess.CompletedProcess[str]:
     """CLI 를 PATH 를 비운 채 부른다.
 
     PATH 가 빈 디렉터리라 SKIP 이 깨져도 uv·pnpm 을 찾지 못해 곧바로 끝난다. 그러지 않으면 러너가
     띄운 pytest 가 이 테스트를 다시 불러 러너를 또 띄운다(변이 표를 처음 돌릴 때 그렇게 돌았다).
     """
     return subprocess.run(
-        [sys.executable, str(ROOT / "tools" / "run_checks.py")],
+        [sys.executable, str(ROOT / "tools" / "run_checks.py"), *options],
         capture_output=True,
         text=True,
         encoding="utf-8",
@@ -335,11 +342,243 @@ def test_이_저장소의_pre_commit_은_러너의_검사를_따로_등록하지
     entries = {line.removeprefix("entry:").strip() for line in lines if line.startswith("entry:")}
     hook_ids = {line.removeprefix("- id:").strip() for line in lines if line.startswith("- id:")}
 
-    assert "uv run python tools/run_checks.py" in entries
+    assert "uv run python tools/run_checks.py --commit" in entries
     assert CHECKS
     for check in CHECKS:
         assert " ".join(check.command) not in entries, check.id
         assert check.id not in hook_ids, check.id
+
+
+# --- 문서만 바꾼 커밋의 줄인 검사(ADR 0035 이력 2026-12-24) ----------------------------------
+
+
+@pytest.mark.parametrize(
+    "paths",
+    [
+        ("docs/journal/2026-12-24-1829-a.md",),
+        ("CLAUDE.md", ".scratch/harness/issues/a.md", "docs/adr/0035-a.md"),
+    ],
+)
+def test_문서만_든_커밋은_문서_시험만_돌리고_web_verify_를_CI_에_맡긴다(
+    paths: tuple[str, ...],
+) -> None:
+    plan = plan_for(paths)
+
+    commands = {check.id: check.command for check in plan.checks}
+    full = {check.id: check.command for check in CHECKS}
+    assert commands.pop("pytest") == tuple("uv run pytest -q -n 2 -m".split()) + (DOCUMENT_TESTS,)
+    full.pop("pytest")
+    full.pop("web-verify")
+    assert commands == full
+    assert plan.deferred == ("web-verify",)
+    assert plan.notice is not None
+    assert "문서만 바꾼 커밋" in plan.notice
+
+
+@pytest.mark.parametrize(
+    "paths",
+    [
+        ("docs/journal/a.md", "tools/run_checks.py"),
+        ("docs/a.md", ".claude/rules/a.md"),
+        (".scratch/harness/probes/a/result.json",),
+        (".claude/skills/retro/SKILL.md",),
+        (),
+        None,
+    ],
+    ids=[
+        "코드와 문서",
+        "밖으로 옮긴 문서",
+        "md 아닌 파일",
+        "스킬",
+        "바뀐 것 없음",
+        "git 이 답 없음",
+    ],
+)
+def test_문서_밖의_파일이_하나라도_있거나_모르면_전부_돌린다(paths: tuple[str, ...] | None) -> None:
+    plan = plan_for(paths)
+
+    assert (plan.checks, plan.deferred, plan.notice) == (CHECKS, (), None)
+
+
+def test_문서_시험의_마커_식은_기본_실행의_거르기를_모두_담는다() -> None:
+    """명령줄의 `-m` 은 `addopts` 의 `-m` 을 덮어쓴다. 새 LLM 마커가 기본 실행에서만 빠지면 문서
+    커밋이 실제 모델을 부른다."""
+    config = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+    options = shlex.split(config["tool"]["pytest"]["ini_options"]["addopts"])
+
+    assert f"repo_docs and {options[options.index('-m') + 1]}" == DOCUMENT_TESTS
+
+
+def _git(repo: Path, *args: str) -> None:
+    identity = ("-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false")
+    subprocess.run(["git", *identity, *args], cwd=repo, check=True, capture_output=True, timeout=60)
+
+
+def _write(repo: Path, path: str, text: str) -> None:
+    (repo / path).parent.mkdir(parents=True, exist_ok=True)
+    (repo / path).write_text(text, encoding="utf-8")
+
+
+@pytest.fixture
+def repo(tmp_path: Path) -> Path:
+    """문서 하나와 코드 하나가 커밋된 저장소."""
+    _git(tmp_path, "init", "-q", "-b", "main")
+    _write(tmp_path, "docs/일지.md", "처음\n" * 5)
+    _write(tmp_path, "src/a.py", "a = 1\n")
+    _git(tmp_path, "add", "-A")
+    _git(tmp_path, "commit", "-q", "-m", "first")
+    return tmp_path
+
+
+def test_커밋에_들_파일은_스테이지한_것이고_작업_트리의_편집은_아니다(repo: Path) -> None:
+    assert committed_paths(repo) == ()
+    _write(repo, "docs/일지.md", "고침\n")
+    _write(repo, "src/a.py", "a = 2\n")
+    _write(repo, "new.py", "")
+    _git(repo, "add", "docs")
+
+    assert committed_paths(repo) == ("docs/일지.md",)
+
+
+def test_문서를_밖으로_옮긴_커밋은_옛_자리와_새_자리를_모두_낸다(repo: Path) -> None:
+    """이름 바꾸기로 묶이면 어느 한쪽만 보여, 코드 자리로 옮긴 문서가 문서만의 커밋이 될 수 있다."""
+    _git(repo, "config", "diff.renames", "true")
+    (repo / "web").mkdir()
+    _git(repo, "mv", "docs/일지.md", "web/일지.md")
+
+    paths = committed_paths(repo)
+
+    assert paths == ("docs/일지.md", "web/일지.md")
+    assert plan_for(paths).notice is None
+
+
+def test_충돌을_풀고_마무리하는_병합은_들어오는_코드를_낸다(repo: Path) -> None:
+    _git(repo, "switch", "-q", "-c", "side")
+    _write(repo, "docs/일지.md", "이쪽\n")
+    _git(repo, "commit", "-q", "-a", "-m", "side")
+    _git(repo, "switch", "-q", "main")
+    _write(repo, "docs/일지.md", "저쪽\n")
+    _write(repo, "src/a.py", "a = 3\n")
+    _git(repo, "commit", "-q", "-a", "-m", "main")
+    _git(repo, "switch", "-q", "side")
+    with pytest.raises(subprocess.CalledProcessError):
+        _git(repo, "merge", "main")
+    _write(repo, "docs/일지.md", "둘 다\n")
+    _git(repo, "add", "docs")
+
+    paths = committed_paths(repo)
+
+    assert paths == ("docs/일지.md", "src/a.py")
+    assert plan_for(paths).notice is None
+
+
+def test_앞_커밋에_든_코드는_보지_않는다(repo: Path) -> None:
+    """독스트링의 못 보는 것. 코드 커밋 위의 문서 커밋도, 그 커밋을 문서로 고쳐 쓰는 `--amend` 도
+    훅이 도는 동안의 색인과 `HEAD` 는 같다."""
+    _write(repo, "src/a.py", "a = 5\n")
+    _git(repo, "commit", "-q", "-a", "-m", "code")
+    _write(repo, "docs/일지.md", "고침\n")
+    _git(repo, "add", "docs")
+
+    paths = committed_paths(repo)
+
+    assert paths == ("docs/일지.md",)
+    assert plan_for(paths).notice is not None
+
+
+def test_일부만_커밋할_때_git_이_준_임시_색인을_본다(
+    repo: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _write(repo, "docs/일지.md", "고침\n")
+    _git(repo, "add", "docs")
+    monkeypatch.setenv("GIT_INDEX_FILE", str(repo / "other-index"))
+    _git(repo, "read-tree", "HEAD")
+    _write(repo, "src/a.py", "a = 4\n")
+    _git(repo, "add", "src")
+
+    assert committed_paths(repo) == ("src/a.py",)
+
+
+def test_git_이_답하지_못하면_모른다고_낸다(
+    repo: Path, tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    outside = tmp_path_factory.mktemp("outside")
+    monkeypatch.setenv("GIT_CEILING_DIRECTORIES", str(outside.parent))
+    assert committed_paths(outside) is None
+
+    def slow(*args: object, **kwargs: object) -> object:
+        raise subprocess.TimeoutExpired("git", 60)
+
+    monkeypatch.setattr(run_checks.subprocess, "run", slow)
+    assert committed_paths(repo) is None
+
+
+def _spy_main(monkeypatch: pytest.MonkeyPatch, paths: tuple[str, ...] | None) -> list[str]:
+    """main 이 하는 일을 차례로 적는다. 컨테이너를 챙긴 것과, 띄운 검사 묶음."""
+    done: list[str] = []
+
+    def fake_paths(root: Path) -> tuple[str, ...] | None:
+        done.append("커밋을 봤다")
+        return paths
+
+    def prepare(*args: object, **kwargs: object) -> str | None:
+        done.append("컨테이너")
+        return None
+
+    def fake_run(checks: tuple[Check, ...], *args: object) -> int:
+        done.append("전부" if checks == CHECKS else "줄임")
+        return 0
+
+    monkeypatch.setattr(run_checks, "committed_paths", fake_paths)
+    monkeypatch.setattr(run_checks, "prepare_test_database", prepare)
+    monkeypatch.setattr(run_checks, "run", fake_run)
+    monkeypatch.delenv("SKIP", raising=False)
+    return done
+
+
+def test_main_은_문서_커밋에서_줄였다고_먼저_찍고_컨테이너를_챙기지_않는다(
+    monkeypatch: pytest.MonkeyPatch, capfdbinary: pytest.CaptureFixture[bytes]
+) -> None:
+    done = _spy_main(monkeypatch, ("docs/a.md",))
+
+    assert run_checks.main(["--commit"]) == 0
+    first, second = capfdbinary.readouterr().out.decode("utf-8").splitlines()
+    assert first.startswith("문서만 바꾼 커밋이라(파일 1개)")
+    assert second.startswith("web-verify.")
+    assert second.endswith("Deferred to CI")
+    assert done == ["커밋을 봤다", "줄임"]
+
+
+def test_main_은_코드가_든_커밋과_commit_없는_실행에서_전부_돌린다(
+    monkeypatch: pytest.MonkeyPatch, capfdbinary: pytest.CaptureFixture[bytes]
+) -> None:
+    done = _spy_main(monkeypatch, ("docs/a.md", "src/a.py"))
+    assert run_checks.main(["--commit"]) == 0
+    assert done == ["커밋을 봤다", "컨테이너", "전부"]
+
+    done = _spy_main(monkeypatch, ("docs/a.md",))
+    assert run_checks.main() == 0
+    assert done == ["컨테이너", "전부"]
+    assert capfdbinary.readouterr().out == b""
+
+
+def test_CLI_진입점은_git_을_찾지_못하면_전부_돌린다(tmp_path: Path) -> None:
+    """PATH 가 비면 git 도 없다. 줄였으면 web-verify 가 `Skipped` 로 찍히지 않는다."""
+    process = _cli(tmp_path, [check.id for check in CHECKS], "--commit")
+
+    assert process.returncode == 0, process.stdout + process.stderr
+    assert process.stdout.count("Skipped") == len(CHECKS)
+
+
+def test_모르는_인자면_검사를_띄우지_않고_2로_끝난다(tmp_path: Path) -> None:
+    """인자를 읽지 않던 때 `--help` 가 전체 검사를 띄웠다."""
+    assert _cli(tmp_path, [], "--comit").returncode == 2
+    shown = _cli(tmp_path, [], "--help")
+    assert (shown.returncode, "Failed" in shown.stdout) == (0, False)
+
+
+def test_맡기는_검사는_러너에_있는_검사다() -> None:
+    assert set(DEFERRED_FOR_DOCUMENTS) <= {check.id for check in CHECKS}
 
 
 # --- 테스트 컨테이너를 챙기는 판정: Docker 도 접속도 부르지 않는 함수로 본다 ------------------

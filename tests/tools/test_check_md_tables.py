@@ -272,6 +272,7 @@ def test_HTML_태그_이름의_대소문자_무시는_ASCII_만이다() -> None:
     assert problems_in(TABLE + line + "\n") == ["4: 칸 1, 머리 행 2"]
 
 
+@pytest.mark.repo_docs
 def test_이_저장소의_표는_전부_GFM_에서_깨지지_않는다() -> None:
     assert main() == 0
 

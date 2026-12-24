@@ -25,6 +25,8 @@ from __future__ import annotations
 import datetime
 from pathlib import Path
 
+import pytest
+
 from tools import plan_table
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -65,10 +67,12 @@ def end_line_problems(root: Path, today: str) -> list[str]:
 # --- 이 저장소 -----------------------------------------------------------------------
 
 
+@pytest.mark.repo_docs
 def test_이_저장소의_전체_계획은_기능_계획과_티켓에서_만든_표와_같다() -> None:
     assert drift_message(ROOT) is None, drift_message(ROOT)
 
 
+@pytest.mark.repo_docs
 def test_이_저장소에서_기능_계획과_끝_줄을_하나는_읽는다() -> None:
     """읽은 것이 없는데 어긋남 0 으로 초록이 되는 것을 막는다(tests.md, 대기열 98)."""
     found = plan_table.features(ROOT)
@@ -80,6 +84,7 @@ def test_이_저장소에서_기능_계획과_끝_줄을_하나는_읽는다() -
     assert len(rows) - 1 == len(found), "표 행 수가 읽은 기능 수와 다르다"
 
 
+@pytest.mark.repo_docs
 def test_이_저장소의_기능_계획은_티켓이_모두_닫히면_끝_줄을_든다() -> None:
     today = datetime.datetime.now(tz=datetime.UTC).astimezone().date().isoformat()
 

@@ -10,6 +10,7 @@ paths:
 - 비동기 테스트는 `async def`로 쓴다. pytest-asyncio가 auto 모드라 데코레이터도 마커도 필요 없고 `asyncio.run()`을 직접 부르지 않는다. 시작과 종료의 수명이 있는 포트는 async 픽스처로 연다. 단 anyio 취소 범위를 쓰는 어댑터(MCP)는 픽스처의 setup과 teardown이 다른 태스크라 터지므로 테스트 본문에서 `async with`로 연다. ADR 0007과 그 이력.
 - `RuntimeWarning`은 에러다. `await`나 실행기를 빼먹은 코루틴이 경고만 내고 초록으로 지나가지 않게 하기 위해서다. 경고 전부를 올리지는 않는다.
 - LLM을 실제로 호출하는 테스트는 `llm` 마커를 붙이고, 위젯 e2e를 실제 모델로 돌리는 시험만 `llm_widget`, 위젯 테스트 페이지 e2e를 실제 모델로 돌리는 시험만 `llm_portal`, 빌린 모델 서버로 calc를 돌리는 시험만 `llm_local` 마커를 붙인다. 명령과 돌리는 계기는 `CLAUDE.md`와 `docs/constitution/operations.md`. 마커는 `pyproject.toml`에 선언된 것만 쓴다(`--strict-markers`). 트레이스는 `tmp_path` 아래에 남긴다. 실행 끝의 토큰 합계는 그 아래만 센다(`tools/llm_tokens.py`, 대기열 113).
+- 이 저장소의 문서(`docs/`·`.scratch/` 아래의 `.md`, 루트의 `.md`)를 읽거나 그 두 폴더의 목록을 보는 시험에는 `repo_docs` 마커를 붙인다. 문서만 바꾼 커밋의 pre-commit은 이 마커의 시험만 돈다(ADR 0035 이력 2026-12-24). 빠뜨리면 `tests/repo_docs_watch.py`가 그 시험을 실패시키고 붙일 마커를 말한다. 그 장치가 못 보는 시험에는 코드를 읽어 스스로 붙인다. 자식 프로세스를 띄워 읽게 하는 시험, 문서가 있는지만 묻는 시험, 다른 시험이 먼저 채운 픽스처나 캐시로 읽는 시험이 그 예이고, 못 보는 것의 원천은 `tools/repo_docs.py`와 `tests/repo_docs_watch.py`의 독스트링이다.
 - skip은 `conftest.py`가 세션 실패로 만든다. 환경이 없으면 skip이 아니라 실패하게 쓴다(LLM 테스트가 그렇다).
 - `conftest.py`가 stdout을 UTF-8로 고정한다. 한국어 단언 메시지가 깨지지 않게 하기 위해서다.
 - `conftest.py`가 저장소를 가리키는 `GIT_*` 환경(`GIT_DIR` 등)을 벗긴다. pre-commit이 워크트리에서 훅을 돌리면 git이 그 값을 내보내, 임시 디렉터리에 `git init`하는 테스트가 이 저장소를 재초기화했다(2026-09-28, 공유 config의 `core.bare`가 true). 그래서 테스트의 `git init`은 `tmp_path`에 해도 된다.
