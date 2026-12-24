@@ -202,6 +202,15 @@ PR 765. 푸시와 PR 열기는 인계를 받은 세션이 했다. 열 때 기준
 
 **첫 회차(헤드 `3d8fb7e3`).** 검사는 `tools/wait_ci.py 765`의 출력에서 모두 SUCCESS였고 `llm`만 SKIPPED였다. claude-review는 지적이 없었다. CodeRabbit은 Minor 하나를 냈고 스스로 확인되지 않은 지적이라고 표시했다: 열린 메뉴의 버튼이 `Collapsed`로 읽히면 열린 메뉴 위에서 다시 누르니, 실제 앱에서 메뉴를 열기 전과 열린 동안과 접은 뒤의 상태를 견주라는 것이다. 고치지 않았다. PR 본문의 "남긴 위험" 첫째와 같은 한계이고 시험으로 고정돼 있다. 지금 앱에서는 스크립트가 행을 찾지 못해 메뉴를 여는 데까지 가지 못하므로, 행을 찾게 고치는 대기열 `open-session-inherited-title-row-not-found`에 볼 것으로 적었다.
 
+**둘째 회차(헤드 `cd6132d5`).** claude-review의 두 번째 리뷰는 Nit 둘이었다(잠금 주석의 한 줄이 옆줄보다 길다, `Close-ButtonMenu`의 머리 주석 한 문단에 다섯 가지가 들었다). 둘째 회차라 고치지 않고 까닭을 PR 코멘트에 남긴다. CodeRabbit은 무료 한도에 걸려 이 헤드를 리뷰하지 않았다. `tools/wait_ci.py 765`는 python·web·visual·e2e·e2e-widget이 도는 중에 충돌로 끝났다. PR 764가 11:47에 먼저 병합된 것이다(`43807ab4`).
+
+**dev를 합쳤다.** 764를 합쳐 충돌을 풀고 커밋 차례를 기다리는 사이 767(`2e5080f3`)과 763(`0201bafe`)도 병합되어, 커밋하지 않은 병합을 취소하고 `0201bafe`로 다시 합쳤다. 글자 충돌은 둘이고, 둘 다 다른 사건을 같은 회차로 적은 것이다. 먼저 병합된 쪽의 번호를 두고 이 PR의 것을 다음 번호로 바꿨으며, 아래 회고의 번호도 고쳤다.
+
+- `adr-evidence-stronger-than-journal.md`: 764의 것이 8회차, 이 PR의 것이 9회차.
+- `cli-review-claims-path.md`: 763의 것이 13회차, 이 PR의 것이 14회차.
+
+git이 충돌로 알리지 않았지만 뜻이 어긋난 곳이 하나 있었다. `source-attributed-to-wrong-document.md`는 이 PR이 상태 줄을 만료로 고쳤고 767은 승인 줄에 2회차(2026-12-24)를 더했다. 서로 다른 줄이라 자동으로 합쳐져, 오늘 다시 일어난 항목이 만료로 남았다. 만료는 마지막 회차가 14일 넘게 지난 항목에만 하므로 `dev`의 판(열림)으로 되돌렸다. `confirm-dialog-bound-to-list-data.md`는 두 쪽의 내용이 같았다.
+
 ## 회고
 
 후보 열을 냈다. 승인 다섯, 기각 다섯, 넘김 없음. 승인한 다섯은 모두 대기열에 두고 이 세션에서 반영한 것은 없다.
@@ -211,8 +220,8 @@ PR 765. 푸시와 PR 열기는 인계를 받은 세션이 했다. 열 때 기준
 - **새 시험의 이름이 다른 변이 표의 고르는 말에 걸렸다.** 사건은 위 "다시 돌린 것"의 변이 줄이다. 검사가 잡을 수 있어 `tools/mutate.py --check`의 알림으로 처방했고, 더하는 것이라 회차를 센다. 새 항목 `mutate-selector-catches-new-test`, 1회차.
 - **닫힌 목록의 반례를 고친 문장이 다시 닫혔다.** 셀프 리뷰(표준 3, 명세 3)를 받아 고친 스킬 문장이 "둘 중 하나로 끝난다"였고 PR 직전 리뷰 2가 새 반례를 냈다. `code-review` 6단계 1을 어겼다. 새 항목 `review-fix-writes-new-closed-claim`, 만료된 0438을 이어 3회차.
 - **옛 표현이 살아 있는 주석에 남았다.** 표준 1(잠금 주석의 Esc). 작업 규약 4를 어겼다. 대기열 420, 23회차.
-- **CLI에 밀 주장을 넘기는 길이 없다.** 이번에는 `coderabbit-review` 서브에이전트의 브리프에 실었고, 그 대조에서 유효 지적 여섯이 나왔다(CLI의 것은 하나). 대기열 `cli-review-claims-path`, 13회차.
-- **어림을 티켓에 사실로 적었다.** 표준 5와 명세 6(메뉴가 열리면 `Expanded`로 읽힌다). 대기열 `adr-evidence-stronger-than-journal`, 8회차. 그 항목은 ADR로 옮기는 길을 세어 왔고 이것은 티켓으로 옮기는 길이다.
+- **CLI에 밀 주장을 넘기는 길이 없다.** 이번에는 `coderabbit-review` 서브에이전트의 브리프에 실었고, 그 대조에서 유효 지적 여섯이 나왔다(CLI의 것은 하나). 대기열 `cli-review-claims-path`, 14회차(먼저 병합된 PR 763이 13회차를 썼다).
+- **어림을 티켓에 사실로 적었다.** 표준 5와 명세 6(메뉴가 열리면 `Expanded`로 읽힌다). 대기열 `adr-evidence-stronger-than-journal`, 9회차(먼저 병합된 PR 764가 8회차를 썼다). 그 항목은 ADR로 옮기는 길을 세어 왔고 이것은 티켓으로 옮기는 길이다.
 
 **기각**
 
@@ -222,9 +231,9 @@ PR 765. 푸시와 PR 열기는 인계를 받은 세션이 했다. 열 때 기준
 - 40줄이 넘는 heredoc을 훅이 거부한 것: 있는 훅이 막았다.
 - "못 보는 것"을 시험으로 고정하지 않은 것(PR 직전 1): `.claude/rules/tools.md`의 그 규칙은 훅과 검사의 독스트링에 건 것이고 이 스크립트는 둘 다 아니다. CLI가 잡았고 고쳤다.
 
-**만료.** `confirm-dialog-bound-to-list-data`와 `source-attributed-to-wrong-document`를 닫았다. `tools/queue_open_rows.py`를 작업 트리와 `--ref origin/dev`로 돌린 두 출력에 모두 들었다.
+**만료.** `confirm-dialog-bound-to-list-data`와 `source-attributed-to-wrong-document`를 닫았다. `tools/queue_open_rows.py`를 작업 트리와 `--ref origin/dev`로 돌린 두 출력에 모두 들었다. 뒤의 것은 먼저 병합된 PR 767이 같은 날 2회차를 더해 다시 열림으로 되돌렸다(위 "dev를 합쳤다").
 
 ## 다음
 
 - 이 PR을 병합하면 사용자에게 물을 것이 하나 있다. 바뀐 사이드바 이름에 맞춰 `split`과 `focus`가 행을 찾게 고치는 일(대기열 `open-session-inherited-title-row-not-found`, 6회차)을 이어서 할지. 고치기 전에는 새 세션을 열 때마다 두 동작이 이 앱 판에서 행을 찾지 못한다. 이 PR은 그때 앞의 세션이 끊기지 않게 했을 뿐이다. 고칠 때 볼 것은 그 항목 본문에 있다. 이 PR의 봇 회차에서 넘긴 확인(메뉴가 열린 동안의 버튼 상태)도 거기 있다.
-- 기능 쪽의 다음 차례는 `portal-login-admin`이다(`.scratch/plan.md`의 프론티어. 명세까지 병합됐고 티켓은 dev에 아직 없다. 워크트리 `portal-login-admin-tickets`가 있어 다른 세션이 티켓을 맡은 것으로 보인다). `answer-eval`은 문서 검색 서버 저장소를 기다린다. 병합 뒤 다음 작업을 정할 때 도는 세션을 다시 본다.
+- 기능 쪽의 다음 차례는 `portal-login-admin`이다(`.scratch/plan.md`의 프론티어. 티켓 열셋이 PR 764로 병합됐다. 그 PR의 세션이 티켓 01의 구현을 다음 지시문으로 내기로 되어 있다, 일지 2026-12-24-0715-portal-login-admin-tickets.md의 인계 절). `answer-eval`은 문서 검색 서버 저장소를 기다린다. 병합 뒤 다음 작업을 정할 때 도는 세션을 다시 본다.
