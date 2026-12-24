@@ -46,13 +46,14 @@ import tempfile
 import time
 import zlib
 from collections.abc import Callable, Generator, Iterable, Sequence
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import IO, Literal
 
 LOCK_NAME = ".backup.lock"
 SERVER_LOCK_NAME = ".server.lock"
+WORKER_LOCK_NAME = ".worker.lock"
 # 서버가 데이터베이스 주소를 받는 환경 변수의 이름(`agent_os.main.DATABASE_URL_ENV`와 같다. 어댑터는
 # main을 가져오지 못해 같은 값을 따로 적는다). 도구의 환경에서 뺀다.
 _DATABASE_URL_ENV = "AGENT_OS_DATABASE_URL"
@@ -151,6 +152,17 @@ _GUARD_SQL = b"\n\\.\nDO $$ BEGIN RAISE EXCEPTION 'agent-os: pg_restore failed';
 # 2026-12-08-2102).
 _OPEN_SQL = b"\\if true\n"
 _COMPLETE_SQL = b"\n\\endif\n"
+# 복원한 데이터베이스에서 돌던 것과 줄에 있던 것을 사람이 누르기 전에는 돌지 않게 중단됨으로
+# 바꾼다(ADR 0069). 그 백업에 평가 표가 없으면 아무것도 하지 않는다. `pg_restore`의 출력이 검색
+# 경로를 비우므로 이름에 `public.`을 붙인다
+_HOLD_EVALUATIONS_SQL = (
+    b"\nDO $evaluations$ BEGIN\n"
+    b"  IF to_regclass('public.evaluations') IS NOT NULL THEN\n"
+    b"    UPDATE public.evaluations SET state = 'interrupted', interruption = 'restored'\n"
+    b"    WHERE state IN ('running', 'queued', 'stopping');\n"
+    b"  END IF;\n"
+    b"END $evaluations$;\n"
+)
 _PIPE_CHUNK = 64 * 1024
 _DUMP_MEMBER = "database.pgdump"
 _NO_DUMP = f"{_DUMP_MEMBER}를 찾지 못했다."
@@ -190,17 +202,16 @@ class HeldLock:
 
 
 class HeldLocks:
-    """복원 명령이 쥔 `.server.lock`과 `.backup.lock`. 놓으면 둘 다 풀린다."""
+    """복원 명령이 쥔 잠금 셋(서버, worker, 백업의 잠금 파일). 놓으면 모두 풀린다."""
 
-    def __init__(self, server: HeldLock, backup: HeldLock) -> None:
-        self._server = server
-        self._backup = backup
+    def __init__(self, locks: Sequence[HeldLock]) -> None:
+        self._locks = tuple(locks)
 
     def release(self) -> None:
-        try:
-            self._backup.release()
-        finally:
-            self._server.release()
+        # 뒤에 쥔 것부터 놓고, 하나를 놓다 실패해도 나머지는 놓는다
+        with ExitStack() as stack:
+            for lock in self._locks:
+                stack.callback(lock.release)
 
 
 # 운영 체제를 고르는 유일한 자리. 도구에 잠금 핸들을 물려주는지(`PASS_FDS`)도 여기서 정한다.
@@ -245,6 +256,29 @@ def _acquire(path: Path) -> HeldLock | None:
     return HeldLock(handle)
 
 
+class WorkerLockFile:
+    """백업 폴더의 `.worker.lock`. worker가 떠 있는 내내 쥐고, 서버는 잠깐 걸어 보아 worker가 떠
+    있는지 안다. `agent_os.evaluation.ports`의 `WorkerLock` 포트를 시그니처로 만족한다."""
+
+    def __init__(self, directory: Path) -> None:
+        self._directory = directory
+
+    def try_hold(self) -> HeldLock | None:
+        """기다리지 않고 걸어 본다. 폴더가 없으면 `FileNotFoundError`다."""
+        return _acquire(self._directory / WORKER_LOCK_NAME)
+
+    def worker_running(self) -> bool:
+        # 걸기와 놓기 사이에 기다림이 없어 한 프로세스의 요청끼리는 겹치지 않는다
+        try:
+            lock = self.try_hold()
+        except FileNotFoundError:
+            return False
+        if lock is None:
+            return True
+        lock.release()
+        return False
+
+
 class LocalBackups:
     """백업 폴더 하나와 그 안의 잠금, 도구 앞머리, 접속 정보를 묶은 어댑터.
 
@@ -268,7 +302,7 @@ class LocalBackups:
         # 것보다 낫다). 그 글로 가르는 디스크 가득 참 판별(`_NO_SPACE`)도 함께 꺼진다. 운영 조립은
         # 항상 넘긴다.
         self._tool_error_lines = tool_error_lines
-        # 도구에 물려주는 잠금. 만들기는 `.backup.lock` 하나, 복원은 두 잠금이다.
+        # 도구에 물려주는 잠금. 만들기는 `.backup.lock` 하나, 복원은 세 잠금이다.
         self._held: list[HeldLock] = []
 
     def prepare(self) -> None:
@@ -277,7 +311,7 @@ class LocalBackups:
 
     @property
     def held(self) -> HeldLock | None:
-        """도구에 물려줄 잠금. 마지막으로 쥔 것이다. 복원이 쥔 두 잠금이면 `.backup.lock`이다."""
+        """도구에 물려줄 잠금. 마지막으로 쥔 것이다. 복원이 쥔 잠금이면 `.backup.lock`이다."""
         return self._held[-1] if self._held else None
 
     def try_lock(self) -> HeldLock | None:
@@ -293,22 +327,22 @@ class LocalBackups:
         return lock
 
     def try_restore_locks(self) -> HeldLocks | None:
-        """`.server.lock`과 `.backup.lock`을 모두 기다리지 않고 걸어 본다. 하나라도 쥐지 못하면
-        쥔 것을 놓고 `None`이다. 쥐면 복원이 띄우는 도구가 두 잠금의 핸들을 물려받는다(리눅스).
-        폴더가 없으면 `FileNotFoundError`다."""
-        server = _acquire(self._directory / SERVER_LOCK_NAME)
-        if server is None:
-            return None
+        """`.server.lock`, `.worker.lock`, `.backup.lock`을 모두 기다리지 않고 걸어 본다. 하나라도
+        쥐지 못하면 쥔 것을 놓고 `None`이다. 쥐면 복원이 띄우는 도구가 세 잠금의 핸들을
+        물려받는다(리눅스). 폴더가 없으면 `FileNotFoundError`다."""
+        held: list[HeldLock] = []
         try:
-            backup = _acquire(self._directory / LOCK_NAME)
+            for name in (SERVER_LOCK_NAME, WORKER_LOCK_NAME, LOCK_NAME):
+                lock = _acquire(self._directory / name)
+                if lock is None:
+                    HeldLocks(held).release()
+                    return None
+                held.append(lock)
         except BaseException:
-            server.release()
+            HeldLocks(held).release()
             raise
-        if backup is None:
-            server.release()
-            return None
-        self._held = [server, backup]
-        return HeldLocks(server, backup)
+        self._held = held
+        return HeldLocks(held)
 
     def try_server_lock(self) -> HeldLock | None:
         """`.server.lock`을 기다리지 않고 걸어 본다. 서버가 뜰 때 쥐고 떠 있는 내내 쥔다. 도구에
@@ -972,5 +1006,5 @@ def _pump(restore: subprocess.Popen[bytes], sink: IO[bytes], source: IO[bytes]) 
     while chunk := source.read(_PIPE_CHUNK):
         sink.write(chunk)
     restored = restore.wait() == 0
-    sink.write(_COMPLETE_SQL if restored else _GUARD_SQL)
+    sink.write(_HOLD_EVALUATIONS_SQL + _COMPLETE_SQL if restored else _GUARD_SQL)
     return restored

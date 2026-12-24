@@ -39,7 +39,7 @@ from tests.fake_accounts import UnusedAccounts, operator_cookie
 from tests.fake_backups import BACKUP_INPUTS, UnusedBackups
 from tests.fake_checks import UnusedToolChecks
 from tests.fake_database import FakeDatabase
-from tests.fake_evaluations import UnusedEvaluations
+from tests.fake_evaluations import UnusedEvaluations, UnusedWorkerLock
 from tests.fake_models import DEFAULT_MODEL, FakeModels, model_manifest
 from tests.fake_schedules import FakeSchedules
 
@@ -563,6 +563,7 @@ def _app(
         backup_inputs=BACKUP_INPUTS,
         schedules=FakeSchedules(),
         evaluations=UnusedEvaluations(),
+        worker_lock=UnusedWorkerLock(),
         sleep=anyio.sleep,
     )
 
@@ -1928,6 +1929,7 @@ async def test_트레이스를_쓰지_못해_멈춘_실행은_스트림을_결�
 # 미리보기의 요청과 답, 가장 최근 기록과 실행을 일으킨 이를 가르는 이름도 같다(티켓 07). 메뉴의
 # 경고 상태의 답과 그 경고 넷의 열거도 같다(티켓 09). 평가 세트 경로의 본문과 답, 그 안의 항목과
 # 근거 위치, 파일 검사의 답과 틀린 줄, 설정의 출처도 관리 쪽이 더한 이름이다(answer-eval 티켓 01).
+# 평가 경로의 본문과 답도 같다(티켓 02).
 EXISTING_COMPONENTS = frozenset(
     {
         "AccountList",
@@ -1935,6 +1937,7 @@ EXISTING_COMPONENTS = frozenset(
         "AppliedRule",
         "ApprovalDenied",
         "ApprovalGranted",
+        "AttemptFailureCause",
         "Backup",
         "BackupPage",
         "BackupSchedule",
@@ -1964,7 +1967,16 @@ EXISTING_COMPONENTS = frozenset(
         "CreatedAccount",
         "ErrorCode",
         "ErrorEnvelope",
+        "Evaluation",
+        "EvaluationAttemptRow",
+        "EvaluationConditions",
+        "EvaluationDeniedTool",
         "EvaluationItem",
+        "EvaluationItemCounts",
+        "EvaluationItemList",
+        "EvaluationItemRow",
+        "EvaluationList",
+        "EvaluationModelCard",
         "EvaluationSetFile",
         "EvaluationSetFileCheck",
         "EvaluationSetList",
@@ -1973,10 +1985,15 @@ EXISTING_COMPONENTS = frozenset(
         "EvaluationSetSettings",
         "EvaluationSetVersion",
         "EvaluationSetVersionRow",
+        "EvaluationStart",
+        "EvaluationState",
+        "EvaluationSummaryRow",
+        "EvidenceResult",
         "ExpectedEvidence",
         "FailureCause",
         "Health",
         "HttpServer",
+        "Interruption",
         "Json",
         "LlmCalled",
         "LoginRequest",
@@ -2174,21 +2191,22 @@ BACKUP_CONFLICTS = {
     ("/backups/{name}", "delete"),
 }
 # 평가 세트 경로 셋도 409 를 낸다(answer-eval 티켓 01). 같은 이름의 세트, 다른 사람이 먼저 한 저장,
-# 돌린 평가가 있는 세트의 지우기다.
+# 돌린 평가가 있는 세트의 지우기다. 평가 시작도 낸다(티켓 02). 꺼진 에이전트나 모델 따위다.
 EVALUATION_CONFLICTS = {
     ("/evaluation-sets", "post"),
     ("/evaluation-sets/{set_id}", "put"),
     ("/evaluation-sets/{set_id}", "delete"),
+    ("/evaluations", "post"),
 }
 ADMIN_CONFLICTS = ACCOUNT_CONFLICTS | BACKUP_CONFLICTS | EVALUATION_CONFLICTS
 
 
-def test_409_는_채널_라우트와_계정과_백업과_평가_세트를_다루는_라우트에만_있다() -> None:
+def test_409_는_채널_라우트와_계정과_백업과_평가를_다루는_라우트에만_있다() -> None:
     """대상의 상태나 주체가 요청을 허락하지 않는 것(재개 불가, 꺼짐, 다른 주체, 이어 갈 수 없음)을
     만나는 것은 실행을 일으키거나 가리키는 라우트뿐이다 — 운영자 채널의 셋과 최종 사용자 면의 넷.
     관리의 플러그인과 실행 라우트는 실행을 일으키지 않고, 켜고 끄는 라우트는 꺼진 것을
     거부하지 않는다. 409 를 내는 관리 라우트는 계정을 다루는 것(`ACCOUNT_CONFLICTS`)과 백업을
-    다루는 것(`BACKUP_CONFLICTS`)과 평가 세트를 다루는 것(`EVALUATION_CONFLICTS`)뿐이다."""
+    다루는 것(`BACKUP_CONFLICTS`)과 평가를 다루는 것(`EVALUATION_CONFLICTS`)뿐이다."""
     paths = _app().openapi()["paths"]
 
     conflicting = [

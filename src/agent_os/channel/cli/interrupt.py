@@ -1,10 +1,11 @@
 """CLI 의 Ctrl+C. 첫 번째는 실행을 취소해 MCP 서버를 닫은 뒤 끝내고, 두 번째는 닫기를 기다리지 않고
 곧바로 끝낸다(ADR 0034 의 2026-10-17·2026-10-21 이력).
 
-조합 층의 run 과 resume 이 `asyncio.run` 대신 `run_interruptibly` 를 부른다. 그 앞에 SIGINT 처리기를
-달아 asyncio 의 러너가 제 처리기를 달지 않게 하고(러너는 SIGINT 처리기가 기본값일 때만 단다. Python
-3.12 `asyncio/runners.py`), 끝나면 이전 처리기를 되돌린다. 처리기가 기본값이 아니면 러너와 같이
-달지 않고 `asyncio.run` 그대로 돈다. 셸이 작업 제어 없이 띄운 백그라운드 작업은 SIGINT 를 무시한 채
+조합 층의 run 과 resume 이 `asyncio.run` 대신 `run_interruptibly` 를, worker 는 SIGTERM 도 받는
+`run_stoppable` 을 부른다. 그 앞에 SIGINT 처리기를 달아 asyncio 의 러너가 제 처리기를 달지 않게
+하고(러너는 SIGINT 처리기가 기본값일 때만 단다. Python 3.12 `asyncio/runners.py`), 끝나면 이전
+처리기를 되돌린다. 처리기가 기본값이 아니면 러너와 같이 SIGINT 를 받지 않고, 받을 신호가 없으면
+`asyncio.run` 그대로 돈다. 셸이 작업 제어 없이 띄운 백그라운드 작업은 SIGINT 를 무시한 채
 시작하고, 그 무시가 같은 터미널의 Ctrl+C 에서 그 실행을 지킨다. 처리기는 주 스레드에서만 달 수 있다
 (`signal.signal` 이 다른 스레드에서 ValueError 를 낸다). CLI 진입점과 `tests/test_main.py` 의
 in-process 호출이 모두 주 스레드다. serve 는 이것을 쓰지 않는다. uvicorn 이 제 처리기를 단다.
@@ -62,11 +63,29 @@ FORCED = "실행을 중단했다. MCP 서버가 닫히기를 기다리지 않고
 def run_interruptibly[T](main: Callable[[], Coroutine[object, object, T]]) -> T:
     """`asyncio.run(main())` 과 같되 Ctrl+C 를 직접 받는다. 눌렸으면 돌아오지 않고 중단의 꼴로
     끝난다. 주 코루틴이 값을 돌려주든 예외로 끝나든 같다. SIGINT 처리기가 기본값이 아니면(무시,
-    다른 처리기) 받지 않고 `asyncio.run(main())` 그대로다."""
-    if signal.getsignal(signal.SIGINT) is not signal.default_int_handler:
+    다른 처리기) 그 신호는 받지 않는다."""
+    return _run_catching(main, _interrupt_signals())
+
+
+def run_stoppable[T](main: Callable[[], Coroutine[object, object, T]]) -> T:
+    """`run_interruptibly` 에 더해 SIGTERM 도 Ctrl+C 와 같게 받는다. 컨테이너를 멈추는 신호이고,
+    컨테이너의 첫 프로세스는 처리기가 없으면 그 신호를 무시한다. worker 가 이것을 쓴다."""
+    return _run_catching(main, [*_interrupt_signals(), signal.SIGTERM])
+
+
+def _interrupt_signals() -> list[signal.Signals]:
+    if signal.getsignal(signal.SIGINT) is signal.default_int_handler:
+        return [signal.SIGINT]
+    return []
+
+
+def _run_catching[T](
+    main: Callable[[], Coroutine[object, object, T]], signals: list[signal.Signals]
+) -> T:
+    if not signals:
         return asyncio.run(main())
     presses = _Presses()
-    previous = signal.signal(signal.SIGINT, presses.on_sigint)
+    previous = [(one, signal.signal(one, presses.on_signal)) for one in signals]
     try:
         return asyncio.run(presses.guarded(main))
     finally:
@@ -74,7 +93,8 @@ def run_interruptibly[T](main: Callable[[], Coroutine[object, object, T]]) -> T:
         # 둘째가 KeyboardInterrupt 의 추적을 찍는다.
         if presses.pressed:
             _end_interrupted()
-        signal.signal(signal.SIGINT, previous)
+        for one, handler in previous:
+            signal.signal(one, handler)
 
 
 class _Cancelled(Exception):
@@ -83,7 +103,7 @@ class _Cancelled(Exception):
 
 
 class _Presses:
-    """SIGINT 처리기와 그것이 취소하는 범위."""
+    """받는 신호의 처리기와 그것이 취소하는 범위."""
 
     def __init__(self) -> None:
         self.pressed = False
@@ -99,7 +119,7 @@ class _Presses:
             return await main()
         raise _Cancelled
 
-    def on_sigint(self, signum: int, frame: FrameType | None) -> None:
+    def on_signal(self, signum: int, frame: FrameType | None) -> None:
         if self.pressed:
             _write_unbuffered(FORCED)
             _die_interrupted()

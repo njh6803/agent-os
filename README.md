@@ -20,20 +20,23 @@ pnpm -C web verify
 
 ```
 src/agent_os/
-  main.py          진입점. run·resume → channel, serve → server, migrate → adapters/postgres. 어댑터를 조립해 넘긴다
+  main.py          진입점. run·resume → channel, serve → server, worker → worker, migrate → adapters/postgres. 어댑터를 조립해 넘긴다
   server.py        HTTP 표면의 조립 층. create_app() 하나. 전역 app을 두지 않는다
   sdk/             플러그인이 import하는 유일한 표면. 이벤트, 매니페스트, BaseAgent
   core/            런타임, 로더, 루프, 재생, 포트 선언
-  channel/cli/     실행을 일으키는 면. run·resume·migrate 와 명령 셋의 인자
+  channel/cli/     실행을 일으키는 면. run·resume·migrate 와 명령들의 인자
   channel/http/    실행을 일으키는 면. router(운영자 채널 /runs 와 두 접두사의 조립), end_user(최종 사용자 면
                    /end-user 의 시작·결정·구독·이어 가기), items(최종 사용자 항목과 투영), bodies(두 면의
                    요청 본문),
                    runs(실행을 앱의 수명에 묶는 것과 실행 중 목록, 연결마다의 백로그),
                    limits(최종 사용자 경로의 상한. 기본값 일곱과 셈)
   admin/           구성을 바꾸고 관찰하는 면. http(라우터와 관리의 응답 모델), traces(목록과 상세의 모양),
-                   evaluation_sets(평가 세트의 경로)
-  evaluation/      에이전트 평가의 규칙과 저장소 포트(ADR 0069). content(세트의 내용과 그 규칙),
-                   set_file(파일 검사), set_admin(만들기·저장·지우기의 판정), store(저장소 포트)
+                   evaluation_sets(평가 세트의 경로), evaluations(평가를 시작하고 읽는 경로)
+  evaluation/      에이전트 평가의 규칙과 포트(ADR 0069). content(세트의 내용과 그 규칙),
+                   set_file(파일 검사), set_admin(만들기·저장·지우기의 판정), run_admin(평가를
+                   시작하고 읽는 판정), retrieval(검색 적중), slots(남은 자리), measures(호출 수와
+                   토큰), store(저장소 포트), ports(실행의 트레이스와 worker 잠금 포트)
+  worker/          줄에 선 평가를 하나씩 돌리는 앱(`agent-os worker`). runner
   http/            채널과 관리가 같이 쓰는 HTTP 배관. errors(봉투와 면별 상태 코드 표), routes(에러 문서와 verbatim),
                    auth(fail-closed 인증. 운영자 로그인 쿠키와 사이트가 서명한 토큰), sites(사이트 목록과 서명 토큰 검증),
                    cors(최종 사용자 접두사에만 거는 CORS), paths(접두사 비교)

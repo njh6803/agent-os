@@ -123,6 +123,17 @@ class ServeArgs:
 
 
 @dataclass(frozen=True)
+class WorkerArgs:
+    """`worker`의 폴더 셋과 실행 제한 시간. 폴더 셋은 기본값이 없고, 모델은 받지 않는다. 평가마다
+    모델이 적혀 있기 때문이다. 주소와 비밀은 `serve`와 같은 환경 변수로만 온다."""
+
+    plugins_root: Path
+    traces: Path
+    backups: Path
+    run_timeout_seconds: int | None
+
+
+@dataclass(frozen=True)
 class MigrateArgs:
     """`migrate` 는 인자가 없다. 연결 문자열은 환경 변수 하나로만 받는다(비밀번호가 든 값을 명령줄에
     두면 같은 기계의 다른 사용자가 프로세스 목록으로 본다)."""
@@ -265,6 +276,28 @@ def build_parser() -> argparse.ArgumentParser:
         "list", help="백업 폴더의 백업을 이름, 시작한 때, 크기, 상태, 만든 판으로 찍는다"
     )
     backup_list.add_argument("--backups", type=Path, required=True, help="백업 폴더")
+    worker_parser = commands.add_parser(
+        "worker",
+        help="줄에 선 에이전트 평가를 돌린다(AGENT_OS_DATABASE_URL 로 받는다)",
+    )
+    worker_parser.add_argument(
+        "--plugins-root", type=Path, required=True, help="플러그인 루트 폴더"
+    )
+    worker_parser.add_argument(
+        "--traces", type=Path, required=True, help="트레이스 폴더. 서버와 같은 폴더다"
+    )
+    worker_parser.add_argument(
+        "--backups",
+        type=Path,
+        required=True,
+        help="백업 폴더. 서버와 같은 폴더이고 worker가 떠 있는 내내 잠금을 쥔다",
+    )
+    worker_parser.add_argument(
+        "--run-timeout",
+        type=_run_timeout,
+        metavar="SECONDS",
+        help=f"실행 하나가 결말까지 갈 수 있는 초(기본 {DEFAULT_RUN_TIMEOUT_SECONDS})",
+    )
     serve_parser = commands.add_parser(
         "serve", help="관리 API 와 HTTP 채널을 루프백에 세운다(컨테이너 이미지 안의 예외는 --host)"
     )
@@ -413,6 +446,7 @@ def parse_args(
     | BackupCreateArgs
     | BackupRestoreArgs
     | BackupListArgs
+    | WorkerArgs
 ):
     parser = build_parser()
     namespace = parser.parse_args(argv)
@@ -442,6 +476,14 @@ def parse_args(
         if namespace.operator_command == "system-admin":
             return SystemAdminArgs(name=str(namespace.name))
         raise ValueError(f"모르는 operator 하위 명령: {namespace.operator_command}")
+    if namespace.command == "worker":
+        run_timeout = namespace.run_timeout
+        return WorkerArgs(
+            plugins_root=Path(namespace.plugins_root),
+            traces=Path(namespace.traces),
+            backups=Path(namespace.backups),
+            run_timeout_seconds=None if run_timeout is None else int(run_timeout),
+        )
     traces = Path(namespace.traces)
     plugins_root = Path(namespace.plugins_root)
     model = None if namespace.model is None else str(namespace.model)

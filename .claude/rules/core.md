@@ -5,7 +5,7 @@ paths:
 
 # core 규칙
 
-헥사고날은 core가 프로세스 밖과 닿는 지점에만 쓴다. core의 포트는 다섯이고 닫힌 목록이다. 포트는 core 밖의 층도 선언하고 그것은 이 목록에 들지 않는다. 계정·백업·백업 예약의 포트는 `agent_os.http`가(`adapters.md`), 평가 저장소의 포트는 `agent_os.evaluation`이(`evaluation.md`) 선언한다.
+헥사고날은 core가 프로세스 밖과 닿는 지점에만 쓴다. core의 포트는 다섯이고 닫힌 목록이다. 포트는 core 밖의 층도 선언하고 그것은 이 목록에 들지 않는다. 계정·백업·백업 예약의 포트는 `agent_os.http`가(`adapters.md`), 평가의 포트 셋(저장소, 평가 실행의 트레이스, worker의 잠금)은 `agent_os.evaluation`이(`evaluation.md`) 선언한다.
 
 | 포트 | 무엇 | 첫 어댑터 |
 |---|---|---|

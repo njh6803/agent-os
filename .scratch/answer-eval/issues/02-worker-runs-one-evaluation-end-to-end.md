@@ -10,7 +10,7 @@ worker가 떠 있는 동안에는 백업 복원이 시작되지 않는다. 복�
 
 **Blocked by:** 01 (평가 세트와 표)
 
-**Status:** ready-for-agent
+**Status:** in-progress
 
 ### 층
 

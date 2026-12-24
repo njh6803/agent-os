@@ -167,40 +167,49 @@ new = '''
 name = "serve 가 기본값을 따로 짓는다"
 tests = ["tests/test_main.py", "-k", "serve_의_실행_타임아웃"]
 expect = "red"
+expect_output = ["Left contains one more item: 'run_finished'"]
 
 [[mutation.edit]]
 file = "src/agent_os/main.py"
 old = '''
-            run_timeout_seconds=args.run_timeout_seconds,
+                sites=sites,
+                run_timeout_seconds=args.run_timeout_seconds,
 '''
 new = '''
-            run_timeout_seconds=args.run_timeout_seconds or DEFAULT_RUN_TIMEOUT_SECONDS,
+                sites=sites,
+                run_timeout_seconds=args.run_timeout_seconds or DEFAULT_RUN_TIMEOUT_SECONDS,
 '''
 
 [[mutation]]
 name = "0 이하를 막지 않는다"
 tests = ["tests/test_main.py", "-k", "0_이하의_실행_타임아웃"]
 expect = "red"
+expect_output = ["AssertionError: 0초를 받아들였다"]
 
 [[mutation.edit]]
 file = "src/agent_os/main.py"
 old = '''
-    if args.run_timeout_seconds is not None and args.run_timeout_seconds <= 0:
+    if seconds is not None and seconds <= 0:
 '''
 new = '''
-    if args.run_timeout_seconds is not None and args.run_timeout_seconds < 0:
+    if seconds is not None and seconds < 0:
 '''
 
 [[mutation]]
 name = "정수가 아닌 값도 받는다"
 tests = ["tests/test_main.py", "-k", "정수가_아닌_실행_타임아웃"]
 expect = "red"
+expect_output = ["Failed: DID NOT RAISE SystemExit"]
 
 [[mutation.edit]]
 file = "src/agent_os/channel/cli/main.py"
 old = '''
+    serve_parser.add_argument(
+        "--run-timeout",
         type=_run_timeout,
 '''
 new = '''
+    serve_parser.add_argument(
+        "--run-timeout",
         type=float,
 '''

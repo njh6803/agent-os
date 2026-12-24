@@ -34,7 +34,7 @@ from pydantic import (
     model_validator,
 )
 
-from agent_os.admin.auth import NOT_LOGGED_IN_MESSAGE
+from agent_os.admin.auth import actor_name
 from agent_os.evaluation.content import (
     MAX_NAME_LENGTH,
     UNSTORABLE_REASON,
@@ -55,7 +55,6 @@ from agent_os.evaluation.set_admin import (
 )
 from agent_os.evaluation.set_file import MAX_LISTED_PROBLEMS, SetFileTooLarge, SettingsSource
 from agent_os.evaluation.store import EvaluationSetNameTaken, SetSummary
-from agent_os.http.auth import operator_of
 from agent_os.http.permissions import REQUIRE_PERMISSION
 from agent_os.http.routes import documented_errors
 
@@ -82,7 +81,7 @@ def _has_unstorable(value: object) -> bool:
 
 # 요청 본문의 공통 모양. 데이터베이스가 받지 못하는 글자는 칸의 꼴보다 먼저 본다. 꼴의 오류가 깨진
 # 칸 이름을 `violations` 에 싣으면 응답을 UTF-8 로 쓰지 못하기 때문이다
-class _StorableBody(BaseModel):
+class StorableBody(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     @model_validator(mode="before")
@@ -93,7 +92,7 @@ class _StorableBody(BaseModel):
         return value
 
 
-class NewEvaluationSet(_StorableBody):
+class NewEvaluationSet(StorableBody):
     """만들 평가 세트. 설정과 항목은 비울 수 있다."""
 
     name: _Name
@@ -101,7 +100,7 @@ class NewEvaluationSet(_StorableBody):
     items: tuple[EvaluationItem, ...] = ()
 
 
-class EvaluationSetSave(_StorableBody):
+class EvaluationSetSave(StorableBody):
     """바탕으로 삼은 판 번호와 이름, 저장할 이름과 설정과 항목 전체."""
 
     base_version: Annotated[int, Field(strict=True, ge=1)]
@@ -111,7 +110,7 @@ class EvaluationSetSave(_StorableBody):
     items: tuple[EvaluationItem, ...]
 
 
-class EvaluationSetFile(_StorableBody):
+class EvaluationSetFile(StorableBody):
     """검사할 평가 세트 파일의 글과 바탕으로 삼을 세트."""
 
     text: str
@@ -213,7 +212,7 @@ def _version(view: SetVersionView) -> EvaluationSetVersion:
     )
 
 
-def _rejected(problems: Sequence[Problem]) -> RequestValidationError:
+def rejected(problems: Sequence[Problem]) -> RequestValidationError:
     return RequestValidationError(
         [
             {"type": "value_error", "loc": ("body", *one.path), "msg": one.reason}
@@ -225,16 +224,7 @@ def _rejected(problems: Sequence[Problem]) -> RequestValidationError:
 def _check_content(settings: EvaluationSetSettings, items: tuple[EvaluationItem, ...]) -> None:
     problems = content_problems(settings, items)
     if problems:
-        raise _rejected(problems)
-
-
-def _actor(request: Request) -> str:
-    """요청한 계정의 이름. 이 라우트는 평가를 다룰 권한이 있어야 닿으므로 계정이 없으면 조립의
-    결함이다."""
-    claims = operator_of(request)
-    if claims is None:
-        raise HTTPException(status_code=401, detail=NOT_LOGGED_IN_MESSAGE)
-    return claims.name
+        raise rejected(problems)
 
 
 def _ro_particle(word: str) -> str:
@@ -274,7 +264,7 @@ def evaluation_sets_router(*, admin: EvaluationSetAdmin) -> APIRouter:
     async def create_set(body: NewEvaluationSet, request: Request) -> EvaluationSetVersion:
         _check_content(body.settings, body.items)
         try:
-            view = await admin.create(body.name, body.settings, body.items, _actor(request))
+            view = await admin.create(body.name, body.settings, body.items, actor_name(request))
         except EvaluationSetNameTaken:
             raise HTTPException(status_code=409, detail=NAME_TAKEN_MESSAGE) from None
         return _version(view)
@@ -291,7 +281,7 @@ def evaluation_sets_router(*, admin: EvaluationSetAdmin) -> APIRouter:
         except (EvaluationSetAbsent, EvaluationSetVersionAbsent):
             raise HTTPException(status_code=404, detail=SET_ABSENT_MESSAGE) from None
         except SetFileTooLarge as error:
-            raise _rejected([Problem(("text",), str(error))]) from None
+            raise rejected([Problem(("text",), str(error))]) from None
         return EvaluationSetFileCheck(
             items=list(checked.items),
             settings=checked.settings,
@@ -343,7 +333,7 @@ def evaluation_sets_router(*, admin: EvaluationSetAdmin) -> APIRouter:
                 name=body.name,
                 settings=body.settings,
                 items=body.items,
-                actor=_actor(request),
+                actor=actor_name(request),
             )
         except EvaluationSetAbsent:
             raise HTTPException(status_code=404, detail=SET_ABSENT_MESSAGE) from None

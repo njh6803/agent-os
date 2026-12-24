@@ -4,8 +4,8 @@
 표와 견주는 시험이 표 전체를 본다(`tests/adapters/test_postgres_evaluation_tables.py`). 키와 색인과
 제약은 견주지 않는다. 어떤 칸에도 기본값을 두지 않는다. 시각은 부르는 쪽이 시계에서 읽어 넘긴다.
 
-세트와 판의 칸은 저장소 어댑터(`evaluations.py`)가 읽고 쓴다. 평가와 시도와 사람의 판정의 칸은 뒤
-티켓의 어댑터가 채운다. 뒤 티켓이 채우는 칸은 비울 수 있고, 빈 칸은 재지 않은 것이다.
+세트, 판, 평가, 시도의 칸은 저장소 어댑터(`evaluations.py`)가 읽고 쓴다. 사람의 판정의 줄은 그것을
+채우는 티켓이 읽고 쓴다. 뒤 티켓이 채우는 칸은 비울 수 있고, 빈 칸은 재지 않은 것이다.
 """
 
 from __future__ import annotations
@@ -53,6 +53,9 @@ EVALUATION_SET_VERSIONS = Table(
     VERSION_CRITERION_COUNT,
 )
 
+# 빈 값은 JSON의 null이 아니라 SQL의 NULL로 적는다. 빈 칸은 재지 않은 것이다
+_JSONB_OR_NULL = JSONB(none_as_null=True)
+
 # 저장소가 세트마다 평가의 수를 세는 데 쓰는 칸
 EVALUATION_SET_ID: Column[UUID] = Column("set_id", Uuid, nullable=False)
 EVALUATIONS = Table(
@@ -69,7 +72,7 @@ EVALUATIONS = Table(
     Column("judge_model", Text, nullable=True),
     Column("judge_model_id", Text, nullable=True),
     Column("rounds", Integer, nullable=True),
-    Column("approved_tools", JSONB, nullable=True),
+    Column("approved_tools", _JSONB_OR_NULL, nullable=True),
     Column("license", Text, nullable=True),
     Column("quantization", Text, nullable=True),
     Column("gpu", Text, nullable=True),
@@ -102,16 +105,16 @@ EVALUATION_ATTEMPTS = Table(
     Column("failure_cause", Text, nullable=True),
     Column("failure_text", Text, nullable=True),
     Column("tool_failure", Boolean, nullable=True),
-    Column("evidence_result", JSONB, nullable=True),
-    Column("tools_result", JSONB, nullable=True),
-    Column("phrases_result", JSONB, nullable=True),
+    Column("evidence_result", _JSONB_OR_NULL, nullable=True),
+    Column("tools_result", _JSONB_OR_NULL, nullable=True),
+    Column("phrases_result", _JSONB_OR_NULL, nullable=True),
     Column("search_count", Integer, nullable=True),
     Column("tool_call_count", Integer, nullable=True),
     Column("model_call_count", Integer, nullable=True),
     Column("input_tokens", Integer, nullable=True),
     Column("output_tokens", Integer, nullable=True),
     Column("duration_ms", Integer, nullable=True),
-    Column("denied_tools", JSONB, nullable=True),
+    Column("denied_tools", _JSONB_OR_NULL, nullable=True),
     Column("settings_fingerprint", Text, nullable=True),
     Column("model_correct", Boolean, nullable=True),
     Column("model_ungrounded", Boolean, nullable=True),

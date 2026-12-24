@@ -39,7 +39,7 @@ from tests.fake_accounts import UnusedAccounts, operator_cookie
 from tests.fake_backups import BACKUP_INPUTS, UnusedBackups
 from tests.fake_checks import UnusedToolChecks
 from tests.fake_database import FakeDatabase
-from tests.fake_evaluations import UnusedEvaluations
+from tests.fake_evaluations import UnusedEvaluations, UnusedWorkerLock
 from tests.fake_models import DEFAULT_MODEL, FakeModels, model_manifest
 from tests.fake_schedules import FakeSchedules
 from tests.mcp_http import serving
@@ -622,6 +622,7 @@ def _app(
         backup_inputs=BACKUP_INPUTS,
         schedules=FakeSchedules(),
         evaluations=UnusedEvaluations(),
+        worker_lock=UnusedWorkerLock(),
         sleep=anyio.sleep,
     )
 
