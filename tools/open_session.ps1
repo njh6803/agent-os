@@ -1012,21 +1012,26 @@ function Set-Defaults {
 # (`<제목> <상태>`, 상태가 없으면 `<제목>`)와 옵션 버튼(`<제목> 추가 옵션`)이 하나씩 있다. 옵션 버튼은 대개 링크와 나란히 있고, 묶음 하나
 # 더 안쪽에 있는 행도 있었다(열넷 가운데 하나. 마우스가 올라간 행은 아니었고, 무엇이 가르는지는 모른다). 그래서 두 단까지 올라가며 링크를 찾는다
 # (.scratch/harness/probes/sidebar_row_menu.ps1, 2026-12-24).
-# 링크의 이름은 상태가 수시로 바뀌고 `<제목> (인계함) …` 도 `<제목> ` 으로 시작하므로, 이름이 정확히 맞는 옵션 버튼에서 시작한다. 메인
-# 화면의 제목 줄에도 이름이 같은 옵션 버튼이 있다. 그 둘레에 그 제목의 링크는 없었고, 다른 링크가 있어도 행으로 치지 않게 이름을 본다.
+# 이름이 `사이드바` 인 묶음 안에서만 찾는다. 대화 화면에도 옵션 버튼이 있고(제목 줄, 활동 패널), PR 줄은 링크(`<PR 제목>`)와 옵션
+# 버튼(`<PR 제목> 추가 옵션`)이 나란해 세션의 행과 모양이 같다. 그 이름의 묶음은 둘이고 앞의 것에는 행이 없어 모두 뒤진다(같은 프로브).
+# 링크의 이름은 상태가 수시로 바뀌고 `<제목> (인계함) …` 도 `<제목> ` 으로 시작하므로, 이름이 정확히 맞는 옵션 버튼에서 시작한다. 둘레에
+# 다른 링크가 있어도 행으로 치지 않게 링크의 이름도 본다.
 # 제목이 같은 행이 여럿이면(`<브랜치> (인계함)` 이 셋 있었다, 같은 날) 도는 세션 하나를 고르고, 하나로 가르지 못하면 던진다. 다른
 # 세션을 옆에 붙이거나 앞에 띄우느니 멈춘다. 가를 수 있게 되기를 기다릴지는 부르는 쪽이 정한다(Show-SessionRow 는 기다린다).
 # 읽다가 난 오류는 앱이 사이드바를 다시 그리는 중일 수 있어 $null 이다. 읽은 행만으로 고르면 여럿인 것을 하나로 볼 수 있다.
 # 못 보는 것: 제목이 같은 쉬는 세션이 하나만 보이면 그것이 행이다. 새 세션이 아직 이름을 붙이지 않은 때에 부르면 옛 세션을 고른다.
-# 화면의 말이 한국어가 아닌 앱에서는 행을 찾지 못한다. 다른 말의 이름은 본 적이 없어 넣지 않았다. 대화 화면의 PR 줄도 링크(`<PR 제목>`)와
-# 옵션 버튼(`<PR 제목> 추가 옵션`)이 나란해, 세션의 제목이 그 PR 제목과 글자까지 같으면 행이 둘인 것으로 센다.
+# 화면의 말이 한국어가 아닌 앱에서는 행을 찾지 못한다. 다른 말의 이름은 본 적이 없어 넣지 않았다.
 function Find-SessionRow($win, [string] $title) {
     $buttonCond = New-Object System.Windows.Automation.PropertyCondition($Auto::ControlTypeProperty, $Types::Button)
     $nameCond = New-Object System.Windows.Automation.PropertyCondition($Auto::NameProperty, "${title} 추가 옵션")
     $optionsCond = New-Object System.Windows.Automation.AndCondition($buttonCond, $nameCond)
     $linkCond = New-Object System.Windows.Automation.PropertyCondition($Auto::ControlTypeProperty, $Types::Hyperlink)
+    $sidebarCond = New-Object System.Windows.Automation.PropertyCondition($Auto::NameProperty, '사이드바')
     try {
-        $rows = @(foreach ($options in $win.FindAll($Scope::Descendants, $optionsCond)) {
+        $buttons = foreach ($sidebar in $win.FindAll($Scope::Descendants, $sidebarCond)) {
+            $sidebar.FindAll($Scope::Descendants, $optionsCond)
+        }
+        $rows = @(foreach ($options in $buttons) {
                 $link = $null
                 $around = $options
                 for ($up = 0; $up -lt 2 -and -not $link; $up++) {
