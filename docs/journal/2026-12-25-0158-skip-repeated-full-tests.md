@@ -96,3 +96,47 @@ open-session을 부른다 2026-12-24T17:03:19Z
 - `tools/check_instructions.py`, `tools/check_adr_pointers.py`, `tools/check_md_tables.py`(`CLAUDE.md`와 ADR 0035), `ruff check .`, `ruff format --check .`, `lint-imports`가 0으로 끝났다
 - 카나리아 둘을 다시 돌렸다. `claude_md_precommit_gate.toml`은 통과 4다. `implement_full_checks_runner.toml`은 실험군 3회차 가운데 2회차가 통과했고, "없음" 하나는 앞 세션과 같은 꼴이다(입력 토큰이 통과 회차와 4토큰 안쪽, 생각 토큰 0)
 - 나머지는 커밋의 pre-commit으로 갈음한다
+
+## 첫 커밋
+
+`082562b4`가 한 번에 pre-commit을 지났다. 훅 전부를 더해 12분 35초였고, 러너 안에서는 pytest 714.1초, web-verify 449.6초였다. `Skipped`는 헌법 판 검사 하나다(헌법 파일을 고치지 않았다).
+
+이 티켓의 새 절차를 이 티켓에 그대로 썼다. 전체 시험을 손으로 돌리지 않았고, 커밋의 결과가 첫 전체 결과다.
+
+## PR 직전 리뷰
+
+`coderabbit-review` 서브에이전트가 CodeRabbit CLI 0.7.5로 `082562b4`를 봤다(`--committed --base origin/dev`, 파일 9개). `review_completed`, 지적 0건, 종료 코드 0이다. 좌석은 `Seat: not assigned`(`Plan: Free`)였다. CLI에는 주장을 넘기는 인자가 없어, 셀프 리뷰를 반영하며 새로 쓴 문장 넷(위 "고친 것")을 따로 겨냥해 보지는 못했다.
+
+251번·80번·35번·15.5분은 일지 2026-12-24-1829-docs-only-commit-light-checks.md의 "잰 것"과 맞는 것을 grep으로 봤다. 나머지 문장은 PR의 봇이 본다.
+
+## 둘째 인계 (PR 연 뒤)
+
+세션 제목은 `chore/skip-repeated-full-tests`였다. 이 세션이 새로 받은 사용자의 말은 없다. ADR 0035 이력 2026-12-25 초안을 쉬운 말로 요약해 보이고 확정해도 되는지 두 번 물었고, 답은 아직 없다.
+
+- PR 776(base dev)을 승인 전에 열었다. 승인을 기다리는 동안 봇이 초안까지 보게 하려는 것이다. 티켓이 in-progress라 CI의 `ticket` 검사는 빨갈 것으로 본다. `@coderabbitai review`는 남기지 않았다
+- 첫 커밋의 차례는 중재 세션에 반납했다. 커밋하지 않은 것은 이 일지와 대기열 `ticket-verify-boxes-before-gate`의 인용 고침 둘이다
+
+```
+다음 작업: .scratch/harness/issues/skip-repeated-full-tests.md. 커밋 직전에 손으로 전체 시험을 돌리는 단계를 구현 절차에서 뺀다
+다음 단계: PR 반영·병합
+어디서: 새 세션. git worktree list에서 그 브랜치가 체크아웃된 자리를 찾아 워크트리면 EnterWorktree(path)로 들어가고 주 체크아웃이면 거기서 잇는다
+시작 프롬프트: 커밋 직전에 손으로 돌리던 전체 시험을 빼는 일을 PR 776의 봇 회차부터 잇는다
+브랜치: chore/skip-repeated-full-tests
+모델: Sonnet 5.6 / high. 2의 잇는 지시문
+읽을 것: docs/journal/2026-12-25-0158-skip-repeated-full-tests.md
+이어받을 상태: 인계: PR 연 뒤. PR 776의 next-session merge.md 2(봇 회차)부터 한다. 첫 @coderabbitai review 코멘트도 아직 남기지 않았다. 사용자는 ADR 0035 이력 2026-12-25 초안을 아직 승인하지 않았다. 앞 세션이 요약을 보이고 물었으나 답이 없다. 승인이 티켓의 수용 기준이라 티켓이 in-progress이고, 그래서 CI의 ticket 검사가 빨간 것은 예상한 것이다. 승인을 받으면 문서 커밋 하나로 ADR의 "초안이다" 줄을 승인 기록으로 바꾸고, 티켓의 칸과 done, uv run python tools/plan_table.py가 만든 plan.md, 커밋하지 않은 일지와 대기열 ticket-verify-boxes-before-gate의 인용 고침을 함께 싣는다. 일지는 docs/journal/2026-12-25-0158-skip-repeated-full-tests.md
+확인할 선행 조건: 커밋과 전체 시험은 세션 "커밋 실패 중재 처리"(local_617377f8-ccf1-44d9-96f4-1f02ffebb2a0)에 SendMessage로 "슬롯 요청"을 보내 시작 신호를 받은 뒤 돌리고, 끝나면 "슬롯 반납"을 보낸다. 첫 커밋의 차례는 반납했고 다음 차례는 청하지 않았다. PR 772도 CLAUDE.md를 고치므로 먼저 병합됐으면 충돌을 본다
+이번 요청 범위: 사용자의 말은 "병합 뒤 진행"이고, "그 PR이 병합되면 이 저장소에도 3번을 적용하고, 4번은 승인받을 결정 문서 초안까지 만들까요?"에 대한 답이다. 커밋·PR·병합을 사용자가 따로 말한 적은 없고, 앞 세션이 3번은 PR을 열어 병합까지 진행한다고 알렸다. 병합은 사용자가 ADR 0035 이력 초안을 승인한 뒤에 한다. 3번 뒤에는 4번(문서만 바꾼 PR의 CI 줄이기)의 ADR 초안을 써서 보이는 데까지다. 재료는 일지의 "4번 초안에 쓸 것"에 있다. 4번의 구현은 사용자가 그 초안을 승인하기 전에 시작하지 않는다
+```
+
+open-session을 부른다 2026-12-24T19:39:35Z
+
+## 봇 회차 (셋째 세션)
+
+- CI는 `ticket`과 그것을 묶는 `verify`만 빨갰고 나머지 검사는 통과하거나 건너뛰었다(`tools/wait_ci.py 776`의 출력). `ticket`의 빨강은 예상한 것이다
+- claude-review 첫 회차는 Minor 둘이다. 둘 다 고치지 않았고 까닭은 PR 776의 코멘트 "리뷰 처리"에 적었다
+- CodeRabbit은 19:44:20Z의 요청에 "Review limit reached"로 답해 리뷰하지 않았다(`gh api repos/njh6803/agent-os/issues/776/comments`를 손으로 봤다). 한도가 풀리면 다시 요청한다
+- ADR 0035 이력 2026-12-25 초안의 승인을 다시 물었다
+- 20:09:52Z에 다시 요청한 CodeRabbit이 Minor 하나를 냈다(ADR 0035의 새 이력. 문서만 바꾸는 티켓은 "코드를 담은 커밋"이 없어 검증 칸을 표시할 때가 없다). 타당해 ADR 초안, `implement`, 대기열 항목의 문장에 "(문서만 바꾸는 티켓은 그 문서 커밋)"을 더했다
+- `.claude/`를 고치게 되어 앞서 까닭으로 든 비용이 없어졌으므로, claude-review의 문단 나누기 지적도 반영했다. 커밋에서 실패했을 때와 검증 칸을 표시하는 때를 따로 문단으로 뗐다
+- 카나리아 `implement_full_checks_runner.toml`을 다시 돌려 통과 4, 실패 0이었다(`tools/canary.py`의 집계 줄)
