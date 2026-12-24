@@ -79,13 +79,47 @@ Minor와 Nit은 칸 이름의 표, "익명"에서 되돌렸을 때, 지우기 �
 - **승인(회차로 센다): 근거의 종류를 올려 적었다.** 명세가 서브에이전트의 웹 요약을 "원문을 읽었다"고 적었다. 처방한 열린 대기열 `adr-evidence-stronger-than-journal`은 ADR을 겨누지만 같은 실수라 8회차로 더했다. 그 훅을 지을 때 명세도 보게 할지는 그 chore가 정한다.
 - **승인(회차로 센다): 티켓이 용어집의 말을 풀이 없이 썼다.** 등록해 둔 것을 "로그인 서버"라 불러 회사의 실제 시스템과 섞였다. 열린 대기열 `ticket-term-unexplained-at-first-use`가 8회차가 됐다.
 - **승인(회차로 센다): 셀프 리뷰 보고를 받은 턴에 일지로 옮기지 않았다.** 지적을 고치다 컨텍스트가 압축됐고, 보고의 원문이 아니라 요약에 남은 요지를 옮겼다. 열린 대기열 `0536`이 12회차가 됐다.
-- **승인(회차로 센다): 한도에 걸린 CodeRabbit을 `wait_ci`가 요청 전으로 읽었다.** 앞 세션의 PR 762 사건이고 지시문이 이 회고에 넘겼다. 열린 대기열 `wait-ci-rate-limit-only-in-summary-comment`가 7회차가 됐다.
+- **승인(회차로 센다): 한도에 걸린 CodeRabbit을 `wait_ci`가 요청 전으로 읽었다.** 앞 세션의 PR 762 사건이고 지시문이 이 회고에 넘겼다. 열린 대기열 `wait-ci-rate-limit-only-in-summary-comment`가 7회차가 됐다. 이 브랜치의 PR 764에서 또 나서, 이어받은 세션이 8회차를 더했다(아래 "PR과 봇 회차").
 - **기각: 워크트리의 개인 설정 파일을 견주는 명령과 지우는 명령을 한 메시지에 함께 보냈다.** 결과를 읽기 전에 지워졌지만, 지우는 도구가 같은 비교를 스스로 하고 다르면 지우지 않는다(위 "한 일"). 이미 있는 도구가 막는 것이다.
 - **기각: 측정이 아닌 글 고치기에 스크래치 `.py`를 쓰려 했다.** 훅이 그 자리에서 막았고 다른 길로 했다.
 - **기각: 긴 줄이 든 규약 문서를 grep해 약 1만 2천 자가 한 번에 실렸다.** 큰 결과 알림 훅이 그 자리에서 알렸다.
+
+## PR과 봇 회차
+
+끝의 인계 절대로 새 세션이 이어받아 `6c4485e3`을 푸시하고 PR 764(base dev)를 열었다.
+
+- 첫 회차(머리 `6c4485e3`): CI는 모두 초록이다(`llm`은 건너뛰는 것이 정상이다). claude-review는 바뀐 파일 23개를 보고 "지적 없음"을 남겼다. CodeRabbit은 리뷰하지 못했다. 요약 코멘트가 `Review limit reached`이고 33분 뒤에 풀린다고 적었다. `wait_ci`는 이것을 "리뷰가 요청되지 않았다"(종료 4)로 냈고, 코멘트를 읽어 한도로 갈랐다(`gh pr checks 764`와 `gh api repos/njh6803/agent-os/issues/764/comments`로 손으로 봤다). 보안과 버그 축은 위 "PR 직전 리뷰"의 CLI 결과가 대신한다.
+- 고친 지적은 없다. 둘째 푸시는 이 일지와 대기열 회차를 싣는다.
 
 ## 다음
 
 - 티켓 01(`.scratch/portal-login-admin/issues/01-seal-secret-and-report-login-server-states.md`)의 구현이다. 브랜치는 `feature/01-seal-secret-and-report-login-server-states`이고 막는 것이 없다. 나머지 열둘은 01이 병합돼야 차례가 온다.
 - 옛 portal-login 티켓 11장은 그것을 쓴 세션(`docs/portal-login-tickets`)이 버렸다고 알려 왔고, 그 워크트리에 `.scratch/portal-login/issues/`가 없는 것을 봤다. 그 워크트리의 나머지는 그 세션의 것이라 건드리지 않는다.
 - 무거운 검사의 차례를 나누는 "커밋 실패 중재 처리" 세션이 있으면 시험과 커밋 전에 "슬롯 요청"을 보낸다.
+
+## 인계 (커밋 뒤)
+
+세션 컨텍스트가 인계 문턱을 넘어 `커밋 뒤`에서 새 세션에 넘긴다. 이 세션의 제목은 `docs/portal-login-admin-tickets`였다.
+
+- 커밋 `6c4485e3`이 한 번에 지났다(08:50~09:08, 약 18분). 손으로 치는 다섯 가운데 ruff는 바뀐 `.py`가 없어 Skipped이고, pytest와 pyright와 lint-imports와 web verify는 Passed다. 인용 대조의 경고 둘은 사용자에게 물은 질문과 PostgreSQL 18 문서의 문장이라 저장소에 없는 것이 맞다.
+- 슬롯은 반납했다. 커밋이 더 필요하면 "커밋 실패 중재 처리" 세션(`local_617377f8-ccf1-44d9-96f4-1f02ffebb2a0`)에 "슬롯 요청"을 보내고 "[커밋 시작]"을 받은 뒤 한 번만 돌리고, 끝나면 "슬롯 반납"으로 성공 여부와 해시와 걸린 시간과 실패한 검사를 보낸다. 신호 전에는 시험도 돌리지 않는다. 정적 검사와 편집은 언제든 된다. 공용 `agent-os-test-postgres`는 내리지 않는다.
+- PR 제목은 커밋 제목 그대로 쓴다. 본문의 초안은 `C:/Users/User/AppData/Local/Temp/claude/s/989697471302/scratchpad/pr-body.md`에 있다. 없으면 서식과 이 일지로 다시 쓴다.
+- 세션 `docs/portal-login-tickets`의 커밋 `4f5ff6b4`가 `ticket-term-unexplained-at-first-use`에 같은 8회차를 더했다. 그쪽이 먼저 dev에 병합되면 그 줄이 충돌한다. 그쪽을 8회차로 두고 이 브랜치의 것을 9회차로 바꾸며, 위 회고의 "8회차가 됐다"도 함께 고친다.
+- 이 인계 절은 커밋하지 않았다. 마지막 봇 회차의 커밋에 싣는다.
+
+지시문:
+
+```
+다음 작업: 기능 portal-login-admin. 로그인 서버 항목의 명세를 고치고 티켓 열셋으로 나눈 커밋을 PR로 열어 병합한다
+다음 단계: 티켓
+어디서: 새 세션. git worktree list에서 그 브랜치가 체크아웃된 자리를 찾아 워크트리면 EnterWorktree(path)로 들어가고 주 체크아웃이면 거기서 잇는다
+시작 프롬프트: /to-tickets .scratch/portal-login-admin/spec.md
+브랜치: docs/portal-login-admin-tickets
+모델: Opus 5.6 / xhigh. 2의 잇는 지시문
+읽을 것: docs/journal/2026-12-24-0715-portal-login-admin-tickets.md의 "인계 (커밋 뒤)"와 "다음"
+이어받을 상태: 인계: 커밋 뒤. 명세 검토, 티켓 열셋(사용자 승인), 셀프 리뷰와 PR 직전 리뷰의 반영, 회고까지 마쳐 6c4485e3으로 커밋했다. 티켓을 다시 나누지 않는다. 푸시하지 않았고 PR이 없으니 푸시와 PR(base dev)부터 하고, 그 뒤에 봇 회차와 병합과 다음 지시문(티켓 01의 구현)이 남았다. 일지는 docs/journal/2026-12-24-0715-portal-login-admin-tickets.md이고 끝의 인계 절은 커밋하지 않은 채 워크트리에 있다. 커밋과 시험은 그 인계 절의 슬롯 규칙대로 신호를 받은 뒤에만 돌린다
+확인할 선행 조건: 세션 docs/portal-login-tickets의 4f5ff6b4가 먼저 dev에 병합됐는지. 병합됐으면 대기열 ticket-term-unexplained-at-first-use의 회차가 충돌하니 인계 절대로 고친다. 병합은 이 워크트리 사본의 next-session merge.md의 "워크트리에서 병합할 때"를 Read로 열어 따른다
+이번 요청 범위: PR과 병합까지
+```
+
+open-session을 부른다 2026-12-24T00:09:52Z
