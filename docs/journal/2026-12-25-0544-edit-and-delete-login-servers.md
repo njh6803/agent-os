@@ -112,3 +112,42 @@ open-session을 부른다 2026-12-24T21:13:22Z
 - 나머지 게이트는 커밋의 pre-commit 결과로 갈음한다.
 - 규칙 `.claude/rules/widget-admin.md`를 고쳤으므로 카나리아 `widget_admin_rule_login_server_routes.toml`에 이번에 더한 두 문장을 넣고 `uv run python tools/canary.py`로 돌렸다. 러너가 통과 4(claude 2.1.325, HEAD `f68d1308` 위의 커밋하지 않은 작업 트리)를 찍었다.
 - 티켓을 `done`으로 바꿨다. `uv run python tools/plan_table.py`는 `.scratch/plan.md`를 바꾸지 않았다(`git status`로 봤다).
+
+## 커밋 (이어받은 세션)
+
+- 2026-12-25 07:49:49에 `24666222`로 커밋했다(파일 24개). 조율 세션의 "[커밋 시작]" 뒤였고, 그 전에 `origin/dev`와 차이가 없었다. pre-commit은 모두 통과했다(parallel-checks 755.36초, 그 가운데 pytest 752.7초와 web-verify 476.4초). 슬롯은 반납했다.
+- `sibling_overlap.py`는 번호 겹침이 없다고 했고, 워크트리 `06-login-server-list-screen`과 `probes/README.md`를 함께 고친다고 알렸다(글자 충돌 후보).
+- 커밋 메시지 제목에 느낌표를 넣지 않았다. 운영자가 올릴 때 손댈 것이 없다.
+- 아직 푸시하지 않았고 PR은 없다(`gh pr view`로 봤다).
+- 커밋 뒤 컨텍스트가 인계 문턱을 넘어 넘긴다. 바꾸기 전 제목: `feature/03-edit-and-delete-login-servers`
+- 이 절은 커밋하지 않은 채 넘긴다.
+
+## 인계 (커밋 뒤)
+
+```
+다음 작업: .scratch/portal-login-admin/issues/03-edit-and-delete-login-servers.md. 로그인 서버를 고치고, 이름을 바꾸고, 지우는 서버 경로(셀프 리뷰와 커밋까지 마쳤고 푸시와 PR부터 남았다)
+다음 단계: 구현
+어디서: 새 세션. git worktree list에서 그 브랜치가 체크아웃된 자리를 찾아 워크트리면 EnterWorktree(path)로 들어가고 주 체크아웃이면 거기서 잇는다
+시작 프롬프트: /implement .scratch/portal-login-admin/issues/03-edit-and-delete-login-servers.md
+브랜치: feature/03-edit-and-delete-login-servers
+모델: Sonnet 5.6 / high. 2의 잇는 지시문
+읽을 것: docs/journal/2026-12-25-0544-edit-and-delete-login-servers.md
+이어받을 상태: 인계: 커밋 뒤. 셀프 리뷰 반영과 커밋까지 마쳤고(pre-commit 모두 통과) 푸시, PR, 리뷰, 병합이 남았다. 구현, 검사, 셀프 리뷰는 다시 하지 않는다. 일지는 docs/journal/2026-12-25-0544-edit-and-delete-login-servers.md 이고 커밋하지 않은 추가분이 있으니 같은 파일을 이어 쓰고 커밋한다. PR 직전 리뷰에 밀 주장은 그 일지에 있다. 무거운 실행(pytest, vitest, 커밋, 변이, e2e. 서브에이전트의 것도 든다)은 "커밋 실패 중재 처리" 세션(local_617377f8-ccf1-44d9-96f4-1f02ffebb2a0)에 "슬롯 요청"(예상 시간을 함께)을 보내 "[커밋 시작]"이나 "[선택 시험 시작]"을 받은 뒤 돌리고 "슬롯 반납"(성공 여부, 해시, 걸린 시간)을 보낸다. 커밋 전에 origin/dev를 확인하고 훅은 건너뛰지 않으며 제목은 72자 이하다. 공용 agent-os-test-postgres 컨테이너는 내리지 않는다. 병합은 이 워크트리 사본 next-session merge.md의 "워크트리에서 병합할 때"를 Read로 열어 따른다
+확인할 선행 조건: 없음
+이번 요청 범위: PR과 병합까지
+```
+
+open-session을 부른다 2026-12-24T23:04:55Z
+
+## PR과 병합 (이어받은 세션)
+
+사용자 메시지는 인계 지시문 하나뿐이다(원문은 위 "인계 (커밋 뒤)" 절의 블록과 같고, 앞에 `implement` 스킬을 읽으라는 줄이 붙었다).
+
+### PR 직전 리뷰 (`coderabbit-review`)
+
+- 범위는 커밋 `24666222`(base `f68d1308`)와 미커밋 일지다. CodeRabbit CLI 0.7.5가 `review_completed`로 끝났다(파일 24개, `Plan: Free`, `Seat: not assigned`). 지적 3건(Major 2, Minor 1)은 모두 오탐이고 유효와 보류는 0건이다.
+  - 참조 중인 항목을 지우면 FK 오류: 지금 API에는 `sites.login_server`를 쓰는 길이 없고 422 `in_use`는 티켓 04의 몫이다.
+  - 이름 바꾸기가 참조를 갱신하는가: `0003_login_servers.py`에 `ON UPDATE CASCADE`가 있다.
+  - 이름 바꾸기 때 받은 주소의 틀을 답에 다시 쓰라는 것: 답을 지을 때마다 묻고 기억하지 않는 것이 명세의 설계다.
+- 위 "PR 직전 리뷰에 밀 주장" 세 문장은 코드를 읽어 대 본 결과 모두 맞았다(실행하지는 않았다). "이름을 바꿨으면 404"를 직접 보는 HTTP 시험은 없고, 지우기와 같은 코드 길이다.
+- 참고로 남긴 것(명세 "이름 바꾸기"의 주소의 틀을 `_require_addresses`가 버린다)은 티켓 04의 메모로 넘겼다.
