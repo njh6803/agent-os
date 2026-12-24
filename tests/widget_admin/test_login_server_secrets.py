@@ -12,6 +12,7 @@ import asyncio
 import io
 import logging
 import sys
+from collections.abc import Mapping
 
 import pytest
 from httpx import AsyncClient, Response
@@ -23,19 +24,24 @@ from tests.widget_admin.support import (
     GENEROUS,
     LOGIN_SERVERS,
     OPERATOR_HEADERS,
+    SEALED_AGAIN,
     client_for,
     insert_login_server,
     login_server_body,
+    login_server_update_body,
     operator,
     register_login_server,
+    registered_login_server,
     table_count,
+    until_asked_for_secret,
+    update_login_server,
     violation_pairs,
 )
 from tools.database_for_tests import ScopedDatabase
 
 from widget_admin.database import WidgetAdminDatabase
 from widget_admin.login_server_models import LoginServerCreate
-from widget_admin.portal_check import LOGIN_SERVER_SECRET_PATH
+from widget_admin.portal_check import LOGIN_SERVER_SECRET_PATH, LOGIN_SERVER_STATES_PATH
 
 # 남은 글에서 찾아낼 수 있게 다른 곳에 없는 값을 쓴다.
 SECRET = "leak-probe-client-secret-9f3a"
@@ -279,21 +285,154 @@ async def test_닿지_않는_주소로는_502다(
     assert SECRET not in "\n".join((shown(response), outputs.text()))
 
 
+# --- 고치기 ------------------------------------------------------------------------------------
+
+UPDATE_CHANGES = "SELECT changes::text FROM login_server_changes WHERE action <> 'create'"
+
+
+async def registered_corp(
+    opened: WidgetAdminDatabase, agent_os: AgentOsStub, portal: PortalStub
+) -> Mapping[str, object]:
+    """항목 `corp` 를 등록 경로로 넣는다. 대역이 받은 등록의 요청은 지운다."""
+    async with operator(opened, agent_os, portal_url=portal.url) as client:
+        item = await registered_login_server(client)
+    portal.calls.clear()
+    return item
+
+
+async def put_with_secret(
+    opened: WidgetAdminDatabase,
+    agent_os: AgentOsStub,
+    portal: PortalStub,
+    outputs: Outputs,
+    item: Mapping[str, object],
+    **overrides: object,
+) -> Response:
+    """등록해 둔 항목 `corp` 에 비밀 값을 실은 고치기를 보낸다."""
+    body = login_server_update_body(item, **{"client_secret": SECRET, **overrides})
+    async with client_for(
+        opened, outputs.stderr, agent_os_url=agent_os.url, portal_url=portal.url
+    ) as client:
+        return await client.put(f"{LOGIN_SERVERS}/corp", json=body, headers=OPERATOR_HEADERS)
+
+
+async def test_고친_비밀_값은_답과_표와_출력_어디에도_없고_기록에는_표시만_남는다(
+    database: ScopedDatabase,
+    opened: WidgetAdminDatabase,
+    agent_os: AgentOsStub,
+    portal: PortalStub,
+    outputs: Outputs,
+) -> None:
+    item = await registered_corp(opened, agent_os, portal)
+    portal.sealed = SEALED_AGAIN
+    response = await put_with_secret(opened, agent_os, portal, outputs, item)
+
+    assert response.status_code == 200
+    stored = await stored_text(database)
+    printed = outputs.text()
+    assert SECRET not in "\n".join((shown(response), stored, printed))
+    [call] = portal.calls_to(LOGIN_SERVER_SECRET_PATH)
+    assert SECRET in call.body.decode()
+    assert SEALED_AGAIN in stored
+    assert SEALED_AGAIN not in shown(response) + printed
+    async with plain(database) as connection:
+        result = await connection.execute(text(UPDATE_CHANGES))
+        logged = str(result.scalar_one())
+    assert logged == '{"client_secret": {"changed": true}}'
+
+
+@pytest.mark.parametrize(
+    ("overrides", "status"),
+    [
+        ({"session_minutes": 0}, 422),
+        ({"client_secret": f"{SECRET}\t{SECRET}"}, 422),
+        ({"client_secret": [SECRET]}, 422),
+        ({"save_number": "0"}, 409),
+    ],
+    ids=["다른 칸 거절", "비밀 값 거절", "비밀 값의 형이 틀렸다", "저장 번호가 다르다"],
+)
+async def test_거절한_고치기의_답과_표와_출력에_비밀_값이_없다(
+    database: ScopedDatabase,
+    opened: WidgetAdminDatabase,
+    agent_os: AgentOsStub,
+    portal: PortalStub,
+    outputs: Outputs,
+    overrides: dict[str, object],
+    status: int,
+) -> None:
+    item = await registered_corp(opened, agent_os, portal)
+    response = await put_with_secret(opened, agent_os, portal, outputs, item, **overrides)
+
+    assert response.status_code == status
+    assert SECRET not in "\n".join((shown(response), await stored_text(database), outputs.text()))
+    assert portal.calls == []
+
+
+@pytest.mark.parametrize(
+    ("path", "raw"),
+    [
+        (LOGIN_SERVER_SECRET_PATH, Raw(500, SECRET)),
+        (LOGIN_SERVER_STATES_PATH, Raw(500, SECRET)),
+    ],
+    ids=["암호화를 못 한다", "이름 바꾸기의 틀을 못 얻는다"],
+)
+async def test_502인_고치기의_답과_표와_출력에_비밀_값이_없다(
+    database: ScopedDatabase,
+    opened: WidgetAdminDatabase,
+    agent_os: AgentOsStub,
+    portal: PortalStub,
+    outputs: Outputs,
+    path: str,
+    raw: Raw,
+) -> None:
+    item = await registered_corp(opened, agent_os, portal)
+    if path == LOGIN_SERVER_SECRET_PATH:
+        portal.secret_raw = raw
+    else:
+        portal.states_raw = raw
+    response = await put_with_secret(opened, agent_os, portal, outputs, item, name="corp-two")
+
+    assert response.status_code == 502
+    assert SECRET not in "\n".join((shown(response), await stored_text(database), outputs.text()))
+    async with plain(database) as connection:
+        assert (await connection.execute(text(UPDATE_CHANGES))).first() is None
+
+
 # --- 맡기는 동안 -------------------------------------------------------------------------------
-
-
-async def until_asked(portal: PortalStub) -> None:
-    async with asyncio.timeout(GENEROUS):
-        while not portal.calls_to(LOGIN_SERVER_SECRET_PATH):
-            await asyncio.sleep(0.02)
 
 
 async def held_registration(client: AsyncClient, portal: PortalStub) -> asyncio.Task[Response]:
     """대역이 암호화의 답을 붙든 채 요청을 받은 등록."""
     portal.hold(LOGIN_SERVER_SECRET_PATH)
     task = asyncio.create_task(register_login_server(client))
-    await until_asked(portal)
+    await until_asked_for_secret(portal)
     return task
+
+
+async def test_맡긴_뒤에_나는_409의_답과_표와_출력에도_비밀_값이_없다(
+    database: ScopedDatabase,
+    opened: WidgetAdminDatabase,
+    agent_os: AgentOsStub,
+    portal: PortalStub,
+    outputs: Outputs,
+) -> None:
+    item = await registered_corp(opened, agent_os, portal)
+    portal.sealed = SEALED_AGAIN
+    portal.hold(LOGIN_SERVER_SECRET_PATH)
+    late = asyncio.create_task(put_with_secret(opened, agent_os, portal, outputs, item))
+    try:
+        await until_asked_for_secret(portal)
+        # 늦은 저장이 암호화를 기다리는 동안 앞선 저장이 끝난다.
+        async with operator(opened, agent_os, portal_url=portal.url) as client:
+            early = await update_login_server(client, "corp", item, session_minutes=60)
+    finally:
+        portal.release(LOGIN_SERVER_SECRET_PATH)
+    response = await late
+
+    assert (early.status_code, response.status_code) == (200, 409)
+    stored = await stored_text(database)
+    assert SECRET not in "\n".join((shown(response), stored, outputs.text()))
+    assert SEALED_AGAIN not in stored + shown(response)
 
 
 async def test_암호화를_맡기는_동안_데이터베이스의_줄을_잠그지_않는다(

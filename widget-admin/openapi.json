@@ -556,6 +556,89 @@
         "title": "LoginServerToCheck",
         "type": "object"
       },
+      "LoginServerUpdate": {
+        "additionalProperties": false,
+        "description": "로그인 서버를 고치는 요청.",
+        "properties": {
+          "client_auth": {
+            "$ref": "#/components/schemas/ClientAuth"
+          },
+          "client_id": {
+            "title": "Client Id",
+            "type": "string"
+          },
+          "client_secret": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Secret"
+          },
+          "issuer": {
+            "title": "Issuer",
+            "type": "string"
+          },
+          "logout": {
+            "$ref": "#/components/schemas/LoginServerLogout"
+          },
+          "method": {
+            "$ref": "#/components/schemas/LoginMethod"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "save_number": {
+            "title": "Save Number",
+            "type": "string"
+          },
+          "scopes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Scopes",
+            "type": "array"
+          },
+          "session": {
+            "$ref": "#/components/schemas/SessionKind"
+          },
+          "session_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Session Minutes"
+          },
+          "subject_claim": {
+            "title": "Subject Claim",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "method",
+          "issuer",
+          "client_id",
+          "client_auth",
+          "subject_claim",
+          "scopes",
+          "session",
+          "session_minutes",
+          "logout",
+          "client_secret",
+          "save_number"
+        ],
+        "title": "LoginServerUpdate",
+        "type": "object"
+      },
       "LogoutMethod": {
         "description": "로그아웃 주소를 부르는 방법.",
         "enum": [
@@ -2242,6 +2325,105 @@
       }
     },
     "/operator/login-servers/{name}": {
+      "delete": {
+        "operationId": "delete_login_server",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "save_number",
+            "required": true,
+            "schema": {
+              "title": "Save Number",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "로그인하지 않았다"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "이 요청의 출처를 받지 않는다"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "찾는 것이 없다"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "다른 저장이 먼저 있었다"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "요청의 형식이 올바르지 않다"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "서버가 요청을 처리하지 못했다"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "로그인을 확인하지 못했다"
+          }
+        },
+        "summary": "로그인 서버를 지운다. 바꾼 기록은 남는다"
+      },
       "get": {
         "operationId": "read_login_server",
         "parameters": [
@@ -2328,6 +2510,123 @@
           }
         },
         "summary": "로그인 서버 하나와 회사에 등록할 주소의 틀을 답한다"
+      },
+      "put": {
+        "operationId": "update_login_server",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginServerUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginServerDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "로그인하지 않았다"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "이 요청의 출처를 받지 않는다"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "찾는 것이 없다"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "다른 저장이 먼저 있었다"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "요청의 형식이 올바르지 않다"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "서버가 요청을 처리하지 못했다"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "위젯 테스트 페이지의 서버가 답하지 않아 저장하지 못했다"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "로그인을 확인하지 못했다"
+          }
+        },
+        "summary": "로그인 서버를 고친다. 본문의 이름이 경로의 이름과 다르면 이름 바꾸기다"
       }
     },
     "/operator/me": {

@@ -49,8 +49,9 @@ expect_output = ["is contained here"]
 
 [[mutation.edit]]
 file = "widget-admin/src/widget_admin/login_server_store.py"
-old = '''"changes": json.dumps(_registered(fields), ensure_ascii=False),'''
-new = '''"changes": json.dumps({**_registered(fields), "sealed": client_secret_sealed}),'''
+old = '''await _log(connection, account, fields.name, "create", changes)'''
+new = '''changes = {**changes, "sealed": {"value": client_secret_sealed}}
+                await _log(connection, account, fields.name, "create", changes)'''
 
 [[mutation]]
 name = "암호화를 기다린 사이의 이름 겹침을 500 으로 낸다"
@@ -60,8 +61,8 @@ expect_output = ["답 500"]
 
 [[mutation.edit]]
 file = "widget-admin/src/widget_admin/login_server_store.py"
-old = '''raise RejectedValues([rejection("name", Reason.NAME_TAKEN)]) from error'''
-new = '''raise'''
+old = '''return RejectedValues([rejection("name", Reason.NAME_TAKEN)])'''
+new = '''raise error'''
 
 [[mutation]]
 name = "항목과 바꾼 기록을 따로 커밋한다"
@@ -74,13 +75,13 @@ file = "widget-admin/src/widget_admin/login_server_store.py"
 old = '''
                     _INSERT, {**values, "client_secret_sealed": client_secret_sealed}
                 )
-                await connection.execute(
+                changes = {**_present(fields, "after"), "client_secret": _SECRET_CHANGED}
 '''
 new = '''
                     _INSERT, {**values, "client_secret_sealed": client_secret_sealed}
                 )
             async with self._database.transaction() as connection:
-                await connection.execute(
+                changes = {**_present(fields, "after"), "client_secret": _SECRET_CHANGED}
 '''
 
 [[mutation]]

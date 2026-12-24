@@ -74,6 +74,12 @@ class LoginServerCreate(LoginServerFields):
     client_secret: str | None = Field(repr=False)
 
 
+class LoginServerUpdate(LoginServerCreate):
+    """로그인 서버를 고치는 요청."""
+
+    save_number: str
+
+
 class LoginServer(LoginServerFields):
     """로그인 서버 항목 하나."""
 

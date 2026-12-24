@@ -217,13 +217,27 @@ class PortalCheck:
 
         오류에는 종류만 남는다. 원래 예외는 주소나 받은 글을 담을 수 있어 잇지 않는다.
         """
+        request = LoginServerSecretRequest(
+            issuer=issuer, client_id=client_id, client_secret=client_secret
+        )
+        answer = await self._required(LOGIN_SERVER_SECRET_PATH, request, LoginServerSecretAnswer)
+        return answer.client_secret_sealed
+
+    async def login_server_addresses(self) -> AddressTemplates:
+        """회사에 등록할 주소의 틀. 얻지 못하면 `PortalUnavailable`. 이름을 바꾸는 저장은 이것이
+        있어야 한다. 상태의 길로 묻고 항목은 싣지 않는다."""
+        request = LoginServerStatesRequest(login_servers=[])
+        answer = await self._required(LOGIN_SERVER_STATES_PATH, request, LoginServerStatesAnswer)
+        return answer.addresses
+
+    async def _required[Answer: BaseModel](
+        self, path: str, request: BaseModel, model: type[Answer]
+    ) -> Answer:
+        """답이 꼭 있어야 하는 물음. 얻지 못하면 종류만 담은 `PortalUnavailable` 이다."""
         if self._base_url is None:
             raise PortalUnavailable("no_address")
-        body = LoginServerSecretRequest(
-            issuer=issuer, client_id=client_id, client_secret=client_secret
-        ).model_dump_json()
         try:
-            response = await self._post(self._base_url, LOGIN_SERVER_SECRET_PATH, body)
+            response = await self._post(self._base_url, path, request.model_dump_json())
         except (httpx2.TimeoutException, TimeoutError):
             raise PortalUnavailable("timeout") from None
         except (httpx2.HTTPError, OSError):
@@ -231,10 +245,9 @@ class PortalCheck:
         if response.status_code != 200:
             raise PortalUnavailable("bad_status")
         try:
-            answer = LoginServerSecretAnswer.model_validate_json(response.content)
+            return model.model_validate_json(response.content)
         except ValidationError:
             raise PortalUnavailable("bad_answer") from None
-        return answer.client_secret_sealed
 
     async def login_server_states(
         self, items: Sequence[LoginServerToCheck]

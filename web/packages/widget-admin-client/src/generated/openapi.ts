@@ -63,9 +63,11 @@ export interface paths {
     };
     /** 로그인 서버 하나와 회사에 등록할 주소의 틀을 답한다 */
     get: operations["read_login_server"];
-    put?: never;
+    /** 로그인 서버를 고친다. 본문의 이름이 경로의 이름과 다르면 이름 바꾸기다 */
+    put: operations["update_login_server"];
     post?: never;
-    delete?: never;
+    /** 로그인 서버를 지운다. 바꾼 기록은 남는다 */
+    delete: operations["delete_login_server"];
     options?: never;
     head?: never;
     patch?: never;
@@ -402,6 +404,32 @@ export interface components {
       issuer: string;
       /** Name */
       name: string;
+    };
+    /**
+     * LoginServerUpdate
+     * @description 로그인 서버를 고치는 요청.
+     */
+    LoginServerUpdate: {
+      client_auth: components["schemas"]["ClientAuth"];
+      /** Client Id */
+      client_id: string;
+      /** Client Secret */
+      client_secret: string | null;
+      /** Issuer */
+      issuer: string;
+      logout: components["schemas"]["LoginServerLogout"];
+      method: components["schemas"]["LoginMethod"];
+      /** Name */
+      name: string;
+      /** Save Number */
+      save_number: string;
+      /** Scopes */
+      scopes: string[];
+      session: components["schemas"]["SessionKind"];
+      /** Session Minutes */
+      session_minutes: number | null;
+      /** Subject Claim */
+      subject_claim: string;
     };
     /**
      * LogoutMethod
@@ -1047,6 +1075,189 @@ export interface operations {
       };
       /** @description 찾는 것이 없다 */
       404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 요청의 형식이 올바르지 않다 */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 서버가 요청을 처리하지 못했다 */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 로그인을 확인하지 못했다 */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  update_login_server: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        name: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["LoginServerUpdate"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["LoginServerDetail"];
+        };
+      };
+      /** @description 로그인하지 않았다 */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 이 요청의 출처를 받지 않는다 */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 찾는 것이 없다 */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 다른 저장이 먼저 있었다 */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 요청의 형식이 올바르지 않다 */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 서버가 요청을 처리하지 못했다 */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 위젯 테스트 페이지의 서버가 답하지 않아 저장하지 못했다 */
+      502: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 로그인을 확인하지 못했다 */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  delete_login_server: {
+    parameters: {
+      query: {
+        save_number: string;
+      };
+      header?: never;
+      path: {
+        name: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description 로그인하지 않았다 */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 이 요청의 출처를 받지 않는다 */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 찾는 것이 없다 */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 다른 저장이 먼저 있었다 */
+      409: {
         headers: {
           [name: string]: unknown;
         };
