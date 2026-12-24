@@ -105,6 +105,8 @@ function fieldText(key: TextKey, violation: Violation): string | null {
         : null;
     case "name_taken":
       return key === "name" ? NAME_TAKEN_TEXT : null;
+    // `out_of_range` 는 로그인 서버의 유지 시간에만 나는 까닭이라 사이트의 글 칸에는 어울리지 않는다.
+    case "out_of_range":
     case "malformed":
       return null;
   }

@@ -151,5 +151,5 @@ async def test_마이그레이션을_다시_올려도_그대로다(
     async with plain(database) as connection:
         versions = (await connection.execute(text("SELECT version_num FROM alembic_version"))).all()
         names = (await connection.execute(text("SELECT name FROM sites"))).all()
-    assert [row[0] for row in versions] == ["0002"]
+    assert [row[0] for row in versions] == ["0003"]
     assert [row[0] for row in names] == ["acme"]

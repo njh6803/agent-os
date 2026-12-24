@@ -2,7 +2,7 @@
 
 **상태:** 열림
 **어디로:** `tools/open_session.ps1`의 `Select-ComposerFolder`: 앱의 마지막 폴더가 다른 저장소일 때 환경 메뉴에 무엇이 보이는지 먼저 잰다(`.scratch/harness/probes/composer_env_menu.ps1`을 그 조건에서 돌린다). 그 뒤 고친다. 항목이 늦게 그려진 것이면 기다리는 시간을, 다른 저장소의 환경이 다른 자리에 있으면 찾는 자리를 고친다
-**승인:** 자체 승인 2026-12-24, 0378의 11회차(닫힌 0378이 4회차였다), 일지 2026-12-22-1840-answer-eval-design.md, 2026-12-23-0519-portal-login-admin-screens.md, 2026-12-23-0121-answer-eval-screens.md, 2026-12-23-0825-portal-login-admin-spec.md, 2026-12-23-1443-answer-eval-spec.md, 2026-12-23-0003-portal-login-tickets.md, 2026-12-24-0840-answer-eval-tickets.md. ADR 불필요
+**승인:** 자체 승인 2026-12-24, 0378의 11회차(닫힌 0378이 4회차였다), 일지 2026-12-22-1840-answer-eval-design.md, 2026-12-23-0519-portal-login-admin-screens.md, 2026-12-23-0121-answer-eval-screens.md, 2026-12-23-0825-portal-login-admin-spec.md, 2026-12-23-1443-answer-eval-spec.md, 2026-12-23-0003-portal-login-tickets.md, 2026-12-24-0840-answer-eval-tickets.md, 자체 승인 2026-12-24, 12회차, 일지 2026-12-24-1541-register-and-read-login-servers.md. ADR 불필요
 
 answer-eval 설계 브랜치의 셋째 세션이 PR을 연 뒤 인계하려고 돌린 열기다(2026-12-22 23:54 KST). 출력은 `page=`까지였고, 오류문은 새 세션 화면의 폴더가 `C:\project\rag-engine`이며 5초 안에 환경 메뉴의 'agent' 항목을 찾지 못했다고 냈다. 그때 `list_sessions`에는 rag-engine 저장소의 세션 셋이 떠 있었고 그 가운데 둘이 턴을 돌고 있었다. 지시문은 보내지 않은 채 새 세션 화면에 남았다. 까닭은 재지 않았다.
 

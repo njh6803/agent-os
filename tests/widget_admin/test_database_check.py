@@ -4,8 +4,8 @@
 운영자와 개발자에게 보이는 것을 본다. 찍히는 글, 판 기록 표의 줄, 닿는지 아닌지다. 글은 글자까지
 단언한다(명세 widget-admin-server "멈출 때의 글"). 판의 갈래는 템플릿을 거치지 않은 빈
 데이터베이스에 시험용 마이그레이션 폴더(`tests/adapters/postgres_versions/`의 9001, 9002)를 대서
-만든다. 제품 폴더(`0001_sites`)는 조립을 거치는 사례 하나만 쓴다. 선례는
-`tests/adapters/test_postgres_database.py`다.
+만든다. 제품 마이그레이션 폴더(`widget_admin/migrations/versions/`)는 조립을 거치는 사례만 쓴다.
+선례는 `tests/adapters/test_postgres_database.py`다.
 
 테스트 컨테이너가 없으면 `database_address` 픽스처가 시험 쪽 글로 setup 오류를 낸다(skip이 아니다).
 """
@@ -173,14 +173,14 @@ async def test_제품_폴더로_빈_데이터베이스는_뒤처졌고_올린_�
         assert await database.startup_problem() == (
             "데이터베이스의 표가 이 판보다 뒤처져 있습니다. widget-admin migrate 를 먼저"
             " 돌리십시오.\n"
-            "  표의 판은 없음이고 이 판의 마지막 판은 0002입니다."
+            "  표의 판은 없음이고 이 판의 마지막 판은 0003입니다."
         )
         result = await database.migrate()
-        assert (result.ok, result.message) == (True, "표를 없음에서 0002으로 올렸습니다.")
+        assert (result.ok, result.message) == (True, "표를 없음에서 0003으로 올렸습니다.")
         assert await database.startup_problem() is None
     finally:
         await database.close()
-    assert await revisions(empty_database) == ["0002"]
+    assert await revisions(empty_database) == ["0003"]
     assert "sites" in await tables(empty_database)
     assert notices.lines == []
 

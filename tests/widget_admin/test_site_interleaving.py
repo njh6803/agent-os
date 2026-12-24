@@ -1,10 +1,10 @@
 """같은 때에 들어온 저장 둘이 서로를 덮지 않는지 본다(명세 portal-admin "저장 경로", Testing
 Decisions 의 맞물린 저장 사례).
 
-두 요청이 정말 겹치게 하려고 다른 연결로 `sites` 표에 `SHARE` 잠금을 쥔다. 이 잠금은 읽기와 줄 잠금
-(`SELECT … FOR UPDATE`)은 지나보내고 쓰기(`INSERT`·`UPDATE`·`DELETE`)만 세운다. 요청 둘이 모두
-`pg_stat_activity` 에서 잠금을 기다리는 것으로 보일 때까지 기다린 뒤에 잠금을 놓는다. 시간 맞추기에
-기대는 시험이 아니다.
+두 요청이 정말 겹치게 하려고 다른 연결로 표(`sites` 나 `login_servers`)에 `SHARE` 잠금을 쥔다. 이
+잠금은 읽기와 줄 잠금(`SELECT … FOR UPDATE`)은 지나보내고 쓰기(`INSERT`·`UPDATE`·`DELETE`)만 세운다.
+요청 둘이 모두 `pg_stat_activity` 에서 잠금을 기다리는 것으로 보일 때까지 기다린 뒤에 잠금을 놓는다.
+시간 맞추기에 기대는 시험이 아니다.
 
 저장 번호를 견주는 일과 쓰는 일이 한 트랜잭션이 아니면(읽어 보고 따로 쓰면) 둘 다 견주기를 지나 둘
 다 쓰므로 늦은 쪽이 앞선 쪽을 덮는다. 그때 이 시험이 빨개지는 것을 일지에 적었다.
@@ -19,12 +19,14 @@ from httpx import Response
 from sqlalchemy import text
 from tests.postgres_support import plain
 from tests.widget_admin.agent_os_stub import AgentOsStub
+from tests.widget_admin.portal_stub import PortalStub
 from tests.widget_admin.support import (
     GENEROUS,
     SITES,
     operator,
     portal_body,
     register,
+    register_login_server,
     replace,
     site_body,
     table_count,
@@ -59,14 +61,14 @@ async def until_waiting(database: ScopedDatabase, count: int) -> None:
             await asyncio.sleep(POLL)
 
 
-async def race(database: ScopedDatabase, *calls: Call) -> list[Response]:
+async def race(database: ScopedDatabase, *calls: Call, table: str = "sites") -> list[Response]:
     """쓰기를 세운 채 요청들을 하나씩 보내 모두 기다리게 한 뒤 잠금을 놓고 답을 모은다.
 
     앞선 요청이 기다리기 시작한 것을 보고 다음 요청을 보낸다. 그래서 요청이 기다리기 시작하는 차례가
     부른 차례와 같다(잠금을 놓은 뒤 쓰는 차례까지 같다고 보장하지는 않는다).
     """
     async with plain(database) as holder:
-        await holder.execute(text("LOCK TABLE sites IN SHARE MODE"))
+        await holder.execute(text(f"LOCK TABLE {table} IN SHARE MODE"))
         tasks: list[asyncio.Task[Response]] = []
         try:
             for call in calls:
@@ -185,3 +187,24 @@ async def test_같은_이름의_등록_둘_가운데_하나만_등록된다(
     assert stored == winner
     assert await table_count(database, "sites") == 1
     assert await count_of(database, "SELECT count(*) FROM site_changes") == 1
+
+
+async def test_같은_이름의_로그인_서버_등록_둘_가운데_하나만_서고_다른_하나는_name_taken이다(
+    database: ScopedDatabase,
+    opened: WidgetAdminDatabase,
+    agent_os: AgentOsStub,
+    portal: PortalStub,
+) -> None:
+    async with operator(opened, agent_os, portal_url=portal.url) as client:
+        responses = await race(
+            database,
+            lambda: register_login_server(client, issuer="https://first.example.test"),
+            lambda: register_login_server(client, issuer="https://second.example.test"),
+            table="login_servers",
+        )
+
+    assert sorted(response.status_code for response in responses) == [201, 422]
+    loser = next(response for response in responses if response.status_code == 422)
+    assert violation_pairs(loser) == {("body.name", "name_taken")}
+    assert await table_count(database, "login_servers") == 1
+    assert await table_count(database, "login_server_changes") == 1

@@ -153,13 +153,19 @@ async def operator(
     *,
     portal_url: str | None = None,
     portal_timeout: float = PATIENT_ATTEMPT,
+    stderr: io.StringIO | None = None,
 ) -> AsyncGenerator[AsyncClient]:
     """로그인한 운영자의 쿠키를 싣고 Agent OS 대역을 부르는 클라이언트.
 
     위젯 테스트 페이지의 서버의 주소를 주면 사이트의 열림을 그 주소에 묻고, 주지 않으면 묻지 않는다.
+    앱이 남기는 실패 줄을 보려면 `stderr` 를 준다.
     """
     async with client_for(
-        opened, agent_os_url=agent_os.url, portal_url=portal_url, portal_timeout=portal_timeout
+        opened,
+        stderr,
+        agent_os_url=agent_os.url,
+        portal_url=portal_url,
+        portal_timeout=portal_timeout,
     ) as client:
         client.headers.update(OPERATOR_HEADERS)
         yield client
@@ -175,6 +181,63 @@ async def replace(
 ) -> Response:
     """사이트 고치기를 부른다."""
     return await client.put(f"{SITES}/{name}", json={**body, "save_number": save_number})
+
+
+LOGIN_SERVERS = "/operator/login-servers"
+
+
+def login_server_body(**overrides: object) -> dict[str, object]:
+    """로그인 서버를 등록하는 요청의 본문. 등록 화면이 채우는 처음 값과 회사에서 받은 값 셋이다."""
+    body: dict[str, object] = {
+        "name": "corp",
+        "method": "oidc",
+        "issuer": "https://idp.example.test",
+        "client_id": "agent-os-portal",
+        "client_secret": "registered-secret",
+        "client_auth": "basic",
+        "subject_claim": "sub",
+        "scopes": ["openid", "profile"],
+        "session": "fixed",
+        "session_minutes": 480,
+        "logout": "local",
+    }
+    return {**body, **overrides}
+
+
+async def register_login_server(client: AsyncClient, **overrides: object) -> Response:
+    """로그인 서버 등록을 부른다."""
+    return await client.post(LOGIN_SERVERS, json=login_server_body(**overrides))
+
+
+# `login_servers` 에 곧바로 넣는 줄의 값. 시험의 처음 값은 등록 경로로 넣고, 이것은 등록 경로를
+# 거칠 수 없는 자리에서만 쓴다(표의 제약, 바꾼 기록이 없는 줄, 암호화를 맡긴 사이에 끼어드는 다른
+# 쓰기가 그런 자리다). 저장 번호는 수열이 줄마다 채운다.
+LOGIN_SERVER_ROW: Mapping[str, object] = {
+    "method": "oidc",
+    "issuer": "https://idp.example.test",
+    "client_id": "agent-os-portal",
+    "client_secret_sealed": "v1.row-inserted-by-a-test",
+    "client_auth": "basic",
+    "subject_claim": "sub",
+    "scopes": ["openid", "profile"],
+    "session": "fixed",
+    "session_minutes": 480,
+    "logout": "local",
+}
+
+
+async def insert_login_server(
+    database: ScopedDatabase, name: str, settings: Mapping[str, object] | None = None
+) -> None:
+    """`login_servers` 에 줄 하나를 넣는다. 주지 않은 칸은 `LOGIN_SERVER_ROW` 의 값이다."""
+    values = {"name": name, **LOGIN_SERVER_ROW, **(settings or {})}
+    columns = ", ".join(values)
+    marks = ", ".join(f":{key}" for key in values)
+    async with plain(database) as connection:
+        await connection.execute(
+            text(f"INSERT INTO login_servers ({columns}) VALUES ({marks})"), values
+        )
+        await connection.commit()
 
 
 async def table_count(database: ScopedDatabase, table: str) -> int:
