@@ -144,14 +144,15 @@ CLI에는 밀 주장을 넘기는 길이 없어, 위 "고친 것"의 새 사실 
 
 ## 회고
 
-후보 여덟에 승인 여섯, 기각 둘, 넘김은 없다. `tickets-written-while-premise-redesigned`의 승인과 사용자에게 말한 때를 바로잡은 일의 기각은 기록만 올리기로 한 2026-12-24에, 나머지 여섯은 멈추기 전에 판정했다. 승인한 여섯은 모두 사건이 있고 PR 하나로 되돌릴 수 있다. 모두 처방이 문장이나 걸음을 더하는 것이라 이 세션에서 반영하지 않았다. 새 항목 넷은 다섯 번째 전이라 회차만 세고, `ticket-term-unexplained-at-first-use`와 `cli-review-claims-path`는 다섯 번을 넘어 chore가 반영할 때를 기다린다.
+후보 아홉에 승인 일곱, 기각 둘, 넘김은 없다. `tickets-written-while-premise-redesigned`의 승인과 사용자에게 말한 때를 바로잡은 일의 기각은 기록만 올리기로 한 2026-12-24에, `open-session-env-menu-item-not-found`의 승인은 같은 날 PR을 연 뒤에, 나머지 여섯은 멈추기 전에 판정했다. 승인한 일곱은 모두 사건이 있고 PR 하나로 되돌릴 수 있다. `open-session-env-menu-item-not-found`는 고침이지만 원인을 재는 일이 먼저라 chore에 남긴다. 나머지는 처방이 문장이나 걸음을 더하는 것이라 이 세션에서 반영하지 않았다. 새 항목 넷은 다섯 번째 전이라 회차만 세고, `ticket-term-unexplained-at-first-use`와 `cli-review-claims-path`는 다섯 번을 넘어 chore가 반영할 때를 기다린다.
 
 - 승인, 새 항목 `ticket-edits-record-of-finished-feature`(1회차): 티켓 01이 끝난 기능의 기록을 고치라고 적었다. 사건은 셀프 리뷰의 Major다.
 - 승인, 새 항목 `ticket-verify-line-misses-conditional-runs`(1회차): 티켓 일곱의 검증 줄이 `CLAUDE.md`의 조건과 달랐다.
 - 승인, 새 항목 `ticket-misses-tests-it-breaks`(1회차): 08이 깨뜨릴 시험을 다 들지 않았고, 04의 시험이 08 뒤에 빨개질 단언에 기댔다.
-- 승인, `ticket-term-unexplained-at-first-use`(8회차): PKCE, CSP, 로그인 주체, 익명 식별자에 풀이가 없었다.
+- 승인, `ticket-term-unexplained-at-first-use`(9회차. 커밋할 때는 8회차였고, 먼저 병합된 PR #764가 8회차를 써서 dev를 합치며 옮겼다): PKCE, CSP, 로그인 주체, 익명 식별자에 풀이가 없었다.
 - 승인, `cli-review-claims-path`(13회차): CLI가 돌아 밀 주장을 이 세션이 직접 대 보았다. 12회차는 그 사이 answer-eval 명세 PR이 더했다.
 - 승인, 새 항목 `tickets-written-while-premise-redesigned`(만료한 `sibling-same-feature-folder-edit`의 4회차): 티켓을 쓰는 동안 옆 기능의 설계가 명세의 전제를 바꿔 11장을 버렸다. 잃어버린 것이 아니라 사용자가 정해 버린 것이라 손상으로 세지 않고 회차만 센다.
+- 승인, `open-session-env-menu-item-not-found`(10회차): 커밋 뒤의 인계 열기가 rag-engine 폴더의 화면에서 멈췄다.
 - 기각: 스크래치 스크립트를 또 쓰려다 훅이 `.claude/rules/probes.md`를 읽으라고 막은 것. 측정 스크립트가 아니었지만 훅이 정해진 대로 한 일이고, 규칙을 읽은 뒤 지나갔다.
 - 기각: 사용자에게 "명세가 고쳐지면 티켓을 다시 나누면 된다"고 말했다가 "portal-login-admin이 끝난 뒤"로 바로잡은 것. 말할 때의 원천(`c1214767`이 명세 머리에 적은 글)과는 같았고, 뒤에 병합된 명세가 때를 늦췄다. 사용자가 때를 물었을 때 병합된 명세를 읽어 바로잡았다.
 - 만료: `agent-docs-skill-before-edit`, `scratchpad-worktree-long-path`(둘 다 승인 줄의 가장 늦은 날짜가 2026-12-08이고, 워크트리와 `origin/dev`의 출력에 모두 들었다). 같은 변경이 dev에 먼저 올라 이 PR의 변경에는 없다.
@@ -202,7 +203,7 @@ CLI에는 밀 주장을 넘기는 길이 없어, 위 "고친 것"의 새 사실 
 - portal-login 명세에 있는 것: 본문의 1MiB 상한(413)과 더 작은 상한, 스스로 닫지 않는 창과 그 문구, 프록시의 접속 기록과 고칠 문서와 단독 배포 e2e의 사례, portal-admin의 기록을 고치지 않는다는 것, 둘 다 사이트의 로그아웃 사례, 한 번 닿은 뒤 내려간 로그인 서버의 로그아웃(위 리뷰 2), nginx 오류 기록의 한계(위 리뷰 4).
 - portal-login-admin 명세에 있는 것: 넷째 까닭을 다른 까닭과 함께 싣는 것, 배포 안내의 `localhost` 예외(위 리뷰 3).
 - 필요 없어진 것: 목록 위 알림의 "아래"와 목록 줄의 로그인 서버 칸(새 문장은 탭의 이름으로 가리키고 항목의 이름을 들지 않는다), 200이 아닌 목록 답, e2e의 세 주소.
-- 옮겨지지 않은 것: 판을 내지 않기를 권하는 구간(위 리뷰 1). 옛 문단의 번호는 버린 나눔의 것이지만 위험은 새 나눔에도 있다. portal-login-admin 명세의 "티켓을 쪼갤 때"는 로그인 서버를 고르지 않은 사이트를 닫는 판정과 고르는 화면을 다른 티켓에 두자고 제안한다. 앞의 것만 병합된 채 판을 내면 운영자가 화면에서 로그인 서버를 골라 사이트를 다시 열 수 없다. 두 명세의 "판을 올릴 때"는 이 구간을 말하지 않는다. 0.1 판은 두 기능이 모두 끝난 뒤에 나간다고 그 명세가 적으므로, 걸리는 것은 그 전에 내는 시험 판(`v0.1.0-rc.N`)이다. 2026-12-24에 티켓을 나누는 세션(`docs/portal-login-admin-tickets`)에 메시지로 알렸다. 대기로 떴고 읽었는지는 확인하지 않았다.
+- 옮겨지지 않은 것: 판을 내지 않기를 권하는 구간(위 리뷰 1). 옛 문단의 번호는 버린 나눔의 것이지만 위험은 새 나눔에도 있다. portal-login-admin 명세의 "티켓을 쪼갤 때"는 로그인 서버를 고르지 않은 사이트를 닫는 판정과 고르는 화면을 다른 티켓에 두자고 제안한다. 앞의 것만 병합된 채 판을 내면 운영자가 화면에서 로그인 서버를 골라 사이트를 다시 열 수 없다. 두 명세의 "판을 올릴 때"는 이 구간을 말하지 않는다. 0.1 판은 두 기능이 모두 끝난 뒤에 나간다고 그 명세가 적으므로, 걸리는 것은 그 전에 내는 시험 판(`v0.1.0-rc.N`)이다. 2026-12-24에 티켓을 나누는 세션(`docs/portal-login-admin-tickets`)에 메시지로 알렸다. 그 세션은 읽었고, 새 나눔에는 이 구간이 없다. 닫는 티켓 12가 고르는 칸을 짓는 티켓 10을 기다린다(PR #764의 일지와 티켓 12를 읽었다).
 
 버린 티켓의 제목이다. 파일은 저장소에 없다.
 
@@ -218,7 +219,7 @@ CLI에는 밀 주장을 넘기는 길이 없어, 위 "고친 것"의 새 사실 
 - 10: 로그아웃한다
 - 11: 회사 로그인을 거친 질문을 실제 모델로 확인하고 배포 안내를 쓴다
 
-올린 것은 이 일지와 대기열 파일 여섯이다. 물을 때의 여섯 가운데 만료 둘은 dev에 이미 있어 빠졌고, 회차를 더한 `cli-review-claims-path`와 새 항목 `tickets-written-while-premise-redesigned`가 들어왔다.
+올린 것은 이 일지와 대기열 파일 일곱이다. 물을 때의 여섯 가운데 만료 둘은 dev에 이미 있어 빠졌고, 회차를 더한 `cli-review-claims-path`와 새 항목 `tickets-written-while-premise-redesigned`가 들어왔다. PR을 연 뒤 `open-session-env-menu-item-not-found`의 회차를 더했다.
 
 ## 기록을 올리기 전의 셀프 리뷰
 
@@ -232,10 +233,39 @@ CLI에는 밀 주장을 넘기는 길이 없어, 위 "고친 것"의 새 사실 
 
 PR 직전 리뷰는 `coderabbit-review` 서브에이전트가 돌렸다. CLI 0.7.5의 `coderabbit review --agent --include-untracked`가 `review_completed`, 지적 0건으로 끝났고 파일 7개를 모두 봤다(서브에이전트의 보고). 새로 쓴 사실 문장 여섯은 그 서브에이전트의 브리프에 실어 원문과 대 보게 했고 모두 맞았다. 0.1 판이 나가는 때와 이 절의 문장 몇은 그 뒤에 적어 CLI가 보지 않았다.
 
+커밋 `4f5ff6b4`는 한 번에 됐다. 2026-12-24 08:28:52에 시작해 08:46:51에 끝났고 실패한 검사가 없다(pytest 1015.5초, web-verify 624.9초, ruff 둘은 바뀐 `.py`가 없어 `Skipped`). 브랜치를 원격에 올렸고 PR은 아직 열지 않았다. 중재 세션에 슬롯을 반납했다.
+
+## 둘째 인계 (커밋 뒤)
+
+인계 계기가 `커밋 뒤`에 와서 새 세션에 넘긴다. 이 세션의 지시문은 티켓을 쓰는 일이었지만 사용자가 "기록만 올려줘"로 일을 바꿨다. 그래서 시작 프롬프트는 옛 지시문의 `/to-tickets`가 아니라 사용자의 그 말이고, 다음 단계는 `PR 반영·병합`이다. 옛 명령을 그대로 옮기면 받는 세션이 버린 티켓을 다시 쓸 수 있다.
+
+```
+기록만 올려줘
+
+다음 작업: 기능 portal-login. 버린 티켓의 기록(일지 하나와 회고 대기열 파일 여섯)을 PR로 올려 병합한다
+다음 단계: PR 반영·병합
+어디서: 새 세션. git worktree list에서 그 브랜치가 체크아웃된 자리를 찾아 워크트리면 EnterWorktree(path)로 들어가고 주 체크아웃이면 거기서 잇는다
+시작 프롬프트: 기록만 올려줘
+브랜치: docs/portal-login-tickets
+모델: Sonnet 5.6 / high. 2의 잇는 지시문
+읽을 것: docs/journal/2026-12-23-0003-portal-login-tickets.md 의 "버린 것과 올린 것"부터 끝까지, .claude/skills/next-session/merge.md
+이어받을 상태: 인계: 커밋 뒤. 커밋 4f5ff6b4를 원격에 올렸고 PR은 아직 없다. 일지는 docs/journal/2026-12-23-0003-portal-login-tickets.md. 티켓을 쓰는 일이 아니다. 사용자가 티켓 11장과 명세·기능 계획의 변경은 버리고 기록만 올리기로 정했다. PR 본문은 C:/Users/User/AppData/Local/Temp/claude/s/793349587016/scratchpad/pr-body.md 에 써 두었다(읽지 못하면 일지로 새로 쓴다). dev로 가는 PR을 열고 merge.md대로 병합까지 한다. 이 인계를 적은 일지의 변경은 커밋하지 않았다. 봇의 첫 회차를 반영하는 커밋에 함께 싣는다. 커밋(pre-commit 전체) 전에는 중재 세션 "커밋 실패 중재 처리"(local_617377f8-ccf1-44d9-96f4-1f02ffebb2a0)에 SendMessage로 "슬롯 요청"을 보내고 "[커밋 시작]"을 받은 뒤 한 번 친다. 끝나면 "슬롯 반납"으로 성공 여부, 커밋 해시, 걸린 시간, 실패한 검사를 알린다. 그 사이 시험은 돌리지 않고 서브에이전트에게도 돌리게 하지 않는다. 마지막 보고에서 셋을 알린다: 버린 티켓은 저장소에 없고 사본은 이 PC의 임시 폴더에만 있다는 것, 판을 내지 않기를 권하는 구간이 새 명세에 없어 docs/portal-login-admin-tickets 세션에 알렸고 읽었는지는 확인하지 않았다는 것, portal-login 티켓은 portal-login-admin의 구현이 끝난 뒤에 사용자가 다시 시작한다는 것
+확인할 선행 조건: 없음
+이번 요청 범위: PR과 병합까지
+```
+
+open-session을 부른다 2026-12-23T23:49:00Z
+
+인계 못함 커밋 뒤: 새 세션 화면이 `C:\project\rag-engine` 폴더로 열렸고, 스크립트가 5초 안에 환경 메뉴의 `agent` 항목을 찾지 못해 보내기 전에 멈췄다(대기열 `open-session-env-menu-item-not-found`). 새 세션은 생기지 않았다. 위 지시문은 따르지 않고 이 세션이 PR부터 잇는다.
+
+## PR
+
+PR #763을 `dev`로 열었다. 머리 `4f5ff6b4`에서 CI가 모두 통과했다(`llm`은 `SKIPPED`). 첫 회차에 CodeRabbit과 claude-review 모두 지적이 없었다. 고친 것이 없어, 둘째 인계와 이 절과 대기열의 회차 하나를 담은 커밋을 따로 올린다. 그 전에 PR #764가 먼저 병합돼(43807ab4) dev를 이 브랜치에 합쳤다. 충돌은 `ticket-term-unexplained-at-first-use`의 승인 줄 하나였고, #764의 8회차를 그대로 두고 이쪽 기록을 9회차로 옮겼다.
+
 ## 다음
 
 - **portal-login의 티켓은 portal-login-admin의 구현이 모두 끝난 뒤에 새로 나눈다.** 구현 티켓이 모두 병합되고 `.scratch/portal-login-admin/plan.md`에 `**끝:**` 줄이 선 때다. 시작은 사용자가 `/to-tickets .scratch/portal-login/spec.md`를 부르는 것이다. 먼저 그 명세의 "선행 기능에 기대는 것"과 끝난 모양을 대 보고, 다르면 명세를 다시 연다. 나눔의 승인도 새로 받는다. "이대로 티켓 11장 써줘"는 옛 명세의 나눔에 대한 답이다.
-- **portal-login-admin의 티켓 나눔은 다른 세션이 하고 있다.** 2026-12-24에 세션 목록에서 `docs/portal-login-admin-tickets`가 도는 것을 봤다. 그 내용은 보지 않았다.
+- **portal-login-admin의 티켓 나눔은 다른 세션이 마쳤다.** 세션 `docs/portal-login-admin-tickets`가 티켓 열셋으로 나눠 PR #764로 병합했다(43807ab4). 티켓 12와 그 일지의 이 세션에 관한 줄만 읽었다.
 - **새 티켓을 쓸 때 볼 것.** 이 일지의 "셀프 리뷰"와 "회고"가 든 잘못 넷이다. 조건부로 치는 시험이 검증 줄에서 빠진 것, 바꾸는 동작을 단언하는 지금의 시험을 다 들지 않은 것, 끝난 기능의 기록을 고치라고 적은 것, 처음 나오는 용어에 풀이가 없는 것이다.
 - **버린 티켓에만 있던 것.** 새 명세에 없어 여기 옮긴다. 새 나눔에서도 맞는지는 그때 다시 본다.
   - `openid-client`는 위젯 테스트 페이지의 `package.json`에서 `dependencies`에 둔다. 배포 이미지가 `--prod`로 깐다(`deploy/images/portal.Dockerfile`).
