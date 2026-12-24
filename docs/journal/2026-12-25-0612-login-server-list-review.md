@@ -133,3 +133,30 @@ open-session을 부른다 2026-12-24T23:06:55Z
 - 티켓 03은 다른 세션이 PR njh6803/agent-os#778로 진행 중이다. 두 브랜치가 `.scratch/portal-login-admin/probes/README.md`를 함께 고쳐, 03 쪽이 `dev`를 합칠 때 그 파일에서 충돌이 날 수 있다.
 - 넘긴 봇 지적(claude-review Minor, PR njh6803/agent-os#777): 목록 머리(제목, 건수, "새로 고침", 받는 중, 실패)와 SWR 읽기 옵션을 같이 쓰는 셋째 자리가 생길 때(티켓 08의 항목 읽기가 후보다) 공통 조각으로 뽑는다.
 - 주 체크아웃 미갱신: 루트는 `dev`다. 다음 새 세션이 워크트리에 들어가기 전에 `tidy-checkouts`를 돈다.
+
+## 인계 (커밋 뒤)
+
+- 일지와 대기열을 `c5944127`로 커밋했다(병렬 검사 154.8초, 커밋 출력에서 봤다). 아직 푸시하지 않았다. 차례는 반납했다(메시지가 대기열에 들어갔다는 응답만 받았다).
+- 커밋 뒤에 인계 계기(309,790 토큰)가 와서 새 세션에 넘긴다. 사용자 메시지는 이 세션을 연 지시문 하나이고 그 뒤의 새 메시지는 없다.
+- 이 세션의 지금 제목: `feature/06-login-server-list-screen`(인계하며 `(인계함)`을 붙인다).
+
+## 지시문 (커밋 뒤 인계)
+
+```
+다음 작업: .scratch/portal-login-admin/issues/06-login-server-list-screen.md. 위젯 관리 화면의 로그인 서버 목록 화면 PR(https://github.com/njh6803/agent-os/pull/777)을 병합까지 마친다
+다음 단계: PR 반영·병합
+어디서: 새 세션. git worktree list에서 그 브랜치가 체크아웃된 자리를 찾아 워크트리면 EnterWorktree(path)로 들어가고 주 체크아웃이면 거기서 잇는다
+시작 프롬프트: /implement .scratch/portal-login-admin/issues/06-login-server-list-screen.md
+브랜치: feature/06-login-server-list-screen
+모델: Sonnet 5.6 / high. 2의 잇는 지시문
+읽을 것: docs/journal/2026-12-25-0612-login-server-list-review.md
+이어받을 상태: 인계: 커밋 뒤. PR은 열려 있고 커밋 c5944127은 아직 푸시하지 않았다. 첫 봇 회차는 끝났다(503d58a의 검사 모두 통과, CodeRabbit 지적 없음, claude-review Minor 하나는 보류하고 PR 코멘트를 남겼다). 회고와 일지의 "다음"은 썼으니 retro를 다시 돌리지 않는다. 커밋하지 않은 변경은 일지의 인계 절 하나이고, 병합 전에 커밋해 c5944127과 함께 한 번에 push한다(남기면 워크트리를 못 지우고, 따로 push하면 claude-review가 한 번 더 돈다). 그 뒤 merge.md 2(봇 회차)를 거쳐 병합한다. 커밋, pytest·vitest, web 검증, 변이, e2e는 "커밋 실패 중재 처리" 세션(local_617377f8-ccf1-44d9-96f4-1f02ffebb2a0)에 "슬롯 요청"을 보내 "[커밋 시작]"이나 "[선택 시험 시작]"을 받은 뒤 돌리고 끝나면 "슬롯 반납"을 보낸다. 커밋 제목은 72자 이하이고 훅은 건너뛰지 않는다. 공용 agent-os-test-postgres 컨테이너는 내리지 않는다. 일지 docs/journal/2026-12-25-0612-login-server-list-review.md
+확인할 선행 조건: 병합은 이 워크트리 사본의 next-session merge.md(없으면 SKILL.md)의 "워크트리에서 병합할 때"를 Read로 열어 따른다
+이번 요청 범위: PR과 병합까지
+```
+
+open-session을 부른다 2026-12-24T23:34:35Z
+
+## 병합 (커밋 뒤 인계를 받은 세션)
+
+이 세션의 사용자 메시지는 위 "지시문 (커밋 뒤 인계)" 절의 글 하나다. 세션 제목을 브랜치 이름으로 바꾸고 워크트리에 들어갔다. `origin/dev`는 `f68d1308`에서 움직이지 않았고 `sibling_overlap.py`는 번호 겹침 없음이다(명령의 출력에서 봤다). 앞의 인계 절과 이 절을 커밋해 `c5944127`과 함께 한 번에 push하고, `merge.md`의 봇 회차를 거쳐 병합한다. 둘째 회차부터는 Critical·Major만 고친다.
