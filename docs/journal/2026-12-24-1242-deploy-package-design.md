@@ -480,6 +480,30 @@ open-session을 부른다 2026-12-24T12:48:45Z
 
 **다시 커밋하기 전에 dev를 합쳤다.** `origin/dev`(`b047701a`)를 합치자 `.scratch/retro-queue/merge-md-read-whole-for-ticket-merge.md`에서 충돌이 났다. 두 브랜치가 같은 항목에 각각 8회차를 적었다. 사건이 둘이라 이 브랜치의 것을 8회차, dev의 것을 9회차로 두었다. 병합 커밋의 첫 시도는 검사가 모두 통과한 뒤 git이 `BUG: commit-reach.c:83: bad generation skip`으로 죽어 커밋을 만들지 못했다. `.git/objects/info/commit-graph`의 수정 시각이 02:21:28로 첫 시도를 시작한 무렵이었다. 검사를 기다리는 동안 그 파일이 바뀐 탓이라고 어림하지만 재현하지는 못했다(뒤에 친 `git commit-graph verify`는 통과했고 `git merge-base --independent HEAD MERGE_HEAD`도 답을 냈다). `git -c core.commitGraph=false commit`으로 다시 해 `c4394c9e`를 만들었다. 손상은 없다.
 
+## 인계 (커밋 뒤)
+
+문서 커밋을 백그라운드로 띄운 자리에서 `hook_handoff`의 계기가 왔고(훅이 찍은 값은 세션 컨텍스트 205,893 토큰), 커밋이 성공한 것을 보고 넘긴다. `get_session`의 `self`에 `parentSessionId`가 없고 앞선 지시문의 경계(`셀프 리뷰 직전`)와 달라 `handoff.md` 1의 넘기지 않는 조건에 드는 것이 없었다. 이 세션의 제목은 `claude/vigilant-euler-bi9llj`였다.
+
+- **한 것.** 셀프 리뷰와 회고(위 두 절), `origin/dev`(`b047701a`) 병합 커밋 `c4394c9e`(전체 검사 통과), 문서 커밋 `0b0a3608`. 둘 다 푸시하지 않았다.
+- **사용자 프롬프트.** 이 세션에서 사용자가 친 것은 이 세션을 연 지시문 붙여넣기 하나다.
+- **번복하거나 고친 것.** 위 "다시 커밋하기 전에 dev를 합쳤다" 문단이다. 문서 커밋의 출력에는 커밋 뒤에 자동 gc가 돈 것이 찍혔다(`Auto packing the repository`).
+- **남은 것.** 아래 지시문.
+
+```text
+다음 작업: 기능 deploy-package. 열어 둔 PR #769를 푸시하고 봇 회차까지 마친 뒤 병합한다
+다음 단계: PR 반영·병합
+어디서: 새 세션. git worktree list에서 그 브랜치가 체크아웃된 자리를 찾아 워크트리면 EnterWorktree(path)로 들어가고 주 체크아웃이면 거기서 잇는다
+시작 프롬프트: /grill-with-docs
+브랜치: claude/vigilant-euler-bi9llj
+모델: Sonnet 5.6 / high. 2의 잇는 지시문
+읽을 것: docs/journal/2026-12-24-1242-deploy-package-design.md의 "인계 (커밋 뒤)"와 "다음"
+이어받을 상태: 인계: 커밋 뒤. 병합 커밋 c4394c9e와 문서 커밋 0b0a3608까지 했고 둘 다 푸시하지 않았다. 커밋하지 않은 변경은 일지의 인계 절 하나다. 일지를 커밋하고 푸시한 뒤 merge.md 2(봇 회차)부터 한다(CodeRabbit의 둘째 회차라 @coderabbitai review를 남긴다). PR 본문은 아직 고치지 않았다. "병합을 미룹니다" 인용 블록을 지우고, "남긴 위험"의 Qdrant 항목(문서 검색 서버 dev에 4694cbc1, PR 256으로 병합됐고 병합 전에 대 봤다)과 클라우드에서 검사를 건너뛰었다는 항목(이 PC의 c4394c9e에서 전체 검사가 통과했다)을 고친다. dev의 PR 서식이 이번 병합으로 바뀌었으니 대 본다. 시작 프롬프트의 /grill-with-docs는 옮긴 값이고 설계 인터뷰는 다시 하지 않는다. 병합한 뒤에는 일지 "다음"대로 명세 지시문과 문서 검색 서버 저장소에 줄 지시문을 낸다. 이 PC는 무거운 실행(커밋, pytest, web 검사)을 한 번에 하나만 돌린다. 중재 세션 local_617377f8-ccf1-44d9-96f4-1f02ffebb2a0에 "슬롯 요청"을 보내 "[커밋 시작]"을 받은 뒤에 돌리고 끝나면 "슬롯 반납"을 보낸다(그 세션의 요청이고 사용자의 지시는 아니다). git이 "BUG: commit-reach.c"로 죽으면 git -c core.commitGraph=false로 다시 친다. docs/journal/2026-12-24-1242-deploy-package-design.md
+확인할 선행 조건: 없음
+이번 요청 범위: PR과 병합까지
+```
+
+open-session을 부른다 2026-12-24T17:46:23Z
+
 ## 다음
 
 - **통합 배포의 명세.** PR #769가 병합된 뒤의 단계다(`/to-spec`은 사용자가 부른다). 입력은 ADR 0072이고, 명세가 정할 것은 그 문서가 따로 모아 두었다. 첫 티켓은 잇는 모양(프로젝트 둘, 관리 명령이 만드는 네트워크, `rag-engine`이라는 이름)을 Docker Compose 2.20.2에서 프로브로 잰다. 이 세션은 컨테이너와 구성 파일을 돌려 보지 않았다. 그 모양이 서지 않으면 사용자에게 다시 묻는다.
