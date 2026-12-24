@@ -210,6 +210,26 @@ def test_닫힌_사이트를_알리는_길의_요청과_답은_컴포넌트로�
     assert not [path for path in committed["paths"] if "openness" in path or "contract" in path]
 
 
+def test_로그인_서버의_안쪽_길_둘의_요청과_답은_컴포넌트로만_있고_칸은_명세의_이름이다() -> None:
+    committed = _committed()
+    schemas = committed["components"]["schemas"]
+
+    # 이름은 명세 portal-login-admin "계약에 느는 것"의 표다. 위젯 테스트 페이지의 서버가 같은
+    # 이름을 생성 타입으로 읽고 답한다.
+    for model, fields in (
+        ("LoginServerSecretRequest", {"issuer", "client_id", "client_secret"}),
+        ("LoginServerSecretAnswer", {"client_secret_sealed"}),
+        ("LoginServerStatesRequest", {"login_servers"}),
+        ("LoginServerToCheck", {"name", "issuer", "client_id", "client_secret_sealed"}),
+        ("LoginServerStatesAnswer", {"unreadable", "addresses"}),
+        ("AddressTemplates", {"login", "logout", "login_callback", "logout_done"}),
+    ):
+        assert set(schemas[model]["properties"]) == fields, model
+        assert set(schemas[model]["required"]) == fields, model
+        assert schemas[model]["additionalProperties"] is False, model
+    assert not [path for path in committed["paths"] if path.startswith("/internal/login-server")]
+
+
 def test_까닭의_이름은_셋이고_열림은_열림과_닫힘과_확인하지_못함_셋이다() -> None:
     schemas = _committed()["components"]["schemas"]
 

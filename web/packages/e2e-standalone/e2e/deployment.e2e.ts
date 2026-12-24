@@ -607,14 +607,24 @@ test("위젯 관리 화면용 포트 8444 는 방문자용 경로와 관리 화�
   }
 });
 
-// 위젯 테스트 페이지의 서버 안에서 안쪽 길(`/internal/site-openness`)을 두 번 부르는 노드 스크립트다. 한 번은 평범한 요청이고 한 번은
-// 브라우저가 보내는 `Origin` 머리를 단 요청이다. 두 답의 상태와 본문을 한 줄의 JSON 으로 찍는다.
-const ASK_OPENNESS_INSIDE_PORTAL = `
+/** 위젯 관리 서버가 부르는 위젯 테스트 페이지 서버의 안쪽 길. 모두 POST 만 받아, 프록시가 넘기면 GET 은 404 가 아니라 405 다. */
+const PORTAL_INTERNAL_PATHS = [
+  "/internal/site-openness",
+  "/internal/login-server-secret",
+  "/internal/login-server-states",
+];
+
+// 위젯 테스트 페이지의 서버 안에서 안쪽 길 셋을 부르는 노드 스크립트다. 길마다 평범한 요청을 보내고, 브라우저가 보내는 `Origin` 머리를
+// 단 요청도 보낸다. 암호화하는 길이 답한 글은 상태의 길에 그대로 되돌려 보내, 배포한 개인 키로 뜬 서버가 그 글을 푸는 것까지 본다.
+// 답들의 상태와 본문을 한 줄의 JSON 으로 찍는다.
+const ASK_INSIDE_PORTAL = `
 const http = require("node:http");
-const body = JSON.stringify({ sites: [{ name: "${PREVIEW_SITE}", issuer: "https://preview.standalone.e2e.example" }] });
-const send = (extra) => new Promise((resolve, reject) => {
+const issuer = "https://preview.standalone.e2e.example";
+const client_id = "standalone-e2e";
+const send = (path, payload, extra = {}) => new Promise((resolve, reject) => {
+  const body = JSON.stringify(payload);
   const headers = { "content-type": "application/json", "content-length": Buffer.byteLength(body), ...extra };
-  const call = http.request({ host: "127.0.0.1", port: 3000, path: "/internal/site-openness", method: "POST", headers }, (response) => {
+  const call = http.request({ host: "127.0.0.1", port: 3000, path, method: "POST", headers }, (response) => {
     let text = "";
     response.on("data", (chunk) => { text += chunk; });
     response.on("end", () => resolve({ status: response.statusCode, text }));
@@ -623,29 +633,44 @@ const send = (extra) => new Promise((resolve, reject) => {
   call.end(body);
 });
 (async () => {
-  console.log(JSON.stringify({ plain: await send({}), browser: await send({ origin: "https://other.example" }) }));
+  const sites = { sites: [{ name: "${PREVIEW_SITE}", issuer }] };
+  const secret = { issuer, client_id, client_secret: "standalone-e2e-client-secret" };
+  const openness = await send("/internal/site-openness", sites);
+  const sealed = await send("/internal/login-server-secret", secret);
+  const { client_secret_sealed } = JSON.parse(sealed.text);
+  const states = await send("/internal/login-server-states", { login_servers: [{ name: "corp", issuer, client_id, client_secret_sealed }] });
+  const browser = [];
+  for (const path of ${JSON.stringify(PORTAL_INTERNAL_PATHS)}) {
+    browser.push((await send(path, {}, { origin: "https://other.example" })).status);
+  }
+  console.log(JSON.stringify({ openness, sealed, states, browser }));
 })();
 `;
 
 test("위젯 테스트 페이지의 안쪽 길은 방문자용 포트와 8444 에서 프록시가 404 로 끊고, 서버 안에서는 닿아 브라우저의 요청만 거절한다", async () => {
   for (const port of [443, 8444]) {
-    const response = await rawGet("/internal/site-openness", port);
-    expect(response.status, `${String(port)} 의 상태`).toBe(404);
-    expect(response.headers["x-request-id"], `${String(port)} 의 X-Request-Id`).toBeUndefined();
-    expect(response.body, `${String(port)} 의 본문`).not.toContain('"sites"');
+    for (const path of PORTAL_INTERNAL_PATHS) {
+      const response = await rawGet(path, port);
+      const asked = `${String(port)} 의 ${path}`;
+      expect(response.status, asked).toBe(404);
+      expect(response.headers["x-request-id"], `${asked} 의 X-Request-Id`).toBeUndefined();
+      expect(response.body, `${asked} 의 본문`).not.toContain('"sites"');
+    }
   }
 
-  // 양성 대조. 같은 길이 위젯 테스트 페이지의 서버 안에서는 열려 있어야 위의 404 가 프록시의 끊음임을 읽는다.
-  const printed = await compose().inService("portal", ["node", "-e", ASK_OPENNESS_INSIDE_PORTAL]);
+  // 양성 대조. 같은 길들이 위젯 테스트 페이지의 서버 안에서는 열려 있어야 위의 404 가 프록시의 끊음임을 읽는다.
+  const printed = await compose().inService("portal", ["node", "-e", ASK_INSIDE_PORTAL]);
   const answers: unknown = JSON.parse(printed.trim());
   expect(answers).toMatchObject({
-    plain: {
-      status: 200,
-      text: expect.stringContaining(`"name":"${PREVIEW_SITE}"`),
-    },
-    browser: { status: 403 },
+    openness: { status: 200, text: expect.stringContaining(`"name":"${PREVIEW_SITE}"`) },
+    sealed: { status: 200, text: expect.stringContaining('"client_secret_sealed":"v1.') },
+    states: { status: 200, text: expect.stringContaining('"unreadable":[]') },
+    browser: [403, 403, 403],
   });
-  expect(answers).toMatchObject({ plain: { text: expect.stringContaining('"state":"open"') } });
+  expect(answers).toMatchObject({ openness: { text: expect.stringContaining('"state":"open"') } });
+  expect(answers).toMatchObject({
+    states: { text: expect.stringContaining(`"login":"${ORIGIN}/portal/login/{name}"`) },
+  });
 });
 
 /** 사이트 하나의 답에서 저장 번호를 읽는다. 지우는 요청이 싣는 값이다. */

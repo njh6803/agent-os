@@ -1,6 +1,36 @@
 {
   "components": {
     "schemas": {
+      "AddressTemplates": {
+        "additionalProperties": false,
+        "description": "회사에 등록할 주소 넷의 틀. 이름이 들 자리는 `{name}` 이다.",
+        "properties": {
+          "login": {
+            "title": "Login",
+            "type": "string"
+          },
+          "login_callback": {
+            "title": "Login Callback",
+            "type": "string"
+          },
+          "logout": {
+            "title": "Logout",
+            "type": "string"
+          },
+          "logout_done": {
+            "title": "Logout Done",
+            "type": "string"
+          }
+        },
+        "required": [
+          "login",
+          "logout",
+          "login_callback",
+          "logout_done"
+        ],
+        "title": "AddressTemplates",
+        "type": "object"
+      },
       "Assurance": {
         "description": "위젯 테스트 페이지가 그 사이트에 어떤 신원 확인을 허락하는가.",
         "enum": [
@@ -112,6 +142,116 @@
         ],
         "title": "LoginPromptStyle",
         "type": "string"
+      },
+      "LoginServerSecretAnswer": {
+        "additionalProperties": false,
+        "description": "위젯 테스트 페이지의 서버가 암호화한 글.",
+        "properties": {
+          "client_secret_sealed": {
+            "title": "Client Secret Sealed",
+            "type": "string"
+          }
+        },
+        "required": [
+          "client_secret_sealed"
+        ],
+        "title": "LoginServerSecretAnswer",
+        "type": "object"
+      },
+      "LoginServerSecretRequest": {
+        "additionalProperties": false,
+        "description": "비밀 값 하나를 암호화해 달라는 물음. 발급자와 클라이언트 식별자에 묶인다.",
+        "properties": {
+          "client_id": {
+            "title": "Client Id",
+            "type": "string"
+          },
+          "client_secret": {
+            "title": "Client Secret",
+            "type": "string"
+          },
+          "issuer": {
+            "title": "Issuer",
+            "type": "string"
+          }
+        },
+        "required": [
+          "issuer",
+          "client_id",
+          "client_secret"
+        ],
+        "title": "LoginServerSecretRequest",
+        "type": "object"
+      },
+      "LoginServerStatesAnswer": {
+        "additionalProperties": false,
+        "description": "풀리지 않는 항목의 이름들과 등록할 주소의 틀.",
+        "properties": {
+          "addresses": {
+            "$ref": "#/components/schemas/AddressTemplates"
+          },
+          "unreadable": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Unreadable",
+            "type": "array"
+          }
+        },
+        "required": [
+          "unreadable",
+          "addresses"
+        ],
+        "title": "LoginServerStatesAnswer",
+        "type": "object"
+      },
+      "LoginServerStatesRequest": {
+        "additionalProperties": false,
+        "description": "위젯 테스트 페이지의 서버에 보내는 항목의 목록. 비어 있어도 되고 1,000개까지다.",
+        "properties": {
+          "login_servers": {
+            "items": {
+              "$ref": "#/components/schemas/LoginServerToCheck"
+            },
+            "title": "Login Servers",
+            "type": "array"
+          }
+        },
+        "required": [
+          "login_servers"
+        ],
+        "title": "LoginServerStatesRequest",
+        "type": "object"
+      },
+      "LoginServerToCheck": {
+        "additionalProperties": false,
+        "description": "암호화한 글이 풀리는지 물을 항목 하나.",
+        "properties": {
+          "client_id": {
+            "title": "Client Id",
+            "type": "string"
+          },
+          "client_secret_sealed": {
+            "title": "Client Secret Sealed",
+            "type": "string"
+          },
+          "issuer": {
+            "title": "Issuer",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "issuer",
+          "client_id",
+          "client_secret_sealed"
+        ],
+        "title": "LoginServerToCheck",
+        "type": "object"
       },
       "LogoutMethod": {
         "description": "로그아웃 주소를 부르는 방법.",
