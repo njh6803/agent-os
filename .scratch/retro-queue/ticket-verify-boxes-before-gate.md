@@ -1,6 +1,6 @@
 # ticket-verify-boxes-before-gate: 티켓의 "검증 명령이 모두 초록이다" 칸을 게이트 결과를 보기 전에 `[x]`로 표시했다
 
-**상태:** 열림
+**상태:** 닫힘 (`.scratch/harness/issues/skip-repeated-full-tests.md`, 2026-12-25, `implement`의 검사 문단에 "검증 칸은 코드를 담은 커밋이 pre-commit을 지난 뒤, 티켓을 `done`으로 바꾸는 다음 커밋에서 표시한다"는 문장을 더했다. 회차가 차서가 아니라, 커밋 전에 손으로 돌리던 전체 실행이 없어져 표시할 때를 새로 정해야 했기 때문이다)
 **어디로:** `.claude/skills/implement/SKILL.md`(티켓 맞추기 문단에 "검증 칸은 `run_checks.py`의 끝 결과를 본 뒤 표시한다"를 더하는 자리). 검사로 옮길 길은 보지 못했다
 **승인:** 자체 승인 2026-12-11, 2회차(1회차는 만료된 `ticket-box-checked-before-action`, 일지 2026-11-12-0407-dev-base-skills-docs.md. 같은 실수의 되풀이라 회차를 이어 센다), 일지 2026-12-11-0405. ADR 불필요
 
