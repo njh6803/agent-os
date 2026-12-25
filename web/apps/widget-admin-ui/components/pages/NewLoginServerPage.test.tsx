@@ -187,6 +187,19 @@ describe("복사", () => {
     );
   });
 
+  test("복사한 뒤 이름을 바꾸면 새 주소 옆에는 복사했다가 남지 않는다", async () => {
+    serveAddresses();
+    const user = await openNewLoginServer();
+    await user.type(nameField(), "corp");
+    await user.click(await screen.findByRole("button", { name: `복사: ${LOGIN_REDIRECT}` }));
+    expect(screen.getByRole("button", { name: `복사했다: ${LOGIN_REDIRECT}` })).toBeTruthy();
+
+    await user.type(nameField(), "-2");
+
+    expect(screen.getByRole("button", { name: `복사: ${LOGIN_REDIRECT}` })).toBeTruthy();
+    expect(within(addressBox()).getByRole("status").textContent).toBe("");
+  });
+
   test("브라우저가 복사를 막으면 복사하지 못했다가 되고 화면 읽기 프로그램이 읽는다", async () => {
     serveAddresses();
     const user = await openNewLoginServer();

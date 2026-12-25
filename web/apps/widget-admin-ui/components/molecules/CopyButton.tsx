@@ -9,6 +9,12 @@ const SHOWN_MS = 2000;
 
 type CopyState = "idle" | "copied" | "failed";
 
+/** 마지막으로 누른 결과와 그때 복사하려던 글. */
+interface CopyResult {
+  readonly state: "copied" | "failed";
+  readonly text: string;
+}
+
 const BUTTON_TEXT: Readonly<Record<CopyState, string>> = {
   idle: "복사",
   copied: "복사했다",
@@ -23,7 +29,9 @@ interface CopyButtonProps {
 }
 
 export function CopyButton({ text, label }: CopyButtonProps) {
-  const [state, setState] = useState<CopyState>("idle");
+  const [result, setResult] = useState<CopyResult | null>(null);
+  // 복사한 뒤 글이 바뀌면(이름을 고쳐 주소가 달라지면) 결과를 보이지 않는다. 클립보드에 든 것은 옛 글이다.
+  const state: CopyState = result?.text === text ? result.state : "idle";
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(
@@ -36,7 +44,7 @@ export function CopyButton({ text, label }: CopyButtonProps) {
   );
 
   async function copy(): Promise<void> {
-    let next: CopyState;
+    let next: CopyResult["state"];
     try {
       // 보안 맥락이 아니면 `navigator.clipboard` 가 없어 여기서 던진다. 그것도 복사하지 못한 것이다.
       await navigator.clipboard.writeText(text);
@@ -44,12 +52,12 @@ export function CopyButton({ text, label }: CopyButtonProps) {
     } catch {
       next = "failed";
     }
-    setState(next);
+    setResult({ state: next, text });
     if (timer.current !== null) {
       clearTimeout(timer.current);
     }
     timer.current = setTimeout(() => {
-      setState("idle");
+      setResult(null);
     }, SHOWN_MS);
   }
 

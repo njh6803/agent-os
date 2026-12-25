@@ -134,3 +134,54 @@ open-session을 부른다 2026-12-25T01:57:32Z
   - (major) `LoginServerEditor.tsx`의 `onRegister`가 거부되면 `saving`이 안 풀린다: `registerLoginServer`가 통신 예외를 `failed`로 바꾸고 `mutate`는 기다리지 않는다(이 세션이 두 파일을 읽어 확인했다).
 - 서브에이전트가 따로 낸 `보류`(Minor) 하나는 남긴다: 브라우저의 비밀번호 관리자가 비밀 값의 저장을 제안할 수 있다. 티켓은 저장된 비밀번호로 채우지 않는 것만 요구하고, 저장 제안까지 막는 표준 속성은 없다고 본다(브라우저에서 돌려 보지 않았다).
 - 훅 주석의 SWR 주장은 서브에이전트가 설치된 2.5.1의 코드를 읽어 사실이라고 냈다(돌려 재현하지는 않았다). 비밀 값이 로그·캐시·주소·웹 저장소에 남는 곳은 화면 코드에서 찾지 못했다.
+
+## 인계 (PR 연 뒤)
+
+- 일지 커밋 `70d5f65a`(pre-commit의 `parallel-checks`가 75초에 통과, `git commit` 출력)를 푸시하고 `gh pr create`로 PR #780(https://github.com/njh6803/agent-os/pull/780, base `dev`)을 열었다. "커밋 실패 중재 처리" 세션에 "슬롯 반납"을 보냈다(전송 도구의 결과는 배달이었다).
+- 그 커밋의 `web-verify`는 `Deferred to CI`였다. `get_status`가 검사 9개 대기, 1개 통과, 실패 0으로 냈다(PR을 연 직후의 값).
+- `@coderabbitai review` 코멘트는 아직 남기지 않았다.
+
+세션 컨텍스트가 문턱(20만 토큰)을 넘은 채 `PR 연 뒤`에 왔다(`hook_handoff`의 계기). 아래는 새 세션에 보내는 지시문이다.
+
+```
+다음 작업: .scratch/portal-login-admin/issues/07-login-server-register-screen.md. 화면에서 로그인 서버를 등록한다
+다음 단계: PR 반영·병합
+어디서: 새 세션. git worktree list에서 그 브랜치가 체크아웃된 자리를 찾아 워크트리면 EnterWorktree(path)로 들어가고 주 체크아웃이면 거기서 잇는다
+시작 프롬프트: /implement .scratch/portal-login-admin/issues/07-login-server-register-screen.md
+브랜치: feature/07-login-server-register-screen
+모델: Sonnet 5.6 / high. 2의 잇는 지시문
+읽을 것: docs/journal/2026-12-25-1010-register-login-server-screen.md
+이어받을 상태: 인계: PR 연 뒤. PR #780(https://github.com/njh6803/agent-os/pull/780)을 열었고 merge.md 2(봇 회차)부터 한다. 첫 @coderabbitai review 코멘트도 새 세션이 남긴다. 일지(docs/journal/2026-12-25-1010-register-login-server-screen.md)의 마지막 절은 커밋하지 않았으니 이어 쓰고 마지막 봇 회차 커밋에 싣는다. 회고와 다음 지시문도 새 세션의 몫이다. 커밋 등 무거운 실행은 "커밋 실패 중재 처리" 세션(local_617377f8-ccf1-44d9-96f4-1f02ffebb2a0)에 "슬롯 요청"을 보내 "[커밋 시작]"이나 "[선택 시험 시작]"을 받은 뒤 돌리고 "슬롯 반납"을 보낸다. 훅은 건너뛰지 않고 커밋 제목은 72자 이하다. 공용 agent-os-test-postgres 컨테이너는 내리지 않는다
+확인할 선행 조건: 없음
+이번 요청 범위: PR과 병합까지
+```
+
+open-session을 부른다 2026-12-25T02:31:24Z
+
+## 봇 회차 (잇는 세션)
+
+- 이 세션의 지금 제목은 `feature/07-login-server-register-screen`이다. 사용자 메시지는 위 "PR 연 뒤" 인계 지시문 하나뿐이다. 원격 `dev`에는 새 커밋이 없었다.
+- `@coderabbitai review`를 남기고 `tools/wait_ci.py 780`을 띄웠다. 모두 통과했다. claude-review(첫 회차)는 "지적 없음"이었다.
+- CodeRabbit(첫 회차)은 Minor 1건을 냈다. 주소를 복사한 뒤 2초 안에 이름을 바꾸면 새 주소 옆에도 "복사했다"가 남는다(`CopyButton`의 결과가 복사한 글을 기억하지 않았고, 주소 줄의 `key`가 라벨이라 단추가 그대로 남는다). 코드를 읽어 사실임을 확인하고 고쳤다. 결과를 복사한 글과 함께 들고, 지금 글과 같을 때만 보인다.
+- 시험 `복사한 뒤 이름을 바꾸면 새 주소 옆에는 복사했다가 남지 않는다`를 먼저 써 빨강을 봤다(이름을 바꾼 뒤에도 "복사했다: …" 단추였다). 고친 뒤 `NewLoginServerPage.test.tsx` 27건이 통과했다. 되돌린 이름에 "복사했다"가 다시 보이는지의 단언도 썼다가 지웠다. 2초 타이머 안에 끝나야 해서 느린 환경에서 흔들릴 것으로 봤다(흔들리는 것을 돌려 보지는 않았다).
+- `mutate.py --check login_server_register_mutations.toml`: 변이 6 모두 원문이 한 번씩 있다.
+- 화면 코드를 처음 고친 세션이라 `sync-design-system 확인`을 했고 `continue`였다(아티팩트는 읽기만 했다).
+- 무거운 실행은 "커밋 실패 중재 처리" 세션의 "[커밋 시작]"을 받은 뒤 돌렸다.
+
+## 회고
+
+후보 8: 승인 4(모두 회차로 세는 것, 이 세션에서 반영 없음), 기각 4, 넘김 0. 만료할 항목은 없었다.
+
+- **승인**: 티켓 PR 병합에 `next-session/merge.md`를 통째로 읽었다(큰 결과 알림이 23,341자라 했다). 회차로 세는 것. `merge-md-read-whole-for-ticket-merge` 14회차.
+- **승인**: CodeRabbit 리뷰 본문과 새 코멘트를 `gh pr view --json reviews,comments`로 읽은 한 번이 약 11,859자였다(큰 결과 알림이 적은 수. AI 프롬프트 블록과 아이콘 태그가 함께 왔다). 만료한 `coderabbit-inline-size`의 4회차. 새 항목 `coderabbit-review-body-loads-context`.
+- **승인**: 구현이 등록 성공 때 목록 캐시를 비워 옮겨 가기 전에 주소 상자가 "불러오는 중"이 됐다. 구현 때 실리는 `.claude/rules/web-workspace.md`의 "보인 것을 지우지 않는다"를 어겨 셀프 리뷰가 잡았다. 새 항목 `swr-cache-cleared-after-write`(1회차).
+- **승인**: 복사 결과 표시가 가리키는 값이 바뀌어도 남았다(셀프 리뷰와 PR 직전 리뷰가 놓치고 CodeRabbit이 잡았다). 새 판단 기준이라 `CODING_STANDARDS.md`는 다섯 번째에 더한다. 새 항목 `result-label-outlives-its-value`(1회차).
+- **기각**: `registerLoginServer`의 `try`가 상태 코드 갈래까지 감쌌다. `CODING_STANDARDS.md`의 기준을 리뷰가 잡아 리뷰가 제 몫을 했다.
+- **기각**: 사실과 어긋난 주석 여덟 곳과 빠진 시험들. 리뷰의 기준이고 리뷰가 잡았다.
+- **기각**: 한 티켓에 인계가 여러 번이었다. 문턱을 넘으면 넘기는 것은 ADR 0033의 설계이고 잘못된 동작이 아니다.
+- **기각**: 새로 쓴 시험이 2초 타이머에 기대었다. 커밋 전에 스스로 고쳐 사건이 되지 않았다.
+
+## 다음
+
+- `/implement .scratch/portal-login-admin/issues/08-login-server-edit-screen.md`. 07을 병합하면 08의 막힘(03, 07)이 모두 풀린다. 10은 04(PR #781)도 막고 있어, 지시문을 낼 때 04가 병합됐으면 10도 같은 묶음이다.
+- 08이 쓸 것: 양식(`LoginServerEditor`)은 지금 등록 전용이다. 등록이 되면 목록 캐시(`loginServerKeys.list()`)를 비우지 않고 다시 읽게 한다(`mutate(key)`). 08이 하나를 읽는 캐시를 더하면 저장 뒤에 함께 다시 읽게 한다.
