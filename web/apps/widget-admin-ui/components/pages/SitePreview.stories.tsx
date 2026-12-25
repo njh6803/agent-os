@@ -34,7 +34,7 @@ function PreviewScreen({ state, dark = false, edit = {}, place = "panel" }: Prev
   const none = () => undefined;
   return (
     <WidgetAdminFrame
-      nav={<WidgetAdminNav portalLink={PORTAL} />}
+      nav={<WidgetAdminNav path="/sites/help-center" portalLink={PORTAL} />}
       account={<AccountMenu name="ops-lead" adminLink="https://admin.example.com:8443/" />}
     >
       {place === "dialog" ? (

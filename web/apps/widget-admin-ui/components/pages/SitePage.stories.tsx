@@ -43,7 +43,7 @@ function SiteScreen({
 }) {
   return (
     <WidgetAdminFrame
-      nav={<WidgetAdminNav portalLink={PORTAL} />}
+      nav={<WidgetAdminNav path="/sites/help-center" portalLink={PORTAL} />}
       account={<AccountMenu name="ops-lead" adminLink="https://admin.example.com:8443/" />}
     >
       <SiteEditor
