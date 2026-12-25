@@ -809,7 +809,9 @@
           "url_userinfo",
           "name_taken",
           "issuer_taken",
-          "out_of_range"
+          "out_of_range",
+          "unknown_login_server",
+          "in_use"
         ],
         "title": "Reason",
         "type": "string"
@@ -955,6 +957,17 @@
           },
           "login_prompt_style": {
             "$ref": "#/components/schemas/LoginPromptStyle"
+          },
+          "login_server": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Login Server"
           },
           "login_url": {
             "anyOf": [
@@ -1118,6 +1131,7 @@
           "portal_enabled",
           "issuer",
           "assurance",
+          "login_server",
           "report_url",
           "name",
           "save_number",
@@ -1227,6 +1241,17 @@
           },
           "login_prompt_style": {
             "$ref": "#/components/schemas/LoginPromptStyle"
+          },
+          "login_server": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Login Server"
           },
           "login_url": {
             "anyOf": [
@@ -1357,6 +1382,7 @@
           "portal_enabled",
           "issuer",
           "assurance",
+          "login_server",
           "report_url",
           "name"
         ],
@@ -1697,6 +1723,17 @@
           "login_prompt_style": {
             "$ref": "#/components/schemas/LoginPromptStyle"
           },
+          "login_server": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Login Server"
+          },
           "login_url": {
             "anyOf": [
               {
@@ -1826,6 +1863,7 @@
           "portal_enabled",
           "issuer",
           "assurance",
+          "login_server",
           "report_url",
           "save_number"
         ],

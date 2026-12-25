@@ -15,6 +15,13 @@
 으로는 각자 상대의 저장이 끝나지 않은 줄을 보지 못한 채 둘 다 지난다. 제약에 걸려 알게 된 겹침도
 읽어 보는 검사가 잡았을 때와 같은 422 다.
 
+**고른 로그인 서버가 있는지는 외래 키가 지키고, 사이트의 저장은 항목의 줄을 직접 잠그지 않는다(명세
+portal-login-admin "이름 바꾸기").** 읽어 보는 검사는 잠그지 않는 읽기이고, 그사이 항목이 사라지면
+외래 키에 걸려 같은 422 가 된다. 이름 바꾸기는 항목의 줄을 잠근 다음 그 항목을 쓰는 사이트의 줄을
+이름 차례로 잠근다. 사이트의 저장이 사이트의 줄을 잠근 채 항목의 줄을 직접 잠그려 하면 서로를
+기다려 교착이 난다. 이름 바꾸기가 고치는 사이트의 값과 기록은 이 모듈이 짓는다
+(`login_server_store` 가 같은 트랜잭션에서 부른다).
+
 **바꾼 기록은 저장과 같은 트랜잭션에서 남긴다.** 기록을 쓰지 못하면 저장도 되지 않는다. 계정 이름은
 로그인 확인이 Agent OS 에서 받은 것이고 요청이 보낸 값이 아니다.
 """
@@ -32,7 +39,8 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 
 from widget_admin.database import WidgetAdminDatabase, constraint_of
 from widget_admin.errors import Reason, RejectedValues, Violation
-from widget_admin.portal_check import SiteToCheck
+from widget_admin.portal_check import AddressTemplates, SiteToCheck
+from widget_admin.settings import is_site_name
 from widget_admin.site_models import (
     DEFAULT_EXAMPLE_QUESTIONS_STYLE,
     DEFAULT_EXPIRY_NOTICE_STYLE,
@@ -52,9 +60,10 @@ _FIELD_LIST = ", ".join(FIELD_NAMES)
 _QUALIFIED = ", ".join(f"s.{name}" for name in FIELD_NAMES)
 _ASSIGNMENTS = ", ".join(f"{name} = :{name}" for name in FIELD_NAMES)
 
-# 제약 이름. 마이그레이션 0002 와 표의 기본키가 정한 이름이다.
+# 제약 이름. 마이그레이션 0002, 0003 과 표의 기본키가 정한 이름이다.
 _NAME_CONSTRAINT = "sites_pkey"
 _ISSUER_CONSTRAINT = "sites_issuer_key"
+_LOGIN_SERVER_CONSTRAINT = "sites_login_server_fkey"
 # 제약에 걸린 줄의 주인이 그사이 사라졌을 때 저장을 다시 시도하는 횟수.
 _ATTEMPTS = 3
 
@@ -100,6 +109,18 @@ _UPDATE = text(
     "WHERE name = :name"
 )
 _DELETE = text("DELETE FROM sites WHERE name = :name")
+_LOGIN_SERVER_EXISTS = text("SELECT 1 FROM login_servers WHERE name = :name")
+_USERS = text('SELECT name FROM sites WHERE login_server = :name ORDER BY name COLLATE "C"')
+_LOCK_USERS = text(
+    f"SELECT name, {_FIELD_LIST} FROM sites WHERE login_server = :name "
+    'ORDER BY name COLLATE "C" FOR UPDATE'
+)
+# 이름 바꾸기가 고친다. 쓰는 사이트의 `login_server` 는 외래 키의 `ON UPDATE CASCADE` 가 이미 새
+# 이름으로 바꿨다.
+_FOLLOW = text(
+    "UPDATE sites SET login_url = :login_url, logout_url = :logout_url, "
+    "save_number = nextval('site_save_numbers') WHERE name = :name"
+)
 _LOG = text(
     "INSERT INTO site_changes (account, site, action, changes) "
     "VALUES (:account, :site, :action, CAST(:changes AS jsonb))"
@@ -215,6 +236,74 @@ async def _issuer_violations(
     return [] if holder is None else [violation("issuer", Reason.ISSUER_TAKEN, site=holder)]
 
 
+async def _login_server_violations(
+    connection: AsyncConnection, checked: Checked
+) -> list[Violation]:
+    """고른 로그인 서버가 없으면 거절 한 줄. 항목의 이름이 될 수 없는 글은 데이터베이스에 묻지
+    않는다(NUL 등은 질의가 500 이 된다)."""
+    name = checked.fields.login_server
+    if name is None:
+        return []
+    if is_site_name(name):
+        found = await connection.execute(_LOGIN_SERVER_EXISTS, {"name": name})
+        if found.first() is not None:
+            return []
+    return [violation("login_server", Reason.UNKNOWN_LOGIN_SERVER)]
+
+
+async def sites_using(connection: AsyncConnection, login_server: str) -> list[str]:
+    """그 로그인 서버를 쓰는 사이트의 이름. 이름 차례다."""
+    rows = await connection.execute(_USERS, {"name": login_server})
+    return [str(name) for name in rows.scalars()]
+
+
+async def lock_sites_using(
+    connection: AsyncConnection, login_server: str
+) -> list[Mapping[str, object]]:
+    """그 로그인 서버를 쓰는 사이트의 줄을 이름 차례로 잠그고 읽는다. 이름을 바꾸기 **전**에
+    불러, 바꾼 기록의 이전 값에 옛 이름이 남게 한다."""
+    rows = (await connection.execute(_LOCK_USERS, {"name": login_server})).mappings().all()
+    return [_plain(row) for row in rows]
+
+
+def _renamed(address: str | None, template: str, old: str, new: str) -> str | None:
+    """옛 이름으로 지은 주소와 글자가 같으면 새 이름의 주소이고, 아니면 그대로다."""
+    if address != template.replace("{name}", old):
+        return address
+    return template.replace("{name}", new)
+
+
+async def follow_rename(
+    connection: AsyncConnection,
+    account: str,
+    locked: Sequence[Mapping[str, object]],
+    new_name: str,
+    addresses: AddressTemplates,
+) -> None:
+    """이름을 바꾼 로그인 서버를 쓰던 사이트를 고친다. `locked` 는 `lock_sites_using` 이 읽은
+    줄이다. 주소가 바뀌지 않아도 모두 저장 번호가 오르고 바꾼 기록이 한 줄씩 남는다. 그 번호가
+    그대로면, 옛 이름으로 다른 항목을 등록한 뒤 옛 화면의 저장이 지나가 사이트가 엉뚱한 로그인
+    서버를 가리킨다."""
+    for row in locked:
+        before = _fields_of(row)
+        old_name = before.login_server
+        if old_name is None:
+            raise RuntimeError("로그인 서버를 쓰지 않는 사이트를 고치려 했다")
+        site = str(row["name"])
+        after = before.model_copy(
+            update={
+                "login_server": new_name,
+                "login_url": _renamed(before.login_url, addresses.login, old_name, new_name),
+                "logout_url": _renamed(before.logout_url, addresses.logout, old_name, new_name),
+            }
+        )
+        await connection.execute(
+            _FOLLOW,
+            {"name": site, "login_url": after.login_url, "logout_url": after.logout_url},
+        )
+        await _log(connection, account, site, "update", _changed(before, after))
+
+
 class SiteStore:
     """운영자용 사이트 경로가 쓰는 읽기와 저장."""
 
@@ -308,6 +397,7 @@ class SiteStore:
             if taken.first() is not None:
                 found.append(violation("name", Reason.NAME_TAKEN))
         found.extend(await _issuer_violations(connection, name, checked))
+        found.extend(await _login_server_violations(connection, checked))
         if found:
             raise RejectedValues(found)
         values = checked.fields.model_dump(mode="json")
@@ -324,7 +414,11 @@ class SiteStore:
         checked: Checked,
     ) -> Site:
         row = await _locked(connection, name, save_number)
-        found = [*checked.violations, *await _issuer_violations(connection, name, checked)]
+        found = [
+            *checked.violations,
+            *await _issuer_violations(connection, name, checked),
+            *await _login_server_violations(connection, checked),
+        ]
         if found:
             raise RejectedValues(found)
         changes = _changed(_fields_of(row), checked.fields)
@@ -343,6 +437,9 @@ class SiteStore:
         constraint = constraint_of(error)
         if constraint == _NAME_CONSTRAINT:
             raise RejectedValues([violation("name", Reason.NAME_TAKEN)]) from error
+        if constraint == _LOGIN_SERVER_CONSTRAINT:
+            unknown = violation("login_server", Reason.UNKNOWN_LOGIN_SERVER)
+            raise RejectedValues([unknown]) from error
         if constraint != _ISSUER_CONSTRAINT:
             raise error
         async with self._database.reading() as connection:

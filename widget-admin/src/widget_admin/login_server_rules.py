@@ -57,6 +57,16 @@ def rejection(name: str, reason: Reason) -> Violation:
     return Violation(field=f"{BODY}.{name}", message=_MESSAGES[reason], reason=reason, site=None)
 
 
+def used_by(site: str) -> Violation:
+    """쓰는 사이트가 있는 항목을 지우려 할 때의 거절 한 줄. 사이트마다 하나다."""
+    return Violation(
+        field="path.name",
+        message="login server is used by a site",
+        reason=Reason.IN_USE,
+        site=site,
+    )
+
+
 def _name_problem(value: str) -> Reason | None:
     if not value:
         return Reason.REQUIRED

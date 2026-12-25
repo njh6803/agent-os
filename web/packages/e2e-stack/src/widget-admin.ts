@@ -134,6 +134,7 @@ export function siteSaveBody(site: SiteSave): Record<string, unknown> {
     portal_enabled: site.portal !== undefined,
     issuer: site.portal?.issuer ?? null,
     assurance: site.portal?.assurance ?? null,
+    login_server: null,
     report_url: site.portal?.reportUrl ?? null,
   };
 }

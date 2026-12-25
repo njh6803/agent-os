@@ -10,7 +10,9 @@
 
 **글 칸은 앞뒤 공백을 자르고, 잘라서 빈 글이면 비운 것으로 저장한다.** 고지 전문은 줄바꿈을 `\\n`
 으로 고르게 한 뒤 앞뒤만 자르고 문단 사이의 빈 줄은 둔다. 위젯 테스트 페이지에 담지 않는 사이트의
-발급자와 신원 확인 방식과 보고서 링크는 보낸 값과 상관없이 지운다.
+발급자와 신원 확인 방식과 보고서 링크는 보낸 값과 상관없이 지운다. 로그인 서버는 그런 사이트와
+신원 확인 방식이 익명인 사이트에서 지운다. 그 이름의 항목이 있는지는 다른 표를 보는 검사라
+`site_store` 가 본다.
 """
 
 from __future__ import annotations
@@ -19,7 +21,7 @@ from dataclasses import dataclass
 
 from widget_admin.address import url_problem
 from widget_admin.errors import Reason, Violation
-from widget_admin.settings import is_site_name
+from widget_admin.settings import Assurance, is_site_name
 from widget_admin.site_models import SiteFields
 
 BODY = "body"
@@ -50,6 +52,7 @@ _MESSAGES = {
     Reason.URL_USERINFO: "address must not contain a user name or password",
     Reason.NAME_TAKEN: "site name is already taken",
     Reason.ISSUER_TAKEN: "issuer is used by another site",
+    Reason.UNKNOWN_LOGIN_SERVER: "no login server has this name",
 }
 
 
@@ -176,6 +179,7 @@ def checked_fields(fields: SiteFields, extra: list[Violation] | None = None) -> 
     issuer: str | None = None
     report_url: str | None = None
     assurance = None
+    login_server: str | None = None
     if portal:
         issuer = _line(
             "issuer", fields.issuer, limit=_ISSUER_MAX_LENGTH, required=True, found=found
@@ -184,6 +188,8 @@ def checked_fields(fields: SiteFields, extra: list[Violation] | None = None) -> 
         if assurance is None:
             found.append(violation("assurance", Reason.REQUIRED))
         report_url = _address(_REPORT_URL, fields.report_url, found)
+        if assurance in (Assurance.LOGIN, Assurance.BOTH):
+            login_server = _one_line(fields.login_server)
     cleaned = fields.model_copy(
         update={
             **texts,
@@ -193,6 +199,7 @@ def checked_fields(fields: SiteFields, extra: list[Violation] | None = None) -> 
             "example_questions": questions,
             "issuer": issuer,
             "assurance": assurance,
+            "login_server": login_server,
             "report_url": report_url,
         }
     )

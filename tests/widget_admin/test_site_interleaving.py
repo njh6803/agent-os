@@ -1,7 +1,8 @@
 """같은 때에 들어온 저장 둘이 서로를 덮지 않는지 본다(명세 portal-admin "저장 경로", Testing
 Decisions 의 맞물린 저장 사례).
 
-두 요청이 정말 겹치게 하려고 다른 연결로 표(`sites` 나 `login_servers`)에 `SHARE` 잠금을 쥔다. 이
+두 요청이 정말 겹치게 하려고 다른 연결로 그 저장이 쓰는 표에 `SHARE` 잠금을 쥔다(교착 시험만 사이트
+줄 하나를 `FOR UPDATE` 로 쥔다). `SHARE`
 잠금은 읽기와 줄 잠금(`SELECT … FOR UPDATE`)은 지나보내고 쓰기(`INSERT`·`UPDATE`·`DELETE`)만 세운다.
 요청 둘이 모두 `pg_stat_activity` 에서 잠금을 기다리는 것으로 보일 때까지 기다린 뒤에 잠금을 놓는다.
 시간 맞추기에 기대는 시험이 아니다.
@@ -13,13 +14,13 @@ Decisions 의 맞물린 저장 사례).
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Callable, Coroutine
+from collections.abc import Callable, Coroutine, Mapping
 
-from httpx import Response
+from httpx import AsyncClient, Response
 from sqlalchemy import text
 from tests.postgres_support import plain
 from tests.widget_admin.agent_os_stub import AgentOsStub
-from tests.widget_admin.portal_stub import PortalStub
+from tests.widget_admin.portal_stub import PortalStub, address_templates
 from tests.widget_admin.support import (
     GENEROUS,
     LOGIN_SERVERS,
@@ -328,3 +329,153 @@ async def test_두_항목을_같은_이름으로_바꾸면_하나만_바뀌고_�
     assert violation_pairs(loser) == {("body.name", "name_taken")}
     assert await table_count(database, "login_servers") == 2
     assert await count_of(database, LOGIN_SERVER_CHANGES_AFTER_CREATE) == 1
+
+
+def signed_body(name: str, **fields: object) -> dict[str, object]:
+    """로그인으로 신원을 확인하는 사이트의 본문. 발급자는 사이트마다 겹치지 않게 짓는다."""
+    return portal_body(
+        **{"assurance": "login", "issuer": f"https://{name}.issuer.example.test", **fields}
+    )
+
+
+async def registered_site(client: AsyncClient, name: str, body: Mapping[str, object]) -> str:
+    """사이트를 등록하고 그 답의 저장 번호를 돌려준다."""
+    response = await register(client, name, body)
+    assert response.status_code == 201, response.text
+    return str(response.json()["save_number"])
+
+
+FILLED = address_templates().login.replace("{name}", "corp")
+RENAMED = address_templates().login.replace("{name}", "staff")
+
+
+async def test_이름을_바꾸는_중에_온_옛_화면의_사이트_저장은_409다(
+    database: ScopedDatabase,
+    opened: WidgetAdminDatabase,
+    agent_os: AgentOsStub,
+    portal: PortalStub,
+) -> None:
+    async with operator(opened, agent_os, portal_url=portal.url) as client:
+        item = await registered_login_server(client)
+        body = signed_body("acme", login_server="corp", login_url=FILLED)
+        number = await registered_site(client, "acme", body)
+        renamed, stale = await race(
+            database,
+            lambda: update_login_server(client, "corp", item, name="staff"),
+            lambda: replace(client, "acme", number, {**body, "heading": "옛 화면"}),
+        )
+        after = (await client.get(f"{SITES}/acme")).json()
+
+    assert (renamed.status_code, stale.status_code) == (200, 409)
+    assert (after["login_server"], after["login_url"]) == ("staff", RENAMED)
+    assert after["heading"] is None
+
+
+async def test_사이트의_저장이_먼저면_그_값_위에_이름만_바뀐다(
+    database: ScopedDatabase,
+    opened: WidgetAdminDatabase,
+    agent_os: AgentOsStub,
+    portal: PortalStub,
+) -> None:
+    async with operator(opened, agent_os, portal_url=portal.url) as client:
+        item = await registered_login_server(client)
+        body = signed_body("acme", login_server="corp", login_url=FILLED)
+        number = await registered_site(client, "acme", body)
+        saved, renamed = await race(
+            database,
+            lambda: replace(
+                client, "acme", number, {**body, "heading": "먼저", "logout_url": "https://x.test"}
+            ),
+            lambda: update_login_server(client, "corp", item, name="staff"),
+        )
+        after = (await client.get(f"{SITES}/acme")).json()
+
+    assert (saved.status_code, renamed.status_code) == (200, 200)
+    assert after["heading"] == "먼저"
+    assert (after["login_server"], after["login_url"]) == ("staff", RENAMED)
+    assert after["logout_url"] == "https://x.test"
+
+
+async def test_지우기가_먼저면_그_항목을_고르는_저장은_unknown_login_server다(
+    database: ScopedDatabase,
+    opened: WidgetAdminDatabase,
+    agent_os: AgentOsStub,
+    portal: PortalStub,
+) -> None:
+    async with operator(opened, agent_os, portal_url=portal.url) as client:
+        item = await registered_login_server(client)
+        body = signed_body("acme")
+        number = await registered_site(client, "acme", body)
+        deleted, chosen = await race(
+            database,
+            lambda: remove_login_server(client, "corp", item["save_number"]),
+            lambda: replace(client, "acme", number, {**body, "login_server": "corp"}),
+            table="login_servers",
+        )
+        after = (await client.get(f"{SITES}/acme")).json()
+
+    assert (deleted.status_code, chosen.status_code) == (204, 422)
+    assert violation_pairs(chosen) == {("body.login_server", "unknown_login_server")}
+    assert after["login_server"] is None
+    assert await table_count(database, "login_servers") == 0
+
+
+async def test_고르기가_먼저면_지우기는_in_use다(
+    database: ScopedDatabase,
+    opened: WidgetAdminDatabase,
+    agent_os: AgentOsStub,
+    portal: PortalStub,
+) -> None:
+    async with operator(opened, agent_os, portal_url=portal.url) as client:
+        item = await registered_login_server(client)
+        body = signed_body("acme")
+        number = await registered_site(client, "acme", body)
+        # 사이트의 저장이 외래 키 검사로 항목의 줄을 잠근 뒤, 바꾼 기록을 쓰는 자리에 세운다.
+        chosen, deleted = await race(
+            database,
+            lambda: replace(client, "acme", number, {**body, "login_server": "corp"}),
+            lambda: remove_login_server(client, "corp", item["save_number"]),
+            table="site_changes",
+        )
+
+    assert (chosen.status_code, deleted.status_code) == (200, 422)
+    assert violation_pairs(deleted) == {("path.name", "in_use")}
+    assert await table_count(database, "login_servers") == 1
+
+
+async def test_사이트의_저장은_항목의_줄을_직접_잠그지_않아_이름_바꾸기와_교착하지_않는다(
+    database: ScopedDatabase,
+    opened: WidgetAdminDatabase,
+    agent_os: AgentOsStub,
+    portal: PortalStub,
+) -> None:
+    """이름 바꾸기가 항목을 잠그고 이름이 앞선 사이트의 줄을 기다리는 동안, 뒤의 사이트를 저장한다.
+    저장이 항목의 줄을 직접 잠그려 하면 서로를 기다려 교착이 난다."""
+    async with operator(opened, agent_os, portal_url=portal.url) as client:
+        item = await registered_login_server(client)
+        await registered_site(client, "aaa", signed_body("aaa", login_server="corp"))
+        body = signed_body("zzz", login_server="corp")
+        number = await registered_site(client, "zzz", body)
+        async with plain(database) as holder:
+            await holder.execute(text("SELECT 1 FROM sites WHERE name = 'aaa' FOR UPDATE"))
+            renaming = asyncio.create_task(update_login_server(client, "corp", item, name="staff"))
+            saving: asyncio.Task[Response] | None = None
+            try:
+                await until_waiting(database, 1)
+                saving = asyncio.create_task(
+                    replace(client, "zzz", number, {**body, "heading": "먼저"})
+                )
+                async with asyncio.timeout(GENEROUS):
+                    while not saving.done() and await waiting_for_lock(database) < 2:
+                        await asyncio.sleep(POLL)
+                await holder.rollback()
+                async with asyncio.timeout(GENEROUS):
+                    renamed, saved = await asyncio.gather(renaming, saving)
+            finally:
+                await holder.rollback()
+                for task in (renaming, saving):
+                    if task is not None:
+                        task.cancel()
+                        await asyncio.gather(task, return_exceptions=True)
+
+    assert (renamed.status_code, saved.status_code) == (200, 200)

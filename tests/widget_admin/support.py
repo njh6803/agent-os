@@ -129,6 +129,7 @@ def site_body(**overrides: object) -> dict[str, object]:
         "portal_enabled": False,
         "issuer": None,
         "assurance": None,
+        "login_server": None,
         "report_url": None,
     }
     return {**body, **overrides}

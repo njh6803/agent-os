@@ -61,6 +61,17 @@ describe("저장 요청의 본문은", () => {
     expect(body.assurance).toBe("both");
     expect(body.report_url).toBe("https://agent.example.com/reports/help-center.html");
   });
+
+  test("사이트가 가리키는 로그인 서버를 읽은 그대로 되돌려 보낸다", () => {
+    const form = formOf(siteFixture({ login_server: "corp" }));
+    expect(updateOf(form, "1").login_server).toBe("corp");
+    expect(createOf(form).login_server).toBe("corp");
+  });
+
+  test("위젯 테스트 페이지에 담지 않으면 로그인 서버를 비워 보낸다", () => {
+    const form = { ...formOf(siteFixture({ login_server: "corp" })), portal_enabled: false };
+    expect(updateOf(form, "1").login_server).toBeNull();
+  });
 });
 
 describe("사이트 이름은", () => {

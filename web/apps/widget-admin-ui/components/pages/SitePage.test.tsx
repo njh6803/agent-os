@@ -537,6 +537,26 @@ describe("저장은", () => {
     });
   });
 
+  test("로그인 서버를 가리키는 사이트에서 다른 칸을 고쳐 저장해도 그 값이 남고 바뀐 칸에 들지 않는다", async () => {
+    serveSite(siteFixture({ login_server: "corp" }));
+    const bodies = serveSave(() =>
+      HttpResponse.json(siteFixture({ login_server: "corp", save_number: "8" })),
+    );
+    const user = await openSite();
+    await user.click(tab("글"));
+    await user.type(screen.getByRole("textbox", { name: /^소개 한 줄/ }), "!");
+
+    expect(
+      within(screen.getByRole("group", { name: "저장" })).getByText("바뀐 칸 1개"),
+    ).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "저장" }));
+
+    await waitFor(() => {
+      expect(bodies).toHaveLength(1);
+    });
+    expect(bodies[0]).toMatchObject({ login_server: "corp" });
+  });
+
   test("보내는 동안 칸의 값을 바꾸지 못하고 두 단추가 막히며 포커스가 저장에 남는다", async () => {
     serveSite();
     let release: () => void = () => undefined;

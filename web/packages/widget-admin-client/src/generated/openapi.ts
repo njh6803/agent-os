@@ -529,7 +529,9 @@ export interface components {
       | "url_userinfo"
       | "name_taken"
       | "issuer_taken"
-      | "out_of_range";
+      | "out_of_range"
+      | "unknown_login_server"
+      | "in_use";
     /**
      * SecretState
      * @description 저장한 비밀 값의 상태.
@@ -571,6 +573,8 @@ export interface components {
       /** Login Label */
       login_label: string | null;
       login_prompt_style: components["schemas"]["LoginPromptStyle"];
+      /** Login Server */
+      login_server: string | null;
       /** Login Url */
       login_url: string | null;
       logout_method: components["schemas"]["LogoutMethod"];
@@ -629,6 +633,8 @@ export interface components {
       /** Login Label */
       login_label: string | null;
       login_prompt_style: components["schemas"]["LoginPromptStyle"];
+      /** Login Server */
+      login_server: string | null;
       /** Login Url */
       login_url: string | null;
       logout_method: components["schemas"]["LogoutMethod"];
@@ -751,6 +757,8 @@ export interface components {
       /** Login Label */
       login_label: string | null;
       login_prompt_style: components["schemas"]["LoginPromptStyle"];
+      /** Login Server */
+      login_server: string | null;
       /** Login Url */
       login_url: string | null;
       logout_method: components["schemas"]["LogoutMethod"];

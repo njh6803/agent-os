@@ -38,6 +38,7 @@ export function newSiteForm(): SiteForm {
     portal_enabled: true,
     issuer: "",
     assurance: "anonymous",
+    login_server: null,
     report_url: "",
   };
 }

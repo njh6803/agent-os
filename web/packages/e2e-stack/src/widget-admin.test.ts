@@ -21,6 +21,7 @@ test("저장 요청의 본문은 이름과 모든 칸을 싣고 안 적은 선�
     portal_enabled: false,
     issuer: null,
     assurance: null,
+    login_server: null,
     report_url: null,
     example_questions: [],
     hide_mode_switch: false,

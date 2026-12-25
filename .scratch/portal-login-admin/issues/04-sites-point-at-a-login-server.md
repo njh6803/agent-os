@@ -8,7 +8,7 @@
 
 **Blocked by:** 03 (로그인 서버를 고치고 지우는 서버 경로)
 
-**Status:** ready-for-agent
+**Status:** in-progress
 
 ### 사이트의 저장
 
