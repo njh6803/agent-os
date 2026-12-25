@@ -8,7 +8,7 @@
 
 **Blocked by:** 04 (사이트가 로그인 서버를 가리킨다)
 
-**Status:** ready-for-agent
+**Status:** in-progress
 
 ### 위젯 관리 서버
 

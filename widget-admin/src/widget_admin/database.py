@@ -457,6 +457,17 @@ class WidgetAdminDatabase:
             yield connection
 
     @asynccontextmanager
+    async def snapshot(self) -> AsyncGenerator[AsyncConnection]:
+        """읽기만 하는 연결 하나이고, 안의 질의가 모두 첫 질의 시점의 값을 본다(REPEATABLE READ).
+
+        기본 격리 수준에서는 질의마다 새 시점을 보아, 표 둘을 읽는 사이에 끝난 저장이 두 답의 짝을
+        어긋나게 한다. 안쪽 길 `GET /internal/portal-settings` 가 쓴다.
+        """
+        async with self._engine.connect() as connection:
+            await connection.execution_options(isolation_level="REPEATABLE READ")
+            yield connection
+
+    @asynccontextmanager
     async def transaction(self) -> AsyncGenerator[AsyncConnection]:
         """쓰는 트랜잭션 하나. 블록이 예외로 끝나면 되돌리고 그렇지 않으면 커밋한다.
 
