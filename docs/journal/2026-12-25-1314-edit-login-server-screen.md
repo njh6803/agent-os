@@ -269,7 +269,7 @@ PR 직전 리뷰에 밀 새 문장(원문):
 
 - 승인(회차): 부재를 단언하기 전에 고정 시간만 기다린 시험이 헛통과할 수 있었다(이 PR에서 둘째 셀프 리뷰가 하나, CodeRabbit이 이웃 하나). `test-spy-without-positive-control`의 2회차(같은 처방인 양성 대조).
 - 승인(새 항목): `long-server-name-missing-from-story` 1회차. 63자 이름이 좁은 폭에서 넘쳤는데 스토리에 긴 값이 없어 판정이 못 봤다. 더하는 것이라 다섯 번째 전에는 대기열에서 센다.
-- 승인(회차): `merge.md`를 통째로 읽었다(약 23,000자, 큰 결과 알림). `merge-md-read-whole-for-ticket-merge` 18회차.
+- 승인(회차): `merge.md`를 통째로 읽었다(약 23,000자, 큰 결과 알림). `merge-md-read-whole-for-ticket-merge` 19회차(PR 784가 18회차를 먼저 써서 병합 때 다시 적었다).
 - 기각: 구현 전 빨강을 건너뛴 시험(첫 세션). `implement` 스킬의 변이 확인 길이 덮었다.
 - 기각: 변이를 백그라운드로 띄우며 `timeout`을 넘겨 멈추고 다시 띄운 일(다섯째 세션). 상한이 백그라운드에 걸리는지 재지 않았고 잃은 것이 없다.
 - 기각: 늦게 온 응답의 캐시 덮어쓰기. 실수가 아니라 설계의 맞바꿈이다(위 "고치지 않음").
@@ -281,3 +281,25 @@ PR 직전 리뷰에 밀 새 문장(원문):
 
 - 09(`.scratch/portal-login-admin/issues/09-confirm-rename-logout-and-delete.md`)가 이 병합으로 풀린다(04와 08이 done). 새 세션이 `/implement`로 한다.
 - 10(PR 784)은 다른 세션이 하고 있다. 11과 12는 10을, 13은 09·11·12를 기다린다. 09가 남아 이 기능의 끝 줄과 기능 단락은 아직 쓰지 않는다.
+
+## 여섯째 인계 (커밋 뒤)
+
+- 이 세션의 사용자 메시지는 첫 지시문("다섯째 인계" 블록 그대로)뿐이다. 다른 세션의 메시지는 슬롯 알림뿐이었다.
+- 지금 세션 제목: `feature/08-login-server-edit-screen` (세션 `local_f59c5f96-ab27-47a6-961d-d659feb52860`)
+- 반영 커밋 `153fbcc8`(pre-commit 통과, 818초). ruff 둘은 `Skipped`라 손으로 쳐 통과했다. 아직 푸시하지 않았다.
+- 첫 커밋 실행은 백그라운드 명령에 10분짜리 `timeout`을 함께 넘겨 곧바로 `TaskStop`으로 멈추고 `timeout` 없이 다시 띄웠다(다섯째 세션의 변이 실행과 같은 모양이다). 그 상한이 백그라운드에도 걸리는지는 재지 않았다. 멈춘 뒤 잠금 파일과 그사이 생긴 프로세스가 없는 것을 손으로 봤다(git 디렉터리 `ls`, `Get-CimInstance Win32_Process`).
+- 커밋 뒤에 인계 계기(세션 컨텍스트 317,125 토큰)가 왔다.
+
+```
+다음 작업: .scratch/portal-login-admin/issues/08-login-server-edit-screen.md. PR 785의 둘째 봇 회차를 마치고 병합한다
+다음 단계: PR 반영·병합
+어디서: 새 세션. git worktree list에서 그 브랜치가 체크아웃된 자리를 찾아 워크트리면 EnterWorktree(path)로 들어가고 주 체크아웃이면 거기서 잇는다
+시작 프롬프트: /implement .scratch/portal-login-admin/issues/08-login-server-edit-screen.md
+브랜치: feature/08-login-server-edit-screen
+모델: Sonnet 5.6 / high. 2의 잇는 지시문
+읽을 것: docs/journal/2026-12-25-1314-edit-login-server-screen.md ("여섯째 세션", "회고", "다음", "여섯째 인계". "여섯째 인계"는 커밋하지 않은 채 있다)
+이어받을 상태: 인계: 커밋 뒤. 반영 커밋 153fbcc8까지 했고 아직 푸시하지 않았다. 순서: (1) 푸시 전에 gh pr edit으로 PR 785 본문을 넓힌 범위(긴 이름 줄바꿈과 LongNames 스토리, 시험 수정, 회고 대기열 셋)로 고친다(merge.md 병합 전 1) (2) 푸시 (3) PR 코멘트에 첫 회차 CodeRabbit 셋 가운데 고치지 않은 캐시 덮어쓰기의 이유를 남긴다(일지 "여섯째 세션") (4) merge.md 2의 봇 회차. 이번이 둘째 회차라 Critical·Major만 고친다. 회고와 일지의 "다음"은 153fbcc8에 실었다. 열린 PR 784(티켓 10)가 SitePage.tsx, hooks/queries/loginServers/index.ts, 프로브 README를, 워크트리 10이 대기열의 merge-md-read-whole-for-ticket-merge.md도 함께 고친다. 그쪽이 먼저 병합되면 origin/dev를 들여 충돌을 푼다. 09가 남아 끝 줄과 기능 단락은 쓰지 않는다. 무거운 실행(pytest, vitest, 커밋, 변이, e2e, 사진 비교. 서브에이전트의 것도 든다)은 "커밋 실패 중재 처리" 세션(local_617377f8-ccf1-44d9-96f4-1f02ffebb2a0)에 "슬롯 요청"(예상 시간을 함께)을 보내 "[커밋 시작]"이나 "[선택 시험 시작]"을 받은 뒤 돌리고 "슬롯 반납"(성공 여부, 해시, 걸린 시간)을 보낸다. 공용 agent-os-test-postgres 컨테이너는 내리지 않는다. 일지: docs/journal/2026-12-25-1314-edit-login-server-screen.md
+확인할 선행 조건: 병합은 이 워크트리 사본의 next-session merge.md(없으면 SKILL.md)의 "워크트리에서 병합할 때"를 Read로 열어 따른다
+이번 요청 범위: PR과 병합까지
+```
+- open-session을 부른다 2026-12-25T11:38:00Z

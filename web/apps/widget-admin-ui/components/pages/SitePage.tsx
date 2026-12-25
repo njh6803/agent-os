@@ -12,6 +12,7 @@ import { useState } from "react";
 import type { DeleteResult } from "../../api/site";
 import { RequestFailure } from "../../api/failure";
 import { useLinks } from "../../hooks/links";
+import { useLoginServerChoices } from "../../hooks/queries/loginServers";
 import { useDeleteSite, useReloadSite, useSaveSite, useSite } from "../../hooks/queries/site";
 import { SiteEditor } from "../organisms/SiteEditor";
 
@@ -27,6 +28,7 @@ function SiteScreen({ name }: { readonly name: string }) {
   const deleteSite = useDeleteSite(name);
   const router = useRouter();
   const links = useLinks();
+  const loginServers = useLoginServerChoices();
   // 새로 불러올 때마다 올려 양식을 새로 세운다. 양식은 처음 받은 값으로만 서기 때문이다.
   const [generation, setGeneration] = useState(0);
 
@@ -54,6 +56,7 @@ function SiteScreen({ name }: { readonly name: string }) {
         onSave={save}
         onReload={reload}
         onDelete={remove}
+        loginServers={loginServers}
       />
     );
   }

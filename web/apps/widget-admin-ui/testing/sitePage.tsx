@@ -5,9 +5,11 @@ import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import type { Cache } from "swr";
+import { beforeEach } from "vitest";
 import type { Violation } from "../api/site";
 import { SitePage } from "../components/pages/SitePage";
 import { StartValuesProvider } from "../hooks/links";
+import { serveLoginServers } from "./loginServers";
 import { envelope, network, operatorPath } from "./network";
 import { renderPage } from "./render";
 import { siteFixture, type Site } from "./site";
@@ -16,6 +18,11 @@ export const VALUES = {
   adminAddress: "https://admin.example.com:8443/",
   portalAddress: "https://visit.example.com/portal/",
 };
+
+// 화면이 열 때 받는 로그인 서버의 목록. 다른 목록이 필요한 시험은 `serveLoginServers` 로 덮는다.
+beforeEach(() => {
+  serveLoginServers([]);
+});
 
 export const SITE_PATH = () => operatorPath("/sites/help-center");
 

@@ -1,8 +1,9 @@
 // 사이트 화면의 칸들(portal-admin 티켓 07). 고른 탭의 칸만 그린다. 칸의 이름·꼴·도움말은 명세 "사이트 하나의 화면과 칸"의 표와 완성
 // 화면(`mk-site.dc.html`)의 것이다. 값은 양식(`SiteForm`)에서 받고, 고치면 바뀐 부분(`patch`)만 `onEdit` 로 알린다. 서버에 묻지 않는다.
 //
-// "위젯 테스트 페이지에 담는다"를 끄면 발급자·신원 확인 방식·보고서 링크 칸이 사라진다. 사라진 칸의 값은 양식이 그대로 들고 있다가
-// 저장할 때 지워 보낸다(`updateOf`). 그래서 저장하기 전에 다시 켜면 칸에 지난 값이 그대로 남아 있고, 저장한 뒤에 다시 켜면 빈 칸이다.
+// "위젯 테스트 페이지에 담는다"를 끄면 발급자·신원 확인 방식·로그인 서버·보고서 링크 칸이 사라진다. 로그인 서버 칸은 신원 확인 방식이
+// 로그인을 받지 않아도 사라진다(`hasLoginServerField`). 사라진 칸의 값은 양식이 그대로 들고 있다가 저장할 때 지워 보낸다(`updateOf`).
+// 그래서 저장하기 전에 다시 켜면 칸에 지난 값이 그대로 남아 있고, 저장한 뒤에 다시 켜면 빈 칸이다.
 import { TextField } from "@agent-os/ui";
 import {
   ASSURANCE_CHOICES,
@@ -16,9 +17,11 @@ import {
 } from "../../lib/site-form/choices";
 import {
   EXAMPLE_QUESTIONS_MAX_COUNT,
+  hasLoginServerField,
   textPatch,
   URL_KEYS,
   type FieldKey,
+  type LoginServerChoices,
   type SiteForm,
   type TextKey,
 } from "../../lib/site-form/form";
@@ -30,6 +33,7 @@ import type { SketchKind } from "../atoms/ChoiceSketch";
 import { CheckField } from "../molecules/CheckField";
 import { ChoiceCards } from "../molecules/ChoiceCards";
 import { ExampleQuestionsField } from "../molecules/ExampleQuestionsField";
+import { LoginServerField } from "../molecules/LoginServerField";
 import { RadioGroup } from "../molecules/RadioGroup";
 import { SiteTextField } from "../molecules/SiteTextField";
 
@@ -46,6 +50,8 @@ interface SitePanelsProps {
   readonly locked: boolean;
   /** 칸 아래에 보이는 오류. */
   readonly errors: FieldErrors;
+  /** 로그인 서버 칸이 고를 수 있는 것. */
+  readonly loginServers: LoginServerChoices;
   readonly onEdit: (patch: Partial<SiteForm>) => void;
   /** 주소인 칸을 떠났다. 형식을 보는 때다. */
   readonly onAddressBlur: (field: TextKey, value: string) => void;
@@ -70,6 +76,7 @@ export function SitePanels({
   changed,
   locked,
   errors,
+  loginServers,
   onEdit,
   onAddressBlur,
 }: SitePanelsProps) {
@@ -295,6 +302,18 @@ export function SitePanels({
                   onEdit({ assurance: value });
                 }}
               />
+              {hasLoginServerField(form) ? (
+                <LoginServerField
+                  choices={loginServers}
+                  value={form.login_server}
+                  changed={is("login_server")}
+                  locked={locked}
+                  error={errors.fields.get("login_server") ?? null}
+                  onChange={(value) => {
+                    onEdit({ login_server: value });
+                  }}
+                />
+              ) : null}
               {text("report_url", "보고서 링크", form.report_url, withUrlHelp(null))}
             </>
           ) : null}
