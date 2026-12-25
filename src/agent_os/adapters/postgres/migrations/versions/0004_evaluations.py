@@ -4,7 +4,7 @@
 않는다(되돌릴 때는 올리기 전 백업을 복원한다, ADR 0066).
 
 상태와 중단된 까닭의 이름은 명세 "복원한 뒤의 평가"의 갱신문(`UPDATE public.evaluations SET
-state = ...`)도 쓰는 값이다. 그 갱신문을 복원 명령에 붙이는 일은 뒤 티켓이 한다.
+state = ...`)도 쓰는 값이다. 그 갱신문은 복원 명령이 붙인다(`adapters/backups.py`).
 """
 
 from __future__ import annotations

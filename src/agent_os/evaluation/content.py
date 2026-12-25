@@ -165,6 +165,12 @@ def content_problems(
     return found
 
 
+def replace_unstorable(text: str) -> str:
+    """저장할 수 없는 글자만 대체 글자(U+FFFD)로 바꾼다. 모델과 도구가 낸 글은 거절할 곳이 없어
+    바꿔 적는다."""
+    return _UNSTORABLE.sub("\ufffd", text)
+
+
 def unstorable_path(value: JsonValue) -> tuple[str | int, ...] | None:
     """데이터베이스가 받지 못하는 글자가 든 첫 자리. 없으면 `None`이다. 객체의 칸 이름에 든 것은
     그 객체의 자리다(깨진 이름을 자리에 싣지 않는다)."""

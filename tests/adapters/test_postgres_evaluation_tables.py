@@ -1,9 +1,10 @@
 """평가의 표 다섯 정의가 마이그레이션 `0004`가 만든 실제 표와 맞는지 본다(answer-eval 01).
 
-평가와 시도와 사람의 판정을 읽고 쓰는 어댑터는 뒤 티켓이 짓는다. 표는 처음부터 칸을 모두 갖추므로
-(명세 "저장") 정의를 SQLAlchemy `Table`로 어댑터 곁에 두고, 정의의 칸 이름·타입·비어도 됨을 진짜
-데이터베이스에 올라간 표와 견준다. 선례는 `test_postgres_backup_schedule_tables.py`다. 어느 칸에도
-기본값이 없다. 시각은 부르는 쪽이 시계에서 읽어 넘긴다.
+평가와 시도는 어댑터(`adapters/postgres/evaluations.py`)가 읽고 쓰고, 사람의 판정을 읽고 쓰는
+길은 뒤 티켓이 짓는다. 표는 처음부터 칸을 모두 갖추므로(명세 "저장") 정의를 SQLAlchemy `Table`로
+어댑터 곁에 두고, 정의의 칸 이름·타입·비어도 됨을 진짜 데이터베이스에 올라간 표와 견준다. 선례는
+`test_postgres_backup_schedule_tables.py`다. 어느 칸에도 기본값이 없다. 시각은 부르는 쪽이 시계에서
+읽어 넘긴다.
 """
 
 from __future__ import annotations

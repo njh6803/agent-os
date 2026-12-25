@@ -13,7 +13,8 @@
 - `src/agent_os/channel/`: 실행을 일으키는 면. `cli/`, `http/`
 - `src/agent_os/admin/`: 구성을 바꾸고 관찰하는 면
 - `src/agent_os/adapters/`: 포트 구현. JSONL 트레이스 싱크 등
-- `src/agent_os/evaluation/`: 에이전트 평가의 규칙과 저장소 포트. 관리 API가 쓰고 `core`와 `sdk`만 import한다
+- `src/agent_os/evaluation/`: 에이전트 평가의 규칙과 포트. 관리 API와 worker가 쓰고 `core`와 `sdk`만 import한다
+- `src/agent_os/worker/`: 줄에 선 평가를 돌리는 앱(`agent-os worker`). `evaluation`과 `core`와 `sdk`만 import하고 `main`이 조립한다
 - `src/agent_os/http/`: 채널과 관리가 같이 쓰는 HTTP 배관. 에러 봉투, 상태 코드 표, 인증, 경로 변환기
 - `src/agent_os/server.py`: HTTP 표면의 조립 층. `create_app()` 하나이고 전역 `app`이 없다. 계약은 루트 `openapi.json`
 - `src/agent_os/main.py`: 조합 층. 의존 방향은 원칙 IV

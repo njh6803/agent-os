@@ -155,12 +155,12 @@ type = "independence"
 modules = ["agent_os", "widget_admin"]
 
 [[tool.importlinter.contracts]]
-name = "main -> server -> {channel | admin | adapters} -> {http | evaluation} -> core -> sdk (principle IV)"
+name = "main -> server -> {channel | admin | adapters | worker} -> {http | evaluation} -> core -> sdk (principle IV)"
 type = "layers"
 layers = [
     "agent_os.main",
     "(agent_os.server)",
-    "agent_os.channel | agent_os.admin | agent_os.adapters",
+    "agent_os.channel | agent_os.admin | agent_os.adapters | agent_os.worker",
     "agent_os.http | agent_os.evaluation",
     "agent_os.core",
     "agent_os.sdk",
@@ -173,6 +173,22 @@ name = "adapters are not an HTTP surface (principle IV, ADR 0016)"
 type = "forbidden"
 source_modules = ["agent_os.adapters"]
 forbidden_modules = ["agent_os.http"]
+
+# worker 앱은 웹을 모른다. 층의 순서로는 worker 가 아래의 http 를 import 할 수 있어
+# 따로 막는다. 서버는 worker 를 모른다. 둘은 `main` 이 따로 띄우는 앱이고 데이터베이스의 줄과
+# 잠금 파일로만 만난다(ADR 0069).
+[[tool.importlinter.contracts]]
+name = "worker imports no HTTP surface (ADR 0069)"
+type = "forbidden"
+source_modules = ["agent_os.worker"]
+forbidden_modules = ["agent_os.http", "fastapi", "starlette", "uvicorn"]
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+name = "the server does not know the worker (ADR 0069)"
+type = "forbidden"
+source_modules = ["agent_os.server"]
+forbidden_modules = ["agent_os.worker"]
 
 [[tool.importlinter.contracts]]
 name = "core knows no provider (constitution: ports and adapters)"
@@ -209,13 +225,14 @@ source_modules = [
     "agent_os.admin",
     "agent_os.http",
     "agent_os.evaluation",
+    "agent_os.worker",
     "agent_os.server",
     "agent_os.main",
 ]
 forbidden_modules = ["sqlalchemy", "asyncpg", "alembic"]
 allow_indirect_imports = true
 
-# 평가의 규칙은 파일도 웹 프레임워크도 모른다. 관리 API 와 뒷날의 worker 가 함께 쓰는 층이라
+# 평가의 규칙은 파일도 웹 프레임워크도 모른다. 관리 API 와 worker 가 함께 쓰는 층이라
 # HTTP 모양과 저장 방식은 부르는 쪽이 정한다(ADR 0069). DB 라이브러리는 위 계약이 막는다.
 [[tool.importlinter.contracts]]
 name = "evaluation knows no filesystem or web framework (ADR 0069)"
@@ -234,6 +251,7 @@ source_modules = [
     "agent_os.admin",
     "agent_os.http",
     "agent_os.evaluation",
+    "agent_os.worker",
     "agent_os.server",
     "agent_os.main",
 ]
@@ -255,8 +273,8 @@ forbidden_modules = [
     "httpx2",
 ]
 
-# YAML 을 읽는 층은 sdk 의 스킬 문서 모듈 하나다(ADR 0041). sdk 밖의 여덟 층이 직접 import 하지
-# 못한다. `allow_indirect_imports` 가 없으면 기본이 간접 import 까지 막아 여덟 층 모두
+# YAML 을 읽는 층은 sdk 의 스킬 문서 모듈 하나다(ADR 0041). sdk 밖의 아홉 층이 직접 import 하지
+# 못한다. `allow_indirect_imports` 가 없으면 기본이 간접 import 까지 막아 아홉 층 모두
 # `agent_os.sdk -> agent_os.sdk.skill -> yaml` 사슬로 깨진다. 그래서 이 계약이 막는 것은 직접
 # import 다. sdk 가 YAML 을 import 하는 것은 위 "sdk knows no engine" 이 막는 넷에 yaml 이 없어 허락된다.
 [[tool.importlinter.contracts]]
@@ -269,6 +287,7 @@ source_modules = [
     "agent_os.admin",
     "agent_os.http",
     "agent_os.evaluation",
+    "agent_os.worker",
     "agent_os.server",
     "agent_os.main",
 ]

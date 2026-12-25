@@ -22,11 +22,14 @@ from agent_os.admin.backup_schedules import backup_schedules_router
 from agent_os.admin.backups import backups_router
 from agent_os.admin.connection_check import AutomaticChecks, LaunchingChecks
 from agent_os.admin.evaluation_sets import evaluation_sets_router
+from agent_os.admin.evaluations import evaluations_router
 from agent_os.admin.http import Health, admin_router
 from agent_os.channel.http.end_user import END_USER_PREFIX
 from agent_os.channel.http.router import channel_router
 from agent_os.core.ports import Clock, ModelSource, PluginSource, ToolSource, TraceStore
 from agent_os.core.run import DEFAULT_RUN_TIMEOUT_SECONDS
+from agent_os.evaluation.ports import WorkerLock
+from agent_os.evaluation.run_admin import EvaluationAdmin
 from agent_os.evaluation.set_admin import EvaluationSetAdmin
 from agent_os.evaluation.store import EvaluationStore
 from agent_os.http.account_admin import AccountAdmin
@@ -85,6 +88,7 @@ def create_app(
     schedules: ScheduleStore,
     sleep: Sleep,
     evaluations: EvaluationStore,
+    worker_lock: WorkerLock,
 ) -> FastAPI:
     """관리 API 와 HTTP 채널과 최종 사용자 경로가 선 앱 하나. 포트는 부르는 쪽이 만들어 넘긴다.
 
@@ -95,7 +99,9 @@ def create_app(
     것이 아니라 모델 소스(`models`)와 기본 모델의 이름 (`default_model`)을 받아, 실행마다 core 가
     에이전트가 고른 모델 매니페스트를 읽어 만든다(ADR 0040). 운영자 채널의 주체도 채널이 받는다 —
     요청에서 받지 않고, 그 출처(`serve` 의 OS 사용자)를 정하는 것은 부르는 쪽이다(ADR 0015).
-    어댑터를 만들어 넘기는 자리는 `main.py` 이고 라우터는 받은 것만 쓴다(ADR 0010).
+    어댑터를 만들어 넘기는 자리는 `main.py` 이고 라우터는 받은 것만 쓴다(ADR 0010). 평가는 서버가
+    돌리지 않는다. 평가 라우터는 평가를 줄에 적고 읽을 뿐이고, `worker_lock` 은 worker 가 떠 있는지
+    물어보는 데만 쓴다(ADR 0069).
 
     최종 사용자 경로의 주체는 요청마다 사이트가 서명한 토큰이 정한다. 사이트 목록은 `serve` 가
     사이트 파일에서 읽어 넘긴다 — 토큰이 들어오는 자리와 같다(ADR 0011·0023). 비면 그 경로는 서되
@@ -190,6 +196,10 @@ def create_app(
     )
     # 평가 세트를 다루는 경로. 규칙은 `agent_os.evaluation`이 갖는다(ADR 0069)
     app.include_router(evaluation_sets_router(admin=EvaluationSetAdmin(evaluations, clock)))
+    evaluation_admin = EvaluationAdmin(
+        evaluations, plugins, clock, worker_lock, backup_inputs.product_version
+    )
+    app.include_router(evaluations_router(admin=evaluation_admin))
     # 접속 확인은 포트가 아니라 포트에서 꺼낸 확인 함수만 관리에 넘긴다. `connect` 는 넘기지 않는다.
     app.include_router(
         admin_router(

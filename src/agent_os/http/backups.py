@@ -436,8 +436,8 @@ class RestoreVolume(BackupVolume, Protocol):
     복원 명령(`agent-os backup restore`)만 이 포트를 받는다."""
 
     def try_restore_locks(self) -> BackupLock | None:
-        """`.server.lock`과 `.backup.lock`을 모두 기다리지 않고 걸어 본다. 하나라도 쥐지 못하면
-        둘 다 놓고 `None`이다. 복원 명령이 띄우는 도구가 두 잠금을 물려받는다."""
+        """`.server.lock`, `.worker.lock`, `.backup.lock`을 모두 기다리지 않고 걸어 본다. 하나라도
+        쥐지 못하면 쥔 것을 놓고 `None`이다. 복원 명령이 띄우는 도구가 세 잠금을 물려받는다."""
         ...
 
     def inspect(self, name: str) -> Inspection | None:
@@ -796,9 +796,11 @@ def make_backup(
 # 사람에게 보이는 글이다. 파일을 읽고 도구를 띄우는 것은 어댑터가 하고(`BackupVolume`), 여기는 읽은
 # 것을 견주기만 한다.
 
-RESTORE_BUSY_MESSAGE = "서버가 떠 있거나 백업이나 복원이 도는 중이다. 서버를 멈춘 뒤 다시 친다."
+RESTORE_BUSY_MESSAGE = (
+    "서버나 worker가 떠 있거나 백업이나 복원이 도는 중이다. 서버와 worker를 멈춘 뒤 다시 친다."
+)
 NOT_A_TERMINAL_MESSAGE = "터미널이 아니다. 확인 없이 덮으려면 --yes를 준다."
-RETRY_MESSAGE = "같은 백업으로 다시 친다. 성공하기 전에는 서버를 띄우지 않는다."
+RETRY_MESSAGE = "같은 백업으로 다시 친다. 성공하기 전에는 서버와 worker를 띄우지 않는다."
 WRONG_NAME_REASON = "백업 이름의 꼴이 아니다."
 NOT_FOUND_REASON = "그 이름의 백업이 백업 폴더에 없다."
 NO_HEAD_REASON = "묶음의 첫 멤버가 머리 정보(manifest.json)가 아니다."
