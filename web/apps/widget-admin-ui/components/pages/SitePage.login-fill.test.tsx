@@ -58,12 +58,14 @@ const loginUrl = () => screen.getByRole<HTMLInputElement>("textbox", { name: /^�
 const logoutUrl = () => screen.getByRole<HTMLInputElement>("textbox", { name: /^로그아웃 주소/ });
 const method = (name: RegExp) => screen.getByRole<HTMLInputElement>("radio", { name });
 
-/** 글이 든 알림 자리(`role="status"`)의 글. */
+/** 화면이 한 일을 알리는 글. 글이 든 알림 자리(`role="status"`)에서 맞지 않는다는 글의 자리는 뺀다. */
 const notes = () =>
   screen
     .queryAllByRole("status")
     .map((region) => region.textContent)
-    .filter((text) => text !== "");
+    .filter(
+      (text) => text !== "" && !text.startsWith(WRONG_LOGIN) && !text.startsWith(WRONG_METHOD),
+    );
 
 type User = Awaited<ReturnType<typeof openSite>>;
 
@@ -350,6 +352,17 @@ describe("주소가 고른 로그인 서버와 맞지 않으면", () => {
     await user.click(tab(PORTAL_TAB));
 
     expect(screen.queryByText(WRONG_METHOD)).toBeNull();
+  });
+
+  test("맞지 않는다는 글은 고르기 전부터 있던 알림 자리에 선다", async () => {
+    serveCorpAndPartner();
+    const user = await openPortalTab(siteFixture());
+    const regions = screen.getAllByRole("status");
+
+    // 두 주소를 손으로 적은 사이트라 채우는 것이 없고, 화면에 새로 뜨는 것은 맞지 않는다는 글뿐이다.
+    await user.selectOptions(select(), "corp");
+
+    expect(regions.some((region) => region.textContent === WRONG_LOGIN)).toBe(true);
   });
 
   test.each([

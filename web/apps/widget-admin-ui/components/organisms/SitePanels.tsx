@@ -336,11 +336,14 @@ export function SitePanels({
               </div>
             ) : null}
             <FillStatus text={hasLoginServerField(form) ? noteAt("login_server") : null} />
-            {mismatchesOf(form, loginServers).map((mismatch) => (
-              <p key={mismatch} className="mt-2 text-small text-text-muted">
-                {mismatch}
-              </p>
-            ))}
+            {/* 채울 것이 없는 고름에는 맞지 않는다는 글만 새로 뜨므로, 이 자리도 글이 없을 때부터 그려 둔다. */}
+            <div role="status" className="flex flex-col">
+              {mismatchesOf(form, loginServers).map((mismatch) => (
+                <p key={mismatch} className="mt-2 text-small text-text-muted">
+                  {mismatch}
+                </p>
+              ))}
+            </div>
           </div>
           {form.portal_enabled
             ? text("report_url", "보고서 링크", form.report_url, withUrlHelp(null))

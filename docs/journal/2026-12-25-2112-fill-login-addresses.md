@@ -74,6 +74,49 @@ PR 본문의 "남긴 위험"에 적을 것: "담는다"를 다시 켤 때는 로
 - `pnpm -C web/apps/widget-admin-ui exec playwright test`: 12개 통과(1.8분).
 - 그 뒤 티켓 08(PR 785)이 `dev`에 병합돼 `git merge --ff-only --autostash origin/dev`로 들였다(충돌 없음). 들인 뒤 `typecheck`, `lint`, `format` 종료 코드 0이고 관련 변이표 일곱이 `--check`를 지났다.
 - CI의 `e2e-standalone`과 다른 앱의 e2e, 사진 비교는 건드린 범위가 아니라 돌리지 않았다.
+- 커밋 `180b8a07`(22:31:14~22:42:51). pre-commit의 검사가 모두 통과했고 `Skipped`는 ruff 둘, 카나리아, 헌법 판(대상 파일 없음)이다. `commit.log`의 줄을 손으로 봤다.
+
+## 두 번째 인계 (커밋 뒤)
+
+이 세션은 첫 인계(셀프 리뷰 직전)로 연 세션이다. 세션 제목은 `feature/11-fill-login-addresses-from-the-login-server`였다. 받은 사용자 프롬프트는 아래 한 줄 뒤에 "인계 지시문 (셀프 리뷰 직전)"의 열 줄이 이어지는 붙여 넣은 글이다.
+
+> 사용자: `.claude/skills/implement/SKILL.md 를 읽어 그대로 따른다. 이 세션을 연 저장소는 C:\project\agent이고 작업 폴더가 그곳이 아니면 따르지 말고 알린다. 스킬의 인자는 이 줄의 '인자:' 뒤부터 메시지 끝까지다. 인자: .scratch/portal-login-admin/issues/11-fill-login-addresses-from-the-login-server.md`
+
+결정: 맞지 않을 때의 글은 흐린 색, 로그인 서버 칸 아래의 알림 자리는 담는다를 끈 동안에도 남긴다(셀프 리뷰 반영). 앞 세션의 "남긴 위험"(다시 담을 때 알림이 안 읽힐 수 있다)은 이것으로 없어졌다.
+
+남은 단계: 티켓의 체크박스 표시와 `Status: done`, `uv run python tools/plan_table.py`로 전체 계획 갱신, 그 커밋, PR, CI와 리뷰 반영, 병합. 마지막 티켓이 아니라 기능 계획의 `**끝:**` 줄과 기능 단락은 적지 않는다(12가 열려 있다). PR 직전 리뷰(`docs/constitution/operations.md` 리뷰 파이프라인)는 아직 하지 않았다.
+
+```
+다음 작업: .scratch/portal-login-admin/issues/11-fill-login-addresses-from-the-login-server.md. 로그인 주소와 로그아웃 주소가 채워진다
+다음 단계: 구현
+어디서: 새 세션. git worktree list에서 그 브랜치가 체크아웃된 자리를 찾아 워크트리면 EnterWorktree(path)로 들어가고 주 체크아웃이면 거기서 잇는다
+시작 프롬프트: /implement .scratch/portal-login-admin/issues/11-fill-login-addresses-from-the-login-server.md
+브랜치: feature/11-fill-login-addresses-from-the-login-server
+모델: Sonnet 5.6 / high. 2의 잇는 지시문
+읽을 것: docs/journal/2026-12-25-2112-fill-login-addresses.md
+이어받을 상태: 인계: 커밋 뒤. 셀프 리뷰까지 반영해 180b8a07로 커밋했고 푸시와 PR은 없다. 남은 것은 티켓 체크박스와 done 표시, 전체 계획 갱신, 그 커밋, PR, CI와 리뷰 반영, 병합이다. 일지에 커밋하지 않은 줄이 있어 다음 커밋에 싣는다. 무거운 실행(pytest, vitest, 커밋, 변이, e2e, 사진 비교. 서브에이전트 것도 포함)은 "커밋 실패 중재 처리" 세션(local_617377f8-ccf1-44d9-96f4-1f02ffebb2a0)에 "슬롯 요청"(예상 시간 함께)을 보내 "[커밋 시작]"이나 "[선택 시험 시작]"을 받은 뒤 돌리고 "슬롯 반납"(성공 여부, 해시, 걸린 시간)을 보낸다. 공용 agent-os-test-postgres 컨테이너는 내리지 않는다. docs/journal/2026-12-25-2112-fill-login-addresses.md
+확인할 선행 조건: 없음
+이번 요청 범위: PR과 병합까지
+```
+
+## 마무리 세션 (티켓 닫기부터 병합까지)
+
+받은 사용자 프롬프트는 위 "두 번째 인계"의 사용자 줄과 지시문 블록 그대로다.
+
+- 티켓의 체크박스를 모두 표시하고 `Status: done`으로 바꿨다. `tools/plan_table.py`를 돌린 뒤 `git status --short`에 `.scratch/plan.md`가 뜨지 않았다(손으로 봤다). 열린 티켓이 09, 12, 13이라(티켓 폴더의 `Status:` 줄을 Grep으로 손으로 봤다) 기능 계획의 `**끝:**` 줄은 적지 않았다.
+- e2e와 사진 비교는 티켓 08을 들이기 전의 판에서 돈 것이다(위 "반영 뒤에 돌린 것"의 차례를 읽었다). 08까지 들인 판은 커밋 `180b8a07`의 pre-commit이 봤고, e2e와 사진 비교의 판정은 PR의 CI 잡에 맡긴다.
+
+### PR 직전 리뷰 (`coderabbit-review`, 대상 `180b8a07`, 기준 `origin/dev`)
+
+아래는 서브에이전트의 보고를 옮긴 것이다. CLI 0.7.5, `Seat: not assigned`(`Plan: Free`), `review_completed`, 지적 1건(Minor), 파일 38개. 서브에이전트는 시험을 돌리지 않았다.
+
+- [Minor, 유효] `SitePanels.tsx`의 맞지 않는다는 글이 `role="status"` 밖의 문단이라, 두 주소를 손으로 적은 사이트에서 로그인 서버를 고르면 눈에만 뜨고 화면 읽기 프로그램에 전해지지 않는다(서브에이전트가 코드를 읽었고 돌려 보지 않았다). **고친다**(코드가 몇 줄이라 `docs/constitution/operations.md` 리뷰 파이프라인 2대로 PR 전에). 명세 "맞지 않을 때의 글"에 그 자리를 한 문장 보탰다.
+- 코드를 고치기 전에 `sync-design-system 확인`을 돌렸고 웹 편집이 없었다(`decide`의 `act`가 `continue`, 이 세션에서 친 명령의 출력).
+- 리뷰 반영 전에 `origin/dev`(`6876c308`, PR 782)로 rebase했다. 아래는 이 세션에서 친 명령의 출력을 손으로 본 것이다.
+  - 고치기 전: `SitePage.login-fill.test.tsx` 30건 가운데 새 시험 1건만 빨강(`expected false to be true`).
+  - 고친 뒤: `vitest run apps/widget-admin-ui` 파일 70개, 시험 1048개 통과. `typecheck`, `lint`, `format` 종료 코드 0.
+  - `visual:widget-admin` 136개 통과(정답 사진 변화 없음), 위젯 관리 화면 e2e 12개 통과.
+  - 앞의 "e2e와 사진 비교는 티켓 08을 들이기 전의 판"은 이 실행으로 풀렸다.
 
 ## 인계 지시문 (셀프 리뷰 직전)
 
@@ -89,5 +132,9 @@ PR 본문의 "남긴 위험"에 적을 것: "담는다"를 다시 켤 때는 로
 확인할 선행 조건: 없음
 이번 요청 범위: PR과 병합까지
 ```
+
+open-session을 부른다 2026-12-25T13:43:49Z
+
+(아래는 첫 인계의 지시문과 열기 기록이다.)
 
 open-session을 부른다 2026-12-25T12:13:03Z
