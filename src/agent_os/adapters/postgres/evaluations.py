@@ -9,7 +9,7 @@
 
 from __future__ import annotations
 
-from collections.abc import AsyncGenerator
+from collections.abc import AsyncGenerator, Sequence
 from contextlib import asynccontextmanager
 from datetime import datetime
 from uuid import UUID
@@ -21,6 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from agent_os.adapters.postgres.errors import sqlstate_of
 from agent_os.adapters.postgres.evaluation_tables import (
+    EVALUATION_ATTEMPTS,
     EVALUATION_SET_ID,
     EVALUATION_SET_VERSIONS,
     EVALUATION_SETS,
@@ -42,7 +43,10 @@ from agent_os.adapters.postgres.evaluation_tables import (
 from agent_os.evaluation.content import EvaluationItem, EvaluationSetSettings
 from agent_os.evaluation.store import (
     EvaluationSetNameTaken,
+    EvaluationState,
     SetSummary,
+    StoredAttempt,
+    StoredEvaluation,
     StoredSet,
     StoredVersion,
     VersionSummary,
@@ -50,6 +54,9 @@ from agent_os.evaluation.store import (
 
 _UNIQUE_VIOLATION = "23505"
 _ITEMS: TypeAdapter[tuple[EvaluationItem, ...]] = TypeAdapter(tuple[EvaluationItem, ...])
+# 평가와 시도의 줄은 포트의 데이터 클래스와 칸 이름이 같다. 읽을 때 그 타입으로 다시 검사한다
+_EVALUATION: TypeAdapter[StoredEvaluation] = TypeAdapter(StoredEvaluation)
+_ATTEMPT: TypeAdapter[StoredAttempt] = TypeAdapter(StoredAttempt)
 
 
 type _SetQuery = Select[UUID, str, int, datetime, str]
@@ -218,6 +225,63 @@ class PostgresEvaluationWork:
 
     async def delete_set(self, set_id: UUID) -> None:
         await self._connection.execute(delete(EVALUATION_SETS).where(SET_ID == set_id))
+
+    async def add_evaluation(self, evaluation: StoredEvaluation) -> None:
+        await self._connection.execute(
+            insert(EVALUATIONS).values(_EVALUATION.dump_python(evaluation))
+        )
+
+    async def find_evaluation(self, evaluation_id: UUID) -> StoredEvaluation | None:
+        result = await self._connection.execute(
+            select(EVALUATIONS).where(EVALUATIONS.c.id == evaluation_id)
+        )
+        row = result.mappings().one_or_none()
+        return None if row is None else _EVALUATION.validate_python(dict(row))
+
+    async def list_evaluations(self, set_id: UUID | None) -> list[StoredEvaluation]:
+        query = select(EVALUATIONS)
+        if set_id is not None:
+            query = query.where(EVALUATION_SET_ID == set_id)
+        result = await self._connection.execute(query)
+        return [_EVALUATION.validate_python(dict(row)) for row in result.mappings()]
+
+    async def replace_evaluation(
+        self, evaluation: StoredEvaluation, *, expected: EvaluationState
+    ) -> bool:
+        result = await self._connection.execute(
+            update(EVALUATIONS)
+            .where((EVALUATIONS.c.id == evaluation.id) & (EVALUATIONS.c.state == expected))
+            .values(_EVALUATION.dump_python(evaluation))
+            .returning(EVALUATIONS.c.id)
+        )
+        return result.one_or_none() is not None
+
+    async def add_attempt(self, attempt: StoredAttempt) -> None:
+        await self._connection.execute(
+            insert(EVALUATION_ATTEMPTS).values(_ATTEMPT.dump_python(attempt))
+        )
+
+    async def replace_attempt(self, attempt: StoredAttempt) -> None:
+        columns = EVALUATION_ATTEMPTS.c
+        await self._connection.execute(
+            update(EVALUATION_ATTEMPTS)
+            .where(
+                (columns.evaluation_id == attempt.evaluation_id)
+                & (columns.item_id == attempt.item_id)
+                & (columns.round == attempt.round)
+                & (columns.attempt == attempt.attempt)
+            )
+            .values(_ATTEMPT.dump_python(attempt))
+        )
+
+    async def list_attempts(self, evaluation_ids: Sequence[UUID]) -> list[StoredAttempt]:
+        columns = EVALUATION_ATTEMPTS.c
+        result = await self._connection.execute(
+            select(EVALUATION_ATTEMPTS)
+            .where(columns.evaluation_id.in_(evaluation_ids))
+            .order_by(columns.evaluation_id, columns.item_id, columns.round, columns.attempt)
+        )
+        return [_ATTEMPT.validate_python(dict(row)) for row in result.mappings()]
 
 
 class PostgresEvaluations:

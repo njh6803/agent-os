@@ -147,6 +147,7 @@ open-session을 부른다 2026-12-25T03:22:24Z
   - 화면 변이 표의 다섯째와 여섯째가 같은 표지(`to be null`)였다. **고쳤다.** 두 변이가 같은 글을 돌려주면 실패 출력까지 같아, 여섯째가 다른 글(`REQUIRED_TEXT`)을 돌려주게 하고 표지를 `"agent" => …` 줄로 바꿨다. 여섯째의 실패 출력은 고장을 손으로 넣고 `pnpm -C web exec vitest run --project node apps/widget-admin-ui/lib/site-form/violations.test.ts`를 쳐 손으로 봤고, 고친 둘은 `tools/mutate.py`가 "모두 기대대로"를 냈다.
   - 사이트 저장 둘이 서로의 로그인 서버를 맞바꾸는 동안 두 항목의 이름 바꾸기가 겹치면 교착이 날 수 있다. **고치지 않는다.** 네 요청이 그 차례로 겹쳐야 하고, 나도 코드를 읽어 가능하다고 봤을 뿐 돌려 보지 않았다. 나면 PostgreSQL이 요청 하나를 취소해 500이 한 번 나고 데이터는 그대로라 다시 저장하면 된다(어림). 운영자 화면에서 이 일을 실제로 보면 그때 다시 본다.
 - `dev` 충돌: 티켓 07(`13afeea3`)과 harness 티켓(`e25ef170`)이 먼저 들어갔다. 충돌은 대기열 항목의 회차 한 줄이었고 14회차(07)와 15회차(04)로 이었다. 병합 커밋 `f65c8a2b`의 pre-commit은 모두 통과했다(801초. 도구의 출력).
+- 그 푸시 뒤에 `dev`와 다시 충돌했다. answer-eval 02(PR 779)가 두 대기열 항목의 15회차를 먼저 적어, 이 일지의 사건은 두 항목(`merge-md-read-whole-for-ticket-merge`, `wait-ci-rate-limit-only-in-summary-comment`)에서 모두 16회차다.
 - 뒤로 넘긴 봇 지적의 일: 없다.
 
 ## 회고
@@ -155,8 +156,8 @@ open-session을 부른다 2026-12-25T03:22:24Z
 
 | 후보 | 판정 | 조건 | 간 자리 |
 |---|---|---|---|
-| `wait_ci`가 CodeRabbit의 한도를 "리뷰가 요청되지 않았다"로 읽었다 | 승인 | 열린 항목이 이미 처방한 사건 | `wait-ci-rate-limit-only-in-summary-comment` 15회차 |
-| 티켓 PR의 병합에 `merge.md`를 통째로(약 2.3만 자) 읽었다 | 승인 | 열린 항목이 이미 처방한 사건 | `merge-md-read-whole-for-ticket-merge` 14회차 |
+| `wait_ci`가 CodeRabbit의 한도를 "리뷰가 요청되지 않았다"로 읽었다 | 승인 | 열린 항목이 이미 처방한 사건 | `wait-ci-rate-limit-only-in-summary-comment` 16회차 |
+| 티켓 PR의 병합에 `merge.md`를 통째로(약 2.3만 자) 읽었다 | 승인 | 열린 항목이 이미 처방한 사건 | `merge-md-read-whole-for-ticket-merge` 16회차 |
 | 위젯 테스트 페이지 e2e의 시험 하나가 한 번 실패하고 다시 돌리자 지났다(`sites.e2e.ts:427`) | 승인 | 사건(위 "e2e와 사진 비교"), 시험을 고치는 것, PR 하나로 되돌림 | 새 항목 `portal-e2e-dialog-overlay-closes-settings-menu` 1회차. 원인을 확인하지 않았고 이 티켓의 범위 밖이라 지금 반영하지 않는다 |
 | 변이 셋의 표지가 pytest 단언 풀이 줄이라 첫 커밋이 막혔다 | 기각 | 있는 검사(`tools/mutate.py --staged`)가 그 자리에서 막았다 | 일지 |
 | 셀프 리뷰가 거짓 단정("항목의 줄을 잠그지 않는다")과 조건 빠진 문장, 늘 참인 시험을 잡았다 | 기각 | 리뷰가 제 몫을 했다 | 일지 |

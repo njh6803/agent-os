@@ -1,0 +1,433 @@
+"""줄에서 평가를 집어 끝까지 돌린다(명세 answer-eval "worker", "미리 승인").
+
+한 번에 평가 하나, 실행 하나다. 자리마다 시도의 줄을 먼저 적고, 실행 식별자를 시계에서 먼저 받아
+같은 식별자로 core의 `run()`을 돌린다. 그래서 worker가 도중에 죽어도 그 실행이 어느 시도의 것인지
+남는다. 실패할 수 있는 일은 모두 시도의 줄을 적은 뒤에 한다. 이벤트를 받는 동안에는 데이터베이스를
+기다리지 않는다.
+
+`run()`과 `resume()`에서 난 `Exception`은 시도에 적고 다음 자리로 간다. 멈춤 신호의 취소는
+`Exception`이 아니라 그대로 올라간다. 로그에는 평가와 실행의 식별자, 항목 번호, 실패한 원인만
+싣는다.
+"""
+
+from __future__ import annotations
+
+from collections.abc import AsyncIterator, Awaitable, Callable
+from dataclasses import dataclass, replace
+from datetime import datetime
+from typing import NoReturn
+from uuid import UUID
+
+from agent_os.core.ports import (
+    Clock,
+    ModelSource,
+    PluginError,
+    PluginSource,
+    ToolSource,
+    TraceStore,
+    UnknownEvent,
+)
+from agent_os.core.run import Deny, resume, run
+from agent_os.evaluation.content import EvaluationSetSettings, replace_unstorable
+from agent_os.evaluation.measures import measure, tool_calls
+from agent_os.evaluation.ports import EvaluationTraces
+from agent_os.evaluation.retrieval import check_search
+from agent_os.evaluation.slots import Slot, in_run_order, remaining_slots
+from agent_os.evaluation.store import (
+    AttemptFailureCause,
+    EvaluationStore,
+    EvaluationWork,
+    StoredAttempt,
+    StoredEvaluation,
+    StoredVersion,
+)
+from agent_os.sdk import (
+    AgentName,
+    Event,
+    PluginName,
+    Principal,
+    RunFailed,
+    RunFinished,
+    RunId,
+    RunPaused,
+)
+
+POLL_SECONDS = 2.0
+# 거부해도 끝나지 않는 실행을 끊는 끝. 한 실행의 결정 수다
+MAX_DECISIONS = 100
+DENY_REASON = "이 평가를 시작할 때 미리 승인하지 않은 도구"
+_CUT_OFF_TEXT = "도중에 끊김"
+_TOO_MANY_DECISIONS = f"승인을 {MAX_DECISIONS}번 거부해도 실행이 끝나지 않았다"
+_NOT_FINISHED = "실행이 끝 이벤트 없이 끝났다"
+
+
+@dataclass(frozen=True)
+class _Outcome:
+    """실행 하나의 결말."""
+
+    events: list[Event]
+    run_id: RunId | None
+    answered: bool
+    cause: AttemptFailureCause | None
+    text: str | None
+    denied: dict[str, int]
+
+
+class _RunClock:
+    """다음 실행 식별자가 정해진 시계. 시도의 줄에 먼저 적은 식별자로 core가 실행하게 한다."""
+
+    def __init__(self, clock: Clock, run_id: RunId) -> None:
+        self._clock = clock
+        self._run_id = run_id
+
+    def now(self) -> datetime:
+        return self._clock.now()
+
+    def new_run_id(self) -> RunId:
+        return self._run_id
+
+
+class Worker:
+    def __init__(
+        self,
+        *,
+        principal: Principal,
+        plugins: PluginSource,
+        models: ModelSource,
+        tools: ToolSource,
+        clock: Clock,
+        evaluations: EvaluationStore,
+        traces: EvaluationTraces,
+        run_timeout_seconds: float | None,
+        log: Callable[[str], None],
+    ) -> None:
+        self._principal = principal
+        self._plugins = plugins
+        self._models = models
+        self._tools = tools
+        self._clock = clock
+        self._evaluations = evaluations
+        self._traces = traces
+        self._run_timeout_seconds = run_timeout_seconds
+        self._log = log
+
+    async def serve(self, sleep: Callable[[float], Awaitable[object]]) -> NoReturn:
+        """줄이 비면 `POLL_SECONDS`마다 다시 본다. 스스로 끝나지 않는다."""
+        while True:
+            if not await self.run_next():
+                await sleep(POLL_SECONDS)
+
+    async def run_next(self) -> bool:
+        """평가 하나를 집어 이번 바퀴의 끝까지(또는 중지까지) 돌린다. 집을 것이 없으면 거짓이다."""
+        evaluation = await self._claim()
+        if evaluation is None:
+            return False
+        await self._close_unfinished(evaluation.id)
+        while await self._run_one_slot(evaluation.id):
+            pass
+        return True
+
+    async def _claim(self) -> StoredEvaluation | None:
+        """돌리다 만 것(도는 중, 중지하는 중)이 먼저이고 그다음이 가장 먼저 줄에 선 것이다."""
+        while True:
+            async with self._evaluations.transaction() as work:
+                order = in_run_order(await work.list_evaluations(None))
+                if not order:
+                    return None
+                first = order[0]
+                if first.state != "queued":
+                    return first
+                claimed = replace(first, state="running")
+                if await work.replace_evaluation(claimed, expected="queued"):
+                    return claimed
+            # 집으려는 사이에 서버가 상태를 바꿨다. 줄을 다시 본다
+
+    async def _close_unfinished(self, evaluation_id: UUID) -> None:
+        """끝난 때가 없는 시도는 앞선 worker가 돌리다 멈춘 것이다. 실행 기록이 읽히면 거기까지의
+        호출 수와 토큰과 거부한 도구를 센다. 읽지 못하면 그 칸은 재지 않은 것이라 비운다."""
+        async with self._evaluations.transaction() as work:
+            record = await work.find_evaluation(evaluation_id)
+            attempts = await work.list_attempts([evaluation_id])
+            version = None if record is None else await _version_of(work, record)
+        unfinished = [one for one in attempts if one.ended_at is None]
+        if not unfinished or version is None:
+            return
+        traces = self._traces.for_evaluation(evaluation_id)
+        closed: list[StoredAttempt] = []
+        for attempt in unfinished:
+            run_id, events = _recorded(traces, attempt.run_id)
+            outcome = _Outcome(
+                events=events or [],
+                run_id=run_id,
+                answered=False,
+                cause="cut_off",
+                text=_CUT_OFF_TEXT,
+                denied=_denied_tools(events or []),
+            )
+            # 걸린 시간은 마지막 이벤트까지다. worker가 죽어 있던 시간은 들지 않는다(명세 "셈")
+            ran_until = events[-1].ts if events else None
+            ended = self._ended(attempt, outcome, version.settings, None, ran_until)
+            closed.append(_unmeasured(ended) if events is None else ended)
+        async with self._evaluations.transaction() as work:
+            for attempt in closed:
+                await work.replace_attempt(attempt)
+
+    async def _run_one_slot(self, evaluation_id: UUID) -> bool:
+        """상태와 남은 자리를 함께 다시 보고 자리 하나를 돌린다. 더 돌릴 것이 없으면 거짓이다."""
+        async with self._evaluations.transaction() as work:
+            record = await work.find_evaluation(evaluation_id)
+            if record is None or record.state not in ("running", "stopping"):
+                return False
+            version = await _version_of(work, record)
+            attempts = await work.list_attempts([evaluation_id])
+            left = remaining_slots(
+                version.items, record.rounds or 1, record.pass_number or 1, attempts
+            )
+            if not left:
+                finished = replace(record, state="finished", finished_at=self._clock.now())
+                if not await work.replace_evaluation(finished, expected=record.state):
+                    return True
+                self._log(f"평가 {evaluation_id} 끝남")
+                return False
+            if record.state == "stopping":
+                stopped = replace(record, state="interrupted", interruption="stopped")
+                return not await work.replace_evaluation(stopped, expected="stopping")
+        await self._run_slot(record, version, left[0], attempts)
+        return True
+
+    async def _run_slot(
+        self,
+        evaluation: StoredEvaluation,
+        version: StoredVersion,
+        slot: Slot,
+        attempts: list[StoredAttempt],
+    ) -> None:
+        earlier = [one.attempt for one in attempts if (one.item_id, one.round) == slot.key]
+        run_id = self._clock.new_run_id()
+        attempt = _new_attempt(
+            evaluation, slot, max(earlier, default=0) + 1, run_id, self._clock.now()
+        )
+        async with self._evaluations.transaction() as work:
+            await work.add_attempt(attempt)
+        outcome = await self._execute(evaluation, slot.item.request, run_id)
+        ended = self._ended(attempt, outcome, version.settings, slot, self._clock.now())
+        async with self._evaluations.transaction() as work:
+            await work.replace_attempt(ended)
+        self._log(
+            f"평가 {evaluation.id} 항목 {slot.item.id} 실행 {outcome.run_id or '-'} "
+            f"{outcome.cause or '답'}"
+        )
+
+    async def _execute(self, evaluation: StoredEvaluation, request: str, run_id: RunId) -> _Outcome:
+        events: list[Event] = []
+        try:
+            async for event in self._drive(evaluation, request, run_id):
+                events.append(event)
+        except Exception as error:
+            # 이벤트를 하나도 받지 못했으면 준비에서 막혀 실행 기록이 없다
+            return _Outcome(
+                events=events,
+                run_id=run_id if events else None,
+                answered=False,
+                cause="cut_off" if events else "not_started",
+                text=_failure_line(error),
+                denied=_denied_tools(events),
+            )
+        last = events[-1] if events else None
+        cause: AttemptFailureCause | None = "cut_off"
+        # `_drive`가 멈춘 실행으로 끝나는 것은 결정의 끝을 넘었을 때뿐이다
+        text: str | None = _TOO_MANY_DECISIONS if isinstance(last, RunPaused) else _NOT_FINISHED
+        if isinstance(last, RunFinished):
+            cause, text = None, None
+        elif isinstance(last, RunFailed):
+            cause, text = last.cause or "other", last.error
+        return _Outcome(
+            events=events,
+            run_id=run_id,
+            answered=isinstance(last, RunFinished),
+            cause=cause,
+            text=text,
+            denied=_denied_tools(events),
+        )
+
+    async def _drive(
+        self, evaluation: StoredEvaluation, request: str, run_id: RunId
+    ) -> AsyncIterator[Event]:
+        """실행 하나를 끝까지 밀며 이벤트를 내보낸다. 승인에서 멈추면 거부로 잇고, 결정을
+        `MAX_DECISIONS`번 내고도 멈춰 있으면 그 멈춤을 마지막으로 끝난다."""
+        clock = _RunClock(self._clock, run_id)
+        traces = self._traces.for_evaluation(evaluation.id)
+        account = evaluation.last_run_by or evaluation.started_by
+        model = PluginName(evaluation.model)
+        stream: AsyncIterator[Event] = run(
+            AgentName(evaluation.agent),
+            request,
+            self._principal,
+            requesting_account=account,
+            timeout_seconds=self._run_timeout_seconds,
+            default_model=model,
+            plugins=self._plugins,
+            models=self._models,
+            tools=self._tools,
+            trace=traces,
+            clock=clock,
+        )
+        received = 0
+        paused = False
+        async for event in stream:
+            received += 1
+            paused = isinstance(event, RunPaused)
+            yield event
+        for _ in range(MAX_DECISIONS):
+            if not paused:
+                return
+            # 일시정지의 자리는 트레이스에서 0부터 센 것이고, 받은 이벤트가 곧 트레이스다
+            async for event in resume(
+                run_id,
+                received - 1,
+                Deny(reason=DENY_REASON),
+                self._principal,
+                deciding_account=account,
+                timeout_seconds=self._run_timeout_seconds,
+                default_model=model,
+                plugins=self._plugins,
+                models=self._models,
+                tools=self._tools,
+                trace=traces,
+                clock=clock,
+            ):
+                received += 1
+                paused = isinstance(event, RunPaused)
+                yield event
+
+    def _ended(
+        self,
+        attempt: StoredAttempt,
+        outcome: _Outcome,
+        settings: EvaluationSetSettings,
+        slot: Slot | None,
+        ran_until: datetime | None,
+    ) -> StoredAttempt:
+        """결말과 이벤트에서 센 값을 적은 시도. 검사 결과는 답이 있는 자리에만 적는다. 걸린 시간은
+        `ran_until`까지이고, 모르면(`None`) 비운다."""
+        reading = settings.reading
+        measures = measure(outcome.events, reading)
+        evidence = None
+        if outcome.answered and slot is not None and slot.item.evidence:
+            found = check_search(tool_calls(outcome.events), reading, slot.item.evidence)
+            evidence = found.model_dump(mode="json")
+        duration = None if ran_until is None else ran_until - attempt.started_at
+        return replace(
+            attempt,
+            run_id=outcome.run_id,
+            ended_at=self._clock.now(),
+            answered=outcome.answered,
+            failure_cause=outcome.cause,
+            failure_text=None if outcome.text is None else replace_unstorable(outcome.text),
+            evidence_result=evidence,
+            search_count=measures.search_count,
+            tool_call_count=measures.tool_call_count,
+            model_call_count=measures.model_call_count,
+            input_tokens=measures.input_tokens,
+            output_tokens=measures.output_tokens,
+            duration_ms=None if duration is None else int(duration.total_seconds() * 1000),
+            denied_tools={replace_unstorable(tool): n for tool, n in outcome.denied.items()},
+        )
+
+
+def _denied_tools(events: list[Event]) -> dict[str, int]:
+    """거부로 이어 돌린 도구(`서버:도구`)와 횟수. 멈춤 뒤에 온 이벤트가 있으면 그 멈춤의 거부가
+    적힌 것이다. 런타임의 멈춤은 서버를 채운다. 서버가 빈 것은 에이전트가 지어낸 것이라 세지
+    않는다."""
+    denied: dict[str, int] = {}
+    for event in events[:-1]:
+        if isinstance(event, RunPaused) and event.server is not None:
+            tool = f"{event.server}:{event.tool}"
+            denied[tool] = denied.get(tool, 0) + 1
+    return denied
+
+
+async def _version_of(work: EvaluationWork, record: StoredEvaluation) -> StoredVersion:
+    version = await work.find_version(record.set_id, record.set_version)
+    if version is None:
+        raise AssertionError("평가가 가리키는 판은 외래 키가 지킨다")
+    return version
+
+
+def _recorded(traces: TraceStore, run_id: str | None) -> tuple[RunId | None, list[Event] | None]:
+    """실행 기록의 식별자와 이벤트. 기록이 없으면 식별자가 없고 이벤트가 비며, 기록은 있는데 읽지
+    못하면 이벤트를 모른다(`None`)."""
+    if run_id is None:
+        return None, []
+    try:
+        trace = traces.read(RunId(run_id))
+    except PluginError:
+        return RunId(run_id), None
+    if trace is None:
+        return None, []
+    return RunId(run_id), [event for event in trace.events if not isinstance(event, UnknownEvent)]
+
+
+def _unmeasured(attempt: StoredAttempt) -> StoredAttempt:
+    """이벤트에서 세는 칸을 비운 시도."""
+    return replace(
+        attempt,
+        search_count=None,
+        tool_call_count=None,
+        model_call_count=None,
+        input_tokens=None,
+        output_tokens=None,
+        denied_tools=None,
+    )
+
+
+def _failure_line(error: Exception) -> str:
+    """시도에 적는 예외의 글. 구성 오류는 첫 줄만 싣고(뒤 줄에 파일 내용이 들 수 있다), 그 밖의
+    예외는 종류의 이름만 싣는다."""
+    if isinstance(error, PluginError):
+        lines = str(error).splitlines()
+        return lines[0] if lines else type(error).__name__
+    return type(error).__name__
+
+
+def _new_attempt(
+    evaluation: StoredEvaluation,
+    slot: Slot,
+    number: int,
+    run_id: RunId,
+    now: datetime,
+) -> StoredAttempt:
+    return StoredAttempt(
+        evaluation_id=evaluation.id,
+        item_id=slot.item.id,
+        round=slot.round,
+        attempt=number,
+        pass_number=evaluation.pass_number,
+        run_id=run_id,
+        started_at=now,
+        ended_at=None,
+        answered=None,
+        failure_cause=None,
+        failure_text=None,
+        tool_failure=None,
+        evidence_result=None,
+        tools_result=None,
+        phrases_result=None,
+        search_count=None,
+        tool_call_count=None,
+        model_call_count=None,
+        input_tokens=None,
+        output_tokens=None,
+        duration_ms=None,
+        denied_tools=None,
+        settings_fingerprint=None,
+        model_correct=None,
+        model_ungrounded=None,
+        model_reason=None,
+        unjudged_reason=None,
+        judge_pass=None,
+        judge_fingerprint=None,
+        judge_input_tokens=None,
+        judge_output_tokens=None,
+        judge_duration_ms=None,
+    )

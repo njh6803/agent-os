@@ -24,6 +24,7 @@ from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
 from sqlalchemy import text
 from tests.fake_backups import BACKUP_INPUTS, UnusedBackups
 from tests.fake_database import FakeDatabase
+from tests.fake_evaluations import UnusedWorkerLock
 from tests.fake_models import DEFAULT_MODEL, FakeModels
 from tests.fake_schedules import FakeSchedules
 from tests.postgres_support import plain
@@ -143,6 +144,7 @@ async def client(stores: Stores, clock: MovingClock) -> AsyncIterator[AsyncClien
         backup_inputs=BACKUP_INPUTS,
         schedules=FakeSchedules(),
         evaluations=stores.evaluations,
+        worker_lock=UnusedWorkerLock(),
         sleep=anyio.sleep,
     )
     transport = ASGITransport(app=app)
@@ -548,7 +550,7 @@ async def test_지우면_세트와_판이_사라진다(
 async def test_평가를_돌린_세트는_지우지_못하고_그_수를_알린다(
     client: AsyncClient, editor: dict[str, str], database: ScopedDatabase
 ) -> None:
-    # 평가를 시작하는 경로는 다음 티켓이 짓는다. 그전까지는 평가의 줄을 직접 넣는다
+    # 평가의 줄을 직접 넣는다. 시작 경로로 만든 평가가 막는 것은 `test_evaluations_http.py`가 본다
     set_id = await _created(client, editor)
     async with plain(database, autocommit=True) as connection:
         for _ in range(2):

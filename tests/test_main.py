@@ -2957,7 +2957,7 @@ def test_0_이하의_실행_타임아웃은_서버가_서기_전에_진단과_�
     code = _main(["serve", "--run-timeout", value])
 
     out, err = capsys.readouterr()
-    assert code == 1
+    assert code == 1, f"{value}초를 받아들였다"
     assert out == ""
     assert f"--run-timeout 은 1 이상의 정수(초)다. 받은 값: {value}" in err
     assert uvicorn_calls == []
