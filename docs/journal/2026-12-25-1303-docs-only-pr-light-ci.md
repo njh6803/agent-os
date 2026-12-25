@@ -97,16 +97,96 @@ PR 직전 리뷰에 밀 주장(반영하며 새로 쓴 사실 문장, 원문은 
 카나리아: `pr_merge_base_changed.toml`(새 명세)은 통과 4(실험군 셋이 새 문장을 옮기고 대조군 `07f0ba46`은 "없음"), `next_session_ci_job_count.toml`은 통과 4(대조군 `aa215fa`)였다. 커밋 직전 `sibling_overlap.py`가 `tests.md`와 `implement/SKILL.md`의 명세를 돌리지 않았다고 알려, 고친 문단을 묻는 `tests_rule_repo_docs`(통과 4)와 `implement_full_checks_runner`도 돌렸다. 뒤의 것은 첫 실행에서 실험군 3회 가운데 1회가 생각 단계 없이 "없음"이라 답했고(실린 컨텍스트 크기는 통과한 회차와 2토큰 차이), 다시 돌려 통과 4였다. 그 두 파일을 원천으로 든 나머지 명세(`tests_rule_*` 다섯, `implement` 셋)는 고치지 않은 문장을 물어 돌리지 않았다.
 
 PR 직전 리뷰에 밀 주장:
-- `pr-merge`와 `merge.md`: "base가 main인데 `llm`이 `skipping`이면 base가 dev일 때 돈 CI"
-- `CLAUDE.md`·`run_checks.py`·`operations.md`: "전체는 그 PR의 CI가 판정한다. dev로 가는 문서만의 PR만 병합 뒤 dev의 CI가 판정한다"
+- `pr-merge`와 `merge.md`: base가 main인데 `llm`이 `skipping`이면 base가 dev일 때 돈 CI다
+- `CLAUDE.md`·`run_checks.py`·`operations.md`: 전체는 그 PR의 CI가 판정하고, dev로 가는 문서만의 PR만 병합 뒤 dev의 CI가 판정한다
 - `ci_job_durations.py`: 알림 스텝의 자동 이름에 "문서만의 PR 이라"가 든다
 - ADR 0035: "앞 커밋이 바꾼 코드가 남아 있으면 전부 돈다"
 
+## 커밋
+
+`6232ed6d`(16:00:30~16:12:27, 11분 57초)가 pre-commit의 전체 검사를 통과했다(`parallel-checks` 673.77초, pytest 672.3초, web-verify 471.0초). 인용 대조 경고 2건은 위 주장 목록의 따옴표였고 뗐다(커밋 뒤 고침이라 아직 커밋하지 않았다).
+
+## 인계 (둘째 세션, 커밋 뒤)
+
+- 이 세션의 지금 제목: `chore/docs-only-pr-light-ci`(세션 id `local_471c73de-8b58-405f-9f54-0ea1ce80869f`, Sonnet 5.6 / high)
+- 결정: 사용자가 ADR 0035 이력 초안에 "승인"이라고 답해 구현까지 했다. 리뷰를 반영하며 승인받은 초안의 한 문장을 사실에 맞게 고쳤다("앞 커밋이 코드를 바꿨으면"을 "앞 커밋이 바꾼 코드가 남아 있으면"으로. 동작은 그대로)고 사용자에게 알렸다
+- 무거운 실행(커밋, 러너, pytest, vitest, web verify, 변이, e2e)은 세션 "커밋 실패 중재 처리"(`local_617377f8-ccf1-44d9-96f4-1f02ffebb2a0`)에 슬롯을 요청하고 신호를 받은 뒤 돌리고, 끝나면 반납한다
+
+### 인계 지시문
+
+```
+다음 작업: .scratch/harness/issues/docs-only-pr-light-ci.md. 문서만 바꾼 dev PR의 CI를 줄이는 변경을 PR로 올려 실험으로 확인하고 병합한다
+다음 단계: 구현
+어디서: 새 세션. git worktree list에서 그 브랜치가 체크아웃된 자리를 찾아 워크트리면 EnterWorktree(path)로 들어가고 주 체크아웃이면 거기서 잇는다
+시작 프롬프트: 문서만 바꾼 PR의 CI를 줄이는 결정(ADR 0035 이력) 초안을 써서 보인다
+브랜치: chore/docs-only-pr-light-ci
+모델: Sonnet 5.6 / high. 2의 잇는 지시문
+읽을 것: docs/journal/2026-12-25-1303-docs-only-pr-light-ci.md
+이어받을 상태: 인계: 커밋 뒤. docs/journal/2026-12-25-1303-docs-only-pr-light-ci.md 의 "남은 일"부터 한다. 커밋 6232ed6d는 pre-commit을 통과했고 푸시와 PR은 아직이다. 일지에 커밋 뒤 적은 것이 커밋되지 않은 채 있다. 초안은 승인받았고 구현도 끝났다. 워크트리 폴더 이름은 옛 이름(skip-repeated-full-tests)이다
+확인할 선행 조건: 커밋, pytest, 러너, web verify, 변이, e2e는 세션 "커밋 실패 중재 처리"(local_617377f8-ccf1-44d9-96f4-1f02ffebb2a0)에 SendMessage로 "슬롯 요청"을 보내 시작 신호를 받은 뒤 돌리고 끝나면 "슬롯 반납"을 보낸다. 병합은 이 워크트리 사본의 next-session merge.md "워크트리에서 병합할 때"를 Read로 열어 따른다
+이번 요청 범위: 초안을 써서 보이는 데까지, 구현은 사용자가 승인한 뒤에 한다(승인을 받아 구현까지 마쳤다. 남은 것은 PR과 병합)
+```
+
 ## 남은 일
 
-1. ADR 0035 이력은 2026-12-25에 승인받았고 구현을 마쳤다. 커밋 전이며, 차례(슬롯)를 받아 부분 pytest와 커밋을 돌린다
-2. draft PR에서 좁힘 모양과 빨강을 실제 실행으로 보고, 전부 도는 실행의 시간을 적는다(티켓 수용 기준)
+1. 푸시하고 dev로 draft PR을 연다(`.github/PULL_REQUEST_TEMPLATE.md`, `ccd_pr`의 `get_status`·`bind_pr`)
+2. draft PR에서 실험 커밋으로 좁힘 모양(판정을 억지로 좁힘 → 건너뛰는 잡이 성공, `verify` 초록), 빨강(`scope` 잡 실패 → `verify` 빨강), `gh run rerun --failed`를 실제 실행으로 보고 되돌린다. 좁힌 실행의 알림 스텝 이름에 `ci_job_durations.py`의 표지 `문서만의 PR 이라`가 드는지 `gh api`의 잡 목록으로 확인한다. 전부 도는 실행의 시간을 적는다(티켓 수용 기준)
+3. 티켓 수용 기준을 체크하고 Status를 done으로 바꾼다
+4. PR 직전 리뷰(`operations.md` 리뷰 파이프라인 2. 위 "PR 직전 리뷰에 밀 주장"을 브리프에 싣는다), 병합은 이 워크트리 사본 `.claude/skills/next-session/merge.md`의 "워크트리에서 병합할 때"
+5. 단계를 닫으며 회고(아래 "회고에 넘길 것"), 다음 지시문
 
 ## 회고에 넘길 것
 
 회고는 이 단계를 닫는 세션이 돈다. 앞 주제(PR 776)의 사건 하나를 아직 대기열에 적지 않았다. CodeRabbit 무료 한도를 넘겨 리뷰가 돌지 않았는데 `tools/wait_ci.py`가 "리뷰가 요청되지 않았다"(종료 코드 4)로 두 번 끝났다. 열린 항목 `wait-ci-rate-limit-only-in-summary-comment`의 사건이다.
+
+open-session을 부른다 2026-12-25T07:13:41Z
+
+## 인계 (셋째 세션, PR 연 뒤)
+
+- 이 세션의 지금 제목: `chore/docs-only-pr-light-ci`(세션 id `local_a9eb8ef7-254b-423b-82ff-1abcde5294d7`, Sonnet 5.6 / high)
+- 이 세션이 받은 사용자 프롬프트는 앞 인계 지시문뿐이다. 새 결정이나 번복은 없다
+- 한 일: 커밋 `6232ed6d`를 푸시하고 dev로 draft PR [agent-os#782](https://github.com/njh6803/agent-os/pull/782)를 열었다. 본문은 서식대로 썼고 "PR 직전 리뷰" 체크는 비워 두었다. 본문은 실험 결과를 더하겠다고 적었다
+- `sibling_overlap.py`는 `origin/dev` `07f0ba46`에서 겹침이 없었다
+- 푸시로 돈 CI 실행은 `51746281639`(2026-12-25 07:18:56Z 생성, 전부 도는 실행)다. 티켓이 in-progress라 `ticket` 잡과 `verify`는 빨강일 것이다(돌려 보기 전의 어림). 걸린 시간을 일지에 적는다(수용 기준)
+- claude-review는 draft PR을 건너뛴다(`claude-code-review.yml`의 `if`)
+- 푸시 뒤 백그라운드 보안 리뷰(security-guidance 플러그인)가 Medium 하나를 냈다. PR의 base를 dev에서 main으로 바꾸면 CI가 다시 돌지 않아 좁힌 초록이 남는다는 것이고, 제안은 `pull_request`의 `types`에 `edited`를 더하는 것이다. 고치지 않았다. 사용자가 승인한 ADR 0035 이력 2026-12-25가 이 대가를 적었고(`docs/adr/0035-...md`의 "PR이 가는 곳(base)을 dev에서 main으로 바꾸면 좁힌 초록이 남는다"), `pr-merge`와 `merge.md`가 확인 절차를 둔다. `edited`를 더하면 제목만 고쳐도 CI 전체가 다시 돈다
+
+## 남은 일 (셋째 세션 기준, 위 "남은 일"의 2~5를 구체화)
+
+실험 방법은 코드를 읽고 고른 것이고 돌려 보지 않았다. 실험 커밋도 pre-commit 전체(약 12분)를 지나야 해서 `SKIP` 없이 지나는 모양을 골랐다. CI는 `concurrency`가 앞 실행을 취소하므로 실행이 끝난 뒤에 다음을 푸시한다. 실행이 도는 동안 다음 커밋을 로컬에서 만들어 두면 기다림이 겹친다.
+
+1. 좁힘 실험: `ci.yml`의 `scope` 잡 `outputs`를 `narrow: "true"`, `marker: repo_docs`로 적는다(`tests/tools/test_ci_scope.py`는 키 집합만 본다). CI의 `ticket` 잡이 티켓 done을 요구해 `verify` 초록을 보려면 같은 커밋에서 티켓 `Status:`를 잠깐 done으로 둔다. 건너뛰는 잡이 성공하고 `verify`가 초록인지, 알림 스텝 이름에 `문서만의 PR 이라`가 드는지(`gh api`의 잡 목록) 본다
+2. 빨강 실험: `scope` 잡의 판정 스텝 앞에 `- run: "false"`를 넣는다(시험은 `steps[-1]`이 판정 스텝이기를 본다). `verify`가 빨강인지 보고 `gh run rerun --failed`로 다시 돌려 또 빨강인지 본다
+3. 두 실험을 되돌리고, 티켓 수용 기준을 체크해 Status를 done으로 한 커밋을 푸시한다. 그 실행이 전체로 도는 것과 걸린 시간을 적는다. PR 본문에 실험 결과를 더한다
+4. draft를 풀기 전에 PR 직전 리뷰(`operations.md` 리뷰 파이프라인 2, 위 "PR 직전 리뷰에 밀 주장"을 싣는다), 그 뒤 `gh pr ready`, 병합은 워크트리 사본 `merge.md`의 "워크트리에서 병합할 때"
+5. 단계를 닫으며 회고(위 "회고에 넘길 것"), 다음 지시문
+
+### 인계 지시문 (PR 연 뒤)
+
+```
+다음 작업: .scratch/harness/issues/docs-only-pr-light-ci.md. 문서만 바꾼 dev PR의 CI를 줄이는 PR 782를 실험으로 확인하고 병합한다
+다음 단계: PR 반영·병합
+어디서: 새 세션. git worktree list에서 그 브랜치가 체크아웃된 자리를 찾아 워크트리면 EnterWorktree(path)로 들어가고 주 체크아웃이면 거기서 잇는다
+시작 프롬프트: 문서만 바꾼 PR의 CI를 줄이는 결정(ADR 0035 이력) 초안을 써서 보인다
+브랜치: chore/docs-only-pr-light-ci
+모델: Sonnet 5.6 / high. 2의 잇는 지시문
+읽을 것: docs/journal/2026-12-25-1303-docs-only-pr-light-ci.md
+이어받을 상태: 인계: PR 연 뒤. docs/journal/2026-12-25-1303-docs-only-pr-light-ci.md 의 "남은 일 (셋째 세션 기준)"부터 한다. draft PR 782를 열었고 실험 커밋과 PR 직전 리뷰와 병합이 남았다. 일지에 커밋되지 않은 기록이 있다. 워크트리 폴더 이름은 옛 이름(skip-repeated-full-tests)이다
+확인할 선행 조건: 커밋, pytest, 러너, web verify, 변이, e2e는 세션 "커밋 실패 중재 처리"(local_617377f8-ccf1-44d9-96f4-1f02ffebb2a0)에 SendMessage로 "슬롯 요청"을 보내 시작 신호를 받은 뒤 돌리고 끝나면 "슬롯 반납"을 보낸다. 병합은 이 워크트리 사본의 next-session merge.md "워크트리에서 병합할 때"를 Read로 열어 따른다
+이번 요청 범위: 초안을 써서 보이는 데까지, 구현은 사용자가 승인한 뒤에 한다(승인을 받아 구현까지 마쳤다. 남은 것은 PR과 병합)
+```
+
+open-session을 부른다 2026-12-25T07:20:44Z
+
+## PR 직전 리뷰 (넷째 세션, 커밋 6232ed6d)
+
+`coderabbit-review` 서브에이전트가 CodeRabbit CLI 0.7.5를 `--committed`, 기준 `07f0ba46`으로 돌렸다(`review_completed`, `Seat : not assigned`). CLI 지적 4건은 모두 오탐이다(scope outputs 고정값은 미커밋 실험 변경을 읽은 것, 나머지 셋은 이미 적혀 있거나 이미 그렇다). 서브에이전트의 직접 검증이 둘을 더 냈다.
+
+- Major(유효, 고침): `pr-merge`와 `merge.md`의 "base가 main인데 `llm`이 `skipping`" 판별이 모든 출시 PR에서 걸린다. 출시 PR 머리에는 dev push 실행의 `llm` `skipping` 줄이 함께 붙는다. `gh pr checks 746 --json name,event,bucket`에서 `pull_request` 줄은 `pass`, `push` 줄은 `skipping`인 것을 이 세션이 손으로 봤다. `pull_request` 실행의 줄만 보게 고쳤다
+- Minor(유효, 고침): 포크에서 온 main PR은 `llm`이 늘 `skipping`이다(`ci.yml`의 `llm` 잡 `if`). `pr-merge`에 빼는 경우로 적었다
+- 확인을 부탁한 나머지 주장 셋(전체를 누가 판정하는가, 알림 스텝 이름, "남아 있으면")은 사실이라고 답했다. 좁힌 실행 자체는 리뷰 때 아직 보지 못했다
+- 고친 뒤 카나리아 `pr_merge_base_changed.toml`을 다시 돌려 통과 4·실패 0이었다(`uv run python tools/canary.py --control-commit 07f0ba46 …`의 집계 줄. 대조군은 "없음")
+
+## CI 실험 (넷째 세션)
+
+- 전부 도는 실행 `51746281639`(커밋 `6232ed6d`, 코드를 바꾼 PR): 07:18:56Z~07:39:50Z, 20.9분. `scope`의 답은 `narrow: "false"`(`verify` 잡의 `NEEDS` 로그). 잡 시간은 `python` 20.4분(pytest 단계 18.9분), `visual` 15.8분, `web` 4.7분, `e2e-widget` 3.0분, `e2e-widget-admin` 2.2분, `e2e` 2.0분, `e2e-portal` 1.9분(`gh run view --json jobs`의 시각). `ticket`은 티켓이 `in-progress`라 빨갰고 그래서 `verify`도 빨갰다(`--log-failed`)

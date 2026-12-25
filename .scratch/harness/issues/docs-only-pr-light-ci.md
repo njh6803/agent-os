@@ -6,7 +6,7 @@
 
 **대기열:** 없음
 
-**Status:** in-progress
+**Status:** done
 
 **고치지 않은 것:** `pr-title.yml` 머리의 "무거운 잡 아홉"은 코드가 든 PR에서 여전히 참이라 두었다
 

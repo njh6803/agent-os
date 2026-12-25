@@ -52,8 +52,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
-      narrow: ${{ steps.judge.outputs.narrow }}
-      marker: ${{ steps.judge.outputs.marker }}
+      narrow: "true"
+      marker: repo_docs
     steps:
       - uses: actions/checkout@v4
         with:
