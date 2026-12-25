@@ -3,7 +3,8 @@
 # 실험군은 이 명세를 부른 체크아웃, 대조군은 바뀌기 전 판(02b21d0)이다. 옛 판에는 카나리아가 없다.
 # 워크트리 세션에는 주 체크아웃의 `CLAUDE.md`가 실리지 않아(`.scratch/harness/probes/claude_md_parent.py`,
 # 대기열 171) 실험군의 통과는 워크트리 사본이 실렸다는 뜻이다.
-# 최신 결과: 통과 4(2026-10-12, 이 PC, claude 2.1.296, 대조군 `02b21d0`, 일지 2026-10-12-09).
+# 최신 결과: 통과 4(2026-12-25, 이 PC, 대조군 `02b21d0`, 게이트 문장 앞에 "셀프 리뷰 전이든 리뷰를 반영한 뒤든"을 더한 뒤,
+# 일지 2026-12-25-0158). 앞선 결과: 통과 4(2026-10-12, claude 2.1.296, 일지 2026-10-12-09).
 # 돌리는 법: 워크트리 `.claude/worktrees/<이름>/` 루트에서
 #   uv run python tools/canary.py --control-commit 02b21d0 .scratch/harness/probes/canary/claude_md_precommit_gate.toml <출력 디렉터리>
 kind = "rule"
