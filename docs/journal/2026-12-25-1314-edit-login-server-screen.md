@@ -98,3 +98,133 @@ PR 직전 리뷰에 밀 새 문장(원문):
 확인할 선행 조건: 병합은 이 워크트리 사본의 next-session merge.md(없으면 SKILL.md)의 "워크트리에서 병합할 때"를 Read로 열어 따른다
 이번 요청 범위: PR과 병합까지
 ```
+
+## 둘째 인계 (커밋 뒤)
+
+- 이 세션의 첫 메시지는 위 인계 블록의 지시문 그대로였고, 그 뒤 사용자 메시지는 없었다.
+- 코드 커밋 `c9785a83`(pre-commit 통과, 16:13:16~16:26:32). ruff 둘은 `Skipped`라 손으로 쳐 통과했다. pre-commit의 인용 경고 1건은 `state.ts` 머리 주석이 두 줄에 걸쳐 있어 난 것이다(Grep으로 손으로 봤다).
+- PR 본문 초안: `C:\Users\User\AppData\Local\Temp\claude\s\536045634655\scratchpad\pr_body.md`(세션 스크래치패드라 없어졌으면 다시 쓴다)
+- 지금 세션 제목: `feature/08-login-server-edit-screen` (세션 `local_b19b0914-f93b-4d57-8514-ec335b6e2baf`)
+- 커밋 뒤에 인계 계기(세션 컨텍스트 207,047 토큰)가 왔다.
+
+```
+다음 작업: .scratch/portal-login-admin/issues/08-login-server-edit-screen.md. 티켓을 done으로 닫고 PR을 열어 병합한다
+다음 단계: 구현
+어디서: 새 세션. git worktree list에서 그 브랜치가 체크아웃된 자리를 찾아 워크트리면 EnterWorktree(path)로 들어가고 주 체크아웃이면 거기서 잇는다
+시작 프롬프트: /implement .scratch/portal-login-admin/issues/08-login-server-edit-screen.md
+브랜치: feature/08-login-server-edit-screen
+모델: Sonnet 5.6 / high. 2의 잇는 지시문
+읽을 것: docs/journal/2026-12-25-1314-edit-login-server-screen.md (끝의 "둘째 인계"까지. 그 절은 커밋하지 않은 채 있다)
+이어받을 상태: 인계: 커밋 뒤. 코드 커밋 c9785a83까지 했고(셀프 리뷰 반영, vitest, 변이, e2e, 사진 비교 포함) 푸시와 PR은 아직이다. 남은 단계: 티켓의 체크박스와 done, tools/plan_table.py를 다음 커밋에 싣기(09가 남아 끝 줄과 기능 단락은 쓰지 않는다), PR 직전 리뷰(밀 주장은 일지의 "PR 직전 리뷰에 밀 새 문장" 넷과 hooks/queries의 사이트 캐시 주석 둘), 반영 뒤 새 변이 표 전체 한 번, 푸시, PR, 봇 회차, 병합, 뒷정리. 워크트리 10-site-picks-a-login-server가 hooks/queries/loginServers/index.ts를 함께 고치고 있다. 무거운 실행(pytest, vitest, 커밋, 변이, e2e, 사진 비교. 서브에이전트의 것도 든다)은 "커밋 실패 중재 처리" 세션(local_617377f8-ccf1-44d9-96f4-1f02ffebb2a0)에 "슬롯 요청"(예상 시간을 함께)을 보내 "[커밋 시작]"이나 "[선택 시험 시작]"을 받은 뒤 돌리고 "슬롯 반납"(성공 여부, 해시, 걸린 시간)을 보낸다. 공용 agent-os-test-postgres 컨테이너는 내리지 않는다. 일지: docs/journal/2026-12-25-1314-edit-login-server-screen.md
+확인할 선행 조건: 병합은 이 워크트리 사본의 next-session merge.md(없으면 SKILL.md)의 "워크트리에서 병합할 때"를 Read로 열어 따른다
+이번 요청 범위: PR과 병합까지
+```
+
+- open-session을 부른다 2026-12-25T07:27:44Z
+
+## 셋째 세션 (티켓 닫기, PR, 병합)
+
+- 첫 메시지는 둘째 인계 블록의 지시문 그대로였다. 세션 제목을 `feature/08-login-server-edit-screen`으로 바꾸고 워크트리에 들어왔다.
+- 티켓 08의 체크박스 16개를 채우고 `done`으로 바꿨다. `tools/plan_table.py`는 `.scratch/plan.md`를 바꾸지 않았다(`git status`로 손으로 봤다. 09가 남아 끝 줄과 기능 단락은 쓰지 않았다).
+- `tools/sibling_overlap.py`: 번호 겹침 없음. 워크트리 `10-site-picks-a-login-server`가 `hooks/queries/loginServers/index.ts`를, `05-test-page-server-reads-login-servers`가 `probes/README.md`를 함께 고친다.
+
+### PR 직전 리뷰 (`coderabbit-review`, 대상 `c9785a83`)
+
+`coderabbit review --agent --committed --base origin/dev`(CLI 0.7.5, `Seat: not assigned`)가 `review_completed`였다(서브에이전트의 보고). 지적과 문장 대조는 모두 코드를 읽어 낸 것이고 재현 실행은 없었다.
+
+- [Major, CodeRabbit] 이름을 바꾸는 저장의 답이 늦게 와서 그사이 사이트 화면을 열어 뒀으면, `mutate(isSiteKey, undefined, { revalidate: false })`가 떠 있는 값까지 비워 "불러오는 중"에서 멈추고 고친 값이 사라진다.
+- [Minor, CodeRabbit] `SecretField.stories.tsx`에 다크 스토리가 없다.
+- [Minor, 서브에이전트] `clearEdited` 독스트링이 "다시 넣어야 함"과 "바꾸기"를 누른 때에는 맞지 않는다.
+- [Nit, 서브에이전트] `connectionChanged`가 앞뒤 공백을 떼지 않고 견줘, 공백만 다르면 칸을 연다.
+- 오탐 둘: 거부된 Promise로 잠금이 남는다, 저장 번호가 갱신되지 않는다.
+- 맡긴 문장 여섯(`state.ts` 둘, `loginServers.ts` 하나, 스토리 하나, 훅 주석 둘)은 모두 맞았다.
+
+판정과 처리:
+
+- Major는 유효로 봤다(`SitePage.tsx`와 SWR 2.5.1의 `use-swr-emll9s78.mjs`를 읽었다). `useSite`에 `keepPreviousData`를 켜고, `SitePage`를 이름마다 새로 서게 감싸고, 이름을 바꾼 저장이 사이트 값과 옛 이름의 항목을 비울 때 떠 있는 화면은 다시 읽게 했다(`revalidate` 기본값). 새 시험 넷(`LoginServerPage.save.test.tsx` 셋, `SitePage.test.tsx` 하나)과 변이 다섯을 더했다(아래 SWR 항목의 하나 포함). 저장 번호는 `SiteEditor`가 처음 받은 값을 쥐어 덮어쓰지 않는다(시험 하나가 요청 본문의 `save_number`를 본다).
+- 화면 코드를 고치기 전 `/sync-design-system 확인`: `clean`, 결정표 `continue`(웹 편집 없음).
+- Minor 둘과 Nit은 모두 고쳤다(고치는 값이 작다). `SecretField.stories.tsx`에 `Dark` 스토리를 더하고(사진은 `visual:widget-admin:update`로 만든다), `clearEdited` 독스트링과 `connectionChanged` 주석을 동작에 맞췄다. 공백 견주기의 동작은 앞 세션의 판단대로 두었다.
+
+### Major의 새 시험이 드러낸 것: 읽지 않은 항목의 변화에는 다시 그리지 않는다
+
+- 옛 이름 화면 시험("저장하는 중에 떠났다가 옛 이름을 다시 열면 …")이 두 번 넘게 실패했다. 손으로 봤다: GET이 다시 나가 404를 받았는데 화면은 그대로였고, 렌더 안에 `read.error`를 읽는 로그를 넣으면 통과, 빼면 실패했다.
+- 까닭(코드를 읽음, SWR 2.5.1 `use-swr-emll9s78.mjs`의 `isEqual`): SWR은 렌더 중에 읽은 항목의 변화에만 다시 그린다. 값이 있는 동안 `LoginServerPage`는 `data`만 읽고 반환해 `error`·`isLoading`이 추적되지 않았고, 값이 비는 변화만으로는 다시 그려지지 않았다. 셋째 문장의 "값이 비는 변화만으로는"은 `isEqual`의 안쪽을 끝까지 따라 확인한 것이 아니라, `error`를 늘 읽게 고치자 통과한 것에서 어림한 것이다.
+- 고침: `const { data, error, isLoading, mutate } = useLoginServer(name);`로 셋을 늘 읽는다. 고치기 전 모양(값이 없을 때만 `error`를 읽음)으로 되돌리는 변이를 더했다.
+- 검증: `vitest run --project widget-admin-pages LoginServerPage SitePage` 232개 통과. 새 변이 다섯과 원문을 고친 하나가 기대대로 빨강. 이어 변이 표 전체 27개도 모두 기대대로였다(커밋 전 작업 트리에서 돌렸다).
+- 그 뒤 `pnpm -C web exec eslint`가 구조 분해한 `error`를 `any`로 잡아 `useLoginServer`를 `useSWR<LoginServerDetail, unknown>`으로 바꾸고 prettier를 맞췄다. 그 뒤 eslint와 `pnpm -C web typecheck`는 통과했다. 타입과 모양만 바뀌어 vitest와 변이는 다시 돌리지 않았고, `--check`는 27개 원문이 모두 있다고 답했다.
+
+## 셋째 인계 (셀프 리뷰 직전)
+
+- 이 세션의 첫 메시지는 "둘째 인계" 블록의 지시문 그대로였고, 그 뒤 사용자 메시지는 없었다.
+- 지금 세션 제목: `feature/08-login-server-edit-screen` (세션 `local_8d4f1942-a5f9-469b-9907-a02acb9d636d`)
+- `code-review` 스킬을 부른 자리에서 인계 계기(세션 컨텍스트 209,523 토큰)가 왔다. 그 스킬의 단계는 밟지 않았다.
+
+```
+다음 작업: .scratch/portal-login-admin/issues/08-login-server-edit-screen.md. 티켓을 done으로 닫고 PR을 열어 병합한다
+다음 단계: 구현
+어디서: 새 세션. git worktree list에서 그 브랜치가 체크아웃된 자리를 찾아 워크트리면 EnterWorktree(path)로 들어가고 주 체크아웃이면 거기서 잇는다
+시작 프롬프트: /implement .scratch/portal-login-admin/issues/08-login-server-edit-screen.md
+브랜치: feature/08-login-server-edit-screen
+모델: Sonnet 5.6 / high. 2의 잇는 지시문
+읽을 것: docs/journal/2026-12-25-1314-edit-login-server-screen.md (끝의 "셋째 인계"까지. 셋째 세션부터의 절은 커밋하지 않은 채 있다)
+이어받을 상태: 인계: 셀프 리뷰 직전. 커밋하지 않은 변경이 워크트리에 있고 셀프 리뷰(/code-review, 고정점 HEAD)부터 한다. 그 변경은 PR 직전 리뷰(coderabbit-review, 대상 c9785a83)의 Major 1·Minor 2·Nit 1 반영과 티켓 done 표시와 일지다. 디스크의 일지 "셋째 세션" 절에 판정과 검증 결과가 있다. 남은 단계: 셀프 리뷰 반영, 새 Dark 스토리의 사진(pnpm -C web visual:widget-admin:update, 바뀐 사진 확인), 위젯 관리 화면 e2e, 코드 커밋(셀프 리뷰 반영이 변이 표가 가리키는 파일을 바꾸면 커밋 뒤 변이 표 전체를 다시), 티켓과 일지 커밋, 푸시, PR, 봇 회차, 병합, 뒷정리. 09가 남아 끝 줄과 기능 단락은 쓰지 않는다. tools/plan_table.py는 .scratch/plan.md를 바꾸지 않았다. PR 본문 초안: C:\Users\User\AppData\Local\Temp\claude\s\536045634655\scratchpad\pr_body.md(없으면 다시 쓴다). 그 초안의 리뷰 결과 칸에는 CLI 0.7.5 review_completed, CodeRabbit 지적 4(유효 2, 오탐 2)와 서브에이전트 지적 2, 유효한 것은 모두 고침을 적는다. 워크트리 10-site-picks-a-login-server가 hooks/queries/loginServers/index.ts를 함께 고치고 있다. 무거운 실행(pytest, vitest, 커밋, 변이, e2e, 사진 비교. 서브에이전트의 것도 든다)은 "커밋 실패 중재 처리" 세션(local_617377f8-ccf1-44d9-96f4-1f02ffebb2a0)에 "슬롯 요청"(예상 시간을 함께)을 보내 "[커밋 시작]"이나 "[선택 시험 시작]"을 받은 뒤 돌리고 "슬롯 반납"(성공 여부, 해시, 걸린 시간)을 보낸다. 공용 agent-os-test-postgres 컨테이너는 내리지 않는다. 일지: docs/journal/2026-12-25-1314-edit-login-server-screen.md
+확인할 선행 조건: 병합은 이 워크트리 사본의 next-session merge.md(없으면 SKILL.md)의 "워크트리에서 병합할 때"를 Read로 열어 따른다
+이번 요청 범위: PR과 병합까지
+```
+
+- open-session을 부른다 2026-12-25T08:40:42Z
+
+## 넷째 세션 (셀프 리뷰, 커밋, PR, 병합)
+
+- 첫 메시지는 "셋째 인계" 블록의 지시문 그대로였다. 세션 제목을 `feature/08-login-server-edit-screen`으로 바꾸고 워크트리에 들어왔다.
+- `/sync-design-system 확인`(화면 코드를 처음 고친 훅 알림): `clean`, 결정표 `continue`.
+
+### 둘째 셀프 리뷰(`/code-review`, 고정점 HEAD `c9785a83`, 파일 11개, 커밋 0개, 미추적 0개)
+
+표준 축 지적 여섯(Minor 4, Nit 2), 명세 축 지적 셋(Minor 1, Nit 2). Critical·Major는 없다.
+
+고친 것:
+
+- `useForgetLoginServer` 독스트링(두 축): "다시 읽지 않으면 '불러오는 중'에 남는다"가 틀렸다. 캐시 값으로 선 화면은 옛 양식이 남는다(SWR 2.5.1 소스를 읽었고 돌려 보지 않았다).
+- `LoginServerPage.tsx`의 SWR 주석(명세 축): "값이 비는 것만으로는 다시 그리지 않는다"는 캐시 값으로 선 화면에만 참이다. `getSnapshot`이 `[cache, key]`로만 다시 만들어져 첫 렌더의 `returnedData`와 견준다(SWR 2.5.1 소스를 읽었다).
+- `useSite` 독스트링(두 축): 저장이 충돌로 거절되는 것은 이름을 바꾼 로그인 서버를 쓰던 사이트뿐이고, 새 값은 "새로 불러오기"를 눌러 받는다.
+- "사이트를 읽는 중에" 시험(표준 축): 20ms를 기다리던 것을 새 이름의 캐시 키가 채워지기를 기다리게 바꿨다.
+- 변이 이름 하나와 프로브 README의 줄(표준 축): 변이 수와 겨누는 파일.
+
+남긴 것과 이유:
+
+- 저장 중에 떠났다가 옛 이름 화면으로 돌아와 적던 값이 늦은 성공 답 뒤에 말없이 사라진다(명세 축 Minor). 그 이름은 이미 없어 저장할 수 없고 드문 차례라 두었다. 독스트링에 적었다.
+- 시험의 `SWRConfig` 준비가 되풀이되고 `held()`를 기존 두 곳에 쓰지 않았다(표준 축 Nit). 판단 항목이다.
+
+다시 돌린 명령: `pnpm -C web lint`, `format`, `typecheck` 통과. vitest(`widget-admin-pages`와 위젯 관리 스토리 두 폭, `LoginServerPage SitePage SecretField`) 22개 파일 274개 통과. `visual:widget-admin:update`는 124개 통과, 새 사진은 `SecretField`의 다크 두 장(1280·320)뿐이고 직접 봤다. 위젯 관리 화면 e2e 12개 통과(1.4분). 커밋과 변이는 아래에 적는다.
+
+## 넷째 인계 (커밋 뒤)
+
+- 이 세션의 사용자 메시지는 첫 지시문("셋째 인계" 블록 그대로)뿐이다.
+- 지금 세션 제목: `feature/08-login-server-edit-screen` (세션 `local_62494b37-720e-4a7c-a702-7a09798d77ca`)
+- 코드 커밋 `fc5bec42`(pre-commit 통과, 18:48:42~19:00:18). pre-commit의 ruff 둘은 `Skipped`(`.py` 없음)라 손으로 `uv run ruff check .`와 `ruff format --check .`를 쳐 통과했다. 커밋 슬롯은 반납했다.
+- 변이 표 27개는 커밋 뒤에 아직 돌리지 않았다. 커밋 전 작업 트리에서 27개를 돌린 것은 셋째 세션의 기록이고, 그 뒤 주석, 시험 하나(20ms 대기를 캐시 키 대기로), 변이 이름 하나가 바뀌었다.
+- `origin/dev`에 PR 783(`1bd5dc4a`)이 병합됐다. 아직 들이지 않았다. 프로브 README가 겹쳐 글자 충돌이 날 수 있다.
+- 프로브 README의 이 표 줄은 변이 수(27)와 겨누는 파일만 고쳤고, 결과 칸은 옛 "22개" 그대로다. 변이를 돌린 뒤 고친다.
+- 티켓, 일지, 프로브 README는 커밋하지 않았다.
+
+```
+다음 작업: .scratch/portal-login-admin/issues/08-login-server-edit-screen.md. 티켓을 done으로 닫고 PR을 열어 병합한다
+다음 단계: 구현
+어디서: 새 세션. git worktree list에서 그 브랜치가 체크아웃된 자리를 찾아 워크트리면 EnterWorktree(path)로 들어가고 주 체크아웃이면 거기서 잇는다
+시작 프롬프트: /implement .scratch/portal-login-admin/issues/08-login-server-edit-screen.md
+브랜치: feature/08-login-server-edit-screen
+모델: Sonnet 5.6 / high. 2의 잇는 지시문
+읽을 것: docs/journal/2026-12-25-1314-edit-login-server-screen.md (끝의 "넷째 인계"까지. "넷째 세션"부터의 절은 커밋하지 않은 채 있다)
+이어받을 상태: 인계: 커밋 뒤. 코드 커밋 fc5bec42까지 했다(둘째 셀프 리뷰 반영, vitest, 새 다크 사진 2장, e2e 12개 포함). 남은 단계: 변이 표 전체(27개) 다시, 프로브 README 결과 칸 고치기, 티켓·일지·README 커밋, origin/dev(PR 783) 들이기, 푸시, PR, 봇 회차, 병합, 뒷정리. 09가 남아 끝 줄과 기능 단락은 쓰지 않는다. PR 본문 초안: C:\Users\User\AppData\Local\Temp\claude\s\536045634655\scratchpad\pr_body.md(없으면 다시 쓴다). 그 초안은 고쳐야 한다(변이 27개, 새 사진에 다크 2장, 리뷰 결과 칸에 PR 직전 리뷰 CLI 0.7.5 review_completed, CodeRabbit 지적 4(유효 2, 오탐 2)와 서브에이전트 지적 2를 모두 반영, 그 반영에 둔 둘째 셀프 리뷰는 Critical·Major 없음). 워크트리 10-site-picks-a-login-server가 hooks/queries/loginServers/index.ts와 SitePage.tsx를 함께 고치고 있다. 무거운 실행(pytest, vitest, 커밋, 변이, e2e, 사진 비교. 서브에이전트의 것도 든다)은 "커밋 실패 중재 처리" 세션(local_617377f8-ccf1-44d9-96f4-1f02ffebb2a0)에 "슬롯 요청"(예상 시간을 함께)을 보내 "[커밋 시작]"이나 "[선택 시험 시작]"을 받은 뒤 돌리고 "슬롯 반납"(성공 여부, 해시, 걸린 시간)을 보낸다. 공용 agent-os-test-postgres 컨테이너는 내리지 않는다. 일지: docs/journal/2026-12-25-1314-edit-login-server-screen.md
+확인할 선행 조건: 병합은 이 워크트리 사본의 next-session merge.md(없으면 SKILL.md)의 "워크트리에서 병합할 때"를 Read로 열어 따른다
+이번 요청 범위: PR과 병합까지
+```
+
+- open-session을 부른다 2026-12-25T10:01:24Z
+
+## 다섯째 세션 (변이, 문서 커밋, PR, 병합)
+
+- 첫 메시지는 "넷째 인계" 블록의 지시문 그대로였다. 세션 제목을 `feature/08-login-server-edit-screen`으로 바꾸고 워크트리에 들어왔다.
+- 변이 표 27개를 커밋 `fc5bec42`에서 다시 돌려 모두 기대대로였다(19:14:51~19:22:44, 7분 53초). 프로브 README의 결과 칸을 고쳤다.
+- 첫 실행은 백그라운드 명령에 10분짜리 `timeout`을 함께 넘겨 시작 직후 `TaskStop`으로 멈추고 다시 띄웠다. 그 상한이 백그라운드 실행에도 걸리는지는 재지 않았다. 멈춘 뒤 `git status`로 원본이 그대로인 것과, 명령줄에 표 이름이 든 `python`·`uv`·`bash` 프로세스와 이 워크트리의 `node` 프로세스가 남지 않은 것을 손으로 봤다. 강제로 끝난 실행의 표지 파일 `mutate-running-38476.json`은 git 디렉터리에 남았다(pid 38476은 죽어 있었다).
