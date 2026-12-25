@@ -6,6 +6,8 @@
 import type { components } from "@agent-os/widget-admin-client";
 
 export type LoginServerCreate = components["schemas"]["LoginServerCreate"];
+export type LoginServerUpdate = components["schemas"]["LoginServerUpdate"];
+export type LoginServer = components["schemas"]["LoginServer"];
 type ClientAuth = components["schemas"]["ClientAuth"];
 type SessionKind = components["schemas"]["SessionKind"];
 type LoginServerLogout = components["schemas"]["LoginServerLogout"];
@@ -40,6 +42,28 @@ export const NEW_LOGIN_SERVER_FORM: LoginServerForm = {
   session_minutes: "480",
   logout: "local",
 };
+
+/**
+ * 저장해 둔 항목을 채운 양식. 비밀 값은 서버가 주지 않아 빈 칸이다. 유지 시간의 기준이 로그인 서버가 정한 시간이면 길이가 없어,
+ * 정한 시간으로 바꿨을 때 쓸 처음 값을 채워 둔다.
+ */
+export function formOf(server: LoginServer): LoginServerForm {
+  return {
+    name: server.name,
+    issuer: server.issuer,
+    client_id: server.client_id,
+    client_secret: "",
+    client_auth: server.client_auth,
+    subject_claim: server.subject_claim,
+    scopes: server.scopes.join(" "),
+    session: server.session,
+    session_minutes:
+      server.session_minutes === null
+        ? NEW_LOGIN_SERVER_FORM.session_minutes
+        : String(server.session_minutes),
+    logout: server.logout,
+  };
+}
 
 /** 빈칸으로 가른 낱말들. 빈 것은 없다. */
 export function scopeList(scopes: string): string[] {
@@ -94,5 +118,14 @@ export function createOf(form: LoginServerForm): LoginServerCreate {
     session: form.session,
     session_minutes: form.session === "fixed" ? minutesOf(form.session_minutes) : null,
     logout: form.logout,
+  };
+}
+
+/** 고치기 요청의 본문. 읽을 때 받은 저장 번호를 싣고, 비밀 값 칸이 비었으면 null 로 보내 저장해 둔 값을 그대로 둔다. */
+export function updateOf(form: LoginServerForm, saveNumber: string): LoginServerUpdate {
+  return {
+    ...createOf(form),
+    client_secret: form.client_secret === "" ? null : form.client_secret,
+    save_number: saveNumber,
   };
 }

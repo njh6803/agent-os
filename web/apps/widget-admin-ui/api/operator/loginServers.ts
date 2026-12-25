@@ -1,5 +1,5 @@
-// 로그인 서버 항목을 읽고 등록하는 요청(portal-login-admin 티켓 06·07, `GET`·`POST /operator/login-servers`). 요청은 모두 갱신 규칙의
-// 층(`sendOperator`)을 지난다.
+// 로그인 서버 항목을 읽고 등록하고 고치는 요청(portal-login-admin 티켓 06·07·08, `GET`·`POST /operator/login-servers`,
+// `GET`·`PUT /operator/login-servers/{name}`). 요청은 모두 갱신 규칙의 층(`sendOperator`)을 지난다.
 
 import type { components } from "@agent-os/widget-admin-client";
 import { failureOf } from "../failure";
@@ -12,6 +12,9 @@ export type LoginServerList = components["schemas"]["LoginServerList"];
 export type LoginServerAddresses = components["schemas"]["LoginServerAddresses"];
 export type LoginServerCreate = components["schemas"]["LoginServerCreate"];
 export type LoginServerViolation = components["schemas"]["Violation"];
+/** 항목 하나와 회사에 등록할 주소의 틀. */
+export type LoginServerDetail = components["schemas"]["LoginServerDetail"];
+export type LoginServerUpdate = components["schemas"]["LoginServerUpdate"];
 
 /**
  * 등록한 로그인 서버를 서버가 답한 차례(이름의 차례) 그대로 주소의 틀과 함께 읽는다. 2xx 가 아니면 던진다. 끝내 로그인하지 않은 401 도
@@ -38,8 +41,11 @@ export type RegisterLoginServerResult =
   | { readonly kind: "signed-out" }
   | { readonly kind: "failed" };
 
-/** 거절된 등록의 답을 가른다. 로그인이 끝남, 칸의 거절, 암호화할 서버가 답하지 않음, 그 밖의 실패다. */
-function rejectionOf(status: number, error: unknown): RegisterLoginServerResult {
+/** 등록과 고치기가 같이 거절되는 갈래. */
+type Rejection = Exclude<RegisterLoginServerResult, { readonly kind: "saved" }>;
+
+/** 거절된 저장의 답을 가른다. 로그인이 끝남, 칸의 거절, 암호화할 서버가 답하지 않음, 그 밖의 실패다. */
+function rejectionOf(status: number, error: unknown): Rejection {
   const { envelope } = failureOf(status, error);
   switch (status) {
     case 401:
@@ -73,4 +79,48 @@ export async function registerLoginServer(
   return data === undefined
     ? rejectionOf(response.status, error)
     : { kind: "saved", name: data.login_server.name };
+}
+
+/**
+ * 항목 하나를 주소의 틀과 함께 읽는다. 2xx 가 아니면 던진다. 없는 이름은 `status` 가 404 인 `RequestFailure` 다.
+ */
+export async function readLoginServer(name: string): Promise<LoginServerDetail> {
+  const { data, error, response } = await sendOperator(() =>
+    operatorClient().GET("/operator/login-servers/{name}", { params: { path: { name } } }),
+  );
+  if (data !== undefined) {
+    return data;
+  }
+  throw failureOf(response.status, error);
+}
+
+/**
+ * 고치기의 답. 등록의 갈래에 더해, 받은 저장 번호가 낡아 다른 계정이 먼저 고친 것(409)이 있다. 저장됐으면 서버가 답한 항목이 함께 온다.
+ */
+export type SaveLoginServerResult =
+  | { readonly kind: "saved"; readonly detail: LoginServerDetail }
+  | { readonly kind: "conflict" }
+  | Rejection;
+
+/** 항목 하나를 고친다(`PUT /operator/login-servers/{name}`). 본문의 이름이 경로의 이름과 다르면 이름 바꾸기다. */
+export async function saveLoginServer(
+  name: string,
+  body: LoginServerUpdate,
+): Promise<SaveLoginServerResult> {
+  const send = () =>
+    operatorClient().PUT("/operator/login-servers/{name}", { params: { path: { name } }, body });
+  let sent: Awaited<ReturnType<typeof send>>;
+  try {
+    sent = await sendOperator(send);
+  } catch {
+    // 응답을 받지 못했거나 갱신이 로그인을 확인하지 못한 것이다. 저장됐는지 모르므로 실패로 알린다. 저장이 실제로는 됐으면 다시
+    // 저장할 때 낡은 저장 번호가 충돌(409)로 거절되어 새로 불러오게 된다. 이름을 바꾼 저장은 옛 이름이 없어 404 라 실패의 글이
+    // 남는다(서버는 저장 번호보다 이름을 먼저 본다).
+    return { kind: "failed" };
+  }
+  const { data, error, response } = sent;
+  if (data !== undefined) {
+    return { kind: "saved", detail: data };
+  }
+  return response.status === 409 ? { kind: "conflict" } : rejectionOf(response.status, error);
 }

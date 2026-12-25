@@ -20,8 +20,16 @@ expect_output = ['''Unable to find an accessible element with the role "group"''
 
 [[mutation.edit]]
 file = "web/apps/widget-admin-ui/hooks/queries/loginServers/index.ts"
-old = '''        void mutate(loginServerKeys.list());'''
-new = '''        void mutate(loginServerKeys.list(), undefined);'''
+old = '''
+      const result = await registerLoginServer(body);
+      if (result.kind === "saved") {
+        void mutate(loginServerKeys.list());
+'''
+new = '''
+      const result = await registerLoginServer(body);
+      if (result.kind === "saved") {
+        void mutate(loginServerKeys.list(), undefined);
+'''
 
 [[mutation]]
 name = "등록한 뒤 목록을 다시 읽지 않음"
@@ -32,8 +40,16 @@ expect_output = ['''Unable to find an element with the text: 항목 1개''']
 
 [[mutation.edit]]
 file = "web/apps/widget-admin-ui/hooks/queries/loginServers/index.ts"
-old = '''        void mutate(loginServerKeys.list());'''
-new = '''        void mutate("다른 키");'''
+old = '''
+      const result = await registerLoginServer(body);
+      if (result.kind === "saved") {
+        void mutate(loginServerKeys.list());
+'''
+new = '''
+      const result = await registerLoginServer(body);
+      if (result.kind === "saved") {
+        void mutate("다른 키");
+'''
 
 [[mutation]]
 name = "사이트가 받지 않는 공개 주소면 등록을 막음"

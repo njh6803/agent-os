@@ -246,6 +246,8 @@ open-session을 부른다 2026-12-25T09:09:19Z
 
 마지막 푸시(`ebce5233`) 뒤 `origin/dev`에 agent-os#784(`3f1c6d15`)가 먼저 병합돼 `tools/wait_ci.py`가 `끝: 충돌`로 끝났다. 충돌은 `merge-md-read-whole-for-ticket-merge`의 승인 줄 한 줄이었고, dev의 18회차를 살리고 이 브랜치의 사건을 19회차로 적었다(열린 항목 `queue-approval-line-conflict-again`의 사건이다)
 
+`cc2703ba`를 푸시한 뒤 agent-os#785(`c6a4fc90`)가 먼저 병합돼 같은 자리가 또 충돌했다. 이번에는 `wait-ci-rate-limit-only-in-summary-comment`와 `merge-md-read-whole-for-ticket-merge` 두 항목의 승인 줄이었고, dev의 17·19회차를 살리고 이 브랜치의 사건을 18·20회차로 다시 적었다. `queue-approval-line-conflict-again`은 5회차가 되어 chore 배치 조건을 채웠다. 아래 회고 표의 회차 수는 다시 적은 번호다
+
 ## 봇 회차 (다섯째 세션, 머리 ebce5233)
 
 - CodeRabbit의 첫 리뷰는 Major 1건이었다. 포크의 문서 PR이 dev에서 줄인 검사로 초록이 된 뒤 base만 main으로 바뀌면, `pr-merge` 2단계가 포크 PR을 `llm` 판별에서 빼므로 그대로 병합된다는 것이다. 맞는 지적이라 고쳤다. 포크 PR은 닫았다 다시 열어 base가 main인 채로 CI를 돌린 뒤 본다. `ci.yml`의 `pull_request`는 `types`를 적지 않아 다시 열기에도 돌고, `gh run rerun`은 처음 이벤트를 그대로 써서 쓸 수 없다
@@ -257,11 +259,11 @@ open-session을 부른다 2026-12-25T09:09:19Z
 
 | 후보 | 판정 | 근거와 간 자리 |
 |---|---|---|
-| PR 776에서 CodeRabbit 한도인데 `wait_ci`가 "리뷰가 요청되지 않았다"(종료 4)로 두 번 끝났다 | 승인(회차) | 열린 항목이 처방한 사건. `wait-ci-rate-limit-only-in-summary-comment` 17회차 |
-| 병합하려고 `merge.md`를 통째로 읽어 약 2.3만 자가 실렸다(큰 결과 알림) | 승인(회차) | 열린 항목이 처방한 사건. `merge-md-read-whole-for-ticket-merge` 19회차(같은 날 agent-os#784의 세션이 18회차를 먼저 적었다) |
+| PR 776에서 CodeRabbit 한도인데 `wait_ci`가 "리뷰가 요청되지 않았다"(종료 4)로 두 번 끝났다 | 승인(회차) | 열린 항목이 처방한 사건. `wait-ci-rate-limit-only-in-summary-comment` 18회차 |
+| 병합하려고 `merge.md`를 통째로 읽어 약 2.3만 자가 실렸다(큰 결과 알림) | 승인(회차) | 열린 항목이 처방한 사건. `merge-md-read-whole-for-ticket-merge` 20회차(같은 날 agent-os#784와 agent-os#785의 세션이 18·19회차를 먼저 적었다) |
 | 결정을 바꾼 뒤 `CLAUDE.md`·`run_checks.py`·`operations.md`·ADR 0021에 옛 표현이 남아 셀프 리뷰가 잡았다(둘째 세션) | 승인(회차) | 지침(작업 규약 4)을 어긴 사건. `0420` 28회차 |
 | 다른 세션의 안내에 답한 턴이 "мое" 한 낱말이었고 Stop 훅이 지나갔다 | 승인(새 항목) | 사건 하나, 층은 훅, PR 하나로 되돌린다. `stray-foreign-word-passes-stop-hook`(0083의 3회차). 더하는 것이라 지금 반영하지 않는다 |
-| agent-os#784와 같은 대기열 승인 줄이 충돌해 병합 커밋과 pre-commit 한 바퀴가 더 들었다 | 승인(회차) | 열린 항목이 처방한 사건. `queue-approval-line-conflict-again` 4회차 |
+| agent-os#784와 같은 대기열 승인 줄이 충돌해 병합 커밋과 pre-commit 한 바퀴가 더 들었다 | 승인(회차) | 열린 항목이 처방한 사건. `queue-approval-line-conflict-again` 4회차, agent-os#785와의 충돌로 5회차 |
 | `scope` 잡의 `outputs`를 고정해도 초록이던 시험의 빈틈 | 기각 | 백그라운드 보안 리뷰가 그 자리에서 알렸고 이 PR에서 시험을 고쳤다 |
 | "base가 main인데 `llm`이 `skipping`" 판별이 출시 PR마다 걸리는 것을 셀프 리뷰 두 축과 카나리아가 놓쳤다 | 기각 | PR 직전 리뷰가 병합 전에 잡았다. 검사로 옮길 수 없고 반복이 아니다 |
 | `test_startup_check`가 부하에서 `other_connections == 1`로 한 번 빨갰다 | 기각 | 받아들여 닫은 `0306`·`0332`와 같은 종류라 일지에만 남긴다 |

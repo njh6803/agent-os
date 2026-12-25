@@ -2,11 +2,12 @@
 // 저장이 되지 못한 까닭의 표시는 `SitePage.failure.test.tsx`, 바뀐 채 떠날 때의 확인은 `SitePage.leave.test.tsx` 가 본다. 여기서는
 // 양식이 그대로 남고 칸이 풀리는 것까지만 본다.
 
-import { screen, waitFor, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
+import { type Cache, SWRConfig } from "swr";
 import { describe, expect, test } from "vitest";
 import { StartValuesProvider } from "../../hooks/links";
-import { envelope, network } from "../../testing/network";
+import { envelope, network, operatorPath } from "../../testing/network";
 import { renderPage } from "../../testing/render";
 import { siteFixture } from "../../testing/site";
 import {
@@ -111,6 +112,36 @@ describe("처음 열면", () => {
     );
 
     expect(await screen.findByText("이 이름의 사이트가 없다.")).toBeTruthy();
+  });
+
+  test("다른 사이트의 화면으로 바뀌면 앞 사이트의 값을 보이지 않고 불러오는 중이 선다", async () => {
+    serveSite();
+    let reads = 0;
+    network.use(
+      http.get(operatorPath("/sites/intranet"), () => {
+        reads += 1;
+        return new Promise<Response>(() => {});
+      }),
+    );
+    const cache: Cache = new Map();
+    const config = { provider: () => cache };
+    const page = (name: string) => (
+      <SWRConfig value={config}>
+        <StartValuesProvider values={VALUES}>
+          <SitePage name={name} />
+        </StartValuesProvider>
+      </SWRConfig>
+    );
+    const view = render(page("help-center"));
+    await screen.findByRole("heading", { name: "help-center" });
+
+    view.rerender(page("intranet"));
+
+    expect(screen.queryByRole("heading", { name: "help-center" })).toBeNull();
+    expect(screen.getByRole("status").textContent).toBe("사이트를 불러오는 중이다.");
+    await waitFor(() => {
+      expect(reads).toBe(1);
+    });
   });
 });
 
