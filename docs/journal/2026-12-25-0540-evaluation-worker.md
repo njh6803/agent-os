@@ -166,3 +166,48 @@ open-session을 부른다 2026-12-24T23:23:50Z
 - "리눅스에서 다시 볼 것" 체크박스는 코드를 읽고 채웠다. `test_명령이_죽어도_띄운_도구가_살아_있는_동안은_세_잠금이_막는다`(잠금 상속)와 `tests/worker`의 SIGTERM 시험에 리눅스를 빼는 `skipif`가 없었다. 리눅스에서 통과하는지는 아직 보지 않았고 PR의 CI가 본다.
 - PR #779를 `dev`로 열었다. `2d8ca642`의 검사는 모두 통과했다(`tools/wait_ci.py 779`의 출력). `python` 검사가 통과했고 skip은 `conftest.py`가 세션 실패로 만드므로, 위 두 시험은 리눅스에서도 돌아 통과했다.
 - 봇 첫 회차: claude-review는 "지적 없음"이다. CodeRabbit은 첫 요청이 무료 리뷰 한도로 리뷰 없이 지나가, 17분 뒤 다시 요청해 받았다. 지적 하나(Minor)는 유효했다. `GET /evaluations/{id}`가 평가의 줄과 도는 차례를 두 문장으로 읽어, 그 사이에 worker가 끝내면 차례 없는 `running`이 나올 수 있었다. 목록 한 번에서 둘을 얻게 고쳤다. 첫 읽기 직후에 `finished`를 커밋하는 시험이 고치기 전에는 `('queued', None)`으로 빨갰고, 고친 뒤 `tests/test_evaluations_http.py`는 16 passed였다. 같이 제안한 `REPEATABLE READ`는 넣지 않았다. 남은 문장이 읽는 것은 진행 수와 거부 합계뿐이라 더 새로운 값이 섞여도 상태와 어긋나는 응답이 되지 않는다.
+- 봇 둘째 회차(`235954e7`): CodeRabbit은 "No actionable comments"이고 첫 지적의 스레드를 해결 처리했다. 요청은 다시 리뷰 한도에 걸려 27분 뒤 다시 했다. claude-review는 Minor 둘(`run_next()`의 `bool` 반환, `_close_unfinished`를 나누기)이고 둘째 회차라 고치지 않고 이유를 PR 코멘트에 남겼다. 뒤로 넘긴 일은 없다.
+
+> 사용자: 응
+
+위는 로컬 모델 시험의 비용(많아야 약 $1.77)을 보이고 "지금 돌려도 될까요"라고 물은 데 대한 답이다.
+
+## 로컬 모델 시험
+
+`uv run --env-file ../../../.env python tools/llm_local.py run --yes`가 종료 0으로 끝났다(회차 파일 `round-0001-20261225T033609Z.json`). 기록 묶음은 PR #779의 코멘트와 같다.
+
+- 시험한 커밋 `235954e7ea8ec05eb7f253c80338b084178cc422`, 모델 `GotoAI-Inc/gemma-4-26B-A4B-it-W4A16`과 `openai/gpt-oss-20b`, vLLM 0.33.0(이미지 `vllm/vllm-openai:v0.33.0`).
+- 서버 옵션: `vllm serve GotoAI-Inc/gemma-4-26B-A4B-it-W4A16 --host 0.0.0.0 --port 8000 --enable-auto-tool-choice --tool-call-parser gemma4 --max-model-len 32768 --revision fdb4e380603cf157783227bd790bfbe921b64610`, `vllm serve openai/gpt-oss-20b --host 0.0.0.0 --port 8000 --enable-auto-tool-choice --tool-call-parser openai`.
+- GPU A40 파드 2대(RTX A5000은 재고가 없었다). 4 passed, 걸린 시간 280.2초, 시간당 $1.18, 가격표 2026-11-13, Terraform 출력에서 가린 것이 있었다.
+- 토큰 합계 6,328(입력 6,191, 출력 137), 트레이스 2개, 모델 호출 4건. 트레이스를 남기지 않은 시험 2개는 세지 못했다.
+- 무효 회차는 없다. 서버는 시험 뒤 지워졌고 Runpod의 파드 목록이 0개였다(`list-pods`).
+
+## 마무리 (병합 전)
+
+- 회고에서 회차를 더할 대기열 파일이 dev에서 그사이 바뀌어, 옛 판을 고치지 않으려고 `origin/dev`를 이 브랜치에 합쳤다. dev의 변경은 `widget-admin`, `web/apps/widget-admin-ui`, 대기열, 일지라 로컬 모델 시험이 덮는 범위와 겹치지 않는다. `sibling_overlap`은 번호 겹침이 없다고 했고, PR #776과 `CLAUDE.md`를 함께 고친 것만 알렸다.
+
+## 회고
+
+후보 10개: 승인 5개, 기각 5개, 넘김 0개. 만료할 항목은 없었다.
+
+승인(대기열에 둔다. 이 PR에서 반영하는 것은 없다):
+
+1. 평가 읽기가 두 번의 조회로 응답을 만들어 상태와 차례가 어긋날 수 있었다(PR 봇 CodeRabbit). 사건 1회이고 손상이 없어 회차를 센다. 새 항목 `response-values-from-separate-reads`, 1회차.
+2. `wait_ci`가 CodeRabbit의 리뷰 한도를 "요청되지 않았다"로만 알려, 요약 코멘트를 손으로 열어 한도인지 봤다. `wait-ci-rate-limit-only-in-summary-comment`, 15회차.
+3. 첫 커밋 시도에서 변이 표의 원문이 두 번 맞는 것을 `check-mutations`가 약 11분의 병렬 검사 뒤에 알렸다(같은 시도에서 `web-verify`도 빨갰다). `precommit-cheap-checks-after-slow`, 12회차.
+4. "인계 (커밋 뒤)"의 남은 단계가 로컬 모델 시험을 PR보다 앞에 두었다. 이어받은 세션이 차례를 바로잡아 비용은 더 들지 않았다. `llm-local-run-before-last-bot-round`, 3회차.
+5. 이 병합에서 `next-session/merge.md`를 통째로 읽었다. `merge-md-read-whole-for-ticket-merge`, 15회차.
+
+기각:
+
+6. 셀프 리뷰 Major, 없는 경로의 404 단언: `CODING_STANDARDS.md`의 "실패를 기대하는 테스트는 실패의 까닭까지 단언한다"를 리뷰가 적용해 잡았다. 리뷰가 제 몫을 했다.
+7. 셀프 리뷰 Major, 끊긴 시도의 걸린 시간에 worker가 죽어 있던 시간이 들어간 것: 명세 축 리뷰가 잡았다.
+8. 계약과 권한 표를 따라 고치지 않은 시험 목록(`test_router.py`, `test_operator_accounts_on_runs.py`, `clients.test-d.ts`): 그 시험과 `web-verify`가 커밋 전에 잡았다. `ticket-misses-tests-it-breaks`는 티켓이 바꾸는 동작의 문구를 단언하는 시험 이야기이고 이번은 새 경로를 목록에 더하는 일이라 잇지 않는다.
+9. 티켓 01이 만든 카나리아 명세 둘이 낡은 것: `sibling_overlap`이 알려 고쳤다.
+10. 회고 중 `git show origin/dev:…`를 Git Bash가 경로 목록으로 바꾼 것: 훅이 그 자리에서 알렸다.
+
+## 다음
+
+- 다음 작업은 answer-eval 티켓 03(`.scratch/answer-eval/issues/03-source-hits-tool-failures-and-numbers.md`), 04(`04-standalone-compose-worker-and-four-models.md`), 13(`13-delete-evaluation-and-backup-skips-missing-traces.md`)이다. 셋 다 02만 막고 있어 나란히 열 수 있다. `main`은 `dev`에 들어 있고 출시할 끝 줄은 없다.
+- 병합한 세션은 answer-eval 티켓 01·02에 걸린 시간을 보이고 제품 0.1의 날짜(2027-03-05)를 옮길지 사용자에게 묻는다(메모리).
+- 뒤로 넘긴 일은 없다. 봇 둘째 회차의 Minor 둘은 고치지 않는 이유를 PR 코멘트에 남겼다.
