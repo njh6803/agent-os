@@ -126,7 +126,7 @@ markers = [
     "llm_widget: 위젯 e2e 로 LLM을 실제로 호출한다. 기본 실행과 -m llm 에서 제외. uv run pytest -m llm_widget 으로 돌린다",
     "llm_portal: 위젯 테스트 페이지 e2e 로 LLM을 실제로 호출한다. 기본 실행과 -m llm 에서 제외. uv run pytest -m llm_portal 으로 돌린다",
     "llm_local: 모델 서버(로컬 모델)에 실제로 붙어 calc 를 돌린다. 기본 실행과 -m llm 에서 제외. uv run python tools/llm_local.py run 으로 돌린다",
-    "repo_docs: 이 저장소의 문서(docs/ 와 .scratch/ 아래의 .md, 루트의 .md)를 읽는다. 문서만 바꾼 커밋의 pre-commit 은 이 마커의 시험만 돌린다(ADR 0035). 빠뜨리면 tests/repo_docs_watch.py 가 실패시킨다",
+    "repo_docs: 이 저장소의 문서(docs/ 와 .scratch/ 아래의 .md, 루트의 .md)를 읽는다. 문서만 바꾼 커밋의 pre-commit 과 dev 로 가는 문서만의 PR 의 CI 는 이 마커의 시험만 돌린다(ADR 0035). 빠뜨리면 tests/repo_docs_watch.py 가 실패시킨다",
 ]
 # importlib 모드: tests/ 하위 디렉터리에 같은 파일명이 있어도 모듈명 충돌이 없다(선행 저장소 AAPP-32·37 함정)
 # strict-markers: 선언하지 않은 마커(오타)는 경고가 아니라 수집 오류다. 마커의 원천을 위 표 하나로 둔다

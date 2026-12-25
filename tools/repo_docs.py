@@ -1,7 +1,8 @@
 """이 저장소의 문서가 무엇인지와, 시험이 어느 문서를 열었는지(ADR 0035 이력 2026-12-24).
 
-두 자리가 같은 범위를 쓴다. 러너(`tools/run_checks.py`)는 커밋에 문서만 들었는지를 `is_document` 로
-가려 그런 커밋에서 `repo_docs` 마커의 시험만 돌리고, pytest 플러그인(`tests/repo_docs_watch.py`)은
+세 자리가 같은 범위를 쓴다. CI(`tools/ci_scope.py`)는 dev 로 가는 PR 에 문서만 들었는지를, 러너
+(`tools/run_checks.py`)는 커밋에 문서만 들었는지를 `is_document` 로 가려 `repo_docs` 마커의 시험만
+돌리고, pytest 플러그인(`tests/repo_docs_watch.py`)은
 마커 없이 문서를 연 시험을 실패시킨다. 범위가 둘로 갈리면 그 차이만큼의 시험이 문서 커밋에서 조용히
 빠지므로 여기 하나에 둔다.
 
@@ -31,6 +32,10 @@ from pathlib import Path
 from typing import Protocol, runtime_checkable
 
 MARKER = "repo_docs"
+# 문서만 바꾼 커밋의 러너(`tools/run_checks.py`)와 CI(`tools/ci_scope.py`)가 pytest 의 `-m` 에
+# 넘긴다. 명령줄의 `-m` 은 `pyproject.toml` 의 `addopts` 에 있는 `-m` 을 덮어써서 LLM 마커를 빼는
+# 조건을 함께 적는다. 두 식이 갈리면 `tests/tools/test_run_checks.py` 가 빨개진다
+DOCUMENT_TESTS = f"{MARKER} and not llm and not llm_widget and not llm_portal and not llm_local"
 _FOLDERS = ("docs", ".scratch")
 _SUFFIX = ".md"
 _LISTINGS = ("os.listdir", "os.scandir")

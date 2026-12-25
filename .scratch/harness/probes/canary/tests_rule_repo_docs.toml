@@ -3,7 +3,9 @@
 # 실험군은 규칙의 paths 안(tests/), 대조군은 밖(README.md)을 읽는다. 둘 다 이 체크아웃이다.
 # 카나리아는 그 항목이 드는 예 둘이다. 마커 이름 `repo_docs` 는 늘 실리는 CLAUDE.md 에도 있고, 파일 이름은
 # 커밋하기 전이면 세션에 실리는 git 상태에도 있어 카나리아가 되지 못한다.
-# 최신 결과: 통과 4(2026-12-24, 이 PC, claude 2.1.325, 두 갈래 모두 `b728a78d` 위의 커밋 전 변경, 일지 2026-12-24-1829).
+# 최신 결과: 통과 4, "없음" 섞임 0(2026-12-25, 이 PC, `07f0ba46` 위의 커밋 전 작업 트리, 일지
+# 2026-12-25-1303-docs-only-pr-light-ci).
+# 그 전 결과: 통과 4(2026-12-24, 이 PC, claude 2.1.325, 두 갈래 모두 `b728a78d` 위의 커밋 전 변경, 일지 2026-12-24-1829).
 # 돌리는 법: uv run python tools/canary.py .scratch/harness/probes/canary/tests_rule_repo_docs.toml <출력 디렉터리>
 kind = "rule"
 question = '''
