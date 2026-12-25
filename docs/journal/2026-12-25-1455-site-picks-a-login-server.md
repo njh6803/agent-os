@@ -63,12 +63,41 @@ open-session을 부른다 2026-12-25T05:56:30Z
 - `pnpm -C web visual:widget-admin:update` 120 passed(230초). 정답 가운데 바뀐 4장(`portal-tab`)과 새 16장이다. 5장(항목을 고른 탭, 없는 이름의 거절 320 다크, 확인 창, 등록된 것이 없는 320, 목록을 받지 못한 1280 다크)을 눈으로 봤다.
 - `pnpm -C web/apps/widget-admin-ui exec playwright test` 12 passed(123초).
 
+## 구현 커밋
+
+- `d479d3c8` "feat: 사이트 화면에서 로그인 서버를 고른다 (portal-login-admin)". pre-commit 전체 통과(검사 묶음 661초), 46파일. 티켓 Status 는 `in-progress` 로 담았다. 푸시하지 않았다.
+- 커밋 직전 `origin/dev` 는 07f0ba46 그대로였고 번호 겹침은 없었다. `probes/README.md` 를 PR 783 과 티켓 05·08 워크트리도, `SitePage.tsx` 와 `hooks/queries/loginServers/index.ts` 를 티켓 08 워크트리도 함께 고친다.
+
+## 묶음의 첫 세션이 할 정리 (`tidy-checkouts`)
+
+- 앞선 인계 세션이 주 체크아웃에서 돌았다. 루트 dev 는 `origin/dev` 07f0ba46 과 같아 당길 것이 없었고, 지운 워크트리와 브랜치는 없다. `empty-trash` 로 앞선 정리의 `node_modules` 휴지통 2개(티켓 06·07 워크트리)를 지웠다.
+- `judge` 가 낸 `end-holders` 1건(02-worker 워크트리를 쥔 쉬는 세션의 프로세스 끄기)은 치지 않았다. 이 세션의 자동 모드 규칙이 "내가 시작한 프로그램만 끈다"여서다. 사람에게 알릴 것이다.
+
 ## PR 직전 리뷰에 밀 주장
 
 - `TextLink.tsx` 머리: "문장 속에 놓으면 색만으로는 둘레 글과 갈리지 않아(axe `link-in-text-block`) 밑줄을 긋는다."
 - `form.ts`의 `isShown`: "지금 양식에서 보이는 칸인가. 바뀐 칸을 셀 때와 칸의 오류를 보일 때 같이 쓴다."
 - `LoginServerField.tsx` 머리: "지금 값이 받은 목록에 없어도(그사이 지워졌거나 이름이 바뀌었거나, 목록이 앞서 읽어 둔 것이다) 그 이름을 이름의 차례에 끼워 고를 거리에 두어"
 - `probes/README.md`의 field 표 줄: "열둘 모두 기대대로 빨강(표지 포함)"
+
+## 인계 지시문 (커밋 뒤)
+
+세션 제목은 넘기기 전 `feature/10-site-picks-a-login-server` 였다.
+
+```
+다음 작업: .scratch/portal-login-admin/issues/10-site-picks-a-login-server.md. 사이트에서 로그인 서버를 고른다
+다음 단계: 구현
+어디서: 새 세션. git worktree list에서 그 브랜치가 체크아웃된 자리를 찾아 워크트리면 EnterWorktree(path)로 들어가고 주 체크아웃이면 거기서 잇는다
+시작 프롬프트: /implement .scratch/portal-login-admin/issues/10-site-picks-a-login-server.md
+브랜치: feature/10-site-picks-a-login-server
+모델: Sonnet 5.6 / high. 2의 잇는 지시문
+읽을 것: docs/journal/2026-12-25-1455-site-picks-a-login-server.md
+이어받을 상태: 인계: 커밋 뒤. 구현 커밋까지 했고 푸시하지 않았다(티켓은 in-progress). 남은 것은 티켓을 done 으로 닫는 커밋(체크박스, plan_table), 푸시와 PR, 리뷰 반영, 병합, 뒷정리, 다음 작업 지시문이다. 셀프 리뷰, 변이, e2e, 사진 비교는 끝났다. docs/journal/2026-12-25-1455-site-picks-a-login-server.md. 무거운 실행(pytest, vitest, 커밋, 변이, e2e, 사진 비교. 서브에이전트 것도 포함)은 "커밋 실패 중재 처리" 세션(local_617377f8-ccf1-44d9-96f4-1f02ffebb2a0)에 "슬롯 요청"(예상 시간 함께)을 보내 "[커밋 시작]"이나 "[선택 시험 시작]"을 받은 뒤 돌리고 "슬롯 반납"(성공 여부, 해시, 걸린 시간)을 보낸다. 공용 agent-os-test-postgres 컨테이너는 내리지 않는다. 티켓 08은 다른 세션(feature/08-login-server-edit-screen)이 진행 중이고 같은 위젯 관리 화면을 고친다
+확인할 선행 조건: 없음
+이번 요청 범위: PR과 병합까지
+```
+
+open-session을 부른다 2026-12-25T09:31:28Z
 
 ## 한 것과 하지 않은 것 (인계 시점)
 
@@ -77,3 +106,32 @@ open-session을 부른다 2026-12-25T05:56:30Z
 - 돌리지 않음: vitest(시험·스토리), 변이, e2e, 사진 비교, 커밋. 슬롯은 한 번 요청했다가 답이 오기 전에 거뒀다.
 - `/code-review`는 불렀으나 인계 계기가 와서 단계를 밟지 않았다. 새 세션이 처음부터 한다.
 - 남은 일: 선택 시험, 셀프 리뷰, 반영, 커밋(티켓 Status `in-progress`가 이미 작업 트리에 있다), 변이 실행과 `probes/README.md` 표의 줄 더하기, 위젯 관리 화면 e2e, `pnpm -C web visual:widget-admin`(스토리를 더해 정답을 `update`로 만들고 바뀐 사진을 봐야 한다), PR, 병합.
+
+## 마감 세션 (PR과 병합)
+
+> 사용자: `.claude/skills/implement/SKILL.md 를 읽어 그대로 따른다. (…) 인자: .scratch/portal-login-admin/issues/10-site-picks-a-login-server.md` 와 위 "인계 지시문 (커밋 뒤)"의 글.
+
+- 구현 커밋 `d479d3c8`에는 `.py`가 없어 pre-commit의 ruff가 `Skipped`였을 것이라(출력은 보지 않은 어림이다) `uv run ruff check .`와 `uv run ruff format --check .`를 손으로 쳐 통과했다.
+- 디자인 시스템 확인(`sync-design-system 확인`): 웹에서 고친 것 없음(`decide`의 `act`가 `continue`).
+- 티켓을 `done`으로 바꿨고 `plan_table.py`는 고친 것이 없다(마지막 티켓이 아니라 `끝` 줄도 없다).
+
+## PR 직전 리뷰 (`coderabbit-review`)
+
+- CodeRabbit CLI: 지적 0건(`review_completed`, `findings: 0`, `Seat: not assigned`), 기준 `07f0ba46`, 볼 커밋 `d479d3c8`.
+- 서브에이전트가 코드를 읽고 낸 것 둘, Critical·Major 0.
+  - [유효·고침] `TextLink.tsx` 머리 주석이 "문장 속이면 밑줄"이라 넓게 말했다. 알림 속의 고정폭 이름 링크(`LoginServerList`)는 밑줄 없이 쓰므로 "둘레 글과 글꼴이 같은 문장 속"으로 좁혔다. 코드는 그대로다.
+  - [보류] 겹친 저장의 "새로 불러오기"는 사이트만 다시 읽고 로그인 서버 목록은 다시 받지 않는다. 명세가 "화면을 열 때 한 번 받는다"이고 거절 글이 "화면을 새로 열어 다시 고른다"라 명세대로다. PR의 "남긴 위험"에 적는다.
+
+## 회고
+
+후보 5, 승인 2, 기각 3, 넘김 0.
+
+- 승인: 화면 시험을 먼저 썼지만 구현 전에 돌려 빨강을 보지 않았다(원칙 II. 지침을 어겨 리뷰가 짚은 사건이라 회차로 센다). 대기열 `web-test-red-not-seen-before-impl`, 242의 3회차(web 갈래 460을 이음). 더하는 훅이라 다섯 번째 전에는 대기열에 둔다.
+- 승인: 앞 인계 세션이 자동 모드의 "내가 띄운 프로그램만 끈다" 규칙을 근거로 `tidy-checkouts`의 `end-holders`를 치지 않았다. 대기열 `tidy-checkouts-end-holders-auto-mode`, 1회차.
+- 기각: `TextLink` 머리 주석이 넓었다(PR 직전 리뷰가 제 몫을 했고 검사로 옮길 수 없다). 첫 vitest의 7건 실패(axe와 요청 수 시험이 잡았다). 변이 표의 표지 둘 어긋남과 옛 표 원문 깨짐(`mutate.py`가 그 자리에서 알렸다).
+- 만료할 항목: 없음.
+
+## 다음
+
+- 10 병합 뒤 `portal-login-admin`에서 막힌 것이 없는 티켓은 11(로그인 주소와 로그아웃 주소가 채워진다)과 12(로그인 서버를 고르지 않은 사이트를 닫는다)이고 나란히 연다. 08은 다른 세션이 진행 중이고 09는 08에 막혀 있다.
+- 워크트리에서 병합하므로 주 체크아웃은 새 세션의 `tidy-checkouts`가 당긴다. 앞 세션이 남긴 `end-holders` 1건(02 worker 워크트리를 쥔 쉬는 세션의 프로세스 끄기)은 자동 모드에서 치지 않았다. 사람이 원하면 `/tidy-checkouts`를 친다.
