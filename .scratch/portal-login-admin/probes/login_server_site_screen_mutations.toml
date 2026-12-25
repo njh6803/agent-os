@@ -1,6 +1,6 @@
 # 티켓 04(사이트가 로그인 서버를 가리킨다)의 화면 시험과 e2e 준비 시험이 고장을 잡는지 본다. 구현 전에 빨강을
-# 보지 않아 여기서 본다. 화면에 고르는 칸이 아직 없어(티켓 10) 바뀐 칸으로 세는 목록(`PORTAL_ONLY`, `FIELD_KEYS`,
-# `layout.ts`)은 시험이 볼 수 있는 차이가 없어 겨누지 않는다.
+# 보지 않아 여기서 본다. 고르는 칸이 보이는 조건과 사라진 값을 세지 않는 것은 티켓 10의 변이
+# (`login_server_site_field_mutations.toml`)가 본다. `FIELD_KEYS`와 `layout.ts`에서 칸을 빼는 변이는 없다.
 # 돌리기: PYTHONUTF8=1 uv run python tools/mutate.py .scratch/portal-login-admin/probes/login_server_site_screen_mutations.toml
 
 [runner.vitest]
@@ -17,7 +17,7 @@ expect_output = ["expected null to be 'corp'"]
 
 [[mutation.edit]]
 file = "web/apps/widget-admin-ui/lib/site-form/form.ts"
-old = '''    login_server: portal ? form.login_server : null,'''
+old = '''    login_server: hasLoginServerField(form) ? form.login_server : null,'''
 new = '''    login_server: null,'''
 
 [[mutation]]
@@ -41,7 +41,7 @@ expect_output = ["expected 'corp' to be null"]
 
 [[mutation.edit]]
 file = "web/apps/widget-admin-ui/lib/site-form/form.ts"
-old = '''    login_server: portal ? form.login_server : null,'''
+old = '''    login_server: hasLoginServerField(form) ? form.login_server : null,'''
 new = '''    login_server: form.login_server,'''
 
 [[mutation]]
