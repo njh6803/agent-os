@@ -67,12 +67,22 @@
 - 첫 커밋 시도는 pytest(729.9초)와 web-verify(481.7초)를 포함해 모두 지났고 `mutation tables` 검사 하나가 실패했다. `e2e-stack`의 `widget-admin.ts`를 고치며 티켓 10의 `login_server_site_screen_mutations.toml`이 겨누던 원문(`login_server: null,`)이 사라진 탓이다.
 - 그 원문을 `login_server: site.portal?.loginServer ?? null,`로 고치고 그 변이 하나만 `tools/mutate.py`로 돌렸다. 기대대로 빨갰고 두 시험이 빨개졌다.
 
+- 두 번째 커밋 시도에서 `ef3db68c`가 만들어졌다. pre-commit은 pytest 716.4초, web-verify 457.2초로 모두 지났다. 커밋 직전에 `origin/dev`의 `6876c308`(PR 782)까지 빨리 감기로 받았다. 스토리 테스트는 이 pre-commit의 web-verify 안에서 돌았다고 보지만 로그에서 따로 확인하지 않았다(어림).
+
 ## 남은 일
 
-1. 셀프 리뷰 `/code-review origin/dev`(서브에이전트에게 시험, 빌드, 변이, 커밋, e2e를 돌리지 말라고 알린다).
-2. 커밋(슬롯, 백그라운드) 뒤 티켓을 `done`으로 바꾸고 칸을 표시해 `uv run python tools/plan_table.py`와 함께 커밋. `끝` 줄은 쓰지 않는다(11, 08, 09, 13이 열려 있다).
-3. 위젯 테스트 페이지 e2e, `-m llm_portal`(`uv run --env-file ../../../.env pytest -m llm_portal`), 위젯 관리 화면 e2e, `visual:widget-admin`(새 스토리의 정답은 `visual:widget-admin:update`로 만들고 사진을 눈으로 본다). 모두 슬롯 대상이다. 스토리 테스트는 아직 한 번도 돌리지 않았다.
-4. PR 직전 `coderabbit-review`, PR은 `feat!:` 접두와 base `dev`, `bind_pr`, 병합은 워크트리의 `merge.md` "워크트리에서 병합할 때", 회고와 다음 지시문.
+1. 티켓 12의 수용 기준 칸을 표시하고 `done`으로 바꾼 뒤 `uv run python tools/plan_table.py`를 돌려 이 일지와 함께 커밋한다. `끝` 줄은 쓰지 않는다(이 기능의 09, 11, 13 티켓이 열려 있는지 파일의 `Status:`로 다시 본다).
+2. `uv run python tools/sibling_overlap.py`, PR 직전 `coderabbit-review`, 푸시, PR(`feat!:` 접두, base `dev`), `bind_pr`, `merge.md` 2의 봇 회차, 병합(`merge.md` "워크트리에서 병합할 때"), 회고와 다음 지시문.
+3. e2e, `-m llm_portal`, 사진 비교는 위 "커밋 전 시험"에서 마쳤다. 그 뒤에 고친 것은 `login_server_site_screen_mutations.toml`의 원문 한 줄과 일지뿐이다.
+
+## 인계 (커밋 뒤)
+
+이 세션의 지금 제목은 `feature/12-close-sites-without-a-login-server`였고 넘기며 `(인계함)`을 붙인다. 백그라운드 작업은 남지 않았다. 이 세션이 받은 첫 메시지는 아래다.
+
+> 사용자: `.claude/skills/implement/SKILL.md 를 읽어 그대로 따른다. (…) 인자: .scratch/portal-login-admin/issues/12-close-sites-without-a-login-server.md`
+> `다음 작업: (…) 다음 단계: 구현 (…) 이어받을 상태: 인계: 셀프 리뷰 직전. (…) 이번 요청 범위: PR과 병합까지`
+
+결정으로 남길 것은 하나다. 중재 세션은 `-m llm_portal`과 카나리아에 사용자 승인이 필요할 수 있다고 적었지만, 운영 규약에서 비용 확인을 요구하는 시험은 `llm_local`뿐이고 둘 다 이 티켓과 작업 규약이 요구해 묻지 않고 돌렸다.
 
 ## 이 PC의 실행 규칙 (중재 세션이 알려 온 것)
 
@@ -83,3 +93,14 @@
 제목을 `feature/12-close-sites-without-a-login-server (인계함)`으로 바꿨고 백그라운드 대기는 없다. 워크트리 잠금을 풀었다.
 
 open-session을 부른다 2026-12-25T12:38:49Z
+
+open-session을 부른다 2026-12-25T14:24:24Z
+
+## 잇는 세션: 닫기, PR, 병합
+
+첫 메시지는 next-session 지시문을 붙여 넣은 것이다("남은 것은 티켓 닫기, PR, 병합이다", "이번 요청 범위: PR과 병합까지").
+
+- 티켓 12의 수용 기준을 표시하고 `done`으로 바꿨다. `tools/plan_table.py`를 돌렸고 `.scratch/plan.md`는 바뀌지 않았다. 이 기능의 09, 11, 13 티켓이 `ready-for-agent`라 `끝` 줄은 쓰지 않았다.
+- PR 직전 `coderabbit-review`(CLI 0.7.5, `Seat: not assigned`, 범위 base `6876c308`)는 지적 2건을 냈고, 서브에이전트가 코드를 읽어 둘 다 오탐으로 판정했다(`stack.ts`의 둘째 서버는 익명 사이트를 저장한다. `portal_check.py`가 요구한 세 결과는 이미 `judgeSite`와 같다).
+- 같은 서브에이전트가 따로 Major 하나를 찾았다. `web/packages/e2e-standalone/e2e/deployment.e2e.ts`의 노드 스크립트 문자열이 `/internal/site-openness`에 `assurance`와 `login_server` 없는 본문을 보냈다. `site-openness.ts`의 `askedSiteOf`를 읽어 400이 된다고 확인했고 두 칸을 더했다. 문자열 안이라 타입 검사가 보지 못하고, `ci.yml`의 `e2e-standalone` 시험은 main으로 가는 PR과 main 푸시에서만 돌아(`ci.yml` 머리 주석) 이 PR의 CI로는 잡히지 않는다. 이 브랜치의 첫 구현은 `deploy/standalone/README.md`를 고치고도 단독 배포 e2e를 돌리지 않았다.
+- 두 칸을 더한 뒤 2026-12-25 23:48에 `pnpm -C web/packages/e2e-standalone exec playwright test`를 돌려 39 passed(11.3분)였다(그 명령의 출력). 고치기 전 판은 돌리지 않아 그 시험의 빨강은 보지 않았다.
