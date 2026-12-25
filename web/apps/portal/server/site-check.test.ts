@@ -12,6 +12,7 @@ function portalSite(overrides: Partial<PortalSiteSettings> = {}): PortalSiteSett
     assurance: "anonymous",
     reportUrl: undefined,
     widgetName: "데모 위젯",
+    loginServer: undefined,
     ...overrides,
   };
 }

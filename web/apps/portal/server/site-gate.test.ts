@@ -1,5 +1,6 @@
 // 요청마다 사이트의 값을 받아 와 사이트마다 판정하는 묶음의 시험. 위젯 관리 서버는 진짜 소켓 위의 대역이고, 판정은 순수 함수다.
 
+import { createPrivateKey } from "node:crypto";
 import { afterAll, afterEach, beforeAll, expect, type MockInstance, test, vi } from "vitest";
 import { fileSite, ISSUER, judgeBasis, KID, PUBLIC_ORIGIN, rsaKey } from "../testing/fixtures.ts";
 import {
@@ -7,6 +8,7 @@ import {
   stubSite,
   type WidgetAdminStub,
 } from "../testing/widget-admin-stub.ts";
+import { secretSeal } from "./secret-seal.ts";
 import { createSiteGate } from "./site-gate.ts";
 import { createWidgetAdmin } from "./widget-admin.ts";
 
@@ -32,7 +34,11 @@ const OTHER_ISSUER = "https://second.example";
 const TIMEOUT_MS = 30_000;
 
 function gate(...sites: Parameters<typeof judgeBasis>[0][]) {
-  return createSiteGate(createWidgetAdmin(stub.url, TIMEOUT_MS), judgeBasis(...sites));
+  return createSiteGate(
+    createWidgetAdmin(stub.url, TIMEOUT_MS),
+    judgeBasis(...sites),
+    secretSeal(createPrivateKey(rsaKey().pkcs8)),
+  );
 }
 
 function logs(spy: MockInstance<typeof console.error>): string[] {
@@ -60,9 +66,11 @@ test("열리는 사이트는 위젯의 이름과 audience 와 함께 낸다", as
         assurance: "both",
         reportUrl: "https://r.example/x",
         widgetName: "demo 위젯",
+        loginServer: undefined,
         audience: "demo-aud",
       },
     ],
+    loginServers: new Map(),
   });
 });
 
@@ -90,7 +98,7 @@ test("값을 고친 사이트를 다시 받아 오면 그 사이트가 열린다
   stub.setSites([stubSite({ name: "demo", issuer: ISSUER })]);
   const reopened = await subject.open();
 
-  expect(closed).toEqual({ kind: "ok", sites: [] });
+  expect(closed).toEqual({ kind: "ok", sites: [], loginServers: new Map() });
   expect(reopened.kind === "ok" && reopened.sites.map((site) => site.name)).toEqual(["demo"]);
 });
 

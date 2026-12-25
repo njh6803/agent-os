@@ -4,6 +4,9 @@ import { afterAll, afterEach, beforeAll, expect, type MockInstance, test, vi } f
 import {
   SETTINGS_PATH,
   startWidgetAdminStub,
+  type StubLoginServer,
+  stubLoginServer,
+  type StubSite,
   stubSite,
   type WidgetAdminStub,
 } from "../testing/widget-admin-stub.ts";
@@ -46,6 +49,7 @@ test("담은 사이트를 이름 차례 그대로 위젯의 이름과 함께 받
         assurance: "both",
         reportUrl: "https://alpha.example/r",
         widgetName: "alpha 위젯",
+        loginServer: undefined,
       },
       {
         name: "beta",
@@ -53,13 +57,83 @@ test("담은 사이트를 이름 차례 그대로 위젯의 이름과 함께 받
         assurance: "anonymous",
         reportUrl: undefined,
         widgetName: "",
+        loginServer: undefined,
       },
     ],
+    loginServers: [],
   });
 });
 
 test("담은 사이트가 없으면 빈 목록이다", async () => {
-  expect(await createWidgetAdmin(stub.url).portalSettings()).toEqual({ kind: "ok", sites: [] });
+  expect(await createWidgetAdmin(stub.url).portalSettings()).toEqual({
+    kind: "ok",
+    sites: [],
+    loginServers: [],
+  });
+});
+
+test("로그인 서버 항목을 칸 그대로 받고 사이트가 고른 항목의 이름을 함께 낸다", async () => {
+  stub.setSites(
+    [stubSite({ name: "alpha", login_server: "corp" })],
+    [
+      stubLoginServer({ name: "corp", client_auth: "post", scopes: ["openid", "email"] }),
+      stubLoginServer({
+        name: "mid",
+        session: "id_token",
+        session_minutes: null,
+        logout: "login_server",
+      }),
+    ],
+  );
+
+  const answer = await createWidgetAdmin(stub.url).portalSettings();
+
+  expect(answer.kind === "ok" && answer.sites[0]?.loginServer).toBe("corp");
+  expect(answer.kind === "ok" && answer.loginServers).toEqual([
+    {
+      name: "corp",
+      method: "oidc",
+      issuer: "https://login.corp.example/",
+      clientId: "corp-client",
+      clientSecretSealed: "sealed",
+      clientAuth: "post",
+      subjectClaim: "sub",
+      scopes: ["openid", "email"],
+      session: "fixed",
+      sessionMinutes: 60,
+      logout: "local",
+    },
+    {
+      name: "mid",
+      method: "oidc",
+      issuer: "https://login.mid.example/",
+      clientId: "mid-client",
+      clientSecretSealed: "sealed",
+      clientAuth: "basic",
+      subjectClaim: "sub",
+      scopes: ["openid"],
+      session: "id_token",
+      sessionMinutes: undefined,
+      logout: "login_server",
+    },
+  ]);
+});
+
+test("사이트가 가리키는 이름이 항목의 목록에 없으면 고르지 않은 것으로 다룬다", async () => {
+  stub.setSites(
+    [
+      stubSite({ name: "alpha", login_server: "gone" }),
+      stubSite({ name: "beta", login_server: "corp" }),
+    ],
+    [stubLoginServer({ name: "corp" })],
+  );
+
+  const answer = await createWidgetAdmin(stub.url).portalSettings();
+
+  expect(answer.kind === "ok" && answer.sites.map((site) => site.loginServer)).toEqual([
+    undefined,
+    "corp",
+  ]);
 });
 
 test("안쪽 길을 GET 으로 부르고 브라우저의 머리와 쿠키와 토큰을 싣지 않는다", async () => {
@@ -97,16 +171,59 @@ test("오류를 답하면 받아 오지 못했다고 답하고 앞서 받은 값
   expect(logged(log)).toEqual(["위젯 테스트 페이지 설정을 받아 오지 못했다(오류 답)"]);
 });
 
+/** 항목의 칸마다 계약의 형이 아닌 값 하나. 대역의 항목(`StubLoginServer`)에 칸을 더하면 이 표의 타입이 어긋나 컴파일이 멈춘다. */
+const WRONG_ITEM_VALUES: Readonly<Record<keyof StubLoginServer, unknown>> = {
+  name: 3,
+  method: "saml",
+  issuer: null,
+  client_id: 3,
+  client_secret_sealed: null,
+  client_auth: "none",
+  subject_claim: 3,
+  scopes: ["openid", 3],
+  session: "forever",
+  session_minutes: "60",
+  logout: "global",
+};
+
+const WRONG_SITE_VALUES: Readonly<Record<keyof StubSite, unknown>> = {
+  name: 3,
+  issuer: null,
+  assurance: "company",
+  report_url: 3,
+  widget_name: null,
+  login_server: 3,
+};
+
+function without(value: object, key: string): object {
+  return Object.fromEntries(Object.entries(value).filter(([name]) => name !== key));
+}
+
+/** 칸 하나를 형이 틀린 값으로 바꾸거나 뺀 것들. 형이 틀린 것을 앞에 두어, 형 확인이 빠지면 그 값이 든 답이 먼저 빨갛게 보인다. */
+function broken(value: object, wrongValues: Readonly<Record<string, unknown>>): readonly unknown[] {
+  return Object.entries(wrongValues).flatMap(([key, wrong]) => [
+    { ...value, [key]: wrong },
+    without(value, key),
+  ]);
+}
+
 test("꼴에 맞지 않는 답은 받아 오지 못한 것으로 다룬다", async () => {
   const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
   const widgetAdmin = createWidgetAdmin(stub.url);
+  const site = stubSite({ name: "alpha" });
+  const item = stubLoginServer({ name: "corp" });
+  // 한 답은 한 군데만 틀린다. 두 군데가 틀리면 어느 판정이 거른 것인지 알 수 없다.
   const wrongShapes: readonly unknown[] = [
     "html 이다",
-    { sites: "없다" },
-    { sites: [{ name: "alpha" }] },
-    { sites: [{ ...stubSite({ name: "alpha" }), assurance: "company" }] },
-    { sites: [{ ...stubSite({ name: "alpha" }), report_url: 3 }] },
-    { sites: [{ ...stubSite({ name: "alpha" }), widget_name: null }] },
+    { sites: "없다", login_servers: [] },
+    { login_servers: [] },
+    { sites: [] },
+    { sites: [], login_servers: "없다" },
+    { sites: ["alpha"], login_servers: [] },
+    { sites: [], login_servers: ["corp"] },
+    { sites: [], login_servers: [{ ...item, session_minutes: 1.5 }] },
+    ...broken(site, WRONG_SITE_VALUES).map((wrong) => ({ sites: [wrong], login_servers: [] })),
+    ...broken(item, WRONG_ITEM_VALUES).map((wrong) => ({ sites: [], login_servers: [wrong] })),
   ];
 
   for (const body of wrongShapes) {
@@ -140,7 +257,7 @@ test("답하지 않고 연결을 끊어도 받아 오지 못했다고 답한다"
 
 test("제한 시간 안에 답하지 않으면 그 시간 안에 받아 오지 못했다고 답한다", async () => {
   const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
-  stub.settings = { status: 200, body: { sites: [] }, delayMs: 2000 };
+  stub.settings = { status: 200, body: { sites: [], login_servers: [] }, delayMs: 2000 };
   const startedAt = Date.now();
 
   const answer = await createWidgetAdmin(stub.url, 100).portalSettings();
