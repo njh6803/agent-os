@@ -175,3 +175,30 @@ open-session을 부른다 2026-12-25T10:15:39Z
   - CodeRabbit: `@coderabbitai review`를 두 번 남겼고 두 번 모두 OSS 한도(13분, 다음은 59분)에 걸려 리뷰가 없었다. 보안·버그 축은 PR 직전 리뷰(PR 본문)가 대신한다(`operations.md` 리뷰 파이프라인). 병합은 기다리지 않는다.
 - CI: `af8b63dd`의 `python` 잡이 `tests/tools/test_rerun_runner.py::test_다른_판의_확인을_쥐고_돌던_동안에도_첫_인계에서_멈춘다` 하나로 빨갰다(10775 통과, 실행 51768872269). 이 PR은 `.py`를 바꾸지 않았다. `board.run()`은 1이었고 `--confirm-handoff` 안내 줄이 없었다. 원인은 가르지 않았다. 이 커밋의 푸시가 잡을 새로 돌린다.
 - 이름을 바꾼 뒤 `mutate.py --check`(field 표 12개), `pnpm -C web typecheck`·`lint`, prettier 통과. 디자인 시스템 확인: 웹에서 고친 것 없음.
+
+## 인계 (커밋 뒤, PR 784 반영)
+
+- 커밋 `bd48d15c`(이름 변경, 일지, 대기열 두 항목)이 pre-commit을 통과했다(805초, 다시 돌리지 않았다). 그 앞은 `origin/dev`를 합친 `7884ba40`이다. 슬롯은 반납했다. 둘 다 아직 푸시하지 않았다.
+- PR 본문은 새 함수 이름과 CodeRabbit 한도 문단까지 고쳤다. PR 코멘트 둘은 아직 남기지 않았다: CodeRabbit이 한도라 리뷰가 없었다는 것, claude-review의 둘째 Nit(`isShown`과 `violations.ts`의 조건)을 두는 이유(위 "PR 784 반영 세션").
+- 인계 계기가 `커밋 뒤`에 와 `handoff.md`대로 넘긴다. 세션 제목은 넘기기 전 `feature/10-site-picks-a-login-server` 였다.
+
+```
+다음 작업: .scratch/portal-login-admin/issues/10-site-picks-a-login-server.md. 사이트에서 로그인 서버를 고른다
+다음 단계: PR 반영·병합
+어디서: 새 세션. git worktree list에서 그 브랜치가 체크아웃된 자리를 찾아 워크트리면 EnterWorktree(path)로 들어가고 주 체크아웃이면 거기서 잇는다
+시작 프롬프트: /implement .scratch/portal-login-admin/issues/10-site-picks-a-login-server.md
+브랜치: feature/10-site-picks-a-login-server
+모델: Sonnet 5.6 / high. 2의 잇는 지시문
+읽을 것: docs/journal/2026-12-25-1455-site-picks-a-login-server.md
+이어받을 상태: 인계: 커밋 뒤. 커밋 bd48d15c까지 했고 아직 푸시하지 않았다. https://github.com/njh6803/agent-os/pull/784 (base dev)가 열려 있으니 푸시와 merge.md 2(봇 회차)부터 한다. 첫 회차의 지적은 처리했고 CodeRabbit은 두 번 한도에 걸려 병합을 기다리지 않기로 했다. 남길 PR 코멘트 둘이 일지 "인계 (커밋 뒤, PR 784 반영)"에 있다. 그 뒤 병합, 뒷정리, 다음 작업 지시문이다. 일지에 커밋하지 않은 이 인계 기록이 있으니 마지막 봇 회차의 커밋에 싣고, 고친 것이 없으면 일지만 실어 푸시한다. 무거운 실행(pytest, vitest, 커밋, 변이, e2e, 사진 비교. 서브에이전트 것도 포함)은 "커밋 실패 중재 처리" 세션(local_617377f8-ccf1-44d9-96f4-1f02ffebb2a0)에 "슬롯 요청"(예상 시간 함께)을 보내 "[커밋 시작]"이나 "[선택 시험 시작]"을 받은 뒤 돌리고 "슬롯 반납"(성공 여부, 해시, 걸린 시간)을 보낸다. 공용 agent-os-test-postgres 컨테이너는 내리지 않는다. 티켓 08은 다른 세션(feature/08-login-server-edit-screen)이 진행 중이고 같은 위젯 관리 화면을 고친다. 일지는 docs/journal/2026-12-25-1455-site-picks-a-login-server.md
+확인할 선행 조건: 없음
+이번 요청 범위: PR과 병합까지
+```
+
+open-session을 부른다 2026-12-25T11:11:47Z
+
+## PR 784 반영 세션 2
+
+> 사용자: `.claude/skills/implement/SKILL.md 를 읽어 그대로 따른다. (…) 인자: .scratch/portal-login-admin/issues/10-site-picks-a-login-server.md` 와 위 "인계 (커밋 뒤, PR 784 반영)"의 지시문.
+
+- 인계 기록이 커밋되지 않은 채라, 일지만 담은 커밋을 먼저 만들어 앞의 커밋들과 한 번에 푸시한다. 나중에 일지만 따로 푸시하면 claude-review가 한 번 더 돈다(`next-session` merge.md "병합 전" 4).
