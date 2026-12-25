@@ -78,11 +78,11 @@ expect = "red"
 expect_output = ["expected '-' to be ''"]
 
 [[mutation.edit]]
-file = "web/apps/widget-admin-ui/components/organisms/SiteList.tsx"
-old = '''  if (site.last_changed_at === null) {
+file = "web/apps/widget-admin-ui/components/molecules/LastChanged.tsx"
+old = '''  if (at === null) {
     return null;
   }'''
-new = '''  if (site.last_changed_at === null) {
+new = '''  if (at === null) {
     return <>-</>;
   }'''
 
@@ -94,7 +94,7 @@ expect = "red"
 expect_output = ['Received: "/sites/a b/c"']
 
 [[mutation.edit]]
-file = "web/apps/widget-admin-ui/components/organisms/SiteList.tsx"
+file = "web/apps/widget-admin-ui/lib/paths.ts"
 old = '''  return `/sites/${encodeURIComponent(name)}`;'''
 new = '''  return `/sites/${name}`;'''
 

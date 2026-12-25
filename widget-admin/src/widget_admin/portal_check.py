@@ -30,6 +30,7 @@ from typing import Annotated, Literal
 import httpx2
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
+from widget_admin.errors import PortalUnavailable
 from widget_admin.operator_login import parse_agent_os_url
 from widget_admin.settings import Assurance
 
@@ -38,6 +39,8 @@ PORTAL_URL_ENV = "WIDGET_ADMIN_PORTAL_URL"
 PORTAL_TIMEOUT_SECONDS = 2.0
 # 위젯 테스트 페이지의 서버가 이 길을 내는 경로. `/portal/` 밖이라 프록시가 밖으로 내지 않는다.
 SITE_OPENNESS_PATH = "/internal/site-openness"
+LOGIN_SERVER_SECRET_PATH = "/internal/login-server-secret"
+LOGIN_SERVER_STATES_PATH = "/internal/login-server-states"
 
 
 def parse_portal_url(text: str) -> str | None:
@@ -142,7 +145,7 @@ class LoginServerSecretAnswer(BaseModel):
 
     model_config = ConfigDict(extra="forbid", frozen=True, hide_input_in_errors=True)
 
-    client_secret_sealed: str = Field(repr=False)
+    client_secret_sealed: str = Field(min_length=1, repr=False)
 
 
 class LoginServerToCheck(BaseModel):
@@ -193,7 +196,7 @@ def _refusing_jar() -> CookieJar:
 
 
 class PortalCheck:
-    """위젯 테스트 페이지의 서버에 사이트가 열리는지 묻는 클라이언트. 아무것도 기억하지 않는다."""
+    """위젯 테스트 페이지의 서버의 안쪽 길 셋을 부르는 클라이언트. 아무것도 기억하지 않는다."""
 
     def __init__(self, base_url: str | None, *, timeout: float) -> None:
         self._base_url = base_url
@@ -209,6 +212,64 @@ class PortalCheck:
         found = {} if answer is None else {item.name: item.openness for item in answer.sites}
         return {site.name: found.get(site.name, _UNKNOWN) for site in sites}
 
+    async def sealed_secret(self, *, issuer: str, client_id: str, client_secret: str) -> str:
+        """비밀 값을 발급자와 클라이언트 식별자에 묶어 암호화한 글. 얻지 못하면 `PortalUnavailable`.
+
+        오류에는 종류만 남는다. 원래 예외는 주소나 받은 글을 담을 수 있어 잇지 않는다.
+        """
+        request = LoginServerSecretRequest(
+            issuer=issuer, client_id=client_id, client_secret=client_secret
+        )
+        answer = await self._required(LOGIN_SERVER_SECRET_PATH, request, LoginServerSecretAnswer)
+        return answer.client_secret_sealed
+
+    async def login_server_addresses(self) -> AddressTemplates:
+        """회사에 등록할 주소의 틀. 얻지 못하면 `PortalUnavailable`. 이름을 바꾸는 저장은 이것이
+        있어야 한다. 상태의 길로 묻고 항목은 싣지 않는다."""
+        request = LoginServerStatesRequest(login_servers=[])
+        answer = await self._required(LOGIN_SERVER_STATES_PATH, request, LoginServerStatesAnswer)
+        return answer.addresses
+
+    async def _required[Answer: BaseModel](
+        self, path: str, request: BaseModel, model: type[Answer]
+    ) -> Answer:
+        """답이 꼭 있어야 하는 물음. 얻지 못하면 종류만 담은 `PortalUnavailable` 이다."""
+        if self._base_url is None:
+            raise PortalUnavailable("no_address")
+        try:
+            response = await self._post(self._base_url, path, request.model_dump_json())
+        except (httpx2.TimeoutException, TimeoutError):
+            raise PortalUnavailable("timeout") from None
+        except (httpx2.HTTPError, OSError):
+            raise PortalUnavailable("unreachable") from None
+        if response.status_code != 200:
+            raise PortalUnavailable("bad_status")
+        try:
+            return model.model_validate_json(response.content)
+        except ValidationError:
+            raise PortalUnavailable("bad_answer") from None
+
+    async def login_server_states(
+        self, items: Sequence[LoginServerToCheck]
+    ) -> LoginServerStatesAnswer | None:
+        """풀리지 않는 항목과 등록할 주소의 틀. 묻지 못하면 `None` 이고 아무것도 남기지 않는다.
+
+        항목이 없어도 묻는다. 등록 화면이 회사에 등록할 주소를 보여야 하기 때문이다.
+        """
+        if self._base_url is None:
+            return None
+        body = LoginServerStatesRequest(login_servers=list(items)).model_dump_json()
+        try:
+            response = await self._post(self._base_url, LOGIN_SERVER_STATES_PATH, body)
+        except (httpx2.HTTPError, TimeoutError, OSError):
+            return None
+        if response.status_code != 200:
+            return None
+        try:
+            return LoginServerStatesAnswer.model_validate_json(response.content)
+        except ValidationError:
+            return None
+
     async def close(self) -> None:
         if self._client is not None:
             await self._client.aclose()
@@ -222,18 +283,19 @@ class PortalCheck:
             )
         return self._client
 
+    async def _post(self, base_url: str, path: str, body: str) -> httpx2.Response:
+        # 클라이언트의 제한 시간은 단계마다 걸리므로, 호출 전체에 따로 건다.
+        async with asyncio.timeout(self._timeout):
+            return await self._http(base_url).post(
+                path, content=body, headers={"Content-Type": "application/json"}
+            )
+
     async def _ask(self, sites: Sequence[SiteToCheck]) -> SiteOpennessAnswer | None:
         if self._base_url is None:
             return None
         body = SiteOpennessRequest(sites=list(sites)).model_dump_json()
         try:
-            # 클라이언트의 제한 시간은 단계마다 걸리므로, 호출 전체에 따로 건다.
-            async with asyncio.timeout(self._timeout):
-                response = await self._http(self._base_url).post(
-                    SITE_OPENNESS_PATH,
-                    content=body,
-                    headers={"Content-Type": "application/json"},
-                )
+            response = await self._post(self._base_url, SITE_OPENNESS_PATH, body)
         except (httpx2.HTTPError, TimeoutError, OSError):
             return None
         if response.status_code != 200:

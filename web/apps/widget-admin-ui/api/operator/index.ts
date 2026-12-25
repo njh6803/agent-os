@@ -6,6 +6,15 @@ import { operatorClient, sendOperator } from "./session";
 
 export { onSessionVerdict, sendOperator, operatorClient, type SessionVerdict } from "./session";
 export { readSites, type SiteSummary } from "./sites";
+export {
+  readLoginServers,
+  registerLoginServer,
+  type LoginServer,
+  type LoginServerAddresses,
+  type LoginServerCreate,
+  type LoginServerList,
+  type RegisterLoginServerResult,
+} from "./loginServers";
 
 /**
  * 지금 누구인지의 답. 로그인하지 않은 것과 로그인을 확인하지 못한 것은 실패가 아니라 이 답의 갈래다. 확인하지 못한 것을 로그인하지

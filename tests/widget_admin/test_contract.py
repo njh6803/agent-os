@@ -10,6 +10,7 @@ from __future__ import annotations
 import importlib.metadata
 import json
 
+import pytest
 from tools.export_widget_admin_openapi import OPENAPI_PATH, document
 
 PATH = "/widget-settings/{site}"
@@ -62,7 +63,7 @@ def test_판_표시는_필수_정수이고_한_값으로_못_박히지_않는다
     assert version == {"title": "Schema Version", "type": "integer"}
 
 
-def test_오류_코드의_어휘는_일곱이고_거절_한_줄은_까닭과_사이트를_필수로_싣는다() -> None:
+def test_오류_코드의_어휘는_여덟이고_거절_한_줄은_까닭과_사이트를_필수로_싣는다() -> None:
     schemas = _committed()["components"]["schemas"]
     violation = schemas["Violation"]
 
@@ -73,6 +74,7 @@ def test_오류_코드의_어휘는_일곱이고_거절_한_줄은_까닭과_사
         "not_found",
         "conflict",
         "service_unavailable",
+        "portal_unavailable",
         "internal_error",
     ]
     assert set(violation["required"]) == {"field", "message", "reason", "site"}
@@ -87,6 +89,7 @@ def test_오류_코드의_어휘는_일곱이고_거절_한_줄은_까닭과_사
         "url_userinfo",
         "name_taken",
         "issuer_taken",
+        "out_of_range",
     ]
 
 
@@ -98,10 +101,15 @@ OPERATOR_OPERATIONS = {
     ("/operator/sites/{name}", "get"): "read_site",
     ("/operator/sites/{name}", "put"): "update_site",
     ("/operator/sites/{name}", "delete"): "delete_site",
+    ("/operator/login-servers", "get"): "list_login_servers",
+    ("/operator/login-servers", "post"): "create_login_server",
+    ("/operator/login-servers/{name}", "get"): "read_login_server",
+    ("/operator/login-servers/{name}", "put"): "update_login_server",
+    ("/operator/login-servers/{name}", "delete"): "delete_login_server",
 }
 
 
-def test_운영자용_경로는_누구인지와_갱신과_사이트_다섯이다() -> None:
+def test_운영자용_경로는_누구인지와_갱신과_사이트_다섯과_로그인_서버_다섯이다() -> None:
     paths = _committed()["paths"]
     operator = {
         (path, method): operation["operationId"]
@@ -160,8 +168,37 @@ def test_사이트_경로의_응답_갈래와_에러_문서가_계약에_있다(
             assert schema == {"$ref": "#/components/schemas/ErrorEnvelope"}
 
 
-def test_지우기는_저장_번호를_질의_인자로_필수로_받는다() -> None:
-    parameters = _committed()["paths"]["/operator/sites/{name}"]["delete"]["parameters"]
+def test_로그인_서버_경로의_응답_갈래가_계약에_있다() -> None:
+    paths = _committed()["paths"]
+    read = {"200", "401", "403", "500", "503"}
+    expected = {
+        ("/operator/login-servers", "get"): read,
+        ("/operator/login-servers", "post"): {"201", "401", "403", "422", "500", "502", "503"},
+        ("/operator/login-servers/{name}", "get"): read | {"404", "422"},
+        ("/operator/login-servers/{name}", "put"): read | {"404", "409", "422", "502"},
+        ("/operator/login-servers/{name}", "delete"): {
+            "204",
+            "401",
+            "403",
+            "404",
+            "409",
+            "422",
+            "500",
+            "503",
+        },
+    }
+
+    for (path, method), statuses in expected.items():
+        responses = paths[path][method]["responses"]
+        assert set(responses) == statuses
+        for status in statuses - {"200", "201", "204"}:
+            schema = responses[status]["content"]["application/json"]["schema"]
+            assert schema == {"$ref": "#/components/schemas/ErrorEnvelope"}
+
+
+@pytest.mark.parametrize("path", ["/operator/sites/{name}", "/operator/login-servers/{name}"])
+def test_지우기는_저장_번호를_질의_인자로_필수로_받는다(path: str) -> None:
+    parameters = _committed()["paths"][path]["delete"]["parameters"]
     query = {item["name"]: item for item in parameters if item["in"] == "query"}
 
     assert set(query) == {"save_number"}

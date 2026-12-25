@@ -2,16 +2,17 @@
 
 `agent_os.http.errors` 의 사본이고 봉투의 네 필드 `{code, message, violations, request_id}` 가 같다.
 두 설치 묶음은 서로를 import 하지 않으므로 사본을 둔다. 사본은 위젯 관리 서버가 쓰는 만큼만 든다.
-면이 하나이고 core 의 예외가 없어, 표는 예외 셋(프레임워크의 HTTP 예외, 요청 검증 오류, 그 밖)만
-가른다. `code` 의 어휘는 일곱이고 표 안의 상태 코드와 1:1 이다. 같은 상태 코드에는 Agent OS 와 같은
-글자를 쓴다(`unauthorized` 401, `forbidden` 403, `invalid_request` 422, `not_found` 404,
-`conflict` 409, `internal_error` 500). Agent OS 에 없는 503 만 새 글자 `service_unavailable` 이다.
-표 밖의 상태 코드는 계열로 접는다(5xx 는 `internal_error`, 그 밖의 4xx 는 `invalid_request`).
+면이 하나이고 core 의 예외가 없어, 표는 프레임워크의 예외 둘(HTTP 예외, 요청 검증 오류)과 이
+서버의 예외 둘(`RejectedValues`, `PortalUnavailable`), 그 밖만 가른다. `code` 의 어휘는 여덟이고 표
+안의 상태 코드와 1:1 이다. 같은 상태 코드에는 Agent OS 와 같은 글자를 쓴다(`unauthorized` 401,
+`forbidden` 403, `invalid_request` 422, `not_found` 404, `conflict` 409, `internal_error` 500).
+Agent OS 에 없는 502 와 503 은 새 글자 `portal_unavailable` 과 `service_unavailable` 이다. 표 밖의
+상태 코드는 계열로 접는다(5xx 는 `internal_error`, 그 밖의 4xx 는 `invalid_request`).
 
 **거절 한 줄(`Violation`)은 Agent OS 의 사본에서 칸 둘이 갈라졌다.** 늘 있는 `reason`(까닭의 이름,
-여덟 값의 닫힌 목록)과, 발급자가 겹쳤을 때만 값이 있고 그 밖에는 `None` 인 `site` 다. 프레임워크가
+아홉 값의 닫힌 목록)과, 발급자가 겹쳤을 때만 값이 있고 그 밖에는 `None` 인 `site` 다. 프레임워크가
 요청의 형을 보다 낸 어긋남(422)은 형의 어긋남만 모아 `reason` 을 `malformed`, `site` 를 `None` 으로
-낸다. 글자 수와 꼴과 겹침을 보는 검사는 그것을 짓는 티켓이 더한다.
+낸다. 글자 수와 꼴과 겹침의 어긋남은 저장 경로의 검사가 `RejectedValues` 로 낸다.
 
 **실패 하나가 기록 한 줄이다.** 봉투를 만드는 것과 기록하는 것을 가른다. 봉투 만들기는 질의라
 부수효과가 없고, 기록은 `AssignRequestId` 가 응답이 나갈 때 한 번 한다. 기록에는 경로도 사이트
@@ -26,7 +27,7 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from enum import StrEnum
-from typing import TextIO
+from typing import Literal, TextIO
 from uuid import uuid4
 
 from fastapi import FastAPI, Request, Response
@@ -47,8 +48,11 @@ UNAUTHORIZED_MESSAGE = "로그인하지 않았다"
 FORBIDDEN_MESSAGE = "이 요청의 출처를 받지 않는다"
 # Agent OS 가 답하지 않아 로그인을 확인하지 못했다는 것의 문구. 로그인하지 않았다는 것과 다르다.
 UNAVAILABLE_MESSAGE = "로그인을 확인하지 못했다"
-# 저장 번호가 다르다는 것의 문구. 다른 운영자가 그사이 같은 사이트를 저장했거나 지우고 다시
-# 등록했다는 말이고, 둘을 가르지 않는다.
+# 위젯 테스트 페이지의 서버에서 저장에 필요한 답(비밀 값의 암호화, 이름을 바꿀 때 주소의 틀)을 얻지
+# 못했다는 것의 문구. 까닭의 종류는 서버 기록에만 남는다.
+PORTAL_UNAVAILABLE_MESSAGE = "위젯 테스트 페이지의 서버가 답하지 않아 저장하지 못했다"
+# 저장 번호가 다르다는 것의 문구. 다른 운영자가 그사이 같은 사이트나 로그인 서버를 저장했거나 지우고
+# 다시 등록했다는 말이고, 둘을 가르지 않는다.
 CONFLICT_MESSAGE = "다른 저장이 먼저 있었다"
 # 없다는 것의 문구. 계약의 404 설명이고 404 는 전부 이 문구 하나다. 등록되지 않은 이름과 꼴이 틀린
 # 이름과 라우터가 찾지 못한 경로가 글자까지 같아야 위젯이 갈래를 가르지 못한다. Agent OS 의 최종
@@ -75,12 +79,14 @@ class ErrorCode(StrEnum):
     NOT_FOUND = "not_found"
     CONFLICT = "conflict"
     SERVICE_UNAVAILABLE = "service_unavailable"
+    PORTAL_UNAVAILABLE = "portal_unavailable"
     INTERNAL_ERROR = "internal_error"
 
 
-# StrEnum 인 이유는 에러 코드와 같다. 이름 여덟은 계약에 고르는 값의 목록으로 박히므로 늘리거나
+# StrEnum 인 이유는 에러 코드와 같다. 이름 아홉은 계약에 고르는 값의 목록으로 박히므로 늘리거나
 # 바꾸는 것은 계약 변경이다. 화면은 모르는 이름을 받으면 요청 실패의 글을 보인다. 값의 뜻은 명세
-# portal-admin "저장할 때의 검사"의 표가 원천이다.
+# portal-admin "저장할 때의 검사"의 표가 원천이고, `out_of_range` 는 명세 portal-login-admin
+# "항목의 칸"의 것이다.
 class Reason(StrEnum):
     """거절 한 줄의 까닭 이름."""
 
@@ -92,6 +98,7 @@ class Reason(StrEnum):
     URL_USERINFO = "url_userinfo"
     NAME_TAKEN = "name_taken"
     ISSUER_TAKEN = "issuer_taken"
+    OUT_OF_RANGE = "out_of_range"
 
 
 # `reason` 과 `site` 에 기본값을 두지 않는 까닭은 봉투의 `violations` 와 같다. 기본값이 있으면
@@ -147,6 +154,18 @@ class RejectedValues(Exception):
         self.violations = tuple(violations)
 
 
+# 암호화를 맡기지 못한 까닭의 종류. 서버 기록에는 이 낱말만 남고 주소와 받은 글은 남지 않는다.
+PortalFailureKind = Literal["no_address", "timeout", "unreachable", "bad_status", "bad_answer"]
+
+
+class PortalUnavailable(Exception):
+    """위젯 테스트 페이지의 서버에서 쓸 수 있는 답을 얻지 못해 저장할 수 없다. 502 로 낸다."""
+
+    def __init__(self, kind: PortalFailureKind) -> None:
+        super().__init__(kind)
+        self.kind = kind
+
+
 @dataclass(frozen=True)
 class _Failure:
     """예외 하나가 밖에서 어떻게 보이는가. 상태 코드와 문구와 형식 오류와 헤더가 한 항목이다.
@@ -168,6 +187,7 @@ _CODE_BY_STATUS = {
     409: ErrorCode.CONFLICT,
     422: ErrorCode.INVALID_REQUEST,
     500: ErrorCode.INTERNAL_ERROR,
+    502: ErrorCode.PORTAL_UNAVAILABLE,
     503: ErrorCode.SERVICE_UNAVAILABLE,
 }
 
@@ -192,6 +212,8 @@ def failure_for(error: Exception) -> _Failure:
             return _Failure(
                 status=422, message=INVALID_REQUEST_MESSAGE, violations=error.violations
             )
+        case PortalUnavailable():
+            return _Failure(status=502, message=PORTAL_UNAVAILABLE_MESSAGE)
         case _:
             return _Failure(status=500, message=INTERNAL_MESSAGE)
 
@@ -205,6 +227,7 @@ _DESCRIPTIONS = {
     409: CONFLICT_MESSAGE,
     422: INVALID_REQUEST_MESSAGE,
     500: INTERNAL_MESSAGE,
+    502: PORTAL_UNAVAILABLE_MESSAGE,
     503: UNAVAILABLE_MESSAGE,
 }
 
@@ -336,6 +359,7 @@ def install_error_handlers(app: FastAPI) -> None:
     app.add_exception_handler(StarletteHTTPException, handle)
     app.add_exception_handler(RequestValidationError, handle)
     app.add_exception_handler(RejectedValues, handle)
+    app.add_exception_handler(PortalUnavailable, handle)
 
 
 def _answered(request: Request, error: Exception) -> JSONResponse:
@@ -373,6 +397,8 @@ def _detail_of(error: Exception, failure: _Failure) -> str:
         # 코드가 `from` 으로 일부러 이은 원인만 클래스 이름으로 덧붙인다(글은 싣지 않는다).
         causes = _chain(error.__cause__) if error.__cause__ is not None else []
         return " <- ".join([f"{name}: {error.detail}", *(type(item).__name__ for item in causes)])
+    if isinstance(error, PortalUnavailable):
+        return f"{name}: {error.kind}"
     return " <- ".join(type(item).__name__ for item in _chain(error))
 
 

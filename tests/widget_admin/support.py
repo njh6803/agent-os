@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import io
 from collections.abc import AsyncGenerator, Mapping, Sequence
 from contextlib import asynccontextmanager
@@ -16,12 +17,13 @@ from httpx import ASGITransport, AsyncClient, Response
 from sqlalchemy import text
 from tests.postgres_support import plain
 from tests.widget_admin.agent_os_stub import AgentOsStub
+from tests.widget_admin.portal_stub import PortalStub
 from tools.database_for_tests import ScopedDatabase
 
 from widget_admin.database import DatabaseUrl, WidgetAdminDatabase, parse_database_url
 from widget_admin.main import main as real_main
 from widget_admin.operator_login import AgentOsLogin
-from widget_admin.portal_check import PortalCheck
+from widget_admin.portal_check import LOGIN_SERVER_SECRET_PATH, PortalCheck
 from widget_admin.server import create_app
 
 # 시험이 짧게 주는 다시 시도 시간과 시도 하나의 제한 시간. 기본값(30초, 5초)을 쓰면 시험이 느리다.
@@ -153,13 +155,19 @@ async def operator(
     *,
     portal_url: str | None = None,
     portal_timeout: float = PATIENT_ATTEMPT,
+    stderr: io.StringIO | None = None,
 ) -> AsyncGenerator[AsyncClient]:
     """로그인한 운영자의 쿠키를 싣고 Agent OS 대역을 부르는 클라이언트.
 
     위젯 테스트 페이지의 서버의 주소를 주면 사이트의 열림을 그 주소에 묻고, 주지 않으면 묻지 않는다.
+    앱이 남기는 실패 줄을 보려면 `stderr` 를 준다.
     """
     async with client_for(
-        opened, agent_os_url=agent_os.url, portal_url=portal_url, portal_timeout=portal_timeout
+        opened,
+        stderr,
+        agent_os_url=agent_os.url,
+        portal_url=portal_url,
+        portal_timeout=portal_timeout,
     ) as client:
         client.headers.update(OPERATOR_HEADERS)
         yield client
@@ -175,6 +183,103 @@ async def replace(
 ) -> Response:
     """사이트 고치기를 부른다."""
     return await client.put(f"{SITES}/{name}", json={**body, "save_number": save_number})
+
+
+LOGIN_SERVERS = "/operator/login-servers"
+
+
+def login_server_body(**overrides: object) -> dict[str, object]:
+    """로그인 서버를 등록하는 요청의 본문. 등록 화면이 채우는 처음 값과 회사에서 받은 값 셋이다."""
+    body: dict[str, object] = {
+        "name": "corp",
+        "method": "oidc",
+        "issuer": "https://idp.example.test",
+        "client_id": "agent-os-portal",
+        "client_secret": "registered-secret",
+        "client_auth": "basic",
+        "subject_claim": "sub",
+        "scopes": ["openid", "profile"],
+        "session": "fixed",
+        "session_minutes": 480,
+        "logout": "local",
+    }
+    return {**body, **overrides}
+
+
+async def register_login_server(client: AsyncClient, **overrides: object) -> Response:
+    """로그인 서버 등록을 부른다."""
+    return await client.post(LOGIN_SERVERS, json=login_server_body(**overrides))
+
+
+def login_server_update_body(item: Mapping[str, object], **overrides: object) -> dict[str, object]:
+    """등록한 값 그대로의 고치기 본문. 비밀 값은 비우고(`null`) `item` 의 저장 번호를 싣는다."""
+    return {
+        **login_server_body(client_secret=None),
+        "save_number": item["save_number"],
+        **overrides,
+    }
+
+
+async def update_login_server(
+    client: AsyncClient, current: str, item: Mapping[str, object], /, **overrides: object
+) -> Response:
+    """`current` 이름의 로그인 서버 고치기를 부른다. 덮어쓸 칸의 `name` 은 새 이름이다."""
+    body = login_server_update_body(item, **overrides)
+    return await client.put(f"{LOGIN_SERVERS}/{current}", json=body)
+
+
+async def remove_login_server(client: AsyncClient, name: str, save_number: object) -> Response:
+    """로그인 서버 지우기를 부른다."""
+    return await client.delete(f"{LOGIN_SERVERS}/{name}", params={"save_number": str(save_number)})
+
+
+async def registered_login_server(client: AsyncClient, **overrides: object) -> Mapping[str, object]:
+    """항목을 하나 등록하고 그 답의 `login_server` 를 돌려준다."""
+    response = await register_login_server(client, **overrides)
+    assert response.status_code == 201
+    return response.json()["login_server"]
+
+
+# 저장해 둔 글과 가를 수 있게 새 비밀 값의 암호화에는 다른 글을 답하게 한다.
+SEALED_AGAIN = "v1.sealed-again-by-the-portal-stub"
+
+
+async def until_asked_for_secret(portal: PortalStub) -> None:
+    """대역이 암호화 요청을 받을 때까지 기다린다. 받지 못하면 `GENEROUS` 뒤에 실패한다."""
+    async with asyncio.timeout(GENEROUS):
+        while not portal.calls_to(LOGIN_SERVER_SECRET_PATH):
+            await asyncio.sleep(0.02)
+
+
+# `login_servers` 에 곧바로 넣는 줄의 값. 시험의 처음 값은 등록 경로로 넣고, 이것은 등록 경로를
+# 거칠 수 없는 자리에서만 쓴다(표의 제약, 바꾼 기록이 없는 줄, 암호화를 맡긴 사이에 끼어드는 다른
+# 쓰기가 그런 자리다). 저장 번호는 수열이 줄마다 채운다.
+LOGIN_SERVER_ROW: Mapping[str, object] = {
+    "method": "oidc",
+    "issuer": "https://idp.example.test",
+    "client_id": "agent-os-portal",
+    "client_secret_sealed": "v1.row-inserted-by-a-test",
+    "client_auth": "basic",
+    "subject_claim": "sub",
+    "scopes": ["openid", "profile"],
+    "session": "fixed",
+    "session_minutes": 480,
+    "logout": "local",
+}
+
+
+async def insert_login_server(
+    database: ScopedDatabase, name: str, settings: Mapping[str, object] | None = None
+) -> None:
+    """`login_servers` 에 줄 하나를 넣는다. 주지 않은 칸은 `LOGIN_SERVER_ROW` 의 값이다."""
+    values = {"name": name, **LOGIN_SERVER_ROW, **(settings or {})}
+    columns = ", ".join(values)
+    marks = ", ".join(f":{key}" for key in values)
+    async with plain(database) as connection:
+        await connection.execute(
+            text(f"INSERT INTO login_servers ({columns}) VALUES ({marks})"), values
+        )
+        await connection.commit()
 
 
 async def table_count(database: ScopedDatabase, table: str) -> int:
