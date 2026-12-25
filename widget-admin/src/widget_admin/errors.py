@@ -10,7 +10,8 @@ Agent OS 에 없는 502 와 503 은 새 글자 `portal_unavailable` 과 `service
 상태 코드는 계열로 접는다(5xx 는 `internal_error`, 그 밖의 4xx 는 `invalid_request`).
 
 **거절 한 줄(`Violation`)은 Agent OS 의 사본에서 칸 둘이 갈라졌다.** 늘 있는 `reason`(까닭의 이름,
-아홉 값의 닫힌 목록)과, 발급자가 겹쳤을 때만 값이 있고 그 밖에는 `None` 인 `site` 다. 프레임워크가
+열한 값의 닫힌 목록)과, 발급자가 겹쳤을 때와 쓰는 사이트가 있는 로그인 서버를 지울 때만
+값이 있고 그 밖에는 `None` 인 `site` 다. 프레임워크가
 요청의 형을 보다 낸 어긋남(422)은 형의 어긋남만 모아 `reason` 을 `malformed`, `site` 를 `None` 으로
 낸다. 글자 수와 꼴과 겹침의 어긋남은 저장 경로의 검사가 `RejectedValues` 로 낸다.
 
@@ -83,10 +84,10 @@ class ErrorCode(StrEnum):
     INTERNAL_ERROR = "internal_error"
 
 
-# StrEnum 인 이유는 에러 코드와 같다. 이름 아홉은 계약에 고르는 값의 목록으로 박히므로 늘리거나
+# StrEnum 인 이유는 에러 코드와 같다. 이름 열한 개는 계약에 고르는 값의 목록으로 박히므로 늘리거나
 # 바꾸는 것은 계약 변경이다. 화면은 모르는 이름을 받으면 요청 실패의 글을 보인다. 값의 뜻은 명세
-# portal-admin "저장할 때의 검사"의 표가 원천이고, `out_of_range` 는 명세 portal-login-admin
-# "항목의 칸"의 것이다.
+# portal-admin "저장할 때의 검사"의 표가 원천이고, `out_of_range` 와 `unknown_login_server` 와
+# `in_use` 는 명세 portal-login-admin 의 것이다.
 class Reason(StrEnum):
     """거절 한 줄의 까닭 이름."""
 
@@ -99,6 +100,8 @@ class Reason(StrEnum):
     NAME_TAKEN = "name_taken"
     ISSUER_TAKEN = "issuer_taken"
     OUT_OF_RANGE = "out_of_range"
+    UNKNOWN_LOGIN_SERVER = "unknown_login_server"
+    IN_USE = "in_use"
 
 
 # `reason` 과 `site` 에 기본값을 두지 않는 까닭은 봉투의 `violations` 와 같다. 기본값이 있으면

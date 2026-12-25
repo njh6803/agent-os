@@ -114,6 +114,10 @@ test("화면이 글을 정하지 못하는 답은 오류로 옮기지 않는다"
     [violation("agent", "not_url")],
     [violation("notice_full", "bad_format")],
     [violation("agent", "out_of_range")],
+    // 로그인 서버를 고르는 칸이 서기 전(portal-login-admin 10)에는 저장 띠의 요청 실패 글로 알린다.
+    [violation("login_server", "unknown_login_server")],
+    [violation("agent", "unknown_login_server")],
+    [violation("agent", "in_use", "other-site")],
     [{ field: "body", reason: "required", site: null, message: "x" }],
     [violation("agent", "required"), violation("nothing", "required")],
   ];

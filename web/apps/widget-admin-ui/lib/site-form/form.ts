@@ -53,6 +53,10 @@ export interface SiteForm {
   readonly issuer: string;
   /** 위젯 테스트 페이지에 담지 않으면 없다. 담는 사이트를 막 켰을 때도 고른 것이 없다("사이트 하나의 화면과 칸"). */
   readonly assurance: Assurance | null;
+  /**
+   * 사이트가 가리키는 로그인 서버의 이름. 고르는 칸은 아직 없어(portal-login-admin 10) 서버에서 읽은 값을 그대로 되돌려 보낸다.
+   */
+  readonly login_server: string | null;
   readonly report_url: string;
 }
 
@@ -86,6 +90,7 @@ export const FIELD_KEYS: readonly FieldKey[] = [
   "portal_enabled",
   "issuer",
   "assurance",
+  "login_server",
   "report_url",
 ];
 
@@ -212,20 +217,21 @@ export function formOf(site: Site): SiteForm {
     portal_enabled: site.portal_enabled,
     issuer: text(site.issuer),
     assurance: site.assurance,
+    login_server: site.login_server,
     report_url: text(site.report_url),
   };
 }
 
 /**
- * 저장 요청의 본문. 양식의 모든 칸과 화면이 읽은 저장 번호를 한 번에 보낸다. 위젯 테스트 페이지에 담지 않는 사이트의 세 칸(발급자,
- * 신원 확인 방식, 보고서 링크)은 보내지 않고 비운다. 그래서 끄고 저장하면 세 값이 지워진다.
+ * 저장 요청의 본문. 양식의 모든 칸과 화면이 읽은 저장 번호를 한 번에 보낸다. 위젯 테스트 페이지에 담지 않는 사이트의 네 칸(발급자,
+ * 신원 확인 방식, 로그인 서버, 보고서 링크)은 보내지 않고 비운다. 그래서 끄고 저장하면 네 값이 지워진다.
  */
 export function updateOf(form: SiteForm, saveNumber: string): SiteUpdate {
   return { ...valuesOf(form), save_number: saveNumber };
 }
 
 /**
- * 등록 요청의 본문. 저장 요청과 같은 칸에 사이트 이름을 더한 것이다. 새 사이트라 저장 번호가 없다. 담지 않는 사이트의 세 칸을
+ * 등록 요청의 본문. 저장 요청과 같은 칸에 사이트 이름을 더한 것이다. 새 사이트라 저장 번호가 없다. 담지 않는 사이트의 네 칸을
  * 비우는 규칙도 저장 요청과 같다.
  */
 export function createOf(form: SiteForm): SiteCreate {
@@ -259,6 +265,7 @@ function valuesOf(form: SiteForm): Omit<SiteUpdate, "save_number"> {
     portal_enabled: portal,
     issuer: portal ? form.issuer : null,
     assurance: portal ? form.assurance : null,
+    login_server: portal ? form.login_server : null,
     report_url: portal ? form.report_url : null,
   };
 }
@@ -267,8 +274,8 @@ function sameList(left: readonly string[], right: readonly string[]): boolean {
   return left.length === right.length && left.every((value, index) => value === right[index]);
 }
 
-/** 위젯 테스트 페이지에 담는 사이트에만 있는 칸 셋. */
-const PORTAL_ONLY: readonly FieldKey[] = ["issuer", "assurance", "report_url"];
+/** 위젯 테스트 페이지에 담는 사이트에만 있는 칸 넷. */
+const PORTAL_ONLY: readonly FieldKey[] = ["issuer", "assurance", "login_server", "report_url"];
 
 function differs(key: FieldKey, saved: SiteForm, current: SiteForm): boolean {
   if (key === "example_questions") {
@@ -279,7 +286,7 @@ function differs(key: FieldKey, saved: SiteForm, current: SiteForm): boolean {
 
 /**
  * 바뀐 칸. 지금 값이 마지막으로 저장한 값과 다른 칸이다. 고쳤다가 되돌려 놓은 칸은 바뀐 칸이 아니고, 예시 질문은 목록 전체가 한
- * 칸이다. 위젯 테스트 페이지에 담지 않는 사이트의 세 칸은 보이지 않는 칸이라 세지 않는다.
+ * 칸이다. 위젯 테스트 페이지에 담지 않는 사이트의 네 칸은 보이지 않는 칸이라 세지 않는다.
  */
 export function changedFields(saved: SiteForm, current: SiteForm): ReadonlySet<FieldKey> {
   return new Set(

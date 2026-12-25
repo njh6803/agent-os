@@ -61,7 +61,7 @@ def test_오류_코드의_어휘는_여덟이고_글자가_정해져_있다() ->
     assert len(ErrorCode) == 8
 
 
-def test_까닭의_이름은_아홉이고_글자가_정해져_있다() -> None:
+def test_까닭의_이름은_열하나이고_글자가_정해져_있다() -> None:
     assert [reason.value for reason in Reason] == [
         "required",
         "bad_format",
@@ -72,6 +72,8 @@ def test_까닭의_이름은_아홉이고_글자가_정해져_있다() -> None:
         "name_taken",
         "issuer_taken",
         "out_of_range",
+        "unknown_login_server",
+        "in_use",
     ]
 
 

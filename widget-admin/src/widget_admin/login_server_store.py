@@ -12,6 +12,11 @@
 남기고, 읽어 온 글은 모델을 글로 찍어도 보이지 않게 한다. 데이터베이스의 제약 위반 글에는 줄의 값이
 들 수 있어 예외의 글을 기록에 싣지 않는다(`errors` 가 클래스 이름만 싣는다).
 
+**이름 바꾸기와 지우기는 항목의 줄을 잠근 다음 그 항목을 쓰는 사이트를 본다.** 이름 바꾸기는 쓰는
+사이트의 줄을 이름 차례로 잠그고, 항목의 이름을 바꾼 뒤(외래 키가 사이트의 값을 따라 바꾼다)
+사이트의 주소와 저장 번호와 기록을 고친다(`site_store.follow_rename`). 지우기는 쓰는 사이트가
+있으면 `in_use` 로 거절한다.
+
 **바꾼 기록은 저장과 같은 트랜잭션에서 남긴다.** 계정 이름은 로그인 확인이 Agent OS 에서 받은
 것이다.
 """
@@ -30,8 +35,14 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 from widget_admin.database import WidgetAdminDatabase, constraint_of
 from widget_admin.errors import Reason, RejectedValues
 from widget_admin.login_server_models import LoginServerFields
-from widget_admin.login_server_rules import rejection
-from widget_admin.site_store import SaveNumberMismatch
+from widget_admin.login_server_rules import rejection, used_by
+from widget_admin.portal_check import AddressTemplates
+from widget_admin.site_store import (
+    SaveNumberMismatch,
+    follow_rename,
+    lock_sites_using,
+    sites_using,
+)
 
 FIELD_NAMES: tuple[str, ...] = tuple(LoginServerFields.model_fields)
 _FIELD_LIST = ", ".join(FIELD_NAMES)
@@ -183,6 +194,27 @@ async def _write(
     await _log(connection, account, after.name, "update", changes)
 
 
+async def _apply(
+    connection: AsyncConnection,
+    account: str,
+    before: LoginServerFields,
+    after: LoginServerFields,
+    client_secret_sealed: str | None,
+    addresses: AddressTemplates | None,
+) -> None:
+    """잠근 항목에 고친 값을 쓴다. 이름을 바꾸면 쓰는 사이트의 줄을 먼저 잠그고, 항목을 고친 뒤
+    사이트의 주소와 저장 번호와 기록을 고친다. 순서를 바꾸면 사이트의 이전 값에 옛 이름이 남지
+    않는다."""
+    if after.name == before.name:
+        await _write(connection, account, before, after, client_secret_sealed)
+        return
+    if addresses is None:
+        raise RuntimeError("주소의 틀 없이 이름을 바꾸려 했다")
+    users = await lock_sites_using(connection, before.name)
+    await _write(connection, account, before, after, client_secret_sealed)
+    await follow_rename(connection, account, users, after.name, addresses)
+
+
 async def _stored(connection: AsyncConnection, name: str) -> StoredLoginServer:
     """같은 트랜잭션에서 방금 쓴 항목을 읽는다."""
     row = (await connection.execute(_READ, {"name": name})).mappings().one()
@@ -242,26 +274,32 @@ class LoginServerStore:
         save_number: str,
         fields: LoginServerFields,
         client_secret_sealed: str | None,
+        addresses: AddressTemplates | None,
     ) -> StoredLoginServer:
         """항목의 값을 통째로 바꾼다. `name` 은 지금 이름이고 `fields.name` 이 다르면 이름 바꾸기다.
 
-        `client_secret_sealed` 가 `None` 이면 저장해 둔 글을 그대로 둔다. 바뀐 칸이 없으면 아무것도
-        쓰지 않는다. 글을 주면 저장해 둔 값과 같은 비밀 값이어도 바뀐 저장이다. 그 이름의 줄이
-        없으면 `LoginServerNotFound`, 저장 번호가 다르면 `SaveNumberMismatch`, 새 이름이 그사이
+        이름을 바꾸면 `addresses`(등록할 주소의 틀)가 있어야 하고, 그 항목을 쓰는 사이트를 함께
+        고친다. `client_secret_sealed` 가 `None` 이면 저장해 둔 글을 그대로 둔다. 바뀐 칸이 없으면
+        아무것도 쓰지 않는다. 글을 주면 저장해 둔 값과 같은 비밀 값이어도 바뀐 저장이다. 그 이름의
+        줄이 없으면 `LoginServerNotFound`, 저장 번호가 다르면 `SaveNumberMismatch`, 새 이름이 그사이
         쓰였으면 `RejectedValues` 다.
         """
         try:
             async with self._database.transaction() as connection:
                 before = await _locked(connection, name, save_number)
-                await _write(connection, account, before, fields, client_secret_sealed)
+                await _apply(connection, account, before, fields, client_secret_sealed, addresses)
                 return await _stored(connection, fields.name)
         except IntegrityError as error:
             raise _taken(error) from error
 
     async def delete(self, account: str, name: str, save_number: str) -> None:
         """항목을 지운다. 암호화한 글도 함께 없어지고 바꾼 기록은 남는다. 그 이름의 줄이 없으면
-        `LoginServerNotFound`, 저장 번호가 다르면 `SaveNumberMismatch` 다."""
+        `LoginServerNotFound`, 저장 번호가 다르면 `SaveNumberMismatch`, 쓰는 사이트가 있으면
+        `RejectedValues` 다."""
         async with self._database.transaction() as connection:
             before = await _locked(connection, name, save_number)
+            users = await sites_using(connection, name)
+            if users:
+                raise RejectedValues([used_by(site) for site in users])
             await connection.execute(_DELETE, {"name": name})
             await _log(connection, account, name, "delete", _present(before, "before"))

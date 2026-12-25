@@ -90,6 +90,8 @@ def test_오류_코드의_어휘는_여덟이고_거절_한_줄은_까닭과_사
         "name_taken",
         "issuer_taken",
         "out_of_range",
+        "unknown_login_server",
+        "in_use",
     ]
 
 
@@ -206,11 +208,11 @@ def test_지우기는_저장_번호를_질의_인자로_필수로_받는다(path
     assert query["save_number"]["schema"]["type"] == "string"
 
 
-def test_사이트의_모델은_본문의_스물네_칸과_저장_번호를_글자로_싣는다() -> None:
+def test_사이트의_모델은_본문의_스물다섯_칸과_저장_번호를_글자로_싣는다() -> None:
     schemas = _committed()["components"]["schemas"]
     fields = set(schemas["SiteCreate"]["properties"]) - {"name"}
 
-    assert len(fields) == 24
+    assert len(fields) == 25
     assert set(schemas["SiteUpdate"]["properties"]) == fields | {"save_number"}
     assert set(schemas["Site"]["properties"]) == fields | {
         "name",

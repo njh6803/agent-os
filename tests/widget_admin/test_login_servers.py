@@ -19,11 +19,10 @@ from tests.widget_admin.portal_stub import SEALED, PortalStub, Raw, address_temp
 from tests.widget_admin.support import (
     GENEROUS,
     LOGIN_SERVERS,
-    SITE_SAVE_SETTINGS,
     insert_login_server,
-    insert_site,
     login_server_body,
     operator,
+    portal_body,
     register,
     register_login_server,
     site_body,
@@ -172,20 +171,19 @@ async def test_없는_이름과_꼴이_틀린_이름의_읽기는_404다(
 
 
 async def test_그_항목을_쓰는_사이트의_이름이_이름_순으로_온다(
-    database: ScopedDatabase,
-    opened: WidgetAdminDatabase,
-    agent_os: AgentOsStub,
-    portal: PortalStub,
+    opened: WidgetAdminDatabase, agent_os: AgentOsStub, portal: PortalStub
 ) -> None:
-    using = {**SITE_SAVE_SETTINGS, "login_server": "corp"}
-
     async with operator(opened, agent_os, portal_url=portal.url) as client:
         for name in ("corp", "other"):
             assert (await register_login_server(client, name=name)).status_code == 201
-        # 사이트가 항목을 가리키게 하는 저장 경로는 아직 없어 표에 직접 넣는다.
-        await insert_site(database, "zeta", {**using, "issuer": "https://z.example.test"})
-        await insert_site(database, "acme", {**using, "issuer": "https://a.example.test"})
-        await insert_site(database, "nothing", {})
+        for site in ("zeta", "acme"):
+            body = portal_body(
+                assurance="login",
+                issuer=f"https://{site}.example.test",
+                login_server="corp",
+            )
+            assert (await register(client, site, body)).status_code == 201
+        assert (await register(client, "nothing", site_body())).status_code == 201
         listed = (await client.get(LOGIN_SERVERS)).json()["login_servers"]
         corp = await read(client, "corp")
 

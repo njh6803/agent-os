@@ -105,8 +105,12 @@ function fieldText(key: TextKey, violation: Violation): string | null {
         : null;
     case "name_taken":
       return key === "name" ? NAME_TAKEN_TEXT : null;
-    // `out_of_range` 는 로그인 서버의 유지 시간에만 나는 까닭이라 사이트의 글 칸에는 어울리지 않는다.
+    // `out_of_range` 는 로그인 서버의 유지 시간에, `in_use` 는 로그인 서버를 지울 때만 나는 까닭이라 사이트의 글 칸에는
+    // 어울리지 않는다. `unknown_login_server` 의 칸(`login_server`)은 고르는 칸이 아직 없어 글 칸이 아니고, 저장 띠의
+    // 요청 실패 글로 알린다.
     case "out_of_range":
+    case "unknown_login_server":
+    case "in_use":
     case "malformed":
       return null;
   }
