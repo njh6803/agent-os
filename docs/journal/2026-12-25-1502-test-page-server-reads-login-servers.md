@@ -206,5 +206,30 @@ open-session을 부른다 2026-12-25T08:20:58Z
 
 - 이 병합 뒤 이 기능에서 새로 열 티켓은 없다. 08(`feature/08-login-server-edit-screen` 세션)과 10(`feature/10-site-picks-a-login-server` 세션)은 이미 돌고 있다. 09는 08을, 11과 12는 10을, 13은 09·11·12를 기다린다. 12의 다른 막힘인 05는 이 PR로 풀린다.
 - 12는 10이 병합되면 열 수 있다. 10을 병합한 세션이 결정표로 낸다.
-- 08 워크트리가 `.scratch/portal-login-admin/probes/README.md`를 함께 고치고 있어, 08이 `dev`를 합칠 때 글자 충돌이 날 수 있다.
+- 08과 10 워크트리가 `.scratch/portal-login-admin/probes/README.md`를 함께 고치고 있어(`tools/sibling_overlap.py`의 출력), 그 브랜치들이 `dev`를 합칠 때 글자 충돌이 날 수 있다.
 - 병합 뒤 주 체크아웃 미갱신: 루트는 dev.
+
+## 인계 (커밋 뒤, 병합 세션)
+
+이 세션의 바꾸기 전 제목은 `feature/05-test-page-server-reads-login-servers`다. 첫 메시지 뒤에 사용자가 따로 보낸 지시는 없었고 번복하거나 고친 결정도 없다. 컨텍스트 247,095 토큰에서 인계 계기가 왔다.
+
+```
+다음 작업: .scratch/portal-login-admin/issues/05-test-page-server-reads-login-servers.md. 위젯 테스트 페이지 서버가 로그인 서버를 받아 읽는다
+다음 단계: PR 반영·병합
+어디서: 새 세션. git worktree list에서 그 브랜치가 체크아웃된 자리를 찾아 워크트리면 EnterWorktree(path)로 들어가고 주 체크아웃이면 거기서 잇는다
+시작 프롬프트: /implement .scratch/portal-login-admin/issues/05-test-page-server-reads-login-servers.md
+브랜치: feature/05-test-page-server-reads-login-servers
+모델: Sonnet 5.6 / high. 2의 잇는 지시문
+읽을 것: docs/journal/2026-12-25-1502-test-page-server-reads-login-servers.md
+이어받을 상태: 인계: 커밋 뒤. 일지는 docs/journal/2026-12-25-1502-test-page-server-reads-login-servers.md. 문서 커밋 b6cc6015(병합 회차 기록, 회고, 다음, 대기열 회차)는 아직 푸시하지 않았다. PR https://github.com/njh6803/agent-os/pull/783 (base dev)의 첫 봇 회차는 e80c4fee에서 끝났다(claude-review 지적 없음, CodeRabbit 지적 없음, CI 통과). 커밋하지 않은 변경은 이 일지의 "인계 (커밋 뒤, 병합 세션)" 절뿐이라, 그것을 한 커밋으로 싣고 b6cc6015와 함께 한 번에 푸시한다. 남은 것: merge.md 2의 둘째 회차(푸시 뒤 CodeRabbit 재요청과 wait_ci. 요약 코멘트는 무료 리뷰가 시간당 1건이고 e80c4fee 리뷰 뒤 남은 수가 0이라고 적었다), 병합, 보고(주 체크아웃 미갱신: 루트는 dev). retro와 일지의 "다음"은 끝났고 새로 열 티켓은 없다. 커밋을 포함한 무거운 실행은 "커밋 실패 중재 처리" 세션(local_617377f8-ccf1-44d9-96f4-1f02ffebb2a0)에 "슬롯 요청"을 새로 보내 신호를 받은 뒤 돌리고 "슬롯 반납"을 보낸다. 앞 반납(b6cc6015)은 그 세션의 대기열에 들어갔고 읽었는지는 확인하지 못했다. 훅은 건너뛰지 않고 커밋 제목은 72자 이하다. 공용 agent-os-test-postgres 컨테이너는 내리지 않는다
+확인할 선행 조건: 없음
+이번 요청 범위: PR과 병합까지
+```
+
+open-session을 부른다 2026-12-25T08:54:09Z
+
+## 병합 세션 (커밋 뒤 병합 세션의 인계를 이어받음)
+
+첫 메시지는 위 "인계 (커밋 뒤, 병합 세션)" 절의 지시문과 `/implement` 인자를 붙여 넣은 글 그대로였다. 커밋 전까지 사용자가 따로 보낸 지시는 없었다.
+
+- `b6cc6015`이 대기열 항목을 더하므로 푸시하기 전에 PR 783 본문의 "왜 이렇게 했나"와 "표에 없는 영역"에 그 내용을 더했다(`merge.md` 병합 전 1). 인계의 "남은 것"에는 없던 일이다.
