@@ -8,6 +8,11 @@ import { LoginServerList } from "../organisms/LoginServerList";
 export function LoginServersPage() {
   const { data, error, isValidating, refresh } = useLoginServers();
   return (
-    <LoginServerList data={data} error={error} isValidating={isValidating} onRefresh={refresh} />
+    <LoginServerList
+      data={data?.login_servers}
+      error={error}
+      isValidating={isValidating}
+      onRefresh={refresh}
+    />
   );
 }

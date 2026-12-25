@@ -1,0 +1,91 @@
+# 티켓 07(로그인 서버 등록 화면)에서 구현 뒤에 쓴 시험이 화면의 규칙을 가르는지 변이로 본다.
+# 돌리기: PYTHONUTF8=1 uv run python tools/mutate.py .scratch/portal-login-admin/probes/login_server_register_mutations.toml
+
+[runner.pages]
+command = ["pnpm", "exec", "vitest", "run", "--project", "widget-admin-pages"]
+cwd = "web"
+judge = "vitest"
+
+[runner.node]
+command = ["pnpm", "exec", "vitest", "run", "--project", "node"]
+cwd = "web"
+judge = "vitest"
+
+[[mutation]]
+name = "등록한 뒤 읽은 목록을 비움"
+runner = "pages"
+tests = ["apps/widget-admin-ui/components/pages/NewLoginServerPage.test.tsx"]
+expect = "red"
+expect_output = ['''Unable to find an accessible element with the role "group"''']
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/hooks/queries/loginServers/index.ts"
+old = '''        void mutate(loginServerKeys.list());'''
+new = '''        void mutate(loginServerKeys.list(), undefined);'''
+
+[[mutation]]
+name = "등록한 뒤 목록을 다시 읽지 않음"
+runner = "pages"
+tests = ["apps/widget-admin-ui/components/pages/NewLoginServerPage.leave.test.tsx"]
+expect = "red"
+expect_output = ['''Unable to find an element with the text: 항목 1개''']
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/hooks/queries/loginServers/index.ts"
+old = '''        void mutate(loginServerKeys.list());'''
+new = '''        void mutate("다른 키");'''
+
+[[mutation]]
+name = "사이트가 받지 않는 공개 주소면 등록을 막음"
+runner = "pages"
+tests = ["apps/widget-admin-ui/components/pages/NewLoginServerPage.test.tsx"]
+expect = "red"
+expect_output = ['''to have a length of 1 but got +0''']
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/components/organisms/LoginServerEditor.tsx"
+old = '''    dispatch({ type: "save-started" });'''
+new = '''    if (addresses.kind === "ready" && addresses.addresses?.accepted_by_sites === false) {
+      return;
+    }
+    dispatch({ type: "save-started" });'''
+
+[[mutation]]
+name = "유지 시간 칸이 거절돼도 펼치지 않음"
+runner = "pages"
+tests = ["apps/widget-admin-ui/components/pages/NewLoginServerPage.test.tsx"]
+expect = "red"
+expect_output = ['''Unable to find role="textbox" and name "유지하는 시간(분)"''']
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/lib/login-server-form/violations.ts"
+old = '''export const MORE_FIELDS: readonly LoginServerField[] = [
+  "session_minutes",'''
+new = '''export const MORE_FIELDS: readonly LoginServerField[] = ['''
+
+[[mutation]]
+name = "유지 시간 칸의 오류를 그리지 않음"
+runner = "pages"
+tests = ["apps/widget-admin-ui/components/pages/NewLoginServerPage.test.tsx"]
+expect = "red"
+expect_output = ['''Unable to find an element with the text: 1에서 43200 사이의 수를 넣는다.''']
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/components/molecules/MinutesField.tsx"
+old = '''        {error ?? help}'''
+new = '''        {help}'''
+
+[[mutation]]
+name = "칸 목록에서 로그아웃이 빠짐"
+runner = "node"
+tests = ["apps/widget-admin-ui/lib/login-server-form/form.test.ts"]
+expect = "red"
+expect_output = ['''-   "logout",''']
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/lib/login-server-form/form.ts"
+old = '''  "session_minutes",
+  "logout",
+];'''
+new = '''  "session_minutes",
+];'''
