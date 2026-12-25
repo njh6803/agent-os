@@ -93,6 +93,7 @@ function context(overrides: Partial<PortalContext> = {}): PortalContext {
     sites: createSiteGate(
       createWidgetAdmin(widgetAdminStub.url, TIMEOUT_MS),
       judgeBasis(FILE_SITES),
+      secretSeal(createPrivateKey(rsaKey().pkcs8)),
     ),
     judge: (site) => judgeSite(site, judgeBasis(FILE_SITES)),
     secretSeal: secretSeal(createPrivateKey(rsaKey().pkcs8)),
@@ -913,7 +914,11 @@ test("위젯 관리 서버가 제한 시간 안에 답하지 않아도 제한 �
   const slow = await ownStub(startWidgetAdminStub);
   slow.settings = { status: 200, body: { sites: [] }, delayMs: 3000 };
   const ctx = context({
-    sites: createSiteGate(createWidgetAdmin(slow.url, SHORT_TIMEOUT_MS), judgeBasis(FILE_SITES)),
+    sites: createSiteGate(
+      createWidgetAdmin(slow.url, SHORT_TIMEOUT_MS),
+      judgeBasis(FILE_SITES),
+      secretSeal(createPrivateKey(rsaKey().pkcs8)),
+    ),
   });
 
   const started = Date.now();
@@ -1343,7 +1348,11 @@ test("열림을 묻는 길은 위젯 테스트 페이지가 사이트를 열 때
     fileSite({ issuer: "https://wide.example" }),
   ];
   const ctx = context({
-    sites: createSiteGate(createWidgetAdmin(widgetAdminStub.url, TIMEOUT_MS), judgeBasis(file)),
+    sites: createSiteGate(
+      createWidgetAdmin(widgetAdminStub.url, TIMEOUT_MS),
+      judgeBasis(file),
+      secretSeal(createPrivateKey(rsaKey().pkcs8)),
+    ),
     judge: (site) => judgeSite(site, judgeBasis(file)),
   });
   vi.spyOn(console, "error").mockImplementation(() => undefined);

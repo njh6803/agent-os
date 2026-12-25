@@ -1,8 +1,9 @@
 """같은 때에 들어온 저장 둘이 서로를 덮지 않는지 본다(명세 portal-admin "저장 경로", Testing
 Decisions 의 맞물린 저장 사례).
 
-두 요청이 정말 겹치게 하려고 다른 연결로 그 저장이 쓰는 표에 `SHARE` 잠금을 쥔다(교착 시험만 사이트
-줄 하나를 `FOR UPDATE` 로 쥔다). `SHARE`
+두 요청이 정말 겹치게 하려고 다른 연결로 그 저장이 쓰는 표에 `SHARE` 잠금을 쥔다(교착 시험은 사이트
+줄 하나를 `FOR UPDATE` 로, 사이트를 받아 오는 읽기 시험은 읽기까지 세우려고 표 하나를
+`ACCESS EXCLUSIVE` 로 쥔다). `SHARE`
 잠금은 읽기와 줄 잠금(`SELECT … FOR UPDATE`)은 지나보내고 쓰기(`INSERT`·`UPDATE`·`DELETE`)만 세운다.
 요청 둘이 모두 `pg_stat_activity` 에서 잠금을 기다리는 것으로 보일 때까지 기다린 뒤에 잠금을 놓는다.
 시간 맞추기에 기대는 시험이 아니다.
@@ -16,6 +17,7 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Callable, Coroutine, Mapping
 
+import pytest
 from httpx import AsyncClient, Response
 from sqlalchemy import text
 from tests.postgres_support import plain
@@ -479,3 +481,42 @@ async def test_사이트의_저장은_항목의_줄을_직접_잠그지_않아_�
                         await asyncio.gather(task, return_exceptions=True)
 
     assert (renamed.status_code, saved.status_code) == (200, 200)
+
+
+@pytest.mark.parametrize("locked", ["sites", "login_servers"])
+async def test_사이트를_받아_오는_사이에_이름_바꾸기가_끝나도_사이트와_항목의_짝이_맞다(
+    database: ScopedDatabase,
+    opened: WidgetAdminDatabase,
+    agent_os: AgentOsStub,
+    portal: PortalStub,
+    locked: str,
+) -> None:
+    """두 표 가운데 하나를 `ACCESS EXCLUSIVE` 로 잠가 받아 오는 읽기를 세우고, 잠근 연결에서 이름을
+    바꿔 커밋한다(외래 키가 사이트의 값도 따라 바꾼다). 사이트를 옛 이름, 항목을 새 이름으로 읽으면
+    그 사이트는 고르지 않은 것이 되어, 고르지 않은 사이트를 닫는 판정이 서면 멀쩡한 사이트가 닫힌다.
+    나중에 읽는 표를 잠근 쪽이 질의 둘을 따로 읽는 구현을 빨갛게 만든다."""
+    async with operator(opened, agent_os, portal_url=portal.url) as client:
+        await registered_login_server(client)
+        await registered_site(client, "acme", signed_body("acme", login_server="corp"))
+        async with plain(database) as holder:
+            await holder.execute(text(f"LOCK TABLE {locked} IN ACCESS EXCLUSIVE MODE"))
+            reading = asyncio.create_task(client.get("/internal/portal-settings"))
+            try:
+                await until_waiting(database, 1)
+                await holder.execute(
+                    text("UPDATE login_servers SET name = 'staff' WHERE name = 'corp'")
+                )
+                await holder.commit()
+                async with asyncio.timeout(GENEROUS):
+                    response = await reading
+            finally:
+                await holder.rollback()
+                reading.cancel()
+                await asyncio.gather(reading, return_exceptions=True)
+
+    body = response.json()
+    (site,) = body["sites"]
+    (item,) = body["login_servers"]
+    assert site["login_server"] == item["name"], (
+        f"사이트는 {site['login_server']}, 항목은 {item['name']}"
+    )

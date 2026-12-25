@@ -471,6 +471,30 @@ export interface components {
       state: "closed";
     };
     /**
+     * PortalLoginServer
+     * @description 안쪽 길이 싣는 로그인 서버 항목 하나. 칸 열과 암호화한 비밀 값이다.
+     */
+    PortalLoginServer: {
+      client_auth: components["schemas"]["ClientAuth"];
+      /** Client Id */
+      client_id: string;
+      /** Client Secret Sealed */
+      client_secret_sealed: string;
+      /** Issuer */
+      issuer: string;
+      logout: components["schemas"]["LoginServerLogout"];
+      method: components["schemas"]["LoginMethod"];
+      /** Name */
+      name: string;
+      /** Scopes */
+      scopes: string[];
+      session: components["schemas"]["SessionKind"];
+      /** Session Minutes */
+      session_minutes: number | null;
+      /** Subject Claim */
+      subject_claim: string;
+    };
+    /**
      * PortalOpen
      * @description 위젯 테스트 페이지가 그 사이트를 연다.
      */
@@ -483,9 +507,11 @@ export interface components {
     };
     /**
      * PortalSettings
-     * @description 위젯 테스트 페이지에 담은 사이트의 목록. 사이트 이름의 오름차순이다.
+     * @description 위젯 테스트 페이지에 담은 사이트와 로그인 서버 항목의 목록. 각각 이름의 오름차순이다.
      */
     PortalSettings: {
+      /** Login Servers */
+      login_servers: components["schemas"]["PortalLoginServer"][];
       /** Sites */
       sites: components["schemas"]["PortalSite"][];
     };
@@ -497,6 +523,8 @@ export interface components {
       assurance: components["schemas"]["Assurance"];
       /** Issuer */
       issuer: string;
+      /** Login Server */
+      login_server: string | null;
       /** Name */
       name: string;
       /** Report Url */
