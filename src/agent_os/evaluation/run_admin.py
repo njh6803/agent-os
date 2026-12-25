@@ -242,7 +242,8 @@ class EvaluationAdmin:
                 finished_at=None,
             )
             await work.add_evaluation(evaluation)
-            (row,) = await _rows(work, [evaluation], await _order(work))
+            everything = await work.list_evaluations(None)
+            (row,) = await _rows(work, [evaluation], _positions(everything))
             return row
 
     def _model(self, name: PluginName) -> PluginManifest | None:
@@ -296,10 +297,12 @@ class EvaluationAdmin:
 
     async def read(self, evaluation_id: UUID) -> EvaluationDetail:
         async with self._store.transaction() as work:
-            record = await work.find_evaluation(evaluation_id)
+            # 상태와 차례를 두 문장으로 읽으면 그 사이의 worker 커밋이 서로 어긋난 값을 만든다
+            everything = await work.list_evaluations(None)
+            record = next((one for one in everything if one.id == evaluation_id), None)
             if record is None:
                 raise EvaluationAbsent
-            (row,) = await _rows(work, [record], await _order(work))
+            (row,) = await _rows(work, [record], _positions(everything))
             attempts = await work.list_attempts([record.id])
         return EvaluationDetail(
             row=row,
@@ -344,9 +347,9 @@ def _newest_key(evaluation: StoredEvaluation) -> tuple[datetime, UUID]:
     return (evaluation.started_at, evaluation.id)
 
 
-async def _order(work: EvaluationWork) -> dict[UUID, int]:
-    everything = await work.list_evaluations(None)
-    return {one.id: index for index, one in enumerate(in_run_order(everything))}
+def _positions(evaluations: Sequence[StoredEvaluation]) -> dict[UUID, int]:
+    """도는 것과 기다리는 것의 차례. 끝난 것은 없다."""
+    return {one.id: index for index, one in enumerate(in_run_order(evaluations))}
 
 
 async def _rows(

@@ -6,7 +6,8 @@
 from __future__ import annotations
 
 from collections.abc import AsyncIterator, Generator, Iterator
-from datetime import datetime, timedelta
+from dataclasses import replace
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import NoReturn, TypedDict
 from uuid import UUID, uuid4
@@ -39,8 +40,9 @@ from tools.database_for_tests import ScopedDatabase
 from agent_os.adapters.backups import WorkerLockFile
 from agent_os.adapters.clock import SystemClock
 from agent_os.adapters.jsonl import JsonlTrace
+from agent_os.adapters.postgres.evaluations import PostgresEvaluationWork
 from agent_os.core.ports import ChatModel
-from agent_os.evaluation.store import StoredAttempt
+from agent_os.evaluation.store import StoredAttempt, StoredEvaluation
 from agent_os.sdk import ApprovalDenied, PluginManifest, RunFinished, RunId, RunStarted
 
 PARENTAL = ("parental-leave.docx", "육아휴직은 자녀 1명당 최대 1년까지")
@@ -646,6 +648,49 @@ async def test_목록은_도는_것과_기다리는_것을_모두_주고_나머�
         assert (await listed())["worker_running"] is True
     finally:
         held.release()
+
+
+async def test_읽는_사이에_worker가_끝내도_상태와_차례가_한_시점의_값이다(
+    opened: tuple[Rig, AsyncClient], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    rig, client = opened
+    row = await _start(client, TWO)
+    evaluation_id = UUID(str(row["id"]))
+    find = PostgresEvaluationWork.find_evaluation
+    listing = PostgresEvaluationWork.list_evaluations
+    pending = [True]
+
+    async def commit_finished_once() -> None:
+        if not pending:
+            return
+        pending.clear()
+        async with rig.evaluations.transaction() as other:
+            record = await other.find_evaluation(evaluation_id)
+            assert record is not None
+            done = replace(record, state="finished", finished_at=datetime.now(UTC))
+            assert await other.replace_evaluation(done, expected="queued")
+
+    async def find_then_commit(
+        work: PostgresEvaluationWork, wanted: UUID
+    ) -> StoredEvaluation | None:
+        found = await find(work, wanted)
+        await commit_finished_once()
+        return found
+
+    async def list_then_commit(
+        work: PostgresEvaluationWork, set_id: UUID | None
+    ) -> list[StoredEvaluation]:
+        listed = await listing(work, set_id)
+        await commit_finished_once()
+        return listed
+
+    monkeypatch.setattr(PostgresEvaluationWork, "find_evaluation", find_then_commit)
+    monkeypatch.setattr(PostgresEvaluationWork, "list_evaluations", list_then_commit)
+
+    detail = (await client.get(f"/evaluations/{evaluation_id}")).json()
+
+    assert not pending
+    assert (detail["state"], detail["ahead"]) == ("queued", 0)
 
 
 async def test_평가가_있는_세트를_지우려_하면_409이고_글이_그_수를_적는다(
