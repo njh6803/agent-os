@@ -28,10 +28,10 @@ import {
   type SiteForm,
   type TextKey,
 } from "../../lib/site-form/form";
-import { mismatchesOf, type FillNote, type FillPlace } from "../../lib/site-form/fill";
+import { mismatchesOf, type FillPlace } from "../../lib/site-form/fill";
 import { HELP, withUrlHelp } from "../../lib/site-form/help";
 import type { TabId } from "../../lib/site-form/layout";
-import type { EditorKind } from "../../lib/site-form/state";
+import type { EditorKind, ShownFillNote } from "../../lib/site-form/state";
 import type { FieldErrors } from "../../lib/site-form/violations";
 import type { SketchKind } from "../atoms/ChoiceSketch";
 import { FillStatus } from "../atoms/FillStatus";
@@ -58,7 +58,7 @@ interface SitePanelsProps {
   /** 로그인 서버 칸이 고를 수 있는 것. */
   readonly loginServers: LoginServerChoices;
   /** 로그인 서버를 따라 화면이 주소를 채우거나 비우며 마지막으로 한 일. */
-  readonly fillNote: FillNote | null;
+  readonly fillNote: ShownFillNote | null;
   readonly onEdit: (patch: Partial<SiteForm>) => void;
   /** 주소인 칸을 떠났다. 형식을 보는 때다. */
   readonly onAddressBlur: (field: TextKey, value: string) => void;
@@ -90,7 +90,7 @@ export function SitePanels({
 }: SitePanelsProps) {
   const registering = kind === "register";
   const is = (field: FieldKey) => changed.has(field);
-  const noteAt = (place: FillPlace) => (fillNote?.place === place ? fillNote.text : null);
+  const noteAt = (place: FillPlace) => (fillNote?.place === place ? fillNote : null);
   const text = (field: TextKey, label: string, value: string, help?: string, rows?: number) => (
     <SiteTextField
       field={field}
@@ -298,7 +298,7 @@ export function SitePanels({
                 onEdit({ portal_enabled: checked });
               }}
             />
-            <FillStatus text={noteAt("portal_enabled")} />
+            <FillStatus note={noteAt("portal_enabled")} />
           </div>
           {form.portal_enabled ? text("issuer", "발급자", form.issuer, HELP.issuer) : null}
           {/*
@@ -320,7 +320,7 @@ export function SitePanels({
                 }}
               />
             ) : null}
-            {form.portal_enabled ? <FillStatus text={noteAt("assurance")} /> : null}
+            {form.portal_enabled ? <FillStatus note={noteAt("assurance")} /> : null}
             {hasLoginServerField(form) ? (
               <div className="mt-6">
                 <LoginServerField
@@ -335,7 +335,7 @@ export function SitePanels({
                 />
               </div>
             ) : null}
-            <FillStatus text={hasLoginServerField(form) ? noteAt("login_server") : null} />
+            <FillStatus note={hasLoginServerField(form) ? noteAt("login_server") : null} />
             {/* 채울 것이 없는 고름에는 맞지 않는다는 글만 새로 뜨므로, 이 자리도 글이 없을 때부터 그려 둔다. */}
             <div role="status" className="flex flex-col">
               {mismatchesOf(form, loginServers).map((mismatch) => (

@@ -118,6 +118,46 @@ PR 본문의 "남긴 위험"에 적을 것: "담는다"를 다시 켤 때는 로
   - `visual:widget-admin` 136개 통과(정답 사진 변화 없음), 위젯 관리 화면 e2e 12개 통과.
   - 앞의 "e2e와 사진 비교는 티켓 08을 들이기 전의 판"은 이 실행으로 풀렸다.
 
+## 세 번째 인계 (PR 연 뒤)
+
+이 세션의 제목은 `feature/11-fill-login-addresses-from-the-login-server`였다. 받은 사용자 프롬프트는 위 "두 번째 인계"의 지시문 블록 그대로이고, 그 뒤에 사람이 보낸 말은 없다.
+
+- 커밋 `7b76f3b8`(23:35~23:47, pre-commit 통과. `Skipped`는 ruff 둘, 카나리아, 헌법 판. 커밋 출력의 줄을 손으로 봤다)을 푸시하고 PR 786(base `dev`)을 열었다. 앞 커밋은 rebase 뒤 `38d79f54`다.
+- `@coderabbitai review` 코멘트는 남기지 않았다. 새 세션이 남긴다.
+- 인계 문서의 "넘기지 않는 때"는 해당이 없다. 앞 지시문의 `인계: 커밋 뒤`와 경계가 다르고, `get_session`의 `self`에 `parentSessionId`가 없었다(손으로 봤다).
+
+```
+다음 작업: .scratch/portal-login-admin/issues/11-fill-login-addresses-from-the-login-server.md. 로그인 주소와 로그아웃 주소가 채워진다
+다음 단계: PR 반영·병합
+어디서: 새 세션. git worktree list에서 그 브랜치가 체크아웃된 자리를 찾아 워크트리면 EnterWorktree(path)로 들어가고 주 체크아웃이면 거기서 잇는다
+시작 프롬프트: /implement .scratch/portal-login-admin/issues/11-fill-login-addresses-from-the-login-server.md
+브랜치: feature/11-fill-login-addresses-from-the-login-server
+모델: Sonnet 5.6 / high. 2의 잇는 지시문
+읽을 것: docs/journal/2026-12-25-2112-fill-login-addresses.md
+이어받을 상태: 인계: PR 연 뒤. PR 786(base dev)이 열려 있고 next-session merge.md 2(봇 회차)부터 한다. 첫 @coderabbitai review 코멘트도 남긴다. 티켓은 done으로 커밋했다. 일지에 커밋하지 않은 줄이 있어 병합 전에 커밋해 싣는다. 무거운 실행(pytest, vitest, 커밋, 변이, e2e, 사진 비교. 서브에이전트 것도 포함)은 "커밋 실패 중재 처리" 세션(local_617377f8-ccf1-44d9-96f4-1f02ffebb2a0)에 "슬롯 요청"(예상 시간 함께)을 보내 "[커밋 시작]"이나 "[선택 시험 시작]"을 받은 뒤 돌리고 "슬롯 반납"(성공 여부, 해시, 걸린 시간)을 보낸다. 공용 agent-os-test-postgres 컨테이너는 내리지 않는다. 티켓 12 브랜치가 SitePage.stories.tsx와 portal-login-admin 프로브 README를 함께 고친다. docs/journal/2026-12-25-2112-fill-login-addresses.md
+확인할 선행 조건: 없음
+이번 요청 범위: PR과 병합까지
+```
+
+open-session을 부른다 2026-12-25T14:49:44Z
+
+## PR 반영·병합 세션
+
+받은 사용자 프롬프트는 위 "세 번째 인계"의 지시문 블록 그대로이고, 그 뒤에 사람이 보낸 말은 없다.
+
+### 첫 봇 회차 (PR 786, 헤드 `7b76f3b8`)
+
+CI는 모두 통과했다(`tools/wait_ci.py` 출력, `llm`만 SKIPPED). `@coderabbitai review`를 남겼다.
+
+- CodeRabbit 1건(Minor): 로그인 서버를 이어서 바꿔 알리는 글이 같으면(`corp` 뒤 `partner`, 둘 다 채움) DOM이 그대로라 화면 읽기 프로그램이 다시 읽지 않는다. **고쳤다**. 상태가 알리는 글에 차례(`turn`)를 붙이고 `FillStatus`가 그 값을 키로 둔 `Fragment`에 글을 넣어, 자리는 두고 글자 노드만 새로 넣는다. 처음에는 `<span>`으로 감쌌는데 스토리 시험 2건이 빨갰다(글을 담은 요소가 `role="status"`여야 한다). 시험은 고치지 않고 `Fragment`로 바꿨다. 새 시험 하나를 `SitePage.login-fill.test.tsx`에 더했고 고치기 전에 빨강을 봤다(`expected Text{} not to be Text{}`). 화면 읽기 프로그램으로 실제로 읽어 보지는 않았다.
+- claude-review 4건(Minor 3, Nit 1): 넷 다 **고치지 않는다**. 이유는 PR 코멘트에 지적마다 적었다. 뒤의 작업으로 넘기는 것은 없다.
+
+아래는 이 세션에서 친 명령의 출력을 손으로 본 것이다. 코드를 고치기 전에 `sync-design-system 확인`을 돌렸고 웹 편집이 없었다(`decide`의 `act`가 `continue`).
+
+- `vitest run apps/widget-admin-ui`: 파일 70개, 시험 1049개 통과. `typecheck`, `lint`, `format` 종료 코드 0.
+- `login_server_fill_mutations.toml`: 변이 9개 모두 기대대로. "앞의 글을 지움" 변이의 원문을 새 줄에 맞게 옮겼다. 이 파일들을 겨누는 다른 변이표 둘은 `--check`로 원문이 한 번씩 있음을 봤다.
+- `visual:widget-admin` 136개 통과(정답 사진 변화 없음), 위젯 관리 화면 e2e 12개 통과.
+
 ## 인계 지시문 (셀프 리뷰 직전)
 
 ```

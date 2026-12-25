@@ -68,7 +68,13 @@ export interface EditorState {
   /** 화면이 포커스를 옮겨 주기를 요청한 자리. 옮기고 나면 거둔다. */
   readonly focus: FocusTarget | null;
   /** 로그인 서버를 따라 화면이 주소를 채우거나 비우며 마지막으로 한 일. 저장하거나 되돌리면 걷힌다. */
-  readonly fillNote: FillNote | null;
+  readonly fillNote: ShownFillNote | null;
+}
+
+/** 화면에 서 있는 알리는 글. */
+export interface ShownFillNote extends FillNote {
+  /** 몇 번째로 세운 글인지. 글이 앞의 것과 같아도 화면 읽기 프로그램이 다시 읽게 글을 새로 넣는 데 쓴다. */
+  readonly turn: number;
 }
 
 export type EditorAction =
@@ -210,7 +216,10 @@ export function reduce(state: EditorState, action: EditorAction): EditorState {
         errors,
         notice: noticeAfterEdit(state.notice, errors, form),
         justSaved: false,
-        fillNote: fill.note ?? state.fillNote,
+        fillNote:
+          fill.note === null
+            ? state.fillNote
+            : { ...fill.note, turn: (state.fillNote?.turn ?? 0) + 1 },
       };
     }
     case "revert":

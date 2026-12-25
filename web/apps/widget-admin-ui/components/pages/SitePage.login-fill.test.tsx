@@ -236,6 +236,19 @@ describe("로그인 서버를 고르면", () => {
     expect(regions.some((region) => region.textContent === BOTH_FILLED)).toBe(true);
   });
 
+  test("이어서 다른 것을 골라 글이 같아도, 화면 읽기 프로그램이 다시 읽도록 글을 새로 넣는다", async () => {
+    serveCorpAndPartner();
+    const user = await openPortalTab(blank());
+    await user.selectOptions(select(), "corp");
+    const region = screen.getByText(BOTH_FILLED).closest('[role="status"]');
+    const first = region?.firstChild;
+
+    await user.selectOptions(select(), "partner");
+
+    expect(region?.textContent).toBe(BOTH_FILLED);
+    expect(region?.firstChild).not.toBe(first);
+  });
+
   test("도움말이 고르면 채워진다고 말한다", async () => {
     serveCorpAndPartner();
     await openPortalTab(blank());

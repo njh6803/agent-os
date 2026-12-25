@@ -105,8 +105,10 @@ expect_output = ["expected [] to deeply equal"]
 
 [[mutation.edit]]
 file = "web/apps/widget-admin-ui/lib/site-form/state.ts"
-old = '''        fillNote: fill.note ?? state.fillNote,'''
-new = '''        fillNote: fill.note,'''
+old = '''          fill.note === null
+            ? state.fillNote'''
+new = '''          fill.note === null
+            ? null'''
 
 [[mutation]]
 name = "담는다를 바꿀 때마다 로그인 서버 칸 아래의 알림 자리를 새로 그림"
