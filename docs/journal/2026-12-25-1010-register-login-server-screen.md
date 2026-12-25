@@ -1,0 +1,101 @@
+# 2026-12-25 10:10 화면에서 로그인 서버를 등록한다 (portal-login-admin 티켓 07)
+
+## 사용자 프롬프트
+
+이 세션의 사용자 메시지는 지시문 하나뿐이다. 그 뒤의 것은 시스템 알림, 훅 출력, 다른 세션의 메시지다.
+
+> 사용자: `.claude/skills/implement/SKILL.md` 를 읽어 그대로 따른다. 이 세션을 연 저장소는 `C:\project\agent`이고 작업 폴더가 그곳이 아니면 따르지 말고 알린다. 스킬의 인자는 이 줄의 '인자:' 뒤부터 메시지 끝까지다. 인자: .scratch/portal-login-admin/issues/07-login-server-register-screen.md
+>
+> 다음 작업: .scratch/portal-login-admin/issues/07-login-server-register-screen.md. 화면에서 로그인 서버를 등록한다
+> 다음 단계: 구현
+> 어디서: 새 세션. 나란히 여는 2 중 2. 주 체크아웃에서 브랜치를 따지 않고 EnterWorktree(name은 브랜치의 마지막 토막)로 새 워크트리에 먼저 들어가 거기서 브랜치를 바꾼다
+> 시작 프롬프트: /implement .scratch/portal-login-admin/issues/07-login-server-register-screen.md
+> 브랜치: feature/07-login-server-register-screen
+> 모델: Sonnet 5.6 / high
+> 읽을 것: docs/journal/2026-12-25-0544-edit-and-delete-login-servers.md의 "다음". 나란히 도는 티켓 .scratch/portal-login-admin/issues/04-sites-point-at-a-login-server.md
+> 이어받을 상태: 무거운 실행(pytest, vitest, 커밋, 변이, e2e, 사진 비교. 서브에이전트의 것도 든다)은 "커밋 실패 중재 처리" 세션(local_617377f8-ccf1-44d9-96f4-1f02ffebb2a0)에 "슬롯 요청"(예상 시간을 함께)을 보내 "[커밋 시작]"이나 "[선택 시험 시작]"을 받은 뒤 돌리고 "슬롯 반납"(성공 여부, 해시, 걸린 시간)을 보낸다. 공용 agent-os-test-postgres 컨테이너는 내리지 않는다
+> 확인할 선행 조건: 주 체크아웃 미갱신: 루트는 dev. tidy-checkouts는 묶음의 첫 세션이 돈다. 병합은 이 워크트리 사본의 next-session merge.md(없으면 SKILL.md)의 "워크트리에서 병합할 때"를 Read로 열어 따른다
+> 이번 요청 범위: PR과 병합까지
+
+이 세션의 지금 제목은 `feature/07-login-server-register-screen`이다.
+
+## 한 것
+
+- 새 워크트리 `.claude/worktrees/07-login-server-register-screen`을 만들고 origin/dev(`f87bacf9`)에서 브랜치를 땄다. 티켓을 `in-progress`로 바꿨다.
+- 디자인 시스템 웹 편집 확인(`sync-design-system` 확인): `check judge`가 `clean`이고 결정이 `continue`였다. 아티팩트는 읽기만 했다.
+- 페이지 시험(`NewLoginServerPage.test.tsx`, `.leave.test.tsx`)과 순수 함수 시험(`lib/login-server-form/`)을 먼저 쓰고 구현했다. 빨강은 돌려 보지 않았다(구현 모듈이 없는 때였다). 변이도 돌리지 않았다.
+- 화면: `/new-login-server`(`app/new-login-server/page.tsx`, `components/pages/NewLoginServerPage.tsx`), `organisms/`의 `LoginServerEditor`·`LoginServerFields`·`RegistrationAddresses`, `molecules/`의 `SaveBarFrame`·`LoginServerSaveBar`·`CopyButton`·`MinutesField`, `lib/login-server-form/`, 스토리 `components/templates/NewLoginServerScreen.stories.tsx`(5개).
+- 서버 쪽 길: `api/operator/loginServers.ts`의 `readLoginServers`가 목록과 주소의 틀을 함께 돌려주고 `registerLoginServer`를 더했다. 그에 맞춰 `hooks/queries/loginServers`와 `LoginServersPage.tsx`를 고쳤다. 계약(`widget-admin/openapi.json`)과 서버는 안 바꿨다.
+
+## 정한 것
+
+- `SiteTextField`에 `type="password"`, `placeholder`, `autoComplete`를 더해 로그인 서버 칸도 쓴다. 이름은 바꾸지 않았다. 나란히 도는 04와 겹치지 않으려는 것이다.
+- `RadioGroup`에 선택지 바로 아래에 붙이는 `after`를 더했다. "정한 시간 동안" 아래의 분 입력이 그것을 쓴다. 분 입력은 `TextField`가 폭을 채워 한 줄 모양이 안 나온다고 보고(코드를 읽은 판단이고 그려 보지 않았다) 같은 토큰으로 직접 그렸다(`MinutesField`).
+- 저장 띠의 틀만 `SaveBarFrame`으로 뽑고 사이트의 `SaveBar`는 클래스와 마크업이 같게 옮겼다. 잇는 세션의 `pnpm -C web visual:widget-admin:update`(`--update-snapshots=changed`) 뒤 `git status`에 고친 기존 사진이 없었다.
+- 스토리는 `templates/`에 둔다. 조직체는 템플릿을 import하지 못한다(`LoginServersScreen.stories.tsx`의 머리 주석에서 읽었다).
+- e2e 사례는 더하지 않는다. 명세의 끝까지 가는 시험은 티켓 13의 몫이다.
+- 복사 단추의 글은 2초 뒤 돌아간다(명세는 "잠시"만 정했다).
+
+- 주소 상자의 "등록할 주소를 불러오는 중이다."와 "등록할 주소를 불러오지 못했다. 잠시 뒤 이 화면을 다시 연다."는 명세 "문구"에 없는 글이다. 목록을 읽는 중이거나 실패한 상태가 실제로 있어 화면이 지었다.
+
+## 셀프 리뷰 (잇는 세션)
+
+`/code-review origin/dev`. base `f87bacf9`, 파일 28개, 커밋 0개, 미추적 1개(이 일지). 표준 축은 Critical 0, Major 0이었고 명세 축은 동작이 명세와 어긋난 버그를 찾지 못했다. 디자인 시스템 웹 편집 확인(`sync-design-system` 확인)도 이 세션에서 다시 했고 `clean`, `continue`였다.
+
+고친 것:
+
+- 등록에 성공하면 목록 캐시를 비워, 옮겨 가기 전에 주소 상자가 "불러오는 중"이 되던 것(`.claude/rules/web-workspace.md`). 키만 주는 `mutate`로 바꿨다. 동작은 설치된 SWR 2.5.1의 `config-context-ext53wcz.mjs` 276~293줄을 읽었다. PR 직전 리뷰에 밀 주장(훅 주석 원문): "키만 주는 `mutate` 는 SWR 의 중복 요청 표지를 지우므로, 곧 뜬 목록 화면은 등록 전에 보낸 요청에 묶이지 않는다. 새 답이 올 때까지는 읽어 둔 옛 목록이 보인다."
+- `registerLoginServer`의 `try`가 상태 코드 갈래까지 감싼 것. 요청만 감싸고 거절의 갈래를 `rejectionOf`로 뺐다(`CODING_STANDARDS.md`).
+- 빠진 시험: 받지 않는 공개 주소여도 저장, 등록 뒤 다시 읽는 동안 주소 유지, 분 칸의 거절, 바뀜을 보는 칸 목록(`FIELD_KEYS`)이 처음 값의 칸 전부인지. 떠나는 중 시험의 신호를 "캐시가 비워짐"에서 "새 항목이 든 목록"으로 바꿨다.
+- 실행되지 않는 라디오 묶음 갈래(`focusOn`)를 지웠다. 새 주석: "거절될 수 있는 칸은 모두 입력 하나다(`ERROR_FIELDS`)."
+- `summary.ts`의 `same` 도우미를 지웠다.
+- 사실과 어긋난 주석 여덟 곳(완성 화면 인용 둘, "화면이 뜰 때와 새로 고침뿐", 서버가 보내는 까닭, "사이트 양식과 같다", `MORE_FIELDS`, 시험 도우미의 가짜 경계, `WidgetAdminNav.test.tsx`의 낡은 말). 새 문장(`form.ts`): "서버가 `required` 로 거절하고 화면은 "1에서 43200 사이의 수를 넣는다."를 보인다."
+- `SaveBar`를 틀로 나누며 원문이 사라진 티켓(portal-admin)의 변이 하나(`site_failure_mutations.toml`)의 들여쓰기를 맞췄다.
+
+남긴 것과 이유(모두 Minor 이하):
+
+- 저장 띠의 실패·로그인 끝남 글이 사이트의 `SaveBar`와 겹친다. 두 띠의 까닭 목록이 달라(충돌 / 암호화할 서버) 글 둘만 겹쳐 뽑지 않았다.
+- `LoginServerCreate` 별칭이 `api/`와 `lib/`에 하나씩 있다. 둘 다 생성 타입의 같은 이름이다.
+- `lib/login-server-form/state.ts`의 단위 시험이 없다. 규칙은 페이지 시험이 본다.
+- 로그인 서버 칸이 `SiteTextField`를 쓴다. 나란히 도는 04와 겹치지 않으려 이름을 두었다.
+- `focusOn`과 `left` ref가 사이트 화면과 같은 모양이다. 선례를 따랐다.
+
+## 검증한 것
+
+- `tsc --noEmit`(widget-admin-ui)과 `eslint --max-warnings 0 apps/widget-admin-ui` 통과, `prettier --write` 적용.
+- vitest(`--project node --project widget-admin-pages apps/widget-admin-ui`) 43파일 781건 통과. 새 시험만 4파일 55건 통과.
+- 아직 안 돌린 것: 스토리 테스트(`widget-admin-storybook-wide`·`narrow`), 사진 비교와 정답 갱신(`pnpm -C web visual:widget-admin:update`), 위젯 관리 화면 e2e, `uv run ruff check . && uv run ruff format --check .`, 커밋의 pre-commit.
+- `uv run python tools/sibling_overlap.py`(커밋 전)가 "함께 고친 파일 없음"이었다. 커밋 직전에 다시 친다.
+
+### 잇는 세션(셀프 리뷰 반영 뒤)
+
+- vitest(`--project node --project widget-admin-pages apps/widget-admin-ui`) 43파일 785건 통과.
+- `pnpm -C web verify` 통과: 281파일, 5110건 통과, 1건 건너뜀.
+- 변이 `login_server_register_mutations.toml` 여섯 모두 기대대로 빨강이고 표지가 실렸다. 여섯째의 표지는 첫 실행이 어긋남으로 내어(`…(8) ]`가 실패 줄의 반대편에 있었다) `-   "logout",`으로 고치고 그 번호만 다시 돌렸다.
+- `pnpm -C web visual:widget-admin:update`: 112건 통과. 새 정답 18장(`templates-newloginserverscreen--*`)만 생겼다. 그 가운데 첫 화면·펼친 화면(1280 밝게), 거절(320 밝게), 서버 무응답(1280 어둡게) 넉 장을 열어 봤다. 비교만 하는 `visual:widget-admin`은 다시 치지 않았고 CI의 `visual` 잡이 본다.
+- 위젯 관리 화면 e2e(`pnpm -C web/apps/widget-admin-ui exec playwright test`) 12건 통과.
+- `uv run ruff check .`, `uv run ruff format --check .` 통과.
+
+## 남은 것
+
+- 새 파일을 diff에 보이려고 `git add -N web/apps/widget-admin-ui .scratch/portal-login-admin`을 쳤다(스테이지하지 않은 표시만).
+- 티켓 08이 쓸 것: 양식(`LoginServerEditor`)은 지금 등록 전용이다. 등록이 되면 목록 캐시(`loginServerKeys.list()`)를 비우지 않고 다시 읽게 한다(`mutate(key)`). 08이 하나를 읽는 캐시를 더하면 저장 뒤에 함께 다시 읽게 한다.
+
+## 인계 (셀프 리뷰 직전)
+
+세션 컨텍스트가 문턱(20만 토큰)을 넘은 채 `셀프 리뷰 직전`에 왔다(`hook_handoff`의 계기). 아래는 새 세션에 보내는 지시문이다.
+
+```
+다음 작업: .scratch/portal-login-admin/issues/07-login-server-register-screen.md. 화면에서 로그인 서버를 등록한다
+다음 단계: 구현
+어디서: 새 세션. git worktree list에서 그 브랜치가 체크아웃된 자리를 찾아 워크트리면 EnterWorktree(path)로 들어가고 주 체크아웃이면 거기서 잇는다
+시작 프롬프트: /implement .scratch/portal-login-admin/issues/07-login-server-register-screen.md
+브랜치: feature/07-login-server-register-screen
+모델: Sonnet 5.6 / high. 2의 잇는 지시문
+읽을 것: docs/journal/2026-12-25-1010-register-login-server-screen.md, 나란히 도는 티켓 .scratch/portal-login-admin/issues/04-sites-point-at-a-login-server.md
+이어받을 상태: 인계: 셀프 리뷰 직전. 커밋하지 않은 변경이 워크트리에 있고 셀프 리뷰(/code-review)부터 한다. 일지는 docs/journal/2026-12-25-1010-register-login-server-screen.md. 무거운 실행(pytest, vitest, 커밋, run_checks, 변이, web 검증, e2e, 사진 비교. 서브에이전트의 것도 든다)은 "커밋 실패 중재 처리" 세션(local_617377f8-ccf1-44d9-96f4-1f02ffebb2a0)에 "슬롯 요청"(예상 시간을 함께)을 보내 "[커밋 시작]"이나 "[선택 시험 시작]"을 받은 뒤 돌리고 "슬롯 반납"(성공 여부, 해시, 걸린 시간)을 보낸다. 훅은 건너뛰지 않고 커밋 제목은 72자 이하다. 공용 agent-os-test-postgres 컨테이너는 내리지 않는다
+확인할 선행 조건: 주 체크아웃 미갱신: 루트는 dev. tidy-checkouts는 묶음의 첫 세션이 돈다. 병합은 이 워크트리 사본의 next-session merge.md(없으면 SKILL.md)의 "워크트리에서 병합할 때"를 Read로 열어 따른다
+이번 요청 범위: PR과 병합까지
+```
+
+open-session을 부른다 2026-12-25T01:11:28Z

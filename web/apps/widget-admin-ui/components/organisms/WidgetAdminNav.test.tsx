@@ -1,5 +1,5 @@
-// 옆 탐색의 항목과 지금 자리(portal-login-admin 티켓 06). 항목 하나의 화면과 등록 화면은 아직 없어(07, 08) 그 주소를 탐색
-// 부품에 직접 주어 본다.
+// 옆 탐색의 항목과 지금 자리(portal-login-admin 티켓 06). 항목 하나의 화면은 아직 없어(08) 그 주소를 탐색 부품에 직접 주어 본다. 등록
+// 화면의 주소(티켓 07)도 같이 직접 준다.
 
 import { screen, within } from "@testing-library/react";
 import { describe, expect, test } from "vitest";
