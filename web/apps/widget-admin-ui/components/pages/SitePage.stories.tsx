@@ -4,10 +4,11 @@
 // 넓은 폭에서는 머리 오른쪽에 "위젯 테스트 페이지에서 열기"와 저장 띠의 흐린 문장이 서고, 좁은 폭에서는 그 링크가 더 보기 메뉴로 들어가고
 // 흐린 문장이 빠진다. 탭마다 한 장씩, 바뀐 모양, 저장한 직후, 다크를 둔다. "위젯 테스트 페이지" 탭은 로그인 서버를 고른 모양과 등록된 로그인
 // 서버가 없는 모양을 두고, 로그인만 받게 바꿀 때의 확인 창을 연 모양도 둔다(portal-login-admin 티켓 10, 화면 디자인 mk-site-tab,
-// mk-dialogs). 고치고 저장하는 행동은 페이지 시험(pages/SitePage.test)이 본다.
+// mk-dialogs). 고른 로그인 서버를 따라 주소를 채운 직후의 모양과, 적힌 주소가 고른 것과 맞지 않는 모양도 둔다(티켓 11). 고치고 저장하는 행동은 페이지 시험(pages/SitePage.test)이 본다.
 import { semanticColor } from "@agent-os/ui/storybook/expect";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, within } from "storybook/test";
+import { STORY_LOGIN_SERVERS } from "../../testing/loginServerChoices";
 import { siteFixture, type Site } from "../../testing/site";
 import type { LoginServerChoices } from "../../lib/site-form/form";
 import { rejectedOf, type StartPreview } from "../../lib/site-form/state";
@@ -35,7 +36,7 @@ function SiteScreen({
   preview,
   site = siteFixture(),
   dialog,
-  loginServers = { kind: "ready", names: ["corp", "lab", "partner"] },
+  loginServers = STORY_LOGIN_SERVERS,
 }: {
   readonly preview: StartPreview;
   /** 고치는 사이트. 정하지 않으면 완성 화면 `mk-site` 의 help-center 다. */
@@ -207,7 +208,14 @@ export const WindowTab: Story = {
 
 /** "위젯 테스트 페이지" 탭. 담는 사이트라 발급자와 신원 확인 방식과 로그인 서버와 보고서 링크가 보인다. 로그인 서버 하나를 골라 두었다. */
 export const PortalTab: Story = {
-  args: { preview: { tab: "portal" }, site: siteFixture({ login_server: "corp" }) },
+  args: {
+    preview: { tab: "portal" },
+    site: siteFixture({
+      login_server: "corp",
+      login_url: "https://visit.example.com/portal/login/corp",
+      logout_url: "https://visit.example.com/portal/logout/corp",
+    }),
+  },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(
@@ -220,14 +228,67 @@ export const PortalTab: Story = {
     const select = canvas.getByRole("combobox", { name: "로그인 서버" });
     await expect(select).toHaveValue("corp");
     await expect(select).toHaveAccessibleDescription(
-      "이 사이트의 로그인을 맡길 로그인 서버를 고른다. 로그인 서버 화면에 등록한 것이 나온다.",
+      '이 사이트의 로그인을 맡길 로그인 서버를 고른다. 로그인 서버 화면에 등록한 것이 나온다. 고르면 "로그인과 로그아웃" 탭의 로그인 주소와 로그아웃 주소가 비어 있을 때 채워진다.',
     );
+  },
+};
+
+/**
+ * 주소가 빈 사이트에서 "둘 다"와 로그인 서버를 고른 직후(완성 화면 `mk-site-tab.dc.html`). 화면이 두 주소를 채우고 칸 아래에 한 일을
+ * 알리며, 저장 띠의 바뀐 칸에 두 주소가 든다.
+ */
+export const PortalTabFilledAddresses: Story = {
+  args: {
+    preview: {
+      tab: "portal",
+      actions: [
+        { type: "edit", patch: { assurance: "both" }, loginServers: STORY_LOGIN_SERVERS },
+        { type: "edit", patch: { login_server: "corp" }, loginServers: STORY_LOGIN_SERVERS },
+      ],
+    },
+    site: siteFixture({ assurance: "login", login_url: "", logout_url: "" }),
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const note = canvas.getByText('"로그인과 로그아웃" 탭의 로그인 주소와 로그아웃 주소를 채웠다.');
+    await expect(note).toHaveAttribute("role", "status");
+    await expect(canvas.getByRole("combobox", { name: /^로그인 서버/ })).toHaveValue("corp");
+    await expect(
+      within(canvas.getByRole("group", { name: "저장" })).getByText("바뀐 칸 4개"),
+    ).toBeVisible();
+    await expect(canvas.queryByText(/위젯의 로그인 단추가 다른 곳을 연다/)).toBeNull();
+  },
+};
+
+/**
+ * 적어 둔 로그인 주소가 고른 로그인 서버의 것과 다르고, 함께 로그아웃하는 서버인데 "창 없이 부르기"인 사이트. 두 글이 로그인 서버 칸 아래에
+ * 선다. 화면은 아무것도 고치지 않는다.
+ */
+export const PortalTabAddressMismatch: Story = {
+  args: {
+    preview: { tab: "portal" },
+    site: siteFixture({
+      login_server: "lab",
+      logout_url: "https://visit.example.com/portal/logout/lab",
+    }),
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const wrongLogin = canvas.getByText(
+      "로그인 주소가 이 로그인 서버의 주소와 다르다. 위젯의 로그인 단추가 다른 곳을 연다.",
+    );
+    await expect(wrongLogin).toBeVisible();
+    await expect(getComputedStyle(wrongLogin).color).toBe(semanticColor(wrongLogin, "text-muted"));
+    await expect(
+      canvas.getByText(/"로그아웃을 부르는 방법"을 "새 창으로 열기"로 골라야 그렇게 된다/),
+    ).toBeVisible();
+    await expect(canvas.queryByRole("group", { name: "저장" })).toBeNull();
   },
 };
 
 /** 등록된 로그인 서버가 없는 때. 고를 것은 "고르지 않음"뿐이고 칸 아래에 등록 화면으로 가는 링크가 선다. */
 export const PortalTabNoLoginServers: Story = {
-  args: { preview: { tab: "portal" }, loginServers: { kind: "ready", names: [] } },
+  args: { preview: { tab: "portal" }, loginServers: { ...STORY_LOGIN_SERVERS, servers: [] } },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole("combobox", { name: "로그인 서버" })).toHaveValue("");

@@ -310,8 +310,9 @@ export function SiteEditor(props: SiteEditorProps) {
               locked={state.saving || reloading}
               errors={errors}
               loginServers={props.loginServers}
+              fillNote={state.fillNote}
               onEdit={(patch) => {
-                dispatch({ type: "edit", patch });
+                dispatch({ type: "edit", patch, loginServers: props.loginServers });
               }}
               onAddressBlur={checkAddress}
             />

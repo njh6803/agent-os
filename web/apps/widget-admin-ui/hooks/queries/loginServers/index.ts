@@ -55,13 +55,17 @@ export function useLoginServers(): LoginServersRead {
 }
 
 /**
- * 사이트 화면의 "로그인 서버" 칸이 고를 수 있는 것(portal-login-admin 티켓 10). 화면이 뜰 때 목록을 받는다. 읽어 둔 목록이 있으면 다시
- * 확인하다 실패해도 그것을 보인다.
+ * 사이트 화면의 "로그인 서버" 칸이 고를 수 있는 것(portal-login-admin 티켓 10·11). 화면이 뜰 때 목록을 받는다. 읽어 둔 목록이 있으면
+ * 다시 확인하다 실패해도 그것을 보인다.
  */
 export function useLoginServerChoices(): LoginServerChoices {
   const { data, error } = useLoginServers();
   if (data !== undefined) {
-    return { kind: "ready", names: data.login_servers.map((server) => server.name) };
+    return {
+      kind: "ready",
+      servers: data.login_servers.map(({ name, logout }) => ({ name, logout })),
+      addresses: data.addresses,
+    };
   }
   return error === undefined ? { kind: "loading" } : { kind: "failed" };
 }

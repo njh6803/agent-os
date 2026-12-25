@@ -191,11 +191,21 @@ export function hasLoginServerField(form: SiteForm): boolean {
   return form.portal_enabled && (form.assurance === "login" || form.assurance === "both");
 }
 
-/** 로그인 서버 칸이 고를 수 있는 것. 목록을 받는 중, 받지 못함, 받은 이름들(등록한 것이 없으면 빈 목록)의 셋이다. */
+/** 로그인 서버 항목 가운데 사이트 화면이 보는 것. 이름과, 로그아웃을 로그인 서버에서도 함께 하는지다. */
+export type LoginServerChoice = Readonly<Pick<Schemas["LoginServer"], "name" | "logout">>;
+
+/**
+ * 로그인 서버 칸이 고를 수 있는 것. 목록을 받는 중, 받지 못함, 받은 항목들(등록한 것이 없으면 빈 목록)과 주소의 틀의 셋이다. 주소의
+ * 틀은 위젯 테스트 페이지의 서버가 답하지 않으면 없다(null).
+ */
 export type LoginServerChoices =
   | { readonly kind: "loading" }
   | { readonly kind: "failed" }
-  | { readonly kind: "ready"; readonly names: readonly string[] };
+  | {
+      readonly kind: "ready";
+      readonly servers: readonly LoginServerChoice[];
+      readonly addresses: Schemas["LoginServerAddresses"] | null;
+    };
 
 /**
  * 저장하면 익명으로 질문하던 사람에게 영향이 가는가. 저장해 둔 사이트가 위젯 테스트 페이지에 담겨 "익명"이나 "둘 다"였는데 새 값이

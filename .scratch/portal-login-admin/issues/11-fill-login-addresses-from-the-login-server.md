@@ -8,7 +8,7 @@
 
 **Blocked by:** 10 (사이트에서 로그인 서버를 고른다)
 
-**Status:** ready-for-agent
+**Status:** in-progress
 
 ### 채우고 비우기
 
