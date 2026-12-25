@@ -333,6 +333,26 @@ export const Broken: Story = {
   },
 };
 
+/** 로그인을 받는데 로그인 서버를 고르지 않아 닫힌 사이트. 머리 아래의 알림이 고칠 칸을 말하고 그 칸은 "위젯 테스트 페이지" 탭에 있다. */
+export const LoginServerMissing: Story = {
+  args: {
+    preview: { tab: "portal" },
+    site: siteFixture({
+      assurance: "login",
+      login_server: null,
+      portal_openness: { state: "closed", reasons: ["login_server_missing"] },
+    }),
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const alert = canvas.getByText("위젯 테스트 페이지가 이 사이트를 열지 않는다").closest("div");
+    await expect(alert?.parentElement).toHaveTextContent(
+      '이 사이트는 로그인을 받는데 로그인 서버를 고르지 않았다. "위젯 테스트 페이지" 탭의 "로그인 서버"에서 하나를 고른다. 위젯 설정은 그대로 쓰인다.',
+    );
+    await expect(canvas.getByRole("combobox", { name: /^로그인 서버/ })).toHaveValue("");
+  },
+};
+
 /** 담지 않는 사이트. 세 칸이 사라지고 머리에는 위젯 테스트 페이지에서 열기가 없다. */
 export const PortalOff: Story = {
   args: { preview: { tab: "portal", edit: { portal_enabled: false } } },

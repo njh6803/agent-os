@@ -329,6 +329,18 @@ describe("위젯 테스트 페이지가 열지 않는 사이트", () => {
     );
   });
 
+  test("로그인 서버를 고르지 않아 닫힌 사이트는 고칠 자리를 적는다", async () => {
+    serveSites([closed("partner-trial", "https://partner.example", ["login_server_missing"])]);
+
+    renderPage(<SitesPage />);
+
+    await screen.findByRole("table");
+    const line = within(alertTitled(WARNING)).getByRole("listitem").textContent.trim();
+    expect(line).toBe(
+      'partner-trial: 이 사이트는 로그인을 받는데 로그인 서버를 고르지 않았다. "위젯 테스트 페이지" 탭의 "로그인 서버"에서 하나를 고른다.',
+    );
+  });
+
   test("좁은 폭의 카드도 열리지 않음을 보인다", async () => {
     serveSites([closed("partner-trial", "https://partner.example")]);
 

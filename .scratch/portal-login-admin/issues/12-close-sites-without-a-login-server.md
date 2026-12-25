@@ -8,7 +8,7 @@
 
 **Blocked by:** 05 (위젯 테스트 페이지 서버가 로그인 서버를 받아 읽는다), 10 (사이트에서 로그인 서버를 고른다)
 
-**Status:** ready-for-agent
+**Status:** in-progress
 
 ### 계약과 판정
 

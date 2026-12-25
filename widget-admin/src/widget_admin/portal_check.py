@@ -59,6 +59,7 @@ class ClosedReason(StrEnum):
     ISSUER_NOT_IN_SITE_FILE = "issuer_not_in_site_file"
     ORIGIN_NOT_ALLOWED = "origin_not_allowed"
     KEY_MISMATCH = "key_mismatch"
+    LOGIN_SERVER_MISSING = "login_server_missing"
 
 
 class PortalOpen(BaseModel):
@@ -91,13 +92,14 @@ PortalOpenness = Annotated[PortalOpen | PortalClosed | PortalUnknown, Field(disc
 
 
 class SiteToCheck(BaseModel):
-    """열리는지 물을 사이트 하나. 사이트 이름, 발급자, 신원 확인 방식이다."""
+    """열리는지 물을 사이트 하나. 이름, 발급자, 신원 확인 방식, 로그인 서버 이름이다."""
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     name: str
     issuer: str
     assurance: Assurance
+    login_server: str | None
 
 
 class SiteOpennessRequest(BaseModel):

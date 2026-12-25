@@ -90,7 +90,7 @@ _READ = text(
 # 목록은 사이트 이름 차례를 `C` 정렬로 정한다. 이름의 붙임표를 무시하는 언어 설정의 정렬이면 차례가
 # 데이터베이스마다 달라진다.
 _LIST = text(
-    "SELECT s.name, s.heading, s.agent, s.portal_enabled, s.issuer, s.assurance, "
+    "SELECT s.name, s.heading, s.agent, s.portal_enabled, s.issuer, s.assurance, s.login_server, "
     "c.changed_at, c.account "
     f"FROM sites s {_LATEST} "
     'ORDER BY c.changed_at DESC NULLS LAST, s.name COLLATE "C"'
@@ -313,7 +313,7 @@ class SiteStore:
     async def listing(self) -> Listing:
         """사이트 목록. 마지막으로 바꾼 때가 가까운 차례이고 기록이 없는 줄은 뒤에 이름 차례다.
 
-        열림은 싣지 않는다(`null`). 위젯 테스트 페이지에 담은 줄의 이름과 발급자와 신원 확인 방식은
+        열림은 싣지 않는다(`null`). 위젯 테스트 페이지에 담은 줄의 열림을 물을 값(`SiteToCheck`)은
         같은 읽기에서 따로 돌려준다. 목록과 물음이 같은 값을 보게 하려는 것이다.
         """
         async with self._database.reading() as connection:
@@ -336,7 +336,12 @@ class SiteStore:
                 ]
             ),
             to_check=[
-                SiteToCheck(name=row["name"], issuer=row["issuer"], assurance=row["assurance"])
+                SiteToCheck(
+                    name=row["name"],
+                    issuer=row["issuer"],
+                    assurance=row["assurance"],
+                    login_server=row["login_server"],
+                )
                 for row in rows
                 if row["portal_enabled"]
             ],

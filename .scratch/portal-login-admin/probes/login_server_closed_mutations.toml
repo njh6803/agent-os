@@ -1,0 +1,52 @@
+# 티켓 12(로그인 서버를 고르지 않은 사이트를 닫는다)의 시험이 재는 것을 변이로 본다. 여는 쪽 사례(익명, 로그인 서버를 고른 사이트)는
+# 구현 전에도 초록이라, 닫는 조건을 넓히는 변이로 빨강을 확인한다. 사이트 하나의 물음이 로그인 서버 이름을 싣는 시험은 구현
+# 뒤에 써서, 라우트가 그 이름을 싣지 않는 변이로 빨강을 확인한다(테스트 데이터베이스가 떠 있어야 한다).
+# 돌리기: PYTHONUTF8=1 uv run python tools/mutate.py .scratch/portal-login-admin/probes/login_server_closed_mutations.toml
+
+[runner.vitest]
+command = ["pnpm", "exec", "vitest", "run"]
+cwd = "web"
+judge = "vitest"
+
+[[mutation]]
+name = "익명 사이트도 로그인 서버가 없으면 닫음"
+runner = "vitest"
+tests = ["apps/portal/server/site-check.test.ts"]
+expect = "red"
+expect_output = ['-   "audience": "agent-os",']
+
+[[mutation.edit]]
+file = "web/apps/portal/server/site-check.ts"
+old = '''    site.assurance !== "anonymous" && site.loginServer === undefined
+'''
+new = '''    site.loginServer === undefined
+'''
+
+[[mutation]]
+name = "로그인 서버를 골라도 로그인을 받는 사이트를 닫음"
+runner = "vitest"
+tests = ["apps/portal/server/site-check.test.ts"]
+expect = "red"
+expect_output = ['-   "audience": "agent-os",']
+
+[[mutation.edit]]
+file = "web/apps/portal/server/site-check.ts"
+old = '''    site.assurance !== "anonymous" && site.loginServer === undefined
+'''
+new = '''    site.assurance !== "anonymous"
+'''
+
+[[mutation]]
+name = "사이트 하나의 물음이 로그인 서버 이름을 싣지 않음"
+tests = [
+  "tests/widget_admin/test_portal_openness.py::test_사이트_하나의_답을_짓는_물음도_저장된_로그인_서버의_이름을_싣는다",
+]
+expect = "red"
+expect_output = ["사이트 하나의 물음에 실린 로그인 서버: None"]
+
+[[mutation.edit]]
+file = "widget-admin/src/widget_admin/site_routes.py"
+old = '''        login_server=site.login_server,
+'''
+new = '''        login_server=None,
+'''

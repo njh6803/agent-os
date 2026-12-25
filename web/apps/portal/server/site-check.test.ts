@@ -17,8 +17,13 @@ function portalSite(overrides: Partial<PortalSiteSettings> = {}): PortalSiteSett
   };
 }
 
-test("까닭 이름은 계약의 셋이다", () => {
-  expect(REASONS).toEqual(["issuer_not_in_site_file", "origin_not_allowed", "key_mismatch"]);
+test("까닭 이름은 계약의 넷이고 로그인 서버가 없는 까닭이 맨 뒤다", () => {
+  expect(REASONS).toEqual([
+    "issuer_not_in_site_file",
+    "origin_not_allowed",
+    "key_mismatch",
+    "login_server_missing",
+  ]);
 });
 
 test("까닭 목록은 위젯 관리 서버의 계약에 있는 이름을 모두 든다", () => {
@@ -85,6 +90,60 @@ test("까닭이 둘이면 둘을 모두 낸다", () => {
   );
 
   expect(verdict).toEqual({ kind: "closed", reasons: ["origin_not_allowed", "key_mismatch"] });
+});
+
+test("로그인을 받는 사이트가 로그인 서버를 고르지 않았으면 닫힌다", () => {
+  for (const assurance of ["login", "both"] as const) {
+    const verdict = judgeSite(portalSite({ assurance, loginServer: undefined }), basis());
+
+    expect(verdict, assurance).toEqual({ kind: "closed", reasons: ["login_server_missing"] });
+  }
+});
+
+test("로그인을 받는 사이트가 로그인 서버를 골랐으면 열린다", () => {
+  for (const assurance of ["login", "both"] as const) {
+    const verdict = judgeSite(portalSite({ assurance, loginServer: "corp" }), basis());
+
+    expect(verdict, assurance).toEqual({ kind: "open", audience: "agent-os" });
+  }
+});
+
+test("익명 사이트는 로그인 서버가 없어도 열린다", () => {
+  const verdict = judgeSite(
+    portalSite({ assurance: "anonymous", loginServer: undefined }),
+    basis(),
+  );
+
+  expect(verdict).toEqual({ kind: "open", audience: "agent-os" });
+});
+
+test("로그인 서버가 없는 까닭은 다른 까닭과 함께 맨 뒤에 낸다", () => {
+  const verdict = judgeSite(
+    portalSite({ assurance: "login" }),
+    basis([
+      fileSite({
+        allowedOrigins: ["https://elsewhere.example"],
+        publicKeys: [{ kid: "other-kid", pem: rsaKey().spki }],
+      }),
+    ]),
+  );
+
+  expect(verdict).toEqual({
+    kind: "closed",
+    reasons: ["origin_not_allowed", "key_mismatch", "login_server_missing"],
+  });
+});
+
+test("발급자가 사이트 파일에 없는 사이트에서도 로그인 서버가 없는 까닭이 함께 온다", () => {
+  const verdict = judgeSite(
+    portalSite({ assurance: "both", issuer: "https://other.example" }),
+    basis(),
+  );
+
+  expect(verdict).toEqual({
+    kind: "closed",
+    reasons: ["issuer_not_in_site_file", "login_server_missing"],
+  });
 });
 
 test("발급자가 같은 사이트 파일의 사이트를 골라 견주고 다른 사이트의 허용 출처는 보지 않는다", () => {
