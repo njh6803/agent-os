@@ -113,4 +113,41 @@ open-session을 부른다 2026-12-25T02:29:33Z
 
 ## PR 직전 리뷰
 
-- `coderabbit-review` 서브에이전트: CodeRabbit CLI 0.7.5가 `coderabbit review --agent --committed --base origin/dev`를 `review_completed`, 지적 0건으로 끝냈다(커밋 `a0571e2d`의 파일 33개). `Seat: not assigned`(`Plan: Free`)인데도 리뷰가 돌았으므로 CLI 축으로 센다.
+- `coderabbit-review` 서브에이전트: CodeRabbit CLI 0.7.5가 `coderabbit review --agent --committed --base origin/dev`를 `review_completed`, 지적 0건으로 끝냈다(커밋 `a0571e2d`의 파일 33개). `Seat: not assigned`(`Plan: Free`)인데도 리뷰가 돌았으므로 CLI 축으로 센다. 서브에이전트의 보고다.
+
+## PR
+
+- 티켓을 닫은 커밋 `fdabf946`(pre-commit 통과, 67초, 문서만이라 pytest는 `repo_docs`만 돌고 `web-verify`는 CI에 맡겨졌다. 도구의 출력)을 푸시하고 https://github.com/njh6803/agent-os/pull/781 을 열었다. base는 `dev`, 제목에 느낌표가 없다. `gh pr create`의 출력과 `get_status`로 봤다.
+
+## 인계 (PR 연 뒤)
+
+`PR 연 뒤` 경계에서 인계 문턱 계기를 받아 새 세션에 넘긴다. 이 세션의 제목은 `feature/04-sites-point-at-a-login-server`였다. 이 세션을 연 지시문의 "이어받을 상태"가 `인계: 커밋 뒤`였고, 커밋 뒤 계기에서는 그 때문에 넘기지 않았다. 이 세션을 연 지시문(사용자 프롬프트 원문)은 바로 위 "인계 (커밋 뒤)"의 지시문과 "이어받을 상태"의 뒷부분만 다르다(무거운 실행 규칙에 "사진 비교"가 들고, "일지의 커밋 뒤에 덧붙인 부분은 커밋하지 않았다"와 "티켓 07이 두 브랜치 모두 `probes/README.md`를 고친다"가 더해졌다).
+
+open-session을 부른다 2026-12-25T02:56:58Z
+
+## PR 봇 회차 (이어받은 세션)
+
+- claude-review: 머리 `fdabf946`에 "지적 없음"(`gh pr view 781`로 읽은 코멘트). CI 검사는 `llm`과 CodeRabbit(둘 다 건너뜀)을 빼고 모두 통과했다(`tools/wait_ci.py`가 찍은 것).
+- CodeRabbit: 02:59:17Z에 `@coderabbitai review`를 남겼는데, 02:59:24Z에 요약 코멘트가 `Review limit reached`("Next included review available in 34 minutes")로 바뀌었다(`gh api`로 본 `updated_at`과 본문). `wait_ci`는 종료 4와 "리뷰가 요청되지 않았다"를 냈다. 한도로 읽고, 보안·버그 축은 PR 직전 CLI 리뷰(지적 0건, `a0571e2d`)가 대신한다. 마지막 푸시 뒤에 한 번 더 요청한다.
+- 뒤로 넘긴 봇 지적: 없다.
+
+## 회고
+
+후보 여덟, 승인 셋, 기각 다섯, 넘김 0. 만료할 항목은 없었다(`tools/queue_open_rows.py`의 출력).
+
+| 후보 | 판정 | 조건 | 간 자리 |
+|---|---|---|---|
+| `wait_ci`가 CodeRabbit의 한도를 "리뷰가 요청되지 않았다"로 읽었다 | 승인 | 열린 항목이 이미 처방한 사건 | `wait-ci-rate-limit-only-in-summary-comment` 15회차 |
+| 티켓 PR의 병합에 `merge.md`를 통째로(약 2.3만 자) 읽었다 | 승인 | 열린 항목이 이미 처방한 사건 | `merge-md-read-whole-for-ticket-merge` 14회차 |
+| 위젯 테스트 페이지 e2e의 시험 하나가 한 번 실패하고 다시 돌리자 지났다(`sites.e2e.ts:427`) | 승인 | 사건(위 "e2e와 사진 비교"), 시험을 고치는 것, PR 하나로 되돌림 | 새 항목 `portal-e2e-dialog-overlay-closes-settings-menu` 1회차. 원인을 확인하지 않았고 이 티켓의 범위 밖이라 지금 반영하지 않는다 |
+| 변이 셋의 표지가 pytest 단언 풀이 줄이라 첫 커밋이 막혔다 | 기각 | 있는 검사(`tools/mutate.py --staged`)가 그 자리에서 막았다 | 일지 |
+| 셀프 리뷰가 거짓 단정("항목의 줄을 잠그지 않는다")과 조건 빠진 문장, 늘 참인 시험을 잡았다 | 기각 | 리뷰가 제 몫을 했다 | 일지 |
+| 서버 시험을 구현 전에 돌리지 않았고 화면 시험의 빨강을 구현 때 보지 않았다 | 기각 | 커밋 전에 변이 여섯과 일곱으로 빨강을 봤다(`implement`가 정한 길) | 일지 |
+| 슬롯 담당 세션의 차례 메시지가 두 번 도착하지 않았다 | 기각 | 저장소 환경 밖이고 지시문이 `list_events`로 확인하는 길을 이미 든다 | 일지 |
+| heredoc이 막혔다고 나온 뒤에도 파일 수정이 적용되어 있었다 | 기각 | 원인을 가르지 않아 처방할 것이 없다 | 일지 |
+
+## 다음
+
+- 05(`.scratch/portal-login-admin/issues/05-test-page-server-reads-login-servers.md`, 위젯 테스트 페이지 서버가 등록된 로그인 서버를 요청마다 받아 읽는다). 04가 병합되면 막는 것이 없다. 새 세션, `Sonnet 5.6 / high`.
+- 07(PR 780)은 다른 세션이 돌리고 있다. 08은 07 뒤, 10은 07 뒤다. PR 780도 `.scratch/portal-login-admin/probes/README.md`와 `.scratch/retro-queue/merge-md-read-whole-for-ticket-merge.md`를 고친다(`tools/sibling_overlap.py`가 찍은 것). 나중에 병합하는 쪽은 README의 두 줄을 모두 남기고, 대기열 항목은 두 사건을 14회차와 15회차로 이어 적는다.
+- 주 체크아웃 미갱신: 루트는 dev.
