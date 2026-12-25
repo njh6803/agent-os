@@ -150,7 +150,7 @@ open-session을 부른다 2026-12-25T14:49:44Z
 CI는 모두 통과했다(`tools/wait_ci.py` 출력, `llm`만 SKIPPED). `@coderabbitai review`를 남겼다.
 
 - CodeRabbit 1건(Minor): 로그인 서버를 이어서 바꿔 알리는 글이 같으면(`corp` 뒤 `partner`, 둘 다 채움) DOM이 그대로라 화면 읽기 프로그램이 다시 읽지 않는다. **고쳤다**. 상태가 알리는 글에 차례(`turn`)를 붙이고 `FillStatus`가 그 값을 키로 둔 `Fragment`에 글을 넣어, 자리는 두고 글자 노드만 새로 넣는다. 처음에는 `<span>`으로 감쌌는데 스토리 시험 2건이 빨갰다(글을 담은 요소가 `role="status"`여야 한다). 시험은 고치지 않고 `Fragment`로 바꿨다. 새 시험 하나를 `SitePage.login-fill.test.tsx`에 더했고 고치기 전에 빨강을 봤다(`expected Text{} not to be Text{}`). 화면 읽기 프로그램으로 실제로 읽어 보지는 않았다.
-- claude-review 4건(Minor 3, Nit 1): 넷 다 **고치지 않는다**. 이유는 PR 코멘트에 지적마다 적었다. 뒤의 작업으로 넘기는 것은 없다.
+- claude-review 4건(Minor 3, Nit 1): 넷 다 **고치지 않는다**. 이유는 아래 "PR에 남길 코멘트"에 있다(아직 PR에 남기지 않았다). 뒤의 작업으로 넘기는 것은 없다.
 
 아래는 이 세션에서 친 명령의 출력을 손으로 본 것이다. 코드를 고치기 전에 `sync-design-system 확인`을 돌렸고 웹 편집이 없었다(`decide`의 `act`가 `continue`).
 
@@ -178,3 +178,72 @@ open-session을 부른다 2026-12-25T13:43:49Z
 (아래는 첫 인계의 지시문과 열기 기록이다.)
 
 open-session을 부른다 2026-12-25T12:13:03Z
+
+## 네 번째 인계 (리뷰 반영 커밋 뒤)
+
+이 세션의 제목은 `feature/11-fill-login-addresses-from-the-login-server`였다. 리뷰 반영을 `2043309b`로 커밋했다(00:33~00:46, pre-commit 통과, `Skipped`는 ruff 둘, 카나리아, 헌법 판. 커밋 출력을 손으로 봤다). 아직 푸시하지 않았다.
+
+남은 차례: (1) `gh pr edit 786 --body-file`로 본문 고치기, (2) 푸시, (3) 아래 코멘트를 PR에 남기기, (4) `merge.md` 2의 대기. 이 커밋에 `@coderabbitai review`를 다시 남긴다. CodeRabbit은 앞 리뷰 뒤 "시간당 1회, 남은 0회"라고 적었다(리뷰 본문을 읽었다).
+
+PR 본문에 고칠 것: "왜 이렇게 했나"에 "채운 것을 알리는 글이 앞의 것과 같아도 다시 읽히게, 알림 자리는 두고 안의 글자 노드만 새로 넣는다(`FillStatus`의 키 둔 `Fragment`, 상태의 `turn`). PR의 CodeRabbit 지적이다." 한 줄. "남긴 위험" 첫 줄의 "글이 서는 것까지 본다"에 "같은 글을 다시 세울 때 글자 노드가 새로 들어가는 것"을 더한다. "확인 방법"의 숫자를 vitest 1049건으로, "커밋 전에 돌렸다"를 "봇 지적을 고친 뒤 커밋 전에 돌렸다"로.
+
+### PR에 남길 코멘트
+
+```
+## 첫 회차 리뷰 판정
+
+**CodeRabbit Minor (같은 글이 다시 읽히지 않음)**: 고칩니다(2043309b). 알림 자리는 두고 안의 글자 노드만 새로 넣습니다. 고치기 전에 새 시험이 빨간 것을 봤습니다. 화면 읽기 프로그램으로 실제로 들어 보지는 않았습니다.
+
+**claude-review 4건**: 고치지 않습니다.
+
+1. `state.ts`의 `loginServers`가 선택 인자: 화면에서 넘기는 곳은 `SiteEditor.tsx` 하나이고, 빠뜨리면 채우기를 보는 화면 시험(`SitePage.login-fill.test.tsx`)이 실패할 것으로 봅니다(코드를 읽은 판단이고 돌려 보지 않았습니다). 필수로 만들면 상태 시험의 호출 23곳에 같은 값을 더해야 합니다.
+2. "채울 수 있는가"의 두 판정: 하나는 채울 값을, 하나는 화면에 보일 까닭을 냅니다. 셀프 리뷰에서도 같은 이유로 남겼고 PR 본문의 "남긴 위험"에 있습니다.
+3. `SitePanels.tsx`의 `portal` 분기가 김: 동작은 바뀌지 않는 구조 문제이고, 담는다를 끈 동안 묶음을 `sr-only`로 두는 까닭은 바로 위 주석에 있습니다.
+4. 맞지 않는다는 글의 자리가 `FillStatus`를 쓰지 않음: `FillStatus`는 보통 색의 글 하나를 차례가 바뀔 때마다 새로 넣고, 맞지 않는다는 글은 명세대로 흐린 색의 여러 줄이며 상태가 이어지는 동안 그대로 있어야 합니다.
+```
+
+### 인계 지시문 (리뷰 반영 커밋 뒤)
+
+```
+다음 작업: .scratch/portal-login-admin/issues/11-fill-login-addresses-from-the-login-server.md. 로그인 주소와 로그아웃 주소가 채워진다
+다음 단계: PR 반영·병합
+어디서: 새 세션. git worktree list에서 그 브랜치가 체크아웃된 자리를 찾아 워크트리면 EnterWorktree(path)로 들어가고 주 체크아웃이면 거기서 잇는다
+시작 프롬프트: /implement .scratch/portal-login-admin/issues/11-fill-login-addresses-from-the-login-server.md
+브랜치: feature/11-fill-login-addresses-from-the-login-server
+모델: Sonnet 5.6 / high. 2의 잇는 지시문
+읽을 것: docs/journal/2026-12-25-2112-fill-login-addresses.md
+이어받을 상태: 인계: 커밋 뒤. PR 786(base dev)의 첫 봇 회차를 반영해 2043309b로 커밋했고 아직 푸시하지 않았다. 푸시와 next-session merge.md 2(봇 회차)부터 하되, 푸시 전에 PR 본문을 고치고 판정 코멘트를 남긴다(일지 "네 번째 인계"). 일지에 커밋하지 않은 줄이 있어 병합 전에 커밋해 싣는다. 무거운 실행(pytest, vitest, 커밋, 변이, e2e, 사진 비교. 서브에이전트 것도 포함)은 "커밋 실패 중재 처리" 세션(local_617377f8-ccf1-44d9-96f4-1f02ffebb2a0)에 "슬롯 요청"(예상 시간 함께)을 보내 "[커밋 시작]"이나 "[선택 시험 시작]"을 받은 뒤 돌리고 "슬롯 반납"(성공 여부, 해시, 걸린 시간)을 보낸다. 공용 agent-os-test-postgres 컨테이너는 내리지 않는다. PR 787(티켓 12)이 SitePage.stories.tsx와 portal-login-admin 프로브 README를 함께 고친다. docs/journal/2026-12-25-2112-fill-login-addresses.md
+확인할 선행 조건: 없음
+이번 요청 범위: PR과 병합까지
+```
+
+open-session을 부른다 2026-12-25T15:47:26Z
+
+## 푸시와 둘째 봇 회차 (PR 786, 헤드 `2043309b`)
+
+받은 사용자 프롬프트는 위 "네 번째 인계"의 지시문 블록 그대로이고, 그 뒤에 사람이 보낸 말은 없다.
+
+- PR 본문 셋(왜, 남긴 위험, vitest 1049건)을 고치고 `2043309b`를 푸시한 뒤 판정 코멘트와 `@coderabbitai review`를 남겼다.
+- `tools/wait_ci.py`: 검사는 모두 SUCCESS(`llm`만 SKIPPED)였고, CodeRabbit이 SKIPPED라 "리뷰가 요청되지 않았다"며 종료 4였다. 요청은 15:50:59Z였고 CodeRabbit 요약 코멘트가 15:51:06Z에 `Review limit reached`(다음 리뷰까지 1분)로 고쳐졌다(`gh api` 출력을 손으로 봤다).
+- claude-review 둘째 회차: Minor 2, Nit 1. 첫 회차의 1~3과 같은 내용이고 Critical·Major가 없어 고치지 않는다. 뒤의 작업으로 넘기는 것은 없다.
+
+## 회고
+
+후보 8, 승인 2(둘 다 회차), 기각 6, 넘김 0. 새 대기열 항목은 없다.
+
+- 승인: `wait_ci`가 요청한 뒤의 한도를 "요청되지 않았다"로 읽었다. 조건: 이미 있는 열린 항목이 처방한 사건. `wait-ci-rate-limit-only-in-summary-comment` 19회차.
+- 승인: 변이 표지 "to be null"이 두 단언을 가르지 못한 것을 셀프 리뷰가 잡았다(`.claude/rules/probes.md`). 조건: 구현 때 실리는 지침을 어겨 리뷰가 잡은 사건. `0579` 8회차.
+- 기각: 일지의 "호출 30곳"(실제 23곳). `code-review`의 수 주장 브리프(대기열 20)가 제 몫을 했다.
+- 기각: `site_edit_mutations.toml`의 원문 둘이 0번. pre-commit의 `tools/mutate.py --staged`(대기열 312의 반영)가 커밋에서 같은 것을 막는다(대기열 312의 상태 줄을 읽은 것이고 돌려 보지 않았다).
+- 기각: 층 경계 import, 불리언 매개변수, 글을 `<span>`으로 감싼 것. 린트와 스토리 시험이 잡았다.
+- 기각: 리뷰와 봇이 잡은 화면 결함(알림 자리, 글자색, 빠진 시험, 같은 글이 다시 안 읽힘, 거짓 주석). 리뷰가 제 몫을 했다.
+- 기각: `noteText`의 불리언 칸. `CODING_STANDARDS.md`의 기준이라 리뷰 몫이다.
+- 기각: `tidy-checkouts`의 `끝낸다` 2건을 치지 않은 것. 자동 모드의 규칙이 그 자리에서 알린 것이고 실수가 아니다.
+
+만료: `commit-msg-subject-heredoc-same-command`, `llm-local-scope-misread-for-comment-only-change`, `llm-local-sweep-wipes-other-branch-records`를 닫았다(`tools/queue_open_rows.py`와 `--ref origin/dev` 두 출력에 모두 있었다).
+
+## 다음
+
+- `portal-login-admin`의 남은 티켓은 09, 12, 13이다. 09는 `Blocked by`의 04·08이 모두 done이라 시작할 수 있다. 12는 PR 787로 다른 세션이 맡고 있다. 13은 09·11·12가 막는다. 다음 작업은 09다.
+- PR 787은 `SitePage.stories.tsx`와 `.scratch/portal-login-admin/probes/README.md`를 함께 고치므로, PR 786이 병합된 뒤 `dev`를 합칠 때 그 세션이 충돌을 풀 수 있다.
+- 주 체크아웃의 워크트리 `04-sites-point-at-a-login-server`와 `05-test-page-server-reads-login-servers`는 쉬는 세션의 프로세스가 쥐어 `tidy-checkouts`가 남겼다.
