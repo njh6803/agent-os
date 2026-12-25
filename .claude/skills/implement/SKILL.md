@@ -4,7 +4,7 @@ description: "Implement a piece of work based on a spec or set of tickets."
 disable-model-invocation: true
 ---
 
-<!-- 프로젝트 사본. 원본(mattpocock/skills)에 아홉을 더했다. 시작 전 브랜치 규약 포인터, 워크트리 먼저(next-session directive.md와 주 체크아웃의 자기 점검, 그보다 앞선 tidy-checkouts), 티켓 맞추기(브랜치 이름이 티켓 stem, 상태의 흐름, 티켓 없이 받은 일, 마지막 티켓이 적는 기능 계획의 끝 줄과 기능 단락, 올릴 때 손댈 것이 있으면 느낌표와 `upgrade/` 원고, 전체 계획 도구, ADR 0037·0045), 루프 중의 린트, 끝 전체 실행의 러너(대기열 334), 빨강을 본 적 없는 테스트의 변이 도구 포인터(pytest 밖, 다른 워크트리, `--check`), 이 티켓의 몫만 쓰기(대기열 35), 설치한 판과 측정한 판의 견줌(대기열 61), 마칠 때 세션 경계(원천은 next-session 스킬). 근거는 일지 2026-09-21 첫 슬라이스 회고 뒤 대화, 인터럽트 설계 뒤 대화, 티켓 01 회고, 세션 경계 일지, 대기열 29·35·59·61·334. -->
+<!-- 프로젝트 사본. 원본(mattpocock/skills)에 아홉을 더했다. 시작 전 브랜치 규약 포인터, 워크트리 먼저(next-session directive.md와 주 체크아웃의 자기 점검, 그보다 앞선 tidy-checkouts), 티켓 맞추기(브랜치 이름이 티켓 stem, 상태의 흐름, 티켓 없이 받은 일, 마지막 티켓이 적는 기능 계획의 끝 줄과 기능 단락, 올릴 때 손댈 것이 있으면 느낌표와 `upgrade/` 원고, 전체 계획 도구, ADR 0037·0045), 루프 중의 린트, 전체 시험을 손으로 돌리지 않고 커밋의 pre-commit에 맡기는 것과 그에 딸린 커밋 실패 때의 할 일과 검증 칸을 표시하는 때(ADR 0035 이력 2026-12-25, 대기열 ticket-verify-boxes-before-gate. 대기열 334의 끝 전체 실행을 대신한다), 빨강을 본 적 없는 테스트의 변이 도구 포인터(pytest 밖, 다른 워크트리, `--check`), 이 티켓의 몫만 쓰기(대기열 35), 설치한 판과 측정한 판의 견줌(대기열 61), 마칠 때 세션 경계(원천은 next-session 스킬). 근거는 일지 2026-09-21 첫 슬라이스 회고 뒤 대화, 인터럽트 설계 뒤 대화, 티켓 01 회고, 세션 경계 일지, 대기열 29·35·59·61·334. -->
 
 Implement the work described by the user in the spec or tickets.
 
@@ -18,7 +18,11 @@ Use /tdd where possible, at pre-agreed seams.
 
 의존성을 더하거나 올리면 설치된 판을 명세·ADR이 근거로 든 측정의 판(그 프로브의 README 줄)과 견준다. major가 다르면 그 측정을 다시 돌린다(대기열 61, 규약은 `docs/agents/issue-tracker.md`의 프로브와 근거 절).
 
-Run linting and typechecking regularly, single test files regularly, and the full test suite once at the end. 끝의 전체는 `uv run ruff check . && uv run ruff format --check .`와 `uv run python tools/run_checks.py`다. 맨 `uv run pytest -q`는 한 프로세스라 8분을 넘기고, 러너는 pytest를 나눠 돌며 타입체크·경계·web을 함께 띄운다(`CLAUDE.md` 검증 명령의 테스트 줄, ADR 0035). 러너 한 바퀴는 3분을 넘으니 Bash의 `timeout`을 600000으로 주거나 백그라운드로 돌린다. 다른 세션이 함께 돌면 600초에 닿으므로 백그라운드로 넘어가면 다시 치지 않고 끝 알림을 기다린다. red가 예상보다 넓으면 린트를 먼저 돌린다. 이름 충돌과 import 문제는 테스트 실패로 위장한다.
+Run linting and typechecking regularly, and single test files regularly. 전체 시험은 커밋이 한 번 돌린다. 코드를 담은 커밋의 pre-commit이 전체 pytest와 타입체크·경계·web을 함께 돌리므로, 그 직전에 손으로 돌리면 같은 검사를 두 번 기다린다(문서만 바꾼 커밋은 줄인 검사만 돌고 전체는 PR의 CI가 돈다. ADR 0035 이력 2026-12-24·2026-12-25). 커밋 전에 손으로 칠 것은 `CLAUDE.md` 작업 규약 3이고, 커밋을 백그라운드로 돌리는 까닭은 그 검증 명령 절의 테스트 줄이다. red가 예상보다 넓으면 린트를 먼저 돌린다. 이름 충돌과 import 문제는 테스트 실패로 위장한다.
+
+커밋의 검사가 빨가면 실패한 검사와 시험 파일만 손으로 돌려 본다. 다시 빨가면 고친 뒤 커밋한다. 손으로는 초록이면 시험끼리 부딪히거나 PC가 바쁠 때만 나는 빨강일 수 있으니 코드를 고치지 않고 한 번 더 커밋하고, 같은 시험이 또 빨가면 diagnosing-bugs 스킬로 간다.
+
+티켓의 "검증 명령이 모두 초록이다" 칸은 코드를 담은 커밋(문서만 바꾸는 티켓은 그 문서 커밋)이 pre-commit을 지난 뒤, 티켓을 `done`으로 바꾸는 다음 커밋에서 표시한다.
 
 구현 전부터 초록인 테스트(순서나 경계를 고정하는 가드)와 구현 뒤에 쓴 테스트는 빨강을 본 적이 없다. 그 테스트가 지키는 코드에 `tools/mutate.py`로 변이를 넣어 빨강을 본다. pytest 밖의 테스트(Vitest, Playwright, tsc)도 같은 도구다. 변이마다 기대를 변이 파일(TOML)에 적는다. 수십 분 도는 변이 열은 커밋한 뒤 다른 워크트리에서 돌리고 이 체크아웃에서는 계속 일한다. 코드를 옮기거나 고쳤으면 그 코드를 겨누던 변이 파일을 `--check`로 본다. 형식과 절차는 그 도구의 독스트링이다.
 

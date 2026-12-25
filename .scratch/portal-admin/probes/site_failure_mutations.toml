@@ -339,8 +339,8 @@ expect_output = ["SitePage.failure.test.tsx:223:56"]
 
 [[mutation.edit]]
 file = "web/apps/widget-admin-ui/components/molecules/SaveBar.tsx"
-old = '''        <Button loading={saving} disabled={reloading} onClick={onSave}>'''
-new = '''        <Button loading={saving} onClick={onSave}>'''
+old = '''      <Button loading={saving} disabled={reloading} onClick={onSave}>'''
+new = '''      <Button loading={saving} onClick={onSave}>'''
 
 # --- 주소 앞뒤 공백 자르기와 담기를 끈 뒤의 오류(lib/site-form/address.ts, violations.ts) -----------------------------
 
