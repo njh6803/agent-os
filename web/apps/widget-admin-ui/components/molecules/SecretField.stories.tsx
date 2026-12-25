@@ -66,3 +66,8 @@ export const FiveStates: Story = {
     await expect(canvas.getByText("확인하지 못함")).toBeVisible();
   },
 };
+
+/** 다크. 스토리 시험(axe)은 스토리의 모드로 돌아, `FiveStates` 만으로는 다크를 보지 않는다. */
+export const Dark: Story = {
+  globals: { mode: "dark" },
+};

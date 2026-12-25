@@ -175,9 +175,91 @@ expect_output = ['''Received: "https://visit.example.com/portal/login/corp/start
 [[mutation.edit]]
 file = "web/apps/widget-admin-ui/hooks/queries/loginServers/index.ts"
 old = '''
-          void mutate(isSiteKey, undefined, { revalidate: false });
+          void mutate(isSiteKey, undefined);
 '''
 new = '''
+'''
+
+[[mutation]]
+name = "이름을 바꾼 뒤 떠 있는 사이트 화면을 다시 읽지 않음"
+runner = "pages"
+tests = ["apps/widget-admin-ui/components/pages/LoginServerPage.save.test.tsx", "-t", "사이트를 읽는 중에"]
+expect = "red"
+expect_output = ['''Unable to find role="heading" and name "help-center"''']
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/hooks/queries/loginServers/index.ts"
+old = '''
+          void mutate(isSiteKey, undefined);
+'''
+new = '''
+          void mutate(isSiteKey, undefined, { revalidate: false });
+'''
+
+[[mutation]]
+name = "읽은 값이 비면 서 있던 사이트 양식을 내림"
+runner = "pages"
+tests = ["apps/widget-admin-ui/components/pages/LoginServerPage.save.test.tsx", "-t", "고친 값을 버리지 않는다"]
+expect = "red"
+expect_output = ['''Unable to find an accessible element with the role "textbox" and name `/^소개 한 줄/`''']
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/hooks/queries/site/index.ts"
+old = '''
+    keepPreviousData: true,
+'''
+new = '''
+'''
+
+[[mutation]]
+name = "다른 이름의 사이트 화면이 앞 화면의 상태를 이어받음"
+runner = "pages"
+tests = ["apps/widget-admin-ui/components/pages/SitePage.test.tsx", "-t", "다른 사이트의 화면으로 바뀌면"]
+expect = "red"
+expect_output = ['''AssertionError: expected <h1 …(1)></h1> to be null''']
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/components/pages/SitePage.tsx"
+old = '''
+  return <SiteScreen key={name} name={name} />;
+'''
+new = '''
+  return <SiteScreen name={name} />;
+'''
+
+[[mutation]]
+name = "떠 있는 옛 이름 화면을 다시 읽지 않음"
+runner = "pages"
+tests = ["apps/widget-admin-ui/components/pages/LoginServerPage.save.test.tsx", "-t", "없는 이름이라고 말한다"]
+expect = "red"
+expect_output = ['''Unable to find role="alert"''']
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/hooks/queries/loginServers/index.ts"
+old = '''
+      void mutate(loginServerKeys.one(name), undefined);
+'''
+new = '''
+      void mutate(loginServerKeys.one(name), undefined, { revalidate: false });
+'''
+
+[[mutation]]
+name = "읽은 값이 있는 동안 오류와 불러오는 중을 읽지 않음"
+runner = "pages"
+tests = ["apps/widget-admin-ui/components/pages/LoginServerPage.save.test.tsx", "-t", "없는 이름이라고 말한다"]
+expect = "red"
+expect_output = ['''Unable to find role="alert"''']
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/components/pages/LoginServerPage.tsx"
+old = '''
+  const { data, error, isLoading, mutate } = useLoginServer(name);
+'''
+new = '''
+  const read = useLoginServer(name);
+  const { data, mutate } = read;
+  const error = data === undefined ? read.error : undefined;
+  const isLoading = data === undefined && read.isLoading;
 '''
 
 [[mutation]]

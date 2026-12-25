@@ -16,6 +16,11 @@ import { useDeleteSite, useReloadSite, useSaveSite, useSite } from "../../hooks/
 import { SiteEditor } from "../organisms/SiteEditor";
 
 export function SitePage({ name }: { readonly name: string }) {
+  // 다른 이름의 화면은 처음부터 새로 선다. `useSite` 가 보이는 직전 값이 앞 사이트의 것이 되지 않는다.
+  return <SiteScreen key={name} name={name} />;
+}
+
+function SiteScreen({ name }: { readonly name: string }) {
   const site = useSite(name);
   const save = useSaveSite(name);
   const reloadSite = useReloadSite(name);

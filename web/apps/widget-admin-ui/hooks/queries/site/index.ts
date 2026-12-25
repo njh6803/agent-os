@@ -28,9 +28,15 @@ export function isSiteKey(key: unknown): boolean {
   return Array.isArray(key) && key[0] === "operator" && key[1] === "site";
 }
 
-/** 사이트 하나. 없는 사이트는 `error` 의 `status` 가 404 다. 이미 보인 값을 다시 확인하는 동안 그 값을 지우지 않는다. */
+/**
+ * 사이트 하나. 없는 사이트는 `error` 의 `status` 가 404 다. 이미 보인 값을 다시 확인하는 동안 그 값을 지우지 않는다. 읽은 값이 뒤에서
+ * 비워져도(로그인 서버의 이름 바꾸기, `useSaveLoginServer`) 직전 값을 계속 보인다(`keepPreviousData`). 그래서 서 있는 양식과 저장하지
+ * 않은 바뀜이 남는다. 이름을 바꾼 로그인 서버를 쓰던 사이트면 서버가 저장 번호를 올렸으므로, 저장은 충돌로 거절되고 "새로 불러오기"로 새
+ * 값을 받는다. 다른 이름의 값이 보이지 않게 쓰는 쪽(`SitePage`)은 이름마다 새로 선다.
+ */
 export function useSite(name: string) {
   return useSWR<Site>(siteKeys.one(name), () => readSite(name), {
+    keepPreviousData: true,
     revalidateOnFocus: false,
     revalidateOnReconnect: false,
     shouldRetryOnError: false,

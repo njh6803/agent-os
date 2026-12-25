@@ -111,14 +111,17 @@ export function initialLoginServerState(
   return { ...reduce(start, { type: "not-saved", outcome: preview.notSaved }), focus: null };
 }
 
-/** 로그인 서버 주소나 클라이언트 식별자가 저장해 둔 값과 다르다. 그러면 비밀 값을 새로 넣어야 저장된다. */
+/**
+ * 로그인 서버 주소나 클라이언트 식별자가 저장해 둔 값과 다르다. 그러면 화면은 비밀 값을 새로 넣게 한다. 적은 글 그대로 견주므로 앞뒤
+ * 공백만 달라도 칸을 연다(서버는 공백을 떼고 견주어 그때는 비워도 받는다).
+ */
 function connectionChanged(saved: LoginServerForm, form: LoginServerForm): boolean {
   return saved.issuer !== form.issuer || saved.client_id !== form.client_id;
 }
 
 /**
  * 고친 칸의 오류를 지운다. 유지 시간의 기준을 바꾸면 길이 칸의 오류도 지운다(그 칸이 사라지거나 새로 선다). 고치는 양식에서 주소나
- * 식별자를 저장해 둔 값으로 되돌리면 비어 있는 비밀 값의 오류도 지운다. 그 칸이 닫혀 오류만 남기 때문이다.
+ * 식별자를 저장해 둔 값으로 되돌리면 비어 있는 비밀 값의 오류도 지운다. 되돌리면 비워도 저장되기 때문이다.
  */
 function clearEdited(state: LoginServerEditorState, after: LoginServerForm): LoginServerErrors {
   const edited = changedKeys(state.form, after);

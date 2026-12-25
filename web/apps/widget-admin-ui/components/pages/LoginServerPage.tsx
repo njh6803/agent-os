@@ -28,7 +28,9 @@ export function LoginServerPage({ name }: { readonly name: string }) {
 }
 
 function LoginServerScreen({ name }: { readonly name: string }) {
-  const read = useLoginServer(name);
+  // SWR 은 화면이 읽은 항목이 바뀔 때만 다시 그린다. 캐시에 있던 값으로 섰고 그 값이 그대로인 화면은 값이 비는 것만으로는 다시
+  // 그리지 않는다(2.5.1 은 첫 렌더의 값과 견준다). 저장하는 중에 떠났다가 돌아온 화면이 값이 비워진 뒤의 오류를 보이려면 셋을 늘 읽는다.
+  const { data, error, isLoading, mutate } = useLoginServer(name);
   const save = useSaveLoginServer(name);
   const reloadServer = useReloadLoginServer(name);
   const forget = useForgetLoginServer();
@@ -69,25 +71,25 @@ function LoginServerScreen({ name }: { readonly name: string }) {
     }
   }
 
-  if (read.data !== undefined) {
+  if (data !== undefined) {
     return (
       <LoginServerEditor
         key={`${name}-${String(generation)}`}
-        server={read.data.login_server}
-        addresses={{ kind: "ready", addresses: read.data.addresses }}
+        server={data.login_server}
+        addresses={{ kind: "ready", addresses: data.addresses }}
         onSave={onSave}
         onReload={reload}
       />
     );
   }
-  if (read.isLoading || read.error === undefined) {
+  if (isLoading || error === undefined) {
     return (
       <p role="status" className="text-body text-text-muted">
         로그인 서버를 불러오는 중이다.
       </p>
     );
   }
-  const missing = read.error instanceof RequestFailure && read.error.status === 404;
+  const missing = error instanceof RequestFailure && error.status === 404;
   return (
     <div className="flex flex-col items-start gap-4">
       <Link
@@ -106,7 +108,7 @@ function LoginServerScreen({ name }: { readonly name: string }) {
         <Button
           variant="secondary"
           onClick={() => {
-            void read.mutate();
+            void mutate();
           }}
         >
           다시 불러오기

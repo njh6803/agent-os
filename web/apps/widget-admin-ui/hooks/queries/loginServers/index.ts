@@ -77,11 +77,15 @@ export function useRegisterLoginServer(): (
 
 /** 항목 하나. 없는 이름은 `error` 의 `status` 가 404 다. 이미 보인 값을 다시 확인하는 동안 그 값을 지우지 않는다. */
 export function useLoginServer(name: string) {
-  return useSWR<LoginServerDetail>(loginServerKeys.one(name), () => readLoginServer(name), {
-    revalidateOnFocus: false,
-    revalidateOnReconnect: false,
-    shouldRetryOnError: false,
-  });
+  return useSWR<LoginServerDetail, unknown>(
+    loginServerKeys.one(name),
+    () => readLoginServer(name),
+    {
+      revalidateOnFocus: false,
+      revalidateOnReconnect: false,
+      shouldRetryOnError: false,
+    },
+  );
 }
 
 /**
@@ -105,7 +109,8 @@ export function useReloadLoginServer(name: string): () => Promise<boolean> {
  * 고치기를 보내는 처리기. 저장이 되면 서버가 답한 항목을 그 항목의 (새) 이름의 키에 넣고, 목록을 다시 읽게 한다. 이름을 바꾼 저장이면
  * 새 이름의 화면이 읽기를 기다리지 않고 선다. 옛 이름의 키는 이 화면이 아직 그리고 있어 여기서 비우지 않는다(`useForgetLoginServer`).
  * 이름을 바꾸면 서버가 그 항목을 쓰는 사이트의 로그인 주소와 저장 번호도 바꾸므로, 읽어 둔 사이트 값을 비운다. 남기면 사이트 화면이
- * 옛 값으로 양식을 세워 운영자가 자기 저장 때문에 충돌을 본다.
+ * 옛 값으로 양식을 세워 운영자가 자기 저장 때문에 충돌을 본다. 답이 늦게 와 사이트 화면이 떠 있으면 그 화면은 다시 읽는다. 읽던 중이던
+ * 답은 SWR 이 버리므로, 다시 읽지 않으면 화면이 "불러오는 중"에 남는다(서 있던 양식은 `useSite` 가 지킨다).
  */
 export function useSaveLoginServer(
   name: string,
@@ -120,7 +125,7 @@ export function useSaveLoginServer(
         });
         void mutate(loginServerKeys.list());
         if (result.detail.login_server.name !== name) {
-          void mutate(isSiteKey, undefined, { revalidate: false });
+          void mutate(isSiteKey, undefined);
         }
       }
       return result;
@@ -131,13 +136,15 @@ export function useSaveLoginServer(
 
 /**
  * 항목 하나의 읽은 값을 비우는 처리기. 이름을 바꾼 뒤 옛 이름의 키를 비운다. 남겨 두면 그 이름을 새로 등록하고 열었을 때 옛 항목의
- * 값이 먼저 보인다. 다시 읽지 않는다(옛 이름은 이제 없다).
+ * 값이 먼저 보인다. 저장하는 중에 떠났다가 옛 이름의 화면으로 돌아와 그 화면이 떠 있으면 다시 읽어 없는 이름이라고 말한다. 그 화면에
+ * 적던 값은 버려지는데, 그 이름은 이제 없어 저장할 수 없다. 다시 읽지 않으면 없어진 이름의 옛 양식이 그대로 남거나, 다른 까닭으로 다시
+ * 그려질 때 "불러오는 중"에 남는다.
  */
 export function useForgetLoginServer(): (name: string) => void {
   const { mutate } = useSWRConfig();
   return useCallback(
     (name) => {
-      void mutate(loginServerKeys.one(name), undefined, { revalidate: false });
+      void mutate(loginServerKeys.one(name), undefined);
     },
     [mutate],
   );

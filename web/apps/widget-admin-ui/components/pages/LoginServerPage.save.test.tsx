@@ -4,7 +4,7 @@
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
-import { type Cache, SWRConfig } from "swr";
+import { type Cache, SWRConfig, unstable_serialize } from "swr";
 import { describe, expect, test } from "vitest";
 import {
   cancelSecretButton,
@@ -29,8 +29,15 @@ import { pushed, replaced } from "../../testing/navigation";
 import { envelope, network, operatorPath } from "../../testing/network";
 import { clientIdField, issuerField, nameField, openMore } from "../../testing/newLoginServerPage";
 import { siteFixture } from "../../testing/site";
-import { serveSite, tab, VALUES } from "../../testing/sitePage";
+import {
+  serveSave as serveSiteSave,
+  serveSite,
+  SITE_PATH,
+  tab,
+  VALUES,
+} from "../../testing/sitePage";
 import { StartValuesProvider } from "../../hooks/links";
+import { loginServerKeys } from "../../hooks/queries/loginServers";
 import { LoginServerPage } from "./LoginServerPage";
 import { SitePage } from "./SitePage";
 
@@ -554,7 +561,156 @@ describe("이름을 바꾸는 저장", () => {
 
     expect(replaced).toEqual([]);
   });
+
+  // 아래 셋은 답이 늦게 온 때다. 이름을 바꾼 저장은 읽어 둔 값(사이트, 옛 이름의 항목)을 비우는데, 그때 그 값으로 서 있는 화면이 있다.
+  test("저장하는 중에 사이트 화면으로 가면 늦게 온 성공 답이 그 화면의 고친 값을 버리지 않는다", async () => {
+    serveSite(siteFixture({ save_number: "7" }));
+    const siteSaves = serveSiteSave(() => conflict());
+    serveLoginServer("corp", detailOf());
+    const answer = held();
+    serveSave("corp", () => answer.response);
+    const cache: Cache = new Map();
+    const config = { provider: () => cache, dedupingInterval: 0 };
+    const user = userEvent.setup();
+    const view = render(
+      <SWRConfig value={config}>
+        <LoginServerPage name="corp" />
+      </SWRConfig>,
+    );
+    await screen.findByRole("heading", { level: 1, name: "corp" });
+    await user.type(nameField(), "-2");
+    await user.click(saveButton());
+    view.rerender(
+      <SWRConfig value={config}>
+        <StartValuesProvider values={VALUES}>
+          <SitePage name="help-center" />
+        </StartValuesProvider>
+      </SWRConfig>,
+    );
+    await screen.findByRole("heading", { name: "help-center" });
+    await user.click(tab("글"));
+    const intro = () => screen.getByRole("textbox", { name: /^소개 한 줄/ });
+    await user.type(intro(), " 밤에도");
+    let reads = 0;
+    network.use(
+      http.get(SITE_PATH(), () => {
+        reads += 1;
+        return HttpResponse.json(siteFixture({ save_number: "8" }));
+      }),
+    );
+
+    answer.release(renamed());
+
+    await waitFor(() => {
+      expect(reads).toBe(1);
+    });
+    expect(screen.queryByText("사이트를 불러오는 중이다.")).toBeNull();
+    expect(intro()).toHaveProperty("value", expect.stringContaining(" 밤에도"));
+    // 양식은 처음 받은 저장 번호를 싣는다. 새 번호를 옛 값에 실어 덮어쓰지 않는다.
+    await user.click(within(saveBarOf()).getByRole("button", { name: "저장" }));
+    await waitFor(() => {
+      expect(siteSaves).toHaveLength(1);
+    });
+    expect(siteSaves[0]).toMatchObject({ save_number: "7" });
+  });
+
+  test("사이트를 읽는 중에 성공 답이 와도 사이트 화면이 선다", async () => {
+    serveLoginServer("corp", detailOf());
+    const answer = held();
+    serveSave("corp", () => answer.response);
+    const firstRead = held();
+    let reads = 0;
+    network.use(
+      http.get(SITE_PATH(), () => {
+        reads += 1;
+        return reads === 1 ? firstRead.response : HttpResponse.json(siteFixture());
+      }),
+    );
+    const cache: Cache = new Map();
+    const config = { provider: () => cache, dedupingInterval: 0 };
+    const user = userEvent.setup();
+    const view = render(
+      <SWRConfig value={config}>
+        <LoginServerPage name="corp" />
+      </SWRConfig>,
+    );
+    await screen.findByRole("heading", { level: 1, name: "corp" });
+    await user.type(nameField(), "-2");
+    await user.click(saveButton());
+    view.rerender(
+      <SWRConfig value={config}>
+        <StartValuesProvider values={VALUES}>
+          <SitePage name="help-center" />
+        </StartValuesProvider>
+      </SWRConfig>,
+    );
+    await waitFor(() => {
+      expect(reads).toBe(1);
+    });
+
+    answer.release(renamed());
+    // 성공 답이 처리됐다. 훅은 새 이름의 키를 채운 바로 뒤에 같은 차례에서 사이트 값을 비운다.
+    await waitFor(() => {
+      expect(cache.get(unstable_serialize(loginServerKeys.one("corp-2")))?.data).toBeDefined();
+    });
+    firstRead.release(HttpResponse.json(siteFixture()));
+
+    expect(await screen.findByRole("heading", { name: "help-center" })).toBeTruthy();
+  });
+
+  test("저장하는 중에 떠났다가 옛 이름을 다시 열면 늦게 온 성공 답 뒤에 없는 이름이라고 말한다", async () => {
+    let reads = 0;
+    let gone = false;
+    network.use(
+      http.get(oneLoginServer("corp"), () => {
+        reads += 1;
+        return gone
+          ? HttpResponse.json(envelope("not_found", "없다"), { status: 404 })
+          : HttpResponse.json(detailOf());
+      }),
+    );
+    const answer = held();
+    serveSave("corp", () => answer.response);
+    const cache: Cache = new Map();
+    const config = { provider: () => cache, dedupingInterval: 0 };
+    const user = userEvent.setup();
+    const page = (
+      <SWRConfig value={config}>
+        <LoginServerPage name="corp" />
+      </SWRConfig>
+    );
+    const view = render(page);
+    await screen.findByRole("heading", { level: 1, name: "corp" });
+    await user.type(nameField(), "-2");
+    await user.click(saveButton());
+    view.rerender(
+      <SWRConfig value={config}>
+        <p>다른 화면</p>
+      </SWRConfig>,
+    );
+    view.rerender(page);
+    await waitFor(() => {
+      expect(reads).toBe(2);
+    });
+    gone = true;
+
+    answer.release(renamed());
+
+    expect((await screen.findByRole("alert")).textContent).toBe("이 이름의 로그인 서버가 없다.");
+  });
 });
+
+/** 시험이 놓아 줄 때까지 붙잡아 두는 응답. */
+function held(): {
+  readonly response: Promise<Response>;
+  readonly release: (response: Response) => void;
+} {
+  let release: (response: Response) => void = () => undefined;
+  const response = new Promise<Response>((resolve) => {
+    release = resolve;
+  });
+  return { response, release };
+}
 
 describe("저장하지 않고 떠나려 하면", () => {
   test("확인 창이 뜨고 머무르면 고친 값이 남는다", async () => {
