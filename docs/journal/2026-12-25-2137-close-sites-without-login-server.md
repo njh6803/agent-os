@@ -104,3 +104,26 @@ open-session을 부른다 2026-12-25T14:24:24Z
 - PR 직전 `coderabbit-review`(CLI 0.7.5, `Seat: not assigned`, 범위 base `6876c308`)는 지적 2건을 냈고, 서브에이전트가 코드를 읽어 둘 다 오탐으로 판정했다(`stack.ts`의 둘째 서버는 익명 사이트를 저장한다. `portal_check.py`가 요구한 세 결과는 이미 `judgeSite`와 같다).
 - 같은 서브에이전트가 따로 Major 하나를 찾았다. `web/packages/e2e-standalone/e2e/deployment.e2e.ts`의 노드 스크립트 문자열이 `/internal/site-openness`에 `assurance`와 `login_server` 없는 본문을 보냈다. `site-openness.ts`의 `askedSiteOf`를 읽어 400이 된다고 확인했고 두 칸을 더했다. 문자열 안이라 타입 검사가 보지 못하고, `ci.yml`의 `e2e-standalone` 시험은 main으로 가는 PR과 main 푸시에서만 돌아(`ci.yml` 머리 주석) 이 PR의 CI로는 잡히지 않는다. 이 브랜치의 첫 구현은 `deploy/standalone/README.md`를 고치고도 단독 배포 e2e를 돌리지 않았다.
 - 두 칸을 더한 뒤 2026-12-25 23:48에 `pnpm -C web/packages/e2e-standalone exec playwright test`를 돌려 39 passed(11.3분)였다(그 명령의 출력). 고치기 전 판은 돌리지 않아 그 시험의 빨강은 보지 않았다.
+- 코드 커밋 `363d81d4`를 올리고 PR 787(base `dev`)을 열었다. `tools/wait_ci.py`가 찍은 검사는 CodeRabbit과 `llm`이 SKIPPED이고 나머지가 SUCCESS였다. claude-review는 "지적 없음"이었다(PR 코멘트). CodeRabbit 봇은 무료 한도에 걸려 리뷰가 없었고(요약 코멘트의 `Review limit reached`), PR 직전 CLI 리뷰를 대체로 삼아 PR 코멘트에 적었다.
+- 로컬 모델 시험은 `src/agent_os/`를 바꾸지 않아 병합 조건의 범위 밖이다(`docs/constitution/operations.md` LLM 테스트의 범위 줄).
+- 이 세션을 연 지시문의 "이어받을 상태"가 `인계: 커밋 뒤`라, 같은 경계에서 다시 온 인계 계기는 `handoff.md` 1의 셋째 줄대로 넘기지 않았다.
+- 주 체크아웃 미갱신: 루트는 dev.
+
+## 회고
+
+후보 여섯. 승인 넷, 기각 둘, 넘김 없음. 앞 두 세션이 위에 적은 일까지 읽고 판정했다.
+
+- **승인 1.** CodeRabbit의 한도 초과가 요약 코멘트에만 있어 `wait_ci`가 "리뷰가 요청되지 않았다"로 끝났다(PR 787). 열린 항목이 이미 처방한 사건이라 회차로 센다. `wait-ci-rate-limit-only-in-summary-comment` 19회차.
+- **승인 2.** 병합할 때 `merge.md`를 통째로 읽었다(결과 약 23,584자, 큰 결과 알림). `merge-md-read-whole-for-ticket-merge` 21회차.
+- **승인 3.** 앞 세션의 첫 커밋 시도가 낡은 변이 표 원문 하나 때문에, 다른 검사를 모두 지난 끝에서 막혔다. `precommit-cheap-checks-after-slow` 13회차.
+- **승인 4.** 안쪽 길의 요청에 필수 칸을 더한 변경이 단독 배포 e2e의 문자열 본문을 놓쳤고, dev로 가는 PR의 CI는 이 시험을 돌리지 않는다. 사건이 있고, 층은 타입 검사이며, PR 하나로 되돌릴 수 있다. 더하는 것이고 손상이 없어 지금 반영하지 않는다. 새 항목 `standalone-e2e-inline-body-missed-contract-change` 1회차.
+- **기각 1.** 같은 경계에서 인계 계기가 다시 와 `handoff.md`를 읽었다. 그 파일의 셋째 조건이 설계대로 걸렀고 비용이 작다.
+- **기각 2.** 인용 대조가 사용자 프롬프트 원문의 인용을 경고했다. 막지 않는 경고이고 든 비용이 없다.
+
+만료 셋: `commit-msg-subject-heredoc-same-command`, `llm-local-scope-misread-for-comment-only-change`, `llm-local-sweep-wipes-other-branch-records`. 작업 트리와 `origin/dev` 두 출력에 모두 들었다(`tools/queue_open_rows.py`).
+
+## 다음
+
+- **티켓 09**(`.scratch/portal-login-admin/issues/09-confirm-rename-logout-and-delete.md`)를 구현한다. 막는 티켓 04와 08이 `done`이다.
+- 티켓 11은 PR 786을 연 세션이 맡고 있다. 이 PR과 `.scratch/portal-login-admin/probes/README.md`, `web/apps/widget-admin-ui/components/pages/SitePage.stories.tsx` 두 파일이 겹쳐, 나중에 병합하는 쪽이 글자 충돌을 푼다(`tools/sibling_overlap.py`의 출력).
+- 티켓 13은 09와 11이 `done`이 된 뒤에 한다.
