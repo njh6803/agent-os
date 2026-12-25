@@ -197,7 +197,12 @@ def test_python_잡은_시험_단계만_판정의_마커로_좁힌다() -> None:
 def test_판정_잡은_답을_내고_verify_가_그_잡을_기다린다() -> None:
     jobs = _jobs()
 
-    assert set(jobs["scope"].outputs) == {"narrow", "marker"}
+    # 값까지 견준다. 판정을 글자로 고정한 채(`narrow: "true"`) 병합하면 코드를 바꾼 PR 도
+    # 좁아지는데, 키만 보면 초록이다.
+    assert jobs["scope"].outputs == {
+        "narrow": "${{ steps.judge.outputs.narrow }}",
+        "marker": "${{ steps.judge.outputs.marker }}",
+    }
     assert jobs["verify"].waits_for("scope")
 
 
