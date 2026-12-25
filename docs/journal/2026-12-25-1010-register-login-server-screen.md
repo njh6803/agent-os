@@ -185,3 +185,30 @@ open-session을 부른다 2026-12-25T02:31:24Z
 
 - `/implement .scratch/portal-login-admin/issues/08-login-server-edit-screen.md`. 07을 병합하면 08의 막힘(03, 07)이 모두 풀린다. 10은 04(PR #781)도 막고 있어, 지시문을 낼 때 04가 병합됐으면 10도 같은 묶음이다.
 - 08이 쓸 것: 양식(`LoginServerEditor`)은 지금 등록 전용이다. 등록이 되면 목록 캐시(`loginServerKeys.list()`)를 비우지 않고 다시 읽게 한다(`mutate(key)`). 08이 하나를 읽는 캐시를 더하면 저장 뒤에 함께 다시 읽게 한다.
+
+## 인계 (반영 커밋 뒤)
+
+- 반영 커밋 `5c28da42`의 pre-commit이 통과했다(`parallel-checks` 698.91초, `git commit` 출력). "커밋 실패 중재 처리" 세션에 "슬롯 반납"을 보냈다. 아직 푸시하지 않았다.
+- PR #780 본문은 푸시 전에 `gh pr edit`으로 복사 표시 수정과 대기열 항목을 더해 고쳤다.
+- 세션 컨텍스트가 문턱(20만 토큰)을 넘은 채 `커밋 뒤`에 왔다(`hook_handoff`의 계기). 아래는 새 세션에 보내는 지시문이다.
+
+```
+다음 작업: .scratch/portal-login-admin/issues/07-login-server-register-screen.md. 화면에서 로그인 서버를 등록한다
+다음 단계: PR 반영·병합
+어디서: 새 세션. git worktree list에서 그 브랜치가 체크아웃된 자리를 찾아 워크트리면 EnterWorktree(path)로 들어가고 주 체크아웃이면 거기서 잇는다
+시작 프롬프트: /implement .scratch/portal-login-admin/issues/07-login-server-register-screen.md
+브랜치: feature/07-login-server-register-screen
+모델: Sonnet 5.6 / high. 2의 잇는 지시문
+읽을 것: docs/journal/2026-12-25-1010-register-login-server-screen.md
+이어받을 상태: 인계: 커밋 뒤. 일지는 docs/journal/2026-12-25-1010-register-login-server-screen.md. 커밋 5c28da42(CodeRabbit 첫 회차 Minor 반영, 회고, 다음, 대기열 항목)까지 했고 푸시하지 않았다. PR #780 본문은 이미 고쳤다. 일지의 이 인계 절은 커밋하지 않았으니, 푸시 전에 일지만 따로 커밋해 5c28da42와 함께 한 번에 푸시하면 claude-review가 한 번만 돈다. 그 뒤 merge.md 2(봇 회차)부터 한다. claude-review와 CodeRabbit 모두 둘째 회차라 Critical·Major만 고친다. CodeRabbit의 첫 리뷰(02:38Z)는 한 시간에 1건이고 0건이 남았다고 적어, 그 전에 다시 요청하면 한도에 걸릴 수 있다. 회고는 이 일지에 이미 했다. 커밋 등 무거운 실행은 "커밋 실패 중재 처리" 세션(local_617377f8-ccf1-44d9-96f4-1f02ffebb2a0)에 "슬롯 요청"을 보내 "[커밋 시작]"이나 "[선택 시험 시작]"을 받은 뒤 돌리고 "슬롯 반납"을 보낸다. 훅은 건너뛰지 않고 커밋 제목은 72자 이하다. 공용 agent-os-test-postgres 컨테이너는 내리지 않는다
+확인할 선행 조건: 없음
+이번 요청 범위: PR과 병합까지
+```
+
+open-session을 부른다 2026-12-25T03:12:58Z
+
+## 봇 회차 둘째 (잇는 세션)
+
+- 이 세션의 지금 제목은 `feature/07-login-server-register-screen`이다. 사용자 메시지는 위 "반영 커밋 뒤" 인계 지시문 하나뿐이다. 원격 `dev`에는 새 커밋이 없었다(`git fetch origin` 뒤 `git log --oneline HEAD..origin/dev`의 출력이 비었다).
+- `uv run python tools/sibling_overlap.py`(커밋 전)는 번호 겹침이 없고, 티켓 04(PR #781)와 `.scratch/portal-login-admin/probes/README.md`를 함께 고쳤다고 냈다.
+- 로컬 모델 시험은 돌리지 않는다. `git diff --stat origin/dev...HEAD`의 경로에 `docs/constitution/operations.md` LLM 테스트의 범위(`src/agent_os/` 일부, 로컬 모델 시험 자신, 모델 라이브러리의 판)가 없다.
