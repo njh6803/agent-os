@@ -5,25 +5,17 @@
 // - 비밀 값을 다시 넣어야 하는 항목이 있으면 표 위에 경고 알림 **하나**가 그 이름을 모두 든다. 서명 키를 바꾼 직후에는 모든 항목이
 //   그 상태라 항목마다 세우면 목록이 밀려난다. "확인하지 못함"만 있을 때는 알림을 세우지 않는다(고칠 것이 로그인 서버가 아니다).
 // - 받는 중, 받지 못했을 때, "새로 고침"은 사이트 목록(`SiteList`)과 같다.
-import { Alert, Button, Card, Icon, type IconName, Progress } from "@agent-os/ui";
-import { Fragment, useId } from "react";
+import { Alert, Button, Card, Icon, Progress } from "@agent-os/ui";
+import { useId } from "react";
 import type { LoginServer } from "../../api/operator";
-import { loginServerPath, NEW_LOGIN_SERVER_PATH, sitePath } from "../../lib/paths";
+import { loginServerPath, NEW_LOGIN_SERVER_PATH } from "../../lib/paths";
 import { CardField, CardFields } from "../molecules/CardField";
 import { LastChanged } from "../molecules/LastChanged";
+import { NameLinks, UsedBySites } from "../molecules/NameLinks";
 import { PrimaryLink } from "../molecules/PrimaryLink";
+import { SecretStateMark } from "../molecules/SecretStateMark";
 import { TextLink } from "../molecules/TextLink";
 import { ReadFailure } from "./ReadFailure";
-
-/** 비밀 값 상태의 화면 글과 아이콘. 상태를 색만으로 보이지 않으려고 아이콘 모양과 글자를 함께 쓴다. */
-const SECRET_STATE = {
-  set: { label: "설정됨", icon: "circle-check", tone: "text-success" },
-  must_reenter: { label: "다시 넣어야 함", icon: "triangle-alert", tone: "text-warning" },
-  unknown: { label: "확인하지 못함", icon: "circle-minus", tone: "text-text-muted" },
-} as const satisfies Record<
-  LoginServer["secret_state"],
-  { readonly label: string; readonly icon: IconName; readonly tone: string }
->;
 
 const HEAD_CELL =
   "h-row border-b border-border px-3 text-left text-small font-medium whitespace-nowrap text-text-muted";
@@ -97,33 +89,11 @@ function ReenterNotice({ loginServers }: { readonly loginServers: readonly Login
   return (
     <Alert tone="warning" title="비밀 값을 다시 넣어야 하는 로그인 서버가 있다">
       <p className="wrap-anywhere">
-        <Names names={names} hrefOf={loginServerPath} />: 저장해 둔 비밀 값을 풀지 못한다. 위젯
+        <NameLinks names={names} hrefOf={loginServerPath} />: 저장해 둔 비밀 값을 풀지 못한다. 위젯
         테스트 페이지의 서명 키가 바뀌면 이렇게 된다. 비밀 값을 다시 넣을 때까지 이 로그인 서버로는
         로그인하지 못한다.
       </p>
     </Alert>
-  );
-}
-
-/** 이름들을 ", " 로 이어 적고 이름마다 링크를 건다. */
-function Names({
-  names,
-  hrefOf,
-}: {
-  readonly names: readonly string[];
-  readonly hrefOf: (name: string) => string;
-}) {
-  return (
-    <>
-      {names.map((name, index) => (
-        <Fragment key={name}>
-          {index === 0 ? null : ", "}
-          <span className={MONO}>
-            <TextLink href={hrefOf(name)}>{name}</TextLink>
-          </span>
-        </Fragment>
-      ))}
-    </>
   );
 }
 
@@ -152,26 +122,6 @@ function Empty() {
   );
 }
 
-function SecretState({ state }: { readonly state: LoginServer["secret_state"] }) {
-  const { label, icon, tone } = SECRET_STATE[state];
-  return (
-    <span className="inline-flex items-center gap-2">
-      <span className={`inline-flex ${tone}`}>
-        <Icon name={icon} size="16" />
-      </span>
-      {label}
-    </span>
-  );
-}
-
-/** 쓰는 사이트의 이름들. 없으면 흐린 "없음"이다. */
-function UsedBy({ sites }: { readonly sites: readonly string[] }) {
-  if (sites.length === 0) {
-    return <span className="text-text-muted">없음</span>;
-  }
-  return <Names names={sites} hrefOf={sitePath} />;
-}
-
 const COLUMNS = ["이름", "로그인 서버 주소", "비밀 값", "쓰는 사이트", "마지막으로 바꾼 때"];
 
 /** 넓은 갈래. 칸에 세로줄 없이 줄 사이에 옅은 가로줄이다. */
@@ -196,10 +146,10 @@ function LoginServerTable({ loginServers }: { readonly loginServers: readonly Lo
               </th>
               <td className={`${CELL} ${MONO}`}>{server.issuer}</td>
               <td className={`${CELL} whitespace-nowrap`}>
-                <SecretState state={server.secret_state} />
+                <SecretStateMark state={server.secret_state} />
               </td>
               <td className={CELL}>
-                <UsedBy sites={server.sites} />
+                <UsedBySites sites={server.sites} />
               </td>
               <td className={`${CELL} ${MONO} whitespace-nowrap`}>
                 <LastChanged at={server.last_changed_at} by={server.last_changed_by} />
@@ -227,10 +177,10 @@ function LoginServerCards({ loginServers }: { readonly loginServers: readonly Lo
             </div>
             <CardFields>
               <CardField term="비밀 값">
-                <SecretState state={server.secret_state} />
+                <SecretStateMark state={server.secret_state} />
               </CardField>
               <CardField term="쓰는 사이트">
-                <UsedBy sites={server.sites} />
+                <UsedBySites sites={server.sites} />
               </CardField>
               <CardField term="마지막으로 바꾼 때">
                 <span className={MONO}>

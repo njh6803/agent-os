@@ -1,14 +1,17 @@
-// 로그인 서버 양식의 칸(portal-login-admin 티켓 07, 완성 화면 `mk-new.dc.html`, `mk-item-more.dc.html`). 이름, 회사에서 받은 값 셋,
+// 로그인 서버 양식의 칸(portal-login-admin 티켓 07·08, 완성 화면 `mk-new.dc.html`, `mk-item-more.dc.html`). 이름, 회사에서 받은 값 셋,
 // 접힌 "나머지 설정"이 화면의 차례로 선다. "나머지 설정"은 접힌 채로 지금 값을 한 문장으로 말하고, 거절된 칸이 그 안에 있으면 펼친다
-// (상태의 일이다). 값을 바꾸는 규칙은 `lib/login-server-form/state.ts` 가 든다.
+// (상태의 일이다). 값을 바꾸는 규칙은 `lib/login-server-form/state.ts` 가 든다. 저장해 둔 항목을 고치는 화면은 비밀 값이 상태를 보이는
+// 칸(`SecretField`)이다.
 import { Icon } from "@agent-os/ui";
 import { useId } from "react";
 import type { LoginServerFieldKey, LoginServerForm } from "../../lib/login-server-form/form";
+import type { SecretView } from "../../lib/login-server-form/state";
 import { durationText, moreSummary } from "../../lib/login-server-form/summary";
 import type { LoginServerErrors, LoginServerField } from "../../lib/login-server-form/violations";
 import type { Choice } from "../../lib/site-form/choices";
 import { MinutesField } from "../molecules/MinutesField";
 import { RadioGroup } from "../molecules/RadioGroup";
+import { SecretField } from "../molecules/SecretField";
 import { SiteTextField } from "../molecules/SiteTextField";
 
 const SESSION_CHOICES: readonly Choice<LoginServerForm["session"]>[] = [
@@ -58,6 +61,12 @@ interface LoginServerFieldsProps {
   readonly moreOpen: boolean;
   readonly onEdit: (patch: Partial<LoginServerForm>) => void;
   readonly onToggleMore: () => void;
+  /** 저장해 둔 항목의 비밀 값 칸. 없으면 등록이라 빈 입력이 처음부터 선다. */
+  readonly secret?: {
+    readonly view: SecretView;
+    readonly onOpen: () => void;
+    readonly onCancel: () => void;
+  };
 }
 
 export function LoginServerFields({
@@ -68,6 +77,7 @@ export function LoginServerFields({
   moreOpen,
   onEdit,
   onToggleMore,
+  secret,
 }: LoginServerFieldsProps) {
   const moreId = useId();
   const receivedId = useId();
@@ -121,20 +131,35 @@ export function LoginServerFields({
               onEdit({ client_id });
             }}
           />
-          <SiteTextField
-            field="client_secret"
-            label="비밀 값 (Client Secret)"
-            type="password"
-            value={form.client_secret}
-            changed={changed.has("client_secret")}
-            locked={locked}
-            autoComplete="new-password"
-            help="암호화해 저장하고 다시 보여 주지 않는다."
-            error={errorOf("client_secret")}
-            onChange={(client_secret) => {
-              onEdit({ client_secret });
-            }}
-          />
+          {secret === undefined ? (
+            <SiteTextField
+              field="client_secret"
+              label="비밀 값 (Client Secret)"
+              type="password"
+              value={form.client_secret}
+              changed={changed.has("client_secret")}
+              locked={locked}
+              autoComplete="new-password"
+              help="암호화해 저장하고 다시 보여 주지 않는다."
+              error={errorOf("client_secret")}
+              onChange={(client_secret) => {
+                onEdit({ client_secret });
+              }}
+            />
+          ) : (
+            <SecretField
+              view={secret.view}
+              value={form.client_secret}
+              changed={changed.has("client_secret")}
+              locked={locked}
+              error={errorOf("client_secret")}
+              onChange={(client_secret) => {
+                onEdit({ client_secret });
+              }}
+              onOpen={secret.onOpen}
+              onCancel={secret.onCancel}
+            />
+          )}
         </div>
       </fieldset>
       <section className="flex max-w-content flex-col gap-1 border-t border-border pt-4">

@@ -1,0 +1,327 @@
+# 티켓 08(로그인 서버를 고치는 화면)의 시험이 화면의 규칙을 가르는지 변이로 본다. 구현 뒤에 쓴 시험과
+# 셀프 리뷰를 반영하며 더한 시험 가운데 처음부터 초록이던 것을 포함한다.
+# 돌리기: PYTHONUTF8=1 uv run python tools/mutate.py .scratch/portal-login-admin/probes/login_server_edit_screen_mutations.toml
+
+[runner.pages]
+command = ["pnpm", "exec", "vitest", "run", "--project", "widget-admin-pages"]
+cwd = "web"
+judge = "vitest"
+
+[[mutation]]
+name = "이름을 고쳐도 로그인이 풀린다고 말하지 않음"
+runner = "pages"
+tests = ["apps/widget-admin-ui/components/pages/LoginServerPage.save.test.tsx", "-t", "고치면 로그인이 풀린다고 말한다"]
+expect = "red"
+expect_output = ['''Received: "바뀐 칸 1개저장하면 다음 로그인과 로그아웃부터 바뀐다.되돌리기저장"''']
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/lib/login-server-form/state.ts"
+old = '''
+const LOGIN_ENDING: readonly LoginServerFieldKey[] = [
+  "name",
+'''
+new = '''
+const LOGIN_ENDING: readonly LoginServerFieldKey[] = [
+'''
+
+[[mutation]]
+name = "저장해 둔 값과 다른데도 비밀 값의 오류를 지움"
+runner = "pages"
+tests = ["apps/widget-admin-ui/components/pages/LoginServerPage.save.test.tsx", "-t", "까닭이 남고"]
+expect = "red"
+expect_output = ['''Unable to find an element with the text: 비밀 값을 넣는다''']
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/lib/login-server-form/state.ts"
+old = '''
+    (edited.has("issuer") || edited.has("client_id")) &&
+    !connectionChanged(state.saved, after);
+'''
+new = '''
+    (edited.has("issuer") || edited.has("client_id"));
+'''
+
+[[mutation]]
+name = "저장이 되어도 열었던 비밀 값 칸을 닫지 않음"
+runner = "pages"
+tests = ["apps/widget-admin-ui/components/pages/LoginServerPage.save.test.tsx", "-t", "설정됨으로 닫힌다"]
+expect = "red"
+expect_output = ['''AssertionError: expected <input id=''']
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/lib/login-server-form/state.ts"
+old = '''
+        secretOpen: false,
+        saving: false,
+'''
+new = '''
+        secretOpen: state.secretOpen,
+        saving: false,
+'''
+
+[[mutation]]
+name = "저장한 뒤 서버가 답한 값으로 다시 채우지 않음"
+runner = "pages"
+tests = ["apps/widget-admin-ui/components/pages/LoginServerPage.save.test.tsx", "-t", "서버가 답한 값으로 다시"]
+expect = "red"
+expect_output = ['''Received: "agent-os-portal-new "''']
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/lib/login-server-form/state.ts"
+old = '''action.server === undefined ? { ...state.form, client_secret: "" } : formOf(action.server);'''
+new = '''{ ...state.form, client_secret: "" };'''
+
+[[mutation]]
+name = "이름만 바꾼 저장에도 암호화의 글을 씀"
+runner = "pages"
+tests = ["apps/widget-admin-ui/components/pages/LoginServerPage.save.test.tsx", "-t", "새 주소의 글"]
+expect = "red"
+expect_output = ['''Received: "저장하지 못했다. 위젯 테스트 페이지의 서버가 답하지 않는다.비밀 값은''']
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/lib/login-server-form/state.ts"
+old = '''notice: renameWithoutSecret ? "portal-unavailable-rename" : outcome.kind,'''
+new = '''notice: renameWithoutSecret ? outcome.kind : outcome.kind,'''
+
+[[mutation]]
+name = "비밀 값을 넣은 이름 바꾸기에도 이름 바꾸기의 글을 씀"
+runner = "pages"
+tests = ["apps/widget-admin-ui/components/pages/LoginServerPage.save.test.tsx", "-t", "암호화의 글"]
+expect = "red"
+expect_output = ['''Received: "저장하지 못했다. 위젯 테스트 페이지의 서버가 답하지 않는다.이름을 바꾸려면''']
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/lib/login-server-form/state.ts"
+old = '''
+          state.form.client_secret === "" &&
+          state.form.name.trim() !== state.server.name;
+'''
+new = '''
+          state.form.name.trim() !== state.server.name;
+'''
+
+[[mutation]]
+name = "빈 비밀 값을 null 로 옮기지 않음"
+runner = "pages"
+tests = ["apps/widget-admin-ui/components/pages/LoginServerPage.save.test.tsx", "-t", "비워 보내고 받은 저장 번호"]
+expect = "red"
+expect_output = ['''+     "client_secret": "",''']
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/lib/login-server-form/form.ts"
+old = '''client_secret: form.client_secret === "" ? null : form.client_secret,'''
+new = '''client_secret: form.client_secret,'''
+
+[[mutation]]
+name = "409 를 충돌로 읽지 않음"
+runner = "pages"
+tests = ["apps/widget-admin-ui/components/pages/LoginServerPage.save.test.tsx", "-t", "다른 계정이 먼저 고쳤으면"]
+expect = "red"
+expect_output = ['''Received: "저장하지 못했다. 잠시 뒤 다시 저장한다."''']
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/api/operator/loginServers.ts"
+old = '''return response.status === 409 ? { kind: "conflict" } : rejectionOf(response.status, error);'''
+new = '''return rejectionOf(response.status, error);'''
+
+[[mutation]]
+name = "새로 읽지 못해도 양식을 다시 세움"
+runner = "pages"
+tests = ["apps/widget-admin-ui/components/pages/LoginServerPage.save.test.tsx", "-t", "새로 불러오지 못하면"]
+expect = "red"
+expect_output = ['''Unable to find role="button" and name "새로 불러오기"''']
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/components/pages/LoginServerPage.tsx"
+old = '''if (await reloadServer()) {'''
+new = '''if ((await reloadServer()) || name !== "") {'''
+
+[[mutation]]
+name = "이름을 바꾸고 주소를 갈아 끼우지 않고 더함"
+runner = "pages"
+tests = ["apps/widget-admin-ui/components/pages/LoginServerPage.save.test.tsx", "-t", "갈아 끼워"]
+expect = "red"
+expect_output = ['''AssertionError: expected [] to deeply equal [ '/login-servers/corp-2' ]''']
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/components/pages/LoginServerPage.tsx"
+old = '''router.replace('''
+new = '''router.push('''
+
+[[mutation]]
+name = "떠날 때 옛 이름의 읽은 값을 비우지 않음"
+runner = "pages"
+tests = ["apps/widget-admin-ui/components/pages/LoginServerPage.save.test.tsx", "-t", "옛 이름을 다시 열면"]
+expect = "red"
+expect_output = ['''AssertionError: expected <input id=''']
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/components/pages/LoginServerPage.tsx"
+old = '''
+        renamed.current = false;
+        forget(name);
+'''
+new = '''
+        renamed.current = false;
+'''
+
+[[mutation]]
+name = "이름을 바꿔도 읽어 둔 사이트 값을 남김"
+runner = "pages"
+tests = ["apps/widget-admin-ui/components/pages/LoginServerPage.save.test.tsx", "-t", "새로 읽은 로그인 주소로 선다"]
+expect = "red"
+expect_output = ['''Received: "https://visit.example.com/portal/login/corp/start"''']
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/hooks/queries/loginServers/index.ts"
+old = '''
+          void mutate(isSiteKey, undefined, { revalidate: false });
+'''
+new = '''
+'''
+
+[[mutation]]
+name = "떠난 뒤에 온 성공 답도 새 화면으로 끌어옴"
+runner = "pages"
+tests = ["apps/widget-admin-ui/components/pages/LoginServerPage.save.test.tsx", "-t", "저장하는 중에 떠나면"]
+expect = "red"
+expect_output = ['''AssertionError: expected [ '/login-servers/corp-2' ] to deeply equal []''']
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/components/pages/LoginServerPage.tsx"
+old = '''if (left.current) {'''
+new = '''if (left.current && name === "") {'''
+
+[[mutation]]
+name = "저장 띠가 사라질 때 제목으로 초점을 옮기지 않음"
+runner = "pages"
+tests = ["apps/widget-admin-ui/components/pages/LoginServerPage.save.test.tsx", "-t", "되돌리면 저장해 둔 값이 돌아온다"]
+expect = "red"
+expect_output = ['''to be <h1 tabindex="-1"''']
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/components/organisms/LoginServerEditor.tsx"
+old = '''root.current?.querySelector("h1")?.focus();'''
+new = '''void root;'''
+
+[[mutation]]
+name = "저장하지 않고 떠나도 묻지 않음"
+runner = "pages"
+tests = ["apps/widget-admin-ui/components/pages/LoginServerPage.save.test.tsx", "-t", "확인 창이 뜨고"]
+expect = "red"
+expect_output = ['''Unable to find an accessible element with the role "dialog"''']
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/components/organisms/LoginServerEditor.tsx"
+old = '''useLeaveGuard(changed.size);'''
+new = '''useLeaveGuard(0);'''
+
+[[mutation]]
+name = "비밀 값 칸을 연 것만으로 떠날 때 물음"
+runner = "pages"
+tests = ["apps/widget-admin-ui/components/pages/LoginServerPage.save.test.tsx", "-t", "연 것만으로는 묻지 않는다"]
+expect = "red"
+expect_output = ['''AssertionError: expected <div role="dialog"''']
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/components/organisms/LoginServerEditor.tsx"
+old = '''useLeaveGuard(changed.size);'''
+new = '''useLeaveGuard(changed.size + (state.secretOpen ? 1 : 0));'''
+
+[[mutation]]
+name = "저장을 보내는 동안 바꾸기를 쓸 수 있음"
+runner = "pages"
+tests = ["apps/widget-admin-ui/components/pages/LoginServerPage.save.test.tsx", "-t", "바꾸기는 쓸 수 없다"]
+expect = "red"
+expect_output = ['''to have property "disabled" with value true''']
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/components/molecules/SecretField.tsx"
+old = '''
+              aria-label="바꾸기: 비밀 값"
+              disabled={locked}
+'''
+new = '''
+              aria-label="바꾸기: 비밀 값"
+'''
+
+[[mutation]]
+name = "바꾸기를 눌러도 입력으로 초점을 옮기지 않음"
+runner = "pages"
+tests = ["apps/widget-admin-ui/components/pages/LoginServerPage.test.tsx", "-t", "바꾸기를 누르면 빈 칸이 열리고"]
+expect = "red"
+expect_output = ['''to be <input id=''']
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/components/molecules/SecretField.tsx"
+old = '''focusNext.current = "input";'''
+new = '''focusNext.current = null;'''
+
+[[mutation]]
+name = "그만두기를 눌러도 바꾸기로 초점을 옮기지 않음"
+runner = "pages"
+tests = ["apps/widget-admin-ui/components/pages/LoginServerPage.test.tsx", "-t", "그만두기를 누르면"]
+expect = "red"
+expect_output = ['''AssertionError: expected <h1 tabindex="-1"''']
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/components/molecules/SecretField.tsx"
+old = '''focusNext.current = "button";'''
+new = '''focusNext.current = null;'''
+
+[[mutation]]
+name = "다시 넣어야 하는 항목을 닫아 둠"
+runner = "pages"
+tests = ["apps/widget-admin-ui/components/pages/LoginServerPage.test.tsx", "-t", "처음부터 열려 있고"]
+expect = "red"
+expect_output = ['''Unable to find a label with the text of: /^비밀 값 \(Client Secret\)/''']
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/lib/login-server-form/state.ts"
+old = '''const forced = reenter || connection;'''
+new = '''const forced = connection;'''
+
+[[mutation]]
+name = "저장 띠의 되돌리기를 키보드 차례에서 뺌"
+runner = "pages"
+tests = ["apps/widget-admin-ui/components/pages/LoginServerPage.test.tsx", "-t", "되돌리기와 저장이 선다"]
+expect = "red"
+expect_output = ['''to be <button tabindex="-1"''']
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/components/molecules/LoginServerSaveBar.tsx"
+old = '''<Button variant="secondary" disabled={saving || edit.reloading} onClick={edit.onRevert}>'''
+new = '''<Button variant="secondary" tabIndex={-1} disabled={saving || edit.reloading} onClick={edit.onRevert}>'''
+
+[[mutation]]
+name = "주소 상자를 칸들 뒤로 옮김"
+runner = "pages"
+tests = ["apps/widget-admin-ui/components/pages/LoginServerPage.test.tsx", "-t", "키보드 차례는"]
+expect = "red"
+expect_output = ['''-   aria-label="복사: 로그인을 마치고 돌아오는 주소 (Redirect URI)"''']
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/components/organisms/LoginServerEditor.tsx"
+old = '''
+      <RegistrationAddresses
+        read={props.addresses}
+        name={state.form.name}
+        logout={state.form.logout}
+      />
+'''
+new = '''
+'''
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/components/organisms/LoginServerEditor.tsx"
+old = '''
+      {showBar ? (
+'''
+new = '''
+      <RegistrationAddresses
+        read={props.addresses}
+        name={state.form.name}
+        logout={state.form.logout}
+      />
+      {showBar ? (
+'''

@@ -23,6 +23,11 @@ export const siteKeys = {
   one: (name: string) => ["operator", "site", name] as const,
 };
 
+/** 어느 사이트든 사이트 하나를 읽은 키인가. */
+export function isSiteKey(key: unknown): boolean {
+  return Array.isArray(key) && key[0] === "operator" && key[1] === "site";
+}
+
 /** 사이트 하나. 없는 사이트는 `error` 의 `status` 가 404 다. 이미 보인 값을 다시 확인하는 동안 그 값을 지우지 않는다. */
 export function useSite(name: string) {
   return useSWR<Site>(siteKeys.one(name), () => readSite(name), {

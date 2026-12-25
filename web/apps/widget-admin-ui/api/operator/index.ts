@@ -7,13 +7,18 @@ import { operatorClient, sendOperator } from "./session";
 export { onSessionVerdict, sendOperator, operatorClient, type SessionVerdict } from "./session";
 export { readSites, type SiteSummary } from "./sites";
 export {
+  readLoginServer,
   readLoginServers,
   registerLoginServer,
+  saveLoginServer,
   type LoginServer,
   type LoginServerAddresses,
   type LoginServerCreate,
+  type LoginServerDetail,
   type LoginServerList,
+  type LoginServerUpdate,
   type RegisterLoginServerResult,
+  type SaveLoginServerResult,
 } from "./loginServers";
 
 /**

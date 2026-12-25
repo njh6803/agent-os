@@ -8,7 +8,7 @@
 
 **Blocked by:** 03 (로그인 서버를 고치고 지우는 서버 경로), 07 (로그인 서버를 등록한다)
 
-**Status:** ready-for-agent
+**Status:** in-progress
 
 ### 화면
 
