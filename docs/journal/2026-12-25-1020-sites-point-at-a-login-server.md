@@ -140,6 +140,15 @@ open-session을 부른다 2026-12-25T02:56:58Z
 
 open-session을 부른다 2026-12-25T03:22:24Z
 
+## PR 봇 회차 (회고 커밋을 푸시한 세션)
+
+- claude-review: 머리 `35ee4e75`에 "지적 없음"(`gh pr view 781`로 읽은 코멘트).
+- CodeRabbit: 03:34Z에 다시 요청해 첫 리뷰를 받았다(Minor 둘). Critical·Major는 없다.
+  - 화면 변이 표의 다섯째와 여섯째가 같은 표지(`to be null`)였다. **고쳤다.** 두 변이가 같은 글을 돌려주면 실패 출력까지 같아, 여섯째가 다른 글(`REQUIRED_TEXT`)을 돌려주게 하고 표지를 `"agent" => …` 줄로 바꿨다. 여섯째의 실패 출력은 고장을 손으로 넣고 `pnpm -C web exec vitest run --project node apps/widget-admin-ui/lib/site-form/violations.test.ts`를 쳐 손으로 봤고, 고친 둘은 `tools/mutate.py`가 "모두 기대대로"를 냈다.
+  - 사이트 저장 둘이 서로의 로그인 서버를 맞바꾸는 동안 두 항목의 이름 바꾸기가 겹치면 교착이 날 수 있다. **고치지 않는다.** 네 요청이 그 차례로 겹쳐야 하고, 나도 코드를 읽어 가능하다고 봤을 뿐 돌려 보지 않았다. 나면 PostgreSQL이 요청 하나를 취소해 500이 한 번 나고 데이터는 그대로라 다시 저장하면 된다(어림). 운영자 화면에서 이 일을 실제로 보면 그때 다시 본다.
+- `dev` 충돌: 티켓 07(`13afeea3`)과 harness 티켓(`e25ef170`)이 먼저 들어갔다. 충돌은 대기열 항목의 회차 한 줄이었고 14회차(07)와 15회차(04)로 이었다. 병합 커밋 `f65c8a2b`의 pre-commit은 모두 통과했다(801초. 도구의 출력).
+- 뒤로 넘긴 봇 지적의 일: 없다.
+
 ## 회고
 
 후보 여덟, 승인 셋, 기각 다섯, 넘김 0. 만료할 항목은 없었다(`tools/queue_open_rows.py`의 출력).
@@ -157,6 +166,6 @@ open-session을 부른다 2026-12-25T03:22:24Z
 
 ## 다음
 
-- 05(`.scratch/portal-login-admin/issues/05-test-page-server-reads-login-servers.md`, 위젯 테스트 페이지 서버가 등록된 로그인 서버를 요청마다 받아 읽는다). 04가 병합되면 막는 것이 없다. 새 세션, `Sonnet 5.6 / high`.
-- 07(PR 780)은 다른 세션이 돌리고 있다. 08은 07 뒤, 10은 07 뒤다. PR 780도 `.scratch/portal-login-admin/probes/README.md`와 `.scratch/retro-queue/merge-md-read-whole-for-ticket-merge.md`를 고친다(`tools/sibling_overlap.py`가 찍은 것). 나중에 병합하는 쪽은 README의 두 줄을 모두 남기고, 대기열 항목은 두 사건을 14회차와 15회차로 이어 적는다.
+- 04가 병합되면 막는 것이 없는 티켓은 둘이다. 05(`.scratch/portal-login-admin/issues/05-test-page-server-reads-login-servers.md`, 위젯 테스트 페이지 서버가 등록된 로그인 서버를 요청마다 받아 읽는다)와 10(`.scratch/portal-login-admin/issues/10-site-picks-a-login-server.md`, 사이트에서 로그인 서버를 고르는 화면). 티켓마다 새 세션, `Sonnet 5.6 / high`.
+- 07은 병합됐고(PR 780) 08은 다른 세션(`feature/08-login-server-edit-screen`)이 맡고 있다. 09는 04와 08 뒤다.
 - 주 체크아웃 미갱신: 루트는 dev.

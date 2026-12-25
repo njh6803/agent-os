@@ -61,7 +61,7 @@ name = "없는 로그인 서버의 까닭을 글 칸에 붙임"
 runner = "vitest"
 tests = ["apps/widget-admin-ui/lib/site-form/violations.test.ts"]
 expect = "red"
-expect_output = ["to be null"]
+expect_output = ['''"agent" => "한 줄로 적는다."''']
 
 [[mutation.edit]]
 file = "web/apps/widget-admin-ui/lib/site-form/violations.ts"
@@ -80,7 +80,8 @@ name = "쓰는 중의 까닭을 글 칸에 붙임"
 runner = "vitest"
 tests = ["apps/widget-admin-ui/lib/site-form/violations.test.ts"]
 expect = "red"
-expect_output = ["to be null"]
+# 위 변이와 다른 글을 돌려줘야 실패 출력으로 둘이 갈린다. 같은 글이면 `agent` 칸의 결과가 똑같다.
+expect_output = ['''"agent" => "비워 둘 수 없다."''']
 
 [[mutation.edit]]
 file = "web/apps/widget-admin-ui/lib/site-form/violations.ts"
@@ -88,7 +89,7 @@ old = '''    case "in_use":
     case "malformed":
       return null;'''
 new = '''    case "in_use":
-      return ONE_LINE_TEXT;
+      return REQUIRED_TEXT;
     case "malformed":
       return null;'''
 
