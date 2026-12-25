@@ -246,6 +246,11 @@ open-session을 부른다 2026-12-25T09:09:19Z
 
 마지막 푸시(`ebce5233`) 뒤 `origin/dev`에 agent-os#784(`3f1c6d15`)가 먼저 병합돼 `tools/wait_ci.py`가 `끝: 충돌`로 끝났다. 충돌은 `merge-md-read-whole-for-ticket-merge`의 승인 줄 한 줄이었고, dev의 18회차를 살리고 이 브랜치의 사건을 19회차로 적었다(열린 항목 `queue-approval-line-conflict-again`의 사건이다)
 
+## 봇 회차 (다섯째 세션, 머리 ebce5233)
+
+- CodeRabbit의 첫 리뷰는 Major 1건이었다. 포크의 문서 PR이 dev에서 줄인 검사로 초록이 된 뒤 base만 main으로 바뀌면, `pr-merge` 2단계가 포크 PR을 `llm` 판별에서 빼므로 그대로 병합된다는 것이다. 맞는 지적이라 고쳤다. 포크 PR은 닫았다 다시 열어 base가 main인 채로 CI를 돌린 뒤 본다. `ci.yml`의 `pull_request`는 `types`를 적지 않아 다시 열기에도 돌고, `gh run rerun`은 처음 이벤트를 그대로 써서 쓸 수 없다
+- 카나리아(`.scratch/harness/probes/canary/pr_merge_base_changed.toml`)의 질문과 기대에 포크 문장을 더해 다시 돌렸다
+
 ## 회고
 
 후보 8개. 승인 5(회차 4, 새 항목 1), 기각 3, 넘김 0. 만료할 항목은 없었다(`tools/queue_open_rows.py --ref origin/dev`).
