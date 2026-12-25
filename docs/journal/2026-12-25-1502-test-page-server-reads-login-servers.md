@@ -149,3 +149,62 @@ open-session을 부른다 2026-12-25T07:51:50Z
 - "위젯 관리 서버는 그 글을 풀지 않는다": `widget-admin/pyproject.toml`에 암호 라이브러리가 없고 `widget-admin/`에 암호 import가 없다.
 - 정렬 주석: `C` 정렬의 차례는 문자 코드로 맞다. 언어 정렬이 붙임표를 건너뛰는 것은 서브에이전트의 glibc 지식과 앞 절의 `psql` 관찰에 기댄다.
 - "계약이 칸의 이름을 바꾸거나 빼면 읽는 쪽이 컴파일되지 않는다": `Unchecked<Wire>`의 키가 `keyof Wire`이고 읽는 쪽이 칸을 모두 구조 분해한다. 그 방향의 빨강은 여전히 돌려 보지 않았다.
+
+## 인계 (PR 연 뒤)
+
+이 세션(제목 `feature/05-test-page-server-reads-login-servers`)에서 사용자가 첫 메시지 뒤에 따로 보낸 지시는 없었다. 번복하거나 고친 결정도 없다.
+
+- 문서 커밋 `e80c4fee`(티켓 `done`, 일지). pre-commit은 줄인 검사였고 web-verify는 `Deferred to CI`였다. 17:16:34~17:18:26.
+- 푸시하고 PR [njh6803/agent-os#783](https://github.com/njh6803/agent-os/pull/783)(base `dev`)을 열었다. PR 본문의 린트·포맷·경계는 이 세션이 `e80c4fee`에서 다시 돌려 통과한 것이다.
+- PR을 연 직후 `get_status`가 CI 통과 1, 대기 9, 건너뜀 2, 실패 0이라고 했다. `@coderabbitai review` 코멘트는 아직 남기지 않았다.
+- 인계 계기가 `PR 연 뒤`에 왔다(컨텍스트 207,024 토큰). 봇 회차와 병합은 새 세션이 한다.
+
+```
+다음 작업: .scratch/portal-login-admin/issues/05-test-page-server-reads-login-servers.md. 위젯 테스트 페이지 서버가 로그인 서버를 받아 읽는다
+다음 단계: PR 반영·병합
+어디서: 새 세션. git worktree list에서 그 브랜치가 체크아웃된 자리를 찾아 워크트리면 EnterWorktree(path)로 들어가고 주 체크아웃이면 거기서 잇는다
+시작 프롬프트: /implement .scratch/portal-login-admin/issues/05-test-page-server-reads-login-servers.md
+브랜치: feature/05-test-page-server-reads-login-servers
+모델: Sonnet 5.6 / high. 2의 잇는 지시문
+읽을 것: docs/journal/2026-12-25-1502-test-page-server-reads-login-servers.md
+이어받을 상태: 인계: PR 연 뒤. PR https://github.com/njh6803/agent-os/pull/783 (base dev)이 열렸고 `merge.md` 2(봇 회차)부터 한다. 첫 `@coderabbitai review` 코멘트도 새 세션이 남긴다. 일지는 docs/journal/2026-12-25-1502-test-page-server-reads-login-servers.md 이고 지금 커밋하지 않은 변경은 이 일지의 "인계 (PR 연 뒤)" 절뿐이다. 남은 것: 봇 회차, 병합, retro, 다음 작업 지시문. 워크트리 08-login-server-edit-screen이 `.scratch/portal-login-admin/probes/README.md`를 함께 고치고 있어 병합 때 글자 충돌이 날 수 있다. 무거운 실행(pytest, vitest, 커밋, 변이, e2e, 사진 비교. 서브에이전트 것도 포함)은 "커밋 실패 중재 처리" 세션(local_617377f8-ccf1-44d9-96f4-1f02ffebb2a0)에 "슬롯 요청"(예상 시간 함께)을 새로 보내 신호를 받은 뒤 돌리고 "슬롯 반납"(성공 여부, 해시, 걸린 시간)을 보낸다. 훅은 건너뛰지 않고 커밋 제목은 72자 이하다. 공용 agent-os-test-postgres 컨테이너는 내리지 않는다
+확인할 선행 조건: 없음
+이번 요청 범위: PR과 병합까지
+```
+
+open-session을 부른다 2026-12-25T08:20:58Z
+
+## 병합 세션 (PR 연 뒤 인계를 이어받음)
+
+첫 메시지는 위 "인계 (PR 연 뒤)" 절의 지시문과 `/implement` 인자를 붙여 넣은 글 그대로였다. 사용자가 따로 보낸 지시는 없었다.
+
+- PR 783에 `@coderabbitai review` 코멘트를 남겼다. CodeRabbit은 `07f0ba46..e80c4fee`를 리뷰해 "No actionable comments"였고 인라인 코멘트는 0건이다. claude-review(첫 회차)도 "지적 없음"이었다. 고친 것도 보류한 것도 없다.
+- `tools/wait_ci.py`: 모두 통과(`llm`은 건너뜀). 헤드 `e80c4fee`.
+- 로컬 모델 시험은 범위의 경로가 없어 돌리지 않았다(위 "e2e와 실제 모델 시험" 절).
+
+## 회고
+
+후보 8개: 승인 4, 기각 4, 넘김 0.
+
+### 승인 (모두 대기열의 회차로 남긴다. 이 세션에서 반영한 것은 없다)
+
+- **대기열 420, 27회차** (열린 항목이 처방한 사건): 변경 뒤에도 옛 말이 남은 문장(`context.ts`의 "담은 사이트의 목록 하나뿐이다", `test_site_interleaving.py`의 모듈 독스트링)을 셀프 리뷰가 잡았다.
+- **대기열 `merge-md-read-whole-for-ticket-merge`, 17회차** (열린 항목이 처방한 사건): 병합 세션이 `merge.md`를 통째로 읽었다(큰 결과 알림이 약 23,341자로 적었다).
+- **대기열 `own-ticket-written-ready-for-agent`, 2회차** (지침을 어긴 사건): 구현 세션이 티켓 `Status:`를 첫 편집이 아니라 늦게 `in-progress`로 바꿨다. 그 항목의 처방인 커밋 검사는 커밋 전에 바꾼 늦음을 보지 못한다.
+- **새 항목 `coderabbit-summary-read-whole`, 4회차** (만료한 `coderabbit-inline-size`의 4회차): CodeRabbit 요약 코멘트를 통째로 읽었다(약 14,581자).
+
+### 기각
+
+- 슬롯을 기다리며 포털 구현을 시험보다 먼저 썼다: `implement` 스킬이 구현 뒤에 쓴 시험의 길(변이)을 정해 두었고 그 길로 변이 13개를 돌렸다. 잃은 것이 없다.
+- 정렬 시험의 이름이 `C` 정렬과 언어 정렬을 가르지 못했다(앞 티켓의 사이트 시험 포함): 이미 있는 검사(`tools/mutate.py`)가 잡았고 이 PR에서 고쳤다.
+- 셀프 리뷰가 잡은 변이 표지 가림과 `Record<string, unknown>` 읽기: 리뷰가 제 몫을 했고, 검사로 옮기거나 표준에 더할 새 기준이 아니다.
+- `check-quotes` 경고 둘: 이미 있는 검사가 알렸고 원문대로 고쳤다.
+
+만료할 대기열 항목은 없었다(`tools/queue_open_rows.py`, `--ref origin/dev`와 작업 트리 둘 다).
+
+## 다음
+
+- 이 병합 뒤 이 기능에서 새로 열 티켓은 없다. 08(`feature/08-login-server-edit-screen` 세션)과 10(`feature/10-site-picks-a-login-server` 세션)은 이미 돌고 있다. 09는 08을, 11과 12는 10을, 13은 09·11·12를 기다린다. 12의 다른 막힘인 05는 이 PR로 풀린다.
+- 12는 10이 병합되면 열 수 있다. 10을 병합한 세션이 결정표로 낸다.
+- 08 워크트리가 `.scratch/portal-login-admin/probes/README.md`를 함께 고치고 있어, 08이 `dev`를 합칠 때 글자 충돌이 날 수 있다.
+- 병합 뒤 주 체크아웃 미갱신: 루트는 dev.
