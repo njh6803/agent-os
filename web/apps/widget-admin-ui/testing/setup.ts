@@ -7,16 +7,19 @@
 
 import { cleanup } from "@testing-library/react";
 import { afterAll, afterEach, beforeAll, expect, vi } from "vitest";
-import { pushed } from "./navigation";
+import { pushed, replaced } from "./navigation";
 import { network, unhandled } from "./network";
 
-// 앱 라우터가 없는 jsdom 에서 `useRouter` 는 던진다. 코드로 옮겨 가는 이동(`push`)을 `pushed` 에 적어 시험이 본다. `usePathname` 은
-// jsdom 의 지금 주소를 돌려준다. 시험은 `history.replaceState` 로 주소를 고른다.
+// 앱 라우터가 없는 jsdom 에서 `useRouter` 는 던진다. 코드로 옮겨 가는 이동(`push`, `replace`)을 `pushed`, `replaced` 에 적어 시험이 본다.
+// `usePathname` 은 jsdom 의 지금 주소를 돌려준다. 시험은 `history.replaceState` 로 주소를 고른다.
 vi.mock("next/navigation", () => ({
   usePathname: () => location.pathname,
   useRouter: () => ({
     push: (href: string) => {
       pushed.push(href);
+    },
+    replace: (href: string) => {
+      replaced.push(href);
     },
   }),
 }));
@@ -31,6 +34,7 @@ beforeAll(() => {
 afterEach(() => {
   cleanup();
   pushed.length = 0;
+  replaced.length = 0;
   network.resetHandlers();
   history.replaceState(null, "", "/");
   expect(unhandled.splice(0), "처리하지 않은 요청이 있다").toEqual([]);
