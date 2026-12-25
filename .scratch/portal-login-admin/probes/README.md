@@ -26,6 +26,7 @@ uv run python .scratch/portal-login-admin/probes/rename_saves.py
 | `login_server_site_mutations.toml` | 사이트가 로그인 서버를 가리키는 서버 경로의 시험을 겨누는 변이 여섯. 이름 바꾸기가 주소가 바뀐 사이트의 저장 번호만 올리기, 사이트의 저장이 항목의 줄을 직접 잠그기(교착), 쓰는 사이트가 있어도 지우기, 외래 키에 걸린 저장을 422로 바꾸지 않기, 손으로 적은 주소까지 새 이름의 주소로 바꾸기, 익명 사이트의 로그인 서버를 지우지 않기 | 티켓 04 일지 | `site_store.py`, `site_rules.py`, `login_server_store.py`나 그 시험을 고칠 때. `PYTHONUTF8=1 uv run python tools/mutate.py .scratch/portal-login-admin/probes/login_server_site_mutations.toml`. 테스트 컨테이너가 떠 있어야 한다 | 2026-12-25, 변이 여섯 모두 기대대로 빨강(표지 포함). Python 3.12, Windows 10 |
 | `login_server_site_screen_mutations.toml` | 사이트 화면과 e2e 준비가 `login_server`를 되돌려 보내는 시험을 겨누는 변이 일곱. 저장 본문이 값을 버리기, 읽은 값을 양식에 담지 않기, 담지 않는 사이트의 값을 비우지 않기, 새 사이트가 고른 채 시작하기, 없는 항목·쓰는 중의 까닭을 글 칸에 붙이기, e2e 본문이 칸을 빠뜨리기 | 티켓 04 일지 | `lib/site-form/`, `SitePage.tsx`, `e2e-stack/src/widget-admin.ts`나 그 시험을 고칠 때. `PYTHONUTF8=1 uv run python tools/mutate.py .scratch/portal-login-admin/probes/login_server_site_screen_mutations.toml`. 네트워크를 타지 않는다 | 2026-12-25, 변이 일곱 모두 기대대로 빨강. Node v24.19.0, Vitest 5.0.2, Windows 10 |
 | `rename_saves.py` | 로그인 서버의 이름을 바꾸는 저장 하나가 항목과 사이트 여러 줄을 한 트랜잭션에서 고칠 때, 겹쳐 들어온 사이트 저장·항목 저장·지우기가 앞선 저장을 덮거나 없는 항목을 가리키는지. 표와 저장은 시제품이고, 그 밑의 표는 제품의 마이그레이션 0002까지 올린 것이다 | 명세 "이름 바꾸기"와 "데이터베이스", ADR 0070 이력 2026-12-23 | 항목을 가리키는 값이나 잠그는 차례를 바꿀 때 | PostgreSQL 18.7(테스트 컨테이너, 2026-12-23) |
+| `portal_reads_login_servers_mutations.toml` | 위젯 테스트 페이지 서버가 로그인 서버를 받아 읽는 일의 시험을 겨누는 변이 13. 목록에 없는 이름, 칸의 형, 비밀 값을 미리 풀기·암호화한 글 남기기·묶는 값 뒤바꾸기, 요청 사이의 기억, 두 표의 격리 수준, 항목과 사이트의 차례 | 티켓 05 | `widget-admin.ts`, `login-server.ts`, `site-gate.ts`, `portal_settings.py`, `database.py`나 그 시험을 고칠 때. `PYTHONUTF8=1 uv run python tools/mutate.py .scratch/portal-login-admin/probes/portal_reads_login_servers_mutations.toml`. pytest 변이는 테스트 컨테이너가 필요하다. 네트워크를 타지 않는다 | 2026-12-25, 13개 모두 기대대로 빨강(표지 포함. 전체 실행 뒤 표지를 채운 일곱은 그 자리에서 다시 돌렸다). Node v24.19.0, Vitest 5.0.2, PostgreSQL 18(테스트 컨테이너), Windows 10 |
 
 ## 결과
 
@@ -78,6 +79,7 @@ uv run python .scratch/portal-login-admin/probes/rename_saves.py
 ## 결과를 본 뒤 바꾼 기준
 
 - `run.ts`에서 "저장하는 글에 원래 값이 보이지 않는다"의 대조를 바꿨다. 첫 판은 찾는 글이 여덟 자를 넘는지만 봐서, 찾는 방법이 틀려도 지나갔다. 지금 판은 암호화하지 않고 같은 자리에 둔 값에서 같은 찾기가 원래 값을 찾아내는 회차만 측정으로 센다. 고친 뒤 전체를 다시 돌렸고 결과는 같았다.
+- `portal_reads_login_servers_mutations.toml`은 첫 실행에서 "항목의 차례를 데이터베이스의 언어 정렬에 맡김"이 초록이었다. 시험 데이터베이스의 기본 정렬(`en_US.utf8`)이 `mid-corp`와 `midcorp`를 `C` 정렬과 같은 차례로 세우는 것을 `psql`로 손으로 본 뒤, 시험의 이름을 `mid-corp`와 `midas`로 바꿨다(사이트 차례 시험도 같은 까닭). 첫 실행에 표지가 없던 변이와 10번의 표지는 실패 출력을 본 뒤 넣거나 바꿨고, 그 일곱을 다시 돌렸다.
 
 ## 돌려 보지 않은 것
 

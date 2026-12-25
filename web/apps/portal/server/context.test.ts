@@ -30,13 +30,14 @@ function site(overrides: Partial<PortalSiteSettings> = {}): PortalSiteSettings {
     assurance: "anonymous",
     reportUrl: undefined,
     widgetName: "",
+    loginServer: undefined,
     ...overrides,
   };
 }
 
 /** 부를 때마다 주어진 사이트를 내는 위젯 관리 서버의 길. */
 function widgetAdminOf(...sites: PortalSiteSettings[]): WidgetAdmin {
-  return { portalSettings: () => Promise.resolve({ kind: "ok", sites }) };
+  return { portalSettings: () => Promise.resolve({ kind: "ok", sites, loginServers: [] }) };
 }
 
 function sources(widgetAdmin: WidgetAdmin = widgetAdminOf(site())) {
@@ -54,6 +55,7 @@ test("받아 온 사이트마다 그 발급자의 사이트 파일 audience 를 
   expect(await context.sites.open()).toEqual({
     kind: "ok",
     sites: [{ ...site(), audience: "agent-os" }],
+    loginServers: new Map(),
   });
 });
 

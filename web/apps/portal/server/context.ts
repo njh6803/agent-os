@@ -15,7 +15,7 @@ import type { PortalSiteSettings, WidgetAdmin } from "./widget-admin.ts";
 export interface PortalSources {
   /** 운영자의 로그인을 묻는 길. 지금 누구인지와 갱신 둘뿐이다. */
   readonly agentOs: AgentOs;
-  /** 사이트의 값을 받아 오는 길. 위젯 테스트 페이지에 담은 사이트의 목록 하나뿐이다. */
+  /** 사이트의 값을 받아 오는 길. 위젯 테스트 페이지에 담은 사이트와 로그인 서버 항목의 목록을 한 번에 받는다. */
   readonly widgetAdmin: WidgetAdmin;
   /** 지금. 에포크 밀리초다(`Date.now` 와 같다). */
   readonly now: () => number;
@@ -55,13 +55,14 @@ export function portalContext(
 ): PortalContext {
   const { config, privateKey, siteFile } = loaded;
   const basis = { siteFile, publicOrigin: config.publicOrigin, kid: config.kid, privateKey };
+  const seal = secretSeal(privateKey);
   return {
     publicOrigin: config.publicOrigin,
     kid: config.kid,
     privateKey,
-    sites: createSiteGate(sources.widgetAdmin, basis),
+    sites: createSiteGate(sources.widgetAdmin, basis, seal),
     judge: (site) => judgeSite(site, basis),
-    secretSeal: secretSeal(privateKey),
+    secretSeal: seal,
     assets,
     agentOs: sources.agentOs,
     now: sources.now,
