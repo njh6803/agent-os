@@ -93,10 +93,7 @@ expect_output = ["AssertionError: expected [ Array(4) ] to deeply equal [ 'agent
 
 [[mutation.edit]]
 file = "web/apps/widget-admin-ui/lib/site-form/violations.ts"
-old = '''  if (
-    form.portal_enabled ||
-    [...errors.fields].every(([key, text]) => !hiddenWhenPortalOff(key, text))
-  ) {'''
+old = '''  if (shown.length === errors.fields.size) {'''
 new = '''  if (true) {'''
 
 # --- 주소 칸을 떠날 때(components/organisms/SitePanels.tsx) ------------------------------------------------------------
@@ -370,12 +367,12 @@ name = "담기를 꺼도 고지 전문의 비울 수 없다는 오류를 남기�
 runner = "vitest"
 tests = ["apps/widget-admin-ui/lib/site-form/violations.test.ts"]
 expect = "red"
-expect_output = ["violations.test.ts:180:53"]
+expect_output = ["violations.test.ts:204:53"]
 
 [[mutation.edit]]
 file = "web/apps/widget-admin-ui/lib/site-form/violations.ts"
-old = '''  return PORTAL_ONLY.includes(key) || (key === "notice_full" && text === NOTICE_REQUIRED_TEXT);'''
-new = '''  return PORTAL_ONLY.includes(key);'''
+old = '''    (!form.portal_enabled && key === "notice_full" && text === NOTICE_REQUIRED_TEXT)'''
+new = '''    false'''
 
 [[mutation]]
 name = "풀 수 없는 주소를 거르지 않고 던지게 두면 깨진 링크 사례가 빨갛다"

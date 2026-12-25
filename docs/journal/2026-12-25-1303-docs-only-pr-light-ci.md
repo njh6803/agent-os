@@ -242,16 +242,21 @@ open-session을 부른다 2026-12-25T09:09:19Z
 - claude-review 첫 회차는 지적 1건(Nit)이었다. `ci.yml`의 `on:` 위 주석 줄이 길다는 것이고, 이 PR이 만든 줄이라 고쳤다
 - `origin/dev`(`1bd5dc4a`)를 합쳤다(`1cc0bbd9`, 충돌 없음). 대기열 항목 셋이 dev에서도 바뀌어 합친 뒤에 고쳤다
 
+## 병합 전 충돌 (다섯째 세션)
+
+마지막 푸시(`ebce5233`) 뒤 `origin/dev`에 agent-os#784(`3f1c6d15`)가 먼저 병합돼 `tools/wait_ci.py`가 `끝: 충돌`로 끝났다. 충돌은 `merge-md-read-whole-for-ticket-merge`의 승인 줄 한 줄이었고, dev의 18회차를 살리고 이 브랜치의 사건을 19회차로 적었다(열린 항목 `queue-approval-line-conflict-again`의 사건이다)
+
 ## 회고
 
-후보 7개. 승인 4(회차 3, 새 항목 1), 기각 3, 넘김 0. 만료할 항목은 없었다(`tools/queue_open_rows.py --ref origin/dev`).
+후보 8개. 승인 5(회차 4, 새 항목 1), 기각 3, 넘김 0. 만료할 항목은 없었다(`tools/queue_open_rows.py --ref origin/dev`).
 
 | 후보 | 판정 | 근거와 간 자리 |
 |---|---|---|
 | PR 776에서 CodeRabbit 한도인데 `wait_ci`가 "리뷰가 요청되지 않았다"(종료 4)로 두 번 끝났다 | 승인(회차) | 열린 항목이 처방한 사건. `wait-ci-rate-limit-only-in-summary-comment` 17회차 |
-| 병합하려고 `merge.md`를 통째로 읽어 약 2.3만 자가 실렸다(큰 결과 알림) | 승인(회차) | 열린 항목이 처방한 사건. `merge-md-read-whole-for-ticket-merge` 18회차 |
+| 병합하려고 `merge.md`를 통째로 읽어 약 2.3만 자가 실렸다(큰 결과 알림) | 승인(회차) | 열린 항목이 처방한 사건. `merge-md-read-whole-for-ticket-merge` 19회차(같은 날 agent-os#784의 세션이 18회차를 먼저 적었다) |
 | 결정을 바꾼 뒤 `CLAUDE.md`·`run_checks.py`·`operations.md`·ADR 0021에 옛 표현이 남아 셀프 리뷰가 잡았다(둘째 세션) | 승인(회차) | 지침(작업 규약 4)을 어긴 사건. `0420` 28회차 |
 | 다른 세션의 안내에 답한 턴이 "мое" 한 낱말이었고 Stop 훅이 지나갔다 | 승인(새 항목) | 사건 하나, 층은 훅, PR 하나로 되돌린다. `stray-foreign-word-passes-stop-hook`(0083의 3회차). 더하는 것이라 지금 반영하지 않는다 |
+| agent-os#784와 같은 대기열 승인 줄이 충돌해 병합 커밋과 pre-commit 한 바퀴가 더 들었다 | 승인(회차) | 열린 항목이 처방한 사건. `queue-approval-line-conflict-again` 4회차 |
 | `scope` 잡의 `outputs`를 고정해도 초록이던 시험의 빈틈 | 기각 | 백그라운드 보안 리뷰가 그 자리에서 알렸고 이 PR에서 시험을 고쳤다 |
 | "base가 main인데 `llm`이 `skipping`" 판별이 출시 PR마다 걸리는 것을 셀프 리뷰 두 축과 카나리아가 놓쳤다 | 기각 | PR 직전 리뷰가 병합 전에 잡았다. 검사로 옮길 수 없고 반복이 아니다 |
 | `test_startup_check`가 부하에서 `other_connections == 1`로 한 번 빨갰다 | 기각 | 받아들여 닫은 `0306`·`0332`와 같은 종류라 일지에만 남긴다 |
