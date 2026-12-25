@@ -7,12 +7,14 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef } from "react";
+import { useLoginServerChoices } from "../../hooks/queries/loginServers";
 import { useRegisterSite } from "../../hooks/queries/site";
 import type { SaveResult, SiteCreate } from "../../api/site";
 import { SiteEditor } from "../organisms/SiteEditor";
 
 export function NewSitePage() {
   const register = useRegisterSite();
+  const loginServers = useLoginServerChoices();
   const router = useRouter();
   const left = useRef(false);
   useEffect(() => {
@@ -30,5 +32,5 @@ export function NewSitePage() {
     return result;
   }
 
-  return <SiteEditor registering onRegister={onRegister} />;
+  return <SiteEditor registering onRegister={onRegister} loginServers={loginServers} />;
 }

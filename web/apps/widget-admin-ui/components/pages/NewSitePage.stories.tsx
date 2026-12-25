@@ -22,6 +22,7 @@ function NewSiteScreen({ preview }: { readonly preview: StartPreview }) {
       <SiteEditor
         registering
         preview={preview}
+        loginServers={{ kind: "ready", names: ["corp"] }}
         onRegister={() => Promise.resolve({ kind: "failed" })}
       />
     </WidgetAdminFrame>

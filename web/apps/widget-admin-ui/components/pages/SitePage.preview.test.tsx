@@ -7,6 +7,7 @@
 
 import { screen, within } from "@testing-library/react";
 import { describe, expect, test } from "vitest";
+import { LOGIN_SERVER_LIST } from "../../testing/loginServers";
 import { network } from "../../testing/network";
 import { siteFixture } from "../../testing/site";
 import { openSite, serveSite, SITE_PATH, tab } from "../../testing/sitePage";
@@ -148,7 +149,7 @@ describe("보기만 하는 그림", () => {
   test("그림을 일곱 상태로 바꿔 가며, 칸을 고쳐 다시 그려도 서버에 아무것도 묻지 않는다", async () => {
     serveSite();
     // 처음 그림부터 감시하려고 사이트를 열기 전에 건다. 처음 그림은 사이트를 불러오는 요청과 같은 때에 그려지므로, 그 요청(사이트
-    // 읽기)만 허용하고 그 밖의 주소가 불리면 실패한다. 전역 `fetch` 에 스파이를 걸면 안 된다. 요청 클라이언트(`openapi-fetch`)가
+    // 읽기)과 화면이 열 때 한 번 받는 로그인 서버 목록만 허용하고 그 밖의 주소가 불리면 실패한다. 전역 `fetch` 에 스파이를 걸면 안 된다. 요청 클라이언트(`openapi-fetch`)가
     // 만들 때 `fetch` 를 쥐어, 스파이는 요청을 하나도 보지 못한다(처음 써 본 판이 사이트 읽기도 0건으로 셌다). 요청을 받는 쪽인
     // MSW 에서 본다. 감시가 실제로 요청을 보고 있다는 것은 사이트 읽기가 잡히는 것으로 본다.
     const urls: string[] = [];
@@ -176,7 +177,8 @@ describe("보기만 하는 그림", () => {
     await user.type(screen.getByRole("textbox", { name: /^위젯의 이름/ }), "!");
 
     network.events.removeListener("request:start", listener);
-    expect(urls.filter((url) => url !== SITE_PATH())).toEqual([]);
+    expect(urls.filter((url) => url === LOGIN_SERVER_LIST())).toHaveLength(1);
+    expect(urls.filter((url) => url !== SITE_PATH() && url !== LOGIN_SERVER_LIST())).toEqual([]);
   });
 });
 

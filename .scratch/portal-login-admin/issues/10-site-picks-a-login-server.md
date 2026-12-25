@@ -8,7 +8,7 @@
 
 **Blocked by:** 04 (사이트가 로그인 서버를 가리킨다), 07 (로그인 서버를 등록한다)
 
-**Status:** ready-for-agent
+**Status:** in-progress
 
 ### 고르는 칸
 

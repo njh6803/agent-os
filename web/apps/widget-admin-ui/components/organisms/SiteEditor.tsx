@@ -8,6 +8,9 @@
 // 메뉴에는 "사이트 지우기"가 있고, 누르면 확인 창(`DeleteDialog`)이 열린다. 지우는 요청은 받은 처리기(`onDelete`)로 일으키고 이 화면이
 // 읽은 저장 번호를 싣는다. 바뀐 칸이 있어도 지울 수 있다.
 //
+// 저장해 둔 사이트가 익명으로도 받던 것을 로그인만 받게 바꾸면, 저장 앞에 확인 창(`LoginOnlyDialog`)이 한 번 묻는다(portal-login-admin
+// 티켓 10). 등록에는 영향을 받을 익명 사용자가 없어 묻지 않는다.
+//
 // 양식 옆에 미리보기가 붙는다(티켓 11). 넓은 폭에서는 양식을 스크롤해도 화면에 붙은 칸이고, 좁은 폭에서는 칸이 없고 머리의 "미리보기"
 // 단추가 같은 미리보기를 창으로 연다. 보는 상태와 밝기 단추의 값은 이 부품이 쥐어 둘이 같은 값을 본다. 저장 요청도 서버 읽기도
 // 미리보기와 무관하다.
@@ -30,8 +33,10 @@ import { useLeaveGuard } from "../../hooks/leaveGuard";
 import { useUnsavedHold } from "../../hooks/unsaved";
 import { fieldAddressProblem } from "../../lib/site-form/address";
 import {
+  asksLoginOnly,
   createOf,
   updateOf,
+  type LoginServerChoices,
   type Site,
   type SiteCreate,
   type SiteUpdate,
@@ -63,6 +68,7 @@ import { SaveBar } from "../molecules/SaveBar";
 import { panelId, tabId, TabBar } from "../molecules/TabBar";
 import { DeleteDialog } from "./DeleteDialog";
 import { LeaveDialog } from "./LeaveDialog";
+import { LoginOnlyDialog } from "./LoginOnlyDialog";
 import { NewSiteHeader } from "./NewSiteHeader";
 import { PreviewDialog } from "./PreviewDialog";
 import { PreviewPanel, type PreviewPanelProps } from "./PreviewPanel";
@@ -70,6 +76,8 @@ import { SiteHeader } from "./SiteHeader";
 import { SitePanels } from "./SitePanels";
 
 interface EditorCommon {
+  /** 로그인 서버 칸이 고를 수 있는 것. */
+  readonly loginServers: LoginServerChoices;
   /** 처음 상태를 고쳐 그린다. 화면(pages)은 쓰지 않는다. 사진에 고른 탭이나 바뀐 모양을 남기려는 스토리가 쓴다. */
   readonly preview?: StartPreview;
 }
@@ -154,6 +162,8 @@ export function SiteEditor(props: SiteEditorProps) {
   const [previewOpen, setPreviewOpen] = useState(false);
   // 사이트를 지울지 묻는 확인 창이 열려 있다. 지우는 요청이 도는 중인지는 그 창이 쥔다.
   const [confirmingDelete, setConfirmingDelete] = useState(false);
+  // 로그인만 받게 바꿔 저장할지 묻는 확인 창이 열려 있다.
+  const [confirmingLoginOnly, setConfirmingLoginOnly] = useState(false);
   // 양식 옆의 칸과 좁은 폭의 창이 같은 처리기를 쓴다.
   const pickState: PreviewPanelProps["onState"] = (next) => {
     setView(chooseState(view, next));
@@ -184,6 +194,14 @@ export function SiteEditor(props: SiteEditorProps) {
         ? { type: "saved", site: result.site }
         : { type: "not-saved", outcome: notSavedOf(result) },
     );
+  }
+
+  function pressSave(): void {
+    if (!registering && asksLoginOnly(state.saved, state.form)) {
+      setConfirmingLoginOnly(true);
+      return;
+    }
+    void save();
   }
 
   async function reload(): Promise<void> {
@@ -291,6 +309,7 @@ export function SiteEditor(props: SiteEditorProps) {
               changed={changed}
               locked={state.saving || reloading}
               errors={errors}
+              loginServers={props.loginServers}
               onEdit={(patch) => {
                 dispatch({ type: "edit", patch });
               }}
@@ -320,9 +339,7 @@ export function SiteEditor(props: SiteEditorProps) {
           onRevert={() => {
             dispatch({ type: "revert" });
           }}
-          onSave={() => {
-            void save();
-          }}
+          onSave={pressSave}
           onReload={() => {
             void reload();
           }}
@@ -330,6 +347,17 @@ export function SiteEditor(props: SiteEditorProps) {
       ) : null}
       {guard.asking ? (
         <LeaveDialog changedCount={changed.size} onStay={guard.stay} onLeave={guard.leave} />
+      ) : null}
+      {confirmingLoginOnly ? (
+        <LoginOnlyDialog
+          onCancel={() => {
+            setConfirmingLoginOnly(false);
+          }}
+          onSave={() => {
+            setConfirmingLoginOnly(false);
+            void save();
+          }}
+        />
       ) : null}
       {confirmingDelete && props.registering !== true ? (
         <DeleteDialog

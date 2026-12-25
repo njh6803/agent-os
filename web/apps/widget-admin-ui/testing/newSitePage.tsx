@@ -5,12 +5,19 @@ import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import type { Cache } from "swr";
+import { beforeEach } from "vitest";
 import { NewSitePage } from "../components/pages/NewSitePage";
+import { serveLoginServers } from "./loginServers";
 import { network, operatorPath } from "./network";
 import { renderPage } from "./render";
 import { siteFixture } from "./site";
 
 export const SITES_PATH = () => operatorPath("/sites");
+
+// 화면이 열 때 받는 로그인 서버의 목록. 다른 목록이 필요한 시험은 `serveLoginServers` 로 덮는다.
+beforeEach(() => {
+  serveLoginServers([]);
+});
 
 /** 등록 요청이 받은 본문을 쌓는다. 응답은 `reply` 가 정한다. */
 export function serveRegister(reply: (body: unknown) => Response | Promise<Response>): unknown[] {

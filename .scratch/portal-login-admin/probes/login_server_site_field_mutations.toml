@@ -1,0 +1,160 @@
+# 티켓 10(사이트에서 로그인 서버를 고른다)의 시험이 고장을 잡는지 본다. 구현 전에 빨강을 보지 않아 여기서 본다.
+# 돌리기: PYTHONUTF8=1 uv run python tools/mutate.py .scratch/portal-login-admin/probes/login_server_site_field_mutations.toml
+
+[runner.vitest]
+command = ["pnpm", "exec", "vitest", "run", "--project", "node", "--project", "widget-admin-pages"]
+cwd = "web"
+judge = "vitest"
+
+[[mutation]]
+name = "신원 확인 방식과 상관없이 로그인 서버 칸을 둠"
+runner = "vitest"
+tests = ["apps/widget-admin-ui/lib/site-form/form.test.ts"]
+expect = "red"
+expect_output = ["expected 'corp' to be null"]
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/lib/site-form/form.ts"
+old = '''  return form.portal_enabled && (form.assurance === "login" || form.assurance === "both");'''
+new = '''  return form.portal_enabled;'''
+
+[[mutation]]
+name = "사라진 로그인 서버를 바뀐 칸으로 셈"
+runner = "vitest"
+tests = ["apps/widget-admin-ui/lib/site-form/form.test.ts"]
+expect = "red"
+expect_output = ["to deeply equal [ 'assurance' ]"]
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/lib/site-form/form.ts"
+old = '''  if (key === "login_server") {
+    return hasLoginServerField(form);
+  }
+'''
+new = ''''''
+
+[[mutation]]
+name = "이미 로그인만 받던 사이트에도 확인 창을 물음"
+runner = "vitest"
+tests = ["apps/widget-admin-ui/lib/site-form/form.test.ts"]
+expect = "red"
+expect_output = ["expected true to be false"]
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/lib/site-form/form.ts"
+old = '''    (saved.assurance === "anonymous" || saved.assurance === "both") &&
+'''
+new = ''''''
+
+[[mutation]]
+name = "저장을 눌러도 확인 창을 띄우지 않음"
+runner = "vitest"
+tests = ["apps/widget-admin-ui/components/pages/SitePage.login-server.test.tsx"]
+expect = "red"
+expect_output = ['''Unable to find an accessible element with the role "dialog"''']
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/components/organisms/SiteEditor.tsx"
+old = '''    if (!registering && asksLoginOnly(state.saved, state.form)) {'''
+new = '''    if (registering && asksLoginOnly(state.saved, state.form)) {'''
+
+[[mutation]]
+name = "새 사이트를 등록할 때도 확인 창을 물음"
+runner = "vitest"
+tests = ["apps/widget-admin-ui/components/pages/NewSitePage.login-server.test.tsx"]
+expect = "red"
+expect_output = ["to have a length of 1 but got +0"]
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/components/organisms/SiteEditor.tsx"
+old = '''    if (!registering && asksLoginOnly(state.saved, state.form)) {'''
+new = '''    if (asksLoginOnly(state.saved, state.form)) {'''
+
+[[mutation]]
+name = "확인 창의 취소가 저장을 보냄"
+runner = "vitest"
+tests = ["apps/widget-admin-ui/components/pages/SitePage.login-server.test.tsx"]
+expect = "red"
+expect_output = ["expected 'true' to be null"]
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/components/organisms/SiteEditor.tsx"
+old = '''          onCancel={() => {
+            setConfirmingLoginOnly(false);
+          }}'''
+new = '''          onCancel={() => {
+            setConfirmingLoginOnly(false);
+            void save();
+          }}'''
+
+[[mutation]]
+name = "목록을 받기 전에도 고를 수 있음"
+runner = "vitest"
+tests = ["apps/widget-admin-ui/components/pages/SitePage.login-server.test.tsx"]
+expect = "red"
+expect_output = ["expected false to be true"]
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/components/molecules/LoginServerField.tsx"
+old = '''  const disabled = choices.kind !== "ready";'''
+new = '''  const disabled = false;'''
+
+[[mutation]]
+name = "목록에 없는 저장해 둔 이름을 버림"
+runner = "vitest"
+tests = ["apps/widget-admin-ui/components/pages/SitePage.login-server.test.tsx"]
+expect = "red"
+expect_output = ["expected '' to be 'corp'"]
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/components/molecules/LoginServerField.tsx"
+old = '''  const names = value === null || listed.includes(value) ? listed : [...listed, value].sort();'''
+new = '''  const names = listed;'''
+
+[[mutation]]
+name = "받지 못했다는 글이 없음"
+runner = "vitest"
+tests = ["apps/widget-admin-ui/components/pages/SitePage.login-server.test.tsx"]
+expect = "red"
+expect_output = ["Unable to find an element with the text: 로그인 서버의 목록을 받아 오지 못했다"]
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/components/molecules/LoginServerField.tsx"
+old = '''      return "로그인 서버의 목록을 받아 오지 못했다. 다른 칸은 고치고 저장할 수 있다.";'''
+new = '''      return null;'''
+
+[[mutation]]
+name = "없는 로그인 서버라는 거절을 칸에 붙이지 않음"
+runner = "vitest"
+tests = ["apps/widget-admin-ui/lib/site-form/violations.test.ts"]
+expect = "red"
+expect_output = ["expected undefined to be '고른 로그인 서버가 없다."]
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/lib/site-form/violations.ts"
+old = '''      fields.set("login_server", UNKNOWN_LOGIN_SERVER_TEXT);'''
+new = ''''''
+
+[[mutation]]
+name = "사라진 칸의 오류가 남음"
+runner = "vitest"
+tests = ["apps/widget-admin-ui/lib/site-form/violations.test.ts"]
+expect = "red"
+expect_output = ["expected 1 to be +0"]
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/lib/site-form/violations.ts"
+old = '''    !isShown(key, form) ||'''
+new = '''    (key !== "login_server" && !isShown(key, form)) ||'''
+
+[[mutation]]
+name = "로그인 서버 칸의 오류에 포커스가 가지 않음"
+runner = "vitest"
+tests = ["apps/widget-admin-ui/lib/site-form/violations.test.ts"]
+expect = "red"
+expect_output = ["violations.test.ts:135:49"]
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/lib/site-form/violations.ts"
+old = ''' || field === "assurance" || field === "login_server";'''
+new = ''' || field === "assurance";'''
