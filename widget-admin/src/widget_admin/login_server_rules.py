@@ -106,8 +106,16 @@ def _minutes_problem(value: int | None) -> Reason | None:
     return None if value in _SESSION_MINUTES else Reason.OUT_OF_RANGE
 
 
-def checked_login_server(request: LoginServerCreate) -> CheckedLoginServer:
-    """요청의 칸을 다듬고 데이터베이스를 읽지 않는 검사를 모두 돌린다."""
+def checked_login_server(
+    request: LoginServerCreate, stored: LoginServerFields | None = None
+) -> CheckedLoginServer:
+    """요청의 칸을 다듬고 데이터베이스를 읽지 않는 검사를 모두 돌린다.
+
+    `stored` 를 주면 고치기다. 그때는 다듬은 발급자와 클라이언트 식별자가 저장된 값과 같으면 비밀
+    값을 `null` 로 비워도 된다. 그때 `client_secret` 은 `None` 이고 저장해 둔 글을 그대로 둔다. 둘
+    가운데 하나라도 다르면 비밀 값을 꼭 넣어야 한다. 암호화한 글이 그 둘에 묶여 있어 그대로 두면
+    풀리지 않기 때문이다.
+    """
     name = request.name.strip()
     issuer = request.issuer.strip()
     client_id = request.client_id.strip()
@@ -118,11 +126,21 @@ def checked_login_server(request: LoginServerCreate) -> CheckedLoginServer:
     fixed = request.session == SessionKind.FIXED
     # 로그인 서버가 정한 시각을 쓰면 길이는 요청에 있어도 지운다.
     minutes = request.session_minutes if fixed else None
+    keeps_secret = (
+        client_secret is None
+        and stored is not None
+        and (issuer, client_id) == (stored.issuer, stored.client_id)
+    )
+    secret_problem = (
+        None
+        if keeps_secret
+        else _plain_text_problem(client_secret or "", limit=_CLIENT_SECRET_MAX_LENGTH)
+    )
     problems = {
         "name": _name_problem(name),
         "issuer": _issuer_problem(issuer),
         "client_id": _plain_text_problem(client_id, limit=_CLIENT_ID_MAX_LENGTH),
-        "client_secret": _plain_text_problem(client_secret or "", limit=_CLIENT_SECRET_MAX_LENGTH),
+        "client_secret": secret_problem,
         "subject_claim": _subject_claim_problem(subject_claim),
         "scopes": _scopes_problem(scopes),
         "session_minutes": _minutes_problem(minutes) if fixed else None,

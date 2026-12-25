@@ -16,14 +16,16 @@ from tests.widget_admin.support import client_for
 from widget_admin.database import WidgetAdminDatabase
 
 LOGIN_COOKIE = "__Host-aos_at=ACCESS-1; __Host-aos_rt=REFRESH-1"
-# 셋째 값은 검사와 로그인 확인을 지난 뒤의 답이다. 로그인 서버의 등록은 본문 없이 불러 422 이고,
-# 항목이 없는 표에서 하나를 읽으면 404 다.
+# 셋째 값은 검사와 로그인 확인을 지난 뒤의 답이다. 로그인 서버의 등록과 고치기는 본문 없이, 지우기는
+# 저장 번호 없이 불러 422 이고, 항목이 없는 표에서 하나를 읽으면 404 다.
 OPERATOR_REQUESTS = [
     ("GET", "/operator/me", 200),
     ("POST", "/operator/refresh", 204),
     ("GET", "/operator/login-servers", 200),
     ("POST", "/operator/login-servers", 422),
     ("GET", "/operator/login-servers/corp", 404),
+    ("PUT", "/operator/login-servers/corp", 422),
+    ("DELETE", "/operator/login-servers/corp", 422),
 ]
 
 REJECTED = [

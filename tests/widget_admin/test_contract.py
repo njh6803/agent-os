@@ -10,6 +10,7 @@ from __future__ import annotations
 import importlib.metadata
 import json
 
+import pytest
 from tools.export_widget_admin_openapi import OPENAPI_PATH, document
 
 PATH = "/widget-settings/{site}"
@@ -103,10 +104,12 @@ OPERATOR_OPERATIONS = {
     ("/operator/login-servers", "get"): "list_login_servers",
     ("/operator/login-servers", "post"): "create_login_server",
     ("/operator/login-servers/{name}", "get"): "read_login_server",
+    ("/operator/login-servers/{name}", "put"): "update_login_server",
+    ("/operator/login-servers/{name}", "delete"): "delete_login_server",
 }
 
 
-def test_운영자용_경로는_누구인지와_갱신과_사이트_다섯과_로그인_서버_셋이다() -> None:
+def test_운영자용_경로는_누구인지와_갱신과_사이트_다섯과_로그인_서버_다섯이다() -> None:
     paths = _committed()["paths"]
     operator = {
         (path, method): operation["operationId"]
@@ -172,18 +175,30 @@ def test_로그인_서버_경로의_응답_갈래가_계약에_있다() -> None:
         ("/operator/login-servers", "get"): read,
         ("/operator/login-servers", "post"): {"201", "401", "403", "422", "500", "502", "503"},
         ("/operator/login-servers/{name}", "get"): read | {"404", "422"},
+        ("/operator/login-servers/{name}", "put"): read | {"404", "409", "422", "502"},
+        ("/operator/login-servers/{name}", "delete"): {
+            "204",
+            "401",
+            "403",
+            "404",
+            "409",
+            "422",
+            "500",
+            "503",
+        },
     }
 
     for (path, method), statuses in expected.items():
         responses = paths[path][method]["responses"]
         assert set(responses) == statuses
-        for status in statuses - {"200", "201"}:
+        for status in statuses - {"200", "201", "204"}:
             schema = responses[status]["content"]["application/json"]["schema"]
             assert schema == {"$ref": "#/components/schemas/ErrorEnvelope"}
 
 
-def test_지우기는_저장_번호를_질의_인자로_필수로_받는다() -> None:
-    parameters = _committed()["paths"]["/operator/sites/{name}"]["delete"]["parameters"]
+@pytest.mark.parametrize("path", ["/operator/sites/{name}", "/operator/login-servers/{name}"])
+def test_지우기는_저장_번호를_질의_인자로_필수로_받는다(path: str) -> None:
+    parameters = _committed()["paths"][path]["delete"]["parameters"]
     query = {item["name"]: item for item in parameters if item["in"] == "query"}
 
     assert set(query) == {"save_number"}

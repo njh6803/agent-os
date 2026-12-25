@@ -22,14 +22,18 @@ from tests.widget_admin.agent_os_stub import AgentOsStub
 from tests.widget_admin.portal_stub import PortalStub
 from tests.widget_admin.support import (
     GENEROUS,
+    LOGIN_SERVERS,
     SITES,
     operator,
     portal_body,
     register,
     register_login_server,
+    registered_login_server,
+    remove_login_server,
     replace,
     site_body,
     table_count,
+    update_login_server,
     violation_pairs,
 )
 from tools.database_for_tests import ScopedDatabase
@@ -208,3 +212,119 @@ async def test_같은_이름의_로그인_서버_등록_둘_가운데_하나만_
     assert violation_pairs(loser) == {("body.name", "name_taken")}
     assert await table_count(database, "login_servers") == 1
     assert await table_count(database, "login_server_changes") == 1
+
+
+LOGIN_SERVER_CHANGES_AFTER_CREATE = (
+    "SELECT count(*) FROM login_server_changes WHERE action <> 'create'"
+)
+
+
+async def test_같은_저장_번호를_든_로그인_서버_저장_둘_가운데_하나만_저장된다(
+    database: ScopedDatabase,
+    opened: WidgetAdminDatabase,
+    agent_os: AgentOsStub,
+    portal: PortalStub,
+) -> None:
+    async with operator(opened, agent_os, portal_url=portal.url) as client:
+        item = await registered_login_server(client)
+        responses = await race(
+            database,
+            lambda: update_login_server(client, "corp", item, session_minutes=60),
+            lambda: update_login_server(client, "corp", item, session_minutes=120),
+            table="login_servers",
+        )
+        stored = (await client.get(f"{LOGIN_SERVERS}/corp")).json()
+
+    assert sorted(response.status_code for response in responses) == [200, 409]
+    winner = next(response for response in responses if response.status_code == 200).json()
+    assert stored == winner
+    assert await count_of(database, LOGIN_SERVER_CHANGES_AFTER_CREATE) == 1
+
+
+async def test_로그인_서버_고치기가_먼저_오면_같은_번호의_지우기는_409로_거절된다(
+    database: ScopedDatabase,
+    opened: WidgetAdminDatabase,
+    agent_os: AgentOsStub,
+    portal: PortalStub,
+) -> None:
+    async with operator(opened, agent_os, portal_url=portal.url) as client:
+        item = await registered_login_server(client)
+        saved, deleted = await race(
+            database,
+            lambda: update_login_server(client, "corp", item, session_minutes=60),
+            lambda: remove_login_server(client, "corp", item["save_number"]),
+            table="login_servers",
+        )
+        stored = (await client.get(f"{LOGIN_SERVERS}/corp")).json()
+
+    assert (saved.status_code, deleted.status_code) == (200, 409)
+    assert stored == saved.json()
+    assert await count_of(database, LOGIN_SERVER_CHANGES_AFTER_CREATE) == 1
+
+
+async def test_로그인_서버_지우기가_먼저_오면_같은_번호의_고치기는_404로_거절된다(
+    database: ScopedDatabase,
+    opened: WidgetAdminDatabase,
+    agent_os: AgentOsStub,
+    portal: PortalStub,
+) -> None:
+    async with operator(opened, agent_os, portal_url=portal.url) as client:
+        item = await registered_login_server(client)
+        deleted, saved = await race(
+            database,
+            lambda: remove_login_server(client, "corp", item["save_number"]),
+            lambda: update_login_server(client, "corp", item, session_minutes=60),
+            table="login_servers",
+        )
+
+    assert (deleted.status_code, saved.status_code) == (204, 404)
+    assert await table_count(database, "login_servers") == 0
+    assert await count_of(database, LOGIN_SERVER_CHANGES_AFTER_CREATE) == 1
+
+
+async def test_이름_바꾸기와_같은_이름의_등록이_겹치면_하나만_서고_다른_하나는_name_taken이다(
+    database: ScopedDatabase,
+    opened: WidgetAdminDatabase,
+    agent_os: AgentOsStub,
+    portal: PortalStub,
+) -> None:
+    async with operator(opened, agent_os, portal_url=portal.url) as client:
+        item = await registered_login_server(client)
+        responses = await race(
+            database,
+            lambda: update_login_server(client, "corp", item, name="head-office"),
+            lambda: register_login_server(
+                client, name="head-office", issuer="https://other.example.test"
+            ),
+            table="login_servers",
+        )
+
+    statuses = [response.status_code for response in responses]
+    assert statuses in ([200, 422], [422, 201]), statuses
+    loser = next(response for response in responses if response.status_code == 422)
+    assert violation_pairs(loser) == {("body.name", "name_taken")}
+    named = "SELECT count(*) FROM login_servers WHERE name = 'head-office'"
+    assert await count_of(database, named) == 1
+
+
+async def test_두_항목을_같은_이름으로_바꾸면_하나만_바뀌고_다른_하나는_name_taken이다(
+    database: ScopedDatabase,
+    opened: WidgetAdminDatabase,
+    agent_os: AgentOsStub,
+    portal: PortalStub,
+) -> None:
+    async with operator(opened, agent_os, portal_url=portal.url) as client:
+        first = await registered_login_server(client, name="first")
+        second = await registered_login_server(client, name="second")
+        responses = await race(
+            database,
+            lambda: update_login_server(client, "first", first, name="head-office"),
+            lambda: update_login_server(client, "second", second, name="head-office"),
+            table="login_servers",
+        )
+
+    assert sorted(response.status_code for response in responses) == [200, 422]
+    loser = next(response for response in responses if response.status_code == 422)
+    assert violation_pairs(loser) == {("body.name", "name_taken")}
+    assert await table_count(database, "login_servers") == 2
+    assert await count_of(database, LOGIN_SERVER_CHANGES_AFTER_CREATE) == 1
