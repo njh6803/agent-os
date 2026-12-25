@@ -230,3 +230,7 @@ open-session을 부른다 2026-12-25T09:09:19Z
 - 좁힘 실행 `51760927426`(커밋 `549be1dc`): 09:12:02Z~09:14:17Z, 2분 15초. `verify` 초록. `web`·`e2e`·`e2e-portal`·`e2e-widget`·`e2e-widget-admin`·`visual`은 알림 스텝만 돌고 성공했다. 알림 스텝의 자동 이름에 `문서만의 PR 이라`가 들었다. `python` 잡은 1분 46초이고 pytest는 `53 passed, 10781 deselected in 29.78s`(`PYTEST_MARKER: repo_docs`, `gh run view --log`). `ticket`은 티켓이 done이라 초록이었다
 - 백그라운드 보안 리뷰가 `549be1dc`의 고정값을 HIGH(fail-open)로 냈다. 일부러 만든 실험이라 되돌린다. 제안한 시험(outputs가 판정 단계를 가리키는지)은 이 PR의 시험이 키 이름만 보던 빈틈이라 `test_ci_scope.py`에 더했다
 - 그 시험은 고정값을 둔 채 `1 failed, 29 passed`였고, `outputs`를 되돌린 뒤 `30 passed`였다(`uv run pytest -q tests/tools/test_ci_scope.py`). 빨강 실험 커밋은 되돌린 `outputs`에 `scope` 잡의 `- run: "false"`를 더한 것이다
+- 커밋 `bcf70184`(18:33:43~18:47:22, 13분 39초, pre-commit 전체 통과)
+- 빨강 실행 `51765505462`: `scope` 실패(`Run false`), `python`·`web`·`e2e`·`e2e-widget`·`e2e-portal`·`e2e-widget-admin`·`visual`은 `skipped`, `e2e-standalone`·`ticket`은 성공, `verify` 실패(`--log-failed`). `gh run rerun 51765505462 --failed`의 둘째 시도도 `scope`·`verify`가 실패였다(`gh run view --json attempt,jobs`)
+- 다음 커밋에서 `- run: "false"`를 지우고 티켓 수용 기준을 체크했다
+- 그 커밋의 첫 시도(19:28:17~)는 pytest `1 failed, 10802 passed`로 막혔다. `tests/widget_admin/test_startup_check.py`의 `test_표가_뒤처진_데이터베이스는_앱의_시작_단계_전에_시작_실패_글로_멈춘다`가 `other_connections == 1`로 빨갰다. 이 커밋은 그 코드를 건드리지 않았고, 파일만 홀로 돌리면 `10 passed`였다. 일지 2026-11-27-2335에 같은 흔들림이 한 번 있다(회고에 넘긴다). 시험을 고치지 않고 다시 커밋했다

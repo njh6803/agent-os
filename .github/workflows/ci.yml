@@ -59,8 +59,6 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      # 빨강 실험(harness docs-only-pr-light-ci). scope 잡이 실패하면 verify 가 빨간지 본 뒤 지운다.
-      - run: "false"
       - id: judge
         env:
           PR_BASE_REF: ${{ github.base_ref }}
