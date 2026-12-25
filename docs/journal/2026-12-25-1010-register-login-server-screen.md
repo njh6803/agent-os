@@ -99,3 +99,38 @@
 ```
 
 open-session을 부른다 2026-12-25T01:11:28Z
+
+## 잇는 세션: 검증과 커밋
+
+- 이 세션(`local_a8956d4d-72c5-4b7c-a1aa-937238d0c589`)의 지금 제목은 `feature/07-login-server-register-screen`이다. 사용자 메시지는 위 인계 지시문 하나뿐이다.
+- 셀프 리뷰를 반영하고 검증을 돌린 뒤 커밋했다(`423d2998`). pre-commit의 `parallel-checks`가 통과했다(그 출력: 612초, pytest 610초).
+- "커밋 실패 중재 처리" 세션에 "슬롯 반납"을 보냈다. 전송 도구의 결과는 그 세션이 메시지를 대기열에 두었다는 것이었고, 읽었는지는 확인하지 못했다.
+- `uv run python tools/sibling_overlap.py`(커밋 전)가 티켓 04의 워크트리와 `.scratch/portal-login-admin/probes/README.md`를 함께 고쳤다고 냈다. 나중에 병합하는 쪽에서 글자 충돌이 날 수 있다.
+
+## 인계 (커밋 뒤)
+
+세션 컨텍스트가 문턱(20만 토큰)을 넘은 채 `커밋 뒤`에 왔다(`hook_handoff`의 계기). 아래는 새 세션에 보내는 지시문이다.
+
+```
+다음 작업: .scratch/portal-login-admin/issues/07-login-server-register-screen.md. 화면에서 로그인 서버를 등록한다
+다음 단계: 구현
+어디서: 새 세션. git worktree list에서 그 브랜치가 체크아웃된 자리를 찾아 워크트리면 EnterWorktree(path)로 들어가고 주 체크아웃이면 거기서 잇는다
+시작 프롬프트: /implement .scratch/portal-login-admin/issues/07-login-server-register-screen.md
+브랜치: feature/07-login-server-register-screen
+모델: Sonnet 5.6 / high. 2의 잇는 지시문
+읽을 것: docs/journal/2026-12-25-1010-register-login-server-screen.md
+이어받을 상태: 인계: 커밋 뒤. 커밋 423d2998까지 했다(구현, 셀프 리뷰 반영, 검증, 티켓 done). 남은 것은 PR 직전 리뷰(밀 주장은 docs/journal/2026-12-25-1010-register-login-server-screen.md의 "셀프 리뷰" 절), 푸시와 dev로 PR, 봇 회차, 병합, 회고다. 아직 푸시하지 않았고 PR이 없다. 일지의 끝 두 절은 커밋하지 않았으니 이어 쓰고 커밋한다. 무거운 실행은 "커밋 실패 중재 처리" 세션(local_617377f8-ccf1-44d9-96f4-1f02ffebb2a0)에 "슬롯 요청"을 보내 차례를 받은 뒤 돌리고 "슬롯 반납"을 보낸다. 훅은 건너뛰지 않고 커밋 제목은 72자 이하다. 공용 agent-os-test-postgres 컨테이너는 내리지 않는다
+확인할 선행 조건: 없음
+이번 요청 범위: PR과 병합까지
+```
+
+open-session을 부른다 2026-12-25T01:57:32Z
+
+## PR 직전 리뷰 (잇는 세션)
+
+- 이 세션의 지금 제목은 `feature/07-login-server-register-screen`이다. 사용자 메시지는 위 "커밋 뒤" 인계 지시문 하나뿐이다. 원격 `dev`에는 새 커밋이 없었다.
+- `coderabbit-review` 서브에이전트가 `coderabbit review --agent --include-untracked --base origin/dev`를 돌려 `review_completed`로 끝냈다(`Plan: Free`, `Seat: not assigned`, CLI 0.7.5). 지적 2건은 둘 다 오탐이다.
+  - (minor) `MinutesField.tsx`의 저장 중 hover 테두리: 디자인 시스템 `TextField`도 읽기 전용에서 같은 hover를 둔다(서브에이전트가 읽었다).
+  - (major) `LoginServerEditor.tsx`의 `onRegister`가 거부되면 `saving`이 안 풀린다: `registerLoginServer`가 통신 예외를 `failed`로 바꾸고 `mutate`는 기다리지 않는다(이 세션이 두 파일을 읽어 확인했다).
+- 서브에이전트가 따로 낸 `보류`(Minor) 하나는 남긴다: 브라우저의 비밀번호 관리자가 비밀 값의 저장을 제안할 수 있다. 티켓은 저장된 비밀번호로 채우지 않는 것만 요구하고, 저장 제안까지 막는 표준 속성은 없다고 본다(브라우저에서 돌려 보지 않았다).
+- 훅 주석의 SWR 주장은 서브에이전트가 설치된 2.5.1의 코드를 읽어 사실이라고 냈다(돌려 재현하지는 않았다). 비밀 값이 로그·캐시·주소·웹 저장소에 남는 곳은 화면 코드에서 찾지 못했다.
