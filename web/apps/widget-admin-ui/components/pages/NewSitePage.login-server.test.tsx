@@ -33,6 +33,31 @@ describe("사이트 등록 화면의 로그인 서버 칸은", () => {
     expect(bodies[0]).toMatchObject({ assurance: "login", login_server: "partner" });
   });
 
+  test("고르면 빈 로그인 주소와 로그아웃 주소가 채워져 그대로 등록된다", async () => {
+    serveLoginServers(["corp"], { together: ["corp"] });
+    const bodies = serveRegister(() => created());
+    const user = await openNewSite();
+    await fillRequired(user);
+    await user.click(screen.getByRole("tab", { name: /^위젯 테스트 페이지/ }));
+    await user.click(screen.getByRole("radio", { name: /^로그인/ }));
+    await screen.findByRole("option", { name: "corp" });
+
+    await user.selectOptions(select(), "corp");
+
+    expect(
+      screen.getByText('"로그인과 로그아웃" 탭의 로그인 주소와 로그아웃 주소를 채웠다.'),
+    ).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "등록" }));
+    await waitFor(() => {
+      expect(bodies).toHaveLength(1);
+    });
+    expect(bodies[0]).toMatchObject({
+      login_url: "https://agent.example.com/portal/login/corp",
+      logout_url: "https://agent.example.com/portal/logout/corp",
+      logout_method: "new_window",
+    });
+  });
+
   test("등록된 것이 없으면 등록 화면으로 가는 링크가 선다", async () => {
     const user = await openNewSite();
     await user.click(screen.getByRole("tab", { name: /^위젯 테스트 페이지/ }));

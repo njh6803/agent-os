@@ -8,13 +8,24 @@ import { ADDRESSES, loginServerFixture } from "./newLoginServerPage";
 
 export const LOGIN_SERVER_LIST = () => operatorPath("/login-servers");
 
+interface Served {
+  /** 로그인 서버에서도 함께 로그아웃하는 항목의 이름. 나머지는 위젯 테스트 페이지에서만 로그아웃한다. */
+  readonly together?: readonly string[];
+  /** 주소의 틀. 정하지 않으면 `ADDRESSES`, 위젯 테스트 페이지의 서버가 답하지 않으면 null 이다. */
+  readonly addresses?: typeof ADDRESSES | null;
+}
+
 /** 목록 요청에 이 이름들의 항목을 답한다. 서버는 이름의 차례로 답한다. */
-export function serveLoginServers(names: readonly string[]): void {
+export function serveLoginServers(names: readonly string[], served: Served = {}): void {
+  const { together = [], addresses = ADDRESSES } = served;
   network.use(
     http.get(LOGIN_SERVER_LIST(), () =>
       HttpResponse.json({
-        login_servers: names.map((name) => loginServerFixture(name)),
-        addresses: ADDRESSES,
+        login_servers: names.map((name) => ({
+          ...loginServerFixture(name),
+          logout: together.includes(name) ? "login_server" : "local",
+        })),
+        addresses,
       }),
     ),
   );

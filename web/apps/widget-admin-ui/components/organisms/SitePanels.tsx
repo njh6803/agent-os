@@ -4,6 +4,9 @@
 // "위젯 테스트 페이지에 담는다"를 끄면 발급자·신원 확인 방식·로그인 서버·보고서 링크 칸이 사라진다. 로그인 서버 칸은 신원 확인 방식이
 // 로그인을 받지 않아도 사라진다(`hasLoginServerField`). 사라진 칸의 값은 양식이 그대로 들고 있다가 저장할 때 지워 보낸다(`updateOf`).
 // 그래서 저장하기 전에 다시 켜면 칸에 지난 값이 그대로 남아 있고, 저장한 뒤에 다시 켜면 빈 칸이다.
+//
+// 로그인 서버를 따라 로그인 주소와 로그아웃 주소를 채우는 일(`lib/site-form/fill.ts`)은 상태가 하고, 여기는 그 알리는 글의 자리 셋
+// (담는다의 체크박스, 신원 확인 방식, 로그인 서버 칸의 아래)과 주소가 맞지 않는다는 글을 둔다(portal-login-admin 티켓 11).
 import { TextField } from "@agent-os/ui";
 import {
   ASSURANCE_CHOICES,
@@ -25,11 +28,13 @@ import {
   type SiteForm,
   type TextKey,
 } from "../../lib/site-form/form";
+import { mismatchesOf, type FillPlace } from "../../lib/site-form/fill";
 import { HELP, withUrlHelp } from "../../lib/site-form/help";
 import type { TabId } from "../../lib/site-form/layout";
-import type { EditorKind } from "../../lib/site-form/state";
+import type { EditorKind, ShownFillNote } from "../../lib/site-form/state";
 import type { FieldErrors } from "../../lib/site-form/violations";
 import type { SketchKind } from "../atoms/ChoiceSketch";
+import { FillStatus } from "../atoms/FillStatus";
 import { CheckField } from "../molecules/CheckField";
 import { ChoiceCards } from "../molecules/ChoiceCards";
 import { ExampleQuestionsField } from "../molecules/ExampleQuestionsField";
@@ -52,6 +57,8 @@ interface SitePanelsProps {
   readonly errors: FieldErrors;
   /** 로그인 서버 칸이 고를 수 있는 것. */
   readonly loginServers: LoginServerChoices;
+  /** 로그인 서버를 따라 화면이 주소를 채우거나 비우며 마지막으로 한 일. */
+  readonly fillNote: ShownFillNote | null;
   readonly onEdit: (patch: Partial<SiteForm>) => void;
   /** 주소인 칸을 떠났다. 형식을 보는 때다. */
   readonly onAddressBlur: (field: TextKey, value: string) => void;
@@ -77,11 +84,13 @@ export function SitePanels({
   locked,
   errors,
   loginServers,
+  fillNote,
   onEdit,
   onAddressBlur,
 }: SitePanelsProps) {
   const registering = kind === "register";
   const is = (field: FieldKey) => changed.has(field);
+  const noteAt = (place: FillPlace) => (fillNote?.place === place ? fillNote : null);
   const text = (field: TextKey, label: string, value: string, help?: string, rows?: number) => (
     <SiteTextField
       field={field}
@@ -277,19 +286,27 @@ export function SitePanels({
     case "portal":
       return (
         <>
-          <CheckField
-            field="portal_enabled"
-            label="위젯 테스트 페이지에 담는다"
-            checked={form.portal_enabled}
-            changed={is("portal_enabled")}
-            locked={locked}
-            onChange={(checked) => {
-              onEdit({ portal_enabled: checked });
-            }}
-          />
-          {form.portal_enabled ? (
-            <>
-              {text("issuer", "발급자", form.issuer, HELP.issuer)}
+          {/* 알리는 글의 자리를 바꾼 칸 바로 아래에 두려고 간격 없는 묶음으로 감싼다. 글이 없으면 자리는 높이가 없다. */}
+          <div className="flex min-w-0 flex-col">
+            <CheckField
+              field="portal_enabled"
+              label="위젯 테스트 페이지에 담는다"
+              checked={form.portal_enabled}
+              changed={is("portal_enabled")}
+              locked={locked}
+              onChange={(checked) => {
+                onEdit({ portal_enabled: checked });
+              }}
+            />
+            <FillStatus note={noteAt("portal_enabled")} />
+          </div>
+          {form.portal_enabled ? text("issuer", "발급자", form.issuer, HELP.issuer) : null}
+          {/*
+            로그인 서버 칸 아래의 알림 자리는 담는다를 끈 동안에도 남겨 두어, 다시 켜거나 신원 확인 방식을 바꿔 칸이 다시 설 때의 글을
+            화면 읽기 프로그램이 읽게 한다. 담지 않는 동안의 묶음은 화면 밖(sr-only)에 있어 칸 사이의 간격을 만들지 않는다.
+          */}
+          <div className={form.portal_enabled ? "flex min-w-0 flex-col" : "sr-only"}>
+            {form.portal_enabled ? (
               <RadioGroup
                 field="assurance"
                 legend="신원 확인 방식"
@@ -302,7 +319,10 @@ export function SitePanels({
                   onEdit({ assurance: value });
                 }}
               />
-              {hasLoginServerField(form) ? (
+            ) : null}
+            {form.portal_enabled ? <FillStatus note={noteAt("assurance")} /> : null}
+            {hasLoginServerField(form) ? (
+              <div className="mt-6">
                 <LoginServerField
                   choices={loginServers}
                   value={form.login_server}
@@ -313,10 +333,21 @@ export function SitePanels({
                     onEdit({ login_server: value });
                   }}
                 />
-              ) : null}
-              {text("report_url", "보고서 링크", form.report_url, withUrlHelp(null))}
-            </>
-          ) : null}
+              </div>
+            ) : null}
+            <FillStatus note={hasLoginServerField(form) ? noteAt("login_server") : null} />
+            {/* 채울 것이 없는 고름에는 맞지 않는다는 글만 새로 뜨므로, 이 자리도 글이 없을 때부터 그려 둔다. */}
+            <div role="status" className="flex flex-col">
+              {mismatchesOf(form, loginServers).map((mismatch) => (
+                <p key={mismatch} className="mt-2 text-small text-text-muted">
+                  {mismatch}
+                </p>
+              ))}
+            </div>
+          </div>
+          {form.portal_enabled
+            ? text("report_url", "보고서 링크", form.report_url, withUrlHelp(null))
+            : null}
         </>
       );
   }

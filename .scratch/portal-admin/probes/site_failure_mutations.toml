@@ -37,8 +37,11 @@ expect_output = ["AssertionError: expected 2 to be +0 // Object.is equality"]
 
 [[mutation.edit]]
 file = "web/apps/widget-admin-ui/lib/site-form/state.ts"
-old = '''        : { ...state, form: state.saved, errors: NO_ERRORS, notice: null, focus: null };'''
-new = '''        : { ...state, form: state.saved, notice: null, focus: null };'''
+old = '''            form: state.saved,
+            errors: NO_ERRORS,
+            notice: null,'''
+new = '''            form: state.saved,
+            notice: null,'''
 
 [[mutation]]
 name = "거절되어도 첫 오류의 탭으로 옮기지 않으면 오류가 든 탭이 골라지는 사례가 빨갛다"

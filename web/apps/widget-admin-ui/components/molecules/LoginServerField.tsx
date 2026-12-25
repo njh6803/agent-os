@@ -6,6 +6,8 @@
 // 받은 목록에 없어도(그사이 지워졌거나 이름이 바뀌었거나, 목록이 앞서 읽어 둔 것이다) 그 이름을 이름의 차례에 끼워 고를 거리에 두어,
 // 화면이 다른 값을 고른 것처럼 보이지 않게 한다.
 // 저장을 보내는 동안에는 고른 값이 바뀌지 않는다. `disabled` 로 막으면 포커스가 있던 칸이 포커스를 잃는다.
+//
+// 도움말 뒤에는 주소를 채우지 못하는 까닭이 선다(티켓 11). 화면이 한 일과 주소가 맞지 않는다는 글은 이 칸 아래에 `SitePanels` 가 둔다.
 import { Icon } from "@agent-os/ui";
 import { useId, type ReactNode } from "react";
 import type { LoginServerChoices } from "../../lib/site-form/form";
@@ -35,6 +37,18 @@ const STATE_CLASS = {
   disabled: "cursor-not-allowed border-border bg-bg-disabled text-text-disabled",
 } satisfies Record<State, string>;
 
+type Addresses = Extract<LoginServerChoices, { readonly kind: "ready" }>["addresses"];
+
+/** 로그인 주소와 로그아웃 주소를 채우지 못하는 까닭. 채울 수 있으면 null. */
+function unfillableOf(addresses: Addresses): string | null {
+  if (addresses === null) {
+    return "위젯 테스트 페이지의 서버가 답하지 않아 로그인 주소와 로그아웃 주소를 채우지 못한다.";
+  }
+  return addresses.accepted_by_sites
+    ? null
+    : "위젯 테스트 페이지의 주소가 https://로 시작하지 않아 로그인 주소와 로그아웃 주소를 채우지 않는다.";
+}
+
 /** 칸 아래의 도움말. 받는 중에는 없다. */
 function helpOf(choices: LoginServerChoices): ReactNode {
   switch (choices.kind) {
@@ -42,24 +56,31 @@ function helpOf(choices: LoginServerChoices): ReactNode {
       return null;
     case "failed":
       return "로그인 서버의 목록을 받아 오지 못했다. 다른 칸은 고치고 저장할 수 있다.";
-    case "ready":
-      return choices.names.length === 0 ? (
-        <>
-          등록된 로그인 서버가 없다.{" "}
-          <TextLink href="/new-login-server" placement="sentence">
-            로그인 서버를 먼저 등록한다
-          </TextLink>
-          .
-        </>
-      ) : (
+    case "ready": {
+      if (choices.servers.length === 0) {
+        return (
+          <>
+            등록된 로그인 서버가 없다.{" "}
+            <TextLink href="/new-login-server" placement="sentence">
+              로그인 서버를 먼저 등록한다
+            </TextLink>
+            .
+          </>
+        );
+      }
+      const unfillable = unfillableOf(choices.addresses);
+      return (
         <>
           이 사이트의 로그인을 맡길 로그인 서버를 고른다.{" "}
           <TextLink href="/login-servers" placement="sentence">
             로그인 서버
           </TextLink>{" "}
-          화면에 등록한 것이 나온다.
+          화면에 등록한 것이 나온다. 고르면 &quot;로그인과 로그아웃&quot; 탭의 로그인 주소와
+          로그아웃 주소가 비어 있을 때 채워진다.
+          {unfillable === null ? null : ` ${unfillable}`}
         </>
       );
+    }
   }
 }
 
@@ -73,7 +94,7 @@ export function LoginServerField({
 }: LoginServerFieldProps) {
   const id = useId();
   const noteId = `${id}-note`;
-  const listed = choices.kind === "ready" ? choices.names : [];
+  const listed = choices.kind === "ready" ? choices.servers.map((server) => server.name) : [];
   const names = value === null || listed.includes(value) ? listed : [...listed, value].sort();
   const disabled = choices.kind !== "ready";
   const state: State = disabled ? "disabled" : error === null ? "live" : "invalid";

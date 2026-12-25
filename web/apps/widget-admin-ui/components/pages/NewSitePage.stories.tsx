@@ -6,6 +6,7 @@ import { semanticColor } from "@agent-os/ui/storybook/expect";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, within } from "storybook/test";
 import type { StartPreview } from "../../lib/site-form/state";
+import { STORY_LOGIN_SERVERS } from "../../testing/loginServerChoices";
 import { AccountMenu } from "../organisms/AccountMenu";
 import { SiteEditor } from "../organisms/SiteEditor";
 import { WidgetAdminNav } from "../organisms/WidgetAdminNav";
@@ -22,7 +23,7 @@ function NewSiteScreen({ preview }: { readonly preview: StartPreview }) {
       <SiteEditor
         registering
         preview={preview}
-        loginServers={{ kind: "ready", names: ["corp"] }}
+        loginServers={STORY_LOGIN_SERVERS}
         onRegister={() => Promise.resolve({ kind: "failed" })}
       />
     </WidgetAdminFrame>
