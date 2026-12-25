@@ -1,6 +1,6 @@
 # llm-local-sweep-wipes-other-branch-records: `llm_local.py sweep`이 상태 폴더의 산 잠금만 보고 지워, 다른 브랜치의 열린 PR이 쌓은 회차 기록(연달은 무효 회차 수, 통과 기록)을 잃는다
 
-**상태:** 열림
+**상태:** 만료 2026-12-26 (ADR 0036)
 **어디로:** `tools/llm_local.py`(`sweep`), `tests/tools/test_llm_local_state.py`
 **승인:** 자체 승인 2026-12-11, 1회차, 일지 2026-12-10-2310-agent-os-restore-same-gaps.md, ADR 필요 여부는 확인하지 않았다(`sweep`의 범위를 정한 문서는 찾아보지 않았다)
 

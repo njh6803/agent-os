@@ -7,9 +7,9 @@ import type { AgentOs } from "./agent-os.ts";
 import type { Assets } from "./assets.ts";
 import type { LoadedPortal } from "./load.ts";
 import { type SecretSeal, secretSeal } from "./secret-seal.ts";
-import { judgeSite, type SiteVerdict } from "./site-check.ts";
+import { type JudgedSite, judgeSite, type SiteVerdict } from "./site-check.ts";
 import { createSiteGate, type SiteGate } from "./site-gate.ts";
-import type { PortalSiteSettings, WidgetAdmin } from "./widget-admin.ts";
+import type { WidgetAdmin } from "./widget-admin.ts";
 
 /** 요청 처리가 바깥에서 받는 넷. 서버는 실제 시계와 `randomUUID` 와 두 서버의 클라이언트를, 시험은 고정한 값과 대역을 준다. */
 export interface PortalSources {
@@ -32,9 +32,9 @@ export interface PortalContext {
   readonly sites: SiteGate;
   /**
    * 사이트 하나가 열리는지 시작 때 읽은 사이트 파일과 개인 키에 대 본다. `sites` 가 쓰는 판정과 같은 함수다. 위젯 관리 서버가
-   * 요청에 실어 보낸 발급자로 부르는 안쪽 길이 쓴다.
+   * 요청에 실어 보낸 값으로 부르는 안쪽 길이 쓴다.
    */
-  readonly judge: (site: Pick<PortalSiteSettings, "issuer">) => SiteVerdict;
+  readonly judge: (site: JudgedSite) => SiteVerdict;
   /** 로그인 서버의 비밀 값을 암호화하고 푼다. 열쇠는 시작 때 개인 키에서 한 번 끌어낸다. */
   readonly secretSeal: SecretSeal;
   /** 시작 때 지어 둔 페이지와 정적 파일과 글꼴 표. 요청 처리 중에는 파일을 읽지 않는다. */

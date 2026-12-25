@@ -178,6 +178,42 @@ describe("고쳐 고르면", () => {
   });
 });
 
+describe("로그인 서버를 고르지 않아 닫힌 사이트는", () => {
+  const BROKEN = "위젯 테스트 페이지가 이 사이트를 열지 않는다";
+  const SENTENCE =
+    '이 사이트는 로그인을 받는데 로그인 서버를 고르지 않았다. "위젯 테스트 페이지" 탭의 "로그인 서버"에서 하나를 고른다.';
+
+  test("머리 아래 알림이 까닭과 고칠 자리를 적고, 그 칸에서 골라 저장하면 알림이 걷힌다", async () => {
+    serveLoginServers(["corp"]);
+    const bodies = serveSave(() =>
+      HttpResponse.json(
+        siteFixture({
+          login_server: "corp",
+          save_number: "8",
+          portal_openness: { state: "open" },
+        }),
+      ),
+    );
+    const user = await openPortalTab(
+      siteFixture({
+        login_server: null,
+        portal_openness: { state: "closed", reasons: ["login_server_missing"] },
+      }),
+    );
+    expect(screen.getByText(BROKEN).closest("[role='status']")?.textContent).toContain(SENTENCE);
+
+    await screen.findByRole("option", { name: "corp" });
+    await user.selectOptions(select(), "corp");
+    await pressSave(user);
+
+    await waitFor(() => {
+      expect(screen.queryByText(BROKEN)).toBeNull();
+    });
+    expect(bodies).toHaveLength(1);
+    expect(bodies[0]).toMatchObject({ login_server: "corp" });
+  });
+});
+
 describe("고른 항목이 그사이 없어져 저장이 거절되면", () => {
   test("이 칸 아래에 까닭이 서고 칸에 포커스가 가며 고른 값은 남는다", async () => {
     serveLoginServers(["corp", "partner"]);

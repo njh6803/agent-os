@@ -3,12 +3,14 @@
  * 읽지 않고 소켓도 쓰지 않는다. 사이트의 값은 요청마다 위젯 관리 서버에서 받아 오므로(`widget-admin.ts`) 판정도 요청마다 한다. 같은
  * 함수를 위젯 관리 서버에 열림을 알리는 안쪽 길(티켓 16)이 쓴다. 두 자리가 같은 사이트를 다르게 판정하지 않게 하기 위해서다.
  *
- * 까닭은 셋이다. 이 이름은 로그에 남고, 열림을 알리는 안쪽 길(티켓 16)이 위젯 관리 서버의 계약(`ClosedReason`)에서 가져온 같은 글자다.
- * - `issuer_not_in_site_file`: 그 발급자를 가진 사이트가 사이트 파일에 없다. 다른 까닭은 사이트 파일의 그 사이트가 있어야 볼 수
- *   있어 이 까닭이 있으면 이것 하나만 낸다.
+ * 까닭은 넷이다. 이 이름은 로그에 남고, 열림을 알리는 안쪽 길(티켓 16)이 위젯 관리 서버의 계약(`ClosedReason`)에서 가져온 같은 글자다.
+ * - `issuer_not_in_site_file`: 그 발급자를 가진 사이트가 사이트 파일에 없다. 사이트 파일의 그 사이트가 있어야 볼 수 있는 둘
+ *   (`origin_not_allowed`, `key_mismatch`)은 이때 내지 않는다.
  * - `origin_not_allowed`: 위젯 테스트 페이지의 공개 출처가 그 사이트의 허용 출처에 없다.
  * - `key_mismatch`: 설정의 kid 가 그 사이트의 공개 키에 없거나, 그 공개 키가 개인 키에서 난 공개 키와 다르거나 읽히지 않는다
  *   (SPKI DER 바이트로 견준다).
+ * - `login_server_missing`: 신원 확인 방식이 로그인이나 둘 다인데 로그인 서버를 고르지 않았다(portal-login-admin 티켓 12).
+ *   사이트의 값만 보므로 다른 까닭이 있어도 함께 내고 맨 뒤에 둔다.
  *
  * 에이전트가 사이트 파일의 열 에이전트에 드는지는 보지 않는다. 사이트가 여는 에이전트는 위젯 설정이 정해 이 설정에 없고, `serve` 가
  * 질문을 받을 때 사이트 파일에 없는 에이전트를 거절한다. 사이트 파일을 읽는 일과 개인 키를 읽는 일(`readPrivateKey`)은 뜰 때 한 번
@@ -32,6 +34,7 @@ export const REASONS = [
   "issuer_not_in_site_file",
   "origin_not_allowed",
   "key_mismatch",
+  "login_server_missing",
 ] as const satisfies readonly Reason[];
 
 /** 판정이 사이트의 값과 함께 받는 것. 뜰 때 읽은 사이트 파일과 설정의 공개 출처, kid 와 개인 키다. */
@@ -64,18 +67,23 @@ export function readPrivateKey(text: string): PrivateKeyRead {
   return { key };
 }
 
+/** 판정이 보는 사이트의 값. */
+export type JudgedSite = Pick<PortalSiteSettings, "issuer" | "assurance" | "loginServer">;
+
 /** 사이트 하나가 열리는지, 닫히면 그 까닭들을 낸다. 같은 입력이면 같은 답이다. */
-export function judgeSite(
-  site: Pick<PortalSiteSettings, "issuer">,
-  basis: JudgeBasis,
-): SiteVerdict {
+export function judgeSite(site: JudgedSite, basis: JudgeBasis): SiteVerdict {
+  const missing: Reason[] =
+    site.assurance !== "anonymous" && site.loginServer === undefined
+      ? ["login_server_missing"]
+      : [];
   const entry = basis.siteFile.sites.find(({ issuer }) => issuer === site.issuer);
   if (entry === undefined) {
-    return { kind: "closed", reasons: ["issuer_not_in_site_file"] };
+    return { kind: "closed", reasons: ["issuer_not_in_site_file", ...missing] };
   }
   const reasons: Reason[] = [
     ...(entry.allowedOrigins.includes(basis.publicOrigin) ? [] : ["origin_not_allowed" as const]),
     ...(keyMatches(basis.kid, entry, basis.privateKey) ? [] : ["key_mismatch" as const]),
+    ...missing,
   ];
   return reasons.length === 0
     ? { kind: "open", audience: entry.audience }

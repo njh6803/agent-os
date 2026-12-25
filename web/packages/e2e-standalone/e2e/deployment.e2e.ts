@@ -633,7 +633,7 @@ const send = (path, payload, extra = {}) => new Promise((resolve, reject) => {
   call.end(body);
 });
 (async () => {
-  const sites = { sites: [{ name: "${PREVIEW_SITE}", issuer }] };
+  const sites = { sites: [{ name: "${PREVIEW_SITE}", issuer, assurance: "anonymous", login_server: null }] };
   const secret = { issuer, client_id, client_secret: "standalone-e2e-client-secret" };
   const openness = await send("/internal/site-openness", sites);
   const sealed = await send("/internal/login-server-secret", secret);

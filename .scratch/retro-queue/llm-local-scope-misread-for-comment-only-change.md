@@ -1,6 +1,6 @@
 # llm-local-scope-misread-for-comment-only-change: 주석만 고친 `src/agent_os/main.py`가 로컬 모델 시험의 범위 경로인데, 앞 세션이 "변경 경로에 LLM 호출 코드가 없다"며 건너뛴다고 적었다
 
-**상태:** 열림
+**상태:** 만료 2026-12-26 (ADR 0036)
 **어디로:** `tools/llm_local.py`(범위 경로와 `git diff --name-only <기준>...HEAD`를 견주어 겹치는 경로를 찍는 걸음. `run`을 `--yes` 없이 칠 때 함께 찍는 것이 가장 작다). 범위의 원천은 `docs/constitution/operations.md` LLM 테스트의 "범위"이고 그 문장은 바꾸지 않는다.
 **승인:** 자체 승인 2026-11-28, 1회차, 일지 2026-11-28-0125-build-closes-frame-ancestors-and-start-fills-them.md. 2회차(2026-12-11), 일지 2026-12-10-2347-standalone-backup-restore-roundtrip.md(앞 세션이 변경 파일 열 개를 보고 "복원 명령 두 곳과 e2e, 시험, 일지, 티켓이라 범위 밖"이라 적었으나 `src/agent_os/adapters/backups.py`가 범위의 `adapters/` 전체에 든다. 앞 세션은 범위 목록을 열어 대 보지 않았다고 스스로 적었다). ADR 불필요
 

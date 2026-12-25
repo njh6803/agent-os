@@ -73,7 +73,13 @@ test("발급자마다 audience 가 다른 사이트 파일에서 사이트마다
   });
   const widgetAdmin = widgetAdminOf(
     site(),
-    site({ name: "second", issuer: "https://second.example", assurance: "both" }),
+    // 로그인을 받는 사이트는 로그인 서버를 골라야 열린다. 이 시험은 audience 를 보므로 이름만 준다.
+    site({
+      name: "second",
+      issuer: "https://second.example",
+      assurance: "both",
+      loginServer: "corp",
+    }),
   );
 
   const answer = await portalContext(result, testAssets(), sources(widgetAdmin)).sites.open();
@@ -99,8 +105,12 @@ test("사이트 파일에 없는 발급자의 사이트가 있어도 서버가 �
 test("판정은 사이트를 여는 판정과 같은 사이트 파일에 같은 답을 낸다", async () => {
   const context = portalContext(loaded(), testAssets(), sources());
 
-  expect(context.judge({ issuer: ISSUER })).toEqual({ kind: "open", audience: "agent-os" });
-  expect(context.judge({ issuer: "https://lost.example" })).toEqual({
+  const anonymous = { assurance: "anonymous", loginServer: undefined } as const;
+  expect(context.judge({ ...anonymous, issuer: ISSUER })).toEqual({
+    kind: "open",
+    audience: "agent-os",
+  });
+  expect(context.judge({ ...anonymous, issuer: "https://lost.example" })).toEqual({
     kind: "closed",
     reasons: ["issuer_not_in_site_file"],
   });

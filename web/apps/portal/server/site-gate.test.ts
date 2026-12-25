@@ -5,6 +5,7 @@ import { afterAll, afterEach, beforeAll, expect, type MockInstance, test, vi } f
 import { fileSite, ISSUER, judgeBasis, KID, PUBLIC_ORIGIN, rsaKey } from "../testing/fixtures.ts";
 import {
   startWidgetAdminStub,
+  stubLoginServer,
   stubSite,
   type WidgetAdminStub,
 } from "../testing/widget-admin-stub.ts";
@@ -46,14 +47,18 @@ function logs(spy: MockInstance<typeof console.error>): string[] {
 }
 
 test("열리는 사이트는 위젯의 이름과 audience 와 함께 낸다", async () => {
-  stub.setSites([
-    stubSite({
-      name: "demo",
-      issuer: ISSUER,
-      assurance: "both",
-      report_url: "https://r.example/x",
-    }),
-  ]);
+  stub.setSites(
+    [
+      stubSite({
+        name: "demo",
+        issuer: ISSUER,
+        assurance: "both",
+        report_url: "https://r.example/x",
+        login_server: "corp",
+      }),
+    ],
+    [stubLoginServer({ name: "corp" })],
+  );
 
   const answer = await gate([fileSite({ audience: "demo-aud" })]).open();
 
@@ -66,11 +71,11 @@ test("열리는 사이트는 위젯의 이름과 audience 와 함께 낸다", as
         assurance: "both",
         reportUrl: "https://r.example/x",
         widgetName: "demo 위젯",
-        loginServer: undefined,
+        loginServer: "corp",
         audience: "demo-aud",
       },
     ],
-    loginServers: new Map(),
+    loginServers: new Map([["corp", expect.objectContaining({ name: "corp" })]]),
   });
 });
 
@@ -106,7 +111,10 @@ test("신원 확인 방식을 고친 값은 바로 다음 요청의 답에 실�
   const subject = gate([GOOD]);
   stub.setSites([stubSite({ name: "demo", assurance: "anonymous", issuer: ISSUER })]);
   await subject.open();
-  stub.setSites([stubSite({ name: "demo", assurance: "login", issuer: ISSUER })]);
+  stub.setSites(
+    [stubSite({ name: "demo", assurance: "login", issuer: ISSUER, login_server: "corp" })],
+    [stubLoginServer({ name: "corp" })],
+  );
 
   const answer = await subject.open();
 
@@ -155,6 +163,29 @@ test("까닭이 달라지거나 열리거나 다시 닫힐 때마다 한 줄씩 
     "위젯 테스트 페이지 사이트 demo: 열리지 않는다(origin_not_allowed)",
     "위젯 테스트 페이지 사이트 demo: 열린다",
     "위젯 테스트 페이지 사이트 demo: 열리지 않는다(issuer_not_in_site_file)",
+  ]);
+});
+
+test("로그인 서버를 고르지 않은 로그인 사이트는 목록에서 빠지고 까닭 이름이 로그에 남는다", async () => {
+  const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+  const corp = stubLoginServer({ name: "corp" });
+  stub.setSites(
+    [
+      stubSite({ name: "chosen", issuer: ISSUER, assurance: "login", login_server: "corp" }),
+      stubSite({ name: "bare", issuer: ISSUER, assurance: "both" }),
+      // 고른 이름이 받아 온 목록에 없으면 고르지 않은 것과 같다.
+      stubSite({ name: "gone", issuer: ISSUER, assurance: "login", login_server: "deleted" }),
+    ],
+    [corp],
+  );
+
+  const answer = await gate([GOOD]).open();
+
+  expect(answer.kind === "ok" && answer.sites.map((site) => site.name)).toEqual(["chosen"]);
+  expect(logs(log)).toEqual([
+    "위젯 테스트 페이지 사이트 chosen: 열린다",
+    "위젯 테스트 페이지 사이트 bare: 열리지 않는다(login_server_missing)",
+    "위젯 테스트 페이지 사이트 gone: 열리지 않는다(login_server_missing)",
   ]);
 });
 
