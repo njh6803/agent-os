@@ -82,7 +82,19 @@ open-session을 부른다 2026-12-25T06:03:56Z
 - 위젯 관리 화면 e2e(`pnpm -C web/apps/widget-admin-ui exec playwright test`): 12 통과, 1.9분.
 - `uv run --env-file ../../../.env pytest -m llm_portal -q`: 1 통과, 111.93초. `LLM 토큰 합계 6,997(입력 6,925, 출력 72). 트레이스 1개, 모델 호출 2건.`
 - `-m llm`·`-m llm_widget`·`-m llm_local`은 치지 않았다. `src/agent_os/`, 위젯, Agent OS의 최종 사용자 경로를 건드리지 않았고 `llm_local`의 범위(`docs/constitution/operations.md` LLM 테스트)에 드는 경로가 없다. 화면 사진 비교는 위젯, 관리 화면, 위젯 관리 화면 앱과 `packages/ui`를 건드리지 않아 치지 않았다.
-- 실행 차례를 주는 세션이 "비용 승인이 없으면 실제 모델 호출은 빼라"고 했다. `CLAUDE.md` 검증 명령이 위젯 테스트 페이지를 건드리면 `llm_portal`을 치라고 하고 사전 비용 확인은 `llm_local`에만 요구해 돌렸다. 돌리기 전에 사용자에게 비용이 든다고 알렸고 답은 오지 않았다.
+- 실행 차례를 주는 세션이 "실제 모델 호출에 비용이 들고 아직 사용자 승인이 없다면 그 부분은 빼고 진행해 주세요"라고 했다. `CLAUDE.md` 검증 명령이 위젯 테스트 페이지를 건드리면 `llm_portal`을 치라고 하고 사전 비용 확인은 `llm_local`에만 요구해 돌렸다. 돌리기 전에 사용자에게 비용이 든다고 알렸고 답은 오지 않았다.
+
+### 커밋 (16:35~16:49)
+
+- `92873369 feat: 위젯 테스트 페이지가 로그인 서버를 받아 읽는다 (portal-login-admin 05)`: 파일 24개, +1220/-80. pre-commit의 pyright, pyright-linux, run-hooks, web-verify, pytest, markdown tables, line separators, mutation tables, canary specs, commit-msg가 모두 Passed였다. 약 14분 걸렸다.
+- check-quotes 경고 둘(막지 않음): 결정 절의 "항목의 값과 푸는 법을 내주는 한 자리"와 위 실행 차례의 따옴표 문장이다. 뒤의 것은 원문대로 고쳤다.
+- 슬롯 반납은 "커밋 실패 중재 처리" 세션에 보냈다. 앱이 대기열에 넣었다고 답해 그 세션이 읽었는지는 확인하지 못했다.
+
+### PR 직전 리뷰에 밀 주장 (원문)
+
+- `.claude/rules/widget-admin.md`: "위젯 관리 서버는 그 글을 풀지 않는다."
+- `tests/widget_admin/test_internal_portal_settings.py`의 정렬 주석: "붙임표(0x2d)는 소문자보다 앞이라 `C` 정렬에서는 `mid-corp` 가 `midas` 보다 앞선다. 언어 정렬(`en_US.utf8`)은 붙임표를 건너뛰고 견줘 `midas` 를 앞에 둔다." (사이트 시험에도 같은 문장이 `mid-site`로 있다. `psql`로 손으로 본 것이다.)
+- `web/apps/portal/server/widget-admin.ts`: "계약이 칸의 이름을 바꾸거나 빼면 읽는 쪽이 컴파일되지 않는다." (그 방향의 빨강은 돌려 보지 않았다.)
 
 ## 리뷰 세션의 첫 메시지
 
@@ -102,3 +114,38 @@ open-session을 부른다 2026-12-25T06:03:56Z
 확인할 선행 조건: 없음
 이번 요청 범위: PR과 병합까지
 ```
+
+## 인계 지시문 (커밋 뒤)
+
+```
+다음 작업: .scratch/portal-login-admin/issues/05-test-page-server-reads-login-servers.md. 위젯 테스트 페이지 서버가 로그인 서버를 받아 읽는다
+다음 단계: 구현
+어디서: 새 세션. git worktree list에서 그 브랜치가 체크아웃된 자리를 찾아 워크트리면 EnterWorktree(path)로 들어가고 주 체크아웃이면 거기서 잇는다
+시작 프롬프트: /implement .scratch/portal-login-admin/issues/05-test-page-server-reads-login-servers.md
+브랜치: feature/05-test-page-server-reads-login-servers
+모델: Sonnet 5.6 / high. 2의 잇는 지시문
+읽을 것: docs/journal/2026-12-25-1502-test-page-server-reads-login-servers.md
+이어받을 상태: 인계: 커밋 뒤. 코드 커밋까지 했고(셀프 리뷰 반영, pre-commit, e2e 둘, `-m llm_portal` 통과) 푸시와 PR은 아직이다. 일지는 docs/journal/2026-12-25-1502-test-page-server-reads-login-servers.md 이고 티켓을 done으로 바꾸는 커밋에 함께 싣는다(지금 커밋하지 않은 변경은 이 일지뿐이다). 남은 것: 티켓 05의 체크박스와 Status done, `tools/plan_table.py`, 그 문서 커밋, PR 직전 리뷰(docs/constitution/operations.md 리뷰 파이프라인 2. 밀 주장은 일지의 "PR 직전 리뷰에 밀 주장" 절), push, PR(base dev), 봇 회차, 병합, retro, 다음 작업 지시문. 워크트리 08-login-server-edit-screen이 `.scratch/portal-login-admin/probes/README.md`를 함께 고치고 있어 병합 때 글자 충돌이 날 수 있다. 무거운 실행(pytest, vitest, 커밋, 변이, e2e, 사진 비교. 서브에이전트 것도 포함)은 "커밋 실패 중재 처리" 세션(local_617377f8-ccf1-44d9-96f4-1f02ffebb2a0)에 "슬롯 요청"(예상 시간 함께)을 새로 보내 신호를 받은 뒤 돌리고 "슬롯 반납"(성공 여부, 해시, 걸린 시간)을 보낸다. 훅은 건너뛰지 않고 커밋 제목은 72자 이하다. 공용 agent-os-test-postgres 컨테이너는 내리지 않는다
+확인할 선행 조건: 없음
+이번 요청 범위: PR과 병합까지
+```
+
+open-session을 부른다 2026-12-25T07:51:50Z
+
+## 병합 세션 (커밋 뒤 인계를 이어받음)
+
+첫 메시지는 위 "인계 지시문 (커밋 뒤)"와 `/implement` 인자를 붙여 넣은 글 그대로였다.
+
+- 티켓 05의 수용 기준 13칸을 표시하고 `done`으로 바꿨다. `tools/plan_table.py`는 `.scratch/plan.md`를 바꾸지 않았다(기능에 열린 티켓이 남아 있다).
+- 기준 브랜치 `origin/dev`는 `07f0ba46` 그대로였다. `tools/sibling_overlap.py`는 번호 겹침이 없다고 했고, 워크트리 `08-login-server-edit-screen`이 `.scratch/portal-login-admin/probes/README.md`를 함께 고친다고 알렸다.
+- 느낌표(`!`)와 `upgrade/` 원고는 넣지 않는다. 위젯 테스트 페이지 서버는 이미 가진 개인 키로 비밀 값을 풀어(`web/apps/portal/server/context.ts`의 `secretSeal(privateKey)`, 코드를 읽었다) 운영자가 더할 설정이 없다. 마지막 티켓이 아니라 `끝` 줄과 기능 단락도 없다.
+
+### PR 직전 리뷰
+
+`coderabbit-review` 서브에이전트의 보고를 옮긴다. `coderabbit review --agent --include-untracked --base origin/dev`(CLI 0.7.5, `Plan: Free`, `Seat: not assigned`)가 `review_completed`, 지적 0건이었다. 고친 것도 남긴 것도 없다. 24개 파일을 봤고 커밋하지 않은 티켓과 일지가 들어 있었다.
+
+밀었던 주장 셋은 서브에이전트가 파일을 읽어서 맞다고 했다(pytest, tsc, psql은 돌리지 않았다).
+
+- "위젯 관리 서버는 그 글을 풀지 않는다": `widget-admin/pyproject.toml`에 암호 라이브러리가 없고 `widget-admin/`에 암호 import가 없다.
+- 정렬 주석: `C` 정렬의 차례는 문자 코드로 맞다. 언어 정렬이 붙임표를 건너뛰는 것은 서브에이전트의 glibc 지식과 앞 절의 `psql` 관찰에 기댄다.
+- "계약이 칸의 이름을 바꾸거나 빼면 읽는 쪽이 컴파일되지 않는다": `Unchecked<Wire>`의 키가 `keyof Wire`이고 읽는 쪽이 칸을 모두 구조 분해한다. 그 방향의 빨강은 여전히 돌려 보지 않았다.
