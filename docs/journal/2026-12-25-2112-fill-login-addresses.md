@@ -231,7 +231,7 @@ open-session을 부른다 2026-12-25T15:47:26Z
 
 후보 8, 승인 2(둘 다 회차), 기각 6, 넘김 0. 새 대기열 항목은 없다.
 
-- 승인: `wait_ci`가 요청한 뒤의 한도를 "요청되지 않았다"로 읽었다. 조건: 이미 있는 열린 항목이 처방한 사건. `wait-ci-rate-limit-only-in-summary-comment` 19회차.
+- 승인: `wait_ci`가 요청한 뒤의 한도를 "요청되지 않았다"로 읽었다. 조건: 이미 있는 열린 항목이 처방한 사건. `wait-ci-rate-limit-only-in-summary-comment` 20회차(19회차는 PR 787의 세션이 적었고, `dev`를 합칠 때 그 항목에서 충돌해 이 회차를 20으로 고쳤다).
 - 승인: 변이 표지 "to be null"이 두 단언을 가르지 못한 것을 셀프 리뷰가 잡았다(`.claude/rules/probes.md`). 조건: 구현 때 실리는 지침을 어겨 리뷰가 잡은 사건. `0579` 8회차.
 - 기각: 일지의 "호출 30곳"(실제 23곳). `code-review`의 수 주장 브리프(대기열 20)가 제 몫을 했다.
 - 기각: `site_edit_mutations.toml`의 원문 둘이 0번. pre-commit의 `tools/mutate.py --staged`(대기열 312의 반영)가 커밋에서 같은 것을 막는다(대기열 312의 상태 줄을 읽은 것이고 돌려 보지 않았다).
@@ -244,6 +244,6 @@ open-session을 부른다 2026-12-25T15:47:26Z
 
 ## 다음
 
-- `portal-login-admin`의 남은 티켓은 09, 12, 13이다. 09는 `Blocked by`의 04·08이 모두 done이라 시작할 수 있다. 12는 PR 787로 다른 세션이 맡고 있다. 13은 09·11·12가 막는다. 다음 작업은 09다.
-- PR 787은 `SitePage.stories.tsx`와 `.scratch/portal-login-admin/probes/README.md`를 함께 고치므로, PR 786이 병합된 뒤 `dev`를 합칠 때 그 세션이 충돌을 풀 수 있다.
+- `portal-login-admin`의 남은 티켓은 09와 13이다(12는 PR 787로 `dev`에 병합됐다). 09는 `Blocked by`의 04·08이 모두 done이라 시작할 수 있다. 13은 09·11·12가 막는다. 다음 작업은 09다.
+- PR 787이 먼저 병합돼 `dev`를 이 브랜치에 합쳤다. 함께 고친 `SitePage.stories.tsx`와 프로브 README는 git이 스스로 합쳤고, 충돌은 대기열 항목 하나였다.
 - 주 체크아웃의 워크트리 `04-sites-point-at-a-login-server`와 `05-test-page-server-reads-login-servers`는 쉬는 세션의 프로세스가 쥐어 `tidy-checkouts`가 남겼다.

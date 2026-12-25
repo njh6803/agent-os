@@ -197,7 +197,8 @@ export interface components {
      *     남는다.
      * @enum {string}
      */
-    ClosedReason: "issuer_not_in_site_file" | "origin_not_allowed" | "key_mismatch";
+    ClosedReason:
+      "issuer_not_in_site_file" | "origin_not_allowed" | "key_mismatch" | "login_server_missing";
     /**
      * ErrorCode
      * @description 에러 봉투의 어휘. 표 안의 상태 코드와 1:1 이다.
@@ -751,12 +752,14 @@ export interface components {
     };
     /**
      * SiteToCheck
-     * @description 열리는지 물을 사이트 하나. 사이트 이름, 발급자, 신원 확인 방식이다.
+     * @description 열리는지 물을 사이트 하나. 이름, 발급자, 신원 확인 방식, 로그인 서버 이름이다.
      */
     SiteToCheck: {
       assurance: components["schemas"]["Assurance"];
       /** Issuer */
       issuer: string;
+      /** Login Server */
+      login_server: string | null;
       /** Name */
       name: string;
     };

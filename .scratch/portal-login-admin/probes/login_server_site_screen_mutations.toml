@@ -102,6 +102,6 @@ expect_output = ['''"login_server": null''']
 
 [[mutation.edit]]
 file = "web/packages/e2e-stack/src/widget-admin.ts"
-old = '''    login_server: null,
+old = '''    login_server: site.portal?.loginServer ?? null,
 '''
 new = ''''''

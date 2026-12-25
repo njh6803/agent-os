@@ -1,7 +1,8 @@
 // e2e 의 준비가 진짜 위젯 관리 서버(`widget-admin serve`)와 그 데이터베이스를 띄우는 길(widget-login-state 티켓 03).
 // 위젯이 `GET /widget-settings/{site}` 로 받는 위젯 설정을 이 서버가 표 `sites` 에서 읽어 준다. 시험이 사이트를 넣는 길은 둘이다.
 // 위젯 설정만 필요한 시험은 줄 하나를 데이터베이스에 직접 넣고(`insertSite`), 위젯 테스트 페이지에 담는 사이트는 운영자의 저장
-// 경로로 등록한다(`saveSite`. 담는 칸 둘의 검사와 위젯 테스트 페이지가 받는 길을 함께 지난다).
+// 경로로 등록한다(`saveSite`. 담는 칸 둘의 검사와 위젯 테스트 페이지가 받는 길을 함께 지난다). 로그인을 받는 사이트가 고를 로그인
+// 서버도 저장 경로로 등록한다(`saveLoginServer`. 비밀 값의 암호화를 위젯 테스트 페이지 서버에 맡기므로 그 서버가 떠 있어야 한다).
 //
 // - 데이터베이스는 `serve` 의 것과 따로 만든다. 접두가 `widget_admin` 이고 테스트 컨테이너에 만들어 `widget-admin migrate` 로
 //   표를 올린다. 주소는 환경 변수 `WIDGET_ADMIN_DATABASE_URL` 로만 준다. 부모의 환경에 같은 변수가 있어도 이 값으로 덮는다.
@@ -104,6 +105,8 @@ export interface SiteSave {
     readonly issuer: string;
     readonly assurance: "anonymous" | "login" | "both";
     readonly reportUrl?: string;
+    /** 고른 로그인 서버의 이름. 로그인을 받는 사이트가 이 값이 없으면 위젯 테스트 페이지가 닫는다. */
+    readonly loginServer?: string;
   };
 }
 
@@ -134,7 +137,7 @@ export function siteSaveBody(site: SiteSave): Record<string, unknown> {
     portal_enabled: site.portal !== undefined,
     issuer: site.portal?.issuer ?? null,
     assurance: site.portal?.assurance ?? null,
-    login_server: null,
+    login_server: site.portal?.loginServer ?? null,
     report_url: site.portal?.reportUrl ?? null,
   };
 }
@@ -145,18 +148,74 @@ export function cookieHeaderOf(cookies: readonly LoginCookie[]): string {
 }
 
 /**
- * 위젯 관리 서버의 저장 경로(`POST /operator/sites`)로 사이트를 등록한다. 운영자의 로그인 쿠키를 싣고, 등록되지 않으면(201 이
- * 아니면) 던진다. 요청은 `Sec-Fetch-Site` 도 `Origin` 도 달지 않아 요청 출처 검사를 지난다. 응답 본문은 오류에 싣지 않는다.
+ * `POST /operator/login-servers` 의 본문. 등록 화면이 채우는 처음 값(portal-login-admin 명세 "항목의 칸")이고 회사에서 받는 셋은
+ * 시험 값이다. 발급자 주소로는 누구도 요청을 보내지 않는다. 비밀 값은 부르는 쪽이 준다.
  */
+export function loginServerBody(name: string, clientSecret: string): Record<string, unknown> {
+  return {
+    name,
+    method: "oidc",
+    issuer: "https://idp.e2e.example",
+    client_id: "agent-os-portal",
+    client_secret: clientSecret,
+    client_auth: "basic",
+    subject_claim: "sub",
+    scopes: ["openid", "profile"],
+    session: "fixed",
+    session_minutes: 480,
+    logout: "local",
+  };
+}
+
+/** 위젯 관리 서버의 저장 경로(`POST /operator/sites`)로 사이트를 등록한다. */
 export function saveSite(
   widgetAdminUrl: string,
   cookies: readonly LoginCookie[],
   site: SiteSave,
 ): Promise<void> {
-  const body = JSON.stringify(siteSaveBody(site));
+  return register(
+    widgetAdminUrl,
+    cookies,
+    "/operator/sites",
+    siteSaveBody(site),
+    `사이트 ${site.name}`,
+  );
+}
+
+/**
+ * 위젯 관리 서버의 저장 경로(`POST /operator/login-servers`)로 로그인 서버를 등록한다. 위젯 관리 서버가 위젯 테스트 페이지 서버에
+ * 비밀 값의 암호화를 맡기므로, 그 서버가 떠 있고 위젯 관리 서버가 주소를 받았어야 한다(아니면 502).
+ */
+export function saveLoginServer(
+  widgetAdminUrl: string,
+  cookies: readonly LoginCookie[],
+  name: string,
+  clientSecret: string,
+): Promise<void> {
+  return register(
+    widgetAdminUrl,
+    cookies,
+    "/operator/login-servers",
+    loginServerBody(name, clientSecret),
+    `로그인 서버 ${name}`,
+  );
+}
+
+/**
+ * 운영자의 로그인 쿠키를 싣고 등록을 부른다. 등록되지 않으면(201 이 아니면) 던진다. 요청은 `Sec-Fetch-Site` 도 `Origin` 도 달지
+ * 않아 요청 출처 검사를 지난다. 응답 본문은 오류에 싣지 않는다.
+ */
+function register(
+  widgetAdminUrl: string,
+  cookies: readonly LoginCookie[],
+  path: string,
+  payload: Record<string, unknown>,
+  what: string,
+): Promise<void> {
+  const body = JSON.stringify(payload);
   return new Promise((resolve, reject) => {
     const call = request(
-      new URL("/operator/sites", widgetAdminUrl),
+      new URL(path, widgetAdminUrl),
       {
         method: "POST",
         headers: {
@@ -173,9 +232,7 @@ export function saveSite(
             resolve();
             return;
           }
-          reject(
-            new Error(`사이트 ${site.name} 를 등록하지 못했다(${String(response.statusCode)})`),
-          );
+          reject(new Error(`${what} 를 등록하지 못했다(${String(response.statusCode)})`));
         });
       },
     );

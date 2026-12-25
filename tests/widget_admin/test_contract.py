@@ -269,14 +269,23 @@ def test_로그인_서버의_안쪽_길_둘의_요청과_답은_컴포넌트로�
     assert not [path for path in committed["paths"] if path.startswith("/internal/login-server")]
 
 
-def test_까닭의_이름은_셋이고_열림은_열림과_닫힘과_확인하지_못함_셋이다() -> None:
+def test_까닭의_이름은_넷이고_열림은_열림과_닫힘과_확인하지_못함_셋이다() -> None:
     schemas = _committed()["components"]["schemas"]
 
     assert schemas["ClosedReason"]["enum"] == [
         "issuer_not_in_site_file",
         "origin_not_allowed",
         "key_mismatch",
+        "login_server_missing",
     ]
+    # 열림을 묻는 요청의 사이트마다 고른 로그인 서버의 이름이 있다. 없으면 `null` 이라 빠지면 안
+    # 된다.
+    assert set(schemas["SiteToCheck"]["required"]) == {
+        "name",
+        "issuer",
+        "assurance",
+        "login_server",
+    }
     for model, state in (
         ("PortalOpen", "open"),
         ("PortalClosed", "closed"),

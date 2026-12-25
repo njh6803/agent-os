@@ -39,7 +39,12 @@ def _to_check(site: Site) -> SiteToCheck | None:
     """위젯 테스트 페이지에 담은 사이트면 열림을 물을 값, 아니면 `None`."""
     if not site.portal_enabled or site.issuer is None or site.assurance is None:
         return None
-    return SiteToCheck(name=site.name, issuer=site.issuer, assurance=site.assurance)
+    return SiteToCheck(
+        name=site.name,
+        issuer=site.issuer,
+        assurance=site.assurance,
+        login_server=site.login_server,
+    )
 
 
 async def _with_openness(portal: PortalCheck, site: Site) -> Site:

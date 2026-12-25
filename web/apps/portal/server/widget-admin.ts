@@ -32,7 +32,7 @@ type LoginServerWire = components["schemas"]["PortalLoginServer"];
 type SettingsWire = components["schemas"]["PortalSettings"];
 
 /** 계약의 칸 이름만 가진, 값을 아직 확인하지 않은 답 조각. 계약이 칸의 이름을 바꾸거나 빼면 읽는 쪽이 컴파일되지 않는다. */
-type Unchecked<Wire> = Readonly<Partial<Record<keyof Wire, unknown>>>;
+export type Unchecked<Wire> = Readonly<Partial<Record<keyof Wire, unknown>>>;
 
 /** 로그인 서버 항목 하나. 칸의 뜻은 portal-login-admin 명세 "항목의 칸"이 원천이고 `clientSecretSealed` 는 암호화한 글이다. */
 export interface LoginServerSettings {
@@ -71,7 +71,7 @@ function logUnavailable(failure: Failure): PortalSettings {
   return { kind: "unavailable" };
 }
 
-function isAssurance(value: unknown): value is Assurance {
+export function isAssurance(value: unknown): value is Assurance {
   return ASSURANCES.some((assurance) => assurance === value);
 }
 

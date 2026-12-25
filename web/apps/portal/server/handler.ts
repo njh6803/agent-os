@@ -350,7 +350,7 @@ function internalPost(
 }
 
 /**
- * 사이트가 열리는지 묻는 길(portal-admin 티켓 16). 받은 발급자로 시작 때 읽은 사이트 파일과 개인 키에 대 보고 사이트마다 열림이나
+ * 사이트가 열리는지 묻는 길(portal-admin 티켓 16). 받은 값을 시작 때 읽은 사이트 파일과 개인 키에 대 보고 사이트마다 열림이나
  * 닫힘(까닭)을 답한다. 사이트의 값을 기억하지 않는다.
  */
 function siteOpenness(request: PortalRequest, context: PortalContext): PortalResponse {
