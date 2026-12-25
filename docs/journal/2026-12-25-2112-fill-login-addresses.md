@@ -227,9 +227,16 @@ open-session을 부른다 2026-12-25T15:47:26Z
 - `tools/wait_ci.py`: 검사는 모두 SUCCESS(`llm`만 SKIPPED)였고, CodeRabbit이 SKIPPED라 "리뷰가 요청되지 않았다"며 종료 4였다. 요청은 15:50:59Z였고 CodeRabbit 요약 코멘트가 15:51:06Z에 `Review limit reached`(다음 리뷰까지 1분)로 고쳐졌다(`gh api` 출력을 손으로 봤다).
 - claude-review 둘째 회차: Minor 2, Nit 1. 첫 회차의 1~3과 같은 내용이고 Critical·Major가 없어 고치지 않는다. 뒤의 작업으로 넘기는 것은 없다.
 
+## `dev` 병합과 CI (PR 786, 헤드 `8af1b020`)
+
+- `33a4d213`을 푸시하자 `tools/wait_ci.py`가 충돌로 끝났다(PR 787이 먼저 `dev`에 병합됐다). `origin/dev`를 합쳐 `8af1b020`으로 커밋했다(pre-commit 전체 통과, 커밋 출력을 손으로 봤다).
+- 첫 CI 실행(51815473157)은 `scope` 잡의 `actions/checkout`이 `git fetch`에서 5분 제한을 넘겨 취소되고 `verify`가 빨갰다(`gh run view`의 출력과 잡 로그를 손으로 봤다). 까닭은 가르지 않았다. `gh run rerun --failed`로 다시 돌리자 `scope`가 통과했다.
+- 다시 돈 실행에서 `visual` 잡만 빨갰다. 티켓 12의 스토리 `LoginServerMissing`의 정답에 티켓 11이 더한 도움말 문장이 없었다. `visual:widget-admin:update`로 4장(1280·320의 밝게·어둡게)을 다시 찍었고(138개 통과) 1280 밝게와 320 어둡게를 손으로 열어 봤다. 나머지 2장은 열어 보지 않았다.
+- claude-review 셋째 회차: Minor 2, Nit 1. 앞 회차와 같은 지적이라 고치지 않는다(PR 코멘트에 적었다). CodeRabbit은 첫 회차 뒤로 한도에 걸려 리뷰가 없다.
+
 ## 회고
 
-후보 8, 승인 2(둘 다 회차), 기각 6, 넘김 0. 새 대기열 항목은 없다.
+후보 8, 승인 2(둘 다 회차), 기각 6, 넘김 0. 새 대기열 항목은 없다. 그 뒤에 난 `visual` 빨강은 CI의 `visual` 잡이 잡은 것이라 새 검사를 더하지 않는다(기각).
 
 - 승인: `wait_ci`가 요청한 뒤의 한도를 "요청되지 않았다"로 읽었다. 조건: 이미 있는 열린 항목이 처방한 사건. `wait-ci-rate-limit-only-in-summary-comment` 20회차(19회차는 PR 787의 세션이 적었고, `dev`를 합칠 때 그 항목에서 충돌해 이 회차를 20으로 고쳤다).
 - 승인: 변이 표지 "to be null"이 두 단언을 가르지 못한 것을 셀프 리뷰가 잡았다(`.claude/rules/probes.md`). 조건: 구현 때 실리는 지침을 어겨 리뷰가 잡은 사건. `0579` 8회차.
