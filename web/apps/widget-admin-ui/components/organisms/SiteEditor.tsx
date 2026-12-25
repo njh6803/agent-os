@@ -33,8 +33,8 @@ import { useLeaveGuard } from "../../hooks/leaveGuard";
 import { useUnsavedHold } from "../../hooks/unsaved";
 import { fieldAddressProblem } from "../../lib/site-form/address";
 import {
-  asksLoginOnly,
   createOf,
+  isSwitchToLoginOnly,
   updateOf,
   type LoginServerChoices,
   type Site,
@@ -197,7 +197,7 @@ export function SiteEditor(props: SiteEditorProps) {
   }
 
   function pressSave(): void {
-    if (!registering && asksLoginOnly(state.saved, state.form)) {
+    if (!registering && isSwitchToLoginOnly(state.saved, state.form)) {
       setConfirmingLoginOnly(true);
       return;
     }

@@ -201,7 +201,7 @@ export type LoginServerChoices =
  * 저장하면 익명으로 질문하던 사람에게 영향이 가는가. 저장해 둔 사이트가 위젯 테스트 페이지에 담겨 "익명"이나 "둘 다"였는데 새 값이
  * "로그인"일 때다(명세 portal-login-admin "신원 확인 방식을 "로그인"으로 바꾸는 저장"). 화면은 이때 저장 앞에 확인 창을 띄운다.
  */
-export function asksLoginOnly(saved: SiteForm, form: SiteForm): boolean {
+export function isSwitchToLoginOnly(saved: SiteForm, form: SiteForm): boolean {
   return (
     saved.portal_enabled &&
     (saved.assurance === "anonymous" || saved.assurance === "both") &&

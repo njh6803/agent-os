@@ -55,8 +55,8 @@ expect_output = ['''Unable to find an accessible element with the role "dialog"'
 
 [[mutation.edit]]
 file = "web/apps/widget-admin-ui/components/organisms/SiteEditor.tsx"
-old = '''    if (!registering && asksLoginOnly(state.saved, state.form)) {'''
-new = '''    if (registering && asksLoginOnly(state.saved, state.form)) {'''
+old = '''    if (!registering && isSwitchToLoginOnly(state.saved, state.form)) {'''
+new = '''    if (registering && isSwitchToLoginOnly(state.saved, state.form)) {'''
 
 [[mutation]]
 name = "새 사이트를 등록할 때도 확인 창을 물음"
@@ -67,8 +67,8 @@ expect_output = ["to have a length of 1 but got +0"]
 
 [[mutation.edit]]
 file = "web/apps/widget-admin-ui/components/organisms/SiteEditor.tsx"
-old = '''    if (!registering && asksLoginOnly(state.saved, state.form)) {'''
-new = '''    if (asksLoginOnly(state.saved, state.form)) {'''
+old = '''    if (!registering && isSwitchToLoginOnly(state.saved, state.form)) {'''
+new = '''    if (isSwitchToLoginOnly(state.saved, state.form)) {'''
 
 [[mutation]]
 name = "확인 창의 취소가 저장을 보냄"

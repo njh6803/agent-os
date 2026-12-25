@@ -3,11 +3,11 @@
 import { describe, expect, test } from "vitest";
 import { siteFixture } from "../../testing/site";
 import {
-  asksLoginOnly,
   changedFields,
   createOf,
   FIELD_KEYS,
   formOf,
+  isSwitchToLoginOnly,
   updateOf,
   type SiteForm,
 } from "./form";
@@ -108,15 +108,15 @@ describe("저장 전에 로그인만 받게 바꾸는 것을 묻는 것은", () 
     { before: "anonymous", after: "both", asks: false },
     { before: "both", after: "anonymous", asks: false },
   ] as const)("담은 사이트가 $before 에서 $after 로 바뀌면 $asks", ({ before, after, asks }) => {
-    expect(asksLoginOnly(inPortal(before), inPortal(after))).toBe(asks);
+    expect(isSwitchToLoginOnly(inPortal(before), inPortal(after))).toBe(asks);
   });
 
   test("담지 않던 사이트를 로그인으로 담을 때는 묻지 않는다", () => {
-    expect(asksLoginOnly(offPortal(null), inPortal("login"))).toBe(false);
+    expect(isSwitchToLoginOnly(offPortal(null), inPortal("login"))).toBe(false);
   });
 
   test("담지 않게 바꿀 때는 묻지 않는다", () => {
-    expect(asksLoginOnly(inPortal("both"), offPortal("login"))).toBe(false);
+    expect(isSwitchToLoginOnly(inPortal("both"), offPortal("login"))).toBe(false);
   });
 });
 

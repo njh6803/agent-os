@@ -131,7 +131,47 @@ open-session을 부른다 2026-12-25T09:31:28Z
 - 기각: `TextLink` 머리 주석이 넓었다(PR 직전 리뷰가 제 몫을 했고 검사로 옮길 수 없다). 첫 vitest의 7건 실패(axe와 요청 수 시험이 잡았다). 변이 표의 표지 둘 어긋남과 옛 표 원문 깨짐(`mutate.py`가 그 자리에서 알렸다).
 - 만료할 항목: 없음.
 
+## 회고 (PR 784 반영)
+
+후보 4, 승인 2, 기각 2, 넘김 0.
+
+- 승인(고침, 사건 하나): `test_rerun_runner`의 인계 시험이 CI에서 한 번 빨개 병합을 막았다. 같은 일을 다룬 항목이 없어 새 항목 `rerun-runner-handoff-stop-test-flaky`(1회차).
+- 승인(회차): 이 세션이 `merge.md`를 통째로 읽었다(약 2.3만 자, 큰 결과 알림). 대기열 `merge-md-read-whole-for-ticket-merge` 18회차.
+- 기각: claude-review의 함수 이름 Nit(`CODING_STANDARDS.md`의 CQS를 리뷰가 잡은 것이라 리뷰가 제 몫을 했다). CodeRabbit OSS 한도 두 번(`operations.md` 리뷰 파이프라인이 처방한 길로 지나갔다).
+- 만료할 항목: 없음(`queue_open_rows.py --ref origin/dev`).
+
 ## 다음
 
 - 10 병합 뒤 `portal-login-admin`에서 막힌 것이 없는 티켓은 11(로그인 주소와 로그아웃 주소가 채워진다)과 12(로그인 서버를 고르지 않은 사이트를 닫는다)이고 나란히 연다. 08은 다른 세션이 진행 중이고 09는 08에 막혀 있다.
 - 워크트리에서 병합하므로 주 체크아웃은 새 세션의 `tidy-checkouts`가 당긴다. 앞 세션이 남긴 `end-holders` 1건(02 worker 워크트리를 쥔 쉬는 세션의 프로세스 끄기)은 자동 모드에서 치지 않았다. 사람이 원하면 `/tidy-checkouts`를 친다.
+
+## 인계 (PR 연 뒤)
+
+- 커밋 `af8b63dd`(티켓 `done`, `TextLink` 주석, 일지, 대기열 두 항목). pre-commit 통과(검사 묶음 686초). 슬롯은 반납했다.
+- PR https://github.com/njh6803/agent-os/pull/784 를 base `dev`로 열었다. 아직 `@coderabbitai review` 코멘트도 `wait_ci`도 띄우지 않았다. `bind_pr`도 하지 않았다.
+- 인계 계기가 `PR 연 뒤`에 와 `handoff.md`대로 넘긴다. 세션 제목은 넘기기 전 `feature/10-site-picks-a-login-server` 였다.
+
+```
+다음 작업: .scratch/portal-login-admin/issues/10-site-picks-a-login-server.md. 사이트에서 로그인 서버를 고른다
+다음 단계: PR 반영·병합
+어디서: 새 세션. git worktree list에서 그 브랜치가 체크아웃된 자리를 찾아 워크트리면 EnterWorktree(path)로 들어가고 주 체크아웃이면 거기서 잇는다
+시작 프롬프트: /implement .scratch/portal-login-admin/issues/10-site-picks-a-login-server.md
+브랜치: feature/10-site-picks-a-login-server
+모델: Sonnet 5.6 / high. 2의 잇는 지시문
+읽을 것: docs/journal/2026-12-25-1455-site-picks-a-login-server.md
+이어받을 상태: 인계: PR 연 뒤. https://github.com/njh6803/agent-os/pull/784 (base dev) 가 열려 있고 봇 회차는 시작하지 않았다. 구현·셀프 리뷰·PR 직전 리뷰·e2e·사진 정답은 끝났고 이 PR은 로컬 모델 시험 범위가 아니다. 남은 것은 merge.md 2(봇 회차)부터 병합, 뒷정리, 다음 작업 지시문이다. 일지에 커밋하지 않은 이 인계 기록이 있으니 마지막 봇 회차의 커밋에 싣고, 고친 것이 없으면 일지만 실어 푸시한다. 무거운 실행(pytest, vitest, 커밋, 변이, e2e, 사진 비교. 서브에이전트 것도 포함)은 "커밋 실패 중재 처리" 세션(local_617377f8-ccf1-44d9-96f4-1f02ffebb2a0)에 "슬롯 요청"(예상 시간 함께)을 보내 "[커밋 시작]"이나 "[선택 시험 시작]"을 받은 뒤 돌리고 "슬롯 반납"(성공 여부, 해시, 걸린 시간)을 보낸다. 공용 agent-os-test-postgres 컨테이너는 내리지 않는다. 티켓 08은 다른 세션(feature/08-login-server-edit-screen)이 진행 중이고 같은 위젯 관리 화면을 고친다. docs/journal/2026-12-25-1455-site-picks-a-login-server.md
+확인할 선행 조건: 없음
+이번 요청 범위: PR과 병합까지
+```
+
+open-session을 부른다 2026-12-25T10:15:39Z
+
+## PR 784 반영 세션
+
+> 사용자: `.claude/skills/implement/SKILL.md 를 읽어 그대로 따른다. (…) 인자: .scratch/portal-login-admin/issues/10-site-picks-a-login-server.md` 와 위 "인계 (PR 연 뒤)"의 지시문.
+
+- 봇 회차 첫 회차.
+  - claude-review: Nit 둘. 이름(`asksLoginOnly`는 "묻는다"라는 명령처럼 읽힌다)은 고쳤다(`isSwitchToLoginOnly`). "보이는 칸" 판정이 두 파일에 나뉜다는 것은 두었다: `isShown`은 칸이 화면에 있는지를, `violations.ts`의 남은 조건은 고지 전문의 "비울 수 없다" 오류를 숨길지를 판정하고, 고지 전문 칸은 담지 않는 사이트에도 보여 합칠 수 없다.
+  - CodeRabbit: `@coderabbitai review`를 두 번 남겼고 두 번 모두 OSS 한도(13분, 다음은 59분)에 걸려 리뷰가 없었다. 보안·버그 축은 PR 직전 리뷰(PR 본문)가 대신한다(`operations.md` 리뷰 파이프라인). 병합은 기다리지 않는다.
+- CI: `af8b63dd`의 `python` 잡이 `tests/tools/test_rerun_runner.py::test_다른_판의_확인을_쥐고_돌던_동안에도_첫_인계에서_멈춘다` 하나로 빨갰다(10775 통과, 실행 51768872269). 이 PR은 `.py`를 바꾸지 않았다. `board.run()`은 1이었고 `--confirm-handoff` 안내 줄이 없었다. 원인은 가르지 않았다. 이 커밋의 푸시가 잡을 새로 돌린다.
+- 이름을 바꾼 뒤 `mutate.py --check`(field 표 12개), `pnpm -C web typecheck`·`lint`, prettier 통과. 디자인 시스템 확인: 웹에서 고친 것 없음.

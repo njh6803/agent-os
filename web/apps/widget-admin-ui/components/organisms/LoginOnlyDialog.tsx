@@ -1,6 +1,6 @@
 // 익명으로 질문하던 사람이 있는 사이트를 로그인만 받게 바꿔 저장할 때의 확인 창(portal-login-admin 티켓 10, 완성 화면
 // `mk-dialogs.dc.html`). 창이 열리면 첫 조작 요소인 "취소"에 포커스가 가고, Esc 도 취소다. 저장은 쓰는 쪽이 보낸다. 언제 띄우는지는
-// `asksLoginOnly` 가 정한다.
+// `isSwitchToLoginOnly` 가 정한다.
 import { Button } from "@agent-os/ui";
 import { Dialog } from "../molecules/Dialog";
 
