@@ -177,5 +177,5 @@ open-session을 부른다 2026-12-24T23:04:55Z
 
 ## 다음
 
-- 이 기능에서 다음에 할 티켓은 04(`.scratch/portal-login-admin/issues/04-sites-point-at-a-login-server.md`)다. 03이 병합되면 막는 것이 없다. 06은 PR 777로 따로 돌고 있다.
+- 이 기능에서 다음에 할 티켓은 04(`.scratch/portal-login-admin/issues/04-sites-point-at-a-login-server.md`)와 07(`.scratch/portal-login-admin/issues/07-login-server-register-screen.md`)이다. 04는 03이 병합되면, 07은 06이 병합돼 이미 막는 것이 없다. 06(PR 777)은 이 PR이 열려 있는 동안 dev에 병합됐고, `probes/README.md`의 충돌은 두 줄을 모두 남겨 풀었다.
 - PR 778의 리뷰에서 04로 넘긴 것 둘: 이름 바꾸기에서 받은 주소의 틀을 돌려받아 저장소에 넘기는 것(04의 메모), 쓰는 사이트가 있는 항목의 지우기를 422 `in_use`로 거절하는 것(04의 "지우기" 수용 기준). 둘째가 병합되기 전에는 지우기에 그 방어가 없다. 지금 API로는 닿지 않는다.

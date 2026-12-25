@@ -16,7 +16,7 @@ const PORTAL = "https://visit.example.com/portal/";
 function NewSiteScreen({ preview }: { readonly preview: StartPreview }) {
   return (
     <WidgetAdminFrame
-      nav={<WidgetAdminNav portalLink={PORTAL} />}
+      nav={<WidgetAdminNav path="/new" portalLink={PORTAL} />}
       account={<AccountMenu name="ops-lead" adminLink="https://admin.example.com:8443/" />}
     >
       <SiteEditor
