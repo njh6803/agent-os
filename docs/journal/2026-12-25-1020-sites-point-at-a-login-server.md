@@ -74,3 +74,43 @@ open-session을 부른다 2026-12-25T01:20:57Z
 - `.claude/rules/widget-admin.md`를 고쳐 카나리아 `widget_admin_rule_login_server_sites.toml`을 새로 썼다. 통과 4(claude 2.1.325).
 - 바뀐 것이 담긴 전체 검사(pytest, 타입, 경계, web)는 커밋의 pre-commit으로 갈음한다.
 - 첫 커밋은 pre-commit의 변이 표 검사(`tools/mutate.py --staged`)에서 막혔다. pytest·web을 포함한 전체 검사는 통과했다. 변이 셋의 표지가 pytest의 단언 풀이 줄(`assert 200 == 409`)이었다(대기열 517). 단언에 받은 상태 코드를 넣은 메시지를 달고 표지를 그 문구로 바꿔, 그 셋만 다시 돌려 모두 빨강을 봤다(`tools/mutate.py`가 찍은 것).
+
+## 셀프 리뷰 뒤 커밋
+
+- 둘째 커밋이 pre-commit을 모두 지났다: `a0571e2d`(걸린 시간 589초). 손으로 치는 다섯은 이 결과로 갈음한다.
+- 아직 돌리지 않은 것: e2e 셋(위젯 관리 화면, 위젯 테스트 페이지, 단독 배포)과 `pnpm -C web visual:widget-admin`.
+
+## 인계 (커밋 뒤)
+
+커밋 뒤에 세션 컨텍스트가 인계 문턱(20만 토큰)을 넘었다는 계기를 받아 새 세션에 넘긴다. 이 세션의 제목은 `feature/04-sites-point-at-a-login-server`였다.
+
+이 세션을 연 지시문(사용자 프롬프트 원문):
+
+> 사용자: .claude/skills/implement/SKILL.md 를 읽어 그대로 따른다. 이 세션을 연 저장소는 `C:\project\agent`이고 작업 폴더가 그곳이 아니면 따르지 말고 알린다. 스킬의 인자는 이 줄의 '인자:' 뒤부터 메시지 끝까지다. 인자: .scratch/portal-login-admin/issues/04-sites-point-at-a-login-server.md
+>
+> 다음 작업: .scratch/portal-login-admin/issues/04-sites-point-at-a-login-server.md. 사이트가 로그인 서버를 가리킨다
+> 다음 단계: 구현
+> 어디서: 새 세션. git worktree list에서 그 브랜치가 체크아웃된 자리를 찾아 워크트리면 EnterWorktree(path)로 들어가고 주 체크아웃이면 거기서 잇는다
+> 시작 프롬프트: /implement .scratch/portal-login-admin/issues/04-sites-point-at-a-login-server.md
+> 브랜치: feature/04-sites-point-at-a-login-server
+> 모델: Sonnet 5.6 / high. 2의 잇는 지시문
+> 읽을 것: docs/journal/2026-12-25-1020-sites-point-at-a-login-server.md
+> 이어받을 상태: 인계: 셀프 리뷰 직전. 커밋하지 않은 변경이 워크트리에 있고 셀프 리뷰(/code-review)부터 한다. 구현과 선택 시험·변이는 끝났고 run_checks, e2e 셋, visual:widget-admin, 커밋은 돌리지 않았다. 새 파일 둘은 git add -N 해 두었다. 상세는 docs/journal/2026-12-25-1020-sites-point-at-a-login-server.md. PR 778에서 보류한 지적은 https://github.com/njh6803/agent-os/pull/778 의 코멘트에 있다. 티켓 07(feature/07-login-server-register-screen)이 나란히 돈다. 무거운 실행(pytest, vitest, 커밋, 변이, e2e. 서브에이전트의 것도 든다)은 "커밋 실패 중재 처리" 세션(local_617377f8-ccf1-44d9-96f4-1f02ffebb2a0)에 "슬롯 요청"(예상 시간을 함께)을 보내 "[커밋 시작]"이나 "[선택 시험 시작]"을 받은 뒤 돌리고 "슬롯 반납"(성공 여부, 해시, 걸린 시간)을 보낸다. 공용 agent-os-test-postgres 컨테이너는 내리지 않는다. 차례 메시지가 도착하지 않으면 담당 세션의 list_events에서 차례를 확인한다
+> 확인할 선행 조건: 없음
+> 이번 요청 범위: PR과 병합까지
+
+open-session을 부른다 2026-12-25T02:29:33Z
+
+## e2e와 사진 비교
+
+커밋 `a0571e2d` 위에서 담당 세션의 차례를 받아 돌렸다. 아래 통과 수는 도구의 출력이다.
+
+- 위젯 관리 화면 e2e: 종료 코드 0, 118초.
+- 단독 배포 e2e: 종료 코드 0, 635초.
+- `pnpm -C web visual:widget-admin`: 종료 코드 0, 182초.
+- 위젯 테스트 페이지 e2e: 첫 실행은 1 failed, 53 passed였고 같은 코드로 다시 돌린 둘째 실행은 54 passed였다. 실패한 시험은 `sites.e2e.ts:427`(모드를 적지 않은 사이트의 다크 모드 스위치)이고, 설정 단추를 누른 뒤 `role=switch`를 5초 안에 찾지 못했다. 실패 때의 화면 기록(`error-context.md`)에는 확인 안내 덮개(`dialog`)가 떠 있었다. 덮개가 늦게 뜨며 먼저 연 설정 메뉴가 닫힌 시험의 경합으로 어림한다(코드로 확인하지 않았다). 이 티켓은 위젯 화면을 고치지 않았다.
+- `-m llm`·`-m llm_widget`·`-m llm_portal`·`llm_local`: 바뀐 경로가 그 범위에 없어 돌리지 않았다.
+
+## PR 직전 리뷰
+
+- `coderabbit-review` 서브에이전트: CodeRabbit CLI 0.7.5가 `coderabbit review --agent --committed --base origin/dev`를 `review_completed`, 지적 0건으로 끝냈다(커밋 `a0571e2d`의 파일 33개). `Seat: not assigned`(`Plan: Free`)인데도 리뷰가 돌았으므로 CLI 축으로 센다.
