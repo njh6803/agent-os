@@ -131,6 +131,15 @@ open-session을 부른다 2026-12-25T02:56:58Z
 - CodeRabbit: 02:59:17Z에 `@coderabbitai review`를 남겼는데, 02:59:24Z에 요약 코멘트가 `Review limit reached`("Next included review available in 34 minutes")로 바뀌었다(`gh api`로 본 `updated_at`과 본문). `wait_ci`는 종료 4와 "리뷰가 요청되지 않았다"를 냈다. 한도로 읽고, 보안·버그 축은 PR 직전 CLI 리뷰(지적 0건, `a0571e2d`)가 대신한다. 마지막 푸시 뒤에 한 번 더 요청한다.
 - 뒤로 넘긴 봇 지적: 없다.
 
+## 인계 (회고 커밋 뒤)
+
+회고와 "다음"을 실은 커밋 `37a55fce`가 pre-commit을 모두 통과한 뒤(68초. 도구의 출력), `커밋 뒤` 경계에서 인계 문턱 계기를 받아 새 세션에 넘긴다. 그 커밋은 아직 푸시하지 않았다. 이 세션의 제목은 `feature/04-sites-point-at-a-login-server`였다. 이 세션을 연 지시문의 "이어받을 상태"는 `인계: PR 연 뒤`로 시작했다.
+
+- 남은 단계: 이 절을 커밋해 `37a55fce`와 함께 한 번에 푸시, `@coderabbitai review` 다시 요청(한도는 03:33Z 무렵 풀린다고 요약 코멘트로 어림), `tools/wait_ci.py` 대기, 반영, 병합, 워크트리의 병합 뒤 처리.
+- 슬롯: "[커밋 시작]" 메시지가 이 세션에 도착하지 않아 담당 세션의 `list_events`에서 "차례를 시작시켰습니다"를 읽고 커밋했고, 반납 메시지를 보냈다.
+
+open-session을 부른다 2026-12-25T03:22:24Z
+
 ## 회고
 
 후보 여덟, 승인 셋, 기각 다섯, 넘김 0. 만료할 항목은 없었다(`tools/queue_open_rows.py`의 출력).
