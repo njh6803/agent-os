@@ -27,9 +27,10 @@ name: ci
 
 # 개발 브랜치 dev 가 서면(ADR 0043) 티켓 PR 은 dev 로, 출시 PR(dev→main)과 핫픽스는 main 으로 간다. PR 은 base 를
 # 가리지 않고 같은 검사 잡 아홉과 그 결과를 모으는 verify 가 돈다(dev 로 가는 문서만의 PR 은 잡 안의 검사를 줄인다, 위).
-# 푸시는 main 과 dev 둘이다. base 가 main 인 PR 과 main 푸시에서만 실제로 더 도는 검사는 둘이다. LLM 호출 테스트의 llm 잡(ci-llm-job 티켓)과, 실제 이미지로 띄우는 compose e2e 인
-# e2e-standalone 잡의 시험(release-image 티켓 09, ADR 0043 CI 분담)이다. e2e-standalone 은 그 밖의 PR 과 푸시에서도 잡 안에서
-# 곧바로 성공으로 끝난다.
+# 푸시는 main 과 dev 둘이다. base 가 main 인 PR 과 main 푸시에서만 실제로 더 도는 검사는 둘이다. LLM
+# 호출 테스트의 llm 잡(ci-llm-job 티켓)과, 실제 이미지로 띄우는 compose e2e 인 e2e-standalone 잡의
+# 시험(release-image 티켓 09, ADR 0043 CI 분담)이다. e2e-standalone 은 그 밖의 PR 과 푸시에서도 잡
+# 안에서 곧바로 성공으로 끝난다.
 on:
   push:
     branches: [main, dev]
