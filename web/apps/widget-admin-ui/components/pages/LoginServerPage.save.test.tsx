@@ -529,14 +529,8 @@ describe("이름을 바꾸는 저장", () => {
 
   test("저장하는 중에 떠나면 성공 답이 새 화면으로 끌어오지 않는다", async () => {
     serveLoginServer("corp", detailOf());
-    let release: (response: Response) => void = () => undefined;
-    serveSave(
-      "corp",
-      () =>
-        new Promise<Response>((resolve) => {
-          release = resolve;
-        }),
-    );
+    const answer = held();
+    serveSave("corp", () => answer.response);
     const cache: Cache = new Map();
     const config = { provider: () => cache };
     const user = userEvent.setup();
@@ -554,9 +548,13 @@ describe("이름을 바꾸는 저장", () => {
       </SWRConfig>,
     );
 
-    release(renamed());
+    answer.release(renamed());
+    // 성공 답이 처리됐다. 훅이 새 이름의 키를 채운 뒤 옮겨 갈지 정하는 것까지는 요청 없이 이어져, 한 차례 넘기면 끝나 있다.
+    await waitFor(() => {
+      expect(cache.get(unstable_serialize(loginServerKeys.one("corp-2")))?.data).toBeDefined();
+    });
     await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 20));
+      await new Promise((resolve) => setTimeout(resolve, 0));
     });
 
     expect(replaced).toEqual([]);

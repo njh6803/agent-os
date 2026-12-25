@@ -29,7 +29,7 @@ export function LoginServerHeader({ name, sites, changedAt, changedBy }: LoginSe
         >
           {name}
         </h1>
-        <p className="flex flex-wrap gap-x-4 gap-y-1 text-body text-text-muted">
+        <p className="flex flex-wrap gap-x-4 gap-y-1 text-body text-text-muted wrap-anywhere">
           <span>
             쓰는 사이트 <UsedBySites sites={sites} />
           </span>

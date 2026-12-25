@@ -45,9 +45,10 @@ const CORP: LoginServer = {
 
 interface LoginServerScreenProps {
   readonly preview: LoginServerPreview;
+  readonly server?: LoginServer;
 }
 
-function LoginServerScreen({ preview }: LoginServerScreenProps) {
+function LoginServerScreen({ preview, server = CORP }: LoginServerScreenProps) {
   return (
     <WidgetAdminFrame
       nav={
@@ -56,7 +57,7 @@ function LoginServerScreen({ preview }: LoginServerScreenProps) {
       account={<AccountMenu name="ops-lead" adminLink="https://admin.example.com:8443/" />}
     >
       <LoginServerEditor
-        server={CORP}
+        server={server}
         addresses={ADDRESSES}
         preview={preview}
         onSave={() => Promise.resolve({ kind: "failed" })}
@@ -115,6 +116,21 @@ export const PortalUnavailable: Story = {
       "비밀 값은 그 서버가 암호화해야 저장된다.",
     );
     await expect(canvas.getByRole("button", { name: "그만두기: 비밀 값 바꾸기" })).toBeVisible();
+  },
+};
+
+/**
+ * 띄어 쓴 데 없는 긴 사이트 이름과 계정 이름. 머리의 한 줄이 좁은 폭에서 화면 밖으로 넘치면 미리보기의 가로 스크롤 판정이 걸린다. 모양은
+ * `FirstOpen` 이 덮어 사진은 찍지 않는다.
+ */
+export const LongNames: Story = {
+  tags: ["judgment"],
+  args: {
+    server: { ...CORP, sites: ["a".repeat(63)], last_changed_by: "b".repeat(63) },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole("link", { name: "a".repeat(63) })).toBeVisible();
   },
 };
 
