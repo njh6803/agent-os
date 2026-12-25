@@ -18,7 +18,7 @@ Use /tdd where possible, at pre-agreed seams.
 
 의존성을 더하거나 올리면 설치된 판을 명세·ADR이 근거로 든 측정의 판(그 프로브의 README 줄)과 견준다. major가 다르면 그 측정을 다시 돌린다(대기열 61, 규약은 `docs/agents/issue-tracker.md`의 프로브와 근거 절).
 
-Run linting and typechecking regularly, and single test files regularly. 전체 시험은 커밋이 한 번 돌린다. 코드를 담은 커밋의 pre-commit이 전체 pytest와 타입체크·경계·web을 함께 돌리므로, 그 직전에 손으로 돌리면 같은 검사를 두 번 기다린다(문서만 바꾼 커밋은 줄인 검사만 돌고 전체는 PR의 CI가 돈다. ADR 0035 이력 2026-12-24·2026-12-25). 커밋 전에 손으로 칠 것은 `CLAUDE.md` 작업 규약 3이고, 커밋을 백그라운드로 돌리는 까닭은 그 검증 명령 절의 테스트 줄이다. red가 예상보다 넓으면 린트를 먼저 돌린다. 이름 충돌과 import 문제는 테스트 실패로 위장한다.
+Run linting and typechecking regularly, and single test files regularly. 전체 시험은 커밋이 한 번 돌린다. 코드를 담은 커밋의 pre-commit이 전체 pytest와 타입체크·경계·web을 함께 돌리므로, 그 직전에 손으로 돌리면 같은 검사를 두 번 기다린다(문서만 바꾼 커밋은 줄인 검사만 돌고, 전체는 PR의 CI가 돌거나 dev로 가는 문서만의 PR이면 병합 뒤 dev의 CI가 돈다. ADR 0035 이력 2026-12-24·2026-12-25). 커밋 전에 손으로 칠 것은 `CLAUDE.md` 작업 규약 3이고, 커밋을 백그라운드로 돌리는 까닭은 그 검증 명령 절의 테스트 줄이다. red가 예상보다 넓으면 린트를 먼저 돌린다. 이름 충돌과 import 문제는 테스트 실패로 위장한다.
 
 커밋의 검사가 빨가면 실패한 검사와 시험 파일만 손으로 돌려 본다. 다시 빨가면 고친 뒤 커밋한다. 손으로는 초록이면 시험끼리 부딪히거나 PC가 바쁠 때만 나는 빨강일 수 있으니 코드를 고치지 않고 한 번 더 커밋하고, 같은 시험이 또 빨가면 diagnosing-bugs 스킬로 간다.
 

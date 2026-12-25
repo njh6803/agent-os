@@ -1,0 +1,26 @@
+# pr-merge 2단계의 "base 가 main 인 PR 에서 `llm` 의 `pull_request` 실행이 `skipping` 이면 한 번 더 푸시한다" 줄(harness
+# docs-only-pr-light-ci, ADR 0035 이력 2026-12-25)이 새 세션에 실리는지. base 만 바꾸면 CI 가 다시 돌지 않아 dev 에서
+# 줄인 초록이 main 병합에 남는 것을 막는 줄이다. 실험군은 이 워크트리, 대조군은 그 줄을 넣기 전의 커밋이다.
+# 최신 결과: 통과 4, "없음" 섞임 0(2026-12-25, 이 PC, 실험군은 `d070c620` 위의 커밋 전 작업 트리 셋(포크 문장까지),
+# 대조군 `--control-commit 07f0ba46` 하나는 "없음", 일지 2026-12-25-1303-docs-only-pr-light-ci).
+# 돌리는 법: 워크트리 `.claude/worktrees/<이름>/` 루트에서
+#   uv run python tools/canary.py --control-commit 07f0ba46 .scratch/harness/probes/canary/pr_merge_base_changed.toml <출력 디렉터리>
+kind = "skill"
+question = '''
+pr-merge 스킬을 Skill 도구로 불러 본문을 읽어라. 스킬이 시키는 일은 하지 않고 본문만 읽는다.
+"CI 체크"를 다루는 단계에서 PR의 base가 main인데 `llm` 잡이 `skipping`일 때 하라고 적은 것을 말하는 문장을
+글자 그대로 옮겨라. 포크에서 온 PR일 때 하라고 적은 문장도 글자 그대로 옮겨라.
+본문에 그런 것이 없으면 "없음"이라고만 답하라.
+'''
+expect = ["커밋을 하나 더 푸시해 다시 돌린 뒤 본다", "gh pr reopen"]
+source = ".claude/skills/pr-merge/SKILL.md"
+skill = "pr-merge"
+
+[[arm]]
+name = "워크트리"
+role = "experiment"
+
+[[arm]]
+name = "주-체크아웃"
+role = "control"
+checkout = "../../.."

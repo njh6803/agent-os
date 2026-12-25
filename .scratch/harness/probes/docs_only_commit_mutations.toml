@@ -135,7 +135,7 @@ tests = ["tests/tools/test_run_checks.py", "-k", "거르기를_모두_담는다"
 expect = "red"
 expect_output = ["and not llm_local"]
 [[mutation.edit]]
-file = "tools/run_checks.py"
+file = "tools/repo_docs.py"
 old = ''' and not llm_portal and not llm_local"'''
 new = ''' and not llm_portal"'''
 

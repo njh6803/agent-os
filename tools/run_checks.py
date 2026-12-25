@@ -23,10 +23,11 @@ pytest 는 pytest-xdist 로 논리 CPU 수의 절반만큼 프로세스를 나�
 
 문서만 바꾼 커밋. pre-commit 은 `--commit` 을 붙여 부르고, 그때만 커밋에 들 파일(색인과 `HEAD` 의
 차이)을 본다. 모두 문서(`tools/repo_docs.py` 의 `is_document`)면 pytest 는 `repo_docs` 마커의 시험만
-프로세스 둘로 돌리고 `web-verify` 는 돌리지 않은 채 `Deferred to CI` 로 찍는다. 전체 시험은 PR 마다
-CI 가 돌리고 빨가면 병합이 막힌다(ADR 0035 이력 2026-12-24). 하나라도 문서가 아니거나, 바뀐 파일이
-없거나, git 이 답하지 못하면 전부 돌린다. 손으로 치는 러너는 `--commit` 이 없어 언제나 전부 돌린다.
-줄인 검사는 데이터베이스를 쓰지 않아 테스트 컨테이너도 챙기지 않는다.
+프로세스 둘로 돌리고 `web-verify` 는 돌리지 않은 채 `Deferred to CI` 로 찍는다. 전체 시험은 PR 의
+CI 가 돌리고 빨가면 병합이 막힌다. dev 로 가는 문서만의 PR 만 CI 도 문서 시험만 돌고 전체는 병합 뒤
+dev 의 CI 가 돈다(ADR 0035 이력 2026-12-24, 2026-12-25). 하나라도 문서가 아니거나, 바뀐
+파일이 없거나, git 이 답하지 못하면 전부 돌린다. 손으로 치는 러너는 `--commit` 이 없어 언제나 전부
+돌린다. 줄인 검사는 데이터베이스를 쓰지 않아 테스트 컨테이너도 챙기지 않는다.
 
 통과한 검사는 한 줄을, 실패한 검사는 그 줄 뒤에 모은 출력(stdout 과 stderr)을 끝난 차례로 찍는다.
 하나라도 실패하면 1로 끝난다. pre-commit 의 `SKIP` 을 같은 id 로 읽어, `SKIP=pytest git commit` 이
@@ -97,7 +98,7 @@ from tools.database_for_tests import (  # noqa: E402
     resolve_address,
     server_problem,
 )
-from tools.repo_docs import MARKER, is_document  # noqa: E402
+from tools.repo_docs import DOCUMENT_TESTS, MARKER, is_document  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 _NAME_WIDTH = 40
@@ -111,9 +112,6 @@ _DRAIN_SECONDS = 10  # 끝낸 뒤 남은 출력을 기다리는 시간
 COMPOSE_UP = tuple("docker compose -f compose.test.yaml up -d --wait --wait-timeout 60".split())
 COMPOSE_UP_SECONDS = 180
 GIT_SECONDS = 60
-# 명령줄의 `-m` 은 `pyproject.toml` 의 `addopts` 에 있는 `-m` 을 덮어쓴다. 그래서 LLM 마커를 빼는
-# 조건을 함께 적는다. 두 식이 갈리면 `tests/tools/test_run_checks.py` 가 빨개진다
-DOCUMENT_TESTS = f"{MARKER} and not llm and not llm_widget and not llm_portal and not llm_local"
 # 문서 시험의 프로세스 수. 프로세스마다 시험 파일 전부를 모으므로 고른 시험이 적으면 많이 나눌수록
 # 느리다. 여덟이면 131.6초, 둘이면 53.1초였다(ADR 0035 이력 2026-12-24)
 DOCUMENT_WORKERS = 2
