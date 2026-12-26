@@ -6,7 +6,7 @@
 
 **Blocked by:** 09 (이름 바꾸기와 로그인이 풀리는 저장과 지우기 앞에서 묻는다), 11 (로그인 주소와 로그아웃 주소가 채워진다), 12 (로그인 서버를 고르지 않은 사이트를 닫는다)
 
-**Status:** in-progress
+**Status:** done
 
 ### 끝까지 가는 시험
 
@@ -25,8 +25,8 @@
 ### 기능의 끝
 
 - [x] 명세의 사용자 이야기 49개를 지금 코드의 시험과 화면에 하나씩 대 보고, 덮이지 않은 것이 있으면 이 티켓에서 고치거나 까닭을 일지에 적는다
-- [ ] 기능 단락 `docs/release-notes/features/portal-login-admin.md`를 쓰고, 기능 계획에 `**끝:**` 줄을 단다(규칙은 `docs/agents/issue-tracker.md`). `uv run python tools/plan_table.py`를 돌려 같은 커밋에 싣는다
+- [x] 기능 단락 `docs/release-notes/features/portal-login-admin.md`를 쓰고, 기능 계획에 `**끝:**` 줄을 단다(규칙은 `docs/agents/issue-tracker.md`). `uv run python tools/plan_table.py`를 돌려 같은 커밋에 싣는다
 
 ### 검증
 
-- [ ] `CLAUDE.md`의 검증 명령이 모두 초록이다. 위젯 관리 화면 e2e를 친다. 배포 안내를 고쳤으므로 단독 배포 e2e도 친다
+- [x] `CLAUDE.md`의 검증 명령이 모두 초록이다. 위젯 관리 화면 e2e를 친다. 배포 안내를 고쳤으므로 단독 배포 e2e도 친다

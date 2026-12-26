@@ -108,3 +108,44 @@ open-session을 부른다 2026-12-26T08:15:16Z
 화면 코드 훅이 `sync-design-system 확인`을 요청했으나 부르지 않았다. 이 세션이 `web/apps` 아래에서 고친 것은 e2e 시험의 주석뿐이고 화면은 더 고치지 않는다.
 
 **순서를 바꿨다.** 위 "남은 단계"는 둘째 커밋 뒤에 e2e를 돌렸지만, 티켓 32(검증)를 e2e 결과를 보기 전에 표시하게 되므로 첫 커밋 → e2e → 둘째 커밋으로 한다.
+
+## 첫 커밋 뒤의 인계 (커밋 뒤)
+
+- 첫 커밋 `8a377354`. pre-commit은 모두 Passed였고 checks 689.5초(pytest 687.5초, web-verify 481.8초)였다(커밋 출력에서 본 것). ruff 둘은 `.py`가 없어 Skipped다. 커밋 전에 `pnpm -C web lint`·`format`·`typecheck`도 통과했다(그 명령의 출력).
+- 커밋 출력의 인용 대조 경고 3건은 고치기 전 문장을 옮긴 위 셀프 리뷰 절의 따옴표다. 지금 저장소에 없는 것이 맞아 두었다. 경고라 막지 않는다.
+- `.scratch/plan.md`, `.scratch/portal-login-admin/plan.md`, `docs/release-notes/features/portal-login-admin.md`와 이 일지의 이 절은 커밋하지 않고 남겼다.
+- 이 세션을 연 지시문은 위 "인계" 절의 것이고, 그 뒤 사용자의 메시지는 없었다.
+- 이 세션의 지금 제목은 `feature/13-end-to-end-browser-test-and-deploy-guide`다.
+
+남은 단계:
+
+1. e2e와 사진 비교(슬롯을 받아): `pnpm -C web/apps/widget-admin-ui exec playwright test`, `pnpm -C web/apps/portal exec playwright test`, `pnpm -C web/packages/e2e-standalone exec playwright test`(포트 80·443·3000·8443·8444), `pnpm -C web visual:widget-admin`(`apps/widget-admin-ui` 아래를 고쳤다).
+2. 둘째 커밋: 티켓 28·32 표시와 `Status: done`, 위의 세 파일, 이 일지. `**끝:**` 날짜는 그 커밋의 로컬 날짜로 맞추고, 날짜를 바꾸면 `uv run python tools/plan_table.py`를 다시 돌린다.
+3. PR 직전 리뷰(`coderabbit-review`, 돌지 못하면 대체 둘. `docs/constitution/operations.md` 리뷰 파이프라인 2). 밀 주장은 위 "새로 쓴 사실 문장" 셋.
+4. push, `dev`로 PR(제목에 느낌표 없음), 봇 회차, 병합(워크트리의 `merge.md` "워크트리에서 병합할 때"), 회고.
+
+```
+다음 작업: .scratch/portal-login-admin/issues/13-end-to-end-browser-test-and-deploy-guide.md. 등록부터 사이트가 고르기까지 가는 브라우저 시험과 배포 안내(e2e부터)
+다음 단계: 구현
+어디서: 새 세션. git worktree list에서 그 브랜치가 체크아웃된 자리를 찾아 워크트리면 EnterWorktree(path)로 들어가고 주 체크아웃이면 거기서 잇는다
+시작 프롬프트: /implement .scratch/portal-login-admin/issues/13-end-to-end-browser-test-and-deploy-guide.md
+브랜치: feature/13-end-to-end-browser-test-and-deploy-guide
+모델: Sonnet 5.6 / high. 2의 잇는 지시문
+읽을 것: docs/journal/2026-12-26-1714-login-server-e2e-and-deploy-guide.md의 "첫 커밋 뒤의 인계"
+이어받을 상태: 인계: 커밋 뒤. 첫 커밋까지 했고(셀프 리뷰 반영 포함) 남은 것은 e2e와 사진 비교, 둘째 커밋, PR 직전 리뷰, PR, 병합이다. 커밋하지 않은 파일(기능 계획, 전체 계획, 기능 단락, 일지)은 둘째 커밋의 몫이다. 일지는 docs/journal/2026-12-26-1714-login-server-e2e-and-deploy-guide.md. 무거운 실행(커밋, 시험 파일 하나, e2e, 변이)은 "커밋 실패 중재 처리" 세션(local_617377f8-ccf1-44d9-96f4-1f02ffebb2a0)에 "슬롯 요청"을 보내 신호를 받고 돌린 뒤 "슬롯 반납"을 보낸다. 공용 agent-os-test-postgres 컨테이너는 내리지 않는다. 병합은 이 워크트리 사본의 .claude/skills/next-session/merge.md의 "워크트리에서 병합할 때"를 Read로 열어 따른다
+확인할 선행 조건: 없음
+이번 요청 범위: PR과 병합까지
+```
+
+open-session을 부른다 2026-12-26T08:39:11Z
+
+## e2e와 사진 비교 (이어받은 세션)
+
+중재 세션의 슬롯을 받아 17:41~17:59에 차례로 돌렸다. 넷 모두 종료 코드 0이다(아래 수는 각 명령의 출력).
+
+- `pnpm -C web/apps/widget-admin-ui exec playwright test`: 13 통과(1.5분)
+- `pnpm -C web/apps/portal exec playwright test`: 54 통과(1.4분)
+- `pnpm -C web/packages/e2e-standalone exec playwright test`: 39 통과(10.1분)
+- `pnpm -C web visual:widget-admin`: 148 통과(3.8분)
+
+첫 커밋에서 Skipped였던 ruff는 손으로 돌렸다. `uv run ruff check .`와 `uv run ruff format --check .` 모두 통과했다. 티켓 28·32를 표시하고 `Status`를 `done`으로 바꿨다. 이 세션을 연 지시문은 위 "첫 커밋 뒤의 인계"의 것이고, 그 뒤 사용자의 메시지는 없었다.
