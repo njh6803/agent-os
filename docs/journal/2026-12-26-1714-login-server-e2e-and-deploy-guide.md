@@ -239,3 +239,11 @@ open-session을 부른다 2026-12-26T10:03:28Z
 확인할 선행 조건: 없음
 이번 요청 범위: PR과 병합까지
 ```
+
+## PR 789 둘째 봇 회차와 CI의 web 실패 (이어받은 세션)
+
+이 세션을 연 지시문은 위 "봇 회차 반영 커밋 뒤의 인계"의 것이고, 그 뒤 사용자의 메시지는 없었다.
+
+- 인계 절을 `92871103`으로 커밋해 `f766344f`와 함께 push했다(`git push`의 출력). 반영 커밋이 더한 것(`CLAUDE.md` 문장, 대기열, `siteFileToml` 인자)이 PR 본문에 없어, push 직후 본문을 넓혔다. `merge.md` "병합 전" 1이 말하는 push 전보다 늦었다.
+- claude-review는 "지적 없음"이었다(PR 코멘트). CodeRabbit은 한도(요약 코멘트의 `Review limit reached`)라 이 push는 리뷰하지 않았다.
+- `web` 잡에서 `SitePage.login-server.test.tsx`의 포커스 단언 하나가 빨갰다(`gh run view --log-failed`의 출력). 이 브랜치는 그 화면과 시험을 바꾸지 않았고 첫 회차의 CI에서는 통과했다(앞 절의 대기 도구 출력). 고치지 않고 대기열에 `focus-assert-races-effect-in-site-page-test`(1회차)를 적었다. 이 기록의 push가 CI를 다시 돌린다. 같은 시험이 또 빨가면 diagnosing-bugs로 간다.
