@@ -55,6 +55,21 @@ describe("확인 창이 뜨는 저장", () => {
       title: LOGIN_ENDING_TITLE,
     },
     { label: "사람을 구별하는 값의 이름", edit: editSubjectClaim, title: LOGIN_ENDING_TITLE },
+    // 화면이 서버와 다른 글자를 떼면 서버가 바뀌었다고 보는 저장에 창이 뜨지 않는다. U+FEFF 는 서버가 값으로 남긴다.
+    {
+      label: "사람을 구별하는 값의 이름 끝의 U+FEFF",
+      edit: async (user: User) => {
+        await openMore(user);
+        await user.type(subjectClaimField(), "\uFEFF");
+      },
+      title: LOGIN_ENDING_TITLE,
+    },
+    // U+0085 는 서버가 떼어 새 이름은 corp-2 다.
+    {
+      label: "끝에 U+0085 가 붙은 이름",
+      edit: async (user: User) => user.type(nameField(), "-2\u0085"),
+      title: "이름을 corp에서 corp-2로 바꿀까",
+    },
   ])("$label 를 고친 저장은 창이 먼저 묻고 요청은 아직 나가지 않는다", async ({ edit, title }) => {
     serveLoginServer("corp", detailOf());
     const bodies = serveSave("corp", () => saved());

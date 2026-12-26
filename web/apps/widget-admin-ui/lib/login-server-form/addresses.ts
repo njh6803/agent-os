@@ -2,6 +2,7 @@
 // 서버가 이름 자리를 `{name}` 으로 적어 답한다.
 
 import type { components } from "@agent-os/widget-admin-client";
+import { trimLikeServer } from "../site-form/address";
 
 type Addresses = components["schemas"]["LoginServerAddresses"];
 type Logout = components["schemas"]["LoginServerLogout"];
@@ -11,7 +12,7 @@ const NAME = /^[a-z][a-z0-9-]{1,62}$/;
 
 /** 항목 이름으로 받는 글인가. 앞뒤 공백은 서버가 떼므로 떼고 본다. */
 export function isLoginServerName(typed: string): boolean {
-  return NAME.test(typed.trim());
+  return NAME.test(trimLikeServer(typed));
 }
 
 export interface RegistrationAddress {
@@ -38,7 +39,7 @@ export function registrationAddresses(
   if (!isLoginServerName(typedName)) {
     return null;
   }
-  const name = typedName.trim();
+  const name = trimLikeServer(typedName);
   const login = addressOf(
     "로그인을 마치고 돌아오는 주소 (Redirect URI)",
     addresses.login_callback,

@@ -94,26 +94,6 @@ function focusOn(root: HTMLElement | null, field: LoginServerField): void {
   }
 }
 
-/** 지우기 창에 저장해 둔 값(이름, 쓰는 사이트, 저장 번호)을 넘긴다. */
-function DeleteAsked({
-  server,
-  onDelete,
-  onCancel,
-}: {
-  readonly server: LoginServer;
-  readonly onDelete: (saveNumber: string) => Promise<DeleteLoginServerResult>;
-  readonly onCancel: () => void;
-}) {
-  return (
-    <LoginServerDeleteDialog
-      name={server.name}
-      sites={server.sites}
-      onDelete={() => onDelete(server.save_number)}
-      onCancel={onCancel}
-    />
-  );
-}
-
 export function LoginServerEditor(props: LoginServerEditorProps) {
   const [state, dispatch] = useReducer(reduce, null, () =>
     initialLoginServerState(props.preview, props.server ?? null),
@@ -132,6 +112,8 @@ export function LoginServerEditor(props: LoginServerEditorProps) {
   // 화면이 지금 읽은 값을 따른다. 캐시의 옛 값으로 선 화면이 새 값을 받은 뒤에도 옛 사이트를 말하면 지울 수 있는 항목을 지울 수 없다고
   // 한다.
   const sites = props.server?.sites ?? [];
+  // 이름과 저장 번호는 받아 둔 값이다. 지우기 요청의 처리기 안에서도 있는 값으로 좁혀 두려고 따로 잡는다.
+  const savedServer = state.server;
 
   // 거절된 첫 칸에 포커스를 옮긴다. 접힌 칸은 같은 렌더에서 펼쳐지므로 그려진 뒤에 찾는다.
   useEffect(() => {
@@ -290,10 +272,11 @@ export function LoginServerEditor(props: LoginServerEditorProps) {
           }}
         />
       ) : null}
-      {deleteAsked && state.server !== null && props.server !== undefined ? (
-        <DeleteAsked
-          server={{ ...state.server, sites }}
-          onDelete={props.onDelete}
+      {deleteAsked && savedServer !== null && props.server !== undefined ? (
+        <LoginServerDeleteDialog
+          name={savedServer.name}
+          sites={sites}
+          onDelete={() => props.onDelete(savedServer.save_number)}
           onCancel={() => {
             setDeleteAsked(false);
           }}

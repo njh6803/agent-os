@@ -18,6 +18,7 @@ import {
   type LoginServerFieldKey,
   type LoginServerForm,
 } from "./form";
+import { trimLikeServer } from "../site-form/address";
 import {
   firstErrorField,
   loginServerErrorsOf,
@@ -203,7 +204,7 @@ export function reduce(
           outcome.kind === "portal-unavailable" &&
           state.server !== null &&
           state.form.client_secret === "" &&
-          state.form.name.trim() !== state.server.name;
+          trimLikeServer(state.form.name) !== state.server.name;
         return {
           ...state,
           saving: false,

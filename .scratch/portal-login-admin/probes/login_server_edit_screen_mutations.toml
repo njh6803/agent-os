@@ -93,10 +93,10 @@ expect_output = ['''Received: "저장하지 못했다. 위젯 테스트 페이�
 file = "web/apps/widget-admin-ui/lib/login-server-form/state.ts"
 old = '''
           state.form.client_secret === "" &&
-          state.form.name.trim() !== state.server.name;
+          trimLikeServer(state.form.name) !== state.server.name;
 '''
 new = '''
-          state.form.name.trim() !== state.server.name;
+          trimLikeServer(state.form.name) !== state.server.name;
 '''
 
 [[mutation]]

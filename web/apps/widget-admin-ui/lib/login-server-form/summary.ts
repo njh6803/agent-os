@@ -2,6 +2,7 @@
 // `mk-item-more.dc.html`). 순수 함수라 화면 없이 시험한다.
 
 import { minutesOf, NEW_LOGIN_SERVER_FORM, scopeList, type LoginServerForm } from "./form";
+import { trimLikeServer } from "../site-form/address";
 
 const MAX_MINUTES = 43200;
 const DAY = 1440;
@@ -38,7 +39,7 @@ const GROUPS: readonly {
   { name: "로그아웃", isDefault: (form) => form.logout === NEW_LOGIN_SERVER_FORM.logout },
   {
     name: "사람을 구별하는 값의 이름",
-    isDefault: (form) => form.subject_claim.trim() === NEW_LOGIN_SERVER_FORM.subject_claim,
+    isDefault: (form) => trimLikeServer(form.subject_claim) === NEW_LOGIN_SERVER_FORM.subject_claim,
   },
   {
     name: "로그인 서버에 요청할 정보",

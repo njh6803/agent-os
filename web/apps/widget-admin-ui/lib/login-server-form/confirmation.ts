@@ -6,10 +6,12 @@
 // - 이름은 그대로이고 로그인 서버 주소, 클라이언트 식별자, 사람을 구별하는 값의 이름 가운데 하나라도 고쳤으면 로그인이 풀린다고 묻는다.
 // - 그 밖은 묻지 않는다. 새 이름이 비었거나 꼴이 틀려도 묻지 않는다. 서버가 그 저장을 거절해 아무것도 바뀌지 않기 때문이다.
 //
-// 서버가 앞뒤 공백을 떼고 견주므로 여기서도 뗀 값으로 본다. 그러지 않으면 빈칸 하나를 더 적었을 때 "corp에서 corp로 바꿀까"를 묻게 된다.
+// 서버가 앞뒤 공백을 떼고 견주므로 여기서도 서버가 떼는 글자를 뗀 값(`trimLikeServer`)으로 본다. 떼지 않으면 빈칸 하나를 더 적었을 때
+// "corp에서 corp로 바꿀까"를 묻게 되고, 서버와 다른 글자를 떼면 서버가 바뀌었다고 보는 값을 화면은 같다고 볼 수 있다.
 
 import { isLoginServerName } from "./addresses";
 import type { LoginServerForm } from "./form";
+import { trimLikeServer } from "../site-form/address";
 
 /** 고치면 로그인해 있던 사람의 로그인이 풀리는 칸 가운데 이름이 아닌 것. 창이 이 차례로 이름을 든다. */
 const ENDING_FIELDS = [
@@ -32,6 +34,7 @@ export type SaveConfirmation =
       readonly edited: string;
     };
 
+/** 끝 글자가 한글 음절인 글에만 맞다. 지금 넘기는 글은 `ENDING_FIELDS` 의 이름이나 "이름"으로 끝난다. */
 function endsWithConsonant(word: string): boolean {
   return (word.charCodeAt(word.length - 1) - "가".charCodeAt(0)) % 28 !== 0;
 }
@@ -51,7 +54,7 @@ function differs(
   form: LoginServerForm,
   key: "name" | (typeof ENDING_FIELDS)[number][0],
 ): boolean {
-  return saved[key].trim() !== form[key].trim();
+  return trimLikeServer(saved[key]) !== trimLikeServer(form[key]);
 }
 
 /** 고친 칸 가운데 로그인이 풀리는 것의 이름(이름 칸은 뺀다). */
@@ -79,7 +82,7 @@ export function saveConfirmationOf(
   return {
     kind: "rename",
     from: saved.name,
-    to: form.name.trim(),
+    to: trimLikeServer(form.name),
     edited: others.length === 0 ? null : asObject(["이름", ...others]),
   };
 }
