@@ -182,6 +182,37 @@ PR 직전 리뷰에 밀 주장(이번 반영에서 새로 쓴 문장, 원문).
 - `LoginServerEditor`: "화면이 설 때나 저장할 때 받아 둔 값(`state.server`)이 아니라 화면이 지금 읽은 값을 따른다."
 - 변이 표 머리말: "그 시험은 고치기 전 코드에서는 머리의 단언에서 빨갰고, 두 창의 단언은 끝의 둘로 빨강을 봤다."
 
+### 검증과 커밋
+
+- 지우기 시험 파일은 "12 passed"였다(vitest 출력). `pnpm -C web typecheck`, `lint`, `format`은 종료 코드 0이었다. 두 변이 표의 `--check`는 원문이 모두 맞았다. 디자인 시스템 웹 편집 확인은 이 세션에서 `continue`였다(`decide`의 보고).
+- 반영분을 `b7e7423b`로 커밋했고 pre-commit을 모두 지났다(가장 긴 검사가 pytest 687초. 커밋 출력과 `git log`로 봤다). 인용 대조 경고 3건은 이 일지가 지난 시점의 문장과 도구 출력을 옮긴 것이라 두었다. 슬롯은 "커밋 실패 중재 처리" 세션에 받아 돌리고 반납했다.
+- 셀프 리뷰 뒤 e2e와 사진 비교는 다시 돌리지 않았다. 제품 코드에서 바뀐 것은 `LoginServerEditor`의 주석뿐이다(diff를 읽었다. 앞 세션의 e2e "12 passed", 사진 "148 passed"가 유효하다고 본 것은 어림이다).
+- 되짚은 것: 8번 표지를 확인하며 색 코드가 섞인 로그를 `grep`해 옛 표지가 0건이라고 읽을 뻔했다. 색 코드를 벗겨 다시 세어 1건을 봤다.
+- 되짚은 것: `prettier --check`를 앱 폴더에 직접 걸어 `.next`와 `storybook-static`까지 검사했고 그 출력이 컨텍스트에 실렸다. `pnpm -C web format`으로 다시 쳤다.
+
+### 인계 (커밋 뒤)
+
+컨텍스트가 문턱을 넘은 채 `b7e7423b`를 커밋해 `handoff.md`대로 넘긴다. 지금 세션 제목은 `feature/09-confirm-rename-logout-and-delete`였다. 지시문은 아래다.
+
+```
+다음 작업: .scratch/portal-login-admin/issues/09-confirm-rename-logout-and-delete.md. 로그인 서버의 이름 바꾸기, 로그인이 풀리는 저장, 지우기 앞에서 묻는다
+다음 단계: 구현
+어디서: 새 세션. git worktree list에서 그 브랜치가 체크아웃된 자리를 찾아 워크트리면 EnterWorktree(path)로 들어가고 주 체크아웃이면 거기서 잇는다
+시작 프롬프트: /implement .scratch/portal-login-admin/issues/09-confirm-rename-logout-and-delete.md
+브랜치: feature/09-confirm-rename-logout-and-delete
+모델: Sonnet 5.6 / high. 2의 잇는 지시문
+읽을 것: docs/journal/2026-12-26-1329-confirm-rename-logout-and-delete.md (워크트리에 있고 커밋하지 않은 수정이 있다)
+이어받을 상태: 인계: 커밋 뒤. d610920d와 b7e7423b를 커밋했고 둘 다 pre-commit을 지났다. 아직 푸시하지 않았고 PR이 없다. 남은 것은 일지 커밋, 푸시, PR, CI, 봇 회차, 병합이다. PR 직전 리뷰는 d610920d까지만 했고 b7e7423b는 셀프 리뷰만 거쳤다. PR 본문에 화면과 다르게 지은 셋, 바뀐 사진, 남긴 리뷰 지적, PR 직전 리뷰 결과를 적는다(내용은 일지). 무거운 실행은 "커밋 실패 중재 처리" 세션(local_617377f8-ccf1-44d9-96f4-1f02ffebb2a0)에 "슬롯 요청"을 보내 신호를 받고 돌린 뒤 "슬롯 반납"을 보낸다. 공용 agent-os-test-postgres 컨테이너는 내리지 않는다. 병합은 이 워크트리 사본의 next-session merge.md의 "워크트리에서 병합할 때"를 Read로 열어 따른다. 일지: docs/journal/2026-12-26-1329-confirm-rename-logout-and-delete.md
+확인할 선행 조건: 없음
+이번 요청 범위: PR과 병합까지
+```
+
+- open-session을 부른다 2026-12-26T05:53:50Z
+
+## 다섯째 세션 (푸시, PR, 병합)
+
+첫 메시지는 넷째 세션의 "인계 (커밋 뒤)"에 적은 지시문을 붙여 넣은 것이다. 워크트리에 들어가 남은 일(일지 커밋, 푸시, PR, CI, 봇 회차, 병합)을 이었다.
+
 ## 회고
 
 후보 4, 승인 1, 기각 3, 넘김 0. 만료할 항목은 없었다(`queue_open_rows.py`).
