@@ -159,4 +159,62 @@ open-session을 부른다 2026-12-26T08:39:11Z
 - [Minor] 주소를 채우지 못하는 때가 있다. 칸 아래에 까닭이 나온다는 문장을 더했다.
 - [Minor] 옛 화면의 저장이 새 것을 가리키는 범위를 "그 로그인 서버를 아직 쓰지 않던 사이트"로 바로잡았다(명세의 "그 항목을 쓰지 않던 사이트").
 
-이 고침은 배포 안내의 글만 바꾼다. 위 단독 배포 e2e는 고치기 전의 글로 돌았고 다시 돌리지 않았다(PR의 CI가 `e2e-standalone`을 돈다).
+이 고침은 배포 안내의 글만 바꾼다. 위 단독 배포 e2e는 고치기 전의 글로 돌았고 다시 돌리지 않았다. 이 절에 처음 적은 "PR의 CI가 `e2e-standalone`을 돈다"는 틀렸다. base가 `dev`인 PR에서 그 잡은 첫 스텝에서 시험 없이 성공하고, 시험은 base가 `main`인 PR과 `main` 푸시에서만 돈다(`ci.yml`의 `gate` 스텝. PR 789에서 4초 만에 통과했다). 이어받은 세션이 PR 본문의 같은 문장도 고쳤다.
+
+## PR 연 뒤의 인계
+
+- 셋째 커밋 `b90ed1f1`(위 리뷰 반영). pre-commit은 ruff 둘이 Skipped이고 나머지는 Passed였다(커밋 출력에서 본 것). 11분 걸렸다(18:08~18:19).
+- push하고 `dev`로 PR `njh6803/agent-os#789`를 열었다. CodeRabbit 요청 코멘트(`@coderabbitai review`)는 아직 남기지 않았다. 앱의 Auto-fix는 켜지 않았다.
+- 셋째 커밋 뒤에 `커밋 뒤` 인계 계기가 왔지만, 이 세션을 연 지시문이 같은 경계의 인계라 넘기지 않고 PR까지 이어 갔다.
+- 이 세션을 연 지시문은 "첫 커밋 뒤의 인계"의 것이고 그 뒤 사용자의 메시지는 없었다. 이 세션의 바꾸기 전 제목은 `feature/13-end-to-end-browser-test-and-deploy-guide`다.
+
+```
+다음 작업: .scratch/portal-login-admin/issues/13-end-to-end-browser-test-and-deploy-guide.md. 등록부터 사이트가 고르기까지 가는 브라우저 시험과 배포 안내(PR 반영부터)
+다음 단계: PR 반영·병합
+어디서: 새 세션. git worktree list에서 그 브랜치가 체크아웃된 자리를 찾아 워크트리면 EnterWorktree(path)로 들어가고 주 체크아웃이면 거기서 잇는다
+시작 프롬프트: /implement .scratch/portal-login-admin/issues/13-end-to-end-browser-test-and-deploy-guide.md
+브랜치: feature/13-end-to-end-browser-test-and-deploy-guide
+모델: Sonnet 5.6 / high. 2의 잇는 지시문
+읽을 것: docs/journal/2026-12-26-1714-login-server-e2e-and-deploy-guide.md의 "PR 연 뒤의 인계"
+이어받을 상태: 인계: PR 연 뒤. PR njh6803/agent-os#789를 열었고 merge.md 2(봇 회차)부터 한다. 첫 @coderabbitai review 코멘트도 남긴다. 일지의 "PR 연 뒤의 인계" 절은 커밋하지 않았고 이어 써서 커밋한다. 일지는 docs/journal/2026-12-26-1714-login-server-e2e-and-deploy-guide.md. 무거운 실행(커밋, 시험 파일 하나, e2e, 변이)은 "커밋 실패 중재 처리" 세션(local_617377f8-ccf1-44d9-96f4-1f02ffebb2a0)에 "슬롯 요청"을 보내 신호를 받고 돌린 뒤 "슬롯 반납"을 보낸다. 공용 agent-os-test-postgres 컨테이너는 내리지 않는다. 병합은 이 워크트리 사본의 .claude/skills/next-session/merge.md의 "워크트리에서 병합할 때"를 Read로 열어 따른다
+확인할 선행 조건: 없음
+이번 요청 범위: PR과 병합까지
+```
+
+open-session을 부른다 2026-12-26T09:20:57Z
+
+## PR 789 봇 회차 (이어받은 세션)
+
+이 세션을 연 지시문은 위 "PR 연 뒤의 인계"의 것이고, 그 뒤 사용자의 메시지는 없었다.
+
+`@coderabbitai review`를 남기고 `tools/wait_ci.py`로 기다렸다. 그 도구는 `title` 검사가 취소돼 "끝: 실패 title"로 끝났지만, 같은 이름의 뒤 실행은 성공이었다(`gh run list --workflow pr-title.yml`의 출력). 나머지 검사는 `llm`(SKIPPED) 말고 모두 SUCCESS였다(대기 도구의 출력). 첫 회차 지적은 셋이고 모두 고쳤다.
+
+- [Minor, CodeRabbit] 배포 안내가 함께 로그아웃을 지금 되는 것처럼 적었다. `/portal/logout/<항목>`은 `web/apps/portal/server/paths.ts`에 주소의 틀로만 있다(grep으로 읽은 것, 요청을 보내 보지는 않았다). "회사의 로그인이 서는 판부터 됩니다"를 더했다.
+- [Minor, CodeRabbit] 이 일지의 "PR의 CI가 `e2e-standalone`을 돈다". 위 "PR 직전 리뷰" 절에서 고쳤다.
+- [Minor, claude-review] `siteFileToml`의 자리 인자 `undefined`. 셀프 리뷰에서는 남겼으나, 다섯째 인자를 이 PR이 더했으므로 `{ requestChars, extraIssuers }` 옵션 객체로 바꿨다. `pnpm -C web typecheck`, `lint`, `format` 통과(각 명령의 출력).
+
+단독 배포 e2e는 이 고침 뒤에도 다시 돌리지 않았다. `web/packages/e2e-standalone`의 `.ts`에서 `README`를 grep하면 주석 한 줄만 나온다(읽지 않는다는 것은 이 grep에서 본 어림이다).
+
+화면 코드 훅이 `sync-design-system 확인`을 다시 요청했다. 고친 것이 e2e 시험 준비 파일뿐이고 화면을 더 고치지 않아 부르지 않았다. `merge.md`가 말하는 `/pr-feedback`은 부르지 않고 같은 걸음을 손으로 밟았다.
+
+`src/`를 바꾸지 않아 로컬 모델 시험은 해당하지 않는다.
+
+## 회고
+
+후보 일곱. 승인 넷(이 세션에서 반영 하나, 대기열 셋), 기각 셋, 넘김 없음.
+
+- **승인, 고침, 이 세션에서 반영.** 앞 세션이 일지와 PR 본문에 "CI의 `e2e-standalone`이 돈다"고 적었고 CodeRabbit이 잡았다. `CLAUDE.md`의 web 검증 줄이 base가 `main`일 때만 시험한다는 것을 말하지 않았다. 그 줄에 적었다(티켓의 `회고 반영` 줄). 같은 사실을 다른 길로 겨누는 열린 항목은 `standalone-e2e-inline-body-missed-contract-change`다.
+- **승인, 고침, 대기열.** `wait_ci`가 밀려 취소된 검사를 실패로 셌다 → `wait-ci-counts-superseded-cancelled-check`, 1회차.
+- **승인, 회차.** 리뷰 코멘트를 모으며 CodeRabbit 요약 코멘트까지 약 2.2만 자를 통째로 읽었다(큰 결과 알림이 적은 수) → `coderabbit-summary-read-whole`, 5회차. 그 항목의 처방(`wait_ci`의 통과 줄)은 지적이 없는 때만 덮는다. 지적이 있는 때는 `pr-feedback` 3단계의 일반 코멘트 명령이 봇의 요약 코멘트를 걸러야 한다. chore가 함께 본다.
+- **승인, 회차.** `merge.md`를 통째로 읽었다(약 2.4만 자) → `merge-md-read-whole-for-ticket-merge`, 23회차.
+- **기각.** `/pr-feedback`을 부르지 않았다: 같은 걸음을 밟았고 난 일이 없다.
+- **기각.** 배포 안내의 거짓 문장을 리뷰 셋(셀프, PR 직전, 봇)이 잡았다: 리뷰가 제 몫을 했고 손상이 없다.
+- **기각.** `siteFileToml`의 자리 인자: 리뷰가 제 몫을 했다.
+
+만료할 항목은 없었다(`queue_open_rows.py`의 출력).
+
+## 다음
+
+1. **출시 PR(dev→main).** 이 PR이 병합되면 portal-login-admin의 `끝` 줄이 dev에만 있게 된다. `next-session` 결정표의 출시 줄이다(`merge.md` "출시 PR").
+2. 그 뒤 **하네스 chore 배치.** 회차 5 이상인 열린 항목이 여럿이다(`uv run python tools/queue_open_rows.py --ref origin/dev`로 다시 센다).
+3. 기능 프론티어는 `portal-login`이다(`.scratch/plan.md`의 프론티어).

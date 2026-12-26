@@ -94,9 +94,12 @@ export function siteFileToml(
   origin: string,
   publicPem: string,
   agents: readonly string[],
-  requestChars?: number,
-  extraIssuers: readonly string[] = [],
+  options: {
+    readonly requestChars?: number | undefined;
+    readonly extraIssuers?: readonly string[];
+  } = {},
 ): string {
+  const { requestChars, extraIssuers = [] } = options;
   const limits =
     requestChars === undefined
       ? []

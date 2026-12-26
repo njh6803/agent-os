@@ -108,7 +108,9 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
     const siteFile = join(stack.work, "sites.toml");
     writeFileSync(
       siteFile,
-      siteFileToml(portalOrigin, key.publicPem, [...AGENTS], undefined, [LOGIN_SITE_ISSUER]),
+      siteFileToml(portalOrigin, key.publicPem, [...AGENTS], {
+        extraIssuers: [LOGIN_SITE_ISSUER],
+      }),
     );
 
     // `serve` 는 표의 판이 맞는 데이터베이스가 있어야 뜬다. 이 준비만의 데이터베이스를 만들어 표를 올리고 계정을 만든다.

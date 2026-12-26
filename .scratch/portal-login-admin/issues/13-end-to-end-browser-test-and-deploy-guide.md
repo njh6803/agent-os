@@ -30,3 +30,4 @@
 ### 검증
 
 - [x] `CLAUDE.md`의 검증 명령이 모두 초록이다. 위젯 관리 화면 e2e를 친다. 배포 안내를 고쳤으므로 단독 배포 e2e도 친다
+- [x] 회고 반영: `CLAUDE.md`의 web 검증 줄에 단독 배포 e2e가 base가 main인 PR과 main 푸시에서만 시험한다는 것을 적었다, 일지 `2026-12-26-1714-login-server-e2e-and-deploy-guide.md`
