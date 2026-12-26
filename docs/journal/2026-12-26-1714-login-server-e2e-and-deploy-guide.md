@@ -149,3 +149,14 @@ open-session을 부른다 2026-12-26T08:39:11Z
 - `pnpm -C web visual:widget-admin`: 148 통과(3.8분)
 
 첫 커밋에서 Skipped였던 ruff는 손으로 돌렸다. `uv run ruff check .`와 `uv run ruff format --check .` 모두 통과했다. 티켓 28·32를 표시하고 `Status`를 `done`으로 바꿨다. 이 세션을 연 지시문은 위 "첫 커밋 뒤의 인계"의 것이고, 그 뒤 사용자의 메시지는 없었다.
+
+## PR 직전 리뷰
+
+`coderabbit-review` 서브에이전트. CodeRabbit CLI 0.7.5는 `review_completed`, 지적 0건, 파일 18개였고 `Seat: not assigned`였다(서브에이전트의 보고). 아래 넷은 CLI가 아니라 서브에이전트가 배포 안내의 문장을 코드와 대 보고 낸 것이다. 본 세션이 `lib/site-form/fill.ts`와 `components/molecules/LoginServerField.tsx`를 읽어 판정했고 넷 모두 유효로 고쳤다.
+
+- [Major] 함께 로그아웃의 조건을 부르는 방법 하나로만 적었다. 로그아웃 주소도 로그인 서버의 것이어야 한다(`.scratch/portal-login/spec.md`의 끝점 표를 읽은 것. 아직 지어지지 않았다). 두 조건을 적었다.
+- [Minor] 화면이 방법을 맞춰 주지 않는 경우가 괄호의 하나만이 아니었다(고른 뒤에 로그인 서버의 로그아웃 설정을 바꾼 경우). 위와 함께 고쳤다.
+- [Minor] 주소를 채우지 못하는 때가 있다. 칸 아래에 까닭이 나온다는 문장을 더했다.
+- [Minor] 옛 화면의 저장이 새 것을 가리키는 범위를 "그 로그인 서버를 아직 쓰지 않던 사이트"로 바로잡았다(명세의 "그 항목을 쓰지 않던 사이트").
+
+이 고침은 배포 안내의 글만 바꾼다. 위 단독 배포 e2e는 고치기 전의 글로 돌았고 다시 돌리지 않았다(PR의 CI가 `e2e-standalone`을 돈다).
