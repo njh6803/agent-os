@@ -17,7 +17,7 @@ type SiteListProps = Parameters<typeof SiteList>[0];
 function SitesScreen(props: SiteListProps) {
   return (
     <WidgetAdminFrame
-      nav={<WidgetAdminNav portalLink="https://visit.example.com/portal/" />}
+      nav={<WidgetAdminNav path="/sites" portalLink="https://visit.example.com/portal/" />}
       account={<AccountMenu name="ops-lead" adminLink="https://admin.example.com:8443/" />}
     >
       <SiteList {...props} />

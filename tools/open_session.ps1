@@ -3,7 +3,7 @@
 # 옮기지 못한 슬래시 명령은 앱이 `/` 를 전각으로 바꿔 넣으므로 보내기 전에 멈추고(`held=`) 사람이 고쳐 보낸다.
 #
 # `send`: 딥링크 `claude://code/new?q=<프롬프트>`로 프롬프트가 채워진 새 세션 화면을 열고 접근성
-# 트리(UI Automation)의 "보내기"를 호출한다. `split`: 사이드바 행 메뉴 "다음에서 열기 → 분할 보기".
+# 트리(UI Automation)의 "보내기"를 호출한다. `split`: 사이드바 행의 옵션 메뉴 "다음에서 열기 → 분할 보기". `focus`: 그 행의 링크.
 # 왜 이 둘인지(자동 제출 파라미터가 없고 배치 도구가 거부한다)와 실측은 일지 2026-09-21 open-session.
 # 지시문에 `모델: <모델 메뉴의 이름> / <low|medium|high|xhigh|max>` 줄이 있으면 보내기 전에 입력창의 모델과 노력을 그대로
 # 고르고(`Set-ComposerModel`), 보낸 뒤 새 세션 화면의 모델과 노력 기본값을 고르기 전으로 되돌린다(`Restore-DraftDefaults`).
@@ -54,14 +54,24 @@ public static class OpenSessionKeys {
 $Auto = [System.Windows.Automation.AutomationElement]
 $Scope = [System.Windows.Automation.TreeScope]
 $Types = [System.Windows.Automation.ControlType]
+$Walker = [System.Windows.Automation.TreeWalker]::ControlViewWalker
+
+# 데스크톱 앱의 창인지. 앱 19.39161.7.0 은 창 이름이 `<보고 있는 세션 제목> — Claude` 였고 그 창의 주인 프로세스 이름이
+# `claude` 였다(2026-12-22, UIA 최상위 창 목록을 손으로 봤다). 그 앞의 판은 이름이 `Claude` 였다. 이름만 보면 끝이 같은 다른
+# 프로그램의 창도 잡혀 프로세스 이름을 함께 본다.
+function Test-ClaudeWindow([string] $name, [string] $processName) {
+    return $processName -eq 'claude' -and ($name -ceq 'Claude' -or $name.EndsWith(' — Claude', [StringComparison]::Ordinal))
+}
 
 function Get-ClaudeWindow {
     $root = $Auto::RootElement
     $wins = $root.FindAll($Scope::Children, [System.Windows.Automation.Condition]::TrueCondition)
-    $found = @($wins | Where-Object { $_.Current.Name -eq 'Claude' })
+    $found = @($wins | Where-Object {
+            Test-ClaudeWindow $_.Current.Name (Get-Process -Id $_.Current.ProcessId -ErrorAction SilentlyContinue).ProcessName
+        })
     if ($found.Count -eq 0) { throw 'Claude 창을 찾지 못했다. 데스크톱 앱이 떠 있어야 한다.' }
     # 창이 둘이면 아무 창이나 골라 그 창에 보내기·신뢰·분할이 들어간다. 조용히 틀리지 않게 멈춘다.
-    if ($found.Count -gt 1) { throw "이름이 'Claude'인 창이 $($found.Count)개다. 팝아웃 창을 닫고 다시 돌린다." }
+    if ($found.Count -gt 1) { throw "Claude 앱의 창이 $($found.Count)개다. 팝아웃 창을 닫고 다시 돌린다." }
     return $found[0]
 }
 
@@ -84,6 +94,7 @@ function Invoke-PatternTimed($el, [string] $action, [int] $timeoutSec = 8) {
             'expand' { $e.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Expand() }
             'collapse' { $e.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Collapse() }
             'select' { $e.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select() }
+            'invoke' { $e.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke() }
         }
         'ok'
     }
@@ -96,6 +107,12 @@ function Invoke-PatternTimed($el, [string] $action, [int] $timeoutSec = 8) {
         if ($failed) { return "$action-error: $($failed[0])" }
         return $out
     } finally { Remove-Job $job -Force }
+}
+
+# 패턴 호출이 듣지 않으면(오류, 8초 넘김) 무엇을 하다 그랬는지를 말하고 던진다.
+function Use-Pattern($el, [string] $action, [string] $what) {
+    $got = Invoke-PatternTimed $el $action
+    if ($got -ne 'ok') { throw "${what}: $action 가 듣지 않았다($got)." }
 }
 
 function Find-ByName($win, [string[]] $names, $type) {
@@ -121,13 +138,16 @@ function Wait-For([scriptblock] $probe, [string] $what, [int] $Seconds = $Timeou
     throw "${Seconds}초 안에 $what 을(를) 찾지 못했다."
 }
 
-# 마우스를 쓰지 않는다. 사용자가 마우스를 움직이는 중에도 돌아야 한다. Invoke 를 지원하는 요소
-# ("분할 보기", "보내기")는 Invoke 로, 아니면(행 옵션 버튼, "다음에서 열기") 포커스를 주고 키를
-# 보낸다(Enter, 하위 메뉴는 →). 키는 포커스된 요소로만 간다. ExpandCollapse 는 쓰지 않는다.
-# 실측에서 호출이 돌아오지 않고 멈춘 적이 있다(일지 2026-09-21 open-session).
-function Press-Element($el, [string] $key = '{ENTER}') {
+# 앞에 있는 창으로 키를 보낸다. 이 스크립트에서 SendKeys 를 부르는 자리는 여기 하나다. 시험이 이 함수를 가짜로 바꿔, 시험을 돌리는
+# PC 의 앞에 있는 창(도는 세션일 수 있다)에 진짜 키가 가지 않게 한다.
+function Send-Key([string] $key) { [System.Windows.Forms.SendKeys]::SendWait($key) }
+
+# `send` 가 보내기 버튼을 누른다. 마우스를 쓰지 않는다. 사용자가 마우스를 움직이는 중에도 돌아야 한다. Invoke 를 먼저 부르고, 듣지
+# 않으면 포커스를 주고 Enter 를 보낸다. 키는 요소가 아니라 앞에 있는 창으로 간다(Send-Key). 포커스를 주고 키를 보내는 사이에 사람이
+# 다른 창을 누르면 그 창에 들어간다. 그래서 `split`·`focus` 는 이 함수를 쓰지 않고 패턴만 쓴다(Use-Pattern).
+function Press-Element($el) {
     try { $el.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke(); Start-Sleep -Milliseconds 600; return 'invoke' } catch {}
-    # 이름을 바꾼 직후에는 사이드바가 다시 그려지는 사이라 SetFocus 가 빈 메시지로 던진다. 짧게 다시 시도한다.
+    # 화면이 다시 그려지는 사이에는 SetFocus 가 빈 메시지로 던진다(이름을 바꾼 직후의 사이드바에서 봤다). 짧게 다시 시도한다.
     # ScrollIntoView 도 Expand 처럼 돌아오지 않은 적이 있어 부르지 않는다. 실측에서 통한 호출만 쓴다.
     $focused = $false
     for ($i = 0; $i -lt 5 -and -not $focused; $i++) {
@@ -135,9 +155,9 @@ function Press-Element($el, [string] $key = '{ENTER}') {
     }
     if (-not $focused) { throw "요소 '$($el.Current.Name)'에 포커스를 줄 수 없다." }
     Start-Sleep -Milliseconds 300
-    [System.Windows.Forms.SendKeys]::SendWait($key)
+    Send-Key '{ENTER}'
     Start-Sleep -Milliseconds 600
-    return "key:$key"
+    return 'key:{ENTER}'
 }
 
 # `-PromptFile` 은 새 세션의 입력창에 그대로 실려 가는 파일이다. 경로를 검사하지 않으면 `.env` 같은 파일을 실어 보내는 호출이
@@ -298,6 +318,8 @@ function Send-Prompt {
     # 메뉴의 폴더 하위 메뉴에서 읽는다. 그것도 못 읽으면 까닭을 멈춤 문구에 덧붙이고 보내지 않는다.
     # 멈춘 호출이 있으면(Invoke-PatternTimed 가 시간을 넘겨 스레드를 남겼다) 다시 펼치지 않는다. 남은 호출 위에 또 부르면 같은 곳에서 또 멈춘다.
     $menuNote = ''
+    # 메뉴를 처음 만지기 전의 지시문. 아래에서 메뉴를 만질 때마다 이것과 견준다. 도중에 다시 읽으면 그 전에 바뀐 글이 기준이 된다.
+    $kept = Get-EditValue $box
     for ($i = 0; $i -lt 2 -and $shown.Count -eq 0; $i++) {
         if ($i -gt 0) { Start-Sleep -Milliseconds 500 }
         $menuNote = ''
@@ -310,7 +332,7 @@ function Send-Prompt {
     }
     $pickNote = if ($pick) { " 모델은 아직 고르지 않았다. 보내기 전에 모델 버튼에서 지시문의 모델 줄대로 '$($pick.Model) / $($pick.Effort)' 도 고른다." } else { '' }
     # 메뉴를 열고 닫는 동안 지시문이 든 입력창이 바뀌었으면 보내지 않는다. 읽기는 패턴만 쓰고 키를 보내지 않지만 확인은 싸다.
-    if (-not (Test-Needle (Get-EditValue $box) $needle)) { throw "폴더를 읽는 사이 입력창의 지시문이 바뀌었다. 보내지 않았다. 사람이 입력창을 본다.$pickNote" }
+    if (-not (Test-PromptKept $kept (Get-EditValue $box) $needle)) { throw "폴더를 읽는 사이 입력창의 지시문이 바뀌었다. 보내지 않았다. 사람이 입력창을 본다.$pickNote" }
     $mismatch = Get-FolderMismatch $shown $Folder
     if ($mismatch -and $menuNote) { $mismatch += $menuNote }
     # 화면에서 폴더를 읽었는데 -Folder 가 아니면 환경 버튼으로 -Folder 를 고르고 다시 읽는다. 폴더를 읽지 못했으면(앱이 화면의 모양을
@@ -330,6 +352,8 @@ function Send-Prompt {
     }
     if ($mismatch -and $pick) { $mismatch += $pickNote }
     if ($mismatch) { throw $mismatch }
+    # 폴더를 고쳐 골랐으면 환경 메뉴를 또 만졌고 입력창도 다시 찾았다. 그 입력창의 글도 견준다.
+    if (-not (Test-PromptKept $kept (Get-EditValue $box) $needle)) { throw "폴더를 고르는 사이 입력창의 지시문이 바뀌었다. 보내지 않았다. 사람이 입력창을 본다.$pickNote" }
     "folder=$($shown -join ', ')"
 
     # 모델 줄은 아래 `held=` 보다 먼저 고른다. `held=` 면 사람이 첫 글자만 고쳐 보내므로, 그때도 첫 턴이 줄의 값으로 돈다.
@@ -341,7 +365,7 @@ function Send-Prompt {
             $draft = Read-DraftDefaults $box
             Set-ComposerModel $win $box $pick $draft
             # 메뉴를 여닫는 키가 입력창에 닿지 않았는지 본다. 지시문이 바뀌었으면 보내지 않는다.
-            if (-not (Test-Needle (Get-EditValue $box) $needle)) { throw '모델을 고르는 사이 입력창의 지시문이 바뀌었다. 보내지 않았다. 사람이 입력창을 본다.' }
+            if (-not (Test-PromptKept $kept (Get-EditValue $box) $needle)) { throw '모델을 고르는 사이 입력창의 지시문이 바뀌었다. 보내지 않았다. 사람이 입력창을 본다.' }
         }
 
         # 앱은 링크로 온 슬래시 명령을 그대로 실행하지 않는다. 첫 `/` 를 전각 `／`(U+FF0F)로 바꿔 넣어,
@@ -412,6 +436,13 @@ function Test-Needle([string] $s, [string] $needle) {
     return [bool]($s -and (Normalize-Slash $s).StartsWith($needle))
 }
 
+# 메뉴를 만지기 전과 뒤의 입력창 글이 글자까지 같은가. 앞머리(Test-Needle)만 보면 둘째 줄이 바뀌거나 끝에 글자가 더해져도 그대로
+# 보낸다(rag-engine PR 230 의 CodeRabbit). 읽지 못한 글과 처음부터 지시문이 아니던 글도 그대로가 아니다. `-ceq` 는 보이지 않는
+# 글자의 차이를 놓칠 수 있어 Ordinal 로 견준다. 순수하다.
+function Test-PromptKept([string] $before, [string] $after, [string] $needle) {
+    return (Test-Needle $before $needle) -and [string]::Equals($before, $after, [StringComparison]::Ordinal)
+}
+
 # 지시문이 든 입력창. 이름은 로케일에 따르므로 이름이 아니라 값으로 고른다. 값을 못 읽는 요소는 후보가 아니다.
 function Find-PromptBox($win, [string] $needle) {
     $editCond = New-Object System.Windows.Automation.PropertyCondition($Auto::ControlTypeProperty, $Types::Edit)
@@ -445,7 +476,7 @@ function Find-EnabledSendButton($win) {
 # 높음, 엑스트라, 최대 3.5× 이상 사용량, Ultracode. .scratch/harness/probes/composer_effort_labels.ps1, 2026-10-16). Ultracode 는
 # 고르지 않는다.
 # 줄 머리에서 시작하는 줄만 본다. 지시문 형식은 불릿이나 인용 없이 줄 머리이고, 다른 칸의 글 속 `모델:` 은 줄이 아니다.
-# 결정표의 칸(`Opus 5.5 / xhigh`)을 그대로 옮긴 줄도 읽도록 백틱을 벗긴다(hook_prompt_directive 가 `브랜치:` 값에서 하는 것과 같다).
+# 결정표의 칸(`Opus 5.6 / xhigh`)을 그대로 옮긴 줄도 읽도록 백틱을 벗긴다(hook_prompt_directive 가 `브랜치:` 값에서 하는 것과 같다).
 function Get-EffortSteps { return @('low', 'medium', 'high', 'xhigh', 'max') }
 
 # 노력 칸의 이름(앱 2.37337.1.0, 한국어). Get-EffortSteps 와 차례가 같다. 입력창의 모델 버튼은 이 이름을 자식 Text 로 보이고
@@ -470,7 +501,7 @@ function Split-ComposerTexts([string[]] $texts) {
     return [pscustomobject]@{ Model = $parts[0]; EffortLabel = $parts[-1] }
 }
 
-# 메뉴 항목의 이름이 그 칸인지. 이름이 같거나 이름 뒤에 공백과 덧붙임이 온다(`Sonnet 5.5 기본값`, `중간 추천`).
+# 메뉴 항목의 이름이 그 칸인지. 이름이 같거나 이름 뒤에 공백과 덧붙임이 온다(`Sonnet 5.6 기본값`, `중간 추천`).
 function Test-NameShows([string] $name, [string] $label) {
     return [bool]($name -and ($name -ceq $label -or $name.StartsWith("$label ", [StringComparison]::Ordinal)))
 }
@@ -571,6 +602,12 @@ function Find-FolderByName($win, $type, [string] $name) {
     return $null
 }
 
+# 체크 상자의 상태 하나를 항목으로 바꾼다. 꺼졌다고 읽힌 것만 꺼진 항목이다. 켜짐도 꺼짐도 아닌 상태(Indeterminate)는 켜졌는지
+# 모르는 것이라 `Unread` 로 둔다. 앱이 폴더 항목에 이 상태를 내는 것을 본 적은 없다. 순수하다.
+function New-FolderMenuItem([string] $help, [string] $state) {
+    return [pscustomobject]@{ Help = $help; Checked = ($state -eq 'On'); Unread = ($state -notin @('On', 'Off')) }
+}
+
 # 폴더 하위 메뉴의 항목(CheckBox)을 `Help`·`Checked` 로 읽는다. 읽지 못한 항목은 빼지 않고 `Unread` 로 표시한다(다시 그려지는 중일 수
 # 있다. 빼면 켜진 폴더가 둘인데 하나만 읽은 채 통과한다. Select-CheckedFolderPaths 가 이를 빈 값으로 멈춘다).
 function Read-FolderMenuItems($menu) {
@@ -578,9 +615,39 @@ function Read-FolderMenuItems($menu) {
     return @($menu.FindAll($Scope::Descendants, $boxCond) | ForEach-Object {
         try {
             $state = $_.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Current.ToggleState
-            [pscustomobject]@{ Help = $_.Current.HelpText; Checked = ($state -eq 'On'); Unread = $false }
+            New-FolderMenuItem $_.Current.HelpText $state
         } catch { [pscustomobject]@{ Help = $null; Checked = $false; Unread = $true } }
     })
+}
+
+# 버튼이 연 메뉴를 접고, 닫힌 것을 확인했으면 $true 를 준다. 약 3초 본다(접기가 돌아오지 않으면 Invoke-PatternTimed 의 제한 8초가 더
+# 든다). 메뉴가 열렸는지는 버튼의 펼침 상태로 보고, 접을 때 키를 쓰지 않는다. 버튼의 상태를 읽지 못하면 접힌 것으로 치지 않고, 앱이
+# 버튼을 다시 그렸을 수 있어 $findAgain 으로 새로 찾아 다음 회차에 다시 본다. $gone 은 버튼이 접힌 뒤에도 더 볼 것이 있을 때 그것이
+# 사라졌는지다. 접기는 한 번만 부른다. 화면의 상태가 늦게 바뀌면 이미 접힌 메뉴에 또 부르게 되는데, 그때 앱이 어떻게 하는지는 모른다.
+# 그래서 접기가 실패하면(상태를 읽은 뒤 앱이 버튼을 다시 그린 것이 그 예다) 다시 접지 않고, 버튼이 펼쳐진 것으로 읽히는 동안은 $true 를 주지 않는다.
+function Close-ButtonMenu($button, [scriptblock] $findAgain, [scriptblock] $gone) {
+    $asked = $false
+    for ($i = 0; $i -lt 10; $i++) {
+        try {
+            $state = Get-ExpandState $button
+            if ($state -eq 'Expanded' -and -not $asked) {
+                $asked = $true
+                Invoke-PatternTimed $button 'collapse' | Out-Null
+            }
+            if ($state -eq 'Collapsed' -and (& $gone)) { return $true }
+        } catch {
+            try { $again = & $findAgain; if ($again) { $button = $again } } catch { }
+        }
+        Start-Sleep -Milliseconds 300
+    }
+    return $false
+}
+
+# 환경 메뉴를 접는다. 접힌 메뉴가 트리에서 사라졌는지까지 본다(읽은 직후에 본 회차에서 하위 메뉴 요소가 남아 있었다. 프로브의
+# menu-closed=False). 환경 버튼의 상태도 함께 보는 것은, 하위 메뉴 펼치기가 실패해 하위 메뉴가 없고 접기도 실패하면 환경 메뉴가 열린
+# 채 닫힘이 되기 때문이다.
+function Close-FolderMenu($win, $box, $button) {
+    return Close-ButtonMenu $button { Find-ComposerButton $box '환경:' } { -not (Find-FolderByName $win $Types::Menu '폴더') }
 }
 
 # 환경 버튼 → `폴더` 항목 → 켜진 폴더 항목의 도움말. 펼침은 시간을 끊어 부르고(Invoke-PatternTimed) 던지는 길에서도 접는다. 못 읽으면
@@ -590,7 +657,7 @@ function Read-ShownFoldersFromMenu($win, $box) {
     if (-not $button) { throw "입력창 묶음에서 '환경:' 버튼을 찾지 못했다." }
     $opened = Invoke-PatternTimed $button 'expand'
     $closed = $false
-    $notClosed = "환경 메뉴의 '폴더' 하위 메뉴가 접은 뒤에도 약 3초 기다려도 사라지지 않았다. 열린 메뉴 위에서 이어 가지 않는다."
+    $notClosed = '환경 메뉴가 사라지지 않았다(약 3초 동안 닫힌 것을 확인하지 못했다). 열린 메뉴 위에서 이어 가지 않는다.'
     try {
         try {
             if ($opened -ne 'ok') { throw "환경 메뉴를 펼치지 못했다($opened)." }
@@ -603,13 +670,7 @@ function Read-ShownFoldersFromMenu($win, $box) {
             } "'폴더' 하위 메뉴의 항목(도움말이 있는 것)" 5
             $paths = @(Select-CheckedFolderPaths (Read-FolderMenuItems $menu))
         } finally {
-            if (Test-Expanded $button) { Invoke-PatternTimed $button 'collapse' | Out-Null }
-            # 접힌 메뉴가 트리에서 사라질 때까지 기다린다. 읽은 직후에 본 회차에서 하위 메뉴 요소가 남아 있었다(프로브의 menu-closed=False).
-            for ($i = 0; $i -lt 10 -and -not $closed; $i++) {
-                # 부모 환경 버튼까지 접혔는지도 본다. 하위 메뉴 펼치기가 실패해 하위 메뉴가 없고 부모 접기도 실패하면 부모가 열린 채 닫힘이 된다.
-                try { if (-not (Find-FolderByName $win $Types::Menu '폴더') -and -not (Test-Expanded $button)) { $closed = $true; break } } catch { }
-                Start-Sleep -Milliseconds 300
-            }
+            $closed = Close-FolderMenu $win $box $button
         }
     } catch {
         # 읽다가 난 오류여도 메뉴가 남았으면 그 까닭을 앞세운다. Send-Prompt 가 그 위에서 메뉴를 다시 펼치지 않게 한다.
@@ -734,7 +795,7 @@ function Find-ComposerShowing($box, [string] $Model, [string] $EffortLabel) {
     return $button
 }
 
-# 모델 메뉴와 노력 하위 메뉴의 항목은 RadioButton 이고 이름 뒤에 덧붙임이 붙을 수 있다(`Sonnet 5.5 기본값`, `중간 추천`,
+# 모델 메뉴와 노력 하위 메뉴의 항목은 RadioButton 이고 이름 뒤에 덧붙임이 붙을 수 있다(`Sonnet 5.6 기본값`, `중간 추천`,
 # .scratch/harness/probes/composer_menu_tree.ps1). 그래서 Test-NameShows 로 고른다. 메뉴는 입력창 묶음이 아니라 창 전체에서
 # 찾는다. 한 번에 하나만 열려 있고, 방금 연 것이 그것이다.
 function Find-MenuRadio($win, [string] $label) {
@@ -766,8 +827,14 @@ function Select-ComposerModelItem($win, $box, [string] $model) {
     Wait-For { Find-ComposerShowing $box -Model $model } "'$model' 을 보이는 모델 버튼" 5 | Out-Null
 }
 
+# 펼침 상태. 읽지 못하면 던진다. 접혔는지 확인해야 하는 자리는 이것을 쓴다. Test-Expanded 는 읽지 못한 것도 펼쳐지지 않은 것으로
+# 답해, 접힌 것을 확인한 근거가 되지 못한다.
+function Get-ExpandState($el) {
+    return [string]$el.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Current.ExpandCollapseState
+}
+
 function Test-Expanded($el) {
-    try { return [bool]($el.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Current.ExpandCollapseState -eq 'Expanded') } catch { return $false }
+    try { return (Get-ExpandState $el) -eq 'Expanded' } catch { return $false }
 }
 
 function Find-EffortSubmenu($win) {
@@ -941,78 +1008,115 @@ function Set-Defaults {
     "defaults=$Model / $Effort$left"
 }
 
+# 제목이 $title 인 세션의 사이드바 행. 지금 없으면 $null 이다. 앱 19.39161.7 의 행은 이름 없는 묶음 하나이고, 그 안에 세션 링크
+# (`<제목> <상태>`, 상태가 없으면 `<제목>`)와 옵션 버튼(`<제목> 추가 옵션`)이 하나씩 있다. 옵션 버튼은 대개 링크와 나란히 있고, 묶음 하나
+# 더 안쪽에 있는 행도 있었다(열넷 가운데 하나. 마우스가 올라간 행은 아니었고, 무엇이 가르는지는 모른다). 그래서 두 단까지 올라가며 링크를 찾는다
+# (.scratch/harness/probes/sidebar_row_menu.ps1, 2026-12-24).
+# 이름이 `사이드바` 인 묶음 안에서만 찾는다. 대화 화면에도 옵션 버튼이 있고(제목 줄, 활동 패널), PR 줄은 링크(`<PR 제목>`)와 옵션
+# 버튼(`<PR 제목> 추가 옵션`)이 나란해 세션의 행과 모양이 같다. 그 이름의 묶음은 둘이고 앞의 것에는 행이 없어 모두 뒤진다(같은 프로브).
+# 링크의 이름은 상태가 수시로 바뀌고 `<제목> (인계함) …` 도 `<제목> ` 으로 시작하므로, 이름이 정확히 맞는 옵션 버튼에서 시작한다. 둘레에
+# 다른 링크가 있어도 행으로 치지 않게 링크의 이름도 본다.
+# 제목이 같은 행이 여럿이면(`<브랜치> (인계함)` 이 셋 있었다, 같은 날) 도는 세션 하나를 고르고, 하나로 가르지 못하면 던진다. 다른
+# 세션을 옆에 붙이거나 앞에 띄우느니 멈춘다. 가를 수 있게 되기를 기다릴지는 부르는 쪽이 정한다(Show-SessionRow 는 기다린다).
+# 읽다가 난 오류는 앱이 사이드바를 다시 그리는 중일 수 있어 $null 이다. 읽은 행만으로 고르면 여럿인 것을 하나로 볼 수 있다.
+# 못 보는 것: 제목이 같은 쉬는 세션이 하나만 보이면 그것이 행이다. 새 세션이 아직 이름을 붙이지 않은 때에 부르면 옛 세션을 고른다.
+# 화면의 말이 한국어가 아닌 앱에서는 행을 찾지 못한다. 다른 말의 이름은 본 적이 없어 넣지 않았다.
+function Find-SessionRow($win, [string] $title) {
+    $buttonCond = New-Object System.Windows.Automation.PropertyCondition($Auto::ControlTypeProperty, $Types::Button)
+    $nameCond = New-Object System.Windows.Automation.PropertyCondition($Auto::NameProperty, "${title} 추가 옵션")
+    $optionsCond = New-Object System.Windows.Automation.AndCondition($buttonCond, $nameCond)
+    $linkCond = New-Object System.Windows.Automation.PropertyCondition($Auto::ControlTypeProperty, $Types::Hyperlink)
+    $sidebarCond = New-Object System.Windows.Automation.PropertyCondition($Auto::NameProperty, '사이드바')
+    try {
+        $buttons = foreach ($sidebar in $win.FindAll($Scope::Descendants, $sidebarCond)) {
+            $sidebar.FindAll($Scope::Descendants, $optionsCond)
+        }
+        $rows = @(foreach ($options in $buttons) {
+                $link = $null
+                $around = $options
+                for ($up = 0; $up -lt 2 -and -not $link; $up++) {
+                    $around = $Walker.GetParent($around)
+                    $link = $around.FindAll($Scope::Children, $linkCond) | Where-Object {
+                        $_.Current.Name -ceq $title -or $_.Current.Name.StartsWith("${title} ", [StringComparison]::Ordinal)
+                    } | Select-Object -First 1
+                }
+                if (-not $link) { continue }
+                $running = $link.Current.Name.StartsWith("${title} 실행 중", [StringComparison]::Ordinal)
+                [pscustomobject]@{ Link = $link; Options = $options; Running = $running }
+            })
+    } catch { return $null }
+    if ($rows.Count -le 1) { return $rows | Select-Object -First 1 }
+    $busy = @($rows | Where-Object { $_.Running })
+    if ($busy.Count -eq 1) { return $busy[0] }
+    throw "사이드바에 제목이 '${title}'인 세션이 $($rows.Count)개이고 도는 세션이 $($busy.Count)개라 어느 것인지 가를 수 없다."
+}
+
+# 제목이 $title 인 세션의 행이 보이기를 $seconds 초까지 기다려, 그 링크를 눌러 메인 패널에 포커스로 띄운다(사이드바 행 클릭과 같다).
+# 새 세션은 첫 턴에 스스로 이름을 붙이므로(hook_prompt_directive) 행이 그 제목이 되기까지 기다린다. 그 전에는 제목이 같은 쉬는
+# 세션들만 보일 수 있어, 하나로 가르지 못하는 동안에도 기다린다. 끝까지 가르지 못하면 그 까닭을 던진다.
+function Show-SessionRow($win, [string] $title, [int] $seconds) {
+    $seen = @{ Unclear = $null }
+    $probe = {
+        $seen.Unclear = $null
+        try { Find-SessionRow $win $title } catch { $seen.Unclear = $_ }
+    }
+    $row = try { Wait-For $probe "사이드바 행 '${title}'" $seconds } catch { throw ($seen.Unclear ?? $_) }
+    Use-Pattern $row.Link 'invoke' "사이드바 행 '${title}'"
+}
+
+# 행 옵션 버튼의 메뉴가 펼쳐져 있으면 접는다. Esc 로 접지 않는다. Esc 는 앞에 있는 창으로 가고, 메뉴가 없으면 앞에 있는 세션의 도는
+# 턴을 끊을 수 있다(대기열 open-session-split-interrupts-new-session). 메뉴가 있는지를 메뉴 항목의 이름으로 보지 않는 것은 앱이
+# 이름을 바꾸면 열린 메뉴를 놓치기 때문이다. 이 버튼은 메뉴를 열기 전과 접은 뒤에 `Collapsed`, 메뉴가 열린 동안에 `Expanded` 로
+# 읽혔고, 접기 하나로 하위 메뉴까지 사라졌다(sidebar_row_menu.ps1 -Open 네 회차, 2026-12-24).
+# 못 보는 것: 메뉴가 열렸는데 버튼이 `Collapsed` 로 읽히면 닫힌 것으로 친다.
+function Close-RowMenu($win, $button, [string] $title) {
+    return Close-ButtonMenu $button { (Find-SessionRow $win $title).Options } { $true }
+}
+
+# 세션을 옆 패널에 붙인다. 단계마다 패턴으로만 누르고 키를 보내지 않는다. 키는 앞에 있는 창으로 가고, 이 메뉴에는 `보관` 과 `삭제` 도
+# 있다. 펼치기 패턴은 2026-09-21 의 판에서 돌아오지 않은 적이 있어(그날의 일지 open-session) Invoke-PatternTimed 가 8초에 끊는다.
+# 메인 패널이나 옆 패널에 이미 있는 세션의 하위 메뉴에는 `분할 보기` 가 없어, 세 번 시도한 뒤 포커스로 끝난다(2026-12-24 에 둘 다 손으로 봤다).
 function Split-Session {
     if (-not $Title) { throw 'split 에는 -Title 이 필요하다.' }
     $win = Get-ClaudeWindow
-    # `"$Title에"` 는 PowerShell 이 `$Title에` 라는 변수로 읽는다(한글이 변수 이름 문자다). 중괄호가 필수다.
-    # 메뉴는 사용자가 앱 안 다른 곳을 클릭하면 닫힌다. 열려 있는 시간을 짧게(단계마다 3초) 두고
-    # 세 번까지 다시 연다. 행은 시도마다 다시 찾는다. 다시 그려지면 앞서 잡은 요소가 무효다.
+    # 메뉴는 사용자가 앱 안 다른 곳을 클릭하면 닫힌다. 그래서 세 번까지 다시 연다. 행은 시도마다 다시 찾는다. 다시 그려지면 앞서
+    # 잡은 요소가 무효다.
     $last = $null
+    $menuLeft = ''
     # 화면이 방금 바뀌었으면 사이드바가 다시 그려지는 중이다. 잠깐 정착시킨다.
     Start-Sleep -Milliseconds 1000
     for ($attempt = 1; $attempt -le 3; $attempt++) {
+        $row = $null
         try {
-            $row = Wait-For { Find-ByName $win @("${Title}에 대한 더 많은 옵션", "More options for ${Title}") $Types::Button } "사이드바 행 '${Title}'의 옵션 버튼"
-            $how1 = Press-Element $row
-            $openIn = Wait-For { Find-ByName $win @('다음에서 열기', 'Open in') $Types::MenuItem } "'다음에서 열기' 메뉴" 6
-            $how2 = Press-Element $openIn '{RIGHT}'
-            $split = Wait-For { Find-ByName $win @('분할 보기', 'Split view') $Types::MenuItem } "'분할 보기' 메뉴" 6
-            $how3 = Press-Element $split
-            "split=$(Get-Date -Format HH:mm:ss.fff) attempt=$attempt via $how1,$how2,$how3"
+            $row = Wait-For { Find-SessionRow $win $Title } "사이드바 행 '${Title}'"
+            Use-Pattern $row.Options 'expand' '사이드바 행의 옵션 메뉴'
+            $openIn = Wait-For { Find-ByName $win @('다음에서 열기') $Types::MenuItem } "'다음에서 열기' 메뉴" 6
+            Use-Pattern $openIn 'expand' "'다음에서 열기'"
+            $split = Wait-For { Find-ByName $win @('분할 보기') $Types::MenuItem } "'분할 보기' 메뉴" 6
+            Use-Pattern $split 'invoke' "'분할 보기'"
+            "split=$(Get-Date -Format HH:mm:ss.fff) attempt=$attempt"
             return
         } catch {
             $last = $_
-            # 메뉴를 연 채로 다음 시도로 가지 않는다.
-            [System.Windows.Forms.SendKeys]::SendWait('{ESC}{ESC}')
-            Start-Sleep -Milliseconds 700
+            # 행을 찾지 못했으면 연 메뉴가 없으니 아무것도 하지 않고 다시 찾는다. 메뉴가 닫힌 것을 확인하지 못하면 그 위에서 다시
+            # 펼치지 않는다.
+            if ($row -and -not (Close-RowMenu $win $row.Options $Title)) {
+                $menuLeft = '연 메뉴가 닫힌 것을 확인하지 못했다. '
+                break
+            }
         }
     }
-    # 세 번 다 닫혔으면 옆 패널을 포기하고 그 세션 행을 눌러 메인 패널에 포커스로 띄운다.
-    $rowButton = $null
-    try { $rowButton = Find-RowByTitle $win $Title } catch {}
-    if (-not $rowButton) { throw "분할 메뉴가 세 번 닫혔고 행 '${Title}'도 못 찾았다. 새 세션은 열려 있다. 마지막 오류: $($last.Exception.Message)" }
-    $how = Invoke-Row $rowButton.Current.Name
-    if ($how -ne 'invoke') { throw "분할 메뉴가 세 번 닫혔고 행 '${Title}'도 누르지 못했다($how). 새 세션은 열려 있다." }
-    "focus=$(Get-Date -Format HH:mm:ss.fff) via $how (분할 메뉴가 세 번 닫혀 포커스로 대신했다: $($last.Exception.Message))"
-}
-
-# 세션 행을 눌러 메인 패널에 포커스로 띄운다(사이드바 행 클릭과 같다). 행 버튼은 키(Enter, Space)에
-# 반응하지 않고 Invoke 에만 반응한다. Invoke 는 돌아오지 않은 적이 있어 잡 안에서 8초 제한으로 부른다.
-function Invoke-Row([string] $rowName) {
-    $job = Start-Job -ScriptBlock {
-        param($name)
-        Add-Type -AssemblyName UIAutomationClient; Add-Type -AssemblyName UIAutomationTypes
-        $Auto = [System.Windows.Automation.AutomationElement]; $Scope = [System.Windows.Automation.TreeScope]
-        # Get-ClaudeWindow 와 같은 가드. 잡은 다른 런스페이스라 함수를 못 쓴다. 창이 둘이면 조용히 고르지 않는다.
-        $wins = @($Auto::RootElement.FindAll($Scope::Children, [System.Windows.Automation.Condition]::TrueCondition) | Where-Object { $_.Current.Name -eq 'Claude' })
-        if ($wins.Count -ne 1) { return "window-ambiguous:$($wins.Count)" }
-        $row = $wins[0].FindFirst($Scope::Descendants, (New-Object System.Windows.Automation.PropertyCondition($Auto::NameProperty, $name)))
-        if (-not $row) { return 'row-missing' }
-        $row.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
-        return 'invoke'
-    } -ArgumentList $rowName
-    try {
-        if (Wait-Job $job -Timeout 8) { return (Receive-Job $job) }
-        Stop-Job $job
-        return 'invoke-hung'
-    } finally { Remove-Job $job -Force }
-}
-
-# 사이드바 행 버튼. 이름은 "<상태> <제목>"("유휴 …", "실행 중 …", "#30 · 열기 …")이라 끝이 제목인 버튼을 찾는다.
-# 옵션 버튼은 "…에 대한 더 많은 옵션"이라 안 걸린다. 이름은 한 번만 읽는다(두 번 읽는 사이 요소가 바뀐 적이 있다).
-function Find-RowByTitle($win, [string] $title, [int] $seconds = 10) {
-    $rowCond = New-Object System.Windows.Automation.PropertyCondition($Auto::ControlTypeProperty, $Types::Button)
-    return Wait-For { $win.FindAll($Scope::Descendants, $rowCond) | Where-Object { try { $n = $_.Current.Name; $n -and $n.EndsWith(" ${title}") } catch { $false } } | Select-Object -First 1 } "행 '${title}'" $seconds
+    # 붙이지 못했으면 옆 패널을 포기하고 그 세션 행을 눌러 메인 패널에 포커스로 띄운다.
+    $why = "${menuLeft}마지막 오류: $($last.Exception.Message)"
+    try { Show-SessionRow $win $Title 10 }
+    catch { throw "옆 패널에 붙이지 못했고 앞에 띄우지도 못했다. $($_.Exception.Message) 새 세션은 열려 있다. $why" }
+    "focus=$(Get-Date -Format HH:mm:ss.fff) via invoke (옆 패널에 붙이지 못해 포커스로 대신했다. $why)"
 }
 
 function Focus-Session {
     if (-not $Title) { throw 'focus 에는 -Title 이 필요하다.' }
-    $win = Get-ClaudeWindow
-    # 새 세션은 첫 턴에 스스로 이름을 붙이므로(hook_prompt_directive) 행이 그 제목이 되기까지 기다린다.
-    $rowButton = Find-RowByTitle $win $Title $TimeoutSec
-    $how = Invoke-Row $rowButton.Current.Name
-    if ($how -ne 'invoke') { throw "행 '${Title}'을 누르지 못했다($how)." }
-    "focus=$(Get-Date -Format HH:mm:ss.fff) via $how"
+    Show-SessionRow (Get-ClaudeWindow) $Title $TimeoutSec
+    "focus=$(Get-Date -Format HH:mm:ss.fff) via invoke"
 }
 
 # 모니터가 꺼져 있으면 앱(Electron)이 창을 가려진 것으로 보고 그리지 않는다. 딥링크가 와도 새 세션 화면이
@@ -1127,10 +1231,11 @@ function Get-AppQuitMarker {
 # 되었다(셀프 리뷰, 2026-10-26 에 pwsh 로 손으로 봤다). `param` 안에 `$private:` 를 붙인 판도 샜고, 몸에 들어가기 전에
 # `Set-Variable -Option Private` 로 다시 매기니 막혔다.
 # 못 보는 것: 잠금을 놓은 뒤 새 세션 화면에 남은 지시문(`held=`, 폴더·모델 오류로 멈춰 사람이 보내기를 기다리는 화면)은 다음
-# 열기의 딥링크가 덮는다. `split`·`focus` 는 딥링크를 쏘지 않아 잠그지 않는다. 그 둘은 사이드바 행을 누르고(Invoke) 메뉴에
-# 포커스를 준 뒤 키(Enter, →, Esc)를 보내는데, 그것이 다른 열기의 새 세션 화면을 옮겨 놓거나 그 입력창에 키를 넣는지는 재지
-# 않았다. 잠금은 앞 열기가 놓자마자 기다리던 열기를 쏘게 해, 앞 열기를 부른 세션이 이어 거는 `split`·`focus` 가 뒤 열기와
-# 겹치는 차례를 만든다(PR 직전 bug-perf-review 가 코드를 읽어 짚었다. 겹친 회차는 세지 않았다). 이 잠금을 잡지 않고
+# 열기의 딥링크가 덮는다. `split`·`focus` 는 딥링크를 쏘지 않아 잠그지 않는다. `focus` 는 사이드바 행의 링크를 누르고, `split` 은
+# 행의 옵션 메뉴를 펼쳐 '분할 보기'를 누르며, 붙이지 못하면 `focus` 처럼 행의 링크를 누른다. 모두 패턴 호출이라 다른 열기의 입력창에
+# 키를 넣지 않는다. 다른 열기의 새 세션 화면을 옮겨 놓는지는 재지 않았다. 잠금은 앞 열기가 놓자마자 기다리던 열기를 쏘게 해, 앞
+# 열기를 부른 세션이 이어 거는 `split`·`focus` 가 뒤 열기와 겹치는 차례를 만든다(PR 직전 bug-perf-review 가 코드를 읽어 짚었다. 겹친
+# 회차는 세지 않았다). 이 잠금을 잡지 않고
 # 새 세션 화면을 쓰는 것과는 겨루지 않는다. 잠금을 모르는 옛 사본의 스크립트(다른 워크트리), 딥링크를 쏘는 진단 프로브
 # (`.scratch/harness/probes/` 의 `composer_*.ps1`·`probe_deeplink.ps1`), 사람의 클릭과 손으로 쓰는 글이 그 예다.
 $SendLockName = 'Global\agent-os-open-session'

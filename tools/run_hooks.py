@@ -31,9 +31,10 @@ bare 저장소를 origin 으로 두고 작업 브랜치가 origin/main 보다 �
 `${SCRATCH_WRITTEN_TRANSCRIPT}`·`${PROBES_READ_TRANSCRIPT}`(스크래치패드 스크립트를 Write 로 한
 번 쓴 트랜스크립트와, 그 뒤에 `.claude/rules/probes.md` 를 Read 로 연 기록이 더 있는 것),
 `${OVER_HANDOFF_TRANSCRIPT}`·`${UNDER_HANDOFF_TRANSCRIPT}`(마지막 모델 응답의 usage 가 인계 문턱을
-넘는 트랜스크립트와 넘지 않는 트랜스크립트), `${EMPTY_TEMP}`(표지를 쓸 빈 임시 폴더. 사례의 `env` 로
-`TEMP`·`TMP`·`TMPDIR` 에 준다 — 시스템 임시 폴더에 남은 표지로 발동 사례가 PC 마다 처음 한 번만
-지나지 않게),
+넘는 트랜스크립트와 넘지 않는 트랜스크립트), `${FAILED_HANDOFF_TRANSCRIPT}`(문턱을 넘고, 앞에서
+일지에 `인계 못함` 줄을 적은 Edit 가 있는 트랜스크립트), `${EMPTY_TEMP}`(표지를 쓸 빈 임시 폴더.
+사례의 `env` 로 `TEMP`·`TMP`·`TMPDIR` 에 준다 — 시스템 임시 폴더에 남은 표지로 발동 사례가 PC 마다
+처음 한 번만 지나지 않게),
 `${KOREAN_HEREDOC_45}`(한글 45줄 heredoc), `${RUFF_PROJECT}`(ruff 설정이 있는 임시 디렉터리 — 한글
 줄이 넘친 `long.py` 와 짧은 `short.py`), `${LOOSE_PY}`(같은 한글 줄을 ruff 설정 밖에 둔 파일 — 이
 저장소의 파일에 기대를 걸지 않는다), `${RAW_SEPARATOR}`(날것 U+2028 이 든 파일 — 표에는 그 문자를 둘
@@ -682,6 +683,9 @@ def create_fixtures(scratch: Path) -> dict[str, str]:
         ).as_posix(),
         "OVER_HANDOFF_TRANSCRIPT": _handoff_transcript(scratch, "over", 250_000).as_posix(),
         "UNDER_HANDOFF_TRANSCRIPT": _handoff_transcript(scratch, "under", 120_000).as_posix(),
+        "FAILED_HANDOFF_TRANSCRIPT": _handoff_transcript(
+            scratch, "failed", 250_000, _FAILED_NOTE_CALL
+        ).as_posix(),
         "EMPTY_TEMP": empty_temp.as_posix(),
         "KOREAN_HEREDOC_45": korean_heredoc,
         "RUFF_PROJECT": ruff_project.as_posix(),
@@ -812,12 +816,28 @@ def _scratch_written_transcript(scratch: Path, name: str, *, opened_rule: bool) 
     return path
 
 
-def _handoff_transcript(scratch: Path, name: str, tokens: int) -> Path:
+# 넘기려다 막힌 세션이 일지에 `인계 못함` 줄을 적은 도구 호출.
+_FAILED_NOTE_CALL: dict[str, JsonValue] = {
+    "type": "tool_use",
+    "id": "toolu_failed_note",
+    "name": "Edit",
+    "input": {
+        "file_path": "C:\\repo\\docs\\journal\\2026-12-23-0900-x.md",
+        "old_string": "## 다음",
+        "new_string": "인계 못함 셀프 리뷰 직전: 새 세션을 열지 못했다.\n\n## 다음",
+    },
+}
+
+
+def _handoff_transcript(
+    scratch: Path, name: str, tokens: int, first_call: dict[str, JsonValue] | None = None
+) -> Path:
     """마지막 모델 응답의 세 입력 토큰 합이 `tokens` 인 트랜스크립트. 인계 훅 둘이 읽는다.
 
     기록의 모양은 실제 트랜스크립트의 assistant 기록이다(usage 가 `message` 안에 있다. 이 저장소의
     트랜스크립트를 손으로 봤다, 일지 2026-10-16-63). 앞에 문턱을 넘는 응답을, 뒤에 도구 결과를
-    두어 마지막 응답만 센다는 것도 표의 사례가 지나게 한다."""
+    두어 마지막 응답만 센다는 것도 표의 사례가 지나게 한다. `first_call` 은 앞 응답이 낸 도구
+    호출이고, 없으면 뒤 응답과 같다. 한글은 실제 트랜스크립트처럼 이스케이프하지 않고 쓴다."""
     path = scratch / f"transcript-handoff-{name}.jsonl"
     records: list[dict[str, JsonValue]] = []
     for total in (900_000, tokens):
@@ -827,16 +847,19 @@ def _handoff_transcript(scratch: Path, name: str, tokens: int) -> Path:
             "cache_read_input_tokens": total - 1_002,
             "output_tokens": 300,
         }
+        call: dict[str, JsonValue] = {"type": "tool_use", "id": f"toolu_{total}", "name": "Bash"}
         message: dict[str, JsonValue] = {
             "id": f"msg_{total}",
             "model": "claude-opus-5-5",
-            "content": [{"type": "tool_use", "id": f"toolu_{total}", "name": "Bash"}],
+            "content": [first_call if first_call is not None and not records else call],
             "usage": usage,
         }
         records.append({"type": "assistant", "isSidechain": False, "message": message})
     records.append({"type": "user", "message": {"role": "user", "content": "ok"}})
     path.write_text(
-        "\n".join(json.dumps(record) for record in records) + "\n", encoding="utf-8", newline="\n"
+        "\n".join(json.dumps(record, ensure_ascii=False) for record in records) + "\n",
+        encoding="utf-8",
+        newline="\n",
     )
     return path
 

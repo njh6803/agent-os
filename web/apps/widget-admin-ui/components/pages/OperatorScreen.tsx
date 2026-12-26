@@ -12,6 +12,7 @@
 
 "use client";
 
+import { usePathname } from "next/navigation";
 import { type ReactNode, useState } from "react";
 import { useLinks } from "../../hooks/links";
 import { useOperatorLogin, type OperatorLogin } from "../../hooks/queries/operator";
@@ -32,6 +33,7 @@ export function OperatorScreen({ children }: { readonly children: ReactNode }) {
 
 function Door({ children }: { readonly children: ReactNode }) {
   const links = useLinks();
+  const path = usePathname();
   const { login: answered, recheck, rechecking } = useOperatorLogin();
   const held = useUnsavedHeld();
   // 이 탭에서 마지막으로 확인된 계정 이름. 바뀜을 붙잡아 두는 동안 계정 자리에 계속 보인다.
@@ -71,11 +73,11 @@ function Door({ children }: { readonly children: ReactNode }) {
         </EntryFrame>
       );
     case "checking":
-      return <WidgetAdminFrame nav={<WidgetAdminNav portalLink={portalLink} />} />;
+      return <WidgetAdminFrame nav={<WidgetAdminNav path={path} portalLink={portalLink} />} />;
     case "signed-in":
       return (
         <WidgetAdminFrame
-          nav={<WidgetAdminNav portalLink={portalLink} />}
+          nav={<WidgetAdminNav path={path} portalLink={portalLink} />}
           account={<AccountMenu name={login.name} adminLink={adminLink} />}
         >
           {children}

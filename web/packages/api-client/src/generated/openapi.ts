@@ -397,6 +397,112 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/evaluation-sets": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** List Sets */
+    get: operations["list_evaluation_sets"];
+    put?: never;
+    /** Create Set */
+    post: operations["create_evaluation_set"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/evaluation-sets/check": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Check File */
+    post: operations["check_evaluation_set_file"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/evaluation-sets/{set_id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Read Set */
+    get: operations["read_evaluation_set"];
+    /** Update Set */
+    put: operations["update_evaluation_set"];
+    post?: never;
+    /** Delete Set */
+    delete: operations["delete_evaluation_set"];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/evaluations": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** List Evaluations */
+    get: operations["list_evaluations"];
+    put?: never;
+    /** Start Evaluation */
+    post: operations["start_evaluation"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/evaluations/{evaluation_id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Read Evaluation */
+    get: operations["read_evaluation"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/evaluations/{evaluation_id}/items": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** List Items */
+    get: operations["list_evaluation_items"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/health": {
     parameters: {
       query?: never;
@@ -669,6 +775,7 @@ export interface components {
        */
       pause_index: number;
     };
+    AttemptFailureCause: components["schemas"]["FailureCause"] | ("not_started" | "cut_off");
     /**
      * Backup
      * @description 백업 볼륨의 행 하나. 성공한 백업이거나 만드는 중인 것이거나 실패의 기록이다.
@@ -1077,6 +1184,391 @@ export interface components {
       /** Violations */
       violations: components["schemas"]["Violation"][];
     };
+    /**
+     * Evaluation
+     * @description 평가 하나.
+     */
+    Evaluation: {
+      /** Agent */
+      agent: string;
+      /** Ahead */
+      ahead: number | null;
+      conditions: components["schemas"]["EvaluationConditions"];
+      /** Denied Tools */
+      denied_tools: components["schemas"]["EvaluationDeniedTool"][];
+      /** Failed Count */
+      failed_count: number;
+      /** Finished Count */
+      finished_count: number;
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string;
+      interruption: components["schemas"]["Interruption"] | null;
+      /** Model */
+      model: string;
+      /** Rounds */
+      rounds: number;
+      /**
+       * Set Id
+       * Format: uuid
+       */
+      set_id: string;
+      /** Set Name */
+      set_name: string;
+      /** Slot Count */
+      slot_count: number;
+      /**
+       * Started At
+       * Format: date-time
+       */
+      started_at: string;
+      /** Started By */
+      started_by: string;
+      state: components["schemas"]["EvaluationState"];
+      /** Version */
+      version: number;
+      /** Worker Running */
+      worker_running: boolean;
+    };
+    /**
+     * EvaluationAttemptRow
+     * @description 자리의 시도 하나. 실행을 시작하지 못했으면 `run_id`가 없다.
+     */
+    EvaluationAttemptRow: {
+      /** Attempt */
+      attempt: number;
+      failure_cause: components["schemas"]["AttemptFailureCause"] | null;
+      /** Failure Text */
+      failure_text: string | null;
+      /** Round */
+      round: number;
+      /** Run Id */
+      run_id: string | null;
+    };
+    /**
+     * EvaluationConditions
+     * @description 시작할 때 적은 조건.
+     */
+    EvaluationConditions: {
+      /** Agent Os Version */
+      agent_os_version: string | null;
+      /** Agent Version */
+      agent_version: string | null;
+      model_card: components["schemas"]["EvaluationModelCard"];
+      /** Model Id */
+      model_id: string | null;
+      /** Model Version */
+      model_version: string | null;
+    };
+    /**
+     * EvaluationDeniedTool
+     * @description 승인을 거부한 도구와 횟수.
+     */
+    EvaluationDeniedTool: {
+      /** Count */
+      count: number;
+      /** Tool */
+      tool: string;
+    };
+    /**
+     * EvaluationItem
+     * @description 평가 항목 하나. 에이전트에게 보낼 요청과 그 실행에 거는 검사다.
+     */
+    EvaluationItem: {
+      /**
+       * Evidence
+       * @default []
+       */
+      evidence: components["schemas"]["ExpectedEvidence"][];
+      /** Id */
+      id: string;
+      /** Request */
+      request: string;
+      /** Type */
+      type?: string | null;
+    };
+    /**
+     * EvaluationItemCounts
+     * @description 거르는 값마다의 항목 수.
+     */
+    EvaluationItemCounts: {
+      /** All */
+      all: number;
+      /** Failed */
+      failed: number;
+      /** Finished */
+      finished: number;
+      /** Remaining */
+      remaining: number;
+    };
+    /**
+     * EvaluationItemList
+     * @description 평가의 항목 목록.
+     */
+    EvaluationItemList: {
+      counts: components["schemas"]["EvaluationItemCounts"];
+      /** Items */
+      items: components["schemas"]["EvaluationItemRow"][];
+    };
+    /**
+     * EvaluationItemRow
+     * @description 항목의 줄. 검사 결과와 걸린 시간은 마지막으로 끝난 시도의 것이다.
+     */
+    EvaluationItemRow: {
+      /** Attempts */
+      attempts: components["schemas"]["EvaluationAttemptRow"][];
+      /** Duration Ms */
+      duration_ms: number | null;
+      evidence: components["schemas"]["EvidenceResult"] | null;
+      /** Evidence Count */
+      evidence_count: number;
+      /** Item Id */
+      item_id: string;
+      /** Request */
+      request: string;
+      /** Type */
+      type: string | null;
+    };
+    /**
+     * EvaluationList
+     * @description 도는 것과 기다리는 것 전부와 나머지의 한 쪽.
+     */
+    EvaluationList: {
+      /** Active */
+      active: components["schemas"]["EvaluationSummaryRow"][];
+      /** Evaluations */
+      evaluations: components["schemas"]["EvaluationSummaryRow"][];
+      /** Next Cursor */
+      next_cursor: string | null;
+      /** Total */
+      total: number;
+      /** Worker Running */
+      worker_running: boolean;
+    };
+    /**
+     * EvaluationModelCard
+     * @description 운영자가 모델카드를 보고 적는 값. 모두 비울 수 있다.
+     */
+    EvaluationModelCard: {
+      /** Gpu */
+      gpu?: string | null;
+      /** License */
+      license?: string | null;
+      /** Quantization */
+      quantization?: string | null;
+    };
+    /**
+     * EvaluationSetFile
+     * @description 검사할 평가 세트 파일의 글과 바탕으로 삼을 세트.
+     */
+    EvaluationSetFile: {
+      /** Set Id */
+      set_id?: string | null;
+      /** Text */
+      text: string;
+    };
+    /**
+     * EvaluationSetFileCheck
+     * @description 파일에서 읽어 낸 것. 저장하지 않았다.
+     */
+    EvaluationSetFileCheck: {
+      /** Item Count */
+      item_count: number;
+      /** Items */
+      items: components["schemas"]["EvaluationItem"][];
+      /** Problem Count */
+      problem_count: number;
+      /** Problems */
+      problems: components["schemas"]["SetFileProblemRow"][];
+      settings: components["schemas"]["EvaluationSetSettings"];
+      settings_from: components["schemas"]["SettingsSource"];
+    };
+    /**
+     * EvaluationSetList
+     * @description 평가 세트 전부. 새로 만든 것부터.
+     */
+    EvaluationSetList: {
+      /** Evaluation Sets */
+      evaluation_sets: components["schemas"]["EvaluationSetRow"][];
+    };
+    /**
+     * EvaluationSetRow
+     * @description 평가 세트의 줄.
+     */
+    EvaluationSetRow: {
+      /** Evaluation Count */
+      evaluation_count: number;
+      /** Has Reading */
+      has_reading: boolean;
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string;
+      /** Item Count */
+      item_count: number;
+      /** Name */
+      name: string;
+      /**
+       * Saved At
+       * Format: date-time
+       */
+      saved_at: string;
+      /** Saved By */
+      saved_by: string;
+      /** Version */
+      version: number;
+    };
+    /**
+     * EvaluationSetSave
+     * @description 바탕으로 삼은 판 번호와 이름, 저장할 이름과 설정과 항목 전체.
+     */
+    EvaluationSetSave: {
+      /** Base Name */
+      base_name: string;
+      /** Base Version */
+      base_version: number;
+      /** Items */
+      items: components["schemas"]["EvaluationItem"][];
+      /** Name */
+      name: string;
+      settings: components["schemas"]["EvaluationSetSettings"];
+    };
+    /**
+     * EvaluationSetSettings
+     * @description 평가 세트 설정.
+     */
+    EvaluationSetSettings: {
+      /**
+       * @default {
+       *       "document": "",
+       *       "source_line": "",
+       *       "text": "",
+       *       "title": "",
+       *       "tool": "",
+       *       "updated_at": ""
+       *     }
+       */
+      reading: components["schemas"]["ReadingRule"];
+    };
+    /**
+     * EvaluationSetVersion
+     * @description 평가 세트의 판 하나.
+     */
+    EvaluationSetVersion: {
+      /** Evaluation Count */
+      evaluation_count: number;
+      /** Has Reading */
+      has_reading: boolean;
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string;
+      /** Item Count */
+      item_count: number;
+      /** Items */
+      items: components["schemas"]["EvaluationItem"][];
+      /** Latest Version */
+      latest_version: number;
+      /** Name */
+      name: string;
+      /**
+       * Saved At
+       * Format: date-time
+       */
+      saved_at: string;
+      /** Saved By */
+      saved_by: string;
+      settings: components["schemas"]["EvaluationSetSettings"];
+      /** Version */
+      version: number;
+      /** Versions */
+      versions: components["schemas"]["EvaluationSetVersionRow"][];
+    };
+    /**
+     * EvaluationSetVersionRow
+     * @description 판 하나의 요약.
+     */
+    EvaluationSetVersionRow: {
+      /** Item Count */
+      item_count: number;
+      /**
+       * Saved At
+       * Format: date-time
+       */
+      saved_at: string;
+      /** Saved By */
+      saved_by: string;
+      /** Version */
+      version: number;
+    };
+    /**
+     * EvaluationStart
+     * @description 시작할 평가. 매니페스트가 모델을 정한 에이전트에는 `model`을 적지 않는다.
+     */
+    EvaluationStart: {
+      /** Agent */
+      agent: string;
+      /** Model */
+      model?: string | null;
+      /** @default {} */
+      model_card: components["schemas"]["EvaluationModelCard"];
+      /**
+       * Set Id
+       * Format: uuid
+       */
+      set_id: string;
+      /** Version */
+      version: number;
+    };
+    /** @enum {string} */
+    EvaluationState: "queued" | "running" | "stopping" | "finished" | "interrupted";
+    /**
+     * EvaluationSummaryRow
+     * @description 평가의 줄.
+     */
+    EvaluationSummaryRow: {
+      /** Agent */
+      agent: string;
+      /** Ahead */
+      ahead: number | null;
+      /** Failed Count */
+      failed_count: number;
+      /** Finished Count */
+      finished_count: number;
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string;
+      interruption: components["schemas"]["Interruption"] | null;
+      /** Model */
+      model: string;
+      /** Rounds */
+      rounds: number;
+      /**
+       * Set Id
+       * Format: uuid
+       */
+      set_id: string;
+      /** Set Name */
+      set_name: string;
+      /** Slot Count */
+      slot_count: number;
+      /**
+       * Started At
+       * Format: date-time
+       */
+      started_at: string;
+      /** Started By */
+      started_by: string;
+      state: components["schemas"]["EvaluationState"];
+      /** Version */
+      version: number;
+    };
     Event:
       | components["schemas"]["RunStarted"]
       | components["schemas"]["LlmCalled"]
@@ -1088,6 +1580,26 @@ export interface components {
       | components["schemas"]["RunFinished"]
       | components["schemas"]["RunFailed"]
       | components["schemas"]["ConversationSummarized"];
+    /**
+     * EvidenceResult
+     * @description 문서 근거 검사의 결과.
+     */
+    EvidenceResult: {
+      /** Found */
+      found: number;
+      /** Search */
+      search: number | null;
+    };
+    /**
+     * ExpectedEvidence
+     * @description 검색이 찾아야 하는 문서와 그 문서의 구절.
+     */
+    ExpectedEvidence: {
+      /** Document */
+      document: string;
+      /** Passage */
+      passage: string;
+    };
     /**
      * FailedItem
      * @description 실행이 실패로 끝났다. 고정 문구와 실행 식별자와 실패 원인(없으면 null)을 든다.
@@ -1166,6 +1678,8 @@ export interface components {
       /** Url */
       url: string;
     };
+    /** @enum {string} */
+    Interruption: "stopped" | "restored" | "account_blocked";
     Json: unknown;
     /**
      * LimitEnvelope
@@ -1259,6 +1773,32 @@ export interface components {
      * @enum {string}
      */
     ModelProvider: "anthropic" | "openai-compatible";
+    /**
+     * NewEvaluationSet
+     * @description 만들 평가 세트. 설정과 항목은 비울 수 있다.
+     */
+    NewEvaluationSet: {
+      /**
+       * Items
+       * @default []
+       */
+      items: components["schemas"]["EvaluationItem"][];
+      /** Name */
+      name: string;
+      /**
+       * @default {
+       *       "reading": {
+       *         "document": "",
+       *         "source_line": "",
+       *         "text": "",
+       *         "title": "",
+       *         "tool": "",
+       *         "updated_at": ""
+       *       }
+       *     }
+       */
+      settings: components["schemas"]["EvaluationSetSettings"];
+    };
     /**
      * NowTrigger
      * @description 관리 화면의 '지금 백업'이 만들었다.
@@ -1406,6 +1946,42 @@ export interface components {
        * @enum {string}
        */
       type: "progress";
+    };
+    /**
+     * ReadingRule
+     * @description 검색 결과와 답의 출처 줄에서 무엇을 읽는지. 통째로 비우거나 필요한 칸을 모두 적는다.
+     */
+    ReadingRule: {
+      /**
+       * Document
+       * @default
+       */
+      document: string;
+      /**
+       * Source Line
+       * @default
+       */
+      source_line: string;
+      /**
+       * Text
+       * @default
+       */
+      text: string;
+      /**
+       * Title
+       * @default
+       */
+      title: string;
+      /**
+       * Tool
+       * @default
+       */
+      tool: string;
+      /**
+       * Updated At
+       * @default
+       */
+      updated_at: string;
     };
     /**
      * RunFailed
@@ -1627,6 +2203,18 @@ export interface components {
       enabled: boolean;
     };
     /**
+     * SetFileProblemRow
+     * @description 틀린 줄 하나. 줄에 매이지 않은 문제는 `line`이 없다.
+     */
+    SetFileProblemRow: {
+      /** Field */
+      field: string | null;
+      /** Line */
+      line: number | null;
+      /** Reason */
+      reason: string;
+    };
+    /**
      * SetPasswordRequest
      * @description 링크로 비밀번호 정하기 요청. 링크 토큰과 새 비밀번호를 받는다.
      */
@@ -1636,6 +2224,8 @@ export interface components {
       /** Token */
       token: string;
     };
+    /** @enum {string} */
+    SettingsSource: "file" | "previous" | "none";
     /**
      * Setup
      * @description 첫 계정이 필요한지. 운영자 계정이 하나도 없을 때만 참이다.
@@ -3513,6 +4103,689 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["LimitEnvelope"];
+        };
+      };
+      /** @description 서버가 요청을 처리하지 못했다 */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  list_evaluation_sets: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["EvaluationSetList"];
+        };
+      };
+      /** @description 토큰이 없거나 틀리다 */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 이 요청의 출처를 받지 않는다 */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 서버가 요청을 처리하지 못했다 */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  create_evaluation_set: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["NewEvaluationSet"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["EvaluationSetVersion"];
+        };
+      };
+      /** @description 토큰이 없거나 틀리다 */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 이 요청의 출처를 받지 않는다 */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 같은 이름의 평가 세트가 이미 있다 */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 요청의 형식이 올바르지 않다 */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 서버가 요청을 처리하지 못했다 */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  check_evaluation_set_file: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["EvaluationSetFile"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["EvaluationSetFileCheck"];
+        };
+      };
+      /** @description 토큰이 없거나 틀리다 */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 이 요청의 출처를 받지 않는다 */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 찾는 것이 없다 */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 요청의 형식이 올바르지 않다 */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 서버가 요청을 처리하지 못했다 */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  read_evaluation_set: {
+    parameters: {
+      query?: {
+        version?: number | null;
+      };
+      header?: never;
+      path: {
+        set_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["EvaluationSetVersion"];
+        };
+      };
+      /** @description 토큰이 없거나 틀리다 */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 이 요청의 출처를 받지 않는다 */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 찾는 것이 없다 */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 요청의 형식이 올바르지 않다 */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 서버가 요청을 처리하지 못했다 */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  update_evaluation_set: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        set_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["EvaluationSetSave"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["EvaluationSetVersion"];
+        };
+      };
+      /** @description 토큰이 없거나 틀리다 */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 이 요청의 출처를 받지 않는다 */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 찾는 것이 없다 */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 다른 사람이 먼저 저장했거나 같은 이름의 평가 세트가 있다 */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 요청의 형식이 올바르지 않다 */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 서버가 요청을 처리하지 못했다 */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  delete_evaluation_set: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        set_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description 토큰이 없거나 틀리다 */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 이 요청의 출처를 받지 않는다 */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 찾는 것이 없다 */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 이 평가 세트로 돌린 평가가 있다 */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 요청의 형식이 올바르지 않다 */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 서버가 요청을 처리하지 못했다 */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  list_evaluations: {
+    parameters: {
+      query?: {
+        limit?: number;
+        /** @description 앞 쪽의 next_cursor를 그대로 넘긴다 */
+        after?: string | null;
+        set_id?: string | null;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["EvaluationList"];
+        };
+      };
+      /** @description 토큰이 없거나 틀리다 */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 이 요청의 출처를 받지 않는다 */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 요청의 형식이 올바르지 않다 */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 서버가 요청을 처리하지 못했다 */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  start_evaluation: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["EvaluationStart"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      202: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["EvaluationSummaryRow"];
+        };
+      };
+      /** @description 토큰이 없거나 틀리다 */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 이 요청의 출처를 받지 않는다 */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 찾는 것이 없다 */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 에이전트나 그 연결, 스킬, 모델 가운데 꺼진 것이 있다 */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 요청의 형식이 올바르지 않다 */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 서버가 요청을 처리하지 못했다 */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  read_evaluation: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        evaluation_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Evaluation"];
+        };
+      };
+      /** @description 토큰이 없거나 틀리다 */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 이 요청의 출처를 받지 않는다 */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 찾는 것이 없다 */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 요청의 형식이 올바르지 않다 */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 서버가 요청을 처리하지 못했다 */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  list_evaluation_items: {
+    parameters: {
+      query?: {
+        show?: "all" | "finished" | "remaining" | "failed";
+      };
+      header?: never;
+      path: {
+        evaluation_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["EvaluationItemList"];
+        };
+      };
+      /** @description 토큰이 없거나 틀리다 */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 이 요청의 출처를 받지 않는다 */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 찾는 것이 없다 */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 요청의 형식이 올바르지 않다 */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
         };
       };
       /** @description 서버가 요청을 처리하지 못했다 */

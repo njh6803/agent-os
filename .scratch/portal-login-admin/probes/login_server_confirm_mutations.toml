@@ -1,0 +1,232 @@
+# 티켓 09(로그인 서버 저장 앞의 확인 창)의 시험이 창이 뜨는 조건을 가르는지 변이로 본다. 명세 "저장 띠와 확인 창" 표의 칸마다 하나씩
+# 빼거나 넓힌다. "그 밖"의 칸과 쓰는 사이트가 없는 저장, 이름 바꾸기 창의 취소는 그 시험이 처음부터 초록이었다.
+# 끝의 셋은 머리와 두 창이 화면이 새로 읽은 쓰는 사이트를 따르는지 본다. 그 시험은 고치기 전 코드에서는 머리의 단언에서 빨갰고,
+# 두 창의 단언은 끝의 둘로 빨강을 봤다.
+# 그 뒤의 셋은 확인 창 밖에서 적은 글의 앞뒤를 떼는 세 자리(등록할 주소, 저장 실패의 글, 요약)를 `trim()` 으로 되돌린다.
+# 돌리기: PYTHONUTF8=1 uv run python tools/mutate.py .scratch/portal-login-admin/probes/login_server_confirm_mutations.toml
+
+[runner.pages]
+command = ["pnpm", "exec", "vitest", "run", "--project", "widget-admin-pages"]
+cwd = "web"
+judge = "vitest"
+
+[runner.node]
+command = ["pnpm", "exec", "vitest", "run", "--project", "node"]
+cwd = "web"
+judge = "vitest"
+
+[[mutation]]
+name = "이름을 바꿔도 묻지 않음"
+runner = "pages"
+tests = ["apps/widget-admin-ui/components/pages/LoginServerPage.confirm.test.tsx", "-t", "이름 를 고친 저장은"]
+expect = "red"
+expect_output = ['''Unable to find an accessible element with the role "dialog"''']
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/lib/login-server-form/confirmation.ts"
+old = '''
+  if (!isLoginServerName(form.name)) {
+'''
+new = '''
+  if (form.name !== "") {
+'''
+
+[[mutation]]
+name = "로그인 서버 주소를 고쳐도 묻지 않음"
+runner = "pages"
+tests = ["apps/widget-admin-ui/components/pages/LoginServerPage.confirm.test.tsx", "-t", "로그인 서버 주소 를 고친 저장은"]
+expect = "red"
+expect_output = ['''Unable to find an accessible element with the role "dialog"''']
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/lib/login-server-form/confirmation.ts"
+old = '''
+  ["issuer", "로그인 서버 주소"],
+'''
+new = ""
+
+[[mutation]]
+name = "클라이언트 식별자를 고쳐도 묻지 않음"
+runner = "pages"
+tests = ["apps/widget-admin-ui/components/pages/LoginServerPage.confirm.test.tsx", "-t", "클라이언트 식별자 를 고친 저장은"]
+expect = "red"
+expect_output = ['''Unable to find an accessible element with the role "dialog"''']
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/lib/login-server-form/confirmation.ts"
+old = '''
+  ["client_id", "클라이언트 식별자"],
+'''
+new = ""
+
+[[mutation]]
+name = "사람을 구별하는 값의 이름을 고쳐도 묻지 않음"
+runner = "pages"
+tests = ["apps/widget-admin-ui/components/pages/LoginServerPage.confirm.test.tsx", "-t", "사람을 구별하는 값의 이름 를 고친 저장은"]
+expect = "red"
+expect_output = ['''Unable to find an accessible element with the role "dialog"''']
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/lib/login-server-form/confirmation.ts"
+old = '''
+  ["subject_claim", "사람을 구별하는 값의 이름"],
+'''
+new = ""
+
+[[mutation]]
+name = "그 밖의 칸만 고쳐도 묻는다"
+runner = "pages"
+tests = ["apps/widget-admin-ui/components/pages/LoginServerPage.confirm.test.tsx", "-t", "만 고친 저장은 묻지 않고"]
+expect = "red"
+expect_output = ['''to be null''']
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/lib/login-server-form/confirmation.ts"
+old = '''
+    return others.length === 0 ? null : { kind: "logins-end", edited: asObject(others) };
+'''
+new = '''
+    return { kind: "logins-end", edited: asObject(others) };
+'''
+
+[[mutation]]
+name = "쓰는 사이트가 없으면 묻지 않음"
+runner = "pages"
+tests = ["apps/widget-admin-ui/components/pages/LoginServerPage.confirm.test.tsx", "-t", "쓰는 사이트가 없어도 묻는다"]
+expect = "red"
+expect_output = ['''Unable to find an accessible element with the role "dialog"''']
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/components/organisms/LoginServerEditor.tsx"
+old = '''
+    const asked = state.server === null ? null : saveConfirmationOf(state.saved, state.form);
+'''
+new = '''
+    const asked =
+      state.server === null || state.server.sites.length === 0
+        ? null
+        : saveConfirmationOf(state.saved, state.form);
+'''
+
+[[mutation]]
+name = "취소가 고친 값을 버림"
+runner = "pages"
+tests = ["apps/widget-admin-ui/components/pages/LoginServerPage.confirm.test.tsx", "-t", "적은 새 이름이 남는다"]
+expect = "red"
+expect_output = ['''Received: "corp"''']
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/components/organisms/LoginServerEditor.tsx"
+old = '''
+          onCancel={() => {
+            setConfirmation(null);
+          }}
+'''
+new = '''
+          onCancel={() => {
+            setConfirmation(null);
+            dispatch({ type: "revert" });
+          }}
+'''
+
+[[mutation]]
+name = "머리가 처음 받은 쓰는 사이트를 보임"
+runner = "pages"
+tests = ["apps/widget-admin-ui/components/pages/LoginServerPage.delete.test.tsx", "-t", "사이트를 옮기고 돌아오면"]
+expect = "red"
+expect_output = ["to be null"]
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/components/organisms/LoginServerEditor.tsx"
+old = '''
+          sites={sites}
+          changedAt={state.server.last_changed_at}
+'''
+new = '''
+          sites={state.server.sites}
+          changedAt={state.server.last_changed_at}
+'''
+
+[[mutation]]
+name = "지우기 창이 처음 받은 쓰는 사이트를 씀"
+runner = "pages"
+tests = ["apps/widget-admin-ui/components/pages/LoginServerPage.delete.test.tsx", "-t", "사이트를 옮기고 돌아오면"]
+expect = "red"
+expect_output = ['''role "dialog" and name "로그인 서버 corp를 지울까"''']
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/components/organisms/LoginServerEditor.tsx"
+old = '''
+          name={savedServer.name}
+          sites={sites}
+'''
+new = '''
+          name={savedServer.name}
+          sites={savedServer.sites}
+'''
+
+[[mutation]]
+name = "이름 바꾸기 창이 처음 받은 쓰는 사이트를 씀"
+runner = "pages"
+tests = ["apps/widget-admin-ui/components/pages/LoginServerPage.delete.test.tsx", "-t", "사이트를 옮기고 돌아오면"]
+expect = "red"
+expect_output = ["not to contain 'help-center'"]
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/components/organisms/LoginServerEditor.tsx"
+old = '''
+          sites={sites}
+          addresses={props.addresses}
+'''
+new = '''
+          sites={state.server.sites}
+          addresses={props.addresses}
+'''
+
+[[mutation]]
+name = "회사에 등록할 주소의 이름을 trim() 으로 뗌"
+runner = "node"
+tests = ["apps/widget-admin-ui/lib/login-server-form/server-trim.test.ts", "-t", "회사에 등록할 주소의 이름은"]
+expect = "red"
+expect_output = ['''Received: "https://agent.example.com/portal/login/corp''']
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/lib/login-server-form/addresses.ts"
+old = '''
+  const name = trimLikeServer(typedName);
+'''
+new = '''
+  const name = typedName.trim();
+'''
+
+[[mutation]]
+name = "저장 실패 때 이름을 바꿨는지를 trim() 으로 뗌"
+runner = "node"
+tests = ["apps/widget-admin-ui/lib/login-server-form/server-trim.test.ts", "-t", "저장 실패 때"]
+expect = "red"
+expect_output = ['''Received: "portal-unavailable-rename"''']
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/lib/login-server-form/state.ts"
+old = '''
+          trimLikeServer(state.form.name) !== state.server.name;
+'''
+new = '''
+          state.form.name.trim() !== state.server.name;
+'''
+
+[[mutation]]
+name = "요약의 사람을 구별하는 값의 이름을 trim() 으로 뗌"
+runner = "node"
+tests = ["apps/widget-admin-ui/lib/login-server-form/server-trim.test.ts", "-t", "요약에서 기본값이다"]
+expect = "red"
+expect_output = ['''Received: "기본값과 다른 칸이 1개''']
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/lib/login-server-form/summary.ts"
+old = '''
+    isDefault: (form) => trimLikeServer(form.subject_claim) === NEW_LOGIN_SERVER_FORM.subject_claim,
+'''
+new = '''
+    isDefault: (form) => form.subject_claim.trim() === NEW_LOGIN_SERVER_FORM.subject_claim,
+'''

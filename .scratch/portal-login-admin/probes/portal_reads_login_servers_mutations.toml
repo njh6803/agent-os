@@ -1,0 +1,191 @@
+# 티켓 05(위젯 테스트 페이지 서버가 로그인 서버를 받아 읽는다)의 시험이 재는 것을 변이로 본다.
+# 돌리기: PYTHONUTF8=1 uv run python tools/mutate.py .scratch/portal-login-admin/probes/portal_reads_login_servers_mutations.toml
+
+[runner.vitest]
+command = ["pnpm", "exec", "vitest", "run"]
+cwd = "web"
+judge = "vitest"
+
+[[mutation]]
+name = "목록에 없는 이름을 가리키는 사이트를 그대로 둠"
+runner = "vitest"
+tests = ["apps/portal/server/widget-admin.test.ts"]
+expect = "red"
+expect_output = ["[ 'gone', 'corp' ]"]
+
+[[mutation.edit]]
+file = "web/apps/portal/server/widget-admin.ts"
+old = '''    sites: sites.map((site) =>
+      site.loginServer === undefined || names.has(site.loginServer)
+        ? site
+        : { ...site, loginServer: undefined },
+    ),
+'''
+new = '''    sites,
+'''
+
+[[mutation]]
+name = "범위 칸의 형을 보지 않음"
+runner = "vitest"
+tests = ["apps/portal/server/widget-admin.test.ts"]
+expect = "red"
+expect_output = ['"scopes":["openid",3]']
+
+[[mutation.edit]]
+file = "web/apps/portal/server/widget-admin.ts"
+old = '''    !isStringList(scopes) ||
+'''
+new = ''''''
+
+[[mutation]]
+name = "사이트의 항목 이름의 형을 보지 않음"
+runner = "vitest"
+tests = ["apps/portal/server/widget-admin.test.ts"]
+expect = "red"
+expect_output = ['"login_server":3']
+
+[[mutation.edit]]
+file = "web/apps/portal/server/widget-admin.ts"
+old = '''    !(reportUrl === null || typeof reportUrl === "string") ||
+    !(loginServer === null || typeof loginServer === "string")
+'''
+new = '''    !(reportUrl === null || typeof reportUrl === "string")
+'''
+
+[[mutation]]
+name = "목록이 아닌 것을 빈 목록으로 읽음"
+runner = "vitest"
+tests = ["apps/portal/server/widget-admin.test.ts"]
+expect = "red"
+expect_output = ['"sites":"없다"']
+
+[[mutation.edit]]
+file = "web/apps/portal/server/widget-admin.ts"
+old = '''  if (!Array.isArray(raws)) {
+    return undefined;
+  }
+'''
+new = '''  if (!Array.isArray(raws)) {
+    return [];
+  }
+'''
+
+[[mutation]]
+name = "받은 항목을 내주지 않음"
+runner = "vitest"
+tests = ["apps/portal/server/login-server.test.ts"]
+expect = "red"
+expect_output = ["Error: 항목을 받지 못했다"]
+
+[[mutation.edit]]
+file = "web/apps/portal/server/site-gate.ts"
+old = '''        settings.loginServers.map((server) => [server.name, withSecretOpener(server, secretSeal)]),'''
+new = '''        settings.loginServers.slice(0, 0).map((server) => [server.name, withSecretOpener(server, secretSeal)]),'''
+
+[[mutation]]
+name = "내줄 때 비밀 값을 미리 풂"
+runner = "vitest"
+tests = ["apps/portal/server/login-server.test.ts"]
+expect = "red"
+expect_output = ['expected [ Array(3) ] to deeply equal [ +0, …(2) ]']
+
+[[mutation.edit]]
+file = "web/apps/portal/server/login-server.ts"
+old = '''    openClientSecret: () =>
+      secretSeal.open(clientSecretSealed, { issuer: shown.issuer, clientId: shown.clientId }),
+'''
+new = '''    openClientSecret: (
+      (opened) => () =>
+        opened
+    )(secretSeal.open(clientSecretSealed, { issuer: shown.issuer, clientId: shown.clientId })),
+'''
+
+[[mutation]]
+name = "묶는 값을 뒤바꿔 풂"
+runner = "vitest"
+tests = ["apps/portal/server/login-server.test.ts"]
+expect = "red"
+expect_output = ["expected undefined to be 's3cr3t-Value"]
+
+[[mutation.edit]]
+file = "web/apps/portal/server/login-server.ts"
+old = '''{ issuer: shown.issuer, clientId: shown.clientId }'''
+new = '''{ issuer: shown.clientId, clientId: shown.issuer }'''
+
+[[mutation]]
+name = "암호화한 글을 값에 남김"
+runner = "vitest"
+tests = ["apps/portal/server/login-server.test.ts"]
+expect = "red"
+expect_output = ['+   "clientSecretSealed"']
+
+[[mutation.edit]]
+file = "web/apps/portal/server/login-server.ts"
+old = '''  return {
+    ...shown,
+'''
+new = '''  return {
+    ...settings,
+'''
+
+[[mutation]]
+name = "받은 값을 요청 사이에 기억"
+runner = "vitest"
+tests = ["apps/portal/server/login-server.test.ts"]
+expect = "red"
+expect_output = ['-   "new-secret",']
+
+[[mutation.edit]]
+file = "web/apps/portal/server/site-gate.ts"
+old = '''  let logged = new Map<string, string>();'''
+new = '''  let logged = new Map<string, string>();
+  let remembered: Awaited<ReturnType<WidgetAdmin["portalSettings"]>> | undefined;'''
+
+[[mutation.edit]]
+file = "web/apps/portal/server/site-gate.ts"
+old = '''      const settings = await widgetAdmin.portalSettings();'''
+new = '''      const settings = (remembered ??= await widgetAdmin.portalSettings());'''
+
+[[mutation]]
+name = "두 표를 기본 격리 수준으로 읽음"
+tests = ["tests/widget_admin/test_site_interleaving.py"]
+expect = "red"
+expect_output = ["사이트는 corp, 항목은 staff"]
+
+[[mutation.edit]]
+file = "widget-admin/src/widget_admin/database.py"
+old = '''isolation_level="REPEATABLE READ"'''
+new = '''isolation_level="READ COMMITTED"'''
+
+[[mutation]]
+name = "사이트가 쓰는 항목만 실음"
+tests = ["tests/widget_admin/test_internal_portal_settings.py"]
+expect = "red"
+expect_output = ["Right contains 4 more items, first extra item: 'alpha'"]
+
+[[mutation.edit]]
+file = "widget-admin/src/widget_admin/portal_settings.py"
+old = """'FROM login_servers ORDER BY name COLLATE "C"'"""
+new = """'FROM login_servers WHERE name IN (SELECT login_server FROM sites) ORDER BY name COLLATE "C"'"""
+
+[[mutation]]
+name = "항목의 차례를 데이터베이스의 언어 정렬에 맡김"
+tests = ["tests/widget_admin/test_internal_portal_settings.py"]
+expect = "red"
+expect_output = ["At index 1 diff: 'midas' != 'mid-corp'"]
+
+[[mutation.edit]]
+file = "widget-admin/src/widget_admin/portal_settings.py"
+old = """'FROM login_servers ORDER BY name COLLATE "C"'"""
+new = """'FROM login_servers ORDER BY name'"""
+
+[[mutation]]
+name = "사이트의 차례를 데이터베이스의 언어 정렬에 맡김"
+tests = ["tests/widget_admin/test_internal_portal_settings.py"]
+expect = "red"
+expect_output = ["At index 1 diff: 'midas' != 'mid-site'"]
+
+[[mutation.edit]]
+file = "widget-admin/src/widget_admin/portal_settings.py"
+old = """'WHERE portal_enabled ORDER BY name COLLATE "C"'"""
+new = """'WHERE portal_enabled ORDER BY name'"""

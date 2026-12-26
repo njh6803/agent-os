@@ -10,6 +10,7 @@ import type { components } from "@agent-os/widget-admin-client";
 import type { AddressProblem } from "./address";
 import {
   EXAMPLE_QUESTION_MAX_CHARS,
+  isShown,
   textKeyOf,
   TEXT_LIMITS,
   URL_KEYS,
@@ -20,8 +21,8 @@ import { TABS, type TabId } from "./layout";
 
 type Violation = components["schemas"]["Violation"];
 
-/** 오류를 보일 수 있는 칸. 글 칸과 신원 확인 방식 묶음이다. 예시 질문의 줄은 따로 센다. */
-export type ErrorField = TextKey | "assurance";
+/** 오류를 보일 수 있는 칸. 글 칸과 신원 확인 방식 묶음과 로그인 서버 칸이다. 예시 질문의 줄은 따로 센다. */
+export type ErrorField = TextKey | "assurance" | "login_server";
 
 export interface FieldErrors {
   readonly fields: ReadonlyMap<ErrorField, string>;
@@ -58,6 +59,8 @@ const USERINFO_TEXT = "주소에 이름이나 비밀번호를 넣을 수 없다.
 const REQUIRED_TEXT = "비워 둘 수 없다.";
 const NOTICE_REQUIRED_TEXT = "위젯 테스트 페이지에 담는 사이트는 고지 전문을 비울 수 없다.";
 const ONE_LINE_TEXT = "한 줄로 적는다.";
+const UNKNOWN_LOGIN_SERVER_TEXT =
+  "고른 로그인 서버가 없다. 이름이 바뀌었거나 지워졌다. 화면을 새로 열어 다시 고른다.";
 const NAME_TAKEN_TEXT = "이 이름의 사이트가 이미 있다.";
 // 사이트 이름의 꼴(영문 소문자로 시작하고 영문 소문자, 숫자, 하이픈으로 이어지는 2~63자)을 말로 옮긴 글. 서버가 정한 꼴이다.
 export const NAME_FORMAT_TEXT =
@@ -105,6 +108,11 @@ function fieldText(key: TextKey, violation: Violation): string | null {
         : null;
     case "name_taken":
       return key === "name" ? NAME_TAKEN_TEXT : null;
+    // `out_of_range` 는 로그인 서버의 유지 시간에, `in_use` 는 로그인 서버를 지울 때만 나는 까닭이라 사이트의 글 칸에는
+    // 어울리지 않는다. `unknown_login_server` 는 로그인 서버 칸의 것이라 글 칸에 오면 옮기지 못한다.
+    case "out_of_range":
+    case "unknown_login_server":
+    case "in_use":
     case "malformed":
       return null;
   }
@@ -160,6 +168,13 @@ export function fieldErrorsOf(violations: readonly Violation[]): FieldErrors | n
       }
       continue;
     }
+    if (name === "login_server") {
+      if (violation.reason !== "unknown_login_server") {
+        return null;
+      }
+      fields.set("login_server", UNKNOWN_LOGIN_SERVER_TEXT);
+      continue;
+    }
     const key = textKeyOf(name);
     const text = key === null ? null : fieldText(key, violation);
     if (key === null || text === null) {
@@ -202,27 +217,22 @@ export function clearEdited(
   return { fields, questions };
 }
 
-// 위젯 테스트 페이지에 담지 않는 사이트에서 보이지 않는 칸. 이 칸들의 오류는 보이지도 세지도 않는다.
-const PORTAL_ONLY: readonly ErrorField[] = ["issuer", "assurance", "report_url"];
-
-// 담는 것을 껐을 때 더는 맞지 않는 오류. 세 칸의 오류 전부와, 담을 때만 비울 수 없는 고지 전문의 "비울 수 없다"(글이 너무 길다는
-// 오류는 담지 않아도 맞아 남는다).
-function hiddenWhenPortalOff(key: ErrorField, text: string): boolean {
-  return PORTAL_ONLY.includes(key) || (key === "notice_full" && text === NOTICE_REQUIRED_TEXT);
+// 지금 양식에서 보이지 않는 오류. 사라진 칸(`isShown`)의 오류와, 담을 때만 비울 수 없는 고지 전문의 "비울 수 없다"(글이 너무 길다는
+// 오류는 담지 않아도 맞아 남는다)다.
+function isHidden(key: ErrorField, text: string, form: SiteForm): boolean {
+  return (
+    !isShown(key, form) ||
+    (!form.portal_enabled && key === "notice_full" && text === NOTICE_REQUIRED_TEXT)
+  );
 }
 
-/** 지금 화면에 보이는 칸의 오류만. 담는 것을 껐으면 그 탭의 세 칸 오류와 고지 전문의 "비울 수 없다"는 빠진다. */
+/** 지금 화면에 보이는 칸의 오류만. */
 export function visibleErrors(errors: FieldErrors, form: SiteForm): FieldErrors {
-  if (
-    form.portal_enabled ||
-    [...errors.fields].every(([key, text]) => !hiddenWhenPortalOff(key, text))
-  ) {
+  const shown = [...errors.fields].filter(([key, text]) => !isHidden(key, text, form));
+  if (shown.length === errors.fields.size) {
     return errors;
   }
-  return {
-    fields: new Map([...errors.fields].filter(([key, text]) => !hiddenWhenPortalOff(key, text))),
-    questions: errors.questions,
-  };
+  return { fields: new Map(shown), questions: errors.questions };
 }
 
 export function errorCount(errors: FieldErrors): number {
@@ -247,7 +257,7 @@ export function errorCountByTab(errors: FieldErrors): ReadonlyMap<TabId, number>
 }
 
 function isErrorField(field: string): field is ErrorField {
-  return textKeyOf(field) !== null || field === "assurance";
+  return textKeyOf(field) !== null || field === "assurance" || field === "login_server";
 }
 
 /** 첫 오류. 탭의 차례로, 같은 탭에서는 칸의 차례로, 예시 질문은 줄의 차례로 고른다. */

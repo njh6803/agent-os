@@ -1,31 +1,11 @@
 // 위젯 관리 화면 앱의 중계(portal-admin 티켓 03). 앱은 `/operator/` 아래만 위젯 관리 서버로 넘기고, 그 밖의 길은 위젯 관리 서버에
 // 닿지 않은 채 404 다. 로그인 쿠키와 요청 출처 머리는 고치지 않고 전해지며, 갱신의 `Set-Cookie` 두 줄은 브라우저의 쿠키가 된다.
 //
-// 로그인은 Agent OS(`serve`)에 직접 하고 받은 쿠키 둘을 브라우저 문맥에 더한다(`loginOperator`). 쿠키는 앱과 같은 이름(`127.0.0.1`)에
-// 더하므로 앱의 포트와 상관없이 같은 호스트의 요청에 실린다.
+// 로그인은 Agent OS(`serve`)에 직접 하고 받은 쿠키 둘을 브라우저 문맥에 더한다(`sign-in.ts`).
 
-import { loginOperator } from "@agent-os/e2e-stack";
 import { type BrowserContext, expect, test } from "@playwright/test";
 import { stack } from "./env.ts";
-
-/** 계정으로 로그인해 그 쿠키 둘을 브라우저 문맥에 더한다. */
-async function signIn(context: BrowserContext): Promise<void> {
-  const { appUrl, serveUrl, accountName, accountPassword } = stack();
-  const cookies = await loginOperator(serveUrl, accountName, accountPassword);
-  // `url` 로 주면 Chromium 이 http 주소의 `Secure` 쿠키를 거부한다. 이름(호스트)과 경로로 준다. 쿠키는 포트를 가리지 않는다.
-  const { hostname } = new URL(appUrl);
-  await context.addCookies(
-    cookies.map(({ name, value }) => ({
-      name,
-      value,
-      domain: hostname,
-      path: "/",
-      httpOnly: true,
-      secure: true,
-      sameSite: "Strict" as const,
-    })),
-  );
-}
+import { signIn } from "./sign-in.ts";
 
 /** 문맥이 든 로그인 쿠키 둘의 값을 이름순으로 준다. */
 async function loginCookieValues(context: BrowserContext): Promise<Record<string, string>> {

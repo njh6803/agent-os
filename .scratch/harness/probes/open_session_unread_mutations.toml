@@ -1,0 +1,160 @@
+# open_session.ps1 이 확인하지 못한 것을 괜찮은 것으로 치지 않는 판정 셋(harness 티켓 open-session-unread-is-not-closed.
+# `Close-FolderMenu`(판정은 `Close-ButtonMenu`), `New-FolderMenuItem`, `Test-PromptKept` 와 `Send-Prompt` 의 연결)의 테스트가 무엇을
+# 재는지 변이로 본다(열다섯). 규칙 하나를 빼면 빨강이어야 한다.
+#   PYTHONUTF8=1 uv run python tools/mutate.py .scratch/harness/probes/open_session_unread_mutations.toml
+# 테스트는 pwsh 서버로 함수를 부르고, 앱을 만지는 함수(메뉴 찾기, 펼치기·접기, 버튼 상태 읽기)는 가짜다. `Get-ExpandState` 와
+# `Read-FolderMenuItems` 가 접근성 트리에서 값을 꺼내는 줄은 시험이 돌리지 않는다. `Send-Prompt` 의 연결은 스크립트 원문의 차례로 본다.
+# 표지는 겨냥한 단언의 실패 메시지다. 되도록 변이가 낸 값(접은 횟수, 내놓은 폴더)까지 적어, pwsh 오류처럼 다른 까닭의 빨강을 가른다.
+
+[[mutation]]
+name = "버튼의 상태를 읽지 못하면 접힌 것으로 친다"
+tests = ["tests/tools/test_open_session.py", "-k", "읽은_폴더가_있어도"]
+expect = "red"
+expect_output = ['AssertionError: 닫힌 것을 확인하지 못했는데 이어 갔다: 열림=True 접기=0 C:\project\agent']
+[[mutation.edit]]
+file = "tools/open_session.ps1"
+old = '''$state = Get-ExpandState $button'''
+new = '''$state = if (Test-Expanded $button) { 'Expanded' } else { 'Collapsed' }'''
+
+[[mutation]]
+name = "환경 버튼만 접히면 하위 메뉴가 남아도 닫힌 것으로 친다"
+tests = ["tests/tools/test_open_session.py", "-k", "읽은_폴더가_있어도"]
+expect = "red"
+expect_output = ['AssertionError: 닫힌 것을 확인하지 못했는데 이어 갔다: 열림=False 접기=1 C:\project\agent']
+[[mutation.edit]]
+file = "tools/open_session.ps1"
+old = '''{ -not (Find-FolderByName $win $Types::Menu '폴더') }'''
+new = '''{ $true }'''
+
+[[mutation]]
+name = "상태를 읽지 못한 버튼을 새로 찾지 않는다"
+tests = ["tests/tools/test_open_session.py", "-k", "뒤늦게_읽으면"]
+expect = "red"
+expect_output = ["AssertionError: 뒤늦게 읽고도 접지 않았다: 열림=True 접기=0 환경 메뉴가 사라지지 않았다"]
+[[mutation.edit]]
+file = "tools/open_session.ps1"
+old = '''if ($again) { $button = $again }'''
+new = ''''''
+
+[[mutation]]
+name = "켜짐도 꺼짐도 아닌 폴더 항목을 꺼진 것으로 친다"
+tests = ["tests/tools/test_open_session.py", "-k", "꺼졌다고_읽힌"]
+expect = "red"
+expect_output = ['AssertionError: 폴더 항목을 잘못 갈랐다: C:\project\agent']
+[[mutation.edit]]
+file = "tools/open_session.ps1"
+old = '''Unread = ($state -notin @('On', 'Off'))'''
+new = '''Unread = $false'''
+
+[[mutation]]
+name = "메뉴를 읽는 쪽이 상태를 가르는 변환을 쓰지 않는다"
+tests = ["tests/tools/test_open_session.py", "-k", "꺼졌다고_읽힌"]
+expect = "red"
+expect_output = ["AssertionError: 메뉴를 읽는 쪽이 이 변환을 쓰지 않는다"]
+[[mutation.edit]]
+file = "tools/open_session.ps1"
+old = '''            New-FolderMenuItem $_.Current.HelpText $state'''
+new = '''            [pscustomobject]@{ Help = $_.Current.HelpText; Checked = ($state -eq 'On'); Unread = $false }'''
+
+[[mutation]]
+name = "지시문의 앞머리만 견준다"
+tests = ["tests/tools/test_open_session.py", "-k", "글_전체가"]
+expect = "red"
+expect_output = ["AssertionError: 지시문 판정이 다르다: True"]
+[[mutation.edit]]
+file = "tools/open_session.ps1"
+old = '''return (Test-Needle $before $needle) -and [string]::Equals($before, $after, [StringComparison]::Ordinal)'''
+new = '''return Test-Needle $after $needle'''
+
+[[mutation]]
+name = "보이지 않는 글자의 차이를 놓치는 비교를 쓴다"
+tests = ["tests/tools/test_open_session.py", "-k", "글_전체가"]
+expect = "red"
+expect_output = ["AssertionError: 지시문 판정이 다르다: True"]
+[[mutation.edit]]
+file = "tools/open_session.ps1"
+old = '''[string]::Equals($before, $after, [StringComparison]::Ordinal)'''
+new = '''($before -ceq $after)'''
+
+[[mutation]]
+name = "처음부터 지시문이 아니던 글도 그대로라고 본다"
+tests = ["tests/tools/test_open_session.py", "-k", "글_전체가"]
+expect = "red"
+expect_output = ["AssertionError: 지시문 판정이 다르다: True"]
+[[mutation.edit]]
+file = "tools/open_session.ps1"
+old = '''return (Test-Needle $before $needle) -and [string]::Equals('''
+new = '''return [string]::Equals('''
+
+[[mutation]]
+name = "환경 버튼의 상태를 보지 않고 하위 메뉴만 없으면 닫힌 것으로 친다"
+tests = ["tests/tools/test_open_session.py", "-k", "읽은_폴더가_있어도"]
+expect = "red"
+expect_output = ["AssertionError: 닫힌 것을 확인하지 못했는데 이어 갔다: 열림=True 접기=1 '폴더' 하위 메뉴를 펼치지 못했다"]
+[[mutation.edit]]
+file = "tools/open_session.ps1"
+old = '''if ($state -eq 'Collapsed' -and (& $gone))'''
+new = '''if (& $gone)'''
+
+[[mutation]]
+name = "펼침이 아니면 접힌 것으로 친다"
+tests = ["tests/tools/test_open_session.py", "-k", "읽은_폴더가_있어도"]
+expect = "red"
+expect_output = ['AssertionError: 닫힌 것을 확인하지 못했는데 이어 갔다: 열림=True 접기=0 C:\project\agent']
+[[mutation.edit]]
+file = "tools/open_session.ps1"
+old = '''if ($state -eq 'Collapsed' -and'''
+new = '''if ($state -ne 'Expanded' -and'''
+
+[[mutation]]
+name = "접기를 회차마다 다시 부른다"
+tests = ["tests/tools/test_open_session.py", "-k", "한_번만_부른다"]
+expect = "red"
+expect_output = ["AssertionError: 접기를 부른 횟수가 다르다: 열림=True 접기=10 "]
+[[mutation.edit]]
+file = "tools/open_session.ps1"
+old = '''$state -eq 'Expanded' -and -not $asked'''
+new = '''$state -eq 'Expanded''''
+
+[[mutation]]
+name = "폴더를 읽은 뒤에 지시문의 앞머리만 본다"
+tests = ["tests/tools/test_open_session.py", "-k", "만질_때마다"]
+expect = "red"
+expect_output = ["AssertionError: 메뉴를 만진 뒤 견주지 않는다: Read-ShownFolders"]
+[[mutation.edit]]
+file = "tools/open_session.ps1"
+old = '''if (-not (Test-PromptKept $kept (Get-EditValue $box) $needle)) { throw "폴더를 읽는 사이'''
+new = '''if (-not (Test-Needle (Get-EditValue $box) $needle)) { throw "폴더를 읽는 사이'''
+
+[[mutation]]
+name = "폴더를 고쳐 고른 뒤에 지시문의 앞머리만 본다"
+tests = ["tests/tools/test_open_session.py", "-k", "만질_때마다"]
+expect = "red"
+expect_output = ["AssertionError: 메뉴를 만진 뒤 견주지 않는다: Repair-ShownFolder"]
+[[mutation.edit]]
+file = "tools/open_session.ps1"
+old = '''if (-not (Test-PromptKept $kept (Get-EditValue $box) $needle)) { throw "폴더를 고르는 사이'''
+new = '''if (-not (Test-Needle (Get-EditValue $box) $needle)) { throw "폴더를 고르는 사이'''
+
+[[mutation]]
+name = "모델을 고른 뒤에 지시문의 앞머리만 본다"
+tests = ["tests/tools/test_open_session.py", "-k", "만질_때마다"]
+expect = "red"
+expect_output = ["AssertionError: 메뉴를 만진 뒤 견주지 않는다: Set-ComposerModel"]
+[[mutation.edit]]
+file = "tools/open_session.ps1"
+old = '''if (-not (Test-PromptKept $kept (Get-EditValue $box) $needle)) { throw '모델을 고르는 사이'''
+new = '''if (-not (Test-Needle (Get-EditValue $box) $needle)) { throw '모델을 고르는 사이'''
+
+[[mutation]]
+name = "모델을 고르기 직전에 기준 글을 다시 읽는다"
+tests = ["tests/tools/test_open_session.py", "-k", "만질_때마다"]
+expect = "red"
+expect_output = ["AssertionError: 기준 글을 읽는 곳의 수가 다르다: 2"]
+[[mutation.edit]]
+file = "tools/open_session.ps1"
+old = '''            Set-ComposerModel $win $box $pick $draft
+'''
+new = '''            $kept = Get-EditValue $box
+            Set-ComposerModel $win $box $pick $draft
+'''

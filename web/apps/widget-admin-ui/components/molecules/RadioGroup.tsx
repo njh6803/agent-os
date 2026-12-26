@@ -4,7 +4,7 @@
 // 저장을 보내는 동안 값을 바꾸지 못하게 하되 `disabled` 로 막지 않는다. 고른 라디오가 `disabled` 가 되면 포커스를 잃기 때문이다.
 // 막는 것은 양식의 상태(`state.ts` 의 `saving`)가 한다. 이 부품은 `locked` 인 동안 바뀌었다는 알림을 보내지 않고 고른 값을 그대로 둔다.
 import { Icon } from "@agent-os/ui";
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import type { Choice } from "../../lib/site-form/choices";
 import { ChangedMark } from "../atoms/ChangedMark";
 
@@ -23,6 +23,8 @@ interface RadioGroupProps<Value extends string> {
   readonly error?: string | null;
   /** 선택지 앞의 작은 견본(색 테마의 색 점). */
   readonly sample?: (value: Value) => ReactNode;
+  /** 선택지 바로 아래에 이어 붙일 것(정한 시간 동안을 고를 때의 분 입력). */
+  readonly after?: (value: Value) => ReactNode;
 }
 
 export function RadioGroup<Value extends string>({
@@ -36,6 +38,7 @@ export function RadioGroup<Value extends string>({
   help,
   error = null,
   sample,
+  after,
 }: RadioGroupProps<Value>) {
   const described = choices.some((choice) => choice.description !== undefined);
   const errorId = `${field}-error`;
@@ -52,38 +55,38 @@ export function RadioGroup<Value extends string>({
       {help === undefined ? null : <p className="text-small text-text-muted">{help}</p>}
       <div className={described ? "flex flex-col gap-1" : "flex flex-wrap gap-x-6"}>
         {choices.map((choice) => (
-          <label
-            key={choice.value}
-            className="flex min-h-control cursor-pointer items-start gap-2 py-1 text-body"
-          >
-            <input
-              type="radio"
-              name={field}
-              value={choice.value}
-              checked={value === choice.value}
-              onChange={() => {
-                if (!locked) {
-                  onChange(choice.value);
-                }
-              }}
-              className="mt-1 size-4 shrink-0 accent-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
-            />
-            {sample === undefined ? null : sample(choice.value)}
-            <span className="flex flex-col">
-              <span>
-                {choice.name}
-                {choice.isDefault === true ? (
-                  <>
-                    {" "}
-                    <span className="inline-block font-regular text-text-muted">(기본)</span>
-                  </>
-                ) : null}
+          <Fragment key={choice.value}>
+            <label className="flex min-h-control cursor-pointer items-start gap-2 py-1 text-body">
+              <input
+                type="radio"
+                name={field}
+                value={choice.value}
+                checked={value === choice.value}
+                onChange={() => {
+                  if (!locked) {
+                    onChange(choice.value);
+                  }
+                }}
+                className="mt-1 size-4 shrink-0 accent-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
+              />
+              {sample === undefined ? null : sample(choice.value)}
+              <span className="flex flex-col">
+                <span>
+                  {choice.name}
+                  {choice.isDefault === true ? (
+                    <>
+                      {" "}
+                      <span className="inline-block font-regular text-text-muted">(기본)</span>
+                    </>
+                  ) : null}
+                </span>
+                {choice.description === undefined ? null : (
+                  <span className="text-small text-text-muted">{choice.description}</span>
+                )}
               </span>
-              {choice.description === undefined ? null : (
-                <span className="text-small text-text-muted">{choice.description}</span>
-              )}
-            </span>
-          </label>
+            </label>
+            {after === undefined ? null : after(choice.value)}
+          </Fragment>
         ))}
       </div>
       {error === null ? null : (

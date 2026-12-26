@@ -2778,6 +2778,7 @@ def test_main_은_테스트를_돌리지_못하면_3이고_변이는_되돌렸�
 # 원문은 썩어도 되어 다시 돌 때 `--check` 가 알린다.
 
 
+@pytest.mark.repo_docs
 def test_이_저장소의_변이_파일은_지금의_도구로_모두_읽힌다() -> None:
     경로들 = sorted(ROOT.glob(".scratch/**/*_mutations.toml"))
     문제: list[str] = []

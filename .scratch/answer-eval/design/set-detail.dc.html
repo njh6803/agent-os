@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>평가 세트 상세</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/agent-os/styles.css">
+<link rel="stylesheet" href="ds/agent-os/fonts/fonts.css">
+<link rel="stylesheet" href="ds/agent-os/_ds_bundle.css">
+<script src="ds/agent-os/_ds_bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:var(--accent)}a:hover{color:var(--text)}
+</style>
+</helmet>
+<div data-theme="nokcheong" data-mode="light" style="position: relative; min-height: 100vh; display: flex; flex-wrap: wrap; background: var(--bg); color: var(--text); font-family: var(--sans);">
+<dc-import name="ui-nav" mode="light" role="admin" hint-size="256px,880px"></dc-import>
+<main style="flex: 999 1 560px; min-width: 0; box-sizing: border-box; padding: var(--spacing-8);">
+<div style="max-width: 1040px; display: flex; flex-direction: column; gap: var(--spacing-6);">
+<div class="flex flex-col gap-3">
+<a href="#" class="text-body" style="align-self: flex-start;">평가 세트</a>
+<header class="flex items-start justify-between gap-4">
+<div class="flex flex-col gap-1 min-w-0">
+<h1 style="margin: 0; font-size: var(--text-title); line-height: var(--text-title--line-height); font-weight: var(--text-title--font-weight);">공개 문서 질문</h1>
+<p class="text-body text-text-muted" style="margin: 0; max-width: 620px;">항목 155개, 판정 기준 50개. 2026-12-20 10:12에 kim.dev가 판 3으로 저장했다.</p>
+</div>
+<div class="flex flex-wrap items-center gap-2 shrink-0"><select id="v3" aria-label="판" class="rounded-m border h-control px-3 text-body border-border-control bg-bg-raised text-text" style="font-family: var(--sans);"><option selected>판 3(최신)</option><option>판 2</option><option>판 1</option></select><x-import component-from-global-scope="AgentOsUi.Button" variant="secondary">설정</x-import><x-import component-from-global-scope="AgentOsUi.Button" variant="secondary">항목 추가</x-import><x-import component-from-global-scope="AgentOsUi.Button" variant="primary">평가 시작</x-import></div></header>
+</div><x-import component-from-global-scope="AgentOsUi.Alert" tone="info" title="고친 항목 1개를 아직 저장하지 않았다">저장하면 판 4가 생기고 판 3은 그대로 남는다. 판 3으로 돌린 평가의 결과도 바뀌지 않는다.<div class="flex flex-wrap gap-2" style="margin-top: var(--spacing-3);"><x-import component-from-global-scope="AgentOsUi.Button" variant="secondary">되돌리기</x-import><x-import component-from-global-scope="AgentOsUi.Button" variant="primary">판 4로 저장</x-import></div></x-import><section class="flex flex-col gap-3"><div class="flex items-center gap-2"><h2 class="text-body font-semibold" style="margin: 0;">항목</h2><span class="text-body text-text-muted">155</span></div><table aria-label="항목" class="w-full text-table" style="border-collapse: separate; border-spacing: 0; overflow: clip; table-layout: fixed;">
+<thead><tr>
+<th scope="col" class="text-small font-medium text-text-muted" style="width: 13%; height: var(--row-h); padding: 0 var(--spacing-3); text-align: left; border-bottom: 1px solid var(--border);">항목</th>
+<th scope="col" class="text-small font-medium text-text-muted" style="width: 49%; height: var(--row-h); padding: 0 var(--spacing-3); text-align: left; border-bottom: 1px solid var(--border);">질문</th>
+<th scope="col" class="text-small font-medium text-text-muted" style="width: 12%; height: var(--row-h); padding: 0 var(--spacing-3); text-align: left; border-bottom: 1px solid var(--border);">유형</th>
+<th scope="col" class="text-small font-medium text-text-muted" style="width: 21%; height: var(--row-h); padding: 0 var(--spacing-3); text-align: left; border-bottom: 1px solid var(--border);">검사</th>
+<th scope="col" class="text-small font-medium text-text-muted" style="width: 5%; height: var(--row-h); padding: 0 var(--spacing-3); text-align: right; border-bottom: 1px solid var(--border);"><span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0);">동작</span></th>
+</tr></thead><tbody>
+<tr>
+<th scope="row" class="font-regular" style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);"><span class="font-mono text-mono">priv-01</span></th>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);"><a href="#" title="열네 살이 채 안 된 어린이의 정보를 동의에 기대어 처리해야 할 때, 누구에게 동의를 받고 무엇까지 확인해야 하나요?" style="display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">열네 살이 채 안 된 어린이의 정보를 동의에 기대어 처리해야 할 때, 누구에게 동의를 받고 무엇까지 확인해야 하나요?</a></td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);">개인정보</td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);">문서 근거, 판정 기준</td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: right; vertical-align: middle; border-bottom: 1px solid var(--border);"><x-import component-from-global-scope="AgentOsUi.IconButton" icon="ellipsis" label="priv-01 항목의 동작" size="s"></x-import></td>
+</tr>
+<tr>
+<th scope="row" class="font-regular" style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);"><span class="font-mono text-mono">priv-02</span></th>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);"><a href="#" title="회사 약관 같은 계약서와 공개된 처리방침의 서술이 서로 다를 때 어느 쪽을 따라야 하나요?" style="display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">회사 약관 같은 계약서와 공개된 처리방침의 서술이 서로 다를 때 어느 쪽을 따라야 하나요?</a></td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);">개인정보</td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);">문서 근거, 판정 기준</td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: right; vertical-align: middle; border-bottom: 1px solid var(--border);"><x-import component-from-global-scope="AgentOsUi.IconButton" icon="ellipsis" label="priv-02 항목의 동작" size="s"></x-import></td>
+</tr>
+<tr>
+<th scope="row" class="font-regular" style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);"><span class="font-mono text-mono">priv-09</span></th>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);"><a href="#" title="하드디스크 같은 저장장치의 내용을 자기장으로 지워 버리는 장비를 쓰는 것도 허용되는 파기 방법인가요?" style="display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">하드디스크 같은 저장장치의 내용을 자기장으로 지워 버리는 장비를 쓰는 것도 허용되는 파기 방법인가요?</a></td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);">개인정보</td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);">문서 근거, 판정 기준</td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: right; vertical-align: middle; border-bottom: 1px solid var(--border);"><x-import component-from-global-scope="AgentOsUi.IconButton" icon="ellipsis" label="priv-09 항목의 동작" size="s"></x-import></td>
+</tr>
+<tr>
+<th scope="row" class="font-regular" style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);"><span class="font-mono text-mono">open-07</span></th>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);"><a href="#" title="이용자가 원하는 대로 데이터를 요약하거나 가공해서 달라고 하면 공공기관은 반드시 그렇게 해 줘야 하나요?" style="display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">이용자가 원하는 대로 데이터를 요약하거나 가공해서 달라고 하면 공공기관은 반드시 그렇게 해 줘야 하나요?</a></td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);">공공데이터</td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);">문서 근거, 판정 기준</td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: right; vertical-align: middle; border-bottom: 1px solid var(--border);"><x-import component-from-global-scope="AgentOsUi.IconButton" icon="ellipsis" label="open-07 항목의 동작" size="s"></x-import></td>
+</tr>
+<tr>
+<th scope="row" class="font-regular" style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);"><span class="font-mono text-mono">open-21</span></th>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);"><a href="#" title="긴급대응협력관을 새로 정하거나 바꾼 지원기관은 며칠 안에 어디에 알려야 하나요?" style="display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">긴급대응협력관을 새로 정하거나 바꾼 지원기관은 며칠 안에 어디에 알려야 하나요?</a></td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);">공공데이터</td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);">문서 근거, 판정 기준</td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: right; vertical-align: middle; border-bottom: 1px solid var(--border);"><x-import component-from-global-scope="AgentOsUi.IconButton" icon="ellipsis" label="open-21 항목의 동작" size="s"></x-import></td>
+</tr>
+<tr>
+<th scope="row" class="font-regular" style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);"><span class="font-mono text-mono">labr-02</span></th>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);"><a href="#" title="사업주는 정해진 최저임금을 어떤 방식으로 근로자에게 알려야 하고, 늦어도 언제까지 알려야 하나요?" style="display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">사업주는 정해진 최저임금을 어떤 방식으로 근로자에게 알려야 하고, 늦어도 언제까지 알려야 하나요?</a></td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);">근로·주거</td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);">문서 근거</td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: right; vertical-align: middle; border-bottom: 1px solid var(--border);"><x-import component-from-global-scope="AgentOsUi.IconButton" icon="ellipsis" label="labr-02 항목의 동작" size="s"></x-import></td>
+</tr>
+<tr>
+<th scope="row" class="font-regular" style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);"><span class="font-mono text-mono">labr-10</span></th>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);"><a href="#" title="밤 10시 이후 새벽까지 일을 시키면 사용자는 임금을 어떻게 더 얹어 주어야 하나요?" style="display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">밤 10시 이후 새벽까지 일을 시키면 사용자는 임금을 어떻게 더 얹어 주어야 하나요?</a></td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);">근로·주거</td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);">문서 근거, 판정 기준</td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: right; vertical-align: middle; border-bottom: 1px solid var(--border);"><x-import component-from-global-scope="AgentOsUi.IconButton" icon="ellipsis" label="labr-10 항목의 동작" size="s"></x-import></td>
+</tr>
+<tr>
+<th scope="row" class="font-regular" style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);"><span class="font-mono text-mono">cons-16</span> <span class="text-small text-text-muted">고침</span></th>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);"><a href="#" title="표준약관을 마련하라는 권고를 받은 사업자가 넉 달 안에 조치하지 않으면 공정위는 어떻게 할 수 있나요?" style="display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">표준약관을 마련하라는 권고를 받은 사업자가 넉 달 안에 조치하지 않으면 공정위는 어떻게 할 수 있나요?</a></td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);">소비자</td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);">문서 근거, 판정 기준</td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: right; vertical-align: middle; border-bottom: 1px solid var(--border);"><x-import component-from-global-scope="AgentOsUi.IconButton" icon="ellipsis" label="cons-16 항목의 동작" size="s"></x-import></td>
+</tr>
+<tr>
+<th scope="row" class="font-regular" style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);"><span class="font-mono text-mono">cult-08</span></th>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);"><a href="#" title="저작권위원회에서 일하는 비상근 위원은 보수를 받나요, 아니면 다른 지원이 있나요?" style="display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">저작권위원회에서 일하는 비상근 위원은 보수를 받나요, 아니면 다른 지원이 있나요?</a></td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);">문화</td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);">문서 근거, 판정 기준</td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: right; vertical-align: middle; border-bottom: 1px solid var(--border);"><x-import component-from-global-scope="AgentOsUi.IconButton" icon="ellipsis" label="cult-08 항목의 동작" size="s"></x-import></td>
+</tr>
+<tr>
+<th scope="row" class="font-regular" style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);"><span class="font-mono text-mono">radi-13</span></th>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);"><a href="#" title="기술기준 평가에 델파이 조사를 쓸 때 전문가 패널은 몇 명을, 어떤 점을 따져 뽑나요?" style="display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">기술기준 평가에 델파이 조사를 쓸 때 전문가 패널은 몇 명을, 어떤 점을 따져 뽑나요?</a></td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);">전파</td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);">문서 근거</td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: right; vertical-align: middle; border-bottom: 1px solid var(--border);"><x-import component-from-global-scope="AgentOsUi.IconButton" icon="ellipsis" label="radi-13 항목의 동작" size="s"></x-import></td>
+</tr>
+</tbody></table><div class="flex justify-center"><x-import component-from-global-scope="AgentOsUi.Button" variant="secondary">더 보기</x-import></div></section>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 1280, "height": 880}}'>
+class Component extends DCLogic {
+renderVals() {
+return { yes: true };
+}
+}
+</script>
+</body>
+</html>

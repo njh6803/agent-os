@@ -1,0 +1,7 @@
+# ticket-verify-line-misses-conditional-runs: 티켓의 검증 줄이 `CLAUDE.md` 검증 명령의 조건을 다 옮기지 않았다
+
+**상태:** 열림
+**어디로:** 대상 미정, 회차 감시. 길은 둘이고 다섯 번째에 고른다. 하나는 `.claude/skills/to-tickets/SKILL.md` 5단계에 건드리는 폴더마다 조건을 대 보는 걸음을 두는 것이다. 다른 하나는 티켓이 조건을 되풀이해 적지 않고 원천(`CLAUDE.md` 검증 명령. 구현 세션이 다시 읽는 자리다)을 가리키기만 하는 것이다
+**승인:** 자체 승인 2026-12-23, 1회차, 일지 2026-12-23-0003-portal-login-tickets.md, 자체 승인 2026-12-24, 2회차, 일지 2026-12-24-1215-seal-secret-and-report-login-server-states.md. ADR 불필요
+
+위젯 테스트 페이지를 건드리는 티켓 다섯에 `-m llm_portal`이 빠졌고, 하나는 e2e를 치지 않는다고 적었고, 하나에는 위젯 관리 화면 e2e가 빠졌다. 셀프 리뷰 두 축이 Minor로 잡았다. `ticket-verify-boxes-before-gate`는 검증 칸을 미리 표시한 일이라 다른 일이다. 그 티켓들은 뒤에 버려 저장소에 없다.

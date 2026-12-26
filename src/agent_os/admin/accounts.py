@@ -18,7 +18,7 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, HTTPException, Path, Request, Response
 from pydantic import BaseModel, ConfigDict, Field, StrictBool
 
-from agent_os.admin.auth import NOT_LOGGED_IN_MESSAGE, invalid_field
+from agent_os.admin.auth import actor_name, invalid_field
 from agent_os.http.account_admin import AccountAdmin, IssuedLink
 from agent_os.http.accounts import (
     ACCOUNT_NAME_PATTERN,
@@ -27,7 +27,6 @@ from agent_os.http.accounts import (
     fold_account_name,
     is_account_name,
 )
-from agent_os.http.auth import operator_of
 from agent_os.http.login_tokens import forwarded_address
 from agent_os.http.permissions import REQUIRE_PERMISSION
 from agent_os.http.routes import documented_errors
@@ -121,7 +120,7 @@ def accounts_router(*, admin: AccountAdmin) -> APIRouter:
         ),
     )
     async def create_account(body: CreateAccountRequest, request: Request) -> CreatedAccount:
-        actor = _actor(request)
+        actor = actor_name(request)
         name = fold_account_name(body.name)
         if not is_account_name(name):
             raise invalid_field("body", "name", message=ACCOUNT_NAME_RULE_TEXT)
@@ -144,7 +143,7 @@ def accounts_router(*, admin: AccountAdmin) -> APIRouter:
     async def create_password_link(
         name: Annotated[str, Path(pattern=ACCOUNT_NAME_PATTERN)], request: Request
     ) -> PasswordLink:
-        issued = await admin.create_link(name, actor=_actor(request), address=_address(request))
+        issued = await admin.create_link(name, actor=actor_name(request), address=_address(request))
         if isinstance(issued, IssuedLink):
             return PasswordLink(link_token=issued.token, link_expires_at=issued.expires_at)
         if issued == "absent":
@@ -167,7 +166,7 @@ def accounts_router(*, admin: AccountAdmin) -> APIRouter:
         request: Request,
     ) -> Response:
         change = admin.enable if body.active else admin.disable
-        refused = await change(name, actor=_actor(request), address=_address(request))
+        refused = await change(name, actor=actor_name(request), address=_address(request))
         if refused == "absent":
             raise HTTPException(status_code=404, detail=ACCOUNT_ABSENT_MESSAGE)
         if refused == "system_admin":
@@ -185,7 +184,7 @@ def accounts_router(*, admin: AccountAdmin) -> APIRouter:
     async def unlock_account(
         name: Annotated[str, Path(pattern=ACCOUNT_NAME_PATTERN)], request: Request
     ) -> Response:
-        refused = await admin.unlock(name, actor=_actor(request), address=_address(request))
+        refused = await admin.unlock(name, actor=actor_name(request), address=_address(request))
         if refused == "absent":
             raise HTTPException(status_code=404, detail=ACCOUNT_ABSENT_MESSAGE)
         return Response(status_code=204)
@@ -209,15 +208,6 @@ def _summary(row: AccountRow, now: datetime) -> AccountSummary:
         locked_until=locked,
         created_at=row.created_at,
     )
-
-
-def _actor(request: Request) -> str:
-    """요청한 계정의 이름. 이 라우트는 계정을 다룰 권한이 있어야 닿으므로 계정이 없으면 조립의
-    결함이다."""
-    claims = operator_of(request)
-    if claims is None:
-        raise HTTPException(status_code=401, detail=NOT_LOGGED_IN_MESSAGE)
-    return claims.name
 
 
 def _address(request: Request) -> str | None:

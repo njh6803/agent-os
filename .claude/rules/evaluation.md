@@ -1,0 +1,17 @@
+---
+paths:
+  - "src/agent_os/evaluation/**"
+  - "tests/test_evaluation_sets_http.py"
+  - "tests/test_evaluations_http.py"
+  - "tests/evaluation/**"
+---
+
+# evaluation 규칙
+
+에이전트 평가의 규칙과 포트가 사는 층이다. 포트는 저장소(`store.py`), 평가 실행의 트레이스와 worker의 잠금(`ports.py`) 셋이다. 원천은 ADR 0069와 `.scratch/answer-eval/spec.md`다. 아래는 확정된 결정이고, 코드와 다르면 코드를 고치거나 ADR을 남긴다.
+
+- **`core`와 `sdk`만 import하고 파일시스템, DB, 웹 프레임워크를 모른다.** 저장은 여기서 선언한 포트(`store.py`)를 어댑터가 시그니처로 만족하고, HTTP 모양은 `admin`이 정한다. 경계는 `pyproject.toml`의 `[tool.importlinter]` 계약이 원천이다.
+- **평가의 규칙(파일 읽기, 검사, 판의 판정, 셈, 판정 모델에 보낼 글)을 두고, 바깥에 닿는 코드는 두지 않는다.** 상태 코드, 요청 본문의 꼴, HTTP 문구는 부르는 층의 것이다. 이 층은 판정을 자기 타입(예외, `Problem`)으로 알리고, 파일의 틀린 줄과 어긋난 칸의 까닭 글은 여기서 짓는다.
+- **시각은 `core`의 `Clock` 포트에서 읽어 저장소에 넘긴다.** 저장소와 표는 시각을 짓지 않는다.
+- **저장한 판의 설정과 항목은 `content.py`의 모델로 다시 읽힌다.** 칸을 더할 때는 기본값을 두어 옛 판이 읽히게 한다.
+- **데이터베이스가 받지 못하는 글자(값이 0인 글자, 짝 없는 서로게이트)와 상한(`content.py`의 상수)은 저장소에 닿기 전에 거른다.** 파일 검사와 저장 경로가 같은 규칙을 부른다.

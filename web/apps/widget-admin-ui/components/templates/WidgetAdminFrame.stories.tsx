@@ -31,7 +31,7 @@ interface SitesScreenProps {
 function SitesScreen({ signedIn, menuOpen }: SitesScreenProps) {
   return (
     <WidgetAdminFrame
-      nav={<WidgetAdminNav portalLink="https://visit.example.com/portal/" />}
+      nav={<WidgetAdminNav path="/sites" portalLink="https://visit.example.com/portal/" />}
       account={
         signedIn ? (
           <AccountMenu
@@ -69,6 +69,7 @@ export const SignedIn: Story = {
     const links = within(nav).getAllByRole("link");
     await expect(links.map((link) => link.textContent.trim())).toEqual([
       "사이트",
+      "로그인 서버",
       "테스트 (새 탭에서 열림)",
     ]);
     const current = within(nav).getByRole("link", { current: "page" });

@@ -1,0 +1,59 @@
+# 티켓 01(위젯 테스트 페이지 서버의 안쪽 길 둘)의 시험이 재는 것을 변이로 본다.
+# 돌리기: PYTHONUTF8=1 uv run python tools/mutate.py .scratch/portal-login-admin/probes/portal_internal_paths_mutations.toml
+
+[runner.vitest]
+command = ["pnpm", "exec", "vitest", "run"]
+cwd = "web"
+judge = "vitest"
+
+# 구현 전부터 초록이던 시험이다. 상한을 넘는 본문을 처리기에 넘기면 처리기의 403 이 413 을 앞선다.
+[[mutation]]
+name = "상한을 넘는 본문을 처리기에 넘김"
+runner = "vitest"
+tests = ["apps/portal/server/serve.test.ts"]
+expect = "red"
+expect_output = ["expected 403 to be 413"]
+
+[[mutation.edit]]
+file = "web/apps/portal/server/serve.ts"
+old = '''return body === TOO_LARGE ? PAYLOAD_TOO_LARGE : await handler(toRequest(incoming, body));'''
+new = '''return await handler(toRequest(incoming, body === TOO_LARGE ? "" : body));'''
+
+# 발급자와 클라이언트 식별자를 그냥 이어 붙여 묶으면 경계만 다른 짝으로 풀린다.
+[[mutation]]
+name = "묶는 값을 이어 붙임"
+runner = "vitest"
+tests = ["apps/portal/server/login-server-internal.test.ts"]
+expect = "red"
+expect_output = ["to deeply equal { unreadable: [ 'shifted' ]"]
+
+[[mutation.edit]]
+file = "web/apps/portal/server/secret-seal.ts"
+old = '''return Buffer.from(JSON.stringify([VERSION, issuer, clientId]), "utf8");'''
+new = '''return Buffer.from(`${VERSION}${issuer}${clientId}`, "utf8");'''
+
+# 방식이 바뀌어도 왕복 시험은 초록이다. 명세의 방식을 따로 짜 푸는 시험만 빨갛다.
+[[mutation]]
+name = "열쇠의 쓰임 이름을 바꿈"
+runner = "vitest"
+tests = ["apps/portal/server/login-server-internal.test.ts"]
+expect = "red"
+expect_output = ["Unsupported state or unable to authenticate data"]
+
+[[mutation.edit]]
+file = "web/apps/portal/server/secret-seal.ts"
+old = '''const PURPOSE = "agent-os/portal/login-server-secret/v1";'''
+new = '''const PURPOSE = "agent-os/portal/login-server-secret/v2";'''
+
+# 풀리지 않는 값이 있어도 로그에 줄이 남지 않아야 한다.
+[[mutation]]
+name = "풀리지 않는 항목을 로그에 남김"
+runner = "vitest"
+tests = ["apps/portal/server/login-server-internal.test.ts"]
+expect = "red"
+expect_output = ["\"풀리지 않는다: broken\""]
+
+[[mutation.edit]]
+file = "web/apps/portal/server/login-server-internal.ts"
+old = '''      .map((entry) => entry.name),'''
+new = '''      .map((entry) => (console.warn(`풀리지 않는다: ${entry.name}`), entry.name)),'''

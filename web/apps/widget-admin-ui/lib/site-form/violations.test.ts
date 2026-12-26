@@ -113,6 +113,10 @@ test("화면이 글을 정하지 못하는 답은 오류로 옮기지 않는다"
     [violation("issuer", "issuer_taken")],
     [violation("agent", "not_url")],
     [violation("notice_full", "bad_format")],
+    [violation("agent", "out_of_range")],
+    [violation("login_server", "required")],
+    [violation("agent", "unknown_login_server")],
+    [violation("agent", "in_use", "other-site")],
     [{ field: "body", reason: "required", site: null, message: "x" }],
     [violation("agent", "required"), violation("nothing", "required")],
   ];
@@ -120,6 +124,26 @@ test("화면이 글을 정하지 못하는 답은 오류로 옮기지 않는다"
   for (const violations of unmapped) {
     expect(fieldErrorsOf(violations)).toBeNull();
   }
+});
+
+test("고른 로그인 서버가 없다는 거절은 로그인 서버 칸의 글이 되고 위젯 테스트 페이지 탭에 든다", () => {
+  const errors = errorsOf(violation("login_server", "unknown_login_server"));
+
+  expect(errors.fields.get("login_server")).toBe(
+    "고른 로그인 서버가 없다. 이름이 바뀌었거나 지워졌다. 화면을 새로 열어 다시 고른다.",
+  );
+  expect(errorCountByTab(errors).get("portal")).toBe(1);
+  expect(firstErrorTarget(errors)).toEqual({
+    tab: "portal",
+    target: { kind: "field", field: "login_server" },
+  });
+});
+
+test("신원 확인 방식이 익명이면 보이지 않는 로그인 서버 칸의 오류는 보이지 않는다", () => {
+  const errors = errorsOf(violation("login_server", "unknown_login_server"));
+  const form = { ...formOf(SITE), assurance: "anonymous" as const };
+
+  expect(visibleErrors(errors, form).fields.size).toBe(0);
 });
 
 test("고친 칸의 오류만 사라진다", () => {

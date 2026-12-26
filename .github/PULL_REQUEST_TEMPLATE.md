@@ -50,7 +50,7 @@
 
 ## 체크리스트
 
-<!-- 실제로 실행한 것만 체크한다. 커밋의 pre-commit이나 `uv run python tools/run_checks.py`가 돌린 검사도 실행이고(러너의 pytest는 프로세스를 나눠 돈다), 그 출력에서 Skipped인 검사는 실행이 아니다(CLAUDE.md 검증 명령 절). 안 돌렸으면 비워 두고 이유를 한 줄 적는다 -->
+<!-- 실제로 실행한 것만 체크한다. 커밋의 pre-commit이나 `uv run python tools/run_checks.py`가 돌린 검사도 실행이고(러너의 pytest는 프로세스를 나눠 돈다), 그 출력에서 Skipped인 검사는 실행이 아니다(CLAUDE.md 검증 명령 절). 문서만 바꾼 커밋이라 Deferred to CI로 찍힌 검사와 문서를 읽는 시험만 돈 pytest도 비워 두고 CI가 돈다고 적는다(dev로 가는 문서만의 PR이면 병합 뒤 dev의 CI). 안 돌렸으면 비워 두고 이유를 한 줄 적는다 -->
 
 - [ ] `uv run ruff check . && uv run ruff format --check .`
 - [ ] `uv run pyright`

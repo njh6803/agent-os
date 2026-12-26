@@ -283,3 +283,108 @@ def test_기본_실행은_네_LLM_마커를_돌리지_않고_합계를_찍지_�
     assert result.ret == pytest.ExitCode.OK
     result.stdout.fnmatch_lines(["*= 1 passed, 4 deselected in *"])
     assert "LLM 토큰 합계" not in result.stdout.str()
+
+
+# --- 마커 없이 저장소의 문서를 연 시험(ADR 0035 이력 2026-12-24) --------------------------------
+# 안에서 도는 시험이 여는 것은 이 저장소의 문서다. 그래서 바깥 시험에도 마커를 붙인다.
+
+DOCUMENT = ROOT / "docs" / "PRD.md"
+READS = f"open({str(DOCUMENT)!r}, encoding='utf-8').close()"
+REPO_DOCS_INI = "[pytest]\nmarkers =\n    repo_docs: 문서를 읽는다\n"
+
+
+def _run_watched(pytester: pytest.Pytester, source: str) -> pytest.RunResult:
+    pytester.makeconftest(CONFTEST)
+    pytester.makeini(REPO_DOCS_INI)
+    pytester.makepyfile(source)
+    return pytester.runpytest("-p", "no:cacheprovider")
+
+
+@pytest.mark.repo_docs
+def test_마커_없이_문서를_연_시험은_실패하고_붙일_마커를_말한다(pytester: pytest.Pytester) -> None:
+    result = _run_watched(pytester, f"def test_reads():\n    {READS}\n\ndef test_ok():\n    pass\n")
+
+    result.assert_outcomes(passed=2, errors=1)
+    result.stdout.fnmatch_lines(["*ERROR at teardown of test_reads*", "*docs/PRD.md*"])
+    assert "@pytest.mark.repo_docs" in result.stdout.str()
+
+
+@pytest.mark.repo_docs
+def test_마커가_붙은_시험은_문서를_열어도_지나간다(pytester: pytest.Pytester) -> None:
+    result = _run_watched(
+        pytester,
+        f"import pytest\n\n@pytest.mark.repo_docs\ndef test_reads():\n    {READS}\n",
+    )
+
+    result.assert_outcomes(passed=1)
+
+
+@pytest.mark.repo_docs
+def test_시험_파일의_맨_위에서_문서를_열면_그_파일의_시험이_모두_실패한다(
+    pytester: pytest.Pytester,
+) -> None:
+    source = (
+        f"import pytest\n{READS}\n\ndef test_a():\n    pass\n\n"
+        "class TestB:\n    def test_b(self):\n        pass\n"
+    )
+    pytester.makepyfile(test_other="def test_other():\n    pass\n")
+
+    _run_watched(pytester, source).assert_outcomes(passed=3, errors=2)
+    marked = source.replace(
+        "import pytest\n", "import pytest\npytestmark = pytest.mark.repo_docs\n"
+    )
+    _run_watched(pytester, marked).assert_outcomes(passed=3)
+
+
+@pytest.mark.repo_docs
+def test_픽스처의_준비와_정리에서_연_문서도_그_시험의_몫이다(pytester: pytest.Pytester) -> None:
+    result = _run_watched(
+        pytester,
+        "import pytest\n\n"
+        f"@pytest.fixture\ndef before():\n    {READS}\n\n"
+        f"@pytest.fixture\ndef after():\n    yield\n    {READS}\n\n"
+        "def test_before(before):\n    pass\n\n"
+        "def test_after(after):\n    pass\n",
+    )
+
+    result.assert_outcomes(passed=2, errors=2)
+
+
+@pytest.mark.repo_docs
+def test_여럿이_쓰는_픽스처가_연_문서는_먼저_돈_시험에만_걸린다(pytester: pytest.Pytester) -> None:
+    """장치가 못 보는 것(독스트링). 둘째 시험은 문서에 기대지만 코드를 읽어 마커를 붙여야 한다."""
+    result = _run_watched(
+        pytester,
+        "import pytest\n\n"
+        f"@pytest.fixture(scope='module')\ndef shared():\n    {READS}\n\n"
+        "def test_first(shared):\n    pass\n\n"
+        "def test_second(shared):\n    pass\n",
+    )
+
+    result.assert_outcomes(passed=2, errors=1)
+    result.stdout.fnmatch_lines(["*ERROR at teardown of test_first*"])
+
+
+@pytest.mark.repo_docs
+def test_가져온_모듈이_연_문서는_처음_가져온_시험_파일에만_걸린다(
+    pytester: pytest.Pytester,
+) -> None:
+    """장치가 못 보는 것(독스트링)."""
+    source = "import shared_docs\n\ndef test_uses():\n    pass\n"
+    pytester.makepyfile(shared_docs=READS, test_1_first=source, test_2_second=source)
+
+    result = _run_watched(pytester, "def test_ok():\n    pass\n")
+
+    result.assert_outcomes(passed=3, errors=1)
+
+
+@pytest.mark.repo_docs
+def test_conftest_의_맨_위에서_연_문서는_어디에도_걸리지_않는다(
+    pytester: pytest.Pytester,
+) -> None:
+    """장치가 못 보는 것(독스트링)."""
+    pytester.makeini(REPO_DOCS_INI)
+    pytester.makepyfile("def test_ok():\n    pass\n")
+    pytester.makeconftest(f"{CONFTEST}\n{READS}\n")
+
+    pytester.runpytest("-p", "no:cacheprovider").assert_outcomes(passed=1)

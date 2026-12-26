@@ -27,6 +27,7 @@ from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
 from tests.channel.http.test_router import FakePlugins, FakeTrace, ScopedTools
 from tests.fake_backups import BACKUP_INPUTS, UnusedBackups
 from tests.fake_database import FakeDatabase
+from tests.fake_evaluations import UnusedEvaluations, UnusedWorkerLock
 from tests.fake_models import DEFAULT_MODEL, FakeModels
 from tests.fake_schedules import FakeSchedules
 from tools.database_for_tests import ScopedDatabase
@@ -115,6 +116,8 @@ async def _serving(accounts: AccountStore, trace: FakeTrace) -> AsyncGenerator[A
         backups=UnusedBackups(),
         backup_inputs=BACKUP_INPUTS,
         schedules=FakeSchedules(),
+        evaluations=UnusedEvaluations(),
+        worker_lock=UnusedWorkerLock(),
         sleep=anyio.sleep,
     )
     transport = ASGITransport(app=app)
@@ -294,9 +297,11 @@ async def test_쿠키로_온_요청도_거절된_시작은_트레이스를_남�
     assert trace.lines == []
 
 
-# 권한 검사가 실제 라우트에서 도는지. 지금의 두 단계는 권한 넷을 모두 가져 403 이 날 길이 없으므로,
+# 권한 검사가 실제 라우트에서 도는지. 관리자 단계가 갖는 권한은 403 이 날 길이 없으므로,
 # 관리자의 권한을 비운 표를 끼워 실제 앱의 실제 라우트가 모두 막는지 본다.
 _SCHEDULE_ID = "00000000-0000-0000-0000-000000000001"
+_SET_ID = "00000000-0000-0000-0000-000000000002"
+_EVALUATION_ID = "00000000-0000-0000-0000-000000000003"
 _GATED: list[tuple[str, str, str, Mapping[str, Json] | None]] = [
     ("list_plugins", "GET", "/plugins", None),
     ("read_plugin", "GET", "/plugins/agent/echo", None),
@@ -344,6 +349,21 @@ _GATED: list[tuple[str, str, str, Mapping[str, Json] | None]] = [
         {"cron": "0 3 * * *", "timezone": "Asia/Seoul"},
     ),
     ("get_backup_status", "GET", "/backup-status", None),
+    ("list_evaluation_sets", "GET", "/evaluation-sets", None),
+    ("read_evaluation_set", "GET", f"/evaluation-sets/{_SET_ID}", None),
+    ("create_evaluation_set", "POST", "/evaluation-sets", {"name": "공개 문서"}),
+    ("check_evaluation_set_file", "POST", "/evaluation-sets/check", {"text": ""}),
+    (
+        "update_evaluation_set",
+        "PUT",
+        f"/evaluation-sets/{_SET_ID}",
+        {"base_version": 1, "base_name": "a", "name": "a", "settings": {}, "items": []},
+    ),
+    ("delete_evaluation_set", "DELETE", f"/evaluation-sets/{_SET_ID}", None),
+    ("start_evaluation", "POST", "/evaluations", {"set_id": _SET_ID, "version": 1}),
+    ("list_evaluations", "GET", "/evaluations", None),
+    ("read_evaluation", "GET", f"/evaluations/{_EVALUATION_ID}", None),
+    ("list_evaluation_items", "GET", f"/evaluations/{_EVALUATION_ID}/items", None),
 ]
 _NOTHING: Mapping[Tier, frozenset[Permission]] = {
     "system_admin": frozenset(Permission),

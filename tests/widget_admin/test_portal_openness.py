@@ -20,6 +20,7 @@ from tests.widget_admin.support import (
     operator,
     portal_body,
     register,
+    registered_login_server,
     replace,
     site_body,
 )
@@ -81,7 +82,7 @@ async def test_담지_않은_사이트는_묻지_않고_열림이_null이다(
     assert portal.calls == []
 
 
-async def test_물음은_담은_사이트의_이름과_발급자와_신원_확인_방식만_싣고_브라우저의_머리가_없다(
+async def test_물음은_담은_사이트의_판정에_쓰는_칸만_싣고_브라우저의_머리가_없다(
     opened: WidgetAdminDatabase, agent_os: AgentOsStub, portal: PortalStub
 ) -> None:
     async with operator(opened, agent_os, portal_url=portal.url) as client:
@@ -94,10 +95,48 @@ async def test_물음은_담은_사이트의_이름과_발급자와_신원_확�
     (call,) = portal.calls
     assert (call.method, call.path) == ("POST", "/internal/site-openness")
     assert json.loads(call.body) == {
-        "sites": [{"name": "acme", "issuer": _issuer("acme"), "assurance": "both"}]
+        "sites": [
+            {"name": "acme", "issuer": _issuer("acme"), "assurance": "both", "login_server": None}
+        ]
     }
     # 로그인 쿠키와 브라우저가 붙이는 머리를 싣지 않는다. 안쪽 길이 그런 요청을 거절한다.
     assert not call.header_names() & {"cookie", "origin", "sec-fetch-site", "authorization"}
+
+
+async def test_물음은_지금_저장된_로그인_서버의_이름을_싣고_그_까닭을_답에_옮긴다(
+    opened: WidgetAdminDatabase, agent_os: AgentOsStub, portal: PortalStub
+) -> None:
+    portal.closed["bare"] = [ClosedReason.LOGIN_SERVER_MISSING]
+    async with operator(opened, agent_os, portal_url=portal.url) as client:
+        await registered_login_server(client)
+        await _put(client, "chosen", assurance="login", login_server="corp")
+        await _put(client, "bare", assurance="both")
+        portal.calls.clear()
+
+        listed = await _list_openness(client)
+
+    assert listed["bare"] == _closed("login_server_missing")
+    (call,) = portal.calls
+    assert {site["name"]: site["login_server"] for site in json.loads(call.body)["sites"]} == {
+        "bare": None,
+        "chosen": "corp",
+    }
+
+
+async def test_사이트_하나의_답을_짓는_물음도_저장된_로그인_서버의_이름을_싣는다(
+    opened: WidgetAdminDatabase, agent_os: AgentOsStub, portal: PortalStub
+) -> None:
+    # 목록의 물음은 저장소가 짓고 사이트 하나의 물음은 라우트가 짓는다. 둘을 따로 본다.
+    async with operator(opened, agent_os, portal_url=portal.url) as client:
+        await registered_login_server(client)
+        await _put(client, "chosen", assurance="login", login_server="corp")
+        portal.calls.clear()
+
+        await client.get(f"{SITES}/chosen")
+
+    (call,) = portal.calls
+    sent = json.loads(call.body)["sites"][0]["login_server"]
+    assert sent == "corp", f"사이트 하나의 물음에 실린 로그인 서버: {sent!r}"
 
 
 async def test_사이트_하나의_답은_데이터베이스의_지금_값으로_묻는다(

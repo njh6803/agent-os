@@ -8,10 +8,10 @@
 자리와 같다. 어댑터가 아니다. 포트의 구현이 아니라 조립이 읽는 구성이다(운영자 파일 `disabled.toml`
 은 포트의 메서드라 어댑터이고, 사이트 파일은 `create_app` 의 인자라 다르다).
 
-**OS 사용자 이름에 `|` 가 들면 `serve`·`run`·`resume` 이 시작 자리에서 끝난다.** 최종 사용자의
-주체는 `발급자|sub` 이고 사이트 파일이 발급자에 `|` 를 금지한다. 이 가드가 OS 사용자 쪽을 막아, `|`
-가 든 주체는 언제나 최종 사용자이고 그 밖은 언제나 OS 사용자다. 두 이름 공간이 겹치면 주체 비교가
-거짓이 된다(ADR 0015 이력).
+**OS 사용자 이름에 `|` 가 들면 `serve`·`worker`·`run`·`resume` 이 시작 자리에서 끝난다.** 최종
+사용자의 주체는 `발급자|sub` 이고 사이트 파일이 발급자에 `|` 를 금지한다. 이 가드가 OS 사용자 쪽을
+막아, `|` 가 든 주체는 언제나 최종 사용자이고 그 밖은 언제나 OS 사용자다. 두 이름 공간이 겹치면 주체
+비교가 거짓이 된다(ADR 0015 이력).
 """
 
 from __future__ import annotations
@@ -21,6 +21,7 @@ import io
 import os
 import re
 import sys
+import time
 import tomllib
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from importlib.metadata import version
@@ -35,8 +36,9 @@ from cryptography.hazmat.primitives.asymmetric.rsa import RSAPublicKey
 from cryptography.hazmat.primitives.serialization import load_pem_public_key
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, ValidationError
 
-from agent_os.adapters.backups import HeldLock, LocalBackups, ToolConnection
+from agent_os.adapters.backups import HeldLock, LocalBackups, ToolConnection, WorkerLockFile
 from agent_os.adapters.clock import SystemClock
+from agent_os.adapters.evaluation_traces import JsonlEvaluationTraces
 from agent_os.adapters.filesystem import FilesystemPlugins
 from agent_os.adapters.jsonl import READABLE_TRACE_FORMATS, TRACE_SCHEMA_VERSION, JsonlTrace
 from agent_os.adapters.mcp import McpTools
@@ -46,9 +48,10 @@ from agent_os.adapters.postgres.database import (
     PostgresDatabase,
     known_revisions,
     parse_database_url,
+    reason_of,
 )
 from agent_os.channel.cli.backup import create_command, list_command, restore_command
-from agent_os.channel.cli.interrupt import run_interruptibly
+from agent_os.channel.cli.interrupt import run_interruptibly, run_stoppable
 from agent_os.channel.cli.main import (
     EXIT_FAILED,
     EXIT_FINISHED,
@@ -61,6 +64,7 @@ from agent_os.channel.cli.main import (
     RunArgs,
     ServeArgs,
     SystemAdminArgs,
+    WorkerArgs,
     parse_args,
     resume_command,
     run_command,
@@ -94,6 +98,7 @@ from agent_os.sdk import (
     is_plugin_name,
 )
 from agent_os.server import create_app
+from agent_os.worker.runner import Worker
 
 # 더 쓰지 않는 공유 토큰의 환경 변수 둘(ADR 0062). 운영자 경로는 로그인 쿠키로만 열려서 `serve` 는
 # 이 값들을 읽지 않는다. 판을 올린 배치의 `.env` 에 남아 있으면 이름만 대고 지우라는 줄을 한 번
@@ -123,6 +128,11 @@ CONTAINER_NETWORK_HOST = "0.0.0.0"
 # 취소되어 결말 없음이 된다. 5 초는 결말 직전의 실행이 마지막 이벤트를 흘릴 여유이고, 모델 호출
 # 하나(수십 초)를 기다려 주는 길이가 아니다. 그 실행은 트레이스에 결말 없음으로 남는다.
 SHUTDOWN_GRACE_SECONDS = 5
+# 서버가 worker가 떠 있는지 보려고 `.worker.lock`을 잠깐 잡는 순간에 worker가 뜨면 놓칠 수 있어,
+# worker는 이 간격으로 이 시간까지 다시 잡아 본 뒤에 포기한다
+WORKER_LOCK_RETRY_SECONDS = 0.2
+WORKER_LOCK_WAIT_SECONDS = 5.0
+WORKER_BUSY_MESSAGE = "이미 worker가 떠 있거나 복원이 도는 중이다."
 # 환경 변수의 값이 범위를 벗어난 서버가 끝나는 종료 코드. 명령줄 사용법이 틀렸을 때 argparse 가
 # 끝나는 코드와 같다. 구성 오류 목록의 1 과 갈라, 운영자가 값을 고쳐야 하는 끝을 코드로 알아본다
 EXIT_BAD_SETTING = 2
@@ -188,6 +198,9 @@ def main(argv: list[str] | None = None) -> int:
     # 때문이다. 모델을 여기서 확인하면 serve 의 진단이 모델 하나에서 먼저 끊긴다.
     if isinstance(args, ServeArgs):
         return _serve(args)
+    # worker도 기본 모델을 받지 않고 구성 오류를 자기 목록에 모은다
+    if isinstance(args, WorkerArgs):
+        return _worker(args)
     # migrate 는 플러그인도 모델도 OS 사용자도 읽지 않는다. 표를 올리는 일은 그 어느 것에도 기대지
     # 않으므로 그것들의 구성 오류에 막히지 않는다.
     if isinstance(args, MigrateArgs):
@@ -303,6 +316,8 @@ def _serve(args: ServeArgs) -> int:
                 database=database,
                 accounts=database.accounts(),
                 schedules=database.backup_schedules(),
+                evaluations=database.evaluations(),
+                worker_lock=WorkerLockFile(args.backups),
                 sleep=anyio.sleep,
                 login_durations=durations,
                 backups=volume,
@@ -324,6 +339,90 @@ def _serve(args: ServeArgs) -> int:
     finally:
         server_lock.release()
     return EXIT_FINISHED
+
+
+def _worker(args: WorkerArgs) -> int:
+    """평가를 돌리는 worker 앱을 띄운다(ADR 0069). 구성 오류는 `serve`처럼 모아 한 번에 찍는다.
+
+    평가 실행의 주체는 worker를 띄운 OS 사용자다. 모델과 도구의 비밀은 `serve`와 같은 환경 변수를
+    어댑터가 읽는다. 백업 폴더의 `.worker.lock`을 뜰 때 쥐고 끝날 때까지 쥔다.
+    """
+    user = getpass.getuser()
+    database_url = _read_database_url()
+    problems: list[str] = []
+    timeout = _run_timeout_problem(args.run_timeout_seconds)
+    if timeout is not None:
+        problems.append(timeout)
+    os_user = _os_user_problem(user)
+    if os_user is not None:
+        problems.append(os_user)
+    if isinstance(database_url, str):
+        problems.append(database_url)
+    if problems or isinstance(database_url, str):
+        sys.stderr.write("".join(f"{problem}\n" for problem in problems))
+        return EXIT_FAILED
+    lock = _hold_worker_lock(args.backups)
+    if lock is None:
+        return EXIT_FAILED
+    try:
+        return run_stoppable(
+            lambda: _run_worker(args, _build_database(database_url), Principal(user))
+        )
+    finally:
+        lock.release()
+
+
+def _hold_worker_lock(backups: Path) -> HeldLock | None:
+    """`.worker.lock`을 쥔다. 쥐었으면 그것을, 못 쥐었으면 한 줄을 찍고 `None`이다. 폴더가 없으면
+    만든다."""
+    try:
+        backups.mkdir(parents=True, exist_ok=True)
+        lock = _wait_for_worker_lock(WorkerLockFile(backups))
+    except OSError as error:
+        sys.stderr.write(f"백업 폴더를 쓰지 못했다({type(error).__name__}).\n")
+        return None
+    if lock is None:
+        sys.stderr.write(f"{WORKER_BUSY_MESSAGE}\n")
+    return lock
+
+
+def _wait_for_worker_lock(lock_file: WorkerLockFile) -> HeldLock | None:
+    """기한까지 거듭 잡아 본다."""
+    deadline = time.monotonic() + WORKER_LOCK_WAIT_SECONDS
+    while True:
+        lock = lock_file.try_hold()
+        if lock is not None or time.monotonic() >= deadline:
+            return lock
+        time.sleep(WORKER_LOCK_RETRY_SECONDS)
+
+
+async def _run_worker(args: WorkerArgs, database: PostgresDatabase, principal: Principal) -> int:
+    """`serve`와 같은 규칙으로 데이터베이스를 확인한 뒤 줄을 돌린다. 도는 중에 난
+    예외는(데이터베이스에 닿지 못하게 된 것을 포함해) 까닭 한 줄을 찍고 1로 끝나며 compose가 다시
+    띄운다."""
+    try:
+        problem = await database.startup_problem()
+        if problem is not None:
+            sys.stderr.write(f"{problem}\n")
+            return EXIT_FAILED
+        worker = Worker(
+            principal=principal,
+            plugins=FilesystemPlugins(args.plugins_root),
+            models=ManifestModels(),
+            tools=McpTools(),
+            clock=SystemClock(),
+            evaluations=database.evaluations(),
+            traces=JsonlEvaluationTraces(args.traces),
+            run_timeout_seconds=args.run_timeout_seconds,
+            log=_notice,
+        )
+        await worker.serve(anyio.sleep)
+    except Exception as error:  # 어떤 예외든 까닭만 싣는 글로 바꿔 끝낸다
+        # 데이터베이스만의 실패가 아니라(트레이스 폴더의 권한 따위) 데이터베이스의 글을 쓰지 않는다
+        sys.stderr.write(f"worker가 뜻밖의 오류로 멈췄다({reason_of(error)}).\n")
+        return EXIT_FAILED
+    finally:
+        await database.close()
 
 
 def _hold_server_lock(volume: LocalBackups) -> HeldLock | None:
@@ -646,12 +745,9 @@ def _configuration_problems(
     host = binding_problem(args.host, str(args.port), network)
     if host is not None:
         problems.append(host)
-    if args.run_timeout_seconds is not None and args.run_timeout_seconds <= 0:
-        problems.append(
-            _NOT_POSITIVE_TIMEOUT_DIAGNOSTIC.format(
-                value=args.run_timeout_seconds, default=DEFAULT_RUN_TIMEOUT_SECONDS
-            )
-        )
+    timeout = _run_timeout_problem(args.run_timeout_seconds)
+    if timeout is not None:
+        problems.append(timeout)
     if args.end_user_concurrent_runs is not None and args.end_user_concurrent_runs <= 0:
         problems.append(
             _NOT_POSITIVE_CONCURRENT_RUNS_DIAGNOSTIC.format(
@@ -690,6 +786,15 @@ def _model_problem(flag: str | None, plugins_root: Path) -> str | None:
         return (
             f"기본 모델 플러그인이 없다: {name}\n"
             f"  {path} 을 두거나 --model·AGENT_OS_MODEL 의 이름을 고친다."
+        )
+    return None
+
+
+def _run_timeout_problem(seconds: int | None) -> str | None:
+    """`--run-timeout`이 0 이하면 그 진단(질의). `serve`와 `worker`가 시작 자리에서 같이 쓴다."""
+    if seconds is not None and seconds <= 0:
+        return _NOT_POSITIVE_TIMEOUT_DIAGNOSTIC.format(
+            value=seconds, default=DEFAULT_RUN_TIMEOUT_SECONDS
         )
     return None
 

@@ -2,7 +2,15 @@
 
 import { describe, expect, test } from "vitest";
 import { siteFixture } from "../../testing/site";
-import { changedFields, createOf, FIELD_KEYS, formOf, updateOf } from "./form";
+import {
+  changedFields,
+  createOf,
+  FIELD_KEYS,
+  formOf,
+  isSwitchToLoginOnly,
+  updateOf,
+  type SiteForm,
+} from "./form";
 import { changedCountByTab, TABS } from "./layout";
 
 describe("양식의 칸 목록은", () => {
@@ -60,6 +68,63 @@ describe("저장 요청의 본문은", () => {
     expect(body.issuer).toBe("https://help.example.com");
     expect(body.assurance).toBe("both");
     expect(body.report_url).toBe("https://agent.example.com/reports/help-center.html");
+  });
+
+  test("사이트가 가리키는 로그인 서버를 읽은 그대로 되돌려 보낸다", () => {
+    const form = formOf(siteFixture({ login_server: "corp" }));
+    expect(updateOf(form, "1").login_server).toBe("corp");
+    expect(createOf(form).login_server).toBe("corp");
+  });
+
+  test("위젯 테스트 페이지에 담지 않으면 로그인 서버를 비워 보낸다", () => {
+    const form = { ...formOf(siteFixture({ login_server: "corp" })), portal_enabled: false };
+    expect(updateOf(form, "1").login_server).toBeNull();
+  });
+
+  test("신원 확인 방식이 익명이면 로그인 서버를 비워 보낸다", () => {
+    const form = formOf(siteFixture({ login_server: "corp", assurance: "anonymous" }));
+    expect(updateOf(form, "1").login_server).toBeNull();
+    expect(createOf(form).login_server).toBeNull();
+  });
+
+  test("신원 확인 방식이 로그인이면 로그인 서버를 그대로 보낸다", () => {
+    const form = formOf(siteFixture({ login_server: "corp", assurance: "login" }));
+    expect(updateOf(form, "1").login_server).toBe("corp");
+  });
+});
+
+describe("저장 전에 로그인만 받게 바꾸는 것을 묻는 것은", () => {
+  type Change = Pick<SiteForm, "portal_enabled" | "assurance">;
+  const formWith = (change: Change) => ({ ...formOf(siteFixture()), ...change });
+  const inPortal = (assurance: SiteForm["assurance"]) =>
+    formWith({ portal_enabled: true, assurance });
+  const offPortal = (assurance: SiteForm["assurance"]) =>
+    formWith({ portal_enabled: false, assurance });
+
+  test.each([
+    { before: "anonymous", after: "login", asks: true },
+    { before: "both", after: "login", asks: true },
+    { before: "login", after: "login", asks: false },
+    { before: "anonymous", after: "both", asks: false },
+    { before: "both", after: "anonymous", asks: false },
+  ] as const)("담은 사이트가 $before 에서 $after 로 바뀌면 $asks", ({ before, after, asks }) => {
+    expect(isSwitchToLoginOnly(inPortal(before), inPortal(after))).toBe(asks);
+  });
+
+  test("담지 않던 사이트를 로그인으로 담을 때는 묻지 않는다", () => {
+    expect(isSwitchToLoginOnly(offPortal(null), inPortal("login"))).toBe(false);
+  });
+
+  test("담지 않게 바꿀 때는 묻지 않는다", () => {
+    expect(isSwitchToLoginOnly(inPortal("both"), offPortal("login"))).toBe(false);
+  });
+});
+
+describe("바뀐 칸을 셀 때", () => {
+  test("익명으로 바꾸면 사라진 로그인 서버는 세지 않는다", () => {
+    const saved = formOf(siteFixture({ login_server: "corp" }));
+    const current: SiteForm = { ...saved, login_server: "partner", assurance: "anonymous" };
+    expect([...changedFields(saved, current)]).toEqual(["assurance"]);
   });
 });
 

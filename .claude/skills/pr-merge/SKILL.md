@@ -35,6 +35,7 @@ gh pr checks <번호>
 
 - `no checks reported`와 함께 exit code 1이 나오면 CI가 없다는 뜻이지 실패가 아니다. 확인할 체크가 없는 것으로 보고 3단계로 간다.
 - 실패한 체크가 있으면 병합하지 않고 중단해, 어떤 체크가 왜 실패했는지 보고한다. 실패를 무시하는 `--admin`은 사용자가 그 상황에서 명시적으로 요청했을 때만 쓴다. 실패가 claude-review의 계정 한도뿐이면 실패로 세지 않는다. 알아보는 법과 PR 코멘트에 남길 것은 `docs/constitution/operations.md`의 리뷰 파이프라인 3이다.
+- base가 main인 PR이면 `llm`의 `pull_request` 실행을 `gh pr checks <번호> --json name,event,bucket --jq '.[] | select(.name=="llm" and .event=="pull_request") | .bucket'`으로 본다. `skipping`이면 그 CI는 base가 dev일 때 돈 것이라(받는 브랜치를 바꾸기만 하면 CI가 다시 돌지 않는다) 초록이 줄인 검사일 수 있다. 커밋을 하나 더 푸시해 다시 돌린 뒤 본다. 출시 PR에 함께 붙는 `push` 실행의 `skipping`은 정상이다. 포크에서 온 PR은 `llm`이 늘 `skipping`이라 이 방법으로 가리지 못하니, `gh pr close <번호>` 뒤 `gh pr reopen <번호>`로 다시 열어 base가 main인 채로 CI를 돌리고 새로 뜬 `ci` 실행이 끝난 뒤 본다(ADR 0035 이력 2026-12-25).
 - pending이 있으면 끝나기를 기다린다. `next-session` 절차 안이면 `merge.md` "병합 전" 2의 `tools/wait_ci.py`를 백그라운드로 띄우고, 아니면 `gh pr checks --watch`를 쓴다.
 - 모든 체크가 통과했거나 체크가 없을 때만 3단계로 간다.
 

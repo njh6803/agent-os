@@ -27,6 +27,8 @@ import re
 from collections.abc import Iterable
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parent.parent
 JOURNAL = ROOT / "docs" / "journal"
 _STAMPED_NAME = re.compile(r"(?P<stamp>\d{4}-\d{2}-\d{2}-\d{4})-.+\.md")
@@ -99,11 +101,13 @@ def _journal_names() -> list[str]:
     return sorted(path.name for path in JOURNAL.glob("*.md"))
 
 
+@pytest.mark.repo_docs
 def test_일지_파일을_하나는_읽는다() -> None:
     """읽은 것이 없는데 겹침 0 으로 초록이 되는 것을 막는다(tests.md, 대기열 98)."""
     assert _journal_names()
 
 
+@pytest.mark.repo_docs
 def test_이_저장소의_일지_이름은_규칙을_지킨다() -> None:
     assert journal_name_problems(_journal_names()) == []
 

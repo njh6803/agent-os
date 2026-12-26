@@ -1,7 +1,7 @@
-"""오류 코드 어휘 일곱과 거절 한 줄의 모양(명세 portal-admin "저장 경로"의 거절의 꼴과 답의 갈래).
+"""오류 코드 어휘 여덟과 거절 한 줄의 모양(명세 portal-admin "저장 경로"의 거절의 꼴과 답의 갈래).
 
-같은 상태 코드에는 Agent OS 와 같은 글자를 쓰고, Agent OS 에 없는 503 만 새 글자다. 표 밖의 상태
-코드는 계열로 접는다. 거절 한 줄은 Agent OS 의 사본에 `reason` 과 `site` 가 더해진 모양이고,
+같은 상태 코드에는 Agent OS 와 같은 글자를 쓰고, Agent OS 에 없는 502 와 503 만 새 글자다. 표 밖의
+상태 코드는 계열로 접는다. 거절 한 줄은 Agent OS 의 사본에 `reason` 과 `site` 가 더해진 모양이고,
 프레임워크가 요청의 형을 보다 낸 어긋남은 형의 어긋남만 모아 `malformed` 로 낸다.
 """
 
@@ -27,11 +27,12 @@ CODES_BY_STATUS = {
     409: "conflict",
     422: "invalid_request",
     500: "internal_error",
+    502: "portal_unavailable",
     503: "service_unavailable",
 }
 # 표 밖의 상태 코드는 계열로 접힌다. 5xx 는 `internal_error`, 그 밖의 4xx 는 `invalid_request` 다.
 FOLDED = {400: "invalid_request", 405: "invalid_request", 418: "invalid_request"}
-FOLDED_5XX = {501: "internal_error", 502: "internal_error", 504: "internal_error"}
+FOLDED_5XX = {501: "internal_error", 504: "internal_error"}
 
 
 class _Body(BaseModel):
@@ -55,12 +56,12 @@ def _app(database: WidgetAdminDatabase) -> FastAPI:
     return app
 
 
-def test_오류_코드의_어휘는_일곱이고_글자가_정해져_있다() -> None:
+def test_오류_코드의_어휘는_여덟이고_글자가_정해져_있다() -> None:
     assert {code.value for code in ErrorCode} == set(CODES_BY_STATUS.values())
-    assert len(ErrorCode) == 7
+    assert len(ErrorCode) == 8
 
 
-def test_까닭의_이름은_여덟이고_글자가_정해져_있다() -> None:
+def test_까닭의_이름은_열하나이고_글자가_정해져_있다() -> None:
     assert [reason.value for reason in Reason] == [
         "required",
         "bad_format",
@@ -70,6 +71,9 @@ def test_까닭의_이름은_여덟이고_글자가_정해져_있다() -> None:
         "url_userinfo",
         "name_taken",
         "issuer_taken",
+        "out_of_range",
+        "unknown_login_server",
+        "in_use",
     ]
 
 

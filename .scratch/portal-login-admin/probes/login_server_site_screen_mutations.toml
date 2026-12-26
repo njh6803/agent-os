@@ -1,0 +1,107 @@
+# 티켓 04(사이트가 로그인 서버를 가리킨다)의 화면 시험과 e2e 준비 시험이 고장을 잡는지 본다. 구현 전에 빨강을
+# 보지 않아 여기서 본다. 고르는 칸이 보이는 조건과 사라진 값을 세지 않는 것은 티켓 10의 변이
+# (`login_server_site_field_mutations.toml`)가 본다. `FIELD_KEYS`와 `layout.ts`에서 칸을 빼는 변이는 없다.
+# 돌리기: PYTHONUTF8=1 uv run python tools/mutate.py .scratch/portal-login-admin/probes/login_server_site_screen_mutations.toml
+
+[runner.vitest]
+command = ["pnpm", "exec", "vitest", "run", "--project", "node", "--project", "widget-admin-pages"]
+cwd = "web"
+judge = "vitest"
+
+[[mutation]]
+name = "저장 본문이 읽은 로그인 서버를 버림"
+runner = "vitest"
+tests = ["apps/widget-admin-ui/lib/site-form/form.test.ts"]
+expect = "red"
+expect_output = ["expected null to be 'corp'"]
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/lib/site-form/form.ts"
+old = '''    login_server: hasLoginServerField(form) ? form.login_server : null,'''
+new = '''    login_server: null,'''
+
+[[mutation]]
+name = "읽은 사이트의 로그인 서버를 양식에 담지 않음"
+runner = "vitest"
+tests = ["apps/widget-admin-ui/components/pages/SitePage.test.tsx"]
+expect = "red"
+expect_output = ["to match object { login_server: 'corp' }"]
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/lib/site-form/form.ts"
+old = '''    login_server: site.login_server,'''
+new = '''    login_server: null,'''
+
+[[mutation]]
+name = "담지 않는 사이트의 로그인 서버를 비우지 않음"
+runner = "vitest"
+tests = ["apps/widget-admin-ui/lib/site-form/form.test.ts"]
+expect = "red"
+expect_output = ["expected 'corp' to be null"]
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/lib/site-form/form.ts"
+old = '''    login_server: hasLoginServerField(form) ? form.login_server : null,'''
+new = '''    login_server: form.login_server,'''
+
+[[mutation]]
+name = "새 사이트가 로그인 서버를 고른 채로 시작함"
+runner = "vitest"
+tests = ["apps/widget-admin-ui/lib/site-form/new-site.test.ts"]
+expect = "red"
+expect_output = ["expected 'corp' to be null"]
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/lib/site-form/new-site.ts"
+old = '''    login_server: null,'''
+new = '''    login_server: "corp",'''
+
+[[mutation]]
+name = "없는 로그인 서버의 까닭을 글 칸에 붙임"
+runner = "vitest"
+tests = ["apps/widget-admin-ui/lib/site-form/violations.test.ts"]
+expect = "red"
+expect_output = ['''"agent" => "한 줄로 적는다."''']
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/lib/site-form/violations.ts"
+old = '''    case "unknown_login_server":
+    case "in_use":
+    case "malformed":
+      return null;'''
+new = '''    case "unknown_login_server":
+      return ONE_LINE_TEXT;
+    case "in_use":
+    case "malformed":
+      return null;'''
+
+[[mutation]]
+name = "쓰는 중의 까닭을 글 칸에 붙임"
+runner = "vitest"
+tests = ["apps/widget-admin-ui/lib/site-form/violations.test.ts"]
+expect = "red"
+# 위 변이와 다른 글을 돌려줘야 실패 출력으로 둘이 갈린다. 같은 글이면 `agent` 칸의 결과가 똑같다.
+expect_output = ['''"agent" => "비워 둘 수 없다."''']
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/lib/site-form/violations.ts"
+old = '''    case "in_use":
+    case "malformed":
+      return null;'''
+new = '''    case "in_use":
+      return REQUIRED_TEXT;
+    case "malformed":
+      return null;'''
+
+[[mutation]]
+name = "e2e 준비의 사이트 본문이 로그인 서버 칸을 빠뜨림"
+runner = "vitest"
+tests = ["packages/e2e-stack/src/widget-admin.test.ts"]
+expect = "red"
+expect_output = ['''"login_server": null''']
+
+[[mutation.edit]]
+file = "web/packages/e2e-stack/src/widget-admin.ts"
+old = '''    login_server: site.portal?.loginServer ?? null,
+'''
+new = ''''''

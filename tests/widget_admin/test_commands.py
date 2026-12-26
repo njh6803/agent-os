@@ -3,7 +3,7 @@
 운영자가 보는 것을 본다. 종료 코드, 표준 출력과 표준 오류의 글, 판 기록 표의 줄, uvicorn 에 넘기는
 인자다. 글은 글자까지 단언한다(명세 widget-admin-server "멈출 때의 글"). `migrate` 의 갈래는
 데이터베이스 객체 시험과 같은 시험용 마이그레이션 폴더(9001, 9002, 실패하는 9003)를 객체에 대서
-만든다. 제품 폴더 (`0001_sites`, `0002_site_saves`)는 조립을 거치는 사례 하나만 쓴다.
+만든다. 제품 마이그레이션 폴더(`widget_admin/migrations/versions/`)는 조립을 거치는 사례만 쓴다.
 
 비동기 시험에서는 `main` 을 스레드로 부른다(`main` 이 스스로 이벤트 루프를 연다). `serve` 는 uvicorn
 을 바꿔 끼워 서버를 띄우지 않고, 실제 프로세스로 `serve` 를 띄우는 사례는 종료 코드 3 하나만 둔다.
@@ -258,7 +258,7 @@ async def test_표가_뒤처진_데이터베이스에서_serve는_이유를_찍�
     assert done.returncode == 3
     assert (
         "데이터베이스의 표가 이 판보다 뒤처져 있습니다. widget-admin migrate 를 먼저 돌리십시오.\n"
-        "  표의 판은 없음이고 이 판의 마지막 판은 0002입니다.\n"
+        "  표의 판은 없음이고 이 판의 마지막 판은 0003입니다.\n"
     ) in error
     assert f"{empty_database.address.url.username}:{empty_database.address.url.password}@" not in (
         error
@@ -390,8 +390,8 @@ async def test_제품_폴더로_부르면_성공으로_끝나고_글은_표준_�
     assert await _migrate() == 0
 
     captured = capsys.readouterr()
-    assert (captured.out, captured.err) == ("표를 없음에서 0002으로 올렸습니다.\n", "")
-    assert await revisions(empty_database) == ["0002"]
+    assert (captured.out, captured.err) == ("표를 없음에서 0003으로 올렸습니다.\n", "")
+    assert await revisions(empty_database) == ["0003"]
     assert "sites" in await tables(empty_database)
 
 

@@ -57,19 +57,18 @@ web/                       슬라이스 3부터. pnpm 워크스페이스. 파이
 | 7 | [local-model](local-model/plan.md) | 바깥 API를 쓸 수 없는 환경에서도 OpenAI 호환 모델 서버로 에이전트를 돌릴 수 있게 한다. | 없음 | done |
 | 7 | [mcp-http](mcp-http/plan.md) | 원격 MCP 서버에 주소로 접속해, 실행마다 서버를 새로 띄우는 시작 비용을 없앤다. | 없음 | done |
 | 7 | [pilot-portal](pilot-portal/plan.md) | 위젯을 담는 위젯 미리보기 페이지가 로그인 없이 온 사람에게 사이트 토큰을 내, 위젯을 붙일 사이트가 없는 공개 데모와 배포 환경을 돕는다. | 없음 | done |
-| 8 | [answer-eval](answer-eval/plan.md) | 고정 질문으로 에이전트를 돌려 검색 적중과 출처 적중을 재고 평가 보고서를 낸다. | base-agent, rag-engine:release-image | todo |
+| 8 | [answer-eval](answer-eval/plan.md) | 운영자가 관리 화면에서 평가 세트로 에이전트를 돌려 도구 호출과 답과 문서 근거를 검사하고, 답이 맞았는지는 모델이 판정하고 사람이 고칠 수 있는 평가 보고서를 낸다. | base-agent, rag-engine:release-image | in-progress |
 | 8 | [answer-markdown](answer-markdown/plan.md) | 모델이 지은 답을 마크다운으로 그리는 공유 부품을 만들어 위젯에 적용해, 제목·목록·표·링크가 든 답이 기호 없이 읽히게 한다. | 없음 | done |
 | 8 | [base-agent](base-agent/plan.md) | 기본 에이전트 assistant와 문서 검색 스킬·연결·규칙을 함께 내, 요구가 없으면 그대로 쓰고 요구가 있으면 복사해 커스텀 에이전트를 만들게 한다. | mcp-http, approval-rules | done |
-| 8 | [public-demo](public-demo/plan.md) | 공개 정부 문서를 넣은 클라우드 VM 한 대를 실제 운영할 배포와 따로 공개 주소에 열어, 누구나 공개 계정으로 로그인해 제품을 써 보고 출처가 붙은 답을 받게 한다. | base-agent, release-image, answer-eval, answer-markdown, rag-engine:release-image, rag-engine:search-eval, admin-login, portal-admin | todo |
 | 8 | [release-image](release-image/plan.md) | 판마다 서버와 관리 화면과 위젯과 위젯 미리보기 페이지의 컨테이너 이미지를 짓고 올리며 단독 배포 안내도 낸다. | pilot-portal | done |
 | 9 | [admin-login](admin-login/plan.md) | 관리 화면에 운영자 계정 로그인과 대화 화면을 더하고, 관리 화면을 같은 서버의 다른 포트로 인터넷에 연다. | release-image, postgres-foundation | done |
 | 9 | [connection-check](connection-check/plan.md) | 관리 화면의 플러그인 화면에서 켜 둔 MCP 서버와 모델에 붙는지 보여 주고, 배포 안내에 문제 해결 절을 둔다. | release-image, mcp-http | done |
 | 9 | [deploy-package](deploy-package/plan.md) | agent-os와 문서 검색 서버를 Docker Compose로 한 번에 띄우는 통합 배포를 준다. | local-model, portal-login, portal-admin, base-agent, release-image, ops-backup-upgrade, connection-check, mcp-http, rag-engine:release-image, rag-engine:admin, rag-engine:backup-upgrade, rag-engine:diag-bundle | todo |
 | 9 | [ops-backup-upgrade](ops-backup-upgrade/plan.md) | agent-os 데이터를 백업하고 새 서버에 복원하며, 판을 올린 뒤에도 옛 트레이스를 읽게 한다. | release-image, postgres-foundation, widget-admin-server | done |
-| 9 | [pilot-release](pilot-release/plan.md) | public-demo를 뺀 기준선의 기능이 모두 끝나면 제품 0.1 판을 내고 지원 범위와 고지를 문서로 남긴다. | answer-eval, deploy-package, answer-markdown, admin-login, step-up-login, portal-admin, widget-admin-server, widget-runtime-values, portal-login-admin | todo |
+| 9 | [pilot-release](pilot-release/plan.md) | 기준선의 기능이 모두 끝나면 제품 0.1 판을 내고 지원 범위와 고지를 문서로 남긴다. | answer-eval, deploy-package, answer-markdown, admin-login, step-up-login, portal-admin, widget-admin-server, widget-runtime-values, portal-login-admin | todo |
 | 9 | [portal-admin](portal-admin/plan.md) | 운영자가 위젯 관리 화면에 Agent OS의 운영자 계정으로 들어와 사이트마다의 위젯 설정과 위젯 테스트 페이지 설정을 등록해, 파일을 열지 않고 위젯이 보일 것을 바꾼다. | widget-admin-server, admin-login, widget-login-state | done |
-| 9 | [portal-login](portal-login/plan.md) | 위젯 테스트 페이지에 사내 로그인 모드를 더해, 운영자가 로그인 모드 사이트를 회사의 로그인 서버로 로그인해 시험하게 한다. | pilot-portal, widget-login-state, portal-admin | todo |
-| 9 | [portal-login-admin](portal-login-admin/plan.md) | 회사 로그인 서버 항목과 사이트가 쓰는 항목을 위젯 관리 화면에서 고쳐, 설정 파일을 열지 않고 사이트의 로그인을 바꾼다. | portal-login, portal-admin | todo |
+| 9 | [portal-login](portal-login/plan.md) | 위젯 테스트 페이지에 사내 로그인 모드를 더해, 운영자가 로그인 모드 사이트를 회사의 로그인 서버로 로그인해 시험하게 한다. | pilot-portal, widget-login-state, portal-admin, portal-login-admin | todo |
+| 9 | [portal-login-admin](portal-login-admin/plan.md) | 회사 로그인 서버 항목과 사이트가 쓰는 항목을 위젯 관리 화면에서 고쳐, 설정 파일을 열지 않고 사이트의 로그인을 바꾼다. | portal-admin | done |
 | 9 | [postgres-foundation](postgres-foundation/plan.md) | agent-os 배포에 PostgreSQL을 들이고, 서버와 테스트와 CI가 그 데이터베이스에 닿는 길을 세운다. | release-image | done |
 | 9 | [step-up-login](step-up-login/plan.md) | 익명으로 질문하다가 로그인한 사람만 쓰는 도구에 닿으면 로그인을 안내하고, 로그인한 뒤 같은 대화에 이어 답한다. | portal-login | todo |
 | 9 | [widget-admin-server](widget-admin-server/plan.md) | 위젯 관리 서버를 세워 사이트마다의 위젯 설정을 위젯 쪽의 PostgreSQL에 들고, 위젯이 사이트의 이름으로 그 설정을 받아 가는 주소를 낸다. | postgres-foundation | done |
@@ -87,6 +86,7 @@ web/                       슬라이스 3부터. pnpm 워크스페이스. 파이
 | 10 | [portal-ldap-login](portal-ldap-login/plan.md) | 위젯 미리보기 페이지가 아이디와 비밀번호를 직접 받아 조직의 계정 디렉터리에 확인하는 로그인 방식을 더한다. | portal-login, pilot-release | todo |
 | 10 | [portal-login-recheck](portal-login-recheck/plan.md) | 위젯 미리보기 페이지가 refresh token으로 로그인 상태를 주기적으로 다시 확인해, 정지된 계정이 유지 시간보다 빨리 막히게 한다. | portal-login, pilot-release | todo |
 | 10 | [principal-propagation](principal-propagation/plan.md) | 운영자가 켠 MCP 서버에만 실행의 주체를 넘겨, 사용자가 볼 수 있는 문서로만 답하게 한다. | mcp-trust | todo |
+| 10 | [public-demo](public-demo/plan.md) | 제품 0.1 판과 문서 검색 서버의 첫 정식 판 0.1.0을 모두 낸 뒤에, 처음에 공개 정부 문서를 넣어 둔 배포 하나를 실제 운영할 배포와 따로 공개 주소에 열어, 누구나 공개 계정으로 로그인해 Agent OS와 문서 검색 서버의 화면을 모두 써 보고 출처가 붙은 답을 받게 한다. | pilot-release, admin-answer-preview, rag-engine:search-eval, rag-engine:release-0-1 | todo |
 | 10 | [run-feedback](run-feedback/plan.md) | 최종 사용자가 틀린 답을 신고하고, 운영자가 신고된 실행을 관리 화면에서 볼 수 있게 한다. | pilot-release | todo |
 | 10 | [server-login-requirement](server-login-requirement/plan.md) | 도구 서버가 로그인이 필요하다고 응답하면 그것을 로그인 요구로 받아, 익명인 사람에게 로그인 안내를 보인다. | step-up-login, principal-propagation, pilot-release | todo |
 | 10 | [site-limits-admin](site-limits-admin/plan.md) | 사이트 파일의 허용 출처와 요청 글자 수 상한을 화면에서 고쳐, 아무것도 다시 띄우지 않고 바꾼 값이 듣게 한다. | widget-runtime-values, pilot-release | todo |
@@ -109,7 +109,7 @@ web/                       슬라이스 3부터. pnpm 워크스페이스. 파이
 | 14 | [multi-instance](multi-instance/plan.md) | 서버 인스턴스를 여럿 띄워도 동시 실행 상한과 실시간 구독이 하나의 서버처럼 동작하게 한다. | admin-crud | todo |
 | 15 | [named-query](named-query/plan.md) | 운영자가 적어 둔 조회문을 모델이 값만 넘겨 불러, 데이터베이스의 숫자를 그 사람이 볼 수 있는 데이터로만 답한다. | principal-propagation, user-memory | todo |
 | 15 | [plan-tool](plan-tool/plan.md) | 여러 단계를 밟는 커스텀 에이전트가 계획표를 적고, 그 계획표가 질문한 사람의 화면에도 보인다. | text-to-sql | todo |
-| 15 | [system-lookup](system-lookup/plan.md) | 사내 시스템을 조회하는 도구 서버의 본보기 하나와 만드는 방법의 안내를 낸다. | principal-propagation, user-memory | todo |
+| 15 | [system-lookup](system-lookup/plan.md) | 사내 시스템을 조회하는 본보기 서버를 커스텀 에이전트에 붙이는 연결 플러그인과 규칙의 본보기와 안내를 낸다. | principal-propagation, user-memory | todo |
 | 15 | [text-to-sql](text-to-sql/plan.md) | 모델이 조회문을 스스로 써서 데이터베이스에 묻고, 그 사람이 볼 수 있는 데이터로만 답한다. | named-query, system-lookup | todo |
 | 15 | [user-memory](user-memory/plan.md) | 로그인한 최종 사용자마다 대화를 넘어 남는 기억을 커스텀 에이전트가 골라 붙이는 부품으로 낸다. | mcp-trust, principal-propagation | todo |
 

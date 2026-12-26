@@ -9,14 +9,16 @@
 // - 받는 중에는 진행 표시, 이미 보인 것을 다시 받는 중에는 "새로 고침"이 불러오는 중이 되고 보인 줄을 지우지 않는다. 다시 읽다
 //   실패하면 보인 줄을 지우고 실패만 보인다. 운영자가 옛 값을 믿지 않게 한다(관리 화면 앱의 읽기 골격과 같다).
 import { Alert, Button, Card, Icon, Progress } from "@agent-os/ui";
-import Link from "next/link";
 import { type ReactNode, useId } from "react";
 import type { SiteSummary } from "../../api/operator";
-import { describeFailure } from "../../api/failure";
-import { formatMinute } from "../../lib/clock";
 import { closedReasonsOf, isClosed, isUnknown } from "../../lib/openness";
+import { sitePath } from "../../lib/paths";
+import { CardField, CardFields } from "../molecules/CardField";
 import { ClosedReasons } from "../molecules/ClosedReasons";
+import { LastChanged } from "../molecules/LastChanged";
 import { PrimaryLink } from "../molecules/PrimaryLink";
+import { TextLink } from "../molecules/TextLink";
+import { ReadFailure } from "./ReadFailure";
 
 /** 신원 확인 방식의 화면 이름. 계약의 값 셋에 하나씩 맞는다. */
 const ASSURANCE_LABEL = {
@@ -69,7 +71,7 @@ export function SiteList({ data, error, isValidating, onRefresh }: SiteListProps
         </div>
       </header>
       {shown ? null : <Progress label="사이트 목록을 불러오는 중" />}
-      {error === undefined ? null : <ReadFailure cause={error} />}
+      {error === undefined ? null : <ReadFailure title="사이트 목록을 읽지 못했다" cause={error} />}
       {error !== undefined || data === undefined ? null : data.length === 0 ? (
         <Empty />
       ) : (
@@ -120,22 +122,6 @@ function OpennessNotices({ sites }: { readonly sites: readonly SiteSummary[] }) 
   );
 }
 
-function ReadFailure({ cause }: { readonly cause: unknown }) {
-  const { message, requestId } = describeFailure(cause);
-  return (
-    <Alert tone="danger" title="사이트 목록을 읽지 못했다">
-      <div className="flex flex-col gap-1">
-        <span className="whitespace-pre-wrap">{message}</span>
-        {requestId === null ? null : (
-          <span>
-            추적 식별자: <code className="font-mono text-mono wrap-anywhere">{requestId}</code>
-          </span>
-        )}
-      </div>
-    </Alert>
-  );
-}
-
 /** 처음 배포한 직후처럼 등록한 사이트가 없을 때. */
 function Empty() {
   const titleId = useId();
@@ -158,22 +144,6 @@ function Empty() {
         <PrimaryLink href="/new">사이트 등록</PrimaryLink>
       </div>
     </section>
-  );
-}
-
-/** 사이트 이름이 가리키는 화면. 이름의 글자는 주소의 한 조각으로 부호화한다. */
-function siteHref(name: string): string {
-  return `/sites/${encodeURIComponent(name)}`;
-}
-
-function SiteName({ name }: { readonly name: string }) {
-  return (
-    <Link
-      href={siteHref(name)}
-      className="rounded-s text-accent hover:text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
-    >
-      {name}
-    </Link>
   );
 }
 
@@ -215,24 +185,6 @@ function portalOf(site: SiteSummary): {
   };
 }
 
-/** 마지막으로 바꾼 때와 계정. 바꾼 기록이 없는 줄은 비어 보인다. */
-function ChangedAt({ site }: { readonly site: SiteSummary }) {
-  if (site.last_changed_at === null) {
-    return null;
-  }
-  return (
-    <>
-      {formatMinute(site.last_changed_at)}
-      {site.last_changed_by === null ? null : (
-        <>
-          {" "}
-          <span className={MUTED}>{site.last_changed_by}</span>
-        </>
-      )}
-    </>
-  );
-}
-
 const COLUMNS = [
   "사이트 이름",
   "위젯 이름",
@@ -263,7 +215,7 @@ function SiteTable({ sites }: { readonly sites: readonly SiteSummary[] }) {
             return (
               <tr key={site.name} className="hover:bg-bg-hover">
                 <td className={`${CELL} ${MONO}`}>
-                  <SiteName name={site.name} />
+                  <TextLink href={sitePath(site.name)}>{site.name}</TextLink>
                 </td>
                 <td className={`${CELL}${widgetName.muted ? ` ${MUTED}` : ""}`}>
                   {widgetName.text}
@@ -271,22 +223,13 @@ function SiteTable({ sites }: { readonly sites: readonly SiteSummary[] }) {
                 <td className={`${CELL} ${MONO}`}>{site.agent}</td>
                 <td className={`${CELL}${portal.muted ? ` ${MUTED}` : ""}`}>{portal.content}</td>
                 <td className={`${CELL} ${MONO} whitespace-nowrap`}>
-                  <ChangedAt site={site} />
+                  <LastChanged at={site.last_changed_at} by={site.last_changed_by} />
                 </td>
               </tr>
             );
           })}
         </tbody>
       </table>
-    </div>
-  );
-}
-
-function Field({ term, children }: { readonly term: string; readonly children: ReactNode }) {
-  return (
-    <div className="table-row">
-      <dt className="table-cell pr-3 text-small whitespace-nowrap text-text-muted">{term}</dt>
-      <dd className="table-cell text-table wrap-anywhere">{children}</dd>
     </div>
   );
 }
@@ -303,25 +246,25 @@ function SiteCards({ sites }: { readonly sites: readonly SiteSummary[] }) {
             <Card as="article" padding="3">
               <div className="flex flex-col">
                 <span className={`${MONO} font-medium wrap-anywhere`}>
-                  <SiteName name={site.name} />
+                  <TextLink href={sitePath(site.name)}>{site.name}</TextLink>
                 </span>
                 <span className={`text-body wrap-anywhere${widgetName.muted ? ` ${MUTED}` : ""}`}>
                   {widgetName.text}
                 </span>
               </div>
-              <dl className="table w-fit border-separate border-spacing-y-1">
-                <Field term="에이전트">
+              <CardFields>
+                <CardField term="에이전트">
                   <span className={MONO}>{site.agent}</span>
-                </Field>
-                <Field term="위젯 테스트 페이지">
+                </CardField>
+                <CardField term="위젯 테스트 페이지">
                   <span className={portal.muted ? MUTED : undefined}>{portal.content}</span>
-                </Field>
-                <Field term="마지막으로 바꾼 때">
+                </CardField>
+                <CardField term="마지막으로 바꾼 때">
                   <span className={MONO}>
-                    <ChangedAt site={site} />
+                    <LastChanged at={site.last_changed_at} by={site.last_changed_by} />
                   </span>
-                </Field>
-              </dl>
+                </CardField>
+              </CardFields>
             </Card>
           </li>
         );

@@ -114,7 +114,10 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
     const key = siteKey();
     const siteFile = join(stack.work, "sites.toml");
     const agents: readonly string[] = llm ? [...AGENTS, LLM_AGENT, ASSISTANT_AGENT] : AGENTS;
-    writeFileSync(siteFile, siteFileToml(siteOrigin, key.publicPem, agents, SITE_REQUEST_CHARS));
+    writeFileSync(
+      siteFile,
+      siteFileToml(siteOrigin, key.publicPem, agents, { requestChars: SITE_REQUEST_CHARS }),
+    );
     const traces = process.env[TRACES_ENV] ?? join(stack.work, "traces");
 
     // `serve` 는 표의 판이 맞는 데이터베이스가 있어야 뜬다. 이 준비만의 데이터베이스를 만들어 표를 올려 넘긴다.
@@ -128,7 +131,7 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
     const decoyFile = join(stack.work, "decoy-sites.toml");
     writeFileSync(
       decoyFile,
-      siteFileToml(DECOY_ORIGIN, key.publicPem, agents, DECOY_REQUEST_CHARS),
+      siteFileToml(DECOY_ORIGIN, key.publicPem, agents, { requestChars: DECOY_REQUEST_CHARS }),
     );
     await build(stack, decoyFile);
 
@@ -142,7 +145,9 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
         file = join(stack.work, `restart-${String(restarts)}-sites.toml`);
         writeFileSync(
           file,
-          siteFileToml(request.origin, key.publicPem, agents, request.requestChars),
+          siteFileToml(request.origin, key.publicPem, agents, {
+            requestChars: request.requestChars,
+          }),
         );
       }
       await stop(widget.child);

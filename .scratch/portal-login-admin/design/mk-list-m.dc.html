@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>3 로그인 서버 목록, 375</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/agent-os/styles.css">
+<link rel="stylesheet" href="ds/agent-os/fonts/fonts.css">
+<link rel="stylesheet" href="ds/agent-os/_ds_bundle.css">
+<script src="ds/agent-os/_ds_bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:var(--accent)}a:hover{color:var(--text)}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.navlink{display:flex;align-items:center;gap:var(--spacing-2);height:var(--spacing-nav-item);padding:0 var(--spacing-3);border-radius:var(--radius-m);color:var(--text-muted);text-decoration:none;font-size:var(--body-size);line-height:var(--body-lh)}
+.navlink:hover{color:var(--text);background:var(--bg-hover)}
+.navlink[aria-current="page"]{background:var(--bg-selected);color:var(--text);font-weight:var(--font-weight-medium)}
+.topnav{display:flex;align-items:center;gap:var(--spacing-1);height:var(--control-h);padding:0 var(--spacing-2);border-radius:var(--radius-m);color:var(--text-muted);text-decoration:none;font-size:var(--body-size);line-height:var(--body-lh)}
+.topnav[aria-current="page"]{background:var(--bg-selected);color:var(--text);font-weight:var(--font-weight-medium)}
+.title{margin:0;font-size:var(--text-title);line-height:var(--text-title--line-height);font-weight:var(--text-title--font-weight)}
+.list{width:100%;border-collapse:separate;border-spacing:0}
+.list th,.list td{padding:var(--spacing-2) var(--spacing-3);border-bottom:1px solid var(--border);text-align:left;vertical-align:middle;font-size:var(--table-size);line-height:var(--table-lh);font-weight:var(--font-weight-regular)}
+.list thead th{font-size:var(--text-small);line-height:var(--text-small--line-height);font-weight:var(--font-weight-medium);color:var(--text-muted);white-space:nowrap}
+.state{display:inline-flex;align-items:center;gap:var(--spacing-2)}
+.state span{display:inline-flex}
+.group{display:flex;flex-direction:column;gap:var(--spacing-4)}
+.fields{display:flex;flex-direction:column;gap:var(--spacing-6);min-width:0}
+.fld{max-width:440px}
+.mono-field input{font-family:var(--mono);font-size:var(--mono-size)}
+.changed label::after,.chg::after{content:"바뀜";margin-left:var(--spacing-2);font-weight:var(--font-weight-regular);color:var(--text-muted)}
+.fs{border:0;margin:0;padding:0;min-width:0}
+.lg{display:block;padding:0;margin:0 0 var(--spacing-2);font-size:var(--text-small);line-height:var(--text-small--line-height);font-weight:var(--font-weight-medium);color:var(--text)}
+.received{padding:0;margin:0 0 var(--spacing-1);font-size:var(--body-size);line-height:var(--body-lh);font-weight:var(--font-weight-semibold)}
+.help{margin:0;font-size:var(--text-small);line-height:var(--text-small--line-height);color:var(--text-muted)}
+.choice2{display:flex;align-items:flex-start;gap:var(--spacing-2);padding:var(--spacing-1) 0;font-size:var(--body-size);line-height:var(--body-lh);cursor:pointer}
+.choice2 input{width:16px;height:16px;margin:3px 0 0;flex-shrink:0;accent-color:var(--primary)}
+.select{display:block;width:100%;box-sizing:border-box;height:var(--control-h);padding:0 var(--spacing-3);border:1px solid var(--border-control);border-radius:var(--radius-m);background:var(--bg-raised);color:var(--text);font:inherit;font-size:var(--body-size)}
+.minutes{width:112px;height:var(--control-h);box-sizing:border-box;padding:0 var(--spacing-3);border:1px solid var(--border-control);border-radius:var(--radius-m);background:var(--bg-raised);color:var(--text);font-family:var(--mono);font-size:var(--mono-size)}
+.handoff{max-width:640px;box-sizing:border-box;padding:var(--spacing-4);border:1px solid var(--border);border-radius:var(--radius-l);background:var(--bg-raised);display:flex;flex-direction:column;gap:var(--spacing-4)}
+.addr{display:flex;align-items:center;justify-content:space-between;gap:var(--spacing-3)}
+.url{min-width:0;font-family:var(--mono);font-size:var(--mono-size);line-height:var(--table-lh);color:var(--text-muted);overflow-wrap:anywhere}
+.url b{font-weight:var(--font-weight-semibold);color:var(--text)}
+.secret{display:flex;align-items:center;justify-content:space-between;gap:var(--spacing-3);min-height:var(--control-h);padding:var(--spacing-1) var(--spacing-1) var(--spacing-1) var(--spacing-3);border:1px solid var(--border);border-radius:var(--radius-m);font-size:var(--body-size);line-height:var(--body-lh)}
+.disc{display:inline-flex;align-items:center;gap:var(--spacing-2);height:var(--control-h);margin-left:calc(-1 * var(--spacing-2));padding:0 var(--spacing-2);border:0;border-radius:var(--radius-m);background:none;color:var(--text);font:inherit;font-size:var(--body-size);line-height:var(--body-lh);font-weight:var(--font-weight-semibold);cursor:pointer}
+.disc:hover{background:var(--bg-hover)}
+.disc .chev{display:inline-flex;transform:rotate(-90deg)}
+.disc[aria-expanded="true"] .chev{transform:none}
+.more{border-top:1px solid var(--border);padding-top:var(--spacing-4);max-width:640px}
+.savebar{position:sticky;bottom:0;box-sizing:border-box;padding:var(--spacing-3) var(--spacing-8);background:var(--bg-raised);border-top:1px solid var(--border)}
+.dlg{box-sizing:border-box;width:calc(100% - 32px);max-width:480px;padding:var(--spacing-6);background:var(--bg-raised);color:var(--text);border:1px solid var(--border);border-radius:var(--radius-l)}
+.dlist{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:var(--spacing-3);font-size:var(--body-size);line-height:var(--body-lh)}
+.tabs{display:flex;overflow-x:auto;border-bottom:1px solid var(--border)}
+.tab{display:inline-flex;align-items:center;gap:var(--spacing-1);height:var(--control-h);padding:0 var(--spacing-2);margin-bottom:-1px;border:0;border-bottom:2px solid transparent;background:none;color:var(--text-muted);font:inherit;font-size:var(--body-size);line-height:var(--body-lh);white-space:nowrap;cursor:pointer}
+.tab:hover{color:var(--text)}
+.tab[aria-selected="true"]{border-bottom-color:var(--accent);color:var(--text)}
+.count{font-size:var(--text-small);line-height:var(--text-small--line-height);font-weight:var(--font-weight-regular);color:var(--text-muted)}
+.btnlink{display:inline-flex;align-items:center;justify-content:center;gap:var(--spacing-2);height:var(--control-h);box-sizing:border-box;padding:0 var(--spacing-3);border:1px solid var(--border);border-radius:var(--radius-m);font-size:var(--body-size);line-height:var(--body-lh);font-weight:var(--font-weight-medium);white-space:nowrap;text-decoration:none;color:var(--text);background:transparent}
+.toggle{display:inline-flex;align-items:center;gap:var(--spacing-1);height:var(--control-h);box-sizing:border-box;padding:0 var(--spacing-3);border:1px solid var(--border);border-radius:var(--radius-m);background:transparent;color:var(--text);font:inherit;font-size:var(--body-size);font-weight:var(--font-weight-medium);cursor:pointer}
+.toggle[aria-pressed="true"]{background:var(--bg-selected)}
+.stage{display:flex;justify-content:center;padding:var(--spacing-6) 0;border:1px solid var(--border);border-radius:var(--radius-l);background:var(--bg)}
+.ellipsis{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.textlink{display:inline;min-height:24px;padding:0;border:0;background:none;color:var(--accent);text-decoration:underline;font:inherit;cursor:pointer}
+.dot{width:8px;height:8px;border-radius:9999px;background:var(--signed-in-dot);flex-shrink:0}
+.meta{margin:0;display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:var(--spacing-3);row-gap:var(--spacing-1);font-size:var(--text-small);line-height:var(--text-small--line-height)}
+.meta dt{color:var(--text-muted)}
+.meta dd{margin:0;overflow-wrap:anywhere}
+.items-end{align-items:flex-end}
+.cap{margin:0;font-size:var(--text-small);line-height:var(--text-small--line-height);font-weight:var(--font-weight-medium);color:var(--text-muted)}
+</style>
+</helmet>
+<div data-theme="nokcheong" data-mode="light" style="min-height: 100vh; background: var(--bg); color: var(--text); font-family: var(--sans);">
+<header style="box-sizing: border-box; padding: var(--spacing-2) var(--spacing-4); display: flex; flex-direction: column; gap: var(--spacing-1); background: var(--bg-raised); border-bottom: 1px solid var(--border);">
+<div class="flex items-center justify-between gap-2" style="min-height: var(--control-h);">
+<span class="font-semibold text-body">위젯 관리 화면</span>
+<button type="button" aria-haspopup="menu" aria-expanded="false" class="flex items-center gap-1" style="height: var(--control-h); padding: 0 var(--spacing-2); border: 0; border-radius: var(--radius-m); background: transparent; color: var(--text); font: inherit; cursor: pointer;"><span class="font-mono text-mono font-medium">ops-lead</span><span class="text-text-muted" style="display: inline-flex;"><x-import component-from-global-scope="AgentOsUi.Icon" name="chevrons-up-down" size="16"></x-import></span></button>
+</div>
+<nav aria-label="위젯 관리 화면" class="flex flex-wrap items-center gap-1">
+<a href="#" class="topnav">사이트</a>
+<a href="#" aria-current="page" class="topnav">로그인 서버</a>
+<a href="https://agent.example.com/portal/" target="_blank" rel="noopener" class="topnav">테스트<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M15 3h6v6"></path><path vector-effect="non-scaling-stroke" d="M10 14 21 3"></path><path vector-effect="non-scaling-stroke" d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path></svg><span class="sr-only">(새 탭에서 열림)</span></a>
+</nav>
+</header>
+<main style="box-sizing: border-box; padding: var(--spacing-6) var(--spacing-4) var(--spacing-8); display: flex; flex-direction: column; gap: var(--spacing-6);">
+<header class="flex flex-col gap-3">
+<div class="flex flex-col gap-1 min-w-0">
+<div class="flex items-center gap-2"><h1 class="title">로그인 서버</h1><span class="text-body text-text-muted">3</span></div>
+<p class="text-body text-text-muted" style="margin: 0;">위젯 테스트 페이지에서 로그인할 때 쓰는 회사의 로그인 서버를 등록해 둔다. 사이트마다 이 가운데 하나를 골라 쓴다.</p>
+</div>
+<div class="flex flex-wrap items-center gap-2 shrink-0"><x-import component-from-global-scope="AgentOsUi.Button" variant="secondary">새로 고침</x-import><x-import component-from-global-scope="AgentOsUi.Button" variant="primary">로그인 서버 등록</x-import></div>
+</header>
+<x-import component-from-global-scope="AgentOsUi.Alert" tone="warning" title="비밀 값을 다시 넣어야 하는 로그인 서버가 있다"><span class="font-mono text-mono">partner</span>: 저장해 둔 비밀 값을 풀지 못한다. 위젯 테스트 페이지의 서명 키가 바뀌면 이렇게 된다. 비밀 값을 다시 넣을 때까지 이 로그인 서버로는 로그인하지 못한다.</x-import>
+<ul aria-label="로그인 서버" class="flex flex-col gap-3" style="margin: 0; padding: 0; list-style: none;">
+<li><x-import component-from-global-scope="AgentOsUi.Card" as="article" padding="3"><div class="flex flex-col gap-2">
+<div class="flex flex-col"><a href="#" class="font-mono text-mono font-medium">corp</a><span class="font-mono text-mono" style="overflow-wrap: anywhere;">https://login.example.com</span></div>
+<dl class="meta"><dt>비밀 값</dt><dd><span class="state"><span class="text-success"><x-import component-from-global-scope="AgentOsUi.Icon" name="circle-check" size="16"></x-import></span>설정됨</span></dd><dt>쓰는 사이트</dt><dd><a href="#" class="font-mono text-mono">help-center</a>, <a href="#" class="font-mono text-mono">intranet</a></dd><dt>마지막으로 바꾼 때</dt><dd class="font-mono">2026-12-22 14:10 <span class="text-text-muted">ops-lead</span></dd></dl>
+</div></x-import></li>
+<li><x-import component-from-global-scope="AgentOsUi.Card" as="article" padding="3"><div class="flex flex-col gap-2">
+<div class="flex flex-col"><a href="#" class="font-mono text-mono font-medium">partner</a><span class="font-mono text-mono" style="overflow-wrap: anywhere;">https://id.partner.example</span></div>
+<dl class="meta"><dt>비밀 값</dt><dd><span class="state"><span class="text-warning"><x-import component-from-global-scope="AgentOsUi.Icon" name="triangle-alert" size="16"></x-import></span>다시 넣어야 함</span></dd><dt>쓰는 사이트</dt><dd><a href="#" class="font-mono text-mono">partner-trial</a></dd><dt>마지막으로 바꾼 때</dt><dd class="font-mono">2026-12-18 09:32 <span class="text-text-muted">kim.dev</span></dd></dl>
+</div></x-import></li>
+<li><x-import component-from-global-scope="AgentOsUi.Card" as="article" padding="3"><div class="flex flex-col gap-2">
+<div class="flex flex-col"><a href="#" class="font-mono text-mono font-medium">lab</a><span class="font-mono text-mono" style="overflow-wrap: anywhere;">https://sso.lab.example/realms/staff</span></div>
+<dl class="meta"><dt>비밀 값</dt><dd><span class="state"><span class="text-success"><x-import component-from-global-scope="AgentOsUi.Icon" name="circle-check" size="16"></x-import></span>설정됨</span></dd><dt>쓰는 사이트</dt><dd><span class="text-text-muted">없음</span></dd><dt>마지막으로 바꾼 때</dt><dd class="font-mono">2026-12-15 17:48 <span class="text-text-muted">ops-lead</span></dd></dl>
+</div></x-import></li>
+</ul>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":375,"height":1160}}'>
+class Component extends DCLogic {
+renderVals() {
+return { yes: true, no: false };
+}
+}
+</script>
+</body>
+</html>
