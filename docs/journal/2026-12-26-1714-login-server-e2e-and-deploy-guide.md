@@ -203,7 +203,7 @@ open-session을 부른다 2026-12-26T09:20:57Z
 
 후보 일곱. 승인 넷(이 세션에서 반영 하나, 대기열 셋), 기각 셋, 넘김 없음.
 
-- **승인, 고침, 이 세션에서 반영.** 앞 세션이 일지와 PR 본문에 "CI의 `e2e-standalone`이 돈다"고 적었고 CodeRabbit이 잡았다. `CLAUDE.md`의 web 검증 줄이 base가 `main`일 때만 시험한다는 것을 말하지 않았다. 그 줄에 적었다(티켓의 `회고 반영` 줄). 같은 사실을 다른 길로 겨누는 열린 항목은 `standalone-e2e-inline-body-missed-contract-change`다.
+- **승인, 고침, 이 세션에서 반영.** 앞 세션이 일지와 PR 본문에, `dev`로 가는 이 PR에서도 CI의 `e2e-standalone` 잡이 시험한다고 적었고 CodeRabbit이 잡았다. `CLAUDE.md`의 web 검증 줄이 base가 `main`일 때만 시험한다는 것을 말하지 않았다. 그 줄에 적었다(티켓의 `회고 반영` 줄). 같은 사실을 다른 길로 겨누는 열린 항목은 `standalone-e2e-inline-body-missed-contract-change`다.
 - **승인, 고침, 대기열.** `wait_ci`가 밀려 취소된 검사를 실패로 셌다 → `wait-ci-counts-superseded-cancelled-check`, 1회차.
 - **승인, 회차.** 리뷰 코멘트를 모으며 CodeRabbit 요약 코멘트까지 약 2.2만 자를 통째로 읽었다(큰 결과 알림이 적은 수) → `coderabbit-summary-read-whole`, 5회차. 그 항목의 처방(`wait_ci`의 통과 줄)은 지적이 없는 때만 덮는다. 지적이 있는 때는 `pr-feedback` 3단계의 일반 코멘트 명령이 봇의 요약 코멘트를 걸러야 한다. chore가 함께 본다.
 - **승인, 회차.** `merge.md`를 통째로 읽었다(약 2.4만 자) → `merge-md-read-whole-for-ticket-merge`, 23회차.
@@ -218,3 +218,24 @@ open-session을 부른다 2026-12-26T09:20:57Z
 1. **출시 PR(dev→main).** 이 PR이 병합되면 portal-login-admin의 `끝` 줄이 dev에만 있게 된다. `next-session` 결정표의 출시 줄이다(`merge.md` "출시 PR").
 2. 그 뒤 **하네스 chore 배치.** 회차 5 이상인 열린 항목이 여럿이다(`uv run python tools/queue_open_rows.py --ref origin/dev`로 다시 센다).
 3. 기능 프론티어는 `portal-login`이다(`.scratch/plan.md`의 프론티어).
+
+## 봇 회차 반영 커밋 뒤의 인계 (커밋 뒤)
+
+- 커밋 `f766344f`. pre-commit은 ruff 둘과 카나리아·헌법 판 검사가 Skipped이고 나머지는 Passed였다(커밋 출력에서 본 것). checks 675.39초였다. 아직 push하지 않았다.
+- 컨텍스트가 인계 문턱을 넘었고 `handoff.md`의 인계하지 않는 때 다섯에 들지 않아 넘긴다. 이 세션을 연 지시문은 "PR 연 뒤의 인계"의 것이고 그 뒤 사용자의 메시지는 없었다.
+- 이 세션의 바꾸기 전 제목은 `feature/13-end-to-end-browser-test-and-deploy-guide`다.
+
+open-session을 부른다 2026-12-26T10:03:28Z
+
+```
+다음 작업: .scratch/portal-login-admin/issues/13-end-to-end-browser-test-and-deploy-guide.md. 등록부터 사이트가 고르기까지 가는 브라우저 시험과 배포 안내(봇 회차 반영 커밋의 push부터)
+다음 단계: PR 반영·병합
+어디서: 새 세션. git worktree list에서 그 브랜치가 체크아웃된 자리를 찾아 워크트리면 EnterWorktree(path)로 들어가고 주 체크아웃이면 거기서 잇는다
+시작 프롬프트: /implement .scratch/portal-login-admin/issues/13-end-to-end-browser-test-and-deploy-guide.md
+브랜치: feature/13-end-to-end-browser-test-and-deploy-guide
+모델: Sonnet 5.6 / high. 2의 잇는 지시문
+읽을 것: docs/journal/2026-12-26-1714-login-server-e2e-and-deploy-guide.md의 "PR 789 봇 회차"부터 끝까지
+이어받을 상태: 인계: 커밋 뒤. PR njh6803/agent-os#789의 첫 봇 회차를 반영한 커밋 f766344f를 아직 push하지 않았다. 일지의 "봇 회차 반영 커밋 뒤의 인계" 절은 커밋하지 않았으니 먼저 커밋해 함께 push하고(리뷰가 한 번만 돌게), merge.md 2(봇 회차)부터 한다. 일지는 docs/journal/2026-12-26-1714-login-server-e2e-and-deploy-guide.md. 무거운 실행(커밋, 시험 파일 하나, e2e, 변이)은 "커밋 실패 중재 처리" 세션(local_617377f8-ccf1-44d9-96f4-1f02ffebb2a0)에 "슬롯 요청"을 보내 신호를 받고 돌린 뒤 "슬롯 반납"을 보낸다. 공용 agent-os-test-postgres 컨테이너는 내리지 않는다. 병합은 이 워크트리 사본의 .claude/skills/next-session/merge.md의 "워크트리에서 병합할 때"를 Read로 열어 따른다
+확인할 선행 조건: 없음
+이번 요청 범위: PR과 병합까지
+```
