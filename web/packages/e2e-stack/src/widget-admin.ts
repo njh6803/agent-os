@@ -314,6 +314,46 @@ function parseChange(line: string): SiteChange {
   throw new Error(`바꾼 기록의 꼴이 기대와 다르다: ${line}`);
 }
 
+/** 로그인 서버의 비밀 값이 남으면 안 되는 표들. 바꾼 기록 둘과 항목의 표다. */
+export type SecretFreeTable = "login_servers" | "login_server_changes" | "site_changes";
+
+/** 그 표의 모든 줄을 JSON 글 한 줄씩 찍는 파이썬. 표 이름은 위 타입의 글자만 온다. */
+const readRowsScript = (table: SecretFreeTable): string => `
+import asyncio, os
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import create_async_engine
+from sqlalchemy.pool import NullPool
+
+async def main():
+    url = os.environ["${WIDGET_ADMIN_DATABASE_URL_ENV}"].replace("postgresql://", "postgresql+asyncpg://", 1)
+    engine = create_async_engine(url, poolclass=NullPool, hide_parameters=True)
+    try:
+        async with engine.begin() as connection:
+            rows = await connection.execute(text("SELECT row_to_json(t)::text FROM ${table} AS t"))
+            for (row,) in rows:
+                print(row)
+    finally:
+        await engine.dispose()
+
+asyncio.run(main())
+`;
+
+/** 위젯 관리 서버의 데이터베이스에서 그 표의 모든 줄을 글로 읽는다. 어느 값이 글자 그대로 남았는지 찾는 데 쓴다. */
+export function readRowTexts(
+  python: string,
+  databaseUrl: string,
+  table: SecretFreeTable,
+): readonly string[] {
+  const printed = succeed(
+    python,
+    ["-c", readRowsScript(table)],
+    tmpdir(),
+    { [WIDGET_ADMIN_DATABASE_URL_ENV]: databaseUrl },
+    "표의 줄을 읽지 못했다",
+  );
+  return printed === "" ? [] : printed.split("\n");
+}
+
 /** 칸 이름이 표의 것으로 쓸 수 있는 꼴인가. 아니면 던진다. */
 export function assertColumns(settings: Readonly<Record<string, unknown>>): void {
   for (const column of Object.keys(settings)) {

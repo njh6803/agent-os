@@ -130,8 +130,11 @@ web/               pnpm 워크스페이스(Node 24, TypeScript 5.9). 파이썬�
                    없으면 뜨지 않고, 관리 화면 주소와 위젯 테스트 페이지 주소는 없으면 현재 화면과 같은 이름으로 짓는다. 빌드는 자리표시
                    주소로 굳히고 `start` 때 그 굳은 표를 상류만 바꾼 사본으로 바꾼다), lib/start-values.ts·links.ts(시작 값 읽기와 링크 짓기),
                    components/pages/(WidgetAdminScreen 은 요청마다 시작 값을 읽고, HomePage 는 첫 화면의 계정 이름 한 줄이나
-                   로그인하지 않았다는 한 줄), api/operator·hooks/(운영자 계정 조회, 시작 값과 링크), e2e/·playwright.config.ts
-                   (실제 serve·위젯 관리 서버·이 앱을 띄워 화면 사례 둘과 중계 사례 셋을 보는 e2e. 준비의 몸통은 packages/e2e-stack)
+                   로그인하지 않았다는 한 줄), api/operator·hooks/(운영자 계정 조회, 시작 값과 링크). 사이트의 화면과 로그인 서버의
+                   목록·등록·항목 화면(`/login-servers`, `/new-login-server`, `/login-servers/<이름>`)이 있고, 사이트마다 등록해 둔
+                   로그인 서버 하나를 고른다. e2e/·playwright.config.ts(실제 serve·위젯 관리 서버·이 앱을 띄운다. 중계와 저장을
+                   보고, 사이트 등록에서 위젯 테스트 페이지까지, 로그인 서버 등록에서 사이트 고르기까지를 끝까지 간다. 준비의
+                   몸통은 packages/e2e-stack)
 docs/
   constitution/    헌법 (principles, tech, operations)
   adr/  agents/  journal/
@@ -178,7 +181,7 @@ pnpm -C web/apps/admin start       # http://127.0.0.1:3000
 
 ## 위젯 관리 서버
 
-위젯 관리 서버(`widget-admin/`)는 위젯 설정을 자기 PostgreSQL에 두고 위젯이 토큰 없이 읽게 한다(ADR 0064). 명령은 `serve`, `migrate`, `backup`(`create`와 `list`와 `restore`, ADR 0068)이다. 단독 배포에서는 이미지 `agent-os-widget-admin`과 전용 PostgreSQL이 compose에 함께 오르고, 프록시가 `/widget-settings/` 한 경로만 밖에 낸다. 개발 PC에서는 Agent OS와 같은 테스트 컨테이너에 데이터베이스 하나를 더 만들어 쓴다.
+위젯 관리 서버(`widget-admin/`)는 위젯 설정을 자기 PostgreSQL에 두고 위젯이 토큰 없이 읽게 한다(ADR 0064). 운영자는 위젯 관리 화면에서 회사의 로그인 서버(OIDC)를 이름 붙여 등록해 두고 사이트마다 하나를 고른다. 로그인 서버의 비밀 값(Client Secret)은 위젯 테스트 페이지 서버가 암호화한 글로만 저장한다(ADR 0070). 명령은 `serve`, `migrate`, `backup`(`create`와 `list`와 `restore`, ADR 0068)이다. 단독 배포에서는 이미지 `agent-os-widget-admin`과 전용 PostgreSQL이 compose에 함께 오르고, 프록시가 `/widget-settings/` 한 경로만 밖에 낸다. 개발 PC에서는 Agent OS와 같은 테스트 컨테이너에 데이터베이스 하나를 더 만들어 쓴다.
 
 ```bash
 # 연결 문자열은 환경 변수 WIDGET_ADMIN_DATABASE_URL 로만 받는다. 비밀번호가 들어 있어 명령줄 인자로 받지 않는다.

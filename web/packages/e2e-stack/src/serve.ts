@@ -87,24 +87,26 @@ export async function startServe(stack: Stack, options: ServeOptions): Promise<s
 }
 
 /**
- * 사이트 하나의 사이트 파일. 허용 출처는 `origin` 하나이고 글자 수 상한은 `requestChars` 를 주었을 때만 적는다. 주지 않으면
- * 적지 않아 기본값이다.
+ * 사이트 파일. 기본 발급자(`ISSUER`)의 사이트 하나가 들고, `extraIssuers` 를 주면 발급자만 다른 사이트를 그만큼 더 둔다. 허용
+ * 출처는 모두 `origin` 하나이고 글자 수 상한은 `requestChars` 를 주었을 때만 적는다. 주지 않으면 적지 않아 기본값이다.
  */
 export function siteFileToml(
   origin: string,
   publicPem: string,
   agents: readonly string[],
-  requestChars?: number,
+  options: {
+    readonly requestChars?: number | undefined;
+    readonly extraIssuers?: readonly string[];
+  } = {},
 ): string {
+  const { requestChars, extraIssuers = [] } = options;
   const limits =
     requestChars === undefined
       ? []
       : ["[sites.limits]", `request_chars = ${String(requestChars)}`, ""];
-  return [
-    'schema_version = "1"',
-    "",
+  const site = (issuer: string): readonly string[] => [
     "[[sites]]",
-    `issuer = ${JSON.stringify(ISSUER)}`,
+    `issuer = ${JSON.stringify(issuer)}`,
     `audience = ${JSON.stringify(AUDIENCE)}`,
     `allowed_origins = [${JSON.stringify(origin)}]`,
     `agents = [${agents.map((name) => JSON.stringify(name)).join(", ")}]`,
@@ -114,5 +116,6 @@ export function siteFileToml(
     `pem = ${JSON.stringify(publicPem)}`,
     "",
     ...limits,
-  ].join("\n");
+  ];
+  return ['schema_version = "1"', "", ...[ISSUER, ...extraIssuers].flatMap(site)].join("\n");
 }
