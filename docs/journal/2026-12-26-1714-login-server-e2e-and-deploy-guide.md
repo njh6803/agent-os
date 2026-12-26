@@ -1,0 +1,110 @@
+# portal-login-admin 티켓 13: 등록부터 사이트가 고르기까지 가는 브라우저 시험과 배포 안내
+
+## 사용자 프롬프트 원문
+
+이 세션을 연 지시문이다. 그 뒤 사용자의 메시지는 없었다.
+
+> 사용자: .claude/skills/implement/SKILL.md 를 읽어 그대로 따른다. 이 세션을 연 저장소는 `C:\project\agent`이고 작업 폴더가 그곳이 아니면 따르지 말고 알린다. 스킬의 인자는 이 줄의 '인자:' 뒤부터 메시지 끝까지다. 인자: .scratch/portal-login-admin/issues/13-end-to-end-browser-test-and-deploy-guide.md
+>
+> 다음 작업: .scratch/portal-login-admin/issues/13-end-to-end-browser-test-and-deploy-guide.md. 등록부터 사이트가 고르기까지 가는 브라우저 시험과 배포 안내
+> 다음 단계: 구현
+> 어디서: 새 세션. 주 체크아웃 미갱신이라 Skill 도구로 tidy-checkouts를 먼저 돌고(그 스킬이 사람에게 넘기는 것은 보고만 하고 답을 기다리지 않는다) 그 뒤 주 체크아웃에서 브랜치를 따지 않고 EnterWorktree(name은 브랜치의 마지막 토막)로 새 워크트리에 먼저 들어가 거기서 브랜치를 바꾼다
+> 시작 프롬프트: /implement .scratch/portal-login-admin/issues/13-end-to-end-browser-test-and-deploy-guide.md
+> 브랜치: feature/13-end-to-end-browser-test-and-deploy-guide
+> 모델: Sonnet 5.6 / high
+> 읽을 것: docs/journal/2026-12-26-1329-confirm-rename-logout-and-delete.md의 "다음"
+> 이어받을 상태: 커밋·전체 시험·e2e 같은 무거운 실행은 "커밋 실패 중재 처리" 세션(local_617377f8-ccf1-44d9-96f4-1f02ffebb2a0)에 "슬롯 요청"을 보내 신호를 받고 돌린 뒤 "슬롯 반납"을 보낸다. 공용 agent-os-test-postgres 컨테이너는 내리지 않는다
+> 확인할 선행 조건: 주 체크아웃 미갱신: 루트는 dev. 병합은 이 워크트리 사본의 next-session merge.md(없으면 SKILL.md)의 "워크트리에서 병합할 때"를 Read로 열어 따른다
+> 이번 요청 범위: PR과 병합까지
+
+## 한 것
+
+- `tidy-checkouts`로 루트 dev를 `51c53242`로 당기고 병합된 워크트리를 치운 뒤 새 워크트리에서 브랜치를 땄다. 티켓 `Status`를 `in-progress`로 바꿨다.
+- 브라우저 시험 `web/apps/widget-admin-ui/e2e/login-server.e2e.ts`를 새로 썼다. `signIn`은 `e2e/sign-in.ts`로 옮겨 `relay.e2e.ts`와 `site-save.e2e.ts`가 함께 쓴다. 준비의 사이트 파일에 발급자 `LOGIN_SITE_ISSUER`를 더했다(`siteFileToml`의 `extraIssuers`). 비밀 값 검색용 `readRowTexts`를 `e2e-stack`에 더했다.
+- 배포 안내에 "로그인 서버 등록하기" 절과 키·백업·서버 이전 문장을 더했고, `README.md`의 위젯 관리 화면·서버 설명을 고쳤다.
+- 기능 단락 `docs/release-notes/features/portal-login-admin.md`, 기능 계획의 `**끝:** 2026-12-26`, `.scratch/plan.md` 재생성.
+- 티켓의 체크박스는 13~17, 21~23, 27을 표시했다. 28(기능의 끝)과 32(검증)는 남았다.
+- 변이 표 `.scratch/portal-login-admin/probes/login_server_e2e_mutations.toml`(둘)과 README 줄.
+
+## 판단
+
+- **고치기 전 빨강 확인을 하지 않았다.** 처음에는 사이트 파일에 발급자를 더하기 전에 한 번 빨갛게 돌리려 했다. 그 빨강은 시험 준비에 발급자가 빠진 탓이라 제품의 잘못을 알려 주지 않아, 대신 제품 코드를 겨누는 변이 둘로 본다.
+- 둘째 변이(안쪽 길에 로그인 서버 항목을 싣지 않음)의 표지를 처음에는 locator 글로 적었다가, 시험 원문에 있는 글이라 `Expected: 1`, `Received: 0`으로 바꿨다. 위젯 테스트 페이지 서버가 목록에 없는 이름을 가리키는 사이트를 "고르지 않음"으로 바꾸므로(`widget-admin.ts`의 `settingsOf`) 이 변이는 마지막 단계에서 빨개진다.
+- 올림 원고는 새로 쓰지 않는다. 명세가 든 "판을 올릴 때"는 `docs/release-notes/upgrade/login-servers.md`와 `login-server-required.md`가 이미 든다. 이 티켓은 운영자가 올릴 때 손댈 것을 만들지 않아 PR 제목에 느낌표를 붙이지 않는다.
+
+## 명세의 사용자 이야기 49개 대조
+
+덮이지 않은 것은 찾지 못했다. 근거는 시험 이름과 안내를 읽은 것이고, 이야기마다 시험을 돌린 것은 아니다.
+
+- 1~12, 14~18, 21~28, 31~44, 46~49: `web/apps/widget-admin-ui/components/pages/`의 로그인 서버·사이트 화면 시험(`LoginServersPage`, `NewLoginServerPage`, `LoginServerPage.*`, `SitePage.login-*`, `NewSitePage.login-server`)과 `lib/login-server-form/`.
+- 13, 26, 29, 30: `tests/widget_admin/test_login_servers.py`, `test_login_server_secrets.py`, `test_login_server_edits.py`, `test_login_server_sites.py`.
+- 19, 45: `web/apps/portal/server/login-server.test.ts`, `login-server-internal.test.ts`, `tests/widget_admin/test_internal_portal_settings.py`.
+- 20: 배포 안내의 이 티켓에서 더한 문장.
+
+## 검사
+
+- `uv run pytest -q tests/tools/test_deploy_guide.py tests/tools/test_release_ci.py` 157 통과(배포 안내의 "새 서버로 옮기기" 문장을 고치기 전).
+- `pnpm -C web typecheck`, e2e 두 폴더의 eslint와 prettier 통과.
+- `login-server.e2e.ts` 하나: 변이 도구의 기준 실행 초록, 변이 둘 모두 기대대로 빨강(17:08~17:13, 약 4분 30초). 변이한 원본은 `git status`로 되돌려진 것을 봤다.
+- **아직 돌리지 않았다**: 위젯 관리 화면 e2e 전체(이 티켓이 `stack.ts`, `relay.e2e.ts`, `site-save.e2e.ts`를 고쳤는데 위의 실행은 새 시험 파일 하나만 돌렸다), 포털 e2e(`e2e-stack`을 고쳤다), 단독 배포 e2e(배포 안내를 고쳤다), 셀프 리뷰.
+
+## 슬롯 규칙(중재 세션이 알렸다)
+
+이 PC에서는 무거운 실행(커밋, pytest·vitest 파일 하나 포함, e2e, 변이)을 한 번에 한 세션만 돌린다. 돌리기 전마다 "슬롯 요청"을 보내고 끝나면 "슬롯 반납"을 보낸다. 서브에이전트에도 알린다(리뷰 서브에이전트에게 시험을 돌리지 말라고 적는다). 훅은 건너뛰지 않는다.
+
+## 남은 단계
+
+1. `/code-review origin/dev`(커밋 전 작업 트리와 미추적 파일 포함). 서브에이전트에 시험·e2e를 돌리지 말라고 적는다.
+2. 첫 커밋: `.scratch/plan.md`, `.scratch/portal-login-admin/plan.md`, `docs/release-notes/features/portal-login-admin.md`를 뺀 나머지(티켓은 `in-progress`).
+3. 둘째 커밋: 티켓 28·32 표시와 `Status: done`, 위의 세 파일. 끝 줄의 날짜는 그 커밋의 로컬 날짜로 맞춘다.
+4. 위의 e2e 셋, push, `dev`로 PR, 봇 회차, 병합(워크트리의 `merge.md` "워크트리에서 병합할 때"), 회고.
+
+## 인계
+
+셀프 리뷰 직전에 컨텍스트가 인계 문턱을 넘어 새 세션에 넘긴다. 이 세션의 지금 제목은 `feature/13-end-to-end-browser-test-and-deploy-guide`다.
+
+```
+다음 작업: .scratch/portal-login-admin/issues/13-end-to-end-browser-test-and-deploy-guide.md. 등록부터 사이트가 고르기까지 가는 브라우저 시험과 배포 안내(셀프 리뷰부터)
+다음 단계: 구현
+어디서: 새 세션. git worktree list에서 그 브랜치가 체크아웃된 자리를 찾아 워크트리면 EnterWorktree(path)로 들어가고 주 체크아웃이면 거기서 잇는다
+시작 프롬프트: /implement .scratch/portal-login-admin/issues/13-end-to-end-browser-test-and-deploy-guide.md
+브랜치: feature/13-end-to-end-browser-test-and-deploy-guide
+모델: Sonnet 5.6 / high. 2의 잇는 지시문
+읽을 것: docs/journal/2026-12-26-1714-login-server-e2e-and-deploy-guide.md
+이어받을 상태: 인계: 셀프 리뷰 직전. 커밋하지 않은 변경이 워크트리에 있고 셀프 리뷰(/code-review)부터 한다. 일지는 docs/journal/2026-12-26-1714-login-server-e2e-and-deploy-guide.md. 무거운 실행(커밋, 시험 파일 하나, e2e, 변이)은 "커밋 실패 중재 처리" 세션(local_617377f8-ccf1-44d9-96f4-1f02ffebb2a0)에 "슬롯 요청"을 보내 신호를 받고 돌린 뒤 "슬롯 반납"을 보낸다. 공용 agent-os-test-postgres 컨테이너는 내리지 않는다. 병합은 이 워크트리 사본의 .claude/skills/next-session/merge.md의 "워크트리에서 병합할 때"를 Read로 열어 따른다
+확인할 선행 조건: 없음
+이번 요청 범위: PR과 병합까지
+```
+
+open-session을 부른다 2026-12-26T08:15:16Z
+
+## 셀프 리뷰 (이어받은 세션, `/code-review origin/dev`)
+
+범위: base `51c53242`, 바뀐 파일 12개, 커밋 0개, 미추적 5개. 표준 축과 명세 축 서브에이전트 둘이 읽기만 했고 시험은 돌리지 않았다. Critical 없음, Major 2(명세 축 둘, 표준 축 하나. 겹친 것은 한 번만 셌다).
+
+**고친 것** (괄호는 축과 심각도)
+
+- 배포 안내 "적은 로그인 서버 주소로 위젯 테스트 페이지 서버가 요청을 보냅니다": 지금 코드에는 그 요청이 없다(`web/apps/portal/server`를 `fetch\(|openid-configuration|well-known`으로 grep해 0건). "회사의 로그인이 서는 판부터는"으로 고쳤다(표준, Major).
+- 배포 안내의 "이름을 바꾸거나, 지우고 같은 이름으로 다른 것을 등록하면": 이름만 바꾸면 옛 이름의 저장은 `unknown_login_server`로 거절된다(`site_store.py`의 `_login_server_violations`를 읽은 것). 명세 168줄의 조건(아직 그 서버를 쓰지 않던 사이트, 옛 이름으로 다른 것을 등록)으로 좁혔다(명세 Major, 표준 Minor).
+- `walkthrough.e2e.ts`의 "준비의 사이트 파일에는 `ISSUER` 하나뿐이다": 발급자를 더하며 거짓이 됐다(명세 Major, 표준 Minor).
+- `e2e/env.ts`의 `Stack` 설명: 로그인 서버 시험은 `adminUrl`을 쓰지 않는다(두 축, Minor).
+- 배포 안내의 "새 서버로 옮기기": 백업에 들지 않는 파일 목록에 `portal/keys/portal.pem`을 더했다(표준, Minor).
+- 배포 안내의 로그아웃을 부르는 방법: 화면이 로그아웃 주소를 채울 때는 부르는 방법도 맞춘다(`lib/site-form/fill.ts`의 `logoutMethodOf`). 운영자가 직접 고르는 것은 채우지 않은 때로 좁혔다(표준, Nit).
+- 배포 안내의 내부 이름 "portal-login"을 올림 원고처럼 "뒤의 판부터"로 바꿨다(표준, Nit).
+- 루트 `README.md`의 e2e 설명 문장을 나눴다(표준, Nit).
+- `READ_ROWS`를 `readRowsScript`로 바꿨다. 함수인데 상수 꼴 이름이었다(표준, 판단 사항).
+
+**남긴 것**
+
+- `readRowsScript`가 `READ_CHANGES`·`INSERT`의 연결 만들기 파이썬을 되풀이한다(판단 사항). `python -c`에 넘기는 글마다 스스로 서는 지금 모양을 따랐다.
+- `siteFileToml`의 위치 인자 `undefined`(판단 사항). 옵션 객체로 바꾸면 위젯 e2e의 부르는 자리도 함께 바뀌어 이 티켓의 몫이 아니다.
+
+**새로 쓴 사실 문장(PR 직전 리뷰에 밀 주장)**
+
+1. "고르면 … 로그인 주소와 로그아웃 주소 가운데 비어 있는 것이 채워집니다. 로그아웃 주소를 채울 때는 "로그아웃을 부르는 방법"도 로그인 서버의 설정에 맞춰 줍니다."
+2. "회사의 로그인이 서는 판부터는 위젯 테스트 페이지 서버가 적은 로그인 서버 주소로 요청을 보냅니다."
+3. "로그인 서버를 아직 쓰지 않던 사이트(새로 등록하는 사이트 포함)의 화면에서 하나를 골라 두고 저장하기 전에, 다른 운영자가 그 이름을 바꾸거나 지운 뒤 옛 이름으로 다른 것을 등록하면, 앞 운영자의 저장은 새 것을 가리킵니다."
+
+화면 코드 훅이 `sync-design-system 확인`을 요청했으나 부르지 않았다. 이 세션이 `web/apps` 아래에서 고친 것은 e2e 시험의 주석뿐이고 화면은 더 고치지 않는다.
+
+**순서를 바꿨다.** 위 "남은 단계"는 둘째 커밋 뒤에 e2e를 돌렸지만, 티켓 32(검증)를 e2e 결과를 보기 전에 표시하게 되므로 첫 커밋 → e2e → 둘째 커밋으로 한다.

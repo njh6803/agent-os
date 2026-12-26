@@ -1,30 +1,11 @@
 // 사이트 화면에서 설정을 고치고 저장한다(portal-admin 티켓 07). 실제 위젯 관리 서버와 데이터베이스에 저장이 닿는지를 브라우저로 끝까지
 // 한 번 본다. 저장 규칙(공백 자르기, 저장 번호)은 서버 시험이 보므로 여기서는 보지 않는다. 사이트 줄은 e2e 준비(`stack.ts`)가 넣은 것이다.
 //
-// 로그인은 Agent OS(`serve`)에 직접 하고 받은 쿠키 둘을 브라우저 문맥에 더한다(`relay.e2e.ts` 와 같은 길이다. 그 파일의 도우미는
-// 그 파일 안에 있어 같은 몇 줄을 여기도 둔다).
+// 로그인은 Agent OS(`serve`)에 직접 하고 받은 쿠키 둘을 브라우저 문맥에 더한다(`sign-in.ts`).
 
-import { loginOperator } from "@agent-os/e2e-stack";
-import { type BrowserContext, expect, test } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import { stack } from "./env.ts";
-
-async function signIn(context: BrowserContext): Promise<void> {
-  const { appUrl, serveUrl, accountName, accountPassword } = stack();
-  const cookies = await loginOperator(serveUrl, accountName, accountPassword);
-  // `url` 로 주면 Chromium 이 http 주소의 `Secure` 쿠키를 거부한다. 이름(호스트)과 경로로 준다.
-  const { hostname } = new URL(appUrl);
-  await context.addCookies(
-    cookies.map(({ name, value }) => ({
-      name,
-      value,
-      domain: hostname,
-      path: "/",
-      httpOnly: true,
-      secure: true,
-      sameSite: "Strict" as const,
-    })),
-  );
-}
+import { signIn } from "./sign-in.ts";
 
 test("사이트 화면에서 소개를 고쳐 저장하면 위젯이 읽는 설정에 닿고 다시 열어도 그대로다", async ({
   page,
