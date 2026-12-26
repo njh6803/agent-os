@@ -7,7 +7,7 @@ import {
   registrationAddresses,
   type RegistrationAddress,
 } from "../../lib/login-server-form/addresses";
-import { CopyButton } from "../molecules/CopyButton";
+import { AddressRow } from "../molecules/AddressRow";
 
 type Addresses = components["schemas"]["LoginServerAddresses"];
 type Logout = components["schemas"]["LoginServerLogout"];
@@ -39,14 +39,7 @@ function Address({ address }: { readonly address: RegistrationAddress }) {
       <span id={labelId} className="text-small font-medium">
         {address.label}
       </span>
-      <div className="flex items-center justify-between gap-3">
-        <span className="min-w-0 font-mono text-mono text-text-muted wrap-anywhere">
-          {address.before}
-          <b className="font-semibold text-text">{address.name}</b>
-          {address.after}
-        </span>
-        <CopyButton text={address.url} label={address.label} />
-      </div>
+      <AddressRow address={address} copyLabel={address.label} />
     </div>
   );
 }

@@ -6,7 +6,7 @@
 
 **Blocked by:** 04 (사이트가 로그인 서버를 가리킨다), 08 (로그인 서버 하나를 고쳐 저장한다)
 
-**Status:** ready-for-agent
+**Status:** in-progress
 
 ### 저장 앞의 창
 

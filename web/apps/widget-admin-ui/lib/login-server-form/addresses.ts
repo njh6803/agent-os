@@ -9,6 +9,11 @@ type Logout = components["schemas"]["LoginServerLogout"];
 /** 항목 이름의 꼴(명세 "항목의 칸", 사이트 이름과 같다). 꼴이 틀린 이름으로는 주소를 보이지 않는다. */
 const NAME = /^[a-z][a-z0-9-]{1,62}$/;
 
+/** 항목 이름으로 받는 글인가. 앞뒤 공백은 서버가 떼므로 떼고 본다. */
+export function isLoginServerName(typed: string): boolean {
+  return NAME.test(typed.trim());
+}
+
 export interface RegistrationAddress {
   readonly label: string;
   /** 주소 전체. 복사하는 글이다. */
@@ -30,10 +35,10 @@ export function registrationAddresses(
   typedName: string,
   logout: Logout,
 ): readonly RegistrationAddress[] | null {
-  const name = typedName.trim();
-  if (!NAME.test(name)) {
+  if (!isLoginServerName(typedName)) {
     return null;
   }
+  const name = typedName.trim();
   const login = addressOf(
     "로그인을 마치고 돌아오는 주소 (Redirect URI)",
     addresses.login_callback,

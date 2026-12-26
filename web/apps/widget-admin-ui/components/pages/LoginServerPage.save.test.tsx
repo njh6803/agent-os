@@ -19,6 +19,7 @@ import {
   rejected,
   saveBarOf,
   saveButton,
+  saveAndConfirm,
   saved,
   secretBox,
   secretInput,
@@ -198,7 +199,7 @@ describe("저장", () => {
     await user.type(clientIdField(), "-new ");
     await user.type(secretInput(), "first-secret");
 
-    await user.click(saveButton());
+    await saveAndConfirm(user);
 
     await waitFor(() => {
       expect(clientIdField()).toHaveProperty("value", "trimmed-id");
@@ -207,7 +208,7 @@ describe("저장", () => {
 
     await user.type(clientIdField(), "-2");
     await user.type(secretInput(), "new-secret");
-    await user.click(saveButton());
+    await saveAndConfirm(user);
 
     await waitFor(() => {
       expect(bodies).toHaveLength(2);
@@ -228,7 +229,7 @@ describe("저장", () => {
     const user = await openLoginServer();
     await user.type(nameField(), "-2");
 
-    await user.click(saveButton());
+    await saveAndConfirm(user);
 
     expect(changeSecretButton()).toHaveProperty("disabled", true);
     release(saved());
@@ -262,7 +263,7 @@ describe("저장", () => {
     await user.click(changeSecretButton());
     await user.type(secretInput(), "new-secret");
 
-    await user.click(saveButton());
+    await saveAndConfirm(user);
 
     await waitFor(() => {
       expect(notice().textContent).toContain(
@@ -281,7 +282,7 @@ describe("저장", () => {
     const user = await openLoginServer();
     await user.type(nameField(), "-2");
 
-    await user.click(saveButton());
+    await saveAndConfirm(user);
 
     await waitFor(() => {
       expect(notice().textContent).toContain(
@@ -298,7 +299,7 @@ describe("저장", () => {
     await user.type(issuerField(), "x");
     await user.type(secretInput(), "new-secret");
 
-    await user.click(saveButton());
+    await saveAndConfirm(user);
 
     await waitFor(() => {
       expect(notice().textContent).toBe(
@@ -322,7 +323,7 @@ describe("저장", () => {
     serveSave("corp", conflict);
     const user = await openLoginServer();
     await user.type(issuerField(), "x");
-    await user.click(saveButton());
+    await saveAndConfirm(user);
     await screen.findByRole("button", { name: "새로 불러오기" });
     network.use(
       http.get(oneLoginServer("corp"), () => new HttpResponse("broken", { status: 500 })),
@@ -345,7 +346,7 @@ describe("저장", () => {
     const user = await openLoginServer();
     await user.type(issuerField(), "x");
 
-    await user.click(saveButton());
+    await saveAndConfirm(user);
 
     await waitFor(() => {
       expect(screen.getByText("비밀 값을 넣는다.")).toBeTruthy();
@@ -385,7 +386,7 @@ describe("저장", () => {
     const user = await openLoginServer();
     await user.type(nameField(), "-2");
 
-    await user.click(saveButton());
+    await saveAndConfirm(user);
 
     await waitFor(() => {
       expect(screen.getByText("이 이름의 로그인 서버가 이미 있다.")).toBeTruthy();
@@ -407,7 +408,7 @@ describe("저장", () => {
     const user = await openLoginServer();
     await user.type(nameField(), "-2");
 
-    await user.click(saveButton());
+    await saveAndConfirm(user);
 
     await waitFor(() => {
       expect(notice().textContent).toBe(
@@ -436,7 +437,7 @@ describe("이름을 바꾸는 저장", () => {
     await screen.findByRole("heading", { level: 1, name: "corp" });
     await user.type(nameField(), "-2");
 
-    await user.click(saveButton());
+    await saveAndConfirm(user);
 
     await waitFor(() => {
       expect(replaced).toEqual(["/login-servers/corp-2"]);
@@ -468,7 +469,7 @@ describe("이름을 바꾸는 저장", () => {
     const view = render(page("corp"));
     await screen.findByRole("heading", { level: 1, name: "corp" });
     await user.type(nameField(), "-2");
-    await user.click(saveButton());
+    await saveAndConfirm(user);
     await waitFor(() => {
       expect(replaced).toEqual(["/login-servers/corp-2"]);
     });
@@ -511,7 +512,7 @@ describe("이름을 바꾸는 저장", () => {
     );
     await screen.findByRole("heading", { level: 1, name: "corp" });
     await user.type(nameField(), "-2");
-    await user.click(saveButton());
+    await saveAndConfirm(user);
     await waitFor(() => {
       expect(replaced).toEqual(["/login-servers/corp-2"]);
     });
@@ -541,7 +542,7 @@ describe("이름을 바꾸는 저장", () => {
     );
     await screen.findByRole("heading", { level: 1, name: "corp" });
     await user.type(nameField(), "-2");
-    await user.click(saveButton());
+    await saveAndConfirm(user);
     view.rerender(
       <SWRConfig value={config}>
         <p>다른 화면</p>
@@ -577,7 +578,7 @@ describe("이름을 바꾸는 저장", () => {
     );
     await screen.findByRole("heading", { level: 1, name: "corp" });
     await user.type(nameField(), "-2");
-    await user.click(saveButton());
+    await saveAndConfirm(user);
     view.rerender(
       <SWRConfig value={config}>
         <StartValuesProvider values={VALUES}>
@@ -634,7 +635,7 @@ describe("이름을 바꾸는 저장", () => {
     );
     await screen.findByRole("heading", { level: 1, name: "corp" });
     await user.type(nameField(), "-2");
-    await user.click(saveButton());
+    await saveAndConfirm(user);
     view.rerender(
       <SWRConfig value={config}>
         <StartValuesProvider values={VALUES}>
@@ -680,7 +681,7 @@ describe("이름을 바꾸는 저장", () => {
     const view = render(page);
     await screen.findByRole("heading", { level: 1, name: "corp" });
     await user.type(nameField(), "-2");
-    await user.click(saveButton());
+    await saveAndConfirm(user);
     view.rerender(
       <SWRConfig value={config}>
         <p>다른 화면</p>

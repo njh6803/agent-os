@@ -1,16 +1,20 @@
-// 로그인 서버 하나를 고치는 화면(LoginServerEditor)을 위젯 관리 화면의 틀(WidgetAdminFrame) 안에 그린다(portal-login-admin 티켓 08, 완성
-// 화면 `mk-item.dc.html`, `mk-item-m.dc.html`(좁은 폭 사진), `mk-item-more.dc.html`, `mk-item-dark.dc.html`, `mk-save-failed.dc.html`). 비밀
+// 로그인 서버 하나를 고치는 화면(LoginServerEditor)을 위젯 관리 화면의 틀(WidgetAdminFrame) 안에 그린다(portal-login-admin 티켓 08·09,
+// 완성 화면 `mk-item.dc.html`, `mk-item-m.dc.html`(좁은 폭 사진), `mk-item-more.dc.html`, `mk-item-dark.dc.html`, `mk-save-failed.dc.html`,
+// `mk-rename.dc.html`, `mk-dialogs.dc.html`). 확인 창은 눌러야 열려, 사진에 남게 창을 연 채로 그린다(`dialog`). 비밀
 // 값 칸의 다섯 상태(`mk-secret-states.dc.html`)는 `molecules/SecretField` 의 스토리다. 서버에 묻는 `LoginServerPage` 대신 편집기를 바로
 // 그리는 까닭은 사진 비교가 클릭하기 전의 그림이고 네트워크를 쓰지 않기 때문이다. 적거나 누르는 행동은 페이지 시험
-// (pages/LoginServerPage.test, .save.test)이 본다.
+// (pages/LoginServerPage.test, .save.test, .confirm.test, .delete.test)이 본다.
 import { semanticColor } from "@agent-os/ui/storybook/expect";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, within } from "storybook/test";
-import type { LoginServer } from "../../lib/login-server-form/form";
+import { saveConfirmationOf } from "../../lib/login-server-form/confirmation";
+import { formOf, type LoginServer, type LoginServerForm } from "../../lib/login-server-form/form";
 import type { LoginServerPreview } from "../../lib/login-server-form/state";
 import { AccountMenu } from "../organisms/AccountMenu";
+import { LoginServerDeleteDialog } from "../organisms/LoginServerDeleteDialog";
 import { LoginServerEditor } from "../organisms/LoginServerEditor";
 import type { AddressesRead } from "../organisms/RegistrationAddresses";
+import { SaveConfirmDialog } from "../organisms/SaveConfirmDialog";
 import { WidgetAdminNav } from "../organisms/WidgetAdminNav";
 import { WidgetAdminFrame } from "./WidgetAdminFrame";
 
@@ -46,9 +50,34 @@ const CORP: LoginServer = {
 interface LoginServerScreenProps {
   readonly preview: LoginServerPreview;
   readonly server?: LoginServer;
+  /** 확인 창을 연 채로 그린다. `save` 는 저장을, `delete` 는 더 보기의 지우기를 눌러야 열린다. */
+  readonly dialog?: "save" | "delete";
 }
 
-function LoginServerScreen({ preview, server = CORP }: LoginServerScreenProps) {
+/** 고친 칸(`edit`)으로 저장을 눌렀을 때 뜨는 창. */
+function SaveDialog({
+  server,
+  edit,
+}: {
+  readonly server: LoginServer;
+  readonly edit: Partial<LoginServerForm>;
+}) {
+  const saved = formOf(server);
+  const form = { ...saved, ...edit };
+  const confirmation = saveConfirmationOf(saved, form);
+  return confirmation === null ? null : (
+    <SaveConfirmDialog
+      confirmation={confirmation}
+      form={form}
+      sites={server.sites}
+      addresses={ADDRESSES}
+      onCancel={() => undefined}
+      onSave={() => undefined}
+    />
+  );
+}
+
+function LoginServerScreen({ preview, server = CORP, dialog }: LoginServerScreenProps) {
   return (
     <WidgetAdminFrame
       nav={
@@ -62,7 +91,17 @@ function LoginServerScreen({ preview, server = CORP }: LoginServerScreenProps) {
         preview={preview}
         onSave={() => Promise.resolve({ kind: "failed" })}
         onReload={() => Promise.resolve()}
+        onDelete={() => Promise.resolve({ kind: "failed" })}
       />
+      {dialog === "save" ? <SaveDialog server={server} edit={preview.edit ?? {}} /> : null}
+      {dialog === "delete" ? (
+        <LoginServerDeleteDialog
+          name={server.name}
+          sites={server.sites}
+          onDelete={() => Promise.resolve({ kind: "failed" })}
+          onCancel={() => undefined}
+        />
+      ) : null}
     </WidgetAdminFrame>
   );
 }
@@ -145,5 +184,62 @@ export const Dark: Story = {
     const bar = within(canvasElement).getByRole("group", { name: "저장" });
     await expect(bar).toHaveTextContent("저장하면 로그인해 있던 사람의 로그인이 풀린다.");
     await expect(getComputedStyle(bar).backgroundColor).toBe(semanticColor(bar, "bg-raised"));
+  },
+};
+
+const dialogIn = (canvasElement: HTMLElement, name: string) =>
+  within(canvasElement.ownerDocument.body).getByRole("dialog", { name });
+
+/** 이름만 바꾸고 저장을 눌렀다(완성 화면 `mk-rename.dc.html`). 새 주소가 하나다. */
+export const AskingRename: Story = {
+  args: { preview: { edit: { name: "staff" } }, dialog: "save" },
+  play: async ({ canvasElement }) => {
+    const dialog = dialogIn(canvasElement, "이름을 corp에서 staff로 바꿀까");
+    await expect(within(dialog).getAllByRole("listitem")).toHaveLength(3);
+    await expect(
+      within(dialog).getByRole("button", { name: "복사: 새로 등록할 주소" }),
+    ).toBeEnabled();
+    await expect(within(dialog).getByRole("button", { name: "이름 바꾸고 저장" })).toBeEnabled();
+  },
+};
+
+/** 로그인 서버에서도 함께 로그아웃하는 항목의 이름을 바꾼다. 새 주소가 둘이고 어느 것인지 적혀 있다. */
+export const AskingRenameTwoAddresses: Story = {
+  args: {
+    server: { ...CORP, logout: "login_server" },
+    preview: { edit: { name: "staff" } },
+    dialog: "save",
+  },
+  play: async ({ canvasElement }) => {
+    const dialog = dialogIn(canvasElement, "이름을 corp에서 staff로 바꿀까");
+    await expect(within(dialog).getAllByRole("button", { name: /^복사: / })).toHaveLength(2);
+  },
+};
+
+/** 로그인 서버 주소를 고치고 저장을 눌렀다(완성 화면 `mk-dialogs.dc.html`). */
+export const AskingLoginsEnd: Story = {
+  args: { preview: { edit: { issuer: "https://login2.example.com" } }, dialog: "save" },
+  play: async ({ canvasElement }) => {
+    const dialog = dialogIn(canvasElement, "저장하면 로그인이 풀린다");
+    await expect(dialog).toHaveTextContent("로그인 서버 주소를 고쳤다.");
+    await expect(within(dialog).getByRole("button", { name: "취소" })).toHaveFocus();
+  },
+};
+
+/** 쓰는 사이트가 있는 항목을 지우려 했다(완성 화면 `mk-dialogs.dc.html`). */
+export const DeleteBlocked: Story = {
+  args: { dialog: "delete" },
+  play: async ({ canvasElement }) => {
+    const dialog = dialogIn(canvasElement, "로그인 서버 corp를 지울 수 없다");
+    await expect(within(dialog).getAllByRole("link")).toHaveLength(2);
+  },
+};
+
+/** 쓰는 사이트가 없는 항목을 지우려 했다(완성 화면 `mk-dialogs.dc.html`). */
+export const AskingDelete: Story = {
+  args: { server: { ...CORP, sites: [] }, dialog: "delete" },
+  play: async ({ canvasElement }) => {
+    const dialog = dialogIn(canvasElement, "로그인 서버 corp를 지울까");
+    await expect(within(dialog).getByRole("button", { name: "지우기" })).toBeEnabled();
   },
 };

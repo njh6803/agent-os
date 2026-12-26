@@ -15,13 +15,12 @@ expect = "red"
 expect_output = ['''Received: "바뀐 칸 1개저장하면 다음 로그인과 로그아웃부터 바뀐다.되돌리기저장"''']
 
 [[mutation.edit]]
-file = "web/apps/widget-admin-ui/lib/login-server-form/state.ts"
+file = "web/apps/widget-admin-ui/lib/login-server-form/confirmation.ts"
 old = '''
-const LOGIN_ENDING: readonly LoginServerFieldKey[] = [
-  "name",
+  return differs(saved, form, "name") || endingLabels(saved, form).length > 0;
 '''
 new = '''
-const LOGIN_ENDING: readonly LoginServerFieldKey[] = [
+  return endingLabels(saved, form).length > 0;
 '''
 
 [[mutation]]
@@ -158,11 +157,11 @@ expect_output = ['''AssertionError: expected <input id=''']
 [[mutation.edit]]
 file = "web/apps/widget-admin-ui/components/pages/LoginServerPage.tsx"
 old = '''
-        renamed.current = false;
+        gone.current = false;
         forget(name);
 '''
 new = '''
-        renamed.current = false;
+        gone.current = false;
 '''
 
 [[mutation]]

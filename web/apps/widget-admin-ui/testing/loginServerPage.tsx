@@ -115,3 +115,45 @@ export const secretBox = () => screen.getByRole("group", { name: /^비밀 값 \(
 export const saveButton = () => within(saveBarOf()).getByRole("button", { name: "저장" });
 export const saveBarOf = () => screen.getByRole("group", { name: "저장" });
 export const querySaveBar = () => screen.queryByRole("group", { name: "저장" });
+
+/** 지우기 요청이 받은 저장 번호를 쌓는다. 응답은 `reply` 가 정한다. */
+export function serveDelete(name: string, reply: () => Response | Promise<Response>): string[] {
+  const saveNumbers: string[] = [];
+  network.use(
+    http.delete(oneLoginServer(name), ({ request }) => {
+      saveNumbers.push(new URL(request.url).searchParams.get("save_number") ?? "");
+      return reply();
+    }),
+  );
+  return saveNumbers;
+}
+
+/** 서버가 "쓰는 사이트가 있다"고 거절한 답. 사이트마다 한 줄이다. */
+export function inUse(...sites: readonly string[]): Response {
+  return HttpResponse.json(
+    {
+      ...envelope("invalid_request", "값이 어긋났다"),
+      violations: sites.map((site) => ({
+        field: "path.name",
+        message: "in use",
+        reason: "in_use",
+        site,
+      })),
+    },
+    { status: 422 },
+  );
+}
+
+type User = Awaited<ReturnType<typeof openLoginServer>>;
+
+/** 저장 띠의 "저장"을 누르고, 뜬 확인 창의 저장 단추("저장"이나 "이름 바꾸고 저장")를 누른다. */
+export async function saveAndConfirm(user: User): Promise<void> {
+  await user.click(saveButton());
+  await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: /저장$/ }));
+}
+
+/** "더 보기" 메뉴를 열어 "로그인 서버 지우기"를 누른다. */
+export async function askToDelete(user: User): Promise<void> {
+  await user.click(screen.getByRole("button", { name: "더 보기" }));
+  await user.click(screen.getByRole("menuitem", { name: "로그인 서버 지우기" }));
+}
