@@ -4,6 +4,8 @@
 // 이름을 바꿔 저장하면 새 이름의 주소로 갈아 끼워 옮겨 간다(`replace`, 옛 주소는 이제 없다). 새 이름의 키에는 서버가 답한 값이 이미
 // 들어 있어 기다림 없이 선다. 옛 이름의 읽은 값은 이 화면을 떠날 때 비운다. 지금 비우면 화면이 "불러오는 중"으로 바뀐다. 저장하는 중에
 // 운영자가 다른 곳으로 갔으면 늦게 온 성공 답이 그 사람을 끌어오지 않는다.
+//
+// 지워지면 목록으로 옮겨 가고, 지운 이름의 읽은 값도 이 화면을 떠날 때 비운다(티켓 09).
 
 "use client";
 
@@ -11,9 +13,14 @@ import { Button } from "@agent-os/ui";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import type { LoginServerUpdate, SaveLoginServerResult } from "../../api/operator";
+import type {
+  DeleteLoginServerResult,
+  LoginServerUpdate,
+  SaveLoginServerResult,
+} from "../../api/operator";
 import { RequestFailure } from "../../api/failure";
 import {
+  useDeleteLoginServer,
   useForgetLoginServer,
   useLoginServer,
   useReloadLoginServer,
@@ -33,33 +40,53 @@ function LoginServerScreen({ name }: { readonly name: string }) {
   const { data, error, isLoading, mutate } = useLoginServer(name);
   const save = useSaveLoginServer(name);
   const reloadServer = useReloadLoginServer(name);
+  const remove = useDeleteLoginServer(name);
   const forget = useForgetLoginServer();
   const router = useRouter();
   // 새로 불러올 때마다 올려 양식을 새로 세운다. 양식은 처음 받은 값으로만 서기 때문이다.
   const [generation, setGeneration] = useState(0);
   const left = useRef(false);
-  const renamed = useRef(false);
+  // 이 이름의 항목이 없어졌다(이름을 바꿨거나 지웠다).
+  const gone = useRef(false);
 
   useEffect(() => {
     left.current = false;
     return () => {
       left.current = true;
-      if (renamed.current) {
-        renamed.current = false;
+      if (gone.current) {
+        gone.current = false;
         forget(name);
       }
     };
   }, [name, forget]);
 
+  /** 이 이름이 없어진 뒤 `leave` 로 옮겨 간다. 이미 떠난 뒤면 읽은 값만 비우고 끌어오지 않는다. */
+  function moveOn(leave: () => void): void {
+    if (left.current) {
+      forget(name);
+    } else {
+      gone.current = true;
+      leave();
+    }
+  }
+
   async function onSave(body: LoginServerUpdate): Promise<SaveLoginServerResult> {
     const result = await save(body);
     if (result.kind === "saved" && result.detail.login_server.name !== name) {
-      if (left.current) {
-        forget(name);
-      } else {
-        renamed.current = true;
-        router.replace(loginServerPath(result.detail.login_server.name));
-      }
+      const to = loginServerPath(result.detail.login_server.name);
+      moveOn(() => {
+        router.replace(to);
+      });
+    }
+    return result;
+  }
+
+  async function onDelete(saveNumber: string): Promise<DeleteLoginServerResult> {
+    const result = await remove(saveNumber);
+    if (result.kind === "deleted") {
+      moveOn(() => {
+        router.push(LOGIN_SERVERS_PATH);
+      });
     }
     return result;
   }
@@ -79,6 +106,7 @@ function LoginServerScreen({ name }: { readonly name: string }) {
         addresses={{ kind: "ready", addresses: data.addresses }}
         onSave={onSave}
         onReload={reload}
+        onDelete={onDelete}
       />
     );
   }

@@ -1,5 +1,5 @@
-// 로그인 서버 항목을 읽고 등록하고 고치는 요청(portal-login-admin 티켓 06·07·08, `GET`·`POST /operator/login-servers`,
-// `GET`·`PUT /operator/login-servers/{name}`). 요청은 모두 갱신 규칙의 층(`sendOperator`)을 지난다.
+// 로그인 서버 항목을 읽고 등록하고 고치고 지우는 요청(portal-login-admin 티켓 06·07·08·09, `GET`·`POST /operator/login-servers`,
+// `GET`·`PUT`·`DELETE /operator/login-servers/{name}`). 요청은 모두 갱신 규칙의 층(`sendOperator`)을 지난다.
 
 import type { components } from "@agent-os/widget-admin-client";
 import { failureOf } from "../failure";
@@ -123,4 +123,56 @@ export async function saveLoginServer(
     return { kind: "saved", detail: data };
   }
   return response.status === 409 ? { kind: "conflict" } : rejectionOf(response.status, error);
+}
+
+/**
+ * 지우기의 답. 지워졌다(204. 이미 없는 404 도 그렇게 본다), 지우는 사이에 사이트가 골랐다(422 `in_use`, 그 사이트들), 받은 저장 번호가
+ * 낡았다(409), 로그인이 끝났다, 그 밖의 실패다.
+ */
+export type DeleteLoginServerResult =
+  | { readonly kind: "deleted" }
+  | { readonly kind: "in-use"; readonly sites: readonly string[] }
+  | { readonly kind: "conflict" }
+  | { readonly kind: "signed-out" }
+  | { readonly kind: "failed" };
+
+/** 거절 줄에서 쓰는 사이트를 고른다. 하나도 없으면 다른 까닭의 422 라 요청 실패다. */
+function inUseOf(error: unknown): DeleteLoginServerResult {
+  const violations = failureOf(422, error).envelope?.violations ?? [];
+  const sites = violations.flatMap((violation) =>
+    violation.reason === "in_use" && violation.site !== null ? [violation.site] : [],
+  );
+  return sites.length === 0 ? { kind: "failed" } : { kind: "in-use", sites };
+}
+
+/** 항목 하나를 지운다(`DELETE /operator/login-servers/{name}`). */
+export async function deleteLoginServer(
+  name: string,
+  saveNumber: string,
+): Promise<DeleteLoginServerResult> {
+  const send = () =>
+    operatorClient().DELETE("/operator/login-servers/{name}", {
+      params: { path: { name }, query: { save_number: saveNumber } },
+    });
+  let sent: Awaited<ReturnType<typeof send>>;
+  try {
+    sent = await sendOperator(send);
+  } catch {
+    // 응답을 받지 못했거나 갱신이 로그인을 확인하지 못한 것이다. 지워지지 않았다고 본다.
+    return { kind: "failed" };
+  }
+  const { error, response } = sent;
+  switch (response.status) {
+    case 204:
+    case 404:
+      return { kind: "deleted" };
+    case 401:
+      return { kind: "signed-out" };
+    case 409:
+      return { kind: "conflict" };
+    case 422:
+      return inUseOf(error);
+    default:
+      return { kind: "failed" };
+  }
 }

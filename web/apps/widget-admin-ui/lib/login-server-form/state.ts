@@ -18,6 +18,7 @@ import {
   type LoginServerFieldKey,
   type LoginServerForm,
 } from "./form";
+import { trimLikeServer } from "../site-form/address";
 import {
   firstErrorField,
   loginServerErrorsOf,
@@ -203,7 +204,7 @@ export function reduce(
           outcome.kind === "portal-unavailable" &&
           state.server !== null &&
           state.form.client_secret === "" &&
-          state.form.name.trim() !== state.server.name;
+          trimLikeServer(state.form.name) !== state.server.name;
         return {
           ...state,
           saving: false,
@@ -228,18 +229,6 @@ export function reduce(
 /** 지금 바뀐 칸. */
 export function changedOf(state: LoginServerEditorState): ReadonlySet<LoginServerFieldKey> {
   return changedKeys(state.saved, state.form);
-}
-
-/** 저장하면 로그인해 있던 사람의 로그인이 풀리는 칸(명세 "저장 띠"). */
-const LOGIN_ENDING: readonly LoginServerFieldKey[] = [
-  "name",
-  "issuer",
-  "client_id",
-  "subject_claim",
-];
-
-export function endsLogins(changed: ReadonlySet<LoginServerFieldKey>): boolean {
-  return LOGIN_ENDING.some((field) => changed.has(field));
 }
 
 /** 고치는 양식의 비밀 값 칸이 지금 보이는 모양. */

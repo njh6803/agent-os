@@ -151,13 +151,14 @@ describe("저장해 둔 값", () => {
     expect(addressRow().textContent).toContain("/portal/login/corp-2/callback");
   });
 
-  test("키보드 차례는 돌아가는 링크, 쓰는 사이트, 복사, 이름, 값 셋, 나머지 설정이다", async () => {
+  test("키보드 차례는 돌아가는 링크, 쓰는 사이트, 더 보기, 복사, 이름, 값 셋, 나머지 설정이다", async () => {
     serveLoginServer("corp", detailOf());
     const user = await openLoginServer();
     const expected = [
       screen.getByRole("link", { name: "로그인 서버 목록" }),
       screen.getByRole("link", { name: "help-center" }),
       screen.getByRole("link", { name: "intranet" }),
+      screen.getByRole("button", { name: "더 보기" }),
       screen.getByRole("button", { name: `복사: ${LOGIN_REDIRECT}` }),
       nameField(),
       issuerField(),

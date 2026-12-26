@@ -1,20 +1,29 @@
-// 로그인 서버 등록 화면과 항목 하나를 고치는 화면의 몸(portal-login-admin 티켓 07·08, 완성 화면 `mk-new.dc.html`, `mk-item.dc.html`,
-// `mk-save-failed.dc.html`). 머리, 회사에 등록할 주소 상자, 칸, 저장 띠를 엮는다. 양식의 상태와 그것을 바꾸는 규칙은
+// 로그인 서버 등록 화면과 항목 하나를 고치는 화면의 몸(portal-login-admin 티켓 07·08·09, 완성 화면 `mk-new.dc.html`, `mk-item.dc.html`,
+// `mk-save-failed.dc.html`, `mk-rename.dc.html`, `mk-dialogs.dc.html`). 머리, 회사에 등록할 주소 상자, 칸, 저장 띠, 확인 창을 엮는다. 양식의 상태와 그것을 바꾸는 규칙은
 // `lib/login-server-form/state.ts` 가 들고, 이 부품은 그것을 화면에 잇고 "등록"·"저장"·"새로 불러오기"를 누르면 받은 처리기로 요청을
 // 일으킨다. 서버에 직접 묻지 않는다(층 규칙). `server` 가 있으면 그 항목을 고치고 없으면 등록한다. 양식은 처음 받은 값으로만 서므로
 // 새로 불러온 값으로 다시 세우는 것은 쓰는 쪽이 `key` 를 바꿔 한다(`LoginServerPage`).
+//
+// 고치는 화면의 "저장"은 이름이나 로그인이 풀리는 칸을 고쳤으면 먼저 창으로 묻는다(`saveConfirmationOf`). "취소"하면 요청이 나가지
+// 않고 고친 값이 남는다. 머리의 "더 보기"에서 지우기를 누르면 지우기 창을 띄운다.
 //
 // 저장이 되지 못하면 양식은 그대로이고(비밀 값도 남는다) 까닭은 저장 띠의 글과 칸 아래의 오류로 보인다. 거절이면 첫 오류 칸에 포커스가
 // 간다. 바뀐 칸이 있는 채로 다른 곳으로 가는 링크를 누르면 사이트 화면과 같은 확인 창이 한 번 묻는다. 저장이 되면 비밀 값을 버린다.
 import Link from "next/link";
 import { useEffect, useReducer, useRef, useState } from "react";
 import type {
+  DeleteLoginServerResult,
   LoginServer,
   RegisterLoginServerResult,
   SaveLoginServerResult,
 } from "../../api/operator";
 import { useLeaveGuard } from "../../hooks/leaveGuard";
 import { useUnsavedHold } from "../../hooks/unsaved";
+import {
+  endsLogins,
+  saveConfirmationOf,
+  type SaveConfirmation,
+} from "../../lib/login-server-form/confirmation";
 import {
   createOf,
   updateOf,
@@ -23,7 +32,6 @@ import {
 } from "../../lib/login-server-form/form";
 import {
   changedOf,
-  endsLogins,
   initialLoginServerState,
   reduce,
   rejectedOf,
@@ -35,9 +43,11 @@ import type { LoginServerField } from "../../lib/login-server-form/violations";
 import { LOGIN_SERVERS_PATH } from "../../lib/paths";
 import { LoginServerSaveBar } from "../molecules/LoginServerSaveBar";
 import { LeaveDialog } from "./LeaveDialog";
+import { LoginServerDeleteDialog } from "./LoginServerDeleteDialog";
 import { LoginServerFields } from "./LoginServerFields";
 import { LoginServerHeader } from "./LoginServerHeader";
 import { RegistrationAddresses, type AddressesRead } from "./RegistrationAddresses";
+import { SaveConfirmDialog } from "./SaveConfirmDialog";
 
 type LoginServerEditorProps = {
   /** 회사에 등록할 주소의 틀을 읽는 일의 지금 상태. */
@@ -57,6 +67,8 @@ type LoginServerEditorProps = {
       readonly onSave: (body: LoginServerUpdate) => Promise<SaveLoginServerResult>;
       /** "새로 불러오기". 새 값을 읽었으면 쓰는 쪽이 이 화면을 다시 세운다. */
       readonly onReload: () => Promise<void>;
+      /** 지우기를 보낸다. 지워졌으면 쓰는 쪽이 목록으로 옮긴다. */
+      readonly onDelete: (saveNumber: string) => Promise<DeleteLoginServerResult>;
     }
 );
 
@@ -87,6 +99,8 @@ export function LoginServerEditor(props: LoginServerEditorProps) {
     initialLoginServerState(props.preview, props.server ?? null),
   );
   const [reloading, setReloading] = useState(false);
+  const [confirmation, setConfirmation] = useState<SaveConfirmation | null>(null);
+  const [deleteAsked, setDeleteAsked] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const changed = changedOf(state);
   const guard = useLeaveGuard(changed.size);
@@ -94,6 +108,12 @@ export function LoginServerEditor(props: LoginServerEditorProps) {
   useUnsavedHold(changed.size);
   const secretView = secretViewOf(state);
   const locked = state.saving || reloading;
+  // 쓰는 사이트는 사이트 화면에서 바뀌고 이 항목의 저장 번호는 그대로라, 화면이 설 때나 저장할 때 받아 둔 값(`state.server`)이 아니라
+  // 화면이 지금 읽은 값을 따른다. 캐시의 옛 값으로 선 화면이 새 값을 받은 뒤에도 옛 사이트를 말하면 지울 수 있는 항목을 지울 수 없다고
+  // 한다.
+  const sites = props.server?.sites ?? [];
+  // 이름과 저장 번호는 받아 둔 값이다. 지우기 요청의 처리기 안에서도 있는 값으로 좁혀 두려고 따로 잡는다.
+  const savedServer = state.server;
 
   // 거절된 첫 칸에 포커스를 옮긴다. 접힌 칸은 같은 렌더에서 펼쳐지므로 그려진 뒤에 찾는다.
   useEffect(() => {
@@ -133,6 +153,16 @@ export function LoginServerEditor(props: LoginServerEditorProps) {
     );
   }
 
+  // 고치는 저장은 이름이나 로그인이 풀리는 칸을 고쳤으면 먼저 묻는다. 등록은 묻지 않는다.
+  function askOrSave(): void {
+    const asked = state.server === null ? null : saveConfirmationOf(state.saved, state.form);
+    if (asked === null) {
+      void save();
+    } else {
+      setConfirmation(asked);
+    }
+  }
+
   async function reload(): Promise<void> {
     if (reloading || props.server === undefined) {
       return;
@@ -165,9 +195,12 @@ export function LoginServerEditor(props: LoginServerEditorProps) {
       ) : (
         <LoginServerHeader
           name={state.server.name}
-          sites={state.server.sites}
+          sites={sites}
           changedAt={state.server.last_changed_at}
           changedBy={state.server.last_changed_by}
+          onDelete={() => {
+            setDeleteAsked(true);
+          }}
         />
       )}
       <RegistrationAddresses
@@ -206,15 +239,13 @@ export function LoginServerEditor(props: LoginServerEditorProps) {
           errorCount={state.errors.size}
           notice={state.notice}
           saving={state.saving}
-          onSave={() => {
-            void save();
-          }}
+          onSave={askOrSave}
           edit={
             state.server === null
               ? undefined
               : {
                   changedCount: changed.size,
-                  endsLogins: endsLogins(changed),
+                  endsLogins: endsLogins(state.saved, state.form),
                   reloading,
                   onRevert: () => {
                     dispatch({ type: "revert" });
@@ -224,6 +255,31 @@ export function LoginServerEditor(props: LoginServerEditorProps) {
                   },
                 }
           }
+        />
+      ) : null}
+      {confirmation !== null && state.server !== null ? (
+        <SaveConfirmDialog
+          confirmation={confirmation}
+          form={state.form}
+          sites={sites}
+          addresses={props.addresses}
+          onCancel={() => {
+            setConfirmation(null);
+          }}
+          onSave={() => {
+            setConfirmation(null);
+            void save();
+          }}
+        />
+      ) : null}
+      {deleteAsked && savedServer !== null && props.server !== undefined ? (
+        <LoginServerDeleteDialog
+          name={savedServer.name}
+          sites={sites}
+          onDelete={() => props.onDelete(savedServer.save_number)}
+          onCancel={() => {
+            setDeleteAsked(false);
+          }}
         />
       ) : null}
       {guard.asking ? (
