@@ -87,3 +87,110 @@
 
 - 제목을 `feature/09-confirm-rename-logout-and-delete (인계함)`으로 바꿨다.
 - open-session을 부른다 2026-12-26T04:30:46Z
+
+## 둘째 세션
+
+세션 제목은 `feature/09-confirm-rename-logout-and-delete`였다. 첫 메시지는 인계 지시문을 붙여 넣은 것이고, 그 뒤 사용자의 말은 없었다.
+
+> 사용자: `.claude/skills/implement/SKILL.md 를 읽어 그대로 따른다. … 인자: .scratch/portal-login-admin/issues/09-confirm-rename-logout-and-delete.md`
+> `다음 단계: 구현`
+> `모델: Sonnet 5.6 / high. 2의 잇는 지시문`
+> `이어받을 상태: 인계: 셀프 리뷰 직전. 커밋하지 않은 변경이 워크트리에 있고 셀프 리뷰(/code-review)부터 한다. … 무거운 실행은 … "커밋 실패 중재 처리" 세션에 "슬롯 요청" … 공용 agent-os-test-postgres 컨테이너는 내리지 않는다. 병합은 이 워크트리 사본의 next-session merge.md의 "워크트리에서 병합할 때"를 Read로 열어 따른다`
+> `이번 요청 범위: PR과 병합까지`
+
+- 셀프 리뷰와 반영을 마치고 `d610920d`로 커밋했다(pre-commit 통과, 걸린 시간 676초. `commit.log`의 종료 코드와 `git log`로 봤다). 슬롯은 반납했다.
+- 고친 것: 첫 `confirmation.ts` 쓰기를 셸 heredoc(83줄)으로 시도해 훅에 막혔고, 그 사이 `state.ts`만 고쳐져 화면 시험이 한 번 무더기로 빨갰다. Write 도구로 다시 썼다.
+
+PR 직전 리뷰에 밀 주장(이번 반영에서 새로 쓴 문장, 원문).
+
+- `confirmation.ts` 머리: "새 이름이 비었거나 꼴이 틀려도 묻지 않는다. 서버가 그 저장을 거절해 아무것도 바뀌지 않기 때문이다." 근거는 `login_server_rules.py`의 `_name_problem`(코드를 읽었다).
+- `confirmation.ts` 머리: "저장 띠의 흐린 문장과 확인 창이 같은 판정을 쓴다."
+- `AddressRow.tsx` 머리: "주소 상자(`RegistrationAddresses`)와 이름 바꾸기 창(`SaveConfirmDialog`)이 쓴다."
+- `hooks/queries/loginServers/index.ts`: "목록을 다시 읽는 때는 … 등록이나 고치기나 지우기가 된 때다.", "이름을 바꾼 뒤 옛 이름의 키를, 지운 뒤 지운 이름의 키를 비운다."
+- `login_server_confirm_mutations.toml` 머리: "\"그 밖\"의 칸과 쓰는 사이트가 없는 저장, 이름 바꾸기 창의 취소는 그 시험이 처음부터 초록이었다."
+- open-session을 부른다 2026-12-26T05:07:00Z
+
+## 셋째 세션 (문서 마감, PR 직전 리뷰와 반영)
+
+세션 제목은 `feature/09-confirm-rename-logout-and-delete`다. 첫 메시지는 인계 지시문을 붙여 넣은 것이다.
+
+> 사용자: `.claude/skills/implement/SKILL.md 를 읽어 그대로 따른다. … 인자: .scratch/portal-login-admin/issues/09-confirm-rename-logout-and-delete.md`
+> `다음 단계: 구현`
+> `모델: Sonnet 5.6 / high. 2의 잇는 지시문`
+> `이어받을 상태: 인계: 커밋 뒤. d610920d에 구현과 셀프 리뷰 반영을 커밋했다. 남은 것은 티켓 수용 기준 표시와 done, plan_table.py, 일지를 싣는 문서 커밋(…), PR, CI, 병합이다. …`
+> `이번 요청 범위: PR과 병합까지`
+
+- 티켓의 수용 기준 11칸을 표시하고 `done`으로 바꿨다. `plan_table.py`는 `.scratch/plan.md`를 바꾸지 않았다. 끝 줄은 적지 않았다. 지시문은 "티켓 10이 열려 있어"라고 적었으나 열려 있는 것은 13이다(10은 done, 티켓의 `Status:` 줄로 봤다).
+
+### PR 직전 리뷰 (`adbd24f9..d610920d`)
+
+`coderabbit-review` 서브에이전트를 돌렸다. CodeRabbit CLI(0.7.5, `Plan: Free`, `Seat: not assigned`)는 `review_completed`, `findings: 0`이었다(서브에이전트의 보고). 아래 둘은 CodeRabbit이 아니라 서브에이전트가 코드를 읽고 낸 것이다.
+
+- **Major, 고친다.** 사이트에서 로그인 서버를 바꾸고 `corp` 화면에 돌아오면 지우기 창이 옛 사이트를 든 "지울 수 없다"로 뜬다. `LoginServerEditor`가 쓰는 사이트를 화면이 선 순간의 값(`state.server.sites`)으로 읽어, SWR이 뒤에서 새로 받은 값이 들지 않는다(`LoginServerEditor.tsx`, `state.ts`, `hooks/queries`를 읽어 확인했다).
+- **Minor, 고친다.** `confirmation.ts` 머리의 "저장 띠의 흐린 문장과 확인 창이 같은 판정을 쓴다"는 넓다. 비었거나 꼴이 틀린 새 이름은 띠만 말하고 창은 뜨지 않는다.
+- 머리말의 나머지 주장 넷은 코드와 맞았다(서브에이전트의 보고).
+
+**반영(셋째 세션).** 슬롯은 "커밋 실패 중재 처리" 세션에서 받았다.
+
+- 시험을 먼저 썼다. 고치기 전 코드에서 `LoginServerPage.delete.test.tsx`가 "1 failed | 11 passed"였고, 빨간 곳은 새 값을 받은 뒤에도 머리에 남은 `help-center` 링크였다(vitest 출력).
+- `LoginServerEditor`의 머리, 이름 바꾸기 창, 지우기 창이 `props.server.sites`를 읽게 했다. 칸의 값과 저장 번호는 `state.server` 그대로다. `confirmation.ts` 머리의 주장도 좁혔다.
+- 고친 뒤 `widget-admin-pages`가 30 파일 410건 통과했다(vitest 출력).
+- 지우기 창과 이름 바꾸기 창의 단언은 빨강을 본 적이 없어 변이 셋(8, 9, 10)을 `login_server_confirm_mutations.toml`에 더했고, 셋 다 기대대로 빨강이었다(`tools/mutate.py`). 두 변이 표의 `--check`는 원문이 모두 맞았다.
+- `pnpm -C web typecheck`, `lint`, `format`은 종료 코드 0, 위젯 관리 화면 e2e는 "12 passed", `visual:widget-admin`은 "148 passed"였다(정답 사진은 다시 만들지 않았다).
+- 디자인 시스템 웹 편집 확인은 이 세션에서 `continue`였다(`decide`의 보고).
+
+**인계(셀프 리뷰 직전).** 반영분의 셀프 리뷰를 부르자 컨텍스트가 인계 문턱을 넘었다는 훅 알림이 왔다. 지금 세션 제목은 `feature/09-confirm-rename-logout-and-delete`다. 커밋하지 않은 것은 코드와 시험, 변이 표, 티켓(done), 이 일지, 대기열 항목이다. 커밋 메시지 초안은 아래 인용이다. 새 세션은 `/code-review d610920d`부터 하고, 무거운 실행은 슬롯을 새로 받는다.
+
+> `fix: 로그인 서버 화면이 새로 읽은 쓰는 사이트를 따른다 (portal-login-admin 09)`
+
+이 반영분에서 새로 쓴 주장(셀프 리뷰와 PR 직전 리뷰에 밀 것).
+
+- `LoginServerEditor`: "쓰는 사이트는 사이트 화면에서 바뀌고 이 항목의 저장 번호는 그대로라, 처음 받은 값(`state.server`)이 아니라 화면이 지금 읽은 값을 따른다."
+- `LoginServerPage.delete.test.tsx`의 `openCorp`: "시험은 곧바로 돌아오므로 겹친 요청을 합치는 시간(`dedupingInterval`)을 없애 다시 읽게 한다."
+- `confirmation.ts` 머리: "저장 띠의 흐린 문장과 확인 창이 같은 칸 비교를 쓴다. 비었거나 꼴이 틀린 새 이름은 띠만 말하고 창은 뜨지 않는다."
+- open-session을 부른다 2026-12-26T05:27:29Z
+
+## 넷째 세션 (반영분 셀프 리뷰, PR, 병합)
+
+첫 메시지는 인계 지시문을 붙여 넣은 것이고, 셋째 세션의 인계를 그대로 잇는다.
+
+> 사용자: `.claude/skills/implement/SKILL.md 를 읽어 그대로 따른다. … 인자: .scratch/portal-login-admin/issues/09-confirm-rename-logout-and-delete.md`
+> `다음 단계: 구현`
+> `모델: Sonnet 5.6 / high. 2의 잇는 지시문`
+> `이어받을 상태: 인계: 셀프 리뷰 직전. 커밋 d610920d 뒤의 변경(…)이 커밋하지 않은 채 워크트리에 있다. 셀프 리뷰(/code-review d610920d)부터 하고 그 뒤 커밋, 푸시, PR, CI, 병합이다. …`
+> `이번 요청 범위: PR과 병합까지`
+
+### 셀프 리뷰 (base `d610920d`, 파일 7개, 커밋 0개, 미추적 0개)
+
+표준 축(sonnet·high)과 명세 축을 나란히 돌렸다. 두 축 모두 Critical·Major 0건이고, 둘 다 파일을 읽기만 했다(서브에이전트의 보고).
+
+고친다.
+
+- 프로브 `README.md`에 `login_server_confirm_mutations.toml` 줄이 없었다(표준 축 Minor, `docs/agents/issue-tracker.md` 프로브와 근거 절).
+- 변이 8번의 표지 `href="/sites/help-center"`는 다른 단언이 실패해도 출력에 실렸다(표준 축 Minor, `.claude/rules/probes.md` 첫 항목). `to be null`로 바꾸고 그 번호를 다시 돌려 기대대로 빨강이었다(`tools/mutate.py … 8`). 9번을 손으로 넣고 vitest를 돌린 출력에서 색 코드를 `sed`로 벗긴 뒤 `grep -c`로 세면 옛 표지는 1, 새 표지는 0이었다.
+- `LoginServerEditor`의 주석 "처음 받은 값(`state.server`)"은 저장한 뒤에는 틀렸다. `state.ts`의 `saved`가 `state.server`를 서버의 답으로 바꾼다(표준 축 Nit, 코드를 읽었다).
+- 변이 표 머리말 "그 시험은 머리의 단언에서만 빨강을 봤다"(두 축 Nit).
+- 지우기 시험의 `openCorp`가 같은 화면 JSX를 두 번 적었다(표준 축 Nit). 이 일지의 셋째 세션 제목과 "다음"의 문장도 고쳤다(표준 축 Nit).
+
+남긴다.
+
+- `server={{ ...state.server, sites }}`가 두 시점의 값을 섞는다(표준 축 판단 항목). 지우기 창이 쓰는 셋 가운데 이름과 저장 번호는 받아 둔 값, 쓰는 사이트는 지금 값인 것이 뜻한 바다.
+- 지우기가 `in_use`로 거절된 뒤 닫고 다시 누르면 "지울까"가 또 뜬다(명세 축 Nit). 첫 셀프 리뷰에서 남긴 것과 같다.
+
+PR 직전 리뷰에 밀 주장(이번 반영에서 새로 쓴 문장, 원문).
+
+- `LoginServerEditor`: "화면이 설 때나 저장할 때 받아 둔 값(`state.server`)이 아니라 화면이 지금 읽은 값을 따른다."
+- 변이 표 머리말: "그 시험은 고치기 전 코드에서는 머리의 단언에서 빨갰고, 두 창의 단언은 끝의 둘로 빨강을 봤다."
+
+## 회고
+
+후보 4, 승인 1, 기각 3, 넘김 0. 만료할 항목은 없었다(`queue_open_rows.py`).
+
+- **승인.** 티켓 PR을 병합하려고 `next-session/merge.md`를 통째로 읽었다(PostToolUse 알림이 약 23,584자라고 알렸다). 열린 항목 `merge-md-read-whole-for-ticket-merge`가 이미 처방한 일이라 회차를 더했다(22회차). 회차로 세는 것(4단계)이다. 이 세션에서는 반영하지 않는다.
+- **기각.** 지시문이 열린 티켓을 10이라고 적었다(실제 13). 결론(끝 줄 없음)은 같았다. 승인의 "층" 조건을 지나지 못한다. 대화의 지시문은 검사가 볼 수 없고, 티켓 상태를 틀리게 읽어 끝 줄을 빠뜨리면 저장소 상태 시험이 막는다.
+- **기각.** `confirmation.ts`를 셸 heredoc으로 쓰려다 훅에 막혀 `state.ts`만 고쳐진 채 화면 시험이 한 번 빨갰다. 이미 있는 훅이 그 자리에서 막았고 시험이 반쪽 상태를 드러냈다.
+- **기각.** 시험 도우미를 붙인 `cat >>` 호출이 돌지 않은 것으로 어림한 일. 원인을 확인하지 못했고, 첫 빨강 실행이 빠진 것을 드러냈다.
+
+## 다음
+
+- 티켓 13(`.scratch/portal-login-admin/issues/13-end-to-end-browser-test-and-deploy-guide.md`, 끝까지 가는 브라우저 시험과 배포 안내). 막던 09, 11, 12 가운데 11과 12는 이미 done이고, 09가 이 PR의 병합으로 done이 된다. 기능의 마지막 티켓이라 닫는 커밋이 `.scratch/portal-login-admin/plan.md`의 `**끝:**` 줄과 기능 단락을 함께 싣는다.

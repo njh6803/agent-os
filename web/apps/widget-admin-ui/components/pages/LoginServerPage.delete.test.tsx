@@ -14,6 +14,7 @@ import {
   detailOf,
   inUse,
   openLoginServer,
+  saveButton,
   serveDelete,
   serveLoginServer,
 } from "../../testing/loginServerPage";
@@ -33,17 +34,19 @@ const dialog = (name: string) => screen.getByRole("dialog", { name });
 const button = (title: string, name: string) => within(dialog(title)).getByRole("button", { name });
 
 /**
- * `corp` 화면을 열고, 다른 화면으로 옮겨 간 것처럼 화면만 치우는 함수(`leave`)를 함께 준다. 지운 뒤에는 화면이 읽은 값을 떠날 때
- * 비우는데, 실제 앱의 SWR 캐시는 화면보다 오래 산다. 화면만 치우지 않고 시험이 끝에 통째로 걷으면 캐시가 먼저 사라진다.
+ * `corp` 화면을 열고, 다른 화면으로 옮겨 간 것처럼 화면만 치우는 함수(`leave`)와 다시 돌아오는 함수(`comeBack`)를 함께 준다. 지운
+ * 뒤에는 화면이 읽은 값을 떠날 때 비우는데, 실제 앱의 SWR 캐시는 화면보다 오래 산다. 화면만 치우지 않고 시험이 끝에 통째로 걷으면
+ * 캐시가 먼저 사라진다. 시험은 곧바로 돌아오므로 겹친 요청을 합치는 시간(`dedupingInterval`)을 없애 다시 읽게 한다.
  */
 async function openCorp(cache: Cache = new Map()) {
-  const config = { provider: () => cache };
+  const config = { provider: () => cache, dedupingInterval: 0 };
   const user = userEvent.setup();
-  const view = render(
+  const page = (
     <SWRConfig value={config}>
       <LoginServerPage name="corp" />
-    </SWRConfig>,
+    </SWRConfig>
   );
+  const view = render(page);
   await screen.findByRole("heading", { level: 1, name: "corp" });
   const leave = () => {
     view.rerender(
@@ -52,7 +55,10 @@ async function openCorp(cache: Cache = new Map()) {
       </SWRConfig>,
     );
   };
-  return { user, leave };
+  const comeBack = () => {
+    view.rerender(page);
+  };
+  return { user, leave, comeBack };
 }
 
 /** 쓰는 사이트가 없는 항목을 열고 지우기 창을 띄운 뒤 "지우기"를 누른다. */
@@ -217,6 +223,26 @@ describe("지우기 창", () => {
     ).toBeTruthy();
     expect(screen.queryByRole("heading", { name: "로그인이 필요하다" })).toBeNull();
     expect(pushed).toEqual([]);
+  });
+
+  test("사이트를 옮기고 돌아오면 창들이 새로 읽은 쓰는 사이트를 따른다", async () => {
+    serveLoginServer("corp", detailOf(), unused());
+    const cache: Cache = new Map();
+    const { user, leave, comeBack } = await openCorp(cache);
+    leave();
+
+    // 캐시의 옛 값(사이트 둘)으로 먼저 서고, 뒤에서 새 값(사이트 없음)을 받는다.
+    comeBack();
+    await waitFor(() => {
+      expect(cache.get(unstable_serialize(loginServerKeys.one("corp")))?.data).toEqual(unused());
+    });
+
+    expect(screen.queryByRole("link", { name: "help-center" })).toBeNull();
+    await askToDelete(user);
+    await user.click(button(ASK, "취소"));
+    await user.type(nameField(), "-2");
+    await user.click(saveButton());
+    expect(screen.getByRole("dialog").textContent).not.toContain("help-center");
   });
 
   test("지운 뒤 화면을 떠나면 읽어 둔 값을 비운다", async () => {

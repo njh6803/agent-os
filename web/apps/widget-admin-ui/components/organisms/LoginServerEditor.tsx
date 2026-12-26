@@ -128,6 +128,10 @@ export function LoginServerEditor(props: LoginServerEditorProps) {
   useUnsavedHold(changed.size);
   const secretView = secretViewOf(state);
   const locked = state.saving || reloading;
+  // 쓰는 사이트는 사이트 화면에서 바뀌고 이 항목의 저장 번호는 그대로라, 화면이 설 때나 저장할 때 받아 둔 값(`state.server`)이 아니라
+  // 화면이 지금 읽은 값을 따른다. 캐시의 옛 값으로 선 화면이 새 값을 받은 뒤에도 옛 사이트를 말하면 지울 수 있는 항목을 지울 수 없다고
+  // 한다.
+  const sites = props.server?.sites ?? [];
 
   // 거절된 첫 칸에 포커스를 옮긴다. 접힌 칸은 같은 렌더에서 펼쳐지므로 그려진 뒤에 찾는다.
   useEffect(() => {
@@ -209,7 +213,7 @@ export function LoginServerEditor(props: LoginServerEditorProps) {
       ) : (
         <LoginServerHeader
           name={state.server.name}
-          sites={state.server.sites}
+          sites={sites}
           changedAt={state.server.last_changed_at}
           changedBy={state.server.last_changed_by}
           onDelete={() => {
@@ -275,7 +279,7 @@ export function LoginServerEditor(props: LoginServerEditorProps) {
         <SaveConfirmDialog
           confirmation={confirmation}
           form={state.form}
-          sites={state.server.sites}
+          sites={sites}
           addresses={props.addresses}
           onCancel={() => {
             setConfirmation(null);
@@ -288,7 +292,7 @@ export function LoginServerEditor(props: LoginServerEditorProps) {
       ) : null}
       {deleteAsked && state.server !== null && props.server !== undefined ? (
         <DeleteAsked
-          server={state.server}
+          server={{ ...state.server, sites }}
           onDelete={props.onDelete}
           onCancel={() => {
             setDeleteAsked(false);

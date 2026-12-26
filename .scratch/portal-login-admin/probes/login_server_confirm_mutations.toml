@@ -1,5 +1,7 @@
 # 티켓 09(로그인 서버 저장 앞의 확인 창)의 시험이 창이 뜨는 조건을 가르는지 변이로 본다. 명세 "저장 띠와 확인 창" 표의 칸마다 하나씩
 # 빼거나 넓힌다. "그 밖"의 칸과 쓰는 사이트가 없는 저장, 이름 바꾸기 창의 취소는 그 시험이 처음부터 초록이었다.
+# 끝의 셋은 머리와 두 창이 화면이 새로 읽은 쓰는 사이트를 따르는지 본다. 그 시험은 고치기 전 코드에서는 머리의 단언에서 빨갰고,
+# 두 창의 단언은 끝의 둘로 빨강을 봤다.
 # 돌리기: PYTHONUTF8=1 uv run python tools/mutate.py .scratch/portal-login-admin/probes/login_server_confirm_mutations.toml
 
 [runner.pages]
@@ -119,4 +121,56 @@ new = '''
             setConfirmation(null);
             dispatch({ type: "revert" });
           }}
+'''
+
+[[mutation]]
+name = "머리가 처음 받은 쓰는 사이트를 보임"
+runner = "pages"
+tests = ["apps/widget-admin-ui/components/pages/LoginServerPage.delete.test.tsx", "-t", "사이트를 옮기고 돌아오면"]
+expect = "red"
+expect_output = ["to be null"]
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/components/organisms/LoginServerEditor.tsx"
+old = '''
+          sites={sites}
+          changedAt={state.server.last_changed_at}
+'''
+new = '''
+          sites={state.server.sites}
+          changedAt={state.server.last_changed_at}
+'''
+
+[[mutation]]
+name = "지우기 창이 처음 받은 쓰는 사이트를 씀"
+runner = "pages"
+tests = ["apps/widget-admin-ui/components/pages/LoginServerPage.delete.test.tsx", "-t", "사이트를 옮기고 돌아오면"]
+expect = "red"
+expect_output = ['''role "dialog" and name "로그인 서버 corp를 지울까"''']
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/components/organisms/LoginServerEditor.tsx"
+old = '''
+          server={{ ...state.server, sites }}
+'''
+new = '''
+          server={state.server}
+'''
+
+[[mutation]]
+name = "이름 바꾸기 창이 처음 받은 쓰는 사이트를 씀"
+runner = "pages"
+tests = ["apps/widget-admin-ui/components/pages/LoginServerPage.delete.test.tsx", "-t", "사이트를 옮기고 돌아오면"]
+expect = "red"
+expect_output = ["not to contain 'help-center'"]
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/components/organisms/LoginServerEditor.tsx"
+old = '''
+          sites={sites}
+          addresses={props.addresses}
+'''
+new = '''
+          sites={state.server.sites}
+          addresses={props.addresses}
 '''
