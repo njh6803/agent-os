@@ -146,3 +146,22 @@ open-session을 부른다 2026-12-27T10:39:50Z
 `tools/llm_local.py run --yes`(커밋 `7ffdf7cebf59d7684e99b199c92d992c6a16500a`): 4 passed, 종료 코드 0. 모델 `GotoAI-Inc/gemma-4-26B-A4B-it-W4A16`·`openai/gpt-oss-20b`, 엔진 vLLM 0.33.0(이미지 `vllm/vllm-openai:v0.33.0`), GPU A40 공유 1대, 걸린 시간 369.4초, 단가 시간당 $0.59(단가표 2026-11-13). `LLM 토큰 합계 6,328(입력 6,191, 출력 137). 트레이스 2개, 모델 호출 4건.` RTX A5000·RTX 3090·A40 두 대 조합은 재고 부족(400)으로 뜨지 않았다. A40 두 대 시도에서 첫 서버만 만들어졌는데(`wnz84qxj77ob1f`), 끝난 뒤 Runpod의 파드 목록이 비어 있어 남지 않았다.
 
 `pnpm -C web/apps/admin exec playwright test`(커밋 `7ffdf7ce`): 21 passed, 1.6분. 서버 라우트와 api-client를 고쳐서 돌렸다.
+
+## PR과 봇 리뷰(2026-12-27)
+
+PR [#794](https://github.com/njh6803/agent-os/pull/794)를 base `dev`로 열었다. 헤드 `c260480`에서 CI의 검사는 모두 SUCCESS이거나 SKIPPED였다(`llm`은 SKIPPED). claude-review는 "지적 없음"이었다. CodeRabbit은 OSS 무료 리뷰 한도("Next included review available in 21 minutes", 2026-12-27T12:55Z)에 걸려 첫 리뷰가 없었다. `tools/wait_ci.py`는 종료 4("리뷰가 요청되지 않았다")로 끝났다. 코드는 바꾸지 않았고, 이 일지와 회고 항목의 푸시 뒤에 `@coderabbitai review`를 다시 남긴다. 로컬 모델 시험 기록은 뒤의 커밋이 문서만이라 유효하다.
+
+## 회고
+
+후보 여섯, 승인 4 · 기각 2 · 넘김 0.
+
+- **승인.** 커밋 메시지 파일이 거절된 채 `git commit -F`가 옛 파일로 시작됐다. 막는 훅 후보라 세는 항목이다(더하는 것, 손상 없음). `commit-message-file-older-than-head`, 1회차.
+- **승인(고침, 이 세션에서는 반영하지 않음).** 인계 열기가 '환경:' 버튼 4개를 가르지 못했다. `open-session-env-button-not-found`, 8회차. 이 PR의 범위 밖이다.
+- **승인(회차).** 예상 비용을 보려던 `llm_local.py run`이 `pytest --collect-only`를 불러 다른 세션의 전체 커밋과 겹쳤다. `run-checks-out-of-memory-with-parallel-sessions`, 12회차.
+- **승인(회차).** 명세의 "제곱으로 늘어"가 쉼표 줄에서 잰 결과를 모든 줄로 넓혀 적었고 PR 직전 리뷰가 잡았다. `565`, 17회차. 사실은 이 PR에서 고쳤다.
+- **기각.** `tests/widget_admin/test_operator_login.py`의 `login_timeout=0.3` 시험이 전체 검사 부하에서 한 번 실패했다. 닫힌 306이 받아들인 종류라 일지에만 적는다.
+- **기각.** 커밋의 인용 대조 경고 2건(도구 출력과 내 질문의 인용)은 막지 않는 알림이 제 몫을 했다.
+
+## 다음
+
+PR [#794](https://github.com/njh6803/agent-os/pull/794)를 병합한다. 병합 뒤 `tools/llm_local.py sweep`. 그 뒤 `answer-eval`에서 막힘이 없는 티켓은 04(단독 배포 compose와 모델 넷), 06(도구·글귀 검사와 반복), 08(멈춤·다시 돌리기), 13(평가 지우기)이다(05는 04가 먼저다). 지시문은 이 넷을 나란히 여는 묶음으로 내되, 내기 직전에 이미 도는 세션을 뺀다.
