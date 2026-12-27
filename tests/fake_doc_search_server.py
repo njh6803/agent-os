@@ -73,6 +73,10 @@ UUIDv7이 아니라 호출마다 새 uuid4다. 실제 서버는 블록 모두를
   있다. 평가가 조각을 읽지 못하는 서버를 흉내 낸다.
 - `--text-max-chars N`: 전문 창의 상한이자 기본값(실제 서버의 `RAG_DOCUMENT_TEXT_MAX_CHARS`, 기본
   20000). 도구 설명 글의 수도 이 값으로 바뀐다.
+- `--scripted-results <파일>`: 파일은 `{질의: 결과 목록 | null}`의 JSON이다. 질의가 글자 그대로 있는
+  `search`는 그 목록을 결과 글의 `results`로 낸다(칸을 빼거나 비운 결과를 시험이 지으려는 것이라
+  출력 모델을 지나지 않고, 구조화한 결과는 빈 채다). `null`이면 `--search-down`처럼
+  `search_unavailable`로 실패한다. 파일에 없는 질의는 평소대로다.
 
 기록. 요청마다 메서드·경로·쿼리 문자열·요청 헤더 전부를 기록 파일에 JSON 한 줄로 남긴다. 헤더
 이름은 소문자다. 도구 호출(JSON-RPC `tools/call`)의 줄에는 `tool`(이름)과 `arguments`(받은 그대로)도
@@ -86,7 +90,7 @@ import json
 import time
 import uuid
 from collections.abc import Awaitable, Callable, Mapping, MutableMapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, date, datetime
 from enum import StrEnum
 from pathlib import Path
@@ -103,6 +107,7 @@ from pydantic import (
     ConfigDict,
     Field,
     JsonValue,
+    TypeAdapter,
     model_validator,
 )
 
@@ -602,10 +607,14 @@ class Mode:
     empty_index: bool = False
     plain_search: bool = False
     text_max_chars: int = DEFAULT_TEXT_MAX_CHARS
+    scripted: Mapping[str, list[JsonValue] | None] = field(default_factory=dict[str, None])
     calls: int = 0
 
 
 MODE = Mode()
+_SCRIPTED: TypeAdapter[dict[str, list[JsonValue] | None]] = TypeAdapter(
+    dict[str, list[JsonValue] | None]
+)
 
 SEARCH_DESCRIPTION: Final = (
     "지식베이스에서 질의와 가까운 문서 조각을 찾는다. 결과마다 근거 위치(쪽, 절, 블록)와"
@@ -713,15 +722,14 @@ def _search(
         raise RequestError(ErrorCode.INVALID_ARGUMENT)
     if knowledge_base not in (None, KNOWLEDGE_BASE):
         raise RequestError(ErrorCode.KNOWLEDGE_BASE_NOT_FOUND)
+    if query in MODE.scripted:
+        results_of_query = MODE.scripted[query]
+        if results_of_query is None:
+            raise RequestError(ErrorCode.SEARCH_UNAVAILABLE)
+        return _raw_result(json.dumps({"results": results_of_query}, ensure_ascii=False))
     if MODE.plain_search:
         # 글이 JSON이 아닌 검색 서버의 모양. 구조화한 결과는 빈 채로 둔다
-        empty = SearchOutput(
-            format_version=FORMAT_VERSION, knowledge_base=KNOWLEDGE_BASE, results=[]
-        )
-        return CallToolResult(
-            content=[TextContent(type="text", text=CHUNKS[0].block.text)],
-            structured_content=empty.model_dump(mode="json"),
-        )
+        return _raw_result(CHUNKS[0].block.text)
     if MODE.empty_index:
         return _result(
             SearchOutput(format_version=FORMAT_VERSION, knowledge_base=KNOWLEDGE_BASE, results=[])
@@ -759,6 +767,15 @@ def _search(
     ]
     return _result(
         SearchOutput(format_version=FORMAT_VERSION, knowledge_base=KNOWLEDGE_BASE, results=results)
+    )
+
+
+def _raw_result(text: str) -> CallToolResult:
+    """결과 글을 출력 모델 없이 낸다. 구조화한 결과는 빈 목록이라 클라이언트의 검증을 지난다."""
+    empty = SearchOutput(format_version=FORMAT_VERSION, knowledge_base=KNOWLEDGE_BASE, results=[])
+    return CallToolResult(
+        content=[TextContent(type="text", text=text)],
+        structured_content=empty.model_dump(mode="json"),
     )
 
 
@@ -997,7 +1014,10 @@ def main() -> None:
     parser.add_argument("--empty-index", action="store_true")
     parser.add_argument("--plain-search", action="store_true")
     parser.add_argument("--text-max-chars", type=int, default=DEFAULT_TEXT_MAX_CHARS)
+    parser.add_argument("--scripted-results", type=Path)
     options = parser.parse_args()
+    if options.scripted_results is not None:
+        MODE.scripted = _SCRIPTED.validate_json(options.scripted_results.read_bytes())
     MODE.tool_cap = options.tool_cap
     MODE.search_down = options.search_down
     MODE.empty_index = options.empty_index

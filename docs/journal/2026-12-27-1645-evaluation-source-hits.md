@@ -1,0 +1,84 @@
+# 2026-12-27 평가의 출처 적중과 도구 실패와 숫자(answer-eval 03): 구현까지, 셀프 리뷰 앞에서 인계
+
+이 세션의 지금 제목: `feature/03-source-hits-tool-failures-and-numbers`
+
+## 사용자 프롬프트 원문
+
+> 사용자: .claude/skills/implement/SKILL.md 를 읽어 그대로 따른다. 이 세션을 연 저장소는 `C:\project\agent`이고 작업 폴더가 그곳이 아니면 따르지 말고 알린다. 스킬의 인자는 이 줄의 '인자:' 뒤부터 메시지 끝까지다. 인자: .scratch/answer-eval/issues/03-source-hits-tool-failures-and-numbers.md
+>
+> 다음 작업: .scratch/answer-eval/issues/03-source-hits-tool-failures-and-numbers.md. 출처 적중과 도구 실패와 평가의 숫자
+> 다음 단계: 구현
+> 어디서: 새 세션. 주 체크아웃에서 브랜치를 따지 않고 EnterWorktree(name은 브랜치의 마지막 토막)로 새 워크트리에 먼저 들어가 거기서 브랜치를 바꾼다
+> 시작 프롬프트: /implement .scratch/answer-eval/issues/03-source-hits-tool-failures-and-numbers.md
+> 브랜치: feature/03-source-hits-tool-failures-and-numbers
+> 모델: Sonnet 5.6 / high
+> 읽을 것: docs/journal/2026-12-25-0540-evaluation-worker.md의 "다음"
+> 이어받을 상태: 무거운 실행(커밋, pytest, 변이, e2e)은 "커밋 실패 중재 처리" 세션(local_617377f8-ccf1-44d9-96f4-1f02ffebb2a0)에 "슬롯 요청"을 보내 신호를 받고 돌린 뒤 "슬롯 반납"을 보낸다. 제품 0.1 날짜는 사용자에게 이미 알렸으니 묻지 않는다
+> 확인할 선행 조건: 없음
+> 이번 요청 범위: PR과 병합까지
+
+## 결정
+
+- `create_app`에 필수 인자 `evaluation_traces`를 더했다. 실행 하나 읽기가 평가마다의 트레이스 폴더를 열어야 해서다. 그 결과 `main.py`가 바뀌어 **`-m llm`과 `-m llm_local`이 병합 조건**이다. `llm_local`은 `--yes` 없이 먼저 돌려 예상 비용을 사용자에게 보이고 확인받는다.
+- 시도마다 읽은 것은 새 열 없이 `evidence_result`(JSONB)에 `reading.py`의 `AttemptReading`으로 적는다. 02가 적은 `{search, found}`도 읽힌다. 마이그레이션이 없다.
+- 도구 실패는 검색 결과의 글이 아니라 기록(`ToolCalled.rule`, 바로 앞의 `ApprovalDenied`)으로 가른다(`retrieval.search_failed`).
+- 출처 줄 끝은 명세대로 마침표만 견딘다(`[.]*`). 프로브 `answer_and_judge.py`는 `[.,;]*`라 다르다.
+- `unexpected`(기대와 다름)는 문서 근거 검사가 있는 항목에서 답이 있고 도구 실패가 아닌데 검색 적중과 출처 적중 가운데 하나라도 맞지 않은 것이다.
+- 실행 기록이 없으면 404가 아니라 `events: null`인 200이다.
+
+## 지금 상태
+
+- 구현과 시험 작성을 마쳤다. 커밋은 없다.
+- 통과: `ruff check`, `ruff format --check`, `pyright`(0 errors), `lint-imports`(12 kept). `openapi.json`과 api-client를 다시 만들었다.
+- **빨강**: `uv run python tools/check_instructions.py`가 `src/agent_os/evaluation/summary.py:73`의 `passes`를 낸다(세 값 반환 `bool | None`은 `enum.Enum`으로, `CODING_STANDARDS.md`). 부르는 자리는 `summary.py`의 `_types`와 `run_admin.py`의 `items`다.
+- **아직 안 돌렸다**: pytest, `pnpm -C web verify`, 셀프 리뷰.
+- 시험을 구현보다 먼저 썼지만 빨강을 실행으로 확인하지 않았다. 새 시험은 그때 없던 모듈·필드·경로를 부른다.
+- 티켓의 Status는 `in-progress`이고 수용 기준 칸은 아직 안 채웠다.
+- 시험의 가짜 검색 서버에 `--scripted-results`를 더했다.
+
+## 이 세션이 고치거나 다시 한 것
+
+- `.claude/rules/evaluation.md`의 머리(frontmatter) 고침이 한 번 거부되어, 머리 전체를 담아 다시 보냈다.
+- 스크립트가 `tests/fake_evaluations.py`를 쓰다 `OSError`가 한 번 났다. 파일은 그대로였고 다시 돌려 지났다.
+- pytest 슬롯을 요청했지만 신호가 오기 전에 인계해 요청을 거둔다. 새 세션이 다시 요청한다.
+
+## 인계 지시문
+
+```
+다음 작업: .scratch/answer-eval/issues/03-source-hits-tool-failures-and-numbers.md. 출처 적중과 도구 실패와 평가의 숫자
+다음 단계: 구현
+어디서: 새 세션. git worktree list에서 그 브랜치가 체크아웃된 자리를 찾아 워크트리면 EnterWorktree(path)로 들어가고 주 체크아웃이면 거기서 잇는다
+시작 프롬프트: /implement .scratch/answer-eval/issues/03-source-hits-tool-failures-and-numbers.md
+브랜치: feature/03-source-hits-tool-failures-and-numbers
+모델: Sonnet 5.6 / high. 2의 잇는 지시문
+읽을 것: docs/journal/2026-12-27-1645-evaluation-source-hits.md
+이어받을 상태: 인계: 셀프 리뷰 직전. 커밋하지 않은 변경이 워크트리에 있고 셀프 리뷰(/code-review)부터 한다. 일지는 docs/journal/2026-12-27-1645-evaluation-source-hits.md. 리뷰 반영 때 tools/check_instructions.py의 빨강 한 건(summary.py의 passes를 Enum으로)을 함께 고친다. pytest와 pnpm verify는 아직 한 번도 안 돌렸다. 무거운 실행(커밋, pytest, 변이, e2e)은 "커밋 실패 중재 처리" 세션(local_617377f8-ccf1-44d9-96f4-1f02ffebb2a0)에 "슬롯 요청"을 보내 신호를 받고 돌린 뒤 "슬롯 반납"을 보낸다. 제품 0.1 날짜는 사용자에게 이미 알렸으니 묻지 않는다
+확인할 선행 조건: 없음
+이번 요청 범위: PR과 병합까지
+```
+
+open-session을 부른다 2026-12-27T07:46:57Z
+
+## 이어받은 세션: 셀프 리뷰(2026-12-27 1650경)
+
+> 사용자: (next-session 지시문을 붙여 넣었다. 위 "인계 지시문"과 같은 글이다.)
+
+셀프 리뷰 두 축(base `d2f6cab2`, 수정 25개, 커밋 0개, 미추적 7개). Critical과 Major는 없었다.
+
+- 고친 것: 번호 목록(`1.`·`1)`)을 붙인 출처 줄을 지어낸 출처로 세던 것(명세 축, 고치기 전에 `cited`를 불러 재현했다). `passes`를 `CheckOutcome` Enum으로(`check_outcome`). `SourceVerdict`를 `SourceOutcome`으로(용어집의 '판정'은 사람과 모델이 적는 것). `EvaluationAdmin.run`을 `read_run`으로. 404 시험이 문구까지 단언. `asyncio.to_thread`를 저장소 관례인 `anyio.to_thread.run_sync`로. `_types`의 안 쓰는 `rounds` 제거. 시험 도우미 `metered`를 `evaluation_support.py`로. 새 시험 파일을 `admin.md`·`worker.md`의 `paths`에. 문서 문장 넷(`source_lines.py` 독스트링 둘, `search_failed` 독스트링, `admin.md`의 "빈 200").
+- 남긴 것: 검색 횟수 분포를 모든 자리가 돌기 전에는 비운다(명세의 "앞쪽 유형의 숫자만 나와 잘못 읽게 된다"가 분포에도 걸린다). `tool_failures`는 답이 있는 자리만 센다(명세 "도구 실패는 답이 있으므로 여기 들지 않고 따로 적는다"). 판단 항목 Nit(`Checks`의 데이터 뭉치와 이름, `reading_of`의 자리, worker 중단 흉내의 monkeypatch, `read_evaluation`의 `try` 범위).
+- PR 직전 리뷰에 밀 주장(이번에 새로 쓴 문장):
+  - `source_lines.py` 모듈 독스트링: "여기는 명세를 따라 그 프로브와 다르게 읽는 자리가 있다. 줄 끝은 마침표만 견디고(프로브는 `[.,;]*`), 번호 목록 기호를 견디고, 긴 줄과 빈 제목을 거르며, 모양만으로 알아볼 수 없는 출처 줄을 따로 다룬다."
+  - `_pattern` 독스트링: "줄 앞의 목록 기호(번호 목록의 `1.`·`1)`도)와 줄 끝의 마침표는 견딘다."
+  - `search_failed` 독스트링: "승인 거부 뒤 처음 오는 도구 호출은 승인한 사람이 거부한 것이다."
+  - `admin.md`: "관리 경로 가운데 실행 하나 읽기만 연다", "`events`가 `null`인 200이다."
+
+- 카나리아(`tools/canary.py`, claude 2.1.325) 셋이 통과 4였다. 명세는 `.scratch/answer-eval/probes/canary/`의 `evaluation_rule_layer`·`admin_rule_evaluation_run_routes`·`worker_rule`이다. 앞의 둘은 새로 쓴 문장을 함께 묻게 질문을 넓혔다. `admin.md`를 원천으로 든 다른 명세(대화 목록, 백업, 평가 세트 경로 등)는 그 문장이 바뀌지 않아 돌리지 않았다.
+
+리뷰 반영 뒤에 돌린 시험은 평가와 관리 API, 채널, 권한의 파일이고 1 failed, 934 passed였다. 실패는 응답에 `unexpected` 수가 생겨 옛 기대값이 틀린 것이라, 기대값을 고치고 `tests/test_evaluations_http.py`만 다시 돌려 16 passed였다.
+
+변이 표(`.scratch/answer-eval/probes/source_hits_mutations.toml`, 7개)를 쓰다가 빈 자리를 하나 찾았다. 기대한 문서를 출처로 적었지만 검색 결과에 기대한 구절이 없었던 답을 "맞지 않음"으로 세는지 보는 시험이 없어, `tests/evaluation/test_summary.py`에 `check_outcome` 시험을 더했다. 표는 `--check`로 원문만 확인했고, 시험과 변이는 슬롯을 받은 뒤에 돌린다.
+
+슬롯을 받아 돌린 변이 7개가 모두 빨개졌다. 3번은 pytest가 첫 실패에서 멈춰 고른 표지(`[12) ]`)가 아닌 `[1. ]` 사례가 먼저 실패해, 표지를 고쳐 그것만 다시 돌렸다.
+
+첫 커밋 시도는 둘로 막혔다. 변이 4번의 표지가 호출 한 토막 모양이라 `--staged`가 막았고(대기열 579의 검사), `At index 0 diff:`를 앞에 붙여 고친 뒤 4번만 다시 돌렸다. 전체 pytest 10,855개 가운데 `tests/widget_admin/test_operator_login.py`의 제한 시간 시험 하나(`login_timeout=0.3`)가 실패했는데, 첫 요청이 대역에 닿은 기록이 없었다. 이번 변경이 건드리지 않은 코드이고, 그 파일만 다시 돌려 25개가 통과했다.

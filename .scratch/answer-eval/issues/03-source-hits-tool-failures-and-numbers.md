@@ -6,7 +6,7 @@
 
 **Blocked by:** 02 (worker가 평가를 돌리고 검색 적중을 적는다)
 
-**Status:** ready-for-agent
+**Status:** in-progress
 
 ### 출처 줄 읽기
 

@@ -1,7 +1,7 @@
-"""평가의 HTTP 모양과 라우터: 목록, 시작, 읽기, 항목 목록(ADR 0069, 명세 answer-eval "관리
-경로와 권한").
+"""평가의 HTTP 모양과 라우터: 목록, 시작, 읽기, 항목 목록, 실행 하나(ADR 0069, 명세 answer-eval
+"관리 경로와 권한").
 
-읽는 경로 셋은 '보기' 권한이, 시작은 '평가 관리'(`manage_evaluations`) 권한이 있는 계정만 부른다.
+읽는 경로 넷은 '보기' 권한이, 시작은 '평가 관리'(`manage_evaluations`) 권한이 있는 계정만 부른다.
 시작은 평가를 줄에 세울 뿐 실행은 worker가 일으켜서 202다. 판정과 저장은 `agent_os.evaluation`이
 하고 이 모듈은 요청을 풀어 넘기고 답을 모양으로 옮긴다. 모델과 도구 포트는 받지 않는다.
 
@@ -17,23 +17,35 @@ from datetime import UTC, datetime
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, HTTPException, Query, Request
+from fastapi import APIRouter, HTTPException, Path, Query, Request
 from fastapi.exceptions import RequestValidationError
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, ValidationError
 
 from agent_os.admin.auth import actor_name
 from agent_os.admin.evaluation_sets import StorableBody, rejected
-from agent_os.admin.traces import CURSOR_PATTERN, b64url_decode, b64url_encode
+from agent_os.admin.traces import (
+    CURSOR_PATTERN,
+    TraceEvent,
+    b64url_decode,
+    b64url_encode,
+    trace_detail,
+)
 from agent_os.core.ports import DEFAULT_LIMIT, MAX_LIMIT
+from agent_os.evaluation.content import EvaluationItem
+from agent_os.evaluation.reading import SourceOutcome
 from agent_os.evaluation.retrieval import EvidenceResult
 from agent_os.evaluation.run_admin import (
+    AttemptView,
     EvaluationAbsent,
     EvaluationAdmin,
     EvaluationDetail,
     EvaluationRow,
+    EvaluationRunAbsent,
     ItemFilter,
+    ItemView,
     ModelCard,
     NewEvaluation,
+    RunView,
     StartDisabled,
     StartRejected,
     StartTargetAbsent,
@@ -41,9 +53,10 @@ from agent_os.evaluation.run_admin import (
 from agent_os.evaluation.store import AttemptFailureCause, EvaluationState, Interruption
 from agent_os.http.permissions import REQUIRE_PERMISSION
 from agent_os.http.routes import documented_errors
-from agent_os.sdk import PLUGIN_NAME_PATTERN
+from agent_os.sdk import PLUGIN_NAME_PATTERN, RUN_ID_PATTERN, RunId
 
 EVALUATION_ABSENT_MESSAGE = "그런 평가가 없다"
+EVALUATION_RUN_ABSENT_MESSAGE = "이 평가에 그런 실행이 없다"
 MAX_MODEL_CARD_LENGTH = 200
 # 판 번호 칸은 32비트 정수다
 _MAX_VERSION_NUMBER = 2**31 - 1
@@ -121,12 +134,63 @@ class EvaluationDeniedTool(BaseModel):
     count: int
 
 
+class EvaluationRatio(BaseModel):
+    """분자와 분모로 주는 비율."""
+
+    numerator: int
+    denominator: int
+
+
+class EvaluationSearchHits(BaseModel):
+    """검색 적중. 첫 검색에서 찾은 수와 다시 검색해 찾은 수다."""
+
+    first: int
+    later: int
+    denominator: int
+
+
+class EvaluationTypeRatio(BaseModel):
+    """유형 하나에서 기대대로 답한 비율. 유형이 없는 항목의 `type`은 비었다."""
+
+    type: str | None
+    numerator: int
+    denominator: int
+
+
+class EvaluationSearchCount(BaseModel):
+    """검색을 `searches`번 한 실행의 수. `or_more`면 그 이상을 모두 센다."""
+
+    searches: int
+    or_more: bool
+    runs: int
+
+
+class EvaluationNumbers(BaseModel):
+    """평가의 요약 숫자. 비율과 분포는 한 번도 돌지 않은 자리가 있으면 비었다."""
+
+    search_hit: EvaluationSearchHits | None
+    source_hit: EvaluationRatio | None
+    unlisted_source: EvaluationRatio | None
+    unlisted_source_counted: bool
+    types: list[EvaluationTypeRatio] | None
+    search_counts: list[EvaluationSearchCount] | None
+    tool_failures: int
+    tool_call_count: int
+    model_call_count: int
+    input_tokens: int
+    output_tokens: int
+    duration_ms: int
+
+
 class Evaluation(EvaluationSummaryRow):
     """평가 하나."""
 
     worker_running: bool
     conditions: EvaluationConditions
     denied_tools: list[EvaluationDeniedTool]
+    numbers: EvaluationNumbers
+    # 성공한 검색이 있었는데 평가 전체에서 조각을 하나도 읽지 못했다
+    unread_pieces: bool
 
 
 class EvaluationAttemptRow(BaseModel):
@@ -147,7 +211,11 @@ class EvaluationItemRow(BaseModel):
     request: str
     evidence_count: int
     attempts: list[EvaluationAttemptRow]
+    tool_failure: bool | None
+    search_count: int | None
     evidence: EvidenceResult | None
+    source: SourceOutcome | None
+    unlisted_source: bool | None
     duration_ms: int | None
 
 
@@ -158,6 +226,7 @@ class EvaluationItemCounts(BaseModel):
     finished: int
     remaining: int
     failed: int
+    unexpected: int
 
 
 class EvaluationItemList(BaseModel):
@@ -165,6 +234,31 @@ class EvaluationItemList(BaseModel):
 
     counts: EvaluationItemCounts
     items: list[EvaluationItemRow]
+
+
+class EvaluationRun(BaseModel):
+    """평가의 실행 하나. 실행 기록이 없으면 `events`가 비었다."""
+
+    item_id: str
+    item: EvaluationItem
+    round: int
+    attempt: int
+    run_id: Annotated[str, Field(pattern=RUN_ID_PATTERN)]
+    answered: bool | None
+    failure_cause: AttemptFailureCause | None
+    failure_text: str | None
+    tool_failure: bool | None
+    search_count: int | None
+    evidence: EvidenceResult | None
+    source: SourceOutcome | None
+    unlisted_source: bool | None
+    tool_call_count: int | None
+    model_call_count: int | None
+    input_tokens: int | None
+    output_tokens: int | None
+    duration_ms: int | None
+    attempts: list[EvaluationAttemptRow]
+    events: tuple[TraceEvent, ...] | None
 
 
 class _CursorWire(BaseModel):
@@ -221,6 +315,55 @@ def _evaluation(detail: EvaluationDetail) -> Evaluation:
         denied_tools=[
             EvaluationDeniedTool(tool=one.tool, count=one.count) for one in detail.denied_tools
         ],
+        numbers=EvaluationNumbers.model_validate(detail.numbers, from_attributes=True),
+        unread_pieces=detail.unread_pieces,
+    )
+
+
+def _item_row(view: ItemView) -> EvaluationItemRow:
+    checks = view.checks
+    return EvaluationItemRow(
+        item_id=view.item_id,
+        type=view.type,
+        request=view.request,
+        evidence_count=view.evidence_count,
+        attempts=[_attempt_row(one) for one in view.attempts],
+        tool_failure=checks.tool_failure,
+        search_count=checks.search_count,
+        evidence=checks.evidence,
+        source=checks.source,
+        unlisted_source=checks.unlisted_source,
+        duration_ms=checks.duration_ms,
+    )
+
+
+def _attempt_row(view: AttemptView) -> EvaluationAttemptRow:
+    return EvaluationAttemptRow.model_validate(view, from_attributes=True)
+
+
+def _run(run_id: RunId, view: RunView) -> EvaluationRun:
+    checks = view.checks
+    return EvaluationRun(
+        item_id=view.item.id,
+        item=view.item,
+        round=view.attempt.round,
+        attempt=view.attempt.attempt,
+        run_id=run_id,
+        answered=view.answered,
+        failure_cause=view.attempt.failure_cause,
+        failure_text=view.attempt.failure_text,
+        tool_failure=checks.tool_failure,
+        search_count=checks.search_count,
+        evidence=checks.evidence,
+        source=checks.source,
+        unlisted_source=checks.unlisted_source,
+        tool_call_count=view.tool_call_count,
+        model_call_count=view.model_call_count,
+        input_tokens=view.input_tokens,
+        output_tokens=view.output_tokens,
+        duration_ms=checks.duration_ms,
+        attempts=[_attempt_row(one) for one in view.attempts],
+        events=None if view.trace is None else trace_detail(view.trace).events,
     )
 
 
@@ -306,6 +449,25 @@ def evaluations_router(*, admin: EvaluationAdmin) -> APIRouter:
             page = await admin.items(evaluation_id, show)
         except EvaluationAbsent:
             raise HTTPException(status_code=404, detail=EVALUATION_ABSENT_MESSAGE) from None
-        return EvaluationItemList.model_validate(page, from_attributes=True)
+        return EvaluationItemList(
+            counts=EvaluationItemCounts.model_validate(page.counts, from_attributes=True),
+            items=[_item_row(one) for one in page.items],
+        )
+
+    @router.get(
+        "/evaluations/{evaluation_id}/runs/{run_id:verbatim}",
+        operation_id="read_evaluation_run",
+        responses=documented_errors(401, 403, 404, 422),
+    )
+    async def read_evaluation_run(
+        evaluation_id: UUID, run_id: Annotated[str, Path(pattern=RUN_ID_PATTERN)]
+    ) -> EvaluationRun:
+        try:
+            view = await admin.read_run(evaluation_id, RunId(run_id))
+        except EvaluationAbsent:
+            raise HTTPException(status_code=404, detail=EVALUATION_ABSENT_MESSAGE) from None
+        except EvaluationRunAbsent:
+            raise HTTPException(status_code=404, detail=EVALUATION_RUN_ABSENT_MESSAGE) from None
+        return _run(RunId(run_id), view)
 
     return router
