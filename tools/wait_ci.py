@@ -51,13 +51,14 @@ combined의 `Review in progress`가 함께 오면 통과로 읽힌다.
   기다리지 않는다. 요청이 닿아 `Review in progress`가 되기까지 수십 초가 걸려(같은 프로브), 요청하고
   곧바로 다시 띄운 대기의 첫 조회는 아직 건너뜀을 볼 수 있다. `verify`는 needs가 끝난 뒤에야
   롤업에 나타났다(PR #223에서 `gh pr checks`로 손으로 봤다).
-- 그때 건너뜀이 CodeRabbit뿐이면 PR 코멘트를 읽는다(`coderabbit_request`). 이 헤드의 요청은 봇이
-  아닌 사람의 코멘트가 `REVIEW_REQUESTS`로 시작하고 그 헤드의 건너뜀이 생긴 때와 같거나 늦은
-  것이다. 요청이 없으면 `리뷰가 요청되지 않았다`로 끝난다. 한도는 가장 늦은 요청 뒤에 고친 요약
-  코멘트에서만 읽는다. 한도 구간이 이 헤드를 적었거나, 한도 구간 없이 체크박스 글자가 있으면
-  통과이고 끝 줄에 `CodeRabbit: Review rate limited(…)`를 적는다. 그 밖이면 `요청했는데
-  시작되지 않았다`로 끝난다. 코멘트 읽기가 연달아 `max_fetch_errors`번 실패하면 통과시키지 않고
-  `한도인지 읽지 못했다`로 끝난다.
+- 그때 건너뜀이 CodeRabbit뿐이면 PR 코멘트를 모든 쪽까지 읽는다(`fetch_comments`,
+  `coderabbit_request`). 이 헤드의 요청은 봇이 아닌 사람의 코멘트가 `REVIEW_REQUESTS`로 시작하고
+  그 헤드의 건너뜀이 생긴 때와 같거나 늦은 것이다. 요청이 없으면 `리뷰가 요청되지 않았다`로
+  끝난다. 한도는 가장 늦은 요청보다 뒤(같은 초는 뺀다)에 고친 요약 코멘트에서만 읽는다. 한도 구간이
+  이 헤드를 적었거나, 한도 구간 없이 체크박스 글자가 있으면 통과이고 끝 줄에
+  `CodeRabbit: Review rate limited(…)`를 적는다. 그 밖이면 `요청했는데 시작되지 않았다`로 끝난다.
+  코멘트 읽기가 연달아 `max_fetch_errors`번 실패하면 통과시키지 않고 `한도인지 읽지 못했다`로
+  끝난다.
 - 나머지가 다 끝났고 실패가 있으면 리뷰 요청을 기다리지 않고 실패로 끝난다. 고쳐서 다시 푸시할
   헤드라 요청은 한도만 쓴다.
 - 충돌이면 기다리지 않는다. 충돌한 PR에는 `pull_request` 워크플로가 돌지 않고(일지 2026-10-12-34),
@@ -95,11 +96,12 @@ combined의 `Review in progress`가 함께 오면 통과로 읽힌다.
 - 건너뜀이 생기기 전에 남긴 요청 코멘트. 앞 헤드의 요청과 가를 수 없어 요청이 없다고 끝난다. 다시
   요청하면 센다. 손으로 본 여덟 PR에서는 요청이 건너뜀 체크 런이 시작한 때와 같거나 늦었다.
 - 요청 뒤에 다른 까닭으로 고친 요약 코멘트. 옛 한도 구간이 남아 있으면 지금의 것으로 읽는다. 손으로
-  본 편집 이력에는 요청 없이 뒤에 다시 고친 것이 있었다.
+  본 편집 이력에는 요청 없이 뒤에 다시 고친 것이 있었다. 한도 구간에는 어느 요청의 답인지 가를
+  값이 없고 CodeRabbit은 요청마다 답글을 달지 않는다(PR #766·#787의 코멘트 목록을 손으로 봤다).
+  이때 통과해도 결과는 한도 통과와 같이 CodeRabbit 리뷰 없는 병합이다.
 - 한도 표지의 다른 모양. 위 두 모양이 아니면 `요청했는데 시작되지 않았다`로 끝난다.
-- 코멘트 100개를 넘는 PR. 첫 쪽만 읽어 둘째 쪽의 새 요청을 보지 못한다. 첫 쪽에 이 헤드의 앞
-  요청이 없으면 요청이 없다고 끝나고, 있으면 그 앞 요청을 가장 늦은 요청으로 읽어 남은 옛 한도
-  구간으로 통과할 수 있다.
+- `gh api --paginate`가 쪽을 하나의 배열로 합치지 않는 gh. 2.98.0이 합치는 것을 손으로 봤다.
+  합치지 않으면 출력이 JSON이 아니라 읽지 못한 것으로 끝나고 통과하지 않는다.
 - 리뷰가 진행 중일 때의 체크 런 제목. 보지 못했다. 진행 중은 제목이 아니라 `status`가
   `completed`가 아닌 것으로 판정한다.
 - 파일 수 한도(`Review skipped: … files exceed the limit …`)의 체크 런 모양. 보지 못했다. 제목이
@@ -400,7 +402,8 @@ def coderabbit_request(comments: Json, head: str, since: str) -> ReviewRequest:
         return ReviewRequest()
     latest = max(asked)
     for body, updated in summaries:
-        if updated < latest:
+        # 같은 초에 고친 것도 뺀다. 손으로 본 답은 요청 뒤 7초 이상에 쓰였다.
+        if updated <= latest:
             continue
         block = LIMIT_BLOCK.search(body)
         if block is None:
@@ -698,8 +701,10 @@ def fetch_pr(number: str) -> Json:
 
 
 def fetch_comments(number: str) -> Json:
-    """PR 의 코멘트 첫 100개. REST 라 클라우드 세션에서도 읽힌다."""
-    return _gh("api", f"repos/{{owner}}/{{repo}}/issues/{number}/comments?per_page=100")
+    """PR 의 코멘트 전부. 모든 쪽을 하나의 배열로 읽는다. REST 라 클라우드 세션에서도 읽힌다."""
+    return _gh(
+        "api", "--paginate", f"repos/{{owner}}/{{repo}}/issues/{number}/comments?per_page=100"
+    )
 
 
 def job_limit(job: str) -> str | None:

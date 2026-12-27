@@ -1081,8 +1081,8 @@ def test_이_헤드의_요청이_없으면_한도_표지가_있어도_요청되�
             ),
             request(),
         ],
-        # 요약 코멘트가 CodeRabbit 의 것이 아니다.
-        [comment("\n".join(limit_block())), request()],
+        # 요약 코멘트가 CodeRabbit 의 것이 아니다. 고친 때를 요청 뒤로 둬 작성자만 가른다.
+        [comment("\n".join(limit_block()), updated="2026-12-25T16:16:43Z"), request()],
         # 요약 코멘트에 한도가 없다.
         [summary("## Walkthrough"), request()],
     ],
@@ -1101,6 +1101,14 @@ def test_다시_요청하면_앞_한도_구간은_이번_요청의_답이_아니
     block = summary(*limit_block(), updated="2026-12-25T15:51:11Z")
     again = request(created="2026-12-25T16:20:00Z")
     script = Script(skipped(), comments=[[block, request(), again]])
+    code, out = waited(script)
+    assert code == EXIT_CANNOT_WAIT, out
+
+
+def test_요청과_같은_초에_고친_코멘트는_그_요청의_답으로_읽지_않는다() -> None:
+    # 답은 요청 뒤 7초 이상에 쓰였다. 같은 초의 편집은 앞 구간을 남긴 채의 편집이다.
+    block = summary(*limit_block(), updated="2026-12-25T15:51:03Z")
+    script = Script(skipped(), comments=[[block, request()]])
     code, out = waited(script)
     assert code == EXIT_CANNOT_WAIT, out
 
@@ -1167,14 +1175,15 @@ def test_PR_코멘트는_시간_제한을_두고_REST_로_읽는다(monkeypatch:
 
     monkeypatch.setattr(subprocess, "run", gh)
     assert fetch_comments("221") == []
-    assert calls == [["gh", "api", "repos/{owner}/{repo}/issues/221/comments?per_page=100"]]
+    path = "repos/{owner}/{repo}/issues/221/comments?per_page=100"
+    assert calls == [["gh", "api", "--paginate", path]]
     assert timeouts == [CALL_TIMEOUT]
 
 
-def test_둘째_쪽의_새_요청은_보지_못해_앞_요청의_한도로_읽는다(
+def test_둘째_쪽의_새_요청도_읽어_앞_요청의_한도로_통과하지_않는다(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    # 못 보는 것이다. 첫 쪽 100개만 읽어, 둘째 쪽에 간 새 요청 대신 앞 요청의 한도를 읽는다.
+    # 첫 쪽만 읽으면 둘째 쪽에 간 새 요청 대신 앞 요청의 한도를 읽어 리뷰 없이 통과한다.
     block = summary(*limit_block(), updated="2026-12-25T15:51:11Z")
     chatter = [comment("ok") for _ in range(98)]
     thread: list[Json] = [block, request(), *chatter, request(created="2026-12-25T16:20:00Z")]
@@ -1184,8 +1193,20 @@ def test_둘째_쪽의_새_요청은_보지_못해_앞_요청의_한도로_읽�
         return subprocess.CompletedProcess(args, 0, stdout=json.dumps(page), stderr="")
 
     monkeypatch.setattr(subprocess, "run", gh)
-    assert coderabbit_request(fetch_comments("221"), HEAD, PUSHED).asked is Asked.LIMITED
-    assert coderabbit_request(thread, HEAD, PUSHED).asked is Asked.NOT_STARTED
+    read = coderabbit_request(fetch_comments("221"), HEAD, PUSHED)
+    assert read.asked is Asked.NOT_STARTED, f"읽은 것 {read.asked.name}"
+
+
+def test_gh_가_쪽을_합치지_않으면_코멘트를_읽지_못한_것으로_센다(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # 못 보는 것이다. 배열이 쪽마다 따로 붙어 나오면 JSON 이 아니라서 통과 쪽으로 가지 않는다.
+    def gh(args: list[str], **_: object) -> subprocess.CompletedProcess[str]:
+        return subprocess.CompletedProcess(args, 0, stdout="[][]", stderr="")
+
+    monkeypatch.setattr(subprocess, "run", gh)
+    with pytest.raises(FetchError):
+        fetch_comments("221")
 
 
 # 밀려 취소된 검사. PR #789 는 본문을 고쳐 pr-title 실행 둘이 섰고 앞의 것이 cancelled 였다.

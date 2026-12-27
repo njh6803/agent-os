@@ -130,9 +130,59 @@ open-session을 부른다 2026-12-27T10:09:36Z
 - 시작 시각만으로 취소를 빼지 마라: 롤업의 CheckRun에 이벤트 칸이 없어 알고 고른 한계이고 독스트링과 티켓에 적혀 있다.
 - 요약 코멘트의 `updated_at`만으로 이번 요청의 답이라 보지 마라: 한도 구간에 요청을 가를 값이 없고 독스트링에 이미 적은 한계다.
 
-고친 것: 지적 밖의 Minor 하나. 못 보는 것의 "코멘트 100개를 넘는 PR은 통과가 아니라 요청이 없다는 쪽"은 첫 쪽에 앞 요청이 있으면 거짓이었다(옛 한도 구간으로 통과할 수 있다). 문장을 고치고 그 모양을 시험으로 고정했다. 남긴 것: 없음. 리뷰 반영이라 `/code-review` 전체는 다시 돌리지 않는다(`code-review` 6단계의 5).
+고친 것: 지적 밖의 Minor 하나. 못 보는 것은 코멘트 100개를 넘는 PR을 통과가 아닌 쪽이라고 적었는데, 첫 쪽에 앞 요청이 있으면 거짓이었다(옛 한도 구간으로 통과할 수 있다). 문장을 고치고 그 모양을 시험으로 고정했다. 남긴 것: 없음. 리뷰 반영이라 `/code-review` 전체는 다시 돌리지 않는다(`code-review` 6단계의 5).
 
 검증: 중재 세션의 차례를 20:53에 받아 `uv run pytest tests/tools/test_wait_ci.py -q`를 손으로 돌렸고 96개가 통과했다. 손으로 치는 다섯은 이 커밋의 pre-commit에 맡긴다.
+
+커밋 `671cb1a9`의 pre-commit은 모두 통과했다(parallel-checks 830초, `Skipped`는 대상 파일이 없는 카나리아 명세와 헌법 판 검사). 이어서 `uv run python tools/mutate.py .scratch/harness/probes/wait_ci_mutations.toml`을 손으로 돌려 변이 67개가 모두 기대대로였고, 21:14에 차례를 반납했다. 커밋 뒤 인계 계기가 왔지만 이 세션이 `인계: 커밋 뒤`로 열려 넘기지 않았다(`handoff.md` 1).
+
+## PR 793과 인계(셋째 세션, 2026-12-27 21:15)
+
+이 세션의 지금 제목은 `chore/wait-ci-reads-rate-limit-and-superseded-runs`다. 푸시하고 base dev의 PR #793을 열었다(`gh pr create`의 출력과 `get_status`로 봤다). 컨텍스트가 인계 문턱을 넘어 `PR 연 뒤`에서 넘긴다. `@coderabbitai review` 코멘트와 봇 회차, 병합, 회고는 아직이다.
+
+```
+다음 작업: .scratch/harness/issues/wait-ci-reads-rate-limit-and-superseded-runs.md. wait_ci가 CodeRabbit 한도와 밀려 취소된 검사를 잘못 읽는 것을 고친다
+다음 단계: PR 반영·병합
+어디서: 새 세션. git worktree list에서 그 브랜치가 체크아웃된 자리를 찾아 워크트리면 EnterWorktree(path)로 들어가고 주 체크아웃이면 거기서 잇는다
+시작 프롬프트: 대기열 wait-ci-rate-limit-only-in-summary-comment, wait-ci-counts-superseded-cancelled-check를 티켓 .scratch/harness/issues/wait-ci-reads-rate-limit-and-superseded-runs.md로 쓰고 한다
+브랜치: chore/wait-ci-reads-rate-limit-and-superseded-runs
+모델: Sonnet 5.6 / high. 2의 잇는 지시문
+읽을 것: docs/agents/issue-tracker.md, docs/journal/2026-12-27-1602-wait-ci-reads-rate-limit-and-superseded-runs.md
+이어받을 상태: 인계: PR 연 뒤. PR #793(base dev)이 열려 있다. merge.md 2(봇 회차)부터 하고 첫 @coderabbitai review 코멘트도 남긴다. 일지에 커밋하지 않은 줄이 있어 뒤 커밋에 싣는다. pytest·변이·커밋은 중재 세션(local_617377f8-ccf1-44d9-96f4-1f02ffebb2a0)에 차례를 받은 뒤에 한다. 반영으로 wait_ci를 고치면 변이 표 전체를 다시 돌린다(대기열 359). 회고가 남았다. 일지 docs/journal/2026-12-27-1602-wait-ci-reads-rate-limit-and-superseded-runs.md
+확인할 선행 조건: 없음
+이번 요청 범위: PR과 병합까지
+```
+
+open-session을 부른다 2026-12-27T12:15:46Z
+
+## PR 봇 회차(넷째 세션, 2026-12-27)
+
+이 세션의 지금 제목은 `chore/wait-ci-reads-rate-limit-and-superseded-runs`다. 첫 메시지는 위 "PR 793과 인계"의 지시문이고 그 뒤 사용자의 말은 없다.
+
+- `@coderabbitai review` 코멘트를 남기고 `tools/wait_ci.py 793`(이 브랜치의 새 판)을 백그라운드로 띄웠다.
+- claude-review 첫 회차(`gh pr view 793 --json comments`로 읽었다): Minor 하나(`_settle`이 끝낼지 정하는 일에 더해 `Asked` 갈래를 끝 줄 문구로 바꾸니 그 `match`를 작은 함수로 빼자)와 Nit 하나(`wait`의 콜백이 더 늘면 묶음 객체로 모으자).
+- CodeRabbit 첫 회차(`gh api repos/{owner}/{repo}/pulls/793/comments`와 `gh pr view 793 --json reviews`로 읽었다): Major 둘과 Minor 하나.
+  - 고친 것: 코멘트를 첫 100개만 읽어 둘째 쪽의 새 요청을 놓치는 것(Major). `gh api --paginate`를 붙였다. gh 2.98.0이 쪽을 배열 하나로 합치는 것은 `per_page=1`로 손으로 봤다. `KICKOFF.md`의 바꿀 곳에 `CODERABBIT`이 빠진 것(Minor).
+  - 일부만 고친 것: 요약 코멘트의 고친 시각만으로 한도 구간을 이번 요청의 답으로 본다(Major). 요청과 같은 초의 편집만 뺐다. 나머지는 보류한다. 한도 구간에 요청을 가를 값이 없고 CodeRabbit은 요청마다 답글을 달지 않는다(PR #766·#787의 코멘트 목록을 손으로 봤다). 이때의 결과는 한도 통과와 같은 CodeRabbit 리뷰 없는 병합이라 뒤의 작업으로 넘기지 않는다.
+- 검증(2026-12-27 23:08부터, 중재 세션의 차례): `uv run pytest tests/tools/test_wait_ci.py -q` 98개 통과. 변이 표 전체(69개)에서 53번(CodeRabbit이 아닌 코멘트를 요약으로 읽기)이 초록으로 어긋났다. 같은 초를 빼는 조건 때문에 그 사례의 코멘트가 작성자 검사 전에 걸러진 것이어서(코드를 읽었다), 코멘트의 고친 시각을 요청 뒤로 옮기고 표 전체를 다시 돌렸다.
+- 보류: claude-review의 Minor와 Nit. `_settle`과 `ask`의 `None`은 둘 다 "다음 조회까지 기다린다"는 같은 뜻이고, 콜백은 지금 둘이 더 늘지 않는다. 동작 지적이 아니다.
+
+## 회고
+
+`/retro`. 후보 여덟: 승인 다섯, 기각 셋, 넘김 없음. 만료할 항목은 없었다(`uv run python tools/queue_open_rows.py`의 출력).
+
+- 승인: 티켓 PR 병합에 `merge.md`를 통째로 읽었다(큰 결과 알림이 약 23.6K자라고 적었다). 지침이 처방한 항목이 열려 있다. `merge-md-read-whole-for-ticket-merge` 24회차.
+- 승인: CodeRabbit 리뷰 본문을 통째로 읽어 약 12K자가 실렸다(큰 결과 알림). `coderabbit-summary-read-whole` 6회차.
+- 승인: 통과 쪽 한계를 "못 보는 것"에 적고 고치지 않아 PR 봇이 Major로 잡았다. 새 항목 `false-pass-blind-spot-recorded-instead-of-fixed` 1회차.
+- 승인: PR 789에서 본문을 push 뒤에 넓혔다(옛 일지). 새 항목 `pr-body-widened-after-push`(0200의 2회차).
+- 승인: 큰따옴표 `python -c` 안의 백틱이 명령으로 풀려 일지 글자가 빠졌다(옛 일지). 새 항목 `backtick-inside-double-quoted-code-runs-as-command` 1회차.
+- 기각: 새 세션이 무거운 실행의 차례 약속을 몰라 pytest를 돌렸다. 차례는 동료 세션의 임시 부탁이고 저장소 규칙이 아니며, 그 겹침에서 메모리 모자람은 나지 않았다. 뒤 세션은 지시문의 "이어받을 상태"로 알았다.
+- 기각: 이 세션이 `/pr-feedback`을 부르기 전에 코드를 고쳤다. 코멘트는 그 스킬의 명령대로 이미 모두 읽어 비용이 없었다.
+- 기각: 맨 `python`을 쳤다. `hook_bash_python_stub`가 그 자리에서 막았다.
+
+## 다음
+
+harness 티켓 PR이라 `next-session` 결정표의 "프론티어" 줄이다. `.scratch/plan.md`의 프론티어는 `portal-login` 하나이고, 그 티켓 가운데 이미 도는 세션이 있는지는 지시문을 낼 때 `list_sessions`로 본다. 뒤로 넘긴 봇 지적은 없다.
 
 ## 회고 때 볼 것
 
