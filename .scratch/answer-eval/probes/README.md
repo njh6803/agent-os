@@ -54,7 +54,7 @@ MSYS_NO_PATHCONV=1 docker run --rm -e PYTHONPATH=/repo/src -e PYTHONDONTWRITEBYT
 
 ### 손으로 본 것
 
-프로브로 짓지 않고 명령으로 본 둘이다. 명세가 근거로 든다.
+프로브로 짓지 않고 명령으로 본 것이다. 명세가 근거로 든다.
 
 - **데이터베이스가 받지 못하는 글자**(명세 "저장"). 테스트 컨테이너의 PostgreSQL 18은 JSONB에 값이 0인 글자와 짝 없는 서로게이트를 받지 않았다. 셋째 줄은 짝이 맞는 이모지이고 받았다(대조).
 
@@ -75,6 +75,21 @@ for size in (2000, 4000, 32000):
     line = probe.plain("1. " + "가," * (size // 2))
     begun = time.perf_counter()
     probe.line_shape(probe.READING.line).fullmatch(line)
+    print(size, round(time.perf_counter() - begun, 2))
+EOF
+```
+
+- **자리 사이를 가르는 글자가 없는 모양**(명세의 같은 절). 모양이 `{번호} {제목} {위치} (갱신일 {갱신일})`(공백은 지우고 대 보아 가르는 글자가 남지 않는다)이고 줄이 숫자만 이어지면, 250자는 0.06초, 500자는 0.4초에서 0.5초, 1,000자는 3초에서 4초였다(두 번 쳤다). 길이가 두 배면 일곱에서 여덟 배쯤 걸린다. `{번호}{제목}{위치}{갱신일}`은 1,000자에 8초였다(한 번).
+
+```bash
+uv run python - <<'EOF'
+import time
+from agent_os.evaluation.retrieval import Piece
+from agent_os.evaluation.source_lines import cited
+pieces = [Piece(document="a.docx", text="본문", title="제목", updated_at="2026-10-01")]
+for size in (250, 500, 1000):
+    begun = time.perf_counter()
+    cited("1" * size, pieces, "{번호} {제목} {위치} (갱신일 {갱신일})")
     print(size, round(time.perf_counter() - begun, 2))
 EOF
 ```

@@ -16,7 +16,7 @@ from dataclasses import dataclass
 
 from agent_os.evaluation.retrieval import Piece
 
-# 모양을 대 보는 시간이 줄 길이의 제곱으로 늘어 답 하나가 worker를 붙잡지 못하게 한다
+# 모양을 대 보는 시간이 줄 길이보다 훨씬 빠르게 늘어 줄의 길이를 묶는다
 MAX_LINE_LENGTH = 2000
 
 _PLACES = re.compile(r"(\{(?:번호|제목|위치|갱신일)\})")
@@ -89,8 +89,8 @@ def _plain(text: str) -> str:
 
 def _pattern(source_line: str, title: str = "", updated_at: str = "") -> re.Pattern[str]:
     """출처 줄 모양을 줄 하나에 대 볼 식으로 바꾼다. 제목과 갱신일을 주면 그 문서의 줄만 맞고, 주지
-    않으면 그 자리에 무엇이 와도 맞는다. 위치는 바로 앞의 구분 글자와 함께 없어도 된다. 줄 앞의 목록
-    기호(번호 목록의 `1.`·`1)`도)와 줄 끝의 마침표는 견딘다."""
+    않으면 제목 자리는 무엇이 와도, 갱신일 자리는 날짜 꼴이면 맞는다. 위치는 바로 앞의 구분 글자와
+    함께 없어도 된다. 줄 앞의 목록 기호(번호 목록의 `1.`·`1)`도)와 줄 끝의 마침표는 견딘다."""
     fills = {
         "{번호}": r"\d+",
         "{제목}": re.escape(title) if title else ".+?",
