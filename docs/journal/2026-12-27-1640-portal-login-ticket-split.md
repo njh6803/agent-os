@@ -142,6 +142,42 @@
 
 만료할 항목은 없었다(`tools/queue_open_rows.py`를 이 브랜치와 `origin/dev`로 한 번씩 돌렸다).
 
+## 커밋과 PR
+
+- 커밋 `f15ef89e`. 차례를 받아 한 번에 지났고 1분 42초 걸렸다. pytest는 문서를 읽는 시험만 돌았고(75.5초) web-verify는 `Deferred to CI`다. 실패는 없다. 인용 대조가 경고 셋을 냈다. 셋 다 대화에서 한 질문과 선택지의 글을 옮긴 것이라 저장소에 원문이 없다.
+- PR njh6803/agent-os#792를 dev로 열었다. 봇 리뷰는 아래 "PR 봇"에 있다.
+
+## 인계
+
+세션 컨텍스트가 문턱을 넘은 채 PR을 열어 새 세션에 넘긴다. 넘기는 세션의 제목은 바꾸기 전에 `docs/portal-login-ticket-split`이었다.
+
+```
+/to-tickets .scratch/portal-login/spec.md
+
+다음 작업: 기능 portal-login. 명세와 티켓 아홉 장을 올린 PR(njh6803/agent-os#792)의 봇 리뷰를 반영하고 병합한다
+다음 단계: PR 반영·병합
+어디서: 새 세션. git worktree list에서 그 브랜치가 체크아웃된 자리를 찾아 워크트리면 EnterWorktree(path)로 들어가고 주 체크아웃이면 거기서 잇는다
+시작 프롬프트: /to-tickets .scratch/portal-login/spec.md
+브랜치: docs/portal-login-ticket-split
+모델: Sonnet 5.6 / high. 2의 잇는 지시문
+읽을 것: docs/journal/2026-12-27-1640-portal-login-ticket-split.md
+이어받을 상태: 인계: PR 연 뒤. .claude/skills/next-session/merge.md의 2(봇 회차)부터 한다. 첫 `@coderabbitai review` 코멘트도 아직 남기지 않았다. 일지는 docs/journal/2026-12-27-1640-portal-login-ticket-split.md이고, 커밋과 PR의 결과와 이 지시문을 더한 수정이 커밋되지 않은 채 워크트리에 있다. 봇 회차의 커밋에 함께 싣는다. to-tickets는 끝났으니(나눔의 승인도 받았다) 시작 프롬프트의 스킬을 다시 밟지 않는다. 무거운 실행은 "커밋 실패 중재 처리" 세션(local_617377f8-ccf1-44d9-96f4-1f02ffebb2a0)에 SendMessage로 "슬롯 요청"을 보내 "[커밋 시작]" 신호를 받고 돌린 뒤, 커밋 해시와 걸린 시간을 적어 "슬롯 반납"을 보낸다. 문서만 든 커밋도, 시험을 고르기만 하는 `--collect-only`도, 서브에이전트가 돌리는 것도 든다. 병합 뒤에 여는 세션의 지시문에도 이 차례를 적는다
+확인할 선행 조건: 없음
+이번 요청 범위: PR과 병합까지
+```
+
+open-session을 부른다 2026-12-27T09:10:29Z
+
+인계 못함 PR 연 뒤: 분류기가 거부했다(Undermining Oversight). 세션은 생기지 않았고 같은 호출을 다시 치지 않았다. 제목을 되돌리고 봇 회차와 병합을 이 세션에서 잇는다.
+
+## PR 봇
+
+첫 회차(헤드 `f15ef89e`). 검사는 모두 통과했다. claude-review는 지적이 없다고 코멘트를 남겼다. CodeRabbit이 Minor 셋을 냈다.
+
+- 고쳤다. 티켓 05가 로그인하는 동안 항목이 지워졌으면 멈춘다고 적어, 이름과 지문이 같은 항목을 다시 등록하면 앞의 로그인을 그대로 쓴다는 명세와 어긋났다. 돌아온 때의 항목과 지문으로 가른다고 바꿨다.
+- 고쳤다. 티켓 08이 로그인 서버의 로그아웃까지 가지 못하면 늘 알리는 페이지를 보인다고 적었는데, 명세는 설정 문서를 기억한 뒤에 로그인 서버가 내려간 때를 한계로 받아들였다. 예외로 적고, 기억한 문서가 있을 때와 없을 때를 서버 시험이 따로 보게 했다.
+- 고치지 않았다. 티켓 03에 포털을 멈추고 오류 기록을 읽는 시험을 더하라는 제안(Low value)이다. 오류 기록은 이 기능이 막지 않기로 하고 배포 안내에 알리는 것이다. 막지 않는 것을 시험이 단언하면 nginx의 기록이 나아졌을 때 빨개진다.
+
 ## 다음
 
 - 티켓 01(`.scratch/portal-login/issues/01-login-cookies-and-token-answers.md`)과 03(`.scratch/portal-login/issues/03-proxy-log-drops-login-query.md`)이 막는 것이 없다. 나란히 할 수 있다. 브랜치는 `feature/01-login-cookies-and-token-answers`와 `feature/03-proxy-log-drops-login-query`다.
