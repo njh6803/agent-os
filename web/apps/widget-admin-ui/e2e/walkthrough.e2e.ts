@@ -12,7 +12,7 @@ import { stack } from "./env.ts";
 
 const FIRST = "walk-first";
 const CLOSED = "walk-closed";
-// 사이트 파일에 없는 발급자(준비의 사이트 파일에는 `ISSUER` 하나뿐이다).
+// 사이트 파일에 없는 발급자(준비의 사이트 파일에는 `ISSUER` 와 로그인 서버 시험의 `LOGIN_SITE_ISSUER` 만 든다).
 const MISSING_ISSUER = "https://missing.walkthrough.example";
 const HEADING = "끝까지 간 위젯";
 const SUMMARY = "끝까지 가는 시험이 적은 짧은 고지";

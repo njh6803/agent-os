@@ -1,4 +1,4 @@
-# open_session.ps1 의 남은 회귀 시험(대기열 17)이 무엇을 재는지 변이로 본다(스물다섯).
+# open_session.ps1 의 남은 회귀 시험(대기열 17)이 무엇을 재는지 변이로 본다(스물셋).
 #   PYTHONUTF8=1 uv run python tools/mutate.py .scratch/harness/probes/open_session_regression_mutations.toml
 # 테스트는 파워셸 AST 에서 함수를 떼어 pwsh 로 부른다(tests/tools/test_open_session.py, ADR 0030). 규칙 하나를
 # 빼면 빨강이어야 한다. 대소문자 변이(8번)는 윈도에서 빨강을 봤다. 대소문자를 가리는 파일 시스템(리눅스)에서는
@@ -77,22 +77,14 @@ old = "    if ($root -and $line -cmatch '^/"
 new = "    if ($root -and $line -match '^/"
 
 [[mutation]]
-name = "focus 가 스킬이 넘긴 시간을 넘기지 않는다(PR #60)"
+name = "focus 가 스킬이 넘긴 시간 대신 10초를 쓴다(PR #60)"
 tests = ["tests/tools/test_open_session.py", "-k", "스킬이_넘긴_시간만큼"]
 expect = "red"
+expect_output = ["'error': \"10초 안에 사이드바 행 '"]
 [[mutation.edit]]
 file = "tools/open_session.ps1"
-old = "    $rowButton = Find-RowByTitle $win $Title $TimeoutSec"
-new = "    $rowButton = Find-RowByTitle $win $Title"
-
-[[mutation]]
-name = "행 찾기가 10초를 고정한다"
-tests = ["tests/tools/test_open_session.py", "-k", "스킬이_넘긴_시간만큼"]
-expect = "red"
-[[mutation.edit]]
-file = "tools/open_session.ps1"
-old = '''"행 '${title}'" $seconds'''
-new = '''"행 '${title}'" 10'''
+old = "    Show-SessionRow (Get-ClaudeWindow) $Title $TimeoutSec"
+new = "    Show-SessionRow (Get-ClaudeWindow) $Title 10"
 
 [[mutation]]
 name = "대기 루프가 끝나지 않는다"
@@ -102,15 +94,6 @@ expect = "red"
 file = "tools/open_session.ps1"
 old = "    while ((Get-Date) -lt $deadline) {"
 new = "    while ($true) {"
-
-[[mutation]]
-name = "제목으로 끝나기만 하면 행으로 친다"
-tests = ["tests/tools/test_open_session.py", "-k", "행이_나타나면"]
-expect = "red"
-[[mutation.edit]]
-file = "tools/open_session.ps1"
-old = '$n.EndsWith(" ${title}")'
-new = '$n.EndsWith($title)'
 
 [[mutation]]
 name = "시간 제한 없이 pwsh 를 기다린다"

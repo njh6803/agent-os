@@ -23,41 +23,47 @@
 
 `sonnet`·`opus`·`haiku` 같은 별칭은 Anthropic API에서 그 계열의 최신 판으로 풀린다(Claude Code 문서 model-config). 그래서
 서브에이전트처럼 별칭을 쓰는 자리는 새 판이 나오면 정의를 고치지 않아도 따라간다. 결정표의 칸은 모델 메뉴의 이름
-(`Opus 5.5`)이라 따라가지 않는다. 메뉴에서 그 이름이 사라지면 스크립트가 보내기 전에 멈춘다(ADR 0029의 결과 절).
+(`Opus 5.6`)이라 따라가지 않는다. 메뉴에서 그 이름이 사라지면 스크립트가 보내기 전에 멈춘다(ADR 0029의 결과 절).
 
 ## 2. 공식 자료가 말하는 것
 
-이 절은 원문 대조다(2026-10-13). 받은 주소는 절 끝에 있다. 영어 원문을 옮기지 않고 뜻을 줄여 적었다.
+이 절은 원문 대조다(2026-12-22). 받은 주소는 절 끝에 있다. 영어 원문을 옮기지 않고 뜻을 줄여 적었다.
 
 ### 모델
 
 | 모델 | 공식 문서가 적은 용도 | API 기본 레벨 | 단가: 입력 / 출력 / 캐시 읽기($/MTok) | 상대 지연 |
 |---|---|---|---|---|
-| Fable 5.1 | 어려운 추론과 긴 에이전트 작업. Opus 5.5를 높은 레벨로 돌려도 평가가 모자랄 때 | `high` | 10 / 50 / 0.25 | 느리다 |
-| Opus 5.5 | 오래 도는 에이전트 코딩과 지식 작업. 대부분의 작업은 여기서 시작하라고 한다 | `medium` | 4 / 20 / 0.20 | 중간 |
-| Sonnet 5.5 | 속도와 지능의 균형. 일상의 코딩, 에이전트, 데이터 분석 | `high` | 2 / 10 / 0.10 | 빠르다 |
+| Fable 5.2 | 어려운 추론과 긴 에이전트 작업. Opus 5.6을 높은 레벨로 돌려도 평가가 모자랄 때 | `high` | 8 / 40 / 0.20 | 중간 |
+| Opus 5.6 | 오래 도는 에이전트 코딩과 지식 작업. 대부분의 작업은 여기서 시작하라고 한다 | `medium` | 4 / 20 / 0.20 | 중간 |
+| Sonnet 5.6 | 속도와 지능의 균형. 버그 고치기, 범위가 분명한 코드 만들기, 데이터 분석 | `medium` | 2 / 10 / 0.10 | 빠르다 |
 | Haiku 5.5 | 양이 많고 지연에 민감한 분류, 추출, 라우팅, 서브에이전트 작업 | `medium` | 0.10 / 0.50 / 0.01(프롬프트 10만 토큰 이하), 0.50 / 2.50 / 0.05(초과) | 가장 빠르다 |
 
-- 넷 모두 컨텍스트 1M 토큰, 출력 128K 토큰, 적응형 생각이다. Fable 5.1과 Opus 5.5는 생각을 끌 수 없다(models overview).
+- 넷 모두 컨텍스트 1M 토큰, 출력 128K 토큰, 적응형 생각이다. Fable 5.2, Opus 5.6, Sonnet 5.6은 생각을 끌 수 없다(models overview,
+  effort).
 - Haiku 5.5는 프롬프트 길이로 단가가 갈린다. 캐시 읽기와 쓰기를 포함한 프롬프트가 10만 토큰을 넘는 요청은 모든 토큰을 높은
   단가로 낸다(pricing, optimizing-for-cost-and-intelligence). Claude Code는 Haiku 5.5를 1M 창으로 돌린다(model-config).
   그래서 긴 세션은 대부분의 요청이 높은 단가다(어림).
-- Claude Code의 기본 레벨은 API와 다르다. Opus 5.5, Sonnet 5.5, Haiku 5.5가 `medium`이다(model-config). 그래서 Sonnet
-  5.5는 API에서는 `high`로, Claude Code에서는 `medium`으로 시작한다.
-- 은퇴는 넷 모두 2027년 9월 이후로 약속돼 있다. Fable 5.1은 2027-09-01, Opus 5.5는 2027-09-22, Sonnet 5.5는 2027-09-28,
-  Haiku 5.5는 2027-10-07보다 이르지 않다(models overview).
-- Fable은 요금제와 좌석 등급에 따라, 요금제에 포함된 한도 대신 사용 크레딧으로 청구될 수 있다. 그때 Claude Code가 동의를
-  묻는다. Remote Control이 붙은 세션처럼 사람이 없을 수 있는 세션에서는 그 물음이 기한(기본 5분)까지 답을 받지 못하면 요청을 보내지
-  않고 턴을 끝낸다(model-config). 지시문 세션을 Fable로 열면 첫 턴이 그렇게 멈출 수 있다(어림). 2026-10-31에
-  `Fable 5.1 / xhigh`로 연 시험 세션 하나는 멈추지 않고 첫 턴에 답했다(ADR 0029 이력 2026-10-31, 손으로 봤다). 다만 사람이
-  PC 앞에 있던 때(`idle=0s`)라, 사람이 없는 세션에서도 그렇다는 근거는 아니다.
+- Claude Code의 기본 레벨은 API와 다를 수 있다. Fable 5.2, Opus 5.5 이후, Sonnet 5.5 이후, Haiku 5.5가 `medium`이다(model-config).
+  그래서 Fable 5.2는 API에서는 `high`로, Claude Code에서는 `medium`으로 시작한다. 사용자 설정 파일의 맨 위 `effortLevel`은 이
+  모델들에서 무시된다(model-config).
+- Claude Code는 Opus 5.6과 Sonnet 5.6을 v2.1.354 이상에서, Fable 5.2를 v2.1.321 이상에서 쓴다(model-config). 2026-12-22에
+  이 PC의 PATH에 있는 `claude`는 2.1.325였다(`claude --version`을 손으로 쳤다). 그 명령을 부르는 도구(카나리아, 탐침)에서
+  `opus`·`sonnet` 별칭이 5.6으로 풀리는지는 판을 올린 뒤에 본다.
+- 은퇴는 Fable 5.2가 2027-11-09, Opus 5.6과 Sonnet 5.6이 2027-12-21, Haiku 5.5가 2027-10-07보다 이르지 않다(models overview).
+- Fable은 요금제와 좌석 등급에 따라, 요금제에 포함된 한도 대신 사용 크레딧으로 청구될 수 있다. 대화형 세션에서는 그때 Claude
+  Code가 동의를 물을 수 있다. 세션 중간의 물음은 답을 기다리지만 Remote Control이 붙은 세션, Agent SDK 앱의 세션 따위에서는
+  기한(기본 5분)까지 답을 받지 못하면 요청을 보내지 않고 턴을 끝낸다. `-p`나 물음을 띄우지 않는 SDK 앱에서는 묻지 않고
+  청구한다(model-config). 지시문 세션을 Fable로 열면 첫 턴이 그렇게 멈출 수 있다(어림). 2026-10-31에 `Fable 5.1 / xhigh`로 연
+  시험 세션 하나는 멈추지 않고 첫 턴에 답했다(ADR 0029 이력 2026-10-31, 손으로 봤다). 다만 사람이 PC 앞에 있던 때(`idle=0s`)라,
+  사람이 없는 세션에서도 그렇다는 근거는 아니다. Fable 5.2는 2026-12-22에 시험 세션을 열지 못해 이 PC의 대화 기록으로
+  봤다(ADR 0029 이력 2026-12-22).
 
 ### 레벨
 
 | 레벨 | API 문서가 적은 용도(effort) | Claude Code 문서가 적은 용도(model-config) |
 |---|---|---|
 | `low` | 가장 효율적이고 능력을 조금 내준다. 서브에이전트처럼 단순한 작업 | 사람이 결과마다 보는 짧은 교환. 브레인스토밍, 첫 초안, 이름 바꾸기 |
-| `medium` | 균형. 속도, 비용, 성능을 함께 맞춰야 하는 에이전트 작업 | Opus 5.5와 Sonnet 5.5에서 범위가 분명한 일상 엔지니어링. 새 기능 구현 |
+| `medium` | 균형. 속도, 비용, 성능을 함께 맞춰야 하는 에이전트 작업 | 기본이 `medium`인 Opus·Sonnet에서 범위가 분명한 일상 엔지니어링. 새 기능 구현. 기본이 더 높은 모델에서는 비용을 아끼는 작업 |
 | `high` | 과제가 필요로 하는 만큼 토큰을 쓴다. 복잡한 추론, 어려운 코딩 | 검증이 중요하거나 경계 사례가 많은 일. 기존 코드의 버그 고치기 |
 | `xhigh` | 30분 넘게 도는 에이전트·코딩 작업, 수백만 토큰의 예산 | 더 많은 토큰으로 더 깊이 추론한다 |
 | `max` | 토큰 제약 없는 가장 깊은 추론 | 사람 없이 끝까지 풀 어려운 문제. 보안 취약점 찾기. 수확이 줄고 지나치게 생각하기 쉬워 넓게 쓰기 전에 시험하라고 한다 |
@@ -65,17 +71,19 @@
 - 레벨은 토큰 상한이 아니라 행동의 신호다. 낮은 레벨도 어려운 문제에서는 생각하지만 덜 생각한다(effort).
 - 레벨은 도구를 쓰는 모양도 바꾼다. 낮으면 도구 호출을 합치거나 줄이고 설명 없이 바로 움직인다. 높으면 도구를 더 부르고,
   계획을 먼저 말하고, 바꾼 것을 길게 요약한다(effort).
-- 레벨의 눈금은 모델마다 다르다. 같은 이름의 레벨이 모델마다 같은 값이 아니다(model-config). Sonnet 5.5는 Sonnet 5에서 눈금을
-  다시 잡았다(effort).
-- Opus 5.5와 Fable 5.1의 시험에서 높은 레벨은 경계 사례를 더 시험하고 답하기 전에 더 검증했으며 스스로 정하는 것도 많았다.
-  낮은 레벨은 출발점을 빨리 돌려줘서, 사람이 결과마다 보고 다음 걸음을 이끄는 일에 맞는다(model-config).
-- Sonnet 5.5는 `low`와 `medium`의 긴 에이전트 작업에서 끝내기 전에 멈추고 사용자에게 확인을 구하기 쉽고, `low`에서는 변경을
-  검증하지 않고 끝났다고 할 수 있다. `xhigh`와 `max`에서는 끝난 뒤 스스로 검토를 더 돌리고 서브에이전트를 띄우기도
-  한다(prompting-claude-sonnet-5-5). ADR 0029가 결정 때(2026-10-12) Sonnet 5.5 칸을 `high`로 둔 까닭이 앞의 것이다.
-- 앱의 노력 메뉴는 낮음~최대 다섯 칸이 `low`~`max`이고 여섯째 칸은 레벨이 아닌 Ultracode다(ADR 0029). Ultracode는 큰 작업마다 동적
-  워크플로를 짜는 Claude Code 설정이다. `/effort`나 설정으로 켜고 끄면 레벨은 그대로이고, `--effort ultracode` 플래그로 켜면
-  레벨도 `xhigh`가 된다(model-config).
-- 프롬프트에 `ultrathink`를 넣으면 그 턴에 더 깊이 생각하라는 지시가 더해질 뿐, API로 가는 레벨은 바뀌지 않는다(model-config).
+- 레벨의 눈금은 모델마다 다르다. 같은 이름의 레벨이 모델마다 같은 값이 아니다(model-config). Opus 5.6은 Opus 5.5와, Sonnet 5.6은
+  Sonnet 5.5와 눈금이 달라 레벨을 다시 재라고 한다(effort).
+- Fable 5.2는 `low`와 `medium`의 긴 여러 단계 작업에서 끝내기 전에 턴을 마치기 쉽고, `high` 이상에서는 인사에도 먼저 생각한다.
+  `xhigh`와 `max`의 에이전트 코딩에서는 자기 작업을 서브에이전트로 검토하기도 한다(prompting-claude-fable-5-2).
+- Sonnet 5.6은 낮은 레벨일수록 토큰을 덜 쓰지만 자기 작업도 덜 확인한다(prompting-claude-sonnet-5-6 "effort"). 같은 안내는
+  질문이 너무 잦을 때 넣는 지시도 적는데(레벨과 묶지 않았다), 그 지시를 넣으면 물어야 할 때도 짐작하고 시키지 않은 변경을 하기
+  쉬워졌다. ADR 0029가 결정 때(2026-10-12) Sonnet 칸을 `high`로 둔 까닭은 Sonnet 5.5의 낮은 레벨이 끝내기 전에 멈춤이었고, 5.6
+  안내에서 레벨과 묶인 말은 확인을 덜 한다는 것이다.
+- 앱의 노력 메뉴는 낮음~최대 다섯 칸이 `low`~`max`이고, 레벨이 아닌 Ultracode가 따로 있다(ADR 0029, 2026-12-22에도 `-Effort`
+  프로브로 다섯 칸과 Ultracode 체크박스를 봤다). Ultracode는 큰 작업마다 동적 워크플로를 짜는 Claude Code 설정이다. `/effort`나 설정으로 켜고
+  끄면 레벨은 그대로이고, `--effort ultracode` 플래그로 켜면 레벨도 `xhigh`가 된다(model-config).
+- 프롬프트에 `ultrathink`를 넣으면 그 턴에 더 깊이 생각하라는 지시가 더해진다. 터미널, VS Code 입력창, 데스크톱 Code 탭의 로컬
+  세션에서 직접 치면 그 턴의 레벨도 `xhigh`로 오른다(model-config).
 
 ### 모델마다 출발 레벨
 
@@ -83,10 +91,10 @@ API 문서의 레벨 표는 일반론이고, 모델마다의 권고가 그 표�
 
 | 모델 | 출발 레벨 | 올리고 내리는 기준 |
 |---|---|---|
-| Fable 5.1 | `high`(기본) | 능력이 가장 중요한 에이전트·코딩 작업은 `xhigh`나 `max`로, 평가에서 품질이 버티는 일상 작업은 `medium`이나 `low`로(effort) |
-| Opus 5.5 | `medium`(기본) | Opus 5에서 쓰던 값을 옮기지 말고 자기 평가로 레벨 몇 개를 잰다(effort). `xhigh`와 `max`는 품질 이득을 잰 작업에만 남긴다. 같은 레벨에서 Opus 5보다 턴마다 더 생각하고 특히 `xhigh`와 `max`에서 그렇다. 여러 코딩 평가에서는 `low`도 Opus 5의 `high`에 가까웠다(prompting-claude-opus-5-5) |
-| Sonnet 5.5 | 명세가 분명한 에이전트 코딩과 여러 단계의 도구 사용은 `medium`. 어렵거나 긴 일은 `high` | 그 밖은 `high`(API 기본)에서 시작하고, 대화처럼 지연에 민감한 일은 `medium`이나 `low`로. `xhigh`와 `max`는 평가에서 품질 이득이 보일 때만(effort, prompting-claude-sonnet-5-5) |
-| Haiku 5.5 | `medium`(기본). 에이전트 코딩도 | 대화, 짧은 도구 작업, 단순하고 많은 요청은 `low`. 다만 긴 에이전트 프롬프트에서는 `low`가 검색이나 확인을 건너뛰거나 일찍 멈추기 쉽다. 지식 작업, 긴 에이전트 작업, 엄격한 지시 따르기는 `high`. `xhigh`와 `max`는 품질 이득이 보일 때만 쓰고 Sonnet 5.5와 견준다(effort) |
+| Fable 5.2 | `high`(API 기본). Claude Code 기본은 `medium` | 대화식 코딩과 일상 지식 작업은 `medium`, 어려운 코딩·조사·긴 무인 실행은 `high`(prompting-claude-fable-5-2). `xhigh`는 이득을 잰 가장 어려운 긴 작업에만, `max`는 드물게. 5.1의 설정을 옮기지 말고 다시 잰다(effort) |
+| Opus 5.6 | `medium`(기본) | `low`까지 몇 레벨을 자기 작업으로 잰다. 품질이 버티면 `low`, 이득이 값에 맞으면 위로(effort, prompting-claude-opus-5-6) |
+| Sonnet 5.6 | `medium`(기본) | `medium`으로 모자라면 `max`보다 먼저 `high`와 `xhigh`를 본다. 비용이 우선이면 `low`이고, 그래도 Sonnet 5.5보다 흔히 낫다. 기본 레벨의 Claude Code에서는 Sonnet 5.5보다 약 10% 더 든다(effort, prompting-claude-sonnet-5-6) |
+| Haiku 5.5 | `medium`(기본). 에이전트 코딩도 | 대화, 짧은 도구 작업, 단순하고 많은 요청은 `low`. 다만 긴 에이전트 프롬프트에서는 `low`가 검색이나 확인을 건너뛰거나 일찍 멈추기 쉽다. 지식 작업, 긴 에이전트 작업, 엄격한 지시 따르기는 `high`. `xhigh`와 `max`는 품질 이득이 보일 때만 쓰고 Sonnet 5.6과 견준다(effort) |
 
 ### 작업 성격마다 공식 문서가 든 것
 
@@ -94,32 +102,34 @@ API 문서의 레벨 표는 일반론이고, 모델마다의 권고가 그 표�
 
 | 작업 성격 | 공식 문서가 든 모델·레벨 |
 |---|---|
-| 설계, 모호한 문제 | Fable은 근본 원인 조사, 장애 디버깅, 아키텍처 결정처럼 모호한 문제에서 더 조사하고 검증하는 값을 한다(model-config). Opus 5.5는 대규모 리팩터링과 복잡한 시스템 공학에서 시작하라고 한다(choosing-a-model) |
-| 구현 | Opus 5.5는 실제 저장소에서 테스트가 통과할 때까지 변경을 끌고 가는 다단계 작업에 가장 강하고, `medium`에서 Opus 5의 `high`와 같거나 나았다(prompting-claude-opus-5-5). Claude Code는 범위가 분명한 새 기능 구현에 `medium`, 기존 코드의 버그 고치기처럼 검증이 중요한 일에 `high`를 든다(model-config) |
-| 리뷰, 검증 | Opus 5.5는 Opus 5보다 버그를 더 잡고 잘못된 경보가 적었다는 초기 사용자의 보고가 있다(prompting-claude-opus-5-5). Claude Code는 보안 취약점 찾기처럼 사람 없이 끝까지 풀 문제에 `max`를 든다(model-config) |
-| 화면, 그림 | Opus 5.5는 가장 낮은 레벨에서도 Opus 5의 가장 높은 레벨보다 빽빽한 차트의 값을 정확히 읽었다(prompting-claude-opus-5-5). Sonnet 5.5는 빽빽한 차트와 기술 도면에 자르기·확대 도구를 주면 정확해지고, 도면에서는 `high`부터 도움이 된다(prompting-claude-sonnet-5-5). 화면 디자인 작업 자체에 모델이나 레벨을 권한 문장은 받은 원문에 없다. 디자인 방향 없이 맡긴 프론트엔드 출력은 몇 가지 기본 모양으로 흐르고, 피할 모양을 이름으로 든 지시가 잘 듣는다고 한다(prompting-claude-opus-5-5) |
+| 설계, 긴 조사 | Fable 5.2는 몇 시간 도는 에이전트 세션과 여러 단계의 깊은 조사(choosing-a-model). Opus 5.6은 대규모 리팩터링과 복잡한 시스템 공학(choosing-a-model) |
+| 구현 | Opus 5.6은 여러 시간 도는 자율 코딩 에이전트, Sonnet 5.6은 버그 고치기와 범위가 분명한 코드 만들기(choosing-a-model). Claude Code는 범위가 분명한 새 기능 구현에 `medium`, 기존 코드의 버그 고치기처럼 검증이 중요한 일에 `high`를 든다(model-config) |
+| 리뷰, 검증 | Claude Code는 보안 취약점 찾기처럼 사람 없이 끝까지 풀 문제에 `max`를 든다(model-config). Fable 5.2는 `xhigh`·`max`에서 스스로 검토를 돌리기도 한다(prompting-claude-fable-5-2) |
+| 화면, 그림 | Opus 5.6은 시각 작업이 많은 흐름과 컴퓨터 조작, Sonnet 5.6은 시각 이해(choosing-a-model). Opus 5.6은 웹 화면·그림 같은 시각 산출물을 따로 시키지 않으면 단순하게 두고, 보기 좋게 만들라는 한 줄에 크게 달라진다(prompting-claude-opus-5-6). 화면 디자인 작업 자체에 모델이나 레벨을 권한 문장은 받은 원문에 없다 |
 | 짧은 조작, 분류 | Haiku 5.5와 `low`(models overview, effort). Claude Code는 이름 바꾸기 같은 작은 변경과 사람이 결과마다 보는 교환에 `low`를 든다(model-config) |
 
 ### 공식 측정
 
-공식 문서(optimizing-for-cost-and-intelligence)가 적은 Anthropic 내부 벤치마크다. 이 저장소에 그대로 옮기지 못하는 까닭은
-아래 "옮길 때의 한계"다.
+공식 문서(optimizing-for-cost-and-intelligence)가 적은 Anthropic 내부 벤치마크다. 그 문서에 든 가장 새 모델은 Haiku 5.5, Sonnet
+5.5, Opus 5.5, Fable 5.2이고 **Opus 5.6과 Sonnet 5.6의 수는 없다.** 그 문서는 더 새 모델이면 옮기기 전에 시험하라고 한다. 이
+저장소에 그대로 옮기지 못하는 까닭은 아래 "옮길 때의 한계"다.
 
 - SWE-bench Pro 부분집합(478문제, 2026-09-19~20에 돌렸고, 턴마다 출력 16,384 토큰 상한, `xhigh`는 한 번만 돌렸다)에서
   Opus 5.5를 `high`와 견주면 `medium`은 약 2.5점 낮고 비용은 약 70%, `low`는 약 8점 낮고 비용은 약 3분의 1, `xhigh`는 약
   1.4점 높고 비용은 2.5배였다.
-- 같은 부분집합에서 Opus 5.5의 `medium`과 Fable 5.1의 기본(`high`)이 92.8%와 92.3%로 실행 사이의 잡음 안이었고, 푼 과제 하나의
-  비용은 $0.22와 $1.19였다. Opus 5.5의 `low`는 87.4%에 $0.12였다.
+- 같은 부분집합에서 Opus 5.5의 `medium`(92.8%, 푼 과제당 $0.22)과 Fable 5.1의 `high`(92.3%, $1.19)가 실행 사이의 잡음 안이었다.
+  478문제 가운데 463문제에서 Fable 5.2는 `high` 96.3%에 $1.39, `low` 94.6%에 $0.39였고, Opus 5.5는 `xhigh` 96.5%에 $0.75로
+  Fable 5.2의 `high`와 비슷한 통과율을 절반 남짓한 비용에 냈다.
 - Opus 5.5로 모든 과제를 `low`로 먼저 돌리고 실패한 과제만 `high`로 다시 돌리면 약 97%를 과제당 약 $0.17에 풀었다. 전부
   `high`로 돌리면 95.3%에 $0.29였다. 실패를 알려 주는 검사가 있어야 하고, 실패한 과제는 두 번 도는 시간이 든다.
-- 조사와 지식 작업의 벤치마크 넷(Fable 5)에서는 정확도와 비용의 곡선이 거의 평평했다. `low`가 1~3점을 내주고 과제당 비용을
-  3분의 1에서 절반까지 덜었다.
+- 조사 벤치마크(DeepResearch Bench II, 44과제, API 기본 레벨)에서 Fable 5.2는 Sonnet 5.5의 4.3배 비용에 점수가 더 오르지
+  않았다.
 - Haiku 5.5는 GPQA Diamond에서 Opus 5.5 비용의 약 20분의 1로 85%를 맞혔다. 같은 방식으로 돌린 Opus 5.5는 91%였다.
 - 같은 문서의 권고 가운데 이 저장소의 측정에 닿는 것을 옮긴다. 과제 설명만으로는 레벨을 올려 얻는 것이 있는 작업인지 알 수
   없으니 자기 작업의 표본으로 레벨 두세 개를 재 본다. 레벨마다 다른 세션에서 잰다(세션 도중에 레벨을 바꾸면 캐시가 깨져 비교가
-  흐려진다). 지난번에 잰 모델이 아니라 실제로 쓸 모델로 잰다. 토큰 단가가 아니라 끝낸 과제 하나의 비용으로 견준다. 중앙값이
-  아니라 가장 어려운 꼬리로 견준다. 두 번째 모델을 더하는 구성은 한 모델의 레벨별 곡선 전체를 이겨야 한다. 모델을 고르는 문서
-  (choosing-a-model)는 모델을 바꾸기보다 레벨을 맞추는 것이 흔히 더 나은 손잡이라고 적었다.
+  흐려진다). 토큰 단가가 아니라 끝낸 과제 하나의 비용으로 견준다. 중앙값이 아니라 가장 어려운 꼬리로 견준다. 두 번째 모델을
+  더하는 구성은 한 모델의 레벨별 곡선 전체를 이겨야 한다. 모델을 고르는 문서(choosing-a-model)는 모델을 바꾸기보다 레벨을
+  맞추는 것이 흔히 더 낫다고 적었다.
 
 ### 옮길 때의 한계
 
@@ -131,19 +141,21 @@ API 문서의 레벨 표는 일반론이고, 모델마다의 권고가 그 표�
 - 그래서 공식 측정에서는 "레벨이 첫 손잡이다"와 "레벨마다 따로 재라"는 방향만 빌린다. ADR 0029가 결정 때(2026-10-12) 둔
   칸은 대부분 `Opus 5.5 / xhigh`로, 공식 문서가 Opus 5.5의 출발점으로 권하는 `medium`보다 두 칸 높다. 그 칸을 둔 까닭은 그
   ADR의 "결정 때 둔 칸의 값"이다. 구현과 하네스 칸은 지난 티켓을 갈래마다 다시 푸는 측정(다시 풀기)이 결론 없음으로 끝난 뒤
-  사용자가 `Sonnet 5.5 / high`로 내렸다(ADR 0029 이력 2026-10-31, 4절).
+  사용자가 `Sonnet 5.5 / high`로 내렸다(ADR 0029 이력 2026-10-31, 4절). 2026-12-22에 모델만 같은 계열의 새 판으로 옮겼고 레벨은
+  그대로다(ADR 0029 이력 2026-12-22).
 
 ### 받은 원문
 
-2026-10-13에 `curl -sSL`로 받았다.
+2026-12-22에 `curl -sSL`로 받았다.
 
-- `https://platform.claude.com/docs/en/about-claude/models/overview.md`(models overview)
+- `https://platform.claude.com/docs/en/models/overview.md`(models overview)
 - `https://platform.claude.com/docs/en/about-claude/models/choosing-a-model.md`
 - `https://platform.claude.com/docs/en/about-claude/models/optimizing-for-cost-and-intelligence.md`
 - `https://platform.claude.com/docs/en/about-claude/pricing.md`
 - `https://platform.claude.com/docs/en/build-with-claude/effort.md`
-- `https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-opus-5-5.md`
-- `https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-sonnet-5-5.md`
+- `https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-fable-5-2.md`
+- `https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-opus-5-6.md`
+- `https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-sonnet-5-6.md`
 - `https://code.claude.com/docs/en/model-config.md`(model-config)
 
 ## 3. 이 저장소에서 잰 것
@@ -188,8 +200,8 @@ PR 뒤 비용은 그 브랜치에 귀속된 응답 가운데 PR이 열린 시각
 - PR을 연 뒤의 비용이 구현의 약 3할, 하네스의 약 3~4할이다. ADR 0029가 결정 때(2026-10-12) Sonnet 5.5를 둔 칸은 PR
   반영·병합만 남은 끊긴 작업이고, PR을 연 세션은 반영과 병합까지 한다(`next-session` `merge.md`). 그래서 이 몫의 대부분은 PR을 연
   세션의 모델과 레벨로 돈다(어림). 다만 세션 컨텍스트가 20만 토큰을 넘어 PR을 연 뒤 인계하면 PR 뒤의 몫은 인계로 연 세션의
-  모델(`Sonnet 5.5 / high`)로 돈다(`next-session` `directive.md` 2의 잇는 지시문, ADR 0033). 구현과 하네스 칸이 harness 031의
-  병합부터 `Sonnet 5.5 / high`라 PR을 연 세션도 대개 그 모델이다(ADR 0029 이력 2026-10-31).
+  모델(지금은 `Sonnet 5.6 / high`)로 돈다(`next-session` `directive.md` 2의 잇는 지시문, ADR 0033). 구현과 하네스 칸이 harness 031의
+  병합부터 Sonnet의 `high`라 PR을 연 세션도 대개 그 모델이다(ADR 0029 이력 2026-10-31. 판은 2026-12-22에 5.5에서 5.6으로 옮겼다).
 
 ### 열기 전에 알 수 있는 지표
 
@@ -227,10 +239,11 @@ feature 밖의 브랜치 134개에서는 첫 사람 메시지의 글자 수 0.48
 - 웹 검색 요금은 비용에 들지 않는다.
 - 턴 시간은 권한 확인을 기다린 시간과 턴 끝의 `system` 기록 꼬리를 담고, 나란히 돈 세션을 겹쳐 더한다.
 - 사람 개입은 턴 도중에 사람이 친 메시지(`queued_human`)를 세지 않는다.
-- 단가표(`costs.py`)는 Claude Code의 셈에 맞춰 두었다. `claude-sonnet-5-5`의 캐시 읽기만 공식 가격표와 다르다. Claude Code는
-  입력의 0.1배로, 가격표는 0.05배로 셈한다(`cache_read_fit.py`로 쟀다. 그 프로브는 그때의 트랜스크립트를 읽어 기록이 쌓이면 쌍의
+- 단가표(`costs.py`)는 Claude Code의 셈에 맞춰 두었다. 대 본 모델 가운데 `claude-sonnet-5-5`의 캐시 읽기만 공식 가격표와
+  다르다. 2026-12-22에 더한 5.6 둘과 Fable 5.2의 줄은 공식 가격표를 옮긴 것이고 Claude Code의 셈과는 아직 대 보지 않았다.
+  Claude Code는 `claude-sonnet-5-5`의 캐시 읽기를 입력의 0.1배로, 가격표는 0.05배로 셈한다(`cache_read_fit.py`로 쟀다. 그 프로브는 그때의 트랜스크립트를 읽어 기록이 쌓이면 쌍의
   수가 바뀌고, 다시 내는 것은 어느 배수가 맞는지의 판정이다). 지난 측정에는 거의 닿지 않는다. 그러나 구현과 하네스 칸이
-  harness 031의 병합부터 `Sonnet 5.5 / high`라, 그 세션들은 어느 단가를 쓰느냐로 비용이 약 3할 갈릴 수 있다(어림, 프로브 README의
+  harness 031의 병합부터 2026-12-22까지 `Sonnet 5.5 / high`라, 그 세션들은 어느 단가를 쓰느냐로 비용이 약 3할 갈릴 수 있다(어림, 프로브 README의
   "2026-10-13 캐시 읽기 단가 대조"). ADR 0029 이력 2026-10-13은 레벨 스윕의 갈래에 Sonnet 5.5가 들면 공식 가격표로 셈한 판정을
   함께 적게 했고, 그 스윕은 2026-10-31에 멈췄다(4절 "멈춘 스윕").
 
@@ -256,7 +269,7 @@ feature 밖의 브랜치 134개에서는 첫 사람 메시지의 글자 수 0.48
 3. **단가표를 맞춘다.** 새 모델의 단가를 `.scratch/harness/probes/session_cost/costs.py`와 사용량 보고서의 단가표
    (`tools/token_report.py`의 `PRICES`)에 함께 더한다. 두 표가 같은지 대 보는 시험은 없다. 그 모델로 돈 세션이 쌓이면
    `cache_read_fit.py`로 캐시 읽기 배수가 Claude Code의 셈과 맞는지 본다. 공식 가격표와 Claude Code의 셈이 다르면 둘 다 적는다
-   (지금의 `claude-sonnet-5-5`처럼). 단가표에 없는 모델의 응답은 비용에서 빠지고, `analyze.py`의 "단가표에 없는 모델의 응답"
+   (`claude-sonnet-5-5`가 그랬다). 단가표에 없는 모델의 응답은 비용에서 빠지고, `analyze.py`의 "단가표에 없는 모델의 응답"
    표지로 드러난다. 프롬프트 길이로 단가가 갈리는 모델(지금은 Haiku 5.5)은 표가 10만 토큰 이하의 단가만 들어, 그 모델로 긴
    세션을 돌리면 비용이 낮게 잡힌다. 그 모델을 칸에 두려면 길이의 갈래를 먼저 두 표에 더한다.
 4. **메뉴를 본다.** 새 모델의 메뉴 이름과 노력 칸을 `composer_menu_tree.ps1 -Effort`와 `composer_effort_labels.ps1`로 손으로
@@ -296,7 +309,8 @@ feature 밖의 브랜치 134개에서는 첫 사람 메시지의 글자 수 0.48
 
 1차 본 측정은 2026-10-29~31에 돌았고 결론 없음이다. 그 뒤 사용자가 구현과 하네스 칸을 `Sonnet 5.5 / high`로 내리고, 막혔다고
 인계하면 `Opus 5.5`의 medium·high·xhigh로 한 단계씩 올리기로 정했다(측정이 정한 칸이 아니다). 칸은 harness 031이
-`next-session` 결정표에 옮겼고, 올리기 사다리는 그 스킬의 `directive.md` 2가 원천이다. 과제 8개 가운데 web-widget-02는 기준 갈래가 오염으로 두 번 측정 아님이라 빠져 T는 7이었고, 기준 갈래가 숨은 시험까지
+`next-session` 결정표에 옮겼고, 올리기 사다리는 그 스킬의 `directive.md` 2가 원천이다. 2026-12-22에 칸과 사다리의 모델 판을
+5.6·5.2로 옮겼다(ADR 0029 이력 2026-12-22). 과제 8개 가운데 web-widget-02는 기준 갈래가 오염으로 두 번 측정 아님이라 빠져 T는 7이었고, 기준 갈래가 숨은 시험까지
 푼 과제가 둘(S_A 2)이라 사전 등록의 "S_A × 2 < |T|"에 걸렸다. 일곱 가운데 셋은 게이트를 지난 모든 갈래가 같은 숨은 시험에서
 떨어졌다. 판정 출력은 `.scratch/model-rerun/probes/judge-main.md`, 경위는 일지 2026-10-31-02, 결정은 ADR 0029 이력
 2026-10-31 "다시 풀기 1차는 결론 없음이고 레벨 스윕을 멈추며 사용자가 구현과 하네스 칸을 Sonnet 5.5 / high로 내려 막히면 한 단계씩 올린다"다. 숨은 시험 없이 끝남과

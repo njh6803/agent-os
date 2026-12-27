@@ -44,6 +44,7 @@ from tools.rerun_files import (
     Tokens,
     judge_view,
     read_record,
+    record_file_name,
     write_record,
     write_task_list,
 )
@@ -175,12 +176,22 @@ def _응답줄(model: str = OPUS, effort: str | None = "xhigh") -> dict[str, Jso
     return line
 
 
-def _끝남(task: Task, cost: float = 1.0, *, hang: float = 0.0, text: str = "다 했다") -> Json:
-    """결과 커밋을 남기고 끝나는 호출."""
+def _끝남(
+    task: Task,
+    cost: float = 1.0,
+    *,
+    hang: float = 0.0,
+    wait_for: Path | None = None,
+    text: str = "다 했다",
+) -> Json:
+    """결과 커밋을 남기고 끝나는 호출. `wait_for`를 주면 그 파일이 생긴 뒤에 끝난다. 함께 도는 다른
+    회차가 먼저 끝나야 하는 시험은 그 회차의 기록 파일(`판.기록_자리`)을 준다. 초(`hang`)로 정하면
+    바쁜 PC 에서 차례가 뒤집혀 러너가 각본에 없는 회차를 연다."""
     return fake.call(
         [fake.init_event(), fake.result_event(cost, text)],
         git=[["switch", "-c", task.branch], ["commit", "--allow-empty", "-m", "풀었다"]],
         hang=hang,
+        wait_for=wait_for,
     )
 
 
@@ -327,6 +338,9 @@ class 판:
             home=self.tmp / "집",
         )
         return run(settings, world)
+
+    def 기록_자리(self, task: Task, arm: str, round_no: int) -> Path:
+        return self.records / record_file_name(task.task_id, arm, round_no)
 
     def saved(self) -> list[Record]:
         if not self.records.exists():
@@ -779,7 +793,7 @@ def test_오염이_한_번이면_다시_돌고_두_번이면_그_과제를_모�
     board.script(
         {
             _key(task, "A", 1): [_오염()],
-            _key(task, "B", 1): [_끝남(task, hang=3.0)],
+            _key(task, "B", 1): [_끝남(task, wait_for=board.기록_자리(task, "A", 2))],
             _key(task, "A", 2): [_오염()],
             _key(after, "A", 1): [_끝남(after)],
         }
@@ -805,7 +819,8 @@ def test_설정_멈춤에서_함께_돌던_회차는_끝까지_돌고_새_회차
     outside: Json = {"name": "바깥", "path": "/x", "source": "바깥@market"}
     # init 을 낸 뒤 매달려, 러너가 그 줄에서 끌 때 결과 이벤트가 아직 없다
     settings = fake.call([fake.init_event(extra_plugins=[outside])], main=[_응답줄()], hang=30.0)
-    board.script({_key(task, "A", 1): [settings], _key(task, "B", 1): [_끝남(task, hang=3.0)]})
+    b1 = _끝남(task, wait_for=board.기록_자리(task, "A", 1))
+    board.script({_key(task, "A", 1): [settings], _key(task, "B", 1): [b1]})
     assert board.run() == 1
     assert _ends(board.saved()) == [
         ("A", 1, END_NOT_MEASURED, "설정"),
@@ -914,10 +929,12 @@ def test_첫_인계가_나면_새_회차를_열지_않는다(
     board.script(
         {
             _key(task, "A", 1): [_인계(task), _끝남(task)],
-            _key(task, "B", 1): [_끝남(task, hang=5.0)],  # A 가 먼저 끝난다
+            _key(task, "B", 1): [_끝남(task, wait_for=board.기록_자리(task, "A", 1))],
         }
     )
     assert board.run() == 1
+    assert any(f"--confirm-handoff {CONDITION_VERSION}" in line for line in board.lines)
+    assert ("B", 1, END_DONE, None) in _ends(board.saved())  # A 를 기다리다 죽지 않았다
     assert {str(c["round"]) for c in board.calls()} == {_key(task, a, 1) for a in "AB"}
 
 
@@ -931,11 +948,12 @@ def test_다른_판의_확인을_쥐고_돌던_동안에도_첫_인계에서_멈
     board.script(
         {
             _key(task, "A", 1): [_인계(task), _끝남(task)],
-            _key(task, "B", 1): [_끝남(task, hang=5.0)],  # A 가 먼저 끝난다
+            _key(task, "B", 1): [_끝남(task, wait_for=board.기록_자리(task, "A", 1))],
         }
     )
     assert board.run() == 1
     assert any(f"--confirm-handoff {CONDITION_VERSION + 1}" in line for line in board.lines)
+    assert ("B", 1, END_DONE, None) in _ends(board.saved())  # A 를 기다리다 죽지 않았다
     assert {str(c["round"]) for c in board.calls()} == {_key(task, a, 1) for a in "AB"}
 
 

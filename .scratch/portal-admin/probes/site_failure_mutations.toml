@@ -37,8 +37,11 @@ expect_output = ["AssertionError: expected 2 to be +0 // Object.is equality"]
 
 [[mutation.edit]]
 file = "web/apps/widget-admin-ui/lib/site-form/state.ts"
-old = '''        : { ...state, form: state.saved, errors: NO_ERRORS, notice: null, focus: null };'''
-new = '''        : { ...state, form: state.saved, notice: null, focus: null };'''
+old = '''            form: state.saved,
+            errors: NO_ERRORS,
+            notice: null,'''
+new = '''            form: state.saved,
+            notice: null,'''
 
 [[mutation]]
 name = "거절되어도 첫 오류의 탭으로 옮기지 않으면 오류가 든 탭이 골라지는 사례가 빨갛다"
@@ -93,10 +96,7 @@ expect_output = ["AssertionError: expected [ Array(4) ] to deeply equal [ 'agent
 
 [[mutation.edit]]
 file = "web/apps/widget-admin-ui/lib/site-form/violations.ts"
-old = '''  if (
-    form.portal_enabled ||
-    [...errors.fields].every(([key, text]) => !hiddenWhenPortalOff(key, text))
-  ) {'''
+old = '''  if (shown.length === errors.fields.size) {'''
 new = '''  if (true) {'''
 
 # --- 주소 칸을 떠날 때(components/organisms/SitePanels.tsx) ------------------------------------------------------------
@@ -339,8 +339,8 @@ expect_output = ["SitePage.failure.test.tsx:223:56"]
 
 [[mutation.edit]]
 file = "web/apps/widget-admin-ui/components/molecules/SaveBar.tsx"
-old = '''        <Button loading={saving} disabled={reloading} onClick={onSave}>'''
-new = '''        <Button loading={saving} onClick={onSave}>'''
+old = '''      <Button loading={saving} disabled={reloading} onClick={onSave}>'''
+new = '''      <Button loading={saving} onClick={onSave}>'''
 
 # --- 주소 앞뒤 공백 자르기와 담기를 끈 뒤의 오류(lib/site-form/address.ts, violations.ts) -----------------------------
 
@@ -370,12 +370,12 @@ name = "담기를 꺼도 고지 전문의 비울 수 없다는 오류를 남기�
 runner = "vitest"
 tests = ["apps/widget-admin-ui/lib/site-form/violations.test.ts"]
 expect = "red"
-expect_output = ["violations.test.ts:180:53"]
+expect_output = ["violations.test.ts:204:53"]
 
 [[mutation.edit]]
 file = "web/apps/widget-admin-ui/lib/site-form/violations.ts"
-old = '''  return PORTAL_ONLY.includes(key) || (key === "notice_full" && text === NOTICE_REQUIRED_TEXT);'''
-new = '''  return PORTAL_ONLY.includes(key);'''
+old = '''    (!form.portal_enabled && key === "notice_full" && text === NOTICE_REQUIRED_TEXT)'''
+new = '''    false'''
 
 [[mutation]]
 name = "풀 수 없는 주소를 거르지 않고 던지게 두면 깨진 링크 사례가 빨갛다"

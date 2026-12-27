@@ -1,6 +1,6 @@
 /**
  * 위젯 테스트 페이지 e2e 의 준비(globalSetup, pilot-portal 티켓 06). 실제 `serve`(픽스처 플러그인), 실제 위젯 관리 서버와
- * 그 데이터베이스(운영자의 저장 경로로 사이트마다 등록한다. 사이트 하나만 담은 둘째 서버와 하나도 담지 않은 셋째 서버도 띄운다),
+ * 그 데이터베이스(운영자의 저장 경로로 로그인 서버와 사이트를 등록한다. 사이트 하나만 담은 둘째 서버와 하나도 담지 않은 셋째 서버도 띄운다),
  * 실제 위젯 Next, 실제 위젯 테스트 페이지, 넷을 한 출처 아래에 모으는 같은 출처의 중계, 폼으로 확인 끝점을 부르는 다른 출처의
  * 페이지를 띄운다. 프로세스와 서버를 띄우고 거두는 몸통은 패키지 `@agent-os/e2e-stack` 이 내고, 여기에는 위젯 테스트 페이지만의 몫(설정과
  * 사이트 파일, 두 번째 앱 프로세스, 출처의 모양)이 남는다. 선례는 위젯 e2e 의 준비(`apps/widget/e2e/stack.ts`)다.
@@ -24,6 +24,7 @@
  * - 거두는 것은 위젯 e2e 와 같이 `kill()` 이다. 중계와 다른 출처의 페이지는 이 프로세스 안의 서버라 닫는다.
  */
 
+import { randomUUID } from "node:crypto";
 import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import {
@@ -41,6 +42,7 @@ import {
   prepareDatabase,
   publish,
   REPO,
+  saveLoginServer,
   saveSite,
   siteKey,
   startRelay,
@@ -79,6 +81,8 @@ const LISTENING = "에 섰다";
 const DECOY_ORIGIN = "http://decoy.localhost:9";
 // 이 준비가 만드는 운영자 계정의 이름(소문자 3~32자).
 const ACCOUNT_NAME = "e2e-operator";
+// 로그인을 받는 사이트가 고르는 로그인 서버의 이름. 비밀 값은 실행마다 새로 짓는다.
+const LOGIN_SERVER = "e2e-corp";
 
 export default async function globalSetup(): Promise<() => Promise<void>> {
   const stack = createStack({ prefix: "agent-os-portal-e2e-", logs: LOGS });
@@ -121,7 +125,23 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
     // (portal-admin 티켓 15). 위젯 관리 서버와 그 데이터베이스를 띄우고 운영자의 로그인 쿠키로 저장 경로를 불러 사이트마다
     // 등록한다. 설정 파일에는 사이트가 없다.
     const cookies = await loginOperator(serveUrl, ACCOUNT_NAME, accountPassword);
-    const widgetAdmin = await startWidgetAdmin(stack, python, serveUrl);
+    // 로그인을 받는 사이트는 로그인 서버를 골라야 열린다. 등록은 비밀 값의 암호화를 위젯 테스트 페이지 서버에 맡기므로 그 서버를
+    // 먼저 띄우고, 위젯 관리 서버에는 그 주소를 준다. 위젯 테스트 페이지는 사이트를 요청마다 받으므로 저장보다 먼저 떠도 된다.
+    const portalUrl = `http://127.0.0.1:${String(portalPort)}`;
+    const widgetAdmin = await startWidgetAdmin(stack, python, serveUrl, "widget-admin", portalUrl);
+    const output = join(stack.work, "portal-output.log");
+    writeFileSync(output, "");
+    await startPortal(stack, {
+      name: "portal",
+      portalOrigin,
+      portalPort,
+      widgetAdminUrl: widgetAdmin.url,
+      siteFile,
+      key,
+      serveUrl,
+      output,
+    });
+    await saveLoginServer(widgetAdmin.url, cookies, LOGIN_SERVER, randomUUID());
     for (const site of SITES) {
       await saveSite(widgetAdmin.url, cookies, siteSaveOf(site, firstAgent));
     }
@@ -150,18 +170,6 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
       (await accepts(nextPort)) ? nextPort : null,
     );
 
-    const output = join(stack.work, "portal-output.log");
-    writeFileSync(output, "");
-    await startPortal(stack, {
-      name: "portal",
-      portalOrigin,
-      portalPort,
-      widgetAdminUrl: widgetAdmin.url,
-      siteFile,
-      key,
-      serveUrl,
-      output,
-    });
     // 둘째 인스턴스. 사이트 하나만 담은 위젯 관리 서버를 보는 위젯 테스트 페이지가 제 루프백 주소에 선다(중계 뒤가 아니다). 위젯
     // 번들은 그 출처에 없어 위젯은 그리지 않고, 사이트가 하나일 때 셀렉트와 라벨이 숨는 것만 본다(명세 "Playwright e2e").
     await startPortal(stack, {
@@ -265,7 +273,7 @@ function configToml(
 
 /**
  * 사이트 하나를 저장 경로로 등록하는 값. 위젯 설정(에이전트, 제목, 소개 글, 테마, 모드, 고지 전문)과 위젯 테스트 페이지에 담는
- * 칸(발급자, 신원 확인 방식, 보고서 주소)을 함께 든다. 고지 전문이 비면 위젯이 질문을 막으므로 늘 적는다.
+ * 칸(발급자, 신원 확인 방식, 로그인을 받으면 로그인 서버, 보고서 주소)을 함께 든다. 고지 전문이 비면 위젯이 질문을 막으므로 늘 적는다.
  */
 function siteSaveOf(site: E2eSite, firstAgent: string): SiteSave {
   return {
@@ -279,6 +287,7 @@ function siteSaveOf(site: E2eSite, firstAgent: string): SiteSave {
     portal: {
       issuer: site.issuer,
       assurance: site.assurance,
+      ...(site.assurance === "anonymous" ? {} : { loginServer: LOGIN_SERVER }),
       ...(site.reportUrl === undefined ? {} : { reportUrl: site.reportUrl }),
     },
   };

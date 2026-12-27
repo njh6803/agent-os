@@ -658,15 +658,25 @@ def test_독스트링이_못_본다고_적은_것은_정말_못_본다(tmp_path:
     assert check([이웃_줄이_이어진_인용], 이웃_자리).warnings == []
 
 
+@pytest.mark.repo_docs
 def test_이_저장소_전체를_돌려도_끝난다() -> None:
-    """경고 수는 고정하지 않는다 — 경고만 내는 검사라 초록의 기준이 없다. 다 읽었는지만 본다."""
+    """경고 수는 고정하지 않는다 — 경고만 내는 검사라 초록의 기준이 없다. 다 읽었는지만 본다.
+
+    읽고 인용을 뽑는 것은 문서 모두에서 하고, 저장소의 글 전체와 견주는 것은 헌법 폴더의 인용만
+    한다. 견준 결과는 단언하지 않는데도 모두 견주면 이 시험 하나가 홀로 497초였다(손으로 봤다, 일지
+    2026-12-24-1829-docs-only-commit-light-checks.md).
+    """
     files = default_files(ROOT)
+    compared = {path for path in files if path.is_relative_to(ROOT / "docs" / "constitution")}
 
     assert files
     assert all("/.claude/skills/" not in path.as_posix() for path in files)
-    assert check(files, ROOT).files_read == len(files)
+    report = check(files, ROOT, lambda path: None if path in compared else set())
+    assert report.files_read == len(files)
+    assert report.quotes_checked, "견준 인용이 없다"
 
 
+@pytest.mark.repo_docs
 def test_CLI_진입점이_알려진_빨강을_출력한다(tmp_path: Path) -> None:
     """순수 함수만 재면 main 의 배관이 조용히 비어도 초록이다(corpus 키 중복, 2026-09-28)."""
     없는_말 = "저장소 어디에도 없는 " + "시험용 인용문이다 정말로 " * 2
@@ -687,6 +697,7 @@ def test_CLI_진입점이_알려진_빨강을_출력한다(tmp_path: Path) -> No
     assert "글자 그대로 없다" in process.stdout
 
 
+@pytest.mark.repo_docs
 def test_CLI_는_경고가_없어도_본_인용_수를_출력한다(tmp_path: Path) -> None:
     """무출력 초록은 '다 맞았다'와 '아무것도 안 봤다'를 가르지 못한다(대기열 55)."""
     문장 = "같은 파일 안에서 두 번 적힌 문장이라 원문을 찾는 인용이다"

@@ -13,9 +13,11 @@ import {
   startAgentOsStub,
 } from "../testing/agent-os-stub.ts";
 import { fileSite, judgeBasis, rsaKey, testAssets } from "../testing/fixtures.ts";
+import { ownStub } from "../testing/own-stub.ts";
 import {
   startWidgetAdminStub,
   type StubSite,
+  stubLoginServer,
   stubSite,
   type WidgetAdminStub,
 } from "../testing/widget-admin-stub.ts";
@@ -23,6 +25,7 @@ import { createAgentOs } from "./agent-os.ts";
 import type { PortalContext } from "./context.ts";
 import type { Cookie } from "./cookies.ts";
 import { handle, type PortalRequest, type PortalResponse } from "./handler.ts";
+import { secretSeal } from "./secret-seal.ts";
 import { judgeSite } from "./site-check.ts";
 import { createSiteGate } from "./site-gate.ts";
 import { MAX_ASKED_SITES } from "./site-openness.ts";
@@ -38,8 +41,10 @@ const ORIGIN_REFUSED = "허용하지 않는 출처입니다.";
 const SIGNED_OUT = { status: "signed-out" };
 const UNVERIFIED = { status: "unverified" };
 
-// 제한 시간을 짧게 줘 답하지 않는 대역에도 제한 시간 안에 답이 오는지 본다.
-const TIMEOUT_MS = 300;
+// 답이 와야 하는 시험의 제한 시간. PC 가 바빠 대역의 답이 늦어도 넘기지 않게 넉넉히 준다.
+const TIMEOUT_MS = 30_000;
+// 대역이 제한 시간을 일부러 넘기는 시험만 쓴다.
+const SHORT_TIMEOUT_MS = 300;
 const stub: AgentOsStub = await startAgentOsStub();
 const widgetAdminStub: WidgetAdminStub = await startWidgetAdminStub();
 
@@ -61,9 +66,17 @@ const STUB_SITES: readonly StubSite[] = [
     issuer: "https://wide.example",
     assurance: "both",
     widget_name: "",
+    login_server: "corp",
   }),
-  stubSite({ name: "gate", issuer: "https://gate.example", assurance: "login" }),
+  stubSite({
+    name: "gate",
+    issuer: "https://gate.example",
+    assurance: "login",
+    login_server: "corp",
+  }),
 ];
+/** 로그인을 받는 두 사이트가 고른 로그인 서버 항목. 사이트가 열리려면 받아 온 목록에 이름이 있어야 한다. */
+const STUB_SERVERS = [stubLoginServer({ name: "corp" })];
 const FILE_SITES = [
   fileSite({ issuer: "https://demo.example" }),
   fileSite({ issuer: "https://wide.example", audience: "wide-aud" }),
@@ -75,11 +88,11 @@ afterEach(() => {
   stub.me = { status: 200, name: OPERATOR_NAME };
   stub.refresh = { status: 204, setCookies: REFRESH_LINES };
   widgetAdminStub.requests.splice(0);
-  widgetAdminStub.setSites(STUB_SITES);
+  widgetAdminStub.setSites(STUB_SITES, STUB_SERVERS);
   vi.restoreAllMocks();
 });
 
-widgetAdminStub.setSites(STUB_SITES);
+widgetAdminStub.setSites(STUB_SITES, STUB_SERVERS);
 
 function context(overrides: Partial<PortalContext> = {}): PortalContext {
   return {
@@ -89,8 +102,10 @@ function context(overrides: Partial<PortalContext> = {}): PortalContext {
     sites: createSiteGate(
       createWidgetAdmin(widgetAdminStub.url, TIMEOUT_MS),
       judgeBasis(FILE_SITES),
+      secretSeal(createPrivateKey(rsaKey().pkcs8)),
     ),
     judge: (site) => judgeSite(site, judgeBasis(FILE_SITES)),
+    secretSeal: secretSeal(createPrivateKey(rsaKey().pkcs8)),
     assets: testAssets(),
     agentOs: createAgentOs(stub.url, TIMEOUT_MS),
     now: () => NOW_MS,
@@ -796,9 +811,17 @@ test("위젯 관리 서버 대역의 값을 바꾼 뒤의 첫 요청이 새 값�
 test("신원 확인 방식을 익명에서 로그인으로 바꾸면 바로 다음 토큰 요청이 거절된다", async () => {
   const subject = context();
   const open = await call("POST", "/portal/sites/demo/token", { cookies: [anon(ID)] }, subject);
-  widgetAdminStub.setSites([
-    stubSite({ name: "demo", issuer: "https://demo.example", assurance: "login" }),
-  ]);
+  widgetAdminStub.setSites(
+    [
+      stubSite({
+        name: "demo",
+        issuer: "https://demo.example",
+        assurance: "login",
+        login_server: "corp",
+      }),
+    ],
+    STUB_SERVERS,
+  );
   const closed = await call("POST", "/portal/sites/demo/token", { cookies: [anon(ID)] }, subject);
 
   expect(open.status).toBe(200);
@@ -905,10 +928,18 @@ test("위젯 관리 서버가 받아 오지 못하게 하면 들어온 사람은
 
 test("위젯 관리 서버가 제한 시간 안에 답하지 않아도 제한 시간 안에 받아 오지 못했다는 답이 온다", async () => {
   vi.spyOn(console, "error").mockImplementation(() => undefined);
-  widgetAdminStub.settings = { status: 200, body: { sites: [] }, delayMs: 3000 };
+  const slow = await ownStub(startWidgetAdminStub);
+  slow.settings = { status: 200, body: { sites: [] }, delayMs: 3000 };
+  const ctx = context({
+    sites: createSiteGate(
+      createWidgetAdmin(slow.url, SHORT_TIMEOUT_MS),
+      judgeBasis(FILE_SITES),
+      secretSeal(createPrivateKey(rsaKey().pkcs8)),
+    ),
+  });
 
   const started = Date.now();
-  const response = await call("GET", "/portal/me");
+  const response = await call("GET", "/portal/me", {}, ctx);
 
   expect(json(response)).toEqual({ name: OPERATOR_NAME, ...SETTINGS_UNAVAILABLE });
   expect(Date.now() - started).toBeLessThan(2500);
@@ -994,10 +1025,12 @@ test("들어온 사람: Agent OS 가 서버 오류를 답하면 로그인을 확
 });
 
 test("들어온 사람: Agent OS 가 제한 시간 안에 답하지 않아도 제한 시간 안에 503 이 온다", async () => {
-  stub.me = { status: 200, name: OPERATOR_NAME, delayMs: 3000 };
+  const slow = await ownStub(startAgentOsStub);
+  slow.me = { status: 200, name: OPERATOR_NAME, delayMs: 3000 };
+  const ctx = context({ agentOs: createAgentOs(slow.url, SHORT_TIMEOUT_MS) });
 
   const started = Date.now();
-  const response = await call("GET", "/portal/me");
+  const response = await call("GET", "/portal/me", {}, ctx);
 
   expect(response.status).toBe(503);
   expect(Date.now() - started).toBeLessThan(2500);
@@ -1154,10 +1187,12 @@ test("갱신: 서버 오류이거나 제한 시간을 넘기면 503 이고 쿠�
   stub.refresh = { status: 500, setCookies: ["ignored=1"] };
   const failed = await call("POST", "/portal/refresh", { headers: fromOrigin() });
 
-  stub.refresh = { status: 204, setCookies: REFRESH_LINES, delayMs: 3000 };
-  const slow = await call("POST", "/portal/refresh", { headers: fromOrigin() });
+  const slow = await ownStub(startAgentOsStub);
+  slow.refresh = { status: 204, setCookies: REFRESH_LINES, delayMs: 3000 };
+  const ctx = context({ agentOs: createAgentOs(slow.url, SHORT_TIMEOUT_MS) });
+  const late = await call("POST", "/portal/refresh", { headers: fromOrigin() }, ctx);
 
-  for (const response of [failed, slow]) {
+  for (const response of [failed, late]) {
     expect(response.status).toBe(503);
     expect(json(response)).toEqual(UNVERIFIED);
     expect(response.setCookies).toBeUndefined();
@@ -1300,8 +1335,23 @@ test("표식을 넣은 쿠키로 모든 경로를 부른 뒤 로그에 표식과
 // 위젯 관리 서버가 사이트가 열리는지 묻는 안쪽 길(`POST /internal/site-openness`, 티켓 16).
 const OPENNESS = "/internal/site-openness";
 
-function asking(...sites: readonly { name: string; issuer: string }[]): string {
-  return JSON.stringify({ sites: sites.map((site) => ({ ...site, assurance: "anonymous" })) });
+/** 묻는 사이트 하나. 신원 확인 방식과 로그인 서버를 주지 않으면 익명 사이트다. */
+interface Asked {
+  readonly name: string;
+  readonly issuer: string;
+  readonly assurance?: "anonymous" | "login" | "both";
+  readonly login_server?: string | null;
+}
+
+function asking(...sites: readonly Asked[]): string {
+  return JSON.stringify({
+    sites: sites.map(({ name, issuer, assurance = "anonymous", login_server = null }) => ({
+      name,
+      issuer,
+      assurance,
+      login_server,
+    })),
+  });
 }
 
 test("열림을 묻는 길은 사이트마다 열림이나 닫힘과 까닭을 답하고 캐시하지 않는다", async () => {
@@ -1330,18 +1380,17 @@ test("열림을 묻는 길은 위젯 테스트 페이지가 사이트를 열 때
     fileSite({ issuer: "https://wide.example" }),
   ];
   const ctx = context({
-    sites: createSiteGate(createWidgetAdmin(widgetAdminStub.url, TIMEOUT_MS), judgeBasis(file)),
+    sites: createSiteGate(
+      createWidgetAdmin(widgetAdminStub.url, TIMEOUT_MS),
+      judgeBasis(file),
+      secretSeal(createPrivateKey(rsaKey().pkcs8)),
+    ),
     judge: (site) => judgeSite(site, judgeBasis(file)),
   });
   vi.spyOn(console, "error").mockImplementation(() => undefined);
 
   const opened = await ctx.sites.open();
-  const answered = await call(
-    "POST",
-    OPENNESS,
-    { body: asking(...STUB_SITES.map(({ name, issuer }) => ({ name, issuer }))) },
-    ctx,
-  );
+  const answered = await call("POST", OPENNESS, { body: asking(...STUB_SITES) }, ctx);
 
   expect(opened.kind === "ok" ? opened.sites.map((site) => site.name) : []).toEqual(["wide"]);
   expect(json(answered)).toEqual({
@@ -1349,6 +1398,33 @@ test("열림을 묻는 길은 위젯 테스트 페이지가 사이트를 열 때
       { name: "demo", openness: { state: "closed", reasons: ["origin_not_allowed"] } },
       { name: "wide", openness: { state: "open" } },
       { name: "gate", openness: { state: "closed", reasons: ["issuer_not_in_site_file"] } },
+    ],
+  });
+});
+
+test("열림을 묻는 길은 로그인을 받는데 로그인 서버가 없는 사이트를 넷째 까닭으로 닫는다", async () => {
+  const response = await call("POST", OPENNESS, {
+    body: asking(
+      { name: "anon", issuer: "https://demo.example" },
+      { name: "bare", issuer: "https://wide.example", assurance: "both" },
+      { name: "chosen", issuer: "https://gate.example", assurance: "login", login_server: "corp" },
+      { name: "ghost", issuer: "https://ghost.example", assurance: "login" },
+    ),
+    signedOut: true,
+  });
+
+  expect(json(response)).toEqual({
+    sites: [
+      { name: "anon", openness: { state: "open" } },
+      { name: "bare", openness: { state: "closed", reasons: ["login_server_missing"] } },
+      { name: "chosen", openness: { state: "open" } },
+      {
+        name: "ghost",
+        openness: {
+          state: "closed",
+          reasons: ["issuer_not_in_site_file", "login_server_missing"],
+        },
+      },
     ],
   });
 });
@@ -1388,12 +1464,13 @@ test("열림을 묻는 길은 POST 만 받는다", async () => {
 });
 
 test("열림을 묻는 길은 꼴이 맞지 않는 본문을 400 으로 거절한다", async () => {
-  const tooMany = JSON.stringify({
-    sites: Array.from({ length: MAX_ASKED_SITES + 1 }, (_unused, index) => ({
+  // 칸이 맞는 사이트만 담아 개수만 어긋나게 한다.
+  const tooMany = asking(
+    ...Array.from({ length: MAX_ASKED_SITES + 1 }, (_unused, index) => ({
       name: `site-${String(index)}`,
       issuer: `https://site-${String(index)}.example`,
     })),
-  });
+  );
   const bodies = [
     undefined,
     "",
@@ -1404,6 +1481,11 @@ test("열림을 묻는 길은 꼴이 맞지 않는 본문을 400 으로 거절�
     '{"sites":[1]}',
     '{"sites":[{"name":"demo"}]}',
     '{"sites":[{"name":1,"issuer":"https://demo.example"}]}',
+    // 판정에 쓰는 신원 확인 방식과 로그인 서버의 이름이 빠지거나 어긋난 것. 로그인 서버는 없으면 null 이다.
+    '{"sites":[{"name":"demo","issuer":"https://demo.example","login_server":null}]}',
+    '{"sites":[{"name":"demo","issuer":"https://demo.example","assurance":"mfa","login_server":null}]}',
+    '{"sites":[{"name":"demo","issuer":"https://demo.example","assurance":"login"}]}',
+    '{"sites":[{"name":"demo","issuer":"https://demo.example","assurance":"login","login_server":1}]}',
     tooMany,
   ];
 

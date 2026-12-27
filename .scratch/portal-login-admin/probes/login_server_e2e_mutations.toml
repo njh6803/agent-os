@@ -1,0 +1,38 @@
+# 티켓 13의 끝까지 가는 시험(`web/apps/widget-admin-ui/e2e/login-server.e2e.ts`)이 재는 것을 변이로 본다. 시험이 구현 뒤에 쓰여
+# 처음부터 초록이라, 시험이 막는다고 하는 두 길(비밀 값이 데이터베이스에 남는 것, 위젯 테스트 페이지의 서버가 로그인 서버 항목을
+# 받지 못하는 것)을 일부러 망가뜨려 빨강을 확인한다. Docker 와 테스트 데이터베이스가 떠 있어야 하고 한 번에 몇 분이 걸린다.
+# 돌리기: PYTHONUTF8=1 uv run python tools/mutate.py .scratch/portal-login-admin/probes/login_server_e2e_mutations.toml
+
+[runner.playwright]
+command = ["pnpm", "exec", "playwright", "test"]
+cwd = "web/apps/widget-admin-ui"
+judge = "playwright"
+
+[[mutation]]
+name = "등록이 비밀 값을 다른 칸에도 남김"
+runner = "playwright"
+tests = ["e2e/login-server.e2e.ts"]
+expect = "red"
+expect_output = ['Expected substring: not "e2e-secret-']
+
+[[mutation.edit]]
+file = "widget-admin/src/widget_admin/login_server_routes.py"
+old = '''        return await _detail(portal, await store.create(account, checked.fields, sealed))
+'''
+new = '''        leaked = checked.fields.model_copy(update={"subject_claim": checked.client_secret})
+        return await _detail(portal, await store.create(account, leaked, sealed))
+'''
+
+[[mutation]]
+name = "안쪽 길의 답에 로그인 서버 항목을 싣지 않음"
+runner = "playwright"
+tests = ["e2e/login-server.e2e.ts"]
+expect = "red"
+expect_output = ['Expected: 1', 'Received: 0']
+
+[[mutation.edit]]
+file = "widget-admin/src/widget_admin/portal_settings.py"
+old = '''        login_servers=[PortalLoginServer.model_validate(dict(server)) for server in servers],
+'''
+new = '''        login_servers=[],
+'''

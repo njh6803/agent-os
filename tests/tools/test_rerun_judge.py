@@ -288,6 +288,7 @@ def test_README_표지_약속의_어긋남을_잡는다() -> None:
     assert _README_표지_어긋남(f"{PREREG_START}\n정의\n") != []
 
 
+@pytest.mark.repo_docs
 def test_이_저장소의_프로브_README가_표지_약속을_지킨다() -> None:
     assert _README_표지_어긋남(rerun_judge.PREREG_README.read_text(encoding="utf-8")) == []
 

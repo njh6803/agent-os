@@ -45,7 +45,7 @@ export const TABS: readonly TabEntry[] = [
   {
     id: "portal",
     label: "위젯 테스트 페이지",
-    fields: ["portal_enabled", "issuer", "assurance", "report_url"],
+    fields: ["portal_enabled", "issuer", "assurance", "login_server", "report_url"],
   },
 ];
 

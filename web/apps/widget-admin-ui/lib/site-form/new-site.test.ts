@@ -22,6 +22,10 @@ describe("등록 화면의 처음 값은", () => {
     expect(form.assurance).toBe("anonymous");
   });
 
+  test("로그인 서버는 고르지 않았다", () => {
+    expect(form.login_server).toBeNull();
+  });
+
   test("고르는 칸은 서버와 위젯이 비었을 때 쓰는 기본값이다", () => {
     expect(form.theme).toBe("nokcheong");
     expect(form.mode).toBe("device");

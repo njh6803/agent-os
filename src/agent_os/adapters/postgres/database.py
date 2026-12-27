@@ -54,6 +54,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 from agent_os.adapters.postgres.accounts import PostgresAccounts
 from agent_os.adapters.postgres.backup_schedules import PostgresBackupSchedules
 from agent_os.adapters.postgres.errors import error_chain, sqlstate_of
+from agent_os.adapters.postgres.evaluations import PostgresEvaluations
 
 MIGRATIONS = Path(__file__).resolve().parent / "migrations"
 # 제품의 마이그레이션 파일. 파일이 없는 판은 git 에 폴더가 담기지 않아 폴더가 없을 수 있고, 폴더가
@@ -336,6 +337,10 @@ class PostgresDatabase:
     def backup_schedules(self) -> PostgresBackupSchedules:
         """같은 엔진을 쥔 백업 예약 어댑터. 엔진은 이 어댑터가 쥐고 닫는다."""
         return PostgresBackupSchedules(self._engine)
+
+    def evaluations(self) -> PostgresEvaluations:
+        """같은 엔진을 쥔 평가 저장소. 엔진은 이 어댑터가 쥐고 닫는다."""
+        return PostgresEvaluations(self._engine)
 
     async def startup_problem(self) -> str | None:
         """닿아서 표의 판을 견준다. 문제가 없으면 `None`, 있으면 멈출 때의 글."""

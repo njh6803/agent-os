@@ -71,12 +71,13 @@ new = '''    except ValueError as error:'''
 
 [[mutation]]
 name = "main 의 종료 코드를 버린다"
-tests = ["tests/tools/test_run_checks.py"]
+tests = ["tests/tools/test_run_checks.py", "-k", "알려진_빨강을_종료"]
 expect = "red"
+expect_output = ["명령을 찾지 못했다: "]
 [[mutation.edit]]
 file = "tools/run_checks.py"
-old = '''    sys.exit(main())'''
-new = '''    main()'''
+old = '''    sys.exit(main(sys.argv[1:]))'''
+new = '''    main(sys.argv[1:])'''
 
 [[mutation]]
 name = "건너뛴 검사를 알리지 않는다"

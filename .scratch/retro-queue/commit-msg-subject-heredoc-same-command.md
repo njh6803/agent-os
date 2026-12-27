@@ -1,6 +1,6 @@
 # commit-msg-subject-heredoc-same-command: 같은 Bash 호출의 heredoc으로 쓴 커밋 메시지 파일은 훅이 제목 길이를 못 봐, 73자 제목이 14분짜리 pre-commit이 끝난 뒤에야 막혔다
 
-**상태:** 열림
+**상태:** 만료 2026-12-26 (ADR 0036)
 **어디로:** `tools/hook_bash_commit_msg.py`(고침. 새 훅이 아니다): 같은 호출에서 `cat > <파일> <<EOF`로 쓴 파일을 `git commit -F <그 파일>`이 쓰면, heredoc 본문의 첫 줄을 제목으로 `tools/check_commit_msg.py`의 판정에 대 본다. 그 훅의 독스트링 "못 보는 것"이 줄어든다.
 **승인:** 자체 승인 2026-12-11, 222의 4회차(0222는 3회차에서 닫혔다), 일지 2026-12-10-2347-standalone-backup-restore-roundtrip.md. ADR 불필요
 

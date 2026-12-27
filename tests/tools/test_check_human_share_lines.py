@@ -368,9 +368,11 @@ def test_CLI가_인자로_받은_파일을_판정하고_어긋남을_찍는다(t
     assert f"KICKOFF.md:{_빈_절(text, '4단계. 트래커')}" in process.stdout
 
 
+@pytest.mark.repo_docs
 def test_이_저장소의_KICKOFF_md에서_훑는_절은_준비와_0단계부터_8단계까지_열이다() -> None:
     assert sections_in(KICKOFF.read_text(encoding="utf-8")) == list(SECTION_KEYS)
 
 
+@pytest.mark.repo_docs
 def test_이_저장소의_KICKOFF_md는_사람_몫_줄의_모양을_지킨다() -> None:
     assert main() == 0

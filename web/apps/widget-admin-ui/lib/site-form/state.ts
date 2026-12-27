@@ -21,10 +21,12 @@ import {
   type FocusTarget,
 } from "./violations";
 import { MAX_ADDRESS_CHARS, type AddressProblem } from "./address";
+import { fillFor, type FillNote } from "./fill";
 import {
   changedFields,
   formOf,
   type FieldKey,
+  type LoginServerChoices,
   type Site,
   type SiteForm,
   type TextKey,
@@ -65,10 +67,26 @@ export interface EditorState {
   readonly notice: SaveNotice | null;
   /** 화면이 포커스를 옮겨 주기를 요청한 자리. 옮기고 나면 거둔다. */
   readonly focus: FocusTarget | null;
+  /** 로그인 서버를 따라 화면이 주소를 채우거나 비우며 마지막으로 한 일. 저장하거나 되돌리면 걷힌다. */
+  readonly fillNote: ShownFillNote | null;
+}
+
+/** 화면에 서 있는 알리는 글. */
+export interface ShownFillNote extends FillNote {
+  /** 몇 번째로 세운 글인지. 글이 앞의 것과 같아도 화면 읽기 프로그램이 다시 읽게 글을 새로 넣는 데 쓴다. */
+  readonly turn: number;
 }
 
 export type EditorAction =
-  | { readonly type: "edit"; readonly patch: Partial<SiteForm> }
+  /**
+   * 칸을 고쳤다. 로그인 서버를 바꾸는 고침은 고를 수 있는 것(`loginServers`)을 보고 두 주소를 함께 채우거나 비운다. 없으면 아직 받지
+   * 못한 것으로 보아 채우지 않는다.
+   */
+  | {
+      readonly type: "edit";
+      readonly patch: Partial<SiteForm>;
+      readonly loginServers?: LoginServerChoices;
+    }
   | { readonly type: "revert" }
   | { readonly type: "select-tab"; readonly tab: TabId }
   | { readonly type: "save-started" }
@@ -105,6 +123,8 @@ export interface StartPreview {
   readonly justSaved?: boolean;
   /** 저장하지 못한 채로 시작한다. 거절이면 첫 오류의 탭이 골라지고 오류가 든 칸이 서지만 포커스는 요청하지 않는다. */
   readonly notSaved?: NotSaved;
+  /** 처음 상태에 차례로 거는 행동. 고른 직후의 알리는 글처럼 고침이 지어 내는 모양을 남기려는 스토리가 쓴다. */
+  readonly actions?: readonly EditorAction[];
 }
 
 export function initialState(site: Site, preview: StartPreview = {}): EditorState {
@@ -147,11 +167,13 @@ function withPreview(baseline: Baseline, preview: StartPreview): EditorState {
     errors: NO_ERRORS,
     notice: null,
     focus: null,
+    fillNote: null,
   };
+  const acted = (preview.actions ?? []).reduce(reduce, start);
   if (preview.notSaved === undefined) {
-    return start;
+    return acted;
   }
-  return { ...reduce(start, { type: "not-saved", outcome: preview.notSaved }), focus: null };
+  return { ...reduce(acted, { type: "not-saved", outcome: preview.notSaved }), focus: null };
 }
 
 /**
@@ -183,7 +205,9 @@ export function reduce(state: EditorState, action: EditorAction): EditorState {
       if (state.saving) {
         return state;
       }
-      const patch = withStartNotice(state.form, action.patch);
+      const noticed = withStartNotice(state.form, action.patch);
+      const fill = fillFor(state.form, noticed, action.loginServers ?? { kind: "loading" });
+      const patch = { ...noticed, ...fill.patch };
       const form = { ...state.form, ...patch };
       const errors = clearEdited(state.errors, state.form, patch);
       return {
@@ -192,12 +216,23 @@ export function reduce(state: EditorState, action: EditorAction): EditorState {
         errors,
         notice: noticeAfterEdit(state.notice, errors, form),
         justSaved: false,
+        fillNote:
+          fill.note === null
+            ? state.fillNote
+            : { ...fill.note, turn: (state.fillNote?.turn ?? 0) + 1 },
       };
     }
     case "revert":
       return state.saving
         ? state
-        : { ...state, form: state.saved, errors: NO_ERRORS, notice: null, focus: null };
+        : {
+            ...state,
+            form: state.saved,
+            errors: NO_ERRORS,
+            notice: null,
+            focus: null,
+            fillNote: null,
+          };
     case "select-tab":
       return { ...state, tab: action.tab };
     case "save-started":
@@ -216,6 +251,7 @@ export function reduce(state: EditorState, action: EditorAction): EditorState {
         errors: NO_ERRORS,
         notice: null,
         focus: null,
+        fillNote: null,
       };
     }
     case "not-saved": {

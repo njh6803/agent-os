@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>중단된 평가와 worker 없음</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/agent-os/styles.css">
+<link rel="stylesheet" href="ds/agent-os/fonts/fonts.css">
+<link rel="stylesheet" href="ds/agent-os/_ds_bundle.css">
+<script src="ds/agent-os/_ds_bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:var(--accent)}a:hover{color:var(--text)}
+</style>
+</helmet>
+<div data-theme="nokcheong" data-mode="light" style="box-sizing: border-box; min-height: 100vh; padding: var(--spacing-8); display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--spacing-8); background: var(--bg); color: var(--text); font-family: var(--sans);"><div class="flex flex-col gap-3" style="width: 960px; flex-shrink: 0;"><p class="text-body text-text-muted" style="margin: 0;">(가) 중단된 평가를 열었다</p><div class="flex flex-col" style="gap: var(--spacing-6); padding-top: var(--spacing-3);"><div class="flex flex-col gap-3">
+<a href="#" class="text-body" style="align-self: flex-start;">평가</a>
+<header class="flex items-start justify-between gap-4">
+<div class="flex flex-col gap-1 min-w-0">
+<h1 style="margin: 0; font-size: var(--text-title); line-height: var(--text-title--line-height); font-weight: var(--text-title--font-weight);">공개 문서 질문 판 2</h1>
+<p class="text-body text-text-muted" style="margin: 0; max-width: 620px;">2026-12-19 09:41에 kim.dev가 시작했다. assistant 0.1.0, gpt-oss-20b, 판정 모델 claude-opus-5, 1회.</p>
+</div>
+<div class="flex flex-wrap items-center gap-2 shrink-0"><x-import component-from-global-scope="AgentOsUi.Button" variant="secondary">내려받기</x-import><x-import component-from-global-scope="AgentOsUi.IconButton" icon="ellipsis" label="이 평가의 동작" size="m"></x-import></div></header>
+</div><x-import component-from-global-scope="AgentOsUi.Alert" tone="warning" title="평가가 중단됐다">150개 가운데 88개가 끝났다. 이어 돌리면 남은 62개만 돈다.<div class="flex flex-wrap gap-2" style="margin-top: var(--spacing-3);"><x-import component-from-global-scope="AgentOsUi.Button" variant="primary">이어 돌리기</x-import></div></x-import><div role="tablist" aria-label="평가 결과" class="flex gap-4" style="border-bottom: 1px solid var(--border);">
+<button type="button" role="tab" aria-selected="true" class="text-body font-medium" style="height: 40px; margin-bottom: -1px; padding: 0 var(--spacing-1); border: 0; border-bottom: 2px solid var(--text); color: var(--text); background: transparent; font-family: inherit; cursor: pointer;">요약</button>
+<button type="button" role="tab" aria-selected="false" class="text-body font-regular" style="height: 40px; margin-bottom: -1px; padding: 0 var(--spacing-1); border: 0; border-bottom: 2px solid transparent; color: var(--text-muted); background: transparent; font-family: inherit; cursor: pointer;">항목 150</button>
+<button type="button" role="tab" aria-selected="false" class="text-body font-regular" style="height: 40px; margin-bottom: -1px; padding: 0 var(--spacing-1); border: 0; border-bottom: 2px solid transparent; color: var(--text-muted); background: transparent; font-family: inherit; cursor: pointer;">조건과 모델카드</button>
+</div><table aria-label="숫자" class="w-full text-table" style="border-collapse: separate; border-spacing: 0; overflow: clip; table-layout: fixed;">
+<thead><tr>
+<th scope="col" class="text-small font-medium text-text-muted" style="width: 21%; height: var(--row-h); padding: 0 var(--spacing-3); text-align: left; border-bottom: 1px solid var(--border);">숫자</th>
+<th scope="col" class="text-small font-medium text-text-muted" style="width: 14%; height: var(--row-h); padding: 0 var(--spacing-3); text-align: left; border-bottom: 1px solid var(--border);">값</th>
+<th scope="col" class="text-small font-medium text-text-muted" style="width: 65%; height: var(--row-h); padding: 0 var(--spacing-3); text-align: left; border-bottom: 1px solid var(--border);">무엇을 센 것인가</th>
+</tr></thead><tbody>
+<tr>
+<th scope="row" class="font-regular" style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);">정답률</th>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);"><span class="text-text-muted">끝나면 센다</span></td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);">사람이 확정한 답만 센다.</td>
+</tr>
+<tr>
+<th scope="row" class="font-regular" style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);">검색 적중</th>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);"><span class="text-text-muted">끝나면 센다</span></td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);">검색 결과에 기대한 근거가 있던 실행의 비율이다.</td>
+</tr>
+<tr>
+<th scope="row" class="font-regular" style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);">출처 적중</th>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);"><span class="text-text-muted">끝나면 센다</span></td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);">답이 기대한 문서를 출처로 적은 실행의 비율이다.</td>
+</tr>
+</tbody></table></div></div><div class="flex flex-col gap-3" style="width: 960px; flex-shrink: 0;"><p class="text-body text-text-muted" style="margin: 0;">(나) worker가 떠 있지 않다</p><div class="flex flex-col" style="gap: var(--spacing-6); padding-top: var(--spacing-3);"><div class="flex flex-col gap-3">
+<header class="flex items-start justify-between gap-4">
+<div class="flex flex-col gap-1 min-w-0">
+<h1 style="margin: 0; font-size: var(--text-title); line-height: var(--text-title--line-height); font-weight: var(--text-title--font-weight);">평가</h1>
+<p class="text-body text-text-muted" style="margin: 0; max-width: 620px;">평가 세트의 항목을 에이전트로 모두 돌리고 답을 확인한다.</p>
+</div>
+<div class="flex flex-wrap items-center gap-2 shrink-0"><x-import component-from-global-scope="AgentOsUi.Button" variant="secondary">새로 고침</x-import><x-import component-from-global-scope="AgentOsUi.Button" variant="primary">평가 시작</x-import></div></header>
+</div><x-import component-from-global-scope="AgentOsUi.Alert" tone="warning" title="평가를 돌리는 worker가 떠 있지 않다">기다리는 평가 2개는 worker를 띄우면 차례로 돈다.</x-import><div role="tablist" aria-label="평가 메뉴" class="flex gap-4" style="border-bottom: 1px solid var(--border);">
+<button type="button" role="tab" aria-selected="true" class="text-body font-medium" style="height: 40px; margin-bottom: -1px; padding: 0 var(--spacing-1); border: 0; border-bottom: 2px solid var(--text); color: var(--text); background: transparent; font-family: inherit; cursor: pointer;">평가 <span class="text-text-muted">6</span></button>
+<button type="button" role="tab" aria-selected="false" class="text-body font-regular" style="height: 40px; margin-bottom: -1px; padding: 0 var(--spacing-1); border: 0; border-bottom: 2px solid transparent; color: var(--text-muted); background: transparent; font-family: inherit; cursor: pointer;">평가 세트 3</button>
+</div><table aria-label="평가" class="w-full text-table" style="border-collapse: separate; border-spacing: 0; overflow: clip; table-layout: fixed;">
+<thead><tr>
+<th scope="col" class="text-small font-medium text-text-muted" style="width: 16%; height: var(--row-h); padding: 0 var(--spacing-3); text-align: left; border-bottom: 1px solid var(--border);">시작한 때</th>
+<th scope="col" class="text-small font-medium text-text-muted" style="width: 18%; height: var(--row-h); padding: 0 var(--spacing-3); text-align: left; border-bottom: 1px solid var(--border);">평가 세트</th>
+<th scope="col" class="text-small font-medium text-text-muted" style="width: 10.5%; height: var(--row-h); padding: 0 var(--spacing-3); text-align: left; border-bottom: 1px solid var(--border);">에이전트</th>
+<th scope="col" class="text-small font-medium text-text-muted" style="width: 13.5%; height: var(--row-h); padding: 0 var(--spacing-3); text-align: left; border-bottom: 1px solid var(--border);">모델</th>
+<th scope="col" class="text-small font-medium text-text-muted" style="width: 20%; height: var(--row-h); padding: 0 var(--spacing-3); text-align: left; border-bottom: 1px solid var(--border);">상태</th>
+<th scope="col" class="text-small font-medium text-text-muted" style="width: 17%; height: var(--row-h); padding: 0 var(--spacing-3); text-align: left; border-bottom: 1px solid var(--border);">정답률</th>
+<th scope="col" class="text-small font-medium text-text-muted" style="width: 5%; height: var(--row-h); padding: 0 var(--spacing-3); text-align: right; border-bottom: 1px solid var(--border);"><span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0);">동작</span></th>
+</tr></thead><tbody>
+<tr>
+<th scope="row" class="font-regular" style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);"><a href="#"><span class="font-mono text-mono">2026-12-23 15:32</span></a></th>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);">공개 문서 질문 <span class="text-text-muted">판 3</span></td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);"><span class="font-mono text-mono">assistant</span></td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);"><span class="font-mono text-mono">gemma-4-26b</span></td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);"><span class="flex items-center gap-1" style="white-space: nowrap;"><x-import component-from-global-scope="AgentOsUi.Icon" name="circle" size="14"></x-import>기다리는 중</span></td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);"><span class="text-text-muted">끝나면 센다</span></td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: right; vertical-align: middle; border-bottom: 1px solid var(--border);"><x-import component-from-global-scope="AgentOsUi.IconButton" icon="ellipsis" label="2026-12-23 15:32 평가의 동작" size="s"></x-import></td>
+</tr>
+<tr>
+<th scope="row" class="font-regular" style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);"><a href="#"><span class="font-mono text-mono">2026-12-23 15:36</span></a></th>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);">범위 밖 질문 <span class="text-text-muted">판 2</span></td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);"><span class="font-mono text-mono">assistant</span></td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);"><span class="font-mono text-mono">gpt-oss-20b</span></td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);"><div class="flex items-center gap-2"><span class="flex items-center gap-1" style="white-space: nowrap;"><x-import component-from-global-scope="AgentOsUi.Icon" name="circle" size="14"></x-import>기다리는 중</span><span class="text-text-muted">앞에 1개</span></div></td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);"><span class="text-text-muted">끝나면 센다</span></td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: right; vertical-align: middle; border-bottom: 1px solid var(--border);"><x-import component-from-global-scope="AgentOsUi.IconButton" icon="ellipsis" label="2026-12-23 15:36 평가의 동작" size="s"></x-import></td>
+</tr>
+<tr>
+<th scope="row" class="font-regular" style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);"><a href="#"><span class="font-mono text-mono">2026-12-22 16:04</span></a></th>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);">공개 문서 질문 <span class="text-text-muted">판 3</span></td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);"><span class="font-mono text-mono">assistant</span></td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);"><span class="font-mono text-mono">gpt-oss-20b</span></td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);"><div class="flex flex-col gap-1"><div class="flex flex-wrap items-center gap-2"><span class="flex items-center gap-1" style="white-space: nowrap;"><x-import component-from-global-scope="AgentOsUi.Icon" name="circle-check" size="14"></x-import>끝남</span><span class="flex items-center gap-1 text-danger" style="white-space: nowrap;"><x-import component-from-global-scope="AgentOsUi.Icon" name="circle-x" size="14"></x-import>실패 3</span></div></div></td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);"><div class="flex flex-col"><span class="flex items-center gap-2"><span class="font-mono text-mono font-medium">78%</span><span class="text-text-muted">25 / 32</span></span><span class="text-small text-text-muted">17개 남음</span></div></td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: right; vertical-align: middle; border-bottom: 1px solid var(--border);"><x-import component-from-global-scope="AgentOsUi.IconButton" icon="ellipsis" label="2026-12-22 16:04 평가의 동작" size="s"></x-import></td>
+</tr>
+</tbody></table></div></div></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 2016, "height": 620}}'>
+class Component extends DCLogic {
+renderVals() {
+return { yes: true };
+}
+}
+</script>
+</body>
+</html>

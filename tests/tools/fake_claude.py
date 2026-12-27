@@ -19,9 +19,11 @@
   하나는 stream-json 줄(`events`. 사전이면 `session_id`가 없을 때 넣고, 글이면 그대로 낸다), 설정
   폴더 아래의 세션 기록 파일(`main`, `subagents`, 그리고 세션 안에서 띄운 하위 `claude -p`처럼 같은
   프로젝트 폴더에 남는 다른 세션의 기록 `others`), 작업 폴더에서 칠 git 명령(`git`, 커밋을 남기는
-  각본), 이벤트를 내기 전에 띄워 두는 자식의 초(`child`. 명령 줄에 세션 id를 싣고 pid를
-  `fake-children.jsonl`에 적는다), 이벤트를 낸 뒤 표준 출력을 닫는지(`close_stdout`), 멈출
-  초(`hang`), 표준 출력을 쥐고 남는 손자의 초(`linger`), 종료 코드(`exit`)다.
+  각본), 이벤트를 내기 전에 생기기를 기다릴 파일(`wait_for`. 함께 도는 두 회차 가운데 어느 쪽이
+  먼저 끝나는지를 초가 아니라 이 파일로 정한다), 이벤트를 내기 전에 띄워 두는 자식의 초(`child`.
+  명령 줄에 세션 id를 싣고 pid를 `fake-children.jsonl`에 적는다), 이벤트를 낸 뒤 표준 출력을
+  닫는지(`close_stdout`), 멈출 초(`hang`), 표준 출력을 쥐고 남는 손자의 초(`linger`), 종료
+  코드(`exit`)다.
 
 세션 기록 파일은 `<설정 폴더>/projects/<작업 폴더에서 지은 이름>/<세션 id>.jsonl`과
 `<세션 id>/subagents/<이름>.jsonl`에 덧붙인다. 이름은 작업 폴더의 영문·숫자 밖의 글자를 `-`로 바꾼
@@ -56,6 +58,7 @@ RUNNING = "fake-running"
 CONFIG_DIR_VAR = "CLAUDE_CONFIG_DIR"
 EMAIL = "njh6803@example.com"  # `auth status`가 내는 계정의 기본값
 GIT_TIMEOUT = 60
+WAIT_LIMIT = 120.0  # `wait_for`의 파일이 이 초 안에 생기지 않으면 가짜가 오류로 끝난다
 # 기록 폴더 이름의 길이. 시험의 임시 폴더는 길어(한글 시험 이름) 작업 폴더 전체로 지으면 윈도의 경로
 # 상한(260자)을 넘겨 가짜가 기록을 쓰다 죽었다. 끝의 이만큼만 쓴다.
 SLUG_MAX = 60
@@ -304,6 +307,7 @@ def call(
     subagents: Mapping[str, Sequence[Json]] | None = None,
     others: Mapping[str, Sequence[Json]] | None = None,
     git: Sequence[Sequence[str]] = (),
+    wait_for: Path | None = None,
     child: float = 0.0,
     close_stdout: bool = False,
     hang: float = 0.0,
@@ -312,7 +316,8 @@ def call(
 ) -> dict[str, Json]:
     """세션 부름 하나의 각본. `linger`는 가짜가 끝나기 전에 띄워 두는 손자가 표준 출력을 쥐고 자는
     초다(손자가 출력을 쥐어 EOF가 오지 않는 갈래). `child`는 이벤트를 내기 전에 띄우는 자식이 자는
-    초다(러너가 프로세스 트리를 끄는지 보는 갈래). `close_stdout`이면 이벤트를 낸 뒤 표준 출력을
+    초다(러너가 프로세스 트리를 끄는지 보는 갈래). `wait_for`를 주면 그 파일이 생긴 뒤에 이벤트를
+    낸다(다른 회차가 먼저 끝나야 하는 갈래). `close_stdout`이면 이벤트를 낸 뒤 표준 출력을
     닫고 `hang`만큼 멈춘다(출력을 닫고도 끝나지 않는 갈래)."""
     return {
         "events": list(events),
@@ -320,6 +325,7 @@ def call(
         "subagents": {k: list(v) for k, v in (subagents or {}).items()},
         "others": {k: list(v) for k, v in (others or {}).items()},
         "git": [list(a) for a in git],
+        "wait_for": None if wait_for is None else str(wait_for),
         "child": child,
         "close_stdout": close_stdout,
         "hang": hang,
@@ -438,6 +444,14 @@ def _pick(script: dict[str, Json], config_dir: Path, session_id: str) -> dict[st
     return _obj(mine[nth]) if 0 <= nth < len(mine) else {}
 
 
+def _await_file(path: Path) -> None:
+    deadline = time.monotonic() + WAIT_LIMIT
+    while not path.exists():
+        if time.monotonic() > deadline:
+            raise TimeoutError(f"{path} 가 {WAIT_LIMIT:.0f}초 안에 생기지 않았다")
+        time.sleep(0.05)
+
+
 def _session(argv: list[str], config_dir: Path, script: dict[str, Json]) -> int:
     stdin = sys.stdin.buffer.read().decode("utf-8", errors="replace")
     session_id = _flag(argv, "--session-id") or _flag(argv, "--resume") or "모름"
@@ -484,6 +498,9 @@ def _play(entry: dict[str, Json], config_dir: Path, script: dict[str, Json]) -> 
             stderr=subprocess.DEVNULL,
             timeout=GIT_TIMEOUT,
         )
+    wait_for = plan.get("wait_for")
+    if isinstance(wait_for, str):
+        _await_file(Path(wait_for))
     child = plan.get("child")
     if isinstance(child, (int, float)) and child > 0:
         # 명령 줄에 세션 id 를 실어 시험이 그 pid 가 아직 이 자식인지 가른다. 출력은 쥐지 않는다

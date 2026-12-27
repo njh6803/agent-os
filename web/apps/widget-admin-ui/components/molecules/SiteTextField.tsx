@@ -5,6 +5,9 @@
 // "<라벨> 바뀜"으로 읽힌다.
 //
 // 저장을 보내는 동안에는 값을 바꾸지 못하게 읽기 전용으로 둔다(`readOnly`). `disabled` 로 막으면 포커스가 있던 칸이 포커스를 잃는다.
+//
+// 로그인 서버 양식(portal-login-admin 티켓 07)도 이 칸을 쓴다. 비밀 값처럼 가리는 입력(`type="password"`)과 브라우저의 자동 채움을
+// 막는 `autoComplete` 는 한 줄 칸에만 있다.
 import { TextField } from "@agent-os/ui";
 import { useId } from "react";
 import { ChangedMark } from "../atoms/ChangedMark";
@@ -25,6 +28,11 @@ interface SiteTextFieldProps {
   readonly onBlur?: () => void;
   /** 있으면 여러 줄 칸이고 처음 줄 수다. */
   readonly rows?: number;
+  /** `"password"` 면 넣은 글을 가린다. 한 줄 칸에만 있다. */
+  readonly type?: "password";
+  readonly placeholder?: string;
+  /** 브라우저의 자동 채움. 한 줄 칸에만 있다. */
+  readonly autoComplete?: string;
 }
 
 export function SiteTextField({
@@ -38,6 +46,9 @@ export function SiteTextField({
   error = null,
   onBlur,
   rows,
+  type,
+  placeholder,
+  autoComplete,
 }: SiteTextFieldProps) {
   const id = useId();
   const labelId = `${id}-label`;
@@ -61,7 +72,7 @@ export function SiteTextField({
         {changed ? <ChangedMark /> : null}
       </label>
       {rows === undefined ? (
-        <TextField {...common} />
+        <TextField {...common} type={type} placeholder={placeholder} autoComplete={autoComplete} />
       ) : (
         <TextField {...common} variant="multi" rows={rows} />
       )}

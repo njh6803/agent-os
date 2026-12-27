@@ -196,6 +196,19 @@ def hold_server_lock(directory: Path) -> subprocess.Popen[str]:
     return _hold(_SERVER_LOCK_HOLDER.format(module="agent_os.adapters.backups"), directory)
 
 
+def hold_worker_lock(directory: Path) -> subprocess.Popen[str]:
+    """다른 프로세스가 `.worker.lock`을 쥐게 한다. 쥔 뒤에 돌아온다. 끝내려면 `kill()`한다."""
+    code = (
+        "import sys, time\n"
+        "from pathlib import Path\n"
+        "from agent_os.adapters.backups import WorkerLockFile\n"
+        "lock = WorkerLockFile(Path(sys.argv[1])).try_hold()\n"
+        "print('held' if lock is not None else 'busy', flush=True)\n"
+        "time.sleep(120)\n"
+    )
+    return _hold(code, directory)
+
+
 def hold_widget_server_lock(directory: Path) -> subprocess.Popen[str]:
     """다른 프로세스가 위젯 쪽 `.server.lock`을 쥐게 한다. 쥔 뒤에 돌아온다. 끝내려면
     `kill()`한다."""

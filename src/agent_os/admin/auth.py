@@ -258,6 +258,14 @@ def auth_router(
     return router
 
 
+def actor_name(request: Request) -> str:
+    """요청한 계정의 이름. 권한을 보는 라우트만 부르므로 계정이 없으면 조립의 결함이다."""
+    claims = operator_of(request)
+    if claims is None:
+        raise HTTPException(status_code=401, detail=NOT_LOGGED_IN_MESSAGE)
+    return claims.name
+
+
 def invalid_field(*loc: str, message: str) -> RequestValidationError:
     """FastAPI 의 검증 오류와 같은 모양의 422. 받은 값은 싣지 않는다. 계정 라우터도 쓴다."""
     return RequestValidationError([{"type": "value_error", "loc": loc, "msg": message}])

@@ -6,7 +6,10 @@
 //   것이다. 받아 오지 못한 요청은 이 상태를 바꾸지 않는다.
 // - 까닭이 하나라도 있는 사이트는 목록에서 빠진다. 다른 사이트는 그대로 선다.
 // - 로그 줄에는 사이트 이름과 까닭의 이름만 싣는다. 키의 글, 출처, kid 는 싣지 않는다(원칙 V).
+// - 같은 답에서 온 로그인 서버 항목을 이름으로 찾게 함께 낸다(`login-server.ts`). 요청 하나는 받아 온 값 하나로 끝까지 처리한다.
 
+import { type LoginServer, withSecretOpener } from "./login-server.ts";
+import type { SecretSeal } from "./secret-seal.ts";
 import { type JudgeBasis, judgeSite } from "./site-check.ts";
 import type { PortalSiteSettings, WidgetAdmin } from "./widget-admin.ts";
 
@@ -16,14 +19,24 @@ export interface OpenSite extends PortalSiteSettings {
 }
 
 export type OpenSites =
-  { readonly kind: "ok"; readonly sites: readonly OpenSite[] } | { readonly kind: "unavailable" };
+  | {
+      readonly kind: "ok";
+      readonly sites: readonly OpenSite[];
+      /** 받아 온 로그인 서버 항목 전부. 이름으로 찾는다. 사이트의 `loginServer` 가 여기의 이름이다. */
+      readonly loginServers: ReadonlyMap<string, LoginServer>;
+    }
+  | { readonly kind: "unavailable" };
 
 export interface SiteGate {
   /** 지금 열 수 있는 사이트. 부를 때마다 위젯 관리 서버에서 새로 받고 판정한다. */
   open(): Promise<OpenSites>;
 }
 
-export function createSiteGate(widgetAdmin: WidgetAdmin, basis: JudgeBasis): SiteGate {
+export function createSiteGate(
+  widgetAdmin: WidgetAdmin,
+  basis: JudgeBasis,
+  secretSeal: SecretSeal,
+): SiteGate {
   // 사이트 이름마다 마지막으로 로그에 남긴 줄. 받은 목록에서 빠진 사이트는 지워 다시 나타나면 다시 남긴다.
   let logged = new Map<string, string>();
   return {
@@ -52,7 +65,10 @@ export function createSiteGate(widgetAdmin: WidgetAdmin, basis: JudgeBasis): Sit
         }
       }
       logged = lines;
-      return { kind: "ok", sites: open };
+      const loginServers = new Map(
+        settings.loginServers.map((server) => [server.name, withSecretOpener(server, secretSeal)]),
+      );
+      return { kind: "ok", sites: open, loginServers };
     },
   };
 }

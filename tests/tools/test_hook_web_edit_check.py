@@ -423,6 +423,7 @@ def test_가리키는_스킬과_절이_저장소에_있다() -> None:
     assert f"## {FOUND_SECTION}" in lines, skill
 
 
+@pytest.mark.repo_docs
 def test_티켓_폴더는_이_기능의_것이다() -> None:
     assert (REPO_ROOT / TICKETS / "09-web-edit-hook.md").is_file()
 

@@ -1,8 +1,8 @@
 """권한 표와 그 검사(`agent_os.http.permissions`). 표의 내용과 전수 검사는 실제 계약을 보고, 검사의
 동작은 표를 직접 넘긴 작은 앱으로 본다.
 
-실제 앱의 경로는 두 단계가 모두 가진 권한 넷만 요구해서 모자란 권한의 403 이 나지 않는다. 그래서
-검사 자체는 `manage_accounts` 를 요구하는 줄을 넣은 표로 따로 잰다.
+검사 자체(403 의 모양과 차례)는 실제 경로에 기대지 않고, `manage_accounts` 를 요구하는 줄을 넣은
+표를 넘긴 작은 앱으로 잰다.
 """
 
 from __future__ import annotations
@@ -56,7 +56,7 @@ def _operations() -> dict[str, tuple[str, str]]:
     return found
 
 
-def test_권한_이름은_여섯이고_단계마다_가진_권한이_명세와_같다() -> None:
+def test_권한_이름은_일곱이고_단계마다_가진_권한이_명세와_같다() -> None:
     assert {permission.value for permission in Permission} == {
         "view",
         "toggle_plugins",
@@ -64,10 +64,11 @@ def test_권한_이름은_여섯이고_단계마다_가진_권한이_명세와_�
         "decide",
         "manage_accounts",
         "manage_backups",
+        "manage_evaluations",
     }
     assert TIER_PERMISSIONS["system_admin"] == frozenset(Permission)
     admin = TIER_PERMISSIONS["admin"]
-    # 관리자는 시스템 관리자에게만 있는 둘(계정 관리, 백업 관리)을 뺀 넷을 가진다
+    # 관리자는 시스템 관리자에게만 있는 둘(계정 관리, 백업 관리)을 뺀 다섯을 가진다
     assert admin == frozenset(Permission) - {
         Permission.MANAGE_ACCOUNTS,
         Permission.MANAGE_BACKUPS,
@@ -122,6 +123,12 @@ def test_표의_값은_로그인_없이_연다와_로그인만_요구한다와_�
         ("delete_backup_schedule", Permission.MANAGE_BACKUPS),
         ("preview_backup_schedule", Permission.MANAGE_BACKUPS),
         ("get_backup_status", Permission.MANAGE_BACKUPS),
+        ("list_evaluation_sets", Permission.VIEW),
+        ("read_evaluation_set", Permission.VIEW),
+        ("create_evaluation_set", Permission.MANAGE_EVALUATIONS),
+        ("check_evaluation_set_file", Permission.MANAGE_EVALUATIONS),
+        ("update_evaluation_set", Permission.MANAGE_EVALUATIONS),
+        ("delete_evaluation_set", Permission.MANAGE_EVALUATIONS),
     ],
 )
 def test_명세의_권한_표_줄이_그대로_적혀_있다(operation_id: str, expected: Requirement) -> None:

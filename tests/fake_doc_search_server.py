@@ -69,6 +69,8 @@ UUIDv7이 아니라 호출마다 새 uuid4다. 실제 서버는 블록 모두를
   서버는 임베딩·리랭크 실패와 시간 제한에서 낸다).
 - `--empty-index`: 지식베이스에 현재 색인 판이 없을 때처럼 `search`가 빈 `results`를 내고,
   `get_document`의 조각 수가 0이다.
+- `--plain-search`: `search`의 결과 글이 JSON이 아니라 조각의 글 그대로이고 구조화한 결과는 비어
+  있다. 평가가 조각을 읽지 못하는 서버를 흉내 낸다.
 - `--text-max-chars N`: 전문 창의 상한이자 기본값(실제 서버의 `RAG_DOCUMENT_TEXT_MAX_CHARS`, 기본
   20000). 도구 설명 글의 수도 이 값으로 바뀐다.
 
@@ -598,6 +600,7 @@ class Mode:
     tool_cap: int | None = None
     search_down: bool = False
     empty_index: bool = False
+    plain_search: bool = False
     text_max_chars: int = DEFAULT_TEXT_MAX_CHARS
     calls: int = 0
 
@@ -710,6 +713,15 @@ def _search(
         raise RequestError(ErrorCode.INVALID_ARGUMENT)
     if knowledge_base not in (None, KNOWLEDGE_BASE):
         raise RequestError(ErrorCode.KNOWLEDGE_BASE_NOT_FOUND)
+    if MODE.plain_search:
+        # 글이 JSON이 아닌 검색 서버의 모양. 구조화한 결과는 빈 채로 둔다
+        empty = SearchOutput(
+            format_version=FORMAT_VERSION, knowledge_base=KNOWLEDGE_BASE, results=[]
+        )
+        return CallToolResult(
+            content=[TextContent(type="text", text=CHUNKS[0].block.text)],
+            structured_content=empty.model_dump(mode="json"),
+        )
     if MODE.empty_index:
         return _result(
             SearchOutput(format_version=FORMAT_VERSION, knowledge_base=KNOWLEDGE_BASE, results=[])
@@ -983,11 +995,13 @@ def main() -> None:
     parser.add_argument("--tool-cap", type=int)
     parser.add_argument("--search-down", action="store_true")
     parser.add_argument("--empty-index", action="store_true")
+    parser.add_argument("--plain-search", action="store_true")
     parser.add_argument("--text-max-chars", type=int, default=DEFAULT_TEXT_MAX_CHARS)
     options = parser.parse_args()
     MODE.tool_cap = options.tool_cap
     MODE.search_down = options.search_down
     MODE.empty_index = options.empty_index
+    MODE.plain_search = options.plain_search
     MODE.text_max_chars = options.text_max_chars
     server = build_server()
     uvicorn.run(

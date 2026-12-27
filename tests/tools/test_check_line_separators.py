@@ -242,6 +242,7 @@ def test_git_목록이_시간을_넘기면_예외로_멈춘다(
     assert seen == [CALL_TIMEOUT]
 
 
+@pytest.mark.repo_docs
 def test_이_저장소의_추적_파일에_날것_줄_구분_문자가_없다() -> None:
     assert main() == 0
 

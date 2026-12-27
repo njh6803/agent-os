@@ -317,6 +317,7 @@ def test_디렉터리_glob_과_파일_경로가_살아_있으면_통과한다(tm
     assert rules_with_dead_paths(tmp_path) == []
 
 
+@pytest.mark.repo_docs
 def test_이_저장소의_rules_paths_는_지금_다_살아_있다() -> None:
     assert rules_with_dead_paths() == []
 
@@ -539,6 +540,7 @@ def test_이백_한_줄이면_잡는다(tmp_path: Path) -> None:
     assert "201줄" in problems[0]
 
 
+@pytest.mark.repo_docs
 def test_이_저장소의_CLAUDE_md_는_지금_문제가_없다() -> None:
     assert claude_md_problems() == []
 
@@ -710,6 +712,7 @@ def test_HTML_주석_안의_at_은_rules_와_헌법에서도_임포트가_아니
     assert imports_outside_claude_md(tmp_path) == []
 
 
+@pytest.mark.repo_docs
 def test_이_저장소의_rules_와_헌법에는_at_임포트가_없다() -> None:
     assert imports_outside_claude_md() == []
 
@@ -759,6 +762,7 @@ def test_임포트_대상_파일이_없으면_그것부터_잡는다(tmp_path: P
     assert "principles.md" in problems[0]
 
 
+@pytest.mark.repo_docs
 def test_이_저장소의_임포트된_파일_경로는_지금_다_살아_있다() -> None:
     assert imported_files_with_dead_paths() == []
 
@@ -794,6 +798,7 @@ def test_node_modules_와_워크트리_아래의_지침_파일은_보지_않는�
     assert nested_instruction_files(tmp_path) == []
 
 
+@pytest.mark.repo_docs
 def test_이_저장소의_루트_밖에는_지침_파일이_없다() -> None:
     assert nested_instruction_files() == []
 

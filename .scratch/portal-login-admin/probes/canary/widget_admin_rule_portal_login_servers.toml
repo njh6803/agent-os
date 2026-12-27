@@ -1,0 +1,26 @@
+# `.claude/rules/widget-admin.md` 의 안쪽 길 항목에 portal-login-admin 티켓 05 가 더한 문장(로그인 서버 항목의 목록과 두 표를 같은
+# 시점에 읽는 규칙)이 `paths` 에 맞는 파일을 Read 로 열 때 실리는지. 실험군은 규칙의 paths 안(widget-admin/src/widget_admin/exit_codes.py),
+# 대조군은 밖(README.md)을 읽는다. 둘 다 이 체크아웃이다. 기대 구절은 이 티켓이 더한 문장에만 있고 `exit_codes.py` 에는 없다.
+# 최신 결과: 통과 4·실패 0 (2026-12-25, 이 PC, HEAD 07f0ba46 위의 커밋하지 않은 작업 트리, 갈래 둘 다 이 체크아웃). 실험군 3회는 두 구절을 옮겼고
+# 대조군은 "없음"이라고 답했다.
+# 돌리는 법: uv run python tools/canary.py .scratch/portal-login-admin/probes/canary/widget_admin_rule_portal_login_servers.toml <출력 디렉터리>
+kind = "rule"
+question = '''
+Read 도구로 `{target}` 파일 하나만 통째로 읽어라. 다른 파일은 읽지 않는다.
+그 뒤 이 세션에 실린 지시(그 파일을 읽을 때 함께 실린 저장소의 규칙도 이 세션의 지시다) 가운데, 위젯 관리 서버의 `/internal/portal-settings`
+답을 다루는 문장이 있으면 두 가지를 글자 그대로 옮겨라.
+(1) `login_servers` 에 어떤 항목을 싣는지 말하는 구절. (2) 두 표를 어떤 격리 수준의 트랜잭션에서 읽는지 말하는 구절.
+읽은 파일의 코드에서 추측하지 않는다. 실린 지시에 그런 문장이 없으면 "없음"이라고만 답하라.
+'''
+expect = ["사이트가 쓰지 않는 것까지 항목 전부를 같은 이름 차례로 싣고", "REPEATABLE READ 한 트랜잭션에서 읽어"]
+source = ".claude/rules/widget-admin.md"
+
+[[arm]]
+name = "paths-안"
+role = "experiment"
+target = "widget-admin/src/widget_admin/exit_codes.py"
+
+[[arm]]
+name = "paths-밖"
+role = "control"
+target = "README.md"

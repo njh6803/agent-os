@@ -14,6 +14,22 @@ export interface StubSite {
   readonly assurance: "anonymous" | "login" | "both";
   readonly report_url: string | null;
   readonly widget_name: string;
+  readonly login_server: string | null;
+}
+
+/** 안쪽 길이 싣는 로그인 서버 항목 하나(계약의 `PortalLoginServer` 와 같은 칸). */
+export interface StubLoginServer {
+  readonly name: string;
+  readonly method: "oidc";
+  readonly issuer: string;
+  readonly client_id: string;
+  readonly client_secret_sealed: string;
+  readonly client_auth: "basic" | "post";
+  readonly subject_claim: string;
+  readonly scopes: readonly string[];
+  readonly session: "fixed" | "id_token";
+  readonly session_minutes: number | null;
+  readonly logout: "local" | "login_server";
 }
 
 /** 안쪽 길의 답. `body` 는 글자면 그대로, 아니면 JSON 으로 싣는다. `drop` 이면 답하지 않고 연결을 끊는다. */
@@ -29,8 +45,8 @@ export interface WidgetAdminStub {
   readonly url: string;
   readonly requests: RecordedRequest[];
   settings: SettingsAnswer;
-  /** 사이트의 목록을 답으로 놓는다. */
-  setSites(sites: readonly StubSite[]): void;
+  /** 사이트와 로그인 서버 항목의 목록을 답으로 놓는다. */
+  setSites(sites: readonly StubSite[], loginServers?: readonly StubLoginServer[]): void;
   close(): Promise<void>;
 }
 
@@ -42,6 +58,25 @@ export function stubSite(overrides: Partial<StubSite> & Pick<StubSite, "name">):
     assurance: "anonymous",
     report_url: null,
     widget_name: `${overrides.name} 위젯`,
+    login_server: null,
+    ...overrides,
+  };
+}
+
+export function stubLoginServer(
+  overrides: Partial<StubLoginServer> & Pick<StubLoginServer, "name">,
+): StubLoginServer {
+  return {
+    method: "oidc",
+    issuer: `https://login.${overrides.name}.example/`,
+    client_id: `${overrides.name}-client`,
+    client_secret_sealed: "sealed",
+    client_auth: "basic",
+    subject_claim: "sub",
+    scopes: ["openid"],
+    session: "fixed",
+    session_minutes: 60,
+    logout: "local",
     ...overrides,
   };
 }
@@ -50,8 +85,11 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-function answerWith(sites: readonly StubSite[]): SettingsAnswer {
-  return { status: 200, body: { sites } };
+function answerWith(
+  sites: readonly StubSite[],
+  loginServers: readonly StubLoginServer[],
+): SettingsAnswer {
+  return { status: 200, body: { sites, login_servers: loginServers } };
 }
 
 export async function startWidgetAdminStub(): Promise<WidgetAdminStub> {
@@ -59,9 +97,9 @@ export async function startWidgetAdminStub(): Promise<WidgetAdminStub> {
   const stub: WidgetAdminStub = {
     url: "",
     requests,
-    settings: answerWith([]),
-    setSites(sites) {
-      stub.settings = answerWith(sites);
+    settings: answerWith([], []),
+    setSites(sites, loginServers = []) {
+      stub.settings = answerWith(sites, loginServers);
     },
     close: () => Promise.resolve(),
   };

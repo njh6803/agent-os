@@ -51,15 +51,36 @@ declare const 안쪽: InternalClient;
 type PortalSettings = Schemas["PortalSettings"];
 type PortalSite = Schemas["PortalSite"];
 
-// 담은 사이트마다 칸이 정확히 다섯이고 모두 늘 있다. 보고서 링크만 비어 있을 수 있고, 위젯의 이름은 비면 빈 글자다.
+// 담은 사이트마다 칸이 정확히 여섯이고 모두 늘 있다. 보고서 링크와 고른 로그인 서버 항목의 이름만 비어 있을 수 있고, 위젯의
+// 이름은 비면 빈 글자다.
 expectTypeOf<keyof PortalSite>().toEqualTypeOf<
-  "name" | "issuer" | "assurance" | "report_url" | "widget_name"
+  "name" | "issuer" | "assurance" | "report_url" | "widget_name" | "login_server"
 >();
 expectTypeOf<PortalSite>().toEqualTypeOf<Required<PortalSite>>();
 expectTypeOf<PortalSite["report_url"]>().toEqualTypeOf<string | null>();
+expectTypeOf<PortalSite["login_server"]>().toEqualTypeOf<string | null>();
 expectTypeOf<PortalSite["widget_name"]>().toEqualTypeOf<string>();
 expectTypeOf<PortalSite["assurance"]>().toEqualTypeOf<"anonymous" | "login" | "both">();
 expectTypeOf<PortalSettings["sites"]>().toEqualTypeOf<PortalSite[]>();
+
+// 로그인 서버 항목은 칸이 정확히 열하나이고 모두 늘 있다. 저장 번호와 바꾼 기록은 싣지 않는다.
+type PortalLoginServer = Schemas["PortalLoginServer"];
+expectTypeOf<keyof PortalLoginServer>().toEqualTypeOf<
+  | "name"
+  | "method"
+  | "issuer"
+  | "client_id"
+  | "client_secret_sealed"
+  | "client_auth"
+  | "subject_claim"
+  | "scopes"
+  | "session"
+  | "session_minutes"
+  | "logout"
+>();
+expectTypeOf<PortalLoginServer>().toEqualTypeOf<Required<PortalLoginServer>>();
+expectTypeOf<PortalLoginServer["session_minutes"]>().toEqualTypeOf<number | null>();
+expectTypeOf<PortalSettings["login_servers"]>().toEqualTypeOf<PortalLoginServer[]>();
 
 export async function 안쪽_클라이언트는_위젯_테스트_페이지_설정을_읽는다(): Promise<void> {
   const { data, error } = await 안쪽.GET("/internal/portal-settings");

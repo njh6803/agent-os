@@ -22,6 +22,7 @@ from collections.abc import Callable, Generator, Sequence
 from contextlib import AbstractContextManager, contextmanager
 from dataclasses import replace
 from pathlib import Path
+from typing import NamedTuple
 
 import pytest
 from tools.hook_worktree_skill_overrides import KEY_PREFIX as HOOK_KEY_PREFIX
@@ -430,6 +431,10 @@ def test_다시_만들_수_있는_무시된_것만_지나간다() -> None:
         "web/apps/widget/public/element.js",
         # 관리 화면의 Storybook 정적 빌드(admin-style 티켓 03)
         "web/apps/admin/storybook-static/",
+        # 위젯 시작 래퍼가 띄울 때마다 사이트 파일에서 새로 쓰는 값 파일과 위젯 관리 화면의
+        # Storybook 정적 빌드(harness 티켓 tidy-recreatable-widget-runtime-and-admin-ui-storybook)
+        "web/apps/widget/public/runtime.json",
+        "web/apps/widget-admin-ui/storybook-static/",
         ".claude/settings.local.json",
         # 2026-10-15 에 병합된 워크트리 다섯을 남긴 것들. 모두 루트 `.gitignore` 가 산출물·캐시라고
         # 적은 자리다
@@ -447,7 +452,24 @@ def test_다시_만들_수_없는_무시된_것을_돌려준다() -> None:
     """자리째로 보는 폴더와 파일은 같은 이름이 다른 자리에 있으면 다시 만들 수 없는 것이다. 플랜
     모드의 계획 파일은 세션의 계획 원문이라 산출물이 아니다. 접힌 폴더(`web/apps/widget/public/`)는
     그 안을 모르니 다시 만들 수 없는 것이다. 그래서 `gather` 가 git 의 접힘 없이 읽는다(대기열
-    464). 폴더 안의 항목은 그 이름으로만 본다. 조상 폴더로 접는 것은 `fold_ignored` 다."""
+    464). 폴더 안의 항목은 그 이름으로만 본다. 조상 폴더로 접는 것은 `fold_ignored` 다. 끝의
+    묶음은 값 파일과 위젯 관리 화면의 Storybook 빌드 자리의 이웃이다. 다른 앱의 같은 이름, 루트의
+    같은 이름, 같은 자리의 다른 종류(값 파일 자리의 폴더, 빌드 폴더 자리의 파일), 이름이 이어지는
+    옆 파일이다."""
+    neighbours = [
+        "web/apps/admin/public/runtime.json",
+        "web/apps/widget-admin-ui/public/runtime.json",
+        "runtime.json",
+        "web/apps/widget/public/runtime.json/",
+        "web/apps/widget/public/runtime.json/x",
+        "web/apps/widget/public/runtime.json.bak",
+        "web/apps/widget/public/runtime.jsonl",
+        "web/apps/widget-admin-ui/storybook-static",
+        "web/apps/widget-admin-ui/storybook-static.zip",
+        "web/apps/widget-admin-ui/storybook-staticx/",
+        "web/apps/portal/storybook-static/",
+        "storybook-static/",
+    ]
     entries = [
         ".env",
         "traces/",
@@ -467,6 +489,7 @@ def test_다시_만들_수_없는_무시된_것을_돌려준다() -> None:
         "notes/.gitignore",
         "web/apps/widget/public/fontsx/a.woff2",
         "web/apps/widget/public/element.js/x",
+        *neighbours,
     ]
     assert unrecreatable(entries, settings_same=True) == [
         ".env",
@@ -486,6 +509,7 @@ def test_다시_만들_수_없는_무시된_것을_돌려준다() -> None:
         "notes/.gitignore",
         "web/apps/widget/public/fontsx/a.woff2",
         "web/apps/widget/public/element.js/x",
+        *neighbours,
     ]
 
 
@@ -521,6 +545,9 @@ def test_무시된_항목을_가장_바깥의_다시_만들_수_있는_폴더로
         "web/apps/widget/public/fonts/a.woff2",
         ".venv/",
         "web/apps/widget/public/element.js",
+        "web/apps/widget/public/runtime.json",
+        "web/apps/widget-admin-ui/storybook-static/index.html",
+        "web/apps/widget-admin-ui/storybook-static/assets/a.js",
     ]
     assert fold_ignored(entries, _링크_없음, _추적_없음) == (
         ".grimp_cache/",
@@ -528,18 +555,23 @@ def test_무시된_항목을_가장_바깥의_다시_만들_수_있는_폴더로
         "web/apps/widget/public/fonts/",
         ".venv/",
         "web/apps/widget/public/element.js",
+        "web/apps/widget/public/runtime.json",
+        "web/apps/widget-admin-ui/storybook-static/",
     )
 
 
 def test_다시_만들_수_있는_폴더가_아닌_조상으로는_접지_않는다() -> None:
     """반박 시험. 조상 폴더는 다시 만들 수 있는 폴더의 이름이나 폴더 자리와 맞아야 하고, 이름이
-    비슷한 폴더와 파일 자리(끝에 `/` 가 없는 `element.js`)는 조상이 되지 않는다."""
+    비슷한 폴더와 파일 자리(끝에 `/` 가 없는 `element.js`·`runtime.json`)는 조상이 되지 않는다."""
     entries = [
         "a.grimp_cache/x.json",
         "x/.grimp_cache",
         "notes/.gitignore",
         "web/apps/widget/public/fontsx/a.woff2",
         "web/apps/widget/public/element.js/x",
+        "web/apps/widget/public/runtime.json/x",
+        "web/apps/widget-admin-ui/storybook-staticx/index.html",
+        "web/apps/portal/storybook-static/index.html",
     ]
     assert fold_ignored(entries, _링크_없음, _추적_없음) == tuple(entries)
 
@@ -2078,6 +2110,117 @@ def test_judge_는_등록_없는_폴더의_위젯_페이지_안_번들을_다시
     assert "web/apps/admin/public/element.js" in line
 
 
+def test_judge_와_remove_stray_는_등록_없는_폴더의_값_파일과_위젯_관리_화면_빌드를_지운다(
+    repo: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """harness 티켓 tidy-recreatable-widget-runtime-and-admin-ui-storybook. 워크트리 판정과 같은 두
+    자리(위젯 시작 래퍼가 띄울 때마다 새로 쓰는 값 파일, 위젯 관리 화면의 Storybook 정적 빌드)를
+    다시 만들 수 있는 것으로 본다."""
+    stray = _stray(repo)
+    values = stray / _WIDGET_PUBLIC / "runtime.json"
+    values.parent.mkdir(parents=True)
+    values.write_bytes(b'{"allowedOrigins":[],"requestChars":4000}')
+    built = stray / _ADMIN_UI_BUILD
+    (built / "assets").mkdir(parents=True)
+    (built / "index.html").write_bytes(b"<html>")
+    (built / "assets" / "a.js").write_bytes(b"x")
+    assert main(["judge"], cwd=repo, ops=_ops({})) == 0
+    assert _stray_line(capsys.readouterr().out).startswith("지운다")
+    assert main(["remove-stray", stray.as_posix()], cwd=repo, ops=_ops({})) == 0
+    assert not stray.exists()
+
+
+@pytest.mark.parametrize(
+    "relative",
+    [
+        "web/apps/admin/public/runtime.json",
+        "runtime.json",
+        "web/apps/widget/public/runtime.json/x.json",
+        "web/apps/widget/public/runtime.json.",
+        "web/apps/widget-admin-ui/storybook-static",
+        "web/apps/widget-admin-ui/storybook-static./index.html",
+        "web/apps/portal/storybook-static/index.html",
+    ],
+    ids=[
+        "다른_앱의_값_파일",
+        "루트의_값_파일",
+        "값_파일_자리의_폴더",
+        "끝에_점이_붙은_값_파일",
+        "빌드_폴더_자리의_파일",
+        "끝에_점이_붙은_빌드_폴더",
+        "다른_앱의_빌드_폴더",
+    ],
+)
+def test_judge_와_remove_stray_는_등록_없는_폴더의_두_자리의_이웃을_남긴다(
+    repo: Path, capsys: pytest.CaptureFixture[str], relative: str
+) -> None:
+    """반박 시험(`.claude/rules/tools.md`). 자리째로 본다. 다른 앱의 같은 이름, 루트의 같은 이름,
+    같은 자리의 다른 종류는 커밋에 없는 파일이다. 끝에 점이 붙은 이름은 윈도의 경로 정규화가 점
+    없는 이름으로 읽으므로(`long_path`), 진짜 값 파일이나 진짜 빌드 폴더와 나란히 두고 그 이름
+    그대로 찍히는지 본다. 윈도에서는 pytest 가 임시 폴더를 치울 때 그 이름을 지우지 못하므로 끝에서
+    걷는다."""
+    stray = _stray(repo)
+    target = stray / relative
+    dotted = [part for part in target.relative_to(stray).parents if part.name.endswith(".")]
+    os.makedirs(long_path(target.parent), exist_ok=True)
+    if relative.endswith("."):
+        (stray / relative[:-1]).write_bytes(b"{}")
+    for folder in dotted:
+        (stray / folder.parent / folder.name[:-1]).mkdir()
+        (stray / folder.parent / folder.name[:-1] / "index.html").write_bytes(b"<html>")
+    lost = "커밋에 없다\n".encode()
+    _쓴다(target, lost)
+    try:
+        assert main(["judge"], cwd=repo, ops=_ops({})) == 0
+        line = _stray_line(capsys.readouterr().out)
+        assert line.startswith("남긴다"), line
+        assert line.endswith(f"커밋에 없는 파일이 1개 있다: {relative}"), line
+        assert main(["remove-stray", stray.as_posix()], cwd=repo, ops=_ops({})) == 1
+        with open(long_path(target), "rb") as handle:
+            assert handle.read() == lost
+    finally:
+        if relative.endswith(".") or dotted:
+            os.unlink(long_path(target))
+        for folder in dotted:
+            os.rmdir(long_path(stray / folder))
+
+
+@pytest.mark.parametrize(
+    ("place", "action", "code"),
+    [
+        ("web/apps/widget-admin-ui/storybook-static", "지운다", 0),
+        ("web/apps/widget-admin-ui/storybook-static/assets", "지운다", 0),
+        ("web/apps/widget/public/runtime.json", "남긴다", 1),
+    ],
+    ids=["빌드_폴더_자리의_링크", "빌드_폴더_안의_링크", "값_파일_자리의_링크"],
+)
+def test_judge_와_remove_stray_는_두_자리에_놓인_링크의_바깥을_지우지_않는다(
+    repo: Path,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    place: str,
+    action: str,
+    code: int,
+) -> None:
+    """반박 시험(`.claude/rules/tools.md` 의 지우는 자리 안의 링크). 다시 만들 수 있는 폴더 자리의
+    링크는 들어가지 않고 링크만 지운다. 값 파일 자리는 파일 자리라 그곳의 폴더 링크는 다시 만들 수
+    있는 것이 아니고, 링크가 있는 폴더로 남는다. 어느 쪽이든 링크 바깥의 파일은 그대로다."""
+    stray = _stray(repo)
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "secret.txt").write_text("커밋에 없다", encoding="utf-8")
+    (stray / place).parent.mkdir(parents=True)
+    _link(stray / place, outside)
+    assert main(["judge"], cwd=repo, ops=_ops({})) == 0
+    line = _stray_line(capsys.readouterr().out)
+    assert line.startswith(action), line
+    if code == 1:
+        assert line.endswith(f"등록 없는 폴더에 링크가 있다: {place}"), line
+    assert main(["remove-stray", stray.as_posix()], cwd=repo, ops=_ops({})) == code
+    assert stray.exists() == (code == 1)
+    assert (outside / "secret.txt").read_text(encoding="utf-8") == "커밋에 없다"
+
+
 def test_judge_는_다른_브랜치에만_있는_내용도_커밋에_있는_것으로_본다(
     repo: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -2408,13 +2551,18 @@ def test_remove_는_무시된_것을_휴지통으로_옮긴_뒤_워크트리와_
 
 
 _WIDGET_PUBLIC = "web/apps/widget/public"
+_ADMIN_UI = "web/apps/widget-admin-ui"
+_ADMIN_UI_BUILD = f"{_ADMIN_UI}/storybook-static"
 
 
 def _위젯을_띄운_워크트리(repo: Path, name: str) -> tuple[Path, str]:
-    """위젯 시작 래퍼가 글꼴을 복사하고 페이지 안 번들을 지은 워크트리. 루트 `.gitignore` 처럼 그
-    둘만 앵커로 무시하고 `public/` 은 추적하지 않으며, 그 위 `web/apps/widget/` 은 추적한다."""
+    """위젯 시작 래퍼가 글꼴을 복사하고 페이지 안 번들을 짓고 값 파일을 쓴 워크트리. 루트
+    `.gitignore` 처럼 그 셋만 앵커로 무시하고 `public/` 은 추적하지 않으며, 그 위
+    `web/apps/widget/` 은 추적한다."""
     ignore = repo / ".gitignore"
-    rules = f"/{_WIDGET_PUBLIC}/fonts/\n/{_WIDGET_PUBLIC}/element.js\n"
+    rules = "".join(
+        f"/{_WIDGET_PUBLIC}/{entry}\n" for entry in ("fonts/", "element.js", "runtime.json")
+    )
     ignore.write_bytes(ignore.read_bytes() + rules.encode())
     (repo / "web" / "apps" / "widget").mkdir(parents=True)
     (repo / "web" / "apps" / "widget" / "package.json").write_bytes(b"{}\n")
@@ -2426,6 +2574,7 @@ def _위젯을_띄운_워크트리(repo: Path, name: str) -> tuple[Path, str]:
     (public / "fonts").mkdir(parents=True)
     (public / "fonts" / "a.woff2").write_bytes(b"font")
     (public / "element.js").write_bytes(b"bundle")
+    (public / "runtime.json").write_bytes(b'{"allowedOrigins":[],"requestChars":4000}')
     return path, head
 
 
@@ -2435,7 +2584,8 @@ def test_judge_와_remove_는_무시된_것만_든_미추적_폴더를_풀어_�
     """대기열 464. git 의 기본 `--ignored`(traditional)는 무시된 것만 든 미추적 폴더를 그 폴더로
     접어 찍어, 위젯을 띄운 병합된 워크트리 아홉이 `web/apps/widget/public/` 때문에 남았다(일지
     2026-10-26-01 "정리"). 첫 단언은 그 접힘이 이 git 에서 나는지(재려는 상황의 표지)다. 풀어 읽은
-    두 항목은 따로 휴지통으로 옮겨진다."""
+    세 항목은 따로 휴지통으로 옮겨진다. 값 파일(`runtime.json`)은 2026-12-22 에 병합된 워크트리
+    스물하나를 남긴 자리다(harness 티켓 tidy-recreatable-widget-runtime-and-admin-ui-storybook)."""
     path, head = _위젯을_띄운_워크트리(repo, "widget")
     folded = _git("status", "--porcelain", "--ignored", cwd=path).splitlines()
     assert f"!! {_WIDGET_PUBLIC}/" in folded, folded
@@ -2457,6 +2607,7 @@ def test_judge_와_remove_는_무시된_것만_든_미추적_폴더를_풀어_�
     public = "widget~~web%2Fapps%2Fwidget%2Fpublic"
     assert f"{public}%2Ffonts" in moved, moved
     assert f"{public}%2Felement.js" in moved, moved
+    assert f"{public}%2Fruntime.json" in moved, moved
 
 
 @pytest.mark.parametrize(
@@ -2483,6 +2634,280 @@ def test_judge_와_remove_는_풀어_본_폴더_안의_다시_만들_수_없는_
     assert main(["remove", path.as_posix(), "chore/widget", head], cwd=repo, ops=_ops(merged)) == 1
     assert (path / _WIDGET_PUBLIC / relative).exists()
     assert (path / _WIDGET_PUBLIC / "element.js").exists()
+    assert (path / _WIDGET_PUBLIC / "runtime.json").exists()
+
+
+def _두_앱을_추적하는_저장소(repo: Path, *extra_rules: str) -> None:
+    """루트 `.gitignore` 처럼 위젯 관리 화면의 Storybook 정적 빌드와 위젯의 값 파일을 앵커로
+    무시하고 두 앱 폴더를 추적한다. `extra_rules` 는 반박 시험이 더하는 무시 줄이다."""
+    ignore = repo / ".gitignore"
+    rules = [f"/{_ADMIN_UI_BUILD}/", f"/{_WIDGET_PUBLIC}/runtime.json", *extra_rules]
+    ignore.write_bytes(ignore.read_bytes() + "".join(f"{rule}\n" for rule in rules).encode())
+    for app in (_ADMIN_UI, "web/apps/widget"):
+        (repo / app).mkdir(parents=True)
+        (repo / app / "package.json").write_bytes(b"{}\n")
+    _git("add", ".", cwd=repo)
+    _git(*_IDENTITY, "commit", "-q", "-m", "앱", cwd=repo)
+    _git("update-ref", "refs/remotes/origin/main", "HEAD", cwd=repo)
+
+
+def _빌드를_짓는다(path: Path) -> None:
+    (path / _ADMIN_UI_BUILD / "assets").mkdir(parents=True)
+    (path / _ADMIN_UI_BUILD / "index.html").write_bytes(b"<html>")
+    (path / _ADMIN_UI_BUILD / "assets" / "a.js").write_bytes(b"x")
+
+
+def test_judge_와_remove_는_위젯_관리_화면의_Storybook_빌드만_든_워크트리를_지운다(
+    repo: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """harness 티켓 tidy-recreatable-widget-runtime-and-admin-ui-storybook. 2026-12-22 에 병합된
+    워크트리 다섯이 이 자리 때문에 남았다. 첫 단언은 git 이 그 폴더를 폴더째 무시된 것으로 찍는지
+    (재려는 상황의 표지)다."""
+    _두_앱을_추적하는_저장소(repo)
+    path, head = _add(repo, "adminui")
+    _빌드를_짓는다(path)
+    listed = _git("status", "--porcelain", "--ignored=matching", cwd=path).splitlines()
+    assert f"!! {_ADMIN_UI_BUILD}/" in listed, listed
+    merged = {"chore/adminui": frozenset({head})}
+    assert main(["judge"], cwd=repo, ops=_ops(merged)) == 0
+    line = next(line for line in capsys.readouterr().out.splitlines() if "/adminui" in line)
+    assert line.startswith("지운다"), line
+    moved: list[str] = []
+
+    def rename(src: str, dst: str) -> None:
+        if ".tidy-trash" in dst:
+            moved.append(Path(dst).name)
+        os.rename(src, dst)
+
+    ops = replace(_ops(merged), rename=rename)
+    assert main(["remove", path.as_posix(), "chore/adminui", head], cwd=repo, ops=ops) == 0
+    assert not path.exists()
+    assert _trash(repo) == []
+    assert "adminui~~web%2Fapps%2Fwidget-admin-ui%2Fstorybook-static" in moved, moved
+
+
+def test_judge_와_remove_는_값_파일과_빌드가_함께_든_워크트리를_지운다(
+    repo: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """2026-12-22 에 두 자리 때문에 함께 남은 워크트리(`09-site-register-and-delete`)의 꼴이다.
+    값 파일만 든 미추적 `public/` 과 폴더째 무시된 빌드가 한 워크트리에 있어도 워크트리째 지운다.
+    첫 두 단언은 git 이 두 자리를 따로 무시된 것으로 찍는지(재려는 상황의 표지)다."""
+    _두_앱을_추적하는_저장소(repo)
+    path, head = _add(repo, "bothwt")
+    _빌드를_짓는다(path)
+    values = path / _WIDGET_PUBLIC / "runtime.json"
+    values.parent.mkdir(parents=True)
+    values.write_bytes(b'{"allowedOrigins":[],"requestChars":4000}')
+    listed = _git("status", "--porcelain", "--ignored=matching", cwd=path).splitlines()
+    assert f"!! {_ADMIN_UI_BUILD}/" in listed, listed
+    assert f"!! {_WIDGET_PUBLIC}/runtime.json" in listed, listed
+    merged = {"chore/bothwt": frozenset({head})}
+    assert main(["judge"], cwd=repo, ops=_ops(merged)) == 0
+    line = next(line for line in capsys.readouterr().out.splitlines() if "/bothwt" in line)
+    assert line.startswith("지운다"), line
+    argv = ["remove", path.as_posix(), "chore/bothwt", head]
+    assert main(argv, cwd=repo, ops=_ops(merged)) == 0
+    assert not path.exists()
+    assert _trash(repo) == []
+
+
+@pytest.mark.parametrize(
+    ("rule", "relative", "reason"),
+    [
+        ("", f"{_ADMIN_UI}/notes.txt", "바뀐 파일이 있다"),
+        ("", f"{_WIDGET_PUBLIC}/notes.txt", "바뀐 파일이 있다"),
+        (
+            "/web/apps/portal/storybook-static/",
+            "web/apps/portal/storybook-static/index.html",
+            "다시 만들 수 없는 무시된 항목: web/apps/portal/storybook-static/",
+        ),
+        (
+            "/web/apps/admin/public/runtime.json",
+            "web/apps/admin/public/runtime.json",
+            "다시 만들 수 없는 무시된 항목: web/apps/admin/public/runtime.json",
+        ),
+        ("/runtime.json", "runtime.json", "다시 만들 수 없는 무시된 항목: runtime.json"),
+        (
+            "",
+            f"{_WIDGET_PUBLIC}/runtime.json/x.json",
+            f"다시 만들 수 없는 무시된 항목: {_WIDGET_PUBLIC}/runtime.json/",
+        ),
+        ("", _ADMIN_UI_BUILD, "바뀐 파일이 있다"),
+        ("", f"{_WIDGET_PUBLIC}/runtime.json.", "바뀐 파일이 있다"),
+        ("", f"{_ADMIN_UI_BUILD}./index.html", "바뀐 파일이 있다"),
+    ],
+    ids=[
+        "빌드_폴더_옆의_새_파일",
+        "값_파일_옆의_새_파일",
+        "무시된_다른_앱의_빌드_폴더",
+        "무시된_다른_앱의_값_파일",
+        "무시된_루트의_값_파일",
+        "값_파일_자리의_폴더",
+        "빌드_폴더_자리의_파일",
+        "끝에_점이_붙은_값_파일",
+        "끝에_점이_붙은_빌드_폴더",
+    ],
+)
+def test_judge_와_remove_는_두_자리의_이웃을_보고_남긴다(
+    repo: Path, capsys: pytest.CaptureFixture[str], rule: str, relative: str, reason: str
+) -> None:
+    """반박 시험(`.claude/rules/tools.md`). 두 자리를 다시 만들 수 있는 것으로 보아도 그 옆의
+    커밋하지 않은 파일, 무시됐지만 자리가 다른 같은 이름, 같은 자리의 다른 종류(값 파일 자리의 폴더,
+    빌드 폴더 자리의 파일)는 지나치지 않는다. 끝에 점이 붙은 이름은 윈도의 경로 정규화가 점 없는
+    이름으로 읽는 이웃이라 진짜 값 파일이나 진짜 빌드 폴더와 나란히 둔다. 윈도에서는 pytest 가 임시
+    폴더를 치울 때 그 이름을 지우지 못하므로 끝에서 걷는다. 남긴 워크트리에서는 값 파일과 빌드도
+    그대로다."""
+    _두_앱을_추적하는_저장소(repo, *([rule] if rule else []))
+    path, head = _add(repo, "nearwt")
+    values = path / _WIDGET_PUBLIC / "runtime.json"
+    target = path / relative
+    dotted = [part for part in target.relative_to(path).parents if part.name.endswith(".")]
+    lost = "커밋에 없다\n".encode()
+    if not relative.startswith(f"{_WIDGET_PUBLIC}/runtime.json/"):
+        values.parent.mkdir(parents=True, exist_ok=True)
+        values.write_bytes(b"{}")
+    if relative != _ADMIN_UI_BUILD:
+        _빌드를_짓는다(path)
+    os.makedirs(long_path(target.parent), exist_ok=True)
+    _쓴다(target, lost)
+    try:
+        merged = {"chore/nearwt": frozenset({head})}
+        assert main(["judge"], cwd=repo, ops=_ops(merged)) == 0
+        line = next(line for line in capsys.readouterr().out.splitlines() if "/nearwt" in line)
+        assert line.startswith("남긴다"), line
+        assert line.endswith(f" — {reason}"), line
+        argv = ["remove", path.as_posix(), "chore/nearwt", head]
+        assert main(argv, cwd=repo, ops=_ops(merged)) == 1
+        with open(long_path(target), "rb") as handle:
+            assert handle.read() == lost
+        assert values.exists()
+        if relative != _ADMIN_UI_BUILD:
+            assert (path / _ADMIN_UI_BUILD / "index.html").read_bytes() == b"<html>"
+    finally:
+        if relative.endswith(".") or dotted:
+            os.unlink(long_path(target))
+        for folder in dotted:
+            os.rmdir(long_path(path / folder))
+
+
+def test_judge_와_remove_는_빌드_폴더_안의_링크를_따라가지_않고_폴더째_지운다(
+    repo: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """반박 시험(`.claude/rules/tools.md` 의 지우는 자리 안의 링크). 빌드 폴더는 폴더째 무시된
+    것으로 찍혀 폴더째 휴지통으로 옮겨지고, 휴지통 지우기는 그 안의 링크를 따라가지 않는다. 링크
+    바깥의 파일은 그대로다."""
+    _두_앱을_추적하는_저장소(repo)
+    path, head = _add(repo, "innerwt")
+    _빌드를_짓는다(path)
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "secret.txt").write_text("커밋에 없다", encoding="utf-8")
+    _link(path / _ADMIN_UI_BUILD / "linked", outside)
+    merged = {"chore/innerwt": frozenset({head})}
+    assert main(["judge"], cwd=repo, ops=_ops(merged)) == 0
+    line = next(line for line in capsys.readouterr().out.splitlines() if "/innerwt" in line)
+    assert line.startswith("지운다"), line
+    argv = ["remove", path.as_posix(), "chore/innerwt", head]
+    assert main(argv, cwd=repo, ops=_ops(merged)) == 0
+    assert not path.exists()
+    assert _trash(repo) == []
+    assert (outside / "secret.txt").read_text(encoding="utf-8") == "커밋에 없다"
+
+
+def test_judge_와_remove_는_빌드_폴더에_추적_파일이_있으면_그_안의_무시된_것을_제_이름으로_본다(
+    repo: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """반박 시험(`.claude/rules/tools.md`). 무시된 빌드 폴더에 억지로 추적한 파일(`git add -f`)이
+    있으면 git 은 그 안의 무시된 항목을 하나씩 찍는다(첫 단언이 그 표지다). 폴더째 옮기면 추적
+    파일까지 옮겨 `git worktree remove` 가 막히므로 그 폴더로 접지 않고, 안의 항목은 제 이름으로
+    판정되어 남는다."""
+    _두_앱을_추적하는_저장소(repo)
+    path, _ = _add(repo, "pinnedwt")
+    _빌드를_짓는다(path)
+    (path / _ADMIN_UI_BUILD / "keep.txt").write_bytes(b"keep\n")
+    _git("add", "-f", f"{_ADMIN_UI_BUILD}/keep.txt", cwd=path)
+    _git(*_IDENTITY, "commit", "-m", "keep", cwd=path)
+    head = _git("rev-parse", "HEAD", cwd=path)
+    listed = _git("status", "--porcelain", "--ignored=matching", cwd=path).splitlines()
+    assert f"!! {_ADMIN_UI_BUILD}/index.html" in listed, listed
+    merged = {"chore/pinnedwt": frozenset({head})}
+    assert main(["judge"], cwd=repo, ops=_ops(merged)) == 0
+    line = next(line for line in capsys.readouterr().out.splitlines() if "/pinnedwt" in line)
+    assert line.startswith("남긴다"), line
+    assert f"다시 만들 수 없는 무시된 항목: {_ADMIN_UI_BUILD}/" in line, line
+    argv = ["remove", path.as_posix(), "chore/pinnedwt", head]
+    assert main(argv, cwd=repo, ops=_ops(merged)) == 1
+    assert (path / _ADMIN_UI_BUILD / "keep.txt").exists()
+    assert (path / _ADMIN_UI_BUILD / "index.html").exists()
+
+
+class _링크의_판정(NamedTuple):
+    """두 자리 가운데 하나에 놓인 링크를 git 이 찍는 줄(`listed`)과 그때 도구가 내는 판정."""
+
+    listed: str
+    action: str
+    suffix: str
+    code: int
+
+
+@pytest.mark.parametrize(
+    ("place", "windows", "others"),
+    [
+        (
+            _ADMIN_UI_BUILD,
+            _링크의_판정(f"!! {_ADMIN_UI_BUILD}/", "지운다", "", 0),
+            _링크의_판정(f"?? {_ADMIN_UI_BUILD}", "남긴다", " — 바뀐 파일이 있다", 1),
+        ),
+        (
+            f"{_WIDGET_PUBLIC}/runtime.json",
+            _링크의_판정(
+                f"!! {_WIDGET_PUBLIC}/runtime.json/",
+                "남긴다",
+                f" — 다시 만들 수 없는 무시된 항목: {_WIDGET_PUBLIC}/runtime.json/",
+                1,
+            ),
+            _링크의_판정(f"!! {_WIDGET_PUBLIC}/runtime.json", "지운다", "", 0),
+        ),
+    ],
+    ids=["빌드_폴더_자리의_링크", "값_파일_자리의_링크"],
+)
+def test_judge_와_remove_는_두_자리에_놓인_링크의_바깥을_옮기지도_지우지도_않는다(
+    repo: Path,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    place: str,
+    windows: _링크의_판정,
+    others: _링크의_판정,
+) -> None:
+    """반박 시험(`.claude/rules/tools.md` 의 지우는 자리 안의 링크). 윈도의 git 2.32 는 정션을
+    폴더로 본다. 빌드 폴더 자리의 정션은 폴더째 무시된 것으로 찍혀 링크만 옮겨지고, 값 파일 자리의
+    정션은 그 자리의 폴더라 다시 만들 수 없는 것으로 남는다. 리눅스의 git 은 심볼릭 링크를 폴더로
+    보지 않는다. 폴더만 맞는 빌드 폴더의 무시 줄은 그 링크에 맞지 않아 바뀐 파일로 남고, 값 파일
+    자리의 링크는 파일 자리로 무시되어 링크만 옮겨진다. 이미지는 값 파일 자리를 링크로 둔다
+    (widget-runtime-values 티켓 03). 어느 쪽이든 링크 바깥의 파일은 그대로다. 첫 단언은 git 이 그
+    링크를 찍은 줄(재려는 상황의 표지)이다. 리눅스 쪽 값은 이 PC(윈도)에서 돌리지 못했고 CI 의
+    리눅스 러너가 이 단언으로 본다."""
+    _두_앱을_추적하는_저장소(repo)
+    path, head = _add(repo, "placewt")
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "secret.txt").write_text("커밋에 없다", encoding="utf-8")
+    (path / place).parent.mkdir(parents=True, exist_ok=True)
+    _link(path / place, outside)
+    listed, action, suffix, code = windows if sys.platform == "win32" else others
+    printed = _git("status", "--porcelain", "--ignored=matching", cwd=path).splitlines()
+    assert listed in printed, printed
+    merged = {"chore/placewt": frozenset({head})}
+    assert main(["judge"], cwd=repo, ops=_ops(merged)) == 0
+    line = next(line for line in capsys.readouterr().out.splitlines() if "/placewt" in line)
+    assert line.startswith(action), line
+    assert line.endswith(suffix), line
+    argv = ["remove", path.as_posix(), "chore/placewt", head]
+    assert main(argv, cwd=repo, ops=_ops(merged)) == code
+    assert path.exists() == (code == 1)
+    assert _trash(repo) == []
+    assert sorted(p.name for p in outside.iterdir()) == ["secret.txt"]
+    assert (outside / "secret.txt").read_text(encoding="utf-8") == "커밋에 없다"
 
 
 @pytest.mark.parametrize(

@@ -251,7 +251,12 @@ class Price:
 # 1.25배, 1시간이 2배다. `claude-sonnet-5-5`의 캐시 읽기는 공식 가격표(2026-10-13)의 0.05배가
 # 아니라 Claude Code가 셈한 0.1배다(그 프로브의 README "2026-10-13 캐시 읽기 단가 대조").
 # `claude-haiku-5-5`는 프롬프트 10만 토큰 이하의 단가다. 웹 검색 요금은 표에 없다.
+# `claude-fable-5-2`·`claude-opus-5-6`·`claude-sonnet-5-6`은 공식 가격표(2026-12-22)의 값이고
+# Claude Code의 셈과는 대 보지 않았다. 옛 판의 줄은 지난 세션의 기록을 셈하려고 남긴다.
 PRICES: dict[str, Price] = {
+    "claude-fable-5-2": Price(8.0, 40.0, 0.20),
+    "claude-opus-5-6": Price(4.0, 20.0, 0.20),
+    "claude-sonnet-5-6": Price(2.0, 10.0, 0.10),
     "claude-opus-5-5": Price(4.0, 20.0, 0.20),
     "claude-fable-5-1": Price(10.0, 50.0, 0.25),
     "claude-sonnet-5-5": Price(2.0, 10.0, 0.20),

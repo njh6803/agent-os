@@ -20,17 +20,23 @@ pnpm -C web verify
 
 ```
 src/agent_os/
-  main.py          진입점. run·resume → channel, serve → server, migrate → adapters/postgres. 어댑터를 조립해 넘긴다
+  main.py          진입점. run·resume → channel, serve → server, worker → worker, migrate → adapters/postgres. 어댑터를 조립해 넘긴다
   server.py        HTTP 표면의 조립 층. create_app() 하나. 전역 app을 두지 않는다
   sdk/             플러그인이 import하는 유일한 표면. 이벤트, 매니페스트, BaseAgent
   core/            런타임, 로더, 루프, 재생, 포트 선언
-  channel/cli/     실행을 일으키는 면. run·resume·migrate 와 명령 셋의 인자
+  channel/cli/     실행을 일으키는 면. run·resume·migrate 와 명령들의 인자
   channel/http/    실행을 일으키는 면. router(운영자 채널 /runs 와 두 접두사의 조립), end_user(최종 사용자 면
                    /end-user 의 시작·결정·구독·이어 가기), items(최종 사용자 항목과 투영), bodies(두 면의
                    요청 본문),
                    runs(실행을 앱의 수명에 묶는 것과 실행 중 목록, 연결마다의 백로그),
                    limits(최종 사용자 경로의 상한. 기본값 일곱과 셈)
-  admin/           구성을 바꾸고 관찰하는 면. http(라우터와 관리의 응답 모델), traces(목록과 상세의 모양)
+  admin/           구성을 바꾸고 관찰하는 면. http(라우터와 관리의 응답 모델), traces(목록과 상세의 모양),
+                   evaluation_sets(평가 세트의 경로), evaluations(평가를 시작하고 읽는 경로)
+  evaluation/      에이전트 평가의 규칙과 포트(ADR 0069). content(세트의 내용과 그 규칙),
+                   set_file(파일 검사), set_admin(만들기·저장·지우기의 판정), run_admin(평가를
+                   시작하고 읽는 판정), retrieval(검색 적중), slots(남은 자리), measures(호출 수와
+                   토큰), store(저장소 포트), ports(실행의 트레이스와 worker 잠금 포트)
+  worker/          줄에 선 평가를 하나씩 돌리는 앱(`agent-os worker`). runner
   http/            채널과 관리가 같이 쓰는 HTTP 배관. errors(봉투와 면별 상태 코드 표), routes(에러 문서와 verbatim),
                    auth(fail-closed 인증. 운영자 로그인 쿠키와 사이트가 서명한 토큰), sites(사이트 목록과 서명 토큰 검증),
                    cors(최종 사용자 접두사에만 거는 CORS), paths(접두사 비교)
@@ -124,8 +130,11 @@ web/               pnpm 워크스페이스(Node 24, TypeScript 5.9). 파이썬�
                    없으면 뜨지 않고, 관리 화면 주소와 위젯 테스트 페이지 주소는 없으면 현재 화면과 같은 이름으로 짓는다. 빌드는 자리표시
                    주소로 굳히고 `start` 때 그 굳은 표를 상류만 바꾼 사본으로 바꾼다), lib/start-values.ts·links.ts(시작 값 읽기와 링크 짓기),
                    components/pages/(WidgetAdminScreen 은 요청마다 시작 값을 읽고, HomePage 는 첫 화면의 계정 이름 한 줄이나
-                   로그인하지 않았다는 한 줄), api/operator·hooks/(운영자 계정 조회, 시작 값과 링크), e2e/·playwright.config.ts
-                   (실제 serve·위젯 관리 서버·이 앱을 띄워 화면 사례 둘과 중계 사례 셋을 보는 e2e. 준비의 몸통은 packages/e2e-stack)
+                   로그인하지 않았다는 한 줄), api/operator·hooks/(운영자 계정 조회, 시작 값과 링크). 사이트의 화면과 로그인 서버의
+                   목록·등록·항목 화면(`/login-servers`, `/new-login-server`, `/login-servers/<이름>`)이 있고, 사이트마다 등록해 둔
+                   로그인 서버 하나를 고른다. e2e/·playwright.config.ts(실제 serve·위젯 관리 서버·이 앱을 띄운다. 중계와 저장을
+                   보고, 사이트 등록에서 위젯 테스트 페이지까지, 로그인 서버 등록에서 사이트 고르기까지를 끝까지 간다. 준비의
+                   몸통은 packages/e2e-stack)
 docs/
   constitution/    헌법 (principles, tech, operations)
   adr/  agents/  journal/
@@ -172,7 +181,7 @@ pnpm -C web/apps/admin start       # http://127.0.0.1:3000
 
 ## 위젯 관리 서버
 
-위젯 관리 서버(`widget-admin/`)는 위젯 설정을 자기 PostgreSQL에 두고 위젯이 토큰 없이 읽게 한다(ADR 0064). 명령은 `serve`, `migrate`, `backup`(`create`와 `list`와 `restore`, ADR 0068)이다. 단독 배포에서는 이미지 `agent-os-widget-admin`과 전용 PostgreSQL이 compose에 함께 오르고, 프록시가 `/widget-settings/` 한 경로만 밖에 낸다. 개발 PC에서는 Agent OS와 같은 테스트 컨테이너에 데이터베이스 하나를 더 만들어 쓴다.
+위젯 관리 서버(`widget-admin/`)는 위젯 설정을 자기 PostgreSQL에 두고 위젯이 토큰 없이 읽게 한다(ADR 0064). 운영자는 위젯 관리 화면에서 회사의 로그인 서버(OIDC)를 이름 붙여 등록해 두고 사이트마다 하나를 고른다. 로그인 서버의 비밀 값(Client Secret)은 위젯 테스트 페이지 서버가 암호화한 글로만 저장한다(ADR 0070). 명령은 `serve`, `migrate`, `backup`(`create`와 `list`와 `restore`, ADR 0068)이다. 단독 배포에서는 이미지 `agent-os-widget-admin`과 전용 PostgreSQL이 compose에 함께 오르고, 프록시가 `/widget-settings/` 한 경로만 밖에 낸다. 개발 PC에서는 Agent OS와 같은 테스트 컨테이너에 데이터베이스 하나를 더 만들어 쓴다.
 
 ```bash
 # 연결 문자열은 환경 변수 WIDGET_ADMIN_DATABASE_URL 로만 받는다. 비밀번호가 들어 있어 명령줄 인자로 받지 않는다.

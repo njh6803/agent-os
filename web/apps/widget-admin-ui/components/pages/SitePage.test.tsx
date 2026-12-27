@@ -2,11 +2,12 @@
 // 저장이 되지 못한 까닭의 표시는 `SitePage.failure.test.tsx`, 바뀐 채 떠날 때의 확인은 `SitePage.leave.test.tsx` 가 본다. 여기서는
 // 양식이 그대로 남고 칸이 풀리는 것까지만 본다.
 
-import { screen, waitFor, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
+import { type Cache, SWRConfig } from "swr";
 import { describe, expect, test } from "vitest";
 import { StartValuesProvider } from "../../hooks/links";
-import { envelope, network } from "../../testing/network";
+import { envelope, network, operatorPath } from "../../testing/network";
 import { renderPage } from "../../testing/render";
 import { siteFixture } from "../../testing/site";
 import {
@@ -111,6 +112,36 @@ describe("처음 열면", () => {
     );
 
     expect(await screen.findByText("이 이름의 사이트가 없다.")).toBeTruthy();
+  });
+
+  test("다른 사이트의 화면으로 바뀌면 앞 사이트의 값을 보이지 않고 불러오는 중이 선다", async () => {
+    serveSite();
+    let reads = 0;
+    network.use(
+      http.get(operatorPath("/sites/intranet"), () => {
+        reads += 1;
+        return new Promise<Response>(() => {});
+      }),
+    );
+    const cache: Cache = new Map();
+    const config = { provider: () => cache };
+    const page = (name: string) => (
+      <SWRConfig value={config}>
+        <StartValuesProvider values={VALUES}>
+          <SitePage name={name} />
+        </StartValuesProvider>
+      </SWRConfig>
+    );
+    const view = render(page("help-center"));
+    await screen.findByRole("heading", { name: "help-center" });
+
+    view.rerender(page("intranet"));
+
+    expect(screen.queryByRole("heading", { name: "help-center" })).toBeNull();
+    expect(screen.getByRole("status").textContent).toBe("사이트를 불러오는 중이다.");
+    await waitFor(() => {
+      expect(reads).toBe(1);
+    });
   });
 });
 
@@ -535,6 +566,26 @@ describe("저장은", () => {
       mode: null,
       example_questions: ["주문한 상품은 언제 오나요?", "환불은 어떻게 신청하나요?"],
     });
+  });
+
+  test("로그인 서버를 가리키는 사이트에서 다른 칸을 고쳐 저장해도 그 값이 남고 바뀐 칸에 들지 않는다", async () => {
+    serveSite(siteFixture({ login_server: "corp" }));
+    const bodies = serveSave(() =>
+      HttpResponse.json(siteFixture({ login_server: "corp", save_number: "8" })),
+    );
+    const user = await openSite();
+    await user.click(tab("글"));
+    await user.type(screen.getByRole("textbox", { name: /^소개 한 줄/ }), "!");
+
+    expect(
+      within(screen.getByRole("group", { name: "저장" })).getByText("바뀐 칸 1개"),
+    ).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "저장" }));
+
+    await waitFor(() => {
+      expect(bodies).toHaveLength(1);
+    });
+    expect(bodies[0]).toMatchObject({ login_server: "corp" });
   });
 
   test("보내는 동안 칸의 값을 바꾸지 못하고 두 단추가 막히며 포커스가 저장에 남는다", async () => {

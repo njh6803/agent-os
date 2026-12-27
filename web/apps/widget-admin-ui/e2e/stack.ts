@@ -16,8 +16,9 @@
  * - 위젯 관리 서버는 위젯 테스트 페이지 서버에, 위젯 테스트 페이지는 위젯 관리 서버에 서로 묻는다. 둘 다 요청 때 묻고 뜰 때는
  *   상대가 없어도 되므로, 위젯 테스트 페이지의 포트를 먼저 골라 위젯 관리 서버에 알려 주고 띄운다.
  * - 위젯 Next 는 미끼 사이트 파일로 빌드하고 진짜 사이트 파일로 띄운다. 빌드는 사이트 파일을 읽지 않고 허용 출처는 띄울 때 받는다
- *   (위젯 테스트 페이지 e2e 의 준비와 같다). 사이트 파일에는 발급자 하나가 든다. 끝까지 가는 시험이 그 발급자로 첫 사이트를
- *   등록하고, 파일에 없는 발급자로 둘째 사이트를 등록해 열리지 않음을 본다.
+ *   (위젯 테스트 페이지 e2e 의 준비와 같다). 사이트 파일에는 발급자 둘이 든다. 끝까지 가는 시험이 첫 발급자(`ISSUER`)로 첫
+ *   사이트를 등록하고, 파일에 없는 발급자로 둘째 사이트를 등록해 열리지 않음을 본다. 로그인 서버 시험은 둘째 발급자
+ *   (`LOGIN_SITE_ISSUER`)로 사이트를 등록해, 사이트가 로그인 서버를 고르면 테스트 페이지가 여는 것까지 본다.
  * - 거두는 것은 `kill()` 이다. 앱의 시작 래퍼는 next CLI 를 같은 프로세스에서 부르고 `next start` 는 서버를 자식으로 띄우지
  *   않는다. 중계는 이 프로세스 안의 서버라 닫는다.
  */
@@ -53,6 +54,7 @@ import {
   ACCOUNT_PASSWORD_ENV,
   ADMIN_URL_ENV,
   APP_URL_ENV,
+  LOGIN_SITE_ISSUER,
   PORTAL_ORIGIN_ENV,
   PYTHON_ENV,
   SERVE_URL_ENV,
@@ -101,10 +103,15 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
     const gates = join(stack.work, "gates");
     mkdirSync(gates);
     writeFixturePlugins(plugins, python, MCP_FIXTURE_SERVER, gates);
-    // `serve` 는 사이트 파일이 있어야 뜬다. 사이트 하나(발급자 `ISSUER`)가 들고 허용 출처는 방문자용 주소다.
+    // `serve` 는 사이트 파일이 있어야 뜬다. 발급자 둘(`ISSUER` 와 `LOGIN_SITE_ISSUER`)이 들고 허용 출처는 방문자용 주소다.
     const key = siteKey();
     const siteFile = join(stack.work, "sites.toml");
-    writeFileSync(siteFile, siteFileToml(portalOrigin, key.publicPem, [...AGENTS]));
+    writeFileSync(
+      siteFile,
+      siteFileToml(portalOrigin, key.publicPem, [...AGENTS], {
+        extraIssuers: [LOGIN_SITE_ISSUER],
+      }),
+    );
 
     // `serve` 는 표의 판이 맞는 데이터베이스가 있어야 뜬다. 이 준비만의 데이터베이스를 만들어 표를 올리고 계정을 만든다.
     const databaseUrl = prepareDatabase(stack, python);

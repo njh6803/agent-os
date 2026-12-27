@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>파일 올리기</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/agent-os/styles.css">
+<link rel="stylesheet" href="ds/agent-os/fonts/fonts.css">
+<link rel="stylesheet" href="ds/agent-os/_ds_bundle.css">
+<script src="ds/agent-os/_ds_bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:var(--accent)}a:hover{color:var(--text)}
+</style>
+</helmet>
+<div data-theme="nokcheong" data-mode="light" style="box-sizing: border-box; min-height: 100vh; padding: var(--spacing-8); display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--spacing-8); background: var(--bg); color: var(--text); font-family: var(--sans);"><div class="flex flex-col gap-3" style="width: 560px; flex-shrink: 0;"><p class="text-body text-text-muted" style="margin: 0;">(가) 파일을 골랐다</p><div class="shadow-float rounded-l flex flex-col gap-4" style="box-sizing: border-box; width: 100%; padding: var(--spacing-6); background: var(--bg-raised); border: 1px solid var(--border); color: var(--text); font-family: var(--sans);">
+<div class="flex flex-col gap-2"><h2 id="uo" style="margin: 0; font-size: var(--text-title); line-height: var(--text-title--line-height); font-weight: var(--text-title--font-weight);">파일 올리기</h2></div>
+<div class="flex flex-col gap-4"><div class="flex flex-col gap-1"><span class="text-body font-medium">평가 세트 파일</span><div class="flex flex-wrap items-center gap-3"><x-import component-from-global-scope="AgentOsUi.Button" variant="secondary">다른 파일 고르기</x-import><span class="font-mono text-mono">public-docs.jsonl</span></div></div><div class="flex flex-col gap-1"><label for="up-to" class="text-body font-medium">어디에 넣을까</label><select id="up-to" class="block w-full min-w-0 rounded-m border h-control px-3 text-body border-border-control bg-bg-raised text-text" style="font-family: var(--sans);"><option selected>공개 문서 질문의 새 판</option><option>새 평가 세트</option></select></div><section class="flex flex-col gap-2"><h3 class="text-body font-semibold" style="margin: 0;">미리 보기</h3><p class="text-body" style="margin: 0;">항목 155개, 판정 기준 50개. 앞의 3개만 보인다.</p><table aria-label="파일의 앞 항목" class="w-full text-table" style="border-collapse: separate; border-spacing: 0; overflow: clip; table-layout: fixed;">
+<thead><tr>
+<th scope="col" class="text-small font-medium text-text-muted" style="width: 17%; height: var(--row-h); padding: 0 var(--spacing-3); text-align: left; border-bottom: 1px solid var(--border);">항목</th>
+<th scope="col" class="text-small font-medium text-text-muted" style="width: 60%; height: var(--row-h); padding: 0 var(--spacing-3); text-align: left; border-bottom: 1px solid var(--border);">질문</th>
+<th scope="col" class="text-small font-medium text-text-muted" style="width: 23%; height: var(--row-h); padding: 0 var(--spacing-3); text-align: left; border-bottom: 1px solid var(--border);">유형</th>
+</tr></thead><tbody>
+<tr>
+<th scope="row" class="font-regular" style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);"><span class="font-mono text-mono">priv-01</span></th>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);"><span title="열네 살이 채 안 된 어린이의 정보를 동의에 기대어 처리해야 할 때, 누구에게 동의를 받고 무엇까지 확인해야 하나요?" style="display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">열네 살이 채 안 된 어린이의 정보를 동의에 기대어 처리해야 할 때, 누구에게 동의를 받고 무엇까지 확인해야 하나요?</span></td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);">개인정보</td>
+</tr>
+<tr>
+<th scope="row" class="font-regular" style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);"><span class="font-mono text-mono">priv-02</span></th>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);"><span title="회사 약관 같은 계약서와 공개된 처리방침의 서술이 서로 다를 때 어느 쪽을 따라야 하나요?" style="display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">회사 약관 같은 계약서와 공개된 처리방침의 서술이 서로 다를 때 어느 쪽을 따라야 하나요?</span></td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);">개인정보</td>
+</tr>
+<tr>
+<th scope="row" class="font-regular" style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);"><span class="font-mono text-mono">priv-09</span></th>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);"><span title="하드디스크 같은 저장장치의 내용을 자기장으로 지워 버리는 장비를 쓰는 것도 허용되는 파기 방법인가요?" style="display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">하드디스크 같은 저장장치의 내용을 자기장으로 지워 버리는 장비를 쓰는 것도 허용되는 파기 방법인가요?</span></td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);">개인정보</td>
+</tr>
+</tbody></table></section><p class="text-small text-text-muted" style="margin: 0;">읽는 법과 판정 지시문은 판 3의 것을 그대로 쓴다.</p></div>
+<div class="flex gap-2" style="justify-content: flex-end;"><x-import component-from-global-scope="AgentOsUi.Button" variant="secondary">취소</x-import><x-import component-from-global-scope="AgentOsUi.Button" variant="primary">판 4로 저장</x-import></div>
+</div></div><div class="flex flex-col gap-3" style="width: 560px; flex-shrink: 0;"><p class="text-body text-text-muted" style="margin: 0;">(나) 틀린 줄이 있는 파일을 골랐다</p><div class="shadow-float rounded-l flex flex-col gap-4" style="box-sizing: border-box; width: 100%; padding: var(--spacing-6); background: var(--bg-raised); border: 1px solid var(--border); color: var(--text); font-family: var(--sans);">
+<div class="flex flex-col gap-2"><h2 id="ub" style="margin: 0; font-size: var(--text-title); line-height: var(--text-title--line-height); font-weight: var(--text-title--font-weight);">파일 올리기</h2></div>
+<div class="flex flex-col gap-4"><x-import component-from-global-scope="AgentOsUi.Alert" tone="danger" title="파일을 올리지 않았다">틀린 줄이 3개 있다. 파일을 고쳐 다시 고른다. 맞는 줄만 따로 저장하지 않는다.</x-import><div class="flex flex-col gap-1"><span class="text-body font-medium">평가 세트 파일</span><div class="flex flex-wrap items-center gap-3"><x-import component-from-global-scope="AgentOsUi.Button" variant="secondary">다른 파일 고르기</x-import><span class="font-mono text-mono">public-docs.jsonl</span></div></div><table aria-label="틀린 줄" class="w-full text-table" style="border-collapse: separate; border-spacing: 0; overflow: clip; table-layout: fixed;">
+<thead><tr>
+<th scope="col" class="text-small font-medium text-text-muted" style="width: 12%; height: var(--row-h); padding: 0 var(--spacing-3); text-align: right; border-bottom: 1px solid var(--border);">줄</th>
+<th scope="col" class="text-small font-medium text-text-muted" style="width: 24%; height: var(--row-h); padding: 0 var(--spacing-3); text-align: left; border-bottom: 1px solid var(--border);">칸</th>
+<th scope="col" class="text-small font-medium text-text-muted" style="width: 64%; height: var(--row-h); padding: 0 var(--spacing-3); text-align: left; border-bottom: 1px solid var(--border);">까닭</th>
+</tr></thead><tbody>
+<tr>
+<th scope="row" class="font-regular" style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: right; vertical-align: middle; border-bottom: 1px solid var(--border);"><span class="font-mono text-mono">12</span></th>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);">판정 기준</td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);">비어 있다. 요지를 적거나 칸을 지운다.</td>
+</tr>
+<tr>
+<th scope="row" class="font-regular" style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: right; vertical-align: middle; border-bottom: 1px solid var(--border);"><span class="font-mono text-mono">48</span></th>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);">항목 번호</td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);"><span class="font-mono text-mono">priv-09</span>가 <span class="font-mono text-mono">3</span>번째 줄에도 있다.</td>
+</tr>
+<tr>
+<th scope="row" class="font-regular" style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: right; vertical-align: middle; border-bottom: 1px solid var(--border);"><span class="font-mono text-mono">131</span></th>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);">문서 근거</td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);">문서의 이름이 없다.</td>
+</tr>
+</tbody></table></div>
+<div class="flex gap-2" style="justify-content: flex-end;"><x-import component-from-global-scope="AgentOsUi.Button" variant="secondary">취소</x-import><x-import component-from-global-scope="AgentOsUi.Button" variant="primary" disabled="{{yes}}">판 4로 저장</x-import></div>
+</div></div></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 1216, "height": 700}}'>
+class Component extends DCLogic {
+renderVals() {
+return { yes: true };
+}
+}
+</script>
+</body>
+</html>

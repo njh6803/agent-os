@@ -37,6 +37,7 @@ from tests.fake_accounts import LOGIN_KEY, UnusedAccounts, operator_cookie
 from tests.fake_backups import BACKUP_INPUTS, FakeBackups, FakeFile, UnusedBackups
 from tests.fake_checks import UnusedToolChecks
 from tests.fake_database import FakeDatabase
+from tests.fake_evaluations import UnusedEvaluations, UnusedWorkerLock
 from tests.fake_models import DEFAULT_MODEL, FakeModels
 from tests.fake_schedules import FakeScheduleRow, FakeSchedules
 from tests.signing import (
@@ -527,6 +528,8 @@ def _admin_app(
         backups=backups or UnusedBackups(),
         backup_inputs=BACKUP_INPUTS,
         schedules=schedules or FakeSchedules(),
+        evaluations=UnusedEvaluations(),
+        worker_lock=UnusedWorkerLock(),
         sleep=anyio.sleep,
     )
 

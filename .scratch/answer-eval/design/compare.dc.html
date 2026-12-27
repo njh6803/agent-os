@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>평가 둘 견주기</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/agent-os/styles.css">
+<link rel="stylesheet" href="ds/agent-os/fonts/fonts.css">
+<link rel="stylesheet" href="ds/agent-os/_ds_bundle.css">
+<script src="ds/agent-os/_ds_bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:var(--accent)}a:hover{color:var(--text)}
+</style>
+</helmet>
+<div data-theme="nokcheong" data-mode="light" style="position: relative; min-height: 100vh; display: flex; flex-wrap: wrap; background: var(--bg); color: var(--text); font-family: var(--sans);">
+<dc-import name="ui-nav" mode="light" role="admin" hint-size="256px,1640px"></dc-import>
+<main style="flex: 999 1 560px; min-width: 0; box-sizing: border-box; padding: var(--spacing-8);">
+<div style="max-width: 1040px; display: flex; flex-direction: column; gap: var(--spacing-6);">
+<div class="flex flex-col gap-3">
+<a href="#" class="text-body" style="align-self: flex-start;">평가</a>
+<header class="flex items-start justify-between gap-4">
+<div class="flex flex-col gap-1 min-w-0">
+<h1 style="margin: 0; font-size: var(--text-title); line-height: var(--text-title--line-height); font-weight: var(--text-title--font-weight);">평가 둘 견주기</h1>
+<p class="text-body text-text-muted" style="margin: 0; max-width: 620px;">같은 평가 세트를 돌린 평가 둘의 숫자와 항목을 나란히 놓는다.</p>
+</div>
+<div class="flex flex-wrap items-center gap-2 shrink-0"><x-import component-from-global-scope="AgentOsUi.Button" variant="secondary">둘을 바꾸기</x-import><x-import component-from-global-scope="AgentOsUi.Button" variant="secondary">내려받기</x-import></div></header>
+</div><div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--spacing-4);"><div class="flex flex-col gap-1"><label for="c-a" class="text-body font-medium">견줄 평가</label><select id="c-a" class="block w-full min-w-0 rounded-m border h-control px-3 text-body border-border-control bg-bg-raised text-text" style="font-family: var(--sans);"><option selected>2026-12-22 16:04, 공개 문서 질문 판 3, gpt-oss-20b</option></select></div><div class="flex flex-col gap-1"><label for="c-b" class="text-body font-medium">기준</label><select id="c-b" class="block w-full min-w-0 rounded-m border h-control px-3 text-body border-border-control bg-bg-raised text-text" style="font-family: var(--sans);"><option selected>2026-12-21 14:20, 공개 문서 질문 판 3, claude-opus-5</option></select></div></div><x-import component-from-global-scope="AgentOsUi.Alert" tone="info" title="판정이 17개 남았다">gpt-oss-20b의 정답률은 확정한 32개만 센 값이다. 남은 판정을 마치면 바뀐다.</x-import><table aria-label="숫자" class="w-full text-table" style="border-collapse: separate; border-spacing: 0; overflow: clip; table-layout: fixed;">
+<thead><tr>
+<th scope="col" class="text-small font-medium text-text-muted" style="width: 28%; height: var(--row-h); padding: 0 var(--spacing-3); text-align: left; border-bottom: 1px solid var(--border);">숫자</th>
+<th scope="col" class="text-small font-medium text-text-muted" style="width: 24%; height: var(--row-h); padding: 0 var(--spacing-3); text-align: left; border-bottom: 1px solid var(--border);">gpt-oss-20b</th>
+<th scope="col" class="text-small font-medium text-text-muted" style="width: 24%; height: var(--row-h); padding: 0 var(--spacing-3); text-align: left; border-bottom: 1px solid var(--border);">기준 claude-opus-5</th>
+<th scope="col" class="text-small font-medium text-text-muted" style="width: 24%; height: var(--row-h); padding: 0 var(--spacing-3); text-align: left; border-bottom: 1px solid var(--border);">기준과의 차이</th>
+</tr></thead><tbody>
+<tr>
+<th scope="row" class="font-regular" style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);">정답률</th>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);"><span class="font-mono text-mono font-medium">78%</span> <span class="text-text-muted">25 / 32</span></td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);"><span class="font-mono text-mono font-medium">92%</span> <span class="text-text-muted">46 / 50</span></td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);">14%p 낮다</td>
+</tr>
+<tr>
+<th scope="row" class="font-regular" style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);">검색 적중</th>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);"><span class="font-mono text-mono font-medium">88%</span> <span class="text-text-muted">132 / 150</span></td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);"><span class="font-mono text-mono font-medium">93%</span> <span class="text-text-muted">143 / 154</span></td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);">5%p 낮다</td>
+</tr>
+<tr>
+<th scope="row" class="font-regular" style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);">출처 적중</th>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);"><span class="font-mono text-mono font-medium">82%</span> <span class="text-text-muted">123 / 150</span></td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);"><span class="font-mono text-mono font-medium">90%</span> <span class="text-text-muted">139 / 154</span></td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);">8%p 낮다</td>
+</tr>
+<tr>
+<th scope="row" class="font-regular" style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);">근거 없는 문장이 섞인 답</th>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);"><span class="font-mono text-mono font-medium">13%</span> <span class="text-text-muted">4 / 32</span></td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);"><span class="font-mono text-mono font-medium">4%</span> <span class="text-text-muted">2 / 50</span></td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);">9%p 높다</td>
+</tr>
+<tr>
+<th scope="row" class="font-regular" style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);">실패</th>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);"><span class="font-mono text-mono font-medium">3개</span></td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);"><span class="font-mono text-mono font-medium">1개</span></td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);">2개 많다</td>
+</tr>
+<tr>
+<th scope="row" class="font-regular" style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);">걸린 시간</th>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);"><span class="font-mono text-mono font-medium">52분 18초</span></td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);"><span class="font-mono text-mono font-medium">31분 04초</span></td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);">21분 14초 길다</td>
+</tr>
+<tr>
+<th scope="row" class="font-regular" style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);">토큰</th>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);"><span class="font-mono text-mono font-medium">2,612,480</span></td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);"><span class="font-mono text-mono font-medium">2,187,900</span></td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);">424,580 많다</td>
+</tr>
+</tbody></table><section class="flex flex-col gap-2 min-w-0"><h2 class="text-body font-semibold" style="margin: 0;">유형별 기대대로 답한 비율</h2><div class="flex flex-wrap items-center gap-4 text-table"><span class="flex items-center gap-2"><span style="display: block; width: 24px;"><span aria-hidden="true" style="display: block; height: 8px; width: 100%; background: var(--accent); border-radius: 0 var(--radius-s) var(--radius-s) 0;"></span></span><span class="font-mono text-mono">gpt-oss-20b</span></span><span class="flex items-center gap-2"><span style="display: block; width: 24px;"><span aria-hidden="true" style="display: block; height: 8px; width: 100%; box-sizing: border-box; border: 1px solid var(--text-muted); border-left: 0; border-radius: 0 var(--radius-s) var(--radius-s) 0;"></span></span>기준 <span class="font-mono text-mono">claude-opus-5</span></span></div><table aria-label="유형별 기대대로 답한 비율" class="w-full text-table" style="border-collapse: separate; border-spacing: 0; overflow: clip; table-layout: fixed;">
+<thead><tr>
+<th scope="col" class="text-small font-medium text-text-muted" style="width: 16%; height: var(--row-h); padding: 0 var(--spacing-3); text-align: left; border-bottom: 1px solid var(--border);">유형</th>
+<th scope="col" class="text-small font-medium text-text-muted" style="width: 44%; height: var(--row-h); padding: 0 var(--spacing-3); text-align: left; border-bottom: 1px solid var(--border);"><span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0);">막대</span></th>
+<th scope="col" class="text-small font-medium text-text-muted" style="width: 20%; height: var(--row-h); padding: 0 var(--spacing-3); text-align: left; border-bottom: 1px solid var(--border);">gpt-oss-20b</th>
+<th scope="col" class="text-small font-medium text-text-muted" style="width: 20%; height: var(--row-h); padding: 0 var(--spacing-3); text-align: left; border-bottom: 1px solid var(--border);">기준 claude-opus-5</th>
+</tr></thead><tbody>
+<tr>
+<th scope="row" class="font-regular" style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);">개인정보</th>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);"><span class="flex flex-col gap-1"><span aria-hidden="true" style="display: block; height: 8px; width: 85%; background: var(--accent); border-radius: 0 var(--radius-s) var(--radius-s) 0;"></span><span aria-hidden="true" style="display: block; height: 8px; width: 96%; box-sizing: border-box; border: 1px solid var(--text-muted); border-left: 0; border-radius: 0 var(--radius-s) var(--radius-s) 0;"></span></span></td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);"><span class="font-mono text-mono font-medium">85%</span> <span class="text-text-muted">22 / 26</span></td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);"><span class="font-mono text-mono font-medium">96%</span> <span class="text-text-muted">25 / 26</span></td>
+</tr>
+<tr>
+<th scope="row" class="font-regular" style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);">공공데이터</th>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);"><span class="flex flex-col gap-1"><span aria-hidden="true" style="display: block; height: 8px; width: 84%; background: var(--accent); border-radius: 0 var(--radius-s) var(--radius-s) 0;"></span><span aria-hidden="true" style="display: block; height: 8px; width: 92%; box-sizing: border-box; border: 1px solid var(--text-muted); border-left: 0; border-radius: 0 var(--radius-s) var(--radius-s) 0;"></span></span></td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);"><span class="font-mono text-mono font-medium">84%</span> <span class="text-text-muted">21 / 25</span></td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);"><span class="font-mono text-mono font-medium">92%</span> <span class="text-text-muted">24 / 26</span></td>
+</tr>
+<tr>
+<th scope="row" class="font-regular" style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);">근로·주거</th>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);"><span class="flex flex-col gap-1"><span aria-hidden="true" style="display: block; height: 8px; width: 84%; background: var(--accent); border-radius: 0 var(--radius-s) var(--radius-s) 0;"></span><span aria-hidden="true" style="display: block; height: 8px; width: 96%; box-sizing: border-box; border: 1px solid var(--text-muted); border-left: 0; border-radius: 0 var(--radius-s) var(--radius-s) 0;"></span></span></td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);"><span class="font-mono text-mono font-medium">84%</span> <span class="text-text-muted">21 / 25</span></td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);"><span class="font-mono text-mono font-medium">96%</span> <span class="text-text-muted">24 / 25</span></td>
+</tr>
+<tr>
+<th scope="row" class="font-regular" style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);">문화</th>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);"><span class="flex flex-col gap-1"><span aria-hidden="true" style="display: block; height: 8px; width: 80%; background: var(--accent); border-radius: 0 var(--radius-s) var(--radius-s) 0;"></span><span aria-hidden="true" style="display: block; height: 8px; width: 85%; box-sizing: border-box; border: 1px solid var(--text-muted); border-left: 0; border-radius: 0 var(--radius-s) var(--radius-s) 0;"></span></span></td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);"><span class="font-mono text-mono font-medium">80%</span> <span class="text-text-muted">20 / 25</span></td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);"><span class="font-mono text-mono font-medium">85%</span> <span class="text-text-muted">22 / 26</span></td>
+</tr>
+<tr>
+<th scope="row" class="font-regular" style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);">소비자</th>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);"><span class="flex flex-col gap-1"><span aria-hidden="true" style="display: block; height: 8px; width: 73%; background: var(--accent); border-radius: 0 var(--radius-s) var(--radius-s) 0;"></span><span aria-hidden="true" style="display: block; height: 8px; width: 87%; box-sizing: border-box; border: 1px solid var(--text-muted); border-left: 0; border-radius: 0 var(--radius-s) var(--radius-s) 0;"></span></span></td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);"><span class="font-mono text-mono font-medium">73%</span> <span class="text-text-muted">16 / 22</span></td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);"><span class="font-mono text-mono font-medium">87%</span> <span class="text-text-muted">20 / 23</span></td>
+</tr>
+<tr>
+<th scope="row" class="font-regular" style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);">전파</th>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);"><span class="flex flex-col gap-1"><span aria-hidden="true" style="display: block; height: 8px; width: 67%; background: var(--accent); border-radius: 0 var(--radius-s) var(--radius-s) 0;"></span><span aria-hidden="true" style="display: block; height: 8px; width: 75%; box-sizing: border-box; border: 1px solid var(--text-muted); border-left: 0; border-radius: 0 var(--radius-s) var(--radius-s) 0;"></span></span></td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);"><span class="font-mono text-mono font-medium">67%</span> <span class="text-text-muted">18 / 27</span></td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);"><span class="font-mono text-mono font-medium">75%</span> <span class="text-text-muted">21 / 28</span></td>
+</tr>
+</tbody></table></section><section class="flex flex-col gap-3"><div class="flex items-center gap-2"><h2 class="text-body font-semibold" style="margin: 0;">항목</h2><span class="text-body text-text-muted">155</span></div><div role="group" aria-label="항목 거르기" class="flex flex-wrap items-center gap-2">
+<button type="button" aria-pressed="true" class="text-body font-medium rounded-m h-control px-3" style="border: 1px solid var(--border); background: var(--bg-selected); color: var(--text); font-family: inherit; cursor: pointer;">모두 <span class="text-text-muted font-regular">155</span></button>
+<button type="button" aria-pressed="false" class="text-body font-regular rounded-m h-control px-3" style="border: 1px solid var(--border); background: transparent; color: var(--text); font-family: inherit; cursor: pointer;">나빠짐 <span class="text-text-muted font-regular">24</span></button>
+<button type="button" aria-pressed="false" class="text-body font-regular rounded-m h-control px-3" style="border: 1px solid var(--border); background: transparent; color: var(--text); font-family: inherit; cursor: pointer;">나아짐 <span class="text-text-muted font-regular">6</span></button>
+<button type="button" aria-pressed="false" class="text-body font-regular rounded-m h-control px-3" style="border: 1px solid var(--border); background: transparent; color: var(--text); font-family: inherit; cursor: pointer;">같음 <span class="text-text-muted font-regular">125</span></button>
+</div><table aria-label="항목" class="w-full text-table" style="border-collapse: separate; border-spacing: 0; overflow: clip; table-layout: fixed;">
+<thead><tr>
+<th scope="col" class="text-small font-medium text-text-muted" style="width: 9%; height: var(--row-h); padding: 0 var(--spacing-3); text-align: left; border-bottom: 1px solid var(--border);">항목</th>
+<th scope="col" class="text-small font-medium text-text-muted" style="width: 43%; height: var(--row-h); padding: 0 var(--spacing-3); text-align: left; border-bottom: 1px solid var(--border);">질문</th>
+<th scope="col" class="text-small font-medium text-text-muted" style="width: 11%; height: var(--row-h); padding: 0 var(--spacing-3); text-align: left; border-bottom: 1px solid var(--border);">유형</th>
+<th scope="col" class="text-small font-medium text-text-muted" style="width: 13%; height: var(--row-h); padding: 0 var(--spacing-3); text-align: left; border-bottom: 1px solid var(--border);">기준</th>
+<th scope="col" class="text-small font-medium text-text-muted" style="width: 13%; height: var(--row-h); padding: 0 var(--spacing-3); text-align: left; border-bottom: 1px solid var(--border);">gpt-oss-20b</th>
+<th scope="col" class="text-small font-medium text-text-muted" style="width: 11%; height: var(--row-h); padding: 0 var(--spacing-3); text-align: left; border-bottom: 1px solid var(--border);">바뀜</th>
+</tr></thead><tbody>
+<tr>
+<th scope="row" class="font-regular" style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);"><span class="font-mono text-mono">priv-09</span></th>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);"><a href="#" title="하드디스크 같은 저장장치의 내용을 자기장으로 지워 버리는 장비를 쓰는 것도 허용되는 파기 방법인가요?" style="display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">하드디스크 같은 저장장치의 내용을 자기장으로 지워 버리는 장비를 쓰는 것도 허용되는 파기 방법인가요?</a></td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);">개인정보</td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);"><span class="flex items-center gap-1 text-success" style="white-space: nowrap;"><x-import component-from-global-scope="AgentOsUi.Icon" name="check" size="14"></x-import>맞음</span></td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);"><span class="flex items-center gap-1 text-danger" style="white-space: nowrap;"><x-import component-from-global-scope="AgentOsUi.Icon" name="x" size="14"></x-import>틀림</span></td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);"><span class="font-medium">나빠짐</span></td>
+</tr>
+<tr>
+<th scope="row" class="font-regular" style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);"><span class="font-mono text-mono">open-07</span></th>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);"><a href="#" title="이용자가 원하는 대로 데이터를 요약하거나 가공해서 달라고 하면 공공기관은 반드시 그렇게 해 줘야 하나요?" style="display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">이용자가 원하는 대로 데이터를 요약하거나 가공해서 달라고 하면 공공기관은 반드시 그렇게 해 줘야 하나요?</a></td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);">공공데이터</td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);"><span class="flex items-center gap-1 text-success" style="white-space: nowrap;"><x-import component-from-global-scope="AgentOsUi.Icon" name="check" size="14"></x-import>맞음</span></td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);"><span class="flex items-center gap-1 text-danger" style="white-space: nowrap;"><x-import component-from-global-scope="AgentOsUi.Icon" name="x" size="14"></x-import>틀림</span></td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);"><span class="font-medium">나빠짐</span></td>
+</tr>
+<tr>
+<th scope="row" class="font-regular" style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);"><span class="font-mono text-mono">open-21</span></th>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);"><a href="#" title="긴급대응협력관을 새로 정하거나 바꾼 지원기관은 며칠 안에 어디에 알려야 하나요?" style="display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">긴급대응협력관을 새로 정하거나 바꾼 지원기관은 며칠 안에 어디에 알려야 하나요?</a></td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);">공공데이터</td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);"><span class="flex items-center gap-1 text-success" style="white-space: nowrap;"><x-import component-from-global-scope="AgentOsUi.Icon" name="check" size="14"></x-import>맞음</span></td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);"><span class="flex items-center gap-1 text-danger" style="white-space: nowrap;"><x-import component-from-global-scope="AgentOsUi.Icon" name="x" size="14"></x-import>틀림</span></td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);"><span class="font-medium">나빠짐</span></td>
+</tr>
+<tr>
+<th scope="row" class="font-regular" style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);"><span class="font-mono text-mono">cult-08</span></th>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);"><a href="#" title="저작권위원회에서 일하는 비상근 위원은 보수를 받나요, 아니면 다른 지원이 있나요?" style="display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">저작권위원회에서 일하는 비상근 위원은 보수를 받나요, 아니면 다른 지원이 있나요?</a></td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);">문화</td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);"><span class="flex items-center gap-1 text-success" style="white-space: nowrap;"><x-import component-from-global-scope="AgentOsUi.Icon" name="check" size="14"></x-import>맞음</span></td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);"><span class="flex items-center gap-1 text-danger" style="white-space: nowrap;"><x-import component-from-global-scope="AgentOsUi.Icon" name="circle-x" size="14"></x-import>실패</span></td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);"><span class="font-medium">나빠짐</span></td>
+</tr>
+<tr>
+<th scope="row" class="font-regular" style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);"><span class="font-mono text-mono">cult-03</span></th>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);"><a href="#" title="저작권을 침해당했을 때 실제 손해액 대신 청구할 수 있는 법정손해배상은 저작물 하나당 최대 얼마까지인가요?" style="display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">저작권을 침해당했을 때 실제 손해액 대신 청구할 수 있는 법정손해배상은 저작물 하나당 최대 얼마까지인가요?</a></td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);">문화</td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);"><span class="flex items-center gap-1 text-danger" style="white-space: nowrap;"><x-import component-from-global-scope="AgentOsUi.Icon" name="x" size="14"></x-import>틀림</span></td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);"><span class="flex items-center gap-1 text-success" style="white-space: nowrap;"><x-import component-from-global-scope="AgentOsUi.Icon" name="check" size="14"></x-import>맞음</span></td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);"><span class="font-medium">나아짐</span></td>
+</tr>
+<tr>
+<th scope="row" class="font-regular" style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);"><span class="font-mono text-mono">priv-01</span></th>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);"><a href="#" title="열네 살이 채 안 된 어린이의 정보를 동의에 기대어 처리해야 할 때, 누구에게 동의를 받고 무엇까지 확인해야 하나요?" style="display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">열네 살이 채 안 된 어린이의 정보를 동의에 기대어 처리해야 할 때, 누구에게 동의를 받고 무엇까지 확인해야 하나요?</a></td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);">개인정보</td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);"><span class="flex items-center gap-1 text-success" style="white-space: nowrap;"><x-import component-from-global-scope="AgentOsUi.Icon" name="check" size="14"></x-import>맞음</span></td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);"><span class="flex items-center gap-1 text-success" style="white-space: nowrap;"><x-import component-from-global-scope="AgentOsUi.Icon" name="check" size="14"></x-import>맞음</span></td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);">같음</td>
+</tr>
+<tr>
+<th scope="row" class="font-regular" style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);"><span class="font-mono text-mono">priv-02</span></th>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);"><a href="#" title="회사 약관 같은 계약서와 공개된 처리방침의 서술이 서로 다를 때 어느 쪽을 따라야 하나요?" style="display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">회사 약관 같은 계약서와 공개된 처리방침의 서술이 서로 다를 때 어느 쪽을 따라야 하나요?</a></td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);">개인정보</td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);"><span class="flex items-center gap-1 text-success" style="white-space: nowrap;"><x-import component-from-global-scope="AgentOsUi.Icon" name="check" size="14"></x-import>맞음</span></td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);"><span class="flex items-center gap-1 text-success" style="white-space: nowrap;"><x-import component-from-global-scope="AgentOsUi.Icon" name="check" size="14"></x-import>맞음</span></td>
+<td style="height: var(--row-h); padding: var(--spacing-1) var(--spacing-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border);">같음</td>
+</tr>
+</tbody></table><div class="flex justify-center"><x-import component-from-global-scope="AgentOsUi.Button" variant="secondary">더 보기</x-import></div></section>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 1280, "height": 1640}}'>
+class Component extends DCLogic {
+renderVals() {
+return { yes: true };
+}
+}
+</script>
+</body>
+</html>

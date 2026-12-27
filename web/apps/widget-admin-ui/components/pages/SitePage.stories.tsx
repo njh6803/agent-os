@@ -2,15 +2,20 @@
 // 사진 비교가 클릭하기 전의 그림이고 네트워크를 쓰지 않기 때문이다(portal-admin 티켓 07, 화면 디자인 mk-site, ch-form-4,
 // mk-site-m, mk-site-dark). 스토리 테스트의 넓은 폭(widget-admin-storybook-wide)과 좁은 폭(widget-admin-storybook-narrow) 둘에서 돈다.
 // 넓은 폭에서는 머리 오른쪽에 "위젯 테스트 페이지에서 열기"와 저장 띠의 흐린 문장이 서고, 좁은 폭에서는 그 링크가 더 보기 메뉴로 들어가고
-// 흐린 문장이 빠진다. 탭마다 한 장씩, 바뀐 모양, 저장한 직후, 다크를 둔다. 고치고 저장하는 행동은 페이지 시험(pages/SitePage.test)이 본다.
+// 흐린 문장이 빠진다. 탭마다 한 장씩, 바뀐 모양, 저장한 직후, 다크를 둔다. "위젯 테스트 페이지" 탭은 로그인 서버를 고른 모양과 등록된 로그인
+// 서버가 없는 모양을 두고, 로그인만 받게 바꿀 때의 확인 창을 연 모양도 둔다(portal-login-admin 티켓 10, 화면 디자인 mk-site-tab,
+// mk-dialogs). 고른 로그인 서버를 따라 주소를 채운 직후의 모양과, 적힌 주소가 고른 것과 맞지 않는 모양도 둔다(티켓 11). 고치고 저장하는 행동은 페이지 시험(pages/SitePage.test)이 본다.
 import { semanticColor } from "@agent-os/ui/storybook/expect";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, within } from "storybook/test";
+import { STORY_LOGIN_SERVERS } from "../../testing/loginServerChoices";
 import { siteFixture, type Site } from "../../testing/site";
+import type { LoginServerChoices } from "../../lib/site-form/form";
 import { rejectedOf, type StartPreview } from "../../lib/site-form/state";
 import { AccountMenu } from "../organisms/AccountMenu";
 import { DeleteDialog } from "../organisms/DeleteDialog";
 import { LeaveDialog } from "../organisms/LeaveDialog";
+import { LoginOnlyDialog } from "../organisms/LoginOnlyDialog";
 import { SiteEditor } from "../organisms/SiteEditor";
 import { WidgetAdminNav } from "../organisms/WidgetAdminNav";
 import { WidgetAdminFrame } from "../templates/WidgetAdminFrame";
@@ -30,34 +35,41 @@ function isSplit(main: HTMLElement): boolean {
 function SiteScreen({
   preview,
   site = siteFixture(),
-  leaving = false,
-  deleting = false,
+  dialog,
+  loginServers = STORY_LOGIN_SERVERS,
 }: {
   readonly preview: StartPreview;
   /** 고치는 사이트. 정하지 않으면 완성 화면 `mk-site` 의 help-center 다. */
   readonly site?: Site;
-  /** 떠나기 확인 창을 연 채로 그린다. 창은 링크를 눌러야 열려 사진 비교는 이렇게 열어 찍는다. */
-  readonly leaving?: boolean;
-  /** 지우기 확인 창을 연 채로 그린다. 창은 더 보기 메뉴의 항목을 눌러야 열려 사진 비교는 이렇게 열어 찍는다. */
-  readonly deleting?: boolean;
+  /**
+   * 확인 창을 연 채로 그린다. `leave` 는 떠나기(링크를 눌러야 열린다), `delete` 는 지우기(더 보기 메뉴의 항목을 눌러야 열린다),
+   * `login-only` 는 로그인만 받게 바꾸기(저장을 눌러야 열린다)다. 사진 비교는 이렇게 열어 찍는다.
+   */
+  readonly dialog?: "leave" | "delete" | "login-only";
+  /** 로그인 서버 칸이 고를 수 있는 것. */
+  readonly loginServers?: LoginServerChoices;
 }) {
   return (
     <WidgetAdminFrame
-      nav={<WidgetAdminNav portalLink={PORTAL} />}
+      nav={<WidgetAdminNav path="/sites/help-center" portalLink={PORTAL} />}
       account={<AccountMenu name="ops-lead" adminLink="https://admin.example.com:8443/" />}
     >
       <SiteEditor
         site={site}
         portalLink={PORTAL}
         preview={preview}
+        loginServers={loginServers}
         onSave={() => Promise.resolve({ kind: "failed" })}
         onReload={() => Promise.resolve()}
         onDelete={() => Promise.resolve({ kind: "failed" })}
       />
-      {leaving ? (
+      {dialog === "leave" ? (
         <LeaveDialog changedCount={3} onStay={() => undefined} onLeave={() => undefined} />
       ) : null}
-      {deleting ? (
+      {dialog === "login-only" ? (
+        <LoginOnlyDialog onCancel={() => undefined} onSave={() => undefined} />
+      ) : null}
+      {dialog === "delete" ? (
         <DeleteDialog
           name={siteFixture().name}
           onDelete={() => Promise.resolve({ kind: "failed" })}
@@ -194,9 +206,16 @@ export const WindowTab: Story = {
   },
 };
 
-/** "위젯 테스트 페이지" 탭. 담는 사이트라 발급자와 신원 확인 방식과 보고서 링크가 보인다. */
+/** "위젯 테스트 페이지" 탭. 담는 사이트라 발급자와 신원 확인 방식과 로그인 서버와 보고서 링크가 보인다. 로그인 서버 하나를 골라 두었다. */
 export const PortalTab: Story = {
-  args: { preview: { tab: "portal" } },
+  args: {
+    preview: { tab: "portal" },
+    site: siteFixture({
+      login_server: "corp",
+      login_url: "https://visit.example.com/portal/login/corp",
+      logout_url: "https://visit.example.com/portal/logout/corp",
+    }),
+  },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(
@@ -206,6 +225,138 @@ export const PortalTab: Story = {
       "https://help.example.com",
     );
     await expect(canvas.getByRole("radio", { name: /둘 다/ })).toBeChecked();
+    const select = canvas.getByRole("combobox", { name: "로그인 서버" });
+    await expect(select).toHaveValue("corp");
+    await expect(select).toHaveAccessibleDescription(
+      '이 사이트의 로그인을 맡길 로그인 서버를 고른다. 로그인 서버 화면에 등록한 것이 나온다. 고르면 "로그인과 로그아웃" 탭의 로그인 주소와 로그아웃 주소가 비어 있을 때 채워진다.',
+    );
+  },
+};
+
+/**
+ * 주소가 빈 사이트에서 "둘 다"와 로그인 서버를 고른 직후(완성 화면 `mk-site-tab.dc.html`). 화면이 두 주소를 채우고 칸 아래에 한 일을
+ * 알리며, 저장 띠의 바뀐 칸에 두 주소가 든다.
+ */
+export const PortalTabFilledAddresses: Story = {
+  args: {
+    preview: {
+      tab: "portal",
+      actions: [
+        { type: "edit", patch: { assurance: "both" }, loginServers: STORY_LOGIN_SERVERS },
+        { type: "edit", patch: { login_server: "corp" }, loginServers: STORY_LOGIN_SERVERS },
+      ],
+    },
+    site: siteFixture({ assurance: "login", login_url: "", logout_url: "" }),
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const note = canvas.getByText('"로그인과 로그아웃" 탭의 로그인 주소와 로그아웃 주소를 채웠다.');
+    await expect(note).toHaveAttribute("role", "status");
+    await expect(canvas.getByRole("combobox", { name: /^로그인 서버/ })).toHaveValue("corp");
+    await expect(
+      within(canvas.getByRole("group", { name: "저장" })).getByText("바뀐 칸 4개"),
+    ).toBeVisible();
+    await expect(canvas.queryByText(/위젯의 로그인 단추가 다른 곳을 연다/)).toBeNull();
+  },
+};
+
+/**
+ * 적어 둔 로그인 주소가 고른 로그인 서버의 것과 다르고, 함께 로그아웃하는 서버인데 "창 없이 부르기"인 사이트. 두 글이 로그인 서버 칸 아래에
+ * 선다. 화면은 아무것도 고치지 않는다.
+ */
+export const PortalTabAddressMismatch: Story = {
+  args: {
+    preview: { tab: "portal" },
+    site: siteFixture({
+      login_server: "lab",
+      logout_url: "https://visit.example.com/portal/logout/lab",
+    }),
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const wrongLogin = canvas.getByText(
+      "로그인 주소가 이 로그인 서버의 주소와 다르다. 위젯의 로그인 단추가 다른 곳을 연다.",
+    );
+    await expect(wrongLogin).toBeVisible();
+    await expect(getComputedStyle(wrongLogin).color).toBe(semanticColor(wrongLogin, "text-muted"));
+    await expect(
+      canvas.getByText(/"로그아웃을 부르는 방법"을 "새 창으로 열기"로 골라야 그렇게 된다/),
+    ).toBeVisible();
+    await expect(canvas.queryByRole("group", { name: "저장" })).toBeNull();
+  },
+};
+
+/** 등록된 로그인 서버가 없는 때. 고를 것은 "고르지 않음"뿐이고 칸 아래에 등록 화면으로 가는 링크가 선다. */
+export const PortalTabNoLoginServers: Story = {
+  args: { preview: { tab: "portal" }, loginServers: { ...STORY_LOGIN_SERVERS, servers: [] } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole("combobox", { name: "로그인 서버" })).toHaveValue("");
+    await expect(canvas.getByRole("link", { name: "로그인 서버를 먼저 등록한다" })).toHaveAttribute(
+      "href",
+      "/new-login-server",
+    );
+  },
+};
+
+/** 목록을 받아 오지 못한 때. 저장해 둔 것만 보이고 바꿀 수 없으며 칸 아래에 까닭이 선다. 받는 중도 칸의 모양은 같고 글이 없다. */
+export const PortalTabLoginServersFailed: Story = {
+  args: {
+    preview: { tab: "portal" },
+    site: siteFixture({ login_server: "corp" }),
+    loginServers: { kind: "failed" },
+  },
+  play: async ({ canvasElement }) => {
+    const select = within(canvasElement).getByRole("combobox", { name: "로그인 서버" });
+    await expect(select).toBeDisabled();
+    await expect(select).toHaveValue("corp");
+    await expect(select).toHaveAccessibleDescription(
+      "로그인 서버의 목록을 받아 오지 못했다. 다른 칸은 고치고 저장할 수 있다.",
+    );
+  },
+};
+
+/** 고른 로그인 서버가 그사이 없어져 저장이 거절됐다. 칸이 오류 모양이 되고 도움말의 자리에 까닭이 선다. */
+export const PortalTabUnknownLoginServer: Story = {
+  args: {
+    preview: {
+      tab: "portal",
+      edit: { login_server: "partner" },
+      notSaved: rejectedOf([
+        {
+          field: "body.login_server",
+          reason: "unknown_login_server",
+          site: null,
+          message: "invalid",
+        },
+      ]),
+    },
+    site: siteFixture({ login_server: "corp" }),
+  },
+  play: async ({ canvasElement }) => {
+    const select = within(canvasElement).getByRole("combobox", { name: /^로그인 서버/ });
+    await expect(select).toHaveAttribute("aria-invalid", "true");
+    await expect(select).toHaveAccessibleDescription(
+      "고른 로그인 서버가 없다. 이름이 바뀌었거나 지워졌다. 화면을 새로 열어 다시 고른다.",
+    );
+  },
+};
+
+/** 익명으로도 받던 사이트를 "로그인"만 받게 바꾸고 저장을 눌렀다(완성 화면 `mk-dialogs.dc.html`). 포커스는 "취소"에 있다. */
+export const AskingLoginOnly: Story = {
+  args: {
+    preview: { tab: "portal", edit: { assurance: "login" } },
+    dialog: "login-only",
+  },
+  play: async ({ canvasElement }) => {
+    const dialog = within(canvasElement.ownerDocument.body).getByRole("dialog", {
+      name: "로그인한 사람만 질문하게 바꿀까",
+    });
+    await expect(dialog).toHaveTextContent(
+      "익명으로 질문하던 사람은 저장한 뒤에도 최대 약 2분 30초 동안 더 질문할 수 있다. 그 뒤에는 로그인해야 질문할 수 있다.",
+    );
+    await expect(within(dialog).getByRole("button", { name: "취소" })).toHaveFocus();
+    await expect(within(dialog).getByRole("button", { name: "저장" })).toBeEnabled();
   },
 };
 
@@ -240,6 +391,26 @@ export const Broken: Story = {
     await expect(canvas.getByRole("textbox", { name: /^발급자/ })).toHaveValue(
       "https://partner.example",
     );
+  },
+};
+
+/** 로그인을 받는데 로그인 서버를 고르지 않아 닫힌 사이트. 머리 아래의 알림이 고칠 칸을 말하고 그 칸은 "위젯 테스트 페이지" 탭에 있다. */
+export const LoginServerMissing: Story = {
+  args: {
+    preview: { tab: "portal" },
+    site: siteFixture({
+      assurance: "login",
+      login_server: null,
+      portal_openness: { state: "closed", reasons: ["login_server_missing"] },
+    }),
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const alert = canvas.getByText("위젯 테스트 페이지가 이 사이트를 열지 않는다").closest("div");
+    await expect(alert?.parentElement).toHaveTextContent(
+      '이 사이트는 로그인을 받는데 로그인 서버를 고르지 않았다. "위젯 테스트 페이지" 탭의 "로그인 서버"에서 하나를 고른다. 위젯 설정은 그대로 쓰인다.',
+    );
+    await expect(canvas.getByRole("combobox", { name: /^로그인 서버/ })).toHaveValue("");
   },
 };
 
@@ -362,7 +533,7 @@ export const Leaving: Story = {
         login_prompt_style: "input_button",
       },
     },
-    leaving: true,
+    dialog: "leave",
   },
   play: async ({ canvasElement }) => {
     const dialog = within(canvasElement.ownerDocument.body).getByRole("dialog", {
@@ -378,7 +549,7 @@ export const Leaving: Story = {
 
 /** 사이트 지우기를 눌렀다(완성 화면 `mk-delete.dc.html`). 확인 창이 사이트 이름과 되돌릴 수 없다는 것을 묻고 포커스는 "취소"에 있다. */
 export const Deleting: Story = {
-  args: { deleting: true },
+  args: { dialog: "delete" },
   play: async ({ canvasElement }) => {
     const dialog = within(canvasElement.ownerDocument.body).getByRole("dialog", {
       name: `사이트 ${siteFixture().name}를 지울까`,

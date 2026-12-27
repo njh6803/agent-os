@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { assertColumns, cookieHeaderOf, siteSaveBody } from "./widget-admin.ts";
+import { assertColumns, cookieHeaderOf, loginServerBody, siteSaveBody } from "./widget-admin.ts";
 
 test("저장 요청의 본문은 이름과 모든 칸을 싣고 안 적은 선택 칸은 값 없음이다", () => {
   const body = siteSaveBody({
@@ -21,6 +21,7 @@ test("저장 요청의 본문은 이름과 모든 칸을 싣고 안 적은 선�
     portal_enabled: false,
     issuer: null,
     assurance: null,
+    login_server: null,
     report_url: null,
     example_questions: [],
     hide_mode_switch: false,
@@ -47,6 +48,37 @@ test("위젯 테스트 페이지에 담는 사이트는 발급자와 신원 확�
     issuer: "https://a.example",
     assurance: "both",
     report_url: "https://r.example/x",
+  });
+});
+
+test("로그인 서버를 고른 사이트의 본문은 그 항목의 이름을 싣는다", () => {
+  const body = siteSaveBody({
+    name: "demo",
+    agent: "echo",
+    heading: "제목",
+    theme: "jacho",
+    noticeFull: "고지",
+    portal: { issuer: "https://a.example", assurance: "login", loginServer: "corp" },
+  });
+
+  expect(body).toMatchObject({ assurance: "login", login_server: "corp" });
+});
+
+test("로그인 서버 등록의 본문은 항목의 칸을 모두 싣고 비밀 값은 시험이 준 값이다", () => {
+  const body = loginServerBody("corp", "e2e-secret");
+
+  expect(body).toEqual({
+    name: "corp",
+    method: "oidc",
+    issuer: "https://idp.e2e.example",
+    client_id: "agent-os-portal",
+    client_secret: "e2e-secret",
+    client_auth: "basic",
+    subject_claim: "sub",
+    scopes: ["openid", "profile"],
+    session: "fixed",
+    session_minutes: 480,
+    logout: "local",
   });
 });
 

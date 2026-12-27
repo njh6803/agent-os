@@ -75,6 +75,7 @@ def test_프로브_README_를_고치면_근거의_종류와_결과를_본_뒤_�
     assert "`docs/agents/issue-tracker.md` 프로브와 근거 절" in context
 
 
+@pytest.mark.repo_docs
 def test_알림이_가리키는_절이_그_문서에_있다() -> None:
     # 문서와 절 이름을 알림에서 읽는다. 문서의 제목과 알림의 절 이름 어느 쪽이 바뀌어도 잡는다.
     context = context_for(_edit(README))

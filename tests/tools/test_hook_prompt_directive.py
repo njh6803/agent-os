@@ -649,6 +649,7 @@ def test_사람이_보는_세션의_첫_턴_보통_프롬프트에는_티켓_차
     assert "NNN" not in notice
 
 
+@pytest.mark.repo_docs
 def test_알림의_규약_낱말은_원천_문서에_있다(tmp_path: Path) -> None:
     """알림은 `docs/agents/issue-tracker.md` 의 규약을 옮긴 사본이다. 원천이 브랜치 모양, 상태 값,
     면제 브랜치, 커밋 검사의 이름을 바꾸면 여기서 빨갛다(PR #354 claude-review). 원천에 다른 말로

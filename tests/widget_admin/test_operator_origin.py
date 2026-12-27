@@ -16,7 +16,17 @@ from tests.widget_admin.support import client_for
 from widget_admin.database import WidgetAdminDatabase
 
 LOGIN_COOKIE = "__Host-aos_at=ACCESS-1; __Host-aos_rt=REFRESH-1"
-OPERATOR_REQUESTS = [("GET", "/operator/me"), ("POST", "/operator/refresh")]
+# 셋째 값은 검사와 로그인 확인을 지난 뒤의 답이다. 로그인 서버의 등록과 고치기는 본문 없이, 지우기는
+# 저장 번호 없이 불러 422 이고, 항목이 없는 표에서 하나를 읽으면 404 다.
+OPERATOR_REQUESTS = [
+    ("GET", "/operator/me", 200),
+    ("POST", "/operator/refresh", 204),
+    ("GET", "/operator/login-servers", 200),
+    ("POST", "/operator/login-servers", 422),
+    ("GET", "/operator/login-servers/corp", 404),
+    ("PUT", "/operator/login-servers/corp", 422),
+    ("DELETE", "/operator/login-servers/corp", 422),
+]
 
 REJECTED = [
     {"Sec-Fetch-Site": "cross-site"},
@@ -44,15 +54,17 @@ ACCEPTED = [
 ACCEPTED_IDS = ["same-origin", "same-origin과 Origin", "머리가 둘 다 없다", "Sec-Fetch-Mode만 있다"]
 
 
-@pytest.mark.parametrize(("method", "path"), OPERATOR_REQUESTS)
+@pytest.mark.parametrize(("method", "path", "passed"), OPERATOR_REQUESTS)
 @pytest.mark.parametrize("extra", REJECTED, ids=REJECTED_IDS)
 async def test_출처가_어긋난_요청은_403이고_Agent_OS에_묻지_않는다(
     opened: WidgetAdminDatabase,
     agent_os: AgentOsStub,
     method: str,
     path: str,
+    passed: int,
     extra: dict[str, str],
 ) -> None:
+    del passed
     async with client_for(opened, agent_os_url=agent_os.url) as client:
         response = await client.request(method, path, headers={"Cookie": LOGIN_COOKIE, **extra})
 
@@ -82,19 +94,20 @@ async def test_403의_봉투와_기록은_어느_머리가_무슨_값이었는�
     assert len(stderr.getvalue().splitlines()) == 1
 
 
-@pytest.mark.parametrize(("method", "path"), OPERATOR_REQUESTS)
+@pytest.mark.parametrize(("method", "path", "passed"), OPERATOR_REQUESTS)
 @pytest.mark.parametrize("extra", ACCEPTED, ids=ACCEPTED_IDS)
 async def test_같은_출처이거나_브라우저가_아닌_요청은_지나_Agent_OS에_묻는다(
     opened: WidgetAdminDatabase,
     agent_os: AgentOsStub,
     method: str,
     path: str,
+    passed: int,
     extra: dict[str, str],
 ) -> None:
     async with client_for(opened, agent_os_url=agent_os.url) as client:
         response = await client.request(method, path, headers={"Cookie": LOGIN_COOKIE, **extra})
 
-    assert response.status_code in (200, 204)
+    assert response.status_code == passed
     assert len(agent_os.calls) == 1
 
 

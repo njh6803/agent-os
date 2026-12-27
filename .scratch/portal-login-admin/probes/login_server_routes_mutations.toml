@@ -1,0 +1,107 @@
+# 티켓 02(로그인 서버의 등록과 읽기)의 시험이 재는 것을 변이로 본다. 시험을 먼저 쓰고 구현하는 동안 한
+# 번도 돌리지 않아 빨강을 본 적이 없다.
+# 돌리기: PYTHONUTF8=1 uv run python tools/mutate.py .scratch/portal-login-admin/probes/login_server_routes_mutations.toml
+
+[[mutation]]
+name = "거절한 등록도 비밀 값을 맡긴다"
+tests = ["tests/widget_admin/test_login_servers.py", "-k", "어긋난_칸은"]
+expect = "red"
+expect_output = ["path='/internal/login-server-secret'"]
+
+[[mutation.edit]]
+file = "widget-admin/src/widget_admin/login_server_routes.py"
+old = '''
+        if found or checked.client_secret is None:
+            raise RejectedValues(found)
+        sealed = await portal.sealed_secret(
+            issuer=checked.fields.issuer,
+            client_id=checked.fields.client_id,
+            client_secret=checked.client_secret,
+        )
+'''
+new = '''
+        sealed = await portal.sealed_secret(
+            issuer=checked.fields.issuer,
+            client_id=checked.fields.client_id,
+            client_secret=checked.client_secret or "none",
+        )
+        if found or checked.client_secret is None:
+            raise RejectedValues(found)
+'''
+
+[[mutation]]
+name = "비밀 값을 프로세스의 출력에 남긴다"
+tests = ["tests/widget_admin/test_login_server_secrets.py", "-k", "등록한_비밀_값"]
+expect = "red"
+expect_output = ["is contained here"]
+
+[[mutation.edit]]
+file = "widget-admin/src/widget_admin/login_server_routes.py"
+old = '''        sealed = await portal.sealed_secret('''
+new = '''        print(checked.client_secret)
+        sealed = await portal.sealed_secret('''
+
+[[mutation]]
+name = "바꾼 기록에 암호화한 글을 남긴다"
+tests = ["tests/widget_admin/test_login_server_secrets.py", "-k", "등록한_비밀_값"]
+expect = "red"
+expect_output = ["is contained here"]
+
+[[mutation.edit]]
+file = "widget-admin/src/widget_admin/login_server_store.py"
+old = '''await _log(connection, account, fields.name, "create", changes)'''
+new = '''changes = {**changes, "sealed": {"value": client_secret_sealed}}
+                await _log(connection, account, fields.name, "create", changes)'''
+
+[[mutation]]
+name = "암호화를 기다린 사이의 이름 겹침을 500 으로 낸다"
+tests = ["tests/widget_admin/test_login_server_secrets.py", "-k", "사이에_같은_이름이"]
+expect = "red"
+expect_output = ["답 500"]
+
+[[mutation.edit]]
+file = "widget-admin/src/widget_admin/login_server_store.py"
+old = '''return RejectedValues([rejection("name", Reason.NAME_TAKEN)])'''
+new = '''raise error'''
+
+[[mutation]]
+name = "항목과 바꾼 기록을 따로 커밋한다"
+tests = ["tests/widget_admin/test_login_servers.py", "-k", "남기지_못하면_항목도"]
+expect = "red"
+expect_output = ["남은 항목 1"]
+
+[[mutation.edit]]
+file = "widget-admin/src/widget_admin/login_server_store.py"
+old = '''
+                    _INSERT, {**values, "client_secret_sealed": client_secret_sealed}
+                )
+                changes = {**_present(fields, "after"), "client_secret": _SECRET_CHANGED}
+'''
+new = '''
+                    _INSERT, {**values, "client_secret_sealed": client_secret_sealed}
+                )
+            async with self._database.transaction() as connection:
+                changes = {**_present(fields, "after"), "client_secret": _SECRET_CHANGED}
+'''
+
+[[mutation]]
+name = "묻지 못한 상태를 set 으로 답한다"
+tests = ["tests/widget_admin/test_login_servers.py", "-k", "상태를_묻지_못하면"]
+expect = "red"
+expect_output = ["At index 0 diff: 'set' != 'unknown'"]
+
+[[mutation.edit]]
+file = "widget-admin/src/widget_admin/login_server_routes.py"
+old = '''return SecretState.UNKNOWN'''
+new = '''return SecretState.SET'''
+
+[[mutation]]
+name = "로그인 서버가 정한 시각에도 길이를 둔다"
+tests = ["tests/widget_admin/test_login_servers.py", "-k", "정한_시각을"]
+expect = "red"
+expect_output = ["답 500"]
+
+[[mutation.edit]]
+file = "widget-admin/src/widget_admin/login_server_rules.py"
+old = '''minutes = request.session_minutes if fixed else None'''
+new = '''minutes = request.session_minutes'''

@@ -10,7 +10,9 @@
 
 **글 칸은 앞뒤 공백을 자르고, 잘라서 빈 글이면 비운 것으로 저장한다.** 고지 전문은 줄바꿈을 `\\n`
 으로 고르게 한 뒤 앞뒤만 자르고 문단 사이의 빈 줄은 둔다. 위젯 테스트 페이지에 담지 않는 사이트의
-발급자와 신원 확인 방식과 보고서 링크는 보낸 값과 상관없이 지운다.
+발급자와 신원 확인 방식과 보고서 링크는 보낸 값과 상관없이 지운다. 로그인 서버는 그런 사이트와
+신원 확인 방식이 익명인 사이트에서 지운다. 그 이름의 항목이 있는지는 다른 표를 보는 검사라
+`site_store` 가 본다.
 """
 
 from __future__ import annotations
@@ -19,7 +21,7 @@ from dataclasses import dataclass
 
 from widget_admin.address import url_problem
 from widget_admin.errors import Reason, Violation
-from widget_admin.settings import is_site_name
+from widget_admin.settings import Assurance, is_site_name
 from widget_admin.site_models import SiteFields
 
 BODY = "body"
@@ -50,6 +52,7 @@ _MESSAGES = {
     Reason.URL_USERINFO: "address must not contain a user name or password",
     Reason.NAME_TAKEN: "site name is already taken",
     Reason.ISSUER_TAKEN: "issuer is used by another site",
+    Reason.UNKNOWN_LOGIN_SERVER: "no login server has this name",
 }
 
 
@@ -74,11 +77,11 @@ def _one_line(value: str | None) -> str | None:
     return stripped or None
 
 
-def _has_break(value: str) -> bool:
+def has_break(value: str) -> bool:
     return len(value.splitlines()) > 1
 
 
-def _unstorable(value: str) -> bool:
+def unstorable(value: str) -> bool:
     """데이터베이스의 글 칸이 받지 못하는 글인가(질의). NUL 문자와, UTF-8 로 쓸 수 없는 짝 없는
     surrogate 가 그렇다. 쓰기까지 가면 500 이 된다."""
     if "\x00" in value:
@@ -99,7 +102,7 @@ def _line(
         if required:
             found.append(violation(name, Reason.REQUIRED))
         return None
-    if _has_break(text) or _unstorable(text):
+    if has_break(text) or unstorable(text):
         found.append(violation(name, Reason.BAD_FORMAT))
     elif len(text) > limit:
         found.append(violation(name, Reason.TOO_LONG))
@@ -126,7 +129,7 @@ def _notice_full(value: str | None, *, required: bool, found: list[Violation]) -
         if required:
             found.append(violation("notice_full", Reason.REQUIRED))
         return None
-    if _unstorable(text):
+    if unstorable(text):
         found.append(violation("notice_full", Reason.BAD_FORMAT))
     elif len(text) > _NOTICE_FULL_MAX_LENGTH:
         found.append(violation("notice_full", Reason.TOO_LONG))
@@ -141,7 +144,7 @@ def _questions(values: list[str], found: list[Violation]) -> list[str]:
         if text is None:
             continue
         kept.append(text)
-        if _has_break(text) or _unstorable(text):
+        if has_break(text) or unstorable(text):
             found.append(violation(f"example_questions.{index}", Reason.BAD_FORMAT))
         elif len(text) > EXAMPLE_QUESTION_MAX_LENGTH:
             found.append(violation(f"example_questions.{index}", Reason.TOO_LONG))
@@ -176,6 +179,7 @@ def checked_fields(fields: SiteFields, extra: list[Violation] | None = None) -> 
     issuer: str | None = None
     report_url: str | None = None
     assurance = None
+    login_server: str | None = None
     if portal:
         issuer = _line(
             "issuer", fields.issuer, limit=_ISSUER_MAX_LENGTH, required=True, found=found
@@ -184,6 +188,8 @@ def checked_fields(fields: SiteFields, extra: list[Violation] | None = None) -> 
         if assurance is None:
             found.append(violation("assurance", Reason.REQUIRED))
         report_url = _address(_REPORT_URL, fields.report_url, found)
+        if assurance in (Assurance.LOGIN, Assurance.BOTH):
+            login_server = _one_line(fields.login_server)
     cleaned = fields.model_copy(
         update={
             **texts,
@@ -193,6 +199,7 @@ def checked_fields(fields: SiteFields, extra: list[Violation] | None = None) -> 
             "example_questions": questions,
             "issuer": issuer,
             "assurance": assurance,
+            "login_server": login_server,
             "report_url": report_url,
         }
     )

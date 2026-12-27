@@ -1,9 +1,9 @@
 """권한 표와 그 검사. 운영자 오퍼레이션마다 필요한 권한을 `operationId` 로 적고, 요청한 계정의
 단계가 그 권한을 가지는지 본다(ADR 0062 결정 "두 단계와 권한 표", 명세 admin-login "권한 표").
 
-**권한은 여섯이고 단계가 가진 것을 정한다.** 시스템 관리자는 여섯 모두를, 관리자는 계정을 다루는
-권한(`manage_accounts`)과 백업을 다루는 권한(`manage_backups`)을 뺀 넷을 가진다. 운영자 경로는
-로그인한 계정만 연다(ADR 0062).
+**권한은 일곱이고 단계가 가진 것을 정한다.** 시스템 관리자는 일곱 모두를, 관리자는 계정을 다루는
+권한(`manage_accounts`)과 백업을 다루는 권한(`manage_backups`)을 뺀 다섯을 가진다. 운영자 경로는
+로그인한 계정만 연다(ADR 0062). 평가를 다루는 권한(`manage_evaluations`)은 ADR 0069가 더했다.
 
 **표의 값은 셋 가운데 하나다.** 로그인 없이 연다(`Open`), 로그인만 요구한다(`LoginOnly`), 권한
 하나를 요구한다(`Permission`). 앞의 둘은 권한을 보지 않는다. 로그인 여부는 인증 미들웨어가 라우팅
@@ -41,7 +41,7 @@ FORBIDDEN_FOR_ACCOUNT_MESSAGE = "이 계정으로는 할 수 없다"
 
 
 class Permission(StrEnum):
-    """운영자가 할 수 있는 일의 여섯 갈래. 값은 계약과 코드가 같이 쓰는 이름이다."""
+    """운영자가 할 수 있는 일의 일곱 갈래. 값은 계약과 코드가 같이 쓰는 이름이다."""
 
     VIEW = "view"
     TOGGLE_PLUGINS = "toggle_plugins"
@@ -49,6 +49,7 @@ class Permission(StrEnum):
     DECIDE = "decide"
     MANAGE_ACCOUNTS = "manage_accounts"
     MANAGE_BACKUPS = "manage_backups"
+    MANAGE_EVALUATIONS = "manage_evaluations"
 
 
 @dataclass(frozen=True)
@@ -107,6 +108,16 @@ PERMISSION_TABLE: Mapping[str, Requirement] = {
     "start_run": Permission.START_RUNS,
     "continue_run": Permission.START_RUNS,
     "decide_approval": Permission.DECIDE,
+    "list_evaluation_sets": Permission.VIEW,
+    "read_evaluation_set": Permission.VIEW,
+    "create_evaluation_set": Permission.MANAGE_EVALUATIONS,
+    "check_evaluation_set_file": Permission.MANAGE_EVALUATIONS,
+    "update_evaluation_set": Permission.MANAGE_EVALUATIONS,
+    "delete_evaluation_set": Permission.MANAGE_EVALUATIONS,
+    "list_evaluations": Permission.VIEW,
+    "read_evaluation": Permission.VIEW,
+    "list_evaluation_items": Permission.VIEW,
+    "start_evaluation": Permission.MANAGE_EVALUATIONS,
 }
 
 

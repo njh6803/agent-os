@@ -75,6 +75,7 @@ class SiteFields(BaseModel):
     portal_enabled: bool
     issuer: str | None
     assurance: Assurance | None
+    login_server: str | None
     report_url: str | None
 
 

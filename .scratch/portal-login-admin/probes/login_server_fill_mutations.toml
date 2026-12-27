@@ -1,0 +1,126 @@
+# 티켓 11(로그인 주소와 로그아웃 주소를 저절로 채운다)의 시험 가운데 빨강을 본 적 없는 갈래가 고장을 잡는지 본다. 채워지고
+# 비워지는 쪽의 시험은 구현 전에 빨강을 봤다. 여기는 "건드리지 않는다"와 "알리지 않는다"를 지키는 일곱(구현 전에 이미 초록)과, 셀프
+# 리뷰에서 더한 앞의 글 남기기와 알림 자리 남기기의 둘(구현 뒤에 쓴 시험)이다.
+# 돌리기: PYTHONUTF8=1 uv run python tools/mutate.py .scratch/portal-login-admin/probes/login_server_fill_mutations.toml
+
+[runner.vitest]
+command = ["pnpm", "exec", "vitest", "run", "--project", "widget-admin-pages", "apps/widget-admin-ui/components/pages/SitePage.login-fill.test.tsx"]
+cwd = "web"
+judge = "vitest"
+
+[[mutation]]
+name = "손으로 적은 주소도 덮어쓰는데 둘 다 손으로 적은 사이트에서"
+runner = "vitest"
+tests = ["-t", "두 주소를 모두 손으로 적었으면"]
+expect = "red"
+expect_output = ["to deeply equal []"]
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/lib/site-form/fill.ts"
+old = '''  const free = value === "" || value === previous;'''
+new = '''  const free = true;'''
+
+[[mutation]]
+name = "손으로 적은 주소도 덮어쓰는데 고르지 않음으로 바꿀 때"
+runner = "vitest"
+tests = ["-t", "손으로 적은 주소는 고르지 않음으로"]
+expect = "red"
+expect_output = ["to deeply equal []"]
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/lib/site-form/fill.ts"
+old = '''  const free = value === "" || value === previous;'''
+new = '''  const free = true;'''
+
+[[mutation]]
+name = "쓰는 로그인 서버가 그대로인 고침에도 채움"
+runner = "vitest"
+tests = ["-t", "로그인에서 둘 다로"]
+expect = "red"
+expect_output = ["to deeply equal []"]
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/lib/site-form/fill.ts"
+old = '''  if (previous === next) {
+    return NOTHING;
+  }'''
+new = ''''''
+
+[[mutation]]
+name = "함께 로그아웃하지 않는 항목에도 부르는 방법을 말함"
+runner = "vitest"
+tests = ["-t", "함께 로그아웃하지 않는 항목 에는"]
+expect = "red"
+expect_output = ["AssertionError: 로그아웃 방법의 글"]
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/lib/site-form/fill.ts"
+old = '''  const together = logoutMethodOf(choices, name) === "new_window";'''
+new = '''  const together = true;'''
+
+[[mutation]]
+name = "손으로 적은 로그아웃 주소에도 부르는 방법을 말함"
+runner = "vitest"
+tests = ["-t", "손으로 적은 로그아웃 주소 에는"]
+expect = "red"
+expect_output = ["AssertionError: 로그아웃 방법의 글"]
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/lib/site-form/fill.ts"
+old = '''together && form.logout_url === addresses.logout && form.logout_method === "background"'''
+new = '''together && form.logout_method === "background"'''
+
+[[mutation]]
+name = "고르지 않은 사이트도 첫 항목과 맞춰 봄"
+runner = "vitest"
+tests = ["-t", "고르지 않은 사이트 에는"]
+expect = "red"
+expect_output = ["AssertionError: 로그인 주소의 글"]
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/lib/site-form/fill.ts"
+old = '''  const name = serverInUse(form);
+  const addresses'''
+new = '''  const name = serverInUse(form) ?? "corp";
+  const addresses'''
+
+[[mutation]]
+name = "두 주소가 모두 비어도 직접 지우라고 알림"
+runner = "vitest"
+tests = ["-t", "두 주소가 모두 비었으면"]
+expect = "red"
+expect_output = ["to deeply equal []"]
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/lib/site-form/fill.ts"
+old = '''    const written = after.login_url !== "" || after.logout_url !== "";'''
+new = '''    const written = true;'''
+
+[[mutation]]
+name = "건드린 칸이 없는 고침이 앞의 글을 지움"
+runner = "vitest"
+tests = ["-t", "건드린 칸이 없는 고침과 고름"]
+expect = "red"
+expect_output = ["expected [] to deeply equal"]
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/lib/site-form/state.ts"
+old = '''          fill.note === null
+            ? state.fillNote'''
+new = '''          fill.note === null
+            ? null'''
+
+[[mutation]]
+name = "담는다를 바꿀 때마다 로그인 서버 칸 아래의 알림 자리를 새로 그림"
+runner = "vitest"
+tests = ["-t", "담지 않았다가 다시 담아"]
+expect = "red"
+expect_output = ["expected false to be true"]
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/components/organisms/SitePanels.tsx"
+old = '''          <div className={form.portal_enabled ? "flex min-w-0 flex-col" : "sr-only"}>'''
+new = '''          <div
+            key={String(form.portal_enabled)}
+            className={form.portal_enabled ? "flex min-w-0 flex-col" : "sr-only"}
+          >'''

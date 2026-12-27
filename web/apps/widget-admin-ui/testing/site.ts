@@ -32,6 +32,7 @@ export function siteFixture(overrides: Partial<Site> = {}): Site {
     portal_enabled: true,
     issuer: "https://help.example.com",
     assurance: "both",
+    login_server: null,
     report_url: "https://agent.example.com/reports/help-center.html",
     save_number: "7",
     last_changed_at: "2026-11-16T10:42:00",

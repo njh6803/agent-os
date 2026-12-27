@@ -1,0 +1,77 @@
+# 티켓 04(사이트가 로그인 서버를 가리킨다)의 새 시험이 고장을 잡는지 본다. 시험을 먼저 썼지만 구현 전에
+# 돌리지 않아(실행 차례를 기다리던 때였다) 빨강을 여기서 본다. 앞의 둘은 티켓이 이름을 든 것이다.
+# 돌리기: PYTHONUTF8=1 uv run python tools/mutate.py .scratch/portal-login-admin/probes/login_server_site_mutations.toml
+
+[[mutation]]
+name = "이름 바꾸기가 주소가 바뀐 사이트의 저장 번호만 올린다"
+tests = ["tests/widget_admin/test_login_server_sites.py", "-k", "옛_이름을_다시_등록해도"]
+expect = "red"
+expect_output = ["AssertionError: 옛 화면의 저장이 200"]
+
+[[mutation.edit]]
+file = "widget-admin/src/widget_admin/site_store.py"
+old = '''        await connection.execute(
+            _FOLLOW,'''
+new = '''        if (after.login_url, after.logout_url) == (before.login_url, before.logout_url):
+            continue
+        await connection.execute(
+            _FOLLOW,'''
+
+[[mutation]]
+name = "사이트의 저장이 항목의 줄을 직접 잠근다"
+tests = ["tests/widget_admin/test_site_interleaving.py", "-k", "교착하지_않는다"]
+expect = "red"
+expect_output = ["500 != 200"]
+
+[[mutation.edit]]
+file = "widget-admin/src/widget_admin/site_store.py"
+old = '''_LOGIN_SERVER_EXISTS = text("SELECT 1 FROM login_servers WHERE name = :name")'''
+new = '''_LOGIN_SERVER_EXISTS = text("SELECT 1 FROM login_servers WHERE name = :name FOR SHARE")'''
+
+[[mutation]]
+name = "쓰는 사이트가 있어도 지우기를 거절하지 않는다"
+tests = ["tests/widget_admin/test_login_server_sites.py", "-k", "지우기는_사이트마다"]
+expect = "red"
+expect_output = ["AssertionError: 쓰는 항목의 지우기가 500"]
+
+[[mutation.edit]]
+file = "widget-admin/src/widget_admin/login_server_store.py"
+old = '''                raise RejectedValues([used_by(site) for site in users])'''
+new = '''                pass'''
+
+[[mutation]]
+name = "외래 키에 걸린 저장을 422로 바꾸지 않는다"
+tests = ["tests/widget_admin/test_site_interleaving.py", "-k", "unknown_login_server다"]
+expect = "red"
+expect_output = ["500 != 422"]
+
+[[mutation.edit]]
+file = "widget-admin/src/widget_admin/site_store.py"
+old = '''        if constraint == _LOGIN_SERVER_CONSTRAINT:
+            unknown = violation("login_server", Reason.UNKNOWN_LOGIN_SERVER)
+            raise RejectedValues([unknown]) from error
+'''
+new = ''''''
+
+[[mutation]]
+name = "손으로 적은 주소도 새 이름의 주소로 바꾼다"
+tests = ["tests/widget_admin/test_login_server_sites.py", "-k", "옛_이름의_주소만"]
+expect = "red"
+expect_output = ["AssertionError: login-only"]
+
+[[mutation.edit]]
+file = "widget-admin/src/widget_admin/site_store.py"
+old = '''    if address != template.replace("{name}", old):'''
+new = '''    if address is None:'''
+
+[[mutation]]
+name = "익명으로 신원을 확인하는 사이트의 로그인 서버를 지우지 않는다"
+tests = ["tests/widget_admin/test_login_server_sites.py", "-k", "익명"]
+expect = "red"
+expect_output = ["AssertionError: 칸을 비우는 저장이 500"]
+
+[[mutation.edit]]
+file = "widget-admin/src/widget_admin/site_rules.py"
+old = '''        if assurance in (Assurance.LOGIN, Assurance.BOTH):
+            login_server = _one_line(fields.login_server)'''
+new = '''        login_server = _one_line(fields.login_server)'''

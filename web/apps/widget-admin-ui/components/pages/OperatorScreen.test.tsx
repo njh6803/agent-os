@@ -111,6 +111,20 @@ describe("로그인했으면", () => {
     expect(test_.getAttribute("rel")).toContain("noopener");
   });
 
+  test("로그인 서버의 주소에서는 옆 탐색의 로그인 서버가 지금 화면이다", async () => {
+    history.replaceState(null, "", "/login-servers");
+    signedIn();
+
+    renderScreen();
+
+    const nav = await screen.findByRole("navigation", { name: "위젯 관리 화면" });
+    const loginServers = within(nav).getByRole("link", { name: "로그인 서버" });
+    expect(loginServers.getAttribute("aria-current")).toBe("page");
+    expect(
+      within(nav).getByRole("link", { name: "사이트" }).getAttribute("aria-current"),
+    ).toBeNull();
+  });
+
   test("계정 자리를 누르면 메뉴가 열린다. 로그아웃 단추는 없고 관리 화면 열기와 안내가 있다", async () => {
     signedIn();
     const user = userEvent.setup();

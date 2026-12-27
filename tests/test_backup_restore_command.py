@@ -30,6 +30,7 @@ from tests.backup_tools import (
     failing_psql_prefix,
     hold_lock,
     hold_server_lock,
+    hold_worker_lock,
     replace_tooling,
     server_lock_state,
     tooling_for,
@@ -42,12 +43,12 @@ from tools.database_for_tests import ScopedDatabase
 
 from agent_os import main as main_module
 from agent_os.adapters import backups as backups_module
-from agent_os.adapters.backups import LocalBackups, ToolConnection
+from agent_os.adapters.backups import LocalBackups, ToolConnection, WorkerLockFile
 from agent_os.http.backups import without_data_lines
 from agent_os.main import DATABASE_URL_ENV, BackupTooling, main
 
-BUSY = "서버가 떠 있거나 백업이나 복원이 도는 중이다. 서버를 멈춘 뒤 다시 친다.\n"
-RETRY = "같은 백업으로 다시 친다. 성공하기 전에는 서버를 띄우지 않는다."
+BUSY = "서버나 worker가 떠 있거나 백업이나 복원이 도는 중이다. 서버와 worker를 멈춘 뒤 다시 친다.\n"
+RETRY = "같은 백업으로 다시 친다. 성공하기 전에는 서버와 worker를 띄우지 않는다."
 NOT_A_TERMINAL = "터미널이 아니다. 확인 없이 덮으려면 --yes를 준다.\n"
 SECRET = "OBU-SECRET-MARKER-9c1b"
 
@@ -785,13 +786,15 @@ def _can_lock(directory: Path) -> bool:
 
 
 def _is_free(which: str, directory: Path) -> bool:
-    """`which`(`backup`이나 `server`)의 잠금이 비었는지 본다."""
+    """`which`(`backup`이나 `server`나 `worker`)의 잠금이 비었는지 본다."""
     if which == "backup":
         return _can_lock(directory)
+    if which == "worker":
+        return not WorkerLockFile(directory).worker_running()
     return server_lock_state(directory, module="agent_os.adapters.backups") == "free"
 
 
-@pytest.mark.parametrize("which", ["backup", "server"])
+@pytest.mark.parametrize("which", ["backup", "server", "worker"])
 async def test_다른_프로세스가_잠금을_쥐고_있으면_1이고_바뀌지_않으며_죽인_뒤에는_된다(
     which: str,
     database: ScopedDatabase,
@@ -801,7 +804,8 @@ async def test_다른_프로세스가_잠금을_쥐고_있으면_1이고_바뀌�
 ) -> None:
     name = _make_backup(database, folders, monkeypatch)
     await _add_table(database)
-    holder = hold_lock(folders.backups) if which == "backup" else hold_server_lock(folders.backups)
+    hold = {"backup": hold_lock, "server": hold_server_lock, "worker": hold_worker_lock}[which]
+    holder = hold(folders.backups)
     try:
         capsys.readouterr()
         assert main(folders.restore_args(name)) == 1
@@ -817,13 +821,14 @@ async def test_다른_프로세스가_잠금을_쥐고_있으면_1이고_바뀌�
     assert "obu_extra" not in await tables(database)
 
 
-async def test_복원이_끝나면_두_잠금이_풀린다(
+async def test_복원이_끝나면_세_잠금이_풀린다(
     database: ScopedDatabase, folders: Folders, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     name = _make_backup(database, folders, monkeypatch)
     assert main(folders.restore_args(name)) == 0
     assert _can_lock(folders.backups)
     assert server_lock_state(folders.backups, module="agent_os.adapters.backups") == "free"
+    assert _is_free("worker", folders.backups)
 
 
 _SLEEPER = (
@@ -845,11 +850,11 @@ _RUN_COMMAND = (
 )
 
 
-async def test_명령이_죽어도_띄운_도구가_살아_있는_동안은_두_잠금이_막는다(
+async def test_명령이_죽어도_띄운_도구가_살아_있는_동안은_세_잠금이_막는다(
     database: ScopedDatabase, folders: Folders, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     """복원 명령을 별도 프로세스로 띄우고 도구 앞머리를 오래 자는 명령으로 바꿔 `kill -9`로 죽인다.
-    리눅스는 도구가 두 잠금의 핸들을 물려받아 도구가 살아 있는 동안 막고 끝나면 풀린다. 윈도의
+    리눅스는 도구가 세 잠금의 핸들을 물려받아 도구가 살아 있는 동안 막고 끝나면 풀린다. 윈도의
     `msvcrt.locking`은 도구에 이어지지 않아 명령이 죽으면 바로 풀린다. 갈래는 본문에서 플랫폼으로
     가른다(`tests/conftest.py`가 skip을 세션 실패로 만든다)."""
     name = _make_backup(database, folders, monkeypatch)
@@ -870,23 +875,30 @@ async def test_명령이_죽어도_띄운_도구가_살아_있는_동안은_두_
     def server_free() -> bool:
         return server_lock_state(folders.backups, module="agent_os.adapters.backups") == "free"
 
+    def worker_free() -> bool:
+        return _is_free("worker", folders.backups)
+
     sleeper_killed = False
     try:
         started = wait_until(lambda: pid_file.exists() and pid_file.read_text() != "", seconds=90)
         assert started, error_file.read_text(encoding="utf-8", errors="replace")
         sleeper = int(pid_file.read_text())
         assert not _can_lock(folders.backups)
-        assert not server_free()
+        assert not server_free() and not worker_free()
         command.kill()
         command.wait()
+
+        def all_free() -> bool:
+            return _can_lock(folders.backups) and server_free() and worker_free()
+
         if sys.platform == "win32":
-            assert wait_until(lambda: _can_lock(folders.backups) and server_free())
+            assert wait_until(all_free)
         else:
             assert not _can_lock(folders.backups)
-            assert not server_free()
+            assert not server_free() and not worker_free()
             os.kill(sleeper, signal.SIGKILL)
             sleeper_killed = True
-            assert wait_until(lambda: _can_lock(folders.backups) and server_free())
+            assert wait_until(all_free)
     finally:
         command.kill()
         # 이미 죽인 sleeper의 PID는 다른 프로세스가 받았을 수 있어 다시 신호를 보내지 않는다.
@@ -895,6 +907,86 @@ async def test_명령이_죽어도_띄운_도구가_살아_있는_동안은_두_
                 os.kill(int(pid_file.read_text()), signal.SIGTERM)
             except (ProcessLookupError, PermissionError):
                 pass
+
+
+# --- 복원한 뒤의 평가 -------------------------------------------------------------------------
+
+
+async def _add_evaluations(database: ScopedDatabase, states: list[tuple[str, str | None]]) -> None:
+    """상태와 중단된 까닭만 다른 평가를 차례로 넣는다."""
+    async with plain(database, autocommit=True) as connection:
+        await connection.execute(
+            text(
+                "INSERT INTO evaluation_sets (id, name, latest_version, created_at, created_by)"
+                " VALUES ('00000000-0000-0000-0000-000000000001', 'set', 1, now(), 'a')"
+            )
+        )
+        await connection.execute(
+            text(
+                "INSERT INTO evaluation_set_versions (set_id, version, saved_at, saved_by,"
+                " settings, items, item_count, criterion_count) VALUES"
+                " ('00000000-0000-0000-0000-000000000001', 1, now(), 'a', '{}', '[]', 0, 0)"
+            )
+        )
+        for number, (state, interruption) in enumerate(states):
+            await connection.execute(
+                text(
+                    "INSERT INTO evaluations (id, set_id, set_version, agent, model, state,"
+                    " interruption, queued_at, started_at, started_by) VALUES"
+                    " (gen_random_uuid(), '00000000-0000-0000-0000-000000000001', 1, :agent,"
+                    " 'm', :state, :interruption, now(), now(), 'a')"
+                ),
+                {"agent": f"agent-{number}", "state": state, "interruption": interruption},
+            )
+
+
+async def _evaluation_states(database: ScopedDatabase) -> list[tuple[str, str | None]]:
+    async with plain(database) as connection:
+        result = await connection.execute(
+            text("SELECT state, interruption FROM evaluations ORDER BY agent")
+        )
+        return [(row.state, row.interruption) for row in result]
+
+
+async def test_복원하면_끝나지_않은_평가만_복원으로_중단됨이_된다(
+    database: ScopedDatabase, folders: Folders, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await _add_evaluations(
+        database,
+        [
+            ("running", None),
+            ("queued", None),
+            ("stopping", None),
+            ("finished", None),
+            ("interrupted", "stopped"),
+        ],
+    )
+    name = _make_backup(database, folders, monkeypatch)
+
+    assert main(folders.restore_args(name)) == 0
+
+    assert await _evaluation_states(database) == [
+        ("interrupted", "restored"),
+        ("interrupted", "restored"),
+        ("interrupted", "restored"),
+        ("finished", None),
+        ("interrupted", "stopped"),
+    ]
+
+
+async def test_평가_표가_없는_백업도_복원한다(
+    database: ScopedDatabase, folders: Folders, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async with plain(database, autocommit=True) as connection:
+        await connection.execute(
+            text(
+                "DROP TABLE evaluation_verdicts, evaluation_attempts, evaluations,"
+                " evaluation_set_versions, evaluation_sets"
+            )
+        )
+    name = _make_backup(database, folders, monkeypatch)
+
+    assert main(folders.restore_args(name)) == 0
 
 
 # --- 남은 것 ----------------------------------------------------------------------------------

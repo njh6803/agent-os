@@ -1,0 +1,131 @@
+# 티켓 03(로그인 서버를 고치고 지우기)의 시험 가운데 구현 뒤에 써서 빨강을 본 적이 없는 것(겹친 저장,
+# 고치기의 비밀 값)을 변이로 본다.
+# 돌리기: PYTHONUTF8=1 uv run python tools/mutate.py .scratch/portal-login-admin/probes/login_server_edit_mutations.toml
+
+[[mutation]]
+name = "줄을 잠근 뒤 저장 번호를 다시 견주지 않는다"
+tests = ["tests/widget_admin/test_site_interleaving.py", "-k", "로그인_서버_저장_둘"]
+expect = "red"
+expect_output = ["At index 1 diff: 200 != 409"]
+
+[[mutation.edit]]
+file = "widget-admin/src/widget_admin/login_server_store.py"
+old = '''
+    if str(row["save_number"]) != save_number:
+        raise SaveNumberMismatch
+'''
+new = '''
+'''
+
+[[mutation]]
+name = "줄을 잠그지 않고 읽는다"
+tests = ["tests/widget_admin/test_site_interleaving.py", "-k", "지우기가_먼저_오면_같은_번호의"]
+expect = "red"
+expect_output = ["At index 1 diff: 500 != 404"]
+
+[[mutation.edit]]
+file = "widget-admin/src/widget_admin/login_server_store.py"
+old = '''WHERE name = :name FOR UPDATE")'''
+new = '''WHERE name = :name")'''
+
+[[mutation]]
+name = "이름 바꾸기의 이름 겹침을 500 으로 낸다"
+tests = ["tests/widget_admin/test_site_interleaving.py", "-k", "두_항목을_같은_이름으로"]
+expect = "red"
+expect_output = ["At index 1 diff: 500 != 422"]
+
+[[mutation.edit]]
+file = "widget-admin/src/widget_admin/login_server_store.py"
+old = '''return RejectedValues([rejection("name", Reason.NAME_TAKEN)])'''
+new = '''raise error'''
+
+[[mutation]]
+name = "고친 비밀 값을 프로세스의 출력에 남긴다"
+tests = ["tests/widget_admin/test_login_server_secrets.py", "-k", "고친_비밀_값은 or 502인_고치기"]
+expect = "red"
+expect_output = ["is contained here"]
+
+[[mutation.edit]]
+file = "widget-admin/src/widget_admin/login_server_routes.py"
+old = '''
+    if checked.client_secret is None:
+        return None
+'''
+new = '''
+    if checked.client_secret is None:
+        return None
+    print(checked.client_secret)
+'''
+
+[[mutation]]
+name = "고친 기록에 암호화한 글을 남긴다"
+tests = ["tests/widget_admin/test_login_server_secrets.py", "-k", "고친_비밀_값은"]
+expect = "red"
+expect_output = ['"sealed": "v1.']
+
+[[mutation.edit]]
+file = "widget-admin/src/widget_admin/login_server_store.py"
+old = '''changes["client_secret"] = _SECRET_CHANGED'''
+new = '''changes["client_secret"] = {**_SECRET_CHANGED, "sealed": client_secret_sealed}'''
+
+[[mutation]]
+name = "거절할 고치기도 비밀 값을 먼저 맡긴다"
+tests = ["tests/widget_admin/test_login_server_secrets.py", "-k", "거절한_고치기의"]
+expect = "red"
+expect_output = ["path='/internal/login-server-secret'"]
+
+[[mutation.edit]]
+file = "widget-admin/src/widget_admin/login_server_routes.py"
+old = '''
+        found = list(checked.violations)
+'''
+new = '''
+        await _sealed(portal, checked)
+        found = list(checked.violations)
+'''
+
+[[mutation]]
+name = "저장 번호가 다른 고치기를 맡기기 전에 거절하지 않는다"
+tests = ["tests/widget_admin/test_login_server_secrets.py", "-k", "거절한_고치기의"]
+expect = "red"
+expect_output = ["path='/internal/login-server-secret'"]
+
+[[mutation.edit]]
+file = "widget-admin/src/widget_admin/login_server_routes.py"
+old = '''
+        if stored.save_number != body.save_number:
+            raise _conflict()
+'''
+new = '''
+'''
+
+[[mutation]]
+name = "맡긴 뒤의 409 에서 비밀 값을 출력에 남긴다"
+tests = ["tests/widget_admin/test_login_server_secrets.py", "-k", "맡긴_뒤에_나는_409"]
+expect = "red"
+expect_output = ["is contained here"]
+
+[[mutation.edit]]
+file = "widget-admin/src/widget_admin/login_server_routes.py"
+old = '''
+        except SaveNumberMismatch:
+            raise _conflict() from None
+        return await _detail(portal, updated)
+'''
+new = '''
+        except SaveNumberMismatch:
+            print(body.client_secret)
+            raise _conflict() from None
+        return await _detail(portal, updated)
+'''
+
+[[mutation]]
+name = "형이 틀린 본문의 422 설명에 받은 값을 싣는다"
+tests = ["tests/widget_admin/test_login_server_secrets.py", "-k", "거절한_고치기의"]
+expect = "red"
+expect_output = ["is contained here"]
+
+[[mutation.edit]]
+file = "widget-admin/src/widget_admin/errors.py"
+old = '''message=detail.msg,'''
+new = '''message=str(error.errors()),'''

@@ -6,6 +6,7 @@ import { semanticColor } from "@agent-os/ui/storybook/expect";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, within } from "storybook/test";
 import type { StartPreview } from "../../lib/site-form/state";
+import { STORY_LOGIN_SERVERS } from "../../testing/loginServerChoices";
 import { AccountMenu } from "../organisms/AccountMenu";
 import { SiteEditor } from "../organisms/SiteEditor";
 import { WidgetAdminNav } from "../organisms/WidgetAdminNav";
@@ -16,12 +17,13 @@ const PORTAL = "https://visit.example.com/portal/";
 function NewSiteScreen({ preview }: { readonly preview: StartPreview }) {
   return (
     <WidgetAdminFrame
-      nav={<WidgetAdminNav portalLink={PORTAL} />}
+      nav={<WidgetAdminNav path="/new" portalLink={PORTAL} />}
       account={<AccountMenu name="ops-lead" adminLink="https://admin.example.com:8443/" />}
     >
       <SiteEditor
         registering
         preview={preview}
+        loginServers={STORY_LOGIN_SERVERS}
         onRegister={() => Promise.resolve({ kind: "failed" })}
       />
     </WidgetAdminFrame>

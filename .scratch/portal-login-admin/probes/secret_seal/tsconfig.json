@@ -1,0 +1,7 @@
+{
+  "extends": "../../../../web/apps/portal/tsconfig.json",
+  "compilerOptions": {
+    "typeRoots": ["../../../../web/apps/portal/node_modules/@types"]
+  },
+  "include": ["*.ts"]
+}

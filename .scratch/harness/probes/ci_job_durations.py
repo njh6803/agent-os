@@ -24,6 +24,11 @@
 `success` 인 실행만 그 잡의 측정으로 세고, 그렇지 않은 실행은 "시험 안 돈 실행"으로 따로 센다.
 조건부 잡은 `JOBS` 여섯의 표지에 들지 않아, 시험이 없는 실행이 나머지 잡의 측정을 가리지 않는다.
 
+dev 로 가는 문서만의 PR 의 실행은 잡이 검사를 돌지 않고 성공하므로(ci.yml 의 `scope` 잡, ADR
+0035 이력 2026-12-25) 통째로 빼고 "좁힌 실행" 으로 센다. 알아보는 표지는 건너뛰는 잡이 남기는
+알림 스텝이다. 그 스텝은 이름이 없어 자동 이름(`Run echo …`)의 문구로 알아본다. ci.yml 의 그
+문구를 바꾸면 좁힌 실행이 측정에 섞이고 종료 코드로는 드러나지 않는다.
+
 release 워크플로(`--release`): `build` 와 `publish` 를 잰다(`RELEASE_JOBS`). 제품 변경이 없는
 푸시에서는 첫 잡이 판 내기 단계를 건너뛴 채 성공으로 끝나고 둘째 잡은 건너뛴다. 그래서 두 잡 모두
 표지 스텝(`build` 는 `아티팩트 올리기`, `publish` 는 `공개`)의 결론이 `success` 인 실행만 측정으로
@@ -53,6 +58,8 @@ JOBS = ("python", "web", "e2e", "visual", "ticket", "verify")
 GATED = {"e2e-standalone": "e2e-standalone exec playwright test"}
 # release 워크플로: 잡 이름 -> 판을 냈다는 표지 스텝 이름
 RELEASE_JOBS = {"build": "아티팩트 올리기", "publish": "공개"}
+# 검사를 줄인 실행의 잡이 남기는 알림 스텝 이름의 한 토막
+NARROWED = "문서만의 PR 이라"
 
 
 def gh(*args: str) -> str:
@@ -135,6 +142,7 @@ def measure_ci(limit: str, branch: tuple[str, ...]) -> int:
     unmeasured: list[int] = []
     not_run = 0
     absent = 0
+    narrowed = 0
     for run in runs:
         rid = run["databaseId"]
         data = json.loads(
@@ -143,6 +151,9 @@ def measure_ci(limit: str, branch: tuple[str, ...]) -> int:
                 f"repos/{{owner}}/{{repo}}/actions/runs/{rid}/jobs?filter=latest&per_page=100",
             )
         )
+        if any(ran_marker(job, NARROWED) for job in data["jobs"]):
+            narrowed += 1
+            continue
         got: dict[str, float] = {}
         gated_seen = False
         for job in data["jobs"]:
@@ -165,8 +176,8 @@ def measure_ci(limit: str, branch: tuple[str, ...]) -> int:
         for name, mins in got.items():
             durations[name].append(mins)
 
-    measured = len(runs) - len(unmeasured)
-    print(f"성공한 실행 {len(runs)}개 중 측정 {measured}개")
+    measured = len(runs) - len(unmeasured) - narrowed
+    print(f"성공한 실행 {len(runs)}개 중 측정 {measured}개, 좁힌 실행 {narrowed}개")
     if unmeasured:
         print(f"잡 여섯이 모두 성공으로 끝나지 않은 실행: {unmeasured}")
     report("", durations)
@@ -174,7 +185,7 @@ def measure_ci(limit: str, branch: tuple[str, ...]) -> int:
     print(
         f"조건부 잡: 시험이 든 실행 {ran}개, 시험 안 돈 실행 {not_run}개, "
         f"그 잡이 없거나 성공이 아닌 실행 {absent}개 "
-        f"(합 {ran + not_run + absent}, 성공한 실행 {len(runs)}개)"
+        f"(합 {ran + not_run + absent}, 좁히지 않은 성공 실행 {len(runs) - narrowed}개)"
     )
     report("", gated)
     for name, ids in gated_ids.items():

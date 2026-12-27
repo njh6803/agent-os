@@ -2552,6 +2552,7 @@ def test_모양_확인의_인자가_맞지_않으면_사용법을_알리고_2다
     assert any("사용:" in line for line in printed)
 
 
+@pytest.mark.repo_docs
 def test_이_저장소의_카나리아_명세는_모두_모양을_지난다() -> None:
     """CI 는 pre-commit 을 돌리지 않아, 커밋된 명세 전부의 모양을 이 시험이 본다(대기열 287)."""
     경로들 = sorted(_ROOT.glob(".scratch/**/probes/canary/*.toml"))

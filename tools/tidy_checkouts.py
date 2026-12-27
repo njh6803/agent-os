@@ -428,9 +428,12 @@ RECREATABLE_SUFFIXES = (".stackdump",)
 # 옛 `/design-sync`(번들 스킬의 빌드)가 산출물을 쓰던 자리(올리기는 더 쓰지 않지만 루트 `.gitignore`
 # 가 남긴다, ADR 0025 의 2026-10-28 이력), 위젯의 Storybook 정적 빌드와 시작 래퍼가 복사한 글꼴
 # 파일과 짓는 페이지 안 번들(대기열 464), 관리 화면의 Storybook 정적 빌드(admin-style 티켓 03), 소급
-# 측정 프로브의 gh 응답 캐시(결과는 `branches.json` 에 커밋한다). 모두 루트 `.gitignore`
-# 가 앵커를 붙여 무시한다. 플랜 모드의 계획 파일 `.claude/plans/` 는 산출물이 아니라 세션의 계획
-# 원문이라 넣지 않는다(명세 축 리뷰)
+# 측정 프로브의 gh 응답 캐시(결과는 `branches.json` 에 커밋한다). 위젯 시작 래퍼가 띄울 때마다
+# 사이트 파일에서 새로 쓰는 값 파일(`web/apps/widget/tools/runtime.ts` 를 읽었다)과 위젯 관리 화면의
+# Storybook 정적 빌드는 2026-12-22 에 병합된 워크트리 스물다섯을 남겨 더했다(`judge` 를 손으로 돌려
+# 그 출력에서 셌다, harness 티켓 tidy-recreatable-widget-runtime-and-admin-ui-storybook). 모두 루트
+# `.gitignore` 가 앵커를 붙여 무시한다. 플랜 모드의 계획 파일 `.claude/plans/` 는 산출물이 아니라
+# 세션의 계획 원문이라 넣지 않는다(명세 축 리뷰)
 RECREATABLE_PATHS = frozenset(
     {
         "web/packages/ui/dist/",
@@ -438,7 +441,9 @@ RECREATABLE_PATHS = frozenset(
         "web/apps/widget/storybook-static/",
         "web/apps/widget/public/fonts/",
         "web/apps/widget/public/element.js",
+        "web/apps/widget/public/runtime.json",
         "web/apps/admin/storybook-static/",
+        "web/apps/widget-admin-ui/storybook-static/",
         ".ds-sync/",
         "ds-bundle/",
         ".design-sync/sb-reference/",

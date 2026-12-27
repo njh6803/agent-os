@@ -4,10 +4,13 @@
 넣어 끝날 때까지의 시간을 갈래마다 다섯 번씩 잰다(선례
 `.scratch/harness/probes/guard_hooks_time.py`). 트랜스크립트는 이 저장소의 가장 큰
 트랜스크립트(31MB, `hook_midturn_korean` 독스트링)에 맞춰 약 32MB 의 채움 기록 뒤에 모델 응답 하나를
-둔 파일이다. 훅은 끝 2MiB 만 읽는다. 갈래는 넷이다.
+둔 파일이다. 문턱은 끝 2MiB 로 판정한다. `hook_handoff` 는 문턱을 넘은 경계에서만 `인계 못함` 줄을
+찾아 기록 전체를 한 번 더 훑는다(harness 티켓 `handoff-silent-after-failed-note`). 갈래는 여섯이다.
 
-- `hook_handoff`: 경계가 아닌 Bash(`git status`, 트랜스크립트를 열지 않는 길, 침묵)와 문턱 위의 커밋
-  (트랜스크립트 끝을 읽는 길, 인계 문장).
+- `hook_handoff`: 경계가 아닌 Bash(`git status`, 트랜스크립트를 열지 않는 길, 침묵), 문턱 아래의
+  커밋(끝만 읽는 길, 침묵), 문턱 위의 커밋(전체를 훑고 줄이 없는 길, 인계 문장), 문턱 위이고 기록의
+  끝 가까이에 `인계 못함` 줄이 있는 커밋(전체를 훑고 찾는 길, 침묵). 마지막 갈래의 침묵이 그 줄
+  때문이라는 것은 같은 편집에서 더한 글만 다른 셋째 갈래가 문장을 내는 것으로 본다.
 - `hook_handoff_notice`: 문턱 위의 Stop(끝을 읽고 표지를 만드는 길, 알림. 회차마다 빈 임시 폴더를
   준다)과 문턱 아래의 Stop(끝을 읽고 침묵).
 
@@ -36,8 +39,18 @@ RUNS = 5
 FILLER_BYTES = 32 * 1024 * 1024
 
 
-def _transcript(scratch: Path, name: str, tokens: int) -> Path:
-    """채움 기록 뒤에 세 입력 토큰 합이 `tokens` 인 응답 하나를 둔 트랜스크립트."""
+def _journal_edit(added: str) -> dict[str, object]:
+    """일지에 `added` 를 더한 도구 호출."""
+    return {
+        "type": "tool_use",
+        "name": "Edit",
+        "input": {"file_path": "docs/journal/x.md", "old_string": "", "new_string": added},
+    }
+
+
+def _transcript(scratch: Path, name: str, tokens: int, *calls: dict[str, object]) -> Path:
+    """채움 기록 뒤에 세 입력 토큰 합이 `tokens` 이고 도구 호출이 `calls` 인 응답 하나를 둔
+    트랜스크립트."""
     path = scratch / f"{name}.jsonl"
     filler = json.dumps({"type": "user", "message": {"role": "user", "content": "x" * 4000}}) + "\n"
     usage = {
@@ -45,10 +58,15 @@ def _transcript(scratch: Path, name: str, tokens: int) -> Path:
         "cache_creation_input_tokens": 1000,
         "cache_read_input_tokens": tokens - 1002,
     }
-    last = {"type": "assistant", "message": {"model": "claude-opus-5-5", "usage": usage}}
+    message = {
+        "model": "claude-opus-5-5",
+        "usage": usage,
+        "content": calls,
+    }
+    last = {"type": "assistant", "message": message}
     with path.open("w", encoding="utf-8", newline="\n") as out:
         out.write(filler * (FILLER_BYTES // len(filler)))
-        out.write(json.dumps(last) + "\n")
+        out.write(json.dumps(last, ensure_ascii=False) + "\n")
     return path
 
 
@@ -82,14 +100,16 @@ def main() -> int:
     bad = 0
     with tempfile.TemporaryDirectory() as raw:
         scratch = Path(raw)
-        over = _transcript(scratch, "over", 250_000).as_posix()
+        over = _transcript(scratch, "over", 250_000, _journal_edit("커밋했다.")).as_posix()
         under = _transcript(scratch, "under", 120_000).as_posix()
+        note = _journal_edit("인계 못함 커밋 뒤")
+        failed = _transcript(scratch, "failed", 250_000, note).as_posix()
 
-        def post(command: str) -> dict[str, object]:
+        def post(command: str, transcript: str) -> dict[str, object]:
             return {
                 "session_id": "s",
                 "hook_event_name": "PostToolUse",
-                "transcript_path": over,
+                "transcript_path": transcript,
                 "tool_name": "Bash",
                 "tool_input": {"command": command},
             }
@@ -104,7 +124,15 @@ def main() -> int:
                 "PostToolUse",
                 "silent",
                 "",
-                post("git status"),
+                post("git status", over),
+            ),
+            (
+                "인계: 문턱 아래 커밋",
+                "hook_handoff.py",
+                "PostToolUse",
+                "silent",
+                "",
+                post("git commit -F m.txt", under),
             ),
             (
                 "인계: 문턱 위 커밋",
@@ -112,7 +140,15 @@ def main() -> int:
                 "PostToolUse",
                 "context",
                 "인계의 계기",
-                post("git commit -F m.txt"),
+                post("git commit -F m.txt", over),
+            ),
+            (
+                "인계: 인계 못함을 적은 세션의 문턱 위 커밋",
+                "hook_handoff.py",
+                "PostToolUse",
+                "silent",
+                "",
+                post("git commit -F m.txt", failed),
             ),
             (
                 "알림: 문턱 위 Stop",

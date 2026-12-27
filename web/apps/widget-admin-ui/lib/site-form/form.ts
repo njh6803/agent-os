@@ -53,6 +53,11 @@ export interface SiteForm {
   readonly issuer: string;
   /** 위젯 테스트 페이지에 담지 않으면 없다. 담는 사이트를 막 켰을 때도 고른 것이 없다("사이트 하나의 화면과 칸"). */
   readonly assurance: Assurance | null;
+  /**
+   * 사이트가 가리키는 로그인 서버의 이름. 고르지 않았으면 없다. 칸이 사라진 동안에도 값은 양식이 들고 있고(`hasLoginServerField`),
+   * 저장할 때 비워 보낸다(`updateOf`).
+   */
+  readonly login_server: string | null;
   readonly report_url: string;
 }
 
@@ -86,6 +91,7 @@ export const FIELD_KEYS: readonly FieldKey[] = [
   "portal_enabled",
   "issuer",
   "assurance",
+  "login_server",
   "report_url",
 ];
 
@@ -180,6 +186,40 @@ export function textPatch(field: TextKey, value: string): Partial<SiteForm> {
   }
 }
 
+/** 로그인 서버 칸이 있는 양식인가. 위젯 테스트 페이지에 담고 신원 확인 방식이 "로그인"이나 "둘 다"일 때다. */
+export function hasLoginServerField(form: SiteForm): boolean {
+  return form.portal_enabled && (form.assurance === "login" || form.assurance === "both");
+}
+
+/** 로그인 서버 항목 가운데 사이트 화면이 보는 것. 이름과, 로그아웃을 로그인 서버에서도 함께 하는지다. */
+export type LoginServerChoice = Readonly<Pick<Schemas["LoginServer"], "name" | "logout">>;
+
+/**
+ * 로그인 서버 칸이 고를 수 있는 것. 목록을 받는 중, 받지 못함, 받은 항목들(등록한 것이 없으면 빈 목록)과 주소의 틀의 셋이다. 주소의
+ * 틀은 위젯 테스트 페이지의 서버가 답하지 않으면 없다(null).
+ */
+export type LoginServerChoices =
+  | { readonly kind: "loading" }
+  | { readonly kind: "failed" }
+  | {
+      readonly kind: "ready";
+      readonly servers: readonly LoginServerChoice[];
+      readonly addresses: Schemas["LoginServerAddresses"] | null;
+    };
+
+/**
+ * 저장하면 익명으로 질문하던 사람에게 영향이 가는가. 저장해 둔 사이트가 위젯 테스트 페이지에 담겨 "익명"이나 "둘 다"였는데 새 값이
+ * "로그인"일 때다(명세 portal-login-admin "신원 확인 방식을 "로그인"으로 바꾸는 저장"). 화면은 이때 저장 앞에 확인 창을 띄운다.
+ */
+export function isSwitchToLoginOnly(saved: SiteForm, form: SiteForm): boolean {
+  return (
+    saved.portal_enabled &&
+    (saved.assurance === "anonymous" || saved.assurance === "both") &&
+    form.portal_enabled &&
+    form.assurance === "login"
+  );
+}
+
 /** 서버가 비운 칸(`null`)을 빈 글로 읽는다. */
 function text(value: string | null): string {
   return value ?? "";
@@ -212,20 +252,22 @@ export function formOf(site: Site): SiteForm {
     portal_enabled: site.portal_enabled,
     issuer: text(site.issuer),
     assurance: site.assurance,
+    login_server: site.login_server,
     report_url: text(site.report_url),
   };
 }
 
 /**
- * 저장 요청의 본문. 양식의 모든 칸과 화면이 읽은 저장 번호를 한 번에 보낸다. 위젯 테스트 페이지에 담지 않는 사이트의 세 칸(발급자,
- * 신원 확인 방식, 보고서 링크)은 보내지 않고 비운다. 그래서 끄고 저장하면 세 값이 지워진다.
+ * 저장 요청의 본문. 양식의 모든 칸과 화면이 읽은 저장 번호를 한 번에 보낸다. 위젯 테스트 페이지에 담지 않는 사이트의 네 칸(발급자,
+ * 신원 확인 방식, 로그인 서버, 보고서 링크)은 보내지 않고 비운다. 그래서 끄고 저장하면 네 값이 지워진다. 로그인 서버는 신원 확인
+ * 방식이 "익명"일 때도 비운다.
  */
 export function updateOf(form: SiteForm, saveNumber: string): SiteUpdate {
   return { ...valuesOf(form), save_number: saveNumber };
 }
 
 /**
- * 등록 요청의 본문. 저장 요청과 같은 칸에 사이트 이름을 더한 것이다. 새 사이트라 저장 번호가 없다. 담지 않는 사이트의 세 칸을
+ * 등록 요청의 본문. 저장 요청과 같은 칸에 사이트 이름을 더한 것이다. 새 사이트라 저장 번호가 없다. 담지 않는 사이트의 네 칸을
  * 비우는 규칙도 저장 요청과 같다.
  */
 export function createOf(form: SiteForm): SiteCreate {
@@ -259,6 +301,7 @@ function valuesOf(form: SiteForm): Omit<SiteUpdate, "save_number"> {
     portal_enabled: portal,
     issuer: portal ? form.issuer : null,
     assurance: portal ? form.assurance : null,
+    login_server: hasLoginServerField(form) ? form.login_server : null,
     report_url: portal ? form.report_url : null,
   };
 }
@@ -267,8 +310,8 @@ function sameList(left: readonly string[], right: readonly string[]): boolean {
   return left.length === right.length && left.every((value, index) => value === right[index]);
 }
 
-/** 위젯 테스트 페이지에 담는 사이트에만 있는 칸 셋. */
-const PORTAL_ONLY: readonly FieldKey[] = ["issuer", "assurance", "report_url"];
+/** 위젯 테스트 페이지에 담는 사이트에만 있는 칸 넷. */
+const PORTAL_ONLY: readonly FieldKey[] = ["issuer", "assurance", "login_server", "report_url"];
 
 function differs(key: FieldKey, saved: SiteForm, current: SiteForm): boolean {
   if (key === "example_questions") {
@@ -279,13 +322,17 @@ function differs(key: FieldKey, saved: SiteForm, current: SiteForm): boolean {
 
 /**
  * 바뀐 칸. 지금 값이 마지막으로 저장한 값과 다른 칸이다. 고쳤다가 되돌려 놓은 칸은 바뀐 칸이 아니고, 예시 질문은 목록 전체가 한
- * 칸이다. 위젯 테스트 페이지에 담지 않는 사이트의 세 칸은 보이지 않는 칸이라 세지 않는다.
+ * 칸이다. 보이지 않는 칸(위젯 테스트 페이지에 담지 않는 사이트의 네 칸, 신원 확인 방식이 로그인을 받지 않을 때의 로그인 서버)은
+ * 세지 않는다.
  */
 export function changedFields(saved: SiteForm, current: SiteForm): ReadonlySet<FieldKey> {
-  return new Set(
-    FIELD_KEYS.filter(
-      (key) =>
-        !(PORTAL_ONLY.includes(key) && !current.portal_enabled) && differs(key, saved, current),
-    ),
-  );
+  return new Set(FIELD_KEYS.filter((key) => isShown(key, current) && differs(key, saved, current)));
+}
+
+/** 지금 양식에서 보이는 칸인가. 바뀐 칸을 셀 때와 칸의 오류를 보일 때 같이 쓴다. */
+export function isShown(key: FieldKey, form: SiteForm): boolean {
+  if (key === "login_server") {
+    return hasLoginServerField(form);
+  }
+  return form.portal_enabled || !PORTAL_ONLY.includes(key);
 }

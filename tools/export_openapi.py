@@ -41,6 +41,7 @@ from agent_os.core.ports import (
     TraceStore,
     WriteOutcome,
 )
+from agent_os.evaluation.store import EvaluationStore, EvaluationWork
 from agent_os.http.accounts import AccountStore, AccountWork
 from agent_os.http.backup_schedules import ScheduleStore, ScheduleWork
 from agent_os.http.backups import (
@@ -171,6 +172,18 @@ class _SchemaOnlySchedules:
         raise NotImplementedError("스키마 추출은 포트를 부르지 않는다")
 
 
+class _SchemaOnlyEvaluations:
+    """스키마를 뽑는 동안 평가의 표를 열지 않는다. 불리면 그 자체가 결함이라 터뜨린다."""
+
+    def transaction(self) -> AbstractAsyncContextManager[EvaluationWork]:
+        raise NotImplementedError("스키마 추출은 포트를 부르지 않는다")
+
+
+class _SchemaOnlyWorkerLock:
+    def worker_running(self) -> bool:
+        raise NotImplementedError("스키마 추출은 포트를 부르지 않는다")
+
+
 class _SchemaOnlyBackups:
     """스키마를 뽑는 동안 백업 폴더를 열지 않는다. 불리면 그 자체가 결함이라 터뜨린다."""
 
@@ -242,6 +255,7 @@ def document() -> str:
     accounts: AccountStore = _SchemaOnlyAccounts()
     backups: BackupVolume = _SchemaOnlyBackups()
     schedules: ScheduleStore = _SchemaOnlySchedules()
+    evaluations: EvaluationStore = _SchemaOnlyEvaluations()
     app = create_app(
         plugins=plugins,
         trace=trace,
@@ -264,6 +278,8 @@ def document() -> str:
         login_durations=LoginDurations(),
         backups=backups,
         schedules=schedules,
+        evaluations=evaluations,
+        worker_lock=_SchemaOnlyWorkerLock(),
         # 수명을 열지 않아 지켜보는 작업이 뜨지 않는다. 잠드는 함수는 불리지 않는다
         sleep=anyio.sleep,
         # 스키마는 백업에 담을 것을 싣지 않는다. 자리표시자다

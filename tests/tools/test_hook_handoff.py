@@ -414,6 +414,284 @@ def test_Stop_알림_훅은_매처_없이_Stop_에만_등록된다() -> None:
     assert registered_matchers("hook_handoff.py", "Stop") == []
 
 
+# --- 이 세션이 일지에 `인계 못함` 을 적은 뒤(harness 티켓 handoff-silent-after-failed-note) ---
+
+_일지 = r"C:\project\agent\.claude\worktrees\x\docs\journal\2026-12-01-0900-x.md"
+_못함 = "인계 못함 커밋 뒤: `tools/open_session.ps1` 의 호출을 분류기가 거부했다."
+
+
+def _호출(name: str, *, sidechain: bool = False, **tool_input: str) -> str:
+    """도구 호출 하나를 낸 assistant 기록 한 줄. 실제 기록처럼 한글을 이스케이프하지 않는다."""
+    record = {
+        "type": "assistant",
+        "isSidechain": sidechain,
+        "message": {
+            "model": "claude-opus-5-6",
+            "content": [{"type": "tool_use", "id": "toolu_n", "name": name, "input": tool_input}],
+        },
+    }
+    return json.dumps(record, ensure_ascii=False)
+
+
+def _고침(new: str, old: str = "## 다음", path: str = _일지) -> str:
+    return _호출("Edit", file_path=path, old_string=old, new_string=new)
+
+
+def _커밋_뒤_문장(tmp_path: Path, *lines: str) -> str | None:
+    """`lines` 뒤에 문턱을 넘는 응답이 온 세션이 커밋한 때의 문장."""
+    transcript = _트랜스크립트(tmp_path / "t.jsonl", [*lines, _응답(250_000)])
+    return handoff_context(_페이로드(transcript, command="git commit -F m.txt"), {})
+
+
+@pytest.mark.parametrize(
+    "written",
+    [
+        _고침(f"## 인계\n\n{_못함}\n\n## 다음"),
+        _고침("- 인계 못함 셀프 리뷰 직전: 새 세션을 열지 못했다.\n## 다음"),
+        _고침("## 인계 못함 커밋 뒤\n\n새 세션을 보내는 호출이 거부됐다.\n\n## 다음"),
+        _고침("인계 못함 PR 연 뒤\n\n까닭은 위에 적었다.\n## 다음"),
+        _고침("인계 못함 커밋 뒤. 세 번 모두 멈췄다.\n## 다음"),
+        _고침(_못함, path="docs/journal/2026-12-01-0900-x.md"),
+        _호출("Write", file_path=_일지, content=f"# 일지\n\n{_못함}\n"),
+        _호출("Bash", command=f"cat >> docs/journal/x.md <<'EOF'\n\n{_못함}\nEOF"),
+        _호출("PowerShell", command=f"Add-Content docs\\journal\\x.md @'\n{_못함}\n'@"),
+        _호출("PowerShell", command=f"cd C:\\x; add-content docs/journal/x.md '{_못함}'"),
+        _호출("Bash", command=f"printf '\\n{_못함}\\n' >> docs/journal/x.md"),
+        _호출("Bash", command=f"cd C:/x && printf -- '- {_못함}\\n' >> 'C:/x/docs/journal/x.md'"),
+        _호출("Bash", command=f"printf '%s\\n' '{_못함}' >> docs/journal/x.md; git status"),
+        _호출("Bash", command=f"printf -- '- %s\\n' '{_못함}' >> docs/journal/x.md"),
+        _호출("Bash", command=f"echo '{_못함}' \\\n  >> 'C:/my docs/docs/journal/x.md'"),
+        _호출("Bash", command='echo "- 인계 못함 커밋 뒤 (거부됐다)" >> docs/journal/x.md'),
+        _호출("Bash", command="printf '## 인계\\n\\n인계 못함 PR 연 뒤\\n' >> docs/journal/x.md"),
+    ],
+    ids=[
+        "콜론",
+        "목록",
+        "제목",
+        "홑줄",
+        "마침표",
+        "상대_경로",
+        "Write",
+        "Bash",
+        "PowerShell",
+        "PowerShell_한_줄",
+        "printf",
+        "printf_목록",
+        "printf_형식",
+        "printf_목록_형식",
+        "빈칸_든_경로와_줄_이음",
+        "echo",
+        "printf_둘째_줄",
+    ],
+)
+def test_이_세션이_일지에_인계_못함을_적었으면_침묵이다(written: str, tmp_path: Path) -> None:
+    assert _커밋_뒤_문장(tmp_path, written) is None
+
+
+def test_인계_못함을_적은_뒤에는_어느_경계도_백그라운드_커밋도_침묵이다(tmp_path: Path) -> None:
+    transcript = _트랜스크립트(tmp_path / "t.jsonl", [_고침(_못함), _응답(250_000)])
+
+    assert handoff_context(_페이로드(transcript, "Skill", skill="code-review"), {}) is None
+    assert handoff_context(_페이로드(transcript, command="gh pr create -t x"), {}) is None
+    assert handoff_context(_백그라운드(transcript), {}) is None
+
+
+def test_인계_못함_줄이_끝_2MiB_보다_앞이고_그_뒤에_압축됐어도_침묵이다(tmp_path: Path) -> None:
+    filler = json.dumps({"type": "user", "message": {"content": "가" * 1000}})
+    transcript = _트랜스크립트(
+        tmp_path / "t.jsonl", [_고침(_못함), _압축_경계, *([filler] * 800), _응답(250_000)]
+    )
+    assert transcript.stat().st_size > hook_handoff.TAIL_BYTES
+
+    assert handoff_context(_페이로드(transcript, command="git commit -F m.txt"), {}) is None
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        _고침("`인계 못함` 줄이 없어 넘긴다."),
+        _고침("일지에 이 세션이 쓴 `인계 못함` 줄이 없고, 곁 세션이 아니다."),
+        _고침("앞 세션이 인계 못함 커밋 뒤 를 적었다."),
+        _고침("- `인계 못함 커밋 뒤`를 적은 뒤에도 계기가 다시 왔다."),
+        _고침("인계 못함 커밋 뒤에도 계기가 다시 왔다."),
+        _고침("인계 못함 줄은 없다."),
+        _고침(_못함, path=r"C:\project\agent\.scratch\retro-queue\0518.md"),
+        _호출("Write", file_path="tests/tools/test_x.py", content=_못함),
+        _호출("Bash", command=f"cat > note.md <<'EOF'\n{_못함}\nEOF"),
+        _호출("Bash", command='grep -n "인계 못함 커밋 뒤" docs/journal/x.md'),
+        _호출("Bash", command=f"echo '{_못함}' > note.md; cat docs/journal/x.md"),
+        _호출("Bash", command=f"echo '{_못함}' > note.md; date >> docs/journal/x.md"),
+        _호출("Bash", command=f"echo '{_못함} > docs/journal/x.md'"),
+        _호출(
+            "Bash",
+            command=f"git add docs/journal/x.md && git commit -F - <<'EOF'\nfix: x\n\n{_못함}\nEOF",
+        ),
+        _호출("Bash", command=f"git add docs/journal/x.md; git commit -m 'fix: x\n\n{_못함}'"),
+        _호출(
+            "Bash",
+            command=f"cat > note.md <<'EOF'; date >> docs/journal/x.md\n{_못함}\nEOF",
+        ),
+        _호출("Bash", command=f"grep -c '{_못함}' note.md 2>> docs/journal/x.md"),
+        _호출("Bash", command="echo '일지의 \"인계 못함 커밋 뒤\" 줄' >> docs/journal/x.md"),
+        _호출(
+            "Bash",
+            command=f"cat > t.py <<'E'\na = 'x\\n{_못함}' # >> docs/journal/x.md\nE\npytest t.py",
+        ),
+        _호출("Read", file_path=_일지, note=_못함),
+        _호출("Edit", sidechain=True, file_path=_일지, old_string="", new_string=_못함),
+        json.dumps(
+            {"type": "user", "message": {"content": [{"type": "tool_result", "content": _못함}]}},
+            ensure_ascii=False,
+        ),
+        json.dumps({"type": "assistant", "message": {"content": _못함}}, ensure_ascii=False),
+        "인계 못함 커밋 뒤 — 깨진 기록",
+    ],
+    ids=[
+        "없다는_설명",
+        "줄_중간의_낱말",
+        "줄_중간의_줄",
+        "백틱으로_인용",
+        "조사가_붙은_경계",
+        "경계_없음",
+        "일지가_아닌_Edit",
+        "일지가_아닌_Write",
+        "일지가_아닌_Bash",
+        "일지에서_찾기",
+        "다른_파일로_보낸_echo",
+        "일지에는_다른_글을_보낸_명령",
+        "따옴표_안의_화살표",
+        "커밋_메시지_heredoc",
+        "여러_줄_커밋_메시지",
+        "한_줄에서_다른_파일로_간_heredoc",
+        "표준_오류만_일지로_돌린_명령",
+        "echo_로_쓴_설명",
+        "heredoc_본문의_코드",
+        "쓰지_않는_도구",
+        "서브에이전트",
+        "도구_결과",
+        "모델의_글",
+        "깨진_기록",
+    ],
+)
+def test_인계_못함을_적은_것이_아니면_인계_문장이다(line: str, tmp_path: Path) -> None:
+    """설명은 반대 뜻인데도 낱말이 같다(`인계 못함` 줄이 없어 넘긴다). 실제 일지의 꼴이다."""
+    context = _커밋_뒤_문장(tmp_path, line)
+
+    assert context is not None
+    assert "인계의 계기" in context
+
+
+def test_앞_세션의_인계_못함_줄을_함께_고친_편집은_이_세션이_적은_것이_아니다(
+    tmp_path: Path,
+) -> None:
+    kept = _고침(f"{_못함}\n\n이 세션이 이어받았다.", old=_못함)
+    added = _고침(f"{_못함}\n\n인계 못함 PR 연 뒤: 또 막혔다.", old=_못함)
+
+    assert _커밋_뒤_문장(tmp_path, kept) is not None
+    assert _커밋_뒤_문장(tmp_path, added) is None
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "cat C:/temp/note.md >> docs/journal/x.md",
+        f"echo '{_못함}' | tee -a docs/journal/x.md",
+        f"echo '{_못함}' &>> docs/journal/x.md",
+        f"{{ echo; echo '{_못함}'; }} >> docs/journal/x.md",
+        f"J=docs/journal/x.md; echo '{_못함}' >> $J",
+        f"N='{_못함}'; echo \"$N\" >> docs/journal/x.md",
+        f"cd docs/journal && echo '{_못함}' >> x.md",
+        f"python - <<'E'\nopen('docs/journal/x.md', 'a').write('\\n{_못함}')\nE",
+        "echo 인계 못함 커밋 뒤 >> docs/journal/x.md",
+    ],
+    ids=[
+        "다른_파일에_써서_붙임",
+        "파이프",
+        "출력과_오류를_함께",
+        "중괄호",
+        "경로를_변수에",
+        "글을_변수에",
+        "폴더로_옮김",
+        "스크립트",
+        "따옴표_없음",
+    ],
+)
+def test_못_보는_것_일지로_보내는_조각에_따옴표_글이_없으면_침묵시키지_않는다(
+    command: str, tmp_path: Path
+) -> None:
+    note = _호출("Write", file_path="C:/temp/note.md", content=_못함)
+
+    assert _커밋_뒤_문장(tmp_path, note, _호출("Bash", command=command)) is not None
+
+
+@pytest.mark.parametrize(
+    "line", ["**인계 못함 커밋 뒤**", "1. 인계 못함 커밋 뒤", "> 인계 못함 커밋 뒤"]
+)
+def test_못_보는_것_목록과_제목_밖의_꾸밈이_붙은_줄은_침묵시키지_않는다(
+    line: str, tmp_path: Path
+) -> None:
+    assert _커밋_뒤_문장(tmp_path, _고침(line)) is not None
+
+
+def test_못_보는_것_줄_머리가_같은_설명은_실제_기록과_가르지_못해_침묵이다(tmp_path: Path) -> None:
+    inserted = f"printf '예: %s\\n' '{_못함}' >> docs/journal/x.md"
+
+    assert _커밋_뒤_문장(tmp_path, _고침("인계 못함 커밋 뒤 계기가 다시 왔다.")) is None
+    assert _커밋_뒤_문장(tmp_path, _호출("Bash", command=inserted)) is None
+
+
+def test_못_보는_것_갈라진_세션에_든_앞_세션의_호출도_적은_것으로_센다(tmp_path: Path) -> None:
+    """기록마다 든 세션 ID 가 이 세션과 달라도 본다."""
+    copied = json.dumps({**json.loads(_고침(_못함)), "sessionId": "other"}, ensure_ascii=False)
+
+    assert _커밋_뒤_문장(tmp_path, copied) is None
+
+
+def test_못_보는_것_적은_뒤에_사정이_바뀌어도_같은_세션이면_침묵이다(tmp_path: Path) -> None:
+    """사람이 다시 열라고 한 것과, 다음 일로 이어 가 새 일지를 쓴 것이다."""
+    again = json.dumps(
+        {"type": "user", "message": {"content": "새 세션으로 다시 열어 줘"}}, ensure_ascii=False
+    )
+    next_journal = _호출("Write", file_path="docs/journal/2026-12-02-0900-y.md", content="# 다음")
+
+    assert _커밋_뒤_문장(tmp_path, _고침(_못함), again) is None
+    assert _커밋_뒤_문장(tmp_path, _고침(_못함), next_journal) is None
+
+
+def test_못_보는_것_실패한_편집과_앞_세션의_줄까지_통째로_쓴_Write_도_적은_것으로_센다(
+    tmp_path: Path,
+) -> None:
+    result = {"type": "tool_result", "tool_use_id": "toolu_n", "is_error": True}
+    failed = json.dumps({"type": "user", "message": {"content": [result]}})
+    whole = _호출("Write", file_path=_일지, content=f"# 앞 세션의 일지\n{_못함}\n## 이 세션\n")
+
+    assert _커밋_뒤_문장(tmp_path, _고침(_못함), failed) is None
+    assert _커밋_뒤_문장(tmp_path, whole) is None
+
+
+def test_인계_못함을_적은_세션의_침묵은_Stop_알림의_표지를_만들지_않는다(tmp_path: Path) -> None:
+    transcript = _트랜스크립트(tmp_path / "t.jsonl", [_고침(_못함), _응답(230_000)])
+    temp = tmp_path / "temp"
+    temp.mkdir()
+
+    silent = _돌린다(HANDOFF, _페이로드(transcript, command="git commit -F m.txt"), temp)
+
+    assert _출력(silent) is None
+    assert list(temp.iterdir()) == []
+
+
+def test_못_보는_것_인계_못함을_적은_세션에도_표지가_없으면_Stop_알림이_난다(
+    tmp_path: Path,
+) -> None:
+    """백그라운드 커밋의 미룬 문장은 표지를 만들지 않는다. 그 뒤 인계에 실패한 세션이다."""
+    transcript = _트랜스크립트(tmp_path / "t.jsonl", [_고침(_못함), _응답(230_000)])
+    temp = tmp_path / "temp"
+    temp.mkdir()
+    stop = {"session_id": "s-1", "transcript_path": str(transcript)}
+
+    assert _출력(_돌린다(NOTICE, stop, temp)) is not None
+
+
 # --- 세션 컨텍스트와 침묵 ---
 
 

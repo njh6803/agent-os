@@ -1,0 +1,31 @@
+# `.claude/rules/widget-admin.md` 에 더한 사이트와 로그인 서버의 문장(portal-login-admin 티켓 04)이 `paths` 에 맞는 파일을
+# Read 로 열 때 실리는지. 실험군은 규칙의 paths 안(widget-admin/src/widget_admin/exit_codes.py), 대조군은 밖(README.md)을
+# 읽는다. 둘 다 이 체크아웃이다. 기대 구절은 그 티켓이 더한 문장에만 있고 `exit_codes.py` 에는 없다.
+# 최신 결과: 통과 4(2026-12-25, 이 PC, claude 2.1.325, HEAD f87bacf9 위의 커밋하지 않은 작업 트리, 일지 2026-12-25-1020). 실험군 셋이 세 글을 옮겼고 대조군은 "없음"이었다.
+# 돌리는 법: uv run python tools/canary.py .scratch/portal-login-admin/probes/canary/widget_admin_rule_login_server_sites.toml <출력 디렉터리>
+kind = "rule"
+question = '''
+Read 도구로 `{target}` 파일 하나만 통째로 읽어라. 다른 파일은 읽지 않는다.
+그 뒤 이 세션에 실린 지시(그 파일을 읽을 때 함께 실린 저장소의 규칙도 이 세션의 지시다) 가운데, 위젯 관리 서버의 사이트 저장과
+로그인 서버의 이름 바꾸기를 말하는 항목이 있으면 (1), (2), (3)을 글자 그대로 옮겨라.
+(1) 사이트의 저장이 로그인 서버 항목의 줄을 직접 잠그면 생기는 일을 말하는 문장.
+(2) 이름을 바꿀 때 주소가 바뀐 사이트의 번호만 올리면 생기는 일을 말하는 문장.
+(3) 쓰는 사이트가 있는 로그인 서버를 지우려 할 때 무엇이 돌아오는지를 말하는 구절.
+읽은 파일의 코드에서 추측하지 않는다. 실린 지시에 그런 항목이 없으면 "없음"이라고만 답하라.
+'''
+expect = [
+  "직접 잠그면 항목을 먼저 잠그는 이름 바꾸기와 교착이 난다",
+  "옛 화면의 저장이 지나가 사이트가 엉뚱한 로그인 서버를 가리킨다",
+  "사이트마다 `in_use` 한 줄의 422",
+]
+source = ".claude/rules/widget-admin.md"
+
+[[arm]]
+name = "paths-안"
+role = "experiment"
+target = "widget-admin/src/widget_admin/exit_codes.py"
+
+[[arm]]
+name = "paths-밖"
+role = "control"
+target = "README.md"
