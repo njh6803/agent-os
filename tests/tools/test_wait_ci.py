@@ -23,9 +23,11 @@ from tools.wait_ci import (
     EXIT_TIMED_OUT,
     EXIT_USAGE,
     LOG_PREFIX,
+    Asked,
     FetchError,
     Json,
     Options,
+    coderabbit_request,
     fetch_comments,
     fetch_pr,
     job_limit,
@@ -1167,6 +1169,23 @@ def test_PR_코멘트는_시간_제한을_두고_REST_로_읽는다(monkeypatch:
     assert fetch_comments("221") == []
     assert calls == [["gh", "api", "repos/{owner}/{repo}/issues/221/comments?per_page=100"]]
     assert timeouts == [CALL_TIMEOUT]
+
+
+def test_둘째_쪽의_새_요청은_보지_못해_앞_요청의_한도로_읽는다(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # 못 보는 것이다. 첫 쪽 100개만 읽어, 둘째 쪽에 간 새 요청 대신 앞 요청의 한도를 읽는다.
+    block = summary(*limit_block(), updated="2026-12-25T15:51:11Z")
+    chatter = [comment("ok") for _ in range(98)]
+    thread: list[Json] = [block, request(), *chatter, request(created="2026-12-25T16:20:00Z")]
+
+    def gh(args: list[str], **_: object) -> subprocess.CompletedProcess[str]:
+        page = thread if "--paginate" in args else thread[:100]
+        return subprocess.CompletedProcess(args, 0, stdout=json.dumps(page), stderr="")
+
+    monkeypatch.setattr(subprocess, "run", gh)
+    assert coderabbit_request(fetch_comments("221"), HEAD, PUSHED).asked is Asked.LIMITED
+    assert coderabbit_request(thread, HEAD, PUSHED).asked is Asked.NOT_STARTED
 
 
 # 밀려 취소된 검사. PR #789 는 본문을 고쳐 pr-title 실행 둘이 섰고 앞의 것이 cancelled 였다.

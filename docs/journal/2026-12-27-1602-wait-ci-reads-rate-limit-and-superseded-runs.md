@@ -96,6 +96,44 @@ open-session을 부른다 2026-12-27T07:03:23Z
 
 반영 뒤 검증(2026-12-27 18:46부터, 중재 세션의 차례): `uv run pytest tests/tools/test_wait_ci.py -q` 95개 통과. 변이 표 전체(66개)를 돌려 57번만 어긋났다(`-x`라 표지 둘 가운데 하나만 찍혔다). 둘로 나눈 57·58은 기대대로였다. 손으로 치는 다섯은 커밋의 pre-commit에 맡겼다.
 
+## 커밋과 인계(둘째 세션, 2026-12-27 19:08)
+
+이 세션의 지금 제목은 `chore/wait-ci-reads-rate-limit-and-superseded-runs`다. 첫 메시지는 위 "인계 지시문"이고 그 뒤 사용자의 말은 없다.
+
+- 커밋 `ec2f1e8b`. pre-commit 전체가 통과했다(18:56~19:07). 중재 세션에 차례를 반납했고 지금 잡고 있는 차례가 없다.
+- 컨텍스트가 인계 문턱을 넘어 `커밋 뒤`에서 넘긴다. 푸시와 PR은 아직이다.
+
+남은 단계: PR 직전 리뷰, 푸시와 PR(base dev), 봇 회차, 병합(`merge.md` "워크트리에서 병합할 때"), 회고. 리뷰를 반영해 커밋한 뒤 변이 표 전체(67개)를 한 번 돌린다(대기열 359). pytest·변이·커밋은 중재 세션(`local_617377f8-ccf1-44d9-96f4-1f02ffebb2a0`)에 차례를 받는다.
+
+```
+다음 작업: .scratch/harness/issues/wait-ci-reads-rate-limit-and-superseded-runs.md. wait_ci가 CodeRabbit 한도와 밀려 취소된 검사를 잘못 읽는 것을 고친다
+다음 단계: 구현
+어디서: 새 세션. git worktree list에서 그 브랜치가 체크아웃된 자리를 찾아 워크트리면 EnterWorktree(path)로 들어가고 주 체크아웃이면 거기서 잇는다
+시작 프롬프트: 대기열 wait-ci-rate-limit-only-in-summary-comment, wait-ci-counts-superseded-cancelled-check를 티켓 .scratch/harness/issues/wait-ci-reads-rate-limit-and-superseded-runs.md로 쓰고 한다
+브랜치: chore/wait-ci-reads-rate-limit-and-superseded-runs
+모델: Sonnet 5.6 / high. 2의 잇는 지시문
+읽을 것: docs/agents/issue-tracker.md, docs/journal/2026-12-27-1602-wait-ci-reads-rate-limit-and-superseded-runs.md
+이어받을 상태: 인계: 커밋 뒤. 커밋 ec2f1e8b까지 했고(셀프 리뷰 반영 포함) 푸시와 PR은 아직이다. PR 직전 리뷰, PR, 봇 회차, 병합, 회고가 남았다. pytest·변이·커밋은 중재 세션에 차례를 받은 뒤에 한다. 일지 docs/journal/2026-12-27-1602-wait-ci-reads-rate-limit-and-superseded-runs.md
+확인할 선행 조건: 없음
+이번 요청 범위: PR과 병합까지
+```
+
+open-session을 부른다 2026-12-27T10:09:36Z
+
+## PR 직전 리뷰(셋째 세션, 2026-12-27 19:12~)
+
+이 세션의 지금 제목은 `chore/wait-ci-reads-rate-limit-and-superseded-runs`다. 첫 메시지는 위 "커밋과 인계"의 지시문이고 그 뒤 사용자의 말은 없다.
+
+`coderabbit-review` 서브에이전트가 CodeRabbit CLI 0.7.5를 `coderabbit review --agent --committed --base origin/dev`로 돌렸다(커밋 `ec2f1e8b`). `review_completed`, 종료 코드 0, 지적 3건(CLI 심각도는 셋 다 major)이고 `coderabbit auth status`는 `Seat : not assigned`, `Plan : Free`였다. 셋 모두 오탐으로 갈랐다(서브에이전트의 판정이고 그 근거는 코드와 `ci.yml`을 읽은 것, PR #766의 편집 이력을 다시 본 것이다).
+
+- `wait_ci.py` 코멘트 판정 전에 헤드를 다시 확인하라: 같은 틈이 다른 통과 길에도 있고, 병합은 `--match-head-commit`이 바뀐 헤드를 거절한다.
+- 시작 시각만으로 취소를 빼지 마라: 롤업의 CheckRun에 이벤트 칸이 없어 알고 고른 한계이고 독스트링과 티켓에 적혀 있다.
+- 요약 코멘트의 `updated_at`만으로 이번 요청의 답이라 보지 마라: 한도 구간에 요청을 가를 값이 없고 독스트링에 이미 적은 한계다.
+
+고친 것: 지적 밖의 Minor 하나. 못 보는 것의 "코멘트 100개를 넘는 PR은 통과가 아니라 요청이 없다는 쪽"은 첫 쪽에 앞 요청이 있으면 거짓이었다(옛 한도 구간으로 통과할 수 있다). 문장을 고치고 그 모양을 시험으로 고정했다. 남긴 것: 없음. 리뷰 반영이라 `/code-review` 전체는 다시 돌리지 않는다(`code-review` 6단계의 5).
+
+검증: 중재 세션의 차례를 20:53에 받아 `uv run pytest tests/tools/test_wait_ci.py -q`를 손으로 돌렸고 96개가 통과했다. 손으로 치는 다섯은 이 커밋의 pre-commit에 맡긴다.
+
 ## 회고 때 볼 것
 
 - 옛 일지 `2026-12-26-1714-login-server-e2e-and-deploy-guide.md`의 "PR 789 병합과 출시 PR 790의 인계" 절: "PR 본문을 push 뒤에야 넓혔다(`merge.md` "병합 전" 1). 큰따옴표로 감싼 `python -c` 안의 백틱이 셸 명령으로 풀려 일지 글자가 빠졌고 바로 고쳤다."
