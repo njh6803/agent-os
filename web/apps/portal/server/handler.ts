@@ -4,9 +4,9 @@
 // 않는다.
 //
 // 경로는 `GET /` 의 302, 페이지 `GET /portal/`, 메모리의 정적 파일 넷, 글꼴 `GET /portal/fonts/<이름>`, `GET /portal/health`,
-// 사이트마다의 `POST /portal/sites/<이름>/acknowledgement`(쿠키를 남긴다)와 `POST /portal/sites/<이름>/token`(쿠키가 없으면
-// notice-required, 있으면 토큰을 JSON 으로 답한다)이다. 경로의 글자는 `paths.ts` 가
-// 한 곳에서 정한다. 쿠키 값과 토큰은 응답에만 싣고 어디에도 기록하지 않는다(ADR 0050 결정 "기록"). `/portal/` 밖에 위젯 관리
+// 사이트마다의 `POST /portal/sites/<이름>/acknowledgement`(쿠키를 남긴다)와 `POST /portal/sites/<이름>/token`(신원 확인 방식과
+// 로그인 상태와 고지 확인에 따라 토큰이나 상태를 JSON 으로 답한다)이다. 경로의 글자는 `paths.ts` 가 한 곳에서 정한다. 쿠키 값과
+// 토큰은 응답에만 싣고 어디에도 기록하지 않는다(ADR 0050 결정 "기록"). `/portal/` 밖에 위젯 관리
 // 서버가 부르는 안쪽 길 셋이 더 있다. 사이트가 열리는지 묻는 `POST /internal/site-openness`, 로그인 서버의 비밀 값을 암호화하는
 // `POST /internal/login-server-secret`, 항목의 상태와 등록할 주소를 묻는 `POST /internal/login-server-states` 다.
 //
@@ -17,6 +17,8 @@ import { anonymousCookie, anonymousIdOf } from "./anonymous-cookie.ts";
 import type { StaticText } from "./assets.ts";
 import type { PortalContext } from "./context.ts";
 import type { Cookie } from "./cookies.ts";
+import type { DenialReason, LoginState } from "./login-cookies.ts";
+import type { LoginServer } from "./login-server.ts";
 import {
   FONTS_CSS,
   FONTS_PREFIX,
@@ -73,6 +75,14 @@ const TEXT = "text/plain; charset=utf-8";
 const JSON_TYPE = "application/json";
 const NO_CACHE = "no-cache";
 
+/** 거절 표시의 까닭마다 위젯이 보일 문장(portal-login 명세 "문구"). */
+const DENIAL_MESSAGES: Readonly<Record<DenialReason, string>> = {
+  "subject-missing": "로그인 서버가 이 계정의 식별자를 알려 주지 않아 로그인할 수 없습니다.",
+  "subject-anonymous": "이 계정의 식별자는 쓸 수 없는 글자로 시작해 로그인할 수 없습니다.",
+  "subject-invalid":
+    "이 계정의 식별자가 너무 길거나 쓸 수 없는 글자가 들어 있어 로그인할 수 없습니다.",
+};
+
 /** 페이지 응답의 CSP. 같은 출처의 파일만 싣고 다른 문서가 이 페이지를 틀에 넣지 못한다. */
 const PAGE_CSP =
   "default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; frame-ancestors 'none'; base-uri 'none'";
@@ -90,8 +100,8 @@ function respond(
   };
 }
 
-function noContent(extra: Readonly<Record<string, string>>): PortalResponse {
-  return { status: 204, headers: { ...SECURITY_HEADERS, ...extra }, body: "" };
+function noContent(): PortalResponse {
+  return { status: 204, headers: { ...SECURITY_HEADERS }, body: "" };
 }
 
 function notFound(): PortalResponse {
@@ -397,13 +407,13 @@ async function refresh(request: PortalRequest, context: PortalContext): Promise<
   if (result.kind === "rejected") {
     return { ...signedOut(), ...lines };
   }
-  return { ...noContent({}), ...lines };
+  return { ...noContent(), ...lines };
 }
 
 /**
  * 사이트 끝점은 들어온(운영자로 로그인한) 브라우저에만 답한다. 차례는 이렇다. 요청 출처를 보고(모든 POST 에. 사이트가 있는지와
  * 상관없이 같은 검사를 해야 출처가 어긋난 요청에 사이트가 있는지 드러나지 않는다. 다른 사이트에서 일으킨 요청이 Agent OS 를
- * 부르게 하지도 않는다), 로그인을 묻고, 그다음에야 사이트가 있는지, 로그인 사이트인지, 메서드가 맞는지를 가린다.
+ * 부르게 하지도 않는다), 로그인을 묻고, 그다음에야 사이트가 있는지, 메서드가 맞는지를 가린다.
  * 들어오지 않은 브라우저에는 사이트가 있는지도 알리지 않는다.
  */
 async function siteEndpoint(
@@ -441,20 +451,25 @@ async function siteEndpoint(
   if (site === undefined) {
     return notFound();
   }
-  // 로그인 사이트는 메서드와 쿠키와 상관없이 막는다. 로그인은 아직 없다.
-  if (site.assurance === "login") {
-    return respond(403, TEXT, "이 사이트는 로그인이 필요합니다. 로그인은 아직 제공하지 않습니다.");
-  }
   return endpoint === "acknowledgement"
     ? acknowledgement(request, context, site)
-    : token(request, context, site);
+    : token(request, context, site, { loginServers: open.loginServers, operatorName: who.name });
+}
+
+/** 로그인 상태를 읽을 때 `siteEndpoint` 가 넘겨주는 둘. 받아 온 항목의 목록과 지금 들어온 운영자의 계정 이름이다. */
+interface LoginLookup {
+  readonly loginServers: ReadonlyMap<string, LoginServer>;
+  readonly operatorName: string;
 }
 
 function cookieFor(id: string, site: OpenSite, context: PortalContext): string {
   return anonymousCookie({ id, siteName: site.name, publicOrigin: context.publicOrigin });
 }
 
-/** 고지 확인을 쿠키로 남긴다. 읽는 길은 없다. 확인했는지는 토큰 끝점이 쿠키로 답한다. */
+/**
+ * 고지 확인을 쿠키로 남긴다. 읽는 길은 없다. 확인했는지는 토큰 끝점이 쿠키로 답한다. 세 방식 모두 같은 익명 식별자 쿠키라 익명으로
+ * 확인한 브라우저는 로그인한 뒤 다시 확인하지 않는다. 로그인 모드 사이트에서는 그 값이 주체가 되지 않는다.
+ */
 function acknowledgement(
   request: PortalRequest,
   context: PortalContext,
@@ -465,31 +480,148 @@ function acknowledgement(
   }
   // 출처는 `siteEndpoint` 가 이미 봤다(`Sec-Fetch-Site` 와 `Origin` 을 글자 그대로 공개 출처와 견줌).
   const id = anonymousIdOf(request.cookies) ?? context.newAnonymousId();
-  return noContent({ "Set-Cookie": cookieFor(id, site, context) });
+  return { ...noContent(), setCookies: [cookieFor(id, site, context)] };
 }
 
-/**
- * 쿠키가 없으면 200 으로 `{"status":"notice-required"}`, 있으면 200 으로 `{"token":"…"}` 를 JSON 으로 낸다. 위젯이 두 답을
- * 그대로 받아 고지 확인 덮개를 그리거나 토큰을 쓴다. 토큰에는 운영자의 계정 이름을 싣지 않는다. 운영자로 들어왔는지는
- * `siteEndpoint` 가 이미 가렸고, 요청 출처도 거기서 봤다.
- */
-function token(request: PortalRequest, context: PortalContext, site: OpenSite): PortalResponse {
-  if (request.method !== "POST") {
-    return methodNotAllowed("POST");
-  }
-  const id = anonymousIdOf(request.cookies);
-  if (id === undefined) {
-    return respond(200, JSON_TYPE, JSON.stringify({ status: "notice-required" }));
-  }
-  const signed = signSiteToken({
+function jsonAnswer(body: object): PortalResponse {
+  return respond(200, JSON_TYPE, JSON.stringify(body));
+}
+
+/** 토큰을 서명한다. `notAfterSeconds` 를 주면 만료 시각이 그 시각을 넘지 않는다. */
+function siteToken(
+  context: PortalContext,
+  site: OpenSite,
+  claims: {
+    readonly subject: string;
+    readonly nowSeconds: number;
+    readonly notAfterSeconds?: number;
+  },
+): string {
+  return signSiteToken({
     privateKey: context.privateKey,
     kid: context.kid,
     issuer: site.issuer,
     audience: site.audience,
-    subject: anonymousSubject(id),
-    nowSeconds: Math.floor(context.now() / 1000),
+    ...claims,
   });
-  return respond(200, JSON_TYPE, JSON.stringify({ token: signed }), {
-    "Set-Cookie": cookieFor(id, site, context),
+}
+
+/**
+ * 익명 주체의 답. 확인하지 않았으면 notice-required, 했으면 토큰이고 익명 식별자 쿠키의 만료를 다시 적는다. 토큰에는 운영자의
+ * 계정 이름을 싣지 않는다. 만료 시각은 자르지 않는다.
+ */
+function anonymousAnswer(
+  request: PortalRequest,
+  context: PortalContext,
+  site: OpenSite,
+  nowSeconds: number,
+): PortalResponse {
+  const id = anonymousIdOf(request.cookies);
+  if (id === undefined) {
+    return jsonAnswer({ status: "notice-required" });
+  }
+  const signed = siteToken(context, site, { subject: anonymousSubject(id), nowSeconds });
+  return { ...jsonAnswer({ token: signed }), setCookies: [cookieFor(id, site, context)] };
+}
+
+/**
+ * 로그인한 사람의 답. 확인하지 않았으면 notice-required 이고, 했으면 로그인이 끝나는 시각을 넘지 않는 토큰이다. 토큰을 낼 때마다
+ * 익명 식별자 쿠키의 만료를 다시 적는다(ADR 0050 결정 "익명 식별자 쿠키"). 그 쿠키가 고지 확인의 기록이라, 적지 않으면 매일 써도
+ * 30일 뒤에 고지를 다시 묻는다. 로그인 상태 쿠키는 다시 내지 않는다. 끝나는 시각이 늘어나지 않아야 하기 때문이다. 토큰에는 이름을
+ * 싣지 않고 답의 `name` 칸에 싣는다.
+ */
+function signedInAnswer(
+  request: PortalRequest,
+  context: PortalContext,
+  site: OpenSite,
+  state: Extract<LoginState, { kind: "present" }>,
+  nowSeconds: number,
+): PortalResponse {
+  const who = { signedIn: true, name: state.name };
+  const id = anonymousIdOf(request.cookies);
+  if (id === undefined) {
+    return jsonAnswer({ status: "notice-required", ...who });
+  }
+  const signed = siteToken(context, site, {
+    subject: state.subject,
+    nowSeconds,
+    notAfterSeconds: state.endsAtSeconds,
   });
+  return { ...jsonAnswer({ token: signed, ...who }), setCookies: [cookieFor(id, site, context)] };
+}
+
+/** 둘 다 사이트의 `expired` 와 `denied` 는 익명으로도 쓸 수 있다는 표시를 함께 싣는다. */
+function anonymousFlag(site: OpenSite): { readonly anonymous?: true } {
+  return site.assurance === "both" ? { anonymous: true } : {};
+}
+
+/** 로그인 상태에 따른 답. 둘 다 사이트만 익명 주체로 물러설 수 있다. */
+function loginAnswer(
+  request: PortalRequest,
+  context: PortalContext,
+  site: OpenSite,
+  state: LoginState,
+  nowSeconds: number,
+): PortalResponse {
+  switch (state.kind) {
+    case "present":
+      return signedInAnswer(request, context, site, state, nowSeconds);
+    case "expired":
+      return jsonAnswer({ status: "expired", ...anonymousFlag(site) });
+    case "none":
+      return site.assurance === "both"
+        ? anonymousAnswer(request, context, site, nowSeconds)
+        : jsonAnswer({ status: "signed-out" });
+  }
+}
+
+/** 로그인을 받는 사이트의 항목. 열린 로그인 사이트는 항목이 있다(`judgeSite`). 없으면 판정과 어긋난 것이라 500 이다. */
+function loginServerOf(
+  site: OpenSite,
+  loginServers: ReadonlyMap<string, LoginServer>,
+): LoginServer {
+  const server = site.loginServer === undefined ? undefined : loginServers.get(site.loginServer);
+  if (server === undefined) {
+    throw new Error("열린 로그인 사이트에 로그인 서버 항목이 없다");
+  }
+  return server;
+}
+
+/**
+ * 토큰 끝점의 답(portal-login 명세 "토큰 끝점의 답"). 표의 답과 거절은 모두 200 이다. 401 과 503 은 운영자 로그인의 답이라
+ * `siteEndpoint` 가 앞에서 냈고 요청 출처도 거기서 봤다. 거절 표시는 표보다 먼저 보고 답한 뒤 지워 한 번만 답한다. 모르는 까닭이
+ * 적힌 표시는 지우기만 한다.
+ */
+function token(
+  request: PortalRequest,
+  context: PortalContext,
+  site: OpenSite,
+  { loginServers, operatorName }: LoginLookup,
+): PortalResponse {
+  if (request.method !== "POST") {
+    return methodNotAllowed("POST");
+  }
+  const nowSeconds = Math.floor(context.now() / 1000);
+  if (site.assurance === "anonymous") {
+    return anonymousAnswer(request, context, site, nowSeconds);
+  }
+  const server = loginServerOf(site, loginServers);
+  const denial = context.loginCookies.readDenial(request.cookies, server.name);
+  const cleared = context.loginCookies.clearedDenialCookie(server.name);
+  if (denial.kind === "known") {
+    const message = DENIAL_MESSAGES[denial.reason];
+    return {
+      ...jsonAnswer({ status: "denied", message, ...anonymousFlag(site) }),
+      setCookies: [cleared],
+    };
+  }
+  const state = context.loginCookies.readState(request.cookies, {
+    server,
+    operatorName,
+    nowSeconds,
+  });
+  const answer = loginAnswer(request, context, site, state, nowSeconds);
+  return denial.kind === "unknown"
+    ? { ...answer, setCookies: [cleared, ...(answer.setCookies ?? [])] }
+    : answer;
 }

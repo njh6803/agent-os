@@ -24,7 +24,9 @@ import {
 import { createAgentOs } from "./agent-os.ts";
 import type { PortalContext } from "./context.ts";
 import type { Cookie } from "./cookies.ts";
+import { parseCookieHeader } from "./cookies.ts";
 import { handle, type PortalRequest, type PortalResponse } from "./handler.ts";
+import { loginCookies, operatorMarkOf, type DenialReason } from "./login-cookies.ts";
 import { secretSeal } from "./secret-seal.ts";
 import { judgeSite } from "./site-check.ts";
 import { createSiteGate } from "./site-gate.ts";
@@ -36,7 +38,6 @@ const ID = "3f2b8c1e-5d4a-4e7b-9a6c-0d1e2f3a4b5c";
 const OTHER_ID = "9c1d7e22-0b3f-4a58-8d2e-6f4a1b9c3d70";
 const FRESH_ID = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
 const NOW_MS = 1_800_000_000_000;
-const LOGIN_NOTICE = "이 사이트는 로그인이 필요합니다. 로그인은 아직 제공하지 않습니다.";
 const ORIGIN_REFUSED = "허용하지 않는 출처입니다.";
 const SIGNED_OUT = { status: "signed-out" };
 const UNVERIFIED = { status: "unverified" };
@@ -106,6 +107,7 @@ function context(overrides: Partial<PortalContext> = {}): PortalContext {
     ),
     judge: (site) => judgeSite(site, judgeBasis(FILE_SITES)),
     secretSeal: secretSeal(createPrivateKey(rsaKey().pkcs8)),
+    loginCookies: loginCookies(createPrivateKey(rsaKey().pkcs8), ORIGIN),
     assets: testAssets(),
     agentOs: createAgentOs(stub.url, TIMEOUT_MS),
     now: () => NOW_MS,
@@ -159,8 +161,17 @@ const fromOrigin = (origin = ORIGIN): Record<string, string> => ({
   "sec-fetch-site": "same-origin",
 });
 
+/** 응답이 내는 `Set-Cookie` 줄 모두. 머리와 `setCookies` 를 함께 봐야 쿠키가 없다는 단언이 어느 자리의 쿠키에도 빨개진다. */
+function cookieLinesOf(response: PortalResponse): string[] {
+  const header = response.headers["Set-Cookie"];
+  return [...(header === undefined ? [] : [header]), ...(response.setCookies ?? [])];
+}
+
+/** 쿠키를 한 줄만 내는 응답의 그 줄을 속성 조각으로 가른다. */
 function setCookieOf(response: PortalResponse): string[] {
-  return (response.headers["Set-Cookie"] ?? "").split("; ").filter((piece) => piece !== "");
+  const [line = "", ...rest] = cookieLinesOf(response);
+  expect(rest).toEqual([]);
+  return line.split("; ").filter((piece) => piece !== "");
 }
 
 function json(response: PortalResponse): unknown {
@@ -338,7 +349,7 @@ test("고지 확인을 읽는 길(GET)은 없다. 쿠키가 있어도 405 이고
 
     expect(response.status).toBe(405);
     expect(response.headers["Allow"]).toBe("POST");
-    expect(response.headers["Set-Cookie"]).toBeUndefined();
+    expect(cookieLinesOf(response)).toEqual([]);
   }
 });
 
@@ -392,7 +403,7 @@ test("고지 확인은 Origin 이 없으면 쿠키 없이 403 이다", async () 
 
   expect(response.status).toBe(403);
   expect(response.headers["Content-Type"]).toBe("text/plain; charset=utf-8");
-  expect(response.headers["Set-Cookie"]).toBeUndefined();
+  expect(cookieLinesOf(response)).toEqual([]);
 });
 
 test("고지 확인은 Origin 이 공개 출처와 다르면 쿠키 없이 403 이다", async () => {
@@ -414,7 +425,7 @@ test("고지 확인은 Origin 이 공개 출처와 다르면 쿠키 없이 403 �
     });
 
     expect(response.status, JSON.stringify(origin)).toBe(403);
-    expect(response.headers["Set-Cookie"], JSON.stringify(origin)).toBeUndefined();
+    expect(cookieLinesOf(response), JSON.stringify(origin)).toEqual([]);
   }
 });
 
@@ -437,7 +448,7 @@ test("토큰은 쿠키가 없으면 200 과 notice-required 상태를 JSON 으�
   expect(response.status).toBe(200);
   expect(response.headers["Content-Type"]).toBe("application/json");
   expect(JSON.parse(response.body)).toEqual({ status: "notice-required" });
-  expect(response.headers["Set-Cookie"]).toBeUndefined();
+  expect(cookieLinesOf(response)).toEqual([]);
 });
 
 test("토큰은 꼴이 틀린 쿠키를 없는 것으로 보고 같은 상태를 낸다", async () => {
@@ -445,7 +456,7 @@ test("토큰은 꼴이 틀린 쿠키를 없는 것으로 보고 같은 상태를
 
   expect(response.status).toBe(200);
   expect(JSON.parse(response.body)).toEqual({ status: "notice-required" });
-  expect(response.headers["Set-Cookie"]).toBeUndefined();
+  expect(cookieLinesOf(response)).toEqual([]);
 });
 
 /** 토큰 응답의 JSON 에서 토큰 글을 꺼낸다. 토큰 글 하나만 든 `{token}` 꼴이어야 한다. */
@@ -569,7 +580,7 @@ test("토큰 끝점은 Agent OS 와 같은 규칙으로 요청 출처를 본다.
     });
 
     expect(response.status, JSON.stringify(headers)).toBe(403);
-    expect(response.headers["Set-Cookie"], JSON.stringify(headers)).toBeUndefined();
+    expect(cookieLinesOf(response), JSON.stringify(headers)).toEqual([]);
     expect(stub.requests, JSON.stringify(headers)).toEqual([]);
   }
 });
@@ -588,33 +599,36 @@ test("토큰 끝점의 Secure 도 공개 출처가 https 일 때만 붙는다", 
   ).not.toContain("Secure");
 });
 
-test("로그인 사이트의 세 끝점은 메서드와 쿠키와 Origin 과 상관없이 403 이다", async () => {
-  const cases: [string, string][] = [
-    ["GET", "/portal/sites/gate/acknowledgement"],
-    ["POST", "/portal/sites/gate/acknowledgement"],
-    ["PUT", "/portal/sites/gate/acknowledgement"],
-    ["POST", "/portal/sites/gate/token"],
-    ["GET", "/portal/sites/gate/token"],
-    ["DELETE", "/portal/sites/gate/token"],
-  ];
+test("로그인 사이트의 끝점도 다른 사이트처럼 메서드와 Origin 을 보고, 고지 확인은 익명 식별자 쿠키를 남긴다", async () => {
+  for (const [method, path, allow] of [
+    ["GET", "/portal/sites/gate/acknowledgement", "POST"],
+    ["PUT", "/portal/sites/gate/acknowledgement", "POST"],
+    ["GET", "/portal/sites/gate/token", "POST"],
+    ["DELETE", "/portal/sites/gate/token", "POST"],
+  ] as const) {
+    const response = await call(method, path, { cookies: [anon(ID)], headers: fromOrigin() });
 
-  for (const [method, path] of cases) {
-    for (const extras of [{}, { cookies: [anon(ID)], headers: fromOrigin() }]) {
-      const response = await call(method, path, extras);
-
-      expect(response.status, `${method} ${path}`).toBe(403);
-      expect(response.headers["Content-Type"], `${method} ${path}`).toBe(
-        "text/plain; charset=utf-8",
-      );
-      // 출처는 모든 POST 가 먼저 본다. 고지 확인은 Origin 이 공개 출처와 같아야 하므로 머리가 없으면 출처 거절이 먼저 온다.
-      const originRefusedFirst =
-        method === "POST" && path.endsWith("/acknowledgement") && extras.headers === undefined;
-      expect(response.body, `${method} ${path}`).toBe(
-        originRefusedFirst ? ORIGIN_REFUSED : LOGIN_NOTICE,
-      );
-      expect(response.headers["Set-Cookie"], `${method} ${path}`).toBeUndefined();
-    }
+    expect(response.status, `${method} ${path}`).toBe(405);
+    expect(response.headers["Allow"], `${method} ${path}`).toBe(allow);
+    expect(cookieLinesOf(response), `${method} ${path}`).toEqual([]);
   }
+
+  const refused = await call("POST", "/portal/sites/gate/acknowledgement");
+  const acknowledged = await call("POST", "/portal/sites/gate/acknowledgement", {
+    headers: fromOrigin(),
+  });
+
+  expect(refused.status).toBe(403);
+  expect(refused.body).toBe(ORIGIN_REFUSED);
+  expect(cookieLinesOf(refused)).toEqual([]);
+  expect(acknowledged.status).toBe(204);
+  expect(setCookieOf(acknowledged)).toEqual([
+    `portal_anon=${FRESH_ID}`,
+    "HttpOnly",
+    "SameSite=Strict",
+    "Path=/portal/sites/gate",
+    "Max-Age=2592000",
+  ]);
 });
 
 test("both 사이트는 anonymous 와 같이 고지 확인과 토큰을 낸다", async () => {
@@ -686,17 +700,17 @@ test("사이트 끝점의 모든 응답은 캐시하지 않는다", async () => 
   }
 });
 
-test("403 의 본문과 notice-required 의 본문에 쿠키 값이 들지 않는다", async () => {
+test("출처를 거절한 본문과 signed-out 과 notice-required 의 본문에 쿠키 값이 들지 않는다", async () => {
   const refused = await call("POST", "/portal/sites/demo/acknowledgement", {
     headers: fromOrigin("http://evil.example"),
     cookies: [anon(ID)],
   });
-  const gated = await call("POST", "/portal/sites/gate/token", { cookies: [anon(ID)] });
+  const signedOutAnswer = await call("POST", "/portal/sites/gate/token", { cookies: [anon(ID)] });
   const noticeRequired = await call("POST", "/portal/sites/demo/token", {
     cookies: [anon("broken-" + ID)],
   });
 
-  for (const response of [refused, gated, noticeRequired]) {
+  for (const response of [refused, signedOutAnswer, noticeRequired]) {
     expect(response.body).not.toContain(ID);
   }
 });
@@ -808,7 +822,7 @@ test("위젯 관리 서버 대역의 값을 바꾼 뒤의 첫 요청이 새 값�
   });
 });
 
-test("신원 확인 방식을 익명에서 로그인으로 바꾸면 바로 다음 토큰 요청이 거절된다", async () => {
+test("신원 확인 방식을 익명에서 로그인으로 바꾸면 바로 다음 토큰 요청이 signed-out 이다", async () => {
   const subject = context();
   const open = await call("POST", "/portal/sites/demo/token", { cookies: [anon(ID)] }, subject);
   widgetAdminStub.setSites(
@@ -825,9 +839,9 @@ test("신원 확인 방식을 익명에서 로그인으로 바꾸면 바로 다�
   const closed = await call("POST", "/portal/sites/demo/token", { cookies: [anon(ID)] }, subject);
 
   expect(open.status).toBe(200);
-  expect(closed.status).toBe(403);
-  expect(closed.body).toBe(LOGIN_NOTICE);
-  expect(closed.headers["Set-Cookie"]).toBeUndefined();
+  expect(closed.status).toBe(200);
+  expect(json(closed)).toEqual({ status: "signed-out" });
+  expect(cookieLinesOf(closed)).toEqual([]);
 });
 
 test("사이트 파일과 어긋난 사이트는 목록에 없고 끝점은 없는 사이트의 답을 내며 다른 사이트는 열린다", async () => {
@@ -959,7 +973,7 @@ test("위젯 관리 서버에서 받아 오지 못하면 토큰도 고지 확인
 
       expect(response.status, `${label} ${path}`).toBe(502);
       expect(json(response), `${label} ${path}`).toEqual(SETTINGS_UNAVAILABLE);
-      expect(response.headers["Set-Cookie"], `${label} ${path}`).toBeUndefined();
+      expect(cookieLinesOf(response), `${label} ${path}`).toEqual([]);
       expect(response.body, `${label} ${path}`).not.toContain("token");
       expect(response.status).not.toBe(missing.status);
       expect(json(response)).not.toEqual(SIGNED_OUT);
@@ -1075,7 +1089,7 @@ test("토큰과 고지 확인의 기록은 들어오지 않았으면 401 이고 
 
     expect(response.status, path).toBe(401);
     expect(json(response), path).toEqual(SIGNED_OUT);
-    expect(response.headers["Set-Cookie"], path).toBeUndefined();
+    expect(cookieLinesOf(response), path).toEqual([]);
     expect(response.headers["Cache-Control"], path).toBe("no-store");
   }
   expect(stub.requests).toEqual([]);
@@ -1097,7 +1111,7 @@ test("출처가 어긋난 POST 는 로그인하지 않았어도 사이트가 있
     const response = await call("POST", path, { ...LOCKED, headers: wrongOrigin });
 
     expect(response.status, path).toBe(403);
-    expect(response.headers["Set-Cookie"], path).toBeUndefined();
+    expect(cookieLinesOf(response), path).toEqual([]);
     const endpoint = path.slice(path.lastIndexOf("/") + 1);
     const answers = answersByEndpoint.get(endpoint) ?? new Set<string>();
     answers.add(`${String(response.status)} ${response.body}`);
@@ -1121,7 +1135,7 @@ test("토큰과 고지 확인의 기록은 로그인을 확인하지 못하면 5
 
     expect(response.status, path).toBe(503);
     expect(json(response), path).toEqual(UNVERIFIED);
-    expect(response.headers["Set-Cookie"], path).toBeUndefined();
+    expect(cookieLinesOf(response), path).toEqual([]);
   }
 });
 
@@ -1147,16 +1161,302 @@ test("고지 확인의 기록은 같은 출처만 받는다. Sec-Fetch-Site 가 
     });
 
     expect(response.status, site).toBe(403);
-    expect(response.headers["Set-Cookie"], site).toBeUndefined();
+    expect(cookieLinesOf(response), site).toEqual([]);
     expect(stub.requests, site).toEqual([]);
   }
 });
 
-test("로그인 사이트는 들어온 브라우저에도 끝점이 거절하고 쿠키를 내지 않는다", async () => {
-  const response = await call("POST", "/portal/sites/gate/token", { headers: fromOrigin() });
+// ---------------------------------------------------------------------------------------------------------------------
+// 회사 로그인(portal-login 01). 로그인 상태는 쿠키 모듈이 지은 값을 브라우저가 실어 보낸 것으로 만들고, 토큰 끝점의 답을 본다.
 
-  expect(response.status).toBe(403);
-  expect(response.body).toBe(LOGIN_NOTICE);
+/** 대역의 `corp` 항목. 받아 온 항목과 셋(발급자, 클라이언트 식별자, 주장 이름)이 같아야 쿠키가 읽힌다. */
+const CORP = {
+  name: "corp",
+  issuer: "https://login.corp.example/",
+  clientId: "corp-client",
+  subjectClaim: "sub",
+};
+const NOW_SECONDS = NOW_MS / 1000;
+const SUBJECT = "emp-1";
+const PERSON = "홍길동";
+
+function moduleCookies() {
+  return loginCookies(createPrivateKey(rsaKey().pkcs8), ORIGIN);
+}
+
+/** 모듈이 지은 `Set-Cookie` 줄에서 브라우저가 실어 보낼 쿠키를 꺼낸다. */
+function sent(line: string): Cookie {
+  const [cookie] = parseCookieHeader(line.split("; ")[0]);
+  if (cookie === undefined) {
+    throw new Error(`쿠키 줄이 아니다: ${line}`);
+  }
+  return cookie;
+}
+
+function loggedIn({
+  endsAtSeconds = NOW_SECONDS + 3600,
+  operatorName = OPERATOR_NAME,
+} = {}): Cookie {
+  return sent(
+    moduleCookies().stateCookie({
+      server: CORP,
+      operatorMark: operatorMarkOf(operatorName),
+      subject: SUBJECT,
+      name: PERSON,
+      endsAtSeconds,
+      nowSeconds: NOW_SECONDS,
+    }),
+  );
+}
+
+const endedLogin = (): Cookie => loggedIn({ endsAtSeconds: NOW_SECONDS });
+const denied = (reason: DenialReason): Cookie => sent(moduleCookies().denialCookie("corp", reason));
+
+/** 토큰 글은 자리표시자로 바꾼 답의 본문. 표의 시험은 답의 꼴을 보고 토큰의 속은 따로 본다. */
+function shapeOf(response: PortalResponse): unknown {
+  const body = json(response);
+  return typeof body === "object" && body !== null && "token" in body
+    ? { ...body, token: "토큰" }
+    : body;
+}
+
+/** 답의 `token` 칸에 든 JWT 의 주장. 서명이 사이트 토큰의 공개 키로 맞지 않으면 실패한다. */
+function claimsOf(response: PortalResponse): unknown {
+  const body = json(response);
+  if (typeof body !== "object" || body === null || !("token" in body)) {
+    throw new Error(`토큰이 든 답이 아니다: ${response.body}`);
+  }
+  const [head = "", part = "", signature = ""] = String(body.token).split(".");
+  const holds = verify(
+    "RSA-SHA256",
+    Buffer.from(`${head}.${part}`),
+    createPublicKey(rsaKey().spki),
+    Buffer.from(signature, "base64url"),
+  );
+  expect(holds).toBe(true);
+  const claims: unknown = JSON.parse(Buffer.from(part, "base64url").toString("utf-8"));
+  return claims;
+}
+
+const SIGNED_IN = { signedIn: true, name: PERSON };
+
+interface TableRow {
+  readonly title: string;
+  readonly site: "demo" | "wide" | "gate";
+  readonly cookies: () => readonly Cookie[];
+  readonly answer: unknown;
+  /** 토큰이 든 답은 익명 식별자 쿠키를 다시 낸다. 그 밖의 답은 어떤 쿠키도 내지 않는다. */
+  readonly renewsAnon?: boolean;
+}
+
+// 명세 "토큰 끝점의 답"의 열한 줄. 확인은 익명 식별자 쿠키가 있는지다.
+const TABLE: readonly TableRow[] = [
+  {
+    title: "익명: 확인하지 않았으면 로그인 쿠키가 있어도 보지 않고 notice-required 다",
+    site: "demo",
+    cookies: () => [loggedIn()],
+    answer: { status: "notice-required" },
+  },
+  {
+    title: "익명: 확인했으면 로그인 쿠키가 있어도 보지 않고 익명 토큰이다",
+    site: "demo",
+    cookies: () => [loggedIn(), anon(ID)],
+    answer: { token: "토큰" },
+    renewsAnon: true,
+  },
+  {
+    title: "로그인: 로그인 상태가 없으면 확인과 상관없이 signed-out 이다",
+    site: "gate",
+    cookies: () => [anon(ID)],
+    answer: { status: "signed-out" },
+  },
+  {
+    title: "로그인: 로그인 상태가 끝났으면 확인과 상관없이 expired 다",
+    site: "gate",
+    cookies: () => [endedLogin(), anon(ID)],
+    answer: { status: "expired" },
+  },
+  {
+    title: "로그인: 로그인했고 확인하지 않았으면 notice-required 에 이름을 싣는다",
+    site: "gate",
+    cookies: () => [loggedIn()],
+    answer: { status: "notice-required", ...SIGNED_IN },
+  },
+  {
+    title: "로그인: 로그인했고 확인했으면 토큰에 이름을 싣는다",
+    site: "gate",
+    cookies: () => [loggedIn(), anon(ID)],
+    answer: { token: "토큰", ...SIGNED_IN },
+    renewsAnon: true,
+  },
+  {
+    title: "둘 다: 로그인 상태가 없고 확인하지 않았으면 notice-required 다",
+    site: "wide",
+    cookies: () => [],
+    answer: { status: "notice-required" },
+  },
+  {
+    title: "둘 다: 로그인 상태가 없고 확인했으면 익명 토큰이다",
+    site: "wide",
+    cookies: () => [anon(ID)],
+    answer: { token: "토큰" },
+    renewsAnon: true,
+  },
+  {
+    title: "둘 다: 로그인 상태가 끝났으면 확인했어도 익명 토큰을 내지 않고 expired 다",
+    site: "wide",
+    cookies: () => [endedLogin(), anon(ID)],
+    answer: { status: "expired", anonymous: true },
+  },
+  {
+    title: "둘 다: 로그인했고 확인하지 않았으면 notice-required 에 이름을 싣는다",
+    site: "wide",
+    cookies: () => [loggedIn()],
+    answer: { status: "notice-required", ...SIGNED_IN },
+  },
+  {
+    title: "둘 다: 로그인했고 확인했으면 익명 식별자 쿠키가 있어도 로그인 토큰이다",
+    site: "wide",
+    cookies: () => [loggedIn(), anon(ID)],
+    answer: { token: "토큰", ...SIGNED_IN },
+    renewsAnon: true,
+  },
+];
+
+test.each(TABLE)("$title", async ({ site, cookies, answer, renewsAnon = false }) => {
+  const response = await call("POST", `/portal/sites/${site}/token`, { cookies: cookies() });
+
+  expect(response.status).toBe(200);
+  expect(response.headers["Content-Type"]).toBe("application/json");
+  expect(shapeOf(response)).toEqual(answer);
+  expect(cookieLinesOf(response)).toEqual(
+    renewsAnon
+      ? [
+          `portal_anon=${ID}; HttpOnly; SameSite=Strict; Path=/portal/sites/${site}; Max-Age=2592000`,
+        ]
+      : [],
+  );
+});
+
+// 표에서 확인을 "보지 않는다"고 적은 줄은 확인하지 않은 브라우저에도 같은 답이다.
+test.each([
+  { site: "gate", cookies: (): Cookie[] => [], answer: { status: "signed-out" } },
+  { site: "gate", cookies: () => [endedLogin()], answer: { status: "expired" } },
+  { site: "wide", cookies: () => [endedLogin()], answer: { status: "expired", anonymous: true } },
+])(
+  "확인을 보지 않는 줄은 확인하지 않아도 $answer.status 다($site)",
+  async ({ site, cookies, answer }) => {
+    const response = await call("POST", `/portal/sites/${site}/token`, { cookies: cookies() });
+
+    expect(json(response)).toEqual(answer);
+    expect(cookieLinesOf(response)).toEqual([]);
+  },
+);
+
+test("로그인한 사람의 토큰은 그 사람의 식별자를 주체로 다섯 주장만 담고 서명이 맞는다", async () => {
+  const response = await call("POST", "/portal/sites/wide/token", {
+    cookies: [loggedIn(), anon(ID)],
+  });
+
+  expect(claimsOf(response)).toEqual({
+    iss: "https://wide.example",
+    sub: SUBJECT,
+    aud: "wide-aud",
+    iat: NOW_SECONDS,
+    exp: NOW_SECONDS + 120,
+  });
+});
+
+test("로그인한 사람의 토큰은 로그인 상태가 120초보다 먼저 끝나면 그 시각에 끝난다", async () => {
+  const response = await call("POST", "/portal/sites/gate/token", {
+    cookies: [loggedIn({ endsAtSeconds: NOW_SECONDS + 30 }), anon(ID)],
+  });
+
+  expect(claimsOf(response)).toMatchObject({ iat: NOW_SECONDS, exp: NOW_SECONDS + 30 });
+});
+
+test("다른 운영자 계정이 남긴 로그인 상태는 없는 것으로 본다", async () => {
+  const response = await call("POST", "/portal/sites/gate/token", {
+    cookies: [loggedIn({ operatorName: "다른 운영자" }), anon(ID)],
+  });
+
+  expect(json(response)).toEqual({ status: "signed-out" });
+});
+
+test("항목의 클라이언트 식별자를 바꾸면 앞서 낸 로그인 상태는 다음 요청부터 없는 것이다", async () => {
+  widgetAdminStub.setSites(STUB_SITES, [stubLoginServer({ name: "corp", client_id: "changed" })]);
+
+  const response = await call("POST", "/portal/sites/gate/token", {
+    cookies: [loggedIn(), anon(ID)],
+  });
+
+  expect(json(response)).toEqual({ status: "signed-out" });
+});
+
+test("로그인한 사람의 토큰 요청도 위젯 관리 서버에서 항목을 한 번만 받는다", async () => {
+  await call("POST", "/portal/sites/gate/token", { cookies: [loggedIn(), anon(ID)] });
+
+  expect(widgetAdminSeen()).toEqual([SETTINGS_REQUEST]);
+});
+
+const DENIAL_MESSAGES: readonly (readonly [DenialReason, string])[] = [
+  ["subject-missing", "로그인 서버가 이 계정의 식별자를 알려 주지 않아 로그인할 수 없습니다."],
+  ["subject-anonymous", "이 계정의 식별자는 쓸 수 없는 글자로 시작해 로그인할 수 없습니다."],
+  [
+    "subject-invalid",
+    "이 계정의 식별자가 너무 길거나 쓸 수 없는 글자가 들어 있어 로그인할 수 없습니다.",
+  ],
+];
+
+/** 거절 표시 쿠키를 지우는 줄. 모듈이 지은 것과 같아야 브라우저가 같은 쿠키로 본다. */
+const clearedDenial = (): string => moduleCookies().clearedDenialCookie("corp");
+
+test.each(DENIAL_MESSAGES)(
+  "거절 표시(%s)가 있으면 표보다 먼저 denied 를 답하고 그 쿠키를 지운다",
+  async (reason, message) => {
+    const response = await call("POST", "/portal/sites/gate/token", {
+      cookies: [denied(reason), loggedIn(), anon(ID)],
+    });
+
+    expect(response.status).toBe(200);
+    expect(json(response)).toEqual({ status: "denied", message });
+    expect(cookieLinesOf(response)).toEqual([clearedDenial()]);
+  },
+);
+
+test("둘 다 사이트의 거절은 익명으로 쓸 수 있다는 표시를 함께 싣고, 지운 뒤의 요청은 표대로 답한다", async () => {
+  const first = await call("POST", "/portal/sites/wide/token", {
+    cookies: [denied("subject-missing"), anon(ID)],
+  });
+  const second = await call("POST", "/portal/sites/wide/token", { cookies: [anon(ID)] });
+
+  expect(json(first)).toMatchObject({ status: "denied", anonymous: true });
+  expect(cookieLinesOf(first)).toEqual([clearedDenial()]);
+  expect(shapeOf(second)).toEqual({ token: "토큰" });
+});
+
+test("모르는 까닭이 적힌 거절 표시는 지우기만 하고 표대로 답한다", async () => {
+  const unknown = { ...denied("subject-missing"), value: "모르는-까닭" };
+
+  const login = await call("POST", "/portal/sites/gate/token", { cookies: [unknown] });
+  const both = await call("POST", "/portal/sites/wide/token", { cookies: [unknown, anon(ID)] });
+
+  expect(json(login)).toEqual({ status: "signed-out" });
+  expect(cookieLinesOf(login)).toEqual([clearedDenial()]);
+  expect(shapeOf(both)).toEqual({ token: "토큰" });
+  expect(cookieLinesOf(both)).toEqual([
+    clearedDenial(),
+    `portal_anon=${ID}; HttpOnly; SameSite=Strict; Path=/portal/sites/wide; Max-Age=2592000`,
+  ]);
+});
+
+test("익명 사이트는 거절 표시 쿠키를 보지 않는다", async () => {
+  const response = await call("POST", "/portal/sites/demo/token", {
+    cookies: [denied("subject-missing"), anon(ID)],
+  });
+
+  expect(shapeOf(response)).toEqual({ token: "토큰" });
+  expect(cookieLinesOf(response)).toHaveLength(1);
 });
 
 // ---- 갱신 ----
