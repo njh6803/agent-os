@@ -26,6 +26,7 @@ from tools.wait_ci import (
     FetchError,
     Json,
     Options,
+    fetch_comments,
     fetch_pr,
     job_limit,
     judge,
@@ -46,15 +47,26 @@ COMPLETED = "Review completed"
 RATE_LIMITED = "Review rate limited"
 
 
+PUSHED = "2026-12-25T15:50:57Z"
+STARTED = "2026-10-13T04:41:24Z"
+LATER = "2026-10-13T04:42:10Z"
+
+
 def run(
-    name: str, status: str = "COMPLETED", conclusion: str = "SUCCESS", job: str = "117440173217"
+    name: str,
+    status: str = "COMPLETED",
+    conclusion: str = "SUCCESS",
+    job: str = "117440173217",
+    workflow: str = "ci",
+    started: str = STARTED,
 ) -> Json:
     return {
         "__typename": "CheckRun",
+        "workflowName": workflow,
         "name": name,
         "status": status,
         "conclusion": conclusion if status == "COMPLETED" else "",
-        "startedAt": "2026-10-13T04:41:24Z",
+        "startedAt": started,
         "completedAt": "2026-10-13T04:44:17Z" if status == "COMPLETED" else "0001-01-01T00:00:00Z",
         "detailsUrl": f"https://github.com/njh6803/agent-os/actions/runs/39047880157/job/{job}",
     }
@@ -93,6 +105,7 @@ def coderabbit_run(
         "name": "CodeRabbit",
         "status": status.lower(),
         "conclusion": conclusion.lower() if finished else None,
+        "started_at": PUSHED,
         "output": {"title": title},
     }
     rollup = run(
@@ -286,9 +299,12 @@ class Script:
         self,
         *responses: Json | FetchError,
         limits: Sequence[str | FetchError | None] = (None,),
+        comments: Sequence[Json | FetchError] = ([],),
     ) -> None:
         self.responses = list(responses)
         self.limits = list(limits)
+        self.pages = list(comments)
+        self.commented: list[str] = []
         self.now = 0.0
         self.sleeps: list[float] = []
         self.fetched: list[str] = []
@@ -301,6 +317,14 @@ class Script:
         if isinstance(limit, FetchError):
             raise limit
         return limit
+
+    def comments(self, number: str) -> Json:
+        """PR 의 코멘트 목록. 정해 둔 것을 차례로 낸다(마지막 것은 되풀이한다)."""
+        self.commented.append(number)
+        page = self.pages.pop(0) if len(self.pages) > 1 else self.pages[0]
+        if isinstance(page, FetchError):
+            raise page
+        return page
 
     def fetch(self, number: str) -> Json:
         self.fetched.append(number)
@@ -335,9 +359,16 @@ def waited(script: Script, opts: Options | None = None) -> tuple[int, str]:
     """
     fetch: Callable[[str], Json] = script.fetch
     code, lines = wait(
-        "221", HEAD, opts or options(), fetch, script.sleep, script.clock, script.classify
+        "221",
+        HEAD,
+        opts or options(),
+        fetch,
+        script.sleep,
+        script.clock,
+        script.classify,
+        script.comments,
     )
-    assert lines[-1].startswith("끝:")
+    assert lines[-1].startswith("끝:"), lines[-1]
     return code, "\n".join(lines)
 
 
@@ -355,7 +386,7 @@ def test_한도에_걸린_리뷰는_통과로_끝나되_끝_줄에_적는다() -
     script = Script(green(description=RATE_LIMITED))
     code, out = waited(script)
     assert code == EXIT_PASSED
-    assert out.endswith(f"CodeRabbit: {RATE_LIMITED}")
+    assert out.endswith(f"CodeRabbit: {RATE_LIMITED}"), out.splitlines()[-1]
 
 
 @pytest.mark.parametrize(
@@ -637,7 +668,7 @@ def test_잡_로그_읽기가_한_번_실패해도_다음_조회에서_다시_�
         limits=[FetchError("gh 가 60초 안에 돌아오지 않았다"), LIMIT],
     )
     code, out = waited(script)
-    assert code == EXIT_PASSED
+    assert code == EXIT_PASSED, out
     assert f"claude-review: 계정 한도로 리뷰 없음({LIMIT})" in out.splitlines()[-1]
     assert script.sleeps == [30.0]
 
@@ -926,3 +957,253 @@ def test_인자가_잘못되면_gh를_부르기_전에_끝_줄을_찍고_2로_�
     code = main(argv)
     assert code == EXIT_USAGE
     assert capsys.readouterr().out.splitlines()[-1].startswith("끝:")
+
+
+def comment(
+    body: str,
+    login: str = "njh6803",
+    kind: str = "User",
+    created: str = "2026-12-25T15:51:03Z",
+    updated: str = "2026-12-25T15:51:03Z",
+) -> Json:
+    """`gh api repos/{owner}/{repo}/issues/<N>/comments` 의 항목 가운데 판정이 읽는 칸."""
+    return {
+        "body": body,
+        "user": {"login": login, "type": kind},
+        "created_at": created,
+        "updated_at": updated,
+    }
+
+
+def request(created: str = "2026-12-25T15:51:03Z", body: str = "@coderabbitai review") -> Json:
+    return comment(body, created=created, updated=created)
+
+
+def summary(*lines: str, updated: str = "2026-12-25T16:16:43Z") -> Json:
+    mark = "<!-- This is an auto-generated comment: summarize by coderabbit.ai -->"
+    return comment(
+        "\n".join([mark, *lines]),
+        login="coderabbitai[bot]",
+        kind="Bot",
+        created="2026-12-25T15:17:33Z",
+        updated=updated,
+    )
+
+
+def limit_block(end: str = HEAD) -> list[str]:
+    """PR #787 의 요약 코멘트에서 판정이 읽는 줄만 남겼다."""
+    base = "6876c3080619cc03abd71b42140084fae1a04faf"
+    return [
+        "<!-- This is an auto-generated comment: rate limited by coderabbit.ai -->",
+        "> [!WARNING]",
+        "> ## Review limit reached",
+        "> **Next included review available in 59 seconds.**",
+        f"Reviewing files that changed from the base of the PR and between {base} and {end}.",
+        "<!-- end of auto-generated comment: rate limited by coderabbit.ai -->",
+    ]
+
+
+CHECKBOX_LIMITED = (
+    '> - [x] <!-- {"checkboxId":"e9bb8d72-00e8-4f67-9cb2-caf3b22574fe"} --> '
+    "Review rate limited - (Check again to try again)"
+)
+
+
+def skipped() -> Json:
+    return payload(run("verify"), run("claude-review"), *coderabbit_run("SKIPPED", SKIPPED))
+
+
+def test_요청한_헤드를_요약_코멘트가_한도로_적었으면_리뷰_없음으로_통과한다() -> None:
+    # CodeRabbit 은 한도에 걸려도 체크 런 제목을 건너뜀으로 둬, 요청을 되풀이해도 종료 4였다.
+    script = Script(skipped(), comments=[[summary(*limit_block()), request()]])
+    code, out = waited(script)
+    assert code == EXIT_PASSED, out
+    last = out.splitlines()[-1]
+    assert last.startswith("끝: 모두 통과. CodeRabbit: Review rate limited")
+    assert "Next included review available in 59 seconds" in last
+    assert SKIPPED not in last
+    # 요청 유예가 지난 뒤에 한 번만 읽는다.
+    assert script.commented == ["221"]
+    assert script.sleeps == [30.0, 30.0]
+
+
+def test_combined_status_모양의_건너뜀도_요청한_한도면_통과한다() -> None:
+    state: Json = {
+        "context": "CodeRabbit",
+        "state": "success",
+        "description": SKIPPED,
+        "created_at": PUSHED,
+    }
+    script = Script(
+        payload(run("verify"), run("claude-review"), context("CodeRabbit", "SUCCESS"), state),
+        comments=[[summary(*limit_block()), request()]],
+    )
+    code, _ = waited(script)
+    assert code == EXIT_PASSED
+
+
+@pytest.mark.parametrize(
+    "comments",
+    [
+        # 요청이 없다. 출시 PR 의 기다림은 이 끝에 기댄다(next-session merge.md).
+        [summary(*limit_block())],
+        # 앞 헤드에 한 요청이다. 이 헤드의 건너뜀 체크 런보다 이르다.
+        [summary(*limit_block()), request(created="2026-12-25T15:17:35Z")],
+        # 봇의 글이나 인용은 요청이 아니다.
+        [summary(*limit_block()), comment("@coderabbitai review", login="claude[bot]", kind="Bot")],
+        [summary(*limit_block()), request(body="`@coderabbitai review` 를 남겼다")],
+    ],
+)
+def test_이_헤드의_요청이_없으면_한도_표지가_있어도_요청되지_않은_것이다(
+    comments: list[Json],
+) -> None:
+    script = Script(skipped(), comments=[comments])
+    code, out = waited(script)
+    assert code == EXIT_CANNOT_WAIT, out
+    assert out.splitlines()[-1].startswith("끝: CodeRabbit 리뷰가 요청되지 않았다")
+
+
+@pytest.mark.parametrize(
+    "comments",
+    [
+        # 한도 구간이 앞 헤드를 적었다. 코멘트는 한 개를 고쳐 써서 남을 수 있다.
+        [summary(*limit_block(end=OLD_HEAD)), request()],
+        # 한도 구간 밖의 범위만 헤드다.
+        [summary(*limit_block(end=OLD_HEAD), f"between {OLD_HEAD} and {HEAD}."), request()],
+        # 한도 표지가 줄 전체가 아니라 글 속의 인용이다(이 도구를 고치는 PR 의 요약).
+        [
+            summary(
+                "- `<!-- This is an auto-generated comment: rate limited by coderabbit.ai -->`",
+                f"between {OLD_HEAD} and {HEAD}. Review rate limited",
+                "<!-- end of auto-generated comment: rate limited by coderabbit.ai -->",
+            ),
+            request(),
+        ],
+        # 요약 코멘트가 CodeRabbit 의 것이 아니다.
+        [comment("\n".join(limit_block())), request()],
+        # 요약 코멘트에 한도가 없다.
+        [summary("## Walkthrough"), request()],
+    ],
+)
+def test_요청했는데_이_헤드의_한도_표지가_없으면_통과하지_않는다(comments: list[Json]) -> None:
+    script = Script(skipped(), comments=[comments])
+    code, out = waited(script)
+    assert code == EXIT_CANNOT_WAIT, out
+    last = out.splitlines()[-1]
+    assert last.startswith("끝: CodeRabbit 리뷰를 요청했는데 시작되지 않았다"), last
+    assert "요약 코멘트" in last
+
+
+def test_다시_요청하면_앞_한도_구간은_이번_요청의_답이_아니다() -> None:
+    # #766 은 다시 요청한 뒤 11분 동안 앞 구간이 남았다. 답이 오기 전에 통과하면 리뷰 없이 병합한다.
+    block = summary(*limit_block(), updated="2026-12-25T15:51:11Z")
+    again = request(created="2026-12-25T16:20:00Z")
+    script = Script(skipped(), comments=[[block, request(), again]])
+    code, out = waited(script)
+    assert code == EXIT_CANNOT_WAIT, out
+
+
+def test_다른_헤드의_한도_구간은_체크박스_글자가_있어도_통과하지_않는다() -> None:
+    body = summary(*limit_block(end=OLD_HEAD), CHECKBOX_LIMITED)
+    script = Script(skipped(), comments=[[body, request()]])
+    code, out = waited(script)
+    assert code == EXIT_CANNOT_WAIT, out
+
+
+@pytest.mark.parametrize("body", ["@coderabbitai review\r\n", "@coderabbitai full review"])
+def test_요청은_웹에서_쓴_줄바꿈과_전체_리뷰도_센다(body: str) -> None:
+    script = Script(skipped(), comments=[[summary(*limit_block()), request(body=body)]])
+    code, _ = waited(script)
+    assert code == EXIT_PASSED
+
+
+@pytest.mark.parametrize(
+    ("updated", "expected"),
+    [("2026-12-25T16:16:43Z", EXIT_PASSED), ("2026-12-25T15:50:00Z", EXIT_CANNOT_WAIT)],
+)
+def test_체크박스의_한도_글자는_요청_뒤에_고친_코멘트일_때만_읽는다(
+    updated: str, expected: int
+) -> None:
+    # PR #721 은 한도를 요약 코멘트의 체크박스 글자로만 알렸다. 커밋 범위가 없어 시각으로 묶는다.
+    script = Script(skipped(), comments=[[summary(CHECKBOX_LIMITED, updated=updated), request()]])
+    code, out = waited(script)
+    assert code == expected, out
+
+
+def test_코멘트_읽기가_한_번_실패하면_다음_조회에서_다시_읽는다() -> None:
+    script = Script(
+        skipped(), comments=[FetchError("HTTP 502"), [summary(*limit_block()), request()]]
+    )
+    code, out = waited(script)
+    assert code == EXIT_PASSED, out
+    assert script.commented == ["221", "221"]
+
+
+def test_코멘트를_연달아_읽지_못하면_통과하지_않고_이유를_적는다() -> None:
+    script = Script(skipped(), comments=[FetchError("HTTP 502")])
+    code, out = waited(script)
+    assert code == EXIT_CANNOT_WAIT, out
+    assert "한도인지 읽지 못했다" in out.splitlines()[-1]
+    assert "HTTP 502" in out
+    assert len(script.commented) == 3
+
+
+def test_리뷰가_건너뜀이_아니면_코멘트를_읽지_않는다() -> None:
+    script = Script(green())
+    waited(script)
+    assert script.commented == []
+
+
+def test_PR_코멘트는_시간_제한을_두고_REST_로_읽는다(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls: list[list[str]] = []
+    timeouts: list[object] = []
+
+    def gh(args: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
+        calls.append(args)
+        timeouts.append(kwargs.get("timeout"))
+        return subprocess.CompletedProcess(args, 0, stdout="[]", stderr="")
+
+    monkeypatch.setattr(subprocess, "run", gh)
+    assert fetch_comments("221") == []
+    assert calls == [["gh", "api", "repos/{owner}/{repo}/issues/221/comments?per_page=100"]]
+    assert timeouts == [CALL_TIMEOUT]
+
+
+# 밀려 취소된 검사. PR #789 는 본문을 고쳐 pr-title 실행 둘이 섰고 앞의 것이 cancelled 였다.
+def cancelled(name: str = "title", workflow: str = "pr-title", started: str = STARTED) -> Json:
+    return run(name, conclusion="CANCELLED", workflow=workflow, started=started, job="111")
+
+
+def test_새_실행에_밀려_취소된_검사는_실패로_세지_않는다() -> None:
+    newer = run("title", workflow="pr-title", started=LATER)
+    for checks in ([cancelled(), newer], [newer, cancelled()]):
+        snapshot = parse_snapshot(payload(*checks))
+        assert snapshot.checks == {"title": "SUCCESS"}
+        assert snapshot.failed_jobs == {}
+
+
+def test_새_실행이_아직_돌면_취소를_빼고_그_실행을_기다린다() -> None:
+    newer = run("title", status="IN_PROGRESS", workflow="pr-title", started=LATER)
+    assert parse_snapshot(payload(cancelled(), newer)).checks == {"title": None}
+
+
+@pytest.mark.parametrize(
+    "checks",
+    [
+        # 뒤에 다시 시작한 실행이 없는 취소(사람이 취소했다).
+        [cancelled()],
+        [cancelled(started=LATER), run("title", workflow="pr-title", started=STARTED)],
+        # 다른 워크플로의 같은 이름.
+        [cancelled(), run("title", workflow="ci", started=LATER)],
+        # 취소가 아닌 실패는 뒤의 성공이 있어도 남는다. 출시 PR 은 push 와 pull_request 의 ci 가
+        # 같은 이름으로 함께 남는다.
+        [
+            run("title", conclusion="FAILURE", workflow="pr-title"),
+            run("title", workflow="pr-title", started=LATER),
+        ],
+    ],
+)
+def test_밀린_취소가_아닌_빨강은_그대로_실패다(checks: list[Json]) -> None:
+    snapshot = parse_snapshot(payload(*checks))
+    verdict = judge(snapshot, ())
+    assert verdict.failed == ("title",), f"{snapshot.checks}"
