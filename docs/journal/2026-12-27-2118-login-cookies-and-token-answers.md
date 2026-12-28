@@ -79,9 +79,48 @@ open-session을 부른다 2026-12-27T12:19:46Z
 - `tools/mutate.py --check`가 `.scratch/pilot-portal/probes/endpoints_mutations.toml`에서 원문 없는 변이 다섯을 냈다(`handler.ts`를 고친 탓). 셋은 원문을 새 코드에 맞췄고, 둘은 지웠다. 없어진 동작(로그인 사이트 403)의 시험을 가리키거나, HEAD에도 없던 시험("토큰 끝점은 Origin 을 보지 않는다", `git show HEAD:...`를 grep해 확인)을 가리켰다. `--check`와 `--staged`는 문제 0이다.
 - 무거운 실행은 "커밋 실패 중재 처리" 세션이 차례를 준다. 첫 차례(21:55)에 `pnpm -C web exec vitest run apps/portal/server`가 394개 통과했다(명령 출력). lint, typecheck, format은 정적 검사라 차례 없이 돌려 통과했다(명령 출력).
 - 둘째 차례(21:59)에 변이 여섯을 돌려 모두 빨갰다(`tools/mutate.py`의 출력 "변이 3 모두 기대대로" 두 번). 셋은 리뷰 뒤에 고친 시험(로그인 토큰의 익명 쿠키, 확인하지 않은 끝남, 토큰 서명 검증)이 대상이고 표는 세션 스크래치패드에 두었다. 셋은 이번에 원문을 고친 pilot-portal 변이(`--since origin/dev`)다.
+## 커밋과 둘째 인계 (2026-12-27 23:08)
+
+- 인계받은 세션(제목 `feature/01-login-cookies-and-token-answers`)의 입력은 위 인계 지시문 하나다.
+- 커밋 `c928a116`(22:54~23:07, 13분)이 pre-commit을 모두 지났다(출력의 `Passed`, ruff 둘은 대상 파일이 없어 `Skipped`).
+- 이 세션은 컨텍스트가 32만 토큰이라 `커밋 뒤` 경계에서 새 세션에 넘긴다(`handoff.md`). 받은 슬롯은 반납했고 e2e 둘과 `-m llm_portal`은 아직 돌리지 않았다.
+- 조율 세션은 무거운 실행의 범위를 커밋, run_checks, pytest, vitest(파일 하나와 `--collect-only` 포함), web verify, 변이, e2e, 이미지 빌드, DB 컨테이너 확인과 서브에이전트가 돌리는 것까지로 알렸다. 정적 검사(prettier, lint, typecheck, `mutate.py --check`·`--staged`)와 편집은 자유다(그 세션의 메시지).
+- 조율 세션은 "제 신호는 llm_portal의 모델 호출 비용 승인이 아니다"라고 했다. 이 세션은 그 시험이 티켓과 `CLAUDE.md`가 요구하는 것이라 돌리기로 적어 두었다.
+
+둘째 인계 지시문:
+
+```
+다음 작업: .scratch/portal-login/issues/01-login-cookies-and-token-answers.md. 위젯 테스트 페이지의 서버가 쿠키로 로그인 상태를 읽어 로그인 전, 로그인됨, 끝남, 거절됨을 구별해 답한다
+다음 단계: 구현
+어디서: 새 세션. git worktree list에서 그 브랜치가 체크아웃된 자리를 찾아 워크트리면 EnterWorktree(path)로 들어가고 주 체크아웃이면 거기서 잇는다
+시작 프롬프트: /implement .scratch/portal-login/issues/01-login-cookies-and-token-answers.md
+브랜치: feature/01-login-cookies-and-token-answers
+모델: Sonnet 5.6 / high. 2의 잇는 지시문
+읽을 것: docs/journal/2026-12-27-2118-login-cookies-and-token-answers.md
+이어받을 상태: 인계: 커밋 뒤. 커밋 c928a116(셀프 리뷰 반영 포함)까지 했고 푸시와 PR은 없다. 남은 것은 위젯 테스트 페이지 e2e, 위젯 관리 화면 e2e, pytest -m llm_portal, 티켓 검증 칸과 done과 plan_table, PR 직전 리뷰, PR(dev), CI와 봇 리뷰, 병합, 회고, 다음 지시문이다. 일지는 docs/journal/2026-12-27-2118-login-cookies-and-token-answers.md. 무거운 실행(커밋(pre-commit), run_checks, pytest, vitest(파일 하나와 --collect-only 포함), web verify, 변이, e2e, 이미지 빌드, DB 컨테이너 확인. 서브에이전트가 돌리는 것도 같다)은 "커밋 실패 중재 처리" 세션(local_617377f8-ccf1-44d9-96f4-1f02ffebb2a0)에 SendMessage로 "슬롯 요청"을 보내 "[커밋 시작]"이나 "[선택 시험 시작]"을 받고 돌린 뒤 "슬롯 반납"(성공 여부, 커밋 해시, 걸린 시간, 실패한 검사)을 보낸다. 정적 검사(prettier, lint, typecheck, mutate.py --check·--staged)와 편집은 자유다. 공용 agent-os-test-postgres는 내리지 않는다. 훅은 건너뛰지 않고 커밋 제목은 72자 이하다. 병합 뒤에 내는 지시문에도 이 차례를 적는다. 병합은 이 워크트리 사본의 next-session merge.md(없으면 SKILL.md)의 "워크트리에서 병합할 때"를 Read로 열어 따른다
+확인할 선행 조건: 없음
+이번 요청 범위: PR과 병합까지
+```
 
 ## 남은 것
 
 - `/code-review` 셀프 리뷰(한 번 불렀으나 인계 계기가 와서 서브에이전트를 띄우지 않았다).
 - 커밋(슬롯 요청 뒤, pre-commit이 전체를 돈다), 위젯 테스트 페이지 e2e(`pnpm -C web/apps/portal exec playwright test`), 위젯 관리 화면 e2e(`pnpm -C web/apps/widget-admin-ui exec playwright test`), `-m llm_portal`, 병합 조건 범위면 로컬 모델 시험(`docs/constitution/operations.md` LLM 테스트를 본다).
 - 티켓 검증 칸 표시와 `done`, `uv run python tools/plan_table.py`, `uv run python tools/sibling_overlap.py`, PR(dev 대상), CI, 봇 리뷰 반영, 병합, 회고, 다음 지시문.
+
+open-session을 부른다 2026-12-27T14:08:36Z
+
+## 셋째 세션: e2e와 PR (2026-12-27 밤)
+
+입력은 위 둘째 인계 지시문 하나다(`implement` 스킬의 인자로 왔다). 워크트리에 들어가 `origin/dev`가 `5633fc89` 그대로이고 새 커밋이 없는 것을 `git log HEAD..origin/dev`로 봤다. 순서를 PR 직전 리뷰 먼저, e2e와 `-m llm_portal`은 마지막 코드로 한 번으로 잡았다. 로컬 모델 시험(`-m llm_local`)은 바뀐 경로가 그 범위(`src/agent_os/adapters/`, `core/`, `channel/`, `main.py` 등)에 들지 않아 돌리지 않는다.
+
+PR 직전 CodeRabbit CLI(`coderabbit-review` 서브에이전트, CLI 0.7.5, `--base origin/dev`)는 `review_completed`로 끝났고 지적 1건이다(서브에이전트의 보고. `Seat: not assigned`, `Plan: Free`). CLI 표기 major "`stateCookie`에 식별자와 이름의 길이 제한이 없다"는 오탐으로 가렸다. 제한은 "돌아온 요청"의 몫이고 티켓 05의 체크 항목(255자 초과 거절, 이름 64자 자르기)에 있다(그 파일을 grep해 확인). 지금 `stateCookie`를 부르는 것은 시험뿐이다. 유효·보류 0이라 코드를 고치지 않았다.
+
+### 검사 (2026-12-28, 조율 세션의 "선택 시험 시작" 뒤)
+
+코드는 커밋 `c928a116`이고 그 위의 미커밋 변경은 이 일지뿐이다(`git status --short`). `origin/dev`는 `5633fc89` 그대로였다(`git log HEAD..origin/dev` 출력 없음).
+
+- 위젯 테스트 페이지 e2e `pnpm -C web/apps/portal exec playwright test`: 54 passed (2.0m)(명령 출력). e2e 파일은 이 브랜치가 고치지 않았다.
+- 위젯 관리 화면 e2e `pnpm -C web/apps/widget-admin-ui exec playwright test`: 13 passed (1.4m)(명령 출력).
+- `uv run --env-file ../../../.env pytest -m llm_portal`: 1 passed (155.73s). `LLM 토큰 합계 6,997(입력 6,925, 출력 72). 트레이스 1개, 모델 호출 2건.`(출력 줄).
+- `uv run ruff check .`, `uv run ruff format --check .`: 통과(명령 출력). 코드 커밋에서 `.py`가 없어 pre-commit의 ruff가 `Skipped`였던 몫이다.
