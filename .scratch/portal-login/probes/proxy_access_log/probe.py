@@ -1,9 +1,9 @@
 """단독 배포의 프록시(nginx)가 로그인 주소의 `?` 뒤를 접속 기록과 오류 기록에 남기는지 잰다.
 
 갈래 셋이다. `before` 는 커밋 `BEFORE_COMMIT` 의 `deploy/standalone/proxy/` 파일이고 `after` 는 작업
-트리의 파일이다. `uri-only` 는 `after` 의 접속 기록 꼴을 `$uri` 로 가르는 map 하나만 거치게 바꾸고
-`$uri` 값을 함께 적은 것이다. 요청 줄의 머리로도 가르는 map 이 왜 있는지를 재고, `tls-login` 이 그
-갈래도 도는 설정이라는 대조다. 셋 다 compose 가 고정한 이미지를 그 설정 폴더만 얹어 띄우고 같은
+트리의 파일이다. `uri-only` 는 `after` 에서 `$uri` 가 빈 요청을 요청 줄의 머리로 가르는 갈래를 빼고
+`$uri` 값을 함께 적은 것이다. 그 갈래가 왜 있는지를 재고, `tls-login` 이 지워지는 것이 그 설정도
+돈다는 대조다. 셋 다 compose 가 고정한 이미지를 그 설정 폴더만 얹어 띄우고 같은
 요청을 날 소켓으로 보낸다(요청 줄을 브라우저나 클라이언트가 다듬지 않는다). 뒷단 컨테이너가 없으므로
 넘기는 요청은 502 로 끝나며, 그때 nginx 가 오류 기록에 요청 줄을 적는지도 함께 본다.
 
@@ -40,9 +40,12 @@ BEFORE_COMMIT = "5633fc89"
 PROXY = "deploy/standalone/proxy"
 TIMEOUT = 60
 LONG_QUERY = 10_000
-# `uri-only` 갈래가 바꾸는 접속 기록 꼴의 자리와 바꾼 글, 그리고 그 갈래가 보내는 사례.
-FORMAT_SLOT = '"$logged_request_line" '
-URI_ONLY_SLOT = 'uri=[$uri] "$request_line_by_path" '
+# `uri-only` 갈래가 바꾸는 자리와 바꾼 글(접속 기록 꼴에 `$uri` 를 더하고, `$uri` 가 빈 요청의
+# 갈래를 뺀다), 그리고 그 갈래가 보내는 사례.
+URI_ONLY_SWAPS = (
+    ('"$logged_request_line" ', 'uri=[$uri] "$logged_request_line" '),
+    ('"" $request_line_by_head;', '"" $request;'),
+)
 URI_ONLY_CASES = ("tls-login", "too-long")
 
 
@@ -61,7 +64,9 @@ LOGIN = "/portal/login/{mark}/callback"
 QUERY = "?code={secret}&state={secret}"
 
 # `{mark}` 는 회차의 표지, `{secret}` 은 남으면 안 되는 값이다. 로그인 주소가 아닌 사례(plain,
-# referer)는 대조다. `too-long-` 셋은 414 가 되는 긴 주소를 글자 그대로가 아닌 꼴로 적은 것이다.
+# referer, dot-segments)는 대조라 값이 남아야 한다. `dot-segments` 는 받은 줄이 로그인 주소로
+# 시작하지만 정규화하면 /portal/health 다. `too-long-` 셋은 414 가 되는 긴 주소를 글자 그대로가 아닌
+# 꼴로 적은 것이다.
 CASES = (
     Case("tls-login", "tls", LOGIN + QUERY, 502),
     Case("http-login", "http", LOGIN + QUERY, 308),
@@ -74,6 +79,7 @@ CASES = (
     Case("too-long-absolute", "tls", "https://localhost" + LOGIN + LONG_TAIL, 414),
     Case("plain", "tls", "/portal/health?probe={mark}&code={secret}", 502),
     Case("referer", "tls", "/portal/health?probe={mark}", 502, referer=True),
+    Case("dot-segments", "tls", "/portal/login/{mark}/../../health?code={secret}", 502),
 )
 
 
@@ -99,9 +105,10 @@ def write_config(arm: str, into: Path) -> None:
         else:
             text = (ROOT / PROXY / name).read_text(encoding="utf-8")
         if arm == "uri-only" and name == "site.conf":
-            if text.count(FORMAT_SLOT) != 1:
-                raise SystemExit("site.conf 의 접속 기록 꼴에서 바꿀 자리를 찾지 못했다")
-            text = text.replace(FORMAT_SLOT, URI_ONLY_SLOT)
+            for slot, swapped in URI_ONLY_SWAPS:
+                if text.count(slot) != 1:
+                    raise SystemExit(f"site.conf 에서 바꿀 자리를 찾지 못했다: {slot}")
+                text = text.replace(slot, swapped)
         (into / name).write_text(text, encoding="utf-8", newline="\n")
 
 
