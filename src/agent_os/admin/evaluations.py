@@ -31,11 +31,14 @@ from agent_os.admin.traces import (
     trace_detail,
 )
 from agent_os.core.ports import DEFAULT_LIMIT, MAX_LIMIT
+from agent_os.evaluation.checks import PhraseCheckResult, ToolCheckResult
 from agent_os.evaluation.content import EvaluationItem
 from agent_os.evaluation.reading import SourceOutcome
 from agent_os.evaluation.retrieval import EvidenceResult
 from agent_os.evaluation.run_admin import (
+    MAX_ROUNDS,
     AttemptView,
+    Checks,
     EvaluationAbsent,
     EvaluationAdmin,
     EvaluationDetail,
@@ -45,6 +48,7 @@ from agent_os.evaluation.run_admin import (
     ItemView,
     ModelCard,
     NewEvaluation,
+    RoundView,
     RunView,
     StartDisabled,
     StartRejected,
@@ -84,6 +88,8 @@ class EvaluationStart(StorableBody):
     agent: _PluginName
     model: _PluginName | None = None
     model_card: EvaluationModelCard = EvaluationModelCard()
+    # 같은 항목을 몇 번 돌리는지. 1회차를 모두 돌고 2회차로 넘어간다
+    rounds: Annotated[int, Field(strict=True, ge=1, le=MAX_ROUNDS)] = 1
 
 
 class EvaluationSummaryRow(BaseModel):
@@ -165,6 +171,16 @@ class EvaluationSearchCount(BaseModel):
     runs: int
 
 
+# 분모는 모든 회차에서 셀 수 있는 항목이고 분자는 그 가운데 결과가 모두 같은 항목이다
+class EvaluationConsistency(BaseModel):
+    """검사마다 회차 사이에 결과가 같았던 항목의 비율."""
+
+    search_hit: EvaluationRatio
+    source_hit: EvaluationRatio
+    tool_check: EvaluationRatio
+    phrase_check: EvaluationRatio
+
+
 class EvaluationNumbers(BaseModel):
     """평가의 요약 숫자. 비율과 분포는 한 번도 돌지 않은 자리가 있으면 비었다."""
 
@@ -172,6 +188,10 @@ class EvaluationNumbers(BaseModel):
     source_hit: EvaluationRatio | None
     unlisted_source: EvaluationRatio | None
     unlisted_source_counted: bool
+    tool_check: EvaluationRatio | None
+    phrase_check: EvaluationRatio | None
+    # 1회만 돌렸으면 재지 않아 빈 값이다
+    consistency: EvaluationConsistency | None
     types: list[EvaluationTypeRatio] | None
     search_counts: list[EvaluationSearchCount] | None
     tool_failures: int
@@ -203,20 +223,37 @@ class EvaluationAttemptRow(BaseModel):
     failure_text: str | None
 
 
+# 재지 않은 것과 항목에 없는 검사의 결과는 빈 값이다
+class EvaluationChecks(BaseModel):
+    """시도 하나를 재고 검사한 것."""
+
+    tool_failure: bool | None
+    search_count: int | None
+    evidence: EvidenceResult | None
+    source: SourceOutcome | None
+    unlisted_source: bool | None
+    tools: ToolCheckResult | None
+    phrases: PhraseCheckResult | None
+    duration_ms: int | None
+
+
+class EvaluationItemRound(EvaluationChecks):
+    """항목의 한 회차. 마지막으로 끝난 시도의 값이고, 끝난 시도가 없으면 `attempt`가 비었다."""
+
+    round: int
+    attempt: int | None
+    answered: bool | None
+
+
 class EvaluationItemRow(BaseModel):
-    """항목의 줄. 검사 결과와 걸린 시간은 마지막으로 끝난 시도의 것이다."""
+    """항목의 줄. 검사 결과와 걸린 시간은 회차마다 있다."""
 
     item_id: str
     type: str | None
     request: str
     evidence_count: int
     attempts: list[EvaluationAttemptRow]
-    tool_failure: bool | None
-    search_count: int | None
-    evidence: EvidenceResult | None
-    source: SourceOutcome | None
-    unlisted_source: bool | None
-    duration_ms: int | None
+    rounds: list[EvaluationItemRound]
 
 
 class EvaluationItemCounts(BaseModel):
@@ -227,6 +264,8 @@ class EvaluationItemCounts(BaseModel):
     remaining: int
     failed: int
     unexpected: int
+    # 2회 이상 돌린 평가에서만 0이 아닐 수 있다
+    varied: int
 
 
 class EvaluationItemList(BaseModel):
@@ -236,7 +275,7 @@ class EvaluationItemList(BaseModel):
     items: list[EvaluationItemRow]
 
 
-class EvaluationRun(BaseModel):
+class EvaluationRun(EvaluationChecks):
     """평가의 실행 하나. 실행 기록이 없으면 `events`가 비었다."""
 
     item_id: str
@@ -247,16 +286,10 @@ class EvaluationRun(BaseModel):
     answered: bool | None
     failure_cause: AttemptFailureCause | None
     failure_text: str | None
-    tool_failure: bool | None
-    search_count: int | None
-    evidence: EvidenceResult | None
-    source: SourceOutcome | None
-    unlisted_source: bool | None
     tool_call_count: int | None
     model_call_count: int | None
     input_tokens: int | None
     output_tokens: int | None
-    duration_ms: int | None
     attempts: list[EvaluationAttemptRow]
     events: tuple[TraceEvent, ...] | None
 
@@ -321,20 +354,27 @@ def _evaluation(detail: EvaluationDetail) -> Evaluation:
 
 
 def _item_row(view: ItemView) -> EvaluationItemRow:
-    checks = view.checks
     return EvaluationItemRow(
         item_id=view.item_id,
         type=view.type,
         request=view.request,
         evidence_count=view.evidence_count,
         attempts=[_attempt_row(one) for one in view.attempts],
-        tool_failure=checks.tool_failure,
-        search_count=checks.search_count,
-        evidence=checks.evidence,
-        source=checks.source,
-        unlisted_source=checks.unlisted_source,
-        duration_ms=checks.duration_ms,
+        rounds=[_item_round(one) for one in view.rounds],
     )
+
+
+def _item_round(view: RoundView) -> EvaluationItemRound:
+    return EvaluationItemRound(
+        **_checks(view.checks).model_dump(),
+        round=view.round,
+        attempt=view.attempt,
+        answered=view.answered,
+    )
+
+
+def _checks(checks: Checks) -> EvaluationChecks:
+    return EvaluationChecks.model_validate(checks, from_attributes=True)
 
 
 def _attempt_row(view: AttemptView) -> EvaluationAttemptRow:
@@ -342,8 +382,8 @@ def _attempt_row(view: AttemptView) -> EvaluationAttemptRow:
 
 
 def _run(run_id: RunId, view: RunView) -> EvaluationRun:
-    checks = view.checks
     return EvaluationRun(
+        **_checks(view.checks).model_dump(),
         item_id=view.item.id,
         item=view.item,
         round=view.attempt.round,
@@ -352,16 +392,10 @@ def _run(run_id: RunId, view: RunView) -> EvaluationRun:
         answered=view.answered,
         failure_cause=view.attempt.failure_cause,
         failure_text=view.attempt.failure_text,
-        tool_failure=checks.tool_failure,
-        search_count=checks.search_count,
-        evidence=checks.evidence,
-        source=checks.source,
-        unlisted_source=checks.unlisted_source,
         tool_call_count=view.tool_call_count,
         model_call_count=view.model_call_count,
         input_tokens=view.input_tokens,
         output_tokens=view.output_tokens,
-        duration_ms=checks.duration_ms,
         attempts=[_attempt_row(one) for one in view.attempts],
         events=None if view.trace is None else trace_detail(view.trace).events,
     )
@@ -415,6 +449,7 @@ def evaluations_router(*, admin: EvaluationAdmin) -> APIRouter:
             version=body.version,
             agent=body.agent,
             model=body.model,
+            rounds=body.rounds,
             model_card=ModelCard(
                 license=card.license, quantization=card.quantization, gpu=card.gpu
             ),

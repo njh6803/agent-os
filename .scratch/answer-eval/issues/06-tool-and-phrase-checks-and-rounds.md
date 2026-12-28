@@ -6,7 +6,7 @@
 
 **Blocked by:** 03 (평가의 숫자와 항목의 거르기)
 
-**Status:** ready-for-agent
+**Status:** in-progress
 
 ### 평가 세트
 

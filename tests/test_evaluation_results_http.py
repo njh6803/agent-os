@@ -6,10 +6,8 @@
 
 from __future__ import annotations
 
-import json
 import unicodedata
-from collections.abc import AsyncGenerator, Iterator, Mapping, Sequence
-from contextlib import asynccontextmanager
+from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import replace
 from pathlib import Path
 from typing import TypedDict
@@ -19,7 +17,6 @@ import pytest
 from httpx import AsyncClient
 from langchain_core.messages import AIMessage
 from tests.evaluation_support import (
-    AUTHORIZATION,
     CHOSEN_MODEL,
     READING,
     Rig,
@@ -27,11 +24,10 @@ from tests.evaluation_support import (
     item,
     metered,
     model,
-    rig_and_client,
     says,
+    scripted_search,
     search,
 )
-from tests.fake_doc_search import serving
 from tools.database_for_tests import ScopedDatabase
 
 from agent_os.adapters.jsonl import JsonlTrace
@@ -75,6 +71,9 @@ class _Numbers(TypedDict):
     source_hit: _Ratio | None
     unlisted_source: _Ratio | None
     unlisted_source_counted: bool
+    tool_check: _Ratio | None
+    phrase_check: _Ratio | None
+    consistency: None
     types: list[_TypeRatio] | None
     search_counts: list[_SearchCount] | None
     tool_failures: int
@@ -106,14 +105,18 @@ class _Attempt(TypedDict):
     failure_text: str | None
 
 
-class _Item(TypedDict):
-    item_id: str
-    attempts: list[_Attempt]
+class _Round(TypedDict):
     evidence: dict[str, int | None] | None
     search_count: int | None
     tool_failure: bool | None
     source: str | None
     unlisted_source: bool | None
+
+
+class _Item(TypedDict):
+    item_id: str
+    attempts: list[_Attempt]
+    rounds: list[_Round]
 
 
 class _Counts(TypedDict):
@@ -212,25 +215,6 @@ CASES: tuple[tuple[str, list[dict[str, str]], str, str, bool], ...] = (
 )
 
 
-@asynccontextmanager
-async def _opened(
-    tmp_path: Path,
-    database: ScopedDatabase,
-    monkeypatch: pytest.MonkeyPatch,
-    scripted: Scripted,
-    *options: str,
-) -> AsyncGenerator[tuple[Rig, AsyncClient]]:
-    monkeypatch.setenv("DOC_SEARCH_AUTHORIZATION", AUTHORIZATION)
-    folder = tmp_path / "doc-search"
-    folder.mkdir()
-    script = folder / "scripted.json"
-    script.write_text(json.dumps(scripted, ensure_ascii=False), encoding="utf-8")
-    flags = ("--expect-authorization", AUTHORIZATION, "--scripted-results", str(script))
-    with serving(folder, *flags, *options) as server:
-        async with rig_and_client(tmp_path, database, server.url) as pair:
-            yield pair
-
-
 async def _start(
     client: AsyncClient,
     items: Sequence[dict[str, object]],
@@ -280,11 +264,16 @@ async def _items(
     return body["counts"], {one["item_id"]: one for one in body["items"]}
 
 
+def _first(one: _Item) -> _Round:
+    """1회 평가의 검사 결과."""
+    return one["rounds"][0]
+
+
 async def test_답의_출처_줄을_명세의_규칙대로_읽는다(
     tmp_path: Path, database: ScopedDatabase, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     scripted = {name: results for name, results, *_ in CASES}
-    async with _opened(tmp_path, database, monkeypatch, scripted) as (rig, client):
+    async with scripted_search(tmp_path, database, monkeypatch, scripted) as (rig, client):
         items = [item(name, f"{name}의 질문", PARENTAL) for name, *_ in CASES]
         evaluation_id = await _start(client, items)
         turns: list[AIMessage] = []
@@ -293,7 +282,9 @@ async def test_답의_출처_줄을_명세의_규칙대로_읽는다(
         await _run(rig, turns)
         _, shown = await _items(client, evaluation_id)
 
-    read = {name: (one["source"], one["unlisted_source"]) for name, one in shown.items()}
+    read = {
+        name: (_first(one)["source"], _first(one)["unlisted_source"]) for name, one in shown.items()
+    }
     assert read == {name: (source, unlisted) for name, _, _, source, unlisted in CASES}
 
 
@@ -306,7 +297,7 @@ async def test_모양만으로_알아볼_수_없는_출처_줄은_검색한_문�
         ("other-document", [CAR], "1. 법인차량 운영 규정", "other"),
     )
     scripted = {name: results for name, results, _, _ in cases}
-    async with _opened(tmp_path, database, monkeypatch, scripted) as (rig, client):
+    async with scripted_search(tmp_path, database, monkeypatch, scripted) as (rig, client):
         evaluation_id = await _start(
             client,
             [item(name, f"{name}의 질문", PARENTAL) for name, *_ in cases],
@@ -319,7 +310,9 @@ async def test_모양만으로_알아볼_수_없는_출처_줄은_검색한_문�
         _, shown = await _items(client, evaluation_id)
         detail = await _detail(client, evaluation_id)
 
-    read = {name: (one["source"], one["unlisted_source"]) for name, one in shown.items()}
+    read = {
+        name: (_first(one)["source"], _first(one)["unlisted_source"]) for name, one in shown.items()
+    }
     assert read == {name: (source, None) for name, _, _, source in cases}
     numbers = detail["numbers"]
     assert numbers["unlisted_source_counted"] is False
@@ -369,7 +362,7 @@ async def _run_mixed(rig: Rig, client: AsyncClient) -> str:
 async def test_실패와_도구_실패와_검색하지_않음이_섞인_평가의_숫자를_읽는다(
     tmp_path: Path, database: ScopedDatabase, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    async with _opened(tmp_path, database, monkeypatch, MIXED_SCRIPT) as (rig, client):
+    async with scripted_search(tmp_path, database, monkeypatch, MIXED_SCRIPT) as (rig, client):
         evaluation_id = await _run_mixed(rig, client)
         detail = await _detail(client, evaluation_id)
         counts, shown = await _items(client, evaluation_id)
@@ -383,6 +376,9 @@ async def test_실패와_도구_실패와_검색하지_않음이_섞인_평가�
         "source_hit": {"numerator": 1, "denominator": 4},
         "unlisted_source": {"numerator": 1, "denominator": 5},
         "unlisted_source_counted": True,
+        "tool_check": {"numerator": 0, "denominator": 0},
+        "phrase_check": {"numerator": 0, "denominator": 0},
+        "consistency": None,
         "types": [
             {"type": "휴가", "numerator": 1, "denominator": 3},
             {"type": None, "numerator": 0, "denominator": 0},
@@ -400,7 +396,7 @@ async def test_실패와_도구_실패와_검색하지_않음이_섞인_평가�
         "output_tokens": 7,
     }
     assert detail["unread_pieces"] is False
-    assert {name: one["tool_failure"] for name, one in shown.items()} == {
+    assert {name: _first(one)["tool_failure"] for name, one in shown.items()} == {
         "a": False,
         "b": False,
         "c": False,
@@ -408,7 +404,10 @@ async def test_실패와_도구_실패와_검색하지_않음이_섞인_평가�
         "e": False,
         "f": False,
     }
-    assert (shown["c"]["search_count"], shown["c"]["evidence"]) == (0, {"search": None, "found": 0})
+    assert (_first(shown["c"])["search_count"], _first(shown["c"])["evidence"]) == (
+        0,
+        {"search": None, "found": 0},
+    )
     assert counts["unexpected"] == 3
     assert list(unexpected) == ["b", "c", "e"]
 
@@ -416,7 +415,7 @@ async def test_실패와_도구_실패와_검색하지_않음이_섞인_평가�
 async def test_한_번도_돌지_않은_자리가_있으면_비율을_주지_않고_지금까지의_수는_준다(
     tmp_path: Path, database: ScopedDatabase, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    async with _opened(tmp_path, database, monkeypatch, MIXED_SCRIPT) as (rig, client):
+    async with scripted_search(tmp_path, database, monkeypatch, MIXED_SCRIPT) as (rig, client):
         evaluation_id = await _start(client, _mixed_items()[:2])
         queued = await _detail(client, evaluation_id)
 
@@ -439,6 +438,7 @@ async def test_한_번도_돌지_않은_자리가_있으면_비율을_주지_않
         numbers = detail["numbers"]
         ratios = (numbers["search_hit"], numbers["source_hit"], numbers["unlisted_source"])
         assert ratios == (None, None, None)
+        assert (numbers["tool_check"], numbers["phrase_check"]) == (None, None)
         assert (numbers["types"], numbers["search_counts"]) == (None, None)
         assert (numbers["tool_call_count"], numbers["input_tokens"]) == (tool_calls, tokens)
 
@@ -446,7 +446,7 @@ async def test_한_번도_돌지_않은_자리가_있으면_비율을_주지_않
 async def test_이_티켓_앞에_돌려_칸이_빈_평가도_읽힌다(
     tmp_path: Path, database: ScopedDatabase, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    async with _opened(tmp_path, database, monkeypatch, MIXED_SCRIPT) as (rig, client):
+    async with scripted_search(tmp_path, database, monkeypatch, MIXED_SCRIPT) as (rig, client):
         evaluation_id = await _run_mixed(rig, client)
         async with rig.evaluations.transaction() as work:
             for attempt in await work.list_attempts([UUID(evaluation_id)]):
@@ -464,7 +464,7 @@ async def test_이_티켓_앞에_돌려_칸이_빈_평가도_읽힌다(
     assert numbers["unlisted_source"] == {"numerator": 0, "denominator": 0}
     assert [one["denominator"] for one in numbers["types"] or []] == [0, 0, 0]
     assert sum(one["runs"] for one in numbers["search_counts"] or []) == 5
-    assert (shown["a"]["tool_failure"], shown["a"]["source"]) == (None, None)
+    assert (_first(shown["a"])["tool_failure"], _first(shown["a"])["source"]) == (None, None)
 
 
 @pytest.mark.parametrize(
@@ -486,7 +486,7 @@ async def test_성공한_검색이_있었는데_조각을_하나도_못_읽으�
     unread: bool,
 ) -> None:
     scripted = {**MIXED_SCRIPT, "q-empty": []}
-    async with _opened(tmp_path, database, monkeypatch, scripted) as (rig, client):
+    async with scripted_search(tmp_path, database, monkeypatch, scripted) as (rig, client):
         evaluation_id = await _start(client, [item("a", "질문", PARENTAL)])
         await _run(rig, turns)
         detail = await _detail(client, evaluation_id)
@@ -497,7 +497,7 @@ async def test_성공한_검색이_있었는데_조각을_하나도_못_읽으�
 async def test_승인을_거부한_검색은_도구_실패가_아니다(
     tmp_path: Path, database: ScopedDatabase, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    async with _opened(tmp_path, database, monkeypatch, MIXED_SCRIPT) as (rig, client):
+    async with scripted_search(tmp_path, database, monkeypatch, MIXED_SCRIPT) as (rig, client):
         rules = rig.plugins / "rules.toml"
         text = rules.read_text(encoding="utf-8")
         asked = 'ask = ["doc-search:get_document"]'
@@ -515,13 +515,13 @@ async def test_승인을_거부한_검색은_도구_실패가_아니다(
     numbers = detail["numbers"]
     assert numbers["tool_failures"] == 0
     assert numbers["search_hit"] == {"first": 0, "later": 0, "denominator": 1}
-    assert (shown["a"]["tool_failure"], shown["a"]["search_count"]) == (False, 1)
+    assert (_first(shown["a"])["tool_failure"], _first(shown["a"])["search_count"]) == (False, 1)
 
 
 async def test_실행_하나를_열면_시도의_값과_항목의_정의와_이벤트와_시도의_목록이_온다(
     tmp_path: Path, database: ScopedDatabase, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    async with _opened(tmp_path, database, monkeypatch, MIXED_SCRIPT) as (rig, client):
+    async with scripted_search(tmp_path, database, monkeypatch, MIXED_SCRIPT) as (rig, client):
         evaluation_id = await _start(client, [item("a", "첫 질문", PARENTAL)])
         await _run(rig, [search("q-hit"), metered(CITE)])
         _, shown = await _items(client, evaluation_id)
@@ -546,6 +546,8 @@ async def test_실행_하나를_열면_시도의_값과_항목의_정의와_이�
         "type": "휴가",
         "request": "첫 질문",
         "evidence": [{"document": PARENTAL[0], "passage": PARENTAL[1]}],
+        "tools": {"required": [], "forbidden": []},
+        "phrases": {"required": [], "forbidden": []},
     }
     shown_types = [event["type"] for event in body["events"] or []]
     recorded = [event for event in trace.events if not isinstance(event, UnknownEvent)]
@@ -561,7 +563,7 @@ async def test_실행_하나를_열면_시도의_값과_항목의_정의와_이�
 async def test_다른_평가의_실행과_없는_실행과_틀린_식별자는_열지_않는다(
     tmp_path: Path, database: ScopedDatabase, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    async with _opened(tmp_path, database, monkeypatch, MIXED_SCRIPT) as (rig, client):
+    async with scripted_search(tmp_path, database, monkeypatch, MIXED_SCRIPT) as (rig, client):
         first = await _start(client, [item("a", "첫 질문", PARENTAL)])
         second = await _start(client, [item("a", "첫 질문", PARENTAL)], name="둘째 세트")
         worker, _ = rig.worker(model(says("답"), says("답")))

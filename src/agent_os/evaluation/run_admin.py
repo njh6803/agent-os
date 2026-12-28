@@ -9,7 +9,7 @@ core의 공개 포트를 읽어 본다(core는 고치지 않는다, ADR 0069). �
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Literal
@@ -19,6 +19,7 @@ import anyio.to_thread
 from pydantic import TypeAdapter
 
 from agent_os.core.ports import Clock, PluginError, PluginKey, PluginSource, Trace
+from agent_os.evaluation.checks import PhraseCheckResult, ToolCheckResult
 from agent_os.evaluation.content import EvaluationItem, Problem
 from agent_os.evaluation.ports import EvaluationTraces, WorkerLock
 from agent_os.evaluation.reading import SourceOutcome
@@ -37,18 +38,23 @@ from agent_os.evaluation.store import (
 from agent_os.evaluation.summary import (
     CheckOutcome,
     Numbers,
+    agreement,
     check_outcome,
+    phrases_of,
     reading_of,
     summarize,
+    tools_of,
     unread_pieces,
 )
 from agent_os.sdk import PluginKind, PluginManifest, PluginName, RunId
 
+# 반복 횟수의 끝. 시작하는 본문이 1부터 여기까지를 받는다
+MAX_ROUNDS = 5
 _FIRST_ROUNDS = 1
 _FIRST_PASS = 1
 _DENIED: TypeAdapter[dict[str, int]] = TypeAdapter(dict[str, int])
 
-type ItemFilter = Literal["all", "finished", "remaining", "failed", "unexpected"]
+type ItemFilter = Literal["all", "finished", "remaining", "failed", "unexpected", "varied"]
 
 
 class EvaluationAbsent(Exception):
@@ -91,6 +97,7 @@ class NewEvaluation:
     agent: str
     model: str | None
     model_card: ModelCard
+    rounds: int
 
 
 @dataclass(frozen=True)
@@ -160,6 +167,8 @@ class Checks:
     evidence: EvidenceResult | None = None
     source: SourceOutcome | None = None
     unlisted_source: bool | None = None
+    tools: ToolCheckResult | None = None
+    phrases: PhraseCheckResult | None = None
     duration_ms: int | None = None
 
 
@@ -181,15 +190,26 @@ class RunView:
 
 
 @dataclass(frozen=True)
+class RoundView:
+    """항목의 한 회차. 그 자리에서 마지막으로 끝난 시도의 값이고, 끝난 시도가 없으면
+    `attempt`가 비었다."""
+
+    round: int
+    attempt: int | None
+    answered: bool | None
+    checks: Checks
+
+
+@dataclass(frozen=True)
 class ItemView:
-    """항목의 줄. 검사 결과와 걸린 시간은 마지막으로 끝난 시도의 것이다."""
+    """항목의 줄. 검사 결과와 걸린 시간은 회차마다 있다."""
 
     item_id: str
     type: str | None
     request: str
     evidence_count: int
     attempts: tuple[AttemptView, ...]
-    checks: Checks
+    rounds: tuple[RoundView, ...]
 
 
 @dataclass(frozen=True)
@@ -199,6 +219,7 @@ class ItemCounts:
     remaining: int
     failed: int
     unexpected: int
+    varied: int
 
 
 @dataclass(frozen=True)
@@ -272,7 +293,7 @@ class EvaluationAdmin:
                 model_version=model.version,
                 judge_model=None,
                 judge_model_id=None,
-                rounds=_FIRST_ROUNDS,
+                rounds=new.rounds,
                 approved_tools=[],
                 license=new.model_card.license,
                 quantization=new.model_card.quantization,
@@ -386,13 +407,16 @@ class EvaluationAdmin:
                     kinds.add("failed")
                 if check_outcome(item, result) is CheckOutcome.FAILED:
                     kinds.add("unexpected")
-            views.append((_item_view(item, attempts), kinds))
+            if False in agreement(item, rounds, results).values():
+                kinds.add("varied")
+            views.append((_item_view(item, rounds, attempts, results), kinds))
         counts = ItemCounts(
             all=len(views),
             finished=sum("finished" in kinds for _, kinds in views),
             remaining=sum("remaining" in kinds for _, kinds in views),
             failed=sum("failed" in kinds for _, kinds in views),
             unexpected=sum("unexpected" in kinds for _, kinds in views),
+            varied=sum("varied" in kinds for _, kinds in views),
         )
         return ItemsPage(counts=counts, items=tuple(view for view, kinds in views if show in kinds))
 
@@ -491,17 +515,29 @@ def _denied(attempts: Sequence[StoredAttempt]) -> tuple[DeniedTool, ...]:
     return tuple(DeniedTool(tool, total[tool]) for tool in sorted(total))
 
 
-def _item_view(item: EvaluationItem, attempts: Sequence[StoredAttempt]) -> ItemView:
-    mine = [each for each in attempts if each.item_id == item.id]
-    finished = [each for each in mine if each.ended_at is not None]
-    last = max(finished, key=lambda each: (each.round, each.attempt), default=None)
+def _item_view(
+    item: EvaluationItem,
+    rounds: int,
+    attempts: Sequence[StoredAttempt],
+    results: Mapping[tuple[str, int], StoredAttempt],
+) -> ItemView:
     return ItemView(
         item_id=item.id,
         type=item.type,
         request=item.request,
         evidence_count=len(item.evidence),
-        attempts=tuple(_attempt_view(each) for each in mine),
-        checks=Checks() if last is None else _checks(last),
+        attempts=tuple(_attempt_view(each) for each in attempts if each.item_id == item.id),
+        rounds=tuple(
+            _round_view(number, results.get((item.id, number))) for number in range(1, rounds + 1)
+        ),
+    )
+
+
+def _round_view(number: int, result: StoredAttempt | None) -> RoundView:
+    if result is None:
+        return RoundView(round=number, attempt=None, answered=None, checks=Checks())
+    return RoundView(
+        round=number, attempt=result.attempt, answered=result.answered, checks=_checks(result)
     )
 
 
@@ -523,5 +559,7 @@ def _checks(attempt: StoredAttempt) -> Checks:
         evidence=None if read is None else read.evidence,
         source=None if read is None else read.source,
         unlisted_source=None if read is None else read.unlisted_source,
+        tools=tools_of(attempt),
+        phrases=phrases_of(attempt),
         duration_ms=attempt.duration_ms,
     )

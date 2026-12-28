@@ -14,6 +14,8 @@ from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field, JsonValue
 
+from agent_os.evaluation.plain_text import plain
+
 MAX_ITEMS = 1000
 # 설정과 항목을 파일의 형식으로 적은 크기다. 값의 근거는 명세 "평가 세트 파일"의 "크기의 근거"다
 MAX_VERSION_BYTES = 500_000
@@ -70,6 +72,27 @@ class ExpectedEvidence(BaseModel):
     passage: Annotated[str, Field(min_length=1)]
 
 
+_NonEmpty = Annotated[str, Field(min_length=1)]
+
+
+class ExpectedTools(BaseModel):
+    """꼭 불러야 하는 도구와 부르면 안 되는 도구. 이름은 트레이스에 남는 도구 이름이다."""
+
+    model_config = _MODEL_CONFIG
+
+    required: tuple[_NonEmpty, ...] = ()
+    forbidden: tuple[_NonEmpty, ...] = ()
+
+
+class ExpectedPhrases(BaseModel):
+    """답에 들어 있어야 하는 말과 들어 있으면 안 되는 말."""
+
+    model_config = _MODEL_CONFIG
+
+    required: tuple[_NonEmpty, ...] = ()
+    forbidden: tuple[_NonEmpty, ...] = ()
+
+
 class EvaluationItem(BaseModel):
     """평가 항목 하나. 에이전트에게 보낼 요청과 그 실행에 거는 검사다."""
 
@@ -79,6 +102,8 @@ class EvaluationItem(BaseModel):
     type: Annotated[str, Field(min_length=1, max_length=MAX_TYPE_LENGTH)] | None = None
     request: Annotated[str, Field(min_length=1)]
     evidence: tuple[ExpectedEvidence, ...] = ()
+    tools: ExpectedTools = ExpectedTools()
+    phrases: ExpectedPhrases = ExpectedPhrases()
 
 
 @dataclass(frozen=True)
@@ -97,12 +122,42 @@ def under(prefix: tuple[str | int, ...], problems: Sequence[Problem]) -> list[Pr
 def item_problems(item: EvaluationItem) -> list[Problem]:
     """항목 하나만 보고 아는 문제. 자리는 항목 안의 칸이다."""
     found: list[Problem] = []
-    if not item.evidence:
+    checks = (
+        item.evidence,
+        item.tools.required,
+        item.tools.forbidden,
+        item.phrases.required,
+        item.phrases.forbidden,
+    )
+    if not any(checks):
         found.append(Problem((), "평가 검사가 하나도 없다"))
     for index, evidence in enumerate(item.evidence):
         # 견줄 때 공백을 지우므로 공백뿐인 구절은 어느 글에나 든 것으로 세어진다
         if not "".join(evidence.passage.split()):
             found.append(Problem(("evidence", index, "passage"), "공백을 지우면 빈 구절이다"))
+    for index, name in enumerate(item.tools.forbidden):
+        if name in item.tools.required:
+            found.append(Problem(("tools", "forbidden", index), "required 에도 있는 도구다"))
+    return [*found, *_phrase_problems(item.phrases)]
+
+
+def _phrase_problems(phrases: ExpectedPhrases) -> list[Problem]:
+    """글귀는 견주는 꼴(`plain`)로 본다. 지우면 비는 글귀는 어느 답에나 든 것으로 세어진다."""
+    found: list[Problem] = []
+    lists = (("required", phrases.required), ("forbidden", phrases.forbidden))
+    for side, texts in lists:
+        for index, text in enumerate(texts):
+            if not plain(text):
+                found.append(
+                    Problem(
+                        ("phrases", side, index),
+                        "공백과 별표와 밑줄과 백틱을 지우면 빈 글귀다",
+                    )
+                )
+    required = {plain(text) for text in phrases.required} - {""}
+    for index, text in enumerate(phrases.forbidden):
+        if plain(text) in required:
+            found.append(Problem(("phrases", "forbidden", index), "required 에도 있는 글귀다"))
     return found
 
 

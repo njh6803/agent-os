@@ -1,0 +1,123 @@
+# answer-eval 06: 도구 호출 검사와 글귀 검사와 반복 횟수
+
+## 사용자 프롬프트 원문
+
+> <pasted_content>
+> .claude/skills/implement/SKILL.md 를 읽어 그대로 따른다. 이 세션을 연 저장소는 `C:\project\agent`이고 작업 폴더가 그곳이 아니면 따르지 말고 알린다. 스킬의 인자는 이 줄의 '인자:' 뒤부터 메시지 끝까지다. 인자: .scratch/answer-eval/issues/06-tool-and-phrase-checks-and-rounds.md
+>
+> 다음 작업: .scratch/answer-eval/issues/06-tool-and-phrase-checks-and-rounds.md. 도구 호출 검사와 글귀 검사와 반복 횟수
+> 다음 단계: 구현
+> 어디서: 새 세션. 나란히 여는 2 중 1. 주 체크아웃 미갱신이라 Skill 도구로 tidy-checkouts를 먼저 돌고(그 스킬이 사람에게 넘기는 것은 보고만 하고 답을 기다리지 않는다) 그 뒤 주 체크아웃에서 브랜치를 따지 않고 EnterWorktree(name은 브랜치의 마지막 토막)로 새 워크트리에 먼저 들어가 거기서 브랜치를 바꾼다
+> 시작 프롬프트: /implement .scratch/answer-eval/issues/06-tool-and-phrase-checks-and-rounds.md
+> 브랜치: feature/06-tool-and-phrase-checks-and-rounds
+> 모델: Sonnet 5.6 / high
+> 읽을 것: docs/journal/2026-12-27-1645-evaluation-source-hits.md 의 "다음"(PR #794가 이 티켓에 넘긴 일이 있다). 나란히 여는 나머지 티켓은 .scratch/answer-eval/issues/08-stop-resume-and-retry-failed-items.md
+> 이어받을 상태: 무거운 실행(커밋, pytest, 변이, e2e, LLM 시험, pytest를 안에서 부르는 명령)은 "커밋 실패 중재 처리" 세션(local_617377f8-ccf1-44d9-96f4-1f02ffebb2a0)에 "슬롯 요청"을 보내 신호를 받고 돌린 뒤 "슬롯 반납"을 보낸다
+> 확인할 선행 조건: 주 체크아웃 미갱신: 루트는 dev. 병합은 이 워크트리 사본의 next-session merge.md(없으면 SKILL.md)의 "워크트리에서 병합할 때"를 Read로 열어 따른다
+> 이번 요청 범위: PR과 병합까지
+> </pasted_content>
+
+세션 제목: `feature/06-tool-and-phrase-checks-and-rounds`.
+
+## 한 일
+
+- 주 체크아웃(dev)을 `870d23f6`으로 당기고 병합된 워크트리 `01-login-cookies-and-token-answers`와 브랜치 `feature/01-login-cookies-and-token-answers`, `worktree-02-logout-ends-the-browser-login`을 지웠다. 남긴 것은 다른 세션이 쥐었거나 병합 PR이 없거나 다시 만들 수 없는 파일이 있는 워크트리다.
+- 워크트리 `.claude/worktrees/06-tool-and-phrase-checks-and-rounds`에서 브랜치를 `origin/dev`에서 땄다. `uv sync`와 `pnpm -C web install`을 돌렸다.
+- 구현을 끝냈다. 커밋하지 않았다.
+  - 항목의 `tools`·`phrases`(`content.py`), 새 `checks.py`와 `plain_text.py`, worker가 `tools_result`·`phrases_result`를 적는다. 표와 마이그레이션은 앞 티켓이 칸까지 만들어 두어 바꾸지 않았다.
+  - `summary.py`의 `check_results` 하나가 검사마다 분모를 정하고 유형별 비율, 한결같음, `varied` 거르기가 그것을 거친다.
+  - 시작 본문 `rounds`(1~5, 엄격한 정수). 항목 응답의 검사 칸은 최상위에서 `rounds[]`(회차마다, 끝난 시도가 없으면 `attempt`가 빈 값)로 옮겼다. 실행 하나의 검사 칸과 함께 공용 모델 `EvaluationChecks`로 모았다(PR #794 일지 "다음"이 넘긴 것).
+  - `openapi.json`, api-client 생성물, `.claude/rules/evaluation.md`와 `admin.md`·`worker.md`의 `paths`를 고쳤다. web 앱 가운데 평가 응답을 읽는 곳은 없다.
+  - 시험: 새 `tests/evaluation/test_checks.py`, `tests/test_evaluation_checks_http.py`. `test_evaluation_results_http.py`의 `_opened`를 `evaluation_support.scripted_search`로 옮겼다. 응답 모양이 바뀐 만큼 기존 시험 셋의 기대값을 고쳤다.
+- 확인한 것: `ruff check`, `ruff format --check`, `pyright`(0개), `lint-imports`(12개 유지), 타입 우회 검사, 지침 검사가 통과했다.
+
+## 하지 않은 것
+
+- **pytest를 한 번도 돌리지 않았다.** 슬롯 요청을 보냈지만 신호를 받기 전에 인계했다. 그래서 새 시험이 구현 전에 빨강인 것도 확인하지 못했다. 시험을 먼저 쓰고 구현했지만 차례를 실행으로 본 것은 아니다. `tools/mutate.py`로 시험이 결함을 잡는지 보는 것이 남았다.
+- 셀프 리뷰(`/code-review`)를 불렀지만 인계 계기가 와서 단계를 밟지 않았다.
+- 관리 화면 e2e(라우트와 api-client를 바꿨다)와 `-m llm`을 치지 않았다. 바꾼 층은 `evaluation`·`worker`·`admin`이라 `-m llm_local`의 조건은 아닌 것으로 본다.
+
+## 결정
+
+- 도구 호출 검사는 답이 있는 자리를 모두 센다(도구 실패 포함). 글귀 검사와 문서 근거 검사는 도구 실패를 뺀다(명세 "셈").
+- 한결같음은 검사마다의 통과·실패를 견준다. 출처 적중의 "다른 출처"와 "출처 없음"은 둘 다 실패라 같은 결과다.
+- 나란히 도는 08 세션(local_587d9622-7902-45d6-9cc4-3b2a508a9a85)이 `run_admin`, `admin/evaluations`, `openapi.json`, api-client, `summary`를 함께 만질 수 있다. 먼저 병합하는 쪽의 뒤에서 충돌을 푼다.
+
+## 인계 지시문
+
+```
+다음 작업: .scratch/answer-eval/issues/06-tool-and-phrase-checks-and-rounds.md. 도구 호출 검사와 글귀 검사와 반복 횟수
+다음 단계: 구현
+어디서: 새 세션. git worktree list에서 그 브랜치가 체크아웃된 자리를 찾아 워크트리면 EnterWorktree(path)로 들어가고 주 체크아웃이면 거기서 잇는다
+시작 프롬프트: /implement .scratch/answer-eval/issues/06-tool-and-phrase-checks-and-rounds.md
+브랜치: feature/06-tool-and-phrase-checks-and-rounds
+모델: Sonnet 5.6 / high. 2의 잇는 지시문
+읽을 것: docs/journal/2026-12-28-1532-tool-and-phrase-checks-and-rounds.md
+이어받을 상태: 인계: 셀프 리뷰 직전. 커밋하지 않은 변경이 워크트리에 있고 셀프 리뷰(/code-review)부터 한다. 일지 docs/journal/2026-12-28-1532-tool-and-phrase-checks-and-rounds.md. pytest는 아직 한 번도 돌지 않았다. 무거운 실행(커밋, pytest, 변이, e2e, LLM 시험, pytest를 안에서 부르는 명령)은 "커밋 실패 중재 처리" 세션(local_617377f8-ccf1-44d9-96f4-1f02ffebb2a0)에 "슬롯 요청"을 보내 신호를 받고 돌린 뒤 "슬롯 반납"을 보낸다
+확인할 선행 조건: 없음
+이번 요청 범위: PR과 병합까지
+```
+
+open-session을 부른다 2026-12-28T06:33:27Z
+
+## 셀프 리뷰 (이어받은 세션)
+
+본 범위: base `870d23f6`부터의 미커밋 변경 17개 파일, 커밋 0개, 미추적 5개.
+
+### 명세 축
+
+Critical과 Major는 없다. 요구 누락과 범위 넘침은 찾지 못했고, 회차 1의 옛 판정은 base와 같았다(서브에이전트가 코드를 읽어 댄 것이고 실행으로 본 것은 아니다).
+
+- Minor: `.claude/rules/evaluation.md`의 검사 분모 문장(그때 판은 `check_results` 한 곳이 비율까지 정한다고 적었다)이 코드와 다르다. `summarize`의 검색 적중과 출처 적중이 `check_results`를 거치지 않고, 유형별 비율은 `check_outcome`이 도구 실패 자리를 한 번 더 뺀다.
+- Nit: 실행 하나 읽기가 `tools`·`phrases`를 돌려주는지 단언하는 시험이 없다.
+
+### 표준 축
+
+Critical은 없고 Major 1건이다.
+
+- Major: 명세 축의 Minor와 같은 `evaluation.md` 문장. 같은 줄의 "새 검사는 `CheckKind`에 더한다"도 고칠 자리(`Numbers`, `Consistency`, 관리 응답 모델)를 다 말하지 않는다.
+- Minor: `checks.py` 독스트링이 문서 근거 검사를 `retrieval.py`만 한다고 적어 반만 맞다(출처 적중은 `source_lines.py`).
+- Minor: `admin/evaluations.py`의 `**_checks(...).model_dump()`는 pyright의 칸 검사를 잃는다.
+- Minor: 검색·출처 적중의 조건이 `summary.py`에 두 벌 있다.
+- Nit: `checks.py` 주석이 화면을 현재형으로 적는다. `content.py`의 `_Name`이 글귀에도 쓰인다. `ToolCheckResult.failed`가 "검사 실패"로 읽히기 쉽다. "한결같음"이 `CONTEXT.md`에 없다.
+
+### 반영
+
+- 고친 것
+  - `summarize`의 출처 적중을 `_passed(outcomes, CheckKind.SOURCE)`로, 검색 적중의 분모를 `check_results` 결과로 골라 조건이 한 벌이 됐다. 새 문장(PR 직전 리뷰에 밀 주장): "검사마다 어느 자리를 분모에 넣는지는 `summary.py`의 `check_results`가 정하고, 검사마다의 비율과 한결같음과 `varied` 거르기가 그것을 거친다. 유형별 비율과 `unexpected` 거르기는 `check_outcome`이 거기에 더해 도구 실패인 자리를 통째로 뺀다." "새 검사는 `CheckKind`에 더한다"는 지웠다.
+  - `checks.py` 독스트링("문서 근거 검사는 `reading.py`가 `retrieval.py`(검색 적중)와 `source_lines.py`(출처 적중)로 한다")과 `failed` 주석(명세를 근거로).
+  - `content.py`의 `_Name`을 `_NonEmpty`로.
+  - `test_evaluation_checks_http.py`에 실행 하나 읽기의 `tools`·`phrases` 단언.
+- 남긴 것과 이유
+  - `**model_dump()`: 8칸을 두 곳에 손으로 다시 적으면 중복이 생긴다. 두 경로 모두 HTTP 시험이 부르고 pydantic이 만들 때 칸을 검사한다(pytest를 아직 돌리지 않아 시험이 지난다는 것은 확인하지 못했다).
+  - `failed`: 명세의 "불렀지만 실패했다"를 따른 계약 이름이다.
+  - `CONTEXT.md`의 "한결같음": 용어는 명세 "셈"에 있다. 용어집은 domain-modeling 스킬의 몫이다.
+- 다시 돌린 것: `uv run pyright`(0개), `uv run ruff check .`, `uv run ruff format --check .`, `uv run lint-imports`(12개 유지) 통과(명령 출력). `uv run pytest -q -n 4 tests/evaluation tests/test_evaluation_checks_http.py tests/test_evaluation_results_http.py tests/test_evaluation_sets_http.py tests/test_evaluations_http.py tests/test_server.py tests/test_permissions.py tests/tools/test_export_openapi.py`는 578 passed(91초, 출력. 16:08에 시작). 이 시험들의 첫 실행이라 구현 전의 빨강은 본 적이 없다.
+
+## 변이 확인
+
+- 구현 전의 빨강을 본 적이 없어 변이 7개를 `.scratch/answer-eval/probes/tool_phrase_mutations.toml`에 적고 `tools/mutate.py`로 돌렸다(17:19에 끝남). 첫 실행은 표지를 `__PICK__`으로 두어 도구가 "어긋남 7"로 끝났지만, 7개 모두 기준선은 초록이고 변이는 `1 failed`였다(출력). 그 실패 출력에서 표지를 골라 넣었고 `--check`가 통과했다.
+- 표지를 넣고 다시 돌렸고 "변이 7 모두 기대대로"로 끝났다(종료 0, 출력).
+
+## 규칙 확인(카나리아)
+
+- 커밋 전에 기준 브랜치를 `8311840f`로 빨리 감았다(`git merge --ff-only origin/dev`, 이 브랜치에 커밋이 없었고 겹치는 파일이 없었다).
+- `.claude/rules`를 고친 셋을 `tools/canary.py`(claude 2.1.325)로 확인했다. 명세는 `.scratch/answer-eval/probes/canary/`의 `evaluation_rule_layer`·`worker_rule`·`admin_rule_evaluation_run_routes`이고, 실험군이 읽는 파일을 새 `paths`인 `tests/test_evaluation_checks_http.py`로 옮겼다. 셋 다 통과 4였다(출력). `admin.md`를 원천으로 든 다른 명세(대화 목록, 백업, 평가 세트 경로 등)는 그 문장이 바뀌지 않고 `paths`만 늘어 돌리지 않았다(`paths` 로드는 위 셋으로 확인됐다).
+- admin 명세의 첫 실행은 실험군 셋이 모두 "없음"이었다. 따로 띄운 `claude -p` 두 번에서 같은 파일을 읽으면 `admin.md`가 다른 규칙 셋과 함께 실리고 평가 경로 항목이 통째로 있는 것을 봤다(손으로 봤다). 질문이 항목의 자리(`/evaluations`)를 짚게 고치자 통과 4였다. 질문 문구 탓이라는 것은 어림이다.
+
+## 커밋 전 정적 점검
+
+- `tools/mutate.py --staged`가 앞 티켓(03)의 변이 표 `source_hits_mutations.toml`의 원문 두 줄이 이 커밋으로 깨졌다고 알렸다(출력). `_plain`이 `plain_text.plain`으로 옮겨졌고 검색·출처 적중의 판정이 `check_results`로 옮겨졌기 때문이다. 두 변이의 `old`/`new`를 새 코드에 맞춰 고쳤고(뒤의 것은 검색 적중을 언제나 통과로 두는 변이) `--staged`가 "문제 0"이 됐다. 고친 둘(4·5번)만 다시 돌려 "변이 2 모두 기대대로"를 확인했다(출력).
+
+## 커밋 첫 시도 (2026-12-29)
+
+- 커밋 전에 기준 브랜치를 `b496edf6`로 빨리 감았다(겹치는 파일 없음). 전체 pre-commit이 956초 만에 pytest 2개로 실패했다(10969 passed). web-verify, pyright, lint-imports 등 나머지는 통과했다(출력).
+  - `tests/channel/http/test_router.py`의 `test_스트림_항목이_이름_있는_Event_이고_TraceEvent_와_같은_멤버를_가리킨다`: 계약의 스키마 이름 명부에 새 이름 6개(`EvaluationConsistency`, `EvaluationItemRound`, `ExpectedPhrases`, `ExpectedTools`, `PhraseCheckResult`, `ToolCheckResult`)가 없었다. 앞서 돌린 시험 묶음에 `tests/channel/`을 넣지 않아 커밋에서야 드러났다. 명부는 관리 쪽 이름이 늘 때마다 티켓이 더하는 자리라(그 목록 위 주석) 이름을 더하고 주석에 한 문장을 적었다.
+  - `tests/core/test_run.py`의 `test_run_finished_없이_돌아온_뒤_연결을_닫다_기한이_오면_그_결말은_붙잡은_실패다`: 0.5초 기한(`PACED`)이 결말보다 먼저 왔다. 이 브랜치는 `core`를 고치지 않았다. 부하에서 시간 시험이 빨개진 것으로 본다(어림). 대기열 0306이 닫으며 정한 대로 일지에만 적는다.
+- 고친 뒤 실패했던 두 시험만 `-n` 없이 돌려 2 passed였다(5.49초, 출력).
+
+## PR 직전 리뷰
+
+- `coderabbit-review` 서브에이전트(CLI 0.7.5, `Seat: not assigned`)가 스테이지한 변경 28개를 봤고 `review_completed`, 지적 2건, 유효 0·오탐 2·보류 0이었다. 커밋 첫 시도 뒤, 둘째 시도 전에 돌렸다.
+  - 오탐(major 표시): `runner.py`가 저장하지 못할 도구 이름을 `tools_result`에 넣는다는 지적. 결과의 이름은 항목의 `required`·`forbidden`에서만 나오고(`checks.py`를 읽어 확인), 그 이름은 이미 저장된 값이다.
+  - 오탐(minor): 변이 표의 표지를 비교값 문구로 바꾸라는 지적. 표지의 매개변수 ID는 그 사례가 실패할 때만 출력에 나온다(변이는 `-q -x`로 돈다).

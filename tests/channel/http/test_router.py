@@ -1930,7 +1930,8 @@ async def test_트레이스를_쓰지_못해_멈춘_실행은_스트림을_결�
 # 미리보기의 요청과 답, 가장 최근 기록과 실행을 일으킨 이를 가르는 이름도 같다(티켓 07). 메뉴의
 # 경고 상태의 답과 그 경고 넷의 열거도 같다(티켓 09). 평가 세트 경로의 본문과 답, 그 안의 항목과
 # 근거 위치, 파일 검사의 답과 틀린 줄, 설정의 출처도 관리 쪽이 더한 이름이다(answer-eval 티켓 01).
-# 평가 경로의 본문과 답도 같다(티켓 02).
+# 평가 경로의 본문과 답도 같다(티켓 02). 평가 항목의 도구 호출 검사와 글귀 검사 칸, 그 결과와
+# 한결같음과 항목의 회차도 같다(티켓 06).
 EXISTING_COMPONENTS = frozenset(
     {
         "AccountList",
@@ -1971,10 +1972,12 @@ EXISTING_COMPONENTS = frozenset(
         "Evaluation",
         "EvaluationAttemptRow",
         "EvaluationConditions",
+        "EvaluationConsistency",
         "EvaluationDeniedTool",
         "EvaluationItem",
         "EvaluationItemCounts",
         "EvaluationItemList",
+        "EvaluationItemRound",
         "EvaluationItemRow",
         "EvaluationList",
         "EvaluationModelCard",
@@ -1997,6 +2000,8 @@ EXISTING_COMPONENTS = frozenset(
         "EvaluationTypeRatio",
         "EvidenceResult",
         "ExpectedEvidence",
+        "ExpectedPhrases",
+        "ExpectedTools",
         "FailureCause",
         "Health",
         "HttpServer",
@@ -2009,6 +2014,7 @@ EXISTING_COMPONENTS = frozenset(
         "NewEvaluationSet",
         "NowTrigger",
         "PasswordLink",
+        "PhraseCheckResult",
         "Plugin",
         "PluginKind",
         "PluginManifest",
@@ -2035,6 +2041,7 @@ EXISTING_COMPONENTS = frozenset(
         "StdioServer",
         "ToolCall",
         "ToolCalled",
+        "ToolCheckResult",
         "Trace",
         "TraceEvent",
         "TracePage",

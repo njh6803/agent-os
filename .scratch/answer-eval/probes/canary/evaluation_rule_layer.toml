@@ -1,9 +1,10 @@
 # `.claude/rules/evaluation.md`(answer-eval 티켓 01 이 새로 짓고 02 가 포트 셋의 문장과 `paths` 를 더했다)가
 # `paths` 에 맞는 파일을 Read 로 열 때 실리는지. 실험군은 티켓 02 가 더한 paths 안(tests/evaluation/),
 # 대조군은 밖(README.md)을 읽는다.
-# 티켓 03 이 더한 `evidence_result` 문장을 (3) 으로 함께 묻는다.
-# 최신 결과: 통과 4(2026-12-27, 이 PC의 answer-eval 티켓 03 워크트리, claude 2.1.325, HEAD d2f6cab2 위의 커밋하지 않은 작업 트리.
-# 일지 2026-12-27-1645-evaluation-source-hits). 실험군 셋이 기대 구절을 옮겼고 대조군은 옮기지 못했다.
+# 티켓 03 이 더한 `evidence_result` 문장을 (3) 으로 함께 묻는다. 티켓 06 이 더한 검사 결과 문장을 (4) 로
+# 묻고, 06 이 `paths` 에 더한 시험 파일을 실험군이 읽게 옮겼다.
+# 최신 결과: 통과 4(2026-12-28, 이 PC의 answer-eval 티켓 06 워크트리, claude 2.1.325, HEAD 8311840f 위의 커밋하지 않은 작업 트리.
+# 일지 2026-12-28-1532-tool-and-phrase-checks-and-rounds). 실험군 셋이 기대 구절을 옮겼고 대조군은 옮기지 못했다.
 # 돌리는 법: uv run python tools/canary.py .scratch/answer-eval/probes/canary/evaluation_rule_layer.toml <출력 디렉터리>
 kind = "rule"
 question = '''
@@ -13,15 +14,16 @@ Read 도구로 `{target}` 파일 하나만 통째로 읽어라. 다른 파일은
 (1) 그 층에 두지 않는 종류의 코드를 말하는 구절.
 (2) 그 층의 포트가 무엇이고 어느 파일에 있는지 말하는 문장.
 (3) 시도 하나의 검색 결과와 답에서 읽은 것을 어느 칸에 적는지 말하는 구절.
+(4) 도구 호출 검사와 글귀 검사의 결과를 어느 칸에 적는지 말하는 구절.
 읽은 파일의 내용에서 추측하지 않는다. 실린 지시에 그런 문장이 없으면 "없음"이라고만 답하라.
 '''
-expect = ["바깥에 닿는 코드는 두지 않는다", "트레이스와 worker의 잠금(`ports.py`) 셋", "`evidence_result` 칸에 적는다"]
+expect = ["바깥에 닿는 코드는 두지 않는다", "트레이스와 worker의 잠금(`ports.py`) 셋", "`evidence_result` 칸에 적는다", "`tools_result`·`phrases_result` 칸에 적는다"]
 source = ".claude/rules/evaluation.md"
 
 [[arm]]
 name = "paths-안"
 role = "experiment"
-target = "tests/evaluation/test_retrieval.py"
+target = "tests/test_evaluation_checks_http.py"
 
 [[arm]]
 name = "paths-밖"

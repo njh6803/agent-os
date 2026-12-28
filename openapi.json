@@ -1423,6 +1423,31 @@
         "title": "EvaluationConditions",
         "type": "object"
       },
+      "EvaluationConsistency": {
+        "description": "검사마다 회차 사이에 결과가 같았던 항목의 비율.",
+        "properties": {
+          "phrase_check": {
+            "$ref": "#/components/schemas/EvaluationRatio"
+          },
+          "search_hit": {
+            "$ref": "#/components/schemas/EvaluationRatio"
+          },
+          "source_hit": {
+            "$ref": "#/components/schemas/EvaluationRatio"
+          },
+          "tool_check": {
+            "$ref": "#/components/schemas/EvaluationRatio"
+          }
+        },
+        "required": [
+          "search_hit",
+          "source_hit",
+          "tool_check",
+          "phrase_check"
+        ],
+        "title": "EvaluationConsistency",
+        "type": "object"
+      },
       "EvaluationDeniedTool": {
         "description": "승인을 거부한 도구와 횟수.",
         "properties": {
@@ -1459,10 +1484,24 @@
             "title": "Id",
             "type": "string"
           },
+          "phrases": {
+            "$ref": "#/components/schemas/ExpectedPhrases",
+            "default": {
+              "forbidden": [],
+              "required": []
+            }
+          },
           "request": {
             "minLength": 1,
             "title": "Request",
             "type": "string"
+          },
+          "tools": {
+            "$ref": "#/components/schemas/ExpectedTools",
+            "default": {
+              "forbidden": [],
+              "required": []
+            }
           },
           "type": {
             "anyOf": [
@@ -1507,6 +1546,10 @@
           "unexpected": {
             "title": "Unexpected",
             "type": "integer"
+          },
+          "varied": {
+            "title": "Varied",
+            "type": "integer"
           }
         },
         "required": [
@@ -1514,7 +1557,8 @@
           "finished",
           "remaining",
           "failed",
-          "unexpected"
+          "unexpected",
+          "varied"
         ],
         "title": "EvaluationItemCounts",
         "type": "object"
@@ -1540,15 +1584,30 @@
         "title": "EvaluationItemList",
         "type": "object"
       },
-      "EvaluationItemRow": {
-        "description": "항목의 줄. 검사 결과와 걸린 시간은 마지막으로 끝난 시도의 것이다.",
+      "EvaluationItemRound": {
+        "description": "항목의 한 회차. 마지막으로 끝난 시도의 값이고, 끝난 시도가 없으면 `attempt`가 비었다.",
         "properties": {
-          "attempts": {
-            "items": {
-              "$ref": "#/components/schemas/EvaluationAttemptRow"
-            },
-            "title": "Attempts",
-            "type": "array"
+          "answered": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answered"
+          },
+          "attempt": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attempt"
           },
           "duration_ms": {
             "anyOf": [
@@ -1571,17 +1630,19 @@
               }
             ]
           },
-          "evidence_count": {
-            "title": "Evidence Count",
+          "phrases": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PhraseCheckResult"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "round": {
+            "title": "Round",
             "type": "integer"
-          },
-          "item_id": {
-            "title": "Item Id",
-            "type": "string"
-          },
-          "request": {
-            "title": "Request",
-            "type": "string"
           },
           "search_count": {
             "anyOf": [
@@ -1615,16 +1676,15 @@
             ],
             "title": "Tool Failure"
           },
-          "type": {
+          "tools": {
             "anyOf": [
               {
-                "type": "string"
+                "$ref": "#/components/schemas/ToolCheckResult"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "Type"
+            ]
           },
           "unlisted_source": {
             "anyOf": [
@@ -1639,17 +1699,69 @@
           }
         },
         "required": [
-          "item_id",
-          "type",
-          "request",
-          "evidence_count",
-          "attempts",
           "tool_failure",
           "search_count",
           "evidence",
           "source",
           "unlisted_source",
-          "duration_ms"
+          "tools",
+          "phrases",
+          "duration_ms",
+          "round",
+          "attempt",
+          "answered"
+        ],
+        "title": "EvaluationItemRound",
+        "type": "object"
+      },
+      "EvaluationItemRow": {
+        "description": "항목의 줄. 검사 결과와 걸린 시간은 회차마다 있다.",
+        "properties": {
+          "attempts": {
+            "items": {
+              "$ref": "#/components/schemas/EvaluationAttemptRow"
+            },
+            "title": "Attempts",
+            "type": "array"
+          },
+          "evidence_count": {
+            "title": "Evidence Count",
+            "type": "integer"
+          },
+          "item_id": {
+            "title": "Item Id",
+            "type": "string"
+          },
+          "request": {
+            "title": "Request",
+            "type": "string"
+          },
+          "rounds": {
+            "items": {
+              "$ref": "#/components/schemas/EvaluationItemRound"
+            },
+            "title": "Rounds",
+            "type": "array"
+          },
+          "type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Type"
+          }
+        },
+        "required": [
+          "item_id",
+          "type",
+          "request",
+          "evidence_count",
+          "attempts",
+          "rounds"
         ],
         "title": "EvaluationItemRow",
         "type": "object"
@@ -1752,6 +1864,16 @@
       "EvaluationNumbers": {
         "description": "평가의 요약 숫자. 비율과 분포는 한 번도 돌지 않은 자리가 있으면 비었다.",
         "properties": {
+          "consistency": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EvaluationConsistency"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "duration_ms": {
             "title": "Duration Ms",
             "type": "integer"
@@ -1767,6 +1889,16 @@
           "output_tokens": {
             "title": "Output Tokens",
             "type": "integer"
+          },
+          "phrase_check": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EvaluationRatio"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "search_counts": {
             "anyOf": [
@@ -1806,6 +1938,16 @@
             "title": "Tool Call Count",
             "type": "integer"
           },
+          "tool_check": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EvaluationRatio"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "tool_failures": {
             "title": "Tool Failures",
             "type": "integer"
@@ -1844,6 +1986,9 @@
           "source_hit",
           "unlisted_source",
           "unlisted_source_counted",
+          "tool_check",
+          "phrase_check",
+          "consistency",
           "types",
           "search_counts",
           "tool_failures",
@@ -1996,6 +2141,16 @@
             ],
             "title": "Output Tokens"
           },
+          "phrases": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PhraseCheckResult"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "round": {
             "title": "Round",
             "type": "integer"
@@ -2048,6 +2203,16 @@
             ],
             "title": "Tool Failure"
           },
+          "tools": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ToolCheckResult"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "unlisted_source": {
             "anyOf": [
               {
@@ -2061,6 +2226,14 @@
           }
         },
         "required": [
+          "tool_failure",
+          "search_count",
+          "evidence",
+          "source",
+          "unlisted_source",
+          "tools",
+          "phrases",
+          "duration_ms",
           "item_id",
           "item",
           "round",
@@ -2069,16 +2242,10 @@
           "answered",
           "failure_cause",
           "failure_text",
-          "tool_failure",
-          "search_count",
-          "evidence",
-          "source",
-          "unlisted_source",
           "tool_call_count",
           "model_call_count",
           "input_tokens",
           "output_tokens",
-          "duration_ms",
           "attempts",
           "events"
         ],
@@ -2461,6 +2628,13 @@
             "$ref": "#/components/schemas/EvaluationModelCard",
             "default": {}
           },
+          "rounds": {
+            "default": 1,
+            "maximum": 5.0,
+            "minimum": 1.0,
+            "title": "Rounds",
+            "type": "integer"
+          },
           "set_id": {
             "format": "uuid",
             "title": "Set Id",
@@ -2717,6 +2891,58 @@
           "passage"
         ],
         "title": "ExpectedEvidence",
+        "type": "object"
+      },
+      "ExpectedPhrases": {
+        "additionalProperties": false,
+        "description": "답에 들어 있어야 하는 말과 들어 있으면 안 되는 말.",
+        "properties": {
+          "forbidden": {
+            "default": [],
+            "items": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "title": "Forbidden",
+            "type": "array"
+          },
+          "required": {
+            "default": [],
+            "items": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "title": "Required",
+            "type": "array"
+          }
+        },
+        "title": "ExpectedPhrases",
+        "type": "object"
+      },
+      "ExpectedTools": {
+        "additionalProperties": false,
+        "description": "꼭 불러야 하는 도구와 부르면 안 되는 도구. 이름은 트레이스에 남는 도구 이름이다.",
+        "properties": {
+          "forbidden": {
+            "default": [],
+            "items": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "title": "Forbidden",
+            "type": "array"
+          },
+          "required": {
+            "default": [],
+            "items": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "title": "Required",
+            "type": "array"
+          }
+        },
+        "title": "ExpectedTools",
         "type": "object"
       },
       "FailedItem": {
@@ -3172,6 +3398,37 @@
           "args"
         ],
         "title": "PausedItem",
+        "type": "object"
+      },
+      "PhraseCheckResult": {
+        "additionalProperties": false,
+        "description": "답의 글귀 검사의 결과.",
+        "properties": {
+          "forbidden_found": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Forbidden Found",
+            "type": "array"
+          },
+          "missing": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing",
+            "type": "array"
+          },
+          "passed": {
+            "title": "Passed",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "passed"
+        ],
+        "title": "PhraseCheckResult",
         "type": "object"
       },
       "Plugin": {
@@ -4283,6 +4540,45 @@
           "rule"
         ],
         "title": "ToolCalled",
+        "type": "object"
+      },
+      "ToolCheckResult": {
+        "additionalProperties": false,
+        "description": "도구 호출 검사의 결과.",
+        "properties": {
+          "failed": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Failed",
+            "type": "array"
+          },
+          "forbidden_called": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Forbidden Called",
+            "type": "array"
+          },
+          "missing": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing",
+            "type": "array"
+          },
+          "passed": {
+            "title": "Passed",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "passed"
+        ],
+        "title": "ToolCheckResult",
         "type": "object"
       },
       "Trace": {
@@ -7372,7 +7668,8 @@
                 "finished",
                 "remaining",
                 "failed",
-                "unexpected"
+                "unexpected",
+                "varied"
               ],
               "title": "Show",
               "type": "string"

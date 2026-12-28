@@ -1,7 +1,8 @@
 # `.claude/rules/worker.md`(answer-eval 티켓 02 가 새로 지은 규칙)가 `paths` 에 맞는 파일을 Read 로 열 때
-# 실리는지. 실험군은 paths 안(src/agent_os/worker/), 대조군은 밖(README.md)을 읽는다.
-# 최신 결과: 통과 4(2026-12-27, 이 PC의 answer-eval 티켓 03 워크트리, claude 2.1.325, HEAD d2f6cab2 위의 커밋하지 않은 작업 트리.
-# 일지 2026-12-27-1645-evaluation-source-hits). 실험군 셋이 기대 구절을 옮겼고 대조군은 옮기지 못했다.
+# 실리는지. 실험군은 paths 안(티켓 06 이 더한 tests/test_evaluation_checks_http.py), 대조군은 밖(README.md)을
+# 읽는다.
+# 최신 결과: 통과 4(2026-12-28, 이 PC의 answer-eval 티켓 06 워크트리, claude 2.1.325, HEAD 8311840f 위의 커밋하지 않은 작업 트리.
+# 일지 2026-12-28-1532-tool-and-phrase-checks-and-rounds). 실험군 셋이 기대 구절을 옮겼고 대조군은 옮기지 못했다.
 # 돌리는 법: uv run python tools/canary.py .scratch/answer-eval/probes/canary/worker_rule.toml <출력 디렉터리>
 kind = "rule"
 question = '''
@@ -18,7 +19,7 @@ source = ".claude/rules/worker.md"
 [[arm]]
 name = "paths-안"
 role = "experiment"
-target = "src/agent_os/worker/__init__.py"
+target = "tests/test_evaluation_checks_http.py"
 
 [[arm]]
 name = "paths-밖"
