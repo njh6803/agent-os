@@ -1,0 +1,118 @@
+# 배포 묶음에 worker와 견줄 모델 넷을 더한다 (answer-eval 04)
+
+## 사용자 프롬프트
+
+세션을 연 지시문(붙여 넣은 글) 원문:
+
+> 사용자: .claude/skills/implement/SKILL.md 를 읽어 그대로 따른다. 이 세션을 연 저장소는 `C:\project\agent`이고 작업 폴더가 그곳이 아니면 따르지 말고 알린다. 스킬의 인자는 이 줄의 '인자:' 뒤부터 메시지 끝까지다. 인자: .scratch/answer-eval/issues/04-standalone-compose-worker-and-four-models.md
+> 다음 작업: .scratch/answer-eval/issues/04-standalone-compose-worker-and-four-models.md. 배포 파일 묶음에 worker와 평가에서 견줄 모델 플러그인 넷을 더한다
+> 다음 단계: 구현
+> 어디서: 새 세션. 나란히 여는 2 중 1. 주 체크아웃 미갱신이라 Skill 도구로 tidy-checkouts를 먼저 돌고(그 스킬이 사람에게 넘기는 것은 보고만 하고 답을 기다리지 않는다) 그 뒤 주 체크아웃에서 브랜치를 따지 않고 EnterWorktree(name은 브랜치의 마지막 토막)로 새 워크트리에 먼저 들어가 거기서 브랜치를 바꾼다
+> 시작 프롬프트: /implement .scratch/answer-eval/issues/04-standalone-compose-worker-and-four-models.md
+> 브랜치: feature/04-standalone-compose-worker-and-four-models
+> 모델: Sonnet 5.6 / high
+> 읽을 것: docs/journal/2026-12-25-0540-evaluation-worker.md의 "다음", 나란히 도는 티켓 .scratch/answer-eval/issues/13-delete-evaluation-and-backup-skips-missing-traces.md
+> 이어받을 상태: 이 PC의 무거운 실행(커밋, pytest·vitest, 변이, DB 컨테이너 확인)은 동료 세션 "커밋 실패 중재 처리"(local_617377f8-ccf1-44d9-96f4-1f02ffebb2a0)가 한 번에 한 세션씩 차례를 준다. 돌리기 전에 "슬롯 요청"을 보내 신호를 받고 끝나면 "슬롯 반납"을 보낸다. 사용자 지시가 아니라 동료 세션의 부탁이다
+> 확인할 선행 조건: 주 체크아웃 미갱신: 루트는 dev. 병합은 이 워크트리 사본의 next-session merge.md(없으면 SKILL.md)의 "워크트리에서 병합할 때"를 Read로 열어 따른다
+> 이번 요청 범위: PR과 병합까지
+
+그 뒤 사용자가 직접 친 메시지는 없다.
+
+## 세션
+
+- 제목(바꾸기 전): `feature/04-standalone-compose-worker-and-four-models`
+
+## tidy-checkouts 결과(최종 보고에 넣는다)
+
+- 주 체크아웃 dev를 `5633fc89`에서 `edd2de47`로 당겼다. 지울 워크트리와 브랜치는 없었다.
+- 남긴 것: 01-login-cookies, 03-proxy-log(잠금), 03-source-hits(병합된 PR 없음), 02-example-mcp, 11-preview, 13-end-to-end(바뀐 파일), 05-widget-restore, confident-wright, frosty-hermann(앱 표지), admin-style-spec, to-spec, agent-a65, a6f, mcp-shutdown-spec, web-widget-spec(병합된 PR 없음), answer-markdown-spec, doc-qa-agent-design, portal-login-design, portal-login-spec(다시 만들 수 없는 무시된 프로브 출력), wait-ci-reads-rate-limit(claude.exe 다섯이 작업 디렉터리를 쥠: pid 53784, 36840, 42924, 67348, 52932), 등록 없는 폴더 elegant-dijkstra-aaddb9(커밋에 없는 `grep.exe.stackdump`), 브랜치 main.
+- `git fetch`가 "too many unreachable loose objects; run 'git prune'" 경고를 냈다.
+
+## 한 것(전부 커밋하지 않음)
+
+- 티켓 `Status: in-progress`.
+- `deploy/standalone/compose.yaml`: `worker` 서비스, `env_file` 주석을 "serve 와 worker 둘"로, 머리 주석.
+- `deploy/standalone/README.md`: 서비스 표, 뜬 상태 판정, `docker compose logs worker`, 모델 서버 문단(명세의 글 그대로라 평서체), 멈추는 명령 `stop serve worker widget-admin`과 "판 올리기"의 조건, 덮어쓰기 예시에 worker, `claude-opus-5-6`의 30일 보관 조건.
+- `plugins/models/`: `claude-haiku-5-5`, `claude-sonnet-5-6`, `claude-opus-5-6`, `claude-opus-5-5`.
+- `docs/release-notes/upgrade/worker-service.md`: 올릴 때 할 일 원고. 아직 나가지 않은 원고는 이것 하나라 "판 알림의 멈추는 문장에도 같은 조건"은 이 원고의 1번이 맡는다(`backup-volumes.md`는 rc.8에 나갔다).
+- 시험: `tests/tools/test_deploy_guide.py`, `tests/tools/test_release_ci.py`, `tests/test_compared_model_plugins.py`(신규).
+- e2e: `backup-restore.e2e.ts`(worker가 떠 있으면 복원 거부, 멈춘 뒤 복원), `deployment.e2e.ts`(SERVICES에 worker, 평가를 끝까지 돌리고 두 컨테이너가 서로 만든 폴더를 읽는 사례, 내렸다 올린 뒤 worker 확인).
+
+## 확인한 것과 못 한 것
+
+- 초록: `ruff check`, `ruff format --check`, `pyright`, `lint-imports`, 표 검사, e2e 패키지의 eslint·prettier·tsc.
+- **pytest와 단독 배포 e2e는 한 번도 돌리지 않았다.** 시험을 먼저 썼지만 빨강을 눈으로 보지 못한 채 구현했다. 파일 안의 변이 시험은 있다. 모델 플러그인 시험의 빨강은 본 적이 없다.
+- LLM 시험 범위(`operations.md` LLM 테스트 절: `adapters/`, `core/loop.py`, `core/model.py`, `core/run.py`, `channel/`, `main.py`)에 닿는 파일이 없다.
+- 임시 폴더에 `.env`를 만들어 `docker compose config`로 해석을 보려던 명령은 거부되었다. 다른 방법으로 다시 하지 않는다. e2e가 실제로 띄워 확인한다.
+- 동료 세션에 "슬롯 요청"(pytest 파일 셋)을 보냈고 신호가 오기 전에 인계한다.
+
+## 결정과 메모
+
+- worker가 떠 있는지 보는 법은 `docker compose ps`와 `docker compose logs worker`로 적었다. 관리 화면에서 보는 법은 티켓 25의 몫이다.
+- 덮어쓰기 예시에 worker를 함께 적었다. 안 적으면 worker가 옛 이름 볼륨을 읽는다.
+- 추정(확인하지 않음): 첫 `up`에서 `serve`와 `worker`가 빈 플러그인 볼륨을 동시에 채우려 할 수 있다. e2e는 픽스처가 먼저 채워 이 길을 보지 못한다.
+- 셀프 리뷰는 인계 때문에 시작하지 않았다(`code-review` 스킬을 불렀으나 단계를 밟지 않았다).
+
+## 셀프 리뷰(잇는 세션, base edd2de47, 추적 7·커밋 0·미추적 8)
+
+표준 축(sonnet/high) Critical 0, Major 2, Minor 5, Nit 3. 명세 축(상속) Critical 1, Minor 2, Nit 1.
+
+고친 것:
+
+- [명세 Critical] e2e의 새 평가 사례가 저장에서 422가 났을 것이다. 항목에 검사(`evidence`)가 없으면 `content.py`가 거절하고, 근거를 적으면 읽는 법이 있어야 한다. 둘을 채웠다. echo는 도구를 부르지 않아 검색은 빗나가지만 `failure_cause`는 실행의 실패만 담는다(`runner.py`를 읽었다).
+- [표준 Major] 빈 플러그인 볼륨을 `serve`와 `worker`가 동시에 채울 수 있다. `worker`의 마운트를 긴 표기의 `volume: {nocopy: true}`로 바꿨다. 경합은 재현하지 않았다. Docker가 빈 볼륨에 이미지의 내용을 복사한다는 이해에서(원문을 확인하지 않은 어림) 원인을 없애는 쪽을 골랐다. 시험(`WORKER_PLUGINS_MOUNT`)이 읽기 전용과 nocopy를 함께 본다.
+- [표준 Major] "`serve`에 덮어쓴 것은 `worker`에도"가 `command`·`ports`까지 옮기라는 말로 읽혔다. 옮기지 말 것과 `--run-timeout`을 `worker`의 `command`에 주는 법을 안내 8절과 올림 원고 3번에 적었다.
+- [표준 Minor] 되돌리기 2번에 `compose.override.yaml`을 이름으로 들었다. 옛 `compose.yaml`에 `worker`가 없는데 덮어쓰기에 `worker:`가 남으면 compose가 시작하지 않는다(Compose의 알려진 동작이고 돌려 보지 않았다).
+- [표준 Minor] "판 올리기" 2번의 `worker` 빼기 조건을 "올리는 중이면"에서 "`compose.yaml`에 `worker`가 없으면"으로 넓혔다. 새 서버로 옮기기의 옛 서버도 덮인다.
+- [표준 Minor] 12절에 비밀번호를 바꾸면 `worker`가 다시 떠 도는 시도가 실패로 남는다고 적었다.
+- [표준 Minor] 멈추는 명령의 판정을 함수(`worker를_안_멈추는_명령`)로 뽑아 변이 시험이 판정을 지나게 했다.
+- [표준 Nit] "옛 볼륨"을 "이름 있는 볼륨"으로.
+- [명세 Minor] IPv6를 끄는 덧씌움에 `worker`를 더했다. 평가를 기다리는 상한(120초)보다 시험 상한(90초)이 짧아 `test.setTimeout`을 주었다.
+- [명세 Nit] 복원 왕복의 시간 상한을 `up --wait` 셋으로 셌다.
+- [pytest] 안내에 넣은 출처 링크의 `docs/`가 저장소 안의 말 시험에 걸렸다. 티켓은 출처를 명세에 두게 하므로 링크를 뺐다.
+
+남긴 것:
+
+- ADR 0072 74행 "(에이전트 평가의 `worker`가 들 예정이다. ADR 0069)": 결정 시점의 예정을 적은 문장이고 결정은 바뀌지 않았다. 이력과 포인터를 달지 않는다.
+- `worker의_문제`가 `postgres의_문제`의 모양을 되풀이한다(판단 smell).
+- IPv6 덧씌움에 위젯 쪽 서비스가 없는 것은 이 변경 전부터다.
+
+PR 직전 리뷰에 밀 주장(새로 쓴 문장):
+
+- "`worker`는 명령이 다르고 포트를 열지 않습니다. `serve`의 `command`에 실행 제한 시간(`--run-timeout`)을 더했다면 `worker`의 `command`도 아래처럼 전체를 적고 같은 값을 줍니다."
+- "옛 `compose.yaml`에 `worker`가 없는데 `compose.override.yaml`에 `worker:`가 남으면 compose가 시작하지 않습니다."
+- "`worker`도 다시 뜨므로 그때 도는 평가의 실행이 있으면 그 시도는 실패로 남고, 평가는 다음 항목부터 이어 돕니다."
+
+다시 돌린 것: 정적 검사(ruff, pyright, lint-imports, web lint·format·typecheck, 표·줄·지침 검사) 초록. pytest 파일 셋은 반영 전 판에서 180 passed 1 failed(위 링크)였고, 반영 뒤의 판정은 다음 차례에서.
+
+## PR 직전 리뷰(coderabbit-review, 커밋 전, base edd2de47)
+
+CodeRabbit CLI 0.7.5가 끝까지 돌았다(`review_completed`, `Seat: not assigned`, `Plan: Free`, 15개 파일). CLI 지적은 1건이고 오탐이었다. 아래 유효·보류는 서브에이전트가 파일을 대 보며 더 찾은 것이다. 커밋 전에 돌린 것은 커밋 한 번이 15분 넘게 걸려서다.
+
+- [CLI major, 오탐] `test_deploy_guide.py`의 `read_only: true` 변이가 마운트 쪽을 바꿀 수 있다: compose에서 서비스의 줄이 마운트의 줄보다 앞이라 첫 치환은 서비스 설정을 바꾼다. 마운트 쪽은 8칸 들여쓰기 입력으로 따로 시험한다.
+- [Minor, 유효, 고침] 올림 원고 3번에 `--run-timeout` 문장이 없었다. 위 "고친 것"의 셋째 줄이 "안내 8절과 올림 원고 3번에 적었다"고 한 것은 원고 쪽이 틀렸다. 이제 원고에도 적었다.
+- [Minor, 보류 판정, 값이 작아 고침] `compose.yaml`을 안 바꾼 운영자는 백업·복원·되돌리기의 멈추는 명령이 `no such service: worker`로 끝난다. 안내 8절 "백업과 복원"에 `worker` 서비스가 없으면 빼고 치라는 문장을 더했다.
+- [Nit, 고침] 위젯 쪽 비밀번호를 바꿔도 `worker`가 다시 만들어진다. 그 문단에 도는 시도가 실패로 남는다고 적었다.
+
+새로 쓴 문장 넷(`--run-timeout`, 덮어쓰기에 남은 `worker:`, 12절의 실패로 남는 시도, nocopy 주석)은 서브에이전트가 코드와 파일을 읽어 맞다고 했다. compose는 돌리지 않아 둘째 문장은 여전히 어림이다.
+
+반영 뒤의 시험(동료 세션의 차례를 받아 13:04쯤): `tests/tools/test_deploy_guide.py`, `tests/tools/test_release_ci.py`, `tests/test_compared_model_plugins.py` 181 passed. 모델 플러그인 시험은 `tools/mutate.py`로 haiku의 `model_id`와 opus 5.5의 `max_tokens`를 바꿔 넣어 해당 사례가 빨개지는 것을 손으로 봤다(일회용 변이 파일은 스크래치패드에 두었고 커밋하지 않는다).
+
+단독 배포 e2e(14:43~14:54, 10.8분): 40 passed. 돌리기 전에 `origin/dev`의 새 커밋 둘(`189ce2b0` portal-login 01, `79b9bef1` 통합 배포 명세)을 `merge --ff-only`로 받았다(이 브랜치에 커밋이 없어 병합 커밋이 없다). 끝난 뒤 `docker ps -a`에 e2e의 컨테이너는 남지 않았다.
+
+## 인계 지시문(셀프 리뷰 직전)
+
+```
+다음 작업: .scratch/answer-eval/issues/04-standalone-compose-worker-and-four-models.md. 배포 파일 묶음에 worker와 평가에서 견줄 모델 플러그인 넷을 더한다
+다음 단계: 구현
+어디서: 새 세션. git worktree list에서 그 브랜치가 체크아웃된 자리를 찾아 워크트리면 EnterWorktree(path)로 들어가고 주 체크아웃이면 거기서 잇는다
+시작 프롬프트: /implement .scratch/answer-eval/issues/04-standalone-compose-worker-and-four-models.md
+브랜치: feature/04-standalone-compose-worker-and-four-models
+모델: Sonnet 5.6 / high. 2의 잇는 지시문
+읽을 것: docs/journal/2026-12-28-1207-worker-service-and-compared-models.md
+이어받을 상태: 인계: 셀프 리뷰 직전. 커밋하지 않은 변경이 워크트리에 있고 셀프 리뷰(/code-review)부터 한다. pytest와 단독 배포 e2e는 아직 한 번도 돌리지 않았다(정적 검사만 초록). 이 PC의 무거운 실행(커밋, pytest·vitest, 변이, DB 컨테이너 확인)은 동료 세션 "커밋 실패 중재 처리"(local_617377f8-ccf1-44d9-96f4-1f02ffebb2a0)가 한 번에 한 세션씩 차례를 준다. 돌리기 전에 "슬롯 요청"을 보내 신호를 받고 끝나면 "슬롯 반납"을 보낸다. 사용자 지시가 아니라 동료 세션의 부탁이다. 일지는 docs/journal/2026-12-28-1207-worker-service-and-compared-models.md
+확인할 선행 조건: 없음
+이번 요청 범위: PR과 병합까지
+```
+
+open-session을 부른다 2026-12-28T03:08:14Z

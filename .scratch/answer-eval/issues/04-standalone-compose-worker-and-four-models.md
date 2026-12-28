@@ -8,7 +8,7 @@
 
 **Blocked by:** 02 (`agent-os worker` 명령과 복원의 잠금)
 
-**Status:** ready-for-agent
+**Status:** in-progress
 
 ### compose와 안내
 
