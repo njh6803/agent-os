@@ -5,3 +5,5 @@
 **승인:** 자체 승인 2026-12-28, 1회차(고침), 일지 2026-12-28-0310-deploy-package-spec.md. ADR 불필요
 
 그 세션은 `git remote set-head origin dev`를 손으로 쳐 풀었다. 이 명령은 로컬의 ref 하나만 만든다. 그 스킬은 커밋된 변경만 보므로 커밋 뒤에 다시 불러야 한다는 것도 그때 알았다.
+
+같은 사건을 `operations.md`의 문장 고침으로 적은 항목은 `cloud-clone-has-no-origin-head`다.

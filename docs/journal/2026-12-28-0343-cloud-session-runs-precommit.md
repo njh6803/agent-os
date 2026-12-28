@@ -96,6 +96,9 @@ CodeRabbit CLI가 이 컨테이너에 없어 대체 둘을 돌렸다(`which code
 - CodeRabbit: 무료 리뷰 한도에 걸려 리뷰가 없었다. PR 직전의 대체 리뷰 둘의 결과가 PR 본문에 있다.
 - 실행 52227966567의 `web` 잡: `ConversationPage.write.test.tsx` 518줄("끝난 대화는 끝 실행에서 이어 가고 앞 실행을 다시 읽지 않는다")이 1을 기대하고 2를 받았다(시험 5,378개 가운데 이 하나). 이 PR의 diff에는 `web/`, `deploy/`, `src/`, `openapi.json`이 없다. 대기열 `continued-chat-test-reads-earlier-run-twice`가 든 그 증상이라 고치지 않고 회차를 더했다. 원인 재현은 그 항목의 일이다.
 - 답글 파일 쓰기와 올리기를 한 번에 부른 탓에, 쓰기가 실패한 채 옛 내용(`@coderabbitai review`)이 코멘트로 한 번 더 올라갔다. 그 코멘트를 고쳤다.
+- 합친 뒤의 푸시에서도 `web` 잡이 같은 시험에서 빨갰다. 원인은 관리 화면의 버그였다. 사용자에게 물어 "따로 고쳐 먼저 병합"을 골라, PR #799(admin-login 15)를 `dev`에 병합하고 이 브랜치에 `dev`를 합쳤다. 질문과 답의 원문은 일지 2026-12-28-0546-earlier-runs-reread-after-send.md에 있다.
+- #799의 CodeRabbit Minor(0.5초 고정 대기)는 고치지 않고 대기열 `negative-count-assertion-without-wait`에 적었다.
+- `dev`에 형제 세션이 적은 `cloud-session-clone-has-no-origin-head`가 들어와 있어, 이 브랜치의 `cloud-clone-has-no-origin-head`와 서로 가리키게 했다(고치는 길이 달라 둘 다 남긴다).
 
 ## 회고
 
