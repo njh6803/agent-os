@@ -35,6 +35,8 @@ export const FIXTURE_AGENT = "echo";
 export const PREVIEW_SITE = "preview";
 export const CALC_SITE = "calc";
 export const CALC_AGENT = "calc";
+/** 계산 사이트의 위젯 설정에 넣는 제목. 위젯이 머리에 그린다. */
+export const CALC_HEADING = "계산 에이전트";
 
 /** 프록시가 443 으로 닿는 공개 출처. 인증서의 이름과 사이트 파일의 허용 출처, 위젯 테스트 페이지의 공개 출처가 모두 이것이다. */
 export const ORIGIN = "https://localhost";
