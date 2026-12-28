@@ -114,7 +114,7 @@ open-session을 부른다 2026-12-27T14:08:36Z
 
 입력은 위 둘째 인계 지시문 하나다(`implement` 스킬의 인자로 왔다). 워크트리에 들어가 `origin/dev`가 `5633fc89` 그대로이고 새 커밋이 없는 것을 `git log HEAD..origin/dev`로 봤다. 순서를 PR 직전 리뷰 먼저, e2e와 `-m llm_portal`은 마지막 코드로 한 번으로 잡았다. 로컬 모델 시험(`-m llm_local`)은 바뀐 경로가 그 범위(`src/agent_os/adapters/`, `core/`, `channel/`, `main.py` 등)에 들지 않아 돌리지 않는다.
 
-PR 직전 CodeRabbit CLI(`coderabbit-review` 서브에이전트, CLI 0.7.5, `--base origin/dev`)는 `review_completed`로 끝났고 지적 1건이다(서브에이전트의 보고. `Seat: not assigned`, `Plan: Free`). CLI 표기 major "`stateCookie`에 식별자와 이름의 길이 제한이 없다"는 오탐으로 가렸다. 제한은 "돌아온 요청"의 몫이고 티켓 05의 체크 항목(255자 초과 거절, 이름 64자 자르기)에 있다(그 파일을 grep해 확인). 지금 `stateCookie`를 부르는 것은 시험뿐이다. 유효·보류 0이라 코드를 고치지 않았다.
+PR 직전 CodeRabbit CLI(`coderabbit-review` 서브에이전트, CLI 0.7.5, `--base origin/dev`)는 `review_completed`로 끝났고 지적 1건이다(서브에이전트의 보고. `Seat: not assigned`, `Plan: Free`). CLI 표기 major(`stateCookie`에 식별자와 이름의 길이 제한이 없다는 지적)는 오탐으로 가렸다. 제한은 "돌아온 요청"의 몫이고 티켓 05의 체크 항목(255자 초과 거절, 이름 64자 자르기)에 있다(그 파일을 grep해 확인). 지금 `stateCookie`를 부르는 것은 시험뿐이다. 유효·보류 0이라 코드를 고치지 않았다.
 
 ### 검사 (2026-12-28, 조율 세션의 "선택 시험 시작" 뒤)
 
@@ -124,3 +124,61 @@ PR 직전 CodeRabbit CLI(`coderabbit-review` 서브에이전트, CLI 0.7.5, `--b
 - 위젯 관리 화면 e2e `pnpm -C web/apps/widget-admin-ui exec playwright test`: 13 passed (1.4m)(명령 출력).
 - `uv run --env-file ../../../.env pytest -m llm_portal`: 1 passed (155.73s). `LLM 토큰 합계 6,997(입력 6,925, 출력 72). 트레이스 1개, 모델 호출 2건.`(출력 줄).
 - `uv run ruff check .`, `uv run ruff format --check .`: 통과(명령 출력). 코드 커밋에서 `.py`가 없어 pre-commit의 ruff가 `Skipped`였던 몫이다.
+
+## 셋째 인계: PR 연 뒤 (2026-12-28)
+
+- 셋째 세션(제목 `feature/01-login-cookies-and-token-answers`)의 입력은 둘째 인계 지시문 하나다. 사용자의 새 프롬프트는 없었다.
+- 티켓을 `done`으로 닫은 커밋 `96cc4a04`가 pre-commit을 지났다(문서만의 커밋이라 `web-verify`는 `Deferred to CI`, `pytest`는 `repo_docs` 마커만. 출력). 인용 대조 경고 6건은 옛 시험 이름을 적은 티켓 줄과 일지의 인용이고 막지 않는다.
+- PR njh6803/agent-os#795를 `dev`로 열었다. 연 직후 `get_status`에서 CI는 통과 1, 대기 3, 건너뜀 2였다. `mergeStateStatus`는 `BLOCKED`(검사 대기). `@coderabbitai review` 코멘트는 아직 남기지 않았다.
+- 슬롯은 반납했다(조율 세션 `local_617377f8-ccf1-44d9-96f4-1f02ffebb2a0`). 커밋이나 시험을 돌리려면 다시 요청한다.
+- `커밋 뒤` 경계에서 인계 계기가 왔으나, 이 세션을 연 지시문이 `인계: 커밋 뒤`라 넘기지 않았다. 지금 `PR 연 뒤` 경계에서 넘긴다.
+
+셋째 인계 지시문:
+
+```
+다음 작업: .scratch/portal-login/issues/01-login-cookies-and-token-answers.md. 위젯 테스트 페이지의 서버가 쿠키로 로그인 상태를 읽어 로그인 전, 로그인됨, 끝남, 거절됨을 구별해 답한다
+다음 단계: PR 반영·병합
+어디서: 새 세션. git worktree list에서 그 브랜치가 체크아웃된 자리를 찾아 워크트리면 EnterWorktree(path)로 들어가고 주 체크아웃이면 거기서 잇는다
+시작 프롬프트: /implement .scratch/portal-login/issues/01-login-cookies-and-token-answers.md
+브랜치: feature/01-login-cookies-and-token-answers
+모델: Sonnet 5.6 / high. 2의 잇는 지시문
+읽을 것: docs/journal/2026-12-27-2118-login-cookies-and-token-answers.md
+이어받을 상태: 인계: PR 연 뒤. PR njh6803/agent-os#795를 dev로 열었고 merge.md 2(봇 회차)부터 한다. 첫 @coderabbitai review 코멘트도 이 세션이 남긴다. e2e 둘과 llm_portal은 통과했다. 워크트리에 커밋하지 않은 일지 변경이 있고 다음 커밋에 싣는다. 일지는 docs/journal/2026-12-27-2118-login-cookies-and-token-answers.md. 무거운 실행(커밋(pre-commit), run_checks, pytest, vitest(파일 하나와 --collect-only 포함), web verify, 변이, e2e, 이미지 빌드, DB 컨테이너 확인. 서브에이전트가 돌리는 것도 같다)은 "커밋 실패 중재 처리" 세션(local_617377f8-ccf1-44d9-96f4-1f02ffebb2a0)에 SendMessage로 "슬롯 요청"을 보내 "[커밋 시작]"이나 "[선택 시험 시작]"을 받고 돌린 뒤 "슬롯 반납"(성공 여부, 커밋 해시, 걸린 시간, 실패한 검사)을 보낸다. 정적 검사(prettier, lint, typecheck, mutate.py --check·--staged)와 편집은 자유다. 공용 agent-os-test-postgres는 내리지 않는다. 훅은 건너뛰지 않고 커밋 제목은 72자 이하다. 병합 뒤에 내는 지시문에도 이 차례를 적는다. 병합은 이 워크트리 사본의 next-session merge.md(없으면 SKILL.md)의 "워크트리에서 병합할 때"를 Read로 열어 따른다
+확인할 선행 조건: 없음
+이번 요청 범위: PR과 병합까지
+```
+
+open-session을 부른다 2026-12-28T02:44:21Z
+
+열기는 보내기 전에 멈췄다(2026-12-28). `open_session.ps1`의 출력은 새 세션 화면의 폴더가 `C:\project\rag-engine`이고 환경 메뉴의 `agent` 항목을 찾지 못했다는 것이다. 지시문은 새 세션 화면에 남아 있고, 사람에게 폴더와 모델을 고르고 보내 달라고 부탁했다. 같은 파일로 다시 쏘지 않았다.
+
+사용자가 "보냈어"라고 했으나 지시문을 받은 세션을 `list_sessions`와 `search_session_transcripts`에서 찾지 못했다. 사용자의 "다시 열어 줘"에 따라 다시 연다.
+
+open-session을 부른다 2026-12-28T02:49:34Z
+
+## 넷째 세션: 봇 리뷰와 병합 (2026-12-28)
+
+입력은 셋째 인계 지시문 하나다. 사용자의 새 프롬프트는 없었다.
+
+- claude-review(첫 회차)는 Nit 둘만 냈고 고치지 않았다. 첫째는 `login-cookies.ts`의 `line()`과 `anonymous-cookie.ts`의 `Set-Cookie` 조립, HKDF 두 줄의 겹침이다. 리뷰는 "05의 로그인 도중 쿠키 쓰기가 셋째 사용처가 되면 모으자"고 했으나, 05가 부를 `transactionCookie`는 이미 이 모듈의 `line()`을 쓰고 모듈 머리가 다른 파일은 쿠키를 적지 않는다고 정해 셋째 자리가 생기지 않는다. 그래서 뒤로 넘긴 일은 없다. 둘째는 `token` 함수의 길이이고 리뷰 스스로 읽을 만하다고 했다.
+- `@coderabbitai review` 코멘트를 남겼다(저장소의 별이 10개 미만이라 자동 리뷰를 건너뛰었다). CodeRabbit은 "Review limit reached"(무료 OSS 리뷰 소진, 02:51Z 기준 29분 뒤 가능)로 리뷰하지 않았다(PR 요약 코멘트를 읽었다). 마지막 푸시 뒤에 다시 요청한다.
+- 검사는 `gh pr checks`로 전부 통과였다(`llm` 건너뜀). `python` 20분 57초, `visual` 14분 14초.
+- `origin/dev`(`edd2de47`, `wait_ci` 고침)를 이 브랜치에 합쳤다. 대기열의 두 항목이 dev에서도 바뀌어 회차를 더하기 전에 합쳤다.
+
+## 회고
+
+일지의 번복·갈린 곳 절은 없다. 후보 일곱: 승인 넷(모두 회차로 세는 것), 기각 셋, 넘김 0.
+
+- **승인(회차).** 인계 열기가 새 세션 화면의 폴더가 `C:\project\rag-engine`인 것을 보고 환경 메뉴에서 `agent` 항목을 찾지 못했고, 사람이 손으로 보내야 했으며 그 세션은 생기지 않아 사용자의 "다시 열어 줘"로 다시 열었다. `open-session-env-menu-item-not-found`의 13회차.
+- **승인(회차).** `.scratch/pilot-portal/probes/endpoints_mutations.toml`의 변이 하나가 `-t`로 없는 시험 이름("토큰 끝점은 Origin 을 보지 않는다")을 가리키고 있었다. 기준 커밋 `5633fc89`에는 그 변이의 원문은 있고 그 이름의 시험은 없었다(`git grep`으로 봤다). 원문만 보는 `tools/mutate.py --check`는 알릴 수 없었고, 이번에 `handler.ts`를 고쳐 원문이 없어지고서야 드러났다. 만료한 `mutation-table-test-filter-stale-after-rename`의 4회차라 새 항목 `mutation-table-names-missing-test`로 잇는다. 다섯 번째에 검사를 넣는다.
+- **승인(회차).** 티켓 PR 병합에 `next-session/merge.md`를 통째로 읽었다(약 23,600자). `merge-md-read-whole-for-ticket-merge`의 25회차.
+- **승인(회차).** 검사 상태를 보려고 `gh pr view --json comments`로 CodeRabbit 요약 코멘트까지 읽었다(약 12,900자). `coderabbit-summary-read-whole`의 7회차.
+- **기각.** 첫 구현이 익명 식별자 쿠키의 만료를 로그인한 토큰에서 다시 적지 않았다. 셀프 리뷰 명세 축이 잡았다. 리뷰가 제 몫을 한 것이다.
+- **기각.** PR 직전 CodeRabbit CLI의 major 한 건은 05의 몫을 잘못 본 오탐이었다. 처방할 것이 없다.
+- **기각.** 한 티켓에 인계가 세 번 났다(약 31만, 32만 토큰). 원인을 특정하지 못해 처방이 없다.
+
+만료할 항목은 없다(`tools/queue_open_rows.py`, 이 브랜치와 `origin/dev` 양쪽).
+
+## 다음
+
+portal-login 01을 병합하면 막힌 것이 없는 `ready-for-agent` 티켓은 02(01만 막음)와 03이다(`.scratch/portal-login/issues/`의 `Blocked by` 줄을 읽었다). 04는 02와 03을 기다린다. 03은 이 세션을 연 지시문이 나란히 연 것이라 도는 세션이 있으면 뺀다.
