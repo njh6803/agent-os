@@ -88,7 +88,7 @@
 - `pnpm -C web lint`, `format`, `typecheck`와 `uv run pyright`, `uv run lint-imports`, `uv run ruff check .`, `uv run ruff format --check .`: 모두 종료 코드 0이다.
 - 디자인 시스템 패키지의 스토리 시험 135개와 `web/tools/sync-design-system`의 시험 507개가 통과했다.
 - 고치기 전과 뒤에 지은 `tokens.json`을 칸마다 맞댔다(일회용 스크립트). 1,017칸 가운데 `spacing-8`과 `text-title`의 설명 두 칸만 다르고 값은 모두 같다.
-- 전체 시험과 `pnpm -C web verify`는 커밋의 pre-commit에 맡긴다.
+- 전체 시험과 `pnpm -C web verify`는 커밋의 pre-commit에 맡겼고 둘 다 통과했다(커밋 `9e258d6a`, 14분 남짓).
 
 ## 회고
 
@@ -112,7 +112,12 @@ CodeRabbit CLI는 이 클라우드 컨테이너에 설치돼 있지 않다(`comm
 - Minor: 대기열 항목 `design-system-names-removed-run-screens`가 자리를 넷만 적었다. `web/tools/sync-design-system/artifact-source/README.md` 57행이 빠졌고, 이 일지의 "자리를 모두 적었다"도 틀렸다. 고친 것: 항목에 그 자리와 admin-login 티켓 11이 미뤄 둔 사정을 더하고, 티켓의 범위 밖 줄과 이 일지의 문장을 맞췄다.
 - Minor: `--spacing-8`의 설명에 관리 화면 창의 위 여백, 위젯 관리 화면 저장 띠의 위 여백, 위젯 테스트 페이지에서 고르는 칸의 오른쪽 여백이 없다. 고친 것: 앞의 둘을 더하고 "등에 쓴다"로 열어, 적은 자리가 예라는 것이 글에 드러나게 했다.
 
-**보안**(내장 `/security-review`). 커밋한 변경을 보는 명령이라 이 줄을 담은 커밋 뒤에 돌리고, 결과를 여기에 적는다.
+**보안**(내장 `/security-review`, 커밋 `9e258d6a`). 이 클론에 `origin/HEAD`가 없어 `git remote set-head origin dev`를 먼저 쳤고, 범위가 이 브랜치의 커밋 하나와 파일 28개인 것을 봤다. 취약점을 찾는 하위 작업 하나를 띄웠고 지적은 없었다. 그 보고가 든 까닭이다.
+
+- 새로 도는 코드가 없다. `TextField.tsx`는 주석 한 줄만 바뀌었고 넣은 글을 가리는 동작은 그대로다.
+- 디자인 토큰의 설명은 저장소 밖(아티팩트)으로 나가는 글인데, 새 두 줄에 주석이나 태그를 끝낼 수 있는 글자가 없고 `tokens.json`에는 `JSON.stringify`로 적힌다(본 세션도 코드에서 봤다).
+- 예시 비밀번호 셋(`my-password`, `new-password`, `new-pass`)은 서버의 비밀번호 규칙을 지나지 못하는 글이고, 서버와 배포 파일과 e2e 어디에서도 비밀번호로 쓰지 않는다.
+- 새 사진과 바뀐 사진 12장에 가리지 않은 비밀번호나 실제 정보가 없다.
 
 ## 다음
 
