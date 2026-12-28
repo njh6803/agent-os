@@ -34,7 +34,7 @@
 - `deploy/standalone/compose.yaml`: `worker` 서비스, `env_file` 주석을 "serve 와 worker 둘"로, 머리 주석.
 - `deploy/standalone/README.md`: 서비스 표, 뜬 상태 판정, `docker compose logs worker`, 모델 서버 문단(명세의 글 그대로라 평서체), 멈추는 명령 `stop serve worker widget-admin`과 "판 올리기"의 조건, 덮어쓰기 예시에 worker, `claude-opus-5-6`의 30일 보관 조건.
 - `plugins/models/`: `claude-haiku-5-5`, `claude-sonnet-5-6`, `claude-opus-5-6`, `claude-opus-5-5`.
-- `docs/release-notes/upgrade/worker-service.md`: 올릴 때 할 일 원고. 아직 나가지 않은 원고는 이것 하나라 "판 알림의 멈추는 문장에도 같은 조건"은 이 원고의 1번이 맡는다(`backup-volumes.md`는 rc.8에 나갔다).
+- `docs/release-notes/upgrade/worker-service.md`: 올릴 때 할 일 원고. 아직 나가지 않은 원고는 이것 하나라, 티켓이 판 알림의 멈추는 문장에도 붙이라고 한 조건은 이 원고의 1번이 맡는다(`backup-volumes.md`는 rc.8에 나갔다).
 - 시험: `tests/tools/test_deploy_guide.py`, `tests/tools/test_release_ci.py`, `tests/test_compared_model_plugins.py`(신규).
 - e2e: `backup-restore.e2e.ts`(worker가 떠 있으면 복원 거부, 멈춘 뒤 복원), `deployment.e2e.ts`(SERVICES에 worker, 평가를 끝까지 돌리고 두 컨테이너가 서로 만든 폴더를 읽는 사례, 내렸다 올린 뒤 worker 확인).
 
@@ -61,7 +61,7 @@
 
 - [명세 Critical] e2e의 새 평가 사례가 저장에서 422가 났을 것이다. 항목에 검사(`evidence`)가 없으면 `content.py`가 거절하고, 근거를 적으면 읽는 법이 있어야 한다. 둘을 채웠다. echo는 도구를 부르지 않아 검색은 빗나가지만 `failure_cause`는 실행의 실패만 담는다(`runner.py`를 읽었다).
 - [표준 Major] 빈 플러그인 볼륨을 `serve`와 `worker`가 동시에 채울 수 있다. `worker`의 마운트를 긴 표기의 `volume: {nocopy: true}`로 바꿨다. 경합은 재현하지 않았다. Docker가 빈 볼륨에 이미지의 내용을 복사한다는 이해에서(원문을 확인하지 않은 어림) 원인을 없애는 쪽을 골랐다. 시험(`WORKER_PLUGINS_MOUNT`)이 읽기 전용과 nocopy를 함께 본다.
-- [표준 Major] "`serve`에 덮어쓴 것은 `worker`에도"가 `command`·`ports`까지 옮기라는 말로 읽혔다. 옮기지 말 것과 `--run-timeout`을 `worker`의 `command`에 주는 법을 안내 8절과 올림 원고 3번에 적었다.
+- [표준 Major] `serve`에 덮어쓴 것은 `worker`에도 적으라는 안내가 `command`·`ports`까지 옮기라는 말로 읽혔다. 옮기지 말 것과 `--run-timeout`을 `worker`의 `command`에 주는 법을 안내 8절과 올림 원고 3번에 적었다.
 - [표준 Minor] 되돌리기 2번에 `compose.override.yaml`을 이름으로 들었다. 옛 `compose.yaml`에 `worker`가 없는데 덮어쓰기에 `worker:`가 남으면 compose가 시작하지 않는다(Compose의 알려진 동작이고 돌려 보지 않았다).
 - [표준 Minor] "판 올리기" 2번의 `worker` 빼기 조건을 "올리는 중이면"에서 "`compose.yaml`에 `worker`가 없으면"으로 넓혔다. 새 서버로 옮기기의 옛 서버도 덮인다.
 - [표준 Minor] 12절에 비밀번호를 바꾸면 `worker`가 다시 떠 도는 시도가 실패로 남는다고 적었다.
@@ -99,6 +99,14 @@ CodeRabbit CLI 0.7.5가 끝까지 돌았다(`review_completed`, `Seat: not assig
 반영 뒤의 시험(동료 세션의 차례를 받아 13:04쯤): `tests/tools/test_deploy_guide.py`, `tests/tools/test_release_ci.py`, `tests/test_compared_model_plugins.py` 181 passed. 모델 플러그인 시험은 `tools/mutate.py`로 haiku의 `model_id`와 opus 5.5의 `max_tokens`를 바꿔 넣어 해당 사례가 빨개지는 것을 손으로 봤다(일회용 변이 파일은 스크래치패드에 두었고 커밋하지 않는다).
 
 단독 배포 e2e(14:43~14:54, 10.8분): 40 passed. 돌리기 전에 `origin/dev`의 새 커밋 둘(`189ce2b0` portal-login 01, `79b9bef1` 통합 배포 명세)을 `merge --ff-only`로 받았다(이 브랜치에 커밋이 없어 병합 커밋이 없다). 끝난 뒤 `docker ps -a`에 e2e의 컨테이너는 남지 않았다.
+
+## 커밋과 마감
+
+커밋 차례(17:47)를 받고 `origin/dev`를 `8311840f`까지 `merge --ff-only`로 받았다(커밋 4개: answer-eval 03, admin-login 15, deploy-package 티켓, harness 클라우드 커밋 검사). 이 브랜치가 고친 파일과 겹치지 않았고 `deploy/`도 바뀌지 않아 단독 배포 e2e는 다시 돌리지 않았다. `sibling_overlap`은 번호 겹침이 없다고 했고, PR 796과 `deploy/standalone/README.md`, `deployment.e2e.ts`를 함께 고친다.
+
+코드 커밋 `82dace67`은 pre-commit 전체를 통과했다(pytest 765초, web-verify 606초). 인용 대조 경고 2건은 이 일지의 따옴표였고 마감 커밋에서 따옴표를 뗐다.
+
+티켓의 판 알림 항목은 원고 없이 판 내기 도구(`render_notes`)가 바뀐 예시 플러그인 절을 짓는다(`docs/constitution/operations.md`).
 
 ## 인계 지시문(셀프 리뷰 직전)
 
