@@ -13,7 +13,7 @@
 
 - **`.env`의 `COMPOSE_FILE`.** `join_shape` 프로브와 같은 모양의 busybox 프로젝트 둘에서, 폴더마다의 `.env`에 `COMPOSE_FILE=compose.yaml:../join/a.yaml`(저쪽은 `b.yaml`)을 적고 그 폴더에서 `-f` 없이 `docker-compose up -d`를 쳤다(Compose 2.20.2). `serve`가 `rag-engine:8000`으로 저쪽 `server`에 닿았고, 자기 `postgres`에도 그대로 닿았으며, 이쪽 `postgres`는 `rag-engine`을 찾지 못했다(`wget: bad address 'rag-engine:8000'`, 종료 1. 같은 컨테이너에서 `serve`는 찾았다). 함께 본 것이 둘이다. `env_file: .env`를 적은 서비스는 `COMPOSE_FILE`의 값을 컨테이너의 환경 변수로도 받았다(`docker exec … env`). 잇는 네트워크에서는 서로의 서비스 이름도 보였다. `serve`에서 `server:8000`이, `server`에서 `serve:8000`이 닿았다. 프로브는 이 길을 환경 변수로만 잰다. 프로브가 `.env`라는 이름의 파일을 만들어야 하는데, 이 세션의 권한 설정이 그 이름의 파일을 읽고 고치는 것을 막기 때문이다(막히기 전에 지나간 한 번의 결과가 위의 것이다).
 - **묶음에 든 이미지의 `openssl`.** `docker run --rm --entrypoint sh njh6803/agent-os-runtime:0.1.0-rc.10 -c 'command -v openssl; openssl version; id'`가 `/usr/bin/openssl`, `OpenSSL 3.5.7 9 Jun 2026`, `uid=10001(agentos) gid=10001(agentos)`를 냈다. 같은 명령을 agent-os 구성 파일이 고정한 두 바깥 이미지에도 쳤다. postgres(`sha256:b9f6b8ff…e553`)에는 `openssl` 3.5.7이 있고, nginx(`sha256:583b7f2f…c311`)에는 없다.
-- **컨테이너로 키를 만들고 주인을 맞추기.** `docker run --rm --user 0:0 -v <빈 폴더>:/work --entrypoint sh njh6803/agent-os-runtime:0.1.0-rc.10 -c 'openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out /work/portal.pem && chown 0:10001 /work/portal.pem && chmod 640 /work/portal.pem && openssl pkey -in /work/portal.pem -pubout'`가 공개 키를 표준 출력에 내고 0으로 끝났다. 호스트에서 그 파일은 `0:10001`, 권한 `640`이었다(`stat -c '%u:%g %a'`). 같은 폴더를 읽기 전용으로 붙인 컨테이너에서 이미지의 사용자(uid 10001)는 그 파일을 읽었고, `--user 12345:12345`는 `Permission denied`로 읽지 못했다. 이 세션의 셸은 root 계정이었다. 키를 만들고 주인을 맞추는 일이 모두 컨테이너 안에서 일어났으므로 root가 아니어도 Docker를 쓸 수 있는 계정이면 `sudo` 없이 될 것으로 보지만, 그런 계정으로 돌려 보지는 않았다(어림). rootless Docker(컨테이너의 root가 호스트의 root가 아닌 설치)에서도 보지 않았다.
+- **컨테이너로 키를 만들고 주인을 맞추기.** `docker run --rm --user 0:0 -v <빈 폴더>:/work --entrypoint sh njh6803/agent-os-runtime:0.1.0-rc.10 -c 'openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out /work/portal.pem && chown 0:10001 /work/portal.pem && chmod 640 /work/portal.pem && openssl pkey -in /work/portal.pem -pubout'`가 공개 키를 표준 출력에 내고 0으로 끝났다. 호스트에서 그 파일은 `0:10001`, 권한 `640`이었다(`stat -c '%u:%g %a'`). 같은 폴더를 읽기 전용으로 붙인 컨테이너에서 이미지의 사용자(uid 10001)는 그 파일을 읽었고, `--user 12345:12345`는 `Permission denied`로 읽지 못했다. 이 세션의 셸은 root 계정이었다. 키를 만들고 주인을 맞추는 일이 모두 컨테이너 안에서 일어났으므로 root가 아니어도 Docker를 쓸 수 있는 계정이면 `sudo` 없이 될 것으로 보고 어림으로 적어 두었는데, 티켓으로 나누는 세션이 그런 계정으로 봤다(아래 "root가 아닌 계정"). rootless Docker(컨테이너의 root가 호스트의 root가 아닌 설치)에서는 보지 않았다.
 - **잇는 네트워크의 IPv6.** `docker network create <이름>`으로 만든 네트워크에 `docker network inspect <이름> --format '{{.EnableIPv6}}'`를 치니 `false`였다. `docker network create --ipv6=false <이름>`도 0으로 끝났고 같은 값이 `false`였다. Docker Engine 28.3.3의 데몬(`join_shape/README.md`의 결과가 적은 그 데몬)에서도 두 명령이 같은 값을 냈다.
 - **셸 문법 검사 도구.** `uv run --no-project --with shellcheck-py shellcheck --version`이 `version: 0.12.0`과 `license: GNU General Public License, version 3`을 냈다. PyPI의 꾸러미 정보(`https://pypi.org/pypi/shellcheck-py/json`)에서 읽은 것은 판 0.12.0.1, 이용 조건 MIT, 파이썬 3.11 이상, 올라온 설치 파일이 리눅스 x86-64와 윈도 x86-64와 macOS 둘이라는 것이다. 윈도에서는 깔아 보지도 돌려 보지도 않았다.
 - **컨테이너에서 호스트에 뜬 서버에 닿기.** 호스트에서 `uv run python -m http.server 18099 --bind 0.0.0.0`을 띄우고, `docker network create`로 만든 네트워크에 붙인 busybox 컨테이너에서 `wget`으로 불렀다. 호스트의 주소(이 기계에서는 `192.0.2.2`)로도, 그 네트워크의 게이트웨이 주소(`172.18.0.1`)로도 0으로 끝났다. 통합 배포 시험이 가짜 모델 서버를 검사 기계의 호스트에 띄울 수 있는지를 보려던 것이다. GitHub의 검사 기계에서는 보지 않았다.
@@ -25,10 +25,34 @@
 - **값을 함께 적어 친 명령 줄과 셸의 기록.** `DPP_HIST_PROBE=secret-xyz true`와 `exit` 두 줄을 파일에 적어 `HISTFILE=<기록 파일> bash --norc -i`의 표준 입력으로 넘겼다. 끝난 뒤 기록 파일에 `secret-xyz`가 든 줄이 하나 있었다(GNU bash 5.2.21). 명세 "처음 채우기 돕기"가 안내에 그 꼴을 싣지 않는다고 정한 근거다.
 - **`sudo`와 내보낸 환경 변수.** `export DPP_SUDO_PROBE=1` 뒤에 `sudo env`의 출력에는 그 변수가 없었고 `sudo --preserve-env=DPP_SUDO_PROBE env`의 출력에는 있었다(Sudo 1.9.15p5, 이 컨테이너의 기본 설정, root). 다른 배포판의 `sudo` 설정은 보지 않았다.
 
+아래 여섯은 명세를 티켓으로 나누는 세션이 2026-12-28에 본 것이다. 같은 모양의 클라우드 세션(리눅스 x86-64, Docker Engine 29.10.2)이다. 넷째를 뺀 다섯은 명세를 검토한 서브에이전트가 먼저 봤고 본 세션이 같은 명령을 다시 돌려 같은 결과를 봤다. 넷째의 셋을 붙인 모양은 본 세션이, 없는 서비스의 거부는 둘 다 봤다. 임시 스크립트는 커밋하지 않았다.
+
+- **root가 아닌 계정.** `setpriv --reuid 12345 --regid 12345 --groups <docker 소켓의 그룹>`으로 docker 그룹에만 든 계정이 되어, 위 "컨테이너로 키를 만들고 주인을 맞추기"의 명령을 `sudo` 없이 쳤다. 0으로 끝났고 파일은 `0:10001`, 권한 `640`이었다. 같은 계정의 셸은 만들어진 키를 읽지 못했고(`cat: … Permission denied`), root만 여는 폴더(권한 700)에 든 원본 키(권한 600)를 `cp`로 복사하지 못했으며(`cannot stat … Permission denied`), 이미 놓인 `0:101`, `640`의 키를 덮어쓰지 못했다(`cannot create … Permission denied`). 같은 계정이 `docker run --user 0:0 -v <폴더>:…`으로 띄운 컨테이너 안에서는 복사와 덮어쓰기가 모두 0으로 끝났다.
+- **토큰을 실은 `/mcp` 요청.** Docker 네트워크 하나에 `pgvector`와 `njh6803/rag-engine-server:0.1.0-rc.6`을 환경 변수만 주어 띄우고(별칭 `rag-engine`, `RAG_ALLOWED_HOSTS=agent.example.com,rag-engine`), `rag-engine bootstrap-token`의 관리 토큰으로 `POST /api/v1/admin/tokens`를 불러 역할 `reader`의 토큰을 만들었다. 요청은 `njh6803/agent-os-runtime:0.1.0-rc.10`의 컨테이너에서 환경 변수 `DOC_SEARCH_AUTHORIZATION`을 읽어 파이썬 `urllib`로 보냈다. 토큰 값은 찍지 않고 길이만 찍었다.
+
+  | 상황 | 답 |
+  |---|---|
+  | 맞는 토큰, `initialize` POST(`Accept: application/json, text/event-stream`) | 200, 0.02초 |
+  | 맞는 토큰, `Accept` 없는 GET | 406 |
+  | 맞는 토큰, `Accept: text/event-stream`인 GET | 200, 본문이 8초 제한까지 끝나지 않음 |
+  | 맞는 토큰, 빈 POST | 400 |
+  | 맞는 토큰, HEAD | 405 |
+  | 토큰 없음, 회수한 토큰(`initialize` POST와 GET 둘 다) | 401 |
+  | 모르는 토큰(GET) | 401 |
+  | `Host`가 목록에 없는 이름, 맞는 토큰 / 모르는 토큰 | 421 / 401 |
+  | 데이터베이스를 멈춘 뒤, 맞는 토큰 | 500 |
+
+- **새로 푼 묶음에서 이미지 목록 읽기.** 공개된 두 묶음(`agent-os-0.1.0-rc.10`, `rag-engine-0.1.0-rc.6`)을 푼 폴더에서 `.env` 없이 `docker compose config --images`를 치니 Compose 2.20.2와 5.8.1이 모두 `required variable … is missing a value`로 끝났다. 문서 검색 서버 쪽은 필요한 변수를 환경으로 다 주어도 `env file …/.env not found`(2.20.2는 `Failed to load …/.env`)로 끝났다.
+- **평가 worker까지 셋을 붙인 모양과, 없는 서비스를 적은 잇는 파일.** `join_shape` 프로브와 같은 모양의 busybox 프로젝트 둘에 `worker` 서비스를 하나 더하고, 잇는 파일이 `serve`와 `worker`를 `default`와 바깥 네트워크 둘 다에 붙이게 했다. Compose 2.20.2와 5.8.1에서 모두 `worker`가 `rag-engine:8000`과 자기 `postgres`에 닿았고, 자기 쪽 `postgres`는 `rag-engine`을, 저쪽 `postgres`는 `worker`를 찾지 못했다(`bad address`). `docker network inspect`가 센 붙은 컨테이너는 `serve`, `worker`, `server` 셋이었다. 구성 파일에서 `worker`를 지우고 잇는 파일은 그대로 두면 두 판 모두 `service "worker" has neither an image nor a build context specified: invalid compose project`로 거부했다.
+- **읽기 토큰으로 문서 지우기.** 위 "토큰을 실은 `/mcp` 요청"과 같은 모양으로 띄운 `njh6803/rag-engine-server:0.1.0-rc.6`에서, 서버 컨테이너 안의 파이썬으로 `DELETE /api/v1/ingest/documents?external_id=x`를 불렀다. 역할 `reader`의 토큰은 403, 관리 토큰은 422였다. `GET /api/v1/admin/tokens`는 읽기 토큰이 403, 관리 토큰이 200이었다. 명세 "통합 배포 시험"의 근거다.
+- **심볼릭 링크인 인증서 원본.** `live/k.pem`이 `../archive/k1.pem`을 가리키게 하고 두 가지로 붙였다. 폴더째 붙인 `docker run --rm -v <폴더>/live:/in:ro busybox:1.36 cat /in/k.pem`은 `No such file or directory`와 1이었고, 파일 하나를 붙인 `-v <폴더>/live/k.pem:/in/k.pem:ro`는 내용을 읽고 0이었다. 명세 "처음 채우기 돕기"의 근거다.
+
 ## 재지 못한 것
 
 - **두 묶음이 검사 기계 한 대에 함께 올라가는지와 대상 사양의 메모리·디스크.** 이 세션에서는 진짜 두 묶음을 띄우지 못했다. 까닭이 둘이다. 임베딩 모델을 받는 `huggingface.co`가 이 세션의 네트워크 설정에서 막혀 있다(403). 두 묶음은 `.env` 파일이 있어야 뜨는데, 이 세션의 권한 설정이 그 이름의 파일을 만들고 고치는 것을 막는다. ADR 0072는 이 둘을 티켓에 맡겼고(결정 "자동 시험", "대상 사양") 명세도 그대로 둔다.
-- **root가 아닌 계정과 rootless Docker.** 이 세션의 셸과 Docker는 root였다. 처음 채우기 돕기가 그런 환경에서 `sudo` 없이 되는지는 위 "컨테이너로 키를 만들고 주인을 맞추기"의 어림뿐이다.
+- **rootless Docker와 사용자 네임스페이스 재매핑.** 필요한 도구가 세션의 컨테이너에 없었다. 명세는 두 모드를 보증하지 않는다고 적는다("처음 채우기 돕기").
+- **폐쇄망 반입에서 임베딩 서비스 하나만 띄워 모델을 받는 길.** `huggingface.co`가 막혀 있어 돌려 보지 못했다. 모으기와 올리기를 짓는 티켓이 본다.
+- **모델 서버의 키에 특수 문자가 있을 때.** 값에 `$`, `#`, 따옴표, 공백이 있으면 Compose가 `.env`의 값을 다르게 읽을 수 있다. 이 이름의 파일을 만들 수 없어 보지 못했다. 처음 채우기 돕기에서 모델 서버를 맡는 티켓이 본다.
 - **윈도 개발 PC.** 가짜 `docker`를 경로 앞에 두고 bash 스크립트를 부르는 시험과 셸 문법 검사 도구가 윈도에서 도는지는 리눅스 클라우드 세션이라 볼 수 없었다.
 
 처음에는 Docker Engine의 최소 판 28.3.3도 여기에 있었다. 셀프 리뷰가 명세 자리에서 봐야 한다고 짚어, 같은 날 프로브 `.scratch/deploy-package/probes/join_shape/`를 그 판의 데몬에서 돌렸다(결과는 그 폴더의 `README.md`).
