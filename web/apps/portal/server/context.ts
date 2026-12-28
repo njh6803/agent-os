@@ -6,6 +6,7 @@ import type { KeyObject } from "node:crypto";
 import type { AgentOs } from "./agent-os.ts";
 import type { Assets } from "./assets.ts";
 import type { LoadedPortal } from "./load.ts";
+import { type LoginCookies, loginCookies } from "./login-cookies.ts";
 import { type SecretSeal, secretSeal } from "./secret-seal.ts";
 import { type JudgedSite, judgeSite, type SiteVerdict } from "./site-check.ts";
 import { createSiteGate, type SiteGate } from "./site-gate.ts";
@@ -37,6 +38,8 @@ export interface PortalContext {
   readonly judge: (site: JudgedSite) => SiteVerdict;
   /** 로그인 서버의 비밀 값을 암호화하고 푼다. 열쇠는 시작 때 개인 키에서 한 번 끌어낸다. */
   readonly secretSeal: SecretSeal;
+  /** 회사 로그인의 쿠키를 쓰고 읽는다. 서명 열쇠는 시작 때 개인 키에서 한 번 끌어낸다. */
+  readonly loginCookies: LoginCookies;
   /** 시작 때 지어 둔 페이지와 정적 파일과 글꼴 표. 요청 처리 중에는 파일을 읽지 않는다. */
   readonly assets: Assets;
   readonly agentOs: AgentOs;
@@ -63,6 +66,7 @@ export function portalContext(
     sites: createSiteGate(sources.widgetAdmin, basis, seal),
     judge: (site) => judgeSite(site, basis),
     secretSeal: seal,
+    loginCookies: loginCookies(privateKey, config.publicOrigin),
     assets,
     agentOs: sources.agentOs,
     now: sources.now,
