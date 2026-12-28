@@ -250,16 +250,22 @@ async def rig_and_client(
 
 
 async def _log_in(client: AsyncClient, accounts: AccountStore) -> None:
+    client.headers["Cookie"] = await login_cookie(client, accounts, OPERATOR)
+
+
+async def login_cookie(client: AsyncClient, accounts: AccountStore, name: str) -> str:
+    """'평가 관리' 권한이 있는 계정을 만들어 로그인하고 그 계정의 `Cookie` 머리 값을 준다. 두 번째
+    계정으로 요청하는 시험은 이 값을 요청의 머리에 싣는다."""
     async with accounts.transaction() as work:
         await work.add(
             _SeedAccount(
-                name=OPERATOR,
+                name=name,
                 tier="admin",
                 password_hash=hash_password(PASSWORD),
                 created_at=datetime.now(UTC),
             )
         )
-    response = await client.post("/auth/login", json={"name": OPERATOR, "password": PASSWORD})
+    response = await client.post("/auth/login", json={"name": name, "password": PASSWORD})
     assert response.status_code == 204, response.text
     token = ""
     for line in response.headers.get_list("set-cookie"):
@@ -267,4 +273,4 @@ async def _log_in(client: AsyncClient, accounts: AccountStore) -> None:
         if key == ACCESS_COOKIE:
             token = rest.partition(";")[0]
     client.cookies.clear()
-    client.headers["Cookie"] = f"{ACCESS_COOKIE}={token}"
+    return f"{ACCESS_COOKIE}={token}"

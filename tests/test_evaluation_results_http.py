@@ -394,6 +394,8 @@ async def test_실패와_도구_실패와_검색하지_않음이_섞인_평가�
             {"searches": 2, "or_more": False, "runs": 1},
         ],
         "tool_failures": 1,
+        "first_failed_count": 1,
+        "rerun_count": 0,
         "tool_call_count": 5,
         "model_call_count": 10,
         "input_tokens": 11,

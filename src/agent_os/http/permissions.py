@@ -119,6 +119,9 @@ PERMISSION_TABLE: Mapping[str, Requirement] = {
     "list_evaluation_items": Permission.VIEW,
     "read_evaluation_run": Permission.VIEW,
     "start_evaluation": Permission.MANAGE_EVALUATIONS,
+    "stop_evaluation": Permission.MANAGE_EVALUATIONS,
+    "resume_evaluation": Permission.MANAGE_EVALUATIONS,
+    "retry_evaluation": Permission.MANAGE_EVALUATIONS,
 }
 
 

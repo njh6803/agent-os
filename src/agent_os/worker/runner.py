@@ -181,9 +181,7 @@ class Worker:
                 return False
             version = await _version_of(work, record)
             attempts = await work.list_attempts([evaluation_id])
-            left = remaining_slots(
-                version.items, record.rounds or 1, record.pass_number or 1, attempts
-            )
+            left = remaining_slots(version.items, record, attempts)
             if not left:
                 finished = replace(record, state="finished", finished_at=self._clock.now())
                 if not await work.replace_evaluation(finished, expected=record.state):

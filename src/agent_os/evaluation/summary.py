@@ -1,5 +1,6 @@
 """평가의 요약 숫자(명세 answer-eval "셈"). 숫자는 자리의 결과, 곧 자리마다 마지막으로 끝난 시도에서
-센다. 토큰과 호출 수와 걸린 시간만 모든 시도를 더한다."""
+센다. 시도를 따로 보는 것이 있다. 토큰과 호출 수와 걸린 시간은 모든 시도를 더하고, 처음 실패한 수는
+첫 시도를, 다시 돌린 수는 둘째부터의 시도를 세며, 남은 때는 끝난 시도 전부의 평균에서 어림한다."""
 
 from __future__ import annotations
 
@@ -66,11 +67,31 @@ class Numbers:
     types: tuple[TypeRatio, ...] | None
     search_counts: tuple[SearchCountRow, ...] | None
     tool_failures: int
+    # 첫 시도에서 답을 받지 못한 자리의 수와, 다시 돌린 실행의 수
+    first_failed_count: int
+    rerun_count: int
     tool_call_count: int
     model_call_count: int
     input_tokens: int
     output_tokens: int
     duration_ms: int
+
+
+# 남은 때를 어림하기 전에 있어야 하는 끝난 시도의 수
+_ESTIMATE_AFTER = 3
+
+
+def remaining_seconds(left: int, attempts: Sequence[StoredAttempt]) -> int | None:
+    """끝난 시도가 걸린 시간의 평균에 실행이 남은 자리의 수를 곱한 어림. 걸린 시간을 아는 끝난
+    시도가 셋이 되기 전에는 어림하지 않는다."""
+    durations = [
+        each.duration_ms
+        for each in attempts
+        if each.ended_at is not None and each.duration_ms is not None
+    ]
+    if len(durations) < _ESTIMATE_AFTER:
+        return None
+    return round(sum(durations) / len(durations) * left / 1000)
 
 
 def reading_of(attempt: StoredAttempt) -> AttemptReading | None:
@@ -159,6 +180,11 @@ def summarize(
         types=_types(items, done) if complete else None,
         search_counts=search_count_rows(searches) if complete else None,
         tool_failures=sum(result.tool_failure is True for _, result in answered),
+        first_failed_count=sum(
+            each.attempt == 1 and each.ended_at is not None and not each.answered
+            for each in attempts
+        ),
+        rerun_count=sum(each.attempt > 1 and each.ended_at is not None for each in attempts),
         tool_call_count=sum(each.tool_call_count or 0 for each in attempts),
         model_call_count=sum(each.model_call_count or 0 for each in attempts),
         input_tokens=sum(each.input_tokens or 0 for each in attempts),

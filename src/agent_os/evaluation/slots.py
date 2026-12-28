@@ -52,19 +52,26 @@ def results_by_slot(attempts: Sequence[StoredAttempt]) -> dict[SlotKey, StoredAt
 
 def remaining_slots(
     items: Sequence[EvaluationItem],
-    rounds: int,
-    pass_number: int,
+    evaluation: StoredEvaluation,
     attempts: Sequence[StoredAttempt],
 ) -> list[Slot]:
     """이번 바퀴에 실행이 남은 자리를 도는 차례(1회차의 항목을 모두 돈 뒤 2회차)로 준다. 결과가
     없는 자리와, 앞 바퀴에서 답을 받지 못했거나 도구 실패였던 자리다."""
     results = results_by_slot(attempts)
+    rounds = evaluation.rounds or 1
+    pass_number = evaluation.pass_number or 1
     slots = [Slot(item, number) for number in range(1, rounds + 1) for item in items]
     return [slot for slot in slots if _to_run(results.get(slot.key), pass_number)]
+
+
+def needs_rerun(result: StoredAttempt) -> bool:
+    """다시 돌리기가 새로 실행하는 자리의 결과인가. 답을 받지 못했거나 도구 실패다. 도구 실패인지가
+    빈 것은 재지 않은 것이라 답이 있으면 아니다."""
+    return not result.answered or bool(result.tool_failure)
 
 
 def _to_run(result: StoredAttempt | None, pass_number: int) -> bool:
     if result is None:
         return True
     earlier = result.pass_number is not None and result.pass_number < pass_number
-    return earlier and (not result.answered or bool(result.tool_failure))
+    return earlier and needs_rerun(result)

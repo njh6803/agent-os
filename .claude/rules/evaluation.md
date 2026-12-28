@@ -4,6 +4,7 @@ paths:
   - "tests/test_evaluation_sets_http.py"
   - "tests/test_evaluations_http.py"
   - "tests/test_evaluation_results_http.py"
+  - "tests/test_evaluation_controls_http.py"
   - "tests/evaluation/**"
 ---
 
@@ -14,6 +15,8 @@ paths:
 - **`core`와 `sdk`만 import하고 파일시스템, DB, 웹 프레임워크를 모른다.** 저장은 여기서 선언한 포트(`store.py`)를 어댑터가 시그니처로 만족하고, HTTP 모양은 `admin`이 정한다. 경계는 `pyproject.toml`의 `[tool.importlinter]` 계약이 원천이다.
 - **평가의 규칙(파일 읽기, 검사, 판의 판정, 셈, 판정 모델에 보낼 글)을 두고, 바깥에 닿는 코드는 두지 않는다.** 상태 코드, 요청 본문의 꼴, HTTP 문구는 부르는 층의 것이다. 이 층은 판정을 자기 타입(예외, `Problem`)으로 알리고, 파일의 틀린 줄과 어긋난 칸의 까닭 글은 여기서 짓는다.
 - **시각은 `core`의 `Clock` 포트에서 읽어 저장소에 넘긴다.** 저장소와 표는 시각을 짓지 않는다.
+- **평가의 상태를 바꾸는 쓰기는 읽었던 상태를 조건으로 건다(`replace_evaluation(..., expected=)`).** worker가 같은 줄을 바꾸므로 진 쪽의 요청은 `EvaluationConflict`다. worker가 떠 있지 않을 때의 중지만 worker의 잠금(`WorkerLock.try_hold`)을 쥔 채 커밋까지 적어, 그 사이에 뜬 worker가 그 평가를 집지 못하게 한다. 서버 안에서 잠금을 거는 것은 한 번에 요청 하나이고, 쥔 동안에는 그 잠금을 worker로 읽지 않는다(`run_admin.py`).
+- **자리의 결과를 다시 실행할지는 `slots.py`의 `needs_rerun` 하나가 정한다.** worker가 도는 자리와 화면에 보이는 다시 돌릴 수(`retry_runs`)가 같은 판정이어야 한다.
 - **저장한 판의 설정과 항목은 `content.py`의 모델로 다시 읽힌다.** 칸을 더할 때는 기본값을 두어 옛 판이 읽히게 한다.
 - **시도 하나의 검색 결과와 답에서 읽은 것은 `reading.py`의 `AttemptReading`이고 `evidence_result` 칸에 적는다.** 이름과 달리 출처 적중과 지어낸 출처와 읽은 조각의 수도 든다. 앞 판이 적은 값이 읽혀야 해 필드를 더할 때는 기본값을 둔다. 요약의 숫자는 적어 두지 않고 읽을 때 `summary.py`가 시도에서 센다.
 - **데이터베이스가 받지 못하는 글자(값이 0인 글자, 짝 없는 서로게이트)와 상한(`content.py`의 상수)은 저장소에 닿기 전에 거른다.** 파일 검사와 저장 경로가 같은 규칙을 부른다.

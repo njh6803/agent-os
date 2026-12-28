@@ -6,7 +6,7 @@
 
 **Blocked by:** 03 (도구 실패와 평가의 숫자)
 
-**Status:** ready-for-agent
+**Status:** in-progress
 
 ### 경로
 

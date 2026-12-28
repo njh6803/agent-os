@@ -36,6 +36,8 @@ PARENTAL = ("parental-leave.docx", "자녀 1명당 최대 1년까지")
 # 첫 worker가 이 응답을 기다리는 동안 죽는다. 시험이 기다리는 시간이 아니라 끝나지 않게 하는 값이다
 NEVER_IN_TEST_SECONDS = 60.0
 STARTUP_SECONDS = 60.0
+# 그 응답을 기다리는 동안 중지 요청이 들어갈 만큼 늦춘다
+SLOW_SECONDS = 5.0
 
 
 def _environment(database_url: str | None) -> dict[str, str]:
@@ -127,13 +129,13 @@ def _add_local_model(plugins: Path, base_url: str) -> None:
     )
 
 
-async def _start(client: AsyncClient) -> str:
+async def _start(client: AsyncClient, names: tuple[str, ...] = ("first", "second")) -> str:
     created = await client.post(
         "/evaluation-sets",
         json={
             "name": "휴가 규정",
             "settings": {"reading": READING},
-            "items": [item("first", QUESTION, PARENTAL), item("second", QUESTION, PARENTAL)],
+            "items": [item(name, QUESTION, PARENTAL) for name in names],
         },
     )
     assert created.status_code == 201, created.text
@@ -150,11 +152,11 @@ async def _start(client: AsyncClient) -> str:
     return str(started.json()["id"])
 
 
-async def _finished(client: AsyncClient, evaluation_id: str) -> dict[str, object]:
+async def _reaching(client: AsyncClient, evaluation_id: str, state: str) -> dict[str, object]:
     with anyio.fail_after(STARTUP_SECONDS):
         while True:
             detail: dict[str, object] = (await client.get(f"/evaluations/{evaluation_id}")).json()
-            if detail["state"] == "finished":
+            if detail["state"] == state:
                 return detail
             await anyio.sleep(0.2)
 
@@ -198,7 +200,7 @@ async def test_도는_중에_멈췄다가_다시_띄우면_돌던_자리는_실�
             assert (await client.get("/evaluations")).json()["worker_running"] is False
 
             with _working(rig, database, second_log):
-                detail = await _finished(client, evaluation_id)
+                detail = await _reaching(client, evaluation_id, "finished")
 
             assert (detail["finished_count"], detail["failed_count"]) == (2, 1)
             page = (await client.get(f"/evaluations/{evaluation_id}/items")).json()
@@ -212,3 +214,44 @@ async def test_도는_중에_멈췄다가_다시_띄우면_돌던_자리는_실�
         written = log.read_text(encoding="utf-8")
         assert "OBU-QUESTION" not in written and "OBU-ANSWER" not in written
     assert "끝남" in second_log.read_text(encoding="utf-8")
+
+
+async def test_도는_중에_죽인_worker를_다시_띄운_뒤_중지하고_이어_돌린다(
+    tmp_path: Path, database: ScopedDatabase, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("DOC_SEARCH_AUTHORIZATION", AUTHORIZATION)
+    search_folder = tmp_path / "doc-search"
+    search_folder.mkdir()
+    script = (
+        completion(content="늦은 답", delay_seconds=NEVER_IN_TEST_SECONDS),
+        completion(content=ANSWER, delay_seconds=SLOW_SECONDS),
+        completion(content=ANSWER),
+    )
+    with (
+        serving(search_folder, "--expect-authorization", AUTHORIZATION) as search,
+        FakeModelServer(*script) as models,
+    ):
+        async with rig_and_client(tmp_path, database, search.url) as (rig, client):
+            _add_local_model(rig.plugins, models.base_url)
+            evaluation_id = await _start(client, ("first", "second", "third"))
+            first_log, second_log = tmp_path / "first.log", tmp_path / "second.log"
+
+            with _working(rig, database, first_log) as first:
+                asked = wait_until(lambda: len(models.requests) == 1, seconds=STARTUP_SECONDS)
+                assert asked, first_log.read_text(encoding="utf-8", errors="replace")
+                first.kill()
+                first.wait()
+            assert wait_until(lambda: not WorkerLockFile(rig.backups).worker_running())
+
+            with _working(rig, database, second_log):
+                asked = wait_until(lambda: len(models.requests) == 2, seconds=STARTUP_SECONDS)
+                assert asked, second_log.read_text(encoding="utf-8", errors="replace")
+                stopped = await client.post(f"/evaluations/{evaluation_id}/stop")
+                assert (stopped.status_code, stopped.json()["state"]) == (202, "stopping")
+                detail = await _reaching(client, evaluation_id, "interrupted")
+                assert (detail["interruption"], detail["finished_count"]) == ("stopped", 2)
+
+                resumed = await client.post(f"/evaluations/{evaluation_id}/resume")
+                assert resumed.status_code == 202, resumed.text
+                detail = await _reaching(client, evaluation_id, "finished")
+                assert (detail["finished_count"], detail["failed_count"]) == (3, 1)
