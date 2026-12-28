@@ -231,6 +231,11 @@ B는 여섯이다(Major 하나, Minor 다섯).
 
 만료할 항목은 없다(`tools/queue_open_rows.py`를 작업 트리와 `--ref origin/dev`로 돌렸다).
 
+PR을 연 뒤에 둘을 더 냈다. 둘 다 승인이라 후보는 열하나, 승인은 일곱(기존 항목의 회차 넷, 새 항목 셋), 기각은 넷이 됐다.
+
+10. 승인(열린 항목이 이미 처방한 사건). PR의 검사를 기다리는 `tools/wait_ci.py`가 이 클라우드 세션에서 돌지 못한다. 그 도구가 부르는 `gh pr view 798 --json headRefOid`가 `HTTP 403: GitHub GraphQL is not available from Claude Code sessions`로 끝났다(손으로 봤다). 검사 상태는 `gh api`로 한 번 읽었고, 기다리는 것은 PR 구독의 알림에 맡겼다. 대기열 `wait-ci-graphql-403-in-cloud-session`에 회차를 더해 3회차가 됐다.
+11. 승인(만료된 항목이 처방한 사건). 명세가 정한 설계의 보안 지적 여섯(Major 하나)이 셀프 리뷰 두 축과 PR 직전 `bug-perf-review`를 지나, 보안 축의 브리프에 명세의 설계도 보라고 손으로 더한 물음에서야 나왔다. 내장 `/security-review`는 문서의 지적을 규칙으로 뺀다. 만료된 `doc-pr-security-lens`를 이어 새 항목 `spec-security-findings-need-manual-lens`(그 항목의 2회차)를 썼다. 새 지침 문장이라 다섯 번째 반복 전에는 회차만 센다.
+
 회고 뒤에 web 검사를 저장소가 요구하는 Node 24로 한 번 더 돌렸다(`PATH=/opt/node24/bin:$PATH pnpm -C web verify`). 5332개가 통과하고 하나가 실패했다. `WidgetScreen.stories.tsx`의 "Contact Link Alone"이 `justifyContent: flex-end`를 기대하는 줄에서 실패했다. Node 22에서 실패한 여덟 가운데 일곱은 Node 24에서 통과했다. 이 PR은 `web/`을 바꾸지 않는다. 그래서 프로브 스크립트가 든 커밋은 이 컨테이너에서 pytest(root 셋)와 web(하나) 두 검사가 빨갛고, 건너뛸지는 사용자에게 묻는다.
 
 ## 커밋 전에 받은 승인
@@ -263,3 +268,16 @@ B는 여섯이다(Major 하나, Minor 다섯).
 - 첫 커밋 `7cc3e44b`는 문서만 담았다. pre-commit이 줄인 검사를 돌렸고 모두 지났다. ruff 둘은 `.py`가 없어 돌지 않았고, web-verify는 `Deferred to CI`, pytest는 문서를 읽는 시험만 33.9초에 지났으며, check-notes, check-ticket, zizmor, lint-imports, check-instructions, check-type-escapes, run-hooks, pyright와 표·줄 구분·변이 표·카나리아·헌법 판 검사, 커밋 메시지 검사가 지났다.
 - 둘째 커밋 `37a4aaf4`는 프로브 스크립트 둘을 담았고 질문 5의 승인대로 `SKIP=pytest,web-verify`로 만들었다. pytest와 web-verify가 `Skipped`이고 ruff 둘과 나머지 검사는 지났다. 건너뛴 둘은 PR의 CI가 판정한다.
 - 보안 축을 반영한 셋째 커밋은 문서만 담아 건너뛰지 않는다.
+
+## PR과 봇 회차
+
+- PR #798을 dev로 열었다(머리 `75b3b352`). `gh pr …` 명령은 이 클라우드 세션에서 막혀 있어 `gh api`로 열고 읽었다.
+- 첫 회차. claude-review는 "지적 없음"으로 끝났다(유지보수성, 경계, 제목의 느낌표 셋 모두). CodeRabbit은 `@coderabbitai review`에 "Review limit reached"(다음 리뷰까지 34분)로 답해 리뷰가 없었다. 한도에 걸린 회차라 세지 않는다. 이 PR의 보안·버그 축은 PR 직전에 돈 대체 둘(`bug-perf-review`, `/security-review`)의 결과가 맡고, PR 체크리스트와 "리뷰어 참고"에 적었다(`docs/constitution/operations.md` 리뷰 파이프라인의 초록 착시 목록).
+- 이 일지의 회고에 더한 둘과 "다음" 절, 대기열 항목 둘(회차 하나, 새 항목 하나)을 넷째 커밋으로 싣는다. 고친 것이 없는 회차라 문서만 담는다.
+
+## 다음
+
+- **통합 배포의 티켓.** PR #798이 병합된 뒤의 단계다. 명세 검토(`spec-reviewer` 서브에이전트)를 먼저 돌리고, 그 뒤 `/to-tickets .scratch/deploy-package/spec.md`다(사용자가 부른다). 이 명세는 셀프 리뷰 두 축과 PR 직전 리뷰 둘을 지났고 명세 검토는 아직 받지 않았다.
+- **구현이 기다리는 것.** 문서 검색 서버 저장소의 기능 `api-port-and-reader-token`이 들어온 판이 나와야 그 판을 잠금 파일에 고정할 수 있다. 그 설계는 2026-12-28에 그 저장소의 dev에 병합됐고 구현과 판은 아직 없다. 티켓을 쓰는 일은 기다리지 않아도 된다. 그 판에 기대는 티켓의 `Blocked by`에 그 기능을 적는다.
+- **티켓이 받을 측정.** 이 세션이 재지 못한 것은 프로브 문서(`.scratch/deploy-package/probes/README.md`)의 "재지 못한 것"에 모았다. 진짜 두 묶음을 한 기계에 함께 띄우기와 대상 사양, root가 아닌 계정과 rootless Docker, 윈도 개발 PC에서 가짜 docker를 쓰는 시험이다. 명세가 코드를 읽어 정하고 돌려 보지 않은 것은 토큰을 실은 확인의 읽는 법이다. 통합 배포 시험이 진짜 서버에서 지난다.
+- **클라우드 세션에서 본 것.** Docker 데몬은 떠 있지 않아 `dockerd`를 백그라운드로 직접 띄웠고, 그러면 테스트 컨테이너가 서서 pytest가 돈다. 백그라운드 작업은 기본 시간 한도 30분에 꺼지므로 한도를 길게 준다. 기본 Node는 22이고 `/opt/node24`에 24가 있다. `.env`를 만들거나 고치는 일은 권한 설정이 막고, Hugging Face는 네트워크 설정이 막아(403) 진짜 두 묶음을 띄우지 못했다.
