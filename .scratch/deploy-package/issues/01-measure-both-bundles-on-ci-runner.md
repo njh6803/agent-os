@@ -8,7 +8,7 @@
 
 **Blocked by:** 없음. 문서 검색 서버의 새 판을 기다리지 않는다. 지금의 판 `v0.1.0-rc.6`으로 잰다
 
-**Status:** ready-for-agent
+**Status:** in-progress
 
 ### 재는 것
 
