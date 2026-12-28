@@ -1281,7 +1281,7 @@ expect = "silent"
 note = "사용자가 말로 시킨 새 세션 — 탐침이 부르지 않아 위 발동 입력의 initiation 을 바꾸고 background 를 빼고 tool_use_id 를 지었다(재구성)"
 payload = { tool_name = "mcp__ccd_session__start_session", tool_use_id = "toolu_01FcPX25LpkSHzTKprQhdrr3", tool_input = { initiation = "user_asked", context = "fresh", title = "탐침: 막히면 아무 일도 없다", prompt = "카드 막기 탐침이다. 이 카드는 시작하지 않는다." } }
 
-# --- hook_session_web_deps (SessionStart startup|resume) ---
+# --- hook_session_web_deps (SessionStart startup|resume|clear|fork) ---
 # 러너는 CLAUDE_CODE_REMOTE 를 벗긴다. 클라우드 사례만 env 로 그 값과 CLAUDE_PROJECT_DIR 을 준다.
 [[case]]
 hook = "hook_session_web_deps.py"
