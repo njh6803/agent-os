@@ -19,6 +19,7 @@ from collections.abc import Callable, Iterable, Mapping, Sequence
 from contextlib import AbstractAsyncContextManager
 from datetime import datetime
 from pathlib import Path
+from uuid import UUID
 
 import anyio
 
@@ -179,6 +180,11 @@ class _SchemaOnlyEvaluations:
         raise NotImplementedError("스키마 추출은 포트를 부르지 않는다")
 
 
+class _SchemaOnlyEvaluationTraces:
+    def for_evaluation(self, evaluation_id: UUID) -> TraceStore:
+        raise NotImplementedError("스키마 추출은 포트를 부르지 않는다")
+
+
 class _SchemaOnlyWorkerLock:
     def worker_running(self) -> bool:
         raise NotImplementedError("스키마 추출은 포트를 부르지 않는다")
@@ -280,6 +286,7 @@ def document() -> str:
         schedules=schedules,
         evaluations=evaluations,
         worker_lock=_SchemaOnlyWorkerLock(),
+        evaluation_traces=_SchemaOnlyEvaluationTraces(),
         # 수명을 열지 않아 지켜보는 작업이 뜨지 않는다. 잠드는 함수는 불리지 않는다
         sleep=anyio.sleep,
         # 스키마는 백업에 담을 것을 싣지 않는다. 자리표시자다
