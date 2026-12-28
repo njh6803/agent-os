@@ -6,7 +6,7 @@
 name = "상한이나 없는 이름의 실패를 도구 실패로 센다"
 tests = ["tests/evaluation/test_retrieval.py"]
 expect = "red"
-expect_output = ["events6-False"]
+expect_output = ["events6-False", "assert True is False"]
 
 [[mutation.edit]]
 file = "src/agent_os/evaluation/retrieval.py"
@@ -17,7 +17,7 @@ new = '''event.rule != "deny"'''
 name = "승인 거부가 다음 호출 하나를 넘어 남는다"
 tests = ["tests/evaluation/test_retrieval.py"]
 expect = "red"
-expect_output = ["events9-True"]
+expect_output = ["events9-True", "assert False is True"]
 
 [[mutation.edit]]
 file = "src/agent_os/evaluation/retrieval.py"
@@ -28,12 +28,14 @@ new = '''refused = denied'''
 name = "번호 목록 기호를 견디지 않는다"
 tests = ["tests/evaluation/test_source_lines.py"]
 expect = "red"
-expect_output = ["[1. ]"]
+expect_output = ["[1. ]", "At index 0 diff: frozenset() != {'a.docx'}"]
 
 [[mutation.edit]]
 file = "src/agent_os/evaluation/source_lines.py"
-old = '''(?:\d+[.)])?{built}'''
-new = '''{built}'''
+old = '''    if numbered := _LIST_NUMBER.match(line, marks):
+        reached.add(numbered.end())
+'''
+new = ''''''
 
 [[mutation]]
 name = "줄 앞의 번호를 미리 지워 제목의 숫자까지 먹는다"
@@ -52,7 +54,7 @@ new = '''        line = re.sub(r"^\d+[.)]", "", _plain(written))
 name = "검색 적중이 없어도 출처 적중이면 맞은 것으로 센다"
 tests = ["tests/evaluation/test_summary.py"]
 expect = "red"
-expect_output = ["None-hit-CheckOutcome.FAILED"]
+expect_output = ["None-hit-CheckOutcome.FAILED", "is <CheckOutcome.FAILED"]
 
 [[mutation.edit]]
 file = "src/agent_os/evaluation/summary.py"

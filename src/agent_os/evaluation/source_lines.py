@@ -16,12 +16,16 @@ from dataclasses import dataclass
 
 from agent_os.evaluation.retrieval import Piece
 
-# 모양을 대 보는 시간이 줄 길이보다 훨씬 빠르게 늘어 줄의 길이를 묶는다
+# 이보다 긴 줄은 출처 줄로 보지 않는다(명세의 "길이의 끝")
 MAX_LINE_LENGTH = 2000
 
 _PLACES = re.compile(r"(\{(?:번호|제목|위치|갱신일)\})")
 _IGNORED = re.compile(r"[\s*_`]+")
-_DATE = r"\d{4}-\d{2}-\d{2}"
+_BULLET_MARKS = "-+>•"
+_LIST_NUMBER = re.compile(r"\d+[.)]")
+_DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
+_NUMBER_PLACE = "{번호}"
+_TITLE_PLACE = "{제목}"
 _UPDATED_AT_PLACE = "{갱신일}"
 _PLACE_OF_LOCATION = "{위치}"
 
@@ -50,7 +54,7 @@ def cited(answer: str, pieces: Sequence[Piece], source_line: str) -> Citations:
     고른다. 여럿이 맞으면 제목이 가장 긴 것이다. 모양으로 알아볼 수 없는 출처 줄이면 검색한 문서와
     맞은 줄만 출처 줄로 본다."""
     countable = recognizable(source_line)
-    shape = _pattern(source_line)
+    shape = _parts(source_line)
     # 지우고 나면 빈 제목은 어느 줄에나 맞아 넣지 않는다
     usable = {
         (piece.document, _plain(piece.title), piece.updated_at)
@@ -64,12 +68,12 @@ def cited(answer: str, pieces: Sequence[Piece], source_line: str) -> Citations:
         if len(written) > MAX_LINE_LENGTH:
             continue
         line = _plain(written)
-        if shape.fullmatch(line) is None:
+        if not _fits(shape, line):
             continue
         hits = [
             (document, title)
             for document, title, updated_at in usable
-            if _pattern(source_line, title, updated_at).fullmatch(line)
+            if _fits(shape, line, title, updated_at)
         ]
         if not hits:
             if countable:
@@ -87,21 +91,66 @@ def _plain(text: str) -> str:
     return _IGNORED.sub("", unicodedata.normalize("NFC", text))
 
 
-def _pattern(source_line: str, title: str = "", updated_at: str = "") -> re.Pattern[str]:
-    """출처 줄 모양을 줄 하나에 대 볼 식으로 바꾼다. 제목과 갱신일을 주면 그 문서의 줄만 맞고, 주지
-    않으면 제목 자리는 무엇이 와도, 갱신일 자리는 날짜 꼴이면 맞는다. 위치는 바로 앞의 구분 글자와
-    함께 없어도 된다. 줄 앞의 목록 기호(번호 목록의 `1.`·`1)`도)와 줄 끝의 마침표는 견딘다."""
-    fills = {
-        "{번호}": r"\d+",
-        "{제목}": re.escape(title) if title else ".+?",
-        _UPDATED_AT_PLACE: re.escape(updated_at) if updated_at else _DATE,
-        "": "",
-    }
-    parts = [*_PLACES.split(_plain(source_line)), ""]
-    built = ""
-    for literal, place in zip(parts[::2], parts[1::2], strict=True):
+def _parts(source_line: str) -> list[tuple[str, str]]:
+    """출처 줄 모양을 (자리 앞의 글, 자리)의 차례로 가른다. 끝의 글은 빈 자리와 짝짓는다."""
+    split = [*_PLACES.split(_plain(source_line)), ""]
+    return list(zip(split[::2], split[1::2], strict=True))
+
+
+def _fits(
+    shape: Sequence[tuple[str, str]], line: str, title: str = "", updated_at: str = ""
+) -> bool:
+    """줄 하나가 모양에 맞는가. 제목과 갱신일을 주면 그 문서의 줄만 맞고, 주지 않으면 제목 자리는
+    무엇이 와도, 갱신일 자리는 날짜 꼴이면 맞는다. 위치는 바로 앞의 구분 글자와 함께 없어도 된다.
+    줄 앞의 목록 기호(번호 목록의 `1.`·`1)`도)와 줄 끝의 마침표는 견딘다.
+
+    정규식으로 대 보지 않는다. 자리를 가르는 글자가 없는 모양에 숫자만 이어지는 줄은 나누는 길을
+    모두 되짚어, 길이가 두 배면 일곱에서 여덟 배가 걸렸다. 여기서는 앞 조각까지 읽고 닿을 수 있는
+    위치를 모두 들고 다음 조각으로 한 번씩 옮겨, 시간이 줄의 길이에 비례한다."""
+    reached = _after_bullets(line)
+    for literal, place in shape:
+        before = _after(line, reached, literal)
         if place == _PLACE_OF_LOCATION:
-            built += f"(?:{re.escape(literal)}.+?)?"
+            reached = reached | _after_anything(line, before)
+        elif place == _NUMBER_PLACE:
+            reached = _after_digits(line, before)
+        elif place == _TITLE_PLACE:
+            reached = _after(line, before, title) if title else _after_anything(line, before)
+        elif place == _UPDATED_AT_PLACE:
+            reached = _after(line, before, updated_at) if updated_at else _after_date(line, before)
         else:
-            built += re.escape(literal) + fills[place]
-    return re.compile(rf"[-+>•]*(?:\d+[.)])?{built}\.*")
+            reached = before
+    end = len(line.rstrip("."))
+    return any(at >= end for at in reached)
+
+
+def _after_bullets(line: str) -> set[int]:
+    """줄 앞의 목록 기호를 견디고 모양을 읽기 시작할 수 있는 위치."""
+    marks = len(line) - len(line.lstrip(_BULLET_MARKS))
+    reached = set(range(marks + 1))
+    if numbered := _LIST_NUMBER.match(line, marks):
+        reached.add(numbered.end())
+    return reached
+
+
+def _after(line: str, reached: set[int], text: str) -> set[int]:
+    return {at + len(text) for at in reached if line.startswith(text, at)}
+
+
+def _after_anything(line: str, reached: set[int]) -> set[int]:
+    """한 글자 이상 아무것이나 읽은 뒤의 위치."""
+    return set(range(min(reached) + 1, len(line) + 1)) if reached else set()
+
+
+def _after_digits(line: str, reached: set[int]) -> set[int]:
+    ends: set[int] = set()
+    reading = False
+    for at, one in enumerate(line):
+        reading = (reading or at in reached) and one.isdecimal()
+        if reading:
+            ends.add(at + 1)
+    return ends
+
+
+def _after_date(line: str, reached: set[int]) -> set[int]:
+    return {found.end() for at in reached if (found := _DATE.match(line, at))}

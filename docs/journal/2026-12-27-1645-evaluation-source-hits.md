@@ -151,6 +151,15 @@ open-session을 부른다 2026-12-27T10:39:50Z
 
 PR [#794](https://github.com/njh6803/agent-os/pull/794)를 base `dev`로 열었다. 헤드 `c260480`에서 CI의 검사는 모두 SUCCESS이거나 SKIPPED였다(`llm`은 SKIPPED). claude-review는 "지적 없음"이었다. CodeRabbit은 OSS 무료 리뷰 한도("Next included review available in 21 minutes", 2026-12-27T12:55Z)에 걸려 첫 리뷰가 없었다. `tools/wait_ci.py`는 종료 4("리뷰가 요청되지 않았다")로 끝났다. 코드는 바꾸지 않았고, 이 일지와 회고 항목의 푸시 뒤에 `@coderabbitai review`를 다시 남긴다. 로컬 모델 시험 기록은 뒤의 커밋이 문서만이라 유효하다.
 
+`c7e345e2`를 올리고 다시 요청하자 CodeRabbit의 첫 리뷰가 왔다(Major 1, Minor 2). claude-review 둘째 회차는 Minor 1, Nit 2였다.
+
+- **Major, 고침.** 자리를 가르는 글자가 없는 출처 줄 모양에 긴 숫자 줄이 오면 정규식 백트래킹이 2,000자에 수십 초가 걸리고, worker가 그것을 동기로 판독한다. 명세는 이 한계를 적어 두고 넘어갔었다. 판독기를 "닿을 수 있는 위치의 집합"으로 바꿨다. 옛 판과 무작위 60,000회(출처 줄을 알아본 회차 34,802회)를 대조해 답이 같았다(스크래치 스크립트, 옛 판은 `c7e345e2`의 `source_lines.py`).
+- **Minor, 고침.** 변이 표지가 매개변수 ID뿐이던 자리에 단언의 문구를 더했다.
+- **Minor, 동작 유지.** 답 없이 끝난 실행의 도구 실패는 "실패"에만 센다. 명세 문장을 분명히 하고 시험 하나로 고정했다.
+- claude-review의 Minor·Nit 셋은 보류하고 이유를 PR 코멘트에 적었다. 로컬 모델 시험의 범위(`adapters`, `core`, `channel`, `main.py`)는 건드리지 않아 기록은 유효하다.
+
+반영 뒤 검사: 새 시간 시험은 옛 판독기에서 18.3초로 빨강이었고 새 판독기에서 통과했다. 평가 시험 149 passed, pyright 0, ruff·lint-imports 통과, 변이 7 모두 빨강(표지 확인).
+
 ## 회고
 
 후보 여섯, 승인 4 · 기각 2 · 넘김 0.
@@ -165,3 +174,5 @@ PR [#794](https://github.com/njh6803/agent-os/pull/794)를 base `dev`로 열었�
 ## 다음
 
 PR [#794](https://github.com/njh6803/agent-os/pull/794)를 병합한다. 병합 뒤 `tools/llm_local.py sweep`. 그 뒤 `answer-eval`에서 막힘이 없는 티켓은 04(단독 배포 compose와 모델 넷), 06(도구·글귀 검사와 반복), 08(멈춤·다시 돌리기), 13(평가 지우기)이다(05는 04가 먼저다). 지시문은 이 넷을 나란히 여는 묶음으로 내되, 내기 직전에 이미 도는 세션을 뺀다.
+
+PR 봇이 낸 것 가운데 뒤로 넘긴 일: 06이 검사 칸을 더할 때 `EvaluationItemRow`와 `EvaluationRun`의 검사 칸을 공용 모델로 모을지 본다. 화면 티켓이 응답을 읽기 전에 `EvaluationRun.item_id`(`item.id`와 같은 값)를 뺄지 정한다.

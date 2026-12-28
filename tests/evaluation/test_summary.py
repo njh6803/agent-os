@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import UTC, datetime
 from uuid import UUID
 
 import pytest
 
-from agent_os.evaluation.content import EvaluationItem, ExpectedEvidence
+from agent_os.evaluation.content import EvaluationItem, ExpectedEvidence, ReadingRule
 from agent_os.evaluation.reading import AttemptReading, SourceOutcome
 from agent_os.evaluation.store import StoredAttempt
 from agent_os.evaluation.summary import (
@@ -15,9 +16,18 @@ from agent_os.evaluation.summary import (
     SearchCountRow,
     check_outcome,
     search_count_rows,
+    summarize,
 )
 
 NOW = datetime(2026, 12, 27, tzinfo=UTC)
+READING = ReadingRule(
+    tool="search",
+    document="key",
+    text="text",
+    title="title",
+    updated_at="updated_at",
+    source_line="{제목}",
+)
 ITEM = EvaluationItem(
     id="a", request="질문", evidence=(ExpectedEvidence(document="a.docx", passage="구절"),)
 )
@@ -77,6 +87,16 @@ def test_문서_근거_검사는_검색_적중과_출처_적중이_둘_다여야
 ) -> None:
     read = AttemptReading(search=search, found=0 if search is None else 1, source=source)
     assert check_outcome(ITEM, _answered(read)) is outcome
+
+
+def test_답_없이_끝난_실행은_검색이_실패했어도_도구_실패에_세지_않는다() -> None:
+    # "도구 실패"는 검색이 실패한 채로 낸 답이다. 답이 없는 자리는 "실패"에서 센다
+    failed = replace(
+        _answered(AttemptReading(search=None, found=0, source="none")),
+        answered=False,
+        tool_failure=True,
+    )
+    assert summarize([ITEM], 1, READING, [failed]).tool_failures == 0
 
 
 def test_검색_횟수의_분포는_0회부터_세고_없는_횟수도_줄을_세운다() -> None:

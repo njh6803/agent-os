@@ -79,7 +79,7 @@ for size in (2000, 4000, 32000):
 EOF
 ```
 
-- **자리 사이를 가르는 글자가 없는 모양**(명세의 같은 절). 모양이 `{번호} {제목} {위치} (갱신일 {갱신일})`(공백은 지우고 대 보아 가르는 글자가 남지 않는다)이고 줄이 숫자만 이어지면, 250자는 0.06초, 500자는 0.4초에서 0.5초, 1,000자는 3초에서 4초였다(두 번 쳤다). 길이가 두 배면 일곱에서 여덟 배쯤 걸린다. `{번호}{제목}{위치}{갱신일}`은 1,000자에 8초였다(한 번).
+- **자리 사이를 가르는 글자가 없는 모양**(명세의 같은 절). 모양이 `{번호} {제목} {위치} (갱신일 {갱신일})`(공백은 지우고 대 보아 가르는 글자가 남지 않는다)이고 줄이 숫자만 이어지는 경우다. 판독을 정규식으로 하던 판(PR #794의 첫 커밋)은 250자에 0.06초, 500자에 0.4초에서 0.5초, 1,000자에 3초에서 4초였고(두 번 쳤다), 길이가 두 배면 일곱에서 여덟 배쯤 걸렸다. `{번호}{제목}{위치}{갱신일}`은 1,000자에 8초였다(한 번). 지금 판(닿을 수 있는 위치를 조각마다 옮긴다)은 아래 명령에서 두 모양 모두 2,000자에 0.01초가 안 된다.
 
 ```bash
 uv run python - <<'EOF'
@@ -87,9 +87,10 @@ import time
 from agent_os.evaluation.retrieval import Piece
 from agent_os.evaluation.source_lines import cited
 pieces = [Piece(document="a.docx", text="본문", title="제목", updated_at="2026-10-01")]
-for size in (250, 500, 1000):
-    begun = time.perf_counter()
-    cited("1" * size, pieces, "{번호} {제목} {위치} (갱신일 {갱신일})")
-    print(size, round(time.perf_counter() - begun, 2))
+for shape in ("{번호} {제목} {위치} (갱신일 {갱신일})", "{번호}{제목}{위치}{갱신일}"):
+    for size in (500, 1000, 2000):
+        begun = time.perf_counter()
+        cited("1" * size, pieces, shape)
+        print(shape, size, round(time.perf_counter() - begun, 4))
 EOF
 ```
