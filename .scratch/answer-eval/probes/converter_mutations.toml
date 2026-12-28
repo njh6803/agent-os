@@ -21,7 +21,10 @@ new = '''    repeated: list[str] = []'''
 name = "번호 없는 판정 기준 줄을 지나친다"
 tests = ["tests/tools/test_convert_public_docs.py"]
 expect = "red"
-expect_output = ["test_이미_있는_세트_파일이_요지를_잃게_하면_멈추고_그대로_둔다[번호가_없다]"]
+expect_output = [
+    "FAILED tests/tools/test_convert_public_docs.py::test_이미_있는_세트_파일이_요지를_잃게_하면_멈추고_그대로_둔다[번호가_없다]",
+    "Failed: DID NOT RAISE ConvertError",
+]
 
 [[mutation.edit]]
 file = "tools/convert_public_docs.py"

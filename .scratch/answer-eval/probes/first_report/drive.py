@@ -48,6 +48,7 @@ NETWORK = "ae05-agent-rag"
 MODEL = "claude-haiku-5-5"
 SET_NAME = "public-docs"
 ITEMS = 155
+INDEX_LIMIT_SECONDS = 7200
 
 OS_OVERRIDE = """\
 services:
@@ -246,6 +247,9 @@ def ingest(deployment: Deployment) -> None:
             print(f"올림 {number}/{len(documents)}", flush=True)
         statuses: dict[str, str] = {}
         while len(statuses) < len(jobs):
+            if time.monotonic() - started > INDEX_LIMIT_SECONDS:
+                waiting = [key for key, _ in jobs if key not in statuses]
+                sys.exit(f"색인이 {INDEX_LIMIT_SECONDS}초 안에 끝나지 않았다: {waiting}")
             time.sleep(20)
             for key, job in jobs:
                 if key in statuses:
@@ -262,15 +266,18 @@ def ingest(deployment: Deployment) -> None:
     for value in statuses.values():
         counts[value] = counts.get(value, 0) + 1
     print("문서 상태", counts)
-    for key, value in statuses.items():
-        if value != "indexed":
-            print("  색인 안 됨", value, key)
     result = {
         "documents": len(documents),
         "statuses": counts,
         "seconds": int(time.monotonic() - started),
     }
-    write(deployment.out / "ingest.json", json.dumps(result, ensure_ascii=False))
+    target = deployment.out / "ingest.json"
+    # 내용이 같은 문서를 다시 올리면 job 이 없다. 그때의 상태와 시간은 색인을 잰 값이 아니다.
+    if len(jobs) == len(documents) or not target.exists():
+        write(target, json.dumps(result, ensure_ascii=False))
+    failed = [(value, key) for key, value in statuses.items() if value != "indexed"]
+    if failed:
+        sys.exit(f"색인 안 된 문서: {failed}")
 
 
 def os_up(deployment: Deployment) -> None:
@@ -335,6 +342,8 @@ def evaluate(deployment: Deployment) -> None:
         {"name": SET_NAME, "items": checked["items"], "settings": checked["settings"]},
     )
     print("세트", created["id"], "판", created["version"], "항목", created["item_count"])
+    # 앞 평가를 끝까지 본 시각이 남아 있으면 `report` 가 그것으로 걸린 시간을 센다.
+    (deployment.out / "finished_at.txt").unlink(missing_ok=True)
     started = api.call(
         "POST",
         "/evaluations",
@@ -411,6 +420,7 @@ def report(deployment: Deployment, target: Path) -> int:
             and summary["slot_count"] == ITEMS
             and summary["finished_count"] == ITEMS
             and not summary["unread_pieces"]
+            and ingested["statuses"] == {"indexed": ingested["documents"]}
         )
         slot.mark(measured=measured, result=f"실패 {summary['failed_count']}")
     started = datetime.fromisoformat(summary["started_at"])

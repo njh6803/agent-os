@@ -91,3 +91,20 @@ open-session을 부른다 2026-12-28T21:39:55Z
 - `git fetch origin` 뒤 `git log --oneline HEAD..origin/dev`는 비었고, `uv run python tools/sibling_overlap.py`가 "번호 겹침 없음", "함께 고친 파일 없음"을 찍었다.
 - 티켓의 검증 칸을 채우고 `done`으로 바꿨다. answer-eval에는 열린 티켓이 남아 기능 계획의 `끝` 줄과 기능 단락은 적지 않았다. `tools/plan_table.py`를 돌렸다.
 - 올릴 때 운영자가 손댈 것은 없다고 보아 PR 제목에 느낌표를 붙이지 않는다. 커밋의 파일 목록과 `docs/constitution/operations.md`의 "느낌표의 기준"을 읽고 내린 판단이다. 배포 묶음에는 새 폴더와 파일 둘이 더해지고 안내 한 줄이 늘었다.
+
+### PR 직전 리뷰 (`coderabbit-review`)
+
+CodeRabbit CLI 0.7.5가 `--base origin/dev`로 끝까지 돌았다(서브에이전트의 보고: `review_completed`, `Seat: not assigned`, 파일 13개). 지적 5건이 모두 Minor였고 Critical·Major는 없었다.
+
+고친 것(서브에이전트가 유효로 가른 넷):
+
+- `first_report/drive.py`의 `ingest`: 색인에 실패한 문서가 있어도 정상 종료하던 것을 실패로 끝내게 하고, `report`의 측정 조건에 색인 상태를 더했다. 같은 내용을 다시 올릴 때 `ingest.json`이 빈 값으로 덮이던 것(서브에이전트의 관찰)도 막았다.
+- 같은 파일의 `evaluate`: 앞 평가의 `finished_at.txt`를 지우게 했다.
+- 같은 파일의 색인 대기 루프: 마감 7,200초를 뒀다(잰 색인 시간 1,932초의 네 배 가까운 값).
+- `converter_mutations.toml`의 둘째 변이: 표지를 `FAILED` 머리와 `DID NOT RAISE` 두 줄로 좁혔다.
+
+남긴 것: `watch`의 시간 초과를 실패로 바꾸라는 지적은 오탐이다(600초 상한 아래에서 나눠 보려는 단계이고, 끝나지 않으면 `finished_at.txt`가 생기지 않는다).
+
+고친 `drive.py`의 띄우는 단계는 다시 돌리지 않았다(실제 모델과 compose가 든다). `report` 단계만 앞 세션이 남긴 결과 폴더로 다시 돌려 "측정 1회차, 측정 아님 0회차"가 찍혔다.
+
+표지를 좁힌 둘째 변이를 조율 세션의 차례(07:37)에 `PYTHONUTF8=1 uv run python tools/mutate.py .scratch/answer-eval/probes/converter_mutations.toml 2`로 다시 돌렸다. 기준선은 23 passed였고 변이는 "기대 빨강, 결과 빨강"으로 찍혔다.
