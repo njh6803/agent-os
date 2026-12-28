@@ -15,7 +15,7 @@ PR #797(`chore/cloud-session-runs-precommit`)의 CI가 이 버그로 두 번 연
 
 ## 고친 것
 
-- `hooks/queries/conversation` 의 `useEarlierRuns` 에 `revalidateIfStale: false` 와 `revalidateOnMount: true`. 앞의 것은 보내기 뒤 채운 값을 그대로 쓰게 하고, 뒤의 것은 대화를 새로 열 때 읽게 한다(SWR 2.5.1 은 처음 붙을 때만 `revalidateOnMount` 를 보고, 떠 있는 채 열쇠가 바뀌면 `revalidateIfStale` 을 본다. 설치본 코드를 읽었다).
+- `hooks/queries/conversation` 의 `useEarlierRuns` 에 `revalidateIfStale: false` 와 `revalidateOnMount: true`. 앞의 것은 보내기 뒤 채운 값을 그대로 쓰게 하고, 뒤의 것은 대화를 새로 열 때 읽게 한다(SWR 2.5.1 은 이 훅에 처음 열쇠가 설 때 `revalidateOnMount` 를 보고, 그 뒤에 열쇠가 바뀌면 `revalidateIfStale` 을 본다. 설치본 코드를 읽었다. 새 대화의 첫 보내기는 앞의 것에 들지만 앞 실행이 없어 요청이 없다).
 - 시험: 보내기 뒤의 시험은 0.5초 기다린 뒤에 센다. "열어 본 대화를 다시 열면 앞 실행도 새로 읽는다"를 더했다.
 
 ## 셀프 리뷰 (`/code-review origin/dev`, 표준 축과 명세 축)
@@ -35,6 +35,14 @@ PR #797(`chore/cloud-session-runs-precommit`)의 CI가 이 버그로 두 번 연
 - 첫 커밋 시도는 두 검사가 빨갰다.
   - `pytest` 3개: 세션이 root 라 권한 시험 셋이 실패했다. PR #797 이 고치는 것이고 이 브랜치의 기준인 dev 에는 아직 없다. `SKIP` 은 쓰지 않고, 커밋 전체를 `unshare --user --map-user=1000 --map-group=1000` 안에서 root 가 아닌 계정으로 돌렸다(그 셋이 든 파일 묶음 126개 통과를 먼저 손으로 봤다).
   - `web-verify` 1개: `apps/widget` 의 `WidgetFailures.test.tsx` "띠의 숫자는 매초 줄고 …"가 `'1초'` 를 한 번 더 읽었다. 이 브랜치가 건드리지 않은 앱의 초 세기 시험이고, 전체 시험이 함께 도는 부하에서 났다. 다시 돌려 지나면 여기에만 적는다(받아들여 닫은 종류, 대기열 306). 같은 시험이 또 실패하면 `diagnosing-bugs` 로 가른다.
+
+## PR 직전 리뷰
+
+CodeRabbit CLI 가 이 클라우드 컨테이너에 없어 대체 둘을 돌렸다(`docs/constitution/operations.md` 리뷰 파이프라인).
+
+- `/security-review`(보안): 보고할 HIGH·MEDIUM 없음. 로그아웃·로그인·세션 만료의 이동이 `location.assign` 이라 메모리의 SWR 캐시가 버려지는 것까지 검토자가 코드로 읽었다.
+
+- `bug-perf-review`(버그·성능): Minor 1(유효, 고침). 훅 주석과 위 "고친 것"의 "처음 붙을 때"는 "처음 열쇠가 설 때"가 맞았다. 검토자가 설치본 SWR 로 갈래를 손으로 돌려 봤다.
 
 ## 회고
 

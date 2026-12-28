@@ -49,7 +49,7 @@ export function useEndRun(
  *
  * 두 옵션은 함께 있어야 한다. `revalidateIfStale` 을 켜 두면 SWR 은 `mutate` 로 채운 새 열쇠로 바뀔 때도 한 번 더 읽어 채운 뜻이
  * 없다. 끄기만 하면 대화를 다시 열어도 읽지 않아, 앞서 실패한 새로 고침이나 끊긴 고리가 남는다. 그래서 `revalidateOnMount` 로
- * 처음 붙을 때는 읽는다.
+ * 이 훅에 처음 열쇠가 설 때는 읽는다. 새 대화의 첫 보내기도 여기 들지만 앞 실행이 없어 요청은 나가지 않는다.
  */
 export function useEarlierRuns(
   previousRun: string | null | undefined,
