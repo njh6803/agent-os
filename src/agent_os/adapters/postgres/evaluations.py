@@ -60,9 +60,11 @@ _ATTEMPT: TypeAdapter[StoredAttempt] = TypeAdapter(StoredAttempt)
 
 
 type _SetQuery = Select[UUID, str, int, datetime, str]
+# 표를 통째로 고르는 질의라 열의 타입을 늘어놓지 않는다. 줄은 `_EVALUATION`이 검증한다.
+type _EvaluationQuery = Select[*tuple[object, ...]]
 
 
-def _evaluation_query(evaluation_id: UUID):
+def _evaluation_query(evaluation_id: UUID) -> _EvaluationQuery:
     return select(EVALUATIONS).where(EVALUATIONS.c.id == evaluation_id)
 
 

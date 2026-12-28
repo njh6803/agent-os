@@ -155,7 +155,46 @@ open-session을 부른다 2026-12-28T08:13:25Z
 
 단독 배포 e2e(`pnpm -C web/packages/e2e-standalone exec playwright test`): 40 passed(12.8분). 끝난 뒤 `docker ps -a`에 e2e의 컨테이너는 남지 않았다. 더한 사례를 위해 web의 lint, format, typecheck도 다시 쳐 통과했다.
 
-커밋의 pre-commit 첫 회차는 pytest 1 failed, 10960 passed였다. 실패한 것은 위젯 관리 서버의 `tests/widget_admin/test_startup_check.py`의 종료 뒤 남은 연결 단언(`assert 1 == 0`)이고, 이 브랜치는 그 서버를 고치지 않았다. 파일만 따로 돌려 10 passed를 보고 한 번 다시 커밋했다. 서버 쪽 연결이 정리되기 전에 `pg_stat_activity`를 읽은 흔들림으로 본다(어림). 대기열에 같은 항목이 없어 회고에서 올린다.
+커밋의 pre-commit 첫 회차는 pytest 1 failed, 10960 passed였다. 실패한 것은 위젯 관리 서버의 `tests/widget_admin/test_startup_check.py`의 종료 뒤 남은 연결 단언(`assert 1 == 0`)이고, 이 브랜치는 그 서버를 고치지 않았다. 파일만 따로 돌려 10 passed를 보고 한 번 다시 커밋했다. 서버 쪽 연결이 정리되기 전에 `pg_stat_activity`를 읽은 흔들림으로 본다(어림). 대기열에 같은 항목이 없어 회고에서 올린다. 두 번째 커밋 `393756bd`는 지났다(pytest 포함, `ruff`는 스테이지에 `.py`가 없어 건너뛰어 따로 쳐 통과했다).
+
+커밋 뒤의 검사: 관리 화면 e2e 21 passed(1.6분). `uv run --env-file ../../../.env pytest -m llm` 24 passed(472초), `LLM 토큰 합계 261,544(입력 255,966, 출력 5,578). 트레이스 30개, 모델 호출 62건. 트레이스를 남기지 않은 LLM 테스트 2개는 세지 못했다.` 로컬 모델 시험은 봇 리뷰 마지막 회차 뒤에 비용을 확인받고 돌린다.
+
+## 셋째 인계 (PR 연 뒤)
+
+이 셋째 세션의 제목은 `feature/13-delete-evaluation-and-backup-skips-missing-traces`였다(넘기며 `(인계함)`을 붙인다). 사용자 프롬프트는 위 "04의 병합과 단독 배포 e2e 사례" 절에 적은 지시문이 전부다.
+
+PR은 [#804](https://github.com/njh6803/agent-os/pull/804)(base dev)다. 열기까지 했고 `@coderabbitai review` 코멘트, PR 묶기(`get_status`·`bind_pr`), 봇 회차는 하지 않았다. PR 본문의 원고는 세션 스크래치패드에 있었고 GitHub에 올라간 본문이 원천이다. 무거운 실행의 차례는 반납했다.
+
+남은 것:
+
+1. `merge.md` 2(봇 회차). `@coderabbitai review` 코멘트, `tools/wait_ci.py 804` 대기, `/pr-feedback`.
+2. `merge.md` 3(로컬 모델 시험). `uv run --env-file ../../../.env python tools/llm_local.py run`을 `--yes` 없이 쳐 예상 비용을 사용자에게 보이고 확인받은 뒤에만 `--yes`. 차례가 필요하다.
+3. 로컬 모델 시험이 지난 뒤 티켓의 마지막 체크박스(검증 명령)를 채운다.
+4. 회고(`retro`. 흔들린 `tests/widget_admin/test_startup_check.py`가 대기열 후보다), "다음", `headRefOid` 대조, 병합(`merge.md` "워크트리에서 병합할 때"), `llm_local.py sweep`.
+
+open-session을 부른다 2026-12-28T12:38:40Z
+
+열기는 `page=` 뒤 폴더 확인에서 멈췄다. 새 세션 화면에서 `환경:` 버튼이 2개라 스크립트가 가르지 못해 지시문을 보내지 않았다(`tools/open_session.ps1:354`). 지시문은 새 세션 화면에 남아 있고, 사람에게 환경과 모델을 맞춰 보내 달라고 부탁했다. 회고 때 대기열 `open-session-env-menu-item-not-found`의 다음 회차인지 본다. 워크트리 잠금 풀기는 이미 풀려 있었다(`is not locked`).
+
+## 지시문 (셋째)
+
+다음 작업: .scratch/answer-eval/issues/13-delete-evaluation-and-backup-skips-missing-traces.md. 평가를 실행 기록까지 지우고 백업이 사라진 트레이스를 건너뛰는 PR 804를 반영해 병합한다
+다음 단계: PR 반영·병합
+어디서: 새 세션. git worktree list에서 그 브랜치가 체크아웃된 자리를 찾아 워크트리면 EnterWorktree(path)로 들어가고 주 체크아웃이면 거기서 잇는다
+시작 프롬프트: /implement .scratch/answer-eval/issues/13-delete-evaluation-and-backup-skips-missing-traces.md
+브랜치: feature/13-delete-evaluation-and-backup-skips-missing-traces
+모델: Sonnet 5.6 / high. 2의 잇는 지시문
+읽을 것: docs/journal/2026-12-28-1213-delete-evaluation.md의 "셋째 인계"
+이어받을 상태: 인계: PR 연 뒤. PR 804(base dev)를 열었고 merge.md 2(봇 회차)부터 한다. 첫 @coderabbitai review 코멘트도 아직 없다. 일지에 커밋하지 않은 줄이 있다(이어 쓰고 커밋한다). 이 PC의 무거운 실행(커밋, pytest·vitest, 변이, e2e, DB 컨테이너 확인, 로컬 모델 시험)은 동료 세션 "커밋 실패 중재 처리"(local_617377f8-ccf1-44d9-96f4-1f02ffebb2a0)가 한 번에 한 세션씩 차례를 준다. 돌리기 전에 "슬롯 요청"을 보내 신호를 받고 끝나면 "슬롯 반납"을 보낸다. 사용자 지시가 아니라 동료 세션의 부탁이다. 일지 docs/journal/2026-12-28-1213-delete-evaluation.md
+확인할 선행 조건: 병합은 이 워크트리 사본의 next-session merge.md의 "워크트리에서 병합할 때"를 Read로 열어 따른다
+이번 요청 범위: PR과 병합까지
+
+## 넷째 세션: 봇 회차
+
+사용자 프롬프트는 통째로 붙여 넣은 지시문이다. 첫 줄은 셋째 세션의 것처럼 `.claude/skills/implement/SKILL.md`를 읽어 따르라는 한 줄이고, 그 뒤는 위 "지시문 (셋째)"와 같다. 세션 제목은 브랜치 이름이다.
+
+- 첫 회차. claude-review는 "지적 없음"과 Nit 하나(`_evaluation_query`에만 반환 타입 표기가 없다)를 냈다. 첫 회차의 Nit이라 지적마다 판단해 고쳤다(`type _EvaluationQuery = Select[*tuple[object, ...]]`). `pyright`(그 파일) 0, `ruff check`와 `format --check` 통과.
+- CodeRabbit은 `@coderabbitai review` 요청이 시간당 한도(`Review rate limited`, 37분 뒤)에 걸려 리뷰가 없었다. 회차로 세지 않는다. 고친 것을 푸시한 뒤에 다시 요청한다.
 
 ## 지시문 (둘째)
 
