@@ -2200,11 +2200,13 @@ BACKUP_CONFLICTS = {
 }
 # 평가 세트 경로 셋도 409 를 낸다(answer-eval 티켓 01). 같은 이름의 세트, 다른 사람이 먼저 한 저장,
 # 돌린 평가가 있는 세트의 지우기다. 평가 시작도 낸다(티켓 02). 꺼진 에이전트나 모델 따위다.
+# 평가 지우기도 낸다(티켓 13). 끝나지도 중단되지도 않은 평가다.
 EVALUATION_CONFLICTS = {
     ("/evaluation-sets", "post"),
     ("/evaluation-sets/{set_id}", "put"),
     ("/evaluation-sets/{set_id}", "delete"),
     ("/evaluations", "post"),
+    ("/evaluations/{evaluation_id}", "delete"),
 }
 ADMIN_CONFLICTS = ACCOUNT_CONFLICTS | BACKUP_CONFLICTS | EVALUATION_CONFLICTS
 

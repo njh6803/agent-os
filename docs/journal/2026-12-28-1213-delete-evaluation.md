@@ -1,0 +1,118 @@
+# 평가 지우기와 백업의 건너뛰기 (answer-eval 13)
+
+브랜치 `feature/13-delete-evaluation-and-backup-skips-missing-traces`, 기준 `origin/dev`. 첫 세션의 제목은 브랜치 이름이었다.
+
+## 사용자 프롬프트
+
+첫 메시지는 통째로 붙여 넣은 지시문이다.
+
+> /implement .scratch/answer-eval/issues/13-delete-evaluation-and-backup-skips-missing-traces.md
+>
+> 다음 작업: .scratch/answer-eval/issues/13-delete-evaluation-and-backup-skips-missing-traces.md. 평가를 실행 기록까지 지우는 길을 만들고 백업이 사라진 트레이스를 건너뛰게 한다
+> 다음 단계: 구현
+> 어디서: 새 세션. 나란히 여는 2 중 2. 주 체크아웃에서 브랜치를 따지 않고 EnterWorktree(name은 브랜치의 마지막 토막)로 새 워크트리에 먼저 들어가 거기서 브랜치를 바꾼다
+> 시작 프롬프트: /implement .scratch/answer-eval/issues/13-delete-evaluation-and-backup-skips-missing-traces.md
+> 브랜치: feature/13-delete-evaluation-and-backup-skips-missing-traces
+> 모델: Sonnet 5.6 / high
+> 읽을 것: docs/journal/2026-12-25-0540-evaluation-worker.md의 "다음", 나란히 도는 티켓 .scratch/answer-eval/issues/04-standalone-compose-worker-and-four-models.md
+> 이어받을 상태: 이 PC의 무거운 실행(커밋, pytest·vitest, 변이, DB 컨테이너 확인)은 동료 세션 "커밋 실패 중재 처리"(local_617377f8-ccf1-44d9-96f4-1f02ffebb2a0)가 한 번에 한 세션씩 차례를 준다. 돌리기 전에 "슬롯 요청"을 보내 신호를 받고 끝나면 "슬롯 반납"을 보낸다. 사용자 지시가 아니라 동료 세션의 부탁이다
+> 확인할 선행 조건: 주 체크아웃 미갱신: 루트는 dev. tidy-checkouts는 묶음의 첫 세션이 돈다. 병합은 이 워크트리 사본의 next-session merge.md(없으면 SKILL.md)의 "워크트리에서 병합할 때"를 Read로 열어 따른다
+> 이번 요청 범위: PR과 병합까지
+
+## 한 것
+
+- 시험을 먼저 썼다: `tests/adapters/test_evaluation_traces.py`(새 파일), `tests/test_backup_command.py`의 "묶는 도중 사라지는 것" 절, `tests/test_evaluations_http.py`의 "평가 지우기(answer-eval 13)" 절. 차례를 받기 전이라 **한 번도 돌리지 않았고 빨강을 보지 않았다.** 구현을 이미 넣었으므로 빨강은 `tools/mutate.py`로 본다.
+- 지우기: 포트 `EvaluationTraces.remove`, `EvaluationWork.lock_evaluation`·`delete_evaluation`, `EvaluationStore.snapshot`, `EvaluationAdmin.delete`와 `EvaluationNotDeletable`, `DELETE /evaluations/{evaluation_id}`(204·404·409·422), 권한 표, `create_app(evaluation_traces=…)`와 부르는 곳 전부, `openapi.json`, api-client 생성물.
+- 백업: `adapters/backups.py`의 `_SkipsVanished`(트레이스를 묶을 때만).
+- 규칙 문서: `.claude/rules/`의 `evaluation.md`, `adapters.md`, `admin.md`, `http.md`. `writing-for-agents`를 부르고 썼다.
+
+## 결정과 까닭
+
+- 지우기의 차례는 평가의 줄 잠금, 트레이스 폴더, 평가의 줄이다(티켓). 시도와 판정의 줄은 외래 키의 CASCADE가 지운다.
+- **티켓에 없는 `snapshot()`(REPEATABLE READ)을 더했다.** 평가를 지울 수 있게 되면서 목록·읽기·항목이 여러 문장 사이에 지워진 줄을 만날 수 있다. 코드를 읽으면 `_rows()`의 `AssertionError("평가가 있는 세트는 지워지지 않는다")`와 `items()`의 것이 그때 500이 된다. 시험 `test_읽는_사이에_평가와_세트가_지워져도_한_시점의_값으로_답한다`가 본다.
+- 폴더 지우기는 `is_junction` → `rmdir`, `is_symlink` → `unlink`, 있으면 `shutil.rmtree`다. 도중 오류는 삼키지 않는다. 윈도에서 백업이 파일을 연 때 지우면 `PermissionError`(500)가 나고 평가가 남아 다시 지우면 될 것으로 본다(코드를 읽은 어림, 재지 않았다. 배포는 리눅스다).
+- 묶는 폴더 자체가 없으면 지금처럼 실패다.
+- 티켓 08(재개·재시도)과 11(사람의 판정)은 병합 전이라 겹치는 경우의 시험은 그쪽이 더한다. 04의 병합 여부는 PR·병합 전에 다시 보고, 병합됐으면 단독 배포 e2e 사례를 여기서 더한다.
+
+## 고친 것
+
+- 첫 린트에서 주석 줄 너비(ruff는 한글을 폭 2로 센다)와 `_SkipsVanished.add`의 불린 자리 인자(FBT)가 걸려 `@override`를 달았다.
+
+## 셀프 리뷰 (둘째 세션, 고정점 `origin/dev` edd2de47, 미커밋과 미추적 포함)
+
+표준 축은 Critical 0, Major 1, Minor 4, Nit 4였고 명세 축은 제품 동작의 누락과 틀린 구현이 없었다.
+
+고친 것:
+
+- 불린 플래그 둘을 없앴다. `_pack`은 `skip_vanished` 대신 묶음 클래스(`kind`)를 받고, 평가 줄을 읽는 `_evaluation_row`는 `lock` 대신 질의를 받는다.
+- 422 시험이 까닭(`path.evaluation_id`)까지 보고, parametrize 이름을 `route`로 바꿨다.
+- 시험 목록 셋에 지우기의 줄을 더했다: `_GATED`, `EVALUATION_CONFLICTS`, `test_permissions`의 권한 표. 앞의 둘은 그대로였으면 전수 검사가 빨갰을 것이다(코드를 읽은 것이고 고치기 전에 돌려 보지는 않았다).
+- 묶는 폴더 자체가 사라진 것은 건너뛰지 않는다는 시험(`traces_root`)을 더했다.
+- 잔존을 고쳤다: `README.md`의 두 줄, `admin/http.py`의 409 목록.
+- `.claude/rules/evaluation.md`의 문장 둘을 좁혔다. "여러 문장 읽기는 모두 `snapshot()`"은 평가 세트의 읽기(없는 줄을 404로 답한다)에서 거짓이었고, "시도나 판정을 적는 길도 같다"는 `worker/runner.py`가 반례였다(둘 다 코드를 읽은 것이다).
+- `_SkipsVanished`의 독스트링과 `evaluation_traces.py`의 취소 주석을 조건까지 맞게 고쳤다.
+
+남긴 것: 없다.
+
+PR 직전 리뷰에 밀 주장(반영으로 새로 쓴 사실 문장):
+
+- `evaluation.md`: "끝났거나 중단된 평가를 지우거나 바꾸는 길은 평가의 줄을 잠근 뒤에 상태를 본다(`lock_evaluation`). 그런 평가에 시도나 사람의 판정을 적는 길도 같다."
+- `evaluation.md`: "여러 문장으로 응답을 짓는 읽기 가운데 앞에서 읽은 줄이 그대로 있다고 믿는 것(평가의 목록·읽기·항목·실행 하나)은 `snapshot()`을 연다. … 평가 세트의 읽기는 없는 줄을 404로 답해 `transaction()`이다."
+- `jsonl.py`: "있는지 본 뒤에 지워진 것은 손상이 아니라 부재다(평가를 지우면 실행 기록도 지워진다)"
+- `_SkipsVanished`: "폴더는 자식마다 `add`를 다시 부르므로 사라진 그 자리만 빠지고 이미 담은 것은 남는다. 폴더를 적은 뒤 안의 목록을 읽기 전에 사라지면 빈 폴더로 남는다. 묶는 폴더 자체를 적거나 그 목록을 읽을 때 없는 것과 사라진 것이 아닌 오류(권한 없음 따위)는 그대로 올린다."
+- `evaluation_traces.py`: "anyio의 취소 범위에서 온 취소는 지우던 일이 끝난 뒤에 올라온다(`run_sync`의 기본값). 그 취소에는 평가의 줄 잠금이 풀린 뒤에 지우기가 남지 않는다"
+
+## 선택 시험 (차례를 받아 돌렸다)
+
+- 첫 회차(`test_evaluation_traces`, `test_backup_command`, `test_evaluations_http`, `test_permissions`, `test_operator_accounts_on_runs`): 150 통과, 1 실패. `test_묶는_도중_사라진_트레이스_파일과_폴더는…`이 윈도에서 `write_text`가 쓴 `\r\n` 때문에 실패했다. 시험 도우미 `_bundled`가 줄 끝을 맞추게 고쳤고 단언은 그대로다. 그 전에 한 번도 돌리지 않은 시험이라 시험의 전제 오류였다. 리눅스 CI에서는 지났을 것으로 본다(어림).
+- 둘째 회차(`test_backup_command`, `channel/http/test_router`, `test_server`, `test_evaluation_sets_http`): 559 통과.
+- 그 뒤 리뷰 반영에서 고친 것은 다시 정적 검사만 돌렸다: `pyright` 0, `ruff check`와 `format --check` 통과, `lint-imports` 12 지킴, `check_type_escapes` 종료 0.
+
+## 변이 확인 (차례를 받아 돌렸다)
+
+리뷰를 반영한 코드에서 `test_evaluations_http`를 다시 돌려 27개가 통과했다. 이어 `tools/mutate.py`로 변이 아홉을 돌렸고, 도구가 아홉 모두 "기대 빨강, 결과 빨강"을 찍었다. 변이는 다음과 같다. 표는 세션 스크래치패드에 두었고 커밋하지 않았다.
+
+- 트레이스를 묶을 때 `_SkipsVanished`를 쓰지 않는다
+- 묶는 폴더 자체가 없어도 건너뛴다
+- 지우기에서 상태를 보지 않는다
+- 지우기에서 줄을 잠그지 않고 읽는다(`find_evaluation`)
+- 트레이스 폴더를 지우지 않는다
+- 평가의 목록, 읽기, 항목을 각각 `snapshot()` 대신 `transaction()`으로 연다(셋)
+- 폴더 자리의 정션을 가리지 않는다
+
+## 규칙 문서의 카나리아
+
+바꾼 규칙 넷마다 그 파일을 원천으로 든 명세 하나(`.scratch/answer-eval/probes/canary/`의 `evaluation_rule_layer`, `admin_rule_evaluation_run_routes`, `adapters_rule_evaluation_store`, `http_rule_evaluation_permission`)의 질문을 새 문장까지 넓히고 `tools/canary.py`로 돌렸다(claude 2.1.325). 넷 모두 러너가 "통과 4 · 실패 0"을 찍었다. 결과는 각 명세의 `# 최신 결과:` 줄에 적었다.
+
+## 기준 브랜치 병합 (커밋 전)
+
+커밋 차례를 받았을 때 `origin/dev`에 answer-eval 03, portal-login 01, admin-login 15, deploy-package 명세가 들어와 있었다. 커밋한 뒤 병합하면 전체 pre-commit을 두 번 돌려야 해서, 차례를 돌려주고 먼저 합쳤다(`git stash push -u` → `merge --ff-only` → `stash apply`). 그 뒤 들어온 deploy-package 티켓(문서만)까지 앞당겼다. 차례를 다시 받았을 때 #797(하네스, 클라우드 세션의 커밋 전 검사)이 들어와 같은 길로 앞당겼고, 겹친 파일은 `README.md` 하나이며 자동 병합됐다.
+
+- 글자 충돌 7파일. 충돌 표시 없이 생긴 것도 있었다. 03도 `create_app`에 `evaluation_traces`를, `EvaluationAdmin`에 `traces`를, 시험에 `UnusedEvaluationTraces`를 더해서 양쪽이 모두 남았다(`pyright` 41건). 03의 것을 남기고 가짜에 `remove`만 더했다.
+- 03의 `read_run`이 `transaction()`이라, 읽는 사이에 평가와 세트가 지워지면 `_version_of`의 `AssertionError`로 500이 된다(코드를 읽은 것). `snapshot()`으로 바꾸고 `읽는_사이에` 시험에 "run" 갈래를 더했다.
+- `JsonlTrace.read`가 있는지 본 뒤 지워진 파일을 손상으로 읽었다. `FileNotFoundError`를 부재로 바꾸고 `tests/adapters/test_jsonl.py`에 시험을 더했다. 두 수정은 `tools/mutate.py`의 변이 둘로 봤고 둘 다 빨강이었다. `read_run`을 `transaction()`으로 되돌리면 "run" 갈래가 `500 != 404`로 실패하고, `FileNotFoundError` 갈래를 지우면 새 `test_jsonl` 시험이 실패했다. 첫 변이는 도구가 "어긋남"으로 냈다. 표지로 고른 서버 쪽 단언 글이 출력에 실리지 않은 탓이고, 빨개진 까닭(500)은 출력에서 확인해 다시 돌리지 않았다.
+- `admin.md`의 평가 경로는 여섯이 됐다. 카나리아 둘(`admin_rule_evaluation_run_routes`, `evaluation_rule_layer`)은 질문을 합쳐 다시 돌렸고 러너가 둘 다 "통과 4 · 실패 0"을 찍었다(HEAD 69fcb271 위의 작업 트리).
+- 정적 검사: `pyright` 0, `ruff check`와 `format --check` 통과, `lint-imports` 12 지킴, `check_type_escapes` 통과. `export_openapi.py`와 `generate:api-client`를 다시 돌려도 병합 결과와 같았다.
+
+## 검사
+
+- 초록: `ruff format`, `ruff check .`, `pyright`(0), `lint-imports`(12), `tools/check_type_escapes.py`. `tools/export_openapi.py`와 `pnpm -C web generate:api-client`를 돌렸다(`.venv`와 `web/node_modules`는 이 워크트리에 깔려 있다).
+- 첫 세션이 끝날 때 아직: pytest 전체, `pnpm -C web verify`, 관리 화면 e2e(서버 라우트를 건드렸다), `-m llm`, 로컬 모델 시험(비용을 보이고 확인받은 뒤, 봇 리뷰 마지막 회차 뒤). 새 규칙 문장의 확인은 아래 "규칙 문서의 카나리아"에서 마쳤다.
+- "슬롯 요청"을 한 번 보냈고 신호를 받기 전에 넘긴다(취소를 보낸다). 새 세션이 다시 요청한다.
+
+## 인계
+
+open-session을 부른다 2026-12-28T03:14:47Z
+
+## 지시문
+
+다음 작업: .scratch/answer-eval/issues/13-delete-evaluation-and-backup-skips-missing-traces.md. 평가를 실행 기록까지 지우는 길을 만들고 백업이 사라진 트레이스를 건너뛰게 한다
+다음 단계: 구현
+어디서: 새 세션. git worktree list에서 그 브랜치가 체크아웃된 자리를 찾아 워크트리면 EnterWorktree(path)로 들어가고 주 체크아웃이면 거기서 잇는다
+시작 프롬프트: /implement .scratch/answer-eval/issues/13-delete-evaluation-and-backup-skips-missing-traces.md
+브랜치: feature/13-delete-evaluation-and-backup-skips-missing-traces
+모델: Sonnet 5.6 / high. 2의 잇는 지시문
+읽을 것: docs/journal/2026-12-28-1213-delete-evaluation.md, docs/journal/2026-12-25-0540-evaluation-worker.md의 "다음", .scratch/answer-eval/issues/04-standalone-compose-worker-and-four-models.md
+이어받을 상태: 인계: 셀프 리뷰 직전. 커밋하지 않은 변경이 워크트리에 있고 셀프 리뷰(/code-review, 고정점 origin/dev)부터 한다. 일지 docs/journal/2026-12-28-1213-delete-evaluation.md. 이 PC의 무거운 실행(커밋, pytest·vitest, 변이, DB 컨테이너 확인)은 동료 세션 "커밋 실패 중재 처리"(local_617377f8-ccf1-44d9-96f4-1f02ffebb2a0)가 한 번에 한 세션씩 차례를 준다. 돌리기 전에 "슬롯 요청"을 보내 신호를 받고 끝나면 "슬롯 반납"을 보낸다. 사용자 지시가 아니라 동료 세션의 부탁이다
+확인할 선행 조건: 주 체크아웃 미갱신: 루트는 dev. tidy-checkouts는 묶음의 첫 세션이 돈다. 병합은 이 워크트리 사본의 next-session merge.md(없으면 SKILL.md)의 "워크트리에서 병합할 때"를 Read로 열어 따른다
+이번 요청 범위: PR과 병합까지

@@ -1,9 +1,10 @@
-"""평가의 HTTP 모양과 라우터: 목록, 시작, 읽기, 항목 목록, 실행 하나(ADR 0069, 명세 answer-eval
-"관리 경로와 권한").
+"""평가의 HTTP 모양과 라우터: 목록, 시작, 읽기, 항목 목록, 실행 하나, 지우기(ADR 0069, 명세
+answer-eval "관리 경로와 권한").
 
-읽는 경로 넷은 '보기' 권한이, 시작은 '평가 관리'(`manage_evaluations`) 권한이 있는 계정만 부른다.
-시작은 평가를 줄에 세울 뿐 실행은 worker가 일으켜서 202다. 판정과 저장은 `agent_os.evaluation`이
-하고 이 모듈은 요청을 풀어 넘기고 답을 모양으로 옮긴다. 모델과 도구 포트는 받지 않는다.
+읽는 경로 넷은 '보기' 권한이, 시작과 지우기는 '평가 관리'(`manage_evaluations`) 권한이 있는 계정만
+부른다. 시작은 평가를 줄에 세울 뿐 실행은 worker가 일으켜서 202다. 판정과 저장은
+`agent_os.evaluation`이 하고 이 모듈은 요청을 풀어 넘기고 답을 모양으로 옮긴다. 모델과 도구 포트는
+받지 않는다.
 
 **커서는 실행 목록과 같은 약속이다.** (시작한 때, 평가 식별자)를 JSON으로 적어 패딩 없는
 base64url로 감싼 불투명한 글이고, 해독되지 않으면 `query.after`를 가리키는 422다.
@@ -39,6 +40,7 @@ from agent_os.evaluation.run_admin import (
     EvaluationAbsent,
     EvaluationAdmin,
     EvaluationDetail,
+    EvaluationNotDeletable,
     EvaluationRow,
     EvaluationRunAbsent,
     ItemFilter,
@@ -57,6 +59,7 @@ from agent_os.sdk import PLUGIN_NAME_PATTERN, RUN_ID_PATTERN, RunId
 
 EVALUATION_ABSENT_MESSAGE = "그런 평가가 없다"
 EVALUATION_RUN_ABSENT_MESSAGE = "이 평가에 그런 실행이 없다"
+EVALUATION_NOT_DELETABLE_MESSAGE = "끝났거나 중단된 평가만 지울 수 있다"
 MAX_MODEL_CARD_LENGTH = 200
 # 판 번호 칸은 32비트 정수다
 _MAX_VERSION_NUMBER = 2**31 - 1
@@ -438,6 +441,27 @@ def evaluations_router(*, admin: EvaluationAdmin) -> APIRouter:
             return _evaluation(await admin.read(evaluation_id))
         except EvaluationAbsent:
             raise HTTPException(status_code=404, detail=EVALUATION_ABSENT_MESSAGE) from None
+
+    @router.delete(
+        "/evaluations/{evaluation_id}",
+        status_code=204,
+        operation_id="delete_evaluation",
+        responses=documented_errors(
+            401,
+            403,
+            404,
+            409,
+            422,
+            descriptions={409: "기다리는 중이거나 도는 중이거나 중지하는 중인 평가다"},
+        ),
+    )
+    async def delete_evaluation(evaluation_id: UUID) -> None:
+        try:
+            await admin.delete(evaluation_id)
+        except EvaluationAbsent:
+            raise HTTPException(status_code=404, detail=EVALUATION_ABSENT_MESSAGE) from None
+        except EvaluationNotDeletable:
+            raise HTTPException(status_code=409, detail=EVALUATION_NOT_DELETABLE_MESSAGE) from None
 
     @router.get(
         "/evaluations/{evaluation_id}/items",

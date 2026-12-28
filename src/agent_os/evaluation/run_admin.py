@@ -1,5 +1,8 @@
-"""평가를 시작하고 읽는 일(명세 "관리 경로와 권한", "상태와 차례"). HTTP 모양은
-`agent_os.admin.evaluations`가 갖는다.
+"""평가를 시작하고 읽고 지우는 일(명세 "관리 경로와 권한", "상태와 차례", "지우기와 백업"). HTTP
+모양은 `agent_os.admin.evaluations`가 갖는다.
+
+지우기는 평가의 줄을 잠근 채 트레이스를 지운 뒤 줄을 지운다. 트레이스를 지운 뒤에 죽으면 목록에
+평가가 남고 다시 지울 수 있다. 여러 문장으로 응답을 짓는 읽기는 한 시점(`snapshot`)을 본다.
 
 시작은 실행을 일으키지 않고 줄에 세울 뿐이다. 에이전트와 그 모델, 연결, 스킬이 있는지와 켜졌는지는
 core의 공개 포트를 읽어 본다(core는 고치지 않는다, ADR 0069). 깨진 구성은 그것을 읽는 차례에
@@ -46,6 +49,7 @@ from agent_os.sdk import PluginKind, PluginManifest, PluginName, RunId
 
 _FIRST_ROUNDS = 1
 _FIRST_PASS = 1
+_DELETABLE: frozenset[EvaluationState] = frozenset({"finished", "interrupted"})
 _DENIED: TypeAdapter[dict[str, int]] = TypeAdapter(dict[str, int])
 
 type ItemFilter = Literal["all", "finished", "remaining", "failed", "unexpected"]
@@ -57,6 +61,10 @@ class EvaluationAbsent(Exception):
 
 class EvaluationRunAbsent(Exception):
     """그 평가에 그런 실행이 없다."""
+
+
+class EvaluationNotDeletable(Exception):
+    """끝났거나 중단된 평가만 지운다. 기다리는 중, 도는 중, 중지하는 중인 평가는 지우지 않는다."""
 
 
 class StartTargetAbsent(Exception):
@@ -324,7 +332,7 @@ class EvaluationAdmin:
         self, *, after: tuple[datetime, UUID] | None, limit: int, set_id: UUID | None
     ) -> EvaluationListing:
         """도는 것과 기다리는 것은 도는 차례로 모두, 나머지는 최근에 시작한 것부터 한 쪽이다."""
-        async with self._store.transaction() as work:
+        async with self._store.snapshot() as work:
             everything = await work.list_evaluations(None)
             order = in_run_order(everything)
             ahead = {one.id: index for index, one in enumerate(order)}
@@ -345,8 +353,7 @@ class EvaluationAdmin:
             )
 
     async def read(self, evaluation_id: UUID) -> EvaluationDetail:
-        async with self._store.transaction() as work:
-            # 상태와 차례를 두 문장으로 읽으면 그 사이의 worker 커밋이 서로 어긋난 값을 만든다
+        async with self._store.snapshot() as work:
             everything = await work.list_evaluations(None)
             record = next((one for one in everything if one.id == evaluation_id), None)
             if record is None:
@@ -364,8 +371,19 @@ class EvaluationAdmin:
             unread_pieces=unread_pieces(attempts),
         )
 
-    async def items(self, evaluation_id: UUID, show: ItemFilter) -> ItemsPage:
+    async def delete(self, evaluation_id: UUID) -> None:
+        """끝났거나 중단된 평가를 실행 기록까지 지운다. 상태는 줄을 잠근 뒤에 본다."""
         async with self._store.transaction() as work:
+            record = await work.lock_evaluation(evaluation_id)
+            if record is None:
+                raise EvaluationAbsent
+            if record.state not in _DELETABLE:
+                raise EvaluationNotDeletable
+            await self._traces.remove(evaluation_id)
+            await work.delete_evaluation(evaluation_id)
+
+    async def items(self, evaluation_id: UUID, show: ItemFilter) -> ItemsPage:
+        async with self._store.snapshot() as work:
             record = await work.find_evaluation(evaluation_id)
             if record is None:
                 raise EvaluationAbsent
@@ -398,7 +416,7 @@ class EvaluationAdmin:
 
     async def read_run(self, evaluation_id: UUID, run_id: RunId) -> RunView:
         """그 실행이 그 평가의 시도인지를 표에서 먼저 보고, 맞을 때만 평가의 트레이스를 연다."""
-        async with self._store.transaction() as work:
+        async with self._store.snapshot() as work:
             record = await work.find_evaluation(evaluation_id)
             if record is None:
                 raise EvaluationAbsent
