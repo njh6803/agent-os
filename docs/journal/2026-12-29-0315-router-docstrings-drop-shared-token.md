@@ -85,3 +85,33 @@ PR 직전 리뷰에 밀 주장으로 넘길, 이 변경이 새로 쓴 문장은 
 
 - `-m llm`과 `llm_local`(로컬 모델 시험). 두 시험의 계기와 병합 조건은 경로로 정해져 있어 `channel/`을 고친 이 PR도 범위에 든다. 이 컨테이너에는 `.env`가 없어 모델 키(`ANTHROPIC_API_KEY`)와 서버를 빌리는 키(`RUNPOD_API_KEY`)를 줄 수 없다. 바뀐 것이 독스트링뿐이라는 것은 위 "확인"의 구문 나무 비교로 봤다.
 - 주석만 고친 앞 선례(일지 `2026-12-15-2104-compose-and-proxy-widget-admin-ui-port.md`)는 예상 비용(어림 30분 $0.27~$0.59)을 사용자에게 보이고 건너뛸지 물었다. 이 PR도 병합 전에 사용자가 정한다. 병합은 이번 요청에 없다.
+
+## 커밋
+
+첫 커밋 `a8b763d6`(독스트링, 티켓, 일지)의 pre-commit이 종료 0이었다. 러너의 검사 열이 모두 `Passed`다(998.89초). 걸린 시간은 pytest 998.4초, web-verify 460.8초, pyright 63.4초, run-hooks 29.1초이고 나머지는 11초 아래다. 커밋에 든 파일이 없어 `Skipped`인 것은 카나리아 명세와 헌법 판 둘이다.
+
+이 커밋이 도는 동안 턴을 끝내자, 세션의 Stop 훅이 커밋하지 않은 변경이 있으니 커밋하고 푸시하라고 알렸다. 커밋이 이미 돌고 있어 새로 치지 않고 끝나기를 기다렸다.
+
+## PR 직전 리뷰
+
+`coderabbit` CLI가 이 컨테이너에 없어(`which coderabbit`이 종료 1) 대체 둘을 돌렸다. 커밋 `a8b763d6` 위에서였고, 그때 `origin/dev`는 `b496edf6` 그대로라 합칠 것이 없었다.
+
+- 버그·성능(`bug-perf-review` 서브에이전트): 기준 `b496edf6`, 파일 3개, 호출 29번, 이슈 없음(유효 0, 보류 0, 오탐 0). 위의 밀 주장을 모두 근거와 대 봤다. `_account_of`를 불러, 로그인이 없거나 타입이 다르면 `None`이고 로그인이 있으면 이름이 나오는 것을 봤다고 했다. 로그인 없는 요청은 시작, 이어 가기, 결정 셋 모두 권한 검사에서 `LookupError`로 멈췄다. 일지의 수치(파일 386개, 33자리에서 31자리, 시험 수)도 맞다고 했다. 고친 것은 없다.
+- 보안(내장 `/security-review`): 발견 없음(HIGH 0, MEDIUM 0). 이 클론에는 `origin/HEAD`가 없어 먼저 `git remote set-head origin dev`를 쳤다. 변경을 처음 보는 서브에이전트가 가짜 포트를 넣은 앱에 요청을 보내 봤다. 맞는 쿠키만 200이었고, 옛 토큰 꼴의 머리와 `Authorization`에 실은 맞는 JWT는 401이었다. 인증 미들웨어를 뺀 앱과 `/runs`를 `PUBLIC_PATHS`에 잘못 넣은 앱에서는 시작, 이어 가기, 결정이 모두 500이었고 `_account_of`는 불리지 않았다. "운영자 채널에서 없음은 조립의 결함이다"가 맞다는 근거다. 고친 것은 없다.
+
+## 회고
+
+후보 여섯을 냈다. 승인 셋, 넘김 하나, 기각 둘이다. 만료할 항목은 없었다(`uv run python tools/queue_open_rows.py`).
+
+- **승인, 회차로 세는 것: 없앤 말이 코드의 설명 글에 남아 병합됐다.** 공유 토큰을 걷은 티켓(admin-login 13)이 남은 글을 찾은 낱말에 "공유 토큰"이 없었고, 두 자리는 그 말이 줄바꿈으로 갈려 한 줄 grep에도 걸리지 않는다. 대기열 420에 29회차를 더했다.
+- **승인, 고침: 클라우드 세션의 클론에 `origin/HEAD`가 없다.** `/security-review`를 부르기 전에 `git remote set-head origin dev`를 손으로 쳤다. 시작 훅을 고치는 일이라 이 PR에 싣지 않고 대기열 `cloud-session-clone-has-no-origin-head`에 3회차를 더했다.
+- **승인, 회차로 세는 것: 새 티켓에 앞 티켓의 경로를 적지 않았다.** 셀프 리뷰 표준 축이 Minor로 잡았다. 같은 일을 다룬 항목이 없어 `new-ticket-omits-previous-ticket-path`를 새로 썼다(1회차).
+- **넘김(게이트에 예외를 두는 것): 주석과 독스트링만 고친 PR도 로컬 모델 시험의 병합 조건에 걸려 사용자에게 묻게 된다.** 앞에도 두 번 있었다. 한 번은 사용자가 돌리기를 골랐고(일지 `2026-11-28-0125-build-closes-frame-ancestors-and-start-fills-them.md`), 한 번은 건너뛰기를 골랐다(일지 `2026-12-15-2104-compose-and-proxy-widget-admin-ui-port.md`). 예외를 둘지는 이 세션이 정하지 않고 PR을 연 뒤의 보고에서 사용자에게 알린다.
+- **기각: 이 세션의 명령 실수 셋.** 환경 변수 `UV_NATIVE_TLS`를 빈 값으로 바꿔 `uv`가 뜨지 못했고(검사 다섯이 모두 종료 2), 커밋이 끝나기를 기다린 `pgrep -f`가 자기 명령의 글을 찾아 시간 제한까지 돌았고, `rev`를 쓴 명령이 2분 넘게 끝나지 않아 멈췄다(까닭은 보지 않았다). 모두 그 자리에서 알아챘고 결과에 남은 것이 없다.
+- **기각: 커밋이 백그라운드로 도는 동안 Stop 훅이 커밋하라고 알린다.** 이 저장소의 `.claude/settings.json`에 없는 훅이라 여기서 고칠 자리가 없다.
+
+## 다음
+
+- 이 PR의 병합 전에 사용자가 정할 것: `-m llm`과 `llm_local`을 돌릴지 건너뛸지(위 "돌리지 않은 것").
+- 이 PR의 범위 밖에서 본 것: 관리 화면에서 없어진 토큰 입력을 아직 말하는 글이 `web/packages/ui`에 남아 있다. 자리는 `src/styles/theme.css` 41·57·92줄의 주석, `src/components/molecules/TextField.tsx` 43줄의 주석, `src/components/molecules/TextField.stories.tsx`의 스토리 둘(보여 주기용 스토리 "쓰임: 거부 사유와 채널 토큰" 포함), 예시 글자로 "관리 토큰"을 쓰는 `src/styles/DesignTokens.stories.tsx` 322줄과 `src/components/molecules/TextField.test-d.ts` 12줄이다(`git grep`으로 봤다). 스토리를 고치면 사진 비교의 정답도 바뀐다. 사용자에게 따로 할 일로 알린다.
+- 이 일은 어느 기능의 티켓이 아니다. 이어지는 티켓은 없다.
