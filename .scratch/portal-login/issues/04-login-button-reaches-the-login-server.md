@@ -14,6 +14,12 @@
 
 **Status:** ready-for-agent
 
+### 02가 지어 둔 것
+
+- 새 창의 페이지 틀은 `web/apps/portal/server/page.ts`의 `windowPageHtml`이다. 갈래마다의 제목과 글은 그 파일의 `WINDOW_PAGES`에 있다. 지금은 단추 자리가 없어 "다시 시도" 단추는 이 티켓이 더한다. 싣는 스크립트도 창을 닫는 것(`after: "close"`)뿐이라, 들르는 페이지의 "시작" 스크립트를 싣는 자리도 이 티켓이 더한다
+- 다른 사이트가 연 이동을 거절하는 403 페이지("cross-site" 갈래)와, 그 이동을 가르는 `handler.ts`의 `movedByOtherSite`가 있다
+- 항목 이름의 꼴 검사는 `paths.ts`의 `loginServerNameIn`이다
+
 ### 들르는 페이지
 
 - [ ] 다른 사이트의 페이지가 연 이동은 403 페이지로 거절하고 "시작"을 부르지 않는다. 이 첫 요청의 검사가 다른 사이트의 페이지가 로그인을 시작시키는 것을 막는 유일한 자리다

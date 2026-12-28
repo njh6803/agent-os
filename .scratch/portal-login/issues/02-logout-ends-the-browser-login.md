@@ -12,7 +12,7 @@
 
 **Blocked by:** 01 (서버가 로그인 상태를 쿠키로 읽는다)
 
-**Status:** ready-for-agent
+**Status:** in-progress
 
 ### 창 없이 부르기(POST)
 

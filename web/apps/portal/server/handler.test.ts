@@ -1837,3 +1837,300 @@ test("열림을 묻는 길의 답과 로그에 개인 키와 공개 키와 audie
     expect(everything, secret).not.toContain(secret);
   }
 });
+
+// ---------------------------------------------------------------------------------------------------------------------
+// 로그아웃(portal-login 02). 쿠키는 쿠키 모듈이 지은 것을 브라우저가 실어 보낸 것으로 만든다.
+
+const LOGOUT = "/portal/logout/corp";
+const LOGOUT_DONE = "/portal/logout/corp/done";
+const CLOSE_TAG = '<script defer src="/portal/close-window.js"></script>';
+const BACK = "이 창을 닫고 위젯 테스트 페이지로 돌아간다.";
+const ONLY_HERE = "위젯 테스트 페이지에서만 로그아웃했다";
+const LOGGED_OUT_PAGE = { title: "로그아웃했다", text: BACK };
+
+const clearedState = (serverName: string): string => moduleCookies().clearedStateCookie(serverName);
+
+/** 새 창의 페이지에 선 상자의 제목과 본문. */
+function alertOf(response: PortalResponse): unknown {
+  return {
+    title: /<p class="pp-alert-title">([^<]*)<\/p>/u.exec(response.body)?.[1],
+    text: /<p class="pp-alert-body">([^<]*)<\/p>/u.exec(response.body)?.[1],
+  };
+}
+
+test("창 없이 부른 로그아웃은 로그인 상태 쿠키를 지우고 본문 없이 답하며 운영자 로그인도 항목도 보지 않는다", async () => {
+  const response = await call("POST", LOGOUT, {
+    signedOut: true,
+    cookies: [loggedIn()],
+    headers: fromOrigin(),
+  });
+
+  expect(response.status).toBe(204);
+  expect(response.body).toBe("");
+  expect(cookieLinesOf(response)).toEqual([clearedState("corp")]);
+  expect(response.headers["Cache-Control"]).toBe("no-store");
+  expect(stub.requests).toEqual([]);
+  expect(widgetAdminStub.requests).toEqual([]);
+});
+
+test("창 없이 부른 로그아웃의 답은 항목이 있는지와 쿠키가 있었는지에 따라 다르지 않다", async () => {
+  const withCookie = await call("POST", LOGOUT, { signedOut: true, cookies: [loggedIn()] });
+  const without = await call("POST", LOGOUT, { signedOut: true });
+  const unknown = await call("POST", "/portal/logout/other", { signedOut: true });
+
+  expect(without).toEqual(withCookie);
+  expect(unknown).toEqual({ ...withCookie, setCookies: [clearedState("other")] });
+});
+
+test.each([
+  ["다른 사이트의 페이지가 부르면", { "sec-fetch-site": "cross-site" }],
+  ["같은 site 의 다른 출처가 부르면", { "sec-fetch-site": "same-site" }],
+  ["Sec-Fetch-Site 없이 Origin 만 실리면", { origin: ORIGIN }],
+])("창 없이 부른 로그아웃은 %s 403 이고 쿠키를 건드리지 않는다", async (_label, headers) => {
+  const response = await call("POST", LOGOUT, { cookies: [loggedIn()], headers });
+
+  expect(response.status).toBe(403);
+  expect(response.body).toBe(ORIGIN_REFUSED);
+  expect(cookieLinesOf(response)).toEqual([]);
+});
+
+test("로그아웃 끝점은 다른 메서드에 405 로 답하고 쿠키를 건드리지 않는다", async () => {
+  for (const [method, path, allow] of [
+    ["PUT", LOGOUT, "GET, POST"],
+    ["POST", LOGOUT_DONE, "GET"],
+  ] as const) {
+    const response = await call(method, path, { cookies: [loggedIn()] });
+
+    expect(response.status, path).toBe(405);
+    expect(response.headers["Allow"], path).toBe(allow);
+    expect(cookieLinesOf(response), path).toEqual([]);
+  }
+});
+
+test.each(["Corp", "c", "1corp", "corp_a", "corp%20a", "corp;a=b", `a${"b".repeat(63)}`])(
+  "이름 자리의 글 %s 는 항목 이름의 꼴이 아니라 세 끝점 모두 404 이고 쿠키를 내지 않는다",
+  async (name) => {
+    for (const [method, path] of [
+      ["POST", `/portal/logout/${name}`],
+      ["GET", `/portal/logout/${name}`],
+      ["GET", `/portal/logout/${name}/done`],
+    ] as const) {
+      const response = await call(method, path, { cookies: [loggedIn()] });
+
+      expect(response.status, `${method} ${path}`).toBe(404);
+      expect(cookieLinesOf(response), `${method} ${path}`).toEqual([]);
+    }
+  },
+);
+
+test("이름은 2자부터 63자까지다", async () => {
+  for (const name of ["ab", `a${"b".repeat(62)}`]) {
+    const response = await call("POST", `/portal/logout/${name}`, { signedOut: true });
+
+    expect(response.status, name).toBe(204);
+    expect(cookieLinesOf(response), name).toEqual([clearedState(name)]);
+  }
+});
+
+test.each(["cross-site", "same-site"])(
+  "%s 이동으로 연 로그아웃 주소는 403 페이지이고 쿠키를 건드리지 않는다",
+  async (site) => {
+    const response = await call("GET", LOGOUT, {
+      cookies: [loggedIn()],
+      headers: { "sec-fetch-site": site },
+    });
+
+    expect(response.status).toBe(403);
+    expect(response.headers["Content-Type"]).toBe("text/html; charset=utf-8");
+    expect(alertOf(response)).toEqual({
+      title: "위젯 테스트 페이지",
+      text: "이 주소는 위젯 테스트 페이지의 위젯에서 연다.",
+    });
+    expect(response.body).not.toContain(CLOSE_TAG);
+    expect(cookieLinesOf(response)).toEqual([]);
+    expect(widgetAdminStub.requests).toEqual([]);
+  },
+);
+
+test.each([
+  ["위젯이 연 창", { "sec-fetch-site": "same-origin" }],
+  ["주소창에 적은 이동", { "sec-fetch-site": "none" }],
+  ["Sec-Fetch-Site 를 보내지 않는 브라우저", {}],
+])("%s 은 받아 로그아웃하며 운영자 로그인을 보지 않는다", async (_label, headers) => {
+  const response = await call("GET", LOGOUT, {
+    signedOut: true,
+    cookies: [loggedIn()],
+    headers,
+  });
+
+  expect(response.status).toBe(200);
+  expect(alertOf(response)).toEqual(LOGGED_OUT_PAGE);
+  expect(cookieLinesOf(response)).toEqual([clearedState("corp")]);
+  expect(stub.requests).toEqual([]);
+});
+
+test.each([
+  {
+    title: "로그인 상태 쿠키가 없으면",
+    path: LOGOUT,
+    cookies: (): readonly Cookie[] => [],
+  },
+  {
+    title: "서명이 틀리면",
+    path: LOGOUT,
+    cookies: (): readonly Cookie[] => [
+      { name: "portal_login_corp", value: `${loggedIn().value}x` },
+    ],
+  },
+  {
+    title: "다른 항목의 쿠키 값을 옮겨 실으면",
+    path: "/portal/logout/other",
+    cookies: (): readonly Cookie[] => [{ name: "portal_login_other", value: loggedIn().value }],
+  },
+])(
+  "$title 아무것도 바꾸지 않고 로그아웃할 로그인을 찾지 못했다를 보인다",
+  async ({ path, cookies }) => {
+    const response = await call("GET", path, { cookies: cookies() });
+
+    expect(response.status).toBe(200);
+    expect(alertOf(response)).toEqual({ title: "로그아웃할 로그인을 찾지 못했다", text: BACK });
+    expect(response.body).not.toContain(CLOSE_TAG);
+    expect(cookieLinesOf(response)).toEqual([]);
+    expect(widgetAdminStub.requests).toEqual([]);
+  },
+);
+
+test.each([
+  ["끝난 로그인", () => endedLogin()],
+  ["다른 운영자 계정이 남긴 로그인", () => loggedIn({ operatorName: "operator-lee" })],
+])("%s 도 서명이 맞으면 지운다", async (_label, cookie) => {
+  const response = await call("GET", LOGOUT, { cookies: [cookie()] });
+
+  expect(cookieLinesOf(response)).toEqual([clearedState("corp")]);
+  expect(alertOf(response)).toEqual(LOGGED_OUT_PAGE);
+});
+
+function withCorp(overrides: {
+  readonly issuer?: string;
+  readonly logout?: "local" | "login_server";
+}): void {
+  widgetAdminStub.setSites(STUB_SITES, [stubLoginServer({ name: "corp", ...overrides })]);
+}
+
+// 명세 "로그아웃"의 표 가운데 이 티켓이 짓는 네 줄과, 그 뒤에 남는 `login_server` 항목.
+test.each([
+  {
+    title: "항목을 받아 오지 못하면",
+    arrange: () => void (widgetAdminStub.settings = { status: 500 }),
+    page: { title: ONLY_HERE, text: `로그인 서버의 값을 받아 오지 못했다. ${BACK}` },
+    closes: false,
+  },
+  {
+    title: "그 이름의 항목이 없으면",
+    arrange: () => {
+      widgetAdminStub.setSites(STUB_SITES, []);
+    },
+    page: { title: ONLY_HERE, text: `로그인한 뒤에 로그인 서버의 설정이 바뀌었다. ${BACK}` },
+    closes: false,
+  },
+  {
+    title: "항목의 지문이 쿠키의 것과 다르면 방식보다 먼저",
+    arrange: () => {
+      withCorp({ issuer: "https://new.example/", logout: "login_server" });
+    },
+    page: { title: ONLY_HERE, text: `로그인한 뒤에 로그인 서버의 설정이 바뀌었다. ${BACK}` },
+    closes: false,
+  },
+  {
+    title: "로그아웃 방식이 local 이면",
+    arrange: () => {
+      withCorp({ logout: "local" });
+    },
+    page: LOGGED_OUT_PAGE,
+    closes: true,
+  },
+  {
+    title: "로그아웃 방식이 login_server 이면",
+    arrange: () => {
+      withCorp({ logout: "login_server" });
+    },
+    page: { title: ONLY_HERE, text: `로그인 서버에서 로그아웃 주소를 받지 못했다. ${BACK}` },
+    closes: false,
+  },
+])("새 창의 로그아웃은 $title 그 글을 보이고 쿠키는 지운다", async ({ arrange, page, closes }) => {
+  vi.spyOn(console, "error").mockImplementation(() => undefined);
+  arrange();
+
+  const response = await call("GET", LOGOUT, { cookies: [loggedIn()] });
+
+  expect(response.status).toBe(200);
+  expect(alertOf(response)).toEqual(page);
+  expect(response.body.includes(CLOSE_TAG)).toBe(closes);
+  expect(cookieLinesOf(response)).toEqual([clearedState("corp")]);
+});
+
+// 명세 Testing Decisions (다): 위젯 테스트 페이지에서만 로그아웃했다고 알린 창을 새로고침하면 쿠키 없이 같은 주소가 온다.
+test("위젯 테스트 페이지에서만 로그아웃했다고 알린 뒤 같은 주소를 쿠키 없이 다시 부르면 로그아웃했다가 나오지 않는다", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => undefined);
+  widgetAdminStub.settings = { status: 500 };
+
+  const first = await call("GET", LOGOUT, { cookies: [loggedIn()] });
+  const again = await call("GET", LOGOUT);
+
+  expect(alertOf(first)).toEqual({
+    title: ONLY_HERE,
+    text: `로그인 서버의 값을 받아 오지 못했다. ${BACK}`,
+  });
+  expect(alertOf(again)).toEqual({ title: "로그아웃할 로그인을 찾지 못했다", text: BACK });
+  expect(again.body).not.toContain(CLOSE_TAG);
+});
+
+test("로그아웃한 페이지의 주소는 누구에게나 로그아웃했다를 보이고 쿠키를 건드리지 않는다", async () => {
+  const response = await call("GET", LOGOUT_DONE, {
+    signedOut: true,
+    cookies: [loggedIn()],
+    headers: { "sec-fetch-site": "cross-site" },
+  });
+
+  expect(response.status).toBe(200);
+  expect(alertOf(response)).toEqual(LOGGED_OUT_PAGE);
+  expect(response.body).toContain(CLOSE_TAG);
+  expect(cookieLinesOf(response)).toEqual([]);
+  expect(widgetAdminStub.requests).toEqual([]);
+});
+
+test("새 창의 페이지는 CSP 를 달고 캐시되지 않으며 인라인 스크립트와 스타일이 없고 항목과 사람의 값을 싣지 않는다", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => undefined);
+  const responses = [
+    await call("GET", LOGOUT, { cookies: [loggedIn()] }),
+    await call("GET", LOGOUT),
+    await call("GET", LOGOUT, { headers: { "sec-fetch-site": "cross-site" } }),
+    await call("GET", LOGOUT_DONE),
+  ];
+  // 위젯 관리 서버의 답에 따라 갈리는 세 갈래: 받아 오지 못함, 설정이 바뀜, 로그아웃 주소를 모름.
+  widgetAdminStub.settings = { status: 500 };
+  responses.push(await call("GET", LOGOUT, { cookies: [loggedIn()] }));
+  widgetAdminStub.setSites(STUB_SITES, []);
+  responses.push(await call("GET", LOGOUT, { cookies: [loggedIn()] }));
+  withCorp({ logout: "login_server" });
+  responses.push(await call("GET", LOGOUT, { cookies: [loggedIn()] }));
+
+  for (const response of responses) {
+    expect(response.headers["Content-Security-Policy"]).toBe(CSP);
+    expect(response.headers["Cache-Control"]).toBe("no-store");
+    expect(response.headers["X-Content-Type-Options"]).toBe("nosniff");
+    expect(response.body).not.toMatch(/<style|\sstyle=|\son[a-z]+=|<script(?![^>]*\ssrc=)/u);
+    for (const value of ["corp", "login.corp.example", SUBJECT, PERSON, OPERATOR_NAME]) {
+      expect(response.body, value).not.toContain(value);
+    }
+  }
+});
+
+test("창을 닫는 스크립트는 정적 파일로 나간다", async () => {
+  const response = await call("GET", "/portal/close-window.js");
+
+  expect(response.status).toBe(200);
+  expect(response.headers["Content-Type"]).toBe("text/javascript; charset=utf-8");
+  expect(response.headers["Cache-Control"]).toBe("no-cache");
+  expect(response.body).toBe(testAssets().closeScript.body);
+});
