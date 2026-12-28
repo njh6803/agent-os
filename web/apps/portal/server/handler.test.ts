@@ -1923,7 +1923,7 @@ test.each(["Corp", "c", "1corp", "corp_a", "corp%20a", "corp;a=b", `a${"b".repea
   },
 );
 
-test("이름은 2자부터 63자까지다", async () => {
+test("로그아웃 끝점은 2자부터 63자까지의 항목 이름을 받는다", async () => {
   for (const name of ["ab", `a${"b".repeat(62)}`]) {
     const response = await call("POST", `/portal/logout/${name}`, { signedOut: true });
 

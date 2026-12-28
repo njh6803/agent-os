@@ -103,3 +103,118 @@ PR 직전 리뷰에 밀 주장(반영으로 새로 쓴 사실 문장):
 - 변이 표 `logout_mutations.toml`: 일곱 모두 기대대로 빨강(기준선 `handler.test.ts` 147건 초록).
 - 위젯 테스트 페이지 e2e 56건 통과(2.2분), 위젯 관리 화면 e2e 13건 통과(2.0분).
 - `uv run --env-file ../../../.env pytest -m llm_portal`: 1건 통과(110.94초). LLM 토큰 합계 6,997(입력 6,925, 출력 72), 트레이스 1개, 모델 호출 2건.
+
+## 커밋과 인계(2026-12-28, 커밋 뒤)
+
+이 세션의 지금 제목: `feature/02-logout-ends-the-browser-login` (넘기며 `(인계함)`을 붙인다). 위 "선택 시험과 done 커밋"을 돈 세션이다.
+
+- 첫 커밋 시도는 pytest 한 건만 실패했다(10,937 통과): `tests/tools/test_rerun_runner.py::test_같은_갈래가_두_번_든_파일럿의_두_회차가_함께_돌아도_번호가_다르다`, `assert 1 == 2`(1초 지연 안에 두 회차가 겹치는지 보는 단언). 이 브랜치가 고치지 않은 파일이다. 따로 돌려 4.08초에 통과했고 한 번 더 커밋해 전부 통과했다. 회고 때 `.scratch/retro-queue/`에 이 시험의 항목이 없음을 다시 보고 올린다(같은 파일의 다른 시험 항목 `rerun-runner-handoff-stop-test-flaky.md`는 있다).
+- 커밋 `0e55e1e0`(합치는 커밋): pre-commit 전부 통과. `ruff` 둘은 Skipped라 `uv run ruff check .`와 `uv run ruff format --check .`를 손으로 돌려 통과를 봤다(3293 파일). 슬롯은 반납했다.
+- 푸시와 PR은 아직 없다. PR 본문 초안은 세션 스크래치패드 `C:\Users\User\AppData\Local\Temp\claude\s\846561908611\scratchpad\pr-body.md`에 있다(`CHECKLIST`와 `VERIFY` 자리가 비어 있다. 지워졌으면 다시 쓴다).
+
+open-session을 부른다 2026-12-28T14:54:46Z
+
+open-session을 부르기 전 지시문:
+
+```
+다음 작업: .scratch/portal-login/issues/02-logout-ends-the-browser-login.md. 로그아웃 주소를 부르면 이 브라우저의 로그인이 끝난다
+다음 단계: 구현
+어디서: 새 세션. git worktree list에서 그 브랜치가 체크아웃된 자리를 찾아 워크트리면 EnterWorktree(path)로 들어가고 주 체크아웃이면 거기서 잇는다
+시작 프롬프트: /implement .scratch/portal-login/issues/02-logout-ends-the-browser-login.md
+브랜치: feature/02-logout-ends-the-browser-login
+모델: Sonnet 5.6 / high. 2의 잇는 지시문
+읽을 것: docs/journal/2026-12-28-1403-logout-ends-the-browser-login.md (사용자 프롬프트 원문, 한 일, 검사, 커밋과 인계)
+이어받을 상태: 인계: 커밋 뒤. 일지 docs/journal/2026-12-28-1403-logout-ends-the-browser-login.md. 셀프 리뷰, PR 직전 CodeRabbit 리뷰, 커밋(0e55e1e0, dev 합치기와 티켓 02 done), 변이 7, portal e2e, widget-admin UI e2e, -m llm_portal까지 끝났고 다시 돌리지 않아도 된다. 남은 것은 푸시와 PR(base dev), CI·봇 리뷰 반영, 병합(워크트리이므로 next-session merge.md의 "워크트리에서 병합할 때"를 Read로 열어 따른다), 일지·retro·다음 지시문이다. 커밋하지 않은 것은 일지 한 파일이다. 무거운 실행(커밋(pre-commit, 문서만 든 것도), run_checks, pytest, vitest(파일 하나와 --collect-only 포함), web verify, 변이, e2e, 이미지 빌드, DB 컨테이너 확인. 서브에이전트가 돌리는 것도 같다)은 "커밋 실패 중재 처리" 세션(local_617377f8-ccf1-44d9-96f4-1f02ffebb2a0)에 SendMessage로 "슬롯 요청"을 보내 "[커밋 시작]"이나 "[선택 시험 시작]"을 받고 돌린 뒤 "슬롯 반납"(성공 여부, 커밋 해시, 걸린 시간, 실패한 검사)을 보낸다. 정적 검사(prettier, lint, typecheck, mutate.py --check·--staged)와 편집은 자유다. 공용 agent-os-test-postgres는 내리지 않는다. 훅은 건너뛰지 않고 커밋 제목은 72자 이하다. 병합 뒤에 내는 지시문에도 이 차례를 적는다
+확인할 선행 조건: 없음
+이번 요청 범위: PR과 병합까지
+```
+
+## PR 열기와 인계(2026-12-28, 커밋 뒤에 인계받은 세션)
+
+이 세션의 지금 제목: `feature/02-logout-ends-the-browser-login` (넘기며 `(인계함)`을 붙인다).
+
+### 사용자 프롬프트(원문)
+
+> 사용자:
+> ```
+> .claude/skills/implement/SKILL.md 를 읽어 그대로 따른다. 이 세션을 연 저장소는 `C:\project\agent`이고 작업 폴더가 그곳이 아니면 따르지 말고 알린다. 스킬의 인자는 이 줄의 '인자:' 뒤부터 메시지 끝까지다. 인자: .scratch/portal-login/issues/02-logout-ends-the-browser-login.md
+>
+> 다음 작업: .scratch/portal-login/issues/02-logout-ends-the-browser-login.md. 로그아웃 주소를 부르면 이 브라우저의 로그인이 끝난다
+> 다음 단계: 구현
+> 어디서: 새 세션. git worktree list에서 그 브랜치가 체크아웃된 자리를 찾아 워크트리면 EnterWorktree(path)로 들어가고 주 체크아웃이면 거기서 잇는다
+> 시작 프롬프트: /implement .scratch/portal-login/issues/02-logout-ends-the-browser-login.md
+> 브랜치: feature/02-logout-ends-the-browser-login
+> 모델: Sonnet 5.6 / high. 2의 잇는 지시문
+> 읽을 것: docs/journal/2026-12-28-1403-logout-ends-the-browser-login.md (사용자 프롬프트 원문, 한 일, 검사, 커밋과 인계)
+> 이어받을 상태: 인계: 커밋 뒤. 일지 docs/journal/2026-12-28-1403-logout-ends-the-browser-login.md. 셀프 리뷰, PR 직전 CodeRabbit 리뷰, 커밋(0e55e1e0, dev 합치기와 티켓 02 done), 변이 7, portal e2e, widget-admin UI e2e, -m llm_portal까지 끝났고 다시 돌리지 않아도 된다. 남은 것은 푸시와 PR(base dev), CI·봇 리뷰 반영, 병합(워크트리이므로 next-session merge.md의 "워크트리에서 병합할 때"를 Read로 열어 따른다), 일지·retro·다음 지시문이다. 커밋하지 않은 것은 일지 한 파일이다. 무거운 실행(커밋(pre-commit, 문서만 든 것도), run_checks, pytest, vitest(파일 하나와 --collect-only 포함), web verify, 변이, e2e, 이미지 빌드, DB 컨테이너 확인. 서브에이전트가 돌리는 것도 같다)은 "커밋 실패 중재 처리" 세션(local_617377f8-ccf1-44d9-96f4-1f02ffebb2a0)에 SendMessage로 "슬롯 요청"을 보내 "[커밋 시작]"이나 "[선택 시험 시작]"을 받고 돌린 뒤 "슬롯 반납"(성공 여부, 커밋 해시, 걸린 시간, 실패한 검사)을 보낸다. 정적 검사(prettier, lint, typecheck, mutate.py --check·--staged)와 편집은 자유다. 공용 agent-os-test-postgres는 내리지 않는다. 훅은 건너뛰지 않고 커밋 제목은 72자 이하다. 병합 뒤에 내는 지시문에도 이 차례를 적는다
+> 확인할 선행 조건: 없음
+> 이번 요청 범위: PR과 병합까지
+> ```
+
+### 한 일
+
+- `git fetch origin` 뒤 `git log --oneline HEAD..origin/dev`가 비었다(손으로 봤다). `uv run python tools/sibling_overlap.py`는 `번호 겹침 없음`을 찍었고, PR #804와 `README.md`를 함께 고쳤다고 알렸다(나중에 병합하는 쪽의 글자 충돌 후보).
+- 브랜치를 푸시하고 [PR #805](https://github.com/njh6803/agent-os/pull/805)(base `dev`)를 열었다. 본문은 앞 세션의 초안에 체크리스트와 확인 방법을 채웠다.
+- 변경이 `web/apps/portal`과 문서뿐이라(`git diff --stat origin/dev...HEAD`를 `operations.md`의 범위 목록과 손으로 견줬다) 로컬 모델 시험(`llm_local`)의 병합 조건 범위에 들지 않는다.
+- `@coderabbitai review` 코멘트는 아직 남기지 않았다. 컨텍스트가 인계 문턱을 넘어 `PR 연 뒤` 경계에서 넘긴다.
+
+### 인계 지시문(PR 연 뒤)
+
+```
+다음 작업: .scratch/portal-login/issues/02-logout-ends-the-browser-login.md. 로그아웃 주소를 부르면 이 브라우저의 로그인이 끝난다
+다음 단계: PR 반영·병합
+어디서: 새 세션. git worktree list에서 그 브랜치가 체크아웃된 자리를 찾아 워크트리면 EnterWorktree(path)로 들어가고 주 체크아웃이면 거기서 잇는다
+시작 프롬프트: /implement .scratch/portal-login/issues/02-logout-ends-the-browser-login.md
+브랜치: feature/02-logout-ends-the-browser-login
+모델: Sonnet 5.6 / high. 2의 잇는 지시문
+읽을 것: docs/journal/2026-12-28-1403-logout-ends-the-browser-login.md (사용자 프롬프트 원문, 한 일, 검사, 인계)
+이어받을 상태: 인계: PR 연 뒤. 일지 docs/journal/2026-12-28-1403-logout-ends-the-browser-login.md. PR은 https://github.com/njh6803/agent-os/pull/805 (base dev)이고, merge.md 2(봇 회차)부터 한다. 첫 @coderabbitai review 코멘트도 아직 남기지 않았다. 셀프 리뷰, PR 직전 CodeRabbit 리뷰, 커밋(0e55e1e0, dev 합치기와 티켓 02 done), 변이 7, portal e2e, widget-admin UI e2e, -m llm_portal까지 끝났고 다시 돌리지 않아도 된다. 로컬 모델 시험은 병합 조건 범위 밖이다. 남은 것은 봇 회차와 CI 반영, 병합(워크트리이므로 next-session merge.md의 "워크트리에서 병합할 때"를 Read로 열어 따른다), 일지(지금 커밋하지 않은 한 파일)·retro·다음 지시문이다. 무거운 실행(커밋(pre-commit, 문서만 든 것도), run_checks, pytest, vitest(파일 하나와 --collect-only 포함), web verify, 변이, e2e, 이미지 빌드, DB 컨테이너 확인. 서브에이전트가 돌리는 것도 같다)은 "커밋 실패 중재 처리" 세션(local_617377f8-ccf1-44d9-96f4-1f02ffebb2a0)에 SendMessage로 "슬롯 요청"을 보내 "[커밋 시작]"이나 "[선택 시험 시작]"을 받고 돌린 뒤 "슬롯 반납"(성공 여부, 커밋 해시, 걸린 시간, 실패한 검사)을 보낸다. 정적 검사(prettier, lint, typecheck, mutate.py --check·--staged)와 편집은 자유다. 공용 agent-os-test-postgres는 내리지 않는다. 훅은 건너뛰지 않고 커밋 제목은 72자 이하다. 병합 뒤에 내는 지시문에도 이 차례를 적는다
+확인할 선행 조건: 없음
+이번 요청 범위: PR과 병합까지
+```
+
+open-session을 부른다 2026-12-28T14:59:51Z
+
+## PR 반영과 병합(2026-12-29, PR 연 뒤에 인계받은 세션)
+
+이 세션의 지금 제목: `feature/02-logout-ends-the-browser-login`.
+
+### 사용자 프롬프트(원문)
+
+> 사용자:
+> ```
+> .claude/skills/implement/SKILL.md 를 읽어 그대로 따른다. 이 세션을 연 저장소는 `C:\project\agent`이고 작업 폴더가 그곳이 아니면 따르지 말고 알린다. 스킬의 인자는 이 줄의 '인자:' 뒤부터 메시지 끝까지다. 인자: .scratch/portal-login/issues/02-logout-ends-the-browser-login.md
+>
+> 다음 작업: .scratch/portal-login/issues/02-logout-ends-the-browser-login.md. 로그아웃 주소를 부르면 이 브라우저의 로그인이 끝난다
+> 다음 단계: PR 반영·병합
+> 어디서: 새 세션. git worktree list에서 그 브랜치가 체크아웃된 자리를 찾아 워크트리면 EnterWorktree(path)로 들어가고 주 체크아웃이면 거기서 잇는다
+> 시작 프롬프트: /implement .scratch/portal-login/issues/02-logout-ends-the-browser-login.md
+> 브랜치: feature/02-logout-ends-the-browser-login
+> 모델: Sonnet 5.6 / high. 2의 잇는 지시문
+> 읽을 것: docs/journal/2026-12-28-1403-logout-ends-the-browser-login.md (사용자 프롬프트 원문, 한 일, 검사, 인계)
+> 이어받을 상태: 인계: PR 연 뒤. 일지 docs/journal/2026-12-28-1403-logout-ends-the-browser-login.md. PR은 https://github.com/njh6803/agent-os/pull/805 (base dev)이고, merge.md 2(봇 회차)부터 한다. 첫 ＠coderabbitai review 코멘트도 아직 남기지 않았다. 셀프 리뷰, PR 직전 CodeRabbit 리뷰, 커밋(0e55e1e0, dev 합치기와 티켓 02 done), 변이 7, portal e2e, widget-admin UI e2e, -m llm_portal까지 끝났고 다시 돌리지 않아도 된다. 로컬 모델 시험은 병합 조건 범위 밖이다. 남은 것은 봇 회차와 CI 반영, 병합(워크트리이므로 next-session merge.md의 "워크트리에서 병합할 때"를 Read로 열어 따른다), 일지(지금 커밋하지 않은 한 파일)·retro·다음 지시문이다. 무거운 실행(커밋(pre-commit, 문서만 든 것도), run_checks, pytest, vitest(파일 하나와 --collect-only 포함), web verify, 변이, e2e, 이미지 빌드, DB 컨테이너 확인. 서브에이전트가 돌리는 것도 같다)은 "커밋 실패 중재 처리" 세션(local_617377f8-ccf1-44d9-96f4-1f02ffebb2a0)에 SendMessage로 "슬롯 요청"을 보내 "[커밋 시작]"이나 "[선택 시험 시작]"을 받고 돌린 뒤 "슬롯 반납"(성공 여부, 커밋 해시, 걸린 시간, 실패한 검사)을 보낸다. 정적 검사(prettier, lint, typecheck, mutate.py --check·--staged)와 편집은 자유다. 공용 agent-os-test-postgres는 내리지 않는다. 훅은 건너뛰지 않고 커밋 제목은 72자 이하다. 병합 뒤에 내는 지시문에도 이 차례를 적는다
+> 확인할 선행 조건: 없음
+> 이번 요청 범위: PR과 병합까지
+> ```
+
+### 봇 회차
+
+- claude-review(첫 회차): Critical·Major 0, 작은 지적 셋. `page.ts` 머리의 마침표 뒤 빈칸 누락(이 PR이 만든 오타)과 `handler.test.ts`의 시험 이름 "이름은 2자부터 63자까지다"(주어가 없다)를 고쳤다. `stripPageScript` 이름은 셀프 리뷰에서 남긴 대로 두고 PR 코멘트에 이유를 적는다.
+- CodeRabbit(첫 회차, `0e55e1e0`): 인라인 코멘트 0, 고칠 지적 0. 요약의 "출처 정보가 없는 일부 요청의 의도치 않은 로그아웃" 우려는 명세가 의도한 동작이다. GET은 서명이 맞는 `SameSite=Strict` 쿠키가 실린 요청에서만 지우고, 그 쿠키는 다른 사이트의 요청에 실리지 않는다(명세 "로그아웃"). 시간당 리뷰 한도를 다 썼다고 적혀 있어 다음 요청은 한도에 걸릴 수 있다.
+- 고친 뒤 `prettier --check`(고친 두 파일), portal `tsc --noEmit`, `mutate.py --check`(변이 7 원문 한 번씩)를 통과했다. 화면 코드 계기 훅이 알려 `sync-design-system` 확인을 돌렸고 결과는 `continue`였다.
+
+## 회고
+
+`/retro`의 절차를 병합 전에 돌렸다. 후보 넷: 승인 2(회차 1, 새 항목 1), 일지에만 1, 기각 1. 넘긴 것은 없다.
+
+- 승인(회차): 프로브가 방문 기록이 둘인 탭에서 본 거절을 주석이 페이지가 열지 않은 탭 전부로 넓혀 적었다(PR 직전 리뷰). 대기열 565에 11회차(179의 18회차)를 더했다.
+- 승인(대기열, 1회차): `probes/README.md`의 표 행이 빈 줄 뒤에 있어 표 밖이었는데 표 검사가 통과했다. 새 항목 `md-table-orphan-row-after-blank-line`.
+- 일지에만: 첫 커밋 시도에서 `test_rerun_runner.py`의 1초 겹침 시험이 빨갰고 따로 돌리면 통과했다. 부하에서만 빨간 시간 시험이라 닫힌 306의 종류이고 회차를 더하지 않는다.
+- 기각: 마침표 뒤 빈칸 누락. 리뷰 봇이 제 몫으로 잡았고, 글의 마침표를 검사로 보면 거짓 양성이 많다.
+- 만료할 대기열 항목은 없었다(로컬과 `origin/dev` 기준 모두).
+
+## 다음
+
+- 구현: `.scratch/portal-login/issues/04-login-button-reaches-the-login-server.md`(로그인 단추가 회사의 로그인 화면에 닿는다). 막는 02와 03이 모두 done이다. 시작 프롬프트 `/implement .scratch/portal-login/issues/04-login-button-reaches-the-login-server.md`. 04에는 "02가 지어 둔 것" 절이 있다.
+- 주 체크아웃 미갱신: 루트는 dev. 다음 세션이 워크트리에 들어가기 전에 `tidy-checkouts`를 돈다.
+- 무거운 실행은 "커밋 실패 중재 처리" 세션의 슬롯을 받아 돌린다.
