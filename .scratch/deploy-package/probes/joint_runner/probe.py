@@ -3,11 +3,12 @@
 차례로 하면서 메모리, 디스크, 시간을 적는다.
 
 **"오른다"의 기준(돌리기 전에 적었다).** 아래 셋이 모두 참이어야 오른다.
-1. 메모리가 모자라 죽은 것이 없다. 두 묶음의 컨테이너마다 `OOMKilled` 가 거짓이고 `RestartCount`
-   가 0 이며, 측정하는 동안 커널의 `oom_kill` 수(`/proc/vmstat`)가 늘지 않는다. 그 수는 메모리
-   한도를 넘겨 죽은 컨테이너도 센다(클라우드 세션의 컨테이너에서 32MiB 한도로 손으로 봤다).
-2. 모두 건강해진다. 문서를 넣고 검색한 뒤에도 `EXPECTED` 의 컨테이너가 모두 그 상태다(상태 확인이
-   있으면 healthy, 없으면 running, 한 번 돌고 끝나는 것은 종료 0).
+1. 메모리가 모자라 죽은 것이 없다. 두 묶음의 컨테이너마다 `OOMKilled` 가 거짓이고, 측정하는 동안
+   커널의 `oom_kill` 수(`/proc/vmstat`)가 늘지 않는다. 그 수는 메모리 한도를 넘겨 죽은 컨테이너도
+   센다(클라우드 세션의 컨테이너에서 32MiB 한도로 손으로 봤다).
+2. 모두 건강해진다. 문서를 넣고 검색한 뒤에도 `EXPECTED` 의 컨테이너가 모두 그 상태이고(상태 확인이
+   있으면 healthy, 없으면 running, 한 번 돌고 끝나는 것은 종료 0) 다시 뜬 적이 없다(`RestartCount`
+   가 0). 다시 뜬 것만으로는 메모리가 모자란 것으로 치지 않는다.
 3. 디스크가 넉넉히 남는다. Docker 의 데이터 폴더가 든 파일 시스템의 남은 자리를 표본마다 보고 그
    가장 작은 값이 `MIN_FREE_GIB` 이상이다. 문턱은 어림이다. 뒤의 통합 배포 시험이 더 쓸 것을 담는
    여유다. 가장 큰 것은 임베딩 모델을 검사 캐시에 저장할 때의 임시 파일로, 모델 폴더(명세의 값
@@ -749,11 +750,10 @@ def judge(states: dict[str, dict[str, Container]], killed: int, samples: list[Sa
     failures: list[str] = []
     for project, found in states.items():
         for service, state in found.items():
-            if state.oom_killed or state.restarts:
-                failures.append(
-                    f"메모리: {project}/{service} OOMKilled={state.oom_killed} "
-                    f"재시작 {state.restarts}"
-                )
+            if state.oom_killed:
+                failures.append(f"메모리: {project}/{service} 가 OOMKilled")
+            if state.restarts:
+                failures.append(f"상태: {project}/{service}: 다시 뜬 횟수 {state.restarts}")
         failures += [
             f"상태: {project}/{service}: {how}" for service, how in wrong_states(project).items()
         ]
@@ -895,13 +895,14 @@ def report(
 
 
 def diagnose(context: Context) -> None:
-    """어긋난 컨테이너의 상태와 마지막 로그를 찍는다."""
+    """어긋났거나 다시 뜬 컨테이너의 상태와 마지막 로그를 찍는다."""
     for project in EXPECTED:
         folder = directory(context, project)
         if not (folder / "compose.yaml").is_file():
             continue
         print(attempt(compose(project, ["ps", "--all"]), cwd=folder).stdout)
-        for service in wrong_states(project):
+        restarted = [name for name, state in containers(project).items() if state.restarts]
+        for service in sorted({*wrong_states(project), *restarted}):
             command = compose(project, ["logs", "--no-color", "--tail", "40", service])
             done = attempt(command, cwd=folder)
             print(f"--- {project}/{service} ---\n{done.stdout[-4000:]}{done.stderr[-500:]}")

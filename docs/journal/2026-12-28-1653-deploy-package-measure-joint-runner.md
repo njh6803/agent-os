@@ -51,4 +51,14 @@
 - `report()`가 찍으면서 값도 낸다(표준 축, 판단 항목). 한 번 돌고 버리는 측정이라 나누지 않았다.
 - 프로브 표의 "근거로 드는 곳"이 가리키는 명세의 절은 아직 이 프로브의 이름을 들지 않는다(표준 축). 결과를 옮길 때 적는다.
 
-다시 돌린 명령: `ruff check`와 `ruff format --check`, 사본을 떠서 친 `pyright`가 0이었다(점으로 시작하는 폴더는 pyright가 보지 않는다). 나머지는 커밋의 pre-commit으로 갈음한다.
+다시 돌린 명령: `ruff check`와 `ruff format --check`, 사본을 떠서 친 `pyright`가 0이었다(점으로 시작하는 폴더는 pyright가 보지 않는다). 나머지는 커밋의 pre-commit으로 갈음한다. 그 커밋(`2eb8d718`)의 pre-commit은 모두 통과했다(pytest 925초, web-verify 415초).
+
+## PR 직전 보안 리뷰 (`/security-review`, 커밋 `2eb8d718`)
+
+CodeRabbit CLI가 이 컨테이너에 없어 대체 둘을 돌렸다(`which coderabbit`이 아무것도 내지 않았다). 첫 시도는 클론에 `origin/HEAD`가 없어 실패했고, `git remote set-head origin dev` 뒤에 돌았다(대기열 `cloud-clone-has-no-origin-head`). 확신이 높은 HIGH·MEDIUM 지적은 없다. 서브태스크가 워크플로와 `probe.py`를 읽어 낸 결과이고 명령은 돌리지 않았다.
+
+## PR 직전 버그·성능 리뷰 (`bug-perf-review`, 커밋 `2eb8d718`)
+
+Major 1건(유효), 오탐으로 거른 것 3건이다.
+
+- 고쳤다(Major): 메모리와 상관없는 재시작도 "메모리:" 실패로 세어, 내려받기 오류로 한 번 다시 뜬 것만으로 "오르지 않는다(메모리나 디스크가 모자랐다)"가 날 수 있었다. "메모리:"는 `OOMKilled`와 커널의 `oom_kill` 수에만 붙이고, 재시작은 "상태:"로 적는다. 다시 뜬 컨테이너는 지금 건강해도 로그를 찍는다. 기준의 글도 같이 옮겼다. 기준을 고친 것은 어디서도 돌리기 전이다.
