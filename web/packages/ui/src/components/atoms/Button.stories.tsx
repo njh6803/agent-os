@@ -315,16 +315,19 @@ export const ShowcaseApprovalPair: Story = {
   ),
 };
 
-/** 보여 주기용(`showcase`). 관리 화면의 다른 동작이다. 읽는 화면의 새로 고침은 불러오는 중이고, 설정의 토큰 지우기는 위험 버튼이다. */
+/**
+ * 보여 주기용(`showcase`). 관리 화면의 다른 동작이다. 읽는 화면의 새로 고침은 불러오는 중이고, 백업을 지우는 확인 창의
+ * "백업 삭제"는 위험 버튼이다.
+ */
 export const ShowcaseAdminActions: Story = {
-  name: "쓰임: 새로 고침과 토큰 지우기",
+  name: "쓰임: 새로 고침과 백업 삭제",
   tags: ["showcase"],
   render: () => (
     <div className="flex gap-2">
       <Button variant="secondary" loading>
         새로 고침
       </Button>
-      <Button variant="danger">토큰 지우기</Button>
+      <Button variant="danger">백업 삭제</Button>
     </div>
   ),
 };
