@@ -108,3 +108,59 @@ CodeRabbit CLI 0.7.5가 `--base origin/dev`로 끝까지 돌았다(서브에이�
 고친 `drive.py`의 띄우는 단계는 다시 돌리지 않았다(실제 모델과 compose가 든다). `report` 단계만 앞 세션이 남긴 결과 폴더로 다시 돌려 "측정 1회차, 측정 아님 0회차"가 찍혔다.
 
 표지를 좁힌 둘째 변이를 조율 세션의 차례(07:37)에 `PYTHONUTF8=1 uv run python tools/mutate.py .scratch/answer-eval/probes/converter_mutations.toml 2`로 다시 돌렸다. 기준선은 23 passed였고 변이는 "기대 빨강, 결과 빨강"으로 찍혔다.
+
+### 커밋 `068dadfe`와 PR
+
+- 조율 세션에 짧은 문서 커밋이라고 알렸으나 전체 검사가 돌았다(커밋 출력의 `parallel-checks` 630초, `web-verify`와 `pytest` Passed). `tools/repo_docs.py`의 `is_document`는 `.md`만 문서로 친다(코드를 읽었다). `.scratch/` 아래의 `.py`·`.toml`이 든 커밋은 문서만의 커밋이 아니다. 도는 중에 조율 세션에 알렸고, 끊지 않고 끝냈다.
+- PR https://github.com/njh6803/agent-os/pull/810 을 base dev로 열었다(`gh pr create`의 출력).
+
+## 인계 (PR 연 뒤)
+
+세션 컨텍스트가 인계 문턱을 넘어 넘긴다. 이 세션의 제목은 `feature/05-public-docs-set-and-first-automatic-report`였다. 남은 것은 `merge.md` 2(봇 회차)부터 병합, 회고, 마지막 보고다. 첫 `@coderabbitai review` 코멘트는 남기지 않았다. "사용자에게 올릴 것"은 위 "인계 (커밋 뒤)" 절의 둘 그대로다.
+
+## 지시문
+
+```
+다음 작업: .scratch/answer-eval/issues/05-public-docs-set-and-first-automatic-report.md. 공개 문서 평가 세트를 만들고 첫 자동 보고서를 낸다
+다음 단계: PR 반영·병합
+어디서: 새 세션. git worktree list에서 그 브랜치가 체크아웃된 자리를 찾아 워크트리면 EnterWorktree(path)로 들어가고 주 체크아웃이면 거기서 잇는다
+시작 프롬프트: /implement .scratch/answer-eval/issues/05-public-docs-set-and-first-automatic-report.md
+브랜치: feature/05-public-docs-set-and-first-automatic-report
+모델: Sonnet 5.6 / high. 2의 잇는 지시문
+읽을 것: docs/journal/2026-12-28-2058-answer-eval-first-report.md
+이어받을 상태: 인계: PR 연 뒤. PR https://github.com/njh6803/agent-os/pull/810 (base dev)을 열었고 `@coderabbitai review` 코멘트는 아직 남기지 않았다. merge.md 2(봇 회차)부터 한다. 일지에 커밋하지 않은 편집이 워크트리에 있다. 일지의 "사용자에게 올릴 것" 둘을 마지막 보고에서 올린다. 커밋과 시험 전에 동료 세션 "커밋 실패 중재 처리"(local_617377f8-ccf1-44d9-96f4-1f02ffebb2a0)에 "슬롯 요청"을 보내 신호를 받고 끝나면 "슬롯 반납"을 보낸다(사용자 지시가 아니라 동료 세션의 부탁). `.scratch/`라도 `.py`나 `.toml`이 든 커밋은 전체 검사가 돈다. 일지는 docs/journal/2026-12-28-2058-answer-eval-first-report.md
+확인할 선행 조건: 없음
+이번 요청 범위: PR과 병합까지
+```
+
+open-session을 부른다 2026-12-28T22:52:03Z
+
+## 이어서 (2026-12-29 08:00 무렵, PR 반영·병합 세션)
+
+> 사용자: (위 지시문을 붙여 넣은 글. "다음 단계: PR 반영·병합", "이번 요청 범위: PR과 병합까지")
+
+### 봇 회차
+
+- `@coderabbitai review`를 남겼다. `tools/wait_ci.py 810`이 헤드 `068dadf`의 모든 검사 통과(`llm`은 `SKIPPED`)를 찍었다.
+- claude-review는 "지적 없음"이었다. CodeRabbit은 "Review rate limited"로 리뷰하지 않았다(요약 코멘트를 읽었다). 이 PR의 보안·버그 축은 PR 본문 체크리스트에 적은 PR 직전 CLI 리뷰가 대체다(`docs/constitution/operations.md` 리뷰 파이프라인의 초록 착시 목록).
+- 로컬 모델 시험은 건너뛰었다. `git diff --name-only origin/dev...HEAD`에 그 범위의 경로가 없었다.
+
+## 회고
+
+후보 7: 승인 3(이번 세션 반영 1, 대기열 2), 기각 4, 넘김 0.
+
+- 승인, 이번 세션에 반영(고침): `CLAUDE.md` 검증 명령 절의 "문서만(`docs/`·`.scratch/` 아래와 루트의 `.md`)"이 그 폴더의 파일 전부로 읽힐 수 있었다. 사건은 위 "커밋 `068dadfe`와 PR"(짧은 문서 커밋이라고 알렸으나 `.scratch/`의 `.py`·`.toml`이 들어 전체 검사가 630초 돌았다). 그 괄호를 `.md`만 든다고 고쳤다. 앞 세션이 그 괄호 때문에 잘못 읽었다는 것은 이 세션의 추정이다.
+- 승인, 대기열(1회차): `paid-run-before-input-check`. 사건은 위 "평가 실행에서 생긴 일"의 버린 첫 평가다. 더하는 것이라 다섯 번째 전까지 회차만 센다.
+- 승인, 대기열(1회차): `paid-rerun-without-new-cost-approval`. 사건은 위 "인계 (커밋 뒤)"의 비용(승인 어림 0.3달러, 실제 약 0.52달러). 확인 단계를 더하는 쪽이라 넘기지 않았다.
+- 기각: 운영자 비밀번호가 서버 규칙에 걸렸다(서버가 그 자리에서 막았다).
+- 기각: 셀프 리뷰와 PR 직전 리뷰가 잡은 지적들(리뷰가 제 몫을 했다).
+- 기각: 비밀 파일의 권한(보안 플러그인이 그 자리에서 알렸다).
+- 기각: 변이 표의 표지 셋이 실제 출력과 달랐다(`tools/mutate.py`가 어긋남으로 알렸다).
+
+만료할 대기열 항목은 없었다(`uv run python tools/queue_open_rows.py`).
+
+## 다음
+
+- answer-eval에서 지금 새로 열 수 있는 티켓이 없다. 06은 [PR #809](https://github.com/njh6803/agent-os/pull/809), 13은 [PR #804](https://github.com/njh6803/agent-os/pull/804)가 열려 있고, 08은 세션 `feature/08-stop-resume-and-retry-failed-items`가 워크트리를 잡고 있다(`list_sessions`에서 봤다. 그때 PR은 없었고 돌고 있지 않았다).
+- 05와 06이 병합되면 07(`evaluation-sets/`의 나머지 두 세트)이 열린다.
+- 사용자에게 올릴 것 둘은 위 "인계 (커밋 뒤)" 절 그대로다. 정해지기 전에는 고치지 않는다.
