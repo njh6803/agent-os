@@ -18,7 +18,8 @@
 (`web/packages/e2e-standalone/e2e/stack.ts` 의 `imagesToRun` 과 같은 Dockerfile 과 인자 이름), Agent
 OS 묶음 풀고 채우기, 문서 검색 서버 묶음 받기(해시를 대 본다)와 채우기, 바깥 이미지 받기, 문서 검색
 서버 띄우기(`proxy` 만 빼고, 임베딩 모델을 진짜로 받는다. 프로필로 꺼져 있는 `reranker` 는 뜨지
-않는다), Agent OS 띄우기, 문서 하나 넣기, 검색 한 번. 두 쪽은 구성 파일에 적힌 프로젝트 이름 대신
+않는다), Agent OS 띄우기, 문서 하나(문단 100개) 넣기, 검색 한 번, 큰 문서(문단 400개)
+넣기. 두 쪽은 구성 파일에 적힌 프로젝트 이름 대신
 `dpp-joint-aos` 와 `dpp-joint-rag` 로 띄운다. 그래서 끝의 `down --volumes` 가 같은 기계의 진짜
 설치를 건드리지 않는다.
 
@@ -26,7 +27,9 @@ OS 묶음 풀고 채우기, 문서 검색 서버 묶음 받기(해시를 대 본
 `docker image inspect`, 묶음은 채워 넣은 파일(Agent OS 는 환경 변수 파일, 인증서, 개인 키, 사이트
 파일의 공개 키이고 문서 검색 서버는 환경 변수 파일과 모델 폴더의 소유자), 받기는 구성 파일이 적은
 이미지, 띄우기는 그 묶음의 컨테이너가 모두 기대한 상태인 것, 문서 넣기는 종료 0 과 임베딩 서버
-로그의 `Success` 줄, 검색은 답에 그 문서에만 있는 글귀가 든 것이다. 표지가 없으면 그 단계는 측정이
+로그의 `Success` 줄과 색인 작업의 시도 횟수, 검색은 답에 그 문서에만 있는 글귀가 든 것, 큰 문서
+넣기는 문서가 등록되고 색인 작업을 한 번이라도 시도했고 명령이 끝난 것(종료 0, 1, 2)이다. 큰
+문서의 색인이 끝나는지는 관찰이고 "오른다"의 기준이 아니다. 표지가 없으면 그 단계는 측정이
 아니고 뒤의 단계를 하지 않으며 종료 코드가 1 이다.
 
 **못 보는 것.** 문서 검색 서버의 `proxy`(Agent OS 의 프록시와 443 을 두고 부딪친다)와 프로필로
@@ -123,6 +126,17 @@ MARKER_PARAGRAPH = (
     "창고를 열려면 여우에게 보름달이 뜬 날짜를 말해야 한다."
 )
 QUERY = "자두나무 창고의 열쇠는 누가 지키는가"
+# 검색까지 보는 문서와, 그 뒤에 색인이 끝나는지만 보는 큰 문서의 문단 수. 검사 기계의 첫 실행에서
+# 문단 400개짜리 색인이 1800초 안에 끝나지 않아 둘로 갈랐다.
+SMALL_PARAGRAPHS = 100
+LARGE_PARAGRAPHS = 400
+SMALL_WAIT_SECONDS = 600
+LARGE_WAIT_SECONDS = 900
+# 색인 작업의 상태, 시도 횟수, 마지막 오류. 작업자가 색인을 시도했는지를 여기서 본다.
+JOBS_QUERY = (
+    "select status, attempts, coalesce(last_error_code, '-') from jobs "
+    "where kind = 'index_document' and created_at >= to_timestamp({since})"
+)
 
 # 서버 컨테이너 안에서 도는 검색 요청. 토큰은 표준 입력으로 받는다(명령 인자에 싣지 않는다).
 SEARCH_SCRIPT = """
@@ -662,34 +676,85 @@ def write_docx(path: Path, paragraphs: list[str]) -> None:
         archive.writestr("word/document.xml", document)
 
 
-def paragraphs() -> list[str]:
-    """색인이 여러 묶음으로 임베딩 서버를 부르도록 긴 문서를 짓는다. 글귀 문단은 가운데 하나다."""
+def paragraphs(count: int) -> list[str]:
+    """번호를 단 규정 문단 `count` 개를 짓고 글귀 문단을 가운데에 끼운다."""
     filler = [
         f"{number}번 규정: 부서 {number % 7 + 1}의 담당자는 매월 {number % 28 + 1}일까지 업무 "
         f"보고서를 제출하고, 보고서에는 진행한 일과 남은 일과 필요한 지원을 적는다. 예외는 팀장이 "
         f"정하며 그 사유를 {number % 5 + 1}년 동안 보관한다."
-        for number in range(1, 401)
+        for number in range(1, count + 1)
     ]
-    return [*filler[:200], MARKER_PARAGRAPH, *filler[200:]]
+    return [*filler[: count // 2], MARKER_PARAGRAPH, *filler[count // 2 :]]
 
 
-def stage_ingest(context: Context) -> tuple[bool, str]:
-    folder = context.work / "import"
+@dataclass
+class Ingested:
+    exit_code: int
+    registered: bool
+    embedding_successes: int
+    attempts: int
+
+
+def ingest(context: Context, name: str, count: int, wait_seconds: int) -> Ingested:
+    """문서 하나를 넣고 색인을 `wait_seconds` 초까지 기다린다. 색인 작업의 줄과 작업자와 임베딩
+    서버의 로그 끝을 함께 찍어, 끝나지 않았을 때 까닭을 볼 수 있게 한다."""
+    folder = context.work / f"import-{name}"
     folder.mkdir(exist_ok=True)
     folder.chmod(0o755)
-    document = folder / "rules.docx"
-    write_docx(document, paragraphs())
+    document = folder / f"{name}.docx"
+    write_docx(document, paragraphs(count))
     document.chmod(0o644)
     since = str(int(time.time()))
     command = ["run", "--rm", "-v", f"{folder}:/import:ro", "worker"]
-    command += ["rag-engine", "ingest", "/import", "--wait"]
-    done = in_project(context, RAG_PROJECT, command, timeout=1800)
-    print(done.stdout[-1500:])
-    logs = in_project(
-        context, RAG_PROJECT, ["logs", "--no-color", "--since", since, "embedding"]
-    ).stdout
-    calls = logs.count("Success")
-    return calls > 0, f"임베딩 서버의 Success 줄 {calls}개"
+    command += ["rag-engine", "ingest", "/import", "--wait", "--timeout", str(wait_seconds)]
+    done = attempt(
+        compose(RAG_PROJECT, command),
+        cwd=directory(context, RAG_PROJECT),
+        timeout=wait_seconds + 300,
+    )
+    print((done.stdout + done.stderr)[-1500:])
+    successes = 0
+    for service in ("worker", "embedding"):
+        log_command = ["logs", "--no-color", "--since", since, service]
+        lines = in_project(context, RAG_PROJECT, log_command).stdout.splitlines()
+        if service == "embedding":
+            successes = sum("Success" in line for line in lines)
+        print(f"-- {service} 로그 {len(lines)}줄의 끝")
+        print("\n".join(line[:400] for line in lines[-20:]))
+    query = ["exec", "-T", "postgres", "psql", "-U", "rag", "-d", "rag", "-At", "-c"]
+    query.append(JOBS_QUERY.format(since=since))
+    jobs = in_project(context, RAG_PROJECT, query).stdout.split()
+    print(f"-- 색인 작업(상태|시도|마지막 오류): {jobs}")
+    attempts = max((int(row.split("|")[1]) for row in jobs), default=0)
+    registered = f"{name}.docx" in done.stdout
+    return Ingested(done.returncode, registered, successes, attempts)
+
+
+def stage_ingest(context: Context) -> tuple[bool, str]:
+    done = ingest(context, "rules", SMALL_PARAGRAPHS, SMALL_WAIT_SECONDS)
+    seen = done.exit_code == 0 and done.embedding_successes > 0 and done.attempts > 0
+    return seen, (
+        f"문단 {SMALL_PARAGRAPHS}개, 종료 {done.exit_code}, "
+        f"임베딩 서버의 Success 줄 {done.embedding_successes}개"
+    )
+
+
+def stage_ingest_large(context: Context) -> tuple[bool, str]:
+    """큰 문서는 관찰이다. 색인이 실패해도(종료 1) 제한 시간 안에 끝나지 않아도(종료 2) 그것이
+    결과다."""
+    done = ingest(context, "large", LARGE_PARAGRAPHS, LARGE_WAIT_SECONDS)
+    outcomes = {
+        0: "끝났다",
+        1: "실패했다",
+        2: f"{LARGE_WAIT_SECONDS}초 안에 끝나지 않았다",
+    }
+    context.notes["large_document"] = asdict(done)
+    seen = done.registered and done.attempts > 0 and done.exit_code in outcomes
+    return seen, (
+        f"문단 {LARGE_PARAGRAPHS}개 색인이 {outcomes.get(done.exit_code, '?')}"
+        f"(종료 {done.exit_code}, 시도 {done.attempts}번), "
+        f"임베딩 서버의 Success 줄 {done.embedding_successes}개"
+    )
 
 
 def stage_search(context: Context) -> tuple[bool, str]:
@@ -719,6 +784,7 @@ STAGES: list[tuple[str, Callable[[Context], tuple[bool, str]]]] = [
     ("up-agent-os", stage_up_agent_os),
     ("ingest", stage_ingest),
     ("search", stage_search),
+    ("ingest-large", stage_ingest_large),
 ]
 
 
@@ -832,7 +898,7 @@ def show_containers(
     by_stage: dict[str, dict[str, int]],
     final: dict[str, int],
 ) -> None:
-    columns = ("up-rag", "up-agent-os", "ingest", "search", "end")
+    columns = ("up-rag", "up-agent-os", "ingest", "search", "ingest-large", "end")
     print("\n== 컨테이너마다의 메모리(MiB): 단계마다의 표본 최고, 끝 표본, cgroup memory.peak ==")
     heading = " ".join(f"{column:>11}" for column in (*columns, "끝", "peak"))
     print(f"{'':36} {heading}")
@@ -928,7 +994,7 @@ def measure_and_report(
     oom_before = oom_kills()
     stages = measure(context, sampler, rounds)
     sampler.stage = "end"
-    time.sleep(30)  # 검색 뒤 가라앉은 메모리를 몇 번 더 본다
+    time.sleep(30)  # 마지막 단계 뒤의 메모리를 몇 번 더 본다
     sampler.stop()
     summary = report(context, sampler, stages, rounds, oom_before)
     if out is not None:
