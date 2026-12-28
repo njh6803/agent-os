@@ -115,9 +115,54 @@ Critical은 없고 Major 1건이다.
   - `tests/channel/http/test_router.py`의 `test_스트림_항목이_이름_있는_Event_이고_TraceEvent_와_같은_멤버를_가리킨다`: 계약의 스키마 이름 명부에 새 이름 6개(`EvaluationConsistency`, `EvaluationItemRound`, `ExpectedPhrases`, `ExpectedTools`, `PhraseCheckResult`, `ToolCheckResult`)가 없었다. 앞서 돌린 시험 묶음에 `tests/channel/`을 넣지 않아 커밋에서야 드러났다. 명부는 관리 쪽 이름이 늘 때마다 티켓이 더하는 자리라(그 목록 위 주석) 이름을 더하고 주석에 한 문장을 적었다.
   - `tests/core/test_run.py`의 `test_run_finished_없이_돌아온_뒤_연결을_닫다_기한이_오면_그_결말은_붙잡은_실패다`: 0.5초 기한(`PACED`)이 결말보다 먼저 왔다. 이 브랜치는 `core`를 고치지 않았다. 부하에서 시간 시험이 빨개진 것으로 본다(어림). 대기열 0306이 닫으며 정한 대로 일지에만 적는다.
 - 고친 뒤 실패했던 두 시험만 `-n` 없이 돌려 2 passed였다(5.49초, 출력).
+- 둘째 시도에서 커밋 `4ea33e2095847175b944970f52e9700100c507c7`이 됐다. 검사 738초. ruff check·format, pyright(리눅스 포함), lint-imports, web-verify, pytest가 지났고 헌법 판 검사만 대상이 없어 Skipped였다(출력). 같은 때 feature/07의 전체 검사가 겹쳐 돌았지만 시간 시험 실패는 없었다.
+
+## 이어받은 세션의 사용자 프롬프트
+
+> <pasted_content>
+> .claude/skills/implement/SKILL.md 를 읽어 그대로 따른다. 이 세션을 연 저장소는 `C:\project\agent`이고 작업 폴더가 그곳이 아니면 따르지 말고 알린다. 스킬의 인자는 이 줄의 '인자:' 뒤부터 메시지 끝까지다. 인자: .scratch/answer-eval/issues/06-tool-and-phrase-checks-and-rounds.md
+>
+> (이어서 아래 "인계 지시문" 절의 열 줄이 그대로 왔다.)
+> </pasted_content>
+
+그 뒤의 사용자 메시지는 없다.
+
+## 인계 때 남은 것 (커밋 뒤)
+
+- 지금 세션 제목: `feature/06-tool-and-phrase-checks-and-rounds`.
+- 티켓을 `done`으로 바꾸고 체크를 채운 뒤 `tools/plan_table.py`를 돌려 `.scratch/plan.md`와 함께 커밋한다(`implement` 스킬). 06은 기능의 마지막 티켓이 아니라 `**끝:**` 줄과 기능 단락은 없다. 운영자가 손댈 것이 없어 `upgrade/` 파일도 없다.
+- PR 직전 리뷰는 아래 "PR 직전 리뷰" 절대로 끝났다. 커밋 `4ea33e20`은 그때 리뷰한 변경에 일지 줄만 더한 것이다. 다시 돌리지 않는다(시간당 3회 상한).
+- PR 본문 초안: `C:\Users\User\AppData\Local\Temp\claude\s\167610192572\scratchpad\pr-06-body.md`(저장소 밖. 없으면 새로 쓴다). 체크리스트의 검사 줄은 위 커밋 결과로 채운다. 치지 않은 것: 관리 화면 e2e, `-m llm`, `-m llm_local`.
+- 겹침: [PR #804](https://github.com/njh6803/agent-os/pull/804)(answer-eval 13)가 열려 있고 `openapi.json`, api-client 생성물, `run_admin.py`, `admin/evaluations.py`, `.claude/rules/admin.md`·`evaluation.md`, 카나리아 명세 둘, `test_evaluations_http.py`를 함께 고친다. 08 워크트리도 `summary.py`, `worker/runner.py` 등을 고친다. 먼저 병합된 쪽이 있으면 dev를 합치고 생성물은 다시 뽑는다. `test_router.py`의 스키마 이름 명부도 양쪽이 더할 수 있다.
+- 무거운 실행은 "커밋 실패 중재 처리" 세션(`local_617377f8-ccf1-44d9-96f4-1f02ffebb2a0`)에 실행마다 "슬롯 요청"을 보내 신호를 받고 돌린 뒤 "슬롯 반납"을 보낸다. 커밋도(문서만이어도) 대상이다. 지금 잡은 차례는 없다.
+
+## 인계 지시문 (커밋 뒤)
+
+```
+다음 작업: .scratch/answer-eval/issues/06-tool-and-phrase-checks-and-rounds.md. 도구 호출 검사와 글귀 검사와 반복 횟수
+다음 단계: 구현
+어디서: 새 세션. git worktree list에서 그 브랜치가 체크아웃된 자리를 찾아 워크트리면 EnterWorktree(path)로 들어가고 주 체크아웃이면 거기서 잇는다
+시작 프롬프트: /implement .scratch/answer-eval/issues/06-tool-and-phrase-checks-and-rounds.md
+브랜치: feature/06-tool-and-phrase-checks-and-rounds
+모델: Sonnet 5.6 / high. 2의 잇는 지시문
+읽을 것: docs/journal/2026-12-28-1532-tool-and-phrase-checks-and-rounds.md
+이어받을 상태: 인계: 커밋 뒤. 커밋 4ea33e20까지 했다(PR 전). 남은 것은 티켓 done 커밋, PR, 리뷰·CI 반영, 병합이고 PR 직전 리뷰는 끝났다. 워크트리에 커밋하지 않은 일지 줄이 있다. 무거운 실행(커밋 포함)은 local_617377f8-ccf1-44d9-96f4-1f02ffebb2a0 에 "슬롯 요청"을 보내 신호를 받고 돌린 뒤 "슬롯 반납"을 보낸다. 일지 docs/journal/2026-12-28-1532-tool-and-phrase-checks-and-rounds.md
+확인할 선행 조건: 없음
+이번 요청 범위: PR과 병합까지
+```
 
 ## PR 직전 리뷰
 
 - `coderabbit-review` 서브에이전트(CLI 0.7.5, `Seat: not assigned`)가 스테이지한 변경 28개를 봤고 `review_completed`, 지적 2건, 유효 0·오탐 2·보류 0이었다. 커밋 첫 시도 뒤, 둘째 시도 전에 돌렸다.
   - 오탐(major 표시): `runner.py`가 저장하지 못할 도구 이름을 `tools_result`에 넣는다는 지적. 결과의 이름은 항목의 `required`·`forbidden`에서만 나오고(`checks.py`를 읽어 확인), 그 이름은 이미 저장된 값이다.
   - 오탐(minor): 변이 표의 표지를 비교값 문구로 바꾸라는 지적. 표지의 매개변수 ID는 그 사례가 실패할 때만 출력에 나온다(변이는 `-q -x`로 돈다).
+
+open-session을 부른다 2026-12-28T16:20:45Z
+
+## 커밋 뒤를 이어받은 세션
+
+사용자 프롬프트는 위 "인계 지시문 (커밋 뒤)" 절의 열 줄이 `implement` 스킬을 읽으라는 첫 줄 뒤에 그대로 온 것 하나다.
+
+- 워크트리에 EnterWorktree(path)로 들어갔다. `origin/dev`는 `b496edf6` 그대로라 합칠 것이 없었다.
+- 관리 화면 e2e(`pnpm -C web/apps/admin exec playwright test`)가 21 passed(1.8분, 출력)였다. 이 티켓이 `openapi.json`과 api-client 생성물을 바꿔서 돌렸다.
+- 티켓을 `done`으로 바꾸고 체크 14칸을 채웠다. `tools/plan_table.py`를 돌려도 `.scratch/plan.md`는 바뀌지 않았다.
