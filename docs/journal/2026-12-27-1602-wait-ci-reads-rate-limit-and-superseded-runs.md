@@ -188,3 +188,35 @@ harness 티켓 PR이라 `next-session` 결정표의 "프론티어" 줄이다. `.
 
 - 옛 일지 `2026-12-26-1714-login-server-e2e-and-deploy-guide.md`의 "PR 789 병합과 출시 PR 790의 인계" 절: "PR 본문을 push 뒤에야 넓혔다(`merge.md` "병합 전" 1). 큰따옴표로 감싼 `python -c` 안의 백틱이 셸 명령으로 풀려 일지 글자가 빠졌고 바로 고쳤다."
 - 무거운 실행의 차례 규칙이 `CLAUDE.md`와 메모리에 없어 새 세션이 모르고 pytest를 돌렸다.
+
+## 커밋과 인계(넷째 세션, 2026-12-27 23:30)
+
+이 세션의 지금 제목은 `chore/wait-ci-reads-rate-limit-and-superseded-runs`다. 반영과 회고를 커밋 `4761769c`로 남겼다(pre-commit 전체 통과, `Skipped`는 canary specs와 constitution version). 푸시는 아직이다. 중재 세션에서 받은 차례는 반납해 지금 잡은 차례가 없다. 컨텍스트가 인계 문턱을 넘어 `커밋 뒤`에서 넘긴다.
+
+PR 본문은 `C:\Users\User\AppData\Local\Temp\claude\s\051802763390\scratchpad\pr793-body.md`에 넓혀 적었고 아직 적용하지 않았다. 그 파일이 없으면 지금 본문에서 셋을 고친다: 시험 98개, 변이 69개(빨강 68과 대조군 1), 남긴 위험 하나(요청 뒤에 다른 까닭으로 고친 요약 코멘트).
+
+```
+다음 작업: .scratch/harness/issues/wait-ci-reads-rate-limit-and-superseded-runs.md. wait_ci가 CodeRabbit 한도와 밀려 취소된 검사를 잘못 읽는 것을 고친다
+다음 단계: PR 반영·병합
+어디서: 새 세션. git worktree list에서 그 브랜치가 체크아웃된 자리를 찾아 워크트리면 EnterWorktree(path)로 들어가고 주 체크아웃이면 거기서 잇는다
+시작 프롬프트: 대기열 wait-ci-rate-limit-only-in-summary-comment, wait-ci-counts-superseded-cancelled-check를 티켓 .scratch/harness/issues/wait-ci-reads-rate-limit-and-superseded-runs.md로 쓰고 한다
+브랜치: chore/wait-ci-reads-rate-limit-and-superseded-runs
+모델: Sonnet 5.6 / high. 2의 잇는 지시문
+읽을 것: docs/agents/issue-tracker.md, docs/journal/2026-12-27-1602-wait-ci-reads-rate-limit-and-superseded-runs.md
+이어받을 상태: 인계: 커밋 뒤. PR #793(base dev)이 열려 있고 커밋 4761769c는 푸시 전이다. 남은 단계는 PR 본문 갱신(푸시 전, 일지 "커밋과 인계(넷째 세션)"의 파일), 푸시, merge.md 2의 남은 일(보류 이유 PR 코멘트: claude-review의 Minor·Nit과 CodeRabbit의 updated_at Major, @coderabbitai review 코멘트, wait_ci 대기), 병합이다. 둘째 회차는 Critical·Major만 고친다. 일지의 마지막 절은 커밋하지 않았으니 푸시 전에 커밋한다. pytest·변이·커밋은 중재 세션(local_617377f8-ccf1-44d9-96f4-1f02ffebb2a0)에 차례를 받은 뒤에 한다. 회고는 마쳤다. 일지 docs/journal/2026-12-27-1602-wait-ci-reads-rate-limit-and-superseded-runs.md
+확인할 선행 조건: 없음
+이번 요청 범위: PR과 병합까지
+```
+
+open-session을 부른다 2026-12-27T14:31:16Z
+
+열기는 `page=` 뒤 폴더 확인에서 멈췄다(`sent=` 없음). 새 세션 화면의 입력창 묶음에서 폴더 경로와 `환경:` 버튼을 찾지 못했다는 오류다. 지시문이 든 화면이 남아 있어 사람이 폴더·모델을 맞춰 보낸다. 같은 지시문 파일은 다시 쏘지 않는다.
+같은 오류는 대기열 `open-session-env-button-not-found`(열림)에 있다.
+
+## PR 반영과 병합(다섯째 세션, 2026-12-27 23:35~)
+
+이 세션의 지금 제목은 `chore/wait-ci-reads-rate-limit-and-superseded-runs`다. 첫 메시지는 위 "커밋과 인계(넷째 세션)"의 지시문을 붙여 넣은 것이고, 그 앞에 다음 한 줄이 더 있었다. 그 뒤 사용자의 말은 없다.
+
+> 사용자: 대기열 wait-ci-rate-limit-only-in-summary-comment, wait-ci-counts-superseded-cancelled-check를 티켓 .scratch/harness/issues/wait-ci-reads-rate-limit-and-superseded-runs.md로 쓰고 한다
+
+PR #793의 본문을 마지막 커밋에 맞게 고친 뒤(`gh pr edit`) 이 일지를 커밋한다. 푸시, 보류 이유 코멘트, `@coderabbitai review`, 대기와 병합은 그 뒤에 한다.
