@@ -157,6 +157,7 @@ expectTypeOf<keyof OperatorPaths>().toEqualTypeOf<
   | "/evaluations"
   | "/evaluations/{evaluation_id}"
   | "/evaluations/{evaluation_id}/items"
+  | "/evaluations/{evaluation_id}/runs/{run_id}"
   | "/plugins"
   | "/plugins/{kind}/{name}"
   | "/plugins/{kind}/{name}/connection-check"

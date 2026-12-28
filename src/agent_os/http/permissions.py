@@ -117,6 +117,7 @@ PERMISSION_TABLE: Mapping[str, Requirement] = {
     "list_evaluations": Permission.VIEW,
     "read_evaluation": Permission.VIEW,
     "list_evaluation_items": Permission.VIEW,
+    "read_evaluation_run": Permission.VIEW,
     "start_evaluation": Permission.MANAGE_EVALUATIONS,
 }
 
