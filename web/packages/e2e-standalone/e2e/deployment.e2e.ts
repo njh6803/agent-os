@@ -35,6 +35,7 @@ const SERVICES = [
   "proxy",
   "postgres",
   "serve",
+  "worker",
   "admin",
   "widget",
   "portal",
@@ -42,6 +43,10 @@ const SERVICES = [
   "widget-admin",
   "widget-admin-ui",
 ] as const;
+// 평가 실행의 트레이스 폴더. worker 가 쓰고, serve 는 백업과 복원에서 읽고 쓴다. 둘은 같은 사용자(uid 10001)다.
+const EVALUATION_TRACES = "/data/traces/evaluations";
+// 항목 하나짜리 평가를 worker 가 줄에서 집어 끝낼 때까지 기다리는 상한.
+const WORKER_EVALUATION_TIMEOUT_MS = 120_000;
 // 배치를 내렸다 다시 띄우는 사례의 상한. `up --wait` 의 상한(UP_WAIT_SECONDS)에 내리기와 확인의 여유를 더한다. 위젯은 이미지에
 // 지어 둔 빌드로 서므로 다시 띄워도 빌드하지 않는다.
 const RESTART_TIMEOUT_MS = (UP_WAIT_SECONDS + 180) * 1000;
@@ -833,6 +838,115 @@ test("백업 볼륨은 두 서버 모두 uid 10001 의 소유이고 그 사용�
   }
 });
 
+/** JSON 객체의 칸 하나. 객체가 아니면 `undefined` 다. */
+function fieldOf(body: unknown, key: string): unknown {
+  if (typeof body !== "object" || body === null) {
+    return undefined;
+  }
+  const value: unknown = Reflect.get(body, key);
+  return value;
+}
+
+function textOf(body: unknown, key: string): string {
+  const value = fieldOf(body, key);
+  if (typeof value !== "string") {
+    throw new Error(`${key} 가 글자가 아니다: ${JSON.stringify(body)}`);
+  }
+  return value;
+}
+
+function firstOf(body: unknown, key: string): unknown {
+  const value = fieldOf(body, key);
+  if (!Array.isArray(value) || value.length === 0) {
+    throw new Error(`${key} 가 빈 목록이거나 목록이 아니다: ${JSON.stringify(body)}`);
+  }
+  const first: unknown = value[0];
+  return first;
+}
+
+test("worker 가 평가를 끝까지 돌려 만든 기록 폴더를 serve 가 읽고, serve 가 만든 폴더를 worker 가 읽는다", async ({
+  request,
+}) => {
+  // worker 가 줄에서 집어 끝내기를 기다리는 상한(아래 poll)이 기본 시험 상한보다 길다.
+  test.setTimeout(WORKER_EVALUATION_TIMEOUT_MS + 60_000);
+  const { accountName, accountPassword } = deployment();
+  const headers = {
+    Cookie: await loginCookie(request, ADMIN_ORIGIN, accountName, accountPassword),
+  };
+  const requestText = "worker-e2e";
+  // 항목에는 검사가 하나는 있어야 저장되고, 검색 근거를 적으면 읽는 법도 적어야 한다. echo 는 도구를 부르지 않아 검색은
+  // 빗나가지만 시도의 실패는 아니다.
+  const created = await request.post(`${ADMIN_ORIGIN}/api/evaluation-sets`, {
+    headers,
+    data: {
+      name: `e2e-${randomBytes(4).toString("hex")}`,
+      settings: {
+        reading: {
+          tool: "search",
+          document: "document",
+          text: "text",
+          title: "title",
+          source_line: "{제목}",
+        },
+      },
+      items: [
+        { id: "one", request: requestText, evidence: [{ document: "a.docx", passage: "근거" }] },
+      ],
+    },
+  });
+  expect(created.status()).toBe(201);
+  // echo 에이전트는 모델을 정하지 않아 평가에 모델을 적는다. 이미지의 플러그인 볼륨에 새 모델 플러그인이 실린 것도 함께 본다.
+  const started = await request.post(`${ADMIN_ORIGIN}/api/evaluations`, {
+    headers,
+    data: {
+      set_id: textOf(await created.json(), "id"),
+      version: 1,
+      agent: FIXTURE_AGENT,
+      model: "claude-haiku-5-5",
+    },
+  });
+  expect(started.status()).toBe(202);
+  const evaluationId = textOf(await started.json(), "id");
+
+  const read = async (path: string): Promise<unknown> => {
+    const response = await request.get(`${ADMIN_ORIGIN}/api/${path}`, { headers });
+    expect(response.status(), path).toBe(200);
+    const body: unknown = await response.json();
+    return body;
+  };
+  await expect
+    .poll(async () => textOf(await read(`evaluations/${evaluationId}`), "state"), {
+      timeout: WORKER_EVALUATION_TIMEOUT_MS,
+    })
+    .toBe("finished");
+  expect(fieldOf(await read(`evaluations/${evaluationId}`), "worker_running")).toBe(true);
+  const attempt = firstOf(
+    firstOf(await read(`evaluations/${evaluationId}/items`), "items"),
+    "attempts",
+  );
+  expect(fieldOf(attempt, "failure_cause"), JSON.stringify(attempt)).toBeNull();
+  const runId = textOf(attempt, "run_id");
+
+  // worker 가 만든 폴더의 실행 기록을 serve 가 읽는다.
+  const folder = `${EVALUATION_TRACES}/${evaluationId}`;
+  const owner = await compose().inService("serve", ["stat", "-c", "%u:%g", folder]);
+  expect(owner.trim()).toBe("10001:10001");
+  const trace = await compose().inService("serve", ["cat", `${folder}/${runId}.jsonl`]);
+  expect(trace).toContain(`chars:${String(requestText.length)}`);
+
+  // serve 가 만든 폴더를 worker 가 읽는다(복원은 serve 이미지가 기록 폴더를 다시 만든다).
+  const made = `${EVALUATION_TRACES}/e2e-made-by-serve`;
+  await compose().inService("serve", [
+    "sh",
+    "-c",
+    `mkdir ${made} && echo written-by-serve > ${made}/f`,
+  ]);
+  const seen = await compose().inService("worker", ["cat", `${made}/f`]);
+  expect(seen.trim()).toBe("written-by-serve");
+  await compose().inService("worker", ["sh", "-c", `echo again >> ${made}/f`]);
+  await compose().inService("serve", ["rm", "-r", made]);
+});
+
 test("serve 이미지는 볼륨에 가려지지 않는 둘째 자리에 예시 플러그인을 root 소유로 둔다", async () => {
   const listed = await compose().inService("serve", ["ls", "/usr/share/agent-os/plugins/agents"]);
   expect(listed.split("\n").map((line) => line.trim())).toContain("calc");
@@ -1259,6 +1373,9 @@ test("데이터베이스에 넣어 둔 줄은 docker compose down 과 up 뒤에�
 
   const serve = await containersOf("serve");
   expect(serve.map(({ state, health }) => [state, health])).toEqual([["running", "healthy"]]);
+  // worker 는 상태 확인이 없어 도는지만 본다.
+  const worker = await containersOf("worker");
+  expect(worker.map(({ state }) => state)).toEqual(["running"]);
   expect((await psql("SELECT value FROM e2e_kept")).trim()).toBe(value);
   const logs = await compose().ensure(["logs", "--no-color", "migrate"], 60_000);
   expect(logs).toContain(`표가 이미 마지막 판(${productRevision()})입니다.`);

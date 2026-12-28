@@ -55,11 +55,11 @@ cp .env.example .env
 chmod 600 .env
 ```
 
-`.env`에는 비밀 값이 들어갑니다. 운영자만 읽을 수 있게 두십시오(위의 `chmod 600`). 이 파일을 통째로 받는 컨테이너는 `serve` 하나이고, 데이터베이스 비밀번호 둘은 compose가 각자의 PostgreSQL 컨테이너와 `migrate`와 `widget-admin-migrate`와 `widget-admin`에도 넘깁니다. 아래 칸을 채웁니다.
+`.env`에는 비밀 값이 들어갑니다. 운영자만 읽을 수 있게 두십시오(위의 `chmod 600`). 이 파일을 통째로 받는 컨테이너는 `serve`와 `worker` 둘이고, 데이터베이스 비밀번호 둘은 compose가 각자의 PostgreSQL 컨테이너와 `migrate`와 `widget-admin-migrate`와 `widget-admin`에도 넘깁니다. 아래 칸을 채웁니다.
 
 - `AGENT_OS_DATABASE_PASSWORD`: 데이터베이스의 비밀번호입니다. 아래 명령으로 만든 값을 씁니다. 영문자와 숫자만 쓰십시오. compose가 이 값을 그대로 끼워 데이터베이스의 주소를 짓기 때문에, `@`가 들면 주소를 읽지 못하고 `%` 뒤에 16진수 두 자리가 오면 다른 비밀번호로 풀립니다.
 - `WIDGET_ADMIN_DATABASE_PASSWORD`: 위젯 쪽 데이터베이스의 비밀번호입니다. 위젯 설정을 담는 데이터베이스가 따로 있고 그 비밀번호입니다. `AGENT_OS_DATABASE_PASSWORD`와 다른 값을 만들어 쓰고, 같은 규칙으로 영문자와 숫자만 쓰십시오. 이 줄이 비었거나 없으면 `docker compose up`이 어느 줄이 없는지 말하고 아무것도 띄우지 않습니다.
-- `AGENT_OS_MODEL`: 기본 모델 플러그인의 이름입니다. 틀의 값을 그대로 써도 됩니다.
+- `AGENT_OS_MODEL`: 기본 모델 플러그인의 이름입니다. 틀의 값을 그대로 써도 됩니다. 이 판의 예시 모델 플러그인은 `claude-opus-5`, `claude-haiku-5-5`, `claude-sonnet-5-6`, `claude-opus-5-6`, `claude-opus-5-5`입니다. 이 가운데 `claude-opus-5-6`은 제공사가 요청을 30일 동안 보관하는 조건이 있어야 쓸 수 있습니다. 보관하지 않는 조건(zero data retention)으로도 쓸 수 있다고 제공사가 인정한 조직은 예외입니다.
 - `ANTHROPIC_API_KEY`: 모델 제공사의 API 키입니다. 이 키로 모델을 부르므로 새어 나가지 않게 하십시오.
 
 데이터베이스 비밀번호 둘은 아래 명령으로 만든 값을 쓰면 됩니다. 두 번 쳐서 서로 다른 값을 받습니다.
@@ -68,7 +68,7 @@ chmod 600 .env
 openssl rand -hex 32
 ```
 
-데이터베이스 비밀번호는 처음 띄울 때 데이터베이스 안에 정해집니다. 그 뒤에 `.env`의 이 줄만 바꾸면 `migrate`와 `serve`(위젯 쪽은 `widget-admin-migrate`와 `widget-admin`)가 데이터베이스에 접속하지 못합니다. 바꿀 때는 12절을 따릅니다.
+데이터베이스 비밀번호는 처음 띄울 때 데이터베이스 안에 정해집니다. 그 뒤에 `.env`의 이 줄만 바꾸면 `migrate`와 `serve`와 `worker`(위젯 쪽은 `widget-admin-migrate`와 `widget-admin`)가 데이터베이스에 접속하지 못합니다. 바꿀 때는 12절을 따릅니다.
 
 `AGENT_OS_VERSION`과 `AGENT_OS_NAMESPACE`는 판을 낼 때 채워져 있으므로 고치지 않습니다. 끝자리만 오른 판으로 올릴 때는 `AGENT_OS_VERSION` 한 줄만 바꿉니다(11절).
 
@@ -142,13 +142,14 @@ sudo openssl pkey -in portal/keys/portal.pem -pubout
 docker compose up -d --wait --wait-timeout 600
 ```
 
-처음에는 이미지 여섯과 프록시 이미지, PostgreSQL 이미지를 받으므로 받는 데 시간이 듭니다. 위젯은 뜰 때 빌드하지 않아서 이미지를 받은 뒤에는 오래 걸리지 않습니다. 데이터베이스가 준비되면 `migrate`가 데이터베이스의 표를 이 판까지 올리고 끝나며, 그 뒤에 `serve`가 뜹니다. 위젯 쪽도 같아서 `widget-admin-postgres`가 준비되면 `widget-admin-migrate`가 위젯 쪽 표를 올리고 끝나며, 그 뒤에 `widget-admin`이 뜹니다. 두 줄은 서로를 기다리지 않습니다.
+처음에는 이미지 여섯과 프록시 이미지, PostgreSQL 이미지를 받으므로 받는 데 시간이 듭니다. 위젯은 뜰 때 빌드하지 않아서 이미지를 받은 뒤에는 오래 걸리지 않습니다. 데이터베이스가 준비되면 `migrate`가 데이터베이스의 표를 이 판까지 올리고 끝나며, 그 뒤에 `serve`와 `worker`가 뜹니다. 위젯 쪽도 같아서 `widget-admin-postgres`가 준비되면 `widget-admin-migrate`가 위젯 쪽 표를 올리고 끝나며, 그 뒤에 `widget-admin`이 뜹니다. 두 줄은 서로를 기다리지 않습니다.
 
 `compose.yaml`의 서비스 이름과 Docker Hub의 저장소 이름은 다릅니다. 이미지를 직접 받거나 옮길 때는 아래 표로 찾으십시오. `<이름공간>`은 `.env`의 `AGENT_OS_NAMESPACE`이고, 태그는 `.env`의 `AGENT_OS_VERSION`입니다.
 
 | 서비스 이름 | 하는 일 | Docker Hub 이미지 |
 |---|---|---|
 | `serve` | 런타임. 에이전트를 실행합니다 | `<이름공간>/agent-os-runtime` |
+| `worker` | 에이전트 평가를 돌립니다. `serve`와 같은 이미지입니다 | `<이름공간>/agent-os-runtime` |
 | `admin` | 관리 화면 | `<이름공간>/agent-os-admin` |
 | `widget` | 위젯 | `<이름공간>/agent-os-widget` |
 | `portal` | 위젯 테스트 페이지 | `<이름공간>/agent-os-widget-test-page` |
@@ -163,11 +164,19 @@ docker compose up -d --wait --wait-timeout 600
 docker compose ps
 ```
 
-컨테이너 여덟(`serve`, `admin`, `widget`, `portal`, `postgres`, `widget-admin-postgres`, `widget-admin`, `widget-admin-ui`. 위 표의 서비스 이름)이 모두 `healthy`이고 프록시가 `Up`이면 떴습니다. 프록시는 상태 확인이 없어 `Up`만 보이고 `healthy`가 붙지 않습니다. 떴는지는 컨테이너 기록의 `Ready` 줄이 아니라 이 상태로 보십시오. 관리 화면은 `Ready` 줄을 찍은 뒤에 서버로 가는 연결을 확인하다 실패할 수 있습니다.
+컨테이너 여덟(`serve`, `admin`, `widget`, `portal`, `postgres`, `widget-admin-postgres`, `widget-admin`, `widget-admin-ui`. 위 표의 서비스 이름)이 모두 `healthy`이고 프록시와 `worker`가 `Up`이면 떴습니다. 프록시와 `worker`는 상태 확인이 없어 `Up`만 보이고 `healthy`가 붙지 않습니다. 떴는지는 컨테이너 기록의 `Ready` 줄이 아니라 이 상태로 보십시오. 관리 화면은 `Ready` 줄을 찍은 뒤에 서버로 가는 연결을 확인하다 실패할 수 있습니다.
+
+`worker`는 에이전트 평가를 하나씩 돌리는 프로그램입니다. 웹 서버가 아니라서 떠 있는지는 `docker compose ps`의 `Up`으로 봅니다. 죽으면 Docker가 다시 띄우므로, `Restarting`이 되풀이되면 아래 명령으로 까닭을 봅니다.
+
+```bash
+docker compose logs worker
+```
+
+평가는 실행을 하나씩만 돌리지만 대화와 같은 모델 서버를 쓴다. 모델 서버가 하나면 그동안 대화의 답이 늦어질 수 있으니 사람이 적게 쓰는 시간에 돌린다.
 
 `migrate`와 `widget-admin-migrate`는 표를 올리고 끝나므로 `docker compose ps`에는 보이지 않습니다. `docker compose ps -a`에는 둘 다 `Exited (0)`으로 남는데, 이것은 고장이 아니라 일을 마친 상태입니다. `docker compose up -d`를 칠 때마다 두 `migrate`가 다시 돌고, 올릴 것이 없으면 그대로 끝납니다.
 
-`up`이 `service "migrate" didn't complete successfully: exit 1`로 끝나면 `serve`는 뜨지 않습니다. 위젯 쪽은 `service "widget-admin-migrate" didn't complete successfully: exit 1`이고 `widget-admin`이 뜨지 않습니다. 까닭은 아래 명령이 찍습니다. 위젯 쪽은 `migrate` 자리에 `widget-admin-migrate`를 씁니다.
+`up`이 `service "migrate" didn't complete successfully: exit 1`로 끝나면 `serve`와 `worker`는 뜨지 않습니다. 위젯 쪽은 `service "widget-admin-migrate" didn't complete successfully: exit 1`이고 `widget-admin`이 뜨지 않습니다. 까닭은 아래 명령이 찍습니다. 위젯 쪽은 `migrate` 자리에 `widget-admin-migrate`를 씁니다.
 
 ```bash
 docker compose logs migrate
@@ -363,7 +372,7 @@ docker compose logs portal
 
 ### 띄우기가 끊겼을 때
 
-`up`이 도는 동안 Docker나 서버가 다시 켜지면 `up`이 1로 끝나고, `migrate`나 `serve`(위젯 쪽은 `widget-admin-migrate`나 `widget-admin`)가 만들어지기만 한 채(`Created`) 남을 수 있습니다. Docker는 다시 켜질 때 그런 컨테이너를 띄우지 않습니다. 아래 명령을 다시 치면 됩니다.
+`up`이 도는 동안 Docker나 서버가 다시 켜지면 `up`이 1로 끝나고, `migrate`나 `serve`나 `worker`(위젯 쪽은 `widget-admin-migrate`나 `widget-admin`)가 만들어지기만 한 채(`Created`) 남을 수 있습니다. Docker는 다시 켜질 때 그런 컨테이너를 띄우지 않습니다. 아래 명령을 다시 치면 됩니다.
 
 ```bash
 docker compose up -d --wait
@@ -420,7 +429,7 @@ docker compose exec proxy nginx -c /etc/agent-os/proxy/nginx.conf -s reload
   - https를 443이 아닌 호스트 포트로 발행하면 80의 넘김이 닿지 않는 443을 가리킵니다.
   - 프록시의 `0.0.0.0:`을 지우면 Docker의 기본 설정(userland-proxy를 켬)에서 IPv6로 온 방문자가 모두 안쪽 게이트웨이 주소 하나로 보입니다. 그러면 토큰 끝점의 요청 한도(접속 주소마다 분당 30번)를 IPv6 방문자 전체가 함께 씁니다.
   - PostgreSQL 둘(`postgres`, `widget-admin-postgres`)과 위젯 관리 서버(`widget-admin`)와 위젯 관리 화면(`widget-admin-ui`)은 어느 주소에도 발행하지 않습니다. PostgreSQL을 발행하면 데이터베이스가 비밀번호 하나로 서버 밖에 열립니다. 위젯 관리 서버는 프록시가 `/widget-settings/` 경로만 넘기고, 발행하면 그 밖의 경로가 프록시를 거치지 않고 열립니다.
-- `user:`: 우리 이미지 여섯(`serve`, `admin`, `widget`, `portal`, `widget-admin`, `widget-admin-ui`)과 `migrate`, `widget-admin-migrate`에는 더하지 않습니다. 이미지가 정한 사용자(uid 10001)로 돌아야 합니다. 프록시에 이미 적힌 `user:`도 바꾸지 않습니다. passwd 항목이 없는 uid로 띄우면 `serve`가 시작할 때 `KeyError: 'getpwuid(): uid not found'`로 끝납니다. PostgreSQL 둘에 적힌 `user: "999:999"`도 바꾸지 않습니다. 데이터베이스의 데이터 폴더가 처음 띄울 때 그 uid의 소유로 만들어지므로, 바꾸면 PostgreSQL이 자기 데이터 폴더를 읽지 못합니다.
+- `user:`: 우리 이미지 여섯(`serve`, `admin`, `widget`, `portal`, `widget-admin`, `widget-admin-ui`)과 `worker`, `migrate`, `widget-admin-migrate`에는 더하지 않습니다. 이미지가 정한 사용자(uid 10001)로 돌아야 합니다. 프록시에 이미 적힌 `user:`도 바꾸지 않습니다. passwd 항목이 없는 uid로 띄우면 `serve`가 시작할 때 `KeyError: 'getpwuid(): uid not found'`로 끝납니다. PostgreSQL 둘에 적힌 `user: "999:999"`도 바꾸지 않습니다. 데이터베이스의 데이터 폴더가 처음 띄울 때 그 uid의 소유로 만들어지므로, 바꾸면 PostgreSQL이 자기 데이터 폴더를 읽지 못합니다.
 - 안쪽 네트워크의 IPv6: 켜지 않습니다. 443과 80이 IPv4에만 열려야 접속 주소별 요청 한도가 맞게 섭니다. 관리 화면용 8443과 위젯 관리 화면용 8444도 같은 식으로 IPv4 주소에만 엽니다.
 
 ## 8. 데이터를 담는 볼륨
@@ -452,7 +461,7 @@ docker compose run --rm --no-deps -T serve agent-os backup create --plugins-root
 docker compose run --rm --no-deps -T widget-admin widget-admin backup create --backups /data/backups
 ```
 
-서버가 떠 있어도 돕니다. 다만 도는 중에 데이터가 바뀌면 두 백업이 서로 어긋날 수 있어서, 판을 올리거나 새 서버로 옮기기 전에는 서버를 먼저 멈춥니다(`docker compose stop serve widget-admin`). 다른 백업이나 복원이 도는 중이면 명령이 "다른 백업이나 복원이 도는 중이다."를 찍고 1로 끝납니다. 목록은 아래로 봅니다.
+서버가 떠 있어도 돕니다. 다만 도는 중에 데이터가 바뀌면 두 백업이 서로 어긋날 수 있어서, 판을 올리거나 새 서버로 옮기기 전에는 서버와 `worker`를 먼저 멈춥니다(`docker compose stop serve worker widget-admin`). `compose.yaml`에 `worker` 서비스가 없으면(`worker`가 들기 전의 것이면) 이 안내의 멈추는 명령에서 `worker`를 빼고 칩니다. 다른 백업이나 복원이 도는 중이면 명령이 "다른 백업이나 복원이 도는 중이다."를 찍고 1로 끝납니다. 목록은 아래로 봅니다.
 
 ```bash
 docker compose run --rm --no-deps -T serve agent-os backup list --backups /data/backups
@@ -474,10 +483,10 @@ chmod 600 <호스트 폴더>/<이름>.tar
 
 **복원하기**
 
-복원은 지금 데이터를 백업의 데이터로 덮습니다. 지금 데이터를 남기려면 복원하기 전에 위 "백업 만들기"의 명령으로 백업을 하나 더 만들어 꺼내 둡니다. 서버 둘을 멈추고 데이터베이스만 띄운 채 칩니다. 복원이 성공으로 끝나기 전에는 서버를 띄우지 않습니다.
+복원은 지금 데이터를 백업의 데이터로 덮습니다. 지금 데이터를 남기려면 복원하기 전에 위 "백업 만들기"의 명령으로 백업을 하나 더 만들어 꺼내 둡니다. 서버 둘과 `worker`를 멈추고 데이터베이스만 띄운 채 칩니다. 복원이 성공으로 끝나기 전에는 서버와 `worker`를 띄우지 않습니다. `worker`가 떠 있으면 Agent OS 쪽 복원은 `서버나 worker가 떠 있거나 백업이나 복원이 도는 중이다. 서버와 worker를 멈춘 뒤 다시 친다.`를 찍고 아무것도 바꾸지 않은 채 1로 끝납니다.
 
 ```bash
-docker compose stop serve widget-admin
+docker compose stop serve worker widget-admin
 docker compose up -d --wait --wait-timeout 600 postgres widget-admin-postgres
 docker compose run --rm --no-deps serve agent-os backup restore <이름> --plugins-root /app/plugins --traces /data/traces --backups /data/backups
 docker compose run --rm --no-deps widget-admin widget-admin backup restore <이름> --backups /data/backups
@@ -582,6 +591,17 @@ services:
     volumes:
       - ./data/plugins:/app/plugins
       - ./data/traces:/data/traces
+  worker:
+    volumes:
+      - ./data/plugins:/app/plugins:ro
+      - ./data/traces:/data/traces
+```
+
+`worker`도 같은 두 폴더를 봐야 하므로 함께 적습니다. 빠뜨리면 `worker`는 이름 있는 볼륨을 읽어 설치한 플러그인을 찾지 못하고, 평가 실행의 기록이 서버에 보이지 않습니다. `serve`에 `extra_hosts`나 `environment` 같은 다른 것을 덮어썼다면 `worker`에도 똑같이 덮어씁니다. 평가는 `serve`와 같은 에이전트와 모델을 쓰기 때문입니다. `command`와 `ports`는 옮기지 마십시오. `worker`는 명령이 다르고 포트를 열지 않습니다. `serve`의 `command`에 실행 제한 시간(`--run-timeout`)을 더했다면 `worker`의 `command`도 아래처럼 전체를 적고 같은 값을 줍니다.
+
+```yaml
+  worker:
+    command: [agent-os, worker, --plugins-root, /app/plugins, --traces, /data/traces, --backups, /data/backups, --run-timeout, "<초>"]
 ```
 
 ## 9. 인터넷이 막힌 서버로 이미지 옮기기
@@ -651,10 +671,10 @@ services:
 백업 명령이 있는 판에서는 올리기 전에 두 쪽의 백업을 받아 서버 밖으로 꺼내 둡니다. 표를 바꾼 판에서는 이 백업이 되돌릴 유일한 길입니다. 묶음을 푼 폴더에서 아래 차례로 칩니다.
 
 1. 새 판의 릴리스 노트에서 "올릴 때 할 일"을 읽습니다. 그 노트가 `compose.yaml`이나 `proxy/` 아래의 파일을 바꾸라고 적었는지 봅니다.
-2. 서버를 멈추고 두 쪽을 백업해 서버 밖으로 꺼냅니다. 8절 "백업과 복원"의 명령 그대로입니다.
+2. 서버와 `worker`를 멈추고 두 쪽을 백업해 서버 밖으로 꺼냅니다. 8절 "백업과 복원"의 명령 그대로입니다. 지금 `compose.yaml`에 `worker` 서비스가 없으면(`worker`가 들기 전의 판이면) 첫 줄에서 `worker`를 빼고 칩니다. 넣으면 `no such service: worker`를 찍고 1로 끝납니다.
 
    ```bash
-   docker compose stop serve widget-admin
+   docker compose stop serve worker widget-admin
    docker compose run --rm --no-deps -T serve agent-os backup create --plugins-root /app/plugins --traces /data/traces --backups /data/backups
    docker compose run --rm --no-deps -T widget-admin widget-admin backup create --backups /data/backups
    mkdir -p -m 700 <호스트 폴더>
@@ -670,7 +690,7 @@ services:
    cd agent-os
    ```
 4. 새 판의 묶음을 다른 폴더에 풀고(2절) 노트가 바꾸라고 한 파일을 바꿉니다. 노트가 `compose.yaml`을 바꾸라고 적었다면 새 묶음의 `compose.yaml`로 통째로 바꿉니다. 이어서 `.env`의 `AGENT_OS_VERSION`을 새 판 번호로 고칩니다.
-5. 띄우고 판을 확인합니다. `migrate`가 데이터베이스의 표를 새 판에 맞게 올린 뒤 서버가 뜹니다.
+5. 띄우고 판을 확인합니다. `migrate`가 데이터베이스의 표를 새 판에 맞게 올린 뒤 서버와 `worker`가 뜹니다.
 
    ```bash
    docker compose up -d --wait --wait-timeout 600
@@ -685,12 +705,12 @@ PostgreSQL 이미지만 같은 큰 판 안에서 바뀐 올림(`compose.yaml`의
 
 올린 판에 문제가 있으면 올리기 전에 받아 둔 백업과 사본으로 되돌립니다. 올린 뒤에 쌓인 실행과 계정과 위젯 설정의 변경은 사라집니다. 지금 데이터를 남기려면 가장 먼저 위 "판 올리기"의 2번처럼 백업해 꺼내 둡니다. 되돌린 판은 그 백업을 읽지 못하므로 보관용입니다.
 
-1. 서버를 멈춥니다.
+1. 서버와 `worker`를 멈춥니다.
 
    ```bash
-   docker compose stop serve widget-admin
+   docker compose stop serve worker widget-admin
    ```
-2. 사본에서 `compose.yaml`과 `.env`를 되돌려, 판 번호가 옛 판이 되게 합니다. 올리면서 바꾼 다른 파일(`proxy/`의 파일 등)도 사본의 것으로 되돌립니다. `.env`는 사본으로 통째로 바뀌므로, 올린 뒤에 `.env`를 고친 것이 있으면 되돌린 뒤 다시 고칩니다.
+2. 사본에서 `compose.yaml`과 `.env`를 되돌려, 판 번호가 옛 판이 되게 합니다. 올리면서 바꾼 다른 파일(`compose.override.yaml`, `proxy/`의 파일 등)도 사본의 것으로 되돌립니다. 옛 `compose.yaml`에 `worker`가 없는데 `compose.override.yaml`에 `worker:`가 남으면 compose가 시작하지 않습니다. `.env`는 사본으로 통째로 바뀌므로, 올린 뒤에 `.env`를 고친 것이 있으면 되돌린 뒤 다시 고칩니다.
 
    ```bash
    cp ../agent-os.before/compose.yaml compose.yaml
@@ -719,7 +739,7 @@ PostgreSQL 이미지만 같은 큰 판 안에서 바뀐 올림(`compose.yaml`의
 
 옛 서버의 데이터를 새 서버로 옮깁니다. 새 서버에 까는 판은 옛 서버와 같거나 더 새 판입니다. 운영자가 채운 `.env`, 인증서, 위젯 테스트 페이지의 개인 키(`portal/keys/portal.pem`), 사이트 파일, 프록시 설정은 백업에 들지 않으므로 묶음을 푼 폴더째 옮깁니다.
 
-1. 옛 서버에서 서버를 멈추고 두 쪽을 백업해 꺼냅니다(위 "판 올리기"의 2번).
+1. 옛 서버에서 서버와 `worker`를 멈추고 두 쪽을 백업해 꺼냅니다(위 "판 올리기"의 2번).
 2. 백업 파일 둘과 묶음을 푼 폴더를 새 서버로 옮깁니다. 키 파일(`tls/privkey.pem`, `portal/keys/portal.pem`)의 소유와 권한이 그대로 남아야 합니다. 옮기는 도구가 소유를 보존하게 하십시오. 로그인 서버의 비밀 값은 옛 서버의 `portal/keys/portal.pem`으로만 풀리므로, 새 서버에서 키를 새로 만들면 비밀 값을 모두 다시 넣어야 합니다.
 
    ```bash
@@ -762,10 +782,10 @@ docker compose up -d --wait --wait-timeout 600
 - 첫 줄은 셸에 남은 같은 이름의 변수를 지웁니다. compose는 셸의 값을 `.env`의 값보다 먼저 씁니다. 앞서 그 이름을 셸에 내보냈다면(`export`) 옛 값으로 PostgreSQL을 다시 만듭니다. `COMPOSE_ENV_FILES`가 다른 파일을 가리키면 compose가 `.env`를 읽지 않으므로 그것도 지웁니다.
 - 둘째 줄은 PostgreSQL 컨테이너만 새 `.env`로 다시 만듭니다. 데이터는 볼륨에 남습니다.
 - 셋째 줄은 PostgreSQL 컨테이너 안에서 계정의 비밀번호를 새 값으로 바꿉니다. 새 값은 그 컨테이너의 환경 변수에서 오고, 운영자가 치는 명령줄에는 실리지 않습니다. `psql`의 `\password`는 값을 되돌릴 수 없게 바꾼 꼴(해시)로 보내므로, 바꾸다 실패해도 데이터베이스의 기록에 새 비밀번호가 그대로 남지 않습니다. 이 줄은 묻는 글 두 줄(`Enter new password for user "agent_os":`, `Enter it again:`)을 찍지만 입력을 기다리지 않습니다.
-- 넷째 줄은 `migrate`와 `serve`를 새 비밀번호로 다시 띄웁니다.
+- 넷째 줄은 `migrate`와 `serve`와 `worker`를 새 비밀번호로 다시 띄웁니다.
 - 뒤의 세 줄은 `&&`로 이어져, 한 줄이 실패하면 다음 줄을 치지 않습니다.
 
-이 절차가 도는 동안에는 몇 초 동안 요청이 실패할 수 있습니다. 둘째 줄이 PostgreSQL을 다시 만드는 동안 `serve`의 접속이 모두 끊기고, 셋째 줄이 비밀번호를 바꾼 때부터 넷째 줄이 `serve`를 다시 띄울 때까지는 옛 `serve`가 새로 붙지 못합니다. 이 절차를 `serve`와 `migrate`의 대역 컨테이너로 여러 번 쟀을 때 `serve`의 새 접속 줄 사이의 가장 긴 틈은 2.7초에서 6.8초 사이였습니다. 실제 `serve`는 더 걸릴 수 있습니다.
+`worker`도 다시 뜨므로 그때 도는 평가의 실행이 있으면 그 시도는 실패로 남고, 평가는 다음 항목부터 이어 돕니다. 이 절차가 도는 동안에는 몇 초 동안 요청이 실패할 수 있습니다. 둘째 줄이 PostgreSQL을 다시 만드는 동안 `serve`의 접속이 모두 끊기고, 셋째 줄이 비밀번호를 바꾼 때부터 넷째 줄이 `serve`를 다시 띄울 때까지는 옛 `serve`가 새로 붙지 못합니다. 이 절차를 `serve`와 `migrate`의 대역 컨테이너로 여러 번 쟀을 때 `serve`의 새 접속 줄 사이의 가장 긴 틈은 2.7초에서 6.8초 사이였습니다. 실제 `serve`는 더 걸릴 수 있습니다.
 
 셋째 줄이나 넷째 줄이 실패하면 그 줄이 찍은 까닭을 고친 뒤, 같은 새 `.env`로 네 줄을 처음부터 다시 칩니다. 셋째 줄은 지금의 비밀번호를 묻지 않고 같은 새 값을 다시 넣으므로, 비밀번호가 이미 바뀐 뒤에 다시 쳐도 됩니다.
 
@@ -782,7 +802,7 @@ docker compose exec -T widget-admin-postgres sh -c 'printf "%s\n%s\n" "$POSTGRES
 docker compose up -d --wait --wait-timeout 600
 ```
 
-각 줄의 뜻과 실패했을 때 처음부터 다시 치는 법은 위와 같습니다. 이 절차가 도는 동안 위젯 설정을 읽는 경로(`/widget-settings/`)가 몇 초 동안 실패합니다. 태그에 `site`를 적은 위젯이 그 사이에 뜨면 "위젯 설정을 받아 오지 못했습니다."와 "다시 시도" 단추를 보이므로, 절차가 끝난 뒤 그 단추를 누르면 다시 받습니다. `site`를 적지 않은 위젯은 이 경로를 읽지 않으므로 영향이 없습니다. 마지막 줄의 `up -d`는 `.env`를 통째로 받는 `serve`도 다시 만들므로(`.env`의 어느 줄이 바뀌어도 그렇습니다), 그동안 Agent OS 쪽 요청도 몇 초 끊깁니다.
+각 줄의 뜻과 실패했을 때 처음부터 다시 치는 법은 위와 같습니다. 이 절차가 도는 동안 위젯 설정을 읽는 경로(`/widget-settings/`)가 몇 초 동안 실패합니다. 태그에 `site`를 적은 위젯이 그 사이에 뜨면 "위젯 설정을 받아 오지 못했습니다."와 "다시 시도" 단추를 보이므로, 절차가 끝난 뒤 그 단추를 누르면 다시 받습니다. `site`를 적지 않은 위젯은 이 경로를 읽지 않으므로 영향이 없습니다. 마지막 줄의 `up -d`는 `.env`를 통째로 받는 `serve`와 `worker`도 다시 만들므로(`.env`의 어느 줄이 바뀌어도 그렇습니다), 그동안 Agent OS 쪽 요청도 몇 초 끊깁니다. 그때 도는 평가의 실행이 있으면 위와 같이 그 시도는 실패로 남습니다.
 
 ## 13. 문제 해결
 
@@ -799,9 +819,9 @@ docker compose logs serve
 
 `docker compose ps --all`은 끝난 컨테이너까지 서비스마다 상태를 보입니다. `docker compose logs` 뒤에는 서비스 이름(4절 표의 이름과 `proxy`)을 붙여, 그 서비스가 남긴 글을 봅니다. 상태는 이렇게 읽습니다.
 
-- `healthy`가 붙은 `Up`은 뜬 것입니다. 프록시는 상태 확인이 없어 `Up`만 보이고, 그것도 뜬 것입니다.
+- `healthy`가 붙은 `Up`은 뜬 것입니다. 프록시와 `worker`는 상태 확인이 없어 `Up`만 보이고, 그것도 뜬 것입니다.
 - `migrate`와 `widget-admin-migrate`의 `Exited (0)`은 표를 올리고 일을 마친 것입니다. 고장이 아니므로 고치려 들지 않습니다.
-- 그 밖의 `Exited`와 `Restarting`과 `Created`는 봐야 할 상태입니다. `Restarting`은 컨테이너가 시작하다 끝나서 Docker가 다시 띄우는 중이라는 뜻입니다. `Created`는 만들어지기만 하고 뜨지 않은 것입니다. `migrate`가 멈추면 `serve`가 `Created`로 남고, `widget-admin-migrate`가 멈추면 `widget-admin`이 그렇게 남습니다. 띄우기가 끊긴 때에도 그렇게 남습니다(4절).
+- 그 밖의 `Exited`와 `Restarting`과 `Created`는 봐야 할 상태입니다. `Restarting`은 컨테이너가 시작하다 끝나서 Docker가 다시 띄우는 중이라는 뜻입니다. `Created`는 만들어지기만 하고 뜨지 않은 것입니다. `migrate`가 멈추면 `serve`와 `worker`가 `Created`로 남고, `widget-admin-migrate`가 멈추면 `widget-admin`이 그렇게 남습니다. 띄우기가 끊긴 때에도 그렇게 남습니다(4절).
 
 ### `serve`와 `migrate`와 위젯 관리 서버가 멈출 때 찍는 글
 
@@ -844,6 +864,8 @@ ERROR:    Application startup failed. Exiting.
 
 첫 `ERROR:`는 웹 서버가 까닭 앞에 붙인 머리이고, 끝의 `ERROR:    Application startup failed. Exiting.`은 웹 서버가 붙이는 줄이라 까닭이 아닙니다. 까닭은 그 사이의 글입니다. 다시 시도하는 알림 한 줄도 그 사이에 찍힐 수 있습니다. `serve`는 멈춰도 Docker가 다시 띄우므로(`restart: unless-stopped`), 같은 기록이 되풀이될 수 있습니다. `migrate`는 다시 띄우지 않고 종료 1로 끝나며, `up`이 그것을 알립니다(4절).
 
+`worker`도 데이터베이스에 접속하지 못하거나 표가 맞지 않으면 위 표의 글을 찍습니다. 이때 종료 코드는 1이고 Docker가 다시 띄웁니다. 복원이 도는 동안 `worker`를 띄우면 `이미 worker가 떠 있거나 복원이 도는 중이다.`를 찍고 끝나기를 되풀이하다가, 복원이 끝나면 뜹니다.
+
 ### 위젯과 관리 화면
 
 위젯이 종료 1로 끝났으면 대개 사이트 파일(`site/sites.toml`)이 없거나 깨졌거나 읽히지 않는 것입니다. 까닭은 `docker compose logs widget`에 글로 찍힙니다. 3-4를 보고 고친 뒤 5절대로 다시 띄웁니다.
@@ -866,7 +888,7 @@ docker compose exec serve agent-os --version
 도움을 청하려고 출력을 남에게 보낼 때 아래 두 명령의 출력은 보내지 마십시오.
 
 - `docker compose config`: `.env`의 값을 펼쳐 평문으로 찍습니다. 데이터베이스 비밀번호가 그대로 보이고, 쓰는 Compose 판에 따라 API 키도 보일 수 있습니다.
-- 컨테이너에 대한 `docker inspect`: 컨테이너의 환경 변수를 찍습니다. `serve`는 `.env`를 통째로 받으므로 그 값들이 그대로 보입니다. `widget-admin`과 `widget-admin-migrate`의 환경에도 비밀번호가 든 `WIDGET_ADMIN_DATABASE_URL`이 있습니다.
+- 컨테이너에 대한 `docker inspect`: 컨테이너의 환경 변수를 찍습니다. `serve`와 `worker`는 `.env`를 통째로 받으므로 그 값들이 그대로 보입니다. `widget-admin`과 `widget-admin-migrate`의 환경에도 비밀번호가 든 `WIDGET_ADMIN_DATABASE_URL`이 있습니다.
 
 이미지 이름과 태그만 필요하면 `docker compose config --images`는 그 한 줄씩만 찍습니다. 위 표의 글에는 비밀번호가 없습니다. 그래도 기록 전체를 남에게 보내기 전에는 한 번 훑어보십시오.
 
