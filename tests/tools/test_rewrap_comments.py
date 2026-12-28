@@ -8,7 +8,6 @@
 
 from __future__ import annotations
 
-import stat
 import subprocess
 import sys
 import unicodedata
@@ -356,7 +355,7 @@ def test_감지_못한_줄이_남으면_1로_끝난다(
 
 
 def test_고쳐_쓰지_못하면_2로_알리고_다음_파일로_간다(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """쓰기가 try 밖에 있어 traceback 과 종료 1(넘친 줄이 남았다)로 끝나고 뒤의 파일을 건너뛰었다(PR
     직전 버그·성능 리뷰가 손으로 재현했다)."""
@@ -364,13 +363,19 @@ def test_고쳐_쓰지_못하면_2로_알리고_다음_파일로_간다(
     locked = _설정_아래에_쓴다(tmp_path, data)
     other = tmp_path / "other.py"
     other.write_bytes(data)
-    locked.chmod(stat.S_IREAD)
-    try:
-        status = main([str(locked), str(other)])
-    finally:
-        locked.chmod(stat.S_IREAD | stat.S_IWRITE)
+    # 읽기 전용 권한으로는 root(uid 0)인 클라우드 컨테이너에서 쓰기가 통한다(대기열 80과 같은 길).
+    real_write = Path.write_bytes
 
-    assert status == 2
+    def refusing(self: Path, content: bytes) -> int:
+        if self.resolve() == locked.resolve():
+            raise PermissionError(13, "Permission denied", str(self))
+        return real_write(self, content)
+
+    monkeypatch.setattr(Path, "write_bytes", refusing)
+
+    status = main([str(locked), str(other)])
+
+    assert status == 2, f"쓰지 못한 파일이 있는데 종료 코드가 {status} 이다"
     assert "고쳐 쓰지 못했다" in capsys.readouterr().out
     assert locked.read_bytes() == data
     assert other.read_bytes() != data
