@@ -25,7 +25,7 @@
 - **값을 함께 적어 친 명령 줄과 셸의 기록.** `DPP_HIST_PROBE=secret-xyz true`와 `exit` 두 줄을 파일에 적어 `HISTFILE=<기록 파일> bash --norc -i`의 표준 입력으로 넘겼다. 끝난 뒤 기록 파일에 `secret-xyz`가 든 줄이 하나 있었다(GNU bash 5.2.21). 명세 "처음 채우기 돕기"가 안내에 그 꼴을 싣지 않는다고 정한 근거다.
 - **`sudo`와 내보낸 환경 변수.** `export DPP_SUDO_PROBE=1` 뒤에 `sudo env`의 출력에는 그 변수가 없었고 `sudo --preserve-env=DPP_SUDO_PROBE env`의 출력에는 있었다(Sudo 1.9.15p5, 이 컨테이너의 기본 설정, root). 다른 배포판의 `sudo` 설정은 보지 않았다.
 
-아래 여섯은 명세를 티켓으로 나누는 세션이 2026-12-28에 본 것이다. 같은 모양의 클라우드 세션(리눅스 x86-64, Docker Engine 29.10.2)이다. 넷째를 뺀 다섯은 명세를 검토한 서브에이전트가 먼저 봤고 본 세션이 같은 명령을 다시 돌려 같은 결과를 봤다. 넷째의 셋을 붙인 모양은 본 세션이, 없는 서비스의 거부는 둘 다 봤다. 임시 스크립트는 커밋하지 않았다.
+아래 일곱은 명세를 티켓으로 나누는 세션이 2026-12-28에 본 것이다. 같은 모양의 클라우드 세션(리눅스 x86-64, Docker Engine 29.10.2)이다. 넷째와 일곱째를 뺀 다섯은 명세를 검토한 서브에이전트가 먼저 봤고 본 세션이 같은 명령을 다시 돌려 같은 결과를 봤다. 넷째의 셋을 붙인 모양은 본 세션이, 없는 서비스의 거부는 둘 다 봤다. 임시 스크립트는 커밋하지 않았다.
 
 - **root가 아닌 계정.** `setpriv --reuid 12345 --regid 12345 --groups <docker 소켓의 그룹>`으로 docker 그룹에만 든 계정이 되어, 위 "컨테이너로 키를 만들고 주인을 맞추기"의 명령을 `sudo` 없이 쳤다. 0으로 끝났고 파일은 `0:10001`, 권한 `640`이었다. 같은 계정의 셸은 만들어진 키를 읽지 못했고(`cat: … Permission denied`), root만 여는 폴더(권한 700)에 든 원본 키(권한 600)를 `cp`로 복사하지 못했으며(`cannot stat … Permission denied`), 이미 놓인 `0:101`, `640`의 키를 덮어쓰지 못했다(`cannot create … Permission denied`). 같은 계정이 `docker run --user 0:0 -v <폴더>:…`으로 띄운 컨테이너 안에서는 복사와 덮어쓰기가 모두 0으로 끝났다.
 - **토큰을 실은 `/mcp` 요청.** Docker 네트워크 하나에 `pgvector`와 `njh6803/rag-engine-server:0.1.0-rc.6`을 환경 변수만 주어 띄우고(별칭 `rag-engine`, `RAG_ALLOWED_HOSTS=agent.example.com,rag-engine`), `rag-engine bootstrap-token`의 관리 토큰으로 `POST /api/v1/admin/tokens`를 불러 역할 `reader`의 토큰을 만들었다. 요청은 `njh6803/agent-os-runtime:0.1.0-rc.10`의 컨테이너에서 환경 변수 `DOC_SEARCH_AUTHORIZATION`을 읽어 파이썬 `urllib`로 보냈다. 토큰 값은 찍지 않고 길이만 찍었다.
@@ -46,6 +46,7 @@
 - **평가 worker까지 셋을 붙인 모양과, 없는 서비스를 적은 잇는 파일.** `join_shape` 프로브와 같은 모양의 busybox 프로젝트 둘에 `worker` 서비스를 하나 더하고, 잇는 파일이 `serve`와 `worker`를 `default`와 바깥 네트워크 둘 다에 붙이게 했다. Compose 2.20.2와 5.8.1에서 모두 `worker`가 `rag-engine:8000`과 자기 `postgres`에 닿았고, 자기 쪽 `postgres`는 `rag-engine`을, 저쪽 `postgres`는 `worker`를 찾지 못했다(`bad address`). `docker network inspect`가 센 붙은 컨테이너는 `serve`, `worker`, `server` 셋이었다. 구성 파일에서 `worker`를 지우고 잇는 파일은 그대로 두면 두 판 모두 `service "worker" has neither an image nor a build context specified: invalid compose project`로 거부했다.
 - **읽기 토큰으로 문서 지우기.** 위 "토큰을 실은 `/mcp` 요청"과 같은 모양으로 띄운 `njh6803/rag-engine-server:0.1.0-rc.6`에서, 서버 컨테이너 안의 파이썬으로 `DELETE /api/v1/ingest/documents?external_id=x`를 불렀다. 역할 `reader`의 토큰은 403, 관리 토큰은 422였다. `GET /api/v1/admin/tokens`는 읽기 토큰이 403, 관리 토큰이 200이었다. 명세 "통합 배포 시험"의 근거다.
 - **심볼릭 링크인 인증서 원본.** `live/k.pem`이 `../archive/k1.pem`을 가리키게 하고 두 가지로 붙였다. 폴더째 붙인 `docker run --rm -v <폴더>/live:/in:ro busybox:1.36 cat /in/k.pem`은 `No such file or directory`와 1이었고, 파일 하나를 붙인 `-v <폴더>/live/k.pem:/in/k.pem:ro`는 내용을 읽고 0이었다. 명세 "처음 채우기 돕기"의 근거다.
+- **로그를 끈 컨테이너의 출력.** `docker run --rm --log-driver none --entrypoint openssl njh6803/agent-os-runtime:0.1.0-rc.10 rand -hex 24`의 표준 출력을 셸 변수로 받으니 48자였고 0으로 끝났다. 같은 옵션으로 띄운 busybox 컨테이너에 `docker logs`를 치니 `configured logging driver does not support reading`과 1이었다. 명세 "관리 명령이 늘 지키는 것"의 근거다.
 
 ## 재지 못한 것
 
