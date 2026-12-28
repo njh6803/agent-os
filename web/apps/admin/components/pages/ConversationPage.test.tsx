@@ -295,6 +295,23 @@ describe("대화를 다시 그리는 읽기", () => {
     expect(served.reads).toEqual(["run/odd id"]);
   });
 
+  test("열어 본 대화를 다시 열면 앞 실행도 새로 읽는다", async () => {
+    // 화면을 옮겨 다녀도 SWR 의 캐시는 하나다. 두 번의 그리기에 캐시 하나를 넘긴다. 다시 열 때 읽지 않으면 그 사이의
+    // 실패나 끊긴 고리가 새로 고침을 누를 때까지 남는다.
+    const cache = new Map();
+    const served = serveTraces({ r2: TWO.second, r1: TWO.first });
+    signedIn();
+    const opened = renderPage(<ConversationPage runId="r2" />, cache);
+    await screen.findByText("r2의 출력");
+    opened.unmount();
+
+    renderPage(<ConversationPage runId="r2" />, cache);
+
+    await waitFor(() => {
+      expect(served.reads.filter((read) => read === "r1")).toHaveLength(2);
+    });
+  });
+
   test("새로 고침은 끝 실행과 앞 실행을 다시 읽고 그동안 다시 확인하는 중이 보인다", async () => {
     const user = userEvent.setup();
     const second = Promise.withResolvers<Response>();

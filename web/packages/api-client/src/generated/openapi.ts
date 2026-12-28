@@ -503,6 +503,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/evaluations/{evaluation_id}/runs/{run_id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Read Evaluation Run */
+    get: operations["read_evaluation_run"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/health": {
     parameters: {
       query?: never;
@@ -1208,6 +1225,7 @@ export interface components {
       interruption: components["schemas"]["Interruption"] | null;
       /** Model */
       model: string;
+      numbers: components["schemas"]["EvaluationNumbers"];
       /** Rounds */
       rounds: number;
       /**
@@ -1227,6 +1245,8 @@ export interface components {
       /** Started By */
       started_by: string;
       state: components["schemas"]["EvaluationState"];
+      /** Unread Pieces */
+      unread_pieces: boolean;
       /** Version */
       version: number;
       /** Worker Running */
@@ -1302,6 +1322,8 @@ export interface components {
       finished: number;
       /** Remaining */
       remaining: number;
+      /** Unexpected */
+      unexpected: number;
     };
     /**
      * EvaluationItemList
@@ -1328,8 +1350,15 @@ export interface components {
       item_id: string;
       /** Request */
       request: string;
+      /** Search Count */
+      search_count: number | null;
+      source: components["schemas"]["SourceOutcome"] | null;
+      /** Tool Failure */
+      tool_failure: boolean | null;
       /** Type */
       type: string | null;
+      /** Unlisted Source */
+      unlisted_source: boolean | null;
     };
     /**
      * EvaluationList
@@ -1358,6 +1387,109 @@ export interface components {
       license?: string | null;
       /** Quantization */
       quantization?: string | null;
+    };
+    /**
+     * EvaluationNumbers
+     * @description 평가의 요약 숫자. 비율과 분포는 한 번도 돌지 않은 자리가 있으면 비었다.
+     */
+    EvaluationNumbers: {
+      /** Duration Ms */
+      duration_ms: number;
+      /** Input Tokens */
+      input_tokens: number;
+      /** Model Call Count */
+      model_call_count: number;
+      /** Output Tokens */
+      output_tokens: number;
+      /** Search Counts */
+      search_counts: components["schemas"]["EvaluationSearchCount"][] | null;
+      search_hit: components["schemas"]["EvaluationSearchHits"] | null;
+      source_hit: components["schemas"]["EvaluationRatio"] | null;
+      /** Tool Call Count */
+      tool_call_count: number;
+      /** Tool Failures */
+      tool_failures: number;
+      /** Types */
+      types: components["schemas"]["EvaluationTypeRatio"][] | null;
+      unlisted_source: components["schemas"]["EvaluationRatio"] | null;
+      /** Unlisted Source Counted */
+      unlisted_source_counted: boolean;
+    };
+    /**
+     * EvaluationRatio
+     * @description 분자와 분모로 주는 비율.
+     */
+    EvaluationRatio: {
+      /** Denominator */
+      denominator: number;
+      /** Numerator */
+      numerator: number;
+    };
+    /**
+     * EvaluationRun
+     * @description 평가의 실행 하나. 실행 기록이 없으면 `events`가 비었다.
+     */
+    EvaluationRun: {
+      /** Answered */
+      answered: boolean | null;
+      /** Attempt */
+      attempt: number;
+      /** Attempts */
+      attempts: components["schemas"]["EvaluationAttemptRow"][];
+      /** Duration Ms */
+      duration_ms: number | null;
+      /** Events */
+      events: components["schemas"]["TraceEvent"][] | null;
+      evidence: components["schemas"]["EvidenceResult"] | null;
+      failure_cause: components["schemas"]["AttemptFailureCause"] | null;
+      /** Failure Text */
+      failure_text: string | null;
+      /** Input Tokens */
+      input_tokens: number | null;
+      item: components["schemas"]["EvaluationItem"];
+      /** Item Id */
+      item_id: string;
+      /** Model Call Count */
+      model_call_count: number | null;
+      /** Output Tokens */
+      output_tokens: number | null;
+      /** Round */
+      round: number;
+      /** Run Id */
+      run_id: string;
+      /** Search Count */
+      search_count: number | null;
+      source: components["schemas"]["SourceOutcome"] | null;
+      /** Tool Call Count */
+      tool_call_count: number | null;
+      /** Tool Failure */
+      tool_failure: boolean | null;
+      /** Unlisted Source */
+      unlisted_source: boolean | null;
+    };
+    /**
+     * EvaluationSearchCount
+     * @description 검색을 `searches`번 한 실행의 수. `or_more`면 그 이상을 모두 센다.
+     */
+    EvaluationSearchCount: {
+      /** Or More */
+      or_more: boolean;
+      /** Runs */
+      runs: number;
+      /** Searches */
+      searches: number;
+    };
+    /**
+     * EvaluationSearchHits
+     * @description 검색 적중. 첫 검색에서 찾은 수와 다시 검색해 찾은 수다.
+     */
+    EvaluationSearchHits: {
+      /** Denominator */
+      denominator: number;
+      /** First */
+      first: number;
+      /** Later */
+      later: number;
     };
     /**
      * EvaluationSetFile
@@ -1568,6 +1700,18 @@ export interface components {
       state: components["schemas"]["EvaluationState"];
       /** Version */
       version: number;
+    };
+    /**
+     * EvaluationTypeRatio
+     * @description 유형 하나에서 기대대로 답한 비율. 유형이 없는 항목의 `type`은 비었다.
+     */
+    EvaluationTypeRatio: {
+      /** Denominator */
+      denominator: number;
+      /** Numerator */
+      numerator: number;
+      /** Type */
+      type: string | null;
     };
     Event:
       | components["schemas"]["RunStarted"]
@@ -2234,6 +2378,8 @@ export interface components {
       /** Needs First Account */
       needs_first_account: boolean;
     };
+    /** @enum {string} */
+    SourceOutcome: "hit" | "other" | "none";
     /**
      * StartRun
      * @description 실행 하나를 일으키는 요청. 등록된 에이전트의 이름과 요청 문자열이다.
@@ -4733,7 +4879,7 @@ export interface operations {
   list_evaluation_items: {
     parameters: {
       query?: {
-        show?: "all" | "finished" | "remaining" | "failed";
+        show?: "all" | "finished" | "remaining" | "failed" | "unexpected";
       };
       header?: never;
       path: {
@@ -4750,6 +4896,74 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["EvaluationItemList"];
+        };
+      };
+      /** @description 토큰이 없거나 틀리다 */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 이 요청의 출처를 받지 않는다 */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 찾는 것이 없다 */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 요청의 형식이 올바르지 않다 */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 서버가 요청을 처리하지 못했다 */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  read_evaluation_run: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        evaluation_id: string;
+        run_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["EvaluationRun"];
         };
       };
       /** @description 토큰이 없거나 틀리다 */

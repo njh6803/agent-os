@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>완성 7. 관리 화면의 대화 375</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/agent-os/styles.css">
+<link rel="stylesheet" href="ds/agent-os/fonts/fonts.css">
+<link rel="stylesheet" href="ds/agent-os/_ds_bundle.css">
+<script src="ds/agent-os/_ds_bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:var(--accent)}a:hover{color:var(--text)}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.dot{width:8px;height:8px;border-radius:9999px;background:#1fe05a;box-shadow:0 0 4px #1fe05a;flex-shrink:0}
+[data-mode="dark"] .dot{background:#4dff85;box-shadow:0 0 4px #4dff85}
+.ellipsis{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fill button{width:100%}
+.focus-shown button{outline:2px solid var(--focus-ring);outline-offset:2px}
+.req{align-self:flex-end;max-width:80%;padding:var(--spacing-2) var(--spacing-3);background:var(--bg-raised);border:1px solid var(--border);border-radius:var(--radius-l)}
+.ev{display:grid;gap:var(--spacing-1);margin:0}.ev dd{margin:0 0 var(--spacing-2);overflow-wrap:anywhere}
+</style>
+</helmet>
+<div data-theme="nokcheong" data-mode="light" style="min-height: 100vh; display: flex; flex-direction: column; background: var(--bg); color: var(--text); font-family: var(--sans);">
+<header style="box-sizing: border-box; padding: var(--spacing-2) var(--spacing-4); display: flex; flex-direction: column; gap: var(--spacing-1); background: var(--bg-raised); border-bottom: 1px solid var(--border);">
+<div class="flex items-center justify-between gap-2" style="min-height: var(--control-h);">
+<span class="font-semibold text-body">Agent OS</span>
+<button type="button" aria-haspopup="menu" aria-expanded="false" class="flex items-center gap-1" style="height: var(--control-h); padding: 0 var(--spacing-2); border: 0; border-radius: var(--radius-m); background: transparent; color: var(--text); font: inherit; cursor: pointer;"><span class="font-mono text-mono font-medium">ops-lead</span><x-import component-from-global-scope="AgentOsUi.Icon" name="chevrons-up-down" size="16"></x-import></button>
+</div>
+<nav aria-label="관리 화면" class="flex flex-wrap items-center gap-1">
+<a href="#" class="flex items-center text-body" style="height: var(--control-h); padding: 0 var(--spacing-2); border-radius: var(--radius-m); color: var(--text-muted); text-decoration: none;">플러그인</a>
+<a href="#" aria-current="page" class="flex items-center text-body font-medium" style="height: var(--control-h); padding: 0 var(--spacing-2); border-radius: var(--radius-m); background: var(--bg-selected); color: var(--text); text-decoration: none;">대화</a>
+<a href="#" class="flex items-center text-body" style="height: var(--control-h); padding: 0 var(--spacing-2); border-radius: var(--radius-m); color: var(--text-muted); text-decoration: none;">계정</a>
+<a href="#" class="flex items-center text-body" style="height: var(--control-h); padding: 0 var(--spacing-2); border-radius: var(--radius-m); color: var(--text-muted); text-decoration: none;">백업</a>
+<a href="#" class="flex items-center text-body" style="height: var(--control-h); padding: 0 var(--spacing-2); border-radius: var(--radius-m); color: var(--text-muted); text-decoration: none;">설정</a>
+</nav>
+</header>
+<main style="flex: 1; box-sizing: border-box; padding: var(--spacing-6) var(--spacing-4); display: flex; flex-direction: column; gap: var(--spacing-6);">
+<div class="flex flex-col gap-3">
+<a href="#" class="text-body" style="align-self: flex-start;">대화 목록</a>
+<div class="flex flex-col gap-1">
+<h1 style="margin: 0; font-size: var(--text-title); line-height: var(--text-title--line-height); font-weight: var(--text-title--font-weight);">대화</h1>
+<p class="text-body text-text-muted" style="margin: 0;">에이전트 <span class="font-mono text-mono" style="color: var(--text);">calc</span></p>
+</div>
+<div class="flex items-center gap-3"><x-import component-from-global-scope="AgentOsUi.Button" variant="secondary">새로 고침</x-import><a href="#" class="text-body">새 대화</a></div>
+</div>
+<section aria-label="실행 1" class="flex flex-col gap-4">
+<div class="req text-body">2,500원 두 개면 얼마예요?</div>
+<details class="text-small text-text-muted"><summary style="cursor: pointer;">도구 1개를 불렀다</summary></details>
+<p class="text-body" style="margin: 0;">5,000원입니다.</p>
+<div class="flex flex-wrap items-center gap-3"><x-import component-from-global-scope="AgentOsUi.StatusBadge" status="done"></x-import><span class="font-mono text-mono text-text-muted">2026-12-28 14:02:11</span><a href="#" class="text-small">자세히</a></div>
+</section>
+<div role="note" class="flex flex-col items-center gap-1">
+<div class="flex items-center gap-3 w-full"><span aria-hidden="true" style="flex: 1; height: 1px; background: var(--border);"></span><span class="text-small font-medium">로그인 전 대화를 넘겨받았다</span><span aria-hidden="true" style="flex: 1; height: 1px; background: var(--border);"></span></div>
+<p class="text-small text-text-muted" style="margin: 0; text-align: center; overflow-wrap: anywhere;">로그인 전 주체 <span class="font-mono text-mono">https://shop.example|anon-5c1e0b7f93a24d68b0f4e2917ac3d856</span></p>
+</div>
+<section aria-label="실행 2" class="flex flex-col gap-4">
+<div class="req text-body">제 적립금을 쓰면 얼마예요?</div>
+<details class="text-small text-text-muted"><summary style="cursor: pointer;">도구 1개를 불렀다</summary></details>
+<p class="text-body" style="margin: 0;">적립금 1,200원을 쓰면 3,800원입니다.</p>
+<div class="flex flex-wrap items-center gap-3"><x-import component-from-global-scope="AgentOsUi.StatusBadge" status="done"></x-import><span class="font-mono text-mono text-text-muted">2026-12-28 14:05:47</span><a href="#" class="text-small">자세히</a></div>
+</section>
+<section aria-label="실행 3" class="flex flex-col gap-4">
+<div class="req text-body">남은 적립금은 언제까지 써야 해요?</div>
+<details class="text-small text-text-muted"><summary style="cursor: pointer;">도구 1개를 불렀다</summary></details>
+<p class="text-body" style="margin: 0;">2027년 3월 31일까지 쓸 수 있습니다.</p>
+<div class="flex flex-wrap items-center gap-3"><x-import component-from-global-scope="AgentOsUi.StatusBadge" status="done"></x-import><span class="font-mono text-mono text-text-muted">2026-12-28 14:06:30</span><a href="#" class="text-small">자세히</a></div>
+</section>
+</main>
+<div style="box-sizing: border-box; padding: var(--spacing-3) var(--spacing-4); border-top: 1px solid var(--border);">
+<p class="flex items-start gap-2 text-body text-text" style="margin: 0;"><span class="flex" style="height: var(--body-lh); align-items: center; flex-shrink: 0;"><x-import component-from-global-scope="AgentOsUi.Icon" name="info" size="16"></x-import></span><span>최종 사용자의 대화라 이어 가거나 결정할 수 없다</span></p>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 375, "height": 1080}}'>
+class Component extends DCLogic {
+renderVals() {
+return { yes: true, no: false };
+}
+}
+</script>
+</body>
+</html>

@@ -64,7 +64,7 @@ open-session을 부른다 2026-12-28T05:04:34Z
 고친 것:
 
 - `probes/README.md`의 `logout_mutations.toml` 행이 빈 줄 뒤에 있어 표 밖이었다(두 축).
-- `close-window.ts`의 주석 "스크립트가 연 창이 아니면 브라우저가 거절하고"가 거짓이었다. `probes/browser_flow/README.md`에 `rel="noopener"` 링크로 연 창도 닫혔다고 적혀 있다. `logout.e2e.ts`의 주석 둘도 같은 결로 고쳤다(두 축).
+- `close-window.ts`의 주석이 거짓이었다(스크립트가 연 창이 아니면 브라우저가 닫기를 거절한다고 적었다). `probes/browser_flow/README.md`에 `rel="noopener"` 링크로 연 창도 닫혔다고 적혀 있다. `logout.e2e.ts`의 주석 둘도 같은 결로 고쳤다(두 축).
 - `WindowPageText.closes: boolean`을 `after: "close" | "stay"`로 바꿨다(`CODING_STANDARDS.md`의 불리언 칸 규칙).
 - 주석: `portal.css`의 `.pp-door`, `page.ts` 머리("이 페이지는" → "`pageHtml` 의 페이지는", "위젯이 연 새 창에 뜨는" → "위젯이 새 창으로 여는 주소의")와 `doorHtml`(아직 없는 로그인 창을 현재형으로 적었다), `handler.ts` 머리의 캐시 문장(새 창의 페이지는 `no-store`다)과 `sameOriginAsAgentOs`의 끝점 목록.
 - 04 티켓 "02가 지어 둔 것"에 "시작" 스크립트를 싣는 자리도 없다는 것을 적었다.
@@ -82,6 +82,24 @@ PR 직전 리뷰에 밀 주장(반영으로 새로 쓴 사실 문장):
 - `close-window.ts`: "거절을 본 것은 페이지가 열지 않은 탭이고, `window.open` 이나 `rel="noopener"` 링크로 연 창은 닫혔다"
 - `logout.e2e.ts`: "페이지가 열지 않은 탭이라 브라우저가 닫기를 거절한다"
 - `handler.ts` 머리: "새 창의 페이지는 `no-store` 다"
-- 04 티켓: "싣는 스크립트도 창을 닫는 것(`after: \"close\"`)뿐이라"
+- 04 티켓: 싣는 스크립트도 창을 닫는 것(`after: "close"`)뿐이라는 문장
 
 정적 검사: `prettier --check apps/portal`, portal `tsc --noEmit`, `pnpm -C web lint`, `mutate.py --check` 통과(14:18).
+
+## PR 직전 리뷰(2026-12-28)
+
+`coderabbit-review`(CLI 0.7.5, `Seat: not assigned`, `Plan: Free`)가 `--base-commit 189ce2b0 --include-untracked`로 끝까지 돌았다(`review_completed`, 지적 1). 지적(major, `logout.e2e.ts:19`, 첫 시험의 탭이 닫힐 수 있는지 확인하라)은 오탐이다. 그 탭은 `goto` 한 번을 한 새 탭(`history.length` 2)이고 `probes/browser_flow/README.md`의 대조가 같은 조건에서 닫히지 않는 것을 기록했다. 첫 e2e가 초록인지로 다시 본다.
+
+트리아지에서 나온 Minor는 고쳤다. 프로브가 잰 거절은 방문 기록이 둘인 탭뿐인데 `close-window.ts`와 `logout.e2e.ts`의 주석이 페이지가 열지 않은 탭 전부로 적었다. 위 "밀 주장"의 앞 두 문장은 이 고친 판으로 바뀌었다. 명세 322행의 같은 말은 대조 결과를 옮긴 기존 문장이라 두었다.
+
+## 커밋(2026-12-28)
+
+슬롯을 받아 `mutate.py --staged` 문제 0, portal vitest 파일 셋 177 통과(17:29), 커밋 `7e3c998a`(pre-commit 전부 통과, `ruff` 둘은 `.py`가 없어 Skipped, 17:29~17:41). 커밋 전에 `origin/dev`를 받으니 커밋 5개가 앞서 있었고 겹친 파일은 `README.md` 하나였다.
+
+## 선택 시험과 done 커밋(2026-12-28)
+
+슬롯을 다시 받았다(23:15 무렵). `origin/dev`(`b496edf6`)를 `--no-commit`으로 먼저 합쳤다. `.scratch/portal-login/probes/README.md`의 표는 양쪽이 같은 자리에 행을 넣어 충돌했고 두 행을 모두 남겼다. 아래 실행은 합친 트리에서 했고, 합치는 커밋에 티켓 done도 함께 싣는다.
+
+- 변이 표 `logout_mutations.toml`: 일곱 모두 기대대로 빨강(기준선 `handler.test.ts` 147건 초록).
+- 위젯 테스트 페이지 e2e 56건 통과(2.2분), 위젯 관리 화면 e2e 13건 통과(2.0분).
+- `uv run --env-file ../../../.env pytest -m llm_portal`: 1건 통과(110.94초). LLM 토큰 합계 6,997(입력 6,925, 출력 72), 트레이스 1개, 모델 호출 2건.

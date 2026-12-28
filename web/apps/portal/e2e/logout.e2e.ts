@@ -20,7 +20,8 @@ test("로그아웃한 페이지를 탭에서 바로 열면 로그아웃했다와
 
   await expect(page.getByText("로그아웃했다", { exact: true })).toBeVisible();
   await expect(page.getByText("이 창을 닫고 위젯 테스트 페이지로 돌아간다.")).toBeVisible();
-  // 페이지가 열지 않은 탭이라 브라우저가 닫기를 거절한다(`.scratch/portal-login/probes/browser_flow/README.md` 의 대조).
+  // 페이지가 열지 않았고 방문 기록이 둘(빈 탭과 이 주소)인 탭이라 브라우저가 닫기를 거절한다
+  // (`.scratch/portal-login/probes/browser_flow/README.md` 의 대조).
   expect(page.isClosed()).toBe(false);
 });
 

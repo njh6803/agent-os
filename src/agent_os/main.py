@@ -318,6 +318,7 @@ def _serve(args: ServeArgs) -> int:
                 schedules=database.backup_schedules(),
                 evaluations=database.evaluations(),
                 worker_lock=WorkerLockFile(args.backups),
+                evaluation_traces=JsonlEvaluationTraces(args.traces),
                 sleep=anyio.sleep,
                 login_durations=durations,
                 backups=volume,

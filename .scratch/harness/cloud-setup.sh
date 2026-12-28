@@ -5,11 +5,12 @@
 # 저장소 안의 설치(uv run pre-commit install, pnpm -C web install --frozen-lockfile)는 여기 두지
 # 않는다. 공식 문서는 이 스크립트를 VM 을 갖추는 자리로 두고, 환경 캐시가 있으면 건너뛴다. 그 설치는
 # SessionStart 훅(tools/hook_session_web_deps.py)이 세션이 시작되거나 이어질 때마다 한다. uv sync 는
-# 그 훅의 uv run 이 따라 한다.
+# 그 훅의 uv run 이 따라 한다. 저장소의 판에 맞춰야 하는 것(Node 24, Docker 데몬, web 시험의 브라우저)도
+# 같은 훅이 한다. 여기 두면 저장소가 판을 올릴 때 이 칸을 손으로 고쳐야 하고, 캐시가 있으면 돌지도 않는다.
 export DEBIAN_FRONTEND=noninteractive
 CURL="curl -fsSL --connect-timeout 20 --max-time 300 --retry 2"
 
-# 1) PowerShell 7. pytest 의 tests/tools/test_open_session.py 가 pwsh 로 스크립트 함수를 부른다.
+# PowerShell 7. pytest 의 tests/tools/test_open_session.py 가 pwsh 로 스크립트 함수를 부른다.
 if ! command -v pwsh >/dev/null 2>&1; then
   (
     . /etc/os-release
@@ -21,26 +22,6 @@ if ! command -v pwsh >/dev/null 2>&1; then
       timeout 240 apt-get install -y --no-install-recommends powershell
   ) || echo "setup: PowerShell 설치 실패" >&2
   rm -f /tmp/packages-microsoft-prod.deb
-fi
-
-# 2) web 스토리 테스트의 브라우저. web/pnpm-lock.yaml 의 Playwright 1.63.0 은
-#    chromium_headless_shell-1243(Chrome 153.0.8010.12)을 찾는다. cdn.playwright.dev 는 막혀 있어
-#    같은 빌드를 Chrome for Testing 저장소에서 받아, Playwright 가 찾는 자리
-#    (<판>/chrome-headless-shell-linux64/chrome-headless-shell)에 풀고 설치 완료 표지를 둔다.
-#    Playwright 판을 올리면 아래 두 값도 바꾼다. 값은 web/node_modules/.pnpm/playwright-core@<판>/
-#    node_modules/playwright-core/browsers.json 의 chromium-headless-shell 항목(revision, browserVersion)이다.
-PW_REVISION=1243
-CHROME_VERSION=153.0.8010.12
-PW_DIR="${PLAYWRIGHT_BROWSERS_PATH:-/opt/pw-browsers}/chromium_headless_shell-${PW_REVISION}"
-if [ ! -f "${PW_DIR}/INSTALLATION_COMPLETE" ]; then
-  (
-    mkdir -p "${PW_DIR}" &&
-      $CURL -o /tmp/chrome-headless-shell.zip \
-        "https://storage.googleapis.com/chrome-for-testing-public/${CHROME_VERSION}/linux64/chrome-headless-shell-linux64.zip" &&
-      unzip -q -o /tmp/chrome-headless-shell.zip -d "${PW_DIR}" &&
-      touch "${PW_DIR}/INSTALLATION_COMPLETE"
-  ) || echo "setup: chrome-headless-shell 설치 실패" >&2
-  rm -f /tmp/chrome-headless-shell.zip
 fi
 
 exit 0

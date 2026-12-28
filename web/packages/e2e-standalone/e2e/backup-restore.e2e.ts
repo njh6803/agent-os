@@ -20,11 +20,24 @@ import { saveLogsAtFailure } from "./failure-logs.ts";
 import { loginCookie } from "./login.ts";
 
 const MINUTE_MS = 60_000;
-// 새 배치에 데이터베이스 둘을 올리고(`up --wait`) 서버 둘을 올리는(`up --wait`) 상한 둘의 합에 명령들과
+// 새 배치에 데이터베이스 둘을 올리고, worker 를 올리고, 서버 둘을 올리는(`up --wait` 셋) 상한의 합에 명령들과
 // 내리기의 여유를 더한다. 평소에는 몇 분이면 끝나고 이 값은 최악의 경우다.
-const ROUNDTRIP_TIMEOUT_MS = (2 * UP_WAIT_SECONDS + 300) * 1000;
+const ROUNDTRIP_TIMEOUT_MS = (3 * UP_WAIT_SECONDS + 300) * 1000;
 const BACKUPS = "/data/backups";
 const WIDGET_SITE = "roundtrip";
+
+// worker 는 `.worker.lock` 을 쥔 동안 떠 있는 것이다. 다른 프로세스가 걸지 못하면 쥔 것이다. 걸리면 바로 놓아 worker 의
+// 잠금 시도를 막지 않는다.
+const WORKER_LOCK_PROBE = [
+  "import fcntl",
+  `f = open("${BACKUPS}/.worker.lock", "a+b")`,
+  "try:",
+  "    fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)",
+  "except BlockingIOError:",
+  '    print("held")',
+  "else:",
+  '    print("free")',
+].join("\n");
 
 // 배포 안내가 적는 폴더 인자 그대로다. 하나라도 빠지면 argparse 가 종료 코드 2 로 끝낸다.
 const SERVE_FOLDERS = [
@@ -305,14 +318,35 @@ test("두 쪽을 서버 명령으로 백업해 꺼내고, 볼륨 없는 새 배�
       await putAndCheck(target, side, name, bytes);
     }
 
-    // 5. 두 쪽을 같은 폴더 인자와 `-T --yes` 로 복원한다.
+    // 5. worker 가 떠 있으면 Agent OS 쪽 복원은 시작하지 않는다. worker 만 띄워(표를 올리는 migrate 가 먼저 끝난다)
+    //    잠금을 쥔 것을 본 뒤 복원을 쳐 보고, 배포 안내의 멈추는 명령 그대로 멈춘다.
+    await target.ensure(
+      ["up", "--detach", "--wait", "--wait-timeout", String(UP_WAIT_SECONDS), "worker"],
+      (UP_WAIT_SECONDS + 60) * 1000,
+    );
+    await expect
+      .poll(
+        async () =>
+          (await target.inService("worker", ["python", "-c", WORKER_LOCK_PROBE], MINUTE_MS)).trim(),
+        { timeout: MINUTE_MS },
+      )
+      .toBe("held");
+    const refused = await runOnce(target, [
+      SERVE.service,
+      ...SERVE.restoreCommand(names.get(SERVE.service) ?? ""),
+    ]);
+    expect(refused.code, `worker 가 떠 있는데 복원이 끝났다\n${refused.stdout}`).toBe(1);
+    expect(refused.stderr).toContain("서버나 worker가 떠 있거나");
+    await target.ensure(["stop", "serve", "worker", "widget-admin"], 2 * MINUTE_MS);
+
+    // 6. 두 쪽을 같은 폴더 인자와 `-T --yes` 로 복원한다.
     for (const side of [SERVE, WIDGET_ADMIN]) {
       const name = names.get(side.service) ?? "";
       const printed = await runOk(target, [side.service, ...side.restoreCommand(name)]);
       expect(printed, `${side.service} 의 복원 출력`).toContain("복원했다");
     }
 
-    // 6. 서버를 띄운다. 복원이 표의 판을 그대로 데려왔으므로 migrate 는 올릴 것이 없이 끝난다.
+    // 7. 서버를 띄운다. 복원이 표의 판을 그대로 데려왔으므로 migrate 는 올릴 것이 없이 끝난다.
     await target.ensure(
       [
         "up",
@@ -326,7 +360,7 @@ test("두 쪽을 서버 명령으로 백업해 꺼내고, 볼륨 없는 새 배�
       (UP_WAIT_SECONDS + 60) * 1000,
     );
 
-    // 7. 같은 계정으로 로그인되고, 실행 목록과 그 트레이스와 위젯 설정이 백업한 때와 같다.
+    // 8. 같은 계정으로 로그인되고, 실행 목록과 그 트레이스와 위젯 설정이 백업한 때와 같다.
     const after = await snapshot(target);
     expect(after.runIds).toEqual(before.runIds);
     expect(after.listing).toBe(before.listing);

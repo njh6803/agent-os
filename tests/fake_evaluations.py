@@ -8,7 +8,9 @@
 from __future__ import annotations
 
 from contextlib import AbstractAsyncContextManager
+from uuid import UUID
 
+from agent_os.core.ports import TraceStore
 from agent_os.evaluation.store import EvaluationWork
 
 _UNUSED = "이 시험은 평가 저장소를 쓰지 않는다"
@@ -19,6 +21,13 @@ class UnusedEvaluations:
 
     def transaction(self) -> AbstractAsyncContextManager[EvaluationWork]:
         raise AssertionError(_UNUSED)
+
+
+class UnusedEvaluationTraces:
+    """평가의 실행 기록을 읽지 않는 시험이 넘긴다."""
+
+    def for_evaluation(self, evaluation_id: UUID) -> TraceStore:
+        raise AssertionError("이 시험은 평가의 실행 기록을 열지 않는다")
 
 
 class UnusedWorkerLock:
