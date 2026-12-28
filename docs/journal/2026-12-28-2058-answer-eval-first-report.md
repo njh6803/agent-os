@@ -1,0 +1,59 @@
+# 2026-12-28 answer-eval 05(이어서): 셀프 리뷰, 첫 자동 보고서
+
+세션 제목: `feature/05-public-docs-set-and-first-automatic-report`(Sonnet 5.6). 앞 세션의 일지는 `docs/journal/2026-12-28-2049-answer-eval-public-docs-set.md`.
+
+## 사용자 프롬프트
+
+> 사용자: (앞 일지 "지시문" 절의 지시문을 붙여 넣은 글. `/implement .scratch/answer-eval/issues/05-public-docs-set-and-first-automatic-report.md`, "이어받을 상태: 인계: 셀프 리뷰 직전", "이번 요청 범위: PR과 병합까지")
+
+## 셀프 리뷰 (`/code-review`)
+
+범위: 기점 `2dabdfdb`, 고친 파일 3개, 커밋 0개, 미추적 5개. 표준 축(sonnet/high)과 명세 축을 서브에이전트 둘로 돌렸다. 두 축 모두 Critical·Major는 없었다. 명세 축은 rag-engine `97ca015e`의 원천과 커밋할 두 파일을 대 보고 항목 155(번호·차례·유형·요청 글·구절 185개)와 문서 46, 이용 조건 32/14가 맞다고 했다.
+
+고친 것:
+
+- 명세(Minor): 안내에 문서를 올리는 법이 빠졌다. rag-engine 관리 화면은 파일 이름을 문서 이름으로 올려(rag-engine `web/apps/admin/api/documents/index.ts`의 `key: file.name`, 코드를 읽었다) `laws/`·`reports/` 머리가 빠지고, 근거의 문서 이름과 정확히 같아야 맞는 것으로 세므로 하나도 못 찾는 것으로 읽었다(실행해 보지는 않았다). 안내에 올리기 API의 `key`를 적었다. 법령·고시 32개의 받는 주소는 파일이 아니라 지금 시행하는 본문 페이지라는 것도 적었다(rag-engine `.scratch/search-eval/issues/09-public-docs-documents.md` 30행).
+- 두 축(Minor·Nit): 항목 번호가 겹치면 조용히 뒤의 것을 쓰거나 앞의 판정 기준을 잃었다. 근거·요청·이미 있는 세트 파일의 겹친 번호와 번호 없는 판정 기준 줄에서 멈추게 했고 시험을 더했다.
+- 표준(Minor): 빈 줄의 까닭을 적은 주석이 틀렸다(HTML 주석은 표를 끊는다. 진짜 까닭은 `tools/check_md_tables.py`). `match="README.md"`를 `match="표지"`로. "근거로 씁니다"가 `documents.json` 전체를 센 것을 "문서 N개입니다"로. 문서 이름과 받는 주소의 `|`를 막았다. 도구의 "질문"(요청 개념)을 "요청"으로(`CONTEXT.md`).
+- 명세(Minor): 여섯 유형 이름 시험을 더했다.
+- 표준(Minor): 덮어쓰는 도구의 반박(`.claude/rules/tools.md`). 판정 기준을 잃게 하는 입력(겹친 번호, 번호 없는 줄, 깨진 줄)을 시험으로 고정하고, 판정 기준 말고 손으로 고친 칸은 덮인다는 것을 독스트링의 '못 보는 것'과 시험에 적었다.
+
+남긴 것:
+
+- `README_TEMPLATE`과 커밋한 안내 본문이 사본 둘이다(Nit). 틀은 안내가 없을 때의 씨앗이고, 그 뒤의 원천은 커밋한 파일이다. 뒤 티켓이 다른 세트의 설명을 덧붙이므로 둘을 같게 보는 시험은 두지 않는다.
+- 앞 일지의 "정적 검사 전체"는 ruff, lint-imports, pyright, 마크다운 표, 줄 구분 문자만이었다(Nit). 기록이라 고치지 않는다. 이 세션에서 타입 우회 검사도 돌려 통과했다.
+
+다시 돌린 것: ruff check·format, pyright(고친 파일), 마크다운 표, 줄 구분 문자, 타입 우회 검사 통과. pytest는 조율 세션의 차례를 기다린다(커밋의 pre-commit이 갈음).
+
+## 첫 보고서 준비
+
+- 앞 세션의 구동 스크립트를 `.scratch/answer-eval/probes/first_report/drive.py`로 옮겨 경로를 인자로 받게 하고, `build`(서버 이미지)와 `report`(숫자 절, 요청과 답의 글 없음) 단계를 더했다. 아직 돌리지 않았다.
+- 백그라운드 보안 리뷰(security-guidance 플러그인)가 비밀(데이터베이스·운영자 비밀번호, 검색 서버 토큰)을 기본 권한으로 쓰는 것을 짚어(Medium), 0600으로 만드는 `write_secret`으로 바꿨다. 윈도에서는 이 권한이 걸리지 않는다(코드를 읽었다).
+- 변환 도구 시험의 변이 표 `.scratch/answer-eval/probes/converter_mutations.toml`(여섯)을 만들고 `--check`로 원문만 확인했다. 돌리기는 긴 실행 차례에 한다.
+- 선택 시험 차례(2026-12-28 21:40)에 `uv run pytest -q tests/tools/test_convert_public_docs.py tests/tools/test_deploy_guide.py`를 손으로 돌려 136개가 통과했다.
+
+## 실행 차례
+
+무거운 실행은 조율 세션 "커밋 실패 중재 처리"(`local_617377f8-ccf1-44d9-96f4-1f02ffebb2a0`)의 신호를 받는다. 2026-12-28 20:55 쯤의 안내: 짧은 pytest 21:40 안팎, 긴 실행(이미지 빌드, compose 두 묶음, 색인, 평가) 01:30 안팎, 커밋 02:45 안팎.
+
+긴 실행 신호는 2026-12-29 05:14에 왔다. 그 사이 `origin/dev`가 커밋 둘(`b496edf6` 프록시 접속 기록, `ca9dfb70` 화면 그림)만큼 앞서 있어, 브랜치에 커밋이 없는 채로 README 변경을 패치로 빼 두고 `git merge --ff-only origin/dev` 뒤 다시 적용했다. 그 뒤 두 시험 파일 136개 통과.
+
+변이 6개(`converter_mutations.toml`)를 돌렸다. 여섯 모두 빨강이었고, 첫 실행에서 1·5·6번은 판정 표지가 실제 출력과 달라 어긋남으로 났다(1번은 `-x`가 첫 실패에서 멈춰 둘째 사례가 안 돌았고, 5·6번은 짧은 요약 줄에 `Failed: DID NOT RAISE`가 붙지 않았다). 표지를 `FAILED` 줄과 `Failed: DID NOT RAISE ConvertError`로 고쳐 셋을 다시 돌려 셋 다 기대대로였다. 시험은 고치지 않았다.
+
+### 평가 실행에서 생긴 일
+
+- 운영자 비밀번호를 `secrets.token_urlsafe`로만 지어 서버의 비밀번호 규칙(대문자·숫자·특수문자 각 1자 이상)에 걸렸다. 뒤에 `A1!`를 붙이게 고쳤다.
+- 첫 평가를 버리고 다시 돌렸다. 프로브가 제목을 `title` 폼 칸으로 보냈는데, rag-engine의 올리기 API에는 그 칸이 없고 `metadata`의 `title`을 받는다. 그래서 제목이 파일 이름(확장자 뺀 것)이 됐다(실행 기록의 검색 결과에서 봤다). 색인에는 제목이 들지 않아(`vector_index.py`가 조회할 때 `d.title`을 붙인다, 코드를 읽었다) 검색 적중에는 영향이 없지만 답의 출처 줄이 옮겨 적는 제목이 달라진다. `down --volumes`로 agent-os만 내리고(프로브의 `os-down`), 같은 46개 파일을 `metadata.title`로 다시 올려(46개 모두 `unchanged`, 재색인 없음) 평가를 새로 걸었다. 다시 올릴 admin 토큰은 색인 때의 것을 저장하지 않아, 일회용 검색 서버의 데이터베이스에서 옛 admin 토큰을 폐기(`revoked_at`)하고 `bootstrap-token`으로 새로 받았다. 버린 평가는 28건 시점에 입력 747,961·출력 27,450 토큰이었고 내릴 때까지 조금 더 돌았다.
+- 관찰(티켓 밖): 답의 "갱신일"이 원본보다 하루 빠르다. `documents.json`의 `2026-11-10`을 한국 시간 자정으로 올리면(rag-engine 자체 평가의 `kst_midnight`와 같은 방식) 검색 결과의 `updated_at`이 `2026-11-09T15:00:00Z`이고, 지침은 날짜 부분을 그대로 옮기라고 해 답에 `2026-11-09`가 찍힌다. 출처 판정은 같은 앞 10글자를 견주므로 채점에는 영향이 없다.
+
+## 결과
+
+두 번째 평가(05:58~06:11)는 155/155, 실패 0이었다. 검색 적중 147/155(첫 검색 140, 다시 검색 7), 출처 적중 148/155, 검색 결과에 없는 출처 4/155, 입력 3,678,677·출력 128,706 토큰, 805초. 공식 단가로 어림한 비용은 0.43달러(명세의 어림 0.3달러)이고, 버린 첫 평가가 약 0.09달러다. 숫자와 읽는 규칙의 확인은 `.scratch/answer-eval/reports/2026-12-29-public-docs-claude-haiku-5-5.md`가 원천이다.
+
+읽는 규칙은 명세대로였다. 다만 "검색 결과에 없는 출처" 4개는 지어낸 문서가 아니라 모델이 긴 공식 제목의 괄호 부분을 떼고 적은 것이고, 그 4개는 출처 적중에서도 빠졌다. 줄인 제목을 맞다고 볼지(명세 "검색 결과와 출처 줄 읽기"를 바꿀지)나 에이전트 지침을 고칠지는 사용자가 정할 일이라 이 티켓에서 고치지 않았다.
+
+## 검증
+
+- 단독 배포 e2e(`pnpm -C web/packages/e2e-standalone exec playwright test`): 41 passed(10.3분).
+- `uv run ruff check`·`ruff format --check`(프로브 폴더): 통과.
+- 손으로 치는 다섯은 커밋의 pre-commit이 판정한다(결과는 다음 커밋에 적는다).
