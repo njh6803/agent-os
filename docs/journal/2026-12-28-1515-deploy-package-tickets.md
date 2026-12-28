@@ -147,3 +147,49 @@ CodeRabbit CLI가 이 컨테이너에 없어 정해진 대체를 썼다. `bug-pe
 - 임시 폴더의 구성 파일로 임베딩 서비스 하나만 띄워 모델을 받을 수 있다(구성 파일을 읽었다. 10이 본다).
 - 떠 있는 서버에서 인증서나 설정 파일의 내용만 바뀌면 `docker compose up -d`가 컨테이너를 다시 만들지 않는다(두 단독 배포 안내와 구성 파일을 읽었다).
 - 문서 검색 서버의 새 판이 그 저장소의 결정대로 나온다는 전제(그 저장소의 ADR과 명세를 읽었다. 02가 새 판과 대 본다).
+
+## ADR 승인
+
+ADR 0072의 둘째 이력(2026-12-28 "평가 worker도 문서 검색 서버에 잇고, …")을 대화로 물었다. 물음은 "ADR 0072에 이 이력 넷을 더할까요?"였고, 항목 넷을 쉬운 말로 줄여 보이며 1번은 사용자가 고른 것이고 2부터 4까지는 명세를 검토하며 정한 것이라 처음 보인다고 적었다. 셀프 리뷰와 PR 직전 리뷰는 이 이력의 글을 바꾸지 않았다.
+
+> 사용자: 이력 넷 승인
+
+## 회고
+
+후보 열셋을 냈다. 승인 10(있던 항목의 회차 7, 새 항목 3), 넘김 0, 기각 3이다. 이 세션에서 스킬이나 도구에 반영한 것은 없다.
+
+승인, 있던 항목의 회차(이미 있는 지침이나 열린 항목의 처방이 다룬 실수를 리뷰가 잡았거나, 같은 결함이 다시 났다):
+
+- 티켓 04와 06이 05가 짓는 것 없이는 서지 않는 것을 약속했다(Major). `ticket-blocker-missing-for-consumed-value` 2회차.
+- 티켓 06이 깨뜨릴 어댑터 시험을 다 들지 않았다(Major). `ticket-misses-tests-it-breaks` 5회차. 다섯 번째라 다음 하네스 chore가 반영한다.
+- 티켓 06과 03의 진짜 Docker 확인이 적힌 준비로는 서지 않았다(Major, Minor). `ticket-test-seam-unchecked-again` 8회차.
+- 티켓이 처음 나오는 말에 풀이를 붙이지 않았다. `ticket-term-unexplained-at-first-use` 11회차.
+- 명세의 절 셋이 안내에 넘긴 것을 안내의 표와 티켓 12가 받지 않았다. `handoff-order-assumed-between-features` 10회차.
+- 서브에이전트만 보고 명령을 남기지 않은 것 둘을 명세가 근거로 들었다. `adr-evidence-stronger-than-journal` 10회차.
+- 종료 코드를 바로 읽은 체인에 훅이 다시 알렸다. `gate-exit-hook-flags-read-after-own-read` 2회차.
+
+승인, 새 항목:
+
+- 헌법을 고치는 티켓이 첫 티켓이 아닌 까닭을 적지 않았다. `contract-ticket-exception-reason-missing-again`(만료한 항목의 3회차).
+- web 이미지의 매니페스트 시험이 위젯 관리 화면의 Dockerfile을 보지 않는다. `web-image-manifest-test-skips-widget-admin-ui`(1회차, 고침).
+- `rev`가 한글 줄에서 끝나지 않아 Bash 호출이 2분 멈췄다. `rev-hangs-on-korean-in-cloud-shell`(1회차).
+
+기각:
+
+- 폐쇄망 올리기가 견주기 전에 새 이미지를 실행하는 설계(MEDIUM). 되풀이된 일이 아니고 `/security-review`가 제 몫으로 잡았다.
+- 명세와 티켓 15가 `test_release_workflow.py`가 보는 것을 틀리게 적었다. 리뷰 두 축의 주장 검증 목록이 보는 것이고 명세 축이 잡았다.
+- 따옴표 인용 둘이 원문과 달랐다. 같은 목록이 보는 것이고 표준 축이 잡았다.
+
+만료할 항목은 없었다(`tools/queue_open_rows.py`를 이 브랜치로 돌렸다. `origin/dev`는 이 브랜치의 기준과 같은 커밋이라 따로 돌리지 않았다).
+
+문서만 바꾼 커밋의 pre-commit이 이 클라우드 세션에서 검사를 건너뛰는 승인 없이 지났다. 테스트 컨테이너도 Node 24도 필요하지 않았다. `cloud-session-precommit-needs-node24-and-test-database`는 PR #797이 고치고 있어 건드리지 않았다.
+
+## 커밋과 PR
+
+- 커밋 `c2af6ec4`와 `195a4282`. 둘 다 한 번에 지났다. pytest는 문서를 읽는 시험만 돌았고 web-verify는 `Deferred to CI`다. 실패는 없다. 첫 커밋에서 인용 대조가 경고 다섯을 냈다. 넷은 대화에서 한 질문과 선택지의 글이라 저장소에 원문이 없고, 하나는 명세 검토의 보고가 쓴 말을 옮긴 것이다.
+
+## 다음
+
+- 지금 시작할 수 있는 티켓은 01(`.scratch/deploy-package/issues/01-measure-both-bundles-on-ci-runner.md`) 하나다. 브랜치는 `feature/01-measure-both-bundles-on-ci-runner`다. 임시 CI 잡으로 재므로 PR을 연 채로 재고, 병합하기 전에 그 잡을 뺀다.
+- 02부터는 기다린다. 문서 검색 서버 저장소의 `api-port-and-reader-token`이 든 판, portal-login의 끝, answer-eval 04의 병합이다. 03은 윈도 개발 PC의 세션에서 해야 한다.
+- 16은 사람이 리눅스 서버와 모델 서버와 인증서를 준비해야 시작한다.
