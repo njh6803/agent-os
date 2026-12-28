@@ -514,7 +514,9 @@ describe("이어 가기", () => {
     // 에이전트는 끝 실행의 것이고 요청은 이어 가는 실행의 것이다.
     expect(sent).toEqual([{ agent: "support-bot", request: "더 알려 줘" }]);
     expect(location.pathname).toBe("/chat/r3");
-    // 이미 읽은 앞 실행은 새 끝 실행의 몫으로 채워져 다시 읽지 않는다.
+    // 이미 읽은 앞 실행은 새 끝 실행의 몫으로 채워져 다시 읽지 않는다. 읽지 않았음은 기다린 뒤에야 말할 수 있어, 화면에
+    // 답이 선 뒤 읽기가 나갈 틈을 준다. 곧바로 세면 다시 읽는 코드도 지날 수 있다.
+    await new Promise((resolve) => setTimeout(resolve, 500));
     expect(read.count("r1")).toBe(1);
     expect(read.count("r2")).toBe(1);
   });

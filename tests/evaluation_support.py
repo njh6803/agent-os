@@ -96,6 +96,12 @@ def says(text: str) -> AIMessage:
     return AIMessage(content=text)
 
 
+def metered(text: str) -> AIMessage:
+    """토큰 사용량을 적은 답."""
+    usage = {"input_tokens": 11, "output_tokens": 7, "total_tokens": 18}
+    return AIMessage(content=text, usage_metadata=usage)
+
+
 def reads(call_id: str = "g1") -> AIMessage:
     """저장소의 기본 규칙이 묻는 도구(`get_document`)를 청하는 모델의 턴."""
     call = tool_call(name="get_document", args={"document_id": "none"}, id=call_id)
@@ -222,6 +228,7 @@ async def rig_and_client(
         schedules=FakeSchedules(),
         evaluations=evaluations,
         worker_lock=WorkerLockFile(backups),
+        evaluation_traces=JsonlEvaluationTraces(traces),
         sleep=anyio.sleep,
     )
     rig = Rig(
