@@ -15,11 +15,13 @@ from datetime import datetime
 from typing import Literal
 from uuid import UUID, uuid4
 
+import anyio.to_thread
 from pydantic import TypeAdapter
 
-from agent_os.core.ports import Clock, PluginError, PluginKey, PluginSource
+from agent_os.core.ports import Clock, PluginError, PluginKey, PluginSource, Trace
 from agent_os.evaluation.content import EvaluationItem, Problem
-from agent_os.evaluation.ports import WorkerLock
+from agent_os.evaluation.ports import EvaluationTraces, WorkerLock
+from agent_os.evaluation.reading import SourceOutcome
 from agent_os.evaluation.retrieval import EvidenceResult
 from agent_os.evaluation.slots import in_run_order, results_by_slot
 from agent_os.evaluation.store import (
@@ -30,18 +32,31 @@ from agent_os.evaluation.store import (
     Interruption,
     StoredAttempt,
     StoredEvaluation,
+    StoredVersion,
 )
-from agent_os.sdk import PluginKind, PluginManifest, PluginName
+from agent_os.evaluation.summary import (
+    CheckOutcome,
+    Numbers,
+    check_outcome,
+    reading_of,
+    summarize,
+    unread_pieces,
+)
+from agent_os.sdk import PluginKind, PluginManifest, PluginName, RunId
 
 _FIRST_ROUNDS = 1
 _FIRST_PASS = 1
 _DENIED: TypeAdapter[dict[str, int]] = TypeAdapter(dict[str, int])
 
-type ItemFilter = Literal["all", "finished", "remaining", "failed"]
+type ItemFilter = Literal["all", "finished", "remaining", "failed", "unexpected"]
 
 
 class EvaluationAbsent(Exception):
     """그런 평가가 없다."""
+
+
+class EvaluationRunAbsent(Exception):
+    """그 평가에 그런 실행이 없다."""
 
 
 class StartTargetAbsent(Exception):
@@ -112,6 +127,9 @@ class EvaluationDetail:
     worker_running: bool
     record: StoredEvaluation
     denied_tools: tuple[DeniedTool, ...]
+    numbers: Numbers
+    # 성공한 검색이 있었는데 평가 전체에서 조각을 하나도 읽지 못했다
+    unread_pieces: bool
 
 
 @dataclass(frozen=True)
@@ -134,6 +152,35 @@ class AttemptView:
 
 
 @dataclass(frozen=True)
+class Checks:
+    """시도 하나를 재고 검사한 것. 재지 않은 것은 비었다."""
+
+    tool_failure: bool | None = None
+    search_count: int | None = None
+    evidence: EvidenceResult | None = None
+    source: SourceOutcome | None = None
+    unlisted_source: bool | None = None
+    duration_ms: int | None = None
+
+
+@dataclass(frozen=True)
+class RunView:
+    """실행 하나. 시도의 값과 그 항목의 정의와 같은 자리의 시도들과 실행 기록이다. 기록이 없으면
+    `trace`가 비었다."""
+
+    item: EvaluationItem
+    attempt: AttemptView
+    answered: bool | None
+    checks: Checks
+    tool_call_count: int | None
+    model_call_count: int | None
+    input_tokens: int | None
+    output_tokens: int | None
+    attempts: tuple[AttemptView, ...]
+    trace: Trace | None
+
+
+@dataclass(frozen=True)
 class ItemView:
     """항목의 줄. 검사 결과와 걸린 시간은 마지막으로 끝난 시도의 것이다."""
 
@@ -142,8 +189,7 @@ class ItemView:
     request: str
     evidence_count: int
     attempts: tuple[AttemptView, ...]
-    evidence: EvidenceResult | None
-    duration_ms: int | None
+    checks: Checks
 
 
 @dataclass(frozen=True)
@@ -152,6 +198,7 @@ class ItemCounts:
     finished: int
     remaining: int
     failed: int
+    unexpected: int
 
 
 @dataclass(frozen=True)
@@ -170,12 +217,14 @@ class EvaluationAdmin:
         clock: Clock,
         worker_lock: WorkerLock,
         product_version: str,
+        traces: EvaluationTraces,
     ) -> None:
         self._store = store
         self._plugins = plugins
         self._clock = clock
         self._worker_lock = worker_lock
         self._product_version = product_version
+        self._traces = traces
 
     async def start(self, new: NewEvaluation, actor: str) -> EvaluationRow:
         """검사는 없는 것, 본문의 뜻, 꺼진 것의 차례다."""
@@ -303,12 +352,16 @@ class EvaluationAdmin:
             if record is None:
                 raise EvaluationAbsent
             (row,) = await _rows(work, [record], _positions(everything))
+            version = await _version_of(work, record)
             attempts = await work.list_attempts([record.id])
+        rounds = record.rounds or _FIRST_ROUNDS
         return EvaluationDetail(
             row=row,
             worker_running=self._worker_lock.worker_running(),
             record=record,
             denied_tools=_denied(attempts),
+            numbers=summarize(version.items, rounds, version.settings.reading, attempts),
+            unread_pieces=unread_pieces(attempts),
         )
 
     async def items(self, evaluation_id: UUID, show: ItemFilter) -> ItemsPage:
@@ -316,10 +369,8 @@ class EvaluationAdmin:
             record = await work.find_evaluation(evaluation_id)
             if record is None:
                 raise EvaluationAbsent
-            version = await work.find_version(record.set_id, record.set_version)
+            version = await _version_of(work, record)
             attempts = await work.list_attempts([record.id])
-        if version is None:
-            raise AssertionError("평가가 가리키는 판은 외래 키가 지킨다")
         rounds = record.rounds or _FIRST_ROUNDS
         results = results_by_slot(attempts)
         views: list[tuple[ItemView, set[ItemFilter]]] = []
@@ -333,14 +384,53 @@ class EvaluationAdmin:
                 kinds.add("finished")
                 if not result.answered:
                     kinds.add("failed")
+                if check_outcome(item, result) is CheckOutcome.FAILED:
+                    kinds.add("unexpected")
             views.append((_item_view(item, attempts), kinds))
         counts = ItemCounts(
             all=len(views),
             finished=sum("finished" in kinds for _, kinds in views),
             remaining=sum("remaining" in kinds for _, kinds in views),
             failed=sum("failed" in kinds for _, kinds in views),
+            unexpected=sum("unexpected" in kinds for _, kinds in views),
         )
         return ItemsPage(counts=counts, items=tuple(view for view, kinds in views if show in kinds))
+
+    async def read_run(self, evaluation_id: UUID, run_id: RunId) -> RunView:
+        """그 실행이 그 평가의 시도인지를 표에서 먼저 보고, 맞을 때만 평가의 트레이스를 연다."""
+        async with self._store.transaction() as work:
+            record = await work.find_evaluation(evaluation_id)
+            if record is None:
+                raise EvaluationAbsent
+            version = await _version_of(work, record)
+            attempts = await work.list_attempts([record.id])
+        found = next((each for each in attempts if each.run_id == run_id), None)
+        if found is None:
+            raise EvaluationRunAbsent
+        (item,) = (one for one in version.items if one.id == found.item_id)
+        slot = [each for each in attempts if (each.item_id, each.round) == (item.id, found.round)]
+        return RunView(
+            item=item,
+            attempt=_attempt_view(found),
+            answered=found.answered,
+            checks=_checks(found),
+            tool_call_count=found.tool_call_count,
+            model_call_count=found.model_call_count,
+            input_tokens=found.input_tokens,
+            output_tokens=found.output_tokens,
+            attempts=tuple(_attempt_view(each) for each in slot),
+            # 기록은 파일이라 클 수 있어, 읽는 동안 다른 요청이 서지 않게 다른 스레드에서 읽는다
+            trace=await anyio.to_thread.run_sync(
+                self._traces.for_evaluation(evaluation_id).read, run_id
+            ),
+        )
+
+
+async def _version_of(work: EvaluationWork, record: StoredEvaluation) -> StoredVersion:
+    version = await work.find_version(record.set_id, record.set_version)
+    if version is None:
+        raise AssertionError("평가가 가리키는 판은 외래 키가 지킨다")
+    return version
 
 
 def _newest_key(evaluation: StoredEvaluation) -> tuple[datetime, UUID]:
@@ -405,24 +495,33 @@ def _item_view(item: EvaluationItem, attempts: Sequence[StoredAttempt]) -> ItemV
     mine = [each for each in attempts if each.item_id == item.id]
     finished = [each for each in mine if each.ended_at is not None]
     last = max(finished, key=lambda each: (each.round, each.attempt), default=None)
-    evidence = None
-    if last is not None and last.evidence_result is not None:
-        evidence = EvidenceResult.model_validate(last.evidence_result)
     return ItemView(
         item_id=item.id,
         type=item.type,
         request=item.request,
         evidence_count=len(item.evidence),
-        attempts=tuple(
-            AttemptView(
-                round=each.round,
-                attempt=each.attempt,
-                run_id=each.run_id,
-                failure_cause=each.failure_cause,
-                failure_text=each.failure_text,
-            )
-            for each in mine
-        ),
-        evidence=evidence,
-        duration_ms=None if last is None else last.duration_ms,
+        attempts=tuple(_attempt_view(each) for each in mine),
+        checks=Checks() if last is None else _checks(last),
+    )
+
+
+def _attempt_view(attempt: StoredAttempt) -> AttemptView:
+    return AttemptView(
+        round=attempt.round,
+        attempt=attempt.attempt,
+        run_id=attempt.run_id,
+        failure_cause=attempt.failure_cause,
+        failure_text=attempt.failure_text,
+    )
+
+
+def _checks(attempt: StoredAttempt) -> Checks:
+    read = reading_of(attempt)
+    return Checks(
+        tool_failure=attempt.tool_failure,
+        search_count=attempt.search_count,
+        evidence=None if read is None else read.evidence,
+        source=None if read is None else read.source,
+        unlisted_source=None if read is None else read.unlisted_source,
+        duration_ms=attempt.duration_ms,
     )

@@ -3,6 +3,7 @@ paths:
   - "src/agent_os/evaluation/**"
   - "tests/test_evaluation_sets_http.py"
   - "tests/test_evaluations_http.py"
+  - "tests/test_evaluation_results_http.py"
   - "tests/evaluation/**"
 ---
 
@@ -14,4 +15,5 @@ paths:
 - **평가의 규칙(파일 읽기, 검사, 판의 판정, 셈, 판정 모델에 보낼 글)을 두고, 바깥에 닿는 코드는 두지 않는다.** 상태 코드, 요청 본문의 꼴, HTTP 문구는 부르는 층의 것이다. 이 층은 판정을 자기 타입(예외, `Problem`)으로 알리고, 파일의 틀린 줄과 어긋난 칸의 까닭 글은 여기서 짓는다.
 - **시각은 `core`의 `Clock` 포트에서 읽어 저장소에 넘긴다.** 저장소와 표는 시각을 짓지 않는다.
 - **저장한 판의 설정과 항목은 `content.py`의 모델로 다시 읽힌다.** 칸을 더할 때는 기본값을 두어 옛 판이 읽히게 한다.
+- **시도 하나의 검색 결과와 답에서 읽은 것은 `reading.py`의 `AttemptReading`이고 `evidence_result` 칸에 적는다.** 이름과 달리 출처 적중과 지어낸 출처와 읽은 조각의 수도 든다. 앞 판이 적은 값이 읽혀야 해 필드를 더할 때는 기본값을 둔다. 요약의 숫자는 적어 두지 않고 읽을 때 `summary.py`가 시도에서 센다.
 - **데이터베이스가 받지 못하는 글자(값이 0인 글자, 짝 없는 서로게이트)와 상한(`content.py`의 상수)은 저장소에 닿기 전에 거른다.** 파일 검사와 저장 경로가 같은 규칙을 부른다.

@@ -27,6 +27,7 @@ from tests.evaluation_support import (
     Rig,
     ToolAwareModel,
     item,
+    metered,
     model,
     reads,
     rig_and_client,
@@ -145,7 +146,9 @@ async def test_시작한_평가를_worker가_끝까지_돌리고_검색_적중�
     assert [built.name for built in models.built] == [CHOSEN_MODEL] * 4
 
     page = (await client.get(f"/evaluations/{row['id']}/items")).json()
-    assert page["counts"] == {"all": 4, "finished": 4, "remaining": 0, "failed": 0}
+    # 답에 출처 줄이 없어 검색 적중이 있어도 문서 근거 검사를 넷 다 통과하지 못한다
+    expected_counts = {"all": 4, "finished": 4, "remaining": 0, "failed": 0, "unexpected": 4}
+    assert page["counts"] == expected_counts
     shown = {one["item_id"]: one for one in page["items"]}
     assert list(shown) == ["first", "again", "missed", "partly"]
     assert shown["first"]["evidence"] == {"search": 1, "found": 1}
@@ -263,11 +266,6 @@ async def _stored(rig: Rig, row: dict[str, object]) -> dict[str, StoredAttempt]:
     async with rig.evaluations.transaction() as work:
         attempts = await work.list_attempts([UUID(str(row["id"]))])
     return {one.item_id: one for one in sorted(attempts, key=lambda one: one.attempt)}
-
-
-def _metered(text: str) -> AIMessage:
-    usage = {"input_tokens": 11, "output_tokens": 7, "total_tokens": 18}
-    return AIMessage(content=text, usage_metadata=usage)
 
 
 async def test_JSON이_아닌_검색_결과는_적중이_없다(
@@ -469,7 +467,7 @@ async def test_끊긴_시도는_다시_띄운_worker가_실패로_적고_나머�
         raise RuntimeError("worker가 멈췄다")
 
     # 실행은 끝났는데 결과를 적기 전에 worker가 멈춘 모양이다. 그 전에 도구 하나를 거부했다
-    first, _ = rig.worker(model(reads(), _metered("1년")))
+    first, _ = rig.worker(model(reads(), metered("1년")))
     with monkeypatch.context() as patched:
         patched.setattr("agent_os.worker.runner.measure", stop)
         with pytest.raises(RuntimeError, match="worker가 멈췄다"):

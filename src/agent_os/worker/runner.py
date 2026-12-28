@@ -29,9 +29,10 @@ from agent_os.core.ports import (
 )
 from agent_os.core.run import Deny, resume, run
 from agent_os.evaluation.content import EvaluationSetSettings, replace_unstorable
-from agent_os.evaluation.measures import measure, tool_calls
+from agent_os.evaluation.measures import measure
 from agent_os.evaluation.ports import EvaluationTraces
-from agent_os.evaluation.retrieval import check_search
+from agent_os.evaluation.reading import read_attempt
+from agent_os.evaluation.retrieval import search_failed
 from agent_os.evaluation.slots import Slot, in_run_order, remaining_slots
 from agent_os.evaluation.store import (
     AttemptFailureCause,
@@ -308,14 +309,19 @@ class Worker:
         slot: Slot | None,
         ran_until: datetime | None,
     ) -> StoredAttempt:
-        """결말과 이벤트에서 센 값을 적은 시도. 검사 결과는 답이 있는 자리에만 적는다. 걸린 시간은
+        """결말과 이벤트에서 센 값을 적은 시도. 검색 적중과 출처 적중은 답이 있는 자리에만 적는다.
+        읽는 법이 없는 세트는 어느 도구가 검색인지 몰라 도구 실패를 세지 않는다. 걸린 시간은
         `ran_until`까지이고, 모르면(`None`) 비운다."""
         reading = settings.reading
         measures = measure(outcome.events, reading)
-        evidence = None
-        if outcome.answered and slot is not None and slot.item.evidence:
-            found = check_search(tool_calls(outcome.events), reading, slot.item.evidence)
-            evidence = found.model_dump(mode="json")
+        read = None
+        tool_failure = False
+        if not reading.is_empty:
+            tool_failure = search_failed(outcome.events, reading)
+            last = outcome.events[-1] if outcome.events else None
+            answer = last.output if outcome.answered and isinstance(last, RunFinished) else None
+            evidence = () if slot is None else slot.item.evidence
+            read = read_attempt(outcome.events, reading, evidence, answer).model_dump(mode="json")
         duration = None if ran_until is None else ran_until - attempt.started_at
         return replace(
             attempt,
@@ -324,7 +330,8 @@ class Worker:
             answered=outcome.answered,
             failure_cause=outcome.cause,
             failure_text=None if outcome.text is None else replace_unstorable(outcome.text),
-            evidence_result=evidence,
+            tool_failure=tool_failure,
+            evidence_result=read,
             search_count=measures.search_count,
             tool_call_count=measures.tool_call_count,
             model_call_count=measures.model_call_count,
@@ -372,6 +379,8 @@ def _unmeasured(attempt: StoredAttempt) -> StoredAttempt:
     """이벤트에서 세는 칸을 비운 시도."""
     return replace(
         attempt,
+        tool_failure=None,
+        evidence_result=None,
         search_count=None,
         tool_call_count=None,
         model_call_count=None,

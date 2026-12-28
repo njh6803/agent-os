@@ -44,8 +44,12 @@ export function useEndRun(
 }
 
 /**
- * 끝 실행 앞의 실행들. 앞 실행은 바뀌지 않으므로 창에 돌아올 때 다시 읽지 않고 새로 고침에서만 다시 읽는다. 끝 실행을
- * 아직 읽지 못했으면(`previousRun` 이 undefined) 읽지 않는다.
+ * 끝 실행 앞의 실행들. 앞 실행은 바뀌지 않으므로 창에 돌아올 때 다시 읽지 않고, 보내기와 이어 가기 뒤에는 화면이 채운 값을
+ * 그대로 쓴다. 대화를 새로 열 때와 새로 고침에서는 읽는다. 끝 실행을 아직 읽지 못했으면(`previousRun` 이 undefined) 읽지 않는다.
+ *
+ * 두 옵션은 함께 있어야 한다. `revalidateIfStale` 을 켜 두면 SWR 은 `mutate` 로 채운 새 열쇠로 바뀔 때도 한 번 더 읽어 채운 뜻이
+ * 없다. 끄기만 하면 대화를 다시 열어도 읽지 않아, 앞서 실패한 새로 고침이나 끊긴 고리가 남는다. 그래서 `revalidateOnMount` 로
+ * 이 훅에 처음 열쇠가 설 때는 읽는다. 새 대화의 첫 보내기도 여기 들지만 앞 실행이 없어 요청은 나가지 않는다.
  */
 export function useEarlierRuns(
   previousRun: string | null | undefined,
@@ -56,6 +60,6 @@ export function useEarlierRuns(
       ? null
       : conversationKeys.earlier(endRunId, previousRun),
     ([, end, previous]) => readEarlierRuns(previous, end),
-    { ...READ, revalidateOnFocus: false },
+    { ...READ, revalidateOnFocus: false, revalidateIfStale: false, revalidateOnMount: true },
   );
 }
