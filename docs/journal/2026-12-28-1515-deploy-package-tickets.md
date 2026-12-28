@@ -187,6 +187,16 @@ ADR 0072의 둘째 이력(2026-12-28 "평가 worker도 문서 검색 서버에 �
 ## 커밋과 PR
 
 - 커밋 `c2af6ec4`와 `195a4282`. 둘 다 한 번에 지났다. pytest는 문서를 읽는 시험만 돌았고 web-verify는 `Deferred to CI`다. 실패는 없다. 첫 커밋에서 인용 대조가 경고 다섯을 냈다. 넷은 대화에서 한 질문과 선택지의 글이라 저장소에 원문이 없고, 하나는 명세 검토의 보고가 쓴 말을 옮긴 것이다.
+- 커밋 `7b1732d2`(회고와 승인). 같은 검사를 지났고 pytest는 23.6초, pyright는 46.2초였다. 인용 대조가 경고 하나를 냈다.
+- PR을 열기 직전에 dev가 커밋 하나(#799) 앞서 있어 합쳤다(`d8ed3805`, 충돌 없음). 합친 뒤 ruff 둘, pyright, lint-imports, 문서를 읽는 시험, `plan_table.py --check`, `check_adr_pointers.py`, `sibling_overlap.py`가 모두 0이었다. `web`, `src`, `tests`, `tools`는 `origin/dev`와 차이가 없어 web 검사와 전체 pytest는 치지 않았다.
+- PR njh6803/agent-os#800을 dev로 열었다.
+
+## PR 봇
+
+첫 회차(헤드 `d8ed3805`).
+
+- claude-review는 지적이 없다고 코멘트를 남겼다. 제목에 느낌표가 없는 것도 맞다고 했다.
+- CodeRabbit은 리뷰하지 않았다. 무료 한도에 걸렸고 39분 뒤에 풀린다고 했다. 보안과 버그 축은 위 "PR 직전 리뷰"의 둘이 대신한다(`docs/constitution/operations.md` 리뷰 파이프라인).
 
 ## 다음
 
