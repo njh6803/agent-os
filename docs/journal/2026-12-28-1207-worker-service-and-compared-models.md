@@ -144,3 +144,26 @@ PR 802를 dev로 열었다. claude-review는 지적 없음, CodeRabbit은 인라
 
 - answer-eval 05(공개 문서 세트와 첫 자동 보고서). 막던 03과 04가 이 PR의 병합으로 모두 done이 된다.
 - 06, 08, 13은 다른 워크트리가 맡고 있다. 13은 이 PR이 먼저 병합되므로 13의 티켓대로 worker가 만든 평가 폴더를 서버가 지우는 단독 배포 e2e 사례를 13이 더한다.
+
+## 인계(커밋 뒤)
+
+세션 컨텍스트가 문턱(20만 토큰)을 넘어 `handoff.md`대로 넘긴다. 사용자가 직접 친 메시지는 세션을 연 지시문 하나뿐이다. 이 세션이 번복하거나 고친 것은 위 절들에 있다.
+
+- 제목(바꾸기 전): `feature/04-standalone-compose-worker-and-four-models`
+
+```
+다음 작업: .scratch/answer-eval/issues/04-standalone-compose-worker-and-four-models.md. 배포 파일 묶음에 worker와 평가에서 견줄 모델 플러그인 넷을 더한다
+다음 단계: PR 반영·병합
+어디서: 새 세션. git worktree list에서 그 브랜치가 체크아웃된 자리를 찾아 워크트리면 EnterWorktree(path)로 들어가고 주 체크아웃이면 거기서 잇는다
+시작 프롬프트: /implement .scratch/answer-eval/issues/04-standalone-compose-worker-and-four-models.md
+브랜치: feature/04-standalone-compose-worker-and-four-models
+모델: Sonnet 5.6 / high. 2의 잇는 지시문
+읽을 것: docs/journal/2026-12-28-1207-worker-service-and-compared-models.md
+이어받을 상태: 인계: 커밋 뒤. PR 802(base dev)가 열려 있고 커밋 0258f137(회고·다음)은 아직 푸시하지 않았다. 푸시와 merge.md 2(봇 회차)부터 한다. 첫 봇 회차는 끝났다(claude-review 지적 없음, CodeRabbit 인라인 없음, 요약의 덮어쓰기 위험은 재고 PR 코멘트로 남겼다). 첫 CI는 python 잡만 25분 제한에 취소됐고 pytest는 10938 passed였다(대기열 ci-python-job-timeout-again). 일지의 이 인계 절은 커밋하지 않은 채 있다. 무거운 실행은 동료 세션 "커밋 실패 중재 처리"(local_617377f8-ccf1-44d9-96f4-1f02ffebb2a0)에게 슬롯 요청·반납으로 받는다. 사용자 지시가 아니라 동료 세션의 부탁이다. 일지는 docs/journal/2026-12-28-1207-worker-service-and-compared-models.md
+확인할 선행 조건: 없음
+이번 요청 범위: PR과 병합까지
+```
+
+open-session을 부른다 2026-12-28T10:00:09Z
+
+인계 못함 커밋 뒤: 새 세션 화면의 폴더가 `C:\project\rag-engine`이었고, 스크립트가 환경 버튼으로 고치려다 환경 메뉴의 'agent' 항목을 5초 안에 찾지 못해 보내지 않고 멈췄다. 제목을 되돌리고 이 세션이 푸시부터 이어 간다. 위 지시문은 새 세션 화면에 보내지 않은 채 남아 있어 사용자에게 보내지 말아 달라고 알렸다. 열린 대기열 `open-session-env-menu-item-not-found`의 14회차다.
