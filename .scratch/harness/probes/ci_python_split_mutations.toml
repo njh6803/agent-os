@@ -65,3 +65,18 @@ expect_output = ["pytest 를 도는 잡: ['llm', 'python', 'python-tools-widget-
 file = ".github/workflows/ci.yml"
 old = '        run: pnpm -C web verify'
 new = '        run: PYTHONUTF8=1 uv run python -m pytest -q tests/core'
+
+[[mutation]]
+name = "둘째 잡이 실패를 성공으로 넘긴다: 시험이 빨개도 verify 가 초록이다"
+tests = ["tests/tools/test_ci_scope.py"]
+expect = "red"
+expect_output = ["실패를 넘기는 잡: ['python-tools-widget-admin']"]
+[[mutation.edit]]
+file = ".github/workflows/ci.yml"
+old = '''
+    # python 잡과 같은 값이다.
+'''
+new = '''
+    continue-on-error: true
+    # python 잡과 같은 값이다.
+'''

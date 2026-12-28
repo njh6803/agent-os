@@ -156,6 +156,7 @@ class _Step(BaseModel):
     condition: str = Field(default="", alias="if")
     env: dict[str, str] = Field(default_factory=dict[str, str])
     run: str = ""
+    passes_failure: bool | str = Field(default=False, alias="continue-on-error")
 
 
 class _Job(BaseModel):
@@ -163,6 +164,7 @@ class _Job(BaseModel):
 
     needs: list[str] | str = Field(default_factory=list[str])
     outputs: dict[str, str] = Field(default_factory=dict[str, str])
+    passes_failure: bool | str = Field(default=False, alias="continue-on-error")
     steps: list[_Step]
 
     def waits_for(self, job: str) -> bool:
@@ -227,6 +229,17 @@ def test_파이썬_시험을_도는_잡은_그_둘과_LLM_잡뿐이다() -> None
     running = {name for name, job in _jobs().items() if _pytest_arguments(job)}
 
     assert running == {*PYTHON_JOBS, "llm"}, f"pytest 를 도는 잡: {sorted(running)}"
+
+
+def test_어느_잡도_실패를_성공으로_넘기지_않는다() -> None:
+    """`continue-on-error` 를 단 잡은 시험이 빨개도 `verify` 가 success 로 읽는다."""
+    passing = [
+        name
+        for name, job in _jobs().items()
+        if job.passes_failure or any(step.passes_failure for step in job.steps)
+    ]
+
+    assert passing == [], f"실패를 넘기는 잡: {passing}"
 
 
 def test_판정_잡은_답을_내고_verify_가_그_잡을_기다린다() -> None:
