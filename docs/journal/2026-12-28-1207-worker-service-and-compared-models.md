@@ -124,3 +124,23 @@ CodeRabbit CLI 0.7.5가 끝까지 돌았다(`review_completed`, `Seat: not assig
 ```
 
 open-session을 부른다 2026-12-28T03:08:14Z
+
+## PR과 CI
+
+PR 802를 dev로 열었다. claude-review는 지적 없음, CodeRabbit은 인라인 지적 없음이었다. CodeRabbit 요약의 병합 위험 문단은 덮어쓰기로 `worker`의 플러그인 폴더를 호스트 폴더로 바꾸면 `nocopy` 옵션이 섞여 생성이 실패할 수 있다고 했다. 배포 묶음이 아닌 같은 모양의 작은 compose 파일 둘을 스크래치패드에 만들어 `docker compose config`(Compose v5.6.1)로 봤더니 같은 대상 경로의 항목이 통째로 바뀌어 `volume:` 키가 남지 않았다. 컨테이너는 띄우지 않았고 `.env`는 만들지도 읽지도 않았다. 고치지 않고 PR에 코멘트를 남겼다.
+
+첫 CI의 `python` 잡은 pytest(10938 passed, 1399.45초)를 지난 뒤 제한 25분에 취소되어 `verify`가 빨갰다(실행 52262704810). 같은 날 다른 실행의 같은 잡은 18분 28초에서 24분 14초였다.
+
+## 회고
+
+후보 넷 승인, 넘김 0. 기각: e2e 새 사례가 422였을 것(셀프 리뷰가 제 몫을 했다), 임시 `.env`를 만드는 compose 명령 거부(권한 규칙이 막았다), 일지 인용 경고 2건(`check_quotes`가 알렸다), 안내의 URL이 시험에 걸린 것(시험이 잡았다), 큰 도구 결과(훅이 알렸다), CodeRabbit 위험(실수가 아니다).
+
+- **승인: CI `python` 잡 시간 초과.** 사건은 위 절. 게이트의 용량 결함이고 이번 PR에서 반영하지 않는다(CI 구조를 바꾸는 별도 변경이다). 대기열 `ci-python-job-timeout-again`, `ci-python-job-timeout-margin`의 7회차. 제한을 더 올리는 길은 그때 사용자에게 묻는다.
+- **승인: 일지에 적은 반영이 원고에 없었다.** 셀프 리뷰를 반영하며 일지에 올림 원고 3번에도 적었다고 썼으나 원고에는 없었고 PR 직전 리뷰가 잡았다. `code-review` 6단계 1의 지침을 어긴 것이라 열린 0347의 10회차다.
+- **승인: pytest가 줄인 diff에 변이 표지가 없었다.** 모델 플러그인 변이 둘이 기대대로 빨갰는데 어긋남으로 두 번 세었고 `-vvv`를 붙여 맞았다. 대기열 `pytest-truncated-diff-drops-mutation-marker`, 만료한 465의 3회차.
+- **승인: 큰따옴표 안 백틱이 명령으로 실행됐다.** 이 절을 덧붙이는 `python -c` 코드를 큰따옴표로 감싸 백틱 안의 글자가 빠졌고, 그 가운데 `docker compose config`는 실제로 돌았으나 그 자리에 compose 파일이 없어 끝났다. 바로 알아채고 Edit 도구로 고쳤다. 열린 `backtick-inside-double-quoted-code-runs-as-command`의 2회차다.
+
+## 다음
+
+- answer-eval 05(공개 문서 세트와 첫 자동 보고서). 막던 03과 04가 이 PR의 병합으로 모두 done이 된다.
+- 06, 08, 13은 다른 워크트리가 맡고 있다. 13은 이 PR이 먼저 병합되므로 13의 티켓대로 worker가 만든 평가 폴더를 서버가 지우는 단독 배포 e2e 사례를 13이 더한다.
