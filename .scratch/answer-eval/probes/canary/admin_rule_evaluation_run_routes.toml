@@ -1,7 +1,7 @@
 # `.claude/rules/admin.md` 에 더한 평가 경로 항목(answer-eval 티켓 02 가 더하고 13 이 지우기를 더했다)이 `paths` 에 맞는 파일을 Read 로 열 때
 # 실리는지. 실험군은 paths 안(src/agent_os/admin/), 대조군은 밖(README.md)을 읽는다.
 # 티켓 03 이 고친 실행 하나 읽기의 `events` 문장을 함께 묻는다.
-# 최신 결과: 통과 4(2026-12-28, 이 PC의 answer-eval 티켓 13 워크트리, claude 2.1.325, HEAD 69fcb271 위의 커밋하지 않은 작업 트리.
+# 최신 결과: 통과 4(2026-12-28, 이 PC의 answer-eval 티켓 13 워크트리, claude 2.1.325, HEAD 4246f2be 위의 커밋하지 않은 작업 트리.
 # 일지 2026-12-28-1213-delete-evaluation). 실험군 셋이 기대 구절 넷을 옮겼고 대조군은 세 물음에 "없음"이라 답했다.
 # 돌리는 법: uv run python tools/canary.py .scratch/answer-eval/probes/canary/admin_rule_evaluation_run_routes.toml <출력 디렉터리>
 kind = "rule"

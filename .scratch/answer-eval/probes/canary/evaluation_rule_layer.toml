@@ -3,7 +3,7 @@
 # `paths` 에 맞는 파일을 Read 로 열 때 실리는지. 실험군은 티켓 02 가 더한 paths 안(tests/evaluation/),
 # 대조군은 밖(README.md)을 읽는다.
 # 티켓 03 이 더한 `evidence_result` 문장을 (3) 으로, 13 이 더한 잠금과 `snapshot()` 문장을 (4)·(5) 로 묻는다.
-# 최신 결과: 통과 4(2026-12-28, 이 PC의 answer-eval 티켓 13 워크트리, claude 2.1.325, HEAD 69fcb271 위의 커밋하지 않은 작업 트리.
+# 최신 결과: 통과 4(2026-12-28, 이 PC의 answer-eval 티켓 13 워크트리, claude 2.1.325, HEAD 4246f2be 위의 커밋하지 않은 작업 트리.
 # 일지 2026-12-28-1213-delete-evaluation). 실험군 셋이 기대 구절 다섯을 옮겼고 대조군은 다섯 물음에 "없음"이라 답했다.
 # 돌리는 법: uv run python tools/canary.py .scratch/answer-eval/probes/canary/evaluation_rule_layer.toml <출력 디렉터리>
 kind = "rule"

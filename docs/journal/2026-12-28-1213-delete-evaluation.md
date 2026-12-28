@@ -49,7 +49,7 @@
 - 시험 목록 셋에 지우기의 줄을 더했다: `_GATED`, `EVALUATION_CONFLICTS`, `test_permissions`의 권한 표. 앞의 둘은 그대로였으면 전수 검사가 빨갰을 것이다(코드를 읽은 것이고 고치기 전에 돌려 보지는 않았다).
 - 묶는 폴더 자체가 사라진 것은 건너뛰지 않는다는 시험(`traces_root`)을 더했다.
 - 잔존을 고쳤다: `README.md`의 두 줄, `admin/http.py`의 409 목록.
-- `.claude/rules/evaluation.md`의 문장 둘을 좁혔다. "여러 문장 읽기는 모두 `snapshot()`"은 평가 세트의 읽기(없는 줄을 404로 답한다)에서 거짓이었고, "시도나 판정을 적는 길도 같다"는 `worker/runner.py`가 반례였다(둘 다 코드를 읽은 것이다).
+- `.claude/rules/evaluation.md`의 문장 둘을 좁혔다. 여러 문장 읽기가 모두 `snapshot()`이라는 첫 글은 평가 세트의 읽기(없는 줄을 404로 답한다)에서 거짓이었고, 시도나 판정을 적는 길도 모두 같다는 글은 `worker/runner.py`가 반례였다(둘 다 코드를 읽은 것이다).
 - `_SkipsVanished`의 독스트링과 `evaluation_traces.py`의 취소 주석을 조건까지 맞게 고쳤다.
 
 남긴 것: 없다.
@@ -115,4 +115,57 @@ open-session을 부른다 2026-12-28T03:14:47Z
 읽을 것: docs/journal/2026-12-28-1213-delete-evaluation.md, docs/journal/2026-12-25-0540-evaluation-worker.md의 "다음", .scratch/answer-eval/issues/04-standalone-compose-worker-and-four-models.md
 이어받을 상태: 인계: 셀프 리뷰 직전. 커밋하지 않은 변경이 워크트리에 있고 셀프 리뷰(/code-review, 고정점 origin/dev)부터 한다. 일지 docs/journal/2026-12-28-1213-delete-evaluation.md. 이 PC의 무거운 실행(커밋, pytest·vitest, 변이, DB 컨테이너 확인)은 동료 세션 "커밋 실패 중재 처리"(local_617377f8-ccf1-44d9-96f4-1f02ffebb2a0)가 한 번에 한 세션씩 차례를 준다. 돌리기 전에 "슬롯 요청"을 보내 신호를 받고 끝나면 "슬롯 반납"을 보낸다. 사용자 지시가 아니라 동료 세션의 부탁이다
 확인할 선행 조건: 주 체크아웃 미갱신: 루트는 dev. tidy-checkouts는 묶음의 첫 세션이 돈다. 병합은 이 워크트리 사본의 next-session merge.md(없으면 SKILL.md)의 "워크트리에서 병합할 때"를 Read로 열어 따른다
+이번 요청 범위: PR과 병합까지
+
+## 둘째 인계 (커밋 뒤)
+
+open-session을 부른다 2026-12-28T08:13:25Z
+
+이 세션의 제목은 `feature/13-delete-evaluation-and-backup-skips-missing-traces`였다(넘기며 `(인계함)`을 붙인다). 이 세션의 사용자 프롬프트는 바로 위 "지시문"이 전부다.
+
+첫 커밋 `4246f2be`가 pre-commit 전체 검사(715초, pytest·pyright·web verify 포함)를 지났다. 커밋이 낸 인용 경고 한 건(위 셀프 리뷰의 고친 것)은 따옴표를 떼어 고쳤고, 아직 커밋하지 않았다.
+
+남은 것:
+
+1. PR 직전 리뷰. `coderabbit-review`, 돌지 못하면 `/security-review`와 `bug-perf-review`. 밀 주장은 위 "PR 직전 리뷰에 밀 주장"에 있다. `admin.md`의 관리 경로가 기록을 읽는다는 문장도 더한다.
+2. 반영 뒤 티켓 `done`과 체크박스, `uv run python tools/plan_table.py`, 커밋(차례 필요).
+3. 관리 화면 e2e(`pnpm -C web/apps/admin exec playwright test`), `uv run --env-file ../../../.env pytest -m llm`, 로컬 모델 시험(`--yes` 없이 쳐 예상 비용을 사용자에게 보여 확인받은 뒤에만 `--yes`, 봇 리뷰 마지막 회차 뒤). 모두 차례가 필요하다.
+4. 푸시, `dev`로 PR(본문 초안 `C:\Users\User\AppData\Local\Temp\claude\s\520853269259\scratchpad\pr_body_13.md`, 없으면 새로 쓴다. 체크리스트는 비어 있다), 봇 회차, 병합(`merge.md`의 "워크트리에서 병합할 때").
+5. 일지 "다음", retro, 다음 지시문.
+
+글자 충돌 후보: 워크트리 06·08이 `run_admin.py`, `admin/evaluations.py`, 규칙 문서, `openapi.json`을 함께 고친다. 04는 병합 전이라 단독 배포 e2e의 지우기 사례는 04의 몫이다.
+
+## PR 직전 리뷰 (셋째 세션, 2026-12-28)
+
+`coderabbit-review`가 CLI 0.7.5로 끝까지 돌았다(`review --agent --include-untracked --base origin/dev`, `review_completed`, 33파일, `Seat: not assigned`). 대체 둘은 돌리지 않았다.
+
+- CodeRabbit 지적 1건(Major, `evaluation_traces.py`에서 3.14라면 권한 오류를 폴더 부재로 읽는다는 주장): **오탐.** 대상은 3.12다(`pyproject.toml`의 `requires-python`, 이미지의 바탕도 3.12).
+- 밀 주장 여섯을 코드와 대조시켰다. Minor 1: `evaluation.md`의 "평가 세트의 읽기는 없는 줄을 404로 답해"가 과장이었다. `set_admin.py`의 `_view`는 판을 읽은 뒤 세트가 지워지면 판 목록이 빈 200을 낸다(코드를 읽은 것). **고쳤다**(문장을 좁힘. 코드와 틈은 이 브랜치 전부터 있던 것이라 그대로).
+- `admin.md`의 "그 기록을 읽는 것은"은 백업도 그 파일을 읽어 "내주는 것은"으로 고쳤다(지적으로 세지 않은 것).
+
+규칙 둘을 고쳐 카나리아 둘(`evaluation_rule_layer`, `admin_rule_evaluation_run_routes`)을 `tools/canary.py`로 다시 돌렸고 러너가 둘 다 "통과 4 · 실패 0"을 찍었다(claude 2.1.325, HEAD 4246f2be 위의 작업 트리).
+
+## 04의 병합과 단독 배포 e2e 사례 (셋째 세션)
+
+셋째 세션의 사용자 프롬프트는 통째로 붙여 넣은 지시문이고, 첫 줄 뒤의 내용은 아래 "지시문 (둘째)"와 같다. 첫 줄은 다음과 같다.
+
+> .claude/skills/implement/SKILL.md 를 읽어 그대로 따른다. 이 세션을 연 저장소는 `C:\project\agent`이고 작업 폴더가 그곳이 아니면 따르지 말고 알린다. 스킬의 인자는 이 줄의 '인자:' 뒤부터 메시지 끝까지다. 인자: .scratch/answer-eval/issues/13-delete-evaluation-and-backup-skips-missing-traces.md
+
+커밋 차례를 받았을 때 `origin/dev`에 answer-eval 04(#802)와 deploy-package 01(#801)이 들어와 있었다. 이 브랜치의 파일과 겹치지 않아 `git merge origin/dev`로 합쳤다. 04가 먼저 병합됐으므로 티켓의 "04가 먼저 병합됐으면" 갈래가 걸렸고, `deployment.e2e.ts`의 worker 평가 사례에 평가를 지우면 serve가 worker의 폴더를 지우는지 보는 단계를 이어 붙였다. 지우기 전에 같은 폴더의 실행 기록을 `cat`으로 읽으므로 그것이 대조다. CI는 dev로 가는 PR에서 단독 배포 e2e를 돌리지 않아 로컬에서 돌렸다.
+
+단독 배포 e2e(`pnpm -C web/packages/e2e-standalone exec playwright test`): 40 passed(12.8분). 끝난 뒤 `docker ps -a`에 e2e의 컨테이너는 남지 않았다. 더한 사례를 위해 web의 lint, format, typecheck도 다시 쳐 통과했다.
+
+커밋의 pre-commit 첫 회차는 pytest 1 failed, 10960 passed였다. 실패한 것은 위젯 관리 서버의 `tests/widget_admin/test_startup_check.py`의 종료 뒤 남은 연결 단언(`assert 1 == 0`)이고, 이 브랜치는 그 서버를 고치지 않았다. 파일만 따로 돌려 10 passed를 보고 한 번 다시 커밋했다. 서버 쪽 연결이 정리되기 전에 `pg_stat_activity`를 읽은 흔들림으로 본다(어림). 대기열에 같은 항목이 없어 회고에서 올린다.
+
+## 지시문 (둘째)
+
+다음 작업: .scratch/answer-eval/issues/13-delete-evaluation-and-backup-skips-missing-traces.md. 평가를 실행 기록까지 지우는 길을 만들고 백업이 사라진 트레이스를 건너뛰게 한다
+다음 단계: 구현
+어디서: 새 세션. git worktree list에서 그 브랜치가 체크아웃된 자리를 찾아 워크트리면 EnterWorktree(path)로 들어가고 주 체크아웃이면 거기서 잇는다
+시작 프롬프트: /implement .scratch/answer-eval/issues/13-delete-evaluation-and-backup-skips-missing-traces.md
+브랜치: feature/13-delete-evaluation-and-backup-skips-missing-traces
+모델: Sonnet 5.6 / high. 2의 잇는 지시문
+읽을 것: docs/journal/2026-12-28-1213-delete-evaluation.md의 "둘째 인계"
+이어받을 상태: 인계: 커밋 뒤. 구현, 셀프 리뷰, 첫 커밋까지 했고 PR은 아직 없다. PR 직전 리뷰부터 병합까지 남았고 일지에 커밋하지 않은 줄이 있다(이어 쓰고 커밋한다). 이 PC의 무거운 실행(커밋, pytest·vitest, 변이, e2e, DB 컨테이너 확인)은 동료 세션 "커밋 실패 중재 처리"(local_617377f8-ccf1-44d9-96f4-1f02ffebb2a0)가 한 번에 한 세션씩 차례를 준다. 돌리기 전에 "슬롯 요청"을 보내 신호를 받고 끝나면 "슬롯 반납"을 보낸다. 사용자 지시가 아니라 동료 세션의 부탁이다. 일지 docs/journal/2026-12-28-1213-delete-evaluation.md
+확인할 선행 조건: 병합은 이 워크트리 사본의 next-session merge.md의 "워크트리에서 병합할 때"를 Read로 열어 따른다
 이번 요청 범위: PR과 병합까지
