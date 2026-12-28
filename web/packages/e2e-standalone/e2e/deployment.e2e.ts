@@ -222,6 +222,42 @@ test("프록시는 관리 면과 허용 목록 밖의 경로를 404 로 막고, 
   expect(statuses).toEqual(blocked.map((path) => [path, 404]));
 });
 
+// 로그인 서버에서 돌아오는 주소의 `?` 뒤에는 인가 코드가 있다. 로그인 서버를 등록하지 않아도 볼 수 있다.
+test("프록시의 접속 기록은 /portal/login/ 아래 주소의 ? 뒤를 적지 않고 다른 주소는 그대로 적는다", async ({
+  request,
+}) => {
+  const run = randomBytes(8).toString("hex");
+  const secret = `code-${run}`;
+  const query = `?code=${secret}&state=${secret}`;
+  const overTls = `/portal/login/log-${run}-tls/callback`;
+  const overHttp = `/portal/login/log-${run}-http/callback`;
+  const other = `/portal/health?probe=${run}`;
+
+  await rawGet(`${overTls}${query}`);
+  const moved = await request.get(`http://127.0.0.1${overHttp}${query}`, { maxRedirects: 0 });
+  expect(moved.status()).toBe(308);
+  expect((await rawGet(other)).status).toBe(200);
+  await request.get(`http://127.0.0.1${other}`, { maxRedirects: 0 });
+
+  // 접속 기록이 도커 로그에 닿을 때까지 기다린다. 두 리스너가 같은 표준 출력에 적는다.
+  const written = [`"GET ${overTls}`, `"GET ${overHttp}`];
+  let logs = "";
+  await expect
+    .poll(async () => {
+      logs = await compose().ensure(["logs", "--no-color", "proxy"], 60_000);
+      return (
+        written.every((line) => logs.includes(line)) && logs.split(`"GET ${other} HTTP/`).length
+      );
+    })
+    // 다른 주소의 줄은 리스너마다 하나씩, 둘이면 split 조각이 셋이다.
+    .toBe(3);
+
+  expect(logs, "로그인 주소의 ? 뒤가 접속 기록에 남았다").not.toContain(secret);
+  // 경로는 남아야 한다. 접속 기록을 통째로 끈 설정이 초록이 되지 않게 한다.
+  expect(logs).toContain(`"GET ${overTls} HTTP/1.1"`);
+  expect(logs).toContain(`"GET ${overHttp} HTTP/1.1"`);
+});
+
 test("관리 화면은 서버의 루프백 3000 에서도 프록시를 거치지 않고 열린다", async ({ request }) => {
   const admin = await request.get(ADMIN_DIRECT_ORIGIN);
   expect(admin.status()).toBe(200);
