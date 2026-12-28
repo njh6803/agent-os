@@ -90,9 +90,16 @@ CodeRabbit CLI가 이 컨테이너에 없어 대체 둘을 돌렸다(`which code
 - 커밋 `9d23ab75`(문서만)는 `.scratch/` 아래 toml 이 들어 전체 검사가 돌았다. 그 앞의 시도 하나는 커밋 메시지 파일을 만들기 전에 커밋을 쳐 실패한 것으로 본다(출력을 `2>/dev/null`로 버려 까닭을 보지 못했다).
 - 푸시 훅이 `origin/dev`에 1커밋 뒤처졌다고 막아 `e47f050f`로 합쳤다(#795, 충돌 없음). `sibling_overlap.py`는 겹침이 없다고 했다.
 
+## PR 797의 CI와 봇 리뷰
+
+- `claude-review`: Critical·Major 없음. Nit 1건(훅 파일 이름이 하는 일보다 좁다)은 등록과 훅 러너의 사례가 이름을 가리켜 바꾸지 않고, PR 코멘트에 적었다.
+- CodeRabbit: 무료 리뷰 한도에 걸려 리뷰가 없었다. PR 직전의 대체 리뷰 둘의 결과가 PR 본문에 있다.
+- 실행 52227966567의 `web` 잡: `ConversationPage.write.test.tsx` 518줄("끝난 대화는 끝 실행에서 이어 가고 앞 실행을 다시 읽지 않는다")이 1을 기대하고 2를 받았다(시험 5,378개 가운데 이 하나). 이 PR의 diff에는 `web/`, `deploy/`, `src/`, `openapi.json`이 없다. 대기열 `continued-chat-test-reads-earlier-run-twice`가 든 그 증상이라 고치지 않고 회차를 더했다. 원인 재현은 그 항목의 일이다.
+- 답글 파일 쓰기와 올리기를 한 번에 부른 탓에, 쓰기가 실패한 채 옛 내용(`@coderabbitai review`)이 코멘트로 한 번 더 올라갔다. 그 코멘트를 고쳤다.
+
 ## 회고
 
-후보 7개: 승인 4, 기각 3, 넘김 0.
+후보 8개: 승인 5, 기각 3, 넘김 0.
 
 | 후보 | 판정 | 근거(retro 4단계) |
 |---|---|---|
@@ -100,6 +107,7 @@ CodeRabbit CLI가 이 컨테이너에 없어 대체 둘을 돌렸다(`which code
 | 메시지 파일 없이 커밋을 치고 출력을 버렸다 | 승인(더함, 회차) | 만료한 0487을 잇는다. 대기열 `commit-output-discarded-hides-failure` 2회차 |
 | 새 변이에 `expect_output`을 정하지 않았다 | 승인(회차) | 구현 때 실리는 `.claude/rules/probes.md`를 어겨 리뷰가 잡았다. `mutation-table-checked-late` 10회차 |
 | 리뷰 반영 뒤 낡거나 틀린 문장 둘 | 승인(회차) | PR 직전 리뷰가 잡았다. 0347의 9회차 |
+| CI의 이어 가기 시험이 1을 기대하고 2를 받았다 | 승인(회차) | 열린 항목이 처방한 사건이다. `continued-chat-test-reads-earlier-run-twice` 4회차 |
 | 감싸개가 샌드박스를 켠다고 확인 없이 적고 사용자에게도 말했다 | 기각 | `code-review` 두 브리프의 주장 검증이 잡도록 둔 기준이고 셀프 리뷰가 잡았다 |
 | web 시험 하나가 부하에서 늦어 첫 커밋이 막혔다 | 기각 | 대기열 0306(ADR 0036)대로 일지에만 적는다 |
 | 훅이 막은 명령(`cd`, 40줄 넘는 heredoc, 뒤처진 푸시)과 파이프 알림 | 기각 | 있는 훅이 그 자리에서 막거나 알렸다 |
