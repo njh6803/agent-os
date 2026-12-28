@@ -17,14 +17,21 @@ Playwright 를 올려 이미지에 기대하는 판이 없으면 훅은 받아 �
 
 **대기열:** cloud-session-precommit-needs-node24-and-test-database
 
-**Status:** in-progress
+**Status:** done
 
 ## 수용 기준
 
-- [ ] 새 클라우드 세션에서 손으로 아무것도 치지 않고 `node --version` 이 24판이고 `docker info` 가 성공한다
-- [ ] 새 클라우드 세션에서 `uv run python tools/run_checks.py` 가 초록이다(실패하는 검사가 남으면 무엇이 왜 남는지 적는다)
-- [ ] 로컬 세션에서는 시작 훅이 아무것도 하지 않는다
-- [ ] 시작 훅의 새 단계마다 성공·실패 시험이 `tests/tools/test_hook_session_web_deps.py` 에 있고, 판정을 깨는 변이가 빨강이다(`.scratch/harness/probes/session_web_deps_mutations.toml`)
-- [ ] root 권한에 기대던 시험 셋이 root 와 일반 계정에서 모두 지나고, 지키던 코드를 깨면 빨강이다
-- [ ] 회고 반영: 대기열 `cloud-session-precommit-needs-node24-and-test-database` 를 이 티켓으로 닫았다
-- [ ] 검증 명령이 모두 초록이다
+- [x] 새 클라우드 세션에서 손으로 아무것도 치지 않고 `node --version` 이 24판이고 `docker info` 가 성공한다
+- [x] 새 클라우드 세션에서 `uv run python tools/run_checks.py` 가 초록이다(실패하는 검사가 남으면 무엇이 왜 남는지 적는다)
+- [x] 로컬 세션에서는 시작 훅이 아무것도 하지 않는다
+- [x] 시작 훅의 새 단계마다 성공·실패 시험이 `tests/tools/test_hook_session_web_deps.py` 에 있고, 판정을 깨는 변이가 빨강이다(`.scratch/harness/probes/session_web_deps_mutations.toml`)
+- [x] root 권한에 기대던 시험 셋이 root 와 일반 계정에서 모두 지나고, 지키던 코드를 깨면 빨강이다
+- [x] 회고 반영: 대기열 `cloud-session-precommit-needs-node24-and-test-database` 를 이 티켓으로 닫았다
+- [x] 검증 명령이 모두 초록이다
+
+## 확인한 것 (2026-12-28)
+
+- 새 클라우드 세션(이 브랜치의 `a069debb`)에서 `node --version` `v24.24.0`, `CHROMIUM_HEADLESS_SHELL` `playwright`, Docker 29.10.2 였고 준비 실패 알림이 없었다. `uv run python tools/run_checks.py` 의 검사가 모두 통과했다. 그 세션이 명령의 출력을 보고 보낸 결과다.
+- 로컬에서는 `CLAUDE_CODE_REMOTE` 가 `true` 가 아니면 아무것도 적지 않는다(훅 시험과 훅 페이로드 사례, 손으로도 봤다). 윈도 PC 에서는 돌리지 않았다.
+- 시험 셋의 파일은 root 와 `nobody` 계정 모두에서 202개가 통과했다. 지키던 코드를 깨면 빨강인지는 root 에서만 변이로 봤다.
+
