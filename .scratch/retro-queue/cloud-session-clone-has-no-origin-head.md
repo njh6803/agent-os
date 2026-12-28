@@ -1,0 +1,7 @@
+# cloud-session-clone-has-no-origin-head: 클라우드 세션의 클론에 `origin/HEAD`가 없어 PR 직전 보안 축의 대체인 내장 `/security-review`가 `git diff origin/HEAD...`에서 실패했다
+
+**상태:** 열림
+**어디로:** 클라우드 세션의 시작 훅(`tools/hook_session_web_deps.py`가 선례다)이나 `.scratch/harness/cloud-setup.sh`: 세션을 시작할 때 `origin/HEAD`가 없으면 기준 브랜치로 세운다(`git remote set-head origin dev`). 고침이라 사건 하나로 반영한다
+**승인:** 자체 승인 2026-12-28, 1회차(고침), 일지 2026-12-28-0310-deploy-package-spec.md. ADR 불필요
+
+그 세션은 `git remote set-head origin dev`를 손으로 쳐 풀었다. 이 명령은 로컬의 ref 하나만 만든다. 그 스킬은 커밋된 변경만 보므로 커밋 뒤에 다시 불러야 한다는 것도 그때 알았다.
