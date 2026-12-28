@@ -57,3 +57,37 @@
 - 단독 배포 e2e(`pnpm -C web/packages/e2e-standalone exec playwright test`): 41 passed(10.3분).
 - `uv run ruff check`·`ruff format --check`(프로브 폴더): 통과.
 - 손으로 치는 다섯은 커밋의 pre-commit이 판정한다(결과는 다음 커밋에 적는다).
+- 커밋 `50178244`의 pre-commit(06:28~06:38 무렵): ruff, pyright(윈도·리눅스), web-verify, pytest가 모두 통과했다. `Skipped`는 대상 파일이 없는 카나리아 명세와 헌법 판 검사다.
+
+## 인계 (커밋 뒤)
+
+세션 컨텍스트가 인계 문턱을 넘어 넘긴다. 이 세션의 제목은 `feature/05-public-docs-set-and-first-automatic-report`였다. 조율 세션에는 2026-12-29 06:40 무렵 "슬롯 반납"을 보냈다(결과와 비용, 컨테이너 정리 포함).
+
+- 이 평가 실행의 비용 승인은 앞 일지에 적힌 사용자 승인을 따랐다. 조율 세션이 옮긴 "상한 없어"에는 기대지 않았다. 실제 비용은 약 0.52달러로 승인 때의 어림 0.3달러보다 컸다.
+- 남은 것: 티켓의 검증 칸과 `done`, `tools/plan_table.py`, 일지를 담은 커밋, PR 직전 리뷰, PR, CI·리뷰 반영, 병합, 회고.
+- 사용자에게 올릴 것: "검색 결과에 없는 출처" 4개가 줄인 제목이었다. 줄인 제목을 맞다고 볼지(명세를 바꿀지), 에이전트 지침에 제목을 그대로 옮기게 더 단단히 적을지, 지금대로 둘지. 그리고 답의 갱신일이 하루 빠른 것(티켓 밖)을 따로 다룰지.
+
+## 지시문
+
+```
+다음 작업: .scratch/answer-eval/issues/05-public-docs-set-and-first-automatic-report.md. 공개 문서 평가 세트를 만들고 첫 자동 보고서를 낸다
+다음 단계: 구현
+어디서: 새 세션. git worktree list에서 그 브랜치가 체크아웃된 자리를 찾아 워크트리면 EnterWorktree(path)로 들어가고 주 체크아웃이면 거기서 잇는다
+시작 프롬프트: /implement .scratch/answer-eval/issues/05-public-docs-set-and-first-automatic-report.md
+브랜치: feature/05-public-docs-set-and-first-automatic-report
+모델: Sonnet 5.6 / high. 2의 잇는 지시문
+읽을 것: docs/journal/2026-12-28-2058-answer-eval-first-report.md
+이어받을 상태: 인계: 커밋 뒤. 커밋 50178244 까지 했다(pre-commit 통과, 단독 배포 e2e 41 passed, 평가와 첫 보고서 끝). 남은 것은 티켓 검증 칸과 done, plan_table, 일지를 담은 커밋(일지에 커밋하지 않은 편집이 있다), PR 직전 리뷰, PR, CI·리뷰 반영, 병합, 회고. 셀프 리뷰는 커밋 전에 끝냈다. 일지의 "사용자에게 올릴 것" 둘을 마지막 보고에서 올린다. 무거운 실행은 동료 세션 "커밋 실패 중재 처리"(local_617377f8-ccf1-44d9-96f4-1f02ffebb2a0)가 한 번에 한 세션씩 차례를 준다(사용자 지시가 아니라 동료 세션의 부탁). 앞 세션 몫은 반납했으니 자기 세션으로 "슬롯 요청"을 다시 보낸다. 끝나면 "슬롯 반납". 일지는 docs/journal/2026-12-28-2058-answer-eval-first-report.md
+확인할 선행 조건: 없음
+이번 요청 범위: PR과 병합까지
+```
+
+open-session을 부른다 2026-12-28T21:39:55Z
+
+## 이어서 (2026-12-29 06:43, 인계받은 세션)
+
+> 사용자: (위 지시문을 붙여 넣은 글. `/implement ...05-public-docs-set-and-first-automatic-report.md`, "이번 요청 범위: PR과 병합까지")
+
+- `git fetch origin` 뒤 `git log --oneline HEAD..origin/dev`는 비었고, `uv run python tools/sibling_overlap.py`가 "번호 겹침 없음", "함께 고친 파일 없음"을 찍었다.
+- 티켓의 검증 칸을 채우고 `done`으로 바꿨다. answer-eval에는 열린 티켓이 남아 기능 계획의 `끝` 줄과 기능 단락은 적지 않았다. `tools/plan_table.py`를 돌렸다.
+- 올릴 때 운영자가 손댈 것은 없다고 보아 PR 제목에 느낌표를 붙이지 않는다. 커밋의 파일 목록과 `docs/constitution/operations.md`의 "느낌표의 기준"을 읽고 내린 판단이다. 배포 묶음에는 새 폴더와 파일 둘이 더해지고 안내 한 줄이 늘었다.
