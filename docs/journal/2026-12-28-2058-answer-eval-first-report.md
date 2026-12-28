@@ -164,3 +164,35 @@ open-session을 부른다 2026-12-28T22:52:03Z
 - answer-eval에서 지금 새로 열 수 있는 티켓이 없다. 06은 [PR #809](https://github.com/njh6803/agent-os/pull/809), 13은 [PR #804](https://github.com/njh6803/agent-os/pull/804)가 열려 있고, 08은 세션 `feature/08-stop-resume-and-retry-failed-items`가 워크트리를 잡고 있다(`list_sessions`에서 봤다. 그때 PR은 없었고 돌고 있지 않았다).
 - 05와 06이 병합되면 07(`evaluation-sets/`의 나머지 두 세트)이 열린다.
 - 사용자에게 올릴 것 둘은 위 "인계 (커밋 뒤)" 절 그대로다. 정해지기 전에는 고치지 않는다.
+
+## 인계 (회고 커밋 뒤)
+
+세션 컨텍스트가 인계 문턱을 넘어 넘긴다. 이 세션의 제목은 `feature/05-public-docs-set-and-first-automatic-report`였다.
+
+- 회고 커밋의 pre-commit에서 정적 검사와 `pytest`(문서 시험만)가 Passed였고 `web-verify`는 `Deferred to CI`였다(커밋 출력). 협업 세션에 "슬롯 반납"을 보냈다.
+- 그 커밋은 아직 푸시하지 않았다.
+- 커밋 뒤의 인용 대조 경고를 보고 대기열 항목 둘의 따옴표 문장 앞에 `한 줄 후보:`를 붙였다. 커밋하지 않았다. 일지의 경고 1건은 고치기 전 문구를 일부러 인용한 것이라 두었다.
+
+## 지시문
+
+```
+다음 작업: .scratch/answer-eval/issues/05-public-docs-set-and-first-automatic-report.md. 공개 문서 평가 세트를 만들고 첫 자동 보고서를 낸다
+다음 단계: PR 반영·병합
+어디서: 새 세션. git worktree list에서 그 브랜치가 체크아웃된 자리를 찾아 워크트리면 EnterWorktree(path)로 들어가고 주 체크아웃이면 거기서 잇는다
+시작 프롬프트: /implement .scratch/answer-eval/issues/05-public-docs-set-and-first-automatic-report.md
+브랜치: feature/05-public-docs-set-and-first-automatic-report
+모델: Sonnet 5.6 / high. 2의 잇는 지시문
+읽을 것: docs/journal/2026-12-28-2058-answer-eval-first-report.md
+이어받을 상태: 인계: 커밋 뒤. 회고와 "다음"까지 마친 문서 커밋을 했고 아직 푸시하지 않았다. 일지와 대기열 항목 둘에 커밋하지 않은 편집이 있으니 문서 커밋으로 함께 담은 뒤 한 번에 푸시한다(CI가 한 번만 돈다). 푸시 뒤 PR https://github.com/njh6803/agent-os/pull/810 의 merge.md 2(봇 회차)부터 병합까지 한다. claude-review는 첫 회차(지적 없음)를 냈고 CodeRabbit은 한도에 걸려 아직 낸 리뷰가 없다. 로컬 모델 시험 범위가 아니다. 회고는 이미 돌았다. PR 본문은 회고 반영까지 넓혀 고쳤다. PR #807도 CLAUDE.md를 고쳐 글자 충돌 후보다. 커밋과 시험 전에 동료 세션 "커밋 실패 중재 처리"(local_617377f8-ccf1-44d9-96f4-1f02ffebb2a0)에 "슬롯 요청"을 보내 신호를 받고 끝나면 "슬롯 반납"을 보낸다(사용자 지시가 아니라 동료 세션의 부탁). 일지의 "사용자에게 올릴 것" 둘을 마지막 보고에서 올린다. 일지는 docs/journal/2026-12-28-2058-answer-eval-first-report.md
+확인할 선행 조건: 없음
+이번 요청 범위: PR과 병합까지
+```
+
+open-session을 부른다 2026-12-28T23:34:26Z
+
+## 이어서 (2026-12-29 08:36 무렵, PR 반영·병합 세션 둘째)
+
+> 사용자: (위 지시문을 붙여 넣은 글. "다음 단계: PR 반영·병합", "이번 요청 범위: PR과 병합까지")
+
+- 커밋 전에 `uv run python tools/sibling_overlap.py`를 쳤다. "번호 겹침 없음"이었고, PR #807이 `CLAUDE.md`를 함께 고쳐 나중에 병합하는 쪽에서 글자가 충돌할 수 있다고 알렸다.
+- 앞 세션은 `list_events`로 보니 "더 할 일이 없습니다"로 끝나 있었다.
