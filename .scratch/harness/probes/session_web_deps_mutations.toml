@@ -132,10 +132,13 @@ new = '''    return deadline'''
 name = "web 의존성을 git 훅보다 먼저 깐다"
 tests = ["tests/tools/test_hook_session_web_deps.py"]
 expect = "red"
+expect_output = ["At index 0 diff: ('web 의존성 설치'"]
 [[mutation.edit]]
 file = "tools/hook_session_web_deps.py"
-old = '''        steps.append(Step(WEB_DEPS_LABEL, "pnpm", PNPM_MISSING, run_pnpm, command))'''
-new = '''        steps.insert(0, Step(WEB_DEPS_LABEL, "pnpm", PNPM_MISSING, run_pnpm, command))'''
+old = '''        steps.append(_web_step(web))
+'''
+new = '''        steps.insert(0, _web_step(web))
+'''
 
 [[mutation]]
 name = "단계마다 시간 제한 전부를 준다"
@@ -159,10 +162,11 @@ new = '''TIMEOUT_SECONDS = 600.0'''
 name = "띄우지 못한 명령을 잡지 않는다"
 tests = ["tests/tools/test_hook_session_web_deps.py"]
 expect = "red"
+expect_output = ["FileNotFoundError: [Errno 2]"]
 [[mutation.edit]]
 file = "tools/hook_session_web_deps.py"
 old = '''    except OSError as error:
-        return f"{argv[0]} 를 띄우지 못했다: {error}"
+        return f"{argv[0]} 를 띄우지 못했다: {error}", ""
 '''
 new = ''''''
 
@@ -170,27 +174,30 @@ new = ''''''
 name = "실패의 출력을 까닭에 넣지 않는다"
 tests = ["tests/tools/test_hook_session_web_deps.py"]
 expect = "red"
+expect_output = ["in '종료 코드 1'"]
 [[mutation.edit]]
 file = "tools/hook_session_web_deps.py"
-old = '''    return f"종료 코드 {process.returncode}\n{tail}"'''
-new = '''    return f"종료 코드 {process.returncode}"'''
+old = '''    return f"종료 코드 {process.returncode}\n{_tail(text)}", text'''
+new = '''    return f"종료 코드 {process.returncode}", text'''
 
 [[mutation]]
 name = "모델에게 손으로 칠 명령을 알리지 않는다"
 tests = ["tests/tools/test_hook_session_web_deps.py"]
 expect = "red"
+expect_output = ["pre-commit install\" in '클라우드 세션의 준비가"]
 [[mutation.edit]]
 file = "tools/hook_session_web_deps.py"
-old = '''    items = [f"- {f.what}: `{f.command}` 를 직접 친다. 까닭:\n{f.reason}" for f in failures]'''
-new = '''    items = [f"- {f.what}: 직접 깐다. 까닭:\n{f.reason}" for f in failures]'''
+old = '''    action = f"`{failure.command}` 를 직접 친다. " if failure.command else ""'''
+new = '''    action = ""'''
 
 [[mutation]]
 name = "사용자에게 손으로 칠 명령을 알리지 않는다"
 tests = ["tests/tools/test_hook_session_web_deps.py"]
 expect = "red"
+expect_output = ["pre-commit install\" in '세션 준비가 덜 됐다.'"]
 [[mutation.edit]]
 file = "tools/hook_session_web_deps.py"
-old = '''        "systemMessage": f"세션 준비가 덜 됐다. {commands} 를 직접 친다.",'''
+old = '''        "systemMessage": f"세션 준비가 덜 됐다. {said}",'''
 new = '''        "systemMessage": "세션 준비가 덜 됐다.",'''
 
 [[mutation]]
@@ -206,10 +213,11 @@ new = '''        pass'''
 name = "uv 가 없을 때의 까닭을 pnpm 의 것으로 든다"
 tests = ["tests/tools/test_hook_session_web_deps.py"]
 expect = "red"
+expect_output = ["At index 0 diff: ('git 훅(pre-commit) 설치', 'uv', 'pnpm 을 PATH"]
 [[mutation.edit]]
 file = "tools/hook_session_web_deps.py"
-old = '''        steps.append(Step(GIT_HOOKS_LABEL, "uv", UV_MISSING, run_pre_commit, command))'''
-new = '''        steps.append(Step(GIT_HOOKS_LABEL, "uv", PNPM_MISSING, run_pre_commit, command))'''
+old = '''    return Step(GIT_HOOKS_LABEL, "uv", UV_MISSING, run, pre_commit_command(root))'''
+new = '''    return Step(GIT_HOOKS_LABEL, "uv", PNPM_MISSING, run, pre_commit_command(root))'''
 
 [[mutation]]
 name = "실패하면 종료 2로 끝난다"
@@ -236,10 +244,11 @@ new = '''            env=hook_environment(),'''
 name = "러너가 사례의 env 를 넘기지 않는다"
 tests = ["tests/tools/test_run_hooks.py"]
 expect = "red"
+expect_output = ["'문턱 위 세션의 턴 끝 — 사람에게 한 번 알림', 'silent'"]
 [[mutation.edit]]
 file = "tools/run_hooks.py"
-old = '''    return Result(case, *_launch(case.hook, payload, registration, env=env))'''
-new = '''    return Result(case, *_launch(case.hook, payload, registration))'''
+old = '''    launched = _launch(case.hook, payload, registration, env=env, root=root)'''
+new = '''    launched = _launch(case.hook, payload, registration, root=root)'''
 
 [[mutation]]
 name = "러너가 env 의 자리표시자를 바꾸지 않는다"
@@ -254,11 +263,12 @@ new = '''    env = dict(case.env)'''
 name = "러너가 CLAUDE_CODE_REMOTE 를 물려준다"
 tests = ["tests/tools/test_run_hooks.py"]
 expect = "red"
+expect_output = ["'문턱 위 세션의 커밋 — 인계 문장', 'silent'"]
 [[mutation.edit]]
 file = "tools/run_hooks.py"
 old = '''        "CLAUDE_CODE_REMOTE",
-        *REPO_LOCATION_VARS,'''
-new = '''        *REPO_LOCATION_VARS,'''
+'''
+new = ''''''
 
 [[mutation]]
 name = "잠금 파일이 package.json 과 맞는다"
@@ -268,3 +278,173 @@ expect = "red"
 file = "tools/run_hooks.py"
 old = '''        ' "dependencies": {"left-pad": "1.3.0"}}\n','''
 new = '''        ' "dependencies": {}}\n','''
+
+# --- harness cloud-session-runs-precommit: Node, Docker, 브라우저 ------------------------------
+
+[[mutation]]
+name = "판이 맞는 node 도 갈아 끼운다"
+tests = ["tests/tools/test_hook_session_web_deps.py"]
+expect = "red"
+expect_output = ["지금 판은 v24.1.0 이고"]
+[[mutation.edit]]
+file = "tools/hook_session_web_deps.py"
+old = '''    if version.startswith(f"v{major}."):'''
+new = '''    if False:'''
+
+[[mutation]]
+name = "PATH 를 세션 env 파일에 적지 않는다"
+tests = ["tests/tools/test_hook_session_web_deps.py"]
+expect = "red"
+expect_output = ["IndexError: list index out of range"]
+[[mutation.edit]]
+file = "tools/hook_session_web_deps.py"
+old = '''    reason = _persist(env_file, _path_line(folder))'''
+new = '''    reason = None'''
+
+[[mutation]]
+name = "뒤 단계의 PATH 를 바꾸지 않는다"
+tests = ["tests/tools/test_hook_session_web_deps.py"]
+expect = "red"
+expect_output = ["+ /before"]
+[[mutation.edit]]
+file = "tools/hook_session_web_deps.py"
+old = '''    os.environ["PATH"] = f"{folder}{os.pathsep}{os.environ.get('PATH', '')}"'''
+new = '''    pass'''
+
+[[mutation]]
+name = "답하는 데몬이 있어도 dockerd 를 띄운다"
+tests = ["tests/tools/test_hook_session_web_deps.py"]
+expect = "red"
+expect_output = ["no-dockerd 를 띄우지 못했다"]
+[[mutation.edit]]
+file = "tools/hook_session_web_deps.py"
+old = '''    if _run(info, min(max(timeout, MIN_STEP_SECONDS), DOCKER_INFO_SECONDS)) is None:
+        return None'''
+new = '''    pass'''
+
+[[mutation]]
+name = "우회 저장소를 걸지 않는다"
+tests = ["tests/tools/test_hook_session_web_deps.py"]
+expect = "red"
+expect_output = ["dockerd 가 종료 코드 0 로 끝났다"]
+[[mutation.edit]]
+file = "tools/hook_session_web_deps.py"
+old = '''                [*dockerd, f"--registry-mirror={DOCKER_MIRROR}"],'''
+new = '''                [*dockerd],'''
+
+[[mutation]]
+name = "끝난 dockerd 를 끝까지 기다린다"
+tests = ["tests/tools/test_hook_session_web_deps.py"]
+expect = "red"
+expect_output = ["30초 안에 답하지 않았다"]
+[[mutation.edit]]
+file = "tools/hook_session_web_deps.py"
+old = '''        if code is not None:
+            return f"dockerd 가 종료 코드 {code} 로 끝났다\n{_log_tail(log)}"'''
+new = '''        pass'''
+
+[[mutation]]
+name = "이미지의 판이 맞아도 스위치를 묻는다"
+tests = ["tests/tools/test_hook_session_web_deps.py"]
+expect = "red"
+expect_output = ["Left contains one more item: ("]
+[[mutation.edit]]
+file = "tools/hook_session_web_deps.py"
+old = '''    if version in now.split():
+        return None'''
+new = '''    pass'''
+
+[[mutation]]
+name = "스위치로도 판이 없는데 켠다"
+tests = ["tests/tools/test_hook_session_web_deps.py"]
+expect = "red"
+expect_output = ["in ((None or '통과했다'))"]
+[[mutation.edit]]
+file = "tools/hook_session_web_deps.py"
+old = '''    if version not in said({SHELL_SWITCH: SHELL_AS_DOWNLOADED}).split():'''
+new = '''    if False:'''
+
+[[mutation]]
+name = "스위치를 세션 env 파일에 적지 않는다"
+tests = ["tests/tools/test_hook_session_web_deps.py"]
+expect = "red"
+expect_output = ["FileNotFoundError: [Errno 2]"]
+[[mutation.edit]]
+file = "tools/hook_session_web_deps.py"
+old = '''    reason = _persist(env_file, SHELL_LINE)'''
+new = '''    reason = None'''
+
+[[mutation]]
+name = "셸에 덧씌운 환경을 넘기지 않는다"
+tests = ["tests/tools/test_hook_session_web_deps.py"]
+expect = "red"
+expect_output = ["missing 1 required keyword-only argument: 'env'"]
+[[mutation.edit]]
+file = "tools/hook_session_web_deps.py"
+old = '''            env={**os.environ, **(extra or {})},
+'''
+new = ''''''
+
+[[mutation]]
+name = "찾을 프로그램이 없는 준비에도 which 를 부른다"
+tests = ["tests/tools/test_hook_session_web_deps.py"]
+expect = "red"
+expect_output = ["Left contains one more item: ''"]
+[[mutation.edit]]
+file = "tools/hook_session_web_deps.py"
+old = '''        program = "" if step.program is None else which(step.program)'''
+new = '''        program = which(step.program or "")'''
+
+[[mutation]]
+name = "브라우저 단계가 playwright 설치 앞에 온다"
+tests = ["tests/tools/test_hook_session_web_deps.py"]
+expect = "red"
+expect_output = ["At index 3 diff:"]
+[[mutation.edit]]
+file = "tools/hook_session_web_deps.py"
+old = '''        steps.append(_web_step(web))
+        if _needs_browser(web):
+            steps.append(_browser_step(web))'''
+new = '''        if _needs_browser(web):
+            steps.append(_browser_step(web))
+        steps.append(_web_step(web))'''
+
+[[mutation]]
+name = "/clear 와 fork 뒤에는 다시 적지 않는다"
+tests = ["tests/tools/test_hook_session_web_deps.py"]
+expect = "red"
+expect_output = ["first extra item: 'clear'"]
+[[mutation.edit]]
+file = "tools/hook_session_web_deps.py"
+old = '''INSTALL_SOURCES = frozenset({"startup", "resume", "clear", "fork"})'''
+new = '''INSTALL_SOURCES = frozenset({"startup", "resume"})'''
+
+[[mutation]]
+name = "명령이 없는 준비에도 빈 명령을 치라고 한다"
+tests = ["tests/tools/test_hook_session_web_deps.py"]
+expect = "red"
+expect_output = ["- 브라우저: `` 를 직접 친다"]
+[[mutation.edit]]
+file = "tools/hook_session_web_deps.py"
+old = '''    action = f"`{failure.command}` 를 직접 친다. " if failure.command else ""'''
+new = '''    action = f"`{failure.command}` 를 직접 친다. "'''
+
+[[mutation]]
+name = "손으로 칠 줄을 커밋과 다른 호출에서 치게 준다"
+tests = ["tests/tools/test_hook_session_web_deps.py"]
+expect = "red"
+expect_output = ["Right contains one more item: '<커밋이나 검증 명령>'"]
+[[mutation.edit]]
+file = "tools/hook_session_web_deps.py"
+old = '''    return _path_line(NODE_HOMES / f"node{major}" / "bin") + SAME_CALL'''
+new = '''    return _path_line(NODE_HOMES / f"node{major}" / "bin")'''
+
+[[mutation]]
+name = "브라우저 자리를 환경에서 읽지 않는다"
+tests = ["tests/tools/test_hook_session_web_deps.py"]
+expect = "red"
+expect_output = ["At index 0 diff:"]
+[[mutation.edit]]
+file = "tools/hook_session_web_deps.py"
+old = '''        image = Path(os.environ.get("PLAYWRIGHT_BROWSERS_PATH") or IMAGE_BROWSERS)'''
+new = '''        image = Path(IMAGE_BROWSERS)'''
