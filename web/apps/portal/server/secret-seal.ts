@@ -23,7 +23,7 @@ const NONCE_BYTES = 12;
 const TAG_BYTES = 16;
 const VERSION = "v1";
 const HEAD = `${VERSION}.`;
-/** 열쇠의 쓰임. 같은 개인 키에서 끌어내는 다른 열쇠(portal-login 의 쿠키 서명)는 다른 이름을 쓴다. */
+/** 열쇠의 쓰임. 같은 개인 키에서 끌어내는 다른 열쇠(`login-cookies.ts` 의 쿠키 서명)는 다른 이름을 쓴다. */
 const PURPOSE = "agent-os/portal/login-server-secret/v1";
 
 /** 암호화한 글이 묶이는 값. 둘 가운데 하나라도 다르면 풀리지 않는다. */
