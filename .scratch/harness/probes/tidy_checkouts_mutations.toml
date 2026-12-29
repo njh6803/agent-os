@@ -253,33 +253,30 @@ old = '''        and not any(same_path(str(path), wt.path) for wt in listing)'''
 new = '''        and True'''
 
 [[mutation]]
-name = "gh 출력: 배열인지 보지 않는다"
+name = "gh 출력: merged_at 칸이 없는 항목을 병합하지 않은 것으로 읽는다"
 tests = ["tests/tools/test_tidy_checkouts.py", "-k", "모양이_어긋나면"]
 expect = "red"
+expect_output = ["DID NOT RAISE"]
 
 [[mutation.edit]]
 file = "tools/tidy_checkouts.py"
-old = '''    if not isinstance(parsed, list):'''
-new = '''    if False:'''
-
-[[mutation]]
-name = "gh 출력: 항목이 객체인지 보지 않는다"
-tests = ["tests/tools/test_tidy_checkouts.py", "-k", "모양이_어긋나면"]
-expect = "red"
+old = '''        merged_at = pull["merged_at"]'''
+new = '''        merged_at = pull.get("merged_at")'''
 
 [[mutation.edit]]
 file = "tools/tidy_checkouts.py"
-old = '''        if not isinstance(row, dict):'''
-new = '''        if False:'''
+old = '''        if not isinstance(pull, dict) or "merged_at" not in pull:'''
+new = '''        if not isinstance(pull, dict):'''
 
 [[mutation]]
 name = "gh 출력: 값이 문자열인지 보지 않고 있는지만 본다"
 tests = ["tests/tools/test_tidy_checkouts.py", "-k", "모양이_어긋나면"]
 expect = "red"
+expect_output = ["DID NOT RAISE"]
 
 [[mutation.edit]]
 file = "tools/tidy_checkouts.py"
-old = '''        if not isinstance(name, str) or not isinstance(oid, str):'''
+old = '''        if not (isinstance(merged_at, str) and isinstance(name, str) and isinstance(oid, str)):'''
 new = '''        if name is None or oid is None:'''
 
 [[mutation]]
@@ -1528,7 +1525,7 @@ new = '''    if False:
         return None'''
 
 [[mutation]]
-name = "gh: 시간을 넘긴 gh pr list 를 병합된 PR 이 없는 것으로 읽는다(대기열 342)"
+name = "gh: 시간을 넘긴 닫힌 PR 읽기를 병합된 PR 이 없는 것으로 읽는다(대기열 342)"
 tests = ["tests/tools/test_tidy_checkouts.py", "-k", "gh_가_시간을_넘기면"]
 expect = "red"
 expect_output = ["DID NOT RAISE"]
@@ -1536,9 +1533,9 @@ expect_output = ["DID NOT RAISE"]
 [[mutation.edit]]
 file = "tools/tidy_checkouts.py"
 old = '''    except subprocess.TimeoutExpired as error:
-        raise ToolError(f"gh pr list 가 {CALL_TIMEOUT}초 안에 돌아오지 않았다") from error'''
+        raise ToolError(f"{where}: gh 가 {CALL_TIMEOUT}초 안에 돌아오지 않았다") from error'''
 new = '''    except subprocess.TimeoutExpired:
-        return {}'''
+        return []'''
 
 [[mutation]]
 name = "pid: 시간을 넘긴 tasklist 를 끝난 프로세스로 읽는다(대기열 342)"
@@ -2285,3 +2282,53 @@ expect_output = ["브랜치를 지운다 worktree-q (커밋이 모두"]
 file = "tools/tidy_checkouts.py"
 old = '''TRUNK_REFS = ("refs/remotes/origin/main", "refs/remotes/origin/dev")'''
 new = '''TRUNK_REFS = ("origin/main", "origin/dev")'''
+
+# 대기열 tidy-checkouts-graphql-403-in-cloud-session. 닫힌 PR 목록을 REST 로 읽는 자리.
+[[mutation]]
+name = "gh: 병합하지 않고 닫은 PR 도 병합된 것으로 읽는다"
+tests = ["tests/tools/test_tidy_checkouts.py", "-k", "병합하지_않고_닫은_PR_은"]
+expect = "red"
+expect_output = ["Left contains 1 more item"]
+
+[[mutation.edit]]
+file = "tools/tidy_checkouts.py"
+old = '''        if merged_at is None:'''
+new = '''        if False:'''
+
+[[mutation.edit]]
+file = "tools/tidy_checkouts.py"
+old = '''        if not (isinstance(merged_at, str) and isinstance(name, str) and isinstance(oid, str)):'''
+new = '''        if not (isinstance(name, str) and isinstance(oid, str)):'''
+
+[[mutation]]
+name = "gh: 닫힌 PR 목록의 첫 쪽만 읽는다"
+tests = ["tests/tools/test_tidy_checkouts.py", "-k", "끝_쪽까지_읽는다"]
+expect = "red"
+expect_output = ["KeyError: 'c/last'"]
+
+[[mutation.edit]]
+file = "tools/tidy_checkouts.py"
+old = '''        if len(listed) < PULLS_PER_PAGE:'''
+new = '''        if True:'''
+
+[[mutation]]
+name = "gh: 도중의 쪽이 실패하면 읽은 데까지로 판정한다"
+tests = ["tests/tools/test_tidy_checkouts.py", "-k", "도중의_쪽을_읽지_못하면"]
+expect = "red"
+expect_output = ["DID NOT RAISE"]
+
+[[mutation.edit]]
+file = "tools/tidy_checkouts.py"
+old = '''        raise ToolError(f"{where}: gh 가 {result.returncode} 로 끝났다: {result.stderr.strip()}")'''
+new = '''        return []'''
+
+[[mutation]]
+name = "gh: 배열이 아닌 쪽을 빈 쪽으로 읽는다"
+tests = ["tests/tools/test_tidy_checkouts.py", "-k", "도중의_쪽을_읽지_못하면"]
+expect = "red"
+expect_output = ["DID NOT RAISE"]
+
+[[mutation.edit]]
+file = "tools/tidy_checkouts.py"
+old = '''        raise ToolError(f"{where}: 배열이 아니다")'''
+new = '''        return []'''
