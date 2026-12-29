@@ -10,7 +10,8 @@ conversation_summarized 는 런타임이 이어 가기에서 원문 교환이 �
 실행의 거슬러 읽기가 트레이스에서 읽는 입력이고(ADR 0022), 뒤의 것은 결말이라 런타임이 쓰는 하나여야
 하며 원인이 든 실패는 런타임만 낸다(ADR 0031). tool_called 와 run_paused 도 적용 규칙·서버 칸
 (rule, server)을 채우면, run_started 와 승인·거부 이벤트도 계정 칸(requesting_account,
-deciding_account)을 채우면 같은 길로 끝난다(ADR 0044, ADR 0063). 이유는 `_reject_runtime_only`.
+deciding_account)이나 넘겨받은 주체 칸(taken_over_principal)을 채우면 같은 길로 끝난다(ADR 0044,
+ADR 0063, ADR 0060). 이유는 `_reject_runtime_only`.
 거부는 실행을 끝내지 않는다. 거부된 도구 호출은 불리지 않고 tool_called(ok=false) 로 사유가
 모델에게 돌아가며, 에이전트가 정상적으로 끝맺는다(ADR 0009). 매니페스트의 두 끝(max_turns,
 max_tool_calls)도 여기서 집행한다 — 턴의 끝은 루프가, 도구 호출의 끝은 도구를 부르는 자리가 지키고,
@@ -87,7 +88,7 @@ BaseException 이라 몸통과 요약의 `except Exception` 을 지나쳐 범위
 사이에 await 하지 않는다 — 도구 연결의 취소 범위가 이미 요구하던 것이다(`.claude/rules/channel.md`).
 
 실패 원인(ADR 0031, end-user-continuation 명세 "실패 원인"): 런타임이 쓰는 run_failed 는 모두
-원인 아홉 가운데 하나를 들고, 원인은 실패가 처음 생긴 자리로 정한다. 요약 호출은 대화 요약, 기한은
+원인 열 가운데 하나를 들고, 원인은 실패가 처음 생긴 자리로 정한다. 요약 호출은 대화 요약, 기한은
 시간 초과다(요약 도중이어도). 몸통이 실패를 받는 자리는 닫힌 열거(`_Site`: 연결, 에이전트, 연결 안의
 나머지, 결말 전 쓰기)이고 자리에서 원인으로 가는 갈래(`_cause_at`)에 기본 갈래가 없다. 에이전트
 자리의 예외는 런타임이 에이전트에게 던진 그 객체(`_Thrown`)면 던진 자리의 원인이고 아니면 에이전트
@@ -1343,6 +1344,9 @@ def _reject_runtime_only(event: Event, run_id: RunId) -> None:
     시작 이벤트의 요청한 계정과 승인·거부 이벤트의 결정한 계정(`run_started.requesting_account`,
     `approval_granted.deciding_account`, `approval_denied.deciding_account`)도 런타임만 쓴다. 결정한
     사람을 에이전트가 지어내지 못하게 하려는 것이고 같은 길이다(ADR 0063).
+
+    시작 이벤트의 넘겨받은 주체(`run_started.taken_over_principal`)도 런타임만 쓴다. 에이전트가
+    지어낸 주체가 트레이스에 남지 않게 하는 것이고 같은 길이다(ADR 0060).
     """
     match event:
         case ConversationSummarized():
@@ -1358,6 +1362,10 @@ def _reject_runtime_only(event: Event, run_id: RunId) -> None:
         case RunStarted(requesting_account=account) if account is not None:
             raise RuntimeError(
                 f"에이전트는 run_started 의 requesting_account 칸을 채울 수 없다: {run_id}"
+            )
+        case RunStarted(taken_over_principal=taken_over) if taken_over is not None:
+            raise RuntimeError(
+                f"에이전트는 run_started 의 taken_over_principal 칸을 채울 수 없다: {run_id}"
             )
         case ApprovalGranted(deciding_account=account) if account is not None:
             raise RuntimeError(

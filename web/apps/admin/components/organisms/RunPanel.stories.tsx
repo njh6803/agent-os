@@ -22,6 +22,7 @@ const TRACE: Trace = {
       previous_run: "3c1e9b07-5d2a-4f6e-8b13-a7d0c4e2f981",
       requesting_account: "ops-lead",
       shortcuts: null,
+      taken_over_principal: null,
     },
     {
       type: "tool_called",

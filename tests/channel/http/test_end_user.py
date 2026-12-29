@@ -2777,7 +2777,7 @@ def _nullable(schema: Mapping[str, Json], field: str) -> list[Json]:
     return any_of[:1]
 
 
-def test_실패_원인과_바로가기는_required_이고_null_을_허락하며_원인의_값은_아홉이다() -> None:
+def test_실패_원인과_바로가기는_required_이고_null_을_허락하며_원인의_값은_열이다() -> None:
     """새 필드는 선택 필드지만 직렬화하면 늘 실리므로 계약에서는 required 이고, 옛 트레이스의 줄이나
     원인이 기록되지 않은 실패는 `null` 이다(ADR 0031). 이벤트와 실패 항목이 원인의 값 집합 하나를
     가리킨다(end-user-continuation 스토리 18·19). sdk 테스트를 따로 두지 않고 계약이 이것을 본다."""
@@ -2799,6 +2799,7 @@ def test_실패_원인과_바로가기는_required_이고_null_을_허락하며_
         "loop_limit",
         "resume_mismatch",
         "agent_code",
+        "login_required",
         "other",
     ]
 

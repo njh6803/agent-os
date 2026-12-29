@@ -15,6 +15,7 @@ from agent_os.sdk import (
     Json,
     LlmCalled,
     Principal,
+    RunFailed,
     RunId,
     RunPaused,
     RunResumed,
@@ -318,7 +319,14 @@ def test_직렬화_스키마에서_새_필드와_새_이벤트의_필드가_requ
 # 적용 규칙과 서버 칸(ADR 0044). tool_called.rule, run_paused.rule·server 는 선택이고 기본값이
 # 없음이다.
 
-APPLIED_RULES: tuple[AppliedRule, ...] = ("deny", "requires_approval", "ask", "allow", "default")
+APPLIED_RULES: tuple[AppliedRule, ...] = (
+    "deny",
+    "require_login",
+    "requires_approval",
+    "ask",
+    "allow",
+    "default",
+)
 
 
 @pytest.mark.parametrize("rule", APPLIED_RULES)
@@ -486,3 +494,53 @@ def test_직렬화_스키마에서_계정_두_칸은_required_이고_없음을_�
         assert {"type": "null"} in prop["anyOf"], (name, field)
         assert {"type": "string"} in prop["anyOf"], (name, field)
         assert prop["default"] is None, (name, field)
+
+
+# --- 로그인 요구와 넘겨받은 대화(step-up-login 01, ADR 0060) ------------------------------
+
+
+def test_로그인_요구로_끝난_실행의_실패_원인은_login_required_다() -> None:
+    failed = RunFailed(run_id=RunId("r1"), ts=TS, error="로그인이 필요하다", cause="login_required")
+
+    assert _round_trip(failed) == failed
+
+
+def test_넘겨받은_주체_칸은_기본이_없음이고_옛_줄이_그대로_읽힌다() -> None:
+    """선택 칸이고 기본값이 없음이라 형식은 3 그대로다."""
+    started = TypeAdapter[Event](Event).validate_python(
+        {
+            "type": "run_started",
+            "run_id": "r1",
+            "ts": TS,
+            "agent": "echo",
+            "request": "hi",
+            "principal": "alice",
+        }
+    )
+
+    assert isinstance(started, RunStarted)
+    assert started.taken_over_principal is None
+
+
+def test_넘겨받은_주체가_든_시작_이벤트는_JSON_왕복한다() -> None:
+    """sdk 의 패턴을 걸지 않는 것은 이벤트의 다른 식별자 칸과 같은 규칙이다."""
+    started = RunStarted(
+        run_id=RunId("r1"),
+        ts=TS,
+        agent=AgentName("echo"),
+        request="hi",
+        principal=Principal("https://a.example|alice"),
+        taken_over_principal=Principal("https://a.example|anon-1"),
+    )
+
+    assert _round_trip(started) == started
+
+
+def test_직렬화_스키마에서_넘겨받은_주체_칸은_required_이고_없음을_허락한다() -> None:
+    defs = TypeAdapter[Event](Event).json_schema(mode="serialization")["$defs"]
+
+    assert set(defs["RunStarted"]["required"]) == set(defs["RunStarted"]["properties"])
+    prop = defs["RunStarted"]["properties"]["taken_over_principal"]
+    assert {"type": "null"} in prop["anyOf"]
+    assert {"type": "string"} in prop["anyOf"]
+    assert prop["default"] is None

@@ -76,7 +76,7 @@ class SetSummary:
 
 type EvaluationState = Literal["queued", "running", "stopping", "finished", "interrupted"]
 type Interruption = Literal["stopped", "restored", "account_blocked"]
-# core가 적는 실패 원인 아홉에 평가의 둘을 더한다. sdk의 열거는 최종 사용자의 계약에도 실려 늘리지
+# sdk의 실패 원인 열에 평가의 둘을 더한다. sdk의 열거는 최종 사용자의 계약에도 실려 늘리지
 # 않는다
 type AttemptFailureCause = FailureCause | Literal["not_started", "cut_off"]
 

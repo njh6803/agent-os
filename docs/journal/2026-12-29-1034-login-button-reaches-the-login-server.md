@@ -137,3 +137,34 @@ open-session을 부른다 2026-12-29T11:36:03Z
 
 - 사용자의 말은 위 "인계 지시문 (커밋 뒤)"를 붙여 넣은 것 하나다.
 - 푸시 전에 `uv run python tools/sibling_overlap.py`가 헌법 3.4.2를 열린 PR #820(`chore/cloud-opens-next-session`)과의 겹침으로 알렸고, 워크트리 `merge-md-split-release-path`가 3.4.3을 쓰고 있었다. 이 브랜치를 3.4.4로 옮겼다.
+- 커밋 `1fbf17bc`를 푸시하고 [PR #821](https://github.com/njh6803/agent-os/pull/821)(base `dev`)을 열었다. 첫 `tools/wait_ci.py`는 `끝: 충돌`로 끝났다. 그 사이 #820이 `dev`에 병합됐다. `dev`를 합치며 판 줄의 충돌을 풀었다(3.4.4를 남기고 3.4.2의 "비워 두었다" 문장을 지움). 커밋 슬롯을 기다리는 동안 #818(step-up-login 01)도 병합돼 병합을 다시 했고, 헌법 판 파일은 더 바뀌지 않았다(`git diff 0152fb4e origin/dev -- docs/constitution/README.md`가 빈 출력).
+- 첫 회차의 `claude-review`는 Nit 하나였다(`oidc.ts`의 `OidcOptions.fetch`가 `client.CustomFetch`라 `typeof fetch`로 좁히자). **보류**: 라이브러리의 끼워 넣기 지점의 타입이고 처리기로는 새지 않는다(`CustomFetch`를 쓰는 자리는 `oidc.ts`, `testing/login-server-fetch.ts`다). `typeof fetch`로 넓히면 가짜가 라이브러리가 보내지 않는 입력(`Request`)까지 받아야 한다(코드를 읽고 판단했고 고쳐서 돌려 보지 않았다).
+- CodeRabbit은 첫 요청 때 한도에 걸렸다(요약 코멘트의 `Review limit reached`). 규약대로 PR 직전 CLI 리뷰를 대체로 삼고 재리뷰를 기다리지 않는다(`docs/constitution/operations.md` 리뷰 파이프라인).
+- 병합 커밋의 전체 검사 슬롯을 중재 세션이 21:35 안팎으로 알려 그때까지 회고와 "다음"을 먼저 적었다.
+
+## 회고
+
+후보 12건: 승인 6(기존 항목 회차 4, 새 항목 2), 기각 6, 넘김 0.
+
+| 후보 | 판정 | 근거(4단계) | 간 자리 |
+|---|---|---|---|
+| 변이 표의 `-t`가 없는 시험을 가리켰는데 `mutate.py --check`가 알리지 않았다(`widget-login-state`의 `logout_mutations.toml`) | 승인(회차) | 열린 항목이 이미 처방한 사건 | `mutation-table-names-missing-test` 5회차 |
+| 인계 열기가 새 세션 화면의 폴더 경로를 찾지 못해 보내지 않고 멈췄다(둘째 세션 끝) | 승인(회차) | 열린 항목이 처방한 사건. 오류에 '환경:' 버튼 문구가 있었는지는 일지에 없어 갈래를 가르지 않았다 | `open-session-env-button-not-found` 10회차 |
+| `gh pr view --json reviews,comments`로 CodeRabbit 요약 코멘트를 통째로 읽어 약 11.5K자가 실렸다(큰 결과 알림이 적은 수) | 승인(회차) | 열린 항목이 처방한 사건 | `coderabbit-summary-read-whole` 8회차 |
+| `hook_report.py`가 이 세션에서 받은 `hook_journal_evidence` 알림이 있는데도 그 훅을 뺄 후보로 냈다(출력과 세션에서 받은 알림을 손으로 견줬다. 원인은 가르지 않았다) | 승인(회차, 고침) | 열린 항목이 처방한 사건. 그 항목대로 "뺄 후보"를 근거로 쓰지 않아 넘기지 않았다 | `hook-report-misses-numbered-command` 2회차 |
+| 건너뜀 체크 런보다 4초 먼저 온 요청 코멘트를 `wait_ci`가 요청으로 읽지 않았다(PR 805, 둘째 세션의 인계) | 승인(고침) | 사건: PR 805. 층: 도구. 되돌림: 파일 하나 | `wait-ci-request-comment-before-skip-check-run` 1회차 |
+| 합치는 중의 `sibling_overlap.py --journal`이 `dev`에서 들어온 일지를 냈다 | 승인(고침) | 만료한 항목의 재발 | `journal-path-tool-lists-merged-journals` 3회차 |
+| `login-start.test.ts` 첫 판의 로그 단언 10건이 빨갰다(시험 준비 탓) | 기각 | 구현 중의 보통 TDD 되풀이이고 단언은 두고 준비를 고쳤다 | 일지만 |
+| 헌법 판 겹침(두 번)과 열린 뒤의 PR 충돌 | 기각 | `sibling_overlap`과 `wait_ci`가 그 자리에서 알렸다 | 일지만 |
+| 이 변경이 다른 기능의 변이 원문 둘을 깼다 | 기각 | `mutate.py --staged`가 잡았다 | 일지만 |
+| 셀프 리뷰·PR 직전 리뷰의 지적(틀린 주장 문장들) | 기각 | 리뷰가 제 몫을 한 사건 | 일지만 |
+| `merge.md`(큰 결과 알림이 적은 약 23,583자)를 통째로 읽었다 | 기각 | 형제 브랜치 `chore/merge-md-split-release-path`가 그 항목(`merge-md-read-whole-for-ticket-merge`)을 닫는 중이라 회차를 더하면 병합에서 부딪친다 | 일지만 |
+| 대기열 찾기를 넓은 낱말(`coderabbit`, `mutate.py` 등)로 쳐 출력이 세 번 1만 자를 넘었다 | 기각 | retro 5단계가 이미 "좁힌다"고 적었고 리뷰가 잡은 사건이 아니다 | 일지만 |
+
+만료: `uv run python tools/queue_open_rows.py --ref origin/dev`의 "만료할 항목"이 없었다.
+
+## 다음
+
+- portal-login 05(`.scratch/portal-login/issues/05-login-completes-and-shows-the-name.md`): 로그인을 마치고 돌아온 창(콜백)과 위젯의 이름 표시. 이 PR이 병합되면 막는 것이 없고, 06~09는 05에 막혀 있다.
+- 07과 08이 병합될 때까지는 판을 내지 않기를 권한다(`.scratch/portal-login/plan.md`, PR #821 본문).
+- 05가 병합될 때까지 로그인 서버에서 돌아온 창은 404다(PR #821 본문).

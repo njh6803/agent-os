@@ -10,8 +10,6 @@
 
 **Version**: 3.4.4 | **Ratified**: 2026-09-19 | **Last Amended**: 2026-12-29
 
-3.4.2는 함께 돌던 형제 브랜치(`chore/cloud-opens-next-session`)가 먼저 매겨 비워 두었다.
-
 3.4.3은 함께 돌던 형제 브랜치(`chore/merge-md-split-release-path`)가 먼저 매겨 비워 두었다.
 
 3.1.14는 함께 돌던 형제 브랜치(`feature/12-release-notes-changed-example-plugins`)가 먼저 매겨 비워 두었다. 그 브랜치는 3.1.15 뒤에 병합되어 3.1.16으로 올렸다.
