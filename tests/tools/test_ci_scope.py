@@ -1,8 +1,15 @@
-"""`tools/ci_scope.py` 의 판정과, 그 답을 읽는 `ci.yml` 의 모양(ADR 0035 이력 2026-12-25)."""
+"""`tools/ci_scope.py` 의 판정과, 그 답을 읽는 `ci.yml` 의 모양(ADR 0035 이력 2026-12-25).
+
+파이썬 시험을 두 잡이 나눠 도는 모양도 본다(ADR 0035 이력 2026-12-29). 한 잡은 폴더를 이름으로 받고
+다른 잡은 같은 폴더를 `--ignore` 로 빼야 어느 시험도 빠지거나 겹치지 않는다. 명령의 글자만 견주므로,
+pytest 가 실제로 모은 시험이 전체와 같은지는 보지 않는다. `PYTEST_ADDOPTS` 처럼 환경으로 시험을
+고르는 길도 보지 않는다.
+"""
 
 from __future__ import annotations
 
 import os
+import shlex
 import subprocess
 import sys
 from pathlib import Path
@@ -15,6 +22,7 @@ from tools.repo_docs import DOCUMENT_TESTS
 
 ROOT = Path(__file__).resolve().parents[2]
 NARROWED_JOBS = ("web", "e2e", "e2e-widget", "e2e-portal", "e2e-widget-admin", "visual")
+PYTHON_JOBS = ("python", "python-tools-widget-admin")
 SKIP_CONDITION = "needs.scope.outputs.narrow != 'true'"
 NOTICE_CONDITION = "needs.scope.outputs.narrow == 'true'"
 
@@ -148,6 +156,7 @@ class _Step(BaseModel):
     condition: str = Field(default="", alias="if")
     env: dict[str, str] = Field(default_factory=dict[str, str])
     run: str = ""
+    passes_failure: bool | str = Field(default=False, alias="continue-on-error")
 
 
 class _Job(BaseModel):
@@ -155,6 +164,7 @@ class _Job(BaseModel):
 
     needs: list[str] | str = Field(default_factory=list[str])
     outputs: dict[str, str] = Field(default_factory=dict[str, str])
+    passes_failure: bool | str = Field(default=False, alias="continue-on-error")
     steps: list[_Step]
 
     def waits_for(self, job: str) -> bool:
@@ -184,14 +194,52 @@ def test_좁히는_잡은_판정을_기다리고_모든_단계가_그_답을_읽
     assert [step for step in others if SKIP_CONDITION not in step.condition] == []
 
 
-def test_python_잡은_시험_단계만_판정의_마커로_좁힌다() -> None:
-    job = _jobs()["python"]
-    narrowed = [step for step in job.steps if "PYTEST_MARKER" in step.env]
+def _pytest_arguments(job: _Job) -> list[list[str]]:
+    """잡이 `pytest` 를 부르는 줄마다 그 뒤의 인자들. 앞에 무엇이 붙었는지는 가리지 않는다."""
+    lines = [line for step in job.steps for line in step.run.splitlines()]
+    return [shlex.split(line.partition("pytest")[2]) for line in lines if "pytest" in line]
 
-    assert job.waits_for("scope")
+
+@pytest.mark.parametrize("name", PYTHON_JOBS)
+def test_파이썬_시험_잡은_시험_단계만_판정의_마커로_좁힌다(name: str) -> None:
+    job = _jobs()[name]
+    narrowed = [step for step in job.steps if "PYTEST_MARKER" in step.env]
+    marked, whole = _pytest_arguments(job)
+
+    assert job.waits_for("scope"), f"{name} 이 기다리는 잡: {job.needs}"
     assert [step.env["PYTEST_MARKER"] for step in narrowed] == ["${{ needs.scope.outputs.marker }}"]
-    assert 'uv run pytest -q -m "$PYTEST_MARKER"' in narrowed[0].run
+    assert [step.condition for step in narrowed] == [""]
+    assert whole[0] == "-q"
+    difference = f"{name} 의 좁힌 명령과 전체 명령이 고르는 폴더: {marked[3:]} 와 {whole[1:]}"
+    assert marked == ["-q", "-m", "$PYTEST_MARKER", *whole[1:]], difference
     assert [step for step in job.steps if "needs.scope" in step.condition] == []
+
+
+def test_파이썬_시험_두_잡은_서로의_나머지를_돈다() -> None:
+    jobs = _jobs()
+    rest, folders = (_pytest_arguments(jobs[name])[-1][1:] for name in PYTHON_JOBS)
+
+    assert folders != []
+    assert [folder for folder in folders if not (ROOT / folder).is_dir()] == []
+    difference = f"빼는 폴더 {rest} 와 도는 폴더 {folders}"
+    assert rest == [f"--ignore={folder}" for folder in folders], difference
+
+
+def test_파이썬_시험을_도는_잡은_그_둘과_LLM_잡뿐이다() -> None:
+    running = {name for name, job in _jobs().items() if _pytest_arguments(job)}
+
+    assert running == {*PYTHON_JOBS, "llm"}, f"pytest 를 도는 잡: {sorted(running)}"
+
+
+def test_어느_잡도_실패를_성공으로_넘기지_않는다() -> None:
+    """`continue-on-error` 를 단 잡은 시험이 빨개도 `verify` 가 success 로 읽는다."""
+    passing = [
+        name
+        for name, job in _jobs().items()
+        if job.passes_failure or any(step.passes_failure for step in job.steps)
+    ]
+
+    assert passing == [], f"실패를 넘기는 잡: {passing}"
 
 
 def test_판정_잡은_답을_내고_verify_가_그_잡을_기다린다() -> None:
