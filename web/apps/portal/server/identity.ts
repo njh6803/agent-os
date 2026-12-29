@@ -2,14 +2,13 @@
 // 주체가 되므로 로그인 서버가 준 글자 그대로 쓰고, 쓸 수 없는 값이면 까닭의 이름으로 로그인을 거절한다.
 
 import type { DenialReason } from "./login-cookies.ts";
+import { ANONYMOUS_PREFIX } from "./token.ts";
 
 /** 식별자의 길이 상한(유니코드 코드 포인트). OIDC 규격이 `sub` 에 둔 상한이다. */
 const SUBJECT_LIMIT = 255;
 /** 보일 이름의 길이 상한(유니코드 코드 포인트). */
 const NAME_LIMIT = 64;
 const UNNAMED = "로그인됨";
-/** 익명 주체의 접두(`token.ts` 의 `anonymousSubject`). */
-const ANONYMOUS_PREFIX = "anon-";
 /** 식별자에 들 수 없는 글자: 제어 문자와, UTF-8 로 적을 수 없는 짝 없는 서로게이트. */
 const UNUSABLE_IN_SUBJECT = /[\p{Cc}\p{Cs}]/u;
 /** 이름에서 떼는 글자: 위의 둘과 줄·문단 구분 문자. */

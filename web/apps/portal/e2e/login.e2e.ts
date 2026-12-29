@@ -1,6 +1,7 @@
 // 위젯 테스트 페이지 e2e 의 로그인 사례(portal-login 티켓 04·05, 명세 Testing Decisions (가)). 위젯의 로그인 단추가 연 새 창이
 // 들르는 페이지를 거쳐 가짜 로그인 서버(`testing/fake-idp.ts`)의 로그인 화면에 닿고, 로그인을 마치면 창이 닫히고 위젯에 이름이
-// 서는 것과, 갈 수 없거나 거절될 때의 창과 위젯을 실제 브라우저로 본다.
+// 서는 것과, 갈 수 없거나 거절될 때의 창과 위젯, 로그인 모드 사이트와 항목을 함께 쓰는 사이트들의 로그인을 실제 브라우저로
+// 본다(티켓 06).
 
 import { startedRuns } from "@agent-os/e2e-stack";
 import type { APIRequestContext, BrowserContext, Locator, Page } from "@playwright/test";
@@ -13,7 +14,15 @@ import {
 } from "../testing/fake-idp.ts";
 import { expect, test } from "./fixtures.ts";
 import { portalOutput, stack, traces } from "./env.ts";
-import { ACKNOWLEDGE, DOWN_SERVER, LOGIN_SERVER, SITES, type E2eSite } from "./sites.ts";
+import {
+  ACKNOWLEDGE,
+  COVER_TITLE,
+  DOWN_SERVER,
+  LOGIN_SERVER,
+  SITES,
+  TWIN_SERVER,
+  type E2eSite,
+} from "./sites.ts";
 
 const LOGIN_BUTTON = "로그인하고 질문하기";
 const IDP_TITLE = "가짜 로그인 서버의 로그인 화면";
@@ -22,16 +31,20 @@ const OPEN_LOGIN = "위젯 테스트 페이지의 로그인 열기";
 /** 식별자 주장이 없는 계정의 거절 문장(`server/handler.ts` 의 `subject-missing`). */
 const NO_SUBJECT = "로그인 서버가 이 계정의 식별자를 알려 주지 않아 로그인할 수 없습니다.";
 
-function siteWithButton(server: string): E2eSite {
-  const found = SITES.find((site) => site.loginButton === server);
+function siteWithButton(server: string, assurance: E2eSite["assurance"]): E2eSite {
+  const found = SITES.find((site) => site.loginButton === server && site.assurance === assurance);
   if (found === undefined) {
-    throw new Error(`로그인 단추가 ${server} 를 여는 사이트가 없다`);
+    throw new Error(`로그인 단추가 ${server} 를 여는 ${assurance} 사이트가 없다`);
   }
   return found;
 }
 
-const EITHER = siteWithButton(LOGIN_SERVER);
-const OFFLINE = siteWithButton(DOWN_SERVER);
+const EITHER = siteWithButton(LOGIN_SERVER, "both");
+/** `EITHER` 와 같은 항목을 쓰는 로그인 모드 사이트. */
+const GATED = siteWithButton(LOGIN_SERVER, "login");
+const OFFLINE = siteWithButton(DOWN_SERVER, "both");
+/** 주소가 같고 이름만 다른 항목을 쓰는 로그인 모드 사이트. */
+const TWIN = siteWithButton(TWIN_SERVER, "login");
 const [FIRST] = SITES;
 
 function loginAddress(server: string): string {
@@ -53,10 +66,25 @@ async function authorizeCalls(request: APIRequestContext): Promise<number> {
   throw new Error(`가짜 로그인 서버의 호출 횟수를 읽지 못했다: ${JSON.stringify(body)}`);
 }
 
-async function acknowledge(page: Page, site: E2eSite): Promise<void> {
+async function openSite(page: Page, site: E2eSite): Promise<void> {
   await page.goto(`${stack().portalOrigin}/portal/?site=${site.name}`);
+}
+
+/** 서 있는 고지 확인 덮개를 확인하고 입력창이 열리기를 기다린다. */
+async function acknowledgeCover(page: Page): Promise<void> {
   await page.getByRole("button", { name: ACKNOWLEDGE }).click();
   await expect(page.getByRole("textbox", { name: "질문" })).toBeEnabled();
+}
+
+async function acknowledge(page: Page, site: E2eSite): Promise<void> {
+  await openSite(page, site);
+  await acknowledgeCover(page);
+}
+
+/** 사이트 고르기로 옮기고 위젯이 그 사이트로 다시 서기를 기다린다. */
+async function chooseSite(page: Page, site: E2eSite): Promise<void> {
+  await page.getByLabel("사이트", { exact: true }).selectOption(site.name);
+  await expect(page.locator("agent-os-widget")).toHaveAttribute("site", site.name);
 }
 
 /** 위젯의 로그인 단추를 눌러 열린 새 창. */
@@ -64,6 +92,23 @@ async function pressLogin(page: Page): Promise<Page> {
   const opened = page.waitForEvent("popup");
   await page.locator("agent-os-widget").getByRole("button", { name: LOGIN_BUTTON }).click();
   return opened;
+}
+
+/** 위젯 안의 로그인 단추. 로그인하지 않았을 때만 선다. */
+function loginButton(page: Page): Locator {
+  return page.locator("agent-os-widget").getByRole("button", { name: LOGIN_BUTTON });
+}
+
+/** 이 문맥의 창들이 가짜 로그인 서버에 보낸 요청의 경로를 모은다. */
+function watchIdpRequests(context: BrowserContext): string[] {
+  const paths: string[] = [];
+  context.on("request", (request) => {
+    const url = new URL(request.url());
+    if (url.origin === stack().idpOrigin) {
+      paths.push(url.pathname);
+    }
+  });
+  return paths;
 }
 
 /** 이 문맥의 창들이 보낸 갱신 요청의 방식을 모은다. */
@@ -493,4 +538,106 @@ test("로그인과 거절을 지난 위젯 테스트 페이지 프로세스의 �
     expect(secret).not.toBe("");
     expect(output).not.toContain(secret);
   }
+});
+
+test("로그인 모드 사이트는 로그인하기 전에 입력창이 없고, 로그인하면 이름과 고지가 서며 확인한 뒤의 질문이 그 식별자로 기록된다", async ({
+  page,
+  context,
+}) => {
+  await useAccount(context, { sub: "gated", employee_id: "E-7001", name: "문로운" });
+  await openSite(page, GATED);
+  await expect(loginButton(page)).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "질문" })).toHaveCount(0);
+
+  await logIn(page);
+
+  await expect(loginLine(page)).toContainText("문로운");
+  await expect(page.getByRole("dialog", { name: COVER_TITLE })).toBeVisible();
+
+  await acknowledgeCover(page);
+  await ask(page, "gated-question");
+
+  expect(principalOf("gated-question")).toBe(`${GATED.issuer}|E-7001`);
+});
+
+test("로그인 모드 사이트에서 로그아웃하면 대화가 사라지고 로그인 단추가 서며, 로그인 서버의 로그인은 남아 다시 누르면 화면 없이 로그인된다", async ({
+  page,
+  context,
+}) => {
+  await useAccount(context, { sub: "local-out", employee_id: "E-7002", name: "강나루" });
+  await openSite(page, GATED);
+  await logIn(page);
+  await acknowledgeCover(page);
+  await ask(page, "gated-before-logout");
+  const idpRequests = watchIdpRequests(context);
+
+  await loginLine(page).getByRole("button", { name: "로그아웃" }).click();
+
+  await expect(loginButton(page)).toBeVisible();
+  await expect(echoed(page, "gated-before-logout")).toHaveCount(0);
+  await expect(page.getByRole("textbox", { name: "질문" })).toHaveCount(0);
+  // 위젯 테스트 페이지에서만 로그아웃하는 항목이라 브라우저는 로그인 서버에 가지 않는다.
+  expect(idpRequests).toEqual([]);
+
+  const opened = page.waitForEvent("popup");
+  await loginButton(page).click();
+  const login = await opened;
+  if (!login.isClosed()) {
+    await login.waitForEvent("close");
+  }
+
+  await expect(loginLine(page)).toContainText("강나루");
+  // 인가 끝점은 불렸고, 로그인 화면의 단추가 보내는 요청(`/login`)은 없다.
+  expect(idpRequests).toContain("/authorize");
+  expect(idpRequests).not.toContain("/login");
+});
+
+test("같은 항목을 쓰는 두 사이트는 한 번 로그인하면 둘 다 로그인되고 로그아웃도 함께 된다", async ({
+  page,
+  context,
+}) => {
+  await useAccount(context, { sub: "shared", employee_id: "E-7003", name: "오한샘" });
+  await openSite(page, GATED);
+  await logIn(page);
+  await expect(loginLine(page)).toContainText("오한샘");
+
+  await chooseSite(page, EITHER);
+  await expect(loginLine(page)).toContainText("오한샘");
+  await acknowledgeCover(page);
+  await loginLine(page).getByRole("button", { name: "로그아웃" }).click();
+  await expect(loginLine(page)).toContainText("로그인하지 않음");
+
+  await chooseSite(page, GATED);
+  await expect(loginButton(page)).toBeVisible();
+  await expect(loginLine(page)).not.toContainText("오한샘");
+});
+
+test("주소가 같고 이름만 다른 항목은 따로 로그인한다", async ({ page, context }) => {
+  await useAccount(context, { sub: "twins", employee_id: "E-7004", name: "배가람" });
+  await openSite(page, GATED);
+  await logIn(page);
+  await expect(loginLine(page)).toContainText("배가람");
+
+  await chooseSite(page, TWIN);
+
+  await expect(loginButton(page)).toBeVisible();
+  await expect(loginLine(page)).toContainText("로그인하지 않음");
+
+  // 앞 항목의 로그인은 그대로다. 위의 "로그인하지 않음"이 로그인이 통째로 사라진 것이 아니다.
+  await chooseSite(page, GATED);
+  await expect(loginLine(page)).toContainText("배가람");
+});
+
+test("익명으로 고지를 확인한 브라우저는 로그인한 뒤 같은 사이트의 고지를 다시 확인하지 않는다", async ({
+  page,
+  context,
+}) => {
+  await useAccount(context, { sub: "once", employee_id: "E-7005", name: "신아름" });
+  await acknowledge(page, EITHER);
+
+  await logIn(page);
+
+  await expect(loginLine(page)).toContainText("신아름");
+  await expect(page.getByRole("dialog", { name: COVER_TITLE })).toBeHidden();
+  await ask(page, "asks-without-second-notice");
 });

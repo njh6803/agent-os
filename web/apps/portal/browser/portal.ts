@@ -24,8 +24,8 @@
 // 이름), 에이전트와 제목과 테마와 고지 글은 위젯이 위젯 설정에서 받아 그린다. 고지 확인 덮개와 다크 모드 스위치도 위젯이 그린다.
 // 이 스크립트가 하는 일은 사이트 목록으로 셀렉트를 채우고(항목은 "<위젯의 이름> (<사이트 이름>)" 이고 위젯의 이름이 없으면 사이트
 // 이름만이다), `?site=` 의 사이트를(없거나 닫혀 목록에 없으면 첫 사이트를) 고르고, 제목과 `<h1>` 과
-// 보고서 링크를 그 사이트의 값으로 채우고, 위젯 요소를 새로 만들어 `site` 속성과 `tokenProvider` 를 두는 것이다. 로그인 사이트는
-// 위젯 요소 없이 로그인 안내 상자를 보인다.
+// 보고서 링크를 그 사이트의 값으로 채우고, 위젯 요소를 새로 만들어 `site` 속성과 `tokenProvider` 를 두는 것이다. 신원 확인
+// 방식이 무엇이든 같다. 로그인 단추, 로그인한 이름, 만료 알림은 토큰 답을 받은 위젯이 그리고 이 스크립트는 그리지 않는다.
 //
 // `tokenProvider` 는 사이트의 토큰 끝점을 부른다. 끝점은 고지 확인 전이면 `{"status":"notice-required"}`, 후이면
 // `{"token":"…"}` 로 답하고(둘 다 200), 이 함수는 그 답을 그대로 위젯에 돌려준다. 위젯이 사람의 "확인하고 질문하기" 누름 뒤에
@@ -64,7 +64,6 @@
     readonly recheck: readonly HTMLButtonElement[];
     readonly tester: HTMLElement;
     readonly box: HTMLElement;
-    readonly login: HTMLElement;
     readonly empty: HTMLElement;
     readonly unavailable: HTMLElement;
     readonly switched: HTMLElement;
@@ -274,7 +273,6 @@
     const recheckUnverified = buttonById("pp-door-recheck-unverified");
     const tester = byId("pp-tester");
     const box = byId("pp-widget");
-    const login = byId("pp-login");
     const empty = byId("pp-empty");
     const unavailable = byId("pp-unavailable");
     const recheckUnavailable = buttonById("pp-unavailable-recheck");
@@ -294,7 +292,6 @@
       recheckUnverified === null ||
       tester === null ||
       box === null ||
-      login === null ||
       empty === null ||
       unavailable === null ||
       recheckUnavailable === null ||
@@ -316,7 +313,6 @@
       recheck: [recheck, recheckUnverified, recheckUnavailable],
       tester,
       box,
-      login,
       empty,
       unavailable,
       switched,
@@ -401,16 +397,12 @@
   }
 
   /**
-   * 위젯 요소를 새로 만들어 위젯 자리에 붙인다(로그인 사이트는 만들지 않는다). `site` 속성 하나만 달고 토큰 함수를 둔다. 위젯
+   * 위젯 요소를 새로 만들어 위젯 자리에 붙인다. `site` 속성 하나만 달고 토큰 함수를 둔다. 위젯
    * 번들이 아직 요소를 정의하지 않았을 수 있다. 속성은 요소가 올라올 때 읽히고, 이 프로퍼티는 정의 전후 어느 때든 둔다.
    * 사람이 위젯을 처음 만지면(눌렀거나 키를 눌렀다) 정보 글을 거둔다.
    */
   function mountWidget(parts: Parts, site: SiteData): void {
     removeWidget(parts);
-    parts.login.hidden = site.assurance !== "login";
-    if (site.assurance === "login") {
-      return;
-    }
     const element = document.createElement("agent-os-widget");
     element.setAttribute("site", site.name);
     for (const type of ["pointerdown", "keydown"]) {
@@ -483,7 +475,6 @@
     removeWidget(parts);
     parts.select.replaceChildren();
     parts.group.hidden = true;
-    parts.login.hidden = true;
     parts.report.hidden = true;
     showOnlyNotice(parts, "unavailable");
     document.title = PAGE_TITLE;
@@ -506,7 +497,6 @@
     if (chosen === undefined) {
       current = undefined;
       removeWidget(parts);
-      parts.login.hidden = true;
       parts.report.hidden = true;
       document.title = PAGE_TITLE;
       return;

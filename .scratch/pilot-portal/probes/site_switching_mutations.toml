@@ -3,7 +3,9 @@
 # widget-login-state 티켓 12가 고지 확인 덮개와 다크 모드 스위치와 로그인 단추 줄을 위젯으로 옮기고 상태 끝점을 없애면서, 그 모습을
 # 겨눈 변이(늦게 온 상태 답과 확인 기록을 가리는 번호, 상태 답이 200이 아닐 때와 연결이 끊겼을 때의 덮개, 확인 뒤 위젯 요소 새로
 # 만들기, 로그인 사이트의 상태 끝점 요청, 단추 줄, 로그인 단추의 Tab 차례, 스위치의 속성과 처음 값, 단추와 글의 줄 맞춤)를 걷어
-# 냈다. 그 모습의 빨강은 위젯의 시험이 본다. 정보 글을 거두는 때는 새 규칙(사람의 첫 누름이나 키 입력에서만)으로 3번과 4번을 새로
+# 냈다. 그 모습의 빨강은 위젯의 시험이 본다. portal-login 티켓 06은 로그인 사이트에도 위젯 요소를 만들게 바꾸며, 로그인 사이트에
+# 위젯 요소를 두지 않는 것을 겨눈 변이 하나를 걷어 냈다.
+# 정보 글을 거두는 때는 새 규칙(사람의 첫 누름이나 키 입력에서만)으로 3번과 4번을 새로
 # 썼다. 3번은 그 사례 둘이 함께 빨개지고(2 failed), 4번은 저장한 대화를 되돌리는 토큰 요청과 돌아온 신호의 토큰 요청 사례가 빨개진다.
 #   PYTHONUTF8=1 uv run python tools/mutate.py .scratch/pilot-portal/probes/site_switching_mutations.toml [번호 ...]
 # chromium 이 Playwright 의 브라우저 캐시에 있어야 하고 uv 의 가상 환경이 서 있어야 한다. 준비가 위젯과 위젯 미리보기 페이지를 띄운다.
@@ -120,23 +122,6 @@ old = '''
     parts.box.querySelectorAll("agent-os-widget").forEach((old) => {
       old.remove();
     });
-'''
-new = '''
-'''
-
-[[mutation]]
-name = "로그인 사이트에도 위젯 요소를 만들면 빨갛다"
-runner = "e2e"
-tests = ["-g", "위젯 요소 없이 정보 알림"]
-expect = "red"
-expect_output = ["Expect \"toHaveCount\" locator('agent-os-widget')"]
-
-[[mutation.edit]]
-file = "web/apps/portal/browser/portal.ts"
-old = '''
-    if (site.assurance === "login") {
-      return;
-    }
 '''
 new = '''
 '''

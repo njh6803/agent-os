@@ -8,7 +8,7 @@
 
 **Blocked by:** 05 (로그인을 마치면 위젯에 이름이 보인다)
 
-**Status:** ready-for-agent
+**Status:** in-progress
 
 ### 페이지
 
