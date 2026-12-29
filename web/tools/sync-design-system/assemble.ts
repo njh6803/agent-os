@@ -1,8 +1,8 @@
 /**
  * 짓기 명령(assemble). 디자인 시스템 패키지의 소스에서 Design System 형식의 컴포넌트 묶음과 컴포넌트 카드, 글꼴, 목업이
- * 싣는 옛 이름의 파일, `tokens.json`, 디자인 시스템 README, 기초 카드, 지침을 산출 폴더 하나에 짓는다(design-card-build
- * 명세 "짓기 명령", "tokens.json", "디자인 시스템 README와 나머지 파일", ADR 0025 의 2026-10-28 이력). 산출 폴더는
- * 아티팩트의 `project/` 아래에 놓일 내용이다.
+ * 싣는 옛 이름의 파일, `tokens.json` 과 그 사본, 디자인 시스템 README, 기초 카드, 지침을 산출 폴더 하나에 짓는다
+ * (design-card-build 명세 "짓기 명령", "tokens.json", "디자인 시스템 README와 나머지 파일", ADR 0025 의 2026-10-28
+ * 이력). 산출 폴더는 아티팩트의 `project/` 아래에 놓일 내용이다.
  *
  * - `components/bundle.js`: 패키지 엔트리(`src/index.ts`)를 IIFE 하나로 묶은 것이고 전역 이름은 `AgentOsUi` 다. 1행은
  *   `@ds-bundle` 머리(format 4)이고 컴포넌트 목록은 카드가 있는 컴포넌트를 층의 차례(`LAYERS`), 같은 층 안에서는 이름
@@ -22,7 +22,8 @@
  *   인라인 한도는 vite 기본값이다. 글꼴 주소는 놓일 자리에 맞춰 세 벌로 쓴다(`FONT_PREFIXES`). data URL 은 그대로 둔다.
  * - 옛 이름: `_ds_bundle.js` 는 `components/bundle.js` 와 같은 바이트, `_ds_bundle.css` 는 같은 Tailwind 빌드에 주소가
  *   `./fonts/` 인 `@font-face` 를 붙인 것, `styles.css` 는 `fonts/fonts.css` 와 `_ds_bundle.css` 를 차례로 들인다.
- * - `tokens.json`: 이미 있는 `build` 가 패키지의 디자인 토큰 CSS 에서 짓는 것과 같은 바이트다.
+ * - `tokens.json`: 이미 있는 `build` 가 패키지의 디자인 토큰 CSS 에서 짓는 것과 같은 바이트다. 그 값과 설명을 옮겨 적은
+ *   사본 `tokens.css` 와 `api/tokens.md` 를 함께 짓는다(`token-copies.ts`).
  * - `README.md`: README 원본(`artifact-source/README.md`)의 바이트 그대로다. 페이지가 저장할 때 붙이는 생성 몫
  *   (Consuming, Index)이 컴포넌트 목록을 대신한다.
  * - `foundations/`: 기초 카드 원본 폴더(`artifact-source/foundations/`)의 파일을 바이트 그대로 둔다. 카드의 규칙은 그
@@ -82,7 +83,7 @@ import {
 import { tmpdir } from "node:os";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { parseArgs } from "node:util";
-import { buildTokensJson, DEFAULT_CSS } from "./build.ts";
+import { buildTokensFile, buildTokensJson, DEFAULT_CSS } from "./build.ts";
 import {
   CommandError,
   messageOf,
@@ -93,6 +94,7 @@ import {
   type ReportFields,
 } from "./command.ts";
 import { byPath, isRecord, parseJson } from "./io.ts";
+import { tokenCopies } from "./token-copies.ts";
 
 const WEB = dirname(dirname(import.meta.dirname));
 
@@ -499,9 +501,15 @@ function writeCards(stage: string, work: string, stories: readonly Story[]): voi
   }
 }
 
-/** `tokens.json`, 디자인 시스템 README, 기초 카드, 지침을 `stage` 에 둔다. 토큰 밖은 저장소 원본의 바이트 그대로다. */
+/**
+ * `tokens.json` 과 그 사본, 디자인 시스템 README, 기초 카드, 지침을 `stage` 에 둔다. 디자인 토큰 밖은 저장소 원본의
+ * 바이트 그대로다.
+ */
 function writeDocuments(stage: string): void {
   write(stage, "tokens.json", buildTokensJson(readInput(DEFAULT_CSS)));
+  for (const [path, text] of tokenCopies(buildTokensFile(readInput(DEFAULT_CSS)))) {
+    write(stage, path, text);
+  }
   write(stage, "README.md", sourceBytes(SOURCES.readme));
   let foundations: { readonly path: string }[];
   try {

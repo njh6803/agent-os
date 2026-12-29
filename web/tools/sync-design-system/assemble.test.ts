@@ -32,10 +32,11 @@ import {
   UI_PACKAGE,
   viteBuild,
 } from "./assemble.ts";
-import { buildTokensJson, DEFAULT_CSS } from "./build.ts";
+import { buildTokensFile, buildTokensJson, DEFAULT_CSS } from "./build.ts";
 import { CommandError, type ErrorKind } from "./command.ts";
 import { byPath, isRecord } from "./io.ts";
 import { run } from "./main.ts";
+import { tokenCopies } from "./token-copies.ts";
 import { withLibraries } from "./upload.ts";
 
 const WEB = dirname(dirname(import.meta.dirname));
@@ -371,6 +372,12 @@ describe("짓기 명령의 산출", () => {
 
   test("tokens.json 은 build 가 패키지의 디자인 토큰 CSS 에서 짓는 것과 같은 바이트다", () => {
     expect(read("tokens.json")).toBe(buildTokensJson(readFileSync(DEFAULT_CSS, "utf-8")));
+  });
+
+  test("디자인 토큰 사본 둘은 tokens.json 과 같은 디자인 토큰 CSS 에서 지은 것이다", () => {
+    const copies = tokenCopies(buildTokensFile(readFileSync(DEFAULT_CSS, "utf-8")));
+
+    expect([...copies.keys()].map((path) => [path, read(path)])).toEqual([...copies]);
   });
 
   test("tokens.json 의 테마 이름은 모두 (Light) 나 (Dark) 로 끝나고 그 낱말이 테마 id 의 모드와 같다", () => {
