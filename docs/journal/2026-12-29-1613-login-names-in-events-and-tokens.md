@@ -85,6 +85,29 @@ PR 818(base dev)을 열었다.
 - `tools/wait_ci.py`는 GraphQL이 막혀 종료 4였고, REST(`gh api`)로 상태를 읽었다.
 - 실제 모델 시험을 사용자의 컴퓨터에서 돌릴 수 있는지 보려고 `list_computer_folders`를 불렀다. 신뢰 확인 카드를 사용자가 허용했고, 폴더 셋이 보였다(`project`, `claude-code-mastery`, `claude-nextjs-starterkit`). 연결하지는 않았다.
 
+## PC에서 돌린 실제 모델 시험
+
+사용자의 말이다.
+
+> PC project 폴더에 연결
+
+> 여기서 폴더 연결
+
+> PC에 꺼내고 시험 실행
+
+> 중재 세션에 전달했습니다
+
+- 이 세션을 사용자의 PC 폴더에 연결하고, PC 저장소에 워크트리 `.claude/worktrees/01-login-names-in-events-and-tokens`를 분리 HEAD로 만들어 커밋 `f7e83e58`을 꺼냈다. 꺼내기 전에 바뀌는 파일 목록을 사용자에게 보였다.
+- `-m llm`: 24개 통과(533초). LLM 토큰 합계 269,126(입력 263,183, 출력 5,943), 트레이스 30개, 모델 호출 62건. 트레이스를 남기지 않은 2개는 세지 못했다.
+- PC에는 무거운 실행의 차례를 정하는 중재 세션이 있다. 시작 전에 프로세스를 봤을 때는 도는 것이 없었지만, 중재 세션은 18:36에 `-m llm`이 다른 세션의 커밋 검사와 겹쳤다고 알렸다. 남은 시험은 그 세션의 신호를 받고 돌린다. 이 클라우드 세션에서 그 세션으로 보내는 답은 두 경로 모두 거절돼, 차례 요청은 사용자가 전했다.
+- `-m llm_local`은 이 연결로 돌리지 않는다. 명령 하나의 상한이 10분인데 PR 817의 회차가 739.6초였다. 분리 HEAD에서는 그 명령이 돌지 않아 브랜치를 먼저 만들어야 한다.
+
+## 병합 충돌
+
+PR 817이 dev에 병합되며 `.scratch/retro-queue/cloud-session-clone-has-no-origin-head.md`의 승인 줄이 충돌했다. 두 브랜치가 각자 7회차를 더해서다. dev의 것을 7회차로 두고 이 브랜치의 것을 8회차로 옮겨 dev를 병합했다.
+
+충돌을 풀 스크립트를 앞서 쓴 스크래치패드 파일 이름으로 쓰려다 쓰기가 거부됐고, 같은 차례에 함께 친 실행이 예전 스크립트를 돌렸다. 그 스크립트가 ADR 0031에 승인 문장을 한 번 더 붙여, `git diff HEAD`로 확인하고 커밋된 내용으로 되돌렸다.
+
 ## ADR 승인
 
 PR 818을 보고하며 ADR 0031의 `login_required` 행을 보이고 승인을 물었다. 사용자의 답이다.
@@ -100,7 +123,7 @@ PR 818을 보고하며 ADR 0031의 `login_required` 행을 보이고 승인을 �
 | 후보 | 판정 | 조건과 간 자리 |
 |---|---|---|
 | `wait_ci`가 클라우드 세션에서 종료 4 | 승인 | 고침. `wait-ci-graphql-403-in-cloud-session` 5회차 |
-| 클론에 `origin/HEAD`가 없다 | 승인 | 고침. `cloud-session-clone-has-no-origin-head` 7회차 |
+| 클론에 `origin/HEAD`가 없다 | 승인 | 고침. `cloud-session-clone-has-no-origin-head` 8회차(PR 817이 dev에 7회차를 먼저 더해 병합 때 옮겼다) |
 | git 훅이 `.legacy`와 함께 깔려 커밋 한 번(약 20분)을 잃었다 | 승인 | 고침. 새 항목 `concurrent-hook-install-leaves-legacy-hook` 1회차 |
 | 시험 사례를 끼워 넣어 변이 표의 `events9`가 `events10`으로 밀렸다 | 기각 | `tools/mutate.py`로 그 표를 돌리자 그 자리에서 알렸다 |
 | 위젯 시험을 앱 폴더에서 돌려 `window is not defined` | 기각 | 오류가 바로 났고 한 번의 호출만 들었다 |
@@ -110,5 +133,5 @@ PR 818을 보고하며 ADR 0031의 `login_required` 행을 보이고 승인을 �
 ## 다음
 
 1. **PR 818 병합을 마친다.** 남은 것은 실제 모델 시험이고, 통과하기 전에는 병합하지 않는다.
-   - `-m llm`, `-m llm_widget`, `-m llm_portal`, `-m llm_local`을 키가 있는 곳(사용자의 PC)에서 브랜치 `feature/01-login-names-in-events-and-tokens`로 돌린다. `-m llm_local`은 `--yes` 없이 쳐 예상 비용을 보이고 확인받은 뒤에 `--yes`로 돌리고, 병합 뒤 `sweep`을 친다.
+   - `-m llm`은 `f7e83e58`에서 통과했다. `-m llm_widget`, `-m llm_portal`, `-m llm_local`을 키가 있는 곳(사용자의 PC)에서 이 브랜치의 코드로 돌린다. `-m llm_local`은 `--yes` 없이 쳐 예상 비용을 보이고 확인받은 뒤에 `--yes`로 돌리고, 병합 뒤 `sweep`을 친다.
 2. **병합한 뒤** step-up-login의 02, 04, 08이 막힘이 풀려 나란히 열 수 있다(`.scratch/step-up-login/issues/`).

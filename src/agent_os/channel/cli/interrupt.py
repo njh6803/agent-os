@@ -14,13 +14,21 @@ in-process 호출이 모두 주 스레드다. serve 는 이것을 쓰지 않는�
 번째)로 전하면, 서버를 닫는 도중에 온 첫째 뒤 mcp 2.3.0 에서 CLI 가 10초 안에 끝나지 않았다(ADR 0034
 의 2026-10-21 이력. 상류의 무엇이 끝나지 않는지는 가르지 않았다). 범위의 취소는 보호된 닫기가 끝난
 뒤에 전해지므로, 도구 호출 도중이든 답이 보인 뒤 서버를 닫는 도중이든 한 번이면 서버를 닫고 끝난다.
-신호 처리기는 루프가 기다리는 도중에도 주 스레드에서 돌지만 POSIX 의 루프는 그것으로 깨어나지
-않는다. asyncio 는 `add_signal_handler` 를 쓸 때만 신호의 깨움 서술자를 달고, 윈도우의 Proactor
-루프만 처음부터 단다(Python 3.12 `asyncio/unix_events.py`·`proactor_events.py`). 그래서 취소를
-`loop.call_soon_threadsafe` 로 루프에 맡겨 두 OS 에서 깨운다. 범위를 잡기 전에 눌렸으면 범위를 잡는
-자리가 곧바로 취소하고, 루프가 닫힌 뒤에 눌렸으면 닫을 것이 없어 그 자리에서 끝낸다. 범위의 취소는
-범위를 나갈 때까지 기다림마다 다시 들어와, 취소된 실행이 범위 안에서 보호 없이 기다리는
-정리(에이전트의 `finally` 안의 await)는 곧바로 끊긴다.
+처리기는 취소를 `loop.call_soon_threadsafe` 로 루프에 맡긴다. 처리기가 돈 뒤에 루프가 잠들어도 그
+취소가 루프를 깨운다. 범위를 잡기 전에 눌렸으면 범위를 잡는 자리가 곧바로 취소하고, 루프가 닫힌 뒤에
+눌렸으면 닫을 것이 없어 그 자리에서 끝낸다. 범위의 취소는 범위를 나갈 때까지 기다림마다 다시
+들어와, 취소된 실행이 범위 안에서 보호 없이 기다리는 정리(에이전트의 `finally` 안의 await)는
+곧바로 끊긴다.
+
+**신호는 루프가 언제 잠들든 깨운다.** 신호가 오면 먼저 도는 것은 인터프리터의 C 처리기이고, 그것은
+신호가 왔다는 표시만 남긴다. 위의 처리기는 주 스레드가 파이썬 코드로 돌아와야 돈다. 그래서 신호가
+루프가 잠들기(`epoll_wait`) 바로 앞에 오면 루프는 그대로 잠들고, 다른 일이 깨울 때까지 첫 번째도 두
+번째도 듣지 않는다(티켓 `.scratch/mcp-shutdown/issues/04-signal-wakes-sleeping-loop.md`). 이를
+막으려고 루프가 도는 동안 깨움 서술자(C 처리기가 신호마다 한 바이트를 쓰는 소켓,
+`signal.set_wakeup_fd`)를 단다(`_Wakeup`). asyncio 의 `add_signal_handler` 도 그것을 달지만 쓰지
+않는다. 처리기를 루프의 차례가 와야 불러, 루프가 다른 일로 바쁘면 두 번째가 곧바로 끝내지 못한다.
+윈도우의 Proactor 루프는 처음부터 달므로 그대로 둔다(Python 3.12
+`asyncio/unix_events.py`·`proactor_events.py`).
 
 **두 번째는 표준 에러에 다른 한 줄을 쓰고 정리 없이 곧바로 끝난다.** mcp 2.3.0 의 닫기가 닫는 도중의
 둘째 네이티브 취소에서 끝나지 않아서다(`.scratch/mcp-shutdown/spec.md` 의 "CLI의 Ctrl+C"). 곧바로
@@ -45,10 +53,11 @@ import contextlib
 import io
 import os
 import signal
+import socket
 import sys
 from collections.abc import Callable, Coroutine
-from types import FrameType
-from typing import NoReturn
+from types import FrameType, TracebackType
+from typing import NoReturn, Self
 
 import anyio
 
@@ -87,7 +96,8 @@ def _run_catching[T](
     presses = _Presses()
     previous = [(one, signal.signal(one, presses.on_signal)) for one in signals]
     try:
-        return asyncio.run(presses.guarded(main))
+        with _Wakeup() as wakeup:
+            return asyncio.run(presses.guarded(main, wakeup))
     finally:
         # 값이든 예외든 눌렸으면 여기서 끝난다. 처리기를 단 채 견준다. 되돌린 뒤라면 그 사이의
         # 둘째가 KeyboardInterrupt 의 추적을 찍는다.
@@ -102,6 +112,50 @@ class _Cancelled(Exception):
     중단의 꼴로 끝내므로 밖으로 나가지 않는다."""
 
 
+class _Wakeup:
+    """신호가 도는 루프를 깨우는 소켓 한 쌍. 나가면 들어오기 전의 깨움 서술자를 되돌린다.
+
+    러너가 루프를 닫는 동안(남은 태스크와 기본 실행기의 스레드를 기다린다)에도 두 번째가 들어야
+    하므로, 주 코루틴이 끝날 때가 아니라 `asyncio.run` 이 돌아온 뒤에 뗀다.
+
+    실행 안의 코드가 `loop.add_signal_handler` 를 썼다 떼면 asyncio 가 깨움 서술자를 비워 이 깨움도
+    사라진다. 이 저장소의 `src` 와 `plugins` 에는 그것을 쓰는 코드가 없다."""
+
+    def __init__(self) -> None:
+        self._previous = -1
+        self._sockets: tuple[socket.socket, ...] = ()
+
+    def __enter__(self) -> Self:
+        # 비워 두면 `attach` 가 본 것은 루프가 스스로 단 것이다.
+        self._previous = signal.set_wakeup_fd(-1)
+        return self
+
+    def attach(self, loop: asyncio.AbstractEventLoop) -> None:
+        """루프 안에서 부른다. 루프가 스스로 단 깨움 서술자(윈도우의 Proactor)가 있으면 그대로
+        둔다. 그 루프는 `add_reader` 도 받지 않는다."""
+        own = signal.set_wakeup_fd(-1)  # 묻기만 하는 함수가 없어 떼어 보고 안다
+        if own != -1:
+            signal.set_wakeup_fd(own)
+            return
+        receiver, sender = self._sockets = socket.socketpair()
+        for one in self._sockets:
+            one.settimeout(0)
+        # 온 바이트는 읽어 버린다. 남겨 두면 루프가 다시 잠들지 못한다.
+        loop.add_reader(receiver, receiver.recv, 4096)
+        # 깨우는 데는 한 바이트면 되므로 소켓이 차서 못 쓴 것은 알리지 않는다.
+        signal.set_wakeup_fd(sender.fileno(), warn_on_full_buffer=False)
+
+    def __exit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc: BaseException | None,
+        traceback: TracebackType | None,
+    ) -> None:
+        signal.set_wakeup_fd(self._previous)
+        for one in self._sockets:
+            one.close()
+
+
 class _Presses:
     """받는 신호의 처리기와 그것이 취소하는 범위."""
 
@@ -110,10 +164,14 @@ class _Presses:
         self._scope: anyio.CancelScope | None = None
         self._loop: asyncio.AbstractEventLoop | None = None
 
-    async def guarded[T](self, main: Callable[[], Coroutine[object, object, T]]) -> T:
+    async def guarded[T](
+        self, main: Callable[[], Coroutine[object, object, T]], wakeup: _Wakeup
+    ) -> T:
+        loop = asyncio.get_running_loop()
+        wakeup.attach(loop)
         with anyio.CancelScope() as scope:
             self._scope = scope
-            self._loop = asyncio.get_running_loop()
+            self._loop = loop
             if self.pressed:  # 범위를 잡기 전에 눌렸다
                 scope.cancel()
             return await main()
