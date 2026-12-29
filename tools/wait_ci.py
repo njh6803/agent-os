@@ -12,17 +12,15 @@ Bash 도구의 `run_in_background`로 띄운다. 그 도구는 띄운 명령이 
 
 CodeRabbit의 상태. 푸시마다 리뷰 없이 `success`와 설명 `Review skipped: …`를 먼저 달고,
 `@coderabbitai review`를 남기면 `pending`(`Review in progress`)을 거쳐 `success`의 `Review rate
-limited`(한도 초과, 리뷰 없음)나 `Review completed`로 끝난다. 롤업의 상태만 보면 셋 다 SUCCESS라
+limited`(한도 초과, 리뷰 없음)나 `Review completed`로 끝난다. 상태만 보면 셋 다 `success`라
 설명을 함께 읽는다. 시간과 빈도는 `.scratch/harness/probes/ci_wait/check_timing.py`와 그 README 행이
 원천이다.
 
 CodeRabbit은 2026-10-26 무렵부터 결과를 상태가 아니라 체크 런으로 내기도 한다. combined status는
 비고, 설명 자리에는 체크 런의 `output.title`이 온다. 건너뜀은 `skipped`와 `Review skipped: …`,
 한도는 `neutral`과 `Review rate limited`, 리뷰를 마치면 `success`와 `Finished`다(PR #489·#401·#405
-의 헤드에서 `gh api …/commits/<헤드>/check-runs`로 손으로 봤다, 대기열 499). 롤업의 CheckRun에는
-`output`이 없어 `fetch_pr`가 그 목록(`check_runs`)도 읽고, 제목이 비지 않은 체크 런은 제목을
-설명으로, `status`와 `conclusion`을 상태로 읽는다. 제목이 없어도 `status`가 `completed`가
-아니면 진행 중으로 읽는다. 롤업의 건너뜀과 목록의 진행 중이 함께 오면 통과로 읽히기 때문이다.
+의 헤드에서 `gh api …/commits/<헤드>/check-runs`로 손으로 봤다, 대기열 499). 제목이 비지 않은
+체크 런은 제목을 설명으로 읽는다.
 
 위의 `neutral` 체크 런 없이, 요청한 뒤 한도에 걸려도 체크 런 제목이 요청 전과 같은 `Review
 skipped: …`로 남을 때가 있다. 그때 한도는 PR의 CodeRabbit 요약 코멘트에 적힌다. 그 구간은
@@ -33,13 +31,17 @@ skipped: …`로 남을 때가 있다. 그때 한도는 PR의 CodeRabbit 요약 
 #742·#744·#755·#762·#764·#766·#771·#780·#787 요약 코멘트의 편집 이력을 `gh api graphql`의
 `userContentEdits`로 손으로 봤다).
 
-판정. `gh pr view <N> --json headRefOid,mergeable,statusCheckRollup`과 그 헤드의 combined
-status(`gh api repos/{owner}/{repo}/commits/<헤드>/status`, 맥락마다 마지막 상태와 설명), 그
-헤드의 체크 런 목록(`gh api repos/{owner}/{repo}/commits/<헤드>/check-runs?per_page=100`)을
-`interval`초마다 읽는다. gh와 git 호출 하나는 `CALL_TIMEOUT`초에서 끊고 실패로 센다. 멈춘 호출은
-돌아오지 않아 대기의 시간 제한에도 걸리지 않는다(PR 직전 버그 리뷰). StatusContext의 상태는
-설명과 같은 combined status에서 읽는다. 따로 읽은 롤업은 시각이 달라, 롤업의 건너뜀 SUCCESS와
-combined의 `Review in progress`가 함께 오면 통과로 읽힌다.
+판정. PR(`gh api repos/{owner}/{repo}/pulls/<N>`)에서 헤드와 충돌(`mergeable`)을 읽고, 그 헤드의
+combined status(`commits/<헤드>/status`, 맥락마다 마지막 상태와 설명)와 체크 런
+목록(`commits/<헤드>/check-runs`)에서 검사를 읽는다. 이것을 `interval`초마다 되풀이한다. 모두
+REST다. `gh pr view`와 `gh pr checks`가 쓰는 GraphQL은 클라우드 세션에서 HTTP 403이다
+(`.claude/rules/tools.md` 클라우드 항목). gh와 git 호출 하나는 `CALL_TIMEOUT`초에서 끊고 실패로
+센다. 멈춘 호출은 돌아오지 않아 대기의 시간 제한에도 걸리지 않는다(PR 직전 버그 리뷰). 목록이 한
+쪽(100개)을 넘으면 못 읽은 검사가 있어 이것도 실패로 센다. 체크 런은 다시 돌린 잡의 회차까지
+모두(`filter=all`) 읽어, check suite 와 이름이 같은 것 가운데 번호가 가장 큰 회차만 센다. 기본값
+`filter=latest`가 도는 새 회차와 끝난 옛 회차 가운데 어느 쪽을 내는지 재지 않아, 옛 초록을 읽을 수
+있는 길을 두지 않았다. 최근 PR 헤드 121개(회차가 여럿인 것 57개, 가장 긴 목록 40개)에서 고른 것이
+`filter=latest`의 것과 모두 같았다(2026-12-29 손으로 봤다. 모두 끝난 뒤의 목록이다).
 - PR 헤드가 로컬 `HEAD`(`--head`로 바꾼다)와 다르면 기다린다. 푸시 직후에는 PR이 옛 헤드를
   가리켜, 옛 헤드의 초록을 보고 끝나면 초록 착시다. 처음부터 다른 채 `head_grace`초가 지나면
   기다릴 수 없다고 끝나고(푸시하지 않았거나 다른 커밋을 푸시했다), 같다가 바뀌면 새 푸시라 곧바로
@@ -50,7 +52,7 @@ combined의 `Review in progress`가 함께 오면 통과로 읽힌다.
 - 나머지가 다 끝났는데 대기를 띄운 지 `request_grace`초(90)가 지나도 건너뜀 상태가 남았으면 더
   기다리지 않는다. 요청이 닿아 `Review in progress`가 되기까지 수십 초가 걸려(같은 프로브), 요청하고
   곧바로 다시 띄운 대기의 첫 조회는 아직 건너뜀을 볼 수 있다. `verify`는 needs가 끝난 뒤에야
-  롤업에 나타났다(PR #223에서 `gh pr checks`로 손으로 봤다).
+  목록에 나타났다(PR #223에서 `gh pr checks`로 손으로 봤다).
 - 그때 건너뜀이 CodeRabbit뿐이면 PR 코멘트를 모든 쪽까지 읽는다(`fetch_comments`,
   `coderabbit_request`). 이 헤드의 요청은 봇이 아닌 사람의 코멘트가 `REVIEW_REQUESTS`로 시작하고
   그 헤드의 건너뜀이 생긴 때와 같거나 늦은 것이다. 요청이 없으면 `리뷰가 요청되지 않았다`로
@@ -65,12 +67,14 @@ combined의 `Review in progress`가 함께 오면 통과로 읽힌다.
   끝난 검사가 있어도 main을 합쳐야 병합할 수 있다.
 - 끝난 검사의 결과가 `PASSING`이면 통과, 그 밖은 실패다. 같은 이름이 둘이면 끝나지 않은 쪽,
   다음으로 실패한 쪽을 든다. 예외는 새 실행에 밀려 취소된 검사다. 같은 워크플로의 같은 이름이 더
-  늦게 시작했으면 앞의 `CANCELLED`는 세지 않는다. 다른 결과는 뒤에 성공이 있어도 센다. 출시 PR은
+  늦게 시작했으면 앞의 `CANCELLED`는 세지 않는다. 체크 런에는 워크플로 이름이 없어, 취소된 것이
+  있을 때만 그 헤드의 워크플로 실행(`actions/runs?head_sha=<헤드>`)을 더 읽어 `check_suite_id`로
+  잇는다. 다른 결과는 뒤에 성공이 있어도 센다. 출시 PR은
   같은 헤드에 `ci`의 push 실행과 pull_request 실행이 함께 남아, 마지막 것만 보면 한쪽의 실패가
   가려진다.
 - 또 하나의 예외는 계정 한도로 빨간 claude-review다. 그 실행은 리뷰를 시작하지 못하고 끝나, 그
   빨강은 지적이 아니라 리뷰 없음이다(`docs/constitution/operations.md` 리뷰 파이프라인 3, 대기열
-  327). claude-review가 빨가면 롤업의 `detailsUrl`에서 잡 번호를 꺼내
+  327). claude-review가 빨가면 체크 런의 `details_url`에서 잡 번호를 꺼내
   `gh run view --job <잡> --log`를 잡마다 한 번 읽는다. 결과 블록(`"type": "result"`)이
   `"is_error": true`, `"terminal_reason": "api_error"`이고 `result`가 `LIMIT_PREFIX`로 시작하면
   실패로 세지 않는다. 그러면 위의 갈래대로 CodeRabbit과 나머지 검사를 마저 기다리고, 통과 줄 끝에
@@ -107,8 +111,11 @@ combined의 `Review in progress`가 함께 오면 통과로 읽힌다.
 - 파일 수 한도(`Review skipped: … files exceed the limit …`)의 체크 런 모양. 보지 못했다. 제목이
   `Review skipped`로 시작하면 요청 전의 건너뜀과 같이 읽혀, 이 도구는 다시 요청하라고 끝낸다
   (대기열 374는 만료됐고 이 변경이 고치지 않았다).
-- 체크 런 목록의 쪽. 한 번에 100개까지만 읽는다. 그 헤드의 검사는 열 개 안팎이다.
-- 충돌은 한 번의 조회로 판정한다. 충돌을 풀고 푸시한 직후의 조회가 옛 헤드 기준의 `CONFLICTING`을
+- 한 실행 안의 이름이 같은 서로 다른 잡. 회차로 보고 번호가 큰 것만 세어, 앞의 실패를 놓친다. 이
+  저장소의 워크플로에는 잡의 `name:`과 `matrix`가 없어 이름이 겹치지 않는다.
+- GitHub이 아직 셈하지 않은 충돌. `mergeable`이 null이면 충돌이 아닌 것으로 본다. 기다리는 중이면
+  다음 조회가 다시 읽지만, 검사가 이미 다 끝났으면 그 조회에서 통과로 끝난다.
+- 충돌은 한 번의 조회로 판정한다. 충돌을 풀고 푸시한 직후의 조회가 옛 헤드 기준의 충돌을
   읽는지는 재지 않았다. 틀리면 대기를 한 번 더 띄운다.
 - 리뷰 코멘트의 내용. 끝났다는 것만 알리고, 코멘트는 깨어난 세션이 읽는다
   (`docs/constitution/operations.md` 리뷰 파이프라인 3).
@@ -117,13 +124,12 @@ combined의 `Review in progress`가 함께 오면 통과로 읽힌다.
   것뿐이다.
 - 결과 블록 밖의 한도 문구. Claude가 읽은 파일이나 다른 단계의 출력에만 그 문구가 있으면 실패로
   센다.
-- 클라우드 세션의 `gh run view`. 거기서 돌려 본 기록이 없다(`.claude/rules/tools.md` 클라우드
-  항목). 실패하면 가르지 못한 것이라 claude-review를 실패로 세어, 이 변경 전과 같이 끝난다.
-- 같은 이름의 재실행. 실패 뒤 다시 돌아 통과한 검사가 옛 실패와 함께 남으면 실패로 든다.
-- 같은 초에 시작한 취소와 새 실행, 새 실행이 롤업에 나타나기 전의 조회. 취소를 실패로 센다.
-- 밀리지 않은 취소. 롤업의 CheckRun에는 이벤트 칸이 없어, 출시 PR의 push 실행과 pull_request
-  실행처럼 같은 워크플로의 같은 이름이 나란히 돌다 먼저 시작한 쪽이 취소된 것도 밀린 것으로
-  본다. 뒤에 시작한 것이 건너뜀(`SKIPPED`)이어도 같다.
+- 같은 이름의 새 실행. 실패한 실행과 뒤에 새로 선 실행의 통과가 함께 남으면 실패로 든다.
+- 같은 초에 시작한 취소와 새 실행, 새 실행이 목록에 나타나기 전의 조회, 워크플로 실행 목록에 없는
+  취소. 취소를 실패로 센다.
+- 밀리지 않은 취소. 이벤트는 가르지 않아, 출시 PR의 push 실행과 pull_request 실행처럼 같은
+  워크플로의 같은 이름이 나란히 돌다 먼저 시작한 쪽이 취소된 것도 밀린 것으로 본다. 뒤에 시작한
+  것이 건너뜀(`SKIPPED`)이어도 같다.
 - 세션이 꺼진 뒤의 완료. 대기는 그 세션의 백그라운드 작업이다. 세션을 닫은 뒤 대기가 어떻게
   되는지는 재지 않았다.
 
@@ -149,8 +155,6 @@ type Json = dict[str, Json] | list[Json] | str | int | float | bool | None
 
 EXPECTED = ("verify", "claude-review", "CodeRabbit")
 PASSING = frozenset({"SUCCESS", "NEUTRAL", "SKIPPED"})
-# StatusContext 의 끝나지 않은 상태. CheckRun 은 status 가 COMPLETED 인지로 본다.
-PENDING_STATES = frozenset({"PENDING", "EXPECTED"})
 # 리뷰를 요청받기 전의 CodeRabbit 상태 설명. 상태는 SUCCESS 라 결과만 보면 끝난 것으로 읽힌다.
 UNREQUESTED_PREFIX = "Review skipped"
 # 외부 명령(gh, git) 하나의 시간 제한(초). 멈춘 호출은 돌아오지 않아 대기의 시간 제한에도 걸리지
@@ -197,9 +201,9 @@ class FetchError(Exception):
 class Snapshot:
     """한 번 읽은 PR.
 
-    checks 는 이름에서 결과로 가고, 끝나지 않은 검사는 None 이다. notes 는 StatusContext 의
-    이름에서 마지막 상태의 설명으로, 제목이 있는 CheckRun 은 이름에서 `output.title` 로 간다.
-    failed_jobs 는 CheckRun 의 이름에서, 끝나서 빨간 그 이름의 실행마다 `detailsUrl` 의 잡
+    checks 는 이름에서 결과로 가고, 끝나지 않은 검사는 None 이다. notes 는 상태의 이름에서 그
+    설명으로, 제목이 있는 체크 런은 이름에서 `output.title` 로 간다.
+    failed_jobs 는 체크 런의 이름에서, 끝나서 빨간 그 이름의 실행마다 `details_url` 의 잡
     번호(주소가 없으면 None)로 간다. since 는 notes 의 이름에서 그 설명을 단 때(체크 런의
     `started_at`, 상태의 `created_at`)로 간다.
     """
@@ -235,15 +239,14 @@ def _text(value: Json) -> str:
     return value if isinstance(value, str) else ""
 
 
-def _result(check: dict[str, Json]) -> tuple[str, str | None]:
-    if _text(check.get("__typename")) == "StatusContext":
-        state = _text(check.get("state"))
-        return _text(check.get("context")), None if state in PENDING_STATES else state
-    # 진행 중인 CheckRun 의 completedAt 은 비지 않고 0001-01-01T00:00:00Z 라 보지 않는다.
-    name = _text(check.get("name"))
-    if _text(check.get("status")) != "COMPLETED":
-        return name, None
-    return name, _text(check.get("conclusion")) or "UNKNOWN"
+def _objects(value: Json) -> list[dict[str, Json]]:
+    return [item for item in value if isinstance(item, dict)] if isinstance(value, list) else []
+
+
+def _run_result(run: dict[str, Json]) -> str | None:
+    if _text(run.get("status")) != "completed":
+        return None
+    return _text(run.get("conclusion")).upper() or "UNKNOWN"
 
 
 def _worse(left: str | None, right: str | None) -> str | None:
@@ -252,77 +255,95 @@ def _worse(left: str | None, right: str | None) -> str | None:
     return right if left in PASSING else left
 
 
-def _run_key(check: dict[str, Json]) -> tuple[str, str]:
-    return _text(check.get("workflowName")), _text(check.get("name"))
+def _suite(run: dict[str, Json]) -> int | None:
+    suite = run.get("check_suite")
+    number = suite.get("id") if isinstance(suite, dict) else None
+    return number if isinstance(number, int) else None
 
 
-def _without_superseded(rollup: Json) -> list[dict[str, Json]]:
-    """롤업에서 새 실행에 밀려 취소된 CheckRun 을 뺀다.
+def _last_attempts(check_runs: Json) -> list[dict[str, Json]]:
+    """다시 돌린 잡의 마지막 회차만 남긴다. 회차끼리는 check suite 와 이름이 같고 뒤의 것이 번호가
+    크다. 번호나 check suite 를 모르는 것은 빼지 않는다."""
+    unknown: list[dict[str, Json]] = []
+    last: dict[tuple[int, str], tuple[int, dict[str, Json]]] = {}
+    for run in _objects(check_runs):
+        suite, number = _suite(run), run.get("id")
+        if suite is None or not isinstance(number, int):
+            unknown.append(run)
+            continue
+        key = (suite, _text(run.get("name")))
+        if key not in last or number > last[key][0]:
+            last[key] = (number, run)
+    return [*unknown, *(run for _, run in last.values())]
 
-    같은 워크플로의 같은 이름이 더 늦게 시작했으면 앞의 `CANCELLED` 는 밀린 것이다.
+
+def _without_superseded(
+    check_runs: Sequence[dict[str, Json]], workflow_runs: Json
+) -> list[dict[str, Json]]:
+    """새 실행에 밀려 취소된 체크 런을 뺀다.
+
+    같은 워크플로의 같은 이름이 더 늦게 시작했으면 앞의 취소는 밀린 것이다. 체크 런에는 워크플로
+    이름이 없어, 워크플로 실행의 `check_suite_id` 로 잇는다. 잇지 못한 취소는 빼지 않는다.
     """
-    entries = rollup if isinstance(rollup, list) else []
-    checks = [check for check in entries if isinstance(check, dict)]
+    workflows: dict[int | None, str] = {}
+    for workflow_run in _objects(workflow_runs):
+        suite = workflow_run.get("check_suite_id")
+        if isinstance(suite, int):
+            workflows[suite] = _text(workflow_run.get("name"))
     latest: dict[tuple[str, str], str] = {}
-    for check in checks:
-        key = _run_key(check)
-        latest[key] = max(latest.get(key, ""), _text(check.get("startedAt")))
+    keyed: list[tuple[dict[str, Json], tuple[str, str] | None]] = []
+    for run in check_runs:
+        workflow = workflows.get(_suite(run))
+        key = (workflow, _text(run.get("name"))) if workflow else None
+        keyed.append((run, key))
+        if key is not None:
+            latest[key] = max(latest.get(key, ""), _text(run.get("started_at")))
     return [
-        check
-        for check in checks
-        if _text(check.get("conclusion")) != "CANCELLED"
-        or _text(check.get("startedAt")) >= latest[_run_key(check)]
+        run
+        for run, key in keyed
+        if _run_result(run) != "CANCELLED"
+        or key is None
+        or _text(run.get("started_at")) >= latest[key]
     ]
 
 
 def parse_snapshot(payload: Json) -> Snapshot:
-    """`fetch_pr` 의 출력(PR 의 세 칸, 그 헤드의 `statuses` 와 `check_runs`)을 읽는다."""
+    """`fetch_pr` 의 출력(PR 과, 그 헤드의 `statuses`·`check_runs`·`workflow_runs`)을 읽는다."""
     if not isinstance(payload, dict):
         raise FetchError(f"PR 응답이 객체가 아니다: {payload!r}")
     checks: dict[str, str | None] = {}
     failed_jobs: dict[str, tuple[str | None, ...]] = {}
-    for check in _without_superseded(payload.get("statusCheckRollup")):
-        name, result = _result(check)
-        checks[name] = _worse(checks[name], result) if name in checks else result
-        if result is not None and result not in PASSING:
-            job = JOB_URL.search(_text(check.get("detailsUrl")))
-            failed_jobs[name] = (*failed_jobs.get(name, ()), job.group(1) if job else None)
     notes: dict[str, str] = {}
     since: dict[str, str] = {}
-    # CodeRabbit 은 결과를 체크 런의 `output.title` 로 내기도 한다. 롤업의 CheckRun 에는 제목이
-    # 없어 헤드의 check-runs 에서 읽는다. 상태도 그 목록에서 읽는다. 롤업은 따로 읽어 시각이
-    # 달라, 롤업의 건너뜀 SKIPPED 와 목록의 진행 중이 함께 오면 통과로 읽힌다. 제목이 없는 체크
-    # 런(GitHub Actions 의 것)은 끝난 것이면 롤업의 것을 그대로 두고, 끝나지 않았으면 제목이 있든
-    # 없든 진행 중으로 읽는다.
-    listed = payload.get("check_runs")
-    for run in listed if isinstance(listed, list) else []:
-        if not isinstance(run, dict):
-            continue
+
+    def add(name: str, result: str | None) -> None:
+        checks[name] = _worse(checks[name], result) if name in checks else result
+
+    last_attempts = _last_attempts(payload.get("check_runs"))
+    for run in _without_superseded(last_attempts, payload.get("workflow_runs")):
+        name = _text(run.get("name"))
+        result = _run_result(run)
+        add(name, result)
+        if result is not None and result not in PASSING:
+            job = JOB_URL.search(_text(run.get("details_url")))
+            failed_jobs[name] = (*failed_jobs.get(name, ()), job.group(1) if job else None)
+        # CodeRabbit 은 결과를 `output.title` 로 내기도 한다. GitHub Actions 의 것은 제목이 없다.
         output = run.get("output")
         title = _text(output.get("title")).strip() if isinstance(output, dict) else ""
-        name = _text(run.get("name"))
-        completed = _text(run.get("status")) == "completed"
         if title:
             notes[name] = title
             since[name] = _text(run.get("started_at"))
-        elif completed:
-            continue
-        checks[name] = (_text(run.get("conclusion")).upper() or "UNKNOWN") if completed else None
-    # StatusContext 의 상태는 설명과 같은 combined status 에서 읽는다. 롤업은 따로 읽어 시각이
-    # 달라, 롤업의 건너뜀 SUCCESS 와 combined 의 Review in progress 가 함께 오면 통과로 읽힌다.
-    statuses = payload.get("statuses")
-    for status in statuses if isinstance(statuses, list) else []:
-        if not isinstance(status, dict):
-            continue
+    for status in _objects(payload.get("statuses")):
         name = _text(status.get("context"))
         state = _text(status.get("state")).upper()
         notes[name] = _text(status.get("description"))
         since[name] = _text(status.get("created_at"))
-        if state:
-            checks[name] = None if state in PENDING_STATES else state
+        add(name, None if state == "PENDING" else state or "UNKNOWN")
+    head = payload.get("head")
     return Snapshot(
-        head=_text(payload.get("headRefOid")),
-        conflicting=payload.get("mergeable") == "CONFLICTING",
+        head=_text(head.get("sha")) if isinstance(head, dict) else "",
+        # null 은 GitHub 이 아직 셈하는 중이라 충돌이 아니다.
+        conflicting=payload.get("mergeable") is False,
         checks=checks,
         notes=notes,
         failed_jobs=failed_jobs,
@@ -519,7 +540,8 @@ def _settle(
     return EXIT_TIMED_OUT, [
         *lines,
         f"끝: 시간 초과 {minutes:.0f}분. 남은 것 {', '.join(waiting)}. "
-        "`gh pr checks` 로 멈춘 잡인지 보고 사람에게 알린다",
+        f"`gh api repos/{{owner}}/{{repo}}/commits/{snapshot.head}/check-runs?per_page=100` 로 "
+        "멈춘 잡인지 보고 사람에게 알린다",
     ]
 
 
@@ -562,7 +584,7 @@ class ReviewLimits:
         limit = ""
         for job in jobs:
             if job is None:
-                return Review(Outcome.UNCLEAR, "롤업에 잡 주소(detailsUrl)가 없다")
+                return Review(Outcome.UNCLEAR, "체크 런에 잡 주소(details_url)가 없다")
             if job in self._unclear:
                 return Review(Outcome.UNCLEAR, self._unclear[job])
             if job not in self._known:
@@ -681,22 +703,42 @@ def _gh(*args: str) -> Json:
     return payload
 
 
+def _listed(payload: Json, key: str) -> list[Json]:
+    """목록 응답의 `key` 칸. 한 쪽에 다 오지 않았으면 못 읽은 검사가 있어 FetchError 다."""
+    listed = payload.get(key) if isinstance(payload, dict) else None
+    if not isinstance(payload, dict) or not isinstance(listed, list):
+        raise FetchError(f"응답에 {key} 목록이 없다")
+    total = payload.get("total_count")
+    if isinstance(total, int) and total > len(listed):
+        raise FetchError(f"{key} {total}개 가운데 {len(listed)}개만 읽었다")
+    return listed
+
+
 def fetch_pr(number: str) -> Json:
-    """PR 의 세 칸에 그 헤드의 combined status 의 `statuses` 와 `check_runs` 를 붙여 낸다."""
-    pr = _gh("pr", "view", number, "--json", "headRefOid,mergeable,statusCheckRollup")
-    if not isinstance(pr, dict):
-        raise FetchError(f"PR 응답이 객체가 아니다: {pr!r}")
-    head = _text(pr.get("headRefOid"))
-    commit = f"repos/{{owner}}/{{repo}}/commits/{head}"
-    combined = _gh("api", f"{commit}/status")
-    statuses = combined.get("statuses") if isinstance(combined, dict) else None
-    # 한 쪽에 100개를 넘는 검사는 없다고 본다. 롤업의 검사 이름이 열 안팎이다.
-    runs = _gh("api", f"{commit}/check-runs?per_page=100")
-    check_runs = runs.get("check_runs") if isinstance(runs, dict) else None
+    """PR 에 그 헤드의 `statuses`, `check_runs`, `workflow_runs` 를 붙여 낸다.
+
+    `workflow_runs` 는 취소된 체크 런이 있을 때만 읽는다. 체크 런보다 먼저 읽으면 그 사이에 선 새
+    실행의 워크플로를 모른다.
+    """
+    repo = "repos/{owner}/{repo}"
+    pull = _gh("api", f"{repo}/pulls/{number}")
+    head = pull.get("head") if isinstance(pull, dict) else None
+    sha = _text(head.get("sha")) if isinstance(head, dict) else ""
+    if not isinstance(pull, dict) or not sha:
+        raise FetchError("PR 응답에 헤드 커밋이 없다")
+    statuses = _listed(_gh("api", f"{repo}/commits/{sha}/status?per_page=100"), "statuses")
+    every_attempt = f"{repo}/commits/{sha}/check-runs?filter=all&per_page=100"
+    check_runs = _listed(_gh("api", every_attempt), "check_runs")
+    workflow_runs: list[Json] = []
+    if any(_run_result(run) == "CANCELLED" for run in _objects(check_runs)):
+        runs = _gh("api", f"{repo}/actions/runs?head_sha={sha}&per_page=100")
+        workflow_runs = _listed(runs, "workflow_runs")
     return {
-        **pr,
-        "statuses": statuses if isinstance(statuses, list) else [],
-        "check_runs": check_runs if isinstance(check_runs, list) else [],
+        "head": head,
+        "mergeable": pull.get("mergeable"),
+        "statuses": statuses,
+        "check_runs": check_runs,
+        "workflow_runs": workflow_runs,
     }
 
 
