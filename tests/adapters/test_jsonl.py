@@ -1114,7 +1114,7 @@ def test_대화_목록이_진짜_트레이스_디렉터리의_이어_가기_고�
         agent=AgentName("calc"),
         first_request="처음 질문",
         requesting_account="kim",
-        principal=Principal("p-first"),
+        principal=Principal("p-second"),
         run_count=2,
         last_started_at=TS + timedelta(minutes=5),
         last_at=last_at,

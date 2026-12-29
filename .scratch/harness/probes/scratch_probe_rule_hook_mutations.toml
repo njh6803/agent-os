@@ -230,8 +230,8 @@ expect = "red"
 expect_output = ["FAILED tests/tools/test_hook_scratch_probe_rule.py::test_Edit_는_고쳐진_디스크의_파일을_읽는다"]
 [[mutation.edit]]
 file = "tools/hook_scratch_probe_rule.py"
-old = '''        text = read_file(path)'''
-new = '''        text = ""'''
+old = '''        return read_file(path)'''
+new = '''        return ""'''
 
 [[mutation]]
 name = "스크래치패드 스크립트에도 Rounds 알림을 낸다"
@@ -242,10 +242,12 @@ expect_output = ["FAILED tests/tools/test_hook_scratch_probe_rule.py::test_스�
 file = "tools/hook_scratch_probe_rule.py"
 old = '''    if path is None or not is_repo_probe(path):
         return None
-    tool_input'''
+    text = _probe_text(payload, path, read_file)
+    if text is not None and uses_rounds(text):'''
 new = '''    if path is None or not (is_repo_probe(path) or is_scratch_script(path)):
         return None
-    tool_input'''
+    text = _probe_text(payload, path, read_file)
+    if text is not None and uses_rounds(text):'''
 
 [[mutation]]
 name = "Rounds 알림의 표지를 스크래치패드 알림과 같이 쓴다"
@@ -276,6 +278,170 @@ expect_output = ["FAILED tests/tools/test_hook_scratch_probe_rule.py::test_알�
 file = "tools/hook_scratch_probe_rule.py"
 old = '''표지를 본 뒤 `mark` 를 부르면'''
 new = '''표지를 본 뒤 표시하면'''
+
+# --- 조건 없는 measured=True(대기열 probe-round-marked-measured-unconditionally) ---
+
+[[mutation]]
+name = "if 갈래도 조건 없는 자리로 본다"
+tests = ["tests/tools/test_hook_scratch_probe_rule.py"]
+expect = "red"
+expect_output = ["FAILED tests/tools/test_hook_scratch_probe_rule.py::test_갈래_안의_표지는_조건을_거친_것이다[if]"]
+[[mutation.edit]]
+file = "tools/hook_scratch_probe_rule.py"
+old = '''        elif isinstance(statement, (ast.For, ast.AsyncFor, ast.While)):'''
+new = '''        elif isinstance(statement, (ast.For, ast.AsyncFor, ast.While, ast.If)):'''
+
+[[mutation]]
+name = "except 갈래도 조건 없는 자리로 본다"
+tests = ["tests/tools/test_hook_scratch_probe_rule.py"]
+expect = "red"
+expect_output = ["FAILED tests/tools/test_hook_scratch_probe_rule.py::test_갈래_안의_표지는_조건을_거친_것이다[except]"]
+[[mutation.edit]]
+file = "tools/hook_scratch_probe_rule.py"
+old = '''            for part in (statement.body, statement.finalbody):'''
+new = '''            parts = [statement.body, statement.finalbody]
+            for part in parts + [handler.body for handler in statement.handlers]:'''
+
+[[mutation]]
+name = "try 의 else 도 조건 없는 자리로 본다"
+tests = ["tests/tools/test_hook_scratch_probe_rule.py"]
+expect = "red"
+expect_output = ["FAILED tests/tools/test_hook_scratch_probe_rule.py::test_갈래_안의_표지는_조건을_거친_것이다[try-else]"]
+[[mutation.edit]]
+file = "tools/hook_scratch_probe_rule.py"
+old = '''            for part in (statement.body, statement.finalbody):'''
+new = '''            for part in (statement.body, statement.orelse, statement.finalbody):'''
+
+[[mutation]]
+name = "루프의 else 에 든 continue 도 안쪽 루프 것으로 본다"
+tests = ["tests/tools/test_hook_scratch_probe_rule.py"]
+expect = "red"
+expect_output = ["FAILED tests/tools/test_hook_scratch_probe_rule.py::test_루프의_else_에_든_continue_는_회차를_빠져나간다"]
+[[mutation.edit]]
+file = "tools/hook_scratch_probe_rule.py"
+old = '''            _leaves(child, in_loop=in_loop, jumps=jumps) for child in statement.orelse'''
+new = '''            _leaves(child, in_loop=True, jumps=jumps) for child in statement.orelse'''
+
+[[mutation]]
+name = "루프의 else 를 break 와 상관없이 조건 없는 자리로 본다"
+tests = ["tests/tools/test_hook_scratch_probe_rule.py"]
+expect = "red"
+expect_output = ["FAILED tests/tools/test_hook_scratch_probe_rule.py::test_break_나_return_이_몸통에_든_루프의_else_는_조건을_거친_것이다"]
+[[mutation.edit]]
+file = "tools/hook_scratch_probe_rule.py"
+old = '''            if not any(_leaves(child, jumps=(ast.Break,)) for child in statement.body):'''
+new = '''            if statement.body:'''
+
+[[mutation]]
+name = "continue 도 루프의 else 를 건너뛴다고 본다"
+tests = ["tests/tools/test_hook_scratch_probe_rule.py"]
+expect = "red"
+expect_output = ["FAILED tests/tools/test_hook_scratch_probe_rule.py::test_continue_나_안쪽_루프의_break_만_든_루프의_else_는_조건이_아니다"]
+[[mutation.edit]]
+file = "tools/hook_scratch_probe_rule.py"
+old = '''            if not any(_leaves(child, jumps=(ast.Break,)) for child in statement.body):'''
+new = '''            if not any(_leaves(child) for child in statement.body):'''
+
+[[mutation]]
+name = "클래스 몸통의 단언을 보지 않는다"
+tests = ["tests/tools/test_hook_scratch_probe_rule.py"]
+expect = "red"
+expect_output = ["FAILED tests/tools/test_hook_scratch_probe_rule.py::test_블록_안_클래스_몸통의_단언은_블록의_단언이다"]
+[[mutation.edit]]
+file = "tools/hook_scratch_probe_rule.py"
+old = '''(ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda))'''
+new = '''(ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.Lambda))'''
+
+[[mutation]]
+name = "앞에서 빠지는 갈래를 보지 않는다"
+tests = ["tests/tools/test_hook_scratch_probe_rule.py"]
+expect = "red"
+expect_output = ["FAILED tests/tools/test_hook_scratch_probe_rule.py::test_앞에서_빠지는_갈래가_있으면_지나간다[return]"]
+[[mutation.edit]]
+file = "tools/hook_scratch_probe_rule.py"
+old = '''        if _leaves(statement):
+            return'''
+new = '''        _leaves(statement)'''
+
+[[mutation]]
+name = "안쪽 루프의 continue 도 빠지는 갈래로 센다"
+tests = ["tests/tools/test_hook_scratch_probe_rule.py"]
+expect = "red"
+expect_output = ["FAILED tests/tools/test_hook_scratch_probe_rule.py::test_안쪽_루프의_continue_는_회차를_빠져나가지_않는다"]
+[[mutation.edit]]
+file = "tools/hook_scratch_probe_rule.py"
+old = '''        return not in_loop'''
+new = '''        return True'''
+
+[[mutation]]
+name = "블록의 assert 를 보지 않는다"
+tests = ["tests/tools/test_hook_scratch_probe_rule.py"]
+expect = "red"
+expect_output = ["FAILED tests/tools/test_hook_scratch_probe_rule.py::test_블록에_단언이_있으면_지나간다"]
+[[mutation.edit]]
+file = "tools/hook_scratch_probe_rule.py"
+old = '''(ast.Assert, ast.Raise)'''
+new = '''ast.Raise'''
+
+[[mutation]]
+name = "안에서 정의한 함수의 단언도 블록의 단언으로 센다"
+tests = ["tests/tools/test_hook_scratch_probe_rule.py"]
+expect = "red"
+expect_output = ["FAILED tests/tools/test_hook_scratch_probe_rule.py::test_안에서_정의한_함수의_단언은_블록의_단언이_아니다"]
+[[mutation.edit]]
+file = "tools/hook_scratch_probe_rule.py"
+old = '''            if not isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda))'''
+new = '''            if isinstance(child, ast.AST)'''
+
+[[mutation]]
+name = "measured 의 값을 보지 않는다"
+tests = ["tests/tools/test_hook_scratch_probe_rule.py"]
+expect = "red"
+expect_output = ["FAILED tests/tools/test_hook_scratch_probe_rule.py::test_measured_가_표지이거나_다른_이름의_mark_면_지나간다[false]"]
+[[mutation.edit]]
+file = "tools/hook_scratch_probe_rule.py"
+old = '''            and keyword.value.value is True'''
+new = '''            and keyword.value.value is not None'''
+
+[[mutation]]
+name = "mark 를 받는 이름을 보지 않는다"
+tests = ["tests/tools/test_hook_scratch_probe_rule.py"]
+expect = "red"
+expect_output = ["FAILED tests/tools/test_hook_scratch_probe_rule.py::test_measured_가_표지이거나_다른_이름의_mark_면_지나간다[other-name]"]
+[[mutation.edit]]
+file = "tools/hook_scratch_probe_rule.py"
+old = '''        and call.func.value.id == name'''
+new = '''        and bool(name)'''
+
+[[mutation]]
+name = "조건 없는 표지의 알림을 세션마다 한 번으로 한다"
+tests = ["tests/tools/test_hook_scratch_probe_rule.py"]
+expect = "red"
+expect_output = ["FAILED tests/tools/test_hook_scratch_probe_rule.py::test_main_은_조건_없는_표지를_파일마다_한_번_알린다"]
+[[mutation.edit]]
+file = "tools/hook_scratch_probe_rule.py"
+old = '''        return f"{_UNGUARDED_KIND}:{path}", unguarded'''
+new = '''        return _UNGUARDED_KIND if path else "", unguarded'''
+
+[[mutation]]
+name = "경로의 대소문자를 접지 않는다"
+tests = ["tests/tools/test_hook_scratch_probe_rule.py"]
+expect = "red"
+expect_output = ["FAILED tests/tools/test_hook_scratch_probe_rule.py::test_경로의_구분자와_대소문자가_달라도_같은_파일이다"]
+[[mutation.edit]]
+file = "tools/hook_scratch_probe_rule.py"
+old = '''        path = _SPLIT.sub("/", _edited_path(payload) or "").casefold()'''
+new = '''        path = _SPLIT.sub("/", _edited_path(payload) or "")'''
+
+[[mutation]]
+name = "알림에서 줄 번호를 뺀다"
+tests = ["tests/tools/test_hook_scratch_probe_rule.py"]
+expect = "red"
+expect_output = ["FAILED tests/tools/test_hook_scratch_probe_rule.py::test_조건_없는_표지를_든_프로브를_쓰면_줄_번호와_첫_항목을_알린다"]
+[[mutation.edit]]
+file = "tools/hook_scratch_probe_rule.py"
+old = '''"{lead}({lines}행). 회차 블록 안에서'''
+new = '''"{lead}. 회차 블록 안에서'''
 
 [[mutation]]
 name = "대조군: 알림 끝 낱말을 바꾼다"

@@ -527,6 +527,19 @@ expect = "silent"
 note = "Rounds 를 가져온 저장소 프로브"
 payload = { tool_name = "Write", tool_input = { file_path = "C:\\project\\agent\\.scratch\\harness\\probes\\headless_flags.py", content = "from tools.probe_kit import Rounds\nrounds = Rounds()\n" } }
 
+[[case]]
+hook = "hook_scratch_probe_rule.py"
+expect = "context"
+note = "release-image netns 프로브의 꼴: 도우미 `case` 블록에서 양성 대조를 조건 없이 measured=True 로 센다(up 이 실패한 회차도 측정으로 셀 수 있다)"
+contains = ["4행", "measured", ".claude/rules/probes.md"]
+payload = { tool_name = "Write", tool_input = { file_path = "C:\\project\\agent\\.scratch\\release-image\\probes\\netns\\run.py", content = "from tools.probe_kit import Rounds\nwith case(ctx.rounds, \"2 양성 대조: app-open 을 호스트에서 발행 포트로\") as current:\n    text = reach_text(open_host, open_seen, reached=reach_open(open_host))\n    current.mark(measured=True, result=text)\n" } }
+
+[[case]]
+hook = "hook_scratch_probe_rule.py"
+expect = "silent"
+note = "같은 자리의 지금 꼴: 배치가 섰다는 표지를 measured 에 건다"
+payload = { tool_name = "Write", tool_input = { file_path = "C:\\project\\agent\\.scratch\\release-image\\probes\\netns\\run.py", content = "from tools.probe_kit import Rounds\nwith case(ctx.rounds, \"2 양성 대조: app-open 을 호스트에서 발행 포트로\") as current:\n    stood = up.code == 0 and opened is not None and opened.running\n    current.mark(measured=stood, result=text)\n" } }
+
 # --- hook_scratch_probe_reread (PreToolUse Write|Edit) ---
 # 상태는 대화 기록에서 읽는다. 기록은 러너가 짓는 자리표시자다(스크래치패드 스크립트를 Write 로 한 번 쓴 기록, 그 뒤 probes.md 를 Read 로 연 기록).
 [[case]]
