@@ -248,9 +248,10 @@ class RunRecord:
 class ConversationLine:
     """대화 목록의 한 줄. 이어 가기로 이어진 실행들 가운데 갈라진 끝 하나를 대표한다.
 
-    `last_run`·`status`·`agent`·`last_started_at`·`last_at` 은 끝 실행의 것이고 `first_request`·
-    `requesting_account`·`principal` 은 끝에서 거슬러 올라 닿은 첫 실행의 것이다. `run_count` 는
-    그 사이에 읽은 실행의 수이고 `complete` 는 첫 실행이 대화의 처음(앞 실행이 없는 실행)인지다.
+    `last_run`·`status`·`agent`·`principal`·`last_started_at`·`last_at` 은 끝 실행의 것이고
+    `first_request`·`requesting_account` 는 끝에서 거슬러 올라 닿은 첫 실행의 것이다. `principal` 이
+    마지막 실행의 것이라 넘겨받은 대화의 줄은 로그인한 사람의 것이다(ADR 0060). `run_count` 는 그
+    사이에 읽은 실행의 수이고 `complete` 는 첫 실행이 대화의 처음(앞 실행이 없는 실행)인지다.
     목록은 표시하는 자리라 이어 가기의 판정(주체, 끝남)을 다시 하지 않는다.
     """
 
