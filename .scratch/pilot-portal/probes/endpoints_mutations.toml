@@ -169,8 +169,8 @@ expect_output = ['''+   "iat": 1800000000000,''']
 
 [[mutation.edit]]
 file = "web/apps/portal/server/handler.ts"
-old = '''Math.floor(context.now() / 1000)'''
-new = '''context.now()'''
+old = '''const nowSeconds = Math.floor(context.now() / 1000);'''
+new = '''const nowSeconds = context.now();'''
 
 [[mutation]]
 name = "토큰 200 이 쿠키를 다시 적지 않으면 만료를 다시 적는 사례가 빨갛다"

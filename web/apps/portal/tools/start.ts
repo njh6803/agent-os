@@ -25,6 +25,7 @@ import { portalContext } from "../server/context.ts";
 import { configErrorText, listenLine } from "../server/diagnostics.ts";
 import { handle } from "../server/handler.ts";
 import { currentNetwork, loadPortal } from "../server/load.ts";
+import { createOidc } from "../server/oidc.ts";
 import { listen } from "../server/serve.ts";
 import { createWidgetAdmin } from "../server/widget-admin.ts";
 import { withoutSeparator } from "./args.ts";
@@ -95,6 +96,7 @@ async function main(argv: readonly string[]): Promise<void> {
   const context = portalContext(loaded, assets, {
     agentOs: createAgentOs(agentOsUrl),
     widgetAdmin: createWidgetAdmin(widgetAdminUrl),
+    oidc: createOidc(),
     now: () => Date.now(),
     newAnonymousId: () => randomUUID(),
   });
