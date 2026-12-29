@@ -1,7 +1,7 @@
 #!/bin/sh
 # main에서 dev로 합칠 것이 남았는지 보는 판정 `git diff --quiet dev...main`(종료 0이면 main에만 있는 변경이 없다,
 # 1이면 있다)이 장면마다 기대한 값을 내는지 임시 저장소로 잰다. 근거로 드는 자리:
-# `.claude/skills/next-session/SKILL.md` 결정표의 첫 줄과 `merge.md`의 "운영에서 개발로 합치기".
+# `.claude/skills/next-session/SKILL.md` 결정표의 첫 줄과 `release.md`의 "운영에서 개발로 합치기".
 #
 # 장면마다 두 가지를 단언한다. (1) 그 장면이 실제로 났다는 표지(마지막 커밋 제목이나 병합 커밋의
 # 부모 수). (2) 판정의 종료 코드. 표지가 틀린 회차는 측정이 아니라고 세고 종료 코드를 1로 둔다.

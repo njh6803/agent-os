@@ -1059,7 +1059,7 @@ def test_combined_status_모양의_건너뜀도_요청한_한도면_통과한다
 @pytest.mark.parametrize(
     "comments",
     [
-        # 요청이 없다. 출시 PR 의 기다림은 이 끝에 기댄다(next-session merge.md).
+        # 요청이 없다. 출시 PR 의 기다림은 이 끝에 기댄다(next-session release.md).
         [summary(*limit_block())],
         # 앞 헤드에 한 요청이다. 이 헤드의 건너뜀 체크 런보다 이르다.
         [summary(*limit_block()), request(created="2026-12-25T15:17:35Z")],
