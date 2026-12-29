@@ -42,8 +42,8 @@ tests/tools/test_hook_handoff.py 의 `test_두_훅의_문턱과_셈과_표지_�
 `tools/hook_pr_next_session.py` 의 `_GH_PR` 과 같은 방식이다.
 
 침묵하는 자리: 서브에이전트(입력에 `agent_id` 가 온다. 그 기록은 메인 트랜스크립트에 없다), 클라우드
-세션(환경의 `CLAUDE_CODE_REMOTE` 가 `true`)의 `셀프 리뷰 직전`. 새 클라우드 세션은 저장소를 새로
-받아 커밋하지 않은 변경이 넘어가지 않는다(ADR 0033 이력 2026-12-29). `커밋 뒤` 와 `PR 연 뒤` 에는
+세션(환경의 `CLAUDE_CODE_REMOTE` 가 `true`)의 `셀프 리뷰 직전`. 새 클라우드 세션에는 커밋하지
+않은 변경이 넘어간다고 볼 수 없다(ADR 0033 이력 2026-12-29). `커밋 뒤` 와 `PR 연 뒤` 에는
 PC 와 같은 문장을 내고, 클라우드에서 다르게 할 것은 `handoff.md` 가 적는다.
 
 이 세션이 일지에 `인계 못함 <경계>` 줄을 적은 뒤(harness 티켓 `handoff-silent-after-failed-note`,

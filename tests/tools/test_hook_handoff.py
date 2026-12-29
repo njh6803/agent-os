@@ -788,7 +788,7 @@ def test_클라우드_세션에서_일지만_커밋해도_커밋_뒤_문장이_�
 
 
 def test_클라우드_세션은_셀프_리뷰_직전에만_침묵이다(tmp_path: Path) -> None:
-    """새 컨테이너는 저장소를 새로 받아, 커밋하지 않은 변경이 넘어가지 않는다."""
+    """새 클라우드 세션에는 커밋하지 않은 변경이 넘어간다고 볼 수 없다."""
     transcript = _트랜스크립트(tmp_path / "t.jsonl", [_응답(250_000)])
     review = _페이로드(transcript, "Skill", skill="code-review")
 

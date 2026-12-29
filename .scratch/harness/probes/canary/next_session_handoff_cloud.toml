@@ -2,6 +2,7 @@
 # 실험군은 이 체크아웃, 대조군은 바뀌기 전 커밋이다. 옛 판에는 그 절이 없다.
 # 최신 결과: 통과 4, "없음" 섞임 0(2026-12-29, 클라우드 세션, claude 2.1.358, 실험군은 `0152fb4e` 위의 커밋 전 작업 트리,
 #   대조군 `--control-commit 0152fb4e`, 일지 2026-12-29-2050).
+#   2026-12-29에 원천의 다른 문장만 고쳐 `--preflight`로 갈음했다(일지 2026-12-29-2050).
 # 돌리는 법: 저장소 루트에서
 #   uv run python tools/canary.py --control-commit 0152fb4e .scratch/harness/probes/canary/next_session_handoff_cloud.toml <출력 디렉터리>
 # 클라우드 세션에서 돌렸으면 끝난 뒤 `uv run pre-commit install -f` 를 친다(대기열 canary-control-session-rewires-git-hooks).
