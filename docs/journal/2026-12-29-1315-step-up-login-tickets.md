@@ -173,7 +173,7 @@ CodeRabbit CLI가 이 컨테이너에 깔려 있지 않아(`which coderabbit`이
 6. 승인(새 항목). 티켓이 하나씩 병합되는 사이의 안내서가 스스로 어긋나게 되어 있었다(명세 축의 7, 12). 대기열 `guide-contradicts-itself-between-ticket-merges`를 1회차로 새로 썼다.
 7. 승인(구현 때 실리는 지침을 어겨 리뷰가 잡은 사건). 뒤로 가기를 손으로 본 스크립트와 명령을 남기지 않았다(표준 축의 1). 대기열 `adr-number-from-uncommitted-script`에 2회차를 더했다.
 8. 승인(열린 항목이 세는 사건). 명세에서 지운 말을 기능 계획이 따옴표로 들고 있었다(표준 축의 6). 대기열 0420에 30회차를 더했다.
-9. 승인(고침, 열린 항목이 이미 처방한 사건). 클론에 `origin/HEAD`가 없다(`git symbolic-ref refs/remotes/origin/HEAD`가 종료 코드 128). 보안 리뷰 앞에 손으로 세워야 한다. 대기열 `cloud-session-clone-has-no-origin-head`에 5회차를 더했다.
+9. 승인(고침, 열린 항목이 이미 처방한 사건). 클론에 `origin/HEAD`가 없다(`git symbolic-ref refs/remotes/origin/HEAD`가 종료 코드 128). 보안 리뷰 앞에 손으로 세워야 한다. 대기열 `cloud-session-clone-has-no-origin-head`에 6회차를 더했다(처음에는 5회차로 적었는데, 먼저 병합된 PR #815도 5회차를 적어 dev를 합치며 옮겼다).
 10. 기각(리뷰가 제 몫을 했다). "표시"가 한 티켓에서 두 뜻이었고, 로그인 창의 위젯이 언제나 빈 대화로 시작한다고 잰 것보다 넓게 적었고, 프로브 `README.md`의 명령에 회차 수가 빠졌다(표준 축의 4, 7, 9).
 11. 기각(이미 있는 훅이 그 자리에서 막거나 알렸다). 하위 폴더로 옮겨 치려던 명령, 저장소 전체 `grep`, 판정 명령 뒤에 이은 `$?`, 처음 올린 선택 화면이다.
 
@@ -197,10 +197,12 @@ CodeRabbit CLI가 이 컨테이너에 깔려 있지 않아(`which coderabbit`이
 
 03과 07은 셀프 리뷰의 Major(05의 비우는 조건)와 같은 꼴이다. 주체가 바뀐 때의 조건을 줄여 적으며 바뀌지 않은 때를 빠뜨렸다. 05를 고칠 때 다른 티켓에서 같은 꼴을 찾지 않았다. 이번에는 명세와 티켓 열 장에서 `anonymous_sub`를 적은 줄과 `EMBED.md`에 적으라는 줄을 모두 봤다. 티켓 03의 첫 설명과 `EMBED.md` 항목이 같은 꼴이라 함께 고쳤고(05가 그 항목을 가리키는 줄도), 명세에는 없었다.
 
+그 커밋(`aee0af8d`)의 pre-commit은 초록이었다(pytest 950.6초, web-verify 424.5초. ruff는 `.py`가 없어 Skipped). 도는 사이에 PR #815가 dev에 병합되어 `73931d0e`를 합쳤다. 충돌은 대기열 항목 `cloud-session-clone-has-no-origin-head`의 승인 줄 하나였고, 두 세션의 기록을 모두 남겼다.
+
 ## 다음
 
 - **구현을 시작한다.** 이 PR이 병합되면 step-up-login의 01(`.scratch/step-up-login/issues/01-login-names-in-events-and-tokens.md`)부터다. 이벤트의 값과 칸, 사이트 토큰의 주장, `openapi.json`을 바꾸는 계약 티켓이라 다른 티켓을 막는다. 브랜치는 `feature/01-login-names-in-events-and-tokens`다.
 - **차례.** 막는 관계는 각 티켓의 `Blocked by`가, 한눈에 보는 표는 명세의 "티켓을 쪼갤 때"가 든다. 09와 10은 portal-login의 남은 티켓이 끝나야 시작한다. 01~08은 기다리지 않는다(사용자가 골랐다).
 - **07이 병합되기 전에는 새 규칙 `require_login`을 켜지 않는다.** 그전의 판은 도구를 막기만 하고 로그인하라는 안내가 없다.
 - **프로브를 다시 돌릴 때.** 앞 실행을 거슬러 읽는 코드를 바꾸는 티켓은 `boundary_reads.py`를, 로그인 창을 여는 법이나 대화를 저장하는 곳을 바꾸는 티켓은 `login_window_copy/probe.mjs`와 `back_button.mjs`를 다시 돌린다. 휴대폰과 제품 브라우저(사파리, 크롬, 파이어폭스 그대로)와 탭 복제는 재지 않았다.
-- **대기열.** `ticket-verify-line-misses-conditional-runs`와 `cloud-session-clone-has-no-origin-head`가 이번에 다섯 번째에 이르렀다. 하네스 티켓을 고를 때 본다.
+- **대기열.** `ticket-verify-line-misses-conditional-runs`는 다섯 번째, `cloud-session-clone-has-no-origin-head`는 여섯 번째다. 하네스 티켓을 고를 때 본다.
