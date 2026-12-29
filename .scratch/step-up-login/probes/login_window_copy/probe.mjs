@@ -54,6 +54,7 @@
 //       사본이라는 뜻이다
 //     - 되풀이한 회차의 결과가 서로 같다(--repeat 1 이면 견줄 것이 없어 이 표지를 찍지 않는다). webkit 의 stash 는 본래 갈려서
 //       빼고 횟수만 찍는다
+//     - 그렇게 뺀 칸에서도 처음 위젯의 대화는 회차마다 그대로다. 뺀 칸이 있을 때만 찍는다
 //
 // 회차 하나가 예외로 끝나거나 ROUND_TIMEOUT_MS 안에 끝나지 않으면 그 회차만 측정이 아니라고 세고 나머지를 이어 간다.
 //
@@ -106,7 +107,8 @@ const FLAVORS = {
 // 이름 없이 부를 때 도는 빌드. Firefox 와 WebKit 은 이 저장소의 다른 시험이 쓰지 않아 깔려 있지 않은 기계가 많다.
 const DEFAULT_FLAVORS = ["headless-shell", "chromium"];
 // 되풀이할 때마다 결과가 갈리는 칸. WebKit 은 여는 순간에 치운 대화를 로그인 창에 복사할 때가 있다. 이 칸은 결과를 하나로 적지
-// 않고 횟수를 찍으며, "되풀이한 회차의 결과가 같다"와 expected.json 에 들지 않는다. 첫 측정을 본 뒤에 뺐다.
+// 않고 횟수를 찍으며, "되풀이한 회차의 결과가 같다"와 expected.json 에 들지 않는다. 첫 측정을 본 뒤에 뺐다. 갈리는 것은
+// 로그인 창의 사본뿐이라, 처음 위젯의 대화가 남았는지는 이 칸에서도 회차마다 표지로 본다.
 const varies = (flavor, cell) => flavor === "webkit" && cell.open === "stash";
 const STEP_TIMEOUT_MS = 20_000;
 const ROUND_TIMEOUT_MS = 90_000;
@@ -456,6 +458,7 @@ async function runFlavor(name, env, playwright) {
   const facts = {};
   const seen = {};
   const unmeasured = [];
+  const varying = [];
   for (const { cell, fact, problems } of done) {
     if (fact === undefined) {
       unmeasured.push({ cell: cell.key, problems });
@@ -465,11 +468,20 @@ async function runFlavor(name, env, playwright) {
     const counts = (seen[cell.key] ??= {});
     const text = outcome(fact);
     counts[text] = (counts[text] ?? 0) + 1;
-    if (!varies(name, cell)) facts[cell.key] = fact;
+    if (varies(name, cell)) varying.push({ key: cell.key, original: fact.original });
+    else facts[cell.key] = fact;
   }
   mark(`${name}: 표지가 빠진 회차가 없다`, unmeasured.length === 0, `회차 ${rounds.length}, 측정 아님 ${unmeasured.length}`);
   const mixed = Object.keys(facts).filter((key) => Object.keys(seen[key]).length > 1);
   if (REPEAT > 1) mark(`${name}: 되풀이한 회차의 결과가 같다`, mixed.length === 0, mixed.join(", "));
+  if (varying.length > 0) {
+    const lost = [...new Set(varying.filter((one) => !one.original).map((one) => one.key))];
+    mark(
+      `${name}: 갈리는 칸에서도 처음 위젯의 대화가 그대로다`,
+      lost.length === 0,
+      lost.length === 0 ? `회차 ${varying.length}` : lost.join(", "),
+    );
+  }
   for (const key of Object.keys(seen).filter((one) => mixed.includes(one) || facts[one] === undefined)) {
     for (const [text, count] of Object.entries(seen[key])) console.log(`횟수  ${name} ${key}: ${count}번 ${text}`);
   }
