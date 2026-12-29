@@ -214,11 +214,11 @@ expect_output = ["expected false to be true"]
 [[mutation.edit]]
 file = "web/apps/widget/components/pages/useConversation.ts"
 old = '''
-  const reset = useCallback(() => {
+    recount();
     open.current?.abort();
 '''
 new = '''
-  const reset = useCallback(() => {
+    recount();
 '''
 
 # --- 입력 자리(components/organisms/Composer.tsx) ---------------------------------------------------------------
