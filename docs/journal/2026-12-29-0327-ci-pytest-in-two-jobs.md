@@ -8,6 +8,8 @@
 
 > CI 시험 나누기 시작
 
+> 승인하고 병합
+
 첫 물음에는 열린 대기열과 다른 세션을 보고 이 일(대기열 `ci-python-job-timeout-again`)을 권했다. 로컬 세션의 커밋하지 않은 변경은 여기서 볼 수 없다.
 
 ## 본 것
@@ -98,7 +100,15 @@ claude-review의 첫 회차는 지적 없음이다. CodeRabbit은 요청 두 번
 
 dev에 PR #805와 #810이 병합되며 `CLAUDE.md`의 검증 명령 절 한 줄에서 충돌했다. dev의 문서 범위 표현과 이 브랜치의 단서를 모두 남겨 병합 커밋으로 풀었고, 그 커밋의 pre-commit 전체가 통과했다(pytest 902.4초, web-verify 408.7초). dev가 들인 새 시험 파일(`tests/tools/test_convert_public_docs.py`)은 폴더대로 새 잡에 든다.
 
+## 둘째 봇 회차와 승인
+
+- 머리 `7757bac3`의 실행 52416515871에서 `python` 잡이 719초(3417 passed), 새 잡이 756초(7551 passed)였다. 긴 쪽이 이번에는 새 잡이다. 빨간 것은 `ticket`과 `verify`뿐이었다(`gh api`로 손으로 읽었다).
+- claude-review 둘째 회차의 Nit 하나(ADR 0030 본문에 옛 잡 이름이 남았다)는 보류했다. ADR 본문의 바뀐 문장은 고치지 않고 `(바뀜: …)` 포인터를 단다. PR 코멘트에 까닭을 남겼다.
+- CodeRabbit의 첫 회차(00:25 UTC의 요청에 답했다)는 Minor 하나다. ADR 0038의 포인터가 가리키는 ADR 0035 이력에 `rg` 설치 자리가 옮겨졌다는 말이 없었다. 유효해서 그 이력의 "바뀌는 것" 문단에 두 문장을 더했다.
+- 사용자에게 ADR 0035 이력(위 `rg` 문장 포함)과 헌법 3.4.1의 문구를 승인하고 검사가 통과하면 병합할지 물었고, 답은 "승인하고 병합"이다.
+- 승인을 기다리는 사이 dev에 PR #811이 병합됐다. 바뀐 파일이 이 PR과 겹치지 않고 `git merge-tree`에서 충돌이 없어 합치지 않았다(dev는 strict가 아니다).
+
 ## 다음
 
-1. ADR 0035 이력 2026-12-29와 헌법 3.4.1의 문구를 사용자에게 보이고 승인을 받는다. 승인 뒤 이력의 "제안이다" 줄을 승인 문장으로 바꾸고 티켓을 `done`으로 닫아 커밋한다. 그때까지 CI의 `ticket` 잡이 빨개 병합이 막힌다. 뜻한 것이다.
-2. CodeRabbit의 한도가 풀렸으면 마지막 머리에 리뷰를 다시 요청하고, 승인과 초록 뒤 `/pr-merge`로 병합한다.
+1. 이 티켓에서 뒤로 넘긴 일은 없다. 회고가 올린 고침 `canary-control-session-rewires-git-hooks`는 대기열에 있다. 그것이 고쳐지기 전에는 카나리아를 돌린 뒤 `uv run pre-commit install`을 치고 커밋한다.
+2. 병합 뒤의 다음 작업은 `next-session` 결정표로 고른다. 프론티어는 `portal-login`이고, 막힌 것이 없는 티켓은 `.scratch/portal-login/issues/04-login-button-reaches-the-login-server.md`다.

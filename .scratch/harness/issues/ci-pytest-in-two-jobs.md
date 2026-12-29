@@ -6,7 +6,7 @@
 
 **대기열:** ci-python-job-timeout-again
 
-**Status:** in-progress
+**Status:** done
 
 ## 수용 기준
 
@@ -17,6 +17,6 @@
 - [x] 이 PR의 CI에서 두 잡이 걸린 시간을 읽어 적고, 긴 쪽이 25분 제한에서 얼마나 떨어졌는지 적는다. 같은 실행에서 `python` 741초(12.4분), `python-tools-widget-admin` 634초(10.6분)다. 긴 쪽이 제한에서 12.6분 떨어져 있다
 - [x] 잡별 시간을 재는 프로브(`.scratch/harness/probes/ci_job_durations.py`)가 새 잡도 잰다
 - [x] CI의 잡 수와 "한 프로세스"를 적은 살아 있는 문서(`ci.yml` 주석, `docs/constitution/`, `merge.md`, `CLAUDE.md`)가 새 모양과 맞는다
-- [ ] ADR 0035의 이력에 이 결정과 대가를 적고 사용자가 승인한다
+- [x] ADR 0035의 이력에 이 결정과 대가를 적고 사용자가 승인한다
 - [x] 대기열 `ci-python-job-timeout-again`의 상태 줄이 이 티켓으로 닫힌다
-- [ ] 검증 명령이 모두 초록이다
+- [x] 검증 명령이 모두 초록이다
