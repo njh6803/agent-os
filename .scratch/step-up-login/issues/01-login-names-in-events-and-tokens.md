@@ -49,5 +49,5 @@
 
 ### 검증
 
-- [ ] `CLAUDE.md`의 검증 명령이 모두 초록이다. 서버의 최종 사용자 경로와 api-client와 위젯을 건드리므로 관리 화면 e2e, 위젯 e2e, 위젯 테스트 페이지 e2e, 관리 화면과 위젯의 사진 비교, `-m llm`, `-m llm_widget`, `-m llm_portal`을 친다
+- [x] `CLAUDE.md`의 검증 명령이 모두 초록이다. 서버의 최종 사용자 경로와 api-client와 위젯을 건드리므로 관리 화면 e2e, 위젯 e2e, 위젯 테스트 페이지 e2e, 관리 화면과 위젯의 사진 비교, `-m llm`, `-m llm_widget`, `-m llm_portal`을 친다
 - [ ] `core/run.py`를 고치므로 로컬 모델 시험(`-m llm_local`)도 병합 조건이다. 예상 비용을 사용자에게 보이고 확인받은 뒤에 친다(`docs/constitution/operations.md` LLM 테스트)
