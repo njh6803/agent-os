@@ -61,3 +61,24 @@ Critical·Major 없음. 문서화된 표준의 강한 위반도 없다. 아래�
 디자인 들이기 세션은 `(인계함)` 상태라, 그 일은 다음 세션이 이어 PR을 낸다고 `get_session`의 요약에 적혀 있었다.
 
 병합은 사용자에게 먼저 묻는다.
+
+## 이어받은 세션 (커밋 뒤 인계, 2026-12-29)
+
+사람이 직접 친 프롬프트는 이 세션에도 없었다. 첫 메시지는 앞 세션이 보낸 지시문이다. 이 세션의 제목은 `feature/06-login-mode-sites-show-the-widget`이다.
+
+### 한 것
+
+- `origin/dev`를 두 번 합쳤다(`a11a4c6`, `ca111ff`). 충돌은 없었다. 둘째 합치기 뒤 `uv run python tools/run_checks.py`와 ruff 둘이 통과했다(실행).
+- 위젯 관리 화면 e2e: 13개 통과(실행, 첫 합치기 뒤의 판).
+- 단독 배포 e2e: 42개 통과(실행, `ca111ff`). 처음에는 이미지 짓기가 `invalid peer certificate: UnknownIssuer`로 멈췄다. 스크래치패드의 스크립트로 프록시 인증서를 더한 python·node 밑바탕 이미지를 지어 여섯 이미지를 만든 뒤 `AGENT_OS_STANDALONE_NAMESPACE`와 `AGENT_OS_STANDALONE_VERSION`을 주어 돌렸다. 저장소 파일은 고치지 않았다. 대기열 `standalone-e2e-cloud-build-needs-proxy-ca`에 적힌 일이 한 번 더 났다(회고에서 셀 것).
+- 구현 전부터 초록이던 시험 "익명으로 고지를 확인한 브라우저는..."을 변이로 봤다(`.scratch/portal-login/probes/anonymous_ack_mutations.toml`, 커밋 `9ddcbf3`). 빨강이다. 처음 손으로 넣은 변이(`anonymousIdOf({})`)는 로그인한 이름이 서지 않아 빨갰다(실패 출력을 봤다). `{}`에 `find`가 없어 서버가 예외를 낸 것으로 본다(코드를 읽었다). 그래서 `anonymousIdOf([])`로 바꿨다.
+
+### 남은 것
+
+화면 코드는 고치지 않았다. PR #836이 아직 열려 있다. #836이 바꾸는 파일은 `.scratch/`와 `docs/journal/`의 문서뿐이다(`gh api .../pulls/836/files`로 봤다). 사용자에게 병합을 기다릴지 지금 고칠지 물었고 답은 아직 없다.
+
+1. 빨간 e2e 둘의 고침. 원인 어림은 위 "원인과 재현" 절이다. `mountWidget`의 `pointerdown`을 `click`으로 바꾸는 안을 먼저 본다(아직 돌려 보지 않았다). `site_switching_mutations.toml`의 3번·4번 변이를 함께 본다.
+2. `portal.css` 주석 두 곳과 `e2e/logout.e2e.ts` 2행.
+3. 위젯 테스트 페이지 e2e 전체. 화면 코드를 고친 뒤 위젯 관리 화면 e2e를 다시 돌린다. 단독 배포 e2e의 다시 돌림은 `deploy/`나 `e2e-stack`이 바뀔 때만이다.
+4. 티켓 체크박스와 `Status: done`, `plan_table.py`, PR 직전 리뷰, PR, 봇 리뷰, 병합(사용자에게 먼저 묻는다).
+5. `-m llm_portal`은 이 클라우드에서 못 돌린다. 병합 전에 방법(티켓 05처럼 사용자의 PC)을 사용자에게 묻는다.
