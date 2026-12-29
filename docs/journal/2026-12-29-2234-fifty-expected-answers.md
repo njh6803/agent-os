@@ -93,6 +93,7 @@
 - claude-review: 지적 없음(PR의 `claude[bot]` 코멘트를 `gh api`로 읽었다).
 - CodeRabbit: 시간당 무료 한도에 걸려 리뷰가 없었다(같은 방법으로 읽은 `coderabbitai[bot]` 코멘트의 'Review limit reached'). 보안·버그·성능 축은 위 'PR 전 리뷰'의 대체 둘이 본 것이다.
 - 반영할 지적이 없어 이 뒤의 푸시는 일지와 대기열만 싣는다.
+- CI(`caf022b7`, 실행 52634112220): `visual` 잡이 1장 실패, 255장 통과였고 `verify`가 그에 따라 빨갰다. 실패한 것은 관리 화면의 `organisms-backuplist--loading-320-dark.png`이고 543픽셀이 달랐다(`gh api repos/njh6803/agent-os/actions/jobs/162879898581/logs`의 출력). 이 PR은 `web/`을 고치지 않았고(`git diff --stat origin/dev...HEAD -- web`이 비었다), 대기열의 흔들림과 사진 이름과 픽셀 수가 같다. 실패한 그림은 열어 보지 못했다(산출물 저장소의 주소를 이 컨테이너의 네트워크 설정이 막았다). 다음 커밋의 실행으로 다시 판정한다.
 
 ## 회고
 
@@ -102,6 +103,8 @@
 2. 승인: 프로브 안내에 확인하지 않은 체크아웃 커밋을 적었다(위 'PR 전 리뷰'의 `b496edf6`). 조건은 구현 때 실리는 지침(`CLAUDE.md` 원칙의 '실제로 돌려 본 뒤에 준다')을 어겨 리뷰가 잡은 사건이다. `pasted-command-breaks-as-written`에 3회차를 더했다.
 3. 승인: 클라우드 컨테이너에서 단독 배포 e2e의 이미지 짓기가 인증서 오류로 실패해 `docker` 대신 스크립트를 손으로 만들었다(위 '검증'). 조건은 사건이 있고 PR 하나로 되돌릴 수 있는 것이다. 더하는 것이라 새 항목 `cloud-docker-build-lacks-proxy-cert`(1회차)로 두었다.
 4. 기각: 이 세션이 맨 `python3`을 한 번, 40줄이 넘는 heredoc을 한 번 쳤다. 조건은 이미 있는 훅이 그 자리에서 막은 것이다.
+
+회고 뒤의 CI에서 사진 흔들림이 한 번 더 나 `admin-backuplist-loading-photo-flake`에 5회차를 더했다(위 'PR 리뷰'). 조건은 열린 항목이 처방한 사건이다. 5회차라 chore 배치의 조건을 채웠다. 이 PR에서는 고치지 않는다.
 
 만료할 항목은 없었다(`uv run python tools/queue_open_rows.py`의 "만료할 항목" 줄이 `(없음)`).
 
