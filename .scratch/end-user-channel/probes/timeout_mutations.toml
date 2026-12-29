@@ -96,11 +96,13 @@ file = "src/agent_os/channel/http/router.py"
 old = '''
             previous_run=previous_run,
             requesting_account=_account_of(request),
+            login=NoLoginCheck(),
             timeout_seconds=run_timeout_seconds,
 '''
 new = '''
             previous_run=previous_run,
             requesting_account=_account_of(request),
+            login=NoLoginCheck(),
 '''
 
 [[mutation]]
@@ -114,17 +116,20 @@ file = "src/agent_os/channel/http/router.py"
 old = '''
             principal,
             deciding_account=_account_of(request),
+            login=NoLoginCheck(),
             timeout_seconds=run_timeout_seconds,
 '''
 new = '''
             principal,
             deciding_account=_account_of(request),
+            login=NoLoginCheck(),
 '''
 
 [[mutation]]
 name = "최종 사용자의 시작이 넘기지 않는다"
-tests = ["tests/channel/http/test_end_user.py", "-k", "등록부를_떠난다"]
+tests = ["tests/channel/http/test_end_user.py", "-k", "실행_중_목록을_떠난다"]
 expect = "red"
+expect_output = ["raise TimeoutError from exc_val"]
 
 [[mutation.edit]]
 file = "src/agent_os/channel/http/end_user.py"
@@ -132,6 +137,7 @@ old = '''
             body.request,
             user.principal,
             previous_run=previous_run,
+            login=_login_of(user),
             visible_agents=user.site.agents,
             timeout_seconds=run_timeout_seconds,
 '''
@@ -139,6 +145,7 @@ new = '''
             body.request,
             user.principal,
             previous_run=previous_run,
+            login=_login_of(user),
             visible_agents=user.site.agents,
 '''
 
@@ -146,18 +153,21 @@ new = '''
 name = "최종 사용자의 결정이 넘기지 않는다"
 tests = ["tests/channel/http/test_end_user.py", "-k", "결정_뒤_시간_안에"]
 expect = "red"
+expect_output = ["At index 1 diff: (4, 'progress') != (4, 'failed')"]
 
 [[mutation.edit]]
 file = "src/agent_os/channel/http/end_user.py"
 old = '''
             decision.to_core(),
             user.principal,
+            login=_login_of(user),
             visible_agents=user.site.agents,
             timeout_seconds=run_timeout_seconds,
 '''
 new = '''
             decision.to_core(),
             user.principal,
+            login=_login_of(user),
             visible_agents=user.site.agents,
 '''
 

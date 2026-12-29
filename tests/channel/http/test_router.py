@@ -71,7 +71,7 @@ from agent_os.core.ports import (
     WriteOutcome,
     run_status,
 )
-from agent_os.core.run import run
+from agent_os.core.run import NoLoginCheck, run
 from agent_os.http.errors import INTERNAL_MESSAGE
 from agent_os.http.login_tokens import LoginDurations
 from agent_os.http.sites import Sites
@@ -268,6 +268,8 @@ class FakePlugins:
         self.calls += 1
         return self.disabled
 
+    require_login: frozenset[Rule] = frozenset()
+
     def read_rules(self) -> Rules:
         """공통 표의 allow 가 자기 서버 전부와 기본 서버를 연다. 에이전트 표는 두지 않는다."""
         self.calls += 1
@@ -275,7 +277,7 @@ class FakePlugins:
             raise PluginError(self.corrupt_rules)
         opened = (PluginName("calc-server"), PluginName("secret-server"), DEFAULT_SERVER)
         allow = frozenset(Rule(server=name, tool=None) for name in opened)
-        return Rules(common=RuleSet(allow=allow))
+        return Rules(common=RuleSet(allow=allow, require_login=self.require_login))
 
     def write_enabled(self, kind: PluginKind, name: PluginName, *, enabled: bool) -> WriteOutcome:
         self.calls += 1
@@ -843,6 +845,7 @@ async def _pre_run_error(agent: str) -> PluginError:
         AgentName(agent),
         "2+3?",
         PRINCIPAL,
+        login=NoLoginCheck(),
         plugins=FakePlugins(),
         default_model=DEFAULT_MODEL,
         models=FakeModels(GenericFakeChatModel(messages=iter(()))),
@@ -1260,6 +1263,7 @@ async def _paused_outside(
             AgentName("gated"),
             "2+3?",
             principal,
+            login=NoLoginCheck(),
             plugins=plugins,
             default_model=DEFAULT_MODEL,
             models=FakeModels(GenericFakeChatModel(messages=iter(()))),
@@ -2570,3 +2574,21 @@ def test_공유_409_설명은_모든_채널_라우트에서_같고_상태와_주
     description = descriptions.pop()
     assert "상태" in description
     assert "주체" in description
+
+
+async def test_운영자_채널의_시작과_결정은_로그인_요구를_따지지_않고_지금처럼_부른다() -> None:
+    """관리 화면에서 시작한 실행에는 로그인 요구가 없다(ADR 0060). 시작이 따지면 승인 대상에 닿기
+    전에 실패하고, 결정이 따지면 승인해도 도구를 부르지 못한다."""
+    plugins = FakePlugins()
+    plugins.require_login = frozenset({Rule(server=None, tool="add")})
+
+    async with _serving(_app(plugins=plugins)) as client:
+        started = await client.post("/runs", json=_start("gated"), headers=OPERATOR)
+        first = _frames(started.text)
+        run_id = json.loads(first[0])["run_id"]
+        decided = await client.post(f"/runs/{run_id}/approval", json=_approve(1), headers=OPERATOR)
+
+    assert _types(first) == ["run_started", "run_paused"]
+    rest = _frames(decided.text)
+    assert _types(rest) == ["approval_granted", "run_resumed", "tool_called", "run_finished"]
+    assert json.loads(rest[2])["ok"] is True

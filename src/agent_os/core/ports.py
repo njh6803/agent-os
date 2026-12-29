@@ -331,7 +331,8 @@ class Rule:
 
 @dataclass(frozen=True)
 class RuleSet:
-    """표 하나의 규칙 줄들. 목록 종류가 셋이다(`deny`·`ask`·`allow`). 한 열은 집합이다.
+    """표 하나의 규칙 줄들. 목록 종류가 넷이다(`deny`·`require_login`·`ask`·`allow`). 한 열은
+    집합이다.
 
     같은 줄이 둘이거나 서로 겹쳐도 효과가 같거나 포함 관계라 해석이 갈리지 않으므로 거부하지 않고
     집합이 합친다.
@@ -340,6 +341,7 @@ class RuleSet:
     deny: frozenset[Rule] = frozenset()
     ask: frozenset[Rule] = frozenset()
     allow: frozenset[Rule] = frozenset()
+    require_login: frozenset[Rule] = frozenset()
 
 
 @dataclass(frozen=True)

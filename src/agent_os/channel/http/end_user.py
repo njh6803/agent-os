@@ -76,7 +76,7 @@ from agent_os.core.ports import (
     TraceStore,
     run_status,
 )
-from agent_os.core.run import read_own_run, resume, run
+from agent_os.core.run import EndUserLogin, read_own_run, resume, run
 from agent_os.http.auth import end_user_of
 from agent_os.http.errors import request_id_of
 from agent_os.http.routes import EventSourceWithJsonErrors, documented_errors
@@ -141,6 +141,7 @@ def end_user_router(
             body.request,
             user.principal,
             previous_run=previous_run,
+            login=_login_of(user),
             visible_agents=user.site.agents,
             timeout_seconds=run_timeout_seconds,
             plugins=plugins,
@@ -197,6 +198,7 @@ def end_user_router(
             decision.pause_index,
             decision.to_core(),
             user.principal,
+            login=_login_of(user),
             visible_agents=user.site.agents,
             timeout_seconds=run_timeout_seconds,
             plugins=plugins,
@@ -354,6 +356,14 @@ class _Subscription:
         """붙은 실시간 전달을 닫는다(명령). 실행이 그 흐름에 더 넣지 않는다. 두 번 불러도 같다."""
         if self.live is not None:
             self.live.close()
+
+
+def _login_of(user: EndUser) -> EndUserLogin:
+    """그 요청의 토큰이 말한 로그인 상태를 core 가 받는 값으로(질의). 시작·이어 가기·결정 셋이 이
+    한 자리를 쓴다. 실행을 일으키지 않는 구독은 넘기지 않는다."""
+    return EndUserLogin(
+        login_verified=user.login_verified, anonymous_principal=user.anonymous_principal
+    )
 
 
 def _signed_in(request: Request) -> EndUser:

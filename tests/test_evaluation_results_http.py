@@ -24,6 +24,7 @@ from tests.evaluation_support import (
     item,
     metered,
     model,
+    reads,
     says,
     scripted_search,
     search,
@@ -106,6 +107,7 @@ class _Attempt(TypedDict):
 
 
 class _Round(TypedDict):
+    answered: bool | None
     evidence: dict[str, int | None] | None
     search_count: int | None
     tool_failure: bool | None
@@ -587,3 +589,31 @@ async def test_다른_평가의_실행과_없는_실행과_틀린_식별자는_�
     ]
     assert broken.status_code == 422, broken.text
     assert [one["field"] for one in broken.json()["violations"]] == ["path.run_id"]
+
+
+async def test_평가의_실행과_재개는_로그인_요구를_따지지_않고_지금처럼_부른다(
+    tmp_path: Path, database: ScopedDatabase, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """에이전트 평가가 돌리는 실행에는 로그인 요구가 없다. 검색이 걸려 있어도 불리고, 문서를 여는
+    도구가 걸려 있어도 평가는 지금처럼 승인 대상을 거부로 잇는다. 따지면 둘 다 실행이 실패한다."""
+    async with scripted_search(tmp_path, database, monkeypatch, MIXED_SCRIPT) as (rig, client):
+        rules = rig.plugins / "rules.toml"
+        text = rules.read_text(encoding="utf-8")
+        asked = 'ask = ["doc-search:get_document"]'
+        assert text.count(asked) == 1, text
+        rules.write_text(
+            text.replace(
+                asked,
+                f'{asked}\nrequire_login = ["doc-search:search", "doc-search:get_document"]',
+            ),
+            encoding="utf-8",
+        )
+        evaluation_id = await _start(client, [item("a", "질문", PARENTAL)])
+        await _run(rig, [search("q-hit"), reads(), says("답")])
+        detail = await _detail(client, evaluation_id)
+        _, shown = await _items(client, evaluation_id)
+
+    assert detail["denied_tools"] == [{"tool": "doc-search:get_document", "count": 1}]
+    assert (_first(shown["a"])["tool_failure"], _first(shown["a"])["search_count"]) == (False, 1)
+    answered = _first(shown["a"])["answered"]
+    assert answered is True, f"답까지 갔는가: {answered}"

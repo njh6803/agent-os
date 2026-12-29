@@ -8,7 +8,7 @@
 
 **Blocked by:** 01 (이벤트의 새 값 둘과, 토큰에서 읽은 로그인 확인 표시)
 
-**Status:** ready-for-agent
+**Status:** in-progress
 
 ### 규칙 파일
 

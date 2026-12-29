@@ -13,14 +13,17 @@ conversation_summarized 는 런타임이 이어 가기에서 원문 교환이 �
 deciding_account)이나 넘겨받은 주체 칸(taken_over_principal)을 채우면 같은 길로 끝난다(ADR 0044,
 ADR 0063, ADR 0060). 이유는 `_reject_runtime_only`.
 거부는 실행을 끝내지 않는다. 거부된 도구 호출은 불리지 않고 tool_called(ok=false) 로 사유가
-모델에게 돌아가며, 에이전트가 정상적으로 끝맺는다(ADR 0009). 매니페스트의 두 끝(max_turns,
-max_tool_calls)도 여기서 집행한다 — 턴의 끝은 루프가, 도구 호출의 끝은 도구를 부르는 자리가 지키고,
-끝을 넘은 호출은 규칙이 정한 것이 아니라 rule 을 비운 같은 거부다(ADR 0052). 게이트는 도구를 부르는
-한 자리(`_Context._call`)이고, 운영자의 규칙 파일(rules.toml)이 그 자리에서 도구 호출마다 집행된다.
+모델에게 돌아가며, 에이전트가 정상적으로 끝맺는다(ADR 0009, 로그인 요구만 예외다). 매니페스트의
+두 끝(max_turns, max_tool_calls)도 여기서 집행한다 — 턴의 끝은 루프가, 도구 호출의 끝은 도구를
+부르는 자리가 지키고, 끝을 넘은 호출은 규칙이 정한 것이 아니라 rule 을 비운 같은 거부다(ADR 0052).
+게이트는 도구를 부르는 한 자리(`_Context._call`)이고, 운영자의 규칙 파일(rules.toml)이 그 자리에서
+도구 호출마다 집행된다.
 deny 는 거부로 기록하고, 저자의 requires_approval 과 ask 와 어디에도 맞지 않는 default 는 일시정지,
-allow 만 곧바로 부른다(ADR 0044). 규칙이 도구를 묻게 둘 수 있는 도구에는 마스킹된 인자가 없어야
-하고(실행 전), 에이전트 표가 적은 줄은 연결에 실재해야 하며(연결 직후), 재개는 멈춘 도구를 낸
-서버까지 대 본다(재개 뒤 첫 호출).
+allow 만 곧바로 부른다(ADR 0044). 로그인을 확인하지 않은 실행(`login`)이 로그인
+요구(require_login)가 걸린 도구를 부르면, deny 다음이고 저자의 승인 요구 앞인 자리에서 부르지 않고
+실행을 run_failed(원인 login_required)로 끝낸다(ADR 0060). 규칙이 도구를 묻게 둘 수 있는 도구에는
+마스킹된 인자가 없어야 하고(실행 전), 에이전트 표가 적은 줄은 연결에 실재해야 하며(연결 직후),
+재개는 멈춘 도구를 낸 서버까지 대 본다(재개 뒤 첫 호출).
 
 이어 가기는 run() 의 키워드 인자 previous_run 이다(ADR 0022). 재개와 달리 입력이 run() 의 것에 앞
 실행 하나가 더해진 것이라 함수를 따로 두지 않는다. 없음(None)은 새 대화라는 뜻 하나뿐이고 고리를
@@ -315,6 +318,42 @@ type Decision = Approve | Deny
 
 
 @dataclass(frozen=True)
+class NoLoginCheck:
+    """로그인 요구를 따지지 않는 실행. 운영자 채널, CLI, 에이전트 평가가 스스로 적어 넘긴다."""
+
+
+@dataclass(frozen=True)
+class EndUserLogin:
+    """최종 사용자의 요청이 시작하거나 재개한 실행. 그 요청의 토큰을 읽어 채널이 만든다(ADR 0060).
+
+    `login_verified` 가 거짓이면 로그인 요구가 걸린 도구를 부르지 않고 실행을 실패로 끝낸다. 실행이
+    도는 동안에는 시작하거나 재개한 요청의 값으로 끝까지 본다. `anonymous_principal` 은 그 요청이
+    넘겨받을 수 있다고 댄 익명 주체이고, 런타임은 받기만 한다. 대화를 넘겨받는 판정이 쓸 값이다
+    (step-up-login 03).
+    """
+
+    login_verified: bool
+    anonymous_principal: Principal | None
+
+
+# 런타임이 시작과 재개마다 받는 로그인 값. 상태는 셋이다(따지지 않는다, 로그인하지 않았다, 로그인
+# 했다). 기본값을 두지 않는다 — "따지지 않는다"가 기본이면 최종 사용자의 경로에서 값을 빠뜨렸을 때
+# 로그인하지 않은 사람에게 도구가 열리는데 타입 검사가 그 빠짐을 잡지 못한다.
+type LoginCheck = NoLoginCheck | EndUserLogin
+
+
+def _is_unverified(login: LoginCheck) -> bool:
+    """로그인 요구를 걸어야 하는 실행인가(질의)."""
+    match login:
+        case NoLoginCheck():
+            return False
+        case EndUserLogin(login_verified=verified):
+            return not verified
+        case _:
+            assert_never(login)
+
+
+@dataclass(frozen=True)
 class _Verdict:
     """결정과 그것이 판정하는 호출. 사람이 승인하거나 거부한 것은 일시정지가 보여 준 그 호출이다.
 
@@ -337,14 +376,17 @@ class _Policy:
     """한 실행의 도구별 가드레일. 마스킹과 승인이 늘 함께 다녀서 한 덩어리다.
 
     `secrets` 와 `approvals` 는 매니페스트가 정한 것이고, `rules` 는 준비할 때 읽은 운영자의 규칙
-    파일이다. `agent` 는 그 규칙의 에이전트 표를 고르는 이름이다. 셋을 한 덩어리로 들어 컨텍스트가
-    적용 규칙을 내는 한 자리(`_Context._rule_of`)에서 모델 목록 거르기와 게이트가 같은 값을 쓴다.
+    파일이다. `agent` 는 그 규칙의 에이전트 표를 고르는 이름이다. `login_unverified` 는
+    로그인 확인 표시가 없는 최종 사용자 실행인지이고 `LoginCheck` 에서 온다. 한 덩어리로 들어
+    컨텍스트가 적용 규칙을 내는 한 자리(`_Context._rule_of`)에서 모델 목록 거르기와 게이트가 같은
+    값을 쓴다.
     """
 
     secrets: Mapping[str, tuple[str, ...]]
     approvals: frozenset[str]
     rules: Rules
     agent: PluginName
+    login_unverified: bool
 
 
 @dataclass(frozen=True)
@@ -383,8 +425,8 @@ class _AgentTask:
     """몸통이 띄운 에이전트 태스크. 에이전트의 몫을 돌리고 끝나면 초인종 줄을 닫는다.
 
     취소가 아닌 예외는 붙잡아 그 객체 그대로 `error` 에 든다. 몸통이 태스크 그룹 밖에서 다시
-    던지므로 런타임이 던진 예외의 동일성 판정(`_Thrown`)이 그대로 서고, 일시정지 신호도 이 길로
-    몸통에 닿는다. 그룹 안에서 빠져나가면 anyio 가 예외 그룹으로 감싸 받는 자리의 타입 판정이
+    던지므로 런타임이 던진 예외의 동일성 판정(`_Thrown`)이 그대로 서고, 게이트의 `_Halted` 신호도 이
+    길로 몸통에 닿는다. 그룹 안에서 빠져나가면 anyio 가 예외 그룹으로 감싸 받는 자리의 타입 판정이
     깨진다. 취소는 붙잡지 않는다 — 그룹을 취소한 쪽의 것이다.
     """
 
@@ -405,8 +447,9 @@ class _AgentTask:
                 self.error = error
 
 
-class _Paused(BaseException):
-    """게이트가 실행을 멈추는 신호. 에이전트의 제너레이터를 지나 실행 조립부까지 올라간다.
+class _Halted(BaseException):
+    """게이트가 실행의 에이전트 몫을 끊는 신호. 승인을 기다리며 멈추거나 로그인 요구에 닿았을 때
+    던진다. 에이전트의 제너레이터를 지나 실행 조립부까지 올라간다.
 
     Exception 이 아닌 이유는 플러그인이 `except Exception` 으로 삼키면 가드레일이 아니기 때문이다.
     에이전트 코드는 신뢰 경계 밖이다. 그래도 삼키면 컨텍스트가 그 뒤의 어떤 호출도 하지 않는다.
@@ -461,6 +504,7 @@ class _Context:
         skills: tuple[Skill, ...],
         thrown: _Thrown,
         limits: _Limits,
+        on_login_required: Callable[[str], None],
     ) -> None:
         self.run_id = started.run_id
         self._thrown = thrown
@@ -472,6 +516,8 @@ class _Context:
         self.skills = skills
         self._started_at = started.ts
         self._paused = False
+        self._login_required = False
+        self._on_login_required = on_login_required
         self._resumed = False
         self._clock = clock
         self._model = model
@@ -508,6 +554,11 @@ class _Context:
         return self._paused
 
     @property
+    def halted(self) -> bool:
+        """게이트가 에이전트의 몫을 끊었는가. 멈췄거나 로그인 요구로 끝나기로 했다."""
+        return self._paused or self._login_required
+
+    @property
     def replaying(self) -> bool:
         """재생 구간인가. 여기서 에이전트가 낸 이벤트는 이미 트레이스에 있어 다시 흘리지 않는다."""
         return self._replay.resuming and not self._resumed
@@ -537,7 +588,7 @@ class _Context:
         상한의 예외는 `run_loop` 가 내고, 그 안에서 도는 것은 런타임의 클로저뿐이라 여기서 받은 그
         예외는 언제나 런타임의 것이다.
         """
-        self._stay_paused()
+        self._stay_halted()
         specs = [spec for spec in self._tools.tools() if self._rule_of(spec) != "deny"]
         with self._thrown.blamed("model_call"):
             invoke = model_caller(self._model, specs)
@@ -626,13 +677,16 @@ class _Context:
            소비되어 버려졌다.
         2. 운영자의 deny 에 맞으면 부르지 않고 거부한다. 결정이 있어도 같다 — 승인자가 승인해도
            멈춘 사이 deny 가 된 도구는 불리지 않는다.
-        3. 저자의 승인 요구, 운영자의 ask, 적힌 규칙 없음이면 결정이 없을 때 멈춘다. 결정이 있으면
+        3. 로그인 확인 표시가 없는 최종 사용자 실행이 로그인 요구에 맞으면 부르지 않고 실행을 실패로
+           끝낸다(`_end_for_login`). 결정이 있어도 같다. 로그인한 실행과 따지지 않는 실행에는 이
+           판정이 아무것도 정하지 않는다(ADR 0060).
+        4. 저자의 승인 요구, 운영자의 ask, 적힌 규칙 없음이면 결정이 없을 때 멈춘다. 결정이 있으면
            승인은 부르고 거부는 부르지 않는다.
-        4. 운영자의 allow 이면 결정이 없을 때 묻지 않고 부른다. 결정이 있으면(멈춘 사이 ask 가
-           allow 로 바뀐 재개) 3 과 같이 결정을 적용한다.
+        5. 운영자의 allow 이면 결정이 없을 때 묻지 않고 부른다. 결정이 있으면(멈춘 사이 ask 가
+           allow 로 바뀐 재개) 4 와 같이 결정을 적용한다.
         결정이 적용된 호출의 `rule` 은 그 호출을 멈춘 `run_paused.rule` 이다.
         """
-        self._stay_paused()
+        self._stay_halted()
         self._attempts += 1
         masked = _mask(name, args, self._policy.secrets)
         with self._thrown.blamed("resume_mismatch"):
@@ -660,6 +714,8 @@ class _Context:
             return await self._refuse(
                 name, masked, f"운영자가 거부했다: {spec.server}:{name}", rule="deny"
             )
+        if rule == "require_login":
+            self._end_for_login(name, masked, spec.server)
         recorded = rule
         if verdict is None:
             if rule != "allow":
@@ -708,17 +764,33 @@ class _Context:
             server=spec.server,
             tool=spec.name,
             requires_approval=spec.name in policy.approvals,
+            login_unverified=policy.login_unverified,
         )
+
+    def _end_for_login(self, name: str, masked: Mapping[str, Json], server: PluginName) -> NoReturn:
+        """로그인 요구가 걸린 도구를 부르지 않은 채 거부로 적고 실행을 실패로 끝낸다(ADR 0060).
+
+        결말은 이 순간에 정해진다. 그래서 몸통에 실패를 곧바로 붙잡게 하고, 그 뒤에 난 뒷정리의
+        예외나 기한은 그것을 덮지 못한다. 런타임이 먼저 붙잡은 실패가 있으면 그것이 결말이다.
+        모델에는 결과를 돌려주지 않고 신호를 던진다. 에이전트가 신호를 삼켜도 새로 부르는 호출은
+        `_stay_halted` 가 막는다. 함께 불러 이미 게이트를 지난 호출은 끝까지 간다(일시정지와 같다).
+        """
+        error = f"로그인이 필요하다: {server}:{name}"
+        self._record_tool_call(name, masked, ToolResult(ok=False, content=error), "require_login")
+        self._login_required = True
+        self._on_login_required(error)
+        raise _Halted()
 
     async def _refuse(
         self, name: str, masked: Mapping[str, Json], content: str, *, rule: AppliedRule | None
     ) -> ToolResult:
-        """거부는 실행을 끝내지 않는다. 도구를 부르지 않은 채 실패한 결과로 기록해 돌려준다.
+        """실행을 끝내지 않는 거부. 도구를 부르지 않은 채 실패한 결과로 기록해 돌려준다.
 
         이미 있는 도구 실패 경로 그대로다. 루프는 사유를 모델에 되돌려 계속하고, 직접 부른
         에이전트는 ToolError 로 받아 이름으로 잡는다(ADR 0009). 기록이 남으므로 다음 재생에서도
         이 호출은 실패로 되살아나고 실제로 불리지 않는다. 뒤의 승인이 앞의 거부를 뒤집지 않는다.
-        거부의 주인은 넷이다 — 승인자, 운영자의 deny, 연결에 없는 이름, 도구 호출의 끝 넘음. 문구와
+        이 자리를 지나는 거부의 주인은 넷이다 — 승인자, 운영자의 deny, 연결에 없는 이름, 도구 호출의
+        끝 넘음(로그인 요구는 실행을 끝내므로 `_end_for_login` 이 맡는다). 문구와
         `rule` 이 가른다. 뒤의 둘은 `rule` 이 비어 있고 문구의 머리(`도구가 없다`, `도구 호출 횟수를
         넘었다`)가 가른다.
         """
@@ -753,12 +825,13 @@ class _Context:
             )
         )
         self._paused = True
-        raise _Paused()
+        raise _Halted()
 
-    def _stay_paused(self) -> None:
-        """멈춘 뒤에는 모델도 도구도 부르지 않는다. 신호를 삼킨 에이전트가 이어 가지 못하게."""
-        if self._paused:
-            raise _Paused()
+    def _stay_halted(self) -> None:
+        """멈추거나 로그인 요구에 닿은 뒤에는 모델도 도구도 새로 부르지 않는다. 신호를 삼킨
+        에이전트가 이어 가지 못하게. 함께 불러 이미 여기를 지난 호출은 막지 않는다."""
+        if self.halted:
+            raise _Halted()
 
     def _record_model_call(self, reply: ModelReply, prompt: str) -> None:
         self._pending.append(
@@ -809,6 +882,7 @@ async def run(
     *,
     previous_run: RunId | None = None,
     requesting_account: str | None = None,
+    login: LoginCheck,
     visible_agents: frozenset[AgentName] | None = None,
     timeout_seconds: float | None = None,
     default_model: PluginName,
@@ -824,6 +898,10 @@ async def run(
     그대로 적는다(ADR 0063). 없음이 기본값이다. core 는 이 글로 무엇도 판정하지 않고, 이름 규칙에
     맞는 값만 오게 하는 것은 부르는 쪽(채널)이다. 이어 간 실행에는 대화를 처음 시작한 계정이 아니라
     그 이어 가기를 보낸 계정이 든다.
+
+    `login` 은 로그인 요구를 따지는 실행인지다(`LoginCheck`, ADR 0060). 필수 키워드 인자이고
+    기본값이 없다. 로그인 확인 표시가 없는 최종 사용자 실행이 로그인 요구가 걸린 도구를 부르려 하면
+    부르지 않고 `run_failed`(원인 `login_required`)로 끝낸다.
 
     `default_model` 은 에이전트가 매니페스트에 `model` 을 적지 않았을 때 쓰는 모델 플러그인의
     이름이다 (ADR 0040). 필수 키워드 인자이고 core 는 이름을 짓지 않는다. 이름의 문자 집합은 부르는
@@ -858,7 +936,7 @@ async def run(
     if visible_agents is not None and agent not in visible_agents:
         raise Absent(_no_agent(agent))
     manifest = _requested_manifest(plugins, agent)
-    prepared = _prepare(plugins, models, manifest, default_model)
+    prepared = _prepare(plugins, models, manifest, default_model, login)
     gathered = None if continued is None else continued.gathered
     fold = None if gathered is None else plan_fold(gathered, limit_of(manifest))
     run_id = clock.new_run_id()
@@ -909,6 +987,7 @@ async def resume(
     approver: Principal,
     *,
     deciding_account: str | None = None,
+    login: LoginCheck,
     visible_agents: frozenset[AgentName] | None = None,
     timeout_seconds: float | None = None,
     default_model: PluginName,
@@ -919,6 +998,10 @@ async def resume(
     clock: Clock,
 ) -> AsyncIterator[Event]:
     """같은 실행을 이어 간다. 새 실행이 아니라 run_id 도 트레이스 파일도 하나다.
+
+    `login` 은 `run()` 과 같고 결정을 보낸 요청의 것이다. 멈춘 사이 로그인 요구가 더해졌으면 다시
+    읽은 규칙이 적용되어, 로그인 확인 표시가 없는 결정은 승인이든 거부든 도구를 부르지 않고 실패로
+    끝낸다. deny 와 도구 호출의 끝은 로그인 요구보다 앞선 판정이라 그대로 앞선다.
 
     `deciding_account` 는 그 결정을 내린 운영자 계정의 이름이고 승인·거부 이벤트에 그대로 적는다
     (ADR 0063). 없음이 기본값이다. 승인자(`approver`)는 결정의 주체라 따로 남고, 둘은 판정에
@@ -959,7 +1042,7 @@ async def resume(
     """
     resumption = _read_paused(trace, run_id, pause_index, approver, visible_agents)
     prepared = _prepare(
-        plugins, models, _recorded_manifest(plugins, resumption.started), default_model
+        plugins, models, _recorded_manifest(plugins, resumption.started), default_model, login
     )
     decided = _decision_event(run_id, decision, approver, deciding_account, clock)
     trace.write(decided)
@@ -1197,13 +1280,14 @@ class _Body:
             prepared.skills,
             self._thrown,
             prepared.limits,
+            lambda error: self._hold_failure(error, "login_required"),
         )
         try:
             # 중계를 이 자리에서 닫는다. 몸통이 안쪽 제너레이터를 닫는 까닭과 같다.
             async with aclosing(self._relay(prepared.instance, ctx)) as relayed:
                 async for event in relayed:
                     yield event
-        except _Paused:
+        except _Halted:
             pass
         except Exception as error:
             if not ctx.paused:
@@ -1263,7 +1347,8 @@ class _Body:
         자리에서 같은 줄에 세우고 그 뒤의 `release()` 가 깨운다. 일시정지(`_pause`)는 깨우지 않고
         신호를 던지며, 세워 둔 `run_paused` 는 `_attend` 의 finally 가 흘린다.
 
-        일시정지가 기록되면 에이전트가 신호를 삼키고 이어 가도 그 뒤의 이벤트를 통과시키지 않는다.
+        일시정지가 기록되거나 로그인 요구에 닿으면 에이전트가 신호를 삼키고 이어 가도 그 뒤의
+        이벤트를 통과시키지 않는다.
         재생 구간에서 에이전트가 낸 이벤트는 기록과 맞춰 소비하고 흘리지 않는다.
         """
         run_id = self._started.run_id
@@ -1272,7 +1357,7 @@ class _Body:
             # 먼저 난 실패가 결말이다 — 도구 연결의 닫기와 같은 기준이다.
             with self._holding("agent", ctx):
                 async for event in from_agent:
-                    if ctx.paused:
+                    if ctx.halted:
                         return
                     _reject_stray(event)
                     _reject_runtime_only(event, run_id)
@@ -1295,10 +1380,10 @@ async def _closing(events: AsyncIterator[Event]) -> AsyncGenerator[AsyncIterator
 
     먼저 난 것이 이긴다. 런타임이 실패를 들고 나오는 중에 에이전트의 정리 코드가 다른 예외를
     내면(`finally` 의 예외, `GeneratorExit` 을 잡고 다시 yield) 그 예외는 뒤따른 것이라 버린다 —
-    덮으면 실패의 메시지가 그 정리 코드의 것이 된다. 취소와 일시정지 신호는 `Exception` 이 아니라
-    버리지 않는다. 못 보는 것: 정리 코드가 승인 대상을 부르면 게이트가 그 자리에서 일시정지를
-    기록하므로, 들고 나오던 실패가 있어도 실행은 멈춘 채 끝난다(재개하면 그 실패의 자리에서 다시
-    실패한다).
+    덮으면 실패의 메시지가 그 정리 코드의 것이 된다. 취소와 게이트의 `_Halted` 신호는
+    `Exception` 이 아니라 버리지 않는다. 못 보는 것: 정리 코드가 승인 대상을 부르면 게이트가 그
+    자리에서 일시정지를 기록하므로, 들고 나오던 실패가 있어도 실행은 멈춘 채 끝난다(재개하면 그
+    실패의 자리에서 다시 실패한다).
     """
     try:
         yield events
@@ -1437,6 +1522,7 @@ def _prepare(
     models: ModelSource,
     manifest: PluginManifest,
     default_model: PluginName,
+    login: LoginCheck,
 ) -> _Prepared:
     """실행 식별자가 생기기 전에 끝나는 검사들. 여기서 나는 오류는 트레이스가 없다.
 
@@ -1480,6 +1566,7 @@ def _prepare(
             approvals=frozenset(manifest.requires_approval),
             rules=rules,
             agent=manifest.name,
+            login_unverified=_is_unverified(login),
         ),
         instance=instance,
         model=models.build(model_manifest),
@@ -1762,9 +1849,11 @@ def _reject_masked_asks(
 
     저자의 승인 요구와 같은 충돌이다 — 재생한 모델 응답의 인자는 마스킹된 값이라 승인 뒤 실제 호출이
     그 값을 보내게 된다. 기본이 묻는다가 되어 운영자의 ask 와 적힌 규칙 없음도 같은 도구를 멈추게
-    하므로, 저자의 승인 요구를 뺀 차례로 적용 규칙을 내어 `ask` 나 `default` 면 거부한다(그 겹침은
-    `_reject_masked_approvals` 가 이미 거부했다). deny 는 불리지 않고 allow 는 묻지 않아 충돌이
-    아니다. 도구가 어느 서버의 것인지는 매니페스트만으로 알아 연결이 서기 전에 판정한다.
+    하므로, 저자의 승인 요구(그 겹침은 `_reject_masked_approvals` 가 이미 거부했다)와 로그인 요구를
+    뺀 차례로 적용 규칙을 내어 `ask` 나 `default` 면 거부한다. 로그인 요구를 빼지 않으면 그 도구가
+    묻는 도구로 보이지 않아, 로그인한 사람의 첫 호출에서야 설정이 틀렸다는 것이 드러난다. deny 는
+    불리지 않고 allow 는 묻지 않아 충돌이 아니다. 도구가 어느 서버의 것인지는 매니페스트만으로 알아
+    연결이 서기 전에 판정한다.
     """
     conflicts = [
         f"{server}:{tool}"
@@ -1772,7 +1861,12 @@ def _reject_masked_asks(
         for tool, names in mcp.secret_args.items()
         if names
         and applied_rule(
-            rules, agent=manifest.name, server=server, tool=tool, requires_approval=False
+            rules,
+            agent=manifest.name,
+            server=server,
+            tool=tool,
+            requires_approval=False,
+            login_unverified=False,
         )
         in ("ask", "default")
     ]
