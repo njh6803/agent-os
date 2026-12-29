@@ -142,7 +142,7 @@ claude-review 둘째 회차(`44295c6`): Critical과 Major는 없고 Minor 하나
 후보 일곱, 승인 셋, 기각 넷, 넘김 없음.
 
 1. 승인(고침, 이 PR에서 반영): `WidgetTokenReuse.test.tsx`의 "로그인한 사람의 대화를 든 채 돌아왔을 때 …"가 커밋의 `web-verify`에서 한 번 빨갰다. 저장 효과를 `setTimeout` 100ms로 늦춰 재현했다(늦춘 저장에서 고치기 전 시험은 종료 1, `untilSaved`로 고친 시험은 종료 0, 원래 코드에서 고친 시험도 종료 0. 스크래치 스크립트가 돌린 `vitest`의 종료 코드다). 그 시험을 겨누는 변이(`widget_owner_mutations.toml` 3번)는 고친 뒤에도 빨갛다. 0472와 같은 꼴이라 `widget-test-reads-storage-before-effect`(0472의 2회차)를 새로 썼다. 처음의 그 실패가 이 늦음 때문이었다는 것은 어림이다.
-2. 승인(회차): 클라우드 클론에 `origin/HEAD`가 없어 `/security-review`가 한 번 실패했다. `cloud-session-clone-has-no-origin-head`에 11회차를 더했다(10회차는 그사이 dev에 들어온 #828의 것이다).
+2. 승인(회차): 클라우드 클론에 `origin/HEAD`가 없어 `/security-review`가 한 번 실패했다. `cloud-session-clone-has-no-origin-head`에 12회차를 더했다(10회차와 11회차는 그사이 dev에 들어온 #828과 #832의 것이다).
 3. 승인(회차): 코드를 고친 뒤 변이 표를 `--check`로 보지 않아, 11분을 넘긴 검사 끝에서 커밋이 막혔다. `precommit-cheap-checks-after-slow`에 15회차를 더했다.
 4. 기각: 나란히 돈 두 세션의 일지 시각이 겹친 것은 일지 이름 시험이 커밋에서 막았다.
 5. 기각: 클라우드 컨테이너에서 `-m llm_widget`을 못 돌린 것은 실수가 아니고, dev에서 main으로 가는 PR의 CI `llm` 잡이 돌린다.
