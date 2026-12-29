@@ -53,7 +53,7 @@ paths:
       - 새 일지 파일을 만든 Write에서는 `hook_journal_retro`가 파일 이름이 시각 꼴(`<날짜>-<HHMM>-<슬러그>.md`)인지만 본다. 자식 프로세스를 띄우지 않는다(ADR 0045 결정 7. 번호 도구를 자식으로 돌리던 판은 이 PC의 이 저장소에서 한 번에 9~11초라 등록 제한이 45초였다, 대기열 232). 이름이 꼴이 아닌 새 일지 Write를 래퍼를 거쳐 263~328ms에 냈고(다섯 번, 2026-11-07 실측, 명령은 `uv run python .scratch/harness/probes/guard_hooks_time.py`. 서브에이전트가 도는 때라 같은 실행의 다른 훅도 276~354ms였다), 등록의 시간 제한은 다른 Write·Edit 훅과 같은 20초다.
       - 파이썬 파일이면 `hook_ruff_line_width`가 ruff를 한 번 더 띄워 약 0.33초다(2026-10-01 실측 323~325ms, 마크다운은 197~206ms — ruff 몫이 약 0.12초).
       - `hook_line_separators`는 쓴 파일을 한 번 읽고, 래퍼를 거쳐 약 29KB 파이썬 파일과 약 200KB 잠금 파일에서 202~234ms였다(한 번 326ms, 2026-10-07 실측, `.scratch/harness/probes/line_separators_hook_time.sh`). 대기열 52로 판정을 넓힌 뒤 옛 판과 번갈아 손으로 재 보니 갈리지 않았다(2026-10-12, 그 프로브의 README 행).
-      - `hook_scratch_probe_rule`은 세션 스크래치패드의 실행 스크립트이거나 `.scratch/**/probes/*.py`(저장소 프로브)일 때만 표지 파일 하나를 만든다. 스크래치패드의 스크립트는 경로 문자열만 보고, 저장소 프로브는 Write면 입력의 `content`를, Edit면 디스크의 파일 하나를 읽어 `probe_kit`과 `Rounds`가 없는지 본다(대기열 430).
+      - `hook_scratch_probe_rule`은 세션 스크래치패드의 실행 스크립트이거나 `.scratch/**/probes/*.py`(저장소 프로브)일 때만 표지 파일 하나를 만든다. 스크래치패드의 스크립트는 경로 문자열만 보고, 저장소 프로브는 Write면 입력의 `content`를, Edit면 디스크의 파일 하나를 읽어 `probe_kit`과 `Rounds`가 없는지 본다(대기열 430). 그 흔적이 있으면 같은 글을 `ast`로 풀어 조건 없는 `mark(measured=True`를 찾고, 그 자리가 있으면 그 파일의 표지를 만든다(대기열 probe-round-marked-measured-unconditionally).
       - `hook_probe_conclusion`도 경로 문자열만 보고 프로브 README일 때만 표지 파일 하나를 만든다(대기열 346). 프로브 폴더의 다른 파일은 경로에 더해 더한 글에 `고친 길`이 있을 때만 표지 파일 하나를 따로 만든다(대기열 535).
       - `hook_journal_evidence`도 경로 문자열만 보고 일지일 때만 표지 파일 하나를 만든다(대기열 445).
       - `hook_ui_design`도 경로 문자열만 보고 기능의 디자인 폴더 아래일 때만 표지 파일 하나를 만든다(harness 티켓 002).
