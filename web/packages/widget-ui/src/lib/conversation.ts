@@ -36,6 +36,12 @@ export interface ToolCall {
   readonly ok: boolean;
 }
 
+/**
+ * 로그인 요구로 끝났거나 로그인하면서 닫은 교환의 표시(step-up-login 명세 "위젯의 저장 형식"). 로그인을 기다린다, 기다리다
+ * 지나갔다, 로그인한 뒤 다시 보냈다, 답을 다 받기 전에 로그인해서 닫았다.
+ */
+export type LoginMark = "waiting" | "passed" | "resent" | "cut";
+
 /** 교환의 결말. 도는 동안에는 없다. */
 export type Outcome =
   | { readonly kind: "finished"; readonly output: string }
@@ -112,6 +118,8 @@ export interface Exchange {
   readonly approvals: readonly Approval[];
   /** null 이면 아직 도는 중이다. */
   readonly outcome: Outcome | null;
+  /** 저장에 드는 로그인 표시. 없으면 로그인을 기다리지도 다시 보내지도 않는다. */
+  readonly login?: LoginMark;
 }
 
 /**
@@ -162,8 +170,9 @@ export type Action =
    */
   | { readonly type: "restarted" }
   /**
-   * 요청을 보내려 받은 토큰의 묶음이 앞 사람의 것과 다르다. 앞 대화를 비우고 도는 교환 하나만 남긴다. 그 요청은 새 대화의
-   * 시작으로 간다. 앞 사람의 대화이니 다시 시작했다는 알림은 세우지 않는다.
+   * 요청을 보내려 받은 토큰의 묶음이 앞 사람의 것과 다르거나, 로그인한 사람이 로그아웃한 것이다(lib/owner). 앞 대화를 비우고
+   * 도는 교환 하나만 남긴다. 그 요청은 새 대화의 시작으로 간다. 앞 대화를 잇지 않으므로 다시 시작했다는 알림은 세우지
+   * 않는다.
    */
   | { readonly type: "switched" }
   /** 구독이 두 번 404 였다. 화면을 비우고 정보 알림만 남긴다. 다시 보낼 요청은 없다. */

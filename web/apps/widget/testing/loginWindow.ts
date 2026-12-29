@@ -15,9 +15,11 @@ export interface FakeLogin {
 
 /**
  * `window.open` 을 엿본다. `blocked` 면 브라우저가 막은 것처럼 아무 창도 돌려주지 않고(null), 아니면 `closed` 를 시험이 정하는
- * 창을 돌려준다.
+ * 창을 돌려준다. `onOpen` 은 `window.open` 이 불리는 그 순간에 부른다(그 순간의 저장소를 볼 때 쓴다).
  */
-export function fakeWindowOpen(options: { readonly blocked?: boolean } = {}): FakeLogin {
+export function fakeWindowOpen(
+  options: { readonly blocked?: boolean; readonly onOpen?: () => void } = {},
+): FakeLogin {
   let closed = false;
   const handle = new Proxy(window, {
     get(target, property) {
@@ -38,6 +40,7 @@ export function fakeWindowOpen(options: { readonly blocked?: boolean } = {}): Fa
   vi.spyOn(window, "open").mockImplementation((...args: unknown[]) => {
     fake.calls.push(args);
     fake.log.push("open");
+    options.onOpen?.();
     return options.blocked === true ? null : handle;
   });
   return fake;
