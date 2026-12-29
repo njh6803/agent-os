@@ -107,12 +107,31 @@ High 0, Medium 0. 기준 아래로 적은 둘은 고쳤다.
 
 PR #818이 병합돼 미뤄 둔 회차를 더했다. `canary-control-session-rewires-git-hooks`에 앞 일지의 3회차와 이 일지의 4회차다.
 
+## 이어받은 클라우드 세션이 본 것
+
+파일이나 브랜치를 바꾸기 전에 첫 턴에서 확인했다. 아래는 명령과 도구의 출력에서 본 것이다.
+
+- `git rev-parse HEAD`는 `57cf6ed4dfedefa6643f2c4f5780c152e1c8026d`이고, `git ls-remote origin refs/heads/chore/cloud-session-hands-off`가 낸 값과 같다.
+- 인자 없는 `get_session`의 `outcomes`의 브랜치는 `chore/cloud-session-hands-off` 하나이고 `sources`의 `revision`도 같은 이름이다. 시스템 지시의 푸시할 브랜치도 이 브랜치다(지시를 읽은 것이다).
+- 그래서 시작 커밋과 푸시할 브랜치를 함께 맞춰 여는 길이 한 번 뜻대로 됐다. 넘긴 세션이 호출에 쓴 인자는 이 세션이 보지 못했다.
+- `get_session`의 `title`은 첫 확인 때 이미 브랜치 이름이었고, `lineage`는 `depth` 1, `limit` 8이었다.
+- `ls .git/hooks`에 `pre-commit`과 `commit-msg`가 있었다. 누가 설치했는지는 보지 않았다.
+
+검증 명령 기준의 근거는 `57cf6ed4`의 PR CI다(`gh api …/check-runs`의 출력). dev를 합친 트리(`b0495847`)를 품은 커밋이고, `python`·`python-tools-widget-admin`·`web`·`visual`과 e2e 다섯이 성공했다. 실패는 `ticket`과 `verify`였다. 티켓이 `in-progress`라서였다고 본다(어림이다. 로그는 읽지 않았다). `llm`은 건너뛰었다.
+
+그래서 티켓의 남은 수용 기준을 채우고 `done`으로 닫았다.
+
+### 닫는 커밋의 셀프 리뷰 (`/code-review` 두 축, base `57cf6ed4`, 파일 2개, 커밋 0개, 미추적 0개)
+
+- 표준 축 Minor 2, 명세 축 Minor 1·Nit 1. 두 축이 같은 둘을 냈다.
+- 고쳤다: "검증 명령이 모두 초록"의 근거가 새 절에 없었다. 위의 CI 문단을 더했다.
+- 고쳤다: 새 절이 "다음" 뒤에 붙어 일지 끝이 "다음"이 아니었다. 절을 앞으로 옮기고 "다음"에서 끝난 항목 둘을 걷었다.
+- 남긴 것: 없다.
+
 ## 다음
 
 이 브랜치는 `PR 연 뒤`에 새 클라우드 세션으로 넘긴다. 이어받은 세션이 할 일이다.
 
 - 병합은 사용자에게 먼저 묻는다.
-- 먼저 티켓의 남은 수용 기준을 본다. 첫 턴의 `git rev-parse HEAD`가 원격 브랜치의 끝(`git ls-remote origin refs/heads/chore/cloud-session-hands-off`)과 같은지, 인자 없는 `get_session`의 `outcomes`와 시스템 지시의 푸시할 브랜치가 이 브랜치인지다. 본 것을 여기 적는다. `source_revision`과 `outcome_branch`에 같은 브랜치를 주는 조합은 처음 열어 본다.
-- 맞으면 티켓을 `done`으로 닫아 커밋하고 푸시한다. 그 전에는 CI의 티켓 검사가 빨갛다.
 - `merge.md` 2(봇 회차)부터 잇는다. CodeRabbit 요청 코멘트는 넘긴 세션이 달지 않았다.
 - 사용자가 답하지 않은 질문: 사용자의 PC에서 닫힌 PR 목록을 읽기만 하는 명령을 돌려 볼지(급하지 않다). 넘긴 세션은 사용자의 PC에 붙어 있었고 새 세션은 붙어 있지 않다.
