@@ -113,7 +113,7 @@ from agent_os.http.errors import (
     failure_for,
 )
 from agent_os.http.login_tokens import ACCESS_COOKIE, LoginDurations, issue_token
-from agent_os.http.sites import Site, Sites
+from agent_os.http.sites import EndUser, Site, Sites, verify_signed
 from agent_os.sdk import (
     PLUGIN_NAME_PATTERN,
     RUN_ID_PATTERN,
@@ -966,7 +966,14 @@ async def _gate(app: FastAPI, token: str) -> httpx.Response:
 
 _ISSUED = int(NOW.timestamp())
 
-# 거절 열다섯. 이름, 토큰, 서버 기록이 원인으로 드는 말.
+
+def _claimed(name: str, value: object) -> str:
+    """사이트 A 의 토큰에 주장 하나를 그 값 그대로 적은 것. `_good` 과 달리 `None` 도 `null` 로
+    적는다."""
+    return sign(KEY_A1, _good() | {name: value})
+
+
+# 거절 스물하나. 이름, 토큰, 서버 기록이 원인으로 드는 말.
 _REFUSED: tuple[tuple[str, str, str], ...] = (
     ("서명 틀림", sign(KEY_B, _good(), kid="k1"), "서명"),
     ("만료", sign(KEY_A1, _good(iat=_ISSUED - 400, exp=_ISSUED - 30)), "만료"),
@@ -983,6 +990,12 @@ _REFUSED: tuple[tuple[str, str, str], ...] = (
     ("alg none", unsigned(_good()), "InvalidAlgorithmError"),
     ("HS256", hs256_with(KEY_A1.public_pem().encode(), _good()), "InvalidAlgorithmError"),
     ("형식 깨짐", "not-a-jwt", "형식"),
+    ("login_verified 가 글자", _claimed("login_verified", "true"), "login_verified"),
+    ("login_verified 가 수", _claimed("login_verified", 1), "login_verified"),
+    ("login_verified 가 null", _claimed("login_verified", None), "login_verified"),
+    ("anonymous_sub 가 빈 글", _claimed("anonymous_sub", ""), "anonymous_sub"),
+    ("anonymous_sub 가 수", _claimed("anonymous_sub", 7), "anonymous_sub"),
+    ("anonymous_sub 가 null", _claimed("anonymous_sub", None), "anonymous_sub"),
 )
 
 
@@ -1006,10 +1019,67 @@ async def test_서명_토큰의_거절은_전부_같은_401_고정_문구이고_
     assert token not in stderr.getvalue()
 
 
-def test_거절_사례는_열다섯이고_서로_다른_토큰이다() -> None:
+def test_거절_사례는_스물하나이고_서로_다른_토큰이다() -> None:
     """사례가 줄거나 둘이 같은 토큰이 되면 그 거절은 재어지지 않는다."""
-    assert len(_REFUSED) == 15
-    assert len({token for _, token, _ in _REFUSED}) == 15
+    assert len(_REFUSED) == 21
+    assert len({token for _, token, _ in _REFUSED}) == 21
+
+
+@pytest.mark.parametrize(
+    ("extra", "refused_claim"),
+    [
+        ({"login_verified": "leaked-mark-7731"}, "login_verified"),
+        ({"login_verified": True, "anonymous_sub": ["leaked-anon-7731"]}, "anonymous_sub"),
+        (
+            {"login_verified": "leaked-mark-7731", "anonymous_sub": "leaked-anon-7731"},
+            "login_verified",
+        ),
+    ],
+    ids=["표시가 틀림", "익명 식별자가 틀림", "표시가 틀리고 익명 식별자는 맞음"],
+)
+async def test_거절한_토큰의_두_주장의_값은_서버_기록에_없다(
+    extra: dict[str, object], refused_claim: str, stderr: io.StringIO
+) -> None:
+    """원인은 어느 주장이 틀렸는지까지다. 익명 식별자는 사람을 가리키는 값이고 토큰의 값은 기록에
+    싣지 않는다(원칙 V)."""
+    response = await _gate(_signed_app(stderr), sign(KEY_A1, _good() | extra))
+
+    assert response.status_code == 401
+    assert refused_claim in stderr.getvalue()
+    assert "leaked-" not in stderr.getvalue()
+    assert "leaked-" not in response.text
+
+
+@pytest.mark.parametrize(
+    ("extra", "login_verified", "anonymous_principal"),
+    [
+        ({}, False, None),
+        ({"login_verified": False}, False, None),
+        ({"login_verified": True}, True, None),
+        ({"login_verified": True, "anonymous_sub": "anon-1"}, True, f"{ISSUER_A}|anon-1"),
+        ({"login_verified": False, "anonymous_sub": "anon-1"}, False, None),
+        ({"anonymous_sub": "anon-1"}, False, None),
+    ],
+    ids=[
+        "둘 다 없음",
+        "표시가 거짓",
+        "표시만",
+        "표시와 익명 식별자",
+        "표시가 거짓인데 익명 식별자",
+        "익명 식별자만",
+    ],
+)
+def test_토큰에서_로그인_확인_표시와_넘겨받을_익명_주체를_읽는다(
+    extra: dict[str, object], *, login_verified: bool, anonymous_principal: str | None
+) -> None:
+    """두 주장은 선택이고 적지 않은 토큰은 지금과 같다. 익명 식별자는 표시가 참일 때만 쓰고, 주체의
+    이름은 `sub` 처럼 그 토큰의 발급자를 앞에 붙인다(ADR 0060, step-up-login 명세)."""
+    verified = verify_signed(sign(KEY_A1, _good() | extra), SITES, StillClock(NOW))
+
+    assert isinstance(verified, EndUser)
+    assert verified.principal == f"{ISSUER_A}|alice"
+    assert verified.login_verified is login_verified
+    assert verified.anonymous_principal == anonymous_principal
 
 
 @pytest.mark.parametrize(

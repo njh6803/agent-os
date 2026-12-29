@@ -730,7 +730,7 @@ export interface components {
       tier: "system_admin" | "admin";
     };
     /** @enum {string} */
-    AppliedRule: "deny" | "requires_approval" | "ask" | "allow" | "default";
+    AppliedRule: "deny" | "require_login" | "requires_approval" | "ask" | "allow" | "default";
     /**
      * ApprovalDenied
      * @description 사람이 거부했다. 사유는 거부에만 있다. 거부는 실행을 끝내지 않는다.
@@ -1771,6 +1771,7 @@ export interface components {
       | "loop_limit"
       | "resume_mismatch"
       | "agent_code"
+      | "login_required"
       | "other";
     /**
      * FinishedItem
@@ -2217,7 +2218,7 @@ export interface components {
     RunRow: components["schemas"]["RunSummary"] | components["schemas"]["UnreadableTrace"];
     /**
      * RunStarted
-     * @description 실행이 시작됐다. 에이전트·요청·주체와 앞 실행·바로가기·요청한 계정(없으면 null)을 든다.
+     * @description 실행이 시작됐다. 에이전트·요청·주체·앞 실행·바로가기·요청한 계정·로그인 전 주체를 든다.
      */
     RunStarted: {
       /** Agent */
@@ -2236,6 +2237,8 @@ export interface components {
       shortcuts: {
         [key: string]: string;
       } | null;
+      /** Taken Over Principal */
+      taken_over_principal: string | null;
       /**
        * Ts
        * Format: date-time
