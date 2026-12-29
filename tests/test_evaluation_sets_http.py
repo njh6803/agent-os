@@ -56,17 +56,23 @@ READING = {
 }
 EMPTY_READING = dict.fromkeys(READING, "")
 SETTINGS = {"reading": READING}
+# 서버는 적지 않은 검사를 빈 목록으로 돌려주므로, 돌려받은 항목과 그대로 견주게 함께 적는다
+NO_NAMES: dict[str, list[str]] = {"required": [], "forbidden": []}
 ITEM = {
     "id": "leave-01",
     "type": "휴가",
     "request": "입사 첫해에는 연차가 며칠 생기나요?",
     "evidence": [{"document": "leave-policy.docx", "passage": "한 달을 개근할 때마다 하루"}],
+    "tools": NO_NAMES,
+    "phrases": NO_NAMES,
 }
 OTHER_ITEM = {
     "id": "leave-02",
     "type": None,
     "request": "병가는 며칠까지 쓸 수 있나요?",
     "evidence": [{"document": "sick-leave.docx", "passage": "병가는 연 30일까지"}],
+    "tools": NO_NAMES,
+    "phrases": NO_NAMES,
 }
 
 
@@ -632,6 +638,23 @@ async def test_설정_줄_앞의_빈_줄은_설정_줄의_자리를_바꾸지_�
     assert (body["settings_from"], body["problems"]) == ("file", [])
 
 
+async def test_도구_호출이나_글귀_검사만_있는_항목도_받고_읽힌다(
+    client: AsyncClient, editor: dict[str, str]
+) -> None:
+    items = [
+        {"id": "a", "request": "안녕", "tools": {"forbidden": ["search"]}},
+        {"id": "b", "request": "비밀번호", "phrases": {"required": ["담당 부서"]}},
+    ]
+    checked = (await _check(client, editor, _file(*items, settings=None))).json()
+    assert checked["problems"] == []
+    set_id = await _created(client, editor, items=items, settings={})
+    saved = (await _read(client, editor, set_id)).json()["items"]
+    assert [(one["tools"], one["phrases"]) for one in saved] == [
+        ({"required": [], "forbidden": ["search"]}, NO_NAMES),
+        (NO_NAMES, {"required": ["담당 부서"], "forbidden": []}),
+    ]
+
+
 _NOT_JSON = "JSON 으로 읽지 못했다"
 _NOT_OBJECT = "JSON 객체가 아니다"
 _UNKNOWN = "모르는 칸이다"
@@ -642,6 +665,11 @@ _ID = "영문, 숫자, 점, 밑줄, 붙임표로 1~64자여야 한다"
 _EVIDENCE = "document 와 passage 를 든 객체의 목록이어야 한다"
 _BLANK = "공백을 지우면 빈 구절이다"
 _NO_CHECK = "평가 검사가 하나도 없다"
+_NAME_LISTS = "required 와 forbidden 을 든 객체여야 한다"
+_NAMES = "1자 이상의 글의 목록이어야 한다"
+_BLANK_PHRASE = "공백과 별표와 밑줄과 백틱을 지우면 빈 글귀다"
+_BOTH_TOOLS = "required 에도 있는 도구다"
+_BOTH_PHRASES = "required 에도 있는 글귀다"
 
 
 @pytest.mark.parametrize(
@@ -654,8 +682,22 @@ _NO_CHECK = "평가 검사가 하나도 없다"
         ('{"id": "a", "request": "q\\ud800"}', None, _NOT_JSON),
         ({**ITEM, "evidnce": []}, "evidnce", _UNKNOWN),
         ({**ITEM, "criterion": "요지"}, "criterion", _UNKNOWN),
-        ({**ITEM, "tools": {"forbidden": ["search"]}}, "tools", _UNKNOWN),
-        ({**ITEM, "phrases": {"required": ["네"]}}, "phrases", _UNKNOWN),
+        ({**ITEM, "tools": ["search"]}, "tools", _NAME_LISTS),
+        ({**ITEM, "tools": {"allowed": []}}, "tools.allowed", _UNKNOWN),
+        ({**ITEM, "tools": {"forbidden": "search"}}, "tools.forbidden", _NAMES),
+        ({**ITEM, "phrases": {"required": [""]}}, "phrases.required.0", _NAMES),
+        (
+            {**ITEM, "tools": {"required": ["search"], "forbidden": ["search"]}},
+            "tools.forbidden.0",
+            _BOTH_TOOLS,
+        ),
+        (
+            # 별표와 공백을 지우고 견주면 같은 글귀다
+            {**ITEM, "phrases": {"required": ["최대 1년"], "forbidden": ["최대**1년**"]}},
+            "phrases.forbidden.0",
+            _BOTH_PHRASES,
+        ),
+        ({**ITEM, "phrases": {"required": [" *_` "]}}, "phrases.required.0", _BLANK_PHRASE),
         ({"request": "질문", "evidence": ITEM["evidence"]}, "id", _MISSING),
         ({**ITEM, "id": "한글"}, "id", _ID),
         ({**ITEM, "id": "a" * 65}, "id", _ID),
@@ -678,6 +720,7 @@ _NO_CHECK = "평가 검사가 하나도 없다"
         ),
         ({**ITEM, "evidence": []}, None, _NO_CHECK),
         ({"id": "no-check", "request": "질문"}, None, _NO_CHECK),
+        ({"id": "no-check", "request": "질문", "tools": {}, "phrases": {}}, None, _NO_CHECK),
         ({**ITEM, "request": "a\x00b"}, "request", UNSTORABLE_REASON),
     ],
     ids=[
@@ -688,8 +731,13 @@ _NO_CHECK = "평가 검사가 하나도 없다"
         "짝-없는-서로게이트",
         "오타-칸",
         "criterion",
-        "tools",
-        "phrases",
+        "tools-목록",
+        "tools-모르는-칸",
+        "tools-글",
+        "phrases-빈-글",
+        "두-목록의-같은-도구",
+        "두-목록의-같은-글귀",
+        "글귀-지우면-빈-글",
         "id-없음",
         "id-한글",
         "id-65자",
@@ -704,6 +752,7 @@ _NO_CHECK = "평가 검사가 하나도 없다"
         "passage-공백뿐",
         "검사-빈-목록",
         "검사-없음",
+        "검사-셋-다-빔",
         "값이-0인-글자",
     ],
 )

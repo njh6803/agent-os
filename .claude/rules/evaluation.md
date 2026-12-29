@@ -4,6 +4,7 @@ paths:
   - "tests/test_evaluation_sets_http.py"
   - "tests/test_evaluations_http.py"
   - "tests/test_evaluation_results_http.py"
+  - "tests/test_evaluation_checks_http.py"
   - "tests/evaluation/**"
 ---
 
@@ -18,4 +19,6 @@ paths:
 - **시각은 `core`의 `Clock` 포트에서 읽어 저장소에 넘긴다.** 저장소와 표는 시각을 짓지 않는다.
 - **저장한 판의 설정과 항목은 `content.py`의 모델로 다시 읽힌다.** 칸을 더할 때는 기본값을 두어 옛 판이 읽히게 한다.
 - **시도 하나의 검색 결과와 답에서 읽은 것은 `reading.py`의 `AttemptReading`이고 `evidence_result` 칸에 적는다.** 이름과 달리 출처 적중과 지어낸 출처와 읽은 조각의 수도 든다. 앞 판이 적은 값이 읽혀야 해 필드를 더할 때는 기본값을 둔다. 요약의 숫자는 적어 두지 않고 읽을 때 `summary.py`가 시도에서 센다.
+- **도구 호출 검사와 글귀 검사의 결과는 `checks.py`의 모델이고 `tools_result`·`phrases_result` 칸에 적는다.** 답이 있는 자리에만 적는다. 검사마다 어느 자리를 분모에 넣는지는 `summary.py`의 `check_results`가 정하고, 검사마다의 비율과 한결같음과 `varied` 거르기가 그것을 거친다. 유형별 비율과 `unexpected` 거르기는 `check_outcome`이 거기에 더해 도구 실패인 자리를 통째로 뺀다.
+- **답의 글을 견주기 전의 맞춤은 `plain_text.py`의 `plain` 하나다.** 출처 줄 판독, 글귀 검사, 글귀의 틀린 줄 판정이 같이 쓴다.
 - **데이터베이스가 받지 못하는 글자(값이 0인 글자, 짝 없는 서로게이트)와 상한(`content.py`의 상수)은 저장소에 닿기 전에 거른다.** 파일 검사와 저장 경로가 같은 규칙을 부른다.
