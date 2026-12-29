@@ -78,7 +78,7 @@ open-session을 부른다 2026-12-29T01:35:44Z
 
 다시 돌린 것: `pnpm -C web run typecheck`·`run lint` 통과, prettier 적용. 고친 시험과 코드의 vitest·e2e는 아래 선택 시험에서 확인한다.
 
-PR 직전 리뷰에 밀 주장(반영으로 새로 쓴 사실 문장): "라이브러리는 발급자를 URL 로 정규화해 견주어 … 받아들인다"(`oidc.ts`), "`REFRESH` 가 어긋나면 `server/assets.test.ts` 가 빨개진다"와 "`/start` 나 `signed-out` 이 서버와 어긋나면 e2e 가 빨개진다"(`login-start.ts`), "서버 코드와 시험은 전역 `fetch` 를 직접 부르지 않는다"(`handler.ts`).
+PR 직전 리뷰에 밀 주장(반영으로 새로 쓴 사실 문장): "라이브러리는 발급자를 URL 로 정규화해 견주어 … 받아들인다"(`oidc.ts`), "`REFRESH` 가 어긋나면 `server/assets.test.ts` 가 빨개진다"와 `/start` 나 `signed-out` 이 서버와 어긋나면 위젯 테스트 페이지 e2e 가 빨개진다는 문장(`login-start.ts`), "서버 코드와 시험은 전역 `fetch` 를 직접 부르지 않는다"(`handler.ts`).
 
 ## 번호 겹침과 슬롯
 
@@ -94,12 +94,14 @@ PR 직전 리뷰에 밀 주장(반영으로 새로 쓴 사실 문장): "라이�
 - 커밋 차례(20시 뒤). 커밋 전에 `origin/dev`(`113954bb`, 새 커밋 11개)를 당겼다. 이 브랜치에 자기 커밋이 없어 병합 커밋 없이 fast-forward했다. 겹친 파일은 `CLAUDE.md`, 헌법 `README.md`·`tech.md`이고 충돌은 판 줄 하나였다. 3.4.1이 `chore/ci-pytest-in-two-jobs`의 병합으로 채워졌으므로 "비워 두었다" 문장은 싣지 않고 3.4.2만 남겼다. 위의 선택 시험은 당기기 전 `origin/dev`(`edb3473e`) 위에서 돌았고, 당긴 뒤의 판정은 커밋의 pre-commit과 PR의 CI가 한다.
 - 커밋 전 `mutate.py --staged`가 다른 기능의 변이 둘의 원문이 이 변경으로 깨진 것을 잡았다. `pilot-portal`의 발급 시각 변이(`Math.floor(context.now() / 1000)`가 로그인 시작에도 생겨 두 번이 됐다)와 `widget-login-state`의 `fetch` 예외 변이(`files` 목록이 여러 줄이 됐다)다. 두 원문을 고치고 그 둘만 다시 돌려 빨강을 봤다. 둘째 변이의 `-t`는 이 변경 전부터 어느 시험과도 맞지 않아(`위젯 화면 부품 패키지의 창 없이 …`로 이름이 바뀌어 있었다) 함께 고쳤다.
 
+- 코드 커밋 `68d291be`(2026-12-29 20:19). pre-commit 의 검사 러너 673.0s 가 모두 통과했다(`pytest` 670.4s, `web-verify` 487.5s). 커밋 검사가 알린 인용 경고 셋 가운데 둘은 따옴표를 뗐고, 하나(`widget-admin.ts` 의 지운 문장)는 지우기 전 원문 그대로라 두었다.
+
 ## PR 직전 리뷰 (CodeRabbit CLI)
 
 - CLI 0.7.5, `coderabbit review --agent --include-untracked --base-commit 4bb8da2d…`가 `review_completed`(`Seat: not assigned`, `Plan: Free`). 커밋 전 작업 트리의 변경 파일 40개. 유효 1(Minor), 오탐 2. Critical·Major 유효 0. CLI 밖에서 Minor 2.
 - 고친 것: `browser/login-start.ts` 머리의 견주는 갈래 이름 목록에 `going`을 넣었다.
 - 뒤이어 고친 것: playwright 변이 둘의 표지와 `probes/README.md`의 `login_start_mutations.toml` 줄(아래 슬롯 두 번). 남은 것 없음.
-- 오탐 둘: "성공 답의 `status`도 확인하라"는 명세 표에서 성공 답이 200과 `location`뿐이다. "클라이언트 식별자를 바꿔도 캐시가 남는다"는 캐시가 설정 문서만 들고 설정 객체는 요청마다 `target.clientId`로 짓는다(`login-start.test.ts`가 바뀐 값을 단언한다).
+- 오탐 둘: "성공 답의 `status`도 확인하라"는 명세 표에서 성공 답이 200과 `location`뿐이다. 클라이언트 식별자를 바꿔도 캐시가 남는다는 지적은 캐시가 설정 문서만 들고 설정 객체는 요청마다 `target.clientId`로 짓는다(`login-start.test.ts`가 바뀐 값을 단언한다).
 
 ## 남은 것
 
