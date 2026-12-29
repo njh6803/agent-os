@@ -64,16 +64,14 @@ TEXT_SUFFIXES = frozenset(
 SKIPPED_PREFIXES = (".claude/skills/",)
 MIN_LENGTH = 20
 ADR_MIN_LENGTH = 6  # ADR 가까이의 인용은 짧은 이력 제목도 대조한다
-# 닫는 펜스는 여는 것과 같은 글자로 같거나 더 길다(CommonMark). ```` 로 ``` 를 닫을 수 있다.
-_FENCE = re.compile(
-    r"^[ \t]*(?:[-*+]\s+)?(?P<fence>`{3,}|~{3,})(?![`~]).*?^[ \t]*(?P=fence)[`~]*[ \t]*$",
-    re.M | re.S,
-)
-_OPEN_FENCE = re.compile(
-    r"^[ \t]*(?:[-*+]\s+)?(?:`{3,}|~{3,}).*\Z", re.M | re.S
-)  # 닫히지 않은 펜스
-_CODE_SPAN = re.compile(r"`[^`\n]+`")
 _MARKER = r"(?:[-*+]|\d+[.)])"  # 목록 표지. CommonMark 는 번호 뒤에 `.` 과 `)` 를 둘 다 받는다
+# 여는 펜스. 백틱 펜스의 info string 에는 백틱이 올 수 없어(CommonMark), 줄 머리에서 같은 줄에 닫힌
+# ``` 코드 스팬은 펜스가 아니다. 그것을 펜스로 읽으면 뒤의 글을 모두 버린다.
+_OPENER = rf"^[ \t]*(?:{_MARKER}\s+)?(?P<fence>`{{3,}}(?![^\n]*`)|~{{3,}})"
+# 닫는 펜스는 여는 것과 같은 글자로 같거나 더 길다(CommonMark). ```` 로 ``` 를 닫을 수 있다.
+_FENCE = re.compile(rf"{_OPENER}(?![`~]).*?^[ \t]*(?P=fence)[`~]*[ \t]*$", re.M | re.S)
+_OPEN_FENCE = re.compile(rf"{_OPENER}.*\Z", re.M | re.S)  # 닫히지 않은 펜스
+_CODE_SPAN = re.compile(r"`[^`\n]+`")
 _LIST_MARKER = re.compile(rf"^[ \t]*{_MARKER}\s+")
 # 짝을 짓는 묶음을 새로 여는 줄 — 목록 표지, 제목, 표 행, 인용문. 빈 줄도 연다.
 _BLOCK_START = re.compile(rf"^[ \t]*(?:{_MARKER}\s|#{{1,6}}\s|\||>)")
@@ -140,11 +138,16 @@ def unwrap(text: str) -> str:
     return _WRAP.sub(" ", text)
 
 
+def blank_fences(markdown: str) -> str:
+    """펜스(닫히지 않은 것까지)를 줄 수만 남기고 비운다. `tools/check_probe_citations.py` 도
+    쓴다."""
+    text = _FENCE.sub(lambda m: "\n" * m.group(0).count("\n"), markdown)
+    return _OPEN_FENCE.sub(lambda m: "\n" * m.group(0).count("\n"), text)
+
+
 def _blank_code(markdown: str) -> str:
     """펜스는 줄 수만 남기고 비운다. 코드 스팬 안의 따옴표는 지운다."""
-    text = _FENCE.sub(lambda m: "\n" * m.group(0).count("\n"), markdown)
-    text = _OPEN_FENCE.sub(lambda m: "\n" * m.group(0).count("\n"), text)
-    return _strip_span_quotes(text)
+    return _strip_span_quotes(blank_fences(markdown))
 
 
 def _blocks(markdown: str) -> list[list[tuple[int, str]]]:

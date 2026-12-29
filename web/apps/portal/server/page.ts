@@ -228,7 +228,21 @@ export type WindowPage =
   /** 로그인한 뒤에 항목이 지워졌거나 바뀌었다. */
   | "settings-changed"
   /** 함께 로그아웃하는 항목인데 로그인 서버의 로그아웃 주소를 알아내지 못했다. */
-  | "logout-address-unknown";
+  | "logout-address-unknown"
+  /** 로그인했다. 아래부터는 "돌아온 요청"의 갈래다. */
+  | "signed-in"
+  /** ID 토큰에서 쓸 식별자를 얻지 못했다. 까닭의 문장은 위젯이 보인다. */
+  | "login-denied"
+  /** 이 브라우저가 시작한 로그인인지 확인하지 못했다. */
+  | "login-incomplete"
+  /** 로그인 서버가 오류를 돌려보냈다. 그 설명은 보이지 않는다. */
+  | "login-refused"
+  | "login-settings-unavailable"
+  | "login-settings-changed"
+  | "login-secret-unreadable"
+  | "login-unreachable"
+  /** 로그인 서버의 답이 맞지 않거나 ID 토큰의 검사에 실패했다. */
+  | "login-unverified";
 
 interface WindowPageText {
   readonly tone: "info" | "warning";
@@ -266,6 +280,55 @@ const WINDOW_PAGES: Readonly<Record<WindowPage, WindowPageText>> = {
     tone: "warning",
     title: ONLY_HERE,
     body: `로그인 서버에서 로그아웃 주소를 받지 못했다. ${BACK}`,
+    after: "stay",
+  },
+  "signed-in": { tone: "info", title: "로그인했다", body: BACK, after: "close" },
+  "login-denied": {
+    tone: "warning",
+    title: "로그인하지 못했다",
+    body: `까닭은 위젯에 보인다. ${BACK}`,
+    after: "close",
+  },
+  "login-incomplete": {
+    tone: "warning",
+    title: "로그인을 끝내지 못했다",
+    body: "이 창을 닫고 위젯의 로그인 단추를 다시 누른다.",
+    after: "stay",
+  },
+  "login-refused": {
+    tone: "warning",
+    title: "로그인 서버가 로그인을 받아들이지 않았다",
+    body: "이 창을 닫고 다시 로그인하거나, 이 계정으로 로그인할 수 있는지 로그인 서버의 관리자에게 묻는다.",
+    after: "stay",
+  },
+  "login-settings-unavailable": {
+    tone: "warning",
+    title: "로그인 서버의 값을 받아 오지 못했다",
+    body: "위젯 관리 서버가 답하지 않는다. 이 창을 닫고 잠시 뒤 다시 로그인한다.",
+    after: "stay",
+  },
+  "login-settings-changed": {
+    tone: "warning",
+    title: "로그인하는 동안 로그인 서버의 설정이 바뀌었다",
+    body: "이 창을 닫고 위젯의 로그인 단추를 다시 누른다.",
+    after: "stay",
+  },
+  "login-secret-unreadable": {
+    tone: "warning",
+    title: "이 로그인 서버의 비밀 값을 다시 넣어야 한다",
+    body: '위젯 관리 화면의 "로그인 서버"에서 비밀 값을 넣고 저장한 뒤 다시 로그인한다.',
+    after: "stay",
+  },
+  "login-unreachable": {
+    tone: "warning",
+    title: "로그인 서버가 응답하지 않는다",
+    body: "이 창을 닫고 잠시 뒤 다시 로그인한다.",
+    after: "stay",
+  },
+  "login-unverified": {
+    tone: "warning",
+    title: "로그인 서버의 답을 확인하지 못했다",
+    body: '위젯 관리 화면의 "로그인 서버"에서 주소와 클라이언트 식별자와 비밀 값을 확인한다.',
     after: "stay",
   },
 };
