@@ -96,6 +96,22 @@ PR 직전의 확인은 `claim.own` true, `further`가 비었고 결정은 `resum
 
 PR 직전 리뷰는 CodeRabbit CLI가 설치돼 있지 않아(`which coderabbit`가 빈 출력) 대체 둘을 돌렸다. `/security-review`는 발견이 없었다. 바뀐 파일이 모두 마크다운이라 하위 작업을 띄우지 않고 본 세션이 그 명령이 실은 diff를 읽어 판정했다. 그 전에 클론에 `origin/HEAD`가 없어 `git remote set-head origin dev`를 손으로 쳤다(대기열 `cloud-session-clone-has-no-origin-head`와 같은 일). `bug-perf-review`는 기준 `b0c03fc5`, 파일 넷에서 0건이었다(서브에이전트의 보고, 코드와 문서를 읽은 것이다).
 
+## 인계 (PR 연 뒤)
+
+PR #836(`dev`행)을 열었다(`gh api`가 돌려준 번호). 컨텍스트가 인계 문턱을 넘어 새 클라우드 세션으로 넘긴다. 이 세션의 제목은 `feature/13-web-edit-readme-page-save`였다. 사용자가 이 대화에 직접 친 말은 없고, 답하지 않은 질문도 없다. 이 세션은 사용자의 PC에 붙어 있지 않았다.
+
+**병합은 사용자에게 먼저 묻는다.**
+
+남은 차례:
+
+1. `merge.md` 2(봇 회차). 첫 `@coderabbitai review` 코멘트는 아직 남기지 않았다.
+2. 병합 직전에 확인을 다시 돌려 `claim.own`이 true인지 본다(`import.md` 6의 3). 확인의 작업 폴더는 스크래치패드라 넘어가지 않으므로 새로 만든다. `check paths`가 빈 목록을 낼 때까지 받으며, 이 세션에서는 두 번 받았다.
+3. 사용자에게 병합을 묻고 병합한다. 문서만 바꾼 PR이라 로컬 모델 시험의 범위가 아니다.
+4. 올리기(`upload.md`). 결정은 `uploadClaimMerged`일 것으로 본다(어림).
+5. 처음 지시한 세션 `session_01Jrpw5aFJLN1R5LfNwfz8wp`에 `send_message`로 짧게 알린다.
+
+클라우드에서 바꿔 쓰는 도구는 위 "인계 (커밋 뒤)"에 있다. `gh api`로 지은 `pr.json`은 PR이 열린 지금 `state`가 `OPEN`으로 나올 것으로 본다(돌려 보지 않았다).
+
 ## 다음
 
-PR, 병합, 올리기가 남았다. 병합은 사용자에게 먼저 묻는다.
+봇 회차, 병합, 올리기가 남았다(위 "인계 (PR 연 뒤)").
