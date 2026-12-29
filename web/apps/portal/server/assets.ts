@@ -43,6 +43,8 @@ export interface Assets {
   readonly fontsCss: StaticText;
   /** 새 창의 페이지가 창을 닫으려 할 때 싣는 스크립트. */
   readonly closeScript: StaticText;
+  /** 들르는 페이지가 싣는 스크립트. */
+  readonly loginStartScript: StaticText;
   /** 파일 이름(경로 없이)에서 글꼴 파일로. 목록 밖 이름은 없다. */
   readonly fonts: ReadonlyMap<string, FontFile>;
 }
@@ -82,6 +84,11 @@ export function pageScript(): string {
 /** 앱의 `browser/close-window.ts` 를 벗긴 글. */
 export function closeWindowScript(): string {
   return browserScript("close-window.ts");
+}
+
+/** 앱의 `browser/login-start.ts` 를 벗긴 글. */
+export function loginStartScript(): string {
+  return browserScript("login-start.ts");
 }
 
 /** 글꼴 CSS. 글꼴 파일은 `/portal/fonts/<이름>` 에서 내므로 `url()` 이 그 길을 가리킨다. */
@@ -131,6 +138,7 @@ export async function buildAssets(adminUrl: string): Promise<Assets> {
     page: staticText(pageHtml(adminUrl), "text/html; charset=utf-8"),
     pageScript: staticText(pageScript(), JAVASCRIPT),
     closeScript: staticText(closeWindowScript(), JAVASCRIPT),
+    loginStartScript: staticText(loginStartScript(), JAVASCRIPT),
     pageCss: staticText(readFileSync(join(BROWSER, "portal.css"), "utf-8"), CSS),
     themeCss: staticText(await themeCss(), CSS),
     fontsCss: staticText(fontsCss(fontFaces()), CSS),

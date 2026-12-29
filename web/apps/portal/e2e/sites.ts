@@ -1,4 +1,4 @@
-// 위젯 테스트 페이지 e2e 가 설정과 사이트 파일에 싣는 사이트 넷(pilot-portal 명세 "Playwright e2e"). 준비(`stack.ts`)가 설정과 사이트
+// 위젯 테스트 페이지 e2e 가 설정과 사이트 파일에 싣는 사이트 다섯(pilot-portal 명세 "Playwright e2e"). 준비(`stack.ts`)가 설정과 사이트
 // 파일을 짓고 위젯 관리 서버의 데이터베이스에 위젯 설정을 넣는 데, 시험이 기대하는 값을 읽는 데 같은 목록을 쓴다.
 //
 // 위젯 테스트 페이지의 설정(판 "4")에는 사이트가 없다. 이름과 발급자와 보고서 주소와 신원 확인 방식과 에이전트와 제목과
@@ -6,7 +6,9 @@
 //
 // - 익명 사이트 둘. 기본 모드에서는 같은 픽스처 에이전트를 열고(실제 모델 모드에서는 첫 사이트만 계산 에이전트를 연다. `stack.ts`)
 //   하나(`limited`)는 사이트의 시간당 실행 상한이 1이다.
-// - 익명과 로그인 둘 다 되는 사이트 하나, 로그인만 되는 사이트 하나.
+// - 익명과 로그인 둘 다 되는 사이트 둘, 로그인만 되는 사이트 하나. 둘 다 사이트의 위젯에는 로그인 단추가 서고(로그인
+//   주소를 적는다), 하나(`offline`)의 단추는 아무도 답하지 않는 로그인 서버를 가리킨다. 로그인만 되는 사이트의 페이지는 아직
+//   위젯을 그리지 않아 로그인 주소가 없다.
 // - 첫 사이트만 소개 글과 모드와 고지 글을 적어, 위젯이 그 설정으로 그려지는 것(제목, 소개 글, 다크 모드, 고지 전문)을 가르게
 //   한다. 나머지는 기본 고지 글이다.
 // - 보고서 주소는 첫 사이트와 둘 다 사이트만 적는다. 보고서 링크가 있는 사이트와 없는 사이트(한도가 작은 사이트, 로그인
@@ -26,12 +28,19 @@ export interface E2eSite {
   /** 평가 보고서 주소. 없으면 페이지가 보고서 링크를 그리지 않는다. */
   readonly reportUrl?: string;
   readonly assurance: "anonymous" | "login" | "both";
+  /** 위젯의 로그인 단추가 여는 로그인 서버 항목의 이름. 없으면 위젯에 단추가 없다. */
+  readonly loginButton?: string;
   /** 사이트 파일의 `hourly_runs_per_site`. */
   readonly hourlyRunsPerSite?: number;
 }
 
 /** 기본 모드에서 모든 사이트가 여는 픽스처 에이전트(`@agent-os/e2e-stack` 의 `AGENTS`). 실제 모델 모드의 첫 사이트는 다르다. */
 export const AGENT = "echo";
+
+/** 로그인을 받는 사이트가 고르는 로그인 서버 항목. 발급자는 가짜 로그인 서버다. */
+export const LOGIN_SERVER = "e2e-corp";
+/** 아무도 답하지 않는 발급자를 가리키는 항목. 위젯 테스트 페이지는 설정 문서를 받으면 기억하므로, 한 번도 닿은 적 없어야 한다. */
+export const DOWN_SERVER = "e2e-down";
 
 /** 위젯의 고지 확인 덮개가 보이는 제목과 확인 단추의 이름. 위젯이 그린다. */
 export const COVER_TITLE = "질문하기 전에 읽어 주세요";
@@ -80,6 +89,7 @@ export const SITES: readonly E2eSite[] = [
     theme: "jjokbit",
     reportUrl: "https://report.example/mixed",
     assurance: "both",
+    loginButton: LOGIN_SERVER,
   },
   {
     name: "gated",
@@ -87,6 +97,14 @@ export const SITES: readonly E2eSite[] = [
     heading: "로그인 사이트",
     theme: "nokcheong",
     assurance: "login",
+  },
+  {
+    name: "offline",
+    issuer: "https://offline.portal.e2e.example",
+    heading: "로그인 서버가 내려간 사이트",
+    theme: "jacho",
+    assurance: "both",
+    loginButton: DOWN_SERVER,
   },
 ];
 

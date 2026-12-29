@@ -12,7 +12,7 @@
 
 **Blocked by:** 02 (로그아웃 주소와 새 창 페이지의 틀), 03 (프록시의 접속 기록)
 
-**Status:** ready-for-agent
+**Status:** in-progress
 
 ### 02가 지어 둔 것
 
