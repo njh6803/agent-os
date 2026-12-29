@@ -1,0 +1,82 @@
+# 티켓 answer-eval 05의 변환 도구 시험이 결함을 잡는지 보는 변이 표. 셀프 리뷰 뒤에 더한 시험과
+# 구현과 함께 쓴 시험은 빨강을 본 적이 없다. 도는 법:
+#   PYTHONUTF8=1 uv run python tools/mutate.py .scratch/answer-eval/probes/converter_mutations.toml
+
+[[mutation]]
+name = "겹친 항목 번호를 지나친다"
+tests = ["tests/tools/test_convert_public_docs.py"]
+expect = "red"
+# pytest 가 -x 로 첫 실패에서 멈춰, 겹침 검사를 끄면 근거 번호의 사례만 돈다.
+expect_output = [
+    "FAILED tests/tools/test_convert_public_docs.py::test_읽지_못할_입력이면_멈추고_아무것도_쓰지_않는다[근거_번호가_겹친다]",
+    "Failed: DID NOT RAISE ConvertError",
+]
+
+[[mutation.edit]]
+file = "tools/convert_public_docs.py"
+old = '''    repeated = sorted(one for one, count in Counter(ids).items() if count > 1)'''
+new = '''    repeated: list[str] = []'''
+
+[[mutation]]
+name = "번호 없는 판정 기준 줄을 지나친다"
+tests = ["tests/tools/test_convert_public_docs.py"]
+expect = "red"
+expect_output = [
+    "FAILED tests/tools/test_convert_public_docs.py::test_이미_있는_세트_파일이_요지를_잃게_하면_멈추고_그대로_둔다[번호가_없다]",
+    "Failed: DID NOT RAISE ConvertError",
+]
+
+[[mutation.edit]]
+file = "tools/convert_public_docs.py"
+old = '''        elif "criterion" in value:'''
+new = '''        elif "criterion_" in value:'''
+
+[[mutation]]
+name = "유형 이름의 오타"
+tests = ["tests/tools/test_convert_public_docs.py"]
+expect = "red"
+expect_output = ["'공공 데이터'"]
+
+[[mutation.edit]]
+file = "tools/convert_public_docs.py"
+old = '''    "open": "공공데이터",'''
+new = '''    "open": "공공 데이터",'''
+
+[[mutation]]
+name = "판정 기준을 지키지 않는다"
+tests = ["tests/tools/test_convert_public_docs.py"]
+expect = "red"
+expect_output = ["KeyError: 'criterion'"]
+
+[[mutation.edit]]
+file = "tools/convert_public_docs.py"
+old = '''            item["criterion"] = criteria[record.id]'''
+new = '''            pass'''
+
+[[mutation]]
+name = "판정 기준이 붙은 항목이 사라져도 지나친다"
+tests = ["tests/tools/test_convert_public_docs.py"]
+expect = "red"
+expect_output = [
+    "FAILED tests/tools/test_convert_public_docs.py::test_판정_기준이_붙은_항목이_사라지면_멈춘다",
+    "Failed: DID NOT RAISE ConvertError",
+]
+
+[[mutation.edit]]
+file = "tools/convert_public_docs.py"
+old = '''    if lost:'''
+new = '''    if not lost and lost:'''
+
+[[mutation]]
+name = "안내에 표지가 없어도 지나친다"
+tests = ["tests/tools/test_convert_public_docs.py"]
+expect = "red"
+expect_output = [
+    "FAILED tests/tools/test_convert_public_docs.py::test_안내에_표의_자리_표지가_없으면_멈춘다",
+    "Failed: DID NOT RAISE ConvertError",
+]
+
+[[mutation.edit]]
+file = "tools/convert_public_docs.py"
+old = '''    if not start or not end:'''
+new = '''    if not text:'''
