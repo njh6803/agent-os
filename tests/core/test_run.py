@@ -9718,6 +9718,91 @@ async def test_에이전트가_로그인_신호를_삼켜도_더_부르지_않�
     assert trace.events == events
 
 
+class GroupingAgent:
+    """태스크 그룹 안에서 `add` 를 부르는 에이전트. 그룹은 게이트의 신호를 예외 그룹으로 감싸
+    올린다. `sibling` 이 있으면 같은 그룹의 다른 작업이 그것으로 실패한다."""
+
+    def __init__(
+        self, group: Literal["asyncio", "anyio"], *, sibling: BaseException | None = None
+    ) -> None:
+        self._group = group
+        self._sibling = sibling
+
+    async def run(self, request: str, ctx: AgentContext) -> AsyncIterator[Event]:
+        async def locked() -> None:
+            await ctx.tool("add", a=2, b=2)
+
+        async def other() -> None:
+            if self._sibling is not None:
+                raise self._sibling
+
+        if self._group == "asyncio":
+            async with asyncio.TaskGroup() as tasks:
+                tasks.create_task(locked())
+                tasks.create_task(other())
+        else:
+            async with anyio.create_task_group() as group:
+                group.start_soon(locked)
+                group.start_soon(other)
+        yield RunFinished(run_id=ctx.run_id, ts=ctx.now(), output="unreachable")
+
+
+_HALTS: dict[str, tuple[LoginCheck, Sequence[str], Sequence[str]]] = {
+    "로그인 요구": (_UNVERIFIED, (), ["run_started", "tool_called", "run_failed"]),
+    "일시정지": (_VERIFIED, ("fake:add",), ["run_started", "run_paused"]),
+}
+
+
+@pytest.mark.parametrize("halt", list(_HALTS))
+@pytest.mark.parametrize(
+    "sibling", [None, ValueError("곁의 작업이 실패했다")], ids=["혼자", "곁도 실패"]
+)
+@pytest.mark.parametrize("group", ["asyncio", "anyio"])
+async def test_태스크_그룹이_신호를_감싸_올려도_실행은_그_결말로_끝난다(
+    trace: FakeTrace,
+    clock: FakeClock,
+    group: Literal["asyncio", "anyio"],
+    sibling: BaseException | None,
+    halt: str,
+) -> None:
+    login, ask, expected = _HALTS[halt]
+    agent = GroupingAgent(group, sibling=sibling)
+    model = GenericFakeChatModel(messages=iter([]))
+    tools = _two_tools()
+
+    events = await _run(
+        agent, model, trace, clock, tools=tools, plugins=_locked(agent, ask=ask), login=login
+    )
+
+    assert [e.type for e in events] == expected
+    assert _called(tools) == []
+    assert trace.events == events
+
+
+class _Fatal(BaseException):
+    """`Exception` 이 아닌 곁의 실패. 게이트의 신호와 한 예외 그룹에 담긴다."""
+
+
+async def test_신호와_함께_담긴_Exception_아닌_실패는_삼키지_않는다(
+    trace: FakeTrace, clock: FakeClock
+) -> None:
+    agent = GroupingAgent("asyncio", sibling=_Fatal())
+    model = GenericFakeChatModel(messages=iter([]))
+
+    with pytest.raises(BaseExceptionGroup) as raised:
+        await _run(
+            agent,
+            model,
+            trace,
+            clock,
+            tools=_two_tools(),
+            plugins=_locked(agent),
+            login=_UNVERIFIED,
+        )
+
+    assert raised.group_contains(_Fatal)
+
+
 class CleanupCallsLockedAgent:
     """런타임만 내는 이벤트를 내 실패가 정해진 뒤, 뒷정리에서 로그인 요구가 걸린 도구를 부른다."""
 

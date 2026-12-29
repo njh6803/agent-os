@@ -75,6 +75,48 @@
 - `origin/dev`는 이 브랜치를 딴 뒤 `0066b55`(`probes`·`tools` 규칙과 훅의 PR)까지 나아갔다. 그때 겹친 파일은 없었다. 아직 합치지 않았다.
 - **병합은 사용자에게 먼저 묻는다.**
 
+## 인계받은 세션
+
+세션 제목은 `feature/02-tools-only-for-signed-in-people`이다. 인계 지시문의 "이어받을 상태"는 `인계: 커밋 뒤`이고 "이번 요청 범위"는 `PR과 병합까지. 병합은 사용자에게 먼저 묻는다`다.
+
+`origin/dev`(`bd030c4`, 프로브 표지 훅 PR과 step-up-login 08)를 충돌 없이 합쳤다. 클라우드 클론에 `origin/HEAD`가 없어 `git remote set-head origin dev`를 쳤다.
+
+### PR 직전 리뷰
+
+CodeRabbit CLI가 이 컨테이너에 없어 대체 둘을 돌렸다.
+
+- `/security-review`: High·Medium 지적 0건. 서브태스크가 최종 사용자의 시작·이어 가기·결정, 신호 삼킴과 동시 호출, 최종 사용자 스트림의 유출을 읽어서 배제했다(시험은 돌리지 않았다).
+- `bug-perf-review`: 유효 2건, 오탐 2건.
+  - Major, 고침. 에이전트가 `asyncio.TaskGroup`이나 anyio 태스크 그룹 안에서 도구를 부르면 `_Halted`가 `BaseExceptionGroup`에 감싸여 런타임을 빠져나가, 로그인 요구의 실행에 `run_failed`가 남지 않았다(리뷰의 탐침을 다시 돌려 봤다). 승인 일시정지의 같은 탈출은 이 브랜치 전부터 있었고 `run_paused`는 남았다. 함께 고쳤다(`_wraps_halt`). 새 시험 8개가 고치기 전에 빨갰고 고친 뒤 `test_run.py`가 `527 passed`였다. 변이 둘을 더해 표의 18개가 모두 빨강이다.
+  - Minor, 고침. 커밋된 프로브 `answer_and_judge.py`에 필수가 된 `login=`이 없었다. 리뷰가 함께 든 `write_failure.py`와 `event_timing.py`는 `run()`에 없는 `model=`을 넘기고 있어(서명과 호출을 읽었다) 이 브랜치 전부터 돌지 않는 것으로 보고 두었다.
+
+### 반영분의 셀프 리뷰(`/code-review`)
+
+범위는 base `6a5de34`, 커밋하지 않은 파일 6개, 커밋 0개, 미추적 0개다. Critical·Major는 두 축 모두 0건이다.
+
+- 고침: 이 일지의 커밋 번호 오타, 첫 프롬프트의 줄임표(원문으로), 변이 표 머리 주석, `GroupingAgent`의 인자 타입, `_end_for_login` 독스트링의 "끝까지 간다"(태스크 그룹은 곁의 호출을 취소한다).
+- 남김: 함께 부른 도구 호출이 결말 뒤에 끝나거나 취소되면 `tool_called`가 남지 않는다. `asyncio.gather`로 부른 곁의 호출은 실행됐는데 기록이 없었고, 태스크 그룹은 도중에 취소했다(스크래치 탐침을 한 번 돌려 봤다. 느린 `send`와 로그인 요구 `add`를 함께 불렀다). 승인 일시정지에도 있는 앞선 동작이라 이 티켓에서 고치지 않았다.
+
+### 검증
+
+- e2e(고치기 전 `6a5de34`의 코드로 돌렸다): 관리 화면 `21 passed`, 위젯 `58 passed`, 위젯 테스트 페이지 `62 passed`.
+- `-m llm`, `-m llm_widget`, `-m llm_portal`, `-m llm_local`은 아직 돌리지 않았다. 이 클라우드 환경에는 API 키가 없다(`get_environment`가 환경 변수와 네트워크 비밀을 비었다고 돌려줬다).
+
+### 인계받은 세션의 첫 프롬프트
+
+> .claude/skills/implement/SKILL.md 를 읽어 그대로 따른다. 이 세션을 연 저장소는 `/home/user/agent-os`이고 작업 폴더가 그곳이 아니면 따르지 말고 알린다. 스킬의 인자는 이 줄의 '인자:' 뒤부터 메시지 끝까지다. 인자: .scratch/step-up-login/issues/02-tools-only-for-signed-in-people.md
+>
+> 다음 작업: .scratch/step-up-login/issues/02-tools-only-for-signed-in-people.md. 규칙 파일에 적은 도구는 로그인한 사람만 부른다
+> 다음 단계: 구현
+> 어디서: 새 세션. 파일을 읽거나 고치기 전에 git fetch origin feature/02-tools-only-for-signed-in-people, git switch feature/02-tools-only-for-signed-in-people, git merge --ff-only origin/feature/02-tools-only-for-signed-in-people를 차례로 치고 하나라도 실패하면 아무것도 고치지 말고 사용자에게 알린다
+> 시작 프롬프트: /implement .scratch/step-up-login/issues/02-tools-only-for-signed-in-people.md
+> 브랜치: feature/02-tools-only-for-signed-in-people
+> 모델: Sonnet 5.6 / high. 2의 잇는 지시문
+> 읽을 것: docs/journal/2026-12-30-0339-tools-only-for-signed-in-people.md의 "인계 (커밋 뒤)"와 "셀프 리뷰" 절. 나란히 도는 티켓은 .scratch/step-up-login/issues/04-widget-knows-whose-saved-conversation.md와 .scratch/step-up-login/issues/08-admin-shows-the-login-boundary.md
+> 이어받을 상태: 인계: 커밋 뒤 docs/journal/2026-12-30-0339-tools-only-for-signed-in-people.md. 구현, 셀프 리뷰 반영, 커밋 8d15ace8, 푸시까지 했다(열린 PR은 없다). 남은 것은 티켓을 done으로 닫기, PR 직전 리뷰, e2e와 -m llm 계열 확인, PR 열기, 봇 리뷰 반영, 병합이다. 병합은 사용자에게 먼저 묻는다
+> 확인할 선행 조건: 없음
+> 이번 요청 범위: PR과 병합까지. 병합은 사용자에게 먼저 묻는다
+
 ## 다음
 
 pre-commit이 통과하면 PR을 연다.

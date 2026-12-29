@@ -773,7 +773,9 @@ class _Context:
         결말은 이 순간에 정해진다. 그래서 몸통에 실패를 곧바로 붙잡게 하고, 그 뒤에 난 뒷정리의
         예외나 기한은 그것을 덮지 못한다. 런타임이 먼저 붙잡은 실패가 있으면 그것이 결말이다.
         모델에는 결과를 돌려주지 않고 신호를 던진다. 에이전트가 신호를 삼켜도 새로 부르는 호출은
-        `_stay_halted` 가 막는다. 함께 불러 이미 게이트를 지난 호출은 끝까지 간다(일시정지와 같다).
+        `_stay_halted` 가 막는다. 함께 불러 이미 게이트를 지난 호출은 막지 않는다.
+        `asyncio.gather` 로 부른 것은 끝까지 가고 태스크 그룹은 곁의 호출을 취소한다. 결말 뒤에
+        끝났거나 취소된 호출은 트레이스에 남지 않는다(일시정지와 같다).
         """
         error = f"로그인이 필요하다: {server}:{name}"
         self._record_tool_call(name, masked, ToolResult(ok=False, content=error), "require_login")
@@ -1256,9 +1258,10 @@ class _Body:
 
         일시정지는 실패가 아니다. 신호를 여기서 받아 연결을 정상으로 닫고, 쌓인 이벤트의 끝에
         run_paused 가 있다. 에이전트가 신호를 삼키고 이어 가도 그 뒤의 이벤트는 통과시키지 않고,
-        신호를 다른 예외로 감싸 올려도 멈춘 실행에 run_failed 가 덧붙지 않는다. 선언 확인의 실패도
-        연결 안에서 나므로 에이전트 몫의 실패처럼 붙잡는다 — 그러지 않으면 뒤의 닫기 예외가 빠져나와
-        먼저 난 실패가 그 자리에서만 서지 않는다.
+        신호를 다른 예외로 감싸 올려도 멈춘 실행에 run_failed 가 덧붙지 않는다. 에이전트가 태스크
+        그룹 안에서 도구를 불러 신호가 예외 그룹에 감싸여 와도 여기서 받는다(`_wraps_halt`). 선언
+        확인의 실패도 연결 안에서 나므로 에이전트 몫의 실패처럼 붙잡는다 — 그러지 않으면 뒤의 닫기
+        예외가 빠져나와 먼저 난 실패가 그 자리에서만 서지 않는다.
         """
         prepared = self._prepared
         try:
@@ -1292,6 +1295,9 @@ class _Body:
         except Exception as error:
             if not ctx.paused:
                 self._hold(error, "agent")
+        except BaseException as error:
+            if not _wraps_halt(error):
+                raise
         finally:
             self._paused = ctx.paused
             # 일시정지가 기록되면 결말이 정해진 것이다. 에이전트의 정리 코드(`_closing`)가 기다리는
@@ -1983,6 +1989,15 @@ def _describe(error: BaseException) -> str:
         inner = "; ".join(_describe(e) for e in error.exceptions)
         return f"{type(error).__name__}[{inner}]"
     return f"{type(error).__name__}: {error}"
+
+
+def _wraps_halt(error: BaseException) -> bool:
+    """게이트의 `_Halted` 신호를 태스크 그룹이 감싼 예외 그룹인가. 함께 담긴 `Exception` 은 신호가
+    난 뒤의 결말을 바꾸지 않으므로 버리고, `Exception` 이 아닌 다른 것이 섞였으면 아니다."""
+    if not _is_group(error):
+        return False
+    halts, rest = error.split(_Halted)
+    return halts is not None and (rest is None or isinstance(rest, Exception))
 
 
 def _is_group(error: BaseException) -> TypeGuard[BaseExceptionGroup[BaseException]]:
