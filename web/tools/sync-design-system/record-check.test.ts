@@ -242,6 +242,55 @@ describe("기록과 확인 명령", () => {
     });
   });
 
+  test("디자인 토큰 사본은 --copies 의 받은 사본과 맞대 보내고, 기록에 들지 않으며 확인이 웹 편집으로 보지 않는다", () => {
+    const css = (value: string): string =>
+      `/* Agent OS — generated from tokens.json */\n:root{--a:${value}}\n`;
+    bundle("bundle", { "tokens.css": css("1") });
+    put("copies", { "project/tokens.css": css("2") });
+    writeFileSync(join(scratch, "index.json"), JSON.stringify(INDEX));
+    writeFileSync(join(scratch, "sha.json"), "{}");
+    const planArgs = ["record", "plan", "--local", "bundle", "--artifact-sha256", "sha.json"];
+
+    expect(invoke(...planArgs)).toMatchObject({ status: 1, report: { error: { kind: "usage" } } });
+
+    const plan = invoke(...planArgs, "--copies", "copies");
+    expect(plan.report.send).toContain("project/tokens.css");
+
+    const written = invoke(
+      ...["record", "write", "--local", "bundle", "--plan", saved("plan.json", plan)],
+      ...["--index", "index.json", "--out", "record.json"],
+      ...["--commit", "abc1234", "--at", "2026-10-26T12:00:00.000Z"],
+    );
+    expect(written.report).toMatchObject({ ok: true, files: 5 });
+
+    const after = webFolder("after", "bundle", "on", "record.json");
+    put(after, { "project/tokens.css": css("3") });
+    expect(judged(after).report).toMatchObject({ ok: true, result: "clean" });
+  });
+
+  test("받은 사본을 project/ 아래에 두지 않았으면 아티팩트에 없는 것으로 읽지 않고 멈춘다", () => {
+    const css = "/* Agent OS — generated from tokens.json */\n:root{--a:1}\n";
+    bundle("bundle", { "tokens.css": css });
+    put("copies", { "tokens.css": css });
+    writeFileSync(join(scratch, "sha.json"), "{}");
+
+    const plan = invoke(
+      ...["record", "plan", "--local", "bundle", "--copies", "copies"],
+      ...["--artifact-sha256", "sha.json"],
+    );
+
+    expect(plan).toMatchObject({
+      status: 1,
+      report: {
+        error: {
+          kind: "input",
+          message:
+            "받은 사본 폴더 copies 에 디자인 토큰 사본의 경로가 아닌 파일이 있다: tokens.css. 아티팩트의 경로(project/…) 그대로 둔다",
+        },
+      },
+    });
+  });
+
   test("여러 호출로 나뉜 올리기가 멈추면 보낸 파일은 웹 편집이 아니고, 다시 한 올리기가 이어 적는다", () => {
     bundle("bundle");
     writeFileSync(join(scratch, "index.json"), JSON.stringify(INDEX));
