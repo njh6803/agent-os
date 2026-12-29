@@ -53,6 +53,28 @@ README의 줄바꿈 변화를 옮길지 물은 화면:
 
 만료할 대기열 항목은 없었다(`tools/queue_open_rows.py`가 찍은 출력).
 
+## 인계 (커밋 뒤)
+
+컨텍스트가 인계 문턱을 넘어 커밋 `8116bf0d` 뒤에 새 클라우드 세션으로 넘긴다. 이 세션의 제목은 `feature/13-web-edit-readme-page-save`다. 사용자가 아직 답하지 않은 질문은 없다.
+
+**병합은 사용자에게 먼저 묻는다.**
+
+남은 차례:
+
+1. `git fetch origin dev`. 이 커밋 뒤 `origin/dev`가 `280c95be`(portal-login 05의 기록 문서 둘)로 움직였고 함께 고친 파일은 없었다(`tools/sibling_overlap.py`가 찍은 출력).
+2. PR 직전: 확인을 다시 돌려 `claim.own`이 true인지 본다(`import.md` 6의 2). 티켓 13의 수용 기준을 표시하고 `Status:`를 `done`으로 바꿔 커밋한 뒤 PR을 연다. "검증 명령이 모두 초록이다" 칸은 `8116bf0d`가 pre-commit을 지난 것이 근거다.
+3. 봇 회차, 병합(사용자에게 먼저 묻는다), 올리기(`upload.md`). 올리기의 결정은 `uploadClaimMerged`일 것으로 본다(어림).
+4. 병합했거나 더 못 가면 처음 지시한 세션 `session_01Jrpw5aFJLN1R5LfNwfz8wp`에 `send_message`로 짧게 알린다. 그 세션은 이 들이기의 병합을 기다린다.
+
+클라우드에서 바꿔 쓴 것(스킬에 없다):
+
+- 아티팩트 `read`는 `mcp__claude-artifacts__read_file`(`paths`), `publish`는 `publish_files`(`slug`, `base_version`, `files`)다. 아티팩트의 slug는 `3fee8974-de9b-4040-9c67-bbc9c374f87a`다.
+- `gh pr list`는 HTTP 403이다. `decide --pr`에 줄 파일은 아래로 지었다(PR이 없을 때 `[]`가 나왔고, PR이 있을 때의 꼴은 돌려 보지 않았다).
+
+```
+gh api "repos/njh6803/agent-os/pulls?head=njh6803:feature/13-web-edit-readme-page-save&state=all" --jq '[.[] | {number, state: (if .merged_at then "MERGED" else (.state|ascii_upcase) end), url: .html_url, mergeCommit: (if .merged_at then {oid: .merge_commit_sha} else null end)}]'
+```
+
 ## 다음
 
-병합과 올리기가 남았다.
+PR, 병합, 올리기가 남았다(위 "인계").
