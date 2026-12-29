@@ -132,8 +132,49 @@ PR 818을 보고하며 ADR 0031의 `login_required` 행을 보이고 승인을 �
 
 반영은 모두 이 PR의 범위 밖이라 대기열에 두었다. 새 훅이나 검사가 없어 `hook_report`는 돌리지 않았다. 만료할 항목은 없었다.
 
+## 로컬 모델 시험 (PC, 병합 전)
+
+PC에서 새로 연 세션이 이어받아 돌렸다. 지시문의 사용자 말이다.
+
+> 사용자: 시험 전에 "커밋 실패 중재 처리" 세션에 차례를 요청하고 "[선택 시험 시작]"을 받은 뒤 돌린다. tools/llm_local.py run을 --yes 없이 먼저 친다. 나는 RTX A5000 2대 어림 30분 $0.27, 최악 90분 $0.81, 재고가 없어 다음 후보로 넘어가면 최악 $1.77까지 승인했다. 출력이 이와 같으면 --yes를 붙여 백그라운드로 돌리고 더 비싸면 다시 묻는다. 결과는 일지와 PR 코멘트에 적고, 티켓 02로 넘긴 claude-review 지적(CONTEXT.md의 적용 규칙이 값 다섯)은 일지 "다음"에도 적는다.
+
+`--yes` 없이 친 `run`의 예상 비용은 승인한 값과 같았다. 중재 세션의 신호를 받고 돌렸고, 종료 코드 0으로 통과했다(첫 회차, 무효 회차 없음). 아래 표와 서버 옵션, GPU 후보의 실패는 그 명령의 출력(끝의 기록 묶음과 Terraform 오류)에서 옮겼다.
+
+| 항목 | 값 |
+|---|---|
+| 시험한 커밋 | `e4861b128c8e2249e9b5d47d4a31be2fbee3862a` |
+| 모델 | `GotoAI-Inc/gemma-4-26B-A4B-it-W4A16`, `openai/gpt-oss-20b` |
+| 서빙 엔진 | vLLM 0.33.0 (이미지 `vllm/vllm-openai:v0.33.0`) |
+| GPU | A40 1장에 서버 둘(`shared`), 시간당 $0.59 |
+| 통과 | 4 (고른 4건 모두) |
+| LLM 토큰 | 합계 6,317(입력 6,191, 출력 126), 트레이스 2개, 모델 호출 4건. 트레이스를 남기지 않은 2개는 세지 못했다 |
+| 걸린 시간 | 883.5초 |
+| Terraform 출력에서 가린 것 | 있었다 |
+
+서버 옵션은 아래 둘이다.
+
+```
+vllm serve GotoAI-Inc/gemma-4-26B-A4B-it-W4A16 --host 0.0.0.0 --port 8000 --enable-auto-tool-choice --tool-call-parser gemma4 --max-model-len 32768 --revision fdb4e380603cf157783227bd790bfbe921b64610 --gpu-memory-utilization 0.45 --kv-cache-memory=4294967296
+vllm serve openai/gpt-oss-20b --host 0.0.0.0 --port 8001 --enable-auto-tool-choice --tool-call-parser openai --gpu-memory-utilization 0.45 --kv-cache-memory=4294967296
+```
+
+- GPU 후보 셋(RTX A5000 2대, RTX 3090 2대, A40 2대)은 재고가 없어 넷째로 넘어갔다. A40 2대에서는 파드 하나가 먼저 만들어졌다가 둘째가 실패했다.
+- 띄우기 전과 끝난 뒤에 Runpod의 파드 목록은 0개였다(Runpod 플러그인의 `list-pods`로 봤다).
+- `-m llm`은 PR 817과 이 브랜치를 합친 코드로 돌린 기록이 없다. 앞의 통과 기록(`f7e83e58`)으로 충분하다고 클라우드 세션이 판단했고, 지시문이 그 판단을 옮겼다.
+
+## 회고 (PC에서 병합을 마치며)
+
+후보 2, 승인 1, 기각 1, 넘김 0.
+
+| 후보 | 판정 | 조건과 간 자리 |
+|---|---|---|
+| 티켓 PR 하나를 병합하려고 `merge.md`를 통째로 읽어 약 2.3만 자가 실렸다 | 승인 | 열린 항목이 처방한 사건. `merge-md-read-whole-for-ticket-merge` 28회차 |
+| 일지는 PC의 워크트리가 분리 HEAD라고 적었는데 브랜치가 체크아웃되어 있었다 | 기각 | 지시문의 선행 조건대로 HEAD를 먼저 봐서 비용이 없었다 |
+
+만료할 항목은 없었다(`tools/queue_open_rows.py`를 이 브랜치와 `origin/dev`에서 돌렸다).
+
 ## 다음
 
-1. **PR 818 병합을 마친다.** 남은 것은 실제 모델 시험이고, 통과하기 전에는 병합하지 않는다.
-   - `-m llm`, `-m llm_widget`, `-m llm_portal`은 `f7e83e58`에서 통과했다. 남은 `-m llm_local`을 키가 있는 곳(사용자의 PC)에서 이 브랜치의 끝 커밋으로 돌린다. `-m llm_local`은 `--yes` 없이 쳐 예상 비용을 보이고 확인받은 뒤에 `--yes`로 돌리고, 병합 뒤 `sweep`을 친다.
+1. **PR 818을 병합한다.** 로컬 모델 시험까지 통과했다. 병합 뒤 `tools/llm_local.py sweep`을 친다.
 2. **병합한 뒤** step-up-login의 02, 04, 08이 막힘이 풀려 나란히 열 수 있다(`.scratch/step-up-login/issues/`).
+3. **티켓 02는 `CONTEXT.md`의 적용 규칙도 고친다.** PR 818의 claude-review가 지적한 것이다. 용어집은 값 다섯인데 `sdk/events.py`의 `AppliedRule`은 여섯이다. 02의 수용 기준에 들어 있다.
