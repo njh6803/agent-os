@@ -483,7 +483,8 @@ def evaluations_router(*, admin: EvaluationAdmin) -> APIRouter:
 
     async def _check_decide(evaluation_id: UUID, request: Request) -> None:
         """도구를 미리 승인한 평가를 다시 돌리게 하는 요청은 '승인 결정'도 본다. 없는 평가(404)가
-        먼저이고 평가의 상태(409)보다 앞이다."""
+        먼저이고 평가의 상태(409)보다 앞이다. 고른 도구는 바뀌지 않아 뒤의 요청과 다른
+        트랜잭션에서 읽는다."""
         if await admin.has_approved_tools(evaluation_id):
             check_approval_permission(granted_permissions(request))
 

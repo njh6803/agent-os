@@ -403,7 +403,8 @@ def _account(evaluation: StoredEvaluation) -> str:
 
 
 def _decision(pause: RunPaused, approved: tuple[ApprovedTool, ...]) -> Decision:
-    """고른 도구면 허가하고 아니면 거부한다. 서버가 빈 멈춤은 고른 것과 같아지지 않는다."""
+    """고른 도구면 허가하고 아니면 거부한다. 멈춤의 서버가 비었으면(`None`) 고른 도구의 서버
+    이름과 같을 수 없어 거부한다."""
     if any(one.server == pause.server and one.tool == pause.tool for one in approved):
         return Approve()
     return Deny(reason=DENY_REASON)
