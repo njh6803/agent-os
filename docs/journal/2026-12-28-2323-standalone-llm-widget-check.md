@@ -88,3 +88,59 @@
 ```
 
 open-session을 부른다 2026-12-28T14:23:42Z
+
+## 인계 (커밋 뒤)
+
+이 세션의 제목은 바꾸기 전에 `chore/standalone-llm-widget-check`였다. 이 세션에서 사용자가 새로 친 말은 없었고 첫 메시지는 위 지시문이다.
+
+- 커밋 `2ed7da7d`: pre-commit 통과(2026-12-29 08:00:05~08:11:46, 러너의 pytest 653.5초와 web-verify 524.1초). 명령 출력에서 옮겼다. 인용 대조 경고 둘(티켓 3행, 이 일지 25행)은 풀어 쓴 문장에 따옴표를 단 것이고 막지 않는다. 푸시하지 않았다.
+- ruff 둘은 커밋에서 `Skipped`라 커밋 뒤 손으로 돌렸다. `ruff check .`는 통과, `ruff format --check .`는 `3295 files already formatted`.
+- 슬롯 반납을 "커밋 실패 중재 처리" 세션에 보냈다(전달은 대기열에 든 상태였고 읽음은 확인하지 못했다).
+- 그 세션이 옮겨 준 사용자 발언(병합·LLM 호출 승인)은 승인의 근거로 삼지 않았다. 시험 실행과 병합까지는 이 세션의 지시문이 명시한 것을 근거로 했다.
+
+```
+다음 작업: .scratch/harness/issues/standalone-llm-widget-check.md. 단독 배포 실제 모델 시험(calc.llm.ts)의 낡은 위젯 속성 확인을 고친다
+다음 단계: 구현
+어디서: 새 세션. git worktree list에서 그 브랜치가 체크아웃된 자리를 찾아 워크트리면 EnterWorktree(path)로 들어가고 주 체크아웃이면 거기서 잇는다
+시작 프롬프트: 단독 배포 실제 모델 시험의 낡은 위젯 속성 확인을 티켓 .scratch/harness/issues/standalone-llm-widget-check.md로 쓰고 고친다
+브랜치: chore/standalone-llm-widget-check
+모델: Sonnet 5.6 / high. 2의 잇는 지시문
+읽을 것: docs/journal/2026-12-28-2323-standalone-llm-widget-check.md
+이어받을 상태: 인계: 커밋 뒤. 일지는 docs/journal/2026-12-28-2323-standalone-llm-widget-check.md. 커밋 2ed7da7d까지 했고 푸시와 PR은 아직이다. 셀프 리뷰, 고친 시험 실행(통과), 티켓 done, 회고와 "다음"은 그 커밋에 실렸다. 남은 것은 푸시, dev로 가는 PR(.github/PULL_REQUEST_TEMPLATE.md), 워크트리 사본의 .claude/skills/next-session/merge.md의 "병합 전"(봇 회차)과 "워크트리에서 병합할 때", 다음 지시문이다. 일지의 "인계 (커밋 뒤)" 절은 커밋하지 않은 변경이라 병합 전 커밋에 싣는다. 무거운 실행(커밋, run_checks, pytest·vitest, web verify, e2e, 이미지 빌드, compose, 서브에이전트가 돌리는 것도)은 "커밋 실패 중재 처리" 세션(local_617377f8-ccf1-44d9-96f4-1f02ffebb2a0)에 SendMessage로 "슬롯 요청"을 보내 신호를 받고 돌린 뒤, 커밋 해시와 걸린 시간을 적어 "슬롯 반납"을 보낸다. 문서만 든 커밋도 든다. 정적 검사(web lint·format·typecheck)는 그 세션이 슬롯 없이 돌려도 된다고 했다. 훅은 건너뛰지 않고 커밋 제목은 72자 이하다
+확인할 선행 조건: 없음
+이번 요청 범위: PR과 병합까지
+```
+
+open-session을 부른다 2026-12-28T23:13:05Z
+
+## PR과 병합 (둘째로 이어받은 세션)
+
+이 세션에서도 사용자가 새로 친 말은 없었고 첫 메시지는 위 "인계 (커밋 뒤)"의 지시문이다.
+
+- PR 직전 `coderabbit-review` 서브에이전트: 넘겨받은 남은 일에는 없었고 PR 서식의 체크리스트와 `operations.md` 리뷰 파이프라인 2가 요구해 돌렸다. CodeRabbit CLI 0.7.5가 `review_completed`·지적 0건(종료 0), `coderabbit auth status`는 `Seat: not assigned`. 서브에이전트의 보고를 옮겼다.
+- 커밋 `2ed7da7d`를 푸시하고 dev로 가는 PR `agent-os#811`(https://github.com/njh6803/agent-os/pull/811)을 열었다. 커밋 신호를 기다리지 않고 푸시를 먼저 한 것은, 봇 지적을 고칠 일이 있으면 일지와 커밋 한 번에 담으려는 것이다.
+- 커밋 차례: "커밋 실패 중재 처리" 세션이 08:30 안팎에 "[커밋 시작]"을 주겠다고 답했고, dev를 합칠 일이 생기면 알려 달라고 했다. 인계하면서 그 요청은 거둔다.
+- PR을 연 직후 인계 계기(`PR 연 뒤`)가 왔다. 바꾸기 전 제목은 `chore/standalone-llm-widget-check`다. 아직 `@coderabbitai review` 코멘트를 남기지 않았고 검사 결과와 봇 리뷰를 읽지 않았다.
+
+```
+다음 작업: .scratch/harness/issues/standalone-llm-widget-check.md. 단독 배포 실제 모델 시험(calc.llm.ts)의 낡은 위젯 속성 확인을 고친다
+다음 단계: PR 반영·병합
+어디서: 새 세션. git worktree list에서 그 브랜치가 체크아웃된 자리를 찾아 워크트리면 EnterWorktree(path)로 들어가고 주 체크아웃이면 거기서 잇는다
+시작 프롬프트: 단독 배포 실제 모델 시험의 낡은 위젯 속성 확인을 티켓 .scratch/harness/issues/standalone-llm-widget-check.md로 쓰고 고친다
+브랜치: chore/standalone-llm-widget-check
+모델: Sonnet 5.6 / high. 2의 잇는 지시문
+읽을 것: docs/journal/2026-12-28-2323-standalone-llm-widget-check.md
+이어받을 상태: 인계: PR 연 뒤. 일지는 docs/journal/2026-12-28-2323-standalone-llm-widget-check.md. PR https://github.com/njh6803/agent-os/pull/811 (base dev)를 열었다. 워크트리 사본의 .claude/skills/next-session/merge.md 2(봇 회차)부터 하고 첫 @coderabbitai review 코멘트도 아직이다. 일지의 "PR과 병합" 절은 커밋하지 않은 변경이라 봇 지적 반영과 한 커밋에, 고칠 것이 없으면 일지만 커밋해 병합 전에 푸시한다. 무거운 실행(커밋, run_checks, pytest·vitest, web verify, e2e, 이미지 빌드, compose, 서브에이전트가 돌리는 것도)은 "커밋 실패 중재 처리" 세션(local_617377f8-ccf1-44d9-96f4-1f02ffebb2a0)에 SendMessage로 "슬롯 요청"을 보내 신호를 받고 돌린 뒤 커밋 해시와 걸린 시간을 적어 "슬롯 반납"을 보낸다. 앞 세션의 요청은 거두었으므로 새로 요청한다. 문서만 든 커밋도 든다. dev를 합치게 되면 전체 검사가 돌 수 있다고 그 세션에 알린다. 정적 검사(web lint·format·typecheck)는 슬롯 없이 돌려도 된다. 훅은 건너뛰지 않고 커밋 제목은 72자 이하다
+확인할 선행 조건: 없음
+이번 요청 범위: PR과 병합까지
+```
+
+open-session을 부른다 2026-12-28T23:22:35Z
+
+## 봇 회차 (셋째로 이어받은 세션)
+
+이 세션에서도 사용자가 새로 친 말은 없었고 첫 메시지는 위 "PR과 병합"의 지시문이다.
+
+- 헤드 `2ed7da7d`에 `@coderabbitai review`를 남겼다. CodeRabbit은 리뷰를 마쳤고 실행할 지적이 없다고 적었다. claude-review는 "지적 없음"이었다(PR 코멘트를 읽었다). 고칠 것이 없어 이 커밋에는 일지만 싣는다.
+- `web`과 `verify`가 빨갰다. `gh run view --job 162111021034 --log-failed`로 읽은 실패는 `apps/admin/components/pages/ConversationPage.test.tsx`의 `대화 화면 > 시각은 브라우저의 시간대로 보인다` 하나다(5,379건 가운데 1건). 시험이 끝날 때 처리하지 않은 요청 `GET http://localhost:3000/api/plugins`가 있었다. 이 PR은 `apps/admin`을 바꾸지 않았고, 같은 기준 커밋 `b496edf6`의 dev push CI는 `success`였다(`gh run list`). 시험이 시각 글자를 찾자마자 끝나 늦게 나간 요청이 남은 시간 의존 흔들림으로 본다(어림. 재현하지 않았다). 이 커밋의 푸시로 도는 CI에서 다시 본다.
+- 이 세션도 `merge.md`를 통째로 읽었다. 같은 PR의 병합 몫은 위 회고가 `merge-md-read-whole-for-ticket-merge` 26회차로 이미 세어 회차를 더하지 않는다.
