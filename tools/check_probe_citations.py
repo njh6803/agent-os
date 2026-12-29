@@ -39,6 +39,7 @@ pre-commit 이 스테이지한 명세를 넘긴다. 기본은 작업 트리가 H
 - 괄호 안의 `1)` 같은 짝 없는 닫는 괄호. 거기서 인용이 끝난 것으로 읽어 뒤의 프로브를 놓친다(거짓
   양성).
 - 닫히지 않은 괄호는 빈 줄까지 읽는다. 빈 줄 없이 이어진 다음 목록 항목의 프로브와 이름으로 지난다.
+- 줄을 넘는 코드 스팬. 한 줄 안에서만 짓는다. 그 안의 `(쟀다` 는 인용으로 센다(거짓 양성).
 - 실행 중에 지어지는 회차 이름(f-string). 프로브의 글에 없어 경고한다. 이름의 재료가 되는 목록의
   값을 적는다.
 - ADR, 코드 주석, 일지의 인용. 명세만 본다.
@@ -65,7 +66,8 @@ ROOT = Path(__file__).resolve().parent.parent
 MIN_NAME = 3
 _SKIPPED_DIRS = frozenset({"node_modules", "__pycache__", ".venv"})
 _OPENING = re.compile(r"\((?:쟀다|실측)(?![가-힣])")
-_CODE_SPAN = re.compile(r"`([^`\n]+)`")
+# 여는 백틱과 같은 수의 백틱으로 닫힌 것이 코드 스팬이다. 안의 다른 길이 백틱은 글이다.
+_CODE_SPAN = re.compile(r"(?<!`)(?P<fence>`+)(?!`)(?P<body>[^\n]+?)(?<!`)(?P=fence)(?!`)")
 _QUOTED = re.compile(r"[\"“]([^\"”\n]+)[\"”]")
 _PARAGRAPH_END = re.compile(r"\n[ \t]*\n")
 _LINE_NUMBER = re.compile(r":\d+(?:-\d+)?$")
@@ -109,10 +111,20 @@ def _closing(masked: str, start: int) -> int:
     return end
 
 
+def _mask_code(text: str) -> str:
+    """코드 스팬 안의 글을 같은 길이의 밑줄로 가린다. 글자의 자리는 원문과 같다."""
+
+    def hidden(match: re.Match[str]) -> str:
+        fence = match.group("fence")
+        return fence + "_" * len(match.group("body")) + fence
+
+    return _CODE_SPAN.sub(hidden, text)
+
+
 def citations_in(markdown: str) -> list[Citation]:
     """`(쟀다`·`(실측` 으로 시작하는 괄호. 코드 안의 괄호는 짝에 넣지 않는다."""
     text = blank_fences(markdown)
-    masked = _CODE_SPAN.sub(lambda match: "`" + "_" * len(match.group(1)) + "`", text)
+    masked = _mask_code(text)
     citations: list[Citation] = []
     for match in _OPENING.finditer(masked):
         end = _closing(masked, match.start())
@@ -169,12 +181,17 @@ def judge(citation: Citation, feature: str, paths: Sequence[tuple[str, Path]]) -
     """인용 하나가 어긋난 까닭. 맞으면 None."""
     targets: list[Path] = []
     names: list[str] = []
-    for token in _CODE_SPAN.findall(citation.text):
+    for span in _CODE_SPAN.finditer(citation.text):
+        token = span.group("body")
         referred = _referred(token, feature, paths)
         targets.extend(referred)
         if not referred:
             names.append(token)
-    names.extend(_QUOTED.findall(_CODE_SPAN.sub("", citation.text)))
+    # 따옴표의 짝은 코드를 가린 글에서 짓고, 이름은 원문에서 자른다.
+    names.extend(
+        citation.text[quoted.start(1) : quoted.end(1)]
+        for quoted in _QUOTED.finditer(_mask_code(citation.text))
+    )
     names = [normalize(name).strip() for name in names]
     names = [name for name in names if len(name) >= MIN_NAME and _LETTER.search(name)]
     if not targets:

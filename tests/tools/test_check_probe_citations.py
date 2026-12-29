@@ -24,7 +24,10 @@ def _write(path: Path, text: str) -> Path:
 def _tree(root: Path, spec: str) -> Path:
     """기능 `feat` 의 명세 하나와, `feat`·`other` 두 기능의 프로브."""
     probes = root / ".scratch" / "feat" / "probes"
-    _write(probes / "login" / "run.py", 'rounds.round("direct_call")\nrounds.round("s290")\n')
+    _write(
+        probes / "login" / "run.py",
+        'rounds.round("direct_call")\nrounds.round("s290")\n# 사례 `401` 두 바퀴\n',
+    )
     _write(probes / "login" / "README.md", "| `login/` | 초안 6: 사례 `s29x` 두 바퀴 |\n")
     _write(probes / "shape.mjs", 'case("from_file")\nconst Origin = 401\n')
     _write(probes / "web" / "node_modules" / "dep.js", "only_in_dependency\n")
@@ -103,6 +106,8 @@ def test_회차_이름이_없는_인용을_잡는다(tmp_path: Path, citation: s
         "(쟀다, `web`의 `only_in_dependency`)",
         # 못 보는 것: 실행 중에 지어지는 이름은 프로브의 글에 없다.
         "(쟀다, `built.py`의 `case_alpha`)",
+        # 코드 스팬 안의 큰따옴표는 회차 이름으로 따로 읽지 않는다.
+        '(쟀다, `shape.mjs`의 `x("from_file")`)',
     ],
 )
 def test_그_프로브에_없는_회차_이름을_잡는다(tmp_path: Path, citation: str) -> None:
@@ -122,6 +127,8 @@ def test_그_프로브에_없는_회차_이름을_잡는다(tmp_path: Path, cita
         "(쟀다, `login/`의 `direct_call`)",
         "(실측: `far.py`의 `cross_feature`)",
         '(쟀다, `login/README.md`의 "초안 6: 사례")',
+        # 큰따옴표 안의 코드 스팬은 지우지 않고 견준다. `401` 만으로는 회차 이름이 아니다.
+        '(쟀다, `run.py`의 "사례 `401` 두 바퀴")',
         # 괄호 안의 괄호와 코드 스팬 안의 괄호는 인용을 끊지 않는다.
         "(쟀다. 둘째 회차(`f(a)`)는 `shape.mjs`의 `from_file`이다)",
         # 회차 이름이 아닌 코드 스팬이 함께 있어도 하나만 맞으면 지난다.
@@ -182,10 +189,22 @@ def test_번호_괄호는_인용을_일찍_닫는다(tmp_path: Path) -> None:
     assert NO_PROBE in report.warnings[0]
 
 
+def test_줄을_넘는_코드_스팬_안의_괄호는_인용으로_센다(tmp_path: Path) -> None:
+    """못 보는 것: 코드 스팬은 한 줄 안에서만 짓는다."""
+    report = _check(tmp_path, "`앞 줄\n(쟀다) 뒷 줄`.\n")
+
+    assert len(report.warnings) == 1
+    assert NO_PROBE in report.warnings[0]
+
+
 @pytest.mark.parametrize(
     "spec",
     [
         "`(쟀다)` 라고 적는 꼴.\n",
+        # 백틱 둘 이상으로 감싼 코드 스팬은 안에 백틱이 있어도 통째로 코드다.
+        "``(쟀다)`` 라고 적는 꼴.\n",
+        "`` `(쟀다)` `` 라고 적는 꼴.\n",
+        "``예 `(쟀다)` 꼴`` 이다.\n",
         "```\n(쟀다)\n```\n",
         "값이다(실측값이 아니다).\n",
         "어느 쪽이든(쟀다면 적는다).\n",

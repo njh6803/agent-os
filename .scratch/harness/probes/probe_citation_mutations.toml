@@ -131,3 +131,33 @@ expect_output = ["FAILED tests/tools/test_check_probe_citations.py::test_프로�
 file = "tools/check_probe_citations.py"
 old = 'wanted = _LINE_NUMBER.sub("", token.strip())'
 new = "wanted = token.strip()"
+
+[[mutation]]
+name = "코드 스팬의 백틱 수를 보지 않는다"
+tests = ["tests/tools/test_check_probe_citations.py"]
+expect = "red"
+expect_output = ["FAILED tests/tools/test_check_probe_citations.py::test_인용이_아닌_글은_보지_않는다"]
+[[mutation.edit]]
+file = "tools/check_probe_citations.py"
+old = 'r"(?<!`)(?P<fence>`+)(?!`)(?P<body>[^\n]+?)(?<!`)(?P=fence)(?!`)"'
+new = 'r"(?P<fence>`)(?P<body>[^`\n]+)`"'
+
+[[mutation]]
+name = "큰따옴표 안의 코드 스팬을 지우고 견준다"
+tests = ["tests/tools/test_check_probe_citations.py"]
+expect = "red"
+expect_output = ["FAILED tests/tools/test_check_probe_citations.py::test_프로브와_회차_이름을_든_인용은_지난다"]
+[[mutation.edit]]
+file = "tools/check_probe_citations.py"
+old = "    names.extend(\n        citation.text[quoted.start(1) : quoted.end(1)]\n        for quoted in _QUOTED.finditer(_mask_code(citation.text))\n    )\n"
+new = "    names.extend(_QUOTED.findall(_CODE_SPAN.sub(\"\", citation.text)))\n"
+
+[[mutation]]
+name = "코드 스팬 안의 따옴표도 이름으로 센다"
+tests = ["tests/tools/test_check_probe_citations.py"]
+expect = "red"
+expect_output = ["FAILED tests/tools/test_check_probe_citations.py::test_그_프로브에_없는_회차_이름을_잡는다"]
+[[mutation.edit]]
+file = "tools/check_probe_citations.py"
+old = "_QUOTED.finditer(_mask_code(citation.text))"
+new = "_QUOTED.finditer(citation.text)"

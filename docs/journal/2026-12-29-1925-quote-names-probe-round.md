@@ -57,8 +57,8 @@ open-session을 부른다 2026-12-29T10:25:20Z
 시작 프롬프트: 대기열 565를 티켓 .scratch/harness/issues/quote-names-probe-round.md로 쓰고 한다
 브랜치: chore/quote-names-probe-round
 모델: Sonnet 5.6 / high. 2의 잇는 지시문
-읽을 것: docs/journal/2026-12-29-1924-quote-names-probe-round.md
-이어받을 상태: 인계: 셀프 리뷰 직전. 커밋하지 않은 변경이 워크트리에 있고 셀프 리뷰(/code-review)부터 한다. 일지 docs/journal/2026-12-29-1924-quote-names-probe-round.md. 무거운 실행(커밋, pytest, compose up 등)은 세션 local_617377f8-ccf1-44d9-96f4-1f02ffebb2a0에 "슬롯 요청"을 보내 차례를 받고 끝나면 "슬롯 반납". 비용·병합 승인은 아니다
+읽을 것: docs/journal/2026-12-29-1925-quote-names-probe-round.md
+이어받을 상태: 인계: 셀프 리뷰 직전. 커밋하지 않은 변경이 워크트리에 있고 셀프 리뷰(/code-review)부터 한다. 일지 docs/journal/2026-12-29-1925-quote-names-probe-round.md. 무거운 실행(커밋, pytest, compose up 등)은 세션 local_617377f8-ccf1-44d9-96f4-1f02ffebb2a0에 "슬롯 요청"을 보내 차례를 받고 끝나면 "슬롯 반납". 비용·병합 승인은 아니다
 확인할 선행 조건: 주 체크아웃 미갱신: 루트는 dev. tidy-checkouts는 묶음의 첫 세션이 돈다. 병합은 이 워크트리 사본의 next-session merge.md(없으면 SKILL.md)의 "워크트리에서 병합할 때"를 Read로 열어 따른다
 이번 요청 범위: PR과 병합까지
 ```
@@ -78,3 +78,24 @@ open-session을 부른다 2026-12-29T10:25:20Z
 - 반영 뒤 확인: `mutate.py`로 변이 표를 돌려 `변이 13 모두 기대대로`(기준선 통과 포함). `ruff check tools tests/tools`, `ruff format --check`, `pyright`(고친 두 파일)는 통과(손으로 돌려 봤다).
 - 훅: `uv run pre-commit run check-probe-citations --files .scratch/answer-markdown/spec.md`가 `s29` 인용 1건을 경고로 찍고 Passed였다(손으로 봤다).
 - PR 직전 리뷰에 밀 주장: "`probes/` 폴더 자체는 치지 않는다", "HEAD 와 다르지 않은 파일과 git 이 읽지 못한 파일은 전체를 본다", "빈 줄 없이 이어진 다음 목록 항목의 프로브와 이름으로 지난다".
+
+## 커밋
+
+> 사용자: 병합 후에는 새 세션은 열지마.
+
+- `origin/dev`(de560d31)까지 앞으로 당긴 뒤 커밋했다. 겹치는 파일은 없었다. web 패키지는 이 워크트리에 설치되어 있지 않아 커밋 전에 `pnpm -C web install --frozen-lockfile`을 쳤다.
+- 커밋 `c37be181`의 pre-commit은 모두 Passed(`parallel-checks` 883초, 그 안의 pytest와 web-verify 포함). canary specs, constitution version, probe citations는 대상 파일이 없어 Skipped.
+
+## PR 직전 리뷰
+
+- `coderabbit-review` 서브에이전트. CLI 0.7.5 `review_completed`, base `origin/dev`, 파일 10개. 출력에 `Plan : Free`, `Seat : not assigned`가 찍혔고 리뷰는 끝까지 돌았다. Critical·Major 없음.
+- 지적 둘. 하나는 CLI가, 하나는 서브에이전트가 트리아지하다 냈다. 둘 다 유효(Minor)로 보고 PR 전에 고친다.
+  1. 백틱 둘 이상으로 감싼 코드 스팬 안의 `(쟀다)`를 인용으로 뽑는다. 독스트링은 코드 스팬 안의 것을 뺀다고 적었다. 지금 명세에는 이 꼴이 없다.
+  2. 큰따옴표 안의 이름에 코드 스팬이 섞이면 스팬을 지운 글로 견줘, 프로브에 글자 그대로 있어도 경고한다.
+- 지적으로 세지 않고 두는 것: 지운 줄만 있는 diff는 인용 0건을 본다(독스트링의 "더한 줄에 걸친 인용만"과 같다). git 실행 파일이 없으면 `added_lines`가 `FileNotFoundError`를 낸다(`check_quotes.py`에 이 브랜치 전부터 있던 것이고 pre-commit은 git 아래에서 돈다).
+- 서브에이전트는 셀프 리뷰가 넘긴 밀 주장 셋이 코드와 맞는다고 보고했다. `--all-lines`는 194건 가운데 184건 경고(143·39·2)로 위 기록과 같았다.
+- 고친 것: 코드 스팬을 여는 백틱과 같은 수로 닫힌 것으로 읽는다. 따옴표의 짝은 코드를 같은 길이의 밑줄로 가린 글에서 짓고 이름은 원문에서 자른다(`_mask_code`). 못 보는 것에 "줄을 넘는 코드 스팬"을 더하고 시험으로 고정했다.
+- 확인(손으로 돌려 봤다): 고치기 전 코드에서 새 사례 셋이 빨강(`3 failed, 135 passed`), 고친 뒤 `138 passed`. 변이 셋을 더한 표는 `변이 16 모두 기대대로`. 다른 세션의 커밋과 겹쳐 pytest가 54초에서 146초로 늘었고 시간 때문에 실패한 것은 없었다. 표 전체를 커밋 전에 돌려 `mutate.py`가 막지 않는 알림(대기열 359)을 냈다.
+- `ruff check`, `ruff format --check`, `pyright`(고친 두 파일) 통과(손으로 돌려 봤다).
+- `origin/dev`(`0066b55f`)를 병합했다(`312bc18e`, 충돌 없음). `sibling_overlap`은 번호 겹침과 함께 고친 파일이 없다고 냈다.
+- 병합 뒤 첫 커밋 시도는 pytest 1건으로 실패했다(`11225 passed`, 720초). `dev`에서 온 `2026-12-29-1924-probe-measured-mark-hook.md`와 이 일지의 앞부분이 겹쳤다(`tests/test_journal_names.py`). 늦게 병합되는 이 일지의 분을 1925로 바꿨다.
