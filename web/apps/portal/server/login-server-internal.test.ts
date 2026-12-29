@@ -6,6 +6,7 @@ import { createDecipheriv, createPrivateKey, hkdfSync } from "node:crypto";
 import { afterEach, expect, test, vi } from "vitest";
 import { judgeBasis, rsaKey, testAssets } from "../testing/fixtures.ts";
 import { createAgentOs } from "./agent-os.ts";
+import { createOidc } from "./oidc.ts";
 import { type PortalContext, portalContext } from "./context.ts";
 import { handle, type PortalResponse } from "./handler.ts";
 import { MAX_ASKED_LOGIN_SERVERS } from "./login-server-internal.ts";
@@ -50,6 +51,7 @@ function server(privateKeyPem: string = rsaKey().pkcs8): PortalContext {
     testAssets(),
     {
       agentOs: createAgentOs("http://127.0.0.1:9", 100),
+      oidc: createOidc(),
       widgetAdmin: createWidgetAdmin("http://127.0.0.1:9", 100),
       now: () => 0,
       newAnonymousId: () => "쓰지 않는다",

@@ -387,18 +387,23 @@ test("익명 사이트에서 로그인 사이트로 바꾸면 위젯이 사라�
   await expect(widget(page)).toHaveCount(1);
 });
 
-test("둘 다 사이트는 익명 흐름으로 열리고 페이지에는 로그인 단추 줄이 없다", async ({ page }) => {
+test("둘 다 사이트는 익명 흐름으로 열리고 로그인 단추는 위젯에만 있다. 페이지에는 로그인 단추 줄이 없다", async ({
+  page,
+}) => {
   await open(page, EITHER);
 
   await expect(gate(page)).toBeVisible();
-  await expect(page.getByRole("button", { name: LOGIN_BUTTON })).toHaveCount(0);
   await acknowledgeButton(page).click();
   await expect(field(page)).toBeEnabled();
-  await expect(page.getByRole("button", { name: LOGIN_BUTTON })).toHaveCount(0);
+  await expect(widget(page).getByRole("button", { name: LOGIN_BUTTON })).toHaveCount(1);
+  await expect(page.getByRole("button", { name: LOGIN_BUTTON })).toHaveCount(1);
 
+  // 로그인 주소가 없는 사이트로 바꾸면 위젯이 새로 서고 단추가 없다. 로그인만 되는 사이트는 위젯도 단추도 없다.
   await chooseSite(page, FIRST);
+  await expect(gate(page)).toBeVisible();
   await expect(page.getByRole("button", { name: LOGIN_BUTTON })).toHaveCount(0);
   await chooseSite(page, GATED);
+  await expect(page.getByText(LOGIN_TITLE)).toBeVisible();
   await expect(page.getByRole("button", { name: LOGIN_BUTTON })).toHaveCount(0);
 });
 

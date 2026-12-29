@@ -119,6 +119,23 @@ test("실패와 끝내지 못함의 교환은 원인과 실행 식별자째 남�
   );
 });
 
+test("로그인 요구로 실패한 교환은 새로 고친 뒤에도 그 알림이고 '다시 보내기'가 없다", async () => {
+  serveTokens();
+  onStart(() =>
+    items(
+      { type: "started", run_id: "run_1" },
+      { type: "failed", message: "고정 문구", run_id: "run_1", cause: "login_required" },
+    ),
+  );
+  await ask(openWidget(), "첫째");
+  await screen.findByText("이 사이트에서는 답할 수 없는 질문입니다");
+
+  reload();
+
+  await screen.findByText("이 사이트에서는 답할 수 없는 질문입니다");
+  expect(screen.queryByRole("button", { name: "다시 보내기" })).toBeNull();
+});
+
 // --- 새 탭과 묶음 견주기 ---
 
 test("저장이 없으면(새 탭) 첫 화면을 바로 그리고 토큰은 뜰 때의 물음 하나만 묻는다", async () => {

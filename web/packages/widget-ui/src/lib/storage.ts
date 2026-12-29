@@ -419,6 +419,7 @@ const CAUSES = {
   loop_limit: "loop_limit",
   resume_mismatch: "resume_mismatch",
   agent_code: "agent_code",
+  login_required: "login_required",
   other: "other",
 } satisfies { readonly [K in FailureCause]: K };
 

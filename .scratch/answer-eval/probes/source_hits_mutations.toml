@@ -10,14 +10,14 @@ expect_output = ["events6-False", "assert True is False"]
 
 [[mutation.edit]]
 file = "src/agent_os/evaluation/retrieval.py"
-old = '''event.rule not in (None, "deny")'''
-new = '''event.rule != "deny"'''
+old = '''event.rule not in (None, "deny", "require_login")'''
+new = '''event.rule not in ("deny", "require_login")'''
 
 [[mutation]]
 name = "승인 거부가 다음 호출 하나를 넘어 남는다"
 tests = ["tests/evaluation/test_retrieval.py"]
 expect = "red"
-expect_output = ["events9-True", "assert False is True"]
+expect_output = ["events10-True", "assert False is True"]
 
 [[mutation.edit]]
 file = "src/agent_os/evaluation/retrieval.py"
