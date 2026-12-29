@@ -7,6 +7,7 @@ import {
   StatusBadge,
   type StatusBadgeStatus,
 } from "@agent-os/ui";
+import { Fragment } from "react";
 import type { Decision } from "../../api/approval";
 import type { Approval, Outcome, Turn } from "../../api/conversation";
 import type { RequestFailure } from "../../api/failure";
@@ -89,29 +90,37 @@ export function Conversation({
 }: ConversationProps) {
   const clock = localClock();
   const agent = read.data?.turns.at(-1)?.agent;
-  const thread = ({ turns, earlier }: ConversationData) => (
-    <div className="flex flex-col gap-8">
-      <EarlierNotice earlier={earlier} />
-      {turns.map((turn, index) => {
-        const place = placeOf({ isEnd: index === turns.length - 1, stale });
-        return (
-          <TurnView
-            key={turn.runId}
-            turn={turn}
-            number={index + 1}
-            clock={clock}
-            place={place}
-            actions={actions}
-            timeoutSeconds={timeoutSeconds}
-            open={openRun === turn.runId}
-            onOpen={() => {
-              onOpenRun(turn.runId);
-            }}
-          />
-        );
-      })}
-    </div>
-  );
+  const thread = ({ turns, earlier }: ConversationData) => {
+    // 로그인 전과 뒤의 경계는 보이는 실행 가운데 넘겨받은 첫 실행 위에 하나만 선다.
+    const boundary = turns.findIndex((turn) => turn.takenOverPrincipal !== null);
+    return (
+      <div className="flex flex-col gap-8">
+        <EarlierNotice earlier={earlier} />
+        {turns.map((turn, index) => {
+          const place = placeOf({ isEnd: index === turns.length - 1, stale });
+          return (
+            <Fragment key={turn.runId}>
+              {index === boundary && turn.takenOverPrincipal !== null ? (
+                <LoginBoundary principal={turn.takenOverPrincipal} />
+              ) : null}
+              <TurnView
+                turn={turn}
+                number={index + 1}
+                clock={clock}
+                place={place}
+                actions={actions}
+                timeoutSeconds={timeoutSeconds}
+                open={openRun === turn.runId}
+                onOpen={() => {
+                  onOpenRun(turn.runId);
+                }}
+              />
+            </Fragment>
+          );
+        })}
+      </div>
+    );
+  };
   return (
     <div className="mx-auto flex w-full max-w-content flex-col gap-6">
       <span className="self-start">
@@ -154,6 +163,22 @@ function EarlierNotice({ earlier }: { readonly earlier: ConversationData["earlie
     return <Alert tone="warning" title="앞부분을 읽지 못했다" />;
   }
   return null;
+}
+
+/** 로그인한 사람이 로그인 전 대화를 넘겨받은 자리의 나눔 줄. 양옆의 선은 꾸밈이라 테두리로 그린다. */
+function LoginBoundary({ principal }: { readonly principal: string }) {
+  return (
+    <div role="note" className="flex flex-col items-center gap-1 text-center">
+      <div className="flex w-full items-center gap-3">
+        <span aria-hidden="true" className="flex-1 border-t border-border" />
+        <span className="text-small font-medium">로그인 전 대화를 넘겨받았다</span>
+        <span aria-hidden="true" className="flex-1 border-t border-border" />
+      </div>
+      <p className="text-small text-text-muted wrap-anywhere">
+        로그인 전 주체 <span className="font-mono text-mono">{principal}</span>
+      </p>
+    </div>
+  );
 }
 
 /**

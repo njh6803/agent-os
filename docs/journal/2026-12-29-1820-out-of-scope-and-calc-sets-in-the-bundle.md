@@ -72,7 +72,7 @@ CodeRabbit CLI는 이 컨테이너에 없어(`which coderabbit`이 아무것도 
 
 후보 여섯을 냈고 승인(회차로 셈) 넷, 기각 둘, 넘김은 없다.
 
-- 승인, 클라우드 클론에 `origin/HEAD`가 없어 `/security-review` 전에 손으로 만들었다: 대기열 `cloud-session-clone-has-no-origin-head`(9회차). 고침이고 회차가 chore 계기를 넘었다. 시작 훅을 고치는 일은 이 티켓의 범위 밖이라 chore에 둔다.
+- 승인, 클라우드 클론에 `origin/HEAD`가 없어 `/security-review` 전에 손으로 만들었다: 대기열 `cloud-session-clone-has-no-origin-head`(10회차. dev를 합칠 때 PR #827이 먼저 9회차를 적어 번호를 올렸다). 고침이고 회차가 chore 계기를 넘었다. 시작 훅을 고치는 일은 이 티켓의 범위 밖이라 chore에 둔다.
 - 승인, 스킬이 시키는 `gh pr …`가 클라우드에서 막혀 PR 만들기와 병합을 `gh api`로 지었다: 대기열 `skills-call-gh-pr-blocked-in-cloud`(3회차).
 - 승인, 병합을 묻지 말라는 사용자의 말이 있는데 클라우드 인계는 새 세션이 다시 묻게 한다: 새 대기열 `handoff-drops-merge-approval`(1회차). 이 판정은 승인이지만 반영은 사용자에게 넘길 일이다.
 - 승인, 클라우드의 도커 빌드가 프록시 인증서를 믿지 않아 base 이미지를 손으로 지었다: 새 대기열 `standalone-e2e-cloud-build-needs-proxy-ca`(1회차).

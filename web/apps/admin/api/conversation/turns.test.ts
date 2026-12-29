@@ -45,6 +45,16 @@ describe("turnOf", () => {
     });
   });
 
+  it("넘겨받은 주체는 시작 이벤트의 것을 들고, 넘겨받지 않은 실행은 비어 있다", () => {
+    const takenOver = turnOf(
+      trace("r1", [
+        started("r1", null, T0, { taken_over_principal: "https://shop.example|anon-7" }),
+      ]),
+    );
+    expect(takenOver.takenOverPrincipal).toBe("https://shop.example|anon-7");
+    expect(turnOf(trace("r1", [started("r1")])).takenOverPrincipal).toBeNull();
+  });
+
   it("도구 호출은 이름과 성공 여부만 차례로 든다", () => {
     const turn = turnOf(
       trace("r1", [
