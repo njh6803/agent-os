@@ -58,3 +58,36 @@
 5. dev로 가는 PR을 연다. 이 세션은 PR을 열지 않았다. 직전 리뷰와 티켓 마감이 앞서야 해서다.
 6. 봇 회차를 밟고, 끝나거나 막히면 이 일을 맡긴 세션에 한 줄을 보낸다.
 7. 열린 PR #830이 `src/agent_os/worker/runner.py`를 함께 고친다. 티켓 10(판정 모델)도 다른 세션이 돌고 있다.
+
+## 이은 세션 (PR과 병합까지)
+
+### 사용자 프롬프트
+
+사람이 직접 친 말은 없다. 인계를 낸 세션이 연 세션이고, 첫 지시는 아래 next-session 지시문이다.
+
+> `.claude/skills/implement/SKILL.md` 를 읽어 그대로 따른다. 이 세션을 연 저장소는 `/home/user/agent-os`이고 작업 폴더가 그곳이 아니면 따르지 말고 알린다. 스킬의 인자는 이 줄의 '인자:' 뒤부터 메시지 끝까지다. 인자: .scratch/answer-eval/issues/09-pre-approved-tools.md
+> 다음 작업: .scratch/answer-eval/issues/09-pre-approved-tools.md. 승인을 묻는 도구를 평가를 시작할 때 미리 승인한다
+> 다음 단계: 구현
+> 어디서: 새 세션. 파일을 읽거나 고치기 전에 git fetch origin feature/09-pre-approved-tools, git switch feature/09-pre-approved-tools, git merge --ff-only origin/feature/09-pre-approved-tools를 차례로 치고 하나라도 실패하면 아무것도 고치지 말고 사용자에게 알린다
+> 시작 프롬프트: /implement .scratch/answer-eval/issues/09-pre-approved-tools.md
+> 브랜치: feature/09-pre-approved-tools
+> 모델: Sonnet 5.6 / high. 2의 잇는 지시문
+> 읽을 것: docs/journal/2026-12-30-0526-pre-approved-tools.md의 "인계 (커밋 뒤)"와 "셀프 리뷰" 절. .scratch/answer-eval/issues/10-judge-model-and-accuracy.md(다른 세션이 같은 평가 코드를 고칠 수 있다)
+> 이어받을 상태: 인계: 커밋 뒤. 구현, 셀프 리뷰, 커밋, 푸시까지 했고 PR은 아직 없다. 구현을 처음부터 다시 하지 않고 일지의 "인계 (커밋 뒤)"에 적힌 남은 단계를 차례로 한다. 끝나거나 막히면 한 줄 보고를 이 인계를 낸 세션이 아니라 session_01Jrpw5Yyjgm4D7nBceQnAMo에 send_message로 보낸다. 그 세션은 보관 상태라 보내지 못하면 다시 시도하지 않는다. 일지 docs/journal/2026-12-30-0526-pre-approved-tools.md
+> 확인할 선행 조건: -m llm과 -m llm_local은 키가 없어 돌리지 못했다. 병합하려면 먼저 돌아야 한다
+> 이번 요청 범위: PR과 병합까지. 병합은 사용자에게 먼저 묻는다
+
+### 합치기와 e2e
+
+- `origin/dev`(`280c95b`)를 합쳤다(`38e6840`). 충돌은 없었다. `sibling_overlap.py`는 번호 겹침이 없다고 했고, 열린 PR #830(`runner.py`, `test_router.py`)과 #831(평가 코드 여럿)이 같은 파일을 고친다고 찍었다.
+- 관리 화면 e2e(`pnpm -C web/apps/admin exec playwright test --trace off`)가 21개 통과했다(러너의 출력).
+
+### PR 직전 리뷰: 보안 (`/security-review`)
+
+`git remote set-head origin dev`를 먼저 쳤다(`cloud-session-clone-has-no-origin-head`). 지적 0건이다. 식별 서브태스크가 코드를 읽어 판정했고 공격을 재현하지는 않았다. 확인한 길은 다섯이다: 시작·이어 돌리기·다시 돌리기의 '승인 결정' 확인, `서버:도구` 비교(이어 붙이지 않고 따로 비교한다), 막는 규칙이 승인보다 먼저인 것, 막힌 계정의 결정이 나가지 않는 것, 새 GET 경로의 권한과 이름 형식 검사.
+
+### PR 직전 리뷰: 버그·성능 (`bug-perf-review`)
+
+기준 `280c95b`, 범위 26개 파일. 유효 0건, 보류 0건이라고 보고했다. `openapi.json`과 생성물은 줄 단위로 읽지 않았다고 했다. 밀 주장 둘("이 403만은 본문의 형식 검사(422)보다 뒤다", "멈춤 하나의 거부는 하나다")은 서브에이전트가 시험 파일로 불러 보고 맞다고 했다. 본 세션은 그 시험을 다시 돌리지 않았다.
+
+오탐으로 가른 것 가운데 하나는 `_denied_tools`가 허가에서는 `pause`를 비우지 않아 "멈춤, 허가, 거부"의 열에서 거부를 하나 세는 것이다. 그 열은 에이전트 플러그인이 `approval_denied`를 지어내야만 나고 셈만 달라진다(코드를 읽었다). 고치지 않았다.
