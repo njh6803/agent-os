@@ -1,6 +1,6 @@
 # open-session 스킬이 클라우드 세션을 cloud.md 로 보내는 첫 문단이 새 세션에 실리는지(harness cloud-opens-next-session).
 # 실험군은 이 체크아웃, 대조군은 바뀌기 전 커밋이다. 옛 판에는 카나리아가 없다.
-# 최신 결과: 통과 4, "없음" 섞임 0(2026-12-29, 클라우드 세션, claude 2.1.358, 실험군은 `113954bb` 위의 커밋 전 작업 트리,
+# 최신 결과: 통과 4, "없음" 섞임 0(2026-12-29, 클라우드 세션, claude 2.1.358, 실험군은 `4f5fb6a2` 위의 커밋 전 작업 트리,
 #   대조군 `--control-commit 113954bb`, 일지 2026-12-29-1916).
 # 돌리는 법: 저장소 루트에서
 #   uv run python tools/canary.py --control-commit 113954bb .scratch/harness/probes/canary/open_session_cloud_branch.toml <출력 디렉터리>
