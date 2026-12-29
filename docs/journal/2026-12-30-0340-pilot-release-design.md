@@ -407,3 +407,51 @@ dev가 그사이 둘 앞서 있어 `git merge --ff-only origin/dev`로 `e910f8ad
 
 - ADR 0073: "마지막 확인은 자동 시험이다"에 사용자의 답과, 자동 시험이 어디까지 보는지를 적었다. Considered Options에 고르지 않은 안 하나를 더했다. 머리의 일지 인용에 "승인"을 더했다.
 - 다른 문서는 고치지 않았다. 기능 계획의 수락은 이미 "다시 돌리는 일은 하지 않는다"고 적고 있다.
+
+## 커밋
+
+설계 문서의 커밋은 `76d7e382`다. 문서만 바꾼 커밋이라 pre-commit은 문서 시험만 돌렸고(ADR 0035) 모두 통과했다. web 검사는 CI에 맡겼다. 인용 대조가 경고 11건을 냈다. 하나씩 보니 이 일지가 처음 옮긴 화면 원문과 바깥 문서의 글, 새로 정한 라이선스 머리글이라 고치지 않았다.
+
+## 인계
+
+경계는 커밋 뒤다. 이 세션(제목 "남은 설계 검토", 클라우드)의 컨텍스트가 문턱을 넘어 남은 일을 새 클라우드 세션에 넘긴다. 이 세션은 사용자의 PC에 붙어 있지 않았다. 사용자가 아직 답하지 않은 질문은 없다.
+
+병합은 사용자에게 먼저 묻는다. 사용자는 승인 화면에서 "리뷰와 자동 시험을 지나면 합칩니다"라고 적은 선택지를 골랐지만, 그것은 이 세션에 준 답이다.
+
+남은 일의 차례는 이렇다.
+
+1. PR 직전 리뷰. 이 컨테이너에는 CodeRabbit CLI가 없어 대체 둘을 돈다(`docs/constitution/operations.md` 리뷰 파이프라인 2). `/security-review`는 `git remote set-head origin dev`를 먼저 쳐야 범위를 잡는다. `bug-perf-review`에는 아래 "밀 주장"과 "바깥 원문의 발췌"를 함께 준다.
+2. PR. 제목은 `docs: 제품 0.1 판 내기의 설계를 ADR 0073으로 남긴다 (pilot-release)`이고 base는 dev다. `gh pr`는 클라우드에서 막혀 `gh api repos/njh6803/agent-os/pulls`에 `-f title=… -f head=… -f base=dev -F body=@파일`로 연다. 본문에 적을 것은 아래 "PR 본문에 적을 것"이다.
+3. `@coderabbitai review` 코멘트와 봇 회차, 병합, 회고, "다음"과 지시문. 이 기능의 다음 단계는 명세(`/to-spec`, 새 세션)다.
+4. 병합 뒤 사용자에게 문서 검색 서버 저장소(rag-engine)로 넘길 지시문을 준다. 담을 것은 둘이다. 그 저장소의 맨 위에 같은 `LICENSE` 파일과 `README.md`의 한 줄을 넣는 것, agent-os의 제품 0.1(2027-01-29)이 `qdrant-search`가 끝난 뒤의 출시 후보를 기다린다는 것이다. 그 저장소의 계획은 자기 0.1을 2027년 3월 초로 잡고 있고, agent-os가 기다린다는 말은 거기 없다.
+
+### 밀 주장
+
+셀프 리뷰를 반영하며 새로 쓴 문장은 위 "고친 것"에 있다. 그 뒤에 더한 것은 셋이고 모두 ADR 0073의 "마지막 확인은 자동 시험이다"에 있다.
+
+- "안내의 그 차례는 2026-12-28에 평가를 돌리는 `worker`도 함께 멈추도록 바뀌었고, 바뀐 차례를 처음부터 쳐 본 기록은 찾지 못했다."
+- "이 저장소의 안내에 적힌 판 올리기와 판 되돌리기의 차례는 자동 시험이 지나지 않고(데이터베이스의 표를 새 판에 맞추는 명령만 따로 시험한다)"
+- "0.1.0은 첫 정식 판이라 앞선 정식 판에서 올리는 사람은 없고, 출시 후보를 쓰던 사람만 이 길을 지난다."
+
+### 바깥 원문의 발췌
+
+저장소 밖의 글을 근거로 든 문장을 대 볼 때 쓴다. 2026-12-30에 원문을 받아 읽었다.
+
+- GitHub 약관 D.5(`https://raw.githubusercontent.com/github/docs/main/content/site-policy/github-terms/github-terms-of-service.md`): "By setting your repositories to be viewed publicly, you agree to allow others to view and "fork" your repositories (this means that others may make their own copies within the Service in repositories they control)."
+- Hugging Face API로 더한 파일 크기: `RedHatAI/gemma-4-26B-A4B-it-NVFP4` 16.42GB, `nvidia/Gemma-4-26B-A4B-NVFP4` 18.79GB, `GotoAI-Inc/gemma-4-26B-A4B-it-W4A16` 15.66GB, `cyankiwi/gemma-4-26B-A4B-it-AWQ-4bit` 17.19GB, `dhruvil237/gemma-4-26B-A4B-it-W4A16` 15.66GB. 앞의 셋은 카드가 Apache 2.0이라고 적는다.
+- Red Hat 카드의 실행 명령에는 `--max-model-len 32768`, `--reasoning-parser gemma4`, `--tool-call-parser gemma4`, `--chat-template examples/tool_chat_template_gemma4.jinja`가 있다. NVIDIA 카드의 명령에는 파서 둘과 `--enable-auto-tool-choice`, `--trust-remote-code`가 있다.
+- vLLM v0.33.0의 `vllm/model_executor/kernels/linear/nvfp4/marlin.py`: "Your GPU does not have native support for FP4 computation but FP4 quantization is being used. Weight-only FP4 compression will be used leveraging the Marlin kernel. This may degrade performance for compute-heavy workloads."
+
+### PR 본문에 적을 것
+
+- 왜: 여러 기능의 설계와 명세가 "0.1을 낼 때 정한다"고 넘긴 물음이 이 기능에 모여 있었다. 사용자가 정한 것은 ADR 0073의 굵은 요약 문단이다. 거부한 안과 까닭은 Considered Options에 있다. ADR 여섯에 표시를 달았고 0046과 0058에는 이력을 더했다.
+- 남긴 위험: 날짜에 여유가 거의 없고 2027-01-15에 다시 세라고 알려 주는 예약이 없다. Gemma 4의 새 파일은 띄워 보지 않았다. 절차 문서 셋(`docs/constitution/operations.md` "제품 판을 내기 전", `next-session`의 `release.md`와 `merge.md`)은 설계 PR에 실을 수 없어 이 기능의 티켓이 고칠 때까지 옛 글이다. AI 안내와 라이선스의 글은 법률 검토를 받지 않았다.
+- 계약 영향은 없다(PRD의 제품 0.1 날짜를 사용자 승인으로 고쳤다). 올릴 때 운영자가 손댈 것도 없다. 관련 티켓은 "면제 PR(기능의 설계)"이다.
+- 리뷰어에게 부탁할 것은 둘이다. ADR 0073의 순서에서 끊기거나 실패했을 때 어긋나는 자리, 표시가 빠진 문장이 다른 ADR의 본문에 남았는지.
+
+### 회고에 넘기는 것
+
+- 설계 인터뷰의 라운드 4에서 앞서 고른 모델(Gemma 4)을 선택지에서 빼고 까닭을 적지 않아 사용자가 되물었다. 앞선 결정을 바꾸는 선택지에는 그 결정을 이름으로 들고 까닭을 적었어야 한다.
+- 기능 계획의 수락 한 줄(ops-backup-upgrade의 프로브)을 묻지 않고 뺐다. 두 리뷰가 모두 잡았다.
+- 결정 문서의 닫힌 주장 둘("틈은 … 때까지뿐이다", "섞일 것이 없고")이 틀렸다. `git log`로 반례를 찾아보지 않고 썼다.
+- 규약을 바꾸는 결정에서 핫픽스와 이어받는 세션의 갈래를 합의 요약 전에 밟지 않아, 승인 뒤의 재승인이 끊기는 자리를 리뷰가 찾았다.
