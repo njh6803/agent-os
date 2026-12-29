@@ -1,8 +1,9 @@
-"""평가의 HTTP 모양과 라우터: 목록, 시작, 읽기, 항목 목록, 실행 하나, 지우기(ADR 0069, 명세
-answer-eval "관리 경로와 권한").
+"""평가의 HTTP 모양과 라우터: 목록, 시작, 중지, 이어 돌리기, 다시 돌리기, 읽기, 항목 목록,
+실행 하나, 지우기(ADR 0069, 명세 answer-eval "관리 경로와 권한").
 
-읽는 경로 넷은 '보기' 권한이, 시작과 지우기는 '평가 관리'(`manage_evaluations`) 권한이 있는 계정만
-부른다. 시작은 평가를 줄에 세울 뿐 실행은 worker가 일으켜서 202다. 판정과 저장은
+읽는 경로 넷은 '보기' 권한이, 평가를 바꾸는 경로 다섯(시작, 중지, 이어 돌리기, 다시 돌리기,
+지우기)은 '평가 관리'(`manage_evaluations`) 권한이 있는 계정만 부른다. 시작, 중지, 이어 돌리기,
+다시 돌리기는 평가를 줄에 적을 뿐 실행은 worker가 일으켜서 202다. 판정과 저장은
 `agent_os.evaluation`이 하고 이 모듈은 요청을 풀어 넘기고 답을 모양으로 옮긴다. 모델과 도구 포트는
 받지 않는다.
 
@@ -14,6 +15,8 @@ from __future__ import annotations
 
 import binascii
 import re
+from collections.abc import Generator
+from contextlib import contextmanager
 from datetime import UTC, datetime
 from typing import Annotated
 from uuid import UUID
@@ -32,13 +35,17 @@ from agent_os.admin.traces import (
     trace_detail,
 )
 from agent_os.core.ports import DEFAULT_LIMIT, MAX_LIMIT
+from agent_os.evaluation.checks import PhraseCheckResult, ToolCheckResult
 from agent_os.evaluation.content import EvaluationItem
 from agent_os.evaluation.reading import SourceOutcome
 from agent_os.evaluation.retrieval import EvidenceResult
 from agent_os.evaluation.run_admin import (
+    MAX_ROUNDS,
     AttemptView,
+    Checks,
     EvaluationAbsent,
     EvaluationAdmin,
+    EvaluationConflict,
     EvaluationDetail,
     EvaluationNotDeletable,
     EvaluationRow,
@@ -47,10 +54,11 @@ from agent_os.evaluation.run_admin import (
     ItemView,
     ModelCard,
     NewEvaluation,
+    RoundView,
     RunView,
-    StartDisabled,
     StartRejected,
-    StartTargetAbsent,
+    TargetAbsent,
+    TargetDisabled,
 )
 from agent_os.evaluation.store import AttemptFailureCause, EvaluationState, Interruption
 from agent_os.http.permissions import REQUIRE_PERMISSION
@@ -87,6 +95,8 @@ class EvaluationStart(StorableBody):
     agent: _PluginName
     model: _PluginName | None = None
     model_card: EvaluationModelCard = EvaluationModelCard()
+    # 같은 항목을 몇 번 돌리는지. 1회차를 모두 돌고 2회차로 넘어간다
+    rounds: Annotated[int, Field(strict=True, ge=1, le=MAX_ROUNDS)] = 1
 
 
 class EvaluationSummaryRow(BaseModel):
@@ -108,6 +118,8 @@ class EvaluationSummaryRow(BaseModel):
     slot_count: int
     finished_count: int
     failed_count: int
+    # 다시 돌리기를 누르면 실행할 자리의 수. 끝난 평가가 아니면 0
+    retry_runs: int
 
 
 class EvaluationList(BaseModel):
@@ -168,6 +180,16 @@ class EvaluationSearchCount(BaseModel):
     runs: int
 
 
+# 분모는 모든 회차에서 셀 수 있는 항목이고 분자는 그 가운데 결과가 모두 같은 항목이다
+class EvaluationConsistency(BaseModel):
+    """검사마다 회차 사이에 결과가 같았던 항목의 비율."""
+
+    search_hit: EvaluationRatio
+    source_hit: EvaluationRatio
+    tool_check: EvaluationRatio
+    phrase_check: EvaluationRatio
+
+
 class EvaluationNumbers(BaseModel):
     """평가의 요약 숫자. 비율과 분포는 한 번도 돌지 않은 자리가 있으면 비었다."""
 
@@ -175,9 +197,16 @@ class EvaluationNumbers(BaseModel):
     source_hit: EvaluationRatio | None
     unlisted_source: EvaluationRatio | None
     unlisted_source_counted: bool
+    tool_check: EvaluationRatio | None
+    phrase_check: EvaluationRatio | None
+    # 1회만 돌렸으면 재지 않아 빈 값이다
+    consistency: EvaluationConsistency | None
     types: list[EvaluationTypeRatio] | None
     search_counts: list[EvaluationSearchCount] | None
     tool_failures: int
+    # 첫 시도가 실패한 자리의 수와, 다시 실행해 끝난 시도의 수
+    first_failed_count: int
+    rerun_count: int
     tool_call_count: int
     model_call_count: int
     input_tokens: int
@@ -194,6 +223,12 @@ class Evaluation(EvaluationSummaryRow):
     numbers: EvaluationNumbers
     # 성공한 검색이 있었는데 평가 전체에서 조각을 하나도 읽지 못했다
     unread_pieces: bool
+    # 몇 번째 바퀴인지. 다시 돌릴 때마다 하나 는다
+    pass_number: int
+    # 마지막으로 시작하거나 이어 돌리거나 다시 돌린 계정
+    last_run_by: str
+    # 도는 중이고 끝난 시도가 셋 이상일 때만 있다
+    remaining_seconds: int | None
 
 
 class EvaluationAttemptRow(BaseModel):
@@ -206,20 +241,37 @@ class EvaluationAttemptRow(BaseModel):
     failure_text: str | None
 
 
+# 재지 않은 것과 항목에 없는 검사의 결과는 빈 값이다
+class EvaluationChecks(BaseModel):
+    """시도 하나를 재고 검사한 것."""
+
+    tool_failure: bool | None
+    search_count: int | None
+    evidence: EvidenceResult | None
+    source: SourceOutcome | None
+    unlisted_source: bool | None
+    tools: ToolCheckResult | None
+    phrases: PhraseCheckResult | None
+    duration_ms: int | None
+
+
+class EvaluationItemRound(EvaluationChecks):
+    """항목의 한 회차. 마지막으로 끝난 시도의 값이고, 끝난 시도가 없으면 `attempt`가 비었다."""
+
+    round: int
+    attempt: int | None
+    answered: bool | None
+
+
 class EvaluationItemRow(BaseModel):
-    """항목의 줄. 검사 결과와 걸린 시간은 마지막으로 끝난 시도의 것이다."""
+    """항목의 줄. 검사 결과와 걸린 시간은 회차마다 있다."""
 
     item_id: str
     type: str | None
     request: str
     evidence_count: int
     attempts: list[EvaluationAttemptRow]
-    tool_failure: bool | None
-    search_count: int | None
-    evidence: EvidenceResult | None
-    source: SourceOutcome | None
-    unlisted_source: bool | None
-    duration_ms: int | None
+    rounds: list[EvaluationItemRound]
 
 
 class EvaluationItemCounts(BaseModel):
@@ -230,6 +282,8 @@ class EvaluationItemCounts(BaseModel):
     remaining: int
     failed: int
     unexpected: int
+    # 2회 이상 돌린 평가에서만 0이 아닐 수 있다
+    varied: int
 
 
 class EvaluationItemList(BaseModel):
@@ -239,7 +293,7 @@ class EvaluationItemList(BaseModel):
     items: list[EvaluationItemRow]
 
 
-class EvaluationRun(BaseModel):
+class EvaluationRun(EvaluationChecks):
     """평가의 실행 하나. 실행 기록이 없으면 `events`가 비었다."""
 
     item_id: str
@@ -250,16 +304,10 @@ class EvaluationRun(BaseModel):
     answered: bool | None
     failure_cause: AttemptFailureCause | None
     failure_text: str | None
-    tool_failure: bool | None
-    search_count: int | None
-    evidence: EvidenceResult | None
-    source: SourceOutcome | None
-    unlisted_source: bool | None
     tool_call_count: int | None
     model_call_count: int | None
     input_tokens: int | None
     output_tokens: int | None
-    duration_ms: int | None
     attempts: list[EvaluationAttemptRow]
     events: tuple[TraceEvent, ...] | None
 
@@ -320,24 +368,34 @@ def _evaluation(detail: EvaluationDetail) -> Evaluation:
         ],
         numbers=EvaluationNumbers.model_validate(detail.numbers, from_attributes=True),
         unread_pieces=detail.unread_pieces,
+        pass_number=record.pass_number or 1,
+        last_run_by=record.last_run_by or record.started_by,
+        remaining_seconds=detail.remaining_seconds,
     )
 
 
 def _item_row(view: ItemView) -> EvaluationItemRow:
-    checks = view.checks
     return EvaluationItemRow(
         item_id=view.item_id,
         type=view.type,
         request=view.request,
         evidence_count=view.evidence_count,
         attempts=[_attempt_row(one) for one in view.attempts],
-        tool_failure=checks.tool_failure,
-        search_count=checks.search_count,
-        evidence=checks.evidence,
-        source=checks.source,
-        unlisted_source=checks.unlisted_source,
-        duration_ms=checks.duration_ms,
+        rounds=[_item_round(one) for one in view.rounds],
     )
+
+
+def _item_round(view: RoundView) -> EvaluationItemRound:
+    return EvaluationItemRound(
+        **_checks(view.checks).model_dump(),
+        round=view.round,
+        attempt=view.attempt,
+        answered=view.answered,
+    )
+
+
+def _checks(checks: Checks) -> EvaluationChecks:
+    return EvaluationChecks.model_validate(checks, from_attributes=True)
 
 
 def _attempt_row(view: AttemptView) -> EvaluationAttemptRow:
@@ -345,8 +403,8 @@ def _attempt_row(view: AttemptView) -> EvaluationAttemptRow:
 
 
 def _run(run_id: RunId, view: RunView) -> EvaluationRun:
-    checks = view.checks
     return EvaluationRun(
+        **_checks(view.checks).model_dump(),
         item_id=view.item.id,
         item=view.item,
         round=view.attempt.round,
@@ -355,19 +413,26 @@ def _run(run_id: RunId, view: RunView) -> EvaluationRun:
         answered=view.answered,
         failure_cause=view.attempt.failure_cause,
         failure_text=view.attempt.failure_text,
-        tool_failure=checks.tool_failure,
-        search_count=checks.search_count,
-        evidence=checks.evidence,
-        source=checks.source,
-        unlisted_source=checks.unlisted_source,
         tool_call_count=view.tool_call_count,
         model_call_count=view.model_call_count,
         input_tokens=view.input_tokens,
         output_tokens=view.output_tokens,
-        duration_ms=checks.duration_ms,
         attempts=[_attempt_row(one) for one in view.attempts],
         events=None if view.trace is None else trace_detail(view.trace).events,
     )
+
+
+@contextmanager
+def _refusals() -> Generator[None]:
+    """평가의 상태를 바꾸는 요청을 거절한 까닭을 상태 코드로 옮긴다."""
+    try:
+        yield
+    except EvaluationAbsent:
+        raise HTTPException(status_code=404, detail=EVALUATION_ABSENT_MESSAGE) from None
+    except TargetAbsent as error:
+        raise HTTPException(status_code=404, detail=str(error)) from None
+    except (EvaluationConflict, TargetDisabled) as error:
+        raise HTTPException(status_code=409, detail=str(error)) from None
 
 
 def evaluations_router(*, admin: EvaluationAdmin) -> APIRouter:
@@ -418,18 +483,74 @@ def evaluations_router(*, admin: EvaluationAdmin) -> APIRouter:
             version=body.version,
             agent=body.agent,
             model=body.model,
+            rounds=body.rounds,
             model_card=ModelCard(
                 license=card.license, quantization=card.quantization, gpu=card.gpu
             ),
         )
         try:
             return _summary(await admin.start(new, actor_name(request)))
-        except StartTargetAbsent as error:
+        except TargetAbsent as error:
             raise HTTPException(status_code=404, detail=str(error)) from None
         except StartRejected as error:
             raise rejected([error.problem]) from None
-        except StartDisabled as error:
+        except TargetDisabled as error:
             raise HTTPException(status_code=409, detail=str(error)) from None
+
+    @router.post(
+        "/evaluations/{evaluation_id}/stop",
+        status_code=202,
+        operation_id="stop_evaluation",
+        responses=documented_errors(
+            401,
+            403,
+            404,
+            409,
+            422,
+            descriptions={
+                409: "끝났거나 중단된 평가이거나, 이미 중지하는 중이거나, 상태가 바뀌었다"
+            },
+        ),
+    )
+    async def stop_evaluation(evaluation_id: UUID) -> EvaluationSummaryRow:
+        with _refusals():
+            return _summary(await admin.stop(evaluation_id))
+
+    @router.post(
+        "/evaluations/{evaluation_id}/resume",
+        status_code=202,
+        operation_id="resume_evaluation",
+        responses=documented_errors(
+            401,
+            403,
+            404,
+            409,
+            422,
+            descriptions={
+                409: "중단된 평가가 아니거나, 다시 쓸 것이 꺼졌거나, 그사이 상태가 바뀌었다"
+            },
+        ),
+    )
+    async def resume_evaluation(evaluation_id: UUID, request: Request) -> EvaluationSummaryRow:
+        with _refusals():
+            return _summary(await admin.resume(evaluation_id, actor_name(request)))
+
+    @router.post(
+        "/evaluations/{evaluation_id}/retry",
+        status_code=202,
+        operation_id="retry_evaluation",
+        responses=documented_errors(
+            401,
+            403,
+            404,
+            409,
+            422,
+            descriptions={409: "끝나지 않았거나, 다시 돌릴 게 없거나, 꺼졌거나, 상태가 바뀌었다"},
+        ),
+    )
+    async def retry_evaluation(evaluation_id: UUID, request: Request) -> EvaluationSummaryRow:
+        with _refusals():
+            return _summary(await admin.retry(evaluation_id, actor_name(request)))
 
     @router.get(
         "/evaluations/{evaluation_id}",

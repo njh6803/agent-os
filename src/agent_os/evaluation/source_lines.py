@@ -10,17 +10,16 @@
 from __future__ import annotations
 
 import re
-import unicodedata
 from collections.abc import Sequence
 from dataclasses import dataclass
 
+from agent_os.evaluation.plain_text import plain
 from agent_os.evaluation.retrieval import Piece
 
 # 이보다 긴 줄은 출처 줄로 보지 않는다(명세의 "길이의 끝")
 MAX_LINE_LENGTH = 2000
 
 _PLACES = re.compile(r"(\{(?:번호|제목|위치|갱신일)\})")
-_IGNORED = re.compile(r"[\s*_`]+")
 _BULLET_MARKS = "-+>•"
 _LIST_NUMBER = re.compile(r"\d+[.)]")
 _DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
@@ -45,7 +44,7 @@ def recognizable(source_line: str) -> bool:
     나머지에 글자나 대괄호가 있으면 그렇다."""
     if _UPDATED_AT_PLACE in source_line:
         return True
-    rest = _PLACES.sub("", _plain(source_line))
+    rest = _PLACES.sub("", plain(source_line))
     return any(one.isalpha() or one in "[]" for one in rest)
 
 
@@ -57,9 +56,9 @@ def cited(answer: str, pieces: Sequence[Piece], source_line: str) -> Citations:
     shape = _parts(source_line)
     # 지우고 나면 빈 제목은 어느 줄에나 맞아 넣지 않는다
     usable = {
-        (piece.document, _plain(piece.title), piece.updated_at)
+        (piece.document, plain(piece.title), piece.updated_at)
         for piece in pieces
-        if _plain(piece.title)
+        if plain(piece.title)
     }
     documents: set[str] = set()
     has_source_line = False
@@ -67,7 +66,7 @@ def cited(answer: str, pieces: Sequence[Piece], source_line: str) -> Citations:
     for written in answer.splitlines():
         if len(written) > MAX_LINE_LENGTH:
             continue
-        line = _plain(written)
+        line = plain(written)
         if not _fits(shape, line):
             continue
         hits = [
@@ -86,14 +85,9 @@ def cited(answer: str, pieces: Sequence[Piece], source_line: str) -> Citations:
     return Citations(frozenset(documents), has_source_line, unlisted if countable else None)
 
 
-def _plain(text: str) -> str:
-    """NFC로 맞추고 공백과 마크다운의 강조 글자를 지운 글. 제목과 줄과 모양에 똑같이 건다."""
-    return _IGNORED.sub("", unicodedata.normalize("NFC", text))
-
-
 def _parts(source_line: str) -> list[tuple[str, str]]:
     """출처 줄 모양을 (자리 앞의 글, 자리)의 차례로 가른다. 끝의 글은 빈 자리와 짝짓는다."""
-    split = [*_PLACES.split(_plain(source_line)), ""]
+    split = [*_PLACES.split(plain(source_line)), ""]
     return list(zip(split[::2], split[1::2], strict=True))
 
 

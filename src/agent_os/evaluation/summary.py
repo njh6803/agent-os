@@ -1,12 +1,15 @@
 """평가의 요약 숫자(명세 answer-eval "셈"). 숫자는 자리의 결과, 곧 자리마다 마지막으로 끝난 시도에서
-센다. 토큰과 호출 수와 걸린 시간만 모든 시도를 더한다."""
+센다. 여러 회차를 돌렸으면 모든 회차의 자리를 합쳐 센다. 시도를 따로 보는 것이 있다. 토큰과 호출
+수와 걸린 시간은 모든 시도를 더하고, 처음 실패한 수는 첫 시도를, 다시 돌린 수는 둘째부터의 시도를
+세며, 남은 때는 끝난 시도 전부의 평균에서 어림한다."""
 
 from __future__ import annotations
 
 import enum
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
+from agent_os.evaluation.checks import PhraseCheckResult, ToolCheckResult
 from agent_os.evaluation.content import EvaluationItem, ReadingRule
 from agent_os.evaluation.reading import AttemptReading
 from agent_os.evaluation.slots import results_by_slot
@@ -23,6 +26,15 @@ class CheckOutcome(enum.Enum):
     PASSED = "passed"
     FAILED = "failed"
     NOT_COUNTED = "not_counted"
+
+
+class CheckKind(enum.Enum):
+    """코드가 하는 검사의 종류. 문서 근거 검사는 검색 적중과 출처 적중 둘이다."""
+
+    SEARCH = "search"
+    SOURCE = "source"
+    TOOLS = "tools"
+    PHRASES = "phrases"
 
 
 @dataclass(frozen=True)
@@ -55,22 +67,57 @@ class SearchCountRow:
 
 
 @dataclass(frozen=True)
+class Consistency:
+    """검사마다의 한결같음. 분모는 모든 회차에서 셀 수 있는 항목이고 분자는 결과가 모두 같은
+    항목이다."""
+
+    search_hit: Ratio
+    source_hit: Ratio
+    tool_check: Ratio
+    phrase_check: Ratio
+
+
+@dataclass(frozen=True)
 class Numbers:
-    """비율과 분포는 한 번도 돌지 않은 자리가 있으면 `None`이다."""
+    """비율과 분포는 한 번도 돌지 않은 자리가 있으면 `None`이다. 한결같음은 1회만 돌렸어도
+    `None`이다."""
 
     search_hit: SearchHits | None
     source_hit: Ratio | None
     unlisted_source: Ratio | None
     # 모양만으로 출처 줄을 알아볼 수 없으면 검색 결과에 없는 출처를 세지 않는다
     unlisted_source_counted: bool
+    tool_check: Ratio | None
+    phrase_check: Ratio | None
+    consistency: Consistency | None
     types: tuple[TypeRatio, ...] | None
     search_counts: tuple[SearchCountRow, ...] | None
     tool_failures: int
+    # 첫 시도에서 답을 받지 못한 자리의 수와, 다시 돌린 실행의 수
+    first_failed_count: int
+    rerun_count: int
     tool_call_count: int
     model_call_count: int
     input_tokens: int
     output_tokens: int
     duration_ms: int
+
+
+# 남은 때를 어림하기 전에 있어야 하는 끝난 시도의 수
+_ESTIMATE_AFTER = 3
+
+
+def remaining_seconds(left: int, attempts: Sequence[StoredAttempt]) -> int | None:
+    """끝난 시도가 걸린 시간의 평균에 실행이 남은 자리의 수를 곱한 어림. 걸린 시간을 아는 끝난
+    시도가 셋이 되기 전에는 어림하지 않는다."""
+    durations = [
+        each.duration_ms
+        for each in attempts
+        if each.ended_at is not None and each.duration_ms is not None
+    ]
+    if len(durations) < _ESTIMATE_AFTER:
+        return None
+    return round(sum(durations) / len(durations) * left / 1000)
 
 
 def reading_of(attempt: StoredAttempt) -> AttemptReading | None:
@@ -79,17 +126,79 @@ def reading_of(attempt: StoredAttempt) -> AttemptReading | None:
     return AttemptReading.model_validate(attempt.evidence_result)
 
 
+def tools_of(attempt: StoredAttempt) -> ToolCheckResult | None:
+    if attempt.tools_result is None:
+        return None
+    return ToolCheckResult.model_validate(attempt.tools_result)
+
+
+def phrases_of(attempt: StoredAttempt) -> PhraseCheckResult | None:
+    if attempt.phrases_result is None:
+        return None
+    return PhraseCheckResult.model_validate(attempt.phrases_result)
+
+
+def check_results(item: EvaluationItem, result: StoredAttempt) -> dict[CheckKind, CheckOutcome]:
+    """항목에 든 검사마다의 결과. 답이 없으면 비었다. 도구 실패인 자리는 도구 호출 검사만 센다."""
+    if not result.answered:
+        return {}
+    found: dict[CheckKind, CheckOutcome] = {}
+    searched = result.tool_failure is False
+    if item.evidence:
+        read = reading_of(result) if searched else None
+        if read is None or read.found is None:
+            found[CheckKind.SEARCH] = found[CheckKind.SOURCE] = CheckOutcome.NOT_COUNTED
+        else:
+            found[CheckKind.SEARCH] = _outcome(passed=read.search is not None)
+            found[CheckKind.SOURCE] = (
+                CheckOutcome.NOT_COUNTED
+                if read.source is None
+                else _outcome(passed=read.source == "hit")
+            )
+    if item.tools.required or item.tools.forbidden:
+        tools = tools_of(result)
+        found[CheckKind.TOOLS] = (
+            CheckOutcome.NOT_COUNTED if tools is None else _outcome(passed=tools.passed)
+        )
+    if item.phrases.required or item.phrases.forbidden:
+        phrases = phrases_of(result) if searched else None
+        found[CheckKind.PHRASES] = (
+            CheckOutcome.NOT_COUNTED if phrases is None else _outcome(passed=phrases.passed)
+        )
+    return found
+
+
+def _outcome(*, passed: bool) -> CheckOutcome:
+    return CheckOutcome.PASSED if passed else CheckOutcome.FAILED
+
+
 def check_outcome(item: EvaluationItem, result: StoredAttempt) -> CheckOutcome:
-    """코드가 하는 검사에 모두 맞았는가. 답이 없거나, 도구 실패이거나, 재지 않았거나, 코드가 하는
-    검사가 없으면 셀 수 없다."""
-    if not item.evidence or not result.answered or result.tool_failure is not False:
+    """코드가 하는 검사에 모두 맞았는가. 답이 없거나, 도구 실패이거나, 재지 않은 검사가 있거나,
+    코드가 하는 검사가 없으면 셀 수 없다."""
+    if result.tool_failure is not False:
         return CheckOutcome.NOT_COUNTED
-    read = reading_of(result)
-    if read is None or read.found is None or read.source is None:
+    outcomes = set(check_results(item, result).values())
+    if not outcomes or CheckOutcome.NOT_COUNTED in outcomes:
         return CheckOutcome.NOT_COUNTED
-    if read.search is not None and read.source == "hit":
-        return CheckOutcome.PASSED
-    return CheckOutcome.FAILED
+    return _outcome(passed=CheckOutcome.FAILED not in outcomes)
+
+
+def agreement(
+    item: EvaluationItem, rounds: int, results: Mapping[tuple[str, int], StoredAttempt]
+) -> dict[CheckKind, bool]:
+    """모든 회차에서 셀 수 있는 검사마다 결과가 모두 같았는가. 1회만 돌렸으면 비었다."""
+    if rounds == 1:
+        return {}
+    per_round: list[dict[CheckKind, CheckOutcome]] = []
+    for number in _rounds(rounds):
+        result = results.get((item.id, number))
+        per_round.append({} if result is None else check_results(item, result))
+    found: dict[CheckKind, bool] = {}
+    for kind in CheckKind:
+        values = {one.get(kind, CheckOutcome.NOT_COUNTED) for one in per_round}
+        if CheckOutcome.NOT_COUNTED not in values:
+            found[kind] = len(values) == 1
+    return found
 
 
 def unread_pieces(attempts: Sequence[StoredAttempt]) -> bool:
@@ -126,13 +235,14 @@ def summarize(
     complete = len(done) == len(slots)
     countable = not reading.is_empty and recognizable(reading.source_line)
     answered = [(item, result) for item, result in done if result.answered]
+    graded = [(check_results(item, result), result) for item, result in answered]
+    outcomes = [found for found, _ in graded]
     checked = [
         read
-        for item, result in answered
-        if item.evidence and result.tool_failure is False
-        if (read := reading_of(result)) is not None and read.found is not None
+        for found, result in graded
+        if _counted(found, CheckKind.SEARCH)
+        if (read := reading_of(result)) is not None
     ]
-    sources = [read for read in checked if read.source is not None]
     unlisted = [
         read.unlisted_source
         for _, result in answered
@@ -151,14 +261,20 @@ def summarize(
         )
         if complete
         else None,
-        source_hit=Ratio(sum(read.source == "hit" for read in sources), len(sources))
-        if complete
-        else None,
+        source_hit=_passed(outcomes, CheckKind.SOURCE) if complete else None,
         unlisted_source=Ratio(sum(unlisted), len(unlisted)) if complete and countable else None,
         unlisted_source_counted=countable,
+        tool_check=_passed(outcomes, CheckKind.TOOLS) if complete else None,
+        phrase_check=_passed(outcomes, CheckKind.PHRASES) if complete else None,
+        consistency=_consistency(items, rounds, results) if complete and rounds > 1 else None,
         types=_types(items, done) if complete else None,
         search_counts=search_count_rows(searches) if complete else None,
         tool_failures=sum(result.tool_failure is True for _, result in answered),
+        first_failed_count=sum(
+            each.attempt == 1 and each.ended_at is not None and not each.answered
+            for each in attempts
+        ),
+        rerun_count=sum(each.attempt > 1 and each.ended_at is not None for each in attempts),
         tool_call_count=sum(each.tool_call_count or 0 for each in attempts),
         model_call_count=sum(each.model_call_count or 0 for each in attempts),
         input_tokens=sum(each.input_tokens or 0 for each in attempts),
@@ -169,6 +285,35 @@ def summarize(
 
 def _rounds(rounds: int) -> range:
     return range(1, rounds + 1)
+
+
+def _counted(outcomes: Mapping[CheckKind, CheckOutcome], kind: CheckKind) -> bool:
+    """이 자리를 그 검사의 분모에 넣는가."""
+    return outcomes.get(kind, CheckOutcome.NOT_COUNTED) is not CheckOutcome.NOT_COUNTED
+
+
+def _passed(outcomes: Sequence[Mapping[CheckKind, CheckOutcome]], kind: CheckKind) -> Ratio:
+    counted = [one[kind] for one in outcomes if _counted(one, kind)]
+    return Ratio(sum(each is CheckOutcome.PASSED for each in counted), len(counted))
+
+
+def _consistency(
+    items: Sequence[EvaluationItem],
+    rounds: int,
+    results: Mapping[tuple[str, int], StoredAttempt],
+) -> Consistency:
+    agreed = [agreement(item, rounds, results) for item in items]
+
+    def same(kind: CheckKind) -> Ratio:
+        counted = [one[kind] for one in agreed if kind in one]
+        return Ratio(sum(counted), len(counted))
+
+    return Consistency(
+        search_hit=same(CheckKind.SEARCH),
+        source_hit=same(CheckKind.SOURCE),
+        tool_check=same(CheckKind.TOOLS),
+        phrase_check=same(CheckKind.PHRASES),
+    )
 
 
 def _types(

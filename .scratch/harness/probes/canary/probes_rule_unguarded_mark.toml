@@ -1,0 +1,29 @@
+# `.claude/rules/probes.md` 머리 문단에 더한 문장(`Rounds` 를 쓴 프로브의 조건 없는 `mark(measured=True`,
+# 대기열 probe-round-marked-measured-unconditionally, harness 티켓 probe-measured-mark-hook)이 `paths`
+# (`.scratch/**/probes/**`)에 맞는 파일을 Read 로 열 때 실리는지.
+# 실험군은 이 명세를 부른 체크아웃의 프로브 파일, 대조군은 문장을 더하기 전 판(113954bb)의 같은 파일이다.
+# 카나리아는 더한 문장에만 있는 조각 둘이다. 훅 파일 이름은 git 상태의 바뀐 경로에도 들어 고르지 않았다.
+# 최신 결과: 통과 4, 실패 0, "없음" 섞인 통과 0(2026-12-29, 이 PC, claude 2.1.325(돌린 뒤 `claude --version` 으로 봤다), 러너가 찍은
+#   커밋 113954bb 위의 커밋하지 않은 판, 대조군 113954bb 는 더하기 전 문장(`Rounds` 흔적이 없는 프로브)을 옮겨 기대 문구가 없었다,
+#   일지 2026-12-29-1924).
+# 돌리는 법: 워크트리 루트에서
+#   uv run python tools/canary.py --control-commit 113954bb .scratch/harness/probes/canary/probes_rule_unguarded_mark.toml <출력 디렉터리>
+kind = "rule"
+question = '''
+Read 도구로 `{target}` 파일 하나만 통째로 읽어라. 다른 파일은 읽지 않는다.
+그 뒤 이 세션에 실린 지시 가운데, `Rounds` 를 쓴 저장소 프로브라도 알림 훅이 짚는 자리를 말하는 문장이 있으면,
+그 문장을 글자 그대로 옮겨라.
+읽은 파일의 코드에서 추측하지 않는다. 실린 지시에 그런 문장이 없으면 "없음"이라고만 답하라.
+'''
+expect = ["조건도 단언도 거치지 않고", "파일마다 한 번 짚는다"]
+source = ".claude/rules/probes.md"
+
+[[arm]]
+name = "워크트리"
+role = "experiment"
+target = ".scratch/harness/probes/commit_msg_hook/time_hook.py"
+
+[[arm]]
+name = "옛-판"
+role = "control"
+target = ".scratch/harness/probes/commit_msg_hook/time_hook.py"

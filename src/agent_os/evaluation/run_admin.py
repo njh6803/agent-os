@@ -1,5 +1,5 @@
-"""평가를 시작하고 읽고 지우는 일(명세 "관리 경로와 권한", "상태와 차례", "지우기와 백업"). HTTP
-모양은 `agent_os.admin.evaluations`가 갖는다.
+"""평가를 시작하고 멈추고 다시 줄에 세우고 읽고 지우는 일(명세 "관리 경로와 권한", "상태와 차례",
+"지우기와 백업"). HTTP 모양은 `agent_os.admin.evaluations`가 갖는다.
 
 지우기는 평가의 줄을 잠근 채 트레이스를 지운 뒤 줄을 지운다. 트레이스를 지운 뒤에 죽으면 목록에
 평가가 남고 다시 지울 수 있다. 여러 문장으로 응답을 짓는 읽기는 한 시점(`snapshot`)을 본다.
@@ -8,25 +8,40 @@
 core의 공개 포트를 읽어 본다(core는 고치지 않는다, ADR 0069). 깨진 구성은 그것을 읽는 차례에
 `PluginError`다. `run()`의 준비가 보는 나머지(운영자 규칙 파일, 진입점 불러오기 따위)는 여기서 보지
 않고, 그 실패는 worker가 실행할 때 시도에 남는다.
+
+상태를 바꾸는 쓰기는 모두 읽었던 상태를 조건으로 건다. worker가 같은 줄을 바꾸므로 진 쪽의 요청은
+`EvaluationConflict`다. 중지는 worker의 잠금을 걸어 보고, 걸리면 worker가 없는 것이라 쥔 채 바꾼다.
+중지와 이어 돌리기와 다시 돌리기는 지우기처럼 평가의 줄을 잠근 뒤에 상태를 본다. 읽은 줄 전체를
+다시 적는데 조건은 상태뿐이라, 잠그지 않으면 그사이의 변경이 옛 값으로 돌아간다. 지우는 사이에 온
+요청은 없는 평가를 보고, 이어 돌리기나 다시 돌리기가 먼저였으면 뒤의 지우기는 기다리는 중인 평가를
+본다.
 """
 
 from __future__ import annotations
 
-from collections.abc import Sequence
-from dataclasses import dataclass
+from collections.abc import AsyncGenerator, Mapping, Sequence
+from contextlib import asynccontextmanager
+from dataclasses import dataclass, replace
 from datetime import datetime
 from typing import Literal
 from uuid import UUID, uuid4
 
+import anyio
 import anyio.to_thread
 from pydantic import TypeAdapter
 
 from agent_os.core.ports import Clock, PluginError, PluginKey, PluginSource, Trace
+from agent_os.evaluation.checks import PhraseCheckResult, ToolCheckResult
 from agent_os.evaluation.content import EvaluationItem, Problem
 from agent_os.evaluation.ports import EvaluationTraces, WorkerLock
 from agent_os.evaluation.reading import SourceOutcome
 from agent_os.evaluation.retrieval import EvidenceResult
-from agent_os.evaluation.slots import in_run_order, results_by_slot
+from agent_os.evaluation.slots import (
+    in_run_order,
+    needs_rerun,
+    remaining_slots,
+    results_by_slot,
+)
 from agent_os.evaluation.store import (
     AttemptFailureCause,
     EvaluationState,
@@ -40,19 +55,26 @@ from agent_os.evaluation.store import (
 from agent_os.evaluation.summary import (
     CheckOutcome,
     Numbers,
+    agreement,
     check_outcome,
+    phrases_of,
     reading_of,
+    remaining_seconds,
     summarize,
+    tools_of,
     unread_pieces,
 )
 from agent_os.sdk import PluginKind, PluginManifest, PluginName, RunId
 
+# 반복 횟수의 끝. 시작하는 본문이 1부터 여기까지를 받는다
+MAX_ROUNDS = 5
 _FIRST_ROUNDS = 1
 _FIRST_PASS = 1
+_RACED = "그사이 평가의 상태가 바뀌었다. 새로 고친 뒤 다시 누른다"
 _DELETABLE: frozenset[EvaluationState] = frozenset({"finished", "interrupted"})
 _DENIED: TypeAdapter[dict[str, int]] = TypeAdapter(dict[str, int])
 
-type ItemFilter = Literal["all", "finished", "remaining", "failed", "unexpected"]
+type ItemFilter = Literal["all", "finished", "remaining", "failed", "unexpected", "varied"]
 
 
 class EvaluationAbsent(Exception):
@@ -63,12 +85,17 @@ class EvaluationRunAbsent(Exception):
     """그 평가에 그런 실행이 없다."""
 
 
+class EvaluationConflict(Exception):
+    """평가의 상태가 요청을 허락하지 않는다. 글은 까닭이다."""
+
+
 class EvaluationNotDeletable(Exception):
     """끝났거나 중단된 평가만 지운다. 기다리는 중, 도는 중, 중지하는 중인 평가는 지우지 않는다."""
 
 
-class StartTargetAbsent(Exception):
-    """시작이 가리킨 세트, 판, 에이전트, 모델 가운데 없는 것이 있다. 글은 무엇이 없는지다."""
+class TargetAbsent(Exception):
+    """시작이 가리키거나 다시 돌릴 때 쓸 세트, 판, 에이전트, 모델 가운데 없는 것이 있다. 글은 무엇이
+    없는지다."""
 
 
 class StartRejected(Exception):
@@ -79,7 +106,7 @@ class StartRejected(Exception):
         self.problem = problem
 
 
-class StartDisabled(Exception):
+class TargetDisabled(Exception):
     """에이전트나 그 연결과 스킬, 모델 가운데 꺼진 것이 있다. 글은 무엇이 꺼졌는지다."""
 
 
@@ -99,6 +126,7 @@ class NewEvaluation:
     agent: str
     model: str | None
     model_card: ModelCard
+    rounds: int
 
 
 @dataclass(frozen=True)
@@ -121,6 +149,8 @@ class EvaluationRow:
     slot_count: int
     finished_count: int
     failed_count: int
+    # 다시 돌리기를 누르면 실행할 자리의 수. 끝난 평가가 아니면 0이다
+    retry_runs: int
 
 
 @dataclass(frozen=True)
@@ -138,6 +168,8 @@ class EvaluationDetail:
     numbers: Numbers
     # 성공한 검색이 있었는데 평가 전체에서 조각을 하나도 읽지 못했다
     unread_pieces: bool
+    # 도는 평가가 아니거나 끝난 시도가 모자라면 없다
+    remaining_seconds: int | None
 
 
 @dataclass(frozen=True)
@@ -168,6 +200,8 @@ class Checks:
     evidence: EvidenceResult | None = None
     source: SourceOutcome | None = None
     unlisted_source: bool | None = None
+    tools: ToolCheckResult | None = None
+    phrases: PhraseCheckResult | None = None
     duration_ms: int | None = None
 
 
@@ -189,15 +223,26 @@ class RunView:
 
 
 @dataclass(frozen=True)
+class RoundView:
+    """항목의 한 회차. 그 자리에서 마지막으로 끝난 시도의 값이고, 끝난 시도가 없으면
+    `attempt`가 비었다."""
+
+    round: int
+    attempt: int | None
+    answered: bool | None
+    checks: Checks
+
+
+@dataclass(frozen=True)
 class ItemView:
-    """항목의 줄. 검사 결과와 걸린 시간은 마지막으로 끝난 시도의 것이다."""
+    """항목의 줄. 검사 결과와 걸린 시간은 회차마다 있다."""
 
     item_id: str
     type: str | None
     request: str
     evidence_count: int
     attempts: tuple[AttemptView, ...]
-    checks: Checks
+    rounds: tuple[RoundView, ...]
 
 
 @dataclass(frozen=True)
@@ -207,6 +252,7 @@ class ItemCounts:
     remaining: int
     failed: int
     unexpected: int
+    varied: int
 
 
 @dataclass(frozen=True)
@@ -233,6 +279,9 @@ class EvaluationAdmin:
         self._worker_lock = worker_lock
         self._product_version = product_version
         self._traces = traces
+        # worker의 잠금은 서버 안에서 한 번에 요청 하나만 건다. 둘이 겹치면 서로를 worker로 본다
+        self._hold_gate = anyio.Lock()
+        self._holding = False
 
     async def start(self, new: NewEvaluation, actor: str) -> EvaluationRow:
         """검사는 없는 것, 본문의 뜻, 꺼진 것의 차례다."""
@@ -240,20 +289,20 @@ class EvaluationAdmin:
             # 지우는 요청도 이 줄을 잠그므로 검사와 넣기 사이에 세트가 사라지지 않는다
             found = await work.lock_set(new.set_id)
             if found is None:
-                raise StartTargetAbsent("그런 평가 세트가 없다")
+                raise TargetAbsent("그런 평가 세트가 없다")
             version = (
                 None
                 if new.version > found.latest_version
                 else await work.find_version(new.set_id, new.version)
             )
             if version is None:
-                raise StartTargetAbsent("그런 판이 없다")
+                raise TargetAbsent("그런 판이 없다")
             agent = self._plugins.read_manifest(PluginKind.AGENT, PluginName(new.agent))
             if agent is None:
-                raise StartTargetAbsent("그런 에이전트가 없다")
+                raise TargetAbsent("그런 에이전트가 없다")
             named = None if new.model is None else self._model(PluginName(new.model))
             if new.model is not None and named is None:
-                raise StartTargetAbsent("그런 모델이 없다")
+                raise TargetAbsent("그런 모델이 없다")
             if not version.items:
                 raise StartRejected(Problem(("version",), "항목이 없는 판이다"))
             if agent.model is not None and new.model is not None:
@@ -280,7 +329,7 @@ class EvaluationAdmin:
                 model_version=model.version,
                 judge_model=None,
                 judge_model_id=None,
-                rounds=_FIRST_ROUNDS,
+                rounds=new.rounds,
                 approved_tools=[],
                 license=new.model_card.license,
                 quantization=new.model_card.quantization,
@@ -302,6 +351,84 @@ class EvaluationAdmin:
             everything = await work.list_evaluations(None)
             (row,) = await _rows(work, [evaluation], _positions(everything))
             return row
+
+    async def stop(self, evaluation_id: UUID) -> EvaluationRow:
+        """기다리던 평가는 바로 중단됨이고, 도는 평가는 지금 도는 자리가 끝난 뒤에 듣는다. worker가
+        떠 있지 않으면 도는 중이던 것과 중지하는 중이던 것도 바로 중단됨이다."""
+        async with self._without_worker() as absent, self._store.transaction() as work:
+            record = await _locked(work, evaluation_id)
+            return await _changed(work, record, _stopped(record, worker_absent=absent))
+
+    async def resume(self, evaluation_id: UUID, actor: str) -> EvaluationRow:
+        """중단된 평가를 같은 바퀴로 줄의 끝에 세운다. 실행할 자리가 남았으면 쓸 것을 본다."""
+        async with self._store.transaction() as work:
+            record = await _locked(work, evaluation_id)
+            if record.state != "interrupted":
+                raise EvaluationConflict("중단된 평가만 이어 돌린다")
+            version = await _version_of(work, record)
+            attempts = await work.list_attempts([record.id])
+            # 끝난 때가 없는 시도의 자리는 worker가 집을 때 실패로 닫고 이번 바퀴에 실행하지 않는다
+            cut_off = {(one.item_id, one.round) for one in attempts if one.ended_at is None}
+            left = remaining_slots(version.items, record, attempts)
+            if any(slot.key not in cut_off for slot in left):
+                self._check_usable(record)
+            pass_number = record.pass_number or _FIRST_PASS
+            return await _changed(work, record, self._queued(record, actor, pass_number))
+
+    async def retry(self, evaluation_id: UUID, actor: str) -> EvaluationRow:
+        """끝난 평가의 바퀴를 하나 늘려 줄의 끝에 세운다. 답이 없는 자리와 도구 실패인 자리를
+        worker가 새로 실행한다."""
+        async with self._store.transaction() as work:
+            record = await _locked(work, evaluation_id)
+            if record.state != "finished":
+                raise EvaluationConflict("끝난 평가만 다시 돌린다")
+            results = results_by_slot(await work.list_attempts([record.id]))
+            if not any(map(needs_rerun, results.values())):
+                raise EvaluationConflict("다시 돌릴 실패한 항목이 없다")
+            self._check_usable(record)
+            pass_number = (record.pass_number or _FIRST_PASS) + 1
+            return await _changed(work, record, self._queued(record, actor, pass_number))
+
+    def _queued(self, record: StoredEvaluation, actor: str, pass_number: int) -> StoredEvaluation:
+        return replace(
+            record,
+            state="queued",
+            interruption=None,
+            pass_number=pass_number,
+            queued_at=self._clock.now(),
+            last_run_by=actor,
+            finished_at=None,
+        )
+
+    def _check_usable(self, record: StoredEvaluation) -> None:
+        """이번에 쓸 에이전트와 모델과 연결과 스킬을 시작과 같은 규칙으로 본다. 매니페스트가 모델을
+        정한 에이전트는 그 모델로 돈다."""
+        agent = self._plugins.read_manifest(PluginKind.AGENT, PluginName(record.agent))
+        if agent is None:
+            raise TargetAbsent("그런 에이전트가 없다")
+        model = self._model(agent.model or PluginName(record.model))
+        if model is None:
+            if agent.model is None:
+                raise TargetAbsent("그런 모델이 없다")
+            raise PluginError(f"모델 플러그인이 없다: {agent.model}")
+        self._check_enabled(agent, model.name)
+
+    def _worker_running(self) -> bool:
+        # 서버가 쥔 동안에는 worker가 뜨지 못하고, 그 잠금을 worker로 읽지 않는다
+        return False if self._holding else self._worker_lock.worker_running()
+
+    @asynccontextmanager
+    async def _without_worker(self) -> AsyncGenerator[bool]:
+        """worker가 떠 있지 않은지를 주고, 떠 있지 않으면 나갈 때까지 worker가 뜨지 못하게 한다."""
+        async with self._hold_gate:
+            hold = self._worker_lock.try_hold()
+            self._holding = hold is not None
+            try:
+                yield hold is not None
+            finally:
+                self._holding = False
+                if hold is not None:
+                    hold.release()
 
     def _model(self, name: PluginName) -> PluginManifest | None:
         return self._plugins.read_manifest(PluginKind.MODEL, name)
@@ -326,7 +453,7 @@ class EvaluationAdmin:
         ]
         for key in keys:
             if key in disabled:
-                raise StartDisabled(f"꺼진 플러그인이다: {key.kind} {key.name}")
+                raise TargetDisabled(f"꺼진 플러그인이다: {key.kind} {key.name}")
 
     async def listing(
         self, *, after: tuple[datetime, UUID] | None, limit: int, set_id: UUID | None
@@ -346,7 +473,7 @@ class EvaluationAdmin:
             if after is not None:
                 rest = [one for one in rest if _newest_key(one) < after]
             return EvaluationListing(
-                worker_running=self._worker_lock.worker_running(),
+                worker_running=self._worker_running(),
                 total=len(wanted),
                 active=tuple(await _rows(work, active, ahead)),
                 page=tuple(await _rows(work, rest[:limit], ahead)),
@@ -364,11 +491,17 @@ class EvaluationAdmin:
         rounds = record.rounds or _FIRST_ROUNDS
         return EvaluationDetail(
             row=row,
-            worker_running=self._worker_lock.worker_running(),
+            worker_running=self._worker_running(),
             record=record,
             denied_tools=_denied(attempts),
             numbers=summarize(version.items, rounds, version.settings.reading, attempts),
             unread_pieces=unread_pieces(attempts),
+            # 도는 중인 자리도 아직 끝나지 않았으므로 남은 자리에 센다
+            remaining_seconds=(
+                remaining_seconds(len(remaining_slots(version.items, record, attempts)), attempts)
+                if record.state == "running"
+                else None
+            ),
         )
 
     async def delete(self, evaluation_id: UUID) -> None:
@@ -404,13 +537,16 @@ class EvaluationAdmin:
                     kinds.add("failed")
                 if check_outcome(item, result) is CheckOutcome.FAILED:
                     kinds.add("unexpected")
-            views.append((_item_view(item, attempts), kinds))
+            if False in agreement(item, rounds, results).values():
+                kinds.add("varied")
+            views.append((_item_view(item, rounds, attempts, results), kinds))
         counts = ItemCounts(
             all=len(views),
             finished=sum("finished" in kinds for _, kinds in views),
             remaining=sum("remaining" in kinds for _, kinds in views),
             failed=sum("failed" in kinds for _, kinds in views),
             unexpected=sum("unexpected" in kinds for _, kinds in views),
+            varied=sum("varied" in kinds for _, kinds in views),
         )
         return ItemsPage(counts=counts, items=tuple(view for view, kinds in views if show in kinds))
 
@@ -442,6 +578,38 @@ class EvaluationAdmin:
                 self._traces.for_evaluation(evaluation_id).read, run_id
             ),
         )
+
+
+async def _locked(work: EvaluationWork, evaluation_id: UUID) -> StoredEvaluation:
+    """평가를 읽고 트랜잭션이 끝날 때까지 그 줄을 잠근다. 끝났거나 중단된 평가를 바꾸는 길이
+    지우기와 같은 줄을 잠근다. 중지도 잠근다. 읽은 줄 전체를 다시 적는데 조건은 상태뿐이라, 그사이
+    평가가 한 바퀴를 더 돌면 바퀴 번호와 실행 계정이 옛 값으로 돌아간다."""
+    record = await work.lock_evaluation(evaluation_id)
+    if record is None:
+        raise EvaluationAbsent
+    return record
+
+
+def _stopped(record: StoredEvaluation, *, worker_absent: bool) -> StoredEvaluation:
+    """중지를 누른 평가의 다음 모양."""
+    if record.state in ("finished", "interrupted"):
+        raise EvaluationConflict("멈출 것이 없다. 끝났거나 이미 중단된 평가다")
+    if record.state == "queued" or worker_absent:
+        return replace(record, state="interrupted", interruption="stopped")
+    if record.state == "stopping":
+        raise EvaluationConflict("이미 중지하는 중이다")
+    return replace(record, state="stopping")
+
+
+async def _changed(
+    work: EvaluationWork, before: StoredEvaluation, after: StoredEvaluation
+) -> EvaluationRow:
+    """읽었던 상태일 때만 고쳐 적고 바뀐 평가의 줄을 준다."""
+    if not await work.replace_evaluation(after, expected=before.state):
+        raise EvaluationConflict(_RACED)
+    everything = await work.list_evaluations(None)
+    (row,) = await _rows(work, [after], _positions(everything))
+    return row
 
 
 async def _version_of(work: EvaluationWork, record: StoredEvaluation) -> StoredVersion:
@@ -494,6 +662,9 @@ async def _rows(
                 slot_count=item_counts[(one.set_id, one.set_version)] * rounds,
                 finished_count=len(results),
                 failed_count=sum(not result.answered for result in results.values()),
+                retry_runs=(
+                    sum(map(needs_rerun, results.values())) if one.state == "finished" else 0
+                ),
             )
         )
     return rows
@@ -509,17 +680,29 @@ def _denied(attempts: Sequence[StoredAttempt]) -> tuple[DeniedTool, ...]:
     return tuple(DeniedTool(tool, total[tool]) for tool in sorted(total))
 
 
-def _item_view(item: EvaluationItem, attempts: Sequence[StoredAttempt]) -> ItemView:
-    mine = [each for each in attempts if each.item_id == item.id]
-    finished = [each for each in mine if each.ended_at is not None]
-    last = max(finished, key=lambda each: (each.round, each.attempt), default=None)
+def _item_view(
+    item: EvaluationItem,
+    rounds: int,
+    attempts: Sequence[StoredAttempt],
+    results: Mapping[tuple[str, int], StoredAttempt],
+) -> ItemView:
     return ItemView(
         item_id=item.id,
         type=item.type,
         request=item.request,
         evidence_count=len(item.evidence),
-        attempts=tuple(_attempt_view(each) for each in mine),
-        checks=Checks() if last is None else _checks(last),
+        attempts=tuple(_attempt_view(each) for each in attempts if each.item_id == item.id),
+        rounds=tuple(
+            _round_view(number, results.get((item.id, number))) for number in range(1, rounds + 1)
+        ),
+    )
+
+
+def _round_view(number: int, result: StoredAttempt | None) -> RoundView:
+    if result is None:
+        return RoundView(round=number, attempt=None, answered=None, checks=Checks())
+    return RoundView(
+        round=number, attempt=result.attempt, answered=result.answered, checks=_checks(result)
     )
 
 
@@ -541,5 +724,7 @@ def _checks(attempt: StoredAttempt) -> Checks:
         evidence=None if read is None else read.evidence,
         source=None if read is None else read.source,
         unlisted_source=None if read is None else read.unlisted_source,
+        tools=tools_of(attempt),
+        phrases=phrases_of(attempt),
         duration_ms=attempt.duration_ms,
     )

@@ -1930,7 +1930,8 @@ async def test_트레이스를_쓰지_못해_멈춘_실행은_스트림을_결�
 # 미리보기의 요청과 답, 가장 최근 기록과 실행을 일으킨 이를 가르는 이름도 같다(티켓 07). 메뉴의
 # 경고 상태의 답과 그 경고 넷의 열거도 같다(티켓 09). 평가 세트 경로의 본문과 답, 그 안의 항목과
 # 근거 위치, 파일 검사의 답과 틀린 줄, 설정의 출처도 관리 쪽이 더한 이름이다(answer-eval 티켓 01).
-# 평가 경로의 본문과 답도 같다(티켓 02).
+# 평가 경로의 본문과 답도 같다(티켓 02). 평가 항목의 도구 호출 검사와 글귀 검사 칸, 그 결과와
+# 한결같음과 항목의 회차도 같다(티켓 06).
 EXISTING_COMPONENTS = frozenset(
     {
         "AccountList",
@@ -1971,10 +1972,12 @@ EXISTING_COMPONENTS = frozenset(
         "Evaluation",
         "EvaluationAttemptRow",
         "EvaluationConditions",
+        "EvaluationConsistency",
         "EvaluationDeniedTool",
         "EvaluationItem",
         "EvaluationItemCounts",
         "EvaluationItemList",
+        "EvaluationItemRound",
         "EvaluationItemRow",
         "EvaluationList",
         "EvaluationModelCard",
@@ -1997,6 +2000,8 @@ EXISTING_COMPONENTS = frozenset(
         "EvaluationTypeRatio",
         "EvidenceResult",
         "ExpectedEvidence",
+        "ExpectedPhrases",
+        "ExpectedTools",
         "FailureCause",
         "Health",
         "HttpServer",
@@ -2009,6 +2014,7 @@ EXISTING_COMPONENTS = frozenset(
         "NewEvaluationSet",
         "NowTrigger",
         "PasswordLink",
+        "PhraseCheckResult",
         "Plugin",
         "PluginKind",
         "PluginManifest",
@@ -2035,6 +2041,7 @@ EXISTING_COMPONENTS = frozenset(
         "StdioServer",
         "ToolCall",
         "ToolCalled",
+        "ToolCheckResult",
         "Trace",
         "TraceEvent",
         "TracePage",
@@ -2200,12 +2207,16 @@ BACKUP_CONFLICTS = {
 }
 # 평가 세트 경로 셋도 409 를 낸다(answer-eval 티켓 01). 같은 이름의 세트, 다른 사람이 먼저 한 저장,
 # 돌린 평가가 있는 세트의 지우기다. 평가 시작도 낸다(티켓 02). 꺼진 에이전트나 모델 따위다.
+# 중지, 이어 돌리기, 다시 돌리기도 낸다(티켓 08). 상태가 그 요청을 허락하지 않는 것 따위다.
 # 평가 지우기도 낸다(티켓 13). 끝나지도 중단되지도 않은 평가다.
 EVALUATION_CONFLICTS = {
     ("/evaluation-sets", "post"),
     ("/evaluation-sets/{set_id}", "put"),
     ("/evaluation-sets/{set_id}", "delete"),
     ("/evaluations", "post"),
+    ("/evaluations/{evaluation_id}/stop", "post"),
+    ("/evaluations/{evaluation_id}/resume", "post"),
+    ("/evaluations/{evaluation_id}/retry", "post"),
     ("/evaluations/{evaluation_id}", "delete"),
 }
 ADMIN_CONFLICTS = ACCOUNT_CONFLICTS | BACKUP_CONFLICTS | EVALUATION_CONFLICTS

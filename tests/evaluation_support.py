@@ -8,14 +8,16 @@
 from __future__ import annotations
 
 import io
+import json
 import shutil
-from collections.abc import AsyncGenerator, Sequence
+from collections.abc import AsyncGenerator, Mapping, Sequence
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 
 import anyio
+import pytest
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from langchain_core.language_models import LanguageModelInput
@@ -25,6 +27,7 @@ from langchain_core.messages.tool import tool_call
 from langchain_core.runnables import Runnable
 from tests.fake_backups import BACKUP_INPUTS, UnusedBackups
 from tests.fake_database import FakeDatabase
+from tests.fake_doc_search import serving
 from tests.fake_models import FakeModels
 from tests.fake_schedules import FakeSchedules
 from tools.database_for_tests import ScopedDatabase
@@ -249,17 +252,44 @@ async def rig_and_client(
         await adapter.close()
 
 
+@asynccontextmanager
+async def scripted_search(
+    folder: Path,
+    database: ScopedDatabase,
+    monkeypatch: pytest.MonkeyPatch,
+    scripted: Mapping[str, list[dict[str, str]] | None],
+    *options: str,
+) -> AsyncGenerator[tuple[Rig, AsyncClient]]:
+    """질의마다의 검색 결과를 대본으로 정한 가짜 검색 서버와 `rig_and_client`를 함께 연다. 값이
+    `None`인 질의는 검색이 실패한다."""
+    monkeypatch.setenv("DOC_SEARCH_AUTHORIZATION", AUTHORIZATION)
+    server_folder = folder / "doc-search"
+    server_folder.mkdir()
+    script = server_folder / "scripted.json"
+    script.write_text(json.dumps(scripted, ensure_ascii=False), encoding="utf-8")
+    flags = ("--expect-authorization", AUTHORIZATION, "--scripted-results", str(script))
+    with serving(server_folder, *flags, *options) as server:
+        async with rig_and_client(folder, database, server.url) as pair:
+            yield pair
+
+
 async def _log_in(client: AsyncClient, accounts: AccountStore) -> None:
+    client.headers["Cookie"] = await login_cookie(client, accounts, OPERATOR)
+
+
+async def login_cookie(client: AsyncClient, accounts: AccountStore, name: str) -> str:
+    """'평가 관리' 권한이 있는 계정을 만들어 로그인하고 그 계정의 `Cookie` 머리 값을 준다. 두 번째
+    계정으로 요청하는 시험은 이 값을 요청의 머리에 싣는다."""
     async with accounts.transaction() as work:
         await work.add(
             _SeedAccount(
-                name=OPERATOR,
+                name=name,
                 tier="admin",
                 password_hash=hash_password(PASSWORD),
                 created_at=datetime.now(UTC),
             )
         )
-    response = await client.post("/auth/login", json={"name": OPERATOR, "password": PASSWORD})
+    response = await client.post("/auth/login", json={"name": name, "password": PASSWORD})
     assert response.status_code == 204, response.text
     token = ""
     for line in response.headers.get_list("set-cookie"):
@@ -267,4 +297,4 @@ async def _log_in(client: AsyncClient, accounts: AccountStore) -> None:
         if key == ACCESS_COOKIE:
             token = rest.partition(";")[0]
     client.cookies.clear()
-    client.headers["Cookie"] = f"{ACCESS_COOKIE}={token}"
+    return f"{ACCESS_COOKIE}={token}"

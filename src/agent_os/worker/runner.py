@@ -28,6 +28,7 @@ from agent_os.core.ports import (
     UnknownEvent,
 )
 from agent_os.core.run import Deny, resume, run
+from agent_os.evaluation.checks import check_phrases, check_tools
 from agent_os.evaluation.content import EvaluationSetSettings, replace_unstorable
 from agent_os.evaluation.measures import measure
 from agent_os.evaluation.ports import EvaluationTraces
@@ -138,6 +139,10 @@ class Worker:
                 first = order[0]
                 if first.state != "queued":
                     return first
+                # 잠그고 다시 읽는다. 읽은 줄 전체를 다시 적는데 조건은 상태뿐이라, 그사이 중지와
+                # 이어 돌리기가 모두 끝나면 실행 계정과 줄에 선 때가 옛 값으로 돌아간다
+                if await work.lock_evaluation(first.id) != first:
+                    continue
                 claimed = replace(first, state="running")
                 if await work.replace_evaluation(claimed, expected="queued"):
                     return claimed
@@ -181,9 +186,7 @@ class Worker:
                 return False
             version = await _version_of(work, record)
             attempts = await work.list_attempts([evaluation_id])
-            left = remaining_slots(
-                version.items, record.rounds or 1, record.pass_number or 1, attempts
-            )
+            left = remaining_slots(version.items, record, attempts)
             if not left:
                 finished = replace(record, state="finished", finished_at=self._clock.now())
                 if not await work.replace_evaluation(finished, expected=record.state):
@@ -309,19 +312,23 @@ class Worker:
         slot: Slot | None,
         ran_until: datetime | None,
     ) -> StoredAttempt:
-        """결말과 이벤트에서 센 값을 적은 시도. 검색 적중과 출처 적중은 답이 있는 자리에만 적는다.
-        읽는 법이 없는 세트는 어느 도구가 검색인지 몰라 도구 실패를 세지 않는다. 걸린 시간은
-        `ran_until`까지이고, 모르면(`None`) 비운다."""
+        """결말과 이벤트에서 센 값을 적은 시도. 검색 적중과 출처 적중, 도구 호출 검사와 글귀 검사는
+        답이 있는 자리에만 적는다. 읽는 법이 없는 세트는 어느 도구가 검색인지 몰라 도구 실패를
+        세지 않는다. 걸린 시간은 `ran_until`까지이고, 모르면(`None`) 비운다."""
         reading = settings.reading
         measures = measure(outcome.events, reading)
+        last = outcome.events[-1] if outcome.events else None
+        answer = last.output if outcome.answered and isinstance(last, RunFinished) else None
         read = None
         tool_failure = False
         if not reading.is_empty:
             tool_failure = search_failed(outcome.events, reading)
-            last = outcome.events[-1] if outcome.events else None
-            answer = last.output if outcome.answered and isinstance(last, RunFinished) else None
             evidence = () if slot is None else slot.item.evidence
             read = read_attempt(outcome.events, reading, evidence, answer).model_dump(mode="json")
+        tools = phrases = None
+        if slot is not None and answer is not None:
+            tools = check_tools(outcome.events, slot.item.tools)
+            phrases = check_phrases(answer, slot.item.phrases)
         duration = None if ran_until is None else ran_until - attempt.started_at
         return replace(
             attempt,
@@ -332,6 +339,8 @@ class Worker:
             failure_text=None if outcome.text is None else replace_unstorable(outcome.text),
             tool_failure=tool_failure,
             evidence_result=read,
+            tools_result=None if tools is None else tools.model_dump(mode="json"),
+            phrases_result=None if phrases is None else phrases.model_dump(mode="json"),
             search_count=measures.search_count,
             tool_call_count=measures.tool_call_count,
             model_call_count=measures.model_call_count,

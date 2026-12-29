@@ -84,13 +84,64 @@ new = '''        if False:
             continue'''
 
 [[mutation]]
-name = "침묵: 클라우드 세션에서도 인계한다"
-tests = ["tests/tools/test_hook_handoff.py"]
+name = "침묵: 클라우드 세션이 셀프 리뷰 직전에도 인계한다"
+tests = ["tests/tools/test_hook_handoff.py::test_클라우드_세션은_셀프_리뷰_직전에만_침묵이다"]
 expect = "red"
+expect_output = ["세션 컨텍스트가 250,000 토큰으로"]
 [[mutation.edit]]
 file = "tools/hook_handoff.py"
-old = '''    if "agent_id" in payload or environ.get("CLAUDE_CODE_REMOTE") == "true":'''
-new = '''    if "agent_id" in payload:'''
+old = '''    if boundary == "셀프 리뷰 직전" and environ.get("CLAUDE_CODE_REMOTE") == "true":'''
+new = '''    if False:'''
+
+[[mutation]]
+name = "침묵: 클라우드 세션이 어느 경계에서도 인계하지 않는다"
+tests = ["tests/tools/test_hook_handoff.py::test_클라우드_세션은_커밋_뒤와_PR_연_뒤에_PC_와_같은_문장을_낸다"]
+expect = "red"
+expect_output = ["PC 와 다른 문장이다: None"]
+[[mutation.edit]]
+file = "tools/hook_handoff.py"
+old = '''    if boundary == "셀프 리뷰 직전" and environ.get("CLAUDE_CODE_REMOTE") == "true":'''
+new = '''    if environ.get("CLAUDE_CODE_REMOTE") == "true":'''
+
+[[mutation]]
+name = "침묵: PC 세션도 셀프 리뷰 직전에 인계하지 않는다"
+tests = ["tests/tools/test_hook_handoff.py::test_클라우드_세션은_셀프_리뷰_직전에만_침묵이다"]
+expect = "red"
+expect_output = ["assert None is not None"]
+[[mutation.edit]]
+file = "tools/hook_handoff.py"
+old = '''    if boundary == "셀프 리뷰 직전" and environ.get("CLAUDE_CODE_REMOTE") == "true":'''
+new = '''    if boundary == "셀프 리뷰 직전":'''
+
+[[mutation]]
+name = "침묵: 서브에이전트도 인계한다"
+tests = ["tests/tools/test_hook_handoff.py::test_서브에이전트는_침묵이다"]
+expect = "red"
+expect_output = ["세션 컨텍스트가 250,000 토큰으로"]
+[[mutation.edit]]
+file = "tools/hook_handoff.py"
+old = '''    if "agent_id" in payload:'''
+new = '''    if False:'''
+
+[[mutation]]
+name = "침묵: 서브에이전트의 Stop 에도 알린다"
+tests = ["tests/tools/test_hook_handoff.py::test_서브에이전트의_Stop_은_침묵이다"]
+expect = "red"
+expect_output = ["세션 컨텍스트가 230,000 토큰으로"]
+[[mutation.edit]]
+file = "tools/hook_handoff_notice.py"
+old = '''    if "agent_id" in payload:'''
+new = '''    if False:'''
+
+[[mutation]]
+name = "알림: 클라우드 세션에도 PC 의 문장을 낸다"
+tests = ["tests/tools/test_hook_handoff.py::test_클라우드_세션의_Stop_알림은_클라우드의_경계와_넘기지_않는_때를_적는다"]
+expect = "red"
+expect_output = ["assert '셀프 리뷰 직전' not in "]
+[[mutation.edit]]
+file = "tools/hook_handoff_notice.py"
+old = '''        return cloud_notice_for(size)'''
+new = '''        return notice_for(size)'''
 
 [[mutation]]
 name = "표지: 인계해도 표지를 만들지 않는다"
