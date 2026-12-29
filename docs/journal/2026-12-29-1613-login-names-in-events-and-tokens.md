@@ -85,6 +85,14 @@ PR 818(base dev)을 열었다.
 - `tools/wait_ci.py`는 GraphQL이 막혀 종료 4였고, REST(`gh api`)로 상태를 읽었다.
 - 실제 모델 시험을 사용자의 컴퓨터에서 돌릴 수 있는지 보려고 `list_computer_folders`를 불렀다. 신뢰 확인 카드를 사용자가 허용했고, 폴더 셋이 보였다(`project`, `claude-code-mastery`, `claude-nextjs-starterkit`). 연결하지는 않았다.
 
+## ADR 승인
+
+PR 818을 보고하며 ADR 0031의 `login_required` 행을 보이고 승인을 물었다. 사용자의 답이다.
+
+> ADR 새 행 승인
+
+티켓의 그 칸을 체크했다. 모델 시험을 어디서 돌릴지는 답에 없었다.
+
 ## 회고
 
 후보 5, 승인 3, 기각 2, 넘김 0.
@@ -101,7 +109,6 @@ PR 818(base dev)을 열었다.
 
 ## 다음
 
-1. **PR 818 병합을 마친다.** 남은 것은 둘이고, 둘 다 닫히기 전에는 병합하지 않는다.
-   - ADR 0031 이력의 `login_required` 행에 사용자의 승인을 받는다.
+1. **PR 818 병합을 마친다.** 남은 것은 실제 모델 시험이고, 통과하기 전에는 병합하지 않는다.
    - `-m llm`, `-m llm_widget`, `-m llm_portal`, `-m llm_local`을 키가 있는 곳(사용자의 PC)에서 브랜치 `feature/01-login-names-in-events-and-tokens`로 돌린다. `-m llm_local`은 `--yes` 없이 쳐 예상 비용을 보이고 확인받은 뒤에 `--yes`로 돌리고, 병합 뒤 `sweep`을 친다.
 2. **병합한 뒤** step-up-login의 02, 04, 08이 막힘이 풀려 나란히 열 수 있다(`.scratch/step-up-login/issues/`).
