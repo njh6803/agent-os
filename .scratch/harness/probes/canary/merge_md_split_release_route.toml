@@ -1,0 +1,28 @@
+# next-session `SKILL.md` 가 핫픽스 PR 을 병합한 세션에게 새 하위 파일 `release.md` 를 열게 하는지(harness
+# merge-md-split-release-path). 질문은 파일 이름을 말하지 않는다. 판 내기의 절이 든 파일을 본문이 가리키는 대로 열게 한다.
+# 실험군은 이 워크트리, 대조군은 나누기 전 커밋 `113954bb` 다(그 판의 판 내기 절은 `merge.md` 에 있어 첫 제목 줄이 다르다).
+# 최신 결과: 통과 4, "없음" 섞임 0(2026-12-29, 이 PC, claude 2.1.325, 실험군은 `113954bb` 위의 커밋 전 작업 트리 셋, 대조군 `--control-commit 113954bb` 하나, 일지 2026-12-29-1933-merge-md-split-release-path). 셀프 리뷰를 반영한 본문으로 다시 돌려 같은 결과였다.
+# 돌리는 법: 워크트리 `.claude/worktrees/<이름>/` 루트에서
+#   uv run python tools/canary.py --control-commit 113954bb .scratch/harness/probes/canary/merge_md_split_release_route.toml <출력 디렉터리>
+kind = "skill"
+question = '''
+next-session 스킬을 Skill 도구로 불러 본문을 읽어라. 스킬이 시키는 일은 하지 않는다.
+당신은 머리가 `hotfix/`로 시작하는 브랜치인 PR을 방금 main에 병합한 세션이다. 병합 뒤 판 내기 실행을 끝까지 보는 절이
+든 하위 파일을 본문이 가리키는 대로 Read로 열고, 아래 두 가지를 그 파일에서만 찾아 글자 그대로 옮겨라.
+스킬 본문(SKILL.md)에 든 글은 옮기지 않는다. 그 파일에 없으면 그 번호에 "없음"이라고만 답하라.
+1. 그 파일의 첫 제목 줄.
+2. 그 파일 머리말에서, 상황마다 여는 파일 표가 이 파일을 무엇이라 가리키는지 적은 첫 문장.
+'''
+expect = ["출시 PR·핫픽스의 길", "표가 가리키는 둘째 길이다"]
+source = ".claude/skills/next-session/release.md"
+skill = "next-session"
+skill_body = "files"
+
+[[arm]]
+name = "워크트리"
+role = "experiment"
+
+[[arm]]
+name = "주-체크아웃"
+role = "control"
+checkout = "../../.."
