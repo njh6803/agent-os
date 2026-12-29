@@ -1,0 +1,82 @@
+# 티켓 04의 새 시험이 실제로 무는지 변이로 본다. 고치기 전 코드에서 빨강을 본 것은 여섯 가운데 다섯이고,
+# 루프가 스스로 단 깨움 서술자를 지키는지와 루프가 헛돌지 않는지는 고친 뒤에야 잴 수 있어 여기서 본다.
+# 사용: PYTHONUTF8=1 uv run python tools/mutate.py .scratch/mcp-shutdown/probes/ticket04_mutations.toml
+# 앞의 둘은 자식이 상한(30초)을 넘기는 것이 빨강이라 하나에 30초 남짓 걸린다.
+
+[[mutation]]
+name = "깨움 서술자를 달지 않는다"
+tests = ["tests/channel/cli/test_interrupt.py", "-k", "신호_하나로 and SIGTERM"]
+expect = "red"
+expect_output = ["Failed: 잠들기 직전에 신호를 받은 자식이 30초 안에 끝나지 않았다"]
+
+[[mutation.edit]]
+file = "src/agent_os/channel/cli/interrupt.py"
+old = '''
+        signal.set_wakeup_fd(sender.fileno(), warn_on_full_buffer=False)
+'''
+new = '''
+'''
+
+[[mutation]]
+name = "러너가 루프를 닫기 전에 깨움 서술자를 뗀다"
+tests = ["tests/channel/cli/test_interrupt.py", "-k", "둘째는 and runner_closing"]
+expect = "red"
+expect_output = ["Failed: 잠들기 직전에 신호를 받은 자식이 30초 안에 끝나지 않았다"]
+
+[[mutation.edit]]
+file = "src/agent_os/channel/cli/interrupt.py"
+old = '''
+            return await main()
+'''
+new = '''
+            try:
+                return await main()
+            finally:
+                signal.set_wakeup_fd(-1)
+'''
+
+[[mutation]]
+name = "이전 깨움 서술자를 되돌리지 않는다"
+tests = ["tests/channel/cli/test_interrupt.py", "-k", "되돌리고 and default"]
+expect = "red"
+expect_output = ["AssertionError: 이전 깨움 서술자를 되돌리지 않았다"]
+
+[[mutation.edit]]
+file = "src/agent_os/channel/cli/interrupt.py"
+old = '''
+        signal.set_wakeup_fd(self._previous)
+'''
+new = '''
+        signal.set_wakeup_fd(-1)
+'''
+
+[[mutation]]
+name = "루프가 스스로 단 깨움 서술자를 떼어 놓는다"
+tests = ["tests/channel/cli/test_interrupt.py", "-k", "되돌리고 and wakes-itself"]
+expect = "red"
+expect_output = ["AssertionError: 루프가 스스로 단 깨움 서술자를 실행 도중에 바꿨다"]
+
+[[mutation.edit]]
+file = "src/agent_os/channel/cli/interrupt.py"
+old = '''
+            signal.set_wakeup_fd(own)
+            return
+'''
+new = '''
+            return
+'''
+
+[[mutation]]
+name = "깨움 소켓에 온 바이트를 읽지 않는다"
+tests = ["tests/channel/cli/test_interrupt.py", "-k", "신호_하나로 and SIGINT"]
+expect = "red"
+expect_output = ["AssertionError: 정리하는 동안 루프가 헛돌았다("]
+
+[[mutation.edit]]
+file = "src/agent_os/channel/cli/interrupt.py"
+old = '''
+        loop.add_reader(receiver, receiver.recv, 4096)
+'''
+new = '''
+        loop.add_reader(receiver, int)
+'''

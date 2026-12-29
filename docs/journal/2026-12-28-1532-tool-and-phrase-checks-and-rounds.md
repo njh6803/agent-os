@@ -235,6 +235,7 @@ open-session을 부른다 2026-12-29T03:33:54Z
 - 병합 직전에 [PR #804](https://github.com/njh6803/agent-os/pull/804)가 이 PR의 마지막 CI가 시작한 뒤에 병합된 것을 봤다(`gh api`의 `merged_at` 04:46:53Z, 실행의 `run_started_at` 04:27:00Z). 합친 상태는 검사된 적이 없어 `origin/dev`(`edb3473e`)를 합쳤다. 글자 충돌은 카나리아 명세 둘(`evaluation_rule_layer`, `admin_rule_evaluation_run_routes`)뿐이었고 양쪽의 물음을 합쳤다.
 - 합친 트리에서 `tools/export_openapi.py`와 `pnpm -C web generate:api-client`를 다시 돌려도 자동 병합 결과와 차이가 없었다(`git diff`가 비었다). 합친 카나리아 둘은 통과 4, 실패 0이었다(`tools/canary.py` 출력). `ruff check`, `ruff format --check`, `pyright`(0 errors), `lint-imports`(12 kept)가 통과했다(명령 출력).
 - 커밋 차례를 기다리는 동안 dev에 [PR #814](https://github.com/njh6803/agent-os/pull/814), [#815](https://github.com/njh6803/agent-os/pull/815), [#816](https://github.com/njh6803/agent-os/pull/816)이 더 병합돼, 커밋하지 않은 병합을 취소하고 `29459c6b`로 다시 합쳤다. 새 커밋은 `src/`, `tests/`, `openapi.json`을 바꾸지 않았고(`git diff --stat edb3473e origin/dev`) 충돌은 같은 카나리아 둘이어서 앞의 해결본을 그대로 썼다.
+- 그 병합 커밋 `1f9a5028`은 CI가 모두 통과했지만(`gh pr checks 809`) 푸시 직후 PR #817이 병합돼 PR이 충돌 상태가 됐다. #817~#820을 담은 `d5712a44`를 다시 합쳤고 글자 충돌은 회고 대기열 항목 `merge-md-read-whole-for-ticket-merge`의 회차 줄 하나였다.
 
 ## 회고
 
@@ -243,7 +244,7 @@ open-session을 부른다 2026-12-29T03:33:54Z
 | 후보 | 판정 | 근거 |
 |---|---|---|
 | 새 개념 "한결같음"을 계약에 넣고 용어집에 올리지 않았다 | 승인(회차) | 구현 때 실리는 지침(`CLAUDE.md` 지도의 `CONTEXT.md` 줄)을 어겨 claude-review가 잡았다. 새 항목 `new-contract-concept-left-out-of-glossary` 1회차 |
-| 티켓 PR 병합에서 `merge.md`를 통째로 읽었다 | 승인(회차) | 열린 항목이 처방한 사건이다. `merge-md-read-whole-for-ticket-merge` 27회차 |
+| 티켓 PR 병합에서 `merge.md`를 통째로 읽었다 | 승인(회차) | 열린 항목이 처방한 사건이다. `merge-md-read-whole-for-ticket-merge` 29회차(dev의 두 작업이 27·28회차를 먼저 적어 병합 때 옮겼다) |
 | 봇 코멘트를 `gh pr view --json comments`로 요약까지 통째로 읽었다 | 승인(회차) | 열린 항목이 처방한 사건이다. `coderabbit-summary-read-whole` 8회차 |
 | 변이 표지를 매개변수 ID가 붙은 시험 이름으로 골랐고 `--check`가 지나쳤다 | 승인(회차) | 규칙(`probes.md` 첫 항목)을 어겨 CodeRabbit이 잡았다. 새 항목 `mutation-marker-parametrized-id-passes-echo-check`, `0502`의 6회차 |
 | 첫 커밋이 `test_router.py`의 스키마 이름 명부 때문에 실패해 16분짜리 전체 검사를 한 번 더 돌렸다 | 기각 | 이미 있는 시험이 pre-commit에서 막았다 |

@@ -43,8 +43,8 @@ class EvidenceResult(BaseModel):
 def search_failed(events: Sequence[Event], reading: ReadingRule) -> bool:
     """검색 도구를 불렀는데 성공으로 돌아온 검색이 없고, 그 가운데 서버까지 갔다가 실패로 돌아온
     것이 있는가(명세 "셈"의 도구 실패). 결과의 글이 아니라 기록으로 가른다. 적용 규칙이 비었으면
-    상한을 넘었거나 연결에 없는 이름이고, `deny`면 운영자 규칙이며, 승인 거부 뒤 처음 오는 도구
-    호출은 그 결정이 답한 호출이라 서버에 가지 않았다."""
+    상한을 넘었거나 연결에 없는 이름이고, `deny`면 운영자 규칙이며, `require_login`이면 로그인
+    요구이고, 승인 거부 뒤 처음 오는 도구 호출은 그 결정이 답한 호출이라 서버에 가지 않았다."""
     denied = False
     reached = False
     for event in events:
@@ -56,7 +56,7 @@ def search_failed(events: Sequence[Event], reading: ReadingRule) -> bool:
                 continue
             if event.ok:
                 return False
-            if not refused and event.rule not in (None, "deny"):
+            if not refused and event.rule not in (None, "deny", "require_login"):
                 reached = True
     return reached
 

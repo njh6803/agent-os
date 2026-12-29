@@ -18,6 +18,15 @@ MCP 사례의 자식은 처리기 아래에서 진짜 MCP 어댑터로 입력이
 연달아 부르면 같은 값이 나오는 때가 많아(이 PC 에서 20000쌍 중 19999쌍, `uv run python -c` 로
 손으로 봤다), 누른 시각과 취소 시각의 `<` 가 거짓이 됐다(대기열 531). 시각은 끝나기까지의
 길이를 재는 데만 쓴다.
+
+루프가 잠들기 직전에 온 신호는 때를 정해 올린다(`_BEFORE_SLEEP_CHILD`). 그 틈은 아주 짧아, 때를
+정하지 않고 자식을 2,159번 띄웠을 때는 한 번도 나지 않았다(리눅스에서 손으로 봤다, 일지
+2026-12-29-1237-upload-sends-token-copies.md). `os.kill` 과 `signal.raise_signal` 로는 그때를 만들지
+못한다. 돌아오기 전에 파이썬 처리기를 돌려 버린다. 그래서 `select.select` 가 시간 제한 인자를 정수로
+바꾸는 동안(`__index__`) C 의 `raise` 를 부르게 한다. 거기서 기다림까지는 파이썬 코드가 없어, C
+처리기만 돌고 파이썬 처리기는 기다림이 끝나야 돈다. 자식은 이것이 지금의 파이썬에서도 그런지 먼저
+스스로 보고, 아니면 시험을 실패시킨다. 윈도우에는 이 틈이 없어(Proactor 루프가 처음부터 깨움
+서술자를 단다) 보조 스레드가 루프가 잠든 뒤에 올린다.
 """
 
 import signal
@@ -195,6 +204,164 @@ async def main() -> str:
 print(run_interruptibly(main), signal.getsignal(signal.SIGINT) is signal.SIG_IGN)
 """
 
+_BEFORE_SLEEP_CHILD = """
+import asyncio
+import ctypes
+import functools
+import os
+import select
+import selectors
+import signal
+import sys
+import threading
+import time
+from pathlib import Path
+
+import anyio
+
+from agent_os.channel.cli import interrupt
+
+run, one = getattr(interrupt, sys.argv[1]), signal.Signals[sys.argv[2]]
+moment, folder = sys.argv[3], Path(sys.argv[4])
+armed = False
+waits = 0
+
+
+def signal_first(number: int, seconds: int) -> object:
+    raise_in_c = ctypes.CDLL(None)["raise"]
+    raise_in_c.restype = seconds.__add__  # raise 가 돌려준 0 을 seconds 로 바꾼다
+    call = staticmethod(functools.partial(raise_in_c, int(number)))
+    return type("SignalFirst", (), {"__index__": call})()
+
+
+class Selector(selectors.DefaultSelector):
+    def select(self, timeout: float | None = None) -> list[tuple[selectors.SelectorKey, int]]:
+        global armed, waits
+        waits += 1
+        if not armed or (timeout is not None and timeout < 10):
+            return super().select(timeout)
+        armed = False
+        (folder / "pressed").touch()
+        seconds = 60 if timeout is None else int(timeout)
+        select.select([self.fileno()], [], [], signal_first(one, seconds))
+        return super().select(0)
+
+
+def check_signal_first() -> None:
+    ran = []
+    signal.signal(signal.SIGUSR1, lambda *_: ran.append(time.monotonic()))
+    start = time.monotonic()
+    select.select([], [], [], signal_first(signal.SIGUSR1, 1))
+    if len(ran) != 1 or ran[0] - start < 1:
+        sys.exit("잠들기 직전에 올린 신호가 기다림을 깨웠다. 이 자식은 그때를 만들지 못한다")
+
+
+def press_asleep() -> None:
+    time.sleep(0.5)
+    (folder / "pressed").touch()
+    signal.raise_signal(one)
+
+
+def arm() -> None:
+    global armed
+    if os.name == "posix":
+        armed = True
+    else:
+        threading.Thread(target=press_asleep, daemon=True).start()
+
+
+async def running() -> None:
+    arm()
+    try:
+        await asyncio.sleep(60)
+    finally:
+        with anyio.CancelScope(shield=True):
+            before = waits
+            await asyncio.sleep(0.5)
+            (folder / "waits").write_text(str(waits - before), encoding="utf-8")
+
+
+async def closing() -> None:
+    signal.raise_signal(one)
+    try:
+        await asyncio.sleep(60)
+    finally:
+        with anyio.CancelScope(shield=True):
+            arm()
+            await asyncio.sleep(60)
+
+
+async def runner_closing() -> None:
+    asyncio.get_running_loop().run_in_executor(None, time.sleep, 60)
+    signal.raise_signal(one)
+    try:
+        await asyncio.sleep(60)
+    finally:
+        arm()
+
+
+if os.name == "posix":
+    check_signal_first()
+    selectors.DefaultSelector = Selector
+run({"running": running, "closing": closing, "runner_closing": runner_closing}[moment])
+"""
+
+_RESTORING_CHILD = """
+import asyncio
+import signal
+import socket
+import sys
+
+from agent_os.channel.cli.interrupt import run_stoppable
+
+theirs, ours = socket.socketpair()
+ours.setblocking(False)
+
+
+def wakeup_fd() -> int:
+    current = signal.set_wakeup_fd(-1)
+    signal.set_wakeup_fd(current)
+    return current
+
+
+class WakesItself(asyncio.SelectorEventLoop):
+    def __init__(self) -> None:
+        super().__init__()
+        self.receiver, self.sender = socket.socketpair()
+        self.sender.setblocking(False)
+        signal.set_wakeup_fd(self.sender.fileno())
+
+    def add_reader(self, fd, callback, *args):
+        raise NotImplementedError
+
+    def close(self) -> None:
+        signal.set_wakeup_fd(-1)
+        self.receiver.close()
+        self.sender.close()
+        super().close()
+
+
+class Policy(asyncio.DefaultEventLoopPolicy):
+    def new_event_loop(self) -> asyncio.AbstractEventLoop:
+        return WakesItself()
+
+
+async def main() -> bool:
+    loop = asyncio.get_running_loop()
+    return not isinstance(loop, WakesItself) or wakeup_fd() == loop.sender.fileno()
+
+
+if sys.argv[1] == "wakes-itself":
+    asyncio.set_event_loop_policy(Policy())
+handlers = [signal.getsignal(one) for one in (signal.SIGINT, signal.SIGTERM)]
+signal.set_wakeup_fd(ours.fileno())
+print(
+    run_stoppable(main),
+    wakeup_fd() == ours.fileno(),
+    [signal.getsignal(one) for one in (signal.SIGINT, signal.SIGTERM)] == handlers,
+)
+"""
+
 
 @pytest.fixture
 def folder(tmp_path: Path) -> Iterator[Path]:
@@ -364,3 +531,65 @@ def test_SIGINT를_무시한_채_시작하면_그_무시를_지킨다() -> None:
 
     assert ended.returncode == 0, ended.stderr.decode(errors="replace")
     assert ended.stdout.split() == [b"done", b"True"]
+
+
+def _잠들기_직전에_올린다(folder: Path, run: str, one: str, moment: str) -> str:
+    """자식이 `moment`(실행 도중 `running`, 첫째 뒤의 정리 도중 `closing`, 주 코루틴이 끝난 뒤
+    러너가 닫는 도중 `runner_closing`)에 루프가 잠들기 직전에 신호를 올린다. 자식이 중단의 꼴로
+    끝났는지까지 보고 표준 에러를 돌려준다. 자식은 신호가 아니면 60초를 기다리므로, 상한 안에 끝난
+    것이 그 신호로 끝난 것이다."""
+    command = [sys.executable, "-c", _BEFORE_SLEEP_CHILD, run, one, moment, str(folder)]
+    with (folder / "stderr.txt").open("w", encoding="utf-8") as stderr:
+        child = subprocess.Popen(command, stdout=subprocess.DEVNULL, stderr=stderr)
+        ended_in_time = _기다린다(child)
+    written = (folder / "stderr.txt").read_text(encoding="utf-8", errors="replace")
+    assert (folder / "pressed").exists(), f"잠들기 직전에 신호를 올리지 못했다: {written}"
+    if not ended_in_time:
+        pytest.fail(f"잠들기 직전에 신호를 받은 자식이 {ENDED_WITHIN_SECONDS}초 안에 끝나지 않았다")
+    assert child.returncode == DIED_INTERRUPTED, written
+    assert "Traceback" not in written
+    return written
+
+
+@pytest.mark.parametrize(
+    ("run", "one"), [("run_interruptibly", "SIGINT"), ("run_stoppable", "SIGTERM")]
+)
+def test_루프가_잠들기_직전에_온_신호_하나로_정리를_마치고_끝난다(
+    folder: Path, run: str, one: str
+) -> None:
+    """CLI 의 Ctrl+C 와 worker 를 멈추는 신호다. 정리하는 0.5초 동안 루프가 잠든 횟수도 본다. 깨움
+    소켓에 온 바이트를 읽지 않으면 루프가 잠들지 못하고 그동안 내내 헛돈다. 윈도우의 루프는 세는
+    선택자를 쓰지 않아 그 횟수가 늘 0이다."""
+    written = _잠들기_직전에_올린다(folder, run, one, "running")
+
+    assert INTERRUPTED in written
+    assert FORCED not in written
+    waits = int((folder / "waits").read_text(encoding="utf-8"))
+    assert waits < 20, f"정리하는 동안 루프가 헛돌았다({waits}번)"
+
+
+@pytest.mark.parametrize("moment", ["closing", "runner_closing"])
+def test_루프가_잠들기_직전에_온_둘째는_닫기를_기다리지_않고_끝낸다(
+    folder: Path, moment: str
+) -> None:
+    """실행의 정리가 기다리는 동안과, 주 코루틴이 끝난 뒤 러너가 기본 실행기의 스레드를 기다리는
+    동안이다. 어느 쪽이든 닫기는 60초가 걸린다."""
+    written = _잠들기_직전에_올린다(folder, "run_interruptibly", "SIGINT", moment)
+
+    assert FORCED in written
+
+
+@pytest.mark.parametrize("loop", ["default", "wakes-itself"])
+def test_끝나면_이전_처리기와_깨움_서술자를_되돌리고_루프가_단_것은_바꾸지_않는다(
+    loop: str,
+) -> None:
+    """`wakes-itself` 는 윈도우의 Proactor 처럼 만들 때 깨움 서술자를 달고 닫을 때 떼며
+    `add_reader` 를 받지 않는 루프다."""
+    command = [sys.executable, "-c", _RESTORING_CHILD, loop]
+    ended = subprocess.run(command, capture_output=True, timeout=ENDED_WITHIN_SECONDS, check=False)
+
+    assert ended.returncode == 0, ended.stderr.decode(errors="replace")
+    kept, restored, handlers = ended.stdout.split()
+    assert kept == b"True", "루프가 스스로 단 깨움 서술자를 실행 도중에 바꿨다"
+    assert restored == b"True", "이전 깨움 서술자를 되돌리지 않았다"
+    assert handlers == b"True", "이전 처리기를 되돌리지 않았다"

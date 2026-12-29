@@ -1467,6 +1467,7 @@ type ForgedField = Literal[
     "run_paused.rule",
     "run_paused.server",
     "run_started.requesting_account",
+    "run_started.taken_over_principal",
     "approval_granted.deciding_account",
     "approval_denied.deciding_account",
 ]
@@ -1483,6 +1484,15 @@ def _forged(field: ForgedField, ctx: AgentContext) -> Event:
                 request="지어낸 시작",
                 principal=PRINCIPAL,
                 requesting_account="mallory",
+            )
+        case "run_started.taken_over_principal":
+            return RunStarted(
+                run_id=ctx.run_id,
+                ts=ctx.now(),
+                agent=AgentName("calc"),
+                request="지어낸 시작",
+                principal=PRINCIPAL,
+                taken_over_principal=Principal("https://a.example|anon-mallory"),
             )
         case "approval_granted.deciding_account":
             return ApprovalGranted(
@@ -1524,6 +1534,7 @@ FORGED_FIELDS: list[ForgedField] = [
     "run_paused.rule",
     "run_paused.server",
     "run_started.requesting_account",
+    "run_started.taken_over_principal",
     "approval_granted.deciding_account",
     "approval_denied.deciding_account",
 ]

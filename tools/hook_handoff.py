@@ -42,8 +42,8 @@ tests/tools/test_hook_handoff.py 의 `test_두_훅의_문턱과_셈과_표지_�
 `tools/hook_pr_next_session.py` 의 `_GH_PR` 과 같은 방식이다.
 
 침묵하는 자리: 서브에이전트(입력에 `agent_id` 가 온다. 그 기록은 메인 트랜스크립트에 없다), 클라우드
-세션(환경의 `CLAUDE_CODE_REMOTE` 가 `true`. `open-session` 을 쓸 수 없어 인계 지시가 사람 없는
-세션을 경계에서 멈추게 한다. 압축이 받는다).
+세션(환경의 `CLAUDE_CODE_REMOTE` 가 `true`. 클라우드에서는 아직 인계하지 않는다. 압축이 받는다.
+까닭은 경계마다 달라 ADR 0033 이력 2026-12-29 에 있다).
 
 이 세션이 일지에 `인계 못함 <경계>` 줄을 적은 뒤(harness 티켓 `handoff-silent-after-failed-note`,
 대기열 0518)에도 침묵한다. 넘기려다 막힌 세션이 그 줄을 적고(`handoff.md` 4) 일을 잇는데, 전에는
