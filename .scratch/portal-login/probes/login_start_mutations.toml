@@ -22,11 +22,10 @@ expect_output = ['+   "status": 200,']
 [[mutation.edit]]
 file = "web/apps/portal/server/oidc.ts"
 old = '''
-    if (metadata.issuer !== target.issuer) {
-      return { kind: "mismatch" };
-    }
+    return metadata.issuer === target.issuer ? metadata : undefined;
 '''
 new = '''
+    return metadata;
 '''
 
 [[mutation]]

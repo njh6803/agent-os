@@ -3,7 +3,9 @@
 // 글은 밖으로 내지 않는다. 발급자가 낸 값이 로그에 실리지 않게 하려는 것이다.
 //
 // - 설정 문서는 뜰 때 받지 않고 처음 쓸 때 받아, 항목의 이름이 아니라 발급자마다 기억한다. 받은 문서가 맞고 그것으로 인가 주소를
-//   지었을 때만 기억한다.
+//   지었거나 그것으로 ID 토큰을 받았을 때만 기억한다.
+// - 돌아온 요청의 ID 토큰은 서명까지 공개 키로 확인한다. 토큰 끝점에서 바로 받은 ID 토큰의 서명을 라이브러리는 기본으로 보지
+//   않아 `enableNonRepudiationChecks` 를 켠다.
 // - 클라이언트 식별자와 범위는 기억하지 않고 부를 때마다 받는다. 문서에서 설정 객체를 새로 짓는다.
 // - https 만 부른다. `openid-client` 의 http 허용은 켜지 않는다.
 
@@ -31,8 +33,38 @@ export type LoginBegin =
   | { readonly kind: "unreachable" }
   | { readonly kind: "mismatch" };
 
+/** 인가 코드를 ID 토큰으로 바꿀 때 쓰는 항목의 값. */
+export interface ExchangeTarget {
+  readonly issuer: string;
+  readonly clientId: string;
+  readonly clientSecret: string;
+  /** 토큰 끝점에 비밀 값을 보내는 방법. */
+  readonly clientAuth: "basic" | "post";
+}
+
+/** 돌아온 요청의 주소와, "시작"이 로그인 도중 쿠키에 남긴 값 셋. */
+export interface Callback {
+  /** 로그인 서버가 사람을 돌려보낸 주소(공개 주소, 경로, 질의). 질의를 뗀 것이 `redirect_uri` 가 된다. */
+  readonly url: URL;
+  readonly state: string;
+  readonly nonce: string;
+  readonly codeVerifier: string;
+}
+
+export type LoginComplete =
+  | {
+      readonly kind: "ok";
+      /** 확인한 ID 토큰의 주장. */
+      readonly claims: Readonly<Record<string, unknown>>;
+      /** ID 토큰이 끝나는 시각. 에포크 초다. */
+      readonly expiresAtSeconds: number;
+    }
+  | { readonly kind: "unreachable" }
+  | { readonly kind: "mismatch" };
+
 export interface Oidc {
   readonly beginLogin: (target: LoginTarget, redirectUri: string) => Promise<LoginBegin>;
+  readonly completeLogin: (target: ExchangeTarget, callback: Callback) => Promise<LoginComplete>;
 }
 
 export interface OidcOptions {
@@ -70,7 +102,10 @@ export function createOidc(options: OidcOptions = {}): Oidc {
   /** 발급자의 글자 그대로를 열쇠로 하는 설정 문서. */
   const documents = new Map<string, client.ServerMetadata>();
 
-  async function discover(target: LoginTarget): Promise<client.ServerMetadata> {
+  async function discover(target: {
+    readonly issuer: string;
+    readonly clientId: string;
+  }): Promise<client.ServerMetadata> {
     const configuration = await client.discovery(
       new URL(target.issuer),
       target.clientId,
@@ -104,12 +139,21 @@ export function createOidc(options: OidcOptions = {}): Oidc {
     return { url: url.href, state, nonce, codeVerifier };
   }
 
-  /** 문서를 받고 인가 주소를 짓는다. 라이브러리가 던지는 실패는 부르는 쪽이 가른다. */
-  async function begin(target: LoginTarget, redirectUri: string): Promise<LoginBegin> {
+  /** 기억한 설정 문서를 주고 없으면 받는다. 발급자가 항목의 것과 다르면 `undefined` 다. */
+  async function matchingMetadata(target: {
+    readonly issuer: string;
+    readonly clientId: string;
+  }): Promise<client.ServerMetadata | undefined> {
     const metadata = documents.get(target.issuer) ?? (await discover(target));
     // 라이브러리는 발급자를 URL 로 정규화해 견주어, 글자가 달라도 같은 URL(루트 주소의 끝 `/`, 호스트의 대소문자, 기본
     // 포트)이면 받아들인다. 글자 하나까지 같은 것만 쓴다.
-    if (metadata.issuer !== target.issuer) {
+    return metadata.issuer === target.issuer ? metadata : undefined;
+  }
+
+  /** 문서를 받고 인가 주소를 짓는다. 라이브러리가 던지는 실패는 부르는 쪽이 가른다. */
+  async function begin(target: LoginTarget, redirectUri: string): Promise<LoginBegin> {
+    const metadata = await matchingMetadata(target);
+    if (metadata === undefined) {
       return { kind: "mismatch" };
     }
     const authorization = await authorizationFor(metadata, target, redirectUri);
@@ -117,7 +161,61 @@ export function createOidc(options: OidcOptions = {}): Oidc {
     return { kind: "ok", authorization };
   }
 
+  /** 토큰 끝점과 공개 키를 부를 때 쓰는 설정 객체. */
+  function exchangeConfiguration(
+    metadata: client.ServerMetadata,
+    target: ExchangeTarget,
+  ): client.Configuration {
+    const authentication =
+      target.clientAuth === "post"
+        ? client.ClientSecretPost(target.clientSecret)
+        : client.ClientSecretBasic(target.clientSecret);
+    const configuration = new client.Configuration(
+      metadata,
+      target.clientId,
+      undefined,
+      authentication,
+    );
+    configuration.timeout = timeoutMs / 1000;
+    if (customFetch !== undefined) {
+      configuration[client.customFetch] = customFetch;
+    }
+    client.enableNonRepudiationChecks(configuration);
+    return configuration;
+  }
+
+  /** 코드를 ID 토큰으로 바꾸고 확인한다. 라이브러리가 던지는 실패는 부르는 쪽이 가른다. */
+  async function complete(target: ExchangeTarget, callback: Callback): Promise<LoginComplete> {
+    const metadata = await matchingMetadata(target);
+    if (metadata === undefined) {
+      return { kind: "mismatch" };
+    }
+    const tokens = await client.authorizationCodeGrant(
+      exchangeConfiguration(metadata, target),
+      callback.url,
+      {
+        expectedState: callback.state,
+        expectedNonce: callback.nonce,
+        pkceCodeVerifier: callback.codeVerifier,
+        idTokenExpected: true,
+      },
+    );
+    const claims = tokens.claims();
+    if (claims === undefined) {
+      return { kind: "mismatch" };
+    }
+    documents.set(target.issuer, metadata);
+    return { kind: "ok", claims, expiresAtSeconds: claims.exp };
+  }
+
   return {
+    completeLogin: async (target, callback) => {
+      try {
+        return await complete(target, callback);
+      } catch (error: unknown) {
+        return { kind: failureOf(error) };
+      }
+    },
     beginLogin: async (target, redirectUri) => {
       try {
         return await begin(target, redirectUri);

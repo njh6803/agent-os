@@ -3,9 +3,19 @@
 
 import type { CustomFetch } from "openid-client";
 
+/** 받은 요청의 머리와 본문. 토큰 끝점에 보낸 값(비밀 값을 보내는 방법, 코드)을 시험이 본다. */
+export interface SentRequest {
+  readonly url: string;
+  readonly method: string;
+  readonly headers: Readonly<Record<string, string>>;
+  /** 폼 본문의 글. 없으면 빈 글이다. */
+  readonly body: string;
+}
+
 export type LoginServerAnswer = (
   url: string,
   signal: AbortSignal | undefined,
+  sent: SentRequest,
 ) => Response | Promise<Response>;
 
 export interface LoginServerFetch {
@@ -14,6 +24,8 @@ export interface LoginServerFetch {
   readonly requests: string[];
   /** 받은 요청의 `redirect` 선택지. `manual` 이 아니면 넘기라는 답을 따라간다. */
   readonly redirects: string[];
+  /** 받은 요청의 머리와 본문. `requests` 와 같은 차례다. */
+  readonly sent: SentRequest[];
   /** 다음 요청부터 쓸 답. 되돌리려면 `reset` 을 부른다. */
   answer: LoginServerAnswer;
   reset(): void;
@@ -59,18 +71,28 @@ function documentFor(url: string): Response {
 export function loginServerFetch(): LoginServerFetch {
   const requests: string[] = [];
   const redirects: string[] = [];
+  const sent: SentRequest[] = [];
   const state: LoginServerFetch = {
     requests,
     redirects,
+    sent,
     answer: documentFor,
     fetch: async (url, options) => {
+      const request: SentRequest = {
+        url,
+        method: options.method,
+        headers: options.headers,
+        body: options.body instanceof URLSearchParams ? options.body.toString() : "",
+      };
       requests.push(url);
       redirects.push(options.redirect);
-      return state.answer(url, options.signal);
+      sent.push(request);
+      return state.answer(url, options.signal, request);
     },
     reset: () => {
       requests.splice(0);
       redirects.splice(0);
+      sent.splice(0);
       state.answer = documentFor;
     },
   };
