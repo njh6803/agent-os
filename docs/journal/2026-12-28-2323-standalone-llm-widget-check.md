@@ -144,3 +144,36 @@ open-session을 부른다 2026-12-28T23:22:35Z
 - 헤드 `2ed7da7d`에 `@coderabbitai review`를 남겼다. CodeRabbit은 리뷰를 마쳤고 실행할 지적이 없다고 적었다. claude-review는 "지적 없음"이었다(PR 코멘트를 읽었다). 고칠 것이 없어 이 커밋에는 일지만 싣는다.
 - `web`과 `verify`가 빨갰다. `gh run view --job 162111021034 --log-failed`로 읽은 실패는 `apps/admin/components/pages/ConversationPage.test.tsx`의 `대화 화면 > 시각은 브라우저의 시간대로 보인다` 하나다(5,379건 가운데 1건). 시험이 끝날 때 처리하지 않은 요청 `GET http://localhost:3000/api/plugins`가 있었다. 이 PR은 `apps/admin`을 바꾸지 않았고, 같은 기준 커밋 `b496edf6`의 dev push CI는 `success`였다(`gh run list`). 시험이 시각 글자를 찾자마자 끝나 늦게 나간 요청이 남은 시간 의존 흔들림으로 본다(어림. 재현하지 않았다). 이 커밋의 푸시로 도는 CI에서 다시 본다.
 - 이 세션도 `merge.md`를 통째로 읽었다. 같은 PR의 병합 몫은 위 회고가 `merge-md-read-whole-for-ticket-merge` 26회차로 이미 세어 회차를 더하지 않는다.
+
+## 인계 (일지 커밋 뒤)
+
+이 세션의 제목은 바꾸기 전에 `chore/standalone-llm-widget-check`였다. 사용자가 새로 친 말은 없었다.
+
+- 커밋 `96b7b1fb`: pre-commit 통과. 문서만 든 커밋이라 web-verify는 `Deferred to CI`였고 ruff 둘은 `Skipped`였다(커밋 출력에서 옮겼다). 09:09:40에 시작해 09:11:38 무렵 끝난 것을 확인했다(`date`).
+- 푸시하고 `@coderabbitai review`를 다시 남겼다. 그 뒤의 검사 결과는 읽지 않았고 `tools/wait_ci.py` 대기도 띄우지 않았다.
+- "커밋 실패 중재 처리" 세션에 슬롯을 반납했다. 전달은 대기열에 든 상태였고 읽음은 확인하지 못했다.
+- 세션 컨텍스트가 문턱을 넘은 채 커밋 뒤에 와서 `handoff.md`대로 새 세션에 넘긴다.
+
+```
+다음 작업: .scratch/harness/issues/standalone-llm-widget-check.md. 단독 배포 실제 모델 시험(calc.llm.ts)의 낡은 위젯 속성 확인을 고친다
+다음 단계: PR 반영·병합
+어디서: 새 세션. git worktree list에서 그 브랜치가 체크아웃된 자리를 찾아 워크트리면 EnterWorktree(path)로 들어가고 주 체크아웃이면 거기서 잇는다
+시작 프롬프트: 단독 배포 실제 모델 시험의 낡은 위젯 속성 확인을 티켓 .scratch/harness/issues/standalone-llm-widget-check.md로 쓰고 고친다
+브랜치: chore/standalone-llm-widget-check
+모델: Sonnet 5.6 / high. 2의 잇는 지시문
+읽을 것: docs/journal/2026-12-28-2323-standalone-llm-widget-check.md
+이어받을 상태: 인계: 커밋 뒤. 일지는 docs/journal/2026-12-28-2323-standalone-llm-widget-check.md. PR https://github.com/njh6803/agent-os/pull/811 (base dev)의 96b7b1fb를 푸시하고 @coderabbitai review까지 남겼다. 남은 것은 워크트리 사본의 .claude/skills/next-session/merge.md 2(대기)부터 병합까지다. 첫 리뷰는 CodeRabbit과 claude-review 모두 지적이 없었으니 다음은 둘째 회차다. 앞 헤드의 web 실패는 이 PR이 건드리지 않은 apps/admin ConversationPage.test.tsx의 시험이다(일지 "봇 회차"). 같은 시험이 또 빨가면 diagnosing-bugs로 간다. 일지의 "인계 (일지 커밋 뒤)" 절은 커밋하지 않은 변경이라 병합 전에 커밋해 푸시한다. 무거운 실행(커밋, run_checks, pytest·vitest, web verify, e2e, 이미지 빌드, compose)은 "커밋 실패 중재 처리" 세션(local_617377f8-ccf1-44d9-96f4-1f02ffebb2a0)에 SendMessage로 "슬롯 요청"을 새로 보내고, 그 세션이 청하면 준비됐을 때 "준비됨"을 보낸 뒤, "[커밋 시작]" 신호를 받고 돌린다. 끝나면 커밋 해시와 걸린 시간을 적어 "슬롯 반납"을 보낸다. 문서만 든 커밋도 든다. 정적 검사(web lint·format·typecheck)는 슬롯 없이 돌려도 된다. 훅은 건너뛰지 않고 커밋 제목은 72자 이하다
+확인할 선행 조건: 없음
+이번 요청 범위: PR과 병합까지
+```
+
+open-session을 부른다 2026-12-29T00:13:02Z
+
+## 병합 (넷째로 이어받은 세션)
+
+이 세션에서도 사용자가 새로 친 말은 없었고 첫 메시지는 위 "인계 (일지 커밋 뒤)"의 지시문이다.
+
+- 헤드 `96b7b1fb`의 리뷰(`gh pr view`로 읽은 PR 코멘트): CodeRabbit은 "Review limit reached"를 적고 리뷰하지 않았다. 리뷰가 없던 푸시라 회차로 세지 않는다. claude-review는 "지적 없음"이었다.
+- 기준 브랜치에 `agent-os#805`와 `agent-os#810`이 들어왔다. `tools/sibling_overlap.py`의 출력은 번호 겹침 없음이었고, 두 PR은 이 PR이 고친 `web/packages/e2e-standalone`을 건드리지 않았다(`git diff --name-only HEAD...origin/dev`). dev는 strict가 아니라고 `merge.md`가 적고 있어 합치지 않는다.
+- 헤드 `96b7b1fb`의 CI는 `scope`와 `verify`가 빨갰다. `scope` 작업의 주석은 "exceeded the maximum execution time of 5m0s"였고, 단계 목록에서 취소된 것은 `actions/checkout@v4`였다(`gh api`로 읽었다). 저장소를 내려받는 단계에서 멈춘 것이라 이 PR의 코드 때문이 아니라고 본다(어림. 왜 멈췄는지는 보지 않았다). `web`은 `skipping`이어서 앞의 `ConversationPage` 시험은 이 헤드에서 다시 보지 못했다.
+- 이 커밋에는 일지만 싣는다.
