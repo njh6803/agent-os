@@ -87,3 +87,39 @@ CodeRabbit CLI가 이 환경에 없어(`which coderabbit cr`이 비었다) 내�
 - 고친 뒤 `tests/evaluation`과 `tests/test_evaluation*.py` 277개, ruff 둘, pyright, lint-imports, `mutate.py --staged` 통과.
 - 리뷰 반영의 첫 커밋은 web-verify에서 시험 1개가 빨개 막혔다: `apps/widget-admin-ui/components/pages/NewLoginServerPage.test.tsx`의 "접힌 유지 시간 칸이 거절되면…"이 초점 단언에서 실패했다. 이 브랜치의 web 변경은 `api-client`의 생성 타입뿐이고, 그 파일을 홀로 돌리면 27개가 모두 통과했다. 여러 검사를 함께 띄운 부하에서 한 번 흔들린 것으로 본다(재현하지 않았다).
 - 열린 PR #830이 `worker/runner.py`, `test_router.py`, `test_evaluation_results_http.py`를 함께 고친다. 나중에 병합하는 쪽이 글자 충돌을 푼다.
+
+## PR 뒤
+
+- PR #831(base `dev`)을 열었다. 인계 훅의 계기(PR 연 뒤)가 다시 왔지만 위 "커밋 뒤"의 까닭으로 넘기지 않는다. 사용자가 병합을 묻지 말고 하라고 승인했다.
+- 관리 화면 e2e(`pnpm -C web/apps/admin exec playwright test`) 21개가 모두 통과했다.
+- 로컬 모델 시험은 돌리지 않는다. 바꾼 `src/`가 `admin/`, `evaluation/`, `worker/`라 `docs/constitution/operations.md` LLM 테스트의 범위에 들지 않는다.
+- 바꾼 시험 가운데 고친 줄이 있어(`tests/evaluation_support.py`, controls, sets), 변이 표 `source_hits`, `tool_phrase`, `stop_resume_retry`의 전체를 별도 워크트리에서 돌린다. `test_router.py`는 컴포넌트 이름 네 줄을 더하기만 해, 그 파일을 쓰는 표는 돌리지 않는다.
+
+## 회고
+
+후보 8개: 승인 4(회차 3, 새 항목 1), 넘김 0, 기각 4. 만료할 항목은 없었다.
+
+승인:
+
+- 클라우드 인계가 사용자의 병합 승인을 새 세션에 싣지 못해 인계하지 않았다. 대기열 `handoff-drops-merge-approval` 2회차(열린 항목이 이미 처방한 사건).
+- 클론에 `origin/HEAD`가 없어 `/security-review`가 실패했다. 대기열 `cloud-session-clone-has-no-origin-head` 11회차(같음).
+- 낡은 변이 표 원문 때문에 커밋 한 바퀴가 끝에서 막혔다. 대기열 `precommit-cheap-checks-after-slow` 15회차(같음).
+- 아무도 부르지 않는 비공개 메서드를 검사가 잡지 못해 PR 직전 리뷰에서 지웠다. 새 항목 `unused-private-method-passes-checks` 1회차(사건 있음, 층은 검사, PR 하나로 되돌림. 더하는 것이라 대기열에 둔다).
+
+기각:
+
+- 판정 명령을 파이프로 친 것: `PreToolUse` 훅이 그 자리에서 알렸다.
+- 큰 결과를 통째로 읽은 것: 훅이 알렸다.
+- "커밋하지 않은 변경이 있다"는 Stop 훅이 커밋 검사를 기다리는 동안 여러 번 온 것: 이 저장소의 훅이 아니라 클라우드 환경의 것이다.
+- 컴포넌트 목록 시험을 커밋 때에야 본 것: 이미 있는 검사(pre-commit)가 막았다.
+
+일지에만:
+
+- `NewLoginServerPage.test.tsx`의 초점 단언이 부하에서 한 번 빨갰다. 부하에서만 빨간 시간 시험은 받아들인 종류라(대기열 0306) 회차를 더하지 않는다.
+- 판정 변이의 첫 판이 600초에 끊긴 것: 변이의 모양이 끝없는 반복을 만들었고 도구의 시간 제한이 끊었다.
+
+## 다음
+
+- PR #831의 CI와 봇 리뷰를 반영하고 병합한다(`next-session` `merge.md`). 열린 PR #830이 먼저 병합되면 `origin/dev`를 합쳐 충돌을 푼다.
+- 병합 뒤 다음 티켓은 answer-eval 11(`11-human-verdict-routes`), 12(`12-settings-changed-while-running`), 24(`24-write-fifty-expected-answers`)가 막힘이 풀린다. 09는 다른 세션이 하고 있다. 사용자 요청대로 새 세션으로 연다.
+- `-m llm`(`tests/test_evaluation_llm.py` 포함)은 이 환경에서 돌리지 못했다. main으로 가는 출시 PR의 CI가 처음 돌린다. 그 전에 보려면 키가 있는 PC에서 `uv run --env-file .env pytest -m llm`을 친다.

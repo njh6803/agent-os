@@ -2,6 +2,6 @@
 
 **상태:** 열림
 **어디로:** `.claude/skills/next-session/handoff.md`: 인계하지 않는 때에 더하거나 승인을 넘기는 길을 정한다. 묻는 단계에 닿으므로 반영할 때 넘김이다
-**승인:** 자체 승인 2026-12-29, 1회차, 일지 2026-12-29-1820-out-of-scope-and-calc-sets-in-the-bundle.md. ADR 불필요
+**승인:** 자체 승인 2026-12-29, 1회차, 일지 2026-12-29-1820-out-of-scope-and-calc-sets-in-the-bundle.md. ADR 불필요 자체 승인 2026-12-29, 2회차, 일지 2026-12-29-1842-judge-model-and-accuracy.md.
 
 이 세션은 그 까닭으로 `커밋 뒤`의 계기를 받고도 넘기지 않았고, 사용자에게 그 판정을 알렸다.
