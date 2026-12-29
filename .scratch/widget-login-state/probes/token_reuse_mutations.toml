@@ -305,13 +305,13 @@ expect_output = ["Unable to find an element with the text: 새 사람의 답"]
 [[mutation.edit]]
 file = "web/apps/widget/components/pages/drivers.ts"
 old = '''
-    if (authorized.switched) {
+    if (authorized.conversation === "empties") {
       session.dispatch({ type: "switched" });
       target = null;
     }
 '''
 new = '''
-    if (authorized.switched) {
+    if (authorized.conversation === "empties") {
       session.dispatch({ type: "switched" });
     }
 '''
@@ -363,10 +363,10 @@ expect_output = ["Unable to find an element with the text: 배송 어디쯤이�
 [[mutation.edit]]
 file = "web/apps/widget/components/pages/useConversation.ts"
 old = '''
-    if (previous !== null && !sameBundle(previous, next)) {
+    const change = changeFor(identity);
 '''
 new = '''
-    if (previous !== null) {
+    const change = owner.current === null ? "keeps" : "empties";
 '''
 
 # --- 따라가던 구독의 401(drivers.ts)과 에이전트 없는 위젯(ConnectedWidget.tsx) ------------------------------
@@ -401,10 +401,10 @@ expect_output = ["to have a length of +0 but got 2"]
 [[mutation.edit]]
 file = "web/apps/widget/components/pages/ConnectedWidget.tsx"
 old = '''
-      embedded === null || values === null || resolved.agent === null
+    if (embedded === null || values === null || agent === null) {
 '''
 new = '''
-      embedded === null || values === null
+    if (embedded === null || values === null) {
 '''
 
 [[mutation]]

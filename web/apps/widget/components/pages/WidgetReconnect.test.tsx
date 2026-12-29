@@ -675,3 +675,27 @@ test("응답 전의 네트워크 실패는 끊긴 것과 같아 세지 않고 �
   await findOutput("도착 예정입니다.");
   expect(gaps(cutAt, subscribed)).toEqual([1, 2, 4, 8, 16]);
 });
+
+// --- 로그아웃한 것으로 보고 비우기(step-up-login 티켓 04) ---
+
+test("끊긴 실행에 다시 붙으려 받은 토큰이 로그아웃한 것이면 붙지 않고 대화를 비운다", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  const site = serveTimedTokens(10);
+  site.verified = true;
+  site.signedIn = true;
+  onStart(CUT_AFTER_TOOL);
+  const subscribed = onSubscribe(finishedAt(2));
+  const user = openWidget();
+  await ask(user, "주문 어디쯤?");
+  await screen.findByRole("progressbar", { name: CUT });
+
+  site.verified = false;
+  site.signedIn = false;
+  await advance(1_000);
+
+  await waitFor(() => {
+    expect(screen.queryByText("주문 어디쯤?")).toBeNull();
+  });
+  expect(cutBand()).toBeNull();
+  expect(subscribed).toHaveLength(0);
+});
