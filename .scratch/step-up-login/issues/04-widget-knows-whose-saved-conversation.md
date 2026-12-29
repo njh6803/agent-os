@@ -13,7 +13,7 @@
 
 **Blocked by:** 01 (계약 티켓). 02, 08과 나란히 할 수 있다.
 
-**Status:** ready-for-agent
+**Status:** in-progress
 
 ### 저장 형식
 

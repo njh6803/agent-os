@@ -82,7 +82,7 @@ expect_output = ['AssertionError: expected <p class="text-body font-semibold"></
 
 [[mutation.edit]]
 file = "web/apps/widget/components/pages/useConversation.ts"
-old = '''    held: () => bundle.current,'''
+old = '''    held: () => owner.current?.bundle ?? null,'''
 new = '''    held: () => null,'''
 
 [[mutation]]

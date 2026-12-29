@@ -37,11 +37,15 @@ import {
   asksAgainOnTouch,
   DEFAULT_DENIAL,
   EXPIRED_LOGIN_LABEL,
+  forgetLoggedOut,
+  tokenIdentity,
   isSignedInAnswer,
   noticeGateProblem,
   phaseOf,
   screenOf,
   selectExamples,
+  sessionStore,
+  storageKey,
   waitingApproval,
   WidgetScreen,
   type LoginView,
@@ -139,13 +143,21 @@ export function ConnectedWidget({
   // 둘 다 받은 뒤에야 길이 선다. 그 전에는 null 이라 대화가 토큰을 묻지도 저장한 대화를 되돌리지도 않는다. 에이전트가
   // 없거나 잘못된 위젯(설정 오류)도 길을 세우지 않는다. 보낼 요청이 없는 위젯이 사이트에 토큰을 물으면 안 된다. 에이전트는
   // 속성이나 위젯 설정이 준 것이라 합친 값을 본다.
-  const connection = useMemo(
-    () =>
-      embedded === null || values === null || resolved.agent === null
-        ? null
-        : connect(embedded, values.allowedOrigins, observe),
-    [embedded, values, resolved.agent, observe],
-  );
+  const connection = useMemo(() => {
+    const { agent } = resolved;
+    if (embedded === null || values === null || agent === null) {
+      return null;
+    }
+    return connect(embedded, values.allowedOrigins, (answer) => {
+      // 토큰을 받을 때마다 같은 저장소의 다른 에이전트의 대화에서 로그아웃한 사람의 것을 지운다. 이 위젯의 화면에 대화가
+      // 없어도 같다.
+      const identity = tokenIdentity(answer);
+      if (identity !== null) {
+        forgetLoggedOut(sessionStore(), storageKey(agent), identity);
+      }
+      observe(answer);
+    });
+  }, [embedded, values, resolved.agent, observe]);
   // 길이 바뀌면 앞 길의 답과 알림은 이 길의 것이 아니다.
   useEffect(() => {
     setLast(null);

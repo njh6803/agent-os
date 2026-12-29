@@ -1,0 +1,66 @@
+# 2026-12-30 (02:59) 위젯이 저장한 대화의 주인과 로그아웃 (step-up-login 04)
+
+브랜치 `feature/04-widget-knows-whose-saved-conversation`(기준 `origin/dev` `1a630045`), 클라우드 세션이라 새 클론에서 시작했고 워크트리는 만들지 않았다. 파일 이름의 시각은 한국 시각이다. 티켓 02와 08이 나란히 돈다(지시문의 "어디서").
+
+## 사용자 프롬프트
+
+지시문을 open-session이 첫 메시지로 보냈다.
+
+> 사용자: .claude/skills/implement/SKILL.md 를 읽어 그대로 따른다. 이 세션을 연 저장소는 `/home/user/agent-os`이고 작업 폴더가 그곳이 아니면 따르지 말고 알린다. 스킬의 인자는 이 줄의 '인자:' 뒤부터 메시지 끝까지다. 인자: .scratch/step-up-login/issues/04-widget-knows-whose-saved-conversation.md
+>
+> 다음 작업: .scratch/step-up-login/issues/04-widget-knows-whose-saved-conversation.md. 위젯이 저장한 대화가 로그인한 사람의 것인지 알고, 로그아웃하면 지운다
+> 다음 단계: 구현
+> 어디서: 새 세션. 나란히 여는 3 중 2
+> 시작 프롬프트: /implement .scratch/step-up-login/issues/04-widget-knows-whose-saved-conversation.md
+> 브랜치: feature/04-widget-knows-whose-saved-conversation
+> 모델: Sonnet 5.6 / high
+> 읽을 것: docs/journal/2026-12-29-1613-login-names-in-events-and-tokens.md의 "다음". 나란히 도는 티켓은 .scratch/step-up-login/issues/02-tools-only-for-signed-in-people.md와 .scratch/step-up-login/issues/08-admin-shows-the-login-boundary.md
+> 이어받을 상태: 없음
+> 확인할 선행 조건: 없음
+> 이번 요청 범위: PR과 병합까지
+
+## 한 일
+
+- 저장 형식을 판 2로 올렸다(`verified`, 선택 `login`). 판 1과 모양이 틀린 값은 깨진 저장으로 본다.
+- 주인 판정을 `web/packages/widget-ui/src/lib/owner.ts`에 모았다. 뜰 때, 돌아온 신호, 요청 직전, 저장을 되돌릴 때가 같은 판정을 쓰고, 다른 에이전트의 저장한 대화는 토큰을 받는 자리(`ConnectedWidget.tsx`의 관찰자)가 본다.
+- 로그인 창을 여는 순간에만 저장한 대화를 치웠다가 곧바로 되돌린다(`useLoginWindow.ts`).
+- `EMBED.md`에 티켓의 넷을 적었다.
+- 디자인 시스템 확인(`sync-design-system 확인`)은 편집 훅의 알림으로 했고 결과는 `clean`이라 계속했다.
+
+## 검사
+
+- 구현 전 페이지 시험의 빨강: 고친 시험 파일 다섯에서 21개 실패, 141개 통과.
+- 구현 뒤 `widget-pages` 503개 통과. 셀프 리뷰 전이다.
+- 변이 표 `.scratch/step-up-login/probes/widget_owner_mutations.toml` 10개가 모두 기대대로 빨갛다. 처음 판에서는 "비운 뒤에 표시를 다시 세지 않는다"가 초록이었다. 돌아온 신호의 길은 `reset`이 표시를 한 번 더 세어 판정 함수의 몫이 가려졌기 때문이고, 저장을 되돌리는 길의 시험을 더해 그 변이가 겨누게 했다.
+- 프로브 `login_window_copy/probe.mjs`를 다시 돌렸고 `expected.json`과 모두 같았다.
+- 셀프 리뷰 전 `pnpm -C web verify`는 297개 파일 5514개 시험이 통과했다.
+
+## 셀프 리뷰 (`/code-review`)
+
+본 범위: base `1a630045`, 바뀐 파일 18개, 커밋 0개, 미추적 2개(`owner.ts`, 변이 표). 두 축 모두 Critical과 Major는 없었다. 두 축의 지적은 서브에이전트가 코드를 읽어 낸 것이다.
+
+고친 것:
+
+- `EMBED.md`의 옛 문장 셋(로그인 상태를 저장하지 않는다, "로그인 없이 계속"이 주체가 바뀐 것으로만 지운다, 같은 사람의 토큰이 오면 대화가 이어진다)에 이번 동작을 적었다.
+- `EMBED.md`의 새 문장 셋을 좁혔다. 새 창이 사본을 "받고"를 "받을 수 있고"로(프로브에서 Firefox의 iframe 방식은 `noopener` 없이도 사본이 없었다), 다른 에이전트의 저장을 "모두"로 읽히던 것을 같은 사람이 로그인해 나눈 대화로, 빠졌던 조건 "그대로 두면"을 더했다.
+- 견주면서 옮기고 `boolean`을 돌려주던 `Session.meet`를 질의 `changeFor`와 명령 `take`로 나눴다(CQS). 갈래를 고르는 `boolean` 칸은 문자열 유니온 `ConversationChange`로 바꿨다.
+- `owner.ts`의 `identityOf`는 `answer.ts`의 같은 이름과 겹쳐 `tokenIdentity`로 바꿨다. `withConversationsSetAside`의 `finally`에 쌓인 일을 함수 둘로 뺐다. 낡은 주석 셋(다른 에이전트 저장은 다시 쓰이지 않는다, 다른 에이전트에는 로그아웃 판정만 댄다, "들어 둔 묶음")을 고쳤다.
+- 시험 빈틈 둘을 메웠다. 만료 알림의 "다시 로그인"도 여는 순간에 저장이 없는지, 구독이 404로 끝나 비운 뒤에도 표시를 다시 세는지. 변이 표에 구독 404만 빼는 변이를 더해 11개다.
+
+남긴 것:
+
+- 대화를 비우는 동작을 `useConversation.ts`의 `begin`이 동작 이름으로 가려 다시 세는 것(Repeated Switches). 비우는 동작은 둘이고 reducer에 표시를 옮기면 화면 밖의 주인 상태가 reducer로 들어간다.
+- `meet`, `recount`라는 이름(Nit).
+
+반영 뒤 `widget-pages` 506개가 통과했고 변이 11개가 모두 기대대로였다(`tools/mutate.py`).
+
+반영하며 `drivers.ts`의 `ConversationChange` import를 빠뜨렸다. 페이지 시험은 통과해 타입 확인 없이 긴 검증을 띄웠고, `eslint`와 e2e 셋의 위젯 빌드가 빨개진 뒤에 알았다.
+
+## 반영 뒤 검증 (커밋 전)
+
+- `pnpm -C web verify`: 297개 파일 5516개 시험 통과, 종료 코드 0.
+- 위젯 e2e 58개, 위젯 테스트 페이지 e2e 62개, 위젯 관리 화면 e2e 13개 통과.
+- `pnpm -C web visual:widget`: 112개 통과.
+- 위 검증 뒤에 `origin/dev`를 `0066b55f`까지 빨리 감기로 들였다. 들어온 변경은 하네스와 문서뿐이다(`git diff --name-only`로 봤다). `tools/sibling_overlap.py`는 겹침 없음을 냈다.
+
+첫 커밋은 pre-commit의 변이 표 검사에서 막혔다. 다른 검사는 모두 통과했다(`parallel-checks` 980초, pytest와 `web-verify` 포함). 코드를 고친 뒤 옛 변이 표를 `tools/mutate.py --check`로 보지 않아, 표 넷의 변이 여섯이 원문을 잃은 것을 커밋에서야 알았다. 여섯을 새 코드에 맞춰 고치고 그 여섯만 돌려 모두 기대대로 빨강을 봤다.
