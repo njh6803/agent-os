@@ -1187,6 +1187,16 @@
       "Evaluation": {
         "description": "평가 하나.",
         "properties": {
+          "accuracy": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EvaluationAccuracy"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "agent": {
             "title": "Agent",
             "type": "string"
@@ -1204,6 +1214,10 @@
           },
           "conditions": {
             "$ref": "#/components/schemas/EvaluationConditions"
+          },
+          "criterion_count": {
+            "title": "Criterion Count",
+            "type": "integer"
           },
           "denied_tools": {
             "items": {
@@ -1235,6 +1249,17 @@
               }
             ]
           },
+          "judge_model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Judge Model"
+          },
           "last_run_by": {
             "title": "Last Run By",
             "type": "string"
@@ -1263,6 +1288,10 @@
           },
           "retry_runs": {
             "title": "Retry Runs",
+            "type": "integer"
+          },
+          "retry_verdicts": {
+            "title": "Retry Verdicts",
             "type": "integer"
           },
           "rounds": {
@@ -1324,6 +1353,10 @@
           "finished_count",
           "failed_count",
           "retry_runs",
+          "judge_model",
+          "criterion_count",
+          "retry_verdicts",
+          "accuracy",
           "worker_running",
           "conditions",
           "denied_tools",
@@ -1334,6 +1367,30 @@
           "remaining_seconds"
         ],
         "title": "Evaluation",
+        "type": "object"
+      },
+      "EvaluationAccuracy": {
+        "description": "평가의 정답률.",
+        "properties": {
+          "correct": {
+            "title": "Correct",
+            "type": "integer"
+          },
+          "counted": {
+            "title": "Counted",
+            "type": "integer"
+          },
+          "unjudged": {
+            "title": "Unjudged",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "correct",
+          "counted",
+          "unjudged"
+        ],
+        "title": "EvaluationAccuracy",
         "type": "object"
       },
       "EvaluationAttemptRow": {
@@ -1415,6 +1472,28 @@
             ],
             "title": "Agent Version"
           },
+          "judge_instructions": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Judge Instructions"
+          },
+          "judge_model_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Judge Model Id"
+          },
           "model_card": {
             "$ref": "#/components/schemas/EvaluationModelCard"
           },
@@ -1446,7 +1525,9 @@
           "model_id",
           "model_version",
           "model_card",
-          "agent_os_version"
+          "agent_os_version",
+          "judge_model_id",
+          "judge_instructions"
         ],
         "title": "EvaluationConditions",
         "type": "object"
@@ -1465,15 +1546,38 @@
           },
           "tool_check": {
             "$ref": "#/components/schemas/EvaluationRatio"
+          },
+          "verdict": {
+            "$ref": "#/components/schemas/EvaluationRatio"
           }
         },
         "required": [
           "search_hit",
           "source_hit",
           "tool_check",
-          "phrase_check"
+          "phrase_check",
+          "verdict"
         ],
         "title": "EvaluationConsistency",
+        "type": "object"
+      },
+      "EvaluationDefaultInstructions": {
+        "description": "제품에 든 기본 판정 지시문 둘.",
+        "properties": {
+          "with_reading": {
+            "title": "With Reading",
+            "type": "string"
+          },
+          "without_reading": {
+            "title": "Without Reading",
+            "type": "string"
+          }
+        },
+        "required": [
+          "with_reading",
+          "without_reading"
+        ],
+        "title": "EvaluationDefaultInstructions",
         "type": "object"
       },
       "EvaluationDeniedTool": {
@@ -1499,6 +1603,18 @@
         "additionalProperties": false,
         "description": "평가 항목 하나. 에이전트에게 보낼 요청과 그 실행에 거는 검사다.",
         "properties": {
+          "criterion": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Criterion"
+          },
           "evidence": {
             "default": [],
             "items": {
@@ -1567,6 +1683,10 @@
             "title": "Finished",
             "type": "integer"
           },
+          "incorrect": {
+            "title": "Incorrect",
+            "type": "integer"
+          },
           "remaining": {
             "title": "Remaining",
             "type": "integer"
@@ -1585,6 +1705,7 @@
           "finished",
           "remaining",
           "failed",
+          "incorrect",
           "unexpected",
           "varied"
         ],
@@ -1714,6 +1835,17 @@
               }
             ]
           },
+          "unjudged_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unjudged Reason"
+          },
           "unlisted_source": {
             "anyOf": [
               {
@@ -1724,6 +1856,16 @@
               }
             ],
             "title": "Unlisted Source"
+          },
+          "verdict": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EvaluationVerdict"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -1735,6 +1877,8 @@
           "tools",
           "phrases",
           "duration_ms",
+          "verdict",
+          "unjudged_reason",
           "round",
           "attempt",
           "answered"
@@ -1892,6 +2036,16 @@
       "EvaluationNumbers": {
         "description": "평가의 요약 숫자. 비율과 분포는 한 번도 돌지 않은 자리가 있으면 비었다.",
         "properties": {
+          "accuracy": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EvaluationRatio"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "consistency": {
             "anyOf": [
               {
@@ -1912,6 +2066,14 @@
           },
           "input_tokens": {
             "title": "Input Tokens",
+            "type": "integer"
+          },
+          "judge_input_tokens": {
+            "title": "Judge Input Tokens",
+            "type": "integer"
+          },
+          "judge_output_tokens": {
+            "title": "Judge Output Tokens",
             "type": "integer"
           },
           "model_call_count": {
@@ -2002,6 +2164,16 @@
             ],
             "title": "Types"
           },
+          "ungrounded": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EvaluationRatio"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "unlisted_source": {
             "anyOf": [
               {
@@ -2015,6 +2187,16 @@
           "unlisted_source_counted": {
             "title": "Unlisted Source Counted",
             "type": "boolean"
+          },
+          "verdicts": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EvaluationVerdictCounts"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -2034,7 +2216,12 @@
           "model_call_count",
           "input_tokens",
           "output_tokens",
-          "duration_ms"
+          "duration_ms",
+          "accuracy",
+          "ungrounded",
+          "verdicts",
+          "judge_input_tokens",
+          "judge_output_tokens"
         ],
         "title": "EvaluationNumbers",
         "type": "object"
@@ -2251,6 +2438,17 @@
               }
             ]
           },
+          "unjudged_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unjudged Reason"
+          },
           "unlisted_source": {
             "anyOf": [
               {
@@ -2261,6 +2459,16 @@
               }
             ],
             "title": "Unlisted Source"
+          },
+          "verdict": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EvaluationVerdict"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -2272,6 +2480,8 @@
           "tools",
           "phrases",
           "duration_ms",
+          "verdict",
+          "unjudged_reason",
           "item_id",
           "item",
           "round",
@@ -2368,6 +2578,10 @@
       "EvaluationSetFileCheck": {
         "description": "파일에서 읽어 낸 것. 저장하지 않았다.",
         "properties": {
+          "criterion_count": {
+            "title": "Criterion Count",
+            "type": "integer"
+          },
           "item_count": {
             "title": "Item Count",
             "type": "integer"
@@ -2402,6 +2616,7 @@
           "settings",
           "settings_from",
           "item_count",
+          "criterion_count",
           "problems",
           "problem_count"
         ],
@@ -2428,6 +2643,10 @@
       "EvaluationSetRow": {
         "description": "평가 세트의 줄.",
         "properties": {
+          "criterion_count": {
+            "title": "Criterion Count",
+            "type": "integer"
+          },
           "evaluation_count": {
             "title": "Evaluation Count",
             "type": "integer"
@@ -2468,6 +2687,7 @@
           "name",
           "version",
           "item_count",
+          "criterion_count",
           "saved_at",
           "saved_by",
           "evaluation_count",
@@ -2520,6 +2740,12 @@
         "additionalProperties": false,
         "description": "평가 세트 설정.",
         "properties": {
+          "judging_instructions": {
+            "default": "",
+            "maxLength": 20000,
+            "title": "Judging Instructions",
+            "type": "string"
+          },
           "reading": {
             "$ref": "#/components/schemas/ReadingRule",
             "default": {
@@ -2538,6 +2764,13 @@
       "EvaluationSetVersion": {
         "description": "평가 세트의 판 하나.",
         "properties": {
+          "criterion_count": {
+            "title": "Criterion Count",
+            "type": "integer"
+          },
+          "default_instructions": {
+            "$ref": "#/components/schemas/EvaluationDefaultInstructions"
+          },
           "evaluation_count": {
             "title": "Evaluation Count",
             "type": "integer"
@@ -2599,6 +2832,7 @@
           "name",
           "version",
           "item_count",
+          "criterion_count",
           "saved_at",
           "saved_by",
           "evaluation_count",
@@ -2606,7 +2840,8 @@
           "latest_version",
           "versions",
           "settings",
-          "items"
+          "items",
+          "default_instructions"
         ],
         "title": "EvaluationSetVersion",
         "type": "object"
@@ -2614,6 +2849,10 @@
       "EvaluationSetVersionRow": {
         "description": "판 하나의 요약.",
         "properties": {
+          "criterion_count": {
+            "title": "Criterion Count",
+            "type": "integer"
+          },
           "item_count": {
             "title": "Item Count",
             "type": "integer"
@@ -2636,7 +2875,8 @@
           "version",
           "saved_at",
           "saved_by",
-          "item_count"
+          "item_count",
+          "criterion_count"
         ],
         "title": "EvaluationSetVersionRow",
         "type": "object"
@@ -2649,6 +2889,18 @@
             "pattern": "^[a-z][a-z0-9-]{1,62}$",
             "title": "Agent",
             "type": "string"
+          },
+          "judge_model": {
+            "anyOf": [
+              {
+                "pattern": "^[a-z][a-z0-9-]{1,62}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Judge Model"
           },
           "model": {
             "anyOf": [
@@ -2706,6 +2958,16 @@
       "EvaluationSummaryRow": {
         "description": "평가의 줄.",
         "properties": {
+          "accuracy": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EvaluationAccuracy"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "agent": {
             "title": "Agent",
             "type": "string"
@@ -2720,6 +2982,10 @@
               }
             ],
             "title": "Ahead"
+          },
+          "criterion_count": {
+            "title": "Criterion Count",
+            "type": "integer"
           },
           "failed_count": {
             "title": "Failed Count",
@@ -2744,12 +3010,27 @@
               }
             ]
           },
+          "judge_model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Judge Model"
+          },
           "model": {
             "title": "Model",
             "type": "string"
           },
           "retry_runs": {
             "title": "Retry Runs",
+            "type": "integer"
+          },
+          "retry_verdicts": {
+            "title": "Retry Verdicts",
             "type": "integer"
           },
           "rounds": {
@@ -2802,7 +3083,11 @@
           "slot_count",
           "finished_count",
           "failed_count",
-          "retry_runs"
+          "retry_runs",
+          "judge_model",
+          "criterion_count",
+          "retry_verdicts",
+          "accuracy"
         ],
         "title": "EvaluationSummaryRow",
         "type": "object"
@@ -2836,6 +3121,71 @@
           "denominator"
         ],
         "title": "EvaluationTypeRatio",
+        "type": "object"
+      },
+      "EvaluationVerdict": {
+        "description": "판정 모델의 판정 하나.",
+        "properties": {
+          "correct": {
+            "title": "Correct",
+            "type": "boolean"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "ungrounded": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ungrounded"
+          }
+        },
+        "required": [
+          "correct",
+          "ungrounded",
+          "reason"
+        ],
+        "title": "EvaluationVerdict",
+        "type": "object"
+      },
+      "EvaluationVerdictCounts": {
+        "description": "정답률 옆에 적는 수.",
+        "properties": {
+          "criterion_slots": {
+            "title": "Criterion Slots",
+            "type": "integer"
+          },
+          "judged_by_model": {
+            "title": "Judged By Model",
+            "type": "integer"
+          },
+          "no_answer": {
+            "title": "No Answer",
+            "type": "integer"
+          },
+          "not_judged": {
+            "title": "Not Judged",
+            "type": "integer"
+          },
+          "tool_failure_judged": {
+            "title": "Tool Failure Judged",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "criterion_slots",
+          "judged_by_model",
+          "no_answer",
+          "not_judged",
+          "tool_failure_judged"
+        ],
+        "title": "EvaluationVerdictCounts",
         "type": "object"
       },
       "Event": {
@@ -3361,6 +3711,7 @@
           "settings": {
             "$ref": "#/components/schemas/EvaluationSetSettings",
             "default": {
+              "judging_instructions": "",
               "reading": {
                 "document": "",
                 "source_line": "",
@@ -7593,7 +7944,7 @@
                 }
               }
             },
-            "description": "에이전트나 그 연결, 스킬, 모델 가운데 꺼진 것이 있다"
+            "description": "에이전트나 그 연결, 스킬, 모델, 판정 모델 가운데 꺼진 것이 있다"
           },
           "422": {
             "content": {
@@ -7805,6 +8156,7 @@
                 "finished",
                 "remaining",
                 "failed",
+                "incorrect",
                 "unexpected",
                 "varied"
               ],

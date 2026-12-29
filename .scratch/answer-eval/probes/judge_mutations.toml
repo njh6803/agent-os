@@ -1,0 +1,117 @@
+# 티켓 answer-eval 10의 시험이 결함을 잡는지 보는 변이 표. 구현 뒤에 쓴 시험이나 처음부터 초록이던
+# 단언이 지키는 가드를 겨눈다. 도는 법(테스트 컨테이너가 떠 있어야 한다):
+#   PYTHONUTF8=1 uv run python tools/mutate.py .scratch/answer-eval/probes/judge_mutations.toml
+
+[[mutation]]
+name = "맞나를 참거짓으로 따지지 않는다"
+tests = ["tests/evaluation/test_judging.py"]
+expect = "red"
+expect_output = ['{"correct": "true", "ungrounded": false}-reading4-None']
+
+[[mutation.edit]]
+file = "src/agent_os/evaluation/judging.py"
+old = '''if not isinstance(correct, bool) or (asks_grounding and not isinstance(ungrounded, bool)):'''
+new = '''if correct is None or (asks_grounding and not isinstance(ungrounded, bool)):'''
+
+[[mutation]]
+name = "읽는 법이 없어도 근거 없는 문장을 읽는다"
+tests = ["tests/evaluation/test_judging.py"]
+expect = "red"
+expect_output = ["ungrounded: True != None"]
+
+[[mutation.edit]]
+file = "src/agent_os/evaluation/judging.py"
+old = '''    ungrounded = found.get("ungrounded") if asks_grounding else None'''
+new = '''    ungrounded = found.get("ungrounded")'''
+
+[[mutation]]
+name = "세트의 지시문 대신 늘 기본 지시문을 쓴다"
+tests = ["tests/test_evaluation_judging_http.py", "-k", "시작할_때_적은_지시문"]
+expect = "red"
+expect_output = ["너는 AI 에이전트가 낸 답을 판정한다"]
+
+[[mutation.edit]]
+file = "src/agent_os/evaluation/judging.py"
+old = '''head = settings.judging_instructions or default'''
+new = '''head = default'''
+
+[[mutation]]
+name = "실패한 도구 호출의 글도 자료로 싣는다"
+tests = ["tests/evaluation/test_judging.py"]
+expect = "red"
+expect_output = ["+ 실패한 검색"]
+
+[[mutation.edit]]
+file = "src/agent_os/evaluation/judging.py"
+old = '''        if not call.ok:'''
+new = '''        if False:'''
+
+[[mutation]]
+name = "판정을 부른 바퀴를 먼저 적지 않는다"
+tests = ["tests/test_evaluation_judging_http.py", "-k", "판정을_받다_멈추면"]
+expect = "red"
+expect_output = ["Left contains 2 more items"]
+
+[[mutation.edit]]
+file = "src/agent_os/worker/runner.py"
+old = '''        async with self._evaluations.transaction() as work:
+            await work.replace_attempt(judging)
+        judgment = await self._judge.judge(
+'''
+new = '''        judgment = await self._judge.judge(
+'''
+
+[[mutation]]
+name = "판정이 안 되어도 다시 부르지 않는다"
+tests = ["tests/test_evaluation_judging_http.py", "-k", "한_번_더_부른다"]
+expect = "red"
+expect_output = ["부른다[시간_초과]"]
+
+[[mutation.edit]]
+file = "src/agent_os/worker/judge.py"
+old = '''while calls[-1].verdict is None and len(calls) < _CALLS:'''
+new = '''while False:'''
+
+[[mutation]]
+name = "거절을 응답을 읽지 못한 것으로 적는다"
+tests = ["tests/test_evaluation_judging_http.py", "-k", "두_번_다_안_되면"]
+expect = "red"
+expect_output = ["At index 1 diff: '판정 모델의 응답을 읽지 못했다' != '판정 모델이 판정을 거절했다'"]
+
+[[mutation.edit]]
+file = "src/agent_os/worker/judge.py"
+old = '''    if _refused(message):'''
+new = '''    if False:'''
+
+[[mutation]]
+name = "판정의 한결같음을 세지 않는다"
+tests = ["tests/test_evaluation_judging_http.py", "-k", "회차_사이에_같았는지"]
+expect = "red"
+expect_output = ["{'denominator': 0} != {'denominator': 2}"]
+
+[[mutation.edit]]
+file = "src/agent_os/evaluation/summary.py"
+old = '''if item.criterion is not None and result.answered and result.model_correct is not None:'''
+new = '''if False:'''
+
+[[mutation]]
+name = "답이 없는 자리를 세지 않는다"
+tests = ["tests/test_evaluation_judging_http.py", "-k", "갈라_센다"]
+expect = "red"
+expect_output = ["{'no_answer': 0} != {'no_answer': 1}"]
+
+[[mutation.edit]]
+file = "src/agent_os/evaluation/summary.py"
+old = '''no_answer=sum(not one.answered for one in results),'''
+new = '''no_answer=0,'''
+
+[[mutation]]
+name = "도구 실패인데 판정된 자리를 세지 않는다"
+tests = ["tests/test_evaluation_judging_http.py", "-k", "갈라_센다"]
+expect = "red"
+expect_output = ["{'tool_failure_judged': 0} != {'tool_failure_judged': 1}"]
+
+[[mutation.edit]]
+file = "src/agent_os/evaluation/summary.py"
+old = '''tool_failure_judged=sum(one.tool_failure is True for one in judged),'''
+new = '''tool_failure_judged=0,'''
