@@ -8,7 +8,7 @@
 
 **Blocked by:** 01 (시작 이벤트의 칸 `taken_over_principal`). 02, 04와 나란히 할 수 있다.
 
-**Status:** ready-for-agent
+**Status:** in-progress
 
 ### 대화 화면
 

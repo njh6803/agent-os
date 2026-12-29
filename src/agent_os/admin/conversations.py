@@ -28,8 +28,8 @@ _WireRunId = Annotated[str, Field(pattern=RUN_ID_PATTERN)]
 _MODEL_CONFIG = ConfigDict(extra="forbid", frozen=True)
 
 
-# core 의 `ports.ConversationLine` 을 옮긴 것이다. 끝 실행의 칸 다섯(`last_run`·`status`·`agent`·
-# `last_started_at`·`last_at`)과 첫 실행의 칸 셋(`first_request`·`requesting_account`·`principal`),
+# core 의 `ports.ConversationLine` 을 옮긴 것이다. 끝 실행의 칸 여섯(`last_run`·`status`·`agent`·
+# `principal`·`last_started_at`·`last_at`)과 첫 실행의 칸 둘(`first_request`·`requesting_account`),
 # 그 사이의 `run_count` 와 `complete` 다. 칸에 기본값을 두지 않아 모두 계약의 required 다. 첫 요청의
 # 길이는 core 가 자르는 값을 계약에도 박아 둔다(파이썬의 글자 수, pydantic 의 `max_length` 와 같은
 # 셈).

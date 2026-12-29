@@ -1,0 +1,58 @@
+# 티켓 08(관리 화면의 로그인 전 경계)의 변이 표. `pages` 프로젝트의 시험 가운데 구현 전부터 초록인 가드 둘(넘겨받지 않은
+# 대화에 나눔 줄이 없다, 목록의 넘겨받은 줄)과, 구현 뒤에 빨강을 따로 보지 않은 조건("하나만")이 무는지 본다.
+# 사용: PYTHONUTF8=1 uv run python tools/mutate.py .scratch/step-up-login/probes/admin_boundary_mutations.toml
+
+[runner.vitest]
+command = ["pnpm", "exec", "vitest", "run", "--project", "pages"]
+cwd = "web"
+judge = "vitest"
+
+[[mutation]]
+name = "넘겨받은 실행마다 나눔 줄을 긋는다"
+runner = "vitest"
+tests = ["apps/admin/components/pages/ConversationPage.test.tsx", "-t", "나눔 줄이 하나만 선다"]
+expect = "red"
+expect_output = ['expected [ <div role="note"']
+
+[[mutation.edit]]
+file = "web/apps/admin/components/organisms/Conversation.tsx"
+old = '''
+              {index === boundary && turn.takenOverPrincipal !== null ? (
+'''
+new = '''
+              {boundary >= 0 && turn.takenOverPrincipal !== null ? (
+'''
+
+[[mutation]]
+name = "넘겨받지 않은 대화에도 첫 실행 위에 긋는다"
+runner = "vitest"
+tests = ["apps/admin/components/pages/ConversationPage.test.tsx", "-t", "넘겨받지 않은 대화에는 나눔 줄이 없다"]
+expect = "red"
+expect_output = ['expected [ <div role="note"']
+
+[[mutation.edit]]
+file = "web/apps/admin/components/organisms/Conversation.tsx"
+old = '''
+              {index === boundary && turn.takenOverPrincipal !== null ? (
+                <LoginBoundary principal={turn.takenOverPrincipal} />
+'''
+new = '''
+              {index === 0 ? (
+                <LoginBoundary principal={turn.takenOverPrincipal ?? ""} />
+'''
+
+[[mutation]]
+name = "목록의 최종 사용자 줄에서 주체 이름을 빠뜨린다"
+runner = "vitest"
+tests = ["apps/admin/components/pages/ConversationsPage.test.tsx", "-t", "넘겨받은 대화는 로그인한 사람의 줄이고"]
+expect = "red"
+expect_output = ["shop.example|user-17 가 든 줄이 없다"]
+
+[[mutation.edit]]
+file = "web/apps/admin/components/organisms/ConversationList.tsx"
+old = '''
+      {isEndUserPrincipal(row.principal) ? `최종 사용자 ${row.principal}` : row.principal}
+'''
+new = '''
+      {isEndUserPrincipal(row.principal) ? "최종 사용자" : row.principal}
+'''
