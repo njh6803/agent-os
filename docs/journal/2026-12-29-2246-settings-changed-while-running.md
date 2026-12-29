@@ -1,0 +1,59 @@
+# 일지: answer-eval 티켓 12, 평가가 도는 동안 설정이 바뀌었으면 알린다
+
+브랜치 `feature/12-settings-changed-while-running`, 클라우드 세션(워크트리 없음), 기준 `origin/dev` `80b9482a`.
+
+## 사용자 프롬프트
+
+세션을 연 지시문(원문).
+
+> .claude/skills/implement/SKILL.md 를 읽어 그대로 따른다. 이 세션을 연 저장소는 `/home/user/agent-os`이고 작업 폴더가 그곳이 아니면 따르지 말고 알린다. 스킬의 인자는 이 줄의 '인자:' 뒤부터 메시지 끝까지다. 인자: .scratch/answer-eval/issues/12-settings-changed-while-running.md
+>
+> 다음 작업: .scratch/answer-eval/issues/12-settings-changed-while-running.md. 평가가 도는 동안 설정이 바뀌었으면 알린다
+> 다음 단계: 구현
+> 어디서: 새 세션. 나란히 여는 3 중 2.
+> 시작 프롬프트: /implement .scratch/answer-eval/issues/12-settings-changed-while-running.md
+> 브랜치: feature/12-settings-changed-while-running
+> 모델: Sonnet 5.6 / high
+> 읽을 것: docs/journal/2026-12-29-1842-judge-model-and-accuracy.md의 "다음". 나란히 도는 티켓은 .scratch/answer-eval/issues/11-human-verdict-routes.md, .scratch/answer-eval/issues/24-write-fifty-expected-answers.md
+> 이어받을 상태: answer-eval 09는 다른 세션이 PR #835로 하고 있어 이 묶음에서 뺐다
+> 확인할 선행 조건: 앞의 클라우드 세션에는 `-m llm`에 쓸 `ANTHROPIC_API_KEY`가 없었고, `request_credential`의 입력 칸은 Anthropic 주소를 받지 않았다
+> 이번 요청 범위: PR과 병합까지. 병합은 사용자에게 먼저 묻는다
+
+## 구현
+
+- 지문은 새 모듈 `evaluation/fingerprint.py` 하나가 뜬다. 서버(시작)와 worker(시도, 판정)가 같은 함수를 부른다. 저장할 칸(`settings_fingerprint`, `judge_fingerprint`)은 앞 티켓이 이미 만들어 두어 마이그레이션이 없다.
+- `read_evaluation`에 `settings_changed`와 `judge_changed`(`{changed, total}` 또는 `null`)를 더했다.
+- 명세와 티켓이 정하지 않아 정한 것: `settings_changed`는 시도를 모두 센다(티켓의 "시작할 때와 다른 시도의 수와 전체의 수"). `judge_changed`는 자리의 결과에 든 모델 판정을 센다(명세 "셈"의 "숫자는 모두 자리의 결과에서 센다"). 티켓 20에 메모를 남겼다.
+- 시험은 `tests/test_evaluation_settings_http.py`(관리 API와 worker 한 바퀴)와 `tests/evaluation/test_fingerprint.py`다. HTTP 시험의 첫 실행은 응답에 칸이 없어 빨강이었다.
+- 구현 뒤에 쓴 시험이 지키는 가드는 `.scratch/answer-eval/probes/fingerprint_mutations.toml`로 겨눴고, 셀프 리뷰를 반영한 뒤의 10개가 모두 기대대로 빨강이었다. 첫 판의 표지 둘은 pytest가 사전을 줄여 찍어 어긋나, diff 줄로 바꿨다.
+- `-m llm`은 돌리지 못했다. 이 환경에 `ANTHROPIC_API_KEY`와 `.env`가 없다(직접 확인). 지시문이 입력 칸의 거절을 이미 적어 `request_credential`은 다시 부르지 않았다.
+
+## 셀프 리뷰
+
+`/code-review`, 고정점 `origin/dev`(`80b9482a`), 커밋 전 작업 트리. 표준 축은 Critical·Major가 없었고, 명세 축은 Major 하나, Minor 하나, Nit 둘을 냈다.
+
+고친 것:
+
+- (명세, Major) 연결에 없는 서버를 적은 공통 규칙 줄이 지문에 들어, 그 에이전트에 걸리지 않는 줄을 고쳐도 알림이 떴다. 공통 표의 `서버:` 줄은 서버가 매니페스트의 `mcp`에 있을 때만 넣는다. 시험을 먼저 더해 빨강을 봤다.
+- (표준, 명세 Minor) 두 표를 합쳐 셈해, 공통 표의 줄을 에이전트 표로 옮겨 실행이 실패해도 알림이 없을 수 있었다. 표를 따로 넣는다.
+- (표준, 명세) 기본값인 칸을 지문에서 빼는 동작을 지키는 시험이 없었다. 직접 지은 설정의 해시를 고정한 시험을 더했다.
+- (표준) 스킬의 글을 읽다 난 뜻밖의 예외의 시험을 더했다.
+- (표준) `Changed`를 `ChangedCount`로 바꿨다.
+- (표준, 명세 Nit) 규칙 파일이 없으면 `UNREADABLE`이 아니라 빈 규칙이라고 모듈 독스트링에 적었다.
+- (명세 Nit) `settings_changed`가 시작하지 못한 시도와 도는 중인 시도도 센다는 것을 티켓 20의 메모에 적었다. 화면의 문구를 짓는 티켓이 받는다.
+
+남긴 것:
+
+- (표준, Nit) 서버와 worker에 "판정 모델이 없으면 `None`"이 한 줄씩 겹친다. 두 줄뿐이라 함수로 뽑지 않는다.
+- (표준) `CONTEXT.md`의 "_Avoid_: 지문"은 도구 정의의 해시에 관한 항목이고, 이 기능의 명세가 이미 "지문"을 쓴다.
+
+반영하며 새로 쓴 사실 문장(PR 직전 리뷰에 밀 주장):
+
+- `_rules` 독스트링: "공통 표의 `서버:` 줄은 서버가 매니페스트의 `mcp`(`servers`)에 있어야 걸린다. 맨 도구 이름 줄은 연결 전에는 그 도구가 있는지 몰라 모두 넣고, 매니페스트를 읽지 못하면 공통 줄을 모두 넣는다. 에이전트 표는 연결에 없는 것을 적은 줄이 실행을 실패시키므로 모두 넣고, 그래서 두 표를 가른다."
+- 모듈 독스트링: "규칙 파일은 없으면 빈 규칙이라 `UNREADABLE`이 아니다."
+- 고정 해시 시험의 독스트링: "빨갛다면 지문의 모양이 바뀐 것이고, 그러면 이미 끝난 평가를 다시 돌릴 때 설정이 바뀐 것으로 읽힌다. 매니페스트에 기본값이 있는 칸을 더하는 것으로는 바뀌지 않아야 한다."
+
+반영 뒤에 돌린 것: 관련 시험 411개, pyright, lint-imports, ruff, 규칙 두 개의 카나리아(각 4/4), 관리 화면 e2e(21개)가 초록이다. 전체 검사는 커밋의 pre-commit에 맡긴다.
+
+첫 커밋 시도는 pre-commit의 검사가 모두 통과하고도 종료 코드 1이었다. `.git/hooks`에 `pre-commit`과 똑같은 `pre-commit.legacy`가 깔려 `installed in migration mode`가 났다. 대기열 `concurrent-hook-install-leaves-legacy-hook`이 적은 것과 같은 일이고, 이번에도 훅 파일의 시각이 카나리아가 `claude -p` 둘을 동시에 띄운 무렵이었다(원인은 다시 만들어 보지 않았다). `uv run pre-commit install -f --hook-type pre-commit --hook-type commit-msg`로 다시 깔고 커밋했다.
+

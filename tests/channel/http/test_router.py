@@ -1971,6 +1971,7 @@ EXISTING_COMPONENTS = frozenset(
         "ErrorEnvelope",
         "Evaluation",
         "EvaluationAttemptRow",
+        "EvaluationChangedCount",
         "EvaluationConditions",
         "EvaluationConsistency",
         "EvaluationDeniedTool",

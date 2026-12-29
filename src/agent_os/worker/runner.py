@@ -30,6 +30,7 @@ from agent_os.core.ports import (
 from agent_os.core.run import Deny, resume, run
 from agent_os.evaluation.checks import check_phrases, check_tools
 from agent_os.evaluation.content import EvaluationItem, EvaluationSetSettings, replace_unstorable
+from agent_os.evaluation.fingerprint import judge_fingerprint, settings_fingerprint
 from agent_os.evaluation.measures import measure
 from agent_os.evaluation.ports import EvaluationTraces
 from agent_os.evaluation.reading import read_attempt
@@ -228,8 +229,11 @@ class Worker:
     ) -> None:
         earlier = [one.attempt for one in attempts if (one.item_id, one.round) == slot.key]
         run_id = self._clock.new_run_id()
-        attempt = _new_attempt(
-            evaluation, slot, max(earlier, default=0) + 1, run_id, self._clock.now()
+        attempt = replace(
+            _new_attempt(evaluation, slot, max(earlier, default=0) + 1, run_id, self._clock.now()),
+            settings_fingerprint=settings_fingerprint(
+                self._plugins, PluginName(evaluation.agent), PluginName(evaluation.model)
+            ),
         )
         async with self._evaluations.transaction() as work:
             await work.add_attempt(attempt)
@@ -251,9 +255,17 @@ class Worker:
         item: EvaluationItem,
         attempt: StoredAttempt,
     ) -> None:
-        """답 하나의 판정을 받아 시도에 적는다. 판정을 부른 바퀴를 먼저 적어, 도중에 멈춰도 같은
-        바퀴에서 다시 부르지 않는다. 판정에 쓴 토큰과 시간은 앞의 것에 더한다."""
-        judging = replace(attempt, judge_pass=evaluation.pass_number, unjudged_reason=None)
+        """답 하나의 판정을 받아 시도에 적는다. 판정 모델의 지문과 판정을 부른 바퀴를 먼저 적어,
+        도중에 멈춰도 같은 바퀴에서 다시 부르지 않는다. 판정에 쓴 토큰과 시간은 앞의 것에 더한다."""
+        judge = evaluation.judge_model
+        judging = replace(
+            attempt,
+            judge_pass=evaluation.pass_number,
+            unjudged_reason=None,
+            judge_fingerprint=(
+                None if judge is None else judge_fingerprint(self._plugins, PluginName(judge))
+            ),
+        )
         async with self._evaluations.transaction() as work:
             await work.replace_attempt(judging)
         judgment = await self._judge.judge(
