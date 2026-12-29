@@ -165,4 +165,69 @@ open-session을 부른다 2026-12-28T16:20:45Z
 
 - 워크트리에 EnterWorktree(path)로 들어갔다. `origin/dev`는 `b496edf6` 그대로라 합칠 것이 없었다.
 - 관리 화면 e2e(`pnpm -C web/apps/admin exec playwright test`)가 21 passed(1.8분, 출력)였다. 이 티켓이 `openapi.json`과 api-client 생성물을 바꿔서 돌렸다.
-- 티켓을 `done`으로 바꾸고 체크 14칸을 채웠다. `tools/plan_table.py`를 돌려도 `.scratch/plan.md`는 바뀌지 않았다.
+- 티켓을 `done`으로 바꾸고 체크 14칸을 채웠다. `tools/plan_table.py`를 돌려도 `.scratch/plan.md`는 바뀌지 않았다. 커밋은 `d1244594`(문서만의 검사 141초, 출력)다.
+- 백그라운드 보안 리뷰가 `content.py`의 도구 이름 겹침 검사 한 곳을 짚었다(MEDIUM). 부르면 안 되는 이름마다 `required` 튜플을 처음부터 훑어 이름 수의 곱만큼 견준다(코드를 읽었다. 시간은 재지 않았다). `required`를 집합으로 만들어 견주게 고쳤고, 변이 표의 원문 한 줄을 맞췄다. 거절하는 내용은 같다.
+  - 함께 권한 `max_length`는 계약 변경이고 명세에 없어 넣지 않았다. 검사 순서 바꾸기는 항목마다의 검사가 모두 선형이 되면 필요가 없어 두었다.
+- 고친 뒤 `ruff check`, `ruff format --check`, `pyright src/agent_os/evaluation/content.py`(0 errors), `tools/mutate.py --check`(7개 모두 원문 한 번)가 통과했다(명령 출력). **시험과 커밋은 돌리지 않았다.**
+- [PR #809](https://github.com/njh6803/agent-os/pull/809)를 열었다(base dev). 본문 "남긴 위험"에 위 고침이 다음 커밋에 실린다고 적었다. PR 본문은 `C:\Users\User\AppData\Local\Temp\claude\s\226942982226\scratchpad\pr-06-body.md`(저장소 밖). CodeRabbit 요청 코멘트는 남기지 않았다.
+- 중재 세션은 이 고침 몫의 차례를 11:00 안팎으로 봤다(2026-12-29 04:50쯤 받은 답). 다른 리뷰 지적이 더 나오면 이 커밋 하나에 묶어 달라고 했다.
+- 이 세션의 제목: `feature/06-tool-and-phrase-checks-and-rounds`.
+
+## 인계 지시문 (PR 연 뒤)
+
+```
+다음 작업: .scratch/answer-eval/issues/06-tool-and-phrase-checks-and-rounds.md. 도구 호출 검사와 글귀 검사와 반복 횟수
+다음 단계: PR 반영·병합
+어디서: 새 세션. git worktree list에서 그 브랜치가 체크아웃된 자리를 찾아 워크트리면 EnterWorktree(path)로 들어가고 주 체크아웃이면 거기서 잇는다
+시작 프롬프트: /implement .scratch/answer-eval/issues/06-tool-and-phrase-checks-and-rounds.md
+브랜치: feature/06-tool-and-phrase-checks-and-rounds
+모델: Sonnet 5.6 / high. 2의 잇는 지시문
+읽을 것: docs/journal/2026-12-28-1532-tool-and-phrase-checks-and-rounds.md
+이어받을 상태: 인계: PR 연 뒤. PR #809를 열었고 merge.md 2(봇 회차)부터 한다(첫 @coderabbitai review 코멘트도). 워크트리에 커밋하지 않은 보안 고침(content.py의 도구 이름 겹침 검사, 변이 표 한 줄, 일지)이 있고 그 커밋을 푸시하기 전에는 병합하지 않는다. 무거운 실행(커밋 포함)은 local_617377f8-ccf1-44d9-96f4-1f02ffebb2a0 에 "슬롯 요청"을 보내 신호를 받고 돌린 뒤 "슬롯 반납"을 보낸다. 이 고침 몫은 11:00 안팎이라고 답을 받았고 신호가 넘긴 세션으로 가니 새 세션이 다시 요청한다. 일지 docs/journal/2026-12-28-1532-tool-and-phrase-checks-and-rounds.md
+확인할 선행 조건: 없음
+이번 요청 범위: PR과 병합까지
+```
+
+open-session을 부른다 2026-12-28T19:53:31Z
+
+## PR 반영을 이어받은 세션 (2026-12-29)
+
+사용자 프롬프트는 위 "인계 지시문 (PR 연 뒤)" 절의 열 줄이 `implement` 스킬을 읽으라는 첫 줄 뒤에 그대로 온 것 하나다.
+
+- claude-review의 첫 회차는 Minor 2건, Nit 2건이었다(PR 코멘트). CodeRabbit은 리뷰를 건너뛰어 요청 코멘트를 푸시 뒤에 남긴다.
+  - Minor(도구 이름 겹침 검사의 비교 비용): 위에서 고친 것을 이 커밋에 싣는다.
+  - Minor(`CONTEXT.md`에 "한결같음"이 없다): `domain-modeling` 스킬을 불러 용어를 더했다. 풀이의 근거는 명세 "셈"이다.
+  - Nit(`ExpectedTools`와 `ExpectedPhrases`의 칸이 같다): 남긴다. 계약의 이름과 설명이 검사마다 다르다.
+  - Nit(`model_dump()`로 풀었다가 다시 검증한다): 남긴다. 셀프 리뷰에서 같은 것을 이미 판단했다.
+- 로컬 모델 시험(`-m llm_local`)은 필요하지 않다. 이 브랜치가 바꾼 파일에 병합 조건의 범위(`operations.md` LLM 테스트) 경로가 없다(`git diff --name-only origin/dev...HEAD`).
+
+- 헤드 `d1244594`의 CI에서 `python` 잡이 제한 25분을 넘겨 취소돼 `verify`가 빨갰다(check run 주석 "The job has exceeded the maximum execution time of 25m0s", pytest 단계는 19:54:32Z부터 23.7분). 시험 실패가 아니다. 다음 푸시에서 CI가 다시 돈다. 잡을 둘로 나누는 [PR #807](https://github.com/njh6803/agent-os/pull/807)이 열려 있다.
+- CodeRabbit의 첫 요청은 무료 리뷰 한도에 걸렸다(요약 코멘트 "Next included review available in 58 minutes", 20:01:16Z에 고쳐진 코멘트). 그 시간이 지난 뒤 다시 요청한다.
+
+- CodeRabbit의 첫 회차(2026-12-28 21:13Z, `gh api .../pulls/809/comments`)는 Major 1건, Minor 1건이었다.
+  - Major(`content.py` 겹침 검사의 비교 비용): 위의 보안 고침과 같다. CodeRabbit 코멘트 본문은 목록마다 2만 개에서 6.21초가 걸렸다고 적었다(그 봇의 글이고 이 세션은 확인하지 않았다).
+  - Minor(`tool_phrase_mutations.toml`의 대소문자 변이 표지가 시험 ID다): 고쳤다. 실패 출력의 인자 줄 `answer = 'VPN 을 쓴다'`를 표지로 골랐고 `tools/mutate.py ... 2`와 `... 7`이 "기대대로"였다(2026-12-29, 출력). 먼저 `-vv`의 실제 결과 줄(`+ PhraseCheckResult(…)`)을 골랐다가 `tools/mutate.py --staged`가 호출 한 토막 꼴이라며 거절해(대기열 579) 바꿨다.
+- 차례를 받고 `origin/dev`(`f57c0424`)를 새로 받아 합쳤다. 겹친 것은 아직 커밋하지 않은 대기열 한 줄(`merge-md-read-whole-for-ticket-merge`의 승인 줄)뿐이었다. dev가 26회차를 먼저 적어, 그 줄을 되돌리고 합친 뒤 이 세션의 것을 27회차로 다시 적었다. 충돌은 나지 않았다.
+- 리뷰 반영의 첫 커밋은 pre-commit의 pytest에서 `tests/tools/test_rerun_runner.py::test_다른_판의_확인을_쥐고_돌던_동안에도_첫_인계에서_멈춘다` 하나가 실패해 막혔다(10994 통과, 1 실패). 그 시험 파일만 돌리면 63개가 모두 통과했다. 대기열 `rerun-runner-handoff-stop-test-flaky` 2회차로 적고 한 번 더 시도했다.
+
+## 회고
+
+후보 9개: 승인 4, 기각 3, 일지에만 2, 넘김 0.
+
+| 후보 | 판정 | 근거 |
+|---|---|---|
+| 새 개념 "한결같음"을 계약에 넣고 용어집에 올리지 않았다 | 승인(회차) | 구현 때 실리는 지침(`CLAUDE.md` 지도의 `CONTEXT.md` 줄)을 어겨 claude-review가 잡았다. 새 항목 `new-contract-concept-left-out-of-glossary` 1회차 |
+| 티켓 PR 병합에서 `merge.md`를 통째로 읽었다 | 승인(회차) | 열린 항목이 처방한 사건이다. `merge-md-read-whole-for-ticket-merge` 27회차 |
+| 봇 코멘트를 `gh pr view --json comments`로 요약까지 통째로 읽었다 | 승인(회차) | 열린 항목이 처방한 사건이다. `coderabbit-summary-read-whole` 8회차 |
+| 변이 표지를 매개변수 ID가 붙은 시험 이름으로 골랐고 `--check`가 지나쳤다 | 승인(회차) | 규칙(`probes.md` 첫 항목)을 어겨 CodeRabbit이 잡았다. 새 항목 `mutation-marker-parametrized-id-passes-echo-check`, `0502`의 6회차 |
+| 첫 커밋이 `test_router.py`의 스키마 이름 명부 때문에 실패해 16분짜리 전체 검사를 한 번 더 돌렸다 | 기각 | 이미 있는 시험이 pre-commit에서 막았다 |
+| `admin.md` 카나리아의 첫 실행이 모두 "없음"이었다 | 기각 | 카나리아가 그 자리에서 알렸다 |
+| 도구 이름 겹침 검사가 튜플을 되풀이해 훑었다 | 기각 | 리뷰 두 곳이 제 몫으로 잡았고, 기계 검사로 옮기기 어렵고 새 판단 기준도 아니다 |
+| `tests/core/test_run.py`의 0.5초 기한 시험이 부하에서 한 번 빨갰다 | 일지에만 | 받아들여 닫은 종류(대기열 0306) |
+| CI의 `python` 잡이 25분 제한을 넘겨 취소됐다 | 일지에만 | 열린 항목 `ci-python-job-timeout-again`이 다루고, PR #807이 그 파일까지 고치는 중이라 겹쳐 고치지 않는다 |
+
+## 다음
+
+- answer-eval 06은 이 PR이 병합되면 남은 일이 없다.
+- 06이 병합되면 07(`.scratch/answer-eval/issues/07-out-of-scope-and-calc-sets-in-the-bundle.md`)의 막힘이 풀린다. 07이 기다리던 05는 [PR #810](https://github.com/njh6803/agent-os/pull/810)으로 병합됐다. 09와 10은 08을 기다린다.
+- 08은 [PR #812](https://github.com/njh6803/agent-os/pull/812)가, 13은 [PR #804](https://github.com/njh6803/agent-os/pull/804)가 열려 있다. 둘 다 이 PR과 `openapi.json`, api-client 생성물, `admin/evaluations.py`를 함께 고치므로, 뒤에 병합하는 쪽이 dev를 합치고 생성물을 다시 뽑는다.

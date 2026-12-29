@@ -17,7 +17,7 @@ new = '''    called = {call.tool for call in calls if call.ok}'''
 name = "답과 글귀의 대소문자를 가르지 않는다"
 tests = ["tests/evaluation/test_checks.py"]
 expect = "red"
-expect_output = ["test_글귀_검사는_출처_줄과_똑같이_맞춘_답에_글귀가_들었는지_본다[대소문자]"]
+expect_output = ["answer = 'VPN 을 쓴다'"]
 
 [[mutation.edit]]
 file = "src/agent_os/evaluation/plain_text.py"
@@ -76,5 +76,5 @@ expect_output = ["At index 0 diff: (3, 'id') != (3, 'tools.forbidden.0')"]
 
 [[mutation.edit]]
 file = "src/agent_os/evaluation/content.py"
-old = '''        if name in item.tools.required:'''
+old = '''        if name in required:'''
 new = '''        if name in ():'''

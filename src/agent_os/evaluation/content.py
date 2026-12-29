@@ -135,8 +135,9 @@ def item_problems(item: EvaluationItem) -> list[Problem]:
         # 견줄 때 공백을 지우므로 공백뿐인 구절은 어느 글에나 든 것으로 세어진다
         if not "".join(evidence.passage.split()):
             found.append(Problem(("evidence", index, "passage"), "공백을 지우면 빈 구절이다"))
+    required = set(item.tools.required)
     for index, name in enumerate(item.tools.forbidden):
-        if name in item.tools.required:
+        if name in required:
             found.append(Problem(("tools", "forbidden", index), "required 에도 있는 도구다"))
     return [*found, *_phrase_problems(item.phrases)]
 
