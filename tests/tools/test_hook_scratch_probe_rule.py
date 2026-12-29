@@ -546,11 +546,23 @@ def test_블록_안_클래스_몸통의_단언은_블록의_단언이다() -> No
     assert unguarded_mark_lines(_block(*body)) == []
 
 
-def test_measured_가_표지이거나_다른_이름의_mark_면_지나간다() -> None:
-    assert unguarded_mark_lines(_block("current.mark(measured=seen)")) == []
-    assert unguarded_mark_lines(_block("current.mark(measured=False)")) == []
-    assert unguarded_mark_lines(_block("other.mark(measured=True)")) == []
-    assert unguarded_mark_lines(_block("current.note(measured=True)")) == []
+@pytest.mark.parametrize(
+    "call",
+    [
+        "current.mark(measured=seen)",
+        "current.mark(measured=False)",
+        "other.mark(measured=True)",
+        "current.note(measured=True)",
+    ],
+    ids=["seen", "false", "other-name", "note"],
+)
+def test_measured_가_표지이거나_다른_이름의_mark_면_지나간다(call: str) -> None:
+    assert unguarded_mark_lines(_block(call)) == []
+
+
+def test_긴_식이_든_회차_블록도_재귀_한도에_걸리지_않고_짚는다() -> None:
+    body = ("total = " + " + ".join(["a"] * 2000), "current.mark(measured=True)")
+    assert unguarded_mark_lines(_block(*body)) == [5]
 
 
 def test_못_보는_것_조건이_있어도_느슨한_표지는_지나간다() -> None:

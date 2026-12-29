@@ -253,11 +253,16 @@ def rounds_context_for(
 
 def _nodes(node: ast.AST) -> Iterator[ast.AST]:
     """`node` 와 그 아래 노드. 안에서 만든 함수·람다의 몸통은 지금 돌지 않아 들지 않는다(클래스의
-    몸통은 정의할 때 돌아 든다)."""
-    yield node
-    for child in ast.iter_child_nodes(node):
-        if not isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)):
-            yield from _nodes(child)
+    몸통은 정의할 때 돌아 든다). 긴 식이 파이썬의 재귀 한도를 넘지 않게 스택으로 훑는다."""
+    stack = [node]
+    while stack:
+        current = stack.pop()
+        yield current
+        stack.extend(
+            child
+            for child in ast.iter_child_nodes(current)
+            if not isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda))
+        )
 
 
 def _leaves(

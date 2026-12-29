@@ -349,8 +349,8 @@ expect = "red"
 expect_output = ["FAILED tests/tools/test_hook_scratch_probe_rule.py::test_블록_안_클래스_몸통의_단언은_블록의_단언이다"]
 [[mutation.edit]]
 file = "tools/hook_scratch_probe_rule.py"
-old = '''(ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)):'''
-new = '''(ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.Lambda)):'''
+old = '''(ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda))'''
+new = '''(ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.Lambda))'''
 
 [[mutation]]
 name = "앞에서 빠지는 갈래를 보지 않는다"
@@ -390,16 +390,14 @@ expect = "red"
 expect_output = ["FAILED tests/tools/test_hook_scratch_probe_rule.py::test_안에서_정의한_함수의_단언은_블록의_단언이_아니다"]
 [[mutation.edit]]
 file = "tools/hook_scratch_probe_rule.py"
-old = '''            yield from _nodes(child)'''
-new = '''            yield from _nodes(child)
-        else:
-            yield from ast.walk(child)'''
+old = '''            if not isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda))'''
+new = '''            if isinstance(child, ast.AST)'''
 
 [[mutation]]
 name = "measured 의 값을 보지 않는다"
 tests = ["tests/tools/test_hook_scratch_probe_rule.py"]
 expect = "red"
-expect_output = ["FAILED tests/tools/test_hook_scratch_probe_rule.py::test_measured_가_표지이거나_다른_이름의_mark_면_지나간다"]
+expect_output = ["FAILED tests/tools/test_hook_scratch_probe_rule.py::test_measured_가_표지이거나_다른_이름의_mark_면_지나간다[false]"]
 [[mutation.edit]]
 file = "tools/hook_scratch_probe_rule.py"
 old = '''            and keyword.value.value is True'''
@@ -409,7 +407,7 @@ new = '''            and keyword.value.value is not None'''
 name = "mark 를 받는 이름을 보지 않는다"
 tests = ["tests/tools/test_hook_scratch_probe_rule.py"]
 expect = "red"
-expect_output = ["FAILED tests/tools/test_hook_scratch_probe_rule.py::test_measured_가_표지이거나_다른_이름의_mark_면_지나간다"]
+expect_output = ["FAILED tests/tools/test_hook_scratch_probe_rule.py::test_measured_가_표지이거나_다른_이름의_mark_면_지나간다[other-name]"]
 [[mutation.edit]]
 file = "tools/hook_scratch_probe_rule.py"
 old = '''        and call.func.value.id == name'''
