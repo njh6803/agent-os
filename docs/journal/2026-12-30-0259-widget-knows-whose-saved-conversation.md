@@ -63,4 +63,21 @@
 - `pnpm -C web visual:widget`: 112개 통과.
 - 위 검증 뒤에 `origin/dev`를 `0066b55f`까지 빨리 감기로 들였다. 들어온 변경은 하네스와 문서뿐이다(`git diff --name-only`로 봤다). `tools/sibling_overlap.py`는 겹침 없음을 냈다.
 
-첫 커밋은 pre-commit의 변이 표 검사에서 막혔다. 다른 검사는 모두 통과했다(`parallel-checks` 980초, pytest와 `web-verify` 포함). 코드를 고친 뒤 옛 변이 표를 `tools/mutate.py --check`로 보지 않아, 표 넷의 변이 여섯이 원문을 잃은 것을 커밋에서야 알았다. 여섯을 새 코드에 맞춰 고치고 그 여섯만 돌려 모두 기대대로 빨강을 봤다.
+첫 커밋은 pre-commit의 변이 표 검사에서 막혔다. 다른 검사는 모두 통과했다(`parallel-checks` 980초, pytest와 `web-verify` 포함). 코드를 고친 뒤 옛 변이 표를 `tools/mutate.py --check`로 보지 않아, 표 넷의 변이 여섯이 원문을 잃은 것을 커밋에서야 알았다. 여섯을 새 코드에 맞춰 고치고 그 여섯만 돌려 모두 기대대로 빨강을 봤다. 두 번째 커밋 `2a0983bd`는 pre-commit을 모두 통과했다.
+
+## 인계 (커밋 뒤)
+
+세션 컨텍스트가 인계 문턱을 넘어 `next-session` `handoff.md`대로 새 클라우드 세션에 넘긴다. 넘길 때의 세션 제목은 `feature/04-widget-knows-whose-saved-conversation`이었다. 아직 답을 받지 못한 질문은 없고, 사용자의 PC에는 붙어 있지 않았다.
+
+남은 일:
+
+- 실제 모델 e2e `-m llm_widget`은 아직 치지 않았다. 이 컨테이너에는 환경 변수 `ANTHROPIC_API_KEY`가 없다. `.env`는 열어 보지 않았다(그 파일을 함께 보던 명령이 거부됐다).
+- 티켓의 수용 기준 칸을 채우고 `Status`를 `done`으로 바꾼 뒤 `tools/plan_table.py`를 돌려 같은 커밋에 싣는다. "검증 명령이 모두 초록이다" 칸은 코드 커밋이 통과했으므로 그 커밋에서 표시할 수 있다(`-m llm_widget`을 못 돌렸으면 그 사정을 적는다).
+- `dev`로 PR을 열고(PR 템플릿), PR 직전 리뷰(`coderabbit-review`가 돌지 못하면 `bug-perf-review`와 `/security-review`)를 돌린다.
+- 병합은 사용자에게 먼저 묻는다.
+
+PR 본문에 적을 것(스크래치패드에 써 둔 초안의 요지):
+
+- 왜: 로그아웃해도 `sub`이 바뀌지 않는 사이트에서 로그인해 나눈 대화가 남을 수 있었다. 로그인 창은 저장한 대화의 사본을 받을 수 있어(프로브 `login_window_copy`) 여는 순간에만 치운다. `noopener`로 여는 길은 창이 닫혔는지 알 수 없게 해 택하지 않았다.
+- 남긴 위험: 저장 형식의 판이 올라 새로 고친 탭은 저장한 대화를 한 번 잃는다. WebKit에서는 드물게 사본이 남는다. 대화를 비우는 동작이 늘면 `useConversation.ts`의 `begin`에도 더해야 한다.
+- 계약 영향과 올릴 때 운영자가 손댈 것: 없음.
