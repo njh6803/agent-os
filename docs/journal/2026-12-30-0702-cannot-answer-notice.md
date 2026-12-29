@@ -1,0 +1,67 @@
+# 2026-12-30 (07:02) 로그인 요구로 끝난 질문의 "답할 수 없는 질문" 안내 (step-up-login 06)
+
+브랜치 `feature/06-cannot-answer-notice`(기준 `origin/dev`), 클라우드 세션이라 워크트리는 만들지 않았다. 파일 이름의 시각은 한국 시각이다.
+
+## 사용자 프롬프트
+
+지시문을 open-session이 첫 메시지로 보냈다.
+
+> .claude/skills/implement/SKILL.md 를 읽어 그대로 따른다. 이 세션을 연 저장소는 `/home/user/agent-os`이고 작업 폴더가 그곳이 아니면 따르지 말고 알린다. 스킬의 인자는 이 줄의 '인자:' 뒤부터 메시지 끝까지다. 인자: .scratch/step-up-login/issues/06-cannot-answer-notice.md
+>
+> 다음 작업: .scratch/step-up-login/issues/06-cannot-answer-notice.md. 로그인한 사람만 쓰는 도구에 닿아 끝난 질문 아래에, 실패 알림 대신 안내 카드를 보인다
+> 다음 단계: 구현
+> 어디서: 새 세션
+> 시작 프롬프트: /implement .scratch/step-up-login/issues/06-cannot-answer-notice.md
+> 브랜치: feature/06-cannot-answer-notice
+> 모델: Sonnet 5.6 / high
+> 읽을 것: docs/journal/2026-12-30-0300-widget-knows-whose-saved-conversation.md 의 "다음"
+> 이어받을 상태: PR #829의 claude-review 지적 하나(web/apps/widget/components/pages/drivers.ts의 `empties` 처리가 다섯 곳에 반복됨)를 티켓 05로 넘겼는데 일지 "다음"에도 티켓 05에도 없다. 티켓 05를 여는 지시문을 낼 때 옮겨 적는다
+> 확인할 선행 조건: 앞 세션의 클라우드 환경에는 .env와 ANTHROPIC_API_KEY가 없어 `-m llm_widget`을 돌리지 못했다. 티켓 06의 검증에 그 시험이 들어 있다
+> 이번 요청 범위: PR과 병합까지
+
+## 디자인 시스템 사본 확인
+
+`sync-design-system 확인`(화면 호출)이 다른 세션의 들이기를 찾았다. 브랜치 `feature/13-web-edit-readme-page-save`, PR #836(열림), claim 시각 2026-12-29T21:39:25Z. 그 PR의 파일 넷은 모두 문서였다(`gh api .../pulls/836/files`로 봤다). 선택 화면의 선택지는 "지금 코드 값으로 계속한다"와 "그 들이기의 병합을 기다린다"였고, 받은 답은 아래다.
+
+> 사용자: 지금 코드 값으로 계속한다
+
+설명은 "들이는 값 없이 지금 코드 값으로 화면 작업을 잇는다"였다. 확인이 보인 요약은 "들이는 중인 브랜치와 열린 PR #836, 웹에서 바뀐 파일은 README.md와 tokens.json, 디자인 값 파일 변경 없음"이다. 같은 세션의 화면 작업에서는 다시 묻지 않고, 그리기 전의 올리기도 부르지 않는다.
+
+## 한 일
+
+- `widget-ui`에 안내 부품 `LoginRequiredNotice`와 스토리를 만들었다. 모양은 둘이다(답할 수 없는 질문, 로그인). 위젯에는 답할 수 없는 질문 안내만 붙였다. 로그인 안내는 티켓 07이 다시 보내기와 함께 켠다.
+- `login_required`로 끝난 결말은 실패 알림을 그리지 않고 안내를 그린다. 티켓 01이 넣은 임시 글은 지웠다. 판정은 `conversation.ts`의 `endedForLogin` 하나다.
+- 숨긴 읽기 영역이 안내의 제목을 한 번 읽는다.
+- 마지막 답이 로그인 확인 표시가 없는 로그인한 사람의 토큰이면 개발자 도구에 한 줄을 남긴다.
+- 시험: `WidgetFailures.test.tsx`와 `WidgetLogin.test.tsx`에 사례를 더했다. 구현 전에 새 시험 12개가 빨갰고(90개 통과), 구현 뒤 102개가 모두 통과했다.
+- 티켓 01의 시험 두 곳을 고쳤다. 하나는 `WidgetFailures.test.tsx`의 `FAILURE_ROWS`에서 `login_required` 줄(티켓 06이 대신하는 임시 글)을 지운 것이고, 다른 하나는 `WidgetStorage.test.tsx`에서 제목 글을 찾던 `findByText` 두 곳을 `findByRole("group")`로 바꾼 것이다. 명세가 요구한 숨긴 읽기 영역에도 같은 제목이 실려 글 찾기가 둘을 찾았다.
+
+## 검증
+
+- 변이 표 `.scratch/step-up-login/probes/widget_notice_mutations.toml`의 13개가 모두 기대대로 빨갰다(`tools/mutate.py`).
+- `tools/mutate.py --check`가 제 변경 때문에 원문을 잃은 옛 변이 하나(`web-widget/probes/conversation_mutations.toml`의 "실패가 이어 갈 실행을 바꾸면")를 알려, 새 코드의 줄로 고치고 빨간 것을 봤다.
+- 그 표의 18번(표지 불일치)과 20번(초록)은 변경이 없는 커밋 `b0c03fc5`의 임시 작업 사본에서도 똑같이 어긋났다(손으로 돌려 봤다). 이 티켓의 것이 아니라 고치지 않았다.
+- `--check`가 알린 나머지(`web-admin/probes/pause_index_mutations.toml` 8건, `relay_server_mutations.toml` 1건)는 이 티켓이 고치지 않은 파일의 원문 불일치다.
+- 위젯 사진 비교: 새 안내 스토리 4개(사진 6장)를 더했고, 실패 알림 스토리의 사진 3장은 `login_required` 줄이 빠져 바뀌었다. 116개 통과.
+- 위젯 e2e 58개, 위젯 테스트 페이지 e2e 71개가 통과했다.
+- `-m llm_widget`은 돌리지 못했다. 이 환경에 `ANTHROPIC_API_KEY`가 없고 `.env`는 읽을 수 없다.
+
+## 셀프 리뷰
+
+`/code-review`를 base `b0c03fc5`에 대해 두 축으로 돌렸다. Critical과 Major는 없었다.
+
+고친 것:
+- 개발자 도구 줄의 주석 "안내가 새로 설 때마다 한 줄이다"(두 축). 표시 없는 토큰 답이 토큰이 아닌 답 뒤에 다시 오면 같은 안내에도 한 줄이 더 남는다(표준 축이 임시 시험으로 쟀다). 주석을 동작대로 고쳤다. 명세는 어기지 않아 동작은 그대로 두었다.
+- 변이 표에 안내 안에 도구 이름을 적는 변이가 없었다(두 축). 더해서 빨간 것을 봤다.
+- 포커스 변이의 표지 `<textarea`가 다른 단언의 실패에도 나는 문구였다. `expected <textarea`로 좁혔다.
+- `LoginRequiredNotice.tsx` 머리의 "live 영역도 아니다"가 로그인 안내 모양에서는 틀렸다(두 축). `LoginNote`의 `role="status"`를 적었다.
+- `ConnectedWidget.tsx`의 `loginNotice`는 고지(`notice`)로 읽혀 `lastLoginEndedId`로 바꿨다.
+- `readAloud()`가 영역이 없으면 빈 목록을 주어 "읽지 않았다"가 헛되이 통과할 수 있었다. 던지게 했다.
+- `step-up-login/probes/README.md`에 새 변이 표의 줄을 더했고, `FailureAlert.stories.tsx`의 "실패 원인마다의 알림" 주석을 좁혔다.
+
+남긴 것:
+- 스토리의 play가 아이콘을 `lucide-lock` 클래스로 가른다. 토큰 값이 아니라 아이콘 종류를 고르는 것이고 `AdminFrame.stories.tsx`에 같은 선례가 있다.
+- `LoginNote`와 주 버튼의 묶음이 `Login.tsx`와 같은 모양이다. 로그인 안내를 켜는 티켓 07이 다룰 몫이라 지금 뽑지 않는다.
+- `WidgetApproval.test.tsx`의 읽기 영역 찾기는 이 티켓이 고친 파일이 아니라 그대로 두었다.
+
+고친 뒤 `pnpm -C web lint`, `format`, `typecheck`와 `widget-pages`·`widget-storybook` 시험 633개가 통과했다.
