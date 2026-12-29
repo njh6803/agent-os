@@ -16,6 +16,12 @@ next-session이 낸 지시문을 붙여 넣은 메시지 하나다.
 
 이 말에 따라 병합 뒤 다음 일이 harness 티켓이나 대기열 항목이면 세션을 열지 않고 지시문만 보고에 남긴다.
 
+커밋 차례를 기다리는 동안 이 세션에 사용자가 직접 친 말이다.
+
+> 사용자: 병합 후에는 새 세션은 열지마.
+
+앞의 말보다 넓다. 병합 뒤에는 기능 티켓을 포함해 어떤 세션도 열지 않고 지시문만 보고에 남긴다.
+
 ## 한 일
 
 - `.claude/skills/next-session/release.md`를 새로 만들어 "출시 PR", "판 내기를 기다린다", "운영에서 개발로 합치기" 절과 출시 PR에만 드는 "보호 설정" 문단을 옮겼다. `merge.md`에는 병합 전, 병합 방법(종류별 표), 워크트리에서 병합할 때가 남았다.
@@ -124,3 +130,42 @@ PR 직전 리뷰에 밀 주장(반영하며 새로 쓴 문장): `SKILL.md` 표�
 ```
 
 open-session을 부른다 2026-12-29T10:42:00Z
+
+## 인계 (커밋 뒤, 2026-12-29)
+
+셀프 리뷰부터 이어받은 세션이 커밋까지 마치고 컨텍스트가 인계 문턱을 넘어 넘긴다. 이 세션의 제목은 `chore/merge-md-split-release-path`였다.
+
+- 커밋: `6e6173b4`. pre-commit의 ruff 둘, `tools/run_checks.py`의 검사 전부(pytest, pyright 둘, lint-imports, web-verify 등)와 뒤의 검사가 모두 Passed였다. `-m llm` 계열, e2e, 사진 비교는 계기가 없어 돌리지 않았다. 첫 시도의 pytest 1개 실패는 위 "첫 커밋 시도" 절이다.
+- 중재 세션에 "슬롯 반납"을 보냈다. 뒤에 커밋이 더 필요하면 다시 "슬롯 요청"을 보낸다.
+- 남은 것: PR 본문의 `@@CHECKLIST@@` 채우기(초안 `C:\Users\User\AppData\Local\Temp\claude\s\708625659413\scratchpad\pr-body.md`. 지워졌으면 `.github/PULL_REQUEST_TEMPLATE.md`로 다시 쓴다), 푸시, PR(`--base dev`), 봇 리뷰, CI, 병합.
+- `release.md` 12,511자와 `merge.md` 11,362자는 커밋한 판의 값이다.
+- 회고 때 볼 것: 부하에서 실패한 시간 제한 시험(`test_닿지_못하면_다시_시도한다는_알림과_닿지_못했다는_글로_1로_끝난다`). `.scratch/retro-queue/`를 `give_up_quickly`와 시험 이름으로 찾았고 항목이 없었다.
+- 사용자가 다른 세션을 거쳐 전한 말(2026-12-29 19:29 기준): 맡은 일은 병합까지 하고 새 정비 작업은 열지 않는다. 병합 뒤 다음 일이 harness 티켓이나 대기열 항목이면 세션을 열지 말고 지시문만 보고에 남긴다. 기능 티켓을 여는 것은 대상이 아니다.
+
+인계 지시문:
+
+```
+다음 작업: .scratch/harness/issues/merge-md-split-release-path.md. merge.md를 티켓 PR의 병합 길과 출시·핫픽스의 길 두 파일로 가른다
+다음 단계: 구현
+어디서: 새 세션. git worktree list에서 그 브랜치가 체크아웃된 자리를 찾아 워크트리면 EnterWorktree(path)로 들어가고 주 체크아웃이면 거기서 잇는다
+시작 프롬프트: 대기열 merge-md-read-whole-for-ticket-merge을 티켓 .scratch/harness/issues/merge-md-split-release-path.md로 쓰고 한다
+브랜치: chore/merge-md-split-release-path
+모델: Sonnet 5.6 / high. 2의 잇는 지시문
+읽을 것: docs/journal/2026-12-29-1933-merge-md-split-release-path.md의 "인계 (커밋 뒤" 절
+이어받을 상태: 인계: 커밋 뒤. 커밋 6e6173b4까지 마쳤고 아직 푸시하지 않았다. PR이 없다. 푸시, PR(base dev), 봇 리뷰, 병합이 남았다. 이 세션이 일지에 더한 절은 커밋하지 않았으니 다음 커밋에 싣는다. 커밋과 pytest는 세션 local_617377f8-ccf1-44d9-96f4-1f02ffebb2a0에 "슬롯 요청"을 보내 차례를 받고 끝나면 "슬롯 반납". 비용·병합 승인은 아니다. 병합 뒤 다음 일이 harness 티켓이나 대기열 항목이면 세션을 열지 말고 지시문만 보고에 남긴다(사용자가 다른 세션을 거쳐 전한 말). 일지: docs/journal/2026-12-29-1933-merge-md-split-release-path.md
+확인할 선행 조건: 병합은 이 워크트리 사본의 next-session merge.md(없으면 SKILL.md)의 "워크트리에서 병합할 때"를 Read로 열어 따른다
+이번 요청 범위: PR과 병합까지
+```
+
+open-session을 부른다 2026-12-29T13:49:37Z
+
+인계 못함 커밋 뒤: 새 세션 화면의 폴더가 `C:\project\rag-engine`이었고 스크립트가 환경 메뉴의 `agent` 항목을 찾지 못해 보내지 않았다. 사람에게 남은 화면을 보내지 말라고 알렸다. 남은 단계는 이 세션이 잇는다.
+
+## dev를 다시 합치기 (푸시 전, 2026-12-29)
+
+푸시 직전 `origin/dev`가 `de560d31`(#821)로 앞서 `tools/hook_push_behind_main.py`가 푸시를 막았다. 합치니 헌법 판 줄만 충돌했다. #821이 3.4.4를 가져가며 3.4.3을 이 브랜치 몫으로 비워 두었고, 열린 PR #822가 3.4.5를 매겨 두어 이 브랜치는 3.4.6으로 올릴 것이다.
+
+중재 세션이 커밋 차례를 00:10(12/30) 안팎으로 잡고 신호를 받은 뒤 `dev`를 새로 받으라고 해서 `git merge --abort`로 되돌렸다. 되돌리면 스테이지한 일지 변경이 함께 사라져 사본에서 되살렸다. 그 사이 `PUSH_BEHIND_OK=1`로 커밋 `6e6173b4`만 먼저 푸시해 PR을 열고 CodeRabbit 리뷰를 먼저 받는다. 충돌이 있는 PR은 `pull_request` 워크플로가 돌지 않아 CI가 한 번 더 도는 비용은 없는 것으로 본다(어림: 재지 않았다). 중재 세션이 PR #809가 병합될 때까지 병합을 미뤄 달라고 부탁했고(꼭 따를 지시는 아니라고 했다), 이 브랜치의 병합은 그보다 뒤가 될 것이라 받아들였다.
+
+- PR [#823](https://github.com/njh6803/agent-os/pull/823)을 base `dev`로 열었다. CodeRabbit은 `Review limit reached`(무료 OSS 리뷰 한도)로 리뷰하지 않았고, 충돌이라 CI와 claude-review는 돌지 않았다.
+- 23:54에 커밋 차례를 받았다. PR #809가 `dev`에 병합돼(`2ce9f0f4`) 병합 보류는 풀렸다. 합치니 헌법 판 줄만 충돌했고 3.4.6으로 풀었다. #821이 `web/apps/portal`에 `openid-client`를 더해 커밋 전에 `pnpm -C web install --frozen-lockfile`을 쳤다. `openapi.json`과 생성물은 `dev`의 것 그대로다.

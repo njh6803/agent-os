@@ -2,7 +2,7 @@
  * 위젯 테스트 페이지 e2e 의 준비(globalSetup, pilot-portal 티켓 06). 실제 `serve`(픽스처 플러그인), 실제 위젯 관리 서버와
  * 그 데이터베이스(운영자의 저장 경로로 로그인 서버와 사이트를 등록한다. 사이트 하나만 담은 둘째 서버와 하나도 담지 않은 셋째 서버도 띄운다),
  * 실제 위젯 Next, 실제 위젯 테스트 페이지, 넷을 한 출처 아래에 모으는 같은 출처의 중계, 폼으로 확인 끝점을 부르는 다른 출처의
- * 페이지를 띄운다. 프로세스와 서버를 띄우고 거두는 몸통은 패키지 `@agent-os/e2e-stack` 이 내고, 여기에는 위젯 테스트 페이지만의 몫(설정과
+ * 페이지와 https 의 가짜 로그인 서버(`testing/fake-idp.ts`)를 띄운다. 프로세스와 서버를 띄우고 거두는 몸통은 패키지 `@agent-os/e2e-stack` 이 내고, 여기에는 위젯 테스트 페이지만의 몫(설정과
  * 사이트 파일, 두 번째 앱 프로세스, 출처의 모양)이 남는다. 선례는 위젯 e2e 의 준비(`apps/widget/e2e/stack.ts`)다.
  *
  * 기본은 모델을 부르지 않는다. 실제 모델 e2e(티켓 09)를 감싸는 파이썬 시험이 `LLM_ENV` 를 `1` 로 주면 둘이 더해진다. 임시
@@ -14,8 +14,11 @@
  *   `other.localhost`, 사이트 하나만 적은 둘째 위젯 테스트 페이지는 `second.localhost` 이고 포트로 가른다. 이름 풀기는 Playwright
  *   설정이 맡는다. 첫 위젯 테스트 페이지의 `public_origin` 은 중계의 주소이고 사이트 파일의 모든 사이트가 그것과 둘째 출처를 허용
  *   출처로 든다. 둘째 위젯 테스트 페이지는 중계를 거치지 않고 제 주소로 열고, 그 `public_origin` 이 둘째 출처다.
- * - 사이트는 넷이다(`sites.ts`). 키 쌍은 `node:crypto` 가 짓고 개인 키는 작업 폴더의 파일로만 간다. 위젯 테스트 페이지의 `kid` 는
+ * - 사이트는 다섯이다(`sites.ts`). 키 쌍은 `node:crypto` 가 짓고 개인 키는 작업 폴더의 파일로만 간다. 위젯 테스트 페이지의 `kid` 는
  *   사이트 파일의 모든 사이트가 같은 공개 키로 든다.
+ * - 가짜 로그인 서버의 인증서는 이 준비가 `openssl` 로 만든 사설 인증 기관이 서명하고, 위젯 테스트 페이지의 서버에는
+ *   `NODE_EXTRA_CA_CERTS` 로 그 기관을 알린다. 로그인 서버 항목은 둘이다. 하나는 가짜 로그인 서버를 가리키고 하나는 아무도
+ *   듣지 않는 포트를 가리킨다.
  * - 위젯 Next 는 미끼 사이트 파일로 빌드하고 위젯 테스트 페이지가 쓰는 사이트 파일로 띄운다. 빌드는 사이트 파일을 읽지 않고,
  *   허용 출처는 띄울 때 받는다(widget-runtime-values 티켓 02). 위젯의 시작 래퍼는 이 앱이 import 하지 않고 프로세스로만
  *   부른다(앱 사이 import 는 층 경계가 막는다).
@@ -55,10 +58,12 @@ import {
   type Stack,
 } from "@agent-os/e2e-stack";
 import { stringify } from "smol-toml";
+import { createCertificates, IDP_HOST, startFakeIdp } from "../testing/fake-idp.ts";
 import {
   ACCOUNT_NAME_ENV,
   ACCOUNT_PASSWORD_ENV,
   EMPTY_ORIGIN_ENV,
+  IDP_ORIGIN_ENV,
   LLM_ENV,
   OTHER_ORIGIN_ENV,
   PORTAL_ORIGIN_ENV,
@@ -69,7 +74,14 @@ import {
   TRACES_ENV,
 } from "./env.ts";
 import { startOtherPage } from "./other-page.ts";
-import { AGENT, DEFAULT_NOTICE_FULL, SITES, type E2eSite } from "./sites.ts";
+import {
+  AGENT,
+  DEFAULT_NOTICE_FULL,
+  DOWN_SERVER,
+  LOGIN_SERVER,
+  SITES,
+  type E2eSite,
+} from "./sites.ts";
 
 const APP = dirname(import.meta.dirname);
 const WIDGET = join(dirname(APP), "widget");
@@ -81,13 +93,14 @@ const LISTENING = "에 섰다";
 const DECOY_ORIGIN = "http://decoy.localhost:9";
 // 이 준비가 만드는 운영자 계정의 이름(소문자 3~32자).
 const ACCOUNT_NAME = "e2e-operator";
-// 로그인을 받는 사이트가 고르는 로그인 서버의 이름. 비밀 값은 실행마다 새로 짓는다.
-const LOGIN_SERVER = "e2e-corp";
+// 로그인 서버 항목의 클라이언트 식별자. `loginServerBody` 의 처음 값과 같고 가짜 로그인 서버는 이 값만 받는다.
+const CLIENT_ID = "agent-os-portal";
 
 export default async function globalSetup(): Promise<() => Promise<void>> {
   const stack = createStack({ prefix: "agent-os-portal-e2e-", logs: LOGS });
   try {
-    const [relayPort, portalPort, otherPort, secondPort, emptyPort, nextPort] = [
+    const [relayPort, portalPort, otherPort, secondPort, emptyPort, nextPort, downPort] = [
+      await freePort(),
       await freePort(),
       await freePort(),
       await freePort(),
@@ -121,6 +134,18 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
     const accountPassword = createOperatorAccount(python, databaseUrl, ACCOUNT_NAME);
     const serveUrl = await startServe(stack, { plugins, traces, siteFile, python, databaseUrl });
 
+    // 위젯 테스트 페이지의 서버가 https 로 부르는 로그인 서버다. 위젯 테스트 페이지를 띄우기 전에 인증 기관이 있어야 한다.
+    const certificates = createCertificates(join(stack.work, "idp-tls"));
+    const clientSecret = randomUUID();
+    const idp = await startFakeIdp({
+      clientId: CLIENT_ID,
+      clientSecret,
+      portalOrigin,
+      openUrl: `${portalOrigin}/portal/login/${LOGIN_SERVER}`,
+      certificates,
+    });
+    stack.own(idp.server);
+
     // 위젯은 사이트 이름만으로 위젯 설정을 받고, 위젯 테스트 페이지는 담은 사이트의 목록을 요청마다 위젯 관리 서버에서 받는다
     // (portal-admin 티켓 15). 위젯 관리 서버와 그 데이터베이스를 띄우고 운영자의 로그인 쿠키로 저장 경로를 불러 사이트마다
     // 등록한다. 설정 파일에는 사이트가 없다.
@@ -139,11 +164,17 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
       siteFile,
       key,
       serveUrl,
+      caFile: certificates.caFile,
       output,
     });
-    await saveLoginServer(widgetAdmin.url, cookies, LOGIN_SERVER, randomUUID());
+    await saveLoginServer(widgetAdmin.url, cookies, LOGIN_SERVER, clientSecret, {
+      issuer: idp.issuer,
+    });
+    await saveLoginServer(widgetAdmin.url, cookies, DOWN_SERVER, randomUUID(), {
+      issuer: `https://${IDP_HOST}:${String(downPort)}`,
+    });
     for (const site of SITES) {
-      await saveSite(widgetAdmin.url, cookies, siteSaveOf(site, firstAgent));
+      await saveSite(widgetAdmin.url, cookies, siteSaveOf(site, firstAgent, portalOrigin));
     }
     // 둘째 위젯 테스트 페이지가 받는 위젯 관리 서버는 사이트 하나만 담고, 셋째는 하나도 담지 않는다. 서버마다 데이터베이스가 따로다.
     const [onlySite] = SITES;
@@ -151,7 +182,7 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
       throw new Error("e2e 사이트 목록이 비었다");
     }
     const singleAdmin = await startWidgetAdmin(stack, python, serveUrl, "widget-admin-single");
-    await saveSite(singleAdmin.url, cookies, siteSaveOf(onlySite, firstAgent));
+    await saveSite(singleAdmin.url, cookies, siteSaveOf(onlySite, firstAgent, secondOrigin));
     const emptyAdmin = await startWidgetAdmin(stack, python, serveUrl, "widget-admin-empty");
 
     // 빌드는 미끼 사이트 파일로, 띄우기는 진짜 사이트 파일로 한다(위젯 e2e 의 준비와 같다). 빌드가 사이트 파일을 읽어 값을
@@ -180,6 +211,7 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
       siteFile,
       key,
       serveUrl,
+      caFile: certificates.caFile,
     });
     // 셋째 인스턴스. 하나도 담지 않은 위젯 관리 서버를 보아 열 사이트가 없다는 안내가 서는 것을 본다.
     await startPortal(stack, {
@@ -190,6 +222,7 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
       siteFile,
       key,
       serveUrl,
+      caFile: certificates.caFile,
     });
 
     stack.own(
@@ -210,6 +243,7 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
     publish(OTHER_ORIGIN_ENV, otherOrigin);
     publish(SECOND_ORIGIN_ENV, secondOrigin);
     publish(EMPTY_ORIGIN_ENV, emptyOrigin);
+    publish(IDP_ORIGIN_ENV, idp.issuer);
     publish(TRACES_DIR_ENV, traces);
     publish(PORTAL_OUTPUT_ENV, output);
     publish(SERVE_URL_ENV, serveUrl);
@@ -273,9 +307,11 @@ function configToml(
 
 /**
  * 사이트 하나를 저장 경로로 등록하는 값. 위젯 설정(에이전트, 제목, 소개 글, 테마, 모드, 고지 전문)과 위젯 테스트 페이지에 담는
- * 칸(발급자, 신원 확인 방식, 로그인을 받으면 로그인 서버, 보고서 주소)을 함께 든다. 고지 전문이 비면 위젯이 질문을 막으므로 늘 적는다.
+ * 칸(발급자, 신원 확인 방식, 로그인을 받으면 로그인 서버, 보고서 주소)을 함께 든다. 위젯에 로그인 단추를 둘 사이트에는
+ * `portalOrigin` 아래의 로그인 주소를 적는다. 고지 전문이 비면 위젯이 질문을 막으므로 늘 적는다.
  */
-function siteSaveOf(site: E2eSite, firstAgent: string): SiteSave {
+function siteSaveOf(site: E2eSite, firstAgent: string, portalOrigin: string): SiteSave {
+  const loginServer = site.loginButton ?? LOGIN_SERVER;
   return {
     name: site.name,
     agent: agentOf(site, firstAgent),
@@ -284,10 +320,13 @@ function siteSaveOf(site: E2eSite, firstAgent: string): SiteSave {
     theme: site.theme,
     ...(site.mode === undefined ? {} : { mode: site.mode }),
     noticeFull: site.notice ?? DEFAULT_NOTICE_FULL,
+    ...(site.loginButton === undefined
+      ? {}
+      : { loginUrl: `${portalOrigin}/portal/login/${site.loginButton}` }),
     portal: {
       issuer: site.issuer,
       assurance: site.assurance,
-      ...(site.assurance === "anonymous" ? {} : { loginServer: LOGIN_SERVER }),
+      ...(site.assurance === "anonymous" ? {} : { loginServer }),
       ...(site.reportUrl === undefined ? {} : { reportUrl: site.reportUrl }),
     },
   };
@@ -304,6 +343,8 @@ interface PortalLaunch {
   readonly key: SiteKey;
   /** 로그인을 묻는 Agent OS 서버의 주소. */
   readonly serveUrl: string;
+  /** 가짜 로그인 서버의 인증서를 서명한 사설 인증 기관의 인증서 파일. */
+  readonly caFile: string;
   /** 프로세스의 출력을 받는 대로 이어 쓸 파일. 없으면 모으지 않는다. */
   readonly output?: string;
 }
@@ -333,7 +374,7 @@ async function startPortal(stack: Stack, launch: PortalLaunch): Promise<void> {
       launch.siteFile,
     ],
     APP,
-    process.env,
+    { ...process.env, NODE_EXTRA_CA_CERTS: launch.caFile },
   );
   const { output } = launch;
   if (output !== undefined) {

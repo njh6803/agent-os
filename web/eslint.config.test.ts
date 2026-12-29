@@ -228,9 +228,12 @@ const SOURCES: Readonly<Record<string, string>> = {
   "apps/admin/app/settings/page.ts":
     'import { 종류 } from "../../lib/kinds";\n\nexport const 설정 = 종류;\n',
   "apps/widget/lib/widget.ts": "export const 위젯 = 1;\n",
-  // 위젯 테스트 페이지의 페이지 스크립트 파일 하나만 전역 fetch 를 푼다. 같은 앱의 다른 파일은 그대로 막힌다.
+  // 위젯 테스트 페이지는 브라우저 스크립트 파일 둘(portal.ts, login-start.ts)만 전역 fetch 를 푼다. 같은 앱의 다른 파일은 그대로
+  // 막힌다.
   "apps/portal/browser/portal.ts":
     'export async function 부른다(): Promise<Response> {\n  return fetch("/portal/sites/demo/token", { method: "POST" });\n}\n',
+  "apps/portal/browser/login-start.ts":
+    'export async function 부른다(): Promise<Response> {\n  return fetch("/portal/login/corp/start", { method: "POST" });\n}\n',
   "apps/portal/server/fetch.ts":
     'export async function 부른다(): Promise<Response> {\n  return fetch("/portal/sites/demo/token", { method: "POST" });\n}\n',
   // 위젯이 열릴 때 값 파일을 받는 파일 하나도 전역 fetch 를 푼다. 같은 앱의 다른 파일은 그대로 막힌다.
@@ -675,6 +678,10 @@ const GREEN: readonly { readonly name: string; readonly path: string }[] = [
     path: "apps/portal/browser/portal.ts",
   },
   {
+    name: "위젯 테스트 페이지 앱의 로그인 시작 스크립트 파일의 전역 fetch",
+    path: "apps/portal/browser/login-start.ts",
+  },
+  {
     name: "위젯의 값 파일 받기 파일의 전역 fetch",
     path: "apps/widget/lib/runtime.ts",
   },
@@ -897,6 +904,16 @@ describe("위젯 테스트 페이지의 페이지 스크립트 자리", () => {
     const source = 'export const 연결 = new window.EventSource("/portal/events");\n';
 
     expect(await ruleIdsAt(path, source)).toContain("no-restricted-properties");
+  });
+});
+
+// 로그인 시작 스크립트 파일에서도 fetch 밖의 HTTP 전역은 막힌다.
+describe("위젯 테스트 페이지의 로그인 시작 스크립트 자리", () => {
+  test("그 파일에서도 XMLHttpRequest 는 빨갛다", async () => {
+    const path = join(fixture, "apps/portal/browser/login-start.ts");
+    const source = "export const 요청 = new XMLHttpRequest();\n";
+
+    expect(await ruleIdsAt(path, source)).toContain("no-restricted-globals");
   });
 });
 

@@ -11,6 +11,7 @@ import { ISSUER, testAssets, writeSetup } from "../testing/fixtures.ts";
 import { type PortalContext, portalContext } from "./context.ts";
 import { handle, type PortalRequest, type PortalResponse } from "./handler.ts";
 import { loadPortal } from "./load.ts";
+import { createOidc } from "./oidc.ts";
 import { listen, MAX_BODY_BYTES } from "./serve.ts";
 
 const servers: Server[] = [];
@@ -259,6 +260,7 @@ function bothSiteContext(): PortalContext {
       who: () => Promise.resolve({ kind: "in", name: "operator" }),
       refresh: () => Promise.resolve({ kind: "unverified" }),
     },
+    oidc: createOidc(),
     widgetAdmin: {
       portalSettings: () =>
         Promise.resolve({

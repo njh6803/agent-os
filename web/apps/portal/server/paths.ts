@@ -25,8 +25,8 @@ export const LOGIN_SERVER_STATES = "/internal/login-server-states";
 
 /**
  * 로그인 서버 항목마다의 등록할 주소 넷의 경로(portal-login-admin 명세 "등록할 주소"). `{name}` 은 항목의 이름이 들 자리다. 처리기는
- * 같은 틀에서 길을 가른다(`loginServerNameIn`). 화면이 채우는 주소와 끝점을 따로 적지 않기 위해서다. 로그아웃 둘에는 끝점이 있고
- * 로그인 둘에는 아직 없다.
+ * 같은 틀에서 길을 가른다(`loginServerNameIn`). 화면이 채우는 주소와 끝점을 따로 적지 않기 위해서다. 로그인 서버가 사람을
+ * 돌려보내는 `loginCallback` 에는 아직 끝점이 없다.
  */
 export const LOGIN_SERVER_ADDRESS_PATHS = {
   login: "/portal/login/{name}",
@@ -34,6 +34,12 @@ export const LOGIN_SERVER_ADDRESS_PATHS = {
   loginCallback: "/portal/login/{name}/callback",
   logoutDone: "/portal/logout/{name}/done",
 } as const;
+
+/**
+ * 로그인의 "시작". 들르는 페이지(`login`)의 스크립트만 부른다. 그 스크립트는 제 경로 뒤에 `/start` 를 붙이므로 `login` 을
+ * 바꾸면 여기도 같이 바꾼다. 등록할 주소가 아니라 위 표에 두지 않는다.
+ */
+export const LOGIN_START_PATH = "/portal/login/{name}/start";
 
 /** 항목 이름의 꼴. 위젯 쪽 데이터베이스의 `login_servers_name_check` 와 같다. */
 const LOGIN_SERVER_NAME = /^[a-z][a-z0-9-]{1,62}$/u;
@@ -51,13 +57,15 @@ export function loginServerNameIn(template: string, path: string): string | unde
   return LOGIN_SERVER_NAME.test(name) ? name : undefined;
 }
 
-/** 메모리의 글로 내는 정적 파일 다섯. 페이지가 링크로 든다. */
+/** 메모리의 글로 내는 정적 파일. 페이지가 링크로 든다. */
 export const PAGE_SCRIPT = "/portal/portal.js";
 export const PAGE_CSS = "/portal/portal.css";
 export const THEME_CSS = "/portal/theme.css";
 export const FONTS_CSS = "/portal/fonts.css";
 /** 새 창의 페이지 가운데 뜨자마자 창을 닫으려는 것이 싣는 스크립트. */
 export const CLOSE_WINDOW_SCRIPT = "/portal/close-window.js";
+/** 들르는 페이지가 싣는 스크립트. "시작"을 부르고 답대로 로그인 서버로 가거나 까닭을 보인다. */
+export const LOGIN_START_SCRIPT = "/portal/login-start.js";
 
 /** 위젯 번들. 운영의 프록시가 같은 출처에서 낸다(위젯 앱의 `/widget/` 아래). */
 export const WIDGET_BUNDLE = "/widget/element.js";

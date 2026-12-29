@@ -150,16 +150,23 @@ async def test_시작한_평가를_worker가_끝까지_돌리고_검색_적중�
 
     page = (await client.get(f"/evaluations/{row['id']}/items")).json()
     # 답에 출처 줄이 없어 검색 적중이 있어도 문서 근거 검사를 넷 다 통과하지 못한다
-    expected_counts = {"all": 4, "finished": 4, "remaining": 0, "failed": 0, "unexpected": 4}
+    expected_counts = {
+        "all": 4,
+        "finished": 4,
+        "remaining": 0,
+        "failed": 0,
+        "unexpected": 4,
+        "varied": 0,
+    }
     assert page["counts"] == expected_counts
     shown = {one["item_id"]: one for one in page["items"]}
     assert list(shown) == ["first", "again", "missed", "partly"]
-    assert shown["first"]["evidence"] == {"search": 1, "found": 1}
-    assert shown["again"]["evidence"] == {"search": 2, "found": 1}
-    assert shown["missed"]["evidence"] == {"search": None, "found": 0}
-    assert shown["partly"]["evidence"] == {"search": 1, "found": 1}
+    assert shown["first"]["rounds"][0]["evidence"] == {"search": 1, "found": 1}
+    assert shown["again"]["rounds"][0]["evidence"] == {"search": 2, "found": 1}
+    assert shown["missed"]["rounds"][0]["evidence"] == {"search": None, "found": 0}
+    assert shown["partly"]["rounds"][0]["evidence"] == {"search": 1, "found": 1}
     assert [shown[key]["evidence_count"] for key in shown] == [1, 1, 1, 2]
-    assert all(one["duration_ms"] >= 0 for one in page["items"])
+    assert all(one["rounds"][0]["duration_ms"] >= 0 for one in page["items"])
 
     traces = JsonlTrace(rig.traces / "evaluations" / str(row["id"]))
     (attempt,) = shown["first"]["attempts"]
@@ -214,10 +221,14 @@ class _Attempt(TypedDict):
     failure_text: str | None
 
 
+class _Round(TypedDict):
+    evidence: dict[str, int | None] | None
+
+
 class _Item(TypedDict):
     item_id: str
     attempts: list[_Attempt]
-    evidence: dict[str, int | None] | None
+    rounds: list[_Round]
 
 
 class _Denied(TypedDict):
@@ -281,7 +292,7 @@ async def test_JSON이_아닌_검색_결과는_적중이_없다(
 
     detail, shown = await _read(client, row)
     assert (detail["state"], detail["failed_count"]) == ("finished", 0)
-    assert shown["a"]["evidence"] == {"search": None, "found": 0}
+    assert shown["a"]["rounds"][0]["evidence"] == {"search": None, "found": 0}
     assert (await _stored(rig, row))["a"].search_count == 1
 
 
@@ -304,7 +315,7 @@ async def test_도는_동안_매니페스트가_깨지면_남은_자리는_실�
     (broken,) = shown["b"]["attempts"]
     assert (broken["failure_cause"], broken["run_id"]) == ("not_started", None)
     assert broken["failure_text"] and "\n" not in broken["failure_text"]
-    assert shown["b"]["evidence"] is None
+    assert shown["b"]["rounds"][0]["evidence"] is None
     failed = await client.get(f"/evaluations/{row['id']}/items", params={"show": "failed"})
     assert [one["item_id"] for one in failed.json()["items"]] == ["b"]
     remaining = await client.get(f"/evaluations/{row['id']}/items", params={"show": "remaining"})
@@ -578,7 +589,9 @@ async def test_시작의_거절은_없음_틀림_꺼짐_구성_오류로_갈린�
     assert await invalid(model=None) == ["body.model"]
     assert await invalid(agent="fixed") == ["body.model"]
     assert await invalid(model_card={"license": "x" * 201}) == ["body.model_card.license"]
-    assert await invalid(rounds=2) == ["body.rounds"]
+    assert await invalid(rounds=0) == ["body.rounds"]
+    assert await invalid(rounds=6) == ["body.rounds"]
+    assert await invalid(rounds="2") == ["body.rounds"]
     assert await invalid(approved_tools=[]) == ["body.approved_tools"]
     assert await invalid(judge_model=CHOSEN_MODEL) == ["body.judge_model"]
 

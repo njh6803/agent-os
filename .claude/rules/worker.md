@@ -5,6 +5,7 @@ paths:
   - "tests/evaluation_support.py"
   - "tests/test_evaluations_http.py"
   - "tests/test_evaluation_results_http.py"
+  - "tests/test_evaluation_checks_http.py"
 ---
 
 # worker 규칙
