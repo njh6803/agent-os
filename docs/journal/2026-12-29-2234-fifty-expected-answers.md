@@ -88,11 +88,20 @@
   - 고쳤다: 프로브 안내가 `b496edf6`을 체크아웃해 치라고 했는데 그 커밋에는 `drive.py`가 없다. `git ls-tree --name-only b496edf6 .scratch/answer-eval/probes/`에서 `first_report`가 보이지 않았고, 그 파일을 처음 더한 커밋은 `e2de151`이다(`git log --diff-filter=A`). 안내를 `e2de151`로 바꿨다. 위 '셀프 리뷰'의 `b496edf6`도 같은 잘못이다. 그 커밋에서 도구를 돌려 보지는 않았다.
   - 오탐 5: 기존 사용처가 깨짐, 파일 크기와 파일 검사, 변환 도구를 다시 돌리면 글이 바뀜, 안내 문장이 제품과 다름, 변환 도구의 안내 틀에 새 단락이 없음. 그 서브에이전트가 코드를 읽고 관련 시험을 돌려 낸 판정이다.
 
-## 남은 단계
+## 회고
 
-이 세션은 세션 컨텍스트가 문턱을 넘어 `커밋 뒤`에서 인계한다. 세션 제목은 `feature/24-write-fifty-expected-answers`였다.
+낸 후보 4: 승인 3, 기각 1, 넘김 0. 이 세션에서 반영한 것은 없다. 승인한 셋은 모두 이 PR의 범위 밖이다.
 
-- 티켓의 체크박스를 표시하고 `done`으로 바꾼 뒤 `tools/plan_table.py`를 돌려 커밋한다. 기능의 마지막 티켓이 아니라 끝 줄과 기능 단락은 없고, 운영자가 올릴 때 손댈 것도 없어 느낌표와 `upgrade/` 원고도 없다.
-- PR(base `dev`)을 열기 전의 리뷰(`docs/constitution/operations.md` 리뷰 파이프라인)를 하고 PR을 연다.
-- 병합은 사용자에게 먼저 묻는다.
-- 회고는 아직 돌리지 않았다.
+1. 승인: 클라우드 세션의 클론에 `origin/HEAD`가 없었다(`git symbolic-ref refs/remotes/origin/HEAD`가 `not a symbolic ref`로 끝났다. `/security-review` 전에 `git remote set-head origin dev`를 손으로 쳤다). 조건은 열린 항목이 처방한 사건이다. `cloud-session-clone-has-no-origin-head`에 14회차를 더했다.
+2. 승인: 프로브 안내에 확인하지 않은 체크아웃 커밋을 적었다(위 'PR 전 리뷰'의 `b496edf6`). 조건은 구현 때 실리는 지침(`CLAUDE.md` 원칙의 '실제로 돌려 본 뒤에 준다')을 어겨 리뷰가 잡은 사건이다. `pasted-command-breaks-as-written`에 3회차를 더했다.
+3. 승인: 클라우드 컨테이너에서 단독 배포 e2e의 이미지 짓기가 인증서 오류로 실패해 `docker` 대신 스크립트를 손으로 만들었다(위 '검증'). 조건은 사건이 있고 PR 하나로 되돌릴 수 있는 것이다. 더하는 것이라 새 항목 `cloud-docker-build-lacks-proxy-cert`(1회차)로 두었다.
+4. 기각: 이 세션이 맨 `python3`을 한 번, 40줄이 넘는 heredoc을 한 번 쳤다. 조건은 이미 있는 훅이 그 자리에서 막은 것이다.
+
+만료할 항목은 없었다(`uv run python tools/queue_open_rows.py`의 "만료할 항목" 줄이 `(없음)`).
+
+## 다음
+
+- PR #838(base `dev`)의 CI와 CodeRabbit 결과를 보고 지적을 반영한다.
+- 병합은 사용자에게 먼저 묻는다. 운영자가 올릴 때 손댈 것이 없어 느낌표와 `upgrade/` 원고는 없고, 기능의 마지막 티켓이 아니라 끝 줄과 기능 단락도 없다.
+- 병합 뒤의 지시문은 `next-session` 결정표로 고른다. `answer-eval`에는 `ready-for-agent` 티켓이 남아 있다.
+- 이 일을 처음 맡긴 세션(`session_01Jrpw5WQYMTdNYj3461ragg`)에 끝나거나 막히면 짧게 알린다.
