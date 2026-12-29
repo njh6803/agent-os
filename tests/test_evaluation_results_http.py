@@ -398,6 +398,11 @@ async def test_실패와_도구_실패와_검색하지_않음이_섞인_평가�
         "model_call_count": 10,
         "input_tokens": 11,
         "output_tokens": 7,
+        "accuracy": None,
+        "ungrounded": None,
+        "verdicts": None,
+        "judge_input_tokens": 0,
+        "judge_output_tokens": 0,
     }
     assert detail["unread_pieces"] is False
     assert {name: _first(one)["tool_failure"] for name, one in shown.items()} == {
@@ -552,6 +557,7 @@ async def test_실행_하나를_열면_시도의_값과_항목의_정의와_이�
         "evidence": [{"document": PARENTAL[0], "passage": PARENTAL[1]}],
         "tools": {"required": [], "forbidden": []},
         "phrases": {"required": [], "forbidden": []},
+        "criterion": None,
     }
     shown_types = [event["type"] for event in body["events"] or []]
     recorded = [event for event in trace.events if not isinstance(event, UnknownEvent)]

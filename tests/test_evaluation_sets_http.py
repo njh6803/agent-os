@@ -55,7 +55,7 @@ READING = {
     "source_line": "{번호}. {제목}, {위치} (갱신일 {갱신일})",
 }
 EMPTY_READING = dict.fromkeys(READING, "")
-SETTINGS = {"reading": READING}
+SETTINGS = {"reading": READING, "judging_instructions": ""}
 # 서버는 적지 않은 검사를 빈 목록으로 돌려주므로, 돌려받은 항목과 그대로 견주게 함께 적는다
 NO_NAMES: dict[str, list[str]] = {"required": [], "forbidden": []}
 ITEM = {
@@ -65,6 +65,7 @@ ITEM = {
     "evidence": [{"document": "leave-policy.docx", "passage": "한 달을 개근할 때마다 하루"}],
     "tools": NO_NAMES,
     "phrases": NO_NAMES,
+    "criterion": None,
 }
 OTHER_ITEM = {
     "id": "leave-02",
@@ -73,6 +74,7 @@ OTHER_ITEM = {
     "evidence": [{"document": "sick-leave.docx", "passage": "병가는 연 30일까지"}],
     "tools": NO_NAMES,
     "phrases": NO_NAMES,
+    "criterion": None,
 }
 
 
@@ -262,7 +264,7 @@ async def test_이름만_보내면_항목이_없는_판_1이_생긴다(
     assert body["name"] == "빈 세트"
     assert (body["version"], body["latest_version"], body["item_count"]) == (1, 1, 0)
     assert body["items"] == []
-    assert body["settings"] == {"reading": EMPTY_READING}
+    assert body["settings"] == {"reading": EMPTY_READING, "judging_instructions": ""}
     assert body["has_reading"] is False
     assert body["evaluation_count"] == 0
     assert body["saved_by"] == "editor.one"
@@ -286,7 +288,10 @@ async def test_고치면_판이_오르고_옛_판의_항목과_설정이_그대�
 ) -> None:
     set_id = await _created(client, editor, items=[ITEM])
     clock.advance(minutes=2)
-    narrower = {"reading": {**READING, "updated_at": "", "source_line": "{번호}. {제목}"}}
+    narrower = {
+        **SETTINGS,
+        "reading": {**READING, "updated_at": "", "source_line": "{번호}. {제목}"},
+    }
     saved = await _save(client, editor, set_id, settings=narrower, items=[OTHER_ITEM])
     assert saved.status_code == 200, saved.text
     assert (saved.json()["version"], saved.json()["latest_version"]) == (2, 2)
@@ -409,7 +414,7 @@ async def test_같은_이름의_세트가_있으면_만들기도_바꾸기도_40
             "body.items.0.evidence.0.passage",
         ),
         (SETTINGS, [{**ITEM, "evidence": []}], "body.items.0"),
-        (SETTINGS, [{**ITEM, "criterion": "하루씩 생긴다"}], "body.items.0.criterion"),
+        (SETTINGS, [{**ITEM, "criterion": ""}], "body.items.0.criterion"),
         (SETTINGS, [{**ITEM, "id": "leave 01"}], "body.items.0.id"),
         (SETTINGS, [{**ITEM, "type": "가" * 41}], "body.items.0.type"),
         ({"reading": {**READING, "title": ""}}, [ITEM], "body.settings.reading.title"),
@@ -681,7 +686,7 @@ _BOTH_PHRASES = "required 에도 있는 글귀다"
         ('{"a": ' + "[" * 100_000 + "]" * 100_000 + "}", None, _NOT_JSON),
         ('{"id": "a", "request": "q\\ud800"}', None, _NOT_JSON),
         ({**ITEM, "evidnce": []}, "evidnce", _UNKNOWN),
-        ({**ITEM, "criterion": "요지"}, "criterion", _UNKNOWN),
+        ({**ITEM, "criterion": ""}, "criterion", _TEXT),
         ({**ITEM, "tools": ["search"]}, "tools", _NAME_LISTS),
         ({**ITEM, "tools": {"allowed": []}}, "tools.allowed", _UNKNOWN),
         ({**ITEM, "tools": {"forbidden": "search"}}, "tools.forbidden", _NAMES),
@@ -847,7 +852,7 @@ async def test_첫_줄을_읽지_못하면_읽는_법이_비었다고_따로_말
         ),
         ({"settings": {"reading": {**READING, "typo": "x"}}}, "settings.reading.typo"),
         (
-            {"settings": {"reading": READING, "judging_instructions": ""}},
+            {"settings": {"reading": READING, "judging_instructions": "가" * 20_001}},
             "settings.judging_instructions",
         ),
         ({"settings": []}, "settings"),
@@ -899,14 +904,14 @@ async def test_설정_줄은_설정_전체를_바꾼다(client: AsyncClient, edi
         await _check(client, editor, _file(ITEM, settings={"reading": short}), set_id=set_id)
     ).json()
     assert body["settings_from"] == "file"
-    assert body["settings"] == {"reading": {**short, "updated_at": ""}}
+    assert body["settings"]["reading"] == {**short, "updated_at": ""}
 
 
 async def test_설정_줄도_바탕_세트도_없으면_설정이_비고_문서_근거_검사는_읽는_법을_요구한다(
     client: AsyncClient, editor: dict[str, str]
 ) -> None:
     body = (await _check(client, editor, _file(ITEM, settings=None))).json()
-    assert (body["settings_from"], body["settings"]) == ("none", {"reading": EMPTY_READING})
+    assert (body["settings_from"], body["settings"]["reading"]) == ("none", EMPTY_READING)
     assert [(one["line"], one["field"]) for one in body["problems"]] == [(None, "settings.reading")]
     assert body["items"] == [ITEM]
 
