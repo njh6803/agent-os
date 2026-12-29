@@ -413,3 +413,10 @@ retro가 규칙 후보로 올린다(`CLAUDE.md` 교정 루프).
 **함께 고치는 것.** 이 이력의 PR은 `.claude/rules/agent-docs.md`, `.claude/rules/adr.md`, `CLAUDE.md` 작업 규약 1, `CONTEXT.md`(계기, 거꾸로 동기화), `.scratch/plan.md`, 위 탐침과 카나리아 명세 셋을 고친다. `/ui-design` 스킬, 디자인 폴더 훅과 그 시험, `next-session` 결정표의 줄, `docs/agents/issue-tracker.md`의 화면 디자인 절, `KICKOFF.md`와 `kickoff/prompting.md`의 디자인 절차·설치 목록·복사 목록, `.scratch/admin-style/design/screens-prompt.md`, 충돌 목록 파일과 그것을 가리키는 `.scratch/design-system/design/refresh-prompt.md`의 줄은 다음 PR이 새 세션에서 고친다. 훅과 스킬은 시험과 새 세션 확인이 들어 따로 한다.
 
 이 이력은 2026-10-20에 사용자가 승인했다.
+
+### 2026-12-29 클라우드에서 새 세션을 열 수 있게 됐어도 인계는 하지 않는다
+
+이력 2026-10-16은 클라우드 세션이 `open-session`을 쓸 수 없어 인계하지 않는다고 적었다. ADR 0029 이력 2026-12-29부터는 열 수
+있다. 그래도 인계 훅은 클라우드 세션에서 아무것도 내지 않는다. 새 클라우드 세션은 저장소를 새로 받으므로 커밋하지 않은
+변경과 일지가 따라가지 않는다. 인계의 첫 경계(셀프 리뷰 직전)는 바로 그 변경을 넘기는 자리다. 컨텍스트가 차면 지금처럼
+자동 압축이 받는다. 다음 티켓의 세션은 병합까지 마친 뒤에 열므로 넘길 미커밋 변경이 없다.
