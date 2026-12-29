@@ -321,6 +321,13 @@ test("항목을 받아 오지 못하면 로그인 서버를 부르지 않는다"
 test.each([
   ["항목이 지워졌다", []],
   ["이름이 바뀌었다", [entry({ name: "corp2" })]],
+  [
+    "옛 이름으로 다른 항목이 등록되었다",
+    [
+      entry({ name: "corp2" }),
+      entry({ issuer: "https://other.corp.example/", client_id: "other-client" }),
+    ],
+  ],
   ["로그인 서버 주소가 바뀌었다", [entry({ issuer: "https://other.corp.example/" })]],
   ["클라이언트 식별자가 바뀌었다", [entry({ client_id: "other-client" })]],
   ["식별자로 쓸 주장이 바뀌었다", [entry({ subject_claim: "employee_id" })]],
