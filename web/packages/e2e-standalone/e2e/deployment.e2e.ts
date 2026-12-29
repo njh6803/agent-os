@@ -907,6 +907,36 @@ function firstOf(body: unknown, key: string): unknown {
   return first;
 }
 
+/**
+ * 세트의 첫 판을 모델 없는 에이전트로 평가하고 끝남이 될 때까지 기다린다. echo 에이전트는 모델을 정하지 않아 평가에 모델을
+ * 적는다. 평가의 id 와 관리 API 를 읽는 함수를 돌려준다.
+ */
+async function finishedEvaluation(
+  request: APIRequestContext,
+  headers: Record<string, string>,
+  setId: string,
+): Promise<{ evaluationId: string; read: (path: string) => Promise<unknown> }> {
+  const started = await request.post(`${ADMIN_ORIGIN}/api/evaluations`, {
+    headers,
+    data: { set_id: setId, version: 1, agent: FIXTURE_AGENT, model: "claude-haiku-5-5" },
+  });
+  expect(started.status(), await started.text()).toBe(202);
+  const evaluationId = textOf(await started.json(), "id");
+
+  const read = async (path: string): Promise<unknown> => {
+    const response = await request.get(`${ADMIN_ORIGIN}/api/${path}`, { headers });
+    expect(response.status(), path).toBe(200);
+    const body: unknown = await response.json();
+    return body;
+  };
+  await expect
+    .poll(async () => textOf(await read(`evaluations/${evaluationId}`), "state"), {
+      timeout: WORKER_EVALUATION_TIMEOUT_MS,
+    })
+    .toBe("finished");
+  return { evaluationId, read };
+}
+
 test("worker 가 평가를 끝까지 돌려 만든 기록 폴더를 serve 가 읽고 평가를 지우면 함께 지우며, serve 가 만든 폴더를 worker 가 읽는다", async ({
   request,
 }) => {
@@ -938,30 +968,9 @@ test("worker 가 평가를 끝까지 돌려 만든 기록 폴더를 serve 가 �
     },
   });
   expect(created.status()).toBe(201);
-  // echo 에이전트는 모델을 정하지 않아 평가에 모델을 적는다. 이미지의 플러그인 볼륨에 새 모델 플러그인이 실린 것도 함께 본다.
-  const started = await request.post(`${ADMIN_ORIGIN}/api/evaluations`, {
-    headers,
-    data: {
-      set_id: textOf(await created.json(), "id"),
-      version: 1,
-      agent: FIXTURE_AGENT,
-      model: "claude-haiku-5-5",
-    },
-  });
-  expect(started.status()).toBe(202);
-  const evaluationId = textOf(await started.json(), "id");
-
-  const read = async (path: string): Promise<unknown> => {
-    const response = await request.get(`${ADMIN_ORIGIN}/api/${path}`, { headers });
-    expect(response.status(), path).toBe(200);
-    const body: unknown = await response.json();
-    return body;
-  };
-  await expect
-    .poll(async () => textOf(await read(`evaluations/${evaluationId}`), "state"), {
-      timeout: WORKER_EVALUATION_TIMEOUT_MS,
-    })
-    .toBe("finished");
+  // 평가에 적는 모델이 새 모델 플러그인이라, 이미지의 플러그인 볼륨에 그 플러그인이 실린 것도 함께 본다.
+  const setId = textOf(await created.json(), "id");
+  const { evaluationId, read } = await finishedEvaluation(request, headers, setId);
   expect(fieldOf(await read(`evaluations/${evaluationId}`), "worker_running")).toBe(true);
   const attempt = firstOf(
     firstOf(await read(`evaluations/${evaluationId}/items`), "items"),
@@ -1000,6 +1009,43 @@ test("worker 가 평가를 끝까지 돌려 만든 기록 폴더를 serve 가 �
   expect(seen.trim()).toBe("written-by-serve");
   await compose().inService("worker", ["sh", "-c", `echo again >> ${made}/f`]);
   await compose().inService("serve", ["rm", "-r", made]);
+});
+
+test("묶음에 든 계산 평가 세트를 올려 픽스처 에이전트로 돌리면 모델 키 없이 평가가 끝남이 되고 결과가 읽힌다", async ({
+  request,
+}) => {
+  test.setTimeout(WORKER_EVALUATION_TIMEOUT_MS + 60_000);
+  const { dir, accountName, accountPassword } = deployment();
+  const headers = {
+    Cookie: await loginCookie(request, ADMIN_ORIGIN, accountName, accountPassword),
+  };
+  // 명세의 파일을 올리는 길 그대로, 파일의 글을 검사 경로로 보내고 읽어 낸 설정과 항목으로 세트를 만든다.
+  const text = readFileSync(join(dir, "evaluation-sets", "calc-tools.jsonl"), "utf-8");
+  const checked = await request.post(`${ADMIN_ORIGIN}/api/evaluation-sets/check`, {
+    headers,
+    data: { text },
+  });
+  expect(checked.status(), await checked.text()).toBe(200);
+  const file: unknown = await checked.json();
+  expect(fieldOf(file, "problems")).toEqual([]);
+  const created = await request.post(`${ADMIN_ORIGIN}/api/evaluation-sets`, {
+    headers,
+    data: {
+      name: `e2e-calc-${randomBytes(4).toString("hex")}`,
+      settings: fieldOf(file, "settings"),
+      items: fieldOf(file, "items"),
+    },
+  });
+  expect(created.status(), await created.text()).toBe(201);
+  // 픽스처 에이전트는 모델을 부르지 않는다. 도구를 부르지 않아 검사는 틀리지만 여기서는 보지 않는다.
+  const setId = textOf(await created.json(), "id");
+  const { evaluationId, read } = await finishedEvaluation(request, headers, setId);
+  const items = await read(`evaluations/${evaluationId}/items`);
+  expect(fieldOf(items, "counts"), JSON.stringify(items)).toMatchObject({
+    all: 12,
+    finished: 12,
+    failed: 0,
+  });
 });
 
 test("serve 이미지는 볼륨에 가려지지 않는 둘째 자리에 예시 플러그인을 root 소유로 둔다", async () => {
