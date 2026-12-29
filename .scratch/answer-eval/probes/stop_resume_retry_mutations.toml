@@ -74,8 +74,8 @@ expect_output = ["At index 1 diff: 2 != 0"]
 
 [[mutation.edit]]
 file = "src/agent_os/evaluation/run_admin.py"
-old = '''if one.state == "finished" else 0'''
-new = '''if one.state else 0'''
+old = '''finished = one.state == "finished"'''
+new = '''finished = bool(one.state)'''
 
 [[mutation]]
 name = "이어 돌리기가 쓸 것을 보지 않는다"
@@ -85,11 +85,13 @@ expect_output = ['"state":"queued","interruption":null']
 
 [[mutation.edit]]
 file = "src/agent_os/evaluation/run_admin.py"
-old = '''            if any(slot.key not in cut_off for slot in left):
-                self._check_usable(record)
+old = '''            self._check_usable(
+                record,
+                to_run=[slot.key for slot in left if slot.judge_only is None],
+                to_judge=[slot.key for slot in left if slot.item.criterion is not None],
+            )
 '''
-new = '''            if any(slot.key not in cut_off for slot in left):
-                pass
+new = '''            pass
 '''
 
 [[mutation]]
@@ -100,8 +102,9 @@ expect_output = ['"message":"꺼진 플러그인이다: agent assistant"']
 
 [[mutation.edit]]
 file = "src/agent_os/evaluation/run_admin.py"
-old = '''if any(slot.key not in cut_off for slot in left):'''
-new = '''if left:'''
+old = '''                if slot.key not in cut_off
+'''
+new = ''''''
 
 [[mutation]]
 name = "중단되지 않은 평가도 이어 돌린다"
@@ -118,7 +121,7 @@ new = '''if False:'''
 name = "끝나지 않은 평가도 다시 돌린다"
 tests = ["tests/test_evaluation_controls_http.py", "-k", "상태가_맞지_않으면"]
 expect = "red"
-expect_output = ["+ 다시 돌릴 실패한 항목이 없다"]
+expect_output = ["+ 다시 돌릴 실패한 항목이나 다시 받을 판정이 없다"]
 
 [[mutation.edit]]
 file = "src/agent_os/evaluation/run_admin.py"
@@ -177,11 +180,8 @@ expect_output = ['"finished_count":1,"failed_count":1']
 
 [[mutation.edit]]
 file = "src/agent_os/evaluation/run_admin.py"
-old = '''            self._check_usable(record)
-            pass_number = (record.pass_number or _FIRST_PASS) + 1
-'''
-new = '''            pass_number = (record.pass_number or _FIRST_PASS) + 1
-'''
+old = '''self._check_usable(record, to_run=reruns, to_judge=[*unjudged, *judged])'''
+new = '''pass'''
 
 [[mutation]]
 name = "다시 돌리기가 바퀴를 늘리지 않는다"

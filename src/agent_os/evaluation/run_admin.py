@@ -40,10 +40,13 @@ from agent_os.evaluation.approvals import (
 )
 from agent_os.evaluation.checks import PhraseCheckResult, ToolCheckResult
 from agent_os.evaluation.content import EvaluationItem, Problem
+from agent_os.evaluation.judging import Verdict, instructions_for
 from agent_os.evaluation.ports import EvaluationTraces, WorkerLock
 from agent_os.evaluation.reading import SourceOutcome
 from agent_os.evaluation.retrieval import EvidenceResult
 from agent_os.evaluation.slots import (
+    SlotKey,
+    being_judged,
     in_run_order,
     needs_rerun,
     remaining_slots,
@@ -58,6 +61,7 @@ from agent_os.evaluation.store import (
     StoredAttempt,
     StoredEvaluation,
     StoredVersion,
+    VersionSummary,
 )
 from agent_os.evaluation.summary import (
     CheckOutcome,
@@ -81,7 +85,9 @@ _RACED = "그사이 평가의 상태가 바뀌었다. 새로 고친 뒤 다시 �
 _DELETABLE: frozenset[EvaluationState] = frozenset({"finished", "interrupted"})
 _DENIED: TypeAdapter[dict[str, int]] = TypeAdapter(dict[str, int])
 
-type ItemFilter = Literal["all", "finished", "remaining", "failed", "unexpected", "varied"]
+type ItemFilter = Literal[
+    "all", "finished", "remaining", "failed", "incorrect", "unexpected", "varied"
+]
 
 
 class EvaluationAbsent(Exception):
@@ -135,6 +141,8 @@ class NewEvaluation:
     model_card: ModelCard
     rounds: int
     approved_tools: tuple[ApprovedTool, ...] = ()
+    # 판정 기준이 하나라도 든 판이면 있어야 하고, 하나도 없으면 없어야 한다
+    judge_model: str | None = None
 
 
 @dataclass(frozen=True)
@@ -143,6 +151,16 @@ class EvaluationAgent:
 
     servers: tuple[str, ...]
     tools: tuple[ApprovableTool, ...]
+
+
+@dataclass(frozen=True)
+class Accuracy:
+    """평가의 줄에 보이는 정답률. 모든 자리를 한 번씩 돌았을 때만 센다."""
+
+    correct: int
+    counted: int
+    # 답이 없거나 판정 모델이 판정하지 못해 판정이 없는 판정 기준 자리
+    unjudged: int
 
 
 @dataclass(frozen=True)
@@ -168,6 +186,11 @@ class EvaluationRow:
     # 다시 돌리기를 누르면 실행할 자리의 수. 끝난 평가가 아니면 0이다
     retry_runs: int
     has_approved_tools: bool
+    judge_model: str | None
+    criterion_count: int
+    # 다시 돌리기를 누르면 판정만 다시 받을 답의 수. 끝난 평가가 아니면 0이다
+    retry_verdicts: int
+    accuracy: Accuracy | None
 
 
 @dataclass(frozen=True)
@@ -220,6 +243,9 @@ class Checks:
     tools: ToolCheckResult | None = None
     phrases: PhraseCheckResult | None = None
     duration_ms: int | None = None
+    # 모델의 판정과, 판정 모델이 판정하지 못한 까닭
+    verdict: Verdict | None = None
+    unjudged_reason: str | None = None
 
 
 @dataclass(frozen=True)
@@ -268,6 +294,7 @@ class ItemCounts:
     finished: int
     remaining: int
     failed: int
+    incorrect: int
     unexpected: int
     varied: int
 
@@ -301,7 +328,8 @@ class EvaluationAdmin:
         self._holding = False
 
     async def start(self, new: NewEvaluation, actor: str) -> EvaluationRow:
-        """검사는 없는 것, 본문의 뜻, 꺼진 것의 차례다."""
+        """검사는 없는 것, 본문의 뜻, 꺼진 것의 차례다. 판정 모델을 받으면 실제로 쓸 지시문 전체를
+        평가의 줄에 적어, 이어 돌리기와 다시 돌리기도 그 글을 쓴다."""
         async with self._store.transaction() as work:
             # 지우는 요청도 이 줄을 잠그므로 검사와 넣기 사이에 세트가 사라지지 않는다
             found = await work.lock_set(new.set_id)
@@ -320,8 +348,19 @@ class EvaluationAdmin:
             named = None if new.model is None else self._model(PluginName(new.model))
             if new.model is not None and named is None:
                 raise TargetAbsent("그런 모델이 없다")
+            judge = None if new.judge_model is None else self._model(PluginName(new.judge_model))
+            if new.judge_model is not None and judge is None:
+                raise TargetAbsent("그런 판정 모델이 없다")
             if not version.items:
                 raise StartRejected(Problem(("version",), "항목이 없는 판이다"))
+            judged = version.criterion_count > 0
+            if judged != (judge is not None):
+                reason = (
+                    "판정 기준이 든 판에는 판정 모델을 적는다"
+                    if judged
+                    else "판정 기준이 없는 판에는 판정 모델을 적지 않는다"
+                )
+                raise StartRejected(Problem(("judge_model",), reason))
             if agent.model is not None and new.model is not None:
                 raise StartRejected(
                     Problem(("model",), "매니페스트가 모델을 정한 에이전트에는 모델을 적지 않는다")
@@ -334,6 +373,8 @@ class EvaluationAdmin:
                     )
                 raise PluginError(f"모델 플러그인이 없다: {agent.model}")
             self._check_enabled(agent, model.name)
+            if judge is not None:
+                self._check_judge_enabled(judge.name)
             now = self._clock.now()
             evaluation = StoredEvaluation(
                 id=uuid4(),
@@ -344,15 +385,15 @@ class EvaluationAdmin:
                 model=model.name,
                 model_id=model.model_id,
                 model_version=model.version,
-                judge_model=None,
-                judge_model_id=None,
+                judge_model=None if judge is None else judge.name,
+                judge_model_id=None if judge is None else judge.model_id,
                 rounds=new.rounds,
                 approved_tools=stored_tools(new.approved_tools),
                 license=new.model_card.license,
                 quantization=new.model_card.quantization,
                 gpu=new.model_card.gpu,
                 agent_os_version=self._product_version,
-                judge_instructions=None,
+                judge_instructions=None if judge is None else instructions_for(version.settings),
                 settings_fingerprint=None,
                 judge_fingerprint=None,
                 state="queued",
@@ -394,7 +435,8 @@ class EvaluationAdmin:
             return await _changed(work, record, _stopped(record, worker_absent=absent))
 
     async def resume(self, evaluation_id: UUID, actor: str) -> EvaluationRow:
-        """중단된 평가를 같은 바퀴로 줄의 끝에 세운다. 실행할 자리가 남았으면 쓸 것을 본다."""
+        """중단된 평가를 같은 바퀴로 줄의 끝에 세운다. 실행할 자리가 남았으면 에이전트 쪽을, 받을
+        판정이 남았으면 판정 모델을 본다."""
         async with self._store.transaction() as work:
             record = await _locked(work, evaluation_id)
             if record.state != "interrupted":
@@ -403,23 +445,35 @@ class EvaluationAdmin:
             attempts = await work.list_attempts([record.id])
             # 끝난 때가 없는 시도의 자리는 worker가 집을 때 실패로 닫고 이번 바퀴에 실행하지 않는다
             cut_off = {(one.item_id, one.round) for one in attempts if one.ended_at is None}
-            left = remaining_slots(version.items, record, attempts)
-            if any(slot.key not in cut_off for slot in left):
-                self._check_usable(record)
+            left = [
+                slot
+                for slot in remaining_slots(version.items, record, attempts)
+                if slot.key not in cut_off
+            ]
+            self._check_usable(
+                record,
+                to_run=[slot.key for slot in left if slot.judge_only is None],
+                to_judge=[slot.key for slot in left if slot.item.criterion is not None],
+            )
             pass_number = record.pass_number or _FIRST_PASS
             return await _changed(work, record, self._queued(record, actor, pass_number))
 
     async def retry(self, evaluation_id: UUID, actor: str) -> EvaluationRow:
         """끝난 평가의 바퀴를 하나 늘려 줄의 끝에 세운다. 답이 없는 자리와 도구 실패인 자리를
-        worker가 새로 실행한다."""
+        worker가 새로 실행하고, 판정을 받지 못한 답은 판정만 다시 받는다."""
         async with self._store.transaction() as work:
             record = await _locked(work, evaluation_id)
             if record.state != "finished":
                 raise EvaluationConflict("끝난 평가만 다시 돌린다")
+            version = await _version_of(work, record)
             results = results_by_slot(await work.list_attempts([record.id]))
-            if not any(map(needs_rerun, results.values())):
-                raise EvaluationConflict("다시 돌릴 실패한 항목이 없다")
-            self._check_usable(record)
+            criteria = {item.id for item in version.items if item.criterion is not None}
+            reruns = [key for key, result in results.items() if needs_rerun(result)]
+            unjudged = _unjudged_answers(results)
+            if not reruns and not unjudged:
+                raise EvaluationConflict("다시 돌릴 실패한 항목이나 다시 받을 판정이 없다")
+            judged = [key for key in reruns if key[0] in criteria]
+            self._check_usable(record, to_run=reruns, to_judge=[*unjudged, *judged])
             pass_number = (record.pass_number or _FIRST_PASS) + 1
             return await _changed(work, record, self._queued(record, actor, pass_number))
 
@@ -434,9 +488,23 @@ class EvaluationAdmin:
             finished_at=None,
         )
 
-    def _check_usable(self, record: StoredEvaluation) -> None:
-        """이번에 쓸 에이전트와 모델과 연결과 스킬을 시작과 같은 규칙으로 본다. 매니페스트가 모델을
-        정한 에이전트는 그 모델로 돈다."""
+    def _check_usable(
+        self, record: StoredEvaluation, *, to_run: Sequence[SlotKey], to_judge: Sequence[SlotKey]
+    ) -> None:
+        """이번에 쓸 것을 시작과 같은 규칙으로 본다. 실행할 자리(`to_run`)가 있으면 에이전트와
+        모델과
+        연결과 스킬을, 받을 판정(`to_judge`)이 있으면 판정 모델을 본다. 판정만 받으면 에이전트가
+        꺼져 있어도 된다. 없는 것(404)을 모두 본 뒤에 꺼진 것(409)을 본다."""
+        agent = self._recorded_agent(record) if to_run else None
+        judge = self._recorded_judge(record) if to_judge else None
+        if agent is not None:
+            self._check_enabled(*agent)
+        if judge is not None:
+            self._check_judge_enabled(judge)
+
+    def _recorded_agent(self, record: StoredEvaluation) -> tuple[PluginManifest, PluginName]:
+        """평가가 적어 둔 에이전트와 그것이 쓸 모델. 매니페스트가 모델을 정한 에이전트는 그 모델로
+        돈다."""
         agent = self._plugins.read_manifest(PluginKind.AGENT, PluginName(record.agent))
         if agent is None:
             raise TargetAbsent("그런 에이전트가 없다")
@@ -445,7 +513,20 @@ class EvaluationAdmin:
             if agent.model is None:
                 raise TargetAbsent("그런 모델이 없다")
             raise PluginError(f"모델 플러그인이 없다: {agent.model}")
-        self._check_enabled(agent, model.name)
+        return agent, model.name
+
+    def _recorded_judge(self, record: StoredEvaluation) -> PluginName | None:
+        if record.judge_model is None:
+            return None
+        judge = self._model(PluginName(record.judge_model))
+        if judge is None:
+            raise TargetAbsent("그런 판정 모델이 없다")
+        return judge.name
+
+    def _check_judge_enabled(self, judge: PluginName) -> None:
+        key = PluginKey(kind=PluginKind.MODEL, name=judge)
+        if key in self._plugins.read_disabled():
+            raise TargetDisabled(f"꺼진 플러그인이다: {key.kind} {key.name}")
 
     def _worker_running(self) -> bool:
         # 서버가 쥔 동안에는 worker가 뜨지 못하고, 그 잠금을 worker로 읽지 않는다
@@ -530,11 +611,8 @@ class EvaluationAdmin:
             denied_tools=_denied(attempts),
             numbers=summarize(version.items, rounds, version.settings.reading, attempts),
             unread_pieces=unread_pieces(attempts),
-            # 도는 중인 자리도 아직 끝나지 않았으므로 남은 자리에 센다
             remaining_seconds=(
-                remaining_seconds(len(remaining_slots(version.items, record, attempts)), attempts)
-                if record.state == "running"
-                else None
+                _remaining(version.items, record, attempts) if record.state == "running" else None
             ),
         )
 
@@ -569,6 +647,8 @@ class EvaluationAdmin:
                 kinds.add("finished")
                 if not result.answered:
                     kinds.add("failed")
+                if result.model_correct is False:
+                    kinds.add("incorrect")
                 if check_outcome(item, result) is CheckOutcome.FAILED:
                     kinds.add("unexpected")
             if False in agreement(item, rounds, results).values():
@@ -579,6 +659,7 @@ class EvaluationAdmin:
             finished=sum("finished" in kinds for _, kinds in views),
             remaining=sum("remaining" in kinds for _, kinds in views),
             failed=sum("failed" in kinds for _, kinds in views),
+            incorrect=sum("incorrect" in kinds for _, kinds in views),
             unexpected=sum("unexpected" in kinds for _, kinds in views),
             varied=sum("varied" in kinds for _, kinds in views),
         )
@@ -666,19 +747,27 @@ async def _rows(
     work: EvaluationWork, evaluations: Sequence[StoredEvaluation], ahead: dict[UUID, int]
 ) -> list[EvaluationRow]:
     names: dict[UUID, str] = {}
-    item_counts: dict[tuple[UUID, int], int] = {}
+    summaries: dict[tuple[UUID, int], VersionSummary] = {}
     for set_id in {one.set_id for one in evaluations}:
         found = await work.find_set(set_id)
         if found is None:
             raise AssertionError("평가가 있는 세트는 지워지지 않는다")
         names[set_id] = found.name
-        for version in await work.list_versions(set_id):
-            item_counts[(set_id, version.version)] = version.item_count
+        for summary in await work.list_versions(set_id):
+            summaries[(set_id, summary.version)] = summary
     attempts = await work.list_attempts([one.id for one in evaluations])
     rows: list[EvaluationRow] = []
     for one in evaluations:
         results = results_by_slot([each for each in attempts if each.evaluation_id == one.id])
         rounds = one.rounds or _FIRST_ROUNDS
+        summary = summaries[(one.set_id, one.set_version)]
+        slot_count = summary.item_count * rounds
+        # 정답률은 판정 기준이 든 판을 다 돌아야 나온다. 그때만 그 판의 항목을 읽는다
+        accuracy = None
+        if summary.criterion_count > 0 and len(results) == slot_count:
+            version = await _version_of(work, one)
+            accuracy = _accuracy(version.items, results, slot_count)
+        finished = one.state == "finished"
         rows.append(
             EvaluationRow(
                 id=one.id,
@@ -693,16 +782,60 @@ async def _rows(
                 ahead=ahead.get(one.id),
                 started_at=one.started_at,
                 started_by=one.started_by,
-                slot_count=item_counts[(one.set_id, one.set_version)] * rounds,
+                slot_count=slot_count,
                 finished_count=len(results),
                 failed_count=sum(not result.answered for result in results.values()),
-                retry_runs=(
-                    sum(map(needs_rerun, results.values())) if one.state == "finished" else 0
-                ),
+                retry_runs=sum(map(needs_rerun, results.values())) if finished else 0,
+                judge_model=one.judge_model,
+                criterion_count=summary.criterion_count,
+                retry_verdicts=len(_unjudged_answers(results)) if finished else 0,
+                accuracy=accuracy,
                 has_approved_tools=bool(approved_tools_of(one.approved_tools)),
             )
         )
     return rows
+
+
+def _unjudged_answers(
+    results: Mapping[tuple[str, int], StoredAttempt],
+) -> list[tuple[str, int]]:
+    """판정 모델이 판정하지 못해 판정만 다시 받을 답의 자리. 다시 실행할 자리는 실행한 뒤에
+    판정을 받으므로 빠진다."""
+    return [
+        key
+        for key, result in results.items()
+        if result.unjudged_reason is not None and not needs_rerun(result)
+    ]
+
+
+def _remaining(
+    items: Sequence[EvaluationItem],
+    record: StoredEvaluation,
+    attempts: Sequence[StoredAttempt],
+) -> int | None:
+    """도는 중인 자리와 판정을 받는 자리도 아직 끝나지 않았으므로 남은 자리에 센다."""
+    left = [*remaining_slots(items, record, attempts), *being_judged(items, record, attempts)]
+    return remaining_seconds(left, attempts)
+
+
+def _accuracy(
+    items: Sequence[EvaluationItem],
+    results: Mapping[tuple[str, int], StoredAttempt],
+    slot_count: int,
+) -> Accuracy | None:
+    """판정 기준이 없거나 돌지 않은 자리가 있으면 없다."""
+    criteria = {item.id for item in items if item.criterion is not None}
+    if not criteria or len(results) < slot_count:
+        return None
+    judged = [result for (item_id, _), result in results.items() if item_id in criteria]
+    counted = [result.model_correct for result in judged if result.model_correct is not None]
+    return Accuracy(
+        correct=sum(counted),
+        counted=len(counted),
+        unjudged=sum(
+            not result.answered or result.unjudged_reason is not None for result in judged
+        ),
+    )
 
 
 def _denied(attempts: Sequence[StoredAttempt]) -> tuple[DeniedTool, ...]:
@@ -762,4 +895,16 @@ def _checks(attempt: StoredAttempt) -> Checks:
         tools=tools_of(attempt),
         phrases=phrases_of(attempt),
         duration_ms=attempt.duration_ms,
+        verdict=_verdict_of(attempt),
+        unjudged_reason=attempt.unjudged_reason,
+    )
+
+
+def _verdict_of(attempt: StoredAttempt) -> Verdict | None:
+    if attempt.model_correct is None:
+        return None
+    return Verdict(
+        correct=attempt.model_correct,
+        ungrounded=attempt.model_ungrounded,
+        reason=attempt.model_reason or "",
     )

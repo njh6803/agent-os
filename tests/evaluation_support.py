@@ -20,10 +20,12 @@ import anyio
 import pytest
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
-from langchain_core.language_models import LanguageModelInput
+from langchain_core.callbacks import AsyncCallbackManagerForLLMRun, CallbackManagerForLLMRun
+from langchain_core.language_models import BaseChatModel, LanguageModelInput
 from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
-from langchain_core.messages import AIMessage
+from langchain_core.messages import AIMessage, BaseMessage
 from langchain_core.messages.tool import tool_call
+from langchain_core.outputs import ChatGeneration, ChatResult
 from langchain_core.runnables import Runnable
 from tests.fake_backups import BACKUP_INPUTS, UnusedBackups
 from tests.fake_database import FakeDatabase
@@ -57,6 +59,7 @@ PASSWORD = "Correct-horse-9!"
 OPERATOR = "editor.one"
 WORKER_USER = "worker-user"
 CHOSEN_MODEL = "chosen-model"
+JUDGE_MODEL = "judge-model"
 DEFAULT_MODEL = PluginName("default-model")
 
 READING = {
@@ -80,6 +83,77 @@ class ToolAwareModel(GenericFakeChatModel):
         **kwargs: object,
     ) -> Runnable[LanguageModelInput, AIMessage]:
         return self
+
+
+class Hang:
+    """답을 주지 않고 끝없이 기다리는 판정 모델의 턴."""
+
+
+@dataclass(frozen=True)
+class Watched:
+    """판정 도중에 `look`을 부른 뒤 `reply`로 답하는 판정 모델의 턴."""
+
+    look: Callable[[], Awaitable[None]]
+    reply: AIMessage
+
+
+class JudgeModel(BaseChatModel):
+    """대본대로 답하고 받은 글을 `asked`에 쌓는 가짜 판정 모델. 턴은 답, 던질 예외, `Hang`,
+    `Watched`다."""
+
+    turns: list[object]
+    asked: list[list[BaseMessage]]
+
+    @property
+    def _llm_type(self) -> str:
+        return "judge-fake"
+
+    def _generate(
+        self,
+        messages: list[BaseMessage],
+        stop: list[str] | None = None,
+        run_manager: CallbackManagerForLLMRun | None = None,
+        **kwargs: object,
+    ) -> ChatResult:
+        raise AssertionError("worker는 판정 모델을 비동기로 부른다")
+
+    async def _agenerate(
+        self,
+        messages: list[BaseMessage],
+        stop: list[str] | None = None,
+        run_manager: AsyncCallbackManagerForLLMRun | None = None,
+        **kwargs: object,
+    ) -> ChatResult:
+        self.asked.append(messages)
+        turn = self.turns.pop(0)
+        if isinstance(turn, Hang):
+            await anyio.sleep_forever()
+        if isinstance(turn, Watched):
+            await turn.look()
+            turn = turn.reply
+        if isinstance(turn, BaseException):
+            raise turn
+        assert isinstance(turn, AIMessage)
+        return ChatResult(generations=[ChatGeneration(message=turn)])
+
+
+def judge(*turns: AIMessage | BaseException | Hang | Watched) -> JudgeModel:
+    return JudgeModel(turns=list(turns), asked=[])
+
+
+def verdict(*, correct: bool, ungrounded: bool = False, reason: str = "까닭") -> AIMessage:
+    """판정 하나를 적은 답."""
+    return _judged({"correct": correct, "ungrounded": ungrounded, "reason": reason})
+
+
+def verdict_without_grounding(*, correct: bool, reason: str = "까닭") -> AIMessage:
+    """`ungrounded`를 적지 않은 답. 읽는 법이 없는 세트의 판정이다."""
+    return _judged({"correct": correct, "reason": reason})
+
+
+def _judged(body: dict[str, object]) -> AIMessage:
+    usage = {"input_tokens": 100, "output_tokens": 20, "total_tokens": 120}
+    return AIMessage(content=json.dumps(body, ensure_ascii=False), usage_metadata=usage)
 
 
 def model(*turns: AIMessage) -> ToolAwareModel:
@@ -122,7 +196,7 @@ def item(item_id: str, request: str, *evidence: tuple[str, str]) -> dict[str, ob
 
 
 def plugins_root(folder: Path, search_url: str) -> Path:
-    """저장소의 기본 에이전트와 그 연결과 스킬과 규칙의 사본. 검색 서버의 주소만 바꾸고 모델 둘을
+    """저장소의 기본 에이전트와 그 연결과 스킬과 규칙의 사본. 검색 서버의 주소만 바꾸고 모델 셋을
     더한다. 에이전트는 모델을 정하지 않는다."""
     root = folder / "plugins"
     for relative in ("agents/assistant", "skills/cite-sources", "mcp/doc-search"):
@@ -136,7 +210,7 @@ def plugins_root(folder: Path, search_url: str) -> Path:
     text = manifest.read_text(encoding="utf-8")
     assert text.count(SERVER_URL_LINE) == 1, text
     manifest.write_text(text.replace(SERVER_URL_LINE, f'url = "{search_url}"'), encoding="utf-8")
-    for name in (DEFAULT_MODEL, CHOSEN_MODEL):
+    for name in (DEFAULT_MODEL, CHOSEN_MODEL, JUDGE_MODEL):
         directory = root / "models" / name
         directory.mkdir(parents=True)
         (directory / "plugin.toml").write_text(
@@ -180,12 +254,15 @@ class Rig:
         models: FakeModels | None = None,
         clock: Clock | None = None,
         may_decide: Callable[[str], Awaitable[bool]] | None = None,
+        judging: BaseChatModel | None = None,
+        judge_timeout_seconds: float = 5.0,
     ) -> tuple[Worker, FakeModels]:
         """`chosen`은 고른 모델의 대본이다. 기본 모델은 대본이 비어 있어, 고른 모델 대신 쓰이면
-        실행이 실패한다. `models`를 주면 `chosen` 대신 그것을 쓰고, `clock`은 worker의 시계다.
-        `may_decide`는 계정이 지금도 승인을 결정할 수 있는지 묻는 함수이고, 주지 않으면 `main`이
-        짓는 것과 같다."""
-        models = models or FakeModels(model(), by_name={CHOSEN_MODEL: chosen})
+        실행이 실패한다. `judging`은 판정 모델이다. `models`를 주면 `chosen`과 `judging` 대신
+        그것을 쓰고, `clock`은 worker의 시계다. `may_decide`는 계정이 지금도 승인을 결정할 수
+        있는지 묻는 함수이고, 주지 않으면 `main`이 짓는 것과 같다."""
+        by_name: dict[str, BaseChatModel] = {CHOSEN_MODEL: chosen, JUDGE_MODEL: judging or judge()}
+        models = models or FakeModels(model(), by_name=by_name)
         worker = Worker(
             principal=Principal(WORKER_USER),
             plugins=FilesystemPlugins(self.plugins),
@@ -196,6 +273,7 @@ class Rig:
             traces=JsonlEvaluationTraces(self.traces),
             run_timeout_seconds=None,
             may_decide=may_decide or approval_check(self.accounts),
+            judge_timeout_seconds=judge_timeout_seconds,
             log=self.log.append,
         )
         return worker, models

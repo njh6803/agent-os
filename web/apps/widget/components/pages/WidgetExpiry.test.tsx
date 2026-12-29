@@ -9,7 +9,15 @@ import { fakeWindowOpen } from "../../testing/loginWindow";
 import { api, network, rejection } from "../../testing/network";
 import { showDocument } from "../../testing/signals";
 import { ISSUER, onTokenRequest, post, siteToken } from "../../testing/site";
-import { ask, FINISHED, findOutput, onStart, openWidget, requestBox } from "../../testing/widget";
+import {
+  ask,
+  FINISHED,
+  findOutput,
+  onStart,
+  openWidget,
+  requestBox,
+  STORAGE_KEY,
+} from "../../testing/widget";
 
 const LOGIN_URL = "https://shop.example/login";
 const SETTINGS_URL = new URL("/widget-settings/shop", window.location.origin).href;
@@ -205,6 +213,28 @@ describe("알림 안의 단추", () => {
     });
   });
 
+  test("다시 로그인으로 여는 순간에도 저장한 대화는 없고 연 뒤에는 그대로 있다", async () => {
+    serveSettings();
+    const site = serveAnswers(signedIn());
+    onStart(FINISHED);
+    let atOpen = -1;
+    fakeWindowOpen({
+      onOpen: () => {
+        atOpen = sessionStorage.length;
+      },
+    });
+    const user = openWidget("site=shop");
+    await expireWhileAsking(site, user);
+    await screen.findByRole("group", { name: "로그인 시간 만료" });
+    const before = sessionStorage.getItem(STORAGE_KEY);
+
+    await user.click(screen.getByRole("button", { name: "다시 로그인" }));
+
+    expect(atOpen).toBe(0);
+    expect(sessionStorage.getItem(STORAGE_KEY)).toBe(before);
+    expect(before).not.toBeNull();
+  });
+
   test("로그인한 사람의 토큰이 다시 오면 알림이 걷히고 같은 대화가 이어진다", async () => {
     serveSettings();
     fakeWindowOpen();
@@ -221,6 +251,27 @@ describe("알림 안의 단추", () => {
       expect(screen.queryByRole("group", { name: "로그인 시간 만료" })).toBeNull();
     });
     expect(screen.getByText("첫 질문")).toBeTruthy();
+    expect(requestBox()).toHaveProperty("value", "둘째 질문");
+  });
+
+  test("로그인 없이 계속으로 받은 토큰이 로그아웃한 것이면 로그인한 사람의 대화만 지우고 적어 둔 질문을 남긴다", async () => {
+    serveSettings();
+    const verified = { iss: ISSUER, sub: "user-1", login_verified: true };
+    const site = serveAnswers({ ...signedIn(), token: siteToken("signed-in", verified) });
+    onStart(FINISHED);
+    const user = openWidget("site=shop");
+    await expireWhileAsking(site, user);
+    site.answer = { ...EXPIRED, anonymous: true };
+    showDocument();
+    await screen.findByRole("button", { name: "로그인 없이 계속" });
+    // 로그인하기 전과 뒤에 같은 sub 를 쓰는 사이트다.
+    site.answer = { token: siteToken("anonymous", { iss: ISSUER, sub: "user-1" }) };
+
+    await user.click(screen.getByRole("button", { name: "로그인 없이 계속" }));
+
+    await waitFor(() => {
+      expect(screen.queryByText("첫 질문")).toBeNull();
+    });
     expect(requestBox()).toHaveProperty("value", "둘째 질문");
   });
 

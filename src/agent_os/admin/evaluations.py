@@ -115,6 +115,17 @@ class EvaluationStart(StorableBody):
     rounds: Annotated[int, Field(strict=True, ge=1, le=MAX_ROUNDS)] = 1
     # 도는 동안 worker가 허가하는 도구. 고르지 않은 도구의 승인은 거부한다
     approved_tools: list[EvaluationApprovedTool] = []
+    # 판정 기준이 하나라도 든 판이면 있어야 하고, 하나도 없으면 없어야 한다
+    judge_model: _PluginName | None = None
+
+
+# 판정이 없는 자리는 분모에 없고 `unjudged`가 센다
+class EvaluationAccuracy(BaseModel):
+    """평가의 정답률."""
+
+    correct: int
+    counted: int
+    unjudged: int
 
 
 class EvaluationSummaryRow(BaseModel):
@@ -140,6 +151,13 @@ class EvaluationSummaryRow(BaseModel):
     retry_runs: int
     # 있으면 이어 돌리기와 다시 돌리기에 '승인 결정' 권한이 든다
     has_approved_tools: bool
+    judge_model: str | None
+    # 판정 기준이 붙은 항목의 수
+    criterion_count: int
+    # 다시 돌리기를 누르면 판정만 다시 받을 답의 수. 끝난 평가가 아니면 0
+    retry_verdicts: int
+    # 판정 기준이 없거나 돌지 않은 자리가 있으면 빈 값
+    accuracy: EvaluationAccuracy | None
 
 
 class EvaluationList(BaseModel):
@@ -161,6 +179,9 @@ class EvaluationConditions(BaseModel):
     model_card: EvaluationModelCard
     agent_os_version: str | None
     approved_tools: list[EvaluationApprovedTool]
+    judge_model_id: str | None
+    # 판정 모델에 실제로 준 지시문 전체
+    judge_instructions: str | None
 
 
 class EvaluationAgentTool(BaseModel):
@@ -226,6 +247,19 @@ class EvaluationConsistency(BaseModel):
     source_hit: EvaluationRatio
     tool_check: EvaluationRatio
     phrase_check: EvaluationRatio
+    verdict: EvaluationRatio
+
+
+class EvaluationVerdictCounts(BaseModel):
+    """정답률 옆에 적는 수."""
+
+    criterion_slots: int
+    judged_by_model: int
+    # 판정이 없는 자리 가운데 답이 없는 것과 판정 모델이 판정하지 못한 것을 센다. 덜 돈 평가에는
+    # 아직 돌지 않았거나 판정을 받기 전인 자리도 있다
+    no_answer: int
+    not_judged: int
+    tool_failure_judged: int
 
 
 class EvaluationNumbers(BaseModel):
@@ -249,7 +283,14 @@ class EvaluationNumbers(BaseModel):
     model_call_count: int
     input_tokens: int
     output_tokens: int
+    # 실행과 판정에 든 시간의 합
     duration_ms: int
+    # 판정 기준이 붙은 항목이 없으면 셋 다 빈 값이고, 비율 둘은 돌지 않은 자리가 있어도 빈 값이다
+    accuracy: EvaluationRatio | None
+    ungrounded: EvaluationRatio | None
+    verdicts: EvaluationVerdictCounts | None
+    judge_input_tokens: int
+    judge_output_tokens: int
 
 
 class Evaluation(EvaluationSummaryRow):
@@ -279,6 +320,15 @@ class EvaluationAttemptRow(BaseModel):
     failure_text: str | None
 
 
+class EvaluationVerdict(BaseModel):
+    """판정 모델의 판정 하나."""
+
+    correct: bool
+    # 근거 없는 문장이 섞였나. 읽는 법이 없는 세트에서는 묻지 않아 빈 값
+    ungrounded: bool | None
+    reason: str
+
+
 # 재지 않은 것과 항목에 없는 검사의 결과는 빈 값이다
 class EvaluationChecks(BaseModel):
     """시도 하나를 재고 검사한 것."""
@@ -291,6 +341,9 @@ class EvaluationChecks(BaseModel):
     tools: ToolCheckResult | None
     phrases: PhraseCheckResult | None
     duration_ms: int | None
+    verdict: EvaluationVerdict | None
+    # 판정 모델이 판정하지 못한 까닭
+    unjudged_reason: str | None
 
 
 class EvaluationItemRound(EvaluationChecks):
@@ -319,6 +372,8 @@ class EvaluationItemCounts(BaseModel):
     finished: int
     remaining: int
     failed: int
+    # 모델이 틀렸다고 판정한 회차가 있는 항목
+    incorrect: int
     unexpected: int
     # 2회 이상 돌린 평가에서만 0이 아닐 수 있다
     varied: int
@@ -404,6 +459,8 @@ def _evaluation(detail: EvaluationDetail) -> Evaluation:
                 EvaluationApprovedTool(server=one.server, tool=one.tool)
                 for one in approved_tools_of(record.approved_tools)
             ],
+            judge_model_id=record.judge_model_id,
+            judge_instructions=record.judge_instructions,
         ),
         denied_tools=[
             EvaluationDeniedTool(tool=one.tool, count=one.count) for one in detail.denied_tools
@@ -534,7 +591,7 @@ def evaluations_router(*, admin: EvaluationAdmin) -> APIRouter:
             404,
             409,
             422,
-            descriptions={409: "에이전트나 그 연결, 스킬, 모델 가운데 꺼진 것이 있다"},
+            descriptions={409: "에이전트나 그 연결, 스킬, 모델, 판정 모델 가운데 꺼진 것이 있다"},
         ),
     )
     async def start_evaluation(body: EvaluationStart, request: Request) -> EvaluationSummaryRow:
@@ -551,6 +608,7 @@ def evaluations_router(*, admin: EvaluationAdmin) -> APIRouter:
             approved_tools=tuple(
                 ApprovedTool(server=one.server, tool=one.tool) for one in body.approved_tools
             ),
+            judge_model=body.judge_model,
         )
         if new.approved_tools:
             check_approval_permission(granted_permissions(request))

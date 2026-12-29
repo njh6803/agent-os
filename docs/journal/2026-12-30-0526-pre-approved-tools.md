@@ -110,7 +110,7 @@ PR의 첫 봇 회차 뒤에 돌렸다. 낸 후보 6, 승인 3(모두 대기열�
 승인(회차로 세는 것):
 
 - 이 브랜치의 둘째 커밋 시도가 검사를 모두 지나고도 `installed in migration mode`로 종료 1이었다(위 "검사" 절) → `concurrent-hook-install-leaves-legacy-hook` 2회차.
-- 클라우드 클론의 `origin/HEAD`를 `/security-review` 전에 손으로 세웠다(실패하지는 않았다) → `cloud-session-clone-has-no-origin-head` 12회차.
+- 클라우드 클론의 `origin/HEAD`를 `/security-review` 전에 손으로 세웠다(실패하지는 않았다) → `cloud-session-clone-has-no-origin-head` 14회차.
 - `pr-feedback`과 `merge.md`가 적은 `gh pr` 명령 대신 `gh api` 명령을 새로 지었다(막히는 것은 세션 지시가 그렇게 적은 것이고 이 세션에서 쳐 보지는 않았다) → `skills-call-gh-pr-blocked-in-cloud` 5회차.
 
 기각:
@@ -124,10 +124,16 @@ PR의 첫 봇 회차 뒤에 돌렸다. 낸 후보 6, 승인 3(모두 대기열�
 ## 다음
 
 - PR #835를 병합하기 전에 `-m llm`과 로컬 모델 시험(`tools/llm_local.py run`, 비용 확인 뒤)을 돌려야 한다. 병합은 사용자에게 먼저 묻는다.
-- answer-eval의 티켓 10은 PR #831로 열려 있다. 11과 12는 10이 병합돼야 풀린다. 09와 10 가운데 나중에 병합하는 쪽이 판정만 받는 자리의 계정 물음을 갈라야 한다(티켓 10의 메모).
+- answer-eval의 티켓 10은 PR #831로 dev에 병합됐고 이 브랜치가 합쳤다(아래 절). 10을 기다리던 11과 12는 이제 막는 것이 없다.
 - 다른 기능의 프론티어는 `.scratch/plan.md`에 있다.
 
 
 ## 봇 회차 1 커밋의 검사
 
 첫 시도의 pre-commit에서 pytest가 1개 실패에 1개 오류(11252개 통과), web-verify가 8개 실패(5553개 통과)였다(러너의 출력). web의 실패는 모두 100초를 넘긴 시험이었다. 그 파일들만 손으로 다시 돌리자 파이썬 97개, web 280개가 모두 통과했다. 그 뒤에 본 15분 평균 부하는 4코어에 8.06이었다(`uptime`). 부하에서만 나는 시간 초과로 보고(어림) 코드를 고치지 않고 다시 커밋했다. 대기열 306이 이런 사례는 일지에만 적는다.
+
+## dev의 판정 모델(#831)과 합치기
+
+봇 회차 1 커밋을 올리려다 `origin/dev`에 #831, #829, #833이 들어와 합쳤다. 평가를 다루는 파일이 양쪽에서 겹쳐 충돌했고 두 쪽의 것을 모두 남겼다. 계약과 생성물(`openapi.json`, api-client의 타입)은 다시 뽑았다.
+
+09가 나중에 병합하는 쪽이라 티켓 10의 메모대로 판정만 받는 자리의 계정 물음을 갈랐다. 시험을 먼저 쓰고 `interrupted`/`account_blocked`로 실패하는 것을 본 뒤 `worker/runner.py`의 `_run_one_slot`을 고쳤다.

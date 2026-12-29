@@ -6,13 +6,14 @@
 
 근거는 명세 `.scratch/answer-eval/spec.md`의 "첫 보고서", "배포"의 "안내에 더하는 것", 기능 계획 `.scratch/answer-eval/plan.md`의 수락이다.
 
-**Blocked by:** 07 (나머지 두 세트), 17 (파일을 올리는 화면), 19 (시작 창), 21 (항목 표와 실행 기록), 23 (견주기와 내려받기), 24 (요지 50개)
+**Blocked by:** 07 (나머지 두 세트), 17 (파일을 올리는 화면), 19 (시작 창), 21 (항목 표와 실행 기록), 23 (견주기와 내려받기), 24 (요지 50개), `rag-engine:qdrant-search`가 든 판의 출시. 마지막 것은 문서 검색 서버 저장소의 기능이고, 검색을 맡는 데이터베이스를 바꾼다. 출시 후보여도 된다. 제품 0.1의 통합 배포가 그 판을 담고 로컬 모델의 보고서도 그 판으로 재므로, 그 전에 돌리면 같은 비용을 한 번 더 써야 한다(ADR 0073 결정 "평가 보고서는 둘이다")
 
 **Status:** ready-for-agent
 
 ### 돌리기
 
 - [ ] 돌리기 전에 예상 비용을 사용자에게 보이고 확인을 받는다. 명세의 어림은 네 바퀴 32달러 안팎, 판정 3~6달러, 나머지 두 세트 2달러 안팎이고, 05가 실제로 잰 토큰으로 다시 셈해 보인다
+- [ ] rag-engine의 이미지를 `qdrant-search`가 끝난 뒤에 나온 출시 후보로 띄운다. 통합 배포의 잠금 파일(`deploy/reference/rag-engine.lock`)이 이미 그런 판을 고정했으면 같은 판을 쓴다. 그 판의 번호를 아래의 `README.md`에 적는다. 판을 올리는 deploy-package의 티켓과 로컬 모델의 보고서를 내는 pilot-release가 같은 판을 쓴다
 - [ ] `claude-opus-5`, `claude-haiku-5-5`, `claude-sonnet-5-6`, `claude-opus-5-6`으로 `public-docs.jsonl`을 한 바퀴씩 돌린다. 판정 모델은 모두 `claude-opus-5-5`다
 - [ ] `out-of-scope.jsonl`을 `claude-opus-5`로 한 바퀴, `calc-tools.jsonl`을 `claude-haiku-5-5`로 반복 3회 돌린다
 - [ ] 실패한 항목은 화면에서 다시 돌리고, 다시 돌린 수가 보고서에 남은 것을 본다

@@ -7,6 +7,8 @@ paths:
   - "tests/test_evaluation_checks_http.py"
   - "tests/test_evaluation_controls_http.py"
   - "tests/test_evaluation_approvals_http.py"
+  - "tests/test_evaluation_judging_http.py"
+  - "tests/test_evaluation_llm.py"
   - "tests/evaluation/**"
 ---
 
@@ -23,7 +25,9 @@ paths:
 - **자리의 결과를 다시 실행할지는 `slots.py`의 `needs_rerun` 하나가 정한다.** worker가 도는 자리와 화면에 보이는 다시 돌릴 수(`retry_runs`)가 같은 판정이어야 한다.
 - **저장한 판의 설정과 항목은 `content.py`의 모델로 다시 읽힌다.** 칸을 더할 때는 기본값을 두어 옛 판이 읽히게 한다.
 - **시도 하나의 검색 결과와 답에서 읽은 것은 `reading.py`의 `AttemptReading`이고 `evidence_result` 칸에 적는다.** 이름과 달리 출처 적중과 지어낸 출처와 읽은 조각의 수도 든다. 앞 판이 적은 값이 읽혀야 해 필드를 더할 때는 기본값을 둔다. 요약의 숫자는 적어 두지 않고 읽을 때 `summary.py`가 시도에서 센다.
-- **도구 호출 검사와 글귀 검사의 결과는 `checks.py`의 모델이고 `tools_result`·`phrases_result` 칸에 적는다.** 답이 있는 자리에만 적는다. 검사마다 어느 자리를 분모에 넣는지는 `summary.py`의 `check_results`가 정하고, 검사마다의 비율과 한결같음과 `varied` 거르기가 그것을 거친다. 유형별 비율과 `unexpected` 거르기는 `check_outcome`이 거기에 더해 도구 실패인 자리를 통째로 뺀다.
+- **도구 호출 검사와 글귀 검사의 결과는 `checks.py`의 모델이고 `tools_result`·`phrases_result` 칸에 적는다.** 답이 있는 자리에만 적는다. 검사마다 어느 자리를 분모에 넣는지는 `summary.py`의 `check_results`가 정하고, 검사마다의 비율과 한결같음과 `varied` 거르기가 그것을 거친다. 판정의 한결같음은 `agreement`가 따로 더한다. 유형별 비율과 `unexpected` 거르기는 `check_outcome`이 거기에 더해 도구 실패인 자리를 통째로 뺀다.
 - **답의 글을 견주기 전의 맞춤은 `plain_text.py`의 `plain` 하나다.** 출처 줄 판독, 글귀 검사, 글귀의 틀린 줄 판정이 같이 쓴다.
 - **미리 승인한 도구는 `approvals.py`가 갖는다.** 평가의 줄의 `approved_tools`는 시작할 때 한 번 적고 바꾸지 않아 잠그지 않고 읽어도 된다. 고른 도구를 맞추는 열쇠는 서버 이름과 도구 이름의 쌍이다. 시작 창의 도구 목록(`approvable_tools`)은 도구 서버에 붙지 않는다. 붙어 보면 화면을 보는 것만으로 stdio 서버가 뜬다(ADR 0067).
+- **판정 모델에 보낼 글과 응답 읽기는 `judging.py`다.** 지시문의 글자와 자료의 모양은 프로브 `.scratch/answer-eval/probes/answer_and_judge.py`로 잰 것이라 바꾸려면 다시 돌린다(재지 않은 것은 모듈의 독스트링). 평가를 시작할 때 지시문 전체를 평가의 줄에 적고, worker는 세트에서 다시 짓지 않고 그 글을 쓴다.
+- **판정만 받을 자리는 `slots.py`의 `remaining_slots`가 `judge_only`로 준다.** '다시 돌리기'가 판정만 다시 받을 답(`retry_verdicts`)은 판정하지 못한 까닭이 적힌 결과 가운데 다시 실행하지 않는 것이다.
 - **데이터베이스가 받지 못하는 글자(값이 0인 글자, 짝 없는 서로게이트)와 상한(`content.py`의 상수)은 저장소에 닿기 전에 거른다.** 파일 검사와 저장 경로가 같은 규칙을 부른다.

@@ -1275,11 +1275,14 @@ export interface components {
      * @description 평가 하나.
      */
     Evaluation: {
+      accuracy: components["schemas"]["EvaluationAccuracy"] | null;
       /** Agent */
       agent: string;
       /** Ahead */
       ahead: number | null;
       conditions: components["schemas"]["EvaluationConditions"];
+      /** Criterion Count */
+      criterion_count: number;
       /** Denied Tools */
       denied_tools: components["schemas"]["EvaluationDeniedTool"][];
       /** Failed Count */
@@ -1294,6 +1297,8 @@ export interface components {
        */
       id: string;
       interruption: components["schemas"]["Interruption"] | null;
+      /** Judge Model */
+      judge_model: string | null;
       /** Last Run By */
       last_run_by: string;
       /** Model */
@@ -1305,6 +1310,8 @@ export interface components {
       remaining_seconds: number | null;
       /** Retry Runs */
       retry_runs: number;
+      /** Retry Verdicts */
+      retry_verdicts: number;
       /** Rounds */
       rounds: number;
       /**
@@ -1330,6 +1337,18 @@ export interface components {
       version: number;
       /** Worker Running */
       worker_running: boolean;
+    };
+    /**
+     * EvaluationAccuracy
+     * @description 평가의 정답률.
+     */
+    EvaluationAccuracy: {
+      /** Correct */
+      correct: number;
+      /** Counted */
+      counted: number;
+      /** Unjudged */
+      unjudged: number;
     };
     /**
      * EvaluationAgent
@@ -1391,6 +1410,10 @@ export interface components {
       agent_version: string | null;
       /** Approved Tools */
       approved_tools: components["schemas"]["EvaluationApprovedTool"][];
+      /** Judge Instructions */
+      judge_instructions: string | null;
+      /** Judge Model Id */
+      judge_model_id: string | null;
       model_card: components["schemas"]["EvaluationModelCard"];
       /** Model Id */
       model_id: string | null;
@@ -1406,6 +1429,17 @@ export interface components {
       search_hit: components["schemas"]["EvaluationRatio"];
       source_hit: components["schemas"]["EvaluationRatio"];
       tool_check: components["schemas"]["EvaluationRatio"];
+      verdict: components["schemas"]["EvaluationRatio"];
+    };
+    /**
+     * EvaluationDefaultInstructions
+     * @description 제품에 든 기본 판정 지시문 둘.
+     */
+    EvaluationDefaultInstructions: {
+      /** With Reading */
+      with_reading: string;
+      /** Without Reading */
+      without_reading: string;
     };
     /**
      * EvaluationDeniedTool
@@ -1422,6 +1456,8 @@ export interface components {
      * @description 평가 항목 하나. 에이전트에게 보낼 요청과 그 실행에 거는 검사다.
      */
     EvaluationItem: {
+      /** Criterion */
+      criterion?: string | null;
       /**
        * Evidence
        * @default []
@@ -1459,6 +1495,8 @@ export interface components {
       failed: number;
       /** Finished */
       finished: number;
+      /** Incorrect */
+      incorrect: number;
       /** Remaining */
       remaining: number;
       /** Unexpected */
@@ -1496,8 +1534,11 @@ export interface components {
       /** Tool Failure */
       tool_failure: boolean | null;
       tools: components["schemas"]["ToolCheckResult"] | null;
+      /** Unjudged Reason */
+      unjudged_reason: string | null;
       /** Unlisted Source */
       unlisted_source: boolean | null;
+      verdict: components["schemas"]["EvaluationVerdict"] | null;
     };
     /**
      * EvaluationItemRow
@@ -1550,6 +1591,7 @@ export interface components {
      * @description 평가의 요약 숫자. 비율과 분포는 한 번도 돌지 않은 자리가 있으면 비었다.
      */
     EvaluationNumbers: {
+      accuracy: components["schemas"]["EvaluationRatio"] | null;
       consistency: components["schemas"]["EvaluationConsistency"] | null;
       /** Duration Ms */
       duration_ms: number;
@@ -1557,6 +1599,10 @@ export interface components {
       first_failed_count: number;
       /** Input Tokens */
       input_tokens: number;
+      /** Judge Input Tokens */
+      judge_input_tokens: number;
+      /** Judge Output Tokens */
+      judge_output_tokens: number;
       /** Model Call Count */
       model_call_count: number;
       /** Output Tokens */
@@ -1575,9 +1621,11 @@ export interface components {
       tool_failures: number;
       /** Types */
       types: components["schemas"]["EvaluationTypeRatio"][] | null;
+      ungrounded: components["schemas"]["EvaluationRatio"] | null;
       unlisted_source: components["schemas"]["EvaluationRatio"] | null;
       /** Unlisted Source Counted */
       unlisted_source_counted: boolean;
+      verdicts: components["schemas"]["EvaluationVerdictCounts"] | null;
     };
     /**
      * EvaluationRatio
@@ -1630,8 +1678,11 @@ export interface components {
       /** Tool Failure */
       tool_failure: boolean | null;
       tools: components["schemas"]["ToolCheckResult"] | null;
+      /** Unjudged Reason */
+      unjudged_reason: string | null;
       /** Unlisted Source */
       unlisted_source: boolean | null;
+      verdict: components["schemas"]["EvaluationVerdict"] | null;
     };
     /**
      * EvaluationSearchCount
@@ -1672,6 +1723,8 @@ export interface components {
      * @description 파일에서 읽어 낸 것. 저장하지 않았다.
      */
     EvaluationSetFileCheck: {
+      /** Criterion Count */
+      criterion_count: number;
       /** Item Count */
       item_count: number;
       /** Items */
@@ -1696,6 +1749,8 @@ export interface components {
      * @description 평가 세트의 줄.
      */
     EvaluationSetRow: {
+      /** Criterion Count */
+      criterion_count: number;
       /** Evaluation Count */
       evaluation_count: number;
       /** Has Reading */
@@ -1740,6 +1795,11 @@ export interface components {
      */
     EvaluationSetSettings: {
       /**
+       * Judging Instructions
+       * @default
+       */
+      judging_instructions: string;
+      /**
        * @default {
        *       "document": "",
        *       "source_line": "",
@@ -1756,6 +1816,9 @@ export interface components {
      * @description 평가 세트의 판 하나.
      */
     EvaluationSetVersion: {
+      /** Criterion Count */
+      criterion_count: number;
+      default_instructions: components["schemas"]["EvaluationDefaultInstructions"];
       /** Evaluation Count */
       evaluation_count: number;
       /** Has Reading */
@@ -1791,6 +1854,8 @@ export interface components {
      * @description 판 하나의 요약.
      */
     EvaluationSetVersionRow: {
+      /** Criterion Count */
+      criterion_count: number;
       /** Item Count */
       item_count: number;
       /**
@@ -1815,6 +1880,8 @@ export interface components {
        * @default []
        */
       approved_tools: components["schemas"]["EvaluationApprovedTool"][];
+      /** Judge Model */
+      judge_model?: string | null;
       /** Model */
       model?: string | null;
       /** @default {} */
@@ -1839,10 +1906,13 @@ export interface components {
      * @description 평가의 줄.
      */
     EvaluationSummaryRow: {
+      accuracy: components["schemas"]["EvaluationAccuracy"] | null;
       /** Agent */
       agent: string;
       /** Ahead */
       ahead: number | null;
+      /** Criterion Count */
+      criterion_count: number;
       /** Failed Count */
       failed_count: number;
       /** Finished Count */
@@ -1855,10 +1925,14 @@ export interface components {
        */
       id: string;
       interruption: components["schemas"]["Interruption"] | null;
+      /** Judge Model */
+      judge_model: string | null;
       /** Model */
       model: string;
       /** Retry Runs */
       retry_runs: number;
+      /** Retry Verdicts */
+      retry_verdicts: number;
       /** Rounds */
       rounds: number;
       /**
@@ -1892,6 +1966,34 @@ export interface components {
       numerator: number;
       /** Type */
       type: string | null;
+    };
+    /**
+     * EvaluationVerdict
+     * @description 판정 모델의 판정 하나.
+     */
+    EvaluationVerdict: {
+      /** Correct */
+      correct: boolean;
+      /** Reason */
+      reason: string;
+      /** Ungrounded */
+      ungrounded: boolean | null;
+    };
+    /**
+     * EvaluationVerdictCounts
+     * @description 정답률 옆에 적는 수.
+     */
+    EvaluationVerdictCounts: {
+      /** Criterion Slots */
+      criterion_slots: number;
+      /** Judged By Model */
+      judged_by_model: number;
+      /** No Answer */
+      no_answer: number;
+      /** Not Judged */
+      not_judged: number;
+      /** Tool Failure Judged */
+      tool_failure_judged: number;
     };
     Event:
       | components["schemas"]["RunStarted"]
@@ -2144,6 +2246,7 @@ export interface components {
       name: string;
       /**
        * @default {
+       *       "judging_instructions": "",
        *       "reading": {
        *         "document": "",
        *         "source_line": "",
@@ -5105,7 +5208,7 @@ export interface operations {
           "application/json": components["schemas"]["ErrorEnvelope"];
         };
       };
-      /** @description 에이전트나 그 연결, 스킬, 모델 가운데 꺼진 것이 있다 */
+      /** @description 에이전트나 그 연결, 스킬, 모델, 판정 모델 가운데 꺼진 것이 있다 */
       409: {
         headers: {
           [name: string]: unknown;
@@ -5278,7 +5381,7 @@ export interface operations {
   list_evaluation_items: {
     parameters: {
       query?: {
-        show?: "all" | "finished" | "remaining" | "failed" | "unexpected" | "varied";
+        show?: "all" | "finished" | "remaining" | "failed" | "incorrect" | "unexpected" | "varied";
       };
       header?: never;
       path: {

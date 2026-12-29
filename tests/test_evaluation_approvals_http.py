@@ -17,16 +17,19 @@ from httpx import AsyncClient
 from tests.evaluation_support import (
     AUTHORIZATION,
     CHOSEN_MODEL,
+    JUDGE_MODEL,
     OPERATOR,
     READING,
     Rig,
     item,
+    judge,
     login_cookie,
     model,
     reads,
     rig_and_client,
     says,
     search,
+    verdict,
 )
 from tests.fake_doc_search import DocSearchFixture, serving
 from tests.mcp_http import serving as serving_calculator
@@ -307,6 +310,31 @@ async def test_미리_승인한_도구가_없는_평가는_계정이_막혀도_�
     assert (detail["state"], detail["finished_count"], detail["failed_count"]) == ("finished", 2, 0)
     assert (row["has_approved_tools"], detail["has_approved_tools"]) == (False, False)
     assert asked == []
+
+
+async def test_판정만_다시_받는_자리는_계정이_막혀도_묻지_않고_판정한다(
+    opened: tuple[Rig, AsyncClient],
+) -> None:
+    rig, client = opened
+    judged = {**item("a", "첫 질문", PASSAGE), "criterion": "1년까지 쓸 수 있다."}
+    body = _body(await _set(client, (judged,)), [ASKING]) | {"judge_model": JUDGE_MODEL}
+    started = await client.post("/evaluations", json=body)
+    assert started.status_code == 202, started.text
+    row = started.json()
+    unreadable = judge(says("모르겠다"), says("모르겠다"))
+    worker, _ = rig.worker(model(search("육아휴직"), says("1년")), judging=unreadable)
+    assert await worker.run_next()
+    again = await client.post(f"/evaluations/{row['id']}/retry")
+    assert again.status_code == 202, again.text
+    await _disable(rig, OPERATOR)
+
+    judging = judge(verdict(correct=True))
+    worker, _ = rig.worker(model(), judging=judging)
+    assert await worker.run_next()
+
+    detail = await _detail(client, row)
+    assert (detail["state"], detail["interruption"]) == ("finished", None)
+    assert len(judging.asked) == 1
 
 
 async def test_도구_이름에_별표가_있거나_서버_이름이_틀리면_422다(

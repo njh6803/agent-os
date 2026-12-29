@@ -35,7 +35,7 @@ from agent_os.core.ports import (
 from agent_os.core.run import Approve, Decision, Deny, resume, run
 from agent_os.evaluation.approvals import ApprovedTool, approved_tools_of
 from agent_os.evaluation.checks import check_phrases, check_tools
-from agent_os.evaluation.content import EvaluationSetSettings, replace_unstorable
+from agent_os.evaluation.content import EvaluationItem, EvaluationSetSettings, replace_unstorable
 from agent_os.evaluation.measures import measure
 from agent_os.evaluation.ports import EvaluationTraces
 from agent_os.evaluation.reading import read_attempt
@@ -60,6 +60,8 @@ from agent_os.sdk import (
     RunId,
     RunPaused,
 )
+from agent_os.worker.failure import failure_line
+from agent_os.worker.judge import JUDGE_TIMEOUT_SECONDS, Judge
 
 POLL_SECONDS = 2.0
 # 결정을 거듭 내도 끝나지 않는 실행을 끊는 끝. 한 실행의 결정 수다
@@ -69,6 +71,7 @@ _CUT_OFF_TEXT = "도중에 끊김"
 _TOO_MANY_DECISIONS = f"승인 결정을 {MAX_DECISIONS}번 내도 실행이 끝나지 않았다"
 _ACCOUNT_BLOCKED = "승인을 맡은 계정이 막혔거나 '승인 결정' 권한을 잃었다"
 _NOT_FINISHED = "실행이 끝 이벤트 없이 끝났다"
+_CUT_OFF_JUDGING = "판정을 받는 도중 worker가 멈췄다"
 
 
 @dataclass(frozen=True)
@@ -117,6 +120,7 @@ class Worker:
         run_timeout_seconds: float | None,
         may_decide: Callable[[str], Awaitable[bool]],
         log: Callable[[str], None],
+        judge_timeout_seconds: float = JUDGE_TIMEOUT_SECONDS,
     ) -> None:
         self._principal = principal
         self._plugins = plugins
@@ -128,6 +132,7 @@ class Worker:
         self._run_timeout_seconds = run_timeout_seconds
         self._may_decide = may_decide
         self._log = log
+        self._judge = Judge(plugins, models, clock, judge_timeout_seconds)
 
     async def serve(self, sleep: Callable[[float], Awaitable[object]]) -> NoReturn:
         """줄이 비면 `POLL_SECONDS`마다 다시 본다. 스스로 끝나지 않는다."""
@@ -166,16 +171,25 @@ class Worker:
 
     async def _close_unfinished(self, evaluation_id: UUID) -> None:
         """끝난 때가 없는 시도는 앞선 worker가 돌리다 멈춘 것이다. 실행 기록이 읽히면 거기까지의
-        호출 수와 토큰과 거부한 도구를 센다. 읽지 못하면 그 칸은 재지 않은 것이라 비운다."""
+        호출 수와 토큰과 거부한 도구를 센다. 읽지 못하면 그 칸은 재지 않은 것이라 비운다.
+
+        판정을 부른 바퀴를 적었는데 판정도 까닭도 없는 시도는 판정을 받다 멈춘 것이라 까닭을
+        적는다. 그 바퀴에서는 다시 부르지 않는다."""
         async with self._evaluations.transaction() as work:
             record = await work.find_evaluation(evaluation_id)
             attempts = await work.list_attempts([evaluation_id])
             version = None if record is None else await _version_of(work, record)
-        unfinished = [one for one in attempts if one.ended_at is None]
-        if not unfinished or version is None:
+        if version is None:
             return
+        unfinished = [one for one in attempts if one.ended_at is None]
         traces = self._traces.for_evaluation(evaluation_id)
-        closed: list[StoredAttempt] = []
+        closed: list[StoredAttempt] = [
+            replace(one, unjudged_reason=_CUT_OFF_JUDGING)
+            for one in attempts
+            if one.judge_pass is not None
+            and one.model_correct is None
+            and one.unjudged_reason is None
+        ]
         for attempt in unfinished:
             run_id, events = _recorded(traces, attempt.run_id)
             outcome = _Outcome(
@@ -190,6 +204,8 @@ class Worker:
             ran_until = events[-1].ts if events else None
             ended = self._ended(attempt, outcome, version.settings, None, ran_until)
             closed.append(_unmeasured(ended) if events is None else ended)
+        if not closed:
+            return
         async with self._evaluations.transaction() as work:
             for attempt in closed:
                 await work.replace_attempt(attempt)
@@ -212,12 +228,17 @@ class Worker:
             if record.state == "stopping":
                 stopped = replace(record, state="interrupted", interruption="stopped")
                 return not await work.replace_evaluation(stopped, expected="stopping")
-        if await self._decider_blocked(record):
+        slot = left[0]
+        if slot.judge_only is not None:
+            # 판정만 받는 자리는 도구를 부르지 않아 계정을 묻지 않는다
+            await self._judge_answer(record, version, slot.item, slot.judge_only)
+        elif await self._decider_blocked(record):
             async with self._evaluations.transaction() as work:
                 await _interrupt_blocked(work, evaluation_id)
             self._log(f"평가 {evaluation_id} 중단됨 account_blocked")
             return False
-        await self._run_slot(record, version, left[0], attempts)
+        else:
+            await self._run_slot(record, version, slot, attempts)
         return True
 
     async def _decider_blocked(self, evaluation: StoredEvaluation) -> bool:
@@ -253,6 +274,53 @@ class Worker:
         )
         if outcome.interrupts is not None:
             self._log(f"평가 {evaluation.id} 중단됨 account_blocked")
+        if slot.item.criterion is not None and ended.answered:
+            await self._judge_answer(evaluation, version, slot.item, ended)
+
+    async def _judge_answer(
+        self,
+        evaluation: StoredEvaluation,
+        version: StoredVersion,
+        item: EvaluationItem,
+        attempt: StoredAttempt,
+    ) -> None:
+        """답 하나의 판정을 받아 시도에 적는다. 판정을 부른 바퀴를 먼저 적어, 도중에 멈춰도 같은
+        바퀴에서 다시 부르지 않는다. 판정에 쓴 토큰과 시간은 앞의 것에 더한다."""
+        judging = replace(attempt, judge_pass=evaluation.pass_number, unjudged_reason=None)
+        async with self._evaluations.transaction() as work:
+            await work.replace_attempt(judging)
+        judgment = await self._judge.judge(
+            evaluation,
+            item,
+            version.settings.reading,
+            attempt,
+            self._traces.for_evaluation(evaluation.id),
+        )
+        judged = replace(
+            judging,
+            model_correct=None,
+            model_ungrounded=None,
+            model_reason=None,
+            unjudged_reason=(
+                None if judgment.reason is None else replace_unstorable(judgment.reason)
+            ),
+            judge_input_tokens=_added(attempt.judge_input_tokens, judgment.input_tokens),
+            judge_output_tokens=_added(attempt.judge_output_tokens, judgment.output_tokens),
+            judge_duration_ms=_added(attempt.judge_duration_ms, judgment.duration_ms),
+        )
+        if judgment.verdict is not None:
+            judged = replace(
+                judged,
+                model_correct=judgment.verdict.correct,
+                model_ungrounded=judgment.verdict.ungrounded,
+                model_reason=replace_unstorable(judgment.verdict.reason),
+            )
+        async with self._evaluations.transaction() as work:
+            await work.replace_attempt(judged)
+        self._log(
+            f"평가 {evaluation.id} 항목 {item.id} 실행 {attempt.run_id or '-'} "
+            f"{'판정' if judgment.verdict is not None else '판정 없음'}"
+        )
 
     async def _execute(self, evaluation: StoredEvaluation, request: str, run_id: RunId) -> _Outcome:
         events: list[Event] = []
@@ -276,7 +344,7 @@ class Worker:
                 run_id=run_id if events else None,
                 answered=False,
                 cause="cut_off" if events else "not_started",
-                text=_failure_line(error),
+                text=failure_line(error),
                 denied=_denied_tools(events),
             )
         last = events[-1] if events else None
@@ -420,6 +488,13 @@ async def _interrupt_blocked(work: EvaluationWork, evaluation_id: UUID) -> None:
     await work.replace_evaluation(blocked, expected=record.state)
 
 
+def _added(before: int | None, more: int | None) -> int | None:
+    """앞의 값에 더한 값. 둘 다 없으면 없다."""
+    if before is None and more is None:
+        return None
+    return (before or 0) + (more or 0)
+
+
 def _denied_tools(events: list[Event]) -> dict[str, int]:
     """거부로 이어 돌린 도구(`서버:도구`)와 횟수. 런타임의 멈춤은 서버를 채운다. 서버가 빈 것은
     에이전트가 지어낸 것이라 세지 않는다."""
@@ -470,15 +545,6 @@ def _unmeasured(attempt: StoredAttempt) -> StoredAttempt:
         output_tokens=None,
         denied_tools=None,
     )
-
-
-def _failure_line(error: Exception) -> str:
-    """시도에 적는 예외의 글. 구성 오류는 첫 줄만 싣고(뒤 줄에 파일 내용이 들 수 있다), 그 밖의
-    예외는 종류의 이름만 싣는다."""
-    if isinstance(error, PluginError):
-        lines = str(error).splitlines()
-        return lines[0] if lines else type(error).__name__
-    return type(error).__name__
 
 
 def _new_attempt(
