@@ -634,6 +634,12 @@ CodeRabbit CLI가 이 클라우드 컨테이너에 깔려 있지 않아(`command
 - 검사가 도는 사이에 #807(CI의 파이썬 시험을 잡 둘로 나누기)이 병합되어 `origin/dev`가 `9348c6db`이 됐다. 아직 푸시하지 않은 커밋이라 `git rebase origin/dev`로 옮겼고, 해시가 `9eab5ebd`가 됐다. 겹친 파일은 없고 명세가 기대는 것도 바뀌지 않았다. 옮긴 뒤 `check_md_tables`, `check_line_separators`, `check_instructions`, `check_adr_pointers`, `plan_table.py --check`, `sibling_overlap.py`가 모두 종료 코드 0이다. 옮긴 커밋의 전체 검사는 PR의 CI가 판정한다.
 - 내장 보안 리뷰의 보고와 이 절과 "다음"은 문서만 담은 둘째 커밋으로 싣는다.
 
+## PR과 봇 회차
+
+- PR #813을 dev로 열었다(머리 `dde63ad2`). 이 클라우드 세션에서는 `gh pr …` 명령이 막혀 있어 `gh api`로 열고 읽었다.
+- 첫 회차. claude-review는 "지적 없음"으로 끝났고 제목에 느낌표가 없는 것도 맞다고 봤다. CodeRabbit은 `@coderabbitai review`에 한도 안내(다음 리뷰까지 56분)로 답해 리뷰가 없었다. 한도에 걸린 회차라 세지 않는다. 이 PR의 보안·버그 축은 PR 직전에 돈 리뷰의 결과가 맡고, 그 결과는 PR의 체크리스트에 적었다(`docs/constitution/operations.md` 리뷰 파이프라인의 초록 착시 목록).
+- 고친 것이 없는 회차라, 이 절만 담은 셋째 커밋을 올린다. 그 뒤의 검사 결과와 병합은 PR에 남는다.
+
 ## 다음
 
 - **대화 중 로그인의 티켓.** 이 PR이 병합된 뒤의 단계다. 명세 검토(`spec-reviewer` 서브에이전트)를 먼저 돌리고, 그 뒤 `/to-tickets .scratch/step-up-login/spec.md`다(사용자가 부른다). 이 명세는 셀프 리뷰 두 축, 버그·성능 리뷰 셋, 설계의 보안을 본 리뷰 하나, 새로 쓴 부분의 갈래를 밟은 리뷰 하나를 지났고, 명세 검토는 아직 받지 않았다.
