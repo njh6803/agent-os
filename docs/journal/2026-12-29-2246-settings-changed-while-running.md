@@ -57,3 +57,16 @@
 
 첫 커밋 시도는 pre-commit의 검사가 모두 통과하고도 종료 코드 1이었다. `.git/hooks`에 `pre-commit`과 똑같은 `pre-commit.legacy`가 깔려 `installed in migration mode`가 났다. 대기열 `concurrent-hook-install-leaves-legacy-hook`이 적은 것과 같은 일이고, 이번에도 훅 파일의 시각이 카나리아가 `claude -p` 둘을 동시에 띄운 무렵이었다(원인은 다시 만들어 보지 않았다). `uv run pre-commit install -f --hook-type pre-commit --hook-type commit-msg`로 다시 깔고 커밋했다.
 
+커밋 `36fb92e8`의 pre-commit은 모두 통과했다(pytest, web-verify, pyright 포함. 헌법 판 검사와 프로브 인용 검사는 볼 파일이 없어 `Skipped`).
+
+## 인계
+
+세션 컨텍스트가 문턱을 넘어 `커밋 뒤` 경계에서 새 클라우드 세션에 넘긴다. 이 세션의 제목은 `feature/12-settings-changed-while-running`이었다. 사용자가 답하지 않은 질문은 없고, 이 세션은 사용자의 PC에 붙어 있지 않았다. 병합은 사용자에게 먼저 묻는다.
+
+남은 단계:
+
+- 티켓 12를 `done`으로 바꾸고 `uv run python tools/plan_table.py`를 돌려 커밋한다(PR 열기 전).
+- PR 직전 리뷰(`docs/constitution/operations.md` 리뷰 파이프라인 2). "셀프 리뷰" 절의 밀 주장을 브리프에 넣는다. 셀프 리뷰를 반영하며 시험을 고쳤으므로 변이 표를 한 번 더 돌릴지 그 절차대로 본다.
+- 푸시, PR(base `dev`), 봇 회차, 병합 여부를 사용자에게 묻기, 회고, 다음 작업 지시문.
+- 열린 PR #830과 #835가 같은 파일을 함께 고친다(`tools/sibling_overlap.py`의 목록). 나중에 병합하는 쪽이 충돌을 푼다.
+
