@@ -195,6 +195,11 @@ open-session을 부른다 2026-12-28T12:38:40Z
 
 - 첫 회차. claude-review는 "지적 없음"과 Nit 하나(`_evaluation_query`에만 반환 타입 표기가 없다)를 냈다. 첫 회차의 Nit이라 지적마다 판단해 고쳤다(`type _EvaluationQuery = Select[*tuple[object, ...]]`). `pyright`(그 파일) 0, `ruff check`와 `format --check` 통과.
 - CodeRabbit은 `@coderabbitai review` 요청이 시간당 한도(`Review rate limited`, 37분 뒤)에 걸려 리뷰가 없었다. 회차로 세지 않는다. 고친 것을 푸시한 뒤에 다시 요청한다.
+- 고친 것(`91f7b5ce`)을 푸시한 뒤 claude-review의 둘째 회차는 "지적 없음"이었다. CodeRabbit은 한도에 한 번 더 걸려(8분), 그 시간이 지난 뒤 다시 요청해 첫 회차 리뷰를 받았다.
+- CodeRabbit 첫 회차. Major 하나(`adapters/backups.py`의 `_SkipsVanished`). `tarfile`은 파일을 열기 전에 inode를 적으므로, 적은 뒤 열기 전에 사라진 파일과 하드링크를 나눈 다른 이름이 묶음에 없는 멤버를 가리키는 링크로 담기고 복원이 그 백업을 거절한다. 파이썬 3.12의 `gettarinfo`를 읽어 맞다고 봤고, 사라진 것을 건너뛸 때 `inodes`를 비우게 고쳤다. typeshed에 `inodes` 선언이 없어 하위 클래스에 타입만 적었다. 앱은 하드링크를 만들지 않아 실제로 날 가능성은 낮다. 새 시험은 `inodes.clear()`를 뺀 코드에서 `KeyError: "linkname './linked-a.jsonl' not found"`로 실패하고(백업은 성공하고 풀기가 깨진다) 넣은 코드에서 통과했다.
+- 로컬 모델 시험의 비용 확인. 어림 $0.27, 최악 $1.77을 보이고 "한 번 돌려도 될까요?"라고 물었다. 이 승인은 한 번의 실행에 대한 것이라, 무효 회차로 다시 돌리거나 예상 비용이 달라지면 다시 묻는다.
+
+> 사용자: 응
 
 ## 지시문 (둘째)
 

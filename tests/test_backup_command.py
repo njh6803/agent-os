@@ -277,6 +277,37 @@ async def test_묶는_도중_사라진_트레이스_파일과_폴더는_건너�
     }
 
 
+async def test_사라진_파일과_같은_파일의_다른_이름은_풀_수_있게_담는다(
+    database: ScopedDatabase, folders: Folders, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    use_tooling(monkeypatch, database)
+    use_clock(monkeypatch, TickingClock())
+    traces = folders.traces
+    _write_traces(traces, "linked-a.jsonl")
+    os.link(traces / "linked-a.jsonl", traces / "linked-b.jsonl")
+    os.link(traces / "linked-a.jsonl", traces / "linked-c.jsonl")
+
+    def after(path: Path) -> None:
+        # 적은 뒤 열기 전에 사라지는 첫 이름. tar는 열기 전에 이 파일을 담았다고 적어 둔다
+        if path == traces / "linked-a.jsonl":
+            path.unlink()
+
+    _on_tar_entry(monkeypatch, before=lambda _: None, after=after)
+
+    assert main(folders.create_args()) == 0
+
+    (name,) = folders.names()
+    restored = tmp_path / "restored"
+    with tarfile.open(folders.backups / name, mode="r:") as outer:
+        inner = outer.extractfile("traces.tar.gz")
+        assert inner is not None
+        with tarfile.open(fileobj=inner, mode="r:gz") as bundle:
+            bundle.extractall(restored, filter="data")
+    assert not (restored / "linked-a.jsonl").exists()
+    assert (restored / "linked-b.jsonl").read_text(encoding="utf-8") == "linked-a.jsonl\n"
+    assert (restored / "linked-c.jsonl").read_text(encoding="utf-8") == "linked-a.jsonl\n"
+
+
 @pytest.mark.parametrize(
     ("folder", "error", "reason"),
     [

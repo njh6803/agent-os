@@ -776,6 +776,10 @@ class _SkipsVanished(tarfile.TarFile):
     때 없는 것과 사라진 것이 아닌 오류(권한 없음 따위)는 그대로 올린다.
     """
 
+    # 표준 라이브러리가 하드링크를 알아보려고 담은 파일의 (inode, 장치)와 이름을 적는 곳이다.
+    # typeshed가 선언하지 않아 여기서 타입만 적는다
+    inodes: dict[tuple[int, int], str]
+
     @override
     def add(
         self,
@@ -790,6 +794,10 @@ class _SkipsVanished(tarfile.TarFile):
         except FileNotFoundError:
             if arcname == _ROOT_MEMBER:
                 raise
+            # tar는 파일을 열기 전에 inode를 적는다. 남겨 두면 같은 파일의 다른 이름이 묶음에 없는
+            # 멤버를 가리키는 하드링크가 되어 복원이 거절한다. 어느 것인지는 알 수 없어 모두 잊는다.
+            # 뒤의 하드링크가 내용을 한 번 더 담을 뿐이다
+            self.inodes.clear()
 
 
 def _pack(
