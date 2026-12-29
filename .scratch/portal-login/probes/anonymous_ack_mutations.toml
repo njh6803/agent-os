@@ -1,0 +1,29 @@
+# 티켓 06(로그인 모드 사이트에서도 위젯이 뜬다)의 시험 가운데 구현 전부터 초록이던 것 하나를 변이로 본다.
+# 로그인한 요청이 익명 때 남긴 고지 확인 쿠키를 읽지 않게 바꾸면, 로그인한 뒤 확인 화면이 다시 서야 한다.
+# 돌리기: PYTHONUTF8=1 uv run python tools/mutate.py .scratch/portal-login/probes/anonymous_ack_mutations.toml
+# 테스트 데이터베이스 컨테이너와 openssl 과 chromium 이 있어야 한다.
+
+[runner.e2e]
+command = ["pnpm", "exec", "playwright", "test"]
+cwd = "web/apps/portal"
+judge = "playwright"
+
+[[mutation]]
+name = "로그인한 요청이 익명 때의 고지 확인 쿠키를 읽지 않으면 빨갛다"
+runner = "e2e"
+tests = ["-g", "로그인한 뒤 같은 사이트의 고지를 다시 확인하지 않는다"]
+expect = "red"
+expect_output = ["Expect \"toBeHidden\" getByRole('dialog', { name: '질문하기 전에 읽어 주세요' })"]
+
+[[mutation.edit]]
+file = "web/apps/portal/server/handler.ts"
+old = '''
+  const id = anonymousIdOf(request.cookies);
+  if (id === undefined) {
+    return jsonAnswer({ status: "notice-required", ...who });
+'''
+new = '''
+  const id = anonymousIdOf([]);
+  if (id === undefined) {
+    return jsonAnswer({ status: "notice-required", ...who });
+'''
