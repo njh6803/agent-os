@@ -22,6 +22,7 @@ import {
   type WidgetAdminStub,
 } from "../testing/widget-admin-stub.ts";
 import { createAgentOs } from "./agent-os.ts";
+import { createOidc } from "./oidc.ts";
 import type { PortalContext } from "./context.ts";
 import type { Cookie } from "./cookies.ts";
 import { parseCookieHeader } from "./cookies.ts";
@@ -110,6 +111,7 @@ function context(overrides: Partial<PortalContext> = {}): PortalContext {
     loginCookies: loginCookies(createPrivateKey(rsaKey().pkcs8), ORIGIN),
     assets: testAssets(),
     agentOs: createAgentOs(stub.url, TIMEOUT_MS),
+    oidc: createOidc(),
     now: () => NOW_MS,
     newAnonymousId: () => FRESH_ID,
     ...overrides,

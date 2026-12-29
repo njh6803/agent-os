@@ -42,6 +42,9 @@ export default defineConfig({
   reporter: "list",
   use: {
     trace: "retain-on-failure",
+    // 가짜 로그인 서버의 https 인증서는 시험이 만든 사설 인증 기관의 것이라 브라우저는 인증서 오류를 무시한다. 위젯 테스트
+    // 페이지의 서버는 그 기관을 `NODE_EXTRA_CA_CERTS` 로 받는다(e2e/stack.ts).
+    ignoreHTTPSErrors: true,
     launchOptions: { args: ["--host-resolver-rules=MAP *.localhost 127.0.0.1"] },
   },
   projects,

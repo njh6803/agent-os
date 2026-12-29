@@ -1,10 +1,12 @@
-// 위젯 테스트 페이지의 HTML 을 짓는다(pilot-portal 명세 "페이지", widget-login-state 12, portal-admin 13, portal-login 02). 두 가지다.
+// 위젯 테스트 페이지의 HTML 을 짓는다(pilot-portal 명세 "페이지", widget-login-state 12, portal-admin 13, portal-login 02·04).
+// 세 가지다.
 //
 // - `pageHtml`: 질의와 쿠키를 보지 않고 늘 같은 글이다. 사이트의 목록도 사이트의 값도 싣지 않는다. 페이지 스크립트가 "들어온 사람"을
 //   물어 그 답으로 들어오는 문이나 사이트 화면을 그린다. 입력은 관리 화면의 주소 하나이고(문의 링크가 새 탭으로 연다), 출력은
 //   결정적이다.
 // - `windowPageHtml`: 위젯이 새 창으로 여는 주소의 페이지다. 서버가 어느 갈래인지만 정해 싣고, 항목의 이름이나 로그인 서버의 주소,
 //   식별자, 사람의 이름은 싣지 않는다. 들어오는 문과 같은 짜임이다.
+// - `loginStartPageHtml`: 그 새 창의 로그인 쪽 첫 페이지(들르는 페이지)다. 까닭의 갈래를 모두 숨긴 채 내고 스크립트가 고른다.
 //
 // `pageHtml` 의 페이지는 다른 사이트에 심은 위젯처럼 행동한다. 고지 확인 덮개, 짧은 고지, 다크 모드 스위치, 로그인 단추 줄은
 // 위젯이 그리므로 여기 없다. 위젯 요소도 서버가 내리지 않고 페이지 스크립트가 사이트 이름만 속성으로 달아 만든다. 에이전트, 제목, 소개,
@@ -19,6 +21,7 @@ import { DEFAULT_THEME } from "@agent-os/ui/themes";
 import {
   CLOSE_WINDOW_SCRIPT,
   FONTS_CSS,
+  LOGIN_START_SCRIPT,
   PAGE_CSS,
   PAGE_SCRIPT,
   THEME_CSS,
@@ -277,6 +280,101 @@ export function windowPageHtml(page: WindowPage): string {
     "</section>",
     "</main>",
     ...(after === "close" ? [`<script defer src="${CLOSE_WINDOW_SCRIPT}"></script>`] : []),
+  ]);
+}
+
+/**
+ * 들르는 페이지가 까닭을 보이는 갈래(portal-login 명세 "로그인 흐름"의 "시작의 답"). `failed` 밖의 것은 "시작"이 답에 싣는
+ * `status` 의 이름이고, `failed` 는 답을 알아보지 못했을 때 스크립트가 고른다. 스크립트(`browser/login-start.ts`)는 서버 모듈을
+ * import 하지 못하므로 `data-start` 속성의 값으로 갈래를 찾는다.
+ */
+export type StartFailure =
+  | "signed-out"
+  | "unverified"
+  | "settings-unavailable"
+  | "login-server-not-found"
+  | "client-secret-unreadable"
+  | "login-server-unreachable"
+  | "login-server-mismatch"
+  | "failed";
+
+interface StartText {
+  readonly title: string;
+  readonly body: string;
+  /** 그 사이에 풀릴 수 있는 갈래만 `retry` 다. 그 갈래에 "다시 시도" 단추를 둔다. */
+  readonly after: "retry" | "stay";
+}
+
+const START_GOING = "로그인 서버로 가는 중이다.";
+
+const START_FAILURES: Readonly<Record<StartFailure, StartText>> = {
+  "signed-out": {
+    title: "운영자로 들어와야 한다",
+    body: "이 창을 닫고 위젯 테스트 페이지에서 운영자 계정으로 들어온 뒤 다시 누른다.",
+    after: "stay",
+  },
+  unverified: {
+    title: UNVERIFIED_TITLE,
+    body: "Agent OS 서버가 답하지 않는다.",
+    after: "retry",
+  },
+  "settings-unavailable": {
+    title: "로그인 서버의 값을 받아 오지 못했다",
+    body: "위젯 관리 서버가 답하지 않는다.",
+    after: "retry",
+  },
+  "login-server-not-found": {
+    title: "이 주소의 로그인 서버가 없다",
+    body: "이름이 바뀌었거나 지워졌다. 위젯 관리 화면에서 이 사이트의 로그인 주소를 확인한다.",
+    after: "stay",
+  },
+  "client-secret-unreadable": {
+    title: "이 로그인 서버의 비밀 값을 다시 넣어야 한다",
+    body: '위젯 관리 화면의 "로그인 서버"에서 비밀 값을 넣고 저장한 뒤 다시 로그인한다.',
+    after: "stay",
+  },
+  "login-server-unreachable": {
+    title: "로그인 서버가 응답하지 않는다",
+    body: "잠시 뒤 다시 시도한다.",
+    after: "retry",
+  },
+  "login-server-mismatch": {
+    title: "로그인 서버의 답이 등록한 값과 맞지 않는다",
+    body: '위젯 관리 화면의 "로그인 서버"에서 로그인 서버 주소를 끝의 "/"까지 확인한다.',
+    after: "stay",
+  },
+  failed: {
+    title: "로그인을 시작하지 못했다",
+    body: "이 창을 닫고 위젯의 로그인 단추를 다시 누른다.",
+    after: "stay",
+  },
+};
+
+const START_RETRY =
+  '<div class="pp-door-actions"><button class="pp-button" type="button" data-start-retry>다시 시도</button></div>';
+
+/**
+ * 들르는 페이지. 위젯이 연 새 창의 첫 응답이라 어느 갈래가 될지 모른다. "가는 중"을 보이고 까닭은 모두 숨긴 채 들며,
+ * 스크립트가 "시작"의 답에 맞춰 보인다. 항목의 이름과 로그인 서버의 주소는 싣지 않는다.
+ */
+export function loginStartPageHtml(): string {
+  const failures = Object.entries(START_FAILURES).flatMap(([status, { title, body, after }]) => [
+    `<div data-start="${status}" hidden>`,
+    ...alertHtml("warning", title, body, ""),
+    ...(after === "retry" ? [START_RETRY] : []),
+    "</div>",
+  ]);
+  return documentHtml([
+    '<main class="pp-main">',
+    '<section class="pp-door">',
+    `<h1 class="pp-sr-only">${TITLE}</h1>`,
+    '<div data-start="going">',
+    `<p class="pp-door-lead" role="status">${START_GOING}</p>`,
+    "</div>",
+    ...failures,
+    "</section>",
+    "</main>",
+    `<script defer src="${LOGIN_START_SCRIPT}"></script>`,
   ]);
 }
 
