@@ -10,7 +10,7 @@ from __future__ import annotations
 import io
 import json
 import shutil
-from collections.abc import AsyncGenerator, Mapping, Sequence
+from collections.abc import AsyncGenerator, Awaitable, Callable, Mapping, Sequence
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -44,6 +44,7 @@ from agent_os.evaluation.store import EvaluationStore
 from agent_os.http.accounts import AccountStore, Tier
 from agent_os.http.login_tokens import ACCESS_COOKIE, LoginDurations
 from agent_os.http.passwords import hash_password
+from agent_os.http.permissions import approval_check
 from agent_os.http.sites import Sites
 from agent_os.sdk import PluginName, Principal
 from agent_os.server import create_app
@@ -178,9 +179,12 @@ class Rig:
         *,
         models: FakeModels | None = None,
         clock: Clock | None = None,
+        may_decide: Callable[[str], Awaitable[bool]] | None = None,
     ) -> tuple[Worker, FakeModels]:
         """`chosen`은 고른 모델의 대본이다. 기본 모델은 대본이 비어 있어, 고른 모델 대신 쓰이면
-        실행이 실패한다. `models`를 주면 `chosen` 대신 그것을 쓰고, `clock`은 worker의 시계다."""
+        실행이 실패한다. `models`를 주면 `chosen` 대신 그것을 쓰고, `clock`은 worker의 시계다.
+        `may_decide`는 계정이 지금도 승인을 결정할 수 있는지 묻는 함수이고, 주지 않으면 `main`이
+        짓는 것과 같다."""
         models = models or FakeModels(model(), by_name={CHOSEN_MODEL: chosen})
         worker = Worker(
             principal=Principal(WORKER_USER),
@@ -191,6 +195,7 @@ class Rig:
             evaluations=self.evaluations,
             traces=JsonlEvaluationTraces(self.traces),
             run_timeout_seconds=None,
+            may_decide=may_decide or approval_check(self.accounts),
             log=self.log.append,
         )
         return worker, models

@@ -7,6 +7,7 @@ paths:
   - "tests/test_evaluation_results_http.py"
   - "tests/test_evaluation_checks_http.py"
   - "tests/test_evaluation_controls_http.py"
+  - "tests/test_evaluation_approvals_http.py"
 ---
 
 # worker 규칙
@@ -18,5 +19,6 @@ paths:
 - **이벤트를 받는 동안에는 데이터베이스를 기다리지 않는다.** core는 이벤트와 이벤트 사이의 기다림을 허락하지 않는다(`channel.md`).
 - **평가의 상태는 읽었던 상태를 조건으로 바꾼다.** 서버가 같은 줄을 바꾼다.
 - **서버도 worker의 잠금을 잠깐 잡는다.** worker가 떠 있는지 볼 때와 worker 없이 평가를 중지할 때다(`evaluation.md`). 그래서 worker는 뜰 때 잠금을 못 잡아도 잠시 거듭 잡아 본 뒤에 포기한다.
+- **계정이 지금도 결정할 수 있는지는 넘겨받은 `may_decide`로 묻는다.** 계정 표와 권한 표는 `http`에 있어 `main.py`가 둘을 묶어 넘긴다. 미리 승인한 도구가 있는 평가만, 자리를 시작할 때와 결정을 낼 때마다 묻는다. 운영자의 이름으로 도구를 부르게 하는 길을 더하면 같은 물음을 거친다. 막혔으면 결정을 내지 않고 평가를 중단됨(`account_blocked`)으로 둔다.
 - **로그에는 평가와 실행의 식별자, 항목 번호, 실패한 원인만 싣는다(원칙 V).** `run()`과 `resume()`이 던진 예외는 시도에 구성 오류면 첫 줄, 그 밖은 종류의 이름만 적는다(`_failure_line`). 실행이 `run_failed`로 끝난 시도는 core가 그 이벤트에 적은 글을 적는다(데이터베이스가 받지 못하는 글자만 바꾼다).
 - **시험의 자리는 둘이다.** 대부분은 관리 API로 시작하고 worker의 한 바퀴를 시험 안에서 돌린다(`tests/evaluation_support.py`). 프로세스의 바깥 행동(잠금, 신호, 진단, 로그)만 `tests/worker/`가 진짜 프로세스로 본다.

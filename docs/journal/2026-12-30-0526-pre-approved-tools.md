@@ -1,0 +1,45 @@
+# 평가를 시작할 때 승인할 도구를 미리 고른다 (answer-eval 09)
+
+브랜치 `feature/09-pre-approved-tools`, 클라우드 세션(워크트리 없음), 기준 `origin/dev` `b6611595`. 시각은 한국 시각이다.
+
+## 사용자 프롬프트
+
+사람이 직접 친 말은 없다. 다른 세션이 `create_session`으로 연 세션이고, 첫 지시는 아래 next-session 지시문이다.
+
+> `.claude/skills/implement/SKILL.md` 를 읽어 그대로 따른다. 이 세션을 연 저장소는 `/home/user/agent-os`이고 작업 폴더가 그곳이 아니면 따르지 말고 알린다. 스킬의 인자는 이 줄의 '인자:' 뒤부터 메시지 끝까지다. 인자: .scratch/answer-eval/issues/09-pre-approved-tools.md
+> 다음 작업: .scratch/answer-eval/issues/09-pre-approved-tools.md. 승인을 묻는 도구를 평가를 시작할 때 미리 승인한다
+> 다음 단계: 구현
+> 어디서: 새 세션
+> 시작 프롬프트: /implement .scratch/answer-eval/issues/09-pre-approved-tools.md
+> 브랜치: feature/09-pre-approved-tools
+> 모델: Sonnet 5.6 / high
+> 읽을 것: .scratch/answer-eval/issues/10-judge-model-and-accuracy.md(다른 세션이 나란히 돌고 있어 같은 평가 코드를 고칠 수 있다). 다른 기능의 프론티어는 .scratch/plan.md
+> 이어받을 상태: 없음
+> 확인할 선행 조건: 없음
+> 이번 요청 범위: PR과 병합까지
+
+## 한 것
+
+- `agent_os.evaluation.approvals`를 새로 짓고, 시작 본문의 `approved_tools`, 평가의 줄의 `has_approved_tools`, 조건의 고른 도구, `GET /evaluation-agents/{name}`, 라우트 안의 '승인 결정' 403, worker의 허가와 거부와 계정 물음을 더했다. 묻는 함수(`approval_check`)는 `http/permissions.py`에 두고 `main.py`가 worker에 넘긴다.
+- 시험을 먼저 써서 빨강(import 실패)을 본 뒤 구현했다. `tests/test_evaluation_approvals_http.py`를 새로 썼다.
+- 계약이 바뀌어 고친 기존 단언 둘: 시작 본문의 `approved_tools=[]`는 더는 422가 아니고, 평가 하나의 조건에 `approved_tools`가 생겼다.
+
+## 셀프 리뷰 (base `b6611595`, 파일 19개, 커밋 0개, 미추적 2개)
+
+표준 축과 명세 축 모두 Critical과 Major가 없었다. 지적은 모두 고쳤다.
+
+- 고친 것(표준): `check_approval_permission`의 불리언 인자를 없앴다. `_Outcome`의 불리언 칸을 까닭을 싣는 칸(`interrupts`)으로 바꿨다. `_check_approver`를 `_check_decide`로 바꿨다("승인자"는 주체를 가리키는 말이다). "권한은 형식(422)보다 먼저 본다"는 문장에 이 403의 예외를 `http.md`와 `permissions.py` 독스트링에 적었고, `admin.md`의 시작 판정 차례에 본문의 꼴(422)을 더했다. worker의 계정 물음을 `_decider_blocked` 하나로 모았다.
+- 고친 것(명세): `_denied_tools`가 멈춤 하나를 한 번만 센다. "거부해도 끝나지 않는 실행" 주석을 "결정을 거듭 내도"로 고쳤다. worker 프로세스 시험이 시도가 없고 도구가 불리지 않은 것까지 잰다.
+- PR 직전 리뷰에 밀 주장: "이 403만은 본문의 형식 검사(422)보다 뒤다", "멈춤 하나의 거부는 하나다".
+- 남긴 것: `bool(approved_tools_of(...))`가 `run_admin.py`에 두 번 있다. 한 줄이라 함수로 더 빼지 않는다. 중지하는 중에 결정에서 막힘이 드러나면 까닭이 `account_blocked`가 된다. 명세가 우선순위를 정하지 않았고, 막힌 계정이 더 알려야 할 사실이라 두었다.
+
+## 티켓 10과 겹칠 때
+
+명세는 판정만 받을 자리는 계정도 묻지 않는다고 한다. 지금 `may_decide`는 남은 자리 모두에서 묻는다. 판정만 받는 자리를 짓는 쪽이 갈라야 한다. 열린 PR #830도 `src/agent_os/worker/runner.py`를 고친다.
+
+## 검사
+
+- 카나리아(`tools/canary.py`, claude 2.1.358): 규칙 명세 넷(`evaluation_rule_layer`, `http_rule_evaluation_permission`, `admin_rule_evaluation_run_routes`, `worker_rule`)이 각각 통과 4였다. 러너가 찍은 수다. `worker_rule`은 첫 실행이 통과 3, 실패 1이었다. 답 하나가 (1)의 문장에서 끝의 "한다"를 빼고 옮겼다(러너가 찍은 답을 읽었다). 질문의 "구절"을 "문장 전체"로 고치고 다시 돌렸다. `sibling_overlap.py`가 든 나머지 명세(`admin.md`와 `http.md`의 다른 절을 묻는 것)는 그 절을 고치지 않아 돌리지 않았다.
+- `-m llm`과 `-m llm_local`은 돌리지 못했다. 이 컨테이너에 `.env`와 키가 없다. `uv run python tools/llm_local.py run`(`--yes` 없이)은 `RUNPOD_API_KEY`가 없고 terraform을 실행하지 못한다고 찍고 끝났다. `main.py`를 고쳐 둘 다 병합 조건이라, 둘이 닫히기 전에는 병합하지 않는다.
+- 첫 커밋 시도의 pre-commit에서 pytest가 2개 실패, 11179개 통과였다(러너의 출력). 새 컴포넌트 이름 넷이 `test_router.py`의 목록에 없었고, 새 오퍼레이션 `read_evaluation_agent`가 `test_operator_accounts_on_runs.py`의 라우트 목록에 없었다. 두 목록에 더하고 그 두 파일을 다시 돌려 160개가 통과했다. 커밋 전에 관련 시험만 골라 돌려 이 둘을 놓쳤다.
+- 둘째 커밋 시도는 검사가 모두 Passed인데 종료 1이었다. 첫머리에 `bug: pre-commit's script is installed in migration mode`가 찍혀 있었고, `.git/hooks/pre-commit.legacy`와 `commit-msg.legacy`가 pre-commit이 만든 훅이었다(`ls`와 Read로 봤다). 원인은 어림이다. 카나리아의 `claude -p` 세션들이 함께 뜨며 SessionStart 훅(`tools/hook_session_web_deps.py`)의 `pre-commit install`이 겹쳐 돈 것으로 본다. 훅 파일의 시각(UTC 20:32~20:33)과 카나리아 로그의 시각(20:32:20~20:33:16)이 겹친다. `uv run pre-commit install -f --hook-type pre-commit --hook-type commit-msg`로 덮어썼다. 하네스의 결함일 수 있어 회고 후보다.

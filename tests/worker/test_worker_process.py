@@ -15,6 +15,7 @@ import sys
 import threading
 from collections.abc import Generator
 from contextlib import contextmanager
+from datetime import UTC, datetime
 from pathlib import Path
 
 import anyio
@@ -22,7 +23,15 @@ import pytest
 from httpx import AsyncClient
 from tests.adapters.fake_model_server import FakeModelServer, Received, Reply, completion
 from tests.backup_tools import wait_until
-from tests.evaluation_support import AUTHORIZATION, READING, Rig, item, rig_and_client
+from tests.evaluation_support import (
+    AUTHORIZATION,
+    OPERATOR,
+    READING,
+    Rig,
+    item,
+    login_cookie,
+    rig_and_client,
+)
 from tests.fake_doc_search import serving
 from tools.database_for_tests import ScopedDatabase
 
@@ -128,7 +137,12 @@ def _add_local_model(plugins: Path, base_url: str) -> None:
     )
 
 
-async def _start(client: AsyncClient, names: tuple[str, ...] = ("first", "second")) -> str:
+async def _start(
+    client: AsyncClient,
+    names: tuple[str, ...] = ("first", "second"),
+    *,
+    approved_tools: list[dict[str, str]] | None = None,
+) -> str:
     created = await client.post(
         "/evaluation-sets",
         json={
@@ -145,6 +159,7 @@ async def _start(client: AsyncClient, names: tuple[str, ...] = ("first", "second
             "version": 1,
             "agent": "assistant",
             "model": LOCAL_MODEL,
+            "approved_tools": approved_tools or [],
         },
     )
     assert started.status_code == 202, started.text
@@ -262,3 +277,30 @@ async def test_도는_중에_죽인_worker를_다시_띄운_뒤_중지하고_이
                 assert resumed.status_code == 202, resumed.text
                 detail = await _reaching(client, evaluation_id, "finished")
                 assert (detail["finished_count"], detail["failed_count"]) == (3, 1)
+
+
+async def test_시작한_계정이_막혔으면_띄운_worker가_평가를_중단됨으로_둔다(
+    tmp_path: Path, database: ScopedDatabase, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """`main`이 계정과 권한을 묶은 함수를 worker에 넘기는 조립을 본다. 자리를 시작할 때 묻고
+    막혀 있어 모델도 도구도 부르지 않는다."""
+    monkeypatch.setenv("DOC_SEARCH_AUTHORIZATION", AUTHORIZATION)
+    search_folder = tmp_path / "doc-search"
+    search_folder.mkdir()
+    with serving(search_folder, "--expect-authorization", AUTHORIZATION) as doc_search:
+        async with rig_and_client(tmp_path, database, doc_search.url) as (rig, client):
+            _add_local_model(rig.plugins, "http://127.0.0.1:1/v1")
+            approved = [{"server": "doc-search", "tool": "get_document"}]
+            evaluation = await _start(client, approved_tools=approved)
+            second = await login_cookie(client, rig.accounts, "editor.two")
+            async with rig.accounts.transaction() as work:
+                await work.set_disabled(OPERATOR, at=datetime.now(UTC))
+            client.headers["Cookie"] = second
+
+            with _working(rig, database, tmp_path / "worker.log"):
+                detail = await _reaching(client, evaluation, "interrupted")
+
+            assert (detail["interruption"], detail["finished_count"]) == ("account_blocked", 0)
+            items = (await client.get(f"/evaluations/{evaluation}/items")).json()["items"]
+            assert [one["attempts"] for one in items] == [[], []]
+            assert doc_search.tool_calls() == []

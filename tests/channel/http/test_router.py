@@ -1970,6 +1970,9 @@ EXISTING_COMPONENTS = frozenset(
         "ErrorCode",
         "ErrorEnvelope",
         "Evaluation",
+        "EvaluationAgent",
+        "EvaluationAgentTool",
+        "EvaluationApprovedTool",
         "EvaluationAttemptRow",
         "EvaluationConditions",
         "EvaluationConsistency",
@@ -2049,6 +2052,7 @@ EXISTING_COMPONENTS = frozenset(
         "UnknownEvent",
         "UnreadableTrace",
         "Violation",
+        "WrittenIn",
     }
 )
 

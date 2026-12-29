@@ -8,7 +8,7 @@
 
 **Blocked by:** 08 (이어 돌리기와 다시 돌리기)
 
-**Status:** ready-for-agent
+**Status:** in-progress
 
 ### 고르기
 
