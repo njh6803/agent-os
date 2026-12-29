@@ -75,3 +75,33 @@ CodeRabbit CLI가 이 컨테이너에 없어 대체 둘을 돌렸다.
 ## 티켓을 닫으며
 
 상태를 `done`으로 바꿨다. 체크하지 않은 칸이 셋이다. ADR 0031의 행 승인(PR에서 받는다)과 검증의 둘(`-m llm` 계열과 `-m llm_local`)이다. 셋이 닫히기 전에는 병합하지 않는다.
+
+## PR과 봇 회차
+
+PR 818(base dev)을 열었다.
+
+- claude-review 첫 회차: Minor 1, Nit 1. Minor는 `CONTEXT.md`의 적용 규칙이 값 다섯인 것이고 티켓 02의 수용 기준에 있어 고치지 않았다(PR 코멘트에 남겼다). Nit은 지적이 아니라고 적힌 확인 메모다.
+- CodeRabbit: 무료 한도에 걸려 리뷰가 없었다. PR 직전 리뷰 둘로 갈음한다.
+- `tools/wait_ci.py`는 GraphQL이 막혀 종료 4였고, REST(`gh api`)로 상태를 읽었다.
+- 실제 모델 시험을 사용자의 컴퓨터에서 돌릴 수 있는지 보려고 `list_computer_folders`를 불렀다. 신뢰 확인 카드를 사용자가 허용했고, 폴더 셋이 보였다(`project`, `claude-code-mastery`, `claude-nextjs-starterkit`). 연결하지는 않았다.
+
+## 회고
+
+후보 5, 승인 3, 기각 2, 넘김 0.
+
+| 후보 | 판정 | 조건과 간 자리 |
+|---|---|---|
+| `wait_ci`가 클라우드 세션에서 종료 4 | 승인 | 고침. `wait-ci-graphql-403-in-cloud-session` 5회차 |
+| 클론에 `origin/HEAD`가 없다 | 승인 | 고침. `cloud-session-clone-has-no-origin-head` 7회차 |
+| git 훅이 `.legacy`와 함께 깔려 커밋 한 번(약 20분)을 잃었다 | 승인 | 고침. 새 항목 `concurrent-hook-install-leaves-legacy-hook` 1회차 |
+| 시험 사례를 끼워 넣어 변이 표의 `events9`가 `events10`으로 밀렸다 | 기각 | `tools/mutate.py`로 그 표를 돌리자 그 자리에서 알렸다 |
+| 위젯 시험을 앱 폴더에서 돌려 `window is not defined` | 기각 | 오류가 바로 났고 한 번의 호출만 들었다 |
+
+반영은 모두 이 PR의 범위 밖이라 대기열에 두었다. 새 훅이나 검사가 없어 `hook_report`는 돌리지 않았다. 만료할 항목은 없었다.
+
+## 다음
+
+1. **PR 818 병합을 마친다.** 남은 것은 둘이고, 둘 다 닫히기 전에는 병합하지 않는다.
+   - ADR 0031 이력의 `login_required` 행에 사용자의 승인을 받는다.
+   - `-m llm`, `-m llm_widget`, `-m llm_portal`, `-m llm_local`을 키가 있는 곳(사용자의 PC)에서 브랜치 `feature/01-login-names-in-events-and-tokens`로 돌린다. `-m llm_local`은 `--yes` 없이 쳐 예상 비용을 보이고 확인받은 뒤에 `--yes`로 돌리고, 병합 뒤 `sweep`을 친다.
+2. **병합한 뒤** step-up-login의 02, 04, 08이 막힘이 풀려 나란히 열 수 있다(`.scratch/step-up-login/issues/`).
