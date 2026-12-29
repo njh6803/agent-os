@@ -6,7 +6,7 @@
 
 **Blocked by:** 10 (모델의 판정과 정답률)
 
-**Status:** ready-for-agent
+**Status:** in-progress
 
 - [ ] 오퍼레이션 넷(`list_evaluation_answers`, `read_evaluation_answer`, `set_evaluation_verdict`, `delete_evaluation_verdict`)이 명세의 표대로 답한다. 권한 표, `openapi.json`, api-client의 생성물을 함께 고친다
 - [ ] 꼭 적는 것은 맞나 하나다. 섞였나를 비우면 그 칸만 모델의 것을 센다. 까닭은 2,000자까지이고 비워도 된다

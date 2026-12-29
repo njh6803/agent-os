@@ -43,6 +43,7 @@ from agent_os.evaluation.store import (
     StoredEvaluation,
     StoredVersion,
 )
+from agent_os.evaluation.verdicts import by_run
 from agent_os.sdk import (
     AgentName,
     Event,
@@ -202,7 +203,9 @@ class Worker:
                 return False
             version = await _version_of(work, record)
             attempts = await work.list_attempts([evaluation_id])
-            left = remaining_slots(version.items, record, attempts)
+            # 끝났거나 중단된 동안 사람이 판정을 적은 답은 판정을 다시 받지 않는다
+            humans = by_run(await work.list_verdicts([evaluation_id]))
+            left = remaining_slots(version.items, record, attempts, humans)
             if not left:
                 finished = replace(record, state="finished", finished_at=self._clock.now())
                 if not await work.replace_evaluation(finished, expected=record.state):
