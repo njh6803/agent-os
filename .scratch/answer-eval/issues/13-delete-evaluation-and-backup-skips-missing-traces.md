@@ -18,4 +18,4 @@
 - [x] 11(사람의 판정)이 먼저 병합됐으면 판정을 적는 것과 지우는 것이 겹치는 사례를 이 티켓이 더하고, 아니면 11이 더한다(11에도 적혀 있다) (11이 병합 전이라 11의 몫이다)
 - [x] 단독 배포에서 worker가 만든 폴더를 서버가 지운다. 04가 먼저 병합됐으면 단독 배포 e2e의 사례에 이 티켓이 더하고, 아니면 04가 더한다(04에도 적혀 있다) (04가 먼저 병합돼 이 티켓이 더했다. `deployment.e2e.ts`의 worker 평가 사례)
 - [x] `.claude/rules/evaluation.md`와 `adapters.md`를 함께 고친다
-- [ ] `CLAUDE.md`의 검증 명령이 모두 초록이다. `src/agent_os/adapters/`를 고치므로 `-m llm`과 로컬 모델 시험(`--yes` 없이 쳐 비용을 사용자에게 보인 뒤)도 친다
+- [x] `CLAUDE.md`의 검증 명령이 모두 초록이다. `src/agent_os/adapters/`를 고치므로 `-m llm`과 로컬 모델 시험(`--yes` 없이 쳐 비용을 사용자에게 보인 뒤)도 친다 (`-m llm` 24 passed는 `393756bd`, 로컬 모델 시험 4 passed는 `70f6088e`. 그 사이의 `adapters/` 변경은 `-m llm`이 지나지 않는다. 일지 `docs/journal/2026-12-28-1213-delete-evaluation.md`)

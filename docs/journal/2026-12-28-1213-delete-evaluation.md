@@ -201,6 +201,45 @@ open-session을 부른다 2026-12-28T12:38:40Z
 
 > 사용자: 응
 
+- 고친 것(`70f6088e`, pre-commit의 러너 755초)을 푸시한 뒤의 회차. CI는 모두 통과했다. claude-review는 Minor 하나(`_SkipsVanished`가 `tarfile`의 비공개 속성 `inodes`에 기댄다)와 Nit 하나(`EvaluationAdmin.delete`가 줄을 잠근 채 트레이스를 지운다)를 냈다. 셋째 회차라 고치지 않는다. Minor는 새 시험이 그 의존을 직접 잡고 속성이 없어지면 `AttributeError`로 드러난다. Nit은 파일을 먼저, 줄을 나중에 지우려는 의도한 순서다.
+- CodeRabbit의 재리뷰는 시간당 한도(43분)로 비었다. `operations.md` 리뷰 파이프라인대로 재리뷰를 기다리지 않고 Major 지적의 스레드에 고친 내용을 답글로 남겼다.
+
+- CodeRabbit은 그 답글에서 `70f6088e`를 직접 읽어 확인했고 스레드를 해결 처리했다. 덮인 지적과 보류 둘은 PR 코멘트 하나에 적었다.
+- 동료 세션은 차례를 알리며 사용자의 승인처럼 들리는 말을 전한 적이 있다. 전해 들은 말은 비용 승인으로 삼지 않고 사용자에게 직접 물었다.
+
+## 로컬 모델 시험 (넷째 세션)
+
+차례를 받은 뒤 `--yes` 없이 다시 쳐 예상 비용이 확인받은 값(어림 $0.27, 최악 $1.77)과 같은 것을 보고 `--yes`로 돌렸다. 종료 코드 0, 4 passed다.
+
+- 시험한 커밋: `70f6088e7949df480e38b4689f6d052d5e3d0b7a`. 이 뒤의 커밋은 문서만 바꾼다.
+- 모델: `GotoAI-Inc/gemma-4-26B-A4B-it-W4A16`, `openai/gpt-oss-20b`
+- 엔진: vLLM 0.33.0(이미지 `vllm/vllm-openai:v0.33.0`)
+- 서버 옵션(서버 키를 뺀 글자 그대로):
+  - `vllm serve GotoAI-Inc/gemma-4-26B-A4B-it-W4A16 --host 0.0.0.0 --port 8000 --enable-auto-tool-choice --tool-call-parser gemma4 --max-model-len 32768 --revision fdb4e380603cf157783227bd790bfbe921b64610 --gpu-memory-utilization 0.45 --kv-cache-memory=4294967296`
+  - `vllm serve openai/gpt-oss-20b --host 0.0.0.0 --port 8001 --enable-auto-tool-choice --tool-call-parser openai --gpu-memory-utilization 0.45 --kv-cache-memory=4294967296`
+- GPU: A40 1대에 두 모델(`shared`). RTX A5000, RTX 3090, A40 2대 후보는 재고가 없었다.
+- LLM 토큰 합계 6,303(입력 6,191, 출력 112). 트레이스 2개, 모델 호출 4건. 트레이스를 남기지 않은 LLM 테스트 2개는 세지 못했다.
+- 걸린 시간 420.7초, 시간당 $0.59(단가표 2026-11-13). 어림 비용 약 $0.07이고 그때 청구 내역에는 아직 잡히지 않았다. Terraform 출력은 가려서 보였다.
+- 끝난 뒤 RunPod에 남은 pod 0개.
+
+`-m llm`은 다시 돌리지 않았다. 셋째 세션이 `393756bd`에서 돌린 뒤 `src/`에서 바뀐 것은 `adapters/postgres/evaluations.py`의 타입 표기와 `adapters/backups.py`의 백업 묶기 갈래뿐이고, `-m llm` 시험은 그 둘을 지나지 않는다(시험 파일을 읽어 본 판단이다).
+
+## 회고
+
+네 세션을 함께 봤다. 후보 5, 승인 1, 기각 4, 넘김 0.
+
+1. **승인(회차).** 셋째 세션의 새 세션 열기가 새 세션 화면의 `환경:` 버튼 2개를 가르지 못해 멈췄다. `open-session-env-button-not-found`의 9회차다. 고치려면 앱의 접근성 트리를 재야 해서 이 세션에서 반영하지 않는다.
+2. **기각.** `tests/widget_admin/test_startup_check.py`가 전체 검사에서 한 번 빨갛고 홀로는 지났다. 0306이 받아들여 닫은 종류(부하에서만 나는 시간 시험)라 일지에만 적는다. 셋째 세션은 대기열에 올린다고 적었지만 0306을 확인하니 올리지 않는 종류였다. 내릴 때 남은 연결을 한 번만 읽는 시험이다.
+3. **기각.** 사라진 파일의 inode 결함은 셀프 리뷰와 PR 직전 리뷰를 지나 CodeRabbit이 잡았다. 리뷰가 제 몫을 한 것이고, 표준 라이브러리의 한 자리라 자동 검사나 새 판단 기준으로 옮길 것이 없다.
+4. **기각.** dev를 합칠 때 충돌 표시 없이 어긋난 것은 pyright가 잡았다(이미 있는 검사).
+5. **기각.** 첫 세션은 차례가 없어 시험을 돌리기 전에 구현했다. 빨강은 변이 확인으로 봤고 비용은 시험 도우미의 줄 끝 한 줄이었다.
+
+만료할 대기열 항목은 없었다(이 브랜치와 `origin/dev` 둘 다).
+
+## 다음
+
+PR 804를 `merge.md`의 "워크트리에서 병합할 때"대로 병합하고, `tools/llm_local.py sweep`을 친 뒤, `next-session`으로 다음 지시문을 낸다. answer-eval의 06(PR #809)과 08(PR #812)은 다른 세션이 열어 두었다. 주 체크아웃은 당기지 않았다(주 체크아웃 미갱신: 루트는 dev).
+
 ## 지시문 (둘째)
 
 다음 작업: .scratch/answer-eval/issues/13-delete-evaluation-and-backup-skips-missing-traces.md. 평가를 실행 기록까지 지우는 길을 만들고 백업이 사라진 트레이스를 건너뛰게 한다
