@@ -40,6 +40,8 @@ import {
   ACCOUNT_PASSWORD_ENV,
   API_KEY_ENV,
   CALC_AGENT,
+  CALC_HEADING,
+  CALC_SITE,
   DIR_ENV,
   FILES_ENV,
   FIXTURE_AGENT,
@@ -85,10 +87,10 @@ const PREVIEW: E2eSite = {
   theme: "jacho",
 };
 const CALC: E2eSite = {
-  name: "calc",
+  name: CALC_SITE,
   issuer: "https://calc.standalone.e2e.example",
   agent: CALC_AGENT,
-  heading: "계산 에이전트",
+  heading: CALC_HEADING,
   theme: "guncheong",
 };
 // 시험이 e2e-stack 의 토큰 서명(`signToken`)으로 최종 사용자 경로를 직접 부를 때 쓰는 사이트. 위젯 테스트 페이지 설정에는
