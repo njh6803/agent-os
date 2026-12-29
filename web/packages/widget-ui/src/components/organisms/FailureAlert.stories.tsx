@@ -17,6 +17,7 @@ const CAUSES: readonly Outcome[] = [
   { kind: "failed", cause: "loop_limit", runId: RUN },
   { kind: "failed", cause: "resume_mismatch", runId: RUN },
   { kind: "failed", cause: "agent_code", runId: RUN },
+  { kind: "failed", cause: "login_required", runId: RUN },
   { kind: "failed", cause: "other", runId: RUN },
 ];
 

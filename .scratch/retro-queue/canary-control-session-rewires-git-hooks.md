@@ -5,3 +5,5 @@
 **승인:** 자체 승인 2026-12-29, 1회차, 일지 2026-12-29-0327-ci-pytest-in-two-jobs.md. 2회차 2026-12-29, 일지 2026-12-29-1237-upload-sends-token-copies.md(카나리아를 두 번 돌릴 때마다 바뀌었다. 커밋 전에 봐서 막히지는 않았다). ADR 불필요
 
 `.git/hooks`는 워크트리가 함께 쓴다. 카나리아가 끝난 뒤 `.git/hooks/pre-commit`의 `INSTALL_PYTHON`이 `/tmp/canary-control-…/aa215fa/.venv/bin/python3`이었고 그 폴더는 이미 지워져 있었다. 그때까지는 `uv run pre-commit install -f`를 다시 치면 풀린다(`-f`가 없으면 바뀐 훅이 `.legacy` 사본으로 남는다).
+
+설치가 겹쳐 `.legacy`가 남는 것으로 보이는 다른 길은 `concurrent-hook-install-leaves-legacy-hook`이다.
