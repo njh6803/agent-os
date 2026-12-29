@@ -118,6 +118,12 @@ export type Denial =
 export interface LoginCookies {
   readonly stateCookie: (input: StateCookieInput) => string;
   readonly readState: (cookies: readonly Cookie[], input: StateReadInput) => LoginState;
+  /**
+   * 서명이 맞는 로그인 상태 쿠키가 실렸으면 그 안의 항목의 지문을, 아니면 undefined 를 낸다. 끝나는 시각, 운영자 계정, 지금의
+   * 항목은 보지 않는다. 로그아웃이 쓴다. 지울 쿠키를 든 브라우저 자신의 일이라 끝난 로그인도 지우고, 항목이 바뀌었는지는 부르는
+   * 쪽이 지문을 `serverMarkOf` 와 견줘 가린다.
+   */
+  readonly signedStateMark: (cookies: readonly Cookie[], serverName: string) => string | undefined;
   readonly clearedStateCookie: (serverName: string) => string;
   readonly transactionCookie: (input: TransactionCookieInput) => string;
   /** 쿠키가 없거나 서명이나 꼴이 틀렸거나 10분이 지났으면 undefined 다. */
@@ -248,6 +254,11 @@ export function loginCookies(privateKey: KeyObject, publicOrigin: string): Login
       return nowSeconds >= endsAtSeconds
         ? { kind: "expired" }
         : { kind: "present", subject, name, endsAtSeconds };
+    },
+    signedStateMark: (cookies, serverName) => {
+      const shape = stateShape(serverName);
+      const serverMark = verified(stateKey, shape.name, valueOf(cookies, shape.name))?.[4];
+      return typeof serverMark === "string" ? serverMark : undefined;
     },
     clearedStateCookie: (serverName) => cleared(stateShape(serverName)),
     transactionCookie: ({ server, operatorName, state, nonce, codeVerifier, nowSeconds }) => {

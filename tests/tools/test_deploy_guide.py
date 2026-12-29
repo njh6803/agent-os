@@ -1482,3 +1482,14 @@ def test_배포_파일_묶음에_안내가_든다(tmp_path: Path) -> None:
         guide = archive.extractfile("agent-os-0.1.0-rc.1/README.md")
         assert guide is not None
         assert guide.read().decode("utf-8") == GUIDE.read_text(encoding="utf-8")
+
+
+def test_배포_파일_묶음의_평가_세트_폴더에_세트와_안내가_든다(tmp_path: Path) -> None:
+    built = build_bundle(STANDALONE, tmp_path, "0.1.0-rc.1", "agent-os")
+    with tarfile.open(built) as archive:
+        names = set(archive.getnames())
+        for name in ("public-docs.jsonl", "README.md"):
+            packed = archive.extractfile(f"agent-os-0.1.0-rc.1/evaluation-sets/{name}")
+            assert packed is not None
+            assert packed.read() == (STANDALONE / "evaluation-sets" / name).read_bytes()
+    assert "agent-os-0.1.0-rc.1/evaluation-sets" in names

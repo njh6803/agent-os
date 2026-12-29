@@ -3,28 +3,33 @@
 // 부르고 시계와 UUID 만들기를 고정한다(pilot-portal 명세 "HTTP 요청 처리기와 서버"). 서버 코드와 시험은 전역 `fetch` 를 쓰지
 // 않는다.
 //
-// 경로는 `GET /` 의 302, 페이지 `GET /portal/`, 메모리의 정적 파일 넷, 글꼴 `GET /portal/fonts/<이름>`, `GET /portal/health`,
+// 경로는 `GET /` 의 302, 페이지 `GET /portal/`, 메모리의 정적 파일 다섯, 글꼴 `GET /portal/fonts/<이름>`, `GET /portal/health`,
 // 사이트마다의 `POST /portal/sites/<이름>/acknowledgement`(쿠키를 남긴다)와 `POST /portal/sites/<이름>/token`(신원 확인 방식과
-// 로그인 상태와 고지 확인에 따라 토큰이나 상태를 JSON 으로 답한다)이다. 경로의 글자는 `paths.ts` 가 한 곳에서 정한다. 쿠키 값과
+// 로그인 상태와 고지 확인에 따라 토큰이나 상태를 JSON 으로 답한다), 로그인 서버 항목마다의 `POST /portal/logout/<항목>`(창 없이
+// 로그아웃), `GET /portal/logout/<항목>`(새 창의 로그아웃)과 `GET /portal/logout/<항목>/done`(로그아웃한 페이지)이다. 경로의 글자는 `paths.ts` 가 한 곳에서 정한다. 쿠키 값과
 // 토큰은 응답에만 싣고 어디에도 기록하지 않는다(ADR 0050 결정 "기록"). `/portal/` 밖에 위젯 관리
 // 서버가 부르는 안쪽 길 셋이 더 있다. 사이트가 열리는지 묻는 `POST /internal/site-openness`, 로그인 서버의 비밀 값을 암호화하는
 // `POST /internal/login-server-secret`, 항목의 상태와 등록할 주소를 묻는 `POST /internal/login-server-states` 다.
 //
-// 페이지와 정적 파일은 `Cache-Control: no-cache` 와 내용 해시의 `ETag` 를 달고 조건부 요청에 304 로 답한다. 글꼴 파일은
-// 본문 대신 `file` 에 경로를 돌려주고 `serve.ts` 가 흘려보낸다.
+// 위젯 테스트 페이지와 정적 파일은 `Cache-Control: no-cache` 와 내용 해시의 `ETag` 를 달고 조건부 요청에 304 로 답한다. 새 창의
+// 페이지는 `no-store` 다. 글꼴 파일은 본문 대신 `file` 에 경로를 돌려주고 `serve.ts` 가 흘려보낸다.
 
 import { anonymousCookie, anonymousIdOf } from "./anonymous-cookie.ts";
 import type { StaticText } from "./assets.ts";
 import type { PortalContext } from "./context.ts";
 import type { Cookie } from "./cookies.ts";
-import type { DenialReason, LoginState } from "./login-cookies.ts";
+import { type DenialReason, type LoginState, serverMarkOf } from "./login-cookies.ts";
 import type { LoginServer } from "./login-server.ts";
+import { type WindowPage, windowPageHtml } from "./page.ts";
 import {
+  CLOSE_WINDOW_SCRIPT,
   FONTS_CSS,
   FONTS_PREFIX,
   HEALTH,
+  LOGIN_SERVER_ADDRESS_PATHS,
   LOGIN_SERVER_SECRET,
   LOGIN_SERVER_STATES,
+  loginServerNameIn,
   ME,
   PAGE,
   PAGE_CSS,
@@ -150,6 +155,13 @@ export async function handle(
   if (path.startsWith(SITES_PREFIX)) {
     return noStore(await siteEndpoint(request, context));
   }
+  const loggingOut = loginServerNameIn(LOGIN_SERVER_ADDRESS_PATHS.logout, path);
+  if (loggingOut !== undefined) {
+    return noStore(await logoutEndpoint(request, context, loggingOut));
+  }
+  if (loginServerNameIn(LOGIN_SERVER_ADDRESS_PATHS.logoutDone, path) !== undefined) {
+    return noStore(logoutDonePage(request));
+  }
   if (path.startsWith(FONTS_PREFIX)) {
     return fontFile(request, context, path.slice(FONTS_PREFIX.length));
   }
@@ -159,6 +171,8 @@ export async function handle(
       return staticFile(request, assets.page, { "Content-Security-Policy": PAGE_CSP });
     case PAGE_SCRIPT:
       return staticFile(request, assets.pageScript);
+    case CLOSE_WINDOW_SCRIPT:
+      return staticFile(request, assets.closeScript);
     case PAGE_CSS:
       return staticFile(request, assets.pageCss);
     case THEME_CSS:
@@ -168,6 +182,104 @@ export async function handle(
     default:
       return notFound();
   }
+}
+
+/** 새 창의 페이지. CSP 는 페이지의 것과 같다. 캐시는 부르는 쪽이 `noStore` 로 막는다. */
+function windowPage(status: number, page: WindowPage): PortalResponse {
+  return respond(status, "text/html; charset=utf-8", windowPageHtml(page), {
+    "Content-Security-Policy": PAGE_CSP,
+  });
+}
+
+/**
+ * 로그아웃(portal-login 명세 "로그아웃"). POST 는 위젯이 창 없이 부르고 GET 은 새 창으로 열린다. 둘 다 운영자 로그인을 보지
+ * 않는다. 지울 쿠키를 든 브라우저 자신의 일이고, 짧은 토큰이 끝난 운영자도 로그아웃할 수 있어야 한다.
+ */
+async function logoutEndpoint(
+  request: PortalRequest,
+  context: PortalContext,
+  serverName: string,
+): Promise<PortalResponse> {
+  if (request.method === "POST") {
+    return silentLogout(request, context, serverName);
+  }
+  if (request.method === "GET") {
+    return windowLogout(request, context, serverName);
+  }
+  return methodNotAllowed("GET, POST");
+}
+
+/**
+ * 창 없이 부르기. 쿠키를 지우고 본문 없이 답한다. 항목이 있는지와 쿠키가 있었는지에 따라 답을 달리하지 않고, 항목을 받아 오지도
+ * 로그인 서버를 부르지도 않는다.
+ */
+function silentLogout(
+  request: PortalRequest,
+  context: PortalContext,
+  serverName: string,
+): PortalResponse {
+  if (!sameOriginAsAgentOs(request)) {
+    return forbiddenOrigin();
+  }
+  return { ...noContent(), setCookies: [context.loginCookies.clearedStateCookie(serverName)] };
+}
+
+/**
+ * 다른 사이트의 페이지가 일으킨 이동인지. 머리가 없거나 `same-origin`(위젯이 연 창)이거나 `none`(주소창에 적은 이동)이면 아니다.
+ */
+function movedByOtherSite(request: PortalRequest): boolean {
+  const site = request.headers["sec-fetch-site"];
+  return site === "cross-site" || site === "same-site";
+}
+
+/**
+ * 새 창으로 열기. 서명이 맞는 로그인 상태 쿠키를 들고 온 요청에서만 지운다. 들고 오지 않았으면 아무것도 바꾸지 않는다.
+ * "로그아웃했다"로 답하지 않는 것은, 위젯 테스트 페이지에서만 로그아웃했다고 알린 창을 새로고침하면 쿠키가 이미 지워져 이
+ * 갈래로 오기 때문이다.
+ */
+async function windowLogout(
+  request: PortalRequest,
+  context: PortalContext,
+  serverName: string,
+): Promise<PortalResponse> {
+  if (movedByOtherSite(request)) {
+    return windowPage(403, "cross-site");
+  }
+  const serverMark = context.loginCookies.signedStateMark(request.cookies, serverName);
+  if (serverMark === undefined) {
+    return windowPage(200, "no-login");
+  }
+  const page = await loggedOutPageOf(context, serverName, serverMark);
+  return {
+    ...windowPage(200, page),
+    setCookies: [context.loginCookies.clearedStateCookie(serverName)],
+  };
+}
+
+/**
+ * 쿠키를 지운 뒤 창에 보일 페이지. 명세 "로그아웃"의 표를 차례로 보고 처음 걸리는 줄에서 멈춘다. 지문이 다르면 지금의 항목이
+ * 가리키는 로그인 서버가 그 사람이 로그인한 곳이 아닐 수 있어 방식보다 먼저 본다. 로그인 서버에서도 함께 로그아웃하는
+ * 길(`login_server`)은 아직 없어 로그아웃 주소를 알아내지 못했다고 보인다.
+ */
+async function loggedOutPageOf(
+  context: PortalContext,
+  serverName: string,
+  serverMark: string,
+): Promise<WindowPage> {
+  const open = await context.sites.open();
+  if (open.kind === "unavailable") {
+    return "settings-unavailable";
+  }
+  const server = open.loginServers.get(serverName);
+  if (server === undefined || serverMarkOf(server) !== serverMark) {
+    return "settings-changed";
+  }
+  return server.logout === "local" ? "logged-out" : "logout-address-unknown";
+}
+
+/** 로그아웃한 페이지의 주소. 로그인 서버가 로그아웃을 마치고 돌려보내는 곳이기도 해 누구에게나 답한다. */
+function logoutDonePage(request: PortalRequest): PortalResponse {
+  return request.method === "GET" ? windowPage(200, "logged-out") : methodNotAllowed("GET");
 }
 
 /** `/` 는 질의를 지킨 채 페이지로 넘긴다. `/portal`(끝 슬래시 없음)은 넘기지 않고 404 다. */
@@ -285,7 +397,7 @@ function fetchSiteAllows(request: PortalRequest): boolean {
 
 /**
  * Agent OS 와 같은 규칙(ADR 0062). `Sec-Fetch-Site` 가 있으면 `same-origin` 만 지나가고, 없으면 `Origin` 도 없어야 한다. 쿠키로
- * 일을 시키는 끝점(들어온 사람, 갱신, 토큰)이 다른 사이트에서 일으킨 요청에 답하지 않게 한다.
+ * 일을 시키는 끝점(예: 들어온 사람, 갱신, 토큰, 창 없는 로그아웃)이 다른 사이트에서 일으킨 요청에 답하지 않게 한다.
  */
 function sameOriginAsAgentOs(request: PortalRequest): boolean {
   return request.headers["sec-fetch-site"] === undefined
