@@ -75,6 +75,7 @@
       "AppliedRule": {
         "enum": [
           "deny",
+          "require_login",
           "requires_approval",
           "ask",
           "allow",
@@ -2767,6 +2768,7 @@
           "loop_limit",
           "resume_mismatch",
           "agent_code",
+          "login_required",
           "other"
         ],
         "type": "string"
@@ -3721,7 +3723,7 @@
       },
       "RunStarted": {
         "additionalProperties": false,
-        "description": "실행이 시작됐다. 에이전트·요청·주체와 앞 실행·바로가기·요청한 계정(없으면 null)을 든다.",
+        "description": "실행이 시작됐다. 에이전트·요청·주체·앞 실행·바로가기·요청한 계정·로그인 전 주체를 든다.",
         "properties": {
           "agent": {
             "title": "Agent",
@@ -3775,6 +3777,17 @@
             ],
             "title": "Shortcuts"
           },
+          "taken_over_principal": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Taken Over Principal"
+          },
           "ts": {
             "format": "date-time",
             "title": "Ts",
@@ -3796,7 +3809,8 @@
           "principal",
           "previous_run",
           "shortcuts",
-          "requesting_account"
+          "requesting_account",
+          "taken_over_principal"
         ],
         "title": "RunStarted",
         "type": "object"

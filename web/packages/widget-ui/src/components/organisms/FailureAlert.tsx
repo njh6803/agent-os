@@ -63,6 +63,12 @@ const CAUSES = {
     sentence: null,
     steps: ["retry"],
   },
+  // 다시 보내도 같은 곳에서 막혀 버튼이 없다(ADR 0060).
+  login_required: {
+    title: "이 사이트에서는 답할 수 없는 질문입니다",
+    sentence: null,
+    steps: [],
+  },
   other: { title: "실행이 실패로 끝났습니다.", sentence: null, steps: ["retry"] },
 } satisfies Record<FailureCause, Notice>;
 

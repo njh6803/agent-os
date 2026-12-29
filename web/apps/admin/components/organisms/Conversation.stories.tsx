@@ -320,6 +320,7 @@ const PANEL_TRACE: Trace = {
       previous_run: FIRST.runId,
       requesting_account: "kim.dev",
       shortcuts: null,
+      taken_over_principal: null,
     },
     {
       type: "run_finished",
