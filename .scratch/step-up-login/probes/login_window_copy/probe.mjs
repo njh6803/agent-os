@@ -3,7 +3,7 @@
 // 위젯은 대화를 sessionStorage 에 두고(web/packages/widget-ui/src/lib/storage.ts) 로그인 주소를 window.open(주소, "_blank")
 // 으로 연다(web/apps/widget/components/pages/useLoginWindow.ts). 로그인을 마친 창이 위젯이 있는 페이지로 가는 사이트에서 그
 // 창의 위젯이 저장한 대화를 읽으면, 로그인을 기다리던 질문을 두 창이 저마다 다시 보낸다. 창을 여는 순간에만 대화를
-// 저장소에서 치웠다가 곧바로 되돌려 놓으면 그 창에는 대화가 없어야 한다. 그 둘을 Chromium 으로 본다. 위젯이 아니라 사이트의
+// 저장소에서 치웠다가 곧바로 되돌려 놓으면 그 창에는 대화가 없어야 한다. 그 둘을 Chromium, Firefox, WebKit 으로 본다. 위젯이 아니라 사이트의
 // 페이지가 로그인 창을 스스로 여는 경우도 함께 본다. 제품 코드는 쓰지 않고 사이트의 페이지, 위젯의 문서, 로그인 서버를
 // node:https 로 흉내 낸다. 열쇠의 이름은 프로브의 것이다.
 //
@@ -52,7 +52,9 @@
 //     - 양성 대조: keep 의 inPage/sameOrigin 에서 로그인 창에 대화가 있다. 프로브가 사본을 볼 줄 안다는 뜻이다
 //     - 음성 대조: cut 과 link 의 inPage/sameOrigin 에서 로그인 창에 두 열쇠가 모두 없다. 앞의 대화가 창을 열며 생긴
 //       사본이라는 뜻이다
-//     - 되풀이한 회차의 결과가 서로 같다(--repeat 1 이면 견줄 것이 없어 이 표지를 찍지 않는다)
+//     - 되풀이한 회차의 결과가 서로 같다(--repeat 1 이면 견줄 것이 없어 이 표지를 찍지 않는다). webkit 의 stash 는 본래 갈려서
+//       빼고 횟수만 찍는다
+//     - 그렇게 뺀 칸에서도 처음 위젯의 대화는 회차마다 그대로다. 뺀 칸이 있을 때만 찍는다
 //
 // 회차 하나가 예외로 끝나거나 ROUND_TIMEOUT_MS 안에 끝나지 않으면 그 회차만 측정이 아니라고 세고 나머지를 이어 간다.
 //
@@ -60,12 +62,15 @@
 // 측정의 결과를 --update 로 받아 적은 것이다. --only 로 칸을 고르면 견주지 않고 대조 둘도 보지 않는다. 원본 기록은 --out 폴더의
 // results.json 에 쓴다.
 //
-// 빌드 둘(둘 다 Playwright 가 내려받은 Chromium 이고 제품 브라우저가 아니다)
+// 빌드 넷(모두 Playwright 가 내려받은 것이고 제품 브라우저가 아니다). --flavor all 은 앞의 둘이다
 //   headless-shell  Playwright 의 기본값
 //   chromium        깔려 있는 전체 Chromium 을 새 headless 로 띄운다(channel "chromium"). 판이 앞의 것과 다를 수 있어 저마다
 //                   찍는다
+//   firefox, webkit  깔려 있어야 돌므로 이름으로만 고른다. 둘이 없는 기계에서는 사진 비교가 쓰는 Playwright 이미지
+//                   (web/tools/visual.ts 의 IMAGE)에서 돌린다. 명령은 폴더 위의 README.md 에 있다
 //
-// 돌리기: node .scratch/step-up-login/probes/login_window_copy/probe.mjs [--flavor headless-shell|chromium|all] [--repeat 수]
+// 돌리기: node .scratch/step-up-login/probes/login_window_copy/probe.mjs [--flavor headless-shell|chromium|firefox|webkit|all]
+//                                                                       [--repeat 수]
 //                                                                       [--only 칸 이름의 앞머리] [--out 폴더] [--update]
 
 import { randomBytes } from "node:crypto";
@@ -93,7 +98,18 @@ const COOP = "same-origin";
 const METHODS = ["inPage", "iframe", "url", "urlBlank"];
 const ROUTES = ["sameOrigin", "crossOrigin", "coop"];
 const OPENS = ["keep", "stash", "cut", "link", "site", "siteCut"];
-const FLAVORS = { "headless-shell": {}, chromium: { channel: "chromium" } };
+const FLAVORS = {
+  "headless-shell": { engine: "chromium", options: {} },
+  chromium: { engine: "chromium", options: { channel: "chromium" } },
+  firefox: { engine: "firefox", options: {} },
+  webkit: { engine: "webkit", options: {} },
+};
+// 이름 없이 부를 때 도는 빌드. Firefox 와 WebKit 은 이 저장소의 다른 시험이 쓰지 않아 깔려 있지 않은 기계가 많다.
+const DEFAULT_FLAVORS = ["headless-shell", "chromium"];
+// 되풀이할 때마다 결과가 갈리는 칸. WebKit 은 여는 순간에 치운 대화를 로그인 창에 복사할 때가 있다. 이 칸은 결과를 하나로 적지
+// 않고 횟수를 찍으며, "되풀이한 회차의 결과가 같다"와 expected.json 에 들지 않는다. 첫 측정을 본 뒤에 뺐다. 갈리는 것은
+// 로그인 창의 사본뿐이라, 처음 위젯의 대화가 남았는지는 이 칸에서도 회차마다 표지로 본다.
+const varies = (flavor, cell) => flavor === "webkit" && cell.open === "stash";
 const STEP_TIMEOUT_MS = 20_000;
 const ROUND_TIMEOUT_MS = 90_000;
 const AT_ONCE = 4;
@@ -107,10 +123,10 @@ const { values: args } = parseArgs({
     update: { type: "boolean", default: false },
   },
 });
-const CHOSEN = args.flavor === "all" ? Object.keys(FLAVORS) : [args.flavor];
+const CHOSEN = args.flavor === "all" ? DEFAULT_FLAVORS : [args.flavor];
 const REPEAT = Number(args.repeat);
 if (!CHOSEN.every((name) => Object.hasOwn(FLAVORS, name)) || !Number.isInteger(REPEAT) || REPEAT < 1) {
-  console.error("--flavor 는 headless-shell, chromium, all 가운데 하나이고 --repeat 는 1 이상의 정수다");
+  console.error(`--flavor 는 ${Object.keys(FLAVORS).join(", ")}, all 가운데 하나이고 --repeat 는 1 이상의 정수다`);
   process.exit(2);
 }
 const CELLS = METHODS.flatMap((method) =>
@@ -411,8 +427,9 @@ async function pool(jobs, size) {
 async function runFlavor(name, env, playwright) {
   let browser;
   try {
-    browser = await playwright.chromium.launch({
-      ...FLAVORS[name],
+    const { engine, options } = FLAVORS[name];
+    browser = await playwright[engine].launch({
+      ...options,
       proxy: { server: `http://127.0.0.1:${env.proxyPort}` },
     });
   } catch (error) {
@@ -439,20 +456,35 @@ async function runFlavor(name, env, playwright) {
   }
 
   const facts = {};
-  const mixed = new Set();
+  const seen = {};
   const unmeasured = [];
+  const varying = [];
   for (const { cell, fact, problems } of done) {
     if (fact === undefined) {
       unmeasured.push({ cell: cell.key, problems });
       console.log(`측정 아님  ${name} ${cell.key}: ${problems.join("; ")}`);
       continue;
     }
-    const earlier = facts[cell.key];
-    if (earlier !== undefined && JSON.stringify(earlier) !== JSON.stringify(fact)) mixed.add(cell.key);
-    facts[cell.key] = fact;
+    const counts = (seen[cell.key] ??= {});
+    const text = outcome(fact);
+    counts[text] = (counts[text] ?? 0) + 1;
+    if (varies(name, cell)) varying.push({ key: cell.key, original: fact.original });
+    else facts[cell.key] = fact;
   }
   mark(`${name}: 표지가 빠진 회차가 없다`, unmeasured.length === 0, `회차 ${rounds.length}, 측정 아님 ${unmeasured.length}`);
-  if (REPEAT > 1) mark(`${name}: 되풀이한 회차의 결과가 같다`, mixed.size === 0, [...mixed].join(", "));
+  const mixed = Object.keys(facts).filter((key) => Object.keys(seen[key]).length > 1);
+  if (REPEAT > 1) mark(`${name}: 되풀이한 회차의 결과가 같다`, mixed.length === 0, mixed.join(", "));
+  if (varying.length > 0) {
+    const lost = [...new Set(varying.filter((one) => !one.original).map((one) => one.key))];
+    mark(
+      `${name}: 갈리는 칸에서도 처음 위젯의 대화가 그대로다`,
+      lost.length === 0,
+      lost.length === 0 ? `회차 ${varying.length}` : lost.join(", "),
+    );
+  }
+  for (const key of Object.keys(seen).filter((one) => mixed.includes(one) || facts[one] === undefined)) {
+    for (const [text, count] of Object.entries(seen[key])) console.log(`횟수  ${name} ${key}: ${count}번 ${text}`);
+  }
   if (WHOLE) {
     const positive = facts["keep/inPage/sameOrigin"];
     mark(
@@ -465,7 +497,7 @@ async function runFlavor(name, env, playwright) {
       negatives.every((fact) => fact?.conversation === false && fact.other === false),
     );
   }
-  return { version, facts, unmeasured, rounds: rounds.length };
+  return { version, facts, seen, unmeasured, rounds: rounds.length };
 }
 
 const PLACES = { loginWindow: "로그인 창", newWindow: "로그인 창이 연 새 창", originalWindow: "처음 위젯의 창" };
@@ -493,6 +525,7 @@ const proxyPort = await listen(proxy.server);
 const playwright = load("@playwright/test");
 
 const facts = {};
+const seen = {};
 const unmeasured = {};
 let failure = null;
 try {
@@ -501,6 +534,7 @@ try {
     if (done === null) continue;
     versions[name] = done.version;
     facts[name] = done.facts;
+    seen[name] = done.seen;
     unmeasured[name] = done.unmeasured;
   }
 } catch (error) {
@@ -516,6 +550,7 @@ console.log(`판: ${JSON.stringify(versions)}, 걸린 시간 ${Math.round((Date.
 if (proxy.refusedHosts.size > 0) console.log(`프록시가 잇지 않은 이름: ${[...proxy.refusedHosts].join(", ")}`);
 for (const [name, measured] of Object.entries(facts)) {
   for (const cell of CELLS) {
+    if (varies(name, cell)) continue;
     const fact = measured[cell.key];
     console.log(`요약  ${name} ${cell.key}: ${fact === undefined ? "빠진 칸" : outcome(fact)}`);
   }
@@ -523,7 +558,7 @@ for (const [name, measured] of Object.entries(facts)) {
 
 writeFileSync(
   join(OUT, "results.json"),
-  JSON.stringify({ versions, markers, facts, unmeasured, refusedHosts: [...proxy.refusedHosts], log: site.log }, null, 2),
+  JSON.stringify({ versions, markers, facts, seen, unmeasured, refusedHosts: [...proxy.refusedHosts], log: site.log }, null, 2),
 );
 console.log(`원본 기록: ${join(OUT, "results.json")}`);
 
