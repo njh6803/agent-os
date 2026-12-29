@@ -43,3 +43,18 @@
 - `-m llm`과 `-m llm_local`은 돌리지 못했다. 이 컨테이너에 `.env`와 키가 없다. `uv run python tools/llm_local.py run`(`--yes` 없이)은 `RUNPOD_API_KEY`가 없고 terraform을 실행하지 못한다고 찍고 끝났다. `main.py`를 고쳐 둘 다 병합 조건이라, 둘이 닫히기 전에는 병합하지 않는다.
 - 첫 커밋 시도의 pre-commit에서 pytest가 2개 실패, 11179개 통과였다(러너의 출력). 새 컴포넌트 이름 넷이 `test_router.py`의 목록에 없었고, 새 오퍼레이션 `read_evaluation_agent`가 `test_operator_accounts_on_runs.py`의 라우트 목록에 없었다. 두 목록에 더하고 그 두 파일을 다시 돌려 160개가 통과했다. 커밋 전에 관련 시험만 골라 돌려 이 둘을 놓쳤다.
 - 둘째 커밋 시도는 검사가 모두 Passed인데 종료 1이었다. 첫머리에 `bug: pre-commit's script is installed in migration mode`가 찍혀 있었고, `.git/hooks/pre-commit.legacy`와 `commit-msg.legacy`가 pre-commit이 만든 훅이었다(`ls`와 Read로 봤다). 원인은 어림이다. 카나리아의 `claude -p` 세션들이 함께 뜨며 SessionStart 훅(`tools/hook_session_web_deps.py`)의 `pre-commit install`이 겹쳐 돈 것으로 본다. 훅 파일의 시각(UTC 20:32~20:33)과 카나리아 로그의 시각(20:32:20~20:33:16)이 겹친다. `uv run pre-commit install -f --hook-type pre-commit --hook-type commit-msg`로 덮어썼다. 하네스의 결함일 수 있어 회고 후보다.
+- 셋째 커밋 시도가 성공했다. pre-commit의 pytest와 web-verify를 포함한 검사가 Passed였고 종료 0이었다(커밋 로그).
+
+## 인계 (커밋 뒤)
+
+이 세션의 제목은 `feature/09-pre-approved-tools`다. 컨텍스트가 인계 문턱을 넘어 커밋 뒤에 넘긴다. 사용자가 아직 답하지 않은 질문은 없고, 사용자의 PC에는 붙어 있지 않았다. 병합은 사용자에게 먼저 묻는다.
+
+남은 것은 아래 차례다.
+
+1. `origin/dev`를 합친다. 기준 뒤에 #826이 병합됐다(프로브 인용 검사 하네스라 이 브랜치의 파일과 겹치지 않았다).
+2. 관리 화면 e2e(`pnpm -C web/apps/admin exec playwright test`)를 돌린다. 서버 라우트와 api-client를 고쳤는데 아직 돌리지 않았다.
+3. PR 직전 리뷰를 한다. 이 컨테이너에 CodeRabbit CLI가 없어(`command -v`로 봤다) `/security-review`와 `bug-perf-review` 서브에이전트다. 밀 주장은 위 셀프 리뷰 절에 있다.
+4. 티켓의 칸을 채우고 `done`으로 바꾼 뒤 `plan.md`를 다시 만든다. `-m llm`과 `-m llm_local`을 못 돌렸으니 검증 명령 칸은 체크하지 않는다.
+5. dev로 가는 PR을 연다. 이 세션은 PR을 열지 않았다. 직전 리뷰와 티켓 마감이 앞서야 해서다.
+6. 봇 회차를 밟고, 끝나거나 막히면 이 일을 맡긴 세션에 한 줄을 보낸다.
+7. 열린 PR #830이 `src/agent_os/worker/runner.py`를 함께 고친다. 티켓 10(판정 모델)도 다른 세션이 돌고 있다.
