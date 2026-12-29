@@ -1,15 +1,26 @@
-// 위젯 테스트 페이지 e2e 의 로그인 시작 사례(portal-login 티켓 04, 명세 Testing Decisions (가)). 위젯의 로그인 단추가 연 새 창이
-// 들르는 페이지를 거쳐 가짜 로그인 서버(`testing/fake-idp.ts`)의 로그인 화면에 닿는 것과, 갈 수 없을 때의 창을 실제 브라우저로
-// 본다. 로그인을 마치고 돌아온 창은 다음 티켓의 것이라 여기서는 로그인 화면까지만 간다.
+// 위젯 테스트 페이지 e2e 의 로그인 사례(portal-login 티켓 04·05, 명세 Testing Decisions (가)). 위젯의 로그인 단추가 연 새 창이
+// 들르는 페이지를 거쳐 가짜 로그인 서버(`testing/fake-idp.ts`)의 로그인 화면에 닿고, 로그인을 마치면 창이 닫히고 위젯에 이름이
+// 서는 것과, 갈 수 없거나 거절될 때의 창과 위젯을 실제 브라우저로 본다.
 
-import type { APIRequestContext, BrowserContext, Page } from "@playwright/test";
+import { startedRuns } from "@agent-os/e2e-stack";
+import type { APIRequestContext, BrowserContext, Locator, Page } from "@playwright/test";
+import {
+  ACCOUNT_COOKIE,
+  accountCookieValue,
+  COOP_COOKIE,
+  SESSION_COOKIE,
+  type Account,
+} from "../testing/fake-idp.ts";
 import { expect, test } from "./fixtures.ts";
-import { stack } from "./env.ts";
+import { portalOutput, stack, traces } from "./env.ts";
 import { ACKNOWLEDGE, DOWN_SERVER, LOGIN_SERVER, SITES, type E2eSite } from "./sites.ts";
 
 const LOGIN_BUTTON = "로그인하고 질문하기";
 const IDP_TITLE = "가짜 로그인 서버의 로그인 화면";
+const IDP_BUTTON = "로그인";
 const OPEN_LOGIN = "위젯 테스트 페이지의 로그인 열기";
+/** 식별자 주장이 없는 계정의 거절 문장(`server/handler.ts` 의 `subject-missing`). */
+const NO_SUBJECT = "로그인 서버가 이 계정의 식별자를 알려 주지 않아 로그인할 수 없습니다.";
 
 function siteWithButton(server: string): E2eSite {
   const found = SITES.find((site) => site.loginButton === server);
@@ -188,4 +199,298 @@ test("다른 사이트의 페이지가 연 로그인 주소는 거절하고 로�
   await expect(login.getByText("이 주소는 위젯 테스트 페이지의 위젯에서 연다.")).toBeVisible();
   expect(starts).toEqual([]);
   expect(await authorizeCalls(request)).toBe(before);
+});
+
+/** 이 문맥의 브라우저가 가짜 로그인 서버에서 이 계정으로 로그인하게 한다. */
+async function useAccount(context: BrowserContext, account: Account): Promise<void> {
+  await context.addCookies([
+    { name: ACCOUNT_COOKIE, value: accountCookieValue(account), url: stack().idpOrigin },
+  ]);
+}
+
+/** 위젯의 로그인 단추로 연 새 창에서 로그인하고 창이 스스로 닫히기를 기다린다. */
+async function logIn(page: Page): Promise<void> {
+  const login = await pressLogin(page);
+  const closed = login.waitForEvent("close");
+  await login.getByRole("button", { name: IDP_BUTTON }).click();
+  await closed;
+}
+
+/** 위젯의 이름 줄. 로그인했으면 이름이, 아니면 "로그인하지 않음"이 선다. */
+function loginLine(page: Page): Locator {
+  return page.locator("agent-os-widget").getByRole("group", { name: "로그인 상태" });
+}
+
+/** 사람이 다른 창에 다녀온 신호(창이 포커스를 받음). 위젯이 이 신호에 토큰을 다시 묻는다. */
+async function returnToWidget(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    window.dispatchEvent(new Event("focus"));
+  });
+}
+
+function echoed(page: Page, request: string): Locator {
+  return page.getByText(`출력: chars:${String(request.length)}`, { exact: true });
+}
+
+async function ask(page: Page, request: string): Promise<void> {
+  await page.getByRole("textbox", { name: "질문" }).fill(request);
+  await page.getByRole("button", { name: "보내기" }).click();
+  await expect(echoed(page, request)).toBeVisible();
+}
+
+/** 그 질문을 연 실행의 주체. 실행이 하나가 아니면 실패한다. */
+function principalOf(request: string): string {
+  const runs = startedRuns(traces()).filter((run) => run.request === request);
+  expect(runs).toHaveLength(1);
+  return runs[0]?.principal ?? "";
+}
+
+/** 그 사이트의 익명 주체의 꼴. */
+function anonymousPrincipal(): RegExp {
+  return new RegExp(`^${EITHER.issuer.replaceAll(".", "\\.")}\\|anon-`, "u");
+}
+
+test("이름 주장이 있는 계정은 창이 닫히고 위젯에 그 이름이 선다", async ({ page, context }) => {
+  await useAccount(context, { sub: "named", employee_id: "E-1001", name: "박두리" });
+  await acknowledge(page, EITHER);
+
+  await logIn(page);
+
+  await expect(loginLine(page)).toContainText("박두리");
+});
+
+test("이름도 계정 이름도 없는 계정은 위젯에 로그인됨이 선다", async ({ page, context }) => {
+  await useAccount(context, { sub: "nameless", employee_id: "E-1002" });
+  await acknowledge(page, EITHER);
+
+  await logIn(page);
+
+  await expect(loginLine(page)).toContainText("로그인됨");
+});
+
+test("둘 다 사이트에서 익명으로 질문한 뒤 로그인하면 앞의 대화가 사라지고 이름이 서며 질문은 그 식별자로 기록된다", async ({
+  page,
+  context,
+}) => {
+  await useAccount(context, { sub: "traced", employee_id: "E-2001", name: "이세나" });
+  await acknowledge(page, EITHER);
+  await ask(page, "before-login");
+
+  await logIn(page);
+
+  await expect(loginLine(page)).toContainText("이세나");
+  await expect(echoed(page, "before-login")).toHaveCount(0);
+
+  await ask(page, "after-the-login");
+
+  expect(principalOf("after-the-login")).toBe(`${EITHER.issuer}|E-2001`);
+  expect(principalOf("before-login")).toMatch(anonymousPrincipal());
+});
+
+test("둘 다 사이트에서 로그아웃하면 이름과 대화가 사라지고 다시 로그인하지 않고 익명으로 질문한다", async ({
+  page,
+  context,
+}) => {
+  await useAccount(context, { sub: "leaving", employee_id: "E-3001", name: "최네오" });
+  await acknowledge(page, EITHER);
+  await logIn(page);
+  await expect(loginLine(page)).toContainText("최네오");
+  await ask(page, "signed-in-asks");
+
+  await loginLine(page).getByRole("button", { name: "로그아웃" }).click();
+
+  await expect(loginLine(page)).toContainText("로그인하지 않음");
+  await expect(loginLine(page)).not.toContainText("최네오");
+  await expect(echoed(page, "signed-in-asks")).toHaveCount(0);
+
+  await ask(page, "anonymous-after-logout");
+
+  expect(principalOf("anonymous-after-logout")).toMatch(anonymousPrincipal());
+});
+
+test("식별자 주장이 없는 계정은 위젯이 거절의 문장을 한 번 보이고 다시 열면 로그인 단추가 선다", async ({
+  page,
+  context,
+}) => {
+  await useAccount(context, { sub: "no-identifier", name: "한결" });
+  await acknowledge(page, EITHER);
+
+  await logIn(page);
+
+  const widget = page.locator("agent-os-widget");
+  await expect(widget.getByRole("alert")).toHaveText(NO_SUBJECT);
+  await expect(loginLine(page)).toContainText("로그인하지 않음");
+
+  await page.reload();
+
+  await expect(loginLine(page).getByRole("button", { name: LOGIN_BUTTON })).toBeVisible();
+  await expect(widget.getByText(NO_SUBJECT)).toHaveCount(0);
+});
+
+test("새 창이 막힌 브라우저에서는 로그인 페이지 열기 링크로 연 창에서 로그인해 위젯에 이름이 선다", async ({
+  page,
+  context,
+}) => {
+  await useAccount(context, { sub: "blocked", employee_id: "E-4001", name: "윤하늘" });
+  // 팝업 차단은 사람이 누른 처리 안의 새 창을 막지 않는다(위젯 e2e 가 단언한다). 그래서 문서의 `window.open` 을 바꿔 둔다.
+  await page.addInitScript(() => {
+    window.open = () => null;
+  });
+  await acknowledge(page, EITHER);
+  const widget = page.locator("agent-os-widget");
+  await widget.getByRole("button", { name: LOGIN_BUTTON }).click();
+
+  const opened = context.waitForEvent("page");
+  await widget.getByRole("link", { name: "로그인 페이지 열기" }).click();
+  const login = await opened;
+  const closed = login.waitForEvent("close");
+  await login.getByRole("button", { name: IDP_BUTTON }).click();
+  await closed;
+  await returnToWidget(page);
+
+  await expect(loginLine(page)).toContainText("윤하늘");
+});
+
+test("로그인 화면에서 창을 닫고 다시 누른 로그인은 끝까지 간다", async ({ page, context }) => {
+  await useAccount(context, { sub: "again", employee_id: "E-4501", name: "서다시" });
+  await acknowledge(page, EITHER);
+  const abandoned = await pressLogin(page);
+  await expect(abandoned.getByRole("heading", { name: IDP_TITLE })).toBeVisible();
+  await abandoned.close();
+  await returnToWidget(page);
+
+  await logIn(page);
+  await returnToWidget(page);
+
+  await expect(loginLine(page)).toContainText("서다시");
+});
+
+test("창 사이의 연결을 끊는 로그인 서버에서도 로그인한 뒤 위젯이 든 창이 포커스를 받으면 이름이 선다", async ({
+  page,
+  context,
+}) => {
+  await useAccount(context, { sub: "isolated", employee_id: "E-5001", name: "정바다" });
+  await context.addCookies([{ name: COOP_COOKIE, value: "1", url: stack().idpOrigin }]);
+  await acknowledge(page, EITHER);
+
+  const login = await pressLogin(page);
+  await expect(login.getByRole("heading", { name: IDP_TITLE })).toBeVisible();
+  // 양성 대조. 머리가 실제로 창 사이의 연결을 끊었다.
+  expect(await login.evaluate(() => window.opener === null)).toBe(true);
+  const closed = login.waitForEvent("close");
+  await login.getByRole("button", { name: IDP_BUTTON }).click();
+  await closed;
+  await returnToWidget(page);
+
+  await expect(loginLine(page)).toContainText("정바다");
+});
+
+/**
+ * 로그인하고 돌아온 창의 글이 선 것을 본 뒤, 그 창의 응답 머리를 다 읽고 창을 닫는다. 창이 스스로 닫히면 그 응답의 머리를
+ * 읽지 못하므로 부르는 쪽이 `window.close` 를 아무것도 하지 않게 바꿔 둔다. 닫히지 않는 창에는 닫으라는 안내가 서는 것도
+ * 함께 본다.
+ */
+async function logInKeepingWindow(
+  page: Page,
+  title: string,
+  read: () => Promise<unknown>,
+): Promise<void> {
+  const login = await pressLogin(page);
+  await login.getByRole("button", { name: IDP_BUTTON }).click();
+  await expect(login.getByText(title, { exact: true })).toBeVisible();
+  await expect(login.getByText("이 창을 닫고 위젯 테스트 페이지로 돌아간다.")).toBeVisible();
+  await login.waitForLoadState();
+  await read();
+  await login.close();
+  await returnToWidget(page);
+}
+
+/** 이 문맥의 응답이 심은 쿠키의 값(지운 쿠키의 빈 값은 뺀다)을 모은다. */
+function watchCookieValues(context: BrowserContext): () => Promise<string[]> {
+  const pending: Promise<string[]>[] = [];
+  context.on("response", (response) => {
+    if (new URL(response.url()).origin !== stack().portalOrigin) {
+      return;
+    }
+    pending.push(
+      response.headersArray().then((headers) =>
+        headers
+          .filter(({ name }) => name.toLowerCase() === "set-cookie")
+          .map(({ value }) => value.slice(value.indexOf("=") + 1).split(";")[0] ?? "")
+          // 거절 표시 쿠키의 값은 까닭의 갈래 이름이라 로그에도 적힌다.
+          .filter((value) => value !== "" && value !== "subject-missing"),
+      ),
+    );
+  });
+  return async () => (await Promise.all(pending)).flat();
+}
+
+/** 가짜 로그인 서버의 토큰 끝점이 주고받은 값의 글. */
+async function exchangedValues(request: APIRequestContext): Promise<string[]> {
+  const answer = await request.get(`${stack().idpOrigin}/test/exchanges`);
+  const body: unknown = await answer.json();
+  if (!Array.isArray(body)) {
+    throw new Error(`가짜 로그인 서버의 교환 기록을 읽지 못했다: ${JSON.stringify(body)}`);
+  }
+  return body.flatMap((exchange: unknown) => {
+    if (typeof exchange !== "object" || exchange === null) {
+      throw new Error("가짜 로그인 서버의 교환 기록이 객체가 아니다");
+    }
+    return Object.values(exchange).map(String);
+  });
+}
+
+test("로그인과 거절을 지난 위젯 테스트 페이지 프로세스의 출력에 로그인의 값이 하나도 없다", async ({
+  page,
+  context,
+  request,
+}) => {
+  const cookieValues = watchCookieValues(context);
+  const returned: string[] = [];
+  context.on("request", (sent) => {
+    const url = new URL(sent.url());
+    if (url.origin === stack().portalOrigin && url.pathname.endsWith("/callback")) {
+      returned.push(url.searchParams.get("code") ?? "", url.searchParams.get("state") ?? "");
+    }
+  });
+
+  await context.addInitScript(() => {
+    window.close = () => {};
+  });
+
+  await useAccount(context, { sub: "quiet", employee_id: "E-6001", name: "출력점검" });
+  await acknowledge(page, EITHER);
+  await logInKeepingWindow(page, "로그인했다", cookieValues);
+  await expect(loginLine(page)).toContainText("출력점검");
+  await loginLine(page).getByRole("button", { name: "로그아웃" }).click();
+  await expect(loginLine(page)).toContainText("로그인하지 않음");
+  // 로그인 서버가 앞 사람의 로그인을 기억해 로그인 화면 없이 돌려보내지 않게 그 기억을 지운다.
+  await context.clearCookies({ name: SESSION_COOKIE });
+  await useAccount(context, { sub: "quiet-denied", name: "거절점검" });
+  await logInKeepingWindow(page, "로그인하지 못했다", cookieValues);
+  await expect(page.locator("agent-os-widget").getByRole("alert")).toHaveText(NO_SUBJECT);
+
+  // 양성 대조. 거절의 로그 한 줄이 실린 뒤에 본다. 출력이 비어 있어도 "없다"는 초록이다.
+  await expect.poll(portalOutput).toContain("식별자를 얻지 못했다(subject-missing)");
+  const output = portalOutput();
+  const { accountName, clientSecret } = stack();
+  const exchanged = await exchangedValues(request);
+  const cookies = await cookieValues();
+  expect(returned.length).toBeGreaterThanOrEqual(4);
+  expect(exchanged.length).toBeGreaterThanOrEqual(8);
+  expect(cookies.length).toBeGreaterThan(0);
+  const secrets = [
+    ...returned,
+    ...exchanged,
+    ...cookies,
+    accountName,
+    clientSecret,
+    "E-6001",
+    "출력점검",
+    "거절점검",
+  ];
+  for (const secret of secrets) {
+    expect(secret).not.toBe("");
+    expect(output).not.toContain(secret);
+  }
 });

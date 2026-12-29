@@ -25,8 +25,7 @@ export const LOGIN_SERVER_STATES = "/internal/login-server-states";
 
 /**
  * 로그인 서버 항목마다의 등록할 주소 넷의 경로(portal-login-admin 명세 "등록할 주소"). `{name}` 은 항목의 이름이 들 자리다. 처리기는
- * 같은 틀에서 길을 가른다(`loginServerNameIn`). 화면이 채우는 주소와 끝점을 따로 적지 않기 위해서다. 로그인 서버가 사람을
- * 돌려보내는 `loginCallback` 에는 아직 끝점이 없다.
+ * 같은 틀에서 길을 가른다(`loginServerNameIn`). 화면이 채우는 주소와 끝점을 따로 적지 않기 위해서다.
  */
 export const LOGIN_SERVER_ADDRESS_PATHS = {
   login: "/portal/login/{name}",

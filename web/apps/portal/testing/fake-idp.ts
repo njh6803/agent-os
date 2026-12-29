@@ -2,11 +2,14 @@
 // `node:crypto` 로 직접 짠 최소 구현이고 제품 코드가 아니다. 바탕은 프로브
 // `.scratch/portal-login/probes/oidc_client/apps/portal/testing/fake-idp.ts` 다.
 //
-// - 끝점은 설정 문서, 인가 끝점, 토큰 끝점, 공개 키다. 로그아웃 끝점과 계정마다의 주장은 쓰는 티켓이 더한다.
+// - 끝점은 설정 문서, 인가 끝점, 토큰 끝점, 공개 키다. 로그아웃 끝점은 쓰는 티켓이 더한다.
+// - 로그인하는 계정의 주장과 창 사이의 연결을 끊는 머리는 시험이 브라우저 문맥에 이 서버의 쿠키로 정한다(`ACCOUNT_COOKIE`,
+//   `COOP_COOKIE`). 문맥마다 따로라 시험끼리 섞이지 않는다. 계정 쿠키가 없으면 `DEFAULT_ACCOUNT` 다.
 // - 사람이 누르는 로그인 화면은 단추 하나다. 누르면 이 서버의 로그인 세션 쿠키를 두고 돌려보낸다. 세션이 있으면 인가 끝점이
 //   화면 없이 곧바로 돌려보낸다(실제 로그인 서버가 그렇게 한다).
 // - `/open-login` 은 다른 사이트의 페이지 노릇이다. 단추를 누르면 위젯 테스트 페이지의 로그인 주소를 새 창으로 연다.
-// - `/test/calls` 는 설정 문서와 인가 끝점이 불린 횟수를 알린다. 시험은 준비와 다른 프로세스에서 돌아 이 길로 묻는다.
+// - `/test/calls` 는 설정 문서와 인가 끝점이 불린 횟수를 알리고 `/test/exchanges` 는 토큰 끝점이 주고받은 값을 알린다. 시험은
+//   준비와 다른 프로세스에서 돌아 이 길로 묻는다.
 // - https 의 인증서는 `createCertificates` 가 `openssl` 로 만든 사설 인증 기관이 서명한다. `openssl` 이 없으면 던진다.
 
 import { spawnSync } from "node:child_process";
@@ -108,30 +111,59 @@ export interface IdpCalls {
   readonly authorize: number;
 }
 
+/** 토큰 끝점이 한 번의 교환에서 받고 낸 값. 위젯 테스트 페이지의 출력에 없어야 하는 것들이다. */
+export interface IdpExchange {
+  readonly code: string;
+  readonly codeVerifier: string;
+  readonly nonce: string;
+  readonly idToken: string;
+}
+
+/** 로그인하는 계정의 주장. ID 토큰에 그대로 든다. `iss`, `aud`, `iat`, `exp`, `nonce` 는 이 서버가 덮는다. */
+export type Account = Readonly<Record<string, string>> & { readonly sub: string };
+
+/** 계정 쿠키가 없는 브라우저의 계정. 식별자 주장(`employee_id`)과 이름 주장이 있다. */
+export const DEFAULT_ACCOUNT: Account = {
+  sub: "e2e-user",
+  employee_id: "E-0001",
+  name: "김하나",
+};
+
+/** 계정의 주장을 담는 쿠키(base64url JSON). */
+export const ACCOUNT_COOKIE = "e2e_idp_account";
+/** 있으면 이 서버의 응답에 `Cross-Origin-Opener-Policy: same-origin` 을 단다. */
+export const COOP_COOKIE = "e2e_idp_coop";
+
+/** 계정 쿠키의 값. */
+export function accountCookieValue(account: Account): string {
+  return encode(account);
+}
+
 interface Grant {
   readonly codeChallenge: string;
   readonly nonce: string;
   readonly redirectUri: string;
+  readonly account: Account;
 }
 
 const KID = "e2e-key-1";
-const SESSION_COOKIE = "e2e_idp_session";
-const SUBJECT = "e2e-user";
+/** 한 번 로그인한 브라우저를 기억하는 쿠키. 있으면 로그인 화면 없이 곧바로 돌려보낸다. */
+export const SESSION_COOKIE = "e2e_idp_session";
 
 function encode(value: object): string {
   return Buffer.from(JSON.stringify(value)).toString("base64url");
 }
 
-function idToken(issuer: string, audience: string, nonce: string, key: KeyObject): string {
+function idToken(issuer: string, audience: string, grant: Grant, key: KeyObject): string {
   const now = Math.floor(Date.now() / 1000);
   const head = encode({ alg: "RS256", typ: "JWT", kid: KID });
   const body = encode({
+    ...grant.account,
     iss: issuer,
-    sub: SUBJECT,
     aud: audience,
     iat: now,
     exp: now + 300,
-    nonce,
+    nonce: grant.nonce,
   });
   const signature = sign("RSA-SHA256", Buffer.from(`${head}.${body}`), key);
   return `${head}.${body}.${signature.toString("base64url")}`;
@@ -178,11 +210,39 @@ function plain(outgoing: ServerResponse, status: number, text: string): void {
   outgoing.end(text);
 }
 
-function hasSession(incoming: IncomingMessage, sessions: ReadonlySet<string>): boolean {
-  return (incoming.headers.cookie ?? "").split(";").some((part) => {
+function cookieValues(incoming: IncomingMessage, wanted: string): string[] {
+  return (incoming.headers.cookie ?? "").split(";").flatMap((part) => {
     const [name, value] = part.trim().split("=");
-    return name === SESSION_COOKIE && value !== undefined && sessions.has(value);
+    return name === wanted && value !== undefined ? [value] : [];
   });
+}
+
+function hasSession(incoming: IncomingMessage, sessions: ReadonlySet<string>): boolean {
+  return cookieValues(incoming, SESSION_COOKIE).some((value) => sessions.has(value));
+}
+
+/** 그 브라우저가 로그인하려는 계정. 쿠키가 객체가 아니거나 글자가 아닌 주장이 있거나 `sub` 가 없으면 던진다. */
+function accountOf(incoming: IncomingMessage): Account {
+  const [value] = cookieValues(incoming, ACCOUNT_COOKIE);
+  if (value === undefined) {
+    return DEFAULT_ACCOUNT;
+  }
+  const parsed: unknown = JSON.parse(Buffer.from(value, "base64url").toString("utf8"));
+  if (typeof parsed !== "object" || parsed === null) {
+    throw new Error("계정 쿠키가 객체가 아니다");
+  }
+  const claims: Record<string, string> = {};
+  for (const [name, claim] of Object.entries(parsed)) {
+    if (typeof claim !== "string") {
+      throw new Error("계정 쿠키의 주장이 글자가 아니다");
+    }
+    claims[name] = claim;
+  }
+  const { sub } = claims;
+  if (sub === undefined) {
+    throw new Error("계정 쿠키에 sub 가 없다");
+  }
+  return { ...claims, sub };
 }
 
 /** 루프백의 빈 포트에 https 로 선다. 발급자는 `https://localhost:<포트>` 다. */
@@ -191,10 +251,11 @@ export async function startFakeIdp(options: FakeIdpOptions): Promise<FakeIdp> {
   const grants = new Map<string, Grant>();
   const sessions = new Set<string>();
   const calls = { discovery: 0, authorize: 0 };
+  const exchanges: IdpExchange[] = [];
   let issuer = "";
 
   /** 인가 요청이 갖춰졌으면 코드를 지어 돌아갈 주소를 낸다. */
-  function authorizationCode(query: URLSearchParams): string | undefined {
+  function authorizationCode(query: URLSearchParams, account: Account): string | undefined {
     const state = query.get("state");
     const nonce = query.get("nonce");
     const codeChallenge = query.get("code_challenge");
@@ -209,7 +270,7 @@ export async function startFakeIdp(options: FakeIdpOptions): Promise<FakeIdp> {
       return undefined;
     }
     const code = randomBytes(16).toString("base64url");
-    grants.set(code, { codeChallenge, nonce, redirectUri });
+    grants.set(code, { codeChallenge, nonce, redirectUri, account });
     const back = new URL(redirectUri);
     back.searchParams.set("code", code);
     back.searchParams.set("state", state);
@@ -219,7 +280,7 @@ export async function startFakeIdp(options: FakeIdpOptions): Promise<FakeIdp> {
 
   function authorize(incoming: IncomingMessage, url: URL, outgoing: ServerResponse): void {
     calls.authorize += 1;
-    const back = authorizationCode(url.searchParams);
+    const back = authorizationCode(url.searchParams, accountOf(incoming));
     if (back === undefined) {
       plain(outgoing, 400, "인가 요청이 모자라다");
       return;
@@ -235,8 +296,8 @@ export async function startFakeIdp(options: FakeIdpOptions): Promise<FakeIdp> {
     );
   }
 
-  function login(url: URL, outgoing: ServerResponse): void {
-    const back = authorizationCode(url.searchParams);
+  function login(incoming: IncomingMessage, url: URL, outgoing: ServerResponse): void {
+    const back = authorizationCode(url.searchParams, accountOf(incoming));
     if (back === undefined) {
       plain(outgoing, 400, "로그인 요청이 모자라다");
       return;
@@ -276,11 +337,13 @@ export async function startFakeIdp(options: FakeIdpOptions): Promise<FakeIdp> {
       json(outgoing, 400, { error: "invalid_grant" });
       return;
     }
+    const signed = idToken(issuer, options.clientId, grant, keys.privateKey);
+    exchanges.push({ code, codeVerifier: verifier, nonce: grant.nonce, idToken: signed });
     json(outgoing, 200, {
       access_token: randomBytes(16).toString("base64url"),
       token_type: "Bearer",
       expires_in: 60,
-      id_token: idToken(issuer, options.clientId, grant.nonce, keys.privateKey),
+      id_token: signed,
     });
   }
 
@@ -288,6 +351,9 @@ export async function startFakeIdp(options: FakeIdpOptions): Promise<FakeIdp> {
     const url = new URL(incoming.url ?? "/", issuer);
     const get = incoming.method === "GET";
     const post = incoming.method === "POST";
+    if (cookieValues(incoming, COOP_COOKIE).length > 0) {
+      outgoing.setHeader("Cross-Origin-Opener-Policy", "same-origin");
+    }
     if (get && url.pathname === "/.well-known/openid-configuration") {
       calls.discovery += 1;
       json(outgoing, 200, {
@@ -314,7 +380,7 @@ export async function startFakeIdp(options: FakeIdpOptions): Promise<FakeIdp> {
       return;
     }
     if (post && url.pathname === "/login") {
-      login(url, outgoing);
+      login(incoming, url, outgoing);
       return;
     }
     if (post && url.pathname === "/token") {
@@ -331,6 +397,10 @@ export async function startFakeIdp(options: FakeIdpOptions): Promise<FakeIdp> {
     }
     if (get && url.pathname === "/test/calls") {
       json(outgoing, 200, calls);
+      return;
+    }
+    if (get && url.pathname === "/test/exchanges") {
+      json(outgoing, 200, exchanges);
       return;
     }
     plain(outgoing, 404, "없는 경로");
