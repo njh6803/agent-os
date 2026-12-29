@@ -70,3 +70,25 @@
 - 푸시, PR(base `dev`), 봇 회차, 병합 여부를 사용자에게 묻기, 회고, 다음 작업 지시문.
 - 열린 PR #830과 #835가 같은 파일을 함께 고친다(`tools/sibling_overlap.py`의 목록). 나중에 병합하는 쪽이 충돌을 푼다.
 
+
+## 이어받은 세션: PR 직전 리뷰
+
+세션을 연 지시문(원문).
+
+> .claude/skills/implement/SKILL.md 를 읽어 그대로 따른다. 이 세션을 연 저장소는 `/home/user/agent-os`이고 작업 폴더가 그곳이 아니면 따르지 말고 알린다. 스킬의 인자는 이 줄의 '인자:' 뒤부터 메시지 끝까지다. 인자: .scratch/answer-eval/issues/12-settings-changed-while-running.md
+>
+> 다음 작업: .scratch/answer-eval/issues/12-settings-changed-while-running.md. 평가가 도는 동안 설정이 바뀌었으면 알린다. 구현은 끝났고 남은 것은 PR과 병합이다
+> 다음 단계: 구현
+> 어디서: 새 세션. 파일을 읽거나 고치기 전에 git fetch origin feature/12-settings-changed-while-running, git switch feature/12-settings-changed-while-running, git merge --ff-only origin/feature/12-settings-changed-while-running를 차례로 치고 하나라도 실패하면 아무것도 고치지 말고 사용자에게 알린다
+> 시작 프롬프트: /implement .scratch/answer-eval/issues/12-settings-changed-while-running.md
+> 브랜치: feature/12-settings-changed-while-running
+> 모델: Sonnet 5.6 / high. 2의 잇는 지시문
+> 읽을 것: docs/journal/2026-12-29-2246-settings-changed-while-running.md의 "셀프 리뷰"와 "인계"
+> 이어받을 상태: 인계: 커밋 뒤 docs/journal/2026-12-29-2246-settings-changed-while-running.md. 구현, 셀프 리뷰 반영, 커밋, 푸시까지 했다(PR은 아직 없다). 남은 것은 티켓 done 커밋, PR 직전 리뷰, PR, 봇 회차, 병합 묻기, 회고, 다음 지시문이다. 앞 세션을 연 부모 세션 session_01Jrpw5WQYMTdNYj3461ragg 에 끝나거나 막히면 send_message로 결과를 한 줄 알린다
+> 확인할 선행 조건: 앞의 클라우드 세션에는 `-m llm`에 쓸 `ANTHROPIC_API_KEY`가 없었고 `request_credential`의 입력 칸은 Anthropic 주소를 받지 않았다
+> 이번 요청 범위: PR과 병합까지. 병합은 사용자에게 먼저 묻는다
+
+- 이 환경에는 `coderabbit` 명령이 없어 리뷰 파이프라인 2의 대체 둘(`/security-review`, `bug-perf-review`)을 나란히 돌렸다. 이 클론에 `origin/HEAD`가 없어 `git remote set-head origin dev`를 먼저 쳤다.
+- `/security-review`(서브태스크 하나): High·Medium 없음. 지적이 없어 오탐 거르기 단계는 돌리지 않았다. 따라간 것은 API 입력과 매니페스트 값이 경로가 되는 자리, 응답과 로그에 나가는 값, 라우트 권한, 읽기가 코드를 실행하지 않는지다.
+- `bug-perf-review`(기준 `80b9482a`): Critical·Major 없음, Minor 1건. 밀 주장 다섯은 어긋남이 없다고 보고했다(함수를 부른 것과 코드를 읽은 것이 섞여 있다. `worker.md`의 판정 지문 문장은 `runner.py`를 읽기만 했다). 그 리뷰는 데이터베이스가 필요한 HTTP 시험, 변이 표, 카나리아 결과는 다시 돌리지 않았다.
+- 고친 것: (Minor) 티켓 20의 메모는 다시 돌린 적이 있으면 `total`이 자리의 수보다 크다고 적었는데, 판정만 다시 받은 경우에는 틀렸다. 자리가 아니라 시도를 센다고, 답을 다시 실행하면 늘고 판정만 다시 받으면 늘지 않는다고 고쳐 적었다. `runner.py`에서 판정만 받는 자리가 `_judge_answer`만 부르는 것을 읽었다.

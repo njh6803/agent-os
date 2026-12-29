@@ -23,4 +23,4 @@
 - [ ] 스토리와 사진: 그림 일곱마다 하나씩
 - [ ] `CLAUDE.md`의 검증 명령이 모두 초록이다. 관리 화면의 e2e와 사진 비교를 친다
 
-**메모(티켓 12에서):** `read_evaluation`의 `settings_changed`와 `judge_changed`는 `{changed, total}`이고 알릴 것이 없으면 `null`이다. `settings_changed`는 시도를 모두 세어, 다시 돌린 적이 있으면 `total`이 자리의 수보다 크다. `judge_changed`는 자리의 결과에 든 모델 판정을 센다. `settings_changed`는 시작하지 못한 시도와 도는 중인 시도도 세므로, 화면의 문구를 지을 때 "돌았다"가 그 둘을 포함하는지 본다.
+**메모(티켓 12에서):** `read_evaluation`의 `settings_changed`와 `judge_changed`는 `{changed, total}`이고 알릴 것이 없으면 `null`이다. `settings_changed`는 자리가 아니라 시도를 세어 `total`이 자리의 수와 다를 수 있다(답을 다시 실행하면 늘고, 판정만 다시 받으면 늘지 않는다). `judge_changed`는 자리의 결과에 든 모델 판정을 센다. `settings_changed`는 시작하지 못한 시도와 도는 중인 시도도 세므로, 화면의 문구를 지을 때 "돌았다"가 그 둘을 포함하는지 본다.
