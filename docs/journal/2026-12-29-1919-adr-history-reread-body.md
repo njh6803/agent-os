@@ -86,3 +86,13 @@ open-session을 부른다 2026-12-29T10:21:15Z
   그래서 병합 뒤 다음 일이 하네스 티켓이나 대기열 항목이면 세션을 열지 않고 지시문만 보고에 남긴다.
 
 `tools/sibling_overlap.py`는 첫 실행에서 `git diff`가 "Not a git repository"로 끝났다. `git worktree list --porcelain`에 `canary-control-9by7y1kb/113954b`가 `locked initializing`으로 있었다. 다른 세션의 카나리아가 만드는 중인 워크트리가 원인이라고 본다(어림). 조금 뒤 다시 돌리니 번호 겹침과 함께 고친 파일 없이 끝났다(도구 출력).
+
+사용자가 이 세션에 직접 말한 것이다(2026-12-29 밤).
+
+> 사용자: 병합 후에는 새 세션은 열지마.
+
+## 커밋과 푸시 전 검사
+
+- 첫 커밋 `16465242`: 11분 14초, pre-commit 모두 통과(ruff 둘은 `.py`가 없어 `Skipped`).
+- 푸시를 훅이 막았다(`origin/dev`보다 3커밋 뒤). `de560d31`을 합쳤고, 검사 차례를 기다리는 동안 PR 809가 병합돼 `2ce9f0f4`를 다시 합쳤다. 둘 다 충돌이 없었다(`git merge` 출력).
+- 합친 나무에서 `pnpm -C web install --frozen-lockfile` 뒤 `ruff check`, `ruff format --check`, `tools/sibling_overlap.py`, `tools/run_checks.py`가 모두 통과했다(러너는 00:07:47~00:18:23).
