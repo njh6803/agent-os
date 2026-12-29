@@ -79,3 +79,61 @@ CodeRabbit(첫 회차)이 Minor 셋, claude-review(첫 회차)가 Minor 둘과 N
 - 티켓 34행과 명세의 겹침 사례를 시험 넷으로 더했다(`tests/test_evaluation_controls_http.py`). 지우는 사이에 온 이어 돌리기와 다시 돌리기는 404이고, 그 둘이 먼저면 지우기는 409다. 잠금을 빼는 변이 둘을 변이 표에 더했다.
 - 평가 경로 수처럼 양쪽이 따로 센 문장은 합친 값(아홉)으로 다시 썼고, 그 문장을 묻는 카나리아 명세 넷도 합쳐 다시 돌렸다(각각 실험군 셋과 대조군 하나, 모두 통과). 평가 규칙 명세의 질문은 항목이 여섯인데 "다섯 가지"로 적혀 있어 고친 뒤 한 번 더 돌렸다.
 - 커밋 전 확인: `tests/test_evaluation_controls_http.py` 20개 통과, 새 잠금 변이 둘은 기대대로 빨강.
+- 병합 커밋 `cc865319`가 pre-commit 전체를 지났다(러너 742.86초, pytest 741.6초, web-verify 544.2초). 아직 푸시하지 않았다.
+- 커밋 직전에 받은 `origin/dev`(`29459c6b`)가 셋(#814 step-up-login 명세와 티켓, #815 디자인 토큰 올리기 도구, #816 그 일지) 더 나아가 있었다. 이 브랜치의 변경 파일과 겹치는 것이 없어 이 커밋에는 넣지 않았다.
+
+## 인계(커밋 뒤)
+
+이 세션의 제목은 `feature/08-stop-resume-and-retry-failed-items`였다. 세션 컨텍스트가 인계 문턱(20만 토큰)을 넘은 채 커밋 뒤 경계에 와서 넘긴다. 중재 세션의 슬롯은 반납했고, 도는 백그라운드 작업은 없다.
+
+```
+다음 작업: .scratch/answer-eval/issues/08-stop-resume-and-retry-failed-items.md. 평가의 중지와 이어 돌리기와 다시 돌리기(PR #812)의 푸시와 리뷰 확인과 병합
+다음 단계: PR 반영·병합
+어디서: 새 세션. git worktree list에서 그 브랜치가 체크아웃된 자리를 찾아 워크트리면 EnterWorktree(path)로 들어가고 주 체크아웃이면 거기서 잇는다
+시작 프롬프트: /implement .scratch/answer-eval/issues/08-stop-resume-and-retry-failed-items.md
+브랜치: feature/08-stop-resume-and-retry-failed-items
+모델: Sonnet 5.6 / high. 2의 잇는 지시문
+읽을 것: docs/journal/2026-12-28-1541-evaluation-stop-resume-review.md
+이어받을 상태: 인계: 커밋 뒤. 병합 커밋 cc865319까지 만들었고 푸시하지 않았다(docs/journal/2026-12-28-1541-evaluation-stop-resume-review.md). 남은 것은 차례대로 (1) git fetch origin dev 뒤 git merge origin/dev(겹치는 파일이 없어 충돌 없이 끝나면 pre-commit이 돌지 않는다), (2) PR 본문을 C:\Users\User\AppData\Local\Temp\claude\s\876676406490\scratchpad\pr_08_body.md로 갱신(gh pr edit 812 --body-file. 파일이 없으면 지금 본문에 일지의 "13(평가 지우기) 병합 반영" 절을 반영한다), (3) git push, (4) next-session merge.md 2의 봇 회차. 첫 회차는 d07057d6에서 끝나 이번은 둘째 회차(Critical·Major만 고친다), (5) 병합. CI의 web(LoginServerPage.save.test.tsx)과 visual(organisms-backuplist--loading) 빨강은 이 브랜치와 무관한 흔들림으로 판단했고 다음 실행에서 다시 본다. 일지의 고친 줄은 커밋하지 않은 채 워크트리에 있다. 무거운 실행(커밋, pytest, 변이, e2e, LLM 시험, pytest를 안에서 부르는 명령)은 "커밋 실패 중재 처리" 세션(local_617377f8-ccf1-44d9-96f4-1f02ffebb2a0)에 "슬롯 요청"을 보내 신호를 받고 돌린 뒤 "슬롯 반납"을 보낸다
+확인할 선행 조건: 없음
+이번 요청 범위: PR과 병합까지
+```
+
+open-session을 부른다 2026-12-29T10:14:35Z
+
+## 인계받은 세션: PR 반영과 병합
+
+첫 메시지는 위 인계 지시문 그대로였다. 그 뒤 사용자의 말은 더 없었다.
+
+- `origin/dev`(#819까지 다섯 커밋)를 충돌 없이 합쳤다(`e6c724ba`). 겹치는 파일이 없었고 ADR 번호와 헌법 판도 겹치지 않았다.
+- PR 본문을 앞 세션이 써 둔 파일로 갱신하고 푸시했다. 앱의 PR 상태는 `MERGEABLE`이었다.
+- 둘째 회차(`e6c724ba`): CI가 모두 통과했다. 앞에서 빨갰던 `web`과 `visual`도 초록이었다. CodeRabbit은 시간당 한도로 리뷰하지 않았다(마지막으로 리뷰한 커밋은 `d07057d6`). claude-review는 지적 없음이고 Nit 하나(`start_evaluation`의 `except` 셋이 `_refusals()`와 겹친다)는 보류했다. 이유는 PR 코멘트에 남겼다.
+- 첫 회차에 보류한 "다시 돌리기의 조건부 쓰기에 바퀴 번호가 없음"은 13 병합 반영에서 `resume`과 `retry`가 평가의 줄을 잠그게 되어 닫혔다(`run_admin.py`의 `_locked`를 읽었다).
+- 로컬 모델 시험은 범위 밖이라 돌리지 않았다. 이 PR은 `adapters/`, `core`의 `loop`·`model`·`run`, `channel/`, `main.py`를 고치지 않았다.
+
+## 회고
+
+후보 9, 승인 4, 기각 5, 넘김 0.
+
+승인(넷 모두 이 세션에서 반영하지 않고 대기열에 둔다):
+
+1. 모델 콜백 안에서 단언한 시험이 단언이 틀려도 초록일 수 있었다. 사건은 CodeRabbit의 PR 첫 회차 지적이다. 층은 시험 도우미가 콜백의 예외를 다시 던지는 것이다. 더하는 것이라 다섯 번째까지 회차를 센다. 새 항목 `model-callback-assert-swallowed-by-worker`, 1회차. 지금 `tests/test_evaluation_controls_http.py`의 콜백은 모두 결과를 목록에 담고 콜백 밖에서 본다(읽었다).
+2. 관리 화면 사진 `organisms-backuplist--loading`(폭 320px)이 `d07057d6`의 `visual` 잡에서 543픽셀 달라 한 번 빨갰다(실행 52432847997). 새 항목 `admin-backuplist-loading-photo-flake`, 0414의 4회차.
+3. 위젯 관리 화면의 `LoginServerPage.save.test.tsx` 355행(`document.activeElement` 단언)이 같은 실행의 `web` 잡에서 한 번 빨갰다(5415개 중 1개). `waitFor` 바로 뒤에 포커스를 읽는 같은 모양이라 `focus-assert-races-effect-in-site-page-test`, 2회차.
+4. 티켓 PR 병합에 `next-session/merge.md`를 통째로 읽었다(약 2.3만 자). `merge-md-read-whole-for-ticket-merge`, 28회차. 세션 `chore/merge-md-split-release-path`가 이 파일을 나누는 중이다.
+
+기각:
+
+5. 새 경로를 나열하는 기존 시험 셋(`_GATED`, `EVALUATION_CONFLICTS`, 평가 결과의 `numbers`)을 빠뜨렸다. 셀프 리뷰가 잡았고, pytest도 잡는 자리다(`_GATED`는 권한 표 전체와 집합으로 견준다).
+6. 변이 표에 `expect_output`이 없었다. pre-commit의 `tools/mutate.py --staged`가 막는다.
+7. 시험이 5초 지연에 기댔다. PR 전 CLI 리뷰가 잡았고 실패한 적은 없다.
+8. 409 사례가 까닭 글을 보지 않았고, 이어 돌리기가 끝나지 않은 시도의 자리를 남은 자리로 셌다. 리뷰가 제 몫을 했다.
+9. Bash heredoc 40줄 상한, 편집 스크립트의 `--help` 재실행, 규칙 파일 frontmatter를 다시 보낸 일. 가드가 알렸거나 손상이 없었다.
+
+만료할 대기열 항목은 없었다(`tools/queue_open_rows.py --ref origin/dev`).
+
+## 다음
+
+- answer-eval 09(미리 승인한 도구): 08이 병합되어 막힌 것이 풀린다. `/implement .scratch/answer-eval/issues/09-pre-approved-tools.md`, 새 세션.
+- 06(도구·구절 검사)은 PR #809가 맡고 있다. 그 PR은 `run_admin.py`, `openapi.json`, 규칙 파일이 이 PR과 겹쳐 나중에 병합하는 쪽에서 충돌을 푼다.
+- 10은 06과 08이 모두 병합되어야 풀린다.
