@@ -76,6 +76,7 @@ function input(partial: Partial<UploadInput>): UploadInput {
     webRemoved: [],
     webAdded: [],
     pendingState: null,
+    copies: null,
     ...partial,
   };
 }
@@ -203,22 +204,22 @@ describe("보낼 파일과 지울 경로", () => {
         output: output({
           "project/sync-record.json": "{}",
           "project/design-system.json": "{}",
-          "project/tokens.css": ":root{}",
-          "project/api/tokens.md": "카드",
+          "project/manifest.json": "{}",
+          "project/api/icons.md": "카드",
           [BADGE]: "배지\n",
         }),
-        previousOutput: ["project/manifest.json", BADGE],
-        webAdded: ["project/api/icons.md"],
+        previousOutput: ["project/tokens.css", BADGE],
+        webAdded: ["project/api/tokens.md"],
       }),
     );
 
     expect(plan.send).toEqual([]);
     expect(plan.delete).toEqual([]);
     expect(plan.ignored).toEqual([
-      "project/api/tokens.md",
+      "project/api/icons.md",
       "project/design-system.json",
+      "project/manifest.json",
       "project/sync-record.json",
-      "project/tokens.css",
     ]);
   });
 
@@ -233,6 +234,61 @@ describe("보낼 파일과 지울 경로", () => {
     );
 
     expect(plan.unchanged).toEqual([tokens]);
+  });
+});
+
+describe("디자인 토큰 사본", () => {
+  const CSS_COPY = "project/tokens.css";
+  const CARD_COPY = "project/api/tokens.md";
+  const css = (value: string): string =>
+    `/* 이름 — generated from tokens.json */\n:root{${value}}\n`;
+  const card = (value: string): string => `<!-- @generated -->\n# Tokens\n${value}\n`;
+  const built = { [CSS_COPY]: css("--a:1"), [CARD_COPY]: card("1") };
+
+  test("아티팩트의 사본과 다른 것만 보낸다", () => {
+    const plan = planUpload(
+      input({
+        output: output(built),
+        copies: output({ [CSS_COPY]: css("--a:2"), [CARD_COPY]: card("1") }),
+      }),
+    );
+
+    expect(plan).toMatchObject({ send: [CSS_COPY], unchanged: [CARD_COPY], ignored: [] });
+  });
+
+  test("아티팩트에 없거나 첫머리에 페이지의 표지가 없는 사본은 보내지 않고 따로 알린다", () => {
+    const plan = planUpload(
+      input({ output: output(built), copies: output({ [CSS_COPY]: ":root{--a:2}\n" }) }),
+    );
+
+    expect(plan).toMatchObject({ send: [], unchanged: [], ignored: [CARD_COPY, CSS_COPY] });
+  });
+
+  test("산출에 사본이 있는데 아티팩트의 사본을 받지 않았으면 멈춘다", () => {
+    const thrown = caught(() => planUpload(input({ output: output(built) })));
+
+    expect(thrown).toBeInstanceOf(CommandError);
+    expect(thrown).toMatchObject({
+      kind: "usage",
+      message: "산출에 디자인 토큰 사본이 있으면 아티팩트에서 받은 사본과 맞대야 한다",
+    });
+  });
+
+  test("여러 호출로 나뉘어도 tokens.json 과 두 사본은 첫 호출에 함께 싣는다", () => {
+    const tokens = "project/tokens.json";
+    const files: Record<string, string> = { ...built, [tokens]: "{}" };
+    for (let index = 0; index < 300; index += 1) {
+      files[`project/fonts/noto-${String(index).padStart(3, "0")}.woff2`] = "글꼴";
+    }
+    const plan = planUpload(
+      input({
+        output: output(files),
+        copies: output({ [CSS_COPY]: css("--a:2"), [CARD_COPY]: card("2") }),
+      }),
+    );
+
+    expect(plan.calls.length).toBeGreaterThan(1);
+    expect(plan.calls[0]?.send).toEqual(expect.arrayContaining([CARD_COPY, CSS_COPY, tokens]));
   });
 });
 

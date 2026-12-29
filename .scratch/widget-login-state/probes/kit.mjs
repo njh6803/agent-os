@@ -7,9 +7,9 @@
 //   differences   두 값이 다른 자리를 경로와 함께 낸다. expected.json 과 견줄 때 쓴다
 //   writeExpected --update 가 expected.json 을 쓸 때 부른다. 표지가 모두 선 엔진의 결과만 쓰고, 표지가 하나라도 빠진
 //                 엔진의 결과는 쓰지 않아 앞서 적힌 값이 남는다. 표지 없는 회차는 측정이 아니어서다. 표지의 이름이
-//                 "<엔진>: " 으로 시작한다는 것에 기댄다(두 프로브의 mark 가 그렇게 짓는다)
+//                 "<엔진>: " 으로 시작한다는 것에 기댄다(아래 세 프로브의 mark 가 그렇게 짓는다)
 //
-// 쓰는 프로브: logout_fetch/probe.mjs, opener_message/probe.mjs
+// 쓰는 프로브: logout_fetch/probe.mjs, opener_message/probe.mjs, .scratch/step-up-login/probes/login_window_copy/probe.mjs
 
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";

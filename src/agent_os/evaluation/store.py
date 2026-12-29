@@ -196,6 +196,14 @@ class EvaluationWork(Protocol):
 
     async def find_evaluation(self, evaluation_id: UUID) -> StoredEvaluation | None: ...
 
+    async def lock_evaluation(self, evaluation_id: UUID) -> StoredEvaluation | None:
+        """`find_evaluation`과 같되 트랜잭션이 끝날 때까지 그 평가의 줄을 잠근다."""
+        ...
+
+    async def delete_evaluation(self, evaluation_id: UUID) -> None:
+        """평가의 줄과 그 시도, 그 시도의 사람의 판정을 지운다."""
+        ...
+
     async def list_evaluations(self, set_id: UUID | None) -> list[StoredEvaluation]:
         """평가 전부. `set_id`를 주면 그 세트로 돌린 것만. 차례는 정하지 않는다."""
         ...
@@ -220,4 +228,9 @@ class EvaluationWork(Protocol):
 class EvaluationStore(Protocol):
     def transaction(self) -> AbstractAsyncContextManager[EvaluationWork]:
         """정상으로 나가면 커밋하고 예외로 나가면 되돌린다."""
+        ...
+
+    def snapshot(self) -> AbstractAsyncContextManager[EvaluationWork]:
+        """읽기만 하는 트랜잭션. 안의 모든 문장이 처음 문장의 시점을 본다. 여러 문장으로 응답을 짓는
+        읽기가 쓴다. 그사이에 지워지거나 바뀐 줄이 섞이지 않는다."""
         ...

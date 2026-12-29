@@ -179,9 +179,15 @@ class _SchemaOnlyEvaluations:
     def transaction(self) -> AbstractAsyncContextManager[EvaluationWork]:
         raise NotImplementedError("스키마 추출은 포트를 부르지 않는다")
 
+    def snapshot(self) -> AbstractAsyncContextManager[EvaluationWork]:
+        raise NotImplementedError("스키마 추출은 포트를 부르지 않는다")
+
 
 class _SchemaOnlyEvaluationTraces:
     def for_evaluation(self, evaluation_id: UUID) -> TraceStore:
+        raise NotImplementedError("스키마 추출은 포트를 부르지 않는다")
+
+    async def remove(self, evaluation_id: UUID) -> None:
         raise NotImplementedError("스키마 추출은 포트를 부르지 않는다")
 
 

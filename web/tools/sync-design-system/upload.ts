@@ -7,6 +7,11 @@
  * 되돌릴 파일이다. 기록이 없으면(첫 올리기, 편집이 꺼진 동안 기록을 잃은 때) 아티팩트에서 받은 sha256 과 원 바이트로
  * 맞댄다. 지울 경로는 지난 산출에 있었고 이번 산출에 없는 경로와 웹에서 더한 경로다.
  *
+ * 디자인 토큰 사본(`token-copies.ts`)은 기록에 들지 않아 아티팩트에서 받은 사본과 원 바이트로 맞대고, 다르면 보낸다.
+ * 아티팩트에 없거나 페이지가 지은 것이 아닌 사본은 보내지 않고 `ignored` 로 알린다. 형식의 `SKILL.md` 가 그런 파일은
+ * 쓰지 말라고 한다. 페이지도 짓는 파일이라 지난 산출 목록에 있고 이번 산출에 없어도 지우지 않는다. `tokens.json` 과 두
+ * 사본은 나뉜 올리기에서도 첫 호출에 함께 싣는다.
+ *
  * 지난 산출 목록(이 폴더의 `previous-output.json`)은 마지막으로 다 보낸 올리기의 산출 경로(`project/…`) 전부이고,
  * 바뀌지 않아 보내지 않은 것도 든다. 올리기는 늘 짓기 명령의 산출 전체로 계획하며 이 목록을 주고, 다 보낸 뒤 그
  * 올리기에서 짓기 명령의 `--paths` 가 쓴 목록으로 바꿔 커밋한다(절차 `.claude/skills/sync-design-system/upload.md`).
@@ -45,6 +50,7 @@ import {
   type RecordChanges,
   type SyncRecord,
 } from "./sync-record.ts";
+import { isPageCopy, isTokenCopy } from "./token-copies.ts";
 
 export interface UploadInput {
   readonly record: SyncRecord | null;
@@ -61,6 +67,8 @@ export interface UploadInput {
   /** 웹에서 더한 경로. 덮어쓰기가 지운다. */
   readonly webAdded: readonly string[];
   readonly pendingState: PendingState | null;
+  /** 아티팩트에서 받은 디자인 토큰 사본. 산출에 사본이 있는데 null 이면 `usage` 오류다. */
+  readonly copies: ReadonlyMap<string, Uint8Array> | null;
 }
 
 /** 한 호출이 보낼 파일과 지울 경로. */
@@ -70,7 +78,10 @@ export interface UploadCall {
 }
 
 export interface UploadPlan extends RecordChanges {
-  /** 이번 산출에 있지만 기록에 들지 않아 이 계획이 다루지 않는 경로(기록, 색인, 페이지가 다시 짓는 파일). */
+  /**
+   * 이번 산출에 있지만 이 계획이 다루지 않는 경로. 기록, 색인, 페이지가 다시 짓는 파일과, 아티팩트에 없거나 페이지가
+   * 지은 것이 아닌 디자인 토큰 사본이다.
+   */
   readonly ignored: readonly string[];
   /** 첫 정식 올리기인가. 마지막 호출의 색인에 `upgraded` 를 더할지가 이것이다(`withUpgraded`). */
   readonly firstCanonical: boolean;
@@ -198,6 +209,25 @@ function checkedReverts(input: UploadInput): Set<string> {
   return revert;
 }
 
+/** 산출의 디자인 토큰 사본이 들 칸. 아티팩트에 있는 것이 페이지가 지은 사본일 때만 맞대, 다르면 보낸다. */
+function copyState(
+  path: string,
+  data: Uint8Array,
+  copies: UploadInput["copies"],
+): "send" | "unchanged" | "ignored" {
+  if (copies === null) {
+    throw new CommandError(
+      "usage",
+      "산출에 디자인 토큰 사본이 있으면 아티팩트에서 받은 사본과 맞대야 한다",
+    );
+  }
+  const received = copies.get(path);
+  if (received === undefined || !isPageCopy(path, new TextDecoder().decode(received))) {
+    return "ignored";
+  }
+  return sha256(received) === sha256(data) ? "unchanged" : "send";
+}
+
 /**
  * 이번 올리기가 보낼 파일과 지울 경로. 확인이 웹 편집(`edited`)이나 들이는 `claim` 의 것(`claimed`)으로 가른 `pending`
  * 파일은 웹의 값이 코드와 다를 수 있어 늘 보낸다.
@@ -227,6 +257,10 @@ export function planUpload(input: UploadInput): UploadPlan {
   const ignored: string[] = [];
   const droppedTargets: string[] = [];
   for (const [path, data] of output) {
+    if (isTokenCopy(path)) {
+      ({ send, unchanged, ignored })[copyState(path, data, input.copies)].push(path);
+      continue;
+    }
     if (!isRecorded(path)) {
       ignored.push(path);
       continue;
@@ -266,6 +300,12 @@ export function planUpload(input: UploadInput): UploadPlan {
 
   const sendPaths = sortedPaths(send);
   const deletePaths = sortedPaths([...deletes, ...droppedTargets]);
+  // `tokens.json` 과 그 사본은 첫 호출에 함께 싣는다. 나뉜 올리기가 도중에 멈춰도 값과 사본이 어긋나지 않는다
+  const holdsTokens = (path: string): boolean => path === TOKENS_PATH || isTokenCopy(path);
+  const tokensFirst = [
+    ...sendPaths.filter(holdsTokens),
+    ...sendPaths.filter((path) => !holdsTokens(path)),
+  ];
   return {
     send: sendPaths,
     landed: sortedPaths(landed),
@@ -275,7 +315,7 @@ export function planUpload(input: UploadInput): UploadPlan {
     ignored: sortedPaths(ignored),
     firstCanonical,
     calls: splitCalls(
-      sendPaths.map((path) => ({
+      tokensFirst.map((path) => ({
         path,
         bytes: output.get(path)?.byteLength ?? 0,
         kind: "send" as const,

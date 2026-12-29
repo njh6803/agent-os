@@ -231,7 +231,10 @@ open-session을 부른다 2026-12-29T03:33:54Z
 - PR 본문의 커밋 ID를 `672af877`로 고친 뒤 푸시했고 `@coderabbitai review`를 남겼다.
 - CI가 모두 통과했다(`tools/wait_ci.py 809`의 끝 줄 "끝: 모두 통과. CodeRabbit: Finished"). 앞 헤드에서 25분 제한에 걸렸던 파이썬 시험은 [PR #807](https://github.com/njh6803/agent-os/pull/807)이 나눈 `python`과 `python-tools-widget-admin`이 모두 SUCCESS였다.
 - 둘째 회차는 지적이 없었다. claude-review 코멘트는 "지적 없음"이고, CodeRabbit은 `672af877`까지 리뷰했으며 새 인라인 코멘트가 없었다(`gh api repos/njh6803/agent-os/pulls/809/reviews`와 `.../pulls/809/comments`의 출력).
-- 이 일지만 실은 커밋을 푸시하고 검사가 끝나면 병합한다.
+- 일지만 실은 커밋 `49726dc8`을 푸시했고 CI가 모두 통과했다(`tools/wait_ci.py 809`의 끝 줄). 그 회차의 claude-review는 Minor 1건과 Nit 1건이었고 보류 이유를 PR 코멘트에 남겼다. CodeRabbit의 첫 요청은 리뷰 한도에 걸렸다(요약 코멘트의 "Review limit reached").
+- 병합 직전에 [PR #804](https://github.com/njh6803/agent-os/pull/804)가 이 PR의 마지막 CI가 시작한 뒤에 병합된 것을 봤다(`gh api`의 `merged_at` 04:46:53Z, 실행의 `run_started_at` 04:27:00Z). 합친 상태는 검사된 적이 없어 `origin/dev`(`edb3473e`)를 합쳤다. 글자 충돌은 카나리아 명세 둘(`evaluation_rule_layer`, `admin_rule_evaluation_run_routes`)뿐이었고 양쪽의 물음을 합쳤다.
+- 합친 트리에서 `tools/export_openapi.py`와 `pnpm -C web generate:api-client`를 다시 돌려도 자동 병합 결과와 차이가 없었다(`git diff`가 비었다). 합친 카나리아 둘은 통과 4, 실패 0이었다(`tools/canary.py` 출력). `ruff check`, `ruff format --check`, `pyright`(0 errors), `lint-imports`(12 kept)가 통과했다(명령 출력).
+- 커밋 차례를 기다리는 동안 dev에 [PR #814](https://github.com/njh6803/agent-os/pull/814), [#815](https://github.com/njh6803/agent-os/pull/815), [#816](https://github.com/njh6803/agent-os/pull/816)이 더 병합돼, 커밋하지 않은 병합을 취소하고 `29459c6b`로 다시 합쳤다. 새 커밋은 `src/`, `tests/`, `openapi.json`을 바꾸지 않았고(`git diff --stat edb3473e origin/dev`) 충돌은 같은 카나리아 둘이어서 앞의 해결본을 그대로 썼다.
 
 ## 회고
 
@@ -253,4 +256,4 @@ open-session을 부른다 2026-12-29T03:33:54Z
 
 - answer-eval 06은 이 PR이 병합되면 남은 일이 없다.
 - 06이 병합되면 07(`.scratch/answer-eval/issues/07-out-of-scope-and-calc-sets-in-the-bundle.md`)의 막힘이 풀린다. 07이 기다리던 05는 [PR #810](https://github.com/njh6803/agent-os/pull/810)으로 병합됐다. 09와 10은 08을 기다린다.
-- 08은 [PR #812](https://github.com/njh6803/agent-os/pull/812)가, 13은 [PR #804](https://github.com/njh6803/agent-os/pull/804)가 열려 있다. 둘 다 이 PR과 `openapi.json`, api-client 생성물, `admin/evaluations.py`를 함께 고치므로, 뒤에 병합하는 쪽이 dev를 합치고 생성물을 다시 뽑는다.
+- 13은 [PR #804](https://github.com/njh6803/agent-os/pull/804)로 먼저 병합됐고 이 PR이 그 dev를 합쳤다. 08의 [PR #812](https://github.com/njh6803/agent-os/pull/812)는 열려 있다. `openapi.json`, api-client 생성물, `admin/evaluations.py`를 함께 고치므로, 08이 dev를 합치고 생성물을 다시 뽑는다.

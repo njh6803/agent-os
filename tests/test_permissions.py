@@ -129,6 +129,7 @@ def test_표의_값은_로그인_없이_연다와_로그인만_요구한다와_�
         ("check_evaluation_set_file", Permission.MANAGE_EVALUATIONS),
         ("update_evaluation_set", Permission.MANAGE_EVALUATIONS),
         ("delete_evaluation_set", Permission.MANAGE_EVALUATIONS),
+        ("delete_evaluation", Permission.MANAGE_EVALUATIONS),
     ],
 )
 def test_명세의_권한_표_줄이_그대로_적혀_있다(operation_id: str, expected: Requirement) -> None:
