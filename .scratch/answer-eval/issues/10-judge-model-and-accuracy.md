@@ -6,7 +6,7 @@
 
 **Blocked by:** 06 (검사 셋과 반복 횟수), 08 (다시 돌리기)
 
-**Status:** in-progress
+**Status:** done
 
 ### 평가 세트와 시작
 
