@@ -63,6 +63,12 @@ CodeRabbit CLI가 이 컨테이너에 없어 대체 둘을 돌린다.
 - PR 본문에 적을 것: 새 사진 14장(기존 사진은 바뀌지 않았다), 넘겨받은 대화가 실제로 생기는 것은 티켓 03 뒤라 지금은 시험과 스토리의 기록으로만 보인다는 것.
 - 병합은 사용자에게 먼저 묻는다.
 
+둘째 인계(`PR 연 뒤`): 넘겨받은 세션이 `/security-review`, 티켓 `done`과 체크박스, `tools/plan_table.py`, 회고, 일지의 "다음"을 마치고 PR [#827](https://github.com/njh6803/agent-os/pull/827)을 base `dev`로 열었다. 이 세션의 제목은 `feature/08-admin-shows-the-login-boundary`였다.
+
+- 남은 일: `merge.md` 2(봇 회차)부터다. `@coderabbitai review` 코멘트, `tools/wait_ci.py` 대기, 지적 반영, 병합.
+- 병합은 사용자에게 먼저 묻는다.
+- 사용자에게 물어 둔 채 답을 기다리는 질문은 없다.
+
 ## 회고
 
 후보 셋을 냈다. 승인 1(회차로 센다), 기각 2, 넘김 0이다. 만료할 대기열 항목은 `tools/queue_open_rows.py`가 (없음)으로 찍었다.
