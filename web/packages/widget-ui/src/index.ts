@@ -45,6 +45,13 @@ export {
 export { judgeLogout, LOGOUT_TIMEOUT_MS, requestLogout, type LogoutAlert } from "./lib/logout";
 export { WATCH_MS, type NewWindow } from "./lib/newWindow";
 export { noticeGateProblem } from "./lib/notice";
+export {
+  forgetLoggedOut,
+  meet,
+  tokenIdentity,
+  type ConversationChange,
+  type Identity,
+} from "./lib/owner";
 export { payloadOf } from "./lib/payload";
 export { endingOf, reconnectDelay, SILENCE_MS, type Reconnect } from "./lib/reconnect";
 export {
@@ -54,10 +61,13 @@ export {
   remove,
   sameBundle,
   save,
+  saveVerified,
   sessionStore,
   snapshotOf,
   storageKey,
+  withConversationsSetAside,
   type Bundle,
+  type Owner,
   type Saved,
 } from "./lib/storage";
 export {

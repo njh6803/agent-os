@@ -3,12 +3,21 @@
 //
 // - 누른 그 처리 안에서 곧바로 `window.open` 을 부른다. 창의 크기를 주지 않고, 그 앞에 토큰 묻기나 네트워크 요청을 두지
 //   않는다. 브라우저는 사람이 누른 순간에 여는 창만 막지 않는다고 알기 때문이다. 연 뒤에 든 토큰을 버리고 한 번 묻는다.
+// - 여는 순간에는 저장한 대화를 치웠다가 곧바로 되돌린다. 새 창은 저장소의 사본을 받아, 그 창의 위젯이 걸린 질문을 한 번 더
+//   보낼 수 있기 때문이다(step-up-login 명세 "로그인 창에는 저장한 대화를 넘기지 않는다").
 // - 연 창의 손잡이를 들고 1초마다 `closed` 를 본다. 닫힌 것을 보면 묻고 보기를 그친다. 위젯이 떼어지면 보기를 그친다.
 // - 창을 돌려주지 않으면(브라우저가 막았다) 열지 못한 것이다. 화면이 링크를 보인다.
 //
 // 돌려주는 상태는 단추를 누른 뒤의 것이다(`opened`, `blocked`). 그 글을 언제 걷을지는 부르는 쪽이 지난 토큰 답으로 정한다.
 
-import { isSignedInAnswer, WATCH_MS, type NewWindow, type TokenAnswer } from "@agent-os/widget-ui";
+import {
+  isSignedInAnswer,
+  sessionStore,
+  WATCH_MS,
+  withConversationsSetAside,
+  type NewWindow,
+  type TokenAnswer,
+} from "@agent-os/widget-ui";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Connection } from "../../lib/connection";
 
@@ -60,7 +69,7 @@ export function useLoginWindow(
     if (url === null || connection === null) {
       return;
     }
-    const handle = window.open(url, "_blank");
+    const handle = withConversationsSetAside(sessionStore(), () => window.open(url, "_blank"));
     stop();
     latest.current.onPress();
     if (handle === null) {

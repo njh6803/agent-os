@@ -8,7 +8,7 @@ import { describe, expect, test, vi } from "vitest";
 import { fakeWindowOpen } from "../../testing/loginWindow";
 import { network, rejection } from "../../testing/network";
 import { showDocument } from "../../testing/signals";
-import { onTokenRequest, post, serveTimedTokens, siteToken } from "../../testing/site";
+import { onTokenRequest, post, serveTimedTokens, siteToken, SUBJECT } from "../../testing/site";
 import {
   advance,
   ask,
@@ -17,6 +17,9 @@ import {
   onStart,
   openWidget,
   requestBox,
+  savedConversation,
+  STORAGE_KEY,
+  storageKeyOf,
 } from "../../testing/widget";
 
 const LOGIN_URL = "https://shop.example/login";
@@ -655,5 +658,81 @@ describe("denied 화면", () => {
 
     await screen.findByText("김하나");
     expect(screen.queryByRole("alert")).toBeNull();
+  });
+});
+
+// --- 로그인 창에는 저장한 대화를 넘기지 않는다(step-up-login 티켓 04, 규칙 21) ---
+
+/** 저장소의 지금 내용. 키의 차례와 상관없이 견준다. */
+function stored(): Record<string, string | null> {
+  const keys = Array.from({ length: sessionStorage.length }, (_, index) =>
+    sessionStorage.key(index),
+  );
+  return Object.fromEntries(keys.map((key) => [key ?? "", sessionStorage.getItem(key ?? "")]));
+}
+
+describe("로그인 창을 여는 순간의 저장", () => {
+  /** 이 위젯의 대화, 다른 에이전트의 대화, 사이트가 둔 값이 든 저장소를 만든다. */
+  function seed(): Record<string, string | null> {
+    sessionStorage.setItem(STORAGE_KEY, savedConversation({ sub: SUBJECT, verified: false }));
+    sessionStorage.setItem(
+      storageKeyOf("refund-helper"),
+      savedConversation({ sub: SUBJECT, verified: false }),
+    );
+    sessionStorage.setItem("shop-cart", "3");
+    return stored();
+  }
+
+  for (const [label, blocked] of [
+    ["새 창이 열리면", false],
+    ["새 창이 막혀도", true],
+  ] as const) {
+    test(`${label} 여는 순간에는 대화가 없고 연 뒤에는 그대로 있다. 사이트가 둔 값은 건드리지 않는다`, async () => {
+      serveSettings();
+      serveAnswers({ token: siteToken("anonymous") });
+      const user = openWidget("site=shop");
+      await screen.findByRole("group", { name: "로그인 상태" });
+      const before = seed();
+      let atOpen: Record<string, string | null> = {};
+      const login = fakeWindowOpen({
+        blocked,
+        onOpen: () => {
+          atOpen = stored();
+        },
+      });
+
+      await user.click(loginButton());
+
+      expect(login.calls).toHaveLength(1);
+      expect(atOpen).toEqual({ "shop-cart": "3" });
+      expect(stored()).toEqual(before);
+    });
+  }
+
+  test("로그인해야 질문할 수 있을 때의 단추도 같다", async () => {
+    serveSettings();
+    serveAnswers(SIGNED_OUT);
+    captureErrors();
+    const user = openWidget("site=shop");
+    await screen.findByRole("group", { name: "로그인 상태" });
+    sessionStorage.setItem(
+      storageKeyOf("refund-helper"),
+      savedConversation({ sub: SUBJECT, verified: false }),
+    );
+    let atOpen: Record<string, string | null> = {};
+    fakeWindowOpen({
+      onOpen: () => {
+        atOpen = stored();
+      },
+    });
+
+    const [button] = screen.getAllByRole("button", { name: "로그인하고 질문하기" });
+    if (button === undefined) {
+      throw new Error("로그인 단추가 없다");
+    }
+    await user.click(button);
+
+    expect(atOpen).toEqual({});
+    expect(sessionStorage.getItem(storageKeyOf("refund-helper"))).not.toBeNull();
   });
 });
