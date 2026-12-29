@@ -134,3 +134,25 @@ claude-review 첫 회차(`65fd589c`): Minor 둘과 Nit 둘이다. CodeRabbit은 
 
 - 일지 이름 시험: 그사이 dev에 들어온 `2026-12-30-0259-admin-shows-the-login-boundary.md`와 시각이 겹쳤다. 이 일지를 `0259`에서 `0300`으로 옮기고 티켓 04의 인용을 고쳤다. 위에 옮긴 지시문 원문의 `0259` 경로는 그때의 글자 그대로 둔다.
 - `web-verify`: `WidgetTokenReuse.test.tsx`의 "로그인한 사람의 대화를 든 채 돌아왔을 때 …" 한 개가 실패했다(5529개 중 1개). 그 파일만 `pnpm -C web exec vitest run --project widget-pages`로 다시 돌리니 종료 코드 0이었다. `implement` 스킬대로 코드를 고치지 않고 한 번 더 커밋한다. 코드를 읽어 보면 저장을 비우는 것은 `useConversation.ts`의 저장 효과(`useEffect`)인데, 시험은 화면에서 대화가 사라지자마자 저장을 바로 본다. 그 사이에 효과가 아직 돌지 않았을 수 있다는 추측이고, 재현해 보지는 않았다.
+
+claude-review 둘째 회차(`44295c6`): Critical과 Major는 없고 Minor 하나와 Nit 하나다. CodeRabbit은 이 회차에도 무료 리뷰 한도에 걸렸다(`tools/wait_ci.py`의 끝 줄이 `Review rate limited`를 찍었다). 검사는 모두 통과했다. 둘 다 고치지 않는다: 대화를 비우는 동작의 목록(Minor)은 뒤 작업의 몫이라 "다음"에 적었고, 긴 주석 줄(Nit)은 그 파일의 모양이다.
+
+## 회고
+
+후보 일곱, 승인 셋, 기각 넷, 넘김 없음.
+
+1. 승인(고침, 이 PR에서 반영): `WidgetTokenReuse.test.tsx`의 "로그인한 사람의 대화를 든 채 돌아왔을 때 …"가 커밋의 `web-verify`에서 한 번 빨갰다. 저장 효과를 `setTimeout` 100ms로 늦춰 재현했다(늦춘 저장에서 고치기 전 시험은 종료 1, `untilSaved`로 고친 시험은 종료 0, 원래 코드에서 고친 시험도 종료 0. 스크래치 스크립트가 돌린 `vitest`의 종료 코드다). 그 시험을 겨누는 변이(`widget_owner_mutations.toml` 3번)는 고친 뒤에도 빨갛다. 0472와 같은 꼴이라 `widget-test-reads-storage-before-effect`(0472의 2회차)를 새로 썼다. 처음의 그 실패가 이 늦음 때문이었다는 것은 어림이다.
+2. 승인(회차): 클라우드 클론에 `origin/HEAD`가 없어 `/security-review`가 한 번 실패했다. `cloud-session-clone-has-no-origin-head`에 11회차를 더했다(10회차는 그사이 dev에 들어온 #828의 것이다).
+3. 승인(회차): 코드를 고친 뒤 변이 표를 `--check`로 보지 않아, 11분을 넘긴 검사 끝에서 커밋이 막혔다. `precommit-cheap-checks-after-slow`에 15회차를 더했다.
+4. 기각: 나란히 돈 두 세션의 일지 시각이 겹친 것은 일지 이름 시험이 커밋에서 막았다.
+5. 기각: 클라우드 컨테이너에서 `-m llm_widget`을 못 돌린 것은 실수가 아니고, dev에서 main으로 가는 PR의 CI `llm` 잡이 돌린다.
+6. 기각: `ConversationChange` import를 빠뜨린 것은 `eslint`와 위젯 빌드가 잡았다.
+7. 기각: 맨 `python3`와 하위 폴더 `cd`는 기존 훅이 막았다.
+
+회고를 담은 첫 커밋은 `web-verify`의 `eslint`에서 빨갰다(`commit.log`의 출력). 시험을 고치며 쓰지 않게 된 `STORAGE_KEY` import를 남겼고, 커밋 전에 린트를 돌리지 않았다. 지우고 `pnpm -C web lint`와 `format`, `typecheck`를 돌린 뒤 다시 커밋했다. 6번과 같이 검사가 잡은 것이라 대기열에는 올리지 않는다.
+
+## 다음
+
+- PR #829의 병합은 사용자에게 먼저 묻는다(이 세션을 연 지시문).
+- `-m llm_widget`은 이 티켓에서 돌리지 못했다. 다음 출시 PR(dev에서 main)의 CI `llm` 잡이 처음 돌린다.
+- 뒤 작업으로 넘긴 것: 대화를 비우는 동작을 더하면 `useConversation.ts`의 `begin`이 `recount()`를 부르는 목록도 함께 고친다(05가 비우는 길을 늘릴 수 있다). `denied`로 되살리지 못한 저장의 시험은 티켓 05에 적었다.

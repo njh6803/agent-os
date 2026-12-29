@@ -51,3 +51,5 @@
 - [ ] `CLAUDE.md`의 검증 명령이 모두 초록이다. 위젯을 건드리므로 위젯 e2e, 위젯 테스트 페이지 e2e, 위젯 관리 화면 e2e(위젯의 로그인을 건드린다), 위젯의 사진 비교, `-m llm_widget`을 친다
 
 **확인하지 못한 것:** 위젯의 실제 모델 시험 `-m llm_widget`. 이 일을 한 클라우드 컨테이너에는 `ANTHROPIC_API_KEY`가 없고 `.env` 파일도 없어 돌리지 못했다(uv가 `No environment file found`로 멈췄다). 나머지 검증(코드 커밋의 pre-commit, 위젯·위젯 테스트 페이지·위젯 관리 화면 e2e, 위젯의 사진 비교, 프로브)은 통과했고 수치는 일지 `docs/journal/2026-12-30-0300-widget-knows-whose-saved-conversation.md`에 있다. 이 시험은 dev에서 main으로 가는 출시 PR의 CI `llm` 잡이 처음 돌린다.
+
+- [x] 회고 반영: `WidgetTokenReuse.test.tsx`의 저장을 비운다는 단언이 저장 효과를 기다리게 고쳤다, 일지 `docs/journal/2026-12-30-0300-widget-knows-whose-saved-conversation.md`

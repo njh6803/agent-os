@@ -38,7 +38,6 @@ import {
   requestBox,
   savedConversation,
   spyRequests,
-  STORAGE_KEY,
   storageKeyOf,
   untilSaved,
   type Seen,
@@ -567,7 +566,9 @@ test("로그인한 사람의 대화를 든 채 돌아왔을 때 같은 사람의
     expect(screen.queryByText("배송 어디쯤이에요?")).toBeNull();
   });
   expect(requestBox()).toHaveProperty("value", "");
-  expect(sessionStorage.getItem(STORAGE_KEY)).toBeNull();
+  await untilSaved((saved) => {
+    expect(saved).toBeNull();
+  });
 });
 
 test("표시만 빠지고 로그인한 사람이라는 답이면 대화를 비우지 않는다", async () => {
