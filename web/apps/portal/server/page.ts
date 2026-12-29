@@ -1,9 +1,13 @@
-// 위젯 테스트 페이지의 HTML 을 짓는다(pilot-portal 명세 "페이지", widget-login-state 12, portal-admin 13). 서버는 질의와 쿠키를 보지
-// 않고 늘 같은 글을 낸다. 사이트의 목록도 사이트의 값도 싣지 않는다. 페이지 스크립트가 "들어온 사람"을 물어 그 답으로 들어오는 문이나
-// 사이트 화면을 그린다. 입력은 관리 화면의 주소 하나이고(문의 링크가 새 탭으로 연다), 출력은 결정적이다.
+// 위젯 테스트 페이지의 HTML 을 짓는다(pilot-portal 명세 "페이지", widget-login-state 12, portal-admin 13, portal-login 02). 두 가지다.
 //
-// 이 페이지는 다른 사이트에 심은 위젯처럼 행동한다. 고지 확인 덮개, 짧은 고지, 다크 모드 스위치, 로그인 단추 줄은 위젯이
-// 그리므로 여기 없다. 위젯 요소도 서버가 내리지 않고 페이지 스크립트가 사이트 이름만 속성으로 달아 만든다. 에이전트, 제목, 소개,
+// - `pageHtml`: 질의와 쿠키를 보지 않고 늘 같은 글이다. 사이트의 목록도 사이트의 값도 싣지 않는다. 페이지 스크립트가 "들어온 사람"을
+//   물어 그 답으로 들어오는 문이나 사이트 화면을 그린다. 입력은 관리 화면의 주소 하나이고(문의 링크가 새 탭으로 연다), 출력은
+//   결정적이다.
+// - `windowPageHtml`: 위젯이 새 창으로 여는 주소의 페이지다. 서버가 어느 갈래인지만 정해 싣고, 항목의 이름이나 로그인 서버의 주소,
+//   식별자, 사람의 이름은 싣지 않는다. 들어오는 문과 같은 짜임이다.
+//
+// `pageHtml` 의 페이지는 다른 사이트에 심은 위젯처럼 행동한다. 고지 확인 덮개, 짧은 고지, 다크 모드 스위치, 로그인 단추 줄은
+// 위젯이 그리므로 여기 없다. 위젯 요소도 서버가 내리지 않고 페이지 스크립트가 사이트 이름만 속성으로 달아 만든다. 에이전트, 제목, 소개,
 // 테마, 모드, 고지 글은 위젯 설정(위젯 관리 서버)에 있다. 뿌리의 테마는 기본 테마이고 모드는 달지 않아 기기 설정을 따른다. 들어오는
 // 문의 띠에도 밝기 스위치가 없고 문은 기기의 설정을 따른다.
 //
@@ -12,7 +16,14 @@
 // 마크업과 ARIA 를 옮긴 HTML 이다.
 
 import { DEFAULT_THEME } from "@agent-os/ui/themes";
-import { FONTS_CSS, PAGE_CSS, PAGE_SCRIPT, THEME_CSS, WIDGET_BUNDLE } from "./paths.ts";
+import {
+  CLOSE_WINDOW_SCRIPT,
+  FONTS_CSS,
+  PAGE_CSS,
+  PAGE_SCRIPT,
+  THEME_CSS,
+  WIDGET_BUNDLE,
+} from "./paths.ts";
 
 const TITLE = "위젯 테스트 페이지";
 const NOSCRIPT = "이 페이지는 스크립트가 있어야 동작합니다.";
@@ -116,8 +127,8 @@ function bandHtml(): string {
 const NEW_TAB_NOTE = `<span class="pp-sr-only">${DOOR_NEW_TAB}</span>`;
 
 /**
- * 들어오는 문. 세 상태(들어오기 전, 로그인 시간이 끝남, 확인하지 못함)의 마크업을 모두 들고 스크립트가 보일 것을 고른다. 문은
- * portal-login 전까지 운영자 문 하나다. 회사 계정 구역은 그때 더한다.
+ * 들어오는 문. 세 상태(들어오기 전, 로그인 시간이 끝남, 확인하지 못함)의 마크업을 모두 들고 스크립트가 보일 것을 고른다. 문은 운영자
+ * 문 하나다(portal-login 명세 "들어오는 문은 운영자 문 하나다").
  */
 function doorHtml(adminUrl: string): string {
   return [
@@ -180,7 +191,8 @@ function escapeHtml(text: string): string {
   return text.replace(/[&<>"']/gu, (char) => HTML_ESCAPES[char] ?? char);
 }
 
-export function pageHtml(adminUrl: string): string {
+/** 두 종류의 페이지가 같이 쓰는 문서의 틀. 스타일 파일 셋은 같은 출처의 것이고 `body` 의 줄은 부르는 쪽이 준다. */
+function documentHtml(body: readonly string[]): string {
   return [
     "<!doctype html>",
     `<html lang="ko" data-density="regular" data-theme="${DEFAULT_THEME}">`,
@@ -193,6 +205,83 @@ export function pageHtml(adminUrl: string): string {
     `<link rel="stylesheet" href="${PAGE_CSS}">`,
     "</head>",
     '<body class="pp-body">',
+    ...body,
+    "</body>",
+    "</html>",
+    "",
+  ].join("\n");
+}
+
+/** 새 창의 페이지의 갈래(portal-login 명세 "로그아웃", "문구"). */
+export type WindowPage =
+  /** 로그아웃했다. */
+  | "logged-out"
+  /** 서명이 맞는 로그인 상태 쿠키가 실리지 않았다. */
+  | "no-login"
+  /** 다른 사이트의 페이지가 연 이동이다. */
+  | "cross-site"
+  /** 항목을 받아 오지 못해 로그인 서버에서는 로그아웃하지 못했다. */
+  | "settings-unavailable"
+  /** 로그인한 뒤에 항목이 지워졌거나 바뀌었다. */
+  | "settings-changed"
+  /** 함께 로그아웃하는 항목인데 로그인 서버의 로그아웃 주소를 알아내지 못했다. */
+  | "logout-address-unknown";
+
+interface WindowPageText {
+  readonly tone: "info" | "warning";
+  readonly title: string;
+  readonly body: string;
+  /** `"close"` 면 뜨자마자 창을 닫으려 한다. 사람이 까닭을 읽어야 하는 갈래는 `"stay"` 다. */
+  readonly after: "close" | "stay";
+}
+
+const BACK = "이 창을 닫고 위젯 테스트 페이지로 돌아간다.";
+const ONLY_HERE = "위젯 테스트 페이지에서만 로그아웃했다";
+
+const WINDOW_PAGES: Readonly<Record<WindowPage, WindowPageText>> = {
+  "logged-out": { tone: "info", title: "로그아웃했다", body: BACK, after: "close" },
+  "no-login": { tone: "info", title: "로그아웃할 로그인을 찾지 못했다", body: BACK, after: "stay" },
+  "cross-site": {
+    tone: "warning",
+    title: TITLE,
+    body: "이 주소는 위젯 테스트 페이지의 위젯에서 연다.",
+    after: "stay",
+  },
+  "settings-unavailable": {
+    tone: "warning",
+    title: ONLY_HERE,
+    body: `로그인 서버의 값을 받아 오지 못했다. ${BACK}`,
+    after: "stay",
+  },
+  "settings-changed": {
+    tone: "warning",
+    title: ONLY_HERE,
+    body: `로그인한 뒤에 로그인 서버의 설정이 바뀌었다. ${BACK}`,
+    after: "stay",
+  },
+  "logout-address-unknown": {
+    tone: "warning",
+    title: ONLY_HERE,
+    body: `로그인 서버에서 로그아웃 주소를 받지 못했다. ${BACK}`,
+    after: "stay",
+  },
+};
+
+export function windowPageHtml(page: WindowPage): string {
+  const { tone, title, body, after } = WINDOW_PAGES[page];
+  return documentHtml([
+    '<main class="pp-main">',
+    '<section class="pp-door">',
+    `<h1 class="pp-sr-only">${TITLE}</h1>`,
+    ...alertHtml(tone, title, body, ""),
+    "</section>",
+    "</main>",
+    ...(after === "close" ? [`<script defer src="${CLOSE_WINDOW_SCRIPT}"></script>`] : []),
+  ]);
+}
+
+export function pageHtml(adminUrl: string): string {
+  return documentHtml([
     bandHtml(),
     '<main class="pp-main">',
     doorHtml(adminUrl),
@@ -206,8 +295,5 @@ export function pageHtml(adminUrl: string): string {
     "</main>",
     `<script defer src="${PAGE_SCRIPT}"></script>`,
     `<script defer src="${WIDGET_BUNDLE}"></script>`,
-    "</body>",
-    "</html>",
-    "",
-  ].join("\n");
+  ]);
 }
