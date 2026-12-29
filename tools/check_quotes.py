@@ -140,11 +140,16 @@ def unwrap(text: str) -> str:
     return _WRAP.sub(" ", text)
 
 
+def blank_fences(markdown: str) -> str:
+    """펜스(닫히지 않은 것까지)를 줄 수만 남기고 비운다. `tools/check_probe_citations.py` 도
+    쓴다."""
+    text = _FENCE.sub(lambda m: "\n" * m.group(0).count("\n"), markdown)
+    return _OPEN_FENCE.sub(lambda m: "\n" * m.group(0).count("\n"), text)
+
+
 def _blank_code(markdown: str) -> str:
     """펜스는 줄 수만 남기고 비운다. 코드 스팬 안의 따옴표는 지운다."""
-    text = _FENCE.sub(lambda m: "\n" * m.group(0).count("\n"), markdown)
-    text = _OPEN_FENCE.sub(lambda m: "\n" * m.group(0).count("\n"), text)
-    return _strip_span_quotes(text)
+    return _strip_span_quotes(blank_fences(markdown))
 
 
 def _blocks(markdown: str) -> list[list[tuple[int, str]]]:
