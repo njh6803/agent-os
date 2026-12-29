@@ -107,6 +107,10 @@ CodeRabbit CLI가 이 컨테이너에 없어 `bug-perf-review` 서브에이전�
 - "쓸 수 없는 모델 ID는 첫 턴에서 실패할 수 있다"는 `create_session` 도구 설명의 말이다. 겪어 보지 않았다.
 - "`create_session`으로 연 세션에는 모두 부모가 있다"는 같은 목록에서 `origin`이 `claude_code_mcp_seed`인 줄마다 `parent_session_id`가 있던 것과 확인용 세션을 봤다.
 
+보안 축은 내장 `/security-review`가 봤다(기준 `113954bb`, 커밋 둘과 셋째 커밋이 된 문서 셋). High 0, Medium 0. 실행되는 코드에서 바뀐 것은 `tools/hook_prompt_directive.py`의 안내 문구 하나이고, `tools/hook_handoff.py`는 독스트링뿐이다. 더한 줄에서 열쇠, 비밀번호, 이메일을 찾지 못했다. 걸러 낸 것은 `cloud.md`의 셸 명령에 브랜치 이름이 들어가는 것(문서이고 값은 이 하네스의 세션이 쓴다)과 새 세션의 권한(이 세션의 것을 잇고, 지시문은 승인이 아니라고 적었다)이다.
+
+`bug-perf-review`는 셋째 커밋(목록을 넉넉히 읽는다) 앞까지만 봤다. 커밋 셋 모두 pre-commit 전체를 통과했다.
+
 ## 회고
 
 후보 다섯. 승인 2, 기각 3, 넘김 0.
