@@ -66,6 +66,15 @@
 | 표지 `raise TimeoutError from exc_val`이 traceback의 코드 줄이다 | 기각 | 시험의 5초 제한이 끝났을 때만 나오는 줄이라 고른 단언을 가른다 |
 | 줄이 옮겨 가며 다른 티켓의 변이 표 원문 8개가 깨졌다 | 기각 | pre-commit의 `mutate.py --staged`가 이미 잡는다 |
 
+## 인계 (커밋 뒤)
+
+세션 컨텍스트가 인계 문턱을 넘어 `handoff.md`대로 새 클라우드 세션에 넘긴다. 이 세션의 지금 제목은 `feature/02-tools-only-for-signed-in-people (인계함)`이다. 사용자가 아직 답하지 않은 질문은 없고, 사용자의 PC에는 붙지 않았고, 이어서 쓸 스크래치패드 파일도 없다.
+
+- 코드 커밋 `8d15ace8`은 pre-commit의 검사를 모두 통과했다(`web-verify`, `pytest`, `pyright` 포함. 헌법 판 검사만 대상 파일이 없어 `Skipped`였다). `ruff` 둘도 통과했다.
+- 아직 하지 않은 것: 티켓을 `done`으로 바꾸고 수용 기준 확인란을 채우기, PR 직전 리뷰(`docs/constitution/operations.md` 리뷰 파이프라인), 서버의 최종 사용자 경로를 고쳤으므로 그 계기에 걸리는 e2e와 `-m llm` 계열 확인(`CLAUDE.md` 검증 명령. 돌리지 못하면 까닭을 적는다. 로컬 모델 시험은 비용을 사용자에게 보이고 확인받은 뒤에만), PR 열기(base `dev`), 봇 리뷰 반영, 병합.
+- `origin/dev`는 이 브랜치를 딴 뒤 `0066b55`(`probes`·`tools` 규칙과 훅의 PR)까지 나아갔다. 그때 겹친 파일은 없었다. 아직 합치지 않았다.
+- **병합은 사용자에게 먼저 묻는다.**
+
 ## 다음
 
 pre-commit이 통과하면 PR을 연다.
