@@ -9,7 +9,7 @@ export const 한_줄_칸은_type_으로_text_를_받는다: TextFieldProps = {
   type: "text",
 };
 export const 한_줄_칸은_type_으로_password_를_받는다: TextFieldProps = {
-  label: "관리 토큰",
+  label: "비밀번호",
   type: "password",
 };
 

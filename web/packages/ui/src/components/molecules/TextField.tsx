@@ -40,7 +40,10 @@ interface FieldOwnProps {
 
 interface SingleOwnProps extends FieldOwnProps {
   variant?: "single";
-  /** 기본 `"text"`. `"password"` 면 넣은 글을 가린다(관리 토큰, 채널 토큰). */
+  /**
+   * 기본 `"text"`. `"password"` 면 넣은 글을 가린다. 관리 화면의 비밀번호 칸과, 위젯 관리 화면의 로그인 서버 양식에 있는
+   * "비밀 값 (Client Secret)" 칸이 쓴다.
+   */
   type?: "text" | "password";
   /** 여러 줄에만 있다. 막지 않으면 `variant` 를 뺀 한 줄 칸에 넘긴 `rows` 가 `<input>` 에 샌다. */
   rows?: never;
