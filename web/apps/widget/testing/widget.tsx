@@ -174,7 +174,7 @@ function bodyText(body: BodyInit | null | undefined): string {
   return body === undefined || body === null ? "" : "(문자열이 아닌 본문)";
 }
 
-/** `agent` 의 저장 키. */
+/** `agent` 의 저장 키. 제품의 `storageKey` 를 부르지 않고 따로 적어, 키의 모양이 바뀌면 시험이 빨개지게 한다. */
 export function storageKeyOf(agent: string): string {
   return `agent-os-widget:${agent}`;
 }

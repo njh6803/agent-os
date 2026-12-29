@@ -102,3 +102,35 @@ PR 본문에 적을 것(스크래치패드에 써 둔 초안의 요지):
 
 - `-m llm_widget`은 이 컨테이너에서도 돌리지 못했다. 환경 변수 `ANTHROPIC_API_KEY`가 없고, `uv run --env-file .env pytest -m llm_widget`은 `No environment file found at: .env`로 멈췄다. 티켓의 "검증 명령이 모두 초록이다" 칸을 비워 두고 사정을 티켓에 적었다.
 - 나머지 수용 기준 칸을 채우고 `Status`를 `done`으로 바꿨다. 근거는 위의 검사와 셀프 리뷰 절이고, 이 세션이 코드를 다시 검증하지는 않았다.
+
+## PR 직전 리뷰 (PR #829)
+
+CodeRabbit CLI는 이 컨테이너에 없어(`which coderabbit cr`가 아무것도 찍지 않았다) PR 서식대로 `/security-review`와 `bug-perf-review`를 돌렸다. `/security-review`는 `origin/HEAD`가 없어 한 번 실패했고, `git remote set-head origin dev` 뒤에 돌았다.
+
+`/security-review`: High·Medium 지적이 없다(서브에이전트가 코드를 읽어 낸 것이고, 시험이나 프로브는 돌리지 않았다). 기준에 못 미쳐 뺀 것은 다음과 같다. 모두 서브에이전트의 설명이다.
+
+- `useLogout.ts`가 여는 로그아웃 창은 대화를 치우지 않아 사본을 받을 수 있다. 이 변경 전부터의 동작이다.
+- `drivers.ts`에서 `denied`로 저장 되돌리기가 멈추면 저장이 남지만 화면에 그리지 않는다.
+- `signed-out` 답은 다른 에이전트의 저장한 대화를 지우지 않는다.
+- 결정이나 다시 붙기에서 로그아웃을 알아채면 입력창의 글은 남는다(명세의 동작).
+- `login_verified`를 적지 않는 사이트 등에서는 로그아웃을 알 수 없다(`EMBED.md`에 적은 한계).
+- WebKit의 사본(문서에 적은 한계), 저장을 되돌리지 못하면 다른 에이전트의 대화를 잃는 것(노출은 아님).
+
+`bug-perf-review`: Critical과 Major가 없고 Minor 둘이다(서브에이전트가 코드를 읽어 낸 것이고, 함수·시험·변이는 돌리지 않았다).
+
+- 고침: `EMBED.md`는 로그아웃으로 보는 토큰이 오면 입력창의 글도 지운다고 적었지만, 질문·결정·다시 붙기 때문에 받은 토큰이면 지우지 않는다. `drivers.ts`가 그 길에서 `session.forget()`(`reset`)만 부르는 것을 읽어 확인했고, 문장을 좁혔다. 동작은 티켓의 "그 토큰을 왜 받았는지에 따라 다르다"와 맞아 코드는 그대로 뒀다.
+- 티켓 05로 넘김: `denied`로 되살리지 못한 저장은 뒤에 로그아웃한 토큰을 받아도 지워지지 않는다. 티켓 05의 되살리기 칸에 그 시험을 적었다.
+
+claude-review 첫 회차(`65fd589c`): Minor 둘과 Nit 둘이다. CodeRabbit은 무료 리뷰 한도에 걸려 이 회차의 리뷰가 없다(PR의 요약 코멘트에서 봤다).
+
+- 고침(Nit): `testing/widget.tsx`의 `storageKeyOf`가 제품의 키 식을 다시 적은 까닭을 주석에 적었다.
+- 남김(Minor): `receive`가 `changeFor`와 `take`를 잇달아 불러 `meet`를 두 번 계산한다. 셀프 리뷰에서 질의와 명령을 나눈 모양이고, 두 호출은 한 동기 흐름이라 사이에 주인이 바뀌지 않는다(코드를 읽은 것이다).
+- 남김(Minor): 대화를 비우는 동작이 늘면 `begin`의 목록도 고쳐야 한다. PR 본문의 남긴 위험에 이미 있다.
+- 남김(Nit): `useConversation.ts`의 긴 주석 줄은 그 파일 머리 주석부터의 모양이다.
+
+## 리뷰 반영 커밋의 첫 실패
+
+리뷰 반영을 담은 커밋의 pre-commit이 두 가지로 빨갰다(`commit.log`의 출력에서 봤다).
+
+- 일지 이름 시험: 그사이 dev에 들어온 `2026-12-30-0259-admin-shows-the-login-boundary.md`와 시각이 겹쳤다. 이 일지를 `0259`에서 `0300`으로 옮기고 티켓 04의 인용을 고쳤다. 위에 옮긴 지시문 원문의 `0259` 경로는 그때의 글자 그대로 둔다.
+- `web-verify`: `WidgetTokenReuse.test.tsx`의 "로그인한 사람의 대화를 든 채 돌아왔을 때 …" 한 개가 실패했다(5529개 중 1개). 그 파일만 `pnpm -C web exec vitest run --project widget-pages`로 다시 돌리니 종료 코드 0이었다. `implement` 스킬대로 코드를 고치지 않고 한 번 더 커밋한다. 코드를 읽어 보면 저장을 비우는 것은 `useConversation.ts`의 저장 효과(`useEffect`)인데, 시험은 화면에서 대화가 사라지자마자 저장을 바로 본다. 그 사이에 효과가 아직 돌지 않았을 수 있다는 추측이고, 재현해 보지는 않았다.
