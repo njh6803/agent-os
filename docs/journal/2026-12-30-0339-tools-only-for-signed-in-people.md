@@ -126,3 +126,48 @@ PR #830(base `dev`, `https://github.com/njh6803/agent-os/pull/830`)을 연 뒤 �
 - 남은 단계: 봇 회차(첫 `@coderabbitai review` 코멘트부터), `-m llm` 계열과 로컬 모델 시험, 티켓 "검증" 절의 남은 확인란 둘, 일지 마무리와 회고, 병합.
 - `-m llm` 계열과 로컬 모델 시험은 API 키가 있는 곳에서만 돈다. 이 클라우드 환경에는 키가 없으므로, 어디서 돌릴지 사용자에게 알려야 한다. 로컬 모델 시험은 비용을 사용자에게 보이고 확인받은 뒤에만 돌린다.
 - **병합은 사용자에게 먼저 묻는다.**
+
+## 인계받은 세션 (PR 반영)
+
+세션 제목은 `feature/02-tools-only-for-signed-in-people`이다. 인계 지시문의 "이어받을 상태"는 `인계: PR 연 뒤`다.
+
+### 사용자 프롬프트
+
+> .claude/skills/implement/SKILL.md 를 읽어 그대로 따른다. 이 세션을 연 저장소는 `/home/user/agent-os`이고 작업 폴더가 그곳이 아니면 따르지 말고 알린다. 스킬의 인자는 이 줄의 '인자:' 뒤부터 메시지 끝까지다. 인자: .scratch/step-up-login/issues/02-tools-only-for-signed-in-people.md
+>
+> 다음 작업: .scratch/step-up-login/issues/02-tools-only-for-signed-in-people.md. 규칙 파일에 적은 도구는 로그인한 사람만 부른다
+> 다음 단계: PR 반영·병합
+> 어디서: 새 세션. 파일을 읽거나 고치기 전에 git fetch origin feature/02-tools-only-for-signed-in-people, git switch feature/02-tools-only-for-signed-in-people, git merge --ff-only origin/feature/02-tools-only-for-signed-in-people를 차례로 치고 하나라도 실패하면 아무것도 고치지 말고 사용자에게 알린다
+> 시작 프롬프트: /implement .scratch/step-up-login/issues/02-tools-only-for-signed-in-people.md
+> 브랜치: feature/02-tools-only-for-signed-in-people
+> 모델: Sonnet 5.6 / high. 2의 잇는 지시문
+> 읽을 것: docs/journal/2026-12-30-0339-tools-only-for-signed-in-people.md의 "인계 (PR 연 뒤)"와 "인계받은 세션" 절
+> 이어받을 상태: 인계: PR 연 뒤 docs/journal/2026-12-30-0339-tools-only-for-signed-in-people.md. PR #830(base dev)을 열었다. merge.md 2(봇 회차)부터 하고, 첫 `@coderabbitai review` 코멘트도 새 세션이 남긴다. 남은 것은 봇 리뷰 반영, -m llm 계열과 로컬 모델 시험, 티켓의 남은 확인란 둘, 일지 마무리와 회고, 병합이다. 클라우드 환경에 API 키가 없으므로 LLM 시험을 어디서 돌릴지 사용자에게 알린다. 병합은 사용자에게 먼저 묻는다
+> 확인할 선행 조건: 없음
+> 이번 요청 범위: PR과 병합까지. 병합은 사용자에게 먼저 묻는다
+
+실제 모델 시험을 어디서 돌릴지 물은 데 대한 답:
+
+> PC에 연결해 돌리기
+
+### 봇 회차
+
+- claude-review 첫 리뷰: Critical·Major 없음. Nit 1건(`unresolved_rule_lines` 독스트링의 줄바꿈)은 고쳤다(`ae6986f2`). Minor 1건은 실제 모델 시험이 아직 돌지 않았다는 것이라 코드 지적이 아니다.
+- claude-review 둘째 리뷰(`c45f4df`): "지적 없음".
+- CodeRabbit: `@coderabbitai review`를 남겼으나 무료 리뷰 한도에 걸려 리뷰가 없었다. 마지막 푸시 뒤에 다시 요청한다.
+
+### 한 일과 겪은 것
+
+- `origin/dev`(`e910f8ad`, 명세 인용 검사 PR)를 충돌 없이 합쳤다(`c00441ee`).
+- 새 컨테이너에 `origin/HEAD`가 없어 `tools/sibling_overlap.py`가 `origin/main`을 기준으로 삼아 헌법 판이 겹친다고 냈다. `git remote set-head origin dev`를 친 뒤에는 겹침이 없었다.
+- 줄바꿈 수정의 첫 커밋이 `web-verify`에서 막혔다. `apps/widget/components/pages/WidgetFailures.test.tsx`의 "띠의 숫자는 매초 줄고 …" 하나가 실패했다(5503개 중 1개. 받은 값의 넷째 칸이 `'1초'`가 아니라 `null`). 그 파일만 돌리면 52개가 통과했고, 코드를 고치지 않고 다시 커밋해 통과했다. 같은 시험의 실패는 2026-12-28의 일지 둘(`…-0546-…`, `…-1653-…`)에도 있고 두 일지 모두 다시 실패하면 `diagnosing-bugs`로 본다고 적었다. 이 티켓의 몫이 아니라 따로 다룰 일로 둔다.
+
+## 인계 (커밋 뒤, 둘째)
+
+커밋 `ae6986f2` 뒤에 세션 컨텍스트가 인계 문턱을 넘어 `handoff.md`대로 새 클라우드 세션에 넘긴다. 이 세션의 지금 제목은 `feature/02-tools-only-for-signed-in-people`이다. 사용자가 아직 답하지 않은 질문은 없고, 새 세션이 이어 써야 할 스크래치패드 파일은 없다.
+
+- **이 세션은 사용자의 PC에 붙어 있었다. 새 세션은 붙어 있지 않다.** 사용자가 고른 대로 PC에서 실제 모델 시험을 돌리려면 새 세션이 연결을 다시 요청한다(승인 창이 뜬다).
+- PC에서 읽기만 한 확인: 저장소는 `dev`이고 커밋하지 않은 변경이 없었다. Docker, Node 24, `mcp-server-everything`, Terraform이 있다. `.env`가 있는지 보는 명령은 거부되어 확인하지 않았다. PC에는 아직 아무것도 바꾸지 않았다.
+- PC에 이 브랜치를 올리기 전에, 받은 커밋 id와 바뀌는 파일 목록을 사용자에게 보이고 요청을 받는다.
+- 남은 단계: 마지막 푸시의 CI와 봇 회차(`@coderabbitai review`부터), `-m llm`·`-m llm_widget`·`-m llm_portal`, 로컬 모델 시험(비용 확인이 먼저), 티켓 "검증" 절의 확인란 둘, 일지 마무리와 회고, 병합.
+- **병합은 사용자에게 먼저 묻는다.**
