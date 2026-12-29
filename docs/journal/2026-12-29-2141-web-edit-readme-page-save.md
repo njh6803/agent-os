@@ -75,6 +75,25 @@ README의 줄바꿈 변화를 옮길지 물은 화면:
 gh api "repos/njh6803/agent-os/pulls?head=njh6803:feature/13-web-edit-readme-page-save&state=all" --jq '[.[] | {number, state: (if .merged_at then "MERGED" else (.state|ascii_upcase) end), url: .html_url, mergeCommit: (if .merged_at then {oid: .merge_commit_sha} else null end)}]'
 ```
 
+## 이어받은 세션 (PR, 병합, 올리기)
+
+첫 메시지의 지시문 원문이다. 사람이 이 대화에 직접 친 말이 아니다.
+
+```
+다음 작업: .scratch/design-reverse-sync/issues/13-web-edit-readme-page-save.md. 디자인 시스템 README 웹 저장 들이기의 남은 단계(PR, 병합, 올리기)
+다음 단계: 구현
+어디서: 새 세션. 파일을 읽거나 고치기 전에 git fetch origin feature/13-web-edit-readme-page-save, git switch feature/13-web-edit-readme-page-save, git merge --ff-only origin/feature/13-web-edit-readme-page-save를 차례로 치고 하나라도 실패하면 아무것도 고치지 말고 사용자에게 알린다
+시작 프롬프트: /sync-design-system
+브랜치: feature/13-web-edit-readme-page-save
+모델: Sonnet 5.6 / high. 2의 잇는 지시문
+읽을 것: docs/journal/2026-12-29-2141-web-edit-readme-page-save.md의 "인계"
+이어받을 상태: 인계: 커밋 뒤. 일지는 docs/journal/2026-12-29-2141-web-edit-readme-page-save.md다. 커밋과 푸시까지 했고(origin/dev를 합친 뒤 푸시, 열린 PR 없음) 남은 단계는 그 일지의 "인계"에 있다. 셀프 리뷰와 회고는 마쳤다. 병합했거나 더 못 가면 처음 지시한 세션 session_01Jrpw5aFJLN1R5LfNwfz8wp에 send_message로 짧게 알린다. 그 세션은 이 들이기의 병합을 기다린다.
+확인할 선행 조건: 없음
+이번 요청 범위: PR과 병합까지, 그 뒤 올리기까지. 병합은 사용자에게 먼저 묻는다
+```
+
+PR 직전의 확인은 `claim.own` true, `further`가 비었고 결정은 `resumeImport`였다(명령 출력). 티켓 13을 done으로 바꾼 커밋의 셀프 리뷰(기준 `0c18a4b1`, 파일 하나)에서 두 축이 같은 지적 하나를 냈다: "web 검사는 CI가 본다"는 문서만의 dev행 PR에서는 틀렸다. 병합 뒤 dev의 CI가 본다고 고쳤다(근거는 `CLAUDE.md` 검증 명령 절이고, `.github/workflows/ci.yml`은 서브에이전트가 읽었다). 표준 축의 판단 지적(병합 뒤 결과를 남길 자리)은 아티팩트의 기록을 가리키게 고쳤다. 다시 돌린 명령은 커밋의 pre-commit으로 갈음한다.
+
 ## 다음
 
-PR, 병합, 올리기가 남았다(위 "인계").
+PR, 병합, 올리기가 남았다. 병합은 사용자에게 먼저 묻는다.
