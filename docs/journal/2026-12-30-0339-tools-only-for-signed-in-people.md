@@ -171,3 +171,28 @@ PR #830(base `dev`, `https://github.com/njh6803/agent-os/pull/830`)을 연 뒤 �
 - PC에 이 브랜치를 올리기 전에, 받은 커밋 id와 바뀌는 파일 목록을 사용자에게 보이고 요청을 받는다.
 - 남은 단계: 마지막 푸시의 CI와 봇 회차(`@coderabbitai review`부터), `-m llm`·`-m llm_widget`·`-m llm_portal`, 로컬 모델 시험(비용 확인이 먼저), 티켓 "검증" 절의 확인란 둘, 일지 마무리와 회고, 병합.
 - **병합은 사용자에게 먼저 묻는다.**
+
+## 인계받은 세션 (PR 반영, 둘째)
+
+세션 제목은 `feature/02-tools-only-for-signed-in-people`이다. 지시문의 "이어받을 상태"는 `인계: 커밋 뒤`이고 첫 지시문은 앞 절의 "인계 (커밋 뒤, 둘째)"를 잇는다. "커밋 뒤" 경계가 다시 왔지만 `handoff.md` 1의 셋째(넘겨받은 경계에 다시 왔다)라 넘기지 않았다.
+
+### 사용자 프롬프트
+
+사용자의 PC에 올릴 커밋과 바뀌는 파일 목록을 보이고 "커밋 `18f7d6e1`을 PC의 별도 폴더에 올려 실제 모델 시험을 돌릴까요?"라고 물은 데 대한 답:
+
+> 응
+
+### 봇 회차
+
+- `b9c5c0f6`의 claude-review: Critical·Major 없음, Nit 2건(`RuleSet`의 필드 차례, `run.py` 모듈 독스트링의 예외 안내)은 보류 이유를 PR 코멘트에 남겼다.
+- CodeRabbit: 요청했으나 무료 리뷰 한도(`Review limit reached`)에 걸렸다.
+- `b9c5c0f6`의 `visual` 잡은 관리 화면 `organisms-backuplist--loading`(폭 320px) 한 장이 543픽셀 달라 빨갰다(실행 52614416632). 이 PR은 관리 화면을 고치지 않았고 `dev`의 최근 CI는 초록이라 실패한 잡만 다시 돌렸다. 대기열 `admin-backuplist-loading-photo-flake`와 같은 모양이다. 다시 돈 결과를 보기 전에 아래 병합을 푸시했다.
+- `origin/dev`(`f6d18fbc`, portal-login 05)를 충돌 없이 합쳤다(`18f7d6e1`). `sibling_overlap.py`는 번호 겹침이 없다고 냈다.
+
+### 실제 모델 시험
+
+사용자의 PC에 별도 워크트리를 만들어 `18f7d6e1`에서 돌렸다. 아래 줄은 pytest가 찍은 것을 옮겼다. `18f7d6e1`의 CI는 `visual`을 포함해 모두 초록이었고(`llm` 잡은 dev로 가는 PR이라 `skipped`), claude-review는 "지적 없음"이었다(`tools/wait_ci.py`의 출력과 PR 코멘트).
+
+- `-m llm`: `24 passed, 11308 deselected`. LLM 토큰 합계 265,730(입력 260,252, 출력 5,478). 트레이스 30개, 모델 호출 62건. 트레이스를 남기지 않은 LLM 테스트 2개는 세지 못했다.
+- `-m llm_widget`: `2 passed`. LLM 토큰 합계 24,055(입력 23,715, 출력 340). 트레이스 3개, 모델 호출 6건.
+- `-m llm_portal`: `1 passed`. LLM 토큰 합계 6,997(입력 6,925, 출력 72). 트레이스 1개, 모델 호출 2건.
