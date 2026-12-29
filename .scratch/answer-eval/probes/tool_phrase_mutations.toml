@@ -1,0 +1,80 @@
+# 티켓 answer-eval 06의 시험이 결함을 잡는지 보는 변이 표. 구현과 함께 쓴 시험이라 빨강을 본 적이
+# 없는 자리를 고른다. 도는 법(테스트 컨테이너가 떠 있어야 한다):
+#   PYTHONUTF8=1 uv run python tools/mutate.py .scratch/answer-eval/probes/tool_phrase_mutations.toml
+
+[[mutation]]
+name = "실패한 호출을 부른 것으로 세지 않는다"
+tests = ["tests/evaluation/test_checks.py"]
+expect = "red"
+expect_output = ["failed=()) == ToolCheckResu"]
+
+[[mutation.edit]]
+file = "src/agent_os/evaluation/checks.py"
+old = '''    called = {call.tool for call in calls}'''
+new = '''    called = {call.tool for call in calls if call.ok}'''
+
+[[mutation]]
+name = "답과 글귀의 대소문자를 가르지 않는다"
+tests = ["tests/evaluation/test_checks.py"]
+expect = "red"
+expect_output = ["answer = 'VPN 을 쓴다'"]
+
+[[mutation.edit]]
+file = "src/agent_os/evaluation/plain_text.py"
+old = '''    return _IGNORED.sub("", unicodedata.normalize("NFC", text))'''
+new = '''    return _IGNORED.sub("", unicodedata.normalize("NFC", text)).casefold()'''
+
+[[mutation]]
+name = "검색이 실패한 자리도 글귀 검사의 분모에 넣는다"
+tests = ["tests/test_evaluation_checks_http.py"]
+expect = "red"
+expect_output = ["{'denominator': 4} != {'denominator': 3}"]
+
+[[mutation.edit]]
+file = "src/agent_os/evaluation/summary.py"
+old = '''        phrases = phrases_of(result) if searched else None'''
+new = '''        phrases = phrases_of(result)'''
+
+[[mutation]]
+name = "회차보다 항목을 먼저 돈다"
+tests = ["tests/test_evaluation_checks_http.py"]
+expect = "red"
+expect_output = ["{'flips': [False, False, True]} != {'flips': [True, True, True]}"]
+
+[[mutation.edit]]
+file = "src/agent_os/evaluation/slots.py"
+old = '''    slots = [Slot(item, number) for number in range(1, rounds + 1) for item in items]'''
+new = '''    slots = [Slot(item, number) for item in items for number in range(1, rounds + 1)]'''
+
+[[mutation]]
+name = "셀 수 없는 회차가 있어도 한결같음에 넣는다"
+tests = ["tests/test_evaluation_checks_http.py"]
+expect = "red"
+expect_output = ["!= {'phrase_check': {'numerator': 1, 'denominator': 2}}"]
+
+[[mutation.edit]]
+file = "src/agent_os/evaluation/summary.py"
+old = '''        if CheckOutcome.NOT_COUNTED not in values:'''
+new = '''        if values != {CheckOutcome.NOT_COUNTED}:'''
+
+[[mutation]]
+name = "결과가 같은 항목을 회차마다 다름으로 거른다"
+tests = ["tests/test_evaluation_checks_http.py"]
+expect = "red"
+expect_output = ["At index 2 diff: 3 != 2"]
+
+[[mutation.edit]]
+file = "src/agent_os/evaluation/run_admin.py"
+old = '''            if False in agreement(item, rounds, results).values():'''
+new = '''            if True in agreement(item, rounds, results).values():'''
+
+[[mutation]]
+name = "두 목록에 함께 있는 도구를 받는다"
+tests = ["tests/test_evaluation_sets_http.py"]
+expect = "red"
+expect_output = ["At index 0 diff: (3, 'id') != (3, 'tools.forbidden.0')"]
+
+[[mutation.edit]]
+file = "src/agent_os/evaluation/content.py"
+old = '''        if name in required:'''
+new = '''        if name in ():'''
