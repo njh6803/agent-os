@@ -156,6 +156,10 @@ design-card-build 티켓 04가 올리기의 빌드 판정(`upload.ts`의 `needsB
 - 2026-10-28에 사람이 저장한 `tokens.json`을 넣으면, 지금 페이지의 코드가 짓는 `tokens.css`는 그때 페이지가 저장해 아티팩트에 있던 파일(`web/tools/sync-design-system/fixtures/page-tokens.css`, sha256 `0680bd4c…`)과 바이트까지 같다. 이 프로브가 `saved` 회차의 `files`로 본다.
 - 같은 입력의 `api/tokens.md`는 그때 저장된 파일(20,956바이트, sha256 `a54bbeb2…`)과 네 줄이 다르다. 14·40·81·102행의 쓰는 예 끝에 `/* the nokcheong-dark theme’s value */`가 더 붙는다. 형식의 코드가 그 사이에 바뀐 것으로 본다(어림. 그때의 `app.js`는 받아 두지 않았다). `token-copies.ts`는 지금 페이지의 코드를 따른다. 이 넷은 손으로 봤다. 아티팩트에서 `read`로 받은 `api/tokens.md`와, `tokenCopies(<저장된 파일>).get("api/tokens.md")`가 낸 글을 커밋하지 않은 스크래치 스크립트로 줄마다 견줬다. 받은 파일은 저장소에 두지 않았고, 2026-12-29 12시 36분(한국 시각)에 다른 세션이 그 자리에 새 파일을 보내 지금 판에는 없다(도구의 `read`에서 지난 판을 고르는 인자는 찾지 못했다).
 
+## 2026-12-29 결과: 티켓 12의 변이 표 (`token_copies_mutations.toml`)
+
+`tools/mutate.py`가 단언한 결과(커밋 `b39fd7bc`): 변이 17, 모두 기대대로(빨강)였고 표지도 모두 있었다. 변이 없는 같은 사례의 기준선(사례 8개)은 모두 초록이었다. 종료 코드 0이다.
+
 ## 재지 못한 것 (`page_token_copies.mjs`)
 
 - 사람이 이 아티팩트의 페이지에서 실제로 저장했을 때 쓰이는 두 파일. 프로브는 페이지의 코드에서 사본을 짓는 두 함수만 부르고, 저장 단추부터 파일을 쓰기까지의 길은 지나지 않는다.
