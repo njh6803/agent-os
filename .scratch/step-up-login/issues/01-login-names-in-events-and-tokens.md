@@ -10,7 +10,7 @@
 
 **Blocked by:** None (can start immediately). 계약(`sdk/`, `openapi.json`)을 바꾸므로 이 티켓이 다른 티켓을 모두 막는다.
 
-**Status:** in-progress
+**Status:** done
 
 ### 이벤트
 
