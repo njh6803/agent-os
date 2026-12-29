@@ -104,9 +104,9 @@ CodeRabbit CLI가 이 환경에 없어(`which coderabbit cr`이 비었다) 내�
 
 승인:
 
-- 클라우드 인계가 사용자의 병합 승인을 새 세션에 싣지 못해 인계하지 않았다. 대기열 `handoff-drops-merge-approval` 3회차(열린 항목이 이미 처방한 사건).
-- 클론에 `origin/HEAD`가 없어 `/security-review`가 실패했다. 대기열 `cloud-session-clone-has-no-origin-head` 12회차(같음).
-- 낡은 변이 표 원문 때문에 커밋 한 바퀴가 끝에서 막혔다. 대기열 `precommit-cheap-checks-after-slow` 15회차(같음).
+- 클라우드 인계가 사용자의 병합 승인을 새 세션에 싣지 못해 인계하지 않았다. 대기열 `handoff-drops-merge-approval` 4회차(열린 항목이 이미 처방한 사건).
+- 클론에 `origin/HEAD`가 없어 `/security-review`가 실패했다. 대기열 `cloud-session-clone-has-no-origin-head` 13회차(같음).
+- 낡은 변이 표 원문 때문에 커밋 한 바퀴가 끝에서 막혔다. 대기열 `precommit-cheap-checks-after-slow` 16회차(같음).
 - 아무도 부르지 않는 비공개 메서드를 검사가 잡지 못해 PR 직전 리뷰에서 지웠다. 새 항목 `unused-private-method-passes-checks` 1회차(사건 있음, 층은 검사, PR 하나로 되돌림. 더하는 것이라 대기열에 둔다).
 
 기각:

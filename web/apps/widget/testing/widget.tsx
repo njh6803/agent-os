@@ -9,6 +9,7 @@ import { WidgetPage } from "../components/pages/WidgetPage";
 import { ReceiveStoresContext } from "../lib/received";
 import { api, items, network } from "./network";
 import { currentStores } from "./runtime";
+import { ISSUER } from "./site";
 
 export const QUERY = new URLSearchParams({
   agent: "order-helper",
@@ -173,8 +174,42 @@ function bodyText(body: BodyInit | null | undefined): string {
   return body === undefined || body === null ? "" : "(문자열이 아닌 본문)";
 }
 
+/** `agent` 의 저장 키. 제품의 `storageKey` 를 부르지 않고 따로 적어, 키의 모양이 바뀌면 시험이 빨개지게 한다. */
+export function storageKeyOf(agent: string): string {
+  return `agent-os-widget:${agent}`;
+}
+
 /** 위젯의 저장 키. 에이전트는 `QUERY` 의 것이다. */
-export const STORAGE_KEY = "agent-os-widget:order-helper";
+export const STORAGE_KEY = storageKeyOf("order-helper");
+
+/**
+ * 다른 에이전트의 위젯이 남긴 저장을 흉내 낸 값. 끝난 교환 하나를 들고, 주인과 로그인한 사람의 대화인지(`verified`)를
+ * 시험이 정한다.
+ */
+export function savedConversation({
+  sub,
+  verified,
+}: {
+  readonly sub: string;
+  readonly verified: boolean;
+}): string {
+  return JSON.stringify({
+    version: 2,
+    bundle: { iss: ISSUER, sub },
+    verified,
+    exchanges: [
+      {
+        request: "다른 에이전트의 질문",
+        runId: "run_9",
+        tools: [],
+        approvals: [],
+        outcome: { kind: "finished", output: "다른 에이전트의 답" },
+      },
+    ],
+    continueFrom: "run_9",
+    reattach: null,
+  });
+}
 
 /**
  * 저장한 값이 `check` 를 지날 때까지 기다린다. 저장은 그린 뒤의 효과(`useEffect`)가 쓴다. 스트림이나 토큰 응답이 그린 글을
