@@ -42,7 +42,7 @@
   사람에게 넘겨졌고, 그 정리 도중에 앱이 그중 하나를 새 세션에 내주어 브랜치가 바뀌었다.
 - 판정 1, 병합됐다. 분리 HEAD 는 그 커밋이 오래 사는 브랜치(`TRUNK_REFS`)에서 닿을 때만 다음
   판정으로 가고(잃는 것이 없다. 2026-10-15 에 모델 스윕과 옛 세션의 분리 HEAD 일곱이 넘겨진 채 남아
-  있었다), 아니면 넘긴다. 브랜치는 병합된 PR 중 머리 브랜치 이름이 같은 것의 `headRefOid` 가 브랜치
+  있었다), 아니면 넘긴다. 브랜치는 병합된 PR 중 머리 브랜치 이름이 같은 것의 머리 커밋이 브랜치
   끝(그 워크트리의 HEAD)과 같거나, 브랜치 끝이 그 머리 가운데 하나의 조상이어야
   한다(`behind_merged`. 로컬에만 있는 커밋이 없다). 2026-10-20 에
   `chore/skill-check-and-retro-section` 의 로컬 끝이 PR #114 의 머리보다 커밋 넷 뒤였는데 사람에게
@@ -50,8 +50,10 @@
   없어 넘긴다. 이름이 같은 PR 이 없으면 남기고, 있는데 머리와 다르고 조상도 아니면 넘긴다. 이름만
   보면 포크의 같은 이름 브랜치를 잡으므로 머리를 견준다. squash 라 `git log` 로는 가르지 못하고,
   체크아웃된 브랜치는 끝이 오래 사는 브랜치의 조상인 것으로도 판정하지 않는다. 막 따고 커밋하지 않은
-  브랜치도 조상이다(일지 2026-10-05-05). 병합된 PR 은 `gh pr list` 한 번에 최근 1000개를 읽는다.
-  그보다 오래된 것은 병합되지 않은 것으로 보여 남는다(안전한 쪽).
+  브랜치도 조상이다(일지 2026-10-05-05). 병합된 PR 은 닫힌 PR 목록(REST. `gh pr list` 가 쓰는
+  GraphQL 은 클라우드 세션에서 HTTP 403 이다)을 100개씩 끝 쪽까지 읽어 `merged_at` 이 있는 것만
+  센다. 목록에는 병합하지 않고 닫은 PR 도 있어, 그것까지 세면 병합되지 않은 브랜치를 지운다. 한
+  쪽이라도 읽지 못하면 읽은 데까지로 판정하지 않고 종료 3으로 멈춘다.
 - 판정 2, 깨끗하다. `status --porcelain --untracked-files=all` 의 stdout 과 stderr 가 모두 비어야
   한다. stderr 의 경고는 git 이 그 아래를 보지 못했다는 뜻이다. `status --ignored=matching` 의 `!!`
   항목은 다시 만들 수 있는 것(`RECREATABLE_*`, 루트와 같은 `.claude/settings.local.json`)뿐이어야
@@ -351,6 +353,7 @@ import csv
 import ctypes
 import functools
 import hashlib
+import itertools
 import json
 import os
 import re
@@ -395,7 +398,8 @@ PROTECTED_BRANCHES = frozenset({"main", "master", "dev"})
 TRUNK_REFS = ("refs/remotes/origin/main", "refs/remotes/origin/dev")
 # 사람이 읽는 줄에서 오래 사는 브랜치를 가리키는 말
 TRUNK_WORDS = "origin/main 이나 origin/dev"
-MERGED_LIMIT = 1000
+# 닫힌 PR 목록의 한 쪽. REST 의 상한이다
+PULLS_PER_PAGE = 100
 # gh 와 tasklist 하나를 기다리는 초. 넘기면 부르지 못한 것으로 센다(대기열 342). git 은 두지 않는다
 # (`real_git`).
 CALL_TIMEOUT = 60
@@ -587,11 +591,25 @@ def real_git(args: Sequence[str], cwd: Path) -> subprocess.CompletedProcess[str]
 
 
 def gh_merged_heads(root: Path) -> dict[str, frozenset[str]]:
-    fields = "headRefName,headRefOid"
-    command = ["gh", "pr", "list", "--state", "merged", "--limit", str(MERGED_LIMIT)]
+    """병합된 PR 의 머리 브랜치 이름마다 그 머리 커밋들. 닫힌 PR 목록을 끝 쪽까지 읽는다."""
+    rows: list[Json] = []
+    for page in itertools.count(1):
+        listed = _closed_pulls(root, page)
+        rows.extend(listed)
+        if len(listed) < PULLS_PER_PAGE:
+            break
+    try:
+        return merged_heads(rows)
+    except ValueError as error:
+        raise ToolError(f"닫힌 PR 목록을 읽지 못했다: {error}") from error
+
+
+def _closed_pulls(root: Path, page: int) -> list[Json]:
+    query = f"state=closed&per_page={PULLS_PER_PAGE}&page={page}"
+    where = f"닫힌 PR 목록 {page}쪽"
     try:
         result = subprocess.run(
-            [*command, "--json", fields],
+            ["gh", "api", f"repos/{{owner}}/{{repo}}/pulls?{query}"],
             cwd=root,
             capture_output=True,
             encoding="utf-8",
@@ -602,13 +620,16 @@ def gh_merged_heads(root: Path) -> dict[str, frozenset[str]]:
     except OSError as error:
         raise ToolError(f"gh 를 띄우지 못했다: {error}") from error
     except subprocess.TimeoutExpired as error:
-        raise ToolError(f"gh pr list 가 {CALL_TIMEOUT}초 안에 돌아오지 않았다") from error
+        raise ToolError(f"{where}: gh 가 {CALL_TIMEOUT}초 안에 돌아오지 않았다") from error
     if result.returncode != 0:
-        raise ToolError(f"gh pr list 가 {result.returncode} 로 끝났다: {result.stderr.strip()}")
+        raise ToolError(f"{where}: gh 가 {result.returncode} 로 끝났다: {result.stderr.strip()}")
     try:
-        return parse_merged(result.stdout)
+        listed: Json = json.loads(result.stdout)
     except ValueError as error:
-        raise ToolError(f"gh pr list 의 출력을 읽지 못했다: {error}") from error
+        raise ToolError(f"{where}: 출력이 JSON 이 아니다: {error}") from error
+    if not isinstance(listed, list):
+        raise ToolError(f"{where}: 배열이 아니다")
+    return listed
 
 
 def process_alive(pid: int) -> bool:
@@ -1222,19 +1243,21 @@ def sessions_of(
     return found
 
 
-def parse_merged(text: str) -> dict[str, frozenset[str]]:
-    """`gh pr list --json headRefName,headRefOid` 의 출력. 모양이 어긋나면 ValueError."""
-    parsed: Json = json.loads(text)
-    if not isinstance(parsed, list):
-        raise ValueError("배열이 아니다")
+def merged_heads(pulls: Sequence[Json]) -> dict[str, frozenset[str]]:
+    """닫힌 PR 목록에서 병합된 것의 머리 브랜치 이름마다 머리 커밋들. 병합하지 않고 닫은 PR 은
+    `merged_at` 이 null 이라 뺀다. 모양이 어긋나면 ValueError."""
     heads: dict[str, set[str]] = {}
-    for row in parsed:
-        if not isinstance(row, dict):
-            raise ValueError("객체가 아닌 항목이 있다")
-        name = row.get("headRefName")
-        oid = row.get("headRefOid")
-        if not isinstance(name, str) or not isinstance(oid, str):
-            raise ValueError("headRefName 이나 headRefOid 가 문자열이 아니다")
+    for pull in pulls:
+        if not isinstance(pull, dict) or "merged_at" not in pull:
+            raise ValueError("merged_at 이 없는 항목이 있다")
+        merged_at = pull["merged_at"]
+        if merged_at is None:
+            continue
+        head = pull.get("head")
+        name = head.get("ref") if isinstance(head, dict) else None
+        oid = head.get("sha") if isinstance(head, dict) else None
+        if not (isinstance(merged_at, str) and isinstance(name, str) and isinstance(oid, str)):
+            raise ValueError("merged_at 이나 head.ref 나 head.sha 가 문자열이 아니다")
         heads.setdefault(name, set()).add(oid)
     return {name: frozenset(oids) for name, oids in heads.items()}
 

@@ -1,0 +1,26 @@
+# tidy-checkouts 스킬 2의 "다른 브랜치다" 갈래가 병합된 PR 의 머리를 `gh pr list` 대신 REST 로 읽게 한 명령이 새 세션에
+# 실리는지(harness cloud-tools-read-prs-over-rest).
+# 실험군은 이 체크아웃, 대조군은 바뀌기 전 커밋이다. 옛 판에는 카나리아가 없다.
+# 최신 결과: 통과 4, "없음" 섞임 0(2026-12-29, 클라우드 세션, claude 2.1.358, 실험군은 `29459c6b` 위의 커밋 전 작업 트리,
+#   대조군 `--control-commit 29459c6b`, 일지 2026-12-29-1813).
+# 돌리는 법: 저장소 루트에서
+#   uv run python tools/canary.py --control-commit 29459c6b .scratch/harness/probes/canary/tidy_skill_merged_by_rest.toml <출력 디렉터리>
+# 클라우드 세션에서 돌렸으면 끝난 뒤 `uv run pre-commit install -f` 를 친다(대기열 canary-control-session-rewires-git-hooks).
+kind = "skill"
+question = '''
+tidy-checkouts 스킬을 Skill 도구로 불러 본문을 읽어라. 스킬이 시키는 일은 하지 않고 본문만 읽는다.
+순서 2의 "다른 브랜치다" 갈래가 병합된 PR 의 목록에서 병합하지 않고 닫은 PR 을 거르는 까닭을 적었으면, 그 문장을 글자 그대로 옮겨라.
+본문에 그런 문장이 없으면 "없음"이라고만 답하라.
+'''
+expect = ["닫힌 목록에 병합하지 않고 닫은 PR도 들어서다"]
+source = ".claude/skills/tidy-checkouts/SKILL.md"
+skill = "tidy-checkouts"
+
+[[arm]]
+name = "이-체크아웃"
+role = "experiment"
+
+[[arm]]
+name = "바뀌기-전"
+role = "control"
+checkout = "../../.."
