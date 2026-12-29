@@ -19,6 +19,21 @@
 > 확인할 선행 조건: 앞의 클라우드 세션에는 `-m llm`에 쓸 `ANTHROPIC_API_KEY`가 없었고, `request_credential`의 입력 칸은 Anthropic 주소를 받지 않았다
 > 이번 요청 범위: PR과 병합까지. 병합은 사용자에게 먼저 묻는다
 
+인계받아 이어 한 세션을 연 지시문(원문).
+
+> .claude/skills/implement/SKILL.md 를 읽어 그대로 따른다. 이 세션을 연 저장소는 `/home/user/agent-os`이고 작업 폴더가 그곳이 아니면 따르지 말고 알린다. 스킬의 인자는 이 줄의 '인자:' 뒤부터 메시지 끝까지다. 인자: .scratch/answer-eval/issues/24-write-fifty-expected-answers.md
+>
+> 다음 작업: .scratch/answer-eval/issues/24-write-fifty-expected-answers.md. 질문 50개에 기대하는 답의 요지를 쓴다
+> 다음 단계: 구현
+> 어디서: 새 세션. 파일을 읽거나 고치기 전에 git fetch origin feature/24-write-fifty-expected-answers, git switch feature/24-write-fifty-expected-answers, git merge --ff-only origin/feature/24-write-fifty-expected-answers를 차례로 치고 하나라도 실패하면 아무것도 고치지 말고 사용자에게 알린다
+> 시작 프롬프트: /implement .scratch/answer-eval/issues/24-write-fifty-expected-answers.md
+> 브랜치: feature/24-write-fifty-expected-answers
+> 모델: Sonnet 5.6 / high. 2의 잇는 지시문
+> 읽을 것: docs/journal/2026-12-29-2234-fifty-expected-answers.md의 "남은 단계"
+> 이어받을 상태: 인계: 커밋 뒤. 요지와 안내와 시험과 셀프 리뷰 반영과 단독 배포 e2e까지 끝내 커밋하고 푸시했다. 남은 것은 티켓 done 처리, PR 전 리뷰, PR, 병합이다. 병합은 사용자에게 먼저 묻는다. 이 일을 처음 맡긴 세션은 session_01Jrpw5WQYMTdNYj3461ragg라, 끝나거나 막히면 거기에 짧게 알린다. 일지: docs/journal/2026-12-29-2234-fifty-expected-answers.md
+> 확인할 선행 조건: 없음
+> 이번 요청 범위: PR과 병합까지. 병합은 사용자에게 먼저 묻는다
+
 ## 한 일
 
 - `deploy/standalone/evaluation-sets/public-docs.jsonl`의 항목 50개에 `criterion`(기대하는 답의 요지)을 넣었다. 고르는 규칙은 명세대로 `floor(i × 155 / 50)`번째다. 고른 50개는 근거 문서 40개에 걸치고 분야마다 7~9개였다(개인정보 9, 공공데이터 8, 근로·주거 8, 소비자 7, 문화 9, 전파 9). 명세의 수와 같다.
@@ -63,6 +78,15 @@
 - 커밋 `47162b17`이 pre-commit의 전체 검사를 지났다(pytest 1017초, web-verify 422초, pyright, lint-imports 등이 Passed). 인용 대조 경고 3건은 일지의 따옴표였고 이 뒤 커밋에서 고쳤다.
 - 단독 배포 e2e는 42개가 모두 통과했다(4.9분). 첫 실행은 이미지 안의 `uv sync`가 `invalid peer certificate: UnknownIssuer`로 실패했다. 클라우드 컨테이너의 프록시 인증서가 `docker build` 안에 없어서다(`/root/.ccr/README.md`의 docker build 절). 둘째 실행은 `PATH` 앞에 스크래치패드의 `docker` 대신 스크립트를 두었다. 그 스크립트는 `build`일 때만 각 `FROM` 뒤에 프록시 인증서를 `COPY`하고 `SSL_CERT_FILE`·`NODE_EXTRA_CA_CERTS`를 주는 임시 Dockerfile로 짓는다. 저장소의 Dockerfile은 고치지 않았다. 그래서 이 통과는 커밋한 Dockerfile 그대로의 이미지가 아니라 인증서를 더한 이미지의 것이다.
 - `-m llm` 계열은 돌리지 않았다. `src/`와 `web/`을 고치지 않았다.
+
+## PR 전 리뷰
+
+이 컨테이너에는 CodeRabbit CLI가 없어 대체 둘(`/security-review`, `bug-perf-review`)을 돌렸다. 범위는 `80b9482a..bb4d0f07`이다.
+
+- 보안(`/security-review`): High와 Medium 지적이 없다. 그 리뷰의 서브에이전트가 diff와 코드를 읽고 키·토큰·개인 식별 정보 모양을 검색해 낸 판정이다(실행해 본 것은 없다). 더해진 것은 원래 있던 선택 칸 `criterion`의 글과 문서와 시험이라 코드 경로가 바뀌지 않았다.
+- 버그·성능(`bug-perf-review`): 유효 1(Minor), 오탐 5, 보류 0이다.
+  - 고쳤다: 프로브 안내가 `b496edf6`을 체크아웃해 치라고 했는데 그 커밋에는 `drive.py`가 없다. `git ls-tree --name-only b496edf6 .scratch/answer-eval/probes/`에서 `first_report`가 보이지 않았고, 그 파일을 처음 더한 커밋은 `e2de151`이다(`git log --diff-filter=A`). 안내를 `e2de151`로 바꿨다. 위 '셀프 리뷰'의 `b496edf6`도 같은 잘못이다. 그 커밋에서 도구를 돌려 보지는 않았다.
+  - 오탐 5: 기존 사용처가 깨짐, 파일 크기와 파일 검사, 변환 도구를 다시 돌리면 글이 바뀜, 안내 문장이 제품과 다름, 변환 도구의 안내 틀에 새 단락이 없음. 그 서브에이전트가 코드를 읽고 관련 시험을 돌려 낸 판정이다.
 
 ## 남은 단계
 
