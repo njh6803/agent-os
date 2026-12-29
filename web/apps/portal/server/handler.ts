@@ -1,12 +1,13 @@
 // HTTP 요청 처리기. 요청 값(메서드, 경로, 질의, 헤더, 쿠키)과 처리 값(`PortalContext`)을 받아 응답 값(상태, 헤더, 본문)을 내는
 // 순수 함수 하나다. 소켓에 거는 일은 `serve.ts` 가 하고, 여기는 `node:http` 를 모른다. 그래서 시험이 요청을 값으로 만들어
-// 부르고 시계와 UUID 만들기를 고정한다(pilot-portal 명세 "HTTP 요청 처리기와 서버"). 서버 코드와 시험은 전역 `fetch` 를 쓰지
-// 않는다.
+// 부르고 시계와 UUID 만들기를 고정한다(pilot-portal 명세 "HTTP 요청 처리기와 서버"). 서버 코드와 시험은 전역 `fetch` 를 직접
+// 부르지 않는다(로그인 서버를 부르는 라이브러리는 기본값으로 전역 `fetch` 를 쓴다. `oidc.ts`).
 //
-// 경로는 `GET /` 의 302, 페이지 `GET /portal/`, 메모리의 정적 파일 다섯, 글꼴 `GET /portal/fonts/<이름>`, `GET /portal/health`,
+// 경로는 `GET /` 의 302, 페이지 `GET /portal/`, 메모리의 정적 파일, 글꼴 `GET /portal/fonts/<이름>`, `GET /portal/health`,
 // 사이트마다의 `POST /portal/sites/<이름>/acknowledgement`(쿠키를 남긴다)와 `POST /portal/sites/<이름>/token`(신원 확인 방식과
 // 로그인 상태와 고지 확인에 따라 토큰이나 상태를 JSON 으로 답한다), 로그인 서버 항목마다의 `POST /portal/logout/<항목>`(창 없이
-// 로그아웃), `GET /portal/logout/<항목>`(새 창의 로그아웃)과 `GET /portal/logout/<항목>/done`(로그아웃한 페이지)이다. 경로의 글자는 `paths.ts` 가 한 곳에서 정한다. 쿠키 값과
+// 로그아웃), `GET /portal/logout/<항목>`(새 창의 로그아웃)과 `GET /portal/logout/<항목>/done`(로그아웃한 페이지),
+// `GET /portal/login/<항목>`(로그인의 들르는 페이지)과 `POST /portal/login/<항목>/start`(로그인의 "시작")이다. 경로의 글자는 `paths.ts` 가 한 곳에서 정한다. 쿠키 값과
 // 토큰은 응답에만 싣고 어디에도 기록하지 않는다(ADR 0050 결정 "기록"). `/portal/` 밖에 위젯 관리
 // 서버가 부르는 안쪽 길 셋이 더 있다. 사이트가 열리는지 묻는 `POST /internal/site-openness`, 로그인 서버의 비밀 값을 암호화하는
 // `POST /internal/login-server-secret`, 항목의 상태와 등록할 주소를 묻는 `POST /internal/login-server-states` 다.
@@ -20,7 +21,7 @@ import type { PortalContext } from "./context.ts";
 import type { Cookie } from "./cookies.ts";
 import { type DenialReason, type LoginState, serverMarkOf } from "./login-cookies.ts";
 import type { LoginServer } from "./login-server.ts";
-import { type WindowPage, windowPageHtml } from "./page.ts";
+import { loginStartPageHtml, type StartFailure, type WindowPage, windowPageHtml } from "./page.ts";
 import {
   CLOSE_WINDOW_SCRIPT,
   FONTS_CSS,
@@ -29,6 +30,8 @@ import {
   LOGIN_SERVER_ADDRESS_PATHS,
   LOGIN_SERVER_SECRET,
   LOGIN_SERVER_STATES,
+  LOGIN_START_PATH,
+  LOGIN_START_SCRIPT,
   loginServerNameIn,
   ME,
   PAGE,
@@ -162,6 +165,13 @@ export async function handle(
   if (loginServerNameIn(LOGIN_SERVER_ADDRESS_PATHS.logoutDone, path) !== undefined) {
     return noStore(logoutDonePage(request));
   }
+  if (loginServerNameIn(LOGIN_SERVER_ADDRESS_PATHS.login, path) !== undefined) {
+    return noStore(loginStartPage(request));
+  }
+  const starting = loginServerNameIn(LOGIN_START_PATH, path);
+  if (starting !== undefined) {
+    return noStore(await loginStart(request, context, starting));
+  }
   if (path.startsWith(FONTS_PREFIX)) {
     return fontFile(request, context, path.slice(FONTS_PREFIX.length));
   }
@@ -173,6 +183,8 @@ export async function handle(
       return staticFile(request, assets.pageScript);
     case CLOSE_WINDOW_SCRIPT:
       return staticFile(request, assets.closeScript);
+    case LOGIN_START_SCRIPT:
+      return staticFile(request, assets.loginStartScript);
     case PAGE_CSS:
       return staticFile(request, assets.pageCss);
     case THEME_CSS:
@@ -280,6 +292,86 @@ async function loggedOutPageOf(
 /** 로그아웃한 페이지의 주소. 로그인 서버가 로그아웃을 마치고 돌려보내는 곳이기도 해 누구에게나 답한다. */
 function logoutDonePage(request: PortalRequest): PortalResponse {
   return request.method === "GET" ? windowPage(200, "logged-out") : methodNotAllowed("GET");
+}
+
+/**
+ * 로그인의 들르는 페이지(portal-login 명세 "로그인 흐름"). 위젯이 새 창으로 여는 주소라 누구에게나 내고 아무 곳도 부르지 않는다.
+ * 다른 사이트의 페이지가 일으킨 이동은 여기서 거절한다. 페이지가 뜬 뒤의 "시작"은 그 창을 누가 열었는지 보지 못하므로, 다른
+ * 사이트가 새 창을 열어 로그인을 시작시키는 것을 막는 자리는 이 검사 하나다.
+ */
+function loginStartPage(request: PortalRequest): PortalResponse {
+  if (request.method !== "GET") {
+    return methodNotAllowed("GET");
+  }
+  if (movedByOtherSite(request)) {
+    return windowPage(403, "cross-site");
+  }
+  return respond(200, "text/html; charset=utf-8", loginStartPageHtml(), {
+    "Content-Security-Policy": PAGE_CSP,
+  });
+}
+
+/** "시작"이 로그인 서버로 보내지 못하는 까닭의 답. `status` 로 들르는 페이지의 스크립트가 보일 글을 고른다. */
+function startFailure(status: number, failure: StartFailure): PortalResponse {
+  return respond(status, JSON_TYPE, JSON.stringify({ status: failure }));
+}
+
+/**
+ * 로그인의 "시작". 들르는 페이지의 스크립트가 부른다. 요청 출처를 보고, 운영자로 들어왔는지를 묻고, 그다음에야 항목을 받는다.
+ * 비밀 값이 풀리지 않는 항목으로는 로그인을 마칠 수 없어 로그인 서버를 부르기 전에 멈춘다. 갈 수 있으면 인가 주소를 답하고,
+ * 돌아온 요청이 이 브라우저가 시작한 것인지 확인할 값을 로그인 도중 쿠키로 남긴다. 로그에는 항목의 이름만 적는다.
+ */
+async function loginStart(
+  request: PortalRequest,
+  context: PortalContext,
+  serverName: string,
+): Promise<PortalResponse> {
+  if (request.method !== "POST") {
+    return methodNotAllowed("POST");
+  }
+  if (!sameOriginAsAgentOs(request)) {
+    return forbiddenOrigin();
+  }
+  const who = await context.agentOs.who(request.cookies);
+  if (who.kind === "out") {
+    return signedOut();
+  }
+  if (who.kind === "unverified") {
+    return unverified();
+  }
+  const open = await context.sites.open();
+  if (open.kind === "unavailable") {
+    return settingsUnavailable();
+  }
+  const server = open.loginServers.get(serverName);
+  if (server === undefined) {
+    return startFailure(404, "login-server-not-found");
+  }
+  if (server.openClientSecret() === undefined) {
+    console.error(`로그인 서버 ${serverName}: 비밀 값을 풀지 못했다`);
+    return startFailure(409, "client-secret-unreadable");
+  }
+  const redirectUri =
+    context.publicOrigin + LOGIN_SERVER_ADDRESS_PATHS.loginCallback.replace("{name}", serverName);
+  const begun = await context.oidc.beginLogin(server, redirectUri);
+  if (begun.kind === "unreachable") {
+    console.error(`로그인 서버 ${serverName}: 설정 문서를 받지 못했다`);
+    return startFailure(502, "login-server-unreachable");
+  }
+  if (begun.kind === "mismatch") {
+    console.error(`로그인 서버 ${serverName}: 받은 설정 문서가 맞지 않는다`);
+    return startFailure(502, "login-server-mismatch");
+  }
+  const { url, state, nonce, codeVerifier } = begun.authorization;
+  const cookie = context.loginCookies.transactionCookie({
+    server,
+    operatorName: who.name,
+    state,
+    nonce,
+    codeVerifier,
+    nowSeconds: Math.floor(context.now() / 1000),
+  });
+  return { ...jsonAnswer({ location: url }), setCookies: [cookie] };
 }
 
 /** `/` 는 질의를 지킨 채 페이지로 넘긴다. `/portal`(끝 슬래시 없음)은 넘기지 않고 404 다. */

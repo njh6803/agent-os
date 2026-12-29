@@ -11,6 +11,7 @@ import {
   type WidgetAdminStub,
 } from "../testing/widget-admin-stub.ts";
 import { createAgentOs } from "./agent-os.ts";
+import { createOidc } from "./oidc.ts";
 import { type PortalContext, portalContext } from "./context.ts";
 import { handle } from "./handler.ts";
 import type { LoginServer } from "./login-server.ts";
@@ -59,6 +60,7 @@ function server(): PortalContext {
     testAssets(),
     {
       agentOs: createAgentOs("http://127.0.0.1:9", 100),
+      oidc: createOidc(),
       widgetAdmin: createWidgetAdmin(stub.url, TIMEOUT_MS),
       now: () => 0,
       newAnonymousId: () => "쓰지 않는다",

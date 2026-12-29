@@ -153,6 +153,7 @@ export function testAssets(): Assets {
     themeCss: staticText(":root{--bg:#fff}", css),
     fontsCss: staticText("@font-face{}", css),
     closeScript: staticText("void 0;", "text/javascript; charset=utf-8"),
+    loginStartScript: staticText("void 1;", "text/javascript; charset=utf-8"),
     fonts: new Map([
       [
         "font-a.woff2",
