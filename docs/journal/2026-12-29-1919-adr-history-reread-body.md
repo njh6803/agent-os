@@ -96,3 +96,59 @@ open-session을 부른다 2026-12-29T10:21:15Z
 - 첫 커밋 `16465242`: 11분 14초, pre-commit 모두 통과(ruff 둘은 `.py`가 없어 `Skipped`).
 - 푸시를 훅이 막았다(`origin/dev`보다 3커밋 뒤). `de560d31`을 합쳤고, 검사 차례를 기다리는 동안 PR 809가 병합돼 `2ce9f0f4`를 다시 합쳤다. 둘 다 충돌이 없었다(`git merge` 출력).
 - 합친 나무에서 `pnpm -C web install --frozen-lockfile` 뒤 `ruff check`, `ruff format --check`, `tools/sibling_overlap.py`, `tools/run_checks.py`가 모두 통과했다(러너는 00:07:47~00:18:23).
+- 일지 커밋 `5a0be75e`(00:18:54~00:21:33, 문서 시험만, 통과).
+
+## 인계 (커밋 뒤)
+
+`5a0be75e` 커밋 뒤에 `hook_handoff`가 컨텍스트 226,691 토큰으로 계기를 냈다(훅의 문장을 읽었다). 지금 이 세션의 제목은 `chore/adr-history-reread-body`이고 곁 세션이 아니다(`get_session`에 `parentSessionId`가 없다).
+
+- **아직 안 한 것.** 푸시, PR 열기, 봇 회차, 회고와 "다음", 병합, 병합 뒤 정리.
+- **PR 본문 초안.** `C:/Users/User/AppData/Local/Temp/claude/s/161068885471/scratchpad/pr-body.md`. 커밋 둘째와 `dev` 합치기 전에 썼다. 체크리스트의 검사 결과는 합친 뒤의 러너 통과와도 맞는다.
+- **판단.** 사용자의 "병합 후에는 새 세션은 열지마"는 병합 뒤를 말한 것이라, 병합 전에 같은 일을 잇는 이 인계는 한다고 봤다(이 세션의 판단). 받는 세션은 병합한 뒤 `open-session`을 부르지 않고 다음 지시문을 보고에만 남긴다.
+- **조정.** 쥔 슬롯은 없다. 병합 보류(PR 809)는 809가 병합돼 풀렸다(중재 세션의 메시지).
+
+낸 지시문:
+
+```
+다음 작업: .scratch/harness/issues/adr-history-reread-body.md. ADR 이력을 쓴 뒤 본문 전체를 다시 읽으라는 문장을 rules에 더한다
+다음 단계: 구현
+어디서: 새 세션. 나란히 여는 4 중 3. git worktree list에서 그 브랜치가 체크아웃된 자리를 찾아 워크트리면 EnterWorktree(path)로 들어가고 주 체크아웃이면 거기서 잇는다
+시작 프롬프트: 대기열 adr-pointer-missed-on-uncited-sentence을 티켓 .scratch/harness/issues/adr-history-reread-body.md로 쓰고 한다
+브랜치: chore/adr-history-reread-body
+모델: Sonnet 5.6 / high. 2의 잇는 지시문
+읽을 것: docs/journal/2026-12-29-1919-adr-history-reread-body.md
+이어받을 상태: 인계: 커밋 뒤. 커밋과 origin/dev 합치기까지 했고 푸시와 PR 전이다. 푸시, PR, merge.md 2(봇 회차) 순서로 잇는다. 사용자가 "병합 후에는 새 세션은 열지마"라고 했으니 병합 뒤에는 open-session을 부르지 않고 다음 지시문을 보고에만 남긴다. 무거운 실행(커밋, pytest 등)은 세션 local_617377f8-ccf1-44d9-96f4-1f02ffebb2a0에 "슬롯 요청"을 보내 차례를 받고 끝나면 "슬롯 반납"(비용·병합 승인은 아니다). 일지 docs/journal/2026-12-29-1919-adr-history-reread-body.md
+확인할 선행 조건: 주 체크아웃 미갱신: 루트는 dev. tidy-checkouts는 묶음의 첫 세션이 돈다. 병합은 이 워크트리 사본의 next-session merge.md(없으면 SKILL.md)의 "워크트리에서 병합할 때"를 Read로 열어 따른다
+이번 요청 범위: PR과 병합까지
+```
+
+open-session을 부른다 2026-12-29T15:22:48Z
+
+인계 못함 커밋 뒤. `open_session.ps1`이 새 세션 화면의 폴더가 `C:\project\rag-engine`이라 멈췄고, 환경 메뉴에서 `agent` 항목을 5초 안에 찾지 못했다(도구 출력, `page=00:23:54.163` 뒤). 보내지 않았고 모델도 고르지 않았다. 제목을 `chore/adr-history-reread-body`로 되돌리고 이 세션에서 잇는다. 화면에 남은 지시문은 보내지 말라고 사용자에게 부탁했다.
+
+## PR과 봇 회차
+
+[agent-os#824](https://github.com/njh6803/agent-os/pull/824)를 `dev`로 열었다. 머리 `5a0be75e`에서 CI 검사가 모두 통과했고(`llm`은 `SKIPPED`), CodeRabbit은 "No actionable comments", claude-review는 "지적 없음"이었다(`tools/wait_ci.py` 출력과 PR 코멘트). 로컬 모델 시험은 범위가 아니다.
+
+## 회고
+
+후보 8, 승인 7, 기각 1, 넘김 0.
+
+| 후보 | 판정과 근거 | 간 자리 |
+|---|---|---|
+| 인계 열기가 환경 메뉴에서 저장소 항목을 찾지 못했다 | 승인. 열린 항목이 이미 처방한 사건 | 일지에만. `open-session-env-menu-item-not-found`의 같은 줄을 PR 823이 고치는 중이다. 이번은 그 뒤의 16회차에 든다 |
+| 실패한 열기의 안내가 `handoff.md`와 `open-session`에서 어긋난다 | 승인. 열린 항목이 이미 처방한 사건 | `handoff-failed-open-asks-to-send-leftover` 6회차 |
+| CodeRabbit 요약을 통째로 읽었다(약 13K자) | 승인. 열린 항목이 이미 처방한 사건 | `coderabbit-summary-read-whole` 10회차 |
+| `merge.md`를 통째로 읽었다(약 23.6K자) | 승인. 열린 항목이 이미 처방한 사건 | 일지에만. PR 823이 그 항목을 닫는 중이다 |
+| `dev`가 앞선 것을 커밋 전에 당기지 않아 전체 검사를 한 번 더 돌았다 | 승인. 사건(10분 36초와 차례 대기), 계기 훅, PR 하나로 되돌림 | 새 항목 `behind-base-found-after-first-commit` 1회차 |
+| `sibling_overlap.py`가 만드는 중인 워크트리에서 실패했다 | 승인(고침). 원인은 어림이라 이 PR에서 고치지 않는다 | 새 항목 `sibling-overlap-fails-on-initializing-worktree` 1회차 |
+| `canary.py --shape`를 잘못 부르자 설명 전체가 찍혔다 | 승인. 사건, 도구, PR 하나로 되돌림 | 새 항목 `canary-shape-error-prints-whole-docstring` 1회차 |
+| 규칙의 새 문장이 "포인터를 단 뒤에는"으로 시작했다 | 기각. 셀프 리뷰가 제 몫을 한 것이고 검사로 옮길 수 없다 | 없음 |
+
+만료 대상 `unstorable-text-reaches-database`는 PR 823이 이미 만료로 바꾸고 있어 여기서 고치지 않았다(그 브랜치의 diff를 읽었다).
+
+## 다음
+
+- 이 티켓은 끝났다. 병합한 뒤 새 세션을 열지 않는다(위 사용자의 말). 다음 일의 지시문은 보고에만 남긴다.
+- 주 체크아웃(루트 `dev`)은 당기지 않았고 병합된 워크트리도 남는다. 주 체크아웃 세션의 `/tidy-checkouts`가 정리한다.
+- 앱의 새 세션 화면에 인계 지시문이 입력된 채 남아 있을 수 있다. 보내지 않는다.
