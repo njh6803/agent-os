@@ -286,13 +286,16 @@ async def test_마지막_자리를_도는_동안의_중지는_끝남이_된다(
 ) -> None:
     rig, client = opened
     evaluation_id = await _start(client, await _new_set(client, 1))
+    seen: list[str] = []
 
     async def stop() -> None:
-        assert (await _act(client, evaluation_id, "stop"))["state"] == "stopping"
+        seen.append((await _act(client, evaluation_id, "stop"))["state"])
 
     with _live_worker(rig):
         await _run(rig, HookedModel(messages=_answers("답"), hooks={0: stop}))
 
+    # 콜백 안의 단언은 worker가 실패한 시도로 삼키므로 밖에서 본다
+    assert seen == ["stopping"]
     detail = await _detail(client, evaluation_id)
     assert (detail["state"], detail["interruption"]) == ("finished", None)
 

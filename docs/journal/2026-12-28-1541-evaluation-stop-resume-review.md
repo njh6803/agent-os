@@ -56,6 +56,17 @@ base `870d23f6`, 고친 파일 19개, 커밋 0개, 미추적 3개. 표준 축은
 
 `coderabbit-review`(CodeRabbit CLI 0.7.5, `--committed --base origin/dev`, 커밋 `a59b71b4`, `Seat: not assigned`)가 끝까지 돌아 지적 둘을 냈다.
 
-- 고친 것(Minor): `tests/worker/test_worker_process.py`의 "죽인 worker를 다시 띄운 뒤 중지하고 이어 돌린다"가 둘째 모델 응답을 5초 늦춰 그 사이에 중지 요청을 넣었다. 요청이 5초 안에 처리되지 않으면 둘째 자리가 끝나 간헐적으로 빨개질 수 있었다. 둘째 응답을 `threading.Event`를 기다리는 함수로 바꾸고 `stopping`을 확인한 뒤 연다. 고친 뒤 `tests/worker/test_worker_process.py`가 4 passed(175.98초)였고, 고친 파일의 `ruff check`, `ruff format --check`, `pyright`는 초록이었다.
+- 고친 것(Minor): `tests/worker/test_worker_process.py`의 `test_도는_중에_죽인_worker를_다시_띄운_뒤_중지하고_이어_돌린다`가 둘째 모델 응답을 5초 늦춰 그 사이에 중지 요청을 넣었다. 요청이 5초 안에 처리되지 않으면 둘째 자리가 끝나 간헐적으로 빨개질 수 있었다. 둘째 응답을 `threading.Event`를 기다리는 함수로 바꾸고 `stopping`을 확인한 뒤 연다. 고친 뒤 `tests/worker/test_worker_process.py`가 4 passed(175.98초)였고, 고친 파일의 `ruff check`, `ruff format --check`, `pyright`는 초록이었다.
 - 오탐(Major로 냄): `slots.py`가 `pass_number`가 빈 실패 시도를 다시 돌리기에서 빠뜨릴 수 있다는 지적이다. 시작은 1을, 이어 돌리기와 다시 돌리기는 정수를 적고 시도는 평가의 값을 복사한다. 시작과 시도 생성이 이 값을 적기 시작한 것은 티켓 02의 커밋부터라 빈 값을 쓰는 길이 없다(서브에이전트가 코드와 커밋을 읽었다).
 - 둘째 커밋 앞에 `origin/dev`(`f57c0424`)를 병합했다. 이 브랜치에 이미 커밋이 있어 fast-forward는 되지 않았다. 새 커밋 셋(portal-login 02, answer-eval 05, standalone-llm-widget-check)이 고친 파일은 이 브랜치의 파일과 겹치지 않았다.
+- 둘째 커밋 `d07057d6`이 pre-commit을 모두 지났다(11:11부터 11:23까지).
+
+## PR 봇 리뷰(#812, `d07057d6`)
+
+CodeRabbit(첫 회차)이 Minor 셋, claude-review(첫 회차)가 Minor 둘과 Nit 하나를 냈다.
+
+- 고친 것(CodeRabbit Minor): `test_마지막_자리를_도는_동안의_중지는_끝남이_된다`가 모델 콜백 안에서 중지 응답을 단언했다. 요청이 409여도 worker가 실패한 시도로 삼켜 초록이 된다. 상태를 목록에 담아 콜백 밖에서 본다.
+- 고치지 않은 것(CodeRabbit Minor, 다음 자리와 중지의 경합): worker가 상태를 읽은 뒤 시도를 적기 전에 온 중지는 그 자리 하나를 돌린 뒤에 듣는다. 틈은 데이터베이스 읽기와 쓰기 사이이고, 결과는 그 자리가 시작한 직후에 누른 것과 같다.
+- 고치지 않은 것(CodeRabbit Minor, 다시 돌리기의 조건부 쓰기에 바퀴 번호가 없음): 한 요청의 읽기와 쓰기 사이에 다른 다시 돌리기의 바퀴 전체가 끝나야 나는 경합이고, 결과는 새 실행 없이 바로 끝나는 바퀴 하나다.
+- 고치지 않은 것(claude-review): `pass_number or 1`과 `rounds or 1`이 흩어진 것(변이 표가 그 줄을 원문으로 쓰고, 얻는 것은 모양 정리뿐이다), `_changed`의 이름과 `_check_usable`의 닮음(셀프 리뷰에서 남긴 것과 같다).
+- CI의 `web`(`widget-admin-ui`의 `LoginServerPage.save.test.tsx` 포커스 단언)과 `visual`(관리 화면 `organisms-backuplist--loading`, 폭 320px, 543픽셀)이 빨갰다. 이 브랜치의 `web/` 변경은 `api-client`의 생성 타입과 타입 시험뿐이다. 다음 푸시의 실행으로 다시 본다.
