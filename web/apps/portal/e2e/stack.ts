@@ -62,6 +62,7 @@ import { createCertificates, IDP_HOST, startFakeIdp } from "../testing/fake-idp.
 import {
   ACCOUNT_NAME_ENV,
   ACCOUNT_PASSWORD_ENV,
+  CLIENT_SECRET_ENV,
   EMPTY_ORIGIN_ENV,
   IDP_ORIGIN_ENV,
   LLM_ENV,
@@ -167,8 +168,11 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
       caFile: certificates.caFile,
       output,
     });
+    // 식별자 주장을 `sub` 가 아닌 것으로 둔다. 그 주장이 없는 계정이 거절되는 것과 트레이스의 주체가 그 값인 것을 시험이 본다.
+    // `sub` 를 식별자로 두면 `sub` 가 없는 ID 토큰은 거절이 아니라 라이브러리의 검증 실패가 된다.
     await saveLoginServer(widgetAdmin.url, cookies, LOGIN_SERVER, clientSecret, {
       issuer: idp.issuer,
+      subject_claim: "employee_id",
     });
     await saveLoginServer(widgetAdmin.url, cookies, DOWN_SERVER, randomUUID(), {
       issuer: `https://${IDP_HOST}:${String(downPort)}`,
@@ -244,6 +248,7 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
     publish(SECOND_ORIGIN_ENV, secondOrigin);
     publish(EMPTY_ORIGIN_ENV, emptyOrigin);
     publish(IDP_ORIGIN_ENV, idp.issuer);
+    publish(CLIENT_SECRET_ENV, clientSecret);
     publish(TRACES_DIR_ENV, traces);
     publish(PORTAL_OUTPUT_ENV, output);
     publish(SERVE_URL_ENV, serveUrl);
@@ -308,7 +313,7 @@ function configToml(
 /**
  * 사이트 하나를 저장 경로로 등록하는 값. 위젯 설정(에이전트, 제목, 소개 글, 테마, 모드, 고지 전문)과 위젯 테스트 페이지에 담는
  * 칸(발급자, 신원 확인 방식, 로그인을 받으면 로그인 서버, 보고서 주소)을 함께 든다. 위젯에 로그인 단추를 둘 사이트에는
- * `portalOrigin` 아래의 로그인 주소를 적는다. 고지 전문이 비면 위젯이 질문을 막으므로 늘 적는다.
+ * `portalOrigin` 아래의 로그인 주소와 로그아웃 주소를 적는다. 고지 전문이 비면 위젯이 질문을 막으므로 늘 적는다.
  */
 function siteSaveOf(site: E2eSite, firstAgent: string, portalOrigin: string): SiteSave {
   const loginServer = site.loginButton ?? LOGIN_SERVER;
@@ -322,7 +327,10 @@ function siteSaveOf(site: E2eSite, firstAgent: string, portalOrigin: string): Si
     noticeFull: site.notice ?? DEFAULT_NOTICE_FULL,
     ...(site.loginButton === undefined
       ? {}
-      : { loginUrl: `${portalOrigin}/portal/login/${site.loginButton}` }),
+      : {
+          loginUrl: `${portalOrigin}/portal/login/${site.loginButton}`,
+          logoutUrl: `${portalOrigin}/portal/logout/${site.loginButton}`,
+        }),
     portal: {
       issuer: site.issuer,
       assurance: site.assurance,

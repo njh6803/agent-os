@@ -499,7 +499,7 @@ PR 직전 리뷰를 반영한 커밋(`b209c99`)을 푸시하고 dev로 가는 PR
 | 후보 | 판정 | 근거와 간 자리 |
 |---|---|---|
 | `bug-perf-review`가 도구 호출 예산 40을 넘겼다(55번) | 승인 | 열린 항목이 이미 처방한 사건이다. `0214` 8회차 |
-| 클라우드 인계가 사용자의 병합 허락을 싣지 못한다 | 승인 | 열린 항목이 이미 처방한 사건이다. `handoff-drops-merge-approval` 2회차 |
+| 클라우드 인계가 사용자의 병합 허락을 싣지 못한다 | 승인 | 열린 항목이 이미 처방한 사건이다. `handoff-drops-merge-approval` 3회차(2회차는 그사이 dev에 병합된 PR #832가 셌다) |
 | 기능 계획의 수락 한 줄을 묻지 않고 뺐다 | 승인 | 열린 항목과 같은 일이다. `design-interview-skipped-replaced-plan-items` 3회차 |
 | 앞서 고른 모델을 까닭 없이 선택지에서 뺐다 | 승인 | 사용자가 되물은 비용이 있다. 새 항목 `choice-drops-prior-decision-without-saying-why` 1회차 |
 | 리뷰 요청 뒤에 푸시가 한 번 더 생겼다 | 승인 | 리뷰 한 번이 헛돌았다. 새 항목 `cloud-stop-hook-push-drops-review-request` 1회차 |

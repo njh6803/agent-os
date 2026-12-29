@@ -7,8 +7,9 @@
 // 사이트마다의 `POST /portal/sites/<이름>/acknowledgement`(쿠키를 남긴다)와 `POST /portal/sites/<이름>/token`(신원 확인 방식과
 // 로그인 상태와 고지 확인에 따라 토큰이나 상태를 JSON 으로 답한다), 로그인 서버 항목마다의 `POST /portal/logout/<항목>`(창 없이
 // 로그아웃), `GET /portal/logout/<항목>`(새 창의 로그아웃)과 `GET /portal/logout/<항목>/done`(로그아웃한 페이지),
-// `GET /portal/login/<항목>`(로그인의 들르는 페이지)과 `POST /portal/login/<항목>/start`(로그인의 "시작")이다. 경로의 글자는 `paths.ts` 가 한 곳에서 정한다. 쿠키 값과
-// 토큰은 응답에만 싣고 어디에도 기록하지 않는다(ADR 0050 결정 "기록"). `/portal/` 밖에 위젯 관리
+// `GET /portal/login/<항목>`(로그인의 들르는 페이지), `POST /portal/login/<항목>/start`(로그인의 "시작"), 로그인 서버가 사람을
+// 돌려보내는 `GET /portal/login/<항목>/callback`("돌아온 요청", `login-callback.ts`)이다. 경로의 글자는 `paths.ts` 가 한 곳에서
+// 정한다. 쿠키 값과 토큰은 응답에만 싣고 어디에도 기록하지 않는다(ADR 0050 결정 "기록"). `/portal/` 밖에 위젯 관리
 // 서버가 부르는 안쪽 길 셋이 더 있다. 사이트가 열리는지 묻는 `POST /internal/site-openness`, 로그인 서버의 비밀 값을 암호화하는
 // `POST /internal/login-server-secret`, 항목의 상태와 등록할 주소를 묻는 `POST /internal/login-server-states` 다.
 //
@@ -19,6 +20,7 @@ import { anonymousCookie, anonymousIdOf } from "./anonymous-cookie.ts";
 import type { StaticText } from "./assets.ts";
 import type { PortalContext } from "./context.ts";
 import type { Cookie } from "./cookies.ts";
+import { loginCallback } from "./login-callback.ts";
 import { type DenialReason, type LoginState, serverMarkOf } from "./login-cookies.ts";
 import type { LoginServer } from "./login-server.ts";
 import { loginStartPageHtml, type StartFailure, type WindowPage, windowPageHtml } from "./page.ts";
@@ -171,6 +173,10 @@ export async function handle(
   const starting = loginServerNameIn(LOGIN_START_PATH, path);
   if (starting !== undefined) {
     return noStore(await loginStart(request, context, starting));
+  }
+  const returning = loginServerNameIn(LOGIN_SERVER_ADDRESS_PATHS.loginCallback, path);
+  if (returning !== undefined) {
+    return noStore(await callbackEndpoint(request, context, returning));
   }
   if (path.startsWith(FONTS_PREFIX)) {
     return fontFile(request, context, path.slice(FONTS_PREFIX.length));
@@ -372,6 +378,27 @@ async function loginStart(
     nowSeconds: Math.floor(context.now() / 1000),
   });
   return { ...jsonAnswer({ location: url }), setCookies: [cookie] };
+}
+
+/**
+ * "돌아온 요청". 로그인 서버에서 넘어온 이동이라 다른 사이트가 일으킨 이동을 거절하지 않는다. 주소에 인가 코드가 실려 있어
+ * 이 페이지에서 나가는 요청에 주소를 싣지 않게 한다.
+ */
+async function callbackEndpoint(
+  request: PortalRequest,
+  context: PortalContext,
+  serverName: string,
+): Promise<PortalResponse> {
+  if (request.method !== "GET") {
+    return methodNotAllowed("GET");
+  }
+  const { page, setCookies } = await loginCallback(request, context, serverName);
+  const shown = windowPage(200, page);
+  return {
+    ...shown,
+    headers: { ...shown.headers, "Referrer-Policy": "no-referrer" },
+    setCookies,
+  };
 }
 
 /** `/` 는 질의를 지킨 채 페이지로 넘긴다. `/portal`(끝 슬래시 없음)은 넘기지 않고 404 다. */
