@@ -907,7 +907,7 @@ function firstOf(body: unknown, key: string): unknown {
   return first;
 }
 
-test("worker 가 평가를 끝까지 돌려 만든 기록 폴더를 serve 가 읽고, serve 가 만든 폴더를 worker 가 읽는다", async ({
+test("worker 가 평가를 끝까지 돌려 만든 기록 폴더를 serve 가 읽고 평가를 지우면 함께 지우며, serve 가 만든 폴더를 worker 가 읽는다", async ({
   request,
 }) => {
   // worker 가 줄에서 집어 끝내기를 기다리는 상한(아래 poll)이 기본 시험 상한보다 길다.
@@ -976,6 +976,18 @@ test("worker 가 평가를 끝까지 돌려 만든 기록 폴더를 serve 가 �
   expect(owner.trim()).toBe("10001:10001");
   const trace = await compose().inService("serve", ["cat", `${folder}/${runId}.jsonl`]);
   expect(trace).toContain(`chars:${String(requestText.length)}`);
+
+  // 평가를 지우면 serve 가 worker 가 만든 폴더를 지운다. 폴더가 있었다는 것은 바로 위에서 읽었다.
+  const removed = await request.delete(`${ADMIN_ORIGIN}/api/evaluations/${evaluationId}`, {
+    headers,
+  });
+  expect(removed.status(), await removed.text()).toBe(204);
+  const left = await compose().inService("serve", [
+    "sh",
+    "-c",
+    `test -e ${folder} && echo present || echo absent`,
+  ]);
+  expect(left.trim()).toBe("absent");
 
   // serve 가 만든 폴더를 worker 가 읽는다(복원은 serve 이미지가 기록 폴더를 다시 만든다).
   const made = `${EVALUATION_TRACES}/e2e-made-by-serve`;
