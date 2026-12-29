@@ -99,3 +99,54 @@ open-session을 부른다 2026-12-29T10:25:20Z
 - `ruff check`, `ruff format --check`, `pyright`(고친 두 파일) 통과(손으로 돌려 봤다).
 - `origin/dev`(`0066b55f`)를 병합했다(`312bc18e`, 충돌 없음). `sibling_overlap`은 번호 겹침과 함께 고친 파일이 없다고 냈다.
 - 병합 뒤 첫 커밋 시도는 pytest 1건으로 실패했다(`11225 passed`, 720초). `dev`에서 온 `2026-12-29-1924-probe-measured-mark-hook.md`와 이 일지의 앞부분이 겹쳤다(`tests/test_journal_names.py`). 늦게 병합되는 이 일지의 분을 1925로 바꿨다.
+
+## 커밋 뒤 인계 (세션 local_69787824-720c-4715-be2e-2cad6b443aca, 제목 `chore/quote-names-probe-round`)
+
+- 커밋 `a39114b9`의 pre-commit은 모두 Passed(pytest 691초, web-verify 504초). canary specs, constitution version, probe citations는 대상 파일이 없어 Skipped. 푸시하지 않았고 PR은 없다.
+- 병합 뒤 `--all-lines`를 다시 돌려도 인용 194건 가운데 경고 184건이었다(손으로 돌려 봤다).
+- PR 본문 초안: `C:\Users\User\AppData\Local\Temp\claude\s\583989923250\scratchpad\pr-body.md`. 제목은 첫 커밋의 제목을 쓰려 했다.
+- 세션 컨텍스트가 문턱을 넘어 `커밋 뒤`에서 넘긴다. 사용자의 "병합 후에는 새 세션은 열지마"는 병합 뒤의 일이라, 같은 일을 병합까지 잇는 인계는 연다.
+
+## 인계 지시문 (커밋 뒤)
+
+```
+다음 작업: .scratch/harness/issues/quote-names-probe-round.md. 명세의 "쟀다" 인용에 실제로 잰 방법이 드러나게 한다 (PR 열기부터 병합까지)
+다음 단계: 구현
+어디서: 새 세션. git worktree list에서 그 브랜치가 체크아웃된 자리를 찾아 워크트리면 EnterWorktree(path)로 들어가고 주 체크아웃이면 거기서 잇는다
+시작 프롬프트: 대기열 565를 티켓 .scratch/harness/issues/quote-names-probe-round.md로 쓰고 한다
+브랜치: chore/quote-names-probe-round
+모델: Sonnet 5.6 / high. 2의 잇는 지시문
+읽을 것: docs/journal/2026-12-29-1925-quote-names-probe-round.md
+이어받을 상태: 인계: 커밋 뒤. 셀프 리뷰와 PR 직전 리뷰를 반영해 커밋했고(머리 a39114b9) 푸시하지 않았으며 PR은 없다. 남은 단계는 origin/dev 확인, 푸시, PR, 리뷰 봇과 CI, 병합이다. 사용자가 말했다: "병합 후에는 새 세션은 열지마." 병합 뒤에는 open-session과 start_session을 부르지 않는다. 무거운 실행(커밋, pytest, compose up 등)은 세션 local_617377f8-ccf1-44d9-96f4-1f02ffebb2a0에 "슬롯 요청"을 보내 차례를 받고 끝나면 "슬롯 반납". 비용·병합 승인은 아니다. 일지 docs/journal/2026-12-29-1925-quote-names-probe-round.md (커밋하지 않은 인계 절이 있다)
+확인할 선행 조건: 병합은 이 워크트리 사본의 next-session merge.md의 "워크트리에서 병합할 때"를 Read로 열어 따른다
+이번 요청 범위: PR과 병합까지
+```
+
+open-session을 부른다 2026-12-29T18:53:08Z
+
+- `open_session.ps1`이 새 세션 화면에서 폴더 경로와 `환경:` 버튼을 찾지 못해 보내지 않고 멈췄다(`fired=03:54:03`, `page=03:54:04`). 지시문이 든 화면은 남아 있다. 스킬대로 같은 파일로 다시 돌리지 않고 사용자에게 보내기를 부탁했다. 그 화면이 보내질 수 있어 이 세션의 제목은 `(인계함)`으로 둔다.
+
+## PR을 여는 세션 (2026-12-30, 세션 제목 `chore/quote-names-probe-round`)
+
+- 이 세션은 "커밋 뒤" 인계 지시문을 붙여 넣은 첫 메시지로 시작했다.
+- 워크트리에 들어와 `git fetch origin`을 쳤다. `git log HEAD..origin/dev`가 비어 머리 `a39114b9`가 `origin/dev`를 이미 품고 있고, `uv run python tools/sibling_overlap.py`는 번호 겹침과 함께 고친 파일이 없다고 냈다(둘 다 손으로 돌려 봤다).
+
+## 회고
+
+후보 여덟: 승인 셋(모두 열린 항목의 회차), 기각 다섯, 넘김 없음. 새 항목은 없다.
+
+- 승인(회차): 인계 열기가 폴더 경로와 `환경:` 버튼을 찾지 못해 멈췄다(2026-12-29T18:53Z). `open-session-env-button-not-found` 11회차.
+- 승인(회차): 새 도구의 시험을 먼저 썼지만 슬롯을 기다리느라 빨강을 돌려 보지 않고 구현과 셀프 리뷰까지 갔다. 만료한 242와 그것을 이은 `web-test-red-not-seen-before-impl`의 4회차.
+- 승인(회차): 변이 표의 `expect_output` 꼴과 표지를 `mutate.py`로 보지 않고 지어, 셀프 리뷰가 잡았다. `mutation-table-checked-late` 13회차.
+- 기각: 시험의 까닭 비교가 `==`라 첫 pytest가 빨갰다. pytest가 잡았다.
+- 기각: PR 직전 리뷰의 Minor 둘. 리뷰가 제 몫을 했다.
+- 기각: 일지 이름이 다른 세션의 것과 겹쳐 커밋 시도 하나(720초)를 잃었다. `tests/test_journal_names.py`가 막았고 `merge.md`가 이미 적는다.
+- 기각: 새 워크트리에 web 패키지가 없었다. 커밋 전에 설치해 실패가 없었다.
+- 기각: 문맥 문턱을 두 번 넘어 인계가 두 번 났다. 인계 계기가 정한 대로 돌았다.
+
+## 다음
+
+- 이 harness 티켓은 PR 병합으로 끝난다. 남긴 일은 없다.
+- 사용자가 "병합 후에는 새 세션은 열지마"라고 했고, 앞서 "남은 작업량 확인" 세션이 새 정비 작업을 열지 말라고 전했다. 대기열의 chore 조건은 차 있지만 이 세션에서는 열지 않는다.
+- 다음에 이어 할 때는 `.scratch/plan.md`의 프론티어에서 고른다.
+- 주 체크아웃은 이 워크트리에서 당기지 않는다.
