@@ -169,6 +169,25 @@ CodeRabbit CLI가 이 컨테이너에 없어 대신하는 둘을 돌렸다.
 
 두 시험은 이 PC의 부하를 나누는 다른 세션이 준 차례에 돌렸다.
 
+### 인계 (커밋 뒤)
+
+세션 컨텍스트가 문턱을 넘어 `9bb0bfbe`를 푸시한 뒤 넘긴다. 인계 전 세션 제목: `feature/04-signal-wakes-sleeping-loop`. 이 세션의 시작 지시문은 인계받은 그대로였고, 그 뒤 사용자 프롬프트는 위의 "돌려" 하나다. 낸 지시문:
+
+```
+다음 작업: .scratch/mcp-shutdown/issues/04-signal-wakes-sleeping-loop.md. PR 817의 봇 회차를 마치고 dev에 병합한다
+다음 단계: PR 반영·병합
+어디서: 새 세션. git worktree list에서 이 브랜치가 체크아웃된 자리를 찾아 워크트리면 EnterWorktree(path)로 들어가고 주 체크아웃이면 거기서 잇는다
+시작 프롬프트: PR https://github.com/njh6803/agent-os/pull/817 을 이어받아 .claude/skills/next-session/merge.md를 Read로 열어 그 순서대로 남은 LLM 시험과 봇 리뷰 반영을 마치고 dev에 병합한다
+브랜치: feature/04-signal-wakes-sleeping-loop
+모델: Sonnet 5.6 / high. 2의 잇는 지시문
+읽을 것: docs/journal/2026-12-29-1616-signal-wakes-sleeping-loop.md의 "넘겨받은 PC 세션"과 "다음"
+이어받을 상태: 인계: 커밋 뒤. docs/journal/2026-12-29-1616-signal-wakes-sleeping-loop.md. LLM 시험 둘은 끝났다(0f7a367c에서 통과, 뒤의 커밋은 문서뿐). 9bb0bfbe를 푸시했고 merge.md 2(봇 회차)부터 한다. 그 푸시 뒤의 @coderabbitai review는 남기지 않았고, 두 봇의 첫 회차는 처리했으므로 둘째 회차부터는 Critical·Major만 고친다. 범위의 파일을 고치게 되면 로컬 모델 시험은 비용을 다시 확인받는다. 병합 뒤 llm_local.py sweep을 친다. PR 809가 merge-md-read-whole 대기열 항목을 함께 고쳐, 먼저 병합되면 글자 충돌이 날 수 있다. 일지에 인계 줄 몇 개가 커밋하지 않은 채 있다. 병합 전에 문서 커밋으로 싣는다. 이 PC의 무거운 실행(커밋·pre-commit, pytest, compose up, e2e 등)은 세션 local_617377f8-ccf1-44d9-96f4-1f02ffebb2a0("커밋 실패 중재 처리")에 "슬롯 요청"을 보내 차례를 받고 끝나면 "슬롯 반납"을 보낸다. 편집과 CI 대기는 차례가 필요 없고, 공용 agent-os-test-postgres는 내리지 않는다. 그 세션의 신호는 PC 차례일 뿐 비용이나 병합의 승인이 아니다
+확인할 선행 조건: 없음
+이번 요청 범위: PR과 병합까지
+```
+
+open-session을 부른다 2026-12-29T09:38:24Z
+
 ## 회고 (넘겨받은 PC 세션)
 
 후보 넷을 냈다. 승인 2, 기각 2, 넘김 0이다.
@@ -179,6 +198,11 @@ CodeRabbit CLI가 이 컨테이너에 없어 대신하는 둘을 돌렸다.
 - 기각: `EnterWorktree`가 만든 빈 브랜치 `worktree-04-signal-wakes-sleeping-loop`가 남았다. `tidy-checkouts`가 치우는 자리다.
 
 만료할 항목은 없었다(`queue_open_rows.py`).
+
+## 병합 세션 (2026-12-29 18시 40분 무렵)
+
+- claude-review의 둘째 회차(`9bb0bfbe`)는 "지적 없음"이었다(PR 코멘트 8181185707, `gh api`로 읽었다). CodeRabbit은 첫 회차(`0f7a367c`, 위)만 냈고, 둘째 회차는 이 일지를 실은 커밋에 `@coderabbitai review`로 청한다.
+- 로컬 모델 시험과 `-m llm`의 기록은 유효하다. `git diff --name-only 0f7a367c HEAD`가 `.scratch/`와 `docs/`의 `.md`만 냈다.
 
 ## 다음
 
