@@ -81,3 +81,24 @@ PR 본문에 적을 것(스크래치패드에 써 둔 초안의 요지):
 - 왜: 로그아웃해도 `sub`이 바뀌지 않는 사이트에서 로그인해 나눈 대화가 남을 수 있었다. 로그인 창은 저장한 대화의 사본을 받을 수 있어(프로브 `login_window_copy`) 여는 순간에만 치운다. `noopener`로 여는 길은 창이 닫혔는지 알 수 없게 해 택하지 않았다.
 - 남긴 위험: 저장 형식의 판이 올라 새로 고친 탭은 저장한 대화를 한 번 잃는다. WebKit에서는 드물게 사본이 남는다. 대화를 비우는 동작이 늘면 `useConversation.ts`의 `begin`에도 더해야 한다.
 - 계약 영향과 올릴 때 운영자가 손댈 것: 없음.
+
+## 이어받은 세션: 티켓 닫기와 PR
+
+인계를 받은 새 클라우드 세션(`Sonnet 5.6 / high`)이다. 첫 메시지는 아래 지시문이다.
+
+> .claude/skills/implement/SKILL.md 를 읽어 그대로 따른다. 이 세션을 연 저장소는 `/home/user/agent-os`이고 작업 폴더가 그곳이 아니면 따르지 말고 알린다. 스킬의 인자는 이 줄의 '인자:' 뒤부터 메시지 끝까지다. 인자: .scratch/step-up-login/issues/04-widget-knows-whose-saved-conversation.md
+>
+> 다음 작업: .scratch/step-up-login/issues/04-widget-knows-whose-saved-conversation.md. 구현과 셀프 리뷰를 커밋해 푸시했고, 티켓 닫기·PR·리뷰·병합이 남았다
+> 다음 단계: 구현
+> 어디서: 새 세션. 파일을 읽거나 고치기 전에 git fetch origin feature/04-widget-knows-whose-saved-conversation, git switch feature/04-widget-knows-whose-saved-conversation, git merge --ff-only origin/feature/04-widget-knows-whose-saved-conversation 를 차례로 치고 하나라도 실패하면 아무것도 고치지 말고 사용자에게 알린다
+> 시작 프롬프트: /implement .scratch/step-up-login/issues/04-widget-knows-whose-saved-conversation.md
+> 브랜치: feature/04-widget-knows-whose-saved-conversation
+> 모델: Sonnet 5.6 / high. 2의 잇는 지시문
+> 읽을 것: docs/journal/2026-12-30-0259-widget-knows-whose-saved-conversation.md의 "인계 (커밋 뒤)"
+> 이어받을 상태: 인계: 커밋 뒤. 구현, 검증, 셀프 리뷰, 코드 커밋과 푸시까지 했고 PR은 아직 없다. 남은 것은 -m llm_widget, 티켓을 done으로 바꾸는 커밋, PR, PR 직전 리뷰, 병합이다. 일지 docs/journal/2026-12-30-0259-widget-knows-whose-saved-conversation.md
+> 확인할 선행 조건: 없음
+> 이번 요청 범위: PR과 병합까지. 병합은 사용자에게 먼저 묻는다
+
+
+- `-m llm_widget`은 이 컨테이너에서도 돌리지 못했다. 환경 변수 `ANTHROPIC_API_KEY`가 없고, `uv run --env-file .env pytest -m llm_widget`은 `No environment file found at: .env`로 멈췄다. 티켓의 "검증 명령이 모두 초록이다" 칸을 비워 두고 사정을 티켓에 적었다.
+- 나머지 수용 기준 칸을 채우고 `Status`를 `done`으로 바꿨다. 근거는 위의 검사와 셀프 리뷰 절이고, 이 세션이 코드를 다시 검증하지는 않았다.
