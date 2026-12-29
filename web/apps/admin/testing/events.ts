@@ -24,6 +24,7 @@ export function started(
     previous_run: previous,
     requesting_account: "kim.dev",
     shortcuts: null,
+    taken_over_principal: null,
     ...extra,
   };
 }

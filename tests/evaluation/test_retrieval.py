@@ -156,9 +156,10 @@ def _search(*, ok: bool, rule: AppliedRule | None = "allow", tool: str = "search
         ([_search(ok=True)], False),
         ([], False),
         ([_search(ok=False, tool="get_document")], False),
-        # 서버까지 가지 않은 셋: 상한을 넘었거나 없는 이름, 규칙이 막음, 승인을 거부함
+        # 서버까지 가지 않은 넷: 상한을 넘었거나 없는 이름, 규칙이 막음, 로그인 요구, 승인을 거부함
         ([_search(ok=False, rule=None)], False),
         ([_search(ok=False, rule="deny")], False),
+        ([_search(ok=False, rule="require_login")], False),
         ([_denied(), _search(ok=False, rule="ask")], False),
         # 거부는 바로 다음 도구 호출 하나에만 걸린다
         ([_denied(), _search(ok=False, rule="ask", tool="get_document"), _search(ok=False)], True),

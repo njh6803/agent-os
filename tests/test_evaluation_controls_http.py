@@ -11,6 +11,7 @@ import json
 from collections.abc import AsyncIterator, Awaitable, Callable, Generator, Iterator
 from contextlib import contextmanager
 from dataclasses import replace
+from datetime import timedelta
 from pathlib import Path
 from typing import TypedDict
 from uuid import UUID
@@ -378,14 +379,14 @@ async def _to_retry(rig: Rig, client: AsyncClient) -> str:
     return evaluation_id
 
 
-async def _until_waiting_or_done(database: ScopedDatabase, request: asyncio.Task[Response]) -> None:
-    """보낸 요청이 데이터베이스의 잠금을 기다리거나 끝날 때까지 기다린다."""
+async def _until_waiting_or_done(database: ScopedDatabase, sent: asyncio.Task[object]) -> None:
+    """보낸 요청이나 worker의 일이 데이터베이스의 잠금을 기다리거나 끝날 때까지 기다린다."""
     waiting = (
         "SELECT count(*) FROM pg_stat_activity "
         f"WHERE datname = '{database.name}' AND wait_event_type = 'Lock'"
     )
     async with asyncio.timeout(10):
-        while not request.done() and await strings(database, waiting) == ["0"]:
+        while not sent.done() and await strings(database, waiting) == ["0"]:
             await asyncio.sleep(0.05)
 
 
@@ -447,6 +448,51 @@ async def test_이어_돌리기와_다시_돌리기가_먼저면_지우기는_40
     assert (await _act(client, evaluation_id, action))["state"] == "queued"
 
     assert _refusal(await requests[0], 409) == "끝났거나 중단된 평가만 지울 수 있다"
+
+
+async def test_중지는_읽는_사이에_바뀐_바퀴와_실행_계정을_덮지_않는다(
+    opened: tuple[Rig, AsyncClient], database: ScopedDatabase
+) -> None:
+    rig, client = opened
+    evaluation_id = await _start(client, await _new_set(client, 1))
+    await _force_state(rig, evaluation_id, "running")
+
+    with _live_worker(rig):
+        # 줄을 쥔 채 중지를 보내고, 그사이 평가가 한 바퀴를 더 돈 모양을 적는다
+        async with rig.evaluations.transaction() as work:
+            record = await work.lock_evaluation(UUID(evaluation_id))
+            assert record is not None
+            request = asyncio.create_task(client.post(f"/evaluations/{evaluation_id}/stop"))
+            await _until_waiting_or_done(database, request)
+            turned = replace(record, pass_number=2, last_run_by=SECOND_OPERATOR)
+            assert await work.replace_evaluation(turned, expected="running")
+        response = await request
+
+    assert response.status_code == 202, response.text
+    after = await _record(rig, evaluation_id)
+    assert (after.state, after.pass_number, after.last_run_by) == ("stopping", 2, SECOND_OPERATOR)
+
+
+async def test_worker가_집는_사이에_다시_줄에_선_평가의_실행_계정을_덮지_않는다(
+    opened: tuple[Rig, AsyncClient], database: ScopedDatabase
+) -> None:
+    rig, client = opened
+    evaluation_id = await _start(client, await _new_set(client, 1))
+    worker, _ = rig.worker(HookedModel(messages=_answers("90일")))
+
+    # 줄을 쥔 채 worker를 돌리고, 그사이 중지와 이어 돌리기가 모두 끝난 모양을 적는다
+    async with rig.evaluations.transaction() as work:
+        record = await work.lock_evaluation(UUID(evaluation_id))
+        assert record is not None
+        claim = asyncio.create_task(worker.run_next())
+        await _until_waiting_or_done(database, claim)
+        later = record.queued_at + timedelta(seconds=1)
+        requeued = replace(record, queued_at=later, last_run_by=SECOND_OPERATOR)
+        assert await work.replace_evaluation(requeued, expected="queued")
+
+    assert await claim is True
+    after = await _record(rig, evaluation_id)
+    assert (after.state, after.last_run_by) == ("finished", SECOND_OPERATOR)
 
 
 async def test_상태가_맞지_않으면_409이고_없는_평가는_404다(

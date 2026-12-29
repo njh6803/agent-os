@@ -10,14 +10,14 @@ expect_output = ["events6-False", "assert True is False"]
 
 [[mutation.edit]]
 file = "src/agent_os/evaluation/retrieval.py"
-old = '''event.rule not in (None, "deny")'''
-new = '''event.rule != "deny"'''
+old = '''event.rule not in (None, "deny", "require_login")'''
+new = '''event.rule not in ("deny", "require_login")'''
 
 [[mutation]]
 name = "승인 거부가 다음 호출 하나를 넘어 남는다"
 tests = ["tests/evaluation/test_retrieval.py"]
 expect = "red"
-expect_output = ["events9-True", "assert False is True"]
+expect_output = ["events10-True", "assert False is True"]
 
 [[mutation.edit]]
 file = "src/agent_os/evaluation/retrieval.py"
@@ -45,9 +45,9 @@ expect_output = ["At index 0 diff: frozenset() != {'b.docx'}"]
 
 [[mutation.edit]]
 file = "src/agent_os/evaluation/source_lines.py"
-old = '''        line = _plain(written)
+old = '''        line = plain(written)
 '''
-new = '''        line = re.sub(r"^\d+[.)]", "", _plain(written))
+new = '''        line = re.sub(r"^\d+[.)]", "", plain(written))
 '''
 
 [[mutation]]
@@ -58,8 +58,8 @@ expect_output = ["None-hit-CheckOutcome.FAILED", "is <CheckOutcome.FAILED"]
 
 [[mutation.edit]]
 file = "src/agent_os/evaluation/summary.py"
-old = '''read.search is not None and read.source == "hit"'''
-new = '''read.source == "hit"'''
+old = '''found[CheckKind.SEARCH] = _outcome(passed=read.search is not None)'''
+new = '''found[CheckKind.SEARCH] = _outcome(passed=True)'''
 
 [[mutation]]
 name = "돌지 않은 자리가 있어도 비율을 준다"

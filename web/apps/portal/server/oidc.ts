@@ -1,0 +1,129 @@
+// 회사의 로그인 서버(OpenID Connect)를 부르는 한 자리(portal-login 명세 "로그인 흐름", ADR 0059). `openid-client` 를
+// 감싸 처리기에는 갈 수 있다(`ok`), 응답하지 않는다(`unreachable`), 맞지 않는다(`mismatch`)만 낸다. 라이브러리가 던진 오류의
+// 글은 밖으로 내지 않는다. 발급자가 낸 값이 로그에 실리지 않게 하려는 것이다.
+//
+// - 설정 문서는 뜰 때 받지 않고 처음 쓸 때 받아, 항목의 이름이 아니라 발급자마다 기억한다. 받은 문서가 맞고 그것으로 인가 주소를
+//   지었을 때만 기억한다.
+// - 클라이언트 식별자와 범위는 기억하지 않고 부를 때마다 받는다. 문서에서 설정 객체를 새로 짓는다.
+// - https 만 부른다. `openid-client` 의 http 허용은 켜지 않는다.
+
+import * as client from "openid-client";
+
+/** 로그인 서버가 답하기를 기다리는 시간의 기본값. */
+export const DEFAULT_OIDC_TIMEOUT_MS = 5000;
+
+export interface LoginTarget {
+  readonly issuer: string;
+  readonly clientId: string;
+  readonly scopes: readonly string[];
+}
+
+/** 인가 주소와, 돌아온 요청이 이 브라우저가 시작한 것인지 확인할 때 쓰는 값 셋. */
+export interface Authorization {
+  readonly url: string;
+  readonly state: string;
+  readonly nonce: string;
+  readonly codeVerifier: string;
+}
+
+export type LoginBegin =
+  | { readonly kind: "ok"; readonly authorization: Authorization }
+  | { readonly kind: "unreachable" }
+  | { readonly kind: "mismatch" };
+
+export interface Oidc {
+  readonly beginLogin: (target: LoginTarget, redirectUri: string) => Promise<LoginBegin>;
+}
+
+export interface OidcOptions {
+  /** 로그인 서버의 답을 기다리는 시간. */
+  readonly timeoutMs?: number;
+  /** 로그인 서버를 부르는 `fetch`. 시험이 가짜를 끼운다. 주지 않으면 라이브러리의 것(전역 `fetch`)이다. */
+  readonly fetch?: client.CustomFetch;
+}
+
+/**
+ * 실패가 응답하지 않는 것인지 맞지 않는 답인지 원인 사슬에서 가른다. 5xx, 제한 시간, 연결 실패(`fetch` 가 코드 없이 던지는
+ * `TypeError`)는 응답하지 않는 것이고, 나머지(4xx, 다른 주소로 넘기라는 답, JSON 이 아닌 답)는 맞지 않는 답이다.
+ */
+function failureOf(error: unknown): "unreachable" | "mismatch" {
+  let cause = error;
+  while (cause instanceof Error || cause instanceof Response) {
+    if (cause instanceof Response) {
+      return cause.status >= 500 ? "unreachable" : "mismatch";
+    }
+    if (cause instanceof DOMException) {
+      return cause.name === "TimeoutError" || cause.name === "AbortError"
+        ? "unreachable"
+        : "mismatch";
+    }
+    if (cause instanceof TypeError && !("code" in cause)) {
+      return "unreachable";
+    }
+    cause = cause.cause;
+  }
+  return "mismatch";
+}
+
+export function createOidc(options: OidcOptions = {}): Oidc {
+  const { timeoutMs = DEFAULT_OIDC_TIMEOUT_MS, fetch: customFetch } = options;
+  /** 발급자의 글자 그대로를 열쇠로 하는 설정 문서. */
+  const documents = new Map<string, client.ServerMetadata>();
+
+  async function discover(target: LoginTarget): Promise<client.ServerMetadata> {
+    const configuration = await client.discovery(
+      new URL(target.issuer),
+      target.clientId,
+      undefined,
+      undefined,
+      {
+        timeout: timeoutMs / 1000,
+        ...(customFetch === undefined ? {} : { [client.customFetch]: customFetch }),
+      },
+    );
+    return configuration.serverMetadata();
+  }
+
+  async function authorizationFor(
+    metadata: client.ServerMetadata,
+    target: LoginTarget,
+    redirectUri: string,
+  ): Promise<Authorization> {
+    const configuration = new client.Configuration(metadata, target.clientId);
+    const codeVerifier = client.randomPKCECodeVerifier();
+    const state = client.randomState();
+    const nonce = client.randomNonce();
+    const url = client.buildAuthorizationUrl(configuration, {
+      redirect_uri: redirectUri,
+      scope: target.scopes.join(" "),
+      code_challenge: await client.calculatePKCECodeChallenge(codeVerifier),
+      code_challenge_method: "S256",
+      state,
+      nonce,
+    });
+    return { url: url.href, state, nonce, codeVerifier };
+  }
+
+  /** 문서를 받고 인가 주소를 짓는다. 라이브러리가 던지는 실패는 부르는 쪽이 가른다. */
+  async function begin(target: LoginTarget, redirectUri: string): Promise<LoginBegin> {
+    const metadata = documents.get(target.issuer) ?? (await discover(target));
+    // 라이브러리는 발급자를 URL 로 정규화해 견주어, 글자가 달라도 같은 URL(루트 주소의 끝 `/`, 호스트의 대소문자, 기본
+    // 포트)이면 받아들인다. 글자 하나까지 같은 것만 쓴다.
+    if (metadata.issuer !== target.issuer) {
+      return { kind: "mismatch" };
+    }
+    const authorization = await authorizationFor(metadata, target, redirectUri);
+    documents.set(target.issuer, metadata);
+    return { kind: "ok", authorization };
+  }
+
+  return {
+    beginLogin: async (target, redirectUri) => {
+      try {
+        return await begin(target, redirectUri);
+      } catch (error: unknown) {
+        return { kind: failureOf(error) };
+      }
+    },
+  };
+}

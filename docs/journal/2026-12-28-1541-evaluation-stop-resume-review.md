@@ -103,13 +103,41 @@ open-session을 부른다 2026-12-29T10:14:35Z
 
 ## 인계받은 세션: PR 반영과 병합
 
-첫 메시지는 위 인계 지시문 그대로였다. 그 뒤 사용자의 말은 더 없었다.
+첫 메시지는 위 인계 지시문 그대로였다. 그 뒤 사용자는 병합 뒤 새 세션을 열지 말라고만 말했다(아래 '다음').
 
 - `origin/dev`(#819까지 다섯 커밋)를 충돌 없이 합쳤다(`e6c724ba`). 겹치는 파일이 없었고 ADR 번호와 헌법 판도 겹치지 않았다.
 - PR 본문을 앞 세션이 써 둔 파일로 갱신하고 푸시했다. 앱의 PR 상태는 `MERGEABLE`이었다.
 - 둘째 회차(`e6c724ba`): CI가 모두 통과했다. 앞에서 빨갰던 `web`과 `visual`도 초록이었다. CodeRabbit은 시간당 한도로 리뷰하지 않았다(마지막으로 리뷰한 커밋은 `d07057d6`). claude-review는 지적 없음이고 Nit 하나(`start_evaluation`의 `except` 셋이 `_refusals()`와 겹친다)는 보류했다. 이유는 PR 코멘트에 남겼다.
 - 첫 회차에 보류한 "다시 돌리기의 조건부 쓰기에 바퀴 번호가 없음"은 13 병합 반영에서 `resume`과 `retry`가 평가의 줄을 잠그게 되어 닫혔다(`run_admin.py`의 `_locked`를 읽었다).
 - 로컬 모델 시험은 범위 밖이라 돌리지 않았다. 이 PR은 `adapters/`, `core`의 `loop`·`model`·`run`, `channel/`, `main.py`를 고치지 않았다.
+
+### 일지 커밋(`7ab08170`) 뒤의 봇 리뷰
+
+- CI는 모두 통과했다. claude-review는 Nit 하나(`pass_number or 1`, `rounds or 1`이 흩어져 있다)이고, 앞 회차에 이미 보류한 것이라 그대로 둔다.
+- CodeRabbit이 Major 하나를 냈다. 중지(`stop`)만 평가의 줄을 잠그지 않고 읽은 뒤 줄 전체를 다시 적었다. 조건이 상태뿐이라, 읽고 쓰는 사이에 평가가 한 바퀴를 더 돌면 바퀴 번호와 실행 계정이 옛 값으로 되돌아간다. 13 병합 반영에서 `resume`과 `retry`만 `_locked`로 바꾸고 `stop`을 남긴 것이다.
+  - 새 시험 `test_중지는_읽는_사이에_바뀐_바퀴와_실행_계정을_덮지_않는다`가 수정 전에 `('stopping', 1, None) == ('stopping', 2, 'editor.two')`로 빨갰다.
+  - `stop`이 `_locked`로 읽게 고치고, 쓰는 곳이 없어진 `_found`를 지웠다. 변이 표에 중지의 잠금을 빼는 변이를 더해 24개가 됐고, 손댄 변이 셋(이어 돌리기, 다시 돌리기, 중지의 잠금)을 돌려 모두 빨강이었다. 시험 파일 21개와 ruff, pyright, lint-imports가 통과했다.
+- 회고 후보로는 올리지 않는다. 리뷰가 제 몫을 해 잡은 버그다. 비슷해 보이는 `spec-uniqueness-check-without-concurrency-guard`(닫힘)는 명세를 쓸 때의 항목이라 다르다.
+
+#### 위 수정의 셀프 리뷰(기점 `7ab08170`, 커밋하지 않은 변경)
+
+두 축 모두 Critical·Major가 없었다.
+
+- 고친 것
+  - 두 축이 함께 짚은 것: worker의 `_claim`이 잠그지 않고 읽은 줄 전체를 `queued` 조건으로 다시 적었다. 읽고 쓰는 사이에 중지와 이어 돌리기가 모두 끝나면 실행 계정과 줄에 선 때가 옛 값으로 돌아간다. 잠근 줄이 읽은 줄과 다르면 줄을 다시 보게 고쳤다. 다시 줄에 선 평가가 새치기하지 않게 하려는 것이다. 새 시험과 변이 하나를 더했다.
+  - `run_admin.py` 모듈 독스트링과 `.claude/rules/evaluation.md`의 잠금 문장에 중지와 worker의 집기, 잠그는 까닭을 더했다.
+- 남긴 것
+  - 중지가 worker 잠금을 쥔 채 지우기의 줄 잠금을 기다릴 수 있다(명세 축 Minor). 같은 평가를 지우는 사이에 낡은 화면에서 중지를 누르고 그때 worker까지 뜨는 때뿐이라 보류한다.
+  - 잠금 뒤의 조건부 쓰기는 지지 않아 `_RACED` 갈래에 닿지 않는다(표준 축 Minor). 명세가 상태를 바꾸는 길을 모두 조건을 단 갱신으로 정해 두었고, 잠그지 않는 쓰기가 생길 때의 방어라 둔다.
+- 반영 뒤의 확인: 시험 파일 22개 통과, 중지와 worker 집기의 잠금을 빼는 변이 둘 다 빨강, ruff·pyright·lint-imports 통과. 변이 표는 25개가 됐다. 규칙 카나리아(`canary/evaluation_rule_layer.toml`)는 통과 4다. 전체 pytest는 이 커밋의 pre-commit이 본다.
+
+### dev의 06(#809) 병합 반영
+
+- 커밋 차례를 기다리는 사이에 06(도구·글귀 검사, 반복 횟수)이 dev에 병합됐다(`2ce9f0f4`). 위 수정은 커밋하기 전이라 잠시 치워 두고(stash), `origin/dev`를 합쳐 충돌을 푼 뒤 다시 얹었다. 그래서 병합 커밋 하나에 위 수정도 함께 담긴다.
+- 충돌은 양쪽이 같은 자리에 더한 것이라 둘 다 남겼다. 규칙 셋의 `paths`(검사 시험 파일과 중지 시험 파일), 카나리아 명세 셋의 질문, `summary.py` 머리 설명, `run_admin.py`의 import, `openapi.json`과 생성 타입의 요약 숫자(`phrase_check`와 `rerun_count`), 대기열 항목의 회차다.
+- `openapi.json`은 `tools/export_openapi.py`로, 생성 타입은 `generate:api-client`로 다시 만들었다.
+- 합친 뒤의 확인: ruff, pyright, lint-imports, 마크다운 표, 카나리아 모양, 대상 파일을 쓰는 변이 표 셋의 원문, 생성 타입 대조가 모두 통과했다. 합친 질문으로 다시 돌린 규칙 카나리아 셋(admin, evaluation, worker)은 각각 통과 4다. 전체 pytest는 병합 커밋의 pre-commit이 본다.
+- 병합 커밋의 첫 시도는 pre-commit과 commit-msg가 모두 통과한 뒤 git의 내부 오류 `BUG: commit-reach.c:83: bad generation skip`(git 2.32.0.windows.2, 종료 3)으로 죽어 커밋이 만들어지지 않았다. 공용 `.git`의 `commit-graph`가 pre-commit이 도는 중에(00:30) 다시 쓰였고, 뒤에 `git commit-graph verify`와 `git merge-base --independent HEAD MERGE_HEAD`는 통과했다. 직전 `fetch`가 띄운 백그라운드 gc와 겹친 것으로 본다(어림). 다시 칠 때는 `git -c core.commitGraph=false -c gc.auto=0`을 붙였다.
 
 ## 회고
 
@@ -120,7 +148,7 @@ open-session을 부른다 2026-12-29T10:14:35Z
 1. 모델 콜백 안에서 단언한 시험이 단언이 틀려도 초록일 수 있었다. 사건은 CodeRabbit의 PR 첫 회차 지적이다. 층은 시험 도우미가 콜백의 예외를 다시 던지는 것이다. 더하는 것이라 다섯 번째까지 회차를 센다. 새 항목 `model-callback-assert-swallowed-by-worker`, 1회차. 지금 `tests/test_evaluation_controls_http.py`의 콜백은 모두 결과를 목록에 담고 콜백 밖에서 본다(읽었다).
 2. 관리 화면 사진 `organisms-backuplist--loading`(폭 320px)이 `d07057d6`의 `visual` 잡에서 543픽셀 달라 한 번 빨갰다(실행 52432847997). 새 항목 `admin-backuplist-loading-photo-flake`, 0414의 4회차.
 3. 위젯 관리 화면의 `LoginServerPage.save.test.tsx` 355행(`document.activeElement` 단언)이 같은 실행의 `web` 잡에서 한 번 빨갰다(5415개 중 1개). `waitFor` 바로 뒤에 포커스를 읽는 같은 모양이라 `focus-assert-races-effect-in-site-page-test`, 2회차.
-4. 티켓 PR 병합에 `next-session/merge.md`를 통째로 읽었다(약 2.3만 자). `merge-md-read-whole-for-ticket-merge`, 28회차. 세션 `chore/merge-md-split-release-path`가 이 파일을 나누는 중이다.
+4. 티켓 PR 병합에 `next-session/merge.md`를 통째로 읽었다(약 2.3만 자). `merge-md-read-whole-for-ticket-merge`, 28회차(dev를 합치며 dev 쪽의 28·29회차 뒤인 30회차로 옮겨 적었다). 세션 `chore/merge-md-split-release-path`가 이 파일을 나누는 중이다.
 
 기각:
 
@@ -134,6 +162,5 @@ open-session을 부른다 2026-12-29T10:14:35Z
 
 ## 다음
 
-- answer-eval 09(미리 승인한 도구): 08이 병합되어 막힌 것이 풀린다. `/implement .scratch/answer-eval/issues/09-pre-approved-tools.md`, 새 세션.
-- 06(도구·구절 검사)은 PR #809가 맡고 있다. 그 PR은 `run_admin.py`, `openapi.json`, 규칙 파일이 이 PR과 겹쳐 나중에 병합하는 쪽에서 충돌을 푼다.
-- 10은 06과 08이 모두 병합되어야 풀린다.
+- answer-eval 09(미리 승인한 도구): 08이 병합되면 막힌 것이 풀린다. `/implement .scratch/answer-eval/issues/09-pre-approved-tools.md`, 새 세션에서 한다. 사용자가 병합 뒤 새 세션을 열지 말라고 해서 이 세션은 지시문만 남기고 열지 않는다.
+- 10은 06(#809, 병합됨)과 08이 모두 병합되어야 풀린다.

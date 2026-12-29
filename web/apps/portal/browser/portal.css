@@ -359,6 +359,13 @@
   gap: var(--spacing-2);
 }
 
+/* 들르는 페이지의 갈래 하나. 까닭 상자와 "다시 시도" 단추를 띄운다. 숨긴 갈래는 끝의 `[hidden]` 이 이긴다. */
+[data-start] {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-3);
+}
+
 /* 단추. 디자인 시스템 Button 의 보조 모양을 옮겼다. 링크(`a`)와 단추(`button`)가 같은 모양을 쓴다. */
 .pp-button {
   box-sizing: border-box;

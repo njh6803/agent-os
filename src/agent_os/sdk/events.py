@@ -58,8 +58,12 @@ class BaseEvent(BaseModel):
 # 오는 것은 채널이 지킨다. 필드 이름이 principal 이 아닌 것은 그것이 실행을 요청한 신원이고 이것은
 # 운영자가 로그인한 계정이라 둘이 따로 남아서다. 런타임만 채운다 — 에이전트가 채워 yield 하면 그
 # 실행은 런타임의 run_failed 로 끝난다.
+#
+# taken_over_principal 은 로그인하기 전의 대화를 넘겨받은 대화에서 넘겨받기 전의 주체이고
+# 없음(None)은 넘겨받지 않은 대화의 실행이다(ADR 0060). 기본값과 형식 번호와 패턴을 걸지 않는 근거는
+# requesting_account 와 같다. 런타임만 채운다.
 class RunStarted(BaseEvent):
-    """실행이 시작됐다. 에이전트·요청·주체와 앞 실행·바로가기·요청한 계정(없으면 null)을 든다."""
+    """실행이 시작됐다. 에이전트·요청·주체·앞 실행·바로가기·요청한 계정·로그인 전 주체를 든다."""
 
     type: Literal["run_started"] = "run_started"
     agent: AgentName
@@ -68,6 +72,7 @@ class RunStarted(BaseEvent):
     previous_run: RunId | None = None
     shortcuts: Mapping[AgentName, RunId] | None = None
     requesting_account: str | None = None
+    taken_over_principal: Principal | None = None
 
 
 class ToolCall(BaseModel):
@@ -100,12 +105,13 @@ class LlmCalled(BaseEvent):
     tool_calls: tuple[ToolCall, ...] = ()
 
 
-# 적용 규칙의 값 다섯(ADR 0044). 도구 호출 하나를 막을지, 멈출지, 그냥 부를지를 정한 규칙의 출처이고
-# 용어집 "적용 규칙"의 다섯과 하나씩 맞는다. deny·ask·allow 는 운영자만, requires_approval 은 저자만
-# 적을 수 있어 값이 이미 주체를 말하므로 이름에 주체를 붙이지 않는다. default 는 적힌 규칙이 없어
-# 그래서 묻는 경우다. 닫힌 목록이고 값을 늘리는 것은 계약의 가산 변경이다. 별칭 이름이 계약의
-# 컴포넌트 이름이 된다.
-type AppliedRule = Literal["deny", "requires_approval", "ask", "allow", "default"]
+# 적용 규칙의 값 여섯(ADR 0044, ADR 0060). 도구 호출 하나를 막을지, 멈출지, 그냥 부를지를 정한
+# 규칙의 출처다(용어집 "적용 규칙"). deny·require_login·ask·allow 는 운영자의 것이고
+# requires_approval 은 저자의 것이라 값이 이미 주체를 말하므로 이름에 주체를 붙이지 않는다.
+# require_login 은 로그인 확인 표시가 없어 부르지 않은 호출이다. default 는 적힌 규칙이 없어 그래서
+# 묻는 경우다. 닫힌 목록이고 값을 늘리는 것은 계약의 가산 변경이다. 별칭 이름이 계약의 컴포넌트
+# 이름이 된다.
+type AppliedRule = Literal["deny", "require_login", "requires_approval", "ask", "allow", "default"]
 
 
 # rule 은 그 호출을 정한 적용 규칙이고 없음(None)은 규칙이 기록되지 않은 호출이다. server 는 멈춘
@@ -173,7 +179,7 @@ class RunFinished(BaseEvent):
     output: str
 
 
-# 실패 원인의 값 아홉(ADR 0031). 실패한 실행이 왜 실패했는지를 실패가 생긴 자리로 가른 종류이고
+# 실패 원인의 값 열(ADR 0031). 실패한 실행이 왜 실패했는지를 실패가 생긴 자리로 가른 종류이고
 # 실패의 내용(`RunFailed.error`)이 아니다. 닫힌 목록이고 값을 늘리는 것은 계약의 가산 변경이다.
 # 값마다의 뜻은 ADR 0031 의 이력에 있다. 이벤트와 최종 사용자 실패 항목이 이 값 집합 하나를 나눠
 # 쓴다 — 두 곳에 같은 열거를 따로 두면 언젠가 어긋난다. 별칭 이름이 계약의 컴포넌트 이름이 된다.
@@ -186,6 +192,7 @@ type FailureCause = Literal[
     "loop_limit",
     "resume_mismatch",
     "agent_code",
+    "login_required",
     "other",
 ]
 

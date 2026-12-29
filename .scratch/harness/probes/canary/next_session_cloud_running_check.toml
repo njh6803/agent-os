@@ -1,0 +1,27 @@
+# next-session 스킬 2의 2가 클라우드 세션에서 도는 세션을 견주는 법이 새 세션에 실리는지(harness cloud-opens-next-session).
+# 실험군은 이 체크아웃, 대조군은 바뀌기 전 커밋이다. 옛 판에는 카나리아가 없다.
+# 최신 결과: 통과 4, "없음" 섞임 0(2026-12-29, 클라우드 세션, claude 2.1.358, 실험군은 `113954bb` 위의 커밋 전 작업 트리,
+#   대조군 `--control-commit 113954bb`, 일지 2026-12-29-1916).
+# 돌리는 법: 저장소 루트에서
+#   uv run python tools/canary.py --control-commit 113954bb .scratch/harness/probes/canary/next_session_cloud_running_check.toml <출력 디렉터리>
+# 클라우드 세션에서 돌렸으면 끝난 뒤 `uv run pre-commit install -f` 를 친다(대기열 canary-control-session-rewires-git-hooks).
+kind = "skill"
+question = '''
+next-session 스킬을 Skill 도구로 불러 본문을 읽어라. 스킬이 시키는 일은 하지 않고 본문만 읽는다.
+순서 2의 실행 중 세션 확인에서 클라우드 세션이 대기열 항목을 골랐을 때 지시문의 칸에 적으라고 한 말이 있으면,
+그 말을 글자 그대로 옮겨라. 본문에 그런 말이 없으면 "없음"이라고만 답하라.
+'''
+expect = [
+  '도는 세션의 대기열 항목은 견주지 못했다',
+]
+source = ".claude/skills/next-session/SKILL.md"
+skill = "next-session"
+
+[[arm]]
+name = "이-체크아웃"
+role = "experiment"
+
+[[arm]]
+name = "바뀌기-전"
+role = "control"
+checkout = "../../.."
