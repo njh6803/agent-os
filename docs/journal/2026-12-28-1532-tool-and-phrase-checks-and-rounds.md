@@ -209,6 +209,29 @@ open-session을 부른다 2026-12-28T19:53:31Z
   - Minor(`tool_phrase_mutations.toml`의 대소문자 변이 표지가 시험 ID다): 고쳤다. 실패 출력의 인자 줄 `answer = 'VPN 을 쓴다'`를 표지로 골랐고 `tools/mutate.py ... 2`와 `... 7`이 "기대대로"였다(2026-12-29, 출력). 먼저 `-vv`의 실제 결과 줄(`+ PhraseCheckResult(…)`)을 골랐다가 `tools/mutate.py --staged`가 호출 한 토막 꼴이라며 거절해(대기열 579) 바꿨다.
 - 차례를 받고 `origin/dev`(`f57c0424`)를 새로 받아 합쳤다. 겹친 것은 아직 커밋하지 않은 대기열 한 줄(`merge-md-read-whole-for-ticket-merge`의 승인 줄)뿐이었다. dev가 26회차를 먼저 적어, 그 줄을 되돌리고 합친 뒤 이 세션의 것을 27회차로 다시 적었다. 충돌은 나지 않았다.
 - 리뷰 반영의 첫 커밋은 pre-commit의 pytest에서 `tests/tools/test_rerun_runner.py::test_다른_판의_확인을_쥐고_돌던_동안에도_첫_인계에서_멈춘다` 하나가 실패해 막혔다(10994 통과, 1 실패). 그 시험 파일만 돌리면 63개가 모두 통과했다. 대기열 `rerun-runner-handoff-stop-test-flaky` 2회차로 적고 한 번 더 시도했다.
+- 두 번째 커밋 `672af877`이 통과했다(pre-commit 802.89초). 그 앞의 `c9dc66ce`는 `origin/dev` 병합이다. **아직 푸시하지 않았다.** 중재 세션(`local_617377f8-ccf1-44d9-96f4-1f02ffebb2a0`)에는 슬롯을 반납했다.
+
+### 인계 (커밋 뒤)
+
+컨텍스트가 인계 문턱을 넘어 커밋 뒤 경계에서 넘긴다. 이 세션의 지금 제목은 `feature/06-tool-and-phrase-checks-and-rounds`다. 이 세션이 받은 사용자 메시지는 세션을 연 지시문 하나뿐이고, 번복은 변이 표지를 `-vv`의 결과 줄에서 인자 줄로 바꾼 것 하나다.
+
+남은 단계:
+
+1. PR 본문을 푸시 전에 고친다(`gh pr edit 809 --body-file <파일>`). 고친 초안은 `C:\Users\User\AppData\Local\Temp\claude\s\875716799247\scratchpad\pr-809-body.md`이고, 그 안의 커밋 ID `4ea33e20`을 새 것으로 맞춘다. 파일이 없으면 지금 본문을 읽어 "남긴 위험"의 겹침 검사 줄을 고쳤다로, "변경된 영역"의 docs 줄을 `CONTEXT.md`·일지·대기열로 바꾼다.
+2. `git push`, `@coderabbitai review` 코멘트, `tools/wait_ci.py 809`를 백그라운드로. 둘째 회차 지적은 Critical·Major만 고치고 나머지는 PR 코멘트에 보류 이유를 남긴다. CI의 `python` 잡이 또 25분을 넘기면 [PR #807](https://github.com/njh6803/agent-os/pull/807)의 병합 여부를 본다.
+3. `merge.md`대로 병합한다(워크트리라 `--delete-branch` 없이). 그 뒤 next-session으로 다음 작업을 정한다.
+4. 이 일지의 마지막 줄들은 커밋하지 않은 채다. 다음 커밋에 싣는다.
+
+open-session을 부른다 2026-12-29T03:33:54Z
+
+## 병합을 이어받은 세션 (2026-12-29)
+
+사용자 프롬프트는 `implement` 스킬을 읽으라는 첫 줄과 인계 지시문 하나다. 지시문의 "다음 단계"는 PR 반영·병합이고 "이어받을 상태"는 위 "인계 (커밋 뒤)"의 남은 단계와 같다.
+
+- PR 본문의 커밋 ID를 `672af877`로 고친 뒤 푸시했고 `@coderabbitai review`를 남겼다.
+- CI가 모두 통과했다(`tools/wait_ci.py 809`의 끝 줄 "끝: 모두 통과. CodeRabbit: Finished"). 앞 헤드에서 25분 제한에 걸렸던 파이썬 시험은 [PR #807](https://github.com/njh6803/agent-os/pull/807)이 나눈 `python`과 `python-tools-widget-admin`이 모두 SUCCESS였다.
+- 둘째 회차는 지적이 없었다. claude-review 코멘트는 "지적 없음"이고, CodeRabbit은 `672af877`까지 리뷰했으며 새 인라인 코멘트가 없었다(`gh api repos/njh6803/agent-os/pulls/809/reviews`와 `.../pulls/809/comments`의 출력).
+- 이 일지만 실은 커밋을 푸시하고 검사가 끝나면 병합한다.
 
 ## 회고
 
