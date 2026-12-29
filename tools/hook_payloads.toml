@@ -1029,6 +1029,21 @@ note = "문턱 위 세션이 gh api 로 pulls 를 읽기만 한다(GET) — 경�
 env = { TEMP = "${EMPTY_TEMP}", TMP = "${EMPTY_TEMP}", TMPDIR = "${EMPTY_TEMP}" }
 payload = { session_id = "handoff-case-api-get", transcript_path = "${OVER_HANDOFF_TRANSCRIPT}", cwd = "${ROOT}", permission_mode = "default", effort = { level = "medium" }, hook_event_name = "PostToolUse", tool_name = "Bash", tool_input = { command = "gh api repos/o/r/pulls", description = "List pull requests" }, tool_response = { stdout = "[]", stderr = "", interrupted = false, isImage = false, noOutputExpected = false }, tool_use_id = "toolu_handoff_api_get", duration_ms = 120 }
 
+[[case]]
+hook = "hook_handoff.py"
+expect = "context"
+note = "문턱 위 클라우드 세션의 커밋 — PC 와 같은 인계 문장(harness 티켓 cloud-session-hands-off). 위 '문턱 위 세션의 커밋' 의 실제 입력에서 환경, 세션 ID, tool_use_id, permission_mode 를 바꾸고 gitOperation 을 빼 지었다"
+contains = ["`커밋 뒤`", "인계의 계기", "handoff.md"]
+env = { CLAUDE_CODE_REMOTE = "true", TEMP = "${EMPTY_TEMP}", TMP = "${EMPTY_TEMP}", TMPDIR = "${EMPTY_TEMP}" }
+payload = { session_id = "handoff-case-cloud", transcript_path = "${OVER_HANDOFF_TRANSCRIPT}", cwd = "${ROOT}", permission_mode = "auto", effort = { level = "medium" }, hook_event_name = "PostToolUse", tool_name = "Bash", tool_input = { command = "git -C ${MAIN_REPO} -c user.name=p -c user.email=p@localhost commit --allow-empty -m probe", description = "Create empty probe commit" }, tool_response = { stdout = "[main 5d4aa98] probe", stderr = "", interrupted = false, isImage = false, noOutputExpected = false }, tool_use_id = "toolu_handoff_cloud", duration_ms = 120 }
+
+[[case]]
+hook = "hook_handoff.py"
+expect = "silent"
+note = "문턱 위 클라우드 세션이 셀프 리뷰를 불렀다 — 커밋하지 않은 변경은 새 컨테이너에 가지 않아 침묵(재구성)"
+env = { CLAUDE_CODE_REMOTE = "true", TEMP = "${EMPTY_TEMP}", TMP = "${EMPTY_TEMP}", TMPDIR = "${EMPTY_TEMP}" }
+payload = { session_id = "handoff-case-cloud-review", transcript_path = "${OVER_HANDOFF_TRANSCRIPT}", cwd = "${ROOT}", permission_mode = "auto", effort = { level = "medium" }, hook_event_name = "PostToolUse", tool_name = "Skill", tool_input = { skill = "code-review" }, tool_response = { success = true, commandName = "code-review" }, tool_use_id = "toolu_handoff_cloud_review", duration_ms = 5 }
+
 # --- hook_handoff_notice (Stop) ---
 # 페이로드는 위와 같은 세션의 탐침 훅이 저장한 Stop 입력이다. 세션 ID 를 위 사례와 달리 둬 위의 인계 표지에 걸리지 않게 한다.
 [[case]]
@@ -1045,6 +1060,14 @@ expect = "silent"
 note = "문턱 아래 세션의 턴 끝"
 env = { TEMP = "${EMPTY_TEMP}", TMP = "${EMPTY_TEMP}", TMPDIR = "${EMPTY_TEMP}" }
 payload = { session_id = "notice-case-under", transcript_path = "${UNDER_HANDOFF_TRANSCRIPT}", cwd = "${ROOT}", permission_mode = "default", effort = { level = "medium" }, hook_event_name = "Stop", stop_hook_active = false, last_assistant_message = "알림 없음" }
+
+[[case]]
+hook = "hook_handoff_notice.py"
+expect = "notice"
+note = "문턱 위 클라우드 세션의 턴 끝 — 클라우드의 경계 둘을 적은 알림"
+contains = ["커밋 뒤, PR 연 뒤", "새 클라우드 세션", "한 번만 낸다"]
+env = { CLAUDE_CODE_REMOTE = "true", TEMP = "${EMPTY_TEMP}", TMP = "${EMPTY_TEMP}", TMPDIR = "${EMPTY_TEMP}" }
+payload = { session_id = "notice-case-cloud", transcript_path = "${OVER_HANDOFF_TRANSCRIPT}", cwd = "${ROOT}", permission_mode = "auto", effort = { level = "medium" }, hook_event_name = "Stop", stop_hook_active = false, last_assistant_message = "알림 없음" }
 
 # --- hook_push_behind_main (PreToolUse Bash|PowerShell) ---
 # 둘 다 origin 이 임시 bare 저장소라 네트워크와 이 저장소의 브랜치에 기대지 않는다. 침묵은 같은 뒤처진 저장소에서
