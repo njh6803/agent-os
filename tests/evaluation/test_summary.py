@@ -10,11 +10,13 @@ import pytest
 
 from agent_os.evaluation.content import EvaluationItem, ExpectedEvidence, ReadingRule
 from agent_os.evaluation.reading import AttemptReading, SourceOutcome
+from agent_os.evaluation.slots import Slot
 from agent_os.evaluation.store import StoredAttempt
 from agent_os.evaluation.summary import (
     CheckOutcome,
     SearchCountRow,
     check_outcome,
+    remaining_seconds,
     search_count_rows,
     summarize,
 )
@@ -118,3 +120,17 @@ def test_줄이_열을_넘으면_마지막을_10회_이상으로_묶는다() -> 
 
 def test_답이_있는_실행이_없으면_줄이_없다() -> None:
     assert search_count_rows([]) == ()
+
+
+def test_남은_때는_판정만_남은_자리를_판정에_걸린_시간으로_센다() -> None:
+    done = replace(
+        _answered(AttemptReading(search=1, found=1, source="hit")),
+        duration_ms=8_000,
+        judge_duration_ms=2_000,
+    )
+    run = Slot(ITEM, 1)
+    verdict_only = Slot(ITEM, 1, judge_only=done)
+
+    # 실행 자리 하나(실행과 판정 10초)와 판정만 남은 자리 둘(2초씩)
+    assert remaining_seconds([run, verdict_only, verdict_only], [done] * 3) == 14
+    assert remaining_seconds([run], [done] * 2) is None
