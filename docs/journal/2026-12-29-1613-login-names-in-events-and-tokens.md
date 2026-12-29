@@ -162,6 +162,12 @@ vllm serve openai/gpt-oss-20b --host 0.0.0.0 --port 8001 --enable-auto-tool-choi
 - 띄우기 전과 끝난 뒤에 Runpod의 파드 목록은 0개였다(Runpod 플러그인의 `list-pods`로 봤다).
 - `-m llm`은 PR 817과 이 브랜치를 합친 코드로 돌린 기록이 없다. 앞의 통과 기록(`f7e83e58`)으로 충분하다고 클라우드 세션이 판단했고, 지시문이 그 판단을 옮겼다.
 
+## 인계 (커밋 뒤)
+
+PC의 세션(제목 `feature/01-login-names-in-events-and-tokens`)이 커밋 `57384a37` 뒤에 컨텍스트 문턱을 넘어 넘긴다. 푸시와 병합은 새 세션이 한다. 로컬 모델 시험 기록은 PR 818 코멘트에도 남겼다.
+
+open-session을 부른다 2026-12-29T12:10Z
+
 ## 회고 (PC에서 병합을 마치며)
 
 후보 2, 승인 1, 기각 1, 넘김 0.
