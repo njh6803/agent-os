@@ -12,6 +12,7 @@ import re
 import signal
 import subprocess
 import sys
+import threading
 from collections.abc import Generator
 from contextlib import contextmanager
 from pathlib import Path
@@ -19,7 +20,7 @@ from pathlib import Path
 import anyio
 import pytest
 from httpx import AsyncClient
-from tests.adapters.fake_model_server import FakeModelServer, completion
+from tests.adapters.fake_model_server import FakeModelServer, Received, Reply, completion
 from tests.backup_tools import wait_until
 from tests.evaluation_support import AUTHORIZATION, READING, Rig, item, rig_and_client
 from tests.fake_doc_search import serving
@@ -36,8 +37,6 @@ PARENTAL = ("parental-leave.docx", "자녀 1명당 최대 1년까지")
 # 첫 worker가 이 응답을 기다리는 동안 죽는다. 시험이 기다리는 시간이 아니라 끝나지 않게 하는 값이다
 NEVER_IN_TEST_SECONDS = 60.0
 STARTUP_SECONDS = 60.0
-# 그 응답을 기다리는 동안 중지 요청이 들어갈 만큼 늦춘다
-SLOW_SECONDS = 5.0
 
 
 def _environment(database_url: str | None) -> dict[str, str]:
@@ -222,9 +221,16 @@ async def test_도는_중에_죽인_worker를_다시_띄운_뒤_중지하고_이
     monkeypatch.setenv("DOC_SEARCH_AUTHORIZATION", AUTHORIZATION)
     search_folder = tmp_path / "doc-search"
     search_folder.mkdir()
+    stop_requested = threading.Event()
+
+    def held_until_stop(_: Received) -> Reply:
+        # 둘째 자리의 답은 중지 요청이 들어간 뒤에 보낸다. 상한은 시험이 실패해도 끝나게 하는 값이다
+        stop_requested.wait(STARTUP_SECONDS)
+        return completion(content=ANSWER)
+
     script = (
         completion(content="늦은 답", delay_seconds=NEVER_IN_TEST_SECONDS),
-        completion(content=ANSWER, delay_seconds=SLOW_SECONDS),
+        held_until_stop,
         completion(content=ANSWER),
     )
     with (
@@ -248,6 +254,7 @@ async def test_도는_중에_죽인_worker를_다시_띄운_뒤_중지하고_이
                 assert asked, second_log.read_text(encoding="utf-8", errors="replace")
                 stopped = await client.post(f"/evaluations/{evaluation_id}/stop")
                 assert (stopped.status_code, stopped.json()["state"]) == (202, "stopping")
+                stop_requested.set()
                 detail = await _reaching(client, evaluation_id, "interrupted")
                 assert (detail["interruption"], detail["finished_count"]) == ("stopped", 2)
 

@@ -50,3 +50,12 @@ base `870d23f6`, 고친 파일 19개, 커밋 0개, 미추적 3개. 표준 축은
 - 둘째 몫 앞에 `origin/dev`(`8311840f`)를 fast-forward로 가져왔다. 새 커밋 셋(admin-login 15, deploy-package 티켓, cloud-session 커밋 전 검사)이 고친 파일은 이 브랜치의 파일과 겹치지 않았다.
 - 둘째 몫: 변이 21개가 모두 기대대로 빨강이었다. 변이마다 실패 출력을 스크래치패드에 받아 표지(`expect_output`)를 골랐고, `--check`와 표지를 넣은 다시 실행(21개 모두 기대대로)이 지났다. 빈 도구 실패 시험은 `assert … == 0` 한 줄이라 표지로 고를 문구가 없어 `(retry_runs, state) == (0, "finished")`로 바꿨다. 고친 기존 시험 셋의 파일은 170 passed였다. 그 뒤 `ruff check`, `ruff format --check`, `pyright`가 초록이었다.
 - 커밋 전 겹침 검사(`sibling_overlap.py`)가 고친 규칙 파일 다섯의 카나리아 명세를 손대지 않았다고 알렸다. 옛 명세의 기대 구절 가운데 이 브랜치가 바꾼 문장은 없었다. 파일마다 answer-eval의 기존 명세 하나에 새 문장의 물음을 더하고(`admin_rule_evaluation_run_routes`, `evaluation_rule_layer`, `worker_rule`, `http_rule_evaluation_permission`, `adapters_rule_evaluation_store`) 다섯 모두 돌려 통과 4였다(claude 2.1.325). 같은 규칙을 원천으로 든 다른 명세는 고치지 않은 문장을 물어 돌리지 않았다. 06번과 13번 워크트리가 `run_admin.py`와 규칙 파일들을 함께 고치고 있어 나중에 병합하는 쪽이 충돌을 푼다.
+- 커밋 `a59b71b4`가 pre-commit을 모두 지났다(web-verify와 pytest 포함, 검사 묶음 735초 안팎). 이어서 관리 화면 e2e(`pnpm -C web/apps/admin exec playwright test`)가 21개 통과였다(1.7분).
+
+## PR 직전 리뷰
+
+`coderabbit-review`(CodeRabbit CLI 0.7.5, `--committed --base origin/dev`, 커밋 `a59b71b4`, `Seat: not assigned`)가 끝까지 돌아 지적 둘을 냈다.
+
+- 고친 것(Minor): `tests/worker/test_worker_process.py`의 "죽인 worker를 다시 띄운 뒤 중지하고 이어 돌린다"가 둘째 모델 응답을 5초 늦춰 그 사이에 중지 요청을 넣었다. 요청이 5초 안에 처리되지 않으면 둘째 자리가 끝나 간헐적으로 빨개질 수 있었다. 둘째 응답을 `threading.Event`를 기다리는 함수로 바꾸고 `stopping`을 확인한 뒤 연다. 고친 뒤 `tests/worker/test_worker_process.py`가 4 passed(175.98초)였고, 고친 파일의 `ruff check`, `ruff format --check`, `pyright`는 초록이었다.
+- 오탐(Major로 냄): `slots.py`가 `pass_number`가 빈 실패 시도를 다시 돌리기에서 빠뜨릴 수 있다는 지적이다. 시작은 1을, 이어 돌리기와 다시 돌리기는 정수를 적고 시도는 평가의 값을 복사한다. 시작과 시도 생성이 이 값을 적기 시작한 것은 티켓 02의 커밋부터라 빈 값을 쓰는 길이 없다(서브에이전트가 코드와 커밋을 읽었다).
+- 둘째 커밋 앞에 `origin/dev`(`f57c0424`)를 병합했다. 이 브랜치에 이미 커밋이 있어 fast-forward는 되지 않았다. 새 커밋 셋(portal-login 02, answer-eval 05, standalone-llm-widget-check)이 고친 파일은 이 브랜치의 파일과 겹치지 않았다.
