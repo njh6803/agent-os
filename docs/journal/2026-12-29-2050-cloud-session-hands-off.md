@@ -105,6 +105,8 @@ High 0, Medium 0. 기준 아래로 적은 둘은 고쳤다.
 
 만료할 항목은 없었다.
 
+PR #818이 병합돼 미뤄 둔 회차를 더했다. `canary-control-session-rewires-git-hooks`에 앞 일지의 3회차와 이 일지의 4회차다.
+
 ## 다음
 
 이 브랜치는 `PR 연 뒤`에 새 클라우드 세션으로 넘긴다. 이어받은 세션이 할 일이다.
@@ -113,5 +115,4 @@ High 0, Medium 0. 기준 아래로 적은 둘은 고쳤다.
 - 먼저 티켓의 남은 수용 기준을 본다. 첫 턴의 `git rev-parse HEAD`가 원격 브랜치의 끝(`git ls-remote origin refs/heads/chore/cloud-session-hands-off`)과 같은지, 인자 없는 `get_session`의 `outcomes`와 시스템 지시의 푸시할 브랜치가 이 브랜치인지다. 본 것을 여기 적는다. `source_revision`과 `outcome_branch`에 같은 브랜치를 주는 조합은 처음 열어 본다.
 - 맞으면 티켓을 `done`으로 닫아 커밋하고 푸시한다. 그 전에는 CI의 티켓 검사가 빨갛다.
 - `merge.md` 2(봇 회차)부터 잇는다. CodeRabbit 요청 코멘트는 넘긴 세션이 달지 않았다.
-- PR #818이 병합되면 대기열 `canary-control-session-rewires-git-hooks`에 회차를 더한다. 이번에도 카나리아 뒤에 git 훅을 손으로 되돌렸다.
 - 사용자가 답하지 않은 질문: 사용자의 PC에서 닫힌 PR 목록을 읽기만 하는 명령을 돌려 볼지(급하지 않다). 넘긴 세션은 사용자의 PC에 붙어 있었고 새 세션은 붙어 있지 않다.
