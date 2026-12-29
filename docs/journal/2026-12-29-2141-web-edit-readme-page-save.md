@@ -112,6 +112,49 @@ PR #836(`dev`행)을 열었다(`gh api`가 돌려준 번호). 컨텍스트가 �
 
 클라우드에서 바꿔 쓰는 도구는 위 "인계 (커밋 뒤)"에 있다. `gh api`로 지은 `pr.json`은 PR이 열린 지금 `state`가 `OPEN`으로 나올 것으로 본다(돌려 보지 않았다).
 
+## 이어받은 세션 (봇 회차, 병합, 올리기)
+
+첫 메시지의 지시문 원문이다. 사람이 이 대화에 직접 친 말이 아니다.
+
+```
+다음 작업: .scratch/design-reverse-sync/issues/13-web-edit-readme-page-save.md. 디자인 시스템 README 웹 저장 들이기의 남은 단계(PR #836의 반영과 병합, 그 뒤 올리기)
+다음 단계: PR 반영·병합
+어디서: 새 세션. 파일을 읽거나 고치기 전에 git fetch origin feature/13-web-edit-readme-page-save, git switch feature/13-web-edit-readme-page-save, git merge --ff-only origin/feature/13-web-edit-readme-page-save를 차례로 치고 하나라도 실패하면 아무것도 고치지 말고 사용자에게 알린다
+시작 프롬프트: /sync-design-system
+브랜치: feature/13-web-edit-readme-page-save
+모델: Sonnet 5.6 / high. 2의 잇는 지시문
+읽을 것: docs/journal/2026-12-29-2141-web-edit-readme-page-save.md의 "인계 (PR 연 뒤)"
+이어받을 상태: 인계: PR 연 뒤. PR #836(dev행)을 열었고 봇 회차는 시작 전이다(.claude/skills/next-session/merge.md 2부터, 첫 @coderabbitai review 코멘트도 아직 없다). 병합은 사용자에게 먼저 묻는다. 병합했거나 더 못 가면 처음 지시한 세션 session_01Jrpw5aFJLN1R5LfNwfz8wp에 send_message로 짧게 알린다. 그 세션은 이 들이기의 병합을 기다린다. 일지는 docs/journal/2026-12-29-2141-web-edit-readme-page-save.md
+확인할 선행 조건: 없음
+이번 요청 범위: PR과 병합까지, 그 뒤 올리기까지. 병합은 사용자에게 먼저 묻는다
+```
+
+봇 회차(헤드 `f7715101`, `tools/wait_ci.py`의 출력과 PR 코멘트):
+
+- claude-review는 "지적 없음"이었다.
+- CodeRabbit은 무료 리뷰 한도에 걸려 리뷰가 없었다(`Review rate limited`). 보안·버그 축은 PR 본문 체크리스트에 적은 PR 직전 리뷰가 대신한다(`operations.md` 리뷰 파이프라인).
+- 나머지 검사는 모두 통과했고 `llm`만 건너뛰었다.
+- 문서만 바꾼 PR이라 로컬 모델 시험의 범위가 아니다.
+
+## 회고 (PR 봇 회차 뒤)
+
+후보 셋을 냈다. 승인 2(둘 다 회차), 기각 1, 넘김 0.
+
+- 승인(회차, 열린 항목이 처방한 사건): `merge.md`가 시키는 `gh pr checks` 대신 이 세션도 `gh api` 명령을 새로 지어 PR 상태, 검사, 코멘트를 읽었다. 대기열 `skills-call-gh-pr-blocked-in-cloud`, 6회차.
+- 승인(회차, 열린 항목이 처방한 사건): 앞 세션이 PR 직전 `/security-review` 앞에서 `origin/HEAD`를 손으로 세웠는데(위 "이어받은 세션 (PR, 병합, 올리기)") 회차를 더하지 않았다. 대기열 `cloud-session-clone-has-no-origin-head`, 13회차. 이 빠짐은 이번 셀프 리뷰의 표준 축이 잡았다.
+- 기각(git이 그 자리에서 알렸다): 새 클론에 `origin/dev`가 없어 `git diff origin/dev...HEAD`가 한 번 실패했고, `git fetch origin dev`로 이었다.
+
+만료할 대기열 항목은 없었다(`tools/queue_open_rows.py`가 찍은 출력).
+
+## 셀프 리뷰 (봇 회차 일지)
+
+기준 `f7715101`, 파일 둘. 두 축 모두 Critical·Major는 없었다. Minor와 Nit은 빠진 회차, "다음"에서 빠진 단계와 가리킴, 회고 문장의 범위였고 모두 고쳤다. 다시 돌린 명령은 커밋의 pre-commit으로 갈음한다.
+
 ## 다음
 
-봇 회차, 병합, 올리기가 남았다(위 "인계 (PR 연 뒤)").
+남은 차례는 아래와 같다. 확인의 작업 폴더를 새로 만드는 법은 "인계 (PR 연 뒤)"에, 클라우드에서 바꿔 쓰는 도구는 "인계 (커밋 뒤)"에 있다.
+
+1. 병합할지 사용자에게 먼저 묻는다.
+2. 병합 직전에 확인을 다시 돌려 `claim.own`이 true인지 본다(`import.md` 6의 3).
+3. 병합하고 올리기(`upload.md`)를 한다.
+4. 올리기까지 마치면, 또는 더 못 가면 처음 지시한 세션 `session_01Jrpw5aFJLN1R5LfNwfz8wp`에 알린다. 그 세션은 이 병합을 기다려 화면 작업(portal-login 06)을 잇는다.
