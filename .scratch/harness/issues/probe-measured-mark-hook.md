@@ -11,7 +11,7 @@
 파일 글을 파이썬 `ast`로 풀어 본다. 글자만 보면 표지를 본 갈래 안에서 부른 것과 가르지 못한다.
 
 - **회차 블록**은 `with … as X:`의 몸통이다. `X.mark(measured=True, …)`가 문장 하나로 선 자리만 본다. `with`가 붙인 이름을 보므로 `rounds.round`를 감싼 도우미(`with case(…) as current:`)도 본다. netns 프로브가 그 꼴이다.
-- **조건을 거친 것**으로 보아 넘기는 것: `if`·`match`·`except`의 갈래와 `try`의 `else` 안, 조건식(`… if 표지 else …`), 앞선 문장 안에 `return`·`continue`·`break`로 빠지는 갈래가 있는 것.
+- **조건을 거친 것**으로 보아 넘기는 것: `if`·`match`·`except`의 갈래와 `try`의 `else` 안, `break`·`return`이 몸통에 든 루프의 `else` 안, 조건식(`… if 표지 else …`), 앞선 문장 안에 `return`·`continue`·`break`로 빠지는 갈래가 있는 것.
 - **단언을 거친 것**으로 보아 넘기는 것: 블록 어디에든 `assert`나 `raise`가 있는 것. `Rounds`는 예외로 끝난 회차를 `mark`를 부른 뒤라도 측정 아님으로 센다(`tools/probe_kit.py`의 `Rounds.round`를 읽었다).
 - **표지**는 세션·에이전트·파일마다 한 번이다. 세션마다 한 번이면, 거짓 양성인 파일의 알림이 다음 파일의 진짜 자리를 삼킨다.
 - `Rounds` 흔적이 없는 프로브는 앞의 `Rounds` 알림만 낸다. 그 알림이 같은 첫 항목을 짚는다. 그 알림은 세션·에이전트마다 한 번이라, 이미 낸 세션에서는 이 자리를 짚지 않는다(지금 저장소에 `probe_kit` 낱말 없이 `.mark(`를 쓰는 프로브는 없다).

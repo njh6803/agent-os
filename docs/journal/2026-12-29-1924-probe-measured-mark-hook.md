@@ -95,3 +95,49 @@ PR 직전 리뷰에 밀 주장(반영으로 새로 쓴 문장):
 ```
 
 open-session을 부른다 2026-12-29T10:25:02Z
+
+## 커밋과 인계 (커밋 뒤)
+
+- 커밋 `ad8d183a`. pre-commit이 모두 지났다(함께 띄운 검사 684초). 인용 대조가 이 일지의 인용 5건에 경고를 냈는데, "셀프 리뷰" 절이 고치기 전의 문장을 옮긴 것이라 저장소에 남아 있지 않다. 막지 않는 경고라 두었다.
+- 조율 세션에 "슬롯 반납"을 보냈다. 아직 push하지 않았고 PR은 없다.
+- 컨텍스트가 인계 문턱을 넘어 `커밋 뒤` 경계에서 넘긴다. 넘기기 전 제목은 `chore/probe-measured-mark-hook`이다.
+
+## 인계 지시문 (커밋 뒤)
+
+```
+다음 작업: .scratch/harness/issues/probe-measured-mark-hook.md. 저장소 프로브가 조건 없이 measured 표지를 붙이면 훅이 짚게 한다
+다음 단계: 구현
+어디서: 새 세션. 나란히 여는 4 중 2. git worktree list에서 그 브랜치가 체크아웃된 자리를 찾아 워크트리면 EnterWorktree(path)로 들어가고 주 체크아웃이면 거기서 잇는다
+시작 프롬프트: 대기열 probe-round-marked-measured-unconditionally을 티켓 .scratch/harness/issues/probe-measured-mark-hook.md로 쓰고 한다
+브랜치: chore/probe-measured-mark-hook
+모델: Sonnet 5.6 / high. 2의 잇는 지시문
+읽을 것: docs/journal/2026-12-29-1924-probe-measured-mark-hook.md
+이어받을 상태: 인계: 커밋 뒤. 커밋 ad8d183a까지 했고(pre-commit 통과) push와 PR은 아직이다. 남은 것은 PR 직전 리뷰(밀 주장은 일지의 "셀프 리뷰" 절), PR, CI와 봇 회차, 병합. 일지의 커밋하지 않은 덧붙임은 다음 커밋에 싣는다. 사용자가 "병합 후에는 새 세션은 열지마"라고 했다(다음 지시문은 보고에 글로만 남긴다). 무거운 실행(커밋, pytest, compose up 등)은 세션 local_617377f8-ccf1-44d9-96f4-1f02ffebb2a0에 "슬롯 요청"을 보내 차례를 받고 끝나면 "슬롯 반납". 비용·병합 승인은 아니다. docs/journal/2026-12-29-1924-probe-measured-mark-hook.md
+확인할 선행 조건: 주 체크아웃 미갱신: 루트는 dev. tidy-checkouts는 묶음의 첫 세션이 돈다. 병합은 이 워크트리 사본의 next-session merge.md(없으면 SKILL.md)의 "워크트리에서 병합할 때"를 Read로 열어 따른다. 클라우드 세션의 대기열 범위는 견주지 못했다
+이번 요청 범위: PR과 병합까지
+```
+
+open-session을 부른다 2026-12-29T14:54:23Z
+
+## 인계를 접음
+
+인계 못함 커밋 뒤: 새 세션 화면의 폴더가 `C:\project\rag-engine` 이었고 환경 메뉴에서 `agent` 항목을 찾지 못해 보내지 않았다.
+
+> 사용자: 여기서 이어 해
+
+남은 화면은 보내지 말아 달라고 알렸고, 이 세션이 PR 직전 리뷰부터 병합까지 잇는다.
+
+## PR 직전 리뷰 (CodeRabbit CLI 0.7.5)
+
+`coderabbit review --agent --committed --base origin/dev` 가 끝까지 돌았다(`Seat: not assigned`, `review_completed`, 파일 13개, 지적 2건). Critical·Major 는 없다.
+
+- 고침 (Minor, 유효): `break` 가 있는 루프의 `else` 안 표지를 조건 없는 표지로 짚는다. 그 `else` 는 `break` 하지 않았을 때만 도는 갈래다. `for`·`while` 둘 다 재현됐다.
+- 두기 (오탐 판정): 표지 키의 `casefold()`. 대소문자만 다른 두 프로브가 있어야 알림이 빠지는데 그런 쌍이 저장소에 없고, 같은 파일의 다른 경로 판정도 `casefold` 를 쓴다.
+
+## 리뷰 반영 뒤 검사 (2026-12-30)
+
+- 합치기: `origin/dev` 를 두 번 합쳤다(`d62d5ba9`, 그 뒤 `1a630045`). 둘 다 충돌이 없었다.
+- `uv run pytest -q tests/tools/test_hook_scratch_probe_rule.py`: 89개 통과.
+- `uv run python tools/run_hooks.py`: 페이로드 196건 어긋남 0건.
+- `tools/mutate.py … --since HEAD`: 새 변이 둘과 원문을 고친 하나, 셋 모두 기대대로였다.
+- 저장소 프로브에 `unguarded_mark_lines` 를 다시 돌려 403개 중 `Rounds` 흔적 80개, 5개 파일 14곳으로 티켓의 값과 같았다.

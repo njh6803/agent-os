@@ -514,6 +514,27 @@ def test_루프와_try_본문과_안쪽_with_는_조건이_아니다() -> None:
     assert unguarded_mark_lines(_block(*inner)) == [5]
 
 
+@pytest.mark.parametrize("loop", ["for row in rows:", "while wait():"])
+def test_break_나_return_이_몸통에_든_루프의_else_는_조건을_거친_것이다(loop: str) -> None:
+    for jump in ("break", "return"):
+        body = (loop, "    if bad:", f"        {jump}", "else:", "    current.mark(measured=True)")
+        assert unguarded_mark_lines(_block(*body)) == []
+
+
+@pytest.mark.parametrize("loop", ["for row in rows:", "while wait():"])
+def test_continue_나_안쪽_루프의_break_만_든_루프의_else_는_조건이_아니다(loop: str) -> None:
+    skips = (loop, "    if skip:", "        continue", "else:", "    current.mark(measured=True)")
+    assert unguarded_mark_lines(_block(*skips)) == [8]
+    inner = (
+        loop,
+        "    for item in items:",
+        "        break",
+        "else:",
+        "    current.mark(measured=True)",
+    )
+    assert unguarded_mark_lines(_block(*inner)) == [8]
+
+
 def test_안에서_정의한_함수의_단언은_블록의_단언이_아니다() -> None:
     body = ("def check():", "    assert stood", "current.mark(measured=True)")
     assert unguarded_mark_lines(_block(*body)) == [6]
@@ -670,7 +691,7 @@ def test_못_보는_것_Rounds_알림을_낸_뒤의_Rounds_흔적_없는_조건_
     assert _run_main(monkeypatch, capsys, probe) == ""
 
 
-def test_경로의_구분자와_대소문자가_달라도_같은_파일이다(tmp_path: Path) -> None:
+def test_경로의_구분자와_대소문자가_달라도_같은_파일이다() -> None:
     back = _repo_write(Path("C:\\p\\.scratch\\x\\probes\\Run.py"), UNGUARDED)
     slash: HookPayload = {
         "tool_name": "Write",

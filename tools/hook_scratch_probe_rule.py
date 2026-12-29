@@ -52,10 +52,11 @@ netns 프로브의 양성 대조가 배치를 띄우는 `up` 이 실패한 회�
 두 축이 놓친 것을 PR 직전 리뷰가 잡았다. 그래서 같은 프로브 글을 `ast` 로 풀어
 `unguarded_mark_lines` 가 그런 자리의 줄 번호를 낸다. 회차 블록은 `with … as X:` 의 몸통이고
 `X.mark(measured=True, …)` 가 문장으로 선 자리만 본다(`rounds.round` 를 감싼 도우미도 본다).
-`if`·`match`·`except` 갈래와 `try` 의 `else` 안, 조건식, 앞선 문장에 `return`·`continue`·`break`
-로 빠지는 갈래가 있는 자리, 블록에 `assert`·`raise` 가 있는 자리는 넘긴다(`Rounds.round` 가 예외로
-끝난 회차를 측정 아님으로 센다). 표지는 파일마다다 — 세션마다 한 번이면 거짓 양성인 파일의 알림이
-다음 파일의 진짜 자리를 삼킨다. `Rounds` 흔적이 없는 프로브는 위의 알림만 낸다.
+`if`·`match`·`except` 갈래와 `try` 의 `else` 안, `break`·`return` 이 몸통에 든 루프의 `else` 안,
+조건식, 앞선 문장에 `return`·`continue`·`break` 로 빠지는 갈래가 있는 자리, 블록에 `assert`·
+`raise` 가 있는 자리는 넘긴다(`Rounds.round` 가 예외로 끝난 회차를 측정 아님으로 센다). 표지는
+파일마다다 — 세션마다 한 번이면 거짓 양성인 파일의 알림이 다음 파일의 진짜 자리를 삼킨다. `Rounds`
+흔적이 없는 프로브는 위의 알림만 낸다.
 
 못 보는 것:
 - 조건 없는 표지의 판정(거짓 음성). 조건이 있어도 느슨한 표지(`measured=before > 0`), 표지와
@@ -259,21 +260,28 @@ def _nodes(node: ast.AST) -> Iterator[ast.AST]:
             yield from _nodes(child)
 
 
-def _leaves(statement: ast.stmt, *, in_loop: bool = False) -> bool:
-    """문장 안에 회차 블록의 뒤 문장을 건너뛰는 `return`·`continue`·`break` 가 있는가. 문장 안의
-    루프 몸통에 든 `continue`·`break` 는 그 루프를 벗어날 뿐이라 세지 않는다. 루프의 `else` 에 든
-    것은 바깥 루프를 벗어난다."""
+def _leaves(
+    statement: ast.stmt,
+    *,
+    in_loop: bool = False,
+    jumps: tuple[type[ast.stmt], ...] = (ast.Continue, ast.Break),
+) -> bool:
+    """문장 안에 뒤 문장을 건너뛰는 `return` 이나 `jumps` 의 점프가 있는가. 문장 안의 루프 몸통에
+    든 점프는 그 루프를 벗어날 뿐이라 세지 않는다. 루프의 `else` 에 든 것은 바깥 루프를
+    벗어난다."""
     if isinstance(statement, ast.Return):
         return True
-    if isinstance(statement, (ast.Continue, ast.Break)):
+    if isinstance(statement, jumps):
         return not in_loop
     if isinstance(statement, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
         return False
     if isinstance(statement, (ast.For, ast.AsyncFor, ast.While)):
-        return any(_leaves(child, in_loop=True) for child in statement.body) or any(
-            _leaves(child, in_loop=in_loop) for child in statement.orelse
+        return any(_leaves(child, in_loop=True, jumps=jumps) for child in statement.body) or any(
+            _leaves(child, in_loop=in_loop, jumps=jumps) for child in statement.orelse
         )
-    return any(_leaves(child, in_loop=in_loop) for child in _child_statements(statement))
+    return any(
+        _leaves(child, in_loop=in_loop, jumps=jumps) for child in _child_statements(statement)
+    )
 
 
 def _child_statements(statement: ast.stmt) -> Iterator[ast.stmt]:
@@ -322,7 +330,9 @@ def _open_marks(body: list[ast.stmt], name: str) -> Iterator[int]:
             yield statement.lineno
         elif isinstance(statement, (ast.For, ast.AsyncFor, ast.While)):
             yield from _open_marks(statement.body, name)
-            yield from _open_marks(statement.orelse, name)
+            # `else` 는 몸통이 `break`·`return` 으로 나가지 않았을 때만 도는 자리다.
+            if not any(_leaves(child, jumps=(ast.Break,)) for child in statement.body):
+                yield from _open_marks(statement.orelse, name)
         elif isinstance(statement, (ast.With, ast.AsyncWith)):
             yield from _open_marks(statement.body, name)
         elif isinstance(statement, (ast.Try, ast.TryStar)):
