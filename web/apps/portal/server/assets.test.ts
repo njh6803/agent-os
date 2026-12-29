@@ -8,6 +8,7 @@ import { Script } from "node:vm";
 import { fontFiles } from "@agent-os/ui/fonts";
 import { expect, test } from "vitest";
 import {
+  closeWindowScript,
   fontFileTable,
   fontsCss,
   pageScript,
@@ -41,6 +42,14 @@ test("앱의 페이지 스크립트를 벗긴 결과는 JavaScript 로 파싱되
 
   expect(() => new Script(script)).not.toThrow();
   expect(script).not.toMatch(/^\s*(import|export)\s/mu);
+});
+
+test("창을 닫는 스크립트를 벗긴 결과는 JavaScript 로 파싱되는 고전 스크립트이고 창 닫기를 부른다", () => {
+  const script = closeWindowScript();
+
+  expect(() => new Script(script)).not.toThrow();
+  expect(script).not.toMatch(/^\s*(import|export)\s/mu);
+  expect(script).toContain("window.close()");
 });
 
 test("글꼴 CSS 의 url 이 글꼴 경로 아래 파일 이름을 가리킨다", () => {

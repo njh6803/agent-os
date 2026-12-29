@@ -8,6 +8,7 @@
 | `restore_marks_interrupted.py` | 백업에 "도는 중"과 "기다리는 중"으로 든 평가가 복원 뒤 어떤 상태로 돌아오는지, 복원 명령이 자기 SQL의 끝에 갱신문을 덧붙이면 같은 트랜잭션 안에서 "중단됨"으로 바뀌는지, 그 갱신문이 실패하거나 표가 없는 옛 백업이면 어떻게 되는지 | 명세 "복원한 뒤의 평가" | 먼저 `docker compose -f compose.test.yaml up -d --wait`. 그다음 `uv run python .scratch/answer-eval/probes/restore_marks_interrupted.py`(22초쯤) | 윈도 10, 테스트 컨테이너의 PostgreSQL 18, 저장소의 복원 코드 그대로(`LocalBackups.restore_database`). 2026-12-23, 측정 6, 측정 아님 0 |
 | `answer_and_judge.py`(가짜 검색 서버 `public_docs_server.py`) | 기본 에이전트가 실제 모델로 낸 답에서, 평가 세트의 읽는 법(칸 이름과 출처 줄 모양)만으로 검색 결과와 출처 줄을 바르게 읽는지. worker가 할 일처럼 core의 `run()`과 `resume()`을 불러, 승인을 묻는 도구에서 멈춘 실행을 허가와 거부로 이어 돌리면 답까지 가는지. 판정 모델을 모델 소스로 한 번 불러 받은 글을 JSON으로 읽는 길과, 라이브러리의 구조화된 출력이 새 모델에서 되는지 | 명세 "검색 결과와 출처 줄 읽기", "미리 승인", "판정 모델을 부르는 법" | 두 번에 나눠 돌린다. 먼저 `uv run --env-file <.env 경로> python .scratch/answer-eval/probes/answer_and_judge.py --out <빈 폴더>`. 그다음 그 폴더의 `answers.json`에서 답을 읽어 보고, 같은 명령에 `--stages judge,others,correct_only --read <맞은 질문 번호>`를 더해 다시 돌린다(고르는 법은 독스트링). 워크트리에서 쓰는 `.env` 경로는 `docs/constitution/operations.md`의 LLM 테스트. 실제 모델을 부른다(모두 돌리면 5달러 안팎, 어림) | 윈도 10, anthropic 1.7.0, langchain-anthropic 1.7.2, langchain-core 1.6.3, mcp 2.3.0. 2026-12-23, 단계별로 돌려 `answers` 측정 134, `pauses` 4, `judge` 168(판정 모델마다 42), `others` 10, `correct_only` 42, `structured` 10, 측정 아님은 모두 0 |
 | `set_file_size.py` | 공개 문서 질문 155개를 한 줄에 항목 하나인 파일로 바꾼 크기, 그 글을 관리 API의 JSON 본문에 실은 크기, 글자 다섯 가지가 JSON 글로 옮길 때 느는 배수 | 명세 "평가 세트 파일" | `uv run python .scratch/answer-eval/probes/set_file_size.py <rag-engine의 evals/public-docs 폴더>`. 그 폴더는 읽기만 한다 | rag-engine dev `ca0004a9`의 `evidence.jsonl`(155줄)과 `queries-human.jsonl`. 2026-12-23, 측정 6, 측정 아님 0 |
+| `first_report/drive.py` | 단독 배포와 rag-engine 의 compose 를 띄워 공개 문서를 색인하고 `public-docs.jsonl` 을 `claude-haiku-5-5` 로 한 바퀴 돌린 검색 적중·출처 적중·토큰·시간 | `.scratch/answer-eval/reports/` 의 첫 자동 보고서(티켓 05) | 독스트링의 단계를 차례로 친다. Docker, `ANTHROPIC_API_KEY` 가 든 `.env`(경로만 넘긴다), rag-engine 폴더와 그 판의 이미지(`0.1.0-rc.6`), 임베딩 모델 `BAAI/bge-m3` 폴더. 실제 모델을 부른다(한 바퀴 0.43달러 안팎, 2026-12-29 토큰에 공식 단가를 곱한 어림) | `b496edf6`, 2026-12-29 |
 
 리눅스에서 `trace_subfolder.py`를 돌리는 명령이다. 워크트리의 절대 경로를 넣는다.
 
@@ -51,6 +52,11 @@ MSYS_NO_PATHCONV=1 docker run --rm -e PYTHONPATH=/repo/src -e PYTHONDONTWRITEBYT
 - 바꾼 파일은 83,044바이트, 그 글을 실은 본문은 86,472바이트로 앞단 nginx가 받는 본문(1MiB)의 8.2%다. 요지 50개의 자리에는 120자의 같은 글을 넣었다.
 - JSON 글로 옮기면 큰따옴표와 줄바꿈과 역슬래시는 두 배가 됐고 한글은 늘지 않았다. 제어 문자(`\x01`)는 여섯 배가 됐다.
 - 결과를 본 뒤 바꾼 것. 배수를 세는 회차의 표지가 늘 참인 조건이라고 셀프 리뷰가 짚어, 옮긴 글을 다시 읽으면 넣은 글과 같은지로 바꾸고 제어 문자를 더했다. 앞의 네 글자의 배수는 그대로였다.
+
+### 첫 자동 보고서(`first_report/drive.py`)
+
+- 숫자와 읽는 규칙의 확인은 `.scratch/answer-eval/reports/2026-12-29-public-docs-claude-haiku-5-5.md`가 원천이다. 실제 문서 검색 서버의 조각에서도 근거 구절과 출처 줄은 명세대로 읽혔다. 못 찾음 8개와 검색 결과에 없는 출처 4개의 실행 기록을 받아 따로 대 본 확인 스크립트는 세션의 것이라 커밋하지 않았다(손으로 돌려 봤다).
+- 결과를 본 뒤 바꾼 것. 첫 판은 문서 제목을 `title` 폼 칸으로 보냈는데 올리기 API에 그 칸이 없어 제목이 파일 이름이 됐다. 평가를 28건에서 버리고 `metadata.title`로 보내게 고친 뒤, agent-os만 내리는 `os-down` 단계를 더해 다시 돌렸다. 색인은 남긴 채 같은 46개 파일을 다시 올려 제목만 바꿨다(재색인 없음). 운영자 비밀번호는 서버의 규칙을 늘 채우게 뒤에 `A1!`를 붙였다.
 
 ### 손으로 본 것
 

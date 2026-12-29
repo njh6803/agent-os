@@ -332,3 +332,22 @@ test("네 바이트 글자의 식별자 255자와 이름 64자, 63자 항목 이
     name: "😀".repeat(64),
   });
 });
+
+test("서명이 맞는 로그인 상태 쿠키는 운영자 계정과 끝나는 시각을 보지 않고 항목의 지문을 낸다", () => {
+  const jar = sent(stateLine({ endsAtSeconds: NOW - 1 }));
+
+  expect(cookies().signedStateMark(jar, "corp")).toBe(serverMarkOf(SERVER));
+});
+
+test("쿠키가 없거나 서명이 틀리거나 다른 항목의 값을 옮겨 실으면 지문을 내지 않는다", () => {
+  const [good] = sent(stateLine());
+  const value = good?.value ?? "";
+
+  expect(cookies().signedStateMark([], "corp")).toBeUndefined();
+  expect(
+    cookies().signedStateMark([{ name: "portal_login_corp", value: `${value}x` }], "corp"),
+  ).toBeUndefined();
+  expect(
+    cookies().signedStateMark([{ name: "portal_login_second", value }], "second"),
+  ).toBeUndefined();
+});
