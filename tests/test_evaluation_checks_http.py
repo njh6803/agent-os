@@ -301,6 +301,7 @@ async def test_도구_호출_검사는_막혔거나_실패한_호출도_부른_�
         "finished": 4,
         "remaining": 0,
         "failed": 0,
+        "incorrect": 0,
         "unexpected": 3,
         "varied": 0,
     }
@@ -446,6 +447,7 @@ async def test_세_번_돌리면_합쳐_세고_모든_회차가_같은_항목의
         "source_hit": {"numerator": 0, "denominator": 1},
         "tool_check": {"numerator": 3, "denominator": 3},
         "phrase_check": {"numerator": 1, "denominator": 2},
+        "verdict": {"numerator": 0, "denominator": 0},
     }
     # 거르기의 수는 항목의 수이고 한 회차라도 해당하면 든다
     assert (counts["all"], counts["unexpected"], counts["varied"]) == (4, 2, 2)
