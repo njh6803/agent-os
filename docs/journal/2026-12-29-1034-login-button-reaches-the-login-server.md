@@ -105,5 +105,35 @@ PR 직전 리뷰에 밀 주장(반영으로 새로 쓴 사실 문장): "라이�
 
 ## 남은 것
 
-1. 코드 커밋(pre-commit), 티켓 `done`과 `plan_table.py`의 문서 커밋.
-2. PR(base dev), CI와 리뷰 반영, `merge.md` 2부터, 병합은 이 워크트리 사본의 `merge.md` "워크트리에서 병합할 때".
+1. 푸시, PR(base dev), CI와 리뷰 반영, `merge.md` 2부터, 병합은 이 워크트리 사본의 `merge.md` "워크트리에서 병합할 때".
+
+## 둘째 세션 (`셀프 리뷰 직전`에서 이어받아 `커밋 뒤`에서 인계)
+
+- 제목: `feature/04-login-button-reaches-the-login-server`(세션 `local_18a70965-0b84-4e66-a8a3-2895f96727c1`). 사용자의 말은 위 "인계 지시문"을 붙여 넣은 것 하나이고 그 뒤에는 없었다.
+- 한 일: 셀프 리뷰, PR 직전 리뷰, 선택 시험, 커밋 `68d291be`(코드)와 `3150284f`(티켓 `done`), 슬롯 반납. 고친 것은 위 절들에 있다.
+- 마지막 보고에 남길 것: `login-start.test.ts` 처음 판의 로그 단언 10건 빨강은 제품이 아니라 시험 준비 탓이라 단언은 두고 준비만 고쳤다(원칙 II).
+- 대기열 후보(파일 없음): 푸시 직후 남긴 `@coderabbitai review` 코멘트가 CodeRabbit의 건너뜀 체크 런보다 4초 일찍 생기면 `wait_ci`가 요청이 없다고 끝낸다(PR 805 머리 `c67e74aa`, 코멘트 23:37:51Z, 체크 런 23:37:55Z, 닫힌 항목 `wait-ci-rate-limit-only-in-summary-comment`가 못 덮는 길).
+
+### 인계 지시문 (커밋 뒤)
+
+```
+다음 작업: .scratch/portal-login/issues/04-login-button-reaches-the-login-server.md. 위젯의 로그인 단추를 누르면 새 창에 회사의 로그인 화면이 뜬다
+다음 단계: 구현
+어디서: 새 세션. git worktree list에서 그 브랜치가 체크아웃된 자리를 찾아 워크트리면 EnterWorktree(path)로 들어가고 주 체크아웃이면 거기서 잇는다
+시작 프롬프트: /implement .scratch/portal-login/issues/04-login-button-reaches-the-login-server
+브랜치: feature/04-login-button-reaches-the-login-server
+모델: Sonnet 5.6 / high. 2의 잇는 지시문
+읽을 것: docs/journal/2026-12-29-1034-login-button-reaches-the-login-server.md
+이어받을 상태: 인계: 커밋 뒤. 코드 커밋 68d291be와 티켓 done 커밋 3150284f까지 했고 아직 푸시하지 않았다. 열린 PR은 없다. 남은 차례는 푸시, PR(base dev), 첫 @coderabbitai review 코멘트, CI와 리뷰 반영, 병합이다. 커밋하지 않은 것은 일지의 둘째 세션 절이며 다음 커밋에 싣는다(일지 docs/journal/2026-12-29-1034-login-button-reaches-the-login-server.md). PR 본문 초안은 C:\Users\User\AppData\Local\Temp\claude\s\378961359524\scratchpad\pr_body.md 이고(넘긴 세션의 임시 폴더라 없으면 일지와 템플릿으로 다시 짓는다) 검사 칸까지 채웠다. PR 링크의 저장소 주인은 njh6803 이다. 커밋과 무거운 실행(커밋, run_checks, pytest, vitest, web verify, 변이, e2e, 이미지 빌드, DB 컨테이너 확인. 서브에이전트가 돌리는 것도 같다)은 "커밋 실패 중재 처리" 세션(local_617377f8-ccf1-44d9-96f4-1f02ffebb2a0)에 SendMessage로 "슬롯 요청"을 보내 "[커밋 시작]"이나 "[선택 시험 시작]"을 받고 돌린 뒤 "슬롯 반납"(성공 여부, 커밋 해시, 걸린 시간, 실패한 검사)을 보낸다. 앞 슬롯은 반납했다. 정적 검사와 편집은 자유다. 공용 agent-os-test-postgres는 내리지 않는다. 훅은 건너뛰지 않고 커밋 제목은 72자 이하다. 병합 뒤에 내는 지시문에도 이 차례를 적는다. 마지막 보고에 일지의 "마지막 보고에 남길 것"을 알리고, 대기열 후보 하나(wait_ci와 CodeRabbit의 4초 차이, 일지의 둘째 세션 절)를 회고로 넘긴다
+확인할 선행 조건: 병합은 이 워크트리 사본의 next-session merge.md(없으면 SKILL.md)의 "워크트리에서 병합할 때"를 Read로 열어 따른다
+이번 요청 범위: PR과 병합까지
+```
+
+open-session을 부른다 2026-12-29T11:36:03Z
+
+`open_session.ps1`이 `page=` 뒤 새 세션 화면의 폴더 경로를 찾지 못해 보내지 않고 멈췄다. 지시문은 그 화면에 남아 있어, `open-session` 3대로 사람에게 환경(`C:\project\agent`)과 모델(`Sonnet 5.6 / high`)을 맞춰 보내 달라고 부탁하고 턴을 끝냈다. 같은 파일로 다시 돌리지 않는다.
+
+## 셋째 세션 (`커밋 뒤`에서 이어받음)
+
+- 사용자의 말은 위 "인계 지시문 (커밋 뒤)"를 붙여 넣은 것 하나다.
+- 푸시 전에 `uv run python tools/sibling_overlap.py`가 헌법 3.4.2를 열린 PR #820(`chore/cloud-opens-next-session`)과의 겹침으로 알렸고, 워크트리 `merge-md-split-release-path`가 3.4.3을 쓰고 있었다. 이 브랜치를 3.4.4로 옮겼다.
