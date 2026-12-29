@@ -1235,12 +1235,35 @@
               }
             ]
           },
+          "last_run_by": {
+            "title": "Last Run By",
+            "type": "string"
+          },
           "model": {
             "title": "Model",
             "type": "string"
           },
           "numbers": {
             "$ref": "#/components/schemas/EvaluationNumbers"
+          },
+          "pass_number": {
+            "title": "Pass Number",
+            "type": "integer"
+          },
+          "remaining_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remaining Seconds"
+          },
+          "retry_runs": {
+            "title": "Retry Runs",
+            "type": "integer"
           },
           "rounds": {
             "title": "Rounds",
@@ -1300,11 +1323,15 @@
           "slot_count",
           "finished_count",
           "failed_count",
+          "retry_runs",
           "worker_running",
           "conditions",
           "denied_tools",
           "numbers",
-          "unread_pieces"
+          "unread_pieces",
+          "pass_number",
+          "last_run_by",
+          "remaining_seconds"
         ],
         "title": "Evaluation",
         "type": "object"
@@ -1879,6 +1906,10 @@
             "title": "Duration Ms",
             "type": "integer"
           },
+          "first_failed_count": {
+            "title": "First Failed Count",
+            "type": "integer"
+          },
           "input_tokens": {
             "title": "Input Tokens",
             "type": "integer"
@@ -1900,6 +1931,10 @@
                 "type": "null"
               }
             ]
+          },
+          "rerun_count": {
+            "title": "Rerun Count",
+            "type": "integer"
           },
           "search_counts": {
             "anyOf": [
@@ -1993,6 +2028,8 @@
           "types",
           "search_counts",
           "tool_failures",
+          "first_failed_count",
+          "rerun_count",
           "tool_call_count",
           "model_call_count",
           "input_tokens",
@@ -2711,6 +2748,10 @@
             "title": "Model",
             "type": "string"
           },
+          "retry_runs": {
+            "title": "Retry Runs",
+            "type": "integer"
+          },
           "rounds": {
             "title": "Rounds",
             "type": "integer"
@@ -2760,7 +2801,8 @@
           "started_by",
           "slot_count",
           "finished_count",
-          "failed_count"
+          "failed_count",
+          "retry_runs"
         ],
         "title": "EvaluationSummaryRow",
         "type": "object"
@@ -7836,6 +7878,186 @@
         "summary": "List Items"
       }
     },
+    "/evaluations/{evaluation_id}/resume": {
+      "post": {
+        "operationId": "resume_evaluation",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "evaluation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Evaluation Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvaluationSummaryRow"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "토큰이 없거나 틀리다"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "이 요청의 출처를 받지 않는다"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "찾는 것이 없다"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "중단된 평가가 아니거나, 다시 쓸 것이 꺼졌거나, 그사이 상태가 바뀌었다"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "요청의 형식이 올바르지 않다"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "서버가 요청을 처리하지 못했다"
+          }
+        },
+        "summary": "Resume Evaluation"
+      }
+    },
+    "/evaluations/{evaluation_id}/retry": {
+      "post": {
+        "operationId": "retry_evaluation",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "evaluation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Evaluation Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvaluationSummaryRow"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "토큰이 없거나 틀리다"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "이 요청의 출처를 받지 않는다"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "찾는 것이 없다"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "끝나지 않았거나, 다시 돌릴 게 없거나, 꺼졌거나, 상태가 바뀌었다"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "요청의 형식이 올바르지 않다"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "서버가 요청을 처리하지 못했다"
+          }
+        },
+        "summary": "Retry Evaluation"
+      }
+    },
     "/evaluations/{evaluation_id}/runs/{run_id}": {
       "get": {
         "operationId": "read_evaluation_run",
@@ -7924,6 +8146,96 @@
           }
         },
         "summary": "Read Evaluation Run"
+      }
+    },
+    "/evaluations/{evaluation_id}/stop": {
+      "post": {
+        "operationId": "stop_evaluation",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "evaluation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Evaluation Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvaluationSummaryRow"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "토큰이 없거나 틀리다"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "이 요청의 출처를 받지 않는다"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "찾는 것이 없다"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "끝났거나 중단된 평가이거나, 이미 중지하는 중이거나, 상태가 바뀌었다"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "요청의 형식이 올바르지 않다"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "서버가 요청을 처리하지 못했다"
+          }
+        },
+        "summary": "Stop Evaluation"
       }
     },
     "/health": {

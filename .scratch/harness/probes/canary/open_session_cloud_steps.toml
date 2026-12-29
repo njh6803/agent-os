@@ -1,8 +1,9 @@
 # open-session 의 cloud.md 가 새 세션에서 열리고 create_session 에 넘길 인자와 거르는 줄이 읽히는지(harness cloud-opens-next-session).
 # 실험군은 이 체크아웃, 대조군은 바뀌기 전 커밋이다. 옛 판에는 카나리아가 없다.
-# 최신 결과: 통과 4, "없음" 섞임 0(2026-12-29, 클라우드 세션, claude 2.1.358, 실험군은 `113954bb` 위의 커밋 전 작업 트리,
-#   대조군 `--control-commit 113954bb`, 일지 2026-12-29-1916). 첫 실행은 1번의 `expect` 끝에 `받고`까지 두어, 그 앞에서 끊어 옮긴 두 회차가
+# 최신 결과: 통과 4, "없음" 섞임 0(2026-12-29, 클라우드 세션, claude 2.1.358, 실험군은 `0152fb4e` 위의 커밋 전 작업 트리,
+#   대조군 `--control-commit 113954bb`, 일지 2026-12-29-2050). 그 전은 통과 4(일지 2026-12-29-1916)였고, 그때 첫 실행은 1번의 `expect` 끝에 `받고`까지 두어, 그 앞에서 끊어 옮긴 두 회차가
 #   실패였다. `expect`를 줄이고 `cloud.md`를 고친 뒤 다시 돌린 결과다.
+#   2026-12-29에 원천의 다른 문장만 고쳐 `--preflight`로 갈음했다(일지 2026-12-29-2050).
 # 돌리는 법: 저장소 루트에서
 #   uv run python tools/canary.py --control-commit 113954bb .scratch/harness/probes/canary/open_session_cloud_steps.toml <출력 디렉터리>
 # 클라우드 세션에서 돌렸으면 끝난 뒤 `uv run pre-commit install -f` 를 친다(대기열 canary-control-session-rewires-git-hooks).

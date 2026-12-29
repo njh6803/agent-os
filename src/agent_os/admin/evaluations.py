@@ -1,8 +1,9 @@
-"""평가의 HTTP 모양과 라우터: 목록, 시작, 읽기, 항목 목록, 실행 하나, 지우기(ADR 0069, 명세
-answer-eval "관리 경로와 권한").
+"""평가의 HTTP 모양과 라우터: 목록, 시작, 중지, 이어 돌리기, 다시 돌리기, 읽기, 항목 목록,
+실행 하나, 지우기(ADR 0069, 명세 answer-eval "관리 경로와 권한").
 
-읽는 경로 넷은 '보기' 권한이, 시작과 지우기는 '평가 관리'(`manage_evaluations`) 권한이 있는 계정만
-부른다. 시작은 평가를 줄에 세울 뿐 실행은 worker가 일으켜서 202다. 판정과 저장은
+읽는 경로 넷은 '보기' 권한이, 평가를 바꾸는 경로 다섯(시작, 중지, 이어 돌리기, 다시 돌리기,
+지우기)은 '평가 관리'(`manage_evaluations`) 권한이 있는 계정만 부른다. 시작, 중지, 이어 돌리기,
+다시 돌리기는 평가를 줄에 적을 뿐 실행은 worker가 일으켜서 202다. 판정과 저장은
 `agent_os.evaluation`이 하고 이 모듈은 요청을 풀어 넘기고 답을 모양으로 옮긴다. 모델과 도구 포트는
 받지 않는다.
 
@@ -14,6 +15,8 @@ from __future__ import annotations
 
 import binascii
 import re
+from collections.abc import Generator
+from contextlib import contextmanager
 from datetime import UTC, datetime
 from typing import Annotated
 from uuid import UUID
@@ -42,6 +45,7 @@ from agent_os.evaluation.run_admin import (
     Checks,
     EvaluationAbsent,
     EvaluationAdmin,
+    EvaluationConflict,
     EvaluationDetail,
     EvaluationNotDeletable,
     EvaluationRow,
@@ -52,9 +56,9 @@ from agent_os.evaluation.run_admin import (
     NewEvaluation,
     RoundView,
     RunView,
-    StartDisabled,
     StartRejected,
-    StartTargetAbsent,
+    TargetAbsent,
+    TargetDisabled,
 )
 from agent_os.evaluation.store import AttemptFailureCause, EvaluationState, Interruption
 from agent_os.http.permissions import REQUIRE_PERMISSION
@@ -114,6 +118,8 @@ class EvaluationSummaryRow(BaseModel):
     slot_count: int
     finished_count: int
     failed_count: int
+    # 다시 돌리기를 누르면 실행할 자리의 수. 끝난 평가가 아니면 0
+    retry_runs: int
 
 
 class EvaluationList(BaseModel):
@@ -198,6 +204,9 @@ class EvaluationNumbers(BaseModel):
     types: list[EvaluationTypeRatio] | None
     search_counts: list[EvaluationSearchCount] | None
     tool_failures: int
+    # 첫 시도가 실패한 자리의 수와, 다시 실행해 끝난 시도의 수
+    first_failed_count: int
+    rerun_count: int
     tool_call_count: int
     model_call_count: int
     input_tokens: int
@@ -214,6 +223,12 @@ class Evaluation(EvaluationSummaryRow):
     numbers: EvaluationNumbers
     # 성공한 검색이 있었는데 평가 전체에서 조각을 하나도 읽지 못했다
     unread_pieces: bool
+    # 몇 번째 바퀴인지. 다시 돌릴 때마다 하나 는다
+    pass_number: int
+    # 마지막으로 시작하거나 이어 돌리거나 다시 돌린 계정
+    last_run_by: str
+    # 도는 중이고 끝난 시도가 셋 이상일 때만 있다
+    remaining_seconds: int | None
 
 
 class EvaluationAttemptRow(BaseModel):
@@ -353,6 +368,9 @@ def _evaluation(detail: EvaluationDetail) -> Evaluation:
         ],
         numbers=EvaluationNumbers.model_validate(detail.numbers, from_attributes=True),
         unread_pieces=detail.unread_pieces,
+        pass_number=record.pass_number or 1,
+        last_run_by=record.last_run_by or record.started_by,
+        remaining_seconds=detail.remaining_seconds,
     )
 
 
@@ -402,6 +420,19 @@ def _run(run_id: RunId, view: RunView) -> EvaluationRun:
         attempts=[_attempt_row(one) for one in view.attempts],
         events=None if view.trace is None else trace_detail(view.trace).events,
     )
+
+
+@contextmanager
+def _refusals() -> Generator[None]:
+    """평가의 상태를 바꾸는 요청을 거절한 까닭을 상태 코드로 옮긴다."""
+    try:
+        yield
+    except EvaluationAbsent:
+        raise HTTPException(status_code=404, detail=EVALUATION_ABSENT_MESSAGE) from None
+    except TargetAbsent as error:
+        raise HTTPException(status_code=404, detail=str(error)) from None
+    except (EvaluationConflict, TargetDisabled) as error:
+        raise HTTPException(status_code=409, detail=str(error)) from None
 
 
 def evaluations_router(*, admin: EvaluationAdmin) -> APIRouter:
@@ -459,12 +490,67 @@ def evaluations_router(*, admin: EvaluationAdmin) -> APIRouter:
         )
         try:
             return _summary(await admin.start(new, actor_name(request)))
-        except StartTargetAbsent as error:
+        except TargetAbsent as error:
             raise HTTPException(status_code=404, detail=str(error)) from None
         except StartRejected as error:
             raise rejected([error.problem]) from None
-        except StartDisabled as error:
+        except TargetDisabled as error:
             raise HTTPException(status_code=409, detail=str(error)) from None
+
+    @router.post(
+        "/evaluations/{evaluation_id}/stop",
+        status_code=202,
+        operation_id="stop_evaluation",
+        responses=documented_errors(
+            401,
+            403,
+            404,
+            409,
+            422,
+            descriptions={
+                409: "끝났거나 중단된 평가이거나, 이미 중지하는 중이거나, 상태가 바뀌었다"
+            },
+        ),
+    )
+    async def stop_evaluation(evaluation_id: UUID) -> EvaluationSummaryRow:
+        with _refusals():
+            return _summary(await admin.stop(evaluation_id))
+
+    @router.post(
+        "/evaluations/{evaluation_id}/resume",
+        status_code=202,
+        operation_id="resume_evaluation",
+        responses=documented_errors(
+            401,
+            403,
+            404,
+            409,
+            422,
+            descriptions={
+                409: "중단된 평가가 아니거나, 다시 쓸 것이 꺼졌거나, 그사이 상태가 바뀌었다"
+            },
+        ),
+    )
+    async def resume_evaluation(evaluation_id: UUID, request: Request) -> EvaluationSummaryRow:
+        with _refusals():
+            return _summary(await admin.resume(evaluation_id, actor_name(request)))
+
+    @router.post(
+        "/evaluations/{evaluation_id}/retry",
+        status_code=202,
+        operation_id="retry_evaluation",
+        responses=documented_errors(
+            401,
+            403,
+            404,
+            409,
+            422,
+            descriptions={409: "끝나지 않았거나, 다시 돌릴 게 없거나, 꺼졌거나, 상태가 바뀌었다"},
+        ),
+    )
+    async def retry_evaluation(evaluation_id: UUID, request: Request) -> EvaluationSummaryRow:
+        with _refusals():
+            return _summary(await admin.retry(evaluation_id, actor_name(request)))
 
     @router.get(
         "/evaluations/{evaluation_id}",

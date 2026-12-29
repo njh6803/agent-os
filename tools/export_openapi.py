@@ -42,6 +42,7 @@ from agent_os.core.ports import (
     TraceStore,
     WriteOutcome,
 )
+from agent_os.evaluation.ports import WorkerHold
 from agent_os.evaluation.store import EvaluationStore, EvaluationWork
 from agent_os.http.accounts import AccountStore, AccountWork
 from agent_os.http.backup_schedules import ScheduleStore, ScheduleWork
@@ -193,6 +194,9 @@ class _SchemaOnlyEvaluationTraces:
 
 class _SchemaOnlyWorkerLock:
     def worker_running(self) -> bool:
+        raise NotImplementedError("스키마 추출은 포트를 부르지 않는다")
+
+    def try_hold(self) -> WorkerHold | None:
         raise NotImplementedError("스키마 추출은 포트를 부르지 않는다")
 
 

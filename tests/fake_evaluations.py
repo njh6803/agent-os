@@ -12,6 +12,7 @@ from contextlib import AbstractAsyncContextManager
 from uuid import UUID
 
 from agent_os.core.ports import TraceStore
+from agent_os.evaluation.ports import WorkerHold
 from agent_os.evaluation.store import EvaluationWork
 
 _UNUSED = "이 시험은 평가 저장소를 쓰지 않는다"
@@ -41,4 +42,7 @@ class UnusedWorkerLock:
     """평가를 읽지 않는 시험이 넘긴다. 불리면 시험의 전제가 틀린 것이라 터뜨린다."""
 
     def worker_running(self) -> bool:
+        raise AssertionError("이 시험은 worker 잠금을 쓰지 않는다")
+
+    def try_hold(self) -> WorkerHold | None:
         raise AssertionError("이 시험은 worker 잠금을 쓰지 않는다")

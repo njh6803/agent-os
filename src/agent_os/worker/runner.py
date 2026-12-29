@@ -139,6 +139,10 @@ class Worker:
                 first = order[0]
                 if first.state != "queued":
                     return first
+                # 잠그고 다시 읽는다. 읽은 줄 전체를 다시 적는데 조건은 상태뿐이라, 그사이 중지와
+                # 이어 돌리기가 모두 끝나면 실행 계정과 줄에 선 때가 옛 값으로 돌아간다
+                if await work.lock_evaluation(first.id) != first:
+                    continue
                 claimed = replace(first, state="running")
                 if await work.replace_evaluation(claimed, expected="queued"):
                     return claimed
@@ -182,9 +186,7 @@ class Worker:
                 return False
             version = await _version_of(work, record)
             attempts = await work.list_attempts([evaluation_id])
-            left = remaining_slots(
-                version.items, record.rounds or 1, record.pass_number or 1, attempts
-            )
+            left = remaining_slots(version.items, record, attempts)
             if not left:
                 finished = replace(record, state="finished", finished_at=self._clock.now())
                 if not await work.replace_evaluation(finished, expected=record.state):
