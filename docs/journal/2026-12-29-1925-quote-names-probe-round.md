@@ -144,9 +144,51 @@ open-session을 부른다 2026-12-29T18:53:08Z
 - 기각: 새 워크트리에 web 패키지가 없었다. 커밋 전에 설치해 실패가 없었다.
 - 기각: 문맥 문턱을 두 번 넘어 인계가 두 번 났다. 인계 계기가 정한 대로 돌았다.
 
+봇 회차를 처리한 세션(2026-12-30)의 후보는 넷이고 모두 기각이다. 승인과 넘김은 없고 만료할 항목도 없다.
+
+- 기각: CodeRabbit이 펜스 판정의 조용한 누락 둘을 셀프 리뷰와 PR 직전 리뷰 뒤에 찾았다. 리뷰가 제 몫을 했고 이 PR에서 고쳤다.
+- 기각: 번호 목록 사례의 새 시험이 고치기 전 코드에서도 지났다(건수만 단언했다). 고치기 전에 빨강을 돌려 본 것이 그 자리에서 잡았다.
+- 기각: `web/` 훅 후보 항목에 `tools/`의 사건을 회차로 센 것을 CodeRabbit이 잡았다. 그 항목의 어디로를 `tools/`까지 넓혔고 회차는 그대로다.
+- 기각: 리뷰 코멘트를 통째로 읽어 큰 출력이 컨텍스트에 남았다. 이미 있는 훅이 알렸다.
+
 ## 다음
 
 - 이 harness 티켓은 PR 병합으로 끝난다. 남긴 일은 없다.
 - 사용자가 "병합 후에는 새 세션은 열지마"라고 했고, 앞서 "남은 작업량 확인" 세션이 새 정비 작업을 열지 말라고 전했다. 대기열의 chore 조건은 차 있지만 이 세션에서는 열지 않는다.
 - 다음에 이어 할 때는 `.scratch/plan.md`의 프론티어에서 고른다.
 - 주 체크아웃은 이 워크트리에서 당기지 않는다.
+
+## PR 연 뒤 인계 (세션 `local_42028dea-edae-4014-88dc-53eb540c3b8b`, 제목 `chore/quote-names-probe-round`)
+
+- 커밋 `93f307b2`(일지·대기열만)의 pre-commit은 종료 코드 0이었다(커밋 출력에서 봤다). 푸시하고 PR `https://github.com/njh6803/agent-os/pull/826`(base `dev`)을 열었다.
+- `get_status`로 본 것: 검사 4개 대기, 1개 건너뜀, 실패 0, `MERGEABLE`. 앱의 PR 감시는 켜지 않았다. `@coderabbitai review` 코멘트는 아직 남기지 않았다.
+- 문맥이 문턱을 넘어 `PR 연 뒤`에서 넘긴다. 앞 지시문의 경계는 `커밋 뒤`라 다른 경계다.
+
+## 인계 지시문 (PR 연 뒤)
+
+```
+다음 작업: .scratch/harness/issues/quote-names-probe-round.md. PR #826의 봇 회차와 병합
+다음 단계: PR 반영·병합
+어디서: 새 세션. git worktree list에서 그 브랜치가 체크아웃된 자리를 찾아 워크트리면 EnterWorktree(path)로 들어가고 주 체크아웃이면 거기서 잇는다
+시작 프롬프트: 대기열 565를 티켓 .scratch/harness/issues/quote-names-probe-round.md로 쓰고 한다
+브랜치: chore/quote-names-probe-round
+모델: Sonnet 5.6 / high. 2의 잇는 지시문
+읽을 것: docs/journal/2026-12-29-1925-quote-names-probe-round.md
+이어받을 상태: 인계: PR 연 뒤. PR https://github.com/njh6803/agent-os/pull/826 (base dev). merge.md 2(봇 회차)부터 하고 첫 @coderabbitai review 코멘트도 남긴다. 사용자가 말했다: "병합 후에는 새 세션은 열지마." 병합 뒤에는 open-session과 start_session을 부르지 않는다. 무거운 실행(커밋, pytest 등)은 세션 local_617377f8-ccf1-44d9-96f4-1f02ffebb2a0에 "슬롯 요청"을 보내 차례를 받고 끝나면 "슬롯 반납". 비용·병합 승인은 아니다. 일지 docs/journal/2026-12-29-1925-quote-names-probe-round.md (커밋하지 않은 인계 절이 있다)
+확인할 선행 조건: 병합은 이 워크트리 사본의 next-session merge.md의 "워크트리에서 병합할 때"를 Read로 열어 따른다
+이번 요청 범위: PR과 병합까지
+```
+
+open-session을 부른다 2026-12-29T19:00:38Z
+
+## 봇 회차 (이어받은 세션, 2026-12-30)
+
+- "PR 연 뒤" 인계 지시문을 붙여 넣어 시작했다. `@coderabbitai review`를 남겼고 CI는 모두 통과, claude-review는 "지적 없음"이었다. CodeRabbit의 첫 회차는 Minor 다섯이었다.
+- 고친 것 셋:
+  1. 줄 머리에서 같은 줄에 닫힌 ``` 코드 스팬을 여는 펜스로 읽어 뒤의 글을 모두 버렸다. 백틱 펜스의 info string 에는 백틱이 올 수 없게 했다(`tools/check_quotes.py`).
+  2. 번호 목록 안의 여는 펜스를 놓쳐 닫는 줄부터 끝까지 버렸다. 펜스의 목록 표지를 `_MARKER`로 맞췄다.
+  3. 회고 항목 `web-test-red-not-seen-before-impl`의 어디로를 `tools/`까지 넓혔다. 4회차가 `tools/`의 pytest 에서 났다.
+- 고치지 않은 것 둘:
+  1. 인용문(`>`) 안의 펜스는 빼지 않는다. 경고만 하는 검사의 거짓 양성이고, 지금 명세에는 그런 펜스가 없다. 독스트링의 못 보는 것에 적고 시험으로 고정했다.
+  2. git 이 없으면 `added_lines`가 `FileNotFoundError`를 낸다. 이 브랜치 전부터 `check_quotes.py`에 있던 것이고 pre-commit은 git 아래에서 돈다.
+- 확인(손으로 돌려 봤다): 고치기 전 `5 failed, 140 passed`, 번호 목록 사례의 단언을 경고 줄까지 좁힌 뒤 두 사례가 `2 failed`, 고친 뒤 `145 passed`. `ruff check`, `ruff format --check`, `pyright`(고친 네 파일) 통과. `--all-lines`는 194건 중 184건 경고로 전과 같다.

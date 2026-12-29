@@ -220,6 +220,34 @@ def test_인용이_아닌_글은_보지_않는다(tmp_path: Path, spec: str) -> 
     assert report.warnings == []
 
 
+@pytest.mark.parametrize(
+    "before",
+    [
+        "```(쟀다)``` 라고 적는 꼴.\n",
+        "1. ```python\n   (쟀다)\n   ```\n",
+    ],
+)
+def test_펜스로_잘못_읽던_글_뒤의_인용도_본다(tmp_path: Path, before: str) -> None:
+    """같은 줄에서 닫힌 코드 스팬과 번호 목록의 펜스가 뒤의 인용을 조용히 버렸다."""
+    spec = before + "\n거절한다(쟀다).\n"
+
+    report = _check(tmp_path, spec)
+
+    # 건수만 보면 펜스 안의 것을 대신 세어도 1 이다. 경고가 난 줄까지 본다.
+    assert report.citations_checked == 1
+    assert len(report.warnings) == 1
+    assert report.warnings[0].startswith(f".scratch/feat/spec.md:{spec.count(chr(10))}: ")
+    assert NO_PROBE in report.warnings[0]
+
+
+def test_인용문_안의_펜스는_빼지_못한다(tmp_path: Path) -> None:
+    """못 보는 것: `>` 로 시작하는 펜스는 코드로 보지 않아 예시 속의 인용을 경고한다."""
+    report = _check(tmp_path, "> ```\n> (쟀다)\n> ```\n")
+
+    assert report.citations_checked == 1
+    assert NO_PROBE in report.warnings[0]
+
+
 def test_더한_줄에_걸친_인용만_본다(tmp_path: Path) -> None:
     spec = _tree(tmp_path, "옛 문장(쟀다).\n\n새 문장(쟀다,\n같은 항목).\n")
 
