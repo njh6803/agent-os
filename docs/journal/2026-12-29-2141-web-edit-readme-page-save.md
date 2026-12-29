@@ -94,6 +94,8 @@ gh api "repos/njh6803/agent-os/pulls?head=njh6803:feature/13-web-edit-readme-pag
 
 PR 직전의 확인은 `claim.own` true, `further`가 비었고 결정은 `resumeImport`였다(명령 출력). 티켓 13을 done으로 바꾼 커밋의 셀프 리뷰(기준 `0c18a4b1`, 파일 하나)에서 두 축이 같은 지적 하나를 냈다: "web 검사는 CI가 본다"는 문서만의 dev행 PR에서는 틀렸다. 병합 뒤 dev의 CI가 본다고 고쳤다(근거는 `CLAUDE.md` 검증 명령 절이고, `.github/workflows/ci.yml`은 서브에이전트가 읽었다). 표준 축의 판단 지적(병합 뒤 결과를 남길 자리)은 아티팩트의 기록을 가리키게 고쳤다. 다시 돌린 명령은 커밋의 pre-commit으로 갈음한다.
 
+PR 직전 리뷰는 CodeRabbit CLI가 설치돼 있지 않아(`which coderabbit`가 빈 출력) 대체 둘을 돌렸다. `/security-review`는 발견이 없었다. 바뀐 파일이 모두 마크다운이라 하위 작업을 띄우지 않고 본 세션이 그 명령이 실은 diff를 읽어 판정했다. 그 전에 클론에 `origin/HEAD`가 없어 `git remote set-head origin dev`를 손으로 쳤다(대기열 `cloud-session-clone-has-no-origin-head`와 같은 일). `bug-perf-review`는 기준 `b0c03fc5`, 파일 넷에서 0건이었다(서브에이전트의 보고, 코드와 문서를 읽은 것이다).
+
 ## 다음
 
 PR, 병합, 올리기가 남았다. 병합은 사용자에게 먼저 묻는다.
