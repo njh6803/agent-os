@@ -38,3 +38,26 @@ Critical·Major 없음. 문서화된 표준의 강한 위반도 없다. 아래�
 > 사용자: "먼저 들인다" (설명: "들이기를 열어 웹 편집을 코드에 들인다")
 
 들이기를 새 세션(`feature/13-web-edit-readme-page-save`)에 넘긴다. 그 병합을 기다리는 동안 화면 코드 작업을 멈춘다. 병합 뒤 `origin/dev`를 합쳐 잇는다. 남은 화면 작업은 위 결함의 고침, 리뷰의 `portal.css` 주석 두 곳, 위젯 테스트 페이지 e2e 전체다.
+
+## 인계 (커밋 뒤)
+
+이 세션의 제목은 `feature/06-login-mode-sites-show-the-widget`이다. 세션 컨텍스트가 인계 문턱을 넘어 커밋 뒤에 넘긴다.
+
+### 이 세션을 연 지시문 (원문의 주요 줄)
+
+> 다음 작업: `.scratch/portal-login/issues/06-login-mode-sites-show-the-widget.md`, 시작 프롬프트 `/implement`, 브랜치 `feature/06-login-mode-sites-show-the-widget`, 모델 Sonnet 5.6 / high, 이번 요청 범위: PR과 병합까지
+
+사람이 직접 친 프롬프트는 이 세션에 없었다. 사람의 답은 위 디자인 시스템 절의 선택 화면 하나다.
+
+### 고치거나 번복한 것
+
+- "실제 모델 시험(`-m llm_portal`)은 이 클라우드 세션에서 못 돌린다"고 알린 뒤, 티켓 05 때처럼 세션을 사용자의 PC에 붙이면 돌릴 수 있다고 덧붙였다(#834 일지).
+- 첫 커밋은 `check-mutations`가 막았다. `site_switching_mutations.toml`에서 없어진 동작을 겨눈 변이 하나를 걷고 다시 커밋했다.
+
+### 커밋 f7ac24eb 까지 한 것
+
+티켓 06의 구현과 시험, 셀프 리뷰(Critical·Major 없음), 실패 진단. 그 커밋의 pre-commit은 통과했다(`pytest`, `web-verify`, `pyright` 등이 `Passed`). 위젯 테스트 페이지 e2e는 두 사례가 빨강이다. 위젯 관리 화면 e2e와 단독 배포 e2e는 끝까지 돌리지 않았다.
+
+디자인 들이기 세션은 `(인계함)` 상태라, 그 일은 다음 세션이 이어 PR을 낸다고 `get_session`의 요약에 적혀 있었다.
+
+병합은 사용자에게 먼저 묻는다.
