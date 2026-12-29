@@ -73,3 +73,17 @@ pre-commit의 전체 검사가 둘에서 막았다.
 - 구현 뒤에 쓴 시험이 지키는 가드를 `.scratch/answer-eval/probes/judge_mutations.toml`로 겨눈다.
 - 변이 표 `judge_mutations.toml`의 열 개가 모두 기대대로 빨강이었다. 첫 판에서 둘이 어긋났다. "늘 기본 지시문을 쓴다"는 단위 시험이 직접 쓴 지시문을 보지 않아 초록이었고 HTTP 시험에 겨눴다. "판정을 부른 바퀴를 적지 않는다"는 바퀴 값을 지우는 모양이라 worker가 같은 답을 끝없이 다시 판정해 600초에 끊겼고, 부르기 전의 저장만 빼는 모양으로 바꿨다.
 - 티켓을 `done`으로 바꿨다. 빈 두 칸(`-m llm`)은 티켓의 메모가 까닭을 적는다. 운영자가 올릴 때 손댈 것은 없어 PR 제목에 느낌표를 붙이지 않고 `upgrade/` 원고도 없다.
+
+## PR 직전 리뷰
+
+CodeRabbit CLI가 이 환경에 없어(`which coderabbit cr`이 비었다) 내장 `/security-review`와 `bug-perf-review`를 돌렸다.
+
+- `/security-review`: `origin/HEAD`가 없어 한 번 실패했다(대기열 `cloud-session-clone-has-no-origin-head`). `git remote set-head origin dev`를 친 뒤 다시 돌렸다. 찾는 일을 맡긴 서브에이전트가 보고 기준(확신 80% 초과)을 넘는 새 취약점이 없다고 냈고, 거를 지적이 없어 거르는 서브에이전트는 띄우지 않았다. 고친 것도 남긴 것도 없다. 본 영역: 라우트와 권한 표(바뀜 없음), 꺼진 판정 모델의 재확인, 주입과 응답 읽기, 예외 문구와 로그에 실리는 값, `web/`의 생성 타입, 하드코딩 비밀.
+- `bug-perf-review`(범위 `origin/dev`와의 merge-base `b6611595`, 37개 파일): Critical과 Major 없음, 유효 Minor 1건, 건수 밖의 유지보수 지적 1건, 오탐 4건.
+  - 고쳤다(Minor, 성능). 평가 목록이 판의 요약 대신 판의 항목 전체를 읽었다. 이 브랜치가 정답률을 넣으며 만든 것이다(dev는 `list_versions`의 수만 읽었다). 요약으로 되돌리고, 판정 기준이 있고 자리가 다 찬 판만 항목을 읽는다. 시험을 따로 더하지 않았다(결과는 같고 조회만 가볍다).
+  - 고쳤다. 이 브랜치가 넣고 아무도 부르지 않던 `_check_agent`를 지웠다.
+  - 밀어 본 문장 넷은 모두 맞다고 나왔다.
+  - 오탐으로 둔 것(리뷰어의 판정과 같이 본다): 판정 안 된 자리의 끝없는 반복(부르기 전에 바퀴를 적는다), 판정 도중 예외의 반복(다시 집을 때 까닭을 적고 닫는다), 판정만 받는 자리의 시도 다시 읽기(기존 읽기와 같은 모양, 재지 않았다), 중단된 평가의 "판정 없음" 수(응답의 주석이 적은 동작).
+- 고친 뒤 `tests/evaluation`과 `tests/test_evaluation*.py` 277개, ruff 둘, pyright, lint-imports, `mutate.py --staged` 통과.
+- 리뷰 반영의 첫 커밋은 web-verify에서 시험 1개가 빨개 막혔다: `apps/widget-admin-ui/components/pages/NewLoginServerPage.test.tsx`의 "접힌 유지 시간 칸이 거절되면…"이 초점 단언에서 실패했다. 이 브랜치의 web 변경은 `api-client`의 생성 타입뿐이고, 그 파일을 홀로 돌리면 27개가 모두 통과했다. 여러 검사를 함께 띄운 부하에서 한 번 흔들린 것으로 본다(재현하지 않았다).
+- 열린 PR #830이 `worker/runner.py`, `test_router.py`, `test_evaluation_results_http.py`를 함께 고친다. 나중에 병합하는 쪽이 글자 충돌을 푼다.

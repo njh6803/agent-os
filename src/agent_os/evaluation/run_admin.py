@@ -54,6 +54,7 @@ from agent_os.evaluation.store import (
     StoredAttempt,
     StoredEvaluation,
     StoredVersion,
+    VersionSummary,
 )
 from agent_os.evaluation.summary import (
     CheckOutcome,
@@ -493,18 +494,6 @@ class EvaluationAdmin:
         if key in self._plugins.read_disabled():
             raise TargetDisabled(f"꺼진 플러그인이다: {key.kind} {key.name}")
 
-    def _check_agent(self, record: StoredEvaluation) -> None:
-        """에이전트와 모델과 연결과 스킬. 매니페스트가 모델을 정한 에이전트는 그 모델로 돈다."""
-        agent = self._plugins.read_manifest(PluginKind.AGENT, PluginName(record.agent))
-        if agent is None:
-            raise TargetAbsent("그런 에이전트가 없다")
-        model = self._model(agent.model or PluginName(record.model))
-        if model is None:
-            if agent.model is None:
-                raise TargetAbsent("그런 모델이 없다")
-            raise PluginError(f"모델 플러그인이 없다: {agent.model}")
-        self._check_enabled(agent, model.name)
-
     def _worker_running(self) -> bool:
         # 서버가 쥔 동안에는 worker가 뜨지 못하고, 그 잠금을 worker로 읽지 않는다
         return False if self._holding else self._worker_lock.worker_running()
@@ -724,22 +713,26 @@ async def _rows(
     work: EvaluationWork, evaluations: Sequence[StoredEvaluation], ahead: dict[UUID, int]
 ) -> list[EvaluationRow]:
     names: dict[UUID, str] = {}
+    summaries: dict[tuple[UUID, int], VersionSummary] = {}
     for set_id in {one.set_id for one in evaluations}:
         found = await work.find_set(set_id)
         if found is None:
             raise AssertionError("평가가 있는 세트는 지워지지 않는다")
         names[set_id] = found.name
-    versions: dict[tuple[UUID, int], StoredVersion] = {}
-    for one in evaluations:
-        if (one.set_id, one.set_version) not in versions:
-            versions[(one.set_id, one.set_version)] = await _version_of(work, one)
+        for summary in await work.list_versions(set_id):
+            summaries[(set_id, summary.version)] = summary
     attempts = await work.list_attempts([one.id for one in evaluations])
     rows: list[EvaluationRow] = []
     for one in evaluations:
         results = results_by_slot([each for each in attempts if each.evaluation_id == one.id])
         rounds = one.rounds or _FIRST_ROUNDS
-        version = versions[(one.set_id, one.set_version)]
-        slot_count = len(version.items) * rounds
+        summary = summaries[(one.set_id, one.set_version)]
+        slot_count = summary.item_count * rounds
+        # 정답률은 판정 기준이 든 판을 다 돌아야 나온다. 그때만 그 판의 항목을 읽는다
+        accuracy = None
+        if summary.criterion_count > 0 and len(results) == slot_count:
+            version = await _version_of(work, one)
+            accuracy = _accuracy(version.items, results, slot_count)
         finished = one.state == "finished"
         rows.append(
             EvaluationRow(
@@ -760,9 +753,9 @@ async def _rows(
                 failed_count=sum(not result.answered for result in results.values()),
                 retry_runs=sum(map(needs_rerun, results.values())) if finished else 0,
                 judge_model=one.judge_model,
-                criterion_count=version.criterion_count,
+                criterion_count=summary.criterion_count,
                 retry_verdicts=len(_unjudged_answers(results)) if finished else 0,
-                accuracy=_accuracy(version.items, results, slot_count),
+                accuracy=accuracy,
             )
         )
     return rows
