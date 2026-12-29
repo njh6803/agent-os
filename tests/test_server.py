@@ -312,6 +312,7 @@ def _summary(
     started: timedelta,
     last: timedelta,
     schema_version: TraceSchemaVersion = "2",
+    principal: str = "alice",
 ) -> RunSummary:
     return RunSummary(
         run_id=RunId(run_id),
@@ -320,7 +321,7 @@ def _summary(
         started_at=T0 + started,
         last_at=T0 + last,
         agent=AgentName("calc"),
-        principal=Principal("alice"),
+        principal=Principal(principal),
     )
 
 
@@ -3342,6 +3343,7 @@ def _record(
     previous: str | None = None,
     request: str = "질문",
     account: str | None = None,
+    principal: str = "alice",
 ) -> RunRecord:
     """분 단위로 시작 시각을 준 실행 기록. 마지막 시각은 시작 30초 뒤다."""
     return RunRecord(
@@ -3350,6 +3352,7 @@ def _record(
             status,
             started=timedelta(minutes=started),
             last=timedelta(minutes=started, seconds=30),
+            principal=principal,
         ),
         previous_run=None if previous is None else RunId(previous),
         request=request,
@@ -3357,11 +3360,28 @@ def _record(
     )
 
 
-# 이어 간 대화 하나(conv-a → conv-b), 혼자인 실행 하나, 읽히지 않는 트레이스 하나.
+# 이어 간 대화 하나(conv-a → conv-b. 익명 주체가 시작하고 로그인한 사람이 넘겨받았다), 혼자인 실행
+# 하나, 읽히지 않는 트레이스 하나.
 CONVERSATION_BROKEN = UnreadableTrace(run_id=RunId("conv-broken"), reason="깨졌다")
+ANONYMOUS_PRINCIPAL = "https://shop.example|anon-7"
+SIGNED_IN_PRINCIPAL = "https://shop.example|user-17"
 CONVERSATION_RECORDS: tuple[RunRecord | UnreadableTrace, ...] = (
-    _record("conv-a", "finished", started=0, request="처음 질문", account="kim"),
-    _record("conv-b", "paused", started=5, previous="conv-a", request="이어서"),
+    _record(
+        "conv-a",
+        "finished",
+        started=0,
+        request="처음 질문",
+        account="kim",
+        principal=ANONYMOUS_PRINCIPAL,
+    ),
+    _record(
+        "conv-b",
+        "paused",
+        started=5,
+        previous="conv-a",
+        request="이어서",
+        principal=SIGNED_IN_PRINCIPAL,
+    ),
     _record("conv-solo", "failed", started=3, request="가" * 130),
     CONVERSATION_BROKEN,
 )
@@ -3409,7 +3429,9 @@ async def test_대화_목록이_이어_간_실행들을_한_줄로_묶고_표지
         "agent": "calc",
         "first_request": "처음 질문",
         "requesting_account": "kim",
-        "principal": "alice",
+        # 첫 질문의 글과 요청한 계정은 첫 실행의 것이고 주체는 마지막 실행의 것이다(step-up-login
+        # 08).
+        "principal": SIGNED_IN_PRINCIPAL,
         "run_count": 2,
         "last_started_at": "2026-09-23T12:05:00Z",
         "last_at": "2026-09-23T12:05:30Z",
