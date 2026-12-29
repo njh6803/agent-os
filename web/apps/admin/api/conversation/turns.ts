@@ -54,6 +54,8 @@ export interface Turn {
   readonly agent: string;
   readonly principal: string;
   readonly requestingAccount: string | null;
+  /** 로그인한 사람이 대화를 넘겨받아 낸 실행이면 로그인 전 주체. 그 밖에는 없다. */
+  readonly takenOverPrincipal: string | null;
   readonly startedAt: string;
   readonly request: string;
   readonly tools: readonly { readonly tool: string; readonly ok: boolean }[];
@@ -71,6 +73,7 @@ export function turnOf(trace: Pick<Trace, "run_id" | "events">): Turn {
   let agent = "";
   let principal = "";
   let requestingAccount: string | null = null;
+  let takenOverPrincipal: string | null = null;
   let startedAt = "";
   let request = "";
   trace.events.forEach((event, index) => {
@@ -79,6 +82,7 @@ export function turnOf(trace: Pick<Trace, "run_id" | "events">): Turn {
         agent = event.agent;
         principal = event.principal;
         requestingAccount = event.requesting_account;
+        takenOverPrincipal = event.taken_over_principal;
         startedAt = event.ts;
         request = event.request;
         break;
@@ -107,6 +111,7 @@ export function turnOf(trace: Pick<Trace, "run_id" | "events">): Turn {
     agent,
     principal,
     requestingAccount,
+    takenOverPrincipal,
     startedAt,
     request,
     tools,
