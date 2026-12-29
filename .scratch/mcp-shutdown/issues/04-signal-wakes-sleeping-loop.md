@@ -24,4 +24,4 @@
 - [x] 처리기 모듈의 독스트링이 지금의 동작을 적는다
 - [x] 대기열 항목 `interrupt-signal-before-loop-wait`를 닫는다
 - [x] `CLAUDE.md`의 검증 명령이 모두 초록이다
-- [ ] 병합 전: 채널을 건드리므로 `-m llm`과 로컬 모델 시험(`-m llm_local`. 예상 비용을 사용자에게 보이고 확인받은 뒤에 친다)이 병합 조건이다(`docs/constitution/operations.md` LLM 테스트). 이 티켓을 구현한 클라우드 세션에는 키가 없어 돌리지 못했다
+- [x] 병합 전: 채널을 건드리므로 `-m llm`과 로컬 모델 시험(`-m llm_local`. 예상 비용을 사용자에게 보이고 확인받은 뒤에 친다)이 병합 조건이다(`docs/constitution/operations.md` LLM 테스트). 구현한 클라우드 세션에는 키가 없어, 넘겨받은 PC 세션이 `0f7a367c`에서 둘 다 통과시켰다(일지 `docs/journal/2026-12-29-1616-signal-wakes-sleeping-loop.md`)

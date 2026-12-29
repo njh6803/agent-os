@@ -134,8 +134,54 @@ CodeRabbit CLI가 이 컨테이너에 없어 대신하는 둘을 돌렸다.
 
 만료할 항목은 없었다. 새 훅이나 검사를 더하지 않아 `tools/hook_report.py`는 돌리지 않았다.
 
+## 넘겨받은 PC 세션 (2026-12-29 17시 무렵)
+
+클라우드 세션이 남긴 병합 앞의 일을 이 PC(윈도우 10, Python 3.12.10)의 워크트리에서 이었다.
+
+> 사용자: "돌려" (로컬 모델 시험의 Runpod 비용을 보이고 `--yes`로 돌려도 되는지 물은 것에 대한 답)
+
+### 윈도우의 중단 시험
+
+`uv run pytest -q tests/channel/cli/test_interrupt.py`가 12개 모두 통과했다(30.80초, `0f7a367c`). 진짜 Proactor 루프에서 첫째와 둘째 신호의 사례가 통과했다. `_Wakeup.attach`가 그 루프의 깨움 서술자를 그대로 둔다는 것은 코드를 읽고 이 통과에서 미루어 본 것이다. 윈도우에는 잠들기 직전의 틈이 없어 시험은 루프가 잠든 뒤에 신호를 올린다.
+
+### CodeRabbit 첫 리뷰 (`0f7a367c`, Minor 3)
+
+- 고쳤다: 대기열 항목 `interrupt-test-timeout-shows-no-cause`의 두 곳. 표지는 신호를 올리기 바로 앞에 남아 신호가 올랐다는 증거가 아니고, 처방이 상한 안의 느린 성공을 남기지 않는다.
+- 두었다: 윈도우에서 `waits < 20`이 늘 참이라는 지적. 시험의 독스트링이 이미 적고 있고, 조건을 붙여도 보는 것이 늘지 않는다. 그 단언이 잡는 회귀(깨움 소켓을 비우지 않는다)는 POSIX 갈래에만 있다(코드를 읽었다).
+
+### 로컬 모델 시험
+
+`uv run --env-file ../../../.env python tools/llm_local.py run --yes`가 종료 코드 0이다. 두 모델 모두 통과했고 무효 회차는 없다.
+
+- 시험한 커밋: `0f7a367ccfce60cfb248b42a88e0a56964691ff7`
+- 모델: `GotoAI-Inc/gemma-4-26B-A4B-it-W4A16`(revision `fdb4e380603cf157783227bd790bfbe921b64610`), `openai/gpt-oss-20b`
+- 서빙 엔진: vLLM 0.33.0(이미지 `vllm/vllm-openai:v0.33.0`)
+- 서버 옵션: 둘 다 `--host 0.0.0.0 --port 8000 --enable-auto-tool-choice`. Gemma는 `--tool-call-parser gemma4 --max-model-len 32768 --revision …`, gpt-oss는 `--tool-call-parser openai`
+- GPU: RTX A5000, 파드 둘(`pods` 배치)
+- 통과 4. 토큰 입력 6,191, 출력 106, 모델 호출 4, 트레이스 2
+- 걸린 시간 739.6초, 시간당 $0.54(단가표 2026-11-13). 계산하면 약 $0.11이고 청구 내역은 보지 않았다
+- Terraform 출력에서 가린 것이 있었다
+- 끝난 뒤 Runpod의 파드 목록이 비어 있었다(Runpod MCP의 `list-pods`, 클러스터 파드 포함)
+
+### `-m llm`
+
+`uv run --env-file ../../../.env pytest -m llm`이 24개 모두 통과했다(426.67초, `0f7a367c`). LLM 토큰 합계 263,945(입력 258,537, 출력 5,408), 트레이스 30개, 모델 호출 62건. 트레이스를 남기지 않은 LLM 시험 2개는 세지 못했다.
+
+두 시험은 이 PC의 부하를 나누는 다른 세션이 준 차례에 돌렸다.
+
+## 회고 (넘겨받은 PC 세션)
+
+후보 넷을 냈다. 승인 2, 기각 2, 넘김 0이다.
+
+- 승인(열린 항목이 처방한 사건): CodeRabbit 리뷰 본문을 `gh pr view`로 읽어 약 12K자가 실렸다. `coderabbit-review-body-loads-context` 5회차. 문턱에 닿았고 이 PR에는 싣지 않는다.
+- 승인(열린 항목이 처방한 사건): 티켓 PR의 병합에 `merge.md`를 통째로 읽어 약 23.6K자가 실렸다. `merge-md-read-whole-for-ticket-merge` 27회차.
+- 기각: 대기열 항목의 글이 표지로 가를 수 있는 것을 더 세게 적었다. CodeRabbit이 잡았다. 리뷰가 제 몫을 한 것이다.
+- 기각: `EnterWorktree`가 만든 빈 브랜치 `worktree-04-signal-wakes-sleeping-loop`가 남았다. `tidy-checkouts`가 치우는 자리다.
+
+만료할 항목은 없었다(`queue_open_rows.py`).
+
 ## 다음
 
-- **이 PR의 병합.** `-m llm`과 `-m llm_local`이 남았다. 키가 있는 환경에서 돌리고, `-m llm_local`은 예상 비용을 사용자에게 보이고 확인받은 뒤에 친다(`docs/constitution/operations.md` LLM 테스트).
+- **이 PR.** 병합 조건인 `-m llm`과 로컬 모델 시험을 마쳤다. 병합 뒤 `tools/llm_local.py sweep`을 친다.
 - 중단 시험이 다시 30초 상한에 걸리면 위 "한 번 27초 걸린 초록"과 대기열 항목 `interrupt-test-timeout-shows-no-cause`를 먼저 본다.
 - 위젯 관리 서버의 마이그레이션 명령은 맨 `asyncio.run`을 쓰므로 이 고침이 닿지 않는다. 이 티켓의 일이 아니라 두었다.
