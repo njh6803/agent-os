@@ -70,3 +70,35 @@ CodeRabbit CLI가 이 컨테이너에 없어(`command -v coderabbit`이 1) 대�
 - 보안(`/security-review`, 식별 서브태스크 하나): High·Medium 지적 없음. 지적이 없어 거짓 양성 가르기 단계는 돌릴 것이 없었다. 서브태스크는 코드를 읽었고 시험은 돌리지 않았다.
 - 버그·성능(`bug-perf-review`): 지적 0건. 식별자 거절 꼴과 서명 확인은 그 에이전트가 함수를 불러 봤고, `login-callback.test.ts`는 도구 호출 예산에 닿아 읽지 않았으며 변이와 e2e는 돌리지 않았다(그 에이전트의 보고). 남긴 것: 끝난 지 30초 안쪽인 ID 토큰을 라이브러리의 기본 허용 오차로 받는다. 배포 안내의 남은 두 문장은 티켓 06·08 몫이다.
 - dev(`b661159`)를 합친 뒤: `uv run python tools/run_checks.py`의 열 검사 모두 Passed, `ruff check`와 `ruff format --check` 통과.
+
+## PR 봇 회차 (PR #832)
+
+- claude-review: 지적 없음. CodeRabbit: 리뷰 한도에 걸려 리뷰가 없었다. 보안·버그 축은 위 PR 직전 리뷰 둘이 대신한다(`operations.md` 리뷰 파이프라인). 고친 것이 없어 일지와 대기열만 실은 커밋을 푸시한다.
+
+## 회고
+
+PR을 열고 CI를 기다리며 돌렸다. 낸 후보 10, 승인 5(모두 대기열의 회차), 넘김 1, 기각 4. 이 세션에서 반영한 것은 없다.
+
+승인(회차로 세는 것):
+
+- 재실행 러너의 시험 하나가 pre-commit에서 한 번 빨갰다 → `rerun-runner-handoff-stop-test-flaky` 3회차.
+- 클라우드 클론에 `origin/HEAD`가 없어 손으로 세웠다 → `cloud-session-clone-has-no-origin-head` 11회차.
+- 병합 승인을 잃지 않으려고 문턱을 넘은 채 인계하지 않았다 → `handoff-drops-merge-approval` 2회차.
+- 함수를 합치자 앞 티켓의 변이 표 원문이 깨졌고 커밋의 끝에서야 알았다 → `mutation-table-checked-late` 14회차.
+- 병합 스킬의 `gh pr` 명령이 클라우드에서 막혀 `gh api`로 새로 짓는다 → `skills-call-gh-pr-blocked-in-cloud` 4회차.
+
+넘김:
+
+- 클라우드 세션에는 실제 모델 시험에 쓸 모델 키를 넣을 방법이 없어 `-m llm_portal`을 돌리지 못했다. CI도 이 시험은 돌리지 않는다(`ci.yml` 머리 주석, ADR 0043). 키는 사람만 줄 수 있다. 답 대기: 병합을 막지 않으려고 선택 화면을 지금 띄우지 않고 병합 뒤 마지막 보고에서 묻는다.
+
+기각:
+
+- 출력 점검 e2e가 둘째 로그인에서 멈췄다: 그 e2e가 스스로 잡았다.
+- 명세의 사례 셋이 시험에 빠졌다: 둘은 명세 축 리뷰가 잡아 리뷰가 제 몫을 했고, 하나는 티켓 칸을 시험과 맞대다 찾았다.
+- 스크래치 스크립트가 일부만 적용하고 멈췄다: 스크립트의 단언이 그 자리에서 알렸고 손상이 없다.
+- 커밋과 검사가 뒤에서 도는 동안 "커밋하지 않은 변경" 알림이 되풀이됐다: 저장소의 훅이 아니라 환경의 훅이다.
+
+## 다음
+
+- 다음 작업은 `.scratch/portal-login/issues/06-login-mode-sites-show-the-widget.md`다(07·08·09는 06이 막는다). 06은 `deploy/standalone/README.md`의 "회사의 로그인은 아직"으로 시작하는 문단을 지운다.
+- 이 PR은 `-m llm_portal`을 돌리지 않았다. 모델 키가 있는 자리에서 돌릴 몫이 남았다.
