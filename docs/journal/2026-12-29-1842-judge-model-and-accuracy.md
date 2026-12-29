@@ -94,6 +94,9 @@ CodeRabbit CLI가 이 환경에 없어(`which coderabbit cr`이 비었다) 내�
 - 관리 화면 e2e(`pnpm -C web/apps/admin exec playwright test`) 21개가 모두 통과했다.
 - 로컬 모델 시험은 돌리지 않는다. 바꾼 `src/`가 `admin/`, `evaluation/`, `worker/`라 `docs/constitution/operations.md` LLM 테스트의 범위에 들지 않는다.
 - 바꾼 시험 가운데 고친 줄이 있어(`tests/evaluation_support.py`, controls, sets), 변이 표 `source_hits`, `tool_phrase`, `stop_resume_retry`의 전체를 별도 워크트리에서 돌린다. `test_router.py`는 컴포넌트 이름 네 줄을 더하기만 해, 그 파일을 쓰는 표는 돌리지 않는다.
+- 변이 표의 전체 실행: `source_hits` 7개와 `tool_phrase` 7개는 모두 기대대로였다. `stop_resume_retry` 25개 가운데 "끝나지 않은 평가도 다시 돌린다" 하나가 어긋났다. 빨강은 났고, 이 브랜치가 바꾼 거절 문구를 표의 `expect_output`이 옛 말로 들고 있었다. 새 문구로 고쳐 `--since HEAD`로 다시 돌렸고 기대대로였다.
+- CodeRabbit의 PR 리뷰는 무료 한도(Review limit reached)에 걸려 없었다. 대신하는 것은 PR 본문에 적은 PR 직전 리뷰다. claude-review는 `efe00155`와 `7df196c7`에서 모두 지적이 없었다.
+- 그 고침의 첫 커밋은 `tests/widget_admin/test_database_check.py`의 시간 시험("판 기록 표가 잠겨 있으면…") 하나가 부하에서 빨개 막혔다. 이 브랜치가 건드리지 않은 시험이고 그 파일을 따로 돌리면 모두 통과했다. 받아들인 종류라(대기열 0306) 다시 커밋한다.
 
 ## 회고
 

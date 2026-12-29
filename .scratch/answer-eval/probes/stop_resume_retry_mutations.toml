@@ -121,7 +121,7 @@ new = '''if False:'''
 name = "끝나지 않은 평가도 다시 돌린다"
 tests = ["tests/test_evaluation_controls_http.py", "-k", "상태가_맞지_않으면"]
 expect = "red"
-expect_output = ["+ 다시 돌릴 실패한 항목이 없다"]
+expect_output = ["+ 다시 돌릴 실패한 항목이나 다시 받을 판정이 없다"]
 
 [[mutation.edit]]
 file = "src/agent_os/evaluation/run_admin.py"
