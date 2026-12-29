@@ -10,7 +10,7 @@
 
 **Blocked by:** 04 (로그인 단추가 회사의 로그인 화면에 닿는다)
 
-**Status:** ready-for-agent
+**Status:** in-progress
 
 ### 돌아온 요청
 
