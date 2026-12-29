@@ -18,6 +18,10 @@ class EvaluationTraces(Protocol):
         """그 평가의 실행만 쓰고 읽는 트레이스 저장소."""
         ...
 
+    async def remove(self, evaluation_id: UUID) -> None:
+        """그 평가의 트레이스를 모두 지운다. 하나도 없어도 오류가 아니다."""
+        ...
+
 
 class WorkerHold(Protocol):
     """서버가 쥔 worker의 잠금. 놓으면 worker가 뜰 수 있다."""

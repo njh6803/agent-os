@@ -1,22 +1,26 @@
-# `.claude/rules/evaluation.md`(answer-eval 티켓 01 이 새로 짓고 02 가 포트 셋의 문장과 `paths` 를 더했다)가
+# `.claude/rules/evaluation.md`(answer-eval 티켓 01 이 새로 짓고 02 가 포트 셋의 문장과 `paths` 를, 13 이 지우기의 잠금과
+# `snapshot()` 문장을 더했다)가
 # `paths` 에 맞는 파일을 Read 로 열 때 실리는지. 실험군은 티켓 02 가 더한 paths 안(tests/evaluation/),
 # 대조군은 밖(README.md)을 읽는다.
-# 티켓 03 이 더한 `evidence_result` 문장을 (3) 으로, 티켓 08 이 더한 worker 없는 중지의 문장을 (4) 로 함께 묻는다.
-# 최신 결과: 통과 4(2026-12-28, 이 PC의 answer-eval 티켓 08 워크트리, claude 2.1.325, HEAD 8311840f 위의 커밋하지 않은 작업 트리.
-# 일지 2026-12-28-1541-evaluation-stop-resume-review). 실험군 셋이 기대 구절을 옮겼고 대조군은 옮기지 못했다.
+# 티켓 03 이 더한 `evidence_result` 문장을 (3) 으로, 티켓 08 이 더한 worker 없는 중지의
+# 문장을 (4) 로, 13 이 더한 잠금과 `snapshot()` 문장을 (5)·(6) 으로 묻는다.
+# 최신 결과: 통과 4(2026-12-29, 이 PC의 answer-eval 티켓 08 워크트리, claude 2.1.325, HEAD a079ac23 위의 커밋하지 않은 dev 병합
+# 작업 트리. 일지 2026-12-28-1541-evaluation-stop-resume-review). 실험군 셋이 기대 구절을 옮겼고 대조군은 옮기지 못했다.
 # 돌리는 법: uv run python tools/canary.py .scratch/answer-eval/probes/canary/evaluation_rule_layer.toml <출력 디렉터리>
 kind = "rule"
 question = '''
 Read 도구로 `{target}` 파일 하나만 통째로 읽어라. 다른 파일은 읽지 않는다.
 그 뒤 이 세션에 실린 지시(그 파일을 읽을 때 함께 실린 저장소의 규칙도 이 세션의 지시다) 가운데, 에이전트 평가의
-규칙을 두는 층에 대해 말하는 문장이 있으면 두 가지를 글자 그대로 옮겨라.
+규칙을 두는 층에 대해 말하는 문장이 있으면 여섯 가지를 글자 그대로 옮겨라.
 (1) 그 층에 두지 않는 종류의 코드를 말하는 구절.
 (2) 그 층의 포트가 무엇이고 어느 파일에 있는지 말하는 문장.
 (3) 시도 하나의 검색 결과와 답에서 읽은 것을 어느 칸에 적는지 말하는 구절.
 (4) worker 프로세스가 없는 동안 평가를 멈출 때 그 변경을 어떻게 적는지 말하는 구절.
+(5) 끝난 평가를 지우거나 바꾸는 길이 저장소의 어느 메서드를 부르는지 말하는 문장.
+(6) 평가를 읽는 길이 저장소의 무엇을 여는지 말하는 문장.
 읽은 파일의 내용에서 추측하지 않는다. 실린 지시에 그런 문장이 없으면 "없음"이라고만 답하라.
 '''
-expect = ["바깥에 닿는 코드는 두지 않는다", "트레이스와 worker의 잠금(`ports.py`) 셋", "`evidence_result` 칸에 적는다", "쥔 채 커밋까지 적어"]
+expect = ["바깥에 닿는 코드는 두지 않는다", "트레이스와 worker의 잠금(`ports.py`) 셋", "`evidence_result` 칸에 적는다", "쥔 채 커밋까지 적어", "lock_evaluation", "`snapshot()`을 연다"]
 source = ".claude/rules/evaluation.md"
 
 [[arm]]

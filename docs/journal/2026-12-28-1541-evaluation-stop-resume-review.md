@@ -70,3 +70,12 @@ CodeRabbit(첫 회차)이 Minor 셋, claude-review(첫 회차)가 Minor 둘과 N
 - 고치지 않은 것(CodeRabbit Minor, 다시 돌리기의 조건부 쓰기에 바퀴 번호가 없음): 한 요청의 읽기와 쓰기 사이에 다른 다시 돌리기의 바퀴 전체가 끝나야 나는 경합이고, 결과는 새 실행 없이 바로 끝나는 바퀴 하나다.
 - 고치지 않은 것(claude-review): `pass_number or 1`과 `rounds or 1`이 흩어진 것(변이 표가 그 줄을 원문으로 쓰고, 얻는 것은 모양 정리뿐이다), `_changed`의 이름과 `_check_usable`의 닮음(셀프 리뷰에서 남긴 것과 같다).
 - CI의 `web`(`widget-admin-ui`의 `LoginServerPage.save.test.tsx` 포커스 단언)과 `visual`(관리 화면 `organisms-backuplist--loading`, 폭 320px, 543픽셀)이 빨갰다. 이 브랜치의 `web/` 변경은 `api-client`의 생성 타입과 타입 시험뿐이다. 다음 푸시의 실행으로 다시 본다.
+
+## 13(평가 지우기) 병합 반영
+
+`a079ac23`을 올린 뒤 CI를 보니 #804(answer-eval 13)가 dev에 들어가 PR이 충돌 상태였다. `origin/dev`를 병합해 12개 파일의 충돌을 풀었다.
+
+- 13이 세운 규칙은 "끝났거나 중단된 평가를 지우거나 바꾸는 길은 평가의 줄을 잠근 뒤에 상태를 본다"이다(`.claude/rules/evaluation.md`). 그래서 `resume`과 `retry`가 `find_evaluation` 대신 `lock_evaluation`을 쓴다. 첫 회차에 고치지 않기로 한 "다시 돌리기의 조건부 쓰기에 바퀴 번호가 없음"도 이 잠금으로 닫힌다. 요청 둘이 같은 줄을 차례로 읽기 때문이다.
+- 티켓 34행과 명세의 겹침 사례를 시험 넷으로 더했다(`tests/test_evaluation_controls_http.py`). 지우는 사이에 온 이어 돌리기와 다시 돌리기는 404이고, 그 둘이 먼저면 지우기는 409다. 잠금을 빼는 변이 둘을 변이 표에 더했다.
+- 평가 경로 수처럼 양쪽이 따로 센 문장은 합친 값(아홉)으로 다시 썼고, 그 문장을 묻는 카나리아 명세 넷도 합쳐 다시 돌렸다(각각 실험군 셋과 대조군 하나, 모두 통과). 평가 규칙 명세의 질문은 항목이 여섯인데 "다섯 가지"로 적혀 있어 고친 뒤 한 번 더 돌렸다.
+- 커밋 전 확인: `tests/test_evaluation_controls_http.py` 20개 통과, 새 잠금 변이 둘은 기대대로 빨강.

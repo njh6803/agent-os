@@ -369,6 +369,7 @@ _GATED: list[tuple[str, str, str, Mapping[str, Json] | None]] = [
     ("stop_evaluation", "POST", f"/evaluations/{_EVALUATION_ID}/stop", None),
     ("resume_evaluation", "POST", f"/evaluations/{_EVALUATION_ID}/resume", None),
     ("retry_evaluation", "POST", f"/evaluations/{_EVALUATION_ID}/retry", None),
+    ("delete_evaluation", "DELETE", f"/evaluations/{_EVALUATION_ID}", None),
 ]
 _NOTHING: Mapping[Tier, frozenset[Permission]] = {
     "system_admin": frozenset(Permission),

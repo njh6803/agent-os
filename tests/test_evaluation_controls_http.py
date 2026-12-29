@@ -37,9 +37,11 @@ from tests.evaluation_support import (
     search,
 )
 from tests.fake_doc_search import serving
+from tests.postgres_support import strings
 from tools.database_for_tests import ScopedDatabase
 
 from agent_os.adapters.backups import WorkerLockFile
+from agent_os.adapters.evaluation_traces import JsonlEvaluationTraces
 from agent_os.adapters.postgres.evaluations import PostgresEvaluationWork
 from agent_os.evaluation.store import EvaluationState, StoredEvaluation
 
@@ -360,6 +362,91 @@ async def test_상태를_바꾸는_사이에_다른_쪽이_먼저_바꾸면_409�
     monkeypatch.setattr(PostgresEvaluationWork, "replace_evaluation", lost)
 
     assert await _refused(client, evaluation_id, "stop") == RACED
+
+
+async def _to_resume(rig: Rig, client: AsyncClient) -> str:
+    """'이어 돌리기'를 받는 평가."""
+    evaluation_id = await _start(client, await _new_set(client, 1))
+    await _act(client, evaluation_id, "stop")
+    return evaluation_id
+
+
+async def _to_retry(rig: Rig, client: AsyncClient) -> str:
+    """'다시 돌리기'를 받는 평가. 항목 하나가 실패한 채 끝났다."""
+    evaluation_id = await _start(client, await _new_set(client, 1))
+    await _run(rig, HookedModel(messages=_answers(), hooks={0: _fail}))
+    return evaluation_id
+
+
+async def _until_waiting_or_done(database: ScopedDatabase, request: asyncio.Task[Response]) -> None:
+    """보낸 요청이 데이터베이스의 잠금을 기다리거나 끝날 때까지 기다린다."""
+    waiting = (
+        "SELECT count(*) FROM pg_stat_activity "
+        f"WHERE datname = '{database.name}' AND wait_event_type = 'Lock'"
+    )
+    async with asyncio.timeout(10):
+        while not request.done() and await strings(database, waiting) == ["0"]:
+            await asyncio.sleep(0.05)
+
+
+_REVIVERS = pytest.mark.parametrize(
+    ("action", "prepare"), [("resume", _to_resume), ("retry", _to_retry)]
+)
+
+
+@_REVIVERS
+async def test_지우는_사이에_온_이어_돌리기와_다시_돌리기는_404다(
+    opened: tuple[Rig, AsyncClient],
+    database: ScopedDatabase,
+    monkeypatch: pytest.MonkeyPatch,
+    action: str,
+    prepare: Callable[[Rig, AsyncClient], Awaitable[str]],
+) -> None:
+    rig, client = opened
+    evaluation_id = await prepare(rig, client)
+    remove = JsonlEvaluationTraces.remove
+    requests: list[asyncio.Task[Response]] = []
+
+    async def asked_while_removing(traces: JsonlEvaluationTraces, removed: UUID) -> None:
+        # 지우기가 평가의 줄을 잠근 지금 요청을 보낸다
+        requests.append(asyncio.create_task(client.post(f"/evaluations/{removed}/{action}")))
+        await _until_waiting_or_done(database, requests[0])
+        await remove(traces, removed)
+
+    monkeypatch.setattr(JsonlEvaluationTraces, "remove", asked_while_removing)
+
+    deleted = await client.delete(f"/evaluations/{evaluation_id}")
+
+    assert deleted.status_code == 204, deleted.text
+    assert _refusal(await requests[0], 404) == "그런 평가가 없다"
+
+
+@_REVIVERS
+async def test_이어_돌리기와_다시_돌리기가_먼저면_지우기는_409다(
+    opened: tuple[Rig, AsyncClient],
+    database: ScopedDatabase,
+    monkeypatch: pytest.MonkeyPatch,
+    action: str,
+    prepare: Callable[[Rig, AsyncClient], Awaitable[str]],
+) -> None:
+    rig, client = opened
+    evaluation_id = await prepare(rig, client)
+    replace_row = PostgresEvaluationWork.replace_evaluation
+    requests: list[asyncio.Task[Response]] = []
+
+    async def deleted_while_writing(
+        work: PostgresEvaluationWork, evaluation: StoredEvaluation, *, expected: EvaluationState
+    ) -> bool:
+        # 상태를 적기 직전에 지우기를 보낸다
+        requests.append(asyncio.create_task(client.delete(f"/evaluations/{evaluation_id}")))
+        await _until_waiting_or_done(database, requests[0])
+        return await replace_row(work, evaluation, expected=expected)
+
+    monkeypatch.setattr(PostgresEvaluationWork, "replace_evaluation", deleted_while_writing)
+
+    assert (await _act(client, evaluation_id, action))["state"] == "queued"
+
+    assert _refusal(await requests[0], 409) == "끝났거나 중단된 평가만 지울 수 있다"
 
 
 async def test_상태가_맞지_않으면_409이고_없는_평가는_404다(

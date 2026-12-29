@@ -241,6 +241,32 @@ old = '''return not result.answered or bool(result.tool_failure)'''
 new = '''return not result.answered or result.tool_failure is not False'''
 
 [[mutation]]
+name = "이어 돌리기가 평가의 줄을 잠그지 않는다"
+tests = ["tests/test_evaluation_controls_http.py", "-k", "지우"]
+expect = "red"
+expect_output = ['"message":"그사이 평가의 상태가 바뀌었다']
+
+[[mutation.edit]]
+file = "src/agent_os/evaluation/run_admin.py"
+old = '''            record = await _locked(work, evaluation_id)
+            if record.state != "interrupted":'''
+new = '''            record = await _found(work, evaluation_id)
+            if record.state != "interrupted":'''
+
+[[mutation]]
+name = "다시 돌리기가 평가의 줄을 잠그지 않는다"
+tests = ["tests/test_evaluation_controls_http.py", "-k", "지우"]
+expect = "red"
+expect_output = ['"message":"그사이 평가의 상태가 바뀌었다']
+
+[[mutation.edit]]
+file = "src/agent_os/evaluation/run_admin.py"
+old = '''            record = await _locked(work, evaluation_id)
+            if record.state != "finished":'''
+new = '''            record = await _found(work, evaluation_id)
+            if record.state != "finished":'''
+
+[[mutation]]
 name = "끝난 시도 둘부터 남은 때를 어림한다"
 tests = ["tests/test_evaluation_controls_http.py", "-k", "남은_때는"]
 expect = "red"
