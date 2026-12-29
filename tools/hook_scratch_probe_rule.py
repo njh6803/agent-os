@@ -46,14 +46,39 @@ Write 는 `content` 를 보고, Edit 는 `new_string` 만으로는 파일 전체
 막는 일은 `tools/hook_scratch_probe_reread.py` 가 맡는다(대기열 426. 러너가 훅 하나를 이벤트 둘에
 등록하는 것을 받지 않아 파일을 나눴다).
 
+조건 없는 measured=True(대기열 probe-round-marked-measured-unconditionally). `Rounds` 를 써도
+`mark(measured=True, …)` 를 아무 조건 없이 부르면 재려는 상황이 나지 않은 회차도 측정으로 센다.
+netns 프로브의 양성 대조가 배치를 띄우는 `up` 이 실패한 회차까지 측정으로 셀 수 있었고, 셀프 리뷰
+두 축이 놓친 것을 PR 직전 리뷰가 잡았다. 그래서 같은 프로브 글을 `ast` 로 풀어
+`unguarded_mark_lines` 가 그런 자리의 줄 번호를 낸다. 회차 블록은 `with … as X:` 의 몸통이고
+`X.mark(measured=True, …)` 가 문장으로 선 자리만 본다(`rounds.round` 를 감싼 도우미도 본다).
+`if`·`match`·`except` 갈래와 `try` 의 `else` 안, `break`·`return` 이 몸통에 든 루프의 `else` 안,
+조건식, 앞선 문장에 `return`·`continue`·`break` 로 빠지는 갈래가 있는 자리, 블록에 `assert`·
+`raise` 가 있는 자리는 넘긴다(`Rounds.round` 가 예외로 끝난 회차를 측정 아님으로 센다). 표지는
+파일마다다 — 세션마다 한 번이면 거짓 양성인 파일의 알림이 다음 파일의 진짜 자리를 삼킨다. `Rounds`
+흔적이 없는 프로브는 위의 알림만 낸다.
+
 못 보는 것:
+- 조건 없는 표지의 판정(거짓 음성). 조건이 있어도 느슨한 표지(`measured=before > 0`), 표지와
+  상관없는 `if`·`assert`, 예외를 삼키는 `try` 안의 `assert`, `with` 블록 밖에서 적는 표지(`slot`
+  을 받는 도우미, `rounds.record`), 블록 안에서 만든 함수의 `mark`, `ast` 로 풀지 못한 글(편집
+  도중의 구문 오류)은 지나간다.
+- 조건 없는 표지의 판정(거짓 양성). 회차 블록 안의 글의 꼴로 알 수 없는 것이 지키는 표지도 짚는다.
+  실패하면 예외를 던지는 도우미 호출(`must(run(…))`), `sys.exit` 로 빠지는 갈래, 블록 밖의 조건
+  (`with` 를 감싼 `if`), 뒤에서 `mark(measured=False)` 로 내리는 표지가 예다. 문장이 모델에게
+  무시해도 되는 때를 적는다.
+- 조건 없는 표지의 알림을 낸 뒤의 같은 파일. 표지는 파일마다 하나라, 알린 자리 가운데 하나만
+  고치거나 새 자리를 더해도, 컨텍스트 압축으로 문장이 사라져도 다시 알리지 않는다.
+- `Rounds` 흔적이 없는 프로브의 조건 없는 표지. `probe_kit` 을 가져오는 도우미 모듈을 따로 둔
+  프로브 등이다. `Rounds` 알림만 내므로, 그 알림을 이미 낸 세션에서는 그 자리를 짚지 않는다.
 - Rounds 를 쓰는 척한 프로브. `probe_kit` 과 `Rounds` 낱말이 주석에만 있어도 지나간다. 가져와서
-  쓰지 않아도 지나간다. 쓰는 방식(`mark` 로 표지를 적는지)은 보지 못한다.
+  쓰지 않아도 지나간다. `mark` 를 부르는지는 보지 않는다(표지 없이 끝난 회차는 `Rounds` 가 측정
+  아님으로 센다).
 - 저장소 프로브가 측정이 아닌 경우. 도우미, 변이 표를 읽는 스크립트에도 알린다(세션마다 한 번이라
   값이 작다).
 - 파이썬이 아닌 프로브(`.sh`, `.mjs`, `.ps1`). `probe_kit` 이 파이썬이라 알리지 않는다.
-- 한 번 알린 뒤의 다른 프로브. 표지는 세션·에이전트마다 하나라, 첫 프로브에 `Rounds` 가 없다는
-  알림을 넘긴 세션이 뒤에 쓴 프로브에는 다시 알리지 않는다.
+- 한 번 알린 뒤의 다른 프로브. `Rounds` 알림의 표지는 세션·에이전트마다 하나라, 첫 프로브에
+  `Rounds` 가 없다는 알림을 넘긴 세션이 뒤에 쓴 프로브에는 그 알림을 다시 내지 않는다.
 - Edit 가 읽는 디스크의 파일이 훅이 도는 때 이미 고쳐졌다는 것. PostToolUse 라 그렇다고 보지만
   재지 않았다.
 - Bash heredoc·`>`·`sed -i` 로 쓴 스크래치 파일. 이 훅은 편집 도구에만 붙는다. 대기열 336 이 센 사건
@@ -75,13 +100,14 @@ Write 는 `content` 를 보고, Edit 는 `new_string` 만으로는 파일 전체
 
 from __future__ import annotations
 
+import ast
 import hashlib
 import json
 import os
 import re
 import sys
 import tempfile
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import TypedDict
 
@@ -111,6 +137,18 @@ _ROUNDS_BODY = (
     " 감싸고 표지를 본 뒤 `mark` 를 부르면, 표지를 적지 않은 회차와 예외로 끝난 회차를"
     " 측정 아님으로 세고 `exit_code` 가 그런 회차가 있을 때 1 이다. 측정이 아니면(도우미, 변이 표를"
     " 읽는 스크립트) 이 알림은 무시한다. 이 알림은 세션·에이전트마다 한 번이다."
+)
+# 저장소 프로브에 조건 없는 measured=True 가 있을 때 알림의 첫 문장.
+UNGUARDED_LEAD = "저장소 프로브에 조건 없이 measured=True 를 적는 자리가 있다"
+_UNGUARDED_KIND = "unguarded"
+_UNGUARDED_BODY = (
+    "{lead}({lines}행). 회차 블록 안에서 조건도 단언도 거치지 않고 `mark(measured=True, …)` 를"
+    " 부른다. `.claude/rules/probes.md` 첫 항목대로 재려는 상황이 그 회차에 났다는 표지를"
+    " `measured` 에 건다(`measured=<표지>`, 표지를 본 갈래 안에서 부른다). 지금 꼴은 그 상황이 나지"
+    " 않은 회차(배치를 띄우는 명령이 실패해 배치가 서지 않은 회차 등)도 측정으로 셀 수 있다. 이"
+    " 판정은 회차 블록 안의 글의 꼴만 본다. 다른 것(실패하면 예외를 던지는 도우미, 블록 밖의 조건,"
+    " 뒤에서 표지를 내리는 `mark` 등)이 재려는 상황이 났는지까지 가른다면 이 알림은 무시한다. 이"
+    " 알림은 파일·세션·에이전트마다 한 번이다."
 )
 _SPLIT = re.compile(r"[\\/]+")
 _ROUNDS_WORD = re.compile(r"\bRounds\b")
@@ -188,6 +226,17 @@ def context_for(payload: HookPayload) -> str | None:
     return _BODY.format(lead=LEAD)
 
 
+def _probe_text(
+    payload: HookPayload, path: str, read_file: Callable[[str], str | None]
+) -> str | None:
+    """고친 뒤의 프로브 글. Write 는 `content`, Edit 는 디스크의 파일이고, 얻지 못하면 None."""
+    if payload.get("tool_name") == "Edit":
+        return read_file(path)
+    tool_input = payload.get("tool_input")
+    content = tool_input.get("content") if isinstance(tool_input, dict) else None
+    return content if isinstance(content, str) else None
+
+
 def rounds_context_for(
     payload: HookPayload, read_file: Callable[[str], str | None] = read_text
 ) -> str | None:
@@ -196,25 +245,157 @@ def rounds_context_for(
     path = _edited_path(payload)
     if path is None or not is_repo_probe(path):
         return None
-    tool_input = payload.get("tool_input")
-    content = tool_input.get("content") if isinstance(tool_input, dict) else None
-    text = content if payload.get("tool_name") == "Write" and isinstance(content, str) else None
-    if text is None and payload.get("tool_name") == "Edit":
-        text = read_file(path)
+    text = _probe_text(payload, path, read_file)
     if text is not None and uses_rounds(text):
         return None
     return _ROUNDS_BODY.format(lead=ROUNDS_LEAD)
 
 
+def _nodes(node: ast.AST) -> Iterator[ast.AST]:
+    """`node` 와 그 아래 노드. 안에서 만든 함수·람다의 몸통은 지금 돌지 않아 들지 않는다(클래스의
+    몸통은 정의할 때 돌아 든다). 긴 식이 파이썬의 재귀 한도를 넘지 않게 스택으로 훑는다."""
+    stack = [node]
+    while stack:
+        current = stack.pop()
+        yield current
+        stack.extend(
+            child
+            for child in ast.iter_child_nodes(current)
+            if not isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda))
+        )
+
+
+def _leaves(
+    statement: ast.stmt,
+    *,
+    in_loop: bool = False,
+    jumps: tuple[type[ast.stmt], ...] = (ast.Continue, ast.Break),
+) -> bool:
+    """문장 안에 뒤 문장을 건너뛰는 `return` 이나 `jumps` 의 점프가 있는가. 문장 안의 루프 몸통에
+    든 점프는 그 루프를 벗어날 뿐이라 세지 않는다. 루프의 `else` 에 든 것은 바깥 루프를
+    벗어난다."""
+    if isinstance(statement, ast.Return):
+        return True
+    if isinstance(statement, jumps):
+        return not in_loop
+    if isinstance(statement, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+        return False
+    if isinstance(statement, (ast.For, ast.AsyncFor, ast.While)):
+        return any(_leaves(child, in_loop=True, jumps=jumps) for child in statement.body) or any(
+            _leaves(child, in_loop=in_loop, jumps=jumps) for child in statement.orelse
+        )
+    return any(
+        _leaves(child, in_loop=in_loop, jumps=jumps) for child in _child_statements(statement)
+    )
+
+
+def _child_statements(statement: ast.stmt) -> Iterator[ast.stmt]:
+    """복합 문장이 곧바로 든 문장들(`except`·`case` 갈래의 몸통 포함)."""
+    for child in ast.iter_child_nodes(statement):
+        if isinstance(child, ast.stmt):
+            yield child
+        elif isinstance(child, (ast.excepthandler, ast.match_case)):
+            yield from (
+                inner for inner in ast.iter_child_nodes(child) if isinstance(inner, ast.stmt)
+            )
+
+
+def _is_true_mark(statement: ast.stmt, name: str) -> bool:
+    """`<name>.mark(measured=True, …)` 하나로 선 문장인가."""
+    if not isinstance(statement, ast.Expr) or not isinstance(statement.value, ast.Call):
+        return False
+    call = statement.value
+    return (
+        isinstance(call.func, ast.Attribute)
+        and call.func.attr == "mark"
+        and isinstance(call.func.value, ast.Name)
+        and call.func.value.id == name
+        and any(
+            keyword.arg == "measured"
+            and isinstance(keyword.value, ast.Constant)
+            and keyword.value.value is True
+            for keyword in call.keywords
+        )
+    )
+
+
+def _bound_names(statement: ast.With | ast.AsyncWith) -> list[str]:
+    """`with … as X` 가 붙인 이름들."""
+    return [
+        item.optional_vars.id
+        for item in statement.items
+        if isinstance(item.optional_vars, ast.Name)
+    ]
+
+
+def _open_marks(body: list[ast.stmt], name: str) -> Iterator[int]:
+    """`body` 에서 조건을 거치지 않고 닿는 `<name>.mark(measured=True)` 의 줄 번호."""
+    for statement in body:
+        if _is_true_mark(statement, name):
+            yield statement.lineno
+        elif isinstance(statement, (ast.For, ast.AsyncFor, ast.While)):
+            yield from _open_marks(statement.body, name)
+            # `else` 는 몸통이 `break`·`return` 으로 나가지 않았을 때만 도는 자리다.
+            if not any(_leaves(child, jumps=(ast.Break,)) for child in statement.body):
+                yield from _open_marks(statement.orelse, name)
+        elif isinstance(statement, (ast.With, ast.AsyncWith)):
+            yield from _open_marks(statement.body, name)
+        elif isinstance(statement, (ast.Try, ast.TryStar)):
+            # `else` 는 `except` 갈래를 지나지 않았을 때만 도는 갈래라 들지 않는다.
+            for part in (statement.body, statement.finalbody):
+                yield from _open_marks(part, name)
+        if _leaves(statement):
+            return
+
+
+def unguarded_mark_lines(text: str) -> list[int]:
+    """회차 블록(`with … as X`) 안에서 조건도 단언도 거치지 않고 `X.mark(measured=True)` 를 부르는
+    줄 번호. 풀지 못하는 글이면 빈 목록."""
+    try:
+        tree = ast.parse(text)
+    except (SyntaxError, ValueError):
+        return []
+    lines: set[int] = set()
+    for node in ast.walk(tree):
+        if not isinstance(node, (ast.With, ast.AsyncWith)):
+            continue
+        # 예외로 끝난 회차는 `Rounds.round` 가 측정 아님으로 센다. 단언이 있으면 표지가 걸려 있다.
+        if any(isinstance(inner, (ast.Assert, ast.Raise)) for inner in _nodes(node)):
+            continue
+        for name in _bound_names(node):
+            lines.update(_open_marks(node.body, name))
+    return sorted(lines)
+
+
+def unguarded_context_for(
+    payload: HookPayload, read_file: Callable[[str], str | None] = read_text
+) -> str | None:
+    """저장소 프로브를 쓰거나 고쳤는데 조건 없는 `measured=True` 가 있으면 컨텍스트 문장, 아니면
+    None. 글을 얻지 못하면 None 이다(그때는 `Rounds` 알림이 나간다)."""
+    path = _edited_path(payload)
+    if path is None or not is_repo_probe(path):
+        return None
+    text = _probe_text(payload, path, read_file)
+    lines = unguarded_mark_lines(text) if text is not None else []
+    if not lines:
+        return None
+    return _UNGUARDED_BODY.format(lead=UNGUARDED_LEAD, lines=", ".join(map(str, lines)))
+
+
 def notice_for(payload: HookPayload) -> tuple[str, str] | None:
     """낼 알림의 (표지 이유, 문장). 이유는 스크래치패드 알림이면 빈 문자열이다. 한 호출은 두
-    경로(스크래치패드, 저장소 프로브) 가운데 하나에만 든다."""
+    경로(스크래치패드, 저장소 프로브) 가운데 하나에만 든다. 조건 없는 표지의 이유는 파일 경로를
+    담아 파일마다 한 번 알린다."""
     context = context_for(payload)
     if context is not None:
         return "", context
     rounds = rounds_context_for(payload)
     if rounds is not None:
         return _ROUNDS_KIND, rounds
+    unguarded = unguarded_context_for(payload)
+    if unguarded is not None:
+        path = _SPLIT.sub("/", _edited_path(payload) or "").casefold()
+        return f"{_UNGUARDED_KIND}:{path}", unguarded
     return None
 
 
