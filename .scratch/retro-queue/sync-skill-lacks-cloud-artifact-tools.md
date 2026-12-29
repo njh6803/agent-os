@@ -8,4 +8,4 @@
 
 - `read`는 `read_file`이다. 인자는 `slug`와 `paths`(한 번에 32개까지)다.
 - `list`의 `scope: "files"`는 `list_files`다. 파일마다의 sha256도 나온다.
-- `publish`는 `publish_files`다. 인자는 `slug`, `base_version`(지금 판), `mode: "patch"`, `files`(`as`는 `project/…`, `path`는 절대 경로)이고, 지울 경로는 `remove`에 준다. `force`와 `overwrite_unread`는 없다. 지금 판이 아닌 `base_version`을 거부하는지는 이 도구의 설명에 없고(같은 서버의 `publish_version`과 `edit_version`은 거부한다고 적는다) 겪지도 않았다.
+- `publish`는 `publish_files`다. 인자는 `slug`, `base_version`(보내기 직전의 확인이 본 판), `mode: "patch"`, `files`(`as`는 `project/…`, `path`는 절대 경로)이고, 지울 경로는 `remove`에 준다. `force`와 `overwrite_unread`는 없다. 그 확인 뒤에 다시 받은 판을 `base_version`에 주면 그사이 사람이 웹에서 저장한 것을 덮는다. 지금 판이 아닌 `base_version`을 거부하는지는 이 도구의 설명에 없고(같은 서버의 `publish_version`과 `edit_version`은 거부한다고 적는다) 겪지도 않았다.
