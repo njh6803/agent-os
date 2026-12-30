@@ -103,6 +103,8 @@ export interface SiteSave {
   /** 있으면 위젯이 그 주소를 새 창으로 여는 로그인 단추를 그린다. */
   readonly loginUrl?: string;
   readonly logoutUrl?: string;
+  /** 로그인 전 화면의 모양. 없으면 대화 안의 카드다. */
+  readonly loginPromptStyle?: "card" | "input_button" | "intro_button";
   /** 있으면 위젯 테스트 페이지에 담는다. 담을 때만 발급자와 신원 확인 방식이 필요하다. */
   readonly portal?: {
     readonly issuer: string;
@@ -135,7 +137,7 @@ export function siteSaveBody(site: SiteSave): Record<string, unknown> {
     example_questions: [],
     example_questions_style: "list",
     hide_mode_switch: false,
-    login_prompt_style: "card",
+    login_prompt_style: site.loginPromptStyle ?? "card",
     notice_full_style: "inline",
     portal_enabled: site.portal !== undefined,
     issuer: site.portal?.issuer ?? null,
