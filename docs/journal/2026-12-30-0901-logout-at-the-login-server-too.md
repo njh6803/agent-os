@@ -107,3 +107,7 @@ CodeRabbit CLI가 이 컨테이너에 없어(`which coderabbit`이 아무것도 
   - `oidc.ts` 머리의 "때만 기억한다"와 "알리지 않는 문서도 기억한다"가 어긋났다. 한 뜻으로 고쳤다.
   - 그 서브에이전트가 `createOidc`를 직접 불러 `http` 로그아웃 주소가 `mismatch`가 되는 것을 확인했다(위 `/security-review` 줄의 확인하지 않은 것).
 - 고친 뒤 `pnpm -C web exec vitest run apps/portal/server` 553개 통과, `pnpm -C web lint`·`format`·`typecheck` 종료 0.
+- 그 반영 커밋의 pre-commit은 모두 통과했다(실행). 파이썬 파일이 없어 ruff 둘은 `Skipped`였고, `origin/dev`(`6adcf065`, 문서 3파일)를 합친 뒤 `pytest -m repo_docs` 54개, ruff 둘, `tools/sibling_overlap.py`를 손으로 돌려 통과했다(실행).
+- 변이 `logout_login_server_mutations.toml` 여덟 모두 기대대로 빨강, 기준선 vitest 22건과 playwright 1건 초록(실행).
+- 반영 뒤 위젯 테스트 페이지 e2e 78개 통과(실행). `-m llm_portal` `1 passed, 11437 deselected in 38.23s`, LLM 토큰 합계 6,997(입력 6,925, 출력 72), 트레이스 1개, 모델 호출 2건(실행). 컨테이너에 `mcp-server-everything` 2.3.0을 전역에 깔고 돌렸다.
+- 위젯 관리 화면 e2e와 단독 배포 e2e는 반영 뒤에 다시 돌리지 않았다. 반영한 것은 로그아웃에서 설정 문서를 기억하는 조건과 주석, 시험이다.
