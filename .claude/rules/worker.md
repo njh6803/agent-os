@@ -10,6 +10,7 @@ paths:
   - "tests/test_evaluation_approvals_http.py"
   - "tests/test_evaluation_verdicts_http.py"
   - "tests/test_evaluation_judging_http.py"
+  - "tests/test_evaluation_settings_http.py"
   - "tests/test_evaluation_llm.py"
 ---
 
@@ -18,7 +19,8 @@ paths:
 줄에 선 평가를 돌리는 앱이다(ADR 0069). 일감을 집는 차례와 자리 하나를 도는 차례는 `worker/runner.py`와 `.scratch/answer-eval/spec.md`의 "worker"가 원천이다. 아래는 뒤 티켓이 고칠 때 지킬 것이다.
 
 - **`evaluation`과 `core`와 `sdk`만 import한다.** 바깥에 닿는 것은 모두 `main.py`가 지어 넘긴다. `server`는 worker를 모른다. 경계는 `pyproject.toml`의 `[tool.importlinter]` 계약이 원천이다.
-- **실패할 수 있는 일은 시도의 줄을 적은 뒤에 한다.** worker가 도중에 죽으면 끝난 때가 없는 시도가 남고, 다음에 그 평가를 집을 때 "도중에 끊김"으로 닫는다.
+- **실패할 수 있는 일은 시도의 줄을 적은 뒤에 한다.** worker가 도중에 죽으면 끝난 때가 없는 시도가 남고, 다음에 그 평가를 집을 때 "도중에 끊김"으로 닫는다. 아래의 계정 물음은 읽기만 하고, 막힌 계정에는 시도를 만들지 않으려고 앞에 묻는다.
+- **설정의 지문은 시도의 줄을 적기 앞에 뜬다.** 그래서 뜨는 일(`evaluation/fingerprint.py`)은 예외를 내지 않는다. 판정 모델의 지문은 판정을 부른 바퀴와 함께 적는다. 판정만 다시 받는 답에는 그때의 지문이 남는다.
 - **이벤트를 받는 동안에는 데이터베이스를 기다리지 않는다.** core는 이벤트와 이벤트 사이의 기다림을 허락하지 않는다(`channel.md`).
 - **평가의 상태는 읽었던 상태를 조건으로 바꾼다.** 서버가 같은 줄을 바꾼다.
 - **서버도 worker의 잠금을 잠깐 잡는다.** worker가 떠 있는지 볼 때와 worker 없이 평가를 중지할 때다(`evaluation.md`). 그래서 worker는 뜰 때 잠금을 못 잡아도 잠시 거듭 잡아 본 뒤에 포기한다.

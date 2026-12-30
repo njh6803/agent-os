@@ -40,6 +40,12 @@ from agent_os.evaluation.approvals import (
 )
 from agent_os.evaluation.checks import PhraseCheckResult, ToolCheckResult
 from agent_os.evaluation.content import EvaluationItem, Problem
+from agent_os.evaluation.fingerprint import (
+    ChangedCount,
+    changed_since,
+    judge_fingerprint,
+    settings_fingerprint,
+)
 from agent_os.evaluation.judging import Verdict, instructions_for
 from agent_os.evaluation.ports import EvaluationTraces, WorkerLock
 from agent_os.evaluation.reading import SourceOutcome
@@ -216,6 +222,9 @@ class EvaluationDetail:
     numbers: Numbers
     # 성공한 검색이 있었는데 평가 전체에서 조각을 하나도 읽지 못했다
     unread_pieces: bool
+    # 시작할 때와 다른 지문으로 돈 시도와, 판정 모델의 지문이 다른 판정. 다른 것이 없으면 없다
+    settings_changed: ChangedCount | None
+    judge_changed: ChangedCount | None
     # 도는 평가가 아니거나 끝난 시도가 모자라면 없다
     remaining_seconds: int | None
 
@@ -403,8 +412,10 @@ class EvaluationAdmin:
                 gpu=new.model_card.gpu,
                 agent_os_version=self._product_version,
                 judge_instructions=None if judge is None else instructions_for(version.settings),
-                settings_fingerprint=None,
-                judge_fingerprint=None,
+                settings_fingerprint=settings_fingerprint(self._plugins, agent.name, model.name),
+                judge_fingerprint=(
+                    None if judge is None else judge_fingerprint(self._plugins, judge.name)
+                ),
                 state="queued",
                 interruption=None,
                 pass_number=_FIRST_PASS,
@@ -623,6 +634,17 @@ class EvaluationAdmin:
             denied_tools=_denied(attempts),
             numbers=summarize(version.items, rounds, version.settings.reading, attempts, humans),
             unread_pieces=unread_pieces(attempts),
+            settings_changed=changed_since(
+                record.settings_fingerprint, (one.settings_fingerprint for one in attempts)
+            ),
+            judge_changed=changed_since(
+                record.judge_fingerprint,
+                (
+                    one.judge_fingerprint
+                    for one in results_by_slot(attempts).values()
+                    if one.model_correct is not None
+                ),
+            ),
             remaining_seconds=(
                 _remaining(version.items, record, attempts, humans)
                 if record.state == "running"

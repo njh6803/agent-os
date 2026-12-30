@@ -47,6 +47,7 @@ from agent_os.core.ports import DEFAULT_LIMIT, MAX_LIMIT
 from agent_os.evaluation.approvals import ApprovedTool, WrittenIn, approved_tools_of
 from agent_os.evaluation.checks import PhraseCheckResult, ToolCheckResult
 from agent_os.evaluation.content import EvaluationItem
+from agent_os.evaluation.fingerprint import ChangedCount
 from agent_os.evaluation.reading import SourceOutcome
 from agent_os.evaluation.retrieval import EvidenceResult
 from agent_os.evaluation.run_admin import (
@@ -134,6 +135,13 @@ class EvaluationAccuracy(BaseModel):
     correct: int
     counted: int
     unjudged: int
+
+
+class EvaluationChangedCount(BaseModel):
+    """시작할 때와 지문이 다른 것의 수(`changed`)와 지문이 있는 것의 수(`total`)."""
+
+    changed: int
+    total: int
 
 
 class EvaluationSummaryRow(BaseModel):
@@ -314,6 +322,10 @@ class Evaluation(EvaluationSummaryRow):
     numbers: EvaluationNumbers
     # 성공한 검색이 있었는데 평가 전체에서 조각을 하나도 읽지 못했다
     unread_pieces: bool
+    # 시작할 때와 설정의 지문이 다른 시도의 수. 다른 것이 없거나 지문을 적기 전의 평가면 없다
+    settings_changed: EvaluationChangedCount | None
+    # 시작할 때와 판정 모델의 지문이 다른 판정의 수. 없는 때는 위와 같다
+    judge_changed: EvaluationChangedCount | None
     # 몇 번째 바퀴인지. 다시 돌릴 때마다 하나 는다
     pass_number: int
     # 마지막으로 시작하거나 이어 돌리거나 다시 돌린 계정
@@ -472,6 +484,12 @@ def _summary(row: EvaluationRow) -> EvaluationSummaryRow:
     return EvaluationSummaryRow.model_validate(row, from_attributes=True)
 
 
+def _changed_count(changed: ChangedCount | None) -> EvaluationChangedCount | None:
+    if changed is None:
+        return None
+    return EvaluationChangedCount.model_validate(changed, from_attributes=True)
+
+
 def _evaluation(detail: EvaluationDetail) -> Evaluation:
     record = detail.record
     row = _summary(detail.row)
@@ -498,6 +516,8 @@ def _evaluation(detail: EvaluationDetail) -> Evaluation:
         ],
         numbers=EvaluationNumbers.model_validate(detail.numbers, from_attributes=True),
         unread_pieces=detail.unread_pieces,
+        settings_changed=_changed_count(detail.settings_changed),
+        judge_changed=_changed_count(detail.judge_changed),
         pass_number=record.pass_number or 1,
         last_run_by=record.last_run_by or record.started_by,
         remaining_seconds=detail.remaining_seconds,

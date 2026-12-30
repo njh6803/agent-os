@@ -2,12 +2,12 @@
 
 한 번에 평가 하나, 실행 하나다. 자리마다 시도의 줄을 먼저 적고, 실행 식별자를 시계에서 먼저 받아
 같은 식별자로 core의 `run()`을 돌린다. 그래서 worker가 도중에 죽어도 그 실행이 어느 시도의 것인지
-남는다. 실패할 수 있는 일은 모두 시도의 줄을 적은 뒤에 한다. 이벤트를 받는 동안에는 데이터베이스를
-기다리지 않는다.
+남는다. 실패할 수 있는 일은 시도의 줄을 적은 뒤에 한다(읽기만 하는 계정의 물음은 앞이다). 이벤트를
+받는 동안에는 데이터베이스를 기다리지 않는다.
 
 실행이 승인에서 멈추면 worker가 결정을 낸다. 평가를 시작하며 고른 도구(`서버:도구`)는 허가하고
 나머지는 거부한다. 결정한 계정은 이번 바퀴를 시작했거나 이어 돌리기를 누른 계정이다. 고른 도구가
-있는 평가는 자리를 시작할 때와 결정을 낼 때마다 그 계정이 지금도 결정할 수 있는지
+있는 평가는 도구를 부를 자리를 시작할 때와 결정을 낼 때마다 그 계정이 지금도 결정할 수 있는지
 묻고(`may_decide`), 아니면 결정을 내지 않고 평가를 중단됨으로 둔다.
 
 `run()`과 `resume()`에서 난 `Exception`은 시도에 적고 다음 자리로 간다. 멈춤 신호의 취소는
@@ -36,6 +36,7 @@ from agent_os.core.run import Approve, Decision, Deny, resume, run
 from agent_os.evaluation.approvals import ApprovedTool, approved_tools_of
 from agent_os.evaluation.checks import check_phrases, check_tools
 from agent_os.evaluation.content import EvaluationItem, EvaluationSetSettings, replace_unstorable
+from agent_os.evaluation.fingerprint import judge_fingerprint, settings_fingerprint
 from agent_os.evaluation.measures import measure
 from agent_os.evaluation.ports import EvaluationTraces
 from agent_os.evaluation.reading import read_attempt
@@ -259,8 +260,11 @@ class Worker:
     ) -> None:
         earlier = [one.attempt for one in attempts if (one.item_id, one.round) == slot.key]
         run_id = self._clock.new_run_id()
-        attempt = _new_attempt(
-            evaluation, slot, max(earlier, default=0) + 1, run_id, self._clock.now()
+        attempt = replace(
+            _new_attempt(evaluation, slot, max(earlier, default=0) + 1, run_id, self._clock.now()),
+            settings_fingerprint=settings_fingerprint(
+                self._plugins, PluginName(evaluation.agent), PluginName(evaluation.model)
+            ),
         )
         async with self._evaluations.transaction() as work:
             await work.add_attempt(attempt)
@@ -286,9 +290,17 @@ class Worker:
         item: EvaluationItem,
         attempt: StoredAttempt,
     ) -> None:
-        """답 하나의 판정을 받아 시도에 적는다. 판정을 부른 바퀴를 먼저 적어, 도중에 멈춰도 같은
-        바퀴에서 다시 부르지 않는다. 판정에 쓴 토큰과 시간은 앞의 것에 더한다."""
-        judging = replace(attempt, judge_pass=evaluation.pass_number, unjudged_reason=None)
+        """답 하나의 판정을 받아 시도에 적는다. 판정 모델의 지문과 판정을 부른 바퀴를 먼저 적어,
+        도중에 멈춰도 같은 바퀴에서 다시 부르지 않는다. 판정에 쓴 토큰과 시간은 앞의 것에 더한다."""
+        judge = evaluation.judge_model
+        judging = replace(
+            attempt,
+            judge_pass=evaluation.pass_number,
+            unjudged_reason=None,
+            judge_fingerprint=(
+                None if judge is None else judge_fingerprint(self._plugins, PluginName(judge))
+            ),
+        )
         async with self._evaluations.transaction() as work:
             await work.replace_attempt(judging)
         judgment = await self._judge.judge(
