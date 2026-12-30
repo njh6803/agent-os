@@ -143,6 +143,8 @@ async def test_시작한_평가를_worker가_끝까지_돌리고_검색_적중�
         "model_version": "0.2.0",
         "model_card": {"license": "apache-2.0", "quantization": "int8", "gpu": None},
         "agent_os_version": detail["conditions"]["agent_os_version"],
+        "judge_model_id": None,
+        "judge_instructions": None,
     }
     assert detail["conditions"]["agent_os_version"]
     assert detail["denied_tools"] == []
@@ -155,6 +157,7 @@ async def test_시작한_평가를_worker가_끝까지_돌리고_검색_적중�
         "finished": 4,
         "remaining": 0,
         "failed": 0,
+        "incorrect": 0,
         "unexpected": 4,
         "varied": 0,
     }

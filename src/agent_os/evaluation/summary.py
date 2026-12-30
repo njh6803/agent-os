@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from agent_os.evaluation.checks import PhraseCheckResult, ToolCheckResult
 from agent_os.evaluation.content import EvaluationItem, ReadingRule
 from agent_os.evaluation.reading import AttemptReading
-from agent_os.evaluation.slots import results_by_slot
+from agent_os.evaluation.slots import Slot, results_by_slot
 from agent_os.evaluation.source_lines import recognizable
 from agent_os.evaluation.store import StoredAttempt
 
@@ -29,12 +29,15 @@ class CheckOutcome(enum.Enum):
 
 
 class CheckKind(enum.Enum):
-    """코드가 하는 검사의 종류. 문서 근거 검사는 검색 적중과 출처 적중 둘이다."""
+    """회차 사이에 결과가 같았는지를 세는 검사의 종류. 문서 근거 검사는 검색 적중과 출처 적중
+    둘이다. `VERDICT`만 코드가 하는 검사가 아니라 판정 모델의 판정(답이 맞나)이고, 한결같음과 그것을
+    보는 `varied` 거르기에만 든다."""
 
     SEARCH = "search"
     SOURCE = "source"
     TOOLS = "tools"
     PHRASES = "phrases"
+    VERDICT = "verdict"
 
 
 @dataclass(frozen=True)
@@ -75,6 +78,19 @@ class Consistency:
     source_hit: Ratio
     tool_check: Ratio
     phrase_check: Ratio
+    verdict: Ratio
+
+
+@dataclass(frozen=True)
+class VerdictCounts:
+    """정답률 옆에 적는 수. 판정 기준이 붙은 자리, 모델이 판정한 수, 판정이 없는 수(답이 없는 것과
+    판정 모델이 판정하지 못한 것), 도구 실패인데 판정된 수다."""
+
+    criterion_slots: int
+    judged_by_model: int
+    no_answer: int
+    not_judged: int
+    tool_failure_judged: int
 
 
 @dataclass(frozen=True)
@@ -100,24 +116,37 @@ class Numbers:
     model_call_count: int
     input_tokens: int
     output_tokens: int
+    # 실행과 판정에 든 시간의 합
     duration_ms: int
+    # 판정 기준이 붙은 항목이 없으면 셋 다 없다. 비율 둘은 돌지 않은 자리가 있어도 없다
+    accuracy: Ratio | None
+    ungrounded: Ratio | None
+    verdicts: VerdictCounts | None
+    judge_input_tokens: int
+    judge_output_tokens: int
 
 
 # 남은 때를 어림하기 전에 있어야 하는 끝난 시도의 수
 _ESTIMATE_AFTER = 3
 
 
-def remaining_seconds(left: int, attempts: Sequence[StoredAttempt]) -> int | None:
-    """끝난 시도가 걸린 시간의 평균에 실행이 남은 자리의 수를 곱한 어림. 걸린 시간을 아는 끝난
-    시도가 셋이 되기 전에는 어림하지 않는다."""
+def remaining_seconds(left: Sequence[Slot], attempts: Sequence[StoredAttempt]) -> int | None:
+    """끝난 시도가 걸린 시간(실행과 판정)의 평균에 실행이 남은 자리의 수를 곱하고, 판정만 남은
+    자리는 판정에 걸린 시간의 평균으로 센 어림. 걸린 시간을 아는 끝난 시도가 셋이 되기 전에는
+    어림하지 않는다."""
     durations = [
-        each.duration_ms
+        each.duration_ms + (each.judge_duration_ms or 0)
         for each in attempts
         if each.ended_at is not None and each.duration_ms is not None
     ]
     if len(durations) < _ESTIMATE_AFTER:
         return None
-    return round(sum(durations) / len(durations) * left / 1000)
+    judging = [each.judge_duration_ms for each in attempts if each.judge_duration_ms is not None]
+    runs = sum(slot.judge_only is None for slot in left)
+    total = sum(durations) / len(durations) * runs
+    if judging:
+        total += sum(judging) / len(judging) * (len(left) - runs)
+    return round(total / 1000)
 
 
 def reading_of(attempt: StoredAttempt) -> AttemptReading | None:
@@ -192,7 +221,13 @@ def agreement(
     per_round: list[dict[CheckKind, CheckOutcome]] = []
     for number in _rounds(rounds):
         result = results.get((item.id, number))
-        per_round.append({} if result is None else check_results(item, result))
+        if result is None:
+            per_round.append({})
+            continue
+        found_round = check_results(item, result)
+        if item.criterion is not None and result.answered and result.model_correct is not None:
+            found_round[CheckKind.VERDICT] = _outcome(passed=result.model_correct)
+        per_round.append(found_round)
     found: dict[CheckKind, bool] = {}
     for kind in CheckKind:
         values = {one.get(kind, CheckOutcome.NOT_COUNTED) for one in per_round}
@@ -253,6 +288,8 @@ def summarize(
         for _, result in answered
         if not reading.is_empty and result.search_count is not None
     ]
+    criteria = sum(item.criterion is not None for item, _ in slots)
+    graded_by_model = [result for item, result in done if item.criterion is not None]
     return Numbers(
         search_hit=SearchHits(
             first=sum(read.search == 1 for read in checked),
@@ -279,7 +316,36 @@ def summarize(
         model_call_count=sum(each.model_call_count or 0 for each in attempts),
         input_tokens=sum(each.input_tokens or 0 for each in attempts),
         output_tokens=sum(each.output_tokens or 0 for each in attempts),
-        duration_ms=sum(each.duration_ms or 0 for each in attempts),
+        duration_ms=sum(
+            (each.duration_ms or 0) + (each.judge_duration_ms or 0) for each in attempts
+        ),
+        accuracy=_accuracy(graded_by_model) if complete and criteria else None,
+        ungrounded=_ungrounded(graded_by_model) if complete and criteria else None,
+        verdicts=_verdict_counts(criteria, graded_by_model) if criteria else None,
+        judge_input_tokens=sum(each.judge_input_tokens or 0 for each in attempts),
+        judge_output_tokens=sum(each.judge_output_tokens or 0 for each in attempts),
+    )
+
+
+def _accuracy(results: Sequence[StoredAttempt]) -> Ratio:
+    counted = [one.model_correct for one in results if one.model_correct is not None]
+    return Ratio(sum(counted), len(counted))
+
+
+def _ungrounded(results: Sequence[StoredAttempt]) -> Ratio:
+    counted = [one.model_ungrounded for one in results if one.model_ungrounded is not None]
+    return Ratio(sum(counted), len(counted))
+
+
+def _verdict_counts(criteria: int, results: Sequence[StoredAttempt]) -> VerdictCounts:
+    """`results`는 판정 기준이 붙은 자리 가운데 끝난 것의 결과다."""
+    judged = [one for one in results if one.model_correct is not None]
+    return VerdictCounts(
+        criterion_slots=criteria,
+        judged_by_model=len(judged),
+        no_answer=sum(not one.answered for one in results),
+        not_judged=sum(one.unjudged_reason is not None for one in results),
+        tool_failure_judged=sum(one.tool_failure is True for one in judged),
     )
 
 
@@ -313,6 +379,7 @@ def _consistency(
         source_hit=same(CheckKind.SOURCE),
         tool_check=same(CheckKind.TOOLS),
         phrase_check=same(CheckKind.PHRASES),
+        verdict=same(CheckKind.VERDICT),
     )
 
 

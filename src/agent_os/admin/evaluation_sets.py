@@ -42,8 +42,10 @@ from agent_os.evaluation.content import (
     EvaluationSetSettings,
     Problem,
     content_problems,
+    criterion_count,
     unstorable_path,
 )
+from agent_os.evaluation.judging import DEFAULT_WITH_READING, DEFAULT_WITHOUT_READING
 from agent_os.evaluation.set_admin import (
     EvaluationSetAbsent,
     EvaluationSetAdmin,
@@ -124,6 +126,8 @@ class EvaluationSetRow(BaseModel):
     name: str
     version: int
     item_count: int
+    # 판정 기준이 붙은 항목의 수
+    criterion_count: int
     saved_at: AwareDatetime
     saved_by: str
     evaluation_count: int
@@ -143,6 +147,15 @@ class EvaluationSetVersionRow(BaseModel):
     saved_at: AwareDatetime
     saved_by: str
     item_count: int
+    criterion_count: int
+
+
+class EvaluationDefaultInstructions(BaseModel):
+    """제품에 든 기본 판정 지시문 둘."""
+
+    # 읽는 법이 있는 세트(답이 맞나와 근거 없는 문장이 섞였나)와 없는 세트(답이 맞나)의 것
+    with_reading: str
+    without_reading: str
 
 
 class EvaluationSetVersion(EvaluationSetRow):
@@ -152,6 +165,7 @@ class EvaluationSetVersion(EvaluationSetRow):
     versions: list[EvaluationSetVersionRow]
     settings: EvaluationSetSettings
     items: list[EvaluationItem]
+    default_instructions: EvaluationDefaultInstructions
 
 
 class SetFileProblemRow(BaseModel):
@@ -169,6 +183,7 @@ class EvaluationSetFileCheck(BaseModel):
     settings: EvaluationSetSettings
     settings_from: SettingsSource
     item_count: int
+    criterion_count: int
     problems: list[SetFileProblemRow]
     problem_count: int
 
@@ -179,6 +194,7 @@ def _row(summary: SetSummary) -> EvaluationSetRow:
         name=summary.name,
         version=summary.latest_version,
         item_count=summary.item_count,
+        criterion_count=summary.criterion_count,
         saved_at=summary.saved_at,
         saved_by=summary.saved_by,
         evaluation_count=summary.evaluation_count,
@@ -193,6 +209,7 @@ def _version(view: SetVersionView) -> EvaluationSetVersion:
         name=view.name,
         version=shown.version,
         item_count=len(shown.items),
+        criterion_count=shown.criterion_count,
         saved_at=shown.saved_at,
         saved_by=shown.saved_by,
         evaluation_count=view.evaluation_count,
@@ -204,11 +221,15 @@ def _version(view: SetVersionView) -> EvaluationSetVersion:
                 saved_at=one.saved_at,
                 saved_by=one.saved_by,
                 item_count=one.item_count,
+                criterion_count=one.criterion_count,
             )
             for one in view.versions
         ],
         settings=shown.settings,
         items=list(shown.items),
+        default_instructions=EvaluationDefaultInstructions(
+            with_reading=DEFAULT_WITH_READING, without_reading=DEFAULT_WITHOUT_READING
+        ),
     )
 
 
@@ -287,6 +308,7 @@ def evaluation_sets_router(*, admin: EvaluationSetAdmin) -> APIRouter:
             settings=checked.settings,
             settings_from=checked.settings_from,
             item_count=len(checked.items),
+            criterion_count=criterion_count(checked.items),
             problems=[
                 SetFileProblemRow(line=one.line, field=one.field, reason=one.reason)
                 for one in checked.problems

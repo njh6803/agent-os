@@ -54,7 +54,7 @@ SECOND_OPERATOR = "editor.two"
 NOTHING_TO_STOP = "멈출 것이 없다. 끝났거나 이미 중단된 평가다"
 NOT_INTERRUPTED = "중단된 평가만 이어 돌린다"
 NOT_FINISHED = "끝난 평가만 다시 돌린다"
-NOTHING_TO_RETRY = "다시 돌릴 실패한 항목이 없다"
+NOTHING_TO_RETRY = "다시 돌릴 실패한 항목이나 다시 받을 판정이 없다"
 RACED = "그사이 평가의 상태가 바뀌었다. 새로 고친 뒤 다시 누른다"
 
 
