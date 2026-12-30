@@ -88,12 +88,78 @@ PR #849(base `dev`)를 연 뒤 세션 컨텍스트가 인계 문턱을 넘어 `h
 
 **병합은 사용자에게 먼저 묻는다.**
 
+## 이어받은 세션 (PR 반영, 둘째 세션)
+
+클라우드 세션이다. 이 세션의 지금 제목은 `feature/11-halted-run-records-calls-in-flight`다.
+
+### 사용자 프롬프트
+
+첫 메시지는 앞 세션이 보낸 지시문이고 사용자의 말이 아닌 자동 알림으로 도착했다. 모델을 적은 줄 하나는 뺐다.
+
+> docs/journal/2026-12-30-0801-halted-run-records-calls-in-flight.md 의 "다음" 절을 읽고 PR #849의 남은 일을 잇는다
+>
+> 다음 작업: .scratch/step-up-login/issues/11-halted-run-records-calls-in-flight.md. 실행이 끊길 때 이미 나간 호출의 결과를 남긴다
+> 다음 단계: PR 반영·병합
+> 어디서: 새 세션. 파일을 읽거나 고치기 전에 git fetch origin feature/11-halted-run-records-calls-in-flight, git switch feature/11-halted-run-records-calls-in-flight, git merge --ff-only origin/feature/11-halted-run-records-calls-in-flight를 차례로 치고 하나라도 실패하면 아무것도 고치지 말고 사용자에게 알린다
+> 시작 프롬프트: docs/journal/2026-12-30-0801-halted-run-records-calls-in-flight.md 의 "다음" 절을 읽고 PR #849의 남은 일을 잇는다
+> 브랜치: feature/11-halted-run-records-calls-in-flight
+> 읽을 것: docs/journal/2026-12-30-0801-halted-run-records-calls-in-flight.md 의 "인계 (PR 연 뒤)" 절과 "다음" 절
+> 이어받을 상태: 인계: PR 연 뒤 docs/journal/2026-12-30-0801-halted-run-records-calls-in-flight.md. PR #849(base dev)를 열었다. merge.md 2(봇 회차)부터 하고 첫 `@coderabbitai review` 코멘트도 새 세션이 남긴다. 남은 것은 봇 리뷰 반영, -m llm과 로컬 모델 시험(클라우드에 키가 없어 사용자의 PC에서. 비용은 먼저 확인받는다), 티켓의 검증 칸 둘, ADR 0009 이력의 사용자 승인, 병합이다. 병합은 사용자에게 먼저 묻는다
+> 확인할 선행 조건: 없음
+> 이번 요청 범위: PR과 병합까지. 병합은 사용자에게 먼저 묻는다
+
+"ADR 0009에 더한 이 결정을 승인하시겠습니까?"에 대한 답:
+
+> ADR 0009 이력 승인
+
+"리뷰를 본 뒤 PC의 저장소 폴더에 연결해 로컬 모델 시험을 진행할까요?"라는 뜻의 물음에 대한 답:
+
+> PC 연결해 진행
+
+PC의 커밋 id와 차이 목록을 보이고 "PC에 시험용 워크트리를 `f83819b`로 만들고 예상 비용까지 확인할까요?"라고 물은 데 대한 답:
+
+> PC에 워크트리 만들기
+
+예상 비용(보통 30분 $0.27~0.59, 최악 90분 $1.77)을 보이고 "리뷰에서 코드를 고칠 일이 없으면 이 비용으로 로컬 모델 시험을 돌릴까요?"라고 물은 데 대한 답:
+
+> 리뷰 뒤 서버 빌려 시험
+
+### 한 일
+
+- **봇 회차.** `@coderabbitai review`를 두 번(09:54Z, 10:29Z) 남겼고 둘 다 시간당 한도에 걸렸다. claude-review의 지적 넷(Minor 2, Nit 2)은 모두 고치지 않았고 까닭을 PR 코멘트에 남겼다.
+- **`-m llm`.** 이 클라우드 환경에는 `AGENT_OS_ANTHROPIC_KEY`가 있어(비었는지만 봤다) 여기서 돌렸다. `f83819b`에서 25 passed, LLM 토큰 합계 296,692(입력 290,413, 출력 6,279), 트레이스 34개, 모델 호출 68건. 앞서 `mcp-server-everything` 2.3.0을 깔았다. 출력 로그에 키 문자열은 0건이었다.
+- **로컬 모델 시험.** PC에 시험용 워크트리 `halt-drain-11`을 만들고 같은 커밋의 로컬 브랜치를 땄다(분리 HEAD에서는 도구가 종료 4로 멈춘다). 기록 묶음은 PR 코멘트에 있다. 통과 4, 종료 코드 0, 시험한 커밋 `f83819b3bdf496be5f0d308f54991ca4e255a425`, A40 2장, 710.8초, 시간당 $1.18, 토큰 입력 6,191·출력 107.
+- **`dev` 합치기.** `6dd7c94`를 합쳤다(`b3d2455`). 충돌은 대기열 `cloud-session-clone-has-no-origin-head` 하나였고, 이 브랜치의 회차를 22·23으로 밀고 이 세션의 사건(`origin/dev`가 없어 `git diff`가 실패)을 24회차로 더했다. 시험 범위의 파일은 `f83819b` 뒤로 바뀌지 않았다.
+- **티켓 11**의 검증 칸 둘을 채웠다. PR 본문의 "승인 전", "시험 안 돌림" 문장을 고쳤다.
+
+### 갈린 곳
+
+- 사용자의 확인은 "리뷰 뒤"였는데 CodeRabbit이 한도로 리뷰하지 못했다. PR 직전 리뷰 둘이 대신한다는 `operations.md`의 규칙을 따라, 다시 기다리지 않고 시험을 시작했고 그 까닭을 시작 전에 알렸다.
+- CodeRabbit 재요청을 `send_later`로 예약했더니 그 예약이 걸린 동안 PC 연결이 거절됐다(`routine_pinned`). 예약을 지우고 백그라운드 `sleep`으로 바꿨다.
+- 병합 커밋의 첫 시도는 pre-commit의 web 시험 8개가 시간 초과(30~60초)로 빨갰다. 그 파일 8개를 따로 돌리니 280개가 13초에 통과해, 부하로 보고 코드를 고치지 않고 다시 커밋했다.
+
+### 회고에 넘기는 사건
+
+이 세션은 단계를 닫지 않아 회고 절을 쓰지 않았다(`retro` 스킬을 불러 항목 찾기까지만 했다). 단계를 닫는 세션이 판정한다.
+
+- `send_later` 예약이 PC 연결을 막았다. 같은 일을 다룬 대기열 항목은 `send_later`, `routine_pinned`로 찾아 나오지 않았다.
+- 클론에 `origin/dev`가 없던 일은 위 24회차로 이미 셌다. 다시 세지 않는다.
+- web 시험의 시간 초과는 부하에서만 빨간 시간 시험(받아들여 닫은 `0306`의 종류)으로 보인다.
+- 분리 HEAD 워크트리에서 `llm_local.py`가 종료 4로 멈춘 것, 스크래치패드로 `cd`한 것을 훅이 막은 것은 그 자리에서 알려 줬다.
+
+## 인계 (커밋 뒤)
+
+세션 컨텍스트가 인계 문턱을 넘어 `handoff.md`대로 새 클라우드 세션에 넘긴다. 사용자가 아직 답하지 않은 질문은 없다. 새 세션이 이어 쓸 스크래치패드 파일은 없다. 이 세션은 사용자의 PC에 붙어 있었고 새 세션은 붙어 있지 않다.
+
+**병합은 사용자에게 먼저 묻는다.**
+
 ## 다음
 
-- **봇 회차.** `merge.md` 2부터다. 첫 `@coderabbitai review` 코멘트는 아직 남기지 않았다.
-- **병합 조건.** `core/run.py`를 고쳤으므로 `-m llm`과 로컬 모델 시험(비용을 보이고 확인받은 뒤)이 필요하다. 이 클라우드 환경에는 `AGENT_OS_ANTHROPIC_KEY`가 없어(값이 비었는지만 봤다) 사용자의 PC에서 돌린다. PC에 브랜치를 올리기 전에 커밋 id와 바뀌는 파일 목록을 사용자에게 보이고 요청을 받는다. 티켓의 검증 칸 둘은 그 뒤에 채운다.
-- **사용자 승인.** ADR 0009의 2026-12-30 이력. 병합 전에 받는다. 이 세션은 아직 보여 드리고 묻지 않았다.
+- **마지막 푸시의 검사.** CI와 claude-review를 본다(`merge.md` 2의 대기). claude-review는 셋째 회차라 Critical·Major만 고친다. CodeRabbit은 다시 요청하지 않아도 된다(한도에 걸린 회차는 PR 직전 리뷰가 대신한다).
+- **시험 기록의 유효함.** `git diff --name-only f83819b3 HEAD`에 `operations.md` LLM 테스트의 범위 경로가 없으면 `-m llm`과 로컬 모델 시험을 다시 돌리지 않는다.
+- **PR #851과 겹침.** `step-up-login` 03의 PR #851이 `core/run.py`, `tests/core/test_run.py`, `.claude/rules/core.md`를 함께 고친다. #851이 먼저 병합되면 `dev`를 합쳐야 하고 두 시험을 다시 돌려야 한다(로컬 모델 시험은 비용을 다시 확인받는다). #851은 다른 세션의 것이라 손대지 않는다.
 - **병합.** 사용자에게 먼저 묻는다.
+- **병합 뒤.** 사용자의 PC를 연결해 `halt-drain-11` 워크트리에서 `uv run --env-file ../../../.env python tools/llm_local.py sweep`을 친다. PC 연결은 예약(`send_later`)이 걸려 있으면 거절된다.
+- **회고.** 단계를 닫는 세션이 위 "회고에 넘기는 사건"까지 읽고 `retro`를 돈다.
+- **뒤로 넘긴 봇 지적.** `_Body._attend`를 작은 메서드로 나누기, `_Context`에서 호출 추적(`drain`, `_calling`)을 떼어 내기는 `core/run.py`의 이 자리를 다음에 만질 때 정한다.
 - **남는 한계.** 티켓 11의 "범위 밖"(ADR 0009 이력). 그 가운데 승인이 필요한 도구를 한꺼번에 부른 실행의 재개, 순서가 바뀌는 재생, 끊김이 아닌 실패에서 남은 호출의 기록은 새 티켓감이다.
-- **병합 뒤.** 로컬 모델 시험을 돌렸으면 PC에서 `llm_local.py sweep`을 친다.
-- **`step-up-login`의 다음 티켓.** 03(서버에서 앞 대화 이어 가기)은 `ready-for-agent`이고 이 세션은 열지 않았다.
