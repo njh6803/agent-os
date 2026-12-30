@@ -67,7 +67,7 @@ expect_output = ["expected undefined to deeply equal"]
 
 [[mutation.edit]]
 file = "web/apps/portal/server/oidc.ts"
-old = '''    if (url !== undefined || metadata.authorization_endpoint !== undefined) {
+old = '''    if (canAuthorize(metadata, target.clientId)) {
       documents.set(target.issuer, metadata);
     }
     return url === undefined ? { kind: "not-announced" } : { kind: "ok", url: url.href };
@@ -84,19 +84,19 @@ expect_output = ['"text": "로그인 서버에서 로그아웃 주소를 받지 
 
 [[mutation.edit]]
 file = "web/apps/portal/server/oidc.ts"
-old = '''    if (url !== undefined || metadata.authorization_endpoint !== undefined) {
+old = '''    if (canAuthorize(metadata, target.clientId)) {
       documents.set(target.issuer, metadata);
     }
     return url === undefined ? { kind: "not-announced" } : { kind: "ok", url: url.href };
 '''
-new = '''    if (url !== undefined) {
+new = '''    if (canAuthorize(metadata, target.clientId) && url !== undefined) {
       documents.set(target.issuer, metadata);
     }
     return url === undefined ? { kind: "not-announced" } : { kind: "ok", url: url.href };
 '''
 
 [[mutation]]
-name = "인가 주소도 없는 문서를 기억함"
+name = "인가 주소를 지을 수 없는 문서도 기억함"
 runner = "vitest"
 tests = ["apps/portal/server/logout.test.ts"]
 expect = "red"
@@ -104,7 +104,7 @@ expect_output = ["expected 502 to be 200"]
 
 [[mutation.edit]]
 file = "web/apps/portal/server/oidc.ts"
-old = '''    if (url !== undefined || metadata.authorization_endpoint !== undefined) {
+old = '''    if (canAuthorize(metadata, target.clientId)) {
       documents.set(target.issuer, metadata);
     }
 '''

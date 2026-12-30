@@ -3,9 +3,8 @@
 // 로그아웃 주소를 알리지 않는다(`not-announced`)를 하나 더 낸다. 라이브러리가 던진 오류의 글은 밖으로 내지 않는다. 발급자가 낸
 // 값이 로그에 실리지 않게 하려는 것이다.
 //
-// - 설정 문서는 뜰 때 받지 않고 처음 쓸 때 받아, 항목의 이름이 아니라 발급자마다 기억한다. 받은 문서가 맞고 그것으로 인가 주소나
-//   로그아웃 주소를 지었거나 그것으로 ID 토큰을 받았을 때만 기억한다. 로그아웃 주소를 알리지 않는 문서는 인가 주소를
-//   알리면 로그인에 쓰므로 기억한다.
+// - 설정 문서는 뜰 때 받지 않고 처음 쓸 때 받아, 항목의 이름이 아니라 발급자마다 기억한다. 받은 문서가 맞고, 그것으로 인가
+//   주소를 지었거나 ID 토큰을 받았을 때 기억한다. 로그아웃에서는 인가 주소를 지을 수 있는 문서만 기억한다.
 // - 돌아온 요청의 ID 토큰은 서명까지 공개 키로 확인한다. 토큰 끝점에서 바로 받은 ID 토큰의 서명을 라이브러리는 기본으로 보지
 //   않아 `enableNonRepudiationChecks` 를 켠다.
 // - 클라이언트 식별자와 범위는 기억하지 않고 부를 때마다 받는다. 문서에서 설정 객체를 새로 짓는다.
@@ -222,6 +221,16 @@ export function createOidc(options: OidcOptions = {}): Oidc {
     return { kind: "ok", claims, expiresAtSeconds: claims.exp };
   }
 
+  /** 그 문서로 인가 주소를 지을 수 있는지. 라이브러리는 주소가 없거나 https 가 아니거나 URL 이 아니면 던진다. */
+  function canAuthorize(metadata: client.ServerMetadata, clientId: string): boolean {
+    try {
+      client.buildAuthorizationUrl(new client.Configuration(metadata, clientId), {});
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   /** 로그아웃 주소를 짓는다. 라이브러리가 던지는 실패는 부르는 쪽이 가른다. */
   async function buildLogoutAddress(
     target: Pick<LoginTarget, "issuer" | "clientId">,
@@ -238,8 +247,8 @@ export function createOidc(options: OidcOptions = {}): Oidc {
         : client.buildEndSessionUrl(new client.Configuration(metadata, target.clientId), {
             post_logout_redirect_uri: redirectUri,
           });
-    // 로그아웃 주소를 알리지 않는 문서도 인가 주소를 알리면 로그인에 쓰므로 기억한다.
-    if (url !== undefined || metadata.authorization_endpoint !== undefined) {
+    // 기억한 문서는 로그인도 쓴다. 인가 주소를 지을 수 없는 문서를 기억하면 로그인 서버가 고쳐도 로그인이 계속 실패한다.
+    if (canAuthorize(metadata, target.clientId)) {
       documents.set(target.issuer, metadata);
     }
     return url === undefined ? { kind: "not-announced" } : { kind: "ok", url: url.href };

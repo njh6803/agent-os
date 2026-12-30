@@ -218,3 +218,11 @@ CodeRabbit CLI가 이 컨테이너에 없어(`which coderabbit`이 아무것도 
 - 대기열의 `web-edit-hook-flags-server-comment`를 같은 날 07 세션이 적은 `web-edit-hook-flags-server-code-again`에 합쳤다(같은 처방). 그 항목은 6회차다. 6회차는 충돌을 풀며 `e2e`와 `testing` 파일을 고칠 때 난 알림이고, 화면 코드를 고치지 않아 `/sync-design-system 확인`은 돌리지 않았다.
 - 병합 커밋의 첫 pre-commit은 `web-verify`에서 빨갰다. `apps/admin` 페이지 시험 7개와 `tools/generate-api-client.test.ts` 1개, 모두 8개가 실패했고(pytest·pyright 등은 통과) 이 병합이 고치지 않은 파일이다. 그 8개 파일만 따로 돌리니 280개가 통과했다(실행, 16.6s). pytest와 함께 4코어에서 돈 부하로 어림한다. 코드를 고치지 않고 다시 커밋했다.
 - 푸시 전에 `dev`가 다시 두 커밋(#835, #854) 앞서 대기열 파일 둘이 충돌했다. `dev`의 회차를 그대로 두고 이 티켓의 것을 `skills-call-gh-pr-blocked-in-cloud` 15회차, `wait-ci-request-comment-before-skip-check-run` 4회차로 옮기고 위 회고 표도 맞췄다.
+
+### CodeRabbit 첫 리뷰의 반영
+
+- CodeRabbit이 `6b898178`에서 이 PR의 첫 리뷰를 했다(Minor 1). 로그아웃이 인가 주소 없이 로그아웃 주소만 알리는 설정 문서를 기억해, 로그인 서버가 문서를 고쳐도 재시작 전까지 로그인이 실패한다. claude-review는 같은 커밋에서 "지적 없음"이었고 CI는 모두 통과했다.
+- 셀프 리뷰(`/code-review`, 고정점 `6b898178`, 파일 4, 커밋 0): 명세 축 Major 1·Minor 1, 표준 축 Minor 1·Nit 4. 첫 고침은 인가 주소 칸이 있는지만 봐, `http` 주소나 URL이 아닌 값을 가진 문서를 여전히 기억했다(두 축이 가짜 `fetch`로 `createOidc`를 불러 봤다고 적었다).
+- 고친 것: 인가 주소를 지을 수 있는 문서만 기억한다(`canAuthorize`). 머리 주석을 맞췄다. 시험은 고치기 전에 빨갛게 봤다(`expected 502 to be 200`, 주소 없음과 `http` 주소 각각).
+- 남긴 것: 돌아온 요청(`complete`)은 인가 주소를 보지 않고 기억한다(티켓 05의 길이고 이 반영이 바꾸지 않았다. 그 길은 직전에 로그인 서버의 인가 화면을 거친다). `documents.set`의 세 자리는 기준이 서로 다르다. 옛 조건으로 되돌리는 변이는 더하지 않았다(그 두 조건은 시험이 빨간 것을 직접 봤다).
+- 다시 돌린 것(실행): `vitest run apps/portal/server` 572개 통과, `logout_login_server_mutations.toml` 여덟 모두 기대대로, `pnpm -C web lint`·`format`·`typecheck` 종료 0. 위젯 테스트 페이지 e2e는 이 반영 뒤에 손으로 돌리지 않았고 CI가 본다.

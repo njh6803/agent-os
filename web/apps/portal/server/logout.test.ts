@@ -327,6 +327,28 @@ test("로그아웃 주소도 인가 주소도 알리지 않는 문서는 로그�
   expect(loginServer.requests).toEqual([DISCOVERY, DISCOVERY]);
 });
 
+test.each([
+  { title: "인가 주소 없이", authorization: undefined },
+  { title: "http 인 인가 주소와", authorization: "http://login.corp.example/authorize" },
+])(
+  "$title 로그아웃 주소를 알리는 문서는 그 주소로 보내되 기억하지 않는다",
+  async ({ authorization }) => {
+    loginServer.answer = () =>
+      discoveryDocument(ISSUER, {
+        authorization_endpoint: authorization,
+        end_session_endpoint: END_SESSION,
+      });
+    const ctx = context();
+
+    expect(addressOf(await logOut(ctx))).toEqual(AT_LOGIN_SERVER);
+
+    // 로그인 서버가 문서를 고치면 다음 로그인이 다시 받아 성공한다.
+    loginServer.answer = announcing();
+    await startLogin(ctx);
+    expect(loginServer.requests).toEqual([DISCOVERY, DISCOVERY]);
+  },
+);
+
 test("기억한 문서가 로그아웃 주소를 알리지 않으면 다시 묻지 않고 그 까닭을 보인다", async () => {
   loginServer.answer = () => discoveryDocument(ISSUER);
   const ctx = context();
