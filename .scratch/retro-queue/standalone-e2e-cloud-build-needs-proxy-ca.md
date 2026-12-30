@@ -2,4 +2,4 @@
 
 **상태:** 열림
 **어디로:** `web/packages/e2e-standalone`의 안내나 클라우드 설정 스크립트: 클라우드에서 여섯 이미지를 짓는 길을 적거나 스크립트로 둔다
-**승인:** 자체 승인 2026-12-29, 1회차, 일지 2026-12-29-1820-out-of-scope-and-calc-sets-in-the-bundle.md. ADR 불필요
+**승인:** 자체 승인 2026-12-29, 1회차, 일지 2026-12-29-1820-out-of-scope-and-calc-sets-in-the-bundle.md. ADR 불필요 2회차 2026-12-30, 일지 2026-12-30-0901-logout-at-the-login-server-too.md.

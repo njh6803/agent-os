@@ -147,3 +147,43 @@ CodeRabbit CLI가 이 컨테이너에 없어(`which coderabbit`이 아무것도 
 ### 회고 때 셀 것 (봇 회차 세션의 것)
 
 - 웹 편집 확인의 계기 훅이 `web/apps/portal/server`의 주석 수정에도 떴다.
+
+### 리뷰 결과
+
+- `claude-review`는 `8ce75cd`에서 "지적 없음"이었다. CI는 `llm`만 건너뜀이고 나머지는 성공했다(`tools/wait_ci.py`의 출력).
+- CodeRabbit은 이 PR에서 한 번도 리뷰하지 않았다(`gh api`의 리뷰 0건, 인라인 코멘트 0건). 두 번째 요청에도 `Review rate limited(Next included review available in 55 minutes)`였다(같은 도구의 출력).
+- 첫 대기는 `리뷰가 요청되지 않았다`(종료 4)로 끝났다. 요청 코멘트가 10:14:30Z, 그 헤드의 건너뜀 상태가 10:14:37Z였다(`gh api`로 읽었다). 열린 항목 `wait-ci-request-comment-before-skip-check-run`의 모양이다.
+
+### 선택 화면의 답
+
+질문 둘의 답을 받았다. 고른 라벨과 설명은 아래와 같다.
+
+> 사용자(병합): 기록 올리고 병합 (Recommended) — "일지와 회고를 올려 검사가 통과하면 dev에 하나의 커밋으로 합쳐(squash) 병합합니다. CodeRabbit 리뷰 없이 병합합니다. 보안·버그는 PR을 열기 전에 대신 돌린 리뷰 둘이 봤고, 그때 나온 지적 셋은 모두 고쳤습니다."
+
+> 사용자(알림 줄이기): 목록에 올리기 (Recommended) — "지금은 코드를 고치지 않고 네 번째로 기록합니다. 같은 일이 한 번 더 나면(다섯 번째) 도구 정리 작업의 대상이 되고, 14일 넘게 다시 나지 않으면 목록에서 내려갑니다."
+
+## 회고
+
+이 티켓의 세션 셋을 함께 봤다(위 "회고 때 셀 것" 절들). 후보 열하나: 승인 5, 넘김 1(사용자 승인), 기각 5. 만료할 항목은 없었다(`tools/queue_open_rows.py`를 작업 트리와 `--ref origin/dev`로 돌렸다).
+
+| 후보 | 판정 | 근거와 간 자리 |
+|---|---|---|
+| 웹 편집 훅이 서버 파일의 주석 수정에도 알린다 | 넘김, 사용자 승인 | 훅을 좁히는 것. 새 항목 `web-edit-hook-flags-server-comment`(만료한 `web-edit-hook-skips-server-code`의 4회차) |
+| `wait_ci.py`가 건너뜀 상태보다 먼저 온 요청을 못 알아본다 | 승인(고침) | `wait-ci-request-comment-before-skip-check-run` 3회차. 제품 PR의 범위라 여기서 고치지 않는다 |
+| 셀프 리뷰를 반영하며 새로 쓴 주석 둘이 코드·시험과 어긋났고 PR 직전 리뷰가 잡았다 | 승인(회차) | `0347` 12회차 |
+| 클라우드에서 `gh pr` 대신 `gh api` 명령을 새로 지었다 | 승인(회차) | `skills-call-gh-pr-blocked-in-cloud` 14회차 |
+| 클라우드의 도커 빌드에 프록시 인증서를 손으로 더했다 | 승인(회차) | `standalone-e2e-cloud-build-needs-proxy-ca` 2회차 |
+| 클라우드의 아티팩트 도구 이름이 스킬과 다르다 | 승인(회차) | `sync-skill-lacks-cloud-artifact-tools` 4회차 |
+| 아티팩트를 공유 읽기로만 읽어 글이 컨텍스트에 실렸다 | 기각 | 사용자가 그대로 두기로 닫은 항목(`design-system-artifact-belongs-to-previous-account`) |
+| 훅이 `cd`, 긴 heredoc, 파이프 뒤 판정, 뒤처진 푸시, `.env`를 빼지 않은 grep, 큰 Read를 막거나 알렸다 | 기각 | 있는 훅이 그 자리에서 막거나 알렸다 |
+| 선택 화면의 사실을 대 보라고 훅이 한 번 막았다 | 기각 | 같은 까닭. 대 본 뒤 설명 둘을 고쳤다 |
+| 변이 전체 실행을 커밋 전에 띄웠다 | 기각 | `mutate.py`의 알림이 그 자리에서 알렸다(`0359`) |
+| 백그라운드 커밋 중에 Stop 훅이 커밋하라고 했다 | 기각 | 손상이 없었고, 그 훅은 저장소가 아니라 `/root/.claude/stop-hook-git-check.sh`다 |
+
+회고 반영은 이 PR에 싣지 않는다. 대기열에만 적었다.
+
+## 다음
+
+- portal-login에 남은 티켓은 07과 09다. 07은 PR #853이 열려 있다(`gh api`로 본 시점 2026-12-30). 09는 07과 08이 `Blocked by`라 07이 병합되면 풀린다.
+- 이 세션은 09를 열지 않는다. 병합 순간에 #853이 이미 병합됐으면 그때 다시 정한다.
+- 넘긴 봇 지적은 없다. PR #850은 CodeRabbit 리뷰 없이 병합한다(위 사용자 답).
