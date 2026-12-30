@@ -24,8 +24,9 @@ from agent_os.core.ports import (
 )
 from agent_os.evaluation.content import EvaluationItem, ReadingRule
 from agent_os.evaluation.judging import Verdict, material, read_verdict
+from agent_os.evaluation.measures import answer_of
 from agent_os.evaluation.store import StoredAttempt, StoredEvaluation
-from agent_os.sdk import Event, PluginKind, PluginManifest, PluginName, RunFinished, RunId
+from agent_os.sdk import Event, PluginKind, PluginManifest, PluginName, RunId
 from agent_os.worker.failure import failure_line
 
 # 판정 호출 하나를 끊는 시간
@@ -169,7 +170,7 @@ def _recorded_answer(traces: TraceStore, run_id: str | None) -> tuple[list[Event
     if trace is None:
         raise _Unjudged("실행 기록이 없다")
     events = [event for event in trace.events if not isinstance(event, UnknownEvent)]
-    last = events[-1] if events else None
-    if not isinstance(last, RunFinished):
+    answer = answer_of(events)
+    if answer is None:
         raise _Unjudged("실행 기록에 답이 없다")
-    return events, last.output
+    return events, answer
