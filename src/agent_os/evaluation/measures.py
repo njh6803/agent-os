@@ -6,7 +6,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 from agent_os.evaluation.content import ReadingRule
-from agent_os.sdk import Event, LlmCalled, ToolCalled
+from agent_os.sdk import Event, LlmCalled, RunFinished, ToolCalled
 
 
 @dataclass(frozen=True)
@@ -22,6 +22,12 @@ class Measures:
 
 def tool_calls(events: Sequence[Event]) -> list[ToolCalled]:
     return [event for event in events if isinstance(event, ToolCalled)]
+
+
+def answer_of(events: Sequence[Event]) -> str | None:
+    """실행의 답. 기록이 답으로 끝나지 않았으면 없다."""
+    last = events[-1] if events else None
+    return last.output if isinstance(last, RunFinished) else None
 
 
 def measure(events: Sequence[Event], reading: ReadingRule) -> Measures:
