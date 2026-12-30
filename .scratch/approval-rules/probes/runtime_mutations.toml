@@ -63,9 +63,9 @@ expect_output = ["output='unreachable'"]
 [[mutation.edit]]
 file = "src/agent_os/core/run.py"
 old = '''            if rule != "allow":
-                self._pause('''
+                await self._pause('''
 new = '''            if rule == "default":
-                self._pause('''
+                await self._pause('''
 
 [[mutation]]
 name = "연결에 없는 이름의 거부가 rule 을 싣는다"

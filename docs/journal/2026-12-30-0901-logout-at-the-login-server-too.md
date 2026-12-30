@@ -171,7 +171,7 @@ CodeRabbit CLI가 이 컨테이너에 없어(`which coderabbit`이 아무것도 
 | 웹 편집 훅이 서버 파일의 주석 수정에도 알린다 | 넘김, 사용자 승인 | 훅을 좁히는 것. 새 항목 `web-edit-hook-flags-server-comment`(만료한 `web-edit-hook-skips-server-code`의 4회차) |
 | `wait_ci.py`가 건너뜀 상태보다 먼저 온 요청을 못 알아본다 | 승인(고침) | `wait-ci-request-comment-before-skip-check-run` 4회차. 제품 PR의 범위라 여기서 고치지 않는다 |
 | 셀프 리뷰를 반영하며 새로 쓴 주석 둘이 코드·시험과 어긋났고 PR 직전 리뷰가 잡았다 | 승인(회차) | `0347` 13회차 |
-| 클라우드에서 `gh pr` 대신 `gh api` 명령을 새로 지었다 | 승인(회차) | `skills-call-gh-pr-blocked-in-cloud` 15회차 |
+| 클라우드에서 `gh pr` 대신 `gh api` 명령을 새로 지었다 | 승인(회차) | `skills-call-gh-pr-blocked-in-cloud` 16회차 |
 | 클라우드의 도커 빌드에 프록시 인증서를 손으로 더했다 | 승인(회차) | `standalone-e2e-cloud-build-needs-proxy-ca` 2회차 |
 | 클라우드의 아티팩트 도구 이름이 스킬과 다르다 | 승인(회차) | `sync-skill-lacks-cloud-artifact-tools` 4회차 |
 | 아티팩트를 공유 읽기로만 읽어 글이 컨텍스트에 실렸다 | 기각 | 사용자가 그대로 두기로 닫은 항목(`design-system-artifact-belongs-to-previous-account`) |
@@ -226,3 +226,12 @@ CodeRabbit CLI가 이 컨테이너에 없어(`which coderabbit`이 아무것도 
 - 고친 것: 인가 주소를 지을 수 있는 문서만 기억한다(`canAuthorize`). 머리 주석을 맞췄다. 시험은 고치기 전에 빨갛게 봤다(`expected 502 to be 200`, 주소 없음과 `http` 주소 각각).
 - 남긴 것: 돌아온 요청(`complete`)은 인가 주소를 보지 않고 기억한다(티켓 05의 길이고 이 반영이 바꾸지 않았다. 그 길은 직전에 로그인 서버의 인가 화면을 거친다). `documents.set`의 세 자리는 기준이 서로 다르다. 옛 조건으로 되돌리는 변이는 더하지 않았다(그 두 조건은 시험이 빨간 것을 직접 봤다).
 - 다시 돌린 것(실행): `vitest run apps/portal/server` 572개 통과, `logout_login_server_mutations.toml` 여덟 모두 기대대로, `pnpm -C web lint`·`format`·`typecheck` 종료 0. 위젯 테스트 페이지 e2e는 이 반영 뒤에 손으로 돌리지 않았고 CI가 본다.
+- 그 뒤 `dev`에 #849가 더 들어와 같은 대기열 파일이 한 번 더 충돌했다. 이 티켓의 것을 16회차로 옮겼다(위 줄의 15회차는 옮기기 전 값이다).
+
+## 병합 승인
+
+`PR #850이 병합 조건을 모두 채우면 dev에 squash 병합하고, 병합 뒤 티켓 09를 새 세션으로 열어도 되는가`라는 물음에 사용자가 이 세션에서 답했다.
+
+> 응
+
+그 물음 앞에 다른 세션(`session_01HXNnb6bSz8uZ1y3GkiEVCV`)이 병합을 묻지 말라는 사용자의 말을 옮겨 왔다. 그 전달은 승인으로 치지 않았고 위의 답에 기댄다.
