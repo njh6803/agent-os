@@ -14,7 +14,7 @@ from pathlib import Path
 
 import pytest
 import pytest_asyncio
-from fastapi import APIRouter, Depends, FastAPI
+from fastapi import APIRouter, Depends, FastAPI, HTTPException
 from httpx import ASGITransport, AsyncClient
 from pydantic import BaseModel, ConfigDict
 
@@ -38,6 +38,7 @@ from agent_os.http.permissions import (
     Open,
     Permission,
     Requirement,
+    check_approval_permission,
     permission_check,
 )
 
@@ -130,11 +131,26 @@ def test_표의_값은_로그인_없이_연다와_로그인만_요구한다와_�
         ("update_evaluation_set", Permission.MANAGE_EVALUATIONS),
         ("delete_evaluation_set", Permission.MANAGE_EVALUATIONS),
         ("delete_evaluation", Permission.MANAGE_EVALUATIONS),
+        ("read_evaluation_agent", Permission.MANAGE_EVALUATIONS),
     ],
 )
 def test_명세의_권한_표_줄이_그대로_적혀_있다(operation_id: str, expected: Requirement) -> None:
     found = PERMISSION_TABLE[operation_id]
     assert found == expected, f"{operation_id} 의 줄은 {found!r} 이다"
+
+
+def test_미리_승인한_도구가_있으면_승인_결정_권한도_있어야_한다() -> None:
+    """지금은 두 단계가 모두 그 권한을 가져 403을 받는 계정이 없어 권한의 집합으로 바로 잰다."""
+    without = frozenset(Permission) - {Permission.DECIDE}
+
+    check_approval_permission(frozenset(Permission))
+    with pytest.raises(HTTPException) as refused:
+        check_approval_permission(without)
+
+    assert (refused.value.status_code, refused.value.detail) == (
+        403,
+        FORBIDDEN_FOR_ACCOUNT_MESSAGE,
+    )
 
 
 # 검사의 동작. 표를 직접 넘긴 작은 앱이고, 로그인 쪽은 쿠키 값 하나가 계정 하나인 가짜가 정한다.

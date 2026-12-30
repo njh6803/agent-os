@@ -143,6 +143,7 @@ async def test_시작한_평가를_worker가_끝까지_돌리고_검색_적중�
         "model_version": "0.2.0",
         "model_card": {"license": "apache-2.0", "quantization": "int8", "gpu": None},
         "agent_os_version": detail["conditions"]["agent_os_version"],
+        "approved_tools": [],
         "judge_model_id": None,
         "judge_instructions": None,
     }
@@ -595,7 +596,8 @@ async def test_시작의_거절은_없음_틀림_꺼짐_구성_오류로_갈린�
     assert await invalid(rounds=0) == ["body.rounds"]
     assert await invalid(rounds=6) == ["body.rounds"]
     assert await invalid(rounds="2") == ["body.rounds"]
-    assert await invalid(approved_tools=[]) == ["body.approved_tools"]
+    starred = [{"server": "doc-search", "tool": "send_*"}]
+    assert await invalid(approved_tools=starred) == ["body.approved_tools.0.tool"]
     assert await invalid(judge_model=CHOSEN_MODEL) == ["body.judge_model"]
 
     disabled = rig.plugins / "disabled.toml"

@@ -4,6 +4,8 @@
 
 근거는 명세 `.scratch/answer-eval/spec.md`의 "판정 모델을 부르는 법", "자리와 시도와 바퀴"의 "바퀴", "셈", "모델의 판정과 사람의 판정", "worker"의 6과 "먼저 적고 나서 한다", "ADR과 문서"의 LLM 테스트 항목, Testing Decisions 1의 "판정"과 4다. 지시문과 응답의 꼴을 잰 프로브는 `.scratch/answer-eval/probes/answer_and_judge.py`다. 지시문이나 판정 모델에 주는 것을 바꾸려면 프로브를 다시 돌리고, 그 전에 프로브의 모델 호출(`judge_all`, `structured`)에 기한을 둔다.
 
+**메모(09에서 넘김):** worker의 `_run_one_slot`은 지금 남은 자리마다 자리를 돌리기 전에 결정할 계정을 묻는다(`_decider_blocked`, 미리 승인한 도구가 있는 평가만). 명세의 "worker"는 판정만 받을 자리는 계정도 묻지 않는다고 적으므로, 09와 10 가운데 나중에 병합하는 쪽이 갈라야 한다. 09가 나중에 병합하며 갈랐다(PR #835).
+
 **Blocked by:** 06 (검사 셋과 반복 횟수), 08 (다시 돌리기)
 
 **Status:** done

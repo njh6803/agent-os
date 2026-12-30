@@ -2,8 +2,13 @@
 
 한 번에 평가 하나, 실행 하나다. 자리마다 시도의 줄을 먼저 적고, 실행 식별자를 시계에서 먼저 받아
 같은 식별자로 core의 `run()`을 돌린다. 그래서 worker가 도중에 죽어도 그 실행이 어느 시도의 것인지
-남는다. 실패할 수 있는 일은 모두 시도의 줄을 적은 뒤에 한다. 이벤트를 받는 동안에는 데이터베이스를
-기다리지 않는다.
+남는다. 실패할 수 있는 일은 시도의 줄을 적은 뒤에 한다(읽기만 하는 계정의 물음은 앞이다). 이벤트를
+받는 동안에는 데이터베이스를 기다리지 않는다.
+
+실행이 승인에서 멈추면 worker가 결정을 낸다. 평가를 시작하며 고른 도구(`서버:도구`)는 허가하고
+나머지는 거부한다. 결정한 계정은 이번 바퀴를 시작했거나 이어 돌리기를 누른 계정이다. 고른 도구가
+있는 평가는 도구를 부를 자리를 시작할 때와 결정을 낼 때마다 그 계정이 지금도 결정할 수 있는지
+묻고(`may_decide`), 아니면 결정을 내지 않고 평가를 중단됨으로 둔다.
 
 `run()`과 `resume()`에서 난 `Exception`은 시도에 적고 다음 자리로 간다. 멈춤 신호의 취소는
 `Exception`이 아니라 그대로 올라간다. 로그에는 평가와 실행의 식별자, 항목 번호, 실패한 원인만
@@ -15,7 +20,7 @@ from __future__ import annotations
 from collections.abc import AsyncIterator, Awaitable, Callable
 from dataclasses import dataclass, replace
 from datetime import datetime
-from typing import NoReturn
+from typing import Literal, NoReturn
 from uuid import UUID
 
 from agent_os.core.ports import (
@@ -27,7 +32,8 @@ from agent_os.core.ports import (
     TraceStore,
     UnknownEvent,
 )
-from agent_os.core.run import Deny, NoLoginCheck, resume, run
+from agent_os.core.run import Approve, Decision, Deny, NoLoginCheck, resume, run
+from agent_os.evaluation.approvals import ApprovedTool, approved_tools_of
 from agent_os.evaluation.checks import check_phrases, check_tools
 from agent_os.evaluation.content import EvaluationItem, EvaluationSetSettings, replace_unstorable
 from agent_os.evaluation.fingerprint import judge_fingerprint, settings_fingerprint
@@ -47,6 +53,7 @@ from agent_os.evaluation.store import (
 from agent_os.evaluation.verdicts import by_run
 from agent_os.sdk import (
     AgentName,
+    ApprovalDenied,
     Event,
     PluginName,
     Principal,
@@ -59,11 +66,12 @@ from agent_os.worker.failure import failure_line
 from agent_os.worker.judge import JUDGE_TIMEOUT_SECONDS, Judge
 
 POLL_SECONDS = 2.0
-# 거부해도 끝나지 않는 실행을 끊는 끝. 한 실행의 결정 수다
+# 결정을 거듭 내도 끝나지 않는 실행을 끊는 끝. 한 실행의 결정 수다
 MAX_DECISIONS = 100
 DENY_REASON = "이 평가를 시작할 때 미리 승인하지 않은 도구"
 _CUT_OFF_TEXT = "도중에 끊김"
-_TOO_MANY_DECISIONS = f"승인을 {MAX_DECISIONS}번 거부해도 실행이 끝나지 않았다"
+_TOO_MANY_DECISIONS = f"승인 결정을 {MAX_DECISIONS}번 내도 실행이 끝나지 않았다"
+_ACCOUNT_BLOCKED = "승인을 맡은 계정이 막혔거나 '승인 결정' 권한을 잃었다"
 _NOT_FINISHED = "실행이 끝 이벤트 없이 끝났다"
 
 
@@ -77,6 +85,12 @@ class _Outcome:
     cause: AttemptFailureCause | None
     text: str | None
     denied: dict[str, int]
+    # 결정을 낼 때 그 계정이 막혀 있었으면 시도를 적으며 평가를 이 까닭으로 중단한다
+    interrupts: Literal["account_blocked"] | None = None
+
+
+class _DeciderBlocked(Exception):
+    """결정을 내려는데 그 계정이 결정할 수 없다. 결정 없이 실행을 둔다."""
 
 
 class _RunClock:
@@ -105,6 +119,7 @@ class Worker:
         evaluations: EvaluationStore,
         traces: EvaluationTraces,
         run_timeout_seconds: float | None,
+        may_decide: Callable[[str], Awaitable[bool]],
         log: Callable[[str], None],
         judge_timeout_seconds: float = JUDGE_TIMEOUT_SECONDS,
     ) -> None:
@@ -116,6 +131,7 @@ class Worker:
         self._evaluations = evaluations
         self._traces = traces
         self._run_timeout_seconds = run_timeout_seconds
+        self._may_decide = may_decide
         self._log = log
         self._judge = Judge(plugins, models, clock, judge_timeout_seconds)
 
@@ -216,11 +232,24 @@ class Worker:
                 stopped = replace(record, state="interrupted", interruption="stopped")
                 return not await work.replace_evaluation(stopped, expected="stopping")
         slot = left[0]
-        if slot.judge_only is None:
-            await self._run_slot(record, version, slot, attempts)
-        else:
+        if slot.judge_only is not None:
+            # 판정만 받는 자리는 도구를 부르지 않아 계정을 묻지 않는다
             await self._judge_answer(record, version, slot.item, slot.judge_only)
+        elif await self._decider_blocked(record):
+            async with self._evaluations.transaction() as work:
+                await _interrupt_blocked(work, evaluation_id)
+            self._log(f"평가 {evaluation_id} 중단됨 account_blocked")
+            return False
+        else:
+            await self._run_slot(record, version, slot, attempts)
         return True
+
+    async def _decider_blocked(self, evaluation: StoredEvaluation) -> bool:
+        """미리 승인한 도구가 있는 평가에서, 이번 바퀴를 돌게 한 계정이 지금은 결정할 수 없는지
+        본다. 고른 도구가 없는 평가는 묻지 않는다."""
+        if not approved_tools_of(evaluation.approved_tools):
+            return False
+        return not await self._may_decide(_account(evaluation))
 
     async def _run_slot(
         self,
@@ -243,10 +272,14 @@ class Worker:
         ended = self._ended(attempt, outcome, version.settings, slot, self._clock.now())
         async with self._evaluations.transaction() as work:
             await work.replace_attempt(ended)
+            if outcome.interrupts is not None:
+                await _interrupt_blocked(work, evaluation.id)
         self._log(
             f"평가 {evaluation.id} 항목 {slot.item.id} 실행 {outcome.run_id or '-'} "
             f"{outcome.cause or '답'}"
         )
+        if outcome.interrupts is not None:
+            self._log(f"평가 {evaluation.id} 중단됨 account_blocked")
         if slot.item.criterion is not None and ended.answered:
             await self._judge_answer(evaluation, version, slot.item, ended)
 
@@ -308,6 +341,16 @@ class Worker:
         try:
             async for event in self._drive(evaluation, request, run_id):
                 events.append(event)
+        except _DeciderBlocked:
+            return _Outcome(
+                events=events,
+                run_id=run_id,
+                answered=False,
+                cause="cut_off",
+                text=_ACCOUNT_BLOCKED,
+                denied=_denied_tools(events),
+                interrupts="account_blocked",
+            )
         except Exception as error:
             # 이벤트를 하나도 받지 못했으면 준비에서 막혀 실행 기록이 없다
             return _Outcome(
@@ -338,11 +381,13 @@ class Worker:
     async def _drive(
         self, evaluation: StoredEvaluation, request: str, run_id: RunId
     ) -> AsyncIterator[Event]:
-        """실행 하나를 끝까지 밀며 이벤트를 내보낸다. 승인에서 멈추면 거부로 잇고, 결정을
-        `MAX_DECISIONS`번 내고도 멈춰 있으면 그 멈춤을 마지막으로 끝난다."""
+        """실행 하나를 끝까지 밀며 이벤트를 내보낸다. 승인에서 멈추면 허가나 거부로 잇고, 결정을
+        `MAX_DECISIONS`번 내고도 멈춰 있으면 그 멈춤을 마지막으로 끝난다. 결정할 계정이 막혔으면
+        `_DeciderBlocked`다."""
         clock = _RunClock(self._clock, run_id)
         traces = self._traces.for_evaluation(evaluation.id)
-        account = evaluation.last_run_by or evaluation.started_by
+        account = _account(evaluation)
+        approved = approved_tools_of(evaluation.approved_tools)
         model = PluginName(evaluation.model)
         stream: AsyncIterator[Event] = run(
             AgentName(evaluation.agent),
@@ -359,19 +404,21 @@ class Worker:
             clock=clock,
         )
         received = 0
-        paused = False
+        paused: RunPaused | None = None
         async for event in stream:
             received += 1
-            paused = isinstance(event, RunPaused)
+            paused = event if isinstance(event, RunPaused) else None
             yield event
         for _ in range(MAX_DECISIONS):
-            if not paused:
+            if paused is None:
                 return
+            if await self._decider_blocked(evaluation):
+                raise _DeciderBlocked
             # 일시정지의 자리는 트레이스에서 0부터 센 것이고, 받은 이벤트가 곧 트레이스다
             async for event in resume(
                 run_id,
                 received - 1,
-                Deny(reason=DENY_REASON),
+                _decision(paused, approved),
                 self._principal,
                 deciding_account=account,
                 login=NoLoginCheck(),
@@ -384,7 +431,7 @@ class Worker:
                 clock=clock,
             ):
                 received += 1
-                paused = isinstance(event, RunPaused)
+                paused = event if isinstance(event, RunPaused) else None
                 yield event
 
     def _ended(
@@ -434,6 +481,29 @@ class Worker:
         )
 
 
+def _account(evaluation: StoredEvaluation) -> str:
+    """이번 바퀴를 돌게 한 계정. 실행을 요청한 계정이고 결정한 계정이다."""
+    return evaluation.last_run_by or evaluation.started_by
+
+
+def _decision(pause: RunPaused, approved: tuple[ApprovedTool, ...]) -> Decision:
+    """고른 도구면 허가하고 아니면 거부한다. 멈춤의 서버가 비었으면(`None`) 고른 도구의 서버
+    이름과 같을 수 없어 거부한다."""
+    if any(one.server == pause.server and one.tool == pause.tool for one in approved):
+        return Approve()
+    return Deny(reason=DENY_REASON)
+
+
+async def _interrupt_blocked(work: EvaluationWork, evaluation_id: UUID) -> None:
+    """도는 중이거나 중지하는 중인 평가를, 계정이 막혀 중단됨으로 둔다. 서버가 중지를 적을 수 있어
+    줄을 잠근 뒤에 상태를 본다."""
+    record = await work.lock_evaluation(evaluation_id)
+    if record is None or record.state not in ("running", "stopping"):
+        return
+    blocked = replace(record, state="interrupted", interruption="account_blocked")
+    await work.replace_evaluation(blocked, expected=record.state)
+
+
 def _added(before: int | None, more: int | None) -> int | None:
     """앞의 값에 더한 값. 둘 다 없으면 없다."""
     if before is None and more is None:
@@ -442,14 +512,18 @@ def _added(before: int | None, more: int | None) -> int | None:
 
 
 def _denied_tools(events: list[Event]) -> dict[str, int]:
-    """거부로 이어 돌린 도구(`서버:도구`)와 횟수. 멈춤 뒤에 온 이벤트가 있으면 그 멈춤의 거부가
-    적힌 것이다. 런타임의 멈춤은 서버를 채운다. 서버가 빈 것은 에이전트가 지어낸 것이라 세지
-    않는다."""
+    """거부로 이어 돌린 도구(`서버:도구`)와 횟수. 런타임의 멈춤은 서버를 채운다. 서버가 빈 것은
+    에이전트가 지어낸 것이라 세지 않는다."""
     denied: dict[str, int] = {}
-    for event in events[:-1]:
-        if isinstance(event, RunPaused) and event.server is not None:
-            tool = f"{event.server}:{event.tool}"
+    pause: RunPaused | None = None
+    for event in events:
+        if isinstance(event, RunPaused):
+            pause = event
+        elif isinstance(event, ApprovalDenied) and pause is not None and pause.server is not None:
+            tool = f"{pause.server}:{pause.tool}"
             denied[tool] = denied.get(tool, 0) + 1
+            # 멈춤 하나의 거부는 하나다
+            pause = None
     return denied
 
 
