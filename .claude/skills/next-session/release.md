@@ -2,6 +2,10 @@
 
 next-session `SKILL.md`의 상황마다 여는 파일 표가 가리키는 둘째 길이다. 머리가 `hotfix/*`인 PR을 병합하는 세션, 결정표의 첫 두 줄(main→dev 합치기, dev→main 출시 PR)을 고른 세션, 그 PR을 연 뒤 잇는 세션, 판 내기를 기다리다 끊긴 것을 잇는 세션이 이 파일을 Read로 연다. 종류별 병합 방법의 표("병합 방법"), 병합 전의 절차("병합 전"), 워크트리의 병합 길("워크트리에서 병합할 때")은 같은 폴더의 `merge.md`에 있다. 마치면 `SKILL.md`의 순서 2로 돌아간다.
 
+## 얕은 클론
+
+이 파일의 이력 판정(`git merge-base --is-ancestor`, `git log <a>..<b>`)을 치기 전에, `git rev-parse --is-shallow-repository`가 `true`면 `git fetch --unshallow origin`을 먼저 친다. 받지 못하면 그 판정을 하지 않고 오류를 보고에 써 사용자에게 넘긴다. 까닭은 `SKILL.md` "다음 작업 결정표"의 머리에 있다.
+
 ## 보호 설정
 
 출시 PR과 운영에서 개발로 합치기 PR은 보호 설정에 걸리면 병합하지 않고 사용자에게 넘긴다. 보호 설정은 main이 `tools/protection.json`, dev가 `tools/protection-dev.json`이고 2026-11-12에 사용자가 정했다(`dev-branch-create`). 두 브랜치 모두 선형 이력을 강제하지 않아 merge 커밋을 받는다. dev는 strict가 아니라 머리가 main인 운영에서 개발로 합치기 PR이 뒤처진 것으로 막히지 않는다. main은 strict라 출시 PR은 dev가 main의 머리를 품어야 병합되는데, 앞 출시 PR의 merge 커밋은 dev에 없으므로 그 커밋을 dev에 합치지 않으면 둘째 출시 PR부터 `BEHIND`가 날 것으로 본다(커밋 관계로 따진 어림이다). 그래서 출시 PR을 병합한 세션이 바로 main을 dev에 합친다(아래 "출시 PR"의 병합 뒤). 보호 설정을 바꾸는 두 길(출시 PR만 `gh pr merge --admin`으로 병합하기, main의 strict 끄기)은 2026-11-12에 사용자가 고르지 않았으므로(`dev-release-pr-step`) 출시 PR에 `--admin`을 붙이지 않는다. 저장소의 자동 삭제(`delete_branch_on_merge`)가 머리(dev, main)를 지우지 않는다고 본다. GitHub 자동 삭제 문서(웹 요약)는 보호 규칙이 자동 삭제를 막을 수 있다고만 하고 어느 설정이 막는지는 말하지 않으며, 두 파일은 모두 삭제를 막는다(`allow_deletions: false`). 첫 출시 PR(#542)과 운영에서 개발로 합치기 PR(#543)을 병합한 직후 `ls-remote`가 0이었고 기본 브랜치도 dev였다(손으로 봤다). 병합 직후에서 끊긴 뒤 `fetch --prune`이 `origin/dev`를 걷는 길은 보지 못했다.

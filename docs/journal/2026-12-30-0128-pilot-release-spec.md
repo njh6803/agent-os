@@ -470,3 +470,11 @@ dev에 answer-eval 12가 들어와, 명세의 "모델 서버가 평가 도중에
 승인을 받은 뒤 dev가 두 커밋 더 움직였다(`7c370a9` step-up-login 02, `4d01cbb` step-up-login 06). 헤드 `435c7e3`에서 `tools/wait_ci.py`가 `끝: 충돌`로 끝났다. `origin/dev`를 합쳤고, `git merge`의 출력에서 충돌은 `cloud-session-clone-has-no-origin-head`의 승인 줄 하나였다. 먼저 병합된 쪽이 18회차라 이 브랜치의 것을 19회차로 옮겼다. 위 "dev 합치기"의 18회차는 옮기기 전의 값이다. 충돌을 푼 것과 dev의 코드 말고는 고친 것이 없어, 받은 승인대로 검사가 통과하면 병합한다.
 
 그 전에 `PUSH_BEHIND_OK=1`로 1커밋 뒤처진 채 한 번 푸시했다(헤드 `435c7e3`). 합칠 때마다 pre-commit의 전체 검사가 pytest만 800초를 넘겨, 그사이 dev가 다시 앞서가는 일이 되풀이됐기 때문이다(pre-commit 로그를 읽었다).
+
+### 세 번째 dev 합치기
+
+위 병합 커밋의 검사가 도는 동안 dev가 두 커밋 더 움직였다(`8881ae6` #845, `885f2de` #846). `git merge-tree`와 `git merge`의 출력에서 충돌은 대기열 항목 둘(`cloud-session-clone-has-no-origin-head`, `skills-call-gh-pr-blocked-in-cloud`)이었다. 여러 세션이 그 두 항목의 같은 줄에 회차를 덧붙여, 합치고 검사하는 사이에 충돌이 되풀이됐다. 그래서 두 파일은 dev의 것을 그대로 썼다. 이 브랜치가 적었던 회차 둘(클라우드 클론에 `origin/HEAD`가 없어 `/security-review` 앞에서 손으로 세운 것, PR #843을 `gh api`로 열고 읽은 것)은 파일에서 빠졌다. 다음에 회고를 도는 세션이 이 문장을 보고 센다. 위 절들의 18회차, 19회차, 13회차는 파일에 남아 있지 않다. PR 본문의 "항목 넷에 횟수"도 둘로 고친다.
+
+`cloud-shallow-clone-misreads-release-condition`은 #845가 같은 사건(`3d901a07`)을 고쳐 닫힘으로 적었다(#845의 티켓을 읽었다).
+
+#846의 ADR 0074가 클라우드 환경의 환경 변수에 Anthropic API 키를 두기로 했다. 명세의 "키" 문단이 적은 "판정 모델의 키는 PC의 `.env`에만 있고"는 그 결정 뒤로는 맞지 않을 수 있다. 측정을 PC에서 한다는 결론은 GPU를 빌리는 키 때문에 그대로다. 명세는 고치지 않았다. 티켓을 나누는 세션이 그 문장을 확인한다.

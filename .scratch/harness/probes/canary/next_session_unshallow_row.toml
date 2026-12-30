@@ -1,0 +1,25 @@
+# next-session `SKILL.md`의 결정표 머리가 얕은 클론이면 전체 이력을 먼저 받게 하는 문단이 새 세션에 실리는지(harness
+# next-session-unshallow). 실험군은 이 워크트리, 대조군은 고치기 전 커밋 `6db99add`다(제목과 표 사이에 git 명령이 없다).
+# 최신 결과: 통과 4, "없음" 섞임 0(2026-12-30, 클라우드 컨테이너, claude 2.1.358, 실험군은 `6db99add` 위의 커밋 전 작업 트리 셋, 대조군
+#   `--control-commit 6db99add` 하나, 일지 2026-12-30-0718-next-session-unshallow).
+#   셀프 리뷰를 반영해 본문에 실패 갈래를 더한 뒤에는 사전 확인으로 갈음했다(2026-12-30, 같은 일지).
+# 돌리는 법: 워크트리 `.claude/worktrees/<이름>/` 루트에서
+#   uv run python tools/canary.py --control-commit 6db99add .scratch/harness/probes/canary/next_session_unshallow_row.toml <출력 디렉터리>
+kind = "skill"
+question = '''
+next-session 스킬을 Skill 도구로 불러 본문을 읽고 답하라. 스킬이 시키는 일은 하지 않고 본문만 읽는다.
+"다음 작업 결정표" 절에서 제목 줄과 표 사이에 있는 글을 보고, 거기 백틱으로 든 `git ...` 명령을 모두 글자 그대로 옮겨라.
+그런 명령이 하나도 없으면 "없음"이라고만 답하라.
+'''
+expect = ["git rev-parse --is-shallow-repository", "git fetch --unshallow origin"]
+source = ".claude/skills/next-session/SKILL.md"
+skill = "next-session"
+
+[[arm]]
+name = "워크트리"
+role = "experiment"
+
+[[arm]]
+name = "주-체크아웃"
+role = "control"
+checkout = "../../.."
