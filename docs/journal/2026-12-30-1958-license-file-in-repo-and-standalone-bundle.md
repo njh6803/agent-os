@@ -19,6 +19,13 @@
 
 이 세션의 제목은 `feature/02-license-file-in-repo-and-standalone-bundle`이다.
 
+PR을 연 뒤에 다른 세션(사용자의 PC에서 rag-engine과 agent-os의 클라우드 세션을 중재하는 세션)이 사용자의 말을 옮겨 보냈다. 사용자가 이 세션에 직접 친 말은 아니다. 옮겨진 말은 아래와 같다.
+
+> "rag-engine, agent-os 전체 클라우드 세션을 중재해줘. 병합을 묻지 말고 진행하도록 하라고 하고 새로 열리는 세션도 마찬가지로. 병합 후에는 다음 작업할 작업을 새 세션으로 열도록 해줘."
+> "로컬 모델이나 llm을 돌리거나 GPU 서버도 모두 승인할게."
+
+병합 조건은 그대로 두었다. 조건이 차면 묻지 않고 병합하는 것은 `next-session` `merge.md`의 규칙과 같다. 이 세션은 `lineage` 깊이 한도라 새 세션을 열 수 없고, 중재 세션에 답을 보내는 길도 막혔다(`SendMessage`는 HTTP 401, `send_message`는 사용자의 승인이 필요하다는 거절). 그 승인은 청하지 않았다.
+
 ## 한 일
 
 - `LICENSE`와 `deploy/standalone/LICENSE`를 만들었다. 글은 명세 "라이선스 파일"의 코드 블록을 스크립트로 뽑아 썼다.
@@ -69,6 +76,8 @@ CodeRabbit CLI는 이 컨테이너에 없었다(`command -v coderabbit cr`이 �
 - claude-review는 지적이 없었다. CodeRabbit은 무료 리뷰 한도(`Review limit reached`)로 리뷰하지 않았다. 보안·버그 축은 위 "PR 직전 리뷰"가 대신한다. 첫 헤드 `b1b2cf1`의 CI 검사는 `llm`(dev로 가는 PR이라 건너뜀) 밖이 모두 통과했다.
 
 - 그 뒤 dev의 #849를 합칠 때 같은 승인 줄이 또 충돌했다. `queue-approval-line-conflict-again`에 15회차를 더했다.
+
+- dev의 #849를 합친 병합 커밋도 첫 시도에서 web-verify의 시험 하나가 실패했다(`apps/admin/components/pages/ConversationPage.test.tsx`의 "시각은 브라우저의 시간대로 보인다", 처리기 없는 `GET /api/plugins`). 그 파일만 돌리면 55개가 통과했고, 코드를 고치지 않은 둘째 시도는 통과했다. 앞의 위젯 시험과 다른 시험이고 둘 다 전체 검사의 부하 아래에서만 났다(원인은 가르지 않았다). #849는 `web/`을 바꾸지 않았다.
 
 ## 회고
 
