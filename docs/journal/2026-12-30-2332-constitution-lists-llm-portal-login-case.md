@@ -47,3 +47,27 @@
 선택지의 미리보기에는 헌법의 새 설명과 ADR 이력의 요약을 실었다. 이 답이 ADR 이력의 초안과 판 올림, PR과 병합의 승인이다.
 
 첫 커밋은 제목이 99자라 commit-msg 검사(72자)가 막아 줄여 다시 커밋했다(실행). `커밋 뒤` 인계 계기가 왔고 `handoff.md`의 클라우드 조건(`lineage`의 `limit` 8에서 `depth` 8을 뺀 0이 2보다 작다)이라 넘기지 않고 잇는다.
+
+## PR 직전 리뷰
+
+이 컨테이너에 CodeRabbit CLI 가 없어(`which coderabbit`이 찾지 못했다, 실행) 대체 둘을 `origin/dev...HEAD`에 돌렸다. 그 앞에 `origin/dev`(PR #851)를 합쳤다. 합친 뒤 `tools/sibling_overlap.py`는 종료 0이었고 헌법 판 3.4.11에 겹침이 없었다(실행).
+
+- `/security-review`: 지적 0건(서브에이전트가 diff 를 읽은 판정이다). 바뀐 것은 마크다운뿐이다. 처음 호출은 클론에 `origin/HEAD`가 없어 `git log origin/HEAD...`에서 실패했고 `git remote set-head origin dev` 뒤에 돌았다(실행).
+- `bug-perf-review`: 유효 1건(Minor). ADR 이력이 두 사례의 원천으로 가리킨 헌법 절에는, 감싸는 시험이 사례마다 보는 판정 하나(화면의 글이 트레이스의 `run_finished` 출력에서 온 것인지)가 없다. 승인받은 헌법 문장은 그대로 두고 ADR 문장에 `tests/test_portal_llm.py`의 머리 설명을 원천으로 더했다. #851 때문에 낡은 설명은 찾지 못했다.
+
+## 회고
+
+후보 6. 승인 2, 기각 3, 일지에만 1, 넘김 0. 만료할 항목은 없다(`tools/queue_open_rows.py`를 돌렸다).
+
+- 승인(고침, 새 항목 `commit-msg-heredoc-subject-unjudged-again`): 메시지 파일을 heredoc으로 쓴 호출에서 바로 커밋해, 99자 제목을 `hook_bash_commit_msg`가 미리 보지 못하고 pre-commit 뒤의 commit-msg가 막았다. 만료된 `commit-msg-subject-heredoc-same-command`의 5회차다. 훅 코드를 고치는 일은 승인받은 이 PR의 범위(문서) 밖이라 대기열에 둔다.
+- 승인(회차): 넘길 깊이가 없는 세션에 인계 계기가 커밋마다 왔다. `handoff-trigger-repeats-at-depth-limit` 3회차.
+- 일지에만: 클론에 `origin/HEAD`가 없어 `/security-review`가 한 번 실패했다(`cloud-session-clone-has-no-origin-head`와 같은 일). 나란히 도는 티켓 `cloud-session-sets-origin-head`가 고치는 중이라, 충돌을 피해 그 항목 파일은 고치지 않는다.
+- 기각: 셀프 리뷰의 Major(ADR 이력이 고쳐 읽게 된 옛 수락 문장을 옮겼다). 리뷰가 제 몫을 했고, 풀어 쓴 문장이라 기계 검사로 잡을 꼴이 아니다.
+- 기각: `tools/sibling_overlap.py`를 파이프로 쳐 종료 코드가 가려졌다. 있던 훅이 그 자리에서 알렸고 파이프 없이 다시 쳤다.
+- 기각: `bug-perf-review`의 Minor(닫힌 주장 "원천"). 리뷰가 제 몫을 했다.
+
+## 다음
+
+1. 이 브랜치의 PR(base `dev`)을 열고 봇 회차를 지난 뒤 병합한다. 병합은 위 "선택 화면의 답"으로 승인받았다.
+2. 이 세션은 클라우드 계열의 `depth` 8, `limit` 8이라 새 세션을 열지 못한다. 다음 작업은 병합 뒤 `next-session` 결정표로 정해 지시문을 사용자에게 내고, 이 세션을 연 세션에 결과를 한 줄 보낸다.
+3. 앞 일지(2026-12-30-2338)에서 넘어온 것은 그대로다. portal-login의 출시 PR은 사용자가 이번에는 열지 않기로 했고, `tests/test_portal_llm.py`와 `tests/test_widget_llm.py`의 짝짓기 코드는 세 번째 사본이 생기면 공용 모듈로 뺀다.

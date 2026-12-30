@@ -135,6 +135,6 @@ portal-login의 명세를 티켓 전에 검토한 `spec-reviewer` 서브에이�
 
 ### 2026-12-30 실제 모델 시험이 로그인 모드 사이트의 질문도 본다
 
-portal-login의 명세(`.scratch/portal-login/spec.md`의 "(나) 실제 모델을 부르는 e2e")가 결정 "시험"이 적지 않은 실제 모델 e2e에 로그인 모드 사이트의 사례 하나를 더하기로 했고, 티켓 `.scratch/portal-login/issues/09-live-model-check-and-deploy-guide.md`가 지었다. 지금의 수락 문장(이력 2026-12-17 "회사 로그인은 운영자로 들어온 브라우저에서만 시작하고 사이트가 쓰는 항목의 이름은 위젯 관리 서버가 든다"의 셋째)을 실제 모델까지 이어서 보는 자리다. 헌법(`docs/constitution/operations.md`의 "LLM 테스트")의 `llm_portal` 설명은 익명 사례만 적고 있어 새 사례를 더한다(헌법 3.4.11, 대기열 `constitution-llm-portal-login-case`). 두 사례가 무엇을 보는지는 그 절이 원천이다. 치는 명령과 치는 계기는 바뀌지 않는다.
+portal-login의 명세(`.scratch/portal-login/spec.md`의 "(나) 실제 모델을 부르는 e2e")가 결정 "시험"이 적지 않은 실제 모델 e2e에 로그인 모드 사이트의 사례 하나를 더하기로 했고, 티켓 `.scratch/portal-login/issues/09-live-model-check-and-deploy-guide.md`가 지었다. 지금의 수락 문장(이력 2026-12-17 "회사 로그인은 운영자로 들어온 브라우저에서만 시작하고 사이트가 쓰는 항목의 이름은 위젯 관리 서버가 든다"의 셋째)을 실제 모델까지 이어서 보는 자리다. 헌법(`docs/constitution/operations.md`의 "LLM 테스트")의 `llm_portal` 설명은 익명 사례만 적고 있어 새 사례를 더한다(헌법 3.4.11, 대기열 `constitution-llm-portal-login-case`). 두 사례가 무엇을 보는지는 그 절과 `tests/test_portal_llm.py`의 머리 설명이 원천이다. 치는 명령과 치는 계기는 바뀌지 않는다.
 
 본문의 문장은 거짓이 되지 않아 포인터를 달지 않는다. ADR 0050 결정 "테스트"의 "실제 모델 e2e 하나가 calc에 질문한다"도 감싸는 파이썬 시험이 지금도 하나라 그대로 참이다.
