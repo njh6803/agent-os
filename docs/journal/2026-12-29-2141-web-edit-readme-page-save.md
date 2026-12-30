@@ -263,10 +263,52 @@ PR 직전 리뷰는 CodeRabbit CLI가 설치돼 있지 않아(`which coderabbit`
 
 만료할 대기열 항목은 없었다(`tools/queue_open_rows.py`가 찍은 출력).
 
+## 이어받은 세션 (기록 PR의 봇 회차)
+
+첫 메시지의 지시문 원문이다. 시스템 알림의 꼴로 왔고, 사람이 이 대화에 직접 친 말이 아니다. 모델 이름은 저장소에 싣지 않으라는 세션 지시에 따라 `모델:` 줄의 값만 뺐다.
+
+```
+docs/journal/2026-12-29-2141-web-edit-readme-page-save.md 의 "다음" 절을 따른다
+
+다음 작업: .scratch/design-reverse-sync/issues/13-web-edit-readme-page-save.md. 기록 문서 PR #842의 봇 회차와 병합
+다음 단계: PR 반영·병합
+어디서: 새 세션. 파일을 읽거나 고치기 전에 git fetch origin feature/13-web-edit-readme-page-save, git switch feature/13-web-edit-readme-page-save, git merge --ff-only origin/feature/13-web-edit-readme-page-save를 차례로 치고 하나라도 실패하면 아무것도 고치지 말고 사용자에게 알린다
+시작 프롬프트: docs/journal/2026-12-29-2141-web-edit-readme-page-save.md 의 "다음" 절을 따른다
+브랜치: feature/13-web-edit-readme-page-save
+모델: (뺌)
+읽을 것: docs/journal/2026-12-29-2141-web-edit-readme-page-save.md 의 "다음" 절
+이어받을 상태: 인계: PR 연 뒤 docs/journal/2026-12-29-2141-web-edit-readme-page-save.md. PR #842(dev행)를 열었고 봇 회차는 시작 전이다(.claude/skills/next-session/merge.md 2부터, 첫 @coderabbitai review 코멘트도 아직 없다). 병합은 사용자에게 먼저 묻는다. 병합했거나 더 못 가면 session_01HXNnb4Vp6yyneBYMJSB4f6 에 send_message 로 짧게 알린다
+확인할 선행 조건: 없음
+이번 요청 범위: PR과 병합까지. 병합은 사용자에게 먼저 묻는다
+```
+
+지시한 세 명령(fetch, switch, `merge --ff-only`)은 모두 성공했다.
+
+헤드 `7dabe60`의 봇 회차(`tools/wait_ci.py`의 출력과 PR 코멘트): claude-review는 "지적 없음"이었고, CodeRabbit은 리뷰 한도에 걸려 리뷰가 없었다(`Review rate limited`). 보안·버그 축은 PR 본문 체크리스트에 적은 PR 직전 리뷰가 대신한다. 나머지 검사는 통과했고 `llm`만 건너뛰었다. 문서만 바꾼 PR이라 로컬 모델 시험의 범위가 아니다.
+
+## 회고 (기록 PR 봇 회차의 몫)
+
+후보 셋을 냈다. 승인 1(회차), 기각 2, 넘김 0.
+
+- 승인(회차, 열린 항목이 처방한 사건): `merge.md`가 적은 `gh pr …` 대신 이 세션도 `gh api` 명령을 지어 PR의 상태, 검사, 코멘트를 읽었다. 대기열 `skills-call-gh-pr-blocked-in-cloud`, 9회차.
+- 기각(실수나 비용이 난 사건이 없다): `sibling_overlap.py --journal`은 이 브랜치에서 종료 1을 냈다. 스킬은 이때 어느 일지에 적을지 묻게 하는데, 지시문이 일지 파일을 이미 지정해 답이 있다고 보고 묻지 않았다.
+- 기각(훅이 그 자리에서 알렸다): `tools/wait_ci.py`를 통째로 읽어 약 35,600자가 컨텍스트에 실렸다. 큰 결과 알림 훅이 바로 알렸다.
+
+만료할 대기열 항목은 없었다(`tools/queue_open_rows.py`가 찍은 출력).
+
+## 셀프 리뷰 (기록 PR 봇 회차 일지)
+
+기준 `7dabe60`, 파일 둘. 두 축 모두 Critical·Major는 없었다.
+
+- 고친 것: "다음"이 PR #839의 8회차를 빠뜨렸다(두 축). 병합 뒤 보고가 "다음"에 없었다(명세 축). 회고의 첫 기각 사유가 회고 스킬의 기각 조건에 없는 말이었고, 묻는 단계를 지나친 까닭이 없었다(표준 축).
+- 남긴 것: 앞 절들의 지시문 인용에는 `모델:` 줄의 값이 남아 있다(표준 축 Nit). 앞 세션들이 쓴 기록이라 고치지 않는다.
+- 다시 돌린 명령: 커밋의 pre-commit으로 갈음한다.
+
 ## 다음
 
-들이기(티켓 13)의 남은 일은 이 기록을 dev에 넣는 PR 하나다. 그 PR이 병합됐으면 이 티켓에서 할 일은 없다.
+들이기(티켓 13)의 남은 일은 이 기록을 dev에 넣는 PR #842 하나다. 그 PR이 병합됐으면 이 티켓에서 할 일은 없다.
 
-- 병합 전이면 PR이 있는지부터 보고 없으면 연다. 그 뒤 `.claude/skills/next-session/merge.md`의 봇 회차를 하고, 병합은 사용자에게 먼저 묻는다.
-- 열린 PR #835, #837, #839도 대기열 `cloud-session-clone-has-no-origin-head`에 16회차를, #835와 #839는 `skills-call-gh-pr-blocked-in-cloud`에 7회차를 적었다(셀프 리뷰 서브에이전트 둘의 보고). 그중 하나가 먼저 병합되면 이 브랜치의 회차 번호를 옮긴다.
+- 병합 전이면 마지막 헤드의 검사와 봇 회차를 `.claude/skills/next-session/merge.md` 2대로 확인하고, 병합은 사용자에게 먼저 묻는다.
+- 병합했거나 더 못 가면 `session_01HXNnb4Vp6yyneBYMJSB4f6`에 `send_message`로 짧게 알린다.
+- 열린 PR #835, #837, #839도 대기열 `cloud-session-clone-has-no-origin-head`에 16회차를 적었다(셀프 리뷰 서브에이전트의 보고). `skills-call-gh-pr-blocked-in-cloud`에는 #835가 7회차를, #839가 7회차와 8회차를 적었다(`gh api`의 `pulls/<번호>/files`를 손으로 봤다). 그중 하나가 먼저 병합되면 이 브랜치의 회차 번호를 옮긴다.
 - 화면 작업(portal-login 06)은 이 PR을 기다리지 않는다.
