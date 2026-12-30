@@ -144,3 +144,21 @@ Critical·Major 없음. 문서화된 표준의 강한 위반도 없다. 아래�
 - 단독 배포 e2e는 다시 돌리지 않았다. 통과한 `ca111ff` 뒤로 `deploy/`에서 바뀐 것은 `dev`가 들여온 `evaluation-sets/`뿐이고 `e2e-stack`은 바뀌지 않았다(`git diff --stat`, 손으로 봤다).
 - 주석 고침 뒤 `pnpm -C web lint`, `format`, `typecheck`, 위젯 테스트 페이지의 Vitest 562개 통과(실행).
 - `/sync-design-system 확인`: 판정 `clean`, 결정 `continue`(실행). 이 계정에서는 디자인 시스템 아티팩트가 다른 조직의 것이라 `read_file`이 거부해 `read_shared_artifact`로 읽었고, 그 출력은 파일이 아니라 글로 와서 이 세션의 기록 파일에서 스크립트로 꺼냈다. 18개 파일의 크기가 도구가 알려 준 값과 같았다(손으로 봤다).
+
+## PR 직전 리뷰 (2026-12-30)
+
+CodeRabbit CLI는 이 환경에 없어(`which coderabbit`, 손으로 봤다) 내장 `/security-review`와 `bug-perf-review` 서브에이전트를 돌렸다. `/security-review`가 보는 `origin/HEAD`가 이 클론에 없어 `git remote set-head origin dev`를 쳤다.
+
+### 보안 (`/security-review`)
+
+지적 0건. 조사 서브에이전트가 코드를 읽어 본 것이고 실행은 하지 않았다. 로그인 사이트가 새로 부르는 끝점 앞에 운영자 인증과 요청 출처 검사가 있고, `login` 사이트의 토큰 끝점은 익명 토큰을 내지 않으며, 페이지 스크립트에 새 HTML 주입 자리와 로그가 없다고 보고했다. 지적이 없어 거짓 양성 거르기 단계는 돌릴 대상이 없었다.
+
+### 버그·성능 (`bug-perf-review`)
+
+지적 0건(유효 0, 보류 0, 오탐 0). 코드를 읽어 판정했고 시험과 함수는 돌리지 않았다고 보고했다.
+
+## 티켓 마감 (2026-12-30)
+
+티켓 06을 `done`으로 바꿨다. 검증 칸은 비워 두었다. `-m llm_portal`을 이 클라우드 세션에서 돌리지 못했고(`env`에 `ANTHROPIC_API_KEY`가 없다, 손으로 봤다), 병합 전에 방법을 사용자에게 묻는다.
+
+앞 절의 "단추의 위쪽 끝을 누르면 떼는 자리에도 단추가 남을 수 있다"는 CSS 값으로 낸 어림이고 실행해 보지 않았다.
