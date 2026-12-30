@@ -248,7 +248,7 @@ expect_output = ['"message":"그사이 평가의 상태가 바뀌었다']
 
 [[mutation.edit]]
 file = "src/agent_os/evaluation/run_admin.py"
-old = '''            record = await _locked(work, evaluation_id)
+old = '''            record = await locked_evaluation(work, evaluation_id)
             if record.state != "interrupted":'''
 new = '''            record = await work.find_evaluation(evaluation_id)
             if record.state != "interrupted":'''
@@ -261,7 +261,7 @@ expect_output = ['"message":"그사이 평가의 상태가 바뀌었다']
 
 [[mutation.edit]]
 file = "src/agent_os/evaluation/run_admin.py"
-old = '''            record = await _locked(work, evaluation_id)
+old = '''            record = await locked_evaluation(work, evaluation_id)
             if record.state != "finished":'''
 new = '''            record = await work.find_evaluation(evaluation_id)
             if record.state != "finished":'''
@@ -274,7 +274,7 @@ expect_output = ["At index 1 diff: 1 != 2"]
 
 [[mutation.edit]]
 file = "src/agent_os/evaluation/run_admin.py"
-old = '''            record = await _locked(work, evaluation_id)
+old = '''            record = await locked_evaluation(work, evaluation_id)
             return await _changed(work, record, _stopped(record, worker_absent=absent))'''
 new = '''            record = await work.find_evaluation(evaluation_id)
             return await _changed(work, record, _stopped(record, worker_absent=absent))'''

@@ -16,6 +16,7 @@ from uuid import UUID
 
 from pydantic import TypeAdapter
 from sqlalchemy import Executable, Select, delete, func, insert, select, update
+from sqlalchemy.dialects.postgresql import insert as postgres_insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
@@ -25,6 +26,7 @@ from agent_os.adapters.postgres.evaluation_tables import (
     EVALUATION_SET_ID,
     EVALUATION_SET_VERSIONS,
     EVALUATION_SETS,
+    EVALUATION_VERDICTS,
     EVALUATIONS,
     SET_CREATED_AT,
     SET_CREATED_BY,
@@ -48,6 +50,7 @@ from agent_os.evaluation.store import (
     StoredAttempt,
     StoredEvaluation,
     StoredSet,
+    StoredVerdict,
     StoredVersion,
     VersionSummary,
 )
@@ -57,6 +60,7 @@ _ITEMS: TypeAdapter[tuple[EvaluationItem, ...]] = TypeAdapter(tuple[EvaluationIt
 # 평가와 시도의 줄은 포트의 데이터 클래스와 칸 이름이 같다. 읽을 때 그 타입으로 다시 검사한다
 _EVALUATION: TypeAdapter[StoredEvaluation] = TypeAdapter(StoredEvaluation)
 _ATTEMPT: TypeAdapter[StoredAttempt] = TypeAdapter(StoredAttempt)
+_VERDICT: TypeAdapter[StoredVerdict] = TypeAdapter(StoredVerdict)
 
 
 type _SetQuery = Select[UUID, str, int, datetime, str]
@@ -296,6 +300,32 @@ class PostgresEvaluationWork:
             .order_by(columns.evaluation_id, columns.item_id, columns.round, columns.attempt)
         )
         return [_ATTEMPT.validate_python(dict(row)) for row in result.mappings()]
+
+    async def list_verdicts(self, evaluation_ids: Sequence[UUID]) -> list[StoredVerdict]:
+        attempts = EVALUATION_ATTEMPTS.c
+        result = await self._connection.execute(
+            select(EVALUATION_VERDICTS)
+            .join_from(
+                EVALUATION_VERDICTS,
+                EVALUATION_ATTEMPTS,
+                EVALUATION_VERDICTS.c.run_id == attempts.run_id,
+            )
+            .where(attempts.evaluation_id.in_(evaluation_ids))
+        )
+        return [_VERDICT.validate_python(dict(row)) for row in result.mappings()]
+
+    async def save_verdict(self, verdict: StoredVerdict) -> None:
+        values = _VERDICT.dump_python(verdict)
+        await self._connection.execute(
+            postgres_insert(EVALUATION_VERDICTS)
+            .values(values)
+            .on_conflict_do_update(index_elements=[EVALUATION_VERDICTS.c.run_id], set_=values)
+        )
+
+    async def delete_verdict(self, run_id: str) -> None:
+        await self._connection.execute(
+            delete(EVALUATION_VERDICTS).where(EVALUATION_VERDICTS.c.run_id == run_id)
+        )
 
 
 class PostgresEvaluations:

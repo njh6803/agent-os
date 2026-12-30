@@ -399,6 +399,7 @@ async def test_실패와_도구_실패와_검색하지_않음이_섞인_평가�
         "accuracy": None,
         "ungrounded": None,
         "verdicts": None,
+        "human_agreement": None,
         "judge_input_tokens": 0,
         "judge_output_tokens": 0,
     }

@@ -1,0 +1,256 @@
+# 티켓 answer-eval 11의 시험이 결함을 잡는지 보는 변이 표. 시험을 구현 앞에 썼지만 그때의 빨강은 수집
+# 오류 하나라, 시험마다 지키는 가드를 겨눈다. 도는 법(테스트 컨테이너가 떠 있어야 한다):
+#   PYTHONUTF8=1 uv run python tools/mutate.py .scratch/answer-eval/probes/human_verdict_mutations.toml
+
+[[mutation]]
+name = "사람의 맞나를 세지 않는다"
+tests = ["tests/test_evaluation_verdicts_http.py", "-k", "되돌리면"]
+expect = "red"
+expect_output = ["{'numerator': 2} != {'numerator': 1}"]
+
+[[mutation.edit]]
+file = "src/agent_os/evaluation/verdicts.py"
+old = '''value = attempt.model_correct if human is None else human.correct'''
+new = '''value = attempt.model_correct'''
+
+[[mutation]]
+name = "비운 섞였나를 모델의 것으로 채우지 않는다"
+tests = ["tests/test_evaluation_verdicts_http.py", "-k", "섞였나를_비우면"]
+expect = "red"
+expect_output = ["{'denominator': 0} != {'denominator': 1}"]
+
+[[mutation.edit]]
+file = "src/agent_os/evaluation/verdicts.py"
+old = '''            if human is None or human.ungrounded is None
+'''
+new = '''            if human is None
+'''
+
+[[mutation]]
+name = "worker가 사람의 판정을 보지 않는다"
+tests = ["tests/test_evaluation_verdicts_http.py", "-k", "다시_받지_않는다"]
+expect = "red"
+expect_output = ["3 == 1"]
+
+[[mutation.edit]]
+file = "src/agent_os/worker/runner.py"
+old = '''left = remaining_slots(version.items, record, attempts, humans)'''
+new = '''left = remaining_slots(version.items, record, attempts, {} if humans else {})'''
+
+[[mutation]]
+name = "다시 받을 판정에 사람이 적은 답을 센다"
+tests = ["tests/test_evaluation_verdicts_http.py", "-k", "모두_적으면"]
+expect = "red"
+expect_output = ["202 == 409"]
+
+[[mutation.edit]]
+file = "src/agent_os/evaluation/run_admin.py"
+old = '''        and human_of(result, humans) is None
+        and not needs_rerun(result)'''
+new = '''        and not needs_rerun(result)'''
+
+[[mutation]]
+name = "도는 평가에도 적는다"
+tests = ["tests/test_evaluation_verdicts_http.py", "-k", "중단되기_전에는"]
+expect = "red"
+expect_output = ["204 == 409"]
+
+[[mutation.edit]]
+file = "src/agent_os/evaluation/answer_admin.py"
+old = '''frozenset({"finished", "interrupted"})'''
+new = '''frozenset({"finished", "interrupted", "stopping"})'''
+
+[[mutation]]
+name = "평가의 줄을 잠그지 않고 적는다"
+tests = ["tests/test_evaluation_verdicts_http.py", "-k", "지우는_사이에 or 적는_사이에"]
+expect = "red"
+expect_output = ["204 == 404"]
+
+[[mutation.edit]]
+file = "src/agent_os/evaluation/answer_admin.py"
+old = '''record = await locked_evaluation(work, evaluation_id)'''
+new = '''record = await work.find_evaluation(evaluation_id)
+    assert record is not None'''
+
+[[mutation]]
+name = "판정 기준이 없는 답도 받는다"
+tests = ["tests/test_evaluation_verdicts_http.py", "-k", "404다 and 기준이"]
+expect = "red"
+expect_output = ["Left contains one more item: 'plain'"]
+
+[[mutation.edit]]
+file = "src/agent_os/evaluation/answer_admin.py"
+old = '''if item.criterion is None or not attempt.answered or attempt.run_id is None:
+        return None
+    return _Judgeable(item, item.criterion, attempt, attempt.run_id)'''
+new = '''if not attempt.answered or attempt.run_id is None:
+        return None
+    return _Judgeable(item, item.criterion or "", attempt, attempt.run_id)'''
+
+[[mutation]]
+name = "본 답도 '안 본 것'에 넣는다"
+tests = ["tests/test_evaluation_verdicts_http.py", "-k", "거르기_넷"]
+expect = "red"
+expect_output = ["{'unseen': 4} != {'unseen': 2}"]
+
+[[mutation.edit]]
+file = "src/agent_os/evaluation/answer_admin.py"
+old = '''    if human_of(attempt, humans) is None:
+        kinds.add("unseen")'''
+new = '''    kinds.add("unseen")'''
+
+[[mutation]]
+name = "커서 뒤를 거르지 않는다"
+tests = ["tests/test_evaluation_verdicts_http.py", "-k", "커서로"]
+expect = "red"
+expect_output = ["'eyJyb3VuZCI6MiwiaXRlbSI6MX0' is None"]
+
+[[mutation.edit]]
+file = "src/agent_os/evaluation/answer_admin.py"
+old = '''if show in kinds and (after is None or position > after)'''
+new = '''if show in kinds'''
+
+[[mutation]]
+name = "검색의 차례를 0부터 센다"
+tests = ["tests/test_evaluation_verdicts_http.py", "-k", "검색마다의_조각"]
+expect = "red"
+expect_output = ["0 == 1"]
+
+[[mutation.edit]]
+file = "src/agent_os/evaluation/answer_admin.py"
+old = '''enumerate(searches, start=1)'''
+new = '''enumerate(searches)'''
+
+[[mutation]]
+name = "사람이 본 수를 모델의 판정 수에도 센다"
+tests = ["tests/test_evaluation_verdicts_http.py", "-k", "되돌리면"]
+expect = "red"
+expect_output = ["{'judged_by_model': 2} != {'judged_by_model': 1}"]
+
+[[mutation.edit]]
+file = "src/agent_os/evaluation/summary.py"
+old = '''judged_by_model=len(judged) - by_human,'''
+new = '''judged_by_model=len(judged),'''
+
+[[mutation]]
+name = "틀림 거르기가 모델의 판정을 본다"
+tests = ["tests/test_evaluation_verdicts_http.py", "-k", "되돌리면"]
+expect = "red"
+expect_output = ["0 == 1"]
+
+[[mutation.edit]]
+file = "src/agent_os/evaluation/run_admin.py"
+old = '''if counted_correct(result, humans) is Correctness.WRONG:'''
+new = '''if result.model_correct is False:'''
+
+[[mutation]]
+name = "뒤에 적은 판정을 버린다"
+tests = ["tests/test_evaluation_verdicts_http.py", "-k", "둘이_같은_답"]
+expect = "red"
+expect_output = ["At index 0 diff: False != True"]
+
+[[mutation.edit]]
+file = "src/agent_os/adapters/postgres/evaluations.py"
+old = '''.on_conflict_do_update(index_elements=[EVALUATION_VERDICTS.c.run_id], set_=values)'''
+new = '''.on_conflict_do_nothing(index_elements=[EVALUATION_VERDICTS.c.run_id])'''
+
+[[mutation]]
+name = "맞나를 느슨하게 받는다"
+tests = ["tests/test_evaluation_verdicts_http.py", "-k", "본문이_틀리면 and 글자"]
+expect = "red"
+expect_output = ["204 == 422"]
+
+[[mutation.edit]]
+file = "src/agent_os/admin/evaluation_answers.py"
+old = '''    correct: StrictBool
+    # 비우면'''
+new = '''    correct: bool
+    # 비우면'''
+
+[[mutation]]
+name = "까닭의 상한이 2000자보다 짧다"
+tests = ["tests/test_evaluation_verdicts_http.py", "-k", "까닭은_2000자까지"]
+expect = "red"
+expect_output = ["422 == 204"]
+
+[[mutation.edit]]
+file = "src/agent_os/admin/evaluation_answers.py"
+old = '''Field(max_length=MAX_VERDICT_REASON_LENGTH)'''
+new = '''Field(max_length=MAX_VERDICT_REASON_LENGTH - 1)'''
+
+[[mutation]]
+name = "사람의 판정을 실행과 상관없이 붙인다"
+tests = ["tests/test_evaluation_verdicts_http.py", "-k", "다시_실행한_자리"]
+expect = "red"
+expect_output = ["{'numerator': 1} != {'numerator': 0}"]
+
+[[mutation.edit]]
+file = "src/agent_os/evaluation/verdicts.py"
+old = '''humans.get(attempt.run_id'''
+new = '''next(iter(humans.values()), None) if humans else humans.get(attempt.run_id'''
+
+[[mutation]]
+name = "중단된 평가에는 적지 못한다"
+tests = ["tests/test_evaluation_verdicts_http.py", "-k", "중단된_평가의"]
+expect = "red"
+expect_output = ["409 == 204"]
+
+[[mutation.edit]]
+file = "src/agent_os/evaluation/answer_admin.py"
+old = '''frozenset({"finished", "interrupted"})'''
+new = '''frozenset({"finished"})'''
+
+[[mutation]]
+name = "읽는 법이 없으면 도구 결과를 버린다"
+tests = ["tests/test_evaluation_verdicts_http.py", "-k", "읽는_법이_없는"]
+expect = "red"
+expect_output = ["not enough values to unpack (expected 1, got 0)"]
+
+[[mutation.edit]]
+file = "src/agent_os/evaluation/answer_admin.py"
+old = '''if call.ok and call.tool != reading.tool'''
+new = '''if call.ok and reading.tool and call.tool != reading.tool'''
+
+[[mutation]]
+name = "기록이 없는 답에 빈 기록을 준다"
+tests = ["tests/test_evaluation_verdicts_http.py", "-k", "실행_기록이_없는"]
+expect = "red"
+expect_output = ["{'answer': '', 'pieces': [], 'other_results': []} is None"]
+
+[[mutation.edit]]
+file = "src/agent_os/evaluation/answer_admin.py"
+old = '''record=None if answered is None else _record(answered, tool_calls(events), reading),'''
+new = '''record=_record(answered or "", tool_calls(events), reading),'''
+
+[[mutation]]
+name = "경로의 실행 식별자를 거르지 않는다"
+tests = ["tests/test_evaluation_verdicts_http.py", "-k", "경로의_실행_식별자"]
+expect = "red"
+expect_output = ["404 == 422"]
+
+[[mutation.edit]]
+file = "src/agent_os/admin/evaluation_answers.py"
+old = '''_RunIdPath = Annotated[str, Path(pattern=RUN_ID_PATTERN)]'''
+new = '''_RunIdPath = Annotated[str, Path(min_length=len(RUN_ID_PATTERN[:1]))]'''
+
+[[mutation]]
+name = "되돌릴 때 까닭을 적지 않는다"
+tests = ["tests/test_evaluation_verdicts_http.py", "-k", "판정_없이_끊긴"]
+expect = "red"
+expect_output = ["0 == 1"]
+
+[[mutation.edit]]
+file = "src/agent_os/evaluation/answer_admin.py"
+old = '''if attempt.model_correct is None and attempt.unjudged_reason is None:'''
+new = '''if attempt.model_correct is None and attempt.unjudged_reason == "":'''
+
+[[mutation]]
+name = "판정 도중에 끊긴 답에도 부르지 않았다고 적는다"
+tests = ["tests/test_evaluation_verdicts_http.py", "-k", "판정_없이_끊긴"]
+expect = "red"
+expect_output = ["판정을 부르기 전에 사...정 모델을 부르지 않았다"]
+
+[[mutation.edit]]
+file = "src/agent_os/evaluation/answer_admin.py"
+old = '''reason = _NEVER_JUDGED if attempt.judge_pass is None else CUT_OFF_JUDGING'''
+new = '''reason = _NEVER_JUDGED'''

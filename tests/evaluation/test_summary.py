@@ -98,7 +98,7 @@ def test_답_없이_끝난_실행은_검색이_실패했어도_도구_실패에_
         answered=False,
         tool_failure=True,
     )
-    assert summarize([ITEM], 1, READING, [failed]).tool_failures == 0
+    assert summarize([ITEM], 1, READING, [failed], {}).tool_failures == 0
 
 
 def test_검색_횟수의_분포는_0회부터_세고_없는_횟수도_줄을_세운다() -> None:
