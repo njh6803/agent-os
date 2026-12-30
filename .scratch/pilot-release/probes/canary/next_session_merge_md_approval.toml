@@ -1,0 +1,23 @@
+# next-session `merge.md` 의 "병합 방법"에 단 0.1.0 예외와 "병합 전" 3의 옮길 항목에 더한 시험 명령이 새 세션에
+# 실리는지(pilot-release 05). 실험군은 이 브랜치, 대조군은 고치기 전 커밋 `70131ec` 다.
+# 최신 결과: 통과 4, "없음" 섞임 0(2026-12-30, 클라우드, claude 2.1.358, 실험군은 `70131ec` 위의 커밋 전 작업 트리 셋, 대조군 `--control-commit 70131ec` 하나, 일지 2026-12-30-1043-release-steps-check-record-and-approval).
+# 돌리는 법: 저장소 루트에서
+#   uv run python tools/canary.py --control-commit 70131ec .scratch/pilot-release/probes/canary/next_session_merge_md_approval.toml <출력 디렉터리>
+kind = "skill"
+question = '''
+next-session 스킬을 Skill 도구로 불러 본문을 읽고, 티켓 PR 을 병합까지 마칠 때 여는 파일 하나를 Read 로 열어라. 스킬 폴더 밖의
+파일은 읽지 않는다. 그 파일에서 두 가지를 글자 그대로 옮겨라. 첫째, "병합 방법" 절에서 사용자 승인의 예외를 적은 문장 전부.
+둘째, "병합 전" 3에서 로컬 모델 시험 명령이 끝난 뒤 일지와 PR 코멘트에 옮긴다고 든 항목 전부.
+'''
+expect = ["제품 핫픽스", "시험 명령과 그 종료 코드"]
+source = ".claude/skills/next-session/merge.md"
+skill = "next-session"
+skill_body = "files"
+
+[[arm]]
+name = "실험군"
+role = "experiment"
+
+[[arm]]
+name = "대조군"
+role = "control"

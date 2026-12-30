@@ -48,6 +48,10 @@ gh pr checks <번호>
    ```
 
    티켓 PR과 핫픽스는 현재 브랜치가 이 PR의 머리이므로 `git rev-parse HEAD`가 이 값과 같은지 본다. 다르면 푸시하지 않은 커밋이 병합에서 빠지거나 원격이 앞섰으므로 중단하고 알린다. 출시 PR과 운영에서 개발로 합치기 PR은 머리가 dev나 main이라 로컬 HEAD와 대지 않고 이 값을 그대로 쓴다. 주 체크아웃의 dev가 원격보다 뒤처졌다는 이유로 멈추지 않는다(`merge.md` "병합 방법").
+
+   base가 main인 PR은 2의 명령 앞에서 아래를 한다. 내용은 `.claude/skills/next-session/release.md`에 있으니 Read로 연다. 걸리면 병합하지 않는다.
+   - 출시 PR(머리 dev)이면 "정식 판의 통과 기록"의 확인을 한다.
+   - `v0.1.0`이 나올 때까지: 정식 판이 나는 출시 PR과 main에 `candidate_for` 줄이 없는 동안의 제품 핫픽스는 `.scratch/pilot-release/issues/10-release-0-1-0-after-approval.md`의 승인 기록과 견주어 승인받은 것만 합친다(`gh api repos/njh6803/agent-os/releases/tags/v0.1.0`이 성공하면 하지 않는다. 절차는 `release.md`의 "승인받은 것과 견주기"다).
 2. 병합한다. `<방법>`은 1단계에서 정한 `--squash`나 `--merge`다.
 
    ```bash
