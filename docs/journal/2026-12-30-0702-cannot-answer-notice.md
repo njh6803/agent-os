@@ -204,7 +204,7 @@ PR [#837](https://github.com/njh6803/agent-os/pull/837)(base `dev`)을 연 뒤 �
 - CodeRabbit은 그 커밋을 리뷰했고 조치할 지적이 없다(요약 코멘트의 "No actionable comments"). 일부 파일은 그 도구의 경로 거르기로 빠졌다.
 - claude-review는 Critical·Major 지적이 없다. Minor와 Nit 하나씩은 고치지 않고 이유를 PR 코멘트에 남겼다.
 - PR 본문의 "변경된 영역"을 새 대기열 항목까지 넓혔다.
-- `origin/dev`의 새 커밋 둘(#840, #841)은 합치지 않았다. `git merge-tree`로 충돌이 없는 것을 봤다.
+- 인계 푸시를 "`origin/dev`보다 뒤처졌다"는 훅이 막아, `origin/dev`(#840, #841)를 합쳤다. 충돌은 없었고, 합친 판에서 `tools/run_checks.py`와 ruff 둘이 통과했다.
 
 ### 인계 (커밋 뒤)
 
