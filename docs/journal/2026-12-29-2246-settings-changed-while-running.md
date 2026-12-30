@@ -261,6 +261,38 @@
 - 병합 커밋 `0b4426c`의 pre-commit은 모두 통과했고(커밋 출력에서 pytest, web-verify, pyright가 `Passed`, 헌법 판 검사와 프로브 인용 검사는 `Skipped`) 푸시했다. 그 헤드의 GitHub 검사는 아직 보지 않았다.
 - 남은 단계: 이 일지 커밋의 헤드에서 `merge.md` 2(봇 회차)의 대기, 병합 여부를 사용자에게 묻기, `merge.md` 5의 병합과 원격 정리, 다음 작업 지시문이다. 회고는 위에서 마쳤다.
 
+## 이어받은 세션: 다시 난 dev 충돌
+
+세션을 연 지시문(원문).
+
+> docs/journal/2026-12-29-2246-settings-changed-while-running.md 의 "계정 전환에 따른 마무리 (병합 전)" 절을 읽고 PR #839의 남은 일을 잇는다
+>
+> 다음 작업: .scratch/answer-eval/issues/12-settings-changed-while-running.md. 평가가 도는 동안 설정이 바뀌었으면 알린다. PR #839의 남은 것은 마지막 푸시의 검사, 병합 묻기, 병합과 그 뒤 단계다
+> 다음 단계: PR 반영·병합
+> 어디서: 새 세션. 파일을 읽거나 고치기 전에 git fetch origin feature/12-settings-changed-while-running, git switch feature/12-settings-changed-while-running, git merge --ff-only origin/feature/12-settings-changed-while-running를 차례로 치고 하나라도 실패하면 아무것도 고치지 말고 사용자에게 알린다
+> 시작 프롬프트: docs/journal/2026-12-29-2246-settings-changed-while-running.md 의 "계정 전환에 따른 마무리 (병합 전)" 절을 읽고 PR #839의 남은 일을 잇는다
+> 브랜치: feature/12-settings-changed-while-running
+> 모델: Sonnet 5.6 / high. 2의 잇는 지시문
+> 읽을 것: docs/journal/2026-12-29-2246-settings-changed-while-running.md 의 "인계(커밋 뒤, 병합 커밋)"와 "다음", .claude/skills/next-session/merge.md
+> 이어받을 상태: 인계: 커밋 뒤 docs/journal/2026-12-29-2246-settings-changed-while-running.md. dev와의 충돌을 풀고 일지까지 푸시했다. 헤드 eeeb77ce의 GitHub 검사는 아직 보지 않았고 그 헤드에 @coderabbitai review 코멘트도 아직 없다. merge.md 2(봇 회차)의 대기부터 한다. CodeRabbit의 첫 회차는 지적이 없었으므로 뒤의 리뷰는 둘째 회차다. PR 감시는 걸지 않았다. 끝나거나 막히면 @parent 대신 session_01HXNnb4Vp6yyneBYMJSB4f6 에 send_message로 결과를 한 줄 알린다
+> 확인할 선행 조건: 없음
+> 이번 요청 범위: PR과 병합까지. 병합은 사용자에게 먼저 묻는다
+
+- 헤드 `eeeb77ce`에 `@coderabbitai review`를 남기고 `tools/wait_ci.py 839`를 띄웠다. 그 도구는 "충돌"로 끝났다. 그때까지 끝난 검사에는 실패가 없었고 `visual`은 도는 중이었으며, CodeRabbit은 `Review skipped`였다(그 도구의 출력).
+- `origin/dev`(`4c641d9`, PR #842)를 합쳤다. `git merge`의 출력에서 충돌은 대기열 항목 둘의 승인 줄이었다(`cloud-session-clone-has-no-origin-head`, `skills-call-gh-pr-blocked-in-cloud`). 먼저 병합된 쪽의 번호를 두고 이 브랜치의 것을 옮겼다. 앞의 16회차는 17회차가 되었고, 7·8회차는 10·11회차가 되었다. 위 절들의 회차 번호는 옮기기 전의 값이다.
+- #842는 `.scratch/`와 `docs/journal/`의 `.md`만 바꿨다(`git log --stat`). 이 PR의 소스는 달라지지 않았다.
+
+## 회고 (dev 충돌을 다시 푼 세션)
+
+후보 2개: 승인 2(모두 열린 대기열 항목의 회차), 기각 0, 넘김 0.
+
+| 일어난 일 | 판정과 조건 | 간 자리 |
+|---|---|---|
+| 대기열 항목의 승인 줄이 또 충돌해, 병합 커밋과 pre-commit과 CI를 다시 돌렸다 | 승인. 열린 항목이 처방한 사건(회차) | `queue-approval-line-conflict-again` 8회차 |
+| `merge.md`가 적은 `gh pr` 대신 `gh api` 명령을 새로 지었다 | 승인. 열린 항목이 처방한 사건(회차) | `skills-call-gh-pr-blocked-in-cloud` 12회차 |
+
+이 세션에서 반영한 것은 없다. 만료할 대기열 항목은 없었다(`tools/queue_open_rows.py`).
+
 ## 다음
 
 - PR #839는 아직 병합 전이다. 병합은 사용자에게 먼저 묻는다. 병합 뒤에는 `merge.md`의 원격 정리와 다음 작업 지시문이 남는다.
