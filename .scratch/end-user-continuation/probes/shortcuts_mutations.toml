@@ -69,12 +69,12 @@ expect_output = ["바로가기 키가 패턴을 어긴다: 'Bad Key'"]
 [[mutation.edit]]
 file = "src/agent_os/core/continuation.py"
 old = '''
-    if link.started.principal != principal:
-        raise DifferentPrincipal('''
+    older = Owner.of(link.started)
+    if older.principal == principal:'''
 new = '''
     check_record_rules(link)
-    if link.started.principal != principal:
-        raise DifferentPrincipal('''
+    older = Owner.of(link.started)
+    if older.principal == principal:'''
 
 [[mutation]]
 name = "바로가기가 가리킨 실행이 없음을 보지 않는다"
@@ -117,13 +117,15 @@ expect_output = ["DID NOT RAISE"]
 
 [[mutation.edit]]
 file = "src/agent_os/core/continuation.py"
-old = '''        finished = _finished_of(link, principal)
+old = '''        finished = _finished_of(link, newer)
+        newer = Owner.of(link.started)
         if link.started.agent != agent:'''
 new = '''        finished = (
             link.last
             if isinstance(link.last, RunFinished)
             else RunFinished(run_id=link.run_id, ts=link.started.ts, output="")
         )
+        newer = Owner.of(link.started)
         if link.started.agent != agent:'''
 
 [[mutation]]

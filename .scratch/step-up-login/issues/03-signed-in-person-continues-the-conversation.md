@@ -10,7 +10,7 @@
 
 **Blocked by:** 02 (런타임이 받는 값에 넘겨받을 수 있는 주체가 들어 있다)
 
-**Status:** ready-for-agent
+**Status:** in-progress
 
 ### 넘겨받을지의 판정
 
