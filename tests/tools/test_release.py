@@ -873,6 +873,16 @@ def test_묶음은_같은_이름의_폴더_하나로_풀리고_판_번호와_이
     )
 
 
+def test_이_저장소의_단독_배포_묶음에_라이선스_파일이_든다(tmp_path: Path) -> None:
+    repo = Path(__file__).resolve().parents[2]
+    bundle = build_bundle(repo / "deploy" / "standalone", tmp_path, "0.1.0", "agentos")
+    with tarfile.open(bundle) as archive:
+        assert "agent-os-0.1.0/LICENSE" in archive.getnames()
+        packed = archive.extractfile("agent-os-0.1.0/LICENSE")
+        assert packed is not None
+        assert packed.read() == (repo / "LICENSE").read_bytes()
+
+
 def test_같은_입력이면_묶음의_바이트가_같다(tmp_path: Path) -> None:
     source = _틀(tmp_path)
     first = build_bundle(source, tmp_path / "a", "0.1.0", "agentos").read_bytes()
