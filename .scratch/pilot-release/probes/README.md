@@ -1,10 +1,11 @@
 # pilot-release 프로브
 
-명세(`.scratch/pilot-release/spec.md`)가 근거로 드는 측정 스크립트다. 규약은 `docs/agents/issue-tracker.md`의 "프로브와 근거", 짓는 규칙은 `.claude/rules/probes.md`다. ADR 0073이 명세에 넘긴 것(그 ADR의 Consequences "확인하지 못한 것")을 잰다.
+명세(`.scratch/pilot-release/spec.md`)가 근거로 드는 측정 스크립트다. 규약은 `docs/agents/issue-tracker.md`의 "프로브와 근거", 짓는 규칙은 `.claude/rules/probes.md`다. ADR 0073이 명세에 넘긴 것(그 ADR의 Consequences "확인하지 못한 것")을 잰다. 티켓의 시험을 겨누는 변이 표(`*_mutations.toml`)도 여기에 둔다.
 
 | 파일 | 재는 것 | 근거로 드는 자리 | 다시 돌 때 | 잰 판 |
 |---|---|---|---|---|
 | `image_licenses.py` | 낸 이미지 여섯의 파일 시스템을 꺼내(`docker export`), 파이썬 패키지와 node 패키지마다 라이선스 글로 보이는 파일이 그 패키지 폴더에 있는지 센다. 없는 패키지는 이름과 그 패키지가 스스로 적은 라이선스 이름을 찍는다. 데비안 패키지의 `copyright` 파일 수도 센다 | 명세 "이미지에 든 오픈소스의 라이선스 글" | Docker, Docker Hub에 닿는 네트워크, 이미지 여섯을 받고 하나씩 꺼낼 디스크(`docker image ls`가 적은 크기는 281MB에서 1.08GB까지였다. 손으로 봤다), 저장소 밖의 빈 폴더(`--work`) | 2026-12-29. Agent OS `0.1.0-rc.10`의 이미지 여섯(digest는 아래), Docker Engine 29.10.2, 이 저장소 `b0c03fc5` |
+| `ai_notice_mutations.toml` | 티켓 04의 시험 가운데 빨강을 본 적 없는 것을 겨누는 변이 다섯을 담은 표. 배포 안내의 짧은 줄과 전문을 한 글자 고친 것, 담기를 켤 때 짧은 줄도 채운 것, 등록한 사이트를 열 때 빈 짧은 줄을 채운 것, 고치는 화면에 등록용 도움말을 띄운 것이다 | 티켓 04 | `PYTHONUTF8=1 uv run python tools/mutate.py .scratch/pilot-release/probes/ai_notice_mutations.toml`. `web/` 의존성을 깐 체크아웃이면 되고 네트워크를 타지 않는다 | 2026-12-30, 이 저장소 `92c4389`에서 변이 다섯 모두 기대대로 빨강(표지 포함) |
 
 ## image_licenses.py의 결과
 

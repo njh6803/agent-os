@@ -25,7 +25,7 @@ export interface E2eSite {
   readonly intro?: string;
   readonly theme: string;
   readonly mode?: string;
-  /** 위젯 설정의 고지 전문. 없으면 기본 글(`DEFAULT_NOTICE_FULL`)이다. */
+  /** 위젯 설정의 고지 전문. 없으면 원천의 처음 값(`@agent-os/portal-policy` 의 `initialNoticeFull`)이다. */
   readonly notice?: string;
   /** 평가 보고서 주소. 없으면 페이지가 보고서 링크를 그리지 않는다. */
   readonly reportUrl?: string;
@@ -58,16 +58,6 @@ export const TOGETHER_SERVER = "e2e-corp-together";
 /** 위젯의 고지 확인 덮개가 보이는 제목과 확인 단추의 이름. 위젯이 그린다. */
 export const COVER_TITLE = "질문하기 전에 읽어 주세요";
 export const ACKNOWLEDGE = "확인하고 질문하기";
-
-/**
- * 위젯 설정의 기본 고지 전문(세 문단. 둘째가 익명 식별자 쿠키 문장이다). 배포 안내의 예시 SQL 과 같은 글이다. 고지 글이 비면
- * 위젯이 질문을 막으므로 사이트마다 이 글이나 자기 글을 넣는다.
- */
-export const DEFAULT_NOTICE_FULL = [
-  "이 페이지에서 보낸 질문과 받은 출력은 기록되고, 출력을 만들기 위해 모델 API로 보내집니다.",
-  "이 브라우저를 알아보기 위해 익명 식별자를 쿠키로 둡니다. 쿠키는 마지막으로 질문한 뒤 30일 동안 남습니다.",
-  "이름, 연락처, 주민등록번호 같은 개인정보를 질문에 넣지 마세요.",
-].join("\n\n");
 
 /** 첫 사이트가 직접 적은 고지 전문. 운영자가 자기 글을 쓰면 쿠키 문장을 직접 덧붙인다는 규약대로 쿠키 문장을 함께 적는다. */
 export const FIRST_NOTICE_FULL =

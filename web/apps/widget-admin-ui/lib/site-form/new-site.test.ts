@@ -38,8 +38,18 @@ describe("등록 화면의 처음 값은", () => {
     expect(form.example_questions).toEqual([]);
   });
 
-  test("고지 전문에 익명 식별자와 계정 기록을 말하는 세 문단이 들어 있다", () => {
-    expect(form.notice_full.split("\n\n")).toHaveLength(3);
+  test("고지의 짧은 줄에 AI가 쓴 답이라는 안내가 들어 있다", () => {
+    expect(form.notice_summary).toBe("AI가 쓴 답입니다. 중요한 내용은 출처의 문서에서 확인하세요.");
+  });
+
+  test("고지 전문에 AI 안내로 시작해 개인정보 문장으로 끝나는 다섯 문단이 들어 있다", () => {
+    const paragraphs = form.notice_full.split("\n\n");
+
+    expect(paragraphs).toHaveLength(5);
+    expect(paragraphs[0]).toBe(
+      "이 위젯의 답은 AI가 문서를 찾아 쓴 것이라 틀릴 수 있습니다. 참고로만 쓰고 최종 판단은 사람이 해야 합니다.",
+    );
+    expect(paragraphs[4]).toBe("이름, 연락처, 주민등록번호 같은 개인정보를 질문에 넣지 마세요.");
     expect(form.notice_full).toContain("익명 식별자");
     expect(form.notice_full).toContain("로그인한 계정");
   });
@@ -51,7 +61,6 @@ describe("등록 화면의 처음 값은", () => {
     expect(form.contact_url).toBe("");
     expect(form.login_url).toBe("");
     expect(form.logout_url).toBe("");
-    expect(form.notice_summary).toBe("");
     expect(form.tab_title).toBe("");
     expect(form.report_url).toBe("");
   });

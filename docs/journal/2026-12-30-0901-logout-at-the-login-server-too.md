@@ -173,7 +173,7 @@ CodeRabbit CLI가 이 컨테이너에 없어(`which coderabbit`이 아무것도 
 | 셀프 리뷰를 반영하며 새로 쓴 주석 둘이 코드·시험과 어긋났고 PR 직전 리뷰가 잡았다 | 승인(회차) | `0347` 13회차 |
 | 클라우드에서 `gh pr` 대신 `gh api` 명령을 새로 지었다 | 승인(회차) | `skills-call-gh-pr-blocked-in-cloud` 16회차 |
 | 클라우드의 도커 빌드에 프록시 인증서를 손으로 더했다 | 승인(회차) | `standalone-e2e-cloud-build-needs-proxy-ca` 2회차 |
-| 클라우드의 아티팩트 도구 이름이 스킬과 다르다 | 승인(회차) | `sync-skill-lacks-cloud-artifact-tools` 4회차 |
+| 클라우드의 아티팩트 도구 이름이 스킬과 다르다 | 승인(회차) | `sync-skill-lacks-cloud-artifact-tools` 5회차 |
 | 아티팩트를 공유 읽기로만 읽어 글이 컨텍스트에 실렸다 | 기각 | 사용자가 그대로 두기로 닫은 항목(`design-system-artifact-belongs-to-previous-account`) |
 | 훅이 `cd`, 긴 heredoc, 파이프 뒤 판정, 뒤처진 푸시, `.env`를 빼지 않은 grep, 큰 Read를 막거나 알렸다 | 기각 | 있는 훅이 그 자리에서 막거나 알렸다 |
 | 선택 화면의 사실을 대 보라고 훅이 한 번 막았다 | 기각 | 같은 까닭. 대 본 뒤 설명 둘을 고쳤다 |
@@ -235,3 +235,5 @@ CodeRabbit CLI가 이 컨테이너에 없어(`which coderabbit`이 아무것도 
 > 응
 
 그 물음 앞에 다른 세션(`session_01HXNnb6bSz8uZ1y3GkiEVCV`)이 병합을 묻지 말라는 사용자의 말을 옮겨 왔다. 그 전달은 승인으로 치지 않았고 위의 답에 기댄다.
+
+- `dev`에 #856이 들어와 `sync-skill-lacks-cloud-artifact-tools`의 회차가 겹쳤다. 이 티켓의 것을 5회차로 옮겼다.
