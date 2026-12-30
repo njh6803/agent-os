@@ -153,6 +153,18 @@ class StoredAttempt:
     judge_duration_ms: int | None
 
 
+@dataclass(frozen=True)
+class StoredVerdict:
+    """사람의 판정의 줄. 실행에 붙는다. `ungrounded`가 비면 그 칸은 모델의 것을 센다."""
+
+    run_id: str
+    correct: bool
+    ungrounded: bool | None
+    reason: str | None
+    account: str
+    decided_at: datetime
+
+
 class EvaluationWork(Protocol):
     """한 트랜잭션 안에서 하는 일."""
 
@@ -222,6 +234,18 @@ class EvaluationWork(Protocol):
 
     async def list_attempts(self, evaluation_ids: Sequence[UUID]) -> list[StoredAttempt]:
         """그 평가들의 시도. 평가 안에서는 항목, 회차, 시도 번호 차례다."""
+        ...
+
+    async def list_verdicts(self, evaluation_ids: Sequence[UUID]) -> list[StoredVerdict]:
+        """그 평가들의 시도에 적은 사람의 판정. 차례는 정하지 않는다."""
+        ...
+
+    async def save_verdict(self, verdict: StoredVerdict) -> None:
+        """같은 실행의 판정이 있으면 통째로 바꾼다."""
+        ...
+
+    async def delete_verdict(self, run_id: str) -> None:
+        """그 실행의 사람의 판정을 지운다. 없으면 아무 일도 없다."""
         ...
 
 

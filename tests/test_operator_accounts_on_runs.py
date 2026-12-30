@@ -370,6 +370,20 @@ _GATED: list[tuple[str, str, str, Mapping[str, Json] | None]] = [
     ("resume_evaluation", "POST", f"/evaluations/{_EVALUATION_ID}/resume", None),
     ("retry_evaluation", "POST", f"/evaluations/{_EVALUATION_ID}/retry", None),
     ("delete_evaluation", "DELETE", f"/evaluations/{_EVALUATION_ID}", None),
+    ("list_evaluation_answers", "GET", f"/evaluations/{_EVALUATION_ID}/answers", None),
+    ("read_evaluation_answer", "GET", f"/evaluations/{_EVALUATION_ID}/answers/r1", None),
+    (
+        "set_evaluation_verdict",
+        "PUT",
+        f"/evaluations/{_EVALUATION_ID}/answers/r1/verdict",
+        {"correct": True},
+    ),
+    (
+        "delete_evaluation_verdict",
+        "DELETE",
+        f"/evaluations/{_EVALUATION_ID}/answers/r1/verdict",
+        None,
+    ),
 ]
 _NOTHING: Mapping[Tier, frozenset[Permission]] = {
     "system_admin": frozenset(Permission),
