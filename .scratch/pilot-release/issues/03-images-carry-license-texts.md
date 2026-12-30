@@ -18,7 +18,7 @@
 ### 이미지에 넣기
 
 - [ ] 이미지 여섯에 제품의 `LICENSE`가 `/usr/share/licenses/agent-os/LICENSE`로, 그 이미지에 든 남의 패키지의 글이 `/usr/share/licenses/agent-os/third-party/<패키지 이름>/`으로 들어간다. 이미지마다 자기에게 든 패키지의 것만 담는다
-- [ ] 화면 이미지 넷은 `web/` 폴더만 받아 지으므로 그 파일들에 닿지 못한다. 저장소 맨 위를 이름 붙인 둘째 빌드 맥락(이미지를 지을 때 Docker에 넘기는 폴더)으로 준다. 이미지를 짓는 두 자리(`deploy/images/docker-bake.hcl`과 `web/packages/e2e-standalone/e2e/stack.ts`)와 각 Dockerfile 머리의 짓는 명령을 함께 고친다. 한쪽만 고치면 판 내기나 단독 배포 시험이 이미지를 짓지 못한다
+- [ ] 화면 이미지 넷은 `web/` 폴더만 받아 지으므로 그 파일들에 닿지 못한다. 저장소 맨 위를 이름 붙인 둘째 빌드 맥락(이미지를 지을 때 Docker에 넘기는 폴더)으로 준다. 이미지를 짓는 두 자리(`deploy/images/docker-bake.hcl`과 `web/packages/e2e-standalone/e2e/stack.ts`)와 각 Dockerfile 머리의 짓는 명령을 함께 고친다. 한쪽만 고치면 판 내기나 단독 배포 시험이 이미지를 짓지 못한다. 둘째 맥락에서는 `LICENSE`와 패키지마다의 폴더를 경로로 적어 복사하고, 맨 위를 통째로나 와일드카드로 복사하지 않는다. `web/`의 제외 목록은 둘째 맥락에 걸리지 않고 저장소 맨 위에는 제외 목록이 없는데, PC의 맨 위에는 `.env`가 있다
 - [ ] 파이썬 이미지 둘은 허용 목록(`serve.Dockerfile.dockerignore`, `widget-admin.Dockerfile.dockerignore`)에 그 파일과 폴더를 더한다
 - [ ] 이미지를 짓는 다른 스크립트(`.scratch/` 아래의 프로브)가 고친 Dockerfile을 쓰는지 찾아본다. 뒤의 티켓이 다시 돌릴 것이면 함께 고친다. 통합 배포 시험(deploy-package 13)이 이미 섰으면 그것이 이미지를 짓는 자리도 함께 고친다
 
