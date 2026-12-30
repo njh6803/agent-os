@@ -4,8 +4,8 @@
 // 위젯 테스트 페이지의 설정(판 "4")에는 사이트가 없다. 이름과 발급자와 보고서 주소와 신원 확인 방식과 에이전트와 제목과
 // 소개 글과 테마와 모드와 고지 글은 모두 위젯 관리 서버의 데이터베이스가 들고, 준비가 사이트마다 저장 경로로 넣는다.
 //
-// - 익명 사이트 둘. 기본 모드에서는 같은 픽스처 에이전트를 열고(실제 모델 모드에서는 첫 사이트만 계산 에이전트를 연다. `stack.ts`)
-//   하나(`limited`)는 사이트의 시간당 실행 상한이 1이다.
+// - 익명 사이트 둘. 기본 모드에서는 모든 사이트가 같은 픽스처 에이전트를 연다(실제 모델 모드에서는 `usesLlmAgent` 를 적은 첫 사이트와
+//   `gated` 만 계산 에이전트를 연다. `stack.ts`). 하나(`limited`)는 사이트의 시간당 실행 상한이 1이다.
 // - 익명과 로그인 둘 다 되는 사이트 셋, 로그인만 되는 사이트 셋. 여섯 모두 위젯에 로그인 단추가 선다(로그인 주소와 로그아웃
 //   주소를 적는다). `mixed` 와 `gated` 는 같은 로그인 서버 항목을 쓰고, `twin` 은 주소가 같고 이름만 다른 항목을 쓴다.
 //   `offline` 의 단추는 아무도 답하지 않는 로그인 서버를 가리킨다. `gated` 는 로그인 전 화면을 입력 자리의 단추로 정해
@@ -38,9 +38,11 @@ export interface E2eSite {
   readonly loginPromptStyle?: "input_button";
   /** 사이트 파일의 `hourly_runs_per_site`. */
   readonly hourlyRunsPerSite?: number;
+  /** 실제 모델 모드에서 계산 에이전트를 여는 사이트다. 실제 모델 사례(`calc.llm.ts`)가 여는 것들이다. */
+  readonly usesLlmAgent?: true;
 }
 
-/** 기본 모드에서 모든 사이트가 여는 픽스처 에이전트(`@agent-os/e2e-stack` 의 `AGENTS`). 실제 모델 모드의 첫 사이트는 다르다. */
+/** 기본 모드에서 모든 사이트가 여는 픽스처 에이전트(`@agent-os/e2e-stack` 의 `AGENTS`). 실제 모델 모드의 `usesLlmAgent` 사이트는 다르다. */
 export const AGENT = "echo";
 
 /** 로그인을 받는 사이트가 고르는 로그인 서버 항목. 발급자는 가짜 로그인 서버다. */
@@ -76,6 +78,7 @@ export const SITES: readonly E2eSite[] = [
     notice: FIRST_NOTICE_FULL,
     reportUrl: "https://report.example/first",
     assurance: "anonymous",
+    usesLlmAgent: true,
   },
   {
     name: "limited",
@@ -102,6 +105,7 @@ export const SITES: readonly E2eSite[] = [
     assurance: "login",
     loginButton: LOGIN_SERVER,
     loginPromptStyle: "input_button",
+    usesLlmAgent: true,
   },
   {
     name: "offline",

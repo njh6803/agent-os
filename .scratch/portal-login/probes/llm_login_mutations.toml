@@ -1,0 +1,37 @@
+# 티켓 09(로그인한 사람의 질문에 실제 모델이 답하는 것을 확인한다)의 새 실제 모델 사례가 재는 것을 변이로 본다. 사례는 기능이 선
+# 뒤에 써서 빨강을 본 적이 없었다.
+# 돌리기: AGENT_OS_PORTAL_LLM=1 ANTHROPIC_API_KEY=... PYTHONUTF8=1 uv run python tools/mutate.py .scratch/portal-login/probes/llm_login_mutations.toml
+# 테스트 데이터베이스(docker compose -f compose.test.yaml up -d --wait), Playwright 의 chromium, mcp-server-everything 이 있어야
+# 돌고 첫 변이는 실제 모델을 부른다.
+
+[runner.llm]
+command = ["pnpm", "exec", "playwright", "test", "--trace", "off", "--project", "llm"]
+cwd = "web/apps/portal"
+judge = "playwright"
+
+[[mutation]]
+name = "식별자 주장 대신 sub 를 식별자로 씀"
+runner = "llm"
+tests = ["-g", "회사 로그인을 거친"]
+expect = "red"
+expect_output = ["Received: \"https://gated.portal.e2e.example|llm-user\""]
+[[mutation.edit]]
+file = "web/apps/portal/server/identity.ts"
+old = '''  const value = Object.hasOwn(claims, subjectClaim) ? claims[subjectClaim] : undefined;
+'''
+new = '''  const value = Object.hasOwn(claims, subjectClaim) ? claims["sub"] : undefined;
+'''
+
+[[mutation]]
+name = "로그인 모드 사이트가 계산 에이전트를 열지 않음"
+runner = "llm"
+tests = ["-g", "회사 로그인을 거친"]
+expect = "red"
+expect_output = ['+   "echo",']
+[[mutation.edit]]
+file = "web/apps/portal/e2e/sites.ts"
+old = '''    loginPromptStyle: "input_button",
+    usesLlmAgent: true,
+'''
+new = '''    loginPromptStyle: "input_button",
+'''

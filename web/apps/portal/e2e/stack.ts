@@ -6,8 +6,9 @@
  * 사이트 파일, 두 번째 앱 프로세스, 출처의 모양)이 남는다. 선례는 위젯 e2e 의 준비(`apps/widget/e2e/stack.ts`)다.
  *
  * 기본은 모델을 부르지 않는다. 실제 모델 e2e(티켓 09)를 감싸는 파이썬 시험이 `LLM_ENV` 를 `1` 로 주면 둘이 더해진다. 임시
- * 플러그인 루트에 저장소의 플러그인 루트를 먼저 옮기고(`copyRepoPlugins`), 첫 사이트가 계산 에이전트를 연다(설정의 에이전트가
- * 그것이고 사이트 파일의 에이전트에도 든다). 그 에이전트만 모델을 부르고, 키는 serve 환경이 물려준다. 그 시험이
+ * 플러그인 루트에 저장소의 플러그인 루트를 먼저 옮기고(`copyRepoPlugins`), `usesLlmAgent` 를 적은 사이트(`sites.ts`)가 계산
+ * 에이전트를 연다(설정의 에이전트가 그것이고 사이트 파일의 에이전트에도 든다). 그 에이전트만 모델을 부르고, 키는 serve
+ * 환경이 물려준다. 그 시험이
  * `TRACES_ENV` 로 준 자리에 serve 가 트레이스를 남기고, 주지 않으면 작업 폴더에 남겨 끝에 지운다.
  *
  * - 출처는 모두 `*.localhost` 호스트 이름이다. 위젯 테스트 페이지는 `portal.localhost`(중계의 포트), 다른 출처의 페이지는
@@ -119,7 +120,7 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
     const emptyOrigin = `http://empty.localhost:${String(emptyPort)}`;
 
     const llm = process.env[LLM_ENV] === "1";
-    const firstAgent = llm ? LLM_AGENT : AGENT;
+    const llmAgent = llm ? LLM_AGENT : AGENT;
     const python = interpreter();
     const plugins = join(stack.work, "plugins");
     const gates = join(stack.work, "gates");
@@ -130,7 +131,7 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
     writeFixturePlugins(plugins, python, MCP_FIXTURE_SERVER, gates);
     const key = siteKey();
     const siteFile = join(stack.work, "sites.toml");
-    writeFileSync(siteFile, siteFileToml([portalOrigin, secondOrigin], key, firstAgent));
+    writeFileSync(siteFile, siteFileToml([portalOrigin, secondOrigin], key, llmAgent));
     const traces = process.env[TRACES_ENV] ?? join(stack.work, "traces");
 
     // `serve` 는 표의 판이 맞는 데이터베이스가 있어야 뜬다. 이 준비만의 데이터베이스를 만들어 표를 올려 넘긴다.
@@ -194,7 +195,7 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
       issuer: `https://${IDP_HOST}:${String(downPort)}`,
     });
     for (const site of SITES) {
-      await saveSite(widgetAdmin.url, cookies, siteSaveOf(site, firstAgent, portalOrigin));
+      await saveSite(widgetAdmin.url, cookies, siteSaveOf(site, llmAgent, portalOrigin));
     }
     // 둘째 위젯 테스트 페이지가 받는 위젯 관리 서버는 사이트 하나만 담고, 셋째는 하나도 담지 않는다. 서버마다 데이터베이스가 따로다.
     const [onlySite] = SITES;
@@ -202,13 +203,13 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
       throw new Error("e2e 사이트 목록이 비었다");
     }
     const singleAdmin = await startWidgetAdmin(stack, python, serveUrl, "widget-admin-single");
-    await saveSite(singleAdmin.url, cookies, siteSaveOf(onlySite, firstAgent, secondOrigin));
+    await saveSite(singleAdmin.url, cookies, siteSaveOf(onlySite, llmAgent, secondOrigin));
     const emptyAdmin = await startWidgetAdmin(stack, python, serveUrl, "widget-admin-empty");
 
     // 빌드는 미끼 사이트 파일로, 띄우기는 진짜 사이트 파일로 한다(위젯 e2e 의 준비와 같다). 빌드가 사이트 파일을 읽어 값을
     // 산출물에 굳히면 응답 머리의 자리가 미끼 출처로 차 있어 아래 `start` 가 바꿀 자리를 찾지 못하고 준비가 멈춘다.
     const decoyFile = join(stack.work, "decoy-sites.toml");
-    writeFileSync(decoyFile, siteFileToml([DECOY_ORIGIN], key, firstAgent));
+    writeFileSync(decoyFile, siteFileToml([DECOY_ORIGIN], key, llmAgent));
     await buildWidget(stack, decoyFile);
     const widget = stack.launch(
       "widget",
@@ -277,23 +278,23 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
   }
 }
 
-/** 그 사이트가 설정에서 여는 에이전트. 첫 사이트만 `firstAgent` 이고 나머지는 픽스처 에이전트다. */
-function agentOf(site: E2eSite, firstAgent: string): string {
-  return site === SITES[0] ? firstAgent : AGENT;
+/** 그 사이트가 설정에서 여는 에이전트. `usesLlmAgent` 를 적은 사이트만 인자의 에이전트이고 나머지는 픽스처 에이전트다. */
+function agentOf(site: E2eSite, llmAgent: string): string {
+  return site.usesLlmAgent === true ? llmAgent : AGENT;
 }
 
 /**
  * 사이트마다 항목 하나. 모두 같은 공개 키와 같은 허용 출처를 들고 상한만 사이트가 정한다. 에이전트는 픽스처 에이전트이고,
- * 첫 사이트가 다른 에이전트를 열면(실제 모델 모드의 계산 에이전트) 그것도 든다.
+ * 사이트가 다른 에이전트를 열면(실제 모델 모드의 계산 에이전트) 그것도 든다.
  */
-function siteFileToml(origins: readonly string[], key: SiteKey, firstAgent: string): string {
+function siteFileToml(origins: readonly string[], key: SiteKey, llmAgent: string): string {
   return stringify({
     schema_version: "1",
     sites: SITES.map((site) => ({
       issuer: site.issuer,
       audience: AUDIENCE,
       allowed_origins: [...origins],
-      agents: [...new Set([AGENT, agentOf(site, firstAgent)])],
+      agents: [...new Set([AGENT, agentOf(site, llmAgent)])],
       public_keys: [{ kid: KEY_ID, pem: key.publicPem }],
       ...(site.hourlyRunsPerSite === undefined
         ? {}
@@ -331,11 +332,11 @@ function configToml(
  * 칸(발급자, 신원 확인 방식, 로그인을 받으면 로그인 서버, 보고서 주소)을 함께 든다. 위젯에 로그인 단추를 둘 사이트에는
  * `portalOrigin` 아래의 로그인 주소와 로그아웃 주소를 적는다. 고지 전문이 비면 위젯이 질문을 막으므로 늘 적는다.
  */
-function siteSaveOf(site: E2eSite, firstAgent: string, portalOrigin: string): SiteSave {
+function siteSaveOf(site: E2eSite, llmAgent: string, portalOrigin: string): SiteSave {
   const loginServer = site.loginButton ?? LOGIN_SERVER;
   return {
     name: site.name,
-    agent: agentOf(site, firstAgent),
+    agent: agentOf(site, llmAgent),
     heading: site.heading,
     ...(site.intro === undefined ? {} : { intro: site.intro }),
     theme: site.theme,
