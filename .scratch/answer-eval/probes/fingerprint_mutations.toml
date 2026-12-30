@@ -1,0 +1,119 @@
+# 티켓 answer-eval 12의 시험이 결함을 잡는지 보는 변이 표. 구현 뒤에 쓴 시험이나 빨강을 본 적 없는
+# 단언이 지키는 가드를 겨눈다. 도는 법(테스트 컨테이너가 떠 있어야 한다):
+#   PYTHONUTF8=1 uv run python tools/mutate.py .scratch/answer-eval/probes/fingerprint_mutations.toml
+
+[[mutation]]
+name = "그 에이전트의 규칙 대신 다른 에이전트의 규칙을 본다"
+tests = ["tests/test_evaluation_settings_http.py", "-k", "다른"]
+expect = "red"
+expect_output = ["At index 0 diff: {'changed': 1, 'total': 2} != None"]
+
+[[mutation.edit]]
+file = "src/agent_os/evaluation/fingerprint.py"
+old = '''_table(rules.agents.get(agent, RuleSet()))]'''
+new = '''_table(next(iter(rules.agents.values()), RuleSet()))]'''
+
+[[mutation]]
+name = "스킬의 글을 지문에 넣지 않는다"
+tests = ["tests/test_evaluation_settings_http.py", "-k", "스킬의"]
+expect = "red"
+expect_output = ["None == {'changed': 1, 'total': 2}"]
+
+[[mutation.edit]]
+file = "src/agent_os/evaluation/fingerprint.py"
+old = '''            parts.append(["skill-document", skill, _skill_document(plugins, skill)])'''
+new = '''            pass'''
+
+[[mutation]]
+name = "매니페스트를 읽다 난 뜻밖의 예외를 올린다"
+tests = ["tests/evaluation/test_fingerprint.py"]
+expect = "red"
+expect_output = ["OSError: 읽기가 안 된다"]
+
+[[mutation.edit]]
+file = "src/agent_os/evaluation/fingerprint.py"
+old = '''    except Exception:  # 지문은 예외를 내지 않는다. 왜 못 읽었는지는 실행이 말한다'''
+new = '''    except KeyError:'''
+
+[[mutation]]
+name = "매니페스트가 정한 모델을 보지 않는다"
+tests = ["tests/evaluation/test_fingerprint.py"]
+expect = "red"
+expect_output = ["(False, False) == (True, False)"]
+
+[[mutation.edit]]
+file = "src/agent_os/evaluation/fingerprint.py"
+old = '''    used = model if manifest is None or manifest.model is None else manifest.model'''
+new = '''    used = model'''
+
+[[mutation]]
+name = "시작할 때의 지문이 없는 옛 평가도 센다"
+tests = ["tests/test_evaluation_settings_http.py", "-k", "지문이_빈"]
+expect = "red"
+expect_output = ["At index 0 diff: {'changed': 1, 'total': 1} != None"]
+
+[[mutation.edit]]
+file = "src/agent_os/evaluation/fingerprint.py"
+old = '''    if start is None:
+        return None
+'''
+new = ""
+
+[[mutation]]
+name = "지문이 빈 시도도 센다"
+tests = ["tests/evaluation/test_fingerprint.py"]
+expect = "red"
+expect_output = ["assert ChangedCount(changed=1, total=2) is None"]
+
+[[mutation.edit]]
+file = "src/agent_os/evaluation/fingerprint.py"
+old = '''    marks = [mark for mark in taken if mark is not None]'''
+new = '''    marks = list(taken)'''
+
+[[mutation]]
+name = "판정을 받지 못한 답의 지문도 센다"
+tests = ["tests/test_evaluation_settings_http.py", "-k", "판정하지_못한"]
+expect = "red"
+expect_output = ["{'changed': 1, 'total': 2} is None"]
+
+[[mutation.edit]]
+file = "src/agent_os/evaluation/run_admin.py"
+old = '''                    if one.model_correct is not None
+'''
+new = ""
+
+[[mutation]]
+name = "판정을 부를 때 판정 모델의 지문을 적지 않는다"
+tests = ["tests/test_evaluation_settings_http.py", "-k", "판정만_다시"]
+expect = "red"
+expect_output = ["None == {'changed': 1, 'total': 2}"]
+
+[[mutation.edit]]
+file = "src/agent_os/worker/runner.py"
+old = '''            judge_fingerprint=(
+                None if judge is None else judge_fingerprint(self._plugins, PluginName(judge))
+            ),
+'''
+new = ""
+
+[[mutation]]
+name = "연결에 없는 서버의 공통 줄도 넣는다"
+tests = ["tests/test_evaluation_settings_http.py", "-k", "걸리지_않는"]
+expect = "red"
+expect_output = ["At index 0 diff: {'changed': 1, 'total': 2} != None"]
+
+[[mutation.edit]]
+file = "src/agent_os/evaluation/fingerprint.py"
+old = '''_table(rules.common, servers),'''
+new = '''_table(rules.common),'''
+
+[[mutation]]
+name = "기본값인 칸도 지문에 넣는다"
+tests = ["tests/evaluation/test_fingerprint.py", "-k", "고정한"]
+expect = "red"
+expect_output = ["AssertionError: assert ('"]
+
+[[mutation.edit]]
+file = "src/agent_os/evaluation/fingerprint.py"
+old = '''    return manifest.model_dump(mode="json", exclude_defaults=True)'''
+new = '''    return manifest.model_dump(mode="json")'''
