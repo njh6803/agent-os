@@ -195,3 +195,10 @@ next-session 지시문이 연 클라우드 세션이다. 사용자 프롬프트 
 1. PR #851 병합. 지시문대로 사용자에게 먼저 묻는다. 병합 명령은 `gh pr merge 851 --squash --match-head-commit <HEAD>`다.
 2. 병합 뒤 `llm_local.py sweep`을 사용자의 PC에서 친다. PC의 워크트리 `llm-local-pr851`은 주 체크아웃 세션의 `tidy-checkouts`에 넘긴다.
 3. 다음 티켓은 next-session 순서 2가 정한다. step-up-login에 남은 것은 05, 07, 09, 10이다(`origin/dev`의 티켓 Status를 봤다). 03이 병합되면 기다리던 티켓이 풀린다.
+
+### 인계 (`커밋 뒤`, 2026-12-31 아침)
+
+- 세션 컨텍스트가 인계 문턱을 넘어 `커밋 뒤` 경계에서 넘긴다. 이 세션의 제목은 `feature/03-signed-in-person-continues-the-conversation`이었다.
+- 병합은 사용자에게 먼저 묻는다.
+- 이 세션은 사용자의 PC에 붙어 있었다. 새 세션은 붙어 있지 않으므로 `sweep`은 사용자에게 명령을 내어 부탁한다.
+- 사용자에게 물었다가 답을 못 받은 질문은 없다.
