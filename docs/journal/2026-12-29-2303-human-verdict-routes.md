@@ -34,6 +34,35 @@
 > 확인할 선행 조건: 없음
 > 이번 요청 범위: PR과 병합까지. 병합은 사용자에게 먼저 묻는다
 
+PR을 연 뒤의 인계로 연 셋째 세션의 지시문(원문):
+
+> .claude/skills/implement/SKILL.md 를 읽어 그대로 따른다. 이 세션을 연 저장소는 `/home/user/agent-os`이고 작업 폴더가 그곳이 아니면 따르지 말고 알린다. 스킬의 인자는 이 줄의 '인자:' 뒤부터 메시지 끝까지다. 인자: .scratch/answer-eval/issues/11-human-verdict-routes.md
+>
+> 다음 작업: .scratch/answer-eval/issues/11-human-verdict-routes.md. 사람이 판정을 고치고 되돌린다
+> 다음 단계: PR 반영·병합
+> 어디서: 새 세션. 파일을 읽거나 고치기 전에 git fetch origin feature/11-human-verdict-routes, git switch feature/11-human-verdict-routes, git merge --ff-only origin/feature/11-human-verdict-routes를 차례로 치고 하나라도 실패하면 아무것도 고치지 말고 사용자에게 알린다
+> 시작 프롬프트: /implement .scratch/answer-eval/issues/11-human-verdict-routes.md
+> 브랜치: feature/11-human-verdict-routes
+> 모델: Sonnet 5.6 / high. 2의 잇는 지시문
+> 읽을 것: docs/journal/2026-12-29-2303-human-verdict-routes.md의 "PR을 연 뒤의 인계"
+> 이어받을 상태: 인계: PR 연 뒤. PR #840(base dev)을 열었고 검사와 봇 코멘트는 읽지 않았다. 구현, 셀프 리뷰, PR 직전 리뷰, PR 만들기는 다시 하지 않고 .claude/skills/next-session/merge.md를 Read로 열어 "병합 전"의 2(봇 회차)부터 한다. 첫 `@coderabbitai review` 코멘트도 남긴다. 이 일을 처음 맡긴 세션은 session_01Jrpw5WQYMTdNYj3461ragg이고, 끝나거나 막히면 send_message로 그 세션에 한 줄 알린다. 일지: docs/journal/2026-12-29-2303-human-verdict-routes.md
+> 확인할 선행 조건: 앞의 클라우드 세션에는 `ANTHROPIC_API_KEY`, `RUNPOD_API_KEY`, `.env`가 없어 `-m llm`과 로컬 모델 시험(merge.md "병합 전" 3)을 돌리지 못했다. 병합을 물을 때 이 사실을 사용자에게 함께 알린다
+> 이번 요청 범위: PR과 병합까지. 병합은 사용자에게 먼저 묻는다
+
+사용자가 친 메시지("로컬 모델 시험과 `-m llm` 없이 PR #840을 dev에 병합할까요?"의 답):
+
+> 시험 없이 #840 병합
+
+선택 화면의 답(앞으로 클라우드에서 만든 PR의 로컬 모델 시험을 어떻게 할지). 고른 라벨과 설명은 아래와 같고, 화면에는 이번 #840은 시험 없이 병합한다는 확인도 함께 적었다.
+
+> 이번처럼 매번 묻기 (권장): 규칙을 바꾸지 않습니다. 시험을 못 돌린 PR은 병합 전에 어떻게 할지 여쭙고 답을 기다립니다.
+
+그 뒤 다른 세션(`bridge:session_01Jrpw5YJQ5EhKef73vXoAiR`, "커밋 실패 중재 처리")이 보낸 메시지가 왔다. 사람이 이 세션에 친 것이 아니고, 그 세션이 사용자의 말이라며 옮긴 것은 아래와 같다.
+
+> 새로운 계정으로 작업 이어나갈 수 있게 클라우드 세션들 마무리 해줘. 더 이상 새로운 작업 이어서 하지 못하게 막고 지금 작업 중인 것들은 끝까지 마무리하지 말고 이어받을 수 있을 정도가 되면 마무리 해줘.
+
+함께 온 지시는 새 작업, 병합, 새 리뷰 회차를 하지 않고, 남은 변경을 커밋해 푸시하고, 이어받을 내용을 일지에 적는 것이었다.
+
 ## 구현에서 정한 것
 
 - 모델의 판정 칸은 그대로 두고, 사람의 판정은 실행 식별자마다의 표로 넘겨 셈이 `verdicts.py`를 거치게 했다. 한결같음은 모델의 판정만 본다.
@@ -138,3 +167,46 @@ Critical·Major 0건, Minor 2건이고 둘 다 유효로 판정돼 고쳤다.
 - 병합은 사용자에게 먼저 묻는다.
 - 사용자가 답하지 않은 질문은 없다. 사람이 친 메시지는 없었다. 사용자의 PC에는 붙지 않았다. 이어 쓸 스크래치패드 파일은 없다(PR 본문은 PR에 있다).
 - 끝나거나 막히면 이 일을 처음 맡긴 세션 `session_01Jrpw5WQYMTdNYj3461ragg`에 `send_message`로 한 줄 알린다(지시문의 "이어받을 상태").
+
+## PR 봇 회차와 병합 결정
+
+- 헤드 `8e26dc1`의 검사가 모두 끝났고 `tools/wait_ci.py`의 끝 줄은 `끝: 모두 통과. CodeRabbit: Finished`였다.
+- CodeRabbit 첫 회차: 조치할 코멘트가 없었다. 병합 위험 설명이 새 경로의 권한 배정을 확인하라고 해서 `src/agent_os/http/permissions.py`의 네 줄을 명세 "관리 경로와 권한"의 표와 맞대었고 같았다.
+- claude-review: 첫 회차(`bfd5589`)는 지적이 없었다. 둘째 회차(`8e26dc1`)의 Minor(되돌리기가 평가 전체의 사람 판정을 읽는다)와 Nit(409 설명과 오류 문구가 두 글이다)은 보류했고 이유는 PR #840의 코멘트(issuecomment-8206049911)에 있다. 뒤로 넘기는 일은 없다.
+- `-m llm`과 로컬 모델 시험은 이 세션도 돌리지 못했다(`ANTHROPIC_API_KEY`, `RUNPOD_API_KEY`, `.env`, `terraform`이 없었다). 사용자가 시험 없이 병합하라고 답했다(위 "사용자 프롬프트").
+- 병합은 하지 않았다. 답을 받은 뒤 일지를 마무리하던 중에 위의 다른 세션 메시지가 와서 멈췄고, 지금 병합할지를 사용자에게 다시 묻는다.
+
+## 회고
+
+후보 일곱. 승인 2(둘 다 회차만 세고 지금 반영하지 않는다), 넘김 1, 기각 3, 일지에만 1.
+
+| 후보 | 판정 | 근거 |
+|---|---|---|
+| 앞 티켓이 규칙과 시험 설명에 적은 "뒤 티켓이 한다" 문장 셋이 이 티켓에서 낡은 채 남았다 | 승인(회차) | 구현 때 실리는 지침(`implement`의 미래형 문장, 닫힌 0035)을 어겨 리뷰가 잡았다. 새 항목 `later-ticket-sentences-go-stale`, 0035의 4회차 |
+| 티켓이 새 경로의 목록을 단언하는 시험 둘을 들지 않아 첫 커밋 시도가 pytest 3 실패 | 승인(회차) | 열린 항목이 처방한 사건이다. `ticket-misses-tests-it-breaks` 8회차 |
+| 클라우드 세션에 키가 없어 병합 조건인 로컬 모델 시험을 못 돌린다 | 넘김 | 사람만 할 수 있는 것(키)과 게이트를 느슨하게 하는 길이 걸린다. 사용자가 "이번처럼 매번 묻기"를 골라 바꾸는 것이 없고 대기열 항목도 두지 않는다 |
+| 닫힌 주장과 목록이 거짓이 됐다(`admin.md`, `http.md`, `evaluation.md`, 변이 표 머리) | 기각 | 셀프 리뷰의 브리프(대기열 0020)가 제 몫을 했다 |
+| 상태 코드만 보는 시험, 빠진 422 시험, 끊긴 판정의 틀린 까닭 | 기각 | 리뷰가 잡아 같은 PR에서 고쳤다 |
+| `_locked` 이름을 바꿔 변이 셋이 원문을 잃었다 | 기각 | 변이 원문 확인이 커밋에서 막았다 |
+| web-verify 4 실패(부하) | 일지에만 | 닫힌 0306이 받아들인 종류다 |
+
+`tools/queue_open_rows.py`의 "만료할 항목"은 없었다.
+
+## 다음
+
+이 브랜치에 남은 일은 PR #840의 병합 하나다. 구현, 리뷰, 봇 회차, 회고는 다시 하지 않는다. 이 일지 커밋을 푸시한 뒤의 검사 결과는 보지 않았다. 병합은 `merge.md`의 "병합 전" 5와 "병합 방법"(티켓 PR, squash)대로 하고, 로컬 모델 시험을 돌리지 않았으므로 `sweep`은 없다. answer-eval의 다음 티켓은 이 세션이 정하지 않았다(계정 전환 정리 지시).
+
+새 세션에 넣을 지시문:
+
+```
+다음 작업: .scratch/answer-eval/issues/11-human-verdict-routes.md. PR #840 병합
+다음 단계: PR 반영·병합
+어디서: 새 세션. 파일을 읽거나 고치기 전에 git fetch origin feature/11-human-verdict-routes, git switch feature/11-human-verdict-routes, git merge --ff-only origin/feature/11-human-verdict-routes를 차례로 치고 하나라도 실패하면 아무것도 고치지 말고 사용자에게 알린다
+시작 프롬프트: /implement .scratch/answer-eval/issues/11-human-verdict-routes.md
+브랜치: feature/11-human-verdict-routes
+모델: Sonnet 5.6 / high. 2의 잇는 지시문
+읽을 것: docs/journal/2026-12-29-2303-human-verdict-routes.md의 "다음"
+이어받을 상태: 병합만 남았다. 사용자는 로컬 모델 시험과 -m llm 없이 병합하라고 답했고, 병합은 계정 전환 정리 지시로 멈췄다
+확인할 선행 조건: 마지막 푸시 뒤의 검사 결과를 보지 못했다
+이번 요청 범위: PR과 병합까지. 병합은 사용자에게 먼저 묻는다
+```
