@@ -218,10 +218,10 @@ expect_output = ["Right contains one more item: {'tool': 'doc-search:get_documen
 [[mutation.edit]]
 file = "src/agent_os/worker/runner.py"
 old = '''
-from agent_os.core.run import Deny, NoLoginCheck, resume, run
+from agent_os.core.run import Approve, Decision, Deny, NoLoginCheck, resume, run
 '''
 new = '''
-from agent_os.core.run import Deny, EndUserLogin, NoLoginCheck, resume, run
+from agent_os.core.run import Approve, Decision, Deny, EndUserLogin, NoLoginCheck, resume, run
 '''
 
 [[mutation.edit]]
@@ -244,10 +244,10 @@ expect_output = ["답까지 갔는가: False"]
 [[mutation.edit]]
 file = "src/agent_os/worker/runner.py"
 old = '''
-from agent_os.core.run import Deny, NoLoginCheck, resume, run
+from agent_os.core.run import Approve, Decision, Deny, NoLoginCheck, resume, run
 '''
 new = '''
-from agent_os.core.run import Deny, EndUserLogin, NoLoginCheck, resume, run
+from agent_os.core.run import Approve, Decision, Deny, EndUserLogin, NoLoginCheck, resume, run
 '''
 
 [[mutation.edit]]

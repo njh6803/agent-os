@@ -397,6 +397,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/evaluation-agents/{name}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Read Evaluation Agent */
+    get: operations["read_evaluation_agent"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/evaluation-sets": {
     parameters: {
       query?: never;
@@ -1324,6 +1341,8 @@ export interface components {
       failed_count: number;
       /** Finished Count */
       finished_count: number;
+      /** Has Approved Tools */
+      has_approved_tools: boolean;
       /**
        * Id
        * Format: uuid
@@ -1384,6 +1403,30 @@ export interface components {
       counted: number;
       /** Unjudged */
       unjudged: number;
+    };
+    /**
+     * EvaluationAgent
+     * @description 평가를 시작하며 고를 것. `servers`는 그 에이전트가 쓰는 연결의 이름들이다.
+     */
+    EvaluationAgent: {
+      /** Servers */
+      servers: string[];
+      /** Tools */
+      tools: components["schemas"]["EvaluationAgentTool"][];
+    };
+    /**
+     * EvaluationAgentTool
+     * @description 승인을 묻거나 막히는 도구 하나. `blocked`면 승인해도 부르지 않는다.
+     */
+    EvaluationAgentTool: {
+      /** Blocked */
+      blocked: boolean;
+      /** Server */
+      server: string;
+      /** Tool */
+      tool: string;
+      /** Written In */
+      written_in: components["schemas"]["WrittenIn"][];
     };
     /**
      * EvaluationAnswer
@@ -1484,6 +1527,16 @@ export interface components {
       verdict: components["schemas"]["EvaluationVerdict"] | null;
     };
     /**
+     * EvaluationApprovedTool
+     * @description 미리 승인하는 도구 하나.
+     */
+    EvaluationApprovedTool: {
+      /** Server */
+      server: string;
+      /** Tool */
+      tool: string;
+    };
+    /**
      * EvaluationAttemptRow
      * @description 자리의 시도 하나. 실행을 시작하지 못했으면 `run_id`가 없다.
      */
@@ -1517,6 +1570,8 @@ export interface components {
       agent_os_version: string | null;
       /** Agent Version */
       agent_version: string | null;
+      /** Approved Tools */
+      approved_tools: components["schemas"]["EvaluationApprovedTool"][];
       /** Judge Instructions */
       judge_instructions: string | null;
       /** Judge Model Id */
@@ -2014,6 +2069,11 @@ export interface components {
     EvaluationStart: {
       /** Agent */
       agent: string;
+      /**
+       * Approved Tools
+       * @default []
+       */
+      approved_tools: components["schemas"]["EvaluationApprovedTool"][];
       /** Judge Model */
       judge_model?: string | null;
       /** Model */
@@ -2051,6 +2111,8 @@ export interface components {
       failed_count: number;
       /** Finished Count */
       finished_count: number;
+      /** Has Approved Tools */
+      has_approved_tools: boolean;
       /**
        * Id
        * Format: uuid
@@ -3065,6 +3127,8 @@ export interface components {
       /** Message */
       message: string;
     };
+    /** @enum {string} */
+    WrittenIn: "manifest" | "rules";
   };
   responses: never;
   parameters: never;
@@ -4757,6 +4821,73 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["LimitEnvelope"];
+        };
+      };
+      /** @description 서버가 요청을 처리하지 못했다 */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  read_evaluation_agent: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        name: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["EvaluationAgent"];
+        };
+      };
+      /** @description 토큰이 없거나 틀리다 */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 이 요청의 출처를 받지 않는다 */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 찾는 것이 없다 */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 요청의 형식이 올바르지 않다 */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
         };
       };
       /** @description 서버가 요청을 처리하지 못했다 */

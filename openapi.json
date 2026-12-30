@@ -1234,6 +1234,10 @@
             "title": "Finished Count",
             "type": "integer"
           },
+          "has_approved_tools": {
+            "title": "Has Approved Tools",
+            "type": "boolean"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -1373,6 +1377,7 @@
           "finished_count",
           "failed_count",
           "retry_runs",
+          "has_approved_tools",
           "judge_model",
           "criterion_count",
           "retry_verdicts",
@@ -1413,6 +1418,63 @@
           "unjudged"
         ],
         "title": "EvaluationAccuracy",
+        "type": "object"
+      },
+      "EvaluationAgent": {
+        "description": "평가를 시작하며 고를 것. `servers`는 그 에이전트가 쓰는 연결의 이름들이다.",
+        "properties": {
+          "servers": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Servers",
+            "type": "array"
+          },
+          "tools": {
+            "items": {
+              "$ref": "#/components/schemas/EvaluationAgentTool"
+            },
+            "title": "Tools",
+            "type": "array"
+          }
+        },
+        "required": [
+          "servers",
+          "tools"
+        ],
+        "title": "EvaluationAgent",
+        "type": "object"
+      },
+      "EvaluationAgentTool": {
+        "description": "승인을 묻거나 막히는 도구 하나. `blocked`면 승인해도 부르지 않는다.",
+        "properties": {
+          "blocked": {
+            "title": "Blocked",
+            "type": "boolean"
+          },
+          "server": {
+            "title": "Server",
+            "type": "string"
+          },
+          "tool": {
+            "title": "Tool",
+            "type": "string"
+          },
+          "written_in": {
+            "items": {
+              "$ref": "#/components/schemas/WrittenIn"
+            },
+            "title": "Written In",
+            "type": "array"
+          }
+        },
+        "required": [
+          "server",
+          "tool",
+          "blocked",
+          "written_in"
+        ],
+        "title": "EvaluationAgentTool",
         "type": "object"
       },
       "EvaluationAnswer": {
@@ -1708,6 +1770,29 @@
         "title": "EvaluationAnswerRow",
         "type": "object"
       },
+      "EvaluationApprovedTool": {
+        "additionalProperties": false,
+        "description": "미리 승인하는 도구 하나.",
+        "properties": {
+          "server": {
+            "pattern": "^[a-z][a-z0-9-]{1,62}$",
+            "title": "Server",
+            "type": "string"
+          },
+          "tool": {
+            "minLength": 1,
+            "pattern": "^[^*]+$",
+            "title": "Tool",
+            "type": "string"
+          }
+        },
+        "required": [
+          "server",
+          "tool"
+        ],
+        "title": "EvaluationApprovedTool",
+        "type": "object"
+      },
       "EvaluationAttemptRow": {
         "description": "자리의 시도 하나. 실행을 시작하지 못했으면 `run_id`가 없다.",
         "properties": {
@@ -1806,6 +1891,13 @@
             ],
             "title": "Agent Version"
           },
+          "approved_tools": {
+            "items": {
+              "$ref": "#/components/schemas/EvaluationApprovedTool"
+            },
+            "title": "Approved Tools",
+            "type": "array"
+          },
           "judge_instructions": {
             "anyOf": [
               {
@@ -1860,6 +1952,7 @@
           "model_version",
           "model_card",
           "agent_os_version",
+          "approved_tools",
           "judge_model_id",
           "judge_instructions"
         ],
@@ -3318,6 +3411,14 @@
             "title": "Agent",
             "type": "string"
           },
+          "approved_tools": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/EvaluationApprovedTool"
+            },
+            "title": "Approved Tools",
+            "type": "array"
+          },
           "judge_model": {
             "anyOf": [
               {
@@ -3423,6 +3524,10 @@
             "title": "Finished Count",
             "type": "integer"
           },
+          "has_approved_tools": {
+            "title": "Has Approved Tools",
+            "type": "boolean"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -3512,6 +3617,7 @@
           "finished_count",
           "failed_count",
           "retry_runs",
+          "has_approved_tools",
           "judge_model",
           "criterion_count",
           "retry_verdicts",
@@ -5651,6 +5757,13 @@
         ],
         "title": "Violation",
         "type": "object"
+      },
+      "WrittenIn": {
+        "enum": [
+          "manifest",
+          "rules"
+        ],
+        "type": "string"
       }
     }
   },
@@ -7760,6 +7873,86 @@
           }
         },
         "summary": "서명한 최종 사용자의 실행에 다시 붙어 놓친 항목부터 결말까지 흘린다"
+      }
+    },
+    "/evaluation-agents/{name}": {
+      "get": {
+        "operationId": "read_evaluation_agent",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z][a-z0-9-]{1,62}$",
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvaluationAgent"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "토큰이 없거나 틀리다"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "이 요청의 출처를 받지 않는다"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "찾는 것이 없다"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "요청의 형식이 올바르지 않다"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "서버가 요청을 처리하지 못했다"
+          }
+        },
+        "summary": "Read Evaluation Agent"
       }
     },
     "/evaluation-sets": {
