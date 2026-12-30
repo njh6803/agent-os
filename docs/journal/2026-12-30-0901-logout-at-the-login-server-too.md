@@ -51,3 +51,30 @@
 - 단독 배포 e2e: 42개 통과(실행). 클라우드의 도커 빌드가 프록시 인증서를 믿어야 해서, 스크래치패드의 스크립트로 python·node 밑바탕 이미지에 인증서를 더해 여섯 이미지를 짓고 `AGENT_OS_STANDALONE_NAMESPACE`와 `AGENT_OS_STANDALONE_VERSION`을 주었다. 저장소 파일은 고치지 않았다. 대기열 `standalone-e2e-cloud-build-needs-proxy-ca`의 일이 또 났다(회고에서 셀 것).
 - `-m llm_portal`: 클라우드에서 `AGENT_OS_ANTHROPIC_KEY`를 옮겨 담아 돌렸다(ADR 0074). `1 passed, 11437 deselected in 54.56s`, LLM 토큰 합계 6,997(입력 6,925, 출력 72), 트레이스 1개, 모델 호출 2건.
 - 변이: `logout_login_server_mutations.toml` 일곱 모두 기대대로 빨강(실행).
+
+## 인계 (커밋 뒤)
+
+이 세션의 제목은 `feature/08-logout-at-the-login-server-too`다. 세션 컨텍스트가 인계 문턱을 넘어 첫 커밋(`a6ec0255`) 뒤에 넘긴다. 그 커밋의 pre-commit은 모두 통과했다(실행).
+
+- 그 뒤 `origin/dev`(`5de29f3`, 문서만 2커밋)를 합쳤다. 충돌은 없었다. `pytest -m repo_docs` 54개, ruff 둘, `tools/sibling_overlap.py`가 통과했다(실행).
+- 셀프 리뷰 반영으로 `oidc.ts`를 고친 뒤의 위젯 테스트 페이지 e2e도 78개 통과했다(실행).
+- 병합은 사용자에게 먼저 묻는다.
+
+### 남은 단계
+
+1. 티켓 08의 체크박스를 표시하고 `Status: done`, `uv run python tools/plan_table.py`. 07과 09가 열려 있어 `끝` 줄과 기능 단락은 적지 않는다. 검증 칸의 `-m llm_portal`, 위젯 관리 화면 e2e, 단독 배포 e2e는 위 "검사" 절대로 돌았다.
+2. PR 직전 리뷰(`/security-review`, `bug-perf-review`), PR(base `dev`), 봇 리뷰, 병합(사용자에게 먼저 묻는다).
+
+### PR 직전 리뷰에 밀 주장 (반영하며 새로 쓴 문장)
+
+- `oidc.ts` 머리: "로그아웃 주소를 알리지 않는 문서도 기억한다."
+- `logout.test.ts` 머리: "표의 갈래마다 로그인 서버로 보냈는지와 지운 쿠키를 본다."
+- `handler.test.ts`의 `context()`: "이 파일의 시험은 로그인 서버의 답에 기대지 않는다. 부르게 되어도 네트워크를 타지 않고 연결 실패로 끝난다."
+- `e2e/stack.ts` 머리: "로그인 서버 항목은 넷이다. 셋은 같은 가짜 로그인 서버를 가리키고(둘은 이름만 다르고 하나는 로그인 서버에서도 함께 로그아웃한다) 하나는 아무도 듣지 않는 포트를 가리킨다."
+- `.scratch/portal-login/probes/README.md`의 `logout_login_server_mutations.toml` 줄.
+
+### 회고 때 셀 것
+
+- `standalone-e2e-cloud-build-needs-proxy-ca`: 위 "검사" 절의 일이 또 났다.
+- `design-system-artifact-belongs-to-previous-account`: `read_shared_artifact`로 읽은 파일이 컨텍스트에 통째로 실려 세션 컨텍스트가 인계 문턱을 크게 넘었다(크기의 몫은 어림).
+- 훅이 막았거나 알린 것: 작업 폴더를 옮기는 `cd`, 큰 heredoc, 파이프 뒤의 판정 명령, 뒤처진 채 푸시.
