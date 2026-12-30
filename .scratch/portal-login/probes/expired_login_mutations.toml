@@ -1,0 +1,187 @@
+# 티켓 07(로그인 시간이 끝나면 다시 로그인하거나 로그인 없이 계속한다)의 시험이 재는 것을 변이로 본다.
+# 돌리기: PYTHONUTF8=1 uv run python tools/mutate.py .scratch/portal-login/probes/expired_login_mutations.toml
+# e2e 러너의 변이는 테스트 데이터베이스(docker compose -f compose.test.yaml up -d --wait)와 Playwright 의 chromium 이 있어야 돌고,
+# 하나에 준비(위젯 빌드)를 포함해 2분 남짓 걸린다.
+
+[runner.vitest]
+command = ["pnpm", "exec", "vitest", "run"]
+cwd = "web"
+judge = "vitest"
+
+[runner.e2e]
+command = ["pnpm", "exec", "playwright", "test", "--trace", "off", "login.e2e.ts"]
+cwd = "web/apps/portal"
+judge = "playwright"
+
+[[mutation]]
+name = "로그인 토큰의 만료 시각을 자르지 않음"
+runner = "e2e"
+tests = ["-g", "ID 토큰의 만료까지인 항목은"]
+expect = "red"
+timeout = 900
+expect_output = ["waiting for locator('agent-os-widget').getByRole('group', { name: '로그인 시간 만료' })"]
+
+[[mutation.edit]]
+file = "web/apps/portal/server/token.ts"
+old = '''      input.notAfterSeconds ?? Number.POSITIVE_INFINITY,
+'''
+new = '''      Number.POSITIVE_INFINITY,
+'''
+
+[[mutation]]
+name = "정한 길이 항목도 ID 토큰의 만료에 끝냄"
+runner = "e2e"
+tests = ["-g", "유지 시간을 정한 항목은"]
+expect = "red"
+timeout = 900
+expect_output = ["getByText('출력: chars:26', { exact: true })"]
+
+[[mutation.edit]]
+file = "web/apps/portal/server/login-callback.ts"
+old = '''    server.session === "fixed" && server.sessionMinutes !== undefined
+'''
+new = '''    server.session === "never" && server.sessionMinutes !== undefined
+'''
+
+[[mutation]]
+name = "페이지가 토큰 끝점에 까닭을 싣지 않음"
+runner = "e2e"
+tests = ["-g", "로그인 없이 계속을 눌러야"]
+expect = "red"
+timeout = 900
+expect_output = ["getByRole('group', { name: '로그인 시간 만료' })", "Expected: 0", "Received: 1"]
+
+[[mutation.edit]]
+file = "web/apps/portal/browser/portal.ts"
+old = '''      const sent = await sendWithRefresh(endpoint(site, "token"), "POST", reason);
+'''
+new = '''      const sent = await sendWithRefresh(endpoint(site, "token"), "POST");
+'''
+
+[[mutation]]
+name = "갱신한 뒤 다시 보낼 때 까닭을 빠뜨림"
+runner = "e2e"
+tests = ["-g", "로그인 없이 계속을 눌러야"]
+expect = "red"
+timeout = 900
+expect_output = ["getByRole('group', { name: '로그인 시간 만료' })", "Expected: 0", "Received: 1"]
+
+[[mutation.edit]]
+file = "web/apps/portal/browser/portal.ts"
+old = '''    try {
+      response = await send(url, method, reason);
+    } catch {
+      return { kind: "unverified" };
+    }
+    if (response.status === 401) {
+'''
+new = '''    try {
+      response = await send(url, method);
+    } catch {
+      return { kind: "unverified" };
+    }
+    if (response.status === 401) {
+'''
+
+[[mutation]]
+name = "로그인 모드 사이트도 로그인 없이 계속을 받음"
+runner = "vitest"
+tests = ["apps/portal/server/handler.test.ts"]
+expect = "red"
+expect_output = ['"status": "expired"']
+
+[[mutation.edit]]
+file = "web/apps/portal/server/handler.ts"
+old = '''      return site.assurance === "both" && continuesAnonymously(request.body ?? "")
+'''
+new = '''      return continuesAnonymously(request.body ?? "")
+'''
+
+[[mutation]]
+name = "로그인 없이 계속이 로그인 상태 쿠키를 지우지 않음"
+runner = "vitest"
+tests = ["apps/portal/server/handler.test.ts"]
+expect = "red"
+expect_output = ["expected [ Array(1) ] to deeply equal [ …(2) ]"]
+
+[[mutation.edit]]
+file = "web/apps/portal/server/handler.ts"
+old = '''        ? withCookie(
+            anonymousAnswer(request, context, site, nowSeconds),
+            context.loginCookies.clearedStateCookie(server.name),
+          )
+'''
+new = '''        ? anonymousAnswer(request, context, site, nowSeconds)
+'''
+
+[[mutation]]
+name = "로그인해 있는 브라우저도 로그인 없이 계속으로 로그아웃시킴"
+runner = "vitest"
+tests = ["apps/portal/server/handler.test.ts"]
+expect = "red"
+expect_output = ['"signedIn": true']
+
+[[mutation.edit]]
+file = "web/apps/portal/server/handler.ts"
+old = '''    case "present":
+      return signedInAnswer(request, context, site, state, nowSeconds);
+'''
+new = '''    case "present":
+      return site.assurance === "both" && continuesAnonymously(request.body ?? "")
+        ? withCookie(
+            anonymousAnswer(request, context, site, nowSeconds),
+            context.loginCookies.clearedStateCookie(server.name),
+          )
+        : signedInAnswer(request, context, site, state, nowSeconds);
+'''
+
+[[mutation]]
+name = "로그인하지 않은 브라우저의 까닭에도 쿠키를 지움"
+runner = "vitest"
+tests = ["apps/portal/server/handler.test.ts"]
+expect = "red"
+expect_output = ["to deeply equal []"]
+
+[[mutation.edit]]
+file = "web/apps/portal/server/handler.ts"
+old = '''    case "none":
+      return site.assurance === "both"
+        ? anonymousAnswer(request, context, site, nowSeconds)
+        : jsonAnswer({ status: "signed-out" });
+'''
+new = '''    case "none":
+      return site.assurance === "both"
+        ? withCookie(
+            anonymousAnswer(request, context, site, nowSeconds),
+            context.loginCookies.clearedStateCookie(server.name),
+          )
+        : jsonAnswer({ status: "signed-out" });
+'''
+
+[[mutation]]
+name = "까닭 본문의 상한을 없앰"
+runner = "vitest"
+tests = ["apps/portal/server/handler.test.ts"]
+expect = "red"
+expect_output = ["expected { Object (token) } to deeply equal"]
+
+[[mutation.edit]]
+file = "web/apps/portal/server/handler.ts"
+old = '''  if (Buffer.byteLength(body, "utf8") > MAX_REASON_BODY_BYTES) {
+'''
+new = '''  if (Buffer.byteLength(body, "utf8") > Number.POSITIVE_INFINITY) {
+'''
+
+[[mutation]]
+name = "까닭을 보지 않고 끝난 로그인을 익명으로 바꿈"
+runner = "vitest"
+tests = ["apps/portal/server/handler.test.ts"]
+expect = "red"
+expect_output = ['"anonymous": true']
+
+[[mutation.edit]]
+file = "web/apps/portal/server/handler.ts"
+old = '''      return site.assurance === "both" && continuesAnonymously(request.body ?? "")
+'''
+new = '''      return site.assurance === "both"
+'''
