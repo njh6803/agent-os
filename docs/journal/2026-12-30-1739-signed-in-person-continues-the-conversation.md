@@ -98,3 +98,18 @@ CodeRabbit CLI가 이 컨테이너에 없어(`command -v coderabbit`이 종료 �
   - 오탐: 바로가기가 실행을 건너뛰어 멀쩡한 대화를 깨진 기록으로 읽을 수 있다는 가설. 서브에이전트가 `continuation.py`의 판정을 읽어 일어나지 않는다고 판단했다.
 
 첫 커밋 시도는 `web-verify`가 빨갰다. 출력은 `Tests 5602 passed (5602)`였고, 함께 `The chromium page crashed while running tests. This can happen if the browser ran out of memory.`를 찍었다. 그 커밋에 `web/` 파일은 없어 코드를 고치지 않고 다시 커밋했다.
+
+## PR 연 뒤 인계 (19시대, 한국 시각)
+
+PR [#851](https://github.com/njh6803/agent-os/pull/851)(base `dev`)을 열었다(`gh api`의 응답). 첫 `@coderabbitai review` 코멘트는 아직 남기지 않았다. 세션 컨텍스트가 인계 문턱을 넘어 `PR 연 뒤` 경계에서 넘긴다. 이 세션의 제목은 `feature/03-signed-in-person-continues-the-conversation`이었다.
+
+남은 것은 아래 차례다.
+
+1. 봇 회차(`merge.md` 2).
+2. 로컬 모델 시험(`merge.md` 3). 클라우드 컨테이너에는 `RUNPOD_API_KEY`가 없었다(`test -n`으로 봤다). Terraform도 `command -v`에 잡히지 않았다. 사용자의 PC가 필요하고, 예상 비용을 먼저 보여 확인받은 뒤에 돌린다. 이 세션은 사용자의 PC에 붙지 않았다.
+3. 그 시험이 통과하면 티켓 03의 `-m llm_local` 칸을 채운다. 티켓의 다른 칸과 `done`은 이미 커밋했다.
+4. 일지 마무리(회고와 `## 다음`)와 병합.
+
+병합은 사용자에게 먼저 묻는다.
+
+사용자에게 물었다가 답을 못 받은 질문은 없다.
