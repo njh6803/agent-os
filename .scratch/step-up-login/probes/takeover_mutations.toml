@@ -1,0 +1,106 @@
+# 티켓 03(대화 넘겨받기)의 시험이 무엇을 재는지 변이로 본다. 앞의 넷이 명세 "좋은 시험"의 규칙
+# 9·10·11 이다(9 는 로그인 확인 표시와 `anonymous_sub` 를 따로 뺀다). 뒤의 여섯은 거슬러 읽기의
+# 판정이다.
+#
+# PYTHONUTF8=1 uv run python tools/mutate.py .scratch/step-up-login/probes/takeover_mutations.toml
+
+[[mutation]]
+name = "규칙 9: 로그인 확인 표시를 보지 않는다"
+tests = ["tests/core/test_run.py", "-k", "표시-없이-익명만"]
+expect = "red"
+expect_output = ["DID NOT RAISE"]
+[[mutation.edit]]
+file = "src/agent_os/core/run.py"
+old = '''case EndUserLogin(login_verified=True, anonymous_principal=anonymous):'''
+new = '''case EndUserLogin(anonymous_principal=anonymous):'''
+
+[[mutation]]
+name = "규칙 9: anonymous_sub 가 앞 실행의 주체인지 보지 않는다"
+tests = ["tests/core/test_run.py", "-k", "3-표시만 or 5-다른-익명"]
+expect = "red"
+expect_output = ["PluginError: 고리의 실행 r0"]
+[[mutation.edit]]
+file = "src/agent_os/core/continuation.py"
+old = '''elif older.principal == takeover and older.taken_over is None:'''
+new = '''elif older.taken_over is None:'''
+
+[[mutation]]
+name = "규칙 10: 넘겨받은 대화를 다시 넘겨받는다"
+tests = ["tests/core/test_run.py", "-k", "8-넘겨받은-계정"]
+expect = "red"
+expect_output = ["PluginError: 고리의 실행 r1"]
+[[mutation.edit]]
+file = "src/agent_os/core/continuation.py"
+old = '''elif older.principal == takeover and older.taken_over is None:'''
+new = '''elif older.principal == takeover:'''
+
+[[mutation]]
+name = "규칙 11: 뒤의 실행이 넘겨받은 주체를 이어받아 적지 않는다"
+tests = ["tests/core/test_run.py", "-k", "에이전트-둘-바로가기"]
+expect = "red"
+expect_output = ["PluginError: 고리의 실행"]
+[[mutation.edit]]
+file = "src/agent_os/core/continuation.py"
+old = '''owner = Owner(principal=principal, taken_over=older.taken_over)'''
+new = '''owner = Owner(principal=principal, taken_over=None)'''
+
+[[mutation]]
+name = "거슬러 읽기: 같은 주체면 넘겨받은 주체를 보지 않는다"
+tests = ["tests/core/test_run.py", "-k", "칸이-빠졌다"]
+expect = "red"
+expect_output = ["DID NOT RAISE"]
+[[mutation.edit]]
+file = "src/agent_os/core/continuation.py"
+old = '''return older.taken_over == newer.taken_over'''
+new = '''return True'''
+
+[[mutation]]
+name = "거슬러 읽기: 경계의 칸이 비었는지 보지 않는다"
+tests = ["tests/core/test_run.py", "-k", "경계의-칸이-찼다"]
+expect = "red"
+expect_output = ["바로가기가 가리킨 실행이 없다: before"]
+[[mutation.edit]]
+file = "src/agent_os/core/continuation.py"
+old = '''return older.principal == newer.taken_over and older.taken_over is None'''
+new = '''return older.principal == newer.taken_over'''
+
+[[mutation]]
+name = "바로가기: 앞 실행이 아니라 새 실행과 견준다"
+tests = ["tests/core/test_run.py", "-k", "익명보다-옛-로그인-바로가기"]
+expect = "red"
+expect_output = ["DID NOT RAISE"]
+[[mutation.edit]]
+file = "src/agent_os/core/continuation.py"
+old = '''newer=owner if target == link.run_id else older,'''
+new = '''newer=owner,'''
+
+[[mutation]]
+name = "바로가기: 읽을 때마다 견줄 실행을 옮기지 않는다"
+tests = ["tests/core/test_run.py", "-k", "경계를-지난-옛-로그인-바로가기"]
+expect = "red"
+expect_output = ["바로가기가 가리킨 실행이 없다: before"]
+[[mutation.edit]]
+file = "src/agent_os/core/continuation.py"
+old = '''        newer = Owner.of(link.started)
+        if link.started.agent != agent:'''
+new = '''        if link.started.agent != agent:'''
+
+[[mutation]]
+name = "옛 대화: 바로 앞서 읽은 실행이 아니라 앞 실행과 견준다"
+tests = ["tests/core/test_run.py", "-k", "경계를-지난-옛-로그인-옛-대화"]
+expect = "red"
+expect_output = ["고리의 실행이 없다: before"]
+[[mutation.edit]]
+file = "src/agent_os/core/continuation.py"
+old = '''link, finished = older_link, _finished_of(older_link, Owner.of(link.started))'''
+new = '''link, finished = older_link, _finished_of(older_link, Owner.of(first.started))'''
+
+[[mutation]]
+name = "앞 실행이 없는 실행의 칸을 보지 않는다"
+tests = ["tests/core/test_run.py", "-k", "앞_실행이_없는_실행의_넘겨받은"]
+expect = "red"
+expect_output = ["DID NOT RAISE"]
+[[mutation.edit]]
+file = "src/agent_os/core/continuation.py"
+old = '''        raise PluginError(f"이어 가지 않은 실행 {run_id} 에 넘겨받은 주체가 있다")'''
+new = '''        pass'''

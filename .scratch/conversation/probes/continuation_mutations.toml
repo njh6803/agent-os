@@ -17,11 +17,17 @@ judge = "tsc"
 name = "다른 주체보다 끝나지 않음을 먼저 본다"
 tests = ["tests/core/test_run.py", "-k", "끝나지_않은_것보다_먼저다"]
 expect = "red"
+expect_output = ["ports.NotContinuable: 앞 실행"]
 
 [[mutation.edit]]
 file = "src/agent_os/core/continuation.py"
 old = '''
-    if link.started.principal != principal:
+    older = Owner.of(link.started)
+    if older.principal == principal:
+        owner = Owner(principal=principal, taken_over=older.taken_over)
+    elif older.principal == takeover and older.taken_over is None:
+        owner = Owner(principal=principal, taken_over=takeover)
+    else:
         raise DifferentPrincipal(
             f"앞 실행 {previous} 은 요청한 주체의 실행이 아니라 이어 갈 수 없다"
         )
@@ -35,7 +41,12 @@ new = '''
         raise NotContinuable(
             f"앞 실행 {previous} 은 끝나지 않아 이어 갈 수 없다: 상태 {run_status(link.last)}"
         )
-    if link.started.principal != principal:
+    older = Owner.of(link.started)
+    if older.principal == principal:
+        owner = Owner(principal=principal, taken_over=older.taken_over)
+    elif older.principal == takeover and older.taken_over is None:
+        owner = Owner(principal=principal, taken_over=takeover)
+    else:
         raise DifferentPrincipal(
             f"앞 실행 {previous} 은 요청한 주체의 실행이 아니라 이어 갈 수 없다"
         )
@@ -117,7 +128,9 @@ old = '''
     continued = (
         None
         if previous_run is None
-        else await anyio.to_thread.run_sync(gather_continued, trace, previous_run, agent, principal)
+        else await anyio.to_thread.run_sync(
+            gather_continued, trace, previous_run, agent, principal, _takeover_of(login)
+        )
     )
     if visible_agents is not None and agent not in visible_agents:
         raise Absent(_no_agent(agent))
@@ -132,7 +145,9 @@ new = '''
     continued = (
         None
         if previous_run is None
-        else await anyio.to_thread.run_sync(gather_continued, trace, previous_run, agent, principal)
+        else await anyio.to_thread.run_sync(
+            gather_continued, trace, previous_run, agent, principal, _takeover_of(login)
+        )
     )
 '''
 
@@ -246,14 +261,15 @@ new = '''
 name = "재개가 자기 요약을 이미 만난 요약으로 다루지 않는다"
 tests = ["tests/core/test_run.py", "-k", "한도를_내린_뒤의_재개"]
 expect = "red"
+expect_output = ["재개가 끝나지 않았다: ['approval_granted', 'run_failed']"]
 
 [[mutation.edit]]
 file = "src/agent_os/core/continuation.py"
 old = '''
-    gathered = _walk(trace, link, finished, started.agent, started.principal, summary=own.summary)
+    gathered = _walk(trace, link, finished, started.agent, summary=own.summary)
 '''
 new = '''
-    gathered = _walk(trace, link, finished, started.agent, started.principal, summary=None)
+    gathered = _walk(trace, link, finished, started.agent, summary=None)
 '''
 
 [[mutation]]

@@ -279,7 +279,7 @@ async def main() -> int:
                         last = _write_chain(trace, case)
 
                         def gather(trace: JsonlTrace = trace, last: RunId = last) -> Gathered:
-                            return gather_continued(trace, last, ALPHA, PRINCIPAL)
+                            return gather_continued(trace, last, ALPHA, PRINCIPAL, None).gathered
 
                         first.append(await _walk(heartbeat, place, gather, case))
                         second.append(await _walk(heartbeat, place, gather, case))

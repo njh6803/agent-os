@@ -59,8 +59,9 @@ PluginError 이고 도구를 부르지 않는다(ADR 0012 이력). 하위 타입
 에이전트의 집합 밖이면 Absent, 실행이 형식 1 이거나 일시정지가 아니거나 결정이 가리킨 자리가 지금의
 일시정지가 아니면 NotResumable(ADR 0014 와 그 2026-09-28 이력), 요청이 부른 에이전트나 그것이 쓰는
 mcp 나 모델이나 스킬을 운영자가 꺼 두었으면 Disabled(ADR 0017, ADR 0040, ADR 0041), 결정하는 쪽이 그
-실행의 주체가 아니거나 앞 실행이 다른 주체의 것이면 DifferentPrincipal, 앞 실행이 run_finished 로
-끝나지 않았으면 NotContinuable 이다(ADR 0022·0023). 재개할 실행의 트레이스가 가리키는 에이전트가
+실행의 주체가 아니거나 앞 실행이 다른 주체의 것이고 넘겨받을 수도 없으면 DifferentPrincipal, 앞
+실행이 run_finished 로 끝나지 않았으면 NotContinuable 이다(ADR 0022·0023). 재개할 실행의 트레이스가
+가리키는 에이전트가
 없는 것과 고리에서 만나는 실행이 없거나 깨진 것은 요청이 아니라 서버의 기록이 댄 것이라 기록과
 구성이 어긋난 것, 곧 기반 타입 PluginError 그대로다. 판정 순서는 부재 → 깨짐 → 꺼짐 → 진입점 import
 → 모델 만들기다. 그 이유는 `_prepare`. 이어 가기는 그 앞에 앞 실행(없음 → 손상 → 다른 주체 → 끝나지
@@ -329,8 +330,8 @@ class EndUserLogin:
 
     `login_verified` 가 거짓이면 로그인 요구가 걸린 도구를 부르지 않고 실행을 실패로 끝낸다. 실행이
     도는 동안에는 시작하거나 재개한 요청의 값으로 끝까지 본다. `anonymous_principal` 은 그 요청이
-    넘겨받을 수 있다고 댄 익명 주체이고, 런타임은 받기만 한다. 대화를 넘겨받는 판정이 쓸 값이다
-    (step-up-login 03).
+    넘겨받을 수 있다고 댄 익명 주체이고, `run()` 의 이어 가기가 `login_verified` 가 참일 때만
+    쓴다. 재개는 쓰지 않는다 — 멈춘 실행은 넘겨받지 않는다(ADR 0060).
     """
 
     login_verified: bool
@@ -350,6 +351,20 @@ def _is_unverified(login: LoginCheck) -> bool:
             return False
         case EndUserLogin(login_verified=verified):
             return not verified
+        case _:
+            assert_never(login)
+
+
+def _takeover_of(login: LoginCheck) -> Principal | None:
+    """이어 가기가 넘겨받을 수 있는 익명 주체(질의). 로그인 확인 표시와 댄 익명 주체가 둘 다 있어야
+    한다(ADR 0060)."""
+    match login:
+        case NoLoginCheck():
+            return None
+        case EndUserLogin(login_verified=True, anonymous_principal=anonymous):
+            return anonymous
+        case EndUserLogin():
+            return None
         case _:
             assert_never(login)
 
@@ -973,6 +988,11 @@ async def run(
     맞는 값만 오게 하는 것은 부르는 쪽(채널)이다. 이어 간 실행에는 대화를 처음 시작한 계정이 아니라
     그 이어 가기를 보낸 계정이 든다.
 
+    **대화 넘겨받기(ADR 0060).** 앞 실행의 주체가 `principal` 과 달라도, `login` 이 로그인 확인
+    표시가 있는 `EndUserLogin` 이고 그 `anonymous_principal` 이 앞 실행의 주체와 같으며 앞 실행에
+    넘겨받은 주체가 없으면 잇는다. 새 실행의 시작 이벤트가 `taken_over_principal` 에 그 주체를 적고,
+    그 뒤로 이 대화를 잇는 실행은 앞 실행의 칸을 옮겨 적는다. 지나간 실행은 고치지 않는다.
+
     `login` 은 로그인 요구를 따지는 실행인지다(`LoginCheck`, ADR 0060). 필수 키워드 인자이고
     기본값이 없다. 로그인 확인 표시가 없는 최종 사용자 실행이 로그인 요구가 걸린 도구를 부르려 하면
     부르지 않고 `run_failed`(원인 `login_required`)로 끝낸다.
@@ -1005,7 +1025,9 @@ async def run(
     continued = (
         None
         if previous_run is None
-        else await anyio.to_thread.run_sync(gather_continued, trace, previous_run, agent, principal)
+        else await anyio.to_thread.run_sync(
+            gather_continued, trace, previous_run, agent, principal, _takeover_of(login)
+        )
     )
     if visible_agents is not None and agent not in visible_agents:
         raise Absent(_no_agent(agent))
@@ -1023,6 +1045,7 @@ async def run(
         previous_run=previous_run,
         shortcuts={} if continued is None else continued.shortcuts,
         requesting_account=requesting_account,
+        taken_over_principal=None if continued is None else continued.taken_over,
     )
     trace.write(started)
     yield started
