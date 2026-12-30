@@ -4,11 +4,11 @@
 
 **대기열:** constitution-llm-portal-login-case
 
-**Status:** in-progress
+**Status:** done
 
 ## 수용 기준
 
-- [ ] `docs/constitution/operations.md`의 `llm_portal` 설명이 사례 둘(익명 사이트, 로그인 모드 사이트)과 각 사례가 보는 것을 적는다
-- [ ] 헌법 판이 올랐고(`docs/constitution/README.md`, 3.4.11), 그 개정의 기록이 ADR 0059의 이력에 있다
-- [ ] 사용자가 이력의 초안과 판 올림을 승인했다
-- [ ] 대기열 항목 `constitution-llm-portal-login-case`를 닫는다
+- [x] `docs/constitution/operations.md`의 `llm_portal` 설명이 사례 둘(익명 사이트, 로그인 모드 사이트)과 각 사례가 보는 것을 적는다
+- [x] 헌법 판이 올랐고(`docs/constitution/README.md`, 3.4.11), 그 개정의 기록이 ADR 0059의 이력에 있다
+- [x] 사용자가 이력의 초안과 판 올림을 승인했다
+- [x] 대기열 항목 `constitution-llm-portal-login-case`를 닫는다
