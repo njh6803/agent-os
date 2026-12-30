@@ -352,6 +352,8 @@ class FakePlugins:
     def __init__(self) -> None:
         self.disabled: frozenset[PluginKey] = frozenset()
         self.corrupt_rules: str | None = None
+        # 주면 공통 표의 로그인 요구 줄이다(step-up-login 02).
+        self.require_login: frozenset[Rule] = frozenset()
         # 주면 `remote-server` 가 그 주소의 http 모양 서버로 있다(`remote-slow` 에이전트가 쓴다).
         self.remote_url: str | None = None
         self.calls = 0
@@ -399,7 +401,7 @@ class FakePlugins:
             raise PluginError(self.corrupt_rules)
         opened = (PluginName("calc-server"), REMOTE_SERVER, DEFAULT_SERVER)
         allow = frozenset(Rule(server=name, tool=None) for name in opened)
-        return Rules(common=RuleSet(allow=allow))
+        return Rules(common=RuleSet(allow=allow, require_login=self.require_login))
 
     def write_enabled(self, kind: PluginKind, name: PluginName, *, enabled: bool) -> WriteOutcome:
         raise NotImplementedError("최종 사용자 경로는 켜고 끄지 않는다")
@@ -2861,3 +2863,82 @@ def test_구독은_Last_Event_ID_헤더를_선택으로_받고_형식을_계약�
     assert header["name"] == "last-event-id"
     assert header["required"] is False
     assert header["schema"]["anyOf"][0]["pattern"] == r"^[0-9]{1,12}$"
+
+
+# 로그인 요구 — 최종 사용자 경로 셋은 그 요청의 토큰을 읽어 만든 값을 core 에 넘긴다
+# (step-up-login 02, ADR 0060). 로그인하지 않은 토큰과 로그인한 토큰을 둘 다 보내는 까닭은,
+# 경로가 "따지지 않는다"를 넘겨도 고정값을 넘겨도 어느 한쪽이 빨개지게 하기 위해서다.
+
+
+def _locked_plugins() -> FakePlugins:
+    plugins = FakePlugins()
+    plugins.require_login = frozenset({Rule(server=None, tool="add")})
+    return plugins
+
+
+def _login_headers(*, verified: bool) -> dict[str, str]:
+    payload = claims(ISSUER, "alice", T0)
+    if verified:
+        payload |= {"login_verified": True}
+    return bearer(sign(KEY, payload))
+
+
+@pytest.mark.parametrize("verified", [False, True], ids=["로그인 안 함", "로그인함"])
+async def test_시작_경로는_토큰의_로그인_확인_표시를_core_에_넘긴다(*, verified: bool) -> None:
+    async with _serving(_app(plugins=_locked_plugins())) as client:
+        response = await client.post(
+            START, json=_start("working"), headers=_login_headers(verified=verified)
+        )
+
+    _expect_login_outcome(_frames(response.text), verified=verified)
+
+
+@pytest.mark.parametrize("verified", [False, True], ids=["로그인 안 함", "로그인함"])
+async def test_이어_가기_경로는_토큰의_로그인_확인_표시를_core_에_넘긴다(*, verified: bool) -> None:
+    trace = FakeTrace()
+    _write(trace, "prev", _started("prev"), _llm("prev"), _finished("prev"))
+
+    async with _serving(_app(plugins=_locked_plugins(), trace=trace)) as client:
+        response = await client.post(
+            CONTINUATION.format(run_id="prev"),
+            json=_start("working"),
+            headers=_login_headers(verified=verified),
+        )
+
+    _expect_login_outcome(_frames(response.text), verified=verified)
+
+
+@pytest.mark.parametrize("verified", [False, True], ids=["로그인 안 함", "로그인함"])
+async def test_결정_경로는_결정을_보낸_토큰의_로그인_확인_표시를_core_에_넘긴다(
+    *,
+    verified: bool,
+) -> None:
+    """멈춘 사이 운영자가 로그인 요구를 더했다. 로그인하지 않은 결정은 승인이어도 부르지 않는다."""
+    plugins = FakePlugins()
+
+    async with _serving(_app(plugins=plugins)) as client:
+        run_id = await _paused_run(client)
+        plugins.require_login = frozenset({Rule(server=None, tool="add")})
+        response = await client.post(
+            _decide_path(run_id), json=APPROVE, headers=_login_headers(verified=verified)
+        )
+
+    frames = _frames(response.text)
+    assert [item["type"] for _, item in frames] == (
+        ["decided", "progress", "finished"] if verified else ["decided", "failed"]
+    )
+    if not verified:
+        assert frames[-1][1]["cause"] == "login_required"
+
+
+def _expect_login_outcome(
+    frames: Sequence[tuple[int, Mapping[str, object]]], *, verified: bool
+) -> None:
+    """로그인하지 않았으면 부르지 않은 호출은 진행 항목이 없고 실패 항목의 원인만 나간다."""
+    types = [item["type"] for _, item in frames]
+    if verified:
+        assert types == ["started", "progress", "finished"]
+        return
+    assert types == ["started", "failed"]
+    assert frames[-1][1]["cause"] == "login_required"
+    assert "로그인이 필요하다" not in json.dumps([item for _, item in frames], ensure_ascii=False)

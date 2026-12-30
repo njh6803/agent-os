@@ -131,11 +131,13 @@ expect_output = ["(1, 'progress') != (1, 'failed')"]
 file = "src/agent_os/channel/http/end_user.py"
 old = '''
             previous_run=previous_run,
+            login=_login_of(user),
             visible_agents=user.site.agents,
             timeout_seconds=run_timeout_seconds,
 '''
 new = '''
             previous_run=previous_run,
+            login=_login_of(user),
             visible_agents=user.site.agents,
             timeout_seconds=run_timeout_seconds if previous_run is None else None,
 '''

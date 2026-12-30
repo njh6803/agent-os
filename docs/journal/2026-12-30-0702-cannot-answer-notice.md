@@ -251,6 +251,7 @@ PR [#837](https://github.com/njh6803/agent-os/pull/837)(base `dev`)을 연 뒤 �
 - `tools/wait_ci.py`가 `visual`이 도는 중에 "끝: 충돌"로 끝났다. 그때까지 끝난 검사는 `llm`(건너뜀)을 빼고 통과였다.
 - 충돌은 `dev`에 새로 들어온 PR #842와 `cloud-session-clone-has-no-origin-head`의 승인 줄 하나였다. `origin/dev`를 합치고 이 브랜치의 몫을 17회차로 옮겼다(`5e61119`, pre-commit 통과).
 - 다시 푸시한 헤드 `70d0c60`의 검사를 기다리는 동안 PR #839가 `dev`에 들어와 `tools/wait_ci.py`가 또 "끝: 충돌"로 끝났다. 위 대기열 항목과 `queue-approval-line-conflict-again`의 승인 줄이 겹쳤다. `origin/dev`를 합치고 이 브랜치의 몫을 각각 18회차와 9~11회차로 옮겼다(`tools/queue_open_rows.py --search`가 18회차와 11회차를 찍었다).
+- 그 병합 커밋 `b9a2dd9`(pre-commit 통과)를 푸시한 뒤 `visual`이 도는 동안 PR #844와 #830이 `dev`에 들어와 세 번째로 "끝: 충돌"이 났다. `mutation-semantics-stale-after-code-move`의 승인 줄이 겹쳤고, 이 브랜치의 몫을 4회차로 옮겼다. `queue-approval-line-conflict-again`에는 12회차를 더했다.
 
 ## 회고 (다섯째 클라우드 세션)
 
@@ -263,9 +264,9 @@ PR [#837](https://github.com/njh6803/agent-os/pull/837)(base `dev`)을 연 뒤 �
 
 ## 다음
 
-- PR #837은 `origin/dev`(#839까지)를 합쳐 다시 푸시했다. 그 푸시의 CI와 봇 리뷰를 확인한 뒤 병합 승인을 받는다. 승인을 받으면 `dev`에 squash로 병합한다(`next-session` `merge.md`). 병합 뒤의 다음 작업 지시문도 남았다.
+- PR #837은 `origin/dev`(#830까지)를 합쳐 다시 푸시했다. 그 푸시의 CI와 봇 리뷰를 확인한 뒤 병합 승인을 받는다. 승인을 받으면 `dev`에 squash로 병합한다(`next-session` `merge.md`). 병합 뒤의 다음 작업 지시문도 남았다.
 - `gh pr merge`와 `gh pr view`는 클라우드에서 막힌다. `gh api repos/njh6803/agent-os/pulls/837`로 읽는다.
 - dev가 또 앞서면 대기열의 같은 승인 줄이 다시 충돌할 수 있다(열린 PR #835도 그 파일을 고친다).
 - `-m llm_widget`은 이 티켓에서 돌리지 못했다. 다음 출시 PR(dev에서 main)의 CI `llm` 잡이 처음 돌린다.
 - 뒤 작업으로 넘긴 것: `drivers.ts`의 `empties` 반복은 티켓 05에 적었다. 로그인 안내(단추 있는 모양)를 위젯에 붙이는 일은 티켓 07이다.
-- step-up-login의 다음 티켓: 막는 것이 없는 것은 02뿐이고(03은 02를, 05는 03을, 07은 05를 기다린다), 02는 세션 `feature/02-tools-only-for-signed-in-people`(`session_01HXNnb47K1gUCUHTWHiHGao`)가 맡고 있다(2026-12-30 `list_sessions`에서 봤다).
+- step-up-login의 다음 티켓: 02는 PR #830으로 `dev`에 병합됐고(`git log origin/dev`에서 봤다), 그것을 기다리던 03의 막힘이 풀렸다(05는 03을, 07은 05를 기다린다). 03을 맡은 세션이 있는지는 병합 뒤 지시문을 낼 때 `list_sessions`로 다시 본다.

@@ -27,7 +27,7 @@ from agent_os.core.ports import (
     TraceStore,
     UnknownEvent,
 )
-from agent_os.core.run import Deny, resume, run
+from agent_os.core.run import Deny, NoLoginCheck, resume, run
 from agent_os.evaluation.checks import check_phrases, check_tools
 from agent_os.evaluation.content import EvaluationItem, EvaluationSetSettings, replace_unstorable
 from agent_os.evaluation.fingerprint import judge_fingerprint, settings_fingerprint
@@ -349,6 +349,7 @@ class Worker:
             request,
             self._principal,
             requesting_account=account,
+            login=NoLoginCheck(),
             timeout_seconds=self._run_timeout_seconds,
             default_model=model,
             plugins=self._plugins,
@@ -373,6 +374,7 @@ class Worker:
                 Deny(reason=DENY_REASON),
                 self._principal,
                 deciding_account=account,
+                login=NoLoginCheck(),
                 timeout_seconds=self._run_timeout_seconds,
                 default_model=model,
                 plugins=self._plugins,

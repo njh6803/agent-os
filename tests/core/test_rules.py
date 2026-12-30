@@ -1,7 +1,7 @@
 """규칙 값과 적용 규칙을 내는 순수 함수. 파일도 런타임도 없이 값만 넣고 값을 본다.
 
-세 꼴의 맞음, 공통 표와 에이전트 표의 합집합, 차례 다섯의 각 갈래를 잰다(approval-rules 명세
-"핵심의 규칙 값과 포트 메서드", ADR 0044 "집행의 차례").
+세 꼴의 맞음, 공통 표와 에이전트 표의 합집합, 차례 여섯의 각 갈래를 잰다(approval-rules 명세
+"핵심의 규칙 값과 포트 메서드", ADR 0044 "집행의 차례", step-up-login 명세 "집행의 차례").
 """
 
 from collections.abc import Collection, Sequence
@@ -35,8 +35,14 @@ def _set(
     deny: tuple[Rule, ...] = (),
     ask: tuple[Rule, ...] = (),
     allow: tuple[Rule, ...] = (),
+    require_login: tuple[Rule, ...] = (),
 ) -> RuleSet:
-    return RuleSet(deny=frozenset(deny), ask=frozenset(ask), allow=frozenset(allow))
+    return RuleSet(
+        deny=frozenset(deny),
+        ask=frozenset(ask),
+        allow=frozenset(allow),
+        require_login=frozenset(require_login),
+    )
 
 
 def _applied(
@@ -46,9 +52,15 @@ def _applied(
     server: PluginName = EVERYTHING,
     tool: str = "add",
     requires_approval: bool = False,
+    login_unverified: bool = False,
 ) -> AppliedRule:
     return applied_rule(
-        rules, agent=agent, server=server, tool=tool, requires_approval=requires_approval
+        rules,
+        agent=agent,
+        server=server,
+        tool=tool,
+        requires_approval=requires_approval,
+        login_unverified=login_unverified,
     )
 
 
@@ -248,6 +260,78 @@ def test_공통_표의_ask를_에이전트_표의_allow가_풀지_못한다() ->
 # 에이전트 표의 줄이 그 에이전트의 연결에 실재하는가(approval-rules 05, 명세 "에이전트 표의 검사").
 
 
+_LOGIN_RULED = Rules(common=_set(require_login=(_one(EVERYTHING, "add"),)))
+
+
+def test_로그인_확인_표시가_없는_실행은_로그인_요구에_맞으면_require_login_이다() -> None:
+    assert _applied(_LOGIN_RULED, login_unverified=True) == "require_login"
+
+
+def test_로그인했거나_따지지_않는_실행에는_로그인_요구가_아무것도_정하지_않는다() -> None:
+    """로그인한 사람의 호출은 지금의 차례(저자, ask, allow, default)가 정한다."""
+    assert _applied(_LOGIN_RULED) == "default"
+
+
+def test_운영자의_deny_는_로그인_요구보다_먼저다() -> None:
+    """로그인해도 부를 수 없는 도구에 로그인을 권하지 않는다."""
+    line = _one(EVERYTHING, "add")
+    rules = Rules(common=_set(deny=(line,), require_login=(line,)))
+
+    assert _applied(rules, login_unverified=True) == "deny"
+
+
+@pytest.mark.parametrize(
+    ("table", "requires_approval"),
+    [
+        pytest.param(_set(ask=(_one(EVERYTHING, "add"),)), False, id="ask"),
+        pytest.param(_set(allow=(_whole(EVERYTHING),)), False, id="allow"),
+        pytest.param(_set(), True, id="저자의 승인 요구"),
+        pytest.param(_set(), False, id="적힌 규칙 없음"),
+    ],
+)
+def test_로그인_요구는_승인보다_먼저다(table: RuleSet, *, requires_approval: bool) -> None:
+    """로그인하지 않은 사람에게 승인을 먼저 물으면 승인하고 나서 로그인하라는 말을 듣는다."""
+    rules = Rules(common=_set(require_login=(_one(EVERYTHING, "add"),)), agents={CALC: table})
+
+    applied = _applied(rules, login_unverified=True, requires_approval=requires_approval)
+
+    assert applied == "require_login"
+
+
+def test_에이전트_표는_공통_표의_로그인_요구를_풀지_못한다() -> None:
+    rules = Rules(
+        common=_set(require_login=(_whole(EVERYTHING),)),
+        agents={CALC: _set(allow=(_one(EVERYTHING, "add"),))},
+    )
+
+    assert _applied(rules, login_unverified=True) == "require_login"
+
+
+def test_에이전트_표의_로그인_요구는_공통_표의_allow_보다_먼저이고_그_에이전트에만_걸린다() -> None:
+    rules = Rules(
+        common=_set(allow=(_whole(EVERYTHING),)),
+        agents={CALC: _set(require_login=(_one(EVERYTHING, "add"),))},
+    )
+
+    assert _applied(rules, login_unverified=True) == "require_login"
+    assert _applied(rules, agent=OTHER_AGENT, login_unverified=True) == "allow"
+
+
+@pytest.mark.parametrize(
+    ("line", "applied"),
+    [
+        pytest.param(_bare("add"), "require_login", id="도구 이름"),
+        pytest.param(_whole(EVERYTHING), "require_login", id="서버 전체"),
+        pytest.param(_one(EVERYTHING, "ad*"), "require_login", id="서버:도구"),
+        pytest.param(_one(OTHER_SERVER, "add"), "default", id="다른 서버"),
+    ],
+)
+def test_로그인_요구의_줄도_세_꼴로_맞춘다(line: Rule, applied: AppliedRule) -> None:
+    rules = Rules(common=_set(require_login=(line,)))
+
+    assert _applied(rules, login_unverified=True) == applied
+
+
 def _at(rule: Rule, position: int | None) -> Rule:
     return Rule(server=rule.server, tool=rule.tool, position=position)
 
@@ -319,9 +403,10 @@ def test_서버에_묶인_패턴은_그_서버가_mcp에_없으면_어긋난다(
     assert _unresolved(table, servers=(EVERYTHING,)) == ("agents.calc.ask.0",)
 
 
-def test_어긋난_줄은_deny_ask_allow의_차례로_줄_번호_순으로_모두_든다() -> None:
+def test_어긋난_줄은_deny_require_login_ask_allow의_차례로_줄_번호_순으로_모두_든다() -> None:
     table = _set(
         deny=(_at(_bare("zzz"), 2), _at(_bare("yyy"), 0)),
+        require_login=(_at(_bare("vvv"), 0),),
         ask=(_at(_bare("xxx"), 1),),
         allow=(_at(_one(EVERYTHING, "www"), 0),),
     )
@@ -329,6 +414,7 @@ def test_어긋난_줄은_deny_ask_allow의_차례로_줄_번호_순으로_모�
     assert _unresolved(table) == (
         "agents.calc.deny.0",
         "agents.calc.deny.2",
+        "agents.calc.require_login.0",
         "agents.calc.ask.1",
         "agents.calc.allow.0",
     )
