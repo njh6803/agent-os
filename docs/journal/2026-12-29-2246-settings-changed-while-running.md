@@ -139,13 +139,33 @@
 - `merge.md` 5대로 병합하고, next-session 순서 2(다음 작업)를 밟는다.
 - 병합은 사용자에게 먼저 묻는다. 이 세션에서 사용자가 "통과하면 병합"을 골랐지만(위 답) 새 세션은 다시 묻는다.
 
+## 이어받은 세션: dev 충돌과 병합
+
+세션을 연 지시문(원문).
+
+> .claude/skills/implement/SKILL.md 를 읽어 그대로 따른다. 이 세션을 연 저장소는 `/home/user/agent-os`이고 작업 폴더가 그곳이 아니면 따르지 말고 알린다. 스킬의 인자는 이 줄의 '인자:' 뒤부터 메시지 끝까지다. 인자: .scratch/answer-eval/issues/12-settings-changed-while-running.md
+>
+> 다음 작업: .scratch/answer-eval/issues/12-settings-changed-while-running.md. 평가가 도는 동안 설정이 바뀌었으면 알린다. PR #839의 남은 것은 마지막 푸시의 검사, 병합 묻기, 병합과 그 뒤 단계다
+> 다음 단계: PR 반영·병합
+> 어디서: 새 세션. 파일을 읽거나 고치기 전에 git fetch origin feature/12-settings-changed-while-running, git switch feature/12-settings-changed-while-running, git merge --ff-only origin/feature/12-settings-changed-while-running를 차례로 치고 하나라도 실패하면 아무것도 고치지 말고 사용자에게 알린다
+> 시작 프롬프트: /implement .scratch/answer-eval/issues/12-settings-changed-while-running.md
+> 브랜치: feature/12-settings-changed-while-running
+> 모델: Sonnet 5.6 / high. 2의 잇는 지시문
+> 읽을 것: docs/journal/2026-12-29-2246-settings-changed-while-running.md의 "인계(커밋 뒤)"와 "다음", .claude/skills/next-session/merge.md
+> 이어받을 상태: 인계: 커밋 뒤 docs/journal/2026-12-29-2246-settings-changed-while-running.md. 첫 봇 회차와 회고, 일지 푸시까지 했다. merge.md 2(봇 회차)부터 하고, 마지막 푸시 뒤의 `@coderabbitai review` 코멘트는 아직 없다. PR 감시는 걸지 않았다. 앞 세션을 연 부모 세션 session_01Jrpw5WQYMTdNYj3461ragg 에 끝나거나 막히면 send_message로 결과를 한 줄 알린다
+> 확인할 선행 조건: 없음
+> 이번 요청 범위: PR과 병합까지. 병합은 사용자에게 먼저 묻는다
+
+- 헤드 `efedd052`에 `@coderabbitai review`를 남기고 `tools/wait_ci.py 839`를 띄웠다. 그 도구는 "충돌"로 끝났다. answer-eval 24(PR #838)가 dev에 병합된 뒤였다.
+- `origin/dev`를 합쳤다. 충돌은 `.scratch/retro-queue/cloud-session-clone-has-no-origin-head.md` 하나였다(`git status --porcelain`). 두 브랜치가 같은 항목에 14회차를 적어, 먼저 병합된 쪽을 14회차로 두고 이 브랜치의 것을 15회차로 옮겼다.
+
 ## 회고
 
 후보 5개: 승인 3(모두 열린 대기열 항목의 회차), 기각 1, 넘김 1.
 
 | 일어난 일 | 판정과 조건 | 간 자리 |
 |---|---|---|
-| 클라우드 클론에 `origin/HEAD`가 없어 `/security-review` 전에 손으로 만들었다 | 승인. 열린 항목이 처방한 사건(회차) | `cloud-session-clone-has-no-origin-head` 14회차 |
+| 클라우드 클론에 `origin/HEAD`가 없어 `/security-review` 전에 손으로 만들었다 | 승인. 열린 항목이 처방한 사건(회차) | `cloud-session-clone-has-no-origin-head` 15회차(dev를 합치며 번호를 옮겼다. 14회차는 먼저 병합된 answer-eval 24의 것이다) |
 | git 훅이 `pre-commit.legacy`와 함께 깔려, 검사가 모두 통과한 커밋이 실패했다 | 승인. 열린 항목이 처방한 사건(회차) | `concurrent-hook-install-leaves-legacy-hook` 2회차 |
 | pytest가 사전을 줄여 찍어 변이 표의 표지 둘이 어긋났다 | 승인. 열린 항목이 처방한 사건(회차) | `pytest-truncated-diff-drops-mutation-marker` 4회차 |
 | 리뷰가 잡은 지적(연결에 없는 서버의 규칙 줄, 빠진 시험, 티켓 20 메모의 틀린 문장) | 기각. 리뷰가 제 몫을 했다 | 일지에만 |
@@ -156,7 +176,7 @@
 ## 다음
 
 - 이 PR의 병합으로 새로 열리는 티켓은 없다. answer-eval 14는 09와 11을, 16은 09를, 20은 11과 16을 더 기다린다.
-- 09(PR #835), 11(PR #840), 24(PR #838)는 다른 세션이 맡아 PR이 열려 있다. 막힌 티켓은 그 PR들이 병합되며 풀린다.
+- 09(PR #835)와 11(PR #840)은 다른 세션이 맡아 PR이 열려 있다. 24(PR #838)는 dev에 병합됐다. 막힌 티켓은 열린 PR들이 병합되며 풀린다.
 - #835는 `openapi.json`, `admin/evaluations.py`, `worker/runner.py`, 규칙 파일을 함께 고친다. #830은 `worker/runner.py`와 `tests/channel/http/test_router.py`를 함께 고친다. 나중에 병합하는 쪽이 충돌을 푼다.
 - `-m llm`은 이 변경에 대해 한 번도 돌지 않았다. dev에서 main으로 올리는 PR의 CI `llm` 잡이 처음 돌린다.
 - 티켓 20은 `settings_changed`가 자리가 아니라 시도를 센다는 메모를 받는다(그 티켓 파일).
