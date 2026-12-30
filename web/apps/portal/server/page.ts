@@ -32,8 +32,6 @@ const TITLE = "위젯 테스트 페이지";
 const NOSCRIPT = "이 페이지는 스크립트가 있어야 동작합니다.";
 const SITE_LABEL = "사이트";
 const SWITCHED = "사이트를 바꿔 새 대화로 시작합니다.";
-const LOGIN_TITLE = "이 사이트는 로그인이 필요합니다.";
-const LOGIN_BODY = "로그인은 아직 제공하지 않습니다.";
 const EMPTY_TITLE = "열 수 있는 사이트가 없다.";
 const EMPTY_BODY = "위젯 관리 화면에서 사이트를 위젯 테스트 페이지에 담는다.";
 const UNAVAILABLE_TITLE = "위젯 관리 서버에 닿지 못했다";
@@ -87,15 +85,11 @@ function alertHtml(
 }
 
 /**
- * 위젯 자리. 로그인 사이트의 안내 상자와 열 사이트가 없다는 상자와 위젯 관리 서버가 답하지 않을 때의 경고 상자(다시 확인 단추를
- * 든다)만 숨긴 채 들고, 위젯 요소는 페이지 스크립트가 이 상자 안에 만들어 붙인다. 위젯이 제 면(고지 확인 덮개, 대화)을 그리므로 이 상자는 면을 가르지 않는다.
+ * 위젯 자리. 열 사이트가 없다는 상자와 위젯 관리 서버가 답하지 않을 때의 경고 상자(다시 확인 단추를 든다)만 숨긴 채 들고, 위젯 요소는 페이지 스크립트가 이 상자 안에 만들어 붙인다. 위젯이 제 면(고지 확인 덮개, 대화)을 그리므로 이 상자는 면을 가르지 않는다.
  */
 function widgetPlaceHtml(): string {
   return [
     '<div class="pp-widget" id="pp-widget">',
-    '<div class="pp-login" id="pp-login" hidden>',
-    ...alertHtml("info", LOGIN_TITLE, LOGIN_BODY, ""),
-    "</div>",
     '<div class="pp-login" id="pp-empty" hidden>',
     ...alertHtml("info", EMPTY_TITLE, EMPTY_BODY, ""),
     "</div>",
