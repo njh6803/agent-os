@@ -260,3 +260,8 @@ docs/journal/2026-12-30-0526-pre-approved-tools.md 의 "계정 전환 인계" �
 - 셀프 리뷰(base `2bc8cf5`, 손으로 고친 자리와 이 절)의 표준 축은 Critical과 Major가 없었다. 두 축이 같은 빈틈을 짚었다(명세 축은 중간). `require_login` 줄에만 적힌 도구는 평가에서 `default`로 멈추는데 시작 창 목록(`approvable_tools`)에 없었다. 티켓 09의 "이름이 적힌 도구를 모은다"와 step-up-login 명세의 "`allow`를 적지 않은 도구는 로그인한 사람에게 승인을 묻는다"가 만나는 자리라 이 PR에서 고쳤다. 실패하는 시험을 먼저 써 빈 목록으로 빨간 것을 본 뒤 `require_login` 줄의 도구 가운데 `allow`가 풀지 않는 것을 목록에 넣었다. 그 뒤 `tests/test_evaluation_approvals_http.py` 12개가 통과하고 pyright, ruff 둘, lint-imports가 종료 0이었다(각 명령의 출력).
 - 이 합치기의 첫 커밋 시도는 변이 표 검사에서 막혔다(web-verify와 pytest는 Passed). `.scratch/step-up-login/probes/require_login_mutations.toml`의 두 변이가 `worker/runner.py`의 옛 import 줄을 원문으로 들고 있었다. 원문을 새 줄에 맞추고 두 변이를 `tools/mutate.py`로 돌려 둘 다 기대대로 빨간 것을 봤다(그 도구의 출력).
 - 둘째 시도는 pytest가 1개 실패, 11421개 통과였다(러너의 출력). 실패한 것은 `tests/widget_admin/test_operator_login.py`의 제한 시간 시험이고 이 브랜치는 `origin/dev`에 대해 `widget-admin`을 바꾸지 않았다(`git diff --cached --stat origin/dev`가 비었다). 그 파일만 다시 돌려 25개가 통과했다. 부하에서 난 것으로 보고(어림) 다시 커밋했다.
+
+## #837, #845, #846과 합치기
+
+- 병합 커밋 `f913431` 뒤 `dev`가 3커밋 앞서 다시 합쳤다. 충돌은 회고 대기열 세 항목의 회차 줄이었고, `dev`의 줄 뒤에 이 브랜치의 회차를 옮겼다(20, 5, 14회차). 셀프 리뷰(서브에이전트, 그 세 줄)는 지적이 없었다. 병합 조건 범위의 경로는 바뀌지 않았다(`git diff --name-only HEAD...origin/dev`).
+- 첫 커밋 시도는 web-verify의 1개가 실패, 5601개 통과였다(`BackupsPage.test.tsx`, 러너의 출력). 그 파일만 다시 돌려 25개가 통과했다. 이 브랜치는 `origin/dev`에 대해 `web/apps/admin`을 바꾸지 않았다. 부하에서 난 것으로 보고(어림) 다시 커밋했다.
