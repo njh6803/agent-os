@@ -68,3 +68,8 @@
 - 커밋 전: `ruff check` 0, `ruff format` 위반 하나를 고치고 0, `pyright` 0, `tests/test_portal_llm.py` 6 통과, `pnpm -C web lint`·`typecheck`·`format` 0(실행).
 - 위젯 테스트 페이지 e2e(실행, 셀프 리뷰 반영 전 트리): 81 통과.
 - 첫 커밋의 pre-commit은 빨갰다(실행). pytest 1 실패·11,453 통과(`test_안내가_적은_소유의_그룹은…`가 `sudo chmod 640`이 2번이어야 하는데 3번)와 변이 표 원문 확인 1(`deploy_guide_mutations.toml`의 `sudo chown` 줄이 2번). 새 "모든 로그인 끝내기" 절이 3-3의 소유·권한 명령을 되풀이한 탓이다. 시험은 고치지 않고 안내를 고쳤다. 새 절은 그 두 명령을 빼고 덮어쓴 파일의 소유와 권한이 남는 것을 적었다(`sudo openssl genpkey`로 덮어써도 `root:10001 640`이 그대로인 것을 실행으로 봤다).
+- 첫 커밋(`2fcf2a52`)의 pre-commit은 통과했다(실행).
+- 반영 뒤의 코드로 다시 돌린 것(실행): 위젯 테스트 페이지 e2e 81 통과, `-m llm_portal` `1 passed, 6 deselected in 52.03s`(LLM 토큰 합계 13,994(입력 13,850, 출력 144), 트레이스 2개, 모델 호출 4건).
+- 단독 배포 e2e: 42 통과(실행, `2fcf2a52`). 이미지 여섯은 `git archive HEAD`의 사본에서, 각 `FROM` 뒤에 프록시 인증서를 `ARG`로 더한 임시 Dockerfile로 지었다(최종 이미지의 환경에는 남지 않는다). 저장소의 Dockerfile 그대로의 이미지는 아니다.
+- `llm_local`은 돌리지 않았다. 이 변경은 `tests/`, `web/apps/portal/e2e/`, 문서라 `docs/constitution/operations.md`의 병합 조건 범위에 들지 않는다.
+- `tools/release.py notes --number 0.1.0 --head HEAD`로 정식 판의 노트를 지어, 두 문장("아직 되지 않는다", "뒤의 판부터 됩니다")이 0건이고 portal-login-admin의 단락이 실린 것을 봤다(실행).
