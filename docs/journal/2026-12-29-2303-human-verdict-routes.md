@@ -130,3 +130,11 @@ Critical·Major 0건, Minor 2건이고 둘 다 유효로 판정돼 고쳤다.
 반영 뒤 ruff 둘, pyright, `lint-imports`가 초록이었고, 판정 경로와 판정 받기의 시험 두 파일이 54 통과였다. 변이 표는 22개 모두 기대대로였다(`tools/mutate.py` 출력).
 
 `.claude/rules/evaluation.md`를 고쳐 그 규칙의 카나리아 `evaluation_rule_layer`를 다시 돌렸고 통과 4, 실패 0이었다(`tools/canary.py` 출력, 커밋 `3d43844` 위의 작업 트리). 반영 커밋 `7241e71`은 pre-commit 전체(web-verify와 pytest 포함)를 지났고 푸시했다. 그 커밋 뒤의 인계 계기는 `handoff.md` 1의 셋째(같은 경계로 넘겨받은 세션)라 넘기지 않고 이었다.
+
+## PR을 연 뒤의 인계
+
+- base `dev`의 PR은 #840이고 머리는 `bfd5589`였다(PR을 만든 `gh api` 응답). 검사 결과와 봇 코멘트는 아직 읽지 않았고 `@coderabbitai review`도 남기지 않았다.
+- PR 만들기 뒤 훅이 `PR 연 뒤` 경계의 인계를 요구했다(`next-session` `handoff.md`). 이 세션의 제목은 `feature/11-human-verdict-routes`였다. PR 감시(`subscribe_pr_activity`)는 부르지 않았고 도는 백그라운드 작업은 없다.
+- 병합은 사용자에게 먼저 묻는다.
+- 사용자가 답하지 않은 질문은 없다. 사람이 친 메시지는 없었다. 사용자의 PC에는 붙지 않았다. 이어 쓸 스크래치패드 파일은 없다(PR 본문은 PR에 있다).
+- 끝나거나 막히면 이 일을 처음 맡긴 세션 `session_01Jrpw5WQYMTdNYj3461ragg`에 `send_message`로 한 줄 알린다(지시문의 "이어받을 상태").
