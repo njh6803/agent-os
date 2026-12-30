@@ -193,7 +193,7 @@ PR 직전 리뷰에 밀 주장(반영하며 새로 쓴 사실 문장).
 - **병합은 사용자에게 먼저 묻는다.**
 - **이 세션은 사용자의 PC에 붙어 있지 않았다.** GPU 측정과 판정 모델의 키가 필요한 일은 하지 않았다.
 - **남은 단계.** 차례대로다.
-  1. `origin/dev`를 이 브랜치에 합친다(`git fetch origin dev` 뒤 `git merge --no-edit FETCH_HEAD`). 이 세션이 도는 동안 dev가 여러 번 움직였다. 합친 뒤 `uv run python tools/plan_table.py`를 다시 돌려 `.scratch/plan.md`가 바뀌면 함께 커밋한다. 이 브랜치가 고친 기능 계획(answer-eval, deploy-package, pilot-release)과 티켓 25를 dev가 함께 고쳤는지 본다.
+  1. `origin/dev`를 이 브랜치에 합친다. 한 번은 했다. 푸시를 훅이 막아(dev보다 3커밋 뒤처졌다) `git merge --no-edit origin/dev`로 `619cc754`까지 합쳤고 충돌이 없었다. 합친 뒤 `tools/plan_table.py --check`, `tools/check_adr_pointers.py`, `tools/sibling_overlap.py`가 종료 0이었고 `uv run pytest -m repo_docs -q`가 54 passed였다. 전체 검사는 다시 돌리지 않았다. dev에서 온 코드는 dev의 CI가 봤고, 이 브랜치가 더한 것은 문서와 `.scratch/` 아래의 프로브 하나다. PR을 열기 전에 dev가 또 움직였으면 다시 합치고 `uv run python tools/plan_table.py`를 돌려 `.scratch/plan.md`가 바뀌면 함께 커밋한다.
   2. PR 직전 리뷰(`docs/constitution/operations.md` 리뷰 파이프라인). 브리프에 "셀프 리뷰"의 "반영" 절 끝에 있는 "PR 직전 리뷰에 밀 주장" 일곱을 싣는다.
   3. PR을 dev로 연다. 면제 PR(기능의 명세)이다. 본문의 요지는 아래다.
   4. 봇 회차, 병합(사용자에게 먼저 묻는다), 회고, 다음 작업 지시문. 다음 작업은 둘이다. pilot-release의 `/to-tickets`와 answer-streaming의 설계 인터뷰다. 병합 뒤 사용자에게 명세 Further Notes의 rag-engine 지시문(코드 블록)을 넘긴다.
