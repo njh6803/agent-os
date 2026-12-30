@@ -2942,3 +2942,130 @@ def _expect_login_outcome(
     assert types == ["started", "failed"]
     assert frames[-1][1]["cause"] == "login_required"
     assert "로그인이 필요하다" not in json.dumps([item for _, item in frames], ensure_ascii=False)
+
+
+# 대화 넘겨받기 — 로그인한 사람이 로그인하기 전의 대화를 서버에서 이어 간다(step-up-login 03,
+# ADR 0060). 판정의 표는 core 시험(`tests/core/test_run.py` 의 "대화 넘겨받기" 절)이 고정하고
+# 여기서는 토큰의 두 주장이 그 판정까지 닿는 것과 200·404 를 본다.
+
+_ANON_ALICE = Principal(f"{ISSUER}|anon-1")
+
+
+# 로그인 확인 표시와 `anonymous_sub` 를 모두 적은 토큰의 주장 둘
+_CLAIMS: Mapping[str, object] = {"login_verified": True, "anonymous_sub": "anon-1"}
+
+
+def _claiming_headers(
+    claimed: Mapping[str, object] = _CLAIMS,
+    *,
+    issuer: str = ISSUER,
+    key: SigningKey = KEY,
+) -> dict[str, str]:
+    """`claimed` 의 주장만 더한 `kim` 의 토큰."""
+    return bearer(sign(key, {**claims(issuer, "kim", T0), **claimed}))
+
+
+async def test_로그인한_사람이_로그인_전의_실행을_이어_가면_200이고_넘겨받은_주체가_남는다() -> (
+    None
+):
+    trace = FakeTrace()
+    _finished_own(trace, "prev", _ANON_ALICE)
+    before = trace.of(RunId("prev"))
+
+    async with _serving(_app(trace=trace)) as client:
+        response = await client.post(
+            CONTINUATION.format(run_id="prev"), json=_start("echo"), headers=_claiming_headers()
+        )
+
+    assert response.status_code == 200
+    frames = _frames(response.text)
+    assert [item["type"] for _, item in frames][-1] == "finished"
+    new_run = frames[0][1]["run_id"]
+    assert isinstance(new_run, str)
+    started = trace.of(RunId(new_run))[0]
+    assert isinstance(started, RunStarted)
+    assert started.principal == Principal(f"{ISSUER}|kim")
+    assert started.taken_over_principal == _ANON_ALICE
+    assert trace.of(RunId("prev")) == before
+
+
+@pytest.mark.parametrize(
+    "headers",
+    [
+        pytest.param(_claiming_headers({"login_verified": True}), id="표시만"),
+        pytest.param(_claiming_headers({"anonymous_sub": "anon-1"}), id="익명만-표시-없음"),
+        pytest.param(
+            _claiming_headers({**_CLAIMS, "login_verified": False}), id="익명만-표시-거짓"
+        ),
+        pytest.param(_claiming_headers({**_CLAIMS, "anonymous_sub": "anon-2"}), id="다른-익명"),
+        # 발급자가 다른 사이트는 같은 sub 를 적어도 그 발급자의 주체만 가리킨다
+        pytest.param(_claiming_headers(issuer=OTHER_ISSUER, key=OTHER_KEY), id="다른-발급자"),
+    ],
+)
+async def test_넘겨받을_수_없는_토큰의_이어_가기는_없는_실행과_같은_404다(
+    headers: dict[str, str],
+) -> None:
+    trace = FakeTrace()
+    _finished_own(trace, "prev", _ANON_ALICE)
+    before = list(trace.events)
+
+    async with _serving(_app(trace=trace)) as client:
+        response = await client.post(
+            CONTINUATION.format(run_id="prev"), json=_start("echo"), headers=headers
+        )
+
+    assert response.status_code == 404
+    assert response.json()["message"] == NOT_FOUND_MESSAGE
+    assert trace.events == before
+
+
+async def test_멈춘_익명_실행은_넘겨받기_토큰으로_구독하거나_결정할_수_없다() -> None:
+    async with _serving(_app()) as client:
+        run_id = await _paused_run(client, "anon-1")
+        subscribed = await client.get(
+            SUBSCRIPTION.format(run_id=run_id), headers=_claiming_headers()
+        )
+        decided = await client.post(_decide_path(run_id), json=APPROVE, headers=_claiming_headers())
+        own = await client.post(_decide_path(run_id), json=APPROVE, headers=_as("anon-1"))
+
+    for response in (subscribed, decided):
+        assert response.status_code == 404
+        assert response.json()["message"] == NOT_FOUND_MESSAGE
+    assert own.status_code == 200
+
+
+async def test_멈춘_익명_실행의_이어_가기는_넘겨받을_수_있는_토큰이면_409다() -> None:
+    """주체 판정을 지난 뒤 끝남에서 막힌다. 판정의 차례(없다, 깨졌다, 다른 주체다, 끝나지
+    않았다)는 그대로라 표시 없는 사람에게는 404 다."""
+    async with _serving(_app()) as client:
+        run_id = await _paused_run(client, "anon-1")
+        claimed = await client.post(
+            CONTINUATION.format(run_id=run_id), json=_start("echo"), headers=_claiming_headers()
+        )
+        unclaimed = await client.post(
+            CONTINUATION.format(run_id=run_id),
+            json=_start("echo"),
+            headers=_claiming_headers({"login_verified": True}),
+        )
+
+    assert claimed.status_code == 409
+    assert "paused" in claimed.json()["message"]
+    assert unclaimed.status_code == 404
+
+
+async def test_시간당_실행_수는_로그인하면_그_사람의_몫으로_새로_센다() -> None:
+    """익명 주체가 상한을 다 썼어도 로그인한 사람의 이어 가기는 선다. 두 주체의 몫을 합치지
+    않는다(ADR 0060)."""
+    limits = SiteLimits(hourly_runs_per_principal=1)
+
+    async with _serving(_app(sites=_site(limits=limits))) as client:
+        first = await client.post(START, json=_start("echo"), headers=_as("anon-1"))
+        run_id = _frames(first.text)[0][1]["run_id"]
+        assert isinstance(run_id, str)
+        again = await client.post(START, json=_start("echo"), headers=_as("anon-1"))
+        continued = await client.post(
+            CONTINUATION.format(run_id=run_id), json=_start("echo"), headers=_claiming_headers()
+        )
+
+    assert again.status_code == 429
+    assert continued.status_code == 200
