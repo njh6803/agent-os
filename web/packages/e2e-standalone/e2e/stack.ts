@@ -34,6 +34,7 @@ import {
   siteKey,
   writeEchoAgent,
 } from "@agent-os/e2e-stack";
+import { COOKIE_LIFETIME_DAYS, initialNoticeFull } from "@agent-os/portal-policy";
 import { Compose, repositoryName, succeed } from "./docker.ts";
 import {
   ACCOUNT_NAME_ENV,
@@ -57,7 +58,6 @@ import {
   VERSION_OUT_ENV,
 } from "./env.ts";
 import {
-  DEFAULT_NOTICE_FULL,
   fillEnv,
   portalConfigToml,
   REGISTER_SITES_SCRIPT,
@@ -212,7 +212,12 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
       "widget-admin",
       ["python", "-c", REGISTER_SITES_SCRIPT],
       MINUTE_MS,
-      registerSitesInput(ACCOUNT_NAME, accountPassword, [PREVIEW, CALC], DEFAULT_NOTICE_FULL),
+      registerSitesInput(
+        ACCOUNT_NAME,
+        accountPassword,
+        [PREVIEW, CALC],
+        initialNoticeFull(COOKIE_LIFETIME_DAYS),
+      ),
     );
 
     publish(PROJECT_ENV, project);
