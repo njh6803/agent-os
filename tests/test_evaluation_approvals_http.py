@@ -422,6 +422,26 @@ async def test_평가할_에이전트의_연결과_승인할_수_있는_도구�
     ]
 
 
+async def test_로그인_요구만_적힌_도구는_평가에서_묻는_도구라_목록에_든다(
+    opened: tuple[Rig, AsyncClient],
+) -> None:
+    rig, client = opened
+    _rules(
+        rig,
+        "[agents.assistant]\n"
+        'require_login = ["doc-search:get_document", "doc-search:search"]\n'
+        'allow = ["doc-search:search"]\n',
+    )
+
+    response = await client.get("/evaluation-agents/assistant")
+
+    assert response.status_code == 200, response.text
+    assert [
+        (one["server"], one["tool"], one["blocked"], one["written_in"])
+        for one in response.json()["tools"]
+    ] == [("doc-search", "get_document", False, ["rules"])]
+
+
 async def test_없는_에이전트의_도구_목록은_404이고_이름의_꼴이_틀리면_422다(
     opened: tuple[Rig, AsyncClient],
 ) -> None:

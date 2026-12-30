@@ -32,7 +32,7 @@ from agent_os.core.ports import (
     TraceStore,
     UnknownEvent,
 )
-from agent_os.core.run import Approve, Decision, Deny, resume, run
+from agent_os.core.run import Approve, Decision, Deny, NoLoginCheck, resume, run
 from agent_os.evaluation.approvals import ApprovedTool, approved_tools_of
 from agent_os.evaluation.checks import check_phrases, check_tools
 from agent_os.evaluation.content import EvaluationItem, EvaluationSetSettings, replace_unstorable
@@ -394,6 +394,7 @@ class Worker:
             request,
             self._principal,
             requesting_account=account,
+            login=NoLoginCheck(),
             timeout_seconds=self._run_timeout_seconds,
             default_model=model,
             plugins=self._plugins,
@@ -420,6 +421,7 @@ class Worker:
                 _decision(paused, approved),
                 self._principal,
                 deciding_account=account,
+                login=NoLoginCheck(),
                 timeout_seconds=self._run_timeout_seconds,
                 default_model=model,
                 plugins=self._plugins,

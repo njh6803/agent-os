@@ -15,7 +15,7 @@ from pydantic import JsonValue, TypeAdapter
 
 from agent_os.core.ports import Rules
 from agent_os.core.rules import applied_rule
-from agent_os.sdk import PluginManifest, PluginName
+from agent_os.sdk import AppliedRule, PluginManifest, PluginName
 
 # 도구 이름이 적힌 곳. 규칙 파일의 ask나 deny 줄이거나, 에이전트 매니페스트의
 # `requires_approval`이다
@@ -54,15 +54,18 @@ def stored_tools(chosen: tuple[ApprovedTool, ...]) -> JsonValue:
 def approvable_tools(rules: Rules, agent: PluginManifest) -> tuple[ApprovableTool, ...]:
     """그 에이전트의 실행이 멈추거나 막히게 하는 도구 가운데 이름이 적힌 것. 연결의 차례, 도구
     이름의 차례다. 이름에 `*`가 든 규칙은 멈춘 실행에 남는 진짜 이름과 같아지지 않아 넣지 않고, 서버
-    이름이 없는 줄은 연결마다 한 줄씩이다."""
+    이름이 없는 줄은 연결마다 한 줄씩이다. 평가의 실행은 로그인 요구를 따지지 않아, `require_login`
+    줄의 도구는 `allow`가 풀지 않으면 묻는 도구라 함께 든다."""
     found: dict[tuple[PluginName, str], set[WrittenIn]] = {}
     own = rules.agents.get(agent.name)
     for table in (rules.common,) if own is None else (rules.common, own):
-        for rule in table.ask | table.deny:
+        for rule in table.ask | table.deny | table.require_login:
             if rule.tool is None or "*" in rule.tool:
                 continue
             for server in agent.mcp:
-                if rule.server is None or rule.server == server:
+                if rule.server is not None and rule.server != server:
+                    continue
+                if _applied(rules, agent, server, rule.tool) != "allow":
                     found.setdefault((server, rule.tool), set()).add("rules")
     for tool in agent.requires_approval:
         if "*" in tool:
@@ -74,19 +77,21 @@ def approvable_tools(rules: Rules, agent: PluginManifest) -> tuple[ApprovableToo
         ApprovableTool(
             server=server,
             tool=tool,
-            blocked=_blocked(rules, agent, server, tool),
+            blocked=_applied(rules, agent, server, tool) == "deny",
             written_in=tuple(sorted(found[(server, tool)])),
         )
         for server, tool in sorted(found, key=lambda pair: (order[pair[0]], pair[1]))
     )
 
 
-def _blocked(rules: Rules, agent: PluginManifest, server: PluginName, tool: str) -> bool:
-    applied = applied_rule(
+def _applied(rules: Rules, agent: PluginManifest, server: PluginName, tool: str) -> AppliedRule:
+    """평가의 실행에서 그 도구에 적용되는 규칙."""
+    return applied_rule(
         rules,
         agent=agent.name,
         server=server,
         tool=tool,
         requires_approval=tool in agent.requires_approval,
+        # 평가의 실행은 로그인 요구를 따지지 않는다(worker 가 `NoLoginCheck` 를 넘긴다)
+        login_unverified=False,
     )
-    return applied == "deny"
