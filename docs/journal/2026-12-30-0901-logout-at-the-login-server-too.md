@@ -125,3 +125,25 @@ CodeRabbit CLI가 이 컨테이너에 없어(`which coderabbit`이 아무것도 
 
 - 변이 전체 실행을 커밋 전에 띄웠다가 도구의 알림과 Stop 훅(커밋하지 않은 변경)을 받고 멈춘 뒤 커밋하고 다시 돌렸다(대기열 359의 알림이 났다).
 - 훅이 막은 것: 작업 폴더를 옮기는 `cd`, 40줄 넘는 heredoc, dev에 뒤처진 채 푸시. 파이프 뒤의 판정 명령은 알림을 받았다.
+
+## 이어받은 세션 (봇 회차, 병합)
+
+사람이 직접 친 프롬프트는 시작 때 없었다. 첫 메시지는 앞 세션이 보낸 지시문이다.
+
+> 다음 작업: .scratch/portal-login/issues/08-logout-at-the-login-server-too.md. 로그인 서버에서도 함께 로그아웃. PR #850을 열었고 봇 리뷰와 병합이 남았다
+> 다음 단계: PR 반영·병합
+> 어디서: 새 세션. (git fetch, switch, merge --ff-only 를 차례로 치는 문장)
+> 시작 프롬프트: /implement .scratch/portal-login/issues/08-logout-at-the-login-server-too.md
+> 브랜치: feature/08-logout-at-the-login-server-too
+> 모델: Sonnet 5.6 / high. 2의 잇는 지시문
+> 읽을 것: docs/journal/2026-12-30-0901-logout-at-the-login-server-too.md의 "인계 (PR 연 뒤)"
+> 이어받을 상태: 인계: PR 연 뒤. next-session merge.md 2(봇 회차)부터 한다.
+> 확인할 선행 조건: 없음
+> 이번 요청 범위: PR과 병합까지. 병합은 사용자에게 먼저 묻는다
+
+- `claude-review` 첫 회차: 지적은 Nit 하나(`oidc.ts` 머리 주석의 겹친 괄호)였고 고쳤다. 세 변이 파일의 `--check`와 `pnpm -C web lint`·`format`·`typecheck`가 통과했다(실행).
+- 그 주석을 고치자 계기 훅이 디자인 시스템 웹 편집 확인을 알렸다. 스킬을 불러 읽었고 확인 절차는 돌리지 않았다. 고친 것은 서버 파일의 주석이고, 화면 코드를 더 고치지 않으며, 같은 브랜치의 앞 세션이 `clean`으로 판정했다(위 "디자인 시스템 웹 편집 확인" 절). 화면 코드를 고칠 일이 생기면 그 전에 돌린다.
+
+### 회고 때 셀 것 (봇 회차 세션의 것)
+
+- 웹 편집 확인의 계기 훅이 `web/apps/portal/server`의 주석 수정에도 떴다.
