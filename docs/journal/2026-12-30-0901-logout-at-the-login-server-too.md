@@ -170,7 +170,7 @@ CodeRabbit CLI가 이 컨테이너에 없어(`which coderabbit`이 아무것도 
 |---|---|---|
 | 웹 편집 훅이 서버 파일의 주석 수정에도 알린다 | 넘김, 사용자 승인 | 훅을 좁히는 것. 새 항목 `web-edit-hook-flags-server-comment`(만료한 `web-edit-hook-skips-server-code`의 4회차) |
 | `wait_ci.py`가 건너뜀 상태보다 먼저 온 요청을 못 알아본다 | 승인(고침) | `wait-ci-request-comment-before-skip-check-run` 3회차. 제품 PR의 범위라 여기서 고치지 않는다 |
-| 셀프 리뷰를 반영하며 새로 쓴 주석 둘이 코드·시험과 어긋났고 PR 직전 리뷰가 잡았다 | 승인(회차) | `0347` 12회차 |
+| 셀프 리뷰를 반영하며 새로 쓴 주석 둘이 코드·시험과 어긋났고 PR 직전 리뷰가 잡았다 | 승인(회차) | `0347` 13회차 |
 | 클라우드에서 `gh pr` 대신 `gh api` 명령을 새로 지었다 | 승인(회차) | `skills-call-gh-pr-blocked-in-cloud` 14회차 |
 | 클라우드의 도커 빌드에 프록시 인증서를 손으로 더했다 | 승인(회차) | `standalone-e2e-cloud-build-needs-proxy-ca` 2회차 |
 | 클라우드의 아티팩트 도구 이름이 스킬과 다르다 | 승인(회차) | `sync-skill-lacks-cloud-artifact-tools` 4회차 |
@@ -187,3 +187,12 @@ CodeRabbit CLI가 이 컨테이너에 없어(`which coderabbit`이 아무것도 
 - portal-login에 남은 티켓은 07과 09다. 07은 PR #853이 열려 있다(`gh api`로 본 시점 2026-12-30). 09는 07과 08이 `Blocked by`라 07이 병합되면 풀린다.
 - 이 세션은 09를 열지 않는다. 병합 순간에 #853이 이미 병합됐으면 그때 다시 정한다.
 - 넘긴 봇 지적은 없다. PR #850은 CodeRabbit 리뷰 없이 병합한다(위 사용자 답).
+
+## 인계 (회고 커밋 뒤)
+
+이 세션의 제목은 `feature/08-logout-at-the-login-server-too`다. 회고 커밋(`0129d125`) 뒤에 세션 컨텍스트가 인계 문턱을 넘었다는 계기를 받아 넘긴다(계기 문장의 값 299,269 토큰).
+
+- 그 뒤 `origin/dev`(PR #852)를 합쳤고 `.scratch/retro-queue/0347.md` 하나가 충돌했다. 두 쪽이 모두 "12회차"를 더해, 둘 다 살리고 이 티켓의 것을 13회차로 고쳤다. 위 회고 표의 수도 고쳤다.
+- 남은 단계: `next-session` `merge.md` 2(봇 회차)부터. 그 뒤 병합(`merge.md` 5)과 뒷정리, 다음 작업 정하기.
+- 병합은 사용자에게 먼저 묻는다. 이 세션에서 사용자가 "기록 올리고 병합"을 골랐지만(위 "선택 화면의 답") 새 세션의 승인이 아니다. CodeRabbit 리뷰 없이 병합할지도 함께 다시 묻는다.
+- 답을 기다리는 질문은 없다. 사용자의 PC에는 붙어 있지 않았다. 이어서 쓸 스크래치패드 파일은 없다.
