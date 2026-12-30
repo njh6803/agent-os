@@ -2,6 +2,8 @@
 
 플러그인 기반 에이전트 런타임. an agent OS.
 
+미리 허락을 받지 않고는 쓸 수 없다. 막지 않는 것 둘과 함께 [LICENSE](LICENSE)에 적었다.
+
 규칙은 [docs/constitution/](docs/constitution/README.md), 용어는 [CONTEXT.md](CONTEXT.md), 결정은 [docs/adr/](docs/adr/), 진행 기록은 [docs/journal/](docs/journal/), 전체 계획은 [.scratch/plan.md](.scratch/plan.md)(기능 계획에서 도구가 만든 생성 파일).
 
 ```bash

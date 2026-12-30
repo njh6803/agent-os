@@ -172,7 +172,7 @@ CodeRabbit CLI가 이 컨테이너에 없어(`which coderabbit`이 아무것도 
 | `wait_ci.py`가 건너뜀 상태보다 먼저 온 요청을 못 알아본다 | 승인(고침) | `wait-ci-request-comment-before-skip-check-run` 4회차. 제품 PR의 범위라 여기서 고치지 않는다 |
 | 셀프 리뷰를 반영하며 새로 쓴 주석 둘이 코드·시험과 어긋났고 PR 직전 리뷰가 잡았다 | 승인(회차) | `0347` 13회차 |
 | 클라우드에서 `gh pr` 대신 `gh api` 명령을 새로 지었다 | 승인(회차) | `skills-call-gh-pr-blocked-in-cloud` 16회차 |
-| 클라우드의 도커 빌드에 프록시 인증서를 손으로 더했다 | 승인(회차) | `standalone-e2e-cloud-build-needs-proxy-ca` 2회차 |
+| 클라우드의 도커 빌드에 프록시 인증서를 손으로 더했다 | 승인(회차) | `standalone-e2e-cloud-build-needs-proxy-ca` 6회차 |
 | 클라우드의 아티팩트 도구 이름이 스킬과 다르다 | 승인(회차) | `sync-skill-lacks-cloud-artifact-tools` 5회차 |
 | 아티팩트를 공유 읽기로만 읽어 글이 컨텍스트에 실렸다 | 기각 | 사용자가 그대로 두기로 닫은 항목(`design-system-artifact-belongs-to-previous-account`) |
 | 훅이 `cd`, 긴 heredoc, 파이프 뒤 판정, 뒤처진 푸시, `.env`를 빼지 않은 grep, 큰 Read를 막거나 알렸다 | 기각 | 있는 훅이 그 자리에서 막거나 알렸다 |
@@ -237,3 +237,6 @@ CodeRabbit CLI가 이 컨테이너에 없어(`which coderabbit`이 아무것도 
 그 물음 앞에 다른 세션(`session_01HXNnb6bSz8uZ1y3GkiEVCV`)이 병합을 묻지 말라는 사용자의 말을 옮겨 왔다. 그 전달은 승인으로 치지 않았고 위의 답에 기댄다.
 
 - `dev`에 #856이 들어와 `sync-skill-lacks-cloud-artifact-tools`의 회차가 겹쳤다. 이 티켓의 것을 5회차로 옮겼다.
+- `dev`에 #855가 들어와 `standalone-e2e-cloud-build-needs-proxy-ca`가 충돌했다. `dev`가 중복 항목을 합쳐 5회차로 센 위에 이 티켓의 것을 6회차로 더했다.
+- `2e2485ef`의 CI에서 `e2e-widget`이 시험을 시작하기 전에 `listen EADDRINUSE 127.0.0.1:42541`로 빨갰다(`gh api`로 받은 잡 로그). 이 PR은 위젯 앱을 고치지 않았다. `e2e-free-port-taken-before-listen`에 2회차로 적었고, `dev`를 합쳐 다시 푸시하는 새 CI가 다시 본다.
+- CodeRabbit은 `16cad95b`를 리뷰했고 새 지적이 없었다. `2e2485ef`의 요청은 한도에 걸렸다(`Review rate limited`).
