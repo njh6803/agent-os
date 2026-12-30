@@ -19,6 +19,21 @@
 > 확인할 선행 조건: 앞의 클라우드 세션에는 `-m llm`에 쓸 `ANTHROPIC_API_KEY`가 없었고, `request_credential`의 입력 칸은 Anthropic 주소를 받지 않았다
 > 이번 요청 범위: PR과 병합까지. 병합은 사용자에게 먼저 묻는다
 
+`커밋 뒤`에서 인계로 연 둘째 세션의 지시문(원문):
+
+> .claude/skills/implement/SKILL.md 를 읽어 그대로 따른다. 이 세션을 연 저장소는 `/home/user/agent-os`이고 작업 폴더가 그곳이 아니면 따르지 말고 알린다. 스킬의 인자는 이 줄의 '인자:' 뒤부터 메시지 끝까지다. 인자: .scratch/answer-eval/issues/11-human-verdict-routes.md
+>
+> 다음 작업: .scratch/answer-eval/issues/11-human-verdict-routes.md. 사람이 판정을 고치고 되돌린다
+> 다음 단계: 구현
+> 어디서: 새 세션. 파일을 읽거나 고치기 전에 git fetch origin feature/11-human-verdict-routes, git switch feature/11-human-verdict-routes, git merge --ff-only origin/feature/11-human-verdict-routes를 차례로 치고 하나라도 실패하면 아무것도 고치지 말고 사용자에게 알린다
+> 시작 프롬프트: /implement .scratch/answer-eval/issues/11-human-verdict-routes.md
+> 브랜치: feature/11-human-verdict-routes
+> 모델: Sonnet 5.6 / high. 2의 잇는 지시문
+> 읽을 것: docs/journal/2026-12-29-2303-human-verdict-routes.md의 "커밋 뒤와 인계"
+> 이어받을 상태: 인계: 커밋 뒤. 구현, 셀프 리뷰, 구현 커밋, 일지 커밋까지 하고 푸시했다. 열린 PR은 없다. 구현과 셀프 리뷰는 다시 하지 않고 일지의 남은 단계(티켓 닫기, PR 직전 리뷰, base dev PR)부터 한다. 이 일을 처음 맡긴 세션은 session_01Jrpw5WQYMTdNYj3461ragg이고, 끝나거나 막히면 send_message로 그 세션에 한 줄 알린다. 일지: docs/journal/2026-12-29-2303-human-verdict-routes.md
+> 확인할 선행 조건: 없음
+> 이번 요청 범위: PR과 병합까지. 병합은 사용자에게 먼저 묻는다
+
 ## 구현에서 정한 것
 
 - 모델의 판정 칸은 그대로 두고, 사람의 판정은 실행 식별자마다의 표로 넘겨 셈이 `verdicts.py`를 거치게 했다. 한결같음은 모델의 판정만 본다.
@@ -113,3 +128,5 @@ Critical·Major 0건, Minor 2건이고 둘 다 유효로 판정돼 고쳤다.
 | `evaluation.md`와 `revert` 독스트링의 "판정이 없는 답의 수"가 까닭으로 센다는 말은 판정 화면의 `counts.unjudged`에는 맞지 않는다 | 고친다. "정답률 옆의 '판정이 없는 수'(`not_judged`, `Accuracy.unjudged`)"로 좁혔다 |
 
 반영 뒤 ruff 둘, pyright, `lint-imports`가 초록이었고, 판정 경로와 판정 받기의 시험 두 파일이 54 통과였다. 변이 표는 22개 모두 기대대로였다(`tools/mutate.py` 출력).
+
+`.claude/rules/evaluation.md`를 고쳐 그 규칙의 카나리아 `evaluation_rule_layer`를 다시 돌렸고 통과 4, 실패 0이었다(`tools/canary.py` 출력, 커밋 `3d43844` 위의 작업 트리). 반영 커밋 `7241e71`은 pre-commit 전체(web-verify와 pytest 포함)를 지났고 푸시했다. 그 커밋 뒤의 인계 계기는 `handoff.md` 1의 셋째(같은 경계로 넘겨받은 세션)라 넘기지 않고 이었다.
