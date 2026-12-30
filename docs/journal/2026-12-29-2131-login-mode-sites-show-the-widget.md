@@ -120,3 +120,27 @@ Critical·Major 없음. 문서화된 표준의 강한 위반도 없다. 아래�
 /implement .scratch/portal-login/issues/06-login-mode-sites-show-the-widget.md
 브랜치 feature/06-login-mode-sites-show-the-widget 를 이어받는다. 파일을 읽거나 고치기 전에 git fetch origin feature/06-login-mode-sites-show-the-widget, git switch feature/06-login-mode-sites-show-the-widget, git merge --ff-only origin/feature/06-login-mode-sites-show-the-widget 를 차례로 친다. 먼저 docs/journal/2026-12-29-2131-login-mode-sites-show-the-widget.md 의 "남은 것 (다음 세션)" 절을 읽고 거기부터 잇는다. PR과 병합까지이고 병합은 사용자에게 먼저 묻는다.
 ```
+
+## 마지막 고침의 셀프 리뷰 (2026-12-30, 이어받은 세션)
+
+### 받은 말
+
+사람이 직접 친 프롬프트는 이 세션에 없었다. 첫 메시지는 앞 세션이 보낸 지시문이고(시작 프롬프트 `/implement`, 이번 요청 범위 "PR과 병합까지. 병합은 사용자에게 먼저 묻는다"), 그 글은 마지막 고침의 셀프 리뷰부터 하라고 했다.
+
+### 범위와 결과
+
+`git diff 4aec7d1 1f6870b` (파일 4, 커밋 1, 미추적 0). 명세 축과 표준 축 모두 Critical·Major 없음.
+
+- 고침: `portal.css` 머리의 칠하는 것 목록이 닫힌 목록이라 들르는 페이지가 빠졌다. 일반 문장으로 바꿨다. 새 문장은 "이 파일은 위젯 테스트 페이지 서버가 내는 페이지들을 칠한다."와 "로그인과 로그아웃의 새 창에 서는 페이지도 들어오는 문의 틀과 알림을 쓴다."다.
+- 고침: `portal.ts`의 "그 누름이 사라진다"를 "그 누름이 사라질 수 있다"로 좁혔다(단추의 위쪽 끝을 누르면 떼는 자리에도 단추가 남을 수 있다). "누를 때"는 "클릭하거나 키를 누를 때"로, 독스트링의 "눌렀거나"는 "클릭했거나"로 바꿨다.
+- 고침: 티켓 06에 `click`으로 바꾼 일을 적었다. `pilot-portal` 명세의 `pointerdown`은 끝난 기능의 기록이라 두었다.
+- 남김: 오른쪽·가운데 클릭, 비활성 단추, 터치 스크롤은 이제 정보 글을 거두지 않는다(명세 축이 Chromium 탐침으로 본 것과 표준에서 읽은 것). 글이 다음 클릭이나 키 입력까지 남을 뿐이라 두었다.
+- 남김: `.pp-login` 클래스 이름은 티켓이 남기라고 정했다.
+
+### 돌린 것
+
+- `origin/dev`(`f91542e`까지)를 합쳤다. 충돌은 없었고 `tools/sibling_overlap.py`가 겹침 없음이라고 했다.
+- 위젯 관리 화면 e2e: 13개 통과(실행, `dev`를 합친 판. 위 주석 고침 전).
+- 단독 배포 e2e는 다시 돌리지 않았다. 통과한 `ca111ff` 뒤로 `deploy/`에서 바뀐 것은 `dev`가 들여온 `evaluation-sets/`뿐이고 `e2e-stack`은 바뀌지 않았다(`git diff --stat`, 손으로 봤다).
+- 주석 고침 뒤 `pnpm -C web lint`, `format`, `typecheck`, 위젯 테스트 페이지의 Vitest 562개 통과(실행).
+- `/sync-design-system 확인`: 판정 `clean`, 결정 `continue`(실행). 이 계정에서는 디자인 시스템 아티팩트가 다른 조직의 것이라 `read_file`이 거부해 `read_shared_artifact`로 읽었고, 그 출력은 파일이 아니라 글로 와서 이 세션의 기록 파일에서 스크립트로 꺼냈다. 18개 파일의 크기가 도구가 알려 준 값과 같았다(손으로 봤다).
