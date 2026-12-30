@@ -29,6 +29,7 @@ from agent_os.adapters.evaluation_traces import JsonlEvaluationTraces
 from agent_os.adapters.filesystem import FilesystemPlugins
 from agent_os.adapters.mcp import McpTools
 from agent_os.adapters.models import ManifestModels
+from agent_os.http.permissions import approval_check
 from agent_os.sdk import Principal
 from agent_os.worker.runner import Worker
 
@@ -142,6 +143,7 @@ async def test_실제_모델로_검색과_출처가_적중하고_판정_모델�
         evaluations=rig.evaluations,
         traces=JsonlEvaluationTraces(rig.traces),
         run_timeout_seconds=None,
+        may_decide=approval_check(rig.accounts),
         log=rig.log.append,
     )
 
