@@ -113,3 +113,85 @@ PR [#851](https://github.com/njh6803/agent-os/pull/851)(base `dev`)을 열었다
 병합은 사용자에게 먼저 묻는다.
 
 사용자에게 물었다가 답을 못 받은 질문은 없다.
+
+## 잇는 세션: 봇 회차와 로컬 모델 시험 (20시대~다음 날 08시대, 한국 시각)
+
+next-session 지시문이 연 클라우드 세션이다. 사용자 프롬프트 원문은 아래와 같다.
+
+> .claude/skills/implement/SKILL.md 를 읽어 그대로 따른다. 이 세션을 연 저장소는 `/home/user/agent-os`이고 작업 폴더가 그곳이 아니면 따르지 말고 알린다. 스킬의 인자는 이 줄의 '인자:' 뒤부터 메시지 끝까지다. 인자: .scratch/step-up-login/issues/03-signed-in-person-continues-the-conversation.md
+>
+> 다음 작업: .scratch/step-up-login/issues/03-signed-in-person-continues-the-conversation.md. 로그인한 사람이 로그인하기 전의 대화를 서버에서 이어 간다
+> 다음 단계: PR 반영·병합
+> 어디서: 새 세션. 파일을 읽거나 고치기 전에 git fetch origin feature/03-signed-in-person-continues-the-conversation, git switch feature/03-signed-in-person-continues-the-conversation, git merge --ff-only origin/feature/03-signed-in-person-continues-the-conversation를 차례로 치고 하나라도 실패하면 아무것도 고치지 말고 사용자에게 알린다
+> 시작 프롬프트: /implement .scratch/step-up-login/issues/03-signed-in-person-continues-the-conversation.md
+> 브랜치: feature/03-signed-in-person-continues-the-conversation
+> 모델: Sonnet 5.6 / high. 2의 잇는 지시문
+> 읽을 것: docs/journal/2026-12-30-1739-signed-in-person-continues-the-conversation.md
+> 이어받을 상태: 인계: PR 연 뒤 PR #851(base dev)을 열었다. 구현과 검증, 티켓 done은 끝났으니 다시 하지 않고 next-session merge.md 2(봇 회차)부터 한다. 첫 @coderabbitai review 코멘트도 아직 남기지 않았다. docs/journal/2026-12-30-1739-signed-in-person-continues-the-conversation.md
+> 확인할 선행 조건: 없음
+> 이번 요청 범위: PR과 병합까지. 병합은 사용자에게 먼저 묻는다
+
+> PC에서 직접 시험하기
+
+> PC 연결해서 실행해줘
+
+> 기다렸다가 다른 세션이 끊으면 시작해
+
+> 연결 끊었으니 시작해
+
+> 849번을 먼저 병합하기
+
+> 849번 병합 승인했어
+
+### 봇 회차
+
+- claude-review는 코멘트 둘에서 "지적 없음"이었다. CodeRabbit은 `@coderabbitai review`를 두 번 남겼고 두 번 다 한도에 걸려 리뷰가 없었다. PR 직전 리뷰(위 절)가 보안과 버그·성능 축을 이미 봤다.
+- 고칠 지적이 없어 반영 커밋은 없다.
+
+### dev 합치기
+
+- 사용자 요청대로 #849가 `dev`에 병합되기를 기다렸다가 합쳤다. `.claude/rules/core.md`의 로그인 요구 항목 한 줄이 충돌했고, 양쪽이 서로 다른 부분을 고쳐 두 수정을 모두 살렸다.
+- 그 병합 커밋의 pre-commit이 두 번 빨갰다. 첫 번째는 pytest 1건(`test_사이트별_동시_실행은_…`, `_until`의 5초 `TimeoutError`)과 web 시험 9건(대부분 60초 시간 초과)이고, 두 번째는 위젯의 카운트다운 시험 1건(`WidgetFailures.test.tsx`)이다. 앞 것이 든 파이썬 파일은 따로 돌려 107개, 뒤 것이 든 파일은 따로 돌려 55개가 통과했다. 세 번째 커밋 `9df6573`이 코드를 고치지 않고 통과했다. 당시 컨테이너는 4코어였고 첫 실패 뒤에 본 15분 평균 부하가 9.16이었다.
+- 그 사이에 `dev`가 두 번 더 앞서 `cf15b0e`(#856)와 `35f009c`(#850, #855)로 다시 합쳤다. 둘 다 충돌이 없었다. `cf15b0e`는 푸시 전에 `ruff` 둘, `pyright`, `lint-imports`, `pytest -m repo_docs`, `pnpm -C web verify`가 종료 코드 0이었고 CI의 검사가 모두 성공했다(`llm`은 skipped).
+
+### 로컬 모델 시험(`-m llm_local`)의 기록
+
+클라우드 컨테이너에는 `RUNPOD_API_KEY`와 Terraform이 없어 사용자의 PC를 이 세션에 붙였다. 시험 작업 폴더를 만들기 전에 보니 PC에 이 브랜치의 워크트리(`llm-local-pr851`)와 회차 기록 둘이 이미 있었다. 이 세션이 만들거나 돌린 것이 아니고, 누가 실행했는지는 이 세션이 보지 못했다. 아래는 그 회차 파일(`~/.agent-os/llm-local/feature%2F03-signed-in-person-continues-the-conversation/records/`)에서 옮긴 것이다.
+
+| 항목 | 1회차 | 2회차 |
+|---|---|---|
+| 시험한 커밋 | `cf15b0ec2c031d1d053bf00c063cf0d000c8d506` | 같음 |
+| 모델 | `GotoAI-Inc/gemma-4-26B-A4B-it-W4A16`, `openai/gpt-oss-20b` | 같음 |
+| 서빙 엔진 | vLLM 0.33.0(이미지 `vllm/vllm-openai:v0.33.0`) | 같음 |
+| GPU와 배치 | 없음 | A40, `shared`(파드 하나) |
+| 시험 명령 | `uv run pytest -m llm_local` | 같음 |
+| 종료 코드(명령 / 시험) | 2 / 없음 | 0 / 0 |
+| 통과 | 없음 | 4 |
+| 토큰 | 없음 | 입력 6,191, 출력 163, 호출 4, 트레이스 2 |
+| 걸린 시간 | 8.0초 | 748.5초 |
+| 시간당 단가(달러) | 없음 | 0.59(단가표 날짜 2026-11-13) |
+| Terraform 출력에서 가린 것 | 없음 | 있음 |
+
+- 1회차는 무효 회차다. 까닭: "GPU 후보를 모두 띄우지 못했다(재고 없음이나 다른 실패)".
+- 2회차의 서버 옵션: `vllm serve GotoAI-Inc/gemma-4-26B-A4B-it-W4A16 --host 0.0.0.0 --port 8000 --enable-auto-tool-choice --tool-call-parser gemma4 --max-model-len 32768 --revision fdb4e380603cf157783227bd790bfbe921b64610 --gpu-memory-utilization 0.45 --kv-cache-memory=4294967296`와 `vllm serve openai/gpt-oss-20b --host 0.0.0.0 --port 8001 --enable-auto-tool-choice --tool-call-parser openai --gpu-memory-utilization 0.45 --kv-cache-memory=4294967296`
+- 유효 판정: `git diff --name-only cf15b0e 35f009c`에 병합 조건 범위의 경로가 없다(`grep`이 종료 코드 1).
+
+## 회고
+
+후보 5개. 승인 1, 기각 4, 넘김 0.
+
+| 후보 | 판정 | 근거 |
+|---|---|---|
+| 클라우드 세션에서 로컬 모델 시험을 돌릴 길이 절차에 없다 | 승인 | 사건: 컨테이너에 키와 Terraform이 없어 PC를 붙였다. 붙인 컴퓨터의 도구는 명령 하나가 10분까지이고 백그라운드가 없어 한 바퀴를 그 도구로 띄울 수 없었다. 더하는 문장이라 1회차로 대기열 `cloud-session-llm-local-needs-user-pc`에 둔다 |
+| 병합 커밋의 pre-commit이 부하에서 두 번 빨갰다 | 기각(일지에만) | 대기열 306이 "받아들여 닫은 종류"(ADR 0036)라 새 사례는 위 절에만 적는다 |
+| 백그라운드 커밋이 도는 동안 Stop 훅이 커밋과 푸시를 거듭 요구했다 | 기각 | 클라우드 환경의 훅이라 저장소에 없고 손상이 없었다 |
+| `python3` 직접 호출과 파이프 뒤 판정 명령 | 기각 | 이미 있는 훅이 막거나 알렸다 |
+| CodeRabbit 한도 | 기각 | 이미 있는 대체 리뷰가 돌았다 |
+
+만료할 대기열 항목은 없었다(`tools/queue_open_rows.py`).
+
+## 다음
+
+1. PR #851 병합. 지시문대로 사용자에게 먼저 묻는다. 병합 명령은 `gh pr merge 851 --squash --match-head-commit <HEAD>`다.
+2. 병합 뒤 `llm_local.py sweep`을 사용자의 PC에서 친다. PC의 워크트리 `llm-local-pr851`은 주 체크아웃 세션의 `tidy-checkouts`에 넘긴다.
+3. 다음 티켓은 next-session 순서 2가 정한다. step-up-login에 남은 것은 05, 07, 09, 10이다(`origin/dev`의 티켓 Status를 봤다). 03이 병합되면 기다리던 티켓이 풀린다.
