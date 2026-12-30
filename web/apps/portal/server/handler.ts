@@ -65,7 +65,7 @@ export interface PortalRequest {
   /** 소문자 이름의 요청 헤더. 같은 이름이 여럿이면 `node:http` 가 이은 한 글이다(`cookie` 는 `; ` 로 잇는다). */
   readonly headers: Readonly<Record<string, string>>;
   readonly cookies: readonly Cookie[];
-  /** 요청 본문의 글. 본문을 읽는 끝점(위젯 관리 서버가 부르는 안쪽 길들)만 쓰고, 없으면 빈 글이다. */
+  /** 요청 본문의 글. 본문을 읽는 끝점(토큰 끝점과 위젯 관리 서버가 부르는 안쪽 길들)만 쓰고, 없으면 빈 글이다. */
   readonly body?: string;
 }
 
@@ -84,6 +84,31 @@ const SECURITY_HEADERS = { "X-Content-Type-Options": "nosniff" } as const;
 const TEXT = "text/plain; charset=utf-8";
 const JSON_TYPE = "application/json";
 const NO_CACHE = "no-cache";
+
+/** 토큰 끝점이 읽는 본문의 상한(바이트). 가장 긴 까닭의 본문이 수십 바이트라 넉넉하다. */
+const MAX_REASON_BODY_BYTES = 256;
+
+/**
+ * 토큰 요청의 까닭이 "로그인 없이 계속"인지(portal-login 명세 "토큰 끝점의 답"의 "까닭을 받는 법"). 본문은 `{"reason":"…"}` 이고
+ * 모르는 칸은 무시한다. 상한을 넘었거나 꼴이 틀렸거나 다른 까닭이면 까닭 없는 요청이다. 페이지 스크립트(`browser/portal.ts`)가
+ * 이 꼴을 짓는데 서버 모듈을 import 하지 못해 타입이 둘을 묶지 못한다. e2e(`login.e2e.ts`)가 둘을 함께 본다.
+ */
+function continuesAnonymously(body: string): boolean {
+  if (Buffer.byteLength(body, "utf8") > MAX_REASON_BODY_BYTES) {
+    return false;
+  }
+  try {
+    const parsed: unknown = JSON.parse(body);
+    return (
+      typeof parsed === "object" &&
+      parsed !== null &&
+      "reason" in parsed &&
+      parsed.reason === "continue-anonymous"
+    );
+  } catch {
+    return false;
+  }
+}
 
 /** 거절 표시의 까닭마다 위젯이 보일 문장(portal-login 명세 "문구"). */
 const DENIAL_MESSAGES: Readonly<Record<DenialReason, string>> = {
@@ -808,11 +833,21 @@ function anonymousFlag(site: OpenSite): { readonly anonymous?: true } {
   return site.assurance === "both" ? { anonymous: true } : {};
 }
 
-/** 로그인 상태에 따른 답. 둘 다 사이트만 익명 주체로 물러설 수 있다. */
+/** 답 앞에 쿠키 줄을 더한다. */
+function withCookie(response: PortalResponse, line: string): PortalResponse {
+  return { ...response, setCookies: [line, ...(response.setCookies ?? [])] };
+}
+
+/**
+ * 로그인 상태에 따른 답. 둘 다 사이트만 익명 주체로 물러설 수 있고, 로그인이 끝난 둘 다 사이트는 사람이 "로그인 없이 계속"을
+ * 누른 요청에서만 로그인 상태 쿠키를 지우고 로그인하지 않은 사람의 답을 낸다. 로그인 상태가 있음이면 다른 탭에서 다시 로그인한
+ * 것이라 그 까닭을 보지 않는다.
+ */
 function loginAnswer(
   request: PortalRequest,
   context: PortalContext,
   site: OpenSite,
+  server: LoginServer,
   state: LoginState,
   nowSeconds: number,
 ): PortalResponse {
@@ -820,7 +855,12 @@ function loginAnswer(
     case "present":
       return signedInAnswer(request, context, site, state, nowSeconds);
     case "expired":
-      return jsonAnswer({ status: "expired", ...anonymousFlag(site) });
+      return site.assurance === "both" && continuesAnonymously(request.body ?? "")
+        ? withCookie(
+            anonymousAnswer(request, context, site, nowSeconds),
+            context.loginCookies.clearedStateCookie(server.name),
+          )
+        : jsonAnswer({ status: "expired", ...anonymousFlag(site) });
     case "none":
       return site.assurance === "both"
         ? anonymousAnswer(request, context, site, nowSeconds)
@@ -873,8 +913,6 @@ function token(
     operatorName,
     nowSeconds,
   });
-  const answer = loginAnswer(request, context, site, state, nowSeconds);
-  return denial.kind === "unknown"
-    ? { ...answer, setCookies: [cleared, ...(answer.setCookies ?? [])] }
-    : answer;
+  const answer = loginAnswer(request, context, site, server, state, nowSeconds);
+  return denial.kind === "unknown" ? withCookie(answer, cleared) : answer;
 }

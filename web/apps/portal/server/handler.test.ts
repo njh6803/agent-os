@@ -1361,6 +1361,113 @@ test.each([
   },
 );
 
+/** 페이지 스크립트가 위젯의 까닭을 싣는 본문. */
+const reasonBody = (reason: string): string => JSON.stringify({ reason });
+const CONTINUE = reasonBody("continue-anonymous");
+const CLEARED_STATE = "portal_login_corp=; HttpOnly; SameSite=Strict; Path=/portal/; Max-Age=0";
+const renewedAnon = (site: string): string =>
+  `portal_anon=${ID}; HttpOnly; SameSite=Strict; Path=/portal/sites/${site}; Max-Age=2592000`;
+
+/** 둘 다 사이트의 토큰 요청. */
+function askWide(body: string, cookies: readonly Cookie[]): Promise<PortalResponse> {
+  return call("POST", "/portal/sites/wide/token", { body, cookies });
+}
+
+test("둘 다 사이트의 로그인이 끝났을 때 로그인 없이 계속하면 로그인 상태 쿠키를 지우고 익명 토큰을 낸다", async () => {
+  const response = await askWide(CONTINUE, [endedLogin(), anon(ID)]);
+
+  expect(response.status).toBe(200);
+  expect(shapeOf(response)).toEqual({ token: "토큰" });
+  expect(claimsOf(response)).toMatchObject({
+    sub: `anon-${createHash("sha256").update(ID, "utf8").digest("hex").slice(0, 32)}`,
+  });
+  expect(cookieLinesOf(response)).toEqual([CLEARED_STATE, renewedAnon("wide")]);
+});
+
+test("확인하지 않은 브라우저가 로그인 없이 계속하면 로그인 상태 쿠키를 지우고 notice-required 다", async () => {
+  const response = await askWide(CONTINUE, [endedLogin()]);
+
+  expect(json(response)).toEqual({ status: "notice-required" });
+  expect(cookieLinesOf(response)).toEqual([CLEARED_STATE]);
+});
+
+test("다른 탭에서 이미 다시 로그인한 브라우저의 로그인 없이 계속은 로그인한 사람의 답을 그대로 낸다", async () => {
+  const response = await askWide(CONTINUE, [loggedIn(), anon(ID)]);
+
+  expect(shapeOf(response)).toEqual({ token: "토큰", ...SIGNED_IN });
+  expect(claimsOf(response)).toMatchObject({ sub: SUBJECT });
+  expect(cookieLinesOf(response)).toEqual([renewedAnon("wide")]);
+});
+
+test.each([
+  {
+    title: "로그인 모드 사이트의 끝난 로그인",
+    site: "gate",
+    cookies: (): Cookie[] => [endedLogin(), anon(ID)],
+    answer: { status: "expired" },
+    lines: (): string[] => [],
+  },
+  {
+    title: "로그인하지 않은 브라우저(확인함)",
+    site: "wide",
+    cookies: (): Cookie[] => [anon(ID)],
+    answer: { token: "토큰" },
+    lines: (): string[] => [renewedAnon("wide")],
+  },
+  {
+    title: "로그인하지 않은 브라우저(확인하지 않음)",
+    site: "wide",
+    cookies: (): Cookie[] => [],
+    answer: { status: "notice-required" },
+    lines: (): string[] => [],
+  },
+  {
+    title: "익명 사이트",
+    site: "demo",
+    cookies: (): Cookie[] => [endedLogin(), anon(ID)],
+    answer: { token: "토큰" },
+    lines: (): string[] => [renewedAnon("demo")],
+  },
+])(
+  "로그인 없이 계속이 $title 에서 오면 없는 것으로 본다",
+  async ({ site, cookies, answer, lines }) => {
+    const response = await call("POST", `/portal/sites/${site}/token`, {
+      body: CONTINUE,
+      cookies: cookies(),
+    });
+
+    expect(shapeOf(response)).toEqual(answer);
+    expect(cookieLinesOf(response)).toEqual(lines());
+  },
+);
+
+/** 끝에 빈칸을 붙여 그 바이트 수로 늘린 까닭 본문. 꼴은 그대로 맞다. */
+const continueOfBytes = (bytes: number): string => CONTINUE.padEnd(bytes, " ");
+
+test("까닭 본문은 256바이트까지 읽는다", async () => {
+  const response = await askWide(continueOfBytes(256), [endedLogin(), anon(ID)]);
+
+  expect(shapeOf(response)).toEqual({ token: "토큰" });
+});
+
+test.each([
+  { title: "본문이 없는 요청", body: "" },
+  { title: "257바이트인 본문", body: continueOfBytes(257) },
+  { title: "JSON 이 아닌 본문", body: "continue-anonymous" },
+  { title: "객체가 아닌 JSON", body: JSON.stringify("continue-anonymous") },
+  { title: "배열", body: JSON.stringify(["continue-anonymous"]) },
+  { title: "null", body: "null" },
+  { title: "글이 아닌 까닭", body: JSON.stringify({ reason: ["continue-anonymous"] }) },
+  { title: "모르는 까닭", body: reasonBody("continue") },
+  { title: "고지 확인 직후라는 까닭", body: reasonBody("notice-acknowledged") },
+])("토큰 끝점은 $title 을 까닭 없는 요청과 같이 답한다", async ({ body }) => {
+  const response = await askWide(body, [endedLogin(), anon(ID)]);
+
+  expect(response.status).toBe(200);
+  expect(json(response)).toEqual({ status: "expired", anonymous: true });
+  expect(cookieLinesOf(response)).toEqual([]);
+});
+
 test("로그인한 사람의 토큰은 그 사람의 식별자를 주체로 다섯 주장만 담고 서명이 맞는다", async () => {
   const response = await call("POST", "/portal/sites/wide/token", {
     cookies: [loggedIn(), anon(ID)],

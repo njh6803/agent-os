@@ -1,7 +1,8 @@
 // 위젯 테스트 페이지 e2e 의 로그인 사례(portal-login 티켓 04·05, 명세 Testing Decisions (가)). 위젯의 로그인 단추가 연 새 창이
 // 들르는 페이지를 거쳐 가짜 로그인 서버(`testing/fake-idp.ts`)의 로그인 화면에 닿고, 로그인을 마치면 창이 닫히고 위젯에 이름이
 // 서는 것과, 갈 수 없거나 거절될 때의 창과 위젯, 로그인 모드 사이트와 항목을 함께 쓰는 사이트들의 로그인을 실제 브라우저로
-// 본다(티켓 06). 로그인 서버에서도 함께 로그아웃하는 길도 본다(티켓 08).
+// 본다(티켓 06). 로그인 시간이 끝난 뒤의 만료 알림과 "다시 로그인"과 "로그인 없이 계속"도 본다(티켓 07). 로그인 서버에서도
+// 함께 로그아웃하는 길도 본다(티켓 08).
 
 import { startedRuns } from "@agent-os/e2e-stack";
 import type { APIRequestContext, BrowserContext, Locator, Page } from "@playwright/test";
@@ -9,6 +10,7 @@ import {
   ACCOUNT_COOKIE,
   accountCookieValue,
   COOP_COOKIE,
+  ID_TOKEN_LIFETIME_COOKIE,
   SESSION_COOKIE,
   type Account,
 } from "../testing/fake-idp.ts";
@@ -18,6 +20,7 @@ import {
   ACKNOWLEDGE,
   COVER_TITLE,
   DOWN_SERVER,
+  ID_TOKEN_SERVER,
   LOGIN_SERVER,
   SITES,
   TOGETHER_SERVER,
@@ -49,6 +52,16 @@ const TWIN = siteWithButton(TWIN_SERVER, "login");
 /** 로그인 서버에서도 함께 로그아웃하는 항목을 쓰는 로그인 모드 사이트. */
 const TOGETHER = siteWithButton(TOGETHER_SERVER, "login");
 const [FIRST] = SITES;
+/** 로그인 상태가 ID 토큰의 만료에 끝나는 둘 다 사이트. */
+const SHORT = siteWithButton(ID_TOKEN_SERVER, "both");
+
+/**
+ * 만료를 보는 사례의 ID 토큰 수명(초). 위젯이 받은 토큰을 다시 쓰는 110초보다 훨씬 짧다. 그래서 토큰의 만료 시각을 로그인이
+ * 끝나는 시각에서 자르지 않으면 그 시각이 지나도 앞서 받은 토큰이 다시 쓰여 만료가 서지 않는다.
+ */
+const SHORT_ID_TOKEN_SECONDS = 20;
+/** 만료를 기다리는 사례의 제한 시간. */
+const EXPIRY_TIMEOUT_MS = 90_000;
 
 function loginAddress(server: string): string {
   return `${stack().portalOrigin}/portal/login/${server}`;
@@ -280,9 +293,13 @@ function echoed(page: Page, request: string): Locator {
   return page.getByText(`출력: chars:${String(request.length)}`, { exact: true });
 }
 
-async function ask(page: Page, request: string): Promise<void> {
+async function send(page: Page, request: string): Promise<void> {
   await page.getByRole("textbox", { name: "질문" }).fill(request);
   await page.getByRole("button", { name: "보내기" }).click();
+}
+
+async function ask(page: Page, request: string): Promise<void> {
+  await send(page, request);
   await expect(echoed(page, request)).toBeVisible();
 }
 
@@ -294,8 +311,8 @@ function principalOf(request: string): string {
 }
 
 /** 그 사이트의 익명 주체의 꼴. */
-function anonymousPrincipal(): RegExp {
-  return new RegExp(`^${EITHER.issuer.replaceAll(".", "\\.")}\\|anon-`, "u");
+function anonymousPrincipal(site: E2eSite = EITHER): RegExp {
+  return new RegExp(`^${site.issuer.replaceAll(".", "\\.")}\\|anon-`, "u");
 }
 
 test("이름 주장이 있는 계정은 창이 닫히고 위젯에 그 이름이 선다", async ({ page, context }) => {
@@ -671,4 +688,160 @@ test("익명으로 고지를 확인한 브라우저는 로그인한 뒤 같은 �
   await expect(loginLine(page)).toContainText("신아름");
   await expect(page.getByRole("dialog", { name: COVER_TITLE })).toBeHidden();
   await ask(page, "asks-without-second-notice");
+});
+
+/** 위젯의 만료 알림(카드 모양). */
+function expiredNotice(page: Page): Locator {
+  return page.locator("agent-os-widget").getByRole("group", { name: "로그인 시간 만료" });
+}
+
+/**
+ * ID 토큰의 수명이 짧은 계정으로 로그인하고, 그 ID 토큰이 끝났다고 볼 수 있는 시각(밀리초)을 낸다. ID 토큰은 창이 닫히기
+ * 전에 났으므로 지금에서 수명을 더한 시각이면 지난 뒤다.
+ */
+async function logInWithShortIdToken(
+  page: Page,
+  context: BrowserContext,
+  account: Account & { readonly name: string },
+): Promise<number> {
+  await useAccount(context, account);
+  await context.addCookies([
+    {
+      name: ID_TOKEN_LIFETIME_COOKIE,
+      value: String(SHORT_ID_TOKEN_SECONDS),
+      url: stack().idpOrigin,
+    },
+  ]);
+  await logIn(page);
+  await expect(loginLine(page)).toContainText(account.name);
+  return Date.now() + (SHORT_ID_TOKEN_SECONDS + 1) * 1000;
+}
+
+/** 위젯이 든 창을 건드리지 않고 그 시각까지 기다린다. 창을 떠났다 오면 위젯이 토큰을 다시 묻는다. */
+async function waitUntil(page: Page, time: number): Promise<void> {
+  await page.waitForTimeout(Math.max(0, time - Date.now()));
+}
+
+test("로그인이 ID 토큰의 만료까지인 항목은 그 뒤의 질문에 만료를 알리고, 다시 로그인하면 앞의 대화에 이어 묻는다", async ({
+  page,
+  context,
+}) => {
+  test.setTimeout(EXPIRY_TIMEOUT_MS);
+  await acknowledge(page, SHORT);
+  const over = await logInWithShortIdToken(page, context, {
+    sub: "brief",
+    employee_id: "E-8001",
+    name: "표한솔",
+  });
+  await ask(page, "brief-before");
+  await waitUntil(page, over);
+
+  await send(page, "asks-after-expiry");
+
+  await expect(expiredNotice(page)).toBeVisible();
+  await expect(echoed(page, "brief-before")).toBeVisible();
+  const opened = page.waitForEvent("popup");
+  await expiredNotice(page).getByRole("button", { name: "다시 로그인" }).click();
+  const login = await opened;
+  if (!login.isClosed()) {
+    await login.waitForEvent("close");
+  }
+
+  await expect(expiredNotice(page)).toHaveCount(0);
+  await ask(page, "brief-after-the-relogin");
+  await expect(echoed(page, "brief-before")).toBeVisible();
+  expect(principalOf("brief-after-the-relogin")).toBe(`${SHORT.issuer}|E-8001`);
+});
+
+test("유지 시간을 정한 항목은 ID 토큰이 만료된 뒤에도 질문에 답한다", async ({ page, context }) => {
+  test.setTimeout(EXPIRY_TIMEOUT_MS);
+  await acknowledge(page, EITHER);
+  const over = await logInWithShortIdToken(page, context, {
+    sub: "lasting",
+    employee_id: "E-8002",
+    name: "남궁솔",
+  });
+  await ask(page, "lasting-before");
+  await waitUntil(page, over);
+
+  await ask(page, "lasting-after-the-id-token");
+
+  await expect(expiredNotice(page)).toHaveCount(0);
+  expect(principalOf("lasting-after-the-id-token")).toBe(`${EITHER.issuer}|E-8002`);
+});
+
+/** 토큰 요청 하나의 본문과 `Content-Type`. */
+interface TokenRequest {
+  readonly body: string | null;
+  readonly type: string | undefined;
+}
+
+/** 이 문맥이 그 사이트의 토큰 끝점에 보낸 요청을 차례대로 모은다. */
+function watchTokenRequests(context: BrowserContext, site: E2eSite): TokenRequest[] {
+  const seen: TokenRequest[] = [];
+  context.on("request", (request) => {
+    if (new URL(request.url()).pathname === `/portal/sites/${site.name}/token`) {
+      seen.push({ body: request.postData(), type: request.headers()["content-type"] });
+    }
+  });
+  return seen;
+}
+
+test("둘 다 사이트의 로그인이 끝나면 만료 알림과 대화가 남고, 로그인 없이 계속을 눌러야 익명의 새 대화로 묻는다", async ({
+  page,
+  context,
+}) => {
+  test.setTimeout(EXPIRY_TIMEOUT_MS);
+  const continued = {
+    body: JSON.stringify({ reason: "continue-anonymous" }),
+    type: "application/json",
+  };
+  const asked = watchTokenRequests(context, SHORT);
+  const refreshes = watchRefreshes(context);
+  // "로그인 없이 계속"의 까닭을 실은 첫 요청에만 401 을 준다. 페이지가 갱신한 뒤 같은 까닭으로 다시 보내는 것을 본다.
+  let rejected = false;
+  await context.route(`**/portal/sites/${SHORT.name}/token`, async (route) => {
+    if (!rejected && route.request().postData() === continued.body) {
+      rejected = true;
+      await route.fulfill({
+        status: 401,
+        contentType: "application/json",
+        body: JSON.stringify({ status: "signed-out" }),
+      });
+      return;
+    }
+    await route.fallback();
+  });
+  await acknowledge(page, SHORT);
+  const over = await logInWithShortIdToken(page, context, {
+    sub: "parting",
+    employee_id: "E-8003",
+    name: "제갈솔",
+  });
+  await ask(page, "parting-before");
+  await waitUntil(page, over);
+  await send(page, "asks-after-expiry");
+  await expect(expiredNotice(page)).toBeVisible();
+
+  // 누르기 전에는 창을 다녀와 토큰을 다시 물어도 말없이 익명이 되지 않는다.
+  const again = page.waitForResponse((response) => response.url().endsWith("/token"));
+  await returnToWidget(page);
+  await again;
+  await expect(expiredNotice(page)).toBeVisible();
+  await expect(echoed(page, "parting-before")).toBeVisible();
+
+  await expiredNotice(page).getByRole("button", { name: "로그인 없이 계속" }).click();
+
+  await expect(expiredNotice(page)).toHaveCount(0);
+  await expect(loginLine(page)).toContainText("로그인하지 않음");
+  await expect(echoed(page, "parting-before")).toHaveCount(0);
+  await ask(page, "parting-asks-without-login");
+  expect(principalOf("parting-asks-without-login")).toMatch(anonymousPrincipal(SHORT));
+  expect(asked.filter((request) => request.body === continued.body)).toEqual([
+    continued,
+    continued,
+  ]);
+  expect(refreshes).toEqual(["POST"]);
+  // 까닭이 없는 요청은 본문 없이 간다.
+  expect(asked[0]).toEqual({ body: null, type: undefined });
 });

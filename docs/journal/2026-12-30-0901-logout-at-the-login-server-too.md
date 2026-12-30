@@ -184,8 +184,8 @@ CodeRabbit CLI가 이 컨테이너에 없어(`which coderabbit`이 아무것도 
 
 ## 다음
 
-- portal-login에 남은 티켓은 07과 09다. 07은 PR #853이 열려 있다(`gh api`로 본 시점 2026-12-30). 09는 07과 08이 `Blocked by`라 07이 병합되면 풀린다.
-- 이 세션은 09를 열지 않는다. 병합 순간에 #853이 이미 병합됐으면 그때 다시 정한다.
+- portal-login에 남은 티켓은 09다. 07은 PR #853으로 `dev`에 병합됐다(`6dd7c941`). 09는 07과 08이 `Blocked by`라 08(PR #850)이 병합되면 풀린다.
+- 07 세션은 09를 열지 않았다(그 세션이 보낸 메시지). 08을 병합한 세션이 정한다.
 - 넘긴 봇 지적은 없다. PR #850은 CodeRabbit 리뷰 없이 병합한다(위 사용자 답).
 
 ## 인계 (회고 커밋 뒤)
@@ -196,3 +196,24 @@ CodeRabbit CLI가 이 컨테이너에 없어(`which coderabbit`이 아무것도 
 - 남은 단계: `next-session` `merge.md` 2(봇 회차)부터. 그 뒤 병합(`merge.md` 5)과 뒷정리, 다음 작업 정하기.
 - 병합은 사용자에게 먼저 묻는다. 이 세션에서 사용자가 "기록 올리고 병합"을 골랐지만(위 "선택 화면의 답") 새 세션의 승인이 아니다. CodeRabbit 리뷰 없이 병합할지도 함께 다시 묻는다.
 - 답을 기다리는 질문은 없다. 사용자의 PC에는 붙어 있지 않았다. 이어서 쓸 스크래치패드 파일은 없다.
+
+## 이어받은 세션 (티켓 07과의 충돌, 병합)
+
+사람이 직접 친 프롬프트는 없었다. 첫 메시지는 앞 세션이 보낸 지시문이다.
+
+> 다음 작업: .scratch/portal-login/issues/08-logout-at-the-login-server-too.md. 로그인 서버에서도 함께 로그아웃. PR #850의 병합이 남았다
+> 다음 단계: PR 반영·병합
+> 어디서: 새 세션. (git fetch, switch, merge --ff-only 를 차례로 치는 문장)
+> 시작 프롬프트: /implement .scratch/portal-login/issues/08-logout-at-the-login-server-too.md
+> 브랜치: feature/08-logout-at-the-login-server-too
+> 모델: Sonnet 5.6 / high. 2의 잇는 지시문
+> 읽을 것: docs/journal/2026-12-30-0901-logout-at-the-login-server-too.md의 "인계 (회고 커밋 뒤)"와 "다음"
+> 이어받을 상태: 인계: 커밋 뒤. next-session merge.md 2(봇 회차)부터 한다.
+> 확인할 선행 조건: 없음
+> 이번 요청 범위: PR과 병합까지. 병합은 사용자에게 먼저 묻는다
+
+- `@coderabbitai review`를 남기고 `tools/wait_ci.py`를 띄웠더니 충돌로 끝났다. 형제 PR #853(티켓 07)이 `dev`에 병합됐다.
+- 충돌 다섯 파일(프로브 표 `README.md`, `e2e/login.e2e.ts`·`sites.ts`·`stack.ts`, `testing/fake-idp.ts`)은 두 티켓의 것을 모두 남겼다. 두 쪽이 같은 수("사이트 일곱", "로그인 서버 항목 넷")를 적어 충돌 없이 합쳐진 줄은 여덟과 다섯으로 고쳤다.
+- 합친 트리에서(아래는 모두 실행): `pnpm -C web lint`·`format`·`typecheck` 종료 0, `vitest run apps/portal/server` 570개 통과, 위젯 테스트 페이지 e2e 81개 통과, `portal-login`과 `pilot-portal`의 변이 표 `--check` 통과, `-m llm_portal` `1 passed, 11437 deselected in 46.09s`(LLM 토큰 합계 6,997(입력 6,925, 출력 72), 트레이스 1개, 모델 호출 2건). 컨테이너에 `mcp-server-everything` 2.3.0을 전역에 깔았다. 위젯 관리 화면 e2e와 단독 배포 e2e는 손으로 다시 돌리지 않았다.
+- 대기열의 `web-edit-hook-flags-server-comment`를 같은 날 07 세션이 적은 `web-edit-hook-flags-server-code-again`에 합쳤다(같은 처방). 그 항목은 6회차다. 6회차는 충돌을 풀며 `e2e`와 `testing` 파일을 고칠 때 난 알림이고, 화면 코드를 고치지 않아 `/sync-design-system 확인`은 돌리지 않았다.
+- 병합 커밋의 첫 pre-commit은 `web-verify`에서 빨갰다. `apps/admin` 페이지 시험 7개와 `tools/generate-api-client.test.ts` 1개, 모두 8개가 실패했고(pytest·pyright 등은 통과) 이 병합이 고치지 않은 파일이다. 그 8개 파일만 따로 돌리니 280개가 통과했다(실행, 16.6s). pytest와 함께 4코어에서 돈 부하로 어림한다. 코드를 고치지 않고 다시 커밋했다.
