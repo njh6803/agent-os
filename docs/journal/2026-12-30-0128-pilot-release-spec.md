@@ -397,3 +397,48 @@ PR을 연 세션이 `create_session`으로 연 클라우드 세션이 같은 브
 
 인계 (커밋 뒤). 세션 컨텍스트가 인계 문턱을 넘어 남은 일을 새 클라우드 세션에 넘긴다. 병합은 사용자에게 먼저 묻는다. 사용자가 아직 답하지 않은 질문은 없고(병합은 아직 묻지 않았다), 이어서 쓸 스크래치패드 파일은 없고, 이 세션은 사용자의 PC에 붙어 있지 않았다. 새 세션은 `merge.md` 2(봇 회차)부터 한다. 마지막 푸시 뒤의 `@coderabbitai review` 코멘트는 새 세션이 남긴다. claude-review의 첫 회차는 "지적 없음"으로 끝났으므로 이 뒤의 것은 둘째 회차부터다.
 
+
+## 이어받은 세션 (커밋 뒤) · 2026-12-30
+
+PR을 연 세션이 인계한 세션이 다시 `create_session`으로 넘긴 클라우드 세션이 같은 브랜치에서 이었다. 첫 메시지는 사람이 친 것이 아니라 그 세션이 보낸 지시문이다. 파일을 읽기 전에 `git fetch`, `git switch`, `git merge --ff-only`를 차례로 쳐 셋 다 성공했고, 머리는 `3c2e2893`이 됐다. 이 세션의 제목은 이미 `docs/pilot-release-spec`이었다.
+
+### 사용자 프롬프트
+
+첫 메시지(지시문).
+
+> docs/journal/2026-12-30-0128-pilot-release-spec.md 의 "끊은 자리와 남은 일" 절을 읽고 pilot-release 명세의 남은 단계를 잇는다
+>
+> 다음 작업: 기능 pilot-release. 명세 PR #843을 병합한다
+> 다음 단계: PR 반영·병합
+> 어디서: 새 세션. 파일을 읽거나 고치기 전에 git fetch origin docs/pilot-release-spec, git switch docs/pilot-release-spec, git merge --ff-only origin/docs/pilot-release-spec를 차례로 치고 하나라도 실패하면 아무것도 고치지 말고 사용자에게 알린다
+> 시작 프롬프트: docs/journal/2026-12-30-0128-pilot-release-spec.md 의 "끊은 자리와 남은 일" 절을 읽고 pilot-release 명세의 남은 단계를 잇는다
+> 브랜치: docs/pilot-release-spec
+> 모델: Sonnet 5.6 / high. 2의 잇는 지시문
+> 읽을 것: docs/journal/2026-12-30-0128-pilot-release-spec.md 의 "다음" 절(끝의 "인계 (커밋 뒤)" 포함)과 "인계 (PR 연 뒤)"
+> 이어받을 상태: 인계: 커밋 뒤 docs/journal/2026-12-30-0128-pilot-release-spec.md. 커밋은 모두 푸시했다. PR #843이 dev로 열려 있어 next-session merge.md 2(봇 회차)부터 한다. 마지막 푸시 뒤의 @coderabbitai review 코멘트는 아직 남기지 않았다. 회고와 일지 "다음"은 끝났으니 다시 하지 않는다. 병합을 물을 때 일지 "인계 (PR 연 뒤)"에 적은 ADR 0073 이력의 고친 두 문장을 사용자에게 보인다. 병합 뒤에는 rag-engine 지시문과 다음 작업 지시문이 남았다
+> 확인할 선행 조건: 없음
+> 이번 요청 범위: PR과 병합까지. 병합은 사용자에게 먼저 묻는다
+
+### dev 합치기
+
+`origin/dev`가 한 커밋 움직여 있었다(`6db99ad`, answer-eval 12). `git merge --no-edit origin/dev`에서 대기열 항목 둘의 승인 줄이 충돌했다. 먼저 병합된 쪽의 번호를 두고 이 브랜치의 것을 옮겼다. `cloud-session-clone-has-no-origin-head`의 17회차는 18회차가 되었고, `skills-call-gh-pr-blocked-in-cloud`의 10회차는 13회차가 되었다. 위 "회고" 절의 번호는 옮기기 전의 값이다. 병합 커밋 `1e553ec`의 pre-commit은 전체를 돌았고 실패가 없었다(pytest 829초, web-verify 324초, pre-commit 로그를 읽었다). ruff 둘은 `Skipped`여서 `uv run ruff check .`와 `uv run ruff format --check .`를 손으로 쳐 통과를 봤다. 같은 대기열 항목의 승인 줄이 또 충돌한 것(`queue-approval-line-conflict-again`이 적은 사건)은 지시문이 회고를 다시 하지 말라고 해 회차로 세지 않았다. 다음에 회고를 도는 세션이 이 문장을 보고 센다.
+
+### 낡은 문장과 셀프 리뷰
+
+dev에 answer-eval 12가 들어와, 명세의 "모델 서버가 평가 도중에 사라질 때" 아래 문단이 적은 "코드에는 아직 없다"는 말이 낡았다. 그 문장을 고쳤고, `/code-review`를 그 한 문장의 범위로 돌렸다. 본 범위는 base `1e553ec`, 고친 파일 하나, 커밋 0, 미추적 0이다.
+
+- 표준 축: Critical·Major 없음, Minor 2건, Nit 1건. Minor는 읽은 코드의 파일과 판이 없다는 것과, 내려받는 보고서에 알림을 싣는 티켓 14가 빠졌다는 것이다. Nit은 "알림의 셈"처럼 처음 보는 사람이 알기 어려운 말이다. 가짜 플러그인 원천으로 `settings_fingerprint`를 불러 `base_url`만 바꾸면 지문이 달라지는 것을 확인했다고 적었다.
+- 명세 축: Major 1건, Nit 1건. Major는 티켓 14가 빠진 것이고(표준 축의 Minor와 같다), Nit은 근거 괄호의 자리다. 주소만 다른 두 모델 매니페스트의 지문이 다른 것을 직접 불러 확인했다고 적었다.
+
+반영. 티켓 14의 파일에서 "세 형식이 … 알림을 담는다"는 수락 기준과 `Status: ready-for-agent`를 읽었다. 지적을 모두 고쳤다. 화면은 티켓 20, 내려받는 보고서는 티켓 14가 짓는다고 적고, 읽은 파일과 판을 적고, 근거 괄호를 "지문에 든다"는 문장 뒤로 옮기고, "알림의 셈"을 "설정이 바뀐 시도를 세는 것"으로 풀었다. 남긴 지적은 없다.
+
+반영하며 새로 쓴 사실 문장(PR 봇에 밀 주장).
+
+- "모델의 설정 파일이 지문에 들고 주소도 그 안에 있다".
+- "설정이 바뀐 시도를 세는 것까지는 answer-eval의 티켓 12가 지어 dev에 들어왔다. 결과 화면에 띄우는 것은 그 기능의 티켓 20이, 내려받는 보고서에 싣는 것은 티켓 14가 짓는다".
+
+### 인계하지 않았다
+
+병합 커밋 뒤에 인계 계기(`커밋 뒤`)가 왔고 넘기지 않았다. 이 세션을 연 지시문의 "이어받을 상태"가 같은 경계(`인계: 커밋 뒤`)로 시작한다(`handoff.md` 1의 셋째).
+
+위 "다음"은 그대로 유효하다. 남은 것은 봇 회차, 병합(사용자에게 먼저 묻는다), 병합 뒤의 rag-engine 지시문과 다음 작업 지시문이다.
