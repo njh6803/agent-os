@@ -284,7 +284,9 @@ PR #830(base `dev`, `https://github.com/njh6803/agent-os/pull/830`)을 연 뒤 �
 
 ### 병합 전에 최신 `dev`와 합쳐 본 것
 
-`dev`가 `4c641d9`까지 나아갔고 이 브랜치는 `run()`과 `resume()`에 필수 인자를 더하므로, 버리는 워크트리에서 `origin/dev`를 합쳐 검사했다. `git merge --no-commit`은 충돌을 내지 않았고 `uv run pyright`와 `uv run lint-imports`는 종료 코드 0이었다. 이 절을 쓸 때 `uv run pytest -q -n auto`는 아직 돌고 있었다.
+`dev`가 `4c641d9`까지 나아갔고 이 브랜치는 `run()`과 `resume()`에 필수 인자를 더하므로, 버리는 워크트리에서 `origin/dev`를 합쳐 검사했다. `git merge --no-commit`은 충돌을 내지 않았고 `uv run pyright`와 `uv run lint-imports`는 종료 코드 0이었다. 합친 워크트리의 `uv run pytest -q -n auto`는 `11380 passed, 17 warnings`, 종료 코드 0이었다.
+
+커밋 `4e0567b`를 푸시할 때는 `hook_push_behind_main`이 3커밋 뒤처졌다고 막았다. `dev`를 합치면 `adapters/`의 변경이 들어와 로컬 모델 시험을 다시 빌려 돌려야 해서, 훅이 안내한 `PUSH_BEHIND_OK=1`로 푸시했다. 그 뒤 PR이 `mergeable_state: dirty`가 되어 `ci`가 돌지 않았다(`gh api`로 봤다). 충돌한 파일은 `.scratch/retro-queue/cloud-session-clone-has-no-origin-head.md` 하나였고, `dev`가 같은 항목에 16회차를 더한 것과 겹쳤다. `dev`를 합치지 않고 이 브랜치가 더한 줄을 되돌렸고, 되돌린 뒤 `git merge-tree`는 충돌을 내지 않았다.
 
 ## 회고 (PR 반영, 셋째)
 
@@ -294,7 +296,7 @@ PR #830(base `dev`, `https://github.com/njh6803/agent-os/pull/830`)을 연 뒤 �
 |---|---|---|
 | 일지에 사용자 PC의 저장소 폴더 경로를 적었다(셀프 리뷰가 커밋 전에 잡았다) | 승인(회차) | `next-session/handoff.md`가 적지 말라고 한다. 새 항목 `journal-records-user-pc-path`, 1회차 |
 | `visual` 잡의 `organisms-backuplist--loading` 사진이 543픽셀 달랐다 | 승인(회차) | `admin-backuplist-loading-photo-flake`에 6회차 |
-| 새 클론에 `origin/HEAD`가 없어 `sibling_overlap.py`의 기준이 `origin/main`이 됐다 | 승인(회차) | `cloud-session-clone-has-no-origin-head`에 16회차 |
+| 새 클론에 `origin/HEAD`가 없어 `sibling_overlap.py`의 기준이 `origin/main`이 됐다 | 승인(회차) | `cloud-session-clone-has-no-origin-head`. 이 브랜치가 적은 16회차는 `dev`가 먼저 더한 16회차와 충돌해 되돌렸다. 병합 뒤 `dev` 위에서 17회차로 더한다 |
 | `WidgetFailures.test.tsx`의 시험 하나가 pre-commit에서 한 번 빨갰다 | 기각 | 부하에서만 빨간 시간 시험으로 본다(어림). 받아들여 닫은 `0306`의 종류라 일지에만 적는다 |
 | 앞 일지에 PC의 저장소 폴더가 없어 `agent-os`로 추측했다가 실패했다 | 기각 | PC의 경로를 적지 않는 것이 `handoff.md`의 규칙이다. 셀프 리뷰 전에 낸 처방(경로를 적는다)은 지웠다 |
 | `sibling_overlap.py`를 파이프로 쳐 종료 코드가 가려졌다 | 기각 | 있는 훅이 그 자리에서 알렸다 |
@@ -307,8 +309,16 @@ PR #830(base `dev`, `https://github.com/njh6803/agent-os/pull/830`)을 연 뒤 �
 
 - **고침:** 일지의 PC 경로를 빼고, 경로를 적으라고 처방한 대기열 항목을 지웠다(두 축). 남은 일에 `dev` 시험 합치기의 pytest 결과를 넣었다(명세 축). 회고에 앞 두 세션의 사건을 넣었다(표준 축). 서버 옵션, 가림 여부, `dd7a7d59`의 CI, 사용자의 답이 무엇에 대한 것인지를 더 적었다(Minor·Nit).
 
+## 인계 (커밋 뒤, 셋째)
+
+세션 컨텍스트가 인계 문턱을 넘어 `handoff.md`대로 새 클라우드 세션에 넘긴다. 이 세션의 지금 제목은 `feature/02-tools-only-for-signed-in-people`이다. 사용자가 아직 답하지 않은 질문은 없다. 이어 써야 할 스크래치패드 파일은 없다. 이 세션은 사용자의 PC에 붙어 있었고, 새 세션은 붙어 있지 않다.
+
+**병합은 사용자에게 먼저 묻는다.**
+
 ## 다음
 
-- **남은 일(이 순서).** `dev` 시험 합치기의 `uv run pytest -q -n auto` 결과를 본다(이 절을 담은 커밋 때 아직 돌고 있었다). 이 절을 담은 커밋의 CI와 claude-review를 기다린다. 병합을 사용자에게 묻는다. 그때 아래 "이미 포트로 나가 있던 호출의 기록" 한계를 받아들일지도 함께 묻는다. 병합 뒤 PC의 `step-up-02` 워크트리에서 `uv run --env-file ../../../.env python tools/llm_local.py sweep`을 친다.
+- **남은 일(이 순서).** 마지막 푸시의 CI와 claude-review를 본다. 병합을 사용자에게 묻는다. 그때 아래 "이미 포트로 나가 있던 호출의 기록" 한계를 받아들일지도 함께 묻는다. 병합 뒤 PC를 연결해 `step-up-02` 워크트리에서 `uv run --env-file ../../../.env python tools/llm_local.py sweep`을 친다.
+- **병합 뒤 더할 회차.** `.scratch/retro-queue/cloud-session-clone-has-no-origin-head.md`에 17회차(이 일지)를 `dev` 위에서 더한다. 다음에 `dev`에서 딴 브랜치의 커밋에 싣는다.
+- **`dev`를 이 브랜치에 합치지 않는다.** 합치면 `adapters/`의 변경이 들어와 로컬 모델 시험(유료)을 다시 돌려야 한다. PR이 다시 `dirty`가 되면 사용자에게 알리고 정한다.
 - **PC에 남은 것.** `step-up-02` 워크트리(`dd7a7d59`), 시험 데이터베이스 컨테이너, 저장소 밖 임시 폴더의 띄운 스크립트와 기록. 워크트리 정리는 주 체크아웃 세션의 `tidy-checkouts`가 한다.
 - **실행이 끊길 때 이미 포트로 나가 있던 호출의 기록.** `asyncio.gather` 같은 것으로 함께 돌던 모델 요청이나 도구 호출이 이미 나가 있는 동안 실행이 끊기면, 그 호출은 끝까지 간다. 일시정지한 실행에서는 그 기록(`llm_called`, `tool_called`)이 `run_paused` 뒤에 남아 마지막 이벤트가 `run_paused`가 아니게 되고, `resume()`이 `NotResumable`을 낸다(셀프 리뷰 두 축이 스크래치 사본에서 `resume()`을 불러 확인했다). 로그인 요구의 실행에서는 실행된 도구의 `tool_called`가 트레이스에 남지 않을 수 있다(앞 절의 셀프 리뷰가 스크래치 탐침으로 봤다). 뒤에 `tool_called`가 남는 동작은 이 브랜치 전부터의 것으로 본다(코드를 읽었고 `dev`에서 돌려 보지는 않았다). 새 티켓감이다.
