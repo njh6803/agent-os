@@ -47,6 +47,15 @@
 - 보류(표준 축 Minor, 중복): `release.md`가 명령을 다시 적는다. 시작 프롬프트가 `release.md`를 바로 가리키므로, 다른 파일의 문단을 가리키기만 하면 꼭 필요한 명령이 빠질 수 있다(`writing-for-agents`의 context pointer 절). 까닭은 `SKILL.md`에만 뒀다.
 - 보류(명세 축 Minor): 판정 자리마다 되짚는 말을 두지 않았다. `release.md`는 Read로 파일째 여는 길이고 그 절이 판정 자리보다 위에 있다.
 
+다시 돌린 것: 커밋 `408bdbc1`의 pre-commit이 초록이었다(`parallel-checks` 990.6s). 그 커밋에서 `Skipped`였던 `uv run ruff check .`와 `uv run ruff format --check .`는 손으로 쳐 초록이었다.
+
+## PR 직전 리뷰
+
+CodeRabbit CLI는 이 컨테이너에 없다(`command -v coderabbit`이 빈 출력). 커밋 뒤 `origin/dev`(`7da6d7d5`)를 합치고(`214f796d`) 대체 둘을 돌렸다. `origin/HEAD`가 없어 `git remote set-head origin dev`를 쳤다.
+
+- `/security-review`: High·Medium 0건. 판별 서브에이전트 하나가 diff를 읽었고, 지적이 없어 거르는 서브에이전트는 띄우지 않았다.
+- `bug-perf-review`: 0건(유효 0, 보류 0), 오탐 3건. 밀 주장 둘에 반례를 찾지 못했다고 보고했다. `SKILL.md` 문장은 임시 저장소에서 git 명령으로 확인했고 `release.md` 문장은 코드를 읽었다고 한다. 고친 것과 남긴 것은 없다.
+
 ## 회고
 
 후보 여섯: 승인 3(모두 회차로 셈), 기각 3, 넘김 0. 만료할 항목은 작업 트리와 `origin/dev` 두 판정 모두 없음.
