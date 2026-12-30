@@ -21,6 +21,7 @@ from agent_os.admin.auth import auth_router
 from agent_os.admin.backup_schedules import backup_schedules_router
 from agent_os.admin.backups import backups_router
 from agent_os.admin.connection_check import AutomaticChecks, LaunchingChecks
+from agent_os.admin.evaluation_answers import add_answer_routes
 from agent_os.admin.evaluation_sets import evaluation_sets_router
 from agent_os.admin.evaluations import evaluations_router
 from agent_os.admin.http import Health, admin_router
@@ -28,6 +29,7 @@ from agent_os.channel.http.end_user import END_USER_PREFIX
 from agent_os.channel.http.router import channel_router
 from agent_os.core.ports import Clock, ModelSource, PluginSource, ToolSource, TraceStore
 from agent_os.core.run import DEFAULT_RUN_TIMEOUT_SECONDS
+from agent_os.evaluation.answer_admin import AnswerAdmin
 from agent_os.evaluation.ports import EvaluationTraces, WorkerLock
 from agent_os.evaluation.run_admin import EvaluationAdmin
 from agent_os.evaluation.set_admin import EvaluationSetAdmin
@@ -202,7 +204,10 @@ def create_app(
     evaluation_admin = EvaluationAdmin(
         evaluations, plugins, clock, worker_lock, backup_inputs.product_version, evaluation_traces
     )
-    app.include_router(evaluations_router(admin=evaluation_admin))
+    # 판정할 답과 사람의 판정의 라우트는 평가 라우터에 더해 같은 권한 검사를 받는다
+    evaluation_routes = evaluations_router(admin=evaluation_admin)
+    add_answer_routes(evaluation_routes, admin=AnswerAdmin(evaluations, clock, evaluation_traces))
+    app.include_router(evaluation_routes)
     # 접속 확인은 포트가 아니라 포트에서 꺼낸 확인 함수만 관리에 넘긴다. `connect` 는 넘기지 않는다.
     app.include_router(
         admin_router(

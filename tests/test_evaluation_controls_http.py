@@ -8,8 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import json
-from collections.abc import AsyncIterator, Awaitable, Callable, Generator, Iterator
-from contextlib import contextmanager
+from collections.abc import AsyncIterator, Awaitable, Callable, Iterator
 from dataclasses import replace
 from datetime import timedelta
 from pathlib import Path
@@ -31,6 +30,7 @@ from tests.evaluation_support import (
     Rig,
     ToolAwareModel,
     item,
+    live_worker,
     login_cookie,
     model,
     rig_and_client,
@@ -103,17 +103,6 @@ def _answers(*texts: str) -> Iterator[AIMessage]:
 
 async def _fail() -> None:
     raise RuntimeError("모델이 답하지 못했다")
-
-
-@contextmanager
-def _live_worker(rig: Rig) -> Generator[None]:
-    """worker 프로세스가 쥐는 잠금을 시험이 쥔다. 서버는 worker가 떠 있다고 본다."""
-    held = WorkerLockFile(rig.backups).try_hold()
-    assert held is not None
-    try:
-        yield
-    finally:
-        held.release()
 
 
 class _Row(TypedDict):
@@ -264,7 +253,7 @@ async def test_도는_평가의_중지는_지금_도는_자리_뒤에_듣고_이
         seen.append((await _act(client, evaluation_id, "stop"))["state"])
         seen.append(await _refused(client, evaluation_id, "stop"))
 
-    with _live_worker(rig):
+    with live_worker(rig):
         # 첫 자리는 실패하고, 둘째 자리를 도는 동안 중지한다
         await _run(rig, HookedModel(messages=_answers("답"), hooks={0: _fail, 1: stop}))
 
@@ -294,7 +283,7 @@ async def test_마지막_자리를_도는_동안의_중지는_끝남이_된다(
     async def stop() -> None:
         seen.append((await _act(client, evaluation_id, "stop"))["state"])
 
-    with _live_worker(rig):
+    with live_worker(rig):
         await _run(rig, HookedModel(messages=_answers("답"), hooks={0: stop}))
 
     # 콜백 안의 단언은 worker가 실패한 시도로 삼키므로 밖에서 본다
@@ -457,7 +446,7 @@ async def test_중지는_읽는_사이에_바뀐_바퀴와_실행_계정을_덮�
     evaluation_id = await _start(client, await _new_set(client, 1))
     await _force_state(rig, evaluation_id, "running")
 
-    with _live_worker(rig):
+    with live_worker(rig):
         # 줄을 쥔 채 중지를 보내고, 그사이 평가가 한 바퀴를 더 돈 모양을 적는다
         async with rig.evaluations.transaction() as work:
             record = await work.lock_evaluation(UUID(evaluation_id))

@@ -1,5 +1,6 @@
 """평가의 HTTP 모양과 라우터: 목록, 시작, 중지, 이어 돌리기, 다시 돌리기, 읽기, 항목 목록,
-실행 하나, 지우기(ADR 0069, 명세 answer-eval "관리 경로와 권한").
+실행 하나, 지우기(ADR 0069, 명세 answer-eval "관리 경로와 권한"). 판정할 답과 사람의 판정의 라우트는
+`evaluation_answers.py`가 이 라우터에 더한다.
 
 읽는 경로 넷은 '보기' 권한이, 평가를 바꾸는 경로 다섯(시작, 중지, 이어 돌리기, 다시 돌리기,
 지우기)은 '평가 관리'(`manage_evaluations`) 권한이 있는 계정만 부른다. 시작, 중지, 이어 돌리기,
@@ -23,7 +24,14 @@ from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Path, Query, Request
 from fastapi.exceptions import RequestValidationError
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, ValidationError
+from pydantic import (
+    AwareDatetime,
+    BaseModel,
+    ConfigDict,
+    Field,
+    ValidationError,
+    field_validator,
+)
 
 from agent_os.admin.auth import actor_name
 from agent_os.admin.evaluation_sets import StorableBody, rejected
@@ -216,7 +224,9 @@ class EvaluationVerdictCounts(BaseModel):
     """정답률 옆에 적는 수."""
 
     criterion_slots: int
+    # 모델의 판정으로 센 수와 사람의 판정으로 센 수. 겹치지 않는다
     judged_by_model: int
+    judged_by_human: int
     # 판정이 없는 자리 가운데 답이 없는 것과 판정 모델이 판정하지 못한 것을 센다. 덜 돈 평가에는
     # 아직 돌지 않았거나 판정을 받기 전인 자리도 있다
     no_answer: int
@@ -247,10 +257,12 @@ class EvaluationNumbers(BaseModel):
     output_tokens: int
     # 실행과 판정에 든 시간의 합
     duration_ms: int
-    # 판정 기준이 붙은 항목이 없으면 셋 다 빈 값이고, 비율 둘은 돌지 않은 자리가 있어도 빈 값이다
+    # 판정 기준이 붙은 항목이 없으면 넷 다 빈 값이고, 비율 셋은 돌지 않은 자리가 있어도 빈 값이다
     accuracy: EvaluationRatio | None
     ungrounded: EvaluationRatio | None
     verdicts: EvaluationVerdictCounts | None
+    # 사람이 본 답이 하나라도 있을 때만 있다. 모델과 사람의 맞나가 같은 수다
+    human_agreement: EvaluationRatio | None
     judge_input_tokens: int
     judge_output_tokens: int
 
@@ -291,6 +303,23 @@ class EvaluationVerdict(BaseModel):
     reason: str
 
 
+class EvaluationHumanVerdict(BaseModel):
+    """사람의 판정 하나."""
+
+    correct: bool
+    # 비었으면 섞였나는 모델의 것을 센다
+    ungrounded: bool | None
+    # 비워 두었으면 빈 글
+    reason: str
+    account: str
+    decided_at: AwareDatetime
+
+    @field_validator("reason", mode="before")
+    @classmethod
+    def _blank(cls, value: object) -> object:
+        return "" if value is None else value
+
+
 # 재지 않은 것과 항목에 없는 검사의 결과는 빈 값이다
 class EvaluationChecks(BaseModel):
     """시도 하나를 재고 검사한 것."""
@@ -306,6 +335,8 @@ class EvaluationChecks(BaseModel):
     verdict: EvaluationVerdict | None
     # 판정 모델이 판정하지 못한 까닭
     unjudged_reason: str | None
+    # 있으면 판정으로 세는 것은 이것이다
+    human_verdict: EvaluationHumanVerdict | None
 
 
 class EvaluationItemRound(EvaluationChecks):
