@@ -87,3 +87,14 @@ pre-commit이 셋을 막았다(`commit` 출력). 새 시험 도우미의 `verifi
 - 관리 화면 e2e, 위젯 관리 화면 e2e, 단독 배포 e2e, 사진 비교는 돌리지 않았다. CI가 본다.
 
 `-m llm_local`은 봇 회차를 마친 뒤에 돌린다(`merge.md` "병합 전" 3). 티켓의 그 칸은 그때까지 비워 둔다.
+
+## PR 직전 리뷰
+
+CodeRabbit CLI가 이 컨테이너에 없어(`command -v coderabbit`이 종료 코드 1) 대체 둘을 돌렸다. 범위는 `git diff origin/dev...HEAD`(`origin/dev` `6adcf06`)다. 먼저 `git remote set-head origin dev`를 쳤다.
+
+- 보안(`/security-review`): 서브태스크가 High·Medium 발견 0건을 냈다. 걸러 낼 발견이 없어 거짓 양성 확인 서브태스크는 띄우지 않았다. 서브태스크는 코드를 읽어 검토했고 시험이나 공격 요청은 돌리지 않았다. 확인한 것은 익명 주체를 토큰에서 짓는 자리, 넘겨받기 판정, 거슬러 읽기에 관계없는 주체의 기록이 섞이는 길, 구독과 결정의 주체 판정이다(서브태스크의 보고).
+- 버그·성능(`bug-perf-review`): 제품 코드의 지적 0건, 유효 Minor 1건, 오탐 1건, 보류 0건(서브에이전트의 보고).
+  - 유효(고침): `.scratch/end-user-continuation/probes/walk_budget.py`가 `gather_continued`의 새 인자를 넘기지 않아 `TypeError`로 끝난다(서브에이전트가 돌려 봤다고 보고했다). 호출에 `None`을 더하고 그 폴더 README에 적었다. 고친 뒤 돌려 보니 `.gathered`를 꺼내지 않는 둘째 오류가 있었다(이 브랜치 앞부터다. `origin/dev`의 `gather_continued`가 `Continued`를 돌려주는 것을 읽었다). 그것도 고쳤다. 끝까지 돌지만 201개 이상의 고리 60회차는 측정이 아니라 종료 코드 1이고, 까닭과 수는 그 README에 적었다.
+  - 오탐: 바로가기가 실행을 건너뛰어 멀쩡한 대화를 깨진 기록으로 읽을 수 있다는 가설. 서브에이전트가 `continuation.py`의 판정을 읽어 일어나지 않는다고 판단했다.
+
+첫 커밋 시도는 `web-verify`가 빨갰다. 출력은 `Tests 5602 passed (5602)`였고, 함께 `The chromium page crashed while running tests. This can happen if the browser ran out of memory.`를 찍었다. 그 커밋에 `web/` 파일은 없어 코드를 고치지 않고 다시 커밋했다.
