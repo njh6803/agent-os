@@ -78,3 +78,20 @@
 - `standalone-e2e-cloud-build-needs-proxy-ca`: 위 "검사" 절의 일이 또 났다.
 - `design-system-artifact-belongs-to-previous-account`: `read_shared_artifact`로 읽은 파일이 컨텍스트에 통째로 실려 세션 컨텍스트가 인계 문턱을 크게 넘었다(크기의 몫은 어림).
 - 훅이 막았거나 알린 것: 작업 폴더를 옮기는 `cd`, 큰 heredoc, 파이프 뒤의 판정 명령, 뒤처진 채 푸시.
+
+## 이어받은 세션 (티켓 마감, PR, 병합)
+
+사람이 직접 친 프롬프트는 시작 때 없었다. 첫 메시지는 앞 세션이 보낸 지시문이다.
+
+> 다음 작업: .scratch/portal-login/issues/08-logout-at-the-login-server-too.md. 로그인 서버에서도 함께 로그아웃. 구현과 커밋은 끝났고 티켓 마감, PR, 병합이 남았다
+> 다음 단계: 구현
+> 어디서: 새 세션. 파일을 읽거나 고치기 전에 git fetch origin feature/08-logout-at-the-login-server-too, git switch feature/08-logout-at-the-login-server-too, git merge --ff-only origin/feature/08-logout-at-the-login-server-too 를 차례로 치고 하나라도 실패하면 아무것도 고치지 말고 사용자에게 알린다
+> 시작 프롬프트: /implement .scratch/portal-login/issues/08-logout-at-the-login-server-too.md
+> 브랜치: feature/08-logout-at-the-login-server-too
+> 모델: Sonnet 5.6 / high. 2의 잇는 지시문
+> 읽을 것: docs/journal/2026-12-30-0901-logout-at-the-login-server-too.md의 "인계 (커밋 뒤)"
+> 이어받을 상태: 인계: 커밋 뒤. 구현, 셀프 리뷰 반영, 커밋, 푸시까지 했다. 구현을 다시 하지 말고 일지의 "남은 단계"부터 한다.
+> 확인할 선행 조건: 없음
+> 이번 요청 범위: PR과 병합까지. 병합은 사용자에게 먼저 묻는다
+
+- 티켓 08의 체크박스를 표시하고 `done`으로 바꿨다. 표시하기 전에 항목마다 diff의 코드와 시험 이름을 대 봤다. 검증 칸은 위 "검사" 절의 앞 세션 실행에 기댄다. 상태와 체크박스만 바꾼 커밋이라 `/code-review`는 다시 돌리지 않았다.
