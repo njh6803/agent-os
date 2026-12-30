@@ -47,3 +47,14 @@ CodeRabbit CLI가 이 컨테이너에 없어(`which coderabbit`이 찾지 못했
 - **`/security-review`(범위 `origin/dev...HEAD`, 30개 파일).** High/Medium 지적이 없었다. 새로 채우는 값은 공유 패키지의 상수이고 저장 경로의 서버 검증(`site_rules.py`)은 바뀌지 않았으며, 잠금 파일에는 작업공간 연결 세 줄만 더해졌다는 것을 서브에이전트가 읽어 확인했다. 지적이 없어 거르는 서브태스크는 띄우지 않았다.
 - **`bug-perf-review`(범위 `origin/dev...HEAD`).** Critical·Major가 없었고 보류 하나였다. 반영으로 새로 쓴 사실 주장 셋은 코드를 읽어 맞다고 했고, `files.test.ts`와 `portal-policy` 시험 15건의 통과와 web 이미지 Dockerfile 넷이 새 의존성에 필요한 `package.json`을 이미 복사한다는 것을 확인했다고 보고했다.
   - **남긴 것(보류, Minor).** `portal-follows-widget-settings.md`의 4단계가 지금 안내에 없는 "위젯 설정 넣기" 절을 가리킨다. 이 티켓 전부터 있던 문장이고 이 티켓은 "기본 고지 세 문단"만 고쳤다. 0.1.0 릴리스 노트의 글을 준비하는 09의 Comments에 넘겼다.
+
+## 검사
+
+- 커밋 전 검사(pre-commit)가 `ca43c45`와 dev를 합친 `14605dd`에서 지났다(pytest 포함). 그 뒤의 병합 `da4bdf9`는 충돌이 없어 pre-commit이 돌지 않아 `uv run python tools/run_checks.py`와 ruff 둘을 직접 돌려 모두 지났다. 마지막 병합 `9aeeed6`(판 내기 절차 문서, #854)은 지침 검사와 `repo_docs` 시험 54개만 돌렸다. 그 병합은 문서와 스킬만 바꿨고 전체는 PR의 CI가 본다.
+- 위젯 관리 화면 e2e 13개, 위젯 테스트 페이지 e2e 80개가 통과했다(실행).
+- `-m llm_portal` 1개 통과(실행). `LLM 토큰 합계 6,997(입력 6,925, 출력 72). 트레이스 1개, 모델 호출 2건`. 키는 클라우드 환경 변수 `AGENT_OS_ANTHROPIC_KEY`를 `ANTHROPIC_API_KEY`로 옮겨 담았다.
+- 단독 배포 e2e는 42개씩 두 번 돌렸다. 실제 모델 모드(`AGENT_OS_STANDALONE_LLM=1`)에서는 `calc.llm.ts`를 포함해 42개가 통과하고 1개를 건너뛰었다(`deployment.e2e.ts`의 네트워크 없는 MCP 실행 시험은 이 모드에서 `calc.llm.ts`가 같은 길을 지나 건너뛰게 짜여 있다). 그 시험까지 보려고 모델 없이 한 번 더 돌려 42개가 건너뜀 없이 통과했다.
+- **단독 배포 e2e의 이미지는 저장소의 Dockerfile 그대로가 아니라 프록시 인증서를 더한 python·node 밑바탕 이미지로 지은 것이다.** 첫 실행은 이미지 안의 `uv sync`가 `invalid peer certificate: UnknownIssuer`로 실패했다(대기열 `cloud-docker-build-lacks-proxy-cert`에 적힌 일). 스크래치패드의 스크립트로 인증서를 더한 밑바탕 이미지를 만들어 여섯 이미지를 짓고, `AGENT_OS_STANDALONE_NAMESPACE`와 `AGENT_OS_STANDALONE_VERSION`으로 넘겼다. 저장소 파일은 고치지 않았다.
+- 사진 비교(`visual:widget-admin`)는 기준 사진을 새로 찍은 뒤 148장이 모두 통과했다. 바뀐 사진은 `pages-newsitepage--*` 7장뿐이고, 짧은 줄이 미리보기의 입력창 아래에 서고 두 칸과 도움말이 새 글인 것을 사진 셋을 열어 봤다.
+- 변이 표는 커밋한 판(`92c4389`)에서 다섯 모두 기대대로였다.
+- 로컬 모델 시험(`-m llm_local`)은 이 PR이 `src/`도 `tools/`도 바꾸지 않아 병합 조건 범위에 들지 않으므로 돌리지 않았다.
