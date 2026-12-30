@@ -50,9 +50,12 @@ PR #847은 `ed74b58`로 dev에 병합했다. claude-review는 지적이 없었�
 
 > system-lookup도 고치기
 
+> PR 열고 병합까지
+
 - **한 것.** `.scratch/system-lookup/plan.md`의 첫 줄에 본보기 서버와 그것을 본떠 만드는 안내를 rag-engine이 맡는다고 적고, `.scratch/plan.md`를 도구로 다시 만들었다.
 - **셀프 리뷰.** 범위는 base `ed74b58`, 파일 둘, 커밋 0, 미추적 0이다. 명세 축은 지적이 없었다. 표준 축은 Minor 하나를 냈다. "안내"가 두 번 나와 앞의 것이 무슨 안내인지 읽히지 않는다는 것이고, "붙이는 방법의 안내"로 고쳤다. 남긴 것은 없다.
-- **다시 돌린 것.** 이 변경의 pre-commit으로 갈음한다.
+- **다시 돌린 것.** 커밋 `a7aa860`의 pre-commit으로 갈음했고 통과했다.
+- **PR 직전 리뷰.** CodeRabbit CLI가 없어 대체 둘을 돌렸다. `bug-perf-review` 0건, `/security-review` 0건이다. 보안은 바뀐 것이 문서뿐이라 본 세션이 diff를 읽어 판정했다.
 
 ## 회고
 
