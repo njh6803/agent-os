@@ -63,6 +63,11 @@ CodeRabbit CLI는 이 컨테이너에 없었다(`command -v coderabbit cr`이 �
 - 보안(`/security-review`): HIGH·MEDIUM 지적이 없었다. 처음 호출은 `origin/HEAD`가 없어 실패했고 `git remote set-head origin dev`를 친 뒤 돌았다(대기열 `cloud-session-clone-has-no-origin-head`의 일이 한 번 더 났다).
 - 버그·성능(`bug-perf-review` 서브에이전트): 지적 0건이었다. 그 서브에이전트는 `build_bundle`을 실제 폴더에 불러 묶음에 `LICENSE`가 원본과 같은 바이트로 드는 것을 봤고, 윈도에서는 돌려 보지 않았다고 적었다.
 
+## PR #855
+
+- dev의 #835를 합친 병합 커밋의 pre-commit은 첫 시도에서 web-verify의 시험 하나가 실패했다(`apps/widget/components/pages/WidgetFailures.test.tsx`의 초읽기 띠 시험, 기대한 표본 `'1초'`가 하나 모자랐다). 그 파일만 `vitest run`으로 돌리면 55개가 통과했고, 코드를 고치지 않은 둘째 시도는 통과했다. 부하에서만 나는 시간 시험으로 본다(어림). 대기열 0306이 닫으며 정한 대로 일지에만 적는다.
+- claude-review는 지적이 없었다. CodeRabbit은 무료 리뷰 한도(`Review limit reached`)로 리뷰하지 않았다. 보안·버그 축은 위 "PR 직전 리뷰"가 대신한다. 첫 헤드 `b1b2cf1`의 CI 검사는 `llm`(dev로 가는 PR이라 건너뜀) 밖이 모두 통과했다.
+
 ## 회고
 
 후보 셋을 냈다. 승인 1, 기각 2, 넘김 0이다.
