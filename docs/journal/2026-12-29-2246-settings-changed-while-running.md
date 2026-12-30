@@ -159,13 +159,35 @@
 - 헤드 `efedd052`에 `@coderabbitai review`를 남기고 `tools/wait_ci.py 839`를 띄웠다. 그 도구는 "충돌"로 끝났다. answer-eval 24(PR #838)가 dev에 병합된 뒤였다.
 - `origin/dev`를 합쳤다. 충돌은 `.scratch/retro-queue/cloud-session-clone-has-no-origin-head.md` 하나였다(`git status --porcelain`). 두 브랜치가 같은 항목에 14회차를 적어, 먼저 병합된 쪽을 14회차로 두고 이 브랜치의 것을 15회차로 옮겼다.
 
+- 헤드 `a35af592`의 검사는 모두 통과했고 claude-review는 지적이 없었다(`tools/wait_ci.py`의 출력과 PR 코멘트). CodeRabbit은 한도에 걸렸다.
+
+사용자의 답(선택 화면, 글자 그대로).
+
+> 질문: PR #839(평가가 도는 동안 설정이 바뀌면 알려 주는 기능)를 dev 브랜치에 병합할까요? 최신 dev를 합친 뒤 자동 검사가 모두 통과했고 claude-review 지적은 없습니다. CodeRabbit은 무료 한도에 걸려 이번에도 리뷰하지 못했습니다(약 16분 뒤에 다시 가능). 실제 AI 모델을 부르는 시험(-m llm)은 아직 한 번도 돌지 않았고, 나중에 dev에서 main으로 올리는 PR에서 처음 돕니다.
+> 답: 지금 병합 (Recommended): squash(커밋 하나로 합치기)로 dev에 병합합니다. 코드는 claude-review와 PR 전 리뷰를 거쳤고, CodeRabbit의 리뷰는 받지 못한 채입니다.
+
+- 답을 받은 뒤 병합 직전에 다시 보니 PR이 또 충돌했다. design-reverse-sync 13(PR #836, 문서만)이 dev에 병합됐고, 겹친 파일은 같은 대기열 항목이었다. 먼저 병합된 쪽이 15회차라 이 브랜치의 것을 16회차로 옮겼다. 코드는 바뀌지 않아 받은 승인대로 검사가 다시 통과하면 병합한다.
+
+## 회고 (이어받은 세션)
+
+후보 4개: 승인 2(모두 열린 대기열 항목의 회차), 기각 2, 넘김 0.
+
+| 일어난 일 | 판정과 조건 | 간 자리 |
+|---|---|---|
+| 같은 대기열 항목의 승인 줄이 두 번 충돌해, 병합 커밋과 pre-commit과 CI를 다시 돌렸다 | 승인. 열린 항목이 처방한 사건(회차) | `queue-approval-line-conflict-again` 7회차(이 세션에서 6·7회차) |
+| 반영·병합 스킬이 시키는 `gh pr …` 대신 `gh api` 명령을 새로 지었다(`gh pr`는 쳐 보지 않았고, 환경 안내가 막힌다고 적었다) | 승인. 열린 항목이 처방한 사건(회차) | `skills-call-gh-pr-blocked-in-cloud` 7회차 |
+| 백그라운드 커밋이 도는 동안 세션 밖의 Stop 훅이 커밋하지 않은 변경을 알렸다 | 기각. 저장소의 훅이 아니고 잃은 것이 없다 | 일지에만 |
+| 앞에 둔 `sed -i … /dev/null`이 실패해 `&&` 뒤의 충돌 풀기 스크립트가 쓰이지 않았다 | 기각. 곧바로 드러났고 다시 써서 풀었다 | 일지에만 |
+
+이 세션에서 반영한 것은 없다.
+
 ## 회고
 
 후보 5개: 승인 3(모두 열린 대기열 항목의 회차), 기각 1, 넘김 1.
 
 | 일어난 일 | 판정과 조건 | 간 자리 |
 |---|---|---|
-| 클라우드 클론에 `origin/HEAD`가 없어 `/security-review` 전에 손으로 만들었다 | 승인. 열린 항목이 처방한 사건(회차) | `cloud-session-clone-has-no-origin-head` 15회차(dev를 합치며 번호를 옮겼다. 14회차는 먼저 병합된 answer-eval 24의 것이다) |
+| 클라우드 클론에 `origin/HEAD`가 없어 `/security-review` 전에 손으로 만들었다 | 승인. 열린 항목이 처방한 사건(회차) | `cloud-session-clone-has-no-origin-head` 16회차(dev를 합치며 번호를 옮겼다. 14회차와 15회차는 먼저 병합된 answer-eval 24와 design-reverse-sync 13의 것이다) |
 | git 훅이 `pre-commit.legacy`와 함께 깔려, 검사가 모두 통과한 커밋이 실패했다 | 승인. 열린 항목이 처방한 사건(회차) | `concurrent-hook-install-leaves-legacy-hook` 2회차 |
 | pytest가 사전을 줄여 찍어 변이 표의 표지 둘이 어긋났다 | 승인. 열린 항목이 처방한 사건(회차) | `pytest-truncated-diff-drops-mutation-marker` 4회차 |
 | 리뷰가 잡은 지적(연결에 없는 서버의 규칙 줄, 빠진 시험, 티켓 20 메모의 틀린 문장) | 기각. 리뷰가 제 몫을 했다 | 일지에만 |
@@ -177,6 +199,6 @@
 
 - 이 PR의 병합으로 새로 열리는 티켓은 없다. answer-eval 14는 09와 11을, 16은 09를, 20은 11과 16을 더 기다린다.
 - 09(PR #835)와 11(PR #840)은 다른 세션이 맡아 PR이 열려 있다. 24(PR #838)는 dev에 병합됐다. 막힌 티켓은 열린 PR들이 병합되며 풀린다.
-- #835는 `openapi.json`, `admin/evaluations.py`, `worker/runner.py`, 규칙 파일을 함께 고친다. #830은 `worker/runner.py`와 `tests/channel/http/test_router.py`를 함께 고친다. 나중에 병합하는 쪽이 충돌을 푼다.
+- #835와 #840은 `openapi.json`, `admin/evaluations.py`, `worker/runner.py`, 규칙 파일을 함께 고친다. #830은 `worker/runner.py`와 `tests/channel/http/test_router.py`를 함께 고친다. 나중에 병합하는 쪽이 충돌을 푼다.
 - `-m llm`은 이 변경에 대해 한 번도 돌지 않았다. dev에서 main으로 올리는 PR의 CI `llm` 잡이 처음 돌린다.
 - 티켓 20은 `settings_changed`가 자리가 아니라 시도를 센다는 메모를 받는다(그 티켓 파일).
