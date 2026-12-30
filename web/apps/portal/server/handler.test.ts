@@ -116,7 +116,7 @@ function context(overrides: Partial<PortalContext> = {}): PortalContext {
     loginCookies: loginCookies(createPrivateKey(rsaKey().pkcs8), ORIGIN),
     assets: testAssets(),
     agentOs: createAgentOs(stub.url, TIMEOUT_MS),
-    // 이 파일의 시험은 로그인 서버의 답에 기대지 않는다. 부르게 되어도 네트워크를 타지 않고 연결 실패로 끝난다.
+    // 기본은 연결에 실패하는 `fetch` 라 네트워크를 타지 않는다. 로그인 서버의 답이 필요한 시험은 `oidc` 를 덮어쓴다.
     oidc: createOidc({ fetch: connectionRefused }),
     now: () => NOW_MS,
     newAnonymousId: () => FRESH_ID,

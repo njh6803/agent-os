@@ -95,3 +95,15 @@
 > 이번 요청 범위: PR과 병합까지. 병합은 사용자에게 먼저 묻는다
 
 - 티켓 08의 체크박스를 표시하고 `done`으로 바꿨다. 표시하기 전에 항목마다 diff의 코드와 시험 이름을 대 봤다. 검증 칸은 위 "검사" 절의 앞 세션 실행에 기댄다. 상태와 체크박스만 바꾼 커밋이라 `/code-review`는 다시 돌리지 않았다.
+
+## PR 직전 리뷰
+
+CodeRabbit CLI가 이 컨테이너에 없어(`which coderabbit`이 아무것도 내지 않았다) 대체 둘을 돌렸다.
+
+- `/security-review`(범위 `origin/dev...HEAD`): High·Medium 지적 없음. 식별을 맡긴 서브태스크가 코드를 읽기만 했고 시험은 돌리지 않았다. 지적이 없어 오탐 거르기 서브태스크는 띄우지 않았다. `openid-client`가 `http` 로그아웃 주소를 거절하는지는 라이브러리 소스에서 확인하지 않았다(그 주소는 등록한 발급자가 내는 값이다).
+- `bug-perf-review`(범위 `origin/dev...HEAD`): Critical·Major 없음, Minor 셋(유효 3, 오탐 3). 셋 다 고쳤다.
+  - 로그아웃 주소도 인가 주소도 없는 설정 문서를 기억했다. 명세 "로그인 흐름"은 쓸 수 없는 답을 기억하지 않는다고 적는다. 인가 주소가 있을 때만 기억하게 고쳤고, 시험을 먼저 빨갛게 봤다(vitest, `expected 502 to be 200`).
+  - `handler.test.ts`의 `context()` 주석이 "로그인 서버의 답에 기대지 않는다"고 적었지만 같은 파일에 `oidc`를 덮어쓰는 시험이 있었다. 주석을 고쳤다.
+  - `oidc.ts` 머리의 "때만 기억한다"와 "알리지 않는 문서도 기억한다"가 어긋났다. 한 뜻으로 고쳤다.
+  - 그 서브에이전트가 `createOidc`를 직접 불러 `http` 로그아웃 주소가 `mismatch`가 되는 것을 확인했다(위 `/security-review` 줄의 확인하지 않은 것).
+- 고친 뒤 `pnpm -C web exec vitest run apps/portal/server` 553개 통과, `pnpm -C web lint`·`format`·`typecheck` 종료 0.
