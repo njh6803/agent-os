@@ -82,6 +82,11 @@
 
 - 문서만 읽는 시험(`uv run pytest -q -m repo_docs`)은 54개가 통과했다. 리뷰 반영 전의 색인에서 돌렸고, 전체는 커밋의 pre-commit이 본다.
 - 이 변경은 로컬 모델 시험의 범위(`src/`, 시험 파일, Terraform)에 드는 경로가 없어 `llm` 계열을 돌리지 않았다. `web/`도 고치지 않아 e2e와 사진 비교를 돌리지 않았다.
+- 커밋 `daacba2e`의 pre-commit은 전체 검사가 통과했다(pytest 934초, web-verify 413초, pyright, import-linter, 지침·타입 우회·노트·티켓 검사). ruff 둘은 스테이지된 `.py`가 없어 `Skipped`였고, 린트 설정이나 판은 바꾸지 않았다.
+
+## 인계
+
+커밋 뒤에 인계 계기가 왔다. `get_session`의 `lineage`가 `depth` 8, `limit` 8이라 `handoff.md`의 "인계하지 않는 때"(남은 자리가 2보다 작다)에 들어 넘기지 않고 이 세션에서 잇는다.
 
 ## 회고
 

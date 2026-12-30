@@ -6,7 +6,7 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** in-progress
+**Status:** done
 
 헌법의 `docs/constitution/operations.md`를 고치지만 기능의 첫 티켓이 아니다. 고치는 문장은 판을 내는 세션이 읽는 것이라, 이 기능에서는 10만 그 문장에 기댄다.
 
@@ -40,4 +40,4 @@
 
 ### 검증
 
-- [ ] `CLAUDE.md`의 검증 명령이 모두 초록이다
+- [x] `CLAUDE.md`의 검증 명령이 모두 초록이다
