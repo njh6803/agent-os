@@ -3,8 +3,9 @@
 // `.scratch/portal-login/probes/oidc_client/apps/portal/testing/fake-idp.ts` 다.
 //
 // - 끝점은 설정 문서, 인가 끝점, 토큰 끝점, 공개 키다. 로그아웃 끝점은 쓰는 티켓이 더한다.
-// - 로그인하는 계정의 주장과 창 사이의 연결을 끊는 머리는 시험이 브라우저 문맥에 이 서버의 쿠키로 정한다(`ACCOUNT_COOKIE`,
-//   `COOP_COOKIE`). 문맥마다 따로라 시험끼리 섞이지 않는다. 계정 쿠키가 없으면 `DEFAULT_ACCOUNT` 다.
+// - 로그인하는 계정의 주장, ID 토큰의 수명, 창 사이의 연결을 끊는 머리는 시험이 브라우저 문맥에 이 서버의 쿠키로 정한다
+//   (`ACCOUNT_COOKIE`, `ID_TOKEN_LIFETIME_COOKIE`, `COOP_COOKIE`). 문맥마다 따로라 시험끼리 섞이지 않는다. 계정 쿠키가 없으면
+//   `DEFAULT_ACCOUNT` 이고 수명 쿠키가 없으면 `DEFAULT_ID_TOKEN_SECONDS` 다.
 // - 사람이 누르는 로그인 화면은 단추 하나다. 누르면 이 서버의 로그인 세션 쿠키를 두고 돌려보낸다. 세션이 있으면 인가 끝점이
 //   화면 없이 곧바로 돌려보낸다(실제 로그인 서버가 그렇게 한다).
 // - `/open-login` 은 다른 사이트의 페이지 노릇이다. 단추를 누르면 위젯 테스트 페이지의 로그인 주소를 새 창으로 연다.
@@ -131,6 +132,9 @@ export const DEFAULT_ACCOUNT: Account = {
 
 /** 계정의 주장을 담는 쿠키(base64url JSON). */
 export const ACCOUNT_COOKIE = "e2e_idp_account";
+/** ID 토큰의 수명(초). 인가를 받는 브라우저에 든 값이 그 로그인의 ID 토큰의 `exp` 를 정한다. */
+export const ID_TOKEN_LIFETIME_COOKIE = "e2e_idp_id_token_seconds";
+const DEFAULT_ID_TOKEN_SECONDS = 300;
 /** 있으면 이 서버의 응답에 `Cross-Origin-Opener-Policy: same-origin` 을 단다. */
 export const COOP_COOKIE = "e2e_idp_coop";
 
@@ -144,6 +148,7 @@ interface Grant {
   readonly nonce: string;
   readonly redirectUri: string;
   readonly account: Account;
+  readonly idTokenSeconds: number;
 }
 
 const KID = "e2e-key-1";
@@ -162,7 +167,7 @@ function idToken(issuer: string, audience: string, grant: Grant, key: KeyObject)
     iss: issuer,
     aud: audience,
     iat: now,
-    exp: now + 300,
+    exp: now + grant.idTokenSeconds,
     nonce: grant.nonce,
   });
   const signature = sign("RSA-SHA256", Buffer.from(`${head}.${body}`), key);
@@ -245,6 +250,19 @@ function accountOf(incoming: IncomingMessage): Account {
   return { ...claims, sub };
 }
 
+/** 그 브라우저가 정한 ID 토큰의 수명. 쿠키가 양의 정수가 아니면 던진다. */
+function idTokenSecondsOf(incoming: IncomingMessage): number {
+  const [value] = cookieValues(incoming, ID_TOKEN_LIFETIME_COOKIE);
+  if (value === undefined) {
+    return DEFAULT_ID_TOKEN_SECONDS;
+  }
+  const seconds = Number(value);
+  if (!Number.isInteger(seconds) || seconds <= 0) {
+    throw new Error("ID 토큰 수명 쿠키가 양의 정수가 아니다");
+  }
+  return seconds;
+}
+
 /** 루프백의 빈 포트에 https 로 선다. 발급자는 `https://localhost:<포트>` 다. */
 export async function startFakeIdp(options: FakeIdpOptions): Promise<FakeIdp> {
   const keys = generateKeyPairSync("rsa", { modulusLength: 2048 });
@@ -255,7 +273,10 @@ export async function startFakeIdp(options: FakeIdpOptions): Promise<FakeIdp> {
   let issuer = "";
 
   /** 인가 요청이 갖춰졌으면 코드를 지어 돌아갈 주소를 낸다. */
-  function authorizationCode(query: URLSearchParams, account: Account): string | undefined {
+  function authorizationCode(
+    incoming: IncomingMessage,
+    query: URLSearchParams,
+  ): string | undefined {
     const state = query.get("state");
     const nonce = query.get("nonce");
     const codeChallenge = query.get("code_challenge");
@@ -270,7 +291,13 @@ export async function startFakeIdp(options: FakeIdpOptions): Promise<FakeIdp> {
       return undefined;
     }
     const code = randomBytes(16).toString("base64url");
-    grants.set(code, { codeChallenge, nonce, redirectUri, account });
+    grants.set(code, {
+      codeChallenge,
+      nonce,
+      redirectUri,
+      account: accountOf(incoming),
+      idTokenSeconds: idTokenSecondsOf(incoming),
+    });
     const back = new URL(redirectUri);
     back.searchParams.set("code", code);
     back.searchParams.set("state", state);
@@ -280,7 +307,7 @@ export async function startFakeIdp(options: FakeIdpOptions): Promise<FakeIdp> {
 
   function authorize(incoming: IncomingMessage, url: URL, outgoing: ServerResponse): void {
     calls.authorize += 1;
-    const back = authorizationCode(url.searchParams, accountOf(incoming));
+    const back = authorizationCode(incoming, url.searchParams);
     if (back === undefined) {
       plain(outgoing, 400, "인가 요청이 모자라다");
       return;
@@ -297,7 +324,7 @@ export async function startFakeIdp(options: FakeIdpOptions): Promise<FakeIdp> {
   }
 
   function login(incoming: IncomingMessage, url: URL, outgoing: ServerResponse): void {
-    const back = authorizationCode(url.searchParams, accountOf(incoming));
+    const back = authorizationCode(incoming, url.searchParams);
     if (back === undefined) {
       plain(outgoing, 400, "로그인 요청이 모자라다");
       return;

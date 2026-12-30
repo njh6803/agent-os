@@ -31,6 +31,10 @@
 // `{"token":"…"}` 로 답하고(둘 다 200), 이 함수는 그 답을 그대로 위젯에 돌려준다. 위젯이 사람의 "확인하고 질문하기" 누름 뒤에
 // 까닭 `notice-acknowledged` 를 실어 부르면 확인을 먼저 기록(POST)한 뒤에 토큰 끝점을 부른다. 끝점이 답하지 못하면 던진다.
 //
+// 위젯이 준 까닭은 토큰 끝점의 본문 `{"reason":"<까닭>"}` 에 싣는다("로그인 없이 계속"의 `continue-anonymous` 를 서버가 읽는다).
+// 갱신한 뒤 다시 보내는 요청에도 같은 본문을 싣고, 까닭이 없으면 본문 없이 보낸다. 이 스크립트는 서버 모듈을 import 하지 못해
+// 타입이 이 꼴을 `server/handler.ts` 와 묶지 못한다. e2e(`e2e/login.e2e.ts`)가 둘을 함께 본다.
+//
 // 위젯 요소는 사이트를 고를 때마다 새로 만든다. 위젯은 같은 사이트의 화면에 든 대화를 그대로 두므로 요소를 재사용하면 같은
 // 에이전트의 두 사이트 사이를 바꿔도 앞 사이트의 대화가 화면에 남는다. 문으로 나올 때도 위젯 요소를 지워 앞 사람의 대화가
 // 남지 않게 한다.
@@ -144,9 +148,15 @@
 
   // ---- 서버 부르기 ----
 
-  /** 같은 출처의 끝점을 부른다. 닿지 않으면 던진다. */
-  function send(url: string, method: "GET" | "POST"): Promise<Response> {
-    return fetch(url, { method, credentials: "same-origin" });
+  /** 같은 출처의 끝점을 부른다. `reason` 을 주면 본문에 싣는다. 닿지 않으면 던진다. */
+  function send(url: string, method: "GET" | "POST", reason?: string): Promise<Response> {
+    return fetch(url, {
+      method,
+      credentials: "same-origin",
+      ...(reason === undefined
+        ? {}
+        : { headers: { "Content-Type": "application/json" }, body: JSON.stringify({ reason }) }),
+    });
   }
 
   async function requestRefresh(): Promise<Refreshed> {
@@ -175,12 +185,16 @@
 
   /**
    * 끝점을 부르고, 401 이면 갱신을 거쳐 한 번만 다시 보낸다. 다시 보내는 것은 갱신이 받아들여졌을 때뿐이다. 503 은 서버가 Agent OS
-   * 에서 로그인을 확인하지 못했다는 답이라 갱신하지 않고 확인하지 못함으로 읽는다.
+   * 에서 로그인을 확인하지 못했다는 답이라 갱신하지 않고 확인하지 못함으로 읽는다. 다시 보내는 요청의 본문은 처음과 같다.
    */
-  async function sendWithRefresh(url: string, method: "GET" | "POST"): Promise<Sent> {
+  async function sendWithRefresh(
+    url: string,
+    method: "GET" | "POST",
+    reason?: string,
+  ): Promise<Sent> {
     let response: Response;
     try {
-      response = await send(url, method);
+      response = await send(url, method, reason);
     } catch {
       return { kind: "unverified" };
     }
@@ -198,7 +212,7 @@
       return { kind: "unverified" };
     }
     try {
-      response = await send(url, method);
+      response = await send(url, method, reason);
     } catch {
       return { kind: "unverified" };
     }
@@ -229,9 +243,11 @@
     return `/portal/sites/${encodeURIComponent(site.name)}/${name}`;
   }
 
-  /** 위젯이 토큰 함수에 넘기는 인자의 `reason` 이 고지 확인 직후인지. 인자가 없거나 꼴이 다르면 아니다. */
-  function acknowledgedNow(argument: unknown): boolean {
-    return isRecord(argument) && argument["reason"] === "notice-acknowledged";
+  /** 위젯이 토큰 함수에 넘기는 인자의 까닭. 인자가 없거나 까닭이 글이 아니면 없는 것이다. */
+  function reasonOf(argument: unknown): string | undefined {
+    return isRecord(argument) && typeof argument["reason"] === "string"
+      ? argument["reason"]
+      : undefined;
   }
 
   // ---- 화면 부품 ----
@@ -363,14 +379,16 @@
   // ---- 위젯 ----
 
   /**
-   * 위젯이 요청을 보낼 때 부르는 토큰 함수. 고지 확인 직후라는 까닭을 받으면 확인을 먼저 기록하고, 기록하지 못하면 던진다.
+   * 위젯이 요청을 보낼 때 부르는 토큰 함수. 고지 확인 직후라는 까닭을 받으면 확인을 먼저 기록하고, 기록하지 못하면 던진다. 받은
+   * 까닭은 토큰 끝점에 전한다.
    * 토큰 끝점의 답(`{status}` 나 `{token}`)은 JSON 으로 읽어 꼴을 보지 않고 그대로 돌려준다(어떤 꼴인지는 위젯이 읽는다).
    * 끝점이 200 으로 답하지 못하거나 JSON 이 아니거나 로그인을 확인하지 못했으면(503, 닿지 못함) 화면은 두고 던져 위젯이 토큰을
    * 받지 못한 것으로 읽게 한다. 로그인 시간이 끝났으면(갱신도 거절) 문으로 나가고 던진다.
    */
   function tokenProviderOf(parts: Parts, site: SiteData): (argument?: unknown) => Promise<unknown> {
     return async (argument?: unknown): Promise<unknown> => {
-      if (acknowledgedNow(argument)) {
+      const reason = reasonOf(argument);
+      if (reason === "notice-acknowledged") {
         const recorded = await sendWithRefresh(endpoint(site, "acknowledgement"), "POST");
         if (recorded.kind === "signed-out") {
           leaveSignedOut(parts);
@@ -382,7 +400,7 @@
           throw new Error("고지 확인을 기록하지 못했다");
         }
       }
-      const sent = await sendWithRefresh(endpoint(site, "token"), "POST");
+      const sent = await sendWithRefresh(endpoint(site, "token"), "POST", reason);
       if (sent.kind === "signed-out") {
         leaveSignedOut(parts);
       }
