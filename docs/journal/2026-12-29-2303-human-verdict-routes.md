@@ -90,3 +90,26 @@
 1. 티켓 11의 수용 기준을 표시하고 `Status:`를 done으로 바꾼 뒤 `uv run python tools/plan_table.py`를 돌려 커밋한다. 마지막 칸(검증 명령)은 `-m llm`과 로컬 모델 시험을 못 돌렸으므로 비워 두고 티켓에 까닭을 적는다(앞 티켓 10의 모양).
 2. PR 직전 리뷰(`docs/constitution/operations.md` 리뷰 파이프라인 2)를 아직 돌리지 않았다. 반영하며 새로 쓴 문장은 위 "밀 주장"에 있다.
 3. base `dev`의 PR을 만들고, 감시할지 사용자에게 묻고, 봇 회차를 돈다.
+
+## PR 직전 리뷰
+
+이 컨테이너에 `coderabbit` 명령이 없어(`which coderabbit` 출력 없음) 대체 둘을 나란히 돌렸다. 범위는 base `80b9482a`부터 티켓 닫기 커밋까지다.
+
+### `/security-review`
+
+HIGH·MEDIUM 지적 0건이다. 지적이 없어 거짓 양성을 거르는 서브태스크는 돌리지 않았다. 식별 서브태스크가 읽기만으로 본 것은 새 경로 넷의 권한 매핑(읽기 둘은 `VIEW`, 쓰기 둘은 `MANAGE_EVALUATIONS`), 답 하나 읽기의 `{run_id:verbatim}`과 판정 경로의 겹침, `run_id`가 그 평가의 시도에 있어야 하는 것, SQL의 바인딩, 트레이스 폴더 경로, 응답에 실리는 데이터다. 판정 화면을 만드는 티켓에서는 답과 조각을 그리는 자리의 XSS를 따로 봐야 한다(이 브랜치에는 화면 코드가 없다).
+
+## 관리 화면 e2e
+
+서버 라우트와 api-client를 고쳐 로컬에서 `docker compose -f compose.test.yaml up -d --wait` 뒤 `pnpm -C web/apps/admin exec playwright test --trace off`를 돌렸고, 요약 줄이 `21 passed`였다(티켓 닫기 커밋 `3d43844` 위).
+
+### `bug-perf-review`
+
+Critical·Major 0건, Minor 2건이고 둘 다 유효로 판정돼 고쳤다.
+
+| 지적 | 판정 |
+|---|---|
+| 판정을 부르다 끊긴 답에 사람이 적었다가 되돌리면 "판정 모델을 부르지 않았다"는 틀린 까닭이 남는다(`answer_admin.py`의 `revert`) | 고친다. 판정을 부른 바퀴(`judge_pass`)가 있으면 끊긴 판정의 까닭을 적는다. 그 글은 worker와 함께 쓰려고 `evaluation/slots.py`의 `CUT_OFF_JUDGING`으로 옮겼다. 시험을 바퀴가 있는 것과 없는 것으로 갈라 `test_판정_없이_끊긴_답은_되돌린_뒤_까닭이_남고_다시_돌리기가_판정을_받는다`로 바꿨고, 고치기 전에 바퀴가 있는 쪽이 빨강이었다 |
+| `evaluation.md`와 `revert` 독스트링의 "판정이 없는 답의 수"가 까닭으로 센다는 말은 판정 화면의 `counts.unjudged`에는 맞지 않는다 | 고친다. "정답률 옆의 '판정이 없는 수'(`not_judged`, `Accuracy.unjudged`)"로 좁혔다 |
+
+반영 뒤 ruff 둘, pyright, `lint-imports`가 초록이었고, 판정 경로와 판정 받기의 시험 두 파일이 54 통과였다. 변이 표는 22개 모두 기대대로였다(`tools/mutate.py` 출력).

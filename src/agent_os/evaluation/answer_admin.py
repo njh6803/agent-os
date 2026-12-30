@@ -31,7 +31,7 @@ from agent_os.evaluation.run_admin import (
     verdict_of,
     version_of,
 )
-from agent_os.evaluation.slots import results_by_slot
+from agent_os.evaluation.slots import CUT_OFF_JUDGING, results_by_slot
 from agent_os.evaluation.store import (
     EvaluationState,
     EvaluationStore,
@@ -248,8 +248,8 @@ class AnswerAdmin:
 
     async def revert(self, evaluation_id: UUID, run_id: RunId) -> None:
         """사람의 판정을 지워 모델의 판정으로 되돌린다. 적은 것이 없어도 성공이다. 모델의 판정도
-        까닭도 없는 답(판정을 부르기 전에 worker가 멈춘 답)이면 까닭을 적는다. 그래야 판정이 없는
-        답의 수에 들고 다시 돌리기가 판정을 다시 받는다."""
+        까닭도 없는 답(worker가 판정 앞이나 판정 도중에 멈춘 답)이면 까닭을 적는다. 그래야 정답률
+        옆의 판정이 없는 수에 들고 다시 돌리기가 판정을 다시 받는다."""
         async with self._store.transaction() as work:
             found = await _writable(work, evaluation_id, run_id)
             humans = by_run(await work.list_verdicts([evaluation_id]))
@@ -258,7 +258,8 @@ class AnswerAdmin:
             await work.delete_verdict(found.run_id)
             attempt = found.attempt
             if attempt.model_correct is None and attempt.unjudged_reason is None:
-                await work.replace_attempt(replace(attempt, unjudged_reason=_NEVER_JUDGED))
+                reason = _NEVER_JUDGED if attempt.judge_pass is None else CUT_OFF_JUDGING
+                await work.replace_attempt(replace(attempt, unjudged_reason=reason))
 
 
 async def _writable(work: EvaluationWork, evaluation_id: UUID, run_id: RunId) -> _Judgeable:

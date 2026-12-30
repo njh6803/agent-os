@@ -484,28 +484,41 @@ async def test_사람이_모두_적으면_다시_받을_판정이_없다(
     assert _message(retried, 409) == "다시 돌릴 실패한 항목이나 다시 받을 판정이 없다"
 
 
-async def test_판정을_부르기_전에_끊긴_답은_되돌린_뒤_다시_돌리기가_판정을_받는다(
-    opened: tuple[Rig, AsyncClient], database: ScopedDatabase
+@pytest.mark.parametrize(
+    ("judge_pass", "reason"),
+    [
+        # worker가 답을 적고 판정을 부르기 전에 죽었다
+        (None, "판정을 부르기 전에 사람이 적은 답이라 판정 모델을 부르지 않았다"),
+        # 판정을 부른 바퀴를 적고 부르다 죽었다. 모델은 불렸을 수 있다
+        (1, "판정을 받는 도중 worker가 멈췄다"),
+    ],
+)
+async def test_판정_없이_끊긴_답은_되돌린_뒤_까닭이_남고_다시_돌리기가_판정을_받는다(
+    opened: tuple[Rig, AsyncClient],
+    database: ScopedDatabase,
+    judge_pass: int | None,
+    reason: str,
 ) -> None:
     rig, client = opened
     evaluation = await _finished(
         rig, client, [_judged_item("a")], _answering("1년"), verdict(correct=True)
     )
     (only,) = await _run_ids(client, evaluation)
-    # worker가 답을 적고 판정을 부르기 전에 죽은 시도의 모양이다. 판정도 까닭도 바퀴도 없다
+    # 죽은 worker가 남긴 시도의 모양이다. 판정도 까닭도 없고, 판정을 부른 바퀴만 갈린다
     cut_off = text(
-        "UPDATE evaluation_attempts SET judge_pass = NULL, unjudged_reason = NULL, "
+        "UPDATE evaluation_attempts SET judge_pass = :judge_pass, unjudged_reason = NULL, "
         "model_correct = NULL, model_ungrounded = NULL, model_reason = NULL "
         "WHERE run_id = :run_id"
     )
     async with plain(database, autocommit=True) as connection:
-        await connection.execute(cut_off, {"run_id": only})
+        await connection.execute(cut_off, {"run_id": only, "judge_pass": judge_pass})
     await _write(client, evaluation, only, correct=False)
     assert (await _detail(client, evaluation))["retry_verdicts"] == 0
 
     await _revert(client, evaluation, only)
 
     assert (await _detail(client, evaluation))["retry_verdicts"] == 1
+    assert (await _answer(client, evaluation, only))["unjudged_reason"] == reason
     assert (await _listing(client))["evaluations"][0]["accuracy"] == {
         "correct": 0,
         "counted": 0,

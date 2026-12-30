@@ -235,7 +235,7 @@ new = '''_RunIdPath = Annotated[str, Path(min_length=len(RUN_ID_PATTERN[:1]))]''
 
 [[mutation]]
 name = "되돌릴 때 까닭을 적지 않는다"
-tests = ["tests/test_evaluation_verdicts_http.py", "-k", "판정을_부르기_전에"]
+tests = ["tests/test_evaluation_verdicts_http.py", "-k", "판정_없이_끊긴"]
 expect = "red"
 expect_output = ["0 == 1"]
 
@@ -243,3 +243,14 @@ expect_output = ["0 == 1"]
 file = "src/agent_os/evaluation/answer_admin.py"
 old = '''if attempt.model_correct is None and attempt.unjudged_reason is None:'''
 new = '''if attempt.model_correct is None and attempt.unjudged_reason == "":'''
+
+[[mutation]]
+name = "판정 도중에 끊긴 답에도 부르지 않았다고 적는다"
+tests = ["tests/test_evaluation_verdicts_http.py", "-k", "판정_없이_끊긴"]
+expect = "red"
+expect_output = ["판정을 부르기 전에 사...정 모델을 부르지 않았다"]
+
+[[mutation.edit]]
+file = "src/agent_os/evaluation/answer_admin.py"
+old = '''reason = _NEVER_JUDGED if attempt.judge_pass is None else CUT_OFF_JUDGING'''
+new = '''reason = _NEVER_JUDGED'''

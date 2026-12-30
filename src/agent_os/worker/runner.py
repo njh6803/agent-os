@@ -34,7 +34,7 @@ from agent_os.evaluation.measures import measure
 from agent_os.evaluation.ports import EvaluationTraces
 from agent_os.evaluation.reading import read_attempt
 from agent_os.evaluation.retrieval import search_failed
-from agent_os.evaluation.slots import Slot, in_run_order, remaining_slots
+from agent_os.evaluation.slots import CUT_OFF_JUDGING, Slot, in_run_order, remaining_slots
 from agent_os.evaluation.store import (
     AttemptFailureCause,
     EvaluationStore,
@@ -64,7 +64,6 @@ DENY_REASON = "이 평가를 시작할 때 미리 승인하지 않은 도구"
 _CUT_OFF_TEXT = "도중에 끊김"
 _TOO_MANY_DECISIONS = f"승인을 {MAX_DECISIONS}번 거부해도 실행이 끝나지 않았다"
 _NOT_FINISHED = "실행이 끝 이벤트 없이 끝났다"
-_CUT_OFF_JUDGING = "판정을 받는 도중 worker가 멈췄다"
 
 
 @dataclass(frozen=True)
@@ -169,7 +168,7 @@ class Worker:
         unfinished = [one for one in attempts if one.ended_at is None]
         traces = self._traces.for_evaluation(evaluation_id)
         closed: list[StoredAttempt] = [
-            replace(one, unjudged_reason=_CUT_OFF_JUDGING)
+            replace(one, unjudged_reason=CUT_OFF_JUDGING)
             for one in attempts
             if one.judge_pass is not None
             and one.model_correct is None

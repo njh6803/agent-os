@@ -15,6 +15,9 @@ from agent_os.evaluation.verdicts import Correctness, HumanVerdicts, counted_cor
 
 type SlotKey = tuple[str, int]
 
+# 판정을 부른 바퀴를 적었는데 판정도 까닭도 없는 시도의 까닭
+CUT_OFF_JUDGING = "판정을 받는 도중 worker가 멈췄다"
+
 # 도는 차례에 드는 상태와 그 앞뒤. 도는 것과 중지하는 것이 먼저이고 기다리는 것이 뒤를 잇는다
 _ACTIVE: dict[EvaluationState, int] = {"running": 0, "stopping": 0, "queued": 1}
 
