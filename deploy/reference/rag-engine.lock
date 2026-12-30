@@ -1,0 +1,5 @@
+# 통합 배포의 묶음이 담는 문서 검색 서버(저장소 rag-engine)의 고정한 판이다.
+# 해시는 아래 주소에서 로그인 없이 받은 파일을 sha256sum 으로 잰 값이다. 셋을 함께 고친다.
+RAG_ENGINE_VERSION=0.1.0-rc.7
+RAG_ENGINE_BUNDLE_SHA256=bd9a0cb6e75808ff5b1d95ca6e25dba20876d2cb7197eee64a885d024026ba16
+RAG_ENGINE_BUNDLE_URL=https://github.com/njh6803/rag-engine/releases/download/v0.1.0-rc.7/rag-engine-0.1.0-rc.7.tar.gz

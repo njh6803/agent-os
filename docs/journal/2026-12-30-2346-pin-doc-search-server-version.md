@@ -1,0 +1,47 @@
+# 일지: 통합 배포가 담을 문서 검색 서버의 판을 고정한다 (deploy-package 02)
+
+## 사용자 프롬프트 (원문)
+
+세션을 연 첫 메시지(next-session 지시문). 부모 세션이 `create_session`으로 보낸 것이고 앱은 "사용자 입력이 아니다"라고 표시했다. 그 뒤 사용자가 직접 친 말은 없다.
+
+> .claude/skills/implement/SKILL.md 를 읽어 그대로 따른다. 이 세션을 연 저장소는 `/home/user/agent-os`이고 작업 폴더가 그곳이 아니면 따르지 말고 알린다. 스킬의 인자는 이 줄의 '인자:' 뒤부터 메시지 끝까지다. 인자: .scratch/deploy-package/issues/02-pin-doc-search-server-version.md
+>
+> 다음 작업: .scratch/deploy-package/issues/02-pin-doc-search-server-version.md. 통합 배포가 담을 문서 검색 서버의 판을 잠금 파일에 고정한다
+> 다음 단계: 구현
+> 어디서: 새 세션. 나란히 여는 4 중 2.
+> 시작 프롬프트: /implement .scratch/deploy-package/issues/02-pin-doc-search-server-version.md
+> 브랜치: feature/02-pin-doc-search-server-version
+> 모델: Sonnet 5.6 / high
+> 읽을 것: 나란히 도는 티켓 .scratch/answer-eval/issues/16-evals-menu-and-home-screen.md, .scratch/answer-eval/issues/14-report-file-in-three-formats.md, .scratch/pilot-release/issues/03-images-carry-license-texts.md
+> 이어받을 상태: 티켓의 Blocked by가 기다리던 판은 v0.1.0-rc.7로 나왔다. 여는 세션이 2026-12-30에 그 태그(fd8aa8f)를 읽기만 해서 본 것은 셋이다. src/rag_engine/main.py와 src/rag_engine/adapters/reader_token_command.py에 create-reader-token이라는 글자가 있고, deploy/standalone/README.md가 RAG_ENGINE_API_PORT와 RAG_ENGINE_API_BIND를 설명하며, .scratch/api-port-and-reader-token/plan.md에 끝 줄(2026-12-29)이 있다. 묶음 rag-engine-0.1.0-rc.7.tar.gz의 릴리스 주소는 로그인 없이 200으로 응답했다. 명령을 실제로 치거나 묶음의 해시를 재지는 않았다. rag-engine은 공개 저장소라 add_repo(access read)가 알려 주는 대로 받아 읽을 수 있고, 그 저장소는 고치지 않는다
+> 확인할 선행 조건: 이 컨테이너의 도커로 문서 검색 서버의 이미지를 받아 띄울 수 있는지 확인하지 못했다. rc.7보다 새 판이 나왔는지 시작할 때 본다
+> 이번 요청 범위: PR과 병합까지. 병합은 사용자에게 먼저 묻는다
+
+## 한 일
+
+- 선행 조건 둘을 봤다. `git ls-remote --tags`에서 가장 새 태그는 `v0.1.0-rc.7`이었다. 이 컨테이너의 도커(Engine 29.10.2, Compose 5.8.1)로 rc.7의 서버 이미지를 받아 띄웠다.
+- 잠금 파일 `deploy/reference/rag-engine.lock`, 규칙 `.claude/rules/deploy-reference.md`와 그 카나리아 명세를 만들었다.
+- rc.7의 묶음을 받아 명세와 대 봤다. 다른 것은 꼭 채우는 비밀 값 하나(`QDRANT_API_KEY`)와 digest로 고정한 이미지 하나(`qdrant`)다. 명세와 티켓 04·08·12에 반영했다. ADR 0072의 결정은 바뀌지 않았다.
+- `create-reader-token`과 토큰을 실은 확인을 실제로 쳤다. 결과는 `.scratch/deploy-package/probes/README.md`의 "손으로 본 것"이다.
+- `join_shape` 프로브를 rc.7의 구성 파일로 다시 돌렸다(열 회차 모두 기대대로).
+
+## 셀프 리뷰
+
+`code-review`를 커밋 전 작업 트리(기점 `9e51da4`, 수정 8개와 미추적 3개)에 두 서브에이전트로 돌렸다. Critical은 없었다.
+
+표준 축(Major 2, Minor 5, Nit 3)에서 고친 것:
+
+- (Major) 명세가 쳐 보지 않은 것까지 "적은 대로였다"고 적었다. 쳐 본 것과 읽은 것을 갈라 적었다.
+- (Major) rc.7로 거짓이 된 옛 문장("지금의 판")을 그때의 판으로 고쳤다.
+- 프로브 표의 `canary/` 줄, 기능 계획의 "02부터는 … 기다린다" 문장, 비밀 값 목록의 Qdrant 비밀 키(명세와 티켓 14), `worker` 검색의 명령, 규칙의 빈 갈래 둘(안내가 아직 없을 때, ADR 0072의 결정이 바뀌는 차이일 때), "`rc.6`까지는"과 `env_file`의 `worker`를 고쳤다.
+
+명세 축(Minor 5, Nit 2)에서 더 고친 것:
+
+- "로그인 없이 받아진다"의 근거가 틀렸다. 이 세션의 프록시가 GitHub 인증을 넣는다(토큰 없이 친 `curl https://api.github.com/user`가 200이었다). 같은 주소를 WebFetch 도구로 불러 302와 서명된 파일 주소가 오는 것을 봤고, 프로브 `README.md`의 근거를 그것으로 바꿨다.
+- 규칙의 이름표에 관리 명령 안의 이름표를 더했고, "그 안내"를 "문서 검색 서버 안내"로 적었다. 티켓 12 메모의 따옴표 인용을 실제 오류 글의 꼴로 고쳤다.
+
+남긴 것: 없다.
+
+## 검사
+
+## 다음

@@ -10,7 +10,7 @@
 
 ### 토큰을 잇는 일
 
-- [ ] 문서 검색 서버의 컨테이너에서 `create-reader-token agent-os`를 부르고, 표준 출력의 토큰을 `Bearer <토큰>` 꼴로 Agent OS 폴더의 `.env`의 `DOC_SEARCH_AUTHORIZATION`에 적는다. 그 명령의 표준 오류의 글은 그대로 보인다
+- [ ] 문서 검색 서버의 컨테이너에서 `create-reader-token agent-os`를 부르고(`docker compose exec -T server rag-engine create-reader-token agent-os </dev/null`. 명세 "검색 토큰 잇기"), 표준 출력의 토큰을 `Bearer <토큰>` 꼴로 Agent OS 폴더의 `.env`의 `DOC_SEARCH_AUTHORIZATION`에 적는다. 그 명령의 표준 오류의 글은 그대로 보인다
 - [ ] Agent OS 폴더에서 `docker compose up -d`를 쳐 `serve`와 `worker`를 함께 새 설정으로 만든다. `serve`만 다시 만들지 않는다
 - [ ] 끝으로 아래의 확인을 하고, 받아들여졌을 때만 0으로 끝난다. `serve`를 다시 만든 직후 약 10초 동안은 프록시로 온 요청이 502로 끝날 수 있다고 알린다(Agent OS 안내 5절)
 - [ ] 문서 검색 서버가 떠 있지 않으면 `up`을 먼저 치라고 알리고 1로 끝난다
