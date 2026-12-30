@@ -1,0 +1,71 @@
+# pilot-release 티켓 04(새 사이트의 AI 안내)의 시험이 무엇을 재는지 보는 변이 표. 빨강을 본 적 없는 시험이 빨개지는 것을 본다.
+# 구현 전부터 초록인 가드(등록한 사이트의 글을 건드리지 않는다, 고치는 화면의 도움말은 그대로다)와, 배포 안내를 고친 뒤에 써서
+# 처음부터 초록이던 시험(안내의 두 기본 글이 원천과 같다)이다.
+# 돌리는 법: PYTHONUTF8=1 uv run python tools/mutate.py .scratch/pilot-release/probes/ai_notice_mutations.toml
+
+[runner.vitest]
+command = ["pnpm", "exec", "vitest", "run"]
+cwd = "web"
+judge = "vitest"
+
+[[mutation]]
+name = "안내의 짧은 줄을 한 글자 고친다"
+runner = "vitest"
+tests = ["packages/e2e-standalone/e2e/files.test.ts"]
+expect = "red"
+expect_output = ["AI가 쓴 답이에요"]
+
+[[mutation.edit]]
+file = "deploy/standalone/README.md"
+old = '''기본으로 쓸 글은 `AI가 쓴 답입니다.'''
+new = '''기본으로 쓸 글은 `AI가 쓴 답이에요.'''
+
+[[mutation]]
+name = "안내의 고지 전문을 한 글자 고친다"
+runner = "vitest"
+tests = ["packages/e2e-standalone/e2e/files.test.ts"]
+expect = "red"
+expect_output = ["틀릴 수 있어요"]
+
+[[mutation.edit]]
+file = "deploy/standalone/README.md"
+old = '''틀릴 수 있습니다. 참고로만'''
+new = '''틀릴 수 있어요. 참고로만'''
+
+[[mutation]]
+name = "담기를 켤 때 짧은 줄도 채운다"
+runner = "vitest"
+tests = ["apps/widget-admin-ui/components/pages/SitePage.notice.test.tsx"]
+expect = "red"
+expect_output = ["AI가 쓴 답입니다. 중요한 내용은"]
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/lib/site-form/state.ts"
+old = '''return turningOn && empty ? { ...patch, notice_full: startNoticeFull() } : patch;'''
+new = '''return turningOn && empty
+    ? { ...patch, notice_full: startNoticeFull(), notice_summary: newSiteForm().notice_summary }
+    : patch;'''
+
+[[mutation]]
+name = "등록한 사이트를 열 때 빈 짧은 줄을 채운다"
+runner = "vitest"
+tests = ["apps/widget-admin-ui/components/pages/SitePage.notice.test.tsx"]
+expect = "red"
+expect_output = ["채운 글"]
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/lib/site-form/form.ts"
+old = '''notice_summary: text(site.notice_summary),'''
+new = '''notice_summary: text(site.notice_summary) || "채운 글",'''
+
+[[mutation]]
+name = "고치는 화면에도 등록용 짧은 줄 도움말을 보인다"
+runner = "vitest"
+tests = ["apps/widget-admin-ui/components/pages/SitePage.notice.test.tsx"]
+expect = "red"
+expect_output = ["Unable to find an element with the text: 비우면 위젯은"]
+
+[[mutation.edit]]
+file = "web/apps/widget-admin-ui/components/organisms/SitePanels.tsx"
+old = '''registering ? HELP.noticeSummaryNew : HELP.noticeSummary,'''
+new = '''HELP.noticeSummaryNew,'''
