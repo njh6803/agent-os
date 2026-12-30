@@ -155,16 +155,37 @@ PR [#837](https://github.com/njh6803/agent-os/pull/837)(base `dev`)을 연 뒤 �
 후보 일곱, 승인 셋, 기각 넷, 넘김 없음. 만료할 대기열 항목은 없었다(`tools/queue_open_rows.py`).
 
 1. 승인(회차): PR #829의 보류 지적(`drivers.ts`의 `empties` 반복)이 일지 "다음"에도 티켓 05에도 없었다. `merge.md` 2의 "뒤로 넘긴 일"을 어긴 사건이다. `deferred-bot-finding-missing-from-next`(401의 3회차)를 새로 썼다. 계기 훅은 더하는 것이고 잃은 것이 없어 5회차까지 센다.
-2. 승인(회차): 클라우드 클론에 `origin/HEAD`가 없어 `/security-review` 전에 손으로 만들었다. `cloud-session-clone-has-no-origin-head`에 14회차를 더했다.
+2. 승인(회차): 클라우드 클론에 `origin/HEAD`가 없어 `/security-review` 전에 손으로 만들었다. `cloud-session-clone-has-no-origin-head`에 16회차를 더했다(처음에는 14회차로 적었고, 병합 전에 dev를 합치며 PR #836과 #838의 14·15회차가 먼저 들어와 옮겼다).
 3. 승인(회차): 옛 변이 표의 18번(표지 불일치)과 20번(초록)이 이 티켓의 변경이 없는 커밋에서도 어긋났다. 원문은 맞는데 기대대로 빨개지지 않는 꼴이라 `mutation-semantics-stale-after-code-move`에 3회차를 더했다. 코드를 옮긴 탓인지는 가르지 않았다.
 4. 기각: `-m llm_widget`을 못 돌린 것은 실수가 아니고, 출시 PR의 CI `llm` 잡이 돌린다.
 5. 기각: 셀프 리뷰가 잡은 주석, 변이, 시험 도우미는 리뷰가 제 몫을 한 것이다.
 6. 기각: 제 변경이 옛 변이 하나의 원문을 잃게 한 것은 `tools/mutate.py --check`가 알렸다.
 7. 기각: `.env`를 함께 확인하는 묶음 명령은 권한 거부가 막았다.
 
+## 계정 전환 마무리
+
+### 사용자 프롬프트
+
+> PR #837 병합
+
+그 뒤 다른 세션("커밋 실패 중재 처리")이 메시지로 사용자의 지시를 전했다. 아래는 그 메시지가 옮긴 사용자의 말이다.
+
+> 새로운 계정으로 작업 이어나갈 수 있게 클라우드 세션들 마무리 해줘. 더 이상 새로운 작업 이어서 하지 못하게 막고 지금 작업 중인 것들은 끝까지 마무리하지 말고 이어받을 수 있을 정도가 되면 마무리 해줘.
+
+### 한 일과 본 것
+
+- 승인을 받고 병합하려 했으나 dev에 PR #836과 #838이 먼저 들어와 `cloud-session-clone-has-no-origin-head`의 승인 줄 하나가 충돌했다. dev를 합치고 이 브랜치의 몫을 16회차로 옮겼다.
+- 그 병합 커밋의 첫 pre-commit은 `web-verify`에서 빨갰다. `CreateAccountDialog.stories.tsx`를 돌리다 브라우저 연결이 끊겼다는 오류 1개이고, 시험 5600개는 통과했다(커밋의 출력을 읽었다). 그 파일만 `pnpm -C web exec vitest run`으로 다시 돌리니 종료 코드 0이었다. `implement` 스킬대로 코드를 고치지 않고 한 번 더 커밋했다.
+- 앞 헤드 `d59ca6d1`의 `e2e-widget`은 시험 전에 `listen EADDRINUSE 127.0.0.1:34697`로 실패했고, 실패한 잡만 다시 돌려 통과했다.
+- 마무리 지시에 따라 PR #837은 병합하지 않았다.
+
 ## 다음
 
-- PR #837의 병합은 사용자에게 먼저 묻는다(이 세션을 연 지시문).
+- PR #837이 열려 있고 병합만 남았다. 사용자가 이 세션에서 병합을 승인했지만 마무리 지시로 하지 않았으므로, 이어받는 세션은 병합 전에 다시 묻는다.
+- 남은 차례: 이 병합 커밋의 CI를 확인하고, `@coderabbitai review`를 남기고, 봇 지적은 Critical·Major만 고친 뒤, 사용자에게 묻고 `dev`에 squash로 병합한다(`next-session` `merge.md`). 병합 뒤의 다음 작업 지시문도 남았다.
+- `gh pr merge`와 `gh pr view`는 클라우드에서 막힌다. `gh api repos/njh6803/agent-os/pulls/837`로 읽는다.
+- dev가 또 앞서면 같은 대기열 줄이 다시 충돌할 수 있다(열린 PR #835, #839도 그 파일을 고친다).
+- 이 티켓을 맨 처음 연 세션 `session_01Jrpw5YniAYG3PyMwJ2Md8P`에는 승인 대기라는 알림을 한 번 보냈다.
 - `-m llm_widget`은 이 티켓에서 돌리지 못했다. 다음 출시 PR(dev에서 main)의 CI `llm` 잡이 처음 돌린다.
 - 뒤 작업으로 넘긴 것: `drivers.ts`의 `empties` 반복은 티켓 05에 적었다. 로그인 안내(단추 있는 모양)를 위젯에 붙이는 일은 티켓 07이다.
 - step-up-login의 다음 티켓: 막는 것이 없는 것은 02뿐이다(03은 02를, 05는 03을, 07은 05를 기다린다). 원격에 `feature/02-tools-only-for-signed-in-people`가 있으므로, 병합 뒤에 그 티켓을 맡은 세션이 있는지부터 본다.

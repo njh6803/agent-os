@@ -1,7 +1,8 @@
 """배포 파일 묶음의 평가 세트(`deploy/standalone/evaluation-sets/`).
 
-운영자가 올리면 바로 돌아야 하므로 제품의 파일 검사를 지나는지 보고, 범위 밖 질문과 계산 질문의
-세트가 명세의 모양을 지키는지 본다. 거절하는 문장은 기본 에이전트의 스킬에 적힌 글이라 둘을 대 본다.
+운영자가 올리면 바로 돌아야 하므로 제품의 파일 검사를 지나는지 본다. 공개 문서 세트는 판정 기준이
+명세가 고르는 50개에 붙었는지를, 범위 밖 질문과 계산 질문의 세트는 명세의 모양을 지키는지를 본다.
+거절하는 문장은 기본 에이전트의 스킬에 적힌 글이라 둘을 대 본다.
 """
 
 from __future__ import annotations
@@ -36,6 +37,14 @@ def test_묶음에는_세트_셋이_있고_셋_다_제품의_파일_검사를_�
     assert names == ["calc-tools.jsonl", "out-of-scope.jsonl", "public-docs.jsonl"]
     for name in names:
         _read(name)
+
+
+def test_공개_문서_세트의_판정_기준은_명세가_고르는_50개에_붙는다() -> None:
+    _, items = _read("public-docs.jsonl")
+
+    assert len(items) == 155
+    picked = [items[i * 155 // 50].id for i in range(50)]
+    assert [item.id for item in items if item.criterion is not None] == picked
 
 
 def test_범위_밖_세트는_유형_넷에_넷씩이고_읽는_법이_공개_문서_세트와_같다() -> None:

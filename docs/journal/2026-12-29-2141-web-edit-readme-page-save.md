@@ -1,0 +1,189 @@
+# 2026-12-29 (21:41) 디자인 시스템 README의 웹 저장 들이기 (design-reverse-sync 13)
+
+브랜치 `feature/13-web-edit-readme-page-save`(기준 `origin/dev` `f6d18fbc`). 클라우드 세션이라 새 클론에서 시작했고 워크트리는 만들지 않았다. 파일 이름의 시각은 컨테이너의 `date`가 낸 UTC다.
+
+## 사용자 프롬프트
+
+이 세션은 다른 세션이 `create_session`으로 열었다. 아래는 그 첫 메시지의 지시문 원문이다. 사람이 이 대화에 직접 친 말이 아니다.
+
+```
+다음 작업: .scratch/design-reverse-sync/issues/13-web-edit-readme-page-save.md(받는 세션이 쓴다). 디자인 시스템 아티팩트의 project/README.md 웹 편집 들이기
+다음 단계: 구현
+어디서: 새 세션
+시작 프롬프트: /sync-design-system
+브랜치: feature/13-web-edit-readme-page-save
+모델: Sonnet 5.6 / high
+읽을 것: 없음
+이어받을 상태: 티켓 portal-login 06 세션이 화면 작업 전 확인에서 찾은 것이다. 확인의 결과는 project/README.md 하나가 바뀜, 디자인 토큰 0, 색인 0이었다. 저장소 원본 web/tools/sync-design-system/artifact-source/README.md와의 diff는 문단 안 줄바꿈이 합쳐진 것과 끝에 붙은 "Consuming this system (generated — do not edit)" 이후의 생성 몫뿐이었고, 사람이 적은 문장의 변화는 그 diff에서 보지 못했다. 확인 도구가 생성 몫을 걷지 않아 웹 편집으로 잡았을 수 있다(어림). 들이기 전에 이 점을 직접 확인한다. 지시한 세션은 이 들이기가 dev에 병합될 때까지 화면 작업을 멈추고 기다리므로, 병합했거나 더 못 가면 부모 세션에 짧게 알린다.
+확인할 선행 조건: 없음
+이번 요청 범위: PR과 병합까지, 그 뒤 올리기까지
+```
+
+선택 화면에서 받은 답이다. 라벨과 설명 그대로다.
+
+README의 줄바꿈 변화를 옮길지 물은 화면:
+
+> 사용자: (선택) "버린다 (추천)": 저장소 원본은 그대로 둡니다. PR에는 작업 기록 문서만 들어가고, 병합 뒤 올리기가 아티팩트의 README를 저장소의 것으로 되돌립니다. 보이는 모양도 같을 것으로 봅니다(아티팩트 화면에서 직접 보지 않은 어림).
+
+회고에서 "줄바꿈 자리만 다른 경우(파일 끝 줄바꿈 포함)는 잡지 않도록 고칠까요?"를 물은 화면:
+
+> 사용자: (선택) "지금처럼 둔다 (추천)": 아무것도 바꾸지 않고 일지에만 적습니다. 이 세션에서 본 것은 한 번이고, 마크다운은 줄바꿈이 뜻을 가지는 자리(문단 나눔, 코드 블록)가 있어 가르는 규칙이 필요합니다.
+
+## 한 일
+
+- 확인 도구가 생성 몫을 걷지 않았다는 지시문의 어림을 먼저 확인했고, 맞지 않았다. 근거와 다른 곳의 표는 티켓 13의 "찾은 웹 편집"이다.
+- 티켓 13을 쓰고, `claim`(들이는 중이라는 표시)을 보내고, 들이기 명령을 돌렸다. 코드로 옮길 디자인 토큰은 없었다.
+
+## 셀프 리뷰
+
+기준 `f6d18fbc`, 미추적 문서 둘. 두 축 모두 Critical·Major는 없었다.
+
+- 고친 것: 티켓 제목이 저장한 주체를 근거 없이 적었다는 지적(두 축)은 제목을 "웹에서 다시 저장된 것"으로 바꾸고 페이지 저장의 근거 줄을 더했다. 코드를 읽은 근거에 파일과 커밋을 적었다(표준 축). `claim`의 풀이를 붙였다(표준 축). 일지의 "답은 하나다"를 둘로 고치고 티켓과 겹친 서술을 줄였다(표준 축).
+- 남긴 것: 명세 축과 표준 축이 저장된 파일이 없어 대지 못한 것은 결정표 출력과 `publish` 수락 출력이다. 이 세션의 도구 출력이 근거다.
+- 다시 돌린 명령: 커밋의 pre-commit으로 갈음한다.
+
+## 회고
+
+후보 넷을 냈다. 승인 2(둘 다 회차), 기각 1, 넘김 1(사람이 기각).
+
+- 승인(회차, 열린 항목이 처방한 사건): `sync-design-system` 확인 4가 시키는 `gh pr list`가 클라우드에서 HTTP 403이었다(이 세션에서 쳐 봤다). `gh api`로 같은 꼴을 지어 넘겼다. 대기열 `skills-call-gh-pr-blocked-in-cloud`, 5회차.
+- 승인(회차): 디자인 시스템 스킬이 적은 `read`·`publish` 대신 `read_file`·`publish_files`로 옮겨 따랐다. 대기열 `sync-skill-lacks-cloud-artifact-tools`, 2회차.
+- 넘김 → 기각(위 둘째 답): README의 줄바꿈만 바뀌어도 확인이 웹 편집으로 잡는다. 일지에만 남긴다.
+- 기각: `cd`로 하위 폴더에 옮긴 것, 사실을 대 보기 전의 선택 화면, 게이트가 아닌 `$?`는 이미 있는 훅이 그 자리에서 막거나 알렸다.
+
+만료할 대기열 항목은 없었다(`tools/queue_open_rows.py`가 찍은 출력).
+
+## 인계 (커밋 뒤)
+
+컨텍스트가 인계 문턱을 넘어 커밋 `8116bf0d` 뒤에 새 클라우드 세션으로 넘긴다. 이 세션의 제목은 `feature/13-web-edit-readme-page-save`다. 사용자가 아직 답하지 않은 질문은 없다.
+
+**병합은 사용자에게 먼저 묻는다.**
+
+남은 차례:
+
+1. `git fetch origin dev`. 이 커밋 뒤 `origin/dev`가 `280c95be`(portal-login 05의 기록 문서 둘)로 움직였고 함께 고친 파일은 없었다(`tools/sibling_overlap.py`가 찍은 출력).
+2. PR 직전: 확인을 다시 돌려 `claim.own`이 true인지 본다(`import.md` 6의 2). 티켓 13의 수용 기준을 표시하고 `Status:`를 `done`으로 바꿔 커밋한 뒤 PR을 연다. "검증 명령이 모두 초록이다" 칸은 `8116bf0d`가 pre-commit을 지난 것이 근거다.
+3. 봇 회차, 병합(사용자에게 먼저 묻는다), 올리기(`upload.md`). 올리기의 결정은 `uploadClaimMerged`일 것으로 본다(어림).
+4. 병합했거나 더 못 가면 처음 지시한 세션 `session_01Jrpw5aFJLN1R5LfNwfz8wp`에 `send_message`로 짧게 알린다. 그 세션은 이 들이기의 병합을 기다린다.
+
+클라우드에서 바꿔 쓴 것(스킬에 없다):
+
+- 아티팩트 `read`는 `mcp__claude-artifacts__read_file`(`paths`), `publish`는 `publish_files`(`slug`, `base_version`, `files`)다. 아티팩트의 slug는 `3fee8974-de9b-4040-9c67-bbc9c374f87a`다.
+- `gh pr list`는 HTTP 403이다. `decide --pr`에 줄 파일은 아래로 지었다(PR이 없을 때 `[]`가 나왔고, PR이 있을 때의 꼴은 돌려 보지 않았다).
+
+```
+gh api "repos/njh6803/agent-os/pulls?head=njh6803:feature/13-web-edit-readme-page-save&state=all" --jq '[.[] | {number, state: (if .merged_at then "MERGED" else (.state|ascii_upcase) end), url: .html_url, mergeCommit: (if .merged_at then {oid: .merge_commit_sha} else null end)}]'
+```
+
+## 이어받은 세션 (PR, 병합, 올리기)
+
+첫 메시지의 지시문 원문이다. 사람이 이 대화에 직접 친 말이 아니다.
+
+```
+다음 작업: .scratch/design-reverse-sync/issues/13-web-edit-readme-page-save.md. 디자인 시스템 README 웹 저장 들이기의 남은 단계(PR, 병합, 올리기)
+다음 단계: 구현
+어디서: 새 세션. 파일을 읽거나 고치기 전에 git fetch origin feature/13-web-edit-readme-page-save, git switch feature/13-web-edit-readme-page-save, git merge --ff-only origin/feature/13-web-edit-readme-page-save를 차례로 치고 하나라도 실패하면 아무것도 고치지 말고 사용자에게 알린다
+시작 프롬프트: /sync-design-system
+브랜치: feature/13-web-edit-readme-page-save
+모델: Sonnet 5.6 / high. 2의 잇는 지시문
+읽을 것: docs/journal/2026-12-29-2141-web-edit-readme-page-save.md의 "인계"
+이어받을 상태: 인계: 커밋 뒤. 일지는 docs/journal/2026-12-29-2141-web-edit-readme-page-save.md다. 커밋과 푸시까지 했고(origin/dev를 합친 뒤 푸시, 열린 PR 없음) 남은 단계는 그 일지의 "인계"에 있다. 셀프 리뷰와 회고는 마쳤다. 병합했거나 더 못 가면 처음 지시한 세션 session_01Jrpw5aFJLN1R5LfNwfz8wp에 send_message로 짧게 알린다. 그 세션은 이 들이기의 병합을 기다린다.
+확인할 선행 조건: 없음
+이번 요청 범위: PR과 병합까지, 그 뒤 올리기까지. 병합은 사용자에게 먼저 묻는다
+```
+
+PR 직전의 확인은 `claim.own` true, `further`가 비었고 결정은 `resumeImport`였다(명령 출력). 티켓 13을 done으로 바꾼 커밋의 셀프 리뷰(기준 `0c18a4b1`, 파일 하나)에서 두 축이 같은 지적 하나를 냈다: "web 검사는 CI가 본다"는 문서만의 dev행 PR에서는 틀렸다. 병합 뒤 dev의 CI가 본다고 고쳤다(근거는 `CLAUDE.md` 검증 명령 절이고, `.github/workflows/ci.yml`은 서브에이전트가 읽었다). 표준 축의 판단 지적(병합 뒤 결과를 남길 자리)은 아티팩트의 기록을 가리키게 고쳤다. 다시 돌린 명령은 커밋의 pre-commit으로 갈음한다.
+
+PR 직전 리뷰는 CodeRabbit CLI가 설치돼 있지 않아(`which coderabbit`가 빈 출력) 대체 둘을 돌렸다. `/security-review`는 발견이 없었다. 바뀐 파일이 모두 마크다운이라 하위 작업을 띄우지 않고 본 세션이 그 명령이 실은 diff를 읽어 판정했다. 그 전에 클론에 `origin/HEAD`가 없어 `git remote set-head origin dev`를 손으로 쳤다(대기열 `cloud-session-clone-has-no-origin-head`와 같은 일). `bug-perf-review`는 기준 `b0c03fc5`, 파일 넷에서 0건이었다(서브에이전트의 보고, 코드와 문서를 읽은 것이다).
+
+## 인계 (PR 연 뒤)
+
+PR #836(`dev`행)을 열었다(`gh api`가 돌려준 번호). 컨텍스트가 인계 문턱을 넘어 새 클라우드 세션으로 넘긴다. 이 세션의 제목은 `feature/13-web-edit-readme-page-save`였다. 사용자가 이 대화에 직접 친 말은 없고, 답하지 않은 질문도 없다. 이 세션은 사용자의 PC에 붙어 있지 않았다.
+
+**병합은 사용자에게 먼저 묻는다.**
+
+남은 차례:
+
+1. `merge.md` 2(봇 회차). 첫 `@coderabbitai review` 코멘트는 아직 남기지 않았다.
+2. 병합 직전에 확인을 다시 돌려 `claim.own`이 true인지 본다(`import.md` 6의 3). 확인의 작업 폴더는 스크래치패드라 넘어가지 않으므로 새로 만든다. `check paths`가 빈 목록을 낼 때까지 받으며, 이 세션에서는 두 번 받았다.
+3. 사용자에게 병합을 묻고 병합한다. 문서만 바꾼 PR이라 로컬 모델 시험의 범위가 아니다.
+4. 올리기(`upload.md`). 결정은 `uploadClaimMerged`일 것으로 본다(어림).
+5. 처음 지시한 세션 `session_01Jrpw5aFJLN1R5LfNwfz8wp`에 `send_message`로 짧게 알린다.
+
+클라우드에서 바꿔 쓰는 도구는 위 "인계 (커밋 뒤)"에 있다. `gh api`로 지은 `pr.json`은 PR이 열린 지금 `state`가 `OPEN`으로 나올 것으로 본다(돌려 보지 않았다).
+
+## 이어받은 세션 (봇 회차, 병합, 올리기)
+
+첫 메시지의 지시문 원문이다. 사람이 이 대화에 직접 친 말이 아니다.
+
+```
+다음 작업: .scratch/design-reverse-sync/issues/13-web-edit-readme-page-save.md. 디자인 시스템 README 웹 저장 들이기의 남은 단계(PR #836의 반영과 병합, 그 뒤 올리기)
+다음 단계: PR 반영·병합
+어디서: 새 세션. 파일을 읽거나 고치기 전에 git fetch origin feature/13-web-edit-readme-page-save, git switch feature/13-web-edit-readme-page-save, git merge --ff-only origin/feature/13-web-edit-readme-page-save를 차례로 치고 하나라도 실패하면 아무것도 고치지 말고 사용자에게 알린다
+시작 프롬프트: /sync-design-system
+브랜치: feature/13-web-edit-readme-page-save
+모델: Sonnet 5.6 / high. 2의 잇는 지시문
+읽을 것: docs/journal/2026-12-29-2141-web-edit-readme-page-save.md의 "인계 (PR 연 뒤)"
+이어받을 상태: 인계: PR 연 뒤. PR #836(dev행)을 열었고 봇 회차는 시작 전이다(.claude/skills/next-session/merge.md 2부터, 첫 @coderabbitai review 코멘트도 아직 없다). 병합은 사용자에게 먼저 묻는다. 병합했거나 더 못 가면 처음 지시한 세션 session_01Jrpw5aFJLN1R5LfNwfz8wp에 send_message로 짧게 알린다. 그 세션은 이 들이기의 병합을 기다린다. 일지는 docs/journal/2026-12-29-2141-web-edit-readme-page-save.md
+확인할 선행 조건: 없음
+이번 요청 범위: PR과 병합까지, 그 뒤 올리기까지. 병합은 사용자에게 먼저 묻는다
+```
+
+봇 회차(헤드 `f7715101`, `tools/wait_ci.py`의 출력과 PR 코멘트):
+
+- claude-review는 "지적 없음"이었다.
+- CodeRabbit은 무료 리뷰 한도에 걸려 리뷰가 없었다(`Review rate limited`). 보안·버그 축은 PR 본문 체크리스트에 적은 PR 직전 리뷰가 대신한다(`operations.md` 리뷰 파이프라인).
+- 나머지 검사는 모두 통과했고 `llm`만 건너뛰었다.
+- 문서만 바꾼 PR이라 로컬 모델 시험의 범위가 아니다.
+
+## 회고 (PR 봇 회차 뒤)
+
+후보 셋을 냈다. 승인 2(둘 다 회차), 기각 1, 넘김 0.
+
+- 승인(회차, 열린 항목이 처방한 사건): `merge.md`가 시키는 `gh pr checks` 대신 이 세션도 `gh api` 명령을 새로 지어 PR 상태, 검사, 코멘트를 읽었다. 대기열 `skills-call-gh-pr-blocked-in-cloud`, 6회차.
+- 승인(회차, 열린 항목이 처방한 사건): 앞 세션이 PR 직전 `/security-review` 앞에서 `origin/HEAD`를 손으로 세웠는데(위 "이어받은 세션 (PR, 병합, 올리기)") 회차를 더하지 않았다. 대기열 `cloud-session-clone-has-no-origin-head`, 15회차(처음에는 13회차로 적었고, `dev`를 합칠 때 먼저 병합된 13·14회차와 겹쳐 옮겼다). 이 빠짐은 이번 셀프 리뷰의 표준 축이 잡았다.
+- 기각(git이 그 자리에서 알렸다): 새 클론에 `origin/dev`가 없어 `git diff origin/dev...HEAD`가 한 번 실패했고, `git fetch origin dev`로 이었다.
+
+만료할 대기열 항목은 없었다(`tools/queue_open_rows.py`가 찍은 출력).
+
+## 셀프 리뷰 (봇 회차 일지)
+
+기준 `f7715101`, 파일 둘. 두 축 모두 Critical·Major는 없었다. Minor와 Nit은 빠진 회차, "다음"에서 빠진 단계와 가리킴, 회고 문장의 범위였고 모두 고쳤다. 다시 돌린 명령은 커밋의 pre-commit으로 갈음한다.
+
+## 이어받은 세션 (병합, 올리기)
+
+첫 메시지의 지시문 원문이다. 사람이 이 대화에 직접 친 말이 아니다.
+
+```
+다음 작업: .scratch/design-reverse-sync/issues/13-web-edit-readme-page-save.md. 디자인 시스템 README 웹 저장 들이기의 남은 단계(PR #836의 새 헤드 봇 회차와 병합, 그 뒤 올리기)
+다음 단계: PR 반영·병합
+어디서: 새 세션. 파일을 읽거나 고치기 전에 git fetch origin feature/13-web-edit-readme-page-save, git switch feature/13-web-edit-readme-page-save, git merge --ff-only origin/feature/13-web-edit-readme-page-save를 차례로 치고 하나라도 실패하면 아무것도 고치지 말고 사용자에게 알린다
+시작 프롬프트: /sync-design-system
+브랜치: feature/13-web-edit-readme-page-save
+모델: Sonnet 5.6 / high. 2의 잇는 지시문
+읽을 것: docs/journal/2026-12-29-2141-web-edit-readme-page-save.md의 "다음"
+이어받을 상태: 인계: 커밋 뒤. PR #836(dev행)은 열려 있고 커밋 f11bdaa까지 푸시했다. .claude/skills/next-session/merge.md 2(봇 회차)부터 한다(이 헤드의 @coderabbitai review 코멘트는 아직 없다). 앞 헤드의 회차에서 claude-review는 지적이 없었고 CodeRabbit은 한도에 걸려 리뷰가 없었다. 회고와 셀프 리뷰는 마쳤다. 병합은 사용자에게 먼저 묻는다. 병합했거나 더 못 가면 처음 지시한 세션 session_01Jrpw5aFJLN1R5LfNwfz8wp에 send_message로 짧게 알린다. 그 세션은 이 들이기의 병합을 기다린다. 일지는 docs/journal/2026-12-29-2141-web-edit-readme-page-save.md
+확인할 선행 조건: 없음
+이번 요청 범위: PR과 병합까지, 그 뒤 올리기까지. 병합은 사용자에게 먼저 묻는다
+```
+
+헤드 `f11bdaa`의 봇 회차(`tools/wait_ci.py`의 출력과 PR 코멘트): claude-review는 "지적 없음"이었고, CodeRabbit은 리뷰 한도에 걸려 리뷰가 없었으며, 나머지 검사는 통과했고 `llm`만 건너뛰었다.
+
+PR #836을 `dev`에 병합하고 디자인 시스템 올리기까지 할지 물은 데 대한 답이다.
+
+> 사용자: 응
+
+병합 직전의 확인은 `claim.own`이 true, `further`가 비었고 결정은 `resumeImport`였다(명령 출력). 그 사이 `dev`에 #831과 #838이 먼저 병합되어, 대기열 `cloud-session-clone-has-no-origin-head`의 승인 줄 하나가 충돌했다(`git merge origin/dev`의 출력). 두 쪽의 회차를 모두 남기고 이 브랜치의 몫을 15회차로 옮겼다.
+
+병합은 이 합친 커밋을 푸시해 검사를 통과한 뒤, 확인을 한 번 더 돌려 `claim.own`이 true인지 보고(`import.md` 6의 3) `gh api -X PUT repos/njh6803/agent-os/pulls/836/merge -f merge_method=squash -f sha=<그 헤드>`로 한다. 이 글을 쓰는 때에는 이 명령을 돌려 보지 않았다. `gh pr merge`도 치지 않았고, 클라우드에서 GraphQL이 HTTP 403이라는 `.claude/rules/tools.md`의 클라우드 항목으로 미루어 막힐 것으로 본다(어림).
+
+## 셀프 리뷰 (dev를 합친 커밋)
+
+기준 `origin/dev` `4c34fc1`, 손으로 고친 파일 둘. 대기열 충돌 해소에는 지적이 없었다. 일지에서 명세 축이 Critical 하나(적어 둔 병합 명령에 `merge_method=squash`와 `sha`가 없다. 표준 축은 Major로 냈다)와, 두 축이 `gh pr merge`가 막혔다고 본 것처럼 적은 것, "다음"이 병합 뒤에 거짓이 되거나 병합 전 확인이 빠진 것을 냈다. 모두 고쳤다. 다시 돌린 명령은 커밋의 pre-commit으로 갈음한다.
+
+## 다음
+
+남은 차례는 아래와 같다. 확인의 작업 폴더를 새로 만드는 법은 "인계 (PR 연 뒤)"에, 클라우드에서 바꿔 쓰는 도구는 "인계 (커밋 뒤)"에 있다. PR #836의 병합이 아직이면 위 "이어받은 세션 (병합, 올리기)"대로 먼저 병합한다.
+
+1. 올리기(`upload.md`)를 한다.
+2. 올리기까지 마치면, 또는 더 못 가면 처음 지시한 세션 `session_01Jrpw5aFJLN1R5LfNwfz8wp`에 알린다. 그 세션은 이 병합을 기다려 화면 작업(portal-login 06)을 잇는다.
