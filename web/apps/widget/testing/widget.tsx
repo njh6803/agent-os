@@ -281,3 +281,24 @@ function onPost(path: string, respond: () => Response): Seen[] {
 
 export const FINISHED = () =>
   items({ type: "started", run_id: "run_1" }, { type: "finished", output: "도착 예정입니다." });
+
+/** 로그인한 사람만 부르는 도구에 닿아 끝난 실행. 앞에 부른 도구 하나의 줄이 있다. */
+export const LOGIN_REQUIRED = () =>
+  items(
+    { type: "started", run_id: "run_7" },
+    { type: "calling", tools: ["orders.lookup"] },
+    { type: "progress", tool: "orders.lookup", ok: true },
+    { type: "failed", message: "고정 문구", run_id: "run_7", cause: "login_required" },
+  );
+
+/** 숨긴 읽기 영역에 선 글. 더해진 차례다. */
+export function readAloud(): string[] {
+  const region = screen
+    .getAllByRole("status")
+    .find((element) => element.getAttribute("aria-atomic") === "false");
+  // 영역이 없는데 빈 목록을 주면 "아무것도 읽지 않았다"는 단언이 헛되이 통과한다.
+  if (region === undefined) {
+    throw new Error("숨긴 읽기 영역이 없다");
+  }
+  return Array.from(region.querySelectorAll("p"), (paragraph) => paragraph.textContent);
+}

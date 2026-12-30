@@ -43,7 +43,7 @@ from agent_os.channel.http.bodies import Decision, StartRun
 from agent_os.channel.http.end_user import end_user_router
 from agent_os.channel.http.runs import Runs, RunStream
 from agent_os.core.ports import Clock, ModelSource, PluginSource, ToolSource, TraceStore
-from agent_os.core.run import resume, run
+from agent_os.core.run import NoLoginCheck, resume, run
 from agent_os.http.auth import operator_of
 from agent_os.http.errors import request_id_of
 from agent_os.http.permissions import REQUIRE_PERMISSION
@@ -163,6 +163,7 @@ def _operator_router(
             principal,
             previous_run=previous_run,
             requesting_account=_account_of(request),
+            login=NoLoginCheck(),
             timeout_seconds=run_timeout_seconds,
             plugins=plugins,
             default_model=default_model,
@@ -216,6 +217,7 @@ def _operator_router(
             decision.to_core(),
             principal,
             deciding_account=_account_of(request),
+            login=NoLoginCheck(),
             timeout_seconds=run_timeout_seconds,
             plugins=plugins,
             default_model=default_model,

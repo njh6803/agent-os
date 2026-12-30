@@ -14,17 +14,19 @@
 //   "새 대화" → 이 영역 → 대화 안의 버튼 → 입력창 → 보내기다.
 // - 승인 묻기의 카드(organisms/ApprovalCard)는 멈출 때까지 끝난 도구 줄 뒤에 서고, 결정 뒤의 도구 줄과 출력은 카드
 //   아래에 이어진다(화면 디자인 mk-approval). 결말이 오면 카드 사이의 도구 줄도 저마다 한 줄로 접힌다.
-// - 실패와 거절의 알림은 출력이 올 자리에 선다(organisms/FailureAlert). 이어 갈 대화를 서버가 찾지 못해 새 대화로 다시
-//   시작했으면 맨 위에 정보 알림이 선다(화면 디자인 mk-rejection).
+// - 실패와 거절의 알림은 출력이 올 자리에 선다(organisms/FailureAlert). 로그인 요구로 끝난 교환에는 그 대신
+//   안내(organisms/LoginRequiredNotice)가 선다. 이어 갈 대화를 서버가 찾지 못해 새 대화로 다시 시작했으면 맨 위에 정보 알림이
+//   선다(화면 디자인 mk-rejection).
 // - 연결이 끊겨 다시 잇는 동안 목록에는 받은 도구 줄만 남고 진행 표시는 입력창 위 띠가 맡는다(화면 디자인 mk-reconnect).
 // - 저장의 용량 때문에 요청 글을 빼고 되돌린 교환(lib/storage 의 `conversationOf`)은 요청 상자를 그리지 않고, 다시 보낼 글이
 //   없어 알림에 "다시 보내기"도 두지 않는다. 보낸 요청은 비어 있을 수 없다.
 import { Alert, Icon, Markdown, Progress } from "@agent-os/ui";
 import { Fragment, useLayoutEffect, useRef, useState } from "react";
-import { progressLabel, type Exchange, type Decision } from "../../lib/conversation";
+import { endedForLogin, progressLabel, type Exchange, type Decision } from "../../lib/conversation";
 import { ToolRow } from "../molecules/ToolRow";
 import { ApprovalCard } from "./ApprovalCard";
 import { FailureAlert } from "./FailureAlert";
+import { LoginRequiredNotice } from "./LoginRequiredNotice";
 
 export interface ConversationProps {
   readonly exchanges: readonly Exchange[];
@@ -217,6 +219,8 @@ function ExchangeTail({
             <Markdown text={outcome.output} />
           </div>
         ) : null}
+        {/* 로그인 요구의 결말에는 실패 알림이 그려지지 않는다. 로그인 안내(단추 있는 것)는 다시 보내기와 함께 켠다. */}
+        {endedForLogin(outcome) ? <LoginRequiredNotice kind="unanswerable" /> : null}
         {outcome === null ? null : (
           <FailureAlert
             outcome={outcome}

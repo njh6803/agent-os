@@ -17,6 +17,7 @@ export {
   type TokenReason,
 } from "./lib/answer";
 export {
+  endedForLogin,
   INITIAL,
   phaseOf,
   reduce,
@@ -40,6 +41,7 @@ export {
   DEFAULT_LOGIN_LABEL,
   EXPIRED_LOGIN_LABEL,
   isSignedInAnswer,
+  MISSING_LOGIN_MARK,
   screenOf,
 } from "./lib/login";
 export { judgeLogout, LOGOUT_TIMEOUT_MS, requestLogout, type LogoutAlert } from "./lib/logout";
