@@ -88,6 +88,14 @@
 
 커밋 뒤에 인계 계기가 왔다. `get_session`의 `lineage`가 `depth` 8, `limit` 8이라 `handoff.md`의 "인계하지 않는 때"(남은 자리가 2보다 작다)에 들어 넘기지 않고 이 세션에서 잇는다.
 
+## PR 직전 리뷰
+
+CodeRabbit CLI가 이 컨테이너에 없어(`which coderabbit cr`이 비었다) 대체 둘을 돌렸다. `/security-review`의 `origin/HEAD`가 이 클론에 없어 `git remote set-head origin dev`를 먼저 쳤다.
+
+- **`/security-review`: 지적 없음.** 식별 서브태스크 하나가 확신도 0.8 이상의 취약점을 내지 않아 거르는 단계는 돌리지 않았다. 확인한 것은 승인 기록과 공개 릴리스는 저장소 쓰기 권한 없이 바꿀 수 없다는 것, `pull/<번호>/head`는 객체만 받는다는 것, 카나리아 명세에 셸 명령 칸이 없다는 것, 일지에 키나 토큰이 없다는 것이다(그 서브태스크의 보고다).
+
+- **`bug-perf-review`: Minor 1, 유효.** `operations.md`의 "가장 늦게 돈 것"은 가를 방법이 없다(`tools/llm_local.py`의 기록 묶음에 돌린 시각 칸이 없다). 세션이 무효인 기록을 골라 유료 재실행을 물을 수 있었다. 고쳤다. 이름이 늦은 일지부터 읽고, 그 기록이 무효여도 유효한 통과 기록을 더 찾는다. 밀 주장 여섯에서는 막히는 곳을 찾지 못했다고 보고했다(`git fetch origin pull/<번호>/head`는 그 에이전트가 치지 않았고, 이 세션이 PR 794로 쳐 받는 것을 봤다).
+
 ## 회고
 
 후보 다섯이다. 승인(회차) 1, 기각 4, 넘김 0이다. 승인한 것은 첫 커밋 때 난 일이다. `tools/canary.py --control-commit`의 대조군 세션이 공유 git 훅(`.git/hooks/pre-commit`, `commit-msg`)을 임시 작업 폴더의 파이썬으로 다시 깔았고, 그 폴더가 지워져 커밋이 "`pre-commit` not found"로 막혔다(훅 파일의 `INSTALL_PYTHON` 줄을 열어 봤다). `uv run pre-commit install -f --hook-type pre-commit --hook-type commit-msg`로 되돌렸다. 열린 항목 `canary-control-session-rewires-git-hooks`의 6회차다. 고침은 그 항목이 chore로 넘어가 있어 이 PR에 싣지 않는다. 만료할 항목은 없었다(`tools/queue_open_rows.py`의 출력).
