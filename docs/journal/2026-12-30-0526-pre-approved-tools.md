@@ -213,3 +213,9 @@ docs/journal/2026-12-30-0526-pre-approved-tools.md 의 "계정 전환 인계" �
 - 실제 모델 시험은 돌리지 않았고, 어디서 돌릴지 사용자에게 아직 묻지 않았다. "계정 전환 인계"의 질문(PC에서 돌릴지)에는 답이 없었다.
 - 이 컨테이너에는 `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `RUNPOD_API_KEY`, `HF_TOKEN`이 비어 있고 `.env`와 `terraform`이 없었다(환경 변수는 있는지만 봤고, 파일과 명령은 있는지만 봤다).
 - 사용자의 PC에는 붙지 않았다. `list_computer_folders`는 저장소 신뢰 확인이 먼저라고 거절했고 `confirm_repository_trust`는 부르지 않았다.
+
+## #842와 합치기
+
+- `tools/wait_ci.py`가 헤드 `687a715`에서 `끝: 충돌`로 끝났다. 그 헤드를 푸시한 뒤 #842가 `dev`에 병합됐다.
+- `origin/dev`(`4c641d9`)를 합쳤다. 충돌은 회고 대기열 두 항목의 회차 줄이었다. 양쪽을 모두 남기고 이 브랜치의 회차를 뒤 번호로 옮겼다. `cloud-session-clone-has-no-origin-head`는 16에서 17회차로, `skills-call-gh-pr-blocked-in-cloud`는 7에서 10회차로 옮겼다. 위 "회고" 절의 번호는 그때의 값이다.
+- 셀프 리뷰(base `687a715`, 손으로 푼 두 파일과 이 절): 명세가 없어 표준 축만 돌렸고 지적이 없었다.
