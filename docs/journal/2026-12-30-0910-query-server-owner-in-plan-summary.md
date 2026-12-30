@@ -42,6 +42,18 @@
 - `bug-perf-review`: 지적 0건. 요약을 읽는 `tools/plan_table.py`가 두 문장, 쉼표, 괄호를 틀리게 읽지 않는 것과 새 문장이 ADR 0055와 맞는 것을 코드와 원문을 읽어 봤다.
 - `/security-review`: 지적 0건. 바뀐 것이 실행되지 않는 문서뿐이라 서브태스크를 띄우지 않고 본 세션이 diff를 읽어 판정했다. 처음에는 이 클론에 `origin/HEAD`가 없어 시작하지 못했고, `git remote set-head origin dev`를 친 뒤 돌았다.
 
+## 병합과 system-lookup (PR #847 뒤)
+
+PR #847은 `ed74b58`로 dev에 병합했다. claude-review는 지적이 없었고, CodeRabbit은 한도에 걸려 리뷰가 없어 PR 직전에 돌린 대체 둘의 결과로 갈음했다. 그 뒤 사용자에게 system-lookup의 요약에도 같은 말을 넣을지 물었다.
+
+> 병합까지 맡기기
+
+> system-lookup도 고치기
+
+- **한 것.** `.scratch/system-lookup/plan.md`의 첫 줄에 본보기 서버와 그것을 본떠 만드는 안내를 rag-engine이 맡는다고 적고, `.scratch/plan.md`를 도구로 다시 만들었다.
+- **셀프 리뷰.** 범위는 base `ed74b58`, 파일 둘, 커밋 0, 미추적 0이다. 명세 축은 지적이 없었다. 표준 축은 Minor 하나를 냈다. "안내"가 두 번 나와 앞의 것이 무슨 안내인지 읽히지 않는다는 것이고, "붙이는 방법의 안내"로 고쳤다. 남긴 것은 없다.
+- **다시 돌린 것.** 이 변경의 pre-commit으로 갈음한다.
+
 ## 회고
 
 후보 셋을 냈다. 승인 하나, 기각 둘, 넘김 없음이다. 만료할 대기열 항목은 없었다(`tools/queue_open_rows.py`의 출력). 새로 쓰는 지침이 없어 `writing-for-agents`는 부르지 않았다. 이 저장소의 일이 아닌 서버를 남은 일로 나열한 실수는 이 PR이 고치는 일 자체라 후보로 세지 않았다.
@@ -52,5 +64,4 @@
 
 ## 다음
 
-- system-lookup의 요약에도 같은 말을 넣을지는 사용자에게 묻는다.
 - answer-streaming의 설계는 위 새 세션이 잇는다.
