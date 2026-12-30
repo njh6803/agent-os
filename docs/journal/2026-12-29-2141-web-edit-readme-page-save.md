@@ -219,17 +219,54 @@ PR #836을 `dev`에 병합하고 디자인 시스템 올리기까지 할지 물�
 
 명세 축도 Critical·Major 없이 Minor 둘과 Nit 둘을 냈다. Minor 둘(티켓의 어긋난 문장, 시간 제한 항목이 검사 하나가 멈췄다고 전제한 것)은 표준 축을 반영하며 이미 고쳤다. Nit 하나(`claim`이 비었다는 말이 일지에 없는 것)를 고쳤고, 나머지 Nit("60분 넘게")은 앞의 고침에서 없어졌다. 커밋의 검사 결과는 이 커밋의 pre-commit이 판정한다.
 
+## 이어받은 세션 (기록 PR)
+
+첫 메시지의 지시문 원문이다. 시스템 알림의 꼴로 왔고, 사람이 이 대화에 직접 친 말이 아니다.
+
+```
+docs/journal/2026-12-29-2141-web-edit-readme-page-save.md 의 "다음" 절을 따른다
+
+다음 작업: .scratch/design-reverse-sync/issues/13-web-edit-readme-page-save.md. 병합한 뒤에 쓴 기록 커밋을 dev에 넣는다
+다음 단계: PR 반영·병합
+어디서: 새 세션. 파일을 읽거나 고치기 전에 git fetch origin feature/13-web-edit-readme-page-save, git switch feature/13-web-edit-readme-page-save, git merge --ff-only origin/feature/13-web-edit-readme-page-save를 차례로 치고 하나라도 실패하면 아무것도 고치지 말고 사용자에게 알린다
+시작 프롬프트: docs/journal/2026-12-29-2141-web-edit-readme-page-save.md 의 "다음" 절을 따른다
+브랜치: feature/13-web-edit-readme-page-save
+모델: Sonnet 5.6 / high. 2의 잇는 지시문
+읽을 것: docs/journal/2026-12-29-2141-web-edit-readme-page-save.md 의 "다음" 절
+이어받을 상태: 인계: 커밋 뒤 docs/journal/2026-12-29-2141-web-edit-readme-page-save.md. 문서만 바뀐 커밋이고 dev로 가는 PR을 여는 것부터 한다. PR #836의 들이기 작업 자체는 남은 일이 없다
+확인할 선행 조건: 없음
+이번 요청 범위: PR과 병합까지. 병합은 사용자에게 먼저 묻는다
+```
+
+지시한 세 명령(fetch, switch, `merge --ff-only`)은 모두 성공했다. PR을 열기 전에 `origin/dev`(`f91542e`)를 충돌 없이 합쳤다.
+
+PR 직전 리뷰는 CodeRabbit CLI가 설치돼 있지 않아(`which coderabbit`가 빈 출력) 대체 둘을 돌렸다. 범위는 `origin/dev...HEAD`의 마크다운 일곱 파일이다.
+
+- `/security-review`: 발견 0건. 바뀐 파일이 모두 마크다운이라 하위 작업을 띄우지 않고 본 세션이 그 명령이 실은 diff를 읽어 판정했다.
+- `bug-perf-review`: 지적 없음. 서브에이전트가 문서를 읽는 시험 54개가 모두 통과했다고 보고했다.
+
+## 셀프 리뷰 (기록 PR)
+
+기준 `f91542e`, 커밋 둘(기록 커밋과 `dev` 병합)과 미커밋 파일 셋. 두 축 모두 Critical·Major는 없었다.
+
+- 고친 것: 대기열 `commit-cut-by-shorter-background-timeout`의 반영할 자리가 괄호 안에 있어 대상 파일로 읽히지 않는다는 지적(표준 축)은 괄호 밖으로 옮겼다. "다음"에 PR을 여는 단계가 빠졌다는 지적(두 축)은 더했다.
+- 남긴 것: 티켓 13의 처음 문단이 "병합을 기다린다"고 현재형으로 적은 것(명세 축)은 그 티켓을 쓴 때의 기록이라 두었다. 수용 기준이 일지의 값을 다시 적은 것(표준 축)은 표시의 근거라 두었다. `wait-ci-request-comment-before-skip-check-run` 머리의 "4초"(명세 축)는 1회차 사건의 값이라 두었다. `--journal` 종료 1에서 묻지 않은 것(표준 축)은 회고 절에 이미 적었다.
+- 다시 돌린 명령: 커밋의 pre-commit으로 갈음한다.
+
+## 회고 (기록 PR의 몫)
+
+후보 셋을 냈다. 승인 2(둘 다 회차), 기각 1, 넘김 0.
+
+- 승인(회차, 열린 항목이 처방한 사건): 이 세션도 `/security-review` 앞에서 `origin/HEAD`를 손으로 세웠다. 대기열 `cloud-session-clone-has-no-origin-head`, 16회차.
+- 승인(회차, 열린 항목이 처방한 사건): 열린 PR을 `gh pr list` 대신 `gh api`로 지어 읽었다. 대기열 `skills-call-gh-pr-blocked-in-cloud`, 8회차.
+- 기각(비용이 없었다): `sibling_overlap.py --journal`은 이미 병합된 일지에 이어 쓰는 브랜치에서 종료 1을 냈다. 지시문이 일지를 가리켜 사용자에게 묻지 않고 이었다.
+
+만료할 대기열 항목은 없었다(`tools/queue_open_rows.py`가 찍은 출력).
+
 ## 다음
 
-들이기 자체(PR #836, 올리기, 알림)에서 남은 일은 없다. 남은 것은 이 기록을 dev에 넣는 PR과 그 병합뿐이다.
+들이기(티켓 13)의 남은 일은 이 기록을 dev에 넣는 PR 하나다. 그 PR이 병합됐으면 이 티켓에서 할 일은 없다.
 
-1. 브랜치 `feature/13-web-edit-readme-page-save`에 푸시한 기록 커밋으로 `dev`행 PR을 연다(`gh api`). 문서만의 변경이다. 병합은 사용자에게 먼저 묻는다.
-2. 화면 작업(portal-login 06)은 `origin/dev`를 합치고 이으면 된다. 이 PR을 기다리지 않는다.
-
-사용자의 답을 기다리는 질문은 없다. 이 세션은 PR 구독, 예약, 백그라운드 대기, 유료 자원을 남기지 않았다.
-
-이어받는 세션에 넣을 시작 프롬프트:
-
-```
-git fetch origin feature/13-web-edit-readme-page-save 뒤 그 브랜치로 전환해 docs/journal/2026-12-29-2141-web-edit-readme-page-save.md의 "다음"을 따른다. 기록 문서 PR을 dev행으로 열고, 병합은 나에게 먼저 묻는다.
-```
+- 병합 전이면 PR이 있는지부터 보고 없으면 연다. 그 뒤 `.claude/skills/next-session/merge.md`의 봇 회차를 하고, 병합은 사용자에게 먼저 묻는다.
+- 열린 PR #835, #837, #839도 대기열 `cloud-session-clone-has-no-origin-head`에 16회차를, #835와 #839는 `skills-call-gh-pr-blocked-in-cloud`에 7회차를 적었다(셀프 리뷰 서브에이전트 둘의 보고). 그중 하나가 먼저 병합되면 이 브랜치의 회차 번호를 옮긴다.
+- 화면 작업(portal-login 06)은 이 PR을 기다리지 않는다.
