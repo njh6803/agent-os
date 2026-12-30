@@ -1,12 +1,13 @@
 """평가의 HTTP 모양과 라우터: 목록, 시작, 중지, 이어 돌리기, 다시 돌리기, 읽기, 항목 목록,
-실행 하나, 지우기(ADR 0069, 명세 answer-eval "관리 경로와 권한"). 판정할 답과 사람의 판정의 라우트는
-`evaluation_answers.py`가 이 라우터에 더한다.
+실행 하나, 지우기, 평가할 에이전트(ADR 0069, 명세 answer-eval "관리 경로와 권한"). 판정할 답과
+사람의 판정의 라우트는 `evaluation_answers.py`가 이 라우터에 더한다.
 
-읽는 경로 넷은 '보기' 권한이, 평가를 바꾸는 경로 다섯(시작, 중지, 이어 돌리기, 다시 돌리기,
-지우기)은 '평가 관리'(`manage_evaluations`) 권한이 있는 계정만 부른다. 시작, 중지, 이어 돌리기,
-다시 돌리기는 평가를 줄에 적을 뿐 실행은 worker가 일으켜서 202다. 판정과 저장은
-`agent_os.evaluation`이 하고 이 모듈은 요청을 풀어 넘기고 답을 모양으로 옮긴다. 모델과 도구 포트는
-받지 않는다.
+평가를 읽는 경로 넷은 '보기' 권한이, 평가를 바꾸는 경로 다섯(시작, 중지, 이어 돌리기, 다시 돌리기,
+지우기)과 평가할 에이전트를 읽는 경로는 '평가 관리'(`manage_evaluations`) 권한이 있는 계정만
+부른다. 도구를 미리 승인한 평가의 시작, 이어 돌리기, 다시 돌리기는 '승인 결정' 권한도 있어야 한다.
+시작, 중지, 이어 돌리기, 다시 돌리기는 평가를 줄에 적을 뿐 실행은 worker가 일으켜서 202다. 판정과
+저장은 `agent_os.evaluation`이 하고 이 모듈은 요청을 풀어 넘기고 답을 모양으로 옮긴다. 모델과 도구
+포트는 받지 않는다.
 
 **커서는 실행 목록과 같은 약속이다.** (시작한 때, 평가 식별자)를 JSON으로 적어 패딩 없는
 base64url로 감싼 불투명한 글이고, 해독되지 않으면 `query.after`를 가리키는 422다.
@@ -43,6 +44,7 @@ from agent_os.admin.traces import (
     trace_detail,
 )
 from agent_os.core.ports import DEFAULT_LIMIT, MAX_LIMIT
+from agent_os.evaluation.approvals import ApprovedTool, WrittenIn, approved_tools_of
 from agent_os.evaluation.checks import PhraseCheckResult, ToolCheckResult
 from agent_os.evaluation.content import EvaluationItem
 from agent_os.evaluation.fingerprint import ChangedCount
@@ -70,7 +72,11 @@ from agent_os.evaluation.run_admin import (
     TargetDisabled,
 )
 from agent_os.evaluation.store import AttemptFailureCause, EvaluationState, Interruption
-from agent_os.http.permissions import REQUIRE_PERMISSION
+from agent_os.http.permissions import (
+    REQUIRE_PERMISSION,
+    check_approval_permission,
+    granted_permissions,
+)
 from agent_os.http.routes import documented_errors
 from agent_os.sdk import PLUGIN_NAME_PATTERN, RUN_ID_PATTERN, RunId
 
@@ -96,6 +102,16 @@ class EvaluationModelCard(BaseModel):
     gpu: _CardValue | None = None
 
 
+class EvaluationApprovedTool(BaseModel):
+    """미리 승인하는 도구 하나."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    server: _PluginName
+    # `*`가 든 이름은 멈춘 실행에 남는 진짜 도구 이름과 같아지지 않는다
+    tool: Annotated[str, Field(min_length=1, pattern=r"^[^*]+$")]
+
+
 class EvaluationStart(StorableBody):
     """시작할 평가. 매니페스트가 모델을 정한 에이전트에는 `model`을 적지 않는다."""
 
@@ -106,6 +122,8 @@ class EvaluationStart(StorableBody):
     model_card: EvaluationModelCard = EvaluationModelCard()
     # 같은 항목을 몇 번 돌리는지. 1회차를 모두 돌고 2회차로 넘어간다
     rounds: Annotated[int, Field(strict=True, ge=1, le=MAX_ROUNDS)] = 1
+    # 도는 동안 worker가 허가하는 도구. 고르지 않은 도구의 승인은 거부한다
+    approved_tools: list[EvaluationApprovedTool] = []
     # 판정 기준이 하나라도 든 판이면 있어야 하고, 하나도 없으면 없어야 한다
     judge_model: _PluginName | None = None
 
@@ -147,6 +165,8 @@ class EvaluationSummaryRow(BaseModel):
     failed_count: int
     # 다시 돌리기를 누르면 실행할 자리의 수. 끝난 평가가 아니면 0
     retry_runs: int
+    # 있으면 이어 돌리기와 다시 돌리기에 '승인 결정' 권한이 든다
+    has_approved_tools: bool
     judge_model: str | None
     # 판정 기준이 붙은 항목의 수
     criterion_count: int
@@ -174,9 +194,27 @@ class EvaluationConditions(BaseModel):
     model_version: str | None
     model_card: EvaluationModelCard
     agent_os_version: str | None
+    approved_tools: list[EvaluationApprovedTool]
     judge_model_id: str | None
     # 판정 모델에 실제로 준 지시문 전체
     judge_instructions: str | None
+
+
+class EvaluationAgentTool(BaseModel):
+    """승인을 묻거나 막히는 도구 하나. `blocked`면 승인해도 부르지 않는다."""
+
+    server: str
+    tool: str
+    blocked: bool
+    # 이름이 적힌 곳. 에이전트의 매니페스트(`manifest`)와 운영자 규칙 파일(`rules`)
+    written_in: list[WrittenIn]
+
+
+class EvaluationAgent(BaseModel):
+    """평가를 시작하며 고를 것. `servers`는 그 에이전트가 쓰는 연결의 이름들이다."""
+
+    servers: list[str]
+    tools: list[EvaluationAgentTool]
 
 
 class EvaluationDeniedTool(BaseModel):
@@ -466,6 +504,10 @@ def _evaluation(detail: EvaluationDetail) -> Evaluation:
                 license=record.license, quantization=record.quantization, gpu=record.gpu
             ),
             agent_os_version=record.agent_os_version,
+            approved_tools=[
+                EvaluationApprovedTool(server=one.server, tool=one.tool)
+                for one in approved_tools_of(record.approved_tools)
+            ],
             judge_model_id=record.judge_model_id,
             judge_instructions=record.judge_instructions,
         ),
@@ -547,6 +589,25 @@ def evaluations_router(*, admin: EvaluationAdmin) -> APIRouter:
     """`create_app`이 앱에 붙인다."""
     router = APIRouter(responses=documented_errors(500), dependencies=[REQUIRE_PERMISSION])
 
+    async def _check_decide(evaluation_id: UUID, request: Request) -> None:
+        """도구를 미리 승인한 평가를 다시 돌리게 하는 요청은 '승인 결정'도 본다. 없는 평가(404)가
+        먼저이고 평가의 상태(409)보다 앞이다. 고른 도구는 바뀌지 않아 뒤의 요청과 다른
+        트랜잭션에서 읽는다."""
+        if await admin.has_approved_tools(evaluation_id):
+            check_approval_permission(granted_permissions(request))
+
+    @router.get(
+        "/evaluation-agents/{name:verbatim}",
+        operation_id="read_evaluation_agent",
+        responses=documented_errors(401, 403, 404, 422),
+    )
+    async def read_evaluation_agent(
+        name: Annotated[str, Path(pattern=PLUGIN_NAME_PATTERN)],
+    ) -> EvaluationAgent:
+        with _refusals():
+            agent = admin.read_agent(name)
+        return EvaluationAgent.model_validate(agent, from_attributes=True)
+
     @router.get(
         "/evaluations",
         operation_id="list_evaluations",
@@ -595,8 +656,13 @@ def evaluations_router(*, admin: EvaluationAdmin) -> APIRouter:
             model_card=ModelCard(
                 license=card.license, quantization=card.quantization, gpu=card.gpu
             ),
+            approved_tools=tuple(
+                ApprovedTool(server=one.server, tool=one.tool) for one in body.approved_tools
+            ),
             judge_model=body.judge_model,
         )
+        if new.approved_tools:
+            check_approval_permission(granted_permissions(request))
         try:
             return _summary(await admin.start(new, actor_name(request)))
         except TargetAbsent as error:
@@ -642,6 +708,7 @@ def evaluations_router(*, admin: EvaluationAdmin) -> APIRouter:
     )
     async def resume_evaluation(evaluation_id: UUID, request: Request) -> EvaluationSummaryRow:
         with _refusals():
+            await _check_decide(evaluation_id, request)
             return _summary(await admin.resume(evaluation_id, actor_name(request)))
 
     @router.post(
@@ -659,6 +726,7 @@ def evaluations_router(*, admin: EvaluationAdmin) -> APIRouter:
     )
     async def retry_evaluation(evaluation_id: UUID, request: Request) -> EvaluationSummaryRow:
         with _refusals():
+            await _check_decide(evaluation_id, request)
             return _summary(await admin.retry(evaluation_id, actor_name(request)))
 
     @router.get(

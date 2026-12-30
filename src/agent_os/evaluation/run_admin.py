@@ -31,6 +31,13 @@ import anyio.to_thread
 from pydantic import TypeAdapter
 
 from agent_os.core.ports import Clock, PluginError, PluginKey, PluginSource, Trace
+from agent_os.evaluation.approvals import (
+    ApprovableTool,
+    ApprovedTool,
+    approvable_tools,
+    approved_tools_of,
+    stored_tools,
+)
 from agent_os.evaluation.checks import PhraseCheckResult, ToolCheckResult
 from agent_os.evaluation.content import EvaluationItem, Problem
 from agent_os.evaluation.fingerprint import (
@@ -147,8 +154,17 @@ class NewEvaluation:
     model: str | None
     model_card: ModelCard
     rounds: int
+    approved_tools: tuple[ApprovedTool, ...] = ()
     # 판정 기준이 하나라도 든 판이면 있어야 하고, 하나도 없으면 없어야 한다
     judge_model: str | None = None
+
+
+@dataclass(frozen=True)
+class EvaluationAgent:
+    """평가를 시작하며 고를 것. `servers`는 그 에이전트가 쓰는 연결의 이름들이다."""
+
+    servers: tuple[str, ...]
+    tools: tuple[ApprovableTool, ...]
 
 
 @dataclass(frozen=True)
@@ -183,6 +199,7 @@ class EvaluationRow:
     failed_count: int
     # 다시 돌리기를 누르면 실행할 자리의 수. 끝난 평가가 아니면 0이다
     retry_runs: int
+    has_approved_tools: bool
     judge_model: str | None
     criterion_count: int
     # 다시 돌리기를 누르면 판정만 다시 받을 답의 수. 끝난 평가가 아니면 0이다
@@ -389,7 +406,7 @@ class EvaluationAdmin:
                 judge_model=None if judge is None else judge.name,
                 judge_model_id=None if judge is None else judge.model_id,
                 rounds=new.rounds,
-                approved_tools=[],
+                approved_tools=stored_tools(new.approved_tools),
                 license=new.model_card.license,
                 quantization=new.model_card.quantization,
                 gpu=new.model_card.gpu,
@@ -412,6 +429,23 @@ class EvaluationAdmin:
             everything = await work.list_evaluations(None)
             (row,) = await _rows(work, [evaluation], _positions(everything))
             return row
+
+    def read_agent(self, name: str) -> EvaluationAgent:
+        """그 에이전트의 연결과, 승인을 묻거나 막히는 도구 가운데 이름이 적힌 것."""
+        agent = self._plugins.read_manifest(PluginKind.AGENT, PluginName(name))
+        if agent is None:
+            raise TargetAbsent("그런 에이전트가 없다")
+        return EvaluationAgent(
+            servers=agent.mcp, tools=approvable_tools(self._plugins.read_rules(), agent)
+        )
+
+    async def has_approved_tools(self, evaluation_id: UUID) -> bool:
+        """평가를 시작하며 도구를 골랐는지. 고른 것은 바뀌지 않아 잠그지 않고 읽는다."""
+        async with self._store.transaction() as work:
+            record = await work.find_evaluation(evaluation_id)
+        if record is None:
+            raise EvaluationAbsent
+        return bool(approved_tools_of(record.approved_tools))
 
     async def stop(self, evaluation_id: UUID) -> EvaluationRow:
         """기다리던 평가는 바로 중단됨이고, 도는 평가는 지금 도는 자리가 끝난 뒤에 듣는다. worker가
@@ -795,6 +829,7 @@ async def _rows(
                 criterion_count=summary.criterion_count,
                 retry_verdicts=len(_unjudged_answers(results, humans)) if finished else 0,
                 accuracy=accuracy,
+                has_approved_tools=bool(approved_tools_of(one.approved_tools)),
             )
         )
     return rows

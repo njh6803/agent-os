@@ -71,7 +71,9 @@ CodeRabbit CLI는 이 컨테이너에 없었다(`command -v coderabbit cr`이 �
 - **기각.** 새 세션을 열 수 없는 세션(깊이 한도)에서도 `커밋 뒤` 인계 계기가 두 번 왔다. `handoff.md`의 "인계하지 않는 때"가 그 자리에서 이미 가른다.
 - **기각.** pre-commit과 전체 검사가 백그라운드에서 도는 동안 Stop 훅이 커밋과 푸시를 거듭 요구했다. 그 훅은 이 저장소의 것이 아니라 세션 환경의 것이고, 잘못한 동작은 없었다.
 
-PR 직전 리뷰에서 `origin/HEAD`가 없는 일이 한 번 더 났다. 열린 항목 `cloud-session-clone-has-no-origin-head`에 22회차를 더했다.
+PR 직전 리뷰에서 `origin/HEAD`가 없는 일이 한 번 더 났다. 열린 항목 `cloud-session-clone-has-no-origin-head`에 23회차를 더했다(처음에는 22회차로 적었는데, 그 번호를 dev의 #835가 먼저 써 병합하며 옮겼다).
+
+dev를 둘째로 합칠 때 `cloud-session-clone-has-no-origin-head`의 승인 줄이 #835와 충돌했다. 열린 항목 `queue-approval-line-conflict-again`에 14회차를 더했다.
 
 ## 다음
 
