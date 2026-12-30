@@ -326,3 +326,71 @@ PR을 연 직후 인계 계기(`PR 연 뒤`)가 왔다. 세션 컨텍스트가 �
   2. 병합. 사용자에게 먼저 묻고, 위의 고친 두 문장을 함께 보인다.
   3. 회고와 `## 다음`, 다음 작업 지시문. 다음 작업은 둘이다. pilot-release의 `/to-tickets`(그 전에 명세 검토)와 answer-streaming의 설계 인터뷰다. 병합 뒤 사용자에게 명세 Further Notes의 rag-engine 지시문(코드 블록)을 넘긴다.
 - **티켓을 나누는 세션이 읽을 것.** 위 "`/security-review`의 보고"의 지적 밖 다섯 가운데 명세에 옮기지 않은 넷이다.
+
+## 이어받은 세션 (PR 연 뒤) · 2026-12-30
+
+PR을 연 세션이 `create_session`으로 연 클라우드 세션이 같은 브랜치에서 이었다. 첫 메시지는 사람이 친 것이 아니라 그 세션이 보낸 지시문이다. 파일을 읽기 전에 `git fetch`, `git switch`, `git merge --ff-only`를 차례로 쳐 셋 다 성공했고, 머리는 `9e372461`이 됐다.
+
+### 사용자 프롬프트
+
+첫 메시지(지시문).
+
+> docs/journal/2026-12-30-0128-pilot-release-spec.md 의 "끊은 자리와 남은 일" 절을 읽고 pilot-release 명세의 남은 단계를 잇는다
+>
+> 다음 작업: 기능 pilot-release. 명세 PR #843의 봇 리뷰를 반영하고 병합한다
+> 다음 단계: PR 반영·병합
+> 어디서: 새 세션. 파일을 읽거나 고치기 전에 git fetch origin docs/pilot-release-spec, git switch docs/pilot-release-spec, git merge --ff-only origin/docs/pilot-release-spec를 차례로 치고 하나라도 실패하면 아무것도 고치지 말고 사용자에게 알린다
+> 시작 프롬프트: docs/journal/2026-12-30-0128-pilot-release-spec.md 의 "끊은 자리와 남은 일" 절을 읽고 pilot-release 명세의 남은 단계를 잇는다
+> 브랜치: docs/pilot-release-spec
+> 모델: Sonnet 5.6 / high. 2의 잇는 지시문
+> 읽을 것: docs/journal/2026-12-30-0128-pilot-release-spec.md 의 "이어받은 세션" 절 가운데 "PR 직전 리뷰"의 반영과 "인계 (PR 연 뒤)"
+> 이어받을 상태: 인계: PR 연 뒤 docs/journal/2026-12-30-0128-pilot-release-spec.md. PR #843이 dev로 열려 있고 일지까지 푸시했다. next-session merge.md 2(봇 회차)부터 한다. 첫 @coderabbitai review 코멘트도 아직 남기지 않았다. "끊은 자리와 남은 일" 절의 남은 단계 가운데 dev 합치기, PR 직전 리뷰, PR 열기는 끝났으니 다시 하지 않는다. 병합을 물을 때 일지 "인계 (PR 연 뒤)"에 적은 ADR 0073 이력의 고친 두 문장을 사용자에게 보인다. 병합 뒤에는 회고와 일지의 "다음", 다음 작업 지시문이 남았다
+> 확인할 선행 조건: 없음
+> 이번 요청 범위: PR과 병합까지. 병합은 사용자에게 먼저 묻는다
+
+### 봇 회차
+
+- `@coderabbitai review`를 남겼고 CodeRabbit은 한도에 걸려 리뷰하지 않았다("Next included review available in 28 minutes"). 규약대로 기다리지 않았다. 그 축은 PR 직전에 돈 대체 둘이 맡았고 결과는 PR 체크리스트에 있다(`docs/constitution/operations.md` 리뷰 파이프라인).
+- claude-review는 코멘트 둘을 남겼고 둘 다 "지적 없음"이다. 반영할 것이 없었다.
+- `tools/wait_ci.py 843`이 헤드 `9e37246`에서 `끝: 모두 통과`로 끝났다.
+- 로컬 모델 시험은 돌지 않았다. 이 PR의 변경에 그 범위의 경로가 없다(문서와 프로브뿐이다).
+- 그 뒤 `origin/dev`(`4c641d9`)를 충돌 없이 합쳤고 `tools/plan_table.py`를 돌려도 `.scratch/plan.md`는 바뀌지 않았다.
+
+### 바로잡은 차례
+
+"인계 (PR 연 뒤)"의 남은 단계와 이 세션을 연 지시문은 회고와 "다음"을 병합 뒤에 적었다. `merge.md` "병합 전" 4는 병합 전에 푸시하게 하므로 그 문서를 따라 이 커밋에 싣는다. 이 커밋은 일지와 대기열만 고쳐 `merge.md` 4대로 셀프 리뷰를 다시 돌리지 않았다.
+
+## 회고
+
+후보 12개. 승인 7(모두 대기열, 이 세션에서 반영한 것 없음), 기각 5, 넘김 0.
+
+승인. 처방과 조건은 항목 파일에 있다.
+
+1. 클라우드 클론에 `origin/HEAD`가 없어 `/security-review` 앞에서 손으로 세웠다. `cloud-session-clone-has-no-origin-head` 17회차(열린 항목이 처방한 사건).
+2. 승인 화면이 확인하지 않은 사실("git 태그만 남을 수 있다")을 적었다. `option-fact-from-doc-not-code` 17회차(지침을 어겨 리뷰가 잡은 사건).
+3. 명세가 지금 코드에 없는 알림을 있다고 적었다. `spec-misstates-current-code` 4회차(열린 항목이 처방한 사건).
+4. 명세에 구현 파일의 경로를 적었다. 새 항목 `spec-names-implementation-paths-again` 2회차(to-spec의 규칙을 어겨 리뷰가 잡은 사건. 만료한 항목을 잇는다).
+5. 클라우드에서 `gh pr`가 막혀 `gh api`로 바꿔 쳤다. `skills-call-gh-pr-blocked-in-cloud` 10회차(열린 항목이 처방한 사건).
+6. 인계하며 남은 단계를 "병합 뒤 회고"로 적었다. 새 항목 `handoff-lists-retro-after-merge` 4회차(닫힌 341의 다시 올라온 사건). 잃은 것이 없고 다섯 번째 전이라 세기만 한다.
+7. 얕은 클론에서 출시 조건 명령이 틀린 답을 냈다. 새 항목 `cloud-shallow-clone-misreads-release-condition` 1회차(고침).
+
+기각.
+
+- ADR 이력의 비용 원천을 틀리게 적은 것: 올리기 전에 훅이 화면을 막았고 대 보다가 고쳤다(이미 있는 훅이 알렸다).
+- 시험 함수 이름을 따옴표에 넣은 것: 인용 대조 경고가 알렸다.
+- dev에 뒤처진 푸시: 훅이 막았다.
+- CodeRabbit의 시간당 한도: 규약이 갈음하는 길을 이미 정했다.
+- 이 세션의 큰 명령 출력과, 직접 지은 일회용 셸 줄(`cut`으로 자른 한글을 `rev`에 넘겼다)이 끝나지 않아 멈춘 것: 큰 출력은 훅이 알렸고, 일회용 줄은 저장소의 도구가 아니다.
+
+만료할 항목은 없었다(`tools/queue_open_rows.py`를 `--ref origin/dev`로도 돌렸다).
+
+## 다음
+
+이 브랜치에 남은 일은 PR #843의 병합이다. 병합은 사용자에게 먼저 묻고, "인계 (PR 연 뒤)"의 고친 두 문장을 함께 보인다. 봇 회차와 회고는 다시 하지 않는다. 로컬 모델 시험을 돌리지 않았으므로 `sweep`은 없다.
+
+병합 뒤의 일.
+
+- 사용자에게 명세 Further Notes의 rag-engine 지시문(코드 블록)을 넘긴다.
+- 출시 PR은 열 것이 없다. 전체 이력에서 끝 줄 커밋이 dev에만 있는 것이 없었다.
+- 다음 작업은 둘이다. pilot-release의 티켓(`spec-reviewer`로 명세를 먼저 검토하고 `/to-tickets .scratch/pilot-release/spec.md`, 모델 `Opus 5.6 / xhigh`)과 answer-streaming의 설계 인터뷰(`/grill-with-docs`, 모델 `Fable 5.2 / xhigh`)다.
+- 티켓을 나누는 세션은 "`/security-review`의 보고"의 지적 밖 다섯 가운데 명세에 옮기지 않은 넷을 읽는다.
