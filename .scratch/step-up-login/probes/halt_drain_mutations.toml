@@ -1,0 +1,92 @@
+# 티켓 11(실행이 끊길 때 이미 나간 호출의 결과를 남긴다)의 변이 표. 끊는 쪽의 기다림, 일시정지를
+# 맨 뒤에 내는 것, 기다리다 기한이 온 실행의 결말을 하나씩 어긴 코드를 넣어 시험이 빨개지는지 잰다.
+# 돌리는 법: PYTHONUTF8=1 uv run python tools/mutate.py .scratch/step-up-login/probes/halt_drain_mutations.toml
+
+[[mutation]]
+name = "일시정지가 나간 호출을 기다리지 않는다"
+tests = ["tests/core/test_run.py", "-k", "이미_나간_도구"]
+expect = "red"
+expect_output = ["Right contains one more item"]
+
+[[mutation.edit]]
+file = "src/agent_os/core/run.py"
+old = '''
+            server=server,
+        )
+        await self.drain()
+        raise _Halted()
+'''
+new = '''
+            server=server,
+        )
+        raise _Halted()
+'''
+
+[[mutation]]
+name = "로그인 요구가 나간 호출을 기다리지 않는다"
+tests = ["tests/core/test_run.py", "-k", "이미_나간_도구"]
+expect = "red"
+expect_output = ["Right contains one more item"]
+
+[[mutation.edit]]
+file = "src/agent_os/core/run.py"
+old = '''
+        self._on_login_required(error)
+        await self.drain()
+        raise _Halted()
+'''
+new = '''
+        self._on_login_required(error)
+        raise _Halted()
+'''
+
+[[mutation]]
+name = "끊긴 뒤의 새 호출이 기다리지 않고 신호를 던진다"
+tests = ["tests/core/test_run.py", "-k", "이미_나간_도구"]
+expect = "red"
+expect_output = ["Right contains one more item"]
+
+[[mutation.edit]]
+file = "src/agent_os/core/run.py"
+old = '''
+        if self.halted:
+            await self.drain()
+            raise _Halted()
+'''
+new = '''
+        if self.halted:
+            raise _Halted()
+'''
+
+[[mutation]]
+name = "몸통이 일시정지를 내기 전에 기다리지 않는다"
+tests = ["tests/core/test_run.py", "-k", "에이전트가_취소해도"]
+expect = "red"
+expect_output = ["AssertionError: ['run_started', 'tool_called', 'run_failed']"]
+
+[[mutation.edit]]
+file = "src/agent_os/core/run.py"
+old = '''
+            if ctx.halted:
+                await ctx.drain()
+                if ctx.paused and ctx.cut:
+'''
+new = '''
+            if ctx.halted:
+                if ctx.paused and ctx.cut:
+'''
+
+[[mutation]]
+name = "기록이 빠진 채 기한이 와도 일시정지를 남긴다"
+tests = ["tests/core/test_run.py", "-k", "기다리다_기한이_오면"]
+expect = "red"
+expect_output = ["AssertionError: ['run_started', 'run_paused']"]
+
+[[mutation.edit]]
+file = "src/agent_os/core/run.py"
+old = '''
+        complete = self._in_flight == 0 and not self._cut
+'''
+new = '''
+        complete = True
+'''
