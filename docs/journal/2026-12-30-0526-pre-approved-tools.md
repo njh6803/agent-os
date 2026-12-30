@@ -205,3 +205,11 @@ docs/journal/2026-12-30-0526-pre-approved-tools.md 의 "계정 전환 인계" �
 
 - 고친 것: `evaluation_rule_layer.toml`의 항목 수, 카나리아의 "최신 결과"가 가리키는 이 일지의 실행 기록.
 - 남긴 것: #840에서 온 낡은 글 둘(위 "## 다음"). `http_rule_evaluation_permission.toml` 머리의 "세 곳"(묻는 것은 넷)은 병합 전부터 있던 글이고 판정에 닿지 않는다. `evaluations.py` 머리의 경로 수 "넷·다섯"은 그 모듈의 라우트만 센 값이고 다음 문장이 `evaluation_answers.py`를 가리킨다.
+
+### 넘기기 (커밋 뒤)
+
+- 병합 커밋 `911ab5c`의 pre-commit은 `pytest`와 `web-verify`를 포함해 Passed였고 종료 0이었다(커밋 로그). 푸시한 뒤 `gh api`로 본 PR #835는 `mergeable: true`였다. `911ab5c`의 CI는 도는 중이라 결과를 보지 못했다.
+- 이 세션의 제목은 `feature/09-pre-approved-tools`다. 세션 컨텍스트가 인계 문턱을 넘어 커밋 뒤에 넘긴다. 병합은 사용자에게 먼저 묻는다.
+- 실제 모델 시험은 돌리지 않았고, 어디서 돌릴지 사용자에게 아직 묻지 않았다. "계정 전환 인계"의 질문(PC에서 돌릴지)에는 답이 없었다.
+- 이 컨테이너에는 `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `RUNPOD_API_KEY`, `HF_TOKEN`이 비어 있고 `.env`와 `terraform`이 없었다(환경 변수는 있는지만 봤고, 파일과 명령은 있는지만 봤다).
+- 사용자의 PC에는 붙지 않았다. `list_computer_folders`는 저장소 신뢰 확인이 먼저라고 거절했고 `confirm_repository_trust`는 부르지 않았다.
