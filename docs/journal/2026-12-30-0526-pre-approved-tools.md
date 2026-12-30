@@ -110,7 +110,7 @@ PR의 첫 봇 회차 뒤에 돌렸다. 낸 후보 6, 승인 3(모두 대기열�
 승인(회차로 세는 것):
 
 - 이 브랜치의 둘째 커밋 시도가 검사를 모두 지나고도 `installed in migration mode`로 종료 1이었다(위 "검사" 절) → `concurrent-hook-install-leaves-legacy-hook` 2회차.
-- 클라우드 클론의 `origin/HEAD`를 `/security-review` 전에 손으로 세웠다(실패하지는 않았다) → `cloud-session-clone-has-no-origin-head` 14회차.
+- 클라우드 클론의 `origin/HEAD`를 `/security-review` 전에 손으로 세웠다(실패하지는 않았다) → `cloud-session-clone-has-no-origin-head` 15회차.
 - `pr-feedback`과 `merge.md`가 적은 `gh pr` 명령 대신 `gh api` 명령을 새로 지었다(막히는 것은 세션 지시가 그렇게 적은 것이고 이 세션에서 쳐 보지는 않았다) → `skills-call-gh-pr-blocked-in-cloud` 5회차.
 
 기각:
