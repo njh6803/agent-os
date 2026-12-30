@@ -24,6 +24,7 @@ import argparse
 import asyncio
 import json
 import os
+import re
 import sys
 import time
 from dataclasses import dataclass, field
@@ -64,6 +65,10 @@ LONG = "제목 없이 문단으로만 2000자쯤의 긴 글로 풀어 써 줘. �
 ARGS = {"query": "육아휴직 기간"}
 MAX_TOKENS = 4000
 SAME_BURST = 0.05
+KEY_VARIABLE = "ANTHROPIC_API_KEY"
+# 요청 헤더에 실을 수 있는 글자. 제품의 키 판정(`adapters/openai_compatible.py`)과 같다. 끝에
+# 줄바꿈이 붙은 키를 헤더에 실으면 예외 글에 키 전체가 들고, 회차의 요약이 그 글을 찍는다.
+HEADER_SAFE = re.compile(r"[\x21-\x7e](?:[\x20-\x7e]*[\x21-\x7e])?")
 
 
 @dataclass
@@ -122,7 +127,7 @@ async def raw(model: str, length: str, *, result: bool) -> Seen:
                 "messages": messages,
             },
             headers={
-                "x-api-key": os.environ["ANTHROPIC_API_KEY"],
+                "x-api-key": os.environ[KEY_VARIABLE],
                 "anthropic-version": "2023-06-01",
                 "accept-encoding": "identity",
             },
@@ -193,7 +198,11 @@ async def main_async(models: list[str]) -> int:
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--models", default=",".join(MODELS))
-    return asyncio.run(main_async(parser.parse_args().models.split(",")))
+    models = parser.parse_args().models.split(",")
+    if HEADER_SAFE.fullmatch(os.environ.get(KEY_VARIABLE, "")) is None:
+        print(f"{KEY_VARIABLE} 가 없거나 헤더에 실을 수 없는 글자가 들어 있다", file=sys.stderr)
+        return 2
+    return asyncio.run(main_async(models))
 
 
 if __name__ == "__main__":

@@ -8,6 +8,10 @@
 // 글과 화면 낭독기만 읽는 글은 뺀다. 답은 기본 에이전트의 모양(굵은 글씨, 번호, 목록, 표, 끝의 출처)을 모두 넣어 지은
 // 것이라, 실제 답에서의 비율은 답의 모양에 따라 다르다. 표지는 다 온 답이 표와 출처 묶음을 모두 그리고 기호를 하나도
 // 보이지 않는 것이다. 브라우저의 배치와 움직임은 보지 않는다.
+//
+// 이어서 주소를 쓰는 방법 다섯마다, 다 온 주소와 다른 주소가 누를 수 있는 링크가 되는 앞부분을 센다. 그 가운데
+// 사이트까지 다른 것(`.co.kr` 를 `.co` 까지만 쓴 때처럼)을 따로 센다. 표지는 다 온 글이 바른 사이트로 가는 링크를
+// 하나만 그리는 것이다.
 import { mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
@@ -44,6 +48,15 @@ const MAIN = [
 ].join("\n");
 const LINK = "절차는 [고용보험 안내](https://www.ei.go.kr/parental/leave)에서 볼 수 있습니다.";
 const SIGNS = { "세로줄": "|", "별표": "*", "대괄호": "[" };
+const HOST = "www.example.co.kr";
+const ADDRESS = `https://${HOST}/refund/apply`;
+const WRITTEN = {
+  "그냥 쓴 주소": `신청은 ${ADDRESS} 에서 합니다.`,
+  "www로 시작하는 주소": `신청은 ${HOST}/refund/apply 에서 합니다.`,
+  "대괄호 링크": `신청은 [환불 신청](${ADDRESS}) 에서 합니다.`,
+  "꺾쇠 주소": `신청은 <${ADDRESS}> 에서 합니다.`,
+  "주소를 뒤에 적은 링크": `신청은 [환불 신청][r] 에서 합니다.\n\n[r]: ${ADDRESS}\n`,
+};
 
 function installed(name) {
   const folder = readdirSync(STORE).find((entry) => entry.startsWith(`${name}@`));
@@ -99,6 +112,25 @@ function count(source) {
   return counts;
 }
 
+function addresses(text) {
+  const page = new JSDOM(`<body>${html(text)}</body>`).window.document;
+  return [...page.querySelectorAll("a[href]")].map((link) => link.getAttribute("href"));
+}
+
+function countAddresses(source) {
+  const [whole, ...others] = addresses(source);
+  const right = whole !== undefined && others.length === 0 && new URL(whole).host === HOST;
+  const counts = { "다른 주소": 0, "그 가운데 다른 사이트": 0 };
+  for (let length = 1; length < source.length; length += 1) {
+    const wrong = addresses(source.slice(0, length)).filter((address) => address !== whole);
+    if (wrong.length > 0) counts["다른 주소"] += 1;
+    if (wrong.some((address) => new URL(address).host !== HOST)) {
+      counts["그 가운데 다른 사이트"] += 1;
+    }
+  }
+  return { right, counts };
+}
+
 const done = look(MAIN);
 const doneLink = look(LINK);
 const measured =
@@ -108,5 +140,12 @@ for (const [name, source] of [["기본 에이전트 모양의 답", MAIN], ["링
   const share = ((counts["하나라도"] / source.length) * 100).toFixed(0);
   console.log(`${name} ${source.length}자: ${JSON.stringify(counts)}, 덜 온 모양이 보인 앞부분 ${share}%`);
 }
+let linked = true;
+for (const [name, source] of Object.entries(WRITTEN)) {
+  const { right, counts } = countAddresses(source);
+  linked &&= right;
+  console.log(`${name} ${source.length}자: 누를 수 있는 링크의 주소 ${JSON.stringify(counts)}`);
+}
 console.log(measured ? "다 온 답은 표와 출처를 그리고 기호를 보이지 않았다" : "측정 아님: 다 온 답의 표지가 없다");
-process.exit(measured ? 0 : 1);
+console.log(linked ? "다 온 글은 바른 사이트로 가는 링크를 하나씩 그렸다" : "측정 아님: 다 온 글의 링크가 다르다");
+process.exit(measured && linked ? 0 : 1);
