@@ -36,10 +36,12 @@ import type { Mode, ThemeKey } from "@agent-os/ui";
 import {
   asksAgainOnTouch,
   DEFAULT_DENIAL,
+  endedForLogin,
   EXPIRED_LOGIN_LABEL,
   forgetLoggedOut,
   tokenIdentity,
   isSignedInAnswer,
+  MISSING_LOGIN_MARK,
   noticeGateProblem,
   phaseOf,
   screenOf,
@@ -290,6 +292,20 @@ export function ConnectedWidget({
       );
     }
   }, [lockedWithoutUrl]);
+
+  // 로그인 요구로 끝난 질문이 있는데 마지막 답이 로그인 확인 표시 없는 로그인한 사람의 토큰이면, 사이트 백엔드가 표시를 빠뜨린
+  // 것이라 console 에 남긴다. 안내의 모양과 상관없고 로그인 주소가 없어도 같다. 안내가 새로 서거나 마지막 답이 표시 없는
+  // 로그인한 사람의 토큰으로 바뀔 때 한 줄이고, 그런 토큰 답이 이어지는 동안에는 다시 남기지 않는다.
+  const identity = last === null ? null : tokenIdentity(last);
+  const unmarked = identity !== null && identity.signedIn && !identity.loginVerified;
+  const lastLoginEndedId =
+    conversation.exchanges.findLast((exchange) => endedForLogin(exchange.outcome))?.id ?? null;
+  const missingMarkFor = unmarked ? lastLoginEndedId : null;
+  useEffect(() => {
+    if (missingMarkFor !== null) {
+      console.error(MISSING_LOGIN_MARK);
+    }
+  }, [missingMarkFor]);
 
   const loginButton =
     resolved.loginUrl === null

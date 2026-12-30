@@ -27,6 +27,7 @@
 
 import type { EndUserItem } from "@agent-os/api-client";
 import { argsText } from "./approval";
+import { UNANSWERABLE_TITLE } from "./login";
 
 /** 실패 항목의 원인(ADR 0031). */
 export type FailureCause = NonNullable<Extract<EndUserItem, { type: "failed" }>["cause"]>;
@@ -66,6 +67,11 @@ export type Outcome =
   | { readonly kind: "error"; readonly offerNew: boolean }
   /** 다시 이으려 한 구독이 처리하지 못한 거절을 세 번 거듭 받아 멈췄다. 알림에는 "새 대화"만 있다. */
   | { readonly kind: "lost" };
+
+/** 로그인한 사람만 부르는 도구에 닿아 끝난 결말인가. 실패 알림 대신 안내가 선다. */
+export function endedForLogin(outcome: Outcome | null): boolean {
+  return outcome?.kind === "failed" && outcome.cause === "login_required";
+}
 
 /** 결정. 거부에만 사유가 있다. */
 export type Decision =
@@ -444,12 +450,12 @@ function applyItem(state: Conversation, id: number, item: EndUserItem): Conversa
         item.output,
       );
     }
-    case "failed":
-      return {
-        ...settle(state, { kind: "failed", cause: item.cause, runId: item.run_id }),
-        reattach: null,
-        errorStreak: 0,
-      };
+    case "failed": {
+      const outcome: Outcome = { kind: "failed", cause: item.cause, runId: item.run_id };
+      const next = { ...settle(state, outcome), reattach: null, errorStreak: 0 };
+      // 실패 알림은 `role="alert"` 로 스스로 읽히지만 로그인 요구의 안내는 live 영역이 아니라 여기서 제목을 한 번 읽는다.
+      return endedForLogin(outcome) ? announce(next, "note", UNANSWERABLE_TITLE) : next;
+    }
     case "unfinished":
       return {
         ...settle(state, { kind: "unfinished", runId: running.runId }),

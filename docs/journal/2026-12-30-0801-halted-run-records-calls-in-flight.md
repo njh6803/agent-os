@@ -39,6 +39,8 @@
 
 - 첫 커밋 시도는 pre-commit이 막았다. web 시험 4개(30~60초 제한 초과)와 `tests/test_evaluation_results_http.py`의 1개(60초 안에 시험용 서버의 포트가 열리지 않음)가 빨갰다. 그 web 파일 넷(150 passed)과 파이썬 파일(13 passed)을 따로 돌리니 통과했다. 부하에서만 난 것으로 어림하고 코드를 고치지 않은 채 다시 커밋했다.
 
+- 커밋 `e526860` 뒤 `origin/dev`(`885f2de`)를 합쳤다. 충돌 셋(대기열 항목 둘, 프로브 README)은 양쪽의 줄을 모두 살렸다. 이 브랜치의 회차는 뒤 번호로 밀었고, `/security-review` 앞에서 `origin/HEAD`를 손으로 세운 것을 21회차로 더했다. 합친 상태의 `pyright`와 `tests/core/test_run.py`(552 passed)가 통과했다.
+
 ## 규칙 문서의 카나리아
 
 `core.md`에 더한 문장의 물음을 새 명세 `.scratch/step-up-login/probes/canary/core_rule_halt_drain.toml`로 만들어 `tools/canary.py`로 돌렸다. 러너가 "통과 4 · 실패 0"을 찍었다(claude 2.1.358).
