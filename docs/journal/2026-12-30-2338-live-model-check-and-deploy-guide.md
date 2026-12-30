@@ -73,3 +73,20 @@
 - 단독 배포 e2e: 42 통과(실행, `2fcf2a52`). 이미지 여섯은 `git archive HEAD`의 사본에서, 각 `FROM` 뒤에 프록시 인증서를 `ARG`로 더한 임시 Dockerfile로 지었다(최종 이미지의 환경에는 남지 않는다). 저장소의 Dockerfile 그대로의 이미지는 아니다.
 - `llm_local`은 돌리지 않았다. 이 변경은 `tests/`, `web/apps/portal/e2e/`, 문서라 `docs/constitution/operations.md`의 병합 조건 범위에 들지 않는다.
 - `tools/release.py notes --number 0.1.0 --head HEAD`로 정식 판의 노트를 지어, 두 문장("아직 되지 않는다", "뒤의 판부터 됩니다")이 0건이고 portal-login-admin의 단락이 실린 것을 봤다(실행).
+
+## 회고에서 볼 것
+
+- 클라우드의 도커 빌드가 프록시 인증서를 믿지 않아, 이번에도 저장소 밖의 임시 Dockerfile로 이미지 여섯을 지었다(대기열 `standalone-e2e-cloud-build-needs-proxy-ca`). 이번에는 `ARG`로 더해 최종 이미지의 환경에 남지 않았다.
+- 화면 코드가 아니라 e2e 파일(`web/apps/portal/e2e/`)을 고쳤는데 디자인 시스템 웹 편집 확인 알림이 떴다. 화면을 고치지 않아 `/sync-design-system 확인`은 돌리지 않았다(대기열 `web-edit-hook-flags-server-code-again`과 같은 일로 본다).
+- 배포 안내에 3-3의 명령을 되풀이한 새 절이 안내 시험과 변이 표 원문을 깨 첫 커밋의 pre-commit(약 16분)이 한 번 헛돌았다. 셀프 리뷰 두 축은 이것을 내지 않았다.
+
+## 인계 (커밋 뒤)
+
+이 세션의 제목은 `feature/09-live-model-check-and-deploy-guide`다. 마감 커밋 뒤에 세션 컨텍스트가 인계 문턱을 넘었다는 계기를 받아 넘긴다(계기 문장의 값 609,290 토큰).
+
+- 한 것: 커밋 `2fcf2a52`(시험과 배포 안내)와 `bc434333`(티켓 done, 끝 줄, 기능 단락), 그리고 이 일지의 커밋을 푸시했다. 검증은 위 "검사"에 있다.
+- 남은 단계: PR 열기(base `dev`, `.github/PULL_REQUEST_TEMPLATE.md`), `next-session` `merge.md` 2(봇 회차), 일지의 회고와 "다음", 병합, 뒷정리, 다음 작업 정하기.
+- PR 본문에 적을 것: 위 "헌법의 설명"의 제안은 사용자 승인이 필요해 이 PR에 없다. 이미지는 저장소의 Dockerfile 그대로가 아니다. 계약은 바뀌지 않는다.
+- 병합은 사용자에게 먼저 묻는다.
+- 답을 기다리는 질문은 없다. 사용자의 PC에는 붙어 있지 않았다. 새 세션이 이어서 쓸 스크래치패드 파일은 없다(이미지 짓기와 사설 인증 기관 확인의 스크립트는 다시 돌릴 일이 없다).
+
