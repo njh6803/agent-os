@@ -240,3 +240,13 @@ docs/journal/2026-12-30-0526-pre-approved-tools.md 의 "계정 전환 인계" �
   - 명세 축이 짚은 것: `-m llm` 통과는 #839를 합치기 전의 `d10afe8`에서 낸 것이라, 합친 코드에서는 다시 돌려야 한다.
 - 병합 커밋의 첫 시도는 pre-commit에서 pytest가 1개 실패(11355개 통과), web-verify가 8개 실패(5579개 통과)였다(러너의 출력). web의 8개는 30초나 60초 시간 초과였고 파이썬의 1개는 `tests/channel/http/test_end_user.py`의 동시 실행 시험이었다. 그 파일들만 다시 돌리자 web 280개와 파이썬 92개가 모두 통과했다. 그때 `uptime`의 15분 평균 부하는 4코어에 9.37이었다. 부하에서 난 시간 초과로 보고(어림) 코드를 고치지 않고 다시 커밋했다.
 - 사용자가 "직접 PC 연결에서 로컬 시험해"라고 해, 이 세션이 PC의 `verify-09` 워크트리(`d10afe8`)에서 `tools/llm_local.py run --yes`를 별도 프로세스로 띄웠다. 결과는 아래에 적는다.
+
+## 로컬 모델 시험 (커밋 `d10afe8`)
+
+`tools/llm_local.py run --yes`가 종료 코드 0으로 끝났다. 아래는 그 명령의 출력(기록 묶음)에서 옮겼고, PR #835의 코멘트에도 기록을 올렸다. 찍힌 회차 파일은 PC의 `verify/09-pre-approved-tools` 상태 폴더의 `round-0001`이라, 그 폴더에서는 첫 회차다. 시험한 커밋과 병합 커밋 `ff5db7c` 사이에는 병합 조건 범위의 경로에 차이가 없어 이 기록은 유효하다(`git diff --name-only`로 병합 작업 트리에서 봤다).
+
+- 시험한 커밋: `d10afe89c025a849371b938cff406ccc755027fc`
+- 모델: `GotoAI-Inc/gemma-4-26B-A4B-it-W4A16`, `openai/gpt-oss-20b`
+- 서빙 엔진과 GPU: vLLM 0.33.0(이미지 `vllm/vllm-openai:v0.33.0`), A40, shared(파드 1). `pods` 후보 셋은 재고 부족 오류가 나서 넷째 후보에서 돌았다.
+- 서버 옵션: `--enable-auto-tool-choice`, 도구 호출 파서 `gemma4`와 `openai`, `--gpu-memory-utilization 0.45`, `--kv-cache-memory=4294967296`. gemma에는 `--max-model-len 32768`과 `--revision fdb4e380603cf157783227bd790bfbe921b64610`이 더 붙었다.
+- 통과 4, 토큰 입력 6,191·출력 106(모델 호출 4건, 트레이스 2개), 걸린 시간 378초, 시간당 $0.59(단가 표의 날짜 2026-11-13), Terraform 출력에서 가린 것 있음.
