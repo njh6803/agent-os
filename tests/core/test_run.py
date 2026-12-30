@@ -9803,6 +9803,88 @@ async def test_신호와_함께_담긴_Exception_아닌_실패는_삼키지_않�
     assert raised.group_contains(_Fatal)
 
 
+class SlowSendConnection(FakeConnection):
+    """`send` 가 시작을 알리고 풀어 줄 때까지 끝나지 않는 연결."""
+
+    def __init__(self) -> None:
+        super().__init__({"add": "4", "send": "sent"}, {})
+        self.started = anyio.Event()
+        self.release = anyio.Event()
+
+    async def call(self, name: str, args: Mapping[str, Json]) -> ToolResult:
+        if name == "send":
+            self.started.set()
+            with anyio.fail_after(PACED):
+                await self.release.wait()
+        return await super().call(name, args)
+
+
+class LoopBesideHaltingAgent:
+    """모델 루프가 도구의 답을 기다리는 동안 곁의 `add` 가 게이트에서 끊기는 에이전트. 신호를 삼키고
+    루프를 마저 기다린다."""
+
+    def __init__(self, connection: SlowSendConnection) -> None:
+        self._connection = connection
+
+    async def run(self, request: str, ctx: AgentContext) -> AsyncIterator[Event]:
+        loop = asyncio.create_task(ctx.llm(request))
+        with anyio.fail_after(PACED):
+            await self._connection.started.wait()
+        with suppress(BaseException):
+            await ctx.tool("add", a=2, b=2)
+        self._connection.release.set()
+        with suppress(BaseException):
+            await loop
+        yield RunFinished(run_id=ctx.run_id, ts=ctx.now(), output="unreachable")
+
+
+@pytest.mark.parametrize("halt", list(_HALTS))
+async def test_함께_돌던_모델_루프는_실행이_끊긴_뒤_모델을_다시_부르지_않는다(
+    trace: FakeTrace, clock: FakeClock, halt: str
+) -> None:
+    login, ask, expected = _HALTS[halt]
+    tools = FakeTools()
+    connection = SlowSendConnection()
+    tools.connection = connection
+    agent = LoopBesideHaltingAgent(connection)
+    model = ToolAwareFakeModel(messages=iter([_tool_request("send"), _reply("unreachable")]))
+
+    events = await _run(
+        agent, model, trace, clock, tools=tools, plugins=_locked(agent, ask=ask), login=login
+    )
+
+    assert model.calls == 1, [e.type for e in events]
+    assert expected[-1] in [e.type for e in events]
+    assert not any(isinstance(e, RunFinished) for e in events)
+
+
+class GatheringBesideLockedAgent:
+    """도구 셋을 함께 부른다. `echo` 는 게이트를 지난 뒤 앞선 `send` 의 기록이 흘러가기를 기다리고,
+    그 사이에 `add` 가 게이트에서 끊긴다."""
+
+    async def run(self, request: str, ctx: AgentContext) -> AsyncIterator[Event]:
+        with suppress(BaseException):
+            await asyncio.gather(ctx.tool("send"), ctx.tool("echo"), ctx.tool("add", a=2, b=2))
+        yield RunFinished(run_id=ctx.run_id, ts=ctx.now(), output="unreachable")
+
+
+@pytest.mark.parametrize("halt", list(_HALTS))
+async def test_게이트를_지났어도_아직_부르지_않은_도구는_끊긴_뒤에_부르지_않는다(
+    trace: FakeTrace, clock: FakeClock, halt: str
+) -> None:
+    login, ask, expected = _HALTS[halt]
+    tools = FakeTools({"add": "4", "send": "sent", "echo": "echoed"})
+    agent = GatheringBesideLockedAgent()
+    model = GenericFakeChatModel(messages=iter([]))
+
+    events = await _run(
+        agent, model, trace, clock, tools=tools, plugins=_locked(agent, ask=ask), login=login
+    )
+
+    assert _called(tools) == ["send"], [e.type for e in events]
+    assert expected[-1] in [e.type for e in events]
+
+
 class CleanupCallsLockedAgent:
     """런타임만 내는 이벤트를 내 실패가 정해진 뒤, 뒷정리에서 로그인 요구가 걸린 도구를 부른다."""
 

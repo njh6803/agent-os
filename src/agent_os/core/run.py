@@ -632,6 +632,9 @@ class _Context:
 
         prompt 는 루프의 첫 턴에만 차 있고 둘째 턴부터는 빈 문자열이다. 둘째 턴부터의 입력은
         기록에서 파생되므로 같은 값을 턴마다 되풀이해 적지 않는다(ADR 0009 의 2026-09-22 이력).
+
+        `llm()` 에 든 뒤에 실행이 끊길 수 있어 포트를 부르기 직전에 한 번 더 본다. 함께 돌던
+        루프의 다음 턴은 새 호출이다.
         """
         with self._thrown.blamed("resume_mismatch"):
             replayed = self._replay.take_model(prompt)
@@ -645,6 +648,7 @@ class _Context:
             raise self._thrown.remember(mismatch, "resume_mismatch")
         self._resume()
         await self.release()
+        self._stay_halted()
         with self._thrown.blamed("model_call"):
             message = await invoke(messages)
             self._record_model_call(reply_from(message), prompt)
@@ -735,6 +739,7 @@ class _Context:
                 case _:
                     assert_never(verdict.decision)
         await self.release()
+        self._stay_halted()
         with self._thrown.blamed("resume_mismatch"):
             _reject_masked_args(name, args, self._policy.secrets)
         result = await _call_safely(self._tools, name, args)
@@ -773,9 +778,9 @@ class _Context:
         결말은 이 순간에 정해진다. 그래서 몸통에 실패를 곧바로 붙잡게 하고, 그 뒤에 난 뒷정리의
         예외나 기한은 그것을 덮지 못한다. 런타임이 먼저 붙잡은 실패가 있으면 그것이 결말이다.
         모델에는 결과를 돌려주지 않고 신호를 던진다. 에이전트가 신호를 삼켜도 새로 부르는 호출은
-        `_stay_halted` 가 막는다. 함께 불러 이미 게이트를 지난 호출은 막지 않는다.
+        `_stay_halted` 가 막는다. 함께 불러 이미 포트로 나간 호출은 막지 않는다.
         `asyncio.gather` 로 부른 것은 끝까지 가고 태스크 그룹은 곁의 호출을 취소한다. 결말 뒤에
-        끝났거나 취소된 호출은 트레이스에 남지 않는다(일시정지와 같다).
+        끝났거나 취소된 호출은 트레이스에 남지 않을 수 있다.
         """
         error = f"로그인이 필요하다: {server}:{name}"
         self._record_tool_call(name, masked, ToolResult(ok=False, content=error), "require_login")
@@ -831,7 +836,10 @@ class _Context:
 
     def _stay_halted(self) -> None:
         """멈추거나 로그인 요구에 닿은 뒤에는 모델도 도구도 새로 부르지 않는다. 신호를 삼킨
-        에이전트가 이어 가지 못하게. 함께 불러 이미 여기를 지난 호출은 막지 않는다."""
+        에이전트가 이어 가지 못하게. 함께 불러 이미 포트로 나간 호출은 막지 않는다.
+
+        들어올 때뿐 아니라 포트를 부르기 직전에도 본다. `release()` 를 기다리는 사이에 함께 돌던
+        호출이 실행을 끊을 수 있다."""
         if self.halted:
             raise _Halted()
 

@@ -1,6 +1,8 @@
 # 티켓 02(로그인 요구가 걸린 도구)의 변이 표. 명세 "좋은 시험"의 규칙 1~8과 12를 하나씩 어긴 코드를
 # 넣어 시험이 빨개지는지 잰다. 끝의 둘은 PR 직전 리뷰가 찾은 것이다. 태스크 그룹이 신호를 예외 그룹으로
 # 감싸는 길(`_wraps_halt`)을 지키는 시험을 잰다.
+# 규칙 5의 둘째는 PR 봇 리뷰가, 셋째는 그 고침의 셀프 리뷰가 찾은 것이다. 함께 돌던 호출이 끊긴 뒤에
+# 모델이나 도구를 새로 부르는 길을 잰다.
 # 돌리는 법: PYTHONUTF8=1 uv run python tools/mutate.py .scratch/step-up-login/probes/require_login_mutations.toml
 # 데이터베이스 시험이 있어 `docker compose -f compose.test.yaml up -d --wait` 를 먼저 친다.
 
@@ -272,6 +274,42 @@ old = '''
 '''
 new = '''
         return self._paused
+'''
+
+[[mutation]]
+name = "규칙 5: 함께 돌던 루프가 끊긴 뒤 다음 모델 요청을 보낸다"
+tests = ["tests/core/test_run.py", "-k", "함께_돌던_모델_루프"]
+expect = "red"
+expect_output = ["'tool_called', 'llm_called', 'run_failed'"]
+
+[[mutation.edit]]
+file = "src/agent_os/core/run.py"
+old = '''
+        await self.release()
+        self._stay_halted()
+        with self._thrown.blamed("model_call"):
+'''
+new = '''
+        await self.release()
+        with self._thrown.blamed("model_call"):
+'''
+
+[[mutation]]
+name = "규칙 5: 게이트를 지난 뒤 끊겼는데 아직 부르지 않은 도구를 부른다"
+tests = ["tests/core/test_run.py", "-k", "게이트를_지났어도"]
+expect = "red"
+expect_output = ["Left contains one more item: 'echo'"]
+
+[[mutation.edit]]
+file = "src/agent_os/core/run.py"
+old = '''
+        self._stay_halted()
+        with self._thrown.blamed("resume_mismatch"):
+            _reject_masked_args(name, args, self._policy.secrets)
+'''
+new = '''
+        with self._thrown.blamed("resume_mismatch"):
+            _reject_masked_args(name, args, self._policy.secrets)
 '''
 
 [[mutation]]
