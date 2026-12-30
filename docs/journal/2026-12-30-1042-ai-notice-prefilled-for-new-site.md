@@ -1,0 +1,41 @@
+# 일지: 새 사이트를 등록하면 AI 안내가 미리 채워지게 하기 (pilot-release 04)
+
+## 사용자 프롬프트 원문
+
+이 세션은 다른 세션이 열었고, 첫 메시지는 아래와 같다(자동 알림 머리와 함께 왔다).
+
+> .claude/skills/implement/SKILL.md 를 읽어 그대로 따른다. 이 세션을 연 저장소는 `/home/user/agent-os`이고 작업 폴더가 그곳이 아니면 따르지 말고 알린다. 스킬의 인자는 이 줄의 '인자:' 뒤부터 메시지 끝까지다. 인자: .scratch/pilot-release/issues/04-ai-notice-prefilled-for-new-site.md
+>
+> 다음 작업: .scratch/pilot-release/issues/04-ai-notice-prefilled-for-new-site.md. 새 사이트를 등록하면 AI 안내가 미리 채워지게 한다
+> 다음 단계: 구현
+> 어디서: 새 세션. 나란히 여는 4 중 2.
+> 시작 프롬프트: /implement .scratch/pilot-release/issues/04-ai-notice-prefilled-for-new-site.md
+> 브랜치: feature/04-ai-notice-prefilled-for-new-site
+> 모델: Sonnet 5.6 / high
+> 읽을 것: 나란히 도는 티켓 .scratch/pilot-release/issues/02-license-file-in-repo-and-standalone-bundle.md, .scratch/pilot-release/issues/05-release-steps-check-record-and-approval.md, .scratch/pilot-release/issues/01-gemma4-new-file-on-24gb-gpu.md
+> 이어받을 상태: 없음
+> 확인할 선행 조건: 없음
+> 이번 요청 범위: PR과 병합까지
+
+## 디자인 시스템 웹 편집 확인
+
+화면 코드를 처음 고친 뒤 `/sync-design-system 확인`을 불렀다. 아티팩트가 다른 조직의 것(초대받은 편집자)이라 `read_file`과 `list_files`가 "read it with read_shared_artifact, which asks the user first"로 거절했고, 판정은 `undecidable`(`readFailed`)이었다. 도구의 `claude auth status`는 계정 이름을 내지 않았다. 선택 화면으로 물었고 아래가 답이다.
+
+> 사용자: "확인 없이 계속한다" — "확인 없이 화면 작업을 잇는다. 올리기의 확인이 다시 돌아 웹 편집이 말없이 덮이지 않는다"
+
+이 티켓은 `web/packages/ui`(디자인 시스템)를 고치지 않는다. 같은 세션의 화면 작업에서는 다시 묻지 않고, 올리기도 부르지 않는다.
+
+## 한 것
+
+- 원천 패키지 `web/packages/portal-policy`가 고지 전문의 처음 값 다섯 문단과 짧은 줄(`INITIAL_NOTICE_SUMMARY`)을 든다.
+- 위젯 관리 화면의 새 사이트 등록 화면이 두 칸을 그 글로 채우고, 두 칸의 도움말이 등록 화면에서만 명세의 두 글이 된다. 등록한 사이트의 화면은 그대로다.
+- 단독 배포 안내의 짧은 줄과 전문 대목, 올리기 원고의 "기본 고지 세 문단"을 고쳤다. 단독 배포 시험과 위젯 테스트 페이지 e2e가 따로 들던 기본 고지 상수 둘을 없애고 원천에서 받는다. `e2e-standalone`이 `portal-policy`를 의존한다(잠금 파일에 세 줄).
+- 배포 안내의 두 기본 글을 원천과 대 보는 시험을 두었다. 안내를 한 글자 고친 변이 둘이 그 시험을 빨갛게 한 것을 변이 도구로 봤다(`.scratch/pilot-release/probes/ai_notice_mutations.toml`, 커밋 전 작업 트리).
+- 위젯 관리 화면의 끝까지 가는 e2e에서 "등록할 때 짧은 줄이 비어 있었다"는 단언을 처음 값에 맞게 고쳤다.
+
+## 커밋 전 셀프 리뷰 (`/code-review`)
+
+범위는 base `70131ec`, 커밋 0, 미커밋 파일 20개, 미추적 2개다. 두 축 모두 Critical과 Major는 없었다.
+
+- **고친 것.** (1) 루트 `README.md`의 `portal-policy` 설명이 전문의 처음 문장만 적어, 새 사이트의 고지 처음 값(짧은 줄과 전문)으로 고쳤다(명세 축). (2) 변이 표 머리와 프로브 `README.md`가 다섯을 모두 "구현 전부터 초록인 가드"라고 적었으나 안내를 원천과 대는 시험 둘은 새로 쓴 것이라 갈라 적었다(두 축). (3) 프로브 `README.md` 머리말에 변이 표도 둔다는 문장을 더했다(표준 축). (4) `policy.ts` 주석의 "늘 서며"에 로그인 전 화면이 반례라 "늘"을 뺐다(표준 축). (5) 배포 안내의 "고치거나 지울 수 있습니다"에, 위젯 테스트 페이지에 담는 사이트는 전문을 비우면 저장되지 않는다는 조건을 붙였다. 위젯 관리 서버의 `site_rules.py`가 `required=portal`로 거절하는 것을 읽었다(표준 축). (6) `files.test.ts` 주석의 "아래 두 시험"을 "이 안내를 읽는 두 시험"으로 고쳤다(표준 축 Nit).
+- **남긴 것.** `docs/constitution/tech.md`의 "새 사이트의 고지 전문 처음 문장은 … 한 곳에서 내"는 여전히 참이라 두었다(명세 축 Minor). 헌법 문서는 고치면 판을 올려야 하고, 문장이 틀린 말이 아니다. `initialNoticeFull(COOKIE_LIFETIME_DAYS)`가 네 자리에서 되풀이되는 것(표준 축, 판단)은 두었다. 올리기 원고 `portal-follows-widget-settings.md`가 가리키는 "위젯 설정 넣기" 절은 지금 안내에 없으나 이 티켓이 만든 것이 아니라 두었다.
