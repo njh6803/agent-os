@@ -53,3 +53,20 @@ Critical·Major·Minor는 없고 Nit 둘이다.
 
 - 첫 커밋 `a3b763a`의 pre-commit은 모두 통과했다(pytest 1061.0s, web-verify 453.5s).
 - dev를 합친 트리에서 `uv run python tools/run_checks.py`가 종료 0이었다(pytest 1055.4s, web-verify 459.9s). `uv run ruff check .`와 `uv run ruff format --check .`도 통과했고 `tools/sibling_overlap.py`는 번호 겹침이 없다고 냈다. PR #850이 `deploy/standalone/README.md`를 함께 고친다.
+- 단독 배포 e2e(실제 모델 시험 포함)는 `be38a71`에서 42개 통과, 1개 건너뜀이었다. 건너뛴 것은 `deployment.e2e.ts`의 "네트워크 없는 MCP 실행" 사례이고, 실제 모델 모드에서는 `calc.llm.ts`가 같은 길을 지난다고 그 시험이 적는다. 명령은 `AGENT_OS_STANDALONE_LLM=1 ANTHROPIC_API_KEY="$AGENT_OS_ANTHROPIC_KEY" pnpm -C web/packages/e2e-standalone exec playwright test`이고 `calc.llm.ts`의 사례 하나도 통과했다.
+- 첫 실행은 이미지 안의 `uv sync`가 `invalid peer certificate: UnknownIssuer`로 실패했다(대기열 `standalone-e2e-cloud-build-needs-proxy-ca`와 `cloud-docker-build-lacks-proxy-cert`에 있는 일이 한 번 더 났다). 둘째 실행은 `PATH` 앞에 스크래치패드의 `docker` 앞단을 두어 `build`일 때만 각 `FROM` 뒤에 프록시 인증서를 더한 임시 Dockerfile로 지었다. 저장소의 Dockerfile은 고치지 않았다. 그래서 이 통과는 커밋한 Dockerfile 그대로의 이미지가 아니라 인증서를 더한 이미지의 것이다.
+
+## 회고
+
+후보 셋을 냈다. 승인 1, 기각 2, 넘김 0이다.
+
+- **승인.** 클라우드 컨테이너에서 단독 배포 e2e의 이미지 짓기가 프록시 인증서를 몰라 실패했다. 사건은 위 "검사" 절의 첫 실행이다. 같은 일을 든 열린 항목 둘 가운데 `standalone-e2e-cloud-build-needs-proxy-ca`에서 회차를 센다. 일지 2026-12-29-1820, 2026-12-29-2234, 2026-12-29-2131과 이 세션을 합쳐 4회차다. 2131의 한 번은 두 항목의 회차에 없었다. 다섯 번째가 아니고 손상이 없어 이 PR에서는 반영하지 않는다.
+- **기각.** 새 세션을 열 수 없는 세션(깊이 한도)에서도 `커밋 뒤` 인계 계기가 두 번 왔다. `handoff.md`의 "인계하지 않는 때"가 그 자리에서 이미 가른다.
+- **기각.** pre-commit과 전체 검사가 백그라운드에서 도는 동안 Stop 훅이 커밋과 푸시를 거듭 요구했다. 그 훅은 이 저장소의 것이 아니라 세션 환경의 것이고, 잘못한 동작은 없었다.
+
+## 다음
+
+- 이 PR이 병합되면 티켓 03(이미지에 라이선스 글을 넣는다)이 열린다. 03은 `LICENSE`를 이미지 여섯에 넣고, 단독 배포 안내 2절의 `LICENSE` 줄에 남의 라이선스 글의 자리를 이어 적는다.
+- 나란히 연 티켓은 01, 04, 05다. PR #850이 `deploy/standalone/README.md`를 함께 고치므로 늦게 병합하는 쪽에서 글자 충돌이 날 수 있다.
+- 09는 통합 배포의 `deploy/reference/LICENSE` 사본을 만들고 `tests/tools/test_license_files.py`의 `COPIES`에 더한다.
+- `docs/agents/`의 문서에 원본 저장소(`mattpocock/skills`)의 MIT 고지가 닿는지는 따로 판단할 일로 남았다(위 "셀프 리뷰" 절). 제안 카드가 앱에 뜨는지는 보지 못했다.
