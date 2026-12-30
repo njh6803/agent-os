@@ -219,3 +219,11 @@ docs/journal/2026-12-30-0526-pre-approved-tools.md 의 "계정 전환 인계" �
 - `tools/wait_ci.py`가 헤드 `687a715`에서 `끝: 충돌`로 끝났다. 그 헤드를 푸시한 뒤 #842가 `dev`에 병합됐다.
 - `origin/dev`(`4c641d9`)를 합쳤다. 충돌은 회고 대기열 두 항목의 회차 줄이었다. 양쪽을 모두 남기고 이 브랜치의 회차를 뒤 번호로 옮겼다. `cloud-session-clone-has-no-origin-head`는 16에서 17회차로, `skills-call-gh-pr-blocked-in-cloud`는 7에서 10회차로 옮겼다. 위 "회고" 절의 번호는 그때의 값이다.
 - 셀프 리뷰(base `687a715`, 손으로 푼 두 파일과 이 절): 명세가 없어 표준 축만 돌렸고 지적이 없었다.
+
+## 실제 모델 시험 (커밋 `d10afe8`)
+
+사용자가 선택지 "PC 연결해서 돌리기"를 골라 사용자의 PC에 붙었고(폴더 `C:\project`, 저장소는 `C:\project\agent`), 커밋과 바뀌는 파일 목록을 보인 뒤 "펼치고 llm 시험 돌리기" 답을 받았다. `.claude/worktrees/verify-09`에 브랜치 `verify/09-pre-approved-tools`로 `d10afe8`을 펼쳤다. 시험용 PostgreSQL 컨테이너는 이미 떠 있었다.
+
+- `uv run --env-file ../../../.env pytest -m llm -q`: 25 passed, 11337 deselected, 464.30초(pytest의 출력). LLM 토큰 합계 276,953(입력 270,879, 출력 6,074), 트레이스 34개, 모델 호출 66건, 트레이스를 남기지 않은 LLM 테스트 2개는 세지 못했다(같은 출력).
+- 로컬 모델 시험은 `--yes` 없이만 쳤다(종료 코드 4, 비용만 출력). 어림 30분에 $0.27~$0.59, 최악 90분에 $0.81~$1.77이었다(도구의 출력). 단가는 도구에 적힌 표의 값이고, 2026-11-13에 Runpod 가격 페이지를 WebFetch로 받은 웹 요약에서 읽었으며 원문과 대조하지 않았다(`tools/llm_local.py`의 독스트링). 비용은 사용자에게 보였고, `--yes`를 붙인 실행은 아직 하지 않았다. PC에서는 백그라운드 실행이 안 되고 도구 호출 한 번이 최대 10분이라(연결 정보와 도구 설명을 읽었다) 그 실행은 사용자가 PC의 PowerShell에서 치기로 안내했다.
+- PowerShell에서 `--env-file ..\..\..\.env`는 ``No environment file found at: `.......env` ``로 종료 코드 2였고, `--env-file ../../../.env`는 비용 출력까지 갔다(둘 다 그 명령의 출력).
