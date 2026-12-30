@@ -77,3 +77,16 @@
 - pytest 3 실패(11306 통과). 새 경로와 새 스키마를 `tests/channel/http/test_router.py`의 기대 목록 둘과 `tests/test_operator_accounts_on_runs.py`의 권한 표에 넣지 않았다. 내가 고른 시험 묶음에 `tests/channel`과 그 파일이 없어 미리 못 봤다.
 - 변이 원문 확인 실패: `_locked`를 `locked_evaluation`으로 바꿔 `stop_resume_retry_mutations.toml`의 변이 셋이 원문을 잃었다. 고치고 그 표를 다시 돌려 25 모두 기대대로였다.
 - web-verify 4 실패(5583 통과): 스토리 시험 둘의 60초 초과, 띠 숫자의 초 타이밍, 백업 화면의 글 찾기. 이 브랜치는 web의 화면 코드를 고치지 않았고, 그 파일 넷의 이름으로 `vitest run`을 따로 돌리자 101 통과였다. 전체 시험과 카나리아 세션이 함께 돌던 부하 탓으로 어림한다.
+
+## 커밋 뒤와 인계
+
+- 둘째 커밋 시도가 pre-commit 전체를 지나 `1e780fc2`가 됐고 `origin/feature/11-human-verdict-routes`에 푸시했다(`git push` 출력). PR은 아직 없다.
+- 커밋 뒤 훅이 컨텍스트 문턱 초과로 인계를 요구했다(`next-session` `handoff.md`, 경계 `커밋 뒤`). 이 세션의 지금 제목은 `feature/11-human-verdict-routes`다.
+- 사용자가 답하지 않은 질문은 없다. 사람이 친 메시지는 없었다. 사용자의 PC에는 붙지 않았다. 이어 쓸 스크래치패드 파일은 없다.
+- 병합은 사용자에게 먼저 묻는다.
+
+남은 단계:
+
+1. 티켓 11의 수용 기준을 표시하고 `Status:`를 done으로 바꾼 뒤 `uv run python tools/plan_table.py`를 돌려 커밋한다. 마지막 칸(검증 명령)은 `-m llm`과 로컬 모델 시험을 못 돌렸으므로 비워 두고 티켓에 까닭을 적는다(앞 티켓 10의 모양).
+2. PR 직전 리뷰(`docs/constitution/operations.md` 리뷰 파이프라인 2)를 아직 돌리지 않았다. 반영하며 새로 쓴 문장은 위 "밀 주장"에 있다.
+3. base `dev`의 PR을 만들고, 감시할지 사용자에게 묻고, 봇 회차를 돈다.
