@@ -264,4 +264,37 @@ docs/journal/2026-12-30-0526-pre-approved-tools.md 의 "계정 전환 인계" �
 ## #837, #845, #846과 합치기
 
 - 병합 커밋 `f913431` 뒤 `dev`가 3커밋 앞서 다시 합쳤다. 충돌은 회고 대기열 세 항목의 회차 줄이었고, `dev`의 줄 뒤에 이 브랜치의 회차를 옮겼다(20, 5, 14회차). 셀프 리뷰(서브에이전트, 그 세 줄)는 지적이 없었다. 병합 조건 범위의 경로는 바뀌지 않았다(`git diff --name-only HEAD...origin/dev`).
-- 첫 커밋 시도는 web-verify의 1개가 실패, 5601개 통과였다(`BackupsPage.test.tsx`, 러너의 출력). 그 파일만 다시 돌려 25개가 통과했다. 이 브랜치는 `origin/dev`에 대해 `web/apps/admin`을 바꾸지 않았다. 부하에서 난 것으로 보고(어림) 다시 커밋했다.
+- 첫 커밋 시도는 web-verify의 1개가 실패, 5601개 통과였다(`BackupsPage.test.tsx`, 러너의 출력). 그 파일만 다시 돌려 25개가 통과했다. 이어서 시도한 커밋에서는 `apps/widget/components/pages/WidgetFailures.test.tsx`의 초 단위 시험 1개가 실패했고(5601개 통과, 러너의 출력) 그 파일만 다시 돌리지는 않았다. 뒤에 `pnpm -C web verify`를 혼자 돌려 전부 통과했다. 이 브랜치는 `origin/dev`에 대해 `web/apps/admin`을 바꾸지 않았다. 부하에서 난 것으로 보고(어림) 다시 커밋했다.
+
+## 마지막 실제 모델 시험 (커밋 `c952297`)
+
+#830을 합쳐 `d10afe8`의 기록이 무효가 되어 다시 돌렸다. PC의 `verify-09` 워크트리를 `git merge --ff-only`로 `c95229709e442ea27c70fd611945dc84e4d41c73`에 옮겼고, 옮기기 전에 그 커밋 id와 바뀌는 파일 목록, 로컬 모델 시험의 예상 비용(30분 기준 $0.27~$0.59, 최악 $1.77. 도구가 `--yes` 없이 찍었던 값)을 사용자에게 보인 뒤 "두 시험 모두 돌리기" 답을 받았다. PR #835의 코멘트에도 기록을 올렸다.
+
+- `-m llm`: 25 passed, 11429 deselected, 440.78초. LLM 토큰 합계 302,671(입력 296,536, 출력 6,135), 트레이스 34개, 모델 호출 69건, 트레이스를 남기지 않은 LLM 테스트 2개는 세지 못했다(그 명령의 출력).
+- 로컬 모델 시험(`tools/llm_local.py run --yes`): 종료 코드 0, 통과 4, 시험한 커밋 `c95229709e442ea27c70fd611945dc84e4d41c73`. 모델 `GotoAI-Inc/gemma-4-26B-A4B-it-W4A16`, `openai/gpt-oss-20b`, vLLM 0.33.0(이미지 `vllm/vllm-openai:v0.33.0`), A40 shared(파드 1), 서버 옵션은 `d10afe8` 절과 같다. 토큰 입력 6,191·출력 106(모델 호출 4건, 트레이스 2개), 걸린 시간 387.7초, 시간당 $0.59(단가 표의 날짜 2026-11-13), Terraform 출력에서 가린 것 있음. `pods` 후보 셋은 재고 부족 오류가 나서 넷째 후보에서 돌았다. 무효 회차는 이 회차에 없었다.
+- 시험 뒤 `dev`의 #852(문서)를 합쳤다(`67a1370`). 병합 조건 범위의 경로는 바뀌지 않았다(`git diff --name-only`).
+- 뺐던 web 검사(`SKIP=web-verify`로 커밋한 `8b98208`): `pnpm -C web verify`를 혼자 돌려 299개 파일, 5602개 시험이 통과했고 종료 0이었다. CI는 `c952297`에서 모두 통과했고 claude-review는 지적이 없었다. CodeRabbit은 시간당 한도라 리뷰하지 않았다.
+
+## 회고 (이은 세션의 병합 전)
+
+낸 후보 7, 승인 3(모두 열린 항목의 회차), 넘김 0, 기각 4. 만료할 항목은 없었다(`tools/queue_open_rows.py`의 출력). 이 세션에서 반영한 것은 없다.
+
+승인(회차로 센다):
+
+- #830 합치기의 첫 커밋에서 변이 표 검사가 web-verify와 pytest가 다 돈 뒤에야 빨갰다 → `precommit-cheap-checks-after-slow` 17회차.
+- `dev`를 합칠 때마다 대기열 승인 줄이 충돌해 병합과 커밋을 되풀이했다 → `queue-approval-line-conflict-again` 13회차.
+- 푸시 직후의 `@coderabbitai review`가 건너뜀 체크 런보다 일러 `wait_ci.py`가 요청이 없다고 끝났다 → `wait-ci-request-comment-before-skip-check-run` 3회차.
+
+기각:
+
+- 부하에서 난 시간 시험 실패(web 8개, widget-admin 1개, `BackupsPage` 1개, `WidgetFailures` 1개, 채널 동시 실행 1개): 닫힌 대기열 306이 이 종류는 일지에만 적는다고 정했다.
+- PC에 붙은 세션에서 `send_later`와 PowerShell의 일부 명령이 거절됐다: 앱의 막음이 거절하며 까닭을 알렸다.
+- `require_login` 줄의 도구가 목록에 없던 빈틈: 셀프 리뷰가 잡았다.
+- `dev`가 시험 범위를 바꿔 로컬 모델 시험을 다시 돌렸다: 유효함 규칙이 잡았다.
+
+## 다음 (병합 전)
+
+- PR #835의 병합을 사용자에게 묻는다. 병합 조건인 `-m llm`과 로컬 모델 시험은 `c952297`에서 통과했다. 그 뒤 `dev`를 더 합치면 범위 경로가 바뀌었는지 `git diff --name-only c952297 HEAD`로 본다.
+- 병합한 뒤 `tools/llm_local.py sweep`을 치고, PC의 `verify-09` 워크트리와 `verify/09-pre-approved-tools` 브랜치를 지운다(사용자의 PC라 지우기 전에 알린다). 이 일을 맡긴 세션에 한 줄을 보낸다.
+- 이 절을 실은 커밋을 푸시한 뒤 새 헤드의 CI를 확인하고 나서 병합을 묻는다.
+- #840의 낡은 글 둘은 위 "## 다음" 절에 있는 그대로다.
