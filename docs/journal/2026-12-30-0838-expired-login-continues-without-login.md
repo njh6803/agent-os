@@ -47,6 +47,18 @@
 - 판단 항목: playwright 변이 표지 `Received: 1`이 너무 넓다(로케이터와 기대 줄을 더해 그 둘만 다시 돌렸다). e2e의 ID 토큰 수명 20초는 로그인부터 첫 질문까지 그 안이어야 해 느린 CI에서 흔들릴 수 있다. 흔들리면 빨강 쪽이라 남겨 두었다.
 - PR 직전 리뷰에 밀 주장: `serve.ts`의 "본문을 쓰는 끝점은 토큰 끝점과 위젯 관리 서버가 부르는 안쪽 길들이다. 토큰 끝점은 처리기가 더 작은 상한을 둔다.", `e2e/sites.ts`의 "익명과 로그인 둘 다 되는 사이트 셋, 로그인만 되는 사이트 둘. 다섯 모두 위젯에 로그인 단추가 선다", "보고서 주소는 `first` 와 `mixed` 만 적는다."
 
+## 인계 (`커밋 뒤`)
+
+세션 컨텍스트가 인계 문턱을 넘어 새 클라우드 세션에 넘긴다. 커밋 `1ef04ff` 뒤에 `origin/dev`(`6adcf06`, 문서와 프로브 스크립트)를 충돌 없이 합쳤고(`15fb5d1`), 합친 판에서 `uv run python tools/run_checks.py`, ruff 둘, `tools/sibling_overlap.py`가 통과했다(실행).
+
+남은 일은 아래 차례다.
+
+1. 위젯 테스트 페이지 e2e 전체(`pnpm -C web/apps/portal exec playwright test --trace off`)와 위젯 관리 화면 e2e(`pnpm -C web/apps/widget-admin-ui exec playwright test --trace off`). 테스트 데이터베이스(`docker compose -f compose.test.yaml up -d --wait`)가 필요하다.
+2. `-m llm_portal`. 클라우드 방식은 `docs/constitution/operations.md`의 LLM 테스트 절이다. 이 세션의 컨테이너에는 `mcp-server-everything`이 없었고 `AGENT_OS_ANTHROPIC_KEY`는 값이 있었다.
+3. 티켓을 `done`으로 바꾸고 체크박스를 표시한다. `uv run python tools/plan_table.py`를 돌려 같은 커밋에 싣는다. 08과 09가 남아 기능 계획의 끝 줄은 적지 않는다. 운영자가 손댈 것은 없다(느낌표 없음).
+4. PR 직전 리뷰(리뷰 파이프라인 2)와 PR, 봇 회차.
+5. 병합은 사용자에게 먼저 묻는다.
+
 ## 회고 때 셀 것
 
 - 화면 모양을 바꾸지 않는 변경(위젯 테스트 페이지의 서버와 시험 파일)에도 `hook_web_edit_check`가 디자인 시스템 확인을 시켰고, 클라우드의 공유 읽기가 컨텍스트를 수십만 토큰 늘렸다. 이 세션이 인계 문턱을 크게 넘은 가장 큰 몫으로 본다(토큰을 갈래별로 재지 않았다, 어림).
