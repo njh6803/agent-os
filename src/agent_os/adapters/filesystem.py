@@ -128,13 +128,15 @@ def _rule_of(line: str, position: int) -> Rule:
     return Rule(server=PluginName(server), tool=None if tool == "*" else tool, position=position)
 
 
-# 표 하나의 모양. 세 배열은 모두 선택이고 기본은 빈 배열이다. `allow` 는 서버를 붙인 두 꼴만 받는다
-# — 열어 주는 규칙이 넓게 맞으면 뜻밖의 도구가 열리고, 막는 deny 와 묻는 ask 는 넓게 맞아도 안전한
-# 쪽이다. 같은 줄 둘이나 겹치는 줄, deny 와 allow 에 함께 적힌 도구는 거부하지 않는다.
+# 표 하나의 모양. 네 배열은 모두 선택이고 기본은 빈 배열이다. `allow` 는 서버를 붙인 두 꼴만 받는다
+# — 열어 주는 규칙이 넓게 맞으면 뜻밖의 도구가 열리고, 막는 deny 와 require_login 과 묻는 ask 는
+# 넓게 맞아도 안전한 쪽이다. 같은 줄 둘이나 겹치는 줄, deny 와 allow 에 함께 적힌 도구는 거부하지
+# 않는다.
 class _RuleTable(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     deny: tuple[_AnyRuleLine, ...] = ()
+    require_login: tuple[_AnyRuleLine, ...] = ()
     ask: tuple[_AnyRuleLine, ...] = ()
     allow: tuple[_ScopedRuleLine, ...] = ()
 
@@ -142,6 +144,9 @@ class _RuleTable(BaseModel):
         """줄을 값으로 바꾼 표. 한 열 안의 중복은 집합이 합치고 앞선 줄의 자리가 남는다."""
         return RuleSet(
             deny=frozenset(_rule_of(line, index) for index, line in enumerate(self.deny)),
+            require_login=frozenset(
+                _rule_of(line, index) for index, line in enumerate(self.require_login)
+            ),
             ask=frozenset(_rule_of(line, index) for index, line in enumerate(self.ask)),
             allow=frozenset(_rule_of(line, index) for index, line in enumerate(self.allow)),
         )
