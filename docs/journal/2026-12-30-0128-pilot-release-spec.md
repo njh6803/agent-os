@@ -394,3 +394,6 @@ PR을 연 세션이 `create_session`으로 연 클라우드 세션이 같은 브
 - 출시 PR은 열 것이 없다. 전체 이력에서 끝 줄 커밋이 dev에만 있는 것이 없었다.
 - 다음 작업은 둘이다. pilot-release의 티켓(`spec-reviewer`로 명세를 먼저 검토하고 `/to-tickets .scratch/pilot-release/spec.md`, 모델 `Opus 5.6 / xhigh`)과 answer-streaming의 설계 인터뷰(`/grill-with-docs`, 모델 `Fable 5.2 / xhigh`)다.
 - 티켓을 나누는 세션은 "`/security-review`의 보고"의 지적 밖 다섯 가운데 명세에 옮기지 않은 넷을 읽는다.
+
+인계 (커밋 뒤). 세션 컨텍스트가 인계 문턱을 넘어 남은 일을 새 클라우드 세션에 넘긴다. 병합은 사용자에게 먼저 묻는다. 사용자가 아직 답하지 않은 질문은 없고(병합은 아직 묻지 않았다), 이어서 쓸 스크래치패드 파일은 없고, 이 세션은 사용자의 PC에 붙어 있지 않았다. 새 세션은 `merge.md` 2(봇 회차)부터 한다. 마지막 푸시 뒤의 `@coderabbitai review` 코멘트는 새 세션이 남긴다. claude-review의 첫 회차는 "지적 없음"으로 끝났으므로 이 뒤의 것은 둘째 회차부터다.
+
