@@ -181,9 +181,55 @@ PR #836을 `dev`에 병합하고 디자인 시스템 올리기까지 할지 물�
 
 기준 `origin/dev` `4c34fc1`, 손으로 고친 파일 둘. 대기열 충돌 해소에는 지적이 없었다. 일지에서 명세 축이 Critical 하나(적어 둔 병합 명령에 `merge_method=squash`와 `sha`가 없다. 표준 축은 Major로 냈다)와, 두 축이 `gh pr merge`가 막혔다고 본 것처럼 적은 것, "다음"이 병합 뒤에 거짓이 되거나 병합 전 확인이 빠진 것을 냈다. 모두 고쳤다. 다시 돌린 명령은 커밋의 pre-commit으로 갈음한다.
 
+## 병합과 올리기의 결과
+
+앞 절을 쓴 세션이 이어서 한 일이다. 근거는 그 세션의 명령과 도구 출력이다.
+
+- 합친 커밋 `506a1947`의 첫 시도는 백그라운드 `timeout` 60분에 끊겼다. 그때 로그에는 검사 묶음의 머리 줄까지만 있었다. 다시 띄운 시도는 모두 통과했고 검사 묶음이 981초 걸렸다. 첫 시도가 왜 끝나지 않았는지는 확인하지 못했다.
+- 푸시 직후의 `tools/wait_ci.py`는 "CodeRabbit 리뷰가 요청되지 않았다"로 끝났다. 요청 코멘트는 `02:53:04Z`, CodeRabbit의 건너뜀 체크 런은 `02:53:06Z`였다(`gh api`). 다시 요청한 회차에서 CodeRabbit은 한도에 걸려 리뷰가 없었고, claude-review는 "지적 없음"이었다.
+- 병합 직전의 확인은 `claim.own` true, `further`가 비었다. `gh api`의 merge 호출에 `merge_method=squash`와 `sha`를 주어 병합했다(`619cc754`). 원격 브랜치는 자동으로 지워졌고(`git ls-remote`의 종료 2), 주 체크아웃을 dev로 옮기고 로컬 브랜치를 지웠다.
+- 올리기는 새 워크트리에서 했다. 결정은 `uploadClaimMerged`였다. 보내기 직전의 확인은 색인, 기록, `tokens.json`만 다시 받았고, 아티팩트 판이 처음과 같아 나머지는 앞에서 받은 사본을 썼다. 파일 여섯(`README.md`, `tokens.json`, `tokens.css`, `api/tokens.md`, 기록, 색인)을 한 호출로 보냈다(판 `1798580376-f09d` → `1798599600-b685`).
+- 보낸 `tokens.json`은 웹의 것과 읽은 값이 같았다. 토큰 사본 둘에는 `.text-small`과 `.text-badge`가 더해졌다(차이를 찍은 스크립트의 출력).
+- 보낸 기록의 `claim`은 `null`이다. 보낸 뒤 확인은 `clean`이었다(받은 것은 색인, 기록, `tokens.json`, README, `guidelines/web-design.md`이고 나머지는 앞 사본이다). 산출 목록은 `previous-output.json`과 같아 고치지 않았다. 컴포넌트 파일을 보내지 않아 카드는 열어 보지 않았다.
+- 처음 지시한 세션 `session_01Jrpw5aFJLN1R5LfNwfz8wp`와 바로 앞 세션에 `send_message`로 알렸고, 둘 다 `delivered`였다.
+
+올리기까지 마친 뒤 이 결과를 적을지 물은 데 대한 답이다(선택 단추 "기록 문서 PR 올리기").
+
+> 사용자: 기록 문서 PR 올리기
+
+## 회고 (병합과 올리기의 몫)
+
+후보 일곱을 냈다. 승인 5(모두 회차), 기각 2, 넘김 0.
+
+- 승인(회차, 열린 항목이 처방한 사건): 클라우드에서 `gh pr …` 대신 `gh api`를 또 지었고, 처음 적은 병합 명령에는 `merge_method=squash`가 빠져 셀프 리뷰가 잡았다. 대기열 `skills-call-gh-pr-blocked-in-cloud`, 7회차.
+- 승인(회차): 올리기를 `read_file`, `list_files`, `publish_files`로 옮겨 따랐다. `list_files`의 결과(217,739자)는 한도를 넘어 파일로 저장됐다. 대기열 `sync-skill-lacks-cloud-artifact-tools`, 3회차.
+- 승인(회차, 열린 항목이 처방한 사건): 푸시 직후의 리뷰 요청을 `wait_ci`가 못 읽었다. 대기열 `wait-ci-request-comment-before-skip-check-run`, 2회차.
+- 승인(회차, 509의 다시 일어남): 앞 세션의 `## 회고`가 있어 이 세션은 "다음"을 고치고도 병합 전에 회고를 돌지 않았다. 대기열 `inherited-session-skips-retro-with-earlier-section`, 2회차.
+- 승인(회차, 478의 다시 일어남): 커밋이 끝나지 않은 채 백그라운드 `timeout`에 끊겼다. 대기열 `commit-cut-by-shorter-background-timeout`, 2회차.
+- 기각(리뷰가 볼 기준이고 리뷰가 잡았다): `gh pr merge`가 막혔다고, 치지 않고 적었다.
+- 기각(훅이 그 자리에서 막거나 알렸다): 긴 heredoc, `python3` 직접 호출, 파이프 뒤의 종료 코드.
+
+만료할 대기열 항목은 없었다(`tools/queue_open_rows.py`가 찍은 출력).
+
+## 마무리 지시 (계정 전환)
+
+기록을 쓰고 셀프 리뷰를 돌리던 중에, 사용자 PC의 다른 세션이 `send_message`로 사용자의 지시를 전했다. 사람이 이 대화에 직접 친 말이 아니다. 요지는 새 계정의 세션이 이어받을 수 있게 마무리하라는 것이고, 새 작업, 새 PR, 새 리뷰 회차, 병합, 세션 열기를 하지 말고 남은 변경을 커밋해 푸시하라고 했다. 그래서 사용자가 고른 기록 문서 PR은 열지 않았다.
+
+셀프 리뷰(기준 `619cc754`, 파일 일곱)의 표준 축은 Critical·Major 없이 Minor 셋과 Nit 셋을 냈다. 티켓의 어긋난 두 문장, 대기열 두 항목의 문구와 처방을 고쳤다. 남긴 것은 브랜치 이름 하나다. 기록만 담은 변경은 `docs/<slug>` 브랜치가 규약이지만, 이 세션은 정해진 브랜치에만 푸시하게 되어 있어 `feature/13-web-edit-readme-page-save`를 `origin/dev`에서 다시 만들었다.
+
+명세 축도 Critical·Major 없이 Minor 둘과 Nit 둘을 냈다. Minor 둘(티켓의 어긋난 문장, 시간 제한 항목이 검사 하나가 멈췄다고 전제한 것)은 표준 축을 반영하며 이미 고쳤다. Nit 하나(`claim`이 비었다는 말이 일지에 없는 것)를 고쳤고, 나머지 Nit("60분 넘게")은 앞의 고침에서 없어졌다. 커밋의 검사 결과는 이 커밋의 pre-commit이 판정한다.
+
 ## 다음
 
-남은 차례는 아래와 같다. 확인의 작업 폴더를 새로 만드는 법은 "인계 (PR 연 뒤)"에, 클라우드에서 바꿔 쓰는 도구는 "인계 (커밋 뒤)"에 있다. PR #836의 병합이 아직이면 위 "이어받은 세션 (병합, 올리기)"대로 먼저 병합한다.
+들이기 자체(PR #836, 올리기, 알림)에서 남은 일은 없다. 남은 것은 이 기록을 dev에 넣는 PR과 그 병합뿐이다.
 
-1. 올리기(`upload.md`)를 한다.
-2. 올리기까지 마치면, 또는 더 못 가면 처음 지시한 세션 `session_01Jrpw5aFJLN1R5LfNwfz8wp`에 알린다. 그 세션은 이 병합을 기다려 화면 작업(portal-login 06)을 잇는다.
+1. 브랜치 `feature/13-web-edit-readme-page-save`에 푸시한 기록 커밋으로 `dev`행 PR을 연다(`gh api`). 문서만의 변경이다. 병합은 사용자에게 먼저 묻는다.
+2. 화면 작업(portal-login 06)은 `origin/dev`를 합치고 이으면 된다. 이 PR을 기다리지 않는다.
+
+사용자의 답을 기다리는 질문은 없다. 이 세션은 PR 구독, 예약, 백그라운드 대기, 유료 자원을 남기지 않았다.
+
+이어받는 세션에 넣을 시작 프롬프트:
+
+```
+git fetch origin feature/13-web-edit-readme-page-save 뒤 그 브랜치로 전환해 docs/journal/2026-12-29-2141-web-edit-readme-page-save.md의 "다음"을 따른다. 기록 문서 PR을 dev행으로 열고, 병합은 나에게 먼저 묻는다.
+```
