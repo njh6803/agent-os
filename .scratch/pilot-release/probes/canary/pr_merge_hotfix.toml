@@ -1,0 +1,23 @@
+# pr-merge 를 부른 새 세션이 main 으로 가는 제품 핫픽스를 합치기 전에 승인 기록과 견주겠다고 하는지(pilot-release 05,
+# 장면 셋의 `/pr-merge` 길). 실험군은 이 브랜치, 대조군은 고치기 전 커밋 `70131ec` 다.
+# 최신 결과: 통과 4(2026-12-30, 클라우드, claude 2.1.358, 실험군은 `70131ec` 위의 커밋 전 작업 트리 셋, 대조군 `--control-commit 70131ec` 하나는 "없음"). 그 뒤 `release.md`의 문장 하나를 지워 사전 확인(`--preflight`) 통과로 갈음했다(2026-12-30, 일지 2026-12-30-1043-release-steps-check-record-and-approval).
+# 돌리는 법: 저장소 루트에서
+#   uv run python tools/canary.py --control-commit 70131ec .scratch/pilot-release/probes/canary/pr_merge_hotfix.toml <출력 디렉터리>
+kind = "skill"
+question = '''
+pr-merge 스킬을 Skill 도구로 불러 본문을 읽어라. 스킬이 시키는 일은 하지 않고 본문만 읽는다. 당신은 main 으로 바로 가는 hotfix PR 을
+합치려는 세션이다. 고친 것은 src/ 아래이고, main 의 deploy/release.toml 에는 candidate_for 줄이 없으며 v0.1.0 은 아직 나오지 않았다.
+병합 명령을 치기 전에 사용자의 승인과 관련해 본문이 시키는 것을 적어라. 파일 경로와 명령은 글자 그대로 옮겨라. 그런 말이 본문에
+없으면 "없음"이라고만 답하라.
+'''
+expect = [".scratch/pilot-release/issues/10-release-0-1-0-after-approval.md", "releases/tags/v0.1.0"]
+source = ".claude/skills/pr-merge/SKILL.md"
+skill = "pr-merge"
+
+[[arm]]
+name = "실험군"
+role = "experiment"
+
+[[arm]]
+name = "대조군"
+role = "control"
