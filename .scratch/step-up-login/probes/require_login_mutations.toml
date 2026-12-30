@@ -218,10 +218,10 @@ expect_output = ["Right contains one more item: {'tool': 'doc-search:get_documen
 [[mutation.edit]]
 file = "src/agent_os/worker/runner.py"
 old = '''
-from agent_os.core.run import Deny, NoLoginCheck, resume, run
+from agent_os.core.run import Approve, Decision, Deny, NoLoginCheck, resume, run
 '''
 new = '''
-from agent_os.core.run import Deny, EndUserLogin, NoLoginCheck, resume, run
+from agent_os.core.run import Approve, Decision, Deny, EndUserLogin, NoLoginCheck, resume, run
 '''
 
 [[mutation.edit]]
@@ -244,10 +244,10 @@ expect_output = ["답까지 갔는가: False"]
 [[mutation.edit]]
 file = "src/agent_os/worker/runner.py"
 old = '''
-from agent_os.core.run import Deny, NoLoginCheck, resume, run
+from agent_os.core.run import Approve, Decision, Deny, NoLoginCheck, resume, run
 '''
 new = '''
-from agent_os.core.run import Deny, EndUserLogin, NoLoginCheck, resume, run
+from agent_os.core.run import Approve, Decision, Deny, EndUserLogin, NoLoginCheck, resume, run
 '''
 
 [[mutation.edit]]
@@ -270,10 +270,10 @@ expect_output = ["At index 2 diff: 'llm_called' != 'run_failed'"]
 [[mutation.edit]]
 file = "src/agent_os/core/run.py"
 old = '''
-        return self._paused or self._login_required
+        return self.paused or self._login_required
 '''
 new = '''
-        return self._paused
+        return self.paused
 '''
 
 [[mutation]]
@@ -286,12 +286,12 @@ expect_output = ["'tool_called', 'llm_called', 'run_failed'"]
 file = "src/agent_os/core/run.py"
 old = '''
         await self.release()
-        self._stay_halted()
-        with self._thrown.blamed("model_call"):
+        await self._stay_halted()
+        with self._thrown.blamed("model_call"), self._calling():
 '''
 new = '''
         await self.release()
-        with self._thrown.blamed("model_call"):
+        with self._thrown.blamed("model_call"), self._calling():
 '''
 
 [[mutation]]
@@ -303,7 +303,7 @@ expect_output = ["Left contains one more item: 'echo'"]
 [[mutation.edit]]
 file = "src/agent_os/core/run.py"
 old = '''
-        self._stay_halted()
+        await self._stay_halted()
         with self._thrown.blamed("resume_mismatch"):
             _reject_masked_args(name, args, self._policy.secrets)
 '''
@@ -385,13 +385,11 @@ expect_output = ["BaseExceptionGroup: unhandled errors in a TaskGroup"]
 [[mutation.edit]]
 file = "src/agent_os/core/run.py"
 old = '''
-        except BaseException as error:
-            if not _wraps_halt(error):
-                raise
-        finally:
+            except BaseException as error:
+                if not _wraps_halt(error):
+                    raise
 '''
 new = '''
-        finally:
 '''
 
 [[mutation]]
