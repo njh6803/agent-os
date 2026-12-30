@@ -1,9 +1,9 @@
 # pilot-release: 기준선의 기능이 모두 끝나면 로컬 모델 둘의 평가 보고서를 내고 사용자의 승인을 받아 제품 0.1 판을 내며, 지원 범위 문서와 라이선스 파일을 함께 싣는다.
 **슬라이스:** 9
-**Blocked by:** answer-eval, deploy-package, answer-markdown, admin-login, step-up-login, portal-admin, widget-admin-server, widget-runtime-values, portal-login-admin, rag-engine:qdrant-search
+**Blocked by:** answer-eval, deploy-package, answer-markdown, admin-login, step-up-login, portal-admin, widget-admin-server, widget-runtime-values, portal-login-admin, answer-streaming, rag-engine:qdrant-search
 **설계:** ADR 0073
 
-제품 0.1을 내는 기능이다. 설계는 ADR 0073이 정했고, 설계 인터뷰는 일지 2026-12-30-0340-pilot-release-design에 있다. 명세는 아직 없다. 여기부터 수락까지는 설계 전의 설명을 그 결정으로 갈아 쓴 것이다.
+제품 0.1을 내는 기능이다. 설계는 ADR 0073이 정했고, 설계 인터뷰는 일지 2026-12-30-0340-pilot-release-design에 있다. 명세는 `.scratch/pilot-release/spec.md`다(2026-12-30, 일지 2026-12-30-0128-pilot-release-spec). 여기부터 수락까지는 설계 전의 설명을 그 결정으로 갈아 쓴 것이고, 명세가 바꾼 자리는 그 명세를 가리킨다.
 
 기한은 2027-01-29다. 맞추지 못할 것 같으면 기능을 빼지 않고 날짜를 늦춘다. 2027-01-15에 이 저장소와 문서 검색 서버 저장소(rag-engine)의 남은 티켓을 다시 세고, 넘길 것 같으면 새 날짜를 사용자에게 묻는다. 그날을 알려 주는 예약은 걸지 않았으므로 그날 세션을 여는 사람이 시켜야 센다. 2026-12-30에 센 수는 ADR 0073 Consequences "날짜에 여유가 거의 없다"에 있다.
 
@@ -15,16 +15,16 @@
 - 지원 범위 문서를 쓰고, 통합 배포 안내에 비어 있는 GPU 칸을 채운다.
 - 위젯 관리 화면에서 새 사이트를 등록할 때, AI가 쓴 답이라는 안내가 미리 채워져 있게 한다.
 - 라이선스 파일을 저장소와 두 배포의 묶음에 넣는다. 이미지에 오픈소스의 라이선스 글이 들어 있는지 확인하고 빠진 것을 채운다.
-- 정식 판을 내기 전에 로컬 모델 시험의 기록을 확인하는 절차를 운영 규약(`docs/constitution/operations.md` LLM 테스트 "제품 판을 내기 전")과 판을 내는 절차(`.claude/skills/next-session/release.md` "출시 PR")에 적는다. 승인받은 출시 후보와 합치기 전에 견주는 절차는 판을 내는 절차와 병합 절차(`.claude/skills/next-session/merge.md`)에 적는다. 이 일은 마지막 티켓보다 먼저 끝나야 한다.
-- 마지막 티켓이 출시 후보를 내고, 사용자의 승인을 받고, 판 설정 파일의 출시 후보 줄을 지우고, 정식 판 `v0.1.0`이 나오는 것까지 본다.
+- 정식 판을 내기 전에 로컬 모델 시험의 기록을 확인하는 절차를 운영 규약(`docs/constitution/operations.md` LLM 테스트 "제품 판을 내기 전")과 판을 내는 절차(`.claude/skills/next-session/release.md` "출시 PR")에 적는다. 승인받은 출시 후보와 합치기 전에 견주는 절차는 판을 내는 절차와 병합 절차(`.claude/skills/next-session/merge.md`)에 적는다. 이 일은 출시 티켓(명세 "출시 티켓")보다 먼저 끝나야 한다.
+- 출시 티켓이 출시 후보를 내고, 사용자의 승인을 받고, 판 설정 파일의 출시 후보 줄을 지우고, 정식 판 `v0.1.0`이 나오는 것까지 본다. `v0.1.0`이 나온 뒤에 닫는 티켓이 0.1.0에만 쓰던 절차 문장을 지우고 끝 줄을 적는다(ADR 0073 이력 2026-12-30 "마지막 티켓이 출시 티켓과 닫는 티켓으로 나뉘고 측정이 answer-streaming을 기다린다").
 
-기다리는 기능. 기준선의 기능은 모두 이 기능보다 먼저 끝난다(ADR 0046). 2026-12-30에 남은 것은 answer-eval, deploy-package, step-up-login과, deploy-package를 거쳐 기다리는 portal-login이다. `rag-engine:qdrant-search`는 통합 배포에 담을 판 때문에 이 설계가 더했다. 공개 데모(public-demo)는 이 기능을 막지 않고 제품 0.1 판을 낸 뒤에 연다(ADR 0071). 기준선 뒤의 기능은 모두 이 기능이 끝나기를 기다린다(열넷이 바로 기다리고 나머지는 그 뒤로 이어진다).
+기다리는 기능. 기준선의 기능은 모두 이 기능보다 먼저 끝난다(ADR 0046). 2026-12-30에 남은 것은 answer-eval, deploy-package, step-up-login과, deploy-package를 거쳐 기다리는 portal-login이다. `rag-engine:qdrant-search`는 통합 배포에 담을 판 때문에 이 설계가 더했다. answer-streaming(위젯이 답을 쓰는 대로 흘려 보인다)은 명세를 쓸 때 사용자가 0.1에 넣기로 해 더했다(ADR 0046 이력 2026-12-30 "답을 쓰는 대로 흘려 보이는 기능이 기준선의 행이 된다"). 2027-01-15에 남은 티켓을 다시 셀 때 그 기능의 티켓도 함께 센다. 공개 데모(public-demo)는 이 기능을 막지 않고 제품 0.1 판을 낸 뒤에 연다(ADR 0071). 기준선 뒤의 기능은 모두 이 기능이 끝나기를 기다린다(열넷이 바로 기다리고 나머지는 그 뒤로 이어진다).
 
-판을 내는 방법은 release-image가 지었다(ADR 0056, `.scratch/release-image/spec.md`의 "판 설정 파일", "번호", "릴리스 노트", "노트 검사"). 판 설정 파일 `deploy/release.toml`에 `candidate_for = "0.1.0"` 줄이 있는 동안 CI가 내는 판은 모두 출시 후보다. 그 줄을 지운 변경이 main에 오르면, 다른 제품 코드가 바뀌지 않았어도 정식 판이 난다. 줄을 지운 뒤에도 파일은 남긴다. 맨 앞자리를 올릴 때 같은 칸을 쓰기 때문이다. 이 기능은 제품 변경을 담으므로, 끝 줄을 적는 마지막 티켓이 기능 단락(`docs/release-notes/features/pilot-release.md`)도 함께 싣지 않으면 노트 검사가 막는다. 정식 판의 릴리스 노트는 지난 정식 판 뒤의 전부를 싣고, 통합 배포가 담은 문서 검색 서버의 판도 적는다(제품의 판은 agent-os의 릴리스다, ADR 0048). 맨 위의 소개 글 `docs/release-notes/intro/0.1.0.md`는 release-image가 단독 배포만 있을 때 쓴 것이라, 이 기능이 통합 배포와 평가 보고서와 지원 범위 문서에 맞게 고친다.
+판을 내는 방법은 release-image가 지었다(ADR 0056, `.scratch/release-image/spec.md`의 "판 설정 파일", "번호", "릴리스 노트", "노트 검사"). 판 설정 파일 `deploy/release.toml`에 `candidate_for = "0.1.0"` 줄이 있는 동안 CI가 내는 판은 모두 출시 후보다. 그 줄을 지운 변경이 main에 오르면, 다른 제품 코드가 바뀌지 않았어도 정식 판이 난다. 줄을 지운 뒤에도 파일은 남긴다. 맨 앞자리를 올릴 때 같은 칸을 쓰기 때문이다. 이 기능은 제품 변경을 담으므로 기능 단락(`docs/release-notes/features/pilot-release.md`)이 있어야 끝 줄을 적을 수 있다. 그 단락은 승인받을 출시 후보를 내기 전에 싣는다(명세 "릴리스 노트의 원고"). 정식 판의 릴리스 노트는 지난 정식 판 뒤의 전부를 싣고, 통합 배포가 담은 문서 검색 서버의 판도 적는다(제품의 판은 agent-os의 릴리스다, ADR 0048). 맨 위의 소개 글 `docs/release-notes/intro/0.1.0.md`는 release-image가 단독 배포만 있을 때 쓴 것이라, 이 기능이 통합 배포와 평가 보고서와 지원 범위 문서에 맞게 고친다.
 
 수락: 출시 PR의 CI에서 단독 배포 시험과 통합 배포 시험이 통과한다. 로컬 모델 둘의 평가 보고서가 저장소에 있고, 둘의 정답률과 응답 시간이 지원 범위 문서에 적혀 있다. 지원 범위 문서는 통합 배포의 묶음에, 라이선스 파일은 두 배포의 묶음에 들어 있다. 위젯 관리 화면에서 새 사이트를 등록하면 AI 안내가 미리 채워져 있다. 사용자가 두 보고서의 숫자를 보고 승인한 뒤에 `v0.1.0`이 나왔다. 설계 전의 수락에 있던 deploy-package와 ops-backup-upgrade의 프로브를 다시 돌리는 일은 하지 않는다(ADR 0073 결정 "마지막 확인은 자동 시험이다").
 
-설계가 명세에 넘기는 것(2026-12-30). 명세가 정할 것은 ADR 0073 Consequences "명세가 정할 것"에 있다. 설계하면서 찾았지만 그 문서에 적지 않은 것은 아래다.
+설계가 명세에 넘기는 것(2026-12-30). 명세가 정할 것은 ADR 0073 Consequences "명세가 정할 것"에 있다. 설계하면서 찾았지만 그 문서에 적지 않은 것은 아래다. 명세가 서두의 표에서 하나씩 답했고, 아래 글의 "마지막 티켓"은 명세의 출시 티켓이다.
 
 - **스크립트 둘의 자리.** 판정을 견주는 것과 응답 시간을 재는 것이다. 답을 모델에게 판정시키는 코드는 `.scratch/answer-eval/probes/answer_and_judge.py`(`judge_all`)에 이미 있다.
 - **Gemma 4의 다른 파일.** ADR 0073이 적은 둘은 같은 형식(NVFP4)이다. 그 형식이 빌린 GPU에서 서지 않으면 사용자에게 보이고 다시 고른다. 그때 보일 수 있는 다른 형식의 파일은 `cyankiwi/gemma-4-26B-A4B-it-AWQ-4bit`(17.19GB)와 `dhruvil237/gemma-4-26B-A4B-it-W4A16`(15.66GB)과 지금 파일이다. 앞의 둘은 보정 데이터는 썼지만 줄인 파일의 정확도를 카드에 적지 않아, 사용자가 고른 "정확도를 공개한 파일"이 아니다(2026-12-30에 Hugging Face에서 내려받은 수가 많은 60개의 이름을 훑고, 24GB에 들어갈 만한 것의 카드를 열어 봤다. 크기는 Hugging Face API의 파일 목록에서 더했다).
