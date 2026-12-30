@@ -233,27 +233,82 @@ PR #830(base `dev`, `https://github.com/njh6803/agent-os/pull/830`)을 연 뒤 �
 
 이 지시에 따라 로컬 모델 시험을 띄우지 않았고, 새 리뷰 회차, 병합, 회고를 하지 않고 여기서 멈췄다. 이 절을 담은 커밋은 일지만 바꾸며 셀프 리뷰를 돌리지 않았다.
 
+## 인계받은 세션 (PR 반영, 셋째)
+
+세션 제목은 `feature/02-tools-only-for-signed-in-people`이다. 클라우드 세션에서 시작해 사용자의 PC에 연결해 시험을 돌렸다.
+
+### 사용자 프롬프트
+
+다른 세션이 이 세션을 열며 보낸 지시문이다. 모델을 적은 줄 하나는 뺐다.
+
+> docs/journal/2026-12-30-0339-tools-only-for-signed-in-people.md 의 "다음" 절을 읽고 PR #830의 남은 일을 잇는다
+>
+> 다음 작업: .scratch/step-up-login/issues/02-tools-only-for-signed-in-people.md. 규칙 파일에 적은 도구는 로그인한 사람만 부른다
+> 다음 단계: PR 반영·병합
+> 어디서: 새 세션. 파일을 읽거나 고치기 전에 git fetch origin feature/02-tools-only-for-signed-in-people, git switch feature/02-tools-only-for-signed-in-people, git merge --ff-only origin/feature/02-tools-only-for-signed-in-people를 차례로 치고 하나라도 실패하면 아무것도 고치지 말고 사용자에게 알린다
+> 시작 프롬프트: docs/journal/2026-12-30-0339-tools-only-for-signed-in-people.md 의 "다음" 절을 읽고 PR #830의 남은 일을 잇는다
+> 브랜치: feature/02-tools-only-for-signed-in-people
+> 읽을 것: docs/journal/2026-12-30-0339-tools-only-for-signed-in-people.md 의 "새 커밋의 검사와 계정 전환을 위해 멈춘 자리" 절과 "다음" 절
+> 이어받을 상태: 인계: PR 연 뒤 docs/journal/2026-12-30-0339-tools-only-for-signed-in-people.md. 봇 회차는 끝났다. 남은 것은 로컬 모델 시험(비용을 보이고 확인받은 뒤), 티켓의 남은 확인란 둘, 일지 마무리와 회고, 병합이다. 병합을 물을 때 일지의 "이미 포트로 나가 있던 호출의 기록" 한계를 받아들일지도 함께 묻는다. 새 세션은 사용자의 PC에 붙어 있지 않으니 로컬 모델 시험을 어디서 돌릴지 먼저 묻는다
+> 확인할 선행 조건: 없음
+> 이번 요청 범위: PR과 병합까지. 병합은 사용자에게 먼저 묻는다
+
+그 뒤에 사용자가 한 말은 차례대로 아래와 같다.
+
+> PC 연결해서 돌리기
+
+> PC 준비 완료
+
+> 계정 맞추고 다시 연결
+
+> 계정 맞췄어
+
+`dd7a7d5`를 PC의 워크트리에 올리고 `-m llm_widget`과 `-m llm_portal`을 돌린 뒤 로컬 모델 시험의 비용을 확인해도 되는지 물은 데 대한 답이다.
+
+> 승인
+
+보인 비용으로 서버를 빌려 로컬 모델 시험을 돌려도 되는지 물은 데 대한 답이다.
+
+> 서버 빌려 시험 진행
+
+### 실제 모델 시험
+
+첫 연결 요청은 PC의 Claude Code가 데스크톱 앱과 다른 계정으로 로그인되어 있다는 거절 글이 왔고, 사용자가 계정을 맞춘 뒤 연결됐다. 시험용 워크트리 `step-up-02`를 `dd7a7d59`로 올렸다(`git diff --raw`로 본 `e8eb88df`와의 차이에 `src/`의 파일은 없었다). 아래 줄은 pytest와 `tools/llm_local.py`가 찍은 것을 옮겼다.
+
+- `-m llm_widget`: `2 passed, 11380 deselected`. LLM 토큰 합계 24,057(입력 23,715, 출력 342). 트레이스 3개, 모델 호출 6건.
+- `-m llm_portal`: `1 passed, 11381 deselected`. LLM 토큰 합계 6,997(입력 6,925, 출력 72). 트레이스 1개, 모델 호출 2건.
+- 로컬 모델 시험: `4 passed, 11378 deselected`, 종료 코드 0. LLM 토큰 합계 6,328(입력 6,191, 출력 137). 트레이스 2개, 모델 호출 4건. 트레이스를 남기지 않은 LLM 테스트 2개는 세지 못했다. 시험한 커밋 `dd7a7d59fd8c04fb9d869706e8a42dc405f9748e`, 모델 `GotoAI-Inc/gemma-4-26B-A4B-it-W4A16`과 `openai/gpt-oss-20b`, vLLM 0.33.0, `shared` 구성의 A40 한 장, 시간당 $0.59, 걸린 시간 370.1초다. `pods` 구성의 RTX A5000, RTX 3090, A40은 재고가 없어 띄우지 못했다. 서버 옵션은 `vllm serve GotoAI-Inc/gemma-4-26B-A4B-it-W4A16 --enable-auto-tool-choice --tool-call-parser gemma4 --max-model-len 32768 --revision fdb4e380603cf157783227bd790bfbe921b64610 --gpu-memory-utilization 0.45 --kv-cache-memory=4294967296`과 `vllm serve openai/gpt-oss-20b --enable-auto-tool-choice --tool-call-parser openai --gpu-memory-utilization 0.45 --kv-cache-memory=4294967296`이다(주소와 포트 옵션은 뺐다). Terraform 출력에서 가린 것이 있었다(`terraform_output_masked: true`). 같은 기록 묶음을 PR 코멘트에도 남겼다.
+- `dd7a7d59`의 CI는 `gh api`의 check-runs로 봤다. `llm`(건너뜀)과 `CodeRabbit`(건너뜀)을 뺀 잡이 모두 `success`였고, 그 가운데 `e2e`, `e2e-widget`, `e2e-portal`이 관리 화면, 위젯, 위젯 테스트 페이지의 e2e다. `-m llm`은 `e8eb88df`에서 통과한 것이 마지막이고, 그 뒤 `src/`의 변경은 없다.
+
+사용자에게 보인 예상 비용은 어림 30분 $0.27~0.59, 최악 90분 $1.77이었다. PC 연결은 백그라운드 명령을 받지 않는다고 알려 와, 저장소 밖 임시 폴더의 스크립트를 분리된 프로세스로 띄웠다. 유료 실행 전에 90초 대기 프로세스를 띄우고, 띄운 명령이 끝난 뒤의 `Get-Process`에 그 프로세스가 보이는지를 먼저 봤다.
+
+### 병합 전에 최신 `dev`와 합쳐 본 것
+
+`dev`가 `4c641d9`까지 나아갔고 이 브랜치는 `run()`과 `resume()`에 필수 인자를 더하므로, 버리는 워크트리에서 `origin/dev`를 합쳐 검사했다. `git merge --no-commit`은 충돌을 내지 않았고 `uv run pyright`와 `uv run lint-imports`는 종료 코드 0이었다. 이 절을 쓸 때 `uv run pytest -q -n auto`는 아직 돌고 있었다.
+
+## 회고 (PR 반영, 셋째)
+
+후보 8건. 승인 3건, 기각 5건, 넘김 0건. 만료한 항목은 없다. 앞의 두 PR 반영 세션은 회고를 돌리지 않아 그 세션의 사건도 함께 봤다.
+
+| 후보 | 판정 | 근거와 간 자리 |
+|---|---|---|
+| 일지에 사용자 PC의 저장소 폴더 경로를 적었다(셀프 리뷰가 커밋 전에 잡았다) | 승인(회차) | `next-session/handoff.md`가 적지 말라고 한다. 새 항목 `journal-records-user-pc-path`, 1회차 |
+| `visual` 잡의 `organisms-backuplist--loading` 사진이 543픽셀 달랐다 | 승인(회차) | `admin-backuplist-loading-photo-flake`에 6회차 |
+| 새 클론에 `origin/HEAD`가 없어 `sibling_overlap.py`의 기준이 `origin/main`이 됐다 | 승인(회차) | `cloud-session-clone-has-no-origin-head`에 16회차 |
+| `WidgetFailures.test.tsx`의 시험 하나가 pre-commit에서 한 번 빨갰다 | 기각 | 부하에서만 빨간 시간 시험으로 본다(어림). 받아들여 닫은 `0306`의 종류라 일지에만 적는다 |
+| 앞 일지에 PC의 저장소 폴더가 없어 `agent-os`로 추측했다가 실패했다 | 기각 | PC의 경로를 적지 않는 것이 `handoff.md`의 규칙이다. 셀프 리뷰 전에 낸 처방(경로를 적는다)은 지웠다 |
+| `sibling_overlap.py`를 파이프로 쳐 종료 코드가 가려졌다 | 기각 | 있는 훅이 그 자리에서 알렸다 |
+| 임시 워크트리로 `cd`하려다 막혔다 | 기각 | 있는 훅이 막았다 |
+| PC에 붙은 세션에서 예약 메시지(`send_later`)가 거절됐다 | 기각 | 플랫폼의 동작이고 저장소에서 고칠 것이 없다 |
+
+### 셀프 리뷰(`/code-review`)
+
+범위는 base `dd7a7d59`, 고친 파일 2개, 커밋 0개, 미추적 1개다. Critical은 없었고 Major는 둘이었다.
+
+- **고침:** 일지의 PC 경로를 빼고, 경로를 적으라고 처방한 대기열 항목을 지웠다(두 축). 남은 일에 `dev` 시험 합치기의 pytest 결과를 넣었다(명세 축). 회고에 앞 두 세션의 사건을 넣었다(표준 축). 서버 옵션, 가림 여부, `dd7a7d59`의 CI, 사용자의 답이 무엇에 대한 것인지를 더 적었다(Minor·Nit).
+
 ## 다음
 
-- **남은 일(이 순서).** 로컬 모델 시험(`tools/llm_local.py run`, `--yes` 없이 비용을 먼저 보이고 확인받는다), 티켓 "검증"의 남은 확인란 둘, 일지 마무리와 회고, 병합, 병합 뒤 `llm_local.py sweep`이다. 병합은 사용자에게 먼저 묻는다. 그때 아래 "이미 포트로 나가 있던 호출의 기록" 한계를 받아들일지도 함께 묻는다. 사용자가 답을 기다리는 질문은 지금 없다.
-- **PC에 남은 것.** 새 세션은 사용자의 PC에 붙어 있지 않다. PC에는 이 브랜치를 `e8eb88df`로 체크아웃한 시험용 워크트리(`step-up-02`)와 시험 데이터베이스 컨테이너가 남아 있다. PC에 올리는 것, 시험을 돌리는 것, 비용이 드는 것은 새 세션이 다시 묻는다.
-- **다음 세션의 시작 프롬프트.** 아래 글로 실제 세션을 열어 보지는 않았다.
-
-```
-.claude/skills/implement/SKILL.md 를 읽어 그대로 따른다. 인자: .scratch/step-up-login/issues/02-tools-only-for-signed-in-people.md
-
-다음 작업: step-up-login 02. 규칙 파일에 적은 도구는 로그인한 사람만 부른다
-다음 단계: PR 반영·병합
-어디서: 새 세션. 파일을 읽거나 고치기 전에 아래 셋을 차례로 치고, 하나라도 실패하면 아무것도 고치지 말고 사용자에게 알린다.
-  git fetch origin feature/02-tools-only-for-signed-in-people
-  git switch feature/02-tools-only-for-signed-in-people
-  git merge --ff-only origin/feature/02-tools-only-for-signed-in-people
-브랜치: feature/02-tools-only-for-signed-in-people
-모델: Sonnet 5.6 / high
-읽을 것: docs/journal/2026-12-30-0339-tools-only-for-signed-in-people.md 의 "새 커밋의 검사와 계정 전환을 위해 멈춘 자리" 절과 "다음" 절
-이어받을 상태: 인계: 커밋 뒤 docs/journal/2026-12-30-0339-tools-only-for-signed-in-people.md. PR #830(base dev)이 열려 있고 봇 회차는 끝났다. -m llm 은 e8eb88df 에서 통과했다. 남은 것은 로컬 모델 시험(비용을 보이고 확인받은 뒤), 티켓의 남은 확인란 둘, 일지 마무리와 회고, 병합이다. 새 세션은 사용자의 PC에 붙어 있지 않으니 로컬 모델 시험을 어디서 돌릴지 사용자에게 먼저 묻는다. 병합은 사용자에게 먼저 묻는다.
-확인할 선행 조건: 없음
-이번 요청 범위: PR과 병합까지. 병합은 사용자에게 먼저 묻는다
-```
-
+- **남은 일(이 순서).** `dev` 시험 합치기의 `uv run pytest -q -n auto` 결과를 본다(이 절을 담은 커밋 때 아직 돌고 있었다). 이 절을 담은 커밋의 CI와 claude-review를 기다린다. 병합을 사용자에게 묻는다. 그때 아래 "이미 포트로 나가 있던 호출의 기록" 한계를 받아들일지도 함께 묻는다. 병합 뒤 PC의 `step-up-02` 워크트리에서 `uv run --env-file ../../../.env python tools/llm_local.py sweep`을 친다.
+- **PC에 남은 것.** `step-up-02` 워크트리(`dd7a7d59`), 시험 데이터베이스 컨테이너, 저장소 밖 임시 폴더의 띄운 스크립트와 기록. 워크트리 정리는 주 체크아웃 세션의 `tidy-checkouts`가 한다.
 - **실행이 끊길 때 이미 포트로 나가 있던 호출의 기록.** `asyncio.gather` 같은 것으로 함께 돌던 모델 요청이나 도구 호출이 이미 나가 있는 동안 실행이 끊기면, 그 호출은 끝까지 간다. 일시정지한 실행에서는 그 기록(`llm_called`, `tool_called`)이 `run_paused` 뒤에 남아 마지막 이벤트가 `run_paused`가 아니게 되고, `resume()`이 `NotResumable`을 낸다(셀프 리뷰 두 축이 스크래치 사본에서 `resume()`을 불러 확인했다). 로그인 요구의 실행에서는 실행된 도구의 `tool_called`가 트레이스에 남지 않을 수 있다(앞 절의 셀프 리뷰가 스크래치 탐침으로 봤다). 뒤에 `tool_called`가 남는 동작은 이 브랜치 전부터의 것으로 본다(코드를 읽었고 `dev`에서 돌려 보지는 않았다). 새 티켓감이다.
