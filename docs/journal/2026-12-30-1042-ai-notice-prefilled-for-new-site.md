@@ -72,9 +72,9 @@ PR을 연 뒤, 사용자의 PC에서 클라우드 세션을 중재한다고 밝�
 
 후보 일곱, 승인 여섯, 기각 하나, 넘김 없음.
 
-- **첫 커밋 전에 dev가 앞선 것을 보고도 당기지 않았다(승인, 회차).** 커밋 전 `sibling_overlap`이 `origin/dev`와 겹친 파일 둘을 알렸는데 커밋부터 해, 병합 뒤 전체 검사를 한 번 더 돌았다. `behind-base-found-after-first-commit`이 2회차가 됐다.
+- **첫 커밋 전에 dev가 앞선 것을 보고도 당기지 않았다(승인, 회차).** 커밋 전 `sibling_overlap`이 `origin/dev`와 겹친 파일 둘을 알렸는데 커밋부터 해, 병합 뒤 전체 검사를 한 번 더 돌았다. `behind-base-found-after-first-commit`이 3회차가 됐다(2회차는 그사이 병합된 #849의 세션이 더했다).
 - **클라우드 컨테이너의 `docker build`가 프록시 인증서를 믿지 않는다(승인, 회차).** `cloud-docker-build-lacks-proxy-cert` 2회차. 일지 2026-12-29-2131도 같은 일을 적었으나 그 회차는 항목에 없었다.
-- **클라우드 클론에 `origin/HEAD`가 없다(승인, 회차).** `cloud-session-clone-has-no-origin-head` 23회차.
+- **클라우드 클론에 `origin/HEAD`가 없다(승인, 회차).** `cloud-session-clone-has-no-origin-head` 26회차(24·25회차는 그사이 병합된 #849의 세션이 더했다).
 - **디자인 시스템 스킬이 데스크톱의 Artifact 도구만 적는다(승인, 회차).** `read_file`로 옮겨 따랐고 승인이 필요해 막혔다. `sync-skill-lacks-cloud-artifact-tools` 4회차. 아티팩트가 다른 조직의 것인 문제는 사용자가 "그대로 두기"로 정한 닫힌 항목이라 더 세지 않는다.
 - **따옴표 heredoc의 `newline="\\n"`이 파일을 비웠다(승인, 새 항목).** `python-write-text-bad-newline-empties-file` 2회차.
 - **넘길 수 없는 세션에 인계 계기가 되풀이됐다(승인, 새 항목).** `handoff-trigger-repeats-at-depth-limit` 1회차.
