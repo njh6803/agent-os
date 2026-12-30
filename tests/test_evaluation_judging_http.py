@@ -53,6 +53,7 @@ GIST = "자녀 1명당 최대 1년까지 쓸 수 있다."
 class _Verdicts(TypedDict):
     criterion_slots: int
     judged_by_model: int
+    judged_by_human: int
     no_answer: int
     not_judged: int
     tool_failure_judged: int
@@ -198,6 +199,7 @@ async def test_판정_기준이_든_항목의_답을_판정해_정답률을_낸�
     assert numbers["verdicts"] == {
         "criterion_slots": 2,
         "judged_by_model": 2,
+        "judged_by_human": 0,
         "no_answer": 0,
         "not_judged": 0,
         "tool_failure_judged": 0,
@@ -586,6 +588,7 @@ async def test_답이_없는_자리와_판정하지_못한_자리와_도구_실�
     assert numbers["verdicts"] == {
         "criterion_slots": 3,
         "judged_by_model": 1,
+        "judged_by_human": 0,
         "no_answer": 1,
         "not_judged": 1,
         "tool_failure_judged": 1,

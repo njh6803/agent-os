@@ -1,9 +1,9 @@
 # `.claude/rules/worker.md`(answer-eval 티켓 02 가 새로 지은 규칙)가 `paths` 에 맞는 파일을 Read 로 열 때
-# 실리는지. 실험군은 paths 안(티켓 06 이 더한 tests/test_evaluation_checks_http.py), 대조군은 밖(README.md)을
+# 실리는지. 실험군은 paths 안의 시험 파일, 대조군은 밖(README.md)을
 # 읽는다. 티켓 08 이 더한 서버의 잠금 문장을 (3) 으로, 10 이 더한 판정 문장을 (4) 로 함께 묻는다.
 # 12 가 더한 지문 문장을 (5) 로 묻고, 실험군은 12 가 `paths` 에 더한 시험 파일이다.
-# 최신 결과: 통과 4(2026-12-29, 클라우드 컨테이너의 answer-eval 티켓 12 브랜치, claude 2.1.358, HEAD 80b9482a 위의
-# 커밋 전 작업 트리. 일지 2026-12-29-2246-settings-changed-while-running).
+# 최신 결과: 통과 4(2026-12-30, 클라우드 컨테이너의 answer-eval 티켓 12 브랜치, claude 2.1.358, origin/dev f91542e8 을
+# 합치던 커밋 전 작업 트리(HEAD ad7ff954). 일지 2026-12-29-2246-settings-changed-while-running).
 # 실험군 셋이 기대 구절을 옮겼고 대조군은 옮기지 못했다.
 # 돌리는 법: uv run python tools/canary.py .scratch/answer-eval/probes/canary/worker_rule.toml <출력 디렉터리>
 kind = "rule"

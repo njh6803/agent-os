@@ -7,6 +7,7 @@ paths:
   - "tests/test_evaluation_results_http.py"
   - "tests/test_evaluation_checks_http.py"
   - "tests/test_evaluation_controls_http.py"
+  - "tests/test_evaluation_verdicts_http.py"
   - "tests/test_evaluation_judging_http.py"
   - "tests/test_evaluation_settings_http.py"
   - "tests/test_evaluation_llm.py"

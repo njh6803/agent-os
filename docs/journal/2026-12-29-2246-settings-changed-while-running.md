@@ -216,11 +216,48 @@
 3. 병합은 사용자에게 먼저 묻는다. 앞의 승인 답("지금 병합")은 이 세션이 받은 것이다.
 4. 병합(`--squash`) 뒤 `merge.md`의 원격 정리와 다음 작업 지시문을 밟는다. 클라우드에서는 `gh api -X PUT repos/{owner}/{repo}/pulls/839/merge -f merge_method=squash -f sha=<헤드>`로 병합할 수 있다(이 세션은 쳐 보지 않았다).
 
+## 이어받은 세션: 계정 전환 뒤의 dev 충돌
+
+세션을 연 지시문(원문).
+
+> docs/journal/2026-12-29-2246-settings-changed-while-running.md 의 "계정 전환에 따른 마무리 (병합 전)" 절을 읽고 PR #839의 남은 일을 잇는다
+>
+> 다음 작업: .scratch/answer-eval/issues/12-settings-changed-while-running.md. 평가가 도는 동안 설정이 바뀐 경우를 다룬다
+> 다음 단계: PR 반영·병합
+> 어디서: 새 세션. 파일을 읽거나 고치기 전에 git fetch origin feature/12-settings-changed-while-running, git switch feature/12-settings-changed-while-running, git merge --ff-only origin/feature/12-settings-changed-while-running를 차례로 치고 하나라도 실패하면 아무것도 고치지 말고 사용자에게 알린다
+> 시작 프롬프트: docs/journal/2026-12-29-2246-settings-changed-while-running.md 의 "계정 전환에 따른 마무리 (병합 전)" 절을 읽고 PR #839의 남은 일을 잇는다
+> 브랜치: feature/12-settings-changed-while-running
+> 모델: Sonnet 5.6 / high. 2의 잇는 지시문
+> 읽을 것: docs/journal/2026-12-29-2246-settings-changed-while-running.md 의 "계정 전환에 따른 마무리 (병합 전)" 절
+> 이어받을 상태: 인계: PR 연 뒤 docs/journal/2026-12-29-2246-settings-changed-while-running.md. CodeRabbit의 첫 회차 리뷰를 아직 읽지 않았다. Minor와 Nit도 지적마다 고칠지 판단한다. -m llm 은 이 변경에 대해 돌지 않았다
+> 확인할 선행 조건: 없음
+> 이번 요청 범위: PR과 병합까지. 병합은 사용자에게 먼저 묻는다
+
+- CodeRabbit의 첫 회차는 `9d852e80`까지 보고 `No actionable comments`였다(요약 코멘트를 읽었다. 인라인 코멘트와 리뷰 객체는 없었다). claude-review도 지적이 없었다. 고친 코드는 없다.
+- 헤드 `ad7ff954`의 검사는 모두 통과했다(`llm` 잡은 건너뜀).
+- `origin/dev`(`f91542e8`, answer-eval 11의 PR #840과 PR #841)가 앞서 충돌이 났다. 충돌은 카나리아 명세 둘(`evaluation_rule_layer.toml`, `worker_rule.toml`)이었고, 11과 12가 각자 평가 규칙의 질문을 하나씩 더한 자리였다. 먼저 병합된 11의 질문을 (9)로 두고 이 브랜치의 것을 (10)으로 옮겼다. 두 명세의 머리말이 옛 실험 대상 파일을 가리키던 것도 고쳤다.
+- 합친 판으로 카나리아 둘을 다시 돌려 각각 통과 4, 실패 0이었다.
+- 자동으로 합쳐진 `worker/runner.py`와 `evaluation/run_admin.py`를 읽었다. 11의 사람 판정은 시도의 지문을 바꾸지 않고 `judge_changed`는 모델의 판정만 세어 어긋난 곳이 없었다(코드를 읽은 것이고, 시험은 병합 커밋의 pre-commit이 돌린다).
+- 로컬 모델 시험: 앞 회차와 같이 이 PR의 소스는 `admin/`, `evaluation/`, `worker/`뿐이라 병합 조건의 범위에 들지 않는다.
+
+## 회고 (계정 전환 뒤 이어받은 세션)
+
+후보 5개: 승인 3(모두 열린 대기열 항목의 회차), 기각 2, 넘김 0.
+
+| 일어난 일 | 판정과 조건 | 간 자리 |
+|---|---|---|
+| 카나리아 둘을 동시에 띄운 뒤 `pre-commit.legacy`가 또 깔려 있었다(커밋 전에 보고 다시 깔았다) | 승인. 열린 항목이 처방한 사건(회차) | `concurrent-hook-install-leaves-legacy-hook` 3회차 |
+| `pr-feedback`과 `merge.md`가 적은 `gh pr` 대신 `gh api` 명령을 새로 지었다 | 승인. 열린 항목이 처방한 사건(회차) | `skills-call-gh-pr-blocked-in-cloud` 8회차 |
+| CodeRabbit이 지적 없이 끝났는지 보려고 요약 코멘트를 약 8K자 읽었다 | 승인. 열린 항목이 처방한 사건(회차) | `coderabbit-summary-read-whole` 11회차 |
+| 나란히 돈 두 티켓이 같은 카나리아 명세에 질문을 더해 충돌했고 카나리아를 다시 돌렸다 | 기각. 두 질문 모두 필요했고, 막을 검사나 지침을 찾지 못했다 | 일지에만 |
+| `python3` 직접 호출, 57줄 heredoc, 큰 결과를 내는 명령 | 기각. 훅이 그 자리에서 막거나 알렸다 | 일지에만 |
+
+이 세션에서 반영한 것은 없다. 만료할 대기열 항목은 없었다.
+
 ## 다음
 
-- PR #839는 아직 병합 전이다. 남은 일은 위 "계정 전환에 따른 마무리" 절에 있다.
-- 이 PR의 병합으로 새로 열리는 티켓은 없다. answer-eval 14는 09와 11을, 16은 09를, 20은 11과 16을 더 기다린다.
-- 09(PR #835)와 11(PR #840)은 다른 세션이 맡아 PR이 열려 있다. 24(PR #838)는 dev에 병합됐다. 막힌 티켓은 열린 PR들이 병합되며 풀린다.
-- #835와 #840은 `openapi.json`, `admin/evaluations.py`, `worker/runner.py`, 규칙 파일을 함께 고친다. #830은 `worker/runner.py`와 `tests/channel/http/test_router.py`를 함께 고친다. 나중에 병합하는 쪽이 충돌을 푼다.
+- PR #839는 아직 병합 전이다. 병합은 사용자에게 먼저 묻는다. 병합 뒤에는 `merge.md`의 원격 정리와 다음 작업 지시문이 남는다.
+- answer-eval 11은 dev에 병합됐다. 12(이 PR)까지 병합되면 14와 16은 09(PR #835)만 기다리고, 20은 16만 기다린다.
+- #835는 카나리아 명세 둘, 대기열 항목, `openapi.json`, `admin/evaluations.py`, `worker/runner.py`를 함께 고친다. #830은 `worker/runner.py`와 `tests/channel/http/test_router.py`를 함께 고친다. 나중에 병합하는 쪽이 충돌을 푼다.
 - `-m llm`은 이 변경에 대해 한 번도 돌지 않았다. dev에서 main으로 올리는 PR의 CI `llm` 잡이 처음 돌린다.
 - 티켓 20은 `settings_changed`가 자리가 아니라 시도를 센다는 메모를 받는다(그 티켓 파일).
