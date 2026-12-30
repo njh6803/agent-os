@@ -155,7 +155,7 @@ PR [#837](https://github.com/njh6803/agent-os/pull/837)(base `dev`)을 연 뒤 �
 후보 일곱, 승인 셋, 기각 넷, 넘김 없음. 만료할 대기열 항목은 없었다(`tools/queue_open_rows.py`).
 
 1. 승인(회차): PR #829의 보류 지적(`drivers.ts`의 `empties` 반복)이 일지 "다음"에도 티켓 05에도 없었다. `merge.md` 2의 "뒤로 넘긴 일"을 어긴 사건이다. `deferred-bot-finding-missing-from-next`(401의 3회차)를 새로 썼다. 계기 훅은 더하는 것이고 잃은 것이 없어 5회차까지 센다.
-2. 승인(회차): 클라우드 클론에 `origin/HEAD`가 없어 `/security-review` 전에 손으로 만들었다. `cloud-session-clone-has-no-origin-head`에 16회차를 더했다(처음에는 14회차로 적었고, 병합 전에 dev를 합치며 PR #836과 #838의 14·15회차가 먼저 들어와 옮겼다. 그 뒤 PR #842의 16회차가 또 먼저 들어와 17회차로 옮겼다. 아래 "병합 전 (다섯째 클라우드 세션)").
+2. 승인(회차): 클라우드 클론에 `origin/HEAD`가 없어 `/security-review` 전에 손으로 만들었다. `cloud-session-clone-has-no-origin-head`에 16회차를 더했다(처음에는 14회차로 적었고, 병합 전에 dev를 합치며 PR #836과 #838의 14·15회차가 먼저 들어와 옮겼다. 그 뒤 PR #842의 16회차가 또 먼저 들어와 17회차로 옮겼다. 다시 PR #839의 17회차가 먼저 들어와 18회차로 옮겼다. 아래 "병합 전 (다섯째 클라우드 세션)").
 3. 승인(회차): 옛 변이 표의 18번(표지 불일치)과 20번(초록)이 이 티켓의 변경이 없는 커밋에서도 어긋났다. 원문은 맞는데 기대대로 빨개지지 않는 꼴이라 `mutation-semantics-stale-after-code-move`에 3회차를 더했다. 코드를 옮긴 탓인지는 가르지 않았다.
 4. 기각: `-m llm_widget`을 못 돌린 것은 실수가 아니고, 출시 PR의 CI `llm` 잡이 돌린다.
 5. 기각: 셀프 리뷰가 잡은 주석, 변이, 시험 도우미는 리뷰가 제 몫을 한 것이다.
@@ -222,7 +222,7 @@ PR [#837](https://github.com/njh6803/agent-os/pull/837)(base `dev`)을 연 뒤 �
 
 1. 승인(회차): CI `e2e-widget`이 시험 전에 `listen EADDRINUSE`로 빨갰다. `e2e-free-port-taken-before-listen`을 새로 썼다(고침, 1회차). 원인을 가르지 않아 지금 반영하지 않는다.
 2. 승인(회차): 병합 커밋의 pre-commit `web-verify`가 브라우저 연결 끊김으로 빨갰다. `storybook-browser-connection-drops-precommit`을 새로 썼다(1회차). 오류가 다른 `storybook-module-fetch-fails-precommit`과는 서로 가리키게만 했다.
-3. 승인(회차): dev를 합치며 대기열 승인 줄 하나가 충돌했다. `queue-approval-line-conflict-again`에 6회차를 더했다.
+3. 승인(회차): dev를 합치며 대기열 승인 줄 하나가 충돌했다. `queue-approval-line-conflict-again`에 6회차를 더했다(PR #839의 6~8회차가 먼저 들어와 지금은 9회차다).
 4. 기각: 대기열 도구의 출력이 약 1.8만 자였다. 큰 결과를 알리는 훅이 그 자리에서 알렸다.
 5. 기각: 대기열 찾기의 낱말에 괄호를 그대로 넣어 셸 구문 오류가 났다. 셸이 그 자리에서 알렸다.
 
@@ -250,20 +250,22 @@ PR [#837](https://github.com/njh6803/agent-os/pull/837)(base `dev`)을 연 뒤 �
 - 헤드 `6ed2509`의 claude-review는 "지적 없음"이다(PR 코멘트를 `gh api`로 읽었다). CodeRabbit은 그 커밋을 건너뛰었다(`tools/wait_ci.py`가 `Review skipped: manual review required`를 찍었다).
 - `tools/wait_ci.py`가 `visual`이 도는 중에 "끝: 충돌"로 끝났다. 그때까지 끝난 검사는 `llm`(건너뜀)을 빼고 통과였다.
 - 충돌은 `dev`에 새로 들어온 PR #842와 `cloud-session-clone-has-no-origin-head`의 승인 줄 하나였다. `origin/dev`를 합치고 이 브랜치의 몫을 17회차로 옮겼다(`5e61119`, pre-commit 통과).
+- 다시 푸시한 헤드 `70d0c60`의 검사를 기다리는 동안 PR #839가 `dev`에 들어와 `tools/wait_ci.py`가 또 "끝: 충돌"로 끝났다. 위 대기열 항목과 `queue-approval-line-conflict-again`의 승인 줄이 겹쳤다. `origin/dev`를 합치고 이 브랜치의 몫을 각각 18회차와 9~11회차로 옮겼다(`tools/queue_open_rows.py --search`가 18회차와 11회차를 찍었다).
 
 ## 회고 (다섯째 클라우드 세션)
 
-앞 회고 뒤의 일(이 세션)을 보았다. 후보 셋, 승인 하나, 기각 둘, 넘김 없음. 만료할 대기열 항목은 없었다(`tools/queue_open_rows.py`, `--ref origin/dev`로도 봤다).
+앞 회고 뒤의 일(이 세션)을 보았다. 후보 넷, 승인 둘, 기각 둘, 넘김 없음. 만료할 대기열 항목은 없었다(`tools/queue_open_rows.py`, `--ref origin/dev`로도 봤다).
 
-1. 승인(회차): `dev`를 합치며 대기열 승인 줄 하나가 또 충돌했다. `queue-approval-line-conflict-again`에 7회차를 더했다. 처방은 항목 파일의 모양과 도구를 함께 고치는 하네스 chore라 이 PR에 싣지 않는다.
+1. 승인(회차): `dev`를 합치며 대기열 승인 줄 하나가 또 충돌했다. `queue-approval-line-conflict-again`에 7회차를 더했다. 그 뒤 PR #839로 한 번 더 충돌해 한 회차를 더했고, 번호를 옮긴 지금은 이 세션의 두 건이 10회차와 11회차다. 처방은 항목 파일의 모양과 도구를 함께 고치는 하네스 chore라 이 PR에 싣지 않는다.
 2. 기각: 인계받은 뒤 `@coderabbitai review` 코멘트 없이 `tools/wait_ci.py`를 띄웠다. 그 도구의 CodeRabbit 줄이 리뷰를 직접 요청해야 한다고 알렸고, 충돌로 어차피 다시 푸시해 잃은 것이 없다.
 3. 기각: 대기열 찾기의 출력이 약 1.1만 자였다. 큰 결과를 알리는 훅이 그 자리에서 알렸다.
+4. 승인(회차): 파이썬 코드가 든 `dev` 병합 커밋을 백그라운드 `timeout` 600000으로 띄워 pre-commit이 끝나기 전에 끊겼다(작업 알림이 제한 시간에 멈췄다고 알렸고, `git log`의 마지막 커밋은 그대로였다). `commit-cut-by-shorter-background-timeout`에 3회차를 더했다. 더 긴 `timeout`으로 다시 커밋한다. 잃은 것은 그 한 바퀴의 시간이다.
 
 ## 다음
 
-- PR #837은 `origin/dev`(#842까지)를 합쳐 다시 푸시했다. 그 푸시의 CI와 봇 리뷰를 확인한 뒤 병합 승인을 받는다. 승인을 받으면 `dev`에 squash로 병합한다(`next-session` `merge.md`). 병합 뒤의 다음 작업 지시문도 남았다.
+- PR #837은 `origin/dev`(#839까지)를 합쳐 다시 푸시했다. 그 푸시의 CI와 봇 리뷰를 확인한 뒤 병합 승인을 받는다. 승인을 받으면 `dev`에 squash로 병합한다(`next-session` `merge.md`). 병합 뒤의 다음 작업 지시문도 남았다.
 - `gh pr merge`와 `gh pr view`는 클라우드에서 막힌다. `gh api repos/njh6803/agent-os/pulls/837`로 읽는다.
-- dev가 또 앞서면 대기열의 같은 승인 줄이 다시 충돌할 수 있다(열린 PR #835, #839도 그 폴더를 고친다).
+- dev가 또 앞서면 대기열의 같은 승인 줄이 다시 충돌할 수 있다(열린 PR #835도 그 파일을 고친다).
 - `-m llm_widget`은 이 티켓에서 돌리지 못했다. 다음 출시 PR(dev에서 main)의 CI `llm` 잡이 처음 돌린다.
 - 뒤 작업으로 넘긴 것: `drivers.ts`의 `empties` 반복은 티켓 05에 적었다. 로그인 안내(단추 있는 모양)를 위젯에 붙이는 일은 티켓 07이다.
 - step-up-login의 다음 티켓: 막는 것이 없는 것은 02뿐이고(03은 02를, 05는 03을, 07은 05를 기다린다), 02는 세션 `feature/02-tools-only-for-signed-in-people`(`session_01HXNnb47K1gUCUHTWHiHGao`)가 맡고 있다(2026-12-30 `list_sessions`에서 봤다).

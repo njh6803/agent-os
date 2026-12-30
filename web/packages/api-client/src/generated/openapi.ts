@@ -1330,6 +1330,7 @@ export interface components {
        */
       id: string;
       interruption: components["schemas"]["Interruption"] | null;
+      judge_changed: components["schemas"]["EvaluationChangedCount"] | null;
       /** Judge Model */
       judge_model: string | null;
       /** Last Run By */
@@ -1354,6 +1355,7 @@ export interface components {
       set_id: string;
       /** Set Name */
       set_name: string;
+      settings_changed: components["schemas"]["EvaluationChangedCount"] | null;
       /** Slot Count */
       slot_count: number;
       /**
@@ -1495,6 +1497,16 @@ export interface components {
       round: number;
       /** Run Id */
       run_id: string | null;
+    };
+    /**
+     * EvaluationChangedCount
+     * @description 시작할 때와 지문이 다른 것의 수(`changed`)와 지문이 있는 것의 수(`total`).
+     */
+    EvaluationChangedCount: {
+      /** Changed */
+      changed: number;
+      /** Total */
+      total: number;
     };
     /**
      * EvaluationConditions
