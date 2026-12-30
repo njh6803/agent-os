@@ -56,6 +56,13 @@ Critical·Major·Minor는 없고 Nit 둘이다.
 - 단독 배포 e2e(실제 모델 시험 포함)는 `be38a71`에서 42개 통과, 1개 건너뜀이었다. 건너뛴 것은 `deployment.e2e.ts`의 "네트워크 없는 MCP 실행" 사례이고, 실제 모델 모드에서는 `calc.llm.ts`가 같은 길을 지난다고 그 시험이 적는다. 명령은 `AGENT_OS_STANDALONE_LLM=1 ANTHROPIC_API_KEY="$AGENT_OS_ANTHROPIC_KEY" pnpm -C web/packages/e2e-standalone exec playwright test`이고 `calc.llm.ts`의 사례 하나도 통과했다.
 - 첫 실행은 이미지 안의 `uv sync`가 `invalid peer certificate: UnknownIssuer`로 실패했다(대기열 `standalone-e2e-cloud-build-needs-proxy-ca`와 `cloud-docker-build-lacks-proxy-cert`에 있는 일이 한 번 더 났다). 둘째 실행은 `PATH` 앞에 스크래치패드의 `docker` 앞단을 두어 `build`일 때만 각 `FROM` 뒤에 프록시 인증서를 더한 임시 Dockerfile로 지었다. 저장소의 Dockerfile은 고치지 않았다. 그래서 이 통과는 커밋한 Dockerfile 그대로의 이미지가 아니라 인증서를 더한 이미지의 것이다.
 
+## PR 직전 리뷰
+
+CodeRabbit CLI는 이 컨테이너에 없었다(`command -v coderabbit cr`이 아무것도 내지 않았다). 대체 둘을 돌렸다.
+
+- 보안(`/security-review`): HIGH·MEDIUM 지적이 없었다. 처음 호출은 `origin/HEAD`가 없어 실패했고 `git remote set-head origin dev`를 친 뒤 돌았다(대기열 `cloud-session-clone-has-no-origin-head`의 일이 한 번 더 났다).
+- 버그·성능(`bug-perf-review` 서브에이전트): 지적 0건이었다. 그 서브에이전트는 `build_bundle`을 실제 폴더에 불러 묶음에 `LICENSE`가 원본과 같은 바이트로 드는 것을 봤고, 윈도에서는 돌려 보지 않았다고 적었다.
+
 ## 회고
 
 후보 셋을 냈다. 승인 1, 기각 2, 넘김 0이다.
@@ -63,6 +70,8 @@ Critical·Major·Minor는 없고 Nit 둘이다.
 - **승인.** 클라우드 컨테이너에서 단독 배포 e2e의 이미지 짓기가 프록시 인증서를 몰라 실패했다. 사건은 위 "검사" 절의 첫 실행이다. 같은 일을 든 열린 항목 둘 가운데 `standalone-e2e-cloud-build-needs-proxy-ca`에서 회차를 센다. 일지 2026-12-29-1820, 2026-12-29-2234, 2026-12-29-2131과 이 세션을 합쳐 4회차다. 2131의 한 번은 두 항목의 회차에 없었다. 다섯 번째가 아니고 손상이 없어 이 PR에서는 반영하지 않는다.
 - **기각.** 새 세션을 열 수 없는 세션(깊이 한도)에서도 `커밋 뒤` 인계 계기가 두 번 왔다. `handoff.md`의 "인계하지 않는 때"가 그 자리에서 이미 가른다.
 - **기각.** pre-commit과 전체 검사가 백그라운드에서 도는 동안 Stop 훅이 커밋과 푸시를 거듭 요구했다. 그 훅은 이 저장소의 것이 아니라 세션 환경의 것이고, 잘못한 동작은 없었다.
+
+PR 직전 리뷰에서 `origin/HEAD`가 없는 일이 한 번 더 났다. 열린 항목 `cloud-session-clone-has-no-origin-head`에 22회차를 더했다.
 
 ## 다음
 
