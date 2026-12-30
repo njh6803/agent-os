@@ -46,6 +46,8 @@ PR을 열거나 병합하면 다음 작업의 지시문을 낸다(`docs/constitu
 
 `.scratch/plan.md`의 프론티어와 기능의 `.scratch/<slug>/` 상태(명세, 기능 계획 `.scratch/<slug>/plan.md`의 `**설계:**` 줄, 티켓)로 정한다. `.scratch/plan.md`는 `tools/plan_table.py`가 기능 계획과 티켓에서 만든 파일이라 프론티어와 기능의 상태(`끝` 줄이 있으면 done, done 티켓이 있으면 in-progress, 아니면 todo)를 도구가 계산한다. 병합 때 사람이 행을 고치지 않고, 읽기만 한다. `rag-engine:<slug>`가 막는 기능은 프론티어가 아니라 "다른 저장소를 기다리는 기능"에 따로 적히고, 그 막는 기능이 끝났는지는 문서 검색 서버 저장소를 보고 확인한다(ADR 0048).
 
+**표의 조건을 보기 전에 이력을 다 받는다.** `git rev-parse --is-shallow-repository`가 `true`면(클라우드 세션의 클론이 그렇다) `git fetch --unshallow origin`을 먼저 친다. 받지 못하면 첫 두 줄은 고르지 않고 그 오류를 보고에 쓴다. 얕은 클론은 첫 두 줄이 읽는 이력이 잘려 있다. 이미 main에 있는 커밋을 `git log origin/main..origin/dev`가 내어 출시 PR 줄이 맞는 것처럼 보였다(2026-12-30 손으로 봤다).
+
 | 지금(병합 뒤, 또는 끊을 때) | 다음 단계 | 시작 프롬프트 | 어디서 | 모델 |
 |---|---|---|---|---|
 | 병합 뒤에만. `git fetch origin` 뒤 `origin/dev`가 있고 `git merge-base --is-ancestor origin/main origin/dev`가 1로 끝나고, `gh pr list --base dev --head main --state open`이 비었다(main에만 있는 커밋이 dev에 들어가지 않았다. 핫픽스를 병합하고 main을 dev에 합치지 않았거나, 출시 PR의 merge 커밋이 dev에 없다. 후자는 내용 diff가 0이어도 해당하고, main이 strict라 그 merge 커밋을 dev에 합치지 않으면 다음 출시 PR이 막힌다. 열린 PR이 있으면 사용자에게 넘긴 것이라 고르지 않는다) | 운영에서 개발로 합치기 | `main을 dev에 합친다. next-session release.md의 "운영에서 개발로 합치기"를 Read로 열어 따른다` | 이 세션. 몇 분짜리 일이고 잊으면 핫픽스가 dev에 없는 채로 dev가 쌓여 다음 출시 PR(dev→main)에서 충돌할 수 있다(ADR 0043). 다른 줄보다 먼저 하고, 끝나면 이 표로 돌아와 원래 줄을 고른다. 끊을 때(인계 계기 포함)는 이 줄을 고르지 않고 "작업을 마치지 못한 채 끊는다" 줄의 "이어받을 상태"에 main을 dev에 합칠 것이 남았다고 적는다 | `없음` |
