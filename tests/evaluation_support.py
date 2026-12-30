@@ -10,8 +10,8 @@ from __future__ import annotations
 import io
 import json
 import shutil
-from collections.abc import AsyncGenerator, Awaitable, Callable, Mapping, Sequence
-from contextlib import asynccontextmanager
+from collections.abc import AsyncGenerator, Awaitable, Callable, Generator, Mapping, Sequence
+from contextlib import asynccontextmanager, contextmanager
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
@@ -277,6 +277,17 @@ class Rig:
             log=self.log.append,
         )
         return worker, models
+
+
+@contextmanager
+def live_worker(rig: Rig) -> Generator[None]:
+    """worker 프로세스가 쥐는 잠금을 시험이 쥔다. 서버는 worker가 떠 있다고 본다."""
+    held = WorkerLockFile(rig.backups).try_hold()
+    assert held is not None
+    try:
+        yield
+    finally:
+        held.release()
 
 
 @asynccontextmanager

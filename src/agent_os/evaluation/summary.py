@@ -15,6 +15,13 @@ from agent_os.evaluation.reading import AttemptReading
 from agent_os.evaluation.slots import Slot, results_by_slot
 from agent_os.evaluation.source_lines import recognizable
 from agent_os.evaluation.store import StoredAttempt
+from agent_os.evaluation.verdicts import (
+    Correctness,
+    HumanVerdicts,
+    counted_correct,
+    counted_ungrounded,
+    human_of,
+)
 
 # 0회부터 세어 줄이 열을 넘으면 10회부터를 한 줄로 묶는다
 _MANY_SEARCHES = 10
@@ -83,11 +90,12 @@ class Consistency:
 
 @dataclass(frozen=True)
 class VerdictCounts:
-    """정답률 옆에 적는 수. 판정 기준이 붙은 자리, 모델이 판정한 수, 판정이 없는 수(답이 없는 것과
-    판정 모델이 판정하지 못한 것), 도구 실패인데 판정된 수다."""
+    """정답률 옆에 적는 수. 판정 기준이 붙은 자리, 모델의 판정으로 센 수, 사람의 판정으로 센 수,
+    판정이 없는 수(답이 없는 것과 판정 모델이 판정하지 못한 것), 도구 실패인데 판정된 수다."""
 
     criterion_slots: int
     judged_by_model: int
+    judged_by_human: int
     no_answer: int
     not_judged: int
     tool_failure_judged: int
@@ -118,10 +126,13 @@ class Numbers:
     output_tokens: int
     # 실행과 판정에 든 시간의 합
     duration_ms: int
-    # 판정 기준이 붙은 항목이 없으면 셋 다 없다. 비율 둘은 돌지 않은 자리가 있어도 없다
+    # 판정 기준이 붙은 항목이 없으면 넷 다 없다. 비율 셋은 돌지 않은 자리가 있어도 없다
     accuracy: Ratio | None
     ungrounded: Ratio | None
     verdicts: VerdictCounts | None
+    # 사람이 본 답이 하나라도 있을 때만 있다. 모델과 사람의 판정이 모두 있는 자리 가운데 맞나가
+    # 같은 것이다
+    human_agreement: Ratio | None
     judge_input_tokens: int
     judge_output_tokens: int
 
@@ -263,6 +274,7 @@ def summarize(
     rounds: int,
     reading: ReadingRule,
     attempts: Sequence[StoredAttempt],
+    humans: HumanVerdicts,
 ) -> Numbers:
     results = results_by_slot(attempts)
     slots = [(item, results.get((item.id, number))) for item in items for number in _rounds(rounds)]
@@ -289,7 +301,8 @@ def summarize(
         if not reading.is_empty and result.search_count is not None
     ]
     criteria = sum(item.criterion is not None for item, _ in slots)
-    graded_by_model = [result for item, result in done if item.criterion is not None]
+    judged_slots = [result for item, result in done if item.criterion is not None]
+    seen = [one for one in judged_slots if human_of(one, humans) is not None]
     return Numbers(
         search_hit=SearchHits(
             first=sum(read.search == 1 for read in checked),
@@ -319,34 +332,52 @@ def summarize(
         duration_ms=sum(
             (each.duration_ms or 0) + (each.judge_duration_ms or 0) for each in attempts
         ),
-        accuracy=_accuracy(graded_by_model) if complete and criteria else None,
-        ungrounded=_ungrounded(graded_by_model) if complete and criteria else None,
-        verdicts=_verdict_counts(criteria, graded_by_model) if criteria else None,
+        accuracy=_accuracy(judged_slots, humans) if complete and criteria else None,
+        ungrounded=_ungrounded(judged_slots, humans) if complete and criteria else None,
+        verdicts=_verdict_counts(criteria, judged_slots, humans) if criteria else None,
+        human_agreement=_human_agreement(seen, humans) if complete and seen else None,
         judge_input_tokens=sum(each.judge_input_tokens or 0 for each in attempts),
         judge_output_tokens=sum(each.judge_output_tokens or 0 for each in attempts),
     )
 
 
-def _accuracy(results: Sequence[StoredAttempt]) -> Ratio:
-    counted = [one.model_correct for one in results if one.model_correct is not None]
-    return Ratio(sum(counted), len(counted))
+def _accuracy(results: Sequence[StoredAttempt], humans: HumanVerdicts) -> Ratio:
+    values = [counted_correct(one, humans) for one in results]
+    counted = [each for each in values if each is not Correctness.UNJUDGED]
+    return Ratio(counted.count(Correctness.CORRECT), len(counted))
 
 
-def _ungrounded(results: Sequence[StoredAttempt]) -> Ratio:
-    counted = [one.model_ungrounded for one in results if one.model_ungrounded is not None]
-    return Ratio(sum(counted), len(counted))
+def _ungrounded(results: Sequence[StoredAttempt], humans: HumanVerdicts) -> Ratio:
+    values = counted_ungrounded(results, humans)
+    return Ratio(sum(values), len(values))
 
 
-def _verdict_counts(criteria: int, results: Sequence[StoredAttempt]) -> VerdictCounts:
+def _verdict_counts(
+    criteria: int, results: Sequence[StoredAttempt], humans: HumanVerdicts
+) -> VerdictCounts:
     """`results`는 판정 기준이 붙은 자리 가운데 끝난 것의 결과다."""
-    judged = [one for one in results if one.model_correct is not None]
+    judged = [one for one in results if counted_correct(one, humans) is not Correctness.UNJUDGED]
+    by_human = sum(human_of(one, humans) is not None for one in judged)
     return VerdictCounts(
         criterion_slots=criteria,
-        judged_by_model=len(judged),
+        judged_by_model=len(judged) - by_human,
+        judged_by_human=by_human,
         no_answer=sum(not one.answered for one in results),
-        not_judged=sum(one.unjudged_reason is not None for one in results),
+        not_judged=sum(
+            one.unjudged_reason is not None and human_of(one, humans) is None for one in results
+        ),
         tool_failure_judged=sum(one.tool_failure is True for one in judged),
     )
+
+
+def _human_agreement(seen: Sequence[StoredAttempt], humans: HumanVerdicts) -> Ratio:
+    """`seen`은 사람이 판정을 적은 자리의 결과다. 모델의 판정도 있는 것만 분모에 든다."""
+    same = [
+        one.model_correct == human.correct
+        for one in seen
+        if one.model_correct is not None and (human := human_of(one, humans)) is not None
+    ]
+    return Ratio(sum(same), len(same))
 
 
 def _rounds(rounds: int) -> range:

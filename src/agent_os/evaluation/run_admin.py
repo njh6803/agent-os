@@ -60,6 +60,7 @@ from agent_os.evaluation.store import (
     Interruption,
     StoredAttempt,
     StoredEvaluation,
+    StoredVerdict,
     StoredVersion,
     VersionSummary,
 )
@@ -74,6 +75,13 @@ from agent_os.evaluation.summary import (
     summarize,
     tools_of,
     unread_pieces,
+)
+from agent_os.evaluation.verdicts import (
+    Correctness,
+    HumanVerdicts,
+    by_run,
+    counted_correct,
+    human_of,
 )
 from agent_os.sdk import PluginKind, PluginManifest, PluginName, RunId
 
@@ -159,7 +167,7 @@ class Accuracy:
 
     correct: int
     counted: int
-    # 답이 없거나 판정 모델이 판정하지 못해 판정이 없는 판정 기준 자리
+    # 답이 없거나 판정 모델이 판정하지 못했고 사람도 적지 않아 판정이 없는 판정 기준 자리
     unjudged: int
 
 
@@ -243,9 +251,10 @@ class Checks:
     tools: ToolCheckResult | None = None
     phrases: PhraseCheckResult | None = None
     duration_ms: int | None = None
-    # 모델의 판정과, 판정 모델이 판정하지 못한 까닭
+    # 모델의 판정과, 판정 모델이 판정하지 못한 까닭과, 사람의 판정
     verdict: Verdict | None = None
     unjudged_reason: str | None = None
+    human_verdict: StoredVerdict | None = None
 
 
 @dataclass(frozen=True)
@@ -431,23 +440,24 @@ class EvaluationAdmin:
         """기다리던 평가는 바로 중단됨이고, 도는 평가는 지금 도는 자리가 끝난 뒤에 듣는다. worker가
         떠 있지 않으면 도는 중이던 것과 중지하는 중이던 것도 바로 중단됨이다."""
         async with self._without_worker() as absent, self._store.transaction() as work:
-            record = await _locked(work, evaluation_id)
+            record = await locked_evaluation(work, evaluation_id)
             return await _changed(work, record, _stopped(record, worker_absent=absent))
 
     async def resume(self, evaluation_id: UUID, actor: str) -> EvaluationRow:
         """중단된 평가를 같은 바퀴로 줄의 끝에 세운다. 실행할 자리가 남았으면 에이전트 쪽을, 받을
         판정이 남았으면 판정 모델을 본다."""
         async with self._store.transaction() as work:
-            record = await _locked(work, evaluation_id)
+            record = await locked_evaluation(work, evaluation_id)
             if record.state != "interrupted":
                 raise EvaluationConflict("중단된 평가만 이어 돌린다")
-            version = await _version_of(work, record)
+            version = await version_of(work, record)
             attempts = await work.list_attempts([record.id])
+            humans = by_run(await work.list_verdicts([record.id]))
             # 끝난 때가 없는 시도의 자리는 worker가 집을 때 실패로 닫고 이번 바퀴에 실행하지 않는다
             cut_off = {(one.item_id, one.round) for one in attempts if one.ended_at is None}
             left = [
                 slot
-                for slot in remaining_slots(version.items, record, attempts)
+                for slot in remaining_slots(version.items, record, attempts, humans)
                 if slot.key not in cut_off
             ]
             self._check_usable(
@@ -462,14 +472,15 @@ class EvaluationAdmin:
         """끝난 평가의 바퀴를 하나 늘려 줄의 끝에 세운다. 답이 없는 자리와 도구 실패인 자리를
         worker가 새로 실행하고, 판정을 받지 못한 답은 판정만 다시 받는다."""
         async with self._store.transaction() as work:
-            record = await _locked(work, evaluation_id)
+            record = await locked_evaluation(work, evaluation_id)
             if record.state != "finished":
                 raise EvaluationConflict("끝난 평가만 다시 돌린다")
-            version = await _version_of(work, record)
+            version = await version_of(work, record)
             results = results_by_slot(await work.list_attempts([record.id]))
+            humans = by_run(await work.list_verdicts([record.id]))
             criteria = {item.id for item in version.items if item.criterion is not None}
             reruns = [key for key, result in results.items() if needs_rerun(result)]
-            unjudged = _unjudged_answers(results)
+            unjudged = _unjudged_answers(results, humans)
             if not reruns and not unjudged:
                 raise EvaluationConflict("다시 돌릴 실패한 항목이나 다시 받을 판정이 없다")
             judged = [key for key in reruns if key[0] in criteria]
@@ -601,18 +612,21 @@ class EvaluationAdmin:
             if record is None:
                 raise EvaluationAbsent
             (row,) = await _rows(work, [record], _positions(everything))
-            version = await _version_of(work, record)
+            version = await version_of(work, record)
             attempts = await work.list_attempts([record.id])
+            humans = by_run(await work.list_verdicts([record.id]))
         rounds = record.rounds or _FIRST_ROUNDS
         return EvaluationDetail(
             row=row,
             worker_running=self._worker_running(),
             record=record,
             denied_tools=_denied(attempts),
-            numbers=summarize(version.items, rounds, version.settings.reading, attempts),
+            numbers=summarize(version.items, rounds, version.settings.reading, attempts, humans),
             unread_pieces=unread_pieces(attempts),
             remaining_seconds=(
-                _remaining(version.items, record, attempts) if record.state == "running" else None
+                _remaining(version.items, record, attempts, humans)
+                if record.state == "running"
+                else None
             ),
         )
 
@@ -632,8 +646,9 @@ class EvaluationAdmin:
             record = await work.find_evaluation(evaluation_id)
             if record is None:
                 raise EvaluationAbsent
-            version = await _version_of(work, record)
+            version = await version_of(work, record)
             attempts = await work.list_attempts([record.id])
+            humans = by_run(await work.list_verdicts([record.id]))
         rounds = record.rounds or _FIRST_ROUNDS
         results = results_by_slot(attempts)
         views: list[tuple[ItemView, set[ItemFilter]]] = []
@@ -647,13 +662,13 @@ class EvaluationAdmin:
                 kinds.add("finished")
                 if not result.answered:
                     kinds.add("failed")
-                if result.model_correct is False:
+                if counted_correct(result, humans) is Correctness.WRONG:
                     kinds.add("incorrect")
                 if check_outcome(item, result) is CheckOutcome.FAILED:
                     kinds.add("unexpected")
             if False in agreement(item, rounds, results).values():
                 kinds.add("varied")
-            views.append((_item_view(item, rounds, attempts, results), kinds))
+            views.append((_item_view(item, rounds, attempts, results, humans), kinds))
         counts = ItemCounts(
             all=len(views),
             finished=sum("finished" in kinds for _, kinds in views),
@@ -671,8 +686,9 @@ class EvaluationAdmin:
             record = await work.find_evaluation(evaluation_id)
             if record is None:
                 raise EvaluationAbsent
-            version = await _version_of(work, record)
+            version = await version_of(work, record)
             attempts = await work.list_attempts([record.id])
+            humans = by_run(await work.list_verdicts([record.id]))
         found = next((each for each in attempts if each.run_id == run_id), None)
         if found is None:
             raise EvaluationRunAbsent
@@ -682,7 +698,7 @@ class EvaluationAdmin:
             item=item,
             attempt=_attempt_view(found),
             answered=found.answered,
-            checks=_checks(found),
+            checks=_checks(found, humans),
             tool_call_count=found.tool_call_count,
             model_call_count=found.model_call_count,
             input_tokens=found.input_tokens,
@@ -695,7 +711,7 @@ class EvaluationAdmin:
         )
 
 
-async def _locked(work: EvaluationWork, evaluation_id: UUID) -> StoredEvaluation:
+async def locked_evaluation(work: EvaluationWork, evaluation_id: UUID) -> StoredEvaluation:
     """평가를 읽고 트랜잭션이 끝날 때까지 그 줄을 잠근다. 끝났거나 중단된 평가를 바꾸는 길이
     지우기와 같은 줄을 잠근다. 중지도 잠근다. 읽은 줄 전체를 다시 적는데 조건은 상태뿐이라, 그사이
     평가가 한 바퀴를 더 돌면 바퀴 번호와 실행 계정이 옛 값으로 돌아간다."""
@@ -727,7 +743,7 @@ async def _changed(
     return row
 
 
-async def _version_of(work: EvaluationWork, record: StoredEvaluation) -> StoredVersion:
+async def version_of(work: EvaluationWork, record: StoredEvaluation) -> StoredVersion:
     version = await work.find_version(record.set_id, record.set_version)
     if version is None:
         raise AssertionError("평가가 가리키는 판은 외래 키가 지킨다")
@@ -756,6 +772,7 @@ async def _rows(
         for summary in await work.list_versions(set_id):
             summaries[(set_id, summary.version)] = summary
     attempts = await work.list_attempts([one.id for one in evaluations])
+    humans = by_run(await work.list_verdicts([one.id for one in evaluations]))
     rows: list[EvaluationRow] = []
     for one in evaluations:
         results = results_by_slot([each for each in attempts if each.evaluation_id == one.id])
@@ -765,8 +782,8 @@ async def _rows(
         # 정답률은 판정 기준이 든 판을 다 돌아야 나온다. 그때만 그 판의 항목을 읽는다
         accuracy = None
         if summary.criterion_count > 0 and len(results) == slot_count:
-            version = await _version_of(work, one)
-            accuracy = _accuracy(version.items, results, slot_count)
+            version = await version_of(work, one)
+            accuracy = _accuracy(version.items, results, slot_count, humans)
         finished = one.state == "finished"
         rows.append(
             EvaluationRow(
@@ -788,7 +805,7 @@ async def _rows(
                 retry_runs=sum(map(needs_rerun, results.values())) if finished else 0,
                 judge_model=one.judge_model,
                 criterion_count=summary.criterion_count,
-                retry_verdicts=len(_unjudged_answers(results)) if finished else 0,
+                retry_verdicts=len(_unjudged_answers(results, humans)) if finished else 0,
                 accuracy=accuracy,
                 has_approved_tools=bool(approved_tools_of(one.approved_tools)),
             )
@@ -797,14 +814,16 @@ async def _rows(
 
 
 def _unjudged_answers(
-    results: Mapping[tuple[str, int], StoredAttempt],
+    results: Mapping[tuple[str, int], StoredAttempt], humans: HumanVerdicts
 ) -> list[tuple[str, int]]:
     """판정 모델이 판정하지 못해 판정만 다시 받을 답의 자리. 다시 실행할 자리는 실행한 뒤에
-    판정을 받으므로 빠진다."""
+    판정을 받으므로 빠지고, 사람이 판정을 적은 답은 다시 부르지 않는다."""
     return [
         key
         for key, result in results.items()
-        if result.unjudged_reason is not None and not needs_rerun(result)
+        if result.unjudged_reason is not None
+        and human_of(result, humans) is None
+        and not needs_rerun(result)
     ]
 
 
@@ -812,9 +831,13 @@ def _remaining(
     items: Sequence[EvaluationItem],
     record: StoredEvaluation,
     attempts: Sequence[StoredAttempt],
+    humans: HumanVerdicts,
 ) -> int | None:
     """도는 중인 자리와 판정을 받는 자리도 아직 끝나지 않았으므로 남은 자리에 센다."""
-    left = [*remaining_slots(items, record, attempts), *being_judged(items, record, attempts)]
+    left = [
+        *remaining_slots(items, record, attempts, humans),
+        *being_judged(items, record, attempts, humans),
+    ]
     return remaining_seconds(left, attempts)
 
 
@@ -822,18 +845,22 @@ def _accuracy(
     items: Sequence[EvaluationItem],
     results: Mapping[tuple[str, int], StoredAttempt],
     slot_count: int,
+    humans: HumanVerdicts,
 ) -> Accuracy | None:
     """판정 기준이 없거나 돌지 않은 자리가 있으면 없다."""
     criteria = {item.id for item in items if item.criterion is not None}
     if not criteria or len(results) < slot_count:
         return None
     judged = [result for (item_id, _), result in results.items() if item_id in criteria]
-    counted = [result.model_correct for result in judged if result.model_correct is not None]
+    values = [counted_correct(result, humans) for result in judged]
+    counted = [each for each in values if each is not Correctness.UNJUDGED]
     return Accuracy(
-        correct=sum(counted),
+        correct=counted.count(Correctness.CORRECT),
         counted=len(counted),
         unjudged=sum(
-            not result.answered or result.unjudged_reason is not None for result in judged
+            not result.answered
+            or (result.unjudged_reason is not None and human_of(result, humans) is None)
+            for result in judged
         ),
     )
 
@@ -853,6 +880,7 @@ def _item_view(
     rounds: int,
     attempts: Sequence[StoredAttempt],
     results: Mapping[tuple[str, int], StoredAttempt],
+    humans: HumanVerdicts,
 ) -> ItemView:
     return ItemView(
         item_id=item.id,
@@ -861,16 +889,20 @@ def _item_view(
         evidence_count=len(item.evidence),
         attempts=tuple(_attempt_view(each) for each in attempts if each.item_id == item.id),
         rounds=tuple(
-            _round_view(number, results.get((item.id, number))) for number in range(1, rounds + 1)
+            _round_view(number, results.get((item.id, number)), humans)
+            for number in range(1, rounds + 1)
         ),
     )
 
 
-def _round_view(number: int, result: StoredAttempt | None) -> RoundView:
+def _round_view(number: int, result: StoredAttempt | None, humans: HumanVerdicts) -> RoundView:
     if result is None:
         return RoundView(round=number, attempt=None, answered=None, checks=Checks())
     return RoundView(
-        round=number, attempt=result.attempt, answered=result.answered, checks=_checks(result)
+        round=number,
+        attempt=result.attempt,
+        answered=result.answered,
+        checks=_checks(result, humans),
     )
 
 
@@ -884,7 +916,7 @@ def _attempt_view(attempt: StoredAttempt) -> AttemptView:
     )
 
 
-def _checks(attempt: StoredAttempt) -> Checks:
+def _checks(attempt: StoredAttempt, humans: HumanVerdicts) -> Checks:
     read = reading_of(attempt)
     return Checks(
         tool_failure=attempt.tool_failure,
@@ -895,12 +927,13 @@ def _checks(attempt: StoredAttempt) -> Checks:
         tools=tools_of(attempt),
         phrases=phrases_of(attempt),
         duration_ms=attempt.duration_ms,
-        verdict=_verdict_of(attempt),
+        verdict=verdict_of(attempt),
         unjudged_reason=attempt.unjudged_reason,
+        human_verdict=human_of(attempt, humans),
     )
 
 
-def _verdict_of(attempt: StoredAttempt) -> Verdict | None:
+def verdict_of(attempt: StoredAttempt) -> Verdict | None:
     if attempt.model_correct is None:
         return None
     return Verdict(

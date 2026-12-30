@@ -124,7 +124,8 @@ PR의 첫 봇 회차 뒤에 돌렸다. 낸 후보 6, 승인 3(모두 대기열�
 ## 다음
 
 - PR #835를 병합하기 전에 `-m llm`과 로컬 모델 시험(`tools/llm_local.py run`, 비용 확인 뒤)을 돌려야 한다. 병합은 사용자에게 먼저 묻는다.
-- answer-eval의 티켓 10은 PR #831로 dev에 병합됐고 이 브랜치가 합쳤다(아래 절). 10을 기다리던 11과 12는 이제 막는 것이 없다.
+- answer-eval의 티켓 10은 PR #831로, 11은 PR #840으로 dev에 병합됐고 이 브랜치가 둘 다 합쳤다.
+- #840에서 낡은 채 들어온 글 둘은 이 PR에서 고치지 않았다(09의 범위가 아니다). `src/agent_os/admin/evaluations.py`의 `incorrect` 거르기 주석("모델이 틀렸다고 판정한 회차". 지금은 사람의 판정이 먼저다)과 `tests/adapters/test_postgres_evaluation_tables.py` 머리의 "뒤 티켓이 짓는다"(11이 이미 지었다)이다.
 - 다른 기능의 프론티어는 `.scratch/plan.md`에 있다.
 
 
@@ -170,3 +171,37 @@ docs/journal/2026-12-30-0526-pre-approved-tools.md 의 "계정 전환 인계" �
 읽을 것: .claude/skills/next-session/merge.md
 이번 요청 범위: PR #835 병합까지. 병합은 사용자에게 먼저 묻는다
 ```
+
+## 새 계정의 이은 세션 (#840과 합치기)
+
+### 사용자 프롬프트
+
+사람이 직접 친 말은 없다. 다른 세션이 `create_session`으로 연 세션이고, 첫 지시는 아래 next-session 지시문이다.
+
+> docs/journal/2026-12-30-0526-pre-approved-tools.md 의 "계정 전환 인계" 절을 읽고 PR #835의 남은 일을 잇는다
+>
+> 다음 작업: .scratch/answer-eval/issues/09-pre-approved-tools.md. 평가에서 미리 승인한 도구를 쓴다
+> 다음 단계: PR 반영·병합
+> 어디서: 새 세션. 파일을 읽거나 고치기 전에 git fetch origin feature/09-pre-approved-tools, git switch feature/09-pre-approved-tools, git merge --ff-only origin/feature/09-pre-approved-tools를 차례로 치고 하나라도 실패하면 아무것도 고치지 말고 사용자에게 알린다
+> 시작 프롬프트: docs/journal/2026-12-30-0526-pre-approved-tools.md 의 "계정 전환 인계" 절을 읽고 PR #835의 남은 일을 잇는다
+> 브랜치: feature/09-pre-approved-tools
+> 모델: Sonnet 5.6 / high. 2의 잇는 지시문
+> 읽을 것: docs/journal/2026-12-30-0526-pre-approved-tools.md 의 "계정 전환 인계" 절, .claude/skills/next-session/merge.md
+> 이어받을 상태: 인계: PR 연 뒤 docs/journal/2026-12-30-0526-pre-approved-tools.md. 마지막 푸시의 CI와 봇 코멘트를 보지 못했다. 병합 조건인 -m llm 과 로컬 모델 시험(tools/llm_local.py run)이 남았다. 새 세션은 사용자의 PC에 붙어 있지 않고 모델 키가 없을 수 있으니 어디서 돌릴지 먼저 묻고, 비용을 먼저 보이고 확인받는다
+> 확인할 선행 조건: 없음
+> 이번 요청 범위: PR과 병합까지. 병합은 사용자에게 먼저 묻는다
+
+### 한 것
+
+- `f04caa1`의 검사는 `llm`과 CodeRabbit이 건너뜀이고 나머지가 성공이었다(`gh api`의 check-runs). claude-review의 남은 지적은 Nit과 참고였고 새로 고칠 것은 없었다.
+- PR이 충돌 상태라 `origin/dev`(`f91542eb`, #840과 #841)를 합쳤다. 충돌 11개 가운데 손글씨 9개는 양쪽을 합쳤고, `openapi.json`과 api-client의 타입은 다시 뽑았다. `admin.md`의 평가 경로 항목은 두 문장을 합쳐 다시 썼다(경로 열넷).
+- 커밋 전 검사: ruff 둘, pyright, lint-imports의 출력에 오류가 없었고, 평가·권한·라우터 시험 827개가 통과했다(러너의 출력).
+- 규칙 카나리아 넷(`admin_rule_evaluation_run_routes`, `evaluation_rule_layer`, `http_rule_evaluation_permission`, `worker_rule`)이 각각 통과 4였다(`tools/canary.py`, claude 2.1.358, `f04caa1` 위의 커밋하지 않은 병합 작업 트리). `evaluation_rule_layer`는 질문의 "아홉 가지"를 "열 가지"로 고친 뒤 다시 돌려 통과 4였다.
+- 첫 카나리아 묶음 뒤에 `.git/hooks/pre-commit.legacy`가 또 생겼다. pre-commit이 만든 훅이었고(머리 줄을 읽었다), `uv run pre-commit install -f`로 덮었다. 앞 회고의 `concurrent-hook-install-leaves-legacy-hook`과 같은 모양이라 다음 회고의 후보다.
+
+### 셀프 리뷰 (base `f04caa1`, 병합의 손으로 푼 부분과 09·11이 만나는 자리)
+
+표준 축과 명세 축 모두 Critical과 Major가 없었다. 명세 축은 임시 시험으로 "도구 거부, 판정 실패, 답 읽기, 사람 판정, 다시 돌리기"를 밟아 500이 없었다고 보고했다(본 세션은 다시 돌리지 않았다).
+
+- 고친 것: `evaluation_rule_layer.toml`의 항목 수, 카나리아의 "최신 결과"가 가리키는 이 일지의 실행 기록.
+- 남긴 것: #840에서 온 낡은 글 둘(위 "## 다음"). `http_rule_evaluation_permission.toml` 머리의 "세 곳"(묻는 것은 넷)은 병합 전부터 있던 글이고 판정에 닿지 않는다. `evaluations.py` 머리의 경로 수 "넷·다섯"은 그 모듈의 라우트만 센 값이고 다음 문장이 `evaluation_answers.py`를 가리킨다.

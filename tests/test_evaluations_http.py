@@ -741,7 +741,7 @@ async def _start_again(client: AsyncClient, first: dict[str, object]) -> dict[st
 
 
 async def _judge_by_hand(database: ScopedDatabase, run_ids: list[str]) -> None:
-    """사람의 판정을 적는 경로는 answer-eval 11이 짓는다. 판정의 줄은 표에 바로 넣는다."""
+    """판정의 줄을 표에 바로 넣는다. 판정 경로는 `test_evaluation_verdicts_http.py`가 본다."""
     insert = text(
         "INSERT INTO evaluation_verdicts (run_id, correct, account, decided_at) "
         "VALUES (:run_id, true, 'editor.one', now())"
