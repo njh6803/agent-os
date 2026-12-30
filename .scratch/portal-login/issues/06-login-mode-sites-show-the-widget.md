@@ -39,6 +39,6 @@
 
 ### 검증
 
-- [ ] `CLAUDE.md`의 검증 명령이 모두 초록이다. 위젯 테스트 페이지 e2e와 `-m llm_portal`을 친다. 위젯 테스트 페이지의 로그인을 건드리므로 위젯 관리 화면 e2e도 친다. 배포 안내를 고치므로 단독 배포 e2e도 로컬에서 친다. dev로 가는 PR의 CI는 그 시험을 돌리지 않는다
+- [x] `CLAUDE.md`의 검증 명령이 모두 초록이다. 위젯 테스트 페이지 e2e와 `-m llm_portal`을 친다. 위젯 테스트 페이지의 로그인을 건드리므로 위젯 관리 화면 e2e도 친다. 배포 안내를 고치므로 단독 배포 e2e도 로컬에서 친다. dev로 가는 PR의 CI는 그 시험을 돌리지 않는다
 
-  위 칸은 비워 둔다. `-m llm_portal`은 `ANTHROPIC_API_KEY`가 없는 클라우드 세션에서 돌리지 못했다. 병합하기 전에 돌릴 방법을 사용자에게 묻는다(일지 `2026-12-29-2131-login-mode-sites-show-the-widget`)
+  `-m llm_portal`은 클라우드 세션에 `ANTHROPIC_API_KEY`가 없어 사용자의 PC에 붙은 세션이 커밋 `6881e7e9`에서 돌렸다(1건 통과, 일지 `2026-12-29-2131-login-mode-sites-show-the-widget`)
