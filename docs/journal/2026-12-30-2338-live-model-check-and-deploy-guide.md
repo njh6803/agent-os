@@ -115,6 +115,21 @@ CI: `e2e-widget-admin`이 한 번 실패했다(`walkthrough.e2e.ts` 6단계, 위
 - 넘김: `operations.md`의 `llm_portal` 설명에 로그인 사례를 넣는 것(헌법).
 - 일지에만: `walkthrough.e2e.ts`의 CI 실패 한 번. 원인을 가르지 못해 `0306`의 갈래(부하에서 빨간 시간 시험)인지는 어림이다.
 
+### 선택 화면의 답 (2026-12-30 23:04 UTC 무렵)
+
+둘째 회차 뒤에 병합, 출시 PR, 헌법 문장을 한 화면에서 물었다. 그 전에 중재 세션(`session_01HXNnb6bSz8uZ1y3GkiEVCV`)이 "병합을 묻지 말고 진행하라"는 사용자의 말을 옮겨 왔다. 다른 세션이 옮긴 말은 승인으로 치지 않아 직접 물었다. 질문과 답의 라벨, 그 설명은 아래 그대로다.
+
+> 질문 1: PR #857(…)을 dev 브랜치에 병합할까요?
+> 답: "dev에 병합 (추천)" — 커밋 하나로 합쳐(squash) dev에 넣습니다. 중재 세션이 '묻지 말고 병합'이라는 말씀을 전해 왔지만, 다른 세션이 옮긴 말이라 직접 여쭙니다.
+>
+> 질문 2: …이 세션에서 출시 PR까지 이어 갈까요?
+> 답: "이번에는 병합까지만" — 출시 PR은 열지 않고, dev 병합과 다음 작업 세션 열기까지만 합니다.
+>
+> 질문 3: …'로그인한 뒤 묻는 사례'가 더해졌는데, 설명에도 넣을까요?
+> 답: "다음 정리 작업에서 넣기 (추천)" — 이 PR은 그대로 두고, 다음 하네스 정리 작업에서 결정 기록과 함께 문장을 더합니다.
+
+넘김 하나(`operations.md`의 설명)는 승인으로 바뀌어 대기열 `constitution-llm-portal-login-case`에 적었다(사용자 승인).
+
 ## 회고에서 볼 것
 
 - 클라우드의 도커 빌드가 프록시 인증서를 믿지 않아, 이번에도 저장소 밖의 임시 Dockerfile로 이미지 여섯을 지었다(대기열 `standalone-e2e-cloud-build-needs-proxy-ca`). 이번에는 `ARG`로 더해 최종 이미지의 환경에 남지 않았다.
@@ -133,9 +148,9 @@ CI: `e2e-widget-admin`이 한 번 실패했다(`walkthrough.e2e.ts` 6단계, 위
 
 ## 다음
 
-1. PR #857 병합. 사용자에게 먼저 묻는다.
-2. 병합한 뒤의 결정표: main 을 dev 에 합칠 일은 없다(`git merge-base --is-ancestor origin/main origin/dev`가 0, 실행). 이 PR 이 portal-login 의 `**끝:**` 줄을 dev 에 올리므로 다음 줄은 출시 PR(`next-session` `release.md` "출시 PR")이다. `deploy/release.toml`에 `candidate_for = "0.1.0"`이 있어 출시 후보이고, 승인 기록과 견주는 절차는 타지 않는다.
-3. 그 뒤는 하네스 chore 배치다. portal-login 의 마지막 티켓이었고 대기열에 회차 5 이상인 열린 항목이 있다(`tools/queue_open_rows.py`를 돌렸다).
+1. PR #857 병합. 사용자가 선택 화면에서 승인했다(위 "선택 화면의 답").
+2. 병합한 뒤의 결정표: main 을 dev 에 합칠 일은 없다(`git merge-base --is-ancestor origin/main origin/dev`가 0, 실행). 이 PR 이 portal-login 의 `**끝:**` 줄을 dev 에 올리므로 다음 줄은 출시 PR(`next-session` `release.md` "출시 PR")인데, 사용자가 이번에는 열지 않기로 했다. `deploy/release.toml`에 `candidate_for = "0.1.0"`이 있어 출시 후보이고, 다음에 열 때 승인 기록과 견주는 절차는 타지 않는다.
+3. 다음 작업은 하네스 chore 배치다. portal-login 의 마지막 티켓이었고 대기열에 회차 5 이상인 열린 항목이 있다(`tools/queue_open_rows.py`를 돌렸다). 사용자가 승인한 `constitution-llm-portal-login-case`를 함께 넣는다.
 4. 뒤로 넘긴 일: `tests/test_portal_llm.py`와 `tests/test_widget_llm.py`의 짝짓기 코드는 세 번째 사본이 생기면 공용 모듈로 뺀다(claude-review 의 권고). `operations.md`의 `llm_portal` 설명은 위 "헌법의 설명"의 제안이다.
 5. 이 세션의 클라우드 계열은 `depth` 7, `limit` 8 이다. 여기서 연 세션은 `depth` 8 이 되어 다시 세션을 열 수 없다.
 
