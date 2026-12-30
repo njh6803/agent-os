@@ -1,6 +1,6 @@
 // 로그아웃한 페이지(portal-login 티켓 02). 새 창의 페이지가 브라우저에서 창을 닫는지만 본다. 끝점의 갈래와 쿠키를 든 로그아웃은
-// 서버 시험(`server/handler.test.ts`)이 본다. 로그인이 아직 서지 않았고, 이 시험에는 브라우저에 로그인 상태 쿠키를 심는 길을 두지
-// 않았다.
+// 서버 시험(`server/handler.test.ts`)이 본다. 로그인까지 거친 로그아웃은 `e2e/login.e2e.ts` 가 보고, 이 시험에는 브라우저에 로그인
+// 상태 쿠키를 심는 길을 두지 않는다.
 
 import { stack } from "./env.ts";
 import { expect, test } from "./fixtures.ts";

@@ -82,3 +82,41 @@ Critical·Major 없음. 문서화된 표준의 강한 위반도 없다. 아래�
 3. 위젯 테스트 페이지 e2e 전체. 화면 코드를 고친 뒤 위젯 관리 화면 e2e를 다시 돌린다. 단독 배포 e2e의 다시 돌림은 `deploy/`나 `e2e-stack`이 바뀔 때만이다.
 4. 티켓 체크박스와 `Status: done`, `plan_table.py`, PR 직전 리뷰, PR, 봇 리뷰, 병합(사용자에게 먼저 묻는다).
 5. `-m llm_portal`은 이 클라우드에서 못 돌린다. 병합 전에 방법(티켓 05처럼 사용자의 PC)을 사용자에게 묻는다.
+
+## 화면 코드 고침과 마무리 (2026-12-30)
+
+### 받은 말
+
+바로 앞 세션이 알렸다: PR #836이 `dev`에 병합됐다(`gh api`로도 확인했다, `619cc754`). 그 글은 티켓 06 PR의 병합 승인이 아니라고 적었다.
+
+그 뒤 다른 세션("커밋 실패 중재 처리")이 계정 전환을 위한 마무리를 전했다. 그 세션이 옮긴 사용자의 말이고, 이 세션에 사람이 직접 친 것은 아니다.
+
+> 사용자(전해 들음): "새로운 계정으로 작업 이어나갈 수 있게 클라우드 세션들 마무리 해줘. 더 이상 새로운 작업 이어서 하지 못하게 막고 지금 작업 중인 것들은 끝까지 마무리하지 말고 이어받을 수 있을 정도가 되면 마무리 해줘."
+
+전한 지시: 새 작업·인계·새 PR·리뷰 회차·병합을 하지 않고, 남은 변경을 커밋해 푸시하고, 이어받을 내용을 일지에 적는다.
+
+### 한 것
+
+- `origin/dev`(`619cc754`까지)를 합쳤다.
+- `/sync-design-system 확인`: 판정 `clean`, 결정 `continue`(실행).
+- 합친 판에서 위젯 테스트 페이지 e2e가 75개 통과, 앞의 2개가 같게 실패했다(실행).
+- 고침: `browser/portal.ts`의 `mountWidget`이 정보 글을 `pointerdown` 대신 `click`에서 거둔다. `keydown`은 그대로다. 고친 뒤 위젯 테스트 페이지 e2e 77개가 모두 통과했다(실행). 원인 어림(누르는 순간 위젯이 밀려 올라간다)은 이 결과와 맞는다.
+- 리뷰의 낡은 주석 셋(`portal.css` 두 곳, `e2e/logout.e2e.ts` 머리)을 고쳤다.
+
+### 남은 것 (다음 세션)
+
+1. 위 고침의 셀프 리뷰(`/code-review`). 마무리 지시 때문에 하지 않았다.
+2. 위젯 관리 화면 e2e를 다시 돌린다. 13개 통과는 화면 고침 전의 판이다. 단독 배포 e2e(42개 통과, `ca111ff`)는 그 뒤 `deploy/`와 `e2e-stack`이 이 브랜치에서 바뀌지 않았다. 새로 합친 `dev`가 `deploy/standalone/evaluation-sets/`를 바꿨으므로 다시 돌릴지 정한다.
+3. 티켓 체크박스와 `Status: done`, `uv run python tools/plan_table.py`.
+4. PR 직전 리뷰(`/security-review`, `bug-perf-review`), PR(base `dev`), 봇 리뷰.
+5. 티켓은 `-m llm_portal` 초록을 요구한다. 클라우드에서는 못 돌린다. 병합 전에 방법(티켓 05처럼 사용자의 PC)을 사용자에게 묻는다.
+6. 병합은 사용자에게 먼저 묻는다.
+
+클라우드에서 단독 배포 e2e를 돌릴 때는 프록시 인증서를 더한 python·node 밑바탕 이미지가 필요하다(위 "이어받은 세션" 절).
+
+### 다음 세션에 넣을 시작 프롬프트
+
+```
+/implement .scratch/portal-login/issues/06-login-mode-sites-show-the-widget.md
+브랜치 feature/06-login-mode-sites-show-the-widget 를 이어받는다. 파일을 읽거나 고치기 전에 git fetch origin feature/06-login-mode-sites-show-the-widget, git switch feature/06-login-mode-sites-show-the-widget, git merge --ff-only origin/feature/06-login-mode-sites-show-the-widget 를 차례로 친다. 먼저 docs/journal/2026-12-29-2131-login-mode-sites-show-the-widget.md 의 "남은 것 (다음 세션)" 절을 읽고 거기부터 잇는다. PR과 병합까지이고 병합은 사용자에게 먼저 묻는다.
+```
