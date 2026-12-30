@@ -169,9 +169,9 @@ CodeRabbit CLI가 이 컨테이너에 없어(`which coderabbit`이 아무것도 
 | 후보 | 판정 | 근거와 간 자리 |
 |---|---|---|
 | 웹 편집 훅이 서버 파일의 주석 수정에도 알린다 | 넘김, 사용자 승인 | 훅을 좁히는 것. 새 항목 `web-edit-hook-flags-server-comment`(만료한 `web-edit-hook-skips-server-code`의 4회차) |
-| `wait_ci.py`가 건너뜀 상태보다 먼저 온 요청을 못 알아본다 | 승인(고침) | `wait-ci-request-comment-before-skip-check-run` 3회차. 제품 PR의 범위라 여기서 고치지 않는다 |
+| `wait_ci.py`가 건너뜀 상태보다 먼저 온 요청을 못 알아본다 | 승인(고침) | `wait-ci-request-comment-before-skip-check-run` 4회차. 제품 PR의 범위라 여기서 고치지 않는다 |
 | 셀프 리뷰를 반영하며 새로 쓴 주석 둘이 코드·시험과 어긋났고 PR 직전 리뷰가 잡았다 | 승인(회차) | `0347` 13회차 |
-| 클라우드에서 `gh pr` 대신 `gh api` 명령을 새로 지었다 | 승인(회차) | `skills-call-gh-pr-blocked-in-cloud` 14회차 |
+| 클라우드에서 `gh pr` 대신 `gh api` 명령을 새로 지었다 | 승인(회차) | `skills-call-gh-pr-blocked-in-cloud` 15회차 |
 | 클라우드의 도커 빌드에 프록시 인증서를 손으로 더했다 | 승인(회차) | `standalone-e2e-cloud-build-needs-proxy-ca` 2회차 |
 | 클라우드의 아티팩트 도구 이름이 스킬과 다르다 | 승인(회차) | `sync-skill-lacks-cloud-artifact-tools` 4회차 |
 | 아티팩트를 공유 읽기로만 읽어 글이 컨텍스트에 실렸다 | 기각 | 사용자가 그대로 두기로 닫은 항목(`design-system-artifact-belongs-to-previous-account`) |
@@ -217,3 +217,4 @@ CodeRabbit CLI가 이 컨테이너에 없어(`which coderabbit`이 아무것도 
 - 합친 트리에서(아래는 모두 실행): `pnpm -C web lint`·`format`·`typecheck` 종료 0, `vitest run apps/portal/server` 570개 통과, 위젯 테스트 페이지 e2e 81개 통과, `portal-login`과 `pilot-portal`의 변이 표 `--check` 통과, `-m llm_portal` `1 passed, 11437 deselected in 46.09s`(LLM 토큰 합계 6,997(입력 6,925, 출력 72), 트레이스 1개, 모델 호출 2건). 컨테이너에 `mcp-server-everything` 2.3.0을 전역에 깔았다. 위젯 관리 화면 e2e와 단독 배포 e2e는 손으로 다시 돌리지 않았다.
 - 대기열의 `web-edit-hook-flags-server-comment`를 같은 날 07 세션이 적은 `web-edit-hook-flags-server-code-again`에 합쳤다(같은 처방). 그 항목은 6회차다. 6회차는 충돌을 풀며 `e2e`와 `testing` 파일을 고칠 때 난 알림이고, 화면 코드를 고치지 않아 `/sync-design-system 확인`은 돌리지 않았다.
 - 병합 커밋의 첫 pre-commit은 `web-verify`에서 빨갰다. `apps/admin` 페이지 시험 7개와 `tools/generate-api-client.test.ts` 1개, 모두 8개가 실패했고(pytest·pyright 등은 통과) 이 병합이 고치지 않은 파일이다. 그 8개 파일만 따로 돌리니 280개가 통과했다(실행, 16.6s). pytest와 함께 4코어에서 돈 부하로 어림한다. 코드를 고치지 않고 다시 커밋했다.
+- 푸시 전에 `dev`가 다시 두 커밋(#835, #854) 앞서 대기열 파일 둘이 충돌했다. `dev`의 회차를 그대로 두고 이 티켓의 것을 `skills-call-gh-pr-blocked-in-cloud` 15회차, `wait-ci-request-comment-before-skip-check-run` 4회차로 옮기고 위 회고 표도 맞췄다.
