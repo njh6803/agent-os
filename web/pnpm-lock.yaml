@@ -317,6 +317,9 @@ importers:
       '@agent-os/e2e-stack':
         specifier: workspace:*
         version: link:../e2e-stack
+      '@agent-os/portal-policy':
+        specifier: workspace:*
+        version: link:../portal-policy
       '@playwright/test':
         specifier: ^1.63.0
         version: 1.63.0

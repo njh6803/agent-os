@@ -104,17 +104,31 @@ describe("등록 화면은", () => {
     expect(screen.getByRole("radio", { name: /^익명/ })).toHaveProperty("checked", true);
   });
 
-  test("고지 전문에 익명 식별자와 계정 기록을 말하는 처음 값이 들어 있고 등록용 도움말이 선다", async () => {
+  test("고지의 두 칸에 AI 안내로 시작하는 처음 값이 들어 있고 등록용 도움말이 선다", async () => {
     const user = await openNewSite();
 
     await user.click(tab(/^고지/));
 
+    expect(screen.getByRole("textbox", { name: /^고지의 짧은 줄/ })).toHaveProperty(
+      "value",
+      "AI가 쓴 답입니다. 중요한 내용은 출처의 문서에서 확인하세요.",
+    );
     const full = screen.getByRole("textbox", { name: /^고지 전문/ });
+    expect(full).toHaveProperty(
+      "value",
+      expect.stringContaining("이 위젯의 답은 AI가 문서를 찾아 쓴 것이라 틀릴 수 있습니다."),
+    );
     expect(full).toHaveProperty("value", expect.stringContaining("익명 식별자를 쿠키로 둡니다."));
     expect(full).toHaveProperty("value", expect.stringContaining("로그인하면 질문이"));
+    expect(full).toHaveProperty("value", expect.stringContaining("개인정보를 질문에 넣지 마세요."));
     expect(
       screen.getByText(
-        "위젯 테스트 페이지에 담는 사이트라 익명 식별자와 계정 기록의 문장을 처음 값으로 넣어 두었다. 자기 말로 다듬어도 된다.",
+        "AI가 쓴 답이라는 안내를 처음 값으로 넣어 두었다. 자기 말로 다듬어도 된다. 비우면 위젯은 줄의 글 없이 “고지 전문” 단추만 그린다.",
+      ),
+    ).toBeTruthy();
+    expect(
+      screen.getByText(
+        "AI가 쓴 답이라는 안내, 위젯 테스트 페이지에 담는 사이트에 필요한 익명 식별자와 계정 기록의 문장, 개인정보를 넣지 말라는 문장을 처음 값으로 넣어 두었다. 자기 말로 다듬어도 된다.",
       ),
     ).toBeTruthy();
   });

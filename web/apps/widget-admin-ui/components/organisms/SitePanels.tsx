@@ -259,7 +259,12 @@ export function SitePanels({
     case "notice":
       return (
         <>
-          {text("notice_summary", "고지의 짧은 줄", form.notice_summary, HELP.noticeSummary)}
+          {text(
+            "notice_summary",
+            "고지의 짧은 줄",
+            form.notice_summary,
+            registering ? HELP.noticeSummaryNew : HELP.noticeSummary,
+          )}
           {text(
             "notice_full",
             "고지 전문",

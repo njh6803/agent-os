@@ -57,6 +57,7 @@ import {
   type SiteSave,
   type Stack,
 } from "@agent-os/e2e-stack";
+import { COOKIE_LIFETIME_DAYS, initialNoticeFull } from "@agent-os/portal-policy";
 import { stringify } from "smol-toml";
 import { createCertificates, IDP_HOST, startFakeIdp } from "../testing/fake-idp.ts";
 import {
@@ -77,7 +78,6 @@ import {
 import { startOtherPage } from "./other-page.ts";
 import {
   AGENT,
-  DEFAULT_NOTICE_FULL,
   DOWN_SERVER,
   ID_TOKEN_SERVER,
   LOGIN_SERVER,
@@ -334,7 +334,7 @@ function siteSaveOf(site: E2eSite, firstAgent: string, portalOrigin: string): Si
     theme: site.theme,
     ...(site.mode === undefined ? {} : { mode: site.mode }),
     ...(site.loginPromptStyle === undefined ? {} : { loginPromptStyle: site.loginPromptStyle }),
-    noticeFull: site.notice ?? DEFAULT_NOTICE_FULL,
+    noticeFull: site.notice ?? initialNoticeFull(COOKIE_LIFETIME_DAYS),
     ...(site.loginButton === undefined
       ? {}
       : {

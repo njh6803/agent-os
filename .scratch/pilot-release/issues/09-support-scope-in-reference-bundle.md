@@ -39,3 +39,7 @@
 ### 검증
 
 - [ ] `CLAUDE.md`의 검증 명령이 모두 초록이다. `deploy/reference/`와 묶음을 짓는 도구를 고치므로 통합 배포 시험과, 단독 배포 e2e와 그 실제 모델 시험(`docs/constitution/operations.md` LLM 테스트)을 로컬에서 친다
+
+## Comments
+
+2026-12-30, 04에서 넘김(PR 직전 버그·성능 리뷰). `docs/release-notes/upgrade/portal-follows-widget-settings.md`의 4단계가 배포 안내의 "위젯 설정 넣기" 절과 `psql` 예시를 가리키는데, 지금 `deploy/standalone/README.md`에는 그 절이 없다(안내는 "첫 사이트 등록하기"에서 관리 화면으로 등록하게 한다. 리뷰 서브에이전트가 grep으로 0건을 봤다). 정식 판이 아직 없어 이 원고가 0.1.0의 릴리스 노트에 실린다. 릴리스 노트의 글을 준비할 때 가리키는 곳을 고친다.
