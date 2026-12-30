@@ -331,7 +331,7 @@ PR 직전 리뷰가 겨냥할 새 문장은 다음과 같다.
 - **병합은 사용자에게 먼저 묻는다.**
 - **이 세션은 사용자의 PC에 붙어 있지 않았다.** 이어서 쓸 스크래치패드 파일도 없다.
 - **남은 단계.** 차례대로다.
-  1. PR 직전 리뷰(`docs/constitution/operations.md` 리뷰 파이프라인 2). 이 컨테이너에는 CodeRabbit CLI가 없었다(`which coderabbit`이 찾지 못했다). 새 컨테이너에도 없으면 대체 둘(`bug-perf-review`, `/security-review`)이다. 넘길 때 dev는 이 브랜치보다 커밋 둘(#835, #854) 앞서 있었고 합치지 않았다. `git merge-tree`로 보니 충돌은 없고 함께 고친 파일은 `.scratch/plan.md` 하나다. `/security-review` 앞에서 dev를 합치고 `tools/plan_table.py --check`를 본다. 새 클론에 `origin/HEAD`가 없으면 `git remote set-head origin dev`를 친다. 밀 주장은 "셀프 리뷰"의 "고친 것" 끝에 있는 일곱 문장이다.
+  1. PR 직전 리뷰(`docs/constitution/operations.md` 리뷰 파이프라인 2). 이 컨테이너에는 CodeRabbit CLI가 없었다(`which coderabbit`이 찾지 못했다). 새 컨테이너에도 없으면 대체 둘(`bug-perf-review`, `/security-review`)이다. 넘기기 전에 dev(`7ae78c4`, #835와 #854)를 합쳤다. 충돌은 없었고, 합친 뒤 `plan_table --check`, `sibling_overlap`, `pytest -m repo_docs`(54건), `ruff` 둘, `check_instructions`가 모두 종료 코드 0이었다. 그 뒤 dev가 또 나아갔으면 `/security-review` 앞에서 다시 합친다. 새 클론에 `origin/HEAD`가 없으면 `git remote set-head origin dev`를 친다. 밀 주장은 "셀프 리뷰"의 "고친 것" 끝에 있는 일곱 문장이다.
   2. PR을 dev로 연다. 면제 PR(기능의 설계)이다. 클라우드에서는 `gh pr create` 대신 `gh api -X POST repos/njh6803/agent-os/pulls`다.
   3. 봇 회차, 병합(사용자에게 먼저 묻는다), 회고, `## 다음`, 다음 작업 지시문.
 - **PR 본문의 요지.**
