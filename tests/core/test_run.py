@@ -10173,7 +10173,11 @@ async def test_나간_호출이_기록_없이_끝나면_일시정지를_남기�
 
     assert [e.type for e in events] == ["run_started", "run_failed"]
     assert _cause(events) == "agent_code"
-    assert "기록 없이 끝나" in str(events[-1])
+    failed = events[-1]
+    assert isinstance(failed, RunFailed)
+    assert "기록 없이 끝나" in failed.error
+    # 실패한 모델 호출은 트레이스에 없으므로 그 까닭은 실패 문구에만 남는다.
+    assert ("API down" in failed.error) == (lost == "모델 호출이 실패했다")
 
 
 class CleanupCallsLockedAgent:

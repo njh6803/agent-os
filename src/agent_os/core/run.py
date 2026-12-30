@@ -530,6 +530,7 @@ class _Context:
         self._in_flight = 0
         self._all_landed: anyio.Event | None = None
         self._cut = False
+        self._cut_error: Exception | None = None
         self._resumed = False
         self._clock = clock
         self._model = model
@@ -581,6 +582,13 @@ class _Context:
     def cut(self) -> bool:
         """끊기로 정한 뒤에 나간 호출이 기록 없이 끝났는가."""
         return self._cut
+
+    @property
+    def cut_message(self) -> str:
+        """기록이 빠져 일시정지를 남기지 못한 실행의 실패 문구. 호출이 예외로 끝났으면 그것을
+        든다 — 그 호출은 트레이스에 없어 여기가 아니면 까닭이 남지 않는다."""
+        error = self._cut_error
+        return _CUT_CALL if error is None else f"{_CUT_CALL}: {_describe(error)}"
 
     @property
     def replaying(self) -> bool:
@@ -876,8 +884,11 @@ class _Context:
         self._in_flight += 1
         try:
             yield
-        except BaseException:
-            self._cut = self._cut or self.halted
+        except BaseException as error:
+            if self.halted:
+                self._cut = True
+                if self._cut_error is None and isinstance(error, Exception):
+                    self._cut_error = error
             raise
         finally:
             self._in_flight -= 1
@@ -1365,7 +1376,7 @@ class _Body:
             if ctx.halted:
                 await ctx.drain()
                 if ctx.paused and ctx.cut:
-                    self._hold_failure(_CUT_CALL, "agent_code")
+                    self._hold_failure(ctx.cut_message, "agent_code")
         finally:
             # 일시정지를 정했고 나간 호출의 기록이 다 있으면 결말이 정해진 것이다. 에이전트의 정리
             # 코드(`_closing`)가 기다리는 동안 기한이 와 이 자리를 예외로 지나가도 실패를 덧붙이지
