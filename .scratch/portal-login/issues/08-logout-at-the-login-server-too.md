@@ -10,7 +10,7 @@
 
 **Blocked by:** 06 (로그인 모드 사이트에서도 위젯이 뜬다)
 
-**Status:** ready-for-agent
+**Status:** in-progress
 
 ### 로그인 서버로 보내기
 

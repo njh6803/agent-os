@@ -1,0 +1,53 @@
+# 2026-12-30 로그인 서버에서도 함께 로그아웃한다 (portal-login 티켓 08)
+
+## 받은 말
+
+사람이 직접 친 프롬프트는 이 세션에 없었다. 첫 메시지는 앞 세션이 보낸 지시문이다.
+
+> 다음 작업: .scratch/portal-login/issues/08-logout-at-the-login-server-too.md. 로그인 서버에서도 함께 로그아웃
+> 다음 단계: 구현
+> 어디서: 새 세션. 나란히 여는 2 중 2
+> 시작 프롬프트: /implement .scratch/portal-login/issues/08-logout-at-the-login-server-too.md
+> 브랜치: feature/08-logout-at-the-login-server-too
+> 모델: Sonnet 5.6 / high
+> 읽을 것: docs/journal/2026-12-29-2131-login-mode-sites-show-the-widget.md의 "다음", .scratch/portal-login/issues/07-expired-login-continues-without-login.md
+> 이어받을 상태: 없음
+> 확인할 선행 조건: 없음
+> 이번 요청 범위: PR과 병합까지
+
+## 한 것
+
+- 새 창의 로그아웃(`windowLogout`)에 명세 "로그아웃" 표의 5, 6, 7줄을 지었다. `oidc.ts`에 `logoutAddress`를 더했고, 설정 문서가 로그아웃 주소를 알리지 않는 갈래의 페이지를 더했다.
+- 가짜 로그인 서버에 로그아웃 끝점을 더하고, e2e에 "함께 로그아웃" 항목과 사이트(`together`)와 사례 하나를 더했다.
+- `deploy/standalone/README.md` "로그인 서버 등록하기" 차례 6을 지금의 일로 고쳤다.
+- 느낌표는 붙이지 않는다. 운영자가 올릴 때 고칠 것이 없고, 돌아오는 주소의 등록은 배포 안내 차례 3이 이미 말한다. 기능 단락은 마지막 티켓(09)의 몫이다.
+
+## 디자인 시스템 웹 편집 확인 (`/sync-design-system 확인`)
+
+판정 `clean`, 결정 `continue`(실행). `read_file`은 거부해 `read_shared_artifact`로 읽었고, 그 출력은 세션 기록 파일에서 스크립트로 꺼냈다. 꺼낸 파일 19개의 바이트 수는 도구 요약의 값과 같았다(스크립트가 찍은 수를 눈으로 대 봤다). 앞의 호출은 `files` 없이 불러 파일 목록 전체가 컨텍스트에 실렸다.
+
+## 셀프 리뷰 (`/code-review`, 고정점 `origin/dev` `885f2de9`, 커밋 0, 파일 12, 미추적 2)
+
+두 축 모두 Critical·Major 없음.
+
+### 명세 축
+
+- Minor, 고침: 로그아웃 주소를 알리지 않는 설정 문서를 기억하지 않았다. 명세 "로그인 흐름"은 쓸 수 있는 답을 기억한다. 시험을 먼저 빨갛게 보고 고쳤다.
+- Minor, 고침: `e2e/stack.ts` 머리의 사이트 수와 로그인 서버 항목 수가 옛 값이었다.
+- Nit, 남김: 가짜 로그인 서버가 로그아웃 호출을 따로 세지 않는다. e2e는 브라우저의 요청(`watchIdpRequests`)으로 본다.
+
+### 표준 축
+
+- Minor, 고침: `e2e/stack.ts`의 옛 수(위와 같다), 프로브 표 `README.md`의 빠진 줄, 새 변이 표 머리의 대상 설명, `logout.test.ts` 머리의 넓은 문장.
+- Nit, 고침: `oidc.ts`의 `end`를 `buildLogoutAddress`로 바꿨다. 다른 사이트 이동 변이의 표지를 좁혔다.
+- Nit, 고침: 지문 변이에서 `handler.test.ts`가 진짜 `fetch`로 로그인 서버를 부르게 될 수 있었다(표준 축이 코드를 읽고 짚었다). 그 파일의 `oidc`를 연결 실패 `fetch`로 바꿨고, `logout_mutations.toml` 일곱을 다시 돌려 모두 기대대로였다.
+- 남김: `afterLogout`의 실패 갈래 셋이 로그 한 줄과 페이지를 되풀이하는 것("시작"과 같은 모양), `{issuer, clientId}` 타입의 반복.
+
+## 검사
+
+- 서버 시험: `pnpm -C web exec vitest run apps/portal/server` 552개 통과(실행).
+- 위젯 테스트 페이지 e2e: 78개 통과(실행, 셀프 리뷰 반영 전).
+- 위젯 관리 화면 e2e: 13개 통과(실행).
+- 단독 배포 e2e: 42개 통과(실행). 클라우드의 도커 빌드가 프록시 인증서를 믿어야 해서, 스크래치패드의 스크립트로 python·node 밑바탕 이미지에 인증서를 더해 여섯 이미지를 짓고 `AGENT_OS_STANDALONE_NAMESPACE`와 `AGENT_OS_STANDALONE_VERSION`을 주었다. 저장소 파일은 고치지 않았다. 대기열 `standalone-e2e-cloud-build-needs-proxy-ca`의 일이 또 났다(회고에서 셀 것).
+- `-m llm_portal`: 클라우드에서 `AGENT_OS_ANTHROPIC_KEY`를 옮겨 담아 돌렸다(ADR 0074). `1 passed, 11437 deselected in 54.56s`, LLM 토큰 합계 6,997(입력 6,925, 출력 72), 트레이스 1개, 모델 호출 2건.
+- 변이: `logout_login_server_mutations.toml` 일곱 모두 기대대로 빨강(실행).

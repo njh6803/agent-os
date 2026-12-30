@@ -103,6 +103,8 @@ export interface SiteSave {
   /** 있으면 위젯이 그 주소를 새 창으로 여는 로그인 단추를 그린다. */
   readonly loginUrl?: string;
   readonly logoutUrl?: string;
+  /** 위젯이 로그아웃 주소를 부르는 방법. 없으면 창 없이 부른다. */
+  readonly logoutMethod?: "background" | "new_window";
   /** 로그인 전 화면의 모양. 없으면 대화 안의 카드다. */
   readonly loginPromptStyle?: "card" | "input_button" | "intro_button";
   /** 있으면 위젯 테스트 페이지에 담는다. 담을 때만 발급자와 신원 확인 방식이 필요하다. */
@@ -130,7 +132,7 @@ export function siteSaveBody(site: SiteSave): Record<string, unknown> {
     login_url: site.loginUrl ?? null,
     login_label: null,
     logout_url: site.logoutUrl ?? null,
-    logout_method: "background",
+    logout_method: site.logoutMethod ?? "background",
     expiry_notice_style: "card",
     tab_title: null,
     contact_url: null,

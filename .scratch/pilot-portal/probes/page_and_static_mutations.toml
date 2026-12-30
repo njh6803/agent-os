@@ -51,8 +51,8 @@ expect_output = ["expected '/portal/' to be '/portal/?site=other&x=1'"]
 
 [[mutation.edit]]
 file = "web/apps/portal/server/handler.ts"
-old = '''      Location: `${PAGE}${request.query}`,'''
-new = '''      Location: PAGE,'''
+old = '''  return redirect(`${PAGE}${request.query}`);'''
+new = '''  return redirect(PAGE);'''
 
 [[mutation]]
 name = "루트가 POST 도 넘기면 405 사례가 빨갛다"
