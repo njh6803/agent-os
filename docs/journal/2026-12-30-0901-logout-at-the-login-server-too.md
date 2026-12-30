@@ -111,3 +111,17 @@ CodeRabbit CLI가 이 컨테이너에 없어(`which coderabbit`이 아무것도 
 - 변이 `logout_login_server_mutations.toml` 여덟 모두 기대대로 빨강, 기준선 vitest 22건과 playwright 1건 초록(실행).
 - 반영 뒤 위젯 테스트 페이지 e2e 78개 통과(실행). `-m llm_portal` `1 passed, 11437 deselected in 38.23s`, LLM 토큰 합계 6,997(입력 6,925, 출력 72), 트레이스 1개, 모델 호출 2건(실행). 컨테이너에 `mcp-server-everything` 2.3.0을 전역에 깔고 돌렸다.
 - 위젯 관리 화면 e2e와 단독 배포 e2e는 반영 뒤에 다시 돌리지 않았다. 반영한 것은 로그아웃에서 설정 문서를 기억하는 조건과 주석, 시험이다.
+
+## 인계 (PR 연 뒤)
+
+이 세션의 제목은 `feature/08-logout-at-the-login-server-too`다. PR #850(base `dev`)을 연 뒤 세션 컨텍스트가 인계 문턱을 넘어 넘긴다. 봇 리뷰는 아직 부르지 않았다(`@coderabbitai review` 코멘트 없음).
+
+- 남은 단계: `next-session` `merge.md` 2(봇 회차)부터. 그 뒤 회고(`retro`)와 "다음", 병합.
+- 병합은 사용자에게 먼저 묻는다.
+- 로컬 모델 시험은 범위(`operations.md` LLM 테스트)의 경로를 고치지 않아 해당하지 않는다(`web/apps/portal`만 고쳤다).
+- 사용자에게 묻고 답을 기다리는 질문은 없다. 사용자의 PC에는 붙어 있지 않았다.
+
+### 회고 때 셀 것 (이어받은 세션의 것)
+
+- 변이 전체 실행을 커밋 전에 띄웠다가 도구의 알림과 Stop 훅(커밋하지 않은 변경)을 받고 멈춘 뒤 커밋하고 다시 돌렸다(대기열 359의 알림이 났다).
+- 훅이 막은 것: 작업 폴더를 옮기는 `cd`, 40줄 넘는 heredoc, dev에 뒤처진 채 푸시. 파이프 뒤의 판정 명령은 알림을 받았다.
