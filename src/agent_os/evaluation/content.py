@@ -22,6 +22,7 @@ MAX_VERSION_BYTES = 500_000
 MAX_TYPE_LENGTH = 40
 MAX_SOURCE_LINE_LENGTH = 200
 MAX_NAME_LENGTH = 100
+MAX_JUDGING_INSTRUCTIONS_LENGTH = 20_000
 ITEM_ID_PATTERN = r"^[A-Za-z0-9._-]{1,64}$"
 
 NO_READING_REASON = "문서 근거 검사가 있는데 읽는 법이 비어 있다"
@@ -61,6 +62,8 @@ class EvaluationSetSettings(BaseModel):
     model_config = _MODEL_CONFIG
 
     reading: ReadingRule = ReadingRule()
+    # 판정 지시문. 비우면 제품의 기본 지시문(`judging`)을 쓴다
+    judging_instructions: Annotated[str, Field(max_length=MAX_JUDGING_INSTRUCTIONS_LENGTH)] = ""
 
 
 class ExpectedEvidence(BaseModel):
@@ -104,6 +107,8 @@ class EvaluationItem(BaseModel):
     evidence: tuple[ExpectedEvidence, ...] = ()
     tools: ExpectedTools = ExpectedTools()
     phrases: ExpectedPhrases = ExpectedPhrases()
+    # 판정 기준(기대하는 답의 요지). 있으면 판정 모델이 답을 판정한다
+    criterion: _NonEmpty | None = None
 
 
 @dataclass(frozen=True)
@@ -129,7 +134,7 @@ def item_problems(item: EvaluationItem) -> list[Problem]:
         item.phrases.required,
         item.phrases.forbidden,
     )
-    if not any(checks):
+    if not any(checks) and item.criterion is None:
         found.append(Problem((), "평가 검사가 하나도 없다"))
     for index, evidence in enumerate(item.evidence):
         # 견줄 때 공백을 지우므로 공백뿐인 구절은 어느 글에나 든 것으로 세어진다
@@ -198,6 +203,11 @@ def version_bytes(settings: EvaluationSetSettings, items: Sequence[EvaluationIte
     lines = ['{"settings":' + settings.model_dump_json(exclude_defaults=True) + "}"]
     lines.extend(item.model_dump_json(exclude_defaults=True) for item in items)
     return sum(len(line.encode("utf-8")) + 1 for line in lines)
+
+
+def criterion_count(items: Sequence[EvaluationItem]) -> int:
+    """판정 기준이 붙은 항목의 수."""
+    return sum(item.criterion is not None for item in items)
 
 
 def content_problems(
