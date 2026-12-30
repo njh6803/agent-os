@@ -1,0 +1,198 @@
+# step-up-login 티켓 06 의 변이 표. 명세 "좋은 시험"의 규칙 31(안내에 도구 이름과 실행 식별자가 없고, 안내 뒤에도 질문한다)과
+# 규칙 18 의 "단추가 남지 않는다" 몫, 그리고 개발자 도구의 한 줄, 읽어 주는 글, 포커스, 안내의 모양을 하나씩 빼거나 넓혀 본다.
+# 규칙 18 의 나머지(로그인 안내를 켠 뒤의 갈래)는 티켓 07 의 것이라 여기 없다.
+#   PYTHONUTF8=1 uv run python tools/mutate.py .scratch/step-up-login/probes/widget_notice_mutations.toml [번호 ...]
+
+[runner.pages]
+command = ["pnpm", "exec", "vitest", "run", "--project", "widget-pages"]
+cwd = "web"
+judge = "vitest"
+
+[runner.stories]
+command = ["pnpm", "exec", "vitest", "run", "--project", "widget-storybook"]
+cwd = "web"
+judge = "vitest"
+
+# --- 규칙 31. 안내에 실행 식별자와 도구 이름이 없고, 안내 뒤에도 질문한다 -----------------------------------------
+
+[[mutation]]
+name = "로그인 요구도 실패 알림으로 그리면 빨갛다"
+runner = "pages"
+tests = ["apps/widget/components/pages/WidgetFailures.test.tsx", "-t", "실패 알림 대신 제목만 든 안내"]
+expect = "red"
+expect_output = ['''role="alert"''']
+
+[[mutation.edit]]
+file = "web/packages/widget-ui/src/components/organisms/FailureAlert.tsx"
+old = '''      return endedForLogin(outcome)
+        ? null
+        : { notice: causeNotice(outcome.cause), runId: outcome.runId };'''
+new = '''      return { notice: causeNotice(outcome.cause), runId: outcome.runId };'''
+
+[[mutation]]
+name = "안내 곁에 실행 식별자를 적으면 빨갛다"
+runner = "pages"
+tests = ["apps/widget/components/pages/WidgetFailures.test.tsx", "-t", "실패 알림 대신 제목만 든 안내"]
+expect = "red"
+expect_output = ['''  run_7''']
+
+[[mutation.edit]]
+file = "web/packages/widget-ui/src/components/organisms/Conversation.tsx"
+old = '''        {endedForLogin(outcome) ? <LoginRequiredNotice kind="unanswerable" /> : null}'''
+new = '''        {endedForLogin(outcome) ? <LoginRequiredNotice kind="unanswerable" /> : null}
+        {endedForLogin(outcome) ? <p>{exchange.runId}</p> : null}'''
+
+[[mutation]]
+name = "안내 안에 도구 이름을 적으면 빨갛다"
+runner = "pages"
+tests = ["apps/widget/components/pages/WidgetFailures.test.tsx", "-t", "실패 알림 대신 제목만 든 안내"]
+expect = "red"
+expect_output = ['''질문입니다orders.lookup''']
+
+[[mutation.edit]]
+file = "web/packages/widget-ui/src/components/organisms/LoginRequiredNotice.tsx"
+old = '''    return <Card name={UNANSWERABLE_NAME} icon="info" title={UNANSWERABLE_TITLE} />;'''
+new = '''    return (
+      <Card name={UNANSWERABLE_NAME} icon="info" title={UNANSWERABLE_TITLE}>
+        <p>orders.lookup</p>
+      </Card>
+    );'''
+
+[[mutation]]
+name = "로그인 요구로 끝난 대화를 도는 중으로 보면 다른 질문을 못 보내 빨갛다"
+runner = "pages"
+tests = ["apps/widget/components/pages/WidgetFailures.test.tsx", "-t", "떠 있어도 다른 질문을 보낼 수 있다"]
+expect = "red"
+expect_output = ['''Unable to find an element with the text: 도착 예정입니다.''']
+
+[[mutation.edit]]
+file = "web/packages/widget-ui/src/lib/conversation.ts"
+old = '''  return last.outcome.kind === "paused" ? "paused" : "idle";'''
+new = '''  return last.outcome.kind === "paused" ? "paused" : endedForLogin(last.outcome) ? "running" : "idle";'''
+
+# --- 규칙 18. 안내에 단추가 없다 -------------------------------------------------------------------------------
+
+[[mutation]]
+name = "답할 수 없는 질문 안내에 단추를 달면 빨갛다"
+runner = "pages"
+tests = ["apps/widget/components/pages/WidgetLogin.test.tsx", "-t", "표시가 없는 로그인한 사람"]
+expect = "red"
+expect_output = ['''+   <button''']
+
+[[mutation.edit]]
+file = "web/packages/widget-ui/src/components/organisms/LoginRequiredNotice.tsx"
+old = '''    return <Card name={UNANSWERABLE_NAME} icon="info" title={UNANSWERABLE_TITLE} />;'''
+new = '''    return (
+      <Card name={UNANSWERABLE_NAME} icon="info" title={UNANSWERABLE_TITLE}>
+        <Button variant="primary">{LOGIN_NOTICE_BUTTON}</Button>
+      </Card>
+    );'''
+
+# --- 개발자 도구의 한 줄 ---------------------------------------------------------------------------------------
+
+[[mutation]]
+name = "로그인하지 않은 사람의 토큰에도 남기면 빨갛다"
+runner = "pages"
+tests = ["apps/widget/components/pages/WidgetLogin.test.tsx", "-t", "로그인하지 않은 사람"]
+expect = "red"
+expect_output = ['''+   "로그인한 사람의 토큰에''']
+
+[[mutation.edit]]
+file = "web/apps/widget/components/pages/ConnectedWidget.tsx"
+old = '''  const unmarked = identity !== null && identity.signedIn && !identity.loginVerified;'''
+new = '''  const unmarked = identity !== null && !identity.loginVerified;'''
+
+[[mutation]]
+name = "표시가 있는 사람에게도 남기면 빨갛다"
+runner = "pages"
+tests = ["apps/widget/components/pages/WidgetLogin.test.tsx", "-t", "로그인 확인 표시가 있는 사람"]
+expect = "red"
+expect_output = ['''+   "로그인한 사람의 토큰에''']
+
+[[mutation.edit]]
+file = "web/apps/widget/components/pages/ConnectedWidget.tsx"
+old = '''  const unmarked = identity !== null && identity.signedIn && !identity.loginVerified;'''
+new = '''  const unmarked = identity !== null && identity.signedIn;'''
+
+[[mutation]]
+name = "로그인 주소가 있는 사이트에서만 남기면 빨갛다"
+runner = "pages"
+tests = ["apps/widget/components/pages/WidgetLogin.test.tsx", "-t", "로그인 주소가 없다"]
+expect = "red"
+expect_output = ['''-   "로그인한 사람의 토큰에''']
+
+[[mutation.edit]]
+file = "web/apps/widget/components/pages/ConnectedWidget.tsx"
+old = '''  const missingMarkFor = unmarked ? lastLoginEndedId : null;'''
+new = '''  const missingMarkFor = unmarked && resolved.loginUrl !== null ? lastLoginEndedId : null;'''
+
+[[mutation]]
+name = "마지막 답이 아니라 마지막 토큰을 보면 토큰이 아닌 답 뒤에도 남겨 빨갛다"
+runner = "pages"
+tests = ["apps/widget/components/pages/WidgetLogin.test.tsx", "-t", "마지막 답이 토큰이 아니면"]
+expect = "red"
+expect_output = ['''+   "로그인한 사람의 토큰에''']
+
+[[mutation.edit]]
+file = "web/apps/widget/components/pages/ConnectedWidget.tsx"
+old = '''  const identity = last === null ? null : tokenIdentity(last);'''
+new = '''  const lastToken = useRef(last);
+  if (last?.kind === "token") {
+    lastToken.current = last;
+  }
+  const identity = lastToken.current === null ? null : tokenIdentity(lastToken.current);'''
+
+# --- 읽어 주는 글과 포커스 --------------------------------------------------------------------------------------
+
+[[mutation]]
+name = "안내의 제목을 읽어 주지 않으면 빨갛다"
+runner = "pages"
+tests = ["apps/widget/components/pages/WidgetFailures.test.tsx", "-t", "숨긴 읽기 영역은 안내의 제목을"]
+expect = "red"
+expect_output = ['''-   "이 사이트에서는 답할 수 없는 질문입니다",''']
+
+[[mutation.edit]]
+file = "web/packages/widget-ui/src/lib/conversation.ts"
+old = '''      return endedForLogin(outcome) ? announce(next, "note", UNANSWERABLE_TITLE) : next;'''
+new = '''      return next;'''
+
+[[mutation]]
+name = "안내가 뜰 때 포커스를 입력창으로 옮기면 빨갛다"
+runner = "pages"
+tests = ["apps/widget/components/pages/WidgetFailures.test.tsx", "-t", "떠도 포커스를 옮기지 않는다"]
+expect = "red"
+expect_output = ['''expected <textarea''']
+
+[[mutation.edit]]
+file = "web/packages/widget-ui/src/components/pages/WidgetScreen.tsx"
+old = '''  return last?.outcome?.kind === "failed" && last.outcome.cause === "loop_limit" ? last.id : null;'''
+new = '''  return last?.outcome?.kind === "failed" &&
+    (last.outcome.cause === "loop_limit" || last.outcome.cause === "login_required")
+    ? last.id
+    : null;'''
+
+# --- 안내의 모양(스토리) ----------------------------------------------------------------------------------------
+
+[[mutation]]
+name = "답할 수 없는 질문 안내의 아이콘을 자물쇠로 바꾸면 빨갛다"
+runner = "stories"
+tests = ["packages/widget-ui/src/components/organisms/LoginRequiredNotice.stories.tsx", "-t", "Unanswerable"]
+expect = "red"
+expect_output = ['''expected false to be true''']
+
+[[mutation.edit]]
+file = "web/packages/widget-ui/src/components/organisms/LoginRequiredNotice.tsx"
+old = '''    return <Card name={UNANSWERABLE_NAME} icon="info" title={UNANSWERABLE_TITLE} />;'''
+new = '''    return <Card name={UNANSWERABLE_NAME} icon="lock" title={UNANSWERABLE_TITLE} />;'''
+
+[[mutation]]
+name = "아이콘을 제목 첫 줄의 가운데에 두지 않으면 빨갛다"
+runner = "stories"
+tests = ["packages/widget-ui/src/components/organisms/LoginRequiredNotice.stories.tsx", "-t", "Unanswerable"]
+expect = "red"
+expect_output = ['''to be less than or equal to 1''']
+
+[[mutation.edit]]
+file = "web/packages/widget-ui/src/components/organisms/LoginRequiredNotice.tsx"
+old = '''        <span className="flex h-lh shrink-0 items-center text-body text-text-muted">'''
+new = '''        <span className="flex shrink-0 text-body text-text-muted">'''

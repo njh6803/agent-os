@@ -121,7 +121,7 @@ test("실패와 끝내지 못함의 교환은 원인과 실행 식별자째 남�
   );
 });
 
-test("로그인 요구로 실패한 교환은 새로 고친 뒤에도 그 알림이고 '다시 보내기'가 없다", async () => {
+test("로그인 요구로 실패한 교환은 새로 고친 뒤에도 그 안내이고 '다시 보내기'가 없다", async () => {
   serveTokens();
   onStart(() =>
     items(
@@ -130,11 +130,11 @@ test("로그인 요구로 실패한 교환은 새로 고친 뒤에도 그 알림
     ),
   );
   await ask(openWidget(), "첫째");
-  await screen.findByText("이 사이트에서는 답할 수 없는 질문입니다");
+  await screen.findByRole("group", { name: "답할 수 없는 질문 안내" });
 
   reload();
 
-  await screen.findByText("이 사이트에서는 답할 수 없는 질문입니다");
+  await screen.findByRole("group", { name: "답할 수 없는 질문 안내" });
   expect(screen.queryByRole("button", { name: "다시 보내기" })).toBeNull();
 });
 
