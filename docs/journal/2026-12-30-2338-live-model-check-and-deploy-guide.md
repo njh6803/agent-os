@@ -74,6 +74,16 @@
 - `llm_local`은 돌리지 않았다. 이 변경은 `tests/`, `web/apps/portal/e2e/`, 문서라 `docs/constitution/operations.md`의 병합 조건 범위에 들지 않는다.
 - `tools/release.py notes --number 0.1.0 --head HEAD`로 정식 판의 노트를 지어, 두 문장("아직 되지 않는다", "뒤의 판부터 됩니다")이 0건이고 portal-login-admin의 단락이 실린 것을 봤다(실행).
 
+## PR 직전 리뷰
+
+이 컨테이너에 CodeRabbit CLI 가 없어(`coderabbit: command not found`, 실행) 대체 둘을 `origin/dev...HEAD`(커밋 3)에 돌렸다.
+
+- `/security-review`: 지적 0건(서브에이전트가 diff 를 읽은 판정이고 아무것도 돌리지 않았다). 제품 코드(`src/`, 앱과 서버 코드, `compose.yaml`, Dockerfile, 워크플로)는 바뀌지 않았고, 배포 안내의 새 명령과 `compose.override.yaml` 예시에서 비밀을 드러내거나 TLS 검증을 약하게 하는 것을 찾지 못했다. `tests/test_portal_llm.py`는 시험 코드라 줄 단위로 보지 않았다.
+- `bug-perf-review`: 유효 2건(Major 1, Minor 1). 코드와 시험에는 지적이 없었다. 둘 다 고쳤다.
+  - Major: 배포 안내의 사설 인증 기관 절에서 `portal/login-ca.pem`만 고치고 `docker compose up -d --wait`를 다시 치면 `portal`이 다시 뜨지 않는데, 확인 명령은 새 node 프로세스라 `200`을 찍을 수 있다. 작은 compose 프로젝트(`node:24-slim`, 디렉터리 bind mount)에서 파일을 바꾼 뒤 `up -d`는 컨테이너 ID가 그대로였고 `--force-recreate portal`은 새 ID였다(손으로 봤다, Docker Compose 5.8.1). 3번의 명령을 `docker compose up -d --wait --force-recreate portal`로 바꾸고 까닭을 적었다. 고친 명령을 안내의 묶음에 다시 얹어 보지는 않았다.
+  - Minor: 확인 명령 표의 "`CERT`가 든 글" 줄이 만료된 인증서까지 사설 인증 기관 절로 보냈다. 유효 기간을 벗어난 인증서를 만들어 Node 24.24.0에서 `CERT_HAS_EXPIRED`와 `CERT_NOT_YET_VALID`가 찍히는 것을 보고 줄을 더했다(스크래치 스크립트를 돌려 봤다).
+- 반영 뒤 `tests/tools/test_deploy_guide.py`와 `test_repo_docs.py`가 통과했다(실행). 단독 배포 e2e는 다시 돌리지 않았다. 고친 것은 안내의 글이고, 그 e2e가 글을 읽는 두 곳(`files.test.ts`의 고지 줄과 고지 전문)은 손대지 않았다(코드를 읽었다).
+
 ## 회고에서 볼 것
 
 - 클라우드의 도커 빌드가 프록시 인증서를 믿지 않아, 이번에도 저장소 밖의 임시 Dockerfile로 이미지 여섯을 지었다(대기열 `standalone-e2e-cloud-build-needs-proxy-ca`). 이번에는 `ARG`로 더해 최종 이미지의 환경에 남지 않았다.

@@ -371,7 +371,8 @@ docker compose exec portal node -e "fetch('<로그인 서버 주소>/.well-known
 | `ENOTFOUND` | 그 이름을 찾지 못합니다 |
 | `ECONNREFUSED` | 그 주소에서 듣는 것이 없습니다 |
 | `UND_ERR_CONNECT_TIMEOUT` | 답이 없습니다. 방화벽이 막는 경우가 흔합니다 |
-| `UNABLE_TO_VERIFY_LEAF_SIGNATURE`, `SELF_SIGNED_CERT_IN_CHAIN`, `DEPTH_ZERO_SELF_SIGNED_CERT`처럼 `CERT`나 `SIGNATURE`가 든 글 | 인증서를 믿지 못합니다(아래 "사설 인증 기관의 인증서를 쓰는 로그인 서버") |
+| `UNABLE_TO_VERIFY_LEAF_SIGNATURE`, `SELF_SIGNED_CERT_IN_CHAIN`, `DEPTH_ZERO_SELF_SIGNED_CERT`처럼 `CERT`나 `SIGNATURE`가 든 글(아래 두 줄의 글은 뺍니다) | 인증서를 믿지 못합니다(아래 "사설 인증 기관의 인증서를 쓰는 로그인 서버") |
+| `CERT_HAS_EXPIRED`, `CERT_NOT_YET_VALID` | 인증서의 유효 기간이 지났거나 아직 시작되지 않았습니다. 인증 기관을 알려 주어도 풀리지 않습니다. 로그인 서버의 인증서와 서버의 시계를 확인합니다 |
 | `ERR_TLS_CERT_ALTNAME_INVALID` | 인증서에 적힌 이름이 로그인 서버 주소의 이름과 다릅니다. 인증 기관을 알려 주어도 풀리지 않으니 로그인 서버의 인증서를 고쳐야 합니다 |
 
 위젯 테스트 페이지 서버는 쓸 수 있는 설정 문서를 한 번 받으면 떠 있는 동안 기억합니다. 로그인 서버가 끝점의 주소를 바꿨으면 `docker compose restart portal`로 다시 띄우십시오.
@@ -394,11 +395,13 @@ docker compose exec portal node -e "fetch('<로그인 서버 주소>/.well-known
        environment:
          NODE_EXTRA_CA_CERTS: /etc/agent-os/portal/login-ca.pem
    ```
-3. 다시 띄우고 위의 확인 명령이 `200`을 찍는지 봅니다.
+3. `portal`을 새로 띄우고 위의 확인 명령이 `200`을 찍는지 봅니다.
 
    ```bash
-   docker compose up -d --wait
+   docker compose up -d --wait --force-recreate portal
    ```
+
+`portal/login-ca.pem`을 고치거나 바꾼 뒤에도 3번의 명령을 다시 칩니다. 파일의 내용만 바뀌면 `docker compose up -d`는 컨테이너를 다시 만들지 않아, 떠 있는 서버는 옛 인증서를 계속 씁니다. 위의 확인 명령은 칠 때마다 파일을 새로 읽으므로 이때도 `200`을 찍을 수 있습니다.
 
 파일이 없거나 읽히지 않으면 서버는 뜨지만 인증서를 믿지 못합니다. `docker compose logs portal`에 `Warning: Ignoring extra certs from` 글이 남고, 위의 확인 명령도 같은 글을 함께 찍습니다.
 
