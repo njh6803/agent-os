@@ -34,15 +34,40 @@ describe("담기를 켜면", () => {
     expect(full()).toHaveProperty("value", "내가 쓴 고지");
   });
 
-  test("등록한 뒤의 고지 전문 도움말이 선다", async () => {
+  test("등록한 뒤의 고지 두 칸 도움말이 선다", async () => {
     serveSite();
     const user = await openSite();
 
     await user.click(tab(/^고지/));
 
+    expect(screen.getByText("비우면 위젯은 줄의 글 없이 “고지 전문” 단추만 그린다.")).toBeTruthy();
     expect(
       screen.getByText("위젯의 “고지 전문” 단추로 열리는 글이다. 문단은 빈 줄로 가른다."),
     ).toBeTruthy();
+  });
+});
+
+describe("등록한 사이트를 열면", () => {
+  test("저장된 고지 글이 그대로이고 비어 있던 짧은 줄은 빈 채다", async () => {
+    serveSite(siteFixture({ notice_summary: null, notice_full: "내가 쓴 고지" }));
+    const user = await openSite();
+
+    await user.click(tab(/^고지/));
+
+    expect(screen.getByRole("textbox", { name: /^고지의 짧은 줄/ })).toHaveProperty("value", "");
+    expect(full()).toHaveProperty("value", "내가 쓴 고지");
+    expect(tab(/^고지/).textContent).toBe("고지");
+  });
+
+  test("담기를 켜도 비어 있던 짧은 줄은 채우지 않는다", async () => {
+    serveSite(siteFixture({ ...portalOff, notice_summary: null, notice_full: null }));
+    const user = await openSite();
+    await user.click(tab("위젯 테스트 페이지"));
+
+    await user.click(toggle());
+    await user.click(tab(/^고지/));
+
+    expect(screen.getByRole("textbox", { name: /^고지의 짧은 줄/ })).toHaveProperty("value", "");
   });
 });
 

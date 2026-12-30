@@ -21,6 +21,11 @@ import {
   stubSite,
   type WidgetAdminStub,
 } from "../testing/widget-admin-stub.ts";
+import {
+  connectionRefused,
+  discoveryDocument,
+  loginServerFetch,
+} from "../testing/login-server-fetch.ts";
 import { createAgentOs } from "./agent-os.ts";
 import { createOidc } from "./oidc.ts";
 import type { PortalContext } from "./context.ts";
@@ -111,7 +116,8 @@ function context(overrides: Partial<PortalContext> = {}): PortalContext {
     loginCookies: loginCookies(createPrivateKey(rsaKey().pkcs8), ORIGIN),
     assets: testAssets(),
     agentOs: createAgentOs(stub.url, TIMEOUT_MS),
-    oidc: createOidc(),
+    // 기본은 연결에 실패하는 `fetch` 라 네트워크를 타지 않는다. 로그인 서버의 답이 필요한 시험은 `oidc` 를 덮어쓴다.
+    oidc: createOidc({ fetch: connectionRefused }),
     now: () => NOW_MS,
     newAnonymousId: () => FRESH_ID,
     ...overrides,
@@ -2126,7 +2132,8 @@ function withCorp(overrides: {
   widgetAdminStub.setSites(STUB_SITES, [stubLoginServer({ name: "corp", ...overrides })]);
 }
 
-// 명세 "로그아웃"의 표 가운데 이 티켓이 짓는 네 줄과, 그 뒤에 남는 `login_server` 항목.
+// 명세 "로그아웃"의 표 가운데 로그인 서버를 부르지 않는 네 줄. 그 뒤의 갈래(로그인 서버에서도 함께 로그아웃)는 `logout.test.ts` 가
+// 본다.
 test.each([
   {
     title: "항목을 받아 오지 못하면",
@@ -2157,14 +2164,6 @@ test.each([
     },
     page: LOGGED_OUT_PAGE,
     closes: true,
-  },
-  {
-    title: "로그아웃 방식이 login_server 이면",
-    arrange: () => {
-      withCorp({ logout: "login_server" });
-    },
-    page: { title: ONLY_HERE, text: `로그인 서버에서 로그아웃 주소를 받지 못했다. ${BACK}` },
-    closes: false,
   },
 ])("새 창의 로그아웃은 $title 그 글을 보이고 쿠키는 지운다", async ({ arrange, page, closes }) => {
   vi.spyOn(console, "error").mockImplementation(() => undefined);
@@ -2216,13 +2215,21 @@ test("새 창의 페이지는 CSP 를 달고 캐시되지 않으며 인라인 �
     await call("GET", LOGOUT, { headers: { "sec-fetch-site": "cross-site" } }),
     await call("GET", LOGOUT_DONE),
   ];
-  // 위젯 관리 서버의 답에 따라 갈리는 세 갈래: 받아 오지 못함, 설정이 바뀜, 로그아웃 주소를 모름.
+  // 위젯 관리 서버와 로그인 서버의 답에 따라 갈리는 네 갈래: 받아 오지 못함, 설정이 바뀜, 로그아웃 주소를 모름, 알리지 않음.
   widgetAdminStub.settings = { status: 500 };
   responses.push(await call("GET", LOGOUT, { cookies: [loggedIn()] }));
   widgetAdminStub.setSites(STUB_SITES, []);
   responses.push(await call("GET", LOGOUT, { cookies: [loggedIn()] }));
   withCorp({ logout: "login_server" });
-  responses.push(await call("GET", LOGOUT, { cookies: [loggedIn()] }));
+  const loginServer = loginServerFetch();
+  const logOut = (): Promise<PortalResponse> => {
+    const ctx = context({ oidc: createOidc({ fetch: loginServer.fetch }) });
+    return call("GET", LOGOUT, { cookies: [loggedIn()] }, ctx);
+  };
+  loginServer.answer = connectionRefused;
+  responses.push(await logOut());
+  loginServer.answer = () => discoveryDocument("https://login.corp.example/");
+  responses.push(await logOut());
 
   for (const response of responses) {
     expect(response.headers["Content-Security-Policy"]).toBe(CSP);

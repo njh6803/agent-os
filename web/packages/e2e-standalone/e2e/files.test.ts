@@ -1,7 +1,14 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { REPO } from "@agent-os/e2e-stack";
+import {
+  COOKIE_LIFETIME_DAYS,
+  INITIAL_NOTICE_SUMMARY,
+  initialNoticeFull,
+} from "@agent-os/portal-policy";
 import { parse } from "smol-toml";
 import { expect, test } from "vitest";
 import {
-  DEFAULT_NOTICE_FULL,
   fillEnv,
   portalConfigToml,
   REGISTER_SITES_SCRIPT,
@@ -9,6 +16,9 @@ import {
   siteFileToml,
   type E2eSite,
 } from "./files.ts";
+
+/** 운영자가 고지의 기본 글을 베껴 쓰는 자리. 여기 적힌 글이 원천(`@agent-os/portal-policy`)과 다르면 이 안내를 읽는 두 시험이 빨개진다. */
+const GUIDE = readFileSync(join(REPO, "deploy", "standalone", "README.md"), "utf8");
 
 const SITE: E2eSite = {
   name: "preview",
@@ -107,12 +117,14 @@ test("사이트 등록 스크립트는 같은 네트워크의 serve 에 로그�
   expect(REGISTER_SITES_SCRIPT).toContain("http://127.0.0.1:8100/operator/sites");
 });
 
-test("기본 고지 전문은 세 문단이고 둘째 문단이 쿠키 문장이다", () => {
-  const paragraphs = DEFAULT_NOTICE_FULL.split("\n\n");
+test("배포 안내에 적힌 고지의 짧은 줄 기본 글은 원천의 글이다", () => {
+  const line = GUIDE.split("\n").find((each) => each.startsWith("- 고지의 짧은 줄"));
 
-  expect(paragraphs).toEqual([
-    "이 페이지에서 보낸 질문과 받은 출력은 기록되고, 출력을 만들기 위해 모델 API로 보내집니다.",
-    "이 브라우저를 알아보기 위해 익명 식별자를 쿠키로 둡니다. 쿠키는 마지막으로 질문한 뒤 30일 동안 남습니다.",
-    "이름, 연락처, 주민등록번호 같은 개인정보를 질문에 넣지 마세요.",
-  ]);
+  expect(line).toContain(`기본으로 쓸 글은 \`${INITIAL_NOTICE_SUMMARY}\`입니다.`);
+});
+
+test("배포 안내에 적힌 고지 전문 기본 글은 원천의 다섯 문단과 글자 그대로 같다", () => {
+  const block = /\n- 고지 전문:[^\n]*\n\n```text\n([\s\S]*?)\n```/u.exec(GUIDE)?.[1];
+
+  expect(block).toBe(initialNoticeFull(COOKIE_LIFETIME_DAYS));
 });
