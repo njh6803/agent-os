@@ -14,11 +14,11 @@
  *   `other.localhost`, 사이트 하나만 적은 둘째 위젯 테스트 페이지는 `second.localhost` 이고 포트로 가른다. 이름 풀기는 Playwright
  *   설정이 맡는다. 첫 위젯 테스트 페이지의 `public_origin` 은 중계의 주소이고 사이트 파일의 모든 사이트가 그것과 둘째 출처를 허용
  *   출처로 든다. 둘째 위젯 테스트 페이지는 중계를 거치지 않고 제 주소로 열고, 그 `public_origin` 이 둘째 출처다.
- * - 사이트는 다섯이다(`sites.ts`). 키 쌍은 `node:crypto` 가 짓고 개인 키는 작업 폴더의 파일로만 간다. 위젯 테스트 페이지의 `kid` 는
+ * - 사이트는 여섯이다(`sites.ts`). 키 쌍은 `node:crypto` 가 짓고 개인 키는 작업 폴더의 파일로만 간다. 위젯 테스트 페이지의 `kid` 는
  *   사이트 파일의 모든 사이트가 같은 공개 키로 든다.
  * - 가짜 로그인 서버의 인증서는 이 준비가 `openssl` 로 만든 사설 인증 기관이 서명하고, 위젯 테스트 페이지의 서버에는
- *   `NODE_EXTRA_CA_CERTS` 로 그 기관을 알린다. 로그인 서버 항목은 둘이다. 하나는 가짜 로그인 서버를 가리키고 하나는 아무도
- *   듣지 않는 포트를 가리킨다.
+ *   `NODE_EXTRA_CA_CERTS` 로 그 기관을 알린다. 로그인 서버 항목은 셋이다. 둘은 이름만 달리해 같은 가짜 로그인 서버를
+ *   가리키고 하나는 아무도 듣지 않는 포트를 가리킨다.
  * - 위젯 Next 는 미끼 사이트 파일로 빌드하고 위젯 테스트 페이지가 쓰는 사이트 파일로 띄운다. 빌드는 사이트 파일을 읽지 않고,
  *   허용 출처는 띄울 때 받는다(widget-runtime-values 티켓 02). 위젯의 시작 래퍼는 이 앱이 import 하지 않고 프로세스로만
  *   부른다(앱 사이 import 는 층 경계가 막는다).
@@ -81,6 +81,7 @@ import {
   DOWN_SERVER,
   LOGIN_SERVER,
   SITES,
+  TWIN_SERVER,
   type E2eSite,
 } from "./sites.ts";
 
@@ -170,10 +171,12 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
     });
     // 식별자 주장을 `sub` 가 아닌 것으로 둔다. 그 주장이 없는 계정이 거절되는 것과 트레이스의 주체가 그 값인 것을 시험이 본다.
     // `sub` 를 식별자로 두면 `sub` 가 없는 ID 토큰은 거절이 아니라 라이브러리의 검증 실패가 된다.
-    await saveLoginServer(widgetAdmin.url, cookies, LOGIN_SERVER, clientSecret, {
-      issuer: idp.issuer,
-      subject_claim: "employee_id",
-    });
+    for (const name of [LOGIN_SERVER, TWIN_SERVER]) {
+      await saveLoginServer(widgetAdmin.url, cookies, name, clientSecret, {
+        issuer: idp.issuer,
+        subject_claim: "employee_id",
+      });
+    }
     await saveLoginServer(widgetAdmin.url, cookies, DOWN_SERVER, randomUUID(), {
       issuer: `https://${IDP_HOST}:${String(downPort)}`,
     });
@@ -324,6 +327,7 @@ function siteSaveOf(site: E2eSite, firstAgent: string, portalOrigin: string): Si
     ...(site.intro === undefined ? {} : { intro: site.intro }),
     theme: site.theme,
     ...(site.mode === undefined ? {} : { mode: site.mode }),
+    ...(site.loginPromptStyle === undefined ? {} : { loginPromptStyle: site.loginPromptStyle }),
     noticeFull: site.notice ?? DEFAULT_NOTICE_FULL,
     ...(site.loginButton === undefined
       ? {}
