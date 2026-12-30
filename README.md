@@ -121,13 +121,14 @@ web/               pnpm 워크스페이스(Node 24, TypeScript 5.9). 파이썬�
                    cookies, 익명 식별자 쿠키 anonymous-cookie, 사이트 토큰 서명과 익명 주체 이름 token, 사이트 파일과
                    개인 키를 대는 시작 검사 site-check·load, 시작 검사 결과를 요청 처리기가 쓰는 값으로 잇는 context,
                    진단 글 diagnostics, 서버가 쓰는 경로의 한 자리 paths, 위젯 테스트 페이지 HTML을 짓는 page, 시작 때 짓는 정적 파일
-                   assets, 위젯 테스트 페이지·정적 파일·고지 확인·토큰·로그아웃·health 끝점을 내는 요청 처리기 handler, node:http 에 거는
-                   serve), browser/(브라우저가 받는 페이지 스크립트 portal.ts, 새 창을 닫는 스크립트 close-window.ts,
-                   페이지 CSS portal.css),
+                   assets, 위젯 테스트 페이지·정적 파일·고지 확인·토큰·회사 로그인과 로그아웃·health 끝점을 내는 요청 처리기 handler,
+                   회사의 로그인 서버를 부르고 로그인 상태를 만드는 oidc·identity·login-server·login-cookies·login-callback, node:http 에 거는
+                   serve), browser/(브라우저가 받는 페이지 스크립트 portal.ts, 로그인 창의 시작 스크립트 login-start.ts, 새 창을
+                   닫는 스크립트 close-window.ts, 페이지 CSS portal.css),
                    e2e/·playwright.config.ts(실제 serve·위젯·위젯 테스트 페이지를 한 출처로 모으는 중계 뒤에서 도는 e2e),
                    tools/start.ts(설정과 사이트 파일을 대 본 뒤, 정적 파일을 짓고서야 뜨는 시작 명령),
                    tools/make-key.ts(RSA 키 쌍과 사이트 파일에 붙일 공개 키 조각을 내는 명령), tools/args.ts(두 명령이
-                   함께 쓰는 인자 도우미), testing/(시험이 임시 폴더에 짓는 설정·사이트 파일·키)
+                   함께 쓰는 인자 도우미), testing/(시험이 임시 폴더에 짓는 설정·사이트 파일·키와 가짜 로그인 서버 fake-idp)
   apps/widget-admin-ui/ 위젯 관리 화면(@agent-os/widget-admin-ui. Next 앱). next.config.ts(`/operator/` 아래만 위젯 관리 서버로 넘기는 rewrites.
                    `/operator/` 밖의 길은 서버에 닿지 않고 404), tools/start.ts(시작 래퍼. 위젯 관리 서버의 주소 WIDGET_ADMIN_UI_SERVER_URL 이
                    없으면 뜨지 않고, 관리 화면 주소와 위젯 테스트 페이지 주소는 없으면 현재 화면과 같은 이름으로 짓는다. 빌드는 자리표시

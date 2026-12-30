@@ -8,7 +8,7 @@
 
 **Blocked by:** 07 (로그인 시간이 끝난 뒤), 08 (로그인 서버에서도 함께 로그아웃한다)
 
-**Status:** ready-for-agent
+**Status:** in-progress
 
 ### 실제 모델 e2e
 

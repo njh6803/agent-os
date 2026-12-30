@@ -7,8 +7,6 @@
 import { startedRuns } from "@agent-os/e2e-stack";
 import type { APIRequestContext, BrowserContext, Locator, Page } from "@playwright/test";
 import {
-  ACCOUNT_COOKIE,
-  accountCookieValue,
   COOP_COOKIE,
   ID_TOKEN_LIFETIME_COOKIE,
   SESSION_COOKIE,
@@ -16,6 +14,15 @@ import {
 } from "../testing/fake-idp.ts";
 import { expect, test } from "./fixtures.ts";
 import { portalOutput, stack, traces } from "./env.ts";
+import {
+  IDP_BUTTON,
+  LOGIN_BUTTON,
+  logIn,
+  loginButton,
+  loginLine,
+  pressLogin,
+  useAccount,
+} from "./login-steps.ts";
 import {
   ACKNOWLEDGE,
   COVER_TITLE,
@@ -28,9 +35,7 @@ import {
   type E2eSite,
 } from "./sites.ts";
 
-const LOGIN_BUTTON = "로그인하고 질문하기";
 const IDP_TITLE = "가짜 로그인 서버의 로그인 화면";
-const IDP_BUTTON = "로그인";
 const OPEN_LOGIN = "위젯 테스트 페이지의 로그인 열기";
 /** 식별자 주장이 없는 계정의 거절 문장(`server/handler.ts` 의 `subject-missing`). */
 const NO_SUBJECT = "로그인 서버가 이 계정의 식별자를 알려 주지 않아 로그인할 수 없습니다.";
@@ -101,18 +106,6 @@ async function acknowledge(page: Page, site: E2eSite): Promise<void> {
 async function chooseSite(page: Page, site: E2eSite): Promise<void> {
   await page.getByLabel("사이트", { exact: true }).selectOption(site.name);
   await expect(page.locator("agent-os-widget")).toHaveAttribute("site", site.name);
-}
-
-/** 위젯의 로그인 단추를 눌러 열린 새 창. */
-async function pressLogin(page: Page): Promise<Page> {
-  const opened = page.waitForEvent("popup");
-  await page.locator("agent-os-widget").getByRole("button", { name: LOGIN_BUTTON }).click();
-  return opened;
-}
-
-/** 위젯 안의 로그인 단추. 로그인하지 않았을 때만 선다. */
-function loginButton(page: Page): Locator {
-  return page.locator("agent-os-widget").getByRole("button", { name: LOGIN_BUTTON });
 }
 
 /** 이 문맥의 창들이 가짜 로그인 서버에 보낸 요청의 경로를 모은다. */
@@ -261,26 +254,6 @@ test("다른 사이트의 페이지가 연 로그인 주소는 거절하고 로�
   expect(starts).toEqual([]);
   expect(await authorizeCalls(request)).toBe(before);
 });
-
-/** 이 문맥의 브라우저가 가짜 로그인 서버에서 이 계정으로 로그인하게 한다. */
-async function useAccount(context: BrowserContext, account: Account): Promise<void> {
-  await context.addCookies([
-    { name: ACCOUNT_COOKIE, value: accountCookieValue(account), url: stack().idpOrigin },
-  ]);
-}
-
-/** 위젯의 로그인 단추로 연 새 창에서 로그인하고 창이 스스로 닫히기를 기다린다. */
-async function logIn(page: Page): Promise<void> {
-  const login = await pressLogin(page);
-  const closed = login.waitForEvent("close");
-  await login.getByRole("button", { name: IDP_BUTTON }).click();
-  await closed;
-}
-
-/** 위젯의 이름 줄. 로그인했으면 이름이, 아니면 "로그인하지 않음"이 선다. */
-function loginLine(page: Page): Locator {
-  return page.locator("agent-os-widget").getByRole("group", { name: "로그인 상태" });
-}
 
 /** 사람이 다른 창에 다녀온 신호(창이 포커스를 받음). 위젯이 이 신호에 토큰을 다시 묻는다. */
 async function returnToWidget(page: Page): Promise<void> {
