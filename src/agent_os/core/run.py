@@ -227,6 +227,7 @@ _NOT_REPLAYED = (
 _EVENT_KINDS: tuple[type[BaseEvent], ...] = get_args(get_args(Event)[0])
 
 _NO_FINISH = "에이전트가 run_finished 없이 끝났다"
+_CUT_CALL = "승인을 기다리며 멈추려 했으나 나가 있던 호출이 기록 없이 끝나 이어 실행할 수 없다"
 
 # 몸통이 실패를 받는 자리. 닫힌 열거다 — 도구 연결(연결에 들어가는 동안과 선언 확인),
 # 에이전트(에이전트의 순회에서 빠져나온 예외), 연결 안의 나머지(그 둘 밖에서 연결 안의 몫이
@@ -453,6 +454,10 @@ class _Halted(BaseException):
 
     Exception 이 아닌 이유는 플러그인이 `except Exception` 으로 삼키면 가드레일이 아니기 때문이다.
     에이전트 코드는 신뢰 경계 밖이다. 그래도 삼키면 컨텍스트가 그 뒤의 어떤 호출도 하지 않는다.
+
+    이미 포트로 나간 호출이 있으면 그것이 끝나 기록된 뒤에 던진다(`_Context.drain`, ADR 0009).
+    신호가 먼저 올라가면 태스크 그룹이 곁의 호출을 취소하고, `asyncio.gather` 로 띄운 호출은
+    실행이 끝난 뒤에야 돌아와 둘 다 트레이스에 남지 않는다.
     """
 
 
@@ -515,9 +520,17 @@ class _Context:
         self.conversation = conversation
         self.skills = skills
         self._started_at = started.ts
-        self._paused = False
+        # 게이트가 정한 일시정지. 곧바로 `_pending` 에 넣지 않는 것은 먼저 나간 호출의 기록이 그
+        # 앞에 서야 하기 때문이다. 몸통이 그 호출들을 기다린 뒤 마지막에 낸다.
+        self._pause_record: RunPaused | None = None
         self._login_required = False
         self._on_login_required = on_login_required
+        # 포트에 나가 있는 모델·도구 호출의 수, 그 수가 0이 되기를 기다리는 자리, 끊기로 정한 뒤에
+        # 나간 호출이 기록 없이 끝났는가.
+        self._in_flight = 0
+        self._all_landed: anyio.Event | None = None
+        self._cut = False
+        self._cut_error: Exception | None = None
         self._resumed = False
         self._clock = clock
         self._model = model
@@ -551,12 +564,31 @@ class _Context:
     @property
     def paused(self) -> bool:
         """조립부가 읽는다. 플러그인이 되돌릴 수 없도록 읽기 전용이다."""
-        return self._paused
+        return self._pause_record is not None
 
     @property
     def halted(self) -> bool:
         """게이트가 에이전트의 몫을 끊었는가. 멈췄거나 로그인 요구로 끝나기로 했다."""
-        return self._paused or self._login_required
+        return self.paused or self._login_required
+
+    @property
+    def resumable_pause(self) -> RunPaused | None:
+        """트레이스에 낼 일시정지. 정하지 않았거나, 나간 호출이 아직 있거나 기록 없이 끝났으면
+        없음이다 — 그 기록이 빠진 일시정지는 재개가 대조를 지나지 못한다."""
+        complete = self._in_flight == 0 and not self._cut
+        return self._pause_record if complete else None
+
+    @property
+    def cut(self) -> bool:
+        """끊기로 정한 뒤에 나간 호출이 기록 없이 끝났는가."""
+        return self._cut
+
+    @property
+    def cut_message(self) -> str:
+        """기록이 빠져 일시정지를 남기지 못한 실행의 실패 문구. 호출이 예외로 끝났으면 그것을
+        든다 — 그 호출은 트레이스에 없어 여기가 아니면 까닭이 남지 않는다."""
+        error = self._cut_error
+        return _CUT_CALL if error is None else f"{_CUT_CALL}: {_describe(error)}"
 
     @property
     def replaying(self) -> bool:
@@ -588,7 +620,7 @@ class _Context:
         상한의 예외는 `run_loop` 가 내고, 그 안에서 도는 것은 런타임의 클로저뿐이라 여기서 받은 그
         예외는 언제나 런타임의 것이다.
         """
-        self._stay_halted()
+        await self._stay_halted()
         specs = [spec for spec in self._tools.tools() if self._rule_of(spec) != "deny"]
         with self._thrown.blamed("model_call"):
             invoke = model_caller(self._model, specs)
@@ -648,8 +680,8 @@ class _Context:
             raise self._thrown.remember(mismatch, "resume_mismatch")
         self._resume()
         await self.release()
-        self._stay_halted()
-        with self._thrown.blamed("model_call"):
+        await self._stay_halted()
+        with self._thrown.blamed("model_call"), self._calling():
             message = await invoke(messages)
             self._record_model_call(reply_from(message), prompt)
         await self.release()
@@ -690,7 +722,7 @@ class _Context:
            allow 로 바뀐 재개) 4 와 같이 결정을 적용한다.
         결정이 적용된 호출의 `rule` 은 그 호출을 멈춘 `run_paused.rule` 이다.
         """
-        self._stay_halted()
+        await self._stay_halted()
         self._attempts += 1
         masked = _mask(name, args, self._policy.secrets)
         with self._thrown.blamed("resume_mismatch"):
@@ -719,11 +751,11 @@ class _Context:
                 name, masked, f"운영자가 거부했다: {spec.server}:{name}", rule="deny"
             )
         if rule == "require_login":
-            self._end_for_login(name, masked, spec.server)
+            await self._end_for_login(name, masked, spec.server)
         recorded = rule
         if verdict is None:
             if rule != "allow":
-                self._pause(name, masked, rule, spec.server)
+                await self._pause(name, masked, rule, spec.server)
         else:
             # 결정의 종류마다 갈래가 있어야 한다. 폴스루로 승인하면 새 결정이 조용히 승인으로 돈다.
             # 이 기능 전에 멈춘 기록에는 까닭 칸이 없다. 그때 멈추는 까닭은 저자의 승인 요구
@@ -739,11 +771,12 @@ class _Context:
                 case _:
                     assert_never(verdict.decision)
         await self.release()
-        self._stay_halted()
+        await self._stay_halted()
         with self._thrown.blamed("resume_mismatch"):
             _reject_masked_args(name, args, self._policy.secrets)
-        result = await _call_safely(self._tools, name, args)
-        self._record_tool_call(name, masked, result, recorded)
+        with self._calling():
+            result = await _call_safely(self._tools, name, args)
+            self._record_tool_call(name, masked, result, recorded)
         await self.release()
         return result
 
@@ -772,20 +805,22 @@ class _Context:
             login_unverified=policy.login_unverified,
         )
 
-    def _end_for_login(self, name: str, masked: Mapping[str, Json], server: PluginName) -> NoReturn:
+    async def _end_for_login(
+        self, name: str, masked: Mapping[str, Json], server: PluginName
+    ) -> NoReturn:
         """로그인 요구가 걸린 도구를 부르지 않은 채 거부로 적고 실행을 실패로 끝낸다(ADR 0060).
 
         결말은 이 순간에 정해진다. 그래서 몸통에 실패를 곧바로 붙잡게 하고, 그 뒤에 난 뒷정리의
         예외나 기한은 그것을 덮지 못한다. 런타임이 먼저 붙잡은 실패가 있으면 그것이 결말이다.
         모델에는 결과를 돌려주지 않고 신호를 던진다. 에이전트가 신호를 삼켜도 새로 부르는 호출은
-        `_stay_halted` 가 막는다. 함께 불러 이미 포트로 나간 호출은 막지 않는다.
-        `asyncio.gather` 로 부른 것은 끝까지 가고 태스크 그룹은 곁의 호출을 취소한다. 결말 뒤에
-        끝났거나 취소된 호출은 트레이스에 남지 않을 수 있다.
+        `_stay_halted` 가 막는다. 함께 불러 이미 포트로 나간 호출은 막지 않고, 그것이 끝나 기록된
+        뒤에 신호를 던진다(`drain`).
         """
         error = f"로그인이 필요하다: {server}:{name}"
         self._record_tool_call(name, masked, ToolResult(ok=False, content=error), "require_login")
         self._login_required = True
         self._on_login_required(error)
+        await self.drain()
         raise _Halted()
 
     async def _refuse(
@@ -813,35 +848,64 @@ class _Context:
         self._resumed = True
         self._pending.append(RunResumed(run_id=self.run_id, ts=self._clock.now()))
 
-    def _pause(
+    async def _pause(
         self, name: str, masked: Mapping[str, Json], rule: AppliedRule, server: PluginName
     ) -> NoReturn:
-        """도구를 부르지 않은 채 일시정지를 기록하고 실행을 끝낸다.
+        """도구를 부르지 않은 채 일시정지를 정하고 실행을 끝낸다.
 
         까닭(`rule`)과 멈춘 도구의 서버를 일시정지에 싣는다. 재개가 결정을 적용한 호출의 `rule` 을
         이 까닭으로 기록하고, 승인자는 그 칸으로 왜 물었는지 본다(ADR 0044 "기록").
         """
-        self._pending.append(
-            RunPaused(
-                run_id=self.run_id,
-                ts=self._clock.now(),
-                tool=name,
-                args=masked,
-                rule=rule,
-                server=server,
-            )
+        self._pause_record = RunPaused(
+            run_id=self.run_id,
+            ts=self._clock.now(),
+            tool=name,
+            args=masked,
+            rule=rule,
+            server=server,
         )
-        self._paused = True
+        await self.drain()
         raise _Halted()
 
-    def _stay_halted(self) -> None:
+    async def _stay_halted(self) -> None:
         """멈추거나 로그인 요구에 닿은 뒤에는 모델도 도구도 새로 부르지 않는다. 신호를 삼킨
         에이전트가 이어 가지 못하게. 함께 불러 이미 포트로 나간 호출은 막지 않는다.
 
         들어올 때뿐 아니라 포트를 부르기 직전에도 본다. `release()` 를 기다리는 사이에 함께 돌던
-        호출이 실행을 끊을 수 있다."""
+        호출이 실행을 끊을 수 있다. 여기서 던지는 신호도 나간 호출을 기다린 뒤다 — 태스크 그룹
+        안에서 먼저 던지면 끊은 쪽이 기다리는 호출까지 취소된다."""
         if self.halted:
+            await self.drain()
             raise _Halted()
+
+    @contextmanager
+    def _calling(self) -> Generator[None]:
+        """포트에 나가 있는 호출 하나. 기록까지 이 안에서 해야 `drain` 이 기록을 앞지르지 않는다."""
+        self._in_flight += 1
+        try:
+            yield
+        except BaseException as error:
+            if self.halted:
+                self._cut = True
+                if self._cut_error is None and isinstance(error, Exception):
+                    self._cut_error = error
+            raise
+        finally:
+            self._in_flight -= 1
+            if self._in_flight == 0 and self._all_landed is not None:
+                self._all_landed.set()
+                self._all_landed = None
+
+    async def drain(self) -> None:
+        """포트에 나가 있는 호출이 모두 끝나기를 기다린다. 없으면 양보 없이 돌아온다.
+
+        끊는 게이트가 신호를 던지기 전에, 그리고 몸통이 일시정지를 내기 전에 부른다. 뒤의 것은
+        에이전트가 끊는 호출을 취소해 게이트의 기다림이 끝나지 않은 채 돌아온 경우다. 기다림의 끝은
+        실행 타임아웃이 묶는다 — 기한이 오면 취소가 이 자리에 들어간다."""
+        while self._in_flight:
+            if self._all_landed is None:
+                self._all_landed = anyio.Event()
+            await self._all_landed.wait()
 
     def _record_model_call(self, reply: ModelReply, prompt: str) -> None:
         self._pending.append(
@@ -1213,7 +1277,7 @@ class _Body:
             except Exception as error:
                 # 결말 전의 트레이스 쓰기가 실패했다(그 밖). 닫기의 예외는 `_connected` 가 버려
                 # 여기 오지 않는다. 붙잡은 실패가 있으면 그것이 먼저다. 멈춘 실행이면 실패한 것은
-                # 일시정지까지의 쓰기다 — 일시정지는 쌓인 이벤트의 마지막이라 트레이스에 없고,
+                # 일시정지까지의 쓰기다 — 일시정지는 마지막에 내므로 트레이스에 없고,
                 # 결말은 아직 정해지지 않았다.
                 if self._paused:
                     self._settled = False
@@ -1264,8 +1328,10 @@ class _Body:
     ) -> AsyncGenerator[Event]:
         """연결 안의 몫. 선언을 확인하고 에이전트를 돌리며, 실패해도 그때까지 쌓인 이벤트를 흘린다.
 
-        일시정지는 실패가 아니다. 신호를 여기서 받아 연결을 정상으로 닫고, 쌓인 이벤트의 끝에
-        run_paused 가 있다. 에이전트가 신호를 삼키고 이어 가도 그 뒤의 이벤트는 통과시키지 않고,
+        일시정지는 실패가 아니다. 신호를 여기서 받아 연결을 정상으로 닫고, 나간 호출을 기다린 뒤
+        run_paused 를 마지막에 낸다. 그 호출이 기록 없이 끝났으면(에이전트가 취소했거나 모델 호출이
+        실패했다) 일시정지를 남기지 않고 실패다.
+        에이전트가 신호를 삼키고 이어 가도 그 뒤의 이벤트는 통과시키지 않고,
         신호를 다른 예외로 감싸 올려도 멈춘 실행에 run_failed 가 덧붙지 않는다. 에이전트가 태스크
         그룹 안에서 도구를 불러 신호가 예외 그룹에 감싸여 와도 여기서 받는다(`_wraps_halt`). 선언
         확인의 실패도 연결 안에서 나므로 에이전트 몫의 실패처럼 붙잡는다 — 그러지 않으면 뒤의 닫기
@@ -1294,25 +1360,35 @@ class _Body:
             lambda error: self._hold_failure(error, "login_required"),
         )
         try:
-            # 중계를 이 자리에서 닫는다. 몸통이 안쪽 제너레이터를 닫는 까닭과 같다.
-            async with aclosing(self._relay(prepared.instance, ctx)) as relayed:
-                async for event in relayed:
-                    yield event
-        except _Halted:
-            pass
-        except Exception as error:
-            if not ctx.paused:
-                self._hold(error, "agent")
-        except BaseException as error:
-            if not _wraps_halt(error):
-                raise
+            try:
+                # 중계를 이 자리에서 닫는다. 몸통이 안쪽 제너레이터를 닫는 까닭과 같다.
+                async with aclosing(self._relay(prepared.instance, ctx)) as relayed:
+                    async for event in relayed:
+                        yield event
+            except _Halted:
+                pass
+            except Exception as error:
+                if not ctx.paused:
+                    self._hold(error, "agent")
+            except BaseException as error:
+                if not _wraps_halt(error):
+                    raise
+            if ctx.halted:
+                await ctx.drain()
+                if ctx.paused and ctx.cut:
+                    self._hold_failure(ctx.cut_message, "agent_code")
         finally:
-            self._paused = ctx.paused
-            # 일시정지가 기록되면 결말이 정해진 것이다. 에이전트의 정리 코드(`_closing`)가 기다리는
-            # 동안 기한이 와 이 자리를 예외로 지나가도 실패를 덧붙이지 않는다.
-            self._settled = self._settled or ctx.paused
+            # 일시정지를 정했고 나간 호출의 기록이 다 있으면 결말이 정해진 것이다. 에이전트의 정리
+            # 코드(`_closing`)가 기다리는 동안 기한이 와 이 자리를 예외로 지나가도 실패를 덧붙이지
+            # 않는다. 나간 호출을 기다리다 기한이 와 기록이 빠졌으면 일시정지를 남기지 않는다 —
+            # 그 실행은 시간 초과다.
+            pause = ctx.resumable_pause
+            self._paused = pause is not None
+            self._settled = self._settled or self._paused
             for pending in ctx.take_events():
                 yield pending
+            if pause is not None:
+                yield pause
         # 에이전트의 몫이 끝났다. 여기서부터는 도구 연결의 정리뿐이다. 마지막 이벤트가 run_finished
         # 가 아니면 결말은 실패이고, 붙잡아 두었다가 닫은 뒤에 쓴다.
         finished = isinstance(self._last, RunFinished)
@@ -1333,7 +1409,7 @@ class _Body:
         스트림을 닫음)는 그룹 안에서 붙잡아 그룹을 취소하고, 에이전트 태스크가 정리를 마치기를
         기다린 뒤 그룹 밖에서 다시 던진다 — 그룹 안에서 나가면 anyio 가 예외 그룹으로 감싼다. 그래서
         버려진 실행의 에이전트는 기다리던 자리에서 취소된다. 몸통의 예외가 에이전트 태스크의 것보다
-        먼저다. 남은 이벤트(멈춘 실행의 run_paused 따위)는 `_attend` 의 finally 가 흘린다.
+        먼저다. 남은 이벤트와 멈춘 실행의 run_paused 는 `_attend` 의 finally 가 흘린다.
         """
         bell, rings = anyio.create_memory_object_stream[_Ring]()
         ctx.bind(bell)
@@ -1358,10 +1434,11 @@ class _Body:
 
     async def _feed(self, agent: BaseAgent, ctx: _Context) -> None:
         """에이전트가 낸 이벤트를 줄에 세우고 몸통을 깨운다. 호출 안의 이벤트는 컨텍스트가 기록하는
-        자리에서 같은 줄에 세우고 그 뒤의 `release()` 가 깨운다. 일시정지(`_pause`)는 깨우지 않고
-        신호를 던지며, 세워 둔 `run_paused` 는 `_attend` 의 finally 가 흘린다.
+        자리에서 같은 줄에 세우고 그 뒤의 `release()` 가 깨운다. 일시정지(`_pause`)는 줄에 세우지
+        않는다 — `run_paused` 는 나간 호출의 기록 뒤에 서야 해서 `_attend` 의 finally 가 마지막에
+        낸다.
 
-        일시정지가 기록되거나 로그인 요구에 닿으면 에이전트가 신호를 삼키고 이어 가도 그 뒤의
+        일시정지가 정해지거나 로그인 요구에 닿으면 에이전트가 신호를 삼키고 이어 가도 그 뒤의
         이벤트를 통과시키지 않는다.
         재생 구간에서 에이전트가 낸 이벤트는 기록과 맞춰 소비하고 흘리지 않는다.
         """
@@ -1396,7 +1473,7 @@ async def _closing(events: AsyncIterator[Event]) -> AsyncGenerator[AsyncIterator
     내면(`finally` 의 예외, `GeneratorExit` 을 잡고 다시 yield) 그 예외는 뒤따른 것이라 버린다 —
     덮으면 실패의 메시지가 그 정리 코드의 것이 된다. 취소와 게이트의 `_Halted` 신호는
     `Exception` 이 아니라 버리지 않는다. 못 보는 것: 정리 코드가 승인 대상을 부르면 게이트가 그
-    자리에서 일시정지를 기록하므로, 들고 나오던 실패가 있어도 실행은 멈춘 채 끝난다(재개하면 그
+    자리에서 일시정지를 정하므로, 들고 나오던 실패가 있어도 실행은 멈춘 채 끝난다(재개하면 그
     실패의 자리에서 다시 실패한다).
     """
     try:
