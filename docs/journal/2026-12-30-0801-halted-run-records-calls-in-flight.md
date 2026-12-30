@@ -138,15 +138,6 @@ PC의 커밋 id와 차이 목록을 보이고 "PC에 시험용 워크트리를 `
 - CodeRabbit 재요청을 `send_later`로 예약했더니 그 예약이 걸린 동안 PC 연결이 거절됐다(`routine_pinned`). 예약을 지우고 백그라운드 `sleep`으로 바꿨다.
 - 병합 커밋의 첫 시도는 pre-commit의 web 시험 8개가 시간 초과(30~60초)로 빨갰다. 그 파일 8개를 따로 돌리니 280개가 13초에 통과해, 부하로 보고 코드를 고치지 않고 다시 커밋했다.
 
-### 회고에 넘기는 사건
-
-이 세션은 단계를 닫지 않아 회고 절을 쓰지 않았다(`retro` 스킬을 불러 항목 찾기까지만 했다). 단계를 닫는 세션이 판정한다.
-
-- `send_later` 예약이 PC 연결을 막았다. 같은 일을 다룬 대기열 항목은 `send_later`, `routine_pinned`로 찾아 나오지 않았다.
-- 클론에 `origin/dev`가 없던 일은 위 24회차로 이미 셌다. 다시 세지 않는다.
-- web 시험의 시간 초과는 부하에서만 빨간 시간 시험(받아들여 닫은 `0306`의 종류)으로 보인다.
-- 분리 HEAD 워크트리에서 `llm_local.py`가 종료 4로 멈춘 것, 스크래치패드로 `cd`한 것을 훅이 막은 것은 그 자리에서 알려 줬다.
-
 ## 인계 (커밋 뒤)
 
 세션 컨텍스트가 인계 문턱을 넘어 `handoff.md`대로 새 클라우드 세션에 넘긴다. 사용자가 아직 답하지 않은 질문은 없다. 새 세션이 이어 쓸 스크래치패드 파일은 없다. 이 세션은 사용자의 PC에 붙어 있었고 새 세션은 붙어 있지 않다.
@@ -155,13 +146,40 @@ PC의 커밋 id와 차이 목록을 보이고 "PC에 시험용 워크트리를 `
 
 인계 못함 커밋 뒤: 문서 커밋의 푸시를 `dev`보다 뒤처졌다는 훅이 막았다(`dev`에 PR #835가 병합됐다). 같은 세션이 `dev`를 합치고 잇는다. #835가 `src/agent_os/main.py`를 고쳐 위의 `-m llm`과 로컬 모델 시험 기록은 무효가 됐다.
 
+## 다시 돌린 시험 (같은 세션)
+
+"검사와 푸시 뒤 로컬 모델 시험을 한 번 더 돌릴까요(예상 $0.27~0.59, 최악 $1.77)?"에 대한 답:
+
+> 응
+
+PC에서 `f83819b` 대비 차이 목록을 보이고 "PC의 시험 워크트리를 `2291a00f`로 올려 로컬 모델 시험을 돌릴까요?"라고 물은 데 대한 답:
+
+> 응
+
+- `dev`를 두 번 더 합쳤다(#835, 이어서 #854). 둘째 합치기의 대기열 충돌 둘은 `dev`의 회차를 두고 이 브랜치의 회차를 뒤로 밀었다. 푸시한 머리는 `2291a00f51262b73d18eae49a5387b68418df567`이다. claude-review는 그 커밋에 "지적 없음"을 냈다.
+- **`-m llm`.** `2291a00f`에서 25 passed, LLM 토큰 합계 291,582(입력 285,838, 출력 5,744), 트레이스 34개, 모델 호출 68건.
+- **로컬 모델 시험.** 시험한 커밋 `2291a00f51262b73d18eae49a5387b68418df567`, 시험 명령 `uv run pytest -m llm_local`의 종료 코드 0, 통과 4, 무효 회차 없음. 모델 `GotoAI-Inc/gemma-4-26B-A4B-it-W4A16`과 `openai/gpt-oss-20b`, vLLM 0.33.0(`vllm/vllm-openai:v0.33.0`), A40 1장(`shared` 구성), 시간당 $0.59, 357.1초, 토큰 입력 6,191·출력 106(트레이스 2개, 모델 호출 4건), Terraform 출력에서 가린 것 있음(`terraform_output_masked: true`). 서버 옵션은 `vllm serve GotoAI-Inc/gemma-4-26B-A4B-it-W4A16 --enable-auto-tool-choice --tool-call-parser gemma4 --max-model-len 32768 --revision fdb4e380603cf157783227bd790bfbe921b64610 --gpu-memory-utilization 0.45 --kv-cache-memory=4294967296`과 `vllm serve openai/gpt-oss-20b --enable-auto-tool-choice --tool-call-parser openai --gpu-memory-utilization 0.45 --kv-cache-memory=4294967296`이다(주소와 포트 옵션은 뺐다).
+
+## 회고 (PR 반영, 둘째 세션)
+
+후보 8건. 승인 3건, 기각 5건, 넘김 0건. 만료한 항목은 없다(`tools/queue_open_rows.py --ref origin/dev`의 "만료할 항목"이 없음).
+
+| 후보 | 판정 | 근거와 간 자리 |
+|---|---|---|
+| `send_later` 예약이 걸린 동안 PC 연결 요청이 `routine_pinned`로 거절됐다 | 승인(회차) | 새 항목 `reminder-blocks-computer-attach` 1회차 |
+| 문서 커밋 앞에서 `sibling_overlap.py`를 치지 않고 `dev`가 앞선 것을 보지 않아, 푸시 훅이 막고 합치기와 전체 검사를 다시 했다 | 승인(회차) | `behind-base-found-after-first-commit` 2회차 |
+| 클론에 `origin/dev`가 없어 `git diff`가 실패했다 | 승인(회차) | `cloud-session-clone-has-no-origin-head` 25회차(`dev`의 회차 뒤로 밀었다) |
+| 병합 커밋의 web 시험 8개가 부하에서 시간 초과였다 | 기각 | 받아들여 닫은 `0306`의 종류라 일지에만 적는다 |
+| 분리 HEAD 워크트리에서 `llm_local.py`가 종료 4로 멈췄다 | 기각 | 도구가 요금 전에 그 자리에서 까닭을 알렸다 |
+| 스크래치패드로 `cd`했다 | 기각 | 있는 훅이 막았다 |
+| 판정 명령의 출력을 `head`로 파이프했다 | 기각 | 있는 훅이 알렸고 출력의 판정 줄로 봤다 |
+| 합치기와 푸시를 한 줄로 쳐 푸시 훅에 막혔다 | 기각 | 있는 훅이 막고 까닭을 알렸다 |
+
 ## 다음
 
-- **마지막 푸시의 검사.** CI와 claude-review를 본다(`merge.md` 2의 대기). claude-review는 셋째 회차라 Critical·Major만 고친다. CodeRabbit은 다시 요청하지 않아도 된다(한도에 걸린 회차는 PR 직전 리뷰가 대신한다).
-- **시험 기록의 유효함.** `git diff --name-only f83819b3 HEAD`에 `operations.md` LLM 테스트의 범위 경로가 없으면 `-m llm`과 로컬 모델 시험을 다시 돌리지 않는다.
-- **PR #851과 겹침.** `step-up-login` 03의 PR #851이 `core/run.py`, `tests/core/test_run.py`, `.claude/rules/core.md`를 함께 고친다. #851이 먼저 병합되면 `dev`를 합쳐야 하고 두 시험을 다시 돌려야 한다(로컬 모델 시험은 비용을 다시 확인받는다). #851은 다른 세션의 것이라 손대지 않는다.
-- **병합.** 사용자에게 먼저 묻는다.
-- **병합 뒤.** 사용자의 PC를 연결해 `halt-drain-11` 워크트리에서 `uv run --env-file ../../../.env python tools/llm_local.py sweep`을 친다. PC 연결은 예약(`send_later`)이 걸려 있으면 거절된다.
-- **회고.** 단계를 닫는 세션이 위 "회고에 넘기는 사건"까지 읽고 `retro`를 돈다.
+- **병합.** 사용자에게 먼저 묻는다. 이 일지를 푸시한 뒤 CI와 claude-review를 본다. claude-review의 Minor·Nit은 고치지 않는다(둘째 회차 뒤).
+- **시험 기록의 유효함.** 병합 직전에 `git diff --name-only 2291a00f HEAD`에 `operations.md` LLM 테스트의 범위 경로가 없는지 본다. `dev`를 다시 합쳐야 하는데 그 합치기가 범위를 바꾸면 `-m llm`과 로컬 모델 시험을 다시 돌린다(로컬 모델 시험은 비용을 다시 확인받는다).
+- **PR #851과 겹침.** `step-up-login` 03의 PR #851이 `core/run.py`, `tests/core/test_run.py`, `.claude/rules/core.md`를 함께 고친다. #851은 다른 세션의 것이라 손대지 않는다.
+- **병합 뒤.** 사용자의 PC에서 `halt-drain-11` 워크트리로 `uv run --env-file ../../../.env python tools/llm_local.py sweep`을 친다. PC 연결은 예약(`send_later`)이 걸려 있으면 거절된다.
 - **뒤로 넘긴 봇 지적.** `_Body._attend`를 작은 메서드로 나누기, `_Context`에서 호출 추적(`drain`, `_calling`)을 떼어 내기는 `core/run.py`의 이 자리를 다음에 만질 때 정한다.
 - **남는 한계.** 티켓 11의 "범위 밖"(ADR 0009 이력). 그 가운데 승인이 필요한 도구를 한꺼번에 부른 실행의 재개, 순서가 바뀌는 재생, 끊김이 아닌 실패에서 남은 호출의 기록은 새 티켓감이다.
