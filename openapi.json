@@ -1249,6 +1249,16 @@
               }
             ]
           },
+          "judge_changed": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EvaluationChangedCount"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "judge_model": {
             "anyOf": [
               {
@@ -1307,6 +1317,16 @@
             "title": "Set Name",
             "type": "string"
           },
+          "settings_changed": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EvaluationChangedCount"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "slot_count": {
             "title": "Slot Count",
             "type": "integer"
@@ -1362,6 +1382,8 @@
           "denied_tools",
           "numbers",
           "unread_pieces",
+          "settings_changed",
+          "judge_changed",
           "pass_number",
           "last_run_by",
           "remaining_seconds"
@@ -1738,6 +1760,25 @@
           "failure_text"
         ],
         "title": "EvaluationAttemptRow",
+        "type": "object"
+      },
+      "EvaluationChangedCount": {
+        "description": "시작할 때와 지문이 다른 것의 수(`changed`)와 지문이 있는 것의 수(`total`).",
+        "properties": {
+          "changed": {
+            "title": "Changed",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "changed",
+          "total"
+        ],
+        "title": "EvaluationChangedCount",
         "type": "object"
       },
       "EvaluationConditions": {
