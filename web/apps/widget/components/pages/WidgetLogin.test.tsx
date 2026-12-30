@@ -6,14 +6,22 @@ import { act, cleanup, screen, waitFor, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { describe, expect, test, vi } from "vitest";
 import { fakeWindowOpen } from "../../testing/loginWindow";
-import { network, rejection } from "../../testing/network";
+import { frame, gate, network, rejection, stream } from "../../testing/network";
 import { showDocument } from "../../testing/signals";
-import { onTokenRequest, post, serveTimedTokens, siteToken, SUBJECT } from "../../testing/site";
+import {
+  ISSUER,
+  onTokenRequest,
+  post,
+  serveTimedTokens,
+  siteToken,
+  SUBJECT,
+} from "../../testing/site";
 import {
   advance,
   ask,
   FINISHED,
   findOutput,
+  LOGIN_REQUIRED,
   onStart,
   openWidget,
   requestBox,
@@ -735,4 +743,103 @@ describe("로그인 창을 여는 순간의 저장", () => {
     expect(atOpen).toEqual({});
     expect(sessionStorage.getItem(storageKeyOf("refund-helper"))).not.toBeNull();
   });
+});
+
+// 로그인 요구로 끝난 질문의 안내(step-up-login 티켓 06). 로그인 안내(단추가 있는 것)와 다시 보내기는 티켓 07 이 켠다. 그래서 지금은
+// 로그인할 수 있는 사이트에서도 답할 수 없는 질문 안내만 선다.
+describe("로그인 요구로 끝난 질문의 안내", () => {
+  const MISSING_MARK =
+    "로그인한 사람의 토큰에 로그인 확인 표시(login_verified)가 없어 로그인이 필요한 질문에 답할 수 없습니다. 사이트 백엔드가 로그인한 사람의 토큰에 login_verified: true 를 적어 주세요.";
+
+  function anonymous(): Record<string, unknown> {
+    return { token: siteToken("anonymous") };
+  }
+
+  function verified(): Record<string, unknown> {
+    return {
+      token: siteToken("verified", { iss: ISSUER, sub: SUBJECT, login_verified: true }),
+      signedIn: true,
+      name: "김하나",
+    };
+  }
+
+  function markLines(errors: readonly string[]): string[] {
+    return errors.filter((error) => error.includes("login_verified"));
+  }
+
+  /** 위젯 설정(`settings`)과 사이트의 답(`answer`)을 두고 로그인 요구로 끝나는 질문을 보낸다. */
+  async function askLoginOnly(
+    answer: Record<string, unknown>,
+    settings: Record<string, unknown>,
+  ): Promise<HTMLElement> {
+    serveSettings(settings);
+    serveAnswers(answer);
+    onStart(LOGIN_REQUIRED);
+    const user = openWidget("site=shop");
+    await opened();
+    await ask(user, "적립금은?");
+    return screen.findByRole("group", { name: "답할 수 없는 질문 안내" });
+  }
+
+  for (const [label, answer, settings, lines] of [
+    ["로그인 확인 표시가 없는 로그인한 사람(로그인 주소가 있다)", signedIn, {}, [MISSING_MARK]],
+    [
+      "로그인 확인 표시가 없는 로그인한 사람(로그인 주소가 없다)",
+      signedIn,
+      { login_url: null },
+      [MISSING_MARK],
+    ],
+    ["로그인 확인 표시가 있는 사람", verified, {}, []],
+    ["로그인하지 않은 사람(로그인 주소가 있다)", anonymous, {}, []],
+    ["로그인하지 않은 사람(로그인 주소가 없다)", anonymous, { login_url: null }, []],
+  ] as const) {
+    test(`${label}의 안내에는 단추가 없고 개발자 도구의 로그인 확인 표시 줄은 ${String(lines.length)}개다`, async () => {
+      const errors = captureErrors();
+
+      const notice = await askLoginOnly(answer(), settings);
+
+      expect(within(notice).queryAllByRole("button")).toEqual([]);
+      expect(screen.queryByRole("button", { name: "로그인하고 답 받기" })).toBeNull();
+      await settle();
+      expect(markLines(errors)).toEqual(lines);
+    });
+  }
+
+  for (const [label, next] of [
+    ["고지 요구", { status: "notice-required", signedIn: true, name: "김하나" }],
+    ["로그인 거절", { status: "denied", message: "거절", anonymous: true }],
+    ["로그인 시간이 끝남", { status: "expired" }],
+  ] as const) {
+    test(`안내가 설 때 마지막 답이 토큰이 아니면(${label}) 로그인한 사람이었어도 줄을 남기지 않는다`, async () => {
+      const errors = captureErrors();
+      serveSettings({ notice_full: "고지 전문" });
+      const site = serveAnswers(signedIn());
+      const hold = gate();
+      onStart(() =>
+        stream([
+          frame(0, { type: "started", run_id: "run_1" }),
+          hold.wait,
+          frame(1, {
+            type: "failed",
+            message: "고정 문구",
+            run_id: "run_1",
+            cause: "login_required",
+          }),
+        ]),
+      );
+      const user = openWidget("site=shop");
+      await opened();
+      await ask(user, "적립금은?");
+      await screen.findByRole("progressbar");
+      site.answer = next;
+      showDocument();
+      await settle();
+
+      hold.open();
+
+      await screen.findByRole("group", { name: "답할 수 없는 질문 안내", hidden: true });
+      await settle();
+      expect(markLines(errors)).toEqual([]);
+    });
+  }
 });

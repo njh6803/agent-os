@@ -1,0 +1,7 @@
+# storybook-browser-connection-drops-precommit: pre-commit의 web-verify가 `CreateAccountDialog.stories.tsx`를 돌리던 중 브라우저 연결이 끊겼다는 오류 1개로 커밋을 막았고, 코드를 고치지 않고 다시 커밋하자 지나갔다
+
+**상태:** 열림
+**어디로:** 다섯 번째에 `diagnosing-bugs`로 원인을 먼저 가른 뒤 고칠 자리를 정한다. 후보는 `web/vitest.config.ts`, `tools/run_checks.py`
+**승인:** 자체 승인 2026-12-30, 1회차, 일지 2026-12-30-0702-cannot-answer-notice.md. ADR 불필요
+
+`storybook-module-fetch-fails-precommit`은 같은 검사의 실패지만 찍힌 오류가 달라 회차를 잇지 않고 따로 센다. 원인이 같은지는 가르지 않았다. 다음에 나면 찍힌 오류 문구를 그대로 적는다.
