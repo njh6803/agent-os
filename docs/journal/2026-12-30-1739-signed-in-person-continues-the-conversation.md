@@ -60,3 +60,16 @@
 ## 첫 커밋 실패
 
 pre-commit이 셋을 막았다(`commit` 출력). 새 시험 도우미의 `verified: bool | None`(지침 검사와 pytest 1건, `1 failed, 11446 passed`)과, 원문을 고친 변이의 표지였다. 표지는 `walk_cap` 6개가 pytest의 단언 풀이 줄이었고, `conversation` 2개는 원래 표지가 없었다. 도우미를 주장 사전을 받는 모양으로 바꾸고, 단언 둘에 메시지를 붙여 표지를 원인 문구로 골랐다. 그 뒤 `tools/mutate.py --staged`가 "문제 0"을 찍었고, 바뀐 변이 11개가 모두 기대대로였다.
+
+## 커밋 뒤 인계 (18시대, 한국 시각)
+
+구현, 셀프 리뷰 반영, 커밋 `6c4a40e`까지 했다. 그 커밋은 pre-commit의 전체 검사를 지났다. 그 뒤 `origin/dev` `5de29f3`를 합쳤다(들어온 것은 문서와 `.scratch`뿐이다. `git diff --stat`으로 봤다). 합친 뒤 `ruff check`, `ruff format --check`, `pyright`, `lint-imports`가 모두 종료 코드 0이었고 `tools/sibling_overlap.py`는 겹침이 없었다. 전체 시험은 합친 뒤에 돌리지 않았다. 세션 컨텍스트가 인계 문턱을 넘어 `커밋 뒤` 경계에서 넘긴다. 이 세션의 제목은 `feature/03-signed-in-person-continues-the-conversation`이었다.
+
+남은 것은 아래 차례다.
+
+1. 검증: 위젯 e2e, 위젯 테스트 페이지 e2e, `-m llm`, `-m llm_widget`, `-m llm_portal`(클라우드에서 돌리는 법은 `docs/constitution/operations.md`의 LLM 테스트 절, #846. 이 컨테이너에는 `AGENT_OS_ANTHROPIC_KEY`가 있었고 `mcp-server-everything` 2.3.0은 `npm install --global @modelcontextprotocol/server-everything@2.3.0`으로 깔았다). 시험은 아직 하나도 돌리지 않았다.
+2. 로컬 모델 시험(`-m llm_local`, 병합 조건). 클라우드 컨테이너에는 `RUNPOD_API_KEY`와 Terraform이 없었다(`test -n`과 `command -v`로 봤다). 사용자의 PC에서 예상 비용을 먼저 보이고 확인받은 뒤에 돌린다. 이 세션은 사용자의 PC에 붙어 있지 않았다.
+3. 티켓 03의 체크박스를 채우고 `done`으로 바꾼다(`tools/plan_table.py`를 함께 돌린다). 이 티켓은 기능의 마지막 티켓이 아니다.
+4. PR(base `dev`)을 열고 봇 회차와 반영, 병합. 병합은 사용자에게 먼저 묻는다. 올릴 때 운영자가 손댈 것은 없다고 보았다(토큰 주장은 적은 사이트에만 쓰인다. 코드를 읽고 판단했다).
+
+사용자에게 물었다가 답을 못 받은 질문은 없다.
