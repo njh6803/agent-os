@@ -17,6 +17,12 @@
 > 확인할 선행 조건: 없음
 > 이번 요청 범위: PR과 병합까지
 
+인계로 연 세션의 첫 메시지(next-session 지시문). 첫 줄의 `implement` 안내는 위와 같아 줄였고, 앱은 "사용자 입력이 아니다"라고 표시했다.
+
+> 다음 작업: .scratch/portal-login/issues/09-live-model-check-and-deploy-guide.md. 로그인한 사람의 질문에 실제 모델이 답하는 것을 확인하고 배포 안내를 쓴다. 구현은 끝났고 PR부터 남았다
+> 이어받을 상태: 인계: 커밋 뒤. 티켓은 이미 done이고 구현, 셀프 리뷰, 검증, 푸시가 끝났다. implement 스킬의 시작 단계(티켓을 in-progress로 바꾸기, 구현)는 다시 밟지 않는다. 남은 것은 PR 열기(base dev), next-session merge.md 2(봇 회차), 일지의 회고와 "다음", 병합, 뒷정리, 다음 작업 정하기다. 병합은 사용자에게 먼저 묻는다. 일이 끝나거나 막히면 session_01HXNnb3h4VbnV21RvkH6Bzr 에 결과를 한 줄 보낸다.
+> 이번 요청 범위: PR과 병합까지. 병합은 사용자에게 먼저 묻는다
+
 ## 한 일
 
 - 실제 모델 e2e(`web/apps/portal/e2e/calc.llm.ts`)에 로그인 모드 사이트(`gated`)의 사례를 더했다. 그 사이트가 계산 에이전트를 열게 `sites.ts`에 `usesLlmAgent` 표시를 더하고 `stack.ts`의 `agentOf`가 그것을 본다. 로그인 단추를 누르는 단계는 `e2e/login-steps.ts`로 옮겨 `login.e2e.ts`와 함께 쓴다.
@@ -84,6 +90,31 @@
   - Minor: 확인 명령 표의 "`CERT`가 든 글" 줄이 만료된 인증서까지 사설 인증 기관 절로 보냈다. 유효 기간을 벗어난 인증서를 만들어 Node 24.24.0에서 `CERT_HAS_EXPIRED`와 `CERT_NOT_YET_VALID`가 찍히는 것을 보고 줄을 더했다(스크래치 스크립트를 돌려 봤다).
 - 반영 뒤 `tests/tools/test_deploy_guide.py`와 `test_repo_docs.py`가 통과했다(실행). 단독 배포 e2e는 다시 돌리지 않았다. 고친 것은 안내의 글이고, 그 e2e가 글을 읽는 두 곳(`files.test.ts`의 고지 줄과 고지 전문)은 손대지 않았다(코드를 읽었다).
 
+## 봇 회차 (PR #857)
+
+PR 을 연 세션은 제목이 같은 `feature/09-live-model-check-and-deploy-guide`이고, 인계로 `커밋 뒤`를 넘겨받았다. `PR 연 뒤`의 인계 계기는 `get_session`의 `lineage`가 `depth` 7, `limit` 8 이라 넘기지 않았다(`handoff.md`의 클라우드 조건).
+
+첫 회차(`f7e02c4e`). CodeRabbit Minor 2, claude-review Minor 2, Critical·Major 0.
+
+- CodeRabbit 둘은 고쳤다. 돌아온 창이 응답하지 않을 때에도 `portal`이 그 사이에 다시 떴으면 설정 문서를 다시 받는다(`oidc.ts`의 `matchingMetadata`를 읽었다). 서명 키를 바꾼 뒤 열린 위젯은 창으로 돌아오거나 질문을 보낼 때 바뀐다(`useTokenWatch.ts`와 `drivers.ts`의 401 처리를 읽었다). 둘 다 화면에서 재현해 보지는 않았다.
+- claude-review 의 중복 코드(`tests/test_portal_llm.py`와 `tests/test_widget_llm.py`의 짝짓기)는 남겼다. 티켓의 요구가 아니고 위젯 쪽 변이 표가 그 글자를 겨눈다. 아래 "다음"에 적었다.
+- claude-review 의 `operations.md` `llm_portal` 설명은 위 "헌법의 설명"의 제안 그대로이고 사용자 승인이 필요하다. 병합을 물을 때 함께 묻는다.
+
+CI: `e2e-widget-admin`이 한 번 실패했다(`walkthrough.e2e.ts` 6단계, 위젯 테스트 페이지의 위젯 제목 `끝까지 간 위젯`이 5초 안에 서지 않았다. 12 통과 1 실패, 잡 로그를 읽었다). 이 PR 은 `widget-admin-ui`, `e2e-stack`, 서버 코드를 바꾸지 않았다(`git diff --stat`). 실패한 `ci` 실행을 훑어 같은 시험의 앞 실패를 찾지 못했다(API 로 셋 쪽의 실패 실행을 받아 가장 새 80개의 잡을 본 스크립트를 돌렸다). 원인은 가르지 못했다. 따로 다시 돌리지 않았고 다음 푸시의 CI 가 다시 돈다. 같은 시험이 또 빨가면 diagnosing-bugs 로 간다.
+
+## 회고
+
+후보 8. 승인 4(모두 열린 항목에 회차를 더했다), 기각 2, 넘김 1, 일지에만 1. 만료할 항목은 없다(`tools/queue_open_rows.py`를 돌렸다).
+
+- 승인(열린 항목의 회차): 클론에 `origin/HEAD`가 없어 `/security-review` 앞에서 `git remote set-head origin dev`를 손으로 쳤다. `cloud-session-clone-has-no-origin-head` 28회차.
+- 승인(회차): 클라우드의 도커 빌드가 프록시 인증서를 믿지 않아 저장소 밖의 임시 Dockerfile 로 이미지 여섯을 지었다. 이번에는 `ARG`로 더해 최종 이미지의 환경에 남지 않았다. `standalone-e2e-cloud-build-needs-proxy-ca` 7회차.
+- 승인(회차): 화면 코드가 아닌 `web/apps/portal/e2e/` 편집에 디자인 시스템 웹 편집 확인 알림이 떴다. `web-edit-hook-flags-server-code-again` 7회차.
+- 승인(회차): 넘길 깊이가 없는 세션에 인계 계기가 `PR 연 뒤`에도 왔다. `handoff-trigger-repeats-at-depth-limit` 2회차.
+- 기각: 배포 안내가 3-3 의 명령을 되풀이해 첫 커밋의 pre-commit 이 빨갰다. 있던 시험과 변이 표 원문 확인이 그 자리에서 막았다.
+- 기각: 리뷰가 안내의 사실 오류 넷(`bug-perf-review` 2, CodeRabbit 2)을 잡았다. 리뷰가 제 몫을 했고 검사로 옮길 꼴이 아니다.
+- 넘김: `operations.md`의 `llm_portal` 설명에 로그인 사례를 넣는 것(헌법).
+- 일지에만: `walkthrough.e2e.ts`의 CI 실패 한 번. 원인을 가르지 못해 `0306`의 갈래(부하에서 빨간 시간 시험)인지는 어림이다.
+
 ## 회고에서 볼 것
 
 - 클라우드의 도커 빌드가 프록시 인증서를 믿지 않아, 이번에도 저장소 밖의 임시 Dockerfile로 이미지 여섯을 지었다(대기열 `standalone-e2e-cloud-build-needs-proxy-ca`). 이번에는 `ARG`로 더해 최종 이미지의 환경에 남지 않았다.
@@ -99,4 +130,12 @@
 - PR 본문에 적을 것: 위 "헌법의 설명"의 제안은 사용자 승인이 필요해 이 PR에 없다. 이미지는 저장소의 Dockerfile 그대로가 아니다. 계약은 바뀌지 않는다.
 - 병합은 사용자에게 먼저 묻는다.
 - 답을 기다리는 질문은 없다. 사용자의 PC에는 붙어 있지 않았다. 새 세션이 이어서 쓸 스크래치패드 파일은 없다(이미지 짓기와 사설 인증 기관 확인의 스크립트는 다시 돌릴 일이 없다).
+
+## 다음
+
+1. PR #857 병합. 사용자에게 먼저 묻는다.
+2. 병합한 뒤의 결정표: main 을 dev 에 합칠 일은 없다(`git merge-base --is-ancestor origin/main origin/dev`가 0, 실행). 이 PR 이 portal-login 의 `**끝:**` 줄을 dev 에 올리므로 다음 줄은 출시 PR(`next-session` `release.md` "출시 PR")이다. `deploy/release.toml`에 `candidate_for = "0.1.0"`이 있어 출시 후보이고, 승인 기록과 견주는 절차는 타지 않는다.
+3. 그 뒤는 하네스 chore 배치다. portal-login 의 마지막 티켓이었고 대기열에 회차 5 이상인 열린 항목이 있다(`tools/queue_open_rows.py`를 돌렸다).
+4. 뒤로 넘긴 일: `tests/test_portal_llm.py`와 `tests/test_widget_llm.py`의 짝짓기 코드는 세 번째 사본이 생기면 공용 모듈로 뺀다(claude-review 의 권고). `operations.md`의 `llm_portal` 설명은 위 "헌법의 설명"의 제안이다.
+5. 이 세션의 클라우드 계열은 `depth` 7, `limit` 8 이다. 여기서 연 세션은 `depth` 8 이 되어 다시 세션을 열 수 없다.
 

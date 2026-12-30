@@ -2,6 +2,6 @@
 
 **상태:** 열림
 **어디로:** `tools/hook_handoff.py`나 `.claude/skills/next-session/handoff.md`의 "인계하지 않는 때": 넘기지 못한다고 가른 세션은 일지에 한 줄을 남기고 훅이 그 줄을 읽어 조용해지게 한다(닫힌 0518과 같은 길)
-**승인:** 자체 승인 2026-12-30, 1회차(고침), 일지 2026-12-30-1042-ai-notice-prefilled-for-new-site.md. ADR 불필요
+**승인:** 자체 승인 2026-12-30, 1회차(고침), 일지 2026-12-30-1042-ai-notice-prefilled-for-new-site.md. ADR 불필요 2회차 2026-12-30, 일지 2026-12-30-2338-live-model-check-and-deploy-guide.md.
 
 `get_session`의 `lineage`가 `depth` 8, `limit` 8이라 넘길 수 없는 세션에서 커밋과 PR 여는 자리마다 계기가 거듭 왔다.
