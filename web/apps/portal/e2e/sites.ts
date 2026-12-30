@@ -1,4 +1,4 @@
-// 위젯 테스트 페이지 e2e 가 설정과 사이트 파일에 싣는 사이트 일곱(pilot-portal 명세 "Playwright e2e"). 준비(`stack.ts`)가 설정과 사이트
+// 위젯 테스트 페이지 e2e 가 설정과 사이트 파일에 싣는 사이트 여덟(pilot-portal 명세 "Playwright e2e"). 준비(`stack.ts`)가 설정과 사이트
 // 파일을 짓고 위젯 관리 서버의 데이터베이스에 위젯 설정을 넣는 데, 시험이 기대하는 값을 읽는 데 같은 목록을 쓴다.
 //
 // 위젯 테스트 페이지의 설정(판 "4")에는 사이트가 없다. 이름과 발급자와 보고서 주소와 신원 확인 방식과 에이전트와 제목과
@@ -6,11 +6,11 @@
 //
 // - 익명 사이트 둘. 기본 모드에서는 같은 픽스처 에이전트를 열고(실제 모델 모드에서는 첫 사이트만 계산 에이전트를 연다. `stack.ts`)
 //   하나(`limited`)는 사이트의 시간당 실행 상한이 1이다.
-// - 익명과 로그인 둘 다 되는 사이트 셋, 로그인만 되는 사이트 둘. 다섯 모두 위젯에 로그인 단추가 선다(로그인 주소와 로그아웃
+// - 익명과 로그인 둘 다 되는 사이트 셋, 로그인만 되는 사이트 셋. 여섯 모두 위젯에 로그인 단추가 선다(로그인 주소와 로그아웃
 //   주소를 적는다). `mixed` 와 `gated` 는 같은 로그인 서버 항목을 쓰고, `twin` 은 주소가 같고 이름만 다른 항목을 쓴다.
 //   `offline` 의 단추는 아무도 답하지 않는 로그인 서버를 가리킨다. `gated` 는 로그인 전 화면을 입력 자리의 단추로 정해
-//   로그인하기 전에 입력창이 없는 것을 본다. `short` 는 로그인 상태가 ID 토큰의 만료에 끝나는 항목을 쓰고 만료를 보는 사례가
-//   쓴다.
+//   로그인하기 전에 입력창이 없는 것을 본다. `together` 는 로그인 서버에서도 함께 로그아웃하는 항목을 써서 로그아웃 주소를
+//   새 창으로 연다. `short` 는 로그인 상태가 ID 토큰의 만료에 끝나는 항목을 쓰고 만료를 보는 사례가 쓴다.
 // - 첫 사이트만 소개 글과 모드와 고지 글을 적어, 위젯이 그 설정으로 그려지는 것(제목, 소개 글, 다크 모드, 고지 전문)을 가르게
 //   한다. 나머지는 기본 고지 글이다.
 // - 보고서 주소는 `first` 와 `mixed` 만 적는다. 보고서 링크가 있는 사이트와 없는 사이트(한도가 작은 사이트, 로그인
@@ -32,6 +32,8 @@ export interface E2eSite {
   readonly assurance: "anonymous" | "login" | "both";
   /** 위젯의 로그인 단추가 여는 로그인 서버 항목의 이름. 없으면 위젯에 단추가 없다. */
   readonly loginButton?: string;
+  /** 위젯이 로그아웃 주소를 부르는 방법. 없으면 창 없이 부른다. */
+  readonly logoutMethod?: "new_window";
   /** 로그인 전 화면의 모양. 없으면 대화 안의 카드다. */
   readonly loginPromptStyle?: "input_button";
   /** 사이트 파일의 `hourly_runs_per_site`. */
@@ -49,6 +51,9 @@ export const DOWN_SERVER = "e2e-down";
 export const TWIN_SERVER = "e2e-corp-twin";
 /** 발급자가 `LOGIN_SERVER` 와 같고 로그인 상태가 ID 토큰의 만료에 끝나는 항목. 다른 항목은 정한 길이만큼 간다. */
 export const ID_TOKEN_SERVER = "e2e-corp-idtoken";
+
+/** 로그인 서버에서도 함께 로그아웃하는 항목. 발급자는 `LOGIN_SERVER` 와 같다. */
+export const TOGETHER_SERVER = "e2e-corp-together";
 
 /** 위젯의 고지 확인 덮개가 보이는 제목과 확인 단추의 이름. 위젯이 그린다. */
 export const COVER_TITLE = "질문하기 전에 읽어 주세요";
@@ -113,6 +118,15 @@ export const SITES: readonly E2eSite[] = [
     theme: "guncheong",
     assurance: "login",
     loginButton: TWIN_SERVER,
+  },
+  {
+    name: "together",
+    issuer: "https://together.portal.e2e.example",
+    heading: "함께 로그아웃하는 사이트",
+    theme: "jjokbit",
+    assurance: "login",
+    loginButton: TOGETHER_SERVER,
+    logoutMethod: "new_window",
   },
   {
     name: "short",

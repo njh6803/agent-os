@@ -1,7 +1,8 @@
 // 위젯 테스트 페이지 e2e 의 로그인 사례(portal-login 티켓 04·05, 명세 Testing Decisions (가)). 위젯의 로그인 단추가 연 새 창이
 // 들르는 페이지를 거쳐 가짜 로그인 서버(`testing/fake-idp.ts`)의 로그인 화면에 닿고, 로그인을 마치면 창이 닫히고 위젯에 이름이
 // 서는 것과, 갈 수 없거나 거절될 때의 창과 위젯, 로그인 모드 사이트와 항목을 함께 쓰는 사이트들의 로그인을 실제 브라우저로
-// 본다(티켓 06). 로그인 시간이 끝난 뒤의 만료 알림과 "다시 로그인"과 "로그인 없이 계속"도 본다(티켓 07).
+// 본다(티켓 06). 로그인 시간이 끝난 뒤의 만료 알림과 "다시 로그인"과 "로그인 없이 계속"도 본다(티켓 07). 로그인 서버에서도
+// 함께 로그아웃하는 길도 본다(티켓 08).
 
 import { startedRuns } from "@agent-os/e2e-stack";
 import type { APIRequestContext, BrowserContext, Locator, Page } from "@playwright/test";
@@ -22,6 +23,7 @@ import {
   ID_TOKEN_SERVER,
   LOGIN_SERVER,
   SITES,
+  TOGETHER_SERVER,
   TWIN_SERVER,
   type E2eSite,
 } from "./sites.ts";
@@ -47,6 +49,8 @@ const GATED = siteWithButton(LOGIN_SERVER, "login");
 const OFFLINE = siteWithButton(DOWN_SERVER, "both");
 /** 주소가 같고 이름만 다른 항목을 쓰는 로그인 모드 사이트. */
 const TWIN = siteWithButton(TWIN_SERVER, "login");
+/** 로그인 서버에서도 함께 로그아웃하는 항목을 쓰는 로그인 모드 사이트. */
+const TOGETHER = siteWithButton(TOGETHER_SERVER, "login");
 const [FIRST] = SITES;
 /** 로그인 상태가 ID 토큰의 만료에 끝나는 둘 다 사이트. */
 const SHORT = siteWithButton(ID_TOKEN_SERVER, "both");
@@ -606,6 +610,34 @@ test("로그인 모드 사이트에서 로그아웃하면 대화가 사라지고
   // 인가 끝점은 불렸고, 로그인 화면의 단추가 보내는 요청(`/login`)은 없다.
   expect(idpRequests).toContain("/authorize");
   expect(idpRequests).not.toContain("/login");
+});
+
+test("함께 로그아웃하는 사이트에서 로그아웃하면 새 창이 로그인 서버를 거쳐 닫히고, 다시 누르면 로그인 화면이 다시 뜬다", async ({
+  page,
+  context,
+}) => {
+  await useAccount(context, { sub: "together-out", employee_id: "E-7006", name: "윤다온" });
+  await openSite(page, TOGETHER);
+  await logIn(page);
+  await acknowledgeCover(page);
+  await ask(page, "together-before-logout");
+  const idpRequests = watchIdpRequests(context);
+  const opened = page.waitForEvent("popup");
+
+  await loginLine(page).getByRole("button", { name: "로그아웃" }).click();
+  const logout = await opened;
+  if (!logout.isClosed()) {
+    await logout.waitForEvent("close");
+  }
+
+  await expect(loginButton(page)).toBeVisible();
+  await expect(echoed(page, "together-before-logout")).toHaveCount(0);
+  expect(idpRequests).toContain("/logout");
+
+  // 로그인 서버의 로그인도 끝나, 다음 로그인은 곧바로 돌아오지 않고 로그인 화면에서 멈춘다.
+  const login = await pressLogin(page);
+  await expect(login.getByRole("heading", { name: IDP_TITLE })).toBeVisible();
+  expect(login.isClosed()).toBe(false);
 });
 
 test("같은 항목을 쓰는 두 사이트는 한 번 로그인하면 둘 다 로그인되고 로그아웃도 함께 된다", async ({

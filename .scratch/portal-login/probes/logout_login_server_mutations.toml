@@ -1,0 +1,141 @@
+# 티켓 08(로그아웃하면 회사의 로그인 서버에서도 함께 로그아웃된다)의 시험이 재는 것을 변이로 본다. 구현 전부터 초록이던
+# 가드(로그인 서버를 부르지 않는 갈래), 설정 문서를 기억하고 기억하지 않는 것, 구현 뒤에 쓴 브라우저 사례가 대상이다.
+# 돌리기: PYTHONUTF8=1 uv run python tools/mutate.py .scratch/portal-login/probes/logout_login_server_mutations.toml
+# 브라우저 사례는 테스트 데이터베이스 컨테이너와 openssl 과 chromium 이 있어야 한다.
+
+[runner.vitest]
+command = ["pnpm", "exec", "vitest", "run"]
+cwd = "web"
+judge = "vitest"
+
+[runner.e2e]
+command = ["pnpm", "exec", "playwright", "test"]
+cwd = "web/apps/portal"
+judge = "playwright"
+
+[[mutation]]
+name = "local 인 항목도 로그인 서버로 보냄"
+runner = "vitest"
+tests = ["apps/portal/server/logout.test.ts"]
+expect = "red"
+expect_output = ["expected 302 to be 200"]
+
+[[mutation.edit]]
+file = "web/apps/portal/server/handler.ts"
+old = '''  if (server.logout === "local") {
+'''
+new = '''  if (server.logout === undefined) {
+'''
+
+[[mutation]]
+name = "창 없는 로그아웃이 새 창의 길을 탐"
+runner = "vitest"
+tests = ["apps/portal/server/logout.test.ts"]
+expect = "red"
+expect_output = ["expected 302 to be 204"]
+
+[[mutation.edit]]
+file = "web/apps/portal/server/handler.ts"
+old = '''    return silentLogout(request, context, serverName);
+'''
+new = '''    return windowLogout(request, context, serverName);
+'''
+
+[[mutation]]
+name = "다른 사이트의 페이지가 연 이동도 로그아웃함"
+runner = "vitest"
+tests = ["apps/portal/server/logout.test.ts"]
+expect = "red"
+expect_output = ["expected 'https://login.corp.example/log"]
+
+[[mutation.edit]]
+file = "web/apps/portal/server/handler.ts"
+old = '''  if (movedByOtherSite(request)) {
+    return windowPage(403, "cross-site");
+  }
+  const serverMark = context.loginCookies.signedStateMark(request.cookies, serverName);
+'''
+new = '''  const serverMark = context.loginCookies.signedStateMark(request.cookies, serverName);
+'''
+
+[[mutation]]
+name = "로그아웃에서 받은 설정 문서를 기억하지 않음"
+runner = "vitest"
+tests = ["apps/portal/server/logout.test.ts"]
+expect = "red"
+expect_output = ["expected undefined to deeply equal"]
+
+[[mutation.edit]]
+file = "web/apps/portal/server/oidc.ts"
+old = '''    if (canAuthorize(metadata, target.clientId)) {
+      documents.set(target.issuer, metadata);
+    }
+    return url === undefined ? { kind: "not-announced" } : { kind: "ok", url: url.href };
+'''
+new = '''    return url === undefined ? { kind: "not-announced" } : { kind: "ok", url: url.href };
+'''
+
+[[mutation]]
+name = "로그아웃 주소를 알리지 않는 문서를 기억하지 않음"
+runner = "vitest"
+tests = ["apps/portal/server/logout.test.ts"]
+expect = "red"
+expect_output = ['"text": "로그인 서버에서 로그아웃 주소를 받지 못했다.']
+
+[[mutation.edit]]
+file = "web/apps/portal/server/oidc.ts"
+old = '''    if (canAuthorize(metadata, target.clientId)) {
+      documents.set(target.issuer, metadata);
+    }
+    return url === undefined ? { kind: "not-announced" } : { kind: "ok", url: url.href };
+'''
+new = '''    if (canAuthorize(metadata, target.clientId) && url !== undefined) {
+      documents.set(target.issuer, metadata);
+    }
+    return url === undefined ? { kind: "not-announced" } : { kind: "ok", url: url.href };
+'''
+
+[[mutation]]
+name = "인가 주소를 지을 수 없는 문서도 기억함"
+runner = "vitest"
+tests = ["apps/portal/server/logout.test.ts"]
+expect = "red"
+expect_output = ["expected 502 to be 200"]
+
+[[mutation.edit]]
+file = "web/apps/portal/server/oidc.ts"
+old = '''    if (canAuthorize(metadata, target.clientId)) {
+      documents.set(target.issuer, metadata);
+    }
+'''
+new = '''    documents.set(target.issuer, metadata);
+'''
+
+[[mutation]]
+name = "쓰지 못한 설정 문서도 기억함"
+runner = "vitest"
+tests = ["apps/portal/server/logout.test.ts"]
+expect = "red"
+expect_output = ["expected undefined to deeply equal"]
+
+[[mutation.edit]]
+file = "web/apps/portal/server/oidc.ts"
+old = '''    const metadata = documents.get(target.issuer) ?? (await discover(target));
+'''
+new = '''    const metadata = documents.get(target.issuer) ?? (await discover(target));
+    documents.set(target.issuer, metadata);
+'''
+
+[[mutation]]
+name = "함께 로그아웃하는 항목이 로그인 서버로 보내지 않음"
+runner = "e2e"
+tests = ["-g", "새 창이 로그인 서버를 거쳐 닫히고"]
+expect = "red"
+expect_output = ["Expected value: \"/logout\""]
+
+[[mutation.edit]]
+file = "web/apps/portal/server/handler.ts"
+old = '''      return { kind: "redirect", to: address.url };
+'''
+new = '''      return show("logged-out");
+'''

@@ -2,7 +2,8 @@
 // `node:crypto` 로 직접 짠 최소 구현이고 제품 코드가 아니다. 바탕은 프로브
 // `.scratch/portal-login/probes/oidc_client/apps/portal/testing/fake-idp.ts` 다.
 //
-// - 끝점은 설정 문서, 인가 끝점, 토큰 끝점, 공개 키다. 로그아웃 끝점은 쓰는 티켓이 더한다.
+// - 끝점은 설정 문서, 인가 끝점, 토큰 끝점, 공개 키, 로그아웃 끝점이다. 로그아웃 끝점은 그 브라우저의 로그인 세션을 지우고
+//   돌아올 주소로 보낸다(portal-login 티켓 08). 확인 화면은 없다.
 // - 로그인하는 계정의 주장, ID 토큰의 수명, 창 사이의 연결을 끊는 머리는 시험이 브라우저 문맥에 이 서버의 쿠키로 정한다
 //   (`ACCOUNT_COOKIE`, `ID_TOKEN_LIFETIME_COOKIE`, `COOP_COOKIE`). 문맥마다 따로라 시험끼리 섞이지 않는다. 계정 쿠키가 없으면
 //   `DEFAULT_ACCOUNT` 이고 수명 쿠키가 없으면 `DEFAULT_ID_TOKEN_SECONDS` 다.
@@ -323,6 +324,22 @@ export async function startFakeIdp(options: FakeIdpOptions): Promise<FakeIdp> {
     );
   }
 
+  /** 클라이언트 식별자와 위젯 테스트 페이지의 돌아올 주소가 맞으면 세션을 지우고 그리로 보낸다. */
+  function logout(incoming: IncomingMessage, url: URL, outgoing: ServerResponse): void {
+    const back = url.searchParams.get("post_logout_redirect_uri") ?? "";
+    if (
+      url.searchParams.get("client_id") !== options.clientId ||
+      !back.startsWith(`${options.portalOrigin}/portal/logout/`)
+    ) {
+      plain(outgoing, 400, "로그아웃 요청이 모자라다");
+      return;
+    }
+    for (const session of cookieValues(incoming, SESSION_COOKIE)) {
+      sessions.delete(session);
+    }
+    redirect(outgoing, back, `${SESSION_COOKIE}=; Path=/; Max-Age=0; Secure; HttpOnly`);
+  }
+
   function login(incoming: IncomingMessage, url: URL, outgoing: ServerResponse): void {
     const back = authorizationCode(incoming, url.searchParams);
     if (back === undefined) {
@@ -388,6 +405,7 @@ export async function startFakeIdp(options: FakeIdpOptions): Promise<FakeIdp> {
         authorization_endpoint: `${issuer}/authorize`,
         token_endpoint: `${issuer}/token`,
         jwks_uri: `${issuer}/jwks`,
+        end_session_endpoint: `${issuer}/logout`,
         response_types_supported: ["code"],
         subject_types_supported: ["public"],
         id_token_signing_alg_values_supported: ["RS256"],
@@ -408,6 +426,10 @@ export async function startFakeIdp(options: FakeIdpOptions): Promise<FakeIdp> {
     }
     if (post && url.pathname === "/login") {
       login(incoming, url, outgoing);
+      return;
+    }
+    if (get && url.pathname === "/logout") {
+      logout(incoming, url, outgoing);
       return;
     }
     if (post && url.pathname === "/token") {

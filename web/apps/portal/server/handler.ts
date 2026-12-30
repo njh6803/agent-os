@@ -292,32 +292,54 @@ async function windowLogout(
   if (serverMark === undefined) {
     return windowPage(200, "no-login");
   }
-  const page = await loggedOutPageOf(context, serverName, serverMark);
-  return {
-    ...windowPage(200, page),
-    setCookies: [context.loginCookies.clearedStateCookie(serverName)],
-  };
+  const next = await afterLogout(context, serverName, serverMark);
+  const shown = next.kind === "redirect" ? redirect(next.to) : windowPage(200, next.page);
+  return { ...shown, setCookies: [context.loginCookies.clearedStateCookie(serverName)] };
 }
 
+/** 쿠키를 지운 뒤 창이 갈 곳. 로그아웃한 페이지이거나 로그인 서버의 로그아웃 주소다. */
+type AfterLogout =
+  | { readonly kind: "page"; readonly page: WindowPage }
+  | { readonly kind: "redirect"; readonly to: string };
+
+const show = (page: WindowPage): AfterLogout => ({ kind: "page", page });
+
 /**
- * 쿠키를 지운 뒤 창에 보일 페이지. 명세 "로그아웃"의 표를 차례로 보고 처음 걸리는 줄에서 멈춘다. 지문이 다르면 지금의 항목이
- * 가리키는 로그인 서버가 그 사람이 로그인한 곳이 아닐 수 있어 방식보다 먼저 본다. 로그인 서버에서도 함께 로그아웃하는
- * 길(`login_server`)은 아직 없어 로그아웃 주소를 알아내지 못했다고 보인다.
+ * 명세 "로그아웃"의 표를 차례로 보고 처음 걸리는 줄에서 멈춘다. 지문이 다르면 지금의 항목이 가리키는 로그인 서버가 그 사람이
+ * 로그인한 곳이 아닐 수 있어 방식보다 먼저 본다. 로그에는 항목의 이름과 까닭의 갈래만 적는다.
  */
-async function loggedOutPageOf(
+async function afterLogout(
   context: PortalContext,
   serverName: string,
   serverMark: string,
-): Promise<WindowPage> {
+): Promise<AfterLogout> {
   const open = await context.sites.open();
   if (open.kind === "unavailable") {
-    return "settings-unavailable";
+    return show("settings-unavailable");
   }
   const server = open.loginServers.get(serverName);
   if (server === undefined || serverMarkOf(server) !== serverMark) {
-    return "settings-changed";
+    return show("settings-changed");
   }
-  return server.logout === "local" ? "logged-out" : "logout-address-unknown";
+  if (server.logout === "local") {
+    return show("logged-out");
+  }
+  const done =
+    context.publicOrigin + LOGIN_SERVER_ADDRESS_PATHS.logoutDone.replace("{name}", serverName);
+  const address = await context.oidc.logoutAddress(server, done);
+  switch (address.kind) {
+    case "ok":
+      return { kind: "redirect", to: address.url };
+    case "unreachable":
+      console.error(`로그인 서버 ${serverName}: 설정 문서를 받지 못했다`);
+      return show("logout-address-unknown");
+    case "mismatch":
+      console.error(`로그인 서버 ${serverName}: 받은 설정 문서가 맞지 않는다`);
+      return show("logout-address-unknown");
+    case "not-announced":
+      console.error(`로그인 서버 ${serverName}: 로그아웃 주소를 알리지 않는다`);
+      return show("logout-address-not-announced");
+  }
 }
 
 /** 로그아웃한 페이지의 주소. 로그인 서버가 로그아웃을 마치고 돌려보내는 곳이기도 해 누구에게나 답한다. */
@@ -426,17 +448,17 @@ async function callbackEndpoint(
   };
 }
 
-/** `/` 는 질의를 지킨 채 페이지로 넘긴다. `/portal`(끝 슬래시 없음)은 넘기지 않고 404 다. */
-function redirectToPage(request: PortalRequest): PortalResponse {
+function redirect(location: string): PortalResponse {
   return {
     status: 302,
-    headers: {
-      ...SECURITY_HEADERS,
-      Location: `${PAGE}${request.query}`,
-      "Cache-Control": "no-store",
-    },
+    headers: { ...SECURITY_HEADERS, Location: location, "Cache-Control": "no-store" },
     body: "",
   };
+}
+
+/** `/` 는 질의를 지킨 채 페이지로 넘긴다. `/portal`(끝 슬래시 없음)은 넘기지 않고 404 다. */
+function redirectToPage(request: PortalRequest): PortalResponse {
+  return redirect(`${PAGE}${request.query}`);
 }
 
 /** `If-None-Match` 가 이 `ETag` 를 들었는지. 약한 표시(`W/`)는 벗기고 `*` 는 늘 맞는다. */

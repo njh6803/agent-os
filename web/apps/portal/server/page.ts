@@ -223,6 +223,8 @@ export type WindowPage =
   | "settings-changed"
   /** 함께 로그아웃하는 항목인데 로그인 서버의 로그아웃 주소를 알아내지 못했다. */
   | "logout-address-unknown"
+  /** 함께 로그아웃하는 항목인데 로그인 서버가 로그아웃 주소를 알리지 않는다. */
+  | "logout-address-not-announced"
   /** 로그인했다. 아래부터는 "돌아온 요청"의 갈래다. */
   | "signed-in"
   /** ID 토큰에서 쓸 식별자를 얻지 못했다. 까닭의 문장은 위젯이 보인다. */
@@ -274,6 +276,12 @@ const WINDOW_PAGES: Readonly<Record<WindowPage, WindowPageText>> = {
     tone: "warning",
     title: ONLY_HERE,
     body: `로그인 서버에서 로그아웃 주소를 받지 못했다. ${BACK}`,
+    after: "stay",
+  },
+  "logout-address-not-announced": {
+    tone: "warning",
+    title: ONLY_HERE,
+    body: `이 로그인 서버가 로그아웃 주소를 알리지 않는다. ${BACK}`,
     after: "stay",
   },
   "signed-in": { tone: "info", title: "로그인했다", body: BACK, after: "close" },
