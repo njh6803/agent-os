@@ -68,6 +68,8 @@ CodeRabbit CLI는 이 컨테이너에 없었다(`command -v coderabbit cr`이 �
 - dev의 #835를 합친 병합 커밋의 pre-commit은 첫 시도에서 web-verify의 시험 하나가 실패했다(`apps/widget/components/pages/WidgetFailures.test.tsx`의 초읽기 띠 시험, 기대한 표본 `'1초'`가 하나 모자랐다). 그 파일만 `vitest run`으로 돌리면 55개가 통과했고, 코드를 고치지 않은 둘째 시도는 통과했다. 부하에서만 나는 시간 시험으로 본다(어림). 대기열 0306이 닫으며 정한 대로 일지에만 적는다.
 - claude-review는 지적이 없었다. CodeRabbit은 무료 리뷰 한도(`Review limit reached`)로 리뷰하지 않았다. 보안·버그 축은 위 "PR 직전 리뷰"가 대신한다. 첫 헤드 `b1b2cf1`의 CI 검사는 `llm`(dev로 가는 PR이라 건너뜀) 밖이 모두 통과했다.
 
+- 그 뒤 dev의 #849를 합칠 때 같은 승인 줄이 또 충돌했다. `queue-approval-line-conflict-again`에 15회차를 더했다.
+
 ## 회고
 
 후보 셋을 냈다. 승인 1, 기각 2, 넘김 0이다.
@@ -76,7 +78,7 @@ CodeRabbit CLI는 이 컨테이너에 없었다(`command -v coderabbit cr`이 �
 - **기각.** 새 세션을 열 수 없는 세션(깊이 한도)에서도 `커밋 뒤` 인계 계기가 두 번 왔다. `handoff.md`의 "인계하지 않는 때"가 그 자리에서 이미 가른다.
 - **기각.** pre-commit과 전체 검사가 백그라운드에서 도는 동안 Stop 훅이 커밋과 푸시를 거듭 요구했다. 그 훅은 이 저장소의 것이 아니라 세션 환경의 것이고, 잘못한 동작은 없었다.
 
-PR 직전 리뷰에서 `origin/HEAD`가 없는 일이 한 번 더 났다. 열린 항목 `cloud-session-clone-has-no-origin-head`에 23회차를 더했다(처음에는 22회차로 적었는데, 그 번호를 dev의 #835가 먼저 써 병합하며 옮겼다).
+PR 직전 리뷰에서 `origin/HEAD`가 없는 일이 한 번 더 났다. 열린 항목 `cloud-session-clone-has-no-origin-head`에 26회차를 더했다(처음에는 22회차로 적었는데, 그 번호를 dev의 #835와 #849가 차례로 먼저 써 병합하며 옮겼다).
 
 dev를 둘째로 합칠 때 `cloud-session-clone-has-no-origin-head`의 승인 줄이 #835와 충돌했다. 열린 항목 `queue-approval-line-conflict-again`에 14회차를 더했다.
 
