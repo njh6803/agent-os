@@ -1,6 +1,7 @@
 // 흐름이 계정의 로그인 쿠키로 보내는 화면 밖의 요청(web-admin 명세 "e2e"). 멈춘 실행을 만드는 `POST /runs` 와, 오래된 화면의
 // "다른 곳"인 결정, 그리고 평가 흐름의 평가 세트 만들기와 평가 시작이다. 화면과 같은 중계(`/api/*`)를 지나되 브라우저의 포커스를 건드리지 않는다. 탭을 바꾸면 포커스
 // 재검증이 먼저 새 일시정지를 읽어, 옛 자리를 보낼 기회가 사라질 수 있다.
+// worker 를 끄고 켜는 것(`controlWorker`)만 쿠키도 중계도 쓰지 않고 준비가 연 루프백 HTTP 를 부른다.
 //
 // 자격은 준비가 만든 시스템 관리자 계정의 로그인이다. 로그인 응답의 `Set-Cookie` 값(`__Host-aos_at` 은 `Secure` 라 http 주소의
 // 브라우저에는 저장되지 않는다)을 읽어 `Cookie` 머리로 직접 싣는다. 쿠키를 받는 길은 로그인 시험(`login.e2e.ts`)이 쓰는 것과
@@ -15,7 +16,7 @@ import {
   type Event as RunEvent,
 } from "@agent-os/api-client";
 import type { APIRequestContext, APIResponse } from "@playwright/test";
-import { stack } from "./env";
+import { stack, workerControlUrl } from "./env";
 
 type Decision = components["schemas"]["Decision"];
 
@@ -183,4 +184,17 @@ function pausedOf(events: readonly RunEvent[], first: number): Paused {
     throw new Error(`실행이 멈추지 않았다: ${JSON.stringify(events)}`);
   }
   return { runId: last.run_id, pauseIndex: first + events.length - 1 };
+}
+
+/** 준비가 띄운 worker 를 끄거나 다시 켠다(`stack.ts` 의 제어). 켜기는 서버가 worker 를 떠 있다고 답한 뒤에 돌아온다. */
+export async function controlWorker(
+  request: APIRequestContext,
+  action: "stop" | "start",
+): Promise<void> {
+  const response = await request.post(`${workerControlUrl()}/${action}`, { timeout: 90_000 });
+  if (!response.ok()) {
+    throw new Error(
+      `worker 를 ${action} 하지 못했다(${String(response.status())}): ${await response.text()}`,
+    );
+  }
 }

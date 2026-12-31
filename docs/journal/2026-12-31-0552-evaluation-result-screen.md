@@ -130,7 +130,7 @@
 5. PR #886 봇 리뷰에서 뒤로 넘긴 것.
    - 글귀 검사 대상이 모두 검색 도구 실패이면 "숫자" 표의 실패 줄이 "적중에서 빼고 센다"라고만 말한다(코드 읽기: `summary.py`가 그때 0/0을 보내, 화면은 글귀 검사가 없는 세트와 가르지 못한다). 명세의 문장("세트에 글귀 검사도 있으면")을 그대로 지키는 길은 둘로 보인다(코드 읽기, 만들어 보지 않았다). 평가 상세 응답에 글귀 검사가 있는지를 더하거나(`openapi.json`이 바뀐다), 화면이 평가 세트 읽기(`GET /evaluation-sets/{set_id}`)를 한 번 더 불러 항목의 `phrases`를 본다(계약은 그대로다). 분모가 0이면 빼는 대상을 말하지 않는 글로 바꾸는 길도 있다(CodeRabbit의 제안, 명세를 함께 고쳐야 한다).
    - 요약 탭의 막대 표 셋(`Types`, `SearchCounts`, `Consistency`)이 같은 모양이다. 티켓 21이 표를 더할 때 함께 본다.
-   - "이 제품이 알 수 없는 것"의 글과 유형별 설명(`TYPE_NOTE`)이 보고서 글의 사본이고 둘을 묶는 시험이 없다.
+   - "이 제품이 알 수 없는 것"의 글과 유형별 설명(`TYPE_NOTE`), 백분율·걸린 시간의 반올림이 보고서의 사본이고 둘을 묶는 시험이 없다.
    - `EvaluationResult.tsx`가 348줄이다. 티켓 21~23이 단추와 탭을 더할 때 알림과 진행을 가를지 본다.
 6. 대기열 `rerun-runner-handoff-stop-test-flaky`가 다섯 번째가 됐다(dev를 합치며 다시 셈). 그 항목의 "어디로" 줄대로 원인을 가른 뒤 고치는 것은 따로 한다.
 
@@ -174,3 +174,6 @@
 - 인계 계기(`커밋 뒤`)가 왔으나 `lineage`가 `depth` 7, `limit` 8이라 넘기지 않았다.
 - 커밋 전 셀프 리뷰(`/code-review`, 고정점 `9ca18272`, 표준 축과 명세 축): Critical은 없었다. Major 1건(claude-review 코멘트 셋 중 하나만 읽고 적었다)과 Minor 2건(글귀 검사를 고치는 길을 좁게 적었다)을 일지에서 고쳤다. 코드, 스토리, 사진, 변이 표에는 지적이 없었다.
 - 고침 커밋 뒤 `origin/dev`(`ee689047`, #874·#881·#887·#882)를 다시 합쳤다. 충돌은 문서 다섯과 `EvaluationHome.tsx`, `evals.e2e.ts`였고 양쪽을 살렸다. 합친 상태에서 `vitest run apps/admin` 1258개, `visual:admin:update` 298개(바뀐 사진 없음, `git status`), 관리 화면 e2e 23개, web의 `typecheck`·`lint`·`format`, 변이 표 셋의 `--check`가 통과했다(각 명령의 종료 코드 0).
+- 푸시 직전 `dev`(#888, 문서)를 합쳐 푸시했고, 대기 중 `dev`가 #885(answer-eval 19)로 다시 앞서 충돌했다. `api/evaluations`, `hooks/queries/evaluations`, 프로브 README는 양쪽을 남겼고, `evals.e2e.ts`는 `echoSet`에 결과 화면 걸음을 이었고, 첫 화면 사진 16장은 합친 코드로 다시 찍었다. 합친 상태에서 `vitest run apps/admin` 1313개, `visual:admin:update` 314개, 관리 화면 e2e 24개, web의 `typecheck`·`lint`·`format`, 변이 표 넷의 `--check`가 통과했다(각 명령의 종료 코드 0).
+- claude-review 넷째 코멘트: Minor 2, Nit 2. 코드는 고치지 않았다. `unfinished`가 `types === null`에 기대는 지적은 서버가 덜 돈 평가에서만 `null`을 보내 지금은 문장이 잘못 바뀌지 않는다(`summary.py` 코드 읽기).
+- 넷째 합치기 커밋의 첫 시도는 `LoginServerPage.save.test.tsx`의 시험 1개(저장이 거절된 뒤의 포커스 자리)가 빨개 막혔다. 그 파일만 돌리면 30개가 통과했고 코드를 고치지 않고 다시 커밋했다. 이 브랜치는 그 화면을 고치지 않았다. 원인은 가르지 않았다.

@@ -3,9 +3,10 @@
 // 읽지 못하면 실패 하나만 보인다(`.claude/rules/web-admin.md`). 평가도 세트도 없으면 탭 대신 무엇부터 해야 하는지를
 // 적는다.
 //
-// 평가 하나의 화면, 시작 창, 견주기로 가는 링크와 단추는 그 화면을 짓는 티켓이 단다. 눌러도 아무 데로도 가지 않는 단추를
-// 먼저 두지 않는다. 빈 화면과 평가 세트 탭의 "파일 올리기"는 올리기 창(`EvaluationUploadDialog`)을 연다(티켓 17). 올리기 창도
-// 읽기 골격 밖에 둔다. 저장이 거절된 직후 목록을 다시 읽다 실패해도 창과 고른 파일이 남는다.
+// 평가 하나의 화면과 견주기로 가는 링크와 단추는 그 화면을 짓는 티켓이 단다. 눌러도 아무 데로도 가지 않는 단추를 먼저
+// 두지 않는다. 머리의 '평가 시작'은 시작 창을 열어 달라고 알릴 뿐이고 창은 pages 가 세운다. 평가 세트가 있고 '평가 관리'
+// 권한이 있을 때만 선다. 빈 화면과 평가 세트 탭의 "파일 올리기"는 올리기 창(`EvaluationUploadDialog`)을 연다(티켓 17).
+// 올리기 창도 읽기 골격 밖에 둔다. 저장이 거절된 직후 목록을 다시 읽다 실패해도 창과 고른 파일이 남는다.
 //
 // 줄의 메뉴는 그 상태에서 할 수 있는 것만 보인다. 지우기는 확인 창을 거치고, 서버가 409 로 막으면 그 글이 창 안에 선다.
 // 확인 창은 읽기 골격 밖에 둔다. 골격 안에 두면 지우기가 거절된 직후 목록을 다시 읽다 실패할 때 창이 거절의 글과 함께
@@ -59,6 +60,8 @@ interface EvaluationHomeProps extends ReadState<readonly EvaluationPage[]> {
   readonly upload: UploadActions;
   /** 다음 쪽을 더 읽는다. */
   readonly onMore: () => void;
+  /** 평가 시작 창을 연다. */
+  readonly onOpenStart: () => void;
   /** 열린 모양을 사진에 남기려는 스토리가 args 로 준다. 화면(pages)은 쓰지 않는다(`.claude/rules/web-design.md`). */
   readonly preview?: {
     /** 이 평가의 줄 끝 메뉴를 연 채 그린다. */
@@ -84,6 +87,7 @@ export function EvaluationHome({
   actions,
   upload,
   onMore,
+  onOpenStart,
   preview,
   ...read
 }: EvaluationHomeProps) {
@@ -174,6 +178,11 @@ export function EvaluationHome({
           read.error === undefined ? "평가 세트를 읽지 못했다" : "평가 목록을 읽지 못했다"
         }
         refreshButton={empty ? "hidden" : "shown"}
+        actions={
+          permissions.manage && loaded !== undefined && loaded.sets.length > 0 ? (
+            <Button onClick={onOpenStart}>평가 시작</Button>
+          ) : undefined
+        }
         above={
           noticeText === null || notice === null ? null : (
             <FailureAlert
