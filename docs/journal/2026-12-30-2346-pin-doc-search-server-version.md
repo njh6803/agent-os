@@ -211,3 +211,7 @@ CodeRabbit CLI가 이 컨테이너에 없어(`command -v coderabbit`이 빈 출�
 - PR #860의 병합은 사용자에게 먼저 묻는다.
 - 병합 뒤에 막힘이 풀리는 deploy-package 티켓은 03(두 묶음을 이어 띄운다. 기다리던 answer-eval 04는 `origin/dev`의 티켓에서 `done`이다)과 11(통합 배포 묶음을 짓는다)이다. 어느 것을 열지와 chore를 먼저 할지는 `next-session`이 정한다.
 
+
+## 다섯째 세션 (출시 PR 을 병합한 세션)
+
+판 내기: 병합 커밋 55416f7d07cd893f86761098218e0cea94d4ecb1, 실행 52882811741
