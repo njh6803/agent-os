@@ -54,3 +54,5 @@
 - 두었다(Nit): "걸린 질문"을 `CONTEXT.md`에 올리지 않는 것은 명세 "새로 쓰는 말"이 정했다. `redrawFromSaved`와 `takeOverAndStop`의 겹치는 모양, 질문을 보내는 세 자리의 되풀이, `useConversation`이 큰 것은 이 티켓에서 쪼개지 않았다.
 
 반영 뒤에 다시 돌렸다: `widget-pages` 597 passed, lint·typecheck 종료 코드 0, 새 변이 표 19개와 고친 옛 변이 모두 기대대로. 손으로 치는 파이썬 검사는 커밋의 pre-commit에 맡긴다. 다음 결과(`web verify`, e2e)는 커밋 뒤에 적는다.
+
+코드 커밋 `ee74cdb2`가 pre-commit을 지났다(커밋 출력). 반영 뒤의 `pnpm -C web verify`는 시험 5731개 통과, 위젯 e2e 58, 위젯 테스트 페이지 e2e 81, 위젯 관리 화면 e2e 13 passed였다(출력). `sibling_overlap`은 번호 겹침과 함께 고친 파일이 없다고 냈다. 커밋 뒤 인계 계기가 왔지만 `get_session`의 `lineage`가 depth 8, limit 8이라 넘기지 않았다(`handoff.md`의 클라우드 절 1).
