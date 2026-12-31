@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, test } from "vitest";
-import { startedRuns } from "./traces.ts";
+import { startedRuns, traceEvents } from "./traces.ts";
 
 let folder = "";
 
@@ -110,4 +110,26 @@ test("폴더 대신 파일을 주면 폴더가 없다는 오류가 아니므로 
 
 test("폴더가 없으면 빈 목록이다", () => {
   expect(startedRuns(join(folder, "없는 폴더"))).toEqual([]);
+});
+
+test("한 실행의 이벤트를 적힌 순서대로 읽고 헤더와 쓰다 만 줄은 뺀다", () => {
+  trace(
+    "c3",
+    HEADER,
+    started("recall", "add-x", "p|anon-1"),
+    JSON.stringify({ type: "tool_called", tool: "add", ok: false, rule: "require_login" }),
+    JSON.stringify({ type: "run_failed", cause: "login_required" }),
+    '{"type":"run_fin',
+  );
+
+  expect(traceEvents(folder, "c3").map((event) => event["type"])).toEqual([
+    "run_started",
+    "tool_called",
+    "run_failed",
+  ]);
+  expect(traceEvents(folder, "c3")[1]).toMatchObject({ rule: "require_login", ok: false });
+});
+
+test("없는 실행의 이벤트를 물으면 던진다", () => {
+  expect(() => traceEvents(folder, "nothing")).toThrow(/ENOENT/);
 });
