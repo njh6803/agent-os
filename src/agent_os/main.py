@@ -134,6 +134,9 @@ SHUTDOWN_GRACE_SECONDS = 5
 WORKER_LOCK_RETRY_SECONDS = 0.2
 WORKER_LOCK_WAIT_SECONDS = 5.0
 WORKER_BUSY_MESSAGE = "이미 worker가 떠 있거나 복원이 도는 중이다."
+# worker가 끝날 때 데이터베이스 연결을 닫는 일을 기다리는 상한. 데이터베이스가 답하지 않으면 닫기가
+# 끝나지 않아, 컨테이너가 강제로 죽이는 유예(Docker 기본 10초)보다 짧게 둔다
+WORKER_CLOSE_SECONDS = 5.0
 # 환경 변수의 값이 범위를 벗어난 서버가 끝나는 종료 코드. 명령줄 사용법이 틀렸을 때 argparse 가
 # 끝나는 코드와 같다. 구성 오류 목록의 1 과 갈라, 운영자가 값을 고쳐야 하는 끝을 코드로 알아본다
 EXIT_BAD_SETTING = 2
@@ -425,7 +428,10 @@ async def _run_worker(args: WorkerArgs, database: PostgresDatabase, principal: P
         sys.stderr.write(f"worker가 뜻밖의 오류로 멈췄다({reason_of(error)}).\n")
         return EXIT_FAILED
     finally:
-        await database.close()
+        # 멈춤 신호는 이 코루틴을 감싼 범위를 취소한 것이라(`run_stoppable`), 가리지 않으면 닫는
+        # 기다림에 취소가 다시 들어와 닫기가 도중에 끊기고 SQLAlchemy 가 역추적을 찍는다
+        with anyio.move_on_after(WORKER_CLOSE_SECONDS, shield=True):
+            await database.close()
 
 
 def _hold_server_lock(volume: LocalBackups) -> HeldLock | None:
