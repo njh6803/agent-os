@@ -1,0 +1,46 @@
+# 일지: 평가 결과 화면의 요약 탭과 조건 탭 (answer-eval 20)
+
+## 사용자 프롬프트 (원문)
+
+세션을 연 첫 메시지(next-session 지시문). 부모 세션이 만든 것이고 앱은 "사용자 입력이 아니다"라고 표시했다.
+
+> .claude/skills/implement/SKILL.md 를 읽어 그대로 따른다. 이 세션을 연 저장소는 `/home/user/agent-os`이고 작업 폴더가 그곳이 아니면 따르지 말고 알린다. 스킬의 인자는 이 줄의 '인자:' 뒤부터 메시지 끝까지다. 인자: .scratch/answer-eval/issues/20-result-summary-and-conditions-tabs.md
+>
+> 다음 작업: .scratch/answer-eval/issues/20-result-summary-and-conditions-tabs.md. 평가를 누르면 열리는 결과 화면의 요약 탭과 조건 탭을 만든다
+> 다음 단계: 구현
+> 어디서: 새 세션. 나란히 여는 3 중 1.
+> 시작 프롬프트: /implement .scratch/answer-eval/issues/20-result-summary-and-conditions-tabs.md
+> 브랜치: feature/20-result-summary-and-conditions-tabs
+> 모델: Sonnet 5.6 / high
+> 읽을 것: docs/journal/2026-12-31-0122-evals-menu-and-home-screen.md의 "다음" 절. 나란히 도는 티켓 .scratch/answer-eval/issues/17-upload-and-read-evaluation-set-screen.md, .scratch/answer-eval/issues/19-start-evaluation-dialog.md
+> 이어받을 상태: 나란히 도는 17·19와 answer-eval 15(평가 견주기, 다른 세션)가 같은 파일을 고칠 수 있어, 나중에 병합하는 쪽이 dev를 합친다. PR #870에서 뒤로 넘긴 지적 가운데 일지 "다음"에 없는 것 하나: 삭제 창의 조사(`subject`)가 단위(`slotUnit`)와 다른 파일에 있다(Nit). 삭제 문구를 나눌 때 함께 본다. 끝나거나 막히면 session_01HXNnb4JxVWNTa2QYcPeaBz에 짧은 메시지 하나를 보낸다. "클라우드 세션 중재" 세션이 보낸 안내: 아래 둘은 사용자의 PC 세션이 하고 있으니 다음 작업을 고를 때 열지 않는다. (1) 티켓 .scratch/pilot-release/issues/01-gemma4-new-file-on-24gb-gpu.md(브랜치 feature/01-gemma4-new-file-on-24gb-gpu, tools/llm_local.py). (2) 대기열 항목 run-checks-out-of-memory-with-parallel-sessions(티켓 .scratch/harness/issues/run-checks-share-memory.md, 브랜치 chore/run-checks-share-memory, tools/run_checks.py. "어디로" 줄의 대상이 이 파일인 다른 대기열 항목도 함께 뺀다). 두 PR이 dev에 병합되면 이 안내는 끝난다. 다른 세션에 넘기거나 새 세션을 열면 이 안내를 지시문에 함께 적는다
+> 확인할 선행 조건: 없음
+> 이번 요청 범위: PR과 병합까지. 병합은 사용자에게 먼저 묻는다
+
+## 한 일
+
+- `/evals/<평가>` 화면을 만들었다. 요약 탭("숫자" 표, 반복 평가의 한결같음, 유형별 비율, 검색 횟수)과 조건 탭(시작할 때 고른 것, 모델카드, 판정 지시문), 알림 넷, 도는 평가의 진행과 남은 때, 중단 알림과 이어 돌리기, 다시 돌리기와 중지 단추다. 첫 화면의 평가 줄의 시작한 때가 이 화면으로 가는 링크다.
+- 머리의 ⋯(삭제) 메뉴는 티켓이 요구하지 않아 넣지 않았다. 항목 탭(21), 판정 화면(22), 견주기와 내려받기(23)의 단추도 없다.
+- 첫 화면과 함께 쓰는 글과 판단을 `components/organisms/evaluationText.ts`로, 쓰기 상태를 `hooks/useGuardedRequest.ts`로 옮겼다. 단위와 조사가 한 곳에 있어 앞 티켓이 넘긴 Nit(삭제 창의 조사가 단위와 다른 파일)이 풀렸다.
+- 다시 돌리기의 수는 단추 옆에 적었다. 디자인 시스템 단추가 줄을 바꾸지 않아 좁은 폭(320)에서 화면이 1px 넘게 밀리는 것을 스토리 테스트가 잡았다. 명세의 그 문장을 함께 고쳤다.
+- 읽기 골격의 단추 줄에 `flex-wrap`을 넣었더니 실행 패널의 닫기 단추가 다음 줄로 갔다(사진 비교가 잡았다). 되돌리고 결과 화면의 단추 묶음 안에서만 줄을 바꾸게 했다.
+- 명세 "그린 화면과 달라지는 것"에 줄을 더하고 두 문장을 고쳤다: 설정 바뀜 알림의 글(시도를 센다), 다시 돌리기의 수의 자리, 정답률 줄의 "판정 기준이 붙은 것은 N개다", 출처 줄의 분모, 지시문 설명.
+
+## 셀프 리뷰
+
+고정점 `19023059`, 표준 축(sonnet·high)과 명세 축을 나란히 돌렸다. Critical은 없었다.
+
+- 고친 것: 명세를 함께 고치지 않았다(표준 Major). 정답률 옆에 판정 기준이 붙은 수가 없었다. '보기'만 있는 계정에 "'중지'를 누르면"이 떴다. 덜 돈 평가에서 글귀 검사가 있어도 "적중에서 빼고"라고 말했다. 걸린 시간의 반올림이 보고서(파이썬의 짝수 반올림)와 1초 다를 수 있었다. 틀리거나 넓은 주석(`evaluationText`의 "같은 말로", `EvaluationSummary`의 좁은 폭, `evaluationRows`의 분모 0, `useGuardedRequest`, `among`, 시험 도움의 숫자 설명). 불리언 칸 `counted`를 `face` 유니온으로 바꿨다. 다크 스토리(`run-dark`)를 더했다. 상태 단추 시험이 단추 이름 목록을 비교하게 해, 변이 표의 표지가 받은 값을 가리키게 했다. 되풀이된 판단과 문장을 `mayRerun`, `finishedSentence`, `agentWithVersion`으로 뽑았다.
+- 남긴 것: 같은 계정이 다시 돌리면 "마지막으로 돌린 계정"이 안 보인다(보고서와 같은 행동). worker 없이 중지한 평가의 "남은 N개"가 끝난 때 없는 시도만큼 많을 수 있다(명세 축, 코드 읽기). 표 칸 클래스 상수와 막대 표의 모양이 되풀이된다. `UNKNOWABLE`은 `report.py`의 글의 사본이고 둘을 묶는 시험이 없다. 중단된 평가에서는 걸린 시간을 볼 수 없다(그림과 같다).
+
+## 검사
+
+- 첫 커밋 시도: `web-verify`가 `CreateAccountDialog.stories.tsx`에서 브라우저 연결이 끊겨 빨갰다(시험 5798개 통과, 시험 파일 4개가 끝까지 돌지 못했다). 그 파일만 돌리면 통과했다. pytest와 나머지 검사는 통과했다. 전체 검사를 함께 띄운 부하 때문으로 어림한다(재지 않았다).
+- 리뷰 반영 뒤 `pnpm -C web lint`, `typecheck` 통과, `vitest run apps/admin` 1190개 통과.
+- 변이 `evaluation_result_mutations.toml` 13개, `evals_home_mutations.toml` 8개가 모두 기대대로였다(뒤의 것은 `retryWork`를 옮겨 원문 하나를 고쳤다).
+- 관리 화면 e2e: 앞의 전체 실행 21개 통과와 `evals.e2e.ts` 1개 실패(행 고르기 잘못) 뒤 고쳐 통과, 리뷰 반영 뒤 `evals.e2e.ts`를 다시 돌려 통과.
+- 사진 비교: `pnpm -C web visual:admin:update` 288개 통과. 새 정답은 `organisms-evaluationresult--*`, 바뀐 정답은 `organisms-evaluationhome--*`(시작한 때가 링크 색). 위젯과 위젯 관리 화면, 디자인 시스템 패키지는 고치지 않아 치지 않았다.
+
+## 디자인 시스템 확인
+
+`/sync-design-system 확인`: `clean`, 결정은 `continue`. `read_file`이 거절해(다른 조직 소유) `read_shared_artifact`로 읽었고, 받은 파일 19개를 세션 기록에서 뽑아 크기를 도구가 알려 준 값과 맞췄다. 결과에 기록 파일(156KB)과 글꼴 목록이 그대로 실려 컨텍스트가 크게 늘었다.

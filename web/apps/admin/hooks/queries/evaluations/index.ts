@@ -6,12 +6,14 @@ import { useMemo } from "react";
 import useSWR, { type SWRResponse } from "swr";
 import useSWRInfinite, { type SWRInfiniteResponse } from "swr/infinite";
 import {
+  type EvaluationDetail,
   type EvaluationPage,
   type EvaluationSet,
   deleteEvaluation,
   deleteEvaluationSet,
   listEvaluationSets,
   listEvaluations,
+  readEvaluation,
   resumeEvaluation,
   retryEvaluation,
   stopEvaluation,
@@ -22,6 +24,7 @@ import { READ } from "../admin";
 export const evaluationKeys = {
   page: (after: string | null) => ["evaluations", after] as const,
   sets: ["evaluation-sets"] as const,
+  one: (id: string) => ["evaluation", id] as const,
 };
 
 /**
@@ -43,6 +46,11 @@ export function useEvaluationList(): SWRInfiniteResponse<EvaluationPage, unknown
   );
 }
 
+/** 평가 하나의 결과. 목록과 같이 저절로 다시 읽지 않는다. */
+export function useEvaluation(id: string): SWRResponse<EvaluationDetail, unknown> {
+  return useSWR(evaluationKeys.one(id), () => readEvaluation(id), READ);
+}
+
 /** 평가 세트 전부. 평가 탭과 평가 세트 탭의 수를 함께 적으므로 탭과 상관없이 읽는다. */
 export function useEvaluationSets(): SWRResponse<readonly EvaluationSet[], unknown> {
   return useSWR(evaluationKeys.sets, () => listEvaluationSets(), READ);
@@ -57,7 +65,10 @@ export interface EvaluationActions {
   readonly removeSet: (id: string) => Promise<void>;
 }
 
-/** `reload` 는 평가 목록과 세트 목록을 다시 읽는다. 평가를 지우면 세트의 평가 수가 달라지므로 둘 다 읽는다. */
+/**
+ * `reload` 는 화면이 보이는 것을 다시 읽는다. 첫 화면은 평가 목록과 세트 목록 둘 다다(평가를 지우면 세트의 평가 수가
+ * 달라진다). 결과 화면은 그 평가 하나다.
+ */
 export function useEvaluationActions(reload: () => Promise<unknown>): EvaluationActions {
   return useMemo(() => {
     // mutate 는 다시 읽기의 실패를 던지지 않고 그 키의 error 로 둔다. 그래서 이 finally 가 try 의 실패를 덮지 않는다.
