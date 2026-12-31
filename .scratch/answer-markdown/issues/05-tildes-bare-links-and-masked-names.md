@@ -26,14 +26,14 @@
 
 **Blocked by:** None (can start immediately). answer-streaming의 티켓 가운데 "두 화면이 함께 쓰는 부품"이 같은 파일을 고치므로 그 티켓과 나란히 돌리지 않는다. 2026-12-31에 `dev`에는 그 기능의 명세와 티켓이 아직 없다.
 
-**Status:** in-progress
+**Status:** done
 
-- [ ] 고치기 전에 실패하는 시험을 쓰고 실패를 본다(원칙 II). 사례는 `web/packages/ui/src/markdown/cases/`에 더하고 `web/packages/ui/src/components/molecules/Markdown.test.tsx`가 돈다
-- [ ] 재현 1, 2, 3, 4가 위에 적은 대로 그려진다. 물결표 둘은 취소선이고, `www.`로 시작하는 주소와 http 주소의 끝이 같은 규칙을 따른다
-- [ ] 경로 안의 한글, 경로 뒤에 바로 붙은 조사, 한글이 든 도메인, 꺾쇠로 두른 주소(`<https://…>`), 대괄호로 쓴 링크가 지금과 같게 그려진다
-- [ ] 링크 정책이 막는 주소가 새로 열리지 않는다. 위험한 입력 52가지와 링크 17가지의 시험이 기대를 바꾸지 않고 통과한다
-- [ ] 결함 4로 바뀌는 시험의 기대는 사용자에게 알린 여덟(`n32-english`, `d35`, `d38`, `d39`, `d47`, `d58`, `d59`, `d60`)뿐이다
-- [ ] 부품 문서(`web/packages/ui/src/components/molecules/Markdown.md`)와 코드 주석이 새 규칙과 같고, ADR 0053에 이력을 더해 사용자의 승인을 받는다. 명세(`.scratch/answer-markdown/spec.md`)는 끝난 기능의 기록이라 고치지 않는다(`docs/constitution/operations.md` 문서 위치)
-- [ ] `pnpm -C web verify`와 사진 비교 넷(`visual`, `visual:widget`, `visual:admin`, `visual:widget-admin`)이 통과한다. 사진의 정답은 바꾸지 않는다
-- [ ] 디자인 시스템 아티팩트에는 병합 뒤 `/sync-design-system 올리기`가 올린다(이 티켓의 일이 아니다. 01, 02, 04와 같다)
-- [ ] 검증 명령이 모두 초록이다
+- [x] 고치기 전에 실패하는 시험을 쓰고 실패를 본다(원칙 II). 사례는 `web/packages/ui/src/markdown/cases/`에 더하고 `web/packages/ui/src/components/molecules/Markdown.test.tsx`가 돈다
+- [x] 재현 1, 2, 3, 4가 위에 적은 대로 그려진다. 물결표 둘은 취소선이고, `www.`로 시작하는 주소와 http 주소의 끝이 같은 규칙을 따른다
+- [x] 경로 안의 한글, 경로 뒤에 바로 붙은 조사, 한글이 든 도메인, 꺾쇠로 두른 주소(`<https://…>`), 대괄호로 쓴 링크가 지금과 같게 그려진다
+- [x] 링크 정책이 막는 주소가 새로 열리지 않는다. 위험한 입력 52가지와 링크 17가지의 시험이 기대를 바꾸지 않고 통과한다
+- [x] 결함 4로 바뀌는 시험의 기대는 사용자에게 알린 여덟(`n32-english`, `d35`, `d38`, `d39`, `d47`, `d58`, `d59`, `d60`)뿐이다
+- [x] 부품 문서(`web/packages/ui/src/components/molecules/Markdown.md`)와 코드 주석이 새 규칙과 같고, ADR 0053에 이력을 더해 사용자의 승인을 받는다. 명세(`.scratch/answer-markdown/spec.md`)는 끝난 기능의 기록이라 고치지 않는다(`docs/constitution/operations.md` 문서 위치)
+- [x] `pnpm -C web verify`와 사진 비교 넷(`visual`, `visual:widget`, `visual:admin`, `visual:widget-admin`)이 통과한다. 사진의 정답은 바꾸지 않는다
+- [x] 디자인 시스템 아티팩트에는 병합 뒤 `/sync-design-system 올리기`가 올린다(이 티켓의 일이 아니다. 01, 02, 04와 같다)
+- [x] 검증 명령이 모두 초록이다
