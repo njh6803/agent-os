@@ -67,5 +67,35 @@ CodeRabbit CLI는 이 컨테이너에 없어 대체 둘을 `dev`를 합친 뒤�
   - (보류 판정) ARM PC에서 모으면 서버에서 뜨지 못하는 이미지가 모인다. 받는 PC의 Docker가 amd64가 아니면 모으기를 멈춘다.
   - 오탐은 아직 없는 `setup` 안내와 중간에 끊을 때의 정리(세 신호 모두 지웠다고 그 리뷰가 적었다)다.
 
+## 봇 회차
+
+CodeRabbit은 무료 리뷰 한도에 걸려 리뷰가 없었다(`Review rate limited`). claude-review 첫 회차는 Minor 4, Nit 1이었다.
+
+- 고침: 셸 안의 override 프로그램을 타입 우회 판정자가 보지 않는다. 시험이 `tools/check_type_escapes.py`의 `escapes_in`에 그 글을 넣고, 변이로 빨강을 봤다.
+- 보류: `read_offline_images`·`read_offline_table`이 부르는 쪽의 배열과 전역 `TOOL_IMAGE`를 채운다. bash에는 값을 돌려줄 길이 좁고, `TOOL_IMAGE`는 끝날 때의 정리(`cleanup` 트랩)가 써서 전역이어야 한다.
+- 보류: `offline_save`·`offline_load`가 길다. 한 흐름이고 단계마다 머리 줄이 있다.
+- 보류: `sync_override`의 실패 갈래가 `PENDING`을 지운다. 바꿔 끼우기 앞의 새 파일을 정리하는 지금의 길이고 한 번에 하나만 쓴다.
+- Nit(시험 이름): 새 시험의 이름은 한국어 행동 문장이다.
+
+## 회고
+
+후보 9건: 승인 6, 기각 3, 넘김 0.
+
+- **표지를 실패 출력을 보지 않고 골라 변이 표의 넷이 틀렸고 하나가 커밋에서 막혔다.** 승인(회차). `mutation-table-checked-late`, 16회차.
+- **web-verify의 storybook 브라우저 연결이 끊겨 커밋이 막혔다.** 승인(회차). `storybook-browser-connection-drops-precommit`, 3회차.
+- **깊이가 없는 세션에 인계 계기가 커밋마다 왔다.** 승인(회차). `handoff-trigger-repeats-at-depth-limit`, 9회차.
+- **프로브가 두 번째 데몬을 띄우지 못했는데 작업 폴더를 지워 로그가 없었다.** 승인(회차). `probe-long-run-fails-without-logs`, 2회차.
+- **두 단독 배포 안내의 ID 대조가 저장 방식이 다르면 거짓으로 다르게 나온다.** 승인(고침, 사건 1). 이 PR의 범위 밖(제품 경로의 안내)이라 대기열 `standalone-guide-image-id-compare-differs-across-stores`에 뒀다.
+- **받은 티켓을 `in-progress`로 먼저 바꾸지 않았다.** 승인(회차). `received-ticket-not-marked-in-progress-first`, 1회차.
+- 윈도 Git Bash의 경로 바꾸기를 셀프 리뷰가 잡았다: 기각(리뷰가 제 몫을 했다. 스크립트 전체에 `MSYS_NO_PATHCONV=1`을 걸었고 호스트 경로는 `host_path`를 지난다).
+- 큰 heredoc, 맨 `python3`, 작업 폴더를 옮기는 `cd`, 게이트를 파이프로 돌린 것: 기각(이미 있는 훅이 그 자리에서 막거나 알렸다).
+- 백그라운드 커밋이 도는 중에 환경의 Stop 훅이 커밋과 푸시를 시켰다: 기각(이 저장소의 훅이 아니고 손상이 없었다. 도는 커밋을 기다렸다).
+
+만료할 대기열 항목은 없었다(`tools/queue_open_rows.py`).
+
 ## 다음
 
+- PR #880의 봇 회차를 마치면 병합은 사용자에게 먼저 묻는다.
+- 병합 뒤의 다음 작업은 `next-session`의 결정표로 정한다.
+- 티켓 04(`.scratch/deploy-package/issues/04-setup-env-and-certificates.md`)가 `manage.sh`에 `docker run -v`로 이 기계의 경로(인증서 원본 등)를 넘길 때는 `host_path`를 지나게 한다. 윈도 Git Bash의 경로 바꾸기를 스크립트 전체에서 껐기 때문이다. 모델 폴더의 주인은 `own_models`가 맞춘다.
+- 다음 작업으로 열지 않는 것(사용자 지시. 두 PR이 dev에 병합될 때까지): `.scratch/pilot-release/issues/01-gemma4-new-file-on-24gb-gpu.md`, 대기열 `run-checks-out-of-memory-with-parallel-sessions`와 `tools/run_checks.py`를 고치는 다른 대기열 항목.

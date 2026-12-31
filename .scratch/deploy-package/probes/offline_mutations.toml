@@ -154,3 +154,25 @@ old = '''
 '''
 new = '''
 '''
+
+[[mutation]]
+name = "override 프로그램에 타입 우회를 넣는다"
+tests = ["tests/tools/test_manage_offline.py", "-k", "타입_우회가_없다"]
+expect = "red"
+expect_output = ["원칙 III 가 금한다"]
+
+[[mutation.edit]]
+file = "deploy/reference/manage.sh"
+old = '''
+import yaml
+
+
+def fail(message):
+'''
+new = '''
+import yaml
+from typing import cast as c
+
+
+def fail(message):
+'''

@@ -26,6 +26,7 @@ from pathlib import Path
 
 import pytest
 import yaml
+from tools.check_type_escapes import escapes_in
 
 ROOT = Path(__file__).resolve().parents[2]
 REFERENCE = ROOT / "deploy" / "reference"
@@ -885,6 +886,11 @@ def _apply(program: str, source: str, *wanted: str) -> subprocess.CompletedProce
         timeout=60,
         check=False,
     )
+
+
+def test_프로그램에_타입_우회가_없다(program: str) -> None:
+    # 셸 안의 글은 `tools/check_type_escapes.py` 가 훑지 않는다. 같은 판정을 여기서 건다(원칙 III).
+    assert escapes_in(program) == []
 
 
 def test_빈_입력이면_서비스마다_image_줄을_가진_파일을_낸다(program: str) -> None:
