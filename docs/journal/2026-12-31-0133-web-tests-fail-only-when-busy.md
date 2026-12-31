@@ -71,6 +71,32 @@
 
 ## 커밋
 
-첫 시도는 pre-commit의 `web-verify` 하나로 실패했다. 화면 부품의 시험이 띄운 브라우저 프로세스 셋을 커널이 메모리 부족으로 강제로 끝냈고(`dmesg`를 손으로 봤다), 시험 파일 300개 가운데 2개가 끝나지 못했다. 끝난 시험 5,644개는 모두 통과했고, pytest 전체와 pyright를 포함한 나머지 검사도 통과했다. 이 컨테이너가 명령에 주는 메모리의 한도는 약 14.3GB이고, 도는 세션은 이 세션 하나였다. 대기열 `run-checks-out-of-memory-with-parallel-sessions`가 세는 일과 증상이 같지만, 그 항목이 적은 것과 달리 여러 세션이 겹치지 않아도 났다. 그 항목은 지금 PC의 다른 세션이 고치고 있어 파일을 건드리지 않고 여기에만 적는다.
+첫 시도는 pre-commit의 `web-verify` 하나로 실패했다. 화면 부품의 시험이 띄운 브라우저 프로세스 셋을 커널이 메모리 부족으로 강제로 끝냈고(`dmesg`를 손으로 봤다), 시험 파일 300개 가운데 2개가 끝나지 못했다. 찍힌 오류는 "The chromium page crashed while running tests. This can happen if the browser ran out of memory."이다. 끝난 시험 5,644개는 모두 통과했고, pytest 전체와 pyright를 포함한 나머지 검사도 통과했다. 이 컨테이너가 명령에 주는 메모리의 한도는 약 14.3GB이고, 도는 세션은 이 세션 하나였다. 대기열 `run-checks-out-of-memory-with-parallel-sessions`가 세는 일과 증상이 같지만, 그 항목이 적은 것과 달리 여러 세션이 겹치지 않아도 났다. 그 항목은 지금 PC의 다른 세션이 고치고 있어 파일을 건드리지 않고 여기에만 적는다. 대기열 `storybook-browser-connection-drops-precommit`도 같은 검사에서 브라우저가 끊긴 일이지만 찍힌 오류가 달라 잇지 않는다. 원인이 같은지는 가르지 않았다. 다음에 같은 일이 나면 `dmesg`에 메모리 부족 기록이 있는지 먼저 본다.
 
-둘째 시도는 vitest가 한꺼번에 돌리는 시험 파일의 수만 8에서 2로 줄였다(`VITEST_MAX_WORKERS=2`를 붙여 같은 `git commit`을 쳤다). 건너뛴 검사는 없다.
+둘째 시도는 vitest가 한꺼번에 돌리는 시험 파일의 수만 8에서 2로 줄였다(`VITEST_MAX_WORKERS=2`를 붙여 같은 `git commit`을 쳤다). `SKIP`으로 뺀 검사는 없고, 러너의 검사 10개가 모두 통과했다(그중 `web-verify`와 `pytest`가 가장 오래 걸렸다). 커밋은 `cde0e028`이다. 출력의 `Skipped`는 다섯이다. 볼 파일이 없는 ruff 둘, 카나리아 명세, 헌법 판, 프로브 인용이다. ruff 둘은 커밋 전에 `uv run ruff check .`와 `uv run ruff format --check .`를 손으로 쳐 통과했다.
+
+## 넘기는 것
+
+컨텍스트가 인계 문턱을 넘어, 커밋 뒤에 남은 단계를 새 클라우드 세션에 넘긴다. 이 세션의 제목은 `chore/web-tests-fail-only-when-busy`였다. 사용자가 답하지 않은 질문은 없고, 사용자의 PC에 붙어 있지 않았다.
+
+- **병합은 사용자에게 먼저 묻는다.** 사용자가 맡긴 일은 `dev`로 가는 PR을 여는 데까지다. PR을 연 뒤 지켜볼지도 사용자에게 묻는다.
+- **남은 단계.** PR 직전 리뷰, 회고와 "다음", 티켓의 마지막 칸과 `done`, 푸시, PR이다. 이 컨테이너에는 CodeRabbit CLI가 없었다. 없으면 `/security-review`와 `bug-perf-review`를 나란히 돌린다.
+- **시험 파일을 더 고쳐 다시 커밋하면** 위의 메모리 부족이 다시 날 수 있다. `VITEST_MAX_WORKERS=2`를 붙이면 지나갔다.
+- **티켓의 마지막 칸**(검증 명령이 모두 초록이다)은 `cde0e028`의 pre-commit으로 채운다. 위 "커밋" 절이 그 결과다.
+- **`bug-perf-review`에 넘길 밀 주장.** 티켓의 "What to build" 1·2번의 까닭과 0306을 다시 연 문단, "결과"의 불릿 넷과 넣어 본 잘못 일곱의 문단, 이 일지의 "한 것" 첫 줄과 "갈린 곳"의 둘째 줄과 "커밋" 절, 시험 파일 둘에 더한 주석이다. 셀프 리뷰를 반영하며 새로 썼거나 고친 문장이 여기에 모여 있다. 그 밖에 `servePlugins`가 기다리는 수가 정확히 1인 것이, 그 화면이 플러그인 목록을 두 번 읽는 때에도 맞는지 보게 한다.
+- **PR 본문의 "남긴 위험".** 커밋 메시지의 셋에 하나를 더한다. 0.1초를 남기고 시계를 읽는 위젯 시험이 적어도 셋 더 있다는 것이다(아래 회고 후보 5).
+- **다음 작업에서 뺄 것.** "클라우드 세션 중재" 세션이 2026-12-31에 알렸다. PC 세션이 맡은 둘은 고르지 않는다. 두 PR이 `dev`에 병합되면 끝난다.
+  - `.scratch/pilot-release/issues/01-gemma4-new-file-on-24gb-gpu.md`(브랜치 `feature/01-gemma4-new-file-on-24gb-gpu`, `tools/llm_local.py`)
+  - 대기열 `run-checks-out-of-memory-with-parallel-sessions`(브랜치 `chore/run-checks-share-memory`, `tools/run_checks.py`). 대상 파일이 `tools/run_checks.py`인 다른 항목도 뺀다.
+
+회고에서 판정할 후보와 이 세션이 본 근거다. 판정은 회고를 도는 세션이 한다.
+
+1. 위젯 시험을 고치면서, 고치기 전에는 잡던 잘못(띠가 0.05초 먼저 바뀐다)을 놓치게 했다. 제품 코드를 망가뜨려 보는 확인을 고친 판에만 하고 원래 잡던 잘못을 여전히 잡는다고 적었고, 명세 축이 잡았다. 열린 항목 `timing-fix-loosens-test`가 처방한 일이고 3회차로 보인다.
+2. 티켓의 첫 판에 확인하지 않은 말을 확인한 것처럼 적었다. 지시문이 든 출처(0306)를 열지 않고 옮긴 것, CI도 여러 검사를 함께 돌린다는 것, 40밀리초를 센 24번이 모두 고친 판인 것처럼 적은 것, 가짜 시계가 실제로 흐른 시간만큼 간다는 것이다. 셀프 리뷰가 모두 잡았다. 열린 항목 `spec-claim-written-as-tried-when-only-read`의 15회차(421부터 셈)로 보인다.
+3. 명세 축이 아직 도는 동안 표준 축의 지적을 고쳐, 명세 축이 바뀐 판으로 다시 대 봐야 했다. `code-review` 스킬에는 두 보고가 모두 온 뒤에 고치라는 말이 없고, 대기열에서 같은 항목을 찾지 못했다. 새 항목 1회차로 보인다.
+4. 저장소 밖으로 옮기는 `cd`, 40줄을 넘긴 heredoc, `.env`를 빼지 않은 것으로 읽힌 grep을 훅이 막았다. 이미 있는 훅이 잡은 것이라 기각으로 보인다.
+5. 0.1초를 남기고 시계를 읽는 위젯 시험이 적어도 셋 더 있다. 일지와 대기열에 이 셋이 실패한 기록은 없다(시험 이름으로 찾았다). 부하에서만 실패하는 시간 시험은 0306이 받아들인 종류라 여기에만 적는다.
+   - `web/apps/widget/components/pages/WidgetFailures.test.tsx`의 "이어 가기의 404 면 1초 뒤 같은 이어 가기를 한 번 더 보내고, 받아들여지면 그대로 이어 간다"
+   - `web/apps/widget/components/pages/WidgetApproval.test.tsx`의 "결정이 404 면 1초 뒤 한 번 더 보내고, 받아들여지면 그대로 이어 간다"
+   - `web/apps/widget/components/pages/WidgetLogout.test.tsx`의 "10초 안에 끝나지 않으면 기다리기를 그만두고 묻는다"
+6. 커밋의 첫 시도가 메모리 부족으로 실패했다. 항목을 PC 세션이 고치고 있어 회차를 더하지 않았다.
