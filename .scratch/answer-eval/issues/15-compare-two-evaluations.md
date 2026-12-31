@@ -6,7 +6,7 @@
 
 **Blocked by:** 14 (보고서 파일)
 
-**Status:** ready-for-agent
+**Status:** in-progress
 
 - [ ] `compare_evaluations`와 `read_comparison_report`가 명세의 표대로 답한다. 세트가 다르면 422, 돌고 있거나 한 번도 돌지 않은 자리가 있으면 409다. 판은 달라도 된다. 권한 표, `openapi.json`, api-client의 생성물을 함께 고친다
 - [ ] 숫자마다 두 값과 차이를, 비율에는 분자와 분모를, 정답률에는 판정이 없는 수를 준다. 유형마다 두 비율을 준다

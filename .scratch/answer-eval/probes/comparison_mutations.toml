@@ -1,0 +1,128 @@
+# 평가 둘 견주기(answer-eval 15)의 시험이 무엇을 재는지 변이로 본다. 구현 뒤에 쓴 시험이 대상이다.
+# 돌리기: uv run python tools/mutate.py .scratch/answer-eval/probes/comparison_mutations.toml
+
+[[mutation]]
+name = "차이를 기준에서 견줄 평가를 빼 적는다"
+tests = ["tests/test_evaluation_comparison_http.py", "-k", "기준을_바꾸면"]
+expect = "red"
+expect_output = ['''At index 0 diff: -0.5 != 0.5''']
+
+[[mutation.edit]]
+file = "src/agent_os/evaluation/comparison.py"
+old = '''    return Fraction(other.numerator, other.denominator) - Fraction(base.numerator, base.denominator)'''
+new = '''    return Fraction(base.numerator, base.denominator) - Fraction(other.numerator, other.denominator)'''
+
+[[mutation]]
+name = "답이 없는 회차를 잴 수 없는 회차로 뺀다"
+tests = ["tests/test_evaluation_comparison_http.py", "-k", "답이_없는_회차"]
+expect = "red"
+expect_output = ['''{'measured': 0} != {'measured': 1}''']
+
+[[mutation.edit]]
+file = "src/agent_os/evaluation/comparison.py"
+old = '''            measured += 1
+            failed += 1
+            continue'''
+new = '''            failed += 1
+            continue'''
+
+[[mutation]]
+name = "판정 기준이 없는 항목의 도구 실패를 좋은 회차로 센다"
+tests = ["tests/test_evaluation_comparison_http.py", "-k", "도구_실패가_있으면"]
+expect = "red"
+expect_output = ['''{'good': 1} != {'good': 0}''']
+
+[[mutation.edit]]
+file = "src/agent_os/evaluation/comparison.py"
+old = '''        return check_outcome(item, result)'''
+new = '''        return CheckOutcome.PASSED'''
+
+[[mutation]]
+name = "항목의 바뀜을 모델의 판정으로만 가른다"
+tests = ["tests/test_evaluation_comparison_http.py", "-k", "사람이_본_답"]
+expect = "red"
+expect_output = ['''At index 0 diff: 'worse' != 'same'''']
+
+[[mutation.edit]]
+file = "src/agent_os/evaluation/comparison.py"
+old = '''    match counted_correct(result, humans):'''
+new = '''    match counted_correct(result, {}):'''
+
+[[mutation]]
+name = "검사가 바뀐 항목도 견준다"
+tests = ["tests/test_evaluation_comparison_http.py", "-k", "판이_달라도"]
+expect = "red"
+expect_output = ['''('leave-02', 'same') != ('leave-02', 'incomparable')''']
+
+[[mutation.edit]]
+file = "src/agent_os/evaluation/comparison.py"
+old = '''    if _asked(base) != _asked(other) or not left.measured or not right.measured:'''
+new = '''    if not left.measured or not right.measured:'''
+
+[[mutation]]
+name = "판정 모델과 지시문이 달라도 알리지 않는다"
+tests = ["tests/test_evaluation_comparison_http.py", "-k", "판정_모델이_다르면"]
+expect = "red"
+expect_output = ['''{'judge_differs': False} != {'judge_differs': True}''']
+
+[[mutation.edit]]
+file = "src/agent_os/evaluation/comparison.py"
+old = '''        and _judge(first) != _judge(second),'''
+new = '''        and first.judge_model is None,'''
+
+[[mutation]]
+name = "판정 지시문의 차이를 보지 않는다"
+tests = ["tests/test_evaluation_comparison_http.py", "-k", "판정_지시문이_다르면"]
+expect = "red"
+expect_output = ['''{'judge_differs': False} != {'judge_differs': True}''']
+
+[[mutation.edit]]
+file = "src/agent_os/evaluation/comparison.py"
+old = '''    return (record.judge_model, record.judge_model_id, record.judge_instructions)'''
+new = '''    return (record.judge_model, record.judge_model_id, None)'''
+
+[[mutation]]
+name = "도는 동안 바뀐 설정을 알리지 않는다"
+tests = ["tests/test_evaluation_comparison_http.py", "-k", "설정이_바뀐"]
+expect = "red"
+expect_output = ['''{'settings_changed': False} != {'settings_changed': True}''']
+
+[[mutation.edit]]
+file = "src/agent_os/evaluation/comparison.py"
+old = '''            settings_changed_of(one.record, one.attempts) is not None'''
+new = '''            settings_changed_of(one.record, ()) is not None'''
+
+[[mutation]]
+name = "세트가 달라도 견준다"
+tests = ["tests/test_evaluation_comparison_http.py", "-k", "다른_세트의_평가는_422다"]
+expect = "red"
+expect_output = ['''AssertionError: {"base":{"id":''']
+
+[[mutation.edit]]
+file = "src/agent_os/evaluation/comparison_admin.py"
+old = '''    if records[0].set_id != records[1].set_id:'''
+new = '''    if records[0].set_id != records[0].set_id:'''
+
+[[mutation]]
+name = "돌지 않은 자리가 있어도 견준다"
+tests = ["tests/test_evaluation_comparison_http.py", "-k", "돌지_않은_자리"]
+expect = "red"
+expect_output = ['''AssertionError: {"code":"internal_error"''']
+
+[[mutation.edit]]
+file = "src/agent_os/evaluation/comparison_admin.py"
+old = '''    if len(results_by_slot(attempts)) < len(version.items) * (record.rounds or 1):'''
+new = '''    if len(results_by_slot(attempts)) < 0:'''
+
+[[mutation]]
+name = "글을 고르지 않아도 견준 보고서에 싣는다"
+tests = ["tests/test_evaluation_comparison_http.py", "-k", "글을_빼면"]
+expect = "red"
+expect_output = ['''<p>기대한 문서: parental-leave.docx</p>''']
+
+[[mutation.edit]]
+file = "src/agent_os/evaluation/comparison_admin.py"
+old = '''        records: dict[str, RunRecord] | None = None
+        if texts:'''
+new = '''        records: dict[str, RunRecord] | None = None
+        if True:'''

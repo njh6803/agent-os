@@ -1847,6 +1847,49 @@
         "title": "EvaluationAttemptRow",
         "type": "object"
       },
+      "EvaluationChange": {
+        "enum": [
+          "worse",
+          "better",
+          "same",
+          "incomparable"
+        ],
+        "type": "string"
+      },
+      "EvaluationChangeCounts": {
+        "description": "바뀜마다의 항목 수.",
+        "properties": {
+          "all": {
+            "title": "All",
+            "type": "integer"
+          },
+          "better": {
+            "title": "Better",
+            "type": "integer"
+          },
+          "incomparable": {
+            "title": "Incomparable",
+            "type": "integer"
+          },
+          "same": {
+            "title": "Same",
+            "type": "integer"
+          },
+          "worse": {
+            "title": "Worse",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "all",
+          "worse",
+          "better",
+          "same",
+          "incomparable"
+        ],
+        "title": "EvaluationChangeCounts",
+        "type": "object"
+      },
       "EvaluationChangedCount": {
         "description": "시작할 때와 지문이 다른 것의 수(`changed`)와 지문이 있는 것의 수(`total`).",
         "properties": {
@@ -1864,6 +1907,381 @@
           "total"
         ],
         "title": "EvaluationChangedCount",
+        "type": "object"
+      },
+      "EvaluationComparedAccuracy": {
+        "description": "정답률 둘과 그 차이.",
+        "properties": {
+          "base": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EvaluationComparedAccuracySide"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "difference": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Difference"
+          },
+          "other": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EvaluationComparedAccuracySide"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "base",
+          "other",
+          "difference"
+        ],
+        "title": "EvaluationComparedAccuracy",
+        "type": "object"
+      },
+      "EvaluationComparedAccuracySide": {
+        "description": "평가 하나의 정답률. `unjudged`는 판정이 없는 자리의 수다.",
+        "properties": {
+          "denominator": {
+            "title": "Denominator",
+            "type": "integer"
+          },
+          "judged_by_human": {
+            "title": "Judged By Human",
+            "type": "integer"
+          },
+          "judged_by_model": {
+            "title": "Judged By Model",
+            "type": "integer"
+          },
+          "no_answer": {
+            "title": "No Answer",
+            "type": "integer"
+          },
+          "not_judged": {
+            "title": "Not Judged",
+            "type": "integer"
+          },
+          "numerator": {
+            "title": "Numerator",
+            "type": "integer"
+          },
+          "tool_failure_judged": {
+            "title": "Tool Failure Judged",
+            "type": "integer"
+          },
+          "unjudged": {
+            "title": "Unjudged",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "numerator",
+          "denominator",
+          "judged_by_model",
+          "judged_by_human",
+          "unjudged",
+          "no_answer",
+          "not_judged",
+          "tool_failure_judged"
+        ],
+        "title": "EvaluationComparedAccuracySide",
+        "type": "object"
+      },
+      "EvaluationComparedCount": {
+        "description": "수 둘. `difference`는 견줄 평가에서 기준을 뺀 값이다.",
+        "properties": {
+          "base": {
+            "title": "Base",
+            "type": "integer"
+          },
+          "difference": {
+            "title": "Difference",
+            "type": "integer"
+          },
+          "other": {
+            "title": "Other",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "base",
+          "other",
+          "difference"
+        ],
+        "title": "EvaluationComparedCount",
+        "type": "object"
+      },
+      "EvaluationComparedItem": {
+        "description": "항목 하나. 그 판에 없는 쪽은 비었다. 바뀜은 좋은 회차의 비율로 가른다.",
+        "properties": {
+          "base": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EvaluationRoundsOutcome"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "change": {
+            "$ref": "#/components/schemas/EvaluationChange"
+          },
+          "item_id": {
+            "title": "Item Id",
+            "type": "string"
+          },
+          "other": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EvaluationRoundsOutcome"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "request": {
+            "title": "Request",
+            "type": "string"
+          },
+          "type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Type"
+          }
+        },
+        "required": [
+          "item_id",
+          "type",
+          "request",
+          "base",
+          "other",
+          "change"
+        ],
+        "title": "EvaluationComparedItem",
+        "type": "object"
+      },
+      "EvaluationComparedNumbers": {
+        "description": "평가 둘의 숫자와 차이.",
+        "properties": {
+          "accuracy": {
+            "$ref": "#/components/schemas/EvaluationComparedAccuracy"
+          },
+          "duration_ms": {
+            "$ref": "#/components/schemas/EvaluationComparedCount"
+          },
+          "failed": {
+            "$ref": "#/components/schemas/EvaluationComparedCount"
+          },
+          "search_hit": {
+            "$ref": "#/components/schemas/EvaluationComparedRatio"
+          },
+          "source_hit": {
+            "$ref": "#/components/schemas/EvaluationComparedRatio"
+          },
+          "tokens": {
+            "$ref": "#/components/schemas/EvaluationComparedCount"
+          },
+          "ungrounded": {
+            "$ref": "#/components/schemas/EvaluationComparedRatio"
+          }
+        },
+        "required": [
+          "accuracy",
+          "search_hit",
+          "source_hit",
+          "ungrounded",
+          "failed",
+          "duration_ms",
+          "tokens"
+        ],
+        "title": "EvaluationComparedNumbers",
+        "type": "object"
+      },
+      "EvaluationComparedRatio": {
+        "description": "비율 둘과 그 차이.",
+        "properties": {
+          "base": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EvaluationRatio"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "difference": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Difference"
+          },
+          "other": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EvaluationRatio"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "base",
+          "other",
+          "difference"
+        ],
+        "title": "EvaluationComparedRatio",
+        "type": "object"
+      },
+      "EvaluationComparedType": {
+        "description": "유형 하나의 기대대로 답한 비율 둘. 그 유형의 항목이 없는 판이면 비었다.",
+        "properties": {
+          "base": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EvaluationRatio"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "other": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EvaluationRatio"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Type"
+          }
+        },
+        "required": [
+          "type",
+          "base",
+          "other"
+        ],
+        "title": "EvaluationComparedType",
+        "type": "object"
+      },
+      "EvaluationComparison": {
+        "description": "같은 평가 세트로 돌린 평가 둘. `items`는 나빠짐, 나아짐, 같음, 견줄 수 없음의 차례다.",
+        "properties": {
+          "base": {
+            "$ref": "#/components/schemas/EvaluationSummaryRow"
+          },
+          "counts": {
+            "$ref": "#/components/schemas/EvaluationChangeCounts"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/EvaluationComparedItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "notices": {
+            "$ref": "#/components/schemas/EvaluationComparisonNotices"
+          },
+          "numbers": {
+            "$ref": "#/components/schemas/EvaluationComparedNumbers"
+          },
+          "other": {
+            "$ref": "#/components/schemas/EvaluationSummaryRow"
+          },
+          "types": {
+            "items": {
+              "$ref": "#/components/schemas/EvaluationComparedType"
+            },
+            "title": "Types",
+            "type": "array"
+          }
+        },
+        "required": [
+          "base",
+          "other",
+          "notices",
+          "numbers",
+          "types",
+          "counts",
+          "items"
+        ],
+        "title": "EvaluationComparison",
+        "type": "object"
+      },
+      "EvaluationComparisonNotices": {
+        "description": "차이를 모델 탓으로 읽지 않게 알리는 것.",
+        "properties": {
+          "human_verdicts_differ": {
+            "title": "Human Verdicts Differ",
+            "type": "boolean"
+          },
+          "judge_differs": {
+            "title": "Judge Differs",
+            "type": "boolean"
+          },
+          "settings_changed": {
+            "title": "Settings Changed",
+            "type": "boolean"
+          },
+          "tool_failures": {
+            "title": "Tool Failures",
+            "type": "boolean"
+          },
+          "version_differs": {
+            "title": "Version Differs",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "version_differs",
+          "judge_differs",
+          "human_verdicts_differ",
+          "tool_failures",
+          "settings_changed"
+        ],
+        "title": "EvaluationComparisonNotices",
         "type": "object"
       },
       "EvaluationConditions": {
@@ -2777,6 +3195,30 @@
           "text"
         ],
         "title": "EvaluationReport",
+        "type": "object"
+      },
+      "EvaluationRoundsOutcome": {
+        "description": "항목 하나의 회차들.",
+        "properties": {
+          "failed": {
+            "title": "Failed",
+            "type": "integer"
+          },
+          "good": {
+            "title": "Good",
+            "type": "integer"
+          },
+          "measured": {
+            "title": "Measured",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "good",
+          "measured",
+          "failed"
+        ],
+        "title": "EvaluationRoundsOutcome",
         "type": "object"
       },
       "EvaluationRun": {
@@ -7977,6 +8419,231 @@
           }
         },
         "summary": "Read Evaluation Agent"
+      }
+    },
+    "/evaluation-comparison": {
+      "get": {
+        "operationId": "compare_evaluations",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "base",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Base",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "other",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Other",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvaluationComparison"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "토큰이 없거나 틀리다"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "이 요청의 출처를 받지 않는다"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "찾는 것이 없다"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "기다리는 중이거나 도는 중이거나 중지하는 중인 평가이거나, 한 번도 돌지 않은 자리가 있다"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "요청의 형식이 올바르지 않다"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "서버가 요청을 처리하지 못했다"
+          }
+        },
+        "summary": "Compare Evaluations"
+      }
+    },
+    "/evaluation-comparison/report": {
+      "get": {
+        "operationId": "read_comparison_report",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "base",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Base",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "other",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Other",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "format",
+            "required": false,
+            "schema": {
+              "default": "html",
+              "enum": [
+                "html",
+                "markdown",
+                "json"
+              ],
+              "title": "Format",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "texts",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Texts",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvaluationReport"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "토큰이 없거나 틀리다"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "이 요청의 출처를 받지 않는다"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "찾는 것이 없다"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "기다리는 중이거나 도는 중이거나 중지하는 중인 평가이거나, 한 번도 돌지 않은 자리가 있다"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "요청의 형식이 올바르지 않다"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "서버가 요청을 처리하지 못했다"
+          }
+        },
+        "summary": "Read Comparison Report"
       }
     },
     "/evaluation-sets": {

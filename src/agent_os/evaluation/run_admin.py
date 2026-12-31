@@ -427,7 +427,7 @@ class EvaluationAdmin:
             )
             await work.add_evaluation(evaluation)
             everything = await work.list_evaluations(None)
-            (row,) = await _rows(work, [evaluation], _positions(everything))
+            (row,) = await evaluation_rows(work, [evaluation], _positions(everything))
             return row
 
     def read_agent(self, name: str) -> EvaluationAgent:
@@ -612,8 +612,8 @@ class EvaluationAdmin:
             return EvaluationListing(
                 worker_running=self._worker_running(),
                 total=len(wanted),
-                active=tuple(await _rows(work, active, ahead)),
-                page=tuple(await _rows(work, rest[:limit], ahead)),
+                active=tuple(await evaluation_rows(work, active, ahead)),
+                page=tuple(await evaluation_rows(work, rest[:limit], ahead)),
             )
 
     async def read(self, evaluation_id: UUID) -> EvaluationDetail:
@@ -622,7 +622,7 @@ class EvaluationAdmin:
             record = next((one for one in everything if one.id == evaluation_id), None)
             if record is None:
                 raise EvaluationAbsent
-            (row,) = await _rows(work, [record], _positions(everything))
+            (row,) = await evaluation_rows(work, [record], _positions(everything))
             version = await version_of(work, record)
             attempts = await work.list_attempts([record.id])
             humans = by_run(await work.list_verdicts([record.id]))
@@ -752,7 +752,7 @@ async def _changed(
     if not await work.replace_evaluation(after, expected=before.state):
         raise EvaluationConflict(_RACED)
     everything = await work.list_evaluations(None)
-    (row,) = await _rows(work, [after], _positions(everything))
+    (row,) = await evaluation_rows(work, [after], _positions(everything))
     return row
 
 
@@ -772,7 +772,7 @@ def _positions(evaluations: Sequence[StoredEvaluation]) -> dict[UUID, int]:
     return {one.id: index for index, one in enumerate(in_run_order(evaluations))}
 
 
-async def _rows(
+async def evaluation_rows(
     work: EvaluationWork, evaluations: Sequence[StoredEvaluation], ahead: dict[UUID, int]
 ) -> list[EvaluationRow]:
     names: dict[UUID, str] = {}
