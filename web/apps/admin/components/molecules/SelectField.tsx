@@ -5,8 +5,10 @@ import { Icon } from "@agent-os/ui";
 import { useId } from "react";
 
 interface SelectFieldProps {
-  /** 칸 위에 늘 보이는 이름. */
+  /** 칸 위에 늘 보이는 이름. `hideLabel` 이면 화면에서만 숨고 칸의 접근 이름은 이 글이다. */
   readonly label: string;
+  /** 라벨을 화면에서만 숨긴다. 칸의 쓰임이 둘레 글로 뻔할 때만 쓴다(평가 세트의 판 고르기). */
+  readonly hideLabel?: boolean;
   readonly value: string;
   readonly options: readonly {
     readonly value: string;
@@ -43,12 +45,13 @@ function stateClass({
 
 export function SelectField({
   label,
+  hideLabel = false,
   value,
   options,
   onChange,
-  disabled = false,
   help = null,
   error = null,
+  disabled = false,
 }: SelectFieldProps) {
   const id = useId();
   const noteId = `${id}-note`;
@@ -56,7 +59,7 @@ export function SelectField({
   return (
     <div className="flex min-w-0 flex-col gap-1">
       <div className="flex min-w-0 flex-col gap-2">
-        <label htmlFor={id} className="text-small font-medium text-text">
+        <label htmlFor={id} className={hideLabel ? "sr-only" : "text-small font-medium text-text"}>
           {label}
         </label>
         <select

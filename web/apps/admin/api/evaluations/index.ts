@@ -5,10 +5,22 @@ import type { components } from "@agent-os/api-client";
 import { failureOf, unreachable } from "../failure";
 import { operatorClient } from "../session";
 
+export {
+  checkEvaluationSetFile,
+  createEvaluationSet,
+  type EvaluationItem,
+  type EvaluationSetSettings,
+  type EvaluationSetVersion,
+  readEvaluationSet,
+  type SaveTarget,
+  type SetFileCheck,
+  type SetFileProblem,
+  updateEvaluationSet,
+} from "./sets";
+
 export type Evaluation = components["schemas"]["EvaluationSummaryRow"];
 export type EvaluationPage = components["schemas"]["EvaluationList"];
 export type EvaluationSet = components["schemas"]["EvaluationSetRow"];
-export type EvaluationSetVersion = components["schemas"]["EvaluationSetVersion"];
 export type EvaluationAgent = components["schemas"]["EvaluationAgent"];
 export type EvaluationStart = components["schemas"]["EvaluationStart"];
 export type ApprovedTool = components["schemas"]["EvaluationApprovedTool"];
@@ -100,22 +112,6 @@ export async function deleteEvaluationSet(id: string): Promise<void> {
   if (!response.ok) {
     throw failureOf(response.status, error);
   }
-}
-
-/** 평가 세트의 판 하나(`GET /evaluation-sets/{id}`). 판이 null 이면 최신 판이다. 답에는 그 세트의 판 목록이 함께 온다. */
-export async function readEvaluationSet(
-  id: string,
-  version: number | null,
-): Promise<EvaluationSetVersion> {
-  const { data, error, response } = await operatorClient()
-    .GET("/evaluation-sets/{set_id}", { params: { path: { set_id: id }, query: { version } } })
-    .catch((cause: unknown) => {
-      throw unreachable(cause);
-    });
-  if (data === undefined) {
-    throw failureOf(response.status, error);
-  }
-  return data;
 }
 
 /** 그 에이전트의 연결과, 승인을 묻거나 막히는 도구 가운데 이름이 적힌 것(`GET /evaluation-agents/{name}`). */

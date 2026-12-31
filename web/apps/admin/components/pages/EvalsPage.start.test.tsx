@@ -218,6 +218,33 @@ describe("창이 열린 동안의 다시 읽기", () => {
     expect(server.starts[0]).toMatchObject({ version: 4 });
   });
 
+  test("다른 화면에 다녀와 창을 다시 열면 그사이 저장된 새 판으로 시작한다", async () => {
+    const user = userEvent.setup();
+    serveEvaluations();
+    let latest = 3;
+    const server = serveStart({
+      version: (asked) => setVersion({ version: asked ?? latest, latest_version: latest }),
+    });
+    // 화면을 옮겨 다녀도 SWR 의 캐시는 하나로 남는다.
+    const cache = new Map();
+    signedIn();
+    const visit = renderPage(<EvalsPage />, cache);
+    const first = await openStart(user);
+    await user.click(within(first).getByRole("button", { name: "취소" }));
+    visit.unmount();
+    latest = 4;
+
+    renderPage(<EvalsPage />, cache);
+    const dialog = await openStart(user);
+    await toConfirm(user, dialog);
+    await user.click(within(dialog).getByRole("button", { name: "평가 시작" }));
+
+    await waitFor(() => {
+      expect(server.starts).toHaveLength(1);
+    });
+    expect(server.starts[0]).toMatchObject({ version: 4 });
+  });
+
   test("창을 연 채 세트를 바꿨다 돌아오면 그사이 저장된 새 판으로 시작한다", async () => {
     const user = userEvent.setup();
     const first = "22222222-0000-4000-8000-000000000001";

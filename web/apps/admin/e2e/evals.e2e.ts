@@ -1,4 +1,4 @@
-// 평가 메뉴의 첫 화면(answer-eval 티켓 16, 명세 Testing Decisions 3). 관리 API로 평가 세트를 만들고 평가를 시작하면 실제
+// 평가 메뉴의 첫 화면(answer-eval 티켓 16, 명세 Testing Decisions 3)과 평가 세트 파일 올리기(티켓 17). 관리 API로 평가 세트를 만들고 평가를 시작하면 실제
 // worker 가 돌리고, 첫 화면에서 '새로 고침'으로 끝난 것을 보고 지운다. 모델은 부르지 않는다. 픽스처 에이전트 echo 는 요청을
 // "echo:<요청>"으로 되돌리고(stack.ts), 세트의 항목은 그 글귀가 답에 있는지만 검사한다.
 //
@@ -9,6 +9,11 @@ import { expect, test } from "@playwright/test";
 import { controlWorker, createEvaluationSet, startEvaluation } from "./channel";
 import { stack } from "./env";
 import { openSection, signInTo } from "./screen";
+
+const emptySettings = {
+  judging_instructions: "",
+  reading: { tool: "", document: "", text: "", title: "", updated_at: "", source_line: "" },
+};
 
 /** echo 가 모델 없이 끝까지 도는 세트. 항목 둘이고 답에 "echo:" 가 있는지만 검사한다. */
 function echoSet(name: string) {
@@ -21,10 +26,7 @@ function echoSet(name: string) {
       tools: { required: [], forbidden: [] },
       phrases: { required: ["echo:"], forbidden: [] },
     })),
-    settings: {
-      judging_instructions: "",
-      reading: { tool: "", document: "", text: "", title: "", updated_at: "", source_line: "" },
-    },
+    settings: emptySettings,
   };
 }
 
@@ -124,4 +126,46 @@ test("화면에서 시작한 평가는 worker 가 없으면 알림과 함께 줄
   await page.getByRole("menuitem", { name: "삭제" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "평가 삭제" }).click();
   await expect(row).toHaveCount(0);
+});
+
+test("평가 세트 파일을 올리면 저장되고 그 세트의 화면에서 항목을 읽는다", async ({
+  page,
+  request,
+}) => {
+  const { adminUrl } = stack();
+  const name = `e2e 올리기 ${String(Date.now())}`;
+  // 평가 세트가 하나도 없으면 탭 대신 빈 화면이 선다. 이 시험이 혼자 돌아도 탭이 서도록 세트 하나를 먼저 만든다.
+  await createEvaluationSet(request, {
+    name: `${name} 앞선 세트`,
+    items: [],
+    settings: emptySettings,
+  });
+  const lines = [
+    { id: "first", request: "첫 번째 올린 요청", phrases: { required: ["echo:"] } },
+    { id: "second", request: "두 번째 올린 요청", type: "인사", criterion: "인사한다." },
+  ];
+
+  await signInTo(page, `${adminUrl}/`);
+  await openSection(page, "평가");
+  await page.getByRole("tab", { name: /^평가 세트/ }).click();
+  await page.getByRole("button", { name: "파일 올리기" }).click();
+  await page.getByLabel("평가 세트 파일").setInputFiles({
+    name: "e2e.jsonl",
+    mimeType: "application/jsonl",
+    buffer: Buffer.from(lines.map((line) => JSON.stringify(line)).join("\n"), "utf-8"),
+  });
+  const dialog = page.getByRole("dialog", { name: "파일 올리기" });
+  await expect(dialog).toContainText("항목 2개, 판정 기준 1개.");
+  await dialog.getByLabel("이름").fill(name);
+  await dialog.getByRole("button", { name: "저장" }).click();
+  await expect(dialog).toHaveCount(0);
+
+  await page.getByRole("link", { name, exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(`^${adminUrl}/evals/sets/[0-9a-f-]{36}$`));
+  await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
+  const items = page.getByRole("table", { name: "항목" });
+  await expect(items.getByRole("row").filter({ hasText: "first" })).toContainText(
+    "첫 번째 올린 요청",
+  );
+  await expect(items.getByRole("row").filter({ hasText: "second" })).toContainText("판정 기준");
 });

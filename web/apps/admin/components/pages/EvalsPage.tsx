@@ -7,7 +7,7 @@
 // 평가 시작 창(티켓 19)은 창이 열린 동안에만 플러그인 목록과 고른 평가 세트의 판과 에이전트의 도구를 읽는다. 고른 세트와
 // 판과 에이전트는 여기서 들고(읽을 것을 정한다), 나머지 고른 것은 창이 든다. 시작하면 평가와 세트의 목록을 다시 읽는다.
 // 창을 열거나 세트를 고를 때마다 읽기 번호를 올려 최신 판을 새로 읽는다. 전에 읽은 답이 서면 그것을 처음 읽은 판으로
-// 잡아 그사이 저장된 새 판을 지나친다.
+// 잡아 그사이 저장된 새 판을 지나친다. SWR 캐시는 다른 화면에 다녀와도 남아, 번호는 화면 밖에서 센다.
 
 import { useCallback, useState } from "react";
 import type { EvaluationStart } from "../../api/evaluations";
@@ -17,6 +17,7 @@ import {
   useEvaluationList,
   useEvaluationSets,
   useEvaluationSetVersion,
+  useSetFileActions,
 } from "../../hooks/queries/evaluations";
 import { usePlugins } from "../../hooks/queries/plugins";
 import { useMe } from "../../hooks/queries/session";
@@ -28,6 +29,14 @@ import { StartEvaluationDialog, type StartChoices } from "../organisms/StartEval
 import type { StartTarget } from "../organisms/StartSetAndAgent";
 import { AdminScreen } from "./AdminScreen";
 import { readOf } from "./read";
+
+let lastReading = 0;
+
+/** 지금까지 쓴 적 없는 읽기 번호. 화면마다 0부터 세면 다시 연 화면의 창이 전에 읽은 답의 열쇠를 다시 쓴다. */
+function nextReading(): number {
+  lastReading += 1;
+  return lastReading;
+}
 
 export function EvalsPage() {
   return (
@@ -53,6 +62,7 @@ function ConnectedEvaluations() {
   const actions = useEvaluationActions(reload);
   const [starting, setStarting] = useState(false);
   const [reading, setReading] = useState(0);
+  const upload = useSetFileActions(reload);
   if (me.data === undefined) {
     return null;
   }
@@ -74,11 +84,12 @@ function ConnectedEvaluations() {
         }}
         permissions={permissions}
         actions={actions}
+        upload={upload}
         onMore={() => {
           void list.setSize((size) => size + 1);
         }}
         onOpenStart={() => {
-          setReading((last) => last + 1);
+          setReading(nextReading());
           setStarting(true);
         }}
       />
@@ -88,7 +99,7 @@ function ConnectedEvaluations() {
           sets={sets}
           reading={reading}
           onPickSet={() => {
-            setReading((last) => last + 1);
+            setReading(nextReading());
           }}
           listError={list.error}
           permissions={permissions}
