@@ -6,7 +6,7 @@
 
 **Blocked by:** 03 (켜기 명령 하나로 두 묶음이 이어져 뜬다). 03의 스크립트 뼈대, 끝에 보이는 표, `COMPOSE_FILE`의 규칙, 가짜 docker의 시험 자리를 쓴다
 
-**Status:** ready-for-agent
+**Status:** in-progress
 
 ### 끄기
 

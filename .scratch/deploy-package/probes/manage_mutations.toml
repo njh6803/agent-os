@@ -64,3 +64,208 @@ new = '''
   check_docker
   require_env_files
 '''
+
+# 티켓 07(끄기와 상태 보기). 시험은 명령이 없어 빨갰을 뿐이라, 지키는 줄을 하나씩 망가뜨린다.
+
+[[mutation]]
+name = "끄기가 볼륨을 지운다"
+tests = ["tests/tools/test_manage.py", "-k", "Agent_OS_를_내린_뒤"]
+expect = "red"
+expect_output = ["'*', 'down', '-v')"]
+
+[[mutation.edit]]
+file = "deploy/reference/manage.sh"
+old = '''
+    elif compose_current "$side" --profile '*' down; then
+'''
+new = '''
+    elif compose_current "$side" --profile '*' down -v; then
+'''
+
+[[mutation]]
+name = "한쪽을 내리지 못하면 멈춘다"
+tests = ["tests/tools/test_manage.py", "-k", "내리지_못해도"]
+expect = "red"
+expect_output = ["test_한쪽을_내리지_못해도_다른_쪽을_내리고_표와_1_로_끝난다[agent-os"]
+
+[[mutation.edit]]
+file = "deploy/reference/manage.sh"
+old = '''
+    elif compose_current "$side" --profile '*' down; then
+      down[$side]=1
+    fi
+'''
+new = '''
+    else
+      compose_current "$side" --profile '*' down || return 1
+      down[$side]=1
+    fi
+'''
+
+[[mutation]]
+name = "끄기가 네트워크를 만든다"
+tests = ["tests/tools/test_manage.py", "-k", "네트워크를_지우지도"]
+expect = "red"
+expect_output = ["'network', 'create'"]
+
+[[mutation.edit]]
+file = "deploy/reference/manage.sh"
+old = '''
+  local -A down=() unreadable=()
+
+  check_docker
+'''
+new = '''
+  local -A down=() unreadable=()
+
+  check_docker
+  ensure_join_network
+'''
+
+[[mutation]]
+name = "끄기가 env 의 COMPOSE_FILE 줄로 부른다"
+tests = ["tests/tools/test_manage.py", "-k", "폴더의_모습으로_내린다"]
+expect = "red"
+expect_output = ["At index 0 diff: 'unset'"]
+
+[[mutation.edit]]
+file = "deploy/reference/manage.sh"
+old = '''
+    elif compose_current "$side" --profile '*' down; then
+'''
+new = '''
+    elif compose_in "$side" --profile '*' down; then
+'''
+
+[[mutation]]
+name = "Compose 의 오류 글을 옮긴다"
+tests = ["tests/tools/test_manage.py", "-k", "읽지_못해도"]
+expect = "red"
+expect_output = ["AssertionError: Compose 의 오류 글이 화면에 실렸다"]
+
+[[mutation.edit]]
+file = "deploy/reference/manage.sh"
+old = '''
+  if ! services=$(compose_current "$side" config --services 2>/dev/null) ||
+'''
+new = '''
+  if ! services=$(compose_current "$side" config --services) ||
+'''
+
+[[mutation]]
+name = "멈춘 컨테이너의 마지막 상태 확인을 믿는다"
+tests = ["tests/tools/test_manage.py", "-k", "qdrant"]
+expect = "red"
+expect_output = ["AssertionError: == 컨테이너 =="]
+
+[[mutation.edit]]
+file = "deploy/reference/manage.sh"
+old = '''
+  local state=$1 code=$2 restart=$3 health=$4
+'''
+new = '''
+  local state=$1 code=$2 restart=$3 health=$4
+  [[ $health != healthy ]] || { printf '%s' "건강합니다"; return 0; }
+'''
+
+[[mutation]]
+name = "한 번 돌고 끝나는 것을 가리지 않는다"
+tests = ["tests/tools/test_manage.py", "-k", "모두_건강하면"]
+expect = "red"
+expect_output = ["문제: 멈췄습니다(종료 0)"]
+
+[[mutation.edit]]
+file = "deploy/reference/manage.sh"
+old = '''
+  if [[ -z $health && ($restart == no || -z $restart) ]]; then
+'''
+new = '''
+  if false; then
+'''
+
+[[mutation]]
+name = "compose run 으로 남은 것을 센다"
+tests = ["tests/tools/test_manage.py", "-k", "compose_run"]
+expect = "red"
+expect_output = ["문제: 실패했습니다(종료 1)"]
+
+[[mutation.edit]]
+file = "deploy/reference/manage.sh"
+old = '''
+      [[ $row_service == "$service" && $oneoff != True ]] || continue
+'''
+new = '''
+      [[ $row_service == "$service" ]] || continue
+'''
+
+[[mutation]]
+name = "서비스를 글자순으로 세우지 않는다"
+tests = ["tests/tools/test_manage.py", "-k", "모두_건강하면"]
+expect = "red"
+expect_output = ["At index 0 diff: 'worker'"]
+
+[[mutation.edit]]
+file = "deploy/reference/manage.sh"
+old = '''
+    mapfile -t wanted < <(print_sorted "${wanted[@]}")
+'''
+new = '''
+'''
+
+[[mutation]]
+name = "판 번호의 꼴을 가리지 않는다"
+tests = ["tests/tools/test_manage.py", "-k", "판_번호의_꼴이_아니면"]
+expect = "red"
+expect_output = ["agent-os/.env      sk-model-key-42"]
+
+[[mutation.edit]]
+file = "deploy/reference/manage.sh"
+old = '''
+  if [[ $value =~ ^[0-9]+\.[0-9]+\.[0-9]+([-+][A-Za-z0-9.+-]+)?$ ]]; then
+'''
+new = '''
+  if true; then
+'''
+
+[[mutation]]
+name = "끄기가 설정을 먼저 보지 않아 Compose 의 오류 글이 나간다"
+tests = ["tests/tools/test_manage.py", "-k", "옮기지_않고_다른_쪽을_내린다"]
+expect = "red"
+expect_output = ["test_설정을_읽지_못하는_쪽의_Compose_글은_옮기지_않고_다른_쪽을_내린다[agent-os"]
+
+[[mutation.edit]]
+file = "deploy/reference/manage.sh"
+old = '''
+    if ! compose_current "$side" --profile '*' config -q >/dev/null 2>&1; then
+'''
+new = '''
+    if false; then
+'''
+
+[[mutation]]
+name = "끄기가 모든 프로필을 주지 않는다"
+tests = ["tests/tools/test_manage.py", "-k", "Agent_OS_를_내린_뒤"]
+expect = "red"
+expect_output = ["At index 0 diff: ('agent-os', ('compose', 'down'))"]
+
+[[mutation.edit]]
+file = "deploy/reference/manage.sh"
+old = '''
+    elif compose_current "$side" --profile '*' down; then
+'''
+new = '''
+    elif compose_current "$side" down; then
+'''
+
+[[mutation]]
+name = "상태 보기가 다음에 칠 명령을 적지 않는다"
+tests = ["tests/tools/test_manage.py", "-k", "어느_것인지_보이고"]
+expect = "red"
+expect_output = ["AssertionError: 문제가 난 쪽에 다음에 칠 명령이 없다"]
+
+[[mutation.edit]]
+file = "deploy/reference/manage.sh"
+old = '''
+에 문제가 있습니다. '$(compose_hint "$side" logs --tail 50)' 로'''
+new = '''
+에 문제가 있습니다. 로'''
