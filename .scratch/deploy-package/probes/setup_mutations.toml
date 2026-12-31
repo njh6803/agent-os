@@ -68,7 +68,7 @@ new = '''
 name = "남긴 포트 값을 알리지 않는다"
 tests = ["tests/tools/test_manage.py", "-k", "다른_포트_값은"]
 expect = "red"
-expect_output = ["채웠습니다 ==\\n  서버 이름"]
+expect_output = ["code=0, out='== 채웠습니다 ==\\n  서버 이름"]
 
 [[mutation.edit]]
 file = "deploy/reference/manage.sh"
@@ -106,4 +106,203 @@ old = '''
     { [[ $access != private ]] || chmod go= -- "$PENDING"; } &&
 '''
 new = '''
+'''
+
+# --- 티켓 05(위젯 테스트 페이지의 키와 설정 파일 둘) ---
+
+[[mutation]]
+name = "칸이 없어도 그냥 쓴다"
+tests = ["tests/tools/test_manage.py", "-k", "칸을_찾지_못하면"]
+expect = "red"
+expect_output = ["AssertionError: == 채웠습니다 =="]
+
+[[mutation.edit]]
+file = "deploy/reference/manage.sh"
+old = '''
+  ((${#missing[@]} == 0)) || die \
+    "채울 칸을 찾지 못했습니다. 두 설정 파일을 고치지 않았습니다." \
+'''
+new = '''
+  ((1)) || die \
+    "채울 칸을 찾지 못했습니다. 두 설정 파일을 고치지 않았습니다." \
+'''
+
+[[mutation]]
+name = "틀의 값이 아니어도 발급자를 채운다"
+tests = ["tests/tools/test_manage.py", "-k", "고친_칸은_그대로"]
+expect = "red"
+expect_output = ["At index 0 diff: 'issuer = \"https://ref"]
+
+[[mutation.edit]]
+file = "deploy/reference/manage.sh"
+old = '''
+    if replace_value "$line" issuer '"https://www\.example\.com"' "\"$origin\"" ||
+'''
+new = '''
+    if replace_value "$line" issuer '"[^"]*"' "\"$origin\"" ||
+'''
+
+[[mutation]]
+name = "이름이 그대로여도 공개 주소를 바꾼다"
+tests = ["tests/tools/test_manage.py", "-k", "이름이_그대로면"]
+expect = "red"
+expect_output = ["At index 1 diff: (b'"]
+
+[[mutation.edit]]
+file = "deploy/reference/manage.sh"
+old = '''
+    { [[ -n $renamed && $OLD_ORIGIN != "$origin" ]] &&
+'''
+new = '''
+    { [[ $OLD_ORIGIN != "$origin" ]] &&
+'''
+
+[[mutation]]
+name = "여러 줄 출처 목록의 첫 줄만 본다"
+tests = ["tests/tools/test_manage.py", "-k", "옛_주소만_고치고"]
+expect = "red"
+expect_output = ["At index 1 diff: '  \"https://ref"]
+
+[[mutation.edit]]
+file = "deploy/reference/manage.sh"
+old = '''
+    [[ $rest != *"]"* ]] || inside=""
+'''
+new = '''
+    inside=""
+'''
+
+[[mutation]]
+name = "이어 붙인 인증서를 보지 않는다"
+tests = ["tests/tools/test_manage.py", "-k", "인증서_블록이"]
+expect = "red"
+expect_output = ["AssertionError: 종료 0, 사슬 1"]
+
+[[mutation.edit]]
+file = "deploy/reference/manage.sh"
+old = '''
+openssl crl2pkcs7 -nocrl -certfile /in/cert -out /dev/null 2>/dev/null ||
+'''
+new = '''
+true ||
+'''
+
+[[mutation]]
+name = "있는 키를 다시 만든다"
+tests = ["tests/tools/test_manage.py", "-k", "없을_때만_만들고"]
+expect = "red"
+expect_output = ["At index 1 diff: 'created'"]
+
+[[mutation.edit]]
+file = "deploy/reference/manage.sh"
+old = '''
+if [ ! -e "$key" ]; then
+'''
+new = '''
+if true; then
+'''
+
+[[mutation]]
+name = "바꾼 뒤 실패하면 칠 명령을 잃는다"
+tests = ["tests/tools/test_manage.py", "-k", "뒤의_일이_실패해도"]
+expect = "red"
+expect_output = ["assert 'nginx -c /etc/agent-os/proxy/nginx.conf -s reload' in"]
+
+[[mutation.edit]]
+file = "deploy/reference/manage.sh"
+old = '''
+  print_followups >&2
+'''
+new = '''
+'''
+
+[[mutation]]
+name = "서버 이름을 대소문자로 가른다"
+tests = ["tests/tools/test_manage.py", "-k", "대문자로_적힌_같은_이름"]
+expect = "red"
+expect_output = ["assert 'RAG_ALLOWED_HOSTS=other.example.com,"]
+
+[[mutation.edit]]
+file = "deploy/reference/manage.sh"
+old = '''
+  [[ ",${hosts,,}," != *",${SERVER_NAME,,},"* ]] || old=$SERVER_NAME
+'''
+new = '''
+  [[ ",${hosts}," != *",${SERVER_NAME},"* ]] || old=$SERVER_NAME
+'''
+
+[[mutation]]
+name = "목록에 있는 새 이름이면 손으로 정한 주소도 바꾼다"
+tests = ["tests/tools/test_manage.py", "-k", "손으로_정한_주소를_둔다"]
+expect = "red"
+expect_output = ["At index 1 diff: (b'"]
+
+[[mutation.edit]]
+file = "deploy/reference/manage.sh"
+old = '''
+  [[ ",${hosts,,}," != *",${SERVER_NAME,,},"* || ${OLD_ORIGIN,,} == "https://${old,,}" ]]
+'''
+new = '''
+  [[ -n $hosts ]]
+'''
+
+[[mutation]]
+name = "설정 파일을 문서 검색 서버의 비밀보다 먼저 쓴다"
+tests = ["tests/tools/test_manage.py", "-k", "쓰기_전에_끝난다"]
+expect = "red"
+expect_output = ["At index 0 diff: 'issuer = \"https://ref"]
+
+[[mutation.edit]]
+file = "deploy/reference/manage.sh"
+old = '''
+  prepare_search_env
+  fill_site_files
+'''
+new = '''
+  fill_site_files
+  prepare_search_env
+'''
+
+[[mutation]]
+name = "새로 만든 개인 키를 알리지 않는다"
+tests = ["tests/tools/test_manage.py", "-k", "개인_키를_새로_만들면"]
+expect = "red"
+expect_output = ["assert '위젯 테스트 페이지의 개인 키' in"]
+
+[[mutation.edit]]
+file = "deploy/reference/manage.sh"
+old = '''
+    MADE+=("위젯 테스트 페이지의 개인 키")
+'''
+new = '''
+'''
+
+[[mutation]]
+name = "띄어 쓴 사이트 머리를 보지 않는다"
+tests = ["tests/tools/test_manage.py", "-k", "띄어_쓴_머리"]
+expect = "red"
+expect_output = ["At index 1 diff: 'agents = [\"assistant\"]'"]
+
+[[mutation.edit]]
+file = "deploy/reference/manage.sh"
+old = '''
+readonly SITE_HEADER='^[[:space:]]*\[\[[[:space:]]*sites[[:space:]]*\]\][[:space:]]*(#.*)?$'
+'''
+new = '''
+readonly SITE_HEADER='^[[:space:]]*\[\[sites\]\][[:space:]]*(#.*)?$'
+'''
+
+[[mutation]]
+name = "주소가 맞아도 늘 알린다"
+tests = ["tests/tools/test_manage.py", "-k", "다시_치면_운영자가_더한_사이트"]
+expect = "red"
+expect_output = ["assert 'docker compose restart' not in"]
+
+[[mutation.edit]]
+file = "deploy/reference/manage.sh"
+old = '''
+  if ! origin_listed "$PUBLIC_ORIGIN"; then
+'''
+new = '''
+  if true; then
 '''

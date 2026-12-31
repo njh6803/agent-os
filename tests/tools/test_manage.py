@@ -17,10 +17,12 @@
 플러그인이 없을 때, `compose ps -q` 의 컨테이너 ID, 이름을 묻는 `network inspect` 가 네트워크가
 없을 때, `run` 의 답)은 지은 글이다. 스크립트는 지은 글의 내용으로 판정하지 않는다. `openssl
 rand -hex 32` 의 답은 진짜처럼 16진수 64자 한 줄이되 `c0ffee` 로 시작해 시험이 그 값을 화면과
-인자에서 찾는다. 스크립트가 컨테이너 안에서 하는 복사와 주인 맞추기는 가짜가 하지 않는다.
+인자에서 찾는다. 위젯 테스트 페이지의 키를 만드는 호출은 키 파일이 없으면 지어낸 개인 키를 쓰고
+`created` 한 줄을 낸 뒤 공개 키를 낸다. 스크립트가 컨테이너 안에서 하는 복사와 주인 맞추기는 가짜가
+하지 않는다. 인증서를 놓는 글과 키를 만드는 글은 임시 폴더에서 따로 돌려 본다(주인 바꾸기는 가린다).
 
 못 보는 것: 진짜 Compose 가 `.env` 의 `COMPOSE_FILE` 을 읽어 잇는 파일을 싣는 것, 두 서버가 서로
-닿는 것, 컨테이너 안의 셸 글이 인증서를 놓는 것과 파일의 주인과 권한. 진짜 Docker 로 본 것은
+닿는 것, 컨테이너 안에서 놓인 파일의 주인과 serve 이미지의 openssl. 진짜 Docker 로 본 것은
 `.scratch/deploy-package/probes/` 의 `up_real/`, `stop_status_real/`, `setup_real/` 이고, 끝까지는
 통합 배포 시험이 본다. 서버에서 부르는 다른 프로그램(`cp`, `mv`, `chmod`, `readlink` 같은)의
 인자에 비밀이 실리는지는 가짜 docker 가 보지 못해 리뷰가 본다.
@@ -28,19 +30,41 @@ rand -hex 32` 의 답은 진짜처럼 16진수 64자 한 줄이되 `c0ffee` 로 
 
 from __future__ import annotations
 
+import datetime
 import os
 import shutil
 import signal
+import stat
 import subprocess
+import sys
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
 import pytest
+from cryptography import x509
+from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives.asymmetric import rsa
+from cryptography.x509.oid import NameOID
 
 ROOT = Path(__file__).resolve().parents[2]
 REFERENCE = ROOT / "deploy" / "reference"
 STANDALONE = ROOT / "deploy" / "standalone"
 NETWORK = "agent-os-doc-search"
+
+
+def _public_key() -> str:
+    key = rsa.generate_private_key(public_exponent=65537, key_size=2048).public_key()
+    pem = key.public_bytes(
+        serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo
+    )
+    return pem.decode("ascii")
+
+
+# 가짜 docker 가 위젯 테스트 페이지의 키를 만들며 내는 공개 키(컨테이너의 `openssl pkey -pubout`).
+PUBLIC_KEY = _public_key()
+# 가짜가 개인 키 파일에 쓰는 글. 화면과 docker 의 인자와 사이트 파일에 나오면 안 된다.
+PRIVATE_KEY = "-----BEGIN PRIVATE KEY-----\nportal-private-secret-9e1b\n-----END PRIVATE KEY-----"
 
 # 시험이 지어낸 비밀 값. 화면의 글과 docker 의 인자 어디에도 나오면 안 된다.
 SECRETS = ("aos-db-secret-1f9c", "widget-db-secret-77ab", "sk-model-key-42", "rag-db-secret-0d3e")
@@ -177,7 +201,21 @@ case "$1" in
     esac
     ;;
   run)
-    if [[ " $* " == *" rand -hex 32 "* ]]; then
+    if [[ " $* " == *",target=/keys "* ]]; then
+      if [[ -n ${FAKE_KEY_FAILS-} ]]; then
+        echo "docker: Error response from daemon: 지어낸 실패" >&2
+        exit 125
+      fi
+      for arg in "$@"; do
+        [[ $arg == *,target=/keys ]] || continue
+        source=${arg#*source=}
+        source=${source%\",target=/keys}
+        [[ -f $source/portal.pem ]] && continue
+        printf '%s\n' "$FAKE_PRIVATE_KEY" >"$source/portal.pem"
+        echo created
+      done
+      printf '%s' "$FAKE_PUBLIC_KEY"
+    elif [[ " $* " == *" rand -hex 32 "* ]]; then
       if [[ -n ${FAKE_OPENSSL_FAILS-} ]]; then
         echo "docker: Error response from daemon: 지어낸 실패" >&2
         exit 125
@@ -185,6 +223,10 @@ case "$1" in
       n=0
       [[ ! -f $FAKE_DOCKER_LOG.count ]] || read -r n <"$FAKE_DOCKER_LOG.count"
       echo $((n + 1)) >"$FAKE_DOCKER_LOG.count"
+      if [[ $((n + 1)) == "${FAKE_OPENSSL_FAILS_AT-}" ]]; then
+        echo "docker: Error response from daemon: 지어낸 실패" >&2
+        exit 125
+      fi
       printf 'c0ffee%058x\n' $((n + 1))
     elif [[ -n ${FAKE_PLACE_FAILS-} ]]; then
       echo "docker: Error response from daemon: 지어낸 bind 실패" >&2
@@ -356,6 +398,8 @@ class Bundle:
         env["FAKE_DOCKER_LOG"] = log.as_posix()
         env["FAKE_STATE"] = self.state.as_posix()
         env["FAKE_INSPECT_FORMAT"] = INSPECT_FORMAT
+        env["FAKE_PUBLIC_KEY"] = PUBLIC_KEY
+        env["FAKE_PRIVATE_KEY"] = PRIVATE_KEY
         env.update(fake)
         process = subprocess.run(
             [_bash(), script, *args],
@@ -1269,7 +1313,20 @@ def test_인증서를_놓지_못하면_1_로_끝난다(fresh: Bundle) -> None:
 
     assert done.code == 1
     assert "인증서" in done.err
-    assert "bash manage.sh setup" in done.err
+    assert f"bash manage.sh setup --server-name {SERVER}" in done.err
+    assert "--tls-cert" in done.err
+
+
+def test_이름을_바꾸다_모델_폴더에서_실패하면_다시_칠_명령에_새_이름이_있다(
+    fresh: Bundle,
+) -> None:
+    _set_up(fresh)
+
+    done = fresh.run("setup", "--server-name", NEW_SERVER, FAKE_PLACE_FAILS="1")
+
+    assert done.code == 1
+    assert "models/embedding" in done.err
+    assert f"bash manage.sh setup --server-name {NEW_SERVER}" in done.err
 
 
 def test_openssl_이_실패하면_비밀번호를_적지_않고_1_로_끝난다(fresh: Bundle) -> None:
@@ -1589,3 +1646,603 @@ if os.name == "posix":
         assert done.code == 2, done.out + done.err
         assert not fresh.agent_os_env.exists()
         assert done.runs == []
+
+
+# --- 위젯 테스트 페이지의 키와 설정 파일 둘 ------------------------------------------------------
+
+ORIGIN = f"https://{SERVER}"
+NEW_SERVER = "new.example.com"
+NEW_ORIGIN = f"https://{NEW_SERVER}"
+
+
+def _sites(bundle: Bundle) -> Path:
+    return bundle.root / "agent-os" / "site" / "sites.toml"
+
+
+def _portal(bundle: Bundle) -> Path:
+    return bundle.root / "agent-os" / "portal" / "portal.toml"
+
+
+def _template(name: str) -> str:
+    return (STANDALONE / name).read_text(encoding="utf-8")
+
+
+def _filled_sites(origin: str = ORIGIN) -> str:
+    template = _template("site/sites.toml")
+    placeholder = "-----BEGIN PUBLIC KEY-----\n(공개 키로 바꾼다)\n-----END PUBLIC KEY-----\n"
+    for old, new in (
+        ('issuer = "https://www.example.com"', f'issuer = "{ORIGIN}"'),
+        ('allowed_origins = ["https://agent.example.com"]', f'allowed_origins = ["{origin}"]'),
+        ('agents = ["calc"]', 'agents = ["assistant"]'),
+        (placeholder, PUBLIC_KEY),
+    ):
+        assert template.count(old) == 1, old
+        template = template.replace(old, new)
+    return template
+
+
+def _filled_portal(origin: str = ORIGIN) -> str:
+    template = _template("portal/portal.toml")
+    old = 'public_origin = "https://agent.example.com"'
+    assert template.count(old) == 1
+    return template.replace(old, f'public_origin = "{origin}"')
+
+
+def _lines(path: Path, start: str) -> list[str]:
+    """`start` 로 시작하는 줄. 파일 전체를 견주면 실패 출력이 잘려 어디가 다른지 보이지 않는다."""
+    return [ln for ln in path.read_text(encoding="utf-8").splitlines() if ln.startswith(start)]
+
+
+def _edit(path: Path, old: str, new: str) -> None:
+    text = path.read_text(encoding="utf-8")
+    assert text.count(old) == 1, old
+    _write(path, text.replace(old, new))
+
+
+def _site_bytes(bundle: Bundle) -> list[tuple[bytes, int]]:
+    return [(path.read_bytes(), path.stat().st_ino) for path in (_sites(bundle), _portal(bundle))]
+
+
+def _key_calls(done: Done) -> list[Call]:
+    return [call for call in done.runs if any(m.endswith(",target=/keys") for m in _mounts(call))]
+
+
+def test_setup_은_사이트_파일과_위젯_테스트_페이지_설정을_틀에서_채운다(fresh: Bundle) -> None:
+    done = fresh.run(*_setup_args(fresh))
+
+    assert done.code == 0, done.out + done.err
+    assert _sites(fresh).read_text(encoding="utf-8") == _filled_sites()
+    assert _portal(fresh).read_text(encoding="utf-8") == _filled_portal()
+    assert "docker compose restart" not in done.out
+
+
+# 서버가 `serve --site-file` 에 쓰는 읽기다. 그 함수는 비공개라 자식 프로세스에서 부른다.
+_READ_SITES = """
+import sys
+from pathlib import Path
+
+from agent_os.main import _read_sites
+
+sites = _read_sites(Path(sys.argv[1]))
+if isinstance(sites, list):
+    sys.exit("\\n".join(sites))
+for site in sites.entries:
+    print(site.issuer, ",".join(site.allowed_origins), ",".join(sorted(site.agents)))
+    print(",".join(str(key.kid) for key in site.keys))
+"""
+
+
+def test_setup_이_쓴_사이트_파일을_서버가_받아들인다(fresh: Bundle) -> None:
+    fresh.run(*_setup_args(fresh))
+
+    done = subprocess.run(
+        [sys.executable, "-c", _READ_SITES, str(_sites(fresh))],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        env={**os.environ, "PYTHONUTF8": "1"},
+        timeout=60,
+        check=False,
+    )
+
+    assert done.returncode == 0, done.stderr
+    assert done.stdout == f"{ORIGIN} {ORIGIN} assistant\nportal-1\n"
+
+
+def test_setup_은_개인_키를_serve_이미지의_컨테이너에서_만들어_그룹_10001_에게_준다(
+    fresh: Bundle,
+) -> None:
+    done = fresh.run(*_setup_args(fresh))
+
+    (call,) = _key_calls(done)
+    root = fresh.root.as_posix()
+    assert _mounts(call) == [f'type=bind,"source={root}/agent-os/portal/keys",target=/keys']
+    assert call.args[:6] == ("run", "--rm", "--network", "none", "--user", "0:0")
+    assert IMAGE in call.args
+    script = call.args[call.args.index("-c") + 1]
+    assert "chown 0:10001" in script
+    assert "chmod 640" in script
+
+
+def test_개인_키의_글은_화면과_docker_의_인자와_사이트_파일에_없다(fresh: Bundle) -> None:
+    done = fresh.run(*_setup_args(fresh))
+
+    seen = done.out + done.err + "\n".join(" ".join(call.args) for call in done.calls)
+    assert done.code == 0, done.err
+    assert (fresh.root / "agent-os" / "portal" / "keys" / "portal.pem").exists()
+    assert "portal-private-secret" not in seen + _sites(fresh).read_text(encoding="utf-8")
+
+
+def test_키를_만들지_못하면_두_파일을_쓰지_않고_1_로_끝난다(fresh: Bundle) -> None:
+    done = fresh.run(*_setup_args(fresh), FAKE_KEY_FAILS="1")
+
+    assert done.code == 1
+    assert "portal.pem" in done.err
+    assert f"bash manage.sh setup --server-name {SERVER}" in done.err
+    assert _sites(fresh).read_text(encoding="utf-8") == _template("site/sites.toml")
+    assert _portal(fresh).read_text(encoding="utf-8") == _template("portal/portal.toml")
+
+
+@pytest.mark.parametrize(
+    ("file", "old", "new", "cell"),
+    [
+        (_sites, 'issuer = "https://www.example.com"\n', "", "issuer"),
+        (_sites, 'allowed_origins = ["https://agent.example.com"]\n', "", "allowed_origins"),
+        (_sites, 'agents = ["calc"]\n', "", "agents"),
+        (_sites, 'pem = """\n', 'other = """\n', "pem"),
+        (_sites, "[[sites]]\n", "[sites]\n", "[[sites]]"),
+        (_portal, 'public_origin = "https://agent.example.com"\n', "", "public_origin"),
+    ],
+)
+def test_틀에서_채울_칸을_찾지_못하면_두_파일_모두_쓰지_않고_1_로_끝난다(
+    fresh: Bundle,
+    file: Callable[[Bundle], Path],
+    old: str,
+    new: str,
+    cell: str,
+) -> None:
+    _edit(file(fresh), old, new)
+    before = _site_bytes(fresh)
+
+    done = fresh.run(*_setup_args(fresh))
+
+    assert done.code == 1, done.out + done.err
+    assert "칸을 찾지 못했습니다" in done.err
+    assert cell in done.err
+    assert _site_bytes(fresh) == before
+    assert _key_calls(done) == []
+
+
+@pytest.mark.parametrize(
+    ("name", "other"),
+    [("site/sites.toml", "portal/portal.toml"), ("portal/portal.toml", "site/sites.toml")],
+)
+def test_설정_파일이_하나_없으면_다른_설정_파일을_고치지_않고_1_로_끝난다(
+    fresh: Bundle, name: str, other: str
+) -> None:
+    (fresh.root / "agent-os" / name).unlink()
+
+    done = fresh.run(*_setup_args(fresh))
+
+    assert done.code == 1
+    assert name in done.err
+    assert (fresh.root / "agent-os" / other).read_text(encoding="utf-8") == _template(other)
+
+
+def test_처음_치기_전에_운영자가_고친_칸은_그대로_두고_나머지만_채운다(fresh: Bundle) -> None:
+    _edit(_sites(fresh), 'agents = ["calc"]', 'agents = ["mine"]  # 내 에이전트')
+    _edit(
+        _sites(fresh),
+        'issuer = "https://www.example.com"',
+        'issuer = "https://shop.example.org" # 발급자',
+    )
+
+    done = fresh.run(*_setup_args(fresh))
+
+    assert done.code == 0, done.err
+    expected = _filled_sites()
+    expected = expected.replace('agents = ["assistant"]', 'agents = ["mine"]  # 내 에이전트')
+    expected = expected.replace(
+        f'issuer = "{ORIGIN}"', 'issuer = "https://shop.example.org" # 발급자'
+    )
+    assert _lines(_sites(fresh), "issuer =") == ['issuer = "https://shop.example.org" # 발급자']
+    assert _sites(fresh).read_text(encoding="utf-8") == expected
+
+
+SECOND_SITE = f'''
+[[sites]]
+issuer = "https://second.example.org"
+audience = "agent-os"
+allowed_origins = [
+  "https://shop.example.org",  # 쇼핑몰
+  "{ORIGIN}",
+]
+agents = ["calc"]
+
+[[sites.public_keys]]
+pem = """
+-----BEGIN PUBLIC KEY-----
+(운영자의 다른 키)
+-----END PUBLIC KEY-----
+"""
+'''
+
+
+def test_다시_치면_운영자가_더한_사이트와_바꾼_칸은_그대로이고_파일을_다시_쓰지_않는다(
+    fresh: Bundle,
+) -> None:
+    _set_up(fresh)
+    edited = _sites(fresh).read_text(encoding="utf-8").replace('["assistant"]', '["mine"]')
+    _write(_sites(fresh), edited + SECOND_SITE)
+    before = _site_bytes(fresh)
+
+    done = fresh.run("setup")
+
+    assert done.code == 0, done.err
+    assert _site_bytes(fresh) == before
+    assert "docker compose restart" not in done.out
+    assert "public_origin" not in done.out
+    assert "allowed_origins" not in done.out
+
+
+def test_새_이름이_목록_앞에_미리_있으면_두_파일을_두고_주소가_다르다고_알린다(
+    fresh: Bundle,
+) -> None:
+    _set_up(fresh)
+    hosts = f"RAG_ALLOWED_HOSTS={NEW_SERVER},{SERVER},"
+    _edit(fresh.search_env, f"RAG_ALLOWED_HOSTS={SERVER},", hosts)
+    before = _site_bytes(fresh)
+
+    done = fresh.run("setup", "--server-name", NEW_SERVER)
+
+    assert done.code == 0, done.err
+    assert _site_bytes(fresh) == before
+    assert "public_origin" in done.out
+    assert ORIGIN in done.out
+    assert f'"{NEW_ORIGIN}"' in done.out
+
+
+def test_공개_주소가_어느_출처_목록에도_없으면_더하라고_알린다(fresh: Bundle) -> None:
+    listed = '["https://agent.example.com", "https://shop.example.org"]'
+    _edit(_sites(fresh), '["https://agent.example.com"]', listed)
+
+    done = fresh.run(*_setup_args(fresh))
+
+    assert done.code == 0, done.err
+    assert listed in _sites(fresh).read_text(encoding="utf-8")
+    assert "allowed_origins" in done.out
+    assert f'"{ORIGIN}"' in done.out
+
+
+def test_손으로_정한_주소가_출처_목록에_없으면_그_주소를_더하라고_하고_다시_띄우는_법을_알린다(
+    fresh: Bundle,
+) -> None:
+    _set_up(fresh)
+    front = "https://front.example.org"
+    _edit(_portal(fresh), f'"{ORIGIN}"', f'"{front}"')
+
+    done = fresh.run("setup")
+
+    assert done.code == 0, done.err
+    assert f"allowed_origins 어디에도 {front}" in done.out
+    assert "docker compose restart serve widget portal" in done.out
+
+
+def test_서버_이름을_바꾸면_공개_주소와_출처_목록의_옛_주소만_고치고_다시_띄우라고_알린다(
+    fresh: Bundle,
+) -> None:
+    _set_up(fresh)
+    _write(_sites(fresh), _sites(fresh).read_text(encoding="utf-8") + SECOND_SITE)
+    sites = _sites(fresh).read_text(encoding="utf-8")
+
+    done = fresh.run("setup", "--server-name", NEW_SERVER)
+
+    assert done.code == 0, done.err
+    assert _portal(fresh).read_text(encoding="utf-8") == _filled_portal(NEW_ORIGIN)
+    expected = sites.replace(f'["{ORIGIN}"]', f'["{NEW_ORIGIN}"]')
+    expected = expected.replace(f'  "{ORIGIN}",\n', f'  "{NEW_ORIGIN}",\n')
+    assert expected.count(NEW_ORIGIN) == 2
+    assert f'issuer = "{ORIGIN}"' in expected
+    listed = ['  "https://shop.example.org",  # 쇼핑몰', f'  "{NEW_ORIGIN}",']
+    assert _lines(_sites(fresh), '  "https') == listed
+    assert _sites(fresh).read_text(encoding="utf-8") == expected
+    # 윈도의 Git Bash 는 임시 폴더를 다른 이름으로 불러, 폴더의 끝만 본다.
+    lines = done.out.splitlines()
+    assert any(ln.startswith('  cd "') and ln.endswith('/agent-os"') for ln in lines)
+    assert "docker compose restart serve widget portal" in done.out
+
+
+def test_옛_주소가_출처_목록에_없으면_사이트_파일을_두고_더할_칸을_알린다(fresh: Bundle) -> None:
+    _set_up(fresh)
+    _edit(_sites(fresh), f'["{ORIGIN}"]', '["https://other.example.org"]')
+    before = _sites(fresh).read_bytes()
+
+    done = fresh.run("setup", "--server-name", NEW_SERVER)
+
+    assert done.code == 0, done.err
+    assert _portal(fresh).read_text(encoding="utf-8") == _filled_portal(NEW_ORIGIN)
+    assert _sites(fresh).read_bytes() == before
+    assert "agent-os/site/sites.toml" in done.out
+    assert "allowed_origins" in done.out
+    assert NEW_ORIGIN in done.out
+
+
+def test_새_주소를_이미_적은_출처_목록은_더하라고_하지_않는다(fresh: Bundle) -> None:
+    _set_up(fresh)
+    _edit(_sites(fresh), f'["{ORIGIN}"]', f'["{NEW_ORIGIN}"]')
+
+    done = fresh.run("setup", "--server-name", NEW_SERVER)
+
+    assert done.code == 0, done.err
+    assert "allowed_origins" not in done.out
+
+
+def test_서버_이름이_그대로면_손으로_고친_공개_주소를_두고_대문자로_줘도_같은_이름이다(
+    fresh: Bundle,
+) -> None:
+    _set_up(fresh)
+    _edit(_portal(fresh), f'"{ORIGIN}"', '"https://front.example.org"')
+    before = _site_bytes(fresh)
+
+    done = fresh.run("setup", "--server-name", SERVER.upper())
+
+    assert done.code == 0, done.err
+    assert _site_bytes(fresh) == before
+
+
+def test_CRLF_로_저장한_설정_파일은_줄_끝을_그대로_두고_채운다(fresh: Bundle) -> None:
+    for path in (_sites(fresh), _portal(fresh)):
+        path.write_bytes(path.read_bytes().replace(b"\n", b"\r\n"))
+
+    done = fresh.run(*_setup_args(fresh))
+
+    assert done.code == 0, done.err
+    assert _sites(fresh).read_bytes() == _filled_sites().replace("\n", "\r\n").encode("utf-8")
+    assert _portal(fresh).read_bytes() == _filled_portal().replace("\n", "\r\n").encode("utf-8")
+
+
+def test_끝에_화면과_위젯_테스트_페이지의_주소와_사이트_파일의_발급자를_찍는다(
+    fresh: Bundle,
+) -> None:
+    _edit(
+        _sites(fresh),
+        'issuer = "https://www.example.com"',
+        'issuer = "https://shop.example.org"',
+    )
+
+    done = fresh.run(*_setup_args(fresh))
+
+    assert done.code == 0, done.err
+    lines = [" ".join(line.split()) for line in done.out.splitlines()]
+    assert f"관리 화면(Agent OS) https://{SERVER}:8443/" in lines
+    assert f"위젯 관리 화면 https://{SERVER}:8444/" in lines
+    assert f"문서 검색 서버 관리자 https://{SERVER}:8445/" in lines
+    assert f"위젯 테스트 페이지 {ORIGIN}/" in lines
+    assert "https://shop.example.org" in done.out
+    assert "다음: bash manage.sh up" in done.out
+    assert "3-3" not in done.out
+
+
+def test_바꾼_포트는_바꾼_번호로_알린다(bundle: Bundle) -> None:
+    _write(
+        bundle.agent_os_env,
+        AGENT_OS_ENV + "AGENT_OS_ADMIN_PORT=18443\nAGENT_OS_WIDGET_ADMIN_PORT=18444\n",
+    )
+    _write(bundle.search_env, SEARCH_ENV + "RAG_ENGINE_ADMIN_PORT=18445\n")
+    _place_certificates(bundle)
+
+    done = bundle.run("setup")
+
+    assert done.code == 0, done.err
+    for port in (18443, 18444, 18445):
+        assert f":{port}/" in done.out
+
+
+def test_인증서를_바꾼_뒤의_일이_실패해도_프록시를_다시_읽히는_명령을_알린다(fresh: Bundle) -> None:
+    _set_up(fresh)
+
+    done = fresh.run(*_setup_args(fresh), FAKE_KEY_FAILS="1")
+
+    assert done.code == 1
+    assert "nginx -c /etc/agent-os/proxy/nginx.conf -s reload" in done.out + done.err
+
+
+def test_목록에_대문자로_적힌_같은_이름이_있으면_다른_이름을_지우지_않는다(bundle: Bundle) -> None:
+    hosts = f"other.example.com,{SERVER.upper()},rag-engine"
+    _write(bundle.search_env, SEARCH_ENV.replace("server.example.com,rag-engine", hosts))
+    _place_certificates(bundle)
+
+    done = bundle.run("setup", "--server-name", SERVER)
+
+    assert done.code == 0, done.err
+    assert f"RAG_ALLOWED_HOSTS={hosts}" in bundle.search_env.read_text(encoding="utf-8")
+
+
+def test_목록_앞에_다른_이름이_있어도_같은_옵션으로_다시_치면_손으로_정한_주소를_둔다(
+    fresh: Bundle,
+) -> None:
+    _set_up(fresh)
+    _edit(
+        fresh.search_env, f"RAG_ALLOWED_HOSTS={SERVER},", f"RAG_ALLOWED_HOSTS=a.example,{SERVER},"
+    )
+    _edit(_portal(fresh), f'"{ORIGIN}"', '"https://front.example.org"')
+    before = _site_bytes(fresh)
+
+    done = fresh.run("setup", "--server-name", SERVER)
+
+    assert done.code == 0, done.err
+    assert _site_bytes(fresh) == before
+
+
+def test_목록에_미리_더해_둔_새_이름으로_바꾸면_주소가_옛_이름을_따를_때_고친다(
+    fresh: Bundle,
+) -> None:
+    _set_up(fresh)
+    hosts = f"RAG_ALLOWED_HOSTS={SERVER},{NEW_SERVER},"
+    _edit(fresh.search_env, f"RAG_ALLOWED_HOSTS={SERVER},", hosts)
+
+    done = fresh.run("setup", "--server-name", NEW_SERVER)
+
+    assert done.code == 0, done.err
+    assert _portal(fresh).read_text(encoding="utf-8") == _filled_portal(NEW_ORIGIN)
+    assert f'allowed_origins = ["{NEW_ORIGIN}"]' in _sites(fresh).read_text(encoding="utf-8")
+
+
+def test_공개_주소를_손으로_먼저_고친_뒤_이름을_바꾸면_더할_출처를_알린다(fresh: Bundle) -> None:
+    _set_up(fresh)
+    _edit(_portal(fresh), f'"{ORIGIN}"', f'"{NEW_ORIGIN}"')
+
+    done = fresh.run("setup", "--server-name", NEW_SERVER)
+
+    assert done.code == 0, done.err
+    assert "allowed_origins" in done.out
+    assert NEW_ORIGIN in done.out
+
+
+def test_문서_검색_서버의_비밀을_만들지_못하면_설정_파일_둘을_쓰기_전에_끝난다(
+    fresh: Bundle,
+) -> None:
+    done = fresh.run(*_setup_args(fresh), FAKE_OPENSSL_FAILS_AT="3")
+
+    assert done.code == 1
+    assert _lines(_sites(fresh), "issuer =") == ['issuer = "https://www.example.com"']
+    assert _sites(fresh).read_text(encoding="utf-8") == _template("site/sites.toml")
+    assert _portal(fresh).read_text(encoding="utf-8") == _template("portal/portal.toml")
+
+
+def test_개인_키를_새로_만들면_알리고_이미_채운_공개_키_칸은_바꿀_값을_알린다(
+    fresh: Bundle,
+) -> None:
+    first = fresh.run(*_setup_args(fresh))
+    _place_certificates(fresh)
+    (fresh.root / "agent-os" / "portal" / "keys" / "portal.pem").unlink()
+    before = _site_bytes(fresh)
+
+    done = fresh.run("setup")
+
+    assert "위젯 테스트 페이지의 개인 키" in first.out
+    assert done.code == 0, done.err
+    assert "위젯 테스트 페이지의 개인 키" in done.out
+    assert PUBLIC_KEY.strip() in done.out
+    assert "docker compose restart serve widget portal" in done.out
+    assert _site_bytes(fresh) == before
+
+
+def test_띄어_쓴_머리의_뒤_사이트는_첫_블록이_아니다(fresh: Bundle) -> None:
+    second = SECOND_SITE.replace("[[sites]]", "[[ sites ]]")
+    _write(_sites(fresh), _sites(fresh).read_text(encoding="utf-8") + second)
+
+    done = fresh.run(*_setup_args(fresh))
+
+    assert done.code == 0, done.err
+    assert _lines(_sites(fresh), "agents =") == ['agents = ["assistant"]', 'agents = ["calc"]']
+    assert _sites(fresh).read_text(encoding="utf-8") == _filled_sites() + second
+
+
+# --- 컨테이너 안에서 도는 글 -----------------------------------------------------------------
+
+
+def _run_script(tmp_path: Path, script: str) -> subprocess.CompletedProcess[str]:
+    """컨테이너 안에서 돌 글을 임시 폴더에서 돌린다. 주인 바꾸기(chown)는 root 가 아니면 할 수 없어
+    아무것도 안 하는 것으로 가린다."""
+    stubs = tmp_path / "stubs"
+    _write(stubs / "chown", "#!/usr/bin/env bash\nexit 0\n")
+    (stubs / "chown").chmod(0o755)
+    env = dict(os.environ)
+    env["PATH"] = str(stubs) + os.pathsep + env["PATH"]
+    return subprocess.run(
+        [_bash(), "-c", script],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        env=env,
+        timeout=60,
+        check=False,
+    )
+
+
+def test_개인_키는_없을_때만_만들고_있으면_같은_공개_키를_낸다(
+    fresh: Bundle, tmp_path: Path
+) -> None:
+    done = fresh.run(*_setup_args(fresh))
+    (call,) = _key_calls(done)
+    script = call.args[call.args.index("-c") + 1]
+    keys = tmp_path / "keys"
+    keys.mkdir()
+    local = script.replace("/keys/", f"{keys.as_posix()}/")
+    assert local != script
+
+    first = _run_script(tmp_path, local)
+    made = (keys / "portal.pem").read_bytes()
+    second = _run_script(tmp_path, local)
+
+    assert first.returncode == 0, first.stderr
+    assert second.returncode == 0, second.stderr
+    heads = [ran.stdout.splitlines()[0] for ran in (first, second)]
+    assert heads == ["created", "-----BEGIN PUBLIC KEY-----"]
+    assert first.stdout == "created\n" + second.stdout
+    assert second.stdout.startswith("-----BEGIN PUBLIC KEY-----\n")
+    assert (keys / "portal.pem").read_bytes() == made
+    assert sorted(path.name for path in keys.iterdir()) == ["portal.pem"]
+    assert b"BEGIN PRIVATE KEY" in made
+    assert "PRIVATE" not in first.stdout + first.stderr
+    if os.name == "posix":
+        assert stat.S_IMODE((keys / "portal.pem").stat().st_mode) == 0o640
+
+
+def _certificate() -> tuple[str, str]:
+    """자체 서명 인증서와 그 키의 PEM."""
+    key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, SERVER)])
+    now = datetime.datetime.now(tz=datetime.UTC)
+    certificate = (
+        x509.CertificateBuilder()
+        .subject_name(name)
+        .issuer_name(name)
+        .public_key(key.public_key())
+        .serial_number(x509.random_serial_number())
+        .not_valid_before(now)
+        .not_valid_after(now + datetime.timedelta(days=1))
+        .sign(key, hashes.SHA256())
+    )
+    pem = certificate.public_bytes(serialization.Encoding.PEM).decode("ascii")
+    private = key.private_bytes(
+        serialization.Encoding.PEM,
+        serialization.PrivateFormat.PKCS8,
+        serialization.NoEncryption(),
+    ).decode("ascii")
+    return pem, private
+
+
+@pytest.mark.parametrize(
+    "tail",
+    [
+        "-----BEGIN CERTIFICATE-----\nnot base64 !!!\n-----END CERTIFICATE-----\n",
+        "-----BEGIN CERTIFICATE-----\nAAAA\n-----END CERTIFICATE-----\n",
+        "-----BEGIN CERTIFICATE-----\nMIIC\n",
+    ],
+    ids=["base64 아님", "DER 아님", "끝 줄 없음"],
+)
+def test_둘째_인증서_블록이_깨졌으면_아무것도_놓지_않는다(
+    fresh: Bundle, tmp_path: Path, tail: str
+) -> None:
+    done = fresh.run(*_setup_args(fresh))
+    (call,) = _placing(done)
+    script = call.args[call.args.index("-c") + 1]
+    certificate, private = _certificate()
+
+    # 같은 인증서를 둘 이어 붙인 것(대조)은 놓이고, 둘째가 깨진 것은 놓이지 않는다.
+    for number, chain in enumerate((certificate + certificate, certificate + tail)):
+        work = tmp_path / str(number)
+        _write(work / "in" / "cert", chain)
+        _write(work / "in" / "key", private)
+        for side in ("agent-os", "rag-engine"):
+            (work / "out" / side).mkdir(parents=True)
+        local = script.replace("/in/", f"{work.as_posix()}/in/")
+        ran = _run_script(work, local.replace("/out/", f"{work.as_posix()}/out/"))
+
+        placed = sorted(path.name for path in (work / "out" / "agent-os").iterdir())
+        assert ran.returncode == number, f"종료 {ran.returncode}, 사슬 {number}\n{ran.stderr}"
+        assert ("읽지 못하는 인증서가 있습니다" in ran.stderr) == bool(number), ran.stderr
+        assert placed == ([] if number else ["fullchain.pem", "privkey.pem"]), ran.stderr
