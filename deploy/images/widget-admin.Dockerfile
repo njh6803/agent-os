@@ -87,6 +87,10 @@ ARG SOURCE
 LABEL org.opencontainers.image.version="${APP_VERSION}" \
       org.opencontainers.image.revision="${REVISION}" \
       org.opencontainers.image.source="${SOURCE}"
+# 라이선스 글(pilot-release 명세 "이미지에 든 오픈소스의 라이선스 글"). 제품의 LICENSE 와, 이 이미지에 든 패키지 가운데
+# 패키지 폴더에 글이 없는 남의 것의 글이다. 빌드 맥락(저장소 맨 위)에서 경로를 하나씩 적어 복사한다. 표는
+# deploy/images/third-party/README.md 이다.
+COPY LICENSE /usr/share/licenses/agent-os/LICENSE
 USER 10001:10001
 EXPOSE 8100
 ENTRYPOINT ["/usr/bin/tini", "--"]
