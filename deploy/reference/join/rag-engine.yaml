@@ -1,0 +1,15 @@
+# rag-engine/compose.yaml 위에 얹는 파일이다. rag-engine 폴더의 .env 가 COMPOSE_FILE 에 적어 싣는다.
+# server 만 잇는 네트워크에도 붙이고, 그 안에서 rag-engine 이라는 이름으로 보이게 한다. Agent OS 의
+# 연결 플러그인 doc-search 가 http://rag-engine:8000/mcp 를 부른다. default 를 빼면 자기 데이터베이스를 잃는다.
+services:
+  server:
+    networks:
+      default:
+      doc-search:
+        aliases: [rag-engine]
+
+networks:
+  doc-search:
+    # 관리 명령(manage.sh)이 만들어 두는 네트워크다.
+    name: agent-os-doc-search
+    external: true

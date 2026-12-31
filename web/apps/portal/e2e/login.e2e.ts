@@ -2,9 +2,9 @@
 // 들르는 페이지를 거쳐 가짜 로그인 서버(`testing/fake-idp.ts`)의 로그인 화면에 닿고, 로그인을 마치면 창이 닫히고 위젯에 이름이
 // 서는 것과, 갈 수 없거나 거절될 때의 창과 위젯, 로그인 모드 사이트와 항목을 함께 쓰는 사이트들의 로그인을 실제 브라우저로
 // 본다(티켓 06). 로그인 시간이 끝난 뒤의 만료 알림과 "다시 로그인"과 "로그인 없이 계속"도 본다(티켓 07). 로그인 서버에서도
-// 함께 로그아웃하는 길도 본다(티켓 08).
+// 함께 로그아웃하는 길도 본다(티켓 08). 익명으로 나눈 대화가 로그인한 뒤에도 남아 이어지는 것은 step-up-login 티켓 09 다.
 
-import { startedRuns } from "@agent-os/e2e-stack";
+import { startedRuns, type StartedRun } from "@agent-os/e2e-stack";
 import type { APIRequestContext, BrowserContext, Locator, Page } from "@playwright/test";
 import {
   COOP_COOKIE,
@@ -40,12 +40,20 @@ const OPEN_LOGIN = "위젯 테스트 페이지의 로그인 열기";
 /** 식별자 주장이 없는 계정의 거절 문장(`server/handler.ts` 의 `subject-missing`). */
 const NO_SUBJECT = "로그인 서버가 이 계정의 식별자를 알려 주지 않아 로그인할 수 없습니다.";
 
-function siteWithButton(server: string, assurance: E2eSite["assurance"]): E2eSite {
-  const found = SITES.find((site) => site.loginButton === server && site.assurance === assurance);
+/** 조건에 맞는 첫 사이트. 없으면 `missing` 으로 실패한다. */
+function siteWhere(matches: (site: E2eSite) => boolean, missing: string): E2eSite {
+  const found = SITES.find(matches);
   if (found === undefined) {
-    throw new Error(`로그인 단추가 ${server} 를 여는 ${assurance} 사이트가 없다`);
+    throw new Error(missing);
   }
   return found;
+}
+
+function siteWithButton(server: string, assurance: E2eSite["assurance"]): E2eSite {
+  return siteWhere(
+    (site) => site.loginButton === server && site.assurance === assurance,
+    `로그인 단추가 ${server} 를 여는 ${assurance} 사이트가 없다`,
+  );
 }
 
 const EITHER = siteWithButton(LOGIN_SERVER, "both");
@@ -59,6 +67,8 @@ const TOGETHER = siteWithButton(TOGETHER_SERVER, "login");
 const [FIRST] = SITES;
 /** 로그인 상태가 ID 토큰의 만료에 끝나는 둘 다 사이트. */
 const SHORT = siteWithButton(ID_TOKEN_SERVER, "both");
+/** 픽스처 에이전트 `recall` 을 여는 둘 다 사이트. 답이 앞선 교환의 수를 말한다. */
+const RECALL = siteWhere((site) => site.agent === "recall", "recall 에이전트를 여는 사이트가 없다");
 
 /**
  * 만료를 보는 사례의 ID 토큰 수명(초). 위젯이 받은 토큰을 다시 쓰는 110초보다 훨씬 짧다. 그래서 토큰의 만료 시각을 로그인이
@@ -276,11 +286,33 @@ async function ask(page: Page, request: string): Promise<void> {
   await expect(echoed(page, request)).toBeVisible();
 }
 
-/** 그 질문을 연 실행의 주체. 실행이 하나가 아니면 실패한다. */
-function principalOf(request: string): string {
+/** 그 질문을 연 실행. 실행이 하나가 아니면 실패한다. */
+function runOf(request: string): StartedRun {
   const runs = startedRuns(traces()).filter((run) => run.request === request);
   expect(runs).toHaveLength(1);
-  return runs[0]?.principal ?? "";
+  const [run] = runs;
+  if (run === undefined) {
+    throw new Error(`${request} 를 연 실행이 없다`);
+  }
+  return run;
+}
+
+/** 그 질문을 연 실행의 주체. */
+function principalOf(request: string): string {
+  return runOf(request).principal;
+}
+
+/** `recall` 에이전트의 답. 앞선 교환의 수와 질문의 글자 수를 말한다. */
+function recalled(page: Page, exchanges: number, request: string): Locator {
+  return page.getByText(`출력: exchanges:${String(exchanges)} chars:${String(request.length)}`, {
+    exact: true,
+  });
+}
+
+/** `recall` 사이트에서 질문하고, 앞선 교환 `exchanges` 개를 안다는 답이 설 때까지 기다린다. */
+async function askRecall(page: Page, request: string, exchanges: number): Promise<void> {
+  await send(page, request);
+  await expect(recalled(page, exchanges, request)).toBeVisible();
 }
 
 /** 그 사이트의 익명 주체의 꼴. */
@@ -306,23 +338,29 @@ test("이름도 계정 이름도 없는 계정은 위젯에 로그인됨이 선�
   await expect(loginLine(page)).toContainText("로그인됨");
 });
 
-test("둘 다 사이트에서 익명으로 질문한 뒤 로그인하면 앞의 대화가 사라지고 이름이 서며 질문은 그 식별자로 기록된다", async ({
+test("둘 다 사이트에서 익명으로 질문한 뒤 로그인하면 앞의 대화가 남고 이름이 서며 새 질문의 답이 앞의 대화를 안다", async ({
   page,
   context,
 }) => {
   await useAccount(context, { sub: "traced", employee_id: "E-2001", name: "이세나" });
-  await acknowledge(page, EITHER);
-  await ask(page, "before-login");
+  await acknowledge(page, RECALL);
+  await askRecall(page, "before-login", 0);
 
   await logIn(page);
 
   await expect(loginLine(page)).toContainText("이세나");
-  await expect(echoed(page, "before-login")).toHaveCount(0);
+  await expect(recalled(page, 0, "before-login")).toBeVisible();
+  // 위쪽 줄의 단추로 한 로그인이라 걸린 질문이 없다. 다시 보냈다는 한 줄이 서지 않는다.
+  await expect(page.getByText("로그인한 뒤 질문을 다시 보냈습니다")).toHaveCount(0);
 
-  await ask(page, "after-the-login");
+  await askRecall(page, "after-the-login", 1);
 
-  expect(principalOf("after-the-login")).toBe(`${EITHER.issuer}|E-2001`);
-  expect(principalOf("before-login")).toMatch(anonymousPrincipal());
+  const before = runOf("before-login");
+  const after = runOf("after-the-login");
+  expect(before.principal).toMatch(anonymousPrincipal(RECALL));
+  expect(after.principal).toBe(`${RECALL.issuer}|E-2001`);
+  expect(after.previousRun).toBe(before.runId);
+  expect(after.takenOverPrincipal).toBe(before.principal);
 });
 
 test("둘 다 사이트에서 로그아웃하면 이름과 대화가 사라지고 다시 로그인하지 않고 익명으로 질문한다", async ({

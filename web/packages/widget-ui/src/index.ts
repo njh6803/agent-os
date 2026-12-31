@@ -27,6 +27,7 @@ export {
   type Decision,
   type DecisionNotice,
   type Exchange,
+  type Wire,
 } from "./lib/conversation";
 export {
   DEFAULT_EXAMPLE_STYLE,
@@ -48,8 +49,9 @@ export { judgeLogout, LOGOUT_TIMEOUT_MS, requestLogout, type LogoutAlert } from 
 export { WATCH_MS, type NewWindow } from "./lib/newWindow";
 export { noticeGateProblem } from "./lib/notice";
 export {
-  forgetLoggedOut,
   meet,
+  judgeOthers,
+  takenOverSaved,
   tokenIdentity,
   type ConversationChange,
   type Identity,
@@ -67,6 +69,7 @@ export {
   sessionStore,
   snapshotOf,
   storageKey,
+  textOf,
   withConversationsSetAside,
   type Bundle,
   type Owner,

@@ -1468,18 +1468,50 @@ test.each([
   expect(cookieLinesOf(response)).toEqual([]);
 });
 
-test("로그인한 사람의 토큰은 그 사람의 식별자를 주체로 다섯 주장만 담고 서명이 맞는다", async () => {
-  const response = await call("POST", "/portal/sites/wide/token", {
-    cookies: [loggedIn(), anon(ID)],
-  });
+/** 이 브라우저(익명 식별자 쿠키 `ID`)의 익명 주체의 `sub`. 시험이 쿠키 값에서 스스로 계산한다. */
+const ANONYMOUS_OF_ID = `anon-${createHash("sha256").update(ID, "utf8").digest("hex").slice(0, 32)}`;
 
-  expect(claimsOf(response)).toEqual({
-    iss: "https://wide.example",
-    sub: SUBJECT,
-    aud: "wide-aud",
-    iat: NOW_SECONDS,
-    exp: NOW_SECONDS + 120,
-  });
+// step-up-login 명세 "위젯 테스트 페이지의 토큰"의 표 네 줄. 주장 전체를 견줘 표 밖의 것이 없는지도 본다.
+test.each([
+  {
+    title: "익명 사이트의 익명 주체에는 새 주장이 없다",
+    site: "demo",
+    cookies: (): Cookie[] => [anon(ID)],
+    claims: { iss: "https://demo.example", sub: ANONYMOUS_OF_ID, aud: "agent-os" },
+  },
+  {
+    title: "둘 다 사이트의 익명 주체에는 새 주장이 없다",
+    site: "wide",
+    cookies: (): Cookie[] => [anon(ID)],
+    claims: { iss: "https://wide.example", sub: ANONYMOUS_OF_ID, aud: "wide-aud" },
+  },
+  {
+    title: "둘 다 사이트의 로그인 주체에는 login_verified 와 이 브라우저의 익명 주체를 적는다",
+    site: "wide",
+    cookies: (): Cookie[] => [loggedIn(), anon(ID)],
+    claims: {
+      iss: "https://wide.example",
+      sub: SUBJECT,
+      aud: "wide-aud",
+      login_verified: true,
+      anonymous_sub: ANONYMOUS_OF_ID,
+    },
+  },
+  {
+    title: "로그인만 받는 사이트의 로그인 주체에는 login_verified 만 적는다",
+    site: "gate",
+    cookies: (): Cookie[] => [loggedIn(), anon(ID)],
+    claims: {
+      iss: "https://gate.example",
+      sub: SUBJECT,
+      aud: "agent-os",
+      login_verified: true,
+    },
+  },
+])("$title", async ({ site, cookies, claims }) => {
+  const response = await call("POST", `/portal/sites/${site}/token`, { cookies: cookies() });
+
+  expect(claimsOf(response)).toEqual({ ...claims, iat: NOW_SECONDS, exp: NOW_SECONDS + 120 });
 });
 
 test("로그인한 사람의 토큰은 로그인 상태가 120초보다 먼저 끝나면 그 시각에 끝난다", async () => {

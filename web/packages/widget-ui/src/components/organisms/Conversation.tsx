@@ -224,6 +224,7 @@ function ExchangeTail({
         {outcome === null ? null : (
           <FailureAlert
             outcome={outcome}
+            login={exchange.login}
             onRetry={
               exchange.request === ""
                 ? null

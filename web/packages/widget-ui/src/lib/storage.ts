@@ -262,6 +262,18 @@ export function sessionStore(): Storage | null {
   }
 }
 
+/** 저장한 글자 그대로. 저장이 없으면 null, 저장소에 닿지 못하면 undefined 다. */
+export function textOf(storage: Storage | null, key: string): string | null | undefined {
+  if (storage === null) {
+    return undefined;
+  }
+  try {
+    return storage.getItem(key);
+  } catch {
+    return undefined;
+  }
+}
+
 export type Loaded =
   /** 저장이 없다. 새 탭이거나 저장소에 닿지 못한다. */
   | { readonly kind: "none" }
