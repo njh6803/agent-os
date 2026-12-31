@@ -35,7 +35,8 @@
 
 ## 검사
 
-- 첫 커밋 시도: `web-verify`가 `CreateAccountDialog.stories.tsx`에서 브라우저 연결이 끊겨 빨갰다(시험 5798개 통과, 시험 파일 4개가 끝까지 돌지 못했다). 그 파일만 돌리면 통과했다. pytest와 나머지 검사는 통과했다. 전체 검사를 함께 띄운 부하 때문으로 어림한다(재지 않았다).
+- 코드 커밋 `de658951`이 pre-commit 전체(pytest, web 검사, pyright, 경계 포함)를 지났다(커밋 명령의 종료 코드 0).
+- 그 앞의 첫 커밋 시도: `web-verify`가 `CreateAccountDialog.stories.tsx`에서 브라우저 연결이 끊겨 빨갰다(시험 5798개 통과, 시험 파일 4개가 끝까지 돌지 못했다). 그 파일만 돌리면 통과했다. pytest와 나머지 검사는 통과했다. 전체 검사를 함께 띄운 부하 때문으로 어림한다(재지 않았다).
 - 리뷰 반영 뒤 `pnpm -C web lint`, `typecheck` 통과, `vitest run apps/admin` 1190개 통과.
 - 변이 `evaluation_result_mutations.toml` 13개, `evals_home_mutations.toml` 8개가 모두 기대대로였다(뒤의 것은 `retryWork`를 옮겨 원문 하나를 고쳤다).
 - 관리 화면 e2e: 앞의 전체 실행 21개 통과와 `evals.e2e.ts` 1개 실패(행 고르기 잘못) 뒤 고쳐 통과, 리뷰 반영 뒤 `evals.e2e.ts`를 다시 돌려 통과.
@@ -44,3 +45,17 @@
 ## 디자인 시스템 확인
 
 `/sync-design-system 확인`: `clean`, 결정은 `continue`. `read_file`이 거절해(다른 조직 소유) `read_shared_artifact`로 읽었고, 받은 파일 19개를 세션 기록에서 뽑아 크기를 도구가 알려 준 값과 맞췄다. 결과에 기록 파일(156KB)과 글꼴 목록이 그대로 실려 컨텍스트가 크게 늘었다.
+
+## 인계 (`커밋 뒤`, 2026-12-31)
+
+세션 컨텍스트가 인계 문턱을 넘어 새 세션에 넘긴다. 이 세션의 제목은 `feature/20-result-summary-and-conditions-tabs`였다. **병합은 사용자에게 먼저 묻는다.**
+
+- 이 세션에서 사용자가 직접 친 말은 없다. 사용자가 답하지 않은 질문도 없다. 이 세션은 사용자의 PC에 붙어 있지 않았고, 새 세션이 이어 쓸 스크래치패드 파일은 없다.
+- 남은 단계:
+  1. `origin/dev`를 합친다(이 커밋 때 4커밋 뒤처졌다. #871, #872, #873, #877). 합친 뒤 검증 명령과 `tools/sibling_overlap.py`를 지난다. PR #878이 `.scratch/answer-eval/probes/README.md`를 함께 고친다(그 도구의 출력).
+  2. 티켓 20의 수용 기준을 확인해 체크하고 `Status: done`으로 바꾼 뒤 `uv run python tools/plan_table.py`를 돌려 `.scratch/plan.md`와 함께 커밋한다. answer-eval에 열린 티켓이 남아 `**끝:**` 줄은 적지 않는다. 올릴 때 손댈 것은 없어 PR 제목에 느낌표를 붙이지 않는다.
+  3. 일지의 "다음"과 회고, 푸시, dev로 가는 PR(PR 직전 리뷰 포함), 봇 회차.
+  4. 병합 전에 사용자에게 묻는다. 끝나거나 막히면 이 일을 연 세션 `session_01HXNnb4JxVWNTa2QYcPeaBz`에 짧은 메시지 하나를 보낸다.
+- PR 본문과 병합을 물을 때 알릴 것: 다시 돌리기의 수를 단추 옆에 적었다(명세를 함께 고쳤다). 지시문 설명의 그린 글을 바꿨다. 머리의 ⋯(삭제) 메뉴는 맡은 티켓이 없어 넣지 않았다. 그린 화면의 "평가 세트 생성" 단추를 맡은 티켓도 여전히 없다(티켓 16의 일지). 바뀐 사진을 적는다.
+- 회고에 넣을 사건: 디자인 시스템 확인의 읽기 결과(기록 파일 156KB와 글꼴 목록)가 그대로 실려 컨텍스트가 크게 늘었다. 배경 명령 끝에 `tail`을 붙여 실패한 커밋이 종료 코드 0으로 보였다. 큰 heredoc과 `cd`와 맨 `python`은 훅이 막았다.
+- 다른 세션("클라우드 세션 중재")의 안내를 넘긴다: 위 원문의 `pilot-release` 01과 대기열 `run-checks-out-of-memory-with-parallel-sessions`는 열지 않는다. 두 PR이 dev에 병합되면 끝난다.
