@@ -125,9 +125,16 @@ class _Notices(TypedDict):
     settings_changed: bool
 
 
+class _RowAccuracy(TypedDict):
+    correct: int
+    counted: int
+    unjudged: int
+
+
 class _Row(TypedDict):
     id: str
     version: int
+    accuracy: _RowAccuracy | None
 
 
 class _Comparison(TypedDict):
@@ -213,6 +220,10 @@ async def test_같은_세트의_평가_둘을_숫자와_항목으로_견준다(
     body = await _compare(client, base, other)
 
     assert (body["base"]["id"], body["other"]["id"]) == (base, other)
+    assert [body[side]["accuracy"] for side in ("base", "other")] == [
+        {"correct": 2, "counted": 2, "unjudged": 0},
+        {"correct": 1, "counted": 2, "unjudged": 0},
+    ]
     numbers = body["numbers"]
     accuracy = numbers["accuracy"]
     assert accuracy["base"] is not None and accuracy["other"] is not None
@@ -485,6 +496,7 @@ async def test_사람이_본_답의_수가_다르면_알린다(opened: tuple[Rig
     accuracy = body["numbers"]["accuracy"]["other"]
     assert accuracy is not None
     assert (accuracy["judged_by_model"], accuracy["judged_by_human"]) == (1, 1)
+    assert body["other"]["accuracy"] == {"correct": 2, "counted": 2, "unjudged": 0}
     # 사람의 판정으로 센 뒤의 값으로 항목의 바뀜을 가른다
     assert [one["change"] for one in body["items"]] == ["same", "same"]
 

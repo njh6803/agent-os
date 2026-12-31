@@ -773,8 +773,13 @@ def _positions(evaluations: Sequence[StoredEvaluation]) -> dict[UUID, int]:
 
 
 async def evaluation_rows(
-    work: EvaluationWork, evaluations: Sequence[StoredEvaluation], ahead: dict[UUID, int]
+    work: EvaluationWork,
+    evaluations: Sequence[StoredEvaluation],
+    ahead: dict[UUID, int],
+    *,
+    read: tuple[Sequence[StoredAttempt], HumanVerdicts] | None = None,
 ) -> list[EvaluationRow]:
+    """`read`는 부르는 쪽이 이미 읽은 시도와 사람의 판정이다. 주면 다시 읽지 않는다."""
     names: dict[UUID, str] = {}
     summaries: dict[tuple[UUID, int], VersionSummary] = {}
     for set_id in {one.set_id for one in evaluations}:
@@ -784,8 +789,10 @@ async def evaluation_rows(
         names[set_id] = found.name
         for summary in await work.list_versions(set_id):
             summaries[(set_id, summary.version)] = summary
-    attempts = await work.list_attempts([one.id for one in evaluations])
-    humans = by_run(await work.list_verdicts([one.id for one in evaluations]))
+    if read is None:
+        ids = [one.id for one in evaluations]
+        read = (await work.list_attempts(ids), by_run(await work.list_verdicts(ids)))
+    attempts, humans = read
     rows: list[EvaluationRow] = []
     for one in evaluations:
         results = results_by_slot([each for each in attempts if each.evaluation_id == one.id])

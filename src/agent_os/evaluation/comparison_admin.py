@@ -67,7 +67,8 @@ class ComparisonAdmin:
     async def compare(self, base_id: UUID, other_id: UUID) -> ComparisonView:
         async with self._store.snapshot() as work:
             base, other = await _both(work, base_id, other_id)
-            first, second = await evaluation_rows(work, [base.record, other.record], {})
+            read = ([*base.attempts, *other.attempts], {**base.humans, **other.humans})
+            first, second = await evaluation_rows(work, [base.record, other.record], {}, read=read)
         return ComparisonView(base=first, other=second, comparison=compare(base, other))
 
     async def report(

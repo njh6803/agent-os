@@ -115,6 +115,28 @@ old = '''    if len(results_by_slot(attempts)) < len(version.items) * (record.ro
 new = '''    if len(results_by_slot(attempts)) < 0:'''
 
 [[mutation]]
+name = "평가의 줄을 지을 때 넘기는 시도에 기준의 것만 담는다"
+tests = ["tests/test_evaluation_comparison_http.py", "-k", "숫자와_항목으로"]
+expect = "red"
+expect_output = ['''At index 1 diff: None != {''']
+
+[[mutation.edit]]
+file = "src/agent_os/evaluation/comparison_admin.py"
+old = '''            read = ([*base.attempts, *other.attempts], {**base.humans, **other.humans})'''
+new = '''            read = (list(base.attempts), {**base.humans, **other.humans})'''
+
+[[mutation]]
+name = "평가의 줄을 지을 때 넘기는 사람의 판정에 기준의 것만 담는다"
+tests = ["tests/test_evaluation_comparison_http.py", "-k", "사람이_본_답"]
+expect = "red"
+expect_output = ['''{'correct': 1} != {'correct': 2}''']
+
+[[mutation.edit]]
+file = "src/agent_os/evaluation/comparison_admin.py"
+old = '''            read = ([*base.attempts, *other.attempts], {**base.humans, **other.humans})'''
+new = '''            read = ([*base.attempts, *other.attempts], dict(base.humans))'''
+
+[[mutation]]
 name = "글을 고르지 않아도 견준 보고서에 싣는다"
 tests = ["tests/test_evaluation_comparison_http.py", "-k", "글을_빼면"]
 expect = "red"
