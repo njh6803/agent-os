@@ -57,6 +57,7 @@ from agent_os.evaluation.slots import (
     needs_rerun,
     remaining_slots,
     results_by_slot,
+    unanswered_count,
 )
 from agent_os.evaluation.store import (
     AttemptFailureCause,
@@ -427,7 +428,7 @@ class EvaluationAdmin:
             )
             await work.add_evaluation(evaluation)
             everything = await work.list_evaluations(None)
-            (row,) = await _rows(work, [evaluation], _positions(everything))
+            (row,) = await evaluation_rows(work, [evaluation], _positions(everything))
             return row
 
     def read_agent(self, name: str) -> EvaluationAgent:
@@ -612,8 +613,8 @@ class EvaluationAdmin:
             return EvaluationListing(
                 worker_running=self._worker_running(),
                 total=len(wanted),
-                active=tuple(await _rows(work, active, ahead)),
-                page=tuple(await _rows(work, rest[:limit], ahead)),
+                active=tuple(await evaluation_rows(work, active, ahead)),
+                page=tuple(await evaluation_rows(work, rest[:limit], ahead)),
             )
 
     async def read(self, evaluation_id: UUID) -> EvaluationDetail:
@@ -622,7 +623,7 @@ class EvaluationAdmin:
             record = next((one for one in everything if one.id == evaluation_id), None)
             if record is None:
                 raise EvaluationAbsent
-            (row,) = await _rows(work, [record], _positions(everything))
+            (row,) = await evaluation_rows(work, [record], _positions(everything))
             version = await version_of(work, record)
             attempts = await work.list_attempts([record.id])
             humans = by_run(await work.list_verdicts([record.id]))
@@ -752,7 +753,7 @@ async def _changed(
     if not await work.replace_evaluation(after, expected=before.state):
         raise EvaluationConflict(_RACED)
     everything = await work.list_evaluations(None)
-    (row,) = await _rows(work, [after], _positions(everything))
+    (row,) = await evaluation_rows(work, [after], _positions(everything))
     return row
 
 
@@ -772,9 +773,14 @@ def _positions(evaluations: Sequence[StoredEvaluation]) -> dict[UUID, int]:
     return {one.id: index for index, one in enumerate(in_run_order(evaluations))}
 
 
-async def _rows(
-    work: EvaluationWork, evaluations: Sequence[StoredEvaluation], ahead: dict[UUID, int]
+async def evaluation_rows(
+    work: EvaluationWork,
+    evaluations: Sequence[StoredEvaluation],
+    ahead: dict[UUID, int],
+    *,
+    read: tuple[Sequence[StoredAttempt], HumanVerdicts] | None = None,
 ) -> list[EvaluationRow]:
+    """`read`는 부르는 쪽이 이미 읽은 시도와 사람의 판정이다. 주면 다시 읽지 않는다."""
     names: dict[UUID, str] = {}
     summaries: dict[tuple[UUID, int], VersionSummary] = {}
     for set_id in {one.set_id for one in evaluations}:
@@ -784,8 +790,10 @@ async def _rows(
         names[set_id] = found.name
         for summary in await work.list_versions(set_id):
             summaries[(set_id, summary.version)] = summary
-    attempts = await work.list_attempts([one.id for one in evaluations])
-    humans = by_run(await work.list_verdicts([one.id for one in evaluations]))
+    if read is None:
+        ids = [one.id for one in evaluations]
+        read = (await work.list_attempts(ids), by_run(await work.list_verdicts(ids)))
+    attempts, humans = read
     rows: list[EvaluationRow] = []
     for one in evaluations:
         results = results_by_slot([each for each in attempts if each.evaluation_id == one.id])
@@ -814,7 +822,7 @@ async def _rows(
                 started_by=one.started_by,
                 slot_count=slot_count,
                 finished_count=len(results),
-                failed_count=sum(not result.answered for result in results.values()),
+                failed_count=unanswered_count(results.values()),
                 retry_runs=sum(map(needs_rerun, results.values())) if finished else 0,
                 judge_model=one.judge_model,
                 criterion_count=summary.criterion_count,

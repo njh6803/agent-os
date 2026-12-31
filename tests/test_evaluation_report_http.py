@@ -9,7 +9,6 @@ import asyncio
 import json
 import re
 from collections.abc import AsyncIterator, Generator
-from html.parser import HTMLParser
 from pathlib import Path
 from typing import TypedDict
 from uuid import UUID
@@ -37,6 +36,7 @@ from tests.evaluation_support import (
     verdict,
 )
 from tests.fake_doc_search import DocSearchFixture, serving
+from tests.report_pages import markdown_rows, outside_fences, page_of, unescaped
 from tools.database_for_tests import ScopedDatabase
 
 from agent_os.adapters.evaluation_traces import JsonlEvaluationTraces
@@ -207,73 +207,6 @@ async def _hostile(rig: Rig, client: AsyncClient) -> str:
     )
 
 
-class _Page(HTMLParser):
-    """HTML의 태그 이름과 속성 이름, 글, 표의 줄(칸의 글)을 모은다."""
-
-    def __init__(self) -> None:
-        super().__init__()
-        self.tags: set[str] = set()
-        self.attributes: set[str] = set()
-        self.rows: list[list[str]] = []
-        self.text = ""
-        self._cell: list[str] | None = None
-
-    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
-        self.tags.add(tag)
-        self.attributes.update(name for name, _ in attrs)
-        if tag == "tr":
-            self.rows.append([])
-        if tag in ("td", "th"):
-            self._cell = []
-
-    def handle_endtag(self, tag: str) -> None:
-        if tag in ("td", "th") and self._cell is not None:
-            self.rows[-1].append("".join(self._cell))
-            self._cell = None
-
-    def handle_data(self, data: str) -> None:
-        self.text += data
-        if self._cell is not None:
-            self._cell.append(data)
-
-
-def _page(text: str) -> _Page:
-    page = _Page()
-    page.feed(text)
-    page.close()
-    return page
-
-
-def _unescaped(markdown: str) -> str:
-    return re.sub(r"\\([!-/:-@\[-`{-~])", r"\1", markdown)
-
-
-def _markdown_rows(markdown: str) -> list[list[str]]:
-    """표의 줄마다 칸의 글. 이스케이프한 세로줄에서는 나누지 않고 구분 줄은 뺀다."""
-    rows = [
-        [_unescaped(cell.strip()) for cell in re.split(r"(?<!\\)\|", line)[1:-1]]
-        for line in markdown.splitlines()
-        if line.startswith("| ")
-    ]
-    return [row for row in rows if set(row) != {"---"}]
-
-
-def _outside_fences(markdown: str) -> str:
-    """답을 넣은 울타리 밖의 글."""
-    kept: list[str] = []
-    fence = ""
-    for line in markdown.split("\n"):
-        if fence:
-            if line == fence:
-                fence = ""
-        elif re.fullmatch(r"`{3,}", line):
-            fence = line
-        else:
-            kept.append(line)
-    assert not fence, "닫히지 않은 울타리"
-    return "\n".join(kept)
-
-
 async def test_세_형식의_숫자가_같다(opened: tuple[Rig, AsyncClient]) -> None:
     rig, client = opened
     evaluation = await _two_judged(rig, client)
@@ -286,8 +219,8 @@ async def test_세_형식의_숫자가_같다(opened: tuple[Rig, AsyncClient]) -
     assert html_file["file_name"].endswith(".html")
     assert markdown_file["media_type"] == "text/markdown"
     assert markdown_file["file_name"].endswith(".md")
-    rows = _page(html_file["text"]).rows
-    assert rows == _markdown_rows(markdown_file["text"])
+    rows = page_of(html_file["text"]).rows
+    assert rows == markdown_rows(markdown_file["text"])
     values = {row[0]: row[1] for row in rows if len(row) == 3}
     numbers = body["numbers"]
     assert numbers["accuracy"] == {"numerator": 1, "denominator": 2}
@@ -295,7 +228,7 @@ async def test_세_형식의_숫자가_같다(opened: tuple[Rig, AsyncClient]) -
     hit = numbers["search_hit"]
     assert values["검색 적중"].startswith(f"{hit['first'] + hit['later']} / {hit['denominator']}")
     assert values["토큰"] == f"{numbers['input_tokens'] + numbers['output_tokens']:,}"
-    seen = _page(html_file["text"]).text
+    seen = page_of(html_file["text"]).text
     assert f"판정 모델 {JUDGE_MODEL}의 판정이다" in seen
     assert "모델이 판정 2개, 사람이 본 것 0개, 판정 없음 0개" in seen
     assert "모델 서버와 도구 서버에 붙는 시간이 들어 있다" in seen
@@ -309,7 +242,7 @@ async def test_글을_빼면_질문과_답과_검색어가_어디에도_없다(
     rig, client = opened
     evaluation = await _two_judged(rig, client)
 
-    text = _unescaped((await _report(client, evaluation, report_format))["text"])
+    text = unescaped((await _report(client, evaluation, report_format))["text"])
 
     assert "leave-01" in text
     for hidden in (QUESTION, ANSWER, GIST, REASON, PARENTAL_QUERY, PARENTAL[0], "모르겠습니다"):
@@ -323,7 +256,7 @@ async def test_글을_실으면_질문과_답과_요지와_까닭이_실린다(
     rig, client = opened
     evaluation = await _two_judged(rig, client)
 
-    text = _unescaped((await _report(client, evaluation, report_format, texts=True))["text"])
+    text = unescaped((await _report(client, evaluation, report_format, texts=True))["text"])
 
     for shown in (QUESTION, ANSWER, GIST, REASON, PARENTAL[0]):
         assert shown in text
@@ -356,7 +289,7 @@ async def test_HTML에는_바깥에서_온_태그가_글자로만_남는다(
 
     for texts in (False, True):
         text = (await _report(client, evaluation, "html", texts=texts))["text"]
-        page = _page(text)
+        page = page_of(text)
         assert page.tags <= allowed
         assert page.attributes <= {"lang", "charset", "http-equiv", "content", "name"}
         assert HOSTILE_NAME in page.text
@@ -374,7 +307,7 @@ async def test_마크다운에서_그림과_링크와_태그가_글자로_남는
 
     text = (await _report(client, evaluation, "markdown", texts=True))["text"]
 
-    outside = _outside_fences(text)
+    outside = outside_fences(text)
     assert r"\!\[그림\]\(http\:\/\/evil\.test\/a\.png\)" in outside
     assert r"\<img src\=\"http\:\/\/evil\.test\/b\.png\"\>" in outside
     for alive in ("![", "](", "http://"):
@@ -414,10 +347,10 @@ async def test_중단된_평가는_비율_없이_멈춘_자리를_맨_위에_적
     assert body["items"][2]["rounds"][0]["status"] == "not_run"
     assert body["items"][2]["texts"]["request"] == QUESTION
     head = markdown.split("## ")[0]
-    assert "3개 가운데 2개에서 멈췄다" in _unescaped(head)
+    assert "3개 가운데 2개에서 멈췄다" in unescaped(head)
     assert "운영자가 중지했다" in head
     # 돌지 않은 자리까지 더해 판정 없음의 내역이 합과 맞는다
-    assert "판정 없음 1개(답 없음 0개, 판정하지 못함 0개, 아직 판정을 받지 않음 1개)" in _unescaped(
+    assert "판정 없음 1개(답 없음 0개, 판정하지 못함 0개, 아직 판정을 받지 않음 1개)" in unescaped(
         markdown
     )
     assert "%" not in markdown
@@ -479,7 +412,7 @@ async def test_도구_실패인_자리는_세지_않는다고_적고_여러_회�
 
         text = (await _report(client, evaluation, "html"))["text"]
 
-    page = _page(text)
+    page = page_of(text)
     (result,) = {row[3] for row in page.rows if len(row) == 6 and row[0] == "leave-01"}
     assert result == "답 있음, 도구 실패, 적중과 글귀 검사는 세지 않음"
     assert "검색 도구가 실패한 실행 2번은 적중과 글귀 검사에서 빼고 센다." in page.text
@@ -507,7 +440,7 @@ async def test_도구_실패만_다시_돌린_평가는_실패한_자리가_0개
 
         text = (await _report(client, evaluation, "html"))["text"]
 
-    page = _page(text)
+    page = page_of(text)
     assert "처음에 실패한 것은 없고 1번 다시 돌렸다." in page.text
     assert "처음에 0개" not in page.text
 
