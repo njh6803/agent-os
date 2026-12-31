@@ -1,11 +1,19 @@
 # step-up-login 티켓 09 의 변이 표. 명세 "위젯 테스트 페이지의 토큰"의 표에서 적지 않는 칸(익명 주체의 login_verified, 로그인만 받는
 # 사이트의 anonymous_sub)을 더 적게 바꿔 본다. 그 칸을 보는 시험은 구현 전에도 초록이라 빨강을 본 적이 없다.
+# 셋째 변이는 e2e 의 새 사례를 겨눈다. 그 사례는 막는 티켓 05 가 병합된 뒤에 처음 돌려서 빨강을 본 적이 없다.
 #   PYTHONUTF8=1 uv run python tools/mutate.py .scratch/step-up-login/probes/portal_token_mutations.toml [번호 ...]
+# e2e 러너의 변이는 테스트 데이터베이스(docker compose -f compose.test.yaml up -d --wait)와 Playwright 의 chromium 과 openssl 이
+# 있어야 돈다.
 
 [runner.portal]
 command = ["pnpm", "exec", "vitest", "run"]
 cwd = "web"
 judge = "vitest"
+
+[runner.e2e]
+command = ["pnpm", "exec", "playwright", "test", "--trace", "off", "login.e2e.ts"]
+cwd = "web/apps/portal"
+judge = "playwright"
 
 [[mutation]]
 name = "확인하지 않은 사람에게도 로그인 확인 표시를 적으면 익명 주체의 줄이 빨갛다"
@@ -30,3 +38,18 @@ expect_output = ['''+   "anonymous_sub": "anon-''']
 file = "web/apps/portal/server/handler.ts"
 old = '''verifiedLogin: site.assurance === "both" ? { anonymousSubject: anonymousSubject(id) } : {},'''
 new = '''verifiedLogin: { anonymousSubject: anonymousSubject(id) },'''
+
+# 표지는 앞의 답을 찾는 로케이터다. 로그인하기 전의 답을 기다리는 단언도 같은 로케이터를 쓰므로 표지만으로는 둘을 가르지
+# 못한다. 로그인하기 전의 길은 변이 없는 기준선이 초록인 것으로 가른다. 줄 번호는 시험을 고치면 밀려서 표지로 쓰지 않았다.
+[[mutation]]
+name = "둘 다 사이트의 로그인 주체에 익명 주체를 적지 않으면 로그인한 뒤 앞의 대화가 사라진다"
+runner = "e2e"
+tests = ["-g", "앞의 대화가 남고 이름이 서며"]
+expect = "red"
+timeout = 900
+expect_output = ["getByText('출력: exchanges:0 chars:12', { exact: true })"]
+
+[[mutation.edit]]
+file = "web/apps/portal/server/handler.ts"
+old = '''verifiedLogin: site.assurance === "both" ? { anonymousSubject: anonymousSubject(id) } : {},'''
+new = '''verifiedLogin: {},'''
