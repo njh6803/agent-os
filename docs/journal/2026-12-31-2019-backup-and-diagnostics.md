@@ -170,12 +170,12 @@ PR 전에 티켓 05(`#893`)가 병합돼 `origin/dev`(`38ecbde6`)에 rebase했�
 
 open-session을 부른다 2026-12-31T15:58:07Z
 
-인계 못함 PR 연 뒤: `tools/open_session.ps1`이 `fired=`와 `page=` 뒤에 "새 세션 화면의 입력창 묶음에서 폴더 경로를 찾지 못했다 … '환경:' 버튼이 6개다"로 멈춰 보내지 않았다(`stale=1`). 대기열 `open-session-env-button-not-found`의 8회차(버튼 4개)와 같은 모양이다. 같은 파일로 다시 돌리지 않았다. 제목을 `feature/09-backup-and-diagnostics`로 되돌리고 이 세션에서 봇 회차와 병합을 잇는다. 새 세션 화면에 지시문이 남아 있어 사용자에게 보내지 말고 지워 달라고 알렸다.
+인계 못함 PR 연 뒤: `tools/open_session.ps1`이 `fired=`와 `page=` 뒤에 폴더 경로를 찾지 못했다는 오류로 멈춰 보내지 않았다(`stale=1`). 덧붙은 까닭은 입력창 가까이의 '환경:' 버튼이 6개라 새 세션의 것을 가를 수 없다는 것이었다. 대기열 `open-session-env-button-not-found`의 8회차(버튼 4개)와 같은 모양이다. 같은 파일로 다시 돌리지 않았다. 제목을 `feature/09-backup-and-diagnostics`로 되돌리고 이 세션에서 봇 회차와 병합을 잇는다. 새 세션 화면에 지시문이 남아 있어 사용자에게 보내지 말고 지워 달라고 알렸다.
 
 ## 봇 회차
 
 - `claude-review`는 `7805b78b`에서 "지적 없음"이었다.
-- CodeRabbit은 `@coderabbitai review`에 무료 리뷰 한도("Next review available in 34 minutes")로 답해 리뷰가 없었다. 보안·버그·성능 축은 위 "PR 직전 리뷰"의 CLI 결과가 대신하고, PR 본문 체크리스트에 적혀 있다(`docs/constitution/operations.md` 리뷰 파이프라인).
+- CodeRabbit은 `@coderabbitai review`에 무료 리뷰 한도(다음 리뷰까지 34분)로 답해 리뷰가 없었다. 보안·버그·성능 축은 위 "PR 직전 리뷰"의 CLI 결과가 대신하고, PR 본문 체크리스트에 적혀 있다(`docs/constitution/operations.md` 리뷰 파이프라인).
 - `tools/wait_ci.py`가 `gh`의 60초 초과 세 번으로 종료 4로 끝났다. `gh pr checks`가 응답하는 것을 보고 다시 띄웠고, `7805b78b`의 검사는 모두 통과했다(`llm`은 건너뜀).
 - 반영할 지적이 없어 코드 고침은 없다.
 
