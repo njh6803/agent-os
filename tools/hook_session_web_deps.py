@@ -1,7 +1,7 @@
 """SessionStart 훅(startup|resume|clear|fork). 클라우드 세션이면 커밋 전 검사가 돌 준비를 한다.
 
-준비는 다섯이다. git 훅(pre-commit), 맞는 판의 Node, Docker 데몬, web 의존성, web 시험의 브라우저.
-파일 이름은 처음 하던 일(web 의존성)대로다. 등록과 훅 러너의 사례가 그 이름을 든다.
+준비는 여섯이다. git 훅(pre-commit), 맞는 판의 Node, Docker 데몬, web 의존성, web 시험의 브라우저,
+`origin/HEAD`. 파일 이름은 처음 하던 일(web 의존성)대로다. 등록과 훅 러너의 사례가 그 이름을 든다.
 
 **git 훅과 web 의존성.** 클라우드 세션의 VM 에는 `web/node_modules` 가 없어, web verify 와
 러너(tools/run_checks.py)를 돌리기 전에 `pnpm -C web install --frozen-lockfile` 을 손으로 쳐야
@@ -12,6 +12,15 @@
 읽음)는 설정 스크립트를 VM 을 갖추는 자리로, 프로젝트 설치를 SessionStart 훅의 자리로 가른다. 설정
 스크립트는 환경 캐시가 있으면 건너뛰고, 훅은 시작과 이어짐마다 돈다. 클라우드 세션에서만 깔려면
 `CLAUDE_CODE_REMOTE` 가 `true` 인지 보는 예를 같은 문서가 든다.
+
+**origin/HEAD**(harness cloud-session-sets-origin-head, 대기열
+cloud-session-clone-has-no-origin-head). 클라우드 세션의 클론에는 `origin/HEAD` 가 없었다(2026-12-31
+의 클라우드 컨테이너에서 `git symbolic-ref refs/remotes/origin/HEAD` 가 실패하는 것을 손으로 봤다).
+내장 `/security-review` 는 `git diff origin/HEAD...` 로 변경을 모아, 없으면 실패해 손으로
+`git remote set-head origin dev` 를 쳐야 했다. `origin/HEAD` 가 커밋을 가리키지 않을 때만 기준
+브랜치 `dev` 로 세우고, `origin/dev` 를 받은 적이 없는 클론이면 먼저 받는다(그 ref 가 없으면
+`set-head` 가 `Not a valid ref` 로 실패한다). 받지 못하면 `main` 으로 대신 세우지 않고 알린다.
+`main` 으로 세우면 보안 리뷰가 조용히 다른 범위를 본다.
 
 **Node, Docker, 브라우저**(harness cloud-session-runs-precommit, 2026-12-28 의 클라우드 컨테이너에서
 손으로 봤다). 셋 다 없으면 문서만 바꾼 커밋도 pre-commit 에서 막혔다.
@@ -36,17 +45,18 @@
 clear·fork 일 때만 돈다(`/clear` 와 fork 는 새 세션이라 `CLAUDE_ENV_FILE` 에 적은 줄이 이어지지
 않는다고 보고 다시 적는다. 재지 않은 어림이다. compact 는 같은 세션이라 뺐다). 그 위에서 단계마다
 프로젝트 루트의 파일을 본다(`plan`). `.pre-commit-config.yaml` 이
-있으면 git 훅, `web/package.json` 의 `engines.node` 가 있으면 Node, `compose.test.yaml` 이 있으면
-Docker, `web/pnpm-lock.yaml` 이 있으면 pnpm, `web/package.json` 이 playwright 를 쓰면 브라우저다.
-git 훅이 먼저다. 앞의 것이 빠진 커밋은 조용하고 뒤의 것이 빠진 검사는 시끄럽게 빨갛다. Node 는 pnpm
-앞에, 브라우저는 playwright 가 깔린 뒤에 온다. `uv run` 은 빈 `.venv` 를 먼저 맞춘다(등록의
-`--no-sync` 가 만든 빈 `.venv`, 일지 2026-10-07-10). 모든 단계는 훅 안의 시간 제한 하나를 나눠
-쓴다(`run_steps`). 루트는 `CLAUDE_PROJECT_DIR` 이 먼저다. 페이로드의 `cwd` 는 Claude 가 `cd` 하면
-따라 움직이고 `CLAUDE_PROJECT_DIR` 은 세션이 시작된 루트에 머문다(공식 hooks 문서). 이미 맞게 갖춰져
-있으면 곧 끝난다(시간은 `.claude/rules/tools.md`). 성공하면 아무것도 내지 않는다. 실패하거나 명령을
-찾지 못하거나 시간 안에 끝나지 않으면, 모델에게 `additionalContext` 로, 사용자에게 `systemMessage`
-로 손으로 칠 명령(있으면)과 함께 알리고 0 으로 끝난다. SessionStart 는 종료 코드로 세션을 막지
-못한다(공식 hooks 문서). 명령은 `shutil.which` 로 찾는다.
+있으면 git 훅, `.git` 이 있으면 origin/HEAD, `web/package.json` 의 `engines.node` 가 있으면 Node,
+`compose.test.yaml` 이 있으면 Docker, `web/pnpm-lock.yaml` 이 있으면 pnpm, `web/package.json` 이
+playwright 를 쓰면 브라우저다. git 훅이 먼저고 origin/HEAD 가 맨 뒤다(원격에서 받을 수 있어, 앞에
+두면 느리거나 멈춘 fetch 가 뒤 준비의 시간을 쓴다). 앞의 것이 빠진 커밋은 조용하고 뒤의 것이 빠진
+검사는 시끄럽게 빨갛다. Node 는 pnpm 앞에, 브라우저는 playwright 가 깔린 뒤에 온다. `uv run` 은 빈
+`.venv` 를 먼저 맞춘다(등록의 `--no-sync` 가 만든 빈 `.venv`, 일지 2026-10-07-10). 모든 단계는 훅
+안의 시간 제한 하나를 나눠 쓴다(`run_steps`). 루트는 `CLAUDE_PROJECT_DIR` 이 먼저다. 페이로드의
+`cwd` 는 Claude 가 `cd` 하면 따라 움직이고 `CLAUDE_PROJECT_DIR` 은 세션이 시작된 루트에 머문다(공식
+hooks 문서). 이미 맞게 갖춰져 있으면 곧 끝난다(시간은 `.claude/rules/tools.md`). 성공하면 아무것도
+내지 않는다. 실패하거나 명령을 찾지 못하거나 시간 안에 끝나지 않으면, 모델에게 `additionalContext`
+로, 사용자에게 `systemMessage` 로 손으로 칠 명령(있으면)과 함께 알리고 0 으로 끝난다. SessionStart
+는 종료 코드로 세션을 막지 못한다(공식 hooks 문서). 명령은 `shutil.which` 로 찾는다.
 
 못 보는 것: 로컬 세션에서는 아무것도 하지 않는다. 로컬은 주 체크아웃에서 한 번 치는 pre-commit
 install 과 체크아웃마다 손으로 까는 pnpm 의 규약이 `docs/constitution/operations.md` 가드레일에
@@ -58,8 +68,13 @@ SessionStart 훅이 끝날 때까지 기다리므로(공식 hooks 문서), 시�
 컨테이너에서 옛 데몬의 pid 파일이 남고 그 번호를 다른 프로세스가 쓰면 데몬이 뜨지 못한다(지우지 않고
 로그 끝을 알린다. 겪어 보지 않은 어림이다). Playwright 를 올려 기대하는 판이 이미지에 없으면
 받아 오지 않고 알리기만 한다. 감싸개의 스위치는 이미지의 약속이라, 이미지가 바뀌면 판정이
-실패로 알린다. e2e 와 사진 비교가 클라우드에서 도는지는 보지 않는다. 진짜 dockerd 와 진짜
-브라우저는 시험이 띄우지 않고 클라우드 세션에서 본다.
+실패로 알린다. `origin/HEAD` 는 이미 커밋을 가리키면 `main` 이나 다른 브랜치를 가리켜도 그대로
+둔다. 이미 받은 `origin/dev` 는 낡았어도 새로 받지 않는다. 기준이 `main` 인 `hotfix/*` 브랜치에서도
+`dev` 를 가리킨다(클론에 하나뿐인 ref 다). `origin/dev` 를 받은 적이 없고 원격에도 dev 가 없는
+저장소에서는 세우지 않고 시작마다 알린다. 얕은 클론이라 지금 브랜치와 `dev` 의 merge-base 가 없으면
+`git diff origin/HEAD...` 는 여전히 실패하는데, 이 훅은 그것을 보지 않는다. e2e 와 사진 비교가
+클라우드에서 도는지는 보지 않는다. 진짜 dockerd 와 진짜 브라우저는 시험이 띄우지 않고 클라우드
+세션에서 본다.
 """
 
 from __future__ import annotations
@@ -102,6 +117,13 @@ DOCKER_INFO_SECONDS = 10.0
 DOCKER_POLL_SECONDS = 0.5
 DOCKERD_LOG = "agent-os-dockerd.log"
 COMPOSE_FILE = "compose.test.yaml"
+
+ORIGIN_HEAD_LABEL = "origin/HEAD 세우기"
+GIT_MISSING = "git 을 PATH 에서 찾지 못했다"
+BASE_BRANCH = "dev"  # 기준 브랜치(`tools/base_rule.py` 의 DEV. 테스트가 대조한다)
+_ORIGIN_HEAD = "refs/remotes/origin/HEAD"
+_BASE_REF = f"refs/remotes/origin/{BASE_BRANCH}"
+_BASE_REFSPEC = f"+refs/heads/{BASE_BRANCH}:{_BASE_REF}"
 
 BROWSER_LABEL = "web 시험의 브라우저 판 맞추기"
 IMAGE_BROWSERS = "/opt/pw-browsers"  # `PLAYWRIGHT_BROWSERS_PATH` 가 없을 때의 이미지 자리
@@ -354,6 +376,39 @@ def _log_tail(log: Path) -> str:
         return ""
 
 
+def origin_head_command(root: Path) -> str:
+    """사람이나 모델이 어디서 쳐도 같은 클론에 기준 브랜치를 받고 `origin/HEAD` 를 세우는 명령."""
+    git = ["git", "-C", str(root)]
+    fetch = shlex.join([*git, "fetch", "--no-tags", "origin", _BASE_REFSPEC])
+    set_head = shlex.join([*git, "remote", "set-head", "origin", BASE_BRANCH])
+    return f"{fetch} && {set_head}"
+
+
+def ensure_origin_head(git: list[str], root: Path, timeout: float) -> str | None:
+    """`root` 의 클론에서 `origin/HEAD` 가 커밋을 가리키지 않으면 기준 브랜치로 세운다. 그 추적
+    ref 가 없으면 먼저 받는다. 원격 `origin` 이 없으면 할 일이 없다. 성공하면 None, 아니면 까닭."""
+    deadline = time.monotonic() + timeout
+
+    def ran(*args: str) -> tuple[str | None, str]:
+        left = max(deadline - time.monotonic(), MIN_STEP_SECONDS)
+        quiet = {"GIT_TERMINAL_PROMPT": "0"}  # 인증을 묻느라 멈추지 않는다
+        return _output([*git, "-C", str(root), *args], left, quiet)
+
+    if ran("rev-parse", "--verify", "--quiet", _ORIGIN_HEAD)[0] is None:
+        return None
+    reason, remotes = ran("remote")
+    if reason is not None or "origin" not in remotes.split():
+        return reason
+    if ran("rev-parse", "--verify", "--quiet", _BASE_REF)[0] is not None:
+        # 출력을 붙잡아도 시간 제한이 듣는다. 손자(git-remote-https)가 쥔 파이프까지 읽는
+        # 것은 윈도의 subprocess.run 이고(CPython 3.12 의 `run` 을 읽었다) 이 훅은 클라우드의
+        # 리눅스에서만 돈다(`.claude/rules/tools.md`).
+        reason, _ = ran("fetch", "--no-tags", "origin", _BASE_REFSPEC)
+        if reason is not None:
+            return f"{BASE_BRANCH} 를 받지 못했다: {reason}"
+    return ran("remote", "set-head", "origin", BASE_BRANCH)[0]
+
+
 def browser_entry(web: Path) -> tuple[str, str] | None:
     """설치된 playwright 가 기대하는 헤드리스 셸의 판 번호(폴더 이름)와 Chrome 판. pnpm 은
     `playwright` 링크가 가리키는 자리의 옆에 `playwright-core` 를 둔다."""
@@ -435,6 +490,13 @@ def _hooks_step(root: Path) -> Step:
     return Step(GIT_HOOKS_LABEL, "uv", UV_MISSING, run, pre_commit_command(root))
 
 
+def _origin_head_step(root: Path) -> Step:
+    def run(program: str, timeout: float) -> str | None:
+        return ensure_origin_head([program], root, timeout)
+
+    return Step(ORIGIN_HEAD_LABEL, "git", GIT_MISSING, run, origin_head_command(root))
+
+
 def _node_step(major: int) -> Step:
     def run(program: str, timeout: float) -> str | None:
         env_file = os.environ.get("CLAUDE_ENV_FILE")
@@ -484,6 +546,8 @@ def plan(root: str) -> list[Step]:
         steps.append(_web_step(web))
         if _needs_browser(web):
             steps.append(_browser_step(web))
+    if (Path(root) / ".git").exists():
+        steps.append(_origin_head_step(Path(root)))
     return steps
 
 
