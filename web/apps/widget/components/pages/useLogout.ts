@@ -27,7 +27,7 @@ import type { Connection } from "../../lib/connection";
 
 /** 대화가 로그아웃된 것을 받아들이는 길. useConversation 이 낸다. */
 export interface LogoutHandlers {
-  /** 요청이 쓰지 않은 토큰 답을 대화에 알린다. 주체가 바뀌었으면 대화와 입력창을 비운다. */
+  /** 요청이 쓰지 않은 토큰 답을 대화에 알린다. 넘겨받을 수 없는 다른 사람이면 대화와 입력창을 비운다. */
   readonly receive: (answer: TokenAnswer) => void;
   /** 로그아웃된 것으로 보고 대화와 입력창과 저장과 든 주체를 비운다. */
   readonly loggedOut: () => void;

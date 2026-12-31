@@ -6,7 +6,7 @@
 // 저장한 값의 글자는 두 자리에서만 본다. 명세가 이름을 정한 판 번호 필드(`version`)를 바꾸는 사례와, 모양 검사를 깨려고
 // 고친 값을 다시 넣는 사례다. 용량은 sessionStorage 의 쓰기를 글자 수로 막는 흉내(`limitStorage`)로 만든다.
 
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import type { UserEvent } from "@testing-library/user-event";
 import { expect, test, vi } from "vitest";
 import { gate, items, rejection, stream, frame } from "../../testing/network";
@@ -14,6 +14,8 @@ import { showDocument } from "../../testing/signals";
 import {
   answerTokens,
   ISSUER,
+  logIn,
+  MEMBER,
   onTokenRequest,
   post,
   removeTokenListeners,
@@ -35,8 +37,10 @@ import {
   openWidget,
   reload,
   requestBox,
+  savedConversation,
   sendButton,
   STORAGE_KEY,
+  storageKeyOf,
   untilSaved,
 } from "../../testing/widget";
 
@@ -680,4 +684,256 @@ test("교환의 로그인 표시(login)는 되살린 뒤 다시 저장해도 남
     expect(saved).toContain("둘째 끝");
     expect(saved).toContain('"login":"cut"');
   });
+});
+
+// --- 로그인해서 주체가 바뀔 때(step-up-login 티켓 05) ---
+
+const CUT_ANSWER = "로그인하면서 받던 답이 끊겼습니다.";
+
+async function untilTakenOver(): Promise<void> {
+  await untilSaved((saved) => {
+    expect(saved).toContain(`"sub":"${MEMBER}"`);
+    expect(saved).toContain('"verified":true');
+  });
+}
+
+test("새로 고친 뒤 되살리려 받은 토큰이 로그인한 것이면 넘겨받고, 돌던 실행에는 붙지 않고 끊은 답으로 닫는다", async () => {
+  const site = serveTimedTokens();
+  onStart(finished("run_1", "도착 예정입니다."));
+  const never = gate();
+  onContinue(() => stream([frame(0, { type: "started", run_id: "run_2" }), never.wait]));
+  const user = openWidget();
+  await afterFinished(user);
+  await ask(user, "둘째");
+  await untilSaved((saved) => {
+    expect(saved).toContain('"reattach":"run_2"');
+  });
+
+  logIn(site);
+  const reloaded = reload();
+
+  await screen.findByText(CUT_ANSWER);
+  await findOutput("도착 예정입니다.");
+  await untilTakenOver();
+  const continued = onContinue(finished("run_3", "셋째 끝"));
+  await ask(reloaded, "셋째");
+  await findOutput("셋째 끝");
+  expect(continued.map((request) => request.url)).toEqual([
+    `${location.origin}/end-user/runs/run_1/continuation`,
+  ]);
+});
+
+/** 다음 토큰 답을 사이트의 거절(`denied`)로 바꾼다. */
+function denyTokens(): void {
+  removeTokenListeners();
+  onTokenRequest(({ id }) => {
+    post({ type: "agent-os/token", id, status: "denied", anonymous: true });
+  });
+}
+
+test("로그인이 거절돼 되살리지 못한 대화도 다음에 받은 토큰으로 되살리고 넘겨받는다", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  serveTimedTokens();
+  onStart(FINISHED);
+  await afterFinished(openWidget());
+  await untilSaved((saved) => {
+    expect(saved).toContain("첫째");
+  });
+  denyTokens();
+  reload();
+  await screen.findByRole("alert");
+  expect(screen.queryByText("첫째")).toBeNull();
+
+  removeTokenListeners();
+  logIn(serveTimedTokens());
+  showDocument();
+
+  await findOutput("도착 예정입니다.");
+  expect(screen.getByText("첫째")).toBeTruthy();
+  await untilTakenOver();
+});
+
+test("되살리지 못한 로그인한 사람의 대화는 다음 토큰이 로그아웃한 것이면 되살리지 않고 비워, 뒤에 로그인해 새로 고쳐도 보이지 않는다", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  const site = serveTimedTokens();
+  site.verified = true;
+  site.signedIn = true;
+  onStart(FINISHED);
+  await afterFinished(openWidget());
+  await untilSaved((saved) => {
+    expect(saved).toContain('"verified":true');
+  });
+  denyTokens();
+  reload();
+  await screen.findByRole("alert");
+
+  removeTokenListeners();
+  serveTimedTokens();
+  showDocument();
+
+  await untilSaved((saved) => {
+    expect(saved).toBeNull();
+  });
+  expect(screen.queryByText("첫째")).toBeNull();
+  removeTokenListeners();
+  const next = serveTimedTokens();
+  next.verified = true;
+  next.signedIn = true;
+  reload();
+  await waitFor(() => {
+    expect(next.ids.length).toBeGreaterThan(0);
+  });
+  await advance(100);
+  expect(screen.queryByText("첫째")).toBeNull();
+});
+
+/** 로그인하지 않은 채 끝난 교환 하나를 저장한 위젯. */
+async function savedAnonymously(): Promise<UserEvent> {
+  onStart(FINISHED);
+  const user = openWidget();
+  await afterFinished(user);
+  await untilSaved((saved) => {
+    expect(saved).toContain("첫째");
+  });
+  return user;
+}
+
+test("저장한 대화를 다른 페이지가 이어 갔으면 넘겨받기 전에 저장한 것으로 다시 그리고, 적던 글은 남는다", async () => {
+  const site = serveTimedTokens();
+  const user = await savedAnonymously();
+  await user.type(requestBox(), "적던 글");
+  sessionStorage.setItem(STORAGE_KEY, savedConversation({ sub: SUBJECT, verified: false }));
+
+  logIn(site);
+  showDocument();
+
+  await findOutput("다른 에이전트의 답");
+  expect(screen.queryByText("첫째")).toBeNull();
+  expect(requestBox()).toHaveProperty("value", "적던 글");
+  await untilSaved((saved) => {
+    expect(saved).toContain("다른 에이전트의 질문");
+    expect(saved).toContain(`"sub":"${MEMBER}"`);
+  });
+});
+
+test("저장한 대화를 다른 페이지가 지웠으면 넘겨받으며 되살리지 않고 빈 대화가 된다", async () => {
+  const site = serveTimedTokens();
+  const user = await savedAnonymously();
+  await user.type(requestBox(), "적던 글");
+  sessionStorage.removeItem(STORAGE_KEY);
+
+  logIn(site);
+  showDocument();
+
+  await screen.findByText(WELCOME);
+  expect(screen.queryByText("첫째")).toBeNull();
+  expect(requestBox()).toHaveProperty("value", "적던 글");
+});
+
+test("질문을 보내려다 저장한 대화가 바뀐 것을 알면 바뀐 대화에 이어 그 질문을 보낸다", async () => {
+  const site = serveTimedTokens(10);
+  const user = await savedAnonymously();
+  const continued = onContinue(finished("run_2", "이어 간 답"));
+  sessionStorage.setItem(STORAGE_KEY, savedConversation({ sub: SUBJECT, verified: false }));
+
+  logIn(site);
+  await ask(user, "둘째");
+
+  await findOutput("이어 간 답");
+  expect(screen.getByText("다른 에이전트의 질문")).toBeTruthy();
+  expect(screen.queryByText("첫째")).toBeNull();
+  expect(screen.getByText("둘째")).toBeTruthy();
+  expect(continued.map((request) => request.url)).toEqual([
+    `${location.origin}/end-user/runs/run_9/continuation`,
+  ]);
+});
+
+test("토큰을 받으면 다른 에이전트의 로그인하기 전의 대화도 넘겨받고 끝나지 않은 교환을 닫으며, 그 밖의 대화는 바꾸지 않는다", async () => {
+  const unfinished = JSON.stringify({
+    version: 2,
+    bundle: { iss: ISSUER, sub: SUBJECT },
+    verified: false,
+    exchanges: [{ request: "돌던 질문", runId: "run_8", tools: [], approvals: [], outcome: null }],
+    continueFrom: null,
+    reattach: "run_8",
+  });
+  const mine = savedConversation({ sub: MEMBER, verified: true });
+  const others = savedConversation({ sub: "user-2", verified: false });
+  sessionStorage.setItem(storageKeyOf("refund-helper"), unfinished);
+  sessionStorage.setItem(storageKeyOf("faq-helper"), mine);
+  sessionStorage.setItem(storageKeyOf("other-helper"), others);
+  logIn(serveTimedTokens());
+
+  openWidget();
+
+  await waitFor(() => {
+    expect(sessionStorage.getItem(storageKeyOf("refund-helper"))).toContain(`"sub":"${MEMBER}"`);
+  });
+  expect(sessionStorage.getItem(storageKeyOf("refund-helper"))).toBe(
+    JSON.stringify({
+      version: 2,
+      bundle: { iss: ISSUER, sub: MEMBER },
+      verified: true,
+      exchanges: [
+        {
+          request: "돌던 질문",
+          runId: "run_8",
+          tools: [],
+          approvals: [],
+          outcome: { kind: "unfinished", runId: "run_8" },
+          login: "cut",
+        },
+      ],
+      continueFrom: null,
+      reattach: null,
+    }),
+  );
+  expect(sessionStorage.getItem(storageKeyOf("faq-helper"))).toBe(mine);
+  expect(sessionStorage.getItem(storageKeyOf("other-helper"))).toBe(others);
+});
+
+/** 로그인하지 않은 채 끝난 교환 하나를 둔 위젯의 저장을, 같은 페이지의 다른 에이전트의 위젯이 먼저 넘겨받은 모양으로 바꾼다. */
+async function takenOverByAnotherWidget(): Promise<UserEvent> {
+  const user = await savedAnonymously();
+  sessionStorage.setItem(STORAGE_KEY, savedConversation({ sub: MEMBER, verified: true }));
+  return user;
+}
+
+test("다른 위젯이 저장한 대화를 넘겨받은 뒤에도 '새 대화'는 저장을 비운다", async () => {
+  const site = serveTimedTokens();
+  const user = await takenOverByAnotherWidget();
+
+  await user.click(screen.getByRole("button", { name: "새 대화" }));
+
+  await untilSaved((saved) => {
+    expect(saved).toBeNull();
+  });
+  logIn(site);
+  showDocument();
+  await waitFor(() => {
+    expect(site.ids.length).toBeGreaterThan(1);
+  });
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  });
+  expect(screen.getByText(WELCOME)).toBeTruthy();
+});
+
+test("저장이 바뀐 뒤 보낸 질문은 시작 전에 로그인해도 끊긴 답으로 남는다", async () => {
+  const site = serveTimedTokens();
+  const user = await takenOverByAnotherWidget();
+  const never = gate();
+  const continued = onContinue(() => stream([never.wait]));
+  await ask(user, "둘째");
+  await waitFor(() => {
+    expect(continued).toHaveLength(1);
+  });
+
+  logIn(site);
+  showDocument();
+
+  await findOutput("다른 에이전트의 답");
+  await screen.findByText(CUT_ANSWER);
+  expect(screen.getByText("둘째")).toBeTruthy();
+  expect(screen.queryByText("첫째")).toBeNull();
 });

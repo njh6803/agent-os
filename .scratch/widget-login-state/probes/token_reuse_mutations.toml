@@ -308,12 +308,10 @@ old = '''
     if (authorized.conversation === "empties") {
       session.dispatch({ type: "switched" });
       target = null;
-    }
 '''
 new = '''
     if (authorized.conversation === "empties") {
       session.dispatch({ type: "switched" });
-    }
 '''
 
 # --- 돌아온 신호로 주체가 바뀔 때(useConversation.ts) -----------------------------------------------------
