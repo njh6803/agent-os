@@ -63,6 +63,7 @@ CodeRabbit CLI가 이 컨테이너에 없어(`command -v coderabbit`, `cr` 모�
 | 변이 표를 `expect_output` 없이 먼저 돌림 | 승인(회차) | `mutation-table-checked-late` 20회차(dev를 두 번 합치며 다시 셈) |
 | 세션 깊이가 8/8인데 커밋마다 인계 계기가 옴 | 승인(회차) | `handoff-trigger-repeats-at-depth-limit` 18회차(dev를 합치며 다시 셈) |
 | 디자인 시스템 확인이 `read_file` 거절 뒤 권한 요청을 거침 | 승인(회차) | `sync-skill-lacks-cloud-artifact-tools` 17회차 |
+| 리뷰를 고치고 스레드에 답한 동작이 코드와 달랐음(초안이 칸 셋을 모두 복사) | 승인(회차) | `0347` 18회차 |
 | 다시 읽기를 새 파일로 뽑아 앞 티켓의 변이 표 원문이 사라짐 | 기각 | pre-commit의 `mutate.py --staged`가 그 자리에서 막았다 |
 | PR 직전 리뷰가 셀프 리뷰를 지난 Major 셋을 냄 | 기각 | 리뷰가 제 몫을 했다. 셋 다 시험과 변이로 고정했다 |
 | 맨 `python3`, `cd`, 큰 heredoc, 게이트에 파이프 | 기각 | 막는 훅과 경고 훅이 그 자리에서 알렸다 |
@@ -84,7 +85,8 @@ CodeRabbit CLI가 이 컨테이너에 없어(`command -v coderabbit`, `cr` 모�
 1. PR #901을 CI와 봇 회차가 끝나면 병합한다(사용자가 승인했다). 끝나거나 막히면 이 일을 연 세션(`get_session`의 `parent_session_id`, `session_01HXNnb7DKFVUKN2wmfRhRif`)에 짧은 메시지 하나를 보낸다.
 2. 뒤로 넘긴 일: 저장할 때마다 판정 목록의 모든 쪽을 다시 읽는다(PR 직전 `bug-perf-review`의 Minor). 답이 200개를 넘는 평가에서 느려지면 저장한 줄만 캐시에서 바꾼다.
 3. PR #900과 함께 고친 파일은 위 "티켓 닫기". 그쪽이 먼저 병합되면 `dev`를 합치고 결과 화면 사진을 다시 찍는다.
-4. "클라우드 세션 중재" 세션의 안내를 다음 지시문에 옮긴다(위 지시문 원문의 대기열 `run-checks-out-of-memory-with-parallel-sessions`). 그 PR이 dev에 병합되면 끝난다.
+4. 뒤로 넘긴 일(CodeRabbit 둘째 회차의 Minor): 답 목록이나 평가를 다시 읽다 실패하면 판정 폼이 지워져 저장하지 않은 입력이 사라진다. 저장된 판정은 바뀌지 않는다. 초안을 `EvaluationJudge`가 답마다 들도록 올리면 되지만 변경이 커서(Heavy lift) 이번 PR에서는 하지 않았다. 읽기 실패 때 보인 것을 지우는 것은 관리 화면의 규칙이라 그대로 둔다.
+5. "클라우드 세션 중재" 세션의 안내를 다음 지시문에 옮긴다(위 지시문 원문의 대기열 `run-checks-out-of-memory-with-parallel-sessions`). 그 PR이 dev에 병합되면 끝난다.
 
 ## 검사
 
