@@ -59,3 +59,12 @@
 - PR 본문과 병합을 물을 때 알릴 것: 다시 돌리기의 수를 단추 옆에 적었다(명세를 함께 고쳤다). 지시문 설명의 그린 글을 바꿨다. 머리의 ⋯(삭제) 메뉴는 맡은 티켓이 없어 넣지 않았다. 그린 화면의 "평가 세트 생성" 단추를 맡은 티켓도 여전히 없다(티켓 16의 일지). 바뀐 사진을 적는다.
 - 회고에 넣을 사건: 디자인 시스템 확인의 읽기 결과(기록 파일 156KB와 글꼴 목록)가 그대로 실려 컨텍스트가 크게 늘었다. 배경 명령 끝에 `tail`을 붙여 실패한 커밋이 종료 코드 0으로 보였다. 큰 heredoc과 `cd`와 맨 `python`은 훅이 막았다.
 - 다른 세션("클라우드 세션 중재")의 안내를 넘긴다: 위 원문의 `pilot-release` 01과 대기열 `run-checks-out-of-memory-with-parallel-sessions`는 열지 않는다. 두 PR이 dev에 병합되면 끝난다.
+
+## 인계받은 세션: PR 직전 (2026-12-31)
+
+- `origin/dev`(`34b6f9ef`)를 합쳤고 충돌은 없었다. `tools/sibling_overlap.py`는 종료 0이고, PR #878이 `.scratch/answer-eval/probes/README.md`를 함께 고친다.
+- CodeRabbit CLI가 이 컨테이너에 없어 대체 둘을 돌렸다.
+- `/security-review`: 지적 없음. 하위 에이전트가 `git diff origin/dev...HEAD`를 코드 읽기로만 봤다. 주소의 평가 ID는 조회에만 쓰이고 쓰기 셋은 응답의 ID를 쓴다. 받은 글은 React 글자로만 그린다.
+- `bug-perf-review`: Critical과 Major는 없고 Minor 2건, 오탐 3건. 코드 읽기 판정이고 시험은 돌리지 않았다. 둘 다 값이 작아 PR 전에 고친다(`docs/constitution/operations.md` 리뷰 파이프라인 2).
+  - 고친다: 반복 평가에서 셀 항목이 하나도 없으면 "한결같음"이 줄 없는 빈 표로 선다(`EvaluationSummary.tsx`).
+  - 고친다: 도는 중·기다리는 평가의 결과 화면이 worker가 없다는 것을 말하지 않고 남은 때를 보인다(`EvaluationResult.tsx`). 명세는 목록과 시작 창의 알림만 적지만 사용자 스토리 30은 화면에서 바로 알기를 요구한다. 명세의 그 문장에 결과 화면을 더한다.
