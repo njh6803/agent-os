@@ -145,6 +145,16 @@
 - CodeRabbit: 한도에 걸려 리뷰가 없었다(PR의 요약 코멘트 "Review limit reached"). 보안·버그 축은 PR 직전에 돈 대체 둘의 결과가 PR 본문에 있다.
 - CI: `3fe2a55`의 첫 실행에서 `web` 잡이 15분 제한에 걸려 취소됐고 `verify`가 빨갰다. `playwright install-deps chromium` 단계가 00:52:54Z부터 01:02:13Z까지 걸렸다(GitHub API의 잡 단계 기록을 읽었다). 코드의 실패가 아니라고 보고(어림) 실패한 잡만 다시 돌렸다. 그 실행의 결과를 보기 전에 dev(`4e0167e`, #858)를 합치고 이 일지를 푸시한다.
 
+## 인계 (커밋 뒤, 봇 회차 도중)
+
+이 세션의 지금 제목은 `feature/03-images-carry-license-texts`다. 일지 커밋(`dd1fc77`) 뒤 인계 계기(250,720 토큰)를 받아 넘긴다.
+
+- 한 것: claude-review 두 회차 반영(고칠 것 없음, Minor 1건 보류 코멘트), 실패한 CI 잡 다시 돌리기, dev(`4e0167e`) 합치기, 회고, "다음".
+- 남은 단계: 푸시한 헤드에 `@coderabbitai review`를 남기고 `tools/wait_ci.py`로 기다리기(`merge.md` 2), 새 봇 지적 처리(둘째 회차부터라 Critical·Major만), 병합, 뒷정리, 다음 작업 정하기.
+- 병합은 사용자에게 먼저 묻는다.
+- 결과 보고: 일이 끝나거나 막히면 `session_01HXNnb4JxVWNTa2QYcPeaBz`에 한 줄을 보낸다.
+- 답을 기다리는 질문, 이어서 쓸 스크래치패드 파일, 사용자의 PC 연결은 없다.
+
 ## 회고
 
 후보 8건: 승인 3, 기각 2, 넘김 0, 일지에만 3.
