@@ -192,7 +192,7 @@ cmd_up() {
     if [[ -n ${synced[$side]-} ]]; then
       next="위의 글과 'cd \"${HERE}/${side}\" && docker compose logs' 로 까닭을 보고(${side}/README.md 4절) 고친 뒤"
     else
-      next="'ls -l \"${HERE}/${side}\"' 로 .env 와 폴더의 주인과 권한을 고친 뒤"
+      next="'ls -la \"${HERE}/${side}\"' 로 .env 와 폴더의 주인과 권한을 고친 뒤"
     fi
     printf '%s\n' \
       "$(side_name "$side")를 띄우지 못했습니다. ${next} 'bash manage.sh up' 을 다시 치십시오." >&2

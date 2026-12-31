@@ -114,3 +114,14 @@
 - `dev`(#865, #868 뒤)를 합쳤다. 충돌은 없었다. 합친 판에서 `uv run pytest -q tests/tools/test_manage.py tests/tools/test_shellcheck_gate.py`(45 passed), `uv run ruff check .`, `uv run ruff format --check .`, `uv run pyright`, `uv run lint-imports`가 통과했다(손으로 봤다). 전체 pytest와 web은 여기서 다시 돌리지 않았다.
 - 티켓 03을 `done`으로 닫았다. PC 세션과 WSL을 적은 칸 하나는 적힌 대로 하지 않아 표시하지 않고 까닭을 그 아래에 적었다.
 
+### PR 직전 리뷰
+
+CodeRabbit CLI는 이 컨테이너에 없었다(`command -v coderabbit cr`이 아무것도 내지 않았다). 대체 둘을 돌렸다.
+
+- 보안(`/security-review`, 서브에이전트 하나): HIGH·MEDIUM 지적 0건. 서브에이전트가 diff를 읽어 판단했고 스크립트나 시험은 돌리지 않았다. 지적이 없어 거르는 단계는 돌리지 않았다. 문서 검색 서버의 `compose.yaml`(저장소 밖)과 `serve`의 경로별 인증(이번 변경 밖)은 보지 않았다.
+- 버그·성능(`bug-perf-review`): Critical·Major 0건, Minor 2건, 성능 지적 0건. 둘 다 유효로 보고 PR 전에 고쳤다.
+  - `.env`를 고치지 못했을 때의 안내가 `ls -l`이라 점으로 시작하는 `.env`와 폴더의 권한이 보이지 않았다. `ls -la`로 고치고 시험에 단언을 더했다.
+  - Ctrl-C 시험이 SIGINT를 무시한 채 시작한 pytest에서 실패했다. 시험이 부르는 동안 SIGINT에 처리기를 둔다.
+  - 둘 다 고치기 전에 `bash -c 'trap "" INT; exec uv run pytest … -k "Ctrl_C or 고치지_못하면"'`로 2 failed를 봤고, 고친 뒤 같은 모양과 평소 모양에서 두 시험 파일이 45 passed였다(손으로 봤다).
+  - 오탐 6건은 그 보고가 따로 셌다(HUP·TERM에 사본이 남는다, 디스크가 찬 `printf` 실패를 놓친다, `.env.manage-new`가 폴더면 사본이 남는다, `cp -p`가 주인을 바꾼다, `.yml`이 빠진다, 아직 없는 `setup`을 안내한다).
+

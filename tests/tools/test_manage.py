@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import os
 import shutil
+import signal
 import subprocess
 from dataclasses import dataclass
 from pathlib import Path
@@ -467,6 +468,8 @@ def test_한쪽의_env_를_고치지_못하면_그쪽은_띄우지_않고_다른
     assert [call.folder for call in done.ups] == ["agent-os"]
     assert bundle.search_env.read_text(encoding="utf-8") == SEARCH_ENV
     assert "rag-engine/.env 의 COMPOSE_FILE 줄을 고치지 못했습니다" in done.err
+    # 볼 것은 점으로 시작하는 .env 와 폴더의 주인이라 -a 가 없으면 보이지 않는다.
+    assert f"'ls -la \"{bundle.root.as_posix()}/rag-engine\"'" in done.err.replace("\\", "/")
     # 띄우지 않은 쪽에는 볼 로그가 없다.
     assert "docker compose logs" not in done.err
 
@@ -494,7 +497,13 @@ if os.name == "posix":
         assert _compose_file_lines(kept) == ["COMPOSE_FILE=compose.yaml:../join/rag-engine.yaml"]
 
     def test_띄우는_도중_Ctrl_C_면_다른_쪽을_이어_띄우지_않는다(bundle: Bundle) -> None:
-        done = bundle.run("up", new_group=True, FAKE_INTERRUPT="1")
+        # 비대화형 셸이 뒤에서 띄운 pytest 는 SIGINT 를 무시한 채 시작하고, bash 는 그렇게 물려받은
+        # 신호에 trap 을 걸지 못한다. 부모가 처리기를 둔 신호는 자식에서 기본 동작으로 돌아간다.
+        previous = signal.signal(signal.SIGINT, signal.default_int_handler)
+        try:
+            done = bundle.run("up", new_group=True, FAKE_INTERRUPT="1")
+        finally:
+            signal.signal(signal.SIGINT, previous)
 
         assert done.code == 130, done.out + done.err
         assert [call.folder for call in done.ups] == ["rag-engine"]
