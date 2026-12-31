@@ -401,6 +401,8 @@ PR을 연 뒤에 인계 계기가 다시 왔다. 넘겨받은 경계(`커밋 뒤
 - 머리 `9bf1fc9a`의 검사는 모두 통과했고 claude-review는 지적이 없었다(`tools/wait_ci.py`의 출력과 PR 코멘트에서 봤다).
 - CodeRabbit은 `@coderabbitai review`에 한도로 답해 리뷰가 없었다(요약 코멘트에 Next included review available in 30 minutes라고 적혔다). 첫 회차의 반영 커밋을 CodeRabbit이 다시 읽은 답글도 없다. 그래서 그 19개의 반영과 그 커밋의 보안·버그 축은 CodeRabbit의 재확인 없이 남는다(`docs/constitution/operations.md` 리뷰 파이프라인 3, 병합은 재리뷰를 기다리지 않는다).
 - 그사이 dev에 #876과 #879가 합쳐져 충돌 없이 합쳤다(`38e05e44`).
+- 그 뒤 dev에 #878이 합쳐졌고 `merge-reverify-loops-while-dev-moves` 한 파일이 충돌했다. dev의 승인 줄(4회차까지) 뒤에 이 브랜치의 5회차를 붙여 풀었다.
+- 그 합치기 커밋의 pre-commit은 web-verify에서 두 번 빨갰고 코드를 고치지 않고 다시 커밋했다. 첫 번은 시험 브라우저의 연결이 끊겼다(회고 표). 둘째 번은 위젯 관리 화면 시험 하나(`NewLoginServerPage.test.tsx`의 접힌 유지 시간 칸에 초점이 가는 것)였고, 그 파일만 다시 돌리니 27개가 모두 통과했다(`pnpm -C web exec vitest run --project widget-admin-pages <파일>`로 손으로 봤다). 이 브랜치는 `web/`을 바꾸지 않았다. 부하 때문이라는 것은 어림이고, 대기열 0306의 결정대로 회차를 더하지 않고 여기에만 적는다.
 
 ### 승인 기록의 셀프 리뷰 (`/code-review`)
 
@@ -412,7 +414,7 @@ PR을 연 뒤에 인계 계기가 다시 왔다. 넘겨받은 경계(`커밋 뒤
 
 ## 회고
 
-후보 열하나를 판정했다. 승인 여덟(모두 회차로 센다), 기각 셋이다. 이 브랜치의 네 세션을 함께 본 것이다. 승인 가운데 하나(dev를 합치는 일)는 다섯 번째가 되어 사용자에게 넘겼다.
+후보 열둘을 판정했다. 승인 아홉(모두 회차로 센다), 기각 셋이다. 이 브랜치의 네 세션을 함께 본 것이다. 승인 가운데 하나(dev를 합치는 일)는 다섯 번째가 되어 사용자에게 넘겼다.
 
 | 후보 | 판정 | 근거와 간 자리 |
 |---|---|---|
@@ -427,6 +429,7 @@ PR을 연 뒤에 인계 계기가 다시 왔다. 넘겨받은 경계(`커밋 뒤
 | 일지의 줄인 인용, 큰 명령 출력, 하위 폴더 이동과 맨 `python3` | 기각 | 이미 있는 검사와 훅이 그 자리에서 알리거나 막았다 |
 | 대기열 항목을 더한 커밋을 PR 본문을 고치기 전에 푸시했다 | 승인 | 지침(`merge.md` 병합 전 1)의 위반이다. `pr-body-widened-after-push` 3회차 |
 | 스크래치패드 스크립트의 이름이 표준 모듈을 가려 서브에이전트가 그것을 실행했다 | 승인 | 손상은 없었다. 새 항목 `scratch-script-name-shadows-stdlib` 1회차 |
+| dev를 합친 커밋의 web-verify가 시험 브라우저의 연결이 끊겨 빨갰다(시험 5809개 통과, 단언 실패 없음) | 승인 | 열린 `storybook-browser-connection-drops-precommit` 3회차. 코드를 고치지 않고 다시 커밋했다 |
 
 만료할 항목은 없었다(`tools/queue_open_rows.py`, `--ref origin/dev`를 붙여서도 같았다). 새 훅이나 검사를 더하지 않아 `hook_report.py`는 돌리지 않았다.
 
