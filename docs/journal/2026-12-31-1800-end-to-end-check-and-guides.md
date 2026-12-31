@@ -126,3 +126,30 @@ next-session 지시문으로 연 세션이다. 사용자의 첫 메시지는 아
 ```
 
 open-session을 부른다 2026-12-31T09:03:42Z
+
+## 인계 (두 번째, 커밋 뒤)
+
+이어받은 세션이 코드와 안내서의 커밋(pre-commit 전부 통과, `git commit` 출력)을 마치고 세션 컨텍스트가 인계 문턱을 넘어(`hook_handoff`, 경계 `커밋 뒤`) 새 세션에 넘긴다. 이 세션의 지금 제목은 `feature/10-end-to-end-check-and-guides`다. 이 세션의 사용자 프롬프트는 위 "받은 지시문" 하나이고, 사용자의 결정은 위 "사용자의 결정" 절의 둘이다.
+
+```
+다음 작업: .scratch/step-up-login/issues/10-end-to-end-check-and-guides.md. 로그인 안내부터 답까지 전체 과정을 확인하고 안내서를 쓰는 step-up-login 마지막 티켓. 코드 커밋은 했고 티켓 닫기와 PR, 병합이 남았다
+다음 단계: 구현
+어디서: 새 세션. git worktree list에서 그 브랜치가 체크아웃된 자리를 찾아 워크트리면 EnterWorktree(path)로 들어가고 주 체크아웃이면 거기서 잇는다
+시작 프롬프트: /implement .scratch/step-up-login/issues/10-end-to-end-check-and-guides.md
+브랜치: feature/10-end-to-end-check-and-guides
+모델: Sonnet 5.6 / high. 2의 잇는 지시문
+읽을 것: 없음
+이어받을 상태: 인계: 커밋 뒤. 셀프 리뷰, 남은 검사, 코드와 안내서의 커밋까지 마쳤고 아직 푸시하지 않았다. 남은 것은 차례로 (1) 티켓 done 커밋(기능 계획의 끝 줄, 커밋하지 않은 docs/release-notes/features/step-up-login.md, tools/plan_table.py, 일지), (2) PR 직전 리뷰, (3) 푸시와 PR, CI, 병합, (4) 회고와 다음 지시문이다. 헌법 3.4.14 개정은 사용자가 승인했다. 일지: docs/journal/2026-12-31-1800-end-to-end-check-and-guides.md
+확인할 선행 조건: 없음
+이번 요청 범위: PR과 병합까지
+```
+
+open-session을 부른다 2026-12-31T10:29:35Z
+
+## 티켓 닫기와 PR (셋째 세션)
+
+이 세션의 사용자 프롬프트는 위 "인계 (두 번째, 커밋 뒤)"의 지시문 하나다(붙여 넣은 글).
+
+- **PR 직전 리뷰:** `coderabbit-review` 서브에이전트가 CodeRabbit CLI 0.7.5를 돌렸다. `review_completed`, findings 0, 종료 코드 0이다(서브에이전트 보고). `coderabbit auth status`는 `Seat: not assigned`, `Plan: Free`였다. 범위는 `4af3274b`와의 merge-base 이후 커밋과 미추적 파일까지다. 유효, 오탐, 보류로 가를 지적이 없었다.
+- **위젯 테스트 페이지 e2e:** 앞 절의 전체 실행은 셀프 리뷰를 반영하기 전 코드였고 반영 뒤에는 더한 사례만 다시 돌렸다. `97b4aa1c`의 코드로 `pnpm -C web/apps/portal exec playwright test`를 다시 돌려 `82 passed (3.9m)`였다(명령 출력).
+- **티켓 닫기:** 티켓을 `done`으로 바꾸고 칸을 모두 표시했다. 기능 계획에 `**끝:** 2026-12-31`을 적고 `tools/plan_table.py`를 돌렸다. 기능 단락도 같은 커밋에 싣는다.
