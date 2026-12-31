@@ -5,6 +5,7 @@ export const ADMIN_URL_ENV = "AGENT_OS_E2E_ADMIN_URL";
 export const ACCOUNT_NAME_ENV = "AGENT_OS_E2E_ACCOUNT_NAME";
 export const ACCOUNT_PASSWORD_ENV = "AGENT_OS_E2E_ACCOUNT_PASSWORD";
 export const PLUGINS_ROOT_ENV = "AGENT_OS_E2E_PLUGINS_ROOT";
+export const WORKER_CONTROL_URL_ENV = "AGENT_OS_E2E_WORKER_CONTROL_URL";
 
 /**
  * 준비가 띄운 관리 화면의 주소, 준비가 만든 시스템 관리자 계정의 이름과 비밀번호, 그 serve 의 플러그인 루트. 비밀번호는
@@ -30,4 +31,13 @@ export function stack(): {
     throw new Error("e2e 의 준비(globalSetup)가 돌지 않았다. playwright.config.ts 로 띄운다");
   }
   return { adminUrl, accountName, accountPassword, pluginsRoot };
+}
+
+/** 준비가 연 worker 제어의 주소(`stack.ts`). */
+export function workerControlUrl(): string {
+  const url = process.env[WORKER_CONTROL_URL_ENV];
+  if (url === undefined) {
+    throw new Error("e2e 의 준비(globalSetup)가 돌지 않았다. playwright.config.ts 로 띄운다");
+  }
+  return url;
 }
