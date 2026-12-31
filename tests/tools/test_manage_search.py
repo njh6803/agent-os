@@ -15,7 +15,10 @@
 
 from __future__ import annotations
 
+import io
 import os
+import socket
+import struct
 import subprocess
 import sys
 import threading
@@ -433,7 +436,7 @@ def test_상태_보기는_이어진_토큰을_serve_안에서_확인한다(bundl
     assert OLD_TOKEN not in _everything(done)
 
 
-def test_상태_보기는_거부된_토큰에_1_이고_replace_를_알린다(bundle: Bundle) -> None:
+def test_상태_보기는_거부된_토큰에_1_이고_다시_치라고_먼저_알린다(bundle: Bundle) -> None:
     _linked(bundle)
     _state(bundle, "server-token", "rag_token-newer\n")
 
@@ -441,7 +444,8 @@ def test_상태_보기는_거부된_토큰에_1_이고_replace_를_알린다(bun
 
     assert done.code == 1
     assert "거부됐습니다" in _section(done)
-    assert "link-search --replace" in _section(done)
+    assert "'bash manage.sh link-search' 를 다시 치" in _section(done)
+    assert "--replace" in _section(done)
 
 
 @pytest.mark.parametrize(
@@ -571,6 +575,17 @@ def _hang_up(handler: BaseHTTPRequestHandler, release: threading.Event) -> None:
     handler.close_connection = True
 
 
+def _reset(handler: BaseHTTPRequestHandler, release: threading.Event) -> None:
+    """답 없이 연결을 리셋(RST)한다."""
+    linger = struct.pack("hh" if os.name == "nt" else "ii", 1, 0)
+    handler.connection.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, linger)
+    handler.rfile.close()
+    handler.wfile.close()
+    handler.connection.close()  # 파일 둘을 먼저 닫아야 소켓이 여기서 닫힌다.
+    handler.wfile = io.BytesIO()  # 서버가 요청을 마치며 비우는 자리다.
+    handler.close_connection = True
+
+
 @contextmanager
 def _server(answer: Answer) -> Generator[tuple[str, list[Received]]]:
     """요청마다 `answer` 로 답하는 작은 HTTP 서버. 프록시 자리에도 쓴다."""
@@ -645,8 +660,9 @@ def test_프로그램은_끝나지_않는_본문을_읽지_않는다(program: st
         assert _python(program, env, "check", f"{url}/mcp") == "200"
 
 
-def test_프로그램은_답_없이_끊긴_것을_broken_으로_낸다(program: str) -> None:
-    with _server(_hang_up) as (url, _received):
+@pytest.mark.parametrize("cut", [_hang_up, _reset], ids=["닫기", "리셋"])
+def test_프로그램은_답_없이_끊긴_것을_broken_으로_낸다(program: str, cut: Answer) -> None:
+    with _server(cut) as (url, _received):
         env = _clean_env(DOC_SEARCH_AUTHORIZATION="Bearer t")
 
         assert _python(program, env, "check", f"{url}/mcp") == "broken"

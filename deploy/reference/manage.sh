@@ -33,7 +33,8 @@ readonly SEARCH_ALIAS=rag-engine
 readonly TOKEN_NAME=agent-os
 readonly TOKEN_VARIABLE=DOC_SEARCH_AUTHORIZATION
 readonly SEARCH_URL=http://$SEARCH_ALIAS:8000/mcp
-# 127.0.0.1 이 빠지면 serve 의 상태 확인(자기 /health)까지 프록시로 가 serve 가 건강해지지 않는다.
+# HTTP_PROXY 가 있는데 127.0.0.1 이 빠지면 serve 의 상태 확인(자기 /health)까지 프록시로 가 serve 가
+# 건강해지지 않는다.
 readonly NO_PROXY_ADVICE="NO_PROXY 에 $SEARCH_ALIAS 과 127.0.0.1 을 더하십시오(no_proxy 를 쓰면 거기에도)."
 # .env 의 한 줄이 `이름=` 으로 시작하는지 보는 패턴의 앞부분이다. Compose 는 `이름: 값` 꼴과 첫 줄의
 # BOM 도 읽으므로, 그렇게 적힌 비밀을 없는 것으로 보고 다시 만들지 않는다.
@@ -930,8 +931,8 @@ print_version() {
 # HTTP 클라이언트(httpx2)가 그 주소로 가는 요청을 프록시에 보내는지를 serve 와 같은 규칙으로 보고,
 # 보내게 돼 있으면 proxy 만 내고 끝난다. judge 는 보내지 않으면 direct 를 낸다. check 는 환경 변수에서
 # 토큰을 스스로 읽어 프록시 설정을 따르지 않고 MCP 의 initialize 를 한 번 보내, 상태 코드만 낸다.
-# 본문은 읽지 않는다. 닿지 못하면 unreachable, 서버가 답 없이 연결을 끊으면 broken 이다. 그 밖의
-# 실패는 0 이 아닌 코드로 끝난다.
+# 본문은 읽지 않는다. 닿지 못하면 unreachable, 이어진 뒤에 답 없이 연결이 끊기면(닫기와 리셋)
+# broken 이다. 그 밖의 실패는 0 이 아닌 코드로 끝난다.
 read -r -d '' SEARCH_CHECK_PROGRAM <<'PY' || true
 import os
 import sys
@@ -964,10 +965,10 @@ try:
     with httpx2.Client(trust_env=False, timeout=10) as client:
         with client.stream("POST", url, json=body, headers=headers) as response:
             print(response.status_code)
+except (httpx2.ReadError, httpx2.WriteError, httpx2.RemoteProtocolError):
+    print("broken")
 except (httpx2.TimeoutException, httpx2.NetworkError):
     print("unreachable")
-except httpx2.RemoteProtocolError:
-    print("broken")
 PY
 readonly SEARCH_CHECK_PROGRAM
 
@@ -1040,7 +1041,7 @@ print_search_token() {
       ;;
     401)
       printf '%s\n' \
-        "  거부됐습니다. 문서 검색 서버가 이 토큰을 받지 않습니다. 'bash manage.sh link-search --replace' 를 치십시오."
+        "  거부됐습니다. 문서 검색 서버가 이 토큰을 받지 않습니다. 'bash manage.sh link-search' 를 다시 치고, 그래도 거부되면 '--replace' 를 붙이십시오."
       return 1
       ;;
     *)
