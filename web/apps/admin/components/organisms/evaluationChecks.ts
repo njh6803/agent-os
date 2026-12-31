@@ -211,7 +211,8 @@ export function repeatCell({
     return REMAINING;
   }
   const lost = done.filter((round) => round.answered !== true).length;
-  if (first && lost > 0) {
+  // 판정 칸은 덮지 않는다. 틀린 수와 판정한 쪽이 사라진다. 실패는 질문 아래의 글이 말한다
+  if (first && lost > 0 && column !== "verdict") {
     return failed(`${String(lost)}번 실패`);
   }
   if (!hasCheck(column, item)) {

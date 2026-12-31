@@ -209,8 +209,9 @@ function mostAttempts(row: EvaluationItemRow): number {
 }
 
 /**
- * 질문 아래에 서는 글. 실패한 회차의 실패의 글(글이 없으면 원인)과, 검색의 칸이 말하지 못하는 도구 실패(세트에 검색의 열이
- * 없거나 그 항목에 문서 근거 검사가 없는 것)다.
+ * 질문 아래에 서는 글. 실패한 회차의 실패의 글(글이 없으면 원인)과, 검색의 칸이 말하지 못하는 도구 실패다. 칸이 말하는 것은
+ * 검색의 열이 있고 그 항목에 문서 근거 검사가 있으며 모든 회차가 도구 실패일 때뿐이다("도구 실패", "3번 도구 실패"). 그 밖에는
+ * 일부 회차의 도구 실패가 "2번 적중"에 묻혀 못 찾은 것으로 읽힌다.
  */
 function notesOf({
   row,
@@ -223,7 +224,10 @@ function notesOf({
   readonly columns: readonly CheckKey[];
   readonly rounds: number;
 }): readonly string[] {
-  const searchShown = columns.includes("search") && hasCheck("search", item);
+  const toldByCell =
+    columns.includes("search") &&
+    hasCheck("search", item) &&
+    row.rounds.every((round) => round.answered === true && round.tool_failure === true);
   return row.rounds.flatMap((round) => {
     const lead = rounds > 1 ? `${String(round.round)}회차: ` : "";
     if (round.answered === false) {
@@ -232,7 +236,7 @@ function notesOf({
       const text = attempt?.failure_text ?? (cause === null ? null : failureCauseName(cause));
       return text === null ? [] : [`${lead}${text}`];
     }
-    return round.tool_failure === true && !searchShown ? [`${lead}검색 도구가 실패했다`] : [];
+    return round.tool_failure === true && !toldByCell ? [`${lead}검색 도구가 실패했다`] : [];
   });
 }
 

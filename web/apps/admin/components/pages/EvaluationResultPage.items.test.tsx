@@ -81,8 +81,8 @@ function filters(): string[] {
 }
 
 /** 표의 질문을 누른다. 좁은 폭의 목록에도 같은 단추가 있어 표 안에서 찾는다. */
-async function openRow(user: UserEvent, request: string): Promise<void> {
-  const found = await screen.findByRole("table", { name: "항목" });
+async function openRow(user: UserEvent, request: string, name = "항목"): Promise<void> {
+  const found = await screen.findByRole("table", { name });
   await user.click(within(found).getByRole("button", { name: request }));
 }
 
@@ -397,6 +397,52 @@ describe("검사가 섞인 세트와 판정한 쪽", () => {
   });
 });
 
+describe("반복 평가의 도구 실패와 실패", () => {
+  test("일부 회차만 검색 도구가 실패하면 그 회차를 질문 아래에 적는다", async () => {
+    await open({
+      rows: [
+        itemRow("priv-01", {
+          rounds: [
+            roundOf({ round: 1 }),
+            roundOf({ round: 2, tool_failure: true, evidence: null, source: null }),
+            roundOf({ round: 3 }),
+          ],
+        }),
+      ],
+      detail: { rounds: 3, slot_count: 3 },
+    });
+
+    expect((await table()).lines).toEqual([
+      "priv-01 | priv-01의 질문2회차: 검색 도구가 실패했다 | 2번 적중 | 2번 적중 | 세지 않음",
+    ]);
+  });
+
+  test("판정만 있는 세트에서는 실패한 회차가 있어도 판정 칸이 판정을 적는다", async () => {
+    await open({
+      rows: [
+        itemRow("doc", {
+          attempts: [attemptOf({ failure_cause: "timeout", failure_text: "시간 초과" })],
+          rounds: [
+            failedRound({ round: 1 }),
+            roundOf({
+              round: 2,
+              evidence: null,
+              source: null,
+              verdict: { correct: false, ungrounded: null, reason: "" },
+            }),
+          ],
+        }),
+      ],
+      items: [setItem({ id: "doc", evidence: [], criterion: "기준" })],
+      detail: { rounds: 2, slot_count: 2, criterion_count: 1 },
+    });
+
+    expect((await table()).lines).toEqual([
+      "doc | doc의 질문1회차: 시간 초과 | 1번 가운데 0번 맞음claude-opus-5 | 세지 않음",
+    ]);
+  });
+});
+
 describe("도는 평가", () => {
   const running: Partial<EvaluationDetail> = {
     state: "running",
@@ -424,6 +470,26 @@ describe("도는 평가", () => {
     expect(server.reads).toContain("finished");
     expect(lines.map((line) => line.split(" | ")[0])).toEqual(["priv-01"]);
     expect(screen.getByText("판정은 평가가 끝난 뒤에 고칠 수 있다.")).toBeDefined();
+  });
+
+  test("패널을 연 뒤 새로 시도가 생긴 항목을 누르면 다시 읽어 연다", async () => {
+    const { user, server } = await open({
+      rows: [itemRow("priv-01"), itemRow("priv-02", { attempts: [], rounds: [remainingRound()] })],
+      shown: { finished: ["priv-01"], remaining: ["priv-02"] },
+      runs: {
+        "run-priv-01": evaluationRun(),
+        "run-priv-02": evaluationRun({ run_id: "run-priv-02", item_id: "priv-02" }),
+      },
+      detail: running,
+    });
+    await openRow(user, "priv-01의 질문", "끝난 항목");
+    await within(panel()).findByText("run-priv-01");
+    server.rows = [itemRow("priv-01"), itemRow("priv-02", { rounds: [remainingRound()] })];
+
+    await user.click(screen.getByRole("button", { name: "남은 것 1" }));
+    await openRow(user, "priv-02의 질문");
+
+    await within(panel()).findByText("run-priv-02");
   });
 
   test("남은 것의 줄은 남음이라 적고 눌러 열 실행이 없다", async () => {

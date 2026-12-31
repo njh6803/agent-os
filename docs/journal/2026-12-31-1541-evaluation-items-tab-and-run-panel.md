@@ -40,6 +40,21 @@
   - 항목 목록의 로딩과 실패를 `ReadSection` 없이 지었다. 화면 머리를 하나 더 세우지 않으려는 것이고, 실패 때 보인 줄을 지우는 행동은 페이지 시험이 본다.
   - 검색의 열이 없는 세트의 "검색 도구가 실패했다" 줄은 명세 "셈"이 도구 실패가 근거 검사 없는 항목에도 선다고 해 그대로 둔다.
 
+## PR 직전 리뷰
+
+CodeRabbit CLI가 이 컨테이너에 없어(`which coderabbit`이 아무것도 내지 않았다) 대체 둘을 돌렸다. 둘 다 하위 에이전트가 했다.
+
+- `/security-review`: 지적 없음. 코드 읽기 판정이다.
+- `bug-perf-review`: 유효 2, 보류 1, 오탐 3. 셋 다 고쳤고, 고치기 전에 페이지 시험 셋이 빨간 것을 봤다.
+  - 반복 평가에서 일부 회차만 검색 도구가 실패하면 "2번 적중"에 묻혔다(Major). 질문 아래에 회차를 적는다.
+  - 패널이 먼저 읽은 목록이 낡아, 도는 평가에서 새로 시도가 생긴 항목을 "없다"고 적었다. 항목이 바뀌면 다시 읽고, 읽는 동안에는 "없다"를 적지 않는다.
+  - 실패한 회차가 있으면 판정 칸이 "1번 실패"로 덮였다. 판정 칸은 덮지 않는다.
+
 ## 검사
 
-(커밋 뒤에 적는다)
+- 첫 커밋 시도는 셋에 막혔다. e2e 파일의 서식, 실행 패널의 Esc 처리를 옮겨 깨진 변이 표(`.scratch/admin-login/probes/chat_read_mutations.toml`), pytest 1개 실패(`tests/widget_admin/test_startup_check.py`의 연결 수, 그 파일만 돌리면 10개 통과. 이 브랜치는 파이썬을 고치지 않았다).
+- 둘째 시도는 web 검사의 브라우저 연결 끊김(`PasswordRuleList.stories.tsx`, 그 파일만 돌리면 통과)에 막혔고 셋째가 통과했다(`a78fc804`).
+- `origin/dev`(`ba2f5b99`, #896)를 합친 뒤 `tools/run_checks.py`의 web 검사는 Vite의 `optimized dependencies changed. reloading` 뒤 시험 파일 47개를 불러오지 못했다. `pnpm -C web verify`를 다시 돌리면 327개 파일 6259개가 통과했다. 같은 실행의 pytest·pyright·경계와 ruff는 통과했다.
+- 사진 비교 `visual:admin:update`: 새 사진 16장(항목 탭 넷), 바뀐 사진 26장(결과 화면에 "항목" 탭이 하나 늘었다). 320 폭의 실행 패널 사진은 고정된 패널을 긴 페이지 전체로 찍어 아래에 목록이 보인다.
+- 관리 화면 e2e 26개 통과.
+- LLM 시험은 `core`, `channel`, `evaluation`, `worker`를 고치지 않아 치지 않았다.

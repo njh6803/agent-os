@@ -5,7 +5,7 @@
 // 화면의 주소를 다른 운영자에게 보내면 같은 화면이 열린다. 화면은 저절로 바뀌지 않는다. "새로 고침", 다시 열기, 창으로
 // 돌아오기, 쓰기 직후에 다시 읽는다(명세 "상태와 차례").
 
-import { useCallback } from "react";
+import { useCallback, useEffect } from "react";
 import type { EvaluationDetail, ItemFilter } from "../../api/evaluations";
 import {
   useEvaluation,
@@ -168,8 +168,15 @@ function ConnectedPanel({
       : attempts.find((one) => attemptKey(one) === chosen);
   const runId = attempt?.run_id ?? null;
   const run = useEvaluationRun(id, runId);
+  const { mutate: mutateItems } = items;
+  const { mutate: mutateRun } = run;
+  // 패널이 먼저 읽은 목록은 도는 평가에서 낡는다. 다른 항목을 열면 다시 읽는다
+  useEffect(() => {
+    void mutateItems();
+  }, [itemId, mutateItems]);
+  const found = row !== undefined && attempt !== undefined;
   const data: PanelData | undefined =
-    items.data === undefined
+    items.data === undefined || (!found && items.isValidating)
       ? undefined
       : row === undefined || attempt === undefined
         ? { kind: "missing" }
@@ -178,8 +185,6 @@ function ConnectedPanel({
           : run.data === undefined
             ? undefined
             : { kind: "attempt", row, attempt, run: run.data };
-  const { mutate: mutateItems } = items;
-  const { mutate: mutateRun } = run;
   return (
     <EvaluationRunPanel
       itemId={itemId}
