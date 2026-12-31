@@ -1,5 +1,5 @@
-"""통합 배포의 관리 명령(`deploy/reference/manage.sh`)의 켜기, 끄기, 상태 보기를 가짜 docker 로
-본다.
+"""통합 배포의 관리 명령(`deploy/reference/manage.sh`)의 켜기, 끄기, 상태 보기, 처음 채우기
+돕기를 가짜 docker 로 본다.
 
 임시 폴더에 두 묶음의 폴더를 차리고(Agent OS 쪽은 `deploy/standalone/` 의 진짜 파일) 스크립트를
 불러, 쓰인 파일과 가짜 docker 의 기록과 화면의 글과 종료 코드를 본다. 가짜 docker 는 `PATH` 앞에
@@ -12,15 +12,18 @@
 `network inspect`(표준 출력 `[]`, 오류 글 `Error response from daemon: network … not found`,
 종료 1), 만든 네트워크의 ID 한 줄, 데몬에 닿지 못할 때의 `failed to connect to the docker API …`
 와 종료 1 이다. 컨테이너의 `inspect` 줄과 서비스 이름, 잇는 네트워크의 컨테이너 이름도 진짜
-두 묶음에서 받은 것이다(아래 `AGENT_OS_ROWS` 의 주석). 나머지(있는 네트워크의 이름 없는 `inspect`,
-실패하는 `network create`·`compose up`·`compose down`·`compose config`, Compose 플러그인이 없을
-때, `compose ps -q` 의 컨테이너 ID, 이름을 묻는 `network inspect` 가 네트워크가 없을 때)는 지은
-글이다. 스크립트는 지은 글의 내용으로 판정하지 않는다.
+두 묶음에서 받은 것이다(아래 `AGENT_OS_ROWS` 의 주석). 나머지(있는 네트워크의 이름 없는
+`inspect`, 실패하는 `network create`·`compose up`·`compose down`·`compose config`, Compose
+플러그인이 없을 때, `compose ps -q` 의 컨테이너 ID, 이름을 묻는 `network inspect` 가 네트워크가
+없을 때, `run` 의 답)은 지은 글이다. 스크립트는 지은 글의 내용으로 판정하지 않는다. `openssl
+rand -hex 32` 의 답은 진짜처럼 16진수 64자 한 줄이되 `c0ffee` 로 시작해 시험이 그 값을 화면과
+인자에서 찾는다. 스크립트가 컨테이너 안에서 하는 복사와 주인 맞추기는 가짜가 하지 않는다.
 
 못 보는 것: 진짜 Compose 가 `.env` 의 `COMPOSE_FILE` 을 읽어 잇는 파일을 싣는 것, 두 서버가 서로
-닿는 것. 진짜 Docker 로 본 것은 `.scratch/deploy-package/probes/` 의 `up_real/` 과
-`stop_status_real/` 이고, 끝까지는 통합 배포 시험이 본다. 서버에서 부르는 다른 프로그램(`cp`,
-`mv`)의 인자에 비밀이 실리는지는 가짜 docker 가 보지 못해 리뷰가 본다.
+닿는 것, 컨테이너 안의 셸 글이 인증서를 놓는 것과 파일의 주인과 권한. 진짜 Docker 로 본 것은
+`.scratch/deploy-package/probes/` 의 `up_real/`, `stop_status_real/`, `setup_real/` 이고, 끝까지는
+통합 배포 시험이 본다. 서버에서 부르는 다른 프로그램(`cp`, `mv`, `chmod`, `readlink` 같은)의
+인자에 비밀이 실리는지는 가짜 docker 가 보지 못해 리뷰가 본다.
 """
 
 from __future__ import annotations
@@ -55,6 +58,23 @@ ANTHROPIC_API_KEY={SECRETS[2]}
 SEARCH_ENV = f"""RAG_ALLOWED_HOSTS=server.example.com,rag-engine
 POSTGRES_PASSWORD={SECRETS[3]}
 """
+
+# 문서 검색 서버 0.1.0-rc.7 의 `.env.example` 에서 관리 명령이 만지는 줄과 그 이웃만 옮긴 것이다.
+# 포트 줄은 진짜 양식도 주석이다.
+SEARCH_ENV_EXAMPLE = """# 단독 compose 의 설정.
+RAG_ENGINE_NAMESPACE=njh6803
+RAG_ENGINE_VERSION=0.1.0-rc.7
+
+RAG_ALLOWED_HOSTS=
+POSTGRES_PASSWORD=
+QDRANT_API_KEY=
+
+# RAG_ENGINE_API_PORT=443
+# RAG_ENGINE_API_BIND=0.0.0.0
+# RAG_ENGINE_ADMIN_PORT=8443
+"""
+
+IMAGE = "example-ns/agent-os-runtime:0.1.0"
 
 # 상태 보기가 컨테이너마다 읽는 칸. 차례는 서비스, `compose run` 으로 띄운 것인지, 상태, 종료 코드,
 # 재시작 정책, 상태 확인의 결과(상태 확인이 없으면 빈 칸)다.
@@ -103,7 +123,7 @@ if [[ -f .env ]]; then
   done <.env
 fi
 input=""
-IFS= read -r -d '' input || true
+[[ -t 0 ]] || IFS= read -r -d '' input || true
 printf '%s\0' "${PWD##*/}" "${COMPOSE_FILE-unset}" "$seen" "$input" "$#" "$@" >>"$FAKE_DOCKER_LOG"
 folder=${PWD##*/}
 
@@ -155,6 +175,21 @@ case "$1" in
         ;;
       *) echo "가짜 docker 가 모르는 호출: $*" >&2; exit 64 ;;
     esac
+    ;;
+  run)
+    if [[ " $* " == *" rand -hex 32 "* ]]; then
+      if [[ -n ${FAKE_OPENSSL_FAILS-} ]]; then
+        echo "docker: Error response from daemon: 지어낸 실패" >&2
+        exit 125
+      fi
+      n=0
+      [[ ! -f $FAKE_DOCKER_LOG.count ]] || read -r n <"$FAKE_DOCKER_LOG.count"
+      echo $((n + 1)) >"$FAKE_DOCKER_LOG.count"
+      printf 'c0ffee%058x\n' $((n + 1))
+    elif [[ -n ${FAKE_PLACE_FAILS-} ]]; then
+      echo "docker: Error response from daemon: 지어낸 bind 실패" >&2
+      exit 125
+    fi
     ;;
   compose)
     if [[ $2 == --profile ]]; then
@@ -236,6 +271,10 @@ class Done:
     def ups(self) -> list[Call]:
         return [call for call in self.calls if call.args[:2] == ("compose", "up")]
 
+    @property
+    def runs(self) -> list[Call]:
+        return [call for call in self.calls if call.args[0] == "run"]
+
 
 def _bash() -> str:
     """윈도에서는 Git 의 bash 를, 리눅스에서는 PATH 의 bash 를 쓴다."""
@@ -297,9 +336,15 @@ class Bundle:
         self.containers(side, *kept, *([row] if row else []))
 
     def run(
-        self, *args: str, cwd: Path | None = None, new_group: bool = False, **fake: str
+        self,
+        *args: str,
+        cwd: Path | None = None,
+        new_group: bool = False,
+        terminal: int | None = None,
+        **fake: str,
     ) -> Done:
-        """`manage.sh` 를 다른 폴더에서 상대 경로로 부른다. `fake` 는 가짜 docker 의 답을 정한다."""
+        """`manage.sh` 를 다른 폴더에서 상대 경로로 부른다. `fake` 는 가짜 docker 의 답을 정한다.
+        `terminal` 은 표준 입력으로 줄 가짜 터미널의 파일 번호다."""
         workdir = cwd if cwd is not None else self.root.parent / "elsewhere"
         workdir.mkdir(exist_ok=True)
         script = os.path.relpath(self.root / "manage.sh", workdir).replace(os.sep, "/")
@@ -316,7 +361,7 @@ class Bundle:
             [_bash(), script, *args],
             cwd=workdir,
             env=env,
-            stdin=subprocess.DEVNULL,
+            stdin=subprocess.DEVNULL if terminal is None else terminal,
             capture_output=True,
             text=True,
             encoding="utf-8",
@@ -350,9 +395,17 @@ def bundle(tmp_path: Path) -> Bundle:
     shutil.copytree(STANDALONE, root / "agent-os")
     shutil.copytree(REFERENCE / "join", root / "join")
     shutil.copy(REFERENCE / "manage.sh", root / "manage.sh")
+    # 판을 낼 때처럼 양식의 판 번호와 이름공간을 채운다.
+    example = root / "agent-os" / ".env.example"
+    filled = example.read_text(encoding="utf-8")
+    filled = filled.replace("@AGENT_OS_VERSION@", "0.1.0")
+    _write(example, filled.replace("@AGENT_OS_NAMESPACE@", "example-ns"))
     _write(root / "agent-os" / ".env", AGENT_OS_ENV)
     _write(root / "rag-engine" / "compose.yaml", "name: rag-engine\n")
+    _write(root / "rag-engine" / ".env.example", SEARCH_ENV_EXAMPLE)
     _write(root / "rag-engine" / ".env", SEARCH_ENV)
+    (root / "rag-engine" / "tls").mkdir()
+    (root / "rag-engine" / "models").mkdir()
     shutil.copy(REFERENCE / "rag-engine.lock", root / "rag-engine.lock")
     fake = tmp_path / "fake-bin" / "docker"
     _write(fake, FAKE_DOCKER)
@@ -391,10 +444,12 @@ def test_하위_명령이_없거나_help_면_쓰임새를_찍고_docker_를_부�
 
 def test_쓰임새에는_지금_되는_하위_명령만_있다(bundle: Bundle) -> None:
     listed = {
-        line.split()[0] for line in bundle.run("help").out.splitlines() if line.startswith("  ")
+        line.split()[0]
+        for line in bundle.run("help").out.splitlines()
+        if line.startswith("  ") and not line.startswith("   ")
     }
 
-    assert listed == {"up", "down", "status", "offline", "help"}
+    assert listed == {"setup", "up", "down", "status", "offline", "help"}
 
 
 @pytest.mark.parametrize(
@@ -1042,3 +1097,495 @@ def test_낮은_판이면_끄기와_상태_보기도_아무것도_하지_않는�
         ("version", "--format"),
         ("compose", "version"),
     ]
+
+
+# --- 처음 채우기 돕기 -----------------------------------------------------------------------
+
+SERVER = "ref.example.com"
+
+
+def _secret(index: int) -> str:
+    """가짜 docker 가 `index` 번째 openssl 호출에 내는 값."""
+    return f"c0ffee{index:058x}"
+
+
+@pytest.fixture
+def fresh(bundle: Bundle) -> Bundle:
+    """막 푼 묶음. 두 `.env` 가 없고 인증서 원본은 묶음 밖에 있다."""
+    bundle.agent_os_env.unlink()
+    bundle.search_env.unlink()
+    _write(bundle.root.parent / "certs" / "fullchain.pem", "지어낸 인증서\n")
+    _write(bundle.root.parent / "certs" / "privkey.pem", "지어낸 키\n")
+    return bundle
+
+
+def _setup_args(bundle: Bundle, server: str = SERVER) -> tuple[str, ...]:
+    certs = (bundle.root.parent / "certs").as_posix()
+    return (
+        "setup",
+        "--server-name",
+        server,
+        "--tls-cert",
+        f"{certs}/fullchain.pem",
+        "--tls-key",
+        f"{certs}/privkey.pem",
+    )
+
+
+def _place_certificates(bundle: Bundle) -> None:
+    """앞선 setup 이 컨테이너 안에서 놓은 인증서를 흉내 낸다."""
+    for folder in ("agent-os", "rag-engine"):
+        _write(bundle.root / folder / "tls" / "fullchain.pem", "놓인 인증서\n")
+        _write(bundle.root / folder / "tls" / "privkey.pem", "놓인 키\n")
+
+
+def _set_up(bundle: Bundle) -> None:
+    """한 번 채운 묶음으로 만든다."""
+    done = bundle.run(*_setup_args(bundle))
+    assert done.code == 0, done.out + done.err
+    _place_certificates(bundle)
+
+
+def _mounts(call: Call) -> list[str]:
+    # 윈도의 경로가 섞여도 같은 글로 견준다.
+    return [
+        call.args[i + 1].replace("\\", "/") for i, arg in enumerate(call.args) if arg == "--mount"
+    ]
+
+
+def _placing(done: Done) -> list[Call]:
+    """인증서를 놓는 컨테이너의 호출."""
+    return [call for call in done.runs if any("target=/in/key" in m for m in _mounts(call))]
+
+
+def test_setup_은_두_env_를_양식에서_만들고_칸을_채운다(fresh: Bundle) -> None:
+    done = fresh.run(*_setup_args(fresh))
+
+    assert done.code == 0, done.out + done.err
+    agent_os = (fresh.root / "agent-os" / ".env.example").read_text(encoding="utf-8")
+    agent_os = agent_os.replace(
+        "\nAGENT_OS_DATABASE_PASSWORD=\n", f"\nAGENT_OS_DATABASE_PASSWORD={_secret(1)}\n"
+    ).replace(
+        "\nWIDGET_ADMIN_DATABASE_PASSWORD=\n", f"\nWIDGET_ADMIN_DATABASE_PASSWORD={_secret(2)}\n"
+    )
+    assert fresh.agent_os_env.read_text(encoding="utf-8") == (
+        agent_os + "COMPOSE_FILE=compose.yaml:../join/agent-os.yaml\n"
+    )
+    search = (
+        SEARCH_ENV_EXAMPLE.replace(
+            "RAG_ALLOWED_HOSTS=\n", f"RAG_ALLOWED_HOSTS={SERVER},rag-engine\n"
+        )
+        .replace("POSTGRES_PASSWORD=\n", f"POSTGRES_PASSWORD={_secret(3)}\n")
+        .replace("QDRANT_API_KEY=\n", f"QDRANT_API_KEY={_secret(4)}\n")
+    )
+    assert fresh.search_env.read_text(encoding="utf-8") == search + (
+        "RAG_ENGINE_ADMIN_PORT=8445\n"
+        "RAG_ENGINE_API_BIND=127.0.0.1\n"
+        "RAG_ENGINE_API_PORT=9443\n"
+        "COMPOSE_FILE=compose.yaml:../join/rag-engine.yaml\n"
+    )
+    assert "bash manage.sh up" in done.out
+
+
+def test_setup_의_비밀_값은_serve_이미지의_openssl_이_로그_없이_만든다(fresh: Bundle) -> None:
+    done = fresh.run(*_setup_args(fresh))
+
+    openssl = [call.args for call in done.runs if "rand" in call.args]
+    command = ("run", "--rm", "--log-driver", "none", "--network", "none")
+    command += ("--entrypoint", "openssl", IMAGE, "rand", "-hex", "32")
+    assert openssl == [command] * 4
+
+
+def test_setup_의_비밀_값은_화면과_docker_의_인자에_없다(fresh: Bundle) -> None:
+    done = fresh.run(*_setup_args(fresh))
+
+    seen = done.out + done.err + "\n".join(" ".join(call.args) for call in done.calls)
+    assert done.code == 0, done.err
+    assert _secret(1) in fresh.agent_os_env.read_text(encoding="utf-8")
+    assert "c0ffee" not in seen
+
+
+def test_빈_서버에서_setup_은_네트워크를_만든_뒤에_컨테이너를_띄운다(fresh: Bundle) -> None:
+    done = fresh.run(*_setup_args(fresh))
+
+    commands = [call.args for call in done.calls]
+    create = commands.index(("network", "create", "--ipv6=false", NETWORK))
+    assert done.runs
+    assert create < commands.index(done.runs[0].args)
+    assert done.ups == []
+
+
+def test_setup_은_원본을_파일_하나씩_붙여_두_폴더의_tls_에_놓는다(fresh: Bundle) -> None:
+    done = fresh.run(*_setup_args(fresh))
+
+    (place,) = _placing(done)
+    certs = (fresh.root.parent / "certs").as_posix()
+    root = fresh.root.as_posix()
+    assert _mounts(place) == [
+        f'type=bind,"source={certs}/fullchain.pem",target=/in/cert,readonly',
+        f'type=bind,"source={certs}/privkey.pem",target=/in/key,readonly',
+        f'type=bind,"source={root}/agent-os/tls",target=/out/agent-os',
+        f'type=bind,"source={root}/rag-engine/tls",target=/out/rag-engine',
+    ]
+    assert place.args[:6] == ("run", "--rm", "--network", "none", "--user", "0:0")
+    assert IMAGE in place.args
+    script = place.args[place.args.index("-c") + 1]
+    assert "chown 0:101" in script
+    assert "chmod 640" in script
+
+
+def test_setup_에_준_상대_경로는_부른_자리에서_푼다(fresh: Bundle) -> None:
+    done = fresh.run(
+        "setup",
+        "--server-name",
+        SERVER,
+        "--tls-cert",
+        "certs/fullchain.pem",
+        "--tls-key",
+        "certs/privkey.pem",
+        cwd=fresh.root.parent,
+    )
+
+    assert done.code == 0, done.out + done.err
+    (place,) = _placing(done)
+    source = _mounts(place)[0]
+    assert "/certs/fullchain.pem" in source
+    assert '"source=certs' not in source
+
+
+def test_setup_은_임베딩_모델_폴더를_만들어_uid_10001_에게_준다(fresh: Bundle) -> None:
+    done = fresh.run(*_setup_args(fresh))
+
+    (models,) = [call for call in done.runs if any("target=/models" in m for m in _mounts(call))]
+    root = fresh.root.as_posix()
+    assert _mounts(models) == [f'type=bind,"source={root}/rag-engine/models",target=/models']
+    script = models.args[models.args.index("-c") + 1]
+    assert "mkdir -p /models/embedding" in script
+    assert "chown -R 10001:10001 /models" in script
+
+
+def test_인증서를_놓지_못하면_1_로_끝난다(fresh: Bundle) -> None:
+    done = fresh.run(*_setup_args(fresh), FAKE_PLACE_FAILS="1")
+
+    assert done.code == 1
+    assert "인증서" in done.err
+    assert "bash manage.sh setup" in done.err
+
+
+def test_openssl_이_실패하면_비밀번호를_적지_않고_1_로_끝난다(fresh: Bundle) -> None:
+    done = fresh.run(*_setup_args(fresh), FAKE_OPENSSL_FAILS="1")
+
+    assert done.code == 1
+    assert "AGENT_OS_DATABASE_PASSWORD=" in fresh.agent_os_env.read_text("utf-8").split("\n")
+    assert "bash manage.sh setup" in done.err
+
+
+# --- 다시 쳤을 때 ---------------------------------------------------------------------------
+
+
+def _snapshot(bundle: Bundle) -> list[tuple[bytes, int]]:
+    envs = (bundle.agent_os_env, bundle.search_env)
+    return [(env.read_bytes(), env.stat().st_ino) for env in envs]
+
+
+def test_다시_치면_비밀과_운영자가_고친_줄을_그대로_두고_env_를_다시_쓰지_않는다(
+    fresh: Bundle,
+) -> None:
+    _set_up(fresh)
+    edited = fresh.search_env.read_text(encoding="utf-8").replace(
+        "RAG_ENGINE_API_BIND=127.0.0.1", "RAG_ENGINE_API_BIND=0.0.0.0"
+    )
+    _write(fresh.search_env, edited + "# 운영자의 주석\nRAG_MAX_UPLOAD_MB=200\n")
+    before = _snapshot(fresh)
+
+    done = fresh.run("setup")
+
+    assert done.code == 0, done.out + done.err
+    assert _snapshot(fresh) == before
+    assert not [call for call in done.runs if "rand" in call.args]
+    assert _placing(done) == []
+    assert "인증서는 그대로" in done.out
+
+
+def test_다시_치며_서버_이름을_바꾸면_거기서_나온_칸만_고친다(fresh: Bundle) -> None:
+    _set_up(fresh)
+    edited = fresh.search_env.read_text(encoding="utf-8").replace(
+        f"RAG_ALLOWED_HOSTS={SERVER},rag-engine",
+        f"RAG_ALLOWED_HOSTS={SERVER},rag-engine,other.example.com",
+    )
+    _write(fresh.search_env, edited)
+    agent_os = fresh.agent_os_env.read_bytes()
+
+    done = fresh.run("setup", "--server-name", "new.example.com")
+
+    assert done.code == 0, done.out + done.err
+    assert fresh.search_env.read_text(encoding="utf-8") == edited.replace(
+        f"RAG_ALLOWED_HOSTS={SERVER},", "RAG_ALLOWED_HOSTS=new.example.com,"
+    )
+    assert fresh.agent_os_env.read_bytes() == agent_os
+    assert "bash manage.sh up" in done.out
+
+
+def test_다시_치며_인증서를_새로_주면_프록시가_다시_읽게_하는_명령을_알린다(
+    fresh: Bundle,
+) -> None:
+    first = fresh.run(*_setup_args(fresh))
+    _place_certificates(fresh)
+
+    second = fresh.run(*_setup_args(fresh))
+
+    assert "nginx" not in first.out
+    assert second.code == 0, second.out + second.err
+    for line in (
+        "docker compose exec proxy nginx -c /etc/agent-os/proxy/nginx.conf -t",
+        "docker compose exec proxy nginx -c /etc/agent-os/proxy/nginx.conf -s reload",
+        "docker compose exec proxy nginx -t -c /etc/rag-engine/proxy/nginx.conf",
+        "docker compose exec proxy nginx -s reload -c /etc/rag-engine/proxy/nginx.conf",
+    ):
+        assert line in second.out
+
+
+def test_한쪽_폴더에만_인증서가_있으면_원본의_위치를_다시_받는다(fresh: Bundle) -> None:
+    _set_up(fresh)
+    (fresh.root / "rag-engine" / "tls" / "privkey.pem").unlink()
+
+    done = fresh.run("setup")
+
+    assert done.code == 2
+    assert "--tls-cert" in done.err
+
+
+def test_setup_은_이미_있는_env_의_빈_칸만_채운다(bundle: Bundle) -> None:
+    _place_certificates(bundle)
+    agent_os = bundle.agent_os_env.read_text(encoding="utf-8")
+
+    done = bundle.run("setup")
+
+    assert done.code == 0, done.out + done.err
+    assert bundle.agent_os_env.read_text(encoding="utf-8") == (
+        agent_os + "COMPOSE_FILE=compose.yaml:../join/agent-os.yaml\n"
+    )
+    search = bundle.search_env.read_text(encoding="utf-8")
+    assert f"POSTGRES_PASSWORD={SECRETS[3]}\n" in search
+    assert f"QDRANT_API_KEY={_secret(1)}\n" in search
+    assert "RAG_ALLOWED_HOSTS=server.example.com,rag-engine\n" in search
+
+
+@pytest.mark.parametrize("empty", ['""', "''", "  # 비어 있다", "   "])
+def test_따옴표나_주석만_든_칸은_빈_칸으로_본다(bundle: Bundle, empty: str) -> None:
+    _place_certificates(bundle)
+    _write(bundle.search_env, SEARCH_ENV + f"QDRANT_API_KEY={empty}\n")
+
+    done = bundle.run("setup")
+
+    assert done.code == 0, done.out + done.err
+    assert f"QDRANT_API_KEY={_secret(1)}\n" in bundle.search_env.read_text(encoding="utf-8")
+
+
+def test_이미_적힌_다른_포트_값은_두고_알린다(bundle: Bundle) -> None:
+    _place_certificates(bundle)
+    _write(bundle.search_env, SEARCH_ENV + "RAG_ENGINE_ADMIN_PORT=8443\n")
+
+    done = bundle.run("setup")
+
+    assert done.code == 0, done.out + done.err
+    search = bundle.search_env.read_text(encoding="utf-8")
+    assert "RAG_ENGINE_ADMIN_PORT=8443\n" in search
+    assert "RAG_ENGINE_ADMIN_PORT 값 8443 은 그대로 두었습니다(통합 배포의 값 8445)" in done.out
+
+
+def test_서버_이름_꼴이_아닌_적힌_값은_서버_이름으로_보지_않는다(bundle: Bundle) -> None:
+    _place_certificates(bundle)
+    _write(bundle.search_env, "RAG_ALLOWED_HOSTS=https://x.example.com:443,rag-engine\n")
+
+    done = bundle.run("setup")
+
+    assert done.code == 2, done.out + done.err
+    assert "--server-name" in done.err
+
+
+@pytest.mark.parametrize(
+    "written",
+    [
+        "POSTGRES_PASSWORD: kept-value\n",
+        "POSTGRES_PASSWORD:kept-value\n",
+        "\ufeffPOSTGRES_PASSWORD=kept-value\n",
+    ],
+)
+def test_Compose_가_읽는_다른_꼴로_적힌_비밀은_다시_만들지_않는다(
+    bundle: Bundle, written: str
+) -> None:
+    _place_certificates(bundle)
+    _write(bundle.search_env, written + "RAG_ALLOWED_HOSTS=server.example.com,rag-engine\n")
+
+    done = bundle.run("setup")
+
+    assert done.code == 0, done.out + done.err
+    search = bundle.search_env.read_text(encoding="utf-8")
+    assert search.startswith(written)
+    assert search.count("POSTGRES_PASSWORD") == 1
+
+
+def test_목록에_이미_있는_서버_이름을_주면_다른_이름을_바꾸지_않는다(bundle: Bundle) -> None:
+    _place_certificates(bundle)
+    hosts = "RAG_ALLOWED_HOSTS=internal.corp,server.example.com,rag-engine\n"
+    _write(bundle.search_env, hosts)
+
+    done = bundle.run("setup", "--server-name", "server.example.com")
+
+    assert done.code == 0, done.out + done.err
+    assert bundle.search_env.read_text(encoding="utf-8").startswith(hosts)
+
+
+def test_setup_이_쓴_COMPOSE_FILE_줄을_상태_보기가_맞다고_읽는다(fresh: Bundle) -> None:
+    _set_up(fresh)
+
+    done = fresh.run("status")
+
+    section = done.out.split("== COMPOSE_FILE 줄 ==")[1].split("== 결과 ==")[0]
+    assert section.count("맞습니다") == 2, done.out + done.err
+    assert "어긋" not in section
+
+
+def test_서버_이름은_소문자로_적는다(fresh: Bundle) -> None:
+    done = fresh.run(*_setup_args(fresh, "Ref.Example.COM"))
+
+    assert done.code == 0, done.out + done.err
+    hosts = f"RAG_ALLOWED_HOSTS={SERVER},rag-engine"
+    assert hosts in fresh.search_env.read_text(encoding="utf-8").split("\n")
+
+
+# --- 묻지 않고 도는 자리와 틀린 부르기 -------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("args", "named"),
+    [
+        ((), ("--server-name", "--tls-cert", "--tls-key")),
+        (("--server-name", SERVER), ("--tls-cert", "--tls-key")),
+        (("--server-name", SERVER, "--tls-cert", "a.pem"), ("--tls-key",)),
+        (("--tls-cert", "a.pem", "--tls-key", "b.pem"), ("--server-name",)),
+    ],
+)
+def test_화면이_아닌_데서_값이_빠지면_빠진_것을_찍고_2_로_끝난다(
+    fresh: Bundle, args: tuple[str, ...], named: tuple[str, ...]
+) -> None:
+    done = fresh.run("setup", *args)
+
+    assert done.code == 2, done.out + done.err
+    first_line = done.err.split("\n")[0]
+    for option in ("--server-name", "--tls-cert", "--tls-key"):
+        assert (option in first_line) == (option in named), done.err
+    assert not fresh.agent_os_env.exists()
+    assert not fresh.search_env.exists()
+    assert done.runs == []
+    assert not [call for call in done.calls if call.args[0] == "network"]
+
+
+@pytest.mark.parametrize(
+    "args",
+    [
+        ("--server-name",),
+        ("--server-name", ""),
+        ("--server-name", "a b"),
+        ("--server-name", "https://ref.example.com"),
+        ("--server-name", "ref.example.com:443"),
+        ("--server-name", "rag-engine"),
+        ("--unknown", "x"),
+        ("지금",),
+    ],
+)
+def test_setup_의_틀린_옵션은_2_로_끝나고_아무것도_하지_않는다(
+    fresh: Bundle, args: tuple[str, ...]
+) -> None:
+    done = fresh.run("setup", *args)
+
+    assert done.code == 2, done.out + done.err
+    assert "bash manage.sh help" in done.err
+    assert done.calls == ()
+    assert not fresh.agent_os_env.exists()
+
+
+def test_setup_도_낮은_Docker_면_아무것도_하지_않는다(fresh: Bundle) -> None:
+    done = fresh.run(*_setup_args(fresh), FAKE_ENGINE_VERSION="27.5.1")
+
+    assert done.code == 1
+    assert done.runs == []
+    assert not fresh.agent_os_env.exists()
+
+
+def test_쓰임새는_setup_의_옵션_이름을_적는다(bundle: Bundle) -> None:
+    out = bundle.run("help").out
+
+    for option in ("--server-name", "--tls-cert", "--tls-key"):
+        assert option in out
+
+
+# 파일의 권한과 가짜 터미널은 윈도의 Git Bash 에 없어 리눅스에서만 둔다.
+if os.name == "posix":
+    import pty
+
+    def test_새로_만든_env_는_주인만_읽는다(fresh: Bundle) -> None:
+        done = fresh.run(*_setup_args(fresh))
+
+        assert done.code == 0, done.out + done.err
+        for env in (fresh.agent_os_env, fresh.search_env):
+            assert env.stat().st_mode & 0o777 == 0o600
+
+    def test_비밀을_더한_env_는_주인만_읽게_남는다(bundle: Bundle) -> None:
+        _place_certificates(bundle)
+        bundle.search_env.chmod(0o644)
+
+        done = bundle.run("setup")
+
+        assert done.code == 0, done.out + done.err
+        assert bundle.search_env.stat().st_mode & 0o777 == 0o600
+
+    def _on_terminal(bundle: Bundle, typed: str, *args: str) -> Done:
+        """가짜 터미널을 표준 입력으로 주고 `typed` 를 미리 쳐 둔다. 끝의 Ctrl-D 는 물음이 더
+        있을 때 시험이 멈춰 있지 않게 한다."""
+        primary, secondary = pty.openpty()
+        try:
+            os.write(primary, (typed + "\x04").encode())
+            return bundle.run(*args, cwd=bundle.root.parent, terminal=secondary)
+        finally:
+            os.close(primary)
+            os.close(secondary)
+
+    def test_터미널에서는_빠진_값을_묻는다(fresh: Bundle) -> None:
+        typed = f"{SERVER}\ncerts/fullchain.pem\ncerts/privkey.pem\n"
+
+        done = _on_terminal(fresh, typed, "setup")
+
+        assert done.code == 0, done.out + done.err
+        assert "서버 이름" in done.err
+        assert "인증서 파일" in done.err
+        assert "키 파일" in done.err
+        assert f"RAG_ALLOWED_HOSTS={SERVER},rag-engine" in fresh.search_env.read_text("utf-8")
+
+    def test_터미널에서_다시_치면_지금_값을_보이고_빈_답은_그대로_둔다(fresh: Bundle) -> None:
+        _set_up(fresh)
+        before = fresh.search_env.read_bytes()
+
+        done = _on_terminal(fresh, "\n\n", "setup")
+
+        assert done.code == 0, done.out + done.err
+        assert f"[{SERVER}]" in done.err
+        assert "키 파일" not in done.err
+        assert fresh.search_env.read_bytes() == before
+        assert "인증서는 그대로" in done.out
+
+    def test_터미널에서_틀린_서버_이름과_빈_답은_다시_묻는다(fresh: Bundle) -> None:
+        typed = f"\nhttps://x\n{SERVER}\n\ncerts/fullchain.pem\n\ncerts/privkey.pem\n"
+
+        done = _on_terminal(fresh, typed, "setup")
+
+        assert done.code == 0, done.out + done.err
+        assert f"RAG_ALLOWED_HOSTS={SERVER},rag-engine" in fresh.search_env.read_text("utf-8")
+
+    def test_묻는_도중에_입력이_끝나면_2_로_끝난다(fresh: Bundle) -> None:
+        done = _on_terminal(fresh, "", "setup")
+
+        assert done.code == 2, done.out + done.err
+        assert not fresh.agent_os_env.exists()
+        assert done.runs == []

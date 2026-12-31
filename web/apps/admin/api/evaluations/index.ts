@@ -21,6 +21,9 @@ export {
 export type Evaluation = components["schemas"]["EvaluationSummaryRow"];
 export type EvaluationPage = components["schemas"]["EvaluationList"];
 export type EvaluationSet = components["schemas"]["EvaluationSetRow"];
+export type EvaluationAgent = components["schemas"]["EvaluationAgent"];
+export type EvaluationStart = components["schemas"]["EvaluationStart"];
+export type ApprovedTool = components["schemas"]["EvaluationApprovedTool"];
 
 /**
  * 평가 목록의 한 쪽(`GET /evaluations`). 도는 것과 기다리는 것(`active`)은 쪽과 상관없이 전부가 도는 차례로 오고, 나머지는
@@ -103,6 +106,31 @@ export async function deleteEvaluation(id: string): Promise<void> {
 export async function deleteEvaluationSet(id: string): Promise<void> {
   const { error, response } = await operatorClient()
     .DELETE("/evaluation-sets/{set_id}", { params: { path: { set_id: id } } })
+    .catch((cause: unknown) => {
+      throw unreachable(cause);
+    });
+  if (!response.ok) {
+    throw failureOf(response.status, error);
+  }
+}
+
+/** 그 에이전트의 연결과, 승인을 묻거나 막히는 도구 가운데 이름이 적힌 것(`GET /evaluation-agents/{name}`). */
+export async function readEvaluationAgent(name: string): Promise<EvaluationAgent> {
+  const { data, error, response } = await operatorClient()
+    .GET("/evaluation-agents/{name}", { params: { path: { name } } })
+    .catch((cause: unknown) => {
+      throw unreachable(cause);
+    });
+  if (data === undefined) {
+    throw failureOf(response.status, error);
+  }
+  return data;
+}
+
+/** 평가를 시작해 줄에 세운다(`POST /evaluations`, 202). 서버가 막으면 그 봉투를 던진다. */
+export async function startEvaluation(body: EvaluationStart): Promise<void> {
+  const { error, response } = await operatorClient()
+    .POST("/evaluations", { body })
     .catch((cause: unknown) => {
       throw unreachable(cause);
     });

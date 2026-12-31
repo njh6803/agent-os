@@ -93,6 +93,8 @@ def attempt(
         args,
         cwd=cwd,
         env=env,
+        # 터미널에서 돌려도 관리 명령이 화면에서 묻지 않게 한다.
+        stdin=subprocess.DEVNULL,
         capture_output=True,
         text=True,
         encoding="utf-8",
