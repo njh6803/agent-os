@@ -198,6 +198,7 @@ HIGH 0, MEDIUM 0. 지적이 없어 오탐을 거르는 하위 작업은 띄우�
 - PR #888(base dev)을 열고 `@coderabbitai review`를 남겼다. 인계 계기(`PR 연 뒤`)가 한 번 더 왔고, 까닭이 같아 인계하지 않았다.
 - `66b75e4a`의 검사는 모두 통과했다. claude-review의 첫 회차는 "지적 없음"이다. CodeRabbit은 무료 리뷰의 한도에 걸려 리뷰하지 않았고, 회차로 세지 않는다.
 - 그 사이 PR #887(answer-markdown 05)이 먼저 병합돼 명세의 "티켓을 쪼갤 때"가 충돌했다. 정해 둔 대로 풀었다. 그 절은 이쪽의 나눔 표를 택하고 "PR #887로 열려 있다"를 합쳐졌다고 고쳤다. "덜 온 모양을 감추는 규칙"은 git이 그쪽 문장으로 합쳤다. 05는 기다리는 것이 없어져, 그 티켓의 `Blocked by`와 명세의 표와 기능 계획의 한 문장을 고쳤다.
+- 합치는 커밋(`3467d481`)은 dev의 웹 코드가 함께 스테이지돼 전체 검사가 돌았고 19분 걸렸다. 그 사이 #882(deploy-package 04)가 병합돼 한 번 더 합쳤다. 대기열 항목 `handoff-trigger-repeats-at-depth-limit`의 회차 줄이 충돌해, 그쪽 12회차 뒤에 13회차로 이었다.
 
 ## 회고
 
@@ -211,7 +212,7 @@ HIGH 0, MEDIUM 0. 지적이 없어 오탐을 거르는 하위 작업은 띄우�
 - `ticket-term-unexplained-at-first-use` 13회차. 교환, 실행 손잡이, 재생 구간, 픽스처에 풀이가 없어 셀프 리뷰 표준 축이 Minor로 잡았다.
 - `ticket-verify-line-misses-conditional-runs` 7회차. 06과 08이 픽스처 플러그인을 고칠 수 있는데 단독 배포 e2e가 검증에 없었다. 셀프 리뷰 표준 축이 Minor로 잡았다.
 - `0420` 35회차. 보고서가 기다리는 티켓을 바꾼 뒤 pilot-release 명세에 옛 문장이 남아 셀프 리뷰 명세 축이 Major로 잡았다.
-- `handoff-trigger-repeats-at-depth-limit` 12회차. `depth` 7, `limit` 8인 세션에 `커밋 뒤`와 `PR 연 뒤` 계기가 왔다.
+- `handoff-trigger-repeats-at-depth-limit` 13회차. `depth` 7, `limit` 8인 세션에 `커밋 뒤`와 `PR 연 뒤` 계기가 왔다.
 
 새 항목이다. 사건이 하나씩 있고 PR 하나로 되돌릴 수 있으며, 첫 항목 말고는 회차가 1이라 반영하지 않는다.
 

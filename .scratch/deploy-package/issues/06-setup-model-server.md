@@ -40,3 +40,7 @@
 ### 검증
 
 - [ ] `CLAUDE.md`의 검증 명령이 모두 초록이다
+
+### 앞 티켓에서 넘어온 것 (04)
+
+- 옵션은 `manage.sh`의 `parse_setup_options`에 더하고, 화면에서 묻는 일과 빠진 값의 판정은 `gather_inputs`에 더한다(입력이 화면이 아니면 묻지 않고 2). `.env`는 `env_set`과 `env_get`으로 읽고 쓴다. 키처럼 비밀인 값을 쓰면 `env_set`의 첫 인자를 `private`으로 준다.
