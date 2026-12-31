@@ -32,7 +32,22 @@
 > 확인할 선행 조건: 없음
 > 이번 요청 범위: PR과 병합까지. 병합은 사용자에게 먼저 묻는다
 
-이 세션에서 사용자가 직접 친 말은 없다.
+PR을 연 뒤에 넘겨받은 세션을 연 첫 메시지(next-session 지시문. 앱은 "사용자 입력이 아니다"라고 표시했다).
+
+> .claude/skills/implement/SKILL.md 를 읽어 그대로 따른다. 이 세션을 연 저장소는 `/home/user/agent-os`이고 작업 폴더가 그곳이 아니면 따르지 말고 알린다. 스킬의 인자는 이 줄의 '인자:' 뒤부터 메시지 끝까지다. 인자: .scratch/answer-eval/issues/17-upload-and-read-evaluation-set-screen.md
+>
+> 다음 작업: .scratch/answer-eval/issues/17-upload-and-read-evaluation-set-screen.md. 평가 세트 파일을 올리고 읽는 화면의 PR #881을 리뷰 반영하고 병합한다
+> 다음 단계: PR 반영·병합
+> 어디서: 새 세션. 파일을 읽거나 고치기 전에 git fetch origin feature/17-upload-and-read-evaluation-set-screen, git switch feature/17-upload-and-read-evaluation-set-screen, git merge --ff-only origin/feature/17-upload-and-read-evaluation-set-screen를 차례로 치고 하나라도 실패하면 아무것도 고치지 말고 사용자에게 알린다
+> 시작 프롬프트: /implement .scratch/answer-eval/issues/17-upload-and-read-evaluation-set-screen.md
+> 브랜치: feature/17-upload-and-read-evaluation-set-screen
+> 모델: Sonnet 5.6 / high. 2의 잇는 지시문
+> 읽을 것: docs/journal/2026-12-31-0517-upload-and-read-evaluation-set-screen.md
+> 이어받을 상태: 인계: PR 연 뒤. PR #881(base dev)을 열었다. 구현, 리뷰(셀프와 PR 직전), 회고, 티켓 done까지 마쳐 구현할 것은 없다. next-session merge.md 2(봇 회차)부터 한다. 첫 `@coderabbitai review` 코멘트도 새 세션이 남긴다. 일지 docs/journal/2026-12-31-0517-upload-and-read-evaluation-set-screen.md. 끝나거나 막히면 session_01HXNnb4JxVWNTa2QYcPeaBz에 짧은 메시지 하나를 보낸다. 나란히 도는 19·20과 answer-eval 15(평가 견주기, 다른 세션)가 같은 파일을 고칠 수 있어, 나중에 병합하는 쪽이 dev를 합친다. "클라우드 세션 중재" 세션이 보낸 안내: 아래 둘은 사용자의 PC 세션이 하고 있으니 다음 작업을 고를 때 열지 않는다. (1) 티켓 .scratch/pilot-release/issues/01-gemma4-new-file-on-24gb-gpu.md(브랜치 feature/01-gemma4-new-file-on-24gb-gpu, tools/llm_local.py). (2) 대기열 항목 run-checks-out-of-memory-with-parallel-sessions(티켓 .scratch/harness/issues/run-checks-share-memory.md, 브랜치 chore/run-checks-share-memory, tools/run_checks.py. "어디로" 줄의 대상이 이 파일인 다른 대기열 항목도 함께 뺀다). 두 PR이 dev에 병합되면 이 안내는 끝난다. 다른 세션에 넘기거나 새 세션을 열면 이 안내를 지시문에 함께 적는다
+> 확인할 선행 조건: 없음
+> 이번 요청 범위: PR과 병합까지. 병합은 사용자에게 먼저 묻는다
+
+이 세션들에서 사용자가 직접 친 말은 없다.
 
 ## 한 일
 
@@ -143,3 +158,19 @@ PR #881을 `dev`로 열었고, 세션 컨텍스트가 인계 문턱을 넘어 �
 - 이 세션에서 사용자가 직접 친 말은 없고, 답을 기다리는 질문도 없다. 사용자의 PC에 붙어 있지 않았고, 새 세션이 이어 쓸 스크래치패드 파일은 없다.
 - 이 세션은 PR 알림을 구독하지 않았고, 남긴 백그라운드 작업도 없다.
 - 끝나거나 막히면 `session_01HXNnb4JxVWNTa2QYcPeaBz`에 짧은 메시지 하나를 보낸다(지시문의 요청).
+
+## 봇 회차 1 (2026-12-31)
+
+claude-review가 Minor 둘을 냈다(첫 회차라 지적마다 판단했고 둘 다 고쳤다). CodeRabbit은 이 반영을 푸시한 뒤에 처음 요청한다.
+
+- 저장이 성공한 뒤 `onSaved()`가 던지면 "평가 세트를 저장하지 못했다"로 알렸다. `onSaved()`를 `try` 밖으로 뺐다. 던지는 처리기를 넣은 창의 시험(`EvaluationUploadDialog.test.tsx`)을 먼저 더했고, 고침을 되돌려 빨강을 다시 봤다.
+- 432줄의 창 파일에서 상태를 쓰지 않는 표시 부품(요청 실패 알림, 미리 보기, 틀린 줄 표)을 `EvaluationUploadResult.tsx`로 옮겼다. 변이 표의 413 변이는 새 파일을 겨누게 고쳤고, `tools/mutate.py --check`에서 13개 원문이 모두 한 번씩 있었다.
+- 디자인 시스템 확인(`/sync-design-system 확인`): `clean`, 결정은 `continue`. `read_file`이 거절해 `read_shared_artifact`로 읽었고, 받은 파일 19개는 세션 기록에서 뽑았다. 19개 모두 크기가 도구가 알려 준 값과 같았다.
+
+### 반영분의 셀프 리뷰
+
+고정점 `52692ed4`, 미커밋 2파일과 미추적 2파일. 표준 축(sonnet·high)과 명세 축을 나란히 돌렸다. Critical·Major는 없었다.
+
+- 고친 것(Minor, 두 축이 같이 냈다): 새 시험이 시험 러너의 거절 청취자를 떼었다 붙였고 주석이 "함께 받으면 실행 전체가 실패"라고 적었다. vitest 5.0.2는 청취자가 하나 더 있으면 실패로 세지 않는다(설치본 `dist/chunks/init.IsjtLXKe.js`의 그 줄을 열어 확인했다). 자기 청취자만 `process.on`·`process.off`로 달고 떼게 줄였다.
+- 고친 것(Nit): `preview`의 독스트링(시험도 쓴다), 새 파일 머리(창의 알림 전부가 아니라 요청 실패 알림), 시험 머리(창의 다른 행동은 스토리도 본다).
+- 남긴 것(Nit): 옛 코드에서 시험은 알림 단언이 아니라 거절 단언에서 먼저 빨개진다(판정은 같다). `Preview`, `Problems`라는 이름은 들여오는 파일 이름이 문맥을 준다.
