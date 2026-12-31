@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import re
+import shlex
 from pathlib import Path
 
 import pytest
@@ -25,6 +26,8 @@ from tests.tools.llm_local_world import (
 from tools.llm_local import Outcome
 
 from tools import llm_local
+
+CONFIG = Path(__file__).resolve().parents[2] / "tools" / "llm_local_server" / "main.tf"
 
 
 @pytest.fixture
@@ -270,10 +273,47 @@ def test_모델에_덧붙인_서버_옵션은_그_모델의_명령에만_실린�
     assert second.count("--tool-call-parser") == 1
 
 
-def test_병합_조건의_1번_모델은_가중치_판을_고정해_띄운다() -> None:
+@pytest.mark.parametrize("number", [1, 2])
+def test_병합_조건의_모델은_가중치_판을_고정해_띄운다(number: int) -> None:
     # 시험이 남의 저장소의 최신 가중치를 읽으면 같은 커밋의 시험이 날마다 다른 모델을 볼 수 있다.
-    args = " ".join(llm_local.MODELS[0].server_args)
+    args = " ".join(llm_local.MODELS[number - 1].server_args)
     assert re.search(r"--revision [0-9a-f]{40}\b", args)
+
+
+def server_words(candidate: llm_local.Candidate) -> list[list[str]]:
+    """서버마다 셸이 가르는 낱말."""
+    return [shlex.split(option) for option in llm_local.server_options(candidate)]
+
+
+def test_1번_모델은_NVFP4_파일을_생각한_글을_떼는_옵션과_함께_띄운다() -> None:
+    gemma = server_words(llm_local.candidates()[0])[0]
+    assert "RedHatAI/gemma-4-26B-A4B-it-NVFP4" in gemma[0:3]
+    pairs = list(zip(gemma, gemma[1:], strict=False))
+    assert ("--max-model-len", "32768") in pairs
+    assert ("--tool-call-parser", "gemma4") in pairs
+    assert ("--reasoning-parser", "gemma4") in pairs
+    assert ("--chat-template", "examples/tool_chat_template_gemma4.jinja") in pairs
+
+
+def test_GPU를_혼자_쓰는_서버에만_1번_모델의_메모리_몫을_주고_같은_옵션이_둘이_아니다() -> None:
+    for candidate in llm_local.candidates():
+        servers = server_words(candidate)
+        for words in servers:
+            flags = [word.split("=")[0] for word in words if word.startswith("--")]
+            assert len(flags) == len(set(flags)), flags
+        shares = [
+            words[words.index("--gpu-memory-utilization") + 1]
+            if "--gpu-memory-utilization" in words
+            else None
+            for words in servers
+        ]
+        assert shares == (["0.90", None] if candidate.layout == "pods" else ["0.45", "0.45"])
+
+
+def test_저장소의_코드를_서버가_실행하게_하는_옵션은_켜지_않는다() -> None:
+    for candidate in llm_local.candidates():
+        assert not any("--trust-remote-code" in words for words in server_words(candidate))
+    assert "--trust-remote-code" not in CONFIG.read_text(encoding="utf-8")
 
 
 def test_자식이_pytest가_아니어서_XML이_없으면_통과_수와_토큰은_없음이고_판정은_종료_코드다(
