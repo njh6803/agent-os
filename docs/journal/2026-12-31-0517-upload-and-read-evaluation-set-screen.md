@@ -49,3 +49,15 @@
 - 관리 화면 e2e(`pnpm -C web/apps/admin exec playwright test --trace off`): 23개 통과. 리뷰를 반영하기 전의 코드다.
 - 관리 화면 사진 정답 갱신(`pnpm -C web visual:admin:update`): 284개 통과(리뷰 반영 뒤). 새 정답은 `organisms-evaluationsetdetail--*`와 `organisms-evaluationuploaddialog--*`이고, 올리기 단추와 세트 링크가 생겨 `organisms-evaluationhome--empty-*`와 `--sets-*`가 바뀌었다. 몇 장을 열어 눈으로 봤다.
 - 변이 `.scratch/answer-eval/probes/evaluation_set_screens_mutations.toml`: 13개 모두 기대대로(리뷰 반영 뒤, 커밋 전의 작업 트리).
+
+## 커밋 (2026-12-31)
+
+- 코드 커밋 `7be923e8` 이 pre-commit 전체를 지났다. `web-verify` 와 `pytest`(932초)가 `Passed` 였고 종료 코드 0 이었다(커밋 로그를 읽었다).
+- 커밋하기 전 `origin/dev` 는 3커밋 앞서 있었다. 아직 합치지 않았다.
+
+## 인계 (`커밋 뒤`, 2026-12-31)
+
+세션 컨텍스트가 인계 문턱을 넘어 새 세션에 넘긴다. 이 세션의 제목은 `feature/17-upload-and-read-evaluation-set-screen` 이었다. **병합은 사용자에게 먼저 묻는다.**
+
+- 이 세션에서 사용자가 직접 친 말은 없다. 답을 기다리는 질문도 없다. 사용자의 PC에 붙어 있지 않았고, 새 세션이 이어 쓸 스크래치패드 파일은 없다.
+- 남은 단계는 새 세션의 지시문에 있다.
