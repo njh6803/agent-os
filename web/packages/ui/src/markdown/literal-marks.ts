@@ -1,13 +1,23 @@
-// 숫자 사이 기호를 글자로 두는 변환(명세 "숫자 사이의 별표와 밑줄", 변환의 차례 3).
+// 숫자 사이 기호와 글자 바로 뒤의 별표 하나를 글자로 두는 변환(명세 "숫자 사이의 별표와 밑줄", 변환의 차례 3).
 //
-// 파서가 낸 기울임·굵게 노드의 위치로 원문을 들여다보아 구분 기호를 안다. 구분 기호가 밑줄이면 언제나, 별표이면 여는
-// 묶음의 바로 앞과 닫는 묶음의 바로 뒤가 둘 다 ASCII 숫자일 때(`2*3*4`) 그 노드를 벗긴다. 벗긴 자리에는 구분 기호 글자와
-// 자식이 그대로 남는다. 묶음은 이어진 같은 구분 기호 전체다(`2***3***4` 의 `***`). 겹친 기울임과 굵게가 한 묶음을 나눠
-// 가져도 같은 앞뒤 글자를 본다.
+// 파서가 낸 기울임·굵게 노드의 위치로 원문을 들여다보아 구분 기호를 안다. 그 노드를 벗기는 때는 셋이다.
+// - 구분 기호가 밑줄이다.
+// - 여는 별표 묶음의 바로 앞과 닫는 묶음의 바로 뒤가 둘 다 ASCII 숫자다(`2*3*4`).
+// - 별표 하나로 열렸고 그 별표의 바로 앞이 글자나 숫자다(`홍*동 고객님과 김*수 고객님`). 낱말에 바짝 붙여 쓴 기울임
+//   (`이것은*강조*입니다`)의 별표도 글자로 남는다(ADR 0053 이력 2026-12-31).
+// 벗긴 자리에는 구분 기호 글자와 자식이 그대로 남는다. 묶음은 이어진 같은 구분 기호 전체다(`2***3***4` 의 `***`). 겹친
+// 기울임과 굵게가 한 묶음을 나눠 가져도 같은 앞뒤 글자를 본다.
 //
 // 위치가 없는 노드(닫히지 않는 굵게의 변환이 만든 것)와, 위치의 글자가 구분 기호가 아닌 노드는 건드리지 않는다.
 import type { Emphasis, PhrasingContent, Root, Strong } from "mdast";
-import { forEachPhrasingParent, isAsciiDigit, mergeText, sourceRange, text } from "./tree";
+import {
+  forEachPhrasingParent,
+  isAsciiDigit,
+  letterOrDigitBefore,
+  mergeText,
+  sourceRange,
+  text,
+} from "./tree";
 
 /**
  * 원문의 별표 묶음마다 그 묶음의 바로 앞과 바로 뒤 글자를 찾는다. 겹친 강조(`2****x****3`)는 한 묶음을 여러 노드가 나눠
@@ -61,6 +71,9 @@ function literalMark(node: Emphasis | Strong, source: string, runs: StarRuns): s
   const close = source.slice(range.end - width, range.end);
   if (open !== mark.repeat(width) || close !== open) return null;
   if (mark === "_") return open;
+  // 묶음의 별표가 하나인가. `***둘 다***` 의 바깥 기울임도 폭은 1 이라 `width` 로는 가르지 못한다.
+  const single = source[range.start - 1] !== "*" && source[range.start + 1] !== "*";
+  if (single && letterOrDigitBefore(source, range.start)) return open;
   const beforeOpen = runs.charBefore(range.start);
   const afterClose = runs.charAfter(range.end - 1);
   return isAsciiDigit(beforeOpen) && isAsciiDigit(afterClose) ? open : null;

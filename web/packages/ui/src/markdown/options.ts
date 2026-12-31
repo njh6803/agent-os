@@ -7,6 +7,8 @@
 // - 위첨자(`sup`)와 묶음(`div`)은 변환이 표지를 단 것(문장 끝 번호와 출처 덩이)만 그린다. 다른 길로 들어온 것은 껍데기를 벗긴다.
 // - 이미지(`img`)는 목록에 들지만 부품이 요소가 아니라 "이미지: 대체 글" 글자로 바꾼다. 어느 쪽도 `img` 를 내지 않는다.
 // - 주소는 링크 정책(`link-url.ts`)을 지난 것만 남기고, 지나지 못하면 빈 글자로 바꾼다.
+// - 취소선은 물결표 둘(`~~`)뿐이다. remark-gfm 의 기본값은 물결표 하나도 취소선으로 읽어, 한 문단에 `9시~18시` 가 둘이면
+//   그 사이에 줄이 그어진다(ADR 0053 이력 2026-12-31).
 import type { AllowElement, Options } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { CITE_PROPERTY } from "./citations";
@@ -64,6 +66,6 @@ export const BASE_OPTIONS = {
   allowedElements: ALLOWED_ELEMENTS,
   allowElement,
   unwrapDisallowed: true,
-  remarkPlugins: [remarkGfm, remarkAnswer],
+  remarkPlugins: [[remarkGfm, { singleTilde: false }], remarkAnswer],
   urlTransform: (url: string): string => linkHref(url) ?? "",
 } satisfies Options;

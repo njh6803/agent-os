@@ -1,18 +1,21 @@
 // 마크다운 부품의 remark 플러그인 하나(명세 "변환의 차례"). 파서(remark-gfm 포함)가 낸 나무를 요소로 바꾸기 전에 한 번
-// 고친다. 차례는 이렇다.
+// 고친다. 차례는 이렇다. 번호는 명세의 것이고, 명세 뒤에 더한 주소의 변환에는 번호를 붙이지 않는다.
 // 1. 깊이 가드. 인용과 목록의 겹 수가 한도를 넘으면 던진다. 부품이 받아 원문으로 물러선다.
+//    그다음이 대괄호 없이 쓴 주소의 끝 바로잡기다(ADR 0053 이력 2026-12-31).
 // 2. 닫히지 않은 굵게와 기울임 되살리기.
-// 3. 숫자 사이 기호와 밑줄 강조를 글자로.
+// 3. 숫자 사이 기호, 글자나 숫자 바로 뒤의 별표 하나, 밑줄 강조를 글자로.
 // 4. 각주 문법과 할 일 목록의 표시를 글자로.
 // 5. 출처 덩이 감싸기.
 // 6. 문장 끝 번호를 위첨자로. 이어진 번호에는 표지를 달리 단다.
 // 7. 한 줄 바꿈을 줄바꿈으로.
 // 8. 바로 앞 형제가 제목인 제목에 표지 달기.
 // 차례의 까닭: 2와 3은 파서가 적어 둔 원문의 위치를 보므로 글자 노드를 합치거나 새로 짓는 처리보다 먼저 돌고, 2가 3보다
-// 먼저다. 5가 6보다 먼저라야 출처 덩이 안의 `[1]` 이 위첨자가 되지 않는다. 6은 줄 머리를 글자 노드의 줄 끝 글자로 알아보므로
-// 7보다 먼저다. 8은 5가 감싼 뒤의 형제를 본다. 원문의 위치를 보는 처리(2, 3, 4, 5, 6)는 BOM 을 뗀 원문과 맞댄다. 깊이를 세는
-// 일과 나무를 고치는 일은 재귀 없이 돈다.
+// 먼저다. 주소의 변환은 글자 노드를 짓고 합치면서도 그 둘보다 먼저 돈다. 지은 글과 합친 글에 원문의 위치를 남기고, 주소가
+// 삼킨 별표와 번호를 글자로 돌려주어 2와 6이 보게 한다. 5가 6보다 먼저라야 출처 덩이 안의 `[1]` 이 위첨자가 되지 않는다. 6은
+// 줄 머리를 글자 노드의 줄 끝 글자로 알아보므로 7보다 먼저다. 8은 5가 감싼 뒤의 형제를 본다. 원문의 위치를 보는 처리(주소의
+// 변환과 2, 3, 4, 5, 6)는 BOM 을 뗀 원문과 맞댄다. 깊이를 세는 일과 나무를 고치는 일은 재귀 없이 돈다.
 import type { Root } from "mdast";
+import { cutBareLinks } from "./bare-links";
 import { citationsToSuperscript } from "./citations";
 import { footnotesToText } from "./footnotes";
 import { markHeadingsAfterHeading } from "./heading-marks";
@@ -40,6 +43,7 @@ export function remarkAnswer(): (tree: Root, file: { readonly value: unknown }) 
     const depth = containerDepth(tree);
     if (depth > MAX_CONTAINER_DEPTH) throw new TooDeepError(depth);
     const source = sourceOf(file);
+    cutBareLinks(tree, source);
     recoverUnclosedEmphasis(tree, source);
     literalizeMarks(tree, source);
     footnotesToText(tree, source);

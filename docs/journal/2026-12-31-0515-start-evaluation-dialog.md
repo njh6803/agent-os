@@ -137,14 +137,15 @@
 - 셀프 리뷰(충돌을 푼 것, 표준 축과 명세 축)가 함께 Major 하나를 냈다. 병합이 만든 것이 아니라 이 티켓의 것이다. 시작 창의 읽기 번호가 화면마다 0부터 서는데 SWR 캐시는 남아, 다른 화면에 다녀와 창을 열면 옛 판이 잡힌다. 17의 올리기 화면과 세트 링크로 밟기 쉬워졌다. 시험 "다른 화면에 다녀와 창을 다시 열면 그사이 저장된 새 판으로 시작한다"가 판 3 으로 실패하는 것을 본 뒤, 번호를 화면 밖에서 세게 고쳤다.
 - 남긴 것(Minor): 평가 세트를 읽는 훅이 둘(`useEvaluationSet`, `useEvaluationSetVersion`)이고 열쇠 모양이 다르다. 시험용 값 파일 둘에 같은 이름의 `setVersion` 이 있다.
 - 확인: `pnpm -C web typecheck`·`lint`·`format`, 평가 화면의 시험과 스토리 170개, 관리 화면 e2e 의 평가 시험 3개가 통과했다(명령 출력).
+- 이어 #887 이 `dev` 에 들어가 `sync-skill-lacks-cloud-artifact-tools` 의 승인 줄이 다시 충돌했다. 그 항목과 `skills-call-gh-pr-blocked-in-cloud` 는 여러 세션이 같은 줄을 고치고 이미 5회차를 넘어, 이 브랜치의 회차 덧붙임을 걷고 `dev` 의 것으로 두었다. 아래 회고의 두 줄은 회차 수 없이 남긴다.
 
 ## 회고
 
 후보 8. 승인 4(모두 회차만 센다), 기각 4, 넘김 0. 이 세션에서 반영한 것은 없다.
 
 - 승인(회차): 앞 세션의 커밋이 백그라운드 `timeout` 600000 에 끊겼다(인계 절). `commit-cut-by-shorter-background-timeout` 4회차.
-- 승인(회차): 클라우드 세션에서 스킬의 `gh pr` 명령을 `gh api` 로 새로 지었다. `skills-call-gh-pr-blocked-in-cloud` 20회차.
-- 승인(회차): 디자인 확인에서 `read_file` 이 아티팩트를 거절했다. `sync-skill-lacks-cloud-artifact-tools` 12회차(`dev` 를 합치며 번호를 옮겼다).
+- 승인(회차): 클라우드 세션에서 스킬의 `gh pr` 명령을 `gh api` 로 새로 지었다. `skills-call-gh-pr-blocked-in-cloud`.
+- 승인(회차): 디자인 확인에서 `read_file` 이 아티팩트를 거절했다. `sync-skill-lacks-cloud-artifact-tools`.
 - 기각: 창 파일이 컸던 것(claude-review 의 Minor). 리뷰 관점 셋째를 든 리뷰가 제 몫을 했고, 판단이라 검사로 옮기지 않는다.
 - 기각: 다시 연 창이 옛 판을 고르던 것(PR 직전 리뷰의 Major). 리뷰가 제 몫을 했고 시험이 더해졌다.
 - 기각: 이 세션의 `cd`, 긴 heredoc, 파이프, `$?` 는 있는 훅이 막거나 알렸고, 옮긴 뒤 남은 import 는 린트가 잡았다.

@@ -1,11 +1,13 @@
 // 닫히지 않는 굵게 34가지, 글자로 두는 기호 60가지, 둘이 함께 걸리는 변환의 차례 11가지(answer-markdown 명세 "한국어에서 닫히지
 // 않는 굵게", "글자로 두는 기호", "변환의 차례", 티켓 02). 원천은 프로브의 사례 파일 `shape-cases.mjs` 의 `CJK`, `LITERAL`,
-// `INTERPLAY` 이고 입력과 목표는 글자 그대로 옮겼다. 다른 자리는 셋이다.
+// `INTERPLAY` 이고 입력과 목표는 글자 그대로 옮겼다. 다른 자리는 넷이다.
 // - 프로브는 묶음마다 그 변환만 켜고 돌렸다. 부품은 변환을 늘 모두 켜므로, 문단 안의 줄 끝 글자는 한 줄 바꿈 변환이 낸
 //   줄바꿈(`BR`)으로 옮겼다(`n23`, `d24`, `d25`, `d26`).
 // - 받아들이는 한계 둘(`n13`, `n34`)은 목표와 다르게 그려진다. 명세대로 지금의 결과를 `pinned` 로 고정하고 목표는 `note` 에 둔다.
 // - 목표를 적지 않은 입력(`want` 가 null)은 지금의 결과를 `pinned` 로 고정한다. 명세가 결과를 적은 것(`d04`, `d36`, `d40`,
-//   `d54` 는 글자로, `d35`, `d37`, `d38`, `d47`, `d57`, `d58`, `d59`, `d60` 은 강조로 남는다)은 그 글과 맞대어 적었다.
+//   `d54` 는 글자로, `d37`, `d57` 은 강조로 남는다)은 그 글과 맞대어 적었다.
+// - 여덟(`n32`, `d35`, `d38`, `d39`, `d47`, `d58`, `d59`, `d60`)은 강조로 적었던 결과를 글자로 바꿨다. 글자나 숫자 바로
+//   뒤에 붙은 별표 하나를 글자로 두기로 사람이 골랐다(2026-12-31, 티켓 05). 가린 이름의 사례는 `as-written.ts` 의 `MASKED` 다.
 import { a, BR, bq, code, el, em, p, strong, table, ul } from "./skeleton";
 import { type ShapeCase, tableMd } from "./breaks";
 
@@ -168,9 +170,9 @@ export const CJK: readonly ShapeCase[] = [
   },
   {
     id: "n32-english",
-    note: "영어는 그대로",
+    note: "영어의 굵게도 그대로 굵게다. 글자 바로 뒤의 별표 하나는 글자다",
     input: "**bold**text and a*b*c",
-    want: p(`${strong("bold")}text and a${em("b")}c`),
+    want: p(`${strong("bold")}text and a*b*c`),
   },
   {
     id: "n33-list-like-stars",
@@ -277,10 +279,9 @@ export const LITERAL: readonly ShapeCase[] = [
   { id: "d34", input: "*강조*와 2*3*4", want: p(`${em("강조")}와 2*3*4`) },
   {
     id: "d35",
-    note: "앞이 글자인 곱셈. 결정의 범위 밖이라 무엇이 나오는지 적는다",
+    note: "앞이 글자인 곱셈",
     input: "x*2 + y*2",
-    want: null,
-    pinned: p(`x${em("2 + y")}2`),
+    want: p("x*2 + y*2"),
   },
   {
     id: "d36",
@@ -296,8 +297,8 @@ export const LITERAL: readonly ShapeCase[] = [
     want: null,
     pinned: p(`x${strong("2 + y")}2`),
   },
-  { id: "d38", note: "글자 사이는 그대로 강조", input: "a*b*c", want: p(`a${em("b")}c`) },
-  { id: "d39", note: "한글 사이는 그대로 강조", input: "가*나*다", want: p(`가${em("나")}다`) },
+  { id: "d38", note: "영문 사이", input: "a*b*c", want: p("a*b*c") },
+  { id: "d39", note: "한글 사이", input: "가*나*다", want: p("가*나*다") },
   {
     id: "d40",
     note: "고른 규칙과 좁은 규칙이 갈리는 사례(숫자 사이에 일부러 쓴 강조). 고른 규칙은 글자로 둔다",
@@ -323,10 +324,9 @@ export const LITERAL: readonly ShapeCase[] = [
   },
   {
     id: "d47",
-    note: "전각 숫자는 ASCII 숫자가 아니다. 무엇이 나오는지 적는다",
+    note: "전각 숫자 사이",
     input: "２*３*４",
-    want: null,
-    pinned: p(`２${em("３")}４`),
+    want: p("２*３*４"),
   },
   { id: "d48", note: "소수", input: "1.5*2.0*3", want: p("1.5*2.0*3") },
   { id: "d49", note: "괄호 앞의 별표는 원래 글자다", input: "2*(3+4)*5", want: p("2*(3+4)*5") },
@@ -355,28 +355,10 @@ export const LITERAL: readonly ShapeCase[] = [
     want: null,
     pinned: p(`${em("2")}3`),
   },
-  {
-    id: "d58",
-    note: "닫는 별표 뒤가 없다. 적는다",
-    input: "2*3*",
-    want: null,
-    pinned: p(`2${em("3")}`),
-  },
-  // 아래 둘은 사람이 별표 규칙을 넓힌 규칙으로 고른 뒤 더했다(2026-11-11). 넓힌 규칙이 잡지 않는 식을 적는다.
-  {
-    id: "d59",
-    note: "글자가 둘 낀 식. 무엇이 나오는지 적는다",
-    input: "2*x*y*4",
-    want: null,
-    pinned: p(`2${em("x")}y*4`),
-  },
-  {
-    id: "d60",
-    note: "닫는 별표 뒤가 글자인 식. 무엇이 나오는지 적는다",
-    input: "2*3*x",
-    want: null,
-    pinned: p(`2${em("3")}x`),
-  },
+  { id: "d58", note: "닫는 별표 뒤가 없다", input: "2*3*", want: p("2*3*") },
+  // 아래 둘은 사람이 별표 규칙을 넓힌 규칙으로 고른 뒤 더했다(2026-11-11).
+  { id: "d59", note: "글자가 둘 낀 식", input: "2*x*y*4", want: p("2*x*y*4") },
+  { id: "d60", note: "닫는 별표 뒤가 글자인 식", input: "2*3*x", want: p("2*3*x") },
 ];
 
 // ── 닫히지 않는 굵게와 숫자 사이 기호가 함께 걸린다 ─────────────────────────────────────────────────────────────
