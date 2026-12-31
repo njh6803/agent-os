@@ -39,6 +39,7 @@ from __future__ import annotations
 
 import datetime
 import os
+import re
 import shutil
 import signal
 import stat
@@ -161,6 +162,11 @@ SEARCH_ROWS = (
     "worker|False|running|0|unless-stopped|",
 )
 NETWORK_NAMES = "agent-os-worker-1 agent-os-serve-1 rag-engine-server-1 "
+
+# 문서 검색 서버가 만드는 진단 묶음의 이름(그 안내 17절의 예시 꼴).
+DIAG_NAME = "rag-engine-diag-20261231T000000Z-command.json"
+# 컨테이너 로그처럼 보이는 글. 가짜 docker 가 표준 오류로 내고, 진단 폴더에는 없어야 한다.
+LOG_LINE = '{"level":"info","question":"방문자의 질문 log-7c1d","client":"203.0.113.7"}'
 
 # 가짜 docker. 부른 자리(폴더 이름), 셸에 남은 COMPOSE_FILE, 그때 `.env` 의 COMPOSE_FILE 줄,
 # 표준 입력과 인자를 NUL 로 나눠 적는다. 답은 FAKE_* 환경 변수가 정한다.
@@ -328,6 +334,73 @@ case "$1" in
           echo "지어낸 up 실패" >&2
           exit 1
         fi
+        [[ $3 != --no-start ]] || echo "$FAKE_LOG_LINE" >&2
+        ;;
+      run)
+        # serve 의 파이썬을 바꿔 부르는 것은 모델 서버 잇기와 검색 토큰 잇기의 일회용 컨테이너다.
+        # 나머지 `run` 은 백업과 진단이다.
+        if [[ $6 == --entrypoint ]]; then
+          head="$3 $4 $5 $6 $7 $8 $9"
+          if [[ $head != "--rm --no-deps -T --entrypoint python serve -c" ]]; then
+            echo "모르는 호출: $*" >&2
+            exit 64
+          fi
+          # 검색 토큰 잇기가 `.env` 를 고치기 전에 serve 의 설정으로 프록시를 보는 일회용 컨테이너.
+          if [[ ${11} == judge ]]; then
+            if [[ -n ${FAKE_JUDGE_FAILS-} ]]; then
+              echo "지어낸 run 실패: ${FAKE_JUDGE_FAILS}" >&2
+              exit 1
+            fi
+            echo "${FAKE_JUDGE-direct}"
+            exit 0
+          fi
+          if [[ $# != 14 ]]; then
+            echo "모르는 호출: $*" >&2
+            exit 64
+          fi
+          if [[ " ${FAKE_MODEL_FAILS-} " == *" ${11} "* ]]; then
+            echo "docker: Error response from daemon: 지어낸 실패" >&2
+            exit 125
+          fi
+          # 볼륨 자리(/app/plugins)만 임시 폴더로 바꾼다. 컨테이너의 파이썬처럼 UTF-8 로 읽고 쓴다.
+          [[ ${12} == /app/plugins ]] || { echo "모르는 자리: $*" >&2; exit 64; }
+          # 윈도의 파이썬은 줄 끝에 \r 을 붙인다. 컨테이너(리눅스)의 답처럼 지운다.
+          printf '%s' "$input" |
+            "$FAKE_PYTHON" -I -X utf8 -c "${10}" "${11}" "$FAKE_STATE/plugins" "${13}" "${14}" |
+            tr -d '\r'
+          exit "${PIPESTATUS[1]}"
+        fi
+        # 진짜 진단 명령은 점검 결과 사이에 서버의 로그 줄을 섞어 표준 오류로 낸다.
+        echo "$FAKE_LOG_LINE" >&2
+        [[ "$3 $4 $5" == "--rm --no-deps -T" ]] || { echo "모르는 호출: $*" >&2; exit 64; }
+        if [[ " ${FAKE_RUN_FAILS-} " == *" $6 "* ]]; then
+          echo "지어낸 $6 실패" >&2
+          exit 1
+        fi
+        serve="serve agent-os backup create --plugins-root /app/plugins"
+        serve+=" --traces /data/traces --backups /data/backups"
+        widget="widget-admin widget-admin backup create --backups /data/backups"
+        case "${*:6}" in
+          "$serve") echo "백업을 만들었다: agent-os-20261231" ;;
+          "$widget") echo "백업을 만들었다: widget-admin-20261231" ;;
+          "server rag-engine backup create") echo rag-engine-20261231T000000Z-command.backup ;;
+          "server rag-engine diag create") echo "$FAKE_DIAG_NAME" ;;
+          *) echo "모르는 호출: $*" >&2; exit 64 ;;
+        esac
+        ;;
+      cp)
+        if [[ $# != 4 || $3 != "server:/diag/$FAKE_DIAG_NAME" ]]; then
+          echo "모르는 호출: $*" >&2
+          exit 64
+        fi
+        echo "$FAKE_LOG_LINE" >&2
+        if [[ -n ${FAKE_CP_FAILS-} ]]; then
+          printf '%s' '{"반쯤' >"$4"
+          echo "지어낸 cp 실패" >&2
+          exit 1
+        fi
+        printf '%s' '{"checks":[]}' >"$4"
+        chmod 600 "$4"
         ;;
       down)
         if [[ " ${FAKE_DOWN_FAILS-} " == *" $folder "* ]]; then
@@ -347,40 +420,16 @@ case "$1" in
         fi
         [[ $3 == -q ]] || echo "$(<"$FAKE_STATE/services-$folder")"
         ;;
-      run)
-        head="$3 $4 $5 $6 $7 $8 $9"
-        if [[ $head != "--rm --no-deps -T --entrypoint python serve -c" ]]; then
-          echo "모르는 호출: $*" >&2
-          exit 64
-        fi
-        # 검색 토큰 잇기가 `.env` 를 고치기 전에 serve 의 설정으로 프록시를 보는 일회용 컨테이너.
-        if [[ ${11} == judge ]]; then
-          if [[ -n ${FAKE_JUDGE_FAILS-} ]]; then
-            echo "지어낸 run 실패: ${FAKE_JUDGE_FAILS}" >&2
-            exit 1
-          fi
-          echo "${FAKE_JUDGE-direct}"
-          exit 0
-        fi
-        if [[ $# != 14 ]]; then
-          echo "모르는 호출: $*" >&2
-          exit 64
-        fi
-        if [[ " ${FAKE_MODEL_FAILS-} " == *" ${11} "* ]]; then
-          echo "docker: Error response from daemon: 지어낸 실패" >&2
-          exit 125
-        fi
-        # 볼륨 자리(/app/plugins)만 임시 폴더로 바꾼다. 컨테이너의 파이썬처럼 UTF-8 로 읽고 쓴다.
-        [[ ${12} == /app/plugins ]] || { echo "모르는 자리: $*" >&2; exit 64; }
-        printf '%s' "$input" |
-          "$FAKE_PYTHON" -I -X utf8 -c "${10}" "${11}" "$FAKE_STATE/plugins" "${13}" "${14}"
-        exit
-        ;;
       ps)
         # 설정을 읽지 못하는 Compose 는 ps 도 실패한다.
         if [[ " ${FAKE_CONFIG_FAILS-} " == *" $folder "* ]]; then
           echo "failed to read .env: ${FAKE_CONFIG_ERROR-}" >&2
           exit 1
+        fi
+        # `ps -q <서비스>` 는 떠 있는 것의 ID 다. FAKE_STOPPED 에 `폴더/서비스` 가 있으면 비어 있다.
+        if [[ $# == 4 && $3 == -q ]]; then
+          [[ " ${FAKE_STOPPED-} " == *" $folder/$4 "* ]] || echo "$folder.$4"
+          exit 0
         fi
         mapfile -t rows <"$FAKE_STATE/rows-$folder"
         if [[ "$3 $4 $5" == "-q --status running" ]]; then
@@ -521,6 +570,8 @@ class Bundle:
         env["FAKE_INSPECT_FORMAT"] = INSPECT_FORMAT
         env["FAKE_PUBLIC_KEY"] = PUBLIC_KEY
         env["FAKE_PRIVATE_KEY"] = PRIVATE_KEY
+        env["FAKE_DIAG_NAME"] = DIAG_NAME
+        env["FAKE_LOG_LINE"] = LOG_LINE
         env["FAKE_PYTHON"] = Path(sys.executable).as_posix()
         # 시험을 돌리는 셸에 남은 값이 키로 읽히지 않게 한다.
         env.pop("MODEL_SERVER_API_KEY", None)
@@ -618,7 +669,8 @@ def test_쓰임새에는_지금_되는_하위_명령만_있다(bundle: Bundle) -
         if line.startswith("  ") and not line.startswith("   ")
     }
 
-    assert listed == {"setup", "up", "down", "status", "link-search", "offline", "help"}
+    served = {"setup", "up", "down", "status", "link-search", "backup", "diag", "offline", "help"}
+    assert listed == served
 
 
 @pytest.mark.parametrize(
@@ -629,6 +681,10 @@ def test_쓰임새에는_지금_되는_하위_명령만_있다(bundle: Bundle) -
         ("down", "-v"),
         ("status", "agent-os"),
         ("help", "up"),
+        ("backup", "지금"),
+        ("diag", "-v"),
+        ("diag", "a", "b"),
+        ("diag", ""),
         ("link-search", "agent-os"),
         ("link-search", "--replace", "--replace"),
     ],
@@ -1265,8 +1321,8 @@ def test_상태_보기의_화면과_인자에_비밀_값이_없다(bundle: Bundl
         assert secret not in seen
 
 
-@pytest.mark.parametrize("command", ["down", "status"])
-def test_낮은_판이면_끄기와_상태_보기도_아무것도_하지_않는다(bundle: Bundle, command: str) -> None:
+@pytest.mark.parametrize("command", ["down", "status", "backup", "diag"])
+def test_낮은_판이면_다른_하위_명령도_아무것도_하지_않는다(bundle: Bundle, command: str) -> None:
     done = bundle.run(command, FAKE_ENGINE_VERSION="28.3.2")
 
     assert done.code == 1
@@ -2892,3 +2948,367 @@ def test_둘째_인증서_블록이_깨졌으면_아무것도_놓지_않는다(
         assert ran.returncode == number, f"종료 {ran.returncode}, 사슬 {number}\n{ran.stderr}"
         assert ("읽지 못하는 인증서가 있습니다" in ran.stderr) == bool(number), ran.stderr
         assert placed == ([] if number else ["fullchain.pem", "privkey.pem"]), ran.stderr
+
+
+# --- 백업 -----------------------------------------------------------------------------------
+
+_RUN = ("compose", "run", "--rm", "--no-deps", "-T")
+_AGENT_OS_BACKUP = (
+    *(*_RUN, "serve", "agent-os", "backup", "create"),
+    *("--plugins-root", "/app/plugins", "--traces", "/data/traces", "--backups", "/data/backups"),
+)
+_WIDGET_BACKUP = (
+    *(*_RUN, "widget-admin", "widget-admin", "backup", "create"),
+    *("--backups", "/data/backups"),
+)
+_SEARCH_BACKUP = (*_RUN, "server", "rag-engine", "backup", "create")
+
+
+def _compose(done: Done, verb: str) -> list[Call]:
+    return [call for call in done.calls if call.args[:2] == ("compose", verb)]
+
+
+def _rows(done: Done) -> dict[str, str]:
+    """ "== 결과 ==" 아래의 `이름  결과` 줄."""
+    lines = [line.strip() for line in _section(done, "결과").splitlines() if "  " in line.strip()]
+    return dict(line.split("  ", 1) for line in lines)
+
+
+def test_백업은_두_안내의_꼴로_세_곳을_차례로_부른다(bundle: Bundle) -> None:
+    before = (bundle.agent_os_env.read_bytes(), bundle.search_env.read_bytes())
+
+    done = bundle.run("backup")
+
+    assert done.code == 0, done.out + done.err
+    assert [(call.folder, call.args) for call in _compose(done, "run")] == [
+        ("agent-os", _AGENT_OS_BACKUP),
+        ("agent-os", _WIDGET_BACKUP),
+        ("rag-engine", _SEARCH_BACKUP),
+    ]
+    assert [call.exported_compose_file for call in _compose(done, "run")] == [
+        "compose.yaml:../join/agent-os.yaml",
+        "compose.yaml:../join/agent-os.yaml",
+        "compose.yaml:../join/rag-engine.yaml",
+    ]
+    assert _rows(done) == {
+        "Agent OS (agent-os/)": "만들었습니다(종료 0)",
+        "위젯 관리 서버 (agent-os/)": "만들었습니다(종료 0)",
+        "문서 검색 서버 (rag-engine/)": "만들었습니다(종료 0)",
+    }
+    # 각 명령이 낸 글은 그대로 보인다.
+    assert "백업을 만들었다: agent-os-20261231" in done.out
+    assert "백업을 만들었다: widget-admin-20261231" in done.out
+    assert "rag-engine-20261231T000000Z-command.backup" in done.out
+    # 서버 밖으로 옮기지 않고, `.env` 를 고치지 않고, 컨테이너를 띄우지 않는다.
+    assert _compose(done, "cp") == []
+    assert done.ups == []
+    assert (bundle.agent_os_env.read_bytes(), bundle.search_env.read_bytes()) == before
+
+
+@pytest.mark.parametrize(
+    ("service", "failed"),
+    [
+        ("serve", "Agent OS (agent-os/)"),
+        ("widget-admin", "위젯 관리 서버 (agent-os/)"),
+        ("server", "문서 검색 서버 (rag-engine/)"),
+    ],
+)
+def test_백업_한_곳이_실패해도_나머지를_만들고_표와_1_로_끝난다(
+    bundle: Bundle, service: str, failed: str
+) -> None:
+    done = bundle.run("backup", FAKE_RUN_FAILS=service)
+
+    assert done.code == 1
+    assert len(_compose(done, "run")) == 3
+    rows = _rows(done)
+    assert rows.pop(failed) == "실패했습니다(종료 1)"
+    assert set(rows.values()) == {"만들었습니다(종료 0)"}
+    assert f"지어낸 {service} 실패" in done.err
+    assert "bash manage.sh backup" in done.err
+    # 데이터베이스가 떠 있으면 켜기를 먼저 치라고 하지 않는다.
+    assert "bash manage.sh up" not in done.err
+
+
+@pytest.mark.parametrize(
+    ("service", "database"),
+    [
+        ("serve", "agent-os/postgres"),
+        ("widget-admin", "agent-os/widget-admin-postgres"),
+        ("server", "rag-engine/postgres"),
+    ],
+)
+def test_백업이_실패한_곳의_데이터베이스가_없으면_up_을_먼저_치라고_알린다(
+    bundle: Bundle, service: str, database: str
+) -> None:
+    done = bundle.run("backup", FAKE_RUN_FAILS=service, FAKE_STOPPED=database)
+
+    assert done.code == 1
+    assert "데이터베이스가 떠 있지 않습니다. 'bash manage.sh up' 을 먼저" in done.err
+
+
+def test_백업은_네트워크가_없으면_만든_뒤에_컨테이너를_띄운다(bundle: Bundle) -> None:
+    done = bundle.run("backup")
+
+    commands = [call.args for call in done.calls]
+    create = commands.index(("network", "create", "--ipv6=false", NETWORK))
+    assert create < commands.index(_AGENT_OS_BACKUP)
+
+
+def test_백업은_설정을_읽지_못하는_쪽의_명령을_부르지_않고_Compose_글을_옮기지_않는다(
+    bundle: Bundle,
+) -> None:
+    done = bundle.run("backup", FAKE_CONFIG_FAILS="rag-engine", FAKE_CONFIG_ERROR=SECRETS[3])
+
+    assert done.code == 1
+    assert [call.folder for call in _compose(done, "run")] == ["agent-os", "agent-os"]
+    assert _rows(done)["문서 검색 서버 (rag-engine/)"] == "실패했습니다(설정을 읽지 못했습니다)"
+    assert SECRETS[3] not in done.out + done.err
+    assert "config -q" in done.err
+
+
+def test_백업에서_env_가_없는_쪽은_setup_을_먼저_치라고_알린다(bundle: Bundle) -> None:
+    bundle.search_env.unlink()
+
+    done = bundle.run("backup", FAKE_CONFIG_FAILS="rag-engine")
+
+    assert done.code == 1
+    assert (
+        ".env 가 없습니다. 'bash manage.sh setup' 을 먼저 치고 'bash manage.sh backup'" in done.err
+    )
+    assert "config -q" not in done.err
+
+
+def test_백업의_화면과_인자에_비밀_값이_없다(bundle: Bundle) -> None:
+    done = bundle.run("backup", FAKE_RUN_FAILS="serve server", FAKE_STOPPED="agent-os/postgres")
+
+    seen = done.out + done.err + "\n".join(" ".join(call.args) for call in done.calls)
+    for secret in SECRETS:
+        assert secret not in seen
+
+
+# --- 진단 모으기 ----------------------------------------------------------------------------
+
+
+def _diag_folders(under: Path) -> list[Path]:
+    return sorted(under.glob("diag-*"))
+
+
+def _collected(under: Path) -> dict[str, str]:
+    (folder,) = _diag_folders(under)
+    return {path.name: path.read_text(encoding="utf-8") for path in folder.iterdir()}
+
+
+def test_진단은_묶음_폴더_아래_시각이_든_폴더에_셋만_담는다(bundle: Bundle) -> None:
+    done = bundle.run("diag")
+
+    assert done.code == 0, done.out + done.err
+    (folder,) = _diag_folders(bundle.root)
+    assert re.fullmatch(r"diag-\d{8}-\d{6}", folder.name)
+    assert set(_collected(bundle.root)) == {"status.txt", "versions.txt", DIAG_NAME}
+    assert folder.name in done.out
+    assert "계정 이름" in done.out
+    assert "접속 주소" in done.out
+    assert _rows(done) == {
+        "상태 보기의 글": "담았습니다",
+        "판 번호": "담았습니다",
+        "문서 검색 서버의 진단 묶음": "담았습니다",
+    }
+
+
+def test_진단에는_상태_보기가_찍는_글을_그대로_담는다(bundle: Bundle) -> None:
+    bundle.change("agent-os", "worker", "worker|False|exited|1|unless-stopped|")
+    status = bundle.run("status")
+
+    done = bundle.run("diag")
+
+    # 상태 보기가 문제를 알려도 담는 일은 된 것이다.
+    assert status.code == 1
+    assert done.code == 0, done.out + done.err
+    assert _collected(bundle.root)["status.txt"] == status.out + status.err
+
+
+def test_진단은_상태_글을_끝까지_쓰지_못하면_담지_못했다고_알리고_1_로_끝난다(
+    bundle: Bundle,
+) -> None:
+    # 디스크가 도중에 차면 파일에 앞부분만 남는다. 앞부분만 쓰고 실패하는 `cat` 을 `BASH_ENV` 의
+    # 셸 함수로 넣는다.
+    fake_cat = bundle.root.parent / "fake-cat.sh"
+    fake_cat.write_text(
+        "cat() {\n  command head -c 20\n  command cat >/dev/null\n  return 1\n}\n",
+        encoding="utf-8",
+        newline="\n",
+    )
+
+    done = bundle.run("diag", BASH_ENV=fake_cat.as_posix())
+
+    assert done.code == 1
+    assert _rows(done)["상태 보기의 글"] == "담지 못했습니다"
+    assert _rows(done)["판 번호"] == "담았습니다"
+    assert "상태 보기의 글을 담지 못했습니다" in done.err
+
+
+def test_진단에는_판_번호_다섯을_담는다(bundle: Bundle) -> None:
+    done = bundle.run("diag", FAKE_ENGINE_VERSION="28.3.3", FAKE_COMPOSE_VERSION="2.20.2")
+
+    assert done.code == 0, done.out + done.err
+    assert _collected(bundle.root)["versions.txt"].splitlines() == [
+        "Agent OS (agent-os/.env): 0.1.0",
+        "문서 검색 서버 (rag-engine/.env): 읽지 못했습니다(RAG_ENGINE_VERSION 줄을 보십시오)",
+        "잠금 파일 (rag-engine.lock): 0.1.0-rc.7",
+        "Docker Engine: 28.3.3",
+        "Docker Compose: 2.20.2",
+    ]
+
+
+def test_진단_묶음은_안내의_명령으로_만들고_서버_컨테이너를_띄우지_않고_꺼낸다(
+    bundle: Bundle,
+) -> None:
+    done = bundle.run("diag")
+
+    steps = [
+        call
+        for call in done.calls
+        if call.args[:2] in {("compose", "run"), ("compose", "up"), ("compose", "cp")}
+    ]
+    assert [call.folder for call in steps] == ["rag-engine"] * 3
+    create, ensure, copy = (call.args for call in steps)
+    command = ("compose", "run", "--rm", "--no-deps", "-T", "server")
+    assert create == command + ("rag-engine", "diag", "create")
+    # 컨테이너가 없으면 만들기만 하고, 있는 컨테이너는 건드리지 않는다.
+    assert ensure == ("compose", "up", "--no-start", "--no-deps", "--no-recreate", "server")
+    (folder,) = _diag_folders(bundle.root)
+    assert copy[:3] == ("compose", "cp", f"server:/diag/{DIAG_NAME}")
+    assert copy[3].replace("\\", "/").endswith(f"/{folder.name}/{DIAG_NAME}")
+
+
+def test_문서_검색_서버가_멈춰_있어도_진단_묶음을_만든다(bundle: Bundle) -> None:
+    bundle.containers("rag-engine")
+
+    done = bundle.run("diag", FAKE_STOPPED="rag-engine/server rag-engine/postgres")
+
+    assert done.code == 0, done.out + done.err
+    assert [call.folder for call in _compose(done, "run")] == ["rag-engine"]
+    assert DIAG_NAME in _collected(bundle.root)
+
+
+def test_컨테이너를_만들지_못해도_꺼내지면_담는다(bundle: Bundle) -> None:
+    done = bundle.run("diag", FAKE_UP_FAILS="rag-engine")
+
+    assert done.code == 0, done.out + done.err
+    assert DIAG_NAME in _collected(bundle.root)
+
+
+@pytest.mark.parametrize(
+    ("run_fails", "cp_fails", "name"),
+    [
+        ("server", "", DIAG_NAME),
+        ("", "1", DIAG_NAME),
+        ("", "", "../../agent-os/.env"),
+        ("", "", ""),
+    ],
+)
+def test_진단_묶음을_담지_못하면_나머지_둘을_담고_1_로_끝난다(
+    bundle: Bundle, run_fails: str, cp_fails: str, name: str
+) -> None:
+    done = bundle.run("diag", FAKE_RUN_FAILS=run_fails, FAKE_CP_FAILS=cp_fails, FAKE_DIAG_NAME=name)
+
+    assert done.code == 1
+    assert set(_collected(bundle.root)) == {"status.txt", "versions.txt"}
+    assert _rows(done)["문서 검색 서버의 진단 묶음"] == "담지 못했습니다"
+    assert "진단 묶음을 담지 못했습니다" in done.err
+    assert "계정 이름" not in done.out
+
+
+def test_진단_묶음의_이름이_아닌_글로는_꺼내기를_부르지_않는다(bundle: Bundle) -> None:
+    done = bundle.run("diag", FAKE_DIAG_NAME="../../agent-os/.env")
+
+    assert _compose(done, "cp") == []
+    # 안내가 "위의 글을 보고"라고 하므로 받은 글은 화면에 보인다.
+    assert "../../agent-os/.env" in done.err
+
+
+def test_진단_폴더와_화면에_비밀이_없고_폴더에_로그가_없다(bundle: Bundle) -> None:
+    done = bundle.run("diag")
+
+    collected = "\n".join(_collected(bundle.root).values())
+    screen = done.out + done.err + "\n".join(" ".join(call.args) for call in done.calls)
+    for secret in SECRETS:
+        assert secret not in collected
+        assert secret not in screen
+    # 진단 명령이 낸 글은 운영자에게 보이기만 한다.
+    assert "log-7c1d" in done.err
+    assert "log-7c1d" not in collected
+    assert not [call for call in done.calls if "logs" in call.args]
+
+
+def test_진단은_설정을_읽지_못하는_문서_검색_서버의_Compose_글을_담지_않는다(
+    bundle: Bundle,
+) -> None:
+    done = bundle.run("diag", FAKE_CONFIG_FAILS="rag-engine", FAKE_CONFIG_ERROR=SECRETS[3])
+
+    assert done.code == 1
+    assert _compose(done, "run") == []
+    collected = _collected(bundle.root)
+    assert set(collected) == {"status.txt", "versions.txt"}
+    assert SECRETS[3] not in "\n".join(collected.values()) + done.out + done.err
+
+
+def test_진단은_상태_글을_담은_뒤_네트워크를_만들고_컨테이너를_띄운다(bundle: Bundle) -> None:
+    done = bundle.run("diag")
+
+    commands = [call.args for call in done.calls]
+    create = commands.index(("network", "create", "--ipv6=false", NETWORK))
+    # 상태 보기의 네트워크 점검이 먼저라야 "네트워크가 없다"가 상태 글에 남는다.
+    looked = [
+        n for n, args in enumerate(commands) if args[:3] == ("network", "inspect", "--format")
+    ]
+    assert looked and looked[0] < create
+    assert create < commands.index(_compose(done, "run")[0].args)
+
+
+def test_진단은_네트워크를_만들지_못해도_끝까지_하고_결과를_보인다(bundle: Bundle) -> None:
+    done = bundle.run("diag", FAKE_CREATE_FAILS="1")
+
+    assert "지어낸 실패" in done.err
+    assert {"status.txt", "versions.txt"} <= set(_collected(bundle.root))
+    # 네트워크를 만드는 자리에서 멈추면 결과 표와 폴더 경로가 나오지 않는다.
+    assert set(_rows(done)) == {"상태 보기의 글", "판 번호", "문서 검색 서버의 진단 묶음"}
+    (folder,) = _diag_folders(bundle.root)
+    assert folder.name in done.out
+
+
+@pytest.mark.parametrize("form", ["상대", "절대", "홈"])
+def test_진단에_다른_자리를_주면_그_아래에_만든다(bundle: Bundle, form: str) -> None:
+    elsewhere = bundle.root.parent / "보낼 것"
+    elsewhere.mkdir()
+    places = {"상대": elsewhere.name, "절대": elsewhere.as_posix(), "홈": f"~/{elsewhere.name}"}
+
+    done = bundle.run(
+        "diag", places[form], cwd=bundle.root.parent, HOME=bundle.root.parent.as_posix()
+    )
+
+    assert done.code == 0, done.out + done.err
+    assert set(_collected(elsewhere)) == {"status.txt", "versions.txt", DIAG_NAME}
+    assert _diag_folders(bundle.root) == []
+
+
+def test_진단에_없는_자리를_주면_만들지_않고_1_로_끝난다(bundle: Bundle) -> None:
+    missing = bundle.root.parent / "없는 자리"
+
+    done = bundle.run("diag", missing.as_posix())
+
+    assert done.code == 1
+    assert "없는 자리" in done.err
+    assert not missing.exists()
+    assert _compose(done, "run") == []
+
+
+# 파일의 권한은 윈도의 Git Bash 에 없어 리눅스에서만 둔다.
+if os.name == "posix":
+
+    def test_꺼낸_진단_묶음의_권한을_그대로_둔다(bundle: Bundle) -> None:
+        done = bundle.run("diag")
+
+        assert done.code == 0, done.out + done.err
+        (folder,) = _diag_folders(bundle.root)
+        assert (folder / DIAG_NAME).stat().st_mode & 0o777 == 0o600

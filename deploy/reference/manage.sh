@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # 통합 배포의 관리 명령이다. 자기 옆의 두 묶음 폴더(agent-os/, rag-engine/)를 함께 다룬다.
 # 서버의 bash 와 docker 를 쓴다. 자기 자리 찾기와 파일의 사본, 이름 바꾸기, 지우기, 링크 풀기,
-# 반입의 폴더와 해시에만 coreutils(dirname, cp, mv, rm, readlink, mkdir, mktemp, chmod,
+# 반입과 진단의 폴더, 반입의 해시에만 coreutils(dirname, cp, mv, rm, readlink, mkdir, mktemp, chmod,
 # sha256sum)를 부른다. 윈도의 Git Bash 에서는 경로를 바꾸는 cygpath 도 부른다. 그 밖의 도구(tar,
 # chown, openssl, YAML 을 읽는 프로그램)는 컨테이너 안에서 돈다.
 # 비밀 값은 화면과 명령의 인자에 싣지 않는다. 그래서 .env 는 셸이 직접 읽고 쓰며, 친 명령을 되찍는
@@ -330,6 +330,8 @@ usage() {
     "  down   Agent OS와 문서 검색 서버를 차례로 내립니다. 데이터는 남습니다" \
     "  status 두 묶음의 컨테이너와 판, 둘을 잇는 네트워크, 검색 토큰을 보입니다" \
     "  link-search [--replace]           검색 토큰을 만들어 Agent OS가 문서를 찾게 잇습니다" \
+    "  backup 세 곳(Agent OS, 위젯 관리 서버, 문서 검색 서버)의 백업을 만듭니다" \
+    "  diag [자리]                       보낼 진단을 모읍니다. 자리를 주면 그 아래에 폴더를 만듭니다" \
     "  offline save [폴더]               인터넷이 되는 PC에서 이미지와 임베딩 모델을 모읍니다" \
     "  offline load [폴더] [--sha256 값]  모은 것을 이 서버에 올립니다. 값은 모은 쪽에서 찍힌 것" \
     "  help   이 글을 보입니다" \
@@ -1967,6 +1969,159 @@ cmd_status() {
   return 1
 }
 
+# --- 백업과 진단 모으기 -----------------------------------------------------------------------
+
+# 문서 검색 서버의 진단 명령이 표준 출력에 한 줄로 내는 묶음 이름의 꼴.
+readonly DIAG_NAME_PATTERN='^rag-engine-diag-[A-Za-z0-9._-]+\.json$'
+
+# 폴더 $1 의 설정을 Compose 가 읽는가. 읽지 못한 오류 글에는 .env 의 내용이 실릴 수 있어 조용히 본다.
+config_readable() {
+  compose_current "$1" config -q >/dev/null 2>&1
+}
+
+# 설정을 읽지 못한 폴더 $1 에서 먼저 할 일. 부르는 쪽이 이어서 다시 칠 명령을 적는다.
+config_hint() {
+  if [[ ! -f $HERE/$1/.env ]]; then
+    printf '%s' ".env 가 없습니다. 'bash manage.sh setup' 을 먼저 치고"
+    return
+  fi
+  printf '%s' "'$(compose_hint "$1" config -q)' 로 까닭을 보고(그 글에는 .env 의 내용이 실릴 수 있으니 남에게 보내지 마십시오) 고친 뒤"
+}
+
+# 백업 한 곳. 인자는 이름, 폴더, 서비스, 데이터베이스 서비스, 안내의 절이고 그 뒤는 컨테이너 안에서
+# 칠 명령이다. 명령의 글은 그대로 보인다. 표의 줄(rows)과 실패했을 때의 다음 할 일(advice)은 부르는
+# 쪽의 배열에 담는다.
+backup_one() {
+  local name=$1 side=$2 service=$3 database=$4 section=$5 code=0 running
+  shift 5
+  printf '%s\n' "== ${name} 백업 (${side}/) =="
+  if ! config_readable "$side"; then
+    rows+=("  ${name} (${side}/)  실패했습니다(설정을 읽지 못했습니다)")
+    advice+=("${name}의 설정을 읽지 못했습니다. $(config_hint "$side") 'bash manage.sh backup' 을 다시 치십시오.")
+    return 0
+  fi
+  compose_current "$side" run --rm --no-deps -T "$service" "$@" </dev/null || code=$?
+  if ((code == 0)); then
+    rows+=("  ${name} (${side}/)  만들었습니다(종료 0)")
+    return 0
+  fi
+  rows+=("  ${name} (${side}/)  실패했습니다(종료 ${code})")
+  # 일회용 컨테이너는 데이터베이스를 띄우지 않는다(--no-deps). 내린 뒤라면 켜기가 먼저다.
+  if running=$(compose_current "$side" ps -q "$database" 2>/dev/null) && [[ -z $running ]]; then
+    advice+=("${name}의 백업을 만들지 못했습니다. 데이터베이스가 떠 있지 않습니다. 'bash manage.sh up' 을 먼저 치고 'bash manage.sh backup' 을 다시 치십시오.")
+  else
+    advice+=("${name}의 백업을 만들지 못했습니다. 위의 글을 보고(${section}) 고친 뒤 'bash manage.sh backup' 을 다시 치십시오.")
+  fi
+}
+
+# 두 단독 배포 안내가 판을 올리기 전에 치라고 적은 백업 셋이다. 일회용 컨테이너라 서버가 떠 있든 멈춰
+# 있든 된다. 한 곳이 실패해도 나머지를 만든다. 백업을 서버 밖으로 옮기지 않는다.
+cmd_backup() {
+  local -a rows=() advice=()
+
+  check_docker
+  ensure_join_network
+
+  backup_one "Agent OS" agent-os serve postgres "agent-os/README.md 8절의 '백업과 복원'" \
+    agent-os backup create --plugins-root /app/plugins --traces /data/traces --backups /data/backups
+  backup_one "위젯 관리 서버" agent-os widget-admin widget-admin-postgres \
+    "agent-os/README.md 8절의 '백업과 복원'" \
+    widget-admin backup create --backups /data/backups
+  backup_one "문서 검색 서버" rag-engine server postgres "rag-engine/README.md 16절" \
+    rag-engine backup create
+
+  printf '%s\n' "== 결과 ==" "${rows[@]}"
+  ((${#advice[@]} == 0)) && return 0
+  printf '%s\n' "${advice[@]}" >&2
+  return 1
+}
+
+# 문서 검색 서버의 진단 묶음을 폴더 $1 에 담는다. 그 안내 17절의 '명령으로 만들기'와 '꺼내기'다.
+# 진단 명령의 표준 오류에는 점검 결과와 로그 줄이 섞여 있어 화면에만 둔다. 표준 출력은 이름 한 줄이다.
+# 꺼낸 파일의 권한(주인만 읽기)은 바꾸지 않는다.
+collect_search_bundle() {
+  local dir=$1 name
+  config_readable rag-engine || return 1
+  name=$(compose_current rag-engine run --rm --no-deps -T server rag-engine diag create </dev/null) ||
+    return 1
+  name=${name%$'\r'}
+  if [[ ! $name =~ $DIAG_NAME_PATTERN ]]; then
+    # 이름이 아닌 글이 오면 까닭을 가를 수 있게 화면에만 보인다.
+    printf '%s\n' "$name" >&2
+    return 1
+  fi
+  # down 뒤처럼 서버 컨테이너가 없으면 꺼낼 자리가 없어, 띄우지 않고 만들기만 한다. 있는 컨테이너는
+  # 다시 만들지 않는다. 만들지 못해도 꺼내기는 해 본다.
+  compose_current rag-engine up --no-start --no-deps --no-recreate server || true
+  if ! compose_current rag-engine cp "server:/diag/${name}" "$(host_path "$dir/$name")"; then
+    rm -f -- "$dir/$name"
+    return 1
+  fi
+}
+
+# 시각이 든 폴더를 $1 아래에 만들고 상태 보기의 글, 판 번호, 문서 검색 서버의 진단 묶음 셋만 담는다.
+# 컨테이너의 로그와 설정 파일의 내용은 담지 않는다.
+cmd_diag() {
+  local base=$1 stamp dir engine compose bundled=0
+  local -a rows=() advice=()
+
+  check_docker
+  [[ -d $base ]] ||
+    die "진단 폴더를 만들 자리가 없습니다: ${base}" "그 폴더를 먼저 만들거나 다른 자리를 주십시오."
+  printf -v stamp '%(%Y%m%d-%H%M%S)T' -1
+  dir=$base/diag-$stamp
+  [[ ! -e $dir ]] || dir=$dir-$$
+  mkdir -- "$dir" || die "진단 폴더를 만들지 못했습니다: ${dir}" "그 자리의 권한을 보고 다시 치십시오."
+  # 상태 보기가 문제를 알리면 0 이 아닌 코드로 끝난다. 담는 일의 실패가 아니라서 버리고, 파일에
+  # 쓰는 cat 의 코드를 본다. 디스크가 도중에 차면 앞부분만 남아, 비었는지로는 가르지 못한다.
+  if { "$BASH" "${BASH_SOURCE[0]}" status 2>&1 </dev/null || true; } | cat >"$dir/status.txt" &&
+    [[ -s $dir/status.txt ]]; then
+    rows+=("  상태 보기의 글  담았습니다")
+  else
+    rows+=("  상태 보기의 글  담지 못했습니다")
+    advice+=("상태 보기의 글을 담지 못했습니다. 디스크의 남은 자리를 보고 'bash manage.sh diag' 를 다시 치십시오.")
+  fi
+
+  engine=$(docker version --format '{{.Server.Version}}') || engine="읽지 못했습니다"
+  compose=$(docker compose version --short) || compose="읽지 못했습니다"
+  if printf '%s: %s\n' \
+    "Agent OS (agent-os/.env)" "$(print_version "$HERE/agent-os/.env" AGENT_OS_VERSION)" \
+    "문서 검색 서버 (rag-engine/.env)" "$(print_version "$HERE/rag-engine/.env" RAG_ENGINE_VERSION)" \
+    "잠금 파일 (rag-engine.lock)" "$(print_version "$HERE/rag-engine.lock" RAG_ENGINE_VERSION)" \
+    "Docker Engine" "$engine" \
+    "Docker Compose" "$compose" >"$dir/versions.txt"; then
+    rows+=("  판 번호  담았습니다")
+  else
+    rows+=("  판 번호  담지 못했습니다")
+    advice+=("판 번호를 담지 못했습니다. 디스크의 남은 자리를 보고 'bash manage.sh diag' 를 다시 치십시오.")
+  fi
+
+  # 상태 글을 담은 뒤에 만든다. 먼저 만들면 네트워크가 없던 것이 상태 글에 남지 않는다. 만들지
+  # 못해도 앞의 둘은 이미 담았다(하위 셸이라 여기서 끝나지 않는다).
+  (ensure_join_network) || true
+  printf '%s\n' "== 문서 검색 서버의 진단 묶음 만들기 =="
+  if collect_search_bundle "$dir"; then
+    bundled=1
+    rows+=("  문서 검색 서버의 진단 묶음  담았습니다")
+  else
+    rows+=("  문서 검색 서버의 진단 묶음  담지 못했습니다")
+    if config_readable rag-engine; then
+      advice+=("문서 검색 서버의 진단 묶음을 담지 못했습니다. 위의 글을 보고(rag-engine/README.md 17절) 고친 뒤 'bash manage.sh diag' 를 다시 치십시오.")
+    else
+      advice+=("문서 검색 서버의 진단 묶음을 담지 못했습니다. $(config_hint rag-engine) 'bash manage.sh diag' 를 다시 치십시오.")
+    fi
+  fi
+
+  printf '%s\n' "== 결과 ==" "${rows[@]}" "진단 폴더: ${dir}"
+  if ((bundled)); then
+    printf '%s\n' \
+      "이 폴더를 남에게 보내면 문서 검색 서버의 진단 묶음에 든 최근 30일 로그인 기록의 계정 이름과 접속 주소도 함께 나갑니다."
+  fi
+  ((${#advice[@]} == 0)) && return 0
+  printf '%s\n' "${advice[@]}" >&2
+  return 1
+}
+
 # --- 인터넷이 막힌 서버로 옮기기(offline) ----------------------------------------------------
 
 readonly LIST_NAME=SHA256SUMS
@@ -2003,6 +2158,16 @@ tool_run() {
 # docker 에 넘기는 이 기계의 경로. 윈도의 Git Bash 에서는 'C:/…' 로 바꾼다.
 host_path() {
   if command -v cygpath >/dev/null; then cygpath -m -- "$1"; else printf '%s' "$1"; fi
+}
+
+# 인자로 받은 폴더를 절대 경로로 바꾼다. 윈도의 'C:\…' 는 '\' 를 '/' 로 바꿔야 부모 폴더를 가를 수
+# 있다.
+folder_path() {
+  local dir=$1
+  [[ ! $dir =~ ^[A-Za-z]:\\ ]] || dir=${dir//\\//}
+  dir=$(absolute_path "$dir")
+  while [[ $dir == ?*/ ]]; do dir=${dir%/}; done
+  printf '%s' "$dir"
 }
 
 # 모델 폴더 $1 의 주인을 임베딩 서버의 사용자(uid 10001)로 맞춘다. 다르면 모델을 쓰지 못하고 끝난다.
@@ -2471,11 +2636,7 @@ cmd_offline() {
         ;;
     esac
   done
-  dir=${dir:-$HERE/offline}
-  # 윈도의 'C:\…' 는 '\' 를 '/' 로 바꿔야 부모 폴더를 가를 수 있다.
-  [[ ! $dir =~ ^[A-Za-z]:\\ ]] || dir=${dir//\\//}
-  [[ $dir == /* || $dir =~ ^[A-Za-z]:/ ]] || dir=$PWD/$dir
-  while [[ $dir == ?*/ ]]; do dir=${dir%/}; done
+  dir=$(folder_path "${dir:-$HERE/offline}")
   if [[ $action == save ]]; then
     offline_save "$dir"
   else
@@ -2505,6 +2666,19 @@ main() {
     status)
       (($# == 1)) || usage_error "status 는 인자를 받지 않습니다."
       cmd_status
+      ;;
+    backup)
+      (($# == 1)) || usage_error "backup 은 인자를 받지 않습니다."
+      cmd_backup
+      ;;
+    diag)
+      (($# <= 2)) || usage_error "diag 는 폴더를 만들 자리 하나만 받습니다."
+      if (($# == 2)); then
+        [[ -n $2 && $2 != -* ]] || usage_error "diag 의 자리를 읽지 못했습니다: '$2'"
+        cmd_diag "$(folder_path "$2")"
+      else
+        cmd_diag "$HERE"
+      fi
       ;;
     link-search)
       (($# == 1)) || [[ $# == 2 && $2 == --replace ]] ||
