@@ -713,6 +713,12 @@ docker compose run --rm --no-deps -T --entrypoint cp serve -r /usr/share/agent-o
 docker compose run --rm --no-deps -T --entrypoint cat serve /usr/share/agent-os/plugins/rules.toml
 ```
 
+어떤 도구를 로그인한 사람만 쓰게 하는 법은 이미지에 든 플러그인 안내서의 "로그인한 사람만 쓰는 도구 정하기" 절에 있습니다.
+
+```bash
+docker compose run --rm --no-deps -T --entrypoint cat serve /usr/share/agent-os/plugins/README.md
+```
+
 ### 이름 있는 볼륨 대신 호스트 폴더를 쓰려면
 
 백업 같은 이유로 두 자리를 호스트의 폴더로 바꾸려면 `compose.yaml`을 고치지 않고 같은 폴더에 `compose.override.yaml`을 둡니다. 이 절은 플러그인 폴더와 기록 폴더만 다룹니다. 데이터베이스의 볼륨(`agent-os_database`, `agent-os_widget-database`)은 호스트 폴더로 바꾸지 마십시오. 이 절차는 처음 띄우기 전용입니다. 이미 띄워 쓰던 배포에서 바꾸면 이름 있는 볼륨에 든 설치한 플러그인과 기록이 서비스에서 보이지 않게 되고, 이 안내는 그 내용을 호스트 폴더로 옮기는 절차를 다루지 않습니다. 쓰던 배포에서는 바꾸지 마십시오. 띄우기 전에 아래 세 가지를 먼저 해야 합니다. 빠뜨리면 상태 확인은 `healthy`인데 플러그인을 끄고 켜는 요청과 실행이 500으로 끝납니다.

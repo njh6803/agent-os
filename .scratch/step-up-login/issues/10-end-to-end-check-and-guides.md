@@ -8,7 +8,7 @@
 
 **Blocked by:** 07 (안내와 다시 보내기), 08 (관리 화면), 09 (테스트 페이지의 토큰. portal-login을 기다리는 것도 이 티켓을 거쳐 온다)
 
-**Status:** ready-for-agent
+**Status:** in-progress
 
 ### 브라우저 e2e 하나
 

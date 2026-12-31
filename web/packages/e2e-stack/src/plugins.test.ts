@@ -3,7 +3,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, test } from "vitest";
 import {
+  addLoginCalc,
   copyRepoPlugins,
+  LOGIN_CALC_AGENT,
   markdownOutput,
   pointDocSearchAt,
   writeFixturePlugins,
@@ -79,6 +81,35 @@ test("픽스처의 규칙 파일은 저장소 규칙 파일의 assistant 표를 
   const fixture = readFileSync(join(root, "rules.toml"), "utf-8");
   const repo = readFileSync(join(REPO, "plugins", "rules.toml"), "utf-8");
   expect(agentTable(fixture, "assistant")).toBe(agentTable(repo, "assistant"));
+});
+
+test("픽스처의 규칙 파일은 recall 의 add 와 calc 사본의 get-sum 을 로그인한 사람만 부르게 한다", () => {
+  writeFixturePlugins(root, "python", "server.py", join(root, "gates"));
+
+  const fixture = readFileSync(join(root, "rules.toml"), "utf-8");
+  expect(agentTable(fixture, "recall")).toBe(
+    ["[agents.recall]", 'allow = ["fixture:*"]', 'require_login = ["fixture:add"]'].join("\n"),
+  );
+  expect(agentTable(fixture, LOGIN_CALC_AGENT)).toBe(
+    [
+      `[agents.${LOGIN_CALC_AGENT}]`,
+      'allow = ["everything:*"]',
+      'require_login = ["everything:get-sum"]',
+    ].join("\n"),
+  );
+});
+
+test("calc 사본은 이름만 다르고 코드와 매니페스트의 다른 줄이 저장소의 것과 같다", () => {
+  copyRepoPlugins(REPO, root);
+
+  addLoginCalc(root);
+
+  const read = (agent: string, file: string): string =>
+    readFileSync(join(root, "agents", agent, file), "utf-8");
+  expect(read(LOGIN_CALC_AGENT, "plugin.toml")).toBe(
+    read("calc", "plugin.toml").replace('name = "calc"', `name = "${LOGIN_CALC_AGENT}"`),
+  );
+  expect(read(LOGIN_CALC_AGENT, "agent.py")).toBe(read("calc", "agent.py"));
 });
 
 test("마크다운 에이전트는 시험이 준 이미지 주소가 든 고정 출력을 낸다", () => {
