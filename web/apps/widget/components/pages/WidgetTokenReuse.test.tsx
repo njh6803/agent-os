@@ -6,7 +6,16 @@ import { act, cleanup, screen, waitFor, within } from "@testing-library/react";
 import type { UserEvent } from "@testing-library/user-event";
 import { http } from "msw";
 import { expect, test, vi } from "vitest";
-import { api, frame, gate, items, network, rejection, stream } from "../../testing/network";
+import {
+  api,
+  frame,
+  gate,
+  items,
+  limited,
+  network,
+  rejection,
+  stream,
+} from "../../testing/network";
 import {
   focusWindow,
   hideDocument,
@@ -15,6 +24,8 @@ import {
   showRevivedPage,
 } from "../../testing/signals";
 import {
+  logIn,
+  MEMBER,
   onTokenRequest,
   post,
   removeTokenListeners,
@@ -27,6 +38,7 @@ import {
 import {
   advance,
   ask,
+  countdown,
   FINISHED,
   findOutput,
   inTurn,
@@ -37,6 +49,8 @@ import {
   openWidget,
   requestBox,
   savedConversation,
+  sendButton,
+  reload,
   spyRequests,
   storageKeyOf,
   untilSaved,
@@ -789,4 +803,359 @@ test("로그인한 사람의 토큰이면 다른 에이전트의 대화를 지�
   });
 
   expect(sessionStorage.getItem(storageKeyOf("refund-helper"))).toBe(mine);
+});
+
+// --- 로그인해서 주체가 바뀔 때의 대화 넘겨받기(step-up-login 티켓 05) ---
+
+const CUT_ANSWER = "로그인하면서 받던 답이 끊겼습니다.";
+const CUT_ADVICE = "질문은 이미 처리됐을 수 있습니다. 필요할 때만 다시 보내 주세요.";
+const UNFINISHED = "실행을 끝내지 못했습니다.";
+const NO_MORE_DECISIONS = "이 승인 묻기는 더 이상 받을 수 없습니다.";
+
+/** 로그인하지 않은 채 질문 하나를 마치고 입력창에 글을 둔다. */
+async function anonymousConversation(): Promise<UserEvent> {
+  const user = openWidget();
+  await ask(user, "배송 어디쯤이에요?");
+  await findOutput("도착 예정입니다.");
+  await user.type(requestBox(), "적던 글");
+  return user;
+}
+
+/** 다른 창에서 로그인하고 위젯으로 돌아온다. */
+function returnLoggedIn(site: TimedSite): void {
+  logIn(site);
+  showDocument();
+}
+
+async function untilTakenOver(): Promise<void> {
+  await untilSaved((saved) => {
+    expect(saved).toContain(`"sub":"${MEMBER}"`);
+    expect(saved).toContain('"verified":true');
+  });
+}
+
+test("로그인해서 sub 가 바뀌고 토큰에 로그인 확인 표시와 익명 주체가 있으면 대화와 적던 글이 남고 다음 질문이 앞 대화를 잇는다", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  const site = serveTimedTokens();
+  onStart(FINISHED);
+  const continued = onContinue(second("이어 간 답"));
+  const user = await anonymousConversation();
+
+  returnLoggedIn(site);
+  await untilTakenOver();
+
+  expect(screen.getByText("배송 어디쯤이에요?")).toBeTruthy();
+  expect(requestBox()).toHaveProperty("value", "적던 글");
+  await user.clear(requestBox());
+  await ask(user, "둘째");
+  await findOutput("이어 간 답");
+  expect(continued.map((request) => request.url)).toEqual([
+    `${location.origin}/end-user/runs/run_1/continuation`,
+  ]);
+  expect(bearers(continued)).toEqual([bearer(site, 1)]);
+});
+
+test("화면에 대화가 없어도 로그인하기 전에 적던 글이 남는다", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  const site = serveTimedTokens();
+  const user = openWidget();
+  await waitFor(() => {
+    expect(site.ids).toHaveLength(1);
+  });
+  await user.type(requestBox(), "적던 글");
+
+  returnLoggedIn(site);
+  await waitFor(() => {
+    expect(site.ids).toHaveLength(2);
+  });
+  await advance(200);
+
+  expect(requestBox()).toHaveProperty("value", "적던 글");
+});
+
+for (const { name, change } of [
+  {
+    name: "로그인 확인 표시가 없으면",
+    change: (site: TimedSite) => {
+      site.verified = false;
+    },
+  },
+  {
+    name: "anonymous_sub 가 든 대화의 sub 와 다르면",
+    change: (site: TimedSite) => {
+      site.anonymousSub = "someone-else";
+    },
+  },
+]) {
+  test(`주체가 바뀌었는데 ${name} 대화와 적던 글을 비운다`, async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const site = serveTimedTokens();
+    onStart(FINISHED);
+    await anonymousConversation();
+
+    logIn(site);
+    change(site);
+    showDocument();
+
+    await waitFor(() => {
+      expect(screen.queryByText("배송 어디쯤이에요?")).toBeNull();
+    });
+    expect(requestBox()).toHaveProperty("value", "");
+  });
+}
+
+test("발급자가 다르면 익명 주체가 같아도 대화를 비운다", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  serveTimedTokens();
+  onStart(FINISHED);
+  await anonymousConversation();
+
+  removeTokenListeners();
+  onTokenRequest(({ id }) => {
+    const token = timedToken("other", 120, MEMBER, {
+      iss: "https://other.example",
+      login_verified: true,
+      anonymous_sub: SUBJECT,
+    });
+    post({ type: "agent-os/token", id, token, signedIn: true });
+  });
+  showDocument();
+
+  await waitFor(() => {
+    expect(screen.queryByText("배송 어디쯤이에요?")).toBeNull();
+  });
+});
+
+test("로그인한 사람의 대화는 다른 사람의 토큰에 적힌 익명 주체가 그 사람을 가리켜도 넘겨받지 않고 비운다", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  const site = serveTimedTokens();
+  onStart(FINISHED);
+  await verifiedConversation(site);
+
+  logIn(site, "member-2");
+  showDocument();
+
+  await waitFor(() => {
+    expect(screen.queryByText("배송 어디쯤이에요?")).toBeNull();
+  });
+});
+
+/** 끝난 첫 교환(run_1) 뒤, 도구 하나를 부르고 결말 없이 붙들린 둘째 교환(run_2)을 시작한다. */
+async function receivingAnswer(hold: ReturnType<typeof gate>): Promise<UserEvent> {
+  onStart(FINISHED);
+  const user = openWidget();
+  await ask(user, "첫째");
+  await findOutput("도착 예정입니다.");
+  onContinue(() =>
+    stream([
+      frame(0, { type: "started", run_id: "run_2" }),
+      frame(1, { type: "progress", tool: "orders.cancel", ok: true }),
+      hold.wait,
+      frame(2, { type: "finished", output: "늦게 온 답" }),
+    ]),
+  );
+  await ask(user, "취소해 줘");
+  await screen.findByText("orders.cancel");
+  return user;
+}
+
+test("답을 받는 사이에 로그인하면 연결을 끊고 끊은 답의 알림으로 닫으며, 늦게 온 답은 그리지 않고 '다시 보내기'는 앞 대화를 잇는다", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  const site = serveTimedTokens();
+  const hold = gate();
+  const user = await receivingAnswer(hold);
+  const continued = onContinue(() =>
+    items({ type: "started", run_id: "run_3" }, { type: "finished", output: "다시 받은 답" }),
+  );
+
+  returnLoggedIn(site);
+
+  await screen.findByText(CUT_ANSWER);
+  expect(screen.getByText(CUT_ADVICE)).toBeTruthy();
+  hold.open();
+  await advance(200);
+  expect(screen.queryByText("늦게 온 답")).toBeNull();
+
+  await user.click(screen.getByRole("button", { name: "다시 보내기" }));
+  await findOutput("다시 받은 답");
+  expect(continued.map((request) => request.url)).toEqual([
+    `${location.origin}/end-user/runs/run_1/continuation`,
+  ]);
+  expect(screen.getAllByText("취소해 줘")).toHaveLength(2);
+});
+
+test("로그인하면서 끊은 답의 알림은 새로 고쳐도 같고 저절로 다시 보내지 않는다", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  const site = serveTimedTokens();
+  const hold = gate();
+  await receivingAnswer(hold);
+  returnLoggedIn(site);
+  await screen.findByText(CUT_ANSWER);
+  await untilSaved((saved) => {
+    expect(saved).toContain('"login":"cut"');
+  });
+
+  reload();
+
+  await screen.findByText(CUT_ANSWER);
+  expect(screen.getByRole("button", { name: "다시 보내기" })).toBeTruthy();
+  // 구독이나 질문을 저절로 다시 보내면 처리하지 않은 요청이 되어 시험이 빨개진다.
+  await advance(60_000);
+});
+
+test("실행이 시작됐다는 항목이 오기 전에 로그인해 끊은 교환은 화면에 남고 새로 고치면 사라진다", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  const site = serveTimedTokens();
+  onStart(FINISHED);
+  const user = openWidget();
+  await ask(user, "첫째");
+  await findOutput("도착 예정입니다.");
+  const never = gate();
+  onContinue(() => stream([never.wait]));
+  await ask(user, "둘째");
+  await screen.findByRole("progressbar", { name: "요청을 처리하고 있습니다." });
+
+  returnLoggedIn(site);
+
+  await screen.findByText(CUT_ANSWER);
+  expect(screen.getByText("둘째")).toBeTruthy();
+  await untilTakenOver();
+  reload();
+  await findOutput("도착 예정입니다.");
+  expect(screen.queryByText("둘째")).toBeNull();
+});
+
+/** 승인을 기다리는 교환을 만든다. `called` 면 묻기 전에 도구 하나를 부른 뒤다. */
+async function waitingForApproval({ called }: { readonly called: boolean }): Promise<UserEvent> {
+  onStart(() =>
+    items(
+      { type: "started", run_id: "run_1" },
+      ...(called ? [{ type: "progress" as const, tool: "orders.lookup", ok: true }] : []),
+      { type: "paused", tool: "payments.refund", args: { order: "ORD-1" } },
+    ),
+  );
+  const user = openWidget();
+  await ask(user, "우산 값 환불해 주세요");
+  await screen.findByRole("group", { name: "승인 묻기" });
+  return user;
+}
+
+for (const { name, called, notice } of [
+  { name: "도구를 부른 적이 없으면 '실행을 끝내지 못했습니다'", called: false, notice: UNFINISHED },
+  { name: "도구를 부른 적이 있으면 끊은 답의 알림", called: true, notice: CUT_ANSWER },
+]) {
+  test(`승인을 기다리던 교환은 ${name}으로 닫고, 승인 단추가 사라지며, 새로 고쳐도 같다`, async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const site = serveTimedTokens();
+    await waitingForApproval({ called });
+
+    returnLoggedIn(site);
+
+    await screen.findByText(notice);
+    expect(screen.getByText(NO_MORE_DECISIONS)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "승인" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "거부" })).toBeNull();
+    expect(screen.getByText("payments.refund")).toBeTruthy();
+    await untilTakenOver();
+
+    reload();
+
+    await screen.findByText(notice);
+    expect(screen.getByText(NO_MORE_DECISIONS)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "승인" })).toBeNull();
+  });
+}
+
+test("결정을 보내려고 받은 토큰이 로그인한 것이면 결정을 보내지 않고 승인을 기다리던 교환을 닫는다", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  const site = serveTimedTokens(10);
+  const decisions = onDecide(second("환불했습니다."));
+  const user = await waitingForApproval({ called: false });
+
+  logIn(site);
+  await user.click(screen.getByRole("button", { name: "승인" }));
+
+  await screen.findByText(UNFINISHED);
+  expect(screen.getByText(NO_MORE_DECISIONS)).toBeTruthy();
+  expect(decisions).toHaveLength(0);
+});
+
+test("결정을 보낸 뒤 답을 받기 전에 로그인하면 도구를 부르지 않았어도 끊은 답이다", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  const site = serveTimedTokens();
+  const hold = gate();
+  const decisions = onDecide(() => stream([hold.wait]));
+  const user = await waitingForApproval({ called: false });
+  await user.click(screen.getByRole("button", { name: "승인" }));
+  await waitFor(() => {
+    expect(decisions).toHaveLength(1);
+  });
+
+  returnLoggedIn(site);
+
+  await screen.findByText(CUT_ANSWER);
+  expect(screen.getByText(NO_MORE_DECISIONS)).toBeTruthy();
+});
+
+test("질문을 보내려고 받은 토큰이 로그인한 것이면 대화를 남기고 그 질문을 앞 대화의 이어 가기로 보낸다", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  const site = serveTimedTokens(10);
+  const starts = onStart(FINISHED);
+  const continued = onContinue(second("이어 간 답"));
+  const user = await anonymousConversation();
+  await user.clear(requestBox());
+
+  logIn(site);
+  await ask(user, "둘째");
+
+  await findOutput("이어 간 답");
+  expect(starts).toHaveLength(1);
+  expect(continued.map((request) => request.url)).toEqual([
+    `${location.origin}/end-user/runs/run_1/continuation`,
+  ]);
+  expect(screen.getByText("배송 어디쯤이에요?")).toBeTruthy();
+  expect(screen.queryByText(CUT_ANSWER)).toBeNull();
+  await untilTakenOver();
+});
+
+test("서버가 넘겨받은 대화를 찾지 못하면 1초 뒤 한 번 더 해 보고 새 대화로 시작한다는 알림과 함께 보낸다", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  const site = serveTimedTokens();
+  const starts = onStart(inTurn(FINISHED, second("새 대화의 답")));
+  const continued = onContinue(() => rejection(404));
+  const user = await anonymousConversation();
+  returnLoggedIn(site);
+  await untilTakenOver();
+  await user.clear(requestBox());
+
+  await ask(user, "둘째");
+  await advance(1_000);
+
+  await findOutput("새 대화의 답");
+  expect(screen.getByText("이전 대화를 이어 갈 수 없어 새 대화로 시작합니다.")).toBeTruthy();
+  expect(continued).toHaveLength(2);
+  expect(starts).toHaveLength(2);
+});
+
+test("한도에 걸려 기다리던 중에 로그인하면 대화를 남기고 기다림을 푼다", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  const site = serveTimedTokens();
+  onStart(FINISHED);
+  onContinue(() => limited("principal_rate", "60"));
+  const user = await anonymousConversation();
+  await user.clear(requestBox());
+  await ask(user, "둘째");
+  await waitFor(() => {
+    expect(countdown()).not.toBeNull();
+  });
+
+  returnLoggedIn(site);
+
+  await waitFor(() => {
+    expect(countdown()).toBeNull();
+  });
+  expect(screen.getByText("배송 어디쯤이에요?")).toBeTruthy();
+  await waitFor(() => {
+    expect(sendButton()).toHaveProperty("disabled", false);
+  });
 });
