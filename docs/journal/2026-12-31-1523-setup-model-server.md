@@ -103,7 +103,7 @@ PR을 연 뒤의 인계로 연 세션의 첫 메시지(next-session 지시문). 
 - claude-review의 첫 회차(헤드 `ef97391d`)는 "지적 없음"이다(`gh api repos/njh6803/agent-os/issues/899/comments`로 손으로 봤다).
 - CodeRabbit은 `@coderabbitai review`에 무료 한도 초과("Review limit reached", 같은 명령)로 답해 리뷰가 없었다. 보안·버그 축은 위 "PR 직전 리뷰"의 대체 둘이 그 몫이다.
 - 로컬 모델 시험은 돌리지 않았다. 바꾼 경로(`deploy/`, `tests/`, `.scratch/`, `docs/`)가 `docs/constitution/operations.md` LLM 테스트의 병합 조건 범위에 없다.
-- 그사이 `dev`에 커밋 하나(`3b3b5589`)가 더 들어왔다. 이 브랜치와 겹치는 파일이 없고 `git merge-tree`에서 충돌이 없었다.
+- 그사이 `dev`에 커밋 하나(`3b3b5589`)가 더 들어왔다. 이 브랜치와 겹치는 파일이 없고 `git merge-tree`에서 충돌이 없었다. 뒤에 푸시 훅이 뒤처진 브랜치를 막아 `git merge origin/dev`로 합쳤다. 합친 상태의 `uv run python tools/run_checks.py`는 `web-verify`만 빨갰다(`Tests 6211 passed`, 처리하지 않은 오류 1건: `DisableAccountDialog.stories.tsx`를 돌리던 브라우저의 연결이 끊겼다). 코드를 고치지 않고 `pnpm -C web verify`를 다시 돌려 종료 코드 0을 받았다. 끊긴 까닭은 가르지 않았다. `ruff check`, `ruff format --check`, `tools/sibling_overlap.py`도 지났다.
 
 ## 회고
 
@@ -117,7 +117,7 @@ PR을 연 뒤의 인계로 연 세션의 첫 메시지(next-session 지시문). 
 | 파이썬 프로브와 시험의 제한 시간이 걸리지 않는 꼴을 셀프 리뷰가 잡았다 | `node-probes-miss-probe-rules`(0339를 이은 열린 항목) | 12 |
 | 프로브 `README.md`의 새 변이 표 행을 빠뜨려 셀프 리뷰가 잡았다 | `probe-readme-row-missing-for-new-mutation-table` | 4 |
 | 프로브의 느슨한 표지를 셀프 리뷰가 잡았다 | `probe-measured-mark-too-loose` | 25 |
-| 커밋의 web-verify가 `CreateAccountDialog.stories.tsx`에서 브라우저 연결 끊김으로 빨갰다 | `storybook-browser-connection-drops-precommit` | 5 |
+| 커밋의 web-verify가 `CreateAccountDialog.stories.tsx`에서 브라우저 연결 끊김으로 빨갰다 | `storybook-browser-connection-drops-precommit` | 5, 6 |
 | `merge.md`가 드는 `gh pr checks`가 클라우드에서 HTTP 403이었다 | `skills-call-gh-pr-blocked-in-cloud` | 21 |
 | 새 세션을 열 깊이가 없는데(`get_session`의 `lineage`가 `depth` 7, `limit` 8) `커밋 뒤` 인계 계기가 왔고, `handoff.md`대로 넘기지 않았다 | `handoff-trigger-repeats-at-depth-limit` | 17 |
 | `uv run python -c`의 큰따옴표 코드에 든 백틱을 셸이 명령으로 풀어 대기열 문장의 낱말 셋이 빠졌고, 커밋 전에 고쳤다 | `backtick-inside-double-quoted-code-runs-as-command` | 4 |
