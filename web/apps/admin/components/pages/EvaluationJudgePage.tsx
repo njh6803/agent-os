@@ -46,12 +46,14 @@ function ConnectedJudge({ id }: { readonly id: string }) {
   });
   const selected = selection.view === "answer" ? selection.selected : null;
   // 저절로 연 첫 답도 주소에 적는다. 그 주소를 받은 사람에게 같은 답이 열리고, 다른 사람의 저장으로 목록이 바뀌어도
-  // 보던 답이 바뀌지 않는다
+  // 보던 답이 바뀌지 않는다. 평가를 읽는 동안(처음이든 다시 확인이든)에는 적지 않는다. 읽고 보니 끝난 평가면 첫 답이
+  // 아니라 끝난 화면이 설 수 있다
+  const fresh = !detail.isValidating;
   useEffect(() => {
-    if (answerQuery === null && selected !== null) {
+    if (fresh && answerQuery === null && selected !== null) {
       setAnswerQuery(selected);
     }
-  }, [answerQuery, selected, setAnswerQuery]);
+  }, [fresh, answerQuery, selected, setAnswerQuery]);
   const one = useEvaluationAnswer(id, selected);
   const current = readOf(one);
   const { mutate: reloadEvaluation } = evaluation;

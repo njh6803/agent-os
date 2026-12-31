@@ -3,7 +3,7 @@
 // 있다(그림 judge-m). 읽지 못하면 이미 보인 것을 지우고 실패만 보인다(`.claude/rules/web-admin.md`). 답 하나를 읽지 못하면
 // 목록은 남고 답과 판정의 자리에 실패가 선다.
 import { Button, Progress } from "@agent-os/ui";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { EvaluationDetail } from "../../api/evaluations";
 import type {
   AnswerFilter,
@@ -150,9 +150,18 @@ export function EvaluationJudge({
   }
   const shown = read.error === undefined ? read.data : undefined;
   const resultHref = `/evals/${encodeURIComponent(evaluationId)}`;
+  // 저장이 끝난 뒤에 옮길지는 그때 여는 답으로 본다. 화면을 떠났으면 null 이라 옮기지 않는다
+  const openRef = useRef<string | null>(null);
+  useEffect(() => {
+    openRef.current = selected;
+    return () => {
+      openRef.current = null;
+    };
+  }, [selected]);
   const noticeText = request.notice === null ? null : describeFailure(request.notice.cause);
 
-  // 저장이 가는 동안에는 다른 답으로 가지 않는다. 거기서 낸 판정은 받지 못하고, 저장이 끝나면 화면이 옮겨 입력이 사라진다
+  // 저장이 가는 동안에는 다른 답이나 거르기로 가지 않는다. 거기서 낸 판정은 받지 못하고, 저장이 끝나면 화면이 옮겨 입력이
+  // 사라진다
   function select(runId: string): void {
     if (!request.pending) {
       onSelect(runId);
@@ -166,6 +175,10 @@ export function EvaluationJudge({
     const next = afterSave(data.answers.answers, current.run_id);
     void request.run(`${current.item_id}의 판정을 저장하지 못했다`, async () => {
       await actions.save(current.run_id, verdict);
+      // 그사이 화면을 떠났거나 주소가 다른 답을 가리키면(뒤로 가기) 그대로 둔다
+      if (openRef.current !== current.run_id) {
+        return;
+      }
       if (wasLast) {
         onSelect(null);
       } else if (next !== null) {
@@ -303,6 +316,7 @@ export function EvaluationJudge({
                     answers={data.answers}
                     show={show}
                     onShowChange={onShowChange}
+                    disabled={request.pending}
                     selected={selected}
                     onSelect={select}
                     rounds={data.detail.rounds}

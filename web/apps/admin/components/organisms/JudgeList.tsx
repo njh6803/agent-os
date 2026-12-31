@@ -11,6 +11,8 @@ interface JudgeListProps {
   readonly onShowChange: (show: AnswerFilter) => void;
   readonly selected: string | null;
   readonly onSelect: (runId: string) => void;
+  /** 저장이 가는 동안 거르기를 바꾸지 못한다. */
+  readonly disabled: boolean;
   /** 반복한 평가면 줄에 회차를 함께 적는다. */
   readonly rounds: number;
 }
@@ -56,12 +58,14 @@ export function JudgeList({
   onShowChange,
   selected,
   onSelect,
+  disabled,
   rounds,
 }: JudgeListProps) {
   return (
     <div className="flex min-w-0 flex-col gap-2">
       <SelectField
         label="보일 항목"
+        disabled={disabled}
         value={show}
         options={FILTERS.map((filter) => ({
           value: filter.value,

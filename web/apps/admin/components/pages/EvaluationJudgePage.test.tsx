@@ -6,7 +6,8 @@
 
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent, { type UserEvent } from "@testing-library/user-event";
-import { http, HttpResponse } from "msw";
+import { delay, http, HttpResponse } from "msw";
+import { SWRConfig } from "swr";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import type { EvaluationDetail } from "../../api/evaluations";
 import type { EvaluationAnswer } from "../../api/evaluations";
@@ -16,6 +17,7 @@ import { renderPage } from "../../testing/render";
 import { signedIn } from "../../testing/session";
 import { answer, humanVerdict, serveAnswers, type VerdictServer } from "../../testing/verdicts";
 import { EvaluationJudgePage } from "./EvaluationJudgePage";
+import { EvaluationResultPage } from "./EvaluationResultPage";
 
 const permissions = vi.hoisted(() => ({ manage: true, decideApprovals: true }));
 
@@ -288,20 +290,26 @@ describe("저장하고 다음", () => {
   });
 });
 
+/** 저장의 응답을 붙잡는다. 돌려준 함수를 부르면 204 가 간다. */
+function holdSave(): () => void {
+  let release = (): void => undefined;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  network.use(
+    http.put(api("/evaluations/:id/answers/:runId/verdict"), async () => {
+      await held;
+      return new Response(null, { status: 204 });
+    }),
+  );
+  return release;
+}
+
 describe("저장이 가는 동안", () => {
   test("이전, 건너뛰기, 목록으로 다른 답에 가지 않는다", async () => {
     const { user } = await open();
     await shown(FIRST.request);
-    let release = (): void => undefined;
-    const held = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-    network.use(
-      http.put(api("/evaluations/:id/answers/:runId/verdict"), async () => {
-        await held;
-        return new Response(null, { status: 204 });
-      }),
-    );
+    const release = holdSave();
 
     await user.click(radio("맞음"));
     await user.click(saveButton());
@@ -313,6 +321,46 @@ describe("저장이 가는 동안", () => {
     release();
 
     await shown(SECOND.request);
+  });
+
+  test("거르기도 바꾸지 못한다", async () => {
+    const { user } = await open();
+    await shown(FIRST.request);
+    const release = holdSave();
+
+    await user.click(radio("맞음"));
+    await user.click(saveButton());
+
+    expect(
+      screen.getByRole("combobox", { name: "보일 항목" }).getAttribute("disabled"),
+    ).not.toBeNull();
+    release();
+    await shown(SECOND.request);
+  });
+
+  test("화면을 떠난 뒤에 끝난 저장은 주소를 바꾸지 않는다", async () => {
+    signedIn();
+    serveEvaluation(evaluationDetail());
+    serveAnswers([FIRST, SECOND]);
+    // 실제 앱처럼 캐시 하나를 두고 결과 화면으로 옮긴다
+    const cache = new Map();
+    const page = renderPage(<EvaluationJudgePage id={ID} />, cache);
+    const user = userEvent.setup();
+    await shown(FIRST.request);
+    const release = holdSave();
+    await user.click(radio("맞음"));
+    await user.click(saveButton());
+
+    history.replaceState(null, "", `/evals/${ID}`);
+    page.rerender(
+      <SWRConfig value={{ provider: () => cache }}>
+        <EvaluationResultPage id={ID} />
+      </SWRConfig>,
+    );
+    release();
+    await new Promise((resolve) => setTimeout(resolve, 600));
+
+    expect(location.search).toBe("");
   });
 });
 
@@ -517,6 +565,30 @@ describe("거르기", () => {
     await shown(THIRD.request);
   });
 
+  test("전에 본 거르기로 돌아가면 그때의 목록이 아니라 지금 목록의 첫 답을 연다", async () => {
+    const { user } = await open([FIRST, SECOND]);
+    await shown(FIRST.request);
+    const filter = screen.getByRole("combobox", { name: "보일 항목" });
+    await user.selectOptions(filter, "unseen");
+    await waitFor(() => {
+      expect(location.search).toBe("?show=unseen&answer=run-cons-16");
+    });
+    await user.selectOptions(filter, "all");
+    await waitFor(() => {
+      expect(location.search).toBe("?answer=run-cons-16");
+    });
+    await user.click(radio("맞음"));
+    await user.click(saveButton());
+    await shown(SECOND.request);
+
+    await user.selectOptions(filter, "unseen");
+
+    await waitFor(() => {
+      expect(location.search).toBe("?show=unseen&answer=run-open-21");
+    });
+    await shown(SECOND.request);
+  });
+
   test("걸리는 답이 없으면 그렇게 적는다", async () => {
     history.replaceState(null, "", `/evals/${ID}/judge?show=incorrect`);
     await open([SECOND]);
@@ -588,6 +660,24 @@ describe("모든 답을 사람이 봤을 때", () => {
 
     await user.click(radio("맞음"));
     await user.click(saveButton());
+
+    expect(
+      await screen.findByRole("heading", { level: 2, name: "모든 답을 사람이 봤다" }),
+    ).toBeDefined();
+    expect(location.search).toBe("");
+  });
+
+  test("평가가 답의 목록보다 늦게 와도 끝난 화면이 뜬다", async () => {
+    signedIn();
+    serveEvaluation(evaluationDetail());
+    serveAnswers([seenFirst, seenSecond]);
+    network.use(
+      http.get(api("/evaluations/:id"), async () => {
+        await delay(200);
+        return HttpResponse.json(evaluationDetail());
+      }),
+    );
+    renderPage(<EvaluationJudgePage id={ID} />);
 
     expect(
       await screen.findByRole("heading", { level: 2, name: "모든 답을 사람이 봤다" }),

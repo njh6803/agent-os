@@ -151,8 +151,8 @@ expect_output = ['''expected '' to be '?answer=run-cons-16''']
 
 [[mutation.edit]]
 file = "web/apps/admin/components/pages/EvaluationJudgePage.tsx"
-old = 'if (answerQuery === null && selected !== null) {'
-new = 'if (answerQuery === null && selected !== null && selection.view === "done") {'
+old = 'if (fresh && answerQuery === null && selected !== null) {'
+new = 'if (fresh && answerQuery === null && selected !== null && selection.view === "done") {'
 
 [[mutation]]
 name = "도는 평가에서도 끝난 화면이 뜬다"
@@ -165,3 +165,51 @@ expect_output = ['''Unable to find role="heading" and name "표준약관을 마�
 file = "web/apps/admin/components/organisms/judgeChoices.ts"
 old = 'if (settled && answers.counts.all > 0'
 new = 'if (answers.counts.all > 0'
+
+[[mutation]]
+name = "평가를 읽는 동안에도 첫 답을 주소에 적는다"
+runner = "vitest"
+tests = ["apps/admin/components/pages/EvaluationJudgePage.test.tsx"]
+expect = "red"
+expect_output = ['''Unable to find role="heading" and name "모든 답을 사람이 봤다"''']
+
+[[mutation.edit]]
+file = "web/apps/admin/components/pages/EvaluationJudgePage.tsx"
+old = 'const fresh = !detail.isValidating;'
+new = 'const fresh = true;'
+
+[[mutation]]
+name = "저장이 가는 동안에도 거르기를 바꾼다"
+runner = "vitest"
+tests = ["apps/admin/components/pages/EvaluationJudgePage.test.tsx"]
+expect = "red"
+expect_output = ['''expected null not to be null''']
+
+[[mutation.edit]]
+file = "web/apps/admin/components/organisms/EvaluationJudge.tsx"
+old = 'disabled={request.pending}'
+new = 'disabled={false}'
+
+[[mutation]]
+name = "화면을 떠난 뒤에도 저장이 끝나면 주소를 옮긴다"
+runner = "vitest"
+tests = ["apps/admin/components/pages/EvaluationJudgePage.test.tsx"]
+expect = "red"
+expect_output = ["expected '?answer=run-open-21' to be ''"]
+
+[[mutation.edit]]
+file = "web/apps/admin/components/organisms/EvaluationJudge.tsx"
+old = 'if (openRef.current !== current.run_id) {'
+new = 'if (current.run_id === "") {'
+
+[[mutation]]
+name = "전에 읽어 둔 목록의 열쇠를 다시 쓴다"
+runner = "vitest"
+tests = ["apps/admin/components/pages/EvaluationJudgePage.test.tsx"]
+expect = "red"
+expect_output = ["expected '?show=unseen&answer=run-cons-16' to be '?show=unseen&answer=run-open-21'"]
+
+[[mutation.edit]]
+file = "web/apps/admin/hooks/queries/evaluations/answers.ts"
+old = '["evaluation-answers", id, show, reading.number]'
+new = '["evaluation-answers", id, show]'
