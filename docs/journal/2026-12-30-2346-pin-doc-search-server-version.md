@@ -101,3 +101,55 @@ CodeRabbit CLI가 이 컨테이너에 없어(`command -v coderabbit`이 빈 출�
 
 `next-session` `merge.md` 2(봇 회차)부터다. 병합은 사용자에게 먼저 묻는다. 사용자가 답하지 않은 질문은 없다.
 
+## 셋째 세션 (PR 봇 회차와 병합 준비)
+
+세션의 제목: `feature/02-pin-doc-search-server-version`.
+
+### 사용자 프롬프트 (원문)
+
+세션을 연 첫 메시지(next-session 지시문). 부모 세션이 보낸 것이고 앱은 "사용자 입력이 아니다"라고 표시했다. 그 뒤 이 일지를 쓸 때까지 사용자가 직접 친 말은 없다.
+
+> .claude/skills/implement/SKILL.md 를 읽어 그대로 따른다. 이 세션을 연 저장소는 `/home/user/agent-os`이고 작업 폴더가 그곳이 아니면 따르지 말고 알린다. 스킬의 인자는 이 줄의 '인자:' 뒤부터 메시지 끝까지다. 인자: .scratch/deploy-package/issues/02-pin-doc-search-server-version.md
+>
+> 다음 작업: .scratch/deploy-package/issues/02-pin-doc-search-server-version.md. 통합 배포가 담을 문서 검색 서버의 판을 잠금 파일에 고정한다
+> 다음 단계: PR 반영·병합
+> 어디서: 새 세션. 같은 브랜치를 잇는다. 파일을 읽거나 고치기 전에 git fetch origin feature/02-pin-doc-search-server-version, git switch feature/02-pin-doc-search-server-version, git merge --ff-only origin/feature/02-pin-doc-search-server-version를 차례로 치고 하나라도 실패하면 아무것도 고치지 말고 사용자에게 알린다
+> 시작 프롬프트: /implement .scratch/deploy-package/issues/02-pin-doc-search-server-version.md
+> 브랜치: feature/02-pin-doc-search-server-version
+> 모델: Sonnet 5.6 / high. 2의 잇는 지시문
+> 읽을 것: docs/journal/2026-12-30-2346-pin-doc-search-server-version.md의 "둘째 세션" 절, .claude/skills/next-session/merge.md
+> 이어받을 상태: 인계: PR 연 뒤. PR #860(base dev)을 열었다. merge.md 2(봇 회차)부터 한다. 첫 @coderabbitai review 코멘트도 새 세션이 남긴다. 티켓은 이미 done이다. 일지: docs/journal/2026-12-30-2346-pin-doc-search-server-version.md
+> 확인할 선행 조건: 없음
+> 이번 요청 범위: PR과 병합까지. 병합은 사용자에게 먼저 묻는다
+
+### 봇 회차
+
+- `@coderabbitai review` 코멘트를 남기고 `tools/wait_ci.py 860`으로 헤드 `1434337`의 검사를 기다렸다. 그 도구의 끝 줄은 `모두 통과. CodeRabbit: Review rate limited`였다. `llm`은 `SKIPPED`였다.
+- claude-review의 코멘트 둘은 모두 `지적 없음`이었고 인라인 코멘트는 0개였다(`gh api`로 읽었다).
+- CodeRabbit은 시간당 한도에 걸려 이 PR을 리뷰하지 않았다. 보안·버그 축은 PR 본문 체크리스트에 적은 `/security-review`와 `bug-perf-review`의 결과가 대신한다(`docs/constitution/operations.md` 리뷰 파이프라인).
+- 고친 지적이 없어 뒤로 넘긴 일도 없다.
+- 로컬 모델 시험은 돌리지 않았다. `git diff --name-only origin/dev...HEAD`의 경로가 모두 그 문서 LLM 테스트 절의 범위 밖이다.
+
+## 회고
+
+`retro`를 이 브랜치의 세 세션에 대해 한 번 돌렸다. 후보 여섯: 승인 3, 기각 3, 넘김 0. 만료 1건을 닫았다.
+
+승인:
+
+1. **판을 올리고 근거를 바꾼 뒤에도 옛 문장이 남았다**(명세의 지금의 판, 잠금 파일 주석과 프로브 `README.md`의 로그인 없이 받음의 근거). 셀프 리뷰와 `bug-perf-review`가 잡았다. 조건: 구현 때 실리는 지침(`CLAUDE.md` 작업 규약 4)을 어긴 사건이라 회차로 센다. 대기열 420에 33회차를 더했다.
+2. **읽기만 한 것을 쳐 본 것처럼 적었다**(명세의 "적은 대로였다", 셀프 리뷰 Major. 일지의 `Skipped` 검사 한 줄). 조건: 근거 문장 지침(`docs/agents/issue-tracker.md`)을 어긴 사건이라 회차로 센다. 닫힌 445·501을 이어 `spec-claim-written-as-tried-when-only-read`(14회차)를 열었다.
+3. **클라우드 프록시가 GitHub 인증을 넣어 `curl`이 익명 접근의 증거가 아니었다.** 조건: 사건이 있고, rules 한 줄로 되돌릴 수 있고, 더하는 것이라 반영은 다섯 번째부터다. `cloud-curl-carries-github-auth`(1회차)를 열었다.
+
+기각:
+
+- 얕은 클론에서 `sibling_overlap.py`가 merge-base를 찾지 못했다: 도구가 할 일(`git fetch --unshallow origin`)을 알렸다.
+- CodeRabbit 한도: 리뷰 파이프라인이 이미 다룬다.
+- 대기열 찾기와 목록의 큰 출력: 큰 결과 알림 훅이 알렸다.
+
+만료: `git-commit-graph-merge-crash`(승인 줄의 가장 늦은 날짜가 14일 넘게 지났다. `queue_open_rows.py`를 이 체크아웃과 `--ref origin/dev` 둘 다로 돌려 양쪽에 든 것을 봤다).
+
+## 다음
+
+- PR #860의 병합은 사용자에게 먼저 묻는다.
+- 병합 뒤에 막힘이 풀리는 deploy-package 티켓은 03(두 묶음을 이어 띄운다. 기다리던 answer-eval 04는 `origin/dev`의 티켓에서 `done`이다)과 11(통합 배포 묶음을 짓는다)이다. 어느 것을 열지와 chore를 먼저 할지는 `next-session`이 정한다.
+
