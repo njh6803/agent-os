@@ -62,6 +62,7 @@ import {
   decide as runDecision,
   restore as restoreSaved,
   run,
+  type Question,
   type Refusal,
   type Session,
 } from "./drivers";
@@ -436,14 +437,16 @@ export function useConversation(
   };
 
   /** 질문을 보내는 일. 사람이 보낸 질문과 걸린 질문을 다시 보내는 것이 같은 길이다. */
-  const ask = (session: Session, name: string, request: string, continueFrom: string | null) => {
-    void run(session, name, request, continueFrom, refusedQuestion(session, request)).finally(
-      () => {
-        if (!session.signal.aborted) {
-          asking.current = false;
-        }
-      },
-    );
+  const ask = (
+    session: Session,
+    { name, request, continueFrom, origin }: Question & { readonly name: string },
+  ) => {
+    const refuse = refusedQuestion(session, request);
+    void run(session, { agent: name, request, continueFrom, origin }, refuse).finally(() => {
+      if (!session.signal.aborted) {
+        asking.current = false;
+      }
+    });
   };
 
   /** 넘겨받지 못하는 로그인이다. 화면을 비우고 걸린 질문만 새 대화의 첫 질문으로 보낸다. */
@@ -459,7 +462,7 @@ export function useConversation(
     // 보내기 전에 저장에서 먼저 뺀다. 남겨 두면 새로 고친 뒤 같은 질문이 또 갈 수 있다.
     remove(sessionStore(), storageKey(agent));
     note();
-    ask(session, agent, request, null);
+    ask(session, { name: agent, request, continueFrom: null, origin: "pending" });
   };
   /**
    * 다른 페이지나 위젯이 저장을 바꿨다. 화면을 버리고 저장한 대화로 다시 그리며 거기서부터 판정한다. 입력창의 글은 둔다.
@@ -527,7 +530,8 @@ export function useConversation(
         save(sessionStore(), storageKey(agent), owner.current, snapshotOf(resent));
         note();
       }
-      ask(session, agent, pendingQuestion, conversation.continueFrom);
+      const { continueFrom } = conversation;
+      ask(session, { name: agent, request: pendingQuestion, continueFrom, origin: "pending" });
     };
   });
   const canResend =
@@ -545,6 +549,8 @@ export function useConversation(
   // 훅이 렌더마다 바뀌는 처리기를 ref 로 들어 듣기를 다시 세우지 않으므로 처리기는 그대로 넘긴다.
   // `signed-out` 도 앞서 든 주체의 대화와 입력창의 글을 비운다. 로그인했던 사람이 다른 곳에서 로그아웃한 것이기 때문이다. 든
   // 주체는 버려, 다음에 받은 토큰의 주체가 비운 화면에서 처음 든 주체가 되게 한다. `expired` 와 `denied` 는 비우지 않는다.
+  /** 이 에이전트의 저장이 남아 있는가. */
+  const hasSaved = () => agent !== null && load(sessionStore(), storageKey(agent)).kind === "saved";
   /** 저장한 대화의 걸린 질문. */
   const savedPending = () => {
     if (agent === null) {
@@ -582,11 +588,16 @@ export function useConversation(
       const held = owner.current;
       // 저장한 대화를 아직 그리지 못했으면(토큰을 받지 못해 멈췄다) 화면에 대화가 없어 걸린 질문을 저장에서 읽는다.
       const pending = restoreNow.current === "unauthorized" ? savedPending() : pendingQuestion;
-      const carries =
+      let carries =
         pending !== null && held !== null && login.url !== null && carriesPending(held, identity);
       if (carries && changedElsewhere()) {
-        redrawFromSaved();
-        return;
+        // 저장이 남았으면 그것으로 다시 그려 판정한다. 다른 페이지나 위젯이 지웠으면 그 질문은 보내지 않고 아래에서 비운다.
+        // 여기서 비워 든 사람을 옮겨야, 다시 그리기 전에 온 다음 신호가 지운 질문을 보내지 않는다.
+        if (hasSaved()) {
+          redrawFromSaved();
+          return;
+        }
+        carries = false;
       }
       if (pending !== null && held !== null && lacksLoginMark(held, identity)) {
         console.error(MISSING_LOGIN_MARK);
@@ -594,7 +605,7 @@ export function useConversation(
       take(identity);
       reset();
       onSubjectChange();
-      if (carries) {
+      if (carries && pending !== null) {
         sendAsNewConversation(pending);
       }
       return;
@@ -687,7 +698,7 @@ export function useConversation(
       setWait(null);
       setInvalid(false);
       dispatch({ type: "sent", request });
-      latestAsk.current(session, agent, request, continueFrom);
+      latestAsk.current(session, { name: agent, request, continueFrom, origin: "typed" });
     },
     [agent, connection, begin, continueFrom],
   );

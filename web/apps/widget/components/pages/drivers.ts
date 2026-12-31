@@ -376,11 +376,21 @@ async function carryOn(session: Session, runId: string, received: Received): Pro
   }
 }
 
+/** 보낼 질문. */
+export interface Question {
+  readonly request: string;
+  /** 이어 갈 실행. 없으면 시작이다. */
+  readonly continueFrom: string | null;
+  /** 사람이 지금 보낸 것(`typed`)이나, 걸려 있던 것을 위젯이 다시 보내는 것(`pending`)이다. */
+  readonly origin: "typed" | "pending";
+}
+
 /**
  * 요청 하나를 보낸다. 이어 갈 실행이 있으면 이어 가기이고 없으면 시작이다. 이어 가기가 404 면 1초 뒤 한 번 더 보내고,
  * 또 404 면 화면과 기억을 비운 뒤 같은 요청을 시작으로 보낸다. 그 시작의 404 는 시작의 404 이고 더 보내지 않는다. 받은
  * 토큰이 앞 대화를 비우라고 하면(사람이 바뀌었거나 로그아웃했다) 비우고 같은 요청을 시작으로 보낸다. 넘겨받는 토큰이면
- * 대화를 남기고 같은 요청을 그 토큰으로 이어 가기로 보낸다.
+ * 대화를 남기고 같은 요청을 그 토큰으로 이어 가기로 보낸다. 걸려 있던 질문(`pending`)은 다르다. 다시 보내는 사이에 사람이
+ * 바뀌었으면(401 뒤 새로 받은 토큰 등) 앞 사람의 질문이라 보내지 않고 로그아웃과 같게 비운다.
  *
  * 받아들여지면 끝까지 읽는다. 시작 항목 전에 끝났으면 처리하지 못한 것이고, 결말 전에 끊겼으면 다시 잇는다. `refuse` 는
  * 실행이 서지 않은 채 막혀 요청을 입력창으로 되돌려야 하는 때(`Refusal`)를 받는다. 토큰을 받지 못해 `signed-out` 이면 앞
@@ -388,9 +398,7 @@ async function carryOn(session: Session, runId: string, received: Received): Pro
  */
 export async function run(
   session: Session,
-  agent: string,
-  request: string,
-  continueFrom: string | null,
+  { agent, request, continueFrom, origin }: Question & { readonly agent: string },
   refuse: (refusal: Refusal) => void,
 ): Promise<void> {
   let target = continueFrom;
@@ -419,6 +427,10 @@ export async function run(
         session.dispatch({ type: "no-token" });
         refuse("unreadable");
       }
+      return;
+    }
+    if (authorized.conversation === "empties" && origin === "pending") {
+      session.signedOut();
       return;
     }
     if (authorized.conversation === "empties") {

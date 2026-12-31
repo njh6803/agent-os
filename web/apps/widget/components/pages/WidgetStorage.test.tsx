@@ -7,10 +7,11 @@
 // 고친 값을 다시 넣는 사례다. 용량은 sessionStorage 의 쓰기를 글자 수로 막는 흉내(`limitStorage`)로 만든다.
 
 import { act, screen, waitFor, within } from "@testing-library/react";
-import type { UserEvent } from "@testing-library/user-event";
+import userEvent, { type UserEvent } from "@testing-library/user-event";
+import { http, HttpResponse } from "msw";
 import { expect, test, vi } from "vitest";
-import { gate, items, rejection, stream, frame } from "../../testing/network";
-import { showDocument } from "../../testing/signals";
+import { frame, gate, items, network, rejection, stream } from "../../testing/network";
+import { focusWindow, showDocument } from "../../testing/signals";
 import {
   answerTokens,
   ISSUER,
@@ -31,6 +32,7 @@ import {
   FINISHED,
   findOutput,
   inTurn,
+  LOGIN_URL,
   onContinue,
   onDecide,
   onStart,
@@ -1303,4 +1305,71 @@ test("새로 고친 뒤 토큰을 기다리는 사이에 다른 페이지가 저
   await findOutput("다른 페이지의 답");
   await pause();
   expect(starts).toHaveLength(0);
+});
+
+test("다른 페이지가 저장을 지운 뒤 신호가 잇따라 와도 걸린 질문을 새 대화로 보내지 않는다", async () => {
+  const { site, starts } = await waitingQuestion([loginRequiredRun("run_7")]);
+  sessionStorage.removeItem(STORAGE_KEY);
+
+  logIn(site);
+  site.anonymousSub = null;
+  showDocument();
+  focusWindow();
+
+  await waitFor(() => {
+    expect(screen.queryByText("적립금은?")).toBeNull();
+  });
+  await pause();
+  expect(starts).toHaveLength(1);
+});
+
+test("다시 보낸 질문의 토큰이 거절돼 새로 받았더니 다른 사람이면 그 사람의 이름으로 보내지 않고 비운다", async () => {
+  const { site, starts } = await waitingQuestion([
+    loginRequiredRun("run_7"),
+    () => {
+      logIn(site, "member-2");
+      site.anonymousSub = null;
+      return rejection(401);
+    },
+    finished("run_8", "답"),
+  ]);
+  await userEvent.setup().type(requestBox(), "적던 글");
+
+  logIn(site);
+  showDocument();
+
+  await waitFor(() => {
+    expect(screen.queryByText("적립금은?")).toBeNull();
+  });
+  await pause();
+  expect(starts).toHaveLength(2);
+  expect(requestBox()).toHaveProperty("value", "");
+});
+
+test("에이전트를 속성으로 준 위젯도 위젯 설정이 늦게 오면 받은 뒤에 되살려 걸린 질문을 새 대화로 보낸다", async () => {
+  sessionStorage.setItem(STORAGE_KEY, saved());
+  const site = serveTimedTokens();
+  logIn(site);
+  site.anonymousSub = null;
+  const hold = gate();
+  network.use(
+    http.get(new URL("/widget-settings/shop", window.location.origin).href, async () => {
+      await hold.wait;
+      return HttpResponse.json({
+        schema_version: 1,
+        agent: "order-helper",
+        heading: "주문 도우미",
+        login_url: LOGIN_URL,
+      });
+    }),
+  );
+  const starts = onStart(finished("run_8", "답"));
+  openWidget("agent=order-helper&site=shop");
+  await pause();
+  expect(starts).toHaveLength(0);
+
+  hold.open();
+
+  await findOutput("답");
+  expect(starts).toHaveLength(1);
 });

@@ -231,13 +231,8 @@ expect_output = ['''Unable to find an element with the text: 다른 페이지의
 
 [[mutation.edit]]
 file = "web/apps/widget/components/pages/useConversation.ts"
-old = '''      if (carries && changedElsewhere()) {
-        redrawFromSaved();
-        return;
-      }
-'''
-new = '''
-'''
+old = '''      if (carries && changedElsewhere()) {'''
+new = '''      if (carries && changedElsewhere() && login.url === null) {'''
 
 # --- 넘겨받지 못할 때 --------------------------------------------------------------------------------------------
 
@@ -316,3 +311,29 @@ old = '''
       onSubjectChange();'''
 new = '''
       onSubjectChange();'''
+
+# --- PR 직전 리뷰가 짚은 두 길 -----------------------------------------------------------------------------------
+
+[[mutation]]
+name = "지워진 저장에서 다시 그리기만 하면 다음 신호가 지운 질문을 보내 빨갛다"
+runner = "pages"
+tests = ["apps/widget/components/pages/WidgetStorage.test.tsx", "-t", "신호가 잇따라 와도 걸린"]
+expect = "red"
+expect_output = ['''expected <li …(1)><span …(1)></span></li> to be null''']
+
+[[mutation.edit]]
+file = "web/apps/widget/components/pages/useConversation.ts"
+old = '''        if (hasSaved()) {'''
+new = '''        if (hasSaved() || agent !== null) {'''
+
+[[mutation]]
+name = "다시 보내는 사이에 사람이 바뀌어도 보내면 앞 사람의 질문이 나가 빨갛다"
+runner = "pages"
+tests = ["apps/widget/components/pages/WidgetStorage.test.tsx", "-t", "그 사람의 이름으로"]
+expect = "red"
+expect_output = ['''expected <li …(1)><span …(1)></span></li> to be null''']
+
+[[mutation.edit]]
+file = "web/apps/widget/components/pages/drivers.ts"
+old = '''origin === "pending") {'''
+new = '''origin === "typed") {'''
