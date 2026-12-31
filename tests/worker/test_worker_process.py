@@ -14,6 +14,7 @@ import socket
 import subprocess
 import sys
 import threading
+import time
 from collections.abc import Generator
 from contextlib import contextmanager, suppress
 from datetime import UTC, datetime
@@ -53,6 +54,9 @@ STARTUP_SECONDS = 60.0
 POSTGRES_TERMINATE = b"X\x00\x00\x00\x04"
 # 서버의 ReadyForQuery 가운데 트랜잭션 밖(I)이라는 것
 POSTGRES_IDLE = b"Z\x00\x00\x00\x05I"
+# 중계는 답을 넘기기 전에 적어, 적힌 때에는 worker가 아직 그 답을 처리하지 않았을 수 있다. 처리해
+# 연결을 돌려줄 틈이고, worker가 줄을 다시 보는 간격(2초)보다 짧다
+SETTLE_SECONDS = 0.5
 
 
 def _environment(database_url: str | None) -> dict[str, str]:
@@ -396,6 +400,7 @@ def test_노는_중에_SIGTERM으로_끄면_연결을_닫고_데이터베이스�
         # 줄을 본 트랜잭션이 끝났으면 연결이 묶음에 돌아오고 worker는 다음 차례까지 잔다
         looked = wait_until(relay.committed, seconds=STARTUP_SECONDS)
         assert looked, log.read_text(encoding="utf-8", errors="replace")
+        time.sleep(SETTLE_SECONDS)
         if answer == "silent":
             relay.freeze()
         worker.terminate()

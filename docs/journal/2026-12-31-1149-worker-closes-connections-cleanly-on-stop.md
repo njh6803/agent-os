@@ -51,6 +51,19 @@
 - `origin/dev`의 `460ab532`(#865), `1d87757c`(#869)를 충돌 없이 합친 `4de92960`에서 `tools/run_checks.py`를 돌렸다. pytest와 나머지는 통과했고 web-verify만 1 failed, 5675 passed였다. 실패는 `apps/widget-admin-ui/components/pages/NewLoginServerPage.test.tsx`의 "접힌 유지 시간 칸이 거절되면 펼쳐지고 칸 아래에 까닭이 서며 그 칸에 초점이 간다"이고, 초점이 입력 칸이 아니라 버튼에 있었다. 이 브랜치는 `web/`을 고치지 않았다. 그 파일만 돌리면 27개가 통과했고, 이어서 다시 돌린 `pnpm -C web verify`는 5676개가 모두 통과했다. 다른 검사와 함께 돌 때의 부하로 어림한다(원인은 가르지 않았다).
 - `ruff check`, `ruff format --check`, `tools/sibling_overlap.py`: 병합 뒤에도 종료 0.
 
+## PR 직전 리뷰
+
+사용자가 PR을 열라고 했다(원문).
+
+> 티켓 브랜치로 PR 열기
+
+CodeRabbit CLI는 이 컨테이너에 없어(`which coderabbit` 실패) 대체 둘을 돌렸다.
+
+- `/security-review`(`origin/dev...HEAD`): High·Medium 지적 0건. 닫기가 시간을 넘길 때의 역추적에 접속 비밀번호가 실리는지는 코드를 읽어 판단했다(엔진이 `hide_parameters=True`). 재현하지는 않았다.
+- `bug-perf-review`: Minor 1건, 유효. 고쳤다. 중계가 데이터베이스의 답을 넘기기 전에 적어 `committed()`가 worker의 COMMIT 처리보다 먼저 참이 될 수 있었고, 그때 SIGTERM이 가면 연결이 Terminate 없이 끊겼다. COMMIT의 답에만 0.3초 지연을 넣어 `answering` 갈래가 빨간 것을 본 뒤, 시험이 `SETTLE_SECONDS`(0.5초)를 기다리게 하고 지연을 둔 채 통과하는 것을 봤다. 탐침은 지웠다.
+- 고친 뒤 `tests/worker/test_worker_process.py` 7 passed, ruff 둘과 pyright(그 파일)와 `check_type_escapes.py` 종료 0. 시험만 다섯 줄 고친 것이라 `/code-review`는 다시 돌리지 않았다.
+- 이 지적은 리뷰가 제 몫을 한 것이고 검사로 옮길 꼴이 없어 회고 후보로 세지 않는다.
+
 ## 회고
 
 후보 일곱, 승인(회차로 세기) 셋, 넘김 0, 기각 넷. 이 세션에서 반영한 것은 없고 만료한 항목도 없다(`tools/queue_open_rows.py`).
@@ -70,5 +83,5 @@
 
 ## 다음
 
-1. PR은 사용자가 말할 때 연다. 커밋 검사가 머리 브랜치 이름을 보므로 PR의 머리는 `feature/26-worker-closes-connections-cleanly-on-stop`이어야 한다. 이 세션이 푸시하도록 지정받은 브랜치는 `claude/vibrant-cori-dlgsv4`라, 티켓 이름의 브랜치를 올리려면 사용자의 허락이 필요하다.
-2. 병합 전에 `llm_local`을 비용 확인 뒤에 돌린다(`docs/constitution/operations.md` LLM 테스트).
+1. 사용자의 허락을 받아 `feature/26-worker-closes-connections-cleanly-on-stop` 브랜치를 올리고 `dev`로 가는 PR을 연다. 그 뒤 CI와 봇 리뷰를 반영한다.
+2. 병합 전에 `llm_local`을 비용 확인 뒤에 돌린다(`docs/constitution/operations.md` LLM 테스트). 이 컨테이너에는 `RUNPOD_API_KEY`가 없다.
