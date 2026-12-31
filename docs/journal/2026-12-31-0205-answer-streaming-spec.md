@@ -402,7 +402,8 @@ PR을 연 뒤에 인계 계기가 다시 왔다. 넘겨받은 경계(`커밋 뒤
 - CodeRabbit은 `@coderabbitai review`에 한도로 답해 리뷰가 없었다(요약 코멘트에 Next included review available in 30 minutes라고 적혔다). 첫 회차의 반영 커밋을 CodeRabbit이 다시 읽은 답글도 없다. 그래서 그 19개의 반영과 그 커밋의 보안·버그 축은 CodeRabbit의 재확인 없이 남는다(`docs/constitution/operations.md` 리뷰 파이프라인 3, 병합은 재리뷰를 기다리지 않는다).
 - 그사이 dev에 #876과 #879가 합쳐져 충돌 없이 합쳤다(`38e05e44`).
 - 그 뒤 dev에 #878이 합쳐졌고 `merge-reverify-loops-while-dev-moves` 한 파일이 충돌했다. dev의 승인 줄(4회차까지) 뒤에 이 브랜치의 5회차를 붙여 풀었다.
-- 그 합치기 커밋의 pre-commit은 web-verify에서 두 번 빨갰고 코드를 고치지 않고 다시 커밋했다. 첫 번은 시험 브라우저의 연결이 끊겼다(회고 표). 둘째 번은 위젯 관리 화면 시험 하나(`NewLoginServerPage.test.tsx`의 접힌 유지 시간 칸에 초점이 가는 것)였고, 그 파일만 다시 돌리니 27개가 모두 통과했다(`pnpm -C web exec vitest run --project widget-admin-pages <파일>`로 손으로 봤다). 이 브랜치는 `web/`을 바꾸지 않았다. 부하 때문이라는 것은 어림이고, 대기열 0306의 결정대로 회차를 더하지 않고 여기에만 적는다.
+- 그 뒤 dev에 #883이 합쳐졌고 `spec-claim-written-as-tried-when-only-read` 한 파일이 충돌해 한 번 더 합쳤다.
+- 그 앞 합치기 커밋의 pre-commit은 web-verify에서 두 번 빨갰고 코드를 고치지 않고 다시 커밋했다. 첫 번은 시험 브라우저의 연결이 끊겼다(회고 표). 둘째 번은 위젯 관리 화면 시험 하나(`NewLoginServerPage.test.tsx`의 접힌 유지 시간 칸에 초점이 가는 것)였고, 그 파일만 다시 돌리니 27개가 모두 통과했다(`pnpm -C web exec vitest run --project widget-admin-pages <파일>`로 손으로 봤다). 이 브랜치는 `web/`을 바꾸지 않았다. 부하 때문이라는 것은 어림이고, 대기열 0306의 결정대로 회차를 더하지 않고 여기에만 적는다.
 
 ### 승인 기록의 셀프 리뷰 (`/code-review`)
 
@@ -418,7 +419,7 @@ PR을 연 뒤에 인계 계기가 다시 왔다. 넘겨받은 경계(`커밋 뒤
 
 | 후보 | 판정 | 근거와 간 자리 |
 |---|---|---|
-| 명세가 재지 않은 것에 "쟀다"를 붙였고 근거의 종류가 틀렸다(셀프 리뷰 표준 축 4번, PR 직전 버그 Minor) | 승인 | 구현 때 실리는 지침(프로브와 근거 절)의 위반을 리뷰가 잡았다. `spec-claim-written-as-tried-when-only-read` 17회차 |
+| 명세가 재지 않은 것에 "쟀다"를 붙였고 근거의 종류가 틀렸다(셀프 리뷰 표준 축 4번, PR 직전 버그 Minor) | 승인 | 구현 때 실리는 지침(프로브와 근거 절)의 위반을 리뷰가 잡았다. `spec-claim-written-as-tried-when-only-read` 18회차(다른 세션이 17회차를 먼저 적었다) |
 | dev를 합치고 검사하는 사이에 dev가 또 앞서갔다 | 승인, 넘김 | 열린 항목이 처방한 사건이다. 그사이 다른 세션이 4회차를 적어 `merge-reverify-loops-while-dev-moves` 5회차다. 답은 라운드 4(안내를 바꾼다)이고 반영은 뒤의 chore다 |
 | dev를 합친 뒤 web-verify가 스토리 파일 47개의 import 실패로 빨갰다 | 승인 | 같은 문구와 같은 수다. `vite-reoptimizes-new-dependency-after-merge` 5회차 |
 | 명세대로 지었을 때의 보안 구멍이 손으로 나눈 `/security-review`에서야 나왔다 | 승인 | 열린 항목이 처방한 사건이다. `spec-security-findings-need-manual-lens` 6회차 |

@@ -146,6 +146,9 @@ def build_images(ca: Path | None) -> None:
         if ca is not None:
             dockerfile = with_proxy_ca(dockerfile, work)
             trusted = ["--build-context", f"proxy-ca={work}"]
+        if not python_image:
+            # 웹 이미지는 라이선스 글을 저장소 맨 위에서 가져온다(e2e-standalone 과 같다).
+            trusted += ["--build-context", f"repo={ROOT}"]
         commands.append(
             [
                 "docker",
