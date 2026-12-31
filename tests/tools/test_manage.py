@@ -262,7 +262,7 @@ def test_쓰임새에는_지금_되는_하위_명령만_있다(bundle: Bundle) -
         line.split()[0] for line in bundle.run("help").out.splitlines() if line.startswith("  ")
     }
 
-    assert listed == {"up", "help"}
+    assert listed == {"up", "offline", "help"}
 
 
 @pytest.mark.parametrize("args", [("start",), ("up", "지금"), ("help", "up")])
