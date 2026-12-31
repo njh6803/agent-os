@@ -10,19 +10,38 @@ interface SelectFieldProps {
   /** 라벨을 화면에서만 숨긴다. 칸의 쓰임이 둘레 글로 뻔할 때만 쓴다(평가 세트의 판 고르기). */
   readonly hideLabel?: boolean;
   readonly value: string;
-  readonly options: readonly { readonly value: string; readonly label: string }[];
+  readonly options: readonly {
+    readonly value: string;
+    readonly label: string;
+    /** 목록에 보이되 고를 수 없다(꺼진 모델). */
+    readonly disabled?: boolean;
+  }[];
   readonly onChange: (value: string) => void;
+  /** 칸 전체를 고를 수 없다. 까닭은 도움말에 적는다. */
+  readonly disabled?: boolean;
   readonly help?: string | null;
   /** 있으면 오류 상태이고 이 글이 도움말의 자리에 보인다. */
   readonly error?: string | null;
-  readonly disabled?: boolean;
 }
 
 const CONTROL =
   "block h-control w-full min-w-0 rounded-m border px-3 text-body focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring";
-const LIVE = "border-border-control bg-bg-raised text-text hover:border-text-muted";
-const INVALID = "border-danger bg-bg-raised text-text";
-const DISABLED = "border-border-control bg-disabled text-disabled";
+
+/** 칸의 상태 색은 글 입력(`TextField`)과 같다. 쓸 수 없어도 라벨은 그대로 둔다(그림 start-states). 그때는 올림의 클래스도 두지 않는다. */
+function stateClass({
+  disabled,
+  error,
+}: {
+  readonly disabled: boolean;
+  readonly error: string | null;
+}): string {
+  if (disabled) {
+    return "border-border bg-bg-disabled text-text-disabled";
+  }
+  return error === null
+    ? "border-border-control bg-bg-raised text-text hover:border-text-muted"
+    : "border-danger bg-bg-raised text-text";
+}
 
 export function SelectField({
   label,
@@ -52,10 +71,10 @@ export function SelectField({
           onChange={(event) => {
             onChange(event.currentTarget.value);
           }}
-          className={`${CONTROL} ${disabled ? DISABLED : error === null ? LIVE : INVALID}`}
+          className={`${CONTROL} ${stateClass({ disabled, error })}`}
         >
           {options.map((option) => (
-            <option key={option.value} value={option.value}>
+            <option key={option.value} value={option.value} disabled={option.disabled}>
               {option.label}
             </option>
           ))}

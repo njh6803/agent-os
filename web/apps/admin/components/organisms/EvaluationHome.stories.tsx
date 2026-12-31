@@ -164,6 +164,7 @@ const meta = {
     isValidating: false,
     onRefresh: fn(),
     onMore: fn(),
+    onOpenStart: fn(),
     sets: { data: SETS, error: undefined },
     tab: "evaluations",
     onTabChange: fn(),

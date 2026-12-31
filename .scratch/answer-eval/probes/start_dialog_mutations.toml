@@ -1,0 +1,155 @@
+# 평가 시작 창(answer-eval 티켓 19)의 페이지 시험이 재는 것을 변이로 본다. 시험을 구현 앞에 썼지만 빨강을 하나씩 보지 않아,
+# 막는 조건과 권한과 알림의 갈래를 지워 본다. 표지는 그 시험이 실패할 때만 찍히는 FAIL 줄의 머리(파일 > 묶음 > 이름의 앞부분)다.
+# 사용: `uv run python tools/mutate.py .scratch/answer-eval/probes/start_dialog_mutations.toml`
+
+[runner.vitest]
+command = ["pnpm", "exec", "vitest", "run", "apps/admin/components/pages/EvalsPage.start.test.tsx"]
+cwd = "web"
+judge = "vitest"
+
+[[mutation]]
+name = "권한이 없어도 평가 시작 단추를 둔다"
+runner = "vitest"
+tests = []
+expect = "red"
+expect_output = ["FAIL  |pages| apps/admin/components/pages/EvalsPage.start.test.tsx > 시작 > 권한이 거짓이면"]
+
+[[mutation.edit]]
+file = "web/apps/admin/components/organisms/EvaluationHome.tsx"
+old = 'permissions.manage && loaded !== undefined && loaded.sets.length > 0'
+new = 'loaded !== undefined && loaded.sets.length > 0'
+
+[[mutation]]
+name = "판정 모델을 고르지 않아도 지나간다"
+runner = "vitest"
+tests = []
+expect = "red"
+expect_output = ["FAIL  |pages| apps/admin/components/pages/EvalsPage.start.test.tsx > 모델 > 판정 기준이 든 세트면"]
+
+[[mutation.edit]]
+file = "web/apps/admin/components/organisms/StartEvaluationDialog.tsx"
+old = '&& (!judged || pickable(judge)),'
+new = ','
+
+[[mutation]]
+name = "항목이 없는 판을 막지 않는다"
+runner = "vitest"
+tests = []
+expect = "red"
+expect_output = ["FAIL  |pages| apps/admin/components/pages/EvalsPage.start.test.tsx > 항목 > 항목이 하나도 없는 판은"]
+
+[[mutation.edit]]
+file = "web/apps/admin/components/organisms/StartEvaluationDialog.tsx"
+old = 'version.item_count > 0 && agent'
+new = 'agent'
+
+[[mutation]]
+name = "읽기에 실패해도 다음을 누를 수 있다"
+runner = "vitest"
+tests = []
+expect = "red"
+expect_output = ["FAIL  |pages| apps/admin/components/pages/EvalsPage.start.test.tsx > 실패 > 에이전트의 도구 읽기에 실패하면 실패만 보이고"]
+
+[[mutation.edit]]
+file = "web/apps/admin/components/organisms/StartEvaluationDialog.tsx"
+old = 'error === undefined && choices.data !== undefined && stepDone'
+new = 'choices.data !== undefined && stepDone'
+
+[[mutation]]
+name = "읽는 법이 없어도 도구가 준 글을 적는다"
+runner = "vitest"
+tests = []
+expect = "red"
+expect_output = ["FAIL  |pages| apps/admin/components/pages/EvalsPage.start.test.tsx > 확인 > 읽는 법이 없는 세트면"]
+
+[[mutation.edit]]
+file = "web/apps/admin/components/organisms/StartConfirm.tsx"
+old = 'const material = summary.hasReading ? ", 도구가 준 글" : "";'
+new = 'const material = ", 도구가 준 글";'
+
+[[mutation]]
+name = "worker 알림을 내지 않는다"
+runner = "vitest"
+tests = []
+expect = "red"
+expect_output = ["FAIL  |pages| apps/admin/components/pages/EvalsPage.start.test.tsx > 확인 > 주소로 붙는 모델 서버와"]
+
+[[mutation.edit]]
+file = "web/apps/admin/components/organisms/StartConfirm.tsx"
+old = 'if (!workerRunning) {'
+new = 'if (workerRunning) {'
+
+[[mutation]]
+name = "422 의 위반 글을 보이지 않는다"
+runner = "vitest"
+tests = []
+expect = "red"
+expect_output = ["FAIL  |pages| apps/admin/components/pages/EvalsPage.start.test.tsx > 실패 > 서버가 틀린 값 고 막으면"]
+
+[[mutation.edit]]
+file = "web/apps/admin/components/organisms/StartEvaluationDialog.tsx"
+old = 'return violations.length === 0'
+new = 'return violations.length >= 0'
+
+[[mutation]]
+name = "에이전트를 바꿔도 고른 도구가 남는다"
+runner = "vitest"
+tests = []
+expect = "red"
+expect_output = ["FAIL  |pages| apps/admin/components/pages/EvalsPage.start.test.tsx > 미리 승인 > 에이전트를 바꾸면"]
+
+[[mutation.edit]]
+file = "web/apps/admin/components/organisms/StartEvaluationDialog.tsx"
+old = 'setTools(NO_TOOLS);'
+new = 'setTools(tools);'
+
+[[mutation]]
+name = "처음 읽은 판을 잡아 두지 않는다"
+runner = "vitest"
+tests = []
+expect = "red"
+expect_output = ["FAIL  |pages| apps/admin/components/pages/EvalsPage.start.test.tsx > 창이 열린 동안의 다시 읽기 > 새 판이"]
+
+[[mutation.edit]]
+file = "web/apps/admin/components/pages/EvalsPage.tsx"
+old = '''setTarget({ ...target, version: setVersion.data.version });'''
+new = '''void setVersion.data.version;'''
+
+[[mutation]]
+name = "확인 단계에서도 꺼진 것이 있으면 단추를 죽인다"
+runner = "vitest"
+tests = []
+expect = "red"
+expect_output = ["FAIL  |pages| apps/admin/components/pages/EvalsPage.start.test.tsx > 창이 열린 동안의 다시 읽기 > 확인 단계에서"]
+
+[[mutation.edit]]
+file = "web/apps/admin/components/organisms/StartEvaluationDialog.tsx"
+old = '''      ? readyThrough(step)
+      : error === undefined && choices.data !== undefined && summary !== null;'''
+new = '''      ? readyThrough(step)
+      : readyThrough(LAST_STEP - 1);'''
+
+[[mutation]]
+name = "시작을 보내는 동안에도 수정을 누를 수 있다"
+runner = "vitest"
+tests = []
+expect = "red"
+expect_output = ["FAIL  |pages| apps/admin/components/pages/EvalsPage.start.test.tsx > 확인 > 시작을 보내는 동안에는"]
+
+[[mutation.edit]]
+file = "web/apps/admin/components/organisms/StartConfirm.tsx"
+old = '''                disabled={busy}
+'''
+new = ''''''
+
+[[mutation]]
+name = "같은 이름의 도구에 연결의 이름을 적지 않는다"
+runner = "vitest"
+tests = []
+expect = "red"
+expect_output = ["FAIL  |pages| apps/admin/components/pages/EvalsPage.start.test.tsx > 확인 > 두 연결의 같은 이름"]
+
+[[mutation.edit]]
+file = "web/apps/admin/components/organisms/StartConfirm.tsx"
+old = '''other !== one && other.tool === one.tool'''
+new = '''false'''
