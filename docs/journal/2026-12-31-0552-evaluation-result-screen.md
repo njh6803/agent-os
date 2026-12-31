@@ -68,3 +68,5 @@
 - `bug-perf-review`: Critical과 Major는 없고 Minor 2건, 오탐 3건. 코드 읽기 판정이고 시험은 돌리지 않았다. 둘 다 값이 작아 PR 전에 고친다(`docs/constitution/operations.md` 리뷰 파이프라인 2).
   - 고친다: 반복 평가에서 셀 항목이 하나도 없으면 "한결같음"이 줄 없는 빈 표로 선다(`EvaluationSummary.tsx`).
   - 고친다: 도는 중·기다리는 평가의 결과 화면이 worker가 없다는 것을 말하지 않고 남은 때를 보인다(`EvaluationResult.tsx`). 명세는 목록과 시작 창의 알림만 적지만 사용자 스토리 30은 화면에서 바로 알기를 요구한다. 명세의 그 문장에 결과 화면을 더한다.
+- 두 건을 고쳤다. 페이지 시험 셋을 먼저 더해 빨강 셋을 본 뒤 고쳤고, `vitest run apps/admin` 1193개, `pnpm -C web lint`·`format`·`typecheck`가 통과했다. 명세의 worker 알림 문장에 결과 화면을 더했다.
+- 디자인 시스템 확인(`/sync-design-system 확인`): `clean`, 결정은 `continue`. 서브에이전트에게 맡겨 결론만 받았다(읽기 전에 권한 요청이 한 번 떴다).

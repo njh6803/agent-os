@@ -226,11 +226,17 @@ function Consistency({
     { name: "글귀 검사", ratio: consistency.phrase_check, lead: `${times} 모두 끝난` },
     { name: "모델의 판정", ratio: consistency.verdict, lead: "판정 기준이 있는" },
   ].filter((row) => row.ratio.denominator > 0);
+  const note = `같은 질문을 ${times} 돌려 ${times}의 결과가 모두 같았던 항목의 비율이다. 모델의 판정만 견주고 사람이 고친 것은 보지 않는다.`;
+  // 모든 실행이 실패하면 견줄 항목이 검사마다 0개다. 줄 없는 표를 세우지 않는다
+  if (rows.length === 0) {
+    return (
+      <Section title="한결같음" note={note}>
+        <p className="text-body text-text-muted">{times} 모두의 결과가 있는 항목이 없다.</p>
+      </Section>
+    );
+  }
   return (
-    <Section
-      title="한결같음"
-      note={`같은 질문을 ${times} 돌려 ${times}의 결과가 모두 같았던 항목의 비율이다. 모델의 판정만 견주고 사람이 고친 것은 보지 않는다.`}
-    >
+    <Section title="한결같음" note={note}>
       <table className="w-full table-fixed border-collapse text-table">
         <caption className="sr-only">한결같음</caption>
         <thead>

@@ -378,6 +378,26 @@ describe("요약 숫자", () => {
     ]);
   });
 
+  test("견줄 수 있는 항목이 하나도 없으면 한결같음에 빈 표 대신 그렇다고 적는다", async () => {
+    const none = { numerator: 0, denominator: 0 };
+    detail({
+      rounds: 3,
+      numbers: evaluationNumbers({
+        consistency: {
+          search_hit: none,
+          source_hit: none,
+          tool_check: none,
+          phrase_check: none,
+          verdict: none,
+        },
+      }),
+    });
+    await open();
+
+    expect(screen.getByText("세 번 모두의 결과가 있는 항목이 없다.")).toBeDefined();
+    expect(screen.queryByRole("table", { name: "한결같음" })).toBeNull();
+  });
+
   test("유형마다의 비율을 분자와 분모와 함께 보이고 유형이 없으면 유형 없음으로 적는다", async () => {
     detail();
     await open();
@@ -476,6 +496,18 @@ describe("상태마다의 단추", () => {
 
     expect(screen.getByText("기다리는 중. 앞에 평가 2개가 있다.")).toBeDefined();
     expect(screen.getByRole("button", { name: "중지" })).toBeDefined();
+  });
+
+  test.each([
+    ["queued", "worker를 띄우면 차례로 돈다."],
+    ["running", "worker를 띄우면 남은 것부터 이어 돈다."],
+  ] as const)("%s 평가에 worker가 없으면 알리고 남은 때를 적지 않는다", async (state, next) => {
+    serveEvaluation(unfinished({ state, worker_running: false, remaining_seconds: 2_640 }));
+    await open();
+
+    expect(screen.getByText("평가를 돌리는 worker가 떠 있지 않다")).toBeDefined();
+    expect(screen.getByText(next)).toBeDefined();
+    expect(screen.queryByText(/쯤 남았다/)).toBeNull();
   });
 
   test("중지하는 평가는 worker가 떠 있으면 단추가 없다", async () => {

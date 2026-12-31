@@ -120,6 +120,15 @@ function stoppingNote({
     : "중지하는 중이다. worker가 떠 있지 않다.";
 }
 
+/** 평가를 돌릴 worker 가 없다는 알림. 첫 화면(`EvaluationHome`)과 같은 제목이다. */
+function WorkerAbsent({ next }: { readonly next: string }) {
+  return (
+    <Alert tone="warning" title="평가를 돌리는 worker가 떠 있지 않다">
+      {next}
+    </Alert>
+  );
+}
+
 /** 기다리는 중, 도는 중, 중지하는 중인 평가의 진행. */
 function Running({
   detail,
@@ -128,19 +137,28 @@ function Running({
   readonly detail: EvaluationDetail;
   readonly canStop: boolean;
 }) {
-  const { state, finished_count: finished, slot_count: slots } = detail;
+  const { state, finished_count: finished, slot_count: slots, worker_running: worker } = detail;
   if (state === "queued") {
     const ahead =
       detail.ahead === null || detail.ahead === 0
         ? ""
         : ` 앞에 평가 ${String(detail.ahead)}개가 있다.`;
-    return <p className="text-body text-text-muted">기다리는 중.{ahead}</p>;
+    return (
+      <div className="flex flex-col gap-2">
+        {worker ? null : <WorkerAbsent next="worker를 띄우면 차례로 돈다." />}
+        <p className="text-body text-text-muted">기다리는 중.{ahead}</p>
+      </div>
+    );
   }
   if (state !== "running" && state !== "stopping") {
     return null;
   }
   return (
     <div className="flex flex-col gap-2">
+      {/* 중지하는 중의 worker 없음은 아래 줄이 말한다 */}
+      {state === "running" && !worker ? (
+        <WorkerAbsent next="worker를 띄우면 남은 것부터 이어 돈다." />
+      ) : null}
       <Progress value={finished} max={slots} label={finishedSentence(detail)} />
       <p className="flex flex-wrap items-center gap-3 text-body text-text-muted">
         {detail.failed_count > 0 ? (
@@ -149,11 +167,12 @@ function Running({
             <span>실패 {formatCount(detail.failed_count)}</span>
           </span>
         ) : null}
-        {detail.remaining_seconds === null ? null : (
+        {/* worker 가 없으면 아무것도 돌지 않아 남은 때가 줄지 않는다 */}
+        {detail.remaining_seconds === null || !worker ? null : (
           <span>{formatRemaining(detail.remaining_seconds)}쯤 남았다(지금까지의 속도로 어림)</span>
         )}
         {state === "stopping" ? (
-          <span>{stoppingNote({ workerRunning: detail.worker_running, canStop })}</span>
+          <span>{stoppingNote({ workerRunning: worker, canStop })}</span>
         ) : null}
       </p>
     </div>
