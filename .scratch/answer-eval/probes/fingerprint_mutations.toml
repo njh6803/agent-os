@@ -78,7 +78,7 @@ expect_output = ["{'changed': 1, 'total': 2} is None"]
 
 [[mutation.edit]]
 file = "src/agent_os/evaluation/run_admin.py"
-old = '''                    if one.model_correct is not None
+old = '''            if one.model_correct is not None
 '''
 new = ""
 

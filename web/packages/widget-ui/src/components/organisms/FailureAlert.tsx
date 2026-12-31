@@ -6,11 +6,18 @@
 //   본문에 까닭이나 할 일을")대로 바꿨다.
 // - 실패 항목의 `message` 는 그리지 않는다. 모르는 원인과 원인 없음은 `other` 의 행이다. 로그인 요구(`login_required`)는
 //   고장이 아니라서 여기 없다(organisms/LoginRequiredNotice).
-// - 끝내지 못함은 원인을 단정하지 않는다. 계약의 그 항목은 실행이 결말 없이 사라졌다는 것만 말한다.
+// - 끝내지 못함은 원인을 단정하지 않는다. 계약의 그 항목은 실행이 결말 없이 사라졌다는 것만 말한다. 다만 로그인하면서 닫은
+//   것(`cut`)은 질문이 이미 처리됐을 수 있다고 알린다. 다시 보내면 같은 일을 두 번 시키게 될 수 있어서다(step-up-login
+//   명세 "문구").
 // - 다시 잇기를 멈춘 것(구독이 처리하지 못한 거절을 세 번 거듭 받았다)은 처리하지 못한 거절과 같은 문구이고 "새 대화"만
 //   단다(명세 "요청이 거절될 때"의 구독 행).
 import { Alert, Button } from "@agent-os/ui";
-import { endedForLogin, type FailureCause, type Outcome } from "../../lib/conversation";
+import {
+  endedForLogin,
+  type FailureCause,
+  type LoginMark,
+  type Outcome,
+} from "../../lib/conversation";
 
 type NextStep = "retry" | "new";
 
@@ -81,6 +88,12 @@ const UNFINISHED: Notice = {
   steps: ["retry"],
 };
 
+const CUT: Notice = {
+  title: "로그인하면서 받던 답이 끊겼습니다.",
+  sentence: "질문은 이미 처리됐을 수 있습니다. 필요할 때만 다시 보내 주세요.",
+  steps: ["retry"],
+};
+
 // 거절의 알림. 문구의 첫 문장이 제목이고 나머지가 본문이다. 실행이 서지 않아 실행 식별자가 없다. 새로 고침은 사이트의
 // 일이고, 없는 에이전트는 다시 보내도 같아 둘에는 버튼이 없다.
 const UNAUTHORIZED: Notice = {
@@ -105,6 +118,8 @@ const UNAVAILABLE: Notice = {
 
 export interface FailureAlertProps {
   readonly outcome: Outcome;
+  /** 교환의 로그인 표시. `cut` 이면 끝내지 못함의 글이 달라진다. */
+  readonly login?: LoginMark;
   /** "다시 보내기". 그 교환의 요청을 같은 규칙으로 다시 보낸다. 다시 보낼 요청 글이 없으면 null 이고 버튼을 두지 않는다. */
   readonly onRetry: (() => void) | null;
   readonly retryBlocked: boolean;
@@ -120,7 +135,13 @@ interface Shown {
 }
 
 /** 결말에 맞는 알림. 실패나 거절이 아니면 null 이다. */
-function shownFor(outcome: Outcome): Shown | null {
+function shownFor({
+  outcome,
+  login,
+}: {
+  readonly outcome: Outcome;
+  readonly login: LoginMark | undefined;
+}): Shown | null {
   switch (outcome.kind) {
     // 승인 묻기의 결말은 카드(organisms/ApprovalCard)가 그린다.
     case "finished":
@@ -133,7 +154,7 @@ function shownFor(outcome: Outcome): Shown | null {
         ? null
         : { notice: causeNotice(outcome.cause), runId: outcome.runId };
     case "unfinished":
-      return { notice: UNFINISHED, runId: outcome.runId };
+      return { notice: login === "cut" ? CUT : UNFINISHED, runId: outcome.runId };
     case "unauthorized":
       return { notice: UNAUTHORIZED, runId: null };
     case "not-found":
@@ -158,12 +179,13 @@ function shownFor(outcome: Outcome): Shown | null {
 /** 결말이 실패나 거절이면 그 알림을, 아니면 아무것도 그리지 않는다. */
 export function FailureAlert({
   outcome,
+  login,
   onRetry,
   retryBlocked,
   onNewConversation,
   newConversationBlocked,
 }: FailureAlertProps) {
-  const shown = shownFor(outcome);
+  const shown = shownFor({ outcome, login });
   if (shown === null) {
     return null;
   }
