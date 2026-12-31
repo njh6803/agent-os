@@ -6,7 +6,14 @@
 // 돌아오기, 쓰기 직후에 다시 읽는다(명세 "상태와 차례").
 
 import { useCallback, useEffect } from "react";
-import type { EvaluationDetail, ItemFilter } from "../../api/evaluations";
+import type {
+  EvaluationAttempt,
+  EvaluationDetail,
+  EvaluationItemList,
+  EvaluationItemRow,
+  EvaluationRun,
+  ItemFilter,
+} from "../../api/evaluations";
 import {
   useEvaluation,
   useEvaluationActions,
@@ -141,6 +148,49 @@ function ConnectedItems({
   );
 }
 
+/** 고른 시도. 주소에 시도가 없으면 항목의 첫 회차의 결과가 나온 시도, 그것도 없으면 마지막 시도다. */
+function attemptOf(
+  row: EvaluationItemRow | undefined,
+  chosen: string | null,
+): EvaluationAttempt | undefined {
+  const attempts = row?.attempts ?? [];
+  if (chosen !== null) {
+    return attempts.find((one) => attemptKey(one) === chosen);
+  }
+  const result = row?.rounds[0]?.attempt;
+  return attempts.find((one) => one.round === 1 && one.attempt === result) ?? attempts.at(-1);
+}
+
+/**
+ * 패널에 줄 값. 아직 모르면 undefined 다. 목록을 다시 읽는 동안에는 못 찾은 것을 "없다"고 하지 않는다. 실행이 있는 시도는
+ * 실행까지 읽어야 안다.
+ */
+function panelData({
+  items,
+  reading,
+  row,
+  attempt,
+  run,
+}: {
+  readonly items: EvaluationItemList | undefined;
+  /** 목록을 읽는 중이다. */
+  readonly reading: boolean;
+  readonly row: EvaluationItemRow | undefined;
+  readonly attempt: EvaluationAttempt | undefined;
+  readonly run: EvaluationRun | undefined;
+}): PanelData | undefined {
+  if (items === undefined) {
+    return undefined;
+  }
+  if (row === undefined || attempt === undefined) {
+    return reading ? undefined : { kind: "missing" };
+  }
+  if (attempt.run_id === null) {
+    return { kind: "attempt", row, attempt, run: null };
+  }
+  return run === undefined ? undefined : { kind: "attempt", row, attempt, run };
+}
+
 /** 실행 패널. 그 항목의 시도는 거르기와 상관없는 전체 목록에서 찾고, 고른 시도에 실행이 있으면 그 실행을 읽는다. */
 function ConnectedPanel({
   id,
@@ -159,13 +209,7 @@ function ConnectedPanel({
 }) {
   const items = useEvaluationItems(id, "all");
   const row = items.data?.items.find((one) => one.item_id === itemId);
-  const attempts = row?.attempts ?? [];
-  // 주소에 시도가 없으면 항목의 첫 회차의 결과가 나온 시도, 그것도 없으면 마지막 시도다
-  const result = row?.rounds[0]?.attempt;
-  const attempt =
-    chosen === null
-      ? (attempts.find((one) => one.round === 1 && one.attempt === result) ?? attempts.at(-1))
-      : attempts.find((one) => attemptKey(one) === chosen);
+  const attempt = attemptOf(row, chosen);
   const runId = attempt?.run_id ?? null;
   const run = useEvaluationRun(id, runId);
   const { mutate: mutateItems } = items;
@@ -174,21 +218,16 @@ function ConnectedPanel({
   useEffect(() => {
     void mutateItems();
   }, [itemId, mutateItems]);
-  const found = row !== undefined && attempt !== undefined;
-  const data: PanelData | undefined =
-    items.data === undefined || (!found && items.isValidating)
-      ? undefined
-      : row === undefined || attempt === undefined
-        ? { kind: "missing" }
-        : runId === null
-          ? { kind: "attempt", row, attempt, run: null }
-          : run.data === undefined
-            ? undefined
-            : { kind: "attempt", row, attempt, run: run.data };
   return (
     <EvaluationRunPanel
       itemId={itemId}
-      data={data}
+      data={panelData({
+        items: items.data,
+        reading: items.isValidating,
+        row,
+        attempt,
+        run: run.data,
+      })}
       error={items.error ?? run.error}
       isValidating={items.isValidating || run.isValidating}
       onRefresh={() => {
@@ -197,7 +236,7 @@ function ConnectedPanel({
           void mutateRun();
         }
       }}
-      attempts={attempts}
+      attempts={row?.attempts ?? []}
       selected={attempt === undefined ? null : attemptKey(attempt)}
       onSelect={onSelect}
       rounds={detail.rounds}
