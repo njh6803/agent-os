@@ -81,9 +81,39 @@ CodeRabbit CLI는 이 컨테이너에 없어(`which coderabbit` 실패) 대체 �
 - 불리언 인자 린트를 리뷰 앞에서 돌리지 않았다: 셀프 리뷰가 잡았고 pre-commit의 ruff가 막는 자리다.
 - `-m llm`이 도는 동안 코드를 고쳐 워커 시험 파일을 한 번 더 돌렸다: 그 회차 30,312 토큰이고 되풀이를 막을 지침이 설 만한 손상이 아니다.
 
-## 다음
+## PR 뒤와 로컬 모델 시험
 
 커밋 `46396469` 뒤에 인계 계기(컨텍스트 223,570 토큰, 경계 `커밋 뒤`)가 왔다. 넘기지 않았다. 남은 것이 사용자가 이 세션에 시킨 푸시와 PR 열기뿐이고, 지시문은 새 세션에게 사용자의 승인이 아니다(`handoff.md` 1의 둘째 불릿을 넓게 읽은 판단이다). 그 커밋의 pre-commit은 모두 통과했다.
 
-1. 사용자의 허락을 받아 `feature/26-worker-closes-connections-cleanly-on-stop` 브랜치를 올리고 `dev`로 가는 PR을 연다. 그 뒤 CI와 봇 리뷰를 반영한다.
-2. 병합 전에 `llm_local`을 비용 확인 뒤에 돌린다(`docs/constitution/operations.md` LLM 테스트). 이 컨테이너에는 `RUNPOD_API_KEY`가 없다.
+PR은 #873이다. `82abf075`의 CI는 모두 통과했고, claude-review는 지적 0건, CodeRabbit은 무료 한도에 걸려 리뷰가 없었다.
+
+사용자의 말(원문, 차례대로). PR을 지켜볼지와 병합까지 갈지를 묻는 질문에 각각 "응"이라 했고, PC에 워크트리를 만들지에도 "응"이라 했다. 예상 비용을 보이며 직접 실행해 달라고 하자 이렇게 답했다.
+
+> pc 연결해서 해
+
+로컬 모델 시험은 사용자의 PC에 붙어 돌렸다(새 워크트리 `.claude/worktrees/llm-local-873`, 브랜치 `llm-local/pr-873`). 붙은 PC의 명령은 10분에 끊기고 백그라운드가 없어, `pwsh` 창을 새로 띄워 돌리고 로그 파일을 읽었다. 한 바퀴에 통과했다.
+
+- 시험한 커밋 `82abf07501794d0ae6d085fcd821d871a9f9adb4`, 명령 `uv run pytest -m llm_local`, 종료 0, 4 passed.
+- 모델 `GotoAI-Inc/gemma-4-26B-A4B-it-W4A16`, `openai/gpt-oss-20b`. 엔진 vLLM 0.33.0(이미지 `vllm/vllm-openai:v0.33.0`).
+- 서버 옵션은 두 모델 모두 `--gpu-memory-utilization 0.45 --kv-cache-memory=4294967296`과 `--enable-auto-tool-choice`다. 도구 해석기는 `gemma4`와 `openai`이고, Gemma는 `--max-model-len 32768 --revision fdb4e380603cf157783227bd790bfbe921b64610`을 더 받았다.
+- GPU A40 1개(`shared`). 단가 시간당 $0.59(2026-11-13의 표), 걸린 시간 453.5초라 어림 $0.07이다. 실제 청구액은 보지 않았다.
+- LLM 토큰 합계 6,303(입력 6,191, 출력 112), 트레이스 2개, 모델 호출 4건. 트레이스를 남기지 않은 시험 2개는 세지 못했다.
+- Terraform 출력에서 가린 것이 있었다. 무효 회차는 없었다.
+- 앞의 GPU 후보들은 재고가 없어 `apply`가 실패했다. 그 가운데 Runpod의 GraphQL API가 401을 낸 경고가 있었고 시험에는 영향이 없었다.
+
+이 일지를 커밋한 뒤 인계 계기(컨텍스트 337,337 토큰, 경계 `커밋 뒤`)가 다시 왔다. 넘기지 않았다. 남은 것이 푸시, CI 확인, 병합, PC의 `sweep`이고, 병합 승인과 PC 연결은 새 세션에 넘어가지 않는다(`handoff.md` 1의 다섯에 없는 까닭이라 이 세션의 판단이다).
+
+`origin/dev`는 그사이 `125b3a72`(#872)까지 갔다. 푸시를 훅(뒤처진 브랜치)이 막아 합친다. 그 차이에는 `src/agent_os/`와 시험 범위의 다른 파일이 없고, `pyproject.toml`과 `uv.lock`은 `shellcheck-py`를 더한 것뿐이라 위 기록이 유효하다.
+
+## 회고 (병합 전)
+
+후보 둘, 승인(회차로 세기) 둘. 이 세션에서 반영한 것은 없다.
+
+1. 새 창을 띄워 보지 않고 "PC에서는 실행할 수 없다"고 말해 사용자가 바로잡았다: `said-impossible-without-checking-tools` 4회차.
+2. `merge.md`의 `run_in_background`가 붙은 PC에서는 되지 않는다: `llm-local-on-connected-computer` 1회차.
+
+## 다음
+
+1. 이 일지를 올린 헤드의 CI를 확인하고 PR #873을 squash로 병합한다. 사용자가 병합까지 이어 가라고 했다.
+2. 병합한 뒤 PC의 워크트리 `.claude/worktrees/llm-local-873`에서 `uv run --env-file ../../../.env python tools/llm_local.py sweep`을 친다.
+3. 그 밖에 남은 일은 없다.
