@@ -29,6 +29,7 @@ import Search from "lucide-react/dist/esm/icons/search";
 import Send from "lucide-react/dist/esm/icons/send";
 import Settings from "lucide-react/dist/esm/icons/settings";
 import ShieldCheck from "lucide-react/dist/esm/icons/shield-check";
+import Square from "lucide-react/dist/esm/icons/square";
 import TriangleAlert from "lucide-react/dist/esm/icons/triangle-alert";
 import Users from "lucide-react/dist/esm/icons/users";
 import Wrench from "lucide-react/dist/esm/icons/wrench";
@@ -65,6 +66,7 @@ const GLYPHS = {
   "external-link": ExternalLink,
   "chevron-down": ChevronDown,
   "clipboard-check": ClipboardCheck,
+  square: Square,
 };
 
 /**
@@ -72,7 +74,7 @@ const GLYPHS = {
  * (대화 `message-square`, 계정 `users`, 계정 메뉴 열기 `chevrons-up-down`, 로그아웃 `log-out`, 링크 복사 `copy`, 잠김
  * `lock`, 상태 점 `circle`), 백업(ops-backup-upgrade 명세)의 둘(백업 `database-backup`, 백업 중 `loader-circle`),
  * 위젯 관리 화면(portal-admin 명세)의 둘(새 탭으로 여는 링크 뒤 `external-link`, 아래로 열리는 고르기 `chevron-down`),
- * 관리 화면 탐색의 평가(answer-eval 화면 디자인) `clipboard-check`다.
+ * 관리 화면 탐색의 평가(answer-eval 화면 디자인) `clipboard-check`, 답을 멈추는 단추(answer-streaming 명세) `square`다.
  * 이름으로 그리는 `loader-circle` 은 돌지 않는다. 불러오는 중의 도는 표시(`Spinner`)는 같은 모양에 `animate-spin` 을
  * 더해 컴포넌트 안에서만 쓴다.
  */

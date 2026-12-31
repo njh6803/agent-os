@@ -1,7 +1,10 @@
 // 마크다운 부품(ADR 0053, answer-markdown 명세). 모델이 지은 출력을 마크다운으로 그리는 `Markdown` 과, 같은 변환과 같은 허용
 // 목록을 지난 뒤 요소 없이 글자만 내는 `MarkdownText` 를 내보낸다(화면 읽기 프로그램에 새 출력을 알리는 영역이 읽을 글).
-// props 는 둘 다 `text` 하나다. `className`·`style` 과 허용 요소나 링크 규칙을 바꾸는 prop 은 없다. 위젯과 관리 화면이 같은
-// 제한으로 쓰게 하려는 것이다. 상태와 효과가 없다.
+// props 는 둘 다 `text` 와 `stage` 다. `className`·`style` 과 허용 요소나 링크 규칙을 바꾸는 prop 은 없다. 위젯과 관리 화면이
+// 같은 제한으로 쓰게 하려는 것이다. `stage="arriving"` 은 아직 덜 온 글의 방식이다. 원문의 덜 온 뒤를 잘라 두고
+// (`../../markdown/settled.ts`), 맨 끝에 붙은 주소는 링크로 만들지 않는다(answer-streaming 명세 "덜 온 모양을 감추는 규칙").
+// 상태와 효과가 없고, `Markdown` 은 `text` 와 `stage` 가 그대로면 부모가 다시 그려져도 다시 그리지 않는다. 지난 답이 새
+// 조각마다 다시 읽히지 않게 하려는 것이다.
 //
 // 위험한 것은 그리지 않는다. 원시 HTML 과 스크립트는 글자로 보이고, 이미지는 "이미지: 대체 글"만 보이며, `http`·`https` 밖의
 // 주소와 사용자 정보가 든 주소는 링크가 아니다(`../../markdown/link-url.ts`). 인용과 목록이 10겹을 넘게 겹치거나 파서와
@@ -21,6 +24,7 @@ import {
   type ComponentProps,
   createContext,
   isValidElement,
+  memo,
   type ReactNode,
   useContext,
 } from "react";
@@ -28,11 +32,25 @@ import ReactMarkdown, { type Components } from "react-markdown";
 import { CITE_ADJACENT, CITE_MARK } from "../../markdown/citations";
 import { AFTER_HEADING } from "../../markdown/heading-marks";
 import { linkHref } from "../../markdown/link-url";
-import { BASE_OPTIONS, normalizeLineEnds } from "../../markdown/options";
+import { ARRIVING_PLUGINS, BASE_OPTIONS, normalizeLineEnds } from "../../markdown/options";
+import { settled } from "../../markdown/settled";
+
+/** 글이 어디까지 왔는지. `arriving` 은 쓰고 있거나 사람이 멈춰 끝까지 오지 않은 글이다. */
+export type MarkdownStage = "complete" | "arriving";
 
 export interface MarkdownProps {
   /** 마크다운으로 읽을 출력의 원문. */
   text: string;
+  /** 기본은 다 온 글(`complete`)이다. */
+  stage?: MarkdownStage;
+}
+
+/** 읽을 원문과, 덜 온 글이면 그에 맞는 변환 목록. 줄 끝을 맞춘 뒤에 덜 온 뒤를 자른다. */
+function reading(text: string, stage: MarkdownStage) {
+  const source = normalizeLineEnds(text);
+  return stage === "arriving"
+    ? { remarkPlugins: ARRIVING_PLUGINS, children: settled(source) }
+    : { children: source };
 }
 
 // ---- 놓인 자리 ----
@@ -289,19 +307,19 @@ const SCREEN_COMPONENTS = {
 } satisfies Components;
 
 /** 출력을 마크다운으로 그린다. 파서와 변환 단계에서 던지거나 인용·목록이 10겹을 넘으면 원문을 글자 그대로 보인다. */
-export function Markdown({ text }: MarkdownProps) {
+export const Markdown = memo(function Markdown({ text, stage = "complete" }: MarkdownProps) {
   let drawn: ReactNode;
   try {
     drawn = ReactMarkdown({
       ...BASE_OPTIONS,
       components: SCREEN_COMPONENTS,
-      children: normalizeLineEnds(text),
+      ...reading(text, stage),
     });
   } catch {
     return <p className={RAW}>{text}</p>;
   }
   return <div className={ROOT}>{drawn}</div>;
-}
+});
 
 // ---- 글자만 ----
 
@@ -381,12 +399,12 @@ const TEXT_COMPONENTS = {
 } satisfies Components;
 
 /** 출력을 요소 없이 글자만으로 낸다. 파서와 변환 단계에서 던지거나 10겹을 넘으면 원문을 낸다. */
-export function MarkdownText({ text }: MarkdownProps) {
+export function MarkdownText({ text, stage = "complete" }: MarkdownProps) {
   try {
     return ReactMarkdown({
       ...BASE_OPTIONS,
       components: TEXT_COMPONENTS,
-      children: normalizeLineEnds(text),
+      ...reading(text, stage),
     });
   } catch {
     return text;

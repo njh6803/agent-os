@@ -177,7 +177,10 @@ open-session을 부른다 2026-12-31T15:58:07Z
 - `claude-review`는 `7805b78b`에서 "지적 없음"이었다.
 - CodeRabbit은 `@coderabbitai review`에 무료 리뷰 한도(다음 리뷰까지 34분)로 답해 리뷰가 없었다. 보안·버그·성능 축은 위 "PR 직전 리뷰"의 CLI 결과가 대신하고, PR 본문 체크리스트에 적혀 있다(`docs/constitution/operations.md` 리뷰 파이프라인).
 - `tools/wait_ci.py`가 `gh`의 60초 초과 세 번으로 종료 4로 끝났다. `gh pr checks`가 응답하는 것을 보고 다시 띄웠고, `7805b78b`의 검사는 모두 통과했다(`llm`은 건너뜀).
-- 반영할 지적이 없어 코드 고침은 없다.
+- 회고 커밋을 푸시한 뒤(`cd1e841a`) 다시 요청하자 CodeRabbit이 리뷰를 마쳤다(첫 회차). `claude-review`는 다시 "지적 없음"이었다. CodeRabbit의 지적 둘은 모두 Minor이고 둘 다 고쳤다.
+  - `diag`의 상태 글이 도중에 잘려도 `담았습니다`와 종료 코드 0이었다. 파일에 쓰는 `cat`의 코드를 보게 고쳤다. 앞부분만 쓰고 실패하는 `cat`을 넣은 시험이 고치기 전에 빨갰고(종료 0), 고친 뒤 `-k 진단` 19개가 통과했고 ShellCheck도 통과했다.
+  - 프로브의 두 자리(`check_backup`, `measure`의 첫 회차)가 회차 안에서 예외가 나면 정해지지 않은 변수를 읽었다. 실패 출력을 회차 안으로 옮기고 `ok`를 먼저 정했다. 오류가 난 길만 바꾼 것이라 진짜 Docker 프로브는 다시 돌리지 않았다.
+- 반영 커밋의 첫 pre-commit은 부하에서만 빨간 시간 시험 둘로 막혔다(11,938개 통과, 2,232초). `tests/adapters/test_model_check.py`의 `test_openai_compatible_답이_늦는_서버는_기한_뒤_시간_초과다`와 `tests/worker/test_worker_process.py`의 `test_데이터베이스에_닿지_못하면_1로_끝난다`다. 뒤의 것은 따로 돌리면 지났고 앞의 것은 따로 돌려도 한 번 더 빨갰다. 이 PC에는 `rag-engine`과 이 저장소의 다른 전체 시험이 함께 돌고 있었고 CPU는 100%였다. 커밋하지 않은 스크래치 스크립트로 같은 호출을 열 번씩 돌려 손으로 보니, 기한 0.3초에서는 요청이 가짜 서버에 9번 닿았고(한 번은 1.39초가 걸렸다) 기한 10초에서는 10번 모두 0.03초 안에 닿았다. 이 브랜치는 `src/`와 두 시험 폴더를 고치지 않았다. 대기열 306과 같은 종류라 ADR 0036대로 시험은 고치지 않고 다른 세션의 시험이 끝난 뒤 커밋을 다시 친다.
 
 ## 회고
 
@@ -201,10 +204,17 @@ open-session을 부른다 2026-12-31T15:58:07Z
 
 만료: `push-claims-list-missed-new-history-title`, `run-checks-help-starts-full-run`(ADR 0036).
 
+병합을 앞두고 더한 사건: `dev`의 윈도 전용 빨강(위 "봇 회차" 절) → `windows-only-red-test-reaches-dev` 3회차. 부하에서만 빨간 시간 시험 둘은 대기열 306(ADR 0036)대로 일지에만 적었다.
+
 회차를 더한 두 항목(`open-session-env-button-not-found`, `handoff-failed-open-asks-to-send-leftover`)은 나란히 도는 워크트리 `open-session-env-menu-and-button`도 고치고 있다(`tools/sibling_overlap.py`가 찍었다). 나중에 병합하는 쪽에서 승인 줄이 충돌할 수 있다.
 
 ## 다음
 
-- 통합 배포(deploy-package)에서 남은 티켓은 06(모델 서버), 08(검색 토큰 잇기), 12(안내)와 그 뒤의 13~16이다. 08은 PR `#894`가 열려 있고 06은 `feature/06-setup-model-server` 브랜치가 원격에 올라와 있어, 둘 다 다른 세션이 맡고 있는 것으로 본다. 12는 06과 08이 병합된 뒤에 시작할 수 있다.
-- `#894`는 이 PR과 `manage.sh`, `test_manage.py`, 명세, `probes/README.md`를 함께 고쳐, 나중에 병합하는 쪽이 `origin/dev`를 합치며 충돌을 푼다.
+- 통합 배포(deploy-package)에서 06(`#899`)과 08(`#894`)이 그사이 병합됐다. 남은 티켓은 12(안내)와 13~16이다.
+- 그 두 PR이 `manage.sh`와 `test_manage.py`를 함께 고쳐 이 PR이 `dev`와 충돌했고, 이 브랜치에 `origin/dev`를 합쳐 풀었다. 충돌은 모두 양쪽이 같은 자리에 각자 더한 것이라(쓰임새 글, 하위 명령 갈래, 가짜 docker의 `ps`, 시험의 환경 값과 사례) 둘 다 남겼다. 멈춰 있던 반영 커밋은 내가 띄운 것이라 멈추고 병합 커밋 하나에 함께 실었다.
+- 합친 뒤 `manage.sh` 시험 셋(`test_manage.py`, `test_manage_search.py`, `test_manage_offline.py`)을 돌리며 고친 것은 둘이고, 고친 뒤 387개가 통과했다.
+  - git이 충돌 표시 없이 가짜 docker의 `case`에 `run)` 갈래를 둘 남겨, 뒤의 갈래(`#899`·`#894`)가 죽어 있었다. 하나로 합쳤다.
+  - `#899`의 `setup` 시험들은 `dev`의 시험과 `dev`의 `manage.sh`를 그대로 써도 이 PC에서 빨갰다(손으로 봤다). 가짜 docker가 돌린 윈도 파이썬이 줄 끝에 `\r`를 붙여 `manage.sh`가 `ok\r`를 읽었고, `\r`만 지우면 지났다. CI는 리눅스라 지나갔다. 가짜가 컨테이너처럼 `\r` 없이 답하게 고쳤고 제품 코드와 단언은 바꾸지 않았다.
+- 병합 커밋의 첫 pre-commit은 `web-verify`만 빨갰다(`pytest`와 나머지는 통과). Vite가 실행 도중 의존성을 다시 최적화해 다시 불러왔고 시험 파일 47개가 불려 오지 못했다(5,485개 통과, 1개 건너뜀). 코드를 고치지 않고 커밋을 다시 친다. 대기열 `vite-reoptimizes-new-dependency-after-merge`의 7회차다.
+- 두 번째 시도는 `web-verify`를 지나고 `pytest` 하나로 막혔다(12,064개 통과, 1,873초). `tests/test_backup_schedule_watcher.py`의 `test_때가_되면_백업이_만들어지고_다음_실행이_그다음_때로_옮겨진다`가 `settled()`의 기다림에서 `TimeoutError`였다. CPU는 100%였고, 그 파일만 다시 돌리자 19개가 모두 통과했다. 대기열 306과 같은 종류라 일지에만 적고 커밋을 다시 친다.
 - 남긴 위험: 지원하는 최소 판인 Compose 2.20.2에서는 돌려 보지 않았다(이 PC에 실행 파일이 없다).

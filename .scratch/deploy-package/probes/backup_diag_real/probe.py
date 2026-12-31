@@ -175,8 +175,8 @@ def check_backup(
         said = " / ".join(f"{name}: {rows.get(name)}" for name in SIDE_ROWS)
         said = f"{said}, 멈춘 것 {down}"
         slot.mark(measured=ok, result=f"종료 {done.returncode}, {said}, 새 파일 {new}")
-    if not ok:
-        print((done.stdout + done.stderr)[-3000:])
+        if not ok:
+            print((done.stdout + done.stderr)[-3000:])
 
 
 def check_diag(
@@ -238,12 +238,14 @@ def check_diag(
 
 
 def measure(bundle: Path, rounds: Rounds, work: Path) -> None:
+    ok = False
     with rounds.round("bash manage.sh up") as slot:
         done = manage(bundle, "up")
         ok = done.returncode == 0 and done.stdout.split("== 결과 ==")[-1].count("떴습니다") == 2
         slot.mark(measured=ok, result=f"종료 {done.returncode}")
+        if not ok:
+            print((done.stdout + done.stderr)[-4000:])
     if not ok:
-        print((done.stdout + done.stderr)[-4000:])
         return
     print("켜기를 마쳤다", flush=True)
 

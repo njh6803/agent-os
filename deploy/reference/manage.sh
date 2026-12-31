@@ -14,6 +14,9 @@ unset CDPATH COMPOSE_FILE COMPOSE_ENV_FILES COMPOSE_PATH_SEPARATOR COMPOSE_PROJE
 # 윈도의 Git Bash 는 '/' 로 시작하는 인자를 윈도 경로로 바꿔 docker.exe 에 넘겨, 컨테이너 안의 경로까지
 # 바뀐다. 그 바꾸기를 끄고, 이 기계의 경로는 host_path 로 직접 바꿔 넘긴다. 리눅스에는 영향이 없다.
 export MSYS_NO_PATHCONV=1
+# 모델 서버의 키를 환경 변수로 받으면 여기서 옮겨 두고 지운다. 그 뒤에 부르는 docker 가 물려받지 않는다.
+MODEL_KEY=${MODEL_SERVER_API_KEY-}
+unset MODEL_SERVER_API_KEY
 
 HERE=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 readonly HERE
@@ -28,6 +31,14 @@ readonly COMPOSE_FILE_LINE='^[[:space:]]*(export[[:space:]]+)?COMPOSE_FILE[[:spa
 readonly STATE_FORMAT='{{index .Config.Labels "com.docker.compose.service"}}|{{index .Config.Labels "com.docker.compose.oneoff"}}|{{.State.Status}}|{{.State.ExitCode}}|{{.HostConfig.RestartPolicy.Name}}|{{with .State.Health}}{{.Status}}{{end}}'
 # 잇는 네트워크 안에서 문서 검색 서버를 부르는 이름이다(join/rag-engine.yaml).
 readonly SEARCH_ALIAS=rag-engine
+# 검색 토큰 잇기가 문서 검색 서버에 만드는 읽기 토큰의 이름, 그 토큰을 담는 Agent OS 의 .env 칸,
+# serve 가 문서 검색 서버를 부르는 주소(plugins/mcp/doc-search 와 같다).
+readonly TOKEN_NAME=agent-os
+readonly TOKEN_VARIABLE=DOC_SEARCH_AUTHORIZATION
+readonly SEARCH_URL=http://$SEARCH_ALIAS:8000/mcp
+# HTTP_PROXY 가 있는데 127.0.0.1 이 빠지면 serve 의 상태 확인(자기 /health)까지 프록시로 가 serve 가
+# 건강해지지 않는다.
+readonly NO_PROXY_ADVICE="NO_PROXY 에 $SEARCH_ALIAS 과 127.0.0.1 을 더하십시오(no_proxy 를 쓰면 거기에도)."
 # .env 의 한 줄이 `이름=` 으로 시작하는지 보는 패턴의 앞부분이다. Compose 는 `이름: 값` 꼴과 첫 줄의
 # BOM 도 읽으므로, 그렇게 적힌 비밀을 없는 것으로 보고 다시 만들지 않는다.
 readonly ENV_LINE_START='^[[:space:]]*(export[[:space:]]+)?'
@@ -43,6 +54,9 @@ readonly SEARCH_PORTS=(
 # 처음 채우기 돕기가 채우는 설정 파일 둘. 묶음에 든 틀 파일이 그대로 운영자의 파일이 된다.
 readonly SITE_FILE=agent-os/site/sites.toml
 readonly PORTAL_CONFIG=agent-os/portal/portal.toml
+# 처음 채우기 돕기가 두는 모델 플러그인의 이름과, 그 키를 읽을 환경 변수의 이름.
+readonly MODEL_PLUGIN=model-server
+readonly MODEL_KEY_ENV=MODEL_SERVER_API_KEY
 # 사이트 파일의 [[sites]] 머리 줄. [[sites.public_keys]] 는 다음 사이트가 아니다.
 readonly SITE_HEADER='^[[:space:]]*\[\[[[:space:]]*sites[[:space:]]*\]\][[:space:]]*(#.*)?$'
 # 위젯 테스트 페이지의 개인 키를 만드는 컨테이너 안에서 도는 글이다. 키가 있으면 다시 만들지 않는다. 다시
@@ -115,8 +129,130 @@ for dir in /out/agent-os /out/rag-engine; do
 done
 '
 
+# Agent OS 의 플러그인 볼륨에서 모델 파일(models/model-server/plugin.toml)을 읽고 쓰는, serve 이미지
+# 컨테이너 안의 파이썬 글이다. 판정은 서버가 모델 파일을 읽는 코드가 한다. 주소의 규칙을 여기에 다시
+# 짓지 않는다. 그 코드가 주소를 거부하는 문구는 적은 값을 되울리지 않는다.
+# 인자는 `read` 나 `write`, 플러그인 루트, 모델 플러그인의 이름, 키를 읽을 환경 변수의 이름이다.
+# - `read`: 파일이 없으면 아무것도 찍지 않는다. 읽으면 `ok`, 주소, 모델 이름, 키 칸(없으면 빈 줄)을
+#   줄마다, 읽지 못하거나 OpenAI 호환 모델이 아니면 `broken` 과 까닭을 찍는다.
+# - `write`: 표준 입력의 네 줄(주소, 모델 이름, 이번에 키를 받았는가, .env 에 키가 있는가)로 새 파일을
+#   만들거나 지금 파일의 세 칸만 고친다. 운영자가 고친 다른 줄은 둔다. 임시 자리에 먼저 써서 서버의
+#   코드로 읽어 보고, 거부되면 까닭을 내고 1 로 끝나며 파일을 두지 않는다. 결과로 `same`, `created`,
+#   `changed` 가운데 하나와 쓴 뒤의 키 칸을 줄마다 찍는다. 임시 자리를 루트 안에 두는 까닭은 serve
+#   컨테이너의 루트 파일시스템이 읽기 전용이고, 같은 볼륨이어야 이름을 바꿔 끼울 수 있어서다.
+# shellcheck disable=SC2016 # 컨테이너 안의 파이썬이 읽을 글이다.
+readonly MODEL_FILE_SCRIPT='
+import json
+import re
+import shutil
+import sys
+import tempfile
+from pathlib import Path
+
+from agent_os.adapters.filesystem import FilesystemPlugins
+from agent_os.core.ports import PluginError
+from agent_os.sdk import PluginKind, PluginName
+
+mode = sys.argv[1]
+root = Path(sys.argv[2])
+NAME = PluginName(sys.argv[3])
+KEY_ENV = sys.argv[4]
+
+
+def load(root):
+    return FilesystemPlugins(root).read_manifest(PluginKind.MODEL, NAME)
+
+
+def reason(error):
+    text = str(error)
+    return text.partition("\n")[2] or text
+
+
+target = root / "models" / NAME / "plugin.toml"
+broken = ""
+try:
+    current = load(root)
+except PluginError as error:
+    current, broken = None, reason(error)
+if current is not None and current.provider != "openai-compatible":
+    current, broken = None, "provider 가 openai-compatible 이 아니다"
+
+if mode == "read":
+    if broken:
+        print("broken", broken, sep="\n")
+    elif current is not None:
+        print("ok", current.base_url, current.model_id, current.api_key_env or "", sep="\n")
+    sys.exit(0)
+
+url, model, given, stored = sys.stdin.read().split("\n")[:4]
+current_key = None if current is None else current.api_key_env
+if given == "1":
+    key = KEY_ENV
+elif current_key not in (None, KEY_ENV):
+    key = current_key
+else:
+    key = KEY_ENV if stored == "1" else None
+wanted = (url, model, key)
+if current is not None and (current.base_url, current.model_id, current_key) == wanted:
+    print("same", key or "", sep="\n")
+    sys.exit(0)
+
+
+def cell(name, value):
+    return name + " = " + json.dumps(value, ensure_ascii=False)
+
+
+cells = {"model_id": model, "base_url": url, "api_key_env": key}
+if current is None:
+    lines = [
+        cell("schema_version", "1"),
+        cell("kind", "model"),
+        cell("name", NAME),
+        cell("version", "0.1.0"),
+        cell("provider", "openai-compatible"),
+    ]
+    lines += [cell(name, value) for name, value in cells.items() if value is not None]
+    lines.append("")
+else:
+    lines = []
+    seen = set()
+    for line in target.read_bytes().decode("utf-8").split("\n"):
+        # 칸 이름을 따옴표로 적은 줄도 같은 칸이다.
+        match = re.match(r"\s*([\x22\x27]?)(model_id|base_url|api_key_env)\1\s*=", line)
+        if match is None:
+            lines.append(line)
+            continue
+        seen.add(match[2])
+        if cells[match[2]] is not None:
+            lines.append(cell(match[2], cells[match[2]]))
+    if lines and lines[-1] == "":
+        lines.pop()
+    lines += [cell(name, value) for name, value in cells.items() if name not in seen and value is not None]
+    lines.append("")
+content = "\n".join(lines).encode("utf-8")
+
+check = Path(tempfile.mkdtemp(prefix=".model-check-", dir=root))
+try:
+    candidate = check / "models" / NAME / "plugin.toml"
+    candidate.parent.mkdir(parents=True)
+    candidate.write_bytes(content)
+    try:
+        loaded = load(check)
+    except PluginError as error:
+        sys.exit(reason(error))
+    if (loaded.base_url, loaded.model_id, loaded.api_key_env) != wanted:
+        sys.exit("지금 모델 파일의 꼴 때문에 칸을 고치지 못했다. 파일을 지우면 새로 만든다")
+    target.parent.mkdir(parents=True, exist_ok=True)
+    candidate.replace(target)
+finally:
+    shutil.rmtree(check, ignore_errors=True)
+print("created" if current is None else "changed", key or "", sep="\n")
+'
+
 # 바꿔 끼우기 전의 새 파일. 도중에 끊기면 비밀 값이 든 사본이 남지 않게 지운다.
 PENDING=""
+# serve 컨테이너에서 보낸 토큰 확인의 답(check_search_token).
+SEARCH_ANSWER=""
 # 지금 치는 하위 명령. 다시 칠 명령을 알릴 때 쓴다.
 COMMAND=""
 # setup 이 받은 값과 채운 것.
@@ -125,6 +261,18 @@ CERT=""
 KEY=""
 ANSWER=""
 SECRET=""
+# 모델 서버의 주소와 모델 이름. 지금 모델 파일의 값은 CURRENT_ 에 담는다. 바꾼 것을 알릴 표지도 둔다.
+MODEL_URL=""
+MODEL_ID=""
+CURRENT_URL=""
+CURRENT_ID=""
+# 지금 모델 파일의 키 칸과, 쓴 뒤의 키 칸(환경 변수의 이름, 없으면 빈 글).
+CURRENT_KEY_CELL=""
+KEY_CELL=""
+MODEL_FILE_CHANGED=""
+MODEL_RESTART=""
+# 운영자가 골랐던 기본 모델을 model-server 로 바꿨을 때의 옛 값.
+MODEL_REPLACED=""
 REPLACED_CERTIFICATES=""
 # setup 을 치기 전에 Agent OS 의 .env 가 있었는가. 없었으면 서버가 떠 있을 수 없다.
 SERVER_MAY_RUN=""
@@ -180,7 +328,8 @@ usage() {
     "  setup  두 폴더의 .env 와 인증서, 위젯 테스트 페이지의 키와 설정 파일을 채웁니다" \
     "  up     문서 검색 서버와 Agent OS를 차례로 띄우고 둘을 잇습니다" \
     "  down   Agent OS와 문서 검색 서버를 차례로 내립니다. 데이터는 남습니다" \
-    "  status 두 묶음의 컨테이너와 판, 둘을 잇는 네트워크를 보입니다" \
+    "  status 두 묶음의 컨테이너와 판, 둘을 잇는 네트워크, 검색 토큰을 보입니다" \
+    "  link-search [--replace]           검색 토큰을 만들어 Agent OS가 문서를 찾게 잇습니다" \
     "  backup 세 곳(Agent OS, 위젯 관리 서버, 문서 검색 서버)의 백업을 만듭니다" \
     "  diag [자리]                       보낼 진단을 모읍니다. 자리를 주면 그 아래에 폴더를 만듭니다" \
     "  offline save [폴더]               인터넷이 되는 PC에서 이미지와 임베딩 모델을 모읍니다" \
@@ -190,7 +339,11 @@ usage() {
     "setup 의 옵션(주지 않은 값은 화면에서 묻습니다):" \
     "    --server-name <이름>  방문자와 운영자가 브라우저에 치는 서버 이름" \
     "    --tls-cert <파일>     인증서 파일(중간 인증서를 이어 붙인 것)" \
-    "    --tls-key <파일>      키 파일"
+    "    --tls-key <파일>      키 파일" \
+    "    --model-url <주소>    모델 서버의 API 뿌리까지 적은 주소(vLLM 이면 /v1 까지)" \
+    "    --model-name <이름>   모델 서버가 받는 모델 이름" \
+    "    모델 서버의 키는 옵션으로 받지 않습니다. 화면에서 넣거나(글자가 보이지 않습니다) 환경 변수" \
+    "    ${MODEL_KEY_ENV} 로 줍니다."
 }
 
 usage_error() {
@@ -402,7 +555,13 @@ require_value() {
   [[ -n ${2-} ]] || usage_error "$1 뒤에 값이 없습니다."
 }
 
-# setup 의 옵션을 SERVER_NAME, CERT, KEY 에 담는다. 06 이 옵션을 여기에 더한다.
+# 모델 서버의 값은 한 줄이다. 줄바꿈이 든 값은 설정 파일에 담을 수 없다.
+require_one_line() {
+  require_value "$@"
+  [[ $2 != *[$'\n\r']* ]] || usage_error "$1 의 값에 줄바꿈 글자가 있습니다."
+}
+
+# setup 의 옵션을 SERVER_NAME, CERT, KEY, MODEL_URL, MODEL_ID 에 담는다.
 parse_setup_options() {
   while (($# > 0)); do
     case $1 in
@@ -419,7 +578,19 @@ parse_setup_options() {
         require_value "$@"
         KEY=$2
         ;;
-      *) usage_error "setup 이 모르는 인자입니다: $1" ;;
+      --model-url)
+        require_one_line "$@"
+        MODEL_URL=$2
+        ;;
+      --model-name)
+        require_one_line "$@"
+        MODEL_ID=$2
+        ;;
+      # 값을 되울리지 않으려고 따로 받는다.
+      --api-key* | --model-key* | --model-api-key*)
+        usage_error "모델 서버의 키는 옵션으로 받지 않습니다. 화면에서 넣거나 환경 변수 ${MODEL_KEY_ENV} 로 주십시오."
+        ;;
+      *) usage_error "setup 이 모르는 인자입니다: ${1%%=*}" ;;
     esac
     shift 2
   done
@@ -524,6 +695,36 @@ ask_certificates() {
   fi
 }
 
+# 값 하나를 묻는다. 지금 값($2)이 있으면 보이고 빈 답은 그 값이다. 없으면 답할 때까지 묻는다.
+ask_value() {
+  local prompt=$1
+  [[ -z $2 ]] || prompt+=" [$2]"
+  while true; do
+    ask "$prompt: "
+    [[ -z $ANSWER ]] || return 0
+    if [[ -n $2 ]]; then
+      ANSWER=$2
+      return 0
+    fi
+  done
+}
+
+# Agent OS 의 .env 에 모델 서버의 키가 적혀 있는가. 값은 보지 않는다.
+model_key_stored() {
+  local env=$HERE/agent-os/.env
+  [[ -f $env && -n $(env_get "$env" "$MODEL_KEY_ENV") ]]
+}
+
+# 키는 글자를 보이지 않게 받고, 앞뒤의 빈칸까지 친 대로 둔다. 비우면 지금 값(없으면 키 없음)이다.
+ask_model_key() {
+  local prompt="모델 서버의 API 키(요구하지 않으면 비웁니다. 화면에 보이지 않습니다): "
+  if model_key_stored; then
+    prompt="모델 서버의 API 키(이미 적혀 있습니다. 비우면 그대로 둡니다. 화면에 보이지 않습니다): "
+  fi
+  IFS= read -r -s -p "$prompt" MODEL_KEY || usage_error "입력이 끝나 값을 받지 못했습니다."
+  printf '\n' >&2
+}
+
 # 옵션에 없는 값을 화면에서 묻는다. 입력이 화면이 아니면 묻지 않고, 지금 값이 없는 것을 알리고 끝난다.
 gather_inputs() {
   local current placed=""
@@ -537,13 +738,26 @@ gather_inputs() {
       [[ -n $CERT ]] || missing+=(--tls-cert)
       [[ -n $KEY ]] || missing+=(--tls-key)
     fi
+    [[ -n $MODEL_URL$CURRENT_URL ]] || missing+=(--model-url)
+    [[ -n $MODEL_ID$CURRENT_ID ]] || missing+=(--model-name)
     ((${#missing[@]} == 0)) || usage_error "값이 빠졌습니다: ${missing[*]}"
     SERVER_NAME=${SERVER_NAME:-$current}
+    MODEL_URL=${MODEL_URL:-$CURRENT_URL}
+    MODEL_ID=${MODEL_ID:-$CURRENT_ID}
     return 0
   fi
 
   [[ -n $SERVER_NAME ]] || ask_server_name "$current"
   ask_certificates "$placed"
+  if [[ -z $MODEL_URL ]]; then
+    ask_value "모델 서버의 주소(API 뿌리까지. vLLM 이면 /v1 까지)" "$CURRENT_URL"
+    MODEL_URL=$ANSWER
+  fi
+  if [[ -z $MODEL_ID ]]; then
+    ask_value "모델 서버가 받는 모델 이름" "$CURRENT_ID"
+    MODEL_ID=$ANSWER
+  fi
+  [[ -n $MODEL_KEY ]] || ask_model_key
 }
 
 # 폴더 $1 에 .env 가 없으면 양식에서 만든다. 만드는 순간부터 주인만 읽는다.
@@ -597,11 +811,126 @@ write_env() {
     "'$(retry_command)' 을 다시 치십시오."
 }
 
+# 값 $1 을 .env 에 적는 꼴. 큰따옴표로 감싸고 `\`, `"`, `$` 앞에 `\` 를 붙인다. `$`, `#`, 따옴표,
+# 빈칸, `\` 가 든 값을 Compose 2.20.2 와 5.8.1 이 컨테이너에 그대로 준 꼴이다
+# (`.scratch/deploy-package/probes/model_key_env/`). 작은따옴표 꼴은 `\` 로 끝나는 값을 읽지 못했다.
+env_quote() {
+  # shellcheck disable=SC1003 # `\` 한 글자다. 작은따옴표를 막으려는 것이 아니다.
+  local value=$1 slash='\' quote='"' dollar='$'
+  value=${value//"$slash"/"$slash$slash"}
+  value=${value//"$quote"/"$slash$quote"}
+  value=${value//"$dollar"/"$slash$dollar"}
+  printf '"%s"' "$value"
+}
+
+# 파일 $1 에 줄 $2 가 글자 그대로 있는가.
+file_has_line() {
+  local line
+  while IFS= read -r line || [[ -n $line ]]; do
+    [[ $line != "$2" ]] || return 0
+  done <"$1"
+  return 1
+}
+
 fill_agent_os_env() {
   PAIRS=()
   add_missing_secrets "$HERE/agent-os/.env" \
     AGENT_OS_DATABASE_PASSWORD WIDGET_ADMIN_DATABASE_PASSWORD
   write_env agent-os
+}
+
+# 모델 파일을 다루는 글을 serve 컨테이너에서 돌린다. $1 은 read 나 write 다. 그 폴더의 Compose 로 띄워
+# 플러그인 볼륨이 붙고, 이미지의 사용자(uid 10001)로 쓴다. 표준 입력은 부르는 쪽이 정한다.
+model_tool() {
+  compose_current agent-os run --rm --no-deps -T --entrypoint python serve \
+    -c "$MODEL_FILE_SCRIPT" "$1" /app/plugins "$MODEL_PLUGIN" "$MODEL_KEY_ENV"
+}
+
+# 다시 칠 때 지금 모델 파일의 주소와 모델 이름을 CURRENT_URL, CURRENT_ID 에 담는다. 데이터베이스
+# 비밀번호가 아직 없으면 컨테이너를 띄울 수 없고, 서버가 뜬 적도 없어 모델 파일이 없다.
+read_current_model() {
+  local env=$HERE/agent-os/.env out
+  local lines=()
+  [[ -f $env ]] || return 0
+  [[ -n $(env_get "$env" AGENT_OS_DATABASE_PASSWORD) &&
+    -n $(env_get "$env" WIDGET_ADMIN_DATABASE_PASSWORD) ]] || return 0
+  resolve_image
+  ensure_join_network
+  out=$(model_tool read </dev/null) || die \
+    "지금의 모델 파일을 읽지 못했습니다. 아무것도 고치지 않았습니다." \
+    "위의 Docker 글을 보고 고친 뒤 'bash manage.sh setup' 을 다시 치십시오."
+  mapfile -t lines <<<"$out"
+  case ${lines[0]-} in
+    ok)
+      CURRENT_URL=${lines[1]-}
+      CURRENT_ID=${lines[2]-}
+      CURRENT_KEY_CELL=${lines[3]-}
+      ;;
+    broken)
+      printf '%s\n' "지금의 모델 파일(models/${MODEL_PLUGIN}/plugin.toml)에서 지금 값을 읽지 못했습니다." \
+        "${lines[@]:1}" "주소와 모델 이름을 주면 새로 씁니다." >&2
+      ;;
+  esac
+}
+
+# 모델 파일을 두고, 받은 키와 기본 모델의 이름을 .env 에 적는다. 거부되면 파일을 두지 않고 끝난다.
+# .env 는 파일이 판정을 지난 뒤에 적는다. 먼저 적으면 거부된 뒤의 up 이 새 키를 옛 모델 서버에 보낸다.
+# 운영자가 다른 기본 모델을 골랐으면 모델 파일이 바뀌지 않는 한 그 줄을 두고, 바꾸면 옛 값을 알린다.
+write_model_file() {
+  local env=$HERE/agent-os/.env given=0 stored=0 result current example quoted changed="" replaced=""
+  local lines=() unsaved=""
+  [[ -z $MODEL_KEY ]] || given=1
+  if model_key_stored; then stored=1; fi
+  [[ -z $MODEL_KEY ]] || unsaved=" 이번에 준 모델 서버의 키는 적지 않았습니다."
+  result=$(printf '%s\n' "$MODEL_URL" "$MODEL_ID" "$given" "$stored" | model_tool write) || die \
+    "모델 파일(models/${MODEL_PLUGIN}/plugin.toml)을 두지 않았습니다.${unsaved}" \
+    "위의 글을 보고 고친 뒤 '$(retry_command)' 에 --model-url 과 --model-name 을 함께 주어" \
+    "다시 치십시오. 인증서를 아직 놓지 않았으면 --tls-cert 와 --tls-key 도 함께 줍니다."
+  mapfile -t lines <<<"$result"
+  [[ ${lines[0]-} == same ]] || MODEL_FILE_CHANGED=1
+  KEY_CELL=${lines[1]-}
+  # 키 칸이 새로 섰거나 바뀌었으면, 떠 있는 serve 는 그 변수를 받지 않았을 수 있다.
+  [[ -z $KEY_CELL || $KEY_CELL == "$CURRENT_KEY_CELL" ]] || changed=1
+
+  PAIRS=()
+  if [[ -n $MODEL_KEY ]]; then
+    quoted=$(env_quote "$MODEL_KEY")
+    file_has_line "$env" "$MODEL_KEY_ENV=$quoted" || changed=1
+    PAIRS+=("$MODEL_KEY_ENV" "$quoted")
+  fi
+  current=$(env_get "$env" AGENT_OS_MODEL)
+  if [[ $current != "$MODEL_PLUGIN" ]]; then
+    example=$(env_get "$env.example" AGENT_OS_MODEL)
+    if [[ -z $MODEL_FILE_CHANGED && -n $current && $current != "$example" ]]; then
+      KEPT_SETTINGS+=("agent-os/.env 의 AGENT_OS_MODEL 값 ${current} 은 그대로 두었습니다(모델 서버를 쓰려면 ${MODEL_PLUGIN})")
+    else
+      [[ $current == "$example" ]] || replaced=$current
+      PAIRS+=(AGENT_OS_MODEL "$MODEL_PLUGIN")
+      changed=1
+    fi
+  fi
+  if ((${#PAIRS[@]} > 0)); then
+    env_set private "$env" "${PAIRS[@]}" || die \
+      "agent-os/.env 를 고치지 못했습니다. 'ls -la \"${HERE}/agent-os\"' 로 .env 와 폴더의 주인과 권한을 고친 뒤" \
+      "'$(retry_command)' 을 다시 치십시오."
+  fi
+  MODEL_REPLACED=$replaced
+  [[ -z $changed || -z $SERVER_MAY_RUN ]] || MODEL_RESTART=1
+}
+
+# 주소를 바꾸면서 키를 그대로 두었으면 옛 키가 새 모델 서버로 간다. 없애는 법을 알린다.
+note_kept_key() {
+  [[ -n $CURRENT_URL && $CURRENT_URL != "$MODEL_URL" && -z $MODEL_KEY && -n $KEY_CELL ]] || return 0
+  if [[ $KEY_CELL == "$MODEL_KEY_ENV" ]]; then
+    model_key_stored || return 0
+    printf '%s\n' "" \
+      "모델 서버의 키는 그대로 두었습니다. 새 모델 서버가 키를 쓰지 않으면 agent-os/.env 의" \
+      "${MODEL_KEY_ENV} 줄을 지우고 'bash manage.sh setup' 을 다시 치십시오."
+  else
+    printf '%s\n' "" \
+      "모델 파일의 api_key_env = \"${KEY_CELL}\" 는 그대로 두었습니다. 새 모델 서버가 그 키를 쓰지" \
+      "않으면 모델 파일의 그 칸을 지우십시오."
+  fi
 }
 
 # .env 에 쓸 값을 PAIRS 에 담는다. 쓰는 것은 부르는 쪽이 한다.
@@ -999,6 +1328,23 @@ print_followups() {
       "  cd \"${HERE}/agent-os\"" \
       "  docker compose restart serve widget portal"
   fi
+  if [[ -n $MODEL_RESTART ]]; then
+    MODEL_RESTART=""
+    printf '%s\n' \
+      "" \
+      "서버가 떠 있으면 'bash manage.sh up' 을 쳐 serve 와 worker 를 새 설정으로 다시 만드십시오."
+    # 모델 파일은 실행마다 읽고 키는 도는 프로세스의 환경에서 읽는다.
+    [[ -z $CURRENT_URL || $CURRENT_URL == "$MODEL_URL" ]] || printf '%s\n' \
+      "모델 서버의 새 주소는 'bash manage.sh up' 을 치기 전에도 다음 실행부터 씁니다. 그 사이의 실행은" \
+      "떠 있는 서버가 지금 가진 키로(키가 없으면 키 없이) 새 주소에 가니 바로 치십시오."
+  fi
+  if [[ -n $MODEL_REPLACED ]]; then
+    printf '%s\n' \
+      "" \
+      "모델 파일을 바꿔 agent-os/.env 의 AGENT_OS_MODEL 값을 ${MODEL_REPLACED} 에서 ${MODEL_PLUGIN} 로 바꿨습니다." \
+      "그 모델을 계속 쓰려면 그 줄을 되돌리고 'bash manage.sh up' 을 치십시오."
+    MODEL_REPLACED=""
+  fi
   if ((${#SITE_NOTES[@]} > 0)); then
     printf '\n'
     printf '%s\n' "${SITE_NOTES[@]}"
@@ -1026,11 +1372,22 @@ setup_summary() {
   else
     printf '%s\n' "  인증서는 그대로 두었습니다(바꾸려면 --tls-cert 와 --tls-key 를 주십시오)"
   fi
+  printf '%s\n' "  모델 서버  ${MODEL_URL} (모델 ${MODEL_ID})"
+  if model_key_stored; then
+    printf '%s\n' "  모델 서버의 키는 agent-os/.env 의 ${MODEL_KEY_ENV} 에 있습니다"
+  fi
   if ((${#KEPT_SETTINGS[@]} > 0)); then
     printf '  %s\n' "${KEPT_SETTINGS[@]}"
   fi
 
+  local restart=$MODEL_RESTART
   print_followups
+  # 모델 파일만 바뀌었을 때다. up 을 치라고 알렸으면 이 말은 하지 않는다.
+  if [[ -n $MODEL_FILE_CHANGED && -n $SERVER_MAY_RUN && -z $restart &&
+    ($CURRENT_URL != "$MODEL_URL" || $CURRENT_ID != "$MODEL_ID") ]]; then
+    printf '%s\n' "" "모델 서버의 주소와 모델 이름은 서버를 다시 띄우지 않아도 다음 실행부터 씁니다."
+  fi
+  note_kept_key
 
   local host=${SERVER_NAME,,}
   printf '%s\n' "" "다음: bash manage.sh up" "" "서버가 뜬 뒤에 여는 주소"
@@ -1059,7 +1416,11 @@ cmd_setup() {
   parse_setup_options "$@"
   check_docker
   require_env_access
+  read_current_model
   gather_inputs
+  [[ $MODEL_KEY != *[$'\n\r']* ]] || die \
+    "모델 서버의 키에 줄바꿈 글자가 있어 설정 파일에 적을 수 없습니다. 아무것도 고치지 않았습니다." \
+    "${MODEL_KEY_ENV} 에 줄바꿈이 섞이지 않았는지 보십시오."
   # 컨테이너를 만들기 전에 잇는 네트워크가 있어야 한다.
   ensure_join_network
 
@@ -1072,6 +1433,8 @@ cmd_setup() {
   resolve_image
 
   fill_agent_os_env
+  # 주소가 거부되면 뒤의 일을 하기 전에 그 자리에서 까닭을 본다.
+  write_model_file
   place_certificates
   prepare_model_folder
   # 문서 검색 서버의 값(비밀 값 만들기 포함)을 먼저 정해 두고, 설정 파일 둘을 쓴 바로 뒤에 .env 를 쓴다.
@@ -1307,8 +1670,237 @@ print_version() {
   fi
 }
 
+# --- 검색 토큰 ------------------------------------------------------------------------------
+
+# serve 컨테이너의 python 에서 도는 프로그램이다. 인자는 "judge 주소" 나 "check 주소" 다. 먼저 serve 의
+# HTTP 클라이언트(httpx2)가 그 주소로 가는 요청을 프록시에 보내는지를 serve 와 같은 규칙으로 보고,
+# 보내게 돼 있으면 proxy 만 내고 끝난다. judge 는 보내지 않으면 direct 를 낸다. check 는 환경 변수에서
+# 토큰을 스스로 읽어 프록시 설정을 따르지 않고 MCP 의 initialize 를 한 번 보내, 상태 코드만 낸다.
+# 본문은 읽지 않는다. 닿지 못하면 unreachable, 이어진 뒤에 답 없이 연결이 끊기면(닫기와 리셋)
+# broken 이다. 그 밖의 실패는 0 이 아닌 코드로 끝난다.
+read -r -d '' SEARCH_CHECK_PROGRAM <<'PY' || true
+import os
+import sys
+
+import httpx2
+
+mode, url = sys.argv[1], sys.argv[2]
+with httpx2.Client() as client:
+    if client._transport_for_url(httpx2.URL(url)) is not client._transport:
+        print("proxy")
+        raise SystemExit(0)
+if mode == "judge":
+    print("direct")
+    raise SystemExit(0)
+body = {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "initialize",
+    "params": {
+        "protocolVersion": "2025-06-18",
+        "capabilities": {},
+        "clientInfo": {"name": "agent-os-manage", "version": "1"},
+    },
+}
+headers = {
+    "Authorization": os.environ.get("DOC_SEARCH_AUTHORIZATION", ""),
+    "Accept": "application/json, text/event-stream",
+}
+try:
+    with httpx2.Client(trust_env=False, timeout=10) as client:
+        with client.stream("POST", url, json=body, headers=headers) as response:
+            print(response.status_code)
+except (httpx2.ReadError, httpx2.WriteError, httpx2.RemoteProtocolError):
+    print("broken")
+except (httpx2.TimeoutException, httpx2.NetworkError):
+    print("unreachable")
+PY
+readonly SEARCH_CHECK_PROGRAM
+
+# 폴더 $1 의 서비스 $2 가 돌고 있는가. 0 은 돈다, 1 은 돌지 않는다, 2 는 읽지 못했다.
+service_running() {
+  local ids
+  ids=$(compose_current "$1" ps -q --status running "$2" 2>/dev/null) || return 2
+  [[ -n $ids ]]
+}
+
+# 도는 serve 컨테이너에서 확인을 보내 답을 SEARCH_ANSWER 에 담는다. 컨테이너의 오류 글은 토큰이
+# 실릴 수 있어 버린다.
+check_search_token() {
+  local out
+  out=$(compose_current agent-os exec -T serve python -c "$SEARCH_CHECK_PROGRAM" \
+    check "$SEARCH_URL" </dev/null 2>/dev/null) || out=failed
+  SEARCH_ANSWER=${out%$'\r'}
+}
+
+# 받아들여지지 않은 답 SEARCH_ANSWER 의 까닭과 할 일이다. 401 은 부르는 쪽이 따로 알린다.
+search_problem() {
+  case $SEARCH_ANSWER in
+    unreachable)
+      printf '%s' "문서 검색 서버에 닿지 못했습니다. 잇는 네트워크가 끊긴 것이니 'bash manage.sh up' 을 다시 치십시오."
+      ;;
+    broken)
+      printf '%s' "문서 검색 서버가 답하지 않고 연결을 끊었습니다. '$(compose_hint rag-engine logs server)' 로 까닭을 보십시오."
+      ;;
+    421)
+      printf '%s' "문서 검색 서버가 ${SEARCH_ALIAS} 라는 서버 이름을 받지 않습니다(421). rag-engine/.env 의 RAG_ALLOWED_HOSTS 에 ${SEARCH_ALIAS} 이 있는지 보십시오."
+      ;;
+    proxy)
+      printf '%s' "serve 가 ${SEARCH_ALIAS} 로 보내는 요청이 바깥 프록시로 가게 돼 있어 확인을 보내지 않았습니다. agent-os/.env 의 ${NO_PROXY_ADVICE}"
+      ;;
+    [1-5][0-9][0-9])
+      printf '%s' "문서 검색 서버가 ${SEARCH_ANSWER} 로 답했습니다."
+      ;;
+    *)
+      printf '%s' "serve 컨테이너에서 확인을 돌리지 못했습니다. '$(compose_hint agent-os ps -a serve)' 와 '$(compose_hint agent-os logs serve)' 로 serve 가 도는지 보십시오."
+      ;;
+  esac
+}
+
+# 상태 보기의 검색 토큰 칸을 찍는다. 거부됐거나 확인하지 못했으면 1 이다. 값은 찍지 않는다.
+print_search_token() {
+  local env=$HERE/agent-os/.env target side service running
+
+  if [[ -e $env && ! (-f $env && -r $env) ]]; then
+    printf '%s\n' "  확인하지 못했습니다: agent-os/.env 를 읽지 못했습니다."
+    return 1
+  fi
+  if [[ ! -e $env || -z $(env_get "$env" "$TOKEN_VARIABLE") ]]; then
+    printf '%s\n' "  잇지 않았습니다. 'bash manage.sh link-search' 가 잇습니다."
+    return 0
+  fi
+  for target in agent-os/serve rag-engine/server; do
+    side=${target%/*} service=${target#*/} running=0
+    service_running "$side" "$service" || running=$?
+    case $running in
+      0) continue ;;
+      1) printf '%s\n' "  확인하지 못했습니다: $(side_name "$side")의 ${service} 가 떠 있지 않습니다. 'bash manage.sh up' 을 치십시오." ;;
+      *) printf '%s\n' "  확인하지 못했습니다: $(side_name "$side")의 컨테이너를 읽지 못했습니다. '$(compose_hint "$side" config -q)' 로 까닭을 보십시오." ;;
+    esac
+    return 1
+  done
+  check_search_token
+  case $SEARCH_ANSWER in
+    2[0-9][0-9])
+      printf '%s\n' "  이어져 있습니다."
+      ;;
+    401)
+      printf '%s\n' \
+        "  거부됐습니다. 문서 검색 서버가 이 토큰을 받지 않습니다. 'bash manage.sh link-search' 를 다시 치고, 그래도 거부되면 '--replace' 를 붙이십시오."
+      return 1
+      ;;
+    *)
+      printf '%s\n' "  확인하지 못했습니다: $(search_problem)"
+      return 1
+      ;;
+  esac
+}
+
+# 토큰을 만들기 전에, serve 의 지금 설정이 rag-engine 으로 가는 요청을 프록시에 보내는지 본다.
+# 일회용 컨테이너라 .env 를 고친 뒤 아직 다시 만들지 않은 serve 가 있어도 뒤의 up 이 세울 모습을 본다.
+require_direct_search() {
+  local out
+  out=$(compose_current agent-os run --rm --no-deps -T --entrypoint python serve \
+    -c "$SEARCH_CHECK_PROGRAM" judge "$SEARCH_URL" </dev/null 2>/dev/null) || out=failed
+  case ${out%$'\r'} in
+    direct) ;;
+    proxy)
+      die "serve 가 문서 검색 서버(${SEARCH_ALIAS})로 보내는 요청이 바깥 프록시로 가게 돼 있습니다." \
+        "토큰이 그 프록시에 남게 되어, 토큰을 만들지 않았고 agent-os/.env 도 그대로입니다." \
+        "agent-os/.env 의 ${NO_PROXY_ADVICE}" \
+        "그 뒤 'bash manage.sh link-search' 를 다시 치십시오."
+      ;;
+    *)
+      die "serve 의 프록시 설정을 보지 못해, 토큰을 만들지 않았고 agent-os/.env 도 그대로입니다." \
+        "'$(compose_hint agent-os config -q)' 로 설정을 보고(그 글에는 .env 의 내용이 실릴 수 있으니 남에게 보내지 마십시오)," \
+        "agent-os/.env 의 프록시 설정(HTTP_PROXY, NO_PROXY 같은 줄)의 꼴도 본 뒤 'bash manage.sh link-search' 를 다시 치십시오."
+      ;;
+  esac
+}
+
+# 문서 검색 서버에 읽기 토큰을 만들어 Agent OS 의 .env 에 적는다. $1 이 --replace 면 그대로 넘긴다.
+# 토큰은 변수에만 받아 셸이 파일에 쓰고, 화면과 명령의 인자에 싣지 않는다. 그 명령의 표준 오류의
+# 글은 그대로 보인다.
+write_search_token() {
+  local replace=$1 token code=0 options=()
+  [[ -z $replace ]] || options=("$replace")
+  token=$(compose_current rag-engine exec -T server rag-engine create-reader-token "$TOKEN_NAME" \
+    ${options[@]+"${options[@]}"} </dev/null) || code=$?
+  if ((code != 0)); then
+    printf '%s\n' "문서 검색 서버에서 토큰을 만들지 못했습니다. agent-os/.env 는 그대로입니다." >&2
+    if ((code == 1)) && [[ -z $replace ]]; then
+      printf '%s\n' \
+        "같은 이름(${TOKEN_NAME})의 토큰이 이미 있어서라면 'bash manage.sh link-search --replace' 를 치십시오." >&2
+    else
+      printf '%s\n' "위의 글을 보고 고친 뒤 같은 명령을 다시 치십시오." >&2
+    fi
+    exit 1
+  fi
+  token=${token%$'\r'}
+  [[ $token =~ ^[A-Za-z0-9._~+/=-]+$ ]] || die \
+    "토큰을 만드는 명령이 토큰 한 줄이 아닌 글을 내어 agent-os/.env 에 적지 않았습니다." \
+    "토큰이 이미 만들어졌을 수 있으니 'bash manage.sh link-search --replace' 를 다시 치십시오."
+  env_set private "$HERE/agent-os/.env" "$TOKEN_VARIABLE" "Bearer $token" || die \
+    "agent-os/.env 에 토큰을 적지 못했습니다. 'ls -la \"${HERE}/agent-os\"' 로 .env 와 폴더의 주인과 권한을 고친 뒤" \
+    "'bash manage.sh link-search --replace' 를 치십시오."
+}
+
+cmd_link_search() {
+  local replace=$1 running=0 made=""
+
+  check_docker
+  require_env_files
+  ensure_join_network
+
+  service_running rag-engine server || running=$?
+  case $running in
+    0) ;;
+    1) die "문서 검색 서버가 떠 있지 않습니다. 'bash manage.sh up' 을 먼저 치십시오." ;;
+    *)
+      die "문서 검색 서버의 컨테이너를 읽지 못했습니다." \
+        "'$(compose_hint rag-engine config -q)' 로 까닭을 보고 고친 뒤 다시 치십시오."
+      ;;
+  esac
+  require_direct_search
+
+  if [[ -n $replace || -z $(env_get "$HERE/agent-os/.env" "$TOKEN_VARIABLE") ]]; then
+    write_search_token "$replace"
+    made=1
+  fi
+
+  sync_compose_file agent-os || die \
+    "agent-os/.env 의 COMPOSE_FILE 줄을 고치지 못했습니다. 파일의 주인과 권한을 고친 뒤 'bash manage.sh link-search' 를 다시 치십시오."
+  printf '%s\n' "== Agent OS 를 .env 에 맞추기 (agent-os/) =="
+  # serve 만 다시 만들면 worker 가 옛 토큰을 들고 남는다. .env 를 통째로 받는 둘을 함께 맞춘다.
+  compose_in agent-os up -d || die \
+    "Agent OS 를 띄우지 못했습니다. 위의 글을 보고 고친 뒤 'bash manage.sh link-search' 를 다시 치십시오."
+  printf '%s\n' \
+    "serve 를 다시 만들었으면 약 10초 동안은 프록시로 온 요청이 502 로 끝날 수 있습니다(agent-os/README.md 5절)."
+
+  check_search_token
+  case $SEARCH_ANSWER in
+    2[0-9][0-9])
+      if [[ -n $made ]]; then
+        printf '%s\n' "검색 토큰을 이었습니다. 문서 검색 서버가 받아들입니다."
+      else
+        printf '%s\n' "이미 이어져 있습니다. 문서 검색 서버가 받아들입니다."
+      fi
+      ;;
+    401)
+      die "문서 검색 서버가 토큰을 거부했습니다(401)." \
+        "'bash manage.sh link-search --replace' 를 치십시오."
+      ;;
+    *)
+      die "토큰이 받아들여지는지 확인하지 못했습니다. $(search_problem)" \
+        "고친 뒤 'bash manage.sh link-search' 를 다시 치십시오."
+      ;;
+  esac
+}
+
+# --- 상태 보기 ------------------------------------------------------------------------------
+
 cmd_status() {
-  local side env names failed=()
+  local side env names failed=() token_problem=""
   local -a attached=()
   local -A healthy=()
 
@@ -1346,7 +1938,7 @@ cmd_status() {
   printf '%s\n' "== COMPOSE_FILE 줄 =="
   for side in "${SIDES[@]}"; do
     env=$HERE/$side/.env
-    if [[ ! -r $env ]]; then
+    if [[ ! (-f $env && -r $env) ]]; then
       printf '  %-18s %s\n' "${side}/.env" "읽지 못했습니다"
     elif compose_file_line_is "$env" "COMPOSE_FILE=$(compose_file_value "$side")"; then
       printf '  %-18s %s\n' "${side}/.env" "맞습니다"
@@ -1355,6 +1947,9 @@ cmd_status() {
         "폴더의 모습과 어긋납니다. 'bash manage.sh up' 을 치면 맞춰집니다."
     fi
   done
+
+  printf '%s\n' "== 검색 토큰 =="
+  print_search_token || token_problem=1
 
   printf '%s\n' "== 결과 =="
   for side in "${SIDES[@]}"; do
@@ -1365,9 +1960,9 @@ cmd_status() {
       failed+=("$side")
     fi
   done
-  ((${#failed[@]} == 0)) && return 0
+  ((${#failed[@]} == 0)) && [[ -z $token_problem ]] && return 0
 
-  for side in "${failed[@]}"; do
+  for side in ${failed[@]+"${failed[@]}"}; do
     printf '%s\n' \
       "$(side_name "$side")에 문제가 있습니다. '$(compose_hint "$side" logs --tail 50)' 로 까닭을 보고(${side}/README.md 4절) 고친 뒤 'bash manage.sh up' 을 다시 치십시오."
   done
@@ -1477,9 +2072,10 @@ cmd_diag() {
   dir=$base/diag-$stamp
   [[ ! -e $dir ]] || dir=$dir-$$
   mkdir -- "$dir" || die "진단 폴더를 만들지 못했습니다: ${dir}" "그 자리의 권한을 보고 다시 치십시오."
-  # 상태 보기가 문제를 알리면 0 이 아닌 코드로 끝난다. 담는 일의 실패가 아니다.
-  "$BASH" "${BASH_SOURCE[0]}" status >"$dir/status.txt" 2>&1 </dev/null || true
-  if [[ -s $dir/status.txt ]]; then
+  # 상태 보기가 문제를 알리면 0 이 아닌 코드로 끝난다. 담는 일의 실패가 아니라서 버리고, 파일에
+  # 쓰는 cat 의 코드를 본다. 디스크가 도중에 차면 앞부분만 남아, 비었는지로는 가르지 못한다.
+  if { "$BASH" "${BASH_SOURCE[0]}" status 2>&1 </dev/null || true; } | cat >"$dir/status.txt" &&
+    [[ -s $dir/status.txt ]]; then
     rows+=("  상태 보기의 글  담았습니다")
   else
     rows+=("  상태 보기의 글  담지 못했습니다")
@@ -2083,6 +2679,11 @@ main() {
       else
         cmd_diag "$HERE"
       fi
+      ;;
+    link-search)
+      (($# == 1)) || [[ $# == 2 && $2 == --replace ]] ||
+        usage_error "link-search 는 --replace 만 받습니다."
+      cmd_link_search "${2-}"
       ;;
     offline)
       shift
