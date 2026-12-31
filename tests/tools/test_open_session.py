@@ -995,7 +995,8 @@ def test_패턴_호출은_제한_시간에_돌아오고_멈춘_호출을_센다(
 # 모르는 동작 이름은 아무것도 부르지 않고 `ok` 로 끝나므로, 이름마다 무엇을 불렀는지를 본다.
 _PATTERN_CALLS = r"""
 try { Add-Type -AssemblyName UIAutomationClient -ErrorAction Stop } catch { }
-foreach ($name in 'ExpandCollapsePattern', 'SelectionItemPattern', 'InvokePattern') {
+foreach ($name in 'ExpandCollapsePattern', 'SelectionItemPattern', 'InvokePattern',
+    'TogglePattern') {
     if (-not ("System.Windows.Automation.$name" -as [type])) {
         $body = "public class $name { public static object Pattern = null; }"
         Add-Type -TypeDefinition "namespace System.Windows.Automation { $body }"
@@ -1009,6 +1010,7 @@ public class OpenSessionCalledPattern {
     public void Collapse() { Owner.Called += "Collapse"; }
     public void Select() { Owner.Called += "Select"; }
     public void Invoke() { Owner.Called += "Invoke"; }
+    public void Toggle() { Owner.Called += "Toggle"; }
 }
 public class OpenSessionCalledElement {
     public string Called = "";
@@ -1023,7 +1025,7 @@ $element = New-Object OpenSessionCalledElement
 """
 
 
-@pytest.mark.parametrize("action", ["expand", "collapse", "select", "invoke"])
+@pytest.mark.parametrize("action", ["expand", "collapse", "select", "invoke", "toggle"])
 def test_동작_이름대로_요소의_함수를_부른다(action: str) -> None:
     completed = _call("Invoke-PatternTimed", _PATTERN_CALLS, {"action": action})
 
@@ -1913,7 +1915,7 @@ def test_보이는_폴더가_모두_Folder_와_같으면_보낸다(shown: list[s
         ),
         (["C:\\project\\agent2"], "'C:\\project\\agent2' 이고"),  # 앞부분만 같은 것은 다른 폴더다
         ([], "폴더 경로를 찾지 못했다"),  # 앱이 모양을 바꿨으면 확인하지 못한 채 보내지 않는다
-        # 마지막 토막이 같은 다른 폴더는 다른 폴더다. 환경 버튼의 이름(`agent`)만 보고 통과시키지
+        # 마지막 토막이 같은 다른 폴더는 다른 폴더다. 폴더 버튼의 이름(`agent`)만 보고 통과시키지
         # 않는다
         (["D:\\other\\agent"], "'D:\\other\\agent' 이고"),
         (["C:\\project\\agent\\agent"], "'C:\\project\\agent\\agent' 이고"),
@@ -1932,7 +1934,7 @@ def test_보이는_폴더가_Folder_가_아니면_보내지_않고_멈춘다(sho
 
 
 # 앱 7.37095.0 의 새 세션 화면은 입력창 묶음에 폴더의 전체 경로 Text 를 보이지 않는다(`환경: agent`
-# 버튼의 이름은 마지막 토막뿐이다). 전체 경로는 환경 메뉴의 `폴더` 하위 메뉴 항목(CheckBox)의
+# 버튼의 이름은 마지막 토막뿐이다). 전체 경로는 폴더 버튼 메뉴의 `폴더` 하위 메뉴 항목(CheckBox)의
 # 도움말에 있고, 그 화면의 폴더는 켜진(On) 항목이다
 # (.scratch/harness/probes/composer_folder_source.ps1, 2026-12-21, 손으로 돌렸다). harness 티켓
 # open-session-folder-read, 대기열 open-session-folder-path-not-read.
@@ -2105,7 +2107,7 @@ def test_폴더_항목은_꺼졌다고_읽힌_때만_꺼진_것으로_친다(sta
     assert convert in reader, "메뉴를 읽는 쪽이 이 변환을 쓰지 않는다"
 
 
-def test_보내기는_묶음에서_못_읽은_폴더를_환경_메뉴로_읽는_길을_부른다() -> None:
+def test_보내기는_묶음에서_못_읽은_폴더를_폴더_버튼_메뉴로_읽는_길을_부른다() -> None:
     text = _send_prompt_text()
 
     # 이 줄이 오류를 고친 줄이다. 묶음의 글만 읽는 옛 읽기로 되돌리면 새 화면에서 다시 읽지 못해
@@ -2118,12 +2120,12 @@ def test_보내기는_묶음에서_못_읽은_폴더를_환경_메뉴로_읽는_
 
 
 def test_접은_메뉴가_사라지지_않으면_읽은_값이_있어도_던지고_다시_펼치지_않는다() -> None:
-    menu = _function_text("Read-ShownFoldersFromMenu")
+    menu = _function_text("Use-FolderMenu")
 
     # 열린 폴더 메뉴가 남은 채 모델 고르기와 보내기(포커스+Enter)가 돌면 Enter 가 폴더 항목을 바꿀
     # 수 있다
     assert menu.index("finally") < menu.index("if (-not $closed) { throw")
-    assert menu.rindex("if (-not $closed) { throw") < menu.index("return @($paths)")
+    assert menu.rindex("if (-not $closed) { throw") < menu.index("return $result")
     # 읽다가 난 오류의 길(catch)과 성공한 뒤의 길 둘 다 확인한다. 같은 문구라
     # Send-Prompt 가 한 갈래로 잡는다
     assert menu.count("if (-not $closed) { throw") == 2
@@ -2134,7 +2136,7 @@ def test_접은_메뉴가_사라지지_않으면_읽은_값이_있어도_던지�
     assert re.search(r"-like '\*사라지지 않았다\*'\) \{ break \}", send)
 
 
-# 앱을 만지는 함수의 가짜(ADR 0030). 환경 버튼(부모)과 폴더 하위 메뉴가 열렸는지를 흉내 낸다.
+# 앱을 만지는 함수의 가짜(ADR 0030). 폴더 버튼(부모)과 폴더 하위 메뉴가 열렸는지를 흉내 낸다.
 # `sub` 는 하위 메뉴 펼치기의 답이고 `vanishes` 면 하위 메뉴가 읽힌 뒤 접기 없이 사라진다. 접기는
 # `stuck` 이면 불러도 닫히지 않고, `lingers` 면 하위 메뉴만 남고, `hangs` 면 제한 시간을 넘긴다.
 # 버튼의 상태는 `unread` 번 읽지 못하고, `redrawn` 이면 처음 찾은 버튼으로는 끝내 읽지 못하고,
@@ -2153,7 +2155,7 @@ function Get-ExpandState($el) {
 }
 function Test-Expanded($el) { try { (Get-ExpandState $el) -eq 'Expanded' } catch { $false } }
 function Start-Sleep { }
-function Find-ComposerButton($box, $prefix) { $script:found++; return "button$script:found" }
+function Find-ComposerFolderButton($box) { $script:found++; return "button$script:found" }
 function Read-FolderMenuItems($menu) { return @($given.items) }
 function Wait-For($probe, $what, $seconds) {
     $hit = & $probe
@@ -2185,7 +2187,7 @@ $read = try { @(Read-ShownFoldersFromMenu 'win' 'box') -join '|' } catch { $_.Ex
 """
 
 _READ_MENU_FUNCTIONS = (
-    "Read-ShownFoldersFromMenu,Close-ButtonMenu,Close-FolderMenu,Select-CheckedFolderPaths"
+    "Read-ShownFoldersFromMenu,Use-FolderMenu,Close-ButtonMenu,Select-CheckedFolderPaths"
 )
 
 
@@ -2209,11 +2211,11 @@ def test_폴더_메뉴는_읽은_뒤_접고_하위_메뉴를_펼치지_못해도
     "given",
     [
         {"stuck": True},
-        # 하위 메뉴를 펼치지 못했으면 하위 메뉴는 처음부터 없다. 부모 환경 버튼이 접혔는지도 본다
+        # 하위 메뉴를 펼치지 못했으면 하위 메뉴는 처음부터 없다. 부모 폴더 버튼이 접혔는지도 본다
         {"stuck": True, "sub": "expand-hung"},
-        # 환경 버튼은 접혔는데 하위 메뉴가 남았다
+        # 폴더 버튼은 접혔는데 하위 메뉴가 남았다
         {"lingers": True},
-        # 하위 메뉴만 사라지고 환경 메뉴는 열려 있는데, 버튼의 상태를 끝내 읽지 못한다
+        # 하위 메뉴만 사라지고 부모 메뉴는 열려 있는데, 버튼의 상태를 끝내 읽지 못한다
         {"vanishes": True, "unread": 99},
         # 접힌 것으로 읽히지 않았으면 펼침이 아니어도 닫힌 것이 아니다
         {"vanishes": True, "odd": True},
@@ -2230,7 +2232,7 @@ def test_메뉴가_닫힌_것을_확인하지_못하면_읽은_폴더가_있어�
 
 @pytest.mark.parametrize("given", [{"unread": 1}, {"redrawn": True}])
 def test_버튼의_상태를_뒤늦게_읽으면_그때_접고_읽은_폴더를_낸다(given: dict[str, object]) -> None:
-    # 하위 메뉴가 먼저 사라져, 읽지 못한 것을 접힌 것으로 치면 환경 메뉴가 열린 채 폴더를 낸다
+    # 하위 메뉴가 먼저 사라져, 읽지 못한 것을 접힌 것으로 치면 부모 메뉴가 열린 채 폴더를 낸다
     read = _read_menu(vanishes=True, **given)
 
     assert read == "열림=False 접기=1 C:\\project\\agent", f"뒤늦게 읽고도 접지 않았다: {read}"
@@ -2245,7 +2247,7 @@ def test_접기는_멈추거나_먹지_않아도_한_번만_부른다(given: dic
     assert "사라지지 않았다" in read
 
 
-def test_입력창_묶음에서_경로를_못_읽으면_환경_메뉴의_폴더_하위_메뉴로_읽는다() -> None:
+def test_입력창_묶음에서_경로를_못_읽으면_폴더_버튼_메뉴의_폴더_하위_메뉴로_읽는다() -> None:
     text = _function_text("Read-ShownFolders(")  # `Read-ShownFoldersFromMenu` 와 앞이 같다
 
     # 묶음의 Text 를 먼저 읽고(옛 앱), 비었을 때만 메뉴를 연다
@@ -2254,83 +2256,16 @@ def test_입력창_묶음에서_경로를_못_읽으면_환경_메뉴의_폴더_
 
 
 def test_메뉴로_읽는_길은_펼친_메뉴를_접고_항목은_켜진_상태와_도움말로_가른다() -> None:
-    text = _function_text("Read-ShownFoldersFromMenu")
+    text = _function_text("Use-FolderMenu")
 
     # 던지는 길에서도 접는다(펼친 메뉴가 남으면 다음 읽기와 보내기가 그 위에서 돈다)
-    assert text.index("finally") < text.index("$closed = Close-FolderMenu $win $box $button")
-    assert "Select-CheckedFolderPaths (Read-FolderMenuItems $menu)" in text
+    assert text.index("finally") < text.index("$closed = Close-ButtonMenu $button")
+    reader = _function_text("Read-ShownFoldersFromMenu")
+    assert "Select-CheckedFolderPaths (Read-FolderMenuItems $menu)" in reader
     assert "Unread" in _function_text("Read-FolderMenuItems")  # 읽지 못한 항목을 빼지 않고 표시한다
     items = _function_text("Read-FolderMenuItems")
     assert "TogglePattern" in items
     assert "HelpText" in items
-
-
-# 화면의 폴더가 -Folder 가 아니면 환경 버튼으로 -Folder 를 고른다(harness 티켓
-# open-session-selects-repo-folder, 대기열 378·387). 환경 메뉴의 항목은 폴더 경로가 아니라 환경
-# 이름의 라디오 버튼이다(`agent , 환경 편집, 오른쪽 화살표`, composer_env_menu.ps1, 2026-11-10).
-_ENV_NAME = """
-Get-FolderEnvName $given.folder
-"""
-
-
-@pytest.mark.parametrize(
-    ("folder", "name"),
-    [
-        ("C:\\project\\agent", "agent"),
-        ("c:/project/rag-engine/", "rag-engine"),  # 슬래시와 끝의 구분자
-        ("C:\\project\\agent\\.claude\\worktrees\\x", "x"),  # 마지막 토막만
-        ("C:\\", ""),  # 드라이브 문자만 남은 경로는 환경 이름이 없다
-        ("C:", ""),
-        ("", ""),
-    ],
-)
-def test_폴더_경로의_마지막_토막이_환경_이름이다(folder: str, name: str) -> None:
-    completed = _call("Get-FolderEnvName", _ENV_NAME, {"folder": folder})
-
-    assert completed.returncode == 0, completed.stderr
-    assert completed.stdout.strip() == name
-
-
-_ENV_ITEMS = """
-(Select-FolderEnvNames @($given.items) $given.env) -join '|'
-"""
-
-_MENU = [
-    "agent , 환경 편집, 오른쪽 화살표",
-    "rag-engine , 환경 편집, 오른쪽 화살표",
-    "Default , 환경 설정, 오른쪽 화살표",
-    "agent2 , 환경 편집, 오른쪽 화살표",
-    "새 환경",
-    "agent",  # 이름 뒤에 쉼표가 없는 글은 항목이 아니다
-]
-
-
-@pytest.mark.parametrize(
-    ("env", "picked"),
-    [
-        ("agent", "agent , 환경 편집, 오른쪽 화살표"),
-        ("AGENT", "agent , 환경 편집, 오른쪽 화살표"),  # 윈도 경로라 대소문자는 가리지 않는다
-        ("rag-engine", "rag-engine , 환경 편집, 오른쪽 화살표"),
-        ("agent2", "agent2 , 환경 편집, 오른쪽 화살표"),  # 앞부분만 같은 이름은 다른 환경이다
-        ("age", ""),
-        ("", ""),  # 이름이 없으면 아무것도 고르지 않는다
-    ],
-)
-def test_환경_메뉴에서_이름이_정확히_같은_환경의_항목만_고른다(env: str, picked: str) -> None:
-    completed = _call("Select-FolderEnvNames", _ENV_ITEMS, {"items": _MENU, "env": env})
-
-    assert completed.returncode == 0, completed.stderr
-    assert completed.stdout.strip() == picked
-
-
-def test_같은_이름의_항목이_둘이면_둘_다_돌려준다() -> None:
-    """둘 이상이면 고르는 쪽이 멈춘다. 어느 것이 -Folder 인지 가를 수 없다."""
-    items = ["agent , 환경 편집", "Agent , 환경 편집"]
-
-    completed = _call("Select-FolderEnvNames", _ENV_ITEMS, {"items": items, "env": "agent"})
-
-    assert completed.returncode == 0, completed.stderr
-    assert completed.stdout.strip().split("|") == items
 
 
 def _function_text(name: str) -> str:
@@ -2351,26 +2286,6 @@ def test_폴더를_고치는_길은_저장소_뿌리_검사_뒤_모델을_고르
     # 고쳤다고 치는 곳은 다시 읽은 폴더가 -Folder 와 같다고 확인한 반환 뒤뿐이다
     assert text.index("$mismatch = $null") > repair
     assert text.count("$mismatch = $null") == 1
-
-
-def test_환경을_고른_뒤에는_화면의_폴더를_다시_읽어_견준_뒤에만_돌려준다() -> None:
-    text = _function_text("Repair-ShownFolder")
-
-    assert text.index("Select-ComposerFolder $win $box $folder") < text.index(
-        "Read-ShownFolderTexts $again"
-    )
-    # 견줌의 결과를 뒤집지 않는다: 같다는 확인(null)일 때만 돌려준다
-    assert "$shown.Count -gt 0 -and -not (Get-FolderMismatch $shown $folder)" in text
-    assert text.index("Get-FolderMismatch") < text.index("return [pscustomobject]")
-
-
-def test_고친_뒤_다시_읽을_때는_묶음의_글만_읽고_환경_메뉴를_여닫지_않는다() -> None:
-    text = _function_text("Repair-ShownFolder")
-
-    # 매 회차(0.5초)마다 환경 메뉴를 여닫으면 고른 직후의 화면 위에서 메뉴가 계속 열렸다 닫힌다
-    assert "Read-ShownFolderTexts $again" in text
-    assert "Read-ShownFoldersFromMenu" not in text
-    assert "Read-ShownFolders $win" not in text
 
 
 def test_메뉴를_읽다_멈춘_호출이_남으면_되풀이하지_않고_까닭은_회차마다_비운다() -> None:
@@ -2397,40 +2312,314 @@ def test_읽는_사이_입력창이_바뀌어_멈출_때도_모델은_아직_고
     assert text.index("$pickNote =") < text.index(throw_line)
 
 
-def test_읽은_경로_가운데_Folder_가_이미_있으면_환경을_고르지_않고_멈춘다() -> None:
+def test_읽은_경로_가운데_Folder_가_이미_있으면_폴더를_고르지_않고_멈춘다() -> None:
     text = _send_prompt_text()
 
-    # 낯선 글이 함께 읽혀 불일치로 나왔을 때는 환경을 골라도 견줌이 같아지지 않아 앱의 마지막 폴더만
+    # 낯선 글이 함께 읽혀 불일치로 나왔을 때는 폴더를 골라도 견줌이 같아지지 않아 앱의 마지막 폴더만
     # 헛되이 바뀐다
     assert (
         "@($shown | Where-Object { -not (Get-FolderMismatch @($_) $Folder) }).Count -eq 0" in text
     )
 
 
-def test_골랐는데_폴더가_바뀌지_않으면_열린_채_남은_환경_메뉴를_접고_던진다() -> None:
-    text = _function_text("Repair-ShownFolder")
+def test_폴더를_고치지_못하고_멈출_때도_지시문을_견준다() -> None:
+    text = _send_prompt_text()
 
-    assert text.index("'collapse'") < text.index('throw "환경')
-    # 환경 버튼은 입력창 요소에서 위로 올라가며 찾는다(창이 아니다). 넘기는 값이 틀리면 catch 가
-    # 삼켜 접기가 조용히 빠진다
-    assert "Find-ComposerButton $lastBox '환경:'" in text
+    # 그 멈춤 문구를 본 사람이 폴더만 고르고 보내면 바뀐 글이 나간다
+    repair = text.index("= Repair-ShownFolder $win $box $needle $Folder")
+    stop = text.index("if ($mismatch -and $pick) { $mismatch += $pickNote }")
+    between = text[repair:stop]
+    compare = "if (-not (Test-PromptKept $kept (Get-EditValue $box) $needle)) { throw "
+    assert compare in between, "고치지 못하고 멈추는 길에서 지시문을 견주지 않는다"
 
 
-def test_환경_항목은_Folder_에서_뽑은_이름_하나일_때만_고른다() -> None:
-    text = _function_text("Select-ComposerFolder")
+# 화면의 폴더가 -Folder 가 아니면 폴더 버튼의 `폴더` 하위 메뉴에서 -Folder 를 고른다(harness 티켓
+# open-session-env-menu-and-button). 항목은 도움말이 전체 경로인 체크 상자다. 버튼 이름은
+# `환경: <이름>` 이거나 `폴더: <이름>` 이다(`폴더` 하위 메뉴에서 고른 뒤의 `폴더:` 는
+# .scratch/harness/probes/composer_folder_toggle.ps1, `환경` 하위 메뉴에서 고르면 `환경:` 인 것은
+# rag-engine 의 composer_folder_checkbox.ps1).
+_FOLDER_BUTTON_NAME = """
+"$(Test-FolderButtonName $given.name)"
+"""
 
-    assert "Get-FolderEnvName $folder" in text
-    assert "$items.Count -ne 1" in text
-    # 고르는 호출은 이름이 같은 항목 하나를 센 뒤에만 있다
-    assert text.index("$items.Count -ne 1") < text.index("'select'")
-    # 펼치기가 멈춤·오류로 돌아왔다고 던지는 줄도 접는 try 안이다(메뉴가 뒤늦게 열려도 던지기 전에
-    # 접는다)
-    assert (
-        text.index("try {")
-        < text.index("$opened -ne 'ok'")
-        < text.index("catch {")
-        < text.index("'collapse'")
+
+@pytest.mark.parametrize(
+    ("name", "known"),
+    [
+        ("환경: agent", True),
+        ("폴더: rag-engine", True),
+        ("실행 위치: 로컬", False),
+        ("모델: Opus 5.6 높음", False),
+        ("폴더 열기", False),
+        ("", False),
+    ],
+)
+def test_폴더_버튼은_환경이나_폴더로_시작하는_이름이다(name: str, *, known: bool) -> None:
+    completed = _call("Test-FolderButtonName", _FOLDER_BUTTON_NAME, {"name": name})
+
+    assert completed.returncode == 0, completed.stderr
+    assert completed.stdout.strip() == str(known), f"폴더 버튼의 이름을 잘못 갈랐다: {name}"
+
+
+# 창에는 분할 보기의 다른 패널(폴더 버튼 둘)과 새 세션의 입력창 묶음이 나란히 있다. `composer` 는 새
+# 세션 묶음에 든 버튼의 이름들이다. 묶음은 `모델:` 버튼이 처음 보이는 조상이다.
+_COMPOSER_TREE = (
+    _SIDEBAR
+    + """
+$box = [FakeElement]::new('Edit', '', @())
+$mine = @(foreach ($name in $given.composer) { [FakeElement]::new('Button', $name, @()) })
+$composer = [FakeElement]::new('Group', '', @(@($box) + $mine))
+$theirs = @('환경: agent', '환경: 로컬') | ForEach-Object { [FakeElement]::new('Button', $_, @()) }
+$panel = [FakeElement]::new('Group', '', @($theirs))
+$null = [FakeElement]::new('Window', '', @($panel, $composer))
+$said = try {
+    $button = Find-ComposerFolderButton $box
+    if ($button) { "버튼=$($button.Name)" } else { '버튼 없음' }
+} catch { $_.Exception.Message }
+$said
+"""
+)
+
+
+@pytest.mark.parametrize(
+    ("composer", "found"),
+    [
+        (["환경: agent", "모델: Opus 5.6 높음"], "버튼=환경: agent"),
+        (["폴더: rag-engine", "실행 위치: 로컬", "모델: Opus 5.6 높음"], "버튼=폴더: rag-engine"),
+        # 묶음에 폴더 버튼이 없으면 위로 올라가 다른 패널의 버튼을 잡지 않는다
+        (["모델: Opus 5.6 높음"], "버튼 없음"),
+        (["환경: agent", "폴더: agent", "모델: Opus 5.6 높음"], "폴더 버튼이 2개다"),
+    ],
+)
+def test_폴더_버튼은_새_세션의_입력창_묶음_안에서만_찾는다(composer: list[str], found: str) -> None:
+    completed = _call(
+        "Find-ComposerFolderButton,Test-FolderButtonName", _COMPOSER_TREE, {"composer": composer}
     )
+
+    assert completed.returncode == 0, completed.stderr
+    said = completed.stdout.strip()
+    assert found in said, f"폴더 버튼을 잘못 찾았다: {said}"
+
+
+# `폴더` 하위 메뉴의 체크 상자를 누르는 길의 가짜. 누르면 실제 앱은 메뉴를 스스로 닫는데, 닫히는
+# 동안에는 버튼이 아직 펼침으로 읽히고 그때 접기를 부르면 부모 메뉴가 다시 열려 남는다
+# (rag-engine composer_folder_checkbox.ps1, 2026-12-27). `keeps_open` 이면 앱이 닫지 않고,
+# `stuck` 이면 접어도 닫히지 않는다.
+_SELECT = r"""
+class FakeTypes { static [string] $MenuItem = 'item'; static [string] $Menu = 'menu' }
+$Types = [FakeTypes]
+$script:parentOpen = $script:menuOpen = $false
+$script:HungCalls = $script:collapses = $script:appClosing = 0
+$script:toggled = @()
+function Start-Sleep { }
+function Find-ComposerFolderButton($box) { 'button' }
+function Get-ExpandState($el) {
+    if ($script:appClosing -gt 0 -and (--$script:appClosing) -eq 0) {
+        $script:parentOpen = $script:menuOpen = $false
+    }
+    if ($script:parentOpen) { 'Expanded' } else { 'Collapsed' }
+}
+function Read-FolderMenuItems($menu) {
+    return @($given.items | ForEach-Object {
+            $enabled = [pscustomobject]@{ IsEnabled = -not $_.Disabled }
+            $element = [pscustomobject]@{ Path = $_.Help; Current = $enabled }
+            [pscustomobject]@{
+                Help = $_.Help; Checked = $_.Checked; Unread = $_.Unread; Element = $element
+            }
+        })
+}
+function Wait-For($probe, $what, $seconds) {
+    $hit = & $probe
+    if ($hit) { return $hit }
+    throw "$what 없음"
+}
+function Find-FolderByName($win, $type, $name) {
+    if ($type -eq 'item' -and $script:parentOpen) { return 'item' }
+    if ($type -eq 'menu' -and $script:menuOpen) { return 'menu' }
+}
+function Invoke-PatternTimed($el, $action) {
+    if ($action -eq 'toggle') {
+        $script:toggled += $el.Path
+        if (-not $given.keeps_open) { $script:appClosing = 2 }
+        return 'ok'
+    }
+    if ($action -eq 'collapse') {
+        $script:collapses++
+        if ($script:appClosing -gt 0) {
+            $script:appClosing = 0
+            $script:menuOpen = $false
+            return 'ok'
+        }
+        if (-not $given.stuck) { $script:parentOpen = $script:menuOpen = $false }
+        return 'ok'
+    }
+    if ($el -ne 'item') { $script:parentOpen = $true; return 'ok' }
+    $script:menuOpen = $true
+    return 'ok'
+}
+$said = try { Select-ComposerFolder 'win' 'box' 'C:\project\agent'; '골랐다' }
+catch { $_.Exception.Message }
+"열림=$($script:parentOpen) 누름=$($script:toggled -join '|') 접기=$($script:collapses) $said"
+"""
+
+_SELECT_FUNCTIONS = "Select-ComposerFolder,Use-FolderMenu,Close-ButtonMenu,Get-FolderMismatch"
+
+_WANT = "C:\\project\\agent"
+
+
+def _folder(path: str, *, checked: bool = False, **more: bool) -> dict[str, object]:
+    return {"Help": path, "Checked": checked, **more}
+
+
+_OTHER_ON = _folder("C:\\project\\rag-engine", checked=True)
+
+
+def _select(items: list[dict[str, object]], **given: bool) -> str:
+    completed = _call(_SELECT_FUNCTIONS, _SELECT, {"items": items, **given})
+
+    assert completed.returncode == 0, completed.stderr
+    return completed.stdout.strip()
+
+
+@pytest.mark.parametrize(
+    ("items", "pressed"),
+    [
+        ([_OTHER_ON, _folder(_WANT)], _WANT),
+        # 마지막 토막만 같은 폴더는 누르지 않는다
+        ([_OTHER_ON, _folder("D:\\other\\agent"), _folder(_WANT)], _WANT),
+        # 대소문자와 끝의 구분자는 같은 폴더다
+        ([_OTHER_ON, _folder("c:\\Project\\Agent\\")], "c:\\Project\\Agent\\"),
+    ],
+)
+def test_폴더를_고를_때_전체_경로가_같은_항목만_누른다(
+    items: list[dict[str, object]], pressed: str
+) -> None:
+    said = _select(items)
+
+    assert said == f"열림=False 누름={pressed} 접기=0 골랐다", f"고른 것이 다르다: {said}"
+
+
+@pytest.mark.parametrize(
+    ("items", "cause"),
+    [
+        ([_OTHER_ON, _folder("D:\\other\\agent")], "0개다"),
+        ([_OTHER_ON, _folder(_WANT), _folder(_WANT)], "2개다"),
+        # 이미 켜진 항목은 누르면 꺼질 수 있어 누르지 않는다
+        ([_folder(_WANT, checked=True)], "이미 켜져 있다"),
+        ([_OTHER_ON, _folder(_WANT, Unread=True)], "상태를 읽지 못해"),
+        ([_OTHER_ON, _folder(_WANT, Disabled=True)], "비활성이다"),
+    ],
+)
+def test_폴더를_확실히_고를_수_없으면_누르지_않고_멈춘다(
+    items: list[dict[str, object]], cause: str
+) -> None:
+    said = _select(items)
+
+    assert said.startswith("열림=False 누름= "), f"눌렀거나 메뉴를 연 채로 남겼다: {said}"
+    assert cause in said
+    # 누르지 않았으면 앱의 마지막 폴더는 그대로다
+    assert "앱의 마지막 폴더" not in said
+
+
+def test_폴더를_누른_뒤_앱이_메뉴를_열어_두면_접는다() -> None:
+    said = _select([_folder(_WANT)], keeps_open=True)
+
+    assert said == f"열림=False 누름={_WANT} 접기=1 골랐다", said
+
+
+def test_폴더를_누른_뒤에_난_오류는_마지막_폴더가_바뀌었을_수_있다고_알린다() -> None:
+    said = _select([_folder(_WANT)], keeps_open=True, stuck=True)
+
+    assert f"누름={_WANT} " in said
+    assert "사라지지 않았다" in said
+    missing = f"바뀌었을 수 있다는 말이 없다: {said}"
+    needle = "앱의 마지막 폴더는 이미 바뀌었을 수 있다"
+    assert needle in said, missing
+
+
+_REPAIR = r"""
+$script:HungCalls = $script:reads = 0
+function Start-Sleep { }
+function Select-ComposerFolder($win, $box, $folder) {
+    $script:selected = $folder
+    if ($given.hung_select) { $script:HungCalls++ }
+}
+function Find-PromptBox { if ($given.two_boxes) { throw '입력창이 2개다.' }; return 'box' }
+function Read-ShownFoldersFromMenu {
+    $script:reads++
+    if ($given.hung_read) { $script:HungCalls++ }
+    if ($given.fails) { throw '메뉴를 읽지 못했다' }
+    return @($given.shown)
+}
+$said = try {
+    $fixed = Repair-ShownFolder 'win' 'box' 'needle' 'C:\project\agent'
+    "고쳤다 $($fixed.Shown -join '|')"
+} catch { $_.Exception.Message }
+"고른=$($script:selected) 읽기=$($script:reads) $said"
+"""
+
+
+def _repair(**given: object) -> str:
+    completed = _call("Repair-ShownFolder,Get-FolderMismatch", _REPAIR, given)
+
+    assert completed.returncode == 0, completed.stderr
+    return completed.stdout.strip()
+
+
+def test_폴더를_고른_뒤_켜진_폴더가_그것_하나면_고쳤다고_한다() -> None:
+    assert _repair(shown=[_WANT]) == f"고른={_WANT} 읽기=1 고쳤다 {_WANT}"
+
+
+def test_고르다가_멈춘_호출이_남으면_메뉴를_다시_펼치지_않는다() -> None:
+    # 남은 호출 위에 또 부르면 같은 곳에서 또 멈춘다
+    said = _repair(shown=[_WANT], hung_select=True)
+
+    assert f"고른={_WANT} 읽기=0 " in said, f"멈춘 호출 위에 메뉴를 다시 펼쳤다: {said}"
+    assert "앱의 마지막 폴더는 이미 바뀌었을 수 있다" in said
+
+
+def test_접기가_멈췄어도_옳게_읽은_폴더는_고쳤다고_한다() -> None:
+    said = _repair(shown=[_WANT], hung_read=True)
+
+    assert said == f"고른={_WANT} 읽기=1 고쳤다 {_WANT}", f"옳게 읽고도 버렸다: {said}"
+
+
+def test_멈춘_호출이_있으면_폴더를_고치러_가지_않고_까닭을_알린다() -> None:
+    text = _send_prompt_text()
+
+    repair = text.index("= Repair-ShownFolder $win $box $needle $Folder")
+    condition = text[text.index("$mismatch = Get-FolderMismatch $shown $Folder") : repair]
+    assert "$script:HungCalls -eq 0" in condition, "멈춘 호출이 있어도 메뉴를 다시 펼친다"
+    assert "멈춘 접근성 호출이 있어" in condition
+
+
+def test_폴더를_고르는_사이_지시문이_바뀌면_확인_전에는_보내지_말라고_끝맺는다() -> None:
+    text = _send_prompt_text()
+
+    # 앞에 붙는 폴더 안내가 "맞춘 뒤 보낸다" 로 끝나므로 마지막 말로 막는다
+    throw_line = next(line for line in text.splitlines() if "폴더를 고르는 사이" in line)
+    needle = "입력창의 글을 확인하기 전에는 보내지 않는다."
+    assert throw_line.rstrip().endswith(needle + '" }'), "확인 전에는 보내지 말라는 말이 없다"
+
+
+@pytest.mark.parametrize(
+    ("given", "cause"),
+    [
+        # 앱이 바꾸지 않고 더하면 둘이 켜진다
+        ({"shown": [_WANT, "C:\\project\\rag-engine"]}, "C:\\project\\rag-engine"),
+        ({"shown": ["C:\\project\\rag-engine"]}, "C:\\project\\rag-engine"),
+        ({"shown": [], "fails": True}, "메뉴를 읽지 못했다"),
+        ({"shown": [_WANT], "two_boxes": True}, "입력창이 2개다"),
+    ],
+)
+def test_켜진_폴더가_그것_하나로_읽히지_않으면_고쳤다고_하지_않는다(
+    given: dict[str, object], cause: str
+) -> None:
+    said = _repair(**given)
+
+    assert "고쳤다" not in said, said
+    assert cause in said
+    assert "앱의 마지막 폴더" in said
 
 
 # 기계 전체의 열기 잠금(대기열 360, harness 티켓 014). 잠금을 쥔 쪽은 따로 띄운 pwsh 다. 같은
