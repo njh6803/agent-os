@@ -77,6 +77,25 @@ function isHandover(held: Owner, next: Identity): boolean {
   );
 }
 
+/**
+ * 비우는 대화의 걸린 질문을 새 대화로 보내는 사람인가(step-up-login 명세 "넘겨받지 못하면 걸린 질문을 새 대화로 보낸다"). 같은
+ * 발급자의 다른 사람이고 로그인 확인 표시가 있으며 든 대화가 로그인하기 전의 것일 때다. 로그인한 사람의 대화면 앞사람의 질문이
+ * 뒷사람의 이름으로 나간다. 넘겨받을 수 있는 사람(`meet` 이 `takes-over`)은 비우지 않으므로 부르는 쪽이 먼저 `meet` 을 본다.
+ */
+export function carriesPending(held: Owner, next: Identity): boolean {
+  return (
+    !held.verified &&
+    !sameBundle(held.bundle, next.bundle) &&
+    held.bundle.iss === next.bundle.iss &&
+    next.loginVerified
+  );
+}
+
+/** 비우는 대화의 걸린 질문에 답할 수 없는 로그인한 사람인가. 다른 사람이고 로그인 확인 표시가 빠졌다. */
+export function lacksLoginMark(held: Owner, next: Identity): boolean {
+  return !sameBundle(held.bundle, next.bundle) && next.signedIn && !next.loginVerified;
+}
+
 /** 앞의 대화를 남기는지, 비우는지, 로그인한 사람의 것으로 넘겨받는지. */
 export type ConversationChange = "keeps" | "empties" | "takes-over";
 
