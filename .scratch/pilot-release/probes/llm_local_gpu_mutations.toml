@@ -1,0 +1,127 @@
+# pilot-release 01이 tools/llm_local.py 와 tools/llm_local_server/main.tf 에 더한 동작(GPU 고정, 켜 두는
+# 시간, SIGTERM, 서버 옵션의 셸 따옴표)을 하나씩 깨서 그것을 지키는 시험이 빨강이 되는지 잰다.
+# 형식은 tools/mutate.py 의 독스트링.
+# 사용: PYTHONUTF8=1 uv run python tools/mutate.py .scratch/pilot-release/probes/llm_local_gpu_mutations.toml
+
+[[mutation]]
+name = "GPU를 고정해도 다른 후보를 함께 띄운다"
+tests = ["tests/tools/test_llm_local.py", "-k", "고정한_GPU를_띄우지_못하면"]
+expect = "red"
+expect_output = ['''"reason": "시험이 끝났다"''']
+
+[[mutation.edit]]
+file = "tools/llm_local.py"
+old = '''    if pinned is not None:
+        return (Candidate("pods", pinned, len(MODELS)),)'''
+new = '''    if False:
+        return (Candidate("pods", pinned, len(MODELS)),)'''
+
+[[mutation]]
+name = "48GB GPU도 고정한다"
+tests = ["tests/tools/test_llm_local.py", "-k", "받지_않는_값"]
+expect = "red"
+expect_output = ["띄운다: pods / A40 x 2"]
+
+[[mutation.edit]]
+file = "tools/llm_local.py"
+old = '''    if found.memory_gb != PINNABLE_MEMORY_GB:'''
+new = '''    if False:'''
+
+[[mutation]]
+name = "시간의 범위를 보지 않는다"
+tests = ["tests/tools/test_llm_local.py", "-k", "받지_않는_값"]
+expect = "red"
+expect_output = ["타이머가 1441분 뒤 파드를 지운다"]
+
+[[mutation.edit]]
+file = "tools/llm_local.py"
+old = '''    if not TIMER_MINUTES <= minutes <= MAX_TIMER_MINUTES:'''
+new = '''    if False:'''
+
+[[mutation]]
+name = "인자 오류가 argparse 의 2로 샌다"
+tests = ["tests/tools/test_llm_local.py", "-k", "받지_않는_값"]
+expect = "red"
+expect_output = ["SystemExit: 2"]
+
+[[mutation.edit]]
+file = "tools/llm_local.py"
+old = '''        raise ArgumentProblem(f"{self.prog}: {message}")'''
+new = '''        super().error(message)'''
+
+[[mutation]]
+name = "90분보다 오래 켤 때 열린 경로를 알리지 않는다"
+tests = ["tests/tools/test_llm_local.py", "-k", "시간을_주면"]
+expect = "red"
+expect_output = ["AssertionError: 90분보다 오래 켤 때 열린 경로를 알리지 않는다"]
+
+[[mutation.edit]]
+file = "tools/llm_local.py"
+old = '''    if minutes > TIMER_MINUTES:'''
+new = '''    if False:'''
+
+[[mutation]]
+name = "끊길 시각을 자식에게 주지 않는다"
+tests = ["tests/tools/test_llm_local.py", "-k", "시간을_주면"]
+expect = "red"
+expect_output = ["KeyError: 'AGENT_OS_LLM_LOCAL_DEADLINE'"]
+
+[[mutation.edit]]
+file = "tools/llm_local.py"
+old = '''    env[DEADLINE_ENV] = str(int(wall_clock()) + timeout)'''
+new = '''    env.pop(DEADLINE_ENV, None)'''
+
+[[mutation]]
+name = "SIGTERM 을 받지 않는다"
+tests = ["tests/tools/test_llm_local.py", "-k", "끝내라는_신호를_받으면"]
+expect = "red"
+expect_output = ['''"reason": "시험이 끝났다"''']
+
+[[mutation.edit]]
+file = "tools/llm_local.py"
+old = '''        previous = signal.signal(signal.SIGTERM, _raise_interrupt)'''
+new = '''        previous = signal.getsignal(signal.SIGTERM)'''
+
+[[mutation]]
+name = "지우는 동안의 SIGTERM 이 지우기를 끊는다"
+tests = ["tests/tools/test_llm_local.py", "-k", "지우는_동안_온_끝내라는_신호"]
+expect = "red"
+expect_output = ["띄우기 전에 끊겼다. 아무것도 띄우지 않았다."]
+
+[[mutation.edit]]
+file = "tools/llm_local.py"
+old = '''        previous_term = signal.signal(signal.SIGTERM, signal.SIG_IGN)'''
+new = '''        previous_term = signal.getsignal(signal.SIGTERM)'''
+
+[[mutation]]
+name = "서버 옵션에 셸 따옴표를 씌우지 않는다"
+tests = ["tests/tools/test_llm_local_state.py", "-k", "셸이_다시_갈라도"]
+expect = "red"
+expect_output = ['''At index 9 diff: '{image:' !=''']
+
+[[mutation.edit]]
+file = "tools/llm_local.py"
+old = '''    return [shlex.quote(word) for word in words]'''
+new = '''    return list(words)'''
+
+[[mutation]]
+name = "파이썬의 서버 명령에서 혼자 쓰는 서버의 옵션을 뺀다"
+tests = ["tests/tools/test_llm_local_rounds.py", "-k", "혼자_쓰는_서버에만"]
+expect = "red"
+expect_output = ['''At index 0 diff: None != '0.90''']
+
+[[mutation.edit]]
+file = "tools/llm_local.py"
+old = '''            words.extend(shell_words(model.solo_args))'''
+new = '''            pass'''
+
+[[mutation]]
+name = "Terraform 의 서버 명령에서 혼자 쓰는 서버의 옵션을 뺀다"
+tests = ["tests/tools/test_llm_local_state.py", "-k", "변수로_넘어가고"]
+expect = "red"
+expect_output = ["AssertionError: main.tf 가 혼자 쓰는 서버의 옵션을 싣지 않는다"]
+
+[[mutation.edit]]
+file = "tools/llm_local_server/main.tf"
+old = '''join(" ", m.solo_args),'''
+new = '''"",'''

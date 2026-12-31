@@ -43,10 +43,10 @@ expect_output = ["At index 0 diff: ('run', '--rm', '--network'"]
 [[mutation.edit]]
 file = "deploy/reference/manage.sh"
 old = '''
-docker run --rm --log-driver none --network none --entrypoint openssl "$IMAGE" \
+docker run --rm --log-driver none --network none --entrypoint openssl "$TOOL_IMAGE" \
 '''
 new = '''
-docker run --rm --network none --entrypoint openssl "$IMAGE" \
+docker run --rm --network none --entrypoint openssl "$TOOL_IMAGE" \
 '''
 
 [[mutation]]

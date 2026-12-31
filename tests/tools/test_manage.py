@@ -436,7 +436,7 @@ def test_쓰임새에는_지금_되는_하위_명령만_있다(bundle: Bundle) -
         if line.startswith("  ") and not line.startswith("   ")
     }
 
-    assert listed == {"setup", "up", "down", "status", "help"}
+    assert listed == {"setup", "up", "down", "status", "offline", "help"}
 
 
 @pytest.mark.parametrize(
