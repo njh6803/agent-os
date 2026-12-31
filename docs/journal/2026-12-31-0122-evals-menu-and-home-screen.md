@@ -46,3 +46,15 @@
 - 관리 화면 사진 비교: 274 통과. 새 정답은 `organisms-evaluationhome--*`와, 탐색에 "평가"가 생겨 바뀐 `templates-adminframe--*`다. 패키지 사진은 아이콘 목록 여섯 장이 바뀌었고, 위젯과 위젯 관리 화면은 바뀌지 않았다.
 - 변이 `.scratch/answer-eval/probes/evals_home_mutations.toml`: 여덟 개 모두 의도한 시험이 빨개졌다(리뷰 반영 전).
 - 카나리아(claude 2.1.358, 클라우드 컨테이너, `9e51da4` 위의 작업 트리): `web_admin_plugins_read`, `web_admin_periodic_read`, 새로 쓴 `web_admin_permissions` 모두 통과 4.
+
+## 인계 (`커밋 뒤`, 2026-12-31)
+
+세션 컨텍스트가 인계 문턱을 넘어 새 세션에 넘긴다. 이 세션의 제목은 `feature/16-evals-menu-and-home-screen`이었다. 사용자가 답하지 않은 질문은 없다. **병합은 사용자에게 먼저 묻는다.**
+
+남은 단계:
+
+1. 커밋한 판에서 변이 표 `.scratch/answer-eval/probes/evals_home_mutations.toml`의 전체를 다시 돌린다. 앞의 실행 뒤에 셀프 리뷰를 반영해 시험을 고쳤다.
+2. 티켓 16의 수용 기준을 확인해 체크하고 `Status: done`으로 바꾼 뒤 `uv run python tools/plan_table.py`를 돌려 `.scratch/plan.md`와 함께 다음 커밋에 싣는다. 끝의 검증 항목에는 `e2e-stack`을 고치지 않아 다른 e2e는 치지 않았다고 적는다. answer-eval에 열린 티켓이 남아 `**끝:**` 줄은 적지 않는다.
+3. 일지의 "다음"과 회고, 푸시, dev로 가는 PR, 봇 회차. PR 본문에는 바뀐 사진, `complete`를 더하지 않은 것, 디자인 시스템 아티팩트에 아이콘을 아직 올리지 않은 것을 적는다.
+4. 병합 전에 사용자에게 묻는다.
+5. 끝나거나 막히면 이 일을 연 세션 `session_01HXNnb4JxVWNTa2QYcPeaBz`에 짧은 메시지 하나를 보낸다. 사용자에게는 그린 화면의 "평가 세트 생성" 단추를 맡은 티켓이 없다는 것과, worker를 끌 때의 오류 로그(작업 제안 카드를 띄우지 못했다)를 알린다.
