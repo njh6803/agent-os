@@ -151,7 +151,7 @@ PR #867(base `dev`)을 연 직후 세션 컨텍스트가 문턱을 넘어 넘긴
 
 | 후보 | 판정 | 근거 | 간 자리 |
 |---|---|---|---|
-| 클라우드에서 `gh pr checks`가 HTTP 403으로 막혀 `gh api` 명령을 새로 지었다(명령의 출력) | 승인(회차) | 열린 항목이 이미 처방한 사건이다 | 대기열 `skills-call-gh-pr-blocked-in-cloud` 18회차 |
+| 클라우드에서 `gh pr checks`가 HTTP 403으로 막혀 `gh api` 명령을 새로 지었다(명령의 출력) | 승인(회차) | 열린 항목이 이미 처방한 사건이다 | 대기열 `skills-call-gh-pr-blocked-in-cloud` 19회차 |
 | 단독 배포 e2e의 첫 실행이 이미지 안의 `uv sync`에서 인증서 오류로 실패했다(위 "검사" 절) | 승인(회차) | 열린 항목이 이미 처방한 사건이다 | 대기열 `standalone-e2e-cloud-build-needs-proxy-ca` 9회차 |
 | 셀프 리뷰를 반영하며 새로 쓴 "표에 없는 것은 시험만 있다"는 닫힌 문장이 틀려 PR 직전 리뷰가 반례를 냈다(위 "PR 직전 리뷰" 절) | 승인(회차) | 열린 항목이 이미 처방한 꼴이다 | 대기열 `review-fix-writes-new-closed-claim` 4회차 |
 | 클론에 `origin/HEAD`가 없어 `/security-review` 앞에 손으로 세웠다(위 "PR 직전 리뷰" 절) | 기각 | 시작 훅이 이미 고쳤고(#861) 두 항목은 닫혀 있다 | 일지에만 |
