@@ -1,0 +1,42 @@
+# root(uid 0)에서도 지나게 고친 권한 시험 셋(harness cloud-session-runs-precommit)이 지키던 코드를
+# 여전히 지키는지 하나씩 깨 본다. 백업 시험은 테스트 컨테이너가 떠 있어야 돈다.
+#   PYTHONUTF8=1 uv run python tools/mutate.py .scratch/harness/probes/root_permission_tests_mutations.toml
+
+[[mutation]]
+name = "복원이 폴더를 지우지 못한 것을 삼킨다"
+tests = ["tests/test_backup_restore_command.py"]
+expect = "red"
+expect_output = ["지우지 못했는데 복원의 종료 코드가 0 이다"]
+[[mutation.edit]]
+file = "src/agent_os/adapters/backups.py"
+old = '''            shutil.rmtree(path)
+        else:
+            path.unlink()'''
+new = '''            try:
+                shutil.rmtree(path)
+            except OSError:
+                pass
+        else:
+            path.unlink()'''
+
+[[mutation]]
+name = "출력 자리에 쓸 수 있는지 보지 않는다"
+tests = ["tests/tools/test_rerun_select.py"]
+expect = "red"
+expect_output = ["출력 자리가 막혔는데 종료 코드가 0 이다"]
+[[mutation.edit]]
+file = "tools/rerun_select.py"
+old = '''        if path.exists() and not os.access(path, os.W_OK):'''
+new = '''        if False and path.exists() and not os.access(path, os.W_OK):'''
+
+[[mutation]]
+name = "고쳐 쓰지 못한 것을 성공으로 본다"
+tests = ["tests/tools/test_rewrap_comments.py"]
+expect = "red"
+expect_output = ["쓰지 못한 파일이 있는데 종료 코드가 0 이다"]
+[[mutation.edit]]
+file = "tools/rewrap_comments.py"
+old = '''        except OSError as error:
+            return _fail(argument, f"고쳐 쓰지 못했다({error})")'''
+new = '''        except OSError:
+            pass'''

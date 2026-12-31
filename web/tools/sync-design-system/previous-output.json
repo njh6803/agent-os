@@ -2,6 +2,7 @@
   "project/README.md",
   "project/_ds_bundle.css",
   "project/_ds_bundle.js",
+  "project/api/tokens.md",
   "project/components/AccountStatusBadge/README.md",
   "project/components/AccountStatusBadge/preview.html",
   "project/components/Alert/README.md",
@@ -804,5 +805,6 @@
   "project/guidelines/index.md",
   "project/guidelines/web-design.md",
   "project/styles.css",
+  "project/tokens.css",
   "project/tokens.json"
 ]

@@ -87,9 +87,10 @@ class DifferentPrincipal(PluginError):
     """요청이 가리킨 실행이 있지만 요청한 주체의 것이 아니다(ADR 0022·0023). 메시지가 실행을 든다.
 
     던지는 자리는 둘이다. 이어 가기(`run(previous_run=)`)에서 이어 가는 쪽의 주체가 앞 실행의
-    `run_started` 주체와 다른 것과, 자기 실행 읽기(`read_own_run`, 재개의 첫 걸음이고 구독도
-    부른다)에서 결정하거나 구독하는 쪽의 주체가 그 실행의 `run_started` 주체와 다른 것이다(ADR 0009
-    의 2026-10-03 이력). 손상된 트레이스의 주체는 믿을 수 없으므로 그 실행을 읽다 만난
+    `run_started` 주체와 다르고 그 대화를 넘겨받을 수도 없는 것(ADR 0060)과, 자기 실행
+    읽기(`read_own_run`, 재개의 첫 걸음이고 구독도 부른다)에서 결정하거나 구독하는 쪽의 주체가 그
+    실행의 `run_started` 주체와 다른 것이다(ADR 0009 의 2026-10-03 이력). 손상된 트레이스의 주체는
+    믿을 수 없으므로 그 실행을 읽다 만난
     손상(`TraceDamagedBeforePrincipal`)이 이것보다 먼저다. 이어 가기에서 앞 실행 자신의 기록 규칙은
     이것과 끝나지 않음 뒤라 기반 타입이다. 이것은 끝나지 않음(`NotContinuable`)과 재개
     불가(`NotResumable`)보다 먼저다 — 최종 사용자 경로가 남의 실행을 없는 실행처럼 숨기려면 남의
@@ -248,9 +249,10 @@ class RunRecord:
 class ConversationLine:
     """대화 목록의 한 줄. 이어 가기로 이어진 실행들 가운데 갈라진 끝 하나를 대표한다.
 
-    `last_run`·`status`·`agent`·`last_started_at`·`last_at` 은 끝 실행의 것이고 `first_request`·
-    `requesting_account`·`principal` 은 끝에서 거슬러 올라 닿은 첫 실행의 것이다. `run_count` 는
-    그 사이에 읽은 실행의 수이고 `complete` 는 첫 실행이 대화의 처음(앞 실행이 없는 실행)인지다.
+    `last_run`·`status`·`agent`·`principal`·`last_started_at`·`last_at` 은 끝 실행의 것이고
+    `first_request`·`requesting_account` 는 끝에서 거슬러 올라 닿은 첫 실행의 것이다. `principal` 이
+    마지막 실행의 것이라 넘겨받은 대화의 줄은 로그인한 사람의 것이다(ADR 0060). `run_count` 는 그
+    사이에 읽은 실행의 수이고 `complete` 는 첫 실행이 대화의 처음(앞 실행이 없는 실행)인지다.
     목록은 표시하는 자리라 이어 가기의 판정(주체, 끝남)을 다시 하지 않는다.
     """
 
@@ -331,7 +333,8 @@ class Rule:
 
 @dataclass(frozen=True)
 class RuleSet:
-    """표 하나의 규칙 줄들. 목록 종류가 셋이다(`deny`·`ask`·`allow`). 한 열은 집합이다.
+    """표 하나의 규칙 줄들. 목록 종류가 넷이다(`deny`·`require_login`·`ask`·`allow`). 한 열은
+    집합이다.
 
     같은 줄이 둘이거나 서로 겹쳐도 효과가 같거나 포함 관계라 해석이 갈리지 않으므로 거부하지 않고
     집합이 합친다.
@@ -340,6 +343,7 @@ class RuleSet:
     deny: frozenset[Rule] = frozenset()
     ask: frozenset[Rule] = frozenset()
     allow: frozenset[Rule] = frozenset()
+    require_login: frozenset[Rule] = frozenset()
 
 
 @dataclass(frozen=True)

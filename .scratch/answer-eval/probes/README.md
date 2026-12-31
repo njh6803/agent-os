@@ -8,6 +8,7 @@
 | `restore_marks_interrupted.py` | 백업에 "도는 중"과 "기다리는 중"으로 든 평가가 복원 뒤 어떤 상태로 돌아오는지, 복원 명령이 자기 SQL의 끝에 갱신문을 덧붙이면 같은 트랜잭션 안에서 "중단됨"으로 바뀌는지, 그 갱신문이 실패하거나 표가 없는 옛 백업이면 어떻게 되는지 | 명세 "복원한 뒤의 평가" | 먼저 `docker compose -f compose.test.yaml up -d --wait`. 그다음 `uv run python .scratch/answer-eval/probes/restore_marks_interrupted.py`(22초쯤) | 윈도 10, 테스트 컨테이너의 PostgreSQL 18, 저장소의 복원 코드 그대로(`LocalBackups.restore_database`). 2026-12-23, 측정 6, 측정 아님 0 |
 | `answer_and_judge.py`(가짜 검색 서버 `public_docs_server.py`) | 기본 에이전트가 실제 모델로 낸 답에서, 평가 세트의 읽는 법(칸 이름과 출처 줄 모양)만으로 검색 결과와 출처 줄을 바르게 읽는지. worker가 할 일처럼 core의 `run()`과 `resume()`을 불러, 승인을 묻는 도구에서 멈춘 실행을 허가와 거부로 이어 돌리면 답까지 가는지. 판정 모델을 모델 소스로 한 번 불러 받은 글을 JSON으로 읽는 길과, 라이브러리의 구조화된 출력이 새 모델에서 되는지 | 명세 "검색 결과와 출처 줄 읽기", "미리 승인", "판정 모델을 부르는 법" | 두 번에 나눠 돌린다. 먼저 `uv run --env-file <.env 경로> python .scratch/answer-eval/probes/answer_and_judge.py --out <빈 폴더>`. 그다음 그 폴더의 `answers.json`에서 답을 읽어 보고, 같은 명령에 `--stages judge,others,correct_only --read <맞은 질문 번호>`를 더해 다시 돌린다(고르는 법은 독스트링). 워크트리에서 쓰는 `.env` 경로는 `docs/constitution/operations.md`의 LLM 테스트. 실제 모델을 부른다(모두 돌리면 5달러 안팎, 어림) | 윈도 10, anthropic 1.7.0, langchain-anthropic 1.7.2, langchain-core 1.6.3, mcp 2.3.0. 2026-12-23, 단계별로 돌려 `answers` 측정 134, `pauses` 4, `judge` 168(판정 모델마다 42), `others` 10, `correct_only` 42, `structured` 10, 측정 아님은 모두 0 |
 | `set_file_size.py` | 공개 문서 질문 155개를 한 줄에 항목 하나인 파일로 바꾼 크기, 그 글을 관리 API의 JSON 본문에 실은 크기, 글자 다섯 가지가 JSON 글로 옮길 때 느는 배수 | 명세 "평가 세트 파일" | `uv run python .scratch/answer-eval/probes/set_file_size.py <rag-engine의 evals/public-docs 폴더>`. 그 폴더는 읽기만 한다 | rag-engine dev `ca0004a9`의 `evidence.jsonl`(155줄)과 `queries-human.jsonl`. 2026-12-23, 측정 6, 측정 아님 0 |
+| `first_report/drive.py` | 단독 배포와 rag-engine 의 compose 를 띄워 공개 문서를 색인하고 `public-docs.jsonl` 을 `claude-haiku-5-5` 로 한 바퀴 돌린 검색 적중·출처 적중·토큰·시간 | `.scratch/answer-eval/reports/` 의 첫 자동 보고서(티켓 05) | 독스트링의 단계를 차례로 친다. Docker, `ANTHROPIC_API_KEY` 가 든 `.env`(경로만 넘긴다), rag-engine 폴더와 그 판의 이미지(`0.1.0-rc.6`), 임베딩 모델 `BAAI/bge-m3` 폴더. 실제 모델을 부른다(한 바퀴 0.43달러 안팎, 2026-12-29 토큰에 공식 단가를 곱한 어림). 이 도구와 세트가 처음 함께 커밋된 `e2de151` 을 체크아웃해 친다. 그 뒤 티켓 24 가 세트에 판정 기준을 넣어, 판정 모델을 적지 않는 이 시작 본문은 거절된다(`run_admin.py` 의 코드를 읽었고 돌려 보지는 않았다) | `b496edf6`, 2026-12-29 |
 
 리눅스에서 `trace_subfolder.py`를 돌리는 명령이다. 워크트리의 절대 경로를 넣는다.
 
@@ -52,9 +53,14 @@ MSYS_NO_PATHCONV=1 docker run --rm -e PYTHONPATH=/repo/src -e PYTHONDONTWRITEBYT
 - JSON 글로 옮기면 큰따옴표와 줄바꿈과 역슬래시는 두 배가 됐고 한글은 늘지 않았다. 제어 문자(`\x01`)는 여섯 배가 됐다.
 - 결과를 본 뒤 바꾼 것. 배수를 세는 회차의 표지가 늘 참인 조건이라고 셀프 리뷰가 짚어, 옮긴 글을 다시 읽으면 넣은 글과 같은지로 바꾸고 제어 문자를 더했다. 앞의 네 글자의 배수는 그대로였다.
 
+### 첫 자동 보고서(`first_report/drive.py`)
+
+- 숫자와 읽는 규칙의 확인은 `.scratch/answer-eval/reports/2026-12-29-public-docs-claude-haiku-5-5.md`가 원천이다. 실제 문서 검색 서버의 조각에서도 근거 구절과 출처 줄은 명세대로 읽혔다. 못 찾음 8개와 검색 결과에 없는 출처 4개의 실행 기록을 받아 따로 대 본 확인 스크립트는 세션의 것이라 커밋하지 않았다(손으로 돌려 봤다).
+- 결과를 본 뒤 바꾼 것. 첫 판은 문서 제목을 `title` 폼 칸으로 보냈는데 올리기 API에 그 칸이 없어 제목이 파일 이름이 됐다. 평가를 28건에서 버리고 `metadata.title`로 보내게 고친 뒤, agent-os만 내리는 `os-down` 단계를 더해 다시 돌렸다. 색인은 남긴 채 같은 46개 파일을 다시 올려 제목만 바꿨다(재색인 없음). 운영자 비밀번호는 서버의 규칙을 늘 채우게 뒤에 `A1!`를 붙였다.
+
 ### 손으로 본 것
 
-프로브로 짓지 않고 명령으로 본 둘이다. 명세가 근거로 든다.
+프로브로 짓지 않고 명령으로 본 것이다. 명세가 근거로 든다.
 
 - **데이터베이스가 받지 못하는 글자**(명세 "저장"). 테스트 컨테이너의 PostgreSQL 18은 JSONB에 값이 0인 글자와 짝 없는 서로게이트를 받지 않았다. 셋째 줄은 짝이 맞는 이모지이고 받았다(대조).
 
@@ -76,5 +82,21 @@ for size in (2000, 4000, 32000):
     begun = time.perf_counter()
     probe.line_shape(probe.READING.line).fullmatch(line)
     print(size, round(time.perf_counter() - begun, 2))
+EOF
+```
+
+- **자리 사이를 가르는 글자가 없는 모양**(명세의 같은 절). 모양이 `{번호} {제목} {위치} (갱신일 {갱신일})`(공백은 지우고 대 보아 가르는 글자가 남지 않는다)이고 줄이 숫자만 이어지는 경우다. 판독을 정규식으로 하던 판(PR #794의 첫 커밋)은 250자에 0.06초, 500자에 0.4초에서 0.5초, 1,000자에 3초에서 4초였고(두 번 쳤다), 길이가 두 배면 일곱에서 여덟 배쯤 걸렸다. `{번호}{제목}{위치}{갱신일}`은 1,000자에 8초였다(한 번). 지금 판(닿을 수 있는 위치를 조각마다 옮긴다)은 아래 명령에서 두 모양 모두 2,000자에 0.01초가 안 된다.
+
+```bash
+uv run python - <<'EOF'
+import time
+from agent_os.evaluation.retrieval import Piece
+from agent_os.evaluation.source_lines import cited
+pieces = [Piece(document="a.docx", text="본문", title="제목", updated_at="2026-10-01")]
+for shape in ("{번호} {제목} {위치} (갱신일 {갱신일})", "{번호}{제목}{위치}{갱신일}"):
+    for size in (500, 1000, 2000):
+        begun = time.perf_counter()
+        cited("1" * size, pieces, shape)
+        print(shape, size, round(time.perf_counter() - begun, 4))
 EOF
 ```

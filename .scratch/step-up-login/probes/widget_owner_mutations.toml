@@ -1,0 +1,158 @@
+# step-up-login 티켓 04 의 변이 표. 명세 "좋은 시험"의 규칙 21(로그인 창을 여는 순간의 저장), 24(로그인한 사람의 대화를
+# 같은 사람의 로그인하지 않은 토큰이 오면 비운다), 25 의 로그아웃한 사람의 몫(다른 에이전트의 저장한 대화)을 하나씩
+# 빼거나 넓혀 본다. 규칙 25 의 넘겨받기 몫은 티켓 05 의 것이라 여기 없다.
+#   PYTHONUTF8=1 uv run python tools/mutate.py .scratch/step-up-login/probes/widget_owner_mutations.toml [번호 ...]
+
+[runner.pages]
+command = ["pnpm", "exec", "vitest", "run", "--project", "widget-pages"]
+cwd = "web"
+judge = "vitest"
+
+# --- 규칙 21. 로그인 창을 여는 순간 ----------------------------------------------------------------------------
+
+[[mutation]]
+name = "여는 순간에 저장한 대화를 치우지 않으면 새 창이 사본을 받아 빨갛다"
+runner = "pages"
+tests = ["apps/widget/components/pages/WidgetLogin.test.tsx", "-t", "여는 순간에는 대화가 없고"]
+expect = "red"
+expect_output = ['''+   "agent-os-widget:refund-helper"''']
+
+[[mutation.edit]]
+file = "web/apps/widget/components/pages/useLoginWindow.ts"
+old = '''withConversationsSetAside(sessionStore(), () => window.open(url, "_blank"));'''
+new = '''window.open(url, "_blank");'''
+
+[[mutation]]
+name = "치운 대화를 되돌리지 않으면 연 뒤의 저장이 빨갛다"
+runner = "pages"
+tests = ["apps/widget/components/pages/WidgetLogin.test.tsx", "-t", "여는 순간에는 대화가 없고"]
+expect = "red"
+expect_output = ['''-   "agent-os-widget:refund-helper"''']
+
+[[mutation.edit]]
+file = "web/packages/widget-ui/src/lib/storage.ts"
+old = '''      storage?.setItem(key, text);
+    } catch {
+      // 막 비운 자리라'''
+new = '''      void text;
+    } catch {
+      // 막 비운 자리라'''
+
+# --- 규칙 24. 로그아웃한 것으로 보고 비우기 --------------------------------------------------------------------
+
+[[mutation]]
+name = "로그아웃을 알아보지 않으면 로그인한 사람의 대화가 남아 빨갛다"
+runner = "pages"
+tests = ["apps/widget/components/pages/WidgetTokenReuse.test.tsx", "-t", "대화와 입력창의 글과 저장을 비운다"]
+expect = "red"
+expect_output = ['''expected <li …(1)><span …(1)></span></li> to be null''']
+
+[[mutation.edit]]
+file = "web/packages/widget-ui/src/lib/owner.ts"
+old = '''  return (
+    held.verified && sameBundle(held.bundle, next.bundle) && !next.loginVerified && !next.signedIn
+  );'''
+new = '''  return false;'''
+
+[[mutation]]
+name = "로그인한 사람이라는 답을 보지 않으면 표시만 빠진 토큰에도 비워 빨갛다"
+runner = "pages"
+tests = ["apps/widget/components/pages/WidgetTokenReuse.test.tsx", "-t", "표시만 빠지고"]
+expect = "red"
+expect_output = ['''Unable to find an element with the text: 배송 어디쯤이에요?''']
+
+[[mutation.edit]]
+file = "web/packages/widget-ui/src/lib/owner.ts"
+old = '''!next.loginVerified && !next.signedIn'''
+new = '''!next.loginVerified'''
+
+[[mutation]]
+name = "표시가 있었던 대화인지를 보지 않으면 로그인한 적 없는 대화도 비워 빨갛다"
+runner = "pages"
+tests = ["apps/widget/components/pages/WidgetTokenReuse.test.tsx", "-t", "돌아온 신호의 주체가 같으면"]
+expect = "red"
+expect_output = ['''Unable to find an element with the text: 배송 어디쯤이에요?''']
+
+[[mutation.edit]]
+file = "web/packages/widget-ui/src/lib/owner.ts"
+old = '''    held.verified && sameBundle'''
+new = '''    sameBundle'''
+
+# 돌아온 신호의 길은 비울 때 `reset` 이 표시를 다시 세어 이 변이를 가린다. 저장을 되돌리는 길은 `reset` 을 부르지 않아
+# 판정 함수의 몫이 드러난다.
+[[mutation]]
+name = "비운 뒤에 표시를 다시 세지 않으면 새로 나눈 대화가 같은 토큰에 또 비워져 빨갛다"
+runner = "pages"
+tests = ["apps/widget/components/pages/WidgetStorage.test.tsx", "-t", "저장을 되돌리며 로그아웃한 것으로 보고"]
+expect = "red"
+expect_output = ['''Unable to find an element with the text: 로그아웃 뒤의 질문''']
+
+[[mutation.edit]]
+file = "web/packages/widget-ui/src/lib/owner.ts"
+old = '''  return { owner: { bundle: next.bundle, verified: next.loginVerified }, conversation };'''
+new = '''  const verified = held?.verified ?? next.loginVerified;
+  return { owner: { bundle: next.bundle, verified }, conversation };'''
+
+[[mutation]]
+name = "'새 대화'에서 표시를 다시 세지 않으면 앞 대화의 표시가 남아 빨갛다"
+runner = "pages"
+tests = ["apps/widget/components/pages/WidgetTokenReuse.test.tsx", "-t", "'새 대화'를 누르면 로그인한 사람의 대화인지를"]
+expect = "red"
+expect_output = ['''"verified":true,"exchanges":[{"request":"표시 없는 새 질문"''']
+
+[[mutation.edit]]
+file = "web/apps/widget/components/pages/useConversation.ts"
+old = '''  const reset = useCallback(() => {
+    recount();'''
+new = '''  const reset = useCallback(() => {'''
+
+[[mutation]]
+name = "서버가 앞 대화를 찾지 못해 비울 때 표시를 다시 세지 않으면 빨갛다"
+runner = "pages"
+tests = ["apps/widget/components/pages/WidgetTokenReuse.test.tsx", "-t", "서버가 앞 대화를 찾지 못해"]
+expect = "red"
+expect_output = ['''"verified":true,"exchanges":[{"request":"둘째 질문"''']
+
+[[mutation.edit]]
+file = "web/apps/widget/components/pages/useConversation.ts"
+old = '''              recount();
+            }'''
+new = '''            }'''
+
+[[mutation]]
+name = "구독이 404 로 끝나 비울 때만 표시를 다시 세지 않으면 빨갛다"
+runner = "pages"
+tests = ["apps/widget/components/pages/WidgetTokenReuse.test.tsx", "-t", "구독이 두 번 404 라 비운 뒤에도"]
+expect = "red"
+expect_output = ['''"verified":true,"exchanges":[{"request":"셋째 질문"''']
+
+[[mutation.edit]]
+file = "web/apps/widget/components/pages/useConversation.ts"
+old = '''action.type === "restarted" || action.type === "vanished"'''
+new = '''action.type === "restarted"'''
+
+# --- 규칙 25 의 로그아웃 몫. 다른 에이전트의 저장한 대화 -------------------------------------------------------
+
+[[mutation]]
+name = "토큰을 받아도 다른 에이전트의 대화를 보지 않으면 로그아웃한 사람의 것이 남아 빨갛다"
+runner = "pages"
+tests = ["apps/widget/components/pages/WidgetTokenReuse.test.tsx", "-t", "다른 에이전트의 저장한 대화는"]
+expect = "red"
+expect_output = ['''expected '{"version":2,"bundle":{"iss":"https:/…' to be null''']
+
+[[mutation.edit]]
+file = "web/apps/widget/components/pages/ConnectedWidget.tsx"
+old = '''        forgetLoggedOut(sessionStore(), storageKey(agent), identity);'''
+new = '''        void identity;'''
+
+[[mutation]]
+name = "로그아웃인지 보지 않고 다른 에이전트의 대화를 지우면 로그인한 사람의 토큰에도 지워 빨갛다"
+runner = "pages"
+tests = ["apps/widget/components/pages/WidgetTokenReuse.test.tsx", "-t", "로그인한 사람의 토큰이면 다른 에이전트의"]
+expect = "red"
+expect_output = ['''expected null to be '{"version":2,"bundle":{"iss":"https:/…'''']
+
+[[mutation.edit]]
+file = "web/packages/widget-ui/src/lib/owner.ts"
+old = '''    if (loaded.kind === "saved" && isLoggedOut(loaded.saved, next)) {'''
+new = '''    if (loaded.kind === "saved") {'''

@@ -75,6 +75,7 @@
       "AppliedRule": {
         "enum": [
           "deny",
+          "require_login",
           "requires_approval",
           "ask",
           "allow",
@@ -1186,6 +1187,16 @@
       "Evaluation": {
         "description": "평가 하나.",
         "properties": {
+          "accuracy": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EvaluationAccuracy"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "agent": {
             "title": "Agent",
             "type": "string"
@@ -1204,6 +1215,10 @@
           "conditions": {
             "$ref": "#/components/schemas/EvaluationConditions"
           },
+          "criterion_count": {
+            "title": "Criterion Count",
+            "type": "integer"
+          },
           "denied_tools": {
             "items": {
               "$ref": "#/components/schemas/EvaluationDeniedTool"
@@ -1218,6 +1233,10 @@
           "finished_count": {
             "title": "Finished Count",
             "type": "integer"
+          },
+          "has_approved_tools": {
+            "title": "Has Approved Tools",
+            "type": "boolean"
           },
           "id": {
             "format": "uuid",
@@ -1234,9 +1253,60 @@
               }
             ]
           },
+          "judge_changed": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EvaluationChangedCount"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "judge_model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Judge Model"
+          },
+          "last_run_by": {
+            "title": "Last Run By",
+            "type": "string"
+          },
           "model": {
             "title": "Model",
             "type": "string"
+          },
+          "numbers": {
+            "$ref": "#/components/schemas/EvaluationNumbers"
+          },
+          "pass_number": {
+            "title": "Pass Number",
+            "type": "integer"
+          },
+          "remaining_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remaining Seconds"
+          },
+          "retry_runs": {
+            "title": "Retry Runs",
+            "type": "integer"
+          },
+          "retry_verdicts": {
+            "title": "Retry Verdicts",
+            "type": "integer"
           },
           "rounds": {
             "title": "Rounds",
@@ -1250,6 +1320,16 @@
           "set_name": {
             "title": "Set Name",
             "type": "string"
+          },
+          "settings_changed": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EvaluationChangedCount"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "slot_count": {
             "title": "Slot Count",
@@ -1266,6 +1346,10 @@
           },
           "state": {
             "$ref": "#/components/schemas/EvaluationState"
+          },
+          "unread_pieces": {
+            "title": "Unread Pieces",
+            "type": "boolean"
           },
           "version": {
             "title": "Version",
@@ -1292,11 +1376,421 @@
           "slot_count",
           "finished_count",
           "failed_count",
+          "retry_runs",
+          "has_approved_tools",
+          "judge_model",
+          "criterion_count",
+          "retry_verdicts",
+          "accuracy",
           "worker_running",
           "conditions",
-          "denied_tools"
+          "denied_tools",
+          "numbers",
+          "unread_pieces",
+          "settings_changed",
+          "judge_changed",
+          "pass_number",
+          "last_run_by",
+          "remaining_seconds"
         ],
         "title": "Evaluation",
+        "type": "object"
+      },
+      "EvaluationAccuracy": {
+        "description": "평가의 정답률.",
+        "properties": {
+          "correct": {
+            "title": "Correct",
+            "type": "integer"
+          },
+          "counted": {
+            "title": "Counted",
+            "type": "integer"
+          },
+          "unjudged": {
+            "title": "Unjudged",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "correct",
+          "counted",
+          "unjudged"
+        ],
+        "title": "EvaluationAccuracy",
+        "type": "object"
+      },
+      "EvaluationAgent": {
+        "description": "평가를 시작하며 고를 것. `servers`는 그 에이전트가 쓰는 연결의 이름들이다.",
+        "properties": {
+          "servers": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Servers",
+            "type": "array"
+          },
+          "tools": {
+            "items": {
+              "$ref": "#/components/schemas/EvaluationAgentTool"
+            },
+            "title": "Tools",
+            "type": "array"
+          }
+        },
+        "required": [
+          "servers",
+          "tools"
+        ],
+        "title": "EvaluationAgent",
+        "type": "object"
+      },
+      "EvaluationAgentTool": {
+        "description": "승인을 묻거나 막히는 도구 하나. `blocked`면 승인해도 부르지 않는다.",
+        "properties": {
+          "blocked": {
+            "title": "Blocked",
+            "type": "boolean"
+          },
+          "server": {
+            "title": "Server",
+            "type": "string"
+          },
+          "tool": {
+            "title": "Tool",
+            "type": "string"
+          },
+          "written_in": {
+            "items": {
+              "$ref": "#/components/schemas/WrittenIn"
+            },
+            "title": "Written In",
+            "type": "array"
+          }
+        },
+        "required": [
+          "server",
+          "tool",
+          "blocked",
+          "written_in"
+        ],
+        "title": "EvaluationAgentTool",
+        "type": "object"
+      },
+      "EvaluationAnswer": {
+        "description": "판정할 답 하나.",
+        "properties": {
+          "criterion": {
+            "title": "Criterion",
+            "type": "string"
+          },
+          "duration_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration Ms"
+          },
+          "expected_documents": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Expected Documents",
+            "type": "array"
+          },
+          "human_verdict": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EvaluationHumanVerdict"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "item_id": {
+            "title": "Item Id",
+            "type": "string"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "record": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EvaluationAnswerRecord"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "request": {
+            "title": "Request",
+            "type": "string"
+          },
+          "round": {
+            "title": "Round",
+            "type": "integer"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Type"
+          },
+          "unjudged_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unjudged Reason"
+          },
+          "verdict": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EvaluationVerdict"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "run_id",
+          "item_id",
+          "round",
+          "type",
+          "request",
+          "criterion",
+          "expected_documents",
+          "model",
+          "duration_ms",
+          "record",
+          "verdict",
+          "unjudged_reason",
+          "human_verdict"
+        ],
+        "title": "EvaluationAnswer",
+        "type": "object"
+      },
+      "EvaluationAnswerCounts": {
+        "description": "거르기마다의 답의 수.",
+        "properties": {
+          "all": {
+            "title": "All",
+            "type": "integer"
+          },
+          "incorrect": {
+            "title": "Incorrect",
+            "type": "integer"
+          },
+          "unjudged": {
+            "title": "Unjudged",
+            "type": "integer"
+          },
+          "unseen": {
+            "title": "Unseen",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "all",
+          "unseen",
+          "incorrect",
+          "unjudged"
+        ],
+        "title": "EvaluationAnswerCounts",
+        "type": "object"
+      },
+      "EvaluationAnswerList": {
+        "description": "판정할 답의 한 쪽. 회차, 항목 차례다.",
+        "properties": {
+          "answers": {
+            "items": {
+              "$ref": "#/components/schemas/EvaluationAnswerRow"
+            },
+            "title": "Answers",
+            "type": "array"
+          },
+          "counts": {
+            "$ref": "#/components/schemas/EvaluationAnswerCounts"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "counts",
+          "answers",
+          "next_cursor"
+        ],
+        "title": "EvaluationAnswerList",
+        "type": "object"
+      },
+      "EvaluationAnswerPiece": {
+        "description": "검색한 조각 하나.",
+        "properties": {
+          "document": {
+            "title": "Document",
+            "type": "string"
+          },
+          "search": {
+            "title": "Search",
+            "type": "integer"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "updated_at": {
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "search",
+          "document",
+          "title",
+          "updated_at",
+          "text"
+        ],
+        "title": "EvaluationAnswerPiece",
+        "type": "object"
+      },
+      "EvaluationAnswerRecord": {
+        "description": "실행 기록에서 읽은 답과 검색한 조각과 다른 도구의 결과.",
+        "properties": {
+          "answer": {
+            "title": "Answer",
+            "type": "string"
+          },
+          "other_results": {
+            "items": {
+              "$ref": "#/components/schemas/EvaluationOtherResult"
+            },
+            "title": "Other Results",
+            "type": "array"
+          },
+          "pieces": {
+            "items": {
+              "$ref": "#/components/schemas/EvaluationAnswerPiece"
+            },
+            "title": "Pieces",
+            "type": "array"
+          }
+        },
+        "required": [
+          "answer",
+          "pieces",
+          "other_results"
+        ],
+        "title": "EvaluationAnswerRecord",
+        "type": "object"
+      },
+      "EvaluationAnswerRow": {
+        "description": "판정할 답의 줄.",
+        "properties": {
+          "human_verdict": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EvaluationHumanVerdict"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "item_id": {
+            "title": "Item Id",
+            "type": "string"
+          },
+          "request": {
+            "title": "Request",
+            "type": "string"
+          },
+          "round": {
+            "title": "Round",
+            "type": "integer"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "verdict": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EvaluationVerdict"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "run_id",
+          "item_id",
+          "round",
+          "request",
+          "verdict",
+          "human_verdict"
+        ],
+        "title": "EvaluationAnswerRow",
+        "type": "object"
+      },
+      "EvaluationApprovedTool": {
+        "additionalProperties": false,
+        "description": "미리 승인하는 도구 하나.",
+        "properties": {
+          "server": {
+            "pattern": "^[a-z][a-z0-9-]{1,62}$",
+            "title": "Server",
+            "type": "string"
+          },
+          "tool": {
+            "minLength": 1,
+            "pattern": "^[^*]+$",
+            "title": "Tool",
+            "type": "string"
+          }
+        },
+        "required": [
+          "server",
+          "tool"
+        ],
+        "title": "EvaluationApprovedTool",
         "type": "object"
       },
       "EvaluationAttemptRow": {
@@ -1353,6 +1847,25 @@
         "title": "EvaluationAttemptRow",
         "type": "object"
       },
+      "EvaluationChangedCount": {
+        "description": "시작할 때와 지문이 다른 것의 수(`changed`)와 지문이 있는 것의 수(`total`).",
+        "properties": {
+          "changed": {
+            "title": "Changed",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "changed",
+          "total"
+        ],
+        "title": "EvaluationChangedCount",
+        "type": "object"
+      },
       "EvaluationConditions": {
         "description": "시작할 때 적은 조건.",
         "properties": {
@@ -1377,6 +1890,35 @@
               }
             ],
             "title": "Agent Version"
+          },
+          "approved_tools": {
+            "items": {
+              "$ref": "#/components/schemas/EvaluationApprovedTool"
+            },
+            "title": "Approved Tools",
+            "type": "array"
+          },
+          "judge_instructions": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Judge Instructions"
+          },
+          "judge_model_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Judge Model Id"
           },
           "model_card": {
             "$ref": "#/components/schemas/EvaluationModelCard"
@@ -1409,9 +1951,60 @@
           "model_id",
           "model_version",
           "model_card",
-          "agent_os_version"
+          "agent_os_version",
+          "approved_tools",
+          "judge_model_id",
+          "judge_instructions"
         ],
         "title": "EvaluationConditions",
+        "type": "object"
+      },
+      "EvaluationConsistency": {
+        "description": "검사마다 회차 사이에 결과가 같았던 항목의 비율.",
+        "properties": {
+          "phrase_check": {
+            "$ref": "#/components/schemas/EvaluationRatio"
+          },
+          "search_hit": {
+            "$ref": "#/components/schemas/EvaluationRatio"
+          },
+          "source_hit": {
+            "$ref": "#/components/schemas/EvaluationRatio"
+          },
+          "tool_check": {
+            "$ref": "#/components/schemas/EvaluationRatio"
+          },
+          "verdict": {
+            "$ref": "#/components/schemas/EvaluationRatio"
+          }
+        },
+        "required": [
+          "search_hit",
+          "source_hit",
+          "tool_check",
+          "phrase_check",
+          "verdict"
+        ],
+        "title": "EvaluationConsistency",
+        "type": "object"
+      },
+      "EvaluationDefaultInstructions": {
+        "description": "제품에 든 기본 판정 지시문 둘.",
+        "properties": {
+          "with_reading": {
+            "title": "With Reading",
+            "type": "string"
+          },
+          "without_reading": {
+            "title": "Without Reading",
+            "type": "string"
+          }
+        },
+        "required": [
+          "with_reading",
+          "without_reading"
+        ],
+        "title": "EvaluationDefaultInstructions",
         "type": "object"
       },
       "EvaluationDeniedTool": {
@@ -1433,10 +2026,64 @@
         "title": "EvaluationDeniedTool",
         "type": "object"
       },
+      "EvaluationHumanVerdict": {
+        "description": "사람의 판정 하나.",
+        "properties": {
+          "account": {
+            "title": "Account",
+            "type": "string"
+          },
+          "correct": {
+            "title": "Correct",
+            "type": "boolean"
+          },
+          "decided_at": {
+            "format": "date-time",
+            "title": "Decided At",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "ungrounded": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ungrounded"
+          }
+        },
+        "required": [
+          "correct",
+          "ungrounded",
+          "reason",
+          "account",
+          "decided_at"
+        ],
+        "title": "EvaluationHumanVerdict",
+        "type": "object"
+      },
       "EvaluationItem": {
         "additionalProperties": false,
         "description": "평가 항목 하나. 에이전트에게 보낼 요청과 그 실행에 거는 검사다.",
         "properties": {
+          "criterion": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Criterion"
+          },
           "evidence": {
             "default": [],
             "items": {
@@ -1450,10 +2097,24 @@
             "title": "Id",
             "type": "string"
           },
+          "phrases": {
+            "$ref": "#/components/schemas/ExpectedPhrases",
+            "default": {
+              "forbidden": [],
+              "required": []
+            }
+          },
           "request": {
             "minLength": 1,
             "title": "Request",
             "type": "string"
+          },
+          "tools": {
+            "$ref": "#/components/schemas/ExpectedTools",
+            "default": {
+              "forbidden": [],
+              "required": []
+            }
           },
           "type": {
             "anyOf": [
@@ -1491,8 +2152,20 @@
             "title": "Finished",
             "type": "integer"
           },
+          "incorrect": {
+            "title": "Incorrect",
+            "type": "integer"
+          },
           "remaining": {
             "title": "Remaining",
+            "type": "integer"
+          },
+          "unexpected": {
+            "title": "Unexpected",
+            "type": "integer"
+          },
+          "varied": {
+            "title": "Varied",
             "type": "integer"
           }
         },
@@ -1500,7 +2173,10 @@
           "all",
           "finished",
           "remaining",
-          "failed"
+          "failed",
+          "incorrect",
+          "unexpected",
+          "varied"
         ],
         "title": "EvaluationItemCounts",
         "type": "object"
@@ -1526,15 +2202,30 @@
         "title": "EvaluationItemList",
         "type": "object"
       },
-      "EvaluationItemRow": {
-        "description": "항목의 줄. 검사 결과와 걸린 시간은 마지막으로 끝난 시도의 것이다.",
+      "EvaluationItemRound": {
+        "description": "항목의 한 회차. 마지막으로 끝난 시도의 값이고, 끝난 시도가 없으면 `attempt`가 비었다.",
         "properties": {
-          "attempts": {
-            "items": {
-              "$ref": "#/components/schemas/EvaluationAttemptRow"
-            },
-            "title": "Attempts",
-            "type": "array"
+          "answered": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answered"
+          },
+          "attempt": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attempt"
           },
           "duration_ms": {
             "anyOf": [
@@ -1557,6 +2248,134 @@
               }
             ]
           },
+          "human_verdict": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EvaluationHumanVerdict"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "phrases": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PhraseCheckResult"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "round": {
+            "title": "Round",
+            "type": "integer"
+          },
+          "search_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Search Count"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SourceOutcome"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "tool_failure": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tool Failure"
+          },
+          "tools": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ToolCheckResult"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "unjudged_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unjudged Reason"
+          },
+          "unlisted_source": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unlisted Source"
+          },
+          "verdict": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EvaluationVerdict"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "tool_failure",
+          "search_count",
+          "evidence",
+          "source",
+          "unlisted_source",
+          "tools",
+          "phrases",
+          "duration_ms",
+          "verdict",
+          "unjudged_reason",
+          "human_verdict",
+          "round",
+          "attempt",
+          "answered"
+        ],
+        "title": "EvaluationItemRound",
+        "type": "object"
+      },
+      "EvaluationItemRow": {
+        "description": "항목의 줄. 검사 결과와 걸린 시간은 회차마다 있다.",
+        "properties": {
+          "attempts": {
+            "items": {
+              "$ref": "#/components/schemas/EvaluationAttemptRow"
+            },
+            "title": "Attempts",
+            "type": "array"
+          },
           "evidence_count": {
             "title": "Evidence Count",
             "type": "integer"
@@ -1568,6 +2387,13 @@
           "request": {
             "title": "Request",
             "type": "string"
+          },
+          "rounds": {
+            "items": {
+              "$ref": "#/components/schemas/EvaluationItemRound"
+            },
+            "title": "Rounds",
+            "type": "array"
           },
           "type": {
             "anyOf": [
@@ -1587,8 +2413,7 @@
           "request",
           "evidence_count",
           "attempts",
-          "evidence",
-          "duration_ms"
+          "rounds"
         ],
         "title": "EvaluationItemRow",
         "type": "object"
@@ -1688,6 +2513,562 @@
         "title": "EvaluationModelCard",
         "type": "object"
       },
+      "EvaluationNumbers": {
+        "description": "평가의 요약 숫자. 비율과 분포는 한 번도 돌지 않은 자리가 있으면 비었다.",
+        "properties": {
+          "accuracy": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EvaluationRatio"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "consistency": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EvaluationConsistency"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "duration_ms": {
+            "title": "Duration Ms",
+            "type": "integer"
+          },
+          "first_failed_count": {
+            "title": "First Failed Count",
+            "type": "integer"
+          },
+          "human_agreement": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EvaluationRatio"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "input_tokens": {
+            "title": "Input Tokens",
+            "type": "integer"
+          },
+          "judge_input_tokens": {
+            "title": "Judge Input Tokens",
+            "type": "integer"
+          },
+          "judge_output_tokens": {
+            "title": "Judge Output Tokens",
+            "type": "integer"
+          },
+          "model_call_count": {
+            "title": "Model Call Count",
+            "type": "integer"
+          },
+          "output_tokens": {
+            "title": "Output Tokens",
+            "type": "integer"
+          },
+          "phrase_check": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EvaluationRatio"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "rerun_count": {
+            "title": "Rerun Count",
+            "type": "integer"
+          },
+          "search_counts": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/EvaluationSearchCount"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Search Counts"
+          },
+          "search_hit": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EvaluationSearchHits"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "source_hit": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EvaluationRatio"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "tool_call_count": {
+            "title": "Tool Call Count",
+            "type": "integer"
+          },
+          "tool_check": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EvaluationRatio"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "tool_failures": {
+            "title": "Tool Failures",
+            "type": "integer"
+          },
+          "types": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/EvaluationTypeRatio"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Types"
+          },
+          "ungrounded": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EvaluationRatio"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "unlisted_source": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EvaluationRatio"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "unlisted_source_counted": {
+            "title": "Unlisted Source Counted",
+            "type": "boolean"
+          },
+          "verdicts": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EvaluationVerdictCounts"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "search_hit",
+          "source_hit",
+          "unlisted_source",
+          "unlisted_source_counted",
+          "tool_check",
+          "phrase_check",
+          "consistency",
+          "types",
+          "search_counts",
+          "tool_failures",
+          "first_failed_count",
+          "rerun_count",
+          "tool_call_count",
+          "model_call_count",
+          "input_tokens",
+          "output_tokens",
+          "duration_ms",
+          "accuracy",
+          "ungrounded",
+          "verdicts",
+          "human_agreement",
+          "judge_input_tokens",
+          "judge_output_tokens"
+        ],
+        "title": "EvaluationNumbers",
+        "type": "object"
+      },
+      "EvaluationOtherResult": {
+        "description": "검색 도구가 아닌 도구의 결과 하나.",
+        "properties": {
+          "content": {
+            "title": "Content",
+            "type": "string"
+          },
+          "tool": {
+            "title": "Tool",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tool",
+          "content"
+        ],
+        "title": "EvaluationOtherResult",
+        "type": "object"
+      },
+      "EvaluationRatio": {
+        "description": "분자와 분모로 주는 비율.",
+        "properties": {
+          "denominator": {
+            "title": "Denominator",
+            "type": "integer"
+          },
+          "numerator": {
+            "title": "Numerator",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "numerator",
+          "denominator"
+        ],
+        "title": "EvaluationRatio",
+        "type": "object"
+      },
+      "EvaluationRun": {
+        "description": "평가의 실행 하나. 실행 기록이 없으면 `events`가 비었다.",
+        "properties": {
+          "answered": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answered"
+          },
+          "attempt": {
+            "title": "Attempt",
+            "type": "integer"
+          },
+          "attempts": {
+            "items": {
+              "$ref": "#/components/schemas/EvaluationAttemptRow"
+            },
+            "title": "Attempts",
+            "type": "array"
+          },
+          "duration_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration Ms"
+          },
+          "events": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/TraceEvent"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Events"
+          },
+          "evidence": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EvidenceResult"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "failure_cause": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AttemptFailureCause"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "failure_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Failure Text"
+          },
+          "human_verdict": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EvaluationHumanVerdict"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "input_tokens": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Input Tokens"
+          },
+          "item": {
+            "$ref": "#/components/schemas/EvaluationItem"
+          },
+          "item_id": {
+            "title": "Item Id",
+            "type": "string"
+          },
+          "model_call_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Call Count"
+          },
+          "output_tokens": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Output Tokens"
+          },
+          "phrases": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PhraseCheckResult"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "round": {
+            "title": "Round",
+            "type": "integer"
+          },
+          "run_id": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+            "title": "Run Id",
+            "type": "string"
+          },
+          "search_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Search Count"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SourceOutcome"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "tool_call_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tool Call Count"
+          },
+          "tool_failure": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tool Failure"
+          },
+          "tools": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ToolCheckResult"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "unjudged_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unjudged Reason"
+          },
+          "unlisted_source": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unlisted Source"
+          },
+          "verdict": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EvaluationVerdict"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "tool_failure",
+          "search_count",
+          "evidence",
+          "source",
+          "unlisted_source",
+          "tools",
+          "phrases",
+          "duration_ms",
+          "verdict",
+          "unjudged_reason",
+          "human_verdict",
+          "item_id",
+          "item",
+          "round",
+          "attempt",
+          "run_id",
+          "answered",
+          "failure_cause",
+          "failure_text",
+          "tool_call_count",
+          "model_call_count",
+          "input_tokens",
+          "output_tokens",
+          "attempts",
+          "events"
+        ],
+        "title": "EvaluationRun",
+        "type": "object"
+      },
+      "EvaluationSearchCount": {
+        "description": "검색을 `searches`번 한 실행의 수. `or_more`면 그 이상을 모두 센다.",
+        "properties": {
+          "or_more": {
+            "title": "Or More",
+            "type": "boolean"
+          },
+          "runs": {
+            "title": "Runs",
+            "type": "integer"
+          },
+          "searches": {
+            "title": "Searches",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "searches",
+          "or_more",
+          "runs"
+        ],
+        "title": "EvaluationSearchCount",
+        "type": "object"
+      },
+      "EvaluationSearchHits": {
+        "description": "검색 적중. 첫 검색에서 찾은 수와 다시 검색해 찾은 수다.",
+        "properties": {
+          "denominator": {
+            "title": "Denominator",
+            "type": "integer"
+          },
+          "first": {
+            "title": "First",
+            "type": "integer"
+          },
+          "later": {
+            "title": "Later",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "first",
+          "later",
+          "denominator"
+        ],
+        "title": "EvaluationSearchHits",
+        "type": "object"
+      },
       "EvaluationSetFile": {
         "additionalProperties": false,
         "description": "검사할 평가 세트 파일의 글과 바탕으로 삼을 세트.",
@@ -1718,6 +3099,10 @@
       "EvaluationSetFileCheck": {
         "description": "파일에서 읽어 낸 것. 저장하지 않았다.",
         "properties": {
+          "criterion_count": {
+            "title": "Criterion Count",
+            "type": "integer"
+          },
           "item_count": {
             "title": "Item Count",
             "type": "integer"
@@ -1752,6 +3137,7 @@
           "settings",
           "settings_from",
           "item_count",
+          "criterion_count",
           "problems",
           "problem_count"
         ],
@@ -1778,6 +3164,10 @@
       "EvaluationSetRow": {
         "description": "평가 세트의 줄.",
         "properties": {
+          "criterion_count": {
+            "title": "Criterion Count",
+            "type": "integer"
+          },
           "evaluation_count": {
             "title": "Evaluation Count",
             "type": "integer"
@@ -1818,6 +3208,7 @@
           "name",
           "version",
           "item_count",
+          "criterion_count",
           "saved_at",
           "saved_by",
           "evaluation_count",
@@ -1870,6 +3261,12 @@
         "additionalProperties": false,
         "description": "평가 세트 설정.",
         "properties": {
+          "judging_instructions": {
+            "default": "",
+            "maxLength": 20000,
+            "title": "Judging Instructions",
+            "type": "string"
+          },
           "reading": {
             "$ref": "#/components/schemas/ReadingRule",
             "default": {
@@ -1888,6 +3285,13 @@
       "EvaluationSetVersion": {
         "description": "평가 세트의 판 하나.",
         "properties": {
+          "criterion_count": {
+            "title": "Criterion Count",
+            "type": "integer"
+          },
+          "default_instructions": {
+            "$ref": "#/components/schemas/EvaluationDefaultInstructions"
+          },
           "evaluation_count": {
             "title": "Evaluation Count",
             "type": "integer"
@@ -1949,6 +3353,7 @@
           "name",
           "version",
           "item_count",
+          "criterion_count",
           "saved_at",
           "saved_by",
           "evaluation_count",
@@ -1956,7 +3361,8 @@
           "latest_version",
           "versions",
           "settings",
-          "items"
+          "items",
+          "default_instructions"
         ],
         "title": "EvaluationSetVersion",
         "type": "object"
@@ -1964,6 +3370,10 @@
       "EvaluationSetVersionRow": {
         "description": "판 하나의 요약.",
         "properties": {
+          "criterion_count": {
+            "title": "Criterion Count",
+            "type": "integer"
+          },
           "item_count": {
             "title": "Item Count",
             "type": "integer"
@@ -1986,7 +3396,8 @@
           "version",
           "saved_at",
           "saved_by",
-          "item_count"
+          "item_count",
+          "criterion_count"
         ],
         "title": "EvaluationSetVersionRow",
         "type": "object"
@@ -1999,6 +3410,26 @@
             "pattern": "^[a-z][a-z0-9-]{1,62}$",
             "title": "Agent",
             "type": "string"
+          },
+          "approved_tools": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/EvaluationApprovedTool"
+            },
+            "title": "Approved Tools",
+            "type": "array"
+          },
+          "judge_model": {
+            "anyOf": [
+              {
+                "pattern": "^[a-z][a-z0-9-]{1,62}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Judge Model"
           },
           "model": {
             "anyOf": [
@@ -2015,6 +3446,13 @@
           "model_card": {
             "$ref": "#/components/schemas/EvaluationModelCard",
             "default": {}
+          },
+          "rounds": {
+            "default": 1,
+            "maximum": 5.0,
+            "minimum": 1.0,
+            "title": "Rounds",
+            "type": "integer"
           },
           "set_id": {
             "format": "uuid",
@@ -2049,6 +3487,16 @@
       "EvaluationSummaryRow": {
         "description": "평가의 줄.",
         "properties": {
+          "accuracy": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EvaluationAccuracy"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "agent": {
             "title": "Agent",
             "type": "string"
@@ -2064,6 +3512,10 @@
             ],
             "title": "Ahead"
           },
+          "criterion_count": {
+            "title": "Criterion Count",
+            "type": "integer"
+          },
           "failed_count": {
             "title": "Failed Count",
             "type": "integer"
@@ -2071,6 +3523,10 @@
           "finished_count": {
             "title": "Finished Count",
             "type": "integer"
+          },
+          "has_approved_tools": {
+            "title": "Has Approved Tools",
+            "type": "boolean"
           },
           "id": {
             "format": "uuid",
@@ -2087,9 +3543,28 @@
               }
             ]
           },
+          "judge_model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Judge Model"
+          },
           "model": {
             "title": "Model",
             "type": "string"
+          },
+          "retry_runs": {
+            "title": "Retry Runs",
+            "type": "integer"
+          },
+          "retry_verdicts": {
+            "title": "Retry Verdicts",
+            "type": "integer"
           },
           "rounds": {
             "title": "Rounds",
@@ -2140,9 +3615,148 @@
           "started_by",
           "slot_count",
           "finished_count",
-          "failed_count"
+          "failed_count",
+          "retry_runs",
+          "has_approved_tools",
+          "judge_model",
+          "criterion_count",
+          "retry_verdicts",
+          "accuracy"
         ],
         "title": "EvaluationSummaryRow",
+        "type": "object"
+      },
+      "EvaluationTypeRatio": {
+        "description": "유형 하나에서 기대대로 답한 비율. 유형이 없는 항목의 `type`은 비었다.",
+        "properties": {
+          "denominator": {
+            "title": "Denominator",
+            "type": "integer"
+          },
+          "numerator": {
+            "title": "Numerator",
+            "type": "integer"
+          },
+          "type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Type"
+          }
+        },
+        "required": [
+          "type",
+          "numerator",
+          "denominator"
+        ],
+        "title": "EvaluationTypeRatio",
+        "type": "object"
+      },
+      "EvaluationVerdict": {
+        "description": "판정 모델의 판정 하나.",
+        "properties": {
+          "correct": {
+            "title": "Correct",
+            "type": "boolean"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "ungrounded": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ungrounded"
+          }
+        },
+        "required": [
+          "correct",
+          "ungrounded",
+          "reason"
+        ],
+        "title": "EvaluationVerdict",
+        "type": "object"
+      },
+      "EvaluationVerdictCounts": {
+        "description": "정답률 옆에 적는 수.",
+        "properties": {
+          "criterion_slots": {
+            "title": "Criterion Slots",
+            "type": "integer"
+          },
+          "judged_by_human": {
+            "title": "Judged By Human",
+            "type": "integer"
+          },
+          "judged_by_model": {
+            "title": "Judged By Model",
+            "type": "integer"
+          },
+          "no_answer": {
+            "title": "No Answer",
+            "type": "integer"
+          },
+          "not_judged": {
+            "title": "Not Judged",
+            "type": "integer"
+          },
+          "tool_failure_judged": {
+            "title": "Tool Failure Judged",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "criterion_slots",
+          "judged_by_model",
+          "judged_by_human",
+          "no_answer",
+          "not_judged",
+          "tool_failure_judged"
+        ],
+        "title": "EvaluationVerdictCounts",
+        "type": "object"
+      },
+      "EvaluationVerdictSave": {
+        "additionalProperties": false,
+        "description": "적을 사람의 판정.",
+        "properties": {
+          "correct": {
+            "title": "Correct",
+            "type": "boolean"
+          },
+          "reason": {
+            "default": "",
+            "maxLength": 2000,
+            "title": "Reason",
+            "type": "string"
+          },
+          "ungrounded": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ungrounded"
+          }
+        },
+        "required": [
+          "correct"
+        ],
+        "title": "EvaluationVerdictSave",
         "type": "object"
       },
       "Event": {
@@ -2243,6 +3857,58 @@
         "title": "ExpectedEvidence",
         "type": "object"
       },
+      "ExpectedPhrases": {
+        "additionalProperties": false,
+        "description": "답에 들어 있어야 하는 말과 들어 있으면 안 되는 말.",
+        "properties": {
+          "forbidden": {
+            "default": [],
+            "items": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "title": "Forbidden",
+            "type": "array"
+          },
+          "required": {
+            "default": [],
+            "items": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "title": "Required",
+            "type": "array"
+          }
+        },
+        "title": "ExpectedPhrases",
+        "type": "object"
+      },
+      "ExpectedTools": {
+        "additionalProperties": false,
+        "description": "꼭 불러야 하는 도구와 부르면 안 되는 도구. 이름은 트레이스에 남는 도구 이름이다.",
+        "properties": {
+          "forbidden": {
+            "default": [],
+            "items": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "title": "Forbidden",
+            "type": "array"
+          },
+          "required": {
+            "default": [],
+            "items": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "title": "Required",
+            "type": "array"
+          }
+        },
+        "title": "ExpectedTools",
+        "type": "object"
+      },
       "FailedItem": {
         "additionalProperties": false,
         "description": "실행이 실패로 끝났다. 고정 문구와 실행 식별자와 실패 원인(없으면 null)을 든다.",
@@ -2291,6 +3957,7 @@
           "loop_limit",
           "resume_mismatch",
           "agent_code",
+          "login_required",
           "other"
         ],
         "type": "string"
@@ -2615,6 +4282,7 @@
           "settings": {
             "$ref": "#/components/schemas/EvaluationSetSettings",
             "default": {
+              "judging_instructions": "",
               "reading": {
                 "document": "",
                 "source_line": "",
@@ -2696,6 +4364,37 @@
           "args"
         ],
         "title": "PausedItem",
+        "type": "object"
+      },
+      "PhraseCheckResult": {
+        "additionalProperties": false,
+        "description": "답의 글귀 검사의 결과.",
+        "properties": {
+          "forbidden_found": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Forbidden Found",
+            "type": "array"
+          },
+          "missing": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing",
+            "type": "array"
+          },
+          "passed": {
+            "title": "Passed",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "passed"
+        ],
+        "title": "PhraseCheckResult",
         "type": "object"
       },
       "Plugin": {
@@ -3245,7 +4944,7 @@
       },
       "RunStarted": {
         "additionalProperties": false,
-        "description": "실행이 시작됐다. 에이전트·요청·주체와 앞 실행·바로가기·요청한 계정(없으면 null)을 든다.",
+        "description": "실행이 시작됐다. 에이전트·요청·주체·앞 실행·바로가기·요청한 계정·로그인 전 주체를 든다.",
         "properties": {
           "agent": {
             "title": "Agent",
@@ -3299,6 +4998,17 @@
             ],
             "title": "Shortcuts"
           },
+          "taken_over_principal": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Taken Over Principal"
+          },
           "ts": {
             "format": "date-time",
             "title": "Ts",
@@ -3320,7 +5030,8 @@
           "principal",
           "previous_run",
           "shortcuts",
-          "requesting_account"
+          "requesting_account",
+          "taken_over_principal"
         ],
         "title": "RunStarted",
         "type": "object"
@@ -3623,6 +5334,14 @@
         "title": "Setup",
         "type": "object"
       },
+      "SourceOutcome": {
+        "enum": [
+          "hit",
+          "other",
+          "none"
+        ],
+        "type": "string"
+      },
       "StartRun": {
         "additionalProperties": false,
         "description": "실행 하나를 일으키는 요청. 등록된 에이전트의 이름과 요청 문자열이다.",
@@ -3799,6 +5518,45 @@
           "rule"
         ],
         "title": "ToolCalled",
+        "type": "object"
+      },
+      "ToolCheckResult": {
+        "additionalProperties": false,
+        "description": "도구 호출 검사의 결과.",
+        "properties": {
+          "failed": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Failed",
+            "type": "array"
+          },
+          "forbidden_called": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Forbidden Called",
+            "type": "array"
+          },
+          "missing": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing",
+            "type": "array"
+          },
+          "passed": {
+            "title": "Passed",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "passed"
+        ],
+        "title": "ToolCheckResult",
         "type": "object"
       },
       "Trace": {
@@ -3999,6 +5757,13 @@
         ],
         "title": "Violation",
         "type": "object"
+      },
+      "WrittenIn": {
+        "enum": [
+          "manifest",
+          "rules"
+        ],
+        "type": "string"
       }
     }
   },
@@ -6110,6 +7875,86 @@
         "summary": "서명한 최종 사용자의 실행에 다시 붙어 놓친 항목부터 결말까지 흘린다"
       }
     },
+    "/evaluation-agents/{name}": {
+      "get": {
+        "operationId": "read_evaluation_agent",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z][a-z0-9-]{1,62}$",
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvaluationAgent"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "토큰이 없거나 틀리다"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "이 요청의 출처를 받지 않는다"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "찾는 것이 없다"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "요청의 형식이 올바르지 않다"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "서버가 요청을 처리하지 못했다"
+          }
+        },
+        "summary": "Read Evaluation Agent"
+      }
+    },
     "/evaluation-sets": {
       "get": {
         "operationId": "list_evaluation_sets",
@@ -6757,7 +8602,7 @@
                 }
               }
             },
-            "description": "에이전트나 그 연결, 스킬, 모델 가운데 꺼진 것이 있다"
+            "description": "에이전트나 그 연결, 스킬, 모델, 판정 모델 가운데 꺼진 것이 있다"
           },
           "422": {
             "content": {
@@ -6784,6 +8629,87 @@
       }
     },
     "/evaluations/{evaluation_id}": {
+      "delete": {
+        "operationId": "delete_evaluation",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "evaluation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Evaluation Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "토큰이 없거나 틀리다"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "이 요청의 출처를 받지 않는다"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "찾는 것이 없다"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "기다리는 중이거나 도는 중이거나 중지하는 중인 평가다"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "요청의 형식이 올바르지 않다"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "서버가 요청을 처리하지 못했다"
+          }
+        },
+        "summary": "Delete Evaluation"
+      },
       "get": {
         "operationId": "read_evaluation",
         "parameters": [
@@ -6863,6 +8789,417 @@
         "summary": "Read Evaluation"
       }
     },
+    "/evaluations/{evaluation_id}/answers": {
+      "get": {
+        "operationId": "list_evaluation_answers",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "evaluation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Evaluation Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "show",
+            "required": false,
+            "schema": {
+              "default": "all",
+              "enum": [
+                "all",
+                "unseen",
+                "incorrect",
+                "unjudged"
+              ],
+              "title": "Show",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "앞 쪽의 next_cursor를 그대로 넘긴다",
+            "in": "query",
+            "name": "after",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^[A-Za-z0-9_-]{1,256}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "앞 쪽의 next_cursor를 그대로 넘긴다",
+              "title": "After"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvaluationAnswerList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "토큰이 없거나 틀리다"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "이 요청의 출처를 받지 않는다"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "찾는 것이 없다"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "요청의 형식이 올바르지 않다"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "서버가 요청을 처리하지 못했다"
+          }
+        },
+        "summary": "List Answers"
+      }
+    },
+    "/evaluations/{evaluation_id}/answers/{run_id}": {
+      "get": {
+        "operationId": "read_evaluation_answer",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "evaluation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Evaluation Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvaluationAnswer"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "토큰이 없거나 틀리다"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "이 요청의 출처를 받지 않는다"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "찾는 것이 없다"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "요청의 형식이 올바르지 않다"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "서버가 요청을 처리하지 못했다"
+          }
+        },
+        "summary": "Read Answer"
+      }
+    },
+    "/evaluations/{evaluation_id}/answers/{run_id}/verdict": {
+      "delete": {
+        "operationId": "delete_evaluation_verdict",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "evaluation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Evaluation Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "토큰이 없거나 틀리다"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "이 요청의 출처를 받지 않는다"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "찾는 것이 없다"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "기다리는 중이거나 도는 중이거나 중지하는 중인 평가다"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "요청의 형식이 올바르지 않다"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "서버가 요청을 처리하지 못했다"
+          }
+        },
+        "summary": "Delete Verdict"
+      },
+      "put": {
+        "operationId": "set_evaluation_verdict",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "evaluation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Evaluation Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EvaluationVerdictSave"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "토큰이 없거나 틀리다"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "이 요청의 출처를 받지 않는다"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "찾는 것이 없다"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "기다리는 중이거나 도는 중이거나 중지하는 중인 평가다"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "요청의 형식이 올바르지 않다"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "서버가 요청을 처리하지 못했다"
+          }
+        },
+        "summary": "Set Verdict"
+      }
+    },
     "/evaluations/{evaluation_id}/items": {
       "get": {
         "operationId": "list_evaluation_items",
@@ -6887,7 +9224,10 @@
                 "all",
                 "finished",
                 "remaining",
-                "failed"
+                "failed",
+                "incorrect",
+                "unexpected",
+                "varied"
               ],
               "title": "Show",
               "type": "string"
@@ -6957,6 +9297,366 @@
           }
         },
         "summary": "List Items"
+      }
+    },
+    "/evaluations/{evaluation_id}/resume": {
+      "post": {
+        "operationId": "resume_evaluation",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "evaluation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Evaluation Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvaluationSummaryRow"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "토큰이 없거나 틀리다"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "이 요청의 출처를 받지 않는다"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "찾는 것이 없다"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "중단된 평가가 아니거나, 다시 쓸 것이 꺼졌거나, 그사이 상태가 바뀌었다"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "요청의 형식이 올바르지 않다"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "서버가 요청을 처리하지 못했다"
+          }
+        },
+        "summary": "Resume Evaluation"
+      }
+    },
+    "/evaluations/{evaluation_id}/retry": {
+      "post": {
+        "operationId": "retry_evaluation",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "evaluation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Evaluation Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvaluationSummaryRow"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "토큰이 없거나 틀리다"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "이 요청의 출처를 받지 않는다"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "찾는 것이 없다"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "끝나지 않았거나, 다시 돌릴 게 없거나, 꺼졌거나, 상태가 바뀌었다"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "요청의 형식이 올바르지 않다"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "서버가 요청을 처리하지 못했다"
+          }
+        },
+        "summary": "Retry Evaluation"
+      }
+    },
+    "/evaluations/{evaluation_id}/runs/{run_id}": {
+      "get": {
+        "operationId": "read_evaluation_run",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "evaluation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Evaluation Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvaluationRun"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "토큰이 없거나 틀리다"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "이 요청의 출처를 받지 않는다"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "찾는 것이 없다"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "요청의 형식이 올바르지 않다"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "서버가 요청을 처리하지 못했다"
+          }
+        },
+        "summary": "Read Evaluation Run"
+      }
+    },
+    "/evaluations/{evaluation_id}/stop": {
+      "post": {
+        "operationId": "stop_evaluation",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "evaluation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Evaluation Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvaluationSummaryRow"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "토큰이 없거나 틀리다"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "이 요청의 출처를 받지 않는다"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "찾는 것이 없다"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "끝났거나 중단된 평가이거나, 이미 중지하는 중이거나, 상태가 바뀌었다"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "요청의 형식이 올바르지 않다"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "서버가 요청을 처리하지 못했다"
+          }
+        },
+        "summary": "Stop Evaluation"
       }
     },
     "/health": {

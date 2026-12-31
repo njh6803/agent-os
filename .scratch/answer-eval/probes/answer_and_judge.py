@@ -84,7 +84,7 @@ from agent_os.adapters.jsonl import JsonlTrace  # noqa: E402
 from agent_os.adapters.mcp import McpTools  # noqa: E402
 from agent_os.adapters.models import ManifestModels  # noqa: E402
 from agent_os.core.model import reply_from  # noqa: E402
-from agent_os.core.run import Approve, Deny, resume, run  # noqa: E402
+from agent_os.core.run import Approve, Deny, NoLoginCheck, resume, run  # noqa: E402
 from agent_os.sdk import (  # noqa: E402
     AgentName,
     ApprovalDenied,
@@ -354,6 +354,7 @@ async def ask(
         question.text,
         principal,
         requesting_account=ACCOUNT,
+        login=NoLoginCheck(),
         default_model=PluginName(model),
         plugins=plugins,
         models=models,
@@ -373,6 +374,7 @@ async def ask(
             else Deny(reason="이 평가를 시작할 때 미리 승인하지 않은 도구다"),
             principal,
             deciding_account=ACCOUNT,
+            login=NoLoginCheck(),
             default_model=PluginName(model),
             plugins=plugins,
             models=models,

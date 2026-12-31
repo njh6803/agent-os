@@ -1,0 +1,222 @@
+# design-reverse-sync 티켓 12 의 변이 표(`web/tools/sync-design-system` 의 `token-copies.ts`·`upload.ts`·`record.ts`·
+# `file-hash.ts`). 시험을 먼저 썼지만 몇 단언은 구현 전 빈 모듈에서도 초록이었거나(표지가 없는 글은 페이지의 사본이
+# 아니다, 다루지 않는 사본을 알린다, 없는 절을 적지 않는다) 앞 단언이 먼저 빨개져 보지 못했다(기록의 파일 수, 둘째
+# 벌부터의 값). 8~17 은 셀프 리뷰를 반영하며 더했다. 역할과 조작 상태를 가르는 이름을 틀리게 바꿔도 시험이 지나던 것을
+# 리뷰가 찾아, 시험용 디자인 토큰에 그 이름을 더한 뒤다. 변이마다 그 판정의 줄 하나만 바꾸고 그 사례로 좁혀(`-t`)
+# 빨개지는지 본다.
+#   PYTHONUTF8=1 uv run python tools/mutate.py .scratch/design-reverse-sync/probes/token_copies_mutations.toml [번호 ...]
+
+[runner.node]
+command = ["pnpm", "exec", "vitest", "run", "--project", "node"]
+cwd = "web"
+judge = "vitest"
+
+[[mutation]]
+name = "받은 사본의 첫머리를 보지 않으면 페이지가 짓지 않은 사본까지 보낸다"
+runner = "node"
+tests = ["tools/sync-design-system/upload.test.ts", "-t", "첫머리에 페이지의 표지가 없는 사본은"]
+expect = "red"
+expect_output = ['''+   "send": [''']
+
+[[mutation.edit]]
+file = "web/tools/sync-design-system/upload.ts"
+old = '''  if (received === undefined || !isPageCopy(path, new TextDecoder().decode(received))) {'''
+new = '''  if (received === undefined) {'''
+
+[[mutation]]
+name = "아티팩트에 없는 사본을 보내면 그 사례가 빨갛다"
+runner = "node"
+tests = ["tools/sync-design-system/upload.test.ts", "-t", "첫머리에 페이지의 표지가 없는 사본은"]
+expect = "red"
+expect_output = ['''+   "ignored": [],''']
+
+[[mutation.edit]]
+file = "web/tools/sync-design-system/upload.ts"
+old = '''    return "ignored";'''
+new = '''    return "send";'''
+
+[[mutation]]
+name = "CSS 의 표지를 첫 주석에서만 찾지 않으면 손으로 쓴 CSS 가 페이지의 사본이 된다"
+runner = "node"
+tests = ["tools/sync-design-system/token-copies.test.ts", "-t", "첫머리에 페이지의 표지가 있어야"]
+expect = "red"
+expect_output = ["project/tokens.css 는 첫머리에", "AssertionError: expected true to be false"]
+
+[[mutation.edit]]
+file = "web/tools/sync-design-system/token-copies.ts"
+old = '''/^\uFEFF?\s*\/\*(?:(?!\*\/)[\s\S])*\bgenerated from tokens\.json \*\//i'''
+new = '''/\bgenerated from tokens\.json \*\//i'''
+
+[[mutation]]
+name = "마크다운의 표지를 첫머리에서만 찾지 않으면 본문의 주석이 표지가 된다"
+runner = "node"
+tests = ["tools/sync-design-system/token-copies.test.ts", "-t", "첫머리에 페이지의 표지가 있어야"]
+expect = "red"
+expect_output = ["project/api/tokens.md 는 첫머리에", "AssertionError: expected true to be false"]
+
+[[mutation.edit]]
+file = "web/tools/sync-design-system/token-copies.ts"
+old = '''/^\uFEFF?\s*<!--\s*@generated\b/i'''
+new = '''/<!--\s*@generated\b/i'''
+
+[[mutation]]
+name = "기록이 CSS 사본을 들면 기록의 파일 수가 늘어난다"
+runner = "node"
+tests = ["tools/sync-design-system/record-check.test.ts", "-t", "디자인 토큰 사본은 --copies 의"]
+expect = "red"
+expect_output = ['''+   "files": 6,''']
+
+[[mutation.edit]]
+file = "web/tools/sync-design-system/file-hash.ts"
+old = '''const PAGE_BUILT = ["tokens.css", "manifest.json"];'''
+new = '''const PAGE_BUILT = ["manifest.json"];'''
+
+[[mutation]]
+name = "토큰이 없는 간격의 절을 적으면 그 사례가 빨갛다"
+runner = "node"
+tests = ["tools/sync-design-system/token-copies.test.ts", "-t", "간격이나 모서리가 없으면"]
+expect = "red"
+expect_output = ['''AssertionError: expected '## Spacing\n\n' to be ''']
+
+[[mutation.edit]]
+file = "web/tools/sync-design-system/token-copies.ts"
+old = '''  const [first] = family.tokens;
+  if (first === undefined) {
+    return [];
+  }'''
+new = '''  const [first] = family.tokens;
+  if (first === undefined) {
+    return [{ summary: title, lines: [`## ${title}`, ""] }];
+  }'''
+
+[[mutation]]
+name = "둘째 벌부터도 첫 벌의 값을 적으면 지금 디자인 토큰 CSS 의 사례가 빨갛다"
+runner = "node"
+tests = ["tools/sync-design-system/token-copies.test.ts", "-t", "지금 디자인 토큰 CSS 의 모든 벌에서"]
+expect = "red"
+expect_output = ["AssertionError: expected [ …(8) ] to deeply equal [ …(8) ]"]
+
+[[mutation.edit]]
+file = "web/tools/sync-design-system/token-copies.ts"
+old = '''          const value = colors.own(token, theme) ??'''
+new = '''          const value = colors.own(token, first) ??'''
+
+[[mutation]]
+name = "바탕의 역할을 가르는 이름 하나를 빼면 그 토큰이 원색 쪽으로 간다"
+runner = "node"
+tests = ["tools/sync-design-system/token-copies.test.ts", "-t", "api/tokens.md 는 페이지가"]
+expect = "red"
+expect_output = ["+ Every token of the system, a section per group: Surfaces — 6 tokens; Text — 7 tokens;"]
+
+[[mutation.edit]]
+file = "web/tools/sync-design-system/token-copies.ts"
+old = '''canvas|paper|ground)/'''
+new = '''canvas|paper)/'''
+
+[[mutation]]
+name = "글의 역할을 가르는 이름 하나를 빼면 그 토큰이 원색 쪽으로 간다"
+runner = "node"
+tests = ["tools/sync-design-system/token-copies.test.ts", "-t", "api/tokens.md 는 페이지가"]
+expect = "red"
+expect_output = ["+ Every token of the system, a section per group: Surfaces — 7 tokens; Text — 6 tokens;"]
+
+[[mutation.edit]]
+file = "web/tools/sync-design-system/token-copies.ts"
+old = '''oncolor|ink|fg|foreground)/'''
+new = '''oncolor|ink|foreground)/'''
+
+[[mutation]]
+name = "칠의 역할을 가르는 이름에서 끝의 붙임표를 빼면 accent 와 onyx 도 칠이 된다"
+runner = "node"
+tests = ["tools/sync-design-system/token-copies.test.ts", "-t", "api/tokens.md 는 페이지가"]
+expect = "red"
+expect_output = ["Text — 7 tokens; Fills and status backgrounds — 13 tokens;"]
+
+[[mutation.edit]]
+file = "web/tools/sync-design-system/token-copies.ts"
+old = '''/^(?:fill|on|bg|accent)-/'''
+new = '''/^(?:fill|on|bg|accent)/'''
+
+[[mutation]]
+name = "테두리의 역할을 가르는 이름 하나를 빼면 그 토큰이 원색 쪽으로 간다"
+runner = "node"
+tests = ["tools/sync-design-system/token-copies.test.ts", "-t", "api/tokens.md 는 페이지가"]
+expect = "red"
+expect_output = ["Fills and status backgrounds — 10 tokens; Borders and rings — 7 tokens;"]
+
+[[mutation.edit]]
+file = "web/tools/sync-design-system/token-copies.ts"
+old = '''stroke|outline|hairline)/'''
+new = '''stroke|outline)/'''
+
+[[mutation]]
+name = "차트의 역할을 가르는 이름에서 끝의 붙임표를 빼면 chart 도 차트가 된다"
+runner = "node"
+tests = ["tools/sync-design-system/token-copies.test.ts", "-t", "api/tokens.md 는 페이지가"]
+expect = "red"
+expect_output = ["Borders and rings — 8 tokens; Charts — 2"]
+
+[[mutation.edit]]
+file = "web/tools/sync-design-system/token-copies.ts"
+old = '''/^chart-/'''
+new = '''/^chart/'''
+
+[[mutation]]
+name = "조작 상태를 가르는 이름 하나를 빼면 그 토큰이 역할의 표에 든다"
+runner = "node"
+tests = ["tools/sync-design-system/token-copies.test.ts", "-t", "api/tokens.md 는 페이지가"]
+expect = "red"
+expect_output = ["+ | `--bg-hovered` | #8a9ba8 | #8a9ba8 | #8a9ba8 |  |"]
+
+[[mutation.edit]]
+file = "web/tools/sync-design-system/token-copies.ts"
+old = '''/-(?:hover|hovered|active|'''
+new = '''/-(?:hover|active|'''
+
+[[mutation]]
+name = "원색의 단계를 숫자로 바꿔 적으면 050 이 50 이 된다"
+runner = "node"
+tests = ["tools/sync-design-system/token-copies.test.ts", "-t", "api/tokens.md 는 페이지가"]
+expect = "red"
+expect_output = ["+ | `--lime-*` | 50 #fbffe9, 300 #d9f27e, 1000 #1d2b00 |"]
+
+[[mutation.edit]]
+file = "web/tools/sync-design-system/token-copies.ts"
+old = '''`${step} ${values[at] ?? ""}`'''
+new = '''`${String(Number(step))} ${values[at] ?? ""}`'''
+
+[[mutation]]
+name = "원색의 단계를 글자의 차례로 세우면 1000 이 300 앞에 온다"
+runner = "node"
+tests = ["tools/sync-design-system/token-copies.test.ts", "-t", "api/tokens.md 는 페이지가"]
+expect = "red"
+expect_output = ["+ | `--lime-*` | 050 #fbffe9, 1000 #1d2b00, 300 #d9f27e |"]
+
+[[mutation.edit]]
+file = "web/tools/sync-design-system/token-copies.ts"
+old = '''Number(left.step) - Number(right.step)'''
+new = '''left.step.localeCompare(right.step)'''
+
+[[mutation]]
+name = "보낼 파일을 경로의 차례대로만 나누면 두 사본과 tokens.json 이 첫 호출에서 빠진다"
+runner = "node"
+tests = ["tools/sync-design-system/upload.test.ts", "-t", "첫 호출에 함께 싣는다"]
+expect = "red"
+expect_output = ['''+   "project/fonts/noto-000.woff2",''']
+
+[[mutation.edit]]
+file = "web/tools/sync-design-system/upload.ts"
+old = '''      tokensFirst.map((path) => ({'''
+new = '''      sendPaths.map((path) => ({'''
+
+[[mutation]]
+name = "잘못 둔 받은 사본을 가려내지 않으면 멈추지 않고 계획을 낸다"
+runner = "node"
+tests = ["tools/sync-design-system/record-check.test.ts", "-t", "받은 사본을 project/ 아래에"]
+expect = "red"
+expect_output = ['''+     "action": "plan",''']
+
+[[mutation.edit]]
+file = "web/tools/sync-design-system/record.ts"
+old = '''  const strays = [...copies.keys()].filter((path) => !isTokenCopy(path));'''
+new = '''  const strays: readonly string[] = [];'''

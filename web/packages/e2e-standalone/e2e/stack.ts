@@ -34,12 +34,15 @@ import {
   siteKey,
   writeEchoAgent,
 } from "@agent-os/e2e-stack";
+import { COOKIE_LIFETIME_DAYS, initialNoticeFull } from "@agent-os/portal-policy";
 import { Compose, repositoryName, succeed } from "./docker.ts";
 import {
   ACCOUNT_NAME_ENV,
   ACCOUNT_PASSWORD_ENV,
   API_KEY_ENV,
   CALC_AGENT,
+  CALC_HEADING,
+  CALC_SITE,
   DIR_ENV,
   FILES_ENV,
   FIXTURE_AGENT,
@@ -55,7 +58,6 @@ import {
   VERSION_OUT_ENV,
 } from "./env.ts";
 import {
-  DEFAULT_NOTICE_FULL,
   fillEnv,
   portalConfigToml,
   REGISTER_SITES_SCRIPT,
@@ -85,10 +87,10 @@ const PREVIEW: E2eSite = {
   theme: "jacho",
 };
 const CALC: E2eSite = {
-  name: "calc",
+  name: CALC_SITE,
   issuer: "https://calc.standalone.e2e.example",
   agent: CALC_AGENT,
-  heading: "계산 에이전트",
+  heading: CALC_HEADING,
   theme: "guncheong",
 };
 // 시험이 e2e-stack 의 토큰 서명(`signToken`)으로 최종 사용자 경로를 직접 부를 때 쓰는 사이트. 위젯 테스트 페이지 설정에는
@@ -210,7 +212,12 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
       "widget-admin",
       ["python", "-c", REGISTER_SITES_SCRIPT],
       MINUTE_MS,
-      registerSitesInput(ACCOUNT_NAME, accountPassword, [PREVIEW, CALC], DEFAULT_NOTICE_FULL),
+      registerSitesInput(
+        ACCOUNT_NAME,
+        accountPassword,
+        [PREVIEW, CALC],
+        initialNoticeFull(COOKIE_LIFETIME_DAYS),
+      ),
     );
 
     publish(PROJECT_ENV, project);
@@ -283,6 +290,9 @@ async function imagesToRun(): Promise<{ namespace: string; version: string }> {
         "--file",
         `deploy/images/${image}.Dockerfile`,
         ...label,
+        // 라이선스 글은 저장소 맨 위에서 가져온다. 판 내기의 bake 목록(docker-bake.hcl)과 같은 둘째 맥락이다.
+        "--build-context",
+        "repo=.",
         "--tag",
         name(repository),
         "web",

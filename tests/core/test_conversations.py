@@ -87,7 +87,7 @@ def test_이어_가지_않은_실행_하나는_실행_수_1인_대화_한_줄이
     )
 
 
-def test_이어_간_실행들은_끝_실행_하나의_줄로_묶이고_첫_실행의_요청과_계정을_싣는다() -> None:
+def test_이어_간_실행들의_줄은_첫_실행의_요청과_계정과_마지막_실행의_주체를_싣는다() -> None:
     rows = list_conversations(
         [
             _run("a", at=T0, request="처음 질문", account="kim", principal="p-first"),
@@ -119,12 +119,37 @@ def test_이어_간_실행들은_끝_실행_하나의_줄로_묶이고_첫_실�
     assert line.complete is True
     # 끝 실행에서 오는 칸
     assert (line.status, line.agent) == ("failed", "writer")
+    assert line.principal == "p-third"
     assert line.last_started_at == T0 + timedelta(minutes=2)
     assert line.last_at == T0 + timedelta(minutes=9)
     # 첫 실행에서 오는 칸
     assert line.first_request == "처음 질문"
     assert line.requesting_account == "kim"
-    assert line.principal == "p-first"
+
+
+def test_넘겨받은_대화는_로그인한_사람의_줄이고_로그인_요구로_끝난_실행은_따로_선다() -> None:
+    """로그인 요구로 끝난 실행은 대화에 들지 않아, 다시 보낸 질문은 그 앞의 끝난 실행을 잇는다."""
+    anonymous = "https://shop.example|anon-7"
+    signed_in = "https://shop.example|user-17"
+
+    rows = list_conversations(
+        [
+            _run("a", request="로그인 전 질문", principal=anonymous),
+            _run(
+                "asked",
+                previous="a",
+                at=T0 + timedelta(minutes=1),
+                status="failed",
+                principal=anonymous,
+            ),
+            _run("resent", previous="a", at=T0 + timedelta(minutes=2), principal=signed_in),
+        ]
+    )
+
+    taken_over, refused = _lines(rows)
+    assert (taken_over.last_run, taken_over.run_count) == ("resent", 2)
+    assert (taken_over.first_request, taken_over.principal) == ("로그인 전 질문", signed_in)
+    assert (refused.last_run, refused.status, refused.principal) == ("asked", "failed", anonymous)
 
 
 def test_같은_실행을_둘이_이어_가면_끝마다_한_줄이고_첫_요청이_같다() -> None:

@@ -39,7 +39,7 @@ from tests.fake_accounts import UnusedAccounts, operator_cookie
 from tests.fake_backups import BACKUP_INPUTS, UnusedBackups
 from tests.fake_checks import UnusedToolChecks
 from tests.fake_database import FakeDatabase
-from tests.fake_evaluations import UnusedEvaluations, UnusedWorkerLock
+from tests.fake_evaluations import UnusedEvaluations, UnusedEvaluationTraces, UnusedWorkerLock
 from tests.fake_models import DEFAULT_MODEL, FakeModels, model_manifest
 from tests.fake_schedules import FakeSchedules
 from tests.mcp_http import serving
@@ -352,6 +352,8 @@ class FakePlugins:
     def __init__(self) -> None:
         self.disabled: frozenset[PluginKey] = frozenset()
         self.corrupt_rules: str | None = None
+        # 주면 공통 표의 로그인 요구 줄이다(step-up-login 02).
+        self.require_login: frozenset[Rule] = frozenset()
         # 주면 `remote-server` 가 그 주소의 http 모양 서버로 있다(`remote-slow` 에이전트가 쓴다).
         self.remote_url: str | None = None
         self.calls = 0
@@ -399,7 +401,7 @@ class FakePlugins:
             raise PluginError(self.corrupt_rules)
         opened = (PluginName("calc-server"), REMOTE_SERVER, DEFAULT_SERVER)
         allow = frozenset(Rule(server=name, tool=None) for name in opened)
-        return Rules(common=RuleSet(allow=allow))
+        return Rules(common=RuleSet(allow=allow, require_login=self.require_login))
 
     def write_enabled(self, kind: PluginKind, name: PluginName, *, enabled: bool) -> WriteOutcome:
         raise NotImplementedError("최종 사용자 경로는 켜고 끄지 않는다")
@@ -623,6 +625,7 @@ def _app(
         schedules=FakeSchedules(),
         evaluations=UnusedEvaluations(),
         worker_lock=UnusedWorkerLock(),
+        evaluation_traces=UnusedEvaluationTraces(),
         sleep=anyio.sleep,
     )
 
@@ -2776,7 +2779,7 @@ def _nullable(schema: Mapping[str, Json], field: str) -> list[Json]:
     return any_of[:1]
 
 
-def test_실패_원인과_바로가기는_required_이고_null_을_허락하며_원인의_값은_아홉이다() -> None:
+def test_실패_원인과_바로가기는_required_이고_null_을_허락하며_원인의_값은_열이다() -> None:
     """새 필드는 선택 필드지만 직렬화하면 늘 실리므로 계약에서는 required 이고, 옛 트레이스의 줄이나
     원인이 기록되지 않은 실패는 `null` 이다(ADR 0031). 이벤트와 실패 항목이 원인의 값 집합 하나를
     가리킨다(end-user-continuation 스토리 18·19). sdk 테스트를 따로 두지 않고 계약이 이것을 본다."""
@@ -2798,6 +2801,7 @@ def test_실패_원인과_바로가기는_required_이고_null_을_허락하며_
         "loop_limit",
         "resume_mismatch",
         "agent_code",
+        "login_required",
         "other",
     ]
 
@@ -2859,3 +2863,209 @@ def test_구독은_Last_Event_ID_헤더를_선택으로_받고_형식을_계약�
     assert header["name"] == "last-event-id"
     assert header["required"] is False
     assert header["schema"]["anyOf"][0]["pattern"] == r"^[0-9]{1,12}$"
+
+
+# 로그인 요구 — 최종 사용자 경로 셋은 그 요청의 토큰을 읽어 만든 값을 core 에 넘긴다
+# (step-up-login 02, ADR 0060). 로그인하지 않은 토큰과 로그인한 토큰을 둘 다 보내는 까닭은,
+# 경로가 "따지지 않는다"를 넘겨도 고정값을 넘겨도 어느 한쪽이 빨개지게 하기 위해서다.
+
+
+def _locked_plugins() -> FakePlugins:
+    plugins = FakePlugins()
+    plugins.require_login = frozenset({Rule(server=None, tool="add")})
+    return plugins
+
+
+def _login_headers(*, verified: bool) -> dict[str, str]:
+    payload = claims(ISSUER, "alice", T0)
+    if verified:
+        payload |= {"login_verified": True}
+    return bearer(sign(KEY, payload))
+
+
+@pytest.mark.parametrize("verified", [False, True], ids=["로그인 안 함", "로그인함"])
+async def test_시작_경로는_토큰의_로그인_확인_표시를_core_에_넘긴다(*, verified: bool) -> None:
+    async with _serving(_app(plugins=_locked_plugins())) as client:
+        response = await client.post(
+            START, json=_start("working"), headers=_login_headers(verified=verified)
+        )
+
+    _expect_login_outcome(_frames(response.text), verified=verified)
+
+
+@pytest.mark.parametrize("verified", [False, True], ids=["로그인 안 함", "로그인함"])
+async def test_이어_가기_경로는_토큰의_로그인_확인_표시를_core_에_넘긴다(*, verified: bool) -> None:
+    trace = FakeTrace()
+    _write(trace, "prev", _started("prev"), _llm("prev"), _finished("prev"))
+
+    async with _serving(_app(plugins=_locked_plugins(), trace=trace)) as client:
+        response = await client.post(
+            CONTINUATION.format(run_id="prev"),
+            json=_start("working"),
+            headers=_login_headers(verified=verified),
+        )
+
+    _expect_login_outcome(_frames(response.text), verified=verified)
+
+
+@pytest.mark.parametrize("verified", [False, True], ids=["로그인 안 함", "로그인함"])
+async def test_결정_경로는_결정을_보낸_토큰의_로그인_확인_표시를_core_에_넘긴다(
+    *,
+    verified: bool,
+) -> None:
+    """멈춘 사이 운영자가 로그인 요구를 더했다. 로그인하지 않은 결정은 승인이어도 부르지 않는다."""
+    plugins = FakePlugins()
+
+    async with _serving(_app(plugins=plugins)) as client:
+        run_id = await _paused_run(client)
+        plugins.require_login = frozenset({Rule(server=None, tool="add")})
+        response = await client.post(
+            _decide_path(run_id), json=APPROVE, headers=_login_headers(verified=verified)
+        )
+
+    frames = _frames(response.text)
+    assert [item["type"] for _, item in frames] == (
+        ["decided", "progress", "finished"] if verified else ["decided", "failed"]
+    )
+    if not verified:
+        assert frames[-1][1]["cause"] == "login_required"
+
+
+def _expect_login_outcome(
+    frames: Sequence[tuple[int, Mapping[str, object]]], *, verified: bool
+) -> None:
+    """로그인하지 않았으면 부르지 않은 호출은 진행 항목이 없고 실패 항목의 원인만 나간다."""
+    types = [item["type"] for _, item in frames]
+    if verified:
+        assert types == ["started", "progress", "finished"]
+        return
+    assert types == ["started", "failed"]
+    assert frames[-1][1]["cause"] == "login_required"
+    assert "로그인이 필요하다" not in json.dumps([item for _, item in frames], ensure_ascii=False)
+
+
+# 대화 넘겨받기 — 로그인한 사람이 로그인하기 전의 대화를 서버에서 이어 간다(step-up-login 03,
+# ADR 0060). 판정의 표는 core 시험(`tests/core/test_run.py` 의 "대화 넘겨받기" 절)이 고정하고
+# 여기서는 토큰의 두 주장이 그 판정까지 닿는 것과 200·404 를 본다.
+
+_ANON_ALICE = Principal(f"{ISSUER}|anon-1")
+
+
+# 로그인 확인 표시와 `anonymous_sub` 를 모두 적은 토큰의 주장 둘
+_CLAIMS: Mapping[str, object] = {"login_verified": True, "anonymous_sub": "anon-1"}
+
+
+def _claiming_headers(
+    claimed: Mapping[str, object] = _CLAIMS,
+    *,
+    issuer: str = ISSUER,
+    key: SigningKey = KEY,
+) -> dict[str, str]:
+    """`claimed` 의 주장만 더한 `kim` 의 토큰."""
+    return bearer(sign(key, {**claims(issuer, "kim", T0), **claimed}))
+
+
+async def test_로그인한_사람이_로그인_전의_실행을_이어_가면_200이고_넘겨받은_주체가_남는다() -> (
+    None
+):
+    trace = FakeTrace()
+    _finished_own(trace, "prev", _ANON_ALICE)
+    before = trace.of(RunId("prev"))
+
+    async with _serving(_app(trace=trace)) as client:
+        response = await client.post(
+            CONTINUATION.format(run_id="prev"), json=_start("echo"), headers=_claiming_headers()
+        )
+
+    assert response.status_code == 200
+    frames = _frames(response.text)
+    assert [item["type"] for _, item in frames][-1] == "finished"
+    new_run = frames[0][1]["run_id"]
+    assert isinstance(new_run, str)
+    started = trace.of(RunId(new_run))[0]
+    assert isinstance(started, RunStarted)
+    assert started.principal == Principal(f"{ISSUER}|kim")
+    assert started.taken_over_principal == _ANON_ALICE
+    assert trace.of(RunId("prev")) == before
+
+
+@pytest.mark.parametrize(
+    "headers",
+    [
+        pytest.param(_claiming_headers({"login_verified": True}), id="표시만"),
+        pytest.param(_claiming_headers({"anonymous_sub": "anon-1"}), id="익명만-표시-없음"),
+        pytest.param(
+            _claiming_headers({**_CLAIMS, "login_verified": False}), id="익명만-표시-거짓"
+        ),
+        pytest.param(_claiming_headers({**_CLAIMS, "anonymous_sub": "anon-2"}), id="다른-익명"),
+        # 발급자가 다른 사이트는 같은 sub 를 적어도 그 발급자의 주체만 가리킨다
+        pytest.param(_claiming_headers(issuer=OTHER_ISSUER, key=OTHER_KEY), id="다른-발급자"),
+    ],
+)
+async def test_넘겨받을_수_없는_토큰의_이어_가기는_없는_실행과_같은_404다(
+    headers: dict[str, str],
+) -> None:
+    trace = FakeTrace()
+    _finished_own(trace, "prev", _ANON_ALICE)
+    before = list(trace.events)
+
+    async with _serving(_app(trace=trace)) as client:
+        response = await client.post(
+            CONTINUATION.format(run_id="prev"), json=_start("echo"), headers=headers
+        )
+
+    assert response.status_code == 404
+    assert response.json()["message"] == NOT_FOUND_MESSAGE
+    assert trace.events == before
+
+
+async def test_멈춘_익명_실행은_넘겨받기_토큰으로_구독하거나_결정할_수_없다() -> None:
+    async with _serving(_app()) as client:
+        run_id = await _paused_run(client, "anon-1")
+        subscribed = await client.get(
+            SUBSCRIPTION.format(run_id=run_id), headers=_claiming_headers()
+        )
+        decided = await client.post(_decide_path(run_id), json=APPROVE, headers=_claiming_headers())
+        own = await client.post(_decide_path(run_id), json=APPROVE, headers=_as("anon-1"))
+
+    for response in (subscribed, decided):
+        assert response.status_code == 404
+        assert response.json()["message"] == NOT_FOUND_MESSAGE
+    assert own.status_code == 200
+
+
+async def test_멈춘_익명_실행의_이어_가기는_넘겨받을_수_있는_토큰이면_409다() -> None:
+    """주체 판정을 지난 뒤 끝남에서 막힌다. 판정의 차례(없다, 깨졌다, 다른 주체다, 끝나지
+    않았다)는 그대로라 표시 없는 사람에게는 404 다."""
+    async with _serving(_app()) as client:
+        run_id = await _paused_run(client, "anon-1")
+        claimed = await client.post(
+            CONTINUATION.format(run_id=run_id), json=_start("echo"), headers=_claiming_headers()
+        )
+        unclaimed = await client.post(
+            CONTINUATION.format(run_id=run_id),
+            json=_start("echo"),
+            headers=_claiming_headers({"login_verified": True}),
+        )
+
+    assert claimed.status_code == 409
+    assert "paused" in claimed.json()["message"]
+    assert unclaimed.status_code == 404
+
+
+async def test_시간당_실행_수는_로그인하면_그_사람의_몫으로_새로_센다() -> None:
+    """익명 주체가 상한을 다 썼어도 로그인한 사람의 이어 가기는 선다. 두 주체의 몫을 합치지
+    않는다(ADR 0060)."""
+    limits = SiteLimits(hourly_runs_per_principal=1)
+
+    async with _serving(_app(sites=_site(limits=limits))) as client:
+        first = await client.post(START, json=_start("echo"), headers=_as("anon-1"))
+        run_id = _frames(first.text)[0][1]["run_id"]
+        assert isinstance(run_id, str)
+        again = await client.post(START, json=_start("echo"), headers=_as("anon-1"))
+        continued = await client.post(
+            CONTINUATION.format(run_id=run_id), json=_start("echo"), headers=_claiming_headers()
+        )
+
+    assert again.status_code == 429
+    assert continued.status_code == 200

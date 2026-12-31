@@ -31,6 +31,7 @@ const FIELD_NAMES = {
   previous_run: "앞 실행",
   shortcuts: "바로가기",
   requesting_account: "요청한 계정",
+  taken_over_principal: "로그인 전 주체",
   request: "요청",
   model: "모델",
   prompt: "프롬프트",

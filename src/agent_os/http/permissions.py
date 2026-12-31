@@ -18,13 +18,20 @@
 않으면 FastAPI 가 의존성을 풀기 전에 422(`json_invalid`)를 낸다. 이 순서의 예외는 받아들인 것이다
 (명세 "요청을 판정하는 차례"의 5와 6).
 
+**표가 가르지 못하는 권한이 하나 있다.** 도구를 미리 승인한 평가를 시작하거나 이어 돌리거나 다시
+돌리려면 표의 '평가 관리'에 더해 '승인 결정'이 있어야 한다. 도구를 골랐는지는 본문이나 평가의 줄을
+봐야 알아 라우트 안에서 `check_approval_permission`으로 본다. 그래서 이 403만은 본문의 형식
+검사(422)보다 뒤다. 도는 동안 그 계정이 지금도 결정할 수
+있는지 묻는 함수도 계정 표와 권한 표를 묶은 것이라 여기 있다(`approval_check`. `main`이 worker에
+넘긴다).
+
 **표에 없는 오퍼레이션은 열린 것으로 읽지 않는다.** 그 경로에 닿으면 500 이다. 조립의 결함이고,
 새 경로가 권한 없이 열리는 쪽보다 닫히는 쪽이 낫다. 전수 검사가 먼저 잡는다.
 """
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
+from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass
 from enum import StrEnum
 
@@ -32,7 +39,7 @@ from fastapi import Depends, HTTPException, Request
 from fastapi.params import Depends as DependsMarker
 from fastapi.routing import APIRoute
 
-from agent_os.http.accounts import Tier
+from agent_os.http.accounts import AccountStore, Tier
 from agent_os.http.auth import operator_of
 
 # 로그인한 계정의 단계가 요구한 권한을 갖지 못했을 때의 403 문구. 고정이고 어느 권한이 모자랐는지
@@ -116,8 +123,18 @@ PERMISSION_TABLE: Mapping[str, Requirement] = {
     "delete_evaluation_set": Permission.MANAGE_EVALUATIONS,
     "list_evaluations": Permission.VIEW,
     "read_evaluation": Permission.VIEW,
+    "list_evaluation_answers": Permission.VIEW,
+    "read_evaluation_answer": Permission.VIEW,
+    "set_evaluation_verdict": Permission.MANAGE_EVALUATIONS,
+    "delete_evaluation_verdict": Permission.MANAGE_EVALUATIONS,
     "list_evaluation_items": Permission.VIEW,
+    "read_evaluation_run": Permission.VIEW,
+    "read_evaluation_agent": Permission.MANAGE_EVALUATIONS,
     "start_evaluation": Permission.MANAGE_EVALUATIONS,
+    "stop_evaluation": Permission.MANAGE_EVALUATIONS,
+    "resume_evaluation": Permission.MANAGE_EVALUATIONS,
+    "retry_evaluation": Permission.MANAGE_EVALUATIONS,
+    "delete_evaluation": Permission.MANAGE_EVALUATIONS,
 }
 
 
@@ -139,13 +156,13 @@ def permission_check(table: Mapping[str, Requirement]) -> Callable[[Request], No
             case Open() | LoginOnly():
                 return
             case Permission() as needed:
-                if needed not in _granted(request):
+                if needed not in granted_permissions(request):
                     raise HTTPException(status_code=403, detail=FORBIDDEN_FOR_ACCOUNT_MESSAGE)
 
     return check
 
 
-def _granted(request: Request) -> frozenset[Permission]:
+def granted_permissions(request: Request) -> frozenset[Permission]:
     """요청을 보낸 계정이 가진 권한(질의). 인증 미들웨어가 짧은 JWT 를 검증했을 때만 로그인이 요청에
     심긴다. 로그인 없이 지나가는 경로(`Open`)는 권한을 보지 않으므로, 권한을 요구하는 자리에 로그인
     없는 요청이 닿으면 조립의 결함이라 500 이다.
@@ -154,6 +171,31 @@ def _granted(request: Request) -> frozenset[Permission]:
     if claims is None:
         raise LookupError("권한을 요구하는 오퍼레이션에 로그인 없는 요청이 닿았다")
     return TIER_PERMISSIONS[claims.tier]
+
+
+def check_approval_permission(granted: frozenset[Permission]) -> None:
+    """미리 승인한 도구가 있는 평가를 돌리게 하려면 '승인 결정'도 있어야 한다. 그런 요청에만 부르고,
+    권한이 없으면 403이다.
+
+    권한의 집합을 인자로 받는 까닭은 지금은 두 단계가 모두 그 권한을 가져, 계정으로는 이 403을
+    만들 수 없기 때문이다.
+    """
+    if Permission.DECIDE not in granted:
+        raise HTTPException(status_code=403, detail=FORBIDDEN_FOR_ACCOUNT_MESSAGE)
+
+
+def approval_check(accounts: AccountStore) -> Callable[[str], Awaitable[bool]]:
+    """그 이름의 계정이 지금도 승인을 결정할 수 있는지 묻는 함수. 계정이 비활성이 아니고 '승인 결정'
+    권한이 있어야 한다. 로그인 실패로 잠깐 잠긴 것은 막힌 것이 아니다."""
+
+    async def may_decide(name: str) -> bool:
+        async with accounts.transaction() as work:
+            account = await work.read_account(name)
+        if account is None or account.disabled_at is not None:
+            return False
+        return Permission.DECIDE in TIER_PERMISSIONS[account.tier]
+
+    return may_decide
 
 
 # 운영자 경로의 라우터가 `dependencies=[REQUIRE_PERMISSION]` 로 건다. 라우트마다 걸지 않는다 — 걸지

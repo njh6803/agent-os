@@ -1,0 +1,25 @@
+# 티켓 answer-eval 07의 시험이 결함을 잡는지 보는 변이 표. 안내 시험은 구현 전부터 초록이었고, 거절
+# 문장을 스킬과 대 보는 비교는 빨강을 그 까닭으로 본 적이 없어 둘을 고른다. 도는 법:
+#   PYTHONUTF8=1 uv run python tools/mutate.py .scratch/answer-eval/probes/bundled_sets_mutations.toml
+
+[[mutation]]
+name = "스킬의 거절 문장이 바뀌어도 세트는 옛 문장을 둔다"
+tests = ["tests/tools/test_bundled_evaluation_sets.py"]
+expect = "red"
+expect_output = ["찾지 못했습니다"]
+
+[[mutation.edit]]
+file = "plugins/skills/cite-sources/SKILL.md"
+old = '''    등록된 문서에서 관련 내용을 찾지 못했으니, 다른 표현이나 다른 질문으로 다시 물어봐 주세요.'''
+new = '''    등록된 문서에서 관련 내용을 찾지 못했습니다. 다른 질문으로 다시 물어봐 주세요.'''
+
+[[mutation]]
+name = "안내가 계산 세트를 적지 않는다"
+tests = ["tests/tools/test_bundled_evaluation_sets.py"]
+expect = "red"
+expect_output = ["AssertionError: calc-tools.jsonl"]
+
+[[mutation.edit]]
+file = "deploy/standalone/evaluation-sets/README.md"
+old = '''## calc-tools.jsonl'''
+new = '''## 계산 세트'''

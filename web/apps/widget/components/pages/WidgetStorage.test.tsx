@@ -10,12 +10,14 @@ import { screen, waitFor, within } from "@testing-library/react";
 import type { UserEvent } from "@testing-library/user-event";
 import { expect, test, vi } from "vitest";
 import { gate, items, rejection, stream, frame } from "../../testing/network";
+import { showDocument } from "../../testing/signals";
 import {
   answerTokens,
   ISSUER,
   onTokenRequest,
   post,
   removeTokenListeners,
+  serveTimedTokens,
   serveTokens,
   siteToken,
   SUBJECT,
@@ -117,6 +119,23 @@ test("실패와 끝내지 못함의 교환은 원인과 실행 식별자째 남�
   expect(continued.map((request) => request.url)).toEqual(
     Array.from({ length: 3 }, () => `${location.origin}/end-user/runs/run_1/continuation`),
   );
+});
+
+test("로그인 요구로 실패한 교환은 새로 고친 뒤에도 그 안내이고 '다시 보내기'가 없다", async () => {
+  serveTokens();
+  onStart(() =>
+    items(
+      { type: "started", run_id: "run_1" },
+      { type: "failed", message: "고정 문구", run_id: "run_1", cause: "login_required" },
+    ),
+  );
+  await ask(openWidget(), "첫째");
+  await screen.findByRole("group", { name: "답할 수 없는 질문 안내" });
+
+  reload();
+
+  await screen.findByRole("group", { name: "답할 수 없는 질문 안내" });
+  expect(screen.queryByRole("button", { name: "다시 보내기" })).toBeNull();
 });
 
 // --- 새 탭과 묶음 견주기 ---
@@ -427,8 +446,18 @@ test("묶음과 run_id 도 넘으면 앞서 저장한 것을 지우고 메모리
 // --- 판과 모양 ---
 
 for (const [label, edit] of [
-  ["판이 2 인", (value: string) => value.replace('"version":1', '"version":2')],
-  ["판이 없는", (value: string) => value.replace('"version":1,', "")],
+  ["판이 1 인", (value: string) => value.replace('"version":2', '"version":1')],
+  ["판이 3 인", (value: string) => value.replace('"version":2', '"version":3')],
+  ["판이 없는", (value: string) => value.replace('"version":2,', "")],
+  [
+    "verified 가 참거짓이 아닌",
+    (value: string) => value.replace('"verified":false', '"verified":"no"'),
+  ],
+  ["verified 가 없는", (value: string) => value.replace('"verified":false,', "")],
+  [
+    "login 이 모르는 값인",
+    (value: string) => value.replace('"outcome":{', '"login":"later","outcome":{'),
+  ],
   ["JSON 이 아닌", (value: string) => value.slice(1)],
   ["sub 가 글자가 아닌", (value: string) => value.replace(`"sub":"${SUBJECT}"`, '"sub":7')],
   ["도구 줄의 성패가 참거짓이 아닌", (value: string) => value.replace('"ok":true', '"ok":"yes"')],
@@ -536,4 +565,119 @@ test("'새 대화'는 저장도 비워, 새로 고치면 첫 화면이고 다음
   await ask(user, "둘째");
   await findOutput("새로 끝");
   expect(started).toHaveLength(2);
+});
+
+// --- 주인과 로그인한 사람의 대화(step-up-login 티켓 04) ---
+
+/** 저장한 글. 저장이 없으면 시험이 틀린 것이다. */
+function savedText(): string {
+  const saved = sessionStorage.getItem(STORAGE_KEY);
+  if (saved === null) {
+    throw new Error("저장이 없다");
+  }
+  return saved;
+}
+
+test("로그인한 적이 없는 대화에 로그인 확인 표시가 든 토큰이 오면 대화가 바뀌지 않아도 곧바로 저장한다", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  const site = serveTimedTokens();
+  onStart(FINISHED);
+  await afterFinished(openWidget());
+  await untilSaved((saved) => {
+    expect(saved).toContain('"verified":false');
+  });
+
+  site.verified = true;
+  showDocument();
+
+  await untilSaved((saved) => {
+    expect(saved).toContain('"verified":true');
+  });
+  expect(screen.getByText("첫째")).toBeTruthy();
+});
+
+test("저장한 로그인한 사람의 대화는 새로 고친 뒤 같은 사람의 로그인하지 않은 토큰이면 그리지 않는다", async () => {
+  const site = serveTimedTokens();
+  site.verified = true;
+  onStart(FINISHED);
+  await afterFinished(openWidget());
+  await untilSaved((saved) => {
+    expect(saved).toContain('"verified":true');
+  });
+  site.verified = false;
+
+  reload();
+
+  expect(await screen.findByText(WELCOME)).toBeTruthy();
+  expect(screen.queryByText("첫째")).toBeNull();
+  await untilSaved((saved) => {
+    expect(saved).toBeNull();
+  });
+});
+
+test("저장을 되돌리며 로그아웃한 것으로 보고 비운 뒤에 나눈 새 대화는 같은 토큰을 또 받아도 남는다", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  const site = serveTimedTokens(10);
+  site.verified = true;
+  onStart(inTurn(FINISHED, finished("run_2", "새 대화의 답")));
+  await afterFinished(openWidget());
+  await untilSaved((saved) => {
+    expect(saved).toContain('"verified":true');
+  });
+  site.verified = false;
+
+  const user = reload();
+  expect(await screen.findByText(WELCOME)).toBeTruthy();
+  await ask(user, "로그아웃 뒤의 질문");
+  await findOutput("새 대화의 답");
+  const asked = site.ids.length;
+  await advance(1_000);
+  showDocument();
+  await waitFor(() => {
+    expect(site.ids.length).toBeGreaterThan(asked);
+  });
+  await advance(200);
+
+  expect(screen.getByText("로그아웃 뒤의 질문")).toBeTruthy();
+});
+
+test("저장한 로그인한 사람의 대화는 새로 고친 뒤 표시가 빠져도 로그인한 사람이라는 답이면 되살리고 표시를 든다", async () => {
+  const site = serveTimedTokens();
+  site.verified = true;
+  onStart(FINISHED);
+  await afterFinished(openWidget());
+  await untilSaved((saved) => {
+    expect(saved).toContain('"verified":true');
+  });
+  site.verified = false;
+  site.signedIn = true;
+
+  reload();
+
+  await findOutput("도착 예정입니다.");
+  expect(savedText()).toContain('"verified":true');
+});
+
+test("교환의 로그인 표시(login)는 되살린 뒤 다시 저장해도 남는다", async () => {
+  serveTokens();
+  onStart(FINISHED);
+  onContinue(finished("run_2", "둘째 끝"));
+  await afterFinished(openWidget());
+  await untilSaved((saved) => {
+    expect(saved).toContain("도착 예정입니다.");
+  });
+  sessionStorage.setItem(
+    STORAGE_KEY,
+    savedText().replace('"outcome":{', '"login":"cut","outcome":{'),
+  );
+
+  const user = reload();
+  await findOutput("도착 예정입니다.");
+  await ask(user, "둘째");
+  await findOutput("둘째 끝");
+
+  await untilSaved((saved) => {
+    expect(saved).toContain("둘째 끝");
+    expect(saved).toContain('"login":"cut"');
+  });
 });

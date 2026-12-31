@@ -7,6 +7,7 @@
 // 실패한 단계 이름이 보고서에 선다.
 
 import { ISSUER, readSiteChanges } from "@agent-os/e2e-stack";
+import { INITIAL_NOTICE_SUMMARY } from "@agent-os/portal-policy";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { stack } from "./env.ts";
 
@@ -162,13 +163,17 @@ test("등록한 사이트가 위젯 테스트 페이지의 위젯이 되고, 사
     expect(changes.map(({ action }) => action)).toEqual(["create", "update"]);
     expect(changes.map(({ account }) => account)).toEqual([accountName, accountName]);
     const [create, update] = changes;
-    // 등록은 값이 있는 칸마다 새 값을 남긴다. 위젯의 이름과 고지의 짧은 줄은 등록 때 비워 두었으므로 이 기록에 없다.
-    expect(create?.changes).toMatchObject({ agent: { after: "echo" } });
+    // 등록은 값이 있는 칸마다 새 값을 남긴다. 위젯의 이름은 등록 때 비워 두었으므로 이 기록에 없고, 고지의 짧은 줄은
+    // 등록 화면이 채워 둔 AI 안내가 남는다.
+    expect(create?.changes).toMatchObject({
+      agent: { after: "echo" },
+      notice_summary: { after: INITIAL_NOTICE_SUMMARY },
+    });
     expect(create?.changes).not.toHaveProperty("heading");
-    // 고침은 바뀐 칸마다 이전 값과 새 값을 남긴다. 이전 값은 등록 때 비워 둔 칸이라 비어 있다.
+    // 고침은 바뀐 칸마다 이전 값과 새 값을 남긴다. 위젯의 이름은 비어 있던 칸이고 짧은 줄은 등록 때의 AI 안내였다.
     expect(update?.changes).toMatchObject({
       heading: { before: null, after: HEADING },
-      notice_summary: { before: null, after: SUMMARY },
+      notice_summary: { before: INITIAL_NOTICE_SUMMARY, after: SUMMARY },
     });
   });
 

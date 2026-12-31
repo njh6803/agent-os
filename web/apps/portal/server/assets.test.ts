@@ -8,13 +8,16 @@ import { Script } from "node:vm";
 import { fontFiles } from "@agent-os/ui/fonts";
 import { expect, test } from "vitest";
 import {
+  closeWindowScript,
   fontFileTable,
   fontsCss,
+  loginStartScript,
   pageScript,
   staticText,
   stripPageScript,
   themeCss,
 } from "./assets.ts";
+import { REFRESH } from "./paths.ts";
 
 test("타입 주석을 벗긴 스크립트가 JavaScript 로 파싱된다", () => {
   const stripped = stripPageScript(
@@ -41,6 +44,26 @@ test("앱의 페이지 스크립트를 벗긴 결과는 JavaScript 로 파싱되
 
   expect(() => new Script(script)).not.toThrow();
   expect(script).not.toMatch(/^\s*(import|export)\s/mu);
+});
+
+test("창을 닫는 스크립트를 벗긴 결과는 JavaScript 로 파싱되는 고전 스크립트이고 창 닫기를 부른다", () => {
+  const script = closeWindowScript();
+
+  expect(() => new Script(script)).not.toThrow();
+  expect(script).not.toMatch(/^\s*(import|export)\s/mu);
+  expect(script).toContain("window.close()");
+});
+
+test("시작을 부르는 스크립트를 벗긴 결과는 JavaScript 로 파싱되는 고전 스크립트다", () => {
+  const script = loginStartScript();
+
+  expect(() => new Script(script)).not.toThrow();
+  expect(script).not.toMatch(/^\s*(import|export)\s/mu);
+});
+
+// 스크립트는 번들 없이 읽어 서버의 경로를 import 하지 못한다. 갱신 경로가 바뀌어도 e2e 는 초록이라 여기서 견준다.
+test("시작을 부르는 스크립트는 서버의 갱신 경로를 부른다", () => {
+  expect(loginStartScript()).toContain(`post("${REFRESH}")`);
 });
 
 test("글꼴 CSS 의 url 이 글꼴 경로 아래 파일 이름을 가리킨다", () => {

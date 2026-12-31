@@ -20,6 +20,8 @@ from tools.hook_prompt_directive import (
 # next-session 의 지시문 형식과 칸마다의 규칙이 든 파일. 그 스킬이 상황마다 나뉜 뒤(harness 027)의
 # 자리다.
 NEXT_SESSION = Path(__file__).parents[2] / ".claude" / "skills" / "next-session" / "directive.md"
+CLOUD_OPEN = Path(__file__).parents[2] / ".claude" / "skills" / "open-session" / "cloud.md"
+OPEN_SCRIPT = Path(__file__).parents[2] / "tools" / "open_session.ps1"
 ISSUE_TRACKER = Path(__file__).parents[2] / "docs" / "agents" / "issue-tracker.md"
 
 # 티켓 05 세션이 실제로 받은 첫 메시지(2026-09-23). 앱이 딥링크의 첫 `/` 를 U+FF0F 로 바꿔 넣었고
@@ -180,6 +182,51 @@ def _opened(root: str = ROOT, skill: str = "implement") -> str:
 def test_연_저장소와_작업_폴더가_같으면_막지_않고_이름을_붙인다() -> None:
     assert block_reason_for(_opened(), ROOT) is None
     context = context_for(_opened())
+    assert context is not None
+    assert "`feature/05-traces-list`" in context
+
+
+def _cloud_first_line() -> str:
+    """클라우드에서 여는 절차(open-session `cloud.md`)가 든 첫 줄의 틀. 코드 블록 안의 한 줄이다."""
+    lines = [
+        line.strip()
+        for line in CLOUD_OPEN.read_text(encoding="utf-8").splitlines()
+        if line.strip().startswith(".claude/skills/<이름>/SKILL.md ")
+    ]
+    assert len(lines) == 1, lines
+    return lines[0]
+
+
+def test_클라우드_절차의_첫_줄은_스크립트가_옮기는_글과_글자까지_같다() -> None:
+    """클라우드에서는 스크립트가 아니라 에이전트가 틀을 채워 첫 줄을 만든다. 두 글이 갈리면 한쪽으로
+    연 세션만 훅이 막거나 스킬을 찾지 못한다."""
+    script = OPEN_SCRIPT.read_text(encoding="utf-8-sig")
+    shapes = re.findall(r'return "(\$skill .*?)"\.TrimEnd\(\)', script)
+    assert len(shapes) == 1, shapes
+    shape = (
+        shapes[0]
+        .replace("``", "`")
+        .replace("$skill", ".claude/skills/<이름>/SKILL.md")
+        .replace("$root", "<루트>")
+        .replace("$rest", "<인자>")
+    )
+
+    assert _cloud_first_line() == shape
+
+
+def test_클라우드_절차의_첫_줄로_연_지시문을_훅이_알아본다() -> None:
+    root = "/home/user/agent-os"
+    first = (
+        _cloud_first_line()
+        .replace("<이름>", "implement")
+        .replace("<루트>", root)
+        .replace("<인자>", ".scratch/admin-api/issues/05-traces-list.md")
+    )
+    prompt = DIRECTIVE.replace(DIRECTIVE.splitlines()[0], first, 1)
+
+    assert block_reason_for(prompt, root) is None
+    assert block_reason_for(prompt, "/home/user/other") is not None
+    context = context_for(prompt)
     assert context is not None
     assert "`feature/05-traces-list`" in context
 

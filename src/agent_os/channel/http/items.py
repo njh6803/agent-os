@@ -173,13 +173,16 @@ type EndUserItem = Annotated[
 
 
 def project(event: Event) -> EndUserItem | None:
-    """이벤트 하나를 항목 하나 또는 없음으로(질의). 종류로 가르고 모델 호출은 도구 요청이 있는지
-    본다."""
+    """이벤트 하나를 항목 하나 또는 없음으로(질의). 종류로 가르고 모델 호출은 도구 요청이 있는지,
+    도구 호출은 로그인 요구로 부르지 않은 것인지를 본다. 부르지 않은 호출은 진행이 아니라서 항목이
+    없고, 실행의 결말은 뒤이은 실패 항목이 말한다(ADR 0060)."""
     match event:
         case RunStarted(run_id=run_id):
             return StartedItem(run_id=run_id)
         case LlmCalled(tool_calls=tool_calls) if tool_calls:
             return CallingItem(tools=tuple(call.name for call in tool_calls))
+        case ToolCalled(rule="require_login"):
+            return None
         case ToolCalled(tool=tool, ok=ok):
             return ProgressItem(tool=tool, ok=ok)
         case RunPaused(tool=tool, args=args):

@@ -1389,8 +1389,14 @@ def _rule_set(
     deny: tuple[Rule, ...] = (),
     ask: tuple[Rule, ...] = (),
     allow: tuple[Rule, ...] = (),
+    require_login: tuple[Rule, ...] = (),
 ) -> RuleSet:
-    return RuleSet(deny=frozenset(deny), ask=frozenset(ask), allow=frozenset(allow))
+    return RuleSet(
+        deny=frozenset(deny),
+        ask=frozenset(ask),
+        allow=frozenset(allow),
+        require_login=frozenset(require_login),
+    )
 
 
 def test_규칙_파일이_없으면_빈_규칙이다(root: Path) -> None:
@@ -1423,6 +1429,24 @@ def test_규칙_파일의_공통_표와_에이전트_표와_세_꼴의_줄이_�
             allow=(_whole("everything"),),
         ),
         agents={PluginName("calc"): _rule_set(allow=(_one("everything", "add"),))},
+    )
+
+
+def test_로그인_요구_배열은_공통_표와_에이전트_표에서_deny_ask_와_같은_세_꼴로_읽힌다(
+    root: Path,
+) -> None:
+    _rules_file(
+        root,
+        'schema_version = "1"\n'
+        "[common]\n"
+        'require_login = ["get-orders", "crm:*"]\n'
+        "[agents.calc]\n"
+        'require_login = ["everything:add"]\n',
+    )
+
+    assert _plugins(root).read_rules() == Rules(
+        common=_rule_set(require_login=(_bare("get-orders"), _whole("crm"))),
+        agents={PluginName("calc"): _rule_set(require_login=(_one("everything", "add"),))},
     )
 
 
@@ -1484,7 +1508,7 @@ ACCEPTED = (
     pytest.param(
         'schema_version = "1"\n[common]\n[agents.calc]\n',
         Rules(agents={PluginName("calc"): _rule_set()}),
-        id="세 배열이 모두 없다",
+        id="배열이 모두 없다",
     ),
     pytest.param(
         'schema_version = "1"\n[common]\ndeny = ["rm", "rm"]\n',
@@ -1534,6 +1558,11 @@ ACCEPTED = (
         Rules(common=_rule_set(allow=(_one("everything", "get_*"),))),
         id="allow 의 서버에 묶인 패턴",
     ),
+    pytest.param(
+        'schema_version = "1"\n[common]\nrequire_login = ["*", "get_*"]\n',
+        Rules(common=_rule_set(require_login=(_bare("*"), _bare("get_*")))),
+        id="require_login 의 맨 별표와 접두 패턴",
+    ),
 )
 
 
@@ -1577,6 +1606,18 @@ def test_한_배열_안의_같은_줄_둘은_하나로_합쳐지고_자리는_�
 
 # 깨진 파일. (본문, 문구에 들어야 할 칸의 자리, 오류 종류)
 BROKEN_RULES = (
+    pytest.param(
+        'schema_version = "1"\n[common]\nrequire_login = ["a:b:c"]\n',
+        "common.require_login.0",
+        "string_pattern_mismatch",
+        id="로그인 요구의 콜론 둘",
+    ),
+    pytest.param(
+        'schema_version = "1"\n[agents.calc]\nrequire_login = ["get orders"]\n',
+        "agents.calc.require_login.0",
+        "string_pattern_mismatch",
+        id="로그인 요구의 공백",
+    ),
     pytest.param('[common]\ndeny = ["rm"]\n', "schema_version", "missing", id="형식 버전이 없다"),
     pytest.param('schema_version = "2"\n', "schema_version", "literal_error", id="모르는 버전"),
     pytest.param(

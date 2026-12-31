@@ -1,0 +1,180 @@
+# 티켓 05(로그인을 마치면 창이 닫히고 위젯에 이름이 보인다)의 "돌아온 요청" 시험이 재는 것을 변이로 본다.
+# 돌리기: PYTHONUTF8=1 uv run python tools/mutate.py .scratch/portal-login/probes/login_callback_mutations.toml
+# 브라우저 e2e 는 넣지 않는다. 네트워크를 타지 않는다.
+
+[runner.vitest]
+command = ["pnpm", "exec", "vitest", "run"]
+cwd = "web"
+judge = "vitest"
+
+[[mutation]]
+name = "ID 토큰의 서명을 보지 않음"
+runner = "vitest"
+tests = ["apps/portal/server/login-callback.test.ts"]
+expect = "red"
+expect_output = ["to contain '로그인 서버의 답을 확인하지 못했다'"]
+
+[[mutation.edit]]
+file = "web/apps/portal/server/oidc.ts"
+old = '''
+    client.enableNonRepudiationChecks(configuration);
+'''
+new = '''
+'''
+
+[[mutation]]
+name = "state 가 다른 요청도 도중 쿠키를 지움"
+runner = "vitest"
+tests = ["apps/portal/server/login-callback.test.ts"]
+expect = "red"
+expect_output = ["expected [ Array(1) ] to deeply equal []"]
+
+[[mutation.edit]]
+file = "web/apps/portal/server/login-callback.ts"
+old = '''
+    return { page: "login-incomplete", setCookies: [] };
+'''
+new = '''
+    return {
+      page: "login-incomplete",
+      setCookies: [context.loginCookies.clearedTransactionCookie(serverName)],
+    };
+'''
+
+[[mutation]]
+name = "로그인 도중에 바뀐 항목으로 보냄"
+runner = "vitest"
+tests = ["apps/portal/server/login-callback.test.ts"]
+expect = "red"
+expect_output = ["to contain '로그인하는 동안 로그인 서버의 설정이 바뀌었다'"]
+
+[[mutation.edit]]
+file = "web/apps/portal/server/login-callback.ts"
+old = '''
+  if (server === undefined || serverMarkOf(server) !== transaction.serverMark) {
+'''
+new = '''
+  if (server === undefined) {
+'''
+
+[[mutation]]
+name = "본문에 넣는 방식을 무시함"
+runner = "vitest"
+tests = ["apps/portal/server/login-callback.test.ts"]
+expect = "red"
+expect_output = ["to be undefined"]
+
+[[mutation.edit]]
+file = "web/apps/portal/server/oidc.ts"
+old = '''
+      target.clientAuth === "post"
+'''
+new = '''
+      target.clientSecret === ""
+'''
+
+[[mutation]]
+name = "돌아온 페이지의 Referrer-Policy 빼기"
+runner = "vitest"
+tests = ["apps/portal/server/login-callback.test.ts"]
+expect = "red"
+expect_output = ["expected undefined to be 'no-referrer'"]
+
+[[mutation.edit]]
+file = "web/apps/portal/server/handler.ts"
+old = '''
+    headers: { ...shown.headers, "Referrer-Policy": "no-referrer" },
+'''
+new = '''
+    headers: { ...shown.headers },
+'''
+
+[[mutation]]
+name = "anon- 접두를 받음"
+runner = "vitest"
+tests = ["apps/portal/server/login-callback.test.ts"]
+expect = "red"
+expect_output = ["> 식별자가 anon- 으로 시작한다 면"]
+
+[[mutation.edit]]
+file = "web/apps/portal/server/identity.ts"
+old = '''
+  if (subject.startsWith(ANONYMOUS_PREFIX)) {
+    return denied("subject-anonymous");
+  }
+'''
+new = '''
+'''
+
+[[mutation]]
+name = "긴 식별자를 받음"
+runner = "vitest"
+tests = ["apps/portal/server/login-callback.test.ts"]
+expect = "red"
+expect_output = ["> 식별자가 255자를 넘는다 면"]
+
+[[mutation.edit]]
+file = "web/apps/portal/server/identity.ts"
+old = '''Array.from(subject).length > SUBJECT_LIMIT || '''
+new = ''''''
+
+[[mutation]]
+name = "정확히 읽지 못하는 큰 정수를 받음"
+runner = "vitest"
+tests = ["apps/portal/server/login-callback.test.ts"]
+expect = "red"
+expect_output = ["> 식별자가 정확히 읽지 못하는 큰 정수다 면"]
+
+[[mutation.edit]]
+file = "web/apps/portal/server/identity.ts"
+old = '''
+  if (integer !== undefined && !Number.isSafeInteger(integer)) {
+    return denied("subject-invalid");
+  }
+'''
+new = '''
+'''
+
+[[mutation]]
+name = "이름을 자르지 않음"
+runner = "vitest"
+tests = ["apps/portal/server/login-callback.test.ts"]
+expect = "red"
+expect_output = ["가가😀나\","]
+
+[[mutation.edit]]
+file = "web/apps/portal/server/identity.ts"
+old = '''.slice(0, NAME_LIMIT)'''
+new = ''''''
+
+[[mutation]]
+name = "정해 둔 시간 대신 ID 토큰의 끝을 씀"
+runner = "vitest"
+tests = ["apps/portal/server/login-callback.test.ts"]
+expect = "red"
+expect_output = ["\"endsAtSeconds\""]
+
+[[mutation.edit]]
+file = "web/apps/portal/server/login-callback.ts"
+old = '''
+    server.session === "fixed" && server.sessionMinutes !== undefined
+'''
+new = '''
+    server.session === "id_token" && server.sessionMinutes !== undefined
+'''
+
+[[mutation]]
+name = "설정 문서의 발급자를 글자로 견주지 않음"
+runner = "vitest"
+tests = ["apps/portal/server/login-callback.test.ts"]
+expect = "red"
+expect_output = ["to contain '로그인 서버의 답을 확인하지 못했다'"]
+
+[[mutation.edit]]
+file = "web/apps/portal/server/oidc.ts"
+old = '''
+    return metadata.issuer === target.issuer ? metadata : undefined;
+'''
+new = '''
+    return metadata;
+'''

@@ -144,6 +144,10 @@ test("고지 확인 덮개와 뼈대와 짧은 고지와 로그인 단추 줄을
     "pp-notice",
     "pp-both",
     "pp-login-button",
+    // 로그인 모드 사이트의 로그인 전 화면도 위젯이 그린다. 페이지의 알림 상자와 글은 없다.
+    'id="pp-login"',
+    "이 사이트는 로그인이 필요합니다.",
+    "로그인은 아직 제공하지 않습니다.",
     "고지 전문",
     "질문하기 전에 읽어 주세요",
     "확인하고 질문하기",
@@ -181,18 +185,13 @@ test("사이트를 바꾼 뒤의 정보 글 자리는 비어 있는 role status 
   expect(template?.[1]).toMatch(/<svg[^>]*aria-hidden="true"/u);
 });
 
-test("로그인 사이트의 상자와 열 사이트가 없다는 상자는 위젯 자리 안에서 처음에 숨겨져 있다", () => {
-  const login =
-    /<div class="pp-login" id="pp-login" hidden>(.*?)<\/div>\s*<\/div>\s*<\/div>/su.exec(html);
-  expect(login?.[1]).toContain('<div class="pp-alert pp-alert-info" role="status">');
-  expect(login?.[1]).toContain("이 사이트는 로그인이 필요합니다.");
-  expect(login?.[1]).toContain("로그인은 아직 제공하지 않습니다.");
-  expect(login?.[1]).toMatch(/<svg[^>]*aria-hidden="true"/u);
+test("열 사이트가 없다는 상자는 위젯 자리 안에서 처음에 숨겨져 있다", () => {
   const empty =
     /<div class="pp-login" id="pp-empty" hidden>(.*?)<\/div>\s*<\/div>\s*<\/div>/su.exec(html);
+  expect(empty?.[1]).toContain('<div class="pp-alert pp-alert-info" role="status">');
+  expect(empty?.[1]).toMatch(/<svg[^>]*aria-hidden="true"/u);
   expect(empty?.[1]).toContain("열 수 있는 사이트가 없다.");
   expect(empty?.[1]).toContain("위젯 관리 화면에서 사이트를 위젯 테스트 페이지에 담는다.");
-  expect(html.indexOf('id="pp-login"')).toBeGreaterThan(html.indexOf('id="pp-widget"'));
   expect(html.indexOf('id="pp-empty"')).toBeGreaterThan(html.indexOf('id="pp-widget"'));
 });
 

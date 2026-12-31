@@ -43,7 +43,13 @@ _SHAPES = {
     "evidence": "document 와 passage 를 든 객체의 목록이어야 한다",
     "document": "1자 이상의 글이어야 한다",
     "passage": "1자 이상의 글이어야 한다",
+    "tools": "required 와 forbidden 을 든 객체여야 한다",
+    "phrases": "required 와 forbidden 을 든 객체여야 한다",
+    "required": "1자 이상의 글의 목록이어야 한다",
+    "forbidden": "1자 이상의 글의 목록이어야 한다",
     "source_line": "200자까지의 글이어야 한다",
+    "criterion": "1자 이상의 글이어야 한다",
+    "judging_instructions": "20,000자까지의 글이어야 한다",
     "reading": "객체여야 한다",
     "settings": "객체여야 한다",
 }

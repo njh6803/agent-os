@@ -397,6 +397,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/evaluation-agents/{name}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Read Evaluation Agent */
+    get: operations["read_evaluation_agent"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/evaluation-sets": {
     parameters: {
       query?: never;
@@ -480,7 +497,60 @@ export interface paths {
     get: operations["read_evaluation"];
     put?: never;
     post?: never;
+    /** Delete Evaluation */
+    delete: operations["delete_evaluation"];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/evaluations/{evaluation_id}/answers": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** List Answers */
+    get: operations["list_evaluation_answers"];
+    put?: never;
+    post?: never;
     delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/evaluations/{evaluation_id}/answers/{run_id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Read Answer */
+    get: operations["read_evaluation_answer"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/evaluations/{evaluation_id}/answers/{run_id}/verdict": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /** Set Verdict */
+    put: operations["set_evaluation_verdict"];
+    post?: never;
+    /** Delete Verdict */
+    delete: operations["delete_evaluation_verdict"];
     options?: never;
     head?: never;
     patch?: never;
@@ -497,6 +567,74 @@ export interface paths {
     get: operations["list_evaluation_items"];
     put?: never;
     post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/evaluations/{evaluation_id}/resume": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Resume Evaluation */
+    post: operations["resume_evaluation"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/evaluations/{evaluation_id}/retry": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Retry Evaluation */
+    post: operations["retry_evaluation"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/evaluations/{evaluation_id}/runs/{run_id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Read Evaluation Run */
+    get: operations["read_evaluation_run"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/evaluations/{evaluation_id}/stop": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Stop Evaluation */
+    post: operations["stop_evaluation"];
     delete?: never;
     options?: never;
     head?: never;
@@ -712,7 +850,7 @@ export interface components {
       tier: "system_admin" | "admin";
     };
     /** @enum {string} */
-    AppliedRule: "deny" | "requires_approval" | "ask" | "allow" | "default";
+    AppliedRule: "deny" | "require_login" | "requires_approval" | "ask" | "allow" | "default";
     /**
      * ApprovalDenied
      * @description 사람이 거부했다. 사유는 거부에만 있다. 거부는 실행을 끝내지 않는다.
@@ -1189,25 +1327,44 @@ export interface components {
      * @description 평가 하나.
      */
     Evaluation: {
+      accuracy: components["schemas"]["EvaluationAccuracy"] | null;
       /** Agent */
       agent: string;
       /** Ahead */
       ahead: number | null;
       conditions: components["schemas"]["EvaluationConditions"];
+      /** Criterion Count */
+      criterion_count: number;
       /** Denied Tools */
       denied_tools: components["schemas"]["EvaluationDeniedTool"][];
       /** Failed Count */
       failed_count: number;
       /** Finished Count */
       finished_count: number;
+      /** Has Approved Tools */
+      has_approved_tools: boolean;
       /**
        * Id
        * Format: uuid
        */
       id: string;
       interruption: components["schemas"]["Interruption"] | null;
+      judge_changed: components["schemas"]["EvaluationChangedCount"] | null;
+      /** Judge Model */
+      judge_model: string | null;
+      /** Last Run By */
+      last_run_by: string;
       /** Model */
       model: string;
+      numbers: components["schemas"]["EvaluationNumbers"];
+      /** Pass Number */
+      pass_number: number;
+      /** Remaining Seconds */
+      remaining_seconds: number | null;
+      /** Retry Runs */
+      retry_runs: number;
+      /** Retry Verdicts */
+      retry_verdicts: number;
       /** Rounds */
       rounds: number;
       /**
@@ -1217,6 +1374,7 @@ export interface components {
       set_id: string;
       /** Set Name */
       set_name: string;
+      settings_changed: components["schemas"]["EvaluationChangedCount"] | null;
       /** Slot Count */
       slot_count: number;
       /**
@@ -1227,10 +1385,156 @@ export interface components {
       /** Started By */
       started_by: string;
       state: components["schemas"]["EvaluationState"];
+      /** Unread Pieces */
+      unread_pieces: boolean;
       /** Version */
       version: number;
       /** Worker Running */
       worker_running: boolean;
+    };
+    /**
+     * EvaluationAccuracy
+     * @description 평가의 정답률.
+     */
+    EvaluationAccuracy: {
+      /** Correct */
+      correct: number;
+      /** Counted */
+      counted: number;
+      /** Unjudged */
+      unjudged: number;
+    };
+    /**
+     * EvaluationAgent
+     * @description 평가를 시작하며 고를 것. `servers`는 그 에이전트가 쓰는 연결의 이름들이다.
+     */
+    EvaluationAgent: {
+      /** Servers */
+      servers: string[];
+      /** Tools */
+      tools: components["schemas"]["EvaluationAgentTool"][];
+    };
+    /**
+     * EvaluationAgentTool
+     * @description 승인을 묻거나 막히는 도구 하나. `blocked`면 승인해도 부르지 않는다.
+     */
+    EvaluationAgentTool: {
+      /** Blocked */
+      blocked: boolean;
+      /** Server */
+      server: string;
+      /** Tool */
+      tool: string;
+      /** Written In */
+      written_in: components["schemas"]["WrittenIn"][];
+    };
+    /**
+     * EvaluationAnswer
+     * @description 판정할 답 하나.
+     */
+    EvaluationAnswer: {
+      /** Criterion */
+      criterion: string;
+      /** Duration Ms */
+      duration_ms: number | null;
+      /** Expected Documents */
+      expected_documents: string[];
+      human_verdict: components["schemas"]["EvaluationHumanVerdict"] | null;
+      /** Item Id */
+      item_id: string;
+      /** Model */
+      model: string;
+      record: components["schemas"]["EvaluationAnswerRecord"] | null;
+      /** Request */
+      request: string;
+      /** Round */
+      round: number;
+      /** Run Id */
+      run_id: string;
+      /** Type */
+      type: string | null;
+      /** Unjudged Reason */
+      unjudged_reason: string | null;
+      verdict: components["schemas"]["EvaluationVerdict"] | null;
+    };
+    /**
+     * EvaluationAnswerCounts
+     * @description 거르기마다의 답의 수.
+     */
+    EvaluationAnswerCounts: {
+      /** All */
+      all: number;
+      /** Incorrect */
+      incorrect: number;
+      /** Unjudged */
+      unjudged: number;
+      /** Unseen */
+      unseen: number;
+    };
+    /**
+     * EvaluationAnswerList
+     * @description 판정할 답의 한 쪽. 회차, 항목 차례다.
+     */
+    EvaluationAnswerList: {
+      /** Answers */
+      answers: components["schemas"]["EvaluationAnswerRow"][];
+      counts: components["schemas"]["EvaluationAnswerCounts"];
+      /** Next Cursor */
+      next_cursor: string | null;
+    };
+    /**
+     * EvaluationAnswerPiece
+     * @description 검색한 조각 하나.
+     */
+    EvaluationAnswerPiece: {
+      /** Document */
+      document: string;
+      /** Search */
+      search: number;
+      /** Text */
+      text: string;
+      /** Title */
+      title: string;
+      /** Updated At */
+      updated_at: string;
+    };
+    /**
+     * EvaluationAnswerRecord
+     * @description 실행 기록에서 읽은 답과 검색한 조각과 다른 도구의 결과.
+     */
+    EvaluationAnswerRecord: {
+      /** Answer */
+      answer: string;
+      /** Other Results */
+      other_results: components["schemas"]["EvaluationOtherResult"][];
+      /** Pieces */
+      pieces: components["schemas"]["EvaluationAnswerPiece"][];
+    };
+    /**
+     * EvaluationAnswerRow
+     * @description 판정할 답의 줄.
+     */
+    EvaluationAnswerRow: {
+      human_verdict: components["schemas"]["EvaluationHumanVerdict"] | null;
+      /** Item Id */
+      item_id: string;
+      /** Request */
+      request: string;
+      /** Round */
+      round: number;
+      /** Run Id */
+      run_id: string;
+      verdict: components["schemas"]["EvaluationVerdict"] | null;
+    };
+    /**
+     * EvaluationApprovedTool
+     * @description 미리 승인하는 도구 하나.
+     */
+    EvaluationApprovedTool: {
+      /** Server */
+      server: string;
+      /** Tool */
+      tool: string;
     };
     /**
      * EvaluationAttemptRow
@@ -1248,6 +1552,16 @@ export interface components {
       run_id: string | null;
     };
     /**
+     * EvaluationChangedCount
+     * @description 시작할 때와 지문이 다른 것의 수(`changed`)와 지문이 있는 것의 수(`total`).
+     */
+    EvaluationChangedCount: {
+      /** Changed */
+      changed: number;
+      /** Total */
+      total: number;
+    };
+    /**
      * EvaluationConditions
      * @description 시작할 때 적은 조건.
      */
@@ -1256,11 +1570,38 @@ export interface components {
       agent_os_version: string | null;
       /** Agent Version */
       agent_version: string | null;
+      /** Approved Tools */
+      approved_tools: components["schemas"]["EvaluationApprovedTool"][];
+      /** Judge Instructions */
+      judge_instructions: string | null;
+      /** Judge Model Id */
+      judge_model_id: string | null;
       model_card: components["schemas"]["EvaluationModelCard"];
       /** Model Id */
       model_id: string | null;
       /** Model Version */
       model_version: string | null;
+    };
+    /**
+     * EvaluationConsistency
+     * @description 검사마다 회차 사이에 결과가 같았던 항목의 비율.
+     */
+    EvaluationConsistency: {
+      phrase_check: components["schemas"]["EvaluationRatio"];
+      search_hit: components["schemas"]["EvaluationRatio"];
+      source_hit: components["schemas"]["EvaluationRatio"];
+      tool_check: components["schemas"]["EvaluationRatio"];
+      verdict: components["schemas"]["EvaluationRatio"];
+    };
+    /**
+     * EvaluationDefaultInstructions
+     * @description 제품에 든 기본 판정 지시문 둘.
+     */
+    EvaluationDefaultInstructions: {
+      /** With Reading */
+      with_reading: string;
+      /** Without Reading */
+      without_reading: string;
     };
     /**
      * EvaluationDeniedTool
@@ -1273,10 +1614,31 @@ export interface components {
       tool: string;
     };
     /**
+     * EvaluationHumanVerdict
+     * @description 사람의 판정 하나.
+     */
+    EvaluationHumanVerdict: {
+      /** Account */
+      account: string;
+      /** Correct */
+      correct: boolean;
+      /**
+       * Decided At
+       * Format: date-time
+       */
+      decided_at: string;
+      /** Reason */
+      reason: string;
+      /** Ungrounded */
+      ungrounded: boolean | null;
+    };
+    /**
      * EvaluationItem
      * @description 평가 항목 하나. 에이전트에게 보낼 요청과 그 실행에 거는 검사다.
      */
     EvaluationItem: {
+      /** Criterion */
+      criterion?: string | null;
       /**
        * Evidence
        * @default []
@@ -1284,8 +1646,22 @@ export interface components {
       evidence: components["schemas"]["ExpectedEvidence"][];
       /** Id */
       id: string;
+      /**
+       * @default {
+       *       "forbidden": [],
+       *       "required": []
+       *     }
+       */
+      phrases: components["schemas"]["ExpectedPhrases"];
       /** Request */
       request: string;
+      /**
+       * @default {
+       *       "forbidden": [],
+       *       "required": []
+       *     }
+       */
+      tools: components["schemas"]["ExpectedTools"];
       /** Type */
       type?: string | null;
     };
@@ -1300,8 +1676,14 @@ export interface components {
       failed: number;
       /** Finished */
       finished: number;
+      /** Incorrect */
+      incorrect: number;
       /** Remaining */
       remaining: number;
+      /** Unexpected */
+      unexpected: number;
+      /** Varied */
+      varied: number;
     };
     /**
      * EvaluationItemList
@@ -1313,21 +1695,48 @@ export interface components {
       items: components["schemas"]["EvaluationItemRow"][];
     };
     /**
+     * EvaluationItemRound
+     * @description 항목의 한 회차. 마지막으로 끝난 시도의 값이고, 끝난 시도가 없으면 `attempt`가 비었다.
+     */
+    EvaluationItemRound: {
+      /** Answered */
+      answered: boolean | null;
+      /** Attempt */
+      attempt: number | null;
+      /** Duration Ms */
+      duration_ms: number | null;
+      evidence: components["schemas"]["EvidenceResult"] | null;
+      human_verdict: components["schemas"]["EvaluationHumanVerdict"] | null;
+      phrases: components["schemas"]["PhraseCheckResult"] | null;
+      /** Round */
+      round: number;
+      /** Search Count */
+      search_count: number | null;
+      source: components["schemas"]["SourceOutcome"] | null;
+      /** Tool Failure */
+      tool_failure: boolean | null;
+      tools: components["schemas"]["ToolCheckResult"] | null;
+      /** Unjudged Reason */
+      unjudged_reason: string | null;
+      /** Unlisted Source */
+      unlisted_source: boolean | null;
+      verdict: components["schemas"]["EvaluationVerdict"] | null;
+    };
+    /**
      * EvaluationItemRow
-     * @description 항목의 줄. 검사 결과와 걸린 시간은 마지막으로 끝난 시도의 것이다.
+     * @description 항목의 줄. 검사 결과와 걸린 시간은 회차마다 있다.
      */
     EvaluationItemRow: {
       /** Attempts */
       attempts: components["schemas"]["EvaluationAttemptRow"][];
-      /** Duration Ms */
-      duration_ms: number | null;
-      evidence: components["schemas"]["EvidenceResult"] | null;
       /** Evidence Count */
       evidence_count: number;
       /** Item Id */
       item_id: string;
       /** Request */
       request: string;
+      /** Rounds */
+      rounds: components["schemas"]["EvaluationItemRound"][];
       /** Type */
       type: string | null;
     };
@@ -1360,6 +1769,140 @@ export interface components {
       quantization?: string | null;
     };
     /**
+     * EvaluationNumbers
+     * @description 평가의 요약 숫자. 비율과 분포는 한 번도 돌지 않은 자리가 있으면 비었다.
+     */
+    EvaluationNumbers: {
+      accuracy: components["schemas"]["EvaluationRatio"] | null;
+      consistency: components["schemas"]["EvaluationConsistency"] | null;
+      /** Duration Ms */
+      duration_ms: number;
+      /** First Failed Count */
+      first_failed_count: number;
+      human_agreement: components["schemas"]["EvaluationRatio"] | null;
+      /** Input Tokens */
+      input_tokens: number;
+      /** Judge Input Tokens */
+      judge_input_tokens: number;
+      /** Judge Output Tokens */
+      judge_output_tokens: number;
+      /** Model Call Count */
+      model_call_count: number;
+      /** Output Tokens */
+      output_tokens: number;
+      phrase_check: components["schemas"]["EvaluationRatio"] | null;
+      /** Rerun Count */
+      rerun_count: number;
+      /** Search Counts */
+      search_counts: components["schemas"]["EvaluationSearchCount"][] | null;
+      search_hit: components["schemas"]["EvaluationSearchHits"] | null;
+      source_hit: components["schemas"]["EvaluationRatio"] | null;
+      /** Tool Call Count */
+      tool_call_count: number;
+      tool_check: components["schemas"]["EvaluationRatio"] | null;
+      /** Tool Failures */
+      tool_failures: number;
+      /** Types */
+      types: components["schemas"]["EvaluationTypeRatio"][] | null;
+      ungrounded: components["schemas"]["EvaluationRatio"] | null;
+      unlisted_source: components["schemas"]["EvaluationRatio"] | null;
+      /** Unlisted Source Counted */
+      unlisted_source_counted: boolean;
+      verdicts: components["schemas"]["EvaluationVerdictCounts"] | null;
+    };
+    /**
+     * EvaluationOtherResult
+     * @description 검색 도구가 아닌 도구의 결과 하나.
+     */
+    EvaluationOtherResult: {
+      /** Content */
+      content: string;
+      /** Tool */
+      tool: string;
+    };
+    /**
+     * EvaluationRatio
+     * @description 분자와 분모로 주는 비율.
+     */
+    EvaluationRatio: {
+      /** Denominator */
+      denominator: number;
+      /** Numerator */
+      numerator: number;
+    };
+    /**
+     * EvaluationRun
+     * @description 평가의 실행 하나. 실행 기록이 없으면 `events`가 비었다.
+     */
+    EvaluationRun: {
+      /** Answered */
+      answered: boolean | null;
+      /** Attempt */
+      attempt: number;
+      /** Attempts */
+      attempts: components["schemas"]["EvaluationAttemptRow"][];
+      /** Duration Ms */
+      duration_ms: number | null;
+      /** Events */
+      events: components["schemas"]["TraceEvent"][] | null;
+      evidence: components["schemas"]["EvidenceResult"] | null;
+      failure_cause: components["schemas"]["AttemptFailureCause"] | null;
+      /** Failure Text */
+      failure_text: string | null;
+      human_verdict: components["schemas"]["EvaluationHumanVerdict"] | null;
+      /** Input Tokens */
+      input_tokens: number | null;
+      item: components["schemas"]["EvaluationItem"];
+      /** Item Id */
+      item_id: string;
+      /** Model Call Count */
+      model_call_count: number | null;
+      /** Output Tokens */
+      output_tokens: number | null;
+      phrases: components["schemas"]["PhraseCheckResult"] | null;
+      /** Round */
+      round: number;
+      /** Run Id */
+      run_id: string;
+      /** Search Count */
+      search_count: number | null;
+      source: components["schemas"]["SourceOutcome"] | null;
+      /** Tool Call Count */
+      tool_call_count: number | null;
+      /** Tool Failure */
+      tool_failure: boolean | null;
+      tools: components["schemas"]["ToolCheckResult"] | null;
+      /** Unjudged Reason */
+      unjudged_reason: string | null;
+      /** Unlisted Source */
+      unlisted_source: boolean | null;
+      verdict: components["schemas"]["EvaluationVerdict"] | null;
+    };
+    /**
+     * EvaluationSearchCount
+     * @description 검색을 `searches`번 한 실행의 수. `or_more`면 그 이상을 모두 센다.
+     */
+    EvaluationSearchCount: {
+      /** Or More */
+      or_more: boolean;
+      /** Runs */
+      runs: number;
+      /** Searches */
+      searches: number;
+    };
+    /**
+     * EvaluationSearchHits
+     * @description 검색 적중. 첫 검색에서 찾은 수와 다시 검색해 찾은 수다.
+     */
+    EvaluationSearchHits: {
+      /** Denominator */
+      denominator: number;
+      /** First */
+      first: number;
+      /** Later */
+      later: number;
+    };
+    /**
      * EvaluationSetFile
      * @description 검사할 평가 세트 파일의 글과 바탕으로 삼을 세트.
      */
@@ -1374,6 +1917,8 @@ export interface components {
      * @description 파일에서 읽어 낸 것. 저장하지 않았다.
      */
     EvaluationSetFileCheck: {
+      /** Criterion Count */
+      criterion_count: number;
       /** Item Count */
       item_count: number;
       /** Items */
@@ -1398,6 +1943,8 @@ export interface components {
      * @description 평가 세트의 줄.
      */
     EvaluationSetRow: {
+      /** Criterion Count */
+      criterion_count: number;
       /** Evaluation Count */
       evaluation_count: number;
       /** Has Reading */
@@ -1442,6 +1989,11 @@ export interface components {
      */
     EvaluationSetSettings: {
       /**
+       * Judging Instructions
+       * @default
+       */
+      judging_instructions: string;
+      /**
        * @default {
        *       "document": "",
        *       "source_line": "",
@@ -1458,6 +2010,9 @@ export interface components {
      * @description 평가 세트의 판 하나.
      */
     EvaluationSetVersion: {
+      /** Criterion Count */
+      criterion_count: number;
+      default_instructions: components["schemas"]["EvaluationDefaultInstructions"];
       /** Evaluation Count */
       evaluation_count: number;
       /** Has Reading */
@@ -1493,6 +2048,8 @@ export interface components {
      * @description 판 하나의 요약.
      */
     EvaluationSetVersionRow: {
+      /** Criterion Count */
+      criterion_count: number;
       /** Item Count */
       item_count: number;
       /**
@@ -1512,10 +2069,22 @@ export interface components {
     EvaluationStart: {
       /** Agent */
       agent: string;
+      /**
+       * Approved Tools
+       * @default []
+       */
+      approved_tools: components["schemas"]["EvaluationApprovedTool"][];
+      /** Judge Model */
+      judge_model?: string | null;
       /** Model */
       model?: string | null;
       /** @default {} */
       model_card: components["schemas"]["EvaluationModelCard"];
+      /**
+       * Rounds
+       * @default 1
+       */
+      rounds: number;
       /**
        * Set Id
        * Format: uuid
@@ -1531,22 +2100,33 @@ export interface components {
      * @description 평가의 줄.
      */
     EvaluationSummaryRow: {
+      accuracy: components["schemas"]["EvaluationAccuracy"] | null;
       /** Agent */
       agent: string;
       /** Ahead */
       ahead: number | null;
+      /** Criterion Count */
+      criterion_count: number;
       /** Failed Count */
       failed_count: number;
       /** Finished Count */
       finished_count: number;
+      /** Has Approved Tools */
+      has_approved_tools: boolean;
       /**
        * Id
        * Format: uuid
        */
       id: string;
       interruption: components["schemas"]["Interruption"] | null;
+      /** Judge Model */
+      judge_model: string | null;
       /** Model */
       model: string;
+      /** Retry Runs */
+      retry_runs: number;
+      /** Retry Verdicts */
+      retry_verdicts: number;
       /** Rounds */
       rounds: number;
       /**
@@ -1568,6 +2148,63 @@ export interface components {
       state: components["schemas"]["EvaluationState"];
       /** Version */
       version: number;
+    };
+    /**
+     * EvaluationTypeRatio
+     * @description 유형 하나에서 기대대로 답한 비율. 유형이 없는 항목의 `type`은 비었다.
+     */
+    EvaluationTypeRatio: {
+      /** Denominator */
+      denominator: number;
+      /** Numerator */
+      numerator: number;
+      /** Type */
+      type: string | null;
+    };
+    /**
+     * EvaluationVerdict
+     * @description 판정 모델의 판정 하나.
+     */
+    EvaluationVerdict: {
+      /** Correct */
+      correct: boolean;
+      /** Reason */
+      reason: string;
+      /** Ungrounded */
+      ungrounded: boolean | null;
+    };
+    /**
+     * EvaluationVerdictCounts
+     * @description 정답률 옆에 적는 수.
+     */
+    EvaluationVerdictCounts: {
+      /** Criterion Slots */
+      criterion_slots: number;
+      /** Judged By Human */
+      judged_by_human: number;
+      /** Judged By Model */
+      judged_by_model: number;
+      /** No Answer */
+      no_answer: number;
+      /** Not Judged */
+      not_judged: number;
+      /** Tool Failure Judged */
+      tool_failure_judged: number;
+    };
+    /**
+     * EvaluationVerdictSave
+     * @description 적을 사람의 판정.
+     */
+    EvaluationVerdictSave: {
+      /** Correct */
+      correct: boolean;
+      /**
+       * Reason
+       * @default
+       */
+      reason: string;
+      /** Ungrounded */
+      ungrounded?: boolean | null;
     };
     Event:
       | components["schemas"]["RunStarted"]
@@ -1601,6 +2238,38 @@ export interface components {
       passage: string;
     };
     /**
+     * ExpectedPhrases
+     * @description 답에 들어 있어야 하는 말과 들어 있으면 안 되는 말.
+     */
+    ExpectedPhrases: {
+      /**
+       * Forbidden
+       * @default []
+       */
+      forbidden: string[];
+      /**
+       * Required
+       * @default []
+       */
+      required: string[];
+    };
+    /**
+     * ExpectedTools
+     * @description 꼭 불러야 하는 도구와 부르면 안 되는 도구. 이름은 트레이스에 남는 도구 이름이다.
+     */
+    ExpectedTools: {
+      /**
+       * Forbidden
+       * @default []
+       */
+      forbidden: string[];
+      /**
+       * Required
+       * @default []
+       */
+      required: string[];
+    };
+    /**
      * FailedItem
      * @description 실행이 실패로 끝났다. 고정 문구와 실행 식별자와 실패 원인(없으면 null)을 든다.
      */
@@ -1626,6 +2295,7 @@ export interface components {
       | "loop_limit"
       | "resume_mismatch"
       | "agent_code"
+      | "login_required"
       | "other";
     /**
      * FinishedItem
@@ -1787,6 +2457,7 @@ export interface components {
       name: string;
       /**
        * @default {
+       *       "judging_instructions": "",
        *       "reading": {
        *         "document": "",
        *         "source_line": "",
@@ -1839,6 +2510,24 @@ export interface components {
        * @enum {string}
        */
       type: "paused";
+    };
+    /**
+     * PhraseCheckResult
+     * @description 답의 글귀 검사의 결과.
+     */
+    PhraseCheckResult: {
+      /**
+       * Forbidden Found
+       * @default []
+       */
+      forbidden_found: string[];
+      /**
+       * Missing
+       * @default []
+       */
+      missing: string[];
+      /** Passed */
+      passed: boolean;
     };
     /**
      * Plugin
@@ -2072,7 +2761,7 @@ export interface components {
     RunRow: components["schemas"]["RunSummary"] | components["schemas"]["UnreadableTrace"];
     /**
      * RunStarted
-     * @description 실행이 시작됐다. 에이전트·요청·주체와 앞 실행·바로가기·요청한 계정(없으면 null)을 든다.
+     * @description 실행이 시작됐다. 에이전트·요청·주체·앞 실행·바로가기·요청한 계정·로그인 전 주체를 든다.
      */
     RunStarted: {
       /** Agent */
@@ -2091,6 +2780,8 @@ export interface components {
       shortcuts: {
         [key: string]: string;
       } | null;
+      /** Taken Over Principal */
+      taken_over_principal: string | null;
       /**
        * Ts
        * Format: date-time
@@ -2234,6 +2925,8 @@ export interface components {
       /** Needs First Account */
       needs_first_account: boolean;
     };
+    /** @enum {string} */
+    SourceOutcome: "hit" | "other" | "none";
     /**
      * StartRun
      * @description 실행 하나를 일으키는 요청. 등록된 에이전트의 이름과 요청 문자열이다.
@@ -2333,6 +3026,29 @@ export interface components {
       type: "tool_called";
     };
     /**
+     * ToolCheckResult
+     * @description 도구 호출 검사의 결과.
+     */
+    ToolCheckResult: {
+      /**
+       * Failed
+       * @default []
+       */
+      failed: string[];
+      /**
+       * Forbidden Called
+       * @default []
+       */
+      forbidden_called: string[];
+      /**
+       * Missing
+       * @default []
+       */
+      missing: string[];
+      /** Passed */
+      passed: boolean;
+    };
+    /**
      * Trace
      * @description 한 실행의 트레이스. 이벤트는 쓴 순서 그대로다.
      */
@@ -2411,6 +3127,8 @@ export interface components {
       /** Message */
       message: string;
     };
+    /** @enum {string} */
+    WrittenIn: "manifest" | "rules";
   };
   responses: never;
   parameters: never;
@@ -4116,6 +4834,73 @@ export interface operations {
       };
     };
   };
+  read_evaluation_agent: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        name: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["EvaluationAgent"];
+        };
+      };
+      /** @description 토큰이 없거나 틀리다 */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 이 요청의 출처를 받지 않는다 */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 찾는 것이 없다 */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 요청의 형식이 올바르지 않다 */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 서버가 요청을 처리하지 못했다 */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
   list_evaluation_sets: {
     parameters: {
       query?: never;
@@ -4634,7 +5419,7 @@ export interface operations {
           "application/json": components["schemas"]["ErrorEnvelope"];
         };
       };
-      /** @description 에이전트나 그 연결, 스킬, 모델 가운데 꺼진 것이 있다 */
+      /** @description 에이전트나 그 연결, 스킬, 모델, 판정 모델 가운데 꺼진 것이 있다 */
       409: {
         headers: {
           [name: string]: unknown;
@@ -4730,10 +5515,378 @@ export interface operations {
       };
     };
   };
+  delete_evaluation: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        evaluation_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description 토큰이 없거나 틀리다 */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 이 요청의 출처를 받지 않는다 */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 찾는 것이 없다 */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 기다리는 중이거나 도는 중이거나 중지하는 중인 평가다 */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 요청의 형식이 올바르지 않다 */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 서버가 요청을 처리하지 못했다 */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  list_evaluation_answers: {
+    parameters: {
+      query?: {
+        show?: "all" | "unseen" | "incorrect" | "unjudged";
+        limit?: number;
+        /** @description 앞 쪽의 next_cursor를 그대로 넘긴다 */
+        after?: string | null;
+      };
+      header?: never;
+      path: {
+        evaluation_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["EvaluationAnswerList"];
+        };
+      };
+      /** @description 토큰이 없거나 틀리다 */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 이 요청의 출처를 받지 않는다 */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 찾는 것이 없다 */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 요청의 형식이 올바르지 않다 */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 서버가 요청을 처리하지 못했다 */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  read_evaluation_answer: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        evaluation_id: string;
+        run_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["EvaluationAnswer"];
+        };
+      };
+      /** @description 토큰이 없거나 틀리다 */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 이 요청의 출처를 받지 않는다 */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 찾는 것이 없다 */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 요청의 형식이 올바르지 않다 */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 서버가 요청을 처리하지 못했다 */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  set_evaluation_verdict: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        evaluation_id: string;
+        run_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["EvaluationVerdictSave"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description 토큰이 없거나 틀리다 */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 이 요청의 출처를 받지 않는다 */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 찾는 것이 없다 */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 기다리는 중이거나 도는 중이거나 중지하는 중인 평가다 */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 요청의 형식이 올바르지 않다 */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 서버가 요청을 처리하지 못했다 */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  delete_evaluation_verdict: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        evaluation_id: string;
+        run_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description 토큰이 없거나 틀리다 */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 이 요청의 출처를 받지 않는다 */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 찾는 것이 없다 */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 기다리는 중이거나 도는 중이거나 중지하는 중인 평가다 */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 요청의 형식이 올바르지 않다 */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 서버가 요청을 처리하지 못했다 */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
   list_evaluation_items: {
     parameters: {
       query?: {
-        show?: "all" | "finished" | "remaining" | "failed";
+        show?: "all" | "finished" | "remaining" | "failed" | "incorrect" | "unexpected" | "varied";
       };
       header?: never;
       path: {
@@ -4772,6 +5925,302 @@ export interface operations {
       };
       /** @description 찾는 것이 없다 */
       404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 요청의 형식이 올바르지 않다 */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 서버가 요청을 처리하지 못했다 */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  resume_evaluation: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        evaluation_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      202: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["EvaluationSummaryRow"];
+        };
+      };
+      /** @description 토큰이 없거나 틀리다 */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 이 요청의 출처를 받지 않는다 */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 찾는 것이 없다 */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 중단된 평가가 아니거나, 다시 쓸 것이 꺼졌거나, 그사이 상태가 바뀌었다 */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 요청의 형식이 올바르지 않다 */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 서버가 요청을 처리하지 못했다 */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  retry_evaluation: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        evaluation_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      202: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["EvaluationSummaryRow"];
+        };
+      };
+      /** @description 토큰이 없거나 틀리다 */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 이 요청의 출처를 받지 않는다 */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 찾는 것이 없다 */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 끝나지 않았거나, 다시 돌릴 게 없거나, 꺼졌거나, 상태가 바뀌었다 */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 요청의 형식이 올바르지 않다 */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 서버가 요청을 처리하지 못했다 */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  read_evaluation_run: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        evaluation_id: string;
+        run_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["EvaluationRun"];
+        };
+      };
+      /** @description 토큰이 없거나 틀리다 */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 이 요청의 출처를 받지 않는다 */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 찾는 것이 없다 */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 요청의 형식이 올바르지 않다 */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 서버가 요청을 처리하지 못했다 */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  stop_evaluation: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        evaluation_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      202: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["EvaluationSummaryRow"];
+        };
+      };
+      /** @description 토큰이 없거나 틀리다 */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 이 요청의 출처를 받지 않는다 */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 찾는 것이 없다 */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 끝났거나 중단된 평가이거나, 이미 중지하는 중이거나, 상태가 바뀌었다 */
+      409: {
         headers: {
           [name: string]: unknown;
         };

@@ -76,7 +76,7 @@ class SetSummary:
 
 type EvaluationState = Literal["queued", "running", "stopping", "finished", "interrupted"]
 type Interruption = Literal["stopped", "restored", "account_blocked"]
-# core가 적는 실패 원인 아홉에 평가의 둘을 더한다. sdk의 열거는 최종 사용자의 계약에도 실려 늘리지
+# sdk의 실패 원인 열에 평가의 둘을 더한다. sdk의 열거는 최종 사용자의 계약에도 실려 늘리지
 # 않는다
 type AttemptFailureCause = FailureCause | Literal["not_started", "cut_off"]
 
@@ -153,6 +153,18 @@ class StoredAttempt:
     judge_duration_ms: int | None
 
 
+@dataclass(frozen=True)
+class StoredVerdict:
+    """사람의 판정의 줄. 실행에 붙는다. `ungrounded`가 비면 그 칸은 모델의 것을 센다."""
+
+    run_id: str
+    correct: bool
+    ungrounded: bool | None
+    reason: str | None
+    account: str
+    decided_at: datetime
+
+
 class EvaluationWork(Protocol):
     """한 트랜잭션 안에서 하는 일."""
 
@@ -196,6 +208,14 @@ class EvaluationWork(Protocol):
 
     async def find_evaluation(self, evaluation_id: UUID) -> StoredEvaluation | None: ...
 
+    async def lock_evaluation(self, evaluation_id: UUID) -> StoredEvaluation | None:
+        """`find_evaluation`과 같되 트랜잭션이 끝날 때까지 그 평가의 줄을 잠근다."""
+        ...
+
+    async def delete_evaluation(self, evaluation_id: UUID) -> None:
+        """평가의 줄과 그 시도, 그 시도의 사람의 판정을 지운다."""
+        ...
+
     async def list_evaluations(self, set_id: UUID | None) -> list[StoredEvaluation]:
         """평가 전부. `set_id`를 주면 그 세트로 돌린 것만. 차례는 정하지 않는다."""
         ...
@@ -216,8 +236,25 @@ class EvaluationWork(Protocol):
         """그 평가들의 시도. 평가 안에서는 항목, 회차, 시도 번호 차례다."""
         ...
 
+    async def list_verdicts(self, evaluation_ids: Sequence[UUID]) -> list[StoredVerdict]:
+        """그 평가들의 시도에 적은 사람의 판정. 차례는 정하지 않는다."""
+        ...
+
+    async def save_verdict(self, verdict: StoredVerdict) -> None:
+        """같은 실행의 판정이 있으면 통째로 바꾼다."""
+        ...
+
+    async def delete_verdict(self, run_id: str) -> None:
+        """그 실행의 사람의 판정을 지운다. 없으면 아무 일도 없다."""
+        ...
+
 
 class EvaluationStore(Protocol):
     def transaction(self) -> AbstractAsyncContextManager[EvaluationWork]:
         """정상으로 나가면 커밋하고 예외로 나가면 되돌린다."""
+        ...
+
+    def snapshot(self) -> AbstractAsyncContextManager[EvaluationWork]:
+        """읽기만 하는 트랜잭션. 안의 모든 문장이 처음 문장의 시점을 본다. 여러 문장으로 응답을 짓는
+        읽기가 쓴다. 그사이에 지워지거나 바뀐 줄이 섞이지 않는다."""
         ...

@@ -6,7 +6,12 @@ import { request, type Server } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, expect, test, vi } from "vitest";
-import type { PortalRequest, PortalResponse } from "./handler.ts";
+import { OUTSIDE } from "../testing/container-network.ts";
+import { ISSUER, testAssets, writeSetup } from "../testing/fixtures.ts";
+import { type PortalContext, portalContext } from "./context.ts";
+import { handle, type PortalRequest, type PortalResponse } from "./handler.ts";
+import { loadPortal } from "./load.ts";
+import { createOidc } from "./oidc.ts";
 import { listen, MAX_BODY_BYTES } from "./serve.ts";
 
 const servers: Server[] = [];
@@ -239,6 +244,73 @@ test("Set-Cookie 목록은 줄마다 따로 내고 합치지 않는다", async (
   expect(answer.status).toBe(204);
   expect(answer.headers["set-cookie"]).toEqual(lines);
   expect(answer.headers["cache-control"]).toBe("no-store");
+});
+
+/** 로그인 서버 `corp` 를 쓰는 둘 다 사이트 하나를 내는 처리 값. 운영자는 늘 들어와 있다. */
+function bothSiteContext(): PortalContext {
+  const setup = writeSetup({});
+  const loaded = loadPortal(setup.configPath, setup.siteFilePath, OUTSIDE);
+  if ("problems" in loaded) {
+    throw new Error(loaded.problems.join("\n"));
+  }
+  return portalContext(loaded, testAssets(), {
+    now: () => 1_800_000_000_000,
+    newAnonymousId: () => "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee",
+    agentOs: {
+      who: () => Promise.resolve({ kind: "in", name: "operator" }),
+      refresh: () => Promise.resolve({ kind: "unverified" }),
+    },
+    oidc: createOidc(),
+    widgetAdmin: {
+      portalSettings: () =>
+        Promise.resolve({
+          kind: "ok",
+          sites: [
+            {
+              name: "demo",
+              issuer: ISSUER,
+              assurance: "both",
+              reportUrl: undefined,
+              widgetName: "",
+              loginServer: "corp",
+            },
+          ],
+          loginServers: [
+            {
+              name: "corp",
+              method: "oidc",
+              issuer: "https://login.corp.example/",
+              clientId: "corp-client",
+              clientSecretSealed: "sealed",
+              clientAuth: "basic",
+              subjectClaim: "sub",
+              scopes: ["openid"],
+              session: "fixed",
+              sessionMinutes: 60,
+              logout: "local",
+            },
+          ],
+        }),
+    },
+  });
+}
+
+test("처리기가 쿠키 둘을 내는 응답은 Set-Cookie 가 두 줄로 나간다", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => undefined);
+  const context = bothSiteContext();
+  const port = await start((incoming) => handle(incoming, context));
+
+  // 모르는 까닭의 거절 표시를 지우는 줄과, 익명 토큰이 다시 적는 익명 식별자 쿠키의 줄이 함께 나간다.
+  const [deniedName = ""] = context.loginCookies.clearedDenialCookie("corp").split("=");
+  const answer = await send(port, "POST", "/portal/sites/demo/token", {
+    Cookie: `${deniedName}=unknown; portal_anon=3f2b8c1e-5d4a-4e7b-9a6c-0d1e2f3a4b5c`,
+  });
+
+  expect(answer.status).toBe(200);
+  expect(answer.headers["set-cookie"]).toEqual([
+    context.loginCookies.clearedDenialCookie("corp"),
+    "portal_anon=3f2b8c1e-5d4a-4e7b-9a6c-0d1e2f3a4b5c; HttpOnly; SameSite=Strict; Path=/portal/sites/demo; Max-Age=2592000",
+  ]);
 });
 
 test("비동기 처리기가 거부해도 500 으로 답하고 서버는 다음 요청을 받는다", async () => {

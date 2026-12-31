@@ -1,0 +1,278 @@
+{
+  "v": 3,
+  "createdOnFiles": {
+    "v": 1,
+    "at": "2026-12-28T12:00:00Z"
+  },
+  "title": "step-up-login 화면 · screens-prompt.md",
+  "launch": {
+    "view": "canvas",
+    "page": "mockups"
+  },
+  "pages": [
+    {
+      "id": "choices",
+      "name": "1. 고를 갈래"
+    },
+    {
+      "id": "mockups",
+      "name": "2. 완성 화면"
+    }
+  ],
+  "boards": {
+    "ch-ask-1.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 768,
+      "h": 880,
+      "page": "choices",
+      "title": "갈래 1 안 1: 대화 안의 카드 (고름)"
+    },
+    "ch-ask-2.dc.html": {
+      "x": 848,
+      "y": 0,
+      "w": 768,
+      "h": 880,
+      "page": "choices",
+      "title": "갈래 1 안 2: 알림"
+    },
+    "ch-ask-3.dc.html": {
+      "x": 1696,
+      "y": 0,
+      "w": 768,
+      "h": 880,
+      "page": "choices",
+      "title": "갈래 1 안 3: 출력처럼 말하기"
+    },
+    "ch-after-1.dc.html": {
+      "x": 0,
+      "y": 1360,
+      "w": 416,
+      "h": 960,
+      "page": "choices",
+      "title": "갈래 2 안 1: 그대로 두고 덧붙이기"
+    },
+    "ch-after-2.dc.html": {
+      "x": 496,
+      "y": 1360,
+      "w": 416,
+      "h": 960,
+      "page": "choices",
+      "title": "갈래 2 안 2: 한 줄로 줄기 (고름)"
+    },
+    "ch-after-3.dc.html": {
+      "x": 992,
+      "y": 1360,
+      "w": 416,
+      "h": 960,
+      "page": "choices",
+      "title": "갈래 2 안 3: 사라지기"
+    },
+    "ch-admin-1.dc.html": {
+      "x": 0,
+      "y": 2800,
+      "w": 1280,
+      "h": 940,
+      "page": "choices",
+      "title": "갈래 3 안 1: 두 실행 사이의 나눔 줄 (고름)"
+    },
+    "ch-admin-2.dc.html": {
+      "x": 1360,
+      "y": 2800,
+      "w": 1280,
+      "h": 940,
+      "page": "choices",
+      "title": "갈래 3 안 2: 실행 안의 한 줄"
+    },
+    "ch-admin-3.dc.html": {
+      "x": 2720,
+      "y": 2800,
+      "w": 1280,
+      "h": 940,
+      "page": "choices",
+      "title": "갈래 3 안 3: 실행 끝의 상태 줄"
+    },
+    "mk-01-ask.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 1472,
+      "h": 800,
+      "page": "mockups",
+      "title": "완성 1: 로그인 안내의 상태 넷"
+    },
+    "mk-02-after.dc.html": {
+      "x": 1552,
+      "y": 0,
+      "w": 1120,
+      "h": 800,
+      "page": "mockups",
+      "title": "완성 2: 로그인하고 돌아온 뒤"
+    },
+    "mk-03-no-login.dc.html": {
+      "x": 0,
+      "y": 1260,
+      "w": 768,
+      "h": 800,
+      "page": "mockups",
+      "title": "완성 3: 로그인을 제공하지 않는 사이트"
+    },
+    "mk-04-dark.dc.html": {
+      "x": 848,
+      "y": 1260,
+      "w": 768,
+      "h": 800,
+      "page": "mockups",
+      "title": "완성 4: 위젯 다크"
+    },
+    "mk-05-focus.dc.html": {
+      "x": 1696,
+      "y": 1260,
+      "w": 1120,
+      "h": 800,
+      "page": "mockups",
+      "title": "완성 5: 키보드 포커스와 읽는 차례"
+    },
+    "mk-06-admin.dc.html": {
+      "x": 0,
+      "y": 2520,
+      "w": 1280,
+      "h": 940,
+      "page": "mockups",
+      "title": "완성 6: 관리 화면의 대화 1280"
+    },
+    "mk-07-admin-m.dc.html": {
+      "x": 1360,
+      "y": 2520,
+      "w": 375,
+      "h": 1080,
+      "page": "mockups",
+      "title": "완성 7: 관리 화면의 대화 375"
+    },
+    "mk-08-panel.dc.html": {
+      "x": 1815,
+      "y": 2520,
+      "w": 1280,
+      "h": 940,
+      "page": "mockups",
+      "title": "완성 8: 관리 화면의 실행 패널"
+    }
+  },
+  "order": [
+    "ch-ask-1.dc.html",
+    "ch-ask-2.dc.html",
+    "ch-ask-3.dc.html",
+    "ch-after-1.dc.html",
+    "ch-after-2.dc.html",
+    "ch-after-3.dc.html",
+    "ch-admin-1.dc.html",
+    "ch-admin-2.dc.html",
+    "ch-admin-3.dc.html",
+    "mk-01-ask.dc.html",
+    "mk-02-after.dc.html",
+    "mk-03-no-login.dc.html",
+    "mk-04-dark.dc.html",
+    "mk-05-focus.dc.html",
+    "mk-06-admin.dc.html",
+    "mk-07-admin-m.dc.html",
+    "mk-08-panel.dc.html"
+  ],
+  "notes": {
+    "ch-title-ask": {
+      "x": 0,
+      "y": -240,
+      "text": "갈래 1. 로그인 안내의 모양",
+      "kind": "title1",
+      "maxW": 2464,
+      "page": "choices"
+    },
+    "ch-title-after": {
+      "x": 0,
+      "y": 1120,
+      "text": "갈래 2. 로그인하고 돌아온 뒤",
+      "kind": "title1",
+      "maxW": 1408,
+      "page": "choices"
+    },
+    "ch-title-admin": {
+      "x": 0,
+      "y": 2560,
+      "text": "갈래 3. 관리 화면의 넘겨받았다는 표시",
+      "kind": "title1",
+      "maxW": 4000,
+      "page": "choices"
+    },
+    "ch-how": {
+      "x": 2544,
+      "y": 0,
+      "w": 480,
+      "page": "choices",
+      "fill": "gray",
+      "text": "장면\n\n매장 사이트에서 로그인하지 않고 질문하던 사람이 자기 적립금을 물었다. 적립금을 보는 도구는 로그인한 사람만 쓸 수 있어 실행이 거기서 끝났다.\n\n로그인 단추를 누르면 새 창에서 로그인하고, 돌아오면 위젯이 같은 질문을 스스로 한 번 다시 보낸다.\n\n견줄 화면은 글이 잘리지 않게 위젯의 높이를 640px로 그렸다. 문구와 예시 값은 제안이고 명세가 정한다."
+    },
+    "ch-picked-ask": {
+      "x": 2544,
+      "y": 680,
+      "w": 480,
+      "page": "choices",
+      "fill": "green",
+      "text": "고른 안: 안 1 대화 안의 카드\n\n2026-12-28에 사용자가 골랐다. 완성 화면은 이 안으로 그렸다."
+    },
+    "ch-picked-after": {
+      "x": 1488,
+      "y": 1360,
+      "w": 480,
+      "page": "choices",
+      "fill": "green",
+      "text": "고른 안: 안 2 안내가 한 줄로 줄기\n\n2026-12-28에 사용자가 골랐다. 완성 화면은 이 안으로 그렸다."
+    },
+    "ch-picked-admin": {
+      "x": 4080,
+      "y": 2800,
+      "w": 480,
+      "page": "choices",
+      "fill": "green",
+      "text": "고른 안: 안 1 두 실행 사이의 나눔 줄\n\n2026-12-28에 사용자가 골랐다. 완성 화면은 이 안으로 그렸다."
+    },
+    "mk-title-ask": {
+      "x": 0,
+      "y": -240,
+      "text": "위젯: 로그인 안내와 돌아온 뒤",
+      "kind": "title1",
+      "maxW": 2672,
+      "page": "mockups"
+    },
+    "mk-title-more": {
+      "x": 0,
+      "y": 1020,
+      "text": "위젯: 단추 없는 안내, 다크, 키보드",
+      "kind": "title1",
+      "maxW": 2816,
+      "page": "mockups"
+    },
+    "mk-title-admin": {
+      "x": 0,
+      "y": 2280,
+      "text": "관리 화면: 넘겨받은 대화",
+      "kind": "title1",
+      "maxW": 3095,
+      "page": "mockups"
+    },
+    "mk-confirmed": {
+      "x": 2832,
+      "y": 0,
+      "w": 480,
+      "page": "mockups",
+      "fill": "green",
+      "text": "완성 화면 여덟을 이대로 확정했다.\n\n2026-12-28에 사용자가 골랐다. 단추의 글과 예시 값은 제안이고 명세가 정한다."
+    }
+  },
+  "designSystems": [
+    {
+      "title": "Agent OS 디자인 시스템",
+      "namespace": "agent-os",
+      "artifact": "https://claude.ai/artifact/8ttLDZQqchfD2ao1XG56GH",
+      "version": "1797956376-2953",
+      "copiedAt": "2026-12-28T12:00:00Z"
+    }
+  ]
+}

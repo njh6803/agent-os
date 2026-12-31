@@ -100,6 +100,38 @@ function turnSections(): HTMLElement[] {
   return screen.getAllByRole("region", { name: /^실행 \d+$/ });
 }
 
+const ANONYMOUS = "https://shop.example|anon-7";
+
+/** 로그인한 사람이 로그인 전 주체의 대화를 넘겨받아 낸 실행. */
+function takenOver(runId: string, previous: string | null): Trace {
+  return trace(runId, [
+    started(runId, previous, undefined, {
+      principal: "https://shop.example|user-17",
+      requesting_account: null,
+      taken_over_principal: ANONYMOUS,
+    }),
+    finished(runId, `${runId}의 출력`),
+  ]);
+}
+
+/** 로그인 전 주체가 낸 실행. */
+function anonymous(runId: string): Trace {
+  return trace(runId, [
+    started(runId, null, undefined, { principal: ANONYMOUS, requesting_account: null }),
+    finished(runId, `${runId}의 출력`),
+  ]);
+}
+
+/** 로그인 전과 뒤를 가르는 나눔 줄. */
+function boundaries(): HTMLElement[] {
+  return screen.queryAllByRole("note");
+}
+
+/** `before` 가 `after` 보다 문서에서 앞에 있는가. */
+function precedes(before: Node, after: Node): boolean {
+  return (before.compareDocumentPosition(after) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+}
+
 function panel(): HTMLElement | null {
   return screen.queryByRole("complementary", { name: "실행 패널" });
 }
@@ -219,6 +251,49 @@ describe("대화를 다시 그리는 읽기", () => {
     LONG_CHAIN_MS + 10_000,
   );
 
+  test("넘겨받은 실행이 있으면 그 첫 실행 바로 위에 로그인 전 주체를 든 나눔 줄이 하나만 선다", async () => {
+    serveTraces({
+      r3: takenOver("r3", "r2"),
+      r2: takenOver("r2", "r1"),
+      r1: anonymous("r1"),
+    });
+
+    await showChat("r3");
+    await screen.findByText("r3의 출력");
+
+    const [line, ...others] = boundaries();
+    expect(others).toEqual([]);
+    const note = line ?? document.body;
+    expect(within(note).getByText("로그인 전 대화를 넘겨받았다")).toBeTruthy();
+    expect(within(note).getByText(ANONYMOUS)).toBeTruthy();
+    const [firstTurn, secondTurn] = turnSections();
+    expect(precedes(firstTurn ?? document.body, note)).toBe(true);
+    expect(precedes(note, secondTurn ?? document.body)).toBe(true);
+  });
+
+  test("넘겨받지 않은 대화에는 나눔 줄이 없다", async () => {
+    serveTraces({ r2: TWO.second, r1: TWO.first });
+
+    await showChat("r2");
+    await screen.findByText("r2의 출력");
+
+    expect(boundaries()).toEqual([]);
+  });
+
+  test("앞 실행이 읽히지 않아 넘겨받은 실행이 맨 앞에 보이면 알림 아래, 그 실행 위에 나눔 줄이 선다", async () => {
+    serveTraces({ r3: takenOver("r3", "r2"), r2: takenOver("r2", "r1") });
+
+    await showChat("r3");
+    await screen.findByText("r3의 출력");
+
+    const notice = screen.getByText("앞부분을 읽지 못했다");
+    const [line, ...others] = boundaries();
+    expect(others).toEqual([]);
+    const note = line ?? document.body;
+    expect(precedes(notice, note)).toBe(true);
+    expect(precedes(note, turnSections()[0] ?? document.body)).toBe(true);
+  });
+
   test("앞 실행이 404면 읽은 데까지 그리고 맨 위에 앞부분을 읽지 못했다고 알린다", async () => {
     serveTraces({ r3: done("r3", "r2"), r2: done("r2", "r1") });
 
@@ -293,6 +368,23 @@ describe("대화를 다시 그리는 읽기", () => {
     await screen.findByText("run/odd id의 출력");
 
     expect(served.reads).toEqual(["run/odd id"]);
+  });
+
+  test("열어 본 대화를 다시 열면 앞 실행도 새로 읽는다", async () => {
+    // 화면을 옮겨 다녀도 SWR 의 캐시는 하나다. 두 번의 그리기에 캐시 하나를 넘긴다. 다시 열 때 읽지 않으면 그 사이의
+    // 실패나 끊긴 고리가 새로 고침을 누를 때까지 남는다.
+    const cache = new Map();
+    const served = serveTraces({ r2: TWO.second, r1: TWO.first });
+    signedIn();
+    const opened = renderPage(<ConversationPage runId="r2" />, cache);
+    await screen.findByText("r2의 출력");
+    opened.unmount();
+
+    renderPage(<ConversationPage runId="r2" />, cache);
+
+    await waitFor(() => {
+      expect(served.reads.filter((read) => read === "r1")).toHaveLength(2);
+    });
   });
 
   test("새로 고침은 끝 실행과 앞 실행을 다시 읽고 그동안 다시 확인하는 중이 보인다", async () => {

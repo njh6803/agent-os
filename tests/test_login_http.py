@@ -30,7 +30,7 @@ from sqlalchemy import text
 from tests.fake_accounts import UnusedAccounts
 from tests.fake_backups import BACKUP_INPUTS, UnusedBackups
 from tests.fake_database import FakeDatabase
-from tests.fake_evaluations import UnusedEvaluations, UnusedWorkerLock
+from tests.fake_evaluations import UnusedEvaluations, UnusedEvaluationTraces, UnusedWorkerLock
 from tests.fake_models import DEFAULT_MODEL, FakeModels
 from tests.fake_schedules import FakeSchedules
 from tests.postgres_support import plain
@@ -133,6 +133,7 @@ def _app(accounts: AccountStore, clock: Clock, stderr: io.StringIO) -> FastAPI:
         schedules=FakeSchedules(),
         evaluations=UnusedEvaluations(),
         worker_lock=UnusedWorkerLock(),
+        evaluation_traces=UnusedEvaluationTraces(),
         sleep=anyio.sleep,
     )
 

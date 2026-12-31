@@ -133,6 +133,9 @@ class JsonlTrace:
             return None
         try:
             return _read_trace(run_id, path)
+        except FileNotFoundError:
+            # 있는지 본 뒤에 지워진 것은 손상이 아니라 부재다(평가를 지우면 실행 기록도 지워진다)
+            return None
         except (OSError, IndexError, ValueError) as error:
             # ValidationError 와 UnicodeDecodeError 가 둘 다 ValueError 다.
             raise PluginError(f"트레이스를 읽을 수 없다: {path}\n{_describe(error)}") from error

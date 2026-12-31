@@ -85,6 +85,8 @@ _압축_경계 = json.dumps(
 )
 _도구_결과 = json.dumps({"type": "user", "message": {"role": "user", "content": "ok"}})
 
+_클라우드 = {"CLAUDE_CODE_REMOTE": "true"}
+
 
 def _트랜스크립트(path: Path, lines: Sequence[str]) -> Path:
     path.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
@@ -361,7 +363,7 @@ def test_커밋과_PR_을_함께_띄운_백그라운드는_커밋_뒤라서_미�
     assert context == handoff_context(_백그라운드(transcript), {})
 
 
-def test_문턱_아래와_서브에이전트와_클라우드는_백그라운드_커밋에서도_침묵이다(
+def test_문턱_아래와_서브에이전트는_백그라운드_커밋에서도_침묵이다(
     tmp_path: Path,
 ) -> None:
     low = _트랜스크립트(tmp_path / "low.jsonl", [_응답(THRESHOLD - 1)])
@@ -369,7 +371,6 @@ def test_문턱_아래와_서브에이전트와_클라우드는_백그라운드_
 
     assert handoff_context(_백그라운드(low), {}) is None
     assert handoff_context({**_백그라운드(high), "agent_id": "a1"}, {}) is None
-    assert handoff_context(_백그라운드(high), {"CLAUDE_CODE_REMOTE": "true"}) is None
 
 
 def test_미룬_문장은_Stop_알림의_표지를_만들지_않는다(tmp_path: Path) -> None:
@@ -752,13 +753,58 @@ def test_끝부분에_모델_응답이_없으면_침묵이다(tmp_path: Path) ->
     assert handoff_context(_페이로드(transcript, command="git commit -F m.txt"), {}) is None
 
 
-def test_서브에이전트와_클라우드_세션은_침묵이다(tmp_path: Path) -> None:
+def test_서브에이전트는_침묵이다(tmp_path: Path) -> None:
     transcript = _트랜스크립트(tmp_path / "t.jsonl", [_응답(250_000)])
     payload = _페이로드(transcript, command="git commit -F m.txt")
 
     assert handoff_context({**payload, "agent_id": "a1"}, {}) is None
-    assert handoff_context(payload, {"CLAUDE_CODE_REMOTE": "true"}) is None
-    assert handoff_context(payload, {"CLAUDE_CODE_REMOTE": "false"}) is not None
+    assert handoff_context({**payload, "agent_id": "a1"}, _클라우드) is None
+
+
+def test_클라우드_세션은_커밋_뒤와_PR_연_뒤에_PC_와_같은_문장을_낸다(tmp_path: Path) -> None:
+    transcript = _트랜스크립트(tmp_path / "t.jsonl", [_응답(250_000)])
+    payloads = [
+        _페이로드(transcript, command="git commit -F m.txt"),
+        _백그라운드(transcript),
+        _페이로드(transcript, command="gh api repos/o/r/pulls -f title=t -F body=@b.md"),
+    ]
+
+    for payload in payloads:
+        local = handoff_context(payload, {})
+        assert local is not None
+        cloud = handoff_context(payload, _클라우드)
+        assert cloud == local, f"PC 와 다른 문장이다: {cloud}"
+
+
+def test_클라우드_세션에서_일지만_커밋해도_커밋_뒤_문장이_난다(tmp_path: Path) -> None:
+    """못 보는 것: 인계하려고 일지를 커밋한 것과 작업을 커밋한 것을 가르지 않는다."""
+    transcript = _트랜스크립트(tmp_path / "t.jsonl", [_응답(250_000)])
+    payload = _페이로드(transcript, command="git commit -F m.txt docs/journal/2026-12-29-2050-x.md")
+
+    context = handoff_context(payload, _클라우드)
+
+    assert context is not None
+    assert "`커밋 뒤`" in context
+
+
+def test_클라우드_세션은_셀프_리뷰_직전에만_침묵이다(tmp_path: Path) -> None:
+    """새 클라우드 세션에는 커밋하지 않은 변경이 넘어간다고 볼 수 없다."""
+    transcript = _트랜스크립트(tmp_path / "t.jsonl", [_응답(250_000)])
+    review = _페이로드(transcript, "Skill", skill="code-review")
+
+    assert handoff_context(review, {}) is not None
+    assert handoff_context(review, _클라우드) is None
+    assert handoff_context(review, {"CLAUDE_CODE_REMOTE": "false"}) is not None
+
+
+def test_클라우드_세션도_인계_못함을_적은_뒤에는_침묵이다(tmp_path: Path) -> None:
+    transcript = _트랜스크립트(
+        tmp_path / "t.jsonl",
+        [_고침(f"{_못함}\n## 다음"), _응답(250_000)],
+    )
+    payload = _페이로드(transcript, command="git commit -F m.txt")
+
+    assert handoff_context(payload, _클라우드) is None
 
 
 def test_경계가_아닌_호출은_트랜스크립트를_열지_않는다(
@@ -1066,25 +1112,46 @@ def test_세션을_모르면_Stop_알림은_침묵이다(tmp_path: Path) -> None
     assert _출력(_돌린다(NOTICE, {"transcript_path": str(transcript)}, temp)) is None
 
 
-def test_클라우드_세션과_서브에이전트의_Stop_은_침묵이다(tmp_path: Path) -> None:
+def test_서브에이전트의_Stop_은_침묵이다(tmp_path: Path) -> None:
     transcript = _트랜스크립트(tmp_path / "t.jsonl", [_응답(230_000)])
     temp = tmp_path / "temp"
     temp.mkdir()
     stop = {"session_id": "s-1", "hook_event_name": "Stop", "transcript_path": str(transcript)}
 
-    assert _출력(_돌린다(NOTICE, stop, temp, CLAUDE_CODE_REMOTE="true")) is None
     assert _출력(_돌린다(NOTICE, {**stop, "agent_id": "a1"}, temp)) is None
     assert (
-        _출력(
-            _돌린다(
-                HANDOFF,
-                _페이로드(transcript, command="git commit -F m"),
-                temp,
-                CLAUDE_CODE_REMOTE="true",
-            )
-        )
-        is None
+        _출력(_돌린다(NOTICE, {**stop, "agent_id": "a1"}, temp, CLAUDE_CODE_REMOTE="true")) is None
     )
+
+
+def test_클라우드_세션의_Stop_알림은_클라우드의_경계와_넘기지_않는_때를_적는다(
+    tmp_path: Path,
+) -> None:
+    transcript = _트랜스크립트(tmp_path / "t.jsonl", [_응답(230_000)])
+    temp = tmp_path / "temp"
+    temp.mkdir()
+    stop = {"session_id": "s-1", "hook_event_name": "Stop", "transcript_path": str(transcript)}
+
+    first = _출력(_돌린다(NOTICE, stop, temp, CLAUDE_CODE_REMOTE="true"))
+
+    assert first is not None
+    message = first.get("systemMessage", "")
+    assert "커밋 뒤, PR 연 뒤" in message
+    assert "셀프 리뷰 직전" not in message
+    assert "곁 세션" not in message
+    assert "커밋하지 않은 변경" in message
+    assert _출력(_돌린다(NOTICE, stop, temp, CLAUDE_CODE_REMOTE="true")) is None
+
+
+def test_클라우드에서_인계를_지시한_턴의_끝에는_Stop_알림이_나지_않는다(tmp_path: Path) -> None:
+    transcript = _트랜스크립트(tmp_path / "t.jsonl", [_응답(230_000)])
+    temp = tmp_path / "temp"
+    temp.mkdir()
+    commit = _페이로드(transcript, command="git commit -F m")
+    stop = {"session_id": "s-1", "hook_event_name": "Stop", "transcript_path": str(transcript)}
+
+    assert _출력(_돌린다(HANDOFF, commit, temp, CLAUDE_CODE_REMOTE="true")) is not None
+    assert _출력(_돌린다(NOTICE, stop, temp, CLAUDE_CODE_REMOTE="true")) is None
 
 
 def test_Stop_알림은_다음_경계에서_넘어가고_넘기지_않는_때를_적는다() -> None:

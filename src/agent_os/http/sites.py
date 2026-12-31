@@ -7,11 +7,19 @@
 에이전트와 상한을 본다.
 
 **검증 순서는 토큰 형식 → 발급자로 사이트 항목 → `kid` 로 키 → 서명·필수 클레임·`aud`·`iss`
-(라이브러리) → `exp`·`iat`·`nbf`·수명(여기) → `sub` 다.** 발급자와 `kid` 는 서명을 검증하기 전에
-서명 없이 읽어 항목 하나와 키를 고른다. 그래서 한 사이트가 다른 사이트의 발급자를 주장해도 그
-항목의 키로만 검증되고, 모르는 발급자와 모르는 `kid` 는 키를 보기 전에 끝난다. 어느 단계든 실패는
-같은 401 이고 밖으로는 고정 문구 하나다 — 만료인지 서명인지 말하면 토큰을 다듬어 가며 단계를
-알아낼 수 있다. 원인(`Refusal.reason`)은 서버 기록에만 가고 토큰 값은 싣지 않는다(원칙 V).
+(라이브러리) → `exp`·`iat`·`nbf`·수명(여기) → `sub` → 선택 주장 둘 다.** 발급자와 `kid` 는
+서명을 검증하기 전에 서명 없이 읽어 항목 하나와 키를 고른다. 그래서 한 사이트가 다른 사이트의
+발급자를 주장해도 그 항목의 키로만 검증되고, 모르는 발급자와 모르는 `kid` 는 키를 보기 전에
+끝난다. 어느 단계든 실패는 같은 401 이고 밖으로는 고정 문구 하나다 — 만료인지 서명인지 말하면
+토큰을 다듬어 가며 단계를 알아낼 수 있다. 원인(`Refusal.reason`)은 서버 기록에만 가고 토큰 값은
+싣지 않는다(원칙 V).
+
+**선택 주장은 둘이다(ADR 0060).** `login_verified`(참이나 거짓)는 사이트가 그 사람을 로그인으로
+확인했다는 뜻이고, `anonymous_sub`(비지 않은 문자열)는 그 사람이 로그인하기 전에 이 브라우저에서
+쓰던 익명 주체의 `sub` 다. 적지 않아도 되지만 적었는데 꼴이 틀리면(`null` 도) 토큰 전체를
+거절한다. 조용히 버리면 로그인한 사람에게 로그인하라는 안내가 되풀이되는데 사이트의 개발자는
+까닭을 알 수 없다. 익명 식별자는 표시가 참일 때만 쓴다. 두 값은 요청마다 그 요청의 토큰에서 읽고
+서버 기록에 남기지 않는다.
 
 **시간 클레임은 여기서 `Clock` 포트의 지금으로 센다.** 라이브러리의 `decode` 에는 시각을 넣을
 자리가 없어(PyJWT 2.14.0) 그대로 쓰면 가짜 시계로 만료를 잴 수 없다. 그래서 라이브러리의 시간
@@ -125,10 +133,14 @@ class Sites:
 
 @dataclass(frozen=True)
 class EndUser:
-    """서명 토큰을 지난 요청의 신원. 주체(`발급자|sub`)와 그 토큰을 서명한 사이트 항목이다."""
+    """서명 토큰을 지난 요청의 신원. 주체(`발급자|sub`)와 그 토큰을 서명한 사이트 항목, 로그인 확인
+    표시와 넘겨받을 익명 주체다. 익명 주체는 표시가 참이고 `anonymous_sub` 가 있을 때만 있고 이름은
+    같은 발급자의 `발급자|anonymous_sub` 다."""
 
     principal: Principal
     site: Site
+    login_verified: bool
+    anonymous_principal: Principal | None
 
 
 @dataclass(frozen=True)
@@ -168,7 +180,41 @@ def _verified(token: str, sites: Sites, clock: Clock) -> EndUser:
     subject = claims.get("sub")
     if not isinstance(subject, str) or not subject:
         raise _Refused("sub 가 비지 않은 문자열이 아니다")
-    return EndUser(principal=Principal(f"{site.issuer}{PRINCIPAL_SEPARATOR}{subject}"), site=site)
+    login_verified = _login_verified(claims)
+    anonymous = _anonymous_subject(claims)
+    return EndUser(
+        principal=_principal(site, subject),
+        site=site,
+        login_verified=login_verified,
+        anonymous_principal=(
+            _principal(site, anonymous) if login_verified and anonymous is not None else None
+        ),
+    )
+
+
+def _principal(site: Site, subject: str) -> Principal:
+    """사이트의 사용자 하나의 주체 이름. 발급자가 앞에 붙어 다른 사이트의 주체는 가리킬 수 없다."""
+    return Principal(f"{site.issuer}{PRINCIPAL_SEPARATOR}{subject}")
+
+
+def _login_verified(claims: Mapping[str, object]) -> bool:
+    """로그인 확인 표시. 적지 않았으면 거짓이다. 원인에는 값을 싣지 않는다."""
+    if "login_verified" not in claims:
+        return False
+    value = claims["login_verified"]
+    if not isinstance(value, bool):
+        raise _Refused("login_verified 가 참이나 거짓이 아니다")
+    return value
+
+
+def _anonymous_subject(claims: Mapping[str, object]) -> str | None:
+    """익명 주체의 `sub`. 적지 않았으면 없음이다. 원인에는 값을 싣지 않는다."""
+    if "anonymous_sub" not in claims:
+        return None
+    value = claims["anonymous_sub"]
+    if not isinstance(value, str) or not value:
+        raise _Refused("anonymous_sub 가 비지 않은 문자열이 아니다")
+    return value
 
 
 def _unverified(token: str) -> tuple[Mapping[str, object], Mapping[str, object]]:

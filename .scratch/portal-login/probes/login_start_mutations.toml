@@ -1,0 +1,222 @@
+# 티켓 04(위젯의 로그인 단추를 누르면 새 창에 회사의 로그인 화면이 뜬다)의 시험이 재는 것을 변이로 본다.
+# 돌리기: PYTHONUTF8=1 uv run python tools/mutate.py .scratch/portal-login/probes/login_start_mutations.toml
+# 끝의 둘은 playwright 라 위젯 테스트 페이지 e2e 의 준비(컨테이너, 빌드)가 든다.
+
+[runner.vitest]
+command = ["pnpm", "exec", "vitest", "run"]
+cwd = "web"
+judge = "vitest"
+
+[runner.playwright]
+command = ["pnpm", "exec", "playwright", "test"]
+cwd = "web/apps/portal"
+judge = "playwright"
+
+[[mutation]]
+name = "설정 문서의 발급자를 글자로 견주지 않음"
+runner = "vitest"
+tests = ["apps/portal/server/login-start.test.ts"]
+expect = "red"
+expect_output = ['+   "status": 200,']
+
+[[mutation.edit]]
+file = "web/apps/portal/server/oidc.ts"
+old = '''
+    return metadata.issuer === target.issuer ? metadata : undefined;
+'''
+new = '''
+    return metadata;
+'''
+
+[[mutation]]
+name = "맞지 않는 설정 문서를 기억함"
+runner = "vitest"
+tests = ["apps/portal/server/login-start.test.ts"]
+expect = "red"
+expect_output = ["AssertionError: expected [ Array(1) ] to deeply equal [ …(2) ]"]
+
+[[mutation.edit]]
+file = "web/apps/portal/server/oidc.ts"
+old = '''
+    const metadata = documents.get(target.issuer) ?? (await discover(target));
+'''
+new = '''
+    const metadata = documents.get(target.issuer) ?? (await discover(target));
+    documents.set(target.issuer, metadata);
+'''
+
+[[mutation]]
+name = "넘기라는 답을 따라감"
+runner = "vitest"
+tests = ["apps/portal/server/login-start.test.ts"]
+expect = "red"
+expect_output = ["expected [ 'follow', 'follow' ]"]
+
+[[mutation.edit]]
+file = "web/apps/portal/server/oidc.ts"
+old = '''
+        ...(customFetch === undefined ? {} : { [client.customFetch]: customFetch }),
+'''
+new = '''
+        ...(customFetch === undefined
+          ? {}
+          : {
+              [client.customFetch]: (url, options) =>
+                customFetch(url, { ...options, redirect: "follow" }),
+            }),
+'''
+
+[[mutation]]
+name = "들르는 페이지가 다른 사이트의 이동을 받음"
+runner = "vitest"
+tests = ["apps/portal/server/login-start.test.ts"]
+expect = "red"
+expect_output = ['+   "status": 200,']
+
+[[mutation.edit]]
+file = "web/apps/portal/server/handler.ts"
+old = '''
+  if (movedByOtherSite(request)) {
+    return windowPage(403, "cross-site");
+  }
+  return respond(200, "text/html; charset=utf-8", loginStartPageHtml(), {
+'''
+new = '''
+  return respond(200, "text/html; charset=utf-8", loginStartPageHtml(), {
+'''
+
+[[mutation]]
+name = "시작이 요청 출처를 보지 않음"
+runner = "vitest"
+tests = ["apps/portal/server/login-start.test.ts"]
+expect = "red"
+expect_output = ['+   "status": 200,']
+
+[[mutation.edit]]
+file = "web/apps/portal/server/handler.ts"
+old = '''
+  serverName: string,
+): Promise<PortalResponse> {
+  if (request.method !== "POST") {
+    return methodNotAllowed("POST");
+  }
+  if (!sameOriginAsAgentOs(request)) {
+    return forbiddenOrigin();
+  }
+  const who = await context.agentOs.who(request.cookies);
+  if (who.kind === "out") {
+    return signedOut();
+  }
+  if (who.kind === "unverified") {
+'''
+new = '''
+  serverName: string,
+): Promise<PortalResponse> {
+  if (request.method !== "POST") {
+    return methodNotAllowed("POST");
+  }
+  const who = await context.agentOs.who(request.cookies);
+  if (who.kind === "out") {
+    return signedOut();
+  }
+  if (who.kind === "unverified") {
+'''
+
+[[mutation]]
+name = "비밀 값을 보기 전에 로그인 서버를 부름"
+runner = "vitest"
+tests = ["apps/portal/server/login-start.test.ts"]
+expect = "red"
+expect_output = ["AssertionError: expected [ Array(1) ] to deeply equal []"]
+
+[[mutation.edit]]
+file = "web/apps/portal/server/handler.ts"
+old = '''
+  if (server.openClientSecret() === undefined) {
+'''
+new = '''
+  await context.oidc.beginLogin(server, "https://portal.example/portal/login/corp/callback");
+  if (server.openClientSecret() === undefined) {
+'''
+
+[[mutation]]
+name = "로그인 서버 등록의 본문이 시험이 준 칸을 버림"
+runner = "vitest"
+tests = ["packages/e2e-stack/src/widget-admin.test.ts"]
+expect = "red"
+expect_output = ['+   "issuer": "https://idp.e2e.example",']
+
+[[mutation.edit]]
+file = "web/packages/e2e-stack/src/widget-admin.ts"
+old = '''
+    logout: "local",
+    ...values,
+'''
+new = '''
+    logout: "local",
+'''
+
+[[mutation]]
+name = "사이트 저장의 본문이 로그인 주소를 버림"
+runner = "vitest"
+tests = ["packages/e2e-stack/src/widget-admin.test.ts"]
+expect = "red"
+expect_output = ['+   "login_url": null,']
+
+[[mutation.edit]]
+file = "web/packages/e2e-stack/src/widget-admin.ts"
+old = '''
+    login_url: site.loginUrl ?? null,
+'''
+new = '''
+    login_url: null,
+'''
+
+[[mutation]]
+name = "서버의 갱신 경로만 바뀜"
+runner = "vitest"
+tests = ["apps/portal/server/assets.test.ts"]
+expect = "red"
+expect_output = ["""to contain 'post("/portal/renew")'"""]
+
+[[mutation.edit]]
+file = "web/apps/portal/server/paths.ts"
+old = '''
+export const REFRESH = "/portal/refresh";
+'''
+new = '''
+export const REFRESH = "/portal/renew";
+'''
+
+[[mutation]]
+name = "갱신한 뒤에 시작을 다시 부르지 않음"
+runner = "playwright"
+tests = ["e2e/login.e2e.ts"]
+expect = "red"
+expect_output = ["""getByRole('heading', { name: '가짜 로그인 서버의 로그인 화면' })"""]
+
+[[mutation.edit]]
+file = "web/apps/portal/browser/login-start.ts"
+old = '''
+      await post("/portal/refresh");
+      answer = await ask();
+'''
+new = '''
+      await post("/portal/refresh");
+'''
+
+[[mutation]]
+name = "들어오지 않았다는 답이면 갱신을 두 번까지 부름"
+runner = "playwright"
+tests = ["e2e/login.e2e.ts"]
+expect = "red"
+expect_output = ['+   "POST",']
+
+[[mutation.edit]]
+file = "web/apps/portal/browser/login-start.ts"
+old = '''
+    if (answer.status === "signed-out") {
+'''
+new = '''
+    for (let tries = 0; tries < 2 && answer.status === "signed-out"; tries += 1) {
+'''

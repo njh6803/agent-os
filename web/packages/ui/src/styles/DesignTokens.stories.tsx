@@ -319,7 +319,7 @@ export const Responsive: Story = {
         </div>
       </div>
       <div data-sample="form" className="max-w-form">
-        관리 토큰
+        로그인
       </div>
       <div data-sample="content" className="max-w-content">
         플러그인

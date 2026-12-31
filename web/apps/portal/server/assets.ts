@@ -1,5 +1,5 @@
 // 시작 때 지어 메모리에 쥐는 정적 파일(pilot-portal 명세 "페이지"와 "정적 파일"). 위젯 테스트 페이지는 `dist` 폴더를 두지 않으므로
-// 페이지 스크립트는 `browser/portal.ts` 에서 타입만 벗겨 내고, 토큰 CSS 는 Tailwind CLI 를 자식 프로세스로 돌려 지으며,
+// 브라우저 스크립트(`browser/*.ts`)는 타입만 벗겨 내고, 토큰 CSS 는 Tailwind CLI 를 자식 프로세스로 돌려 지으며,
 // 글꼴은 `@agent-os/ui/fonts` 의 목록을 내용 해시와 함께 표로 든다. 요청을 처리하는 동안에는 파일을 읽지 않는다.
 //
 // `node:module` 의 `stripTypeScriptTypes` 는 실험 기능이라 첫 호출에 `ExperimentalWarning` 을 낸다. 시작 래퍼가 그 경고만
@@ -41,6 +41,10 @@ export interface Assets {
   readonly pageCss: StaticText;
   readonly themeCss: StaticText;
   readonly fontsCss: StaticText;
+  /** 새 창의 페이지가 창을 닫으려 할 때 싣는 스크립트. */
+  readonly closeScript: StaticText;
+  /** 들르는 페이지가 싣는 스크립트. */
+  readonly loginStartScript: StaticText;
   /** 파일 이름(경로 없이)에서 글꼴 파일로. 목록 밖 이름은 없다. */
   readonly fonts: ReadonlyMap<string, FontFile>;
 }
@@ -68,9 +72,23 @@ export function stripPageScript(source: string): string {
   }
 }
 
+function browserScript(file: string): string {
+  return stripPageScript(readFileSync(join(BROWSER, file), "utf-8"));
+}
+
 /** 앱의 `browser/portal.ts` 를 벗긴 글. */
 export function pageScript(): string {
-  return stripPageScript(readFileSync(join(BROWSER, "portal.ts"), "utf-8"));
+  return browserScript("portal.ts");
+}
+
+/** 앱의 `browser/close-window.ts` 를 벗긴 글. */
+export function closeWindowScript(): string {
+  return browserScript("close-window.ts");
+}
+
+/** 앱의 `browser/login-start.ts` 를 벗긴 글. */
+export function loginStartScript(): string {
+  return browserScript("login-start.ts");
 }
 
 /** 글꼴 CSS. 글꼴 파일은 `/portal/fonts/<이름>` 에서 내므로 `url()` 이 그 길을 가리킨다. */
@@ -112,12 +130,15 @@ export async function themeCss(): Promise<string> {
 }
 
 const CSS = "text/css; charset=utf-8";
+const JAVASCRIPT = "text/javascript; charset=utf-8";
 
 /** 시작 때 정적 파일을 모두 짓는다. 어느 하나라도 못 지으면 던져 서버가 뜨기 전에 멈춘다. */
 export async function buildAssets(adminUrl: string): Promise<Assets> {
   return {
     page: staticText(pageHtml(adminUrl), "text/html; charset=utf-8"),
-    pageScript: staticText(pageScript(), "text/javascript; charset=utf-8"),
+    pageScript: staticText(pageScript(), JAVASCRIPT),
+    closeScript: staticText(closeWindowScript(), JAVASCRIPT),
+    loginStartScript: staticText(loginStartScript(), JAVASCRIPT),
     pageCss: staticText(readFileSync(join(BROWSER, "portal.css"), "utf-8"), CSS),
     themeCss: staticText(await themeCss(), CSS),
     fontsCss: staticText(fontsCss(fontFaces()), CSS),

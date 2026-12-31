@@ -4,12 +4,13 @@
 // - 제목은 알림 부품의 `title` 이고, 본문은 나머지 문장과 실행 식별자 줄(고정폭 작은 글자)이다. 버튼은 `actions`
 //   자리다. 디자인은 캔버스의 제약 때문에 제목을 비우고 버튼을 본문에 넣었는데, 부품의 쓰는 법("제목에 일어난 일을,
 //   본문에 까닭이나 할 일을")대로 바꿨다.
-// - 실패 항목의 `message` 는 그리지 않는다. 모르는 원인과 원인 없음은 `other` 의 행이다.
+// - 실패 항목의 `message` 는 그리지 않는다. 모르는 원인과 원인 없음은 `other` 의 행이다. 로그인 요구(`login_required`)는
+//   고장이 아니라서 여기 없다(organisms/LoginRequiredNotice).
 // - 끝내지 못함은 원인을 단정하지 않는다. 계약의 그 항목은 실행이 결말 없이 사라졌다는 것만 말한다.
 // - 다시 잇기를 멈춘 것(구독이 처리하지 못한 거절을 세 번 거듭 받았다)은 처리하지 못한 거절과 같은 문구이고 "새 대화"만
 //   단다(명세 "요청이 거절될 때"의 구독 행).
 import { Alert, Button } from "@agent-os/ui";
-import type { FailureCause, Outcome } from "../../lib/conversation";
+import { endedForLogin, type FailureCause, type Outcome } from "../../lib/conversation";
 
 type NextStep = "retry" | "new";
 
@@ -64,7 +65,7 @@ const CAUSES = {
     steps: ["retry"],
   },
   other: { title: "실행이 실패로 끝났습니다.", sentence: null, steps: ["retry"] },
-} satisfies Record<FailureCause, Notice>;
+} satisfies Record<Exclude<FailureCause, "login_required">, Notice>;
 
 // 받은 원인으로 찾는다. 계약 밖의 값은 생성 타입이 막지 못하고 실행 중에 온다. 객체의 키로 찾으면 `toString` 같은
 // 상속된 이름이 걸린다.
@@ -126,8 +127,11 @@ function shownFor(outcome: Outcome): Shown | null {
     case "paused":
     case "expired":
       return null;
+    // 로그인 요구는 실패 알림이 아니라 안내(organisms/LoginRequiredNotice)가 그린다.
     case "failed":
-      return { notice: causeNotice(outcome.cause), runId: outcome.runId };
+      return endedForLogin(outcome)
+        ? null
+        : { notice: causeNotice(outcome.cause), runId: outcome.runId };
     case "unfinished":
       return { notice: UNFINISHED, runId: outcome.runId };
     case "unauthorized":

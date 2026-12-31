@@ -15,14 +15,19 @@ export interface TokenInput {
   readonly subject: string;
   /** 발급 시각. 에포크 초다. */
   readonly nowSeconds: number;
+  /** 주면 만료 시각이 이 시각을 넘지 않는다. 로그인한 사람의 토큰이 로그인이 끝나는 시각에서 멈추게 하는 칸이다. */
+  readonly notAfterSeconds?: number;
 }
 
+/** 익명 주체의 접두. 로그인 식별자가 이 글자로 시작하면 거절한다(`identity.ts`). */
+export const ANONYMOUS_PREFIX = "anon-";
+
 /**
- * 익명 주체의 이름. 쿠키 값 글자 36자의 SHA-256 을 소문자 16진으로 쓴 앞 32자에 `anon-` 을 붙인다. 소금은 없다. 같은
+ * 익명 주체의 이름. 쿠키 값 글자 36자의 SHA-256 을 소문자 16진으로 쓴 앞 32자에 `ANONYMOUS_PREFIX` 를 붙인다. 소금은 없다. 같은
  * 쿠키가 같은 주체로 이어져야 해서다. 쿠키 값 원문이 트레이스에 남지 않게 하는 길이다(ADR 0050).
  */
 export function anonymousSubject(cookieValue: string): string {
-  return `anon-${createHash("sha256").update(cookieValue, "utf8").digest("hex").slice(0, 32)}`;
+  return `${ANONYMOUS_PREFIX}${createHash("sha256").update(cookieValue, "utf8").digest("hex").slice(0, 32)}`;
 }
 
 function encode(value: object): string {
@@ -36,7 +41,10 @@ export function signSiteToken(input: TokenInput): string {
     sub: input.subject,
     aud: input.audience,
     iat: input.nowSeconds,
-    exp: input.nowSeconds + TOKEN_LIFETIME_SECONDS,
+    exp: Math.min(
+      input.nowSeconds + TOKEN_LIFETIME_SECONDS,
+      input.notAfterSeconds ?? Number.POSITIVE_INFINITY,
+    ),
   });
   const signature = sign("RSA-SHA256", Buffer.from(`${head}.${body}`), input.privateKey);
   return `${head}.${body}.${signature.toString("base64url")}`;

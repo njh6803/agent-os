@@ -36,12 +36,18 @@ import type { Mode, ThemeKey } from "@agent-os/ui";
 import {
   asksAgainOnTouch,
   DEFAULT_DENIAL,
+  endedForLogin,
   EXPIRED_LOGIN_LABEL,
+  forgetLoggedOut,
+  tokenIdentity,
   isSignedInAnswer,
+  MISSING_LOGIN_MARK,
   noticeGateProblem,
   phaseOf,
   screenOf,
   selectExamples,
+  sessionStore,
+  storageKey,
   waitingApproval,
   WidgetScreen,
   type LoginView,
@@ -139,13 +145,21 @@ export function ConnectedWidget({
   // 둘 다 받은 뒤에야 길이 선다. 그 전에는 null 이라 대화가 토큰을 묻지도 저장한 대화를 되돌리지도 않는다. 에이전트가
   // 없거나 잘못된 위젯(설정 오류)도 길을 세우지 않는다. 보낼 요청이 없는 위젯이 사이트에 토큰을 물으면 안 된다. 에이전트는
   // 속성이나 위젯 설정이 준 것이라 합친 값을 본다.
-  const connection = useMemo(
-    () =>
-      embedded === null || values === null || resolved.agent === null
-        ? null
-        : connect(embedded, values.allowedOrigins, observe),
-    [embedded, values, resolved.agent, observe],
-  );
+  const connection = useMemo(() => {
+    const { agent } = resolved;
+    if (embedded === null || values === null || agent === null) {
+      return null;
+    }
+    return connect(embedded, values.allowedOrigins, (answer) => {
+      // 토큰을 받을 때마다 같은 저장소의 다른 에이전트의 대화에서 로그아웃한 사람의 것을 지운다. 이 위젯의 화면에 대화가
+      // 없어도 같다.
+      const identity = tokenIdentity(answer);
+      if (identity !== null) {
+        forgetLoggedOut(sessionStore(), storageKey(agent), identity);
+      }
+      observe(answer);
+    });
+  }, [embedded, values, resolved.agent, observe]);
   // 길이 바뀌면 앞 길의 답과 알림은 이 길의 것이 아니다.
   useEffect(() => {
     setLast(null);
@@ -278,6 +292,20 @@ export function ConnectedWidget({
       );
     }
   }, [lockedWithoutUrl]);
+
+  // 로그인 요구로 끝난 질문이 있는데 마지막 답이 로그인 확인 표시 없는 로그인한 사람의 토큰이면, 사이트 백엔드가 표시를 빠뜨린
+  // 것이라 console 에 남긴다. 안내의 모양과 상관없고 로그인 주소가 없어도 같다. 안내가 새로 서거나 마지막 답이 표시 없는
+  // 로그인한 사람의 토큰으로 바뀔 때 한 줄이고, 그런 토큰 답이 이어지는 동안에는 다시 남기지 않는다.
+  const identity = last === null ? null : tokenIdentity(last);
+  const unmarked = identity !== null && identity.signedIn && !identity.loginVerified;
+  const lastLoginEndedId =
+    conversation.exchanges.findLast((exchange) => endedForLogin(exchange.outcome))?.id ?? null;
+  const missingMarkFor = unmarked ? lastLoginEndedId : null;
+  useEffect(() => {
+    if (missingMarkFor !== null) {
+      console.error(MISSING_LOGIN_MARK);
+    }
+  }, [missingMarkFor]);
 
   const loginButton =
     resolved.loginUrl === null

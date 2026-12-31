@@ -592,12 +592,14 @@ def _compose_images(path: Path) -> dict[str, str]:
 
 
 def test_배포_compose의_이미지_줄은_짓기_목록의_저장소_이름과_같다() -> None:
-    """우리 이미지를 쓰는 서비스 가운데 짓기 대상이 아닌 것은 `migrate` 와 `widget-admin-migrate`
-    둘이다. 앞의 것은 `serve` 와, 뒤의 것은 `widget-admin` 과 같은 이미지를 쓴다(명세
-    postgres-foundation "단독 compose의 PostgreSQL과 migrate", widget-admin-server 티켓 04)."""
+    """우리 이미지를 쓰는 서비스 가운데 짓기 대상이 아닌 것은 `migrate`, `worker`,
+    `widget-admin-migrate` 셋이다. 앞의 둘은 `serve` 와, 뒤의 것은 `widget-admin` 과 같은 이미지를
+    쓴다(명세 postgres-foundation "단독 compose의 PostgreSQL과 migrate", answer-eval "배포",
+    widget-admin-server 티켓 04)."""
     images = _compose_images(COMPOSE)
     repositories = _repositories()
     assert images.pop("migrate", None) == repositories["serve"]
+    assert images.pop("worker", None) == repositories["serve"]
     assert images.pop("widget-admin-migrate", None) == repositories["widget-admin"]
     assert images == repositories
 
@@ -615,5 +617,6 @@ def test_배포_안내의_대응표는_짓기_목록의_저장소_이름과_같�
     table = dict(rows)
     repositories = _repositories()
     assert table.pop("migrate", None) == repositories["serve"]
+    assert table.pop("worker", None) == repositories["serve"]
     assert table.pop("widget-admin-migrate", None) == repositories["widget-admin"]
     assert table == repositories

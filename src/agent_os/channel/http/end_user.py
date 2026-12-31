@@ -6,7 +6,7 @@
 (`POST /end-user/runs/{run_id}/continuation`, 본문은 `StartRun`, ADR 0022 의 첫째 2026-10-15
 이력). 접두사를 `/runs` 와 가른 이유는 nginx 가 바깥에 넘기는 경로를 그 접두사 하나로 만들기
 위해서다(ADR 0024) — 운영자의 로그인 쿠키와 원문 스트림이 원격에 닿지 않는다. 인증 미들웨어가 이
-접두사 아래를 서명 토큰으로만 열고, 지난 요청의 신원(주체 `발급자|sub` 와 사이트 항목)을 요청에
+접두사 아래를 서명 토큰으로만 열고, 지난 요청의 신원(`http/sites.py` 의 `EndUser`)을 요청에
 심는다. 주체도 승인자도 본문에서 받지 않는다(ADR 0015).
 
 **판정은 core 가 한다.** 라우트는 core 에 그 사이트의 열 에이전트 목록을 넘길 뿐 에이전트가 목록
@@ -76,7 +76,7 @@ from agent_os.core.ports import (
     TraceStore,
     run_status,
 )
-from agent_os.core.run import read_own_run, resume, run
+from agent_os.core.run import EndUserLogin, read_own_run, resume, run
 from agent_os.http.auth import end_user_of
 from agent_os.http.errors import request_id_of
 from agent_os.http.routes import EventSourceWithJsonErrors, documented_errors
@@ -141,6 +141,7 @@ def end_user_router(
             body.request,
             user.principal,
             previous_run=previous_run,
+            login=_login_of(user),
             visible_agents=user.site.agents,
             timeout_seconds=run_timeout_seconds,
             plugins=plugins,
@@ -197,6 +198,7 @@ def end_user_router(
             decision.pause_index,
             decision.to_core(),
             user.principal,
+            login=_login_of(user),
             visible_agents=user.site.agents,
             timeout_seconds=run_timeout_seconds,
             plugins=plugins,
@@ -302,11 +304,13 @@ def end_user_router(
 
     # 시작과 앞 실행 하나만 다르다(ADR 0022 의 첫째 2026-10-15 이력). 본문은 `StartRun` 그대로이고
     # 앞 실행은 경로에만 있다. 이유는 운영자 채널의 이어 가기와 같다(`router` 모듈 독스트링). 404 는
-    # 앞 실행이 없거나 남의 것이거나 그 주체와 견주기 전에 읽다 손상을 만난 것, 요청한 에이전트가
+    # 앞 실행이 없거나 남의 것이거나(넘겨받을 수 있는 익명 실행은 남의 것이 아니다, ADR 0060)
+    # 그 주체와 견주기 전에 읽다 손상을 만난 것, 요청한 에이전트가
     # 없거나 그 사이트의 열 에이전트 밖인 것이고 메시지가 모두 같은 고정 문구다. 500 은 주체를
     # 확인한 뒤의 고장(앞 실행 자신의 기록 규칙, 깨진 고리, 요청한 에이전트와 그것이 쓰는 mcp 와
     # 모델과 스킬과 진입점의 구성 오류)이고 결정과 같은 고정 문구다 — 404 로 덮으면 위젯이 저장한
-    # 대화를 지운다(ADR 0023 의 2026-10-16 이력). 409 는 자기 앞 실행이 끝나지 않은 것(메시지가
+    # 대화를 지운다(ADR 0023 의 2026-10-16 이력). 409 는 이어 갈 수 있는
+    # 앞 실행이 끝나지 않은 것(메시지가
     # 실패·일시정지·결말 없음을 든다)과 꺼짐(고정 문구)이다. 422 와 429 는 시작과 같고 422 설명도
     # 시작의 것을 나눠 쓴다 — 본문이 같은 `StartRun` 이고 같은 상한을 지난다. 경로
     # 파라미터의 형식 오류는 그 설명의 "요청의 형식이 올바르지 않거나"가 덮는다. 전부 실행 식별자를
@@ -354,6 +358,15 @@ class _Subscription:
         """붙은 실시간 전달을 닫는다(명령). 실행이 그 흐름에 더 넣지 않는다. 두 번 불러도 같다."""
         if self.live is not None:
             self.live.close()
+
+
+def _login_of(user: EndUser) -> EndUserLogin:
+    """그 요청의 토큰이 말한 로그인 상태를 core 가 받는 값으로(질의). 시작·이어 가기·결정 셋이 이
+    한 자리를 쓴다. 이어 가기는 이 값으로 로그인하기 전의 대화를 넘겨받는 것도 판정한다. 실행을
+    일으키지 않는 구독은 넘기지 않는다."""
+    return EndUserLogin(
+        login_verified=user.login_verified, anonymous_principal=user.anonymous_principal
+    )
 
 
 def _signed_in(request: Request) -> EndUser:

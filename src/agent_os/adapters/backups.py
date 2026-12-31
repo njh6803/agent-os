@@ -49,7 +49,7 @@ from collections.abc import Callable, Generator, Iterable, Sequence
 from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import IO, Literal
+from typing import IO, Literal, override
 
 LOCK_NAME = ".backup.lock"
 SERVER_LOCK_NAME = ".server.lock"
@@ -670,7 +670,8 @@ class LocalBackups:
                 _pack(plugins_root, plugins, "plugins")
                 _add_file(archive, "plugins.tar.gz", plugins)
             with tempfile.TemporaryFile(dir=self._directory) as packed:
-                _pack(traces, packed, "traces")
+                # 평가를 지우면 서버가 묶는 도중에도 트레이스 폴더를 지운다
+                _pack(traces, packed, "traces", _SkipsVanished)
                 _add_file(archive, "traces.tar.gz", packed)
             _add_bytes(archive, "finished.json", make_finished())
         raw.flush()
@@ -758,6 +759,8 @@ class LocalBackups:
 
 
 _REVISION_QUERY = "SELECT version_num FROM alembic_version"
+# 폴더 묶음에서 묶는 폴더 자체의 이름. 그 안의 것은 이 이름 아래에 담긴다
+_ROOT_MEMBER = "."
 
 
 def _step_of(error: OSError, fallback: Step) -> Step:
@@ -765,11 +768,45 @@ def _step_of(error: OSError, fallback: Step) -> Step:
     return "disk" if error.errno == errno.ENOSPC else fallback
 
 
-def _pack(directory: Path, target: IO[bytes], step: Step) -> None:
+class _SkipsVanished(tarfile.TarFile):
+    """묶는 도중 사라진 파일과 폴더를 건너뛰는 tar.
+
+    폴더는 자식마다 `add`를 다시 부르므로 사라진 그 자리만 빠지고 이미 담은 것은 남는다. 폴더를
+    적은 뒤 안의 목록을 읽기 전에 사라지면 빈 폴더로 남는다. 묶는 폴더 자체를 적거나 그 목록을 읽을
+    때 없는 것과 사라진 것이 아닌 오류(권한 없음 따위)는 그대로 올린다.
+    """
+
+    # 표준 라이브러리가 하드링크를 알아보려고 담은 파일의 (inode, 장치)와 이름을 적는 곳이다.
+    # typeshed가 선언하지 않아 여기서 타입만 적는다
+    inodes: dict[tuple[int, int], str]
+
+    @override
+    def add(
+        self,
+        name: str | os.PathLike[str],
+        arcname: str | os.PathLike[str] | None = None,
+        recursive: bool = True,
+        *,
+        filter: Callable[[tarfile.TarInfo], tarfile.TarInfo | None] | None = None,
+    ) -> None:
+        try:
+            super().add(name, arcname, recursive, filter=filter)
+        except FileNotFoundError:
+            if arcname == _ROOT_MEMBER:
+                raise
+            # tar는 파일을 열기 전에 inode를 적는다. 남겨 두면 같은 파일의 다른 이름이 묶음에 없는
+            # 멤버를 가리키는 하드링크가 되어 복원이 거절한다. 어느 것인지는 알 수 없어 모두 잊는다.
+            # 뒤의 하드링크가 내용을 한 번 더 담을 뿐이다
+            self.inodes.clear()
+
+
+def _pack(
+    directory: Path, target: IO[bytes], step: Step, kind: type[tarfile.TarFile] = tarfile.TarFile
+) -> None:
     """폴더의 내용을 gzip tar로 임시 파일에 묶는다. 실패는 그 단계의 실패다."""
     try:
-        with tarfile.open(fileobj=target, mode="w:gz") as archive:
-            archive.add(directory, arcname=".")
+        with kind.open(fileobj=target, mode="w:gz") as archive:
+            archive.add(directory, arcname=_ROOT_MEMBER)
     except OSError as error:
         raise _StepFailed(_step_of(error, step)) from None
     except tarfile.TarError:

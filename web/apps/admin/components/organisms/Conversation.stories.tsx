@@ -22,6 +22,7 @@ const FIRST: Turn = {
   agent: "support-bot",
   principal: "operator",
   requestingAccount: "kim.dev",
+  takenOverPrincipal: null,
   startedAt: "2026-11-15T07:03:50+00:00",
   request: "지난주 환불 요청 가운데 아직 처리하지 않은 것을 찾아 줘",
   tools: [{ tool: "orders.search", ok: true }],
@@ -34,6 +35,7 @@ const SECOND: Turn = {
   agent: "support-bot",
   principal: "operator",
   requestingAccount: "kim.dev",
+  takenOverPrincipal: null,
   startedAt: "2026-11-15T07:04:02+00:00",
   request: "ORD-2026-11-08-000184 환불을 진행해 줘",
   tools: [
@@ -305,6 +307,66 @@ export const EarlierBroken: Story = {
   },
 };
 
+const ANONYMOUS_PRINCIPAL = "https://shop.example|anon-3f9c2e1a-7b40-4c1e-9d5a-8e2f6a1b0c47";
+const SIGNED_IN_PRINCIPAL = "https://shop.example|user-17";
+
+/** 로그인 전에 낸 첫 실행과, 로그인한 뒤 그 대화를 넘겨받아 낸 둘째 실행. */
+const TAKEN_OVER: readonly Turn[] = [
+  { ...FIRST, principal: ANONYMOUS_PRINCIPAL, requestingAccount: null },
+  {
+    ...SECOND,
+    principal: SIGNED_IN_PRINCIPAL,
+    requestingAccount: null,
+    takenOverPrincipal: ANONYMOUS_PRINCIPAL,
+    approvals: [],
+  },
+];
+
+/**
+ * 로그인한 사람이 로그인 전 대화를 넘겨받았다. 넘겨받은 실행 바로 위에 나눔 줄 "로그인 전 대화를 넘겨받았다"가 서고 그
+ * 아래에 로그인 전 주체가 글자 그대로 고정폭으로 선다. 주체가 길어도 좁은 폭에서 밖으로 넘치지 않고 줄을 바꾼다.
+ */
+export const TakenOver: Story = {
+  args: {
+    data: { turns: TAKEN_OVER, earlier: "start" },
+    actions: { ...meta.args.actions, canAct: false },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const line = canvas.getByRole("note");
+    await expect(within(line).getByText("로그인 전 대화를 넘겨받았다")).toBeVisible();
+    await expect(within(line).getByText(ANONYMOUS_PRINCIPAL)).toBeVisible();
+    const [first, second] = canvas.getAllByRole("region", { name: /^실행 \d+$/ });
+    const box = line.getBoundingClientRect();
+    await expect(box.top).toBeGreaterThanOrEqual(first?.getBoundingClientRect().bottom ?? 0);
+    await expect(box.bottom).toBeLessThanOrEqual(second?.getBoundingClientRect().top ?? 0);
+    await expect(canvasElement.scrollWidth).toBeLessThanOrEqual(canvasElement.clientWidth);
+  },
+};
+
+/** 다크의 나눔 줄. */
+export const TakenOverDark: Story = {
+  ...TakenOver,
+  globals: { mode: "dark" },
+};
+
+/** 앞의 실행이 보이지 않아 넘겨받은 실행이 맨 앞이다. 알림 아래, 그 실행 위에 나눔 줄이 선다. */
+export const TakenOverEarlierCapped: Story = {
+  args: {
+    data: { turns: TAKEN_OVER.slice(1), earlier: "cap" },
+    actions: { ...meta.args.actions, canAct: false },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const notice = canvas.getByText("더 앞의 대화는 이 화면에 보이지 않는다");
+    const line = canvas.getByRole("note");
+    const run = canvas.getByRole("region", { name: /^실행 \d+$/ });
+    const box = line.getBoundingClientRect();
+    await expect(box.top).toBeGreaterThanOrEqual(notice.getBoundingClientRect().bottom);
+    await expect(box.bottom).toBeLessThanOrEqual(run.getBoundingClientRect().top);
+  },
+};
+
 /** 패널이 보이는 실행의 이벤트. 짧게 시작과 끝만 둔다. */
 const PANEL_TRACE: Trace = {
   run_id: SECOND.runId,
@@ -320,6 +382,7 @@ const PANEL_TRACE: Trace = {
       previous_run: FIRST.runId,
       requesting_account: "kim.dev",
       shortcuts: null,
+      taken_over_principal: null,
     },
     {
       type: "run_finished",

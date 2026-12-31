@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>완성 3. 로그인을 제공하지 않는 사이트</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/agent-os/styles.css">
+<link rel="stylesheet" href="ds/agent-os/fonts/fonts.css">
+<link rel="stylesheet" href="ds/agent-os/_ds_bundle.css">
+<script src="ds/agent-os/_ds_bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:var(--accent)}a:hover{color:var(--text)}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.dot{width:8px;height:8px;border-radius:9999px;background:#1fe05a;box-shadow:0 0 4px #1fe05a;flex-shrink:0}
+[data-mode="dark"] .dot{background:#4dff85;box-shadow:0 0 4px #4dff85}
+.ellipsis{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fill button{width:100%}
+.focus-shown button{outline:2px solid var(--focus-ring);outline-offset:2px}
+.req{align-self:flex-end;max-width:80%;padding:var(--spacing-2) var(--spacing-3);background:var(--bg-raised);border:1px solid var(--border);border-radius:var(--radius-l)}
+.ev{display:grid;gap:var(--spacing-1);margin:0}.ev dd{margin:0 0 var(--spacing-2);overflow-wrap:anywhere}
+</style>
+</helmet>
+<div data-theme="nokcheong" data-mode="light" style="width: 768px; height: 800px; box-sizing: border-box; padding: 48px; background: var(--bg); color: var(--text); font-family: var(--sans);">
+<div class="flex flex-col gap-4">
+<div class="flex flex-col gap-1" style="max-width: 672px;">
+<h1 class="text-body font-semibold" style="margin: 0;">완성 화면 3. 로그인을 제공하지 않는 사이트</h1>
+<p class="text-small text-text-muted" style="margin: 0;">로그인 상태 줄도 단추도 없다. 할 수 있는 일이 없으므로 문장 하나만 말하고, 다른 질문은 그대로 할 수 있다.</p>
+</div>
+<div class="flex" style="gap: 32px; align-items: flex-start;">
+<section class="flex flex-col gap-2" style="width: 320px;">
+<p class="text-small text-text-muted" style="margin: 0;">답할 수 없는 질문을 한 뒤</p>
+<div data-theme="nokcheong" data-mode="light" data-density="regular" class="flex flex-col shadow-float" style="width: 320px; height: 560px; box-sizing: border-box; background: var(--bg-raised); color: var(--text); font-family: var(--sans); border: 1px solid var(--border); border-radius: var(--radius-l); overflow: hidden;">
+<header class="flex items-center justify-between gap-2 shrink-0" style="padding: var(--spacing-2) var(--spacing-2) var(--spacing-2) var(--spacing-4); border-bottom: 1px solid var(--border);">
+<h2 class="text-body font-semibold ellipsis" style="flex: 1; margin: 0;">계산 도우미</h2>
+<x-import component-from-global-scope="AgentOsUi.IconButton" icon="settings" label="설정" variant="ghost"></x-import>
+<x-import component-from-global-scope="AgentOsUi.Button" variant="secondary">새 대화</x-import>
+</header>
+<ol aria-label="대화" class="flex flex-col gap-4" style="flex: 1; min-height: 0; overflow: hidden; margin: 0; padding: var(--spacing-4); list-style: none;">
+<li class="text-body" style="align-self: flex-end; max-width: 83.333%; padding: var(--spacing-2) var(--spacing-3); border-radius: var(--radius-l); background: var(--bg-selected); overflow-wrap: anywhere;"><span class="sr-only">요청: </span>2,500원 두 개면 얼마예요?</li>
+<li class="flex flex-col gap-2">
+<span class="sr-only">출력: </span>
+<p class="text-body" style="margin: 0;">5,000원입니다.</p>
+</li>
+<li class="text-body" style="align-self: flex-end; max-width: 83.333%; padding: var(--spacing-2) var(--spacing-3); border-radius: var(--radius-l); background: var(--bg-selected); overflow-wrap: anywhere;"><span class="sr-only">요청: </span>제 적립금을 쓰면 얼마예요?</li>
+<li role="group" aria-label="로그인 안내" class="flex flex-col gap-3 rounded-m border border-border p-4">
+<div class="flex items-start gap-2">
+<span class="flex text-text-muted" style="height: var(--body-lh); align-items: center; flex-shrink: 0;"><x-import component-from-global-scope="AgentOsUi.Icon" name="info" size="16"></x-import></span>
+<span class="text-body font-semibold">이 사이트에서는 답할 수 없는 질문입니다</span>
+</div>
+</li>
+</ol>
+<form class="flex gap-2 shrink-0" style="align-items: flex-end; margin: 0; padding: var(--spacing-3); border-top: 1px solid var(--border);">
+<div style="flex: 1; min-width: 0;"><textarea rows="1" aria-label="질문" placeholder="무엇을 도와드릴까요?" class="block w-full min-w-0 rounded-m border text-body px-3 py-2 border-border-control bg-bg-raised text-text" style="box-sizing: border-box; margin: 0; font-family: inherit; resize: none;"></textarea></div>
+<x-import component-from-global-scope="AgentOsUi.IconButton" icon="send" label="보내기" variant="primary"></x-import>
+</form>
+</div>
+</section>
+<section class="flex flex-col gap-2" style="width: 320px;">
+<p class="text-small text-text-muted" style="margin: 0;">이어서 다른 질문을 한 뒤</p>
+<div data-theme="nokcheong" data-mode="light" data-density="regular" class="flex flex-col shadow-float" style="width: 320px; height: 560px; box-sizing: border-box; background: var(--bg-raised); color: var(--text); font-family: var(--sans); border: 1px solid var(--border); border-radius: var(--radius-l); overflow: hidden;">
+<header class="flex items-center justify-between gap-2 shrink-0" style="padding: var(--spacing-2) var(--spacing-2) var(--spacing-2) var(--spacing-4); border-bottom: 1px solid var(--border);">
+<h2 class="text-body font-semibold ellipsis" style="flex: 1; margin: 0;">계산 도우미</h2>
+<x-import component-from-global-scope="AgentOsUi.IconButton" icon="settings" label="설정" variant="ghost"></x-import>
+<x-import component-from-global-scope="AgentOsUi.Button" variant="secondary">새 대화</x-import>
+</header>
+<ol aria-label="대화" class="flex flex-col gap-4" style="flex: 1; min-height: 0; overflow: hidden; margin: 0; padding: var(--spacing-4); list-style: none;">
+<li class="text-body" style="align-self: flex-end; max-width: 83.333%; padding: var(--spacing-2) var(--spacing-3); border-radius: var(--radius-l); background: var(--bg-selected); overflow-wrap: anywhere;"><span class="sr-only">요청: </span>2,500원 두 개면 얼마예요?</li>
+<li class="flex flex-col gap-2">
+<span class="sr-only">출력: </span>
+<p class="text-body" style="margin: 0;">5,000원입니다.</p>
+</li>
+<li class="text-body" style="align-self: flex-end; max-width: 83.333%; padding: var(--spacing-2) var(--spacing-3); border-radius: var(--radius-l); background: var(--bg-selected); overflow-wrap: anywhere;"><span class="sr-only">요청: </span>제 적립금을 쓰면 얼마예요?</li>
+<li role="group" aria-label="로그인 안내" class="flex flex-col gap-3 rounded-m border border-border p-4">
+<div class="flex items-start gap-2">
+<span class="flex text-text-muted" style="height: var(--body-lh); align-items: center; flex-shrink: 0;"><x-import component-from-global-scope="AgentOsUi.Icon" name="info" size="16"></x-import></span>
+<span class="text-body font-semibold">이 사이트에서는 답할 수 없는 질문입니다</span>
+</div>
+</li>
+<li class="text-body" style="align-self: flex-end; max-width: 83.333%; padding: var(--spacing-2) var(--spacing-3); border-radius: var(--radius-l); background: var(--bg-selected); overflow-wrap: anywhere;"><span class="sr-only">요청: </span>1,000원 세 개면 얼마예요?</li>
+<li class="flex flex-col gap-2">
+<span class="sr-only">출력: </span>
+<p class="text-body" style="margin: 0;">3,000원입니다.</p>
+</li>
+</ol>
+<form class="flex gap-2 shrink-0" style="align-items: flex-end; margin: 0; padding: var(--spacing-3); border-top: 1px solid var(--border);">
+<div style="flex: 1; min-width: 0;"><textarea rows="1" aria-label="질문" placeholder="무엇을 도와드릴까요?" class="block w-full min-w-0 rounded-m border text-body px-3 py-2 border-border-control bg-bg-raised text-text" style="box-sizing: border-box; margin: 0; font-family: inherit; resize: none;"></textarea></div>
+<x-import component-from-global-scope="AgentOsUi.IconButton" icon="send" label="보내기" variant="primary"></x-import>
+</form>
+</div>
+</section>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 768, "height": 800}}'>
+class Component extends DCLogic {
+renderVals() {
+return { yes: true, no: false };
+}
+}
+</script>
+</body>
+</html>

@@ -9,6 +9,7 @@ import { WidgetPage } from "../components/pages/WidgetPage";
 import { ReceiveStoresContext } from "../lib/received";
 import { api, items, network } from "./network";
 import { currentStores } from "./runtime";
+import { ISSUER } from "./site";
 
 export const QUERY = new URLSearchParams({
   agent: "order-helper",
@@ -173,8 +174,42 @@ function bodyText(body: BodyInit | null | undefined): string {
   return body === undefined || body === null ? "" : "(문자열이 아닌 본문)";
 }
 
+/** `agent` 의 저장 키. 제품의 `storageKey` 를 부르지 않고 따로 적어, 키의 모양이 바뀌면 시험이 빨개지게 한다. */
+export function storageKeyOf(agent: string): string {
+  return `agent-os-widget:${agent}`;
+}
+
 /** 위젯의 저장 키. 에이전트는 `QUERY` 의 것이다. */
-export const STORAGE_KEY = "agent-os-widget:order-helper";
+export const STORAGE_KEY = storageKeyOf("order-helper");
+
+/**
+ * 다른 에이전트의 위젯이 남긴 저장을 흉내 낸 값. 끝난 교환 하나를 들고, 주인과 로그인한 사람의 대화인지(`verified`)를
+ * 시험이 정한다.
+ */
+export function savedConversation({
+  sub,
+  verified,
+}: {
+  readonly sub: string;
+  readonly verified: boolean;
+}): string {
+  return JSON.stringify({
+    version: 2,
+    bundle: { iss: ISSUER, sub },
+    verified,
+    exchanges: [
+      {
+        request: "다른 에이전트의 질문",
+        runId: "run_9",
+        tools: [],
+        approvals: [],
+        outcome: { kind: "finished", output: "다른 에이전트의 답" },
+      },
+    ],
+    continueFrom: "run_9",
+    reattach: null,
+  });
+}
 
 /**
  * 저장한 값이 `check` 를 지날 때까지 기다린다. 저장은 그린 뒤의 효과(`useEffect`)가 쓴다. 스트림이나 토큰 응답이 그린 글을
@@ -246,3 +281,24 @@ function onPost(path: string, respond: () => Response): Seen[] {
 
 export const FINISHED = () =>
   items({ type: "started", run_id: "run_1" }, { type: "finished", output: "도착 예정입니다." });
+
+/** 로그인한 사람만 부르는 도구에 닿아 끝난 실행. 앞에 부른 도구 하나의 줄이 있다. */
+export const LOGIN_REQUIRED = () =>
+  items(
+    { type: "started", run_id: "run_7" },
+    { type: "calling", tools: ["orders.lookup"] },
+    { type: "progress", tool: "orders.lookup", ok: true },
+    { type: "failed", message: "고정 문구", run_id: "run_7", cause: "login_required" },
+  );
+
+/** 숨긴 읽기 영역에 선 글. 더해진 차례다. */
+export function readAloud(): string[] {
+  const region = screen
+    .getAllByRole("status")
+    .find((element) => element.getAttribute("aria-atomic") === "false");
+  // 영역이 없는데 빈 목록을 주면 "아무것도 읽지 않았다"는 단언이 헛되이 통과한다.
+  if (region === undefined) {
+    throw new Error("숨긴 읽기 영역이 없다");
+  }
+  return Array.from(region.querySelectorAll("p"), (paragraph) => paragraph.textContent);
+}

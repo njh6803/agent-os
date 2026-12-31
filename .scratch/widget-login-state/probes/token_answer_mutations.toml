@@ -290,7 +290,7 @@ expect_output = ["Unable to find an element with the text: 다시 로그인하�
 [[mutation.edit]]
 file = "web/apps/widget/components/pages/drivers.ts"
 old = '''
-  if (answer.kind !== "token" || bundle === null) {
+  if (answer.kind !== "token" || identity === null) {
     const because =
       answer.kind === "signed-out" ||
       answer.kind === "denied" ||
@@ -304,7 +304,7 @@ new = '''
   if (answer.kind !== "token") {
     return { kind: "aborted" };
   }
-  if (bundle === null) {
+  if (identity === null) {
     return { kind: "no-token", because: "unreadable" };
 '''
 

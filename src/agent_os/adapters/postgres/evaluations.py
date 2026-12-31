@@ -16,6 +16,7 @@ from uuid import UUID
 
 from pydantic import TypeAdapter
 from sqlalchemy import Executable, Select, delete, func, insert, select, update
+from sqlalchemy.dialects.postgresql import insert as postgres_insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
@@ -25,6 +26,7 @@ from agent_os.adapters.postgres.evaluation_tables import (
     EVALUATION_SET_ID,
     EVALUATION_SET_VERSIONS,
     EVALUATION_SETS,
+    EVALUATION_VERDICTS,
     EVALUATIONS,
     SET_CREATED_AT,
     SET_CREATED_BY,
@@ -48,6 +50,7 @@ from agent_os.evaluation.store import (
     StoredAttempt,
     StoredEvaluation,
     StoredSet,
+    StoredVerdict,
     StoredVersion,
     VersionSummary,
 )
@@ -57,9 +60,16 @@ _ITEMS: TypeAdapter[tuple[EvaluationItem, ...]] = TypeAdapter(tuple[EvaluationIt
 # 평가와 시도의 줄은 포트의 데이터 클래스와 칸 이름이 같다. 읽을 때 그 타입으로 다시 검사한다
 _EVALUATION: TypeAdapter[StoredEvaluation] = TypeAdapter(StoredEvaluation)
 _ATTEMPT: TypeAdapter[StoredAttempt] = TypeAdapter(StoredAttempt)
+_VERDICT: TypeAdapter[StoredVerdict] = TypeAdapter(StoredVerdict)
 
 
 type _SetQuery = Select[UUID, str, int, datetime, str]
+# 표를 통째로 고르는 질의라 열의 타입을 늘어놓지 않는다. 줄은 `_EVALUATION`이 검증한다.
+type _EvaluationQuery = Select[*tuple[object, ...]]
+
+
+def _evaluation_query(evaluation_id: UUID) -> _EvaluationQuery:
+    return select(EVALUATIONS).where(EVALUATIONS.c.id == evaluation_id)
 
 
 def _set_query(set_id: UUID) -> _SetQuery:
@@ -232,11 +242,19 @@ class PostgresEvaluationWork:
         )
 
     async def find_evaluation(self, evaluation_id: UUID) -> StoredEvaluation | None:
-        result = await self._connection.execute(
-            select(EVALUATIONS).where(EVALUATIONS.c.id == evaluation_id)
-        )
+        return await self._evaluation_row(_evaluation_query(evaluation_id))
+
+    async def lock_evaluation(self, evaluation_id: UUID) -> StoredEvaluation | None:
+        return await self._evaluation_row(_evaluation_query(evaluation_id).with_for_update())
+
+    async def _evaluation_row(self, query: Executable) -> StoredEvaluation | None:
+        result = await self._connection.execute(query)
         row = result.mappings().one_or_none()
         return None if row is None else _EVALUATION.validate_python(dict(row))
+
+    async def delete_evaluation(self, evaluation_id: UUID) -> None:
+        # 시도와 사람의 판정의 줄은 표의 `ON DELETE CASCADE`가 함께 지운다
+        await self._connection.execute(delete(EVALUATIONS).where(EVALUATIONS.c.id == evaluation_id))
 
     async def list_evaluations(self, set_id: UUID | None) -> list[StoredEvaluation]:
         query = select(EVALUATIONS)
@@ -283,6 +301,32 @@ class PostgresEvaluationWork:
         )
         return [_ATTEMPT.validate_python(dict(row)) for row in result.mappings()]
 
+    async def list_verdicts(self, evaluation_ids: Sequence[UUID]) -> list[StoredVerdict]:
+        attempts = EVALUATION_ATTEMPTS.c
+        result = await self._connection.execute(
+            select(EVALUATION_VERDICTS)
+            .join_from(
+                EVALUATION_VERDICTS,
+                EVALUATION_ATTEMPTS,
+                EVALUATION_VERDICTS.c.run_id == attempts.run_id,
+            )
+            .where(attempts.evaluation_id.in_(evaluation_ids))
+        )
+        return [_VERDICT.validate_python(dict(row)) for row in result.mappings()]
+
+    async def save_verdict(self, verdict: StoredVerdict) -> None:
+        values = _VERDICT.dump_python(verdict)
+        await self._connection.execute(
+            postgres_insert(EVALUATION_VERDICTS)
+            .values(values)
+            .on_conflict_do_update(index_elements=[EVALUATION_VERDICTS.c.run_id], set_=values)
+        )
+
+    async def delete_verdict(self, run_id: str) -> None:
+        await self._connection.execute(
+            delete(EVALUATION_VERDICTS).where(EVALUATION_VERDICTS.c.run_id == run_id)
+        )
+
 
 class PostgresEvaluations:
     """`EvaluationStore` 포트를 시그니처로 만족한다."""
@@ -294,3 +338,10 @@ class PostgresEvaluations:
     async def transaction(self) -> AsyncGenerator[PostgresEvaluationWork]:
         async with self._engine.connect() as connection, connection.begin():
             yield PostgresEvaluationWork(connection)
+
+    @asynccontextmanager
+    async def snapshot(self) -> AsyncGenerator[PostgresEvaluationWork]:
+        async with self._engine.connect() as connection:
+            await connection.execution_options(isolation_level="REPEATABLE READ")
+            async with connection.begin():
+                yield PostgresEvaluationWork(connection)

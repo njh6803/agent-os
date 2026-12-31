@@ -12,16 +12,26 @@ import re
 import signal
 import subprocess
 import sys
+import threading
 from collections.abc import Generator
 from contextlib import contextmanager
+from datetime import UTC, datetime
 from pathlib import Path
 
 import anyio
 import pytest
 from httpx import AsyncClient
-from tests.adapters.fake_model_server import FakeModelServer, completion
+from tests.adapters.fake_model_server import FakeModelServer, Received, Reply, completion
 from tests.backup_tools import wait_until
-from tests.evaluation_support import AUTHORIZATION, READING, Rig, item, rig_and_client
+from tests.evaluation_support import (
+    AUTHORIZATION,
+    OPERATOR,
+    READING,
+    Rig,
+    item,
+    login_cookie,
+    rig_and_client,
+)
 from tests.fake_doc_search import serving
 from tools.database_for_tests import ScopedDatabase
 
@@ -127,13 +137,18 @@ def _add_local_model(plugins: Path, base_url: str) -> None:
     )
 
 
-async def _start(client: AsyncClient) -> str:
+async def _start(
+    client: AsyncClient,
+    names: tuple[str, ...] = ("first", "second"),
+    *,
+    approved_tools: list[dict[str, str]] | None = None,
+) -> str:
     created = await client.post(
         "/evaluation-sets",
         json={
             "name": "휴가 규정",
             "settings": {"reading": READING},
-            "items": [item("first", QUESTION, PARENTAL), item("second", QUESTION, PARENTAL)],
+            "items": [item(name, QUESTION, PARENTAL) for name in names],
         },
     )
     assert created.status_code == 201, created.text
@@ -144,17 +159,18 @@ async def _start(client: AsyncClient) -> str:
             "version": 1,
             "agent": "assistant",
             "model": LOCAL_MODEL,
+            "approved_tools": approved_tools or [],
         },
     )
     assert started.status_code == 202, started.text
     return str(started.json()["id"])
 
 
-async def _finished(client: AsyncClient, evaluation_id: str) -> dict[str, object]:
+async def _reaching(client: AsyncClient, evaluation_id: str, state: str) -> dict[str, object]:
     with anyio.fail_after(STARTUP_SECONDS):
         while True:
             detail: dict[str, object] = (await client.get(f"/evaluations/{evaluation_id}")).json()
-            if detail["state"] == "finished":
+            if detail["state"] == state:
                 return detail
             await anyio.sleep(0.2)
 
@@ -198,7 +214,7 @@ async def test_도는_중에_멈췄다가_다시_띄우면_돌던_자리는_실�
             assert (await client.get("/evaluations")).json()["worker_running"] is False
 
             with _working(rig, database, second_log):
-                detail = await _finished(client, evaluation_id)
+                detail = await _reaching(client, evaluation_id, "finished")
 
             assert (detail["finished_count"], detail["failed_count"]) == (2, 1)
             page = (await client.get(f"/evaluations/{evaluation_id}/items")).json()
@@ -212,3 +228,79 @@ async def test_도는_중에_멈췄다가_다시_띄우면_돌던_자리는_실�
         written = log.read_text(encoding="utf-8")
         assert "OBU-QUESTION" not in written and "OBU-ANSWER" not in written
     assert "끝남" in second_log.read_text(encoding="utf-8")
+
+
+async def test_도는_중에_죽인_worker를_다시_띄운_뒤_중지하고_이어_돌린다(
+    tmp_path: Path, database: ScopedDatabase, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("DOC_SEARCH_AUTHORIZATION", AUTHORIZATION)
+    search_folder = tmp_path / "doc-search"
+    search_folder.mkdir()
+    stop_requested = threading.Event()
+
+    def held_until_stop(_: Received) -> Reply:
+        # 둘째 자리의 답은 중지 요청이 들어간 뒤에 보낸다. 상한은 시험이 실패해도 끝나게 하는 값이다
+        stop_requested.wait(STARTUP_SECONDS)
+        return completion(content=ANSWER)
+
+    script = (
+        completion(content="늦은 답", delay_seconds=NEVER_IN_TEST_SECONDS),
+        held_until_stop,
+        completion(content=ANSWER),
+    )
+    with (
+        serving(search_folder, "--expect-authorization", AUTHORIZATION) as search,
+        FakeModelServer(*script) as models,
+    ):
+        async with rig_and_client(tmp_path, database, search.url) as (rig, client):
+            _add_local_model(rig.plugins, models.base_url)
+            evaluation_id = await _start(client, ("first", "second", "third"))
+            first_log, second_log = tmp_path / "first.log", tmp_path / "second.log"
+
+            with _working(rig, database, first_log) as first:
+                asked = wait_until(lambda: len(models.requests) == 1, seconds=STARTUP_SECONDS)
+                assert asked, first_log.read_text(encoding="utf-8", errors="replace")
+                first.kill()
+                first.wait()
+            assert wait_until(lambda: not WorkerLockFile(rig.backups).worker_running())
+
+            with _working(rig, database, second_log):
+                asked = wait_until(lambda: len(models.requests) == 2, seconds=STARTUP_SECONDS)
+                assert asked, second_log.read_text(encoding="utf-8", errors="replace")
+                stopped = await client.post(f"/evaluations/{evaluation_id}/stop")
+                assert (stopped.status_code, stopped.json()["state"]) == (202, "stopping")
+                stop_requested.set()
+                detail = await _reaching(client, evaluation_id, "interrupted")
+                assert (detail["interruption"], detail["finished_count"]) == ("stopped", 2)
+
+                resumed = await client.post(f"/evaluations/{evaluation_id}/resume")
+                assert resumed.status_code == 202, resumed.text
+                detail = await _reaching(client, evaluation_id, "finished")
+                assert (detail["finished_count"], detail["failed_count"]) == (3, 1)
+
+
+async def test_시작한_계정이_막혔으면_띄운_worker가_평가를_중단됨으로_둔다(
+    tmp_path: Path, database: ScopedDatabase, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """`main`이 계정과 권한을 묶은 함수를 worker에 넘기는 조립을 본다. 자리를 시작할 때 묻고
+    막혀 있어 모델도 도구도 부르지 않는다."""
+    monkeypatch.setenv("DOC_SEARCH_AUTHORIZATION", AUTHORIZATION)
+    search_folder = tmp_path / "doc-search"
+    search_folder.mkdir()
+    with serving(search_folder, "--expect-authorization", AUTHORIZATION) as doc_search:
+        async with rig_and_client(tmp_path, database, doc_search.url) as (rig, client):
+            _add_local_model(rig.plugins, "http://127.0.0.1:1/v1")
+            approved = [{"server": "doc-search", "tool": "get_document"}]
+            evaluation = await _start(client, approved_tools=approved)
+            second = await login_cookie(client, rig.accounts, "editor.two")
+            async with rig.accounts.transaction() as work:
+                await work.set_disabled(OPERATOR, at=datetime.now(UTC))
+            client.headers["Cookie"] = second
+
+            with _working(rig, database, tmp_path / "worker.log"):
+                detail = await _reaching(client, evaluation, "interrupted")
+
+            assert (detail["interruption"], detail["finished_count"]) == ("account_blocked", 0)
+            items = (await client.get(f"/evaluations/{evaluation}/items")).json()["items"]
+            assert [one["attempts"] for one in items] == [[], []]
+            assert doc_search.tool_calls() == []

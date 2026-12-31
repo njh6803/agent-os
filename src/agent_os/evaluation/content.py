@@ -14,12 +14,16 @@ from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field, JsonValue
 
+from agent_os.evaluation.plain_text import plain
+
 MAX_ITEMS = 1000
 # 설정과 항목을 파일의 형식으로 적은 크기다. 값의 근거는 명세 "평가 세트 파일"의 "크기의 근거"다
 MAX_VERSION_BYTES = 500_000
 MAX_TYPE_LENGTH = 40
 MAX_SOURCE_LINE_LENGTH = 200
 MAX_NAME_LENGTH = 100
+MAX_JUDGING_INSTRUCTIONS_LENGTH = 20_000
+MAX_VERDICT_REASON_LENGTH = 2_000
 ITEM_ID_PATTERN = r"^[A-Za-z0-9._-]{1,64}$"
 
 NO_READING_REASON = "문서 근거 검사가 있는데 읽는 법이 비어 있다"
@@ -59,6 +63,8 @@ class EvaluationSetSettings(BaseModel):
     model_config = _MODEL_CONFIG
 
     reading: ReadingRule = ReadingRule()
+    # 판정 지시문. 비우면 제품의 기본 지시문(`judging`)을 쓴다
+    judging_instructions: Annotated[str, Field(max_length=MAX_JUDGING_INSTRUCTIONS_LENGTH)] = ""
 
 
 class ExpectedEvidence(BaseModel):
@@ -70,6 +76,27 @@ class ExpectedEvidence(BaseModel):
     passage: Annotated[str, Field(min_length=1)]
 
 
+_NonEmpty = Annotated[str, Field(min_length=1)]
+
+
+class ExpectedTools(BaseModel):
+    """꼭 불러야 하는 도구와 부르면 안 되는 도구. 이름은 트레이스에 남는 도구 이름이다."""
+
+    model_config = _MODEL_CONFIG
+
+    required: tuple[_NonEmpty, ...] = ()
+    forbidden: tuple[_NonEmpty, ...] = ()
+
+
+class ExpectedPhrases(BaseModel):
+    """답에 들어 있어야 하는 말과 들어 있으면 안 되는 말."""
+
+    model_config = _MODEL_CONFIG
+
+    required: tuple[_NonEmpty, ...] = ()
+    forbidden: tuple[_NonEmpty, ...] = ()
+
+
 class EvaluationItem(BaseModel):
     """평가 항목 하나. 에이전트에게 보낼 요청과 그 실행에 거는 검사다."""
 
@@ -79,6 +106,10 @@ class EvaluationItem(BaseModel):
     type: Annotated[str, Field(min_length=1, max_length=MAX_TYPE_LENGTH)] | None = None
     request: Annotated[str, Field(min_length=1)]
     evidence: tuple[ExpectedEvidence, ...] = ()
+    tools: ExpectedTools = ExpectedTools()
+    phrases: ExpectedPhrases = ExpectedPhrases()
+    # 판정 기준(기대하는 답의 요지). 있으면 판정 모델이 답을 판정한다
+    criterion: _NonEmpty | None = None
 
 
 @dataclass(frozen=True)
@@ -97,12 +128,43 @@ def under(prefix: tuple[str | int, ...], problems: Sequence[Problem]) -> list[Pr
 def item_problems(item: EvaluationItem) -> list[Problem]:
     """항목 하나만 보고 아는 문제. 자리는 항목 안의 칸이다."""
     found: list[Problem] = []
-    if not item.evidence:
+    checks = (
+        item.evidence,
+        item.tools.required,
+        item.tools.forbidden,
+        item.phrases.required,
+        item.phrases.forbidden,
+    )
+    if not any(checks) and item.criterion is None:
         found.append(Problem((), "평가 검사가 하나도 없다"))
     for index, evidence in enumerate(item.evidence):
         # 견줄 때 공백을 지우므로 공백뿐인 구절은 어느 글에나 든 것으로 세어진다
         if not "".join(evidence.passage.split()):
             found.append(Problem(("evidence", index, "passage"), "공백을 지우면 빈 구절이다"))
+    required = set(item.tools.required)
+    for index, name in enumerate(item.tools.forbidden):
+        if name in required:
+            found.append(Problem(("tools", "forbidden", index), "required 에도 있는 도구다"))
+    return [*found, *_phrase_problems(item.phrases)]
+
+
+def _phrase_problems(phrases: ExpectedPhrases) -> list[Problem]:
+    """글귀는 견주는 꼴(`plain`)로 본다. 지우면 비는 글귀는 어느 답에나 든 것으로 세어진다."""
+    found: list[Problem] = []
+    lists = (("required", phrases.required), ("forbidden", phrases.forbidden))
+    for side, texts in lists:
+        for index, text in enumerate(texts):
+            if not plain(text):
+                found.append(
+                    Problem(
+                        ("phrases", side, index),
+                        "공백과 별표와 밑줄과 백틱을 지우면 빈 글귀다",
+                    )
+                )
+    required = {plain(text) for text in phrases.required} - {""}
+    for index, text in enumerate(phrases.forbidden):
+        if plain(text) in required:
+            found.append(Problem(("phrases", "forbidden", index), "required 에도 있는 글귀다"))
     return found
 
 
@@ -142,6 +204,11 @@ def version_bytes(settings: EvaluationSetSettings, items: Sequence[EvaluationIte
     lines = ['{"settings":' + settings.model_dump_json(exclude_defaults=True) + "}"]
     lines.extend(item.model_dump_json(exclude_defaults=True) for item in items)
     return sum(len(line.encode("utf-8")) + 1 for line in lines)
+
+
+def criterion_count(items: Sequence[EvaluationItem]) -> int:
+    """판정 기준이 붙은 항목의 수."""
+    return sum(item.criterion is not None for item in items)
 
 
 def content_problems(

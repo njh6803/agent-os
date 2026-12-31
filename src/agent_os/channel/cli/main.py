@@ -53,7 +53,15 @@ from agent_os.core.ports import (
     ToolSource,
     TraceStore,
 )
-from agent_os.core.run import DEFAULT_RUN_TIMEOUT_SECONDS, Approve, Decision, Deny, resume, run
+from agent_os.core.run import (
+    DEFAULT_RUN_TIMEOUT_SECONDS,
+    Approve,
+    Decision,
+    Deny,
+    NoLoginCheck,
+    resume,
+    run,
+)
 from agent_os.sdk import (
     AgentName,
     Event,
@@ -577,6 +585,7 @@ async def run_command(
         request,
         principal,
         previous_run=previous_run,
+        login=NoLoginCheck(),
         default_model=default_model,
         plugins=plugins,
         models=models,
@@ -627,6 +636,7 @@ async def resume_command(
         pause_index,
         decision,
         approver,
+        login=NoLoginCheck(),
         default_model=default_model,
         plugins=plugins,
         models=models,

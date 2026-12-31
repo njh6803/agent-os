@@ -18,8 +18,10 @@
 문턱, 세션 컨텍스트 셈(`session_context`, `tail_lines`), 표지 이름(`STATE_DIR`, `marker_name`)은
 `tools/hook_handoff.py` 와 같다. 훅은 서로 import 하지 않아 따로 두고,
 tests/tools/test_hook_handoff.py 의 `test_두_훅의_문턱과_셈과_표지_이름이_같다` 가 대조한다. 셈의
-풀이는 그 훅의 독스트링과 같다. 서브에이전트와 클라우드 세션에서 침묵하는 것도 그 훅과 같다. 그
-훅이 침묵하는 자리 가운데 일지에 `인계 못함` 을 적은 세션은 이 훅이 가르지 않는다.
+풀이는 그 훅의 독스트링과 같다. 서브에이전트에서 침묵하는 것도 그 훅과 같다. 클라우드 세션
+(`CLAUDE_CODE_REMOTE` 가 `true`)에는 그 훅이 계기를 내는 경계 둘과 `handoff.md` 의 클라우드 절이
+정한 넘기지 않는 때를 적은 문장을 낸다. 그 훅이 침묵하는 자리 가운데 일지에 `인계 못함` 을 적은
+세션은 이 훅이 가르지 않는다.
 
 못 보는 것:
 - 일지에 `인계 못함 <경계>` 줄을 적은 세션. `hook_handoff` 는 그 뒤로 침묵하는데, 표지가 아직
@@ -28,7 +30,8 @@ tests/tools/test_hook_handoff.py 의 `test_두_훅의_문턱과_셈과_표지_�
 - 끝 `TAIL_BYTES` 안에 모델 응답이 없거나 마지막 응답 뒤에 압축 경계가 있는 트랜스크립트. 침묵한다.
 - 표지의 수명. 임시 폴더에 세션마다 빈 파일 하나가 남고 지우지 않는다. 같은 세션 ID 로 이어 한
   세션은 다시 알리지 않는다.
-- 알림이 데스크톱 앱에서 어떻게 보이는지(`tools/launch_hook.py` 독스트링과 같다).
+- 알림이 데스크톱 앱에서 어떻게 보이는지(`tools/launch_hook.py` 독스트링과 같다). 클라우드 세션의
+  화면에 보이는지도 보지 않았다.
 - 데스크톱 세션 안에서 띄운 `claude -p` 세션. 대화형과 가르지 못한다.
 """
 
@@ -130,6 +133,18 @@ def marker_name(session_id: str) -> str:
     return hashlib.sha256(session_id.encode("utf-8", "surrogatepass")).hexdigest()
 
 
+def cloud_notice_for(size: int) -> str:
+    """클라우드 세션의 사람에게 보일 알림."""
+    return (
+        f"세션 컨텍스트가 {size:,} 토큰으로 인계 문턱 {THRESHOLD:,} 을 넘었다. 다음 단계 경계(커밋 "
+        "뒤, PR 연 뒤)에서 이 세션은 일지를 푸시하고 같은 브랜치의 새 클라우드 세션으로 "
+        "넘어간다. 이 세션이 받은 범위가 그 경계에서 끝나거나, 인계로 연 세션이 넘겨받은 것과 "
+        "같은 경계에 다시 오거나, 일지 말고도 커밋하지 않은 변경이 남았거나, 세션이 세션을 "
+        "여는 깊이가 한도에 가까우면 넘기지 않는다. 커밋과 PR 없이 끝나는 일(조사나 질문)은 "
+        "넘어가지 않고 자동 압축 창에서 압축된다. 이 알림은 이 세션에서 한 번만 낸다."
+    )
+
+
 def notice_for(size: int) -> str:
     """사람에게 보일 알림."""
     return (
@@ -157,7 +172,7 @@ def claim_first(session_id: str) -> bool:
 
 def notice(payload: HookPayload, environ: Mapping[str, str]) -> str | None:
     """알릴 문장, 아니면 None. 표지는 문턱을 넘었을 때만 만든다."""
-    if "agent_id" in payload or environ.get("CLAUDE_CODE_REMOTE") == "true":
+    if "agent_id" in payload:
         return None
     session_id = payload.get("session_id")
     transcript_path = payload.get("transcript_path")
@@ -166,6 +181,8 @@ def notice(payload: HookPayload, environ: Mapping[str, str]) -> str | None:
     size = session_context(tail_lines(Path(transcript_path), TAIL_BYTES))
     if size is None or size <= THRESHOLD or not claim_first(session_id):
         return None
+    if environ.get("CLAUDE_CODE_REMOTE") == "true":
+        return cloud_notice_for(size)
     return notice_for(size)
 
 

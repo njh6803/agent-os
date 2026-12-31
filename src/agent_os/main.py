@@ -88,6 +88,7 @@ from agent_os.http.backups import (
     without_data_lines,
 )
 from agent_os.http.login_tokens import read_login_durations
+from agent_os.http.permissions import approval_check
 from agent_os.http.sites import PRINCIPAL_SEPARATOR, Site, SiteKey, SiteLimits, Sites
 from agent_os.sdk import (
     PLUGIN_NAME_PATTERN,
@@ -318,6 +319,7 @@ def _serve(args: ServeArgs) -> int:
                 schedules=database.backup_schedules(),
                 evaluations=database.evaluations(),
                 worker_lock=WorkerLockFile(args.backups),
+                evaluation_traces=JsonlEvaluationTraces(args.traces),
                 sleep=anyio.sleep,
                 login_durations=durations,
                 backups=volume,
@@ -414,6 +416,7 @@ async def _run_worker(args: WorkerArgs, database: PostgresDatabase, principal: P
             evaluations=database.evaluations(),
             traces=JsonlEvaluationTraces(args.traces),
             run_timeout_seconds=args.run_timeout_seconds,
+            may_decide=approval_check(database.accounts()),
             log=_notice,
         )
         await worker.serve(anyio.sleep)

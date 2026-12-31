@@ -44,7 +44,7 @@ from agent_os.core.ports import (
     ToolSpec,
     TraceStore,
 )
-from agent_os.core.run import run
+from agent_os.core.run import NoLoginCheck, run
 from agent_os.sdk import (
     AgentName,
     ConversationSummarized,
@@ -148,6 +148,7 @@ async def _run_calc(
             request,
             PRINCIPAL,
             previous_run=previous_run,
+            login=NoLoginCheck(),
             plugins=plugins,
             default_model=DEFAULT_MODEL,
             models=models,

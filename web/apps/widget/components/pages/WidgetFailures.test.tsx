@@ -17,12 +17,16 @@ import {
   FINISHED,
   findOutput,
   inTurn,
+  LOGIN_REQUIRED,
   onContinue,
   onStart,
   openWidget,
+  readAloud,
+  reload,
   requestBox,
   sendButton,
   spoken,
+  untilSaved,
 } from "../../testing/widget";
 
 // --- 실패 원인의 알림 ---
@@ -81,6 +85,87 @@ for (const [cause, title, sentence, buttons] of FAILURE_ROWS) {
     ).toEqual(buttons);
   });
 }
+
+// --- 로그인 요구로 끝난 질문(step-up-login 티켓 06) ---
+
+const UNANSWERABLE = "이 사이트에서는 답할 수 없는 질문입니다";
+
+function unanswerable(): Promise<HTMLElement> {
+  return screen.findByRole("group", { name: "답할 수 없는 질문 안내" });
+}
+
+test("로그인 요구로 끝나면 질문 아래에 실패 알림 대신 제목만 든 안내가 서고 실행 식별자, 버튼, 도구 이름이 없다", async () => {
+  serveTokens();
+  onStart(LOGIN_REQUIRED);
+  const user = openWidget();
+
+  await ask(user, "적립금은?");
+
+  const notice = await unanswerable();
+  expect(notice.textContent).toBe(UNANSWERABLE);
+  expect(within(notice).queryAllByRole("button")).toEqual([]);
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(screen.queryByText(/run_7|실행 식별자/)).toBeNull();
+  expect(screen.queryByRole("button", { name: "다시 보내기" })).toBeNull();
+  expect(screen.getByText("적립금은?").compareDocumentPosition(notice)).toBe(
+    Node.DOCUMENT_POSITION_FOLLOWING,
+  );
+});
+
+test("답할 수 없는 질문 안내가 떠 있어도 다른 질문을 보낼 수 있다", async () => {
+  serveTokens();
+  const started = onStart(inTurn(LOGIN_REQUIRED, FINISHED));
+  const user = openWidget();
+  await ask(user, "적립금은?");
+  await unanswerable();
+
+  await ask(user, "배송은?");
+
+  await findOutput("도착 예정입니다.");
+  expect(started).toHaveLength(2);
+  expect(await unanswerable()).toBeTruthy();
+});
+
+test("답할 수 없는 질문 안내가 떠도 포커스를 옮기지 않는다", async () => {
+  serveTokens();
+  const hold = gate();
+  onStart(() =>
+    stream([
+      frame(0, { type: "started", run_id: "run_1" }),
+      hold.wait,
+      frame(1, { type: "failed", message: "고정 문구", run_id: "run_1", cause: "login_required" }),
+    ]),
+  );
+  const user = openWidget();
+  await ask(user, "요청");
+  await screen.findByRole("progressbar");
+  const region = screen.getByRole("region", { name: "대화" });
+  region.focus();
+
+  hold.open();
+
+  await unanswerable();
+  expect(document.activeElement).toBe(region);
+});
+
+test("숨긴 읽기 영역은 안내의 제목을 한 번 읽고, 새로 고쳐 되살린 안내는 읽지 않는다", async () => {
+  serveTokens();
+  onStart(LOGIN_REQUIRED);
+  const user = openWidget();
+  await ask(user, "적립금은?");
+  await unanswerable();
+  expect(readAloud()).toEqual(["orders.lookup 성공", UNANSWERABLE]);
+  await untilSaved((saved) => {
+    expect(saved).toContain("login_required");
+  });
+
+  reload();
+
+  const notice = await unanswerable();
+  expect(notice.textContent).toBe(UNANSWERABLE);
+  expect(screen.queryByRole("button", { name: "다시 보내기" })).toBeNull();
+  expect(readAloud()).toEqual([]);
+});
 
 test("loop_limit 의 실패가 오면 포커스가 입력창으로 간다", async () => {
   serveTokens();

@@ -23,6 +23,7 @@ function started(fields: Readonly<Record<string, unknown>> = {}): TraceEvent {
       previous_run: null,
       shortcuts: null,
       requesting_account: null,
+      taken_over_principal: null,
     },
     fields,
   );
@@ -73,7 +74,17 @@ describe("이벤트 하나", () => {
       "앞 실행 previous_run",
       "바로가기 shortcuts",
       "요청한 계정 requesting_account",
+      "로그인 전 주체 taken_over_principal",
     ]);
+  });
+
+  test("로그인 전 주체는 넘겨받은 대화의 실행에서 글자 그대로이고 그 밖에서는 null 이다", () => {
+    const taken = show(started({ taken_over_principal: "https://shop.example|anon-7" }));
+    expect(fieldValue(taken, "taken_over_principal").textContent).toBe(
+      "https://shop.example|anon-7",
+    );
+
+    expect(fieldValue(show(started()), "taken_over_principal").textContent).toBe("null");
   });
 
   test("모르는 종류의 이벤트는 원문 문자열을 그대로 보인다", () => {

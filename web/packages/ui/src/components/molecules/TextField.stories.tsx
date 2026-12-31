@@ -81,10 +81,10 @@ export const Single: Story = {
 // 그려 사진에 가린 모양이 든다.
 export const Password: Story = {
   name: "한 줄 칸에 type 으로 password 를 주면 넣은 글을 가리는 칸이고 라벨로 찾힌다",
-  args: { label: "관리 토큰", type: "password", value: "admin-token" },
+  args: { label: "비밀번호", type: "password", value: "my-password" },
   play: async ({ canvas, canvasElement }) => {
-    const input = canvas.getByLabelText("관리 토큰");
-    await expect(input).toBe(fieldNamed(canvasElement, "관리 토큰"));
+    const input = canvas.getByLabelText("비밀번호");
+    await expect(input).toBe(fieldNamed(canvasElement, "비밀번호"));
     await expect({ tag: input.tagName, type: input.getAttribute("type") }).toEqual({
       tag: "INPUT",
       type: "password",
@@ -432,9 +432,12 @@ export const NarrowColumn: Story = {
   },
 };
 
-/** 보여 주기용(`showcase`). 거부 사유와 채널 토큰이다. 거부 사유는 반드시 적어야 하고, 비면 오류를 보인다. */
-export const ShowcaseDecisionAndToken: Story = {
-  name: "쓰임: 거부 사유와 채널 토큰",
+/**
+ * 보여 주기용(`showcase`). 관리 화면의 거부 사유와, 비밀번호 정하기 화면의 두 칸이다. 거부 사유는 도움말이 붙은 여러 줄
+ * 칸이고, 비밀번호 두 칸은 넣은 글을 가린다. 두 칸이 다른 채 보내면 둘째 칸이 오류를 보인다.
+ */
+export const ShowcaseDecisionAndPassword: Story = {
+  name: "쓰임: 거부 사유와 비밀번호 정하기",
   tags: ["showcase"],
   render: () => (
     <div className="flex flex-col gap-4" style={{ width: 360 }}>
@@ -442,15 +445,15 @@ export const ShowcaseDecisionAndToken: Story = {
         variant="multi"
         label="거부 사유"
         value=""
-        placeholder="예: 환불 금액이 주문 금액보다 큽니다"
-        error="거부 사유를 적어야 거부할 수 있습니다"
+        help="거부하려면 적는다. 비어 있으면 거부를 보낼 수 없다."
         onChange={() => {}}
       />
+      <TextField label="새 비밀번호" type="password" value="new-password" onChange={() => {}} />
       <TextField
-        label="채널 토큰"
+        label="새 비밀번호 다시"
         type="password"
-        value=""
-        help="이 탭에만 남고 서버의 구성은 바꾸지 않습니다"
+        value="new-pass"
+        error="위 칸과 같지 않다"
         onChange={() => {}}
       />
     </div>

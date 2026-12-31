@@ -19,12 +19,18 @@ def applied_rule(
     server: PluginName,
     tool: str,
     requires_approval: bool,
+    login_unverified: bool,
 ) -> AppliedRule:
     """(에이전트, 서버 플러그인, 도구) 한 호출에 적용되는 규칙 하나.
 
-    차례는 운영자의 deny → 저자의 `requires_approval` → 운영자의 ask → 운영자의 allow → 아니면
-    `default` 다. 공통 표와 에이전트 표는 목록 종류마다 합집합이라 어느 표에 적혔는지는 차례에 들지
-    않는다. 그래서 공통 표의 deny 를 에이전트 표의 allow 가 풀지 못하고 그 반대도 같다. 도구는
+    차례는 운영자의 deny → 로그인 요구(`require_login`) → 저자의 `requires_approval` → 운영자의
+    ask → 운영자의 allow → 아니면 `default` 다. 로그인 요구는 `login_unverified` 인 실행(로그인 확인
+    표시가 없는 최종 사용자 실행)에서만 본다. 거짓이면 로그인 요구 줄은 아무것도 정하지 않는다.
+    deny 가 먼저인 까닭은 로그인해도 부를 수 없는 도구에 로그인을 권하지 않기 위해서이고, 승인보다
+    먼저인 까닭은 승인하고 나서 로그인하라는 말을 듣지 않게 하기 위해서다(ADR 0060).
+
+    공통 표와 에이전트 표는 목록 종류마다 합집합이라 어느 표에 적혔는지는 차례에 들지 않는다. 그래서
+    공통 표의 deny 를 에이전트 표의 allow 가 풀지 못하고 그 반대도 같다. 도구는
     `ToolSpec` 이 아니라 서버 이름과 도구 이름의 쌍으로 받는다 — 서버 칸은 연결이 낸 명세에만 있어,
     명세를 받으면 연결이 서기 전의 판정이 이 함수를 쓰지 못한다. `requires_approval` 은 저자가
     매니페스트에 적은 승인 요구가 이 도구를 가리키는지이고, 저자의 승인 요구를 빼고 차례를 보려는
@@ -33,6 +39,8 @@ def applied_rule(
     tables = _tables_for(rules, agent)
     if _any_matches((table.deny for table in tables), server, tool):
         return "deny"
+    if login_unverified and _any_matches((table.require_login for table in tables), server, tool):
+        return "require_login"
     if requires_approval:
         return "requires_approval"
     if _any_matches((table.ask for table in tables), server, tool):
@@ -52,9 +60,10 @@ def unresolved_rule_lines(
     """그 에이전트의 표에 적힌 줄 가운데 연결에 실재하지 않는 것의 자리(질의).
 
     근거는 ADR 0044 이력 "그 에이전트의 표는 연결 뒤 대 본다"이다. 자리는
-    `agents.<에이전트>.<deny·ask·allow>.<번호>` 이고 deny, ask, allow의 차례에 번호 순이다. 줄의
-    글자는 싣지 않는다 — 맨 도구 이름 자리에는 어떤 글자든 들 수 있어 운영자가 잘못 적은 비밀이
-    문구와 트레이스에 남을 수 있다(원칙 V). 번호를 모르는 값은 번호 없이 목록까지만 든다.
+    `agents.<에이전트>.<deny·require_login·ask·allow>.<번호>` 이고 그 배열의 차례에 번호
+    순이다. 줄의 글자는 싣지 않는다 — 맨 도구 이름 자리에는 어떤 글자든 들 수 있어 운영자가
+    잘못 적은 비밀이 문구와 트레이스에 남을 수 있다(원칙 V). 번호를 모르는 값은 번호 없이
+    목록까지만 든다.
 
     `servers` 는 에이전트 매니페스트의 `mcp` 이고 `specs` 는 deny 로 빼기 전의 연결 전체다. 공통
     표는 여러 에이전트에 걸쳐 한 실행에서 다 대 볼 수 없어 보지 않는다. 도구 이름에 `*` 가 든 줄은
@@ -64,7 +73,12 @@ def unresolved_rule_lines(
     own = rules.agents.get(agent)
     if own is None:
         return ()
-    columns = (("deny", own.deny), ("ask", own.ask), ("allow", own.allow))
+    columns = (
+        ("deny", own.deny),
+        ("require_login", own.require_login),
+        ("ask", own.ask),
+        ("allow", own.allow),
+    )
     return tuple(
         _place(agent, kind, rule)
         for kind, lines in columns

@@ -1,6 +1,6 @@
 # unstorable-text-reaches-database: 위젯 관리 서버의 글 칸 검사가 데이터베이스가 받지 못하는 글(NUL, 짝 없는 surrogate)을 칸마다 따로 막아, 칸 하나를 빠뜨리거나 다른 종류의 값이 새서 500이 났다
 
-**상태:** 열림
+**상태:** 만료 2026-12-30 (ADR 0036)
 **어디로:** `tests/widget_admin/test_site_save_checks.py`에 글을 받는 칸을 모두 훑어 데이터베이스가 받지 못하는 글을 넣어 보고 500이 아닌 422인지 보는 시험 하나를 둔다(칸 목록은 `SiteFields`와 `SiteCreate`에서 뽑아, 칸을 더하면 시험이 저절로 그 칸까지 훑는다). 반영은 같은 종류의 다섯 번째 사례이거나 손상이 한 번 났을 때다(retro 4단계)
 **승인:** 자체 승인 2026-12-15, 2회차(첫째는 셀프 리뷰의 NUL, 둘째는 PR 봇 CodeRabbit의 짝 없는 surrogate와 검색 키로 간 NUL), 일지 2026-12-15-1448-site-save-routes.md. ADR 불필요
 

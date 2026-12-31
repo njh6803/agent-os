@@ -2,15 +2,18 @@
 // 빈 저장소라 새 대화로 시작한다.
 //
 // - 키는 `agent-os-widget:<에이전트 이름>` 이다. 페이지 안 방식에서는 사이트 출처의 저장소라 접두사를 둔다.
-// - 드는 것은 토큰의 묶음(발급자와 `sub`), 결말이 있는 교환(요청 글, 도구 줄, 결정의 기록, 결말), 다시 붙을 교환의 요청
-//   글, 이어 갈 실행과 다시 붙을 실행의 run_id 다. 도는(또는 멈춘) 교환은 새로 고친 뒤 처음부터 받아 다시 짓기 때문에
+// - 드는 것은 대화의 주인(토큰의 묶음인 발급자와 `sub`, 로그인한 사람의 대화인지 `verified`), 결말이 있는 교환(요청 글,
+//   도구 줄, 결정의 기록, 결말, 로그인 표시 `login`), 다시 붙을 교환의 요청 글, 이어 갈 실행과 다시 붙을 실행의 run_id 다. 도는(또는 멈춘) 교환은 새로 고친 뒤 처음부터 받아 다시 짓기 때문에
 //   요청 글만 든다. 실행이 서기 전에 거절된 교환과 알림, 입력창의 글은 들지 않는다. 그래서 새로 고친 뒤에는 결말이 있거나
 //   다시 붙을 교환만 보인다.
 // - 담을 것이 없으면(교환도 이어 갈 실행도 다시 붙을 실행도 없으면) 키를 지운다. "새 대화"와 마지막 404 가 저장을 비우는
 //   길이 이것이다.
-// - 용량을 넘으면 오래된 교환부터 뺀다. 다 빼도 넘으면 묶음과 run_id 만 둔 것이 되고, 그것도 넘으면 앞서 저장한 것을 지우고
+// - 로그인 창을 여는 순간에는 저장한 대화를 치웠다가 되돌린다(`withConversationsSetAside`). 새 창은 이 저장소의 사본을
+//   받는데, 그 창의 위젯이 걸린 질문을 한 번 더 보내면 안 되기 때문이다(step-up-login 명세 "로그인 창에는 저장한 대화를 넘기지
+//   않는다").
+// - 용량을 넘으면 오래된 교환부터 뺀다. 다 빼도 넘으면 주인과 run_id 만 둔 것이 되고, 그것도 넘으면 앞서 저장한 것을 지우고
 //   메모리로만 이어 간다. 저장소에 닿지 못하는 것(막힌 저장소의 SecurityError 등)도 용량을 넘은 것과 같다.
-// - 저장한 값은 판 번호(`version`, 처음은 1)를 든다. 판이 다르거나 모양 검사를 지나지 못하면 묶음이 다를 때처럼 지운다.
+// - 저장한 값은 판 번호(`version`, 지금은 2)를 든다. 판이 다르거나 모양 검사를 지나지 못하면 묶음이 다를 때처럼 지운다.
 //   모양은 타입 단언 없이 실행 중에 본다(원칙 III).
 //
 // 토큰의 페이로드는 검증하지 않고 base64url 을 풀어 읽기만 한다. 검증은 서버가 한다. 풀지 못한 토큰은 받지 못한 토큰과
@@ -22,6 +25,7 @@ import type {
   Conversation,
   Exchange,
   FailureCause,
+  LoginMark,
   Outcome,
   ToolCall,
 } from "./conversation";
@@ -33,11 +37,80 @@ export interface Bundle {
   readonly sub: string;
 }
 
+/** 대화의 주인. */
+export interface Owner {
+  readonly bundle: Bundle;
+  /** 로그인한 사람의 대화다. 그 대화를 든 동안 주인의 토큰에 로그인 확인 표시가 있었던 적이 있다(lib/owner). */
+  readonly verified: boolean;
+}
+
 /** 저장의 판. 모양을 바꾸면 올린다. 다른 판의 저장은 지운다. */
-const VERSION = 1;
+const VERSION = 2;
+
+/** 이 접두사를 둔 sessionStorage 의 키는 위젯의 대화뿐이다. */
+const KEY_PREFIX = "agent-os-widget:";
 
 export function storageKey(agent: string): string {
-  return `agent-os-widget:${agent}`;
+  return `${KEY_PREFIX}${agent}`;
+}
+
+/** 저장한 대화의 키들. 에이전트마다 하나다. 저장소에 닿지 못하면 빈 목록이다. */
+export function conversationKeys(storage: Storage | null): string[] {
+  const keys: string[] = [];
+  try {
+    for (let index = 0; index < (storage?.length ?? 0); index += 1) {
+      const key = storage?.key(index) ?? null;
+      if (key?.startsWith(KEY_PREFIX) === true) {
+        keys.push(key);
+      }
+    }
+  } catch {
+    return [];
+  }
+  return keys;
+}
+
+type Taken = readonly (readonly [key: string, text: string])[];
+
+/** 저장한 대화를 모두 저장소에서 꺼내 돌려준다. 저장소에 닿지 못하면 꺼낸 데까지만이다. */
+function takeOut(storage: Storage | null): Taken {
+  const taken: (readonly [string, string])[] = [];
+  try {
+    for (const key of conversationKeys(storage)) {
+      const text = storage?.getItem(key) ?? null;
+      if (text !== null) {
+        storage?.removeItem(key);
+        taken.push([key, text]);
+      }
+    }
+  } catch {
+    // 저장소에 닿지 못하면 더 꺼낼 것이 없다.
+  }
+  return taken;
+}
+
+function putBack(storage: Storage | null, taken: Taken): void {
+  for (const [key, text] of taken) {
+    try {
+      storage?.setItem(key, text);
+    } catch {
+      // 막 비운 자리라 넘치지 않는다. 저장소가 그사이 막혔으면 이 위젯의 대화는 다음 저장이 다시 쓰고, 다른 에이전트의
+      // 대화는 잃는다.
+    }
+  }
+}
+
+/**
+ * 저장한 대화를 모두 치우고 `run` 을 부른 뒤 곧바로 되돌려 놓는다. 에이전트가 달라도 모두 치우고, 저장소의 다른 값은
+ * 건드리지 않는다. `run` 이 던져도 되돌려 놓는다.
+ */
+export function withConversationsSetAside<T>(storage: Storage | null, run: () => T): T {
+  const taken = takeOut(storage);
+  try {
+    return run();
+  } finally {
+    putBack(storage, taken);
+  }
 }
 
 /**
@@ -87,19 +160,22 @@ interface SavedExchange {
   readonly approvals: readonly SavedApproval[];
   /** null 이면 다시 붙을 교환이다. 도구 줄과 결정의 기록은 비어 있다. */
   readonly outcome: SavedOutcome | null;
+  readonly login?: LoginMark;
 }
 
-/** 저장한 대화. 판과 묶음은 앞에 둔다. */
-export interface Saved {
+/** 저장한 대화. 판과 주인은 앞에 둔다. */
+export interface Saved extends Owner {
   readonly version: typeof VERSION;
-  readonly bundle: Bundle;
   readonly exchanges: readonly SavedExchange[];
   readonly continueFrom: string | null;
   readonly reattach: string | null;
 }
 
-/** 대화에서 저장할 몫. 묶음은 부르는 쪽이 든다. */
-export function snapshotOf(conversation: Conversation): Omit<Saved, "version" | "bundle"> {
+/** 저장한 대화에서 판과 주인을 뺀 몫. */
+type Snapshot = Omit<Saved, "version" | keyof Owner>;
+
+/** 대화에서 저장할 몫. 주인은 부르는 쪽이 든다. */
+export function snapshotOf(conversation: Conversation): Snapshot {
   const { continueFrom, reattach } = conversation;
   const exchanges = conversation.exchanges.flatMap((exchange): SavedExchange[] => {
     const { request, runId, outcome } = exchange;
@@ -107,13 +183,21 @@ export function snapshotOf(conversation: Conversation): Omit<Saved, "version" | 
       return [];
     }
     const settled = savedOutcome(outcome);
+    const mark = loginOf(exchange);
     if (settled !== null) {
       const approvals = exchange.approvals.flatMap(savedApproval);
-      return [{ request, runId, tools: exchange.tools, approvals, outcome: settled }];
+      return [{ request, runId, tools: exchange.tools, approvals, outcome: settled, ...mark }];
     }
-    return runId === reattach ? [{ request, runId, tools: [], approvals: [], outcome: null }] : [];
+    return runId === reattach
+      ? [{ request, runId, tools: [], approvals: [], outcome: null, ...mark }]
+      : [];
   });
   return { exchanges, continueFrom, reattach };
+}
+
+/** 있을 때만 싣는 로그인 표시. 저장과 대화가 같은 칸을 쓴다. */
+function loginOf(exchange: { readonly login?: LoginMark }): { readonly login?: LoginMark } {
+  return exchange.login === undefined ? {} : { login: exchange.login };
 }
 
 function savedOutcome(outcome: Outcome | null): SavedOutcome | null {
@@ -143,6 +227,7 @@ export function conversationOf(saved: Saved): Conversation {
     tools: exchange.tools,
     approvals: exchange.approvals,
     outcome: exchange.outcome,
+    ...loginOf(exchange),
   }));
   // 용량 때문에 다시 붙을 교환의 요청 글까지 뺐으면 빈 요청의 교환으로 다시 붙는다. 화면은 빈 요청을 그리지 않는다.
   const last = exchanges.at(-1);
@@ -211,8 +296,8 @@ export function load(storage: Storage | null, key: string): Loaded {
 export function save(
   storage: Storage | null,
   key: string,
-  bundle: Bundle,
-  snapshot: Omit<Saved, "version" | "bundle">,
+  { bundle, verified }: Owner,
+  snapshot: Snapshot,
 ): void {
   if (storage === null) {
     return;
@@ -223,6 +308,7 @@ export function save(
       const saved: Saved = {
         version: VERSION,
         bundle,
+        verified,
         exchanges: exchanges.slice(dropped),
         continueFrom,
         reattach,
@@ -236,6 +322,22 @@ export function save(
     }
   }
   remove(storage, key);
+}
+
+/**
+ * 저장한 대화의 `verified` 만 고친다. 대화가 바뀌지 않아도 값이 바뀌면 곧바로 저장하려는 것이다. 저장이 없거나 다른 사람의
+ * 것이면 아무것도 하지 않는다.
+ */
+export function saveVerified(storage: Storage | null, key: string, owner: Owner): void {
+  const loaded = load(storage, key);
+  if (loaded.kind !== "saved" || !sameBundle(loaded.saved.bundle, owner.bundle)) {
+    return;
+  }
+  try {
+    storage?.setItem(key, JSON.stringify({ ...loaded.saved, verified: owner.verified }));
+  } catch {
+    // 쓰지 못하면 다음 저장이 다시 쓴다.
+  }
 }
 
 export function remove(storage: Storage | null, key: string): void {
@@ -257,6 +359,8 @@ function readSaved(value: unknown): Saved | null {
     !("version" in value) ||
     value.version !== VERSION ||
     !("bundle" in value) ||
+    !("verified" in value) ||
+    typeof value.verified !== "boolean" ||
     !("exchanges" in value) ||
     !("continueFrom" in value) ||
     !("reattach" in value)
@@ -281,7 +385,8 @@ function readSaved(value: unknown): Saved | null {
   ) {
     return null;
   }
-  return { version: VERSION, bundle, exchanges, continueFrom, reattach };
+  const { verified } = value;
+  return { version: VERSION, bundle, verified, exchanges, continueFrom, reattach };
 }
 
 function readBundle(value: unknown): Bundle | null {
@@ -315,10 +420,27 @@ function readExchange(value: unknown): SavedExchange | null {
   const tools = readList(value.tools, readTool);
   const approvals = readList(value.approvals, readApproval);
   const outcome = value.outcome === null ? null : readOutcome(value.outcome);
-  if (tools === null || approvals === null || outcome === undefined) {
+  const login = "login" in value ? readLogin(value.login) : undefined;
+  if (tools === null || approvals === null || outcome === undefined || login === null) {
     return null;
   }
-  return { request: value.request, runId: value.runId, tools, approvals, outcome };
+  const mark = login === undefined ? {} : { login };
+  return { request: value.request, runId: value.runId, tools, approvals, outcome, ...mark };
+}
+
+// 교환의 로그인 표시(step-up-login 명세 "위젯의 저장 형식"). 빠지거나 남는 값이 있으면 `satisfies` 가 컴파일에서 깨진다.
+const LOGIN_MARKS = {
+  waiting: "waiting",
+  passed: "passed",
+  resent: "resent",
+  cut: "cut",
+} satisfies { readonly [K in LoginMark]: K };
+
+const KNOWN_LOGIN_MARKS = Object.values(LOGIN_MARKS);
+
+/** 로그인 표시. 모르는 값이면 null 이고 그 저장은 깨진 것이다. */
+function readLogin(value: unknown): LoginMark | null {
+  return KNOWN_LOGIN_MARKS.find((mark) => mark === value) ?? null;
 }
 
 function readTool(value: unknown): ToolCall | null {
@@ -419,6 +541,7 @@ const CAUSES = {
   loop_limit: "loop_limit",
   resume_mismatch: "resume_mismatch",
   agent_code: "agent_code",
+  login_required: "login_required",
   other: "other",
 } satisfies { readonly [K in FailureCause]: K };
 

@@ -70,7 +70,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** 실패 원인마다의 알림. 가장 좁은 폭이다. */
+/** 알림이 서는 실패 원인마다의 알림. 가장 좁은 폭이다. 로그인 요구(`login_required`)는 알림 대신 안내가 선다. */
 export const Causes: Story = {
   play: async ({ canvasElement }) => {
     const alerts = within(canvasElement).getAllByRole("alert");

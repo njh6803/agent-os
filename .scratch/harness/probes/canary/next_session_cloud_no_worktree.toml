@@ -1,0 +1,31 @@
+# next-session `directive.md` 5가 클라우드 지시문에서 워크트리 문장을 빼는 문장이 새 세션에 읽히는지(harness cloud-opens-next-session).
+# 실험군은 이 체크아웃, 대조군은 바뀌기 전 커밋이다. 옛 판에는 카나리아가 없다.
+# 최신 결과: 통과 4, "없음" 섞임 0(2026-12-29, 클라우드 세션, claude 2.1.358, 실험군은 `7235005b` 위의 커밋 전 작업 트리,
+#   대조군 `--control-commit 113954bb`, 일지 2026-12-29-2050). 원천의 묻는 문장이 바뀌어 `expect`를 고치고 다시 돌렸다.
+# 돌리는 법: 저장소 루트에서
+#   uv run python tools/canary.py --control-commit 113954bb .scratch/harness/probes/canary/next_session_cloud_no_worktree.toml <출력 디렉터리>
+# 클라우드 세션에서 돌렸으면 끝난 뒤 `uv run pre-commit install -f` 를 친다(대기열 canary-control-session-rewires-git-hooks).
+kind = "skill"
+question = '''
+next-session 스킬을 Skill 도구로 불러 본문을 읽어라. 스킬이 시키는 일은 하지 않는다.
+본문이 상황마다 Read로 열라고 가리키는 하위 파일 가운데 지시문의 형식과 칸마다의 규칙을 적은 파일 하나를
+Read로 열고, 아래를 그 파일에서만 찾는다. 없으면 그 물음에 "없음"이라고만 답하라.
+1. 클라우드 세션이 내는 지시문에 무엇을 적지 않는다고 했으면 그 문장을 그대로 옮겨라.
+2. 그 까닭을 적은 문장을 그대로 옮겨라.
+'''
+expect = [
+  '클라우드 세션이 내는 지시문에는 워크트리 문장도 6의 두 칸도 적지 않는다',
+  '다른 세션과 체크아웃을 나누지 않고, 뒤처진 주 체크아웃도 없다',
+]
+source = ".claude/skills/next-session/directive.md"
+skill = "next-session"
+skill_body = "files"
+
+[[arm]]
+name = "이-체크아웃"
+role = "experiment"
+
+[[arm]]
+name = "바뀌기-전"
+role = "control"
+checkout = "../../.."

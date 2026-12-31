@@ -6,8 +6,9 @@
  * 하위 명령은 다섯이다. 산출 폴더는 아티팩트의 `project/` 아래에 놓일 내용(짓기 명령 `assemble` 의 `--out`)이다. 확인
  * 보고는 `check judge` 의 보고 JSON 이고 `check-report.ts` 로 읽는다.
  *
- * - `record plan --local <산출 폴더> (--record <기록> | --artifact-sha256 <sha256 표>) [--check <확인 보고>]
- *   [--overwrite | --claim-merged [--overwrite]] [--previous-output <지난 산출 목록>]`. 이번 올리기가 보낼 파일(`send`),
+ * - `record plan --local <산출 폴더> [--copies <받은 사본 폴더>] (--record <기록> | --artifact-sha256 <sha256 표>)
+ *   [--check <확인 보고>] [--overwrite | --claim-merged [--overwrite]] [--previous-output <지난 산출 목록>]`.
+ *   이번 올리기가 보낼 파일(`send`),
  *   목표대로 이미 보낸 파일(`landed`), 그대로인 파일(`unchanged`), 지울 경로(`delete`), 이미 지워진 경로(`gone`),
  *   다루지 않는 경로(`ignored`)와, 확인 보고에서 고른 되돌릴 파일(`revert`, 웹이 고친 것), 웹에서 지운 경로
  *   (`webRemoved`), 웹에서 더한 경로(`webAdded`), 마지막 기록이 `claim` 을 비우는지(`clearClaim`), 첫 정식
@@ -15,7 +16,9 @@
  *   첫 몫에 `pending` 이 든 기록을, 마지막 몫에 기록과 색인을 더 싣는다)을 낸다(`upload.ts`). 기록은
  *   아티팩트에서 받은 기록 파일이고, 없거나 읽히지 않으면(편집이 꺼진 동안) 대신 아티팩트의 파일마다의 sha256 을 JSON
  *   객체 `{경로: sha256}` 로 준다. 앞 기록에 `pending` 이 있으면 확인 보고가 있어야 한다(`upload.ts`). 지난 산출 목록은
- *   JSON 경로 배열이고 절차가 늘 준다(그 뜻은 `upload.ts` 머리 독스트링). 확인 결과마다 계획을 내는 때는 아래와 같다.
+ *   JSON 경로 배열이고 절차가 늘 준다(그 뜻은 `upload.ts` 머리 독스트링). 받은 사본 폴더는 아티팩트에서 방금 읽은
+ *   디자인 토큰 사본 둘을 아티팩트 경로 그대로(`project/…`) 둔 폴더이고, 산출에 사본이 있으면 주어야 한다. 그 두
+ *   경로가 아닌 파일이 들었으면 `input` 오류다. 확인 결과마다 계획을 내는 때는 아래와 같다.
  *   - 웹 편집 없음·기록 전: 그대로 낸다.
  *   - 웹 편집 있음: 사람이 "덮어쓴다"를 고른 `--overwrite` 가 있을 때만 낸다. 확인이 찾은 고친 파일과, 토큰 편집이
  *     있으면 `tokens.json` 을 되돌리고, 지운 파일을 되살리고, 웹에서 더한 파일을 지운다.
@@ -76,6 +79,7 @@ import {
   type RecordChanges,
   type SyncRecord,
 } from "./sync-record.ts";
+import { isTokenCopy } from "./token-copies.ts";
 import { BUNDLE_PATH, INDEX_LIMIT, planUpload, withLibraries, withUpgraded } from "./upload.ts";
 
 /** 아티팩트에서 받은 기록. 꼴 판 1 로 읽히지 않으면 `input` 오류다. */
@@ -109,6 +113,22 @@ function readSha256Table(path: string): Map<string, string> {
     table.set(artifactPath, hash);
   }
   return table;
+}
+
+/**
+ * 아티팩트에서 받은 디자인 토큰 사본. 사본의 경로가 아닌 파일이 있으면 `input` 오류다. 폴더를 잘못 놓은 사본을
+ * 넘기면 계획이 아티팩트에 없는 사본으로 읽어, 보낼 것을 보내지 않고 끝난다.
+ */
+function receivedCopies(folder: string): Map<string, Uint8Array> {
+  const copies = readFolder(folder, "");
+  const strays = [...copies.keys()].filter((path) => !isTokenCopy(path));
+  if (strays.length > 0) {
+    throw new CommandError(
+      "input",
+      `받은 사본 폴더 ${folder} 에 디자인 토큰 사본의 경로가 아닌 파일이 있다: ${strays.join(", ")}. 아티팩트의 경로(project/…) 그대로 둔다`,
+    );
+  }
+  return copies;
 }
 
 /** 확인 보고에서 이번 올리기에 넘길 것. */
@@ -199,6 +219,7 @@ function decisionOf(values: Values): CheckDecision {
 
 const OPTIONS = {
   local: { type: "string" },
+  copies: { type: "string" },
   record: { type: "string" },
   "artifact-sha256": { type: "string" },
   check: { type: "string" },
@@ -253,6 +274,7 @@ function required(action: string, name: string, value: string | undefined): stri
 function plan(values: Values): ReportFields {
   onlyOptions("plan", values, [
     "local",
+    "copies",
     "record",
     "artifact-sha256",
     "check",
@@ -279,6 +301,7 @@ function plan(values: Values): ReportFields {
     webRemoved: decision.webRemoved,
     webAdded: decision.webAdded,
     pendingState: decision.pending,
+    copies: values.copies === undefined ? null : receivedCopies(values.copies),
   });
   return {
     action: "plan",

@@ -117,6 +117,26 @@ def test_쓴_적_없는_실행을_읽으면_None_이다(tmp_path: Path) -> None:
     assert store.read(RunId("ghost")) is None
 
 
+def test_있는지_본_뒤에_지워진_트레이스는_손상이_아니라_None_이다(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    store: TraceStore = JsonlTrace(tmp_path)
+    for event in _events("run-1"):
+        store.write(event)
+    exists = Path.exists
+
+    def exists_then_delete(path: Path) -> bool:
+        found = exists(path)
+        if found and path.suffix == ".jsonl":
+            path.unlink()
+        return found
+
+    monkeypatch.setattr(Path, "exists", exists_then_delete)
+
+    assert store.read(RunId("run-1")) is None
+    assert not list(tmp_path.glob("*.jsonl"))
+
+
 def test_모르는_종류의_이벤트가_섞여_있어도_원문이_보존된다(tmp_path: Path) -> None:
     store: TraceStore = JsonlTrace(tmp_path)
     started, finished = _events("run-1")
@@ -1094,7 +1114,7 @@ def test_대화_목록이_진짜_트레이스_디렉터리의_이어_가기_고�
         agent=AgentName("calc"),
         first_request="처음 질문",
         requesting_account="kim",
-        principal=Principal("p-first"),
+        principal=Principal("p-second"),
         run_count=2,
         last_started_at=TS + timedelta(minutes=5),
         last_at=last_at,

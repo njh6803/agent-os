@@ -40,7 +40,7 @@ from agent_os.adapters.filesystem import FilesystemPlugins
 from agent_os.adapters.jsonl import JsonlTrace
 from agent_os.adapters.mcp import McpTools
 from agent_os.core.ports import Rule, Rules, RuleSet, TraceStore
-from agent_os.core.run import Approve, Deny, resume, run
+from agent_os.core.run import Approve, Deny, NoLoginCheck, resume, run
 from agent_os.sdk import (
     AgentName,
     Event,
@@ -248,6 +248,7 @@ async def _run(
             request,
             PRINCIPAL,
             previous_run=previous_run,
+            login=NoLoginCheck(),
             default_model=DEFAULT_MODEL,
             plugins=FilesystemPlugins(bundle.root),
             models=FakeModels(model),
@@ -276,6 +277,7 @@ async def _resume(
             len(stored.events) - 1,
             decision,
             PRINCIPAL,
+            login=NoLoginCheck(),
             default_model=DEFAULT_MODEL,
             plugins=FilesystemPlugins(bundle.root),
             models=FakeModels(model),

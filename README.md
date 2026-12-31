@@ -2,6 +2,8 @@
 
 플러그인 기반 에이전트 런타임. an agent OS.
 
+미리 허락을 받지 않고는 쓸 수 없다. 막지 않는 것 둘과 함께 [LICENSE](LICENSE)에 적었다.
+
 규칙은 [docs/constitution/](docs/constitution/README.md), 용어는 [CONTEXT.md](CONTEXT.md), 결정은 [docs/adr/](docs/adr/), 진행 기록은 [docs/journal/](docs/journal/), 전체 계획은 [.scratch/plan.md](.scratch/plan.md)(기능 계획에서 도구가 만든 생성 파일).
 
 ```bash
@@ -14,7 +16,7 @@ uv run pytest -q
 pnpm -C web verify
 ```
 
-`pre-commit install`은 주 체크아웃에서 한 번만 친다. git 훅은 워크트리와 공유된다. `uv sync`와 `pnpm -C web install --frozen-lockfile`은 워크트리마다 친다. claude.ai 클라우드 세션에서는 SessionStart 훅(`tools/hook_session_web_deps.py`)이 클론마다 `uv run pre-commit install`(빈 `.venv`를 맞추는 `uv sync`가 따라온다)과 pnpm 설치를 대신한다. chromium은 `pnpm -C web verify`의 스토리 테스트가 쓰고, 체크아웃마다가 아니라 기계마다 처음과 Playwright 판이 바뀔 때 한 번 친다(Playwright의 브라우저 캐시, Windows는 `%LOCALAPPDATA%\ms-playwright`). 사진 비교(`web/packages/ui`를 건드렸을 때 `pnpm -C web visual`, `pnpm -C web visual:widget`, `pnpm -C web visual:admin`, `pnpm -C web visual:widget-admin`, `web/apps/widget`·`web/apps/admin`·`web/apps/widget-admin-ui`를 건드렸을 때 그 앱의 것)는 Docker가 있어야 하고, 처음 치면 판을 고정한 Playwright 이미지(받는 양 약 956MB)를 받는다. `docker compose -f compose.test.yaml up -d --wait`는 데이터베이스 시험이 붙는 테스트 컨테이너(`127.0.0.1:25432`의 PostgreSQL, 데이터는 메모리에만 있다)를 띄운다. 모든 워크트리와 세션이 이 하나를 함께 쓰고, 커밋 때 도는 러너(`tools/run_checks.py`)는 컨테이너가 답하지 않으면 스스로 띄우되 내리지 않는다. 손으로 치는 `uv run pytest -q`는 띄우지 않으므로 컨테이너가 없으면 데이터베이스 시험이 띄우는 명령과 함께 실패한다(ADR 0066). `uv run pytest -q`는 PATH의 PowerShell 7(`pwsh`)로 `tools/open_session.ps1`의 함수를 부르므로 기계마다 pwsh가 있어야 하고, 없으면 그 시험이 실패한다(ADR 0030). 같은 pytest가 `.env` 읽기 훅을 실제 rg와 맞대므로 PATH에 `rg`나 Claude Code(`claude`)가 있어야 한다(ADR 0038).
+`pre-commit install`은 주 체크아웃에서 한 번만 친다. git 훅은 워크트리와 공유된다. `uv sync`와 `pnpm -C web install --frozen-lockfile`은 워크트리마다 친다. claude.ai 클라우드 세션에서는 SessionStart 훅(`tools/hook_session_web_deps.py`)이 시작·이어 하기·`/clear`·fork 때마다 `uv run pre-commit install`(빈 `.venv`를 맞추는 `uv sync`가 따라온다)과 pnpm 설치를 대신한다. 같은 훅이 Node 24를 `PATH` 앞에 두고, Docker 데몬을 띄우고, web 시험의 브라우저 판을 맞춘다. chromium은 `pnpm -C web verify`의 스토리 테스트가 쓰고, 체크아웃마다가 아니라 기계마다 처음과 Playwright 판이 바뀔 때 한 번 친다(Playwright의 브라우저 캐시, Windows는 `%LOCALAPPDATA%\ms-playwright`). 사진 비교(`web/packages/ui`를 건드렸을 때 `pnpm -C web visual`, `pnpm -C web visual:widget`, `pnpm -C web visual:admin`, `pnpm -C web visual:widget-admin`, `web/apps/widget`·`web/apps/admin`·`web/apps/widget-admin-ui`를 건드렸을 때 그 앱의 것)는 Docker가 있어야 하고, 처음 치면 판을 고정한 Playwright 이미지(받는 양 약 956MB)를 받는다. `docker compose -f compose.test.yaml up -d --wait`는 데이터베이스 시험이 붙는 테스트 컨테이너(`127.0.0.1:25432`의 PostgreSQL, 데이터는 메모리에만 있다)를 띄운다. 모든 워크트리와 세션이 이 하나를 함께 쓰고, 커밋 때 도는 러너(`tools/run_checks.py`)는 컨테이너가 답하지 않으면 스스로 띄우되 내리지 않는다. 손으로 치는 `uv run pytest -q`는 띄우지 않으므로 컨테이너가 없으면 데이터베이스 시험이 띄우는 명령과 함께 실패한다(ADR 0066). `uv run pytest -q`는 PATH의 PowerShell 7(`pwsh`)로 `tools/open_session.ps1`의 함수를 부르므로 기계마다 pwsh가 있어야 하고, 없으면 그 시험이 실패한다(ADR 0030). 같은 pytest가 `.env` 읽기 훅을 실제 rg와 맞대므로 PATH에 `rg`나 Claude Code(`claude`)가 있어야 한다(ADR 0038).
 
 ## 구조
 
@@ -31,10 +33,10 @@ src/agent_os/
                    runs(실행을 앱의 수명에 묶는 것과 실행 중 목록, 연결마다의 백로그),
                    limits(최종 사용자 경로의 상한. 기본값 일곱과 셈)
   admin/           구성을 바꾸고 관찰하는 면. http(라우터와 관리의 응답 모델), traces(목록과 상세의 모양),
-                   evaluation_sets(평가 세트의 경로), evaluations(평가를 시작하고 읽는 경로)
+                   evaluation_sets(평가 세트의 경로), evaluations(평가를 시작하고 읽고 지우는 경로)
   evaluation/      에이전트 평가의 규칙과 포트(ADR 0069). content(세트의 내용과 그 규칙),
                    set_file(파일 검사), set_admin(만들기·저장·지우기의 판정), run_admin(평가를
-                   시작하고 읽는 판정), retrieval(검색 적중), slots(남은 자리), measures(호출 수와
+                   시작하고 읽고 지우는 판정), retrieval(검색 적중), slots(남은 자리), measures(호출 수와
                    토큰), store(저장소 포트), ports(실행의 트레이스와 worker 잠금 포트)
   worker/          줄에 선 평가를 하나씩 돌리는 앱(`agent-os worker`). runner
   http/            채널과 관리가 같이 쓰는 HTTP 배관. errors(봉투와 면별 상태 코드 표), routes(에러 문서와 verbatim),
@@ -45,7 +47,7 @@ plugins/
   agents/  mcp/  skills/  models/    각각 <name>/plugin.toml. 스킬에는 SKILL.md도 있다
   disabled.toml    선택. 운영자가 끈 플러그인의 이름(ADR 0017). 없으면 전부 켜짐. 관리 API의 PUT이 쓰고
                    손으로 고쳐도 같다. skill은 에이전트가 고르면 런타임이 실행을 준비할 때 켜짐을 본다
-  rules.toml       선택. 운영자의 규칙 파일(ADR 0044). 도구 호출마다 막고(deny), 묻고(ask), 그냥 부른다(allow).
+  rules.toml       선택. 운영자의 규칙 파일(ADR 0044). 도구 호출마다 막고(deny), 로그인하지 않은 최종 사용자는 못 부르게 하고(require_login), 묻고(ask), 그냥 부른다(allow).
                    없으면 연결에 있는 도구의 모든 호출이 묻는다. 손으로 고치고 다음 실행과 다음 재개부터 듣는다
   README.md        커스텀 에이전트를 만드는 안내(기본 에이전트 assistant를 복사하는 순서, 두 끝, 열기, 문서 검색 서버에
                    붙이는 설정). 종류 폴더 밖이라 플러그인으로 읽히지 않는다
@@ -70,8 +72,8 @@ web/               pnpm 워크스페이스(Node 24, TypeScript 5.9). 파이썬�
                    내보내는 것과 src/styles/source.css(앱의 CSS 가 import 해 Tailwind 가 소스를 훑게 한다)가 공개 면이다. 소스를 그대로
                    내보내고(빌드 없음) 생성 클라이언트·swr 는 타입으로만 들이며 apps/ 를 import 하지 않는다. 사진 비교 정답은 위젯 앱
                    폴더에 남는다
-  packages/portal-policy/  위젯 테스트 페이지의 방침 값(@agent-os/portal-policy). 익명 식별자 쿠키가 남는 날 수와 새 사이트의 고지 전문 처음
-                   문장을 내서, 위젯 테스트 페이지(쿠키를 심는 쪽)와 위젯 관리 화면(사이트 등록의 처음 값)이 같은 값을 읽는다. 소스를
+  packages/portal-policy/  위젯 테스트 페이지의 방침 값(@agent-os/portal-policy). 익명 식별자 쿠키가 남는 날 수와 새 사이트의 고지 처음
+                   값(짧은 줄과 전문)을 내서, 위젯 테스트 페이지(쿠키를 심는 쪽)와 위젯 관리 화면(사이트 등록의 처음 값)이 같은 값을 읽는다. 소스를
                    그대로 내보내고(빌드 없음) 의존성이 없다
   packages/site-file/  사이트 파일 읽기(@agent-os/site-file). 서버와 같은 규칙으로 사이트 파일(ADR 0023)을 읽어 사이트마다
                    발급자·audience·열 에이전트·허용 출처·공개 키·요청 글자 수 상한을 든 모델과 위젯이 뜰 때 받을 값(허용 출처와 상한)을 낸다.
@@ -119,12 +121,14 @@ web/               pnpm 워크스페이스(Node 24, TypeScript 5.9). 파이썬�
                    cookies, 익명 식별자 쿠키 anonymous-cookie, 사이트 토큰 서명과 익명 주체 이름 token, 사이트 파일과
                    개인 키를 대는 시작 검사 site-check·load, 시작 검사 결과를 요청 처리기가 쓰는 값으로 잇는 context,
                    진단 글 diagnostics, 서버가 쓰는 경로의 한 자리 paths, 위젯 테스트 페이지 HTML을 짓는 page, 시작 때 짓는 정적 파일
-                   assets, 위젯 테스트 페이지·정적 파일·고지 확인·토큰·health 끝점을 내는 요청 처리기 handler, node:http 에 거는
-                   serve), browser/(브라우저가 받는 페이지 스크립트 portal.ts 와 페이지 CSS portal.css),
+                   assets, 위젯 테스트 페이지·정적 파일·고지 확인·토큰·회사 로그인과 로그아웃·health 끝점을 내는 요청 처리기 handler,
+                   회사의 로그인 서버를 부르고 로그인 상태를 만드는 oidc·identity·login-server·login-cookies·login-callback, node:http 에 거는
+                   serve), browser/(브라우저가 받는 페이지 스크립트 portal.ts, 로그인 창의 시작 스크립트 login-start.ts, 새 창을
+                   닫는 스크립트 close-window.ts, 페이지 CSS portal.css),
                    e2e/·playwright.config.ts(실제 serve·위젯·위젯 테스트 페이지를 한 출처로 모으는 중계 뒤에서 도는 e2e),
                    tools/start.ts(설정과 사이트 파일을 대 본 뒤, 정적 파일을 짓고서야 뜨는 시작 명령),
                    tools/make-key.ts(RSA 키 쌍과 사이트 파일에 붙일 공개 키 조각을 내는 명령), tools/args.ts(두 명령이
-                   함께 쓰는 인자 도우미), testing/(시험이 임시 폴더에 짓는 설정·사이트 파일·키)
+                   함께 쓰는 인자 도우미), testing/(시험이 임시 폴더에 짓는 설정·사이트 파일·키와 가짜 로그인 서버 fake-idp)
   apps/widget-admin-ui/ 위젯 관리 화면(@agent-os/widget-admin-ui. Next 앱). next.config.ts(`/operator/` 아래만 위젯 관리 서버로 넘기는 rewrites.
                    `/operator/` 밖의 길은 서버에 닿지 않고 404), tools/start.ts(시작 래퍼. 위젯 관리 서버의 주소 WIDGET_ADMIN_UI_SERVER_URL 이
                    없으면 뜨지 않고, 관리 화면 주소와 위젯 테스트 페이지 주소는 없으면 현재 화면과 같은 이름으로 짓는다. 빌드는 자리표시
@@ -144,7 +148,7 @@ docs/
   rules/           디렉터리별 규칙. 해당 파일을 Read 도구로 열 때만 로드
   skills/          엔지니어링 스킬
   settings.json    훅 등록, 권한(`.env` 읽기 거부), 플러그인, 스킬 덮어쓰기
-deploy/            배포에 드는 파일(제품 변경의 경로). images/serve.Dockerfile 이 serve 이미지를, images/widget-admin.Dockerfile 이 위젯 관리 서버 이미지를, images/widget-admin-ui.Dockerfile 이 위젯 관리 화면 이미지를 짓는다(serve와 위젯 관리 서버 이미지는 빌드 인자 APP_VERSION 필수, 컨텍스트는 저장소 루트이고 들일 파일은 각 Dockerfile 옆의 .dockerignore 가 고른다. 위젯 관리 화면 이미지는 컨텍스트가 web/ 이고 인자가 IMAGE_VERSION·IMAGE_REVISION·IMAGE_SOURCE 이다). images/docker-bake.hcl 은 판 내기 워크플로가 이미지 여섯을 한 번에 짓는 목록이다. release.toml 은 판 설정 파일(`candidate_for` 한 칸)이다. standalone/ 은 단독 배포의 compose 묶음(이미지 여섯과 nginx 프록시와 PostgreSQL 둘, 한 번씩 도는 migrate 둘, 사이트·포털 설정, 환경 변수 견본)이다
+deploy/            배포에 드는 파일(제품 변경의 경로). images/serve.Dockerfile 이 serve 이미지를, images/widget-admin.Dockerfile 이 위젯 관리 서버 이미지를, images/widget-admin-ui.Dockerfile 이 위젯 관리 화면 이미지를 짓는다(serve와 위젯 관리 서버 이미지는 빌드 인자 APP_VERSION 필수, 컨텍스트는 저장소 루트이고 들일 파일은 각 Dockerfile 옆의 .dockerignore 가 고른다. 위젯 관리 화면 이미지는 컨텍스트가 web/ 이고 인자가 IMAGE_VERSION·IMAGE_REVISION·IMAGE_SOURCE 이다). images/docker-bake.hcl 은 판 내기 워크플로가 이미지 여섯을 한 번에 짓는 목록이다. release.toml 은 판 설정 파일(`candidate_for` 한 칸)이다. standalone/ 은 단독 배포의 compose 묶음(이미지 여섯과 nginx 프록시와 PostgreSQL 둘, 한 번씩 도는 migrate 둘, 사이트·포털 설정, 환경 변수 견본)이다. reference/ 는 통합 배포(Agent OS와 문서 검색 서버를 함께 올리는 묶음)의 자리이고, 지금 든 것은 그 묶음이 담는 문서 검색 서버의 판을 적은 rag-engine.lock 하나다
 tools/             배포되지 않는 저장소 유틸. 훅(hook_*)과 그 실행 래퍼(launch_hook), 검사(check_*), 검사 러너(run_checks), 훅 러너(run_hooks + hook_payloads.toml), 변이 도구, 체크아웃 정리(tidy_checkouts), OpenAPI 내보내기, 전체 계획 생성(plan_table), Actions 요약, 커밋 직전 형제 번호 대조(sibling_overlap), 주석·독스트링 감기(rewrap_comments), PR 검사의 대기(wait_ci)
 kickoff/           다른 프로젝트용 킥오프 런북(KICKOFF.md)의 진행 규율(runner.md, /kickoff가 읽는다), 템플릿, 부록. 이 프로젝트의 문서가 아니다
 .coderabbit.yaml   CodeRabbit 설정. PR 봇과 로컬 CLI가 같이 읽는다

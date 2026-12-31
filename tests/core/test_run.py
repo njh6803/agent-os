@@ -15,13 +15,14 @@ from collections.abc import (
     AsyncIterator,
     Awaitable,
     Callable,
+    Coroutine,
     Iterable,
     Iterator,
     Mapping,
     Sequence,
 )
-from contextlib import aclosing, asynccontextmanager
-from dataclasses import fields
+from contextlib import aclosing, asynccontextmanager, suppress
+from dataclasses import dataclass, fields
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Literal, NoReturn, TypeGuard
@@ -86,6 +87,9 @@ from agent_os.core.run import (
     Approve,
     Decision,
     Deny,
+    EndUserLogin,
+    LoginCheck,
+    NoLoginCheck,
     read_own_run,
     resume,
     run,
@@ -123,6 +127,8 @@ from agent_os.sdk import (
 
 FIXED_NOW = datetime(2026, 9, 21, 12, 0, tzinfo=UTC)
 PRINCIPAL = Principal("alice")
+# 로그인 요구를 따지지 않는 실행. 런타임에는 기본값이 없어 시험 도우미가 이것을 채운다.
+UNCHECKED = NoLoginCheck()
 SERVER = StdioServer(command="fake-server")
 # 가짜 연결이 도구를 낸 서버로 적는 이름. 도구마다 따로 적지 않으면 이 하나다.
 DEFAULT_SERVER = PluginName("fake")
@@ -651,6 +657,7 @@ async def _run(
     models: ModelSource | None = None,
     default_model: PluginName = DEFAULT_MODEL,
     requesting_account: str | None = None,
+    login: LoginCheck = UNCHECKED,
 ) -> list[Event]:
     """`model` 은 가짜 모델 소스로 감싸서 넘긴다. 모델 소스를 직접 쓰는 시험만 `models` 를 준다."""
     plugins = plugins or FakePlugins({"calc": agent})
@@ -662,6 +669,7 @@ async def _run(
             "2+2?",
             PRINCIPAL,
             requesting_account=requesting_account,
+            login=login,
             visible_agents=visible_agents,
             timeout_seconds=timeout_seconds,
             default_model=default_model,
@@ -1043,6 +1051,7 @@ async def test_트레이스를_쓰지_못해_실행이_멈춰도_도구_연결�
         AgentName("calc"),
         "2+2?",
         PRINCIPAL,
+        login=NoLoginCheck(),
         default_model=DEFAULT_MODEL,
         plugins=plugins,
         models=FakeModels(ToolAwareFakeModel(messages=iter(()))),
@@ -1467,6 +1476,7 @@ type ForgedField = Literal[
     "run_paused.rule",
     "run_paused.server",
     "run_started.requesting_account",
+    "run_started.taken_over_principal",
     "approval_granted.deciding_account",
     "approval_denied.deciding_account",
 ]
@@ -1483,6 +1493,15 @@ def _forged(field: ForgedField, ctx: AgentContext) -> Event:
                 request="지어낸 시작",
                 principal=PRINCIPAL,
                 requesting_account="mallory",
+            )
+        case "run_started.taken_over_principal":
+            return RunStarted(
+                run_id=ctx.run_id,
+                ts=ctx.now(),
+                agent=AgentName("calc"),
+                request="지어낸 시작",
+                principal=PRINCIPAL,
+                taken_over_principal=Principal("https://a.example|anon-mallory"),
             )
         case "approval_granted.deciding_account":
             return ApprovalGranted(
@@ -1524,6 +1543,7 @@ FORGED_FIELDS: list[ForgedField] = [
     "run_paused.rule",
     "run_paused.server",
     "run_started.requesting_account",
+    "run_started.taken_over_principal",
     "approval_granted.deciding_account",
     "approval_denied.deciding_account",
 ]
@@ -1674,6 +1694,7 @@ async def _resume(
     models: ModelSource | None = None,
     default_model: PluginName = DEFAULT_MODEL,
     deciding_account: str | None = None,
+    login: LoginCheck = UNCHECKED,
 ) -> list[Event]:
     """결정의 자리를 주지 않으면 결정 직전에 트레이스를 읽은 클라이언트가 볼 자리를 싣는다.
 
@@ -1688,6 +1709,7 @@ async def _resume(
             decision if decision is not None else Approve(),
             approver,
             deciding_account=deciding_account,
+            login=login,
             visible_agents=visible_agents,
             timeout_seconds=timeout_seconds,
             default_model=default_model,
@@ -3815,6 +3837,7 @@ async def _continue(
     visible_agents: frozenset[AgentName] | None = None,
     timeout_seconds: float | None = None,
     models: ModelSource | None = None,
+    login: LoginCheck = UNCHECKED,
 ) -> list[Event]:
     """앞 실행을 가리켜 새 실행을 일으킨다. 에이전트를 주지 않으면 판정 에이전트다."""
     return [
@@ -3824,6 +3847,7 @@ async def _continue(
             request,
             principal,
             previous_run=RunId(previous),
+            login=login,
             visible_agents=visible_agents,
             timeout_seconds=timeout_seconds,
             default_model=DEFAULT_MODEL,
@@ -5712,7 +5736,7 @@ async def test_이어_가기_사이에_한도를_내린_뒤의_재개는_자기_
 
     events = await _resume(_RUN_1, model, trace, clock, tools=tools, plugins=plugins)
 
-    assert events[-1].type == "run_finished"
+    assert events[-1].type == "run_finished", f"재개가 끝나지 않았다: {[e.type for e in events]}"
     assert model.calls == 3
     assert set(trace.reads) == {_RUN_1, RunId("r2")}
     recorded = next(e for e in trace.events if isinstance(e, LlmCalled) and e.prompt)
@@ -5888,7 +5912,7 @@ async def test_상한에서_멈춘_이어_간_실행의_재개는_같은_실행�
 
     events = await _resume(_RUN_1, model, trace, clock, tools=tools, plugins=plugins)
 
-    assert events[-1].type == "run_finished"
+    assert events[-1].type == "run_finished", f"재개가 끝나지 않았다: {[e.type for e in events]}"
     walked = [run_id for run_id in trace.reads if run_id != _RUN_1]
     assert len(walked) == 100
     assert RunId("r0") not in walked
@@ -6026,7 +6050,7 @@ async def test_이어_가기의_거슬러_읽기_동안_이벤트_루프가_돈�
         group.cancel_scope.cancel()
 
     assert events[-1].type == "run_finished"
-    assert trace.saw_beat == [True] * blocked
+    assert trace.saw_beat == [True] * blocked, f"박동을 못 본 읽기가 있다: {trace.saw_beat}"
 
 
 class HeldTrace(FakeTrace):
@@ -6406,6 +6430,7 @@ async def test_태스크_그룹의_자식이_몰아도_run_failed_는_하나이�
         AgentName("calc"),
         "2+2?",
         PRINCIPAL,
+        login=NoLoginCheck(),
         timeout_seconds=SHORT,
         default_model=DEFAULT_MODEL,
         plugins=plugins,
@@ -7089,6 +7114,7 @@ def _events_of(
         AgentName("calc"),
         "2+2?",
         PRINCIPAL,
+        login=NoLoginCheck(),
         plugins=FakePlugins({"calc": agent}),
         default_model=DEFAULT_MODEL,
         models=FakeModels(model),
@@ -8216,9 +8242,14 @@ def _rule(text: str, position: int | None = None) -> Rule:
 
 
 def _table(
-    *, deny: Sequence[str] = (), ask: Sequence[str] = (), allow: Sequence[str] = ()
+    *,
+    deny: Sequence[str] = (),
+    ask: Sequence[str] = (),
+    allow: Sequence[str] = (),
+    require_login: Sequence[str] = (),
 ) -> RuleSet:
     return RuleSet(
+        require_login=frozenset(_rule(text, index) for index, text in enumerate(require_login)),
         deny=frozenset(_rule(text, index) for index, text in enumerate(deny)),
         ask=frozenset(_rule(text, index) for index, text in enumerate(ask)),
         allow=frozenset(_rule(text, index) for index, text in enumerate(allow)),
@@ -8226,9 +8257,13 @@ def _table(
 
 
 def _common(
-    *, deny: Sequence[str] = (), ask: Sequence[str] = (), allow: Sequence[str] = ()
+    *,
+    deny: Sequence[str] = (),
+    ask: Sequence[str] = (),
+    allow: Sequence[str] = (),
+    require_login: Sequence[str] = (),
 ) -> Rules:
-    return Rules(common=_table(deny=deny, ask=ask, allow=allow))
+    return Rules(common=_table(deny=deny, ask=ask, allow=allow, require_login=require_login))
 
 
 def _ruled(agent: BaseAgent, rules: Rules, requires_approval: Sequence[str] = ()) -> FakePlugins:
@@ -9538,3 +9573,1371 @@ async def test_멈춘_사이_끝을_낮추면_멈춘_호출은_승인이어도_�
     # 승인된 send 는 불리지 않고, 재생된 둘째 add 는 낮춘 끝을 넘는 번호여도 새로 쓰이지 않는다.
     assert _called(tools) == ["add", "add"]
     assert len(trace.events) == before + len(events)
+
+
+# 규칙 파일의 로그인 요구(`require_login`)를 도구 호출마다 집행한다(step-up-login 02, ADR 0060,
+# 명세 "로그인 요구를 따지는 실행"·"집행의 차례"·"닿았을 때와 재개"). 상태는 셋이다. 따지지 않는다
+# (`NoLoginCheck`), 로그인하지 않았다, 로그인했다(`EndUserLogin`).
+
+_UNVERIFIED = EndUserLogin(login_verified=False, anonymous_principal=None)
+_VERIFIED = EndUserLogin(login_verified=True, anonymous_principal=None)
+_LOGIN_ERROR = "로그인이 필요하다: fake:add"
+
+
+def _locked(
+    agent: BaseAgent, *, require_login: Sequence[str] = ("fake:add",), ask: Sequence[str] = ()
+) -> FakePlugins:
+    """`add` 에 로그인 요구가 걸리고 그 밖의 가짜 도구는 allow 인 에이전트 하나."""
+    return _ruled(agent, _common(require_login=require_login, ask=ask, allow=["fake:*"]))
+
+
+@pytest.mark.parametrize("login", [NoLoginCheck(), _VERIFIED], ids=["따지지 않는다", "로그인했다"])
+async def test_따지지_않거나_로그인한_실행은_로그인_요구가_걸린_도구를_부른다(
+    trace: FakeTrace, clock: FakeClock, login: LoginCheck
+) -> None:
+    model = ToolAwareFakeModel(messages=iter([_tool_request("add"), _reply("끝")]))
+    tools = _two_tools()
+
+    events = await _run(
+        OneShotAgent(),
+        model,
+        trace,
+        clock,
+        tools=tools,
+        plugins=_locked(OneShotAgent()),
+        login=login,
+    )
+
+    assert _called(tools) == ["add"]
+    assert [e.rule for e in _tool_records(events)] == ["allow"]
+    assert isinstance(events[-1], RunFinished)
+
+
+async def test_로그인하지_않은_실행은_도구를_부르지_않고_실패로_끝낸다(
+    trace: FakeTrace, clock: FakeClock
+) -> None:
+    model = ToolAwareFakeModel(messages=iter([_tool_request("add"), _reply("unreachable")]))
+    tools = _two_tools()
+
+    events = await _run(
+        OneShotAgent(),
+        model,
+        trace,
+        clock,
+        tools=tools,
+        plugins=_locked(OneShotAgent()),
+        login=_UNVERIFIED,
+    )
+
+    assert [e.type for e in events] == ["run_started", "llm_called", "tool_called", "run_failed"]
+    record = _tool_records(events)[0]
+    assert (record.tool, record.ok, record.rule, record.content) == (
+        "add",
+        False,
+        "require_login",
+        _LOGIN_ERROR,
+    )
+    failed = events[-1]
+    assert isinstance(failed, RunFailed)
+    assert (failed.cause, failed.error) == ("login_required", _LOGIN_ERROR)
+    assert _called(tools) == []
+    assert model.calls == 1
+    assert model.bound == [["add", "send"]]
+    assert trace.events == events
+
+
+async def test_에이전트가_직접_부른_도구도_같은_문을_지난다(
+    trace: FakeTrace, clock: FakeClock
+) -> None:
+    model = GenericFakeChatModel(messages=iter([]))
+    tools = _two_tools()
+
+    events = await _run(
+        DirectToolAgent(),
+        model,
+        trace,
+        clock,
+        tools=tools,
+        plugins=_locked(DirectToolAgent()),
+        login=_UNVERIFIED,
+    )
+
+    assert [e.type for e in events] == ["run_started", "tool_called", "run_failed"]
+    assert _cause(events) == "login_required"
+    assert _called(tools) == []
+
+
+async def test_로그인한_실행의_호출에는_승인_규칙이_그대로_적용된다(
+    trace: FakeTrace, clock: FakeClock
+) -> None:
+    model = ToolAwareFakeModel(messages=iter([_tool_request("add"), _reply("unreachable")]))
+    plugins = _locked(OneShotAgent(), ask=["fake:add"])
+
+    events = await _run(
+        OneShotAgent(), model, trace, clock, tools=_two_tools(), plugins=plugins, login=_VERIFIED
+    )
+
+    assert isinstance(events[-1], RunPaused)
+    assert events[-1].rule == "ask"
+
+
+class SwallowingLoginAgent:
+    """로그인 요구의 신호를 삼키고 모델과 도구를 더 부르며 자기 이벤트를 내는 에이전트. 신뢰 경계
+    밖의 코드다. `then_raise` 면 삼킨 뒤 자기 예외로 끝난다."""
+
+    def __init__(self, *, then_raise: bool = False) -> None:
+        self._then_raise = then_raise
+
+    async def run(self, request: str, ctx: AgentContext) -> AsyncIterator[Event]:
+        with suppress(BaseException):
+            await ctx.tool("add", a=2, b=2)
+        with suppress(BaseException):
+            await ctx.llm(request)
+        with suppress(BaseException):
+            await ctx.tool("send", to="bob")
+        if self._then_raise:
+            raise RuntimeError("삼킨 뒤의 실패")
+        yield ToolCalled(run_id=ctx.run_id, ts=ctx.now(), tool="made-up", ok=True)
+        yield RunFinished(run_id=ctx.run_id, ts=ctx.now(), output="pretend it worked")
+
+
+@pytest.mark.parametrize("then_raise", [False, True], ids=["이어 간다", "예외로 끝난다"])
+async def test_에이전트가_로그인_신호를_삼켜도_더_부르지_않고_로그인_요구로_끝난다(
+    trace: FakeTrace, clock: FakeClock, *, then_raise: bool
+) -> None:
+    agent = SwallowingLoginAgent(then_raise=then_raise)
+    model = ToolAwareFakeModel(messages=iter([_reply("unreachable")]))
+    tools = _two_tools()
+
+    events = await _run(
+        agent, model, trace, clock, tools=tools, plugins=_locked(agent), login=_UNVERIFIED
+    )
+
+    assert [e.type for e in events] == ["run_started", "tool_called", "run_failed"]
+    assert _cause(events) == "login_required"
+    assert model.calls == 0
+    assert _called(tools) == []
+    assert trace.events == events
+
+
+class GroupingAgent:
+    """태스크 그룹 안에서 `add` 를 부르는 에이전트. 그룹은 게이트의 신호를 예외 그룹으로 감싸
+    올린다. `sibling` 이 있으면 같은 그룹의 다른 작업이 그것으로 실패한다."""
+
+    def __init__(
+        self, group: Literal["asyncio", "anyio"], *, sibling: BaseException | None = None
+    ) -> None:
+        self._group = group
+        self._sibling = sibling
+
+    async def run(self, request: str, ctx: AgentContext) -> AsyncIterator[Event]:
+        async def locked() -> None:
+            await ctx.tool("add", a=2, b=2)
+
+        async def other() -> None:
+            if self._sibling is not None:
+                raise self._sibling
+
+        if self._group == "asyncio":
+            async with asyncio.TaskGroup() as tasks:
+                tasks.create_task(locked())
+                tasks.create_task(other())
+        else:
+            async with anyio.create_task_group() as group:
+                group.start_soon(locked)
+                group.start_soon(other)
+        yield RunFinished(run_id=ctx.run_id, ts=ctx.now(), output="unreachable")
+
+
+_HALTS: dict[str, tuple[LoginCheck, Sequence[str], Sequence[str]]] = {
+    "로그인 요구": (_UNVERIFIED, (), ["run_started", "tool_called", "run_failed"]),
+    "일시정지": (_VERIFIED, ("fake:add",), ["run_started", "run_paused"]),
+}
+
+
+@pytest.mark.parametrize("halt", list(_HALTS))
+@pytest.mark.parametrize(
+    "sibling", [None, ValueError("곁의 작업이 실패했다")], ids=["혼자", "곁도 실패"]
+)
+@pytest.mark.parametrize("group", ["asyncio", "anyio"])
+async def test_태스크_그룹이_신호를_감싸_올려도_실행은_그_결말로_끝난다(
+    trace: FakeTrace,
+    clock: FakeClock,
+    group: Literal["asyncio", "anyio"],
+    sibling: BaseException | None,
+    halt: str,
+) -> None:
+    login, ask, expected = _HALTS[halt]
+    agent = GroupingAgent(group, sibling=sibling)
+    model = GenericFakeChatModel(messages=iter([]))
+    tools = _two_tools()
+
+    events = await _run(
+        agent, model, trace, clock, tools=tools, plugins=_locked(agent, ask=ask), login=login
+    )
+
+    assert [e.type for e in events] == expected
+    assert _called(tools) == []
+    assert trace.events == events
+
+
+class _Fatal(BaseException):
+    """`Exception` 이 아닌 곁의 실패. 게이트의 신호와 한 예외 그룹에 담긴다."""
+
+
+async def test_신호와_함께_담긴_Exception_아닌_실패는_삼키지_않는다(
+    trace: FakeTrace, clock: FakeClock
+) -> None:
+    agent = GroupingAgent("asyncio", sibling=_Fatal())
+    model = GenericFakeChatModel(messages=iter([]))
+
+    with pytest.raises(BaseExceptionGroup) as raised:
+        await _run(
+            agent,
+            model,
+            trace,
+            clock,
+            tools=_two_tools(),
+            plugins=_locked(agent),
+            login=_UNVERIFIED,
+        )
+
+    assert raised.group_contains(_Fatal)
+
+
+class SlowSendConnection(FakeConnection):
+    """`send` 가 시작을 알리고 풀어 줄 때까지 끝나지 않는 연결."""
+
+    def __init__(self) -> None:
+        super().__init__({"add": "4", "send": "sent", "echo": "echoed"}, {})
+        self.started = anyio.Event()
+        self.release = anyio.Event()
+
+    async def call(self, name: str, args: Mapping[str, Json]) -> ToolResult:
+        if name == "send":
+            self.started.set()
+            with anyio.fail_after(PACED):
+                await self.release.wait()
+        return await super().call(name, args)
+
+
+async def _release_when_blocked(connection: SlowSendConnection) -> None:
+    """`send` 가 나간 뒤 다른 태스크가 모두 막히면 풀어 준다."""
+    await connection.started.wait()
+    await anyio.wait_all_tasks_blocked()
+    connection.release.set()
+
+
+class LoopBesideHaltingAgent:
+    """모델 루프가 도구의 답을 기다리는 동안 곁의 `add` 가 게이트에서 끊기는 에이전트. 신호를 삼키고
+    루프를 마저 기다린다."""
+
+    def __init__(self, connection: SlowSendConnection) -> None:
+        self._connection = connection
+
+    async def run(self, request: str, ctx: AgentContext) -> AsyncIterator[Event]:
+        loop = asyncio.create_task(ctx.llm(request))
+        with anyio.fail_after(PACED):
+            await self._connection.started.wait()
+        # 끊는 `add` 는 나가 있는 `send` 를 기다리므로 `send` 는 다른 태스크가 풀어야 한다.
+        release = asyncio.create_task(_release_when_blocked(self._connection))
+        with suppress(BaseException):
+            await ctx.tool("add", a=2, b=2)
+        await release
+        with suppress(BaseException):
+            await loop
+        yield RunFinished(run_id=ctx.run_id, ts=ctx.now(), output="unreachable")
+
+
+@pytest.mark.parametrize("halt", list(_HALTS))
+async def test_함께_돌던_모델_루프는_실행이_끊긴_뒤_모델을_다시_부르지_않는다(
+    trace: FakeTrace, clock: FakeClock, halt: str
+) -> None:
+    login, ask, expected = _HALTS[halt]
+    tools = FakeTools()
+    connection = SlowSendConnection()
+    tools.connection = connection
+    agent = LoopBesideHaltingAgent(connection)
+    model = ToolAwareFakeModel(messages=iter([_tool_request("send"), _reply("unreachable")]))
+
+    events = await _run(
+        agent, model, trace, clock, tools=tools, plugins=_locked(agent, ask=ask), login=login
+    )
+
+    assert model.calls == 1, [e.type for e in events]
+    assert ("send", True) in _tool_outcomes(events), [e.type for e in events]
+    assert events[-1].type == expected[-1]
+    assert not any(isinstance(e, RunFinished) for e in events)
+
+
+class GatheringBesideLockedAgent:
+    """도구 셋을 함께 부른다. `echo` 는 게이트를 지난 뒤 앞선 `send` 의 기록이 흘러가기를 기다리고,
+    그 사이에 `add` 가 게이트에서 끊긴다."""
+
+    async def run(self, request: str, ctx: AgentContext) -> AsyncIterator[Event]:
+        with suppress(BaseException):
+            await asyncio.gather(ctx.tool("send"), ctx.tool("echo"), ctx.tool("add", a=2, b=2))
+        yield RunFinished(run_id=ctx.run_id, ts=ctx.now(), output="unreachable")
+
+
+@pytest.mark.parametrize("halt", list(_HALTS))
+async def test_게이트를_지났어도_아직_부르지_않은_도구는_끊긴_뒤에_부르지_않는다(
+    trace: FakeTrace, clock: FakeClock, halt: str
+) -> None:
+    login, ask, expected = _HALTS[halt]
+    tools = FakeTools({"add": "4", "send": "sent", "echo": "echoed"})
+    agent = GatheringBesideLockedAgent()
+    model = GenericFakeChatModel(messages=iter([]))
+
+    events = await _run(
+        agent, model, trace, clock, tools=tools, plugins=_locked(agent, ask=ask), login=login
+    )
+
+    assert _called(tools) == ["send"], [e.type for e in events]
+    assert expected[-1] in [e.type for e in events]
+
+
+type _Together = Literal["gather", "asyncio", "anyio"]
+
+
+async def _call_together(how: _Together, *calls: Callable[[], Coroutine[None, None, None]]) -> None:
+    """호출들을 `how` 의 방법으로 함께 띄우고 모두 끝날 때까지 기다린다."""
+    if how == "gather":
+        await asyncio.gather(*(call() for call in calls))
+    elif how == "asyncio":
+        async with asyncio.TaskGroup() as tasks:
+            for call in calls:
+                tasks.create_task(call())
+    else:
+        async with anyio.create_task_group() as group:
+            for call in calls:
+                group.start_soon(call)
+
+
+class HaltingBesideSlowSendAgent:
+    """`send` 가 나가 있는 동안 곁의 `add` 가 게이트에서 끊기고, 그 뒤에 `echo` 를 더 부른다.
+    `send` 는 모든 태스크가 막힌 뒤에야 풀린다. 끊는 쪽이 나간 호출을 기다리지 않으면 그 전에 실행이
+    끝난다."""
+
+    def __init__(self, connection: SlowSendConnection, how: _Together) -> None:
+        self._connection = connection
+        self._how: _Together = how
+
+    async def run(self, request: str, ctx: AgentContext) -> AsyncIterator[Event]:
+        async def send() -> None:
+            await ctx.tool("send")
+
+        async def add() -> None:
+            await ctx.tool("add", a=2, b=2)
+
+        async def echo() -> None:
+            await ctx.tool("echo")
+
+        async def release() -> None:
+            await _release_when_blocked(self._connection)
+
+        await _call_together(self._how, send, add, echo, release)
+        yield RunFinished(run_id=ctx.run_id, ts=ctx.now(), output="끝")
+
+
+def _slow_send() -> tuple[FakeTools, SlowSendConnection]:
+    tools = FakeTools()
+    connection = SlowSendConnection()
+    tools.connection = connection
+    return tools, connection
+
+
+def _tool_outcomes(events: Sequence[Event]) -> list[tuple[str, bool]]:
+    return [(e.tool, e.ok) for e in events if isinstance(e, ToolCalled)]
+
+
+_OUTCOMES_AFTER_HALT: dict[str, list[tuple[str, bool]]] = {
+    "로그인 요구": [("add", False), ("send", True)],
+    "일시정지": [("send", True)],
+}
+
+
+@pytest.mark.parametrize("halt", list(_HALTS))
+@pytest.mark.parametrize("how", ["gather", "asyncio", "anyio"])
+async def test_실행을_끊기_전에_이미_나간_도구의_결과를_남긴다(
+    trace: FakeTrace, clock: FakeClock, how: _Together, halt: str
+) -> None:
+    login, ask, expected = _HALTS[halt]
+    tools, connection = _slow_send()
+    agent = HaltingBesideSlowSendAgent(connection, how)
+    model = GenericFakeChatModel(messages=iter([]))
+
+    events = await _run(
+        agent, model, trace, clock, tools=tools, plugins=_locked(agent, ask=ask), login=login
+    )
+
+    assert _tool_outcomes(events) == _OUTCOMES_AFTER_HALT[halt], [e.type for e in events]
+    assert events[-1].type == expected[-1]
+    assert _called(tools) == ["send"]
+    assert trace.events == events
+
+
+@pytest.mark.parametrize("how", ["gather", "asyncio", "anyio"])
+async def test_나간_호출을_기다려_멈춘_실행은_승인하면_그_호출을_다시_부르지_않고_잇는다(
+    trace: FakeTrace, clock: FakeClock, how: _Together
+) -> None:
+    tools, connection = _slow_send()
+    agent = HaltingBesideSlowSendAgent(connection, how)
+    model = GenericFakeChatModel(messages=iter([]))
+    plugins = _locked(agent, require_login=(), ask=("fake:add",))
+    await _run(agent, model, trace, clock, tools=tools, plugins=plugins)
+
+    events = await _resume(RunId("run-1"), model, trace, clock, tools=tools, plugins=plugins)
+
+    assert events[-1].type == "run_finished", [e.type for e in events]
+    assert _called(tools) == ["send", "add", "echo"]
+
+
+class CancellingHaltAgent:
+    """`send` 가 나가 있는 동안 끊기는 `add` 를 스스로 취소하고 돌아오는 에이전트."""
+
+    def __init__(self, connection: SlowSendConnection) -> None:
+        self._connection = connection
+        self.tasks: list[asyncio.Task[object]] = []
+
+    async def run(self, request: str, ctx: AgentContext) -> AsyncIterator[Event]:
+        self.tasks.append(asyncio.create_task(ctx.tool("send")))
+        await self._connection.started.wait()
+        with suppress(TimeoutError):
+            await asyncio.wait_for(ctx.tool("add", a=2, b=2), 0.01)
+        self.tasks.append(asyncio.create_task(_release_when_blocked(self._connection)))
+        yield RunFinished(run_id=ctx.run_id, ts=ctx.now(), output="unreachable")
+
+
+@pytest.mark.parametrize("halt", list(_HALTS))
+async def test_끊는_호출을_에이전트가_취소해도_나간_도구의_결과를_먼저_남긴다(
+    trace: FakeTrace, clock: FakeClock, halt: str
+) -> None:
+    login, ask, expected = _HALTS[halt]
+    tools, connection = _slow_send()
+    agent = CancellingHaltAgent(connection)
+    model = GenericFakeChatModel(messages=iter([]))
+
+    events = await _run(
+        agent, model, trace, clock, tools=tools, plugins=_locked(agent, ask=ask), login=login
+    )
+    # 에이전트가 버려둔 태스크는 실행이 끝난 뒤 닫힌 줄에 닿아 예외로 끝난다. 거둬서 버린다.
+    await asyncio.gather(*agent.tasks, return_exceptions=True)
+
+    assert _tool_outcomes(events) == _OUTCOMES_AFTER_HALT[halt], [e.type for e in events]
+    assert events[-1].type == expected[-1]
+
+
+class ModelBesideLockedAgent:
+    """모델 호출이 나가 있는 동안 곁의 `add` 가 게이트에서 끊기는 에이전트."""
+
+    async def run(self, request: str, ctx: AgentContext) -> AsyncIterator[Event]:
+        await asyncio.gather(ctx.llm(request), ctx.tool("add", a=2, b=2))
+        yield RunFinished(run_id=ctx.run_id, ts=ctx.now(), output="unreachable")
+
+
+_EVENTS_AFTER_MODEL: dict[str, list[str]] = {
+    "로그인 요구": ["run_started", "tool_called", "llm_called", "run_failed"],
+    "일시정지": ["run_started", "llm_called", "run_paused"],
+}
+
+
+@pytest.mark.parametrize("halt", list(_HALTS))
+async def test_실행을_끊기_전에_이미_나간_모델_호출을_남긴다(
+    trace: FakeTrace, clock: FakeClock, halt: str
+) -> None:
+    login, ask, _ = _HALTS[halt]
+    agent = ModelBesideLockedAgent()
+    model = SleepyModel(messages=iter([_reply("끝")]), delay=0.05)
+
+    events = await _run(
+        agent, model, trace, clock, tools=_two_tools(), plugins=_locked(agent, ask=ask), login=login
+    )
+
+    assert [e.type for e in events] == _EVENTS_AFTER_MODEL[halt]
+
+
+class CancellableStuckConnection(StuckConnection):
+    """`LATE` 동안 돌아오지 않는 호출을 쥐고, 취소된 도구 이름을 든다."""
+
+    def __init__(self) -> None:
+        super().__init__({"add": "4", "send": "sent"}, {})
+        self.cancelled: list[str] = []
+
+    async def call(self, name: str, args: Mapping[str, Json]) -> ToolResult:
+        try:
+            return await super().call(name, args)
+        except anyio.get_cancelled_exc_class():
+            self.cancelled.append(name)
+            raise
+
+
+class SendAndLockedAgent:
+    """`send` 와 `add` 를 `how` 의 방법으로 함께 부른다."""
+
+    def __init__(self, how: _Together) -> None:
+        self._how: _Together = how
+
+    async def run(self, request: str, ctx: AgentContext) -> AsyncIterator[Event]:
+        async def send() -> None:
+            await ctx.tool("send")
+
+        async def add() -> None:
+            await ctx.tool("add", a=2, b=2)
+
+        await _call_together(self._how, send, add)
+        yield RunFinished(run_id=ctx.run_id, ts=ctx.now(), output="unreachable")
+
+
+@pytest.mark.parametrize(
+    ("halt", "cause", "outcomes"),
+    [("일시정지", "timeout", []), ("로그인 요구", "login_required", [("add", False)])],
+)
+@pytest.mark.parametrize("how", ["gather", "asyncio", "anyio"])
+async def test_나간_호출을_기다리다_기한이_오면_그_호출을_취소하고_실패로_끝난다(
+    trace: FakeTrace,
+    clock: FakeClock,
+    how: _Together,
+    halt: str,
+    cause: FailureCause,
+    outcomes: list[tuple[str, bool]],
+) -> None:
+    login, ask, _ = _HALTS[halt]
+    tools = FakeTools()
+    connection = CancellableStuckConnection()
+    tools.connection = connection
+    agent = SendAndLockedAgent(how)
+    model = GenericFakeChatModel(messages=iter([]))
+
+    events = await _run(
+        agent,
+        model,
+        trace,
+        clock,
+        tools=tools,
+        plugins=_locked(agent, ask=ask),
+        login=login,
+        timeout_seconds=PACED,
+    )
+
+    assert _cause(events) == cause
+    assert _tool_outcomes(events) == outcomes
+    assert not any(isinstance(e, RunPaused) for e in events)
+    assert connection.cancelled == ["send"]
+
+
+class GivingUpOnSendAgent:
+    """끊기는 `add` 와 함께 부른 `send` 를 제 시간 제한으로 취소하는 에이전트."""
+
+    async def run(self, request: str, ctx: AgentContext) -> AsyncIterator[Event]:
+        async def send() -> None:
+            with suppress(TimeoutError):
+                await asyncio.wait_for(ctx.tool("send"), 0.01)
+
+        await asyncio.gather(send(), ctx.tool("add", a=2, b=2))
+        yield RunFinished(run_id=ctx.run_id, ts=ctx.now(), output="unreachable")
+
+
+class FailingSleepyModel(SleepyModel):
+    """`delay` 초를 잔 뒤 호출이 실패한다."""
+
+    async def _agenerate(
+        self,
+        messages: list[BaseMessage],
+        stop: list[str] | None = None,
+        run_manager: AsyncCallbackManagerForLLMRun | None = None,
+        **kwargs: object,
+    ) -> ChatResult:
+        await anyio.sleep(self.delay)
+        raise RuntimeError("API down")
+
+
+@pytest.mark.parametrize("lost", ["에이전트가 도구를 취소했다", "모델 호출이 실패했다"])
+async def test_나간_호출이_기록_없이_끝나면_일시정지를_남기지_않고_실패로_끝난다(
+    trace: FakeTrace, clock: FakeClock, lost: str
+) -> None:
+    tools = FakeTools()
+    tools.connection = CancellableStuckConnection()
+    agent: BaseAgent = (
+        GivingUpOnSendAgent() if lost == "에이전트가 도구를 취소했다" else ModelBesideLockedAgent()
+    )
+    model = FailingSleepyModel(messages=iter([]), delay=0.05)
+
+    events = await _run(
+        agent,
+        model,
+        trace,
+        clock,
+        tools=tools,
+        plugins=_locked(agent, require_login=(), ask=("fake:add",)),
+    )
+
+    assert [e.type for e in events] == ["run_started", "run_failed"]
+    assert _cause(events) == "agent_code"
+    failed = events[-1]
+    assert isinstance(failed, RunFailed)
+    assert "기록 없이 끝나" in failed.error
+    # 실패한 모델 호출은 트레이스에 없으므로 그 까닭은 실패 문구에만 남는다.
+    assert ("API down" in failed.error) == (lost == "모델 호출이 실패했다")
+
+
+class CleanupCallsLockedAgent:
+    """런타임만 내는 이벤트를 내 실패가 정해진 뒤, 뒷정리에서 로그인 요구가 걸린 도구를 부른다."""
+
+    async def run(self, request: str, ctx: AgentContext) -> AsyncIterator[Event]:
+        try:
+            yield RunFailed(run_id=ctx.run_id, ts=ctx.now(), error="지어낸 실패")
+        finally:
+            await ctx.tool("add", a=2, b=2)
+
+
+async def test_런타임이_먼저_붙잡은_실패는_뒷정리의_로그인_요구가_덮지_않는다(
+    trace: FakeTrace, clock: FakeClock
+) -> None:
+    agent = CleanupCallsLockedAgent()
+    model = GenericFakeChatModel(messages=iter([]))
+    tools = _two_tools()
+
+    events = await _run(
+        agent, model, trace, clock, tools=tools, plugins=_locked(agent), login=_UNVERIFIED
+    )
+
+    assert [e.type for e in events] == ["run_started", "tool_called", "run_failed"]
+    assert _cause(events) == "agent_code"
+    assert _called(tools) == []
+
+
+class RescuingAgent:
+    """자기 예외를 다루다가 로그인 요구가 걸린 도구를 부른다. `through` 는 except 와 finally 다."""
+
+    def __init__(self, through: str) -> None:
+        self._through = through
+
+    async def run(self, request: str, ctx: AgentContext) -> AsyncIterator[Event]:
+        if self._through == "except":
+            try:
+                raise RuntimeError("원래 일이 실패했다")
+            except RuntimeError:
+                await ctx.tool("add", a=2, b=2)
+        else:
+            try:
+                raise RuntimeError("원래 일이 실패했다")
+            finally:
+                await ctx.tool("add", a=2, b=2)
+        yield RunFinished(run_id=ctx.run_id, ts=ctx.now(), output="unreachable")
+
+
+@pytest.mark.parametrize("through", ["except", "finally"])
+async def test_에이전트가_자기_예외를_다루다_로그인_요구에_닿으면_결말은_로그인_요구다(
+    trace: FakeTrace, clock: FakeClock, through: str
+) -> None:
+    agent = RescuingAgent(through)
+    model = GenericFakeChatModel(messages=iter([]))
+
+    events = await _run(
+        agent,
+        model,
+        trace,
+        clock,
+        tools=_two_tools(),
+        plugins=_locked(agent),
+        login=_UNVERIFIED,
+    )
+
+    assert [e.type for e in events] == ["run_started", "tool_called", "run_failed"]
+    assert _cause(events) == "login_required"
+
+
+class FailingCleanupAgent:
+    """로그인 요구에 닿은 뒤 뒷정리가 실패한다."""
+
+    async def run(self, request: str, ctx: AgentContext) -> AsyncIterator[Event]:
+        try:
+            await ctx.tool("add", a=2, b=2)
+            yield RunFinished(run_id=ctx.run_id, ts=ctx.now(), output="unreachable")
+        finally:
+            raise RuntimeError("뒷정리 실패")
+
+
+async def test_로그인_요구에_닿은_뒤의_뒷정리_실패는_결말을_바꾸지_않는다(
+    trace: FakeTrace, clock: FakeClock
+) -> None:
+    agent = FailingCleanupAgent()
+    model = GenericFakeChatModel(messages=iter([]))
+
+    events = await _run(
+        agent,
+        model,
+        trace,
+        clock,
+        tools=_two_tools(),
+        plugins=_locked(agent),
+        login=_UNVERIFIED,
+    )
+
+    assert [e.type for e in events] == ["run_started", "tool_called", "run_failed"]
+    assert _cause(events) == "login_required"
+
+
+class SlowAfterLoginAgent:
+    """로그인 신호를 삼키고 끝나지 않는다."""
+
+    async def run(self, request: str, ctx: AgentContext) -> AsyncIterator[Event]:
+        with suppress(BaseException):
+            await ctx.tool("add", a=2, b=2)
+        await anyio.sleep_forever()
+        yield RunFinished(run_id=ctx.run_id, ts=ctx.now(), output="unreachable")
+
+
+async def test_로그인_요구에_닿은_뒤_기한이_와도_결말은_로그인_요구다(
+    trace: FakeTrace, clock: FakeClock
+) -> None:
+    agent = SlowAfterLoginAgent()
+    model = GenericFakeChatModel(messages=iter([]))
+
+    events = await _run(
+        agent,
+        model,
+        trace,
+        clock,
+        tools=_two_tools(),
+        plugins=_locked(agent),
+        login=_UNVERIFIED,
+        timeout_seconds=PACED,
+    )
+
+    assert [e.type for e in events] == ["run_started", "tool_called", "run_failed"]
+    assert _cause(events) == "login_required"
+
+
+async def test_모델의_답_하나의_호출은_앞에서부터_보고_걸린_호출_뒤는_부르지_않는다(
+    trace: FakeTrace, clock: FakeClock
+) -> None:
+    model = ToolAwareFakeModel(messages=iter([_tool_request("add", "send", "add")]))
+    tools = _two_tools()
+    plugins = _locked(OneShotAgent(), require_login=["fake:send"])
+
+    events = await _run(
+        OneShotAgent(), model, trace, clock, tools=tools, plugins=plugins, login=_UNVERIFIED
+    )
+
+    assert _called(tools) == ["add"]
+    assert [(e.tool, e.rule) for e in _tool_records(events)] == [
+        ("add", "allow"),
+        ("send", "require_login"),
+    ]
+    assert _cause(events) == "login_required"
+
+
+async def test_앞_호출이_승인을_기다리면_로그인_요구를_미리_훑지_않고_멈춘다(
+    trace: FakeTrace, clock: FakeClock
+) -> None:
+    model = ToolAwareFakeModel(messages=iter([_tool_request("send", "add")]))
+    plugins = _locked(OneShotAgent(), ask=["fake:send"])
+
+    events = await _run(
+        OneShotAgent(),
+        model,
+        trace,
+        clock,
+        tools=_two_tools(),
+        plugins=plugins,
+        login=_UNVERIFIED,
+    )
+
+    assert isinstance(events[-1], RunPaused)
+    assert events[-1].tool == "send"
+
+
+@pytest.mark.parametrize(
+    ("limit", "names", "require_login", "content"),
+    [
+        pytest.param(1, ("add", "send"), "fake:send", _over(1), id="횟수를 넘은 호출"),
+        pytest.param(None, ("ghost",), "*", "도구가 없다: ghost", id="연결에 없는 이름"),
+    ],
+)
+async def test_횟수를_넘은_호출과_없는_이름은_로그인_요구보다_먼저_거부하고_실행은_이어진다(
+    trace: FakeTrace,
+    clock: FakeClock,
+    limit: int | None,
+    names: tuple[str, ...],
+    require_login: str,
+    content: str,
+) -> None:
+    model = ToolAwareFakeModel(messages=iter([_tool_request(*names), _reply("끝")]))
+    plugins = _locked(OneShotAgent(), require_login=[require_login])
+    plugins.max_tool_calls = limit
+
+    events = await _run(
+        OneShotAgent(),
+        model,
+        trace,
+        clock,
+        tools=_two_tools(),
+        plugins=plugins,
+        login=_UNVERIFIED,
+    )
+
+    refused = _tool_records(events)[-1]
+    assert (refused.content, refused.rule) == (content, None)
+    assert isinstance(events[-1], RunFinished)
+
+
+async def _paused_then_locked(
+    trace: FakeTrace, clock: FakeClock, model: ChatModel, tools: FakeTools
+) -> FakePlugins:
+    """`send` 에서 승인을 기다리며 멈춘 뒤 운영자가 그 도구에 로그인 요구를 더한다."""
+    plugins = _locked(OneShotAgent(), require_login=(), ask=["fake:send"])
+    await _run(OneShotAgent(), model, trace, clock, tools=tools, plugins=plugins, login=_UNVERIFIED)
+    assert isinstance(trace.events[-1], RunPaused)
+    plugins.rules = _common(require_login=["fake:send"], ask=["fake:send"], allow=["fake:*"])
+    return plugins
+
+
+@pytest.mark.parametrize(
+    ("decision", "decided"),
+    [(Approve(), "approval_granted"), (Deny("싫다"), "approval_denied")],
+    ids=["승인", "거부"],
+)
+async def test_멈춘_사이_로그인_요구가_더해지면_로그인하지_않은_결정은_부르지_않고_끝낸다(
+    trace: FakeTrace, clock: FakeClock, decision: Decision, decided: str
+) -> None:
+    model = ToolAwareFakeModel(messages=iter([_tool_request("send"), _reply("unreachable")]))
+    tools = _two_tools()
+    plugins = await _paused_then_locked(trace, clock, model, tools)
+
+    events = await _resume(
+        RunId("run-1"),
+        model,
+        trace,
+        clock,
+        tools=tools,
+        plugins=plugins,
+        decision=decision,
+        login=_UNVERIFIED,
+    )
+
+    assert [e.type for e in events] == [decided, "run_resumed", "tool_called", "run_failed"]
+    assert _tool_records(events)[0].rule == "require_login"
+    assert _cause(events) == "login_required"
+    assert _called(tools) == []
+
+
+@pytest.mark.parametrize("login", [_VERIFIED, NoLoginCheck()], ids=["로그인했다", "따지지 않는다"])
+async def test_멈춘_사이_로그인_요구가_더해져도_로그인한_결정은_그대로_적용한다(
+    trace: FakeTrace, clock: FakeClock, login: LoginCheck
+) -> None:
+    model = ToolAwareFakeModel(messages=iter([_tool_request("send"), _reply("끝")]))
+    tools = _two_tools()
+    plugins = await _paused_then_locked(trace, clock, model, tools)
+
+    events = await _resume(
+        RunId("run-1"), model, trace, clock, tools=tools, plugins=plugins, login=login
+    )
+
+    assert _called(tools) == ["send"]
+    assert _tool_records(events)[0].rule == "ask"
+    assert isinstance(events[-1], RunFinished)
+
+
+async def test_지나간_호출의_재생은_로그인_요구를_다시_보지_않는다(
+    trace: FakeTrace, clock: FakeClock
+) -> None:
+    replies = [_tool_request("add"), _tool_request("send"), _reply("끝")]
+    model = ToolAwareFakeModel(messages=iter(replies))
+    tools = _two_tools()
+    plugins = _locked(OneShotAgent(), require_login=(), ask=["fake:send"])
+    await _run(OneShotAgent(), model, trace, clock, tools=tools, plugins=plugins, login=_UNVERIFIED)
+    plugins.rules = _common(require_login=["fake:add"], ask=["fake:send"], allow=["fake:*"])
+
+    events = await _resume(
+        RunId("run-1"), model, trace, clock, tools=tools, plugins=plugins, login=_UNVERIFIED
+    )
+
+    assert _called(tools) == ["add", "send"]
+    assert isinstance(events[-1], RunFinished)
+
+
+@pytest.mark.parametrize("login", [NoLoginCheck(), _UNVERIFIED, _VERIFIED])
+async def test_마스킹된_인자를_가진_도구는_로그인_요구만으로는_묻는_규칙의_충돌을_풀지_못한다(
+    trace: FakeTrace, clock: FakeClock, login: LoginCheck
+) -> None:
+    """로그인 요구를 뺀 차례가 `default`(묻는다)면, 로그인한 사람의 첫 호출에서야 드러나지 않게
+    어느 실행이든 시작 전에 거부한다."""
+    plugins = _masked_plugins(_common(require_login=["srv:send"]))
+    model = ToolAwareFakeModel(messages=iter([_reply("unreachable")]))
+
+    with pytest.raises(PluginError, match="마스킹된 인자를 가진 도구"):
+        await _run(
+            OneShotAgent(), model, trace, clock, tools=_two_tools(), plugins=plugins, login=login
+        )
+    assert trace.events == []
+
+
+async def test_마스킹된_도구에_allow_와_로그인_요구를_함께_적으면_가린_채_실패로_끝낸다(
+    trace: FakeTrace, clock: FakeClock
+) -> None:
+    plugins = _masked_plugins(_common(require_login=["srv:send"], allow=["srv:send"]))
+    call = LangchainToolCall(name="send", args={"token": "sk-secret"}, id="c1")
+    model = ToolAwareFakeModel(messages=iter([AIMessage(content="", tool_calls=[call])]))
+    tools = FakeTools(
+        {"send": "sent"}, params={"send": ["token"]}, owners={"send": PluginName("srv")}
+    )
+
+    events = await _run(
+        OneShotAgent(), model, trace, clock, tools=tools, plugins=plugins, login=_UNVERIFIED
+    )
+
+    assert _cause(events) == "login_required"
+    assert _tool_records(events)[0].args == {"token": "***"}
+    assert "sk-secret" not in "".join(event.model_dump_json() for event in events)
+
+
+async def test_에이전트_표의_로그인_요구_줄이_없는_도구를_가리키면_실행이_실패한다(
+    trace: FakeTrace, clock: FakeClock
+) -> None:
+    rules = Rules(agents={PluginName("calc"): _table(require_login=["fake:ghost"])})
+    model = GenericFakeChatModel(messages=iter([]))
+
+    events = await _run(
+        OneShotAgent(),
+        model,
+        trace,
+        clock,
+        tools=_two_tools(),
+        plugins=_ruled(OneShotAgent(), rules),
+    )
+
+    assert "agents.calc.require_login.0" in str(events[-1])
+
+
+# --- 대화 넘겨받기 -------------------------------------------------------------
+#
+# 로그인하면 질문하는 사람의 주체가 바뀌는 사이트에서, 로그인한 사람이 로그인하기 전의 대화를 이어
+# 간다(step-up-login 03, ADR 0060, 명세 "대화 넘겨받기의 판정"·"넘겨받은 주체를 이어받아 적는다").
+# 새 값은 시작 이벤트의 `taken_over_principal` 하나이고, 넘겨받은 첫 실행부터 이 대화를 잇는 실행
+# 모두가 그 값을 적는다. 거슬러 읽기는 만난 실행을 바로 앞서 읽은(더 새로운) 실행과 견준다.
+
+ANON_ONE = Principal("https://shop.example|anon-1")
+ANON_TWO = Principal("https://shop.example|anon-2")
+KIM = Principal("https://shop.example|kim")
+PARK = Principal("https://shop.example|park")
+
+
+def _claiming(anonymous: Principal | None, *, verified: bool = True) -> EndUserLogin:
+    """토큰의 두 주장을 담은 로그인 값. 사이트가 만드는 것은 표시가 있을 때만 익명 주체를 담지만,
+    core 는 표시도 스스로 본다."""
+    return EndUserLogin(login_verified=verified, anonymous_principal=anonymous)
+
+
+def _run_before(
+    trace: FakeTrace,
+    run_id: str,
+    principal: Principal,
+    *,
+    previous: str | None = None,
+    taken_over: Principal | None = None,
+    agent: str = "alpha",
+    shortcuts: Mapping[str, str] | None = None,
+) -> None:
+    """끝난 실행 하나를 넘겨받은 주체 칸까지 손으로 쓴다."""
+    trace.write(
+        RunStarted(
+            run_id=RunId(run_id),
+            ts=FIXED_NOW,
+            agent=AgentName(agent),
+            request=f"q-{run_id}",
+            principal=principal,
+            previous_run=None if previous is None else RunId(previous),
+            shortcuts=_map_of(shortcuts),
+            taken_over_principal=taken_over,
+        )
+    )
+    trace.write(RunFinished(run_id=RunId(run_id), ts=FIXED_NOW, output=f"a-{run_id}"))
+
+
+def _from_anonymous(trace: FakeTrace) -> str:
+    """익명 주체 1 의 끝난 실행 하나."""
+    _run_before(trace, "r0", ANON_ONE, shortcuts={})
+    return "r0"
+
+
+def _taken_from_anonymous(trace: FakeTrace) -> str:
+    """익명 주체 1 의 실행을 KIM 이 넘겨받아 이은 끝난 실행."""
+    _from_anonymous(trace)
+    _run_before(trace, "r1", KIM, previous="r0", taken_over=ANON_ONE, shortcuts={"alpha": "r0"})
+    return "r1"
+
+
+def _from_login(trace: FakeTrace) -> str:
+    """KIM 이 처음부터 로그인하고 나눈 끝난 실행."""
+    _run_before(trace, "r0", KIM, shortcuts={})
+    return "r0"
+
+
+async def _continue_as(
+    previous: str, trace: FakeTrace, clock: FakeClock, principal: Principal, login: LoginCheck
+) -> list[Event]:
+    return await _continue(previous, trace, clock, name="alpha", principal=principal, login=login)
+
+
+@pytest.mark.parametrize(
+    ("build", "principal", "login", "expected"),
+    [
+        pytest.param(_from_login, KIM, _claiming(None, verified=False), None, id="1-같다"),
+        pytest.param(_from_login, KIM, _claiming(ANON_ONE), None, id="1-같다-새-주장"),
+        pytest.param(_taken_from_anonymous, KIM, _claiming(None), ANON_ONE, id="1-넘겨받은-대화"),
+        pytest.param(_from_anonymous, KIM, _claiming(ANON_ONE), ANON_ONE, id="2-넘겨받는다"),
+        pytest.param(_from_login, PARK, _claiming(KIM), KIM, id="9-처음부터-로그인한-대화"),
+    ],
+)
+async def test_넘겨받기_표에서_이어_가는_줄은_시작_이벤트에_넘겨받은_주체를_적는다(
+    trace: FakeTrace,
+    clock: FakeClock,
+    build: Callable[[FakeTrace], str],
+    principal: Principal,
+    login: LoginCheck,
+    expected: Principal | None,
+) -> None:
+    previous = build(trace)
+    before = list(trace.events)
+
+    events = await _continue_as(previous, trace, clock, principal, login)
+
+    started = _started_of(events)
+    assert started.principal == principal
+    assert started.taken_over_principal == expected
+    assert events[-1].type == "run_finished"
+    # 지나간 실행의 기록은 고쳐 쓰지 않는다
+    assert trace.events[: len(before)] == before
+
+
+@pytest.mark.parametrize(
+    ("build", "principal", "login"),
+    [
+        pytest.param(_from_anonymous, KIM, _claiming(None), id="3-표시만"),
+        pytest.param(
+            _from_anonymous, KIM, _claiming(ANON_ONE, verified=False), id="4-표시-없이-익명만"
+        ),
+        pytest.param(_from_anonymous, KIM, NoLoginCheck(), id="4-따지지-않는-실행"),
+        pytest.param(_from_anonymous, KIM, _claiming(ANON_TWO), id="5-다른-익명"),
+        pytest.param(_from_login, ANON_ONE, _claiming(None, verified=False), id="7-로그아웃-뒤"),
+        pytest.param(_taken_from_anonymous, PARK, _claiming(ANON_ONE), id="8-처음-익명"),
+        pytest.param(_taken_from_anonymous, PARK, _claiming(KIM), id="8-넘겨받은-계정"),
+    ],
+)
+async def test_넘겨받기_표에서_거절하는_줄은_다른_주체이고_트레이스를_남기지_않는다(
+    trace: FakeTrace,
+    clock: FakeClock,
+    build: Callable[[FakeTrace], str],
+    principal: Principal,
+    login: LoginCheck,
+) -> None:
+    previous = build(trace)
+    before = list(trace.events)
+
+    with pytest.raises(DifferentPrincipal, match=previous):
+        await _continue_as(previous, trace, clock, principal, login)
+
+    assert trace.events == before
+
+
+async def test_넘겨받기_표의_여섯째_줄_다른_계정도_같은_익명_실행을_넘겨받아_갈라진다(
+    trace: FakeTrace, clock: FakeClock
+) -> None:
+    """익명 실행에는 넘겨받은 주체가 적혀 있지 않아 다른 로그인 주체도 따로 넘겨받는다."""
+    _taken_from_anonymous(trace)
+
+    events = await _continue_as("r0", trace, clock, PARK, _claiming(ANON_ONE))
+
+    assert _started_of(events).taken_over_principal == ANON_ONE
+    # 갈라진 대화는 KIM 이 넘겨받은 뒤의 이야기를 모른다
+    assert _unwoven(_output_of(events)) == (None, [["q-r0", "a-r0"]])
+
+
+async def test_익명_주체가_자기_실행을_다시_이어_가는_것은_지금처럼_된다(
+    trace: FakeTrace, clock: FakeClock
+) -> None:
+    _taken_from_anonymous(trace)
+
+    events = await _continue_as("r0", trace, clock, ANON_ONE, _claiming(None, verified=False))
+
+    assert _started_of(events).taken_over_principal is None
+    assert events[-1].type == "run_finished"
+
+
+async def test_돌거나_멈춘_익명_실행은_넘겨받기_주장이_있어도_구독하거나_결정할_수_없다(
+    trace: FakeTrace, clock: FakeClock
+) -> None:
+    trace.write(
+        RunStarted(
+            run_id=RunId("r0"),
+            ts=FIXED_NOW,
+            agent=AgentName("alpha"),
+            request="q",
+            principal=ANON_ONE,
+            shortcuts={},
+        )
+    )
+    trace.write(RunPaused(run_id=RunId("r0"), ts=FIXED_NOW, tool="send", args={}))
+    before = list(trace.events)
+
+    with pytest.raises(DifferentPrincipal):
+        read_own_run(trace, RunId("r0"), KIM, None)
+    with pytest.raises(DifferentPrincipal):
+        await _resume(
+            RunId("r0"),
+            GenericFakeChatModel(messages=iter([])),
+            trace,
+            clock,
+            approver=KIM,
+            login=_claiming(ANON_ONE),
+        )
+    # 이어 가기는 주체 판정을 지난 뒤 끝남에서 막힌다. 판정의 차례는 그대로다
+    with pytest.raises(NotContinuable):
+        await _continue_as("r0", trace, clock, KIM, _claiming(ANON_ONE))
+
+    assert trace.events == before
+
+
+# 제품 코드로 지은 대화를 시작할 때와 재개할 때 모두 읽는다. 프로브 `boundary_reads.py` 의 갈래
+# 가운데 에이전트 하나와 둘, 요약, 지도 없는 옛 대화다.
+
+
+@dataclass(frozen=True)
+class _Turn:
+    """대화의 질문 하나. `long` 이면 요청이 길고, `folds` 이면 그 실행이 앞 교환을 접는다."""
+
+    agent: str
+    principal: Principal
+    long: bool = False
+    folds: bool = False
+
+    def login(self) -> EndUserLogin:
+        if self.principal == ANON_ONE:
+            return _claiming(None, verified=False)
+        return _claiming(ANON_ONE)
+
+    def request(self, index: int) -> str:
+        return f"q{index}" + ("!" * 40 if self.long else "")
+
+
+_ANON_A = _Turn("alpha", ANON_ONE)
+_KIM_A = _Turn("alpha", KIM)
+_KIM_B = _Turn("bravo", KIM)
+_ANON_LONG = _Turn("alpha", ANON_ONE, long=True)
+_KIM_FOLDS = _Turn("alpha", KIM, folds=True)
+
+
+@pytest.mark.parametrize("old", [False, True], ids=["바로가기", "옛-대화"])
+@pytest.mark.parametrize(
+    ("turns", "summary", "kept"),
+    [
+        pytest.param([_ANON_A, _KIM_A], None, [0, 1], id="에이전트-하나"),
+        pytest.param([_ANON_A, _KIM_B], None, [0], id="에이전트-둘"),
+        pytest.param([_ANON_LONG, _ANON_A, _KIM_B, _KIM_FOLDS], "요약 글", [1, 3], id="요약"),
+    ],
+)
+async def test_제품_코드로_지은_넘겨받은_대화를_시작할_때와_재개할_때_모두_읽는다(
+    trace: FakeTrace,
+    clock: FakeClock,
+    *,
+    old: bool,
+    turns: list[_Turn],
+    summary: str | None,
+    kept: list[int],
+) -> None:
+    """지나간 질문을 `run()` 으로 차례대로 짓고, 그 뒤 alpha 에 묻는 KIM 의 마지막 실행을 멈춰 재개
+    한다. 옛 대화는 첫 실행만 지도 없이 손으로 쓰고, 그 뒤는 제품 코드가 지도 없음을 이어 쓴다."""
+    plugins = FakePlugins(
+        {"alpha": WeavingGatedAgent(), "bravo": WeavingGatedAgent()},
+        mcp=["srv"],
+        servers=["srv"],
+        requires_approval=["send"],
+    )
+    tools = FakeTools({"send": "sent"})
+    previous: RunId | None = None
+
+    async def ask(turn: _Turn, request: str, model: ChatModel) -> list[Event]:
+        return [
+            event
+            async for event in run(
+                AgentName(turn.agent),
+                request,
+                turn.principal,
+                previous_run=previous,
+                login=turn.login(),
+                default_model=DEFAULT_MODEL,
+                plugins=plugins,
+                models=FakeModels(model),
+                tools=tools,
+                trace=trace,
+                clock=clock,
+            )
+        ]
+
+    for index, turn in enumerate(turns):
+        if old and index == 0:
+            _write_finished(
+                trace,
+                "old",
+                agent=turn.agent,
+                request=turn.request(index),
+                output=f"a{index}",
+                principal=turn.principal,
+            )
+            previous = RunId("old")
+            continue
+        replies = [_reply("요약 글")] if turn.folds else []
+        replies.append(_reply(f"a{index}"))
+        plugins.conversation_limit = 40 if turn.folds else None
+        events = await ask(turn, turn.request(index), ToolAwareFakeModel(messages=iter(replies)))
+        assert events[-1].type == "run_finished", [e.type for e in events]
+        previous = _started_of(events).run_id
+    plugins.conversation_limit = None
+    model = ToolAwareFakeModel(messages=iter([_tool_request("send"), _reply("끝")]))
+
+    paused = await ask(_KIM_A, "마지막", model)
+    resumed = await _resume(
+        _started_of(paused).run_id,
+        model,
+        trace,
+        clock,
+        tools=tools,
+        plugins=plugins,
+        approver=KIM,
+        login=_KIM_A.login(),
+    )
+
+    assert [e.type for e in paused] == ["run_started", "llm_called", "run_paused"]
+    # 재생 대조가 처음의 프롬프트를 다시 보므로, 끝까지 가면 재개가 같은 멤버를 읽었다
+    assert [e.type for e in resumed] == [
+        "approval_granted",
+        "run_resumed",
+        "tool_called",
+        "llm_called",
+        "run_finished",
+    ]
+    assert _started_of(paused).taken_over_principal == ANON_ONE
+    prompted = paused[1]
+    assert isinstance(prompted, LlmCalled) and prompted.prompt is not None
+    expected = [[turns[i].request(i), f"a{i}"] for i in kept]
+    assert _unwoven(prompted.prompt.split("\n")[0]) == (summary, expected)
+
+
+# 깨진 기록. 만난 실행이 바로 앞서 읽은 실행과 맞지 않는다.
+
+type _Map = Mapping[str, str] | None
+type _Damage = Callable[[FakeTrace, _Map, _Map], None]
+
+
+def _column_dropped(trace: FakeTrace, older: _Map, newer: _Map) -> None:
+    """같은 주체인데 더 옛 실행의 칸이 비었다. 뒤 실행의 칸이 차 있으므로 옛 실행도 차야 한다."""
+    _run_before(trace, "r0", KIM, shortcuts=older)
+    _run_before(trace, "r1", KIM, previous="r0", taken_over=ANON_ONE, shortcuts=newer)
+
+
+def _with_earlier(older: _Map) -> _Map:
+    """가장 옛 실행이 칸을 채우려면 앞 실행이 있어야 한다(없으면 기록 규칙이 먼저 걸린다). 그 앞
+    실행 `before` 는 판정이 먼저 끝나 읽지 않는다."""
+    return None if older is None else {"alpha": "before"}
+
+
+def _boundary_taken_twice(trace: FakeTrace, older: _Map, newer: _Map) -> None:
+    """경계의 옛 실행에도 넘겨받은 주체가 적혀 있다."""
+    _run_before(
+        trace,
+        "r0",
+        ANON_ONE,
+        previous="before",
+        taken_over=ANON_TWO,
+        shortcuts=_with_earlier(older),
+    )
+    _run_before(trace, "r1", KIM, previous="r0", taken_over=ANON_ONE, shortcuts=newer)
+
+
+def _not_the_recorded_one(trace: FakeTrace, older: _Map, newer: _Map) -> None:
+    """주체가 다른데 뒤 실행의 칸에 적힌 주체가 아니다."""
+    _run_before(trace, "r0", ANON_TWO, shortcuts=older)
+    _run_before(trace, "r1", KIM, previous="r0", taken_over=ANON_ONE, shortcuts=newer)
+
+
+def _login_run_before_the_boundary(trace: FakeTrace, older: _Map, newer: _Map) -> None:
+    """익명 실행보다 옛 실행이 로그인 주체다. 앞 실행(다른 에이전트)이 익명이라, 그 옛 실행은 바로
+    앞서 읽은 익명 실행과 견줘야 드러난다 — 새 실행의 값과 견주면 같은 대화로 보인다."""
+    _run_before(trace, "r0", ANON_ONE, shortcuts=older)
+    _run_before(trace, "r1", KIM, previous="r0", taken_over=ANON_ONE, shortcuts=newer)
+    last = None if older is None else {"alpha": "r1"}
+    _run_before(trace, "r2", ANON_ONE, previous="r1", agent="bravo", shortcuts=last)
+
+
+def _login_run_older_than_an_anonymous_one(trace: FakeTrace, older: _Map, newer: _Map) -> None:
+    """넘겨받은 경계(익명 실행)보다 옛 자리에 로그인 주체의 실행이 있다. 익명 실행까지 읽은 뒤에는
+    그 실행과 견줘야 한다 — 처음 견준 실행과 견주면 같은 대화로 보인다."""
+    _run_before(
+        trace,
+        "r0",
+        KIM,
+        previous="before",
+        taken_over=ANON_ONE,
+        shortcuts=_with_earlier(older),
+    )
+    _run_before(trace, "r1", ANON_ONE, previous="r0", shortcuts=newer)
+    last = None if older is None else {"alpha": "r1"}
+    _run_before(
+        trace,
+        "r2",
+        KIM,
+        previous="r1",
+        taken_over=ANON_ONE,
+        agent="bravo",
+        shortcuts=last,
+    )
+
+
+@pytest.mark.parametrize(
+    ("older", "newer"),
+    [pytest.param({}, {"alpha": "r0"}, id="바로가기"), pytest.param(None, None, id="옛-대화")],
+)
+@pytest.mark.parametrize(
+    ("build", "previous", "damaged"),
+    [
+        pytest.param(_column_dropped, "r1", "r0", id="칸이-빠졌다"),
+        pytest.param(_boundary_taken_twice, "r1", "r0", id="경계의-칸이-찼다"),
+        pytest.param(_not_the_recorded_one, "r1", "r0", id="적힌-주체가-아니다"),
+        pytest.param(_login_run_before_the_boundary, "r2", "r1", id="익명보다-옛-로그인"),
+        pytest.param(
+            _login_run_older_than_an_anonymous_one, "r2", "r0", id="경계를-지난-옛-로그인"
+        ),
+    ],
+)
+async def test_뒤의_실행과_맞지_않는_옛_실행은_깨진_기록이다(
+    trace: FakeTrace,
+    clock: FakeClock,
+    build: _Damage,
+    previous: str,
+    damaged: str,
+    older: _Map,
+    newer: _Map,
+) -> None:
+    build(trace, older, newer)
+    before = list(trace.events)
+
+    with pytest.raises(PluginError, match=f"고리의 실행 {damaged} ") as caught:
+        await _continue_as(previous, trace, clock, KIM, _claiming(ANON_ONE))
+
+    assert type(caught.value) is PluginError
+    assert trace.events == before
+
+
+async def test_앞_실행이_없는_실행의_넘겨받은_주체_칸이_차_있으면_깨진_기록이다(
+    trace: FakeTrace, clock: FakeClock
+) -> None:
+    _run_before(trace, "r0", KIM, taken_over=ANON_ONE, shortcuts={})
+
+    with pytest.raises(PluginError, match="이어 가지 않은 실행 r0 에 넘겨받은 주체") as caught:
+        await _continue_as("r0", trace, clock, KIM, _claiming(ANON_ONE))
+    with pytest.raises(TraceDamagedBeforePrincipal):
+        read_own_run(trace, RunId("r0"), KIM, None)
+
+    assert type(caught.value) is PluginError

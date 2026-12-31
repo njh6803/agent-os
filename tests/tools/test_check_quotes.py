@@ -490,6 +490,28 @@ def test_닫는_펜스가_여는_것보다_길어도_닫힌다() -> None:
     ]
 
 
+@pytest.mark.parametrize(
+    "before",
+    [
+        # 줄 머리에서 같은 줄에 닫힌 코드 스팬은 여는 펜스가 아니다. 백틱 펜스의 info string 에는
+        # 백틱이 올 수 없다(CommonMark).
+        "```코드``` 라고 적는 꼴.\n",
+        "- ```코드``` 라고 적는 꼴.\n",
+        # 번호 목록 안의 펜스. 여는 줄을 놓치면 닫는 줄이 여는 펜스가 되어 뒤를 모두 버렸다.
+        "1. ```python\n   코드\n   ```\n",
+        "2) ~~~\n   코드\n   ~~~\n",
+    ],
+)
+def test_펜스가_아닌_줄과_번호_목록의_펜스는_뒤의_산문을_버리지_않는다(before: str) -> None:
+    markdown = before + '\n"펜스 뒤의 산문 인용은 스무 자를 넘고 잡혀야 한다"\n'
+
+    line = markdown.count("\n")
+
+    assert quotes_in(markdown) == [
+        Quote(line, "펜스 뒤의 산문 인용은 스무 자를 넘고 잡혀야 한다", None)
+    ]
+
+
 def test_굽은_따옴표도_인용이다() -> None:
     assert quotes_in("그가 “굽은 따옴표로 감싼 스무 자 넘는 인용문이다 정말로”라 했다\n") == [
         Quote(1, "굽은 따옴표로 감싼 스무 자 넘는 인용문이다 정말로", None)

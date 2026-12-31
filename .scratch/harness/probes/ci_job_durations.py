@@ -7,10 +7,12 @@
 이 구간을 센다는 것(컨테이너 초기화 스텝도 잡의 스텝이라 든다)은 재지 않은 어림이다. 모집단이 성공한
 실행뿐이라 멈추거나 취소된 실행, 캐시를 놓친 설치가 얼마나 걸리는지는 따로 재지 않는다.
 
-표지: ci 워크플로의 잡 여섯(`JOBS`: python, web, e2e, visual, ticket, verify)이 모두 결론
-`success`와 시작·끝 시각을 가져야 그 실행을 측정으로 센다. 건너뛴 잡도 두 시각을 가져 0분 안팎으로
-섞이기 때문에 결론까지 본다. 표지가 없는 실행이 하나라도 있거나 측정이 하나도 없으면 1로 끝난다.
-`ticket` 잡을 들이기 전의 실행에는 그 잡이 없어 측정이 아니다. 그 실행이 아직 최근 N개에 들면
+표지: ci 워크플로의 잡 일곱(`JOBS`: python, python-tools-widget-admin, web, e2e, visual, ticket,
+verify)이 모두 결론 `success`와 시작·끝 시각을 가져야 그 실행을 측정으로 센다. 건너뛴 잡도 두
+시각을 가져 0분 안팎으로 섞이기 때문에 결론까지 본다. 표지가 없는 실행이 하나라도 있거나 측정이
+하나도 없으면 1로 끝난다.
+`ticket` 잡과 `python-tools-widget-admin` 잡(ADR 0035 이력 2026-12-29)을 들이기 전의 실행에는 그
+잡이 없어 측정이 아니다. 그 실행이 아직 최근 N개에 들면
 브랜치를 주어 그 잡이 든 실행만 받는다(`gh run list --branch`. PR 의 실행은 머리 브랜치로 걸린다.
 2026-10-22 에 PR #350 의 머리 브랜치를 주어 그 PR 의 `pull_request` 실행 둘이 나온 것을 손으로
 봤다). 브랜치를 주면 `--status success` 대신 `completed` 로 받아 결론으로 거른다. 실행 목록 API
@@ -22,7 +24,7 @@
 밖에서는 첫 스텝이 판정해 나머지를 건너뛴 채 몇 초 만에 성공으로 끝난다(ci.yml 의 그 잡 위 주석). 그
 실행은 시험을 돌지 않았으므로 측정이 아니다. 시험 스텝(이름에 표지 문구가 든 스텝)의 결론이
 `success` 인 실행만 그 잡의 측정으로 세고, 그렇지 않은 실행은 "시험 안 돈 실행"으로 따로 센다.
-조건부 잡은 `JOBS` 여섯의 표지에 들지 않아, 시험이 없는 실행이 나머지 잡의 측정을 가리지 않는다.
+조건부 잡은 `JOBS` 일곱의 표지에 들지 않아, 시험이 없는 실행이 나머지 잡의 측정을 가리지 않는다.
 
 dev 로 가는 문서만의 PR 의 실행은 잡이 검사를 돌지 않고 성공하므로(ci.yml 의 `scope` 잡, ADR
 0035 이력 2026-12-25) 통째로 빼고 "좁힌 실행" 으로 센다. 알아보는 표지는 건너뛰는 잡이 남기는
@@ -53,7 +55,7 @@ import sys
 import time
 from datetime import datetime
 
-JOBS = ("python", "web", "e2e", "visual", "ticket", "verify")
+JOBS = ("python", "python-tools-widget-admin", "web", "e2e", "visual", "ticket", "verify")
 # 조건부 잡: 잡 이름 -> 시험을 돌았다는 표지 스텝 이름의 한 토막
 GATED = {"e2e-standalone": "e2e-standalone exec playwright test"}
 # release 워크플로: 잡 이름 -> 판을 냈다는 표지 스텝 이름
@@ -113,7 +115,7 @@ def report(title: str, durations: dict[str, list[float]]) -> None:
             continue
         median = xs[len(xs) // 2]
         spread = f"최소={xs[0]:5.1f} 중앙={median:5.1f} 최대={xs[-1]:5.1f}"
-        print(f"{title}{name:15} n={len(xs):2} {spread}")
+        print(f"{title}{name:26} n={len(xs):2} {spread}")
 
 
 def measure_ci(limit: str, branch: tuple[str, ...]) -> int:
@@ -179,7 +181,7 @@ def measure_ci(limit: str, branch: tuple[str, ...]) -> int:
     measured = len(runs) - len(unmeasured) - narrowed
     print(f"성공한 실행 {len(runs)}개 중 측정 {measured}개, 좁힌 실행 {narrowed}개")
     if unmeasured:
-        print(f"잡 여섯이 모두 성공으로 끝나지 않은 실행: {unmeasured}")
+        print(f"잡 일곱이 모두 성공으로 끝나지 않은 실행: {unmeasured}")
     report("", durations)
     ran = sum(len(ids) for ids in gated_ids.values())
     print(

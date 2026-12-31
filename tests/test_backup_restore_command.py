@@ -12,8 +12,8 @@ import errno
 import io
 import json
 import os
+import shutil
 import signal
-import stat
 import subprocess
 import sys
 import tarfile
@@ -1194,9 +1194,10 @@ async def test_정상_끝_표지_없이_입력만_닫히면_진짜_psql은_커�
 
 
 @contextmanager
-def _undeletable(folder: Path) -> Generator[None]:
-    """플러그인 폴더 안에 지울 수 없는 것을 둔다. 리눅스는 쓰기 권한을 뺀 하위 폴더, 윈도는 열어 둔
-    파일이다. 어림이라 지으며 봤다. 리눅스에서 root로 돌면 권한이 막지 못한다."""
+def _undeletable(folder: Path, monkeypatch: pytest.MonkeyPatch) -> Generator[None]:
+    """플러그인 폴더 안에 지울 수 없는 것을 둔다. 윈도는 열어 둔 파일이다. 그 밖에서는 쓰기 권한을
+    빼도 root(uid 0)인 클라우드 컨테이너에서 지워지므로, 하위 폴더를 지우는 `rmtree`만 실패하게
+    만든다(대기열 80과 같은 길)."""
     if sys.platform == "win32":
         held = folder / "agents" / "held.txt"
         held.write_text("x\n", encoding="utf-8")
@@ -1206,11 +1207,16 @@ def _undeletable(folder: Path) -> Generator[None]:
     locked = folder / "locked"
     locked.mkdir()
     (locked / "file.txt").write_text("x\n", encoding="utf-8")
-    locked.chmod(stat.S_IRUSR | stat.S_IXUSR)
-    try:
+    real_rmtree = shutil.rmtree
+
+    def refusing(path: Path) -> None:
+        if Path(path) == locked:
+            raise PermissionError(13, "Permission denied", str(path))
+        real_rmtree(path)
+
+    with monkeypatch.context() as patched:
+        patched.setattr(backups_module.shutil, "rmtree", refusing)
         yield
-    finally:
-        locked.chmod(stat.S_IRWXU)
 
 
 async def test_폴더_단계가_실패하면_단계를_알리고_치운_뒤_다시_치면_백업한_때의_것만_남는다(
@@ -1219,16 +1225,13 @@ async def test_폴더_단계가_실패하면_단계를_알리고_치운_뒤_다�
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    if sys.platform != "win32" and os.geteuid() == 0:
-        pytest.fail(
-            "root로는 쓰기 권한을 뺀 폴더가 지우기를 막지 못한다. root가 아닌 계정으로 돌린다"
-        )
     name = _make_backup(database, folders, monkeypatch)
     before = folders.tree(folders.plugins)
     (folders.plugins / "agents" / "later.toml").write_text("x\n", encoding="utf-8")
     capsys.readouterr()
-    with _undeletable(folders.plugins):
-        assert main(folders.restore_args(name)) == 1
+    with _undeletable(folders.plugins, monkeypatch):
+        code = main(folders.restore_args(name))
+        assert code == 1, f"지우지 못했는데 복원의 종료 코드가 {code} 이다"
         err = capsys.readouterr().err
         assert "복원에 실패했다: 플러그인 폴더 단계." in err
         assert RETRY in err

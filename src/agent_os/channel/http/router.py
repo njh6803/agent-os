@@ -43,7 +43,7 @@ from agent_os.channel.http.bodies import Decision, StartRun
 from agent_os.channel.http.end_user import end_user_router
 from agent_os.channel.http.runs import Runs, RunStream
 from agent_os.core.ports import Clock, ModelSource, PluginSource, ToolSource, TraceStore
-from agent_os.core.run import resume, run
+from agent_os.core.run import NoLoginCheck, resume, run
 from agent_os.http.auth import operator_of
 from agent_os.http.errors import request_id_of
 from agent_os.http.permissions import REQUIRE_PERMISSION
@@ -119,9 +119,12 @@ def channel_router(
 
 
 def _account_of(request: Request) -> str | None:
-    """요청을 보낸 운영자 계정의 이름(질의). 쿠키로 로그인했으면 짧은 JWT 의 `sub` 이고, 공유
-    토큰으로 온 요청은 없음이다. 이름 규칙에 맞는 값만 온다 — 서명을 검증한 JWT 의 값이고 계정을
-    만들 때 이름 규칙을 지났다(명세 admin-login "이벤트의 두 칸")."""
+    """요청을 보낸 운영자 계정의 이름(질의). 로그인 쿠키의 짧은 JWT 에 든 `sub` 이다. 이름 규칙에
+    맞는 값만 온다 — 서명을 검증한 JWT 의 값이고 계정을 만들 때 이름 규칙을 지났다(명세 admin-login
+    "이벤트의 두 칸").
+
+    운영자 채널에서 없음은 조립의 결함이다. 갈래가 있는 이유는 `operator_of` 의 독스트링에 있다.
+    """
     claims = operator_of(request)
     return None if claims is None else claims.name
 
@@ -152,8 +155,7 @@ def _operator_router(
     async def started(body: StartRun, request: Request, previous_run: RunId | None) -> RunStream:
         """새 실행을 일으키고 첫 이벤트를 받는다. 시작과 이어 가기가 앞 실행 하나만 다르게 준다.
 
-        쿠키로 로그인한 운영자가 보냈으면 그 계정의 이름을 요청한 계정으로 core 에 넘긴다. 공유
-        토큰으로 온 요청은 계정이 없어 칸이 빈다(`_account_of`).
+        쿠키로 로그인한 운영자 계정의 이름을 요청한 계정으로 core 에 넘긴다(`_account_of`).
         """
         events = run(
             body.agent,
@@ -161,6 +163,7 @@ def _operator_router(
             principal,
             previous_run=previous_run,
             requesting_account=_account_of(request),
+            login=NoLoginCheck(),
             timeout_seconds=run_timeout_seconds,
             plugins=plugins,
             default_model=default_model,
@@ -214,6 +217,7 @@ def _operator_router(
             decision.to_core(),
             principal,
             deciding_account=_account_of(request),
+            login=NoLoginCheck(),
             timeout_seconds=run_timeout_seconds,
             plugins=plugins,
             default_model=default_model,

@@ -10,3 +10,7 @@ tools/sync-design-system/artifact-source/foundations/
 # 디자인 시스템 페이지가 tokens.json 으로 지어 카드 문서에 싣는 토큰 CSS 의 바이트 그대로의 사본. 짓기 명령의 그리기
 # 시험이 페이지처럼 싣는다. 모양은 페이지가 정한다(Prettier 는 `:root, [data-theme=…]` 의 선택자를 줄마다 가른다)
 tools/sync-design-system/fixtures/page-tokens.css
+# 디자인 시스템 페이지의 코드가 작은 시험용 디자인 토큰에서 지은 사본 둘의 바이트 그대로. 디자인 토큰 사본의 시험이 같은
+# 바이트를 짓는지 맞댄다. 모양은 페이지가 정한다
+tools/sync-design-system/fixtures/page-small-tokens.css
+tools/sync-design-system/fixtures/page-small-tokens.md

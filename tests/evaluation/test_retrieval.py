@@ -10,9 +10,17 @@ import json
 import unicodedata
 from datetime import UTC, datetime
 
+import pytest
+
 from agent_os.evaluation.content import ExpectedEvidence, ReadingRule
-from agent_os.evaluation.retrieval import EvidenceResult, Piece, check_search, pieces_in
-from agent_os.sdk import RunId, ToolCalled
+from agent_os.evaluation.retrieval import (
+    EvidenceResult,
+    Piece,
+    check_search,
+    pieces_in,
+    search_failed,
+)
+from agent_os.sdk import AppliedRule, ApprovalDenied, Event, Principal, RunId, ToolCalled
 
 READING = ReadingRule(
     tool="search",
@@ -129,3 +137,35 @@ def test_구절은_NFC_로_맞추고_공백을_지운_뒤_견준다() -> None:
 def test_실패한_호출의_결과에서는_찾지_않는다() -> None:
     calls = [_call(_results({"key": "a.docx", "text": "병가"}), ok=False)]
     assert check_search(calls, READING, [_evidence("a.docx", "병가")]).search is None
+
+
+def _denied() -> ApprovalDenied:
+    return ApprovalDenied(run_id=RunId("r1"), ts=NOW, approver=Principal("worker"), reason="")
+
+
+def _search(*, ok: bool, rule: AppliedRule | None = "allow", tool: str = "search") -> ToolCalled:
+    return ToolCalled(run_id=RunId("r1"), ts=NOW, tool=tool, ok=ok, rule=rule)
+
+
+@pytest.mark.parametrize(
+    ("events", "failed"),
+    [
+        ([_search(ok=False)], True),
+        ([_search(ok=False, rule="ask")], True),
+        ([_search(ok=False), _search(ok=True)], False),
+        ([_search(ok=True)], False),
+        ([], False),
+        ([_search(ok=False, tool="get_document")], False),
+        # 서버까지 가지 않은 넷: 상한을 넘었거나 없는 이름, 규칙이 막음, 로그인 요구, 승인을 거부함
+        ([_search(ok=False, rule=None)], False),
+        ([_search(ok=False, rule="deny")], False),
+        ([_search(ok=False, rule="require_login")], False),
+        ([_denied(), _search(ok=False, rule="ask")], False),
+        # 거부는 바로 다음 도구 호출 하나에만 걸린다
+        ([_denied(), _search(ok=False, rule="ask", tool="get_document"), _search(ok=False)], True),
+    ],
+)
+def test_검색이_서버까지_갔다가_실패하고_성공한_검색이_없으면_도구_실패다(
+    events: list[Event], *, failed: bool
+) -> None:
+    assert search_failed(events, READING) is failed

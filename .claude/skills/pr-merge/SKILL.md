@@ -20,7 +20,7 @@ gh pr view [<번호>] --json number,title,url,state,headRefName,baseRefName,merg
 - 연결된 PR이 없으면 중단하고 알린다.
 - `state`가 `MERGED`이면 이미 병합된 PR이다. 병합 뒤 끊겼다가 이 스킬을 다시 읽는 길이므로 2단계와 3단계를 건너뛰고 4단계로 간다. 병합된 PR은 `mergeable`이 `UNKNOWN`이라 아래 재조회를 하지 않는다. `CLOSED`이면 병합 없이 닫힌 PR이라 알리고 중단한다.
 - `mergeable`이나 `mergeStateStatus`가 `UNKNOWN`이면 충돌이 아니라 GitHub가 계산하는 중이다. 몇 초 간격으로 최대 5번 다시 보고, 계속 `UNKNOWN`이면 알리고 중단한다.
-- `CONFLICTING`이거나 차단·뒤처진(`BEHIND`) 상태면 병합하지 않는다. 티켓 PR과 핫픽스는 `pr-feedback`으로 먼저 풀라고 안내한다. 출시 PR과 운영에서 개발로 합치기 PR은 `pr-feedback`으로 보내지 않고 사용자에게 넘긴다. `pr-feedback`은 머리 브랜치에 base를 병합하는데, 그 동작은 dev를 main에 합치거나 main을 dev에 합친다(`merge.md` "운영에서 개발로 합치기" 4). `UNSTABLE`은 차단이 아니다. claude-review의 계정 한도뿐이면 2단계 판정대로 병합할 수 있다.
+- `CONFLICTING`이거나 차단·뒤처진(`BEHIND`) 상태면 병합하지 않는다. 티켓 PR과 핫픽스는 `pr-feedback`으로 먼저 풀라고 안내한다. 출시 PR과 운영에서 개발로 합치기 PR은 `pr-feedback`으로 보내지 않고 사용자에게 넘긴다. `pr-feedback`은 머리 브랜치에 base를 병합하는데, 그 동작은 dev를 main에 합치거나 main을 dev에 합친다(`release.md` "운영에서 개발로 합치기" 4). `UNSTABLE`은 차단이 아니다. claude-review의 계정 한도뿐이면 2단계 판정대로 병합할 수 있다.
 - 병합 방법과 base를 종류로 정한다. 종류별 표의 원천은 `merge.md` "병합 방법"이다.
   - 티켓 PR(머리가 dev, main, `hotfix/*`가 아닌 브랜치. `feature/*`, `chore/*`, `docs/*`와 앱이 만든 이름)은 base가 기준 브랜치(`origin/dev`가 있으면 dev, 없으면 main)이고 `--squash`다.
   - 핫픽스(머리가 `hotfix/*`)는 base가 main이고 `--squash`다.
@@ -48,6 +48,10 @@ gh pr checks <번호>
    ```
 
    티켓 PR과 핫픽스는 현재 브랜치가 이 PR의 머리이므로 `git rev-parse HEAD`가 이 값과 같은지 본다. 다르면 푸시하지 않은 커밋이 병합에서 빠지거나 원격이 앞섰으므로 중단하고 알린다. 출시 PR과 운영에서 개발로 합치기 PR은 머리가 dev나 main이라 로컬 HEAD와 대지 않고 이 값을 그대로 쓴다. 주 체크아웃의 dev가 원격보다 뒤처졌다는 이유로 멈추지 않는다(`merge.md` "병합 방법").
+
+   base가 main인 PR은 2의 명령 앞에서 아래를 한다. 내용은 `.claude/skills/next-session/release.md`에 있으니 Read로 연다. 걸리면 병합하지 않는다.
+   - 출시 PR(머리 dev)이면 "정식 판의 통과 기록"의 확인을 한다.
+   - `v0.1.0`이 나올 때까지: 정식 판이 나는 출시 PR과 main에 `candidate_for` 줄이 없는 동안의 제품 핫픽스는 `.scratch/pilot-release/issues/10-release-0-1-0-after-approval.md`의 승인 기록과 견주어 승인받은 것만 합친다(`gh api repos/njh6803/agent-os/releases/tags/v0.1.0`이 성공하면 하지 않는다. 절차는 `release.md`의 "승인받은 것과 견주기"다).
 2. 병합한다. `<방법>`은 1단계에서 정한 `--squash`나 `--merge`다.
 
    ```bash
@@ -64,8 +68,8 @@ gh pr checks <번호>
 - **머리 브랜치가 티켓 PR이나 핫픽스의 것이면** 원격에 그 브랜치가 남았는지 `merge.md` "워크트리에서 병합할 때" 3으로 본다(자동 삭제를 믿고 확인하지 않는 길을 막는다). 출시 PR과 운영에서 개발로 합치기 PR은 머리가 dev나 main이라 이 정리를 건너뛰고, 그 브랜치를 지우지 않는다.
 - **주 체크아웃이면** Skill 도구로 `tidy-checkouts`를 돈다. 주 체크아웃이 따르는 브랜치를 당기고 병합된 워크트리와 로컬 브랜치를 지운다.
 - **워크트리이면** 다른 체크아웃을 바꾸지 않는다. `주 체크아웃 미갱신` 보고는 `merge.md` "워크트리에서 병합할 때" 4가 정한다.
-- **핫픽스였으면** `merge.md`의 "판 내기를 기다린다"의 기록과 1~2, "운영에서 개발로 합치기", "판 내기를 기다린다"의 3~4까지 해야 끝이다. main에 병합하면 판 내기 워크플로가 돌기 때문이다.
-- **출시 PR이었으면** `merge.md` "출시 PR"의 병합 뒤 1~5(dev가 원격에 남았는지 보기, 판 내기 띄우기, main을 dev에 합치기, 판 내기의 결과 적기, 보고에 `출시: PR <번호>, main <SHA>, 판: <판 번호 또는 결과>`)까지 해야 끝이다. 합치지 않으면 둘째 출시 PR부터 막힌다.
+- **핫픽스였으면** `.claude/skills/next-session/release.md`를 Read로 열어 "판 내기를 기다린다"의 기록과 1~2, "운영에서 개발로 합치기", "판 내기를 기다린다"의 3~4까지 해야 끝이다. main에 병합하면 판 내기 워크플로가 돌기 때문이다.
+- **출시 PR이었으면** `.claude/skills/next-session/release.md` "출시 PR"의 병합 뒤 1~5(dev가 원격에 남았는지 보기, 판 내기 띄우기, main을 dev에 합치기, 판 내기의 결과 적기, 보고에 `출시: PR <번호>, main <SHA>, 판: <판 번호 또는 결과>`)까지 해야 끝이다. 합치지 않으면 둘째 출시 PR부터 막힌다.
 
 ## 5단계: 최종 보고
 

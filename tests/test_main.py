@@ -3856,3 +3856,25 @@ def test_백업을_만드는_중이면_서버는_그_파일을_건드리지_않�
     assert (serve_backups_folder / f"{left}.tar.partial").exists()
     assert not (serve_backups_folder / f"{left}.failed.json").exists()
     assert len(uvicorn_calls) == 1
+
+
+def test_명령줄의_실행과_재개는_로그인_요구를_따지지_않고_지금처럼_부른다(
+    workspace: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """명령줄에서 시작한 실행에는 로그인 요구가 없다(ADR 0060). 시작이 따지면 승인 대상에 닿기 전에
+    실패하고, 재개가 따지면 승인해도 도구를 부르지 못한다."""
+    _write_mcp_plugin(workspace, "fixture")
+    _write_plugin(workspace, "gated", GATED_SRC, GATED_MANIFEST)
+    (workspace / "plugins" / "rules.toml").write_text(
+        'schema_version = "1"\n[common]\nrequire_login = ["fixture:add"]\n', encoding="utf-8"
+    )
+
+    paused = _main(["run", "gated", "hi", "--traces", "t"])
+    (trace_file,) = _trace_files(workspace / "t")
+    capsys.readouterr()
+    code = _main(["resume", trace_file.stem, "--pause-index", "1", "--approve", "--traces", "t"])
+
+    out, _ = capsys.readouterr()
+    assert paused == EXIT_PAUSED, f"시작의 종료 코드 {paused}"
+    assert code == 0, f"재개의 종료 코드 {code}"
+    assert out == "5\n"

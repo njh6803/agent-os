@@ -22,6 +22,7 @@ const TRACE: Trace = {
       previous_run: "3c1e9b07-5d2a-4f6e-8b13-a7d0c4e2f981",
       requesting_account: "ops-lead",
       shortcuts: null,
+      taken_over_principal: null,
     },
     {
       type: "tool_called",
@@ -102,6 +103,32 @@ export const Open: Story = {
     } else {
       await expect(width).toBe(window.innerWidth);
     }
+  },
+};
+
+const ANONYMOUS_PRINCIPAL = "https://shop.example|anon-3f9c2e1a-7b40-4c1e-9d5a-8e2f6a1b0c47";
+
+/** 로그인한 사람이 로그인 전 대화를 넘겨받아 낸 실행. "로그인 전 주체"에 그 주체가 글자 그대로 선다. */
+export const TakenOver: Story = {
+  args: {
+    data: {
+      ...TRACE,
+      events: TRACE.events.map((event) =>
+        event.type === "run_started"
+          ? {
+              ...event,
+              principal: "https://shop.example|user-17",
+              requesting_account: null,
+              taken_over_principal: ANONYMOUS_PRINCIPAL,
+            }
+          : event,
+      ),
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const panel = within(canvasElement).getByRole("complementary", { name: "실행 패널" });
+    await expect(within(panel).getByText("로그인 전 주체")).toBeVisible();
+    await expect(within(panel).getByText(ANONYMOUS_PRINCIPAL)).toBeVisible();
   },
 };
 

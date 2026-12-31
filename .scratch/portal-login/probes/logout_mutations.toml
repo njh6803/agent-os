@@ -1,0 +1,116 @@
+# 티켓 02(로그아웃 주소를 부르면 이 브라우저의 로그인이 끝난다)의 시험이 재는 것을 변이로 본다.
+# 돌리기: PYTHONUTF8=1 uv run python tools/mutate.py .scratch/portal-login/probes/logout_mutations.toml
+
+[runner.vitest]
+command = ["pnpm", "exec", "vitest", "run"]
+cwd = "web"
+judge = "vitest"
+
+# 새로고침 갈래의 시험 하나만 돌린다. 같은 성질을 보는 다른 시험도 같은 글로 빨개져, 전체를 돌리면 이 시험이 빨개졌는지 가를 수 없다.
+[runner.vitest_reload]
+command = ["pnpm", "exec", "vitest", "run", "-t", "같은 주소를 쿠키 없이 다시 부르면"]
+cwd = "web"
+judge = "vitest"
+
+[[mutation]]
+name = "쿠키 없이 다시 부른 창에 로그아웃했다를 보임"
+runner = "vitest_reload"
+tests = ["apps/portal/server/handler.test.ts"]
+expect = "red"
+expect_output = ['"title": "로그아웃했다"']
+
+[[mutation.edit]]
+file = "web/apps/portal/server/handler.ts"
+old = '''    return windowPage(200, "no-login");
+'''
+new = '''    return windowPage(200, "logged-out");
+'''
+
+[[mutation]]
+name = "이름의 꼴을 보지 않음"
+runner = "vitest"
+tests = ["apps/portal/server/handler.test.ts"]
+expect = "red"
+expect_output = ["expected 204 to be 404"]
+
+[[mutation.edit]]
+file = "web/apps/portal/server/paths.ts"
+old = '''  return LOGIN_SERVER_NAME.test(name) ? name : undefined;
+'''
+new = '''  return name;
+'''
+
+[[mutation]]
+name = "64자 이름을 받음"
+runner = "vitest"
+tests = ["apps/portal/server/handler.test.ts"]
+expect = "red"
+expect_output = ["expected 204 to be 404"]
+
+[[mutation.edit]]
+file = "web/apps/portal/server/paths.ts"
+old = '''/^[a-z][a-z0-9-]{1,62}$/u'''
+new = '''/^[a-z][a-z0-9-]{1,63}$/u'''
+
+[[mutation]]
+name = "같은 site 의 다른 출처를 받음"
+runner = "vitest"
+tests = ["apps/portal/server/handler.test.ts"]
+expect = "red"
+expect_output = ["expected 200 to be 403"]
+
+[[mutation.edit]]
+file = "web/apps/portal/server/handler.ts"
+old = '''  return site === "cross-site" || site === "same-site";
+'''
+new = '''  return site === "cross-site";
+'''
+
+[[mutation]]
+name = "창 없는 로그아웃이 요청 출처를 보지 않음"
+runner = "vitest"
+tests = ["apps/portal/server/handler.test.ts"]
+expect = "red"
+expect_output = ["expected 204 to be 403"]
+
+[[mutation.edit]]
+file = "web/apps/portal/server/handler.ts"
+old = '''  serverName: string,
+): PortalResponse {
+  if (!sameOriginAsAgentOs(request)) {
+    return forbiddenOrigin();
+  }
+'''
+new = '''  serverName: string,
+): PortalResponse {
+'''
+
+[[mutation]]
+name = "지문이 달라도 지금 항목의 방식을 따름"
+runner = "vitest"
+tests = ["apps/portal/server/handler.test.ts"]
+expect = "red"
+expect_output = ['"text": "로그인 서버에서 로그아웃 주소를 받지 못했다. 이 창']
+
+[[mutation.edit]]
+file = "web/apps/portal/server/handler.ts"
+old = '''  if (server === undefined || serverMarkOf(server) !== serverMark) {
+'''
+new = '''  if (server === undefined) {
+'''
+
+[[mutation]]
+name = "서명을 보지 않고 지문을 읽음"
+runner = "vitest"
+tests = ["apps/portal/server/handler.test.ts"]
+expect = "red"
+expect_output = ['"title": "로그아웃했다"']
+
+[[mutation.edit]]
+file = "web/apps/portal/server/login-cookies.ts"
+old = '''      const serverMark = verified(stateKey, shape.name, valueOf(cookies, shape.name))?.[4];
+'''
+new = '''      const body = (valueOf(cookies, shape.name) ?? "").split(".")[1] ?? "";
+      const text = Buffer.from(body, "base64url").toString("utf8");
+      const serverMark: unknown = text === "" ? undefined : JSON.parse(text)[4];
+'''

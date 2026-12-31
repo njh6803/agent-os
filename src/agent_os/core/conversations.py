@@ -100,7 +100,7 @@ def _line(end: RunRecord, by_id: Mapping[RunId, RunRecord]) -> ConversationLine:
         agent=end.summary.agent,
         first_request=first.request[:FIRST_REQUEST_LENGTH],
         requesting_account=first.requesting_account,
-        principal=first.summary.principal,
+        principal=end.summary.principal,
         run_count=count,
         last_started_at=end.summary.started_at,
         last_at=end.summary.last_at,

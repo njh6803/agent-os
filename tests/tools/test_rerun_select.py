@@ -12,7 +12,6 @@ import ast
 import json
 import os
 import random
-import stat
 import subprocess
 import sys
 from collections.abc import Callable
@@ -1068,11 +1067,28 @@ def test_출력_자리의_폴더가_없으면_숨은_시험을_가르기_전에_
     assert "의 폴더가 없다" in capsys.readouterr().err
 
 
+def _쓸_수_없다고_답하게_한다(막을_파일: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """그 파일의 쓰기 가능 여부만 아니라고 답한다. 읽기 전용 권한으로는 root(uid 0)인 클라우드
+    컨테이너에서 쓸 수 있다고 답한다(대기열 80과 같은 길)."""
+    real_access = os.access
+
+    def refusing(path: Path, mode: int) -> bool:
+        if Path(path) == 막을_파일 and mode == os.W_OK:
+            return False
+        return real_access(path, mode)
+
+    monkeypatch.setattr(sel.os, "access", refusing)
+
+
 @pytest.mark.parametrize(
     ("kind", "message"), [("폴더", "가 폴더다"), ("읽기 전용", "에 쓸 수 없다")]
 )
 def test_출력_자리가_폴더이거나_쓸_수_없는_파일이면_숨은_시험을_가르기_전에_2로_끝난다(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str], kind: str, message: str
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+    kind: str,
+    message: str,
 ) -> None:
     repo = _한_후보_저장소(tmp_path / "repo")
     branches = _브랜치_표(tmp_path / "branches.json", [_한_후보_행])
@@ -1081,7 +1097,7 @@ def test_출력_자리가_폴더이거나_쓸_수_없는_파일이면_숨은_시
         table.mkdir()
     else:
         table.write_text("옛 표", encoding="utf-8")
-        table.chmod(stat.S_IREAD)
+        _쓸_수_없다고_답하게_한다(table, monkeypatch)
     가르기 = _가르기()
 
     code = sel.main(
@@ -1090,7 +1106,7 @@ def test_출력_자리가_폴더이거나_쓸_수_없는_파일이면_숨은_시
         make_sorter=lambda _r, _o: 가르기,
     )
 
-    assert code == 2
+    assert code == 2, f"출력 자리가 막혔는데 종료 코드가 {code} 이다"
     assert 가르기.calls == []
     assert f"후보 표 {table} {message}" in capsys.readouterr().err
 

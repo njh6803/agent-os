@@ -42,8 +42,9 @@ tests/tools/test_hook_handoff.py 의 `test_두_훅의_문턱과_셈과_표지_�
 `tools/hook_pr_next_session.py` 의 `_GH_PR` 과 같은 방식이다.
 
 침묵하는 자리: 서브에이전트(입력에 `agent_id` 가 온다. 그 기록은 메인 트랜스크립트에 없다), 클라우드
-세션(환경의 `CLAUDE_CODE_REMOTE` 가 `true`. `open-session` 을 쓸 수 없어 인계 지시가 사람 없는
-세션을 경계에서 멈추게 한다. 압축이 받는다).
+세션(환경의 `CLAUDE_CODE_REMOTE` 가 `true`)의 `셀프 리뷰 직전`. 새 클라우드 세션에는 커밋하지
+않은 변경이 넘어간다고 볼 수 없다(ADR 0033 이력 2026-12-29). `커밋 뒤` 와 `PR 연 뒤` 에는
+PC 와 같은 문장을 내고, 클라우드에서 다르게 할 것은 `handoff.md` 가 적는다.
 
 이 세션이 일지에 `인계 못함 <경계>` 줄을 적은 뒤(harness 티켓 `handoff-silent-after-failed-note`,
 대기열 0518)에도 침묵한다. 넘기려다 막힌 세션이 그 줄을 적고(`handoff.md` 4) 일을 잇는데, 전에는
@@ -117,7 +118,9 @@ heredoc 본문과 따옴표로 묶은 글만 일지에 더한 글이다(`_shell_
 - 서브에이전트가 한 커밋. 위의 침묵이다.
 - 병렬 호출의 앞쪽 호출에서 그 호출을 낸 응답이 아직 기록되지 않은 때. 그 앞의 응답을 읽어 조금 작게
   나온다. 다음 경계가 받는다(어림).
-- 클라우드 세션. 인계하지 않는다.
+- 클라우드 세션이 새 세션을 열 수 있는지(안전 검사가 `create_session` 을 막는지, 세션이 세션을
+  여는 깊이가 남았는지). 훅은 계기만 내고 `handoff.md` 가 가른다. 인계하려고 일지를 커밋한 것도
+  `커밋 뒤` 로 세어 문장을 한 번 더 낸다(같은 파일이 그 문장은 새 경계가 아니라고 적는다).
 - 다른 저장소에 한 커밋. `git -C <임시 저장소> commit` 도 경계로 센다(거짓 양성).
 - `gh api graphql` 의 `createPullRequest` 와 변수로 준 엔드포인트(`gh api "$ENDPOINT"`)로 연 PR.
   `repos/<주인>/<이름>/pulls` 를 글자로 보지 못해 놓친다(거짓 음성).
@@ -639,7 +642,7 @@ def handoff_decision(payload: HookPayload, environ: Mapping[str, str]) -> tuple[
     """(문장, 인계 지시인가) 또는 None. 경계일 때만 트랜스크립트를 연다. 백그라운드로 띄운
     커밋은 인계 지시가 아니라 미룸이다(`background_context_for`). 이 세션이 이미 `인계 못함` 을
     적었으면 None 이다(`wrote_failed_note`)."""
-    if "agent_id" in payload or environ.get("CLAUDE_CODE_REMOTE") == "true":
+    if "agent_id" in payload:
         return None
     raw_input = payload.get("tool_input")
     tool_input = raw_input if isinstance(raw_input, dict) else {}
@@ -647,6 +650,8 @@ def handoff_decision(payload: HookPayload, environ: Mapping[str, str]) -> tuple[
     boundary = boundary_of(tool_name, tool_input)
     transcript_path = payload.get("transcript_path")
     if boundary is None or not transcript_path:
+        return None
+    if boundary == "셀프 리뷰 직전" and environ.get("CLAUDE_CODE_REMOTE") == "true":
         return None
     transcript = Path(transcript_path)
     size = session_context(tail_lines(transcript, TAIL_BYTES))

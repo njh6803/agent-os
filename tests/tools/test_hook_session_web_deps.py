@@ -1,9 +1,10 @@
-"""tools/hook_session_web_deps.py — 클라우드 세션이 시작될 때 git 훅과 web 의존성을 깐다.
+"""tools/hook_session_web_deps.py — 클라우드 세션이 시작될 때 커밋 전 검사가 돌 준비를 한다.
 
-web 의존성은 대기열 138, git 훅(pre-commit)은 일지 2026-10-07-10의 회고다. 설치 명령은 인자로
-받아 가짜(파이썬 한 줄)로 성공·실패·시간 초과·실행 실패를 만든다. 진짜 pnpm 과 uv 는 띄우지 않는다.
-CLI 는 실제로 부른다. 로컬 세션이면 아무것도 하지 않고, 클라우드 세션인데 명령을 찾지 못하면
-세션에 알린다. 모두 저장소 밖의 임시 루트를 가리켜 이 저장소를 건드리지 않는다.
+web 의존성은 대기열 138, git 훅(pre-commit)은 일지 2026-10-07-10의 회고, Node·Docker·브라우저는
+harness cloud-session-runs-precommit 이다. 설치 명령은 인자로 받아 가짜(파이썬 한 줄)로
+성공·실패·시간 초과·실행 실패를 만든다. 진짜 pnpm, uv, dockerd 는 띄우지 않는다. CLI 는 실제로
+부른다. 로컬 세션이면 아무것도 하지 않고, 클라우드 세션인데 명령을 찾지 못하면 세션에 알린다.
+모두 저장소 밖의 임시 루트를 가리켜 이 저장소를 건드리지 않는다.
 """
 
 from __future__ import annotations
@@ -17,27 +18,44 @@ from pathlib import Path
 
 import pytest
 from tools.hook_session_web_deps import (
+    BROWSER_LABEL,
+    DOCKER_LABEL,
+    DOCKER_MIRROR,
+    DOCKER_MISSING,
     GIT_HOOKS_LABEL,
     PNPM_MISSING,
+    SHELL_AS_DOWNLOADED,
+    SHELL_SWITCH,
     TIMEOUT_SECONDS,
     UV_MISSING,
     WEB_DEPS_LABEL,
     Failure,
     Step,
+    browser_entry,
+    ensure_browser,
+    ensure_docker,
+    ensure_node,
     failure_output,
     install,
     install_pre_commit,
     manual_command,
+    node_command,
+    node_label,
     plan,
     pre_commit_command,
     pre_commit_root,
     project_root,
+    required_node_major,
     run_steps,
+    shell_path,
+    shell_version,
     should_install,
     step_timeout,
     web_dir,
 )
 from tools.run_hooks import registered_hooks
+
+from tools import hook_session_web_deps as hook_module
 
 ROOT = Path(__file__).resolve().parents[2]
 HOOK = ROOT / "tools" / "hook_session_web_deps.py"
@@ -58,7 +76,8 @@ def test_클라우드에서_시작하거나_이어질_때만_깐다() -> None:
     assert should_install("true", "startup")
     assert should_install("true", "resume")
     assert not should_install("true", "compact")
-    assert not should_install("true", "clear")
+    assert [s for s in ("clear", "fork") if not should_install("true", s)] == []
+    assert not should_install("true", "compact")
     assert not should_install(None, "startup")
     assert not should_install("", "startup")
     assert not should_install("false", "startup")
@@ -320,3 +339,375 @@ def test_CLI_는_pre_commit_설정이_있으면_git_훅도_깔고_uv_가_없으�
     assert pre_commit_command(root) in context
     assert pre_commit_command(root) in output["systemMessage"]
     assert "pnpm 을 PATH 에서 찾지 못했다" in context
+
+
+# --- Node 판 ---------------------------------------------------------------------------------
+
+
+def _package_json(web: Path, text: str) -> None:
+    (web / "package.json").write_text(text, encoding="utf-8")
+
+
+def test_필요한_Node_판은_web_package_json_의_engines_에서_읽는다(tmp_path: Path) -> None:
+    assert required_node_major(str(tmp_path)) is None
+    web = _web(tmp_path)
+    assert required_node_major(str(tmp_path)) is None
+    _package_json(web, '{"engines": {"node": ">=24 <25"}}')
+
+    assert required_node_major(str(tmp_path)) == 24
+
+
+@pytest.mark.parametrize("text", ["{", "[]", '{"engines": {"node": "*"}}', '{"engines": 3}'])
+def test_engines_를_읽지_못하면_Node_단계가_없다(tmp_path: Path, text: str) -> None:
+    _package_json(_web(tmp_path), text)
+
+    assert required_node_major(str(tmp_path)) is None
+
+
+def _node(version: str) -> list[str]:
+    return _python(f"print('v{version}')")
+
+
+def _node_home(tmp_path: Path, major: int) -> Path:
+    home = tmp_path / "opt"
+    (home / f"node{major}" / "bin").mkdir(parents=True)
+    (home / f"node{major}" / "bin" / "node").write_text("", encoding="utf-8")
+    return home
+
+
+def test_판이_맞는_node_면_아무것도_적지_않는다(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("PATH", "/before")
+    env_file = tmp_path / "env"
+
+    reason = ensure_node(_node("24.1.0"), 24, tmp_path / "opt", str(env_file), timeout=30)
+
+    assert reason is None
+    assert not env_file.exists()
+    assert os.environ["PATH"] == "/before"
+
+
+def test_판이_다르면_맞는_node_를_PATH_앞에_두고_세션_env_파일에_적는다(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("PATH", "/before")
+    home = _node_home(tmp_path, 24)
+    env_file = tmp_path / "env"
+    env_file.write_text("export A=1\n", encoding="utf-8")
+    folder = home / "node24" / "bin"
+
+    reason = ensure_node(_node("22.24.0"), 24, home, str(env_file), timeout=30)
+
+    assert reason is None
+    lines = env_file.read_text(encoding="utf-8").splitlines()
+    assert lines[0] == "export A=1"
+    assert shlex.split(lines[1]) == ["export", f"PATH={folder}:$PATH"]
+    assert os.environ["PATH"] == f"{folder}{os.pathsep}/before"
+
+
+@pytest.mark.parametrize(
+    ("home_major", "env_file", "expected"),
+    [(None, "env", "node24"), (24, None, "CLAUDE_ENV_FILE")],
+)
+def test_맞는_node_나_env_파일이_없으면_까닭이다(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    home_major: int | None,
+    env_file: str | None,
+    expected: str,
+) -> None:
+    monkeypatch.setenv("PATH", "/before")
+    home = tmp_path / "opt" if home_major is None else _node_home(tmp_path, home_major)
+    target = None if env_file is None else str(tmp_path / env_file)
+
+    reason = ensure_node(_node("22.24.0"), 24, home, target, timeout=30)
+
+    assert reason is not None
+    assert expected in reason
+    assert os.environ["PATH"] == "/before"
+
+
+def test_node_의_판을_묻지_못하면_까닭이다(tmp_path: Path) -> None:
+    reason = ensure_node(_python("import sys; sys.exit(3)"), 24, tmp_path, None, timeout=30)
+
+    assert reason is not None
+    assert "3" in reason
+
+
+# --- Docker 데몬 -----------------------------------------------------------------------------
+
+
+def _docker(flag: Path) -> list[str]:
+    """`flag` 파일이 있으면 답하는 가짜 `docker`."""
+    return _python(f"import os, sys; sys.exit(0 if os.path.exists({str(flag)!r}) else 1)")
+
+
+def test_데몬이_답하면_dockerd_를_띄우지_않는다(tmp_path: Path) -> None:
+    flag = tmp_path / "up"
+    flag.write_text("", encoding="utf-8")
+    log = tmp_path / "dockerd.log"
+
+    reason = ensure_docker(_docker(flag), [str(tmp_path / "no-dockerd")], log, timeout=30)
+
+    assert reason is None
+    assert not log.exists()
+
+
+def test_데몬이_답하지_않으면_우회_저장소를_걸어_dockerd_를_띄우고_답을_기다린다(
+    tmp_path: Path,
+) -> None:
+    flag = tmp_path / "up"
+    log = tmp_path / "dockerd.log"
+    code = (
+        "import sys; "
+        f"sys.argv[1:] == ['--registry-mirror={DOCKER_MIRROR}'] "
+        f"and open({str(flag)!r}, 'w').close()"
+    )
+
+    reason = ensure_docker(_docker(flag), _python(code), log, timeout=30)
+
+    assert reason is None
+    assert flag.exists()
+
+
+def test_dockerd_가_바로_끝나면_로그_끝을_까닭으로_준다(tmp_path: Path) -> None:
+    log = tmp_path / "dockerd.log"
+    code = "import sys; print('failed to start daemon: pid file found'); sys.exit(1)"
+
+    reason = ensure_docker(_docker(tmp_path / "up"), _python(code), log, timeout=30)
+
+    assert reason is not None
+    assert "종료 코드 1" in reason  # 제한 시간까지 기다리지 않고 끝난 것을 알아본다
+    assert "pid file found" in reason
+
+
+def test_dockerd_가_제한_안에_답하지_않으면_까닭이다(tmp_path: Path) -> None:
+    log = tmp_path / "dockerd.log"
+    dockerd = _python("import time; time.sleep(3)")
+
+    reason = ensure_docker(_docker(tmp_path / "up"), dockerd, log, timeout=0.5)
+
+    assert reason is not None
+    assert "0.5" in reason
+
+
+def test_dockerd_를_띄우지_못하면_까닭이다(tmp_path: Path) -> None:
+    log = tmp_path / "dockerd.log"
+
+    reason = ensure_docker(_docker(tmp_path / "up"), [str(tmp_path / "no-dockerd")], log, 30)
+
+    assert reason is not None
+    assert "no-dockerd" in reason
+
+
+# --- web 시험의 브라우저 ----------------------------------------------------------------------
+
+_REVISION = "1243"
+_VERSION = "153.0.8010.12"
+_NEWER = "159.0.8154.112"
+
+
+def _playwright(web: Path) -> None:
+    core = web / "node_modules" / "playwright-core"
+    core.mkdir(parents=True)
+    (web / "node_modules" / "playwright").mkdir()
+    entries = [
+        {"name": "chromium", "revision": "1", "browserVersion": "1.0"},
+        {"name": "chromium-headless-shell", "revision": _REVISION, "browserVersion": _VERSION},
+    ]
+    (core / "browsers.json").write_text(json.dumps({"browsers": entries}), encoding="utf-8")
+
+
+class _Shell:
+    """이미지의 감싸개를 흉내 낸 가짜. 스위치를 켠 환경이면 원래 판을 말한다."""
+
+    def __init__(self, plain: str, switched: str) -> None:
+        self.plain = plain
+        self.switched = switched
+        self.asked: list[tuple[Path, dict[str, str]]] = []
+
+    def __call__(self, shell: Path, extra: dict[str, str], timeout: float) -> str | None:
+        self.asked.append((shell, extra))
+        on = extra.get(SHELL_SWITCH) == SHELL_AS_DOWNLOADED
+        return f"Google Chrome for Testing {self.switched if on else self.plain}\n"
+
+
+def test_브라우저의_판은_설치된_playwright_에서_읽는다(tmp_path: Path) -> None:
+    web = _web(tmp_path)
+    assert browser_entry(web) is None
+    _playwright(web)
+
+    assert browser_entry(web) == (_REVISION, _VERSION)
+
+
+def _browser_dirs(tmp_path: Path) -> tuple[Path, Path]:
+    web = _web(tmp_path)
+    _playwright(web)
+    return web, tmp_path / "image"
+
+
+def test_이미지의_브라우저_판이_맞으면_스위치를_적지_않는다(tmp_path: Path) -> None:
+    web, image = _browser_dirs(tmp_path)
+    env_file = tmp_path / "env"
+    shell = _Shell(plain=_VERSION, switched=_VERSION)
+
+    reason = ensure_browser(web, image, str(env_file), 30, shell)
+
+    assert reason is None
+    assert shell.asked == [(shell_path(image, _REVISION), {})]
+    assert not env_file.exists()
+
+
+def test_이미지의_판이_다르면_스위치를_켜_원래_판을_쓴다(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv(SHELL_SWITCH, "")
+    web, image = _browser_dirs(tmp_path)
+    env_file = tmp_path / "env"
+    shell = _Shell(plain=_NEWER, switched=_VERSION)
+
+    reason = ensure_browser(web, image, str(env_file), 30, shell)
+
+    assert reason is None
+    assert shlex.split(env_file.read_text(encoding="utf-8")) == [
+        "export",
+        f"{SHELL_SWITCH}={SHELL_AS_DOWNLOADED}",
+    ]
+    assert os.environ[SHELL_SWITCH] == SHELL_AS_DOWNLOADED
+
+
+def test_스위치를_켜도_기대하는_판이_없으면_까닭을_주고_적지_않는다(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Playwright 를 올려 이미지의 판이 뒤처진 때가 그렇다."""
+    monkeypatch.setenv(SHELL_SWITCH, "")
+    web, image = _browser_dirs(tmp_path)
+    env_file = tmp_path / "env"
+    shell = _Shell(plain=_NEWER, switched=_NEWER)
+
+    reason = ensure_browser(web, image, str(env_file), 30, shell)
+
+    assert _VERSION in (reason or "통과했다")
+    assert _NEWER in (reason or "")
+    assert not env_file.exists()
+    assert os.environ[SHELL_SWITCH] == ""
+
+
+def test_env_파일이_없거나_playwright_가_없으면_까닭이다(tmp_path: Path) -> None:
+    web, image = _browser_dirs(tmp_path)
+    shell = _Shell(plain=_NEWER, switched=_VERSION)
+
+    reason = ensure_browser(web, image, None, 30, shell)
+
+    assert reason is not None
+    assert "CLAUDE_ENV_FILE" in reason
+
+    empty = tmp_path / "empty"
+    empty.mkdir()
+    reason = ensure_browser(empty, image, None, 30, shell)
+
+    assert reason is not None
+    assert "browsers.json" in reason
+
+
+def test_셸의_판을_물을_때_덧씌운_환경을_넘긴다(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    shell = tmp_path / "chrome-headless-shell"
+    assert shell_version(shell, {}, 30) is None
+    shell.write_text("", encoding="utf-8")
+    seen: list[str] = []
+
+    def run(
+        argv: list[str], *, env: dict[str, str], **_: object
+    ) -> subprocess.CompletedProcess[bytes]:
+        seen.append(env.get(SHELL_SWITCH, ""))
+        return subprocess.CompletedProcess(argv, 0, b"Google Chrome for Testing 1.0\n")
+
+    monkeypatch.setattr(subprocess, "run", run)
+
+    assert shell_version(shell, {SHELL_SWITCH: "playwright"}, 30) is not None
+    assert seen == ["playwright"]
+
+
+def test_찾을_프로그램이_없는_준비는_which_를_부르지_않는다() -> None:
+    called: list[str] = []
+    step = Step("무엇", None, "", lambda program, timeout: f"[{program}]", "명령")
+
+    failures = run_steps([step], lambda name: called.append(name), lambda: 0.0)
+
+    assert called == []
+    assert failures == [Failure("무엇", "[]", "명령")]
+
+
+def test_손으로_칠_줄은_커밋과_한_호출에서_치게_준다() -> None:
+    """셸의 환경 변수는 Bash 호출 사이에 남지 않는다."""
+    assert node_command(24).split(" && ")[1:] == ["<커밋이나 검증 명령>"]
+
+
+def test_손으로_칠_명령이_없는_준비는_까닭만_알린다() -> None:
+    output = failure_output([Failure("브라우저", "이미지에 그 판이 없다", "")])
+
+    context = output["hookSpecificOutput"]["additionalContext"]
+    assert "- 브라우저: 까닭:\n이미지에 그 판이 없다" in context
+    assert "``" not in context
+    assert "``" not in output["systemMessage"]
+    assert "직접 친다" not in output["systemMessage"]
+
+
+# --- 단계의 차례 ------------------------------------------------------------------------------
+
+
+def test_계획은_git_훅_Node_Docker_web_의존성_브라우저_차례다(tmp_path: Path) -> None:
+    """Node 는 pnpm 앞에, 브라우저는 playwright 가 깔린 뒤에 온다."""
+    web = _web(tmp_path)
+    _루트(tmp_path)
+    _package_json(
+        web, '{"engines": {"node": ">=24 <25"}, "devDependencies": {"playwright": "^1.63.0"}}'
+    )
+    (tmp_path / "compose.test.yaml").write_text("services: {}\n", encoding="utf-8")
+
+    steps = plan(str(tmp_path))
+
+    assert [(step.what, step.program) for step in steps] == [
+        (GIT_HOOKS_LABEL, "uv"),
+        (node_label(24), "node"),
+        (DOCKER_LABEL, "docker"),
+        (WEB_DEPS_LABEL, "pnpm"),
+        (BROWSER_LABEL, None),
+    ]
+
+
+def test_계획의_브라우저_단계는_PLAYWRIGHT_BROWSERS_PATH_의_자리를_본다(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    web = _web(tmp_path)
+    _playwright(web)
+    _package_json(web, '{"devDependencies": {"playwright": "^1.63.0"}}')
+    image = tmp_path / "image"
+    monkeypatch.setenv("PLAYWRIGHT_BROWSERS_PATH", str(image))
+    asked: list[Path] = []
+
+    def version_of(shell: Path, extra: dict[str, str], timeout: float) -> str | None:
+        asked.append(shell)
+        return f"Google Chrome for Testing {_VERSION}"
+
+    monkeypatch.setattr(hook_module, "shell_version", version_of)
+    step = plan(str(tmp_path))[-1]
+
+    reason = step.run("", 30)
+
+    assert [str(shell) for shell in asked] == [str(shell_path(image, _REVISION))]
+    assert reason is None
+    assert step.command == ""
+
+
+def test_CLI_는_compose_파일이_있으면_docker_를_찾고_없으면_알린다(tmp_path: Path) -> None:
+    (tmp_path / "compose.test.yaml").write_text("services: {}\n", encoding="utf-8")
+
+    process = _cli(tmp_path, remote="true")
+
+    assert process.returncode == 0, process.stderr
+    context = json.loads(process.stdout)["hookSpecificOutput"]["additionalContext"]
+    assert DOCKER_MISSING in context

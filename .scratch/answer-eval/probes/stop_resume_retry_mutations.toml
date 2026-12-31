@@ -1,0 +1,304 @@
+# 티켓 answer-eval 08의 시험이 결함을 잡는지 보는 변이 표. 시험을 구현 앞에 썼지만 돌려 빨강을 본 적이
+# 없어 시험이 지키는 가드를 겨눈다. 도는 법(테스트 컨테이너가 떠 있어야 한다):
+#   PYTHONUTF8=1 uv run python tools/mutate.py .scratch/answer-eval/probes/stop_resume_retry_mutations.toml
+
+[[mutation]]
+name = "서버 안에서 잠금을 겹쳐 건다"
+tests = ["tests/test_evaluation_controls_http.py", "-k", "worker가_없으면"]
+expect = "red"
+expect_output = ['"message":"이미 중지하는 중이다"']
+
+[[mutation.edit]]
+file = "src/agent_os/evaluation/run_admin.py"
+old = '''async with self._hold_gate:'''
+new = '''if True:'''
+
+[[mutation]]
+name = "서버가 쥔 잠금을 worker로 읽는다"
+tests = ["tests/test_evaluation_controls_http.py", "-k", "쥔_채_적고"]
+expect = "red"
+expect_output = ["At index 0 diff: (True, True) != (True, False)"]
+
+[[mutation.edit]]
+file = "src/agent_os/evaluation/run_admin.py"
+old = '''return False if self._holding else self._worker_lock.worker_running()'''
+new = '''return self._worker_lock.worker_running()'''
+
+[[mutation]]
+name = "잠금을 걸자마자 놓는다"
+tests = ["tests/test_evaluation_controls_http.py", "-k", "쥔_채_적고"]
+expect = "red"
+expect_output = ["At index 0 diff: (False, True) != (True, False)"]
+
+[[mutation.edit]]
+file = "src/agent_os/evaluation/run_admin.py"
+old = '''            self._holding = hold is not None
+'''
+new = '''            self._holding = hold is not None
+            if hold is not None:
+                hold.release()
+                hold, self._holding = None, False
+                yield True
+                return
+'''
+
+[[mutation]]
+name = "조건부 갱신이 진 것을 흘린다"
+tests = ["tests/test_evaluation_controls_http.py", "-k", "먼저_바꾸면"]
+expect = "red"
+expect_output = ['"interruption":"stopped","ahead":0']
+
+[[mutation.edit]]
+file = "src/agent_os/evaluation/run_admin.py"
+old = '''    if not await work.replace_evaluation(after, expected=before.state):
+'''
+new = '''    if not await work.replace_evaluation(after, expected=before.state) and False:
+'''
+
+[[mutation]]
+name = "worker가 없어도 중지하는 중에 둔다"
+tests = ["tests/test_evaluation_controls_http.py", "-k", "worker가_없으면"]
+expect = "red"
+expect_output = ['"message":"이미 중지하는 중이다"']
+
+[[mutation.edit]]
+file = "src/agent_os/evaluation/run_admin.py"
+old = '''    if record.state == "queued" or worker_absent:'''
+new = '''    if record.state == "queued":'''
+
+[[mutation]]
+name = "끝나지 않은 평가에도 다시 돌릴 수를 센다"
+tests = ["tests/test_evaluation_controls_http.py", "-k", "답이_없는_자리"]
+expect = "red"
+expect_output = ["At index 1 diff: 2 != 0"]
+
+[[mutation.edit]]
+file = "src/agent_os/evaluation/run_admin.py"
+old = '''finished = one.state == "finished"'''
+new = '''finished = bool(one.state)'''
+
+[[mutation]]
+name = "이어 돌리기가 쓸 것을 보지 않는다"
+tests = ["tests/test_evaluation_controls_http.py", "-k", "꺼_둔_것으로는"]
+expect = "red"
+expect_output = ['"state":"queued","interruption":null']
+
+[[mutation.edit]]
+file = "src/agent_os/evaluation/run_admin.py"
+old = '''            self._check_usable(
+                record,
+                to_run=[slot.key for slot in left if slot.judge_only is None],
+                to_judge=[slot.key for slot in left if slot.item.criterion is not None],
+            )
+'''
+new = '''            pass
+'''
+
+[[mutation]]
+name = "끊긴 시도의 자리도 남은 것으로 본다"
+tests = ["tests/test_evaluation_controls_http.py", "-k", "끊긴_시도만"]
+expect = "red"
+expect_output = ['"message":"꺼진 플러그인이다: agent assistant"']
+
+[[mutation.edit]]
+file = "src/agent_os/evaluation/run_admin.py"
+old = '''                if slot.key not in cut_off
+'''
+new = ''''''
+
+[[mutation]]
+name = "중단되지 않은 평가도 이어 돌린다"
+tests = ["tests/test_evaluation_controls_http.py", "-k", "상태가_맞지_않으면"]
+expect = "red"
+expect_output = ['"state":"queued","interruption":null']
+
+[[mutation.edit]]
+file = "src/agent_os/evaluation/run_admin.py"
+old = '''if record.state != "interrupted":'''
+new = '''if False:'''
+
+[[mutation]]
+name = "끝나지 않은 평가도 다시 돌린다"
+tests = ["tests/test_evaluation_controls_http.py", "-k", "상태가_맞지_않으면"]
+expect = "red"
+expect_output = ["+ 다시 돌릴 실패한 항목이나 다시 받을 판정이 없다"]
+
+[[mutation.edit]]
+file = "src/agent_os/evaluation/run_admin.py"
+old = '''if record.state != "finished":'''
+new = '''if False:'''
+
+[[mutation]]
+name = "끝난 평가도 중지한다"
+tests = ["tests/test_evaluation_controls_http.py", "-k", "상태가_맞지_않으면"]
+expect = "red"
+expect_output = ['"interruption":"stopped","ahead":null']
+
+[[mutation.edit]]
+file = "src/agent_os/evaluation/run_admin.py"
+old = '''if record.state in ("finished", "interrupted"):'''
+new = '''if record.state == "interrupted":'''
+
+[[mutation]]
+name = "이미 중지하는 중인 평가를 다시 받는다"
+tests = ["tests/test_evaluation_controls_http.py", "-k", "남은_자리만_돈다"]
+expect = "red"
+expect_output = ["Right contains one more item: '이미 중지하는 중이다'"]
+
+[[mutation.edit]]
+file = "src/agent_os/evaluation/run_admin.py"
+old = '''if record.state == "stopping":'''
+new = '''if False:'''
+
+[[mutation]]
+name = "도는 평가가 아니어도 남은 때를 어림한다"
+tests = ["tests/test_evaluation_controls_http.py", "-k", "남은_때는"]
+expect = "red"
+expect_output = ["assert 0 is None"]
+
+[[mutation.edit]]
+file = "src/agent_os/evaluation/run_admin.py"
+old = '''if record.state == "running"'''
+new = '''if record.state'''
+
+[[mutation]]
+name = "다시 돌린 수가 첫 시도도 센다"
+tests = ["tests/test_evaluation_controls_http.py", "-k", "답이_없는_자리"]
+expect = "red"
+expect_output = ["At index 1 diff: 3 != 0"]
+
+[[mutation.edit]]
+file = "src/agent_os/evaluation/summary.py"
+old = '''each.attempt > 1 and each.ended_at'''
+new = '''each.attempt >= 1 and each.ended_at'''
+
+[[mutation]]
+name = "다시 돌리기가 쓸 것을 보지 않는다"
+tests = ["tests/test_evaluation_controls_http.py", "-k", "꺼_둔_것으로는"]
+expect = "red"
+expect_output = ['"finished_count":1,"failed_count":1']
+
+[[mutation.edit]]
+file = "src/agent_os/evaluation/run_admin.py"
+old = '''self._check_usable(record, to_run=reruns, to_judge=[*unjudged, *judged])'''
+new = '''pass'''
+
+[[mutation]]
+name = "다시 돌리기가 바퀴를 늘리지 않는다"
+tests = ["tests/test_evaluation_controls_http.py", "-k", "답이_없는_자리"]
+expect = "red"
+expect_output = ["ValueError: not enough values to unpack (expected 1, got 0)"]
+
+[[mutation.edit]]
+file = "src/agent_os/evaluation/run_admin.py"
+old = '''pass_number = (record.pass_number or _FIRST_PASS) + 1'''
+new = '''pass_number = record.pass_number or _FIRST_PASS'''
+
+[[mutation]]
+name = "이어 돌리기가 바퀴를 늘린다"
+tests = ["tests/test_evaluation_controls_http.py", "-k", "남은_자리만_돈다"]
+expect = "red"
+expect_output = ["At index 1 diff: 2 != 1"]
+
+[[mutation.edit]]
+file = "src/agent_os/evaluation/run_admin.py"
+old = '''            pass_number = record.pass_number or _FIRST_PASS
+            return await _changed'''
+new = '''            pass_number = (record.pass_number or _FIRST_PASS) + 1
+            return await _changed'''
+
+[[mutation]]
+name = "다시 줄에 선 평가가 옛 차례를 지킨다"
+tests = ["tests/test_evaluation_controls_http.py", "-k", "줄의_끝에_선다"]
+expect = "red"
+expect_output = ["At index 2 diff: 0 != 1"]
+
+[[mutation.edit]]
+file = "src/agent_os/evaluation/run_admin.py"
+old = '''queued_at=self._clock.now(),'''
+new = '''queued_at=record.queued_at,'''
+
+[[mutation]]
+name = "도구 실패인 자리를 다시 돌리지 않는다"
+tests = ["tests/test_evaluation_controls_http.py", "-k", "답이_없는_자리"]
+expect = "red"
+expect_output = ["At index 0 diff: 1 != 2"]
+
+[[mutation.edit]]
+file = "src/agent_os/evaluation/slots.py"
+old = '''return not result.answered or bool(result.tool_failure)'''
+new = '''return not result.answered'''
+
+[[mutation]]
+name = "도구 실패인지가 빈 자리를 다시 돌린다"
+tests = ["tests/test_evaluation_controls_http.py", "-k", "빈_옛_자리"]
+expect = "red"
+expect_output = ["At index 0 diff: 1 != 0"]
+
+[[mutation.edit]]
+file = "src/agent_os/evaluation/slots.py"
+old = '''return not result.answered or bool(result.tool_failure)'''
+new = '''return not result.answered or result.tool_failure is not False'''
+
+[[mutation]]
+name = "이어 돌리기가 평가의 줄을 잠그지 않는다"
+tests = ["tests/test_evaluation_controls_http.py", "-k", "지우"]
+expect = "red"
+expect_output = ['"message":"그사이 평가의 상태가 바뀌었다']
+
+[[mutation.edit]]
+file = "src/agent_os/evaluation/run_admin.py"
+old = '''            record = await locked_evaluation(work, evaluation_id)
+            if record.state != "interrupted":'''
+new = '''            record = await work.find_evaluation(evaluation_id)
+            if record.state != "interrupted":'''
+
+[[mutation]]
+name = "다시 돌리기가 평가의 줄을 잠그지 않는다"
+tests = ["tests/test_evaluation_controls_http.py", "-k", "지우"]
+expect = "red"
+expect_output = ['"message":"그사이 평가의 상태가 바뀌었다']
+
+[[mutation.edit]]
+file = "src/agent_os/evaluation/run_admin.py"
+old = '''            record = await locked_evaluation(work, evaluation_id)
+            if record.state != "finished":'''
+new = '''            record = await work.find_evaluation(evaluation_id)
+            if record.state != "finished":'''
+
+[[mutation]]
+name = "중지가 평가의 줄을 잠그지 않는다"
+tests = ["tests/test_evaluation_controls_http.py", "-k", "읽는_사이에"]
+expect = "red"
+expect_output = ["At index 1 diff: 1 != 2"]
+
+[[mutation.edit]]
+file = "src/agent_os/evaluation/run_admin.py"
+old = '''            record = await locked_evaluation(work, evaluation_id)
+            return await _changed(work, record, _stopped(record, worker_absent=absent))'''
+new = '''            record = await work.find_evaluation(evaluation_id)
+            return await _changed(work, record, _stopped(record, worker_absent=absent))'''
+
+[[mutation]]
+name = "worker가 집는 평가의 줄을 잠그지 않는다"
+tests = ["tests/test_evaluation_controls_http.py", "-k", "집는_사이에"]
+expect = "red"
+expect_output = ["At index 1 diff: None != 'editor.two'"]
+
+[[mutation.edit]]
+file = "src/agent_os/worker/runner.py"
+old = '''                if await work.lock_evaluation(first.id) != first:
+                    continue
+'''
+new = ''
+
+[[mutation]]
+name = "끝난 시도 둘부터 남은 때를 어림한다"
+tests = ["tests/test_evaluation_controls_http.py", "-k", "남은_때는"]
+expect = "red"
+expect_output = ["At index 0 diff: 180 != None"]
+
+[[mutation.edit]]
+file = "src/agent_os/evaluation/summary.py"
+old = '''_ESTIMATE_AFTER = 3'''
+new = '''_ESTIMATE_AFTER = 2'''

@@ -4,4 +4,6 @@
 !uv.lock
 !widget-admin/pyproject.toml
 !widget-admin/src
+# 끝 이미지에 넣는 라이선스 글. 경로를 하나씩 연다.
+!LICENSE
 **/__pycache__

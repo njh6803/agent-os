@@ -27,7 +27,7 @@ from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
 from tests.channel.http.test_router import FakePlugins, FakeTrace, ScopedTools
 from tests.fake_backups import BACKUP_INPUTS, UnusedBackups
 from tests.fake_database import FakeDatabase
-from tests.fake_evaluations import UnusedEvaluations, UnusedWorkerLock
+from tests.fake_evaluations import UnusedEvaluations, UnusedEvaluationTraces, UnusedWorkerLock
 from tests.fake_models import DEFAULT_MODEL, FakeModels
 from tests.fake_schedules import FakeSchedules
 from tools.database_for_tests import ScopedDatabase
@@ -118,6 +118,7 @@ async def _serving(accounts: AccountStore, trace: FakeTrace) -> AsyncGenerator[A
         schedules=FakeSchedules(),
         evaluations=UnusedEvaluations(),
         worker_lock=UnusedWorkerLock(),
+        evaluation_traces=UnusedEvaluationTraces(),
         sleep=anyio.sleep,
     )
     transport = ASGITransport(app=app)
@@ -364,6 +365,26 @@ _GATED: list[tuple[str, str, str, Mapping[str, Json] | None]] = [
     ("list_evaluations", "GET", "/evaluations", None),
     ("read_evaluation", "GET", f"/evaluations/{_EVALUATION_ID}", None),
     ("list_evaluation_items", "GET", f"/evaluations/{_EVALUATION_ID}/items", None),
+    ("read_evaluation_run", "GET", f"/evaluations/{_EVALUATION_ID}/runs/r1", None),
+    ("stop_evaluation", "POST", f"/evaluations/{_EVALUATION_ID}/stop", None),
+    ("resume_evaluation", "POST", f"/evaluations/{_EVALUATION_ID}/resume", None),
+    ("retry_evaluation", "POST", f"/evaluations/{_EVALUATION_ID}/retry", None),
+    ("delete_evaluation", "DELETE", f"/evaluations/{_EVALUATION_ID}", None),
+    ("read_evaluation_agent", "GET", "/evaluation-agents/echo", None),
+    ("list_evaluation_answers", "GET", f"/evaluations/{_EVALUATION_ID}/answers", None),
+    ("read_evaluation_answer", "GET", f"/evaluations/{_EVALUATION_ID}/answers/r1", None),
+    (
+        "set_evaluation_verdict",
+        "PUT",
+        f"/evaluations/{_EVALUATION_ID}/answers/r1/verdict",
+        {"correct": True},
+    ),
+    (
+        "delete_evaluation_verdict",
+        "DELETE",
+        f"/evaluations/{_EVALUATION_ID}/answers/r1/verdict",
+        None,
+    ),
 ]
 _NOTHING: Mapping[Tier, frozenset[Permission]] = {
     "system_admin": frozenset(Permission),

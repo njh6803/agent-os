@@ -1,6 +1,6 @@
 # git-commit-graph-merge-crash: **병합 커밋을 만드는 `git commit`이 훅을 모두 통과한 뒤 git 2.32의 `BUG: commit-reach.c:83: bad generation skip`으로 죽어 커밋이 만들어지지 않았다**(같은 부모의 `git merge-base --independent`와 `git commit-graph verify`는 죽지 않아 원인을 가리지 못했다)
 
-**상태:** 열림
+**상태:** 만료 2026-12-31 (ADR 0036)
 **어디로:** `CLAUDE.md` 환경 함정에 한 줄: 병합 커밋이 `commit-reach.c` BUG로 죽으면 훅은 이미 통과한 것이니 스테이지된 트리를 `git write-tree`, `git commit-tree -p <HEAD> -p <MERGE_HEAD>`, `git merge --quit`, `git reset --soft`로 커밋한다. 같은 실수가 쌓이면 훅이 그 문구를 보고 순서를 알리는 길도 본다
 **승인:** 자체 승인 2026-12-16, 1회차, 일지 2026-12-15-2215-test-page-operator-door.md
 

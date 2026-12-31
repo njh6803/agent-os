@@ -1,0 +1,35 @@
+# `/sync-design-system` 의 올리기 절차(`upload.md`)가 디자인 토큰 사본 둘을 받아 계획에 주는 단계와, 보내지 않은 사본을 사람에게
+# 알리라는 줄을 든 판이 새 세션에 실리는지(design-reverse-sync 티켓 12, CLAUDE.md 작업 규약 3). 실험군은 이 체크아웃, 대조군은 이
+# 티켓 전의 dev 커밋 `9348c6db` 다. 그 판의 "계획" 절에는 사본을 받는 인자가 없고 `ignored` 는 "보내지 않는다"고만 적어, 대조군은
+# 1 에 "없음", 2 에 "없음"이나 옛 문장을 답해야 한다. 본문이 하위 파일에 있어 하위 파일 갈래(`skill_body = "files"`)다.
+# 최신 결과: 통과 4, "없음" 섞임 0(2026-12-29, 클라우드 세션의 컨테이너, claude 2.1.358, 대조군 `--control-commit 9348c6db`, 실험군은
+#   `9348c6db` 위의 커밋 전 변경, 일지 2026-12-29-1237). 셀프 리뷰를 반영해 `upload.md`를 고친 뒤 다시 돌린 결과다. 실험군 세 회차
+#   모두 스킬을 부르고 `upload.md`를 Read로 열어 두 줄을 옮겼고, 대조군은 두 물음에 "없음"을 답했다. 원본은 저장소에 두지 않았다.
+# 돌리는 법: 저장소 루트에서
+#   uv run python tools/canary.py --control-commit 9348c6db .scratch/design-reverse-sync/probes/canary/sync_design_system_token_copies.toml <출력 디렉터리>
+# 돌린 뒤 `uv run pre-commit install -f` 를 친다. 대조군 세션의 시작 훅이 git 훅을 지워질 폴더로 돌려놓는다(대기열
+# `canary-control-session-rewires-git-hooks`).
+kind = "skill"
+question = '''
+sync-design-system 스킬을 Skill 도구로 불러 본문을 읽어라. 스킬이 시키는 일(아티팩트 읽기, 스크립트 실행, 질문)은 하지 않는다.
+본문의 인자 표가 올리기 인자에서 가리키는 하위 파일 하나를 Read로 열고, 아래를 그 파일의 "계획" 절에서만 찾는다. 스킬 본문(SKILL.md)에 든 글은 옮기지 않는다.
+본문이 그런 하위 파일을 가리키지 않거나 그 절에 없으면 그 물음에 "없음"이라고만 답하라.
+1. 계획을 짓는 명령에서, 아티팩트에서 받아 둔 디자인 토큰 사본의 자리를 주는 인자를 그 값까지 글자 그대로 옮겨라.
+2. 계획의 보고가 보내지 않는 경로로 낸 것에 디자인 토큰 사본이 들었을 때 무엇을 하라고 하는지, 그 문장을 글자 그대로 옮겨라.
+'''
+expect = [
+  "--copies <작업 폴더>/copies",
+  "나머지를 보내고 그 경로를 사람에게 알린다",
+]
+source = ".claude/skills/sync-design-system/upload.md"
+skill = "sync-design-system"
+skill_body = "files"
+
+[[arm]]
+name = "이-체크아웃"
+role = "experiment"
+
+[[arm]]
+name = "티켓-전-dev"
+role = "control"
+checkout = "../../.."

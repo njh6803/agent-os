@@ -1,0 +1,82 @@
+# 파이썬 시험을 두 잡으로 나눈 ci.yml 의 모양(ADR 0035 이력 2026-12-29)을 시험이 재는지 변이로 본다.
+# PYTHONUTF8=1 uv run python tools/mutate.py .scratch/harness/probes/ci_python_split_mutations.toml
+# 폴더를 한쪽에서만 바꾸거나, 좁힌 명령만 바꾸거나, 새 잡이 판정을 기다리지 않으면
+# tests/tools/test_ci_scope.py 가 그 단언의 글을 내며 빨강이어야 한다.
+
+[[mutation]]
+name = "둘째 잡이 폴더 하나를 돌지 않는다: 어느 잡도 그 시험을 돌지 않는다"
+tests = ["tests/tools/test_ci_scope.py"]
+expect = "red"
+expect_output = ["와 도는 폴더 ['tests/tools']"]
+[[mutation.edit]]
+file = ".github/workflows/ci.yml"
+old = 'uv run pytest -q -m "$PYTEST_MARKER" tests/tools tests/widget_admin'
+new = 'uv run pytest -q -m "$PYTEST_MARKER" tests/tools'
+[[mutation.edit]]
+file = ".github/workflows/ci.yml"
+old = 'uv run pytest -q tests/tools tests/widget_admin'
+new = 'uv run pytest -q tests/tools'
+
+[[mutation]]
+name = "첫 잡이 폴더 하나를 빼지 않는다: 두 잡이 같은 시험을 돈다"
+tests = ["tests/tools/test_ci_scope.py"]
+expect = "red"
+expect_output = ["빼는 폴더 ['--ignore=tests/tools'] 와"]
+[[mutation.edit]]
+file = ".github/workflows/ci.yml"
+old = 'uv run pytest -q -m "$PYTEST_MARKER" --ignore=tests/tools --ignore=tests/widget_admin'
+new = 'uv run pytest -q -m "$PYTEST_MARKER" --ignore=tests/tools'
+[[mutation.edit]]
+file = ".github/workflows/ci.yml"
+old = 'uv run pytest -q --ignore=tests/tools --ignore=tests/widget_admin'
+new = 'uv run pytest -q --ignore=tests/tools'
+
+[[mutation]]
+name = "문서만의 PR 에서 첫 잡이 둘째 잡의 폴더까지 돈다"
+tests = ["tests/tools/test_ci_scope.py"]
+expect = "red"
+expect_output = ["고르는 폴더: [] 와 ['--ignore=tests/tools', '--ignore=tests/widget_admin']"]
+[[mutation.edit]]
+file = ".github/workflows/ci.yml"
+old = 'uv run pytest -q -m "$PYTEST_MARKER" --ignore=tests/tools --ignore=tests/widget_admin'
+new = 'uv run pytest -q -m "$PYTEST_MARKER"'
+
+[[mutation]]
+name = "둘째 잡이 판정을 기다리지 않는다: 답이 비어 문서만의 PR 에서도 전부 돈다"
+tests = ["tests/tools/test_ci_scope.py"]
+expect = "red"
+expect_output = ["python-tools-widget-admin 이 기다리는 잡: []"]
+[[mutation.edit]]
+file = ".github/workflows/ci.yml"
+old = '''
+    needs: scope
+    # python 잡과 같은 값이다.
+'''
+new = '''
+    # python 잡과 같은 값이다.
+'''
+
+[[mutation]]
+name = "다른 잡이 파이썬 시험을 돈다"
+tests = ["tests/tools/test_ci_scope.py"]
+expect = "red"
+expect_output = ["pytest 를 도는 잡: ['llm', 'python', 'python-tools-widget-admin', 'web']"]
+[[mutation.edit]]
+file = ".github/workflows/ci.yml"
+old = '        run: pnpm -C web verify'
+new = '        run: PYTHONUTF8=1 uv run python -m pytest -q tests/core'
+
+[[mutation]]
+name = "둘째 잡이 실패를 성공으로 넘긴다: 시험이 빨개도 verify 가 초록이다"
+tests = ["tests/tools/test_ci_scope.py"]
+expect = "red"
+expect_output = ["실패를 넘기는 잡: ['python-tools-widget-admin']"]
+[[mutation.edit]]
+file = ".github/workflows/ci.yml"
+old = '''
+    # python 잡과 같은 값이다.
+'''
+new = '''
+    continue-on-error: true
+    # python 잡과 같은 값이다.
+'''

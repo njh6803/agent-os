@@ -17,11 +17,17 @@ judge = "tsc"
 name = "다른 주체보다 끝나지 않음을 먼저 본다"
 tests = ["tests/core/test_run.py", "-k", "끝나지_않은_것보다_먼저다"]
 expect = "red"
+expect_output = ["ports.NotContinuable: 앞 실행"]
 
 [[mutation.edit]]
 file = "src/agent_os/core/continuation.py"
 old = '''
-    if link.started.principal != principal:
+    older = Owner.of(link.started)
+    if older.principal == principal:
+        owner = Owner(principal=principal, taken_over=older.taken_over)
+    elif older.principal == takeover and older.taken_over is None:
+        owner = Owner(principal=principal, taken_over=takeover)
+    else:
         raise DifferentPrincipal(
             f"앞 실행 {previous} 은 요청한 주체의 실행이 아니라 이어 갈 수 없다"
         )
@@ -35,7 +41,12 @@ new = '''
         raise NotContinuable(
             f"앞 실행 {previous} 은 끝나지 않아 이어 갈 수 없다: 상태 {run_status(link.last)}"
         )
-    if link.started.principal != principal:
+    older = Owner.of(link.started)
+    if older.principal == principal:
+        owner = Owner(principal=principal, taken_over=older.taken_over)
+    elif older.principal == takeover and older.taken_over is None:
+        owner = Owner(principal=principal, taken_over=takeover)
+    else:
         raise DifferentPrincipal(
             f"앞 실행 {previous} 은 요청한 주체의 실행이 아니라 이어 갈 수 없다"
         )
@@ -109,6 +120,7 @@ new = '''
 name = "준비를 고리보다 먼저 한다"
 tests = ["tests/core/test_run.py", "-k", "꺼진_에이전트로_이어_가도_고리가_먼저이고"]
 expect = "red"
+expect_output = ["assert <class 'agent_os.core.ports.Disabled'> is PluginError"]
 
 [[mutation.edit]]
 file = "src/agent_os/core/run.py"
@@ -116,22 +128,26 @@ old = '''
     continued = (
         None
         if previous_run is None
-        else await anyio.to_thread.run_sync(gather_continued, trace, previous_run, agent, principal)
+        else await anyio.to_thread.run_sync(
+            gather_continued, trace, previous_run, agent, principal, _takeover_of(login)
+        )
     )
     if visible_agents is not None and agent not in visible_agents:
         raise Absent(_no_agent(agent))
     manifest = _requested_manifest(plugins, agent)
-    prepared = _prepare(plugins, models, manifest, default_model)
+    prepared = _prepare(plugins, models, manifest, default_model, login)
 '''
 new = '''
     if visible_agents is not None and agent not in visible_agents:
         raise Absent(_no_agent(agent))
     manifest = _requested_manifest(plugins, agent)
-    prepared = _prepare(plugins, models, manifest, default_model)
+    prepared = _prepare(plugins, models, manifest, default_model, login)
     continued = (
         None
         if previous_run is None
-        else await anyio.to_thread.run_sync(gather_continued, trace, previous_run, agent, principal)
+        else await anyio.to_thread.run_sync(
+            gather_continued, trace, previous_run, agent, principal, _takeover_of(login)
+        )
     )
 '''
 
@@ -245,14 +261,15 @@ new = '''
 name = "재개가 자기 요약을 이미 만난 요약으로 다루지 않는다"
 tests = ["tests/core/test_run.py", "-k", "한도를_내린_뒤의_재개"]
 expect = "red"
+expect_output = ["재개가 끝나지 않았다: ['approval_granted', 'run_failed']"]
 
 [[mutation.edit]]
 file = "src/agent_os/core/continuation.py"
 old = '''
-    gathered = _walk(trace, link, finished, started.agent, started.principal, summary=own.summary)
+    gathered = _walk(trace, link, finished, started.agent, summary=own.summary)
 '''
 new = '''
-    gathered = _walk(trace, link, finished, started.agent, started.principal, summary=None)
+    gathered = _walk(trace, link, finished, started.agent, summary=None)
 '''
 
 [[mutation]]
@@ -442,15 +459,18 @@ new = '''
 name = "CLI 가 앞 실행을 core 에 넘기지 않는다"
 tests = ["tests/test_main.py", "-k", "둘째_트레이스가_첫째를 or 거절된_이어_가기는"]
 expect = "red"
+expect_output = ["AssertionError: assert None == '"]
 
 [[mutation.edit]]
 file = "src/agent_os/channel/cli/main.py"
 old = '''
         previous_run=previous_run,
+        login=NoLoginCheck(),
         default_model=default_model,
 '''
 new = '''
         previous_run=None,
+        login=NoLoginCheck(),
         default_model=default_model,
 '''
 

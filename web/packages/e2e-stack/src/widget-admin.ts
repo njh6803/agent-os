@@ -100,6 +100,13 @@ export interface SiteSave {
   readonly theme: string;
   readonly mode?: string;
   readonly noticeFull: string;
+  /** 있으면 위젯이 그 주소를 새 창으로 여는 로그인 단추를 그린다. */
+  readonly loginUrl?: string;
+  readonly logoutUrl?: string;
+  /** 위젯이 로그아웃 주소를 부르는 방법. 없으면 창 없이 부른다. */
+  readonly logoutMethod?: "background" | "new_window";
+  /** 로그인 전 화면의 모양. 없으면 대화 안의 카드다. */
+  readonly loginPromptStyle?: "card" | "input_button" | "intro_button";
   /** 있으면 위젯 테스트 페이지에 담는다. 담을 때만 발급자와 신원 확인 방식이 필요하다. */
   readonly portal?: {
     readonly issuer: string;
@@ -122,17 +129,17 @@ export function siteSaveBody(site: SiteSave): Record<string, unknown> {
     placeholder: null,
     notice_summary: null,
     notice_full: site.noticeFull,
-    login_url: null,
+    login_url: site.loginUrl ?? null,
     login_label: null,
-    logout_url: null,
-    logout_method: "background",
+    logout_url: site.logoutUrl ?? null,
+    logout_method: site.logoutMethod ?? "background",
     expiry_notice_style: "card",
     tab_title: null,
     contact_url: null,
     example_questions: [],
     example_questions_style: "list",
     hide_mode_switch: false,
-    login_prompt_style: "card",
+    login_prompt_style: site.loginPromptStyle ?? "card",
     notice_full_style: "inline",
     portal_enabled: site.portal !== undefined,
     issuer: site.portal?.issuer ?? null,
@@ -147,11 +154,28 @@ export function cookieHeaderOf(cookies: readonly LoginCookie[]): string {
   return cookies.map((cookie) => `${cookie.name}=${cookie.value}`).join("; ");
 }
 
+/** 로그인 서버 항목에서 시험이 정할 수 있는 칸. 정하지 않은 칸은 `loginServerBody` 의 처음 값이다. */
+export interface LoginServerSave {
+  readonly issuer?: string;
+  readonly client_id?: string;
+  readonly client_auth?: "basic" | "post";
+  readonly subject_claim?: string;
+  readonly scopes?: readonly string[];
+  readonly session?: "fixed" | "id_token";
+  readonly session_minutes?: number;
+  readonly logout?: "local" | "login_server";
+}
+
 /**
  * `POST /operator/login-servers` 의 본문. 등록 화면이 채우는 처음 값(portal-login-admin 명세 "항목의 칸")이고 회사에서 받는 셋은
- * 시험 값이다. 발급자 주소로는 누구도 요청을 보내지 않는다. 비밀 값은 부르는 쪽이 준다.
+ * 시험 값이다. 발급자를 주지 않으면 아무도 답하지 않는 주소이고, 로그인 서버를 실제로 부르는 시험은 발급자를 준다. 비밀 값은
+ * 부르는 쪽이 준다.
  */
-export function loginServerBody(name: string, clientSecret: string): Record<string, unknown> {
+export function loginServerBody(
+  name: string,
+  clientSecret: string,
+  values: LoginServerSave = {},
+): Record<string, unknown> {
   return {
     name,
     method: "oidc",
@@ -164,6 +188,7 @@ export function loginServerBody(name: string, clientSecret: string): Record<stri
     session: "fixed",
     session_minutes: 480,
     logout: "local",
+    ...values,
   };
 }
 
@@ -191,12 +216,13 @@ export function saveLoginServer(
   cookies: readonly LoginCookie[],
   name: string,
   clientSecret: string,
+  values?: LoginServerSave,
 ): Promise<void> {
   return register(
     widgetAdminUrl,
     cookies,
     "/operator/login-servers",
-    loginServerBody(name, clientSecret),
+    loginServerBody(name, clientSecret, values),
     `로그인 서버 ${name}`,
   );
 }

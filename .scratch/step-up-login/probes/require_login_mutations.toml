@@ -1,0 +1,408 @@
+# 티켓 02(로그인 요구가 걸린 도구)의 변이 표. 명세 "좋은 시험"의 규칙 1~8과 12를 하나씩 어긴 코드를
+# 넣어 시험이 빨개지는지 잰다. 끝의 둘은 PR 직전 리뷰가 찾은 것이다. 태스크 그룹이 신호를 예외 그룹으로
+# 감싸는 길(`_wraps_halt`)을 지키는 시험을 잰다.
+# 규칙 5의 둘째는 PR 봇 리뷰가, 셋째는 그 고침의 셀프 리뷰가 찾은 것이다. 함께 돌던 호출이 끊긴 뒤에
+# 모델이나 도구를 새로 부르는 길을 잰다.
+# 돌리는 법: PYTHONUTF8=1 uv run python tools/mutate.py .scratch/step-up-login/probes/require_login_mutations.toml
+# 데이터베이스 시험이 있어 `docker compose -f compose.test.yaml up -d --wait` 를 먼저 친다.
+
+[[mutation]]
+name = "규칙 1: 로그인 요구를 운영자의 deny 보다 먼저 본다"
+tests = ["tests/core/test_rules.py", "-k", "deny_는_로그인_요구보다"]
+expect = "red"
+expect_output = ["+ require_login"]
+
+[[mutation.edit]]
+file = "src/agent_os/core/rules.py"
+old = '''
+    if _any_matches((table.deny for table in tables), server, tool):
+        return "deny"
+    if login_unverified and _any_matches((table.require_login for table in tables), server, tool):
+        return "require_login"
+'''
+new = '''
+    if login_unverified and _any_matches((table.require_login for table in tables), server, tool):
+        return "require_login"
+    if _any_matches((table.deny for table in tables), server, tool):
+        return "deny"
+'''
+
+[[mutation]]
+name = "규칙 2: 로그인 요구를 저자의 승인 요구 뒤에 본다"
+tests = ["tests/core/test_rules.py", "-k", "로그인_요구는_승인보다"]
+expect = "red"
+expect_output = ["+ requires_approval"]
+
+[[mutation.edit]]
+file = "src/agent_os/core/rules.py"
+old = '''
+    if login_unverified and _any_matches((table.require_login for table in tables), server, tool):
+        return "require_login"
+    if requires_approval:
+        return "requires_approval"
+'''
+new = '''
+    if requires_approval:
+        return "requires_approval"
+    if login_unverified and _any_matches((table.require_login for table in tables), server, tool):
+        return "require_login"
+'''
+
+[[mutation]]
+name = "규칙 3: 시작 경로가 토큰의 표시를 넘기지 않는다"
+tests = ["tests/channel/http/test_end_user.py", "-k", "시작_경로는_토큰의"]
+expect = "red"
+expect_output = ["At index 1 diff: 'progress' != 'failed'"]
+
+[[mutation.edit]]
+file = "src/agent_os/channel/http/end_user.py"
+old = '''
+            previous_run=previous_run,
+            login=_login_of(user),
+'''
+new = '''
+            previous_run=previous_run,
+            login=EndUserLogin(login_verified=True, anonymous_principal=None),
+'''
+
+[[mutation]]
+name = "규칙 3: 이어 가기 경로가 토큰의 표시를 넘기지 않는다"
+tests = ["tests/channel/http/test_end_user.py", "-k", "이어_가기_경로는_토큰의"]
+expect = "red"
+expect_output = ["At index 1 diff: 'progress' != 'failed'"]
+
+[[mutation.edit]]
+file = "src/agent_os/channel/http/end_user.py"
+old = '''
+            previous_run=previous_run,
+            login=_login_of(user),
+'''
+new = '''
+            previous_run=previous_run,
+            login=EndUserLogin(login_verified=True, anonymous_principal=None),
+'''
+
+[[mutation]]
+name = "규칙 3: 결정 경로가 토큰의 표시를 넘기지 않는다"
+tests = ["tests/channel/http/test_end_user.py", "-k", "결정_경로는_결정을_보낸"]
+expect = "red"
+expect_output = ["At index 1 diff: 'progress' != 'failed'"]
+
+[[mutation.edit]]
+file = "src/agent_os/channel/http/end_user.py"
+old = '''
+            user.principal,
+            login=_login_of(user),
+'''
+new = '''
+            user.principal,
+            login=EndUserLogin(login_verified=True, anonymous_principal=None),
+'''
+
+[[mutation]]
+name = "규칙 4: 운영자 채널의 시작이 로그인을 따진다"
+tests = ["tests/channel/http/test_router.py", "-k", "로그인_요구를_따지지_않고"]
+expect = "red"
+expect_output = ["At index 1 diff: 'tool_called' != 'run_paused'"]
+
+[[mutation.edit]]
+file = "src/agent_os/channel/http/router.py"
+old = '''
+from agent_os.core.run import NoLoginCheck, resume, run
+'''
+new = '''
+from agent_os.core.run import EndUserLogin, NoLoginCheck, resume, run
+'''
+
+[[mutation.edit]]
+file = "src/agent_os/channel/http/router.py"
+old = '''
+            requesting_account=_account_of(request),
+            login=NoLoginCheck(),
+'''
+new = '''
+            requesting_account=_account_of(request),
+            login=EndUserLogin(login_verified=False, anonymous_principal=None),
+'''
+
+[[mutation]]
+name = "규칙 4: 운영자 채널의 결정이 로그인을 따진다"
+tests = ["tests/channel/http/test_router.py", "-k", "로그인_요구를_따지지_않고"]
+expect = "red"
+expect_output = ["At index 3 diff: 'run_failed' != 'run_finished'"]
+
+[[mutation.edit]]
+file = "src/agent_os/channel/http/router.py"
+old = '''
+from agent_os.core.run import NoLoginCheck, resume, run
+'''
+new = '''
+from agent_os.core.run import EndUserLogin, NoLoginCheck, resume, run
+'''
+
+[[mutation.edit]]
+file = "src/agent_os/channel/http/router.py"
+old = '''
+            deciding_account=_account_of(request),
+            login=NoLoginCheck(),
+'''
+new = '''
+            deciding_account=_account_of(request),
+            login=EndUserLogin(login_verified=False, anonymous_principal=None),
+'''
+
+[[mutation]]
+name = "규칙 4: 명령줄의 실행이 로그인을 따진다"
+tests = ["tests/test_main.py", "-k", "로그인_요구를_따지지_않고"]
+expect = "red"
+expect_output = ["시작의 종료 코드 1"]
+
+[[mutation.edit]]
+file = "src/agent_os/channel/cli/main.py"
+old = '''
+    NoLoginCheck,
+    resume,
+'''
+new = '''
+    EndUserLogin,
+    NoLoginCheck,
+    resume,
+'''
+
+[[mutation.edit]]
+file = "src/agent_os/channel/cli/main.py"
+old = '''
+        previous_run=previous_run,
+        login=NoLoginCheck(),
+'''
+new = '''
+        previous_run=previous_run,
+        login=EndUserLogin(login_verified=False, anonymous_principal=None),
+'''
+
+[[mutation]]
+name = "규칙 4: 명령줄의 재개가 로그인을 따진다"
+tests = ["tests/test_main.py", "-k", "로그인_요구를_따지지_않고"]
+expect = "red"
+expect_output = ["재개의 종료 코드 1"]
+
+[[mutation.edit]]
+file = "src/agent_os/channel/cli/main.py"
+old = '''
+    NoLoginCheck,
+    resume,
+'''
+new = '''
+    EndUserLogin,
+    NoLoginCheck,
+    resume,
+'''
+
+[[mutation.edit]]
+file = "src/agent_os/channel/cli/main.py"
+old = '''
+        approver,
+        login=NoLoginCheck(),
+'''
+new = '''
+        approver,
+        login=EndUserLogin(login_verified=False, anonymous_principal=None),
+'''
+
+[[mutation]]
+name = "규칙 4: 평가의 실행이 로그인을 따진다"
+tests = ["tests/test_evaluation_results_http.py", "-k", "평가의_실행과_재개는_로그인_요구를"]
+expect = "red"
+expect_output = ["Right contains one more item: {'tool': 'doc-search:get_document'"]
+
+[[mutation.edit]]
+file = "src/agent_os/worker/runner.py"
+old = '''
+from agent_os.core.run import Approve, Decision, Deny, NoLoginCheck, resume, run
+'''
+new = '''
+from agent_os.core.run import Approve, Decision, Deny, EndUserLogin, NoLoginCheck, resume, run
+'''
+
+[[mutation.edit]]
+file = "src/agent_os/worker/runner.py"
+old = '''
+            requesting_account=account,
+            login=NoLoginCheck(),
+'''
+new = '''
+            requesting_account=account,
+            login=EndUserLogin(login_verified=False, anonymous_principal=None),
+'''
+
+[[mutation]]
+name = "규칙 4: 평가의 재개가 로그인을 따진다"
+tests = ["tests/test_evaluation_results_http.py", "-k", "평가의_실행과_재개는_로그인_요구를"]
+expect = "red"
+expect_output = ["답까지 갔는가: False"]
+
+[[mutation.edit]]
+file = "src/agent_os/worker/runner.py"
+old = '''
+from agent_os.core.run import Approve, Decision, Deny, NoLoginCheck, resume, run
+'''
+new = '''
+from agent_os.core.run import Approve, Decision, Deny, EndUserLogin, NoLoginCheck, resume, run
+'''
+
+[[mutation.edit]]
+file = "src/agent_os/worker/runner.py"
+old = '''
+                deciding_account=account,
+                login=NoLoginCheck(),
+'''
+new = '''
+                deciding_account=account,
+                login=EndUserLogin(login_verified=False, anonymous_principal=None),
+'''
+
+[[mutation]]
+name = "규칙 5: 로그인 요구에 닿은 뒤에도 모델과 도구를 부른다"
+tests = ["tests/core/test_run.py", "-k", "로그인_신호를_삼켜도"]
+expect = "red"
+expect_output = ["At index 2 diff: 'llm_called' != 'run_failed'"]
+
+[[mutation.edit]]
+file = "src/agent_os/core/run.py"
+old = '''
+        return self.paused or self._login_required
+'''
+new = '''
+        return self.paused
+'''
+
+[[mutation]]
+name = "규칙 5: 함께 돌던 루프가 끊긴 뒤 다음 모델 요청을 보낸다"
+tests = ["tests/core/test_run.py", "-k", "함께_돌던_모델_루프"]
+expect = "red"
+expect_output = ["'tool_called', 'llm_called', 'run_failed'"]
+
+[[mutation.edit]]
+file = "src/agent_os/core/run.py"
+old = '''
+        await self.release()
+        await self._stay_halted()
+        with self._thrown.blamed("model_call"), self._calling():
+'''
+new = '''
+        await self.release()
+        with self._thrown.blamed("model_call"), self._calling():
+'''
+
+[[mutation]]
+name = "규칙 5: 게이트를 지난 뒤 끊겼는데 아직 부르지 않은 도구를 부른다"
+tests = ["tests/core/test_run.py", "-k", "게이트를_지났어도"]
+expect = "red"
+expect_output = ["Left contains one more item: 'echo'"]
+
+[[mutation.edit]]
+file = "src/agent_os/core/run.py"
+old = '''
+        await self._stay_halted()
+        with self._thrown.blamed("resume_mismatch"):
+            _reject_masked_args(name, args, self._policy.secrets)
+'''
+new = '''
+        with self._thrown.blamed("resume_mismatch"):
+            _reject_masked_args(name, args, self._policy.secrets)
+'''
+
+[[mutation]]
+name = "규칙 6: 로그인 요구가 런타임이 먼저 붙잡은 실패를 덮는다"
+tests = ["tests/core/test_run.py", "-k", "먼저_붙잡은_실패는_뒷정리의"]
+expect = "red"
+expect_output = ["+ login_required"]
+
+[[mutation.edit]]
+file = "src/agent_os/core/run.py"
+old = '''
+        if self._held is None and not self._settled:
+'''
+new = '''
+        if (self._held is None or cause == "login_required") and not self._settled:
+'''
+
+[[mutation]]
+name = "규칙 7: 멈춘 사이 더한 로그인 요구를 결정이 지나간다"
+tests = ["tests/core/test_run.py", "-k", "로그인하지_않은_결정은_부르지_않고"]
+expect = "red"
+expect_output = ["At index 3 diff: 'llm_called' != 'run_failed'"]
+
+[[mutation.edit]]
+file = "src/agent_os/core/run.py"
+old = '''
+        if rule == "require_login":
+'''
+new = '''
+        if rule == "require_login" and verdict is None:
+'''
+
+[[mutation]]
+name = "규칙 8: 마스킹 검사가 로그인 요구를 넣고 본다"
+tests = ["tests/core/test_run.py", "-k", "로그인_요구만으로는_묻는_규칙의_충돌을"]
+expect = "red"
+expect_output = ["DID NOT RAISE PluginError"]
+
+[[mutation.edit]]
+file = "src/agent_os/core/run.py"
+old = '''
+            login_unverified=False,
+        )
+        in ("ask", "default")
+'''
+new = '''
+            login_unverified=True,
+        )
+        in ("ask", "default")
+'''
+
+[[mutation]]
+name = "규칙 12: 부르지 않은 호출이 진행 항목으로 나간다"
+tests = ["tests/channel/http/test_end_user.py", "-k", "시작_경로는_토큰의"]
+expect = "red"
+expect_output = ["Left contains one more item: 'failed'"]
+
+[[mutation.edit]]
+file = "src/agent_os/channel/http/items.py"
+old = '''
+        case ToolCalled(rule="require_login"):
+            return None
+'''
+new = '''
+'''
+
+[[mutation]]
+name = "태스크 그룹이 감싼 신호를 받지 않는다"
+tests = ["tests/core/test_run.py", "-k", "태스크_그룹이_신호를_감싸"]
+expect = "red"
+expect_output = ["BaseExceptionGroup: unhandled errors in a TaskGroup"]
+
+[[mutation.edit]]
+file = "src/agent_os/core/run.py"
+old = '''
+            except BaseException as error:
+                if not _wraps_halt(error):
+                    raise
+'''
+new = '''
+'''
+
+[[mutation]]
+name = "신호와 함께 담긴 Exception 아닌 실패까지 삼킨다"
+tests = ["tests/core/test_run.py", "-k", "Exception_아닌_실패는"]
+expect = "red"
+expect_output = ["DID NOT RAISE"]
+
+[[mutation.edit]]
+file = "src/agent_os/core/run.py"
+old = '''
+    return halts is not None and (rest is None or isinstance(rest, Exception))
+'''
+new = '''
+    return halts is not None
+'''

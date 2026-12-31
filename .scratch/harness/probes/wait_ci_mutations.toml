@@ -14,24 +14,26 @@ old = '''    missing = tuple(name for name in expected if name not in snapshot.c
 new = '''    missing: tuple[str, ...] = ()'''
 
 [[mutation]]
-name = "진행 중인 CheckRun 을 끝난 것으로 본다"
-tests = ["tests/tools/test_wait_ci.py", "-k", "진행_중인_CheckRun"]
+name = "진행 중인 체크 런을 끝난 것으로 본다"
+tests = ["tests/tools/test_wait_ci.py", "-k", "진행_중인_체크_런은"]
 expect = "red"
+expect_output = ["{'python': 'UNKNOWN'} != {'python': None}"]
 
 [[mutation.edit]]
 file = "tools/wait_ci.py"
-old = '''    if _text(check.get("status")) != "COMPLETED":'''
+old = '''    if _text(run.get("status")) != "completed":'''
 new = '''    if False:'''
 
 [[mutation]]
-name = "StatusContext 의 PENDING 을 끝난 것으로 본다"
-tests = ["tests/tools/test_wait_ci.py", "-k", "StatusContext의_PENDING"]
+name = "상태의 PENDING 을 끝난 것으로 본다"
+tests = ["tests/tools/test_wait_ci.py", "-k", "상태의_PENDING"]
 expect = "red"
+expect_output = ["{'CodeRabbit': 'PENDING'} != {'CodeRabbit': None}"]
 
 [[mutation.edit]]
 file = "tools/wait_ci.py"
-old = '''        return _text(check.get("context")), None if state in PENDING_STATES else state'''
-new = '''        return _text(check.get("context")), state'''
+old = '''        add(name, None if state == "PENDING" else state or "UNKNOWN")'''
+new = '''        add(name, state or "UNKNOWN")'''
 
 [[mutation]]
 name = "리뷰 요청 전의 건너뜀 상태를 끝난 것으로 본다"
@@ -72,18 +74,6 @@ expect = "red"
 file = "tools/wait_ci.py"
 old = '''    if settled and verdict.failed:'''
 new = '''    if verdict.done and verdict.failed:'''
-
-[[mutation]]
-name = "StatusContext 의 상태를 롤업에서만 읽는다"
-tests = ["tests/tools/test_wait_ci.py", "-k", "같은_combined_status에서"]
-expect = "red"
-
-[[mutation.edit]]
-file = "tools/wait_ci.py"
-old = '''        if state:
-            checks[name] = None if state in PENDING_STATES else state'''
-new = '''        if False:
-            checks[name] = None if state in PENDING_STATES else state'''
 
 [[mutation]]
 name = "gh 호출에 시간 제한을 두지 않는다"
@@ -244,21 +234,23 @@ new = '''            pass'''
 name = "통과 줄에 상태의 설명을 붙이지 않는다"
 tests = ["tests/tools/test_wait_ci.py", "-k", "한도에_걸린"]
 expect = "red"
+expect_output = ["AssertionError: 끝: 모두 통과"]
 
 [[mutation.edit]]
 file = "tools/wait_ci.py"
-old = '''        notes = "".join(f". {name}: {note}" for name, note in sorted(snapshot.notes.items()))'''
-new = '''        notes = ""'''
+old = '''        described = "".join(f". {name}: {note}" for name, note in sorted(notes.items()))'''
+new = '''        described = ""'''
 
 [[mutation]]
 name = "끝 줄의 접두를 뺀다"
 tests = ["tests/tools/test_wait_ci.py"]
 expect = "red"
+expect_output = ["AssertionError: 모두 통과"]
 
 [[mutation.edit]]
 file = "tools/wait_ci.py"
-old = '''        return EXIT_PASSED, [*lines, f"끝: 모두 통과{notes}{reviewless}"]'''
-new = '''        return EXIT_PASSED, [*lines, f"모두 통과{notes}{reviewless}"]'''
+old = '''        return f"끝: 모두 통과{described}{reviewless}"'''
+new = '''        return f"모두 통과{described}{reviewless}"'''
 
 [[mutation]]
 name = "숫자 아닌 PR 번호를 stderr 로만 알린다"
@@ -392,27 +384,27 @@ new = '''        if False:'''
 name = "로그를 다시 읽는 동안에도 끝낸다"
 tests = ["tests/tools/test_wait_ci.py", "-k", "한_번_실패해도"]
 expect = "red"
-expect_output = [">       assert code == EXIT_PASSED", "E       assert 1 == 0"]
+expect_output = ["AssertionError: PR #221 헤드"]
 
 [[mutation.edit]]
 file = "tools/wait_ci.py"
-old = '''None if retrying else _settle(number, snapshot, elapsed, options, review)'''
-new = '''_settle(number, snapshot, elapsed, options, review)'''
+old = '''None if retrying else _settle(number, snapshot, elapsed, options, review, ask)'''
+new = '''_settle(number, snapshot, elapsed, options, review, ask)'''
 
 [[mutation]]
 name = "잡 주소가 없는 빨강을 건너뛴다"
 tests = ["tests/tools/test_wait_ci.py", "-k", "잡_주소가_없으면"]
 expect = "red"
-expect_output = [">       assert code == EXIT_FAILED", "E       assert 0 == 1"]
+expect_output = ["AssertionError: PR #221 헤드"]
 
 [[mutation.edit]]
 file = "tools/wait_ci.py"
-old = '''                return Review(Outcome.UNCLEAR, "롤업에 잡 주소(detailsUrl)가 없다")'''
+old = '''                return Review(Outcome.UNCLEAR, "체크 런에 잡 주소(details_url)가 없다")'''
 new = '''                continue'''
 
 [[mutation]]
 name = "같은 이름의 빨간 잡은 마지막 것만 담는다"
-tests = ["tests/tools/test_wait_ci.py", "-k", "같은_이름의_빨간 or detailsUrl에서"]
+tests = ["tests/tools/test_wait_ci.py", "-k", "같은_이름의_빨간 or details_url에서"]
 expect = "red"
 expect_output = ["{'claude-review': ('222',)} != {'claude-review': ('111', '222')}"]
 
@@ -453,8 +445,8 @@ expect_output = ["assert 'claude-review' in '끝: 모두 통과"]
 
 [[mutation.edit]]
 file = "tools/wait_ci.py"
-old = '''        return EXIT_PASSED, [*lines, f"끝: 모두 통과{notes}{reviewless}"]'''
-new = '''        return EXIT_PASSED, [*lines, f"끝: 모두 통과{notes}"]'''
+old = '''        return f"끝: 모두 통과{described}{reviewless}"'''
+new = '''        return f"끝: 모두 통과{described}"'''
 
 [[mutation]]
 name = "다른 검사의 빨강도 로그로 가른다"
@@ -488,59 +480,372 @@ expect_output = ["Right contains 1 more item"]
 
 [[mutation.edit]]
 file = "tools/wait_ci.py"
-old = '''        if title:
-            notes[name] = title
-        elif completed:'''
-new = '''        if title:
-            pass
-        elif completed:'''
-
-[[mutation]]
-name = "체크 런의 상태를 롤업에서만 읽는다"
-tests = ["tests/tools/test_wait_ci.py", "-k", "제목과_같은_check_runs에서"]
-expect = "red"
-expect_output = ["assert 'SKIPPED' is None"]
-
-[[mutation.edit]]
-file = "tools/wait_ci.py"
-old = '''        checks[name] = (_text(run.get("conclusion")).upper() or "UNKNOWN") if completed else None'''
-new = '''        del completed'''
+old = '''            notes[name] = title
+            since[name]'''
+new = '''            since[name]'''
 
 [[mutation]]
 name = "제목이 없는 체크 런의 제목도 설명으로 담는다"
 tests = ["tests/tools/test_wait_ci.py", "-k", "제목이_없는_체크_런은"]
 expect = "red"
-expect_output = ["Left contains 3 more items"]
+expect_output = ["{'verify': ''}"]
 
 [[mutation.edit]]
 file = "tools/wait_ci.py"
 old = '''        if title:
-            notes[name] = title
-        elif completed:
-            continue'''
-new = '''        notes[name] = title'''
+            notes[name]'''
+new = '''        if True:
+            notes[name]'''
 
 [[mutation]]
 name = "체크 런 목록을 붙이지 않는다"
-tests = ["tests/tools/test_wait_ci.py", "-k", "check_runs_칸으로"]
+tests = ["tests/tools/test_wait_ci.py", "-k", "REST로만"]
 expect = "red"
-expect_output = ["KeyError: 'check_runs'"]
+expect_output = ["Right contains 1 more item"]
 
 [[mutation.edit]]
 file = "tools/wait_ci.py"
-old = '''        "check_runs": check_runs if isinstance(check_runs, list) else [],
+old = '''        "check_runs": check_runs,'''
+new = '''        "check_runs": [],'''
+
+# 대기열 wait-ci-rate-limit-only-in-summary-comment. 요약 코멘트의 한도를 읽는 판정.
+[[mutation]]
+name = "한도 구간의 끝 커밋을 헤드와 견주지 않는다"
+tests = ["tests/tools/test_wait_ci.py", "-k", "이_헤드의_한도_표지가_없으면"]
+expect = "red"
+expect_output = ["limited(Next included"]
+
+[[mutation.edit]]
+file = "tools/wait_ci.py"
+old = '''        elif head in REVIEWED_RANGE.findall(block.group(1)):'''
+new = '''        elif True:'''
+
+[[mutation]]
+name = "한도 구간 밖의 커밋 범위도 센다"
+tests = ["tests/tools/test_wait_ci.py", "-k", "이_헤드의_한도_표지가_없으면"]
+expect = "red"
+expect_output = ["limited(Next included"]
+
+[[mutation.edit]]
+file = "tools/wait_ci.py"
+old = '''head in REVIEWED_RANGE.findall(block.group(1))'''
+new = '''head in REVIEWED_RANGE.findall(body)'''
+
+[[mutation]]
+name = "글 속에 인용한 표지도 한도 구간으로 읽는다"
+tests = ["tests/tools/test_wait_ci.py", "-k", "이_헤드의_한도_표지가_없으면"]
+expect = "red"
+expect_output = ["limited(요약 코멘트의 한도 구간"]
+
+[[mutation.edit]]
+file = "tools/wait_ci.py"
+old = '''    r"^<!-- This is an auto-generated comment: rate limited by coderabbit\.ai -->$(.*?)"'''
+new = '''    r"<!-- This is an auto-generated comment: rate limited by coderabbit\.ai -->(.*?)"'''
+
+[[mutation]]
+name = "CodeRabbit 이 아닌 코멘트도 요약으로 읽는다"
+tests = ["tests/tools/test_wait_ci.py", "-k", "이_헤드의_한도_표지가_없으면"]
+expect = "red"
+expect_output = ["limited(Next included"]
+
+[[mutation.edit]]
+file = "tools/wait_ci.py"
+old = '''        if login == CODERABBIT_LOGIN and SUMMARY_MARK in body.split("\n"):'''
+new = '''        if True:'''
+
+[[mutation]]
+name = "앞 헤드의 요청도 센다"
+tests = ["tests/tools/test_wait_ci.py", "-k", "이_헤드의_요청이_없으면"]
+expect = "red"
+expect_output = ["limited(Next included"]
+
+[[mutation.edit]]
+file = "tools/wait_ci.py"
+old = '''and since and created >= since:'''
+new = ''':'''
+
+[[mutation]]
+name = "봇의 글도 요청으로 센다"
+tests = ["tests/tools/test_wait_ci.py", "-k", "이_헤드의_요청이_없으면"]
+expect = "red"
+expect_output = ["limited(Next included"]
+
+[[mutation.edit]]
+file = "tools/wait_ci.py"
+old = '''        if not bot and body.strip()'''
+new = '''        if body.strip()'''
+
+[[mutation]]
+name = "요청이 없어도 한도를 읽는다"
+tests = ["tests/tools/test_wait_ci.py", "-k", "이_헤드의_요청이_없으면"]
+expect = "red"
+expect_output = ["limited(Next included"]
+
+[[mutation.edit]]
+file = "tools/wait_ci.py"
+old = '''    if not asked:
+        return ReviewRequest()
+'''
+new = ''''''
+
+[[mutation.edit]]
+file = "tools/wait_ci.py"
+old = '''    latest = max(asked)'''
+new = '''    latest = max(asked, default="")'''
+
+[[mutation]]
+name = "요청보다 앞에 고친 코멘트의 한도 구간도 읽는다"
+tests = ["tests/tools/test_wait_ci.py", "-k", "다시_요청하면"]
+expect = "red"
+expect_output = ["limited(Next included"]
+
+[[mutation.edit]]
+file = "tools/wait_ci.py"
+old = '''        if updated <= latest:'''
+new = '''        if False:'''
+
+[[mutation]]
+name = "요청과 같은 초에 고친 코멘트도 답으로 읽는다"
+tests = ["tests/tools/test_wait_ci.py", "-k", "같은_초에_고친"]
+expect = "red"
+expect_output = ["limited(Next included"]
+
+[[mutation.edit]]
+file = "tools/wait_ci.py"
+old = '''        if updated <= latest:'''
+new = '''        if updated < latest:'''
+
+[[mutation]]
+name = "코멘트의 둘째 쪽을 읽지 않는다"
+tests = ["tests/tools/test_wait_ci.py", "-k", "둘째_쪽의_새_요청"]
+expect = "red"
+expect_output = ["읽은 것 LIMITED"]
+
+[[mutation.edit]]
+file = "tools/wait_ci.py"
+old = '''        "api", "--paginate", f"repos/{{owner}}/{{repo}}/issues/{number}/comments?per_page=100"'''
+new = '''        "api", f"repos/{{owner}}/{{repo}}/issues/{number}/comments?per_page=100"'''
+
+# -x 라 첫 실패에서 멈춰, 같은 원문의 변이를 체크박스 시험과 나눠 둔다.
+[[mutation]]
+name = "요청보다 앞에 고친 코멘트의 체크박스도 읽는다"
+tests = ["tests/tools/test_wait_ci.py", "-k", "체크박스의_한도_글자는"]
+expect = "red"
+expect_output = ["limited(요약 코멘트의 체크박스"]
+
+[[mutation.edit]]
+file = "tools/wait_ci.py"
+old = '''        if updated <= latest:'''
+new = '''        if False:'''
+
+[[mutation]]
+name = "코멘트 읽기가 한 번 실패하면 다시 읽지 않는다"
+tests = ["tests/tools/test_wait_ci.py", "-k", "코멘트_읽기가_한_번_실패하면"]
+expect = "red"
+expect_output = ["읽지 못했다: HTTP 502"]
+
+[[mutation.edit]]
+file = "tools/wait_ci.py"
+old = '''            if len(comment_errors) < options.max_fetch_errors:'''
+new = '''            if False:'''
+
+# 대기열 wait-ci-counts-superseded-cancelled-check. 밀려 취소된 검사를 빼는 판정.
+[[mutation]]
+name = "밀려 취소된 검사를 빼지 않는다"
+tests = ["tests/tools/test_wait_ci.py", "-k", "밀려_취소된_검사는"]
+expect = "red"
+expect_output = ["{'title': 'CANCELLED'} == {'title': 'SUCCESS'}"]
+
+[[mutation.edit]]
+file = "tools/wait_ci.py"
+old = '''        if _run_result(run) != "CANCELLED"'''
+new = '''        if True'''
+
+[[mutation]]
+name = "취소가 아닌 실패도 밀리면 뺀다"
+tests = ["tests/tools/test_wait_ci.py", "-k", "밀린_취소가_아닌_빨강"]
+expect = "red"
+expect_output = ["AssertionError: {'title': 'SUCCESS'}"]
+
+[[mutation.edit]]
+file = "tools/wait_ci.py"
+old = '''        if _run_result(run) != "CANCELLED"'''
+new = '''        if False'''
+
+[[mutation]]
+name = "워크플로를 보지 않고 이름만으로 견준다"
+tests = ["tests/tools/test_wait_ci.py", "-k", "밀린_취소가_아닌_빨강"]
+expect = "red"
+expect_output = ["AssertionError: {'title': 'SUCCESS'}"]
+
+[[mutation.edit]]
+file = "tools/wait_ci.py"
+old = '''        key = (workflow, _text(run.get("name"))) if workflow else None'''
+new = '''        key = ("", _text(run.get("name"))) if workflow else None'''
+
+[[mutation]]
+name = "이 헤드의 한도 구간을 읽고도 시작되지 않았다고 본다"
+tests = ["tests/tools/test_wait_ci.py", "-k", "요청한_헤드를_요약_코멘트가_한도로"]
+expect = "red"
+expect_output = ["AssertionError: PR #221 헤드"]
+
+[[mutation.edit]]
+file = "tools/wait_ci.py"
+old = '''            return ReviewRequest(Asked.LIMITED, reason)'''
+new = '''            return ReviewRequest(Asked.NOT_STARTED)'''
+
+[[mutation]]
+name = "요청이 있어도 요청이 없다고 끝낸다"
+tests = ["tests/tools/test_wait_ci.py", "-k", "이_헤드의_한도_표지가_없으면"]
+expect = "red"
+expect_output = ["AssertionError: 끝: CodeRabbit 리뷰가 요청되지 않았다"]
+
+[[mutation.edit]]
+file = "tools/wait_ci.py"
+old = '''    return ReviewRequest(Asked.NOT_STARTED)'''
+new = '''    return ReviewRequest()'''
+
+[[mutation]]
+name = "읽지 못한 코멘트를 한도로 읽는다"
+tests = ["tests/tools/test_wait_ci.py", "-k", "연달아_읽지_못하면"]
+expect = "red"
+expect_output = ["limited(HTTP 502"]
+
+[[mutation.edit]]
+file = "tools/wait_ci.py"
+old = '''            return ReviewRequest(Asked.UNREADABLE, str(error))'''
+new = '''            return ReviewRequest(Asked.LIMITED, str(error))'''
+
+[[mutation]]
+name = "다른 헤드의 한도 구간이 있어도 체크박스를 읽는다"
+tests = ["tests/tools/test_wait_ci.py", "-k", "다른_헤드의_한도_구간은"]
+expect = "red"
+expect_output = ["limited(요약 코멘트의 체크박스"]
+
+[[mutation.edit]]
+file = "tools/wait_ci.py"
+old = '''        if block is None:'''
+new = '''        if block is None or head not in REVIEWED_RANGE.findall(block.group(1)):'''
+
+[[mutation]]
+name = "다시 시작한 실행이 없는 취소도 뺀다"
+tests = ["tests/tools/test_wait_ci.py", "-k", "밀린_취소가_아닌_빨강"]
+expect = "red"
+expect_output = ["AssertionError: {}"]
+
+[[mutation.edit]]
+file = "tools/wait_ci.py"
+old = '''        or _text(run.get("started_at")) >= latest[key]'''
+new = '''        or _text(run.get("started_at")) > latest[key]'''
+
+# 대기열 wait-ci-graphql-403-in-cloud-session. PR 과 검사를 REST 로 읽는 자리.
+[[mutation]]
+name = "워크플로를 모르는 취소도 이름으로 견준다"
+tests = ["tests/tools/test_wait_ci.py", "-k", "워크플로를_모르는_취소는"]
+expect = "red"
+expect_output = ["Right contains one more item: 'title'"]
+
+[[mutation.edit]]
+file = "tools/wait_ci.py"
+old = '''        key = (workflow, _text(run.get("name"))) if workflow else None'''
+new = '''        key = (workflow or "", _text(run.get("name")))'''
+
+[[mutation]]
+name = "취소된 검사가 있어도 워크플로 실행을 읽지 않는다"
+tests = ["tests/tools/test_wait_ci.py", "-k", "취소된_검사가_있으면"]
+expect = "red"
+expect_output = ["{'title': 'CANCELLED'} != {'title': 'SUCCESS'}"]
+
+[[mutation.edit]]
+file = "tools/wait_ci.py"
+old = '''    if any(_run_result(run) == "CANCELLED" for run in _objects(check_runs)):'''
+new = '''    if False:'''
+
+[[mutation]]
+name = "한 쪽에 다 오지 않은 목록을 읽은 데까지로 판정한다"
+tests = ["tests/tools/test_wait_ci.py", "-k", "한_쪽에_다_오지_않은"]
+expect = "red"
+expect_output = ["DID NOT RAISE"]
+
+[[mutation.edit]]
+file = "tools/wait_ci.py"
+old = '''    if isinstance(total, int) and total > len(listed):'''
+new = '''    if False:'''
+
+[[mutation]]
+name = "셈하지 않은 mergeable 을 충돌로 읽는다"
+tests = ["tests/tools/test_wait_ci.py", "-k", "셈하지_않은_mergeable은"]
+expect = "red"
+expect_output = ["assert True is False"]
+
+[[mutation.edit]]
+file = "tools/wait_ci.py"
+old = '''        conflicting=payload.get("mergeable") is False,'''
+new = '''        conflicting=not payload.get("mergeable"),'''
+
+[[mutation]]
+name = "헤드가 없는 PR 응답으로 검사를 읽으러 간다"
+tests = ["tests/tools/test_wait_ci.py", "-k", "헤드를_모르는"]
+expect = "red"
+expect_output = ["KeyError: 'gh api repos/{owner}/{repo}/commits//status"]
+
+[[mutation.edit]]
+file = "tools/wait_ci.py"
+old = '''    if not isinstance(pull, dict) or not sha:'''
+new = '''    if not isinstance(pull, dict):'''
+
+[[mutation]]
+name = "다시 돌린 잡의 앞 회차도 센다"
+tests = ["tests/tools/test_wait_ci.py", "-k", "마지막_회차만"]
+expect = "red"
+expect_output = ["{'verify': 'FAILURE'} != {'verify': 'SUCCESS'}"]
+
+[[mutation.edit]]
+file = "tools/wait_ci.py"
+old = '''    for run in _without_superseded(last_attempts, payload.get("workflow_runs")):'''
+new = '''    for run in _without_superseded(_objects(payload.get("check_runs")), payload.get("workflow_runs")):'''
+
+[[mutation]]
+name = "번호가 큰 회차가 아니라 목록의 뒤에 온 회차를 든다"
+tests = ["tests/tools/test_wait_ci.py", "-k", "마지막_회차만"]
+expect = "red"
+expect_output = ["{'verify': 'FAILURE'} != {'verify': 'SUCCESS'}"]
+
+[[mutation.edit]]
+file = "tools/wait_ci.py"
+old = '''        if key not in last or number > last[key][0]:'''
+new = '''        if True:'''
+
+[[mutation]]
+name = "회차를 가를 번호가 없는 체크 런을 뺀다"
+tests = ["tests/tools/test_wait_ci.py", "-k", "회차를_가를"]
+expect = "red"
+expect_output = ["{'verify': 'SUCCESS'} != {'verify': 'FAILURE'}"]
+
+[[mutation.edit]]
+file = "tools/wait_ci.py"
+old = '''            unknown.append(run)
 '''
 new = ''''''
 
 [[mutation]]
-name = "제목이 없는 체크 런은 진행 중이어도 건너뛴다"
-tests = ["tests/tools/test_wait_ci.py", "-k", "제목이_없는_진행_중_체크_런도"]
+name = "GitHub 이 고른 회차만 읽는다"
+tests = ["tests/tools/test_wait_ci.py", "-k", "REST로만"]
 expect = "red"
-expect_output = ["assert 'SKIPPED' is None"]
+expect_output = ["KeyError: 'gh api repos/{owner}/{repo}/commits/"]
 
 [[mutation.edit]]
 file = "tools/wait_ci.py"
-old = '''        elif completed:
-            continue'''
-new = '''        else:
-            continue'''
+old = '''/check-runs?filter=all&per_page=100"'''
+new = '''/check-runs?per_page=100"'''
+
+[[mutation]]
+name = "한 쪽에 다 오지 않은 워크플로 실행 목록을 읽은 데까지로 쓴다"
+tests = ["tests/tools/test_wait_ci.py", "-k", "한_쪽에_다_오지_않은"]
+expect = "red"
+expect_output = ["DID NOT RAISE"]
+
+[[mutation.edit]]
+file = "tools/wait_ci.py"
+old = '''        workflow_runs = _listed(runs, "workflow_runs")'''
+new = '''        workflow_runs = _objects(runs.get("workflow_runs")) if isinstance(runs, dict) else []'''

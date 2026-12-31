@@ -1,0 +1,163 @@
+# 명세의 프로브 인용 검사의 테스트가 무엇을 재는지 변이로 본다.
+# PYTHONUTF8=1 uv run python tools/mutate.py <이 파일>
+# 판정 규칙 하나를 빼면 그 테스트 파일이 빨강이어야 한다(대기열 565). 표지는 실패 요약의 `FAILED` 줄이다.
+
+[[mutation]]
+name = "프로브를 가리키는지 보지 않는다"
+tests = ["tests/tools/test_check_probe_citations.py"]
+expect = "red"
+expect_output = ["FAILED tests/tools/test_check_probe_citations.py::test_프로브를_가리키지_않는_인용을_잡는다"]
+[[mutation.edit]]
+file = "tools/check_probe_citations.py"
+old = "    if not targets:\n        return NO_PROBE\n"
+new = ""
+
+[[mutation]]
+name = "회차 이름이 있는지 보지 않는다"
+tests = ["tests/tools/test_check_probe_citations.py"]
+expect = "red"
+expect_output = ["FAILED tests/tools/test_check_probe_citations.py::test_회차_이름이_없는_인용을_잡는다"]
+[[mutation.edit]]
+file = "tools/check_probe_citations.py"
+old = "    if not names:\n        return NO_NAME\n"
+new = ""
+
+[[mutation]]
+name = "낱말 경계를 보지 않는다"
+tests = ["tests/tools/test_check_probe_citations.py"]
+expect = "red"
+expect_output = ["FAILED tests/tools/test_check_probe_citations.py::test_그_프로브에_없는_회차_이름을_잡는다"]
+[[mutation.edit]]
+file = "tools/check_probe_citations.py"
+old = 'rf"(?<![A-Za-z0-9_]){re.escape(name)}(?![A-Za-z0-9_])"'
+new = "re.escape(name)"
+
+[[mutation]]
+name = "짧은 글도 회차 이름으로 센다"
+tests = ["tests/tools/test_check_probe_citations.py"]
+expect = "red"
+expect_output = ["FAILED tests/tools/test_check_probe_citations.py::test_회차_이름이_없는_인용을_잡는다"]
+[[mutation.edit]]
+file = "tools/check_probe_citations.py"
+old = "MIN_NAME = 3"
+new = "MIN_NAME = 1"
+
+[[mutation]]
+name = "글자 없는 글도 회차 이름으로 센다"
+tests = ["tests/tools/test_check_probe_citations.py"]
+expect = "red"
+expect_output = ["FAILED tests/tools/test_check_probe_citations.py::test_회차_이름이_없는_인용을_잡는다"]
+[[mutation.edit]]
+file = "tools/check_probe_citations.py"
+old = " and _LETTER.search(name)]"
+new = "]"
+
+[[mutation]]
+name = "더한 줄로 거르지 않는다"
+tests = ["tests/tools/test_check_probe_citations.py"]
+expect = "red"
+expect_output = ["FAILED tests/tools/test_check_probe_citations.py::test_더한_줄에_걸친_인용만_본다"]
+[[mutation.edit]]
+file = "tools/check_probe_citations.py"
+old = "if allowed is not None and allowed.isdisjoint(lines):"
+new = "if False:"
+
+[[mutation]]
+name = "코드 스팬 안의 괄호도 인용으로 본다"
+tests = ["tests/tools/test_check_probe_citations.py"]
+expect = "red"
+expect_output = ["FAILED tests/tools/test_check_probe_citations.py::test_인용이_아닌_글은_보지_않는다"]
+[[mutation.edit]]
+file = "tools/check_probe_citations.py"
+old = "    for match in _OPENING.finditer(masked):"
+new = "    for match in _OPENING.finditer(text):"
+
+[[mutation]]
+name = "node_modules 도 훑는다"
+tests = ["tests/tools/test_check_probe_citations.py"]
+expect = "red"
+expect_output = ["FAILED tests/tools/test_check_probe_citations.py::test_그_프로브에_없는_회차_이름을_잡는다"]
+[[mutation.edit]]
+file = "tools/check_probe_citations.py"
+old = '{"node_modules", "__pycache__", ".venv"}'
+new = '{"__pycache__", ".venv"}'
+
+[[mutation]]
+name = "probes 폴더 자체도 프로브로 센다"
+tests = ["tests/tools/test_check_probe_citations.py"]
+expect = "red"
+expect_output = ["FAILED tests/tools/test_check_probe_citations.py::test_프로브를_가리키지_않는_인용을_잡는다"]
+[[mutation.edit]]
+file = "tools/check_probe_citations.py"
+old = 'if relative.name != "probes":'
+new = "if True:"
+
+[[mutation]]
+name = "앞의 ./ 를 떼지 않는다"
+tests = ["tests/tools/test_check_probe_citations.py"]
+expect = "red"
+expect_output = ["FAILED tests/tools/test_check_probe_citations.py::test_프로브와_회차_이름을_든_인용은_지난다"]
+[[mutation.edit]]
+file = "tools/check_probe_citations.py"
+old = '.removeprefix("./")'
+new = ""
+
+[[mutation]]
+name = "명세의 기능 것을 먼저 보지 않는다"
+tests = ["tests/tools/test_check_probe_citations.py"]
+expect = "red"
+expect_output = ["FAILED tests/tools/test_check_probe_citations.py::test_같은_이름의_프로브는_명세의_기능_것을_먼저_본다"]
+[[mutation.edit]]
+file = "tools/check_probe_citations.py"
+old = "return own or [path for _, path in matched]"
+new = "return [path for _, path in matched]"
+
+[[mutation]]
+name = "괄호를 문단 밖까지 읽는다"
+tests = ["tests/tools/test_check_probe_citations.py"]
+expect = "red"
+expect_output = ["FAILED tests/tools/test_check_probe_citations.py::test_닫히지_않은_괄호는_다음_문단을_끌어오지_않는다"]
+[[mutation.edit]]
+file = "tools/check_probe_citations.py"
+old = "end = boundary.start() if boundary else len(masked)"
+new = "end = len(masked)"
+
+[[mutation]]
+name = "줄 번호를 떼지 않는다"
+tests = ["tests/tools/test_check_probe_citations.py"]
+expect = "red"
+expect_output = ["FAILED tests/tools/test_check_probe_citations.py::test_프로브와_회차_이름을_든_인용은_지난다"]
+[[mutation.edit]]
+file = "tools/check_probe_citations.py"
+old = 'wanted = _LINE_NUMBER.sub("", token.strip())'
+new = "wanted = token.strip()"
+
+[[mutation]]
+name = "코드 스팬의 백틱 수를 보지 않는다"
+tests = ["tests/tools/test_check_probe_citations.py"]
+expect = "red"
+expect_output = ["FAILED tests/tools/test_check_probe_citations.py::test_인용이_아닌_글은_보지_않는다"]
+[[mutation.edit]]
+file = "tools/check_probe_citations.py"
+old = 'r"(?<!`)(?P<fence>`+)(?!`)(?P<body>[^\n]+?)(?<!`)(?P=fence)(?!`)"'
+new = 'r"(?P<fence>`)(?P<body>[^`\n]+)`"'
+
+[[mutation]]
+name = "큰따옴표 안의 코드 스팬을 지우고 견준다"
+tests = ["tests/tools/test_check_probe_citations.py"]
+expect = "red"
+expect_output = ["FAILED tests/tools/test_check_probe_citations.py::test_프로브와_회차_이름을_든_인용은_지난다"]
+[[mutation.edit]]
+file = "tools/check_probe_citations.py"
+old = "    names.extend(\n        citation.text[quoted.start(1) : quoted.end(1)]\n        for quoted in _QUOTED.finditer(_mask_code(citation.text))\n    )\n"
+new = "    names.extend(_QUOTED.findall(_CODE_SPAN.sub(\"\", citation.text)))\n"
+
+[[mutation]]
+name = "코드 스팬 안의 따옴표도 이름으로 센다"
+tests = ["tests/tools/test_check_probe_citations.py"]
+expect = "red"
+expect_output = ["FAILED tests/tools/test_check_probe_citations.py::test_그_프로브에_없는_회차_이름을_잡는다"]
+[[mutation.edit]]
+file = "tools/check_probe_citations.py"
+old = "_QUOTED.finditer(_mask_code(citation.text))"
+new = "_QUOTED.finditer(citation.text)"

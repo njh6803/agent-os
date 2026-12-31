@@ -12,7 +12,7 @@ from datetime import datetime
 from uuid import UUID, uuid4
 
 from agent_os.core.ports import Clock
-from agent_os.evaluation.content import EvaluationItem, EvaluationSetSettings
+from agent_os.evaluation.content import EvaluationItem, EvaluationSetSettings, criterion_count
 from agent_os.evaluation.set_file import FileCheck, read_set_file
 from agent_os.evaluation.store import (
     EvaluationStore,
@@ -74,14 +74,13 @@ def _version_row(
     settings: EvaluationSetSettings,
     items: tuple[EvaluationItem, ...],
 ) -> StoredVersion:
-    # 판정 기준 칸은 answer-eval 10이 더하고 그때 여기서 센다. 그전의 판에는 하나도 없다
     return StoredVersion(
         version=version,
         saved_at=at,
         saved_by=by,
         settings=settings,
         items=items,
-        criterion_count=0,
+        criterion_count=criterion_count(items),
     )
 
 

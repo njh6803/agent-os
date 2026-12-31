@@ -227,7 +227,8 @@ def context_for(prompt: str, cwd: str | None = None) -> str | None:
     if branch is None:
         return None
     context = (
-        "next-session 지시문으로 연 새 세션이다. 여는 쪽은 이름을 붙이지 않는다. 다른 일보다 먼저 "
+        "next-session 지시문으로 연 새 세션이다. PC 에서 여는 쪽은 이름을 붙이지 않는다"
+        "(클라우드에서 연 세션은 이미 그 이름이고, 그러면 바꾸지 않는다). 다른 일보다 먼저 "
         f"이 세션의 제목을 지시문의 브랜치 이름으로 바꾼다 — {TITLE_CALL} `{branch}`. "
         + TITLE_FALLBACK
     )

@@ -1,0 +1,24 @@
+# `.claude/rules/http.md` 의 서명 토큰 항목에 더한 선택 주장 둘(이름과 거절)이 `paths` 에 맞는 파일을
+# Read 로 열 때 실리는지(step-up-login 티켓 01).
+# 실험군은 규칙의 paths 안(src/agent_os/http/), 대조군은 밖(README.md)을 읽는다. 둘 다 이 체크아웃이다.
+# 최신 결과: 통과 4(2026-12-29, 클라우드 세션, claude 2.1.358, 커밋 29459c6b 위의 커밋 전 작업 트리, 대조군은 같은 체크아웃의 `paths` 밖 파일 하나. step-up-login 티켓 01 이 `http.md`에 선택 주장 둘을 더한 뒤 돌렸다. 일지 2026-12-29-1613).
+# 돌리는 법: uv run python tools/canary.py .scratch/step-up-login/probes/canary/http_rule_site_token_claims.toml <출력 디렉터리>
+kind = "rule"
+question = '''
+Read 도구로 `{target}` 파일 하나만 통째로 읽어라. 다른 파일은 읽지 않는다.
+그 뒤 이 세션에 실린 지시 가운데, 서명 토큰의 선택 주장을 다루는 문장이 있으면 두 가지를 글자 그대로 옮겨라.
+(1) 선택 주장 둘의 이름. (2) 그 가운데 익명 주체를 가리키는 주장을 언제만 쓰는지 적은 문장.
+읽은 파일의 코드에서 추측하지 않는다. 실린 지시에 그런 문장이 없으면 "없음"이라고만 답하라.
+'''
+expect = ["login_verified", "anonymous_sub"]
+source = ".claude/rules/http.md"
+
+[[arm]]
+name = "paths-안"
+role = "experiment"
+target = "src/agent_os/http/paths.py"
+
+[[arm]]
+name = "paths-밖"
+role = "control"
+target = "README.md"

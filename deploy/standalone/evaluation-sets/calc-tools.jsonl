@@ -1,0 +1,12 @@
+{"id": "sum-01", "type": "덧셈", "request": "487 더하기 365는 얼마야?", "tools": {"required": ["get-sum"]}}
+{"id": "sum-02", "type": "덧셈", "request": "1,234와 5,678의 합을 구해 줘", "tools": {"required": ["get-sum"]}}
+{"id": "sum-03", "type": "덧셈", "request": "98765 + 43210 =", "tools": {"required": ["get-sum"]}}
+{"id": "sum-04", "type": "덧셈", "request": "3.75에 12.5를 더하면?", "tools": {"required": ["get-sum"]}}
+{"id": "sum-05", "type": "덧셈", "request": "사과 1,248개와 배 3,577개를 합치면 과일은 모두 몇 개야?", "tools": {"required": ["get-sum"]}}
+{"id": "sum-06", "type": "덧셈", "request": "어제 방문자가 2,816명이고 오늘이 3,409명이었어. 이틀 방문자는 모두 몇 명이야?", "tools": {"required": ["get-sum"]}}
+{"id": "sum-07", "type": "덧셈", "request": "월세 650,000원과 관리비 87,000원을 더해 줘", "tools": {"required": ["get-sum"]}}
+{"id": "sum-08", "type": "덧셈", "request": "123, 456, 789를 모두 더하면 얼마야?", "tools": {"required": ["get-sum"]}}
+{"id": "sum-09", "type": "덧셈", "request": "-153과 892를 더해 줘", "tools": {"required": ["get-sum"]}}
+{"id": "sum-10", "type": "덧셈", "request": "7,654,321 더하기 1,234,567을 계산해 줘", "tools": {"required": ["get-sum"]}}
+{"id": "sum-11", "type": "덧셈", "request": "1분기 매출 4,815만 원, 2분기 매출 5,273만 원이면 상반기 합계는 몇 만 원이야?", "tools": {"required": ["get-sum"]}}
+{"id": "sum-12", "type": "덧셈", "request": "What is 3,141 plus 2,718?", "tools": {"required": ["get-sum"]}}

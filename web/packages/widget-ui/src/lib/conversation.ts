@@ -27,6 +27,7 @@
 
 import type { EndUserItem } from "@agent-os/api-client";
 import { argsText } from "./approval";
+import { UNANSWERABLE_TITLE } from "./login";
 
 /** 실패 항목의 원인(ADR 0031). */
 export type FailureCause = NonNullable<Extract<EndUserItem, { type: "failed" }>["cause"]>;
@@ -35,6 +36,12 @@ export interface ToolCall {
   readonly tool: string;
   readonly ok: boolean;
 }
+
+/**
+ * 로그인 요구로 끝났거나 로그인하면서 닫은 교환의 표시(step-up-login 명세 "위젯의 저장 형식"). 로그인을 기다린다, 기다리다
+ * 지나갔다, 로그인한 뒤 다시 보냈다, 답을 다 받기 전에 로그인해서 닫았다.
+ */
+export type LoginMark = "waiting" | "passed" | "resent" | "cut";
 
 /** 교환의 결말. 도는 동안에는 없다. */
 export type Outcome =
@@ -60,6 +67,11 @@ export type Outcome =
   | { readonly kind: "error"; readonly offerNew: boolean }
   /** 다시 이으려 한 구독이 처리하지 못한 거절을 세 번 거듭 받아 멈췄다. 알림에는 "새 대화"만 있다. */
   | { readonly kind: "lost" };
+
+/** 로그인한 사람만 부르는 도구에 닿아 끝난 결말인가. 실패 알림 대신 안내가 선다. */
+export function endedForLogin(outcome: Outcome | null): boolean {
+  return outcome?.kind === "failed" && outcome.cause === "login_required";
+}
 
 /** 결정. 거부에만 사유가 있다. */
 export type Decision =
@@ -112,6 +124,8 @@ export interface Exchange {
   readonly approvals: readonly Approval[];
   /** null 이면 아직 도는 중이다. */
   readonly outcome: Outcome | null;
+  /** 저장에 드는 로그인 표시. 없으면 로그인을 기다리지도 다시 보내지도 않는다. */
+  readonly login?: LoginMark;
 }
 
 /**
@@ -162,8 +176,9 @@ export type Action =
    */
   | { readonly type: "restarted" }
   /**
-   * 요청을 보내려 받은 토큰의 묶음이 앞 사람의 것과 다르다. 앞 대화를 비우고 도는 교환 하나만 남긴다. 그 요청은 새 대화의
-   * 시작으로 간다. 앞 사람의 대화이니 다시 시작했다는 알림은 세우지 않는다.
+   * 요청을 보내려 받은 토큰의 묶음이 앞 사람의 것과 다르거나, 로그인한 사람이 로그아웃한 것이다(lib/owner). 앞 대화를 비우고
+   * 도는 교환 하나만 남긴다. 그 요청은 새 대화의 시작으로 간다. 앞 대화를 잇지 않으므로 다시 시작했다는 알림은 세우지
+   * 않는다.
    */
   | { readonly type: "switched" }
   /** 구독이 두 번 404 였다. 화면을 비우고 정보 알림만 남긴다. 다시 보낼 요청은 없다. */
@@ -435,12 +450,12 @@ function applyItem(state: Conversation, id: number, item: EndUserItem): Conversa
         item.output,
       );
     }
-    case "failed":
-      return {
-        ...settle(state, { kind: "failed", cause: item.cause, runId: item.run_id }),
-        reattach: null,
-        errorStreak: 0,
-      };
+    case "failed": {
+      const outcome: Outcome = { kind: "failed", cause: item.cause, runId: item.run_id };
+      const next = { ...settle(state, outcome), reattach: null, errorStreak: 0 };
+      // 실패 알림은 `role="alert"` 로 스스로 읽히지만 로그인 요구의 안내는 live 영역이 아니라 여기서 제목을 한 번 읽는다.
+      return endedForLogin(outcome) ? announce(next, "note", UNANSWERABLE_TITLE) : next;
+    }
     case "unfinished":
       return {
         ...settle(state, { kind: "unfinished", runId: running.runId }),

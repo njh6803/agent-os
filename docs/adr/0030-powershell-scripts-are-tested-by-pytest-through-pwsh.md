@@ -11,7 +11,7 @@ date: 2026-10-13
 
 **무엇을 시험하는가.** 판정이 인자에만 달린 함수를 시험한다. 접근성 트리를 누르고 프로세스와 로그를 찾는 부분은 실제 실행으로 확인하고, 그 안의 판정은 순수 함수로 떼어 시험한다. `Get-AppQuitMarker`에서 `Find-QuitMarker`를 뗀 모양이다. 판정을 떼기 어려우면 시험 본문이 그 함수가 부르는 cmdlet과 같은 이름의 함수를 정의해 가짜를 준다. PowerShell은 같은 이름이면 함수를 cmdlet보다 먼저 찾으므로, AST에서 떼어 낸 함수도 그 가짜를 부른다. 가짜가 받은 인자를 적어 내면 pytest가 부른 쪽이 넘긴 인자도 단언한다. Pester의 `Mock`과 `Should -Invoke`가 하는 일 가운데 가짜를 주는 일과 넘긴 인자를 단언하는 일이 이것으로 된다.
 
-**판.** pwsh의 판은 저장소가 고정하지 않는다. 이 PC는 7.6.6이다. CI의 `python` 잡은 러너 이미지에 깔린 판을 쓴다. 위 실행이 쓴 이미지는 `ubuntu-24.04` 20261004.327.1이고, 그 판의 README(`actions/runner-images`의 `images/ubuntu/Ubuntu2404-Readme.md`)를 받아 grep하니 PowerShell 7.6.6이었다(손으로 봤다). 클라우드 세션은 `.scratch/harness/cloud-setup.sh`가 깐다(대기열 138). 판이 갈려 결과가 갈리면 이미지를 올린 CI나 판을 올린 PC가 먼저 본다.
+**판.** pwsh의 판은 저장소가 고정하지 않는다. 이 PC는 7.6.6이다. CI의 `python` 잡은 러너 이미지에 깔린 판을 쓴다. (바뀜: ADR 0035 이력 2026-12-29 "CI의 파이썬 시험을 잡 둘로 나누고 잡마다 한 프로세스로 돈다") 위 실행이 쓴 이미지는 `ubuntu-24.04` 20261004.327.1이고, 그 판의 README(`actions/runner-images`의 `images/ubuntu/Ubuntu2404-Readme.md`)를 받아 grep하니 PowerShell 7.6.6이었다(손으로 봤다). 클라우드 세션은 `.scratch/harness/cloud-setup.sh`가 깐다(대기열 138). 판이 갈려 결과가 갈리면 이미지를 올린 CI나 판을 올린 PC가 먼저 본다.
 
 측정은 `.scratch/harness/probes/pwsh_test_seam.py`가 다시 낸다(pwsh 7.6.6, Windows 10). 사례 하나·차례로·같은 이름 함수의 갈래는 위 시험 파일의 `_call`을 그대로 부르고, 기동과 runspace의 갈래는 `_call`이 늘 붙이는 AST 추출을 빼야 해서 pwsh를 직접 띄운다. 프로브를 두 번 돌렸고, 한 번에 기동은 다섯 번, 사례 하나는 열 번 잰다.
 

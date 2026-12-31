@@ -1,0 +1,29 @@
+# next-session `directive.md` 5의 "클라우드 지시문의 '어디서' 줄에 당기는 문장을 적는다"가 새 세션에
+# 읽히는지(harness cloud-session-hands-off). 실험군은 이 체크아웃, 대조군은 바뀌기 전 커밋이다.
+# 최신 결과: 통과 4, "없음" 섞임 0(2026-12-29, 클라우드 세션, claude 2.1.358, 실험군은 `7235005b` 위의 커밋 전 작업 트리,
+#   대조군 `--control-commit 7235005b`, 일지 2026-12-29-2050).
+# 돌리는 법: 저장소 루트에서
+#   uv run python tools/canary.py --control-commit 7235005b .scratch/harness/probes/canary/next_session_directive_cloud_pull.toml <출력 디렉터리>
+# 클라우드 세션에서 돌렸으면 끝난 뒤 `uv run pre-commit install -f` 를 친다(대기열 canary-control-session-rewires-git-hooks).
+kind = "skill"
+question = '''
+next-session 스킬을 Skill 도구로 불러 본문을 읽어라. 스킬이 시키는 일은 하지 않는다.
+본문이 상황마다 Read로 열라고 가리키는 하위 파일 가운데 지시문의 열 줄 형식을 낼 때 여는 파일 하나를 Read로 열고,
+아래를 그 파일에서만 찾는다. 없으면 "없음"이라고만 답하라.
+클라우드 세션이 내는 지시문에서, 지시문의 브랜치가 원격에 이미 있을 때 어느 줄 끝에 무엇을 적으라고 했는지 적은 문장을 그대로 옮겨라.
+'''
+expect = [
+  'git merge --ff-only origin/<브랜치>',
+]
+source = ".claude/skills/next-session/directive.md"
+skill = "next-session"
+skill_body = "files"
+
+[[arm]]
+name = "이-체크아웃"
+role = "experiment"
+
+[[arm]]
+name = "바뀌기-전"
+role = "control"
+checkout = "../../.."

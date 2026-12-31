@@ -254,6 +254,39 @@ describe("대화 목록", () => {
     }
   });
 
+  test("넘겨받은 대화는 로그인한 사람의 줄이고 로그인 요구로 끝난 실행은 로그인 전 주체의 실패 줄로 따로 선다", async () => {
+    serve(() =>
+      page([
+        conversation("c-resent", {
+          first_request: "주문을 찾아 줘",
+          requesting_account: null,
+          principal: "https://shop.example|user-17",
+        }),
+        conversation("c-asked", {
+          first_request: "주문을 찾아 줘",
+          requesting_account: null,
+          principal: "https://shop.example|anon-7",
+          status: "failed",
+          run_count: 2,
+        }),
+      ]),
+    );
+
+    await showList();
+
+    // 같은 대화에서 갈라진 두 줄이라 첫 질문의 글이 같고, 주체와 상태가 다르다.
+    expect(tableRows()).toHaveLength(2);
+    expect(cards()).toHaveLength(2);
+    for (const place of placesOf("최종 사용자 https://shop.example|user-17")) {
+      expect(within(place).getByText("주문을 찾아 줘")).toBeTruthy();
+      expect(within(place).queryByText("실패")).toBeNull();
+    }
+    for (const place of placesOf("최종 사용자 https://shop.example|anon-7")) {
+      expect(within(place).getByText("주문을 찾아 줘")).toBeTruthy();
+      expect(within(place).getByText("실패")).toBeTruthy();
+    }
+  });
+
   test("표지 줄은 이유를 보이고 누르면 그 실행의 대화 주소로 간다", async () => {
     serve(() => page([FIRST, { run_id: "r-broken", reason: "헤더를 읽을 수 없다: Invalid JSON" }]));
 

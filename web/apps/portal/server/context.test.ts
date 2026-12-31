@@ -5,6 +5,7 @@ import { expect, test, vi } from "vitest";
 import type { AgentOs } from "./agent-os.ts";
 import { portalContext } from "./context.ts";
 import { loadPortal } from "./load.ts";
+import { createOidc } from "./oidc.ts";
 import { OUTSIDE } from "../testing/container-network.ts";
 import { ISSUER, rsaKey, siteSpec, testAssets, writeSetup } from "../testing/fixtures.ts";
 import type { PortalSiteSettings, WidgetAdmin } from "./widget-admin.ts";
@@ -45,6 +46,7 @@ function sources(widgetAdmin: WidgetAdmin = widgetAdminOf(site())) {
     now: () => 1_800_000_000_000,
     newAnonymousId: () => "id",
     agentOs: AGENT_OS,
+    oidc: createOidc(),
     widgetAdmin,
   };
 }

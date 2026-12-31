@@ -302,6 +302,7 @@ function pendingTurn(request: string, agent: string): Turn {
     agent,
     principal: "",
     requestingAccount: null,
+    takenOverPrincipal: null,
     startedAt: "",
     request,
     tools: [],

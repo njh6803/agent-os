@@ -82,7 +82,7 @@ expect_output = ['AssertionError: expected <p class="text-body font-semibold"></
 
 [[mutation.edit]]
 file = "web/apps/widget/components/pages/useConversation.ts"
-old = '''    held: () => bundle.current,'''
+old = '''    held: () => owner.current?.bundle ?? null,'''
 new = '''    held: () => null,'''
 
 [[mutation]]
@@ -165,14 +165,14 @@ new = '''    logoutUrl: null,'''
 [[mutation]]
 name = "로그아웃 요청을 내는 파일을 전역 fetch 금지의 예외에서 빼면 빨갛다"
 runner = "serial"
-tests = ["eslint.config.test.ts", "-t", "위젯의 창 없이 로그아웃하는 파일"]
+tests = ["eslint.config.test.ts", "-t", "창 없이 로그아웃하는 파일의 전역 fetch"]
 expect = "red"
 expect_output = ["Unexpected use of 'fetch'"]
 
 [[mutation.edit]]
 file = "web/eslint.config.mjs"
-old = '''    files: [PORTAL_PAGE_SCRIPT, WIDGET_RUNTIME_VALUES, WIDGET_LOGOUT_REQUEST],'''
-new = '''    files: [PORTAL_PAGE_SCRIPT, WIDGET_RUNTIME_VALUES],'''
+old = '''      WIDGET_LOGOUT_REQUEST,'''
+new = '''      // 로그아웃 파일을 뺀다'''
 
 # 단추 감싸개의 `shrink-0` 은 이름 쪽 `flex-1` 이 이미 지켜 주는 중복 보호라 그것만 빼는 변이는 빨갛지 않았다(손으로 봤다). 그래서
 # 단추를 지키는 실제 몫인 이름 쪽의 줄어듦(`min-w-0`)을 뺀다.

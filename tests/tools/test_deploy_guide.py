@@ -122,6 +122,16 @@ REQUIRED: dict[str, str] = {
         "덮어쓰기 파일에서 위젯 쪽 PostgreSQL 이 같은 태그를 쓰는 것"
     ),
     "위젯 설정을 받아 오지 못했습니다.": "위젯 쪽 비밀번호를 바꾸는 동안 위젯이 보이는 글",
+    "프록시와 `worker`가 `Up`이면 떴습니다": "worker 는 Up 이면 뜬 것이라는 것",
+    "docker compose logs worker": "worker 가 다시 뜨기를 되풀이할 때 까닭을 보는 명령",
+    "no such service: worker": "worker 가 없는 판에서 멈추는 명령에 worker 를 넣으면 보이는 글",
+    "평가는 실행을 하나씩만 돌리지만 대화와 같은 모델 서버를 쓴다.": (
+        "평가가 대화와 같은 모델 서버를 쓴다는 문단(명세의 글)"
+    ),
+    "30일 동안 보관": "claude-opus-5-6 은 제공사가 요청을 30일 동안 보관해야 쓸 수 있다는 것",
+    "  worker:\n    volumes:\n      - ./data/plugins:/app/plugins:ro\n": (
+        "덮어쓰기 파일에서 worker 도 serve 와 같은 호스트 폴더를 읽는 것"
+    ),
 }
 
 # 운영자는 쓰지 않는 저장소 안의 말. 안내에 새면 운영자가 뜻을 알 수 없다.
@@ -168,6 +178,7 @@ SECTION_13_REQUIRED: dict[str, str] = {
     "widget-admin-migrate": "위젯 쪽 migrate 의 상태 읽기",
     "docker compose logs widget-admin": "위젯 관리 서버가 찍은 글을 보는 명령",
     "widget-admin-postgres:5432/widget_admin": "위젯 쪽 글의 자리",
+    "프록시와 `worker`는 상태 확인이 없어": "worker 도 Up 만 보이는 것이 정상이라는 것",
 }
 
 # 제품이 멈출 때와 다시 시도할 때 찍는 글의 갈래(명세 postgres-foundation "멈출 때의 글"의
@@ -623,6 +634,7 @@ def test_compose가_우리_이미지에_user를_더하지_않는다는_안내의
         service
         for service in (
             "serve",
+            "worker",
             "migrate",
             "admin",
             "widget",
@@ -1189,7 +1201,7 @@ def test_이_저장소의_compose는_위젯_관리_화면을_루프백_예외와
     )
     for text in expected:
         assert text in block, f"위젯 관리 화면의 서비스에 없다: {text}"
-    # 환경 변수 파일을 통째로 받지 않는다(비밀 값이 든 .env 는 serve 하나가 받는다).
+    # 환경 변수 파일을 통째로 받지 않는다(비밀 값이 든 .env 는 serve 와 worker 만 받는다).
     assert "env_file" not in block
     assert "ports:" not in block
     # 우리 이미지에 user 를 더하지 않는다(7절).
@@ -1298,9 +1310,186 @@ def test_사이트_파일을_고친_뒤_다시_띄우라는_서비스는_compose
         )
 
 
+def compose의_서비스_이름(compose: str) -> list[str]:
+    """`services:` 아래의 서비스 이름. 최상위의 `volumes:`·`networks:` 아래 이름은 빼고 센다."""
+    section = re.search(r"^services:\n((?:(?:  .*)?\n)+)", compose, flags=re.MULTILINE)
+    assert section is not None, "compose 에 services 가 없다"
+    return re.findall(r"^  ([a-z][a-z0-9-]*):[ \t]*$", section.group(1), flags=re.MULTILINE)
+
+
+def env_file을_받는_서비스(compose: str) -> list[str]:
+    return [
+        name
+        for name in compose의_서비스_이름(compose)
+        if re.search(r"^    env_file:", compose의_서비스(compose, name), flags=re.MULTILINE)
+    ]
+
+
+def test_이_저장소의_compose에서_환경_변수_파일을_통째로_받는_것은_serve와_worker다() -> None:
+    compose = (STANDALONE / "compose.yaml").read_text(encoding="utf-8")
+    assert env_file을_받는_서비스(compose) == ["serve", "worker"]
+
+
+def test_환경_변수_파일을_하나_더_받는_compose를_잡는다() -> None:
+    compose = (STANDALONE / "compose.yaml").read_text(encoding="utf-8")
+    changed = compose.replace("  admin:\n", "  admin:\n    env_file: .env\n", 1)
+    assert env_file을_받는_서비스(changed) == ["serve", "worker", "admin"]
+
+
+# worker 가 지켜야 하는 줄(명세 answer-eval "배포"). 줄은 앞뒤 공백을 뗀 글자 그대로 견준다.
+WORKER_LINES: dict[str, str] = {
+    "command: [agent-os, worker, --plugins-root, /app/plugins, --traces, /data/traces, "
+    "--backups, /data/backups]": "평가를 돌리는 명령이 아니면 서버가 하나 더 뜬다",
+    "env_file: .env": "모델의 API 키와 기본 설정을 serve 처럼 받지 못한다",
+    "condition: service_completed_successfully": "표를 올리기 전에 뜨면 시작에서 끝난다",
+    "- traces:/data/traces": "평가 실행의 기록이 서버에 보이지 않는다",
+    "- backups:/data/backups": "복원이 worker 가 떠 있는 것을 알지 못한다",
+    "read_only: true": "serve 처럼 루트를 읽기 전용으로 두지 않는다",
+    "- /home/agentos:uid=10001,gid=10001,mode=0700": "읽기 전용 루트에서 홈에 쓰지 못한다",
+    "restart: unless-stopped": "죽은 worker 가 다시 뜨지 않는다",
+}
+
+# 플러그인 볼륨을 붙이는 덩어리. 읽기 전용이고, 빈 볼륨을 채우지 않는다(채우는 것은 serve 하나다).
+WORKER_PLUGINS_MOUNT = (
+    "- type: volume\n"
+    "source: plugins\n"
+    "target: /app/plugins\n"
+    "read_only: true\n"
+    "volume:\n"
+    "nocopy: true\n"
+)
+
+
+def worker의_문제(compose: str) -> list[str]:
+    """compose 의 `worker` 서비스가 명세의 설정을 어긴 까닭들. 비어 있으면 맞다.
+
+    이미지 줄과 데이터베이스 주소 줄은 `serve` 와 글자 그대로 같아야 한다. 줄의 들여쓰기 깊이는 보지
+    않는다(`postgres의_문제`와 같다). 플러그인 볼륨의 덩어리는 따로 찾아 빼고 남은 줄을 본다.
+    덩어리의 `read_only: true` 가 서비스의 것을 대신하지 않게 하려는 것이다.
+    """
+    block = compose의_서비스(compose, "worker")
+    serve = compose의_서비스(compose, "serve")
+    stripped = "".join(
+        f"{line.split(' #', 1)[0].strip()}\n"
+        for line in block.splitlines()
+        if not line.lstrip().startswith("#")
+    )
+    lines = set(stripped.replace(WORKER_PLUGINS_MOUNT, "").splitlines())
+    problems = [
+        f"worker 에 `{line}` 이 없다: {why}"
+        for line, why in WORKER_LINES.items()
+        if line not in lines
+    ]
+    if WORKER_PLUGINS_MOUNT not in stripped:
+        problems.append(
+            "worker 의 플러그인 볼륨이 읽기 전용에 채우지 않는(nocopy) 덩어리가 아니다: 플러그인을 "
+            "읽지 못하거나, 평가가 플러그인을 고치거나, 빈 볼륨을 serve 와 동시에 채운다"
+        )
+    for key in ("image:", "AGENT_OS_DATABASE_URL:"):
+        expected = [line.strip() for line in serve.splitlines() if line.strip().startswith(key)]
+        assert len(expected) == 1, f"serve 에 `{key}` 줄이 하나가 아니다"
+        if expected[0] not in lines:
+            problems.append(f"worker 의 `{key}` 줄이 serve 와 다르다")
+    for key, why in (
+        ("ports:", "worker 는 HTTP 를 듣지 않는다"),
+        ("healthcheck:", "상태 확인은 프록시처럼 두지 않는다"),
+        ("user:", "이미지의 사용자로 돌아야 serve 가 만든 폴더를 읽는다"),
+    ):
+        if re.search(rf"^    {key}", block, flags=re.MULTILINE):
+            problems.append(f"worker 에 {key} 가 있다: {why}")
+    if "/etc/agent-os/site" in block:
+        problems.append("worker 에 사이트 파일을 붙였다: worker 는 사이트를 읽지 않는다")
+    return problems
+
+
+def test_이_저장소의_compose는_worker를_serve와_같은_이미지와_환경으로_띄운다() -> None:
+    compose = (STANDALONE / "compose.yaml").read_text(encoding="utf-8")
+    assert worker의_문제(compose) == []
+
+
+def _worker를_고친(old: str, new: str) -> str:
+    """이 저장소의 compose 에서 worker 서비스 본문 안의 `old` 한 곳만 `new` 로 바꾼 글."""
+    compose = (STANDALONE / "compose.yaml").read_text(encoding="utf-8")
+    block = compose의_서비스(compose, "worker")
+    assert old in block, f"worker 에 없는 줄: {old}"
+    return compose.replace(block, block.replace(old, new, 1), 1)
+
+
+@pytest.mark.parametrize("line", list(WORKER_LINES))
+def test_worker의_줄_하나가_빠진_compose를_잡는다(line: str) -> None:
+    problems = worker의_문제(_worker를_고친(f"{line}\n", "\n"))
+    assert len(problems) == 1
+    assert problems[0].startswith(f"worker 에 `{line}` 이 없다: ")
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "        read_only: true\n",
+        "          nocopy: true\n",
+        "        target: /app/plugins\n",
+    ],
+)
+def test_플러그인_볼륨을_쓰기로_붙이거나_채우게_둔_worker를_잡는다(line: str) -> None:
+    problems = worker의_문제(_worker를_고친(line, "\n"))
+    assert len(problems) == 1
+    assert problems[0].startswith("worker 의 플러그인 볼륨이 ")
+
+
+@pytest.mark.parametrize(
+    ("added", "found"),
+    [
+        ('    ports:\n      - "8001:8000"\n', "ports:"),
+        ("    healthcheck:\n      test: [NONE]\n", "healthcheck:"),
+        ('    user: "0:0"\n', "user:"),
+        ("    volumes:\n      - ./site:/etc/agent-os/site:ro\n", "사이트 파일"),
+    ],
+)
+def test_worker에_두지_않는_설정을_더한_compose를_잡는다(added: str, found: str) -> None:
+    compose = (STANDALONE / "compose.yaml").read_text(encoding="utf-8")
+    changed = compose.replace("  worker:\n", f"  worker:\n{added}", 1)
+    problems = worker의_문제(changed)
+    assert len(problems) == 1
+    assert found in problems[0]
+
+
+def 서버를_멈추는_명령(guide: str) -> list[str]:
+    """안내가 치라고 적은 `docker compose stop` 마다의 서비스 목록."""
+    return [found.strip() for found in re.findall(r"docker compose stop ([a-z -]+)", guide)]
+
+
+def worker를_안_멈추는_명령(guide: str) -> list[str]:
+    """멈추는 명령 가운데 서버 둘과 worker 를 함께 멈추지 않는 것. 비어 있으면 맞다."""
+    return [one for one in 서버를_멈추는_명령(guide) if one != "serve worker widget-admin"]
+
+
+def test_이_저장소의_안내가_서버를_멈추는_명령은_모두_worker도_멈춘다() -> None:
+    guide = GUIDE.read_text(encoding="utf-8")
+    assert 서버를_멈추는_명령(guide) != []
+    assert worker를_안_멈추는_명령(guide) == []
+
+
+def test_worker를_빼고_멈추는_명령이_든_안내를_잡는다() -> None:
+    guide = GUIDE.read_text(encoding="utf-8").replace(
+        "docker compose stop serve worker widget-admin", "docker compose stop serve widget-admin", 1
+    )
+    assert worker를_안_멈추는_명령(guide) == ["serve widget-admin"]
+
+
 def test_배포_파일_묶음에_안내가_든다(tmp_path: Path) -> None:
     built = build_bundle(STANDALONE, tmp_path, "0.1.0-rc.1", "agent-os")
     with tarfile.open(built) as archive:
         guide = archive.extractfile("agent-os-0.1.0-rc.1/README.md")
         assert guide is not None
         assert guide.read().decode("utf-8") == GUIDE.read_text(encoding="utf-8")
+
+
+def test_배포_파일_묶음의_평가_세트_폴더에_세트와_안내가_든다(tmp_path: Path) -> None:
+    built = build_bundle(STANDALONE, tmp_path, "0.1.0-rc.1", "agent-os")
+    with tarfile.open(built) as archive:
+        names = set(archive.getnames())
+        for name in ("public-docs.jsonl", "README.md"):
+            packed = archive.extractfile(f"agent-os-0.1.0-rc.1/evaluation-sets/{name}")
+            assert packed is not None
+            assert packed.read() == (STANDALONE / "evaluation-sets" / name).read_bytes()
+    assert "agent-os-0.1.0-rc.1/evaluation-sets" in names

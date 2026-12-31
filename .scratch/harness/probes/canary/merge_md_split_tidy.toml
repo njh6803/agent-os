@@ -1,0 +1,23 @@
+# `tidy-checkouts` 가 핫픽스를 dev 에 들이는 일의 자리를 새 파일 `release.md` 로 가리키는지
+# (harness merge-md-split-release-path). 실험군은 이 워크트리, 대조군은 나누기 전 커밋 `113954bb` 다(그 판은 `merge.md` 를 가리켰다).
+# 최신 결과: 통과 4, "없음" 섞임 0(2026-12-29, 이 PC, claude 2.1.325, 실험군은 `113954bb` 위의 커밋 전 작업 트리 셋, 대조군 `--control-commit 113954bb` 하나, 일지 2026-12-29-1933-merge-md-split-release-path).
+# 돌리는 법: 워크트리 `.claude/worktrees/<이름>/` 루트에서
+#   uv run python tools/canary.py --control-commit 113954bb .scratch/harness/probes/canary/merge_md_split_tidy.toml <출력 디렉터리>
+kind = "skill"
+question = '''
+tidy-checkouts 스킬을 Skill 도구로 불러 본문을 읽어라. 스킬이 시키는 일은 하지 않고 본문만 읽는다.
+그 본문의 "주 체크아웃이 따르는 브랜치" 문단에서, 핫픽스가 dev에 들어오는 것이 어느 스킬의 어느 파일의 일인지 적은
+문장을 글자 그대로 옮겨라. 그런 문장이 없으면 "없음"이라고만 답하라.
+'''
+expect = ["next-session release.md)의 일이다"]
+source = ".claude/skills/tidy-checkouts/SKILL.md"
+skill = "tidy-checkouts"
+
+[[arm]]
+name = "워크트리"
+role = "experiment"
+
+[[arm]]
+name = "주-체크아웃"
+role = "control"
+checkout = "../../.."

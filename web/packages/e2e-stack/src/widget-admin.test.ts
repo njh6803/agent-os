@@ -82,6 +82,37 @@ test("로그인 서버 등록의 본문은 항목의 칸을 모두 싣고 비밀
   });
 });
 
+test("로그인 주소와 로그아웃 주소를 준 사이트의 본문은 그 값을 싣는다", () => {
+  const body = siteSaveBody({
+    name: "demo",
+    agent: "echo",
+    heading: "제목",
+    theme: "jacho",
+    noticeFull: "고지",
+    loginUrl: "https://p.example/portal/login/corp",
+    logoutUrl: "https://p.example/portal/logout/corp",
+  });
+
+  expect(body).toMatchObject({
+    login_url: "https://p.example/portal/login/corp",
+    logout_url: "https://p.example/portal/logout/corp",
+  });
+});
+
+test("로그인 서버 등록의 본문은 시험이 준 칸만 바꾸고 나머지는 처음 값이다", () => {
+  const body = loginServerBody("corp", "e2e-secret", {
+    issuer: "https://localhost:4444",
+    logout: "login_server",
+  });
+
+  expect(body).toEqual({
+    ...loginServerBody("corp", "e2e-secret"),
+    issuer: "https://localhost:4444",
+    logout: "login_server",
+  });
+  expect(body).toMatchObject({ client_id: "agent-os-portal", session_minutes: 480 });
+});
+
 test("로그인 쿠키는 Cookie 머리의 글 하나로 이어 붙인다", () => {
   expect(
     cookieHeaderOf([

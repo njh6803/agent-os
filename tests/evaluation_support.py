@@ -8,23 +8,28 @@
 from __future__ import annotations
 
 import io
+import json
 import shutil
-from collections.abc import AsyncGenerator, Sequence
-from contextlib import asynccontextmanager
+from collections.abc import AsyncGenerator, Awaitable, Callable, Generator, Mapping, Sequence
+from contextlib import asynccontextmanager, contextmanager
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 
 import anyio
+import pytest
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
-from langchain_core.language_models import LanguageModelInput
+from langchain_core.callbacks import AsyncCallbackManagerForLLMRun, CallbackManagerForLLMRun
+from langchain_core.language_models import BaseChatModel, LanguageModelInput
 from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
-from langchain_core.messages import AIMessage
+from langchain_core.messages import AIMessage, BaseMessage
 from langchain_core.messages.tool import tool_call
+from langchain_core.outputs import ChatGeneration, ChatResult
 from langchain_core.runnables import Runnable
 from tests.fake_backups import BACKUP_INPUTS, UnusedBackups
 from tests.fake_database import FakeDatabase
+from tests.fake_doc_search import serving
 from tests.fake_models import FakeModels
 from tests.fake_schedules import FakeSchedules
 from tools.database_for_tests import ScopedDatabase
@@ -41,6 +46,7 @@ from agent_os.evaluation.store import EvaluationStore
 from agent_os.http.accounts import AccountStore, Tier
 from agent_os.http.login_tokens import ACCESS_COOKIE, LoginDurations
 from agent_os.http.passwords import hash_password
+from agent_os.http.permissions import approval_check
 from agent_os.http.sites import Sites
 from agent_os.sdk import PluginName, Principal
 from agent_os.server import create_app
@@ -53,6 +59,7 @@ PASSWORD = "Correct-horse-9!"
 OPERATOR = "editor.one"
 WORKER_USER = "worker-user"
 CHOSEN_MODEL = "chosen-model"
+JUDGE_MODEL = "judge-model"
 DEFAULT_MODEL = PluginName("default-model")
 
 READING = {
@@ -78,6 +85,77 @@ class ToolAwareModel(GenericFakeChatModel):
         return self
 
 
+class Hang:
+    """답을 주지 않고 끝없이 기다리는 판정 모델의 턴."""
+
+
+@dataclass(frozen=True)
+class Watched:
+    """판정 도중에 `look`을 부른 뒤 `reply`로 답하는 판정 모델의 턴."""
+
+    look: Callable[[], Awaitable[None]]
+    reply: AIMessage
+
+
+class JudgeModel(BaseChatModel):
+    """대본대로 답하고 받은 글을 `asked`에 쌓는 가짜 판정 모델. 턴은 답, 던질 예외, `Hang`,
+    `Watched`다."""
+
+    turns: list[object]
+    asked: list[list[BaseMessage]]
+
+    @property
+    def _llm_type(self) -> str:
+        return "judge-fake"
+
+    def _generate(
+        self,
+        messages: list[BaseMessage],
+        stop: list[str] | None = None,
+        run_manager: CallbackManagerForLLMRun | None = None,
+        **kwargs: object,
+    ) -> ChatResult:
+        raise AssertionError("worker는 판정 모델을 비동기로 부른다")
+
+    async def _agenerate(
+        self,
+        messages: list[BaseMessage],
+        stop: list[str] | None = None,
+        run_manager: AsyncCallbackManagerForLLMRun | None = None,
+        **kwargs: object,
+    ) -> ChatResult:
+        self.asked.append(messages)
+        turn = self.turns.pop(0)
+        if isinstance(turn, Hang):
+            await anyio.sleep_forever()
+        if isinstance(turn, Watched):
+            await turn.look()
+            turn = turn.reply
+        if isinstance(turn, BaseException):
+            raise turn
+        assert isinstance(turn, AIMessage)
+        return ChatResult(generations=[ChatGeneration(message=turn)])
+
+
+def judge(*turns: AIMessage | BaseException | Hang | Watched) -> JudgeModel:
+    return JudgeModel(turns=list(turns), asked=[])
+
+
+def verdict(*, correct: bool, ungrounded: bool = False, reason: str = "까닭") -> AIMessage:
+    """판정 하나를 적은 답."""
+    return _judged({"correct": correct, "ungrounded": ungrounded, "reason": reason})
+
+
+def verdict_without_grounding(*, correct: bool, reason: str = "까닭") -> AIMessage:
+    """`ungrounded`를 적지 않은 답. 읽는 법이 없는 세트의 판정이다."""
+    return _judged({"correct": correct, "reason": reason})
+
+
+def _judged(body: dict[str, object]) -> AIMessage:
+    usage = {"input_tokens": 100, "output_tokens": 20, "total_tokens": 120}
+    return AIMessage(content=json.dumps(body, ensure_ascii=False), usage_metadata=usage)
+
+
 def model(*turns: AIMessage) -> ToolAwareModel:
     return ToolAwareModel(messages=iter(turns))
 
@@ -96,6 +174,12 @@ def says(text: str) -> AIMessage:
     return AIMessage(content=text)
 
 
+def metered(text: str) -> AIMessage:
+    """토큰 사용량을 적은 답."""
+    usage = {"input_tokens": 11, "output_tokens": 7, "total_tokens": 18}
+    return AIMessage(content=text, usage_metadata=usage)
+
+
 def reads(call_id: str = "g1") -> AIMessage:
     """저장소의 기본 규칙이 묻는 도구(`get_document`)를 청하는 모델의 턴."""
     call = tool_call(name="get_document", args={"document_id": "none"}, id=call_id)
@@ -112,7 +196,7 @@ def item(item_id: str, request: str, *evidence: tuple[str, str]) -> dict[str, ob
 
 
 def plugins_root(folder: Path, search_url: str) -> Path:
-    """저장소의 기본 에이전트와 그 연결과 스킬과 규칙의 사본. 검색 서버의 주소만 바꾸고 모델 둘을
+    """저장소의 기본 에이전트와 그 연결과 스킬과 규칙의 사본. 검색 서버의 주소만 바꾸고 모델 셋을
     더한다. 에이전트는 모델을 정하지 않는다."""
     root = folder / "plugins"
     for relative in ("agents/assistant", "skills/cite-sources", "mcp/doc-search"):
@@ -126,7 +210,7 @@ def plugins_root(folder: Path, search_url: str) -> Path:
     text = manifest.read_text(encoding="utf-8")
     assert text.count(SERVER_URL_LINE) == 1, text
     manifest.write_text(text.replace(SERVER_URL_LINE, f'url = "{search_url}"'), encoding="utf-8")
-    for name in (DEFAULT_MODEL, CHOSEN_MODEL):
+    for name in (DEFAULT_MODEL, CHOSEN_MODEL, JUDGE_MODEL):
         directory = root / "models" / name
         directory.mkdir(parents=True)
         (directory / "plugin.toml").write_text(
@@ -169,10 +253,16 @@ class Rig:
         *,
         models: FakeModels | None = None,
         clock: Clock | None = None,
+        may_decide: Callable[[str], Awaitable[bool]] | None = None,
+        judging: BaseChatModel | None = None,
+        judge_timeout_seconds: float = 5.0,
     ) -> tuple[Worker, FakeModels]:
         """`chosen`은 고른 모델의 대본이다. 기본 모델은 대본이 비어 있어, 고른 모델 대신 쓰이면
-        실행이 실패한다. `models`를 주면 `chosen` 대신 그것을 쓰고, `clock`은 worker의 시계다."""
-        models = models or FakeModels(model(), by_name={CHOSEN_MODEL: chosen})
+        실행이 실패한다. `judging`은 판정 모델이다. `models`를 주면 `chosen`과 `judging` 대신
+        그것을 쓰고, `clock`은 worker의 시계다. `may_decide`는 계정이 지금도 승인을 결정할 수
+        있는지 묻는 함수이고, 주지 않으면 `main`이 짓는 것과 같다."""
+        by_name: dict[str, BaseChatModel] = {CHOSEN_MODEL: chosen, JUDGE_MODEL: judging or judge()}
+        models = models or FakeModels(model(), by_name=by_name)
         worker = Worker(
             principal=Principal(WORKER_USER),
             plugins=FilesystemPlugins(self.plugins),
@@ -182,9 +272,22 @@ class Rig:
             evaluations=self.evaluations,
             traces=JsonlEvaluationTraces(self.traces),
             run_timeout_seconds=None,
+            may_decide=may_decide or approval_check(self.accounts),
+            judge_timeout_seconds=judge_timeout_seconds,
             log=self.log.append,
         )
         return worker, models
+
+
+@contextmanager
+def live_worker(rig: Rig) -> Generator[None]:
+    """worker 프로세스가 쥐는 잠금을 시험이 쥔다. 서버는 worker가 떠 있다고 본다."""
+    held = WorkerLockFile(rig.backups).try_hold()
+    assert held is not None
+    try:
+        yield
+    finally:
+        held.release()
 
 
 @asynccontextmanager
@@ -222,6 +325,7 @@ async def rig_and_client(
         schedules=FakeSchedules(),
         evaluations=evaluations,
         worker_lock=WorkerLockFile(backups),
+        evaluation_traces=JsonlEvaluationTraces(traces),
         sleep=anyio.sleep,
     )
     rig = Rig(
@@ -242,17 +346,44 @@ async def rig_and_client(
         await adapter.close()
 
 
+@asynccontextmanager
+async def scripted_search(
+    folder: Path,
+    database: ScopedDatabase,
+    monkeypatch: pytest.MonkeyPatch,
+    scripted: Mapping[str, list[dict[str, str]] | None],
+    *options: str,
+) -> AsyncGenerator[tuple[Rig, AsyncClient]]:
+    """질의마다의 검색 결과를 대본으로 정한 가짜 검색 서버와 `rig_and_client`를 함께 연다. 값이
+    `None`인 질의는 검색이 실패한다."""
+    monkeypatch.setenv("DOC_SEARCH_AUTHORIZATION", AUTHORIZATION)
+    server_folder = folder / "doc-search"
+    server_folder.mkdir()
+    script = server_folder / "scripted.json"
+    script.write_text(json.dumps(scripted, ensure_ascii=False), encoding="utf-8")
+    flags = ("--expect-authorization", AUTHORIZATION, "--scripted-results", str(script))
+    with serving(server_folder, *flags, *options) as server:
+        async with rig_and_client(folder, database, server.url) as pair:
+            yield pair
+
+
 async def _log_in(client: AsyncClient, accounts: AccountStore) -> None:
+    client.headers["Cookie"] = await login_cookie(client, accounts, OPERATOR)
+
+
+async def login_cookie(client: AsyncClient, accounts: AccountStore, name: str) -> str:
+    """'평가 관리' 권한이 있는 계정을 만들어 로그인하고 그 계정의 `Cookie` 머리 값을 준다. 두 번째
+    계정으로 요청하는 시험은 이 값을 요청의 머리에 싣는다."""
     async with accounts.transaction() as work:
         await work.add(
             _SeedAccount(
-                name=OPERATOR,
+                name=name,
                 tier="admin",
                 password_hash=hash_password(PASSWORD),
                 created_at=datetime.now(UTC),
             )
         )
-    response = await client.post("/auth/login", json={"name": OPERATOR, "password": PASSWORD})
+    response = await client.post("/auth/login", json={"name": name, "password": PASSWORD})
     assert response.status_code == 204, response.text
     token = ""
     for line in response.headers.get_list("set-cookie"):
@@ -260,4 +391,4 @@ async def _log_in(client: AsyncClient, accounts: AccountStore) -> None:
         if key == ACCESS_COOKIE:
             token = rest.partition(";")[0]
     client.cookies.clear()
-    client.headers["Cookie"] = f"{ACCESS_COOKIE}={token}"
+    return f"{ACCESS_COOKIE}={token}"

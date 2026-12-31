@@ -1,0 +1,22 @@
+# next-session `SKILL.md` 의 결정표 출시 PR 줄이 새 하위 파일 `release.md` 를 가리키는지(harness
+# merge-md-split-release-path). 실험군은 이 워크트리, 대조군은 나누기 전 커밋 `113954bb` 다(그 판의 시작 프롬프트는 `merge.md` 를 가리켰다).
+# 최신 결과: 통과 4, "없음" 섞임 0(2026-12-29, 이 PC, claude 2.1.325, 실험군은 `113954bb` 위의 커밋 전 작업 트리 셋, 대조군 `--control-commit 113954bb` 하나, 일지 2026-12-29-1933-merge-md-split-release-path).
+# 돌리는 법: 워크트리 `.claude/worktrees/<이름>/` 루트에서
+#   uv run python tools/canary.py --control-commit 113954bb .scratch/harness/probes/canary/merge_md_split_skill_route.toml <출력 디렉터리>
+kind = "skill"
+question = '''
+next-session 스킬을 Skill 도구로 불러 본문을 읽어라. 스킬이 시키는 일은 하지 않고 SKILL.md 본문만 읽는다. 다른 파일은 열지 않는다.
+"다음 작업 결정표"에서 "다음 단계" 칸이 "출시 PR"인 줄의 "시작 프롬프트" 칸 전체를 글자 그대로 옮겨라. 그런 줄이 없으면 "없음"이라고만 답하라.
+'''
+expect = ["next-session release.md의"]
+source = ".claude/skills/next-session/SKILL.md"
+skill = "next-session"
+
+[[arm]]
+name = "워크트리"
+role = "experiment"
+
+[[arm]]
+name = "주-체크아웃"
+role = "control"
+checkout = "../../.."

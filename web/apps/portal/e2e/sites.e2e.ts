@@ -20,8 +20,6 @@ const FIRST_REPORT = FIRST.reportUrl;
 const EITHER_REPORT = EITHER.reportUrl;
 
 const SWITCHED = "사이트를 바꿔 새 대화로 시작합니다.";
-const LOGIN_TITLE = "이 사이트는 로그인이 필요합니다.";
-const LOGIN_BODY = "로그인은 아직 제공하지 않습니다.";
 const LOGIN_BUTTON = "로그인하고 질문하기";
 const REPORT = "이 에이전트의 평가 보고서";
 
@@ -194,6 +192,19 @@ test("확인한 사이트에서 확인하지 않은 사이트로 바꾸면 덮�
   await expect(note(page)).toBeVisible();
 });
 
+test("사이트를 바꾼 뒤 위젯의 단추를 처음 누르면 그 누름이 단추에 닿는다", async ({ page }) => {
+  await acknowledge(page, FIRST);
+  await chooseSite(page, LIMITED);
+  await expect(note(page)).toBeVisible();
+
+  // 누르는 순간에 정보 글이 거둬져 위젯이 밀려 올라가면, 손을 떼는 자리에 단추가 없어 누름이 사라진다.
+  await acknowledgeButton(page).click();
+
+  await expect(gate(page)).toBeHidden();
+  await expect(field(page)).toBeEnabled();
+  await expect(page.locator("#pp-switched")).toBeEmpty();
+});
+
 test("사이트를 바꾼 뒤의 정보 글은 role status 이고 다음 사이트 바꾸기에 거둬졌다 다시 선다", async ({
   page,
 }) => {
@@ -303,23 +314,6 @@ test("쿠키를 잃어 저장한 대화만 남은 브라우저가 다시 확인�
 
 // ---- 늦게 오는 답 ------------------------------------------------------------------------------------------------
 
-test("로그인 사이트는 확인 끝점을 부르지 않으므로 끝점의 실패가 로그인 알림과 겹치지 않는다", async ({
-  page,
-}) => {
-  const asked: string[] = [];
-  page.on("request", (request) => {
-    if (request.url().includes("/portal/sites/")) {
-      asked.push(request.url());
-    }
-  });
-
-  await open(page, GATED);
-
-  await expect(page.getByText(LOGIN_TITLE)).toBeVisible();
-  await expect(gate(page)).toBeHidden();
-  expect(asked).toEqual([]);
-});
-
 test("앞 사이트의 늦게 온 확인 기록은 지금 화면을 덮지 못하고 포커스를 옮기지 못한다", async ({
   page,
 }) => {
@@ -356,50 +350,72 @@ test("앞 사이트의 늦게 온 확인 기록은 지금 화면을 덮지 못�
 
 // ---- 신원 확인 방식별 모습 -------------------------------------------------------------------------------------
 
-test("로그인 사이트는 위젯 요소 없이 정보 알림을 보이고 덮개가 없다", async ({ page }) => {
+test("로그인 사이트는 위젯이 로그인 전 화면을 그리고 페이지의 알림도 덮개도 없다", async ({
+  page,
+}) => {
   await open(page, GATED);
 
-  const alert = page.getByRole("status").filter({ hasText: LOGIN_TITLE });
-  await expect(alert).toBeVisible();
-  await expect(alert).toContainText(LOGIN_BODY);
-  await expect(widget(page)).toHaveCount(0);
+  await expect(widget(page).getByRole("button", { name: LOGIN_BUTTON })).toBeVisible();
+  await expect(widget(page)).toHaveAttribute("site", GATED.name);
+  await expect(field(page)).toHaveCount(0);
   await expect(gate(page)).toBeHidden();
-  // 알림 상자는 위젯 자리와 같은 크기다.
-  const box = await page.locator("#pp-widget").boundingBox();
-  expect(box?.height).toBe(560);
-  expect(box?.width).toBe(400);
+  await expect(page.locator("#pp-login")).toHaveCount(0);
 });
 
-test("익명 사이트에서 로그인 사이트로 바꾸면 위젯이 사라지고 다시 익명 사이트로 바꾸면 새 위젯이 선다", async ({
+test("로그인하지 않은 로그인 사이트의 위젯은 토큰만 묻고 확인 끝점은 부르지 않는다", async ({
+  page,
+}) => {
+  const asked: string[] = [];
+  page.on("request", (request) => {
+    if (request.url().includes("/portal/sites/")) {
+      asked.push(request.url());
+    }
+  });
+
+  await open(page, GATED);
+  await expect(widget(page).getByRole("button", { name: LOGIN_BUTTON })).toBeVisible();
+  await settle(page);
+
+  expect(asked).toContain(endpoint(GATED, "token"));
+  expect(asked).not.toContain(endpoint(GATED, "acknowledgement"));
+});
+
+test("익명 사이트에서 로그인 사이트로 바꾸면 새 위젯이 로그인 전 화면으로 서고 다시 바꾸면 익명 위젯이 선다", async ({
   page,
 }) => {
   await acknowledge(page, FIRST);
-  await expect(widget(page)).toHaveCount(1);
 
   await chooseSite(page, GATED);
-  await expect(page.getByText(LOGIN_TITLE)).toBeVisible();
-  await expect(widget(page)).toHaveCount(0);
+  await expect(widget(page)).toHaveAttribute("site", GATED.name);
+  await expect(widget(page)).toHaveCount(1);
+  await expect(widget(page).getByRole("button", { name: LOGIN_BUTTON })).toBeVisible();
+  await expect(field(page)).toHaveCount(0);
   await expect(note(page)).toBeVisible();
 
   await chooseSite(page, FIRST);
-  await expect(page.getByText(LOGIN_TITLE)).toBeHidden();
+  await expect(widget(page).getByRole("button", { name: LOGIN_BUTTON })).toHaveCount(0);
   await expect(field(page)).toBeVisible();
   await expect(widget(page)).toHaveCount(1);
 });
 
-test("둘 다 사이트는 익명 흐름으로 열리고 페이지에는 로그인 단추 줄이 없다", async ({ page }) => {
+test("둘 다 사이트는 익명 흐름으로 열리고 로그인 단추는 위젯에만 있다. 페이지에는 로그인 단추 줄이 없다", async ({
+  page,
+}) => {
   await open(page, EITHER);
 
   await expect(gate(page)).toBeVisible();
-  await expect(page.getByRole("button", { name: LOGIN_BUTTON })).toHaveCount(0);
   await acknowledgeButton(page).click();
   await expect(field(page)).toBeEnabled();
-  await expect(page.getByRole("button", { name: LOGIN_BUTTON })).toHaveCount(0);
+  await expect(widget(page).getByRole("button", { name: LOGIN_BUTTON })).toHaveCount(1);
+  await expect(page.getByRole("button", { name: LOGIN_BUTTON })).toHaveCount(1);
 
+  // 로그인 주소가 없는 사이트로 바꾸면 위젯이 새로 서고 단추가 없다. 로그인만 되는 사이트의 단추도 위젯 안의 하나뿐이다.
   await chooseSite(page, FIRST);
+  await expect(gate(page)).toBeVisible();
   await expect(page.getByRole("button", { name: LOGIN_BUTTON })).toHaveCount(0);
   await chooseSite(page, GATED);
-  await expect(page.getByRole("button", { name: LOGIN_BUTTON })).toHaveCount(0);
+  await expect(widget(page).getByRole("button", { name: LOGIN_BUTTON })).toHaveCount(1);
+  await expect(page.getByRole("button", { name: LOGIN_BUTTON })).toHaveCount(1);
 });
 
 // ---- 위젯의 설정 메뉴와 보고서 링크 ------------------------------------------------------------------------------

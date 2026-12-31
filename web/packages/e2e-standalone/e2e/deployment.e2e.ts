@@ -35,6 +35,7 @@ const SERVICES = [
   "proxy",
   "postgres",
   "serve",
+  "worker",
   "admin",
   "widget",
   "portal",
@@ -42,6 +43,10 @@ const SERVICES = [
   "widget-admin",
   "widget-admin-ui",
 ] as const;
+// 평가 실행의 트레이스 폴더. worker 가 쓰고, serve 는 백업과 복원에서 읽고 쓴다. 둘은 같은 사용자(uid 10001)다.
+const EVALUATION_TRACES = "/data/traces/evaluations";
+// 항목 하나짜리 평가를 worker 가 줄에서 집어 끝낼 때까지 기다리는 상한.
+const WORKER_EVALUATION_TIMEOUT_MS = 120_000;
 // 배치를 내렸다 다시 띄우는 사례의 상한. `up --wait` 의 상한(UP_WAIT_SECONDS)에 내리기와 확인의 여유를 더한다. 위젯은 이미지에
 // 지어 둔 빌드로 서므로 다시 띄워도 빌드하지 않는다.
 const RESTART_TIMEOUT_MS = (UP_WAIT_SECONDS + 180) * 1000;
@@ -220,6 +225,49 @@ test("프록시는 관리 면과 허용 목록 밖의 경로를 404 로 막고, 
     blocked.map(async (path) => [path, (await rawGet(path)).status]),
   );
   expect(statuses).toEqual(blocked.map((path) => [path, 404]));
+});
+
+// 로그인 서버에서 돌아오는 주소의 `?` 뒤에는 인가 코드가 있다. 로그인 서버를 등록하지 않아도 볼 수 있다.
+test("프록시의 접속 기록은 /portal/login/ 아래 주소의 ? 뒤를 적지 않고 다른 주소는 그대로 적는다", async ({
+  request,
+}) => {
+  const run = randomBytes(8).toString("hex");
+  const secret = `code-${run}`;
+  const query = `?code=${secret}&state=${secret}`;
+  const overTls = `/portal/login/log-${run}-tls/callback`;
+  const overHttp = `/portal/login/log-${run}-http/callback`;
+  const other = `/portal/health?probe=${run}`;
+  // 받은 줄은 /portal/login/ 으로 시작하지만 nginx 가 정규화하면 /portal/health 라 로그인 주소가 아니다.
+  const dotted = `/portal/login/log-${run}-dotted/../../health?probe=${run}`;
+
+  await rawGet(`${overTls}${query}`);
+  const moved = await request.get(`http://127.0.0.1${overHttp}${query}`, { maxRedirects: 0 });
+  expect(moved.status()).toBe(308);
+  expect((await rawGet(other)).status).toBe(200);
+  await request.get(`http://127.0.0.1${other}`, { maxRedirects: 0 });
+  // 200 은 nginx 가 정규화한 경로로 넘겼다는 뜻이다.
+  expect((await rawGet(dotted)).status).toBe(200);
+
+  // 접속 기록이 도커 로그에 닿을 때까지 기다린다. 두 리스너가 같은 표준 출력에 적는다.
+  const written = [`"GET ${overTls}`, `"GET ${overHttp}`, `"GET /portal/login/log-${run}-dotted/`];
+  let logs = "";
+  await expect
+    .poll(async () => {
+      logs = await compose().ensure(["logs", "--no-color", "proxy"], 60_000);
+      return (
+        written.every((line) => logs.includes(line)) && logs.split(`"GET ${other} HTTP/`).length
+      );
+    })
+    // 다른 주소의 줄은 리스너마다 하나씩, 둘이면 split 조각이 셋이다.
+    .toBe(3);
+
+  expect(logs, "로그인 주소의 ? 뒤가 접속 기록에 남았다").not.toContain(secret);
+  // 경로는 남아야 한다. 접속 기록을 통째로 끈 설정이 초록이 되지 않게 한다.
+  expect(logs).toContain(`"GET ${overTls} HTTP/1.1"`);
+  expect(logs).toContain(`"GET ${overHttp} HTTP/1.1"`);
+  expect(logs, "로그인이 아닌 요청의 ? 뒤가 접속 기록에서 빠졌다").toContain(
+    `"GET ${dotted} HTTP/1.1"`,
+  );
 });
 
 test("관리 화면은 서버의 루프백 3000 에서도 프록시를 거치지 않고 열린다", async ({ request }) => {
@@ -833,6 +881,173 @@ test("백업 볼륨은 두 서버 모두 uid 10001 의 소유이고 그 사용�
   }
 });
 
+/** JSON 객체의 칸 하나. 객체가 아니면 `undefined` 다. */
+function fieldOf(body: unknown, key: string): unknown {
+  if (typeof body !== "object" || body === null) {
+    return undefined;
+  }
+  const value: unknown = Reflect.get(body, key);
+  return value;
+}
+
+function textOf(body: unknown, key: string): string {
+  const value = fieldOf(body, key);
+  if (typeof value !== "string") {
+    throw new Error(`${key} 가 글자가 아니다: ${JSON.stringify(body)}`);
+  }
+  return value;
+}
+
+function firstOf(body: unknown, key: string): unknown {
+  const value = fieldOf(body, key);
+  if (!Array.isArray(value) || value.length === 0) {
+    throw new Error(`${key} 가 빈 목록이거나 목록이 아니다: ${JSON.stringify(body)}`);
+  }
+  const first: unknown = value[0];
+  return first;
+}
+
+/**
+ * 세트의 첫 판을 모델 없는 에이전트로 평가하고 끝남이 될 때까지 기다린다. echo 에이전트는 모델을 정하지 않아 평가에 모델을
+ * 적는다. 평가의 id 와 관리 API 를 읽는 함수를 돌려준다.
+ */
+async function finishedEvaluation(
+  request: APIRequestContext,
+  headers: Record<string, string>,
+  setId: string,
+): Promise<{ evaluationId: string; read: (path: string) => Promise<unknown> }> {
+  const started = await request.post(`${ADMIN_ORIGIN}/api/evaluations`, {
+    headers,
+    data: { set_id: setId, version: 1, agent: FIXTURE_AGENT, model: "claude-haiku-5-5" },
+  });
+  expect(started.status(), await started.text()).toBe(202);
+  const evaluationId = textOf(await started.json(), "id");
+
+  const read = async (path: string): Promise<unknown> => {
+    const response = await request.get(`${ADMIN_ORIGIN}/api/${path}`, { headers });
+    expect(response.status(), path).toBe(200);
+    const body: unknown = await response.json();
+    return body;
+  };
+  await expect
+    .poll(async () => textOf(await read(`evaluations/${evaluationId}`), "state"), {
+      timeout: WORKER_EVALUATION_TIMEOUT_MS,
+    })
+    .toBe("finished");
+  return { evaluationId, read };
+}
+
+test("worker 가 평가를 끝까지 돌려 만든 기록 폴더를 serve 가 읽고 평가를 지우면 함께 지우며, serve 가 만든 폴더를 worker 가 읽는다", async ({
+  request,
+}) => {
+  // worker 가 줄에서 집어 끝내기를 기다리는 상한(아래 poll)이 기본 시험 상한보다 길다.
+  test.setTimeout(WORKER_EVALUATION_TIMEOUT_MS + 60_000);
+  const { accountName, accountPassword } = deployment();
+  const headers = {
+    Cookie: await loginCookie(request, ADMIN_ORIGIN, accountName, accountPassword),
+  };
+  const requestText = "worker-e2e";
+  // 항목에는 검사가 하나는 있어야 저장되고, 검색 근거를 적으면 읽는 법도 적어야 한다. echo 는 도구를 부르지 않아 검색은
+  // 빗나가지만 시도의 실패는 아니다.
+  const created = await request.post(`${ADMIN_ORIGIN}/api/evaluation-sets`, {
+    headers,
+    data: {
+      name: `e2e-${randomBytes(4).toString("hex")}`,
+      settings: {
+        reading: {
+          tool: "search",
+          document: "document",
+          text: "text",
+          title: "title",
+          source_line: "{제목}",
+        },
+      },
+      items: [
+        { id: "one", request: requestText, evidence: [{ document: "a.docx", passage: "근거" }] },
+      ],
+    },
+  });
+  expect(created.status()).toBe(201);
+  // 평가에 적는 모델이 새 모델 플러그인이라, 이미지의 플러그인 볼륨에 그 플러그인이 실린 것도 함께 본다.
+  const setId = textOf(await created.json(), "id");
+  const { evaluationId, read } = await finishedEvaluation(request, headers, setId);
+  expect(fieldOf(await read(`evaluations/${evaluationId}`), "worker_running")).toBe(true);
+  const attempt = firstOf(
+    firstOf(await read(`evaluations/${evaluationId}/items`), "items"),
+    "attempts",
+  );
+  expect(fieldOf(attempt, "failure_cause"), JSON.stringify(attempt)).toBeNull();
+  const runId = textOf(attempt, "run_id");
+
+  // worker 가 만든 폴더의 실행 기록을 serve 가 읽는다.
+  const folder = `${EVALUATION_TRACES}/${evaluationId}`;
+  const owner = await compose().inService("serve", ["stat", "-c", "%u:%g", folder]);
+  expect(owner.trim()).toBe("10001:10001");
+  const trace = await compose().inService("serve", ["cat", `${folder}/${runId}.jsonl`]);
+  expect(trace).toContain(`chars:${String(requestText.length)}`);
+
+  // 평가를 지우면 serve 가 worker 가 만든 폴더를 지운다. 폴더가 있었다는 것은 바로 위에서 읽었다.
+  const removed = await request.delete(`${ADMIN_ORIGIN}/api/evaluations/${evaluationId}`, {
+    headers,
+  });
+  expect(removed.status(), await removed.text()).toBe(204);
+  const left = await compose().inService("serve", [
+    "sh",
+    "-c",
+    `test -e ${folder} && echo present || echo absent`,
+  ]);
+  expect(left.trim()).toBe("absent");
+
+  // serve 가 만든 폴더를 worker 가 읽는다(복원은 serve 이미지가 기록 폴더를 다시 만든다).
+  const made = `${EVALUATION_TRACES}/e2e-made-by-serve`;
+  await compose().inService("serve", [
+    "sh",
+    "-c",
+    `mkdir ${made} && echo written-by-serve > ${made}/f`,
+  ]);
+  const seen = await compose().inService("worker", ["cat", `${made}/f`]);
+  expect(seen.trim()).toBe("written-by-serve");
+  await compose().inService("worker", ["sh", "-c", `echo again >> ${made}/f`]);
+  await compose().inService("serve", ["rm", "-r", made]);
+});
+
+test("묶음에 든 계산 평가 세트를 올려 픽스처 에이전트로 돌리면 모델 키 없이 평가가 끝남이 되고 결과가 읽힌다", async ({
+  request,
+}) => {
+  test.setTimeout(WORKER_EVALUATION_TIMEOUT_MS + 60_000);
+  const { dir, accountName, accountPassword } = deployment();
+  const headers = {
+    Cookie: await loginCookie(request, ADMIN_ORIGIN, accountName, accountPassword),
+  };
+  // 명세의 파일을 올리는 길 그대로, 파일의 글을 검사 경로로 보내고 읽어 낸 설정과 항목으로 세트를 만든다.
+  const text = readFileSync(join(dir, "evaluation-sets", "calc-tools.jsonl"), "utf-8");
+  const checked = await request.post(`${ADMIN_ORIGIN}/api/evaluation-sets/check`, {
+    headers,
+    data: { text },
+  });
+  expect(checked.status(), await checked.text()).toBe(200);
+  const file: unknown = await checked.json();
+  expect(fieldOf(file, "problems")).toEqual([]);
+  const created = await request.post(`${ADMIN_ORIGIN}/api/evaluation-sets`, {
+    headers,
+    data: {
+      name: `e2e-calc-${randomBytes(4).toString("hex")}`,
+      settings: fieldOf(file, "settings"),
+      items: fieldOf(file, "items"),
+    },
+  });
+  expect(created.status(), await created.text()).toBe(201);
+  // 픽스처 에이전트는 모델을 부르지 않는다. 도구를 부르지 않아 검사는 틀리지만 여기서는 보지 않는다.
+  const setId = textOf(await created.json(), "id");
+  const { evaluationId, read } = await finishedEvaluation(request, headers, setId);
+  const items = await read(`evaluations/${evaluationId}/items`);
+  expect(fieldOf(items, "counts"), JSON.stringify(items)).toMatchObject({
+    all: 12,
+    finished: 12,
+    failed: 0,
+  });
+});
+
 test("serve 이미지는 볼륨에 가려지지 않는 둘째 자리에 예시 플러그인을 root 소유로 둔다", async () => {
   const listed = await compose().inService("serve", ["ls", "/usr/share/agent-os/plugins/agents"]);
   expect(listed.split("\n").map((line) => line.trim())).toContain("calc");
@@ -1259,6 +1474,9 @@ test("데이터베이스에 넣어 둔 줄은 docker compose down 과 up 뒤에�
 
   const serve = await containersOf("serve");
   expect(serve.map(({ state, health }) => [state, health])).toEqual([["running", "healthy"]]);
+  // worker 는 상태 확인이 없어 도는지만 본다.
+  const worker = await containersOf("worker");
+  expect(worker.map(({ state }) => state)).toEqual(["running"]);
   expect((await psql("SELECT value FROM e2e_kept")).trim()).toBe(value);
   const logs = await compose().ensure(["logs", "--no-color", "migrate"], 60_000);
   expect(logs).toContain(`표가 이미 마지막 판(${productRevision()})입니다.`);

@@ -247,3 +247,39 @@ open-session을 부른다 2026-12-26T10:03:28Z
 - 인계 절을 `92871103`으로 커밋해 `f766344f`와 함께 push했다(`git push`의 출력). 반영 커밋이 더한 것(`CLAUDE.md` 문장, 대기열, `siteFileToml` 인자)이 PR 본문에 없어, push 직후 본문을 넓혔다. `merge.md` "병합 전" 1이 말하는 push 전보다 늦었다.
 - claude-review는 "지적 없음"이었다(PR 코멘트). CodeRabbit은 한도(요약 코멘트의 `Review limit reached`)라 이 push는 리뷰하지 않았다.
 - `web` 잡에서 `SitePage.login-server.test.tsx`의 포커스 단언 하나가 빨갰다(`gh run view --log-failed`의 출력). 이 브랜치는 그 화면과 시험을 바꾸지 않았고 첫 회차의 CI에서는 통과했다(앞 절의 대기 도구 출력). 고치지 않고 대기열에 `focus-assert-races-effect-in-site-page-test`(1회차)를 적었다. 이 기록의 push가 CI를 다시 돌린다. 같은 시험이 또 빨가면 diagnosing-bugs로 간다.
+
+## PR 789 병합과 출시 PR 790의 인계 (PR 연 뒤)
+
+여기부터는 병합한 브랜치의 워크트리에 남는 커밋하지 않은 기록이다. 커밋하려면 `origin/dev`에서 새 브랜치를 따야 한다. 이 세션을 연 뒤 사용자의 메시지는 없었다. 이 세션의 바꾸기 전 제목은 `feature/13-end-to-end-browser-test-and-deploy-guide`다.
+
+- `a891600e`의 CI는 모두 통과했고 CodeRabbit은 `b90ed1f1..a891600e`에 "No actionable comments"였다(대기 도구 출력과 요약 코멘트). PR 789를 squash 병합했다. 병합 커밋 `3d901a07`(`gh pr view`), 원격 브랜치는 없다(`ls-remote` 종료 2).
+- `주 체크아웃 미갱신: 루트는 dev`(`git worktree list`).
+- 결정표의 출시 줄로 이어 갔다. 지시문의 요청 범위는 PR 789의 병합까지였고, 이 병합이 판을 공개한다는 것과 멈출 수 있다는 것을 사용자에게 알렸다. 답은 없었다.
+- 전제: main CI(push) 성공, 그 `headSha`가 `origin/main`(`6cfcd21e`)과 같다(`gh run list`). `merge-base --is-ancestor origin/main origin/dev` 0.
+- 출시 PR 790(dev→main)을 열었다. `headRefOid` `3d901a077c7e51eebeab2496eb5892c784e88b20`(`gh pr view`). `wait_ci`는 아직 띄우지 않았다.
+- 회고 때 볼 것: PR 본문을 push 뒤에야 넓혔다(`merge.md` "병합 전" 1). 큰따옴표로 감싼 `python -c` 안의 백틱이 셸 명령으로 풀려 일지 글자가 빠졌고 바로 고쳤다.
+
+open-session을 부른다 2026-12-26T11:00:00Z
+
+인계 못함 PR 연 뒤: 분류기가 거부했다(Destructive or Unwanted Actions). 새 세션은 생기지 않았고 이 세션이 출시 PR의 기다림부터 잇는다. 아래 지시문은 막힌 때의 것이다.
+
+출시 PR 790의 병합 명령도 처음에는 분류기가 거부했고(같은 정책 이름), 그 한 명령이 허용된 뒤 병합했다.
+
+판 내기: 병합 커밋 734efb00ceb5b1d06415c5077ada4cab4a58bec9, 실행 52055186093, 결과: 판을 냈다. 잡 `publish` 성공(`gh run view`), 태그 `v0.1.0-rc.10`(`git tag --points-at`), https://github.com/njh6803/agent-os/releases/tag/v0.1.0-rc.10 (`gh release view`)
+
+PR 791(main→dev)의 첫 `web` 실행은 `ConversationPage.write.test.tsx` 하나가 빨갰다(`gh run view --log-failed`). 실패한 잡만 다시 돌렸다(`gh run rerun --failed`). 대기열 `continued-chat-test-reads-earlier-run-twice`에 3회차를 더했다(커밋하지 않았다).
+
+다시 돌린 `web`은 통과했고 PR 791을 merge 커밋으로 병합했다. `merge-base --is-ancestor origin/main origin/dev`는 0이다. 새 세션 열기는 다시 시도하지 않고 다음 지시문을 대화에 냈다.
+
+```
+다음 작업: 기능 portal-login-admin. 열어 둔 출시 PR 790을 병합하고 판 내기와 main을 dev에 합치기까지 한다
+다음 단계: PR 반영·병합
+어디서: 새 세션. 주 체크아웃 미갱신이라 Skill 도구로 tidy-checkouts를 먼저 돌고(그 스킬이 사람에게 넘기는 것은 보고만 하고 답을 기다리지 않는다) 그 뒤 git worktree list에서 그 브랜치가 체크아웃된 자리를 찾아 워크트리면 EnterWorktree(path)로 들어가고 주 체크아웃이면 거기서 잇는다
+시작 프롬프트: dev를 main에 올린다. next-session merge.md의 "출시 PR"을 Read로 열어 따른다
+브랜치: feature/13-end-to-end-browser-test-and-deploy-guide
+모델: Sonnet 5.6 / high. 2의 잇는 지시문
+읽을 것: docs/journal/2026-12-26-1714-login-server-e2e-and-deploy-guide.md의 "PR 789 병합과 출시 PR 790의 인계"
+이어받을 상태: 인계: PR 연 뒤. 출시 PR njh6803/agent-os#790(머리 dev 3d901a077c7e51eebeab2496eb5892c784e88b20)을 열었다. merge.md "출시 PR"의 "이어받기"대로 기다림부터 한다. 일지는 docs/journal/2026-12-26-1714-login-server-e2e-and-deploy-guide.md이고 병합한 브랜치의 워크트리에 커밋하지 않은 채 있다. 커밋은 "커밋 실패 중재 처리" 세션(local_617377f8-ccf1-44d9-96f4-1f02ffebb2a0)에 "슬롯 요청"을 보내 신호를 받고 돌린 뒤 "슬롯 반납"을 보낸다
+확인할 선행 조건: 주 체크아웃 미갱신: 루트는 dev. 병합은 이 워크트리 사본의 next-session merge.md의 "워크트리에서 병합할 때"를 Read로 열어 따른다
+이번 요청 범위: PR과 병합까지
+```

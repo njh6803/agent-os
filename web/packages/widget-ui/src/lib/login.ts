@@ -86,3 +86,21 @@ export const NO_OPENER_SENTENCE = "이 창을 연 페이지에서 다시 열어 
 
 /** 물을 곳을 잃은 화면에서 막힌 입력창의 안내 문구(디자인 `mk-11a`). */
 export const NO_OPENER_PLACEHOLDER = "이 창에서는 더 질문할 수 없습니다";
+
+/**
+ * 로그인 요구로 끝난 질문 아래의 안내(step-up-login 명세 "위젯의 로그인 안내"와 "문구"). 카드의 이름은 로그인해야 질문할 수 있을 때의
+ * 카드("로그인 안내")와 겹치지 않는다.
+ */
+export const LOGIN_NOTICE_NAME = "로그인이 필요한 질문 안내";
+export const LOGIN_NOTICE_TITLE = "이 질문에 답하려면 로그인이 필요합니다";
+export const LOGIN_NOTICE_BODY = "로그인하고 돌아오면 이 질문을 자동으로 다시 보냅니다.";
+export const LOGIN_NOTICE_BUTTON = "로그인하고 답 받기";
+export const UNANSWERABLE_NAME = "답할 수 없는 질문 안내";
+export const UNANSWERABLE_TITLE = "이 사이트에서는 답할 수 없는 질문입니다";
+
+/**
+ * 로그인한 사람의 토큰에 로그인 확인 표시가 없을 때 개발자 도구에 남기는 줄. 사이트 백엔드의 개발자가 고칠 일이라 화면이 아니라
+ * 여기에 적는다.
+ */
+export const MISSING_LOGIN_MARK =
+  "로그인한 사람의 토큰에 로그인 확인 표시(login_verified)가 없어 로그인이 필요한 질문에 답할 수 없습니다. 사이트 백엔드가 로그인한 사람의 토큰에 login_verified: true 를 적어 주세요.";

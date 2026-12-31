@@ -157,8 +157,8 @@ expect_output = ['''"sub":"3f2b8c1e-5d4a-4e7b-9a6c-0d1e2f3a4b5c","aud":"agent-os
 
 [[mutation.edit]]
 file = "web/apps/portal/server/handler.ts"
-old = '''    subject: anonymousSubject(id),'''
-new = '''    subject: id,'''
+old = '''{ subject: anonymousSubject(id), nowSeconds }'''
+new = '''{ subject: id, nowSeconds }'''
 
 [[mutation]]
 name = "발급 시각을 밀리초로 두면 토큰의 iat 를 시계의 초와 맞대는 사례가 빨갛다"
@@ -169,8 +169,8 @@ expect_output = ['''+   "iat": 1800000000000,''']
 
 [[mutation.edit]]
 file = "web/apps/portal/server/handler.ts"
-old = '''Math.floor(context.now() / 1000)'''
-new = '''context.now()'''
+old = '''const nowSeconds = Math.floor(context.now() / 1000);'''
+new = '''const nowSeconds = context.now();'''
 
 [[mutation]]
 name = "토큰 200 이 쿠키를 다시 적지 않으면 만료를 다시 적는 사례가 빨갛다"
@@ -182,46 +182,13 @@ expect_output = ["expected [] to deeply equal"]
 [[mutation.edit]]
 file = "web/apps/portal/server/handler.ts"
 old = '''
-  return respond(200, JSON_TYPE, JSON.stringify({ token: signed }), {
-    "Set-Cookie": cookieFor(id, site, context),
-  });
+  return { ...jsonAnswer({ token: signed }), setCookies: [cookieFor(id, site, context)] };
 '''
 new = '''
-  return respond(200, JSON_TYPE, JSON.stringify({ token: signed }));
+  return jsonAnswer({ token: signed });
 '''
 
-[[mutation]]
-name = "토큰 끝점이 Origin 을 요구하면 Origin 을 보지 않는 사례가 빨갛다"
-runner = "node"
-tests = ["apps/portal/server/handler.test.ts", "-t", "토큰 끝점은 Origin 을 보지 않는다"]
-expect = "red"
-expect_output = ["{}: expected 403 to be 200"]
-
-[[mutation.edit]]
-file = "web/apps/portal/server/handler.ts"
-old = '''    return methodNotAllowed("POST");
-  }
-  const id = anonymousIdOf(request.cookies);'''
-new = '''    return methodNotAllowed("POST");
-  }
-  if (request.headers["origin"] !== context.publicOrigin) {
-    return respond(403, TEXT, "허용하지 않는 출처입니다.");
-  }
-  const id = anonymousIdOf(request.cookies);'''
-
-# --- 로그인 사이트와 캐시 ---------------------------------------------------------------------------------------
-
-[[mutation]]
-name = "로그인 사이트를 막지 않으면 세 끝점의 403 사례가 빨갛다"
-runner = "node"
-tests = ["apps/portal/server/handler.test.ts", "-t", "로그인 사이트의 세 끝점은 메서드와 쿠키와 Origin 과 상관없이 403"]
-expect = "red"
-expect_output = ["GET /portal/sites/gate/acknowledgement: expected 405 to be 403"]
-
-[[mutation.edit]]
-file = "web/apps/portal/server/handler.ts"
-old = '''  if (site.assurance === "login") {'''
-new = '''  if (site.assurance === "never") {'''
+# --- 캐시 -------------------------------------------------------------------------------------------------------
 
 [[mutation]]
 name = "출처 검사를 로그인과 사이트 조회 뒤로 미루면 출처가 어긋난 POST 가 로그인하지 않았을 때 401 로 드러나 빨갛다"
@@ -250,7 +217,7 @@ old = '''  const site = open.sites.find((candidate) => candidate.name === name);
   if (site === undefined) {
     return notFound();
   }
-  // 로그인 사이트는'''
+  return endpoint === "acknowledgement"'''
 new = '''  if (request.method === "POST") {
     const allowed =
       endpoint === "acknowledgement"
@@ -264,7 +231,7 @@ new = '''  if (request.method === "POST") {
   if (site === undefined) {
     return notFound();
   }
-  // 로그인 사이트는'''
+  return endpoint === "acknowledgement"'''
 
 [[mutation]]
 name = "사이트 끝점에 no-store 를 달지 않으면 캐시 사례가 빨갛다"

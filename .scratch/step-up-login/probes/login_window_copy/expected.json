@@ -1,0 +1,1674 @@
+{
+  "versions": {
+    "headless-shell": "153.0.8010.12",
+    "chromium": "159.0.8154.112",
+    "firefox": "155.0",
+    "webkit": "26.6"
+  },
+  "facts": {
+    "headless-shell": {
+      "keep/inPage/sameOrigin": {
+        "readIn": "loginWindow",
+        "conversation": true,
+        "other": true,
+        "original": true
+      },
+      "stash/inPage/sameOrigin": {
+        "readIn": "loginWindow",
+        "conversation": false,
+        "other": true,
+        "original": true
+      },
+      "cut/inPage/sameOrigin": {
+        "readIn": "loginWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "link/inPage/sameOrigin": {
+        "readIn": "loginWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "site/inPage/sameOrigin": {
+        "readIn": "loginWindow",
+        "conversation": true,
+        "other": true,
+        "original": true
+      },
+      "siteCut/inPage/sameOrigin": {
+        "readIn": "loginWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "keep/inPage/crossOrigin": {
+        "readIn": "loginWindow",
+        "conversation": true,
+        "other": true,
+        "original": true
+      },
+      "stash/inPage/crossOrigin": {
+        "readIn": "loginWindow",
+        "conversation": false,
+        "other": true,
+        "original": true
+      },
+      "cut/inPage/crossOrigin": {
+        "readIn": "loginWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "link/inPage/crossOrigin": {
+        "readIn": "loginWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "site/inPage/crossOrigin": {
+        "readIn": "loginWindow",
+        "conversation": true,
+        "other": true,
+        "original": true
+      },
+      "siteCut/inPage/crossOrigin": {
+        "readIn": "loginWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "keep/inPage/coop": {
+        "readIn": "loginWindow",
+        "conversation": true,
+        "other": true,
+        "original": true
+      },
+      "stash/inPage/coop": {
+        "readIn": "loginWindow",
+        "conversation": false,
+        "other": true,
+        "original": true
+      },
+      "cut/inPage/coop": {
+        "readIn": "loginWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "link/inPage/coop": {
+        "readIn": "loginWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "site/inPage/coop": {
+        "readIn": "loginWindow",
+        "conversation": true,
+        "other": true,
+        "original": true
+      },
+      "siteCut/inPage/coop": {
+        "readIn": "loginWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "keep/iframe/sameOrigin": {
+        "readIn": "loginWindow",
+        "conversation": true,
+        "other": true,
+        "original": true
+      },
+      "stash/iframe/sameOrigin": {
+        "readIn": "loginWindow",
+        "conversation": false,
+        "other": true,
+        "original": true
+      },
+      "cut/iframe/sameOrigin": {
+        "readIn": "loginWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "link/iframe/sameOrigin": {
+        "readIn": "loginWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "site/iframe/sameOrigin": {
+        "readIn": "loginWindow",
+        "conversation": true,
+        "other": true,
+        "original": true
+      },
+      "siteCut/iframe/sameOrigin": {
+        "readIn": "loginWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "keep/iframe/crossOrigin": {
+        "readIn": "loginWindow",
+        "conversation": true,
+        "other": true,
+        "original": true
+      },
+      "stash/iframe/crossOrigin": {
+        "readIn": "loginWindow",
+        "conversation": false,
+        "other": true,
+        "original": true
+      },
+      "cut/iframe/crossOrigin": {
+        "readIn": "loginWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "link/iframe/crossOrigin": {
+        "readIn": "loginWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "site/iframe/crossOrigin": {
+        "readIn": "loginWindow",
+        "conversation": true,
+        "other": true,
+        "original": true
+      },
+      "siteCut/iframe/crossOrigin": {
+        "readIn": "loginWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "keep/iframe/coop": {
+        "readIn": "loginWindow",
+        "conversation": true,
+        "other": true,
+        "original": true
+      },
+      "stash/iframe/coop": {
+        "readIn": "loginWindow",
+        "conversation": false,
+        "other": true,
+        "original": true
+      },
+      "cut/iframe/coop": {
+        "readIn": "loginWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "link/iframe/coop": {
+        "readIn": "loginWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "site/iframe/coop": {
+        "readIn": "loginWindow",
+        "conversation": true,
+        "other": true,
+        "original": true
+      },
+      "siteCut/iframe/coop": {
+        "readIn": "loginWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "keep/url/sameOrigin": {
+        "readIn": "originalWindow",
+        "conversation": true,
+        "other": true,
+        "original": true
+      },
+      "stash/url/sameOrigin": {
+        "readIn": "originalWindow",
+        "conversation": true,
+        "other": true,
+        "original": true
+      },
+      "cut/url/sameOrigin": {
+        "readIn": "newWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "link/url/sameOrigin": {
+        "readIn": "newWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "site/url/sameOrigin": {
+        "readIn": "originalWindow",
+        "conversation": true,
+        "other": true,
+        "original": true
+      },
+      "siteCut/url/sameOrigin": {
+        "readIn": "newWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "keep/url/crossOrigin": {
+        "readIn": "originalWindow",
+        "conversation": true,
+        "other": true,
+        "original": true
+      },
+      "stash/url/crossOrigin": {
+        "readIn": "originalWindow",
+        "conversation": true,
+        "other": true,
+        "original": true
+      },
+      "cut/url/crossOrigin": {
+        "readIn": "newWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "link/url/crossOrigin": {
+        "readIn": "newWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "site/url/crossOrigin": {
+        "readIn": "originalWindow",
+        "conversation": true,
+        "other": true,
+        "original": true
+      },
+      "siteCut/url/crossOrigin": {
+        "readIn": "newWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "keep/url/coop": {
+        "readIn": "newWindow",
+        "conversation": true,
+        "other": true,
+        "original": true
+      },
+      "stash/url/coop": {
+        "readIn": "newWindow",
+        "conversation": false,
+        "other": true,
+        "original": true
+      },
+      "cut/url/coop": {
+        "readIn": "newWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "link/url/coop": {
+        "readIn": "newWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "site/url/coop": {
+        "readIn": "newWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "siteCut/url/coop": {
+        "readIn": "newWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "keep/urlBlank/sameOrigin": {
+        "readIn": "newWindow",
+        "conversation": true,
+        "other": true,
+        "original": true
+      },
+      "stash/urlBlank/sameOrigin": {
+        "readIn": "newWindow",
+        "conversation": false,
+        "other": true,
+        "original": true
+      },
+      "cut/urlBlank/sameOrigin": {
+        "readIn": "newWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "link/urlBlank/sameOrigin": {
+        "readIn": "newWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "site/urlBlank/sameOrigin": {
+        "readIn": "newWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "siteCut/urlBlank/sameOrigin": {
+        "readIn": "newWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "keep/urlBlank/crossOrigin": {
+        "readIn": "newWindow",
+        "conversation": true,
+        "other": true,
+        "original": true
+      },
+      "stash/urlBlank/crossOrigin": {
+        "readIn": "newWindow",
+        "conversation": false,
+        "other": true,
+        "original": true
+      },
+      "cut/urlBlank/crossOrigin": {
+        "readIn": "newWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "link/urlBlank/crossOrigin": {
+        "readIn": "newWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "site/urlBlank/crossOrigin": {
+        "readIn": "newWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "siteCut/urlBlank/crossOrigin": {
+        "readIn": "newWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "keep/urlBlank/coop": {
+        "readIn": "newWindow",
+        "conversation": true,
+        "other": true,
+        "original": true
+      },
+      "stash/urlBlank/coop": {
+        "readIn": "newWindow",
+        "conversation": false,
+        "other": true,
+        "original": true
+      },
+      "cut/urlBlank/coop": {
+        "readIn": "newWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "link/urlBlank/coop": {
+        "readIn": "newWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "site/urlBlank/coop": {
+        "readIn": "newWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "siteCut/urlBlank/coop": {
+        "readIn": "newWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      }
+    },
+    "chromium": {
+      "keep/inPage/sameOrigin": {
+        "readIn": "loginWindow",
+        "conversation": true,
+        "other": true,
+        "original": true
+      },
+      "stash/inPage/sameOrigin": {
+        "readIn": "loginWindow",
+        "conversation": false,
+        "other": true,
+        "original": true
+      },
+      "cut/inPage/sameOrigin": {
+        "readIn": "loginWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "link/inPage/sameOrigin": {
+        "readIn": "loginWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "site/inPage/sameOrigin": {
+        "readIn": "loginWindow",
+        "conversation": true,
+        "other": true,
+        "original": true
+      },
+      "siteCut/inPage/sameOrigin": {
+        "readIn": "loginWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "keep/inPage/crossOrigin": {
+        "readIn": "loginWindow",
+        "conversation": true,
+        "other": true,
+        "original": true
+      },
+      "stash/inPage/crossOrigin": {
+        "readIn": "loginWindow",
+        "conversation": false,
+        "other": true,
+        "original": true
+      },
+      "cut/inPage/crossOrigin": {
+        "readIn": "loginWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "link/inPage/crossOrigin": {
+        "readIn": "loginWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "site/inPage/crossOrigin": {
+        "readIn": "loginWindow",
+        "conversation": true,
+        "other": true,
+        "original": true
+      },
+      "siteCut/inPage/crossOrigin": {
+        "readIn": "loginWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "keep/inPage/coop": {
+        "readIn": "loginWindow",
+        "conversation": true,
+        "other": true,
+        "original": true
+      },
+      "stash/inPage/coop": {
+        "readIn": "loginWindow",
+        "conversation": false,
+        "other": true,
+        "original": true
+      },
+      "cut/inPage/coop": {
+        "readIn": "loginWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "link/inPage/coop": {
+        "readIn": "loginWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "site/inPage/coop": {
+        "readIn": "loginWindow",
+        "conversation": true,
+        "other": true,
+        "original": true
+      },
+      "siteCut/inPage/coop": {
+        "readIn": "loginWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "keep/iframe/sameOrigin": {
+        "readIn": "loginWindow",
+        "conversation": true,
+        "other": true,
+        "original": true
+      },
+      "stash/iframe/sameOrigin": {
+        "readIn": "loginWindow",
+        "conversation": false,
+        "other": true,
+        "original": true
+      },
+      "cut/iframe/sameOrigin": {
+        "readIn": "loginWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "link/iframe/sameOrigin": {
+        "readIn": "loginWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "site/iframe/sameOrigin": {
+        "readIn": "loginWindow",
+        "conversation": true,
+        "other": true,
+        "original": true
+      },
+      "siteCut/iframe/sameOrigin": {
+        "readIn": "loginWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "keep/iframe/crossOrigin": {
+        "readIn": "loginWindow",
+        "conversation": true,
+        "other": true,
+        "original": true
+      },
+      "stash/iframe/crossOrigin": {
+        "readIn": "loginWindow",
+        "conversation": false,
+        "other": true,
+        "original": true
+      },
+      "cut/iframe/crossOrigin": {
+        "readIn": "loginWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "link/iframe/crossOrigin": {
+        "readIn": "loginWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "site/iframe/crossOrigin": {
+        "readIn": "loginWindow",
+        "conversation": true,
+        "other": true,
+        "original": true
+      },
+      "siteCut/iframe/crossOrigin": {
+        "readIn": "loginWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "keep/iframe/coop": {
+        "readIn": "loginWindow",
+        "conversation": true,
+        "other": true,
+        "original": true
+      },
+      "stash/iframe/coop": {
+        "readIn": "loginWindow",
+        "conversation": false,
+        "other": true,
+        "original": true
+      },
+      "cut/iframe/coop": {
+        "readIn": "loginWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "link/iframe/coop": {
+        "readIn": "loginWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "site/iframe/coop": {
+        "readIn": "loginWindow",
+        "conversation": true,
+        "other": true,
+        "original": true
+      },
+      "siteCut/iframe/coop": {
+        "readIn": "loginWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "keep/url/sameOrigin": {
+        "readIn": "originalWindow",
+        "conversation": true,
+        "other": true,
+        "original": true
+      },
+      "stash/url/sameOrigin": {
+        "readIn": "originalWindow",
+        "conversation": true,
+        "other": true,
+        "original": true
+      },
+      "cut/url/sameOrigin": {
+        "readIn": "newWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "link/url/sameOrigin": {
+        "readIn": "newWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "site/url/sameOrigin": {
+        "readIn": "originalWindow",
+        "conversation": true,
+        "other": true,
+        "original": true
+      },
+      "siteCut/url/sameOrigin": {
+        "readIn": "newWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "keep/url/crossOrigin": {
+        "readIn": "originalWindow",
+        "conversation": true,
+        "other": true,
+        "original": true
+      },
+      "stash/url/crossOrigin": {
+        "readIn": "originalWindow",
+        "conversation": true,
+        "other": true,
+        "original": true
+      },
+      "cut/url/crossOrigin": {
+        "readIn": "newWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "link/url/crossOrigin": {
+        "readIn": "newWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "site/url/crossOrigin": {
+        "readIn": "originalWindow",
+        "conversation": true,
+        "other": true,
+        "original": true
+      },
+      "siteCut/url/crossOrigin": {
+        "readIn": "newWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "keep/url/coop": {
+        "readIn": "newWindow",
+        "conversation": true,
+        "other": true,
+        "original": true
+      },
+      "stash/url/coop": {
+        "readIn": "newWindow",
+        "conversation": false,
+        "other": true,
+        "original": true
+      },
+      "cut/url/coop": {
+        "readIn": "newWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "link/url/coop": {
+        "readIn": "newWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "site/url/coop": {
+        "readIn": "newWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "siteCut/url/coop": {
+        "readIn": "newWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "keep/urlBlank/sameOrigin": {
+        "readIn": "newWindow",
+        "conversation": true,
+        "other": true,
+        "original": true
+      },
+      "stash/urlBlank/sameOrigin": {
+        "readIn": "newWindow",
+        "conversation": false,
+        "other": true,
+        "original": true
+      },
+      "cut/urlBlank/sameOrigin": {
+        "readIn": "newWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "link/urlBlank/sameOrigin": {
+        "readIn": "newWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "site/urlBlank/sameOrigin": {
+        "readIn": "newWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "siteCut/urlBlank/sameOrigin": {
+        "readIn": "newWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "keep/urlBlank/crossOrigin": {
+        "readIn": "newWindow",
+        "conversation": true,
+        "other": true,
+        "original": true
+      },
+      "stash/urlBlank/crossOrigin": {
+        "readIn": "newWindow",
+        "conversation": false,
+        "other": true,
+        "original": true
+      },
+      "cut/urlBlank/crossOrigin": {
+        "readIn": "newWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "link/urlBlank/crossOrigin": {
+        "readIn": "newWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "site/urlBlank/crossOrigin": {
+        "readIn": "newWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "siteCut/urlBlank/crossOrigin": {
+        "readIn": "newWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "keep/urlBlank/coop": {
+        "readIn": "newWindow",
+        "conversation": true,
+        "other": true,
+        "original": true
+      },
+      "stash/urlBlank/coop": {
+        "readIn": "newWindow",
+        "conversation": false,
+        "other": true,
+        "original": true
+      },
+      "cut/urlBlank/coop": {
+        "readIn": "newWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "link/urlBlank/coop": {
+        "readIn": "newWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "site/urlBlank/coop": {
+        "readIn": "newWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "siteCut/urlBlank/coop": {
+        "readIn": "newWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      }
+    },
+    "firefox": {
+      "keep/inPage/sameOrigin": {
+        "readIn": "loginWindow",
+        "conversation": true,
+        "other": true,
+        "original": true
+      },
+      "stash/inPage/sameOrigin": {
+        "readIn": "loginWindow",
+        "conversation": false,
+        "other": true,
+        "original": true
+      },
+      "cut/inPage/sameOrigin": {
+        "readIn": "loginWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "link/inPage/sameOrigin": {
+        "readIn": "loginWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "site/inPage/sameOrigin": {
+        "readIn": "loginWindow",
+        "conversation": true,
+        "other": true,
+        "original": true
+      },
+      "siteCut/inPage/sameOrigin": {
+        "readIn": "loginWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "keep/inPage/crossOrigin": {
+        "readIn": "loginWindow",
+        "conversation": true,
+        "other": true,
+        "original": true
+      },
+      "stash/inPage/crossOrigin": {
+        "readIn": "loginWindow",
+        "conversation": false,
+        "other": true,
+        "original": true
+      },
+      "cut/inPage/crossOrigin": {
+        "readIn": "loginWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "link/inPage/crossOrigin": {
+        "readIn": "loginWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "site/inPage/crossOrigin": {
+        "readIn": "loginWindow",
+        "conversation": true,
+        "other": true,
+        "original": true
+      },
+      "siteCut/inPage/crossOrigin": {
+        "readIn": "loginWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "keep/inPage/coop": {
+        "readIn": "loginWindow",
+        "conversation": true,
+        "other": true,
+        "original": true
+      },
+      "stash/inPage/coop": {
+        "readIn": "loginWindow",
+        "conversation": false,
+        "other": true,
+        "original": true
+      },
+      "cut/inPage/coop": {
+        "readIn": "loginWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "link/inPage/coop": {
+        "readIn": "loginWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "site/inPage/coop": {
+        "readIn": "loginWindow",
+        "conversation": true,
+        "other": true,
+        "original": true
+      },
+      "siteCut/inPage/coop": {
+        "readIn": "loginWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "keep/iframe/sameOrigin": {
+        "readIn": "loginWindow",
+        "conversation": true,
+        "other": true,
+        "original": true
+      },
+      "stash/iframe/sameOrigin": {
+        "readIn": "loginWindow",
+        "conversation": false,
+        "other": true,
+        "original": true
+      },
+      "cut/iframe/sameOrigin": {
+        "readIn": "loginWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "link/iframe/sameOrigin": {
+        "readIn": "loginWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "site/iframe/sameOrigin": {
+        "readIn": "loginWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "siteCut/iframe/sameOrigin": {
+        "readIn": "loginWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "keep/iframe/crossOrigin": {
+        "readIn": "loginWindow",
+        "conversation": true,
+        "other": true,
+        "original": true
+      },
+      "stash/iframe/crossOrigin": {
+        "readIn": "loginWindow",
+        "conversation": false,
+        "other": true,
+        "original": true
+      },
+      "cut/iframe/crossOrigin": {
+        "readIn": "loginWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "link/iframe/crossOrigin": {
+        "readIn": "loginWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "site/iframe/crossOrigin": {
+        "readIn": "loginWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "siteCut/iframe/crossOrigin": {
+        "readIn": "loginWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "keep/iframe/coop": {
+        "readIn": "loginWindow",
+        "conversation": true,
+        "other": true,
+        "original": true
+      },
+      "stash/iframe/coop": {
+        "readIn": "loginWindow",
+        "conversation": false,
+        "other": true,
+        "original": true
+      },
+      "cut/iframe/coop": {
+        "readIn": "loginWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "link/iframe/coop": {
+        "readIn": "loginWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "site/iframe/coop": {
+        "readIn": "loginWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "siteCut/iframe/coop": {
+        "readIn": "loginWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "keep/url/sameOrigin": {
+        "readIn": "originalWindow",
+        "conversation": true,
+        "other": true,
+        "original": true
+      },
+      "stash/url/sameOrigin": {
+        "readIn": "originalWindow",
+        "conversation": true,
+        "other": true,
+        "original": true
+      },
+      "cut/url/sameOrigin": {
+        "readIn": "newWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "link/url/sameOrigin": {
+        "readIn": "newWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "site/url/sameOrigin": {
+        "readIn": "originalWindow",
+        "conversation": true,
+        "other": true,
+        "original": true
+      },
+      "siteCut/url/sameOrigin": {
+        "readIn": "newWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "keep/url/crossOrigin": {
+        "readIn": "originalWindow",
+        "conversation": true,
+        "other": true,
+        "original": true
+      },
+      "stash/url/crossOrigin": {
+        "readIn": "originalWindow",
+        "conversation": true,
+        "other": true,
+        "original": true
+      },
+      "cut/url/crossOrigin": {
+        "readIn": "newWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "link/url/crossOrigin": {
+        "readIn": "newWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "site/url/crossOrigin": {
+        "readIn": "originalWindow",
+        "conversation": true,
+        "other": true,
+        "original": true
+      },
+      "siteCut/url/crossOrigin": {
+        "readIn": "newWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "keep/url/coop": {
+        "readIn": "newWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "stash/url/coop": {
+        "readIn": "newWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "cut/url/coop": {
+        "readIn": "newWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "link/url/coop": {
+        "readIn": "newWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "site/url/coop": {
+        "readIn": "newWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "siteCut/url/coop": {
+        "readIn": "newWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "keep/urlBlank/sameOrigin": {
+        "readIn": "newWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "stash/urlBlank/sameOrigin": {
+        "readIn": "newWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "cut/urlBlank/sameOrigin": {
+        "readIn": "newWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "link/urlBlank/sameOrigin": {
+        "readIn": "newWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "site/urlBlank/sameOrigin": {
+        "readIn": "newWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "siteCut/urlBlank/sameOrigin": {
+        "readIn": "newWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "keep/urlBlank/crossOrigin": {
+        "readIn": "newWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "stash/urlBlank/crossOrigin": {
+        "readIn": "newWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "cut/urlBlank/crossOrigin": {
+        "readIn": "newWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "link/urlBlank/crossOrigin": {
+        "readIn": "newWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "site/urlBlank/crossOrigin": {
+        "readIn": "newWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "siteCut/urlBlank/crossOrigin": {
+        "readIn": "newWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "keep/urlBlank/coop": {
+        "readIn": "newWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "stash/urlBlank/coop": {
+        "readIn": "newWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "cut/urlBlank/coop": {
+        "readIn": "newWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "link/urlBlank/coop": {
+        "readIn": "newWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "site/urlBlank/coop": {
+        "readIn": "newWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "siteCut/urlBlank/coop": {
+        "readIn": "newWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      }
+    },
+    "webkit": {
+      "keep/inPage/sameOrigin": {
+        "readIn": "loginWindow",
+        "conversation": true,
+        "other": true,
+        "original": true
+      },
+      "cut/inPage/sameOrigin": {
+        "readIn": "loginWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "link/inPage/sameOrigin": {
+        "readIn": "loginWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "site/inPage/sameOrigin": {
+        "readIn": "loginWindow",
+        "conversation": true,
+        "other": true,
+        "original": true
+      },
+      "siteCut/inPage/sameOrigin": {
+        "readIn": "loginWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "keep/inPage/crossOrigin": {
+        "readIn": "loginWindow",
+        "conversation": true,
+        "other": true,
+        "original": true
+      },
+      "cut/inPage/crossOrigin": {
+        "readIn": "loginWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "link/inPage/crossOrigin": {
+        "readIn": "loginWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "site/inPage/crossOrigin": {
+        "readIn": "loginWindow",
+        "conversation": true,
+        "other": true,
+        "original": true
+      },
+      "siteCut/inPage/crossOrigin": {
+        "readIn": "loginWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "keep/inPage/coop": {
+        "readIn": "loginWindow",
+        "conversation": true,
+        "other": true,
+        "original": true
+      },
+      "cut/inPage/coop": {
+        "readIn": "loginWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "link/inPage/coop": {
+        "readIn": "loginWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "site/inPage/coop": {
+        "readIn": "loginWindow",
+        "conversation": true,
+        "other": true,
+        "original": true
+      },
+      "siteCut/inPage/coop": {
+        "readIn": "loginWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "keep/iframe/sameOrigin": {
+        "readIn": "loginWindow",
+        "conversation": true,
+        "other": true,
+        "original": true
+      },
+      "cut/iframe/sameOrigin": {
+        "readIn": "loginWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "link/iframe/sameOrigin": {
+        "readIn": "loginWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "site/iframe/sameOrigin": {
+        "readIn": "loginWindow",
+        "conversation": true,
+        "other": true,
+        "original": true
+      },
+      "siteCut/iframe/sameOrigin": {
+        "readIn": "loginWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "keep/iframe/crossOrigin": {
+        "readIn": "loginWindow",
+        "conversation": true,
+        "other": true,
+        "original": true
+      },
+      "cut/iframe/crossOrigin": {
+        "readIn": "loginWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "link/iframe/crossOrigin": {
+        "readIn": "loginWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "site/iframe/crossOrigin": {
+        "readIn": "loginWindow",
+        "conversation": true,
+        "other": true,
+        "original": true
+      },
+      "siteCut/iframe/crossOrigin": {
+        "readIn": "loginWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "keep/iframe/coop": {
+        "readIn": "loginWindow",
+        "conversation": true,
+        "other": true,
+        "original": true
+      },
+      "cut/iframe/coop": {
+        "readIn": "loginWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "link/iframe/coop": {
+        "readIn": "loginWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "site/iframe/coop": {
+        "readIn": "loginWindow",
+        "conversation": true,
+        "other": true,
+        "original": true
+      },
+      "siteCut/iframe/coop": {
+        "readIn": "loginWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "keep/url/sameOrigin": {
+        "readIn": "originalWindow",
+        "conversation": true,
+        "other": true,
+        "original": true
+      },
+      "cut/url/sameOrigin": {
+        "readIn": "newWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "link/url/sameOrigin": {
+        "readIn": "newWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "site/url/sameOrigin": {
+        "readIn": "originalWindow",
+        "conversation": true,
+        "other": true,
+        "original": true
+      },
+      "siteCut/url/sameOrigin": {
+        "readIn": "newWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "keep/url/crossOrigin": {
+        "readIn": "originalWindow",
+        "conversation": true,
+        "other": true,
+        "original": true
+      },
+      "cut/url/crossOrigin": {
+        "readIn": "newWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "link/url/crossOrigin": {
+        "readIn": "newWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "site/url/crossOrigin": {
+        "readIn": "originalWindow",
+        "conversation": true,
+        "other": true,
+        "original": true
+      },
+      "siteCut/url/crossOrigin": {
+        "readIn": "newWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "keep/url/coop": {
+        "readIn": "newWindow",
+        "conversation": true,
+        "other": true,
+        "original": true
+      },
+      "cut/url/coop": {
+        "readIn": "newWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "link/url/coop": {
+        "readIn": "newWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "site/url/coop": {
+        "readIn": "newWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "siteCut/url/coop": {
+        "readIn": "newWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "keep/urlBlank/sameOrigin": {
+        "readIn": "newWindow",
+        "conversation": true,
+        "other": true,
+        "original": true
+      },
+      "cut/urlBlank/sameOrigin": {
+        "readIn": "newWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "link/urlBlank/sameOrigin": {
+        "readIn": "newWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "site/urlBlank/sameOrigin": {
+        "readIn": "newWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "siteCut/urlBlank/sameOrigin": {
+        "readIn": "newWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "keep/urlBlank/crossOrigin": {
+        "readIn": "newWindow",
+        "conversation": true,
+        "other": true,
+        "original": true
+      },
+      "cut/urlBlank/crossOrigin": {
+        "readIn": "newWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "link/urlBlank/crossOrigin": {
+        "readIn": "newWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "site/urlBlank/crossOrigin": {
+        "readIn": "newWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "siteCut/urlBlank/crossOrigin": {
+        "readIn": "newWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "keep/urlBlank/coop": {
+        "readIn": "newWindow",
+        "conversation": true,
+        "other": true,
+        "original": true
+      },
+      "cut/urlBlank/coop": {
+        "readIn": "newWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "link/urlBlank/coop": {
+        "readIn": "newWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "site/urlBlank/coop": {
+        "readIn": "newWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      },
+      "siteCut/urlBlank/coop": {
+        "readIn": "newWindow",
+        "conversation": false,
+        "other": false,
+        "original": true
+      }
+    }
+  }
+}

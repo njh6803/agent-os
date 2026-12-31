@@ -1,0 +1,106 @@
+/* Agent OS 디자인 시스템 — generated from tokens.json */
+:root, [data-theme="sea-light"] {
+  --gray-100: #f2f4f5; /* 라이트의 surface */
+  --gray-900: #171a1c; /* 다크의 surface, 라이트의 text */
+  --teal-500: #0f7f80; /* 라이트의 brand */
+  --teal-50: #eefaf9;
+  --lime-1000: #1d2b00; /* 단계의 차례와 다르게 적었다 */
+  --lime-300: #d9f27e;
+  --lime-050: #fbffe9; /* 앞자리가 0 인 단계 */
+  --scrim: rgb(0 0 0 / 40%); /* 창 뒤를 덮는 막 | 모든 벌이 같다 */
+  --surface: var(--gray-100); /* 화면 바탕 */
+  --text: var(--gray-900); /* 본문 글 */
+  --text-on-brand: #ffffff; /* brand 위의 글 */
+  --brand: var(--teal-500); /* 강조색 < /b> 두 줄로 적은 설명 * / 끝 */
+  --fill-primary: var(--brand); /* 주 버튼 */
+  --fill-primary-hover: var(--teal-50); /* 주 버튼에 올린 때 */
+  --ring: var(--fill-primary); /* 키보드 포커스 링 */
+  --chart-1: var(--teal-500); /* 차트의 첫 색 */
+  --page: #8a9ba8;
+  --backdrop: #8a9ba8;
+  --background: #8a9ba8;
+  --canvas: #8a9ba8;
+  --paper: #8a9ba8;
+  --ground: #8a9ba8;
+  --oncolor: #8a9ba8;
+  --ink: #8a9ba8;
+  --fg: #8a9ba8;
+  --foreground: #8a9ba8;
+  --on-brand: #8a9ba8;
+  --bg-raised: #8a9ba8;
+  --accent-600: #8a9ba8;
+  --border: #8a9ba8;
+  --alpha-10: #8a9ba8;
+  --shadow-color: #8a9ba8;
+  --divider: #8a9ba8;
+  --stroke: #8a9ba8;
+  --outline: #8a9ba8;
+  --hairline: #8a9ba8;
+  --bg-hovered: #8a9ba8;
+  --bg-active: #8a9ba8;
+  --bg-pressed: #8a9ba8;
+  --bg-disabled: #8a9ba8;
+  --bg-focus: #8a9ba8;
+  --text-disabled: #8a9ba8;
+  --accent: #8a9ba8;
+  --bg: #8a9ba8;
+  --chart: #8a9ba8;
+  --onyx: #8a9ba8;
+  --primary-hover: #8a9ba8;
+}
+[data-theme="sea-dark"] {
+  --gray-100: #f2f4f5;
+  --gray-900: #171a1c;
+  --teal-500: #5caeae;
+  --teal-50: #10302f;
+  --lime-1000: #1d2b00;
+  --lime-300: #d9f27e;
+  --lime-050: #fbffe9;
+  --surface: var(--gray-900);
+  --text: var(--gray-100);
+  --text-on-brand: var(--gray-900);
+  --brand: var(--teal-500);
+  --fill-primary: var(--brand);
+  --fill-primary-hover: var(--brand);
+  --ring: var(--fill-primary);
+  --chart-1: var(--teal-50);
+}
+[data-theme="moss-light"] {
+  --gray-100: #f2f4f5;
+  --gray-900: #171a1c;
+  --teal-500: #0f7f80;
+  --teal-50: #eefaf9;
+  --lime-1000: #223300;
+  --lime-300: #c6e85a;
+  --lime-050: #f6ffd6;
+  --surface: var(--gray-100);
+  --text: var(--gray-900);
+  --text-on-brand: #ffffff;
+  --brand: var(--teal-500);
+  --fill-primary: var(--brand);
+  --fill-primary-hover: var(--teal-50);
+  --ring: var(--fill-primary);
+  --chart-1: var(--teal-500);
+}
+:root {
+  --spacing-1: 4px; /* 좁은 여백 */
+  --spacing-2: 8px;
+  --radius-s: 4px; /* 작은 모서리 */
+  --font-sans: "Noto Sans KR", system-ui, sans-serif;
+  --text-text-title: 600 24px/32px var(--font-sans); /* 제목 */
+  --text-text-note: 400 0.75rem/1.4 var(--font-sans); /* 작은 글 | 기본 줄 높이와 굵기 */
+}
+.text-title {
+  font-family: var(--font-sans);
+  font-size: 24px;
+  line-height: 32px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.text-note {
+  font-family: var(--font-sans);
+  font-size: 0.75rem;
+  line-height: 1.4;
+  font-weight: 400;
+  letter-spacing: 0;
+}

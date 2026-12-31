@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import AsyncIterator, Generator, Iterator
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
@@ -17,6 +18,7 @@ import pytest_asyncio
 from httpx import AsyncClient
 from langchain_core.messages import AIMessage
 from langchain_core.messages.tool import tool_call
+from sqlalchemy import text
 from tests.evaluation_support import (
     AUTHORIZATION,
     CHOSEN_MODEL,
@@ -27,6 +29,7 @@ from tests.evaluation_support import (
     Rig,
     ToolAwareModel,
     item,
+    metered,
     model,
     reads,
     rig_and_client,
@@ -35,6 +38,7 @@ from tests.evaluation_support import (
 )
 from tests.fake_doc_search import DocSearchFixture, serving
 from tests.fake_models import FakeModels
+from tests.postgres_support import plain, strings
 from tools.database_for_tests import ScopedDatabase
 
 from agent_os.adapters.backups import WorkerLockFile
@@ -42,7 +46,7 @@ from agent_os.adapters.clock import SystemClock
 from agent_os.adapters.jsonl import JsonlTrace
 from agent_os.adapters.postgres.evaluations import PostgresEvaluationWork
 from agent_os.core.ports import ChatModel
-from agent_os.evaluation.store import StoredAttempt, StoredEvaluation
+from agent_os.evaluation.store import EvaluationState, StoredAttempt, StoredEvaluation
 from agent_os.sdk import ApprovalDenied, PluginManifest, RunFinished, RunId, RunStarted
 
 PARENTAL = ("parental-leave.docx", "육아휴직은 자녀 1명당 최대 1년까지")
@@ -139,21 +143,34 @@ async def test_시작한_평가를_worker가_끝까지_돌리고_검색_적중�
         "model_version": "0.2.0",
         "model_card": {"license": "apache-2.0", "quantization": "int8", "gpu": None},
         "agent_os_version": detail["conditions"]["agent_os_version"],
+        "approved_tools": [],
+        "judge_model_id": None,
+        "judge_instructions": None,
     }
     assert detail["conditions"]["agent_os_version"]
     assert detail["denied_tools"] == []
     assert [built.name for built in models.built] == [CHOSEN_MODEL] * 4
 
     page = (await client.get(f"/evaluations/{row['id']}/items")).json()
-    assert page["counts"] == {"all": 4, "finished": 4, "remaining": 0, "failed": 0}
+    # 답에 출처 줄이 없어 검색 적중이 있어도 문서 근거 검사를 넷 다 통과하지 못한다
+    expected_counts = {
+        "all": 4,
+        "finished": 4,
+        "remaining": 0,
+        "failed": 0,
+        "incorrect": 0,
+        "unexpected": 4,
+        "varied": 0,
+    }
+    assert page["counts"] == expected_counts
     shown = {one["item_id"]: one for one in page["items"]}
     assert list(shown) == ["first", "again", "missed", "partly"]
-    assert shown["first"]["evidence"] == {"search": 1, "found": 1}
-    assert shown["again"]["evidence"] == {"search": 2, "found": 1}
-    assert shown["missed"]["evidence"] == {"search": None, "found": 0}
-    assert shown["partly"]["evidence"] == {"search": 1, "found": 1}
+    assert shown["first"]["rounds"][0]["evidence"] == {"search": 1, "found": 1}
+    assert shown["again"]["rounds"][0]["evidence"] == {"search": 2, "found": 1}
+    assert shown["missed"]["rounds"][0]["evidence"] == {"search": None, "found": 0}
+    assert shown["partly"]["rounds"][0]["evidence"] == {"search": 1, "found": 1}
     assert [shown[key]["evidence_count"] for key in shown] == [1, 1, 1, 2]
-    assert all(one["duration_ms"] >= 0 for one in page["items"])
+    assert all(one["rounds"][0]["duration_ms"] >= 0 for one in page["items"])
 
     traces = JsonlTrace(rig.traces / "evaluations" / str(row["id"]))
     (attempt,) = shown["first"]["attempts"]
@@ -208,10 +225,14 @@ class _Attempt(TypedDict):
     failure_text: str | None
 
 
+class _Round(TypedDict):
+    evidence: dict[str, int | None] | None
+
+
 class _Item(TypedDict):
     item_id: str
     attempts: list[_Attempt]
-    evidence: dict[str, int | None] | None
+    rounds: list[_Round]
 
 
 class _Denied(TypedDict):
@@ -265,11 +286,6 @@ async def _stored(rig: Rig, row: dict[str, object]) -> dict[str, StoredAttempt]:
     return {one.item_id: one for one in sorted(attempts, key=lambda one: one.attempt)}
 
 
-def _metered(text: str) -> AIMessage:
-    usage = {"input_tokens": 11, "output_tokens": 7, "total_tokens": 18}
-    return AIMessage(content=text, usage_metadata=usage)
-
-
 async def test_JSON이_아닌_검색_결과는_적중이_없다(
     plain_opened: tuple[Rig, AsyncClient],
 ) -> None:
@@ -280,7 +296,7 @@ async def test_JSON이_아닌_검색_결과는_적중이_없다(
 
     detail, shown = await _read(client, row)
     assert (detail["state"], detail["failed_count"]) == ("finished", 0)
-    assert shown["a"]["evidence"] == {"search": None, "found": 0}
+    assert shown["a"]["rounds"][0]["evidence"] == {"search": None, "found": 0}
     assert (await _stored(rig, row))["a"].search_count == 1
 
 
@@ -303,7 +319,7 @@ async def test_도는_동안_매니페스트가_깨지면_남은_자리는_실�
     (broken,) = shown["b"]["attempts"]
     assert (broken["failure_cause"], broken["run_id"]) == ("not_started", None)
     assert broken["failure_text"] and "\n" not in broken["failure_text"]
-    assert shown["b"]["evidence"] is None
+    assert shown["b"]["rounds"][0]["evidence"] is None
     failed = await client.get(f"/evaluations/{row['id']}/items", params={"show": "failed"})
     assert [one["item_id"] for one in failed.json()["items"]] == ["b"]
     remaining = await client.get(f"/evaluations/{row['id']}/items", params={"show": "remaining"})
@@ -469,7 +485,7 @@ async def test_끊긴_시도는_다시_띄운_worker가_실패로_적고_나머�
         raise RuntimeError("worker가 멈췄다")
 
     # 실행은 끝났는데 결과를 적기 전에 worker가 멈춘 모양이다. 그 전에 도구 하나를 거부했다
-    first, _ = rig.worker(model(reads(), _metered("1년")))
+    first, _ = rig.worker(model(reads(), metered("1년")))
     with monkeypatch.context() as patched:
         patched.setattr("agent_os.worker.runner.measure", stop)
         with pytest.raises(RuntimeError, match="worker가 멈췄다"):
@@ -577,8 +593,11 @@ async def test_시작의_거절은_없음_틀림_꺼짐_구성_오류로_갈린�
     assert await invalid(model=None) == ["body.model"]
     assert await invalid(agent="fixed") == ["body.model"]
     assert await invalid(model_card={"license": "x" * 201}) == ["body.model_card.license"]
-    assert await invalid(rounds=2) == ["body.rounds"]
-    assert await invalid(approved_tools=[]) == ["body.approved_tools"]
+    assert await invalid(rounds=0) == ["body.rounds"]
+    assert await invalid(rounds=6) == ["body.rounds"]
+    assert await invalid(rounds="2") == ["body.rounds"]
+    starred = [{"server": "doc-search", "tool": "send_*"}]
+    assert await invalid(approved_tools=starred) == ["body.approved_tools.0.tool"]
     assert await invalid(judge_model=CHOSEN_MODEL) == ["body.judge_model"]
 
     disabled = rig.plugins / "disabled.toml"
@@ -704,3 +723,219 @@ async def test_평가가_있는_세트를_지우려_하면_409이고_글이_그_
     assert refused.status_code == 409
     assert "1개" in refused.json()["message"]
     assert (await client.get(f"/evaluation-sets/{row['set_id']}")).status_code == 200
+
+
+# --- 평가 지우기(answer-eval 13) ----------------------------------------------------------------
+
+
+def _traces_of(rig: Rig, row: dict[str, object]) -> Path:
+    return rig.traces / "evaluations" / str(row["id"])
+
+
+async def _start_again(client: AsyncClient, first: dict[str, object]) -> dict[str, object]:
+    """같은 세트로 평가를 하나 더 시작한다."""
+    body = {"set_id": first["set_id"], "version": 1, "agent": "assistant", "model": CHOSEN_MODEL}
+    started = await client.post("/evaluations", json=body)
+    assert started.status_code == 202, started.text
+    return started.json()
+
+
+async def _judge_by_hand(database: ScopedDatabase, run_ids: list[str]) -> None:
+    """판정의 줄을 표에 바로 넣는다. 판정 경로는 `test_evaluation_verdicts_http.py`가 본다."""
+    insert = text(
+        "INSERT INTO evaluation_verdicts (run_id, correct, account, decided_at) "
+        "VALUES (:run_id, true, 'editor.one', now())"
+    )
+    async with plain(database, autocommit=True) as connection:
+        for run_id in run_ids:
+            await connection.execute(insert, {"run_id": run_id})
+
+
+async def _run_ids(rig: Rig, row: dict[str, object]) -> list[str]:
+    attempts = await _stored(rig, row)
+    return [one.run_id for one in attempts.values() if one.run_id is not None]
+
+
+async def _left(database: ScopedDatabase) -> tuple[list[str], list[str]]:
+    """표에 남은 시도의 평가와 판정의 실행."""
+    return (
+        await strings(database, "SELECT DISTINCT evaluation_id::text FROM evaluation_attempts"),
+        await strings(database, "SELECT run_id FROM evaluation_verdicts ORDER BY run_id"),
+    )
+
+
+async def test_평가를_지우면_줄과_시도와_사람의_판정과_트레이스_폴더가_함께_사라진다(
+    opened: tuple[Rig, AsyncClient], database: ScopedDatabase
+) -> None:
+    rig, client = opened
+    first = await _start(client, TWO)
+    second = await _start_again(client, first)
+    worker, _ = rig.worker(model(*(says("답") for _ in range(4))))
+    assert await worker.run_next()
+    assert await worker.run_next()
+    first_runs = await _run_ids(rig, first)
+    second_runs = await _run_ids(rig, second)
+    await _judge_by_hand(database, [*first_runs, *second_runs])
+    assert len(list(_traces_of(rig, first).iterdir())) == 2
+
+    deleted = await client.delete(f"/evaluations/{first['id']}")
+
+    assert deleted.status_code == 204, deleted.text
+    assert not _traces_of(rig, first).exists()
+    assert len(list(_traces_of(rig, second).iterdir())) == 2
+    assert await _left(database) == ([second["id"]], sorted(second_runs))
+    gone = [f"/evaluations/{first['id']}", f"/evaluations/{first['id']}/items"]
+    assert [(await client.get(path)).status_code for path in gone] == [404, 404]
+    assert (await client.get("/evaluations")).json()["total"] == 1
+    assert (await client.delete(f"/evaluations/{first['id']}")).status_code == 404
+
+
+async def test_그_세트로_돌린_평가를_모두_지우면_세트를_지울_수_있다(
+    opened: tuple[Rig, AsyncClient],
+) -> None:
+    rig, client = opened
+    first = await _start(client, TWO)
+    second = await _start_again(client, first)
+    worker, _ = rig.worker(model(*(says("답") for _ in range(4))))
+    assert await worker.run_next()
+    assert await worker.run_next()
+
+    assert (await client.delete(f"/evaluations/{first['id']}")).status_code == 204
+    refused = await client.delete(f"/evaluation-sets/{first['set_id']}")
+    assert (refused.status_code, "1개" in refused.json()["message"]) == (409, True)
+
+    assert (await client.delete(f"/evaluations/{second['id']}")).status_code == 204
+    assert (await client.delete(f"/evaluation-sets/{first['set_id']}")).status_code == 204
+
+
+async def _set_state(rig: Rig, row: dict[str, object], state: EvaluationState) -> None:
+    async with rig.evaluations.transaction() as work:
+        record = await work.find_evaluation(UUID(str(row["id"])))
+        assert record is not None
+        assert await work.replace_evaluation(replace(record, state=state), expected=record.state)
+
+
+@pytest.mark.parametrize("state", ["queued", "running", "stopping"])
+async def test_기다리는_중이거나_도는_중인_평가는_지우지_못하고_아무것도_지워지지_않는다(
+    opened: tuple[Rig, AsyncClient], state: EvaluationState
+) -> None:
+    rig, client = opened
+    row = await _start(client, TWO)
+    await _set_state(rig, row, state)
+    _traces_of(rig, row).mkdir(parents=True)
+
+    refused = await client.delete(f"/evaluations/{row['id']}")
+
+    assert (refused.status_code, refused.json()["code"]) == (409, "conflict")
+    assert refused.json()["message"] == "끝났거나 중단된 평가만 지울 수 있다"
+    assert _traces_of(rig, row).is_dir()
+    assert (await client.get(f"/evaluations/{row['id']}")).status_code == 200
+
+
+async def test_실행_기록_폴더가_없는_중단된_평가도_지워진다(
+    opened: tuple[Rig, AsyncClient],
+) -> None:
+    rig, client = opened
+    row = await _start(client, TWO)
+    await _set_state(rig, row, "interrupted")
+
+    deleted = await client.delete(f"/evaluations/{row['id']}")
+
+    assert deleted.status_code == 204, deleted.text
+    assert (await client.get(f"/evaluations/{row['id']}")).status_code == 404
+
+
+async def test_없는_평가는_404이고_식별자의_꼴이_틀리면_422다(
+    opened: tuple[Rig, AsyncClient],
+) -> None:
+    _, client = opened
+
+    absent = await client.delete(f"/evaluations/{uuid4()}")
+    malformed = await client.delete("/evaluations/not-a-uuid")
+
+    assert (absent.status_code, absent.json()["message"]) == (404, "그런 평가가 없다")
+    assert malformed.status_code == 422
+    assert [one["field"] for one in malformed.json()["violations"]] == ["path.evaluation_id"]
+
+
+async def test_지울_수_있는지는_평가의_줄을_잠근_뒤에_본다(
+    opened: tuple[Rig, AsyncClient], database: ScopedDatabase
+) -> None:
+    rig, client = opened
+    row = await _start(client, TWO)
+    await _set_state(rig, row, "interrupted")
+    _traces_of(rig, row).mkdir(parents=True)
+    waiting = (
+        "SELECT count(*) FROM pg_stat_activity "
+        f"WHERE datname = '{database.name}' AND wait_event_type = 'Lock'"
+    )
+
+    # 이어 돌리기처럼 줄을 잠근 채 '기다리는 중'으로 바꾸고, 지우기가 잠금을 기다리면 커밋한다
+    async with rig.evaluations.transaction() as work:
+        record = await work.lock_evaluation(UUID(str(row["id"])))
+        assert record is not None
+        assert await work.replace_evaluation(
+            replace(record, state="queued"), expected="interrupted"
+        )
+        deleting = asyncio.create_task(client.delete(f"/evaluations/{row['id']}"))
+        async with asyncio.timeout(10):
+            while await strings(database, waiting) == ["0"]:
+                assert not deleting.done(), deleting.result().text
+                await asyncio.sleep(0.05)
+
+    refused = await deleting
+    assert refused.status_code == 409, refused.text
+    assert _traces_of(rig, row).is_dir()
+
+
+@pytest.mark.parametrize("route", ["listing", "read", "items", "run"])
+async def test_읽는_사이에_평가와_세트가_지워져도_한_시점의_값으로_답한다(
+    opened: tuple[Rig, AsyncClient], monkeypatch: pytest.MonkeyPatch, route: str
+) -> None:
+    rig, client = opened
+    row = await _start(client, TWO)
+    evaluation_id = UUID(str(row["id"]))
+    await _set_state(rig, row, "finished")
+    find = PostgresEvaluationWork.find_evaluation
+    listing = PostgresEvaluationWork.list_evaluations
+    pending = [True]
+
+    async def delete_once() -> None:
+        if not pending:
+            return
+        pending.clear()
+        async with rig.evaluations.transaction() as other:
+            await other.delete_evaluation(evaluation_id)
+            await other.delete_set(UUID(str(row["set_id"])))
+
+    async def find_then_delete(
+        work: PostgresEvaluationWork, wanted: UUID
+    ) -> StoredEvaluation | None:
+        found = await find(work, wanted)
+        await delete_once()
+        return found
+
+    async def list_then_delete(
+        work: PostgresEvaluationWork, set_id: UUID | None
+    ) -> list[StoredEvaluation]:
+        listed = await listing(work, set_id)
+        await delete_once()
+        return listed
+
+    monkeypatch.setattr(PostgresEvaluationWork, "find_evaluation", find_then_delete)
+    monkeypatch.setattr(PostgresEvaluationWork, "list_evaluations", list_then_delete)
+    url = {
+        "listing": "/evaluations",
+        "read": f"/evaluations/{evaluation_id}",
+        "items": f"/evaluations/{evaluation_id}/items",
+        "run": f"/evaluations/{evaluation_id}/runs/r1",
+    }[route]
+
+    read = await client.get(url)
+
+    assert not pending
+    if route == "run":
+        # 시도가 없는 평가라, 한 시점에서 판까지 읽은 뒤 그런 실행이 없다고 답한다
+        assert (read.status_code, read.json().get("message")) == (404, "이 평가에 그런 실행이 없다")
+    else:
+        assert read.status_code == 200, read.text

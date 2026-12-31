@@ -32,6 +32,8 @@ file = "src/agent_os/core/rules.py"
 old = '''
     if _any_matches((table.deny for table in tables), server, tool):
         return "deny"
+    if login_unverified and _any_matches((table.require_login for table in tables), server, tool):
+        return "require_login"
     if requires_approval:
         return "requires_approval"
 '''
@@ -40,6 +42,8 @@ new = '''
         return "requires_approval"
     if _any_matches((table.deny for table in tables), server, tool):
         return "deny"
+    if login_unverified and _any_matches((table.require_login for table in tables), server, tool):
+        return "require_login"
 '''
 
 [[mutation]]

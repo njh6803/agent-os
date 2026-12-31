@@ -1,0 +1,84 @@
+# 티켓 answer-eval 03의 시험이 결함을 잡는지 보는 변이 표. 구현과 함께 쓴 시험이라 빨강을 본 적이
+# 없는 자리를 고른다. 도는 법(테스트 컨테이너가 떠 있어야 한다):
+#   PYTHONUTF8=1 uv run python tools/mutate.py .scratch/answer-eval/probes/source_hits_mutations.toml
+
+[[mutation]]
+name = "상한이나 없는 이름의 실패를 도구 실패로 센다"
+tests = ["tests/evaluation/test_retrieval.py"]
+expect = "red"
+expect_output = ["events6-False", "assert True is False"]
+
+[[mutation.edit]]
+file = "src/agent_os/evaluation/retrieval.py"
+old = '''event.rule not in (None, "deny", "require_login")'''
+new = '''event.rule not in ("deny", "require_login")'''
+
+[[mutation]]
+name = "승인 거부가 다음 호출 하나를 넘어 남는다"
+tests = ["tests/evaluation/test_retrieval.py"]
+expect = "red"
+expect_output = ["events10-True", "assert False is True"]
+
+[[mutation.edit]]
+file = "src/agent_os/evaluation/retrieval.py"
+old = '''refused, denied = denied, False'''
+new = '''refused = denied'''
+
+[[mutation]]
+name = "번호 목록 기호를 견디지 않는다"
+tests = ["tests/evaluation/test_source_lines.py"]
+expect = "red"
+expect_output = ["[1. ]", "At index 0 diff: frozenset() != {'a.docx'}"]
+
+[[mutation.edit]]
+file = "src/agent_os/evaluation/source_lines.py"
+old = '''    if numbered := _LIST_NUMBER.match(line, marks):
+        reached.add(numbered.end())
+'''
+new = ''''''
+
+[[mutation]]
+name = "줄 앞의 번호를 미리 지워 제목의 숫자까지 먹는다"
+tests = ["tests/evaluation/test_source_lines.py"]
+expect = "red"
+expect_output = ["At index 0 diff: frozenset() != {'b.docx'}"]
+
+[[mutation.edit]]
+file = "src/agent_os/evaluation/source_lines.py"
+old = '''        line = plain(written)
+'''
+new = '''        line = re.sub(r"^\d+[.)]", "", plain(written))
+'''
+
+[[mutation]]
+name = "검색 적중이 없어도 출처 적중이면 맞은 것으로 센다"
+tests = ["tests/evaluation/test_summary.py"]
+expect = "red"
+expect_output = ["None-hit-CheckOutcome.FAILED", "is <CheckOutcome.FAILED"]
+
+[[mutation.edit]]
+file = "src/agent_os/evaluation/summary.py"
+old = '''found[CheckKind.SEARCH] = _outcome(passed=read.search is not None)'''
+new = '''found[CheckKind.SEARCH] = _outcome(passed=True)'''
+
+[[mutation]]
+name = "돌지 않은 자리가 있어도 비율을 준다"
+tests = ["tests/test_evaluation_results_http.py", "-k", "한_번도_돌지_않은"]
+expect = "red"
+expect_output = ["At index 0 diff: {'first': 0"]
+
+[[mutation.edit]]
+file = "src/agent_os/evaluation/summary.py"
+old = '''complete = len(done) == len(slots)'''
+new = '''complete = True'''
+
+[[mutation]]
+name = "없는 실행을 없는 평가라고 말한다"
+tests = ["tests/test_evaluation_results_http.py", "-k", "틀린_식별자"]
+expect = "red"
+expect_output = ["(404, 'not_found', '그런 평가가 없다') != "]
+
+[[mutation.edit]]
+file = "src/agent_os/admin/evaluations.py"
+old = '''detail=EVALUATION_RUN_ABSENT_MESSAGE) from None'''
+new = '''detail=EVALUATION_ABSENT_MESSAGE) from None'''

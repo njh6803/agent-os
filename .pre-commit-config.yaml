@@ -93,6 +93,13 @@ repos:
         language: system
         files: \.md$
         verbose: true
+      - id: check-probe-citations
+        name: probe citations (명세의 (쟀다 …) 인용이 프로브 파일과 회차 이름을 드는지 — 경고만, 대기열 565)
+        entry: uv run python tools/check_probe_citations.py
+        language: system
+        files: ^\.scratch/[^/]+/spec\.md$
+        require_serial: true
+        verbose: true
       - id: commit-msg
         name: commit message (conventional commits)
         entry: uv run python tools/check_commit_msg.py

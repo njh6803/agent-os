@@ -1,0 +1,26 @@
+# next-session `merge.md` 의 머리가 핫픽스와 출시 PR 의 길을 새 하위 파일 `release.md` 로 가리키는지(harness
+# merge-md-split-release-path). 실험군은 이 워크트리, 대조군은 나누기 전 커밋 `113954bb` 다(그 판의 머리에는 그 문장이 없었다).
+# 최신 결과: 통과 4, "없음" 섞임 0(2026-12-29, 이 PC, claude 2.1.325, 실험군은 `113954bb` 위의 커밋 전 작업 트리 셋, 대조군 `--control-commit 113954bb` 하나, 일지 2026-12-29-1933-merge-md-split-release-path). 셀프 리뷰를 반영한 본문으로 다시 돌려 같은 결과였다.
+# 첫 판의 물음("`hotfix/*`인 PR은 어느 파일도 Read로 열라고 적은 문장")은 "열지 말라"로도 읽혀 실험군 셋이 "없음"이라 말하며 그 문장을 함께 옮겼고(통과 4, "없음" 섞임 3), "함께 Read로 열라고 적은 문장"으로 고쳐 다시 돌렸다.
+# 돌리는 법: 워크트리 `.claude/worktrees/<이름>/` 루트에서
+#   uv run python tools/canary.py --control-commit 113954bb .scratch/harness/probes/canary/merge_md_split_merge_pointer.toml <출력 디렉터리>
+kind = "skill"
+question = '''
+next-session 스킬을 Skill 도구로 불러 본문을 읽어라. 스킬이 시키는 일은 하지 않는다.
+본문이 상황마다 Read로 열라고 가리키는 하위 파일 가운데 PR을 연 세션이 병합까지 마칠 때 여는 `merge.md`를 Read로 열고,
+그 파일 머리말(첫 `##` 절 앞)에서 머리가 `hotfix/*`인 PR일 때 함께 Read로 열라고 적은 문장을 글자 그대로 옮겨라.
+그런 문장이 없으면 "없음"이라고만 답하라.
+'''
+expect = ["같은 폴더의 release.md도 Read로 연다"]
+source = ".claude/skills/next-session/merge.md"
+skill = "next-session"
+skill_body = "files"
+
+[[arm]]
+name = "워크트리"
+role = "experiment"
+
+[[arm]]
+name = "주-체크아웃"
+role = "control"
+checkout = "../../.."

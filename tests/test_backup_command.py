@@ -12,6 +12,7 @@ import errno
 import json
 import os
 import re
+import shutil
 import signal
 import subprocess
 import sys
@@ -178,6 +179,172 @@ async def test_만든_뒤에는_만드는_중의_파일이_남지_않는다(
     assert not [name for name in folders.names() if name.endswith((".partial", ".failed.json"))]
     leftovers = [p.name for p in folders.backups.iterdir() if p.name.startswith(".")]
     assert leftovers == [".backup.lock"]
+
+
+# --- 묶는 도중 사라지는 것 ----------------------------------------------------------------------
+
+
+def _on_tar_entry(
+    monkeypatch: pytest.MonkeyPatch,
+    *,
+    before: Callable[[Path], None],
+    after: Callable[[Path], None],
+) -> None:
+    """tar가 파일이나 폴더 하나를 적기 앞뒤에 끼어든다. 뒤의 것은 내용을 읽기 전이다(파일은 열기
+    전, 폴더는 안의 목록을 읽기 전)."""
+    original = tarfile.TarFile.gettarinfo
+
+    def gettarinfo(
+        archive: tarfile.TarFile,
+        name: str | bytes | os.PathLike[str] | os.PathLike[bytes] | None = None,
+        arcname: str | None = None,
+        fileobj: IO[bytes] | None = None,
+    ) -> tarfile.TarInfo:
+        assert isinstance(name, str | os.PathLike)
+        path = Path(os.fsdecode(name))
+        before(path)
+        info = original(archive, name, arcname, fileobj)
+        after(path)
+        return info
+
+    monkeypatch.setattr(tarfile.TarFile, "gettarinfo", gettarinfo)
+
+
+def _bundled(path: Path, member: str) -> dict[str, str]:
+    """묶음 멤버 안의 이름과 글. 폴더의 글은 비어 있다. 글의 줄 끝은 `\\n`으로 맞춘다(시험이 쓴
+    파일의 줄 끝은 플랫폼을 따른다)."""
+    with tarfile.open(path, mode="r:") as outer:
+        inner = outer.extractfile(member)
+        assert inner is not None
+        with tarfile.open(fileobj=inner, mode="r:gz") as bundle:
+            found: dict[str, str] = {}
+            for entry in bundle.getmembers():
+                content = bundle.extractfile(entry) if entry.isfile() else None
+                text = "" if content is None else content.read().decode("utf-8")
+                found[entry.name] = text.replace("\r\n", "\n")
+            return found
+
+
+def _write_traces(traces: Path, *names: str) -> None:
+    for name in names:
+        path = traces / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(f"{name}\n", encoding="utf-8")
+
+
+async def test_묶는_도중_사라진_트레이스_파일과_폴더는_건너뛰고_나머지를_담는다(
+    database: ScopedDatabase, folders: Folders, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    use_tooling(monkeypatch, database)
+    use_clock(monkeypatch, TickingClock())
+    traces = folders.traces
+    _write_traces(
+        traces,
+        "gone.jsonl",
+        "evaluations/a/opened.jsonl",
+        "evaluations/a/kept.jsonl",
+        "evaluations/b/whole-folder.jsonl",
+        "evaluations/c/kept.jsonl",
+    )
+
+    def before(path: Path) -> None:
+        # 목록을 읽은 뒤 적기 전에 사라진 파일
+        if path == traces / "gone.jsonl":
+            path.unlink()
+
+    def after(path: Path) -> None:
+        # 적은 뒤 열기 전에 사라진 파일과, 적은 뒤 안의 목록을 읽기 전에 사라진 평가의 폴더
+        if path == traces / "evaluations" / "a" / "opened.jsonl":
+            path.unlink()
+        if path == traces / "evaluations" / "b":
+            shutil.rmtree(path)
+
+    _on_tar_entry(monkeypatch, before=before, after=after)
+
+    assert main(folders.create_args()) == 0
+
+    (name,) = folders.names()
+    # 사라진 폴더는 적힌 뒤에 사라져 빈 폴더로 남는다
+    assert _bundled(folders.backups / name, "traces.tar.gz") == {
+        ".": "",
+        "./evaluations": "",
+        "./evaluations/a": "",
+        "./evaluations/a/kept.jsonl": "evaluations/a/kept.jsonl\n",
+        "./evaluations/b": "",
+        "./evaluations/c": "",
+        "./evaluations/c/kept.jsonl": "evaluations/c/kept.jsonl\n",
+        "./run-1.jsonl": '{"schema_version": "3"}\n',
+    }
+
+
+async def test_사라진_파일과_같은_파일의_다른_이름은_풀_수_있게_담는다(
+    database: ScopedDatabase, folders: Folders, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    use_tooling(monkeypatch, database)
+    use_clock(monkeypatch, TickingClock())
+    traces = folders.traces
+    _write_traces(traces, "linked-a.jsonl")
+    os.link(traces / "linked-a.jsonl", traces / "linked-b.jsonl")
+    os.link(traces / "linked-a.jsonl", traces / "linked-c.jsonl")
+
+    def after(path: Path) -> None:
+        # 적은 뒤 열기 전에 사라지는 첫 이름. tar는 열기 전에 이 파일을 담았다고 적어 둔다
+        if path == traces / "linked-a.jsonl":
+            path.unlink()
+
+    _on_tar_entry(monkeypatch, before=lambda _: None, after=after)
+
+    assert main(folders.create_args()) == 0
+
+    (name,) = folders.names()
+    restored = tmp_path / "restored"
+    with tarfile.open(folders.backups / name, mode="r:") as outer:
+        inner = outer.extractfile("traces.tar.gz")
+        assert inner is not None
+        with tarfile.open(fileobj=inner, mode="r:gz") as bundle:
+            bundle.extractall(restored, filter="data")
+    assert not (restored / "linked-a.jsonl").exists()
+    assert (restored / "linked-b.jsonl").read_text(encoding="utf-8") == "linked-a.jsonl\n"
+    assert (restored / "linked-c.jsonl").read_text(encoding="utf-8") == "linked-a.jsonl\n"
+
+
+@pytest.mark.parametrize(
+    ("folder", "error", "reason"),
+    [
+        ("traces", PermissionError, "트레이스 폴더를 묶지 못했다."),
+        # 묶는 폴더 자체가 사라진 것은 건너뛰지 않는다. 빈 묶음이 성공한 백업이 되지 않는다
+        ("traces_root", FileNotFoundError, "트레이스 폴더를 묶지 못했다."),
+        # 플러그인 폴더를 묶는 규칙은 바꾸지 않는다
+        ("plugins", FileNotFoundError, "플러그인 폴더를 묶지 못했다."),
+    ],
+)
+async def test_사라진_것이_아닌_오류와_플러그인의_사라진_파일은_그_단계의_실패다(
+    database: ScopedDatabase,
+    folders: Folders,
+    monkeypatch: pytest.MonkeyPatch,
+    folder: str,
+    error: type[OSError],
+    reason: str,
+) -> None:
+    use_tooling(monkeypatch, database)
+    use_clock(monkeypatch, TickingClock())
+    broken = {
+        "traces": folders.traces / "run-1.jsonl",
+        "traces_root": folders.traces,
+        "plugins": folders.plugins / "agents" / "plugin.toml",
+    }[folder]
+
+    def before(path: Path) -> None:
+        if path == broken:
+            raise error(path)
+
+    _on_tar_entry(monkeypatch, before=before, after=lambda _: None)
+
+    assert main(folders.create_args()) == 1
+
+    (name,) = folders.names()
+    record = json.loads((folders.backups / name).read_text(encoding="utf-8"))
+    assert record["reason"] == reason
 
 
 async def test_같은_이름의_백업이_이미_있으면_실패의_기록이_번호를_붙여_남는다(

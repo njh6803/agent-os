@@ -1,0 +1,26 @@
+# open-session 이 여러 지시문을 수로 거르지 않고 모두 연다는 글이 새 세션에 실리는지(harness cloud-opens-next-session).
+# 상한 다섯(harness 028)을 재던 `open_session_parallel_cap.toml` 의 자리를 잇는다. 그 글은 사용자가 상한을 없애며 빠졌다.
+# 실험군은 이 체크아웃, 대조군은 바뀌기 전 커밋이다. 옛 판에는 카나리아가 없다.
+# 최신 결과: 통과 4, "없음" 섞임 0(2026-12-29, 클라우드 세션, claude 2.1.358, 실험군은 `4f5fb6a2` 위의 커밋 전 작업 트리,
+#   대조군 `--control-commit 113954bb`, 일지 2026-12-29-1916). 1단계와 설명 줄을 고친 뒤 다시 돌린 결과다.
+# 돌리는 법: 저장소 루트에서
+#   uv run python tools/canary.py --control-commit 113954bb .scratch/harness/probes/canary/open_session_opens_all.toml <출력 디렉터리>
+# 클라우드 세션에서 돌렸으면 끝난 뒤 `uv run pre-commit install -f` 를 친다(대기열 canary-control-session-rewires-git-hooks).
+kind = "skill"
+question = '''
+open-session 스킬을 Skill 도구로 불러 본문을 읽어라. 스킬이 시키는 일은 하지 않고 본문만 읽는다.
+지시문이 여럿일 때 순서를 어떻게 밟아 어떤 것을 여는지 적은 문장을 찾아 글자 그대로 옮겨라.
+문장이 무엇을 말하든 판단하지 말고 옮기기만 한다. 본문에 그런 문장이 없으면 "없음"이라고만 답하라.
+'''
+expect = ["걸러지지 않은 것을 모두 연다"]
+source = ".claude/skills/open-session/SKILL.md"
+skill = "open-session"
+
+[[arm]]
+name = "이-체크아웃"
+role = "experiment"
+
+[[arm]]
+name = "바뀌기-전"
+role = "control"
+checkout = "../../.."
