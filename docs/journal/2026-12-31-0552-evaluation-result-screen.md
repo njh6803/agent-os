@@ -99,7 +99,7 @@
 | web 검사의 브라우저 연결 끊김(앞 세션의 `CreateAccountDialog`, 이 세션의 `ThemePicker`) | 승인(회차) | `storybook-browser-connection-drops-precommit` 6회차(dev를 합치며 다시 셈) |
 | `test_rerun_runner` 시험이 전체 실행에서만 빨감 | 승인(회차) | `rerun-runner-handoff-stop-test-flaky` 5회차(dev를 합치며 다시 셈) |
 | 클라우드의 디자인 시스템 확인이 `read_file` 거절 뒤 큰 읽기를 함(앞 세션은 컨텍스트에 156KB, 이 세션은 서브에이전트에 맡기고 권한 요청 한 번) | 승인(회차) | `sync-skill-lacks-cloud-artifact-tools` 15회차(dev를 합치며 다시 셈). chore 조건은 이미 찼다 |
-| 인계받은 세션에 커밋마다 같은 `커밋 뒤` 계기가 다시 옴 | 승인(회차) | `handoff-trigger-repeats-at-depth-limit` 14회차(dev를 합치며 다시 셈) |
+| 인계받은 세션에 커밋마다 같은 `커밋 뒤` 계기가 다시 옴 | 승인(회차) | `handoff-trigger-repeats-at-depth-limit` 15회차(dev를 합치며 다시 셈) |
 | PR 직전 리뷰와 전체 검사를 나란히 돌려, 지적을 고치느라 돌던 검사를 버림 | 승인 | 새 항목 `full-checks-started-before-pr-review` 1회차 |
 | 검사 러너와 커밋을 겹쳐 돌려 커널이 메모리 부족으로 프로세스를 끔 | 기각(일지에만) | 그 일은 PC 세션이 하는 `run-checks-out-of-memory-with-parallel-sessions`의 것이라 그 파일을 고치지 않는다 |
 | 게이트 명령에 파이프를 붙임 | 기각 | 경고 훅이 그 자리에서 알렸다 |
@@ -113,7 +113,7 @@
 | 후보 | 판정 | 근거가 된 조건과 간 자리 |
 |---|---|---|
 | 뒤의 푸시에 달린 claude-review 코멘트를 읽지 않고 첫 것만 보고 | 승인(회차) | 스킬 지침을 어겨 리뷰가 잡았다. 새 항목 `bot-comments-not-reread-after-later-pushes` 1회차 |
-| 넘겨받은 세션에 `커밋 뒤` 인계 계기가 다시 옴 | 승인(회차) | `handoff-trigger-repeats-at-depth-limit` 15회차(dev를 합치며 다시 셈) |
+| 넘겨받은 세션에 `커밋 뒤` 인계 계기가 다시 옴 | 승인(회차) | `handoff-trigger-repeats-at-depth-limit` 16회차(dev를 합치며 다시 셈) |
 | 클라우드의 디자인 시스템 확인이 승인 창을 기다리고 파일을 대화 기록에서 뽑음 | 승인(회차) | `sync-skill-lacks-cloud-artifact-tools` 16회차(dev를 합치며 다시 셈) |
 | 전체 검사를 기다리는 동안 `dev`가 앞서 다시 합치고 검사 | 승인(회차) | `merge-reverify-loops-while-dev-moves` 7회차 |
 | 스킬의 `gh pr` 명령 대신 `gh api`를 지음 | 승인(회차) | `skills-call-gh-pr-blocked-in-cloud` 21회차(dev를 합치며 다시 셈) |
@@ -177,3 +177,4 @@
 - 푸시 직전 `dev`(#888, 문서)를 합쳐 푸시했고, 대기 중 `dev`가 #885(answer-eval 19)로 다시 앞서 충돌했다. `api/evaluations`, `hooks/queries/evaluations`, 프로브 README는 양쪽을 남겼고, `evals.e2e.ts`는 `echoSet`에 결과 화면 걸음을 이었고, 첫 화면 사진 16장은 합친 코드로 다시 찍었다. 합친 상태에서 `vitest run apps/admin` 1313개, `visual:admin:update` 314개, 관리 화면 e2e 24개, web의 `typecheck`·`lint`·`format`, 변이 표 넷의 `--check`가 통과했다(각 명령의 종료 코드 0).
 - claude-review 넷째 코멘트: Minor 2, Nit 2. 코드는 고치지 않았다. `unfinished`가 `types === null`에 기대는 지적은 서버가 덜 돈 평가에서만 `null`을 보내 지금은 문장이 잘못 바뀌지 않는다(`summary.py` 코드 읽기).
 - 넷째 합치기 커밋의 첫 시도는 `LoginServerPage.save.test.tsx`의 시험 1개(저장이 거절된 뒤의 포커스 자리)가 빨개 막혔다. 그 파일만 돌리면 30개가 통과했고 코드를 고치지 않고 다시 커밋했다. 이 브랜치는 그 화면을 고치지 않았다. 원인은 가르지 않았다.
+- 사용자가 채팅에서 "PR 886 병합하기"로 병합을 승인했다. 병합 직전에 `dev`(#892, #889)가 앞서 대기열 한 파일이 충돌해 한 번 더 합쳤다.

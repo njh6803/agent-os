@@ -686,17 +686,24 @@ def test_override_를_쓰지_못하면_넣을_줄을_보이고_임시_파일을_
     bundle: Bundle,
 ) -> None:
     value = _collect_by_hand(bundle.collected)
-    # rag-engine 의 override 로 이름을 바꿔 끼우는 일만 실패하게 한다.
-    fake_mv = bundle.root.parent / "fake-bin" / "mv"
+    # rag-engine 의 override 로 이름을 바꿔 끼우는 일만 실패하게 한다. PATH 의 가짜 mv 가 아니라
+    # BASH_ENV 의 셸 함수로 넣는다. 윈도의 Git bin/bash.exe 는 /usr/bin 을 PATH 앞에 끼워 넣어
+    # 가짜 실행 파일이 가려졌다.
+    fake_mv = bundle.root.parent / "fake-mv.sh"
     _write(
         fake_mv,
-        "#!/usr/bin/env bash\n"
-        '[[ "${!#}" == */rag-engine/compose.override.yaml ]] && exit 1\n'
-        'exec /usr/bin/mv "$@"\n',
+        'mv() { [[ "${!#}" == */rag-engine/compose.override.yaml ]] && return 1;'
+        ' command mv "$@"; }\n',
     )
-    fake_mv.chmod(0o755)
 
-    done = bundle.run("offline", "load", "--sha256", value, FAKE_OVERRIDE_OUT="services: {}")
+    done = bundle.run(
+        "offline",
+        "load",
+        "--sha256",
+        value,
+        FAKE_OVERRIDE_OUT="services: {}",
+        BASH_ENV=fake_mv.as_posix(),
+    )
 
     assert done.code == 1
     for service, image in OVERRIDES["rag-engine"].items():
