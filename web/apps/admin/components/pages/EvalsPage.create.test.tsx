@@ -308,6 +308,7 @@ describe("이름", () => {
     expect(await screen.findByText("평가 세트를 읽지 못했다")).toBeDefined();
     expect(screen.getByRole("dialog", { name: "평가 세트 생성" })).toBeDefined();
     expect(nameField(dialog)).toHaveProperty("value", "공개 문서 질문");
-    expect(within(dialog).getByText("같은 이름의 평가 세트가 있다")).toBeDefined();
+    // 창의 거절 글은 목록을 다시 읽은 뒤에 온다. 위의 알림보다 늦게 그려질 수 있어 기다린다.
+    expect(await within(dialog).findByText("같은 이름의 평가 세트가 있다")).toBeDefined();
   });
 });
