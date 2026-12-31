@@ -43,6 +43,34 @@ CodeRabbit CLI가 이 컨테이너에 없어(`command -v coderabbit`, `cr` 모�
   - 남긴 것(Minor): 저장할 때마다 목록의 모든 쪽을 다시 읽고 나서 다음 답으로 간다. 걸리는 시간은 재지 않았다. 200줄까지는 요청 하나라 값이 작다고 어림하고, 고치려면 저장한 줄만 캐시에서 바꾸는 낙관적 갱신이 필요하다.
   - 셀프 리뷰 뒤의 새 주장 넷 가운데 "저장이 가는 동안에는 다른 답으로 가지 않는다"가 거짓이었고(거르기가 열려 있었다) 위에서 고쳤다.
 
+## 티켓 닫기
+
+- `origin/dev`(`3b3b5589`, 문서와 올리기 산출 목록)를 합쳤고 충돌은 없었다. `tools/sibling_overlap.py`는 종료 0이고, 열린 PR #900(answer-eval 21)이 결과 화면의 파일(`EvaluationResult.tsx`, `evaluationText.ts`, `api/evaluations/index.ts`, `hooks/queries/evaluations/index.ts`, `evals.e2e.ts`, 명세, 결과 화면 사진)을 함께 고친다. 나중에 병합하는 쪽이 `dev`를 합친다.
+- 티켓 22의 칸 열둘을 표시하고 `done`으로 바꿨다. answer-eval에 열린 티켓이 남아 `**끝:**` 줄은 적지 않았다. 올릴 때 손댈 것은 없어 PR 제목에 느낌표를 붙이지 않는다.
+
+## 회고
+
+후보 아홉: 승인 다섯(모두 회차), 기각 넷, 넘김 없음. 만료할 대기열 항목은 없었다(`tools/queue_open_rows.py`의 출력).
+
+| 후보 | 판정 | 근거가 된 조건과 간 자리 |
+|---|---|---|
+| web-verify가 스토리 파일을 불러오지 못해(`Failed to fetch dynamically imported module`) 첫 커밋이 막힘 | 승인(회차) | `storybook-module-fetch-fails-precommit` 5회차. 그 항목의 "어디로"대로 `diagnosing-bugs`로 원인을 가르는 chore 조건이 찼다 |
+| 페이지 시험을 구현 앞에 썼지만 빨강을 보지 않음(표준 축이 잡음) | 승인(회차) | 원칙 II. `web-test-red-not-seen-before-impl` 6회차 |
+| 변이 표를 `expect_output` 없이 먼저 돌림 | 승인(회차) | `mutation-table-checked-late` 18회차 |
+| 세션 깊이가 8/8인데 커밋마다 인계 계기가 옴 | 승인(회차) | `handoff-trigger-repeats-at-depth-limit` 17회차 |
+| 디자인 시스템 확인이 `read_file` 거절 뒤 권한 요청을 거침 | 승인(회차) | `sync-skill-lacks-cloud-artifact-tools` 17회차 |
+| 다시 읽기를 새 파일로 뽑아 앞 티켓의 변이 표 원문이 사라짐 | 기각 | pre-commit의 `mutate.py --staged`가 그 자리에서 막았다 |
+| PR 직전 리뷰가 셀프 리뷰를 지난 Major 셋을 냄 | 기각 | 리뷰가 제 몫을 했다. 셋 다 시험과 변이로 고정했다 |
+| 맨 `python3`, `cd`, 큰 heredoc, 게이트에 파이프 | 기각 | 막는 훅과 경고 훅이 그 자리에서 알렸다 |
+| 커밋이 도는 동안 "커밋하고 푸시하라"는 Stop 훅이 옴 | 기각 | 저장소의 훅이 아니다(`.claude`와 `tools`에서 그 문구를 찾지 못했다). 클라우드 환경의 설정이다 |
+
+## 다음
+
+1. PR의 봇 회차 뒤, 병합은 사용자에게 먼저 묻는다. 끝나거나 막히면 이 일을 연 세션(`get_session`의 `parent_session_id`, `session_01HXNnb7DKFVUKN2wmfRhRif`)에 짧은 메시지 하나를 보낸다.
+2. 뒤로 넘긴 일: 저장할 때마다 판정 목록의 모든 쪽을 다시 읽는다(PR 직전 `bug-perf-review`의 Minor). 답이 200개를 넘는 평가에서 느려지면 저장한 줄만 캐시에서 바꾼다.
+3. PR #900과 함께 고친 파일은 위 "티켓 닫기". 그쪽이 먼저 병합되면 `dev`를 합치고 결과 화면 사진을 다시 찍는다.
+4. "클라우드 세션 중재" 세션의 안내를 다음 지시문에 옮긴다(위 지시문 원문의 대기열 `run-checks-out-of-memory-with-parallel-sessions`). 그 PR이 dev에 병합되면 끝난다.
+
 ## 검사
 
 - 변이 `verdict_screen_mutations.toml` 13개, `evaluation_result_mutations.toml` 13개가 모두 기대대로였다.
