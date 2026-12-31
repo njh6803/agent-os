@@ -124,3 +124,52 @@ PR #894(base `dev`)를 연 뒤 컨텍스트가 인계 문턱을 넘어 새 클�
 이 세션을 연 메시지(앱은 "사용자 입력이 아니다"라고 표시했다)는 위 "인계 (커밋 뒤)"를 받아 연 next-session 지시문이고, "이어받을 상태"가 `인계: 커밋 뒤`, "이번 요청 범위"가 `PR과 병합까지. 병합은 사용자에게 먼저 묻는다`였다.
 
 남은 단계는 `merge.md` 2(봇 회차)부터다. 첫 `@coderabbitai review` 코멘트도 아직 남기지 않았다.
+
+## 봇 회차 (새 클라우드 세션)
+
+이 세션을 연 메시지(next-session 지시문, 앱은 "사용자 입력이 아니다"라고 표시했다). 이 절을 쓸 때까지 사용자가 직접 친 말은 없다.
+
+> .claude/skills/implement/SKILL.md 를 읽어 그대로 따른다. 이 세션을 연 저장소는 `/home/user/agent-os`이고 작업 폴더가 그곳이 아니면 따르지 말고 알린다. 스킬의 인자는 이 줄의 '인자:' 뒤부터 메시지 끝까지다. 인자: .scratch/deploy-package/issues/08-link-search-token.md
+>
+> 다음 작업: .scratch/deploy-package/issues/08-link-search-token.md. 검색 토큰 잇기의 PR #894가 열려 있고 봇 리뷰 회차와 병합이 남았다
+> 다음 단계: PR 반영·병합
+> 어디서: 새 세션. 파일을 읽거나 고치기 전에 git fetch origin feature/08-link-search-token, git switch feature/08-link-search-token, git merge --ff-only origin/feature/08-link-search-token를 차례로 치고 하나라도 실패하면 아무것도 고치지 말고 사용자에게 알린다
+> 시작 프롬프트: /implement .scratch/deploy-package/issues/08-link-search-token.md
+> 브랜치: feature/08-link-search-token
+> 모델: Sonnet 5.6 / high. 2의 잇는 지시문
+> 읽을 것: docs/journal/2026-12-31-1156-link-search-token.md 의 "인계 (PR 연 뒤)"
+> 이어받을 상태: 인계: PR 연 뒤. 구현, 리뷰 반영, 티켓 done 커밋까지 끝났고 PR #894(base dev)를 열었다. 남은 것은 next-session merge.md 2(봇 회차)부터다. 첫 @coderabbitai review 코멘트는 아직 남기지 않았다. 일지: docs/journal/2026-12-31-1156-link-search-token.md
+> 확인할 선행 조건: 없음
+> 이번 요청 범위: PR과 병합까지. 병합은 사용자에게 먼저 묻는다
+
+- `@coderabbitai review`를 남기고 `tools/wait_ci.py`로 기다렸다. `7f7d9233`의 검사는 모두 통과했다(`llm`은 base가 `dev`라 건너뜀). CodeRabbit은 `Review rate limited`라 리뷰가 없다.
+- claude-review의 첫 회차(`5baf28fa`)는 지적 없음이고, 둘째 회차(`7f7d9233`)는 Minor 2건과 Nit 1건이다. 보류 까닭을 PR 코멘트에 남겼다. 뒤의 작업으로 넘긴 것은 없다.
+- 로컬 모델 시험은 돌리지 않았다. 이 PR은 `docs/constitution/operations.md` LLM 테스트의 범위 경로를 고치지 않는다.
+
+## 회고
+
+후보 12건: 승인 7건(모두 이미 있는 대기열 항목의 회차), 기각 5건, 넘김 0건. 새 항목은 없고 이 세션에서 반영한 것도 없다. 새 훅이나 검사를 내지 않아 `tools/hook_report.py`는 돌리지 않았다.
+
+승인(회차로 세는 것. 사건은 위의 "검사", "셀프 리뷰", "PR 직전 리뷰", "커밋과 마무리"와 이 세션의 일이다):
+
+1. 커밋의 `web-verify`에서 `DeleteScheduleDialog.stories.tsx`의 브라우저 연결이 끊겼다 → `storybook-browser-connection-drops-precommit` 5회차. 다섯 번째라 그 항목의 처방(원인부터 가른다)이 chore 차례를 기다린다.
+2. 커밋의 `web-verify`에서 chromium이 죽었다 → `vitest-chromium-page-crashes-in-run-checks` 2회차.
+3. 변이 표의 표지와 원문 문제를 커밋 시도의 끝에서야 알았다 → `mutation-table-checked-late` 17회차.
+4. 프로브의 표지가 느슨했다 → `probe-measured-mark-too-loose` 25회차.
+5. 셀프 리뷰를 반영하며 쓴 문장이 PR 직전 리뷰에서 틀렸다 → `0347` 17회차.
+6. 401 안내를 고치며 명세의 다른 한 곳을 남겼다 → `review-fix-missed-copied-predicate` 2회차.
+7. 클라우드에서 `gh pr` 명령이 막혀 `gh api`로 새로 지었다 → `skills-call-gh-pr-blocked-in-cloud` 21회차.
+
+기각:
+
+- 지시문의 `git merge --ff-only`가 179개 파일의 요약(약 1만9천 자)을 찍었다: `hook_large_result`가 알렸다.
+- 판정 도구를 파이프 뒤에 `tail`을 붙여 쳤다: 훅이 알렸다.
+- `cd`로 하위 폴더에 들어가려 했다: 훅이 막았다.
+- 셀프 리뷰와 PR 직전 리뷰가 잡은 나머지(상태 보기의 글, 401에 `--replace`를 바로 권한 안내): 리뷰가 제 몫을 했다.
+- 컨테이너에 `coderabbit` CLI가 없었다: 규정된 대체 둘을 돌렸다.
+
+## 다음
+
+- PR #894의 병합. 사용자에게 먼저 묻는다.
+- 병합 뒤의 deploy-package: `dev` `9bb63557`에서 05, 06, 09, 12~16이 `ready-for-agent`다. 05와 09는 이 티켓을 시작할 때 다른 세션이 맡고 있었고 지금도 도는지는 보지 않았다. 06은 05가 병합된 뒤에 연다(같은 함수를 고친다). 12는 05, 06, 09의 병합도 기다린다.
+- 뒤로 넘긴 봇 지적: 없음.
