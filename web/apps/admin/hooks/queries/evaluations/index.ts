@@ -2,11 +2,14 @@
 // 도메인과 함께 쓰는 `READ` 라, 도는 평가가 얼마나 끝났는지 알려고 저절로 다시 읽지 않는다(명세 "상태와 차례"). 화면 머리의
 // "새로 고침"과 창으로 돌아온 때와 쓰기 직후에 다시 읽는다.
 
-import { useMemo } from "react";
-import useSWR, { type SWRResponse } from "swr";
+import { useCallback, useMemo } from "react";
+import useSWR, { type SWRResponse, useSWRConfig } from "swr";
 import useSWRInfinite, { type SWRInfiniteResponse } from "swr/infinite";
 import {
   type EvaluationDetail,
+  type EvaluationItemList,
+  type EvaluationRun,
+  type ItemFilter,
   type EvaluationAgent,
   type EvaluationPage,
   type EvaluationSet,
@@ -15,9 +18,11 @@ import {
   deleteEvaluation,
   deleteEvaluationSet,
   listEvaluationSets,
+  listEvaluationItems,
   listEvaluations,
   readEvaluation,
   readEvaluationAgent,
+  readEvaluationRun,
   readEvaluationSet,
   resumeEvaluation,
   retryEvaluation,
@@ -38,6 +43,8 @@ export const evaluationKeys = {
   page: (after: string | null) => ["evaluations", after] as const,
   sets: ["evaluation-sets"] as const,
   one: (id: string) => ["evaluation", id] as const,
+  items: (id: string, show: ItemFilter) => ["evaluation-items", id, show] as const,
+  run: (id: string, runId: string) => ["evaluation-run", id, runId] as const,
   set: (id: string, version: number | null, reading: number) =>
     ["evaluation-set", id, version, reading] as const,
   agent: (name: string) => ["evaluation-agent", name] as const,
@@ -65,6 +72,49 @@ export function useEvaluationList(): SWRInfiniteResponse<EvaluationPage, unknown
 /** 평가 하나의 결과. 목록과 같이 저절로 다시 읽지 않는다. */
 export function useEvaluation(id: string): SWRResponse<EvaluationDetail, unknown> {
   return useSWR(evaluationKeys.one(id), () => readEvaluation(id), READ);
+}
+
+/** 평가의 항목. 거르기를 바꾸는 동안에는 앞의 답을 남겨 표가 비지 않는다. */
+export function useEvaluationItems(
+  id: string,
+  show: ItemFilter,
+): SWRResponse<EvaluationItemList, unknown> {
+  return useSWR(evaluationKeys.items(id, show), () => listEvaluationItems(id, show), {
+    ...READ,
+    keepPreviousData: true,
+  });
+}
+
+/** 실행 패널의 실행 하나. `runId` 가 null 이면 부르지 않는다. */
+export function useEvaluationRun(
+  id: string,
+  runId: string | null,
+): SWRResponse<EvaluationRun, unknown> {
+  return useSWR(
+    runId === null ? null : evaluationKeys.run(id, runId),
+    runId === null ? null : () => readEvaluationRun(id, runId),
+    READ,
+  );
+}
+
+/**
+ * 결과 화면이 보이는 읽기를 모두 다시 읽는다. 그 평가의 결과, 항목, 실행과, 항목 표의 열이 따르는 평가 세트의 판이다. 새로
+ * 고침과 쓰기 직후가 부른다.
+ */
+export function useReloadEvaluation(id: string): () => Promise<unknown> {
+  const { mutate } = useSWRConfig();
+  return useCallback(() => mutate((key) => Array.isArray(key) && ofResult(key, id)), [id, mutate]);
+}
+
+function ofResult(key: readonly unknown[], id: string): boolean {
+  const [name, subject] = key;
+  if (name === "evaluation-set") {
+    return true;
+  }
+  return (
+    (name === "evaluation" || name === "evaluation-items" || name === "evaluation-run") &&
+    subject === id
+  );
 }
 
 /** 평가 세트 전부. 평가 탭과 평가 세트 탭의 수를 함께 적으므로 탭과 상관없이 읽는다. */

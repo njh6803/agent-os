@@ -2,7 +2,7 @@
 
 **상태:** 열림
 **어디로:** 다섯 번째에 `diagnosing-bugs`로 원인을 먼저 가른 뒤 고칠 자리를 정한다. 후보는 `web/vitest.config.ts`, `web/packages/ui/.storybook/main.ts`(앱 셋의 같은 파일도), `tools/run_checks.py`
-**승인:** 사용자 승인 2026-12-24, 4회차, 일지 2026-10-29-01-next-session-prune-check.md·2026-12-09-0939-backup-schedule-routes-and-preview.md·2026-12-24-1921-storybook-module-fetch-queue.md(3·4회차의 원문). ADR 불필요
+**승인:** 사용자 승인 2026-12-24, 4회차, 일지 2026-10-29-01-next-session-prune-check.md·2026-12-09-0939-backup-schedule-routes-and-preview.md·2026-12-24-1921-storybook-module-fetch-queue.md(3·4회차의 원문). ADR 불필요 5회차 2026-12-31, 일지 2026-12-31-1541-evaluation-items-tab-and-run-panel.md(클라우드에서 dev를 합친 뒤 `tools/run_checks.py`의 web-verify. `optimized dependencies changed. reloading` 뒤 시험 파일 47개. `pnpm -C web verify`를 다시 돌리면 통과).
 
 | 회차 | 날짜 | 막힌 커밋 | 그때 적힌 것 |
 |---|---|---|---|
