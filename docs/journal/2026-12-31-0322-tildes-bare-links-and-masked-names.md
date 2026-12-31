@@ -223,7 +223,7 @@
 2. 두 번째 `pnpm -C web verify`가 도는 도중에 커널이 크롬을 메모리 부족으로 껐다. 도는 세션은 하나였다. 동시 실행의 상한 8은 논리 CPU 16개인 PC에서 고른 값이고(`web/vitest.config.ts`의 주석) 이 컨테이너는 4개다. 고침이라 사건 하나로 승인했다. 새 항목 `vitest-worker-cap-ignores-small-machine` 1회차. 여러 세션이 겹칠 때의 메모리를 다루는 `run-checks-out-of-memory-with-parallel-sessions`와는 고치는 파일이 달라 서로 가리키게 했다.
 3. 판정 명령마다 바로 뒤에서 `$?`를 읽었는데도 훅이 앞 명령의 결과가 아니라고 알렸다. 열린 항목이 처방한 사건이다. `gate-exit-hook-flags-read-after-own-read` 5회차.
 4. `tools/hook_report.py`의 표에 이 세션이 받은 알림이 `hook_prompt_directive` 하나만 찍혔다. 기록에는 `PreToolUse`와 `PostToolUse`의 알림이 35건 있었고, 훅의 이름 자리에 `command hook 17` 같은 번호만 남아 있었다(스크래치 스크립트로 손으로 봤다). 열린 항목이 처방한 사건이다. `hook-report-misses-numbered-command` 3회차.
-5. 디자인 시스템 확인에서 스킬이 적은 도구가 클라우드에 없어 `read_file`로 옮겨 불렀고, 그것이 거절해 `read_shared_artifact`로 세 번 나눠 읽었다. 받은 글은 세션 기록에서 스크립트로 뽑았다. 열린 항목이 처방한 사건이다. `sync-skill-lacks-cloud-artifact-tools` 9회차. PR 881의 브랜치도 9회차와 10회차를 더했다.
+5. 디자인 시스템 확인에서 스킬이 적은 도구가 클라우드에 없어 `read_file`로 옮겨 불렀고, 그것이 거절해 `read_shared_artifact`로 세 번 나눠 읽었다. 받은 글은 세션 기록에서 스크립트로 뽑았다. 열린 항목이 처방한 사건이다. `sync-skill-lacks-cloud-artifact-tools` 12회차. 9~11회차는 먼저 병합된 PR 881의 것이다.
 6. 표준 축의 첫 지적을 "나빠진 것이 아니다"라고 적어 물리쳤는데, 그 지적이 든 경우 하나(끊은 주소와 대괄호 안의 주소가 한 문단에 있을 때)를 그려 보지 않아 틀렸고 명세 축이 잡았다. 열린 항목이 처방한 사건이다. `review-finding-dismissed-with-case-unwalked` 4회차.
 7. 클라우드 세션이 지정받은 브랜치(`claude/…`)와 티켓 이름의 브랜치가 달랐다. 이번에는 사용자가 첫 메시지에서 브랜치 이름을 티켓 파일 이름에 맞추라고 했고, 승인한 선택지도 이 브랜치에 올린다고 적어 그대로 했다. 열린 항목이 센다. `cloud-session-designated-branch-conflicts-with-ticket-branch` 2회차.
 8. 인용 대조가 선택 화면의 글 여덟에 경고를 냈다. 열린 항목이 세는 사건이다. 대기열 0563의 12회차.
@@ -334,6 +334,10 @@ CodeRabbit은 08:43:58에 무료 리뷰의 한도에 걸려 리뷰하지 않았�
 - **그 기능의 명세를 여기서 고쳤다.** 다른 세션의 브랜치에 있어서 고치지 않던 문장 넷이 이제 `dev`에 있고, 이 PR이 병합되면 거짓이 된다(`CLAUDE.md` 작업 규약 4). 닫는 괄호를 주소의 끝에서 뺀 까닭, 별표 하나의 한계, 물결표의 한계, 결함 넷이다. 프로브 README의 한 줄에도 넷을 고쳤다고 적었다. 그 명세가 정한 규칙은 바꾸지 않았다.
 - **두 가지는 두었다**(아래 "반영분의 셀프 리뷰"의 명세 축 1이 하나를 더한다). ADR 0075의 지난 이력에도 닫는 괄호를 뺀 까닭이 있지만 기록이다(`docs/constitution/operations.md` 문서 위치). 측정 스크립트 `held.mjs`는 표지가 빨개지는 것이 맞다고 사용자가 첫 메시지에 적었다.
 - **`dev`에 들어온 판의 `held.mjs`를 이 브랜치의 부품으로 다시 돌렸다**(손으로 돌렸다. 200초, 종료 코드 1, `측정 422, 측정 아님 5`). 빨간 표지는 앞에서 본 다섯 그대로이고, 새로 어긋난 글도 틀린 링크도 없다.
+
+### 한 번 더 합치기
+
+명세를 고친 커밋(`b796c2c3`)을 푸시하기 직전에 `dev`에 PR 881이 병합되어(c410626c) 한 번 더 합쳤다. 들어온 것은 관리 화면의 평가 세트 화면이고 `web/packages`는 고치지 않았다. 대기열의 `sync-skill-lacks-cloud-artifact-tools`가 충돌해, 먼저 병합된 9~11회차를 두고 이 브랜치의 것을 12회차로 고쳤다. PR 881이 더한 `vitest-chromium-page-crashes-in-run-checks`에는 이 브랜치의 항목 `vitest-worker-cap-ignores-small-machine`을 가리키는 문장을 더했다. 합친 결과의 검사는 PR 코멘트에 적는다.
 
 ### 인계 계기
 

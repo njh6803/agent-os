@@ -6,4 +6,4 @@
 
 도는 세션이 하나뿐인 컨테이너에서 `pnpm -C web verify`를 손으로 돌리던 중에 커널이 크롬 프로세스 하나를 껐다(`dmesg`를 손으로 봤다). 같은 날 다른 클라우드 세션의 커밋에서는 셋이 꺼졌다(일지 2026-12-31-0133-web-tests-fail-only-when-busy.md). 두 세션 모두 명령 앞에 `VITEST_MAX_WORKERS=2`를 붙인 다음 실행은 지나갔다. 반영하기 전에는 클라우드 세션이 화면 시험을 돌릴 때 그것을 붙인다.
 
-`run-checks-out-of-memory-with-parallel-sessions`는 PC에서 여러 세션이 겹칠 때의 일이고 `tools/run_checks.py`를 고친다. 러너를 거치지 않고 손으로 친 `pnpm -C web verify`에는 그 고침이 닿지 않는다. PR 881이 더하는 `vitest-chromium-page-crashes-in-run-checks`는 클라우드 컨테이너에서 난 같은 증상을 세고 원인을 재지 않았다고 적었다. 반영할 때 셋을 함께 본다.
+`run-checks-out-of-memory-with-parallel-sessions`는 PC에서 여러 세션이 겹칠 때의 일이고 `tools/run_checks.py`를 고친다. 러너를 거치지 않고 손으로 친 `pnpm -C web verify`에는 그 고침이 닿지 않는다. PR 881이 더한 `vitest-chromium-page-crashes-in-run-checks`는 클라우드 컨테이너에서 난 같은 증상을 세고 원인을 재지 않았다고 적었다. 반영할 때 셋을 함께 본다.
