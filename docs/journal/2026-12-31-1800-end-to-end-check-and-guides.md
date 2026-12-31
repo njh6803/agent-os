@@ -153,3 +153,82 @@ open-session을 부른다 2026-12-31T10:29:35Z
 - **PR 직전 리뷰:** `coderabbit-review` 서브에이전트가 CodeRabbit CLI 0.7.5를 돌렸다. `review_completed`, findings 0, 종료 코드 0이다(서브에이전트 보고). `coderabbit auth status`는 `Seat: not assigned`, `Plan: Free`였다. 범위는 `4af3274b`와의 merge-base 이후 커밋과 미추적 파일까지다. 유효, 오탐, 보류로 가를 지적이 없었다.
 - **위젯 테스트 페이지 e2e:** 앞 절의 전체 실행은 셀프 리뷰를 반영하기 전 코드였고 반영 뒤에는 더한 사례만 다시 돌렸다. `97b4aa1c`의 코드로 `pnpm -C web/apps/portal exec playwright test`를 다시 돌려 `82 passed (3.9m)`였다(명령 출력).
 - **티켓 닫기:** 티켓을 `done`으로 바꾸고 칸을 모두 표시했다. 기능 계획에 `**끝:** 2026-12-31`을 적고 `tools/plan_table.py`를 돌렸다. 기능 단락도 같은 커밋에 싣는다.
+- **rebase:** `origin/dev`(`ff71cd82`)로 rebase했고 충돌이 없었다(명령 출력). 그 뒤 `uv run pytest -q -k 이_저장소의`는 `96 passed`였고 `tools/sibling_overlap.py`는 번호 겹침 없음이었다(명령 출력).
+- **인계 계기:** 커밋 뒤 `hook_handoff`가 다시 왔다. 지시문의 "이어받을 상태"가 `인계: 커밋 뒤`라 `handoff.md` 1의 셋째대로 넘기지 않았다.
+- **PR:** https://github.com/njh6803/agent-os/pull/889 를 base `dev`로 열었다(`gh pr create`의 출력). `@coderabbitai review` 코멘트는 아직 남기지 않았고 CI 결과도 읽지 않았다.
+
+## 인계 (세 번째, PR 연 뒤)
+
+셋째 세션이 PR을 연 뒤 세션 컨텍스트가 인계 문턱을 넘어(`hook_handoff`, 경계 `PR 연 뒤`) 새 세션에 넘긴다. 이 세션의 지금 제목은 `feature/10-end-to-end-check-and-guides`다. 이 세션의 사용자 프롬프트는 "인계 (두 번째, 커밋 뒤)"의 지시문 하나다. 이 일지의 셋째 세션 이후 줄은 커밋하지 않았으니 새 세션이 이어 쓰고 커밋한다.
+
+```
+다음 작업: .scratch/step-up-login/issues/10-end-to-end-check-and-guides.md. step-up-login 마지막 티켓의 PR(njh6803/agent-os#889) 반영과 병합
+다음 단계: PR 반영·병합
+어디서: 새 세션. git worktree list에서 그 브랜치가 체크아웃된 자리를 찾아 워크트리면 EnterWorktree(path)로 들어가고 주 체크아웃이면 거기서 잇는다
+시작 프롬프트: /implement .scratch/step-up-login/issues/10-end-to-end-check-and-guides.md
+브랜치: feature/10-end-to-end-check-and-guides
+모델: Sonnet 5.6 / high. 2의 잇는 지시문
+읽을 것: 없음
+이어받을 상태: 인계: PR 연 뒤. 티켓 done 커밋, origin/dev rebase, PR 직전 CodeRabbit CLI 리뷰(지적 0)까지 했고 PR #889를 base dev로 열었다. merge.md 2(봇 회차)부터 한다. 첫 @coderabbitai review 코멘트도 새 세션이 남긴다. 커밋하지 않은 일지 줄을 반영 커밋이나 회고 커밋에 싣고, 병합 뒤 회고와 다음 지시문까지 한다. 이 PR이 기능의 끝 줄을 적었다(release.md "출시 PR"의 계기인지 본다). 헌법 3.4.14 개정은 사용자가 승인했다. 일지: docs/journal/2026-12-31-1800-end-to-end-check-and-guides.md
+확인할 선행 조건: 없음
+이번 요청 범위: PR과 병합까지
+```
+
+open-session을 부른다 2026-12-31T10:42:29Z
+
+## 봇 회차와 병합 (넷째 세션)
+
+이 세션의 사용자 프롬프트는 위 "인계 (세 번째, PR 연 뒤)"의 지시문 하나다(붙여 넣은 글).
+
+- **리뷰 요청:** `@coderabbitai review` 코멘트를 남겼다(19:45 무렵). claude-review의 첫 회차는 "지적 없음"이었다(PR 코멘트를 읽었다).
+- **`e2e-portal` 빨강:** 시험이 하나도 돌기 전에 `portal-empty`의 `startPortal`(`stack.ts:241`)이 `EADDRINUSE`로 멈췄다(잡 로그를 읽었다). 그 포트(`emptyPort`)는 준비를 시작할 때 `freePort`로 다른 여섯과 함께 골라 두고, 데이터베이스와 서버 여럿과 위젯 빌드를 거친 뒤에야 듣는다(코드를 읽었다). 이 PR은 `stack.ts`의 포트 고르기를 바꾸지 않았다(`git diff`). 대기열 `e2e-free-port-taken-before-listen`의 같은 모양이다.
+- **다시 돌림:** `gh run rerun 52949997643 --failed` 뒤 `e2e-portal`이 통과했다(`gh pr checks`).
+- **CodeRabbit 첫 회차:** Minor 둘이었고 둘 다 고쳤다(리뷰 코멘트를 읽었다).
+  - 단독 배포의 실제 모델 시험이 빠졌다: 아래 "반영 뒤의 검사"대로 돌렸다.
+  - 백업 복원 뒤 로그인 요구가 풀린다: `plugins/README.md` 10절 "앞의 판으로 되돌릴 때"에 그 조건과 `deny`에 적는 시점을 더했다. CodeRabbit은 `allow`였던 도구만 들었는데, `require_login`이 없으면 `deny`가 아닌 도구는 로그인 없이도 쓸 수 있어(10절의 배열 차례를 읽었다) 조건을 "`deny`가 아니던 도구"로 적었다. 이 되돌리기 절차는 돌려 보지 않았다.
+
+### 반영 뒤의 검사
+
+- 단독 배포의 실제 모델 시험: `AGENT_OS_STANDALONE_LLM=1 pnpm -C web/packages/e2e-standalone exec node --env-file <루트>/.env ./node_modules/@playwright/test/cli.js test --project=llm`이 `1 passed (11.5m)`였다(playwright 출력). 모델 없는 사례는 앞의 `42 passed` 뒤 README 문장만 바뀌어 다시 돌리지 않았다. 이 시험은 토큰 합계를 찍지 않는다(출력을 읽었다).
+- 이 실행이 새로 지은 이미지(`agent-os-e2e/agent-os-runtime:0.1.0-rc.1`)에서 안내의 `docker compose run … --entrypoint cat serve /usr/share/agent-os/plugins/README.md`가 종료 0이었고 나온 파일이 저장소의 `plugins/README.md`와 `sha256sum`이 같았다(명령 출력). `.env`를 건드리지 않으려고 덮어쓰기 파일로 `serve`의 `env_file`을 비우고 값 파일을 따로 두었다. Git Bash의 경로 변환을 `MSYS_NO_PATHCONV=1`로 껐다. 만든 볼륨과 네트워크는 `down -v`로 지웠다.
+- `uv run python tools/check_md_tables.py plugins/README.md` 통과(종료 코드).
+
+### 반영 커밋이 전체 시험에서 막힘
+
+첫 반영 커밋의 pre-commit에서 pytest가 `2 failed, 11769 passed`였다(커밋 로그). 둘 다 이 PR이 고치지 않은 시험 파일이다.
+
+- `test_rerun_runner.py`의 `test_같은_갈래가_두_번_든_파일럿의_두_회차가_함께_돌아도_번호가_다르다`: 동시에 도는 수가 2가 아니라 1이었고, 그 시험만 돌리면 통과했다. 대기열 306(부하에서만 빨간 시간 시험)은 값을 받아들여 닫은 종류라 일지에만 적는다.
+- `test_manage_offline.py`의 `test_override_를_쓰지_못하면_넣을_줄을_보이고_임시_파일을_남기지_않는다`: 그 시험만 돌려도 빨갰다. `C:\Program Files\Git\bin\bash.exe`가 `/usr/bin`을 `PATH` 앞에 끼워 넣어 시험의 가짜 `mv`가 가려졌다(스크래치 탐침: `command -v mv`가 `bin\bash.exe`에서는 `/usr/bin/mv`, `usr\bin\bash.exe`에서는 가짜였다). 그 시험은 `dev`의 `8a833df9`(deploy-package 10)에서 왔고 `origin/dev`에 고침이 없었다.
+- 원칙 II대로 멈추고 물었다.
+
+> 사용자: 이 PR에서 고치기
+
+- 가짜 `mv`를 `PATH`의 실행 파일에서 `BASH_ENV`의 셸 함수로 바꿨다. 함수가 `bin\bash.exe`에서도 먼저 잡히는 것은 대조 갈래를 둔 스크래치 탐침으로 봤다(`BASH_ENV` 없으면 옮기기 종료 0, 있으면 1). 고친 뒤 `uv run pytest -q tests/tools/test_manage_offline.py`가 `72 passed`였다.
+- 대기열 `windows-only-red-test-reaches-dev`를 2회차로 올렸다.
+
+## 회고
+
+후보 11: 승인 6, 기각 5, 넘김 0. 근거는 retro 4단계다.
+
+**승인 (모두 지금 반영하지 않고 대기열에 둔다)**
+
+- 단독 배포의 실제 모델 시험을 검증 줄과 구현 세션이 빠뜨렸다(사건, CodeRabbit이 잡음): `ticket-verify-line-misses-conditional-runs` 8회차(`origin/dev`의 `0909` 일지가 먼저 7회차를 더했다).
+- 단독 배포 안내에 더한 `cat` 명령을 쳐 보지 않고 실었다(CodeRabbit이 잡음): `pasted-command-breaks-as-written` 4회차.
+- 도는 CI의 끝난 잡 로그를 두 번 거부당했다(이 세션): 새 항목 `gh-job-log-refused-while-run-in-progress`, 만료한 `0280`의 4회차.
+- `operations.md`의 `llm_portal` 사례 설명이 낡았다(셀프 리뷰 표준 축 Major): 새 항목 `operations-test-case-list-goes-stale`, `constitution-llm-portal-login-case`의 2회차.
+- 윈도에서만 빨간 시험이 dev에 들어와 커밋을 막았다: 새 항목 `windows-only-red-test-reaches-dev` 1회차.
+- `e2e-portal`의 `EADDRINUSE`: `e2e-free-port-taken-before-listen` 3회차. 세 번째 자리라 다음에는 사례가 아니라 종류 전체를 고친다.
+
+**기각**
+
+- 판 되돌리기 안내의 빈틈(CodeRabbit): 리뷰가 제 몫을 했고 검사로 옮길 길이 없다.
+- 릴리스 단락의 빠진 항목과 e2e의 빠진 단언(명세 축): 리뷰의 기준에 걸린 것이라 회차로 세지 않는다.
+- 변이 파일의 원문이 깨진 것: 커밋의 `check-mutations`가 막았다.
+- 디자인 시스템 아티팩트를 읽을 때마다 승인이 드는 것: 사용자가 그대로 두기로 정한 닫힌 항목이다.
+- 인계 세 번: 컨텍스트 문턱의 설계대로다.
+
+만료할 대기열 항목은 없었다(`tools/queue_open_rows.py`, 작업 폴더와 `--ref origin/dev` 둘 다).
+
+## 다음
+
+- 병합한 뒤 `release.md` "출시 PR"의 계기를 본다. 이 PR이 `step-up-login`의 끝 줄을 적었고 `deploy/release.toml`에 `candidate_for = "0.1.0"`이 있어 출시 후보 PR이다. 공개 판이 나가므로 열기 전에 사용자에게 묻는다.
