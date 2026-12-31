@@ -215,6 +215,6 @@ open-session을 부른다 2026-12-31T15:58:07Z
 - 합친 뒤 `manage.sh` 시험 셋(`test_manage.py`, `test_manage_search.py`, `test_manage_offline.py`)을 돌리며 고친 것은 둘이고, 고친 뒤 387개가 통과했다.
   - git이 충돌 표시 없이 가짜 docker의 `case`에 `run)` 갈래를 둘 남겨, 뒤의 갈래(`#899`·`#894`)가 죽어 있었다. 하나로 합쳤다.
   - `#899`의 `setup` 시험들은 `dev`의 시험과 `dev`의 `manage.sh`를 그대로 써도 이 PC에서 빨갰다(손으로 봤다). 가짜 docker가 돌린 윈도 파이썬이 줄 끝에 `\r`를 붙여 `manage.sh`가 `ok\r`를 읽었고, `\r`만 지우면 지났다. CI는 리눅스라 지나갔다. 가짜가 컨테이너처럼 `\r` 없이 답하게 고쳤고 제품 코드와 단언은 바꾸지 않았다.
-- 병합 커밋의 첫 pre-commit은 `web-verify`만 빨갰다(`pytest`와 나머지는 통과). Vite가 실행 도중 의존성을 다시 최적화해 다시 불러왔고 시험 파일 47개가 불려 오지 못했다(5,485개 통과, 1개 건너뜀). 코드를 고치지 않고 커밋을 다시 친다. 대기열 `vite-reoptimizes-new-dependency-after-merge`의 7회차다.
+- 병합 커밋의 첫 pre-commit은 `web-verify`만 빨갰다(`pytest`와 나머지는 통과). Vite가 실행 도중 의존성을 다시 최적화해 다시 불러왔고 시험 파일 47개가 불려 오지 못했다(5,485개 통과, 1개 건너뜀). 코드를 고치지 않고 커밋을 다시 친다. 대기열 `vite-reoptimizes-new-dependency-after-merge`와 같은 일이다. 그 항목에는 회차를 더하지 않았다. 그사이 병합된 `#902`가 같은 승인 줄에 7회차를 적어 충돌했고, 이 사건은 그다음 회차에 해당한다. 항목은 이미 반영 기준인 5회차를 넘었다.
 - 두 번째 시도는 `web-verify`를 지나고 `pytest` 하나로 막혔다(12,064개 통과, 1,873초). `tests/test_backup_schedule_watcher.py`의 `test_때가_되면_백업이_만들어지고_다음_실행이_그다음_때로_옮겨진다`가 `settled()`의 기다림에서 `TimeoutError`였다. CPU는 100%였고, 그 파일만 다시 돌리자 19개가 모두 통과했다. 대기열 306과 같은 종류라 일지에만 적고 커밋을 다시 친다.
 - 남긴 위험: 지원하는 최소 판인 Compose 2.20.2에서는 돌려 보지 않았다(이 PC에 실행 파일이 없다).
