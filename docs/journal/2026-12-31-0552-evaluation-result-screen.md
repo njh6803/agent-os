@@ -121,6 +121,19 @@
 | 게이트 명령에 파이프를 붙임 | 기각 | 경고 훅이 그 자리에서 알렸다 |
 | 변이를 손으로 되돌리는 Edit가 들여쓰기 때문에 한 번 실패 | 기각 | 도구가 그 자리에서 알렸고 `git diff`로 되돌린 것을 확인했다 |
 
+## 대기열에 아직 적지 않은 회차
+
+이 PR의 회고 표에 적은 회차 가운데 기존 항목 파일에 더한 것은 병합에서 뺐다. 나란히 도는 작업이 같은 줄에 회차를 덧붙여, `dev`를 합칠 때마다 충돌하고 전체 검사와 CI를 다시 도는 동안 `dev`가 또 앞섰다(이 PR에서 합치기 여섯 번). 위 두 회고 표의 회차 수는 그때 센 값이고, 더할 때는 그때 `dev`의 항목 파일에 이어 센다. 새 항목 파일 둘은 이 PR에 실었다.
+
+| 항목 | 더할 회수 | 근거 |
+|---|---|---|
+| `handoff-trigger-repeats-at-depth-limit` | 2 | 인계로 넘겨받은 두 세션의 `커밋 뒤`에 계기가 다시 옴(`depth` 7, `limit` 8) |
+| `storybook-browser-connection-drops-precommit` | 2 | `CreateAccountDialog.stories.tsx`, `ThemePicker.stories.tsx` |
+| `rerun-runner-handoff-stop-test-flaky` | 1 | `test_본_측정에서_첫_인계_뒤_멈추고_확인_인자를_주면_잇는다` |
+| `sync-skill-lacks-cloud-artifact-tools` | 3 | 읽은 결과 156KB가 컨텍스트에 실림, 서브에이전트에게 맡김, 승인 창을 기다리고 파일 19개를 대화 기록에서 뽑음 |
+| `merge-reverify-loops-while-dev-moves` | 1 | `dev`가 거듭 앞서 합치기와 검사를 되풀이함 |
+| `skills-call-gh-pr-blocked-in-cloud` | 1 | `pr-feedback`의 `gh pr` 명령 대신 `gh api`를 지음 |
+
 ## 다음
 
 1. PR #886의 병합은 사용자에게 먼저 묻는다. 끝나거나 막히면 `session_01HXNnb4JxVWNTa2QYcPeaBz`에 짧은 메시지 하나를 보낸다.
@@ -133,6 +146,7 @@
    - "이 제품이 알 수 없는 것"의 글과 유형별 설명(`TYPE_NOTE`), 백분율·걸린 시간의 반올림이 보고서의 사본이고 둘을 묶는 시험이 없다.
    - `EvaluationResult.tsx`가 348줄이다. 티켓 21~23이 단추와 탭을 더할 때 알림과 진행을 가를지 본다.
 6. 대기열 `rerun-runner-handoff-stop-test-flaky`가 다섯 번째가 됐다(dev를 합치며 다시 셈). 그 항목의 "어디로" 줄대로 원인을 가른 뒤 고치는 것은 따로 한다.
+7. 위 "대기열에 아직 적지 않은 회차"를 대기열에 더한다.
 
 ## 인계 (`PR 연 뒤`, 2026-12-31)
 
