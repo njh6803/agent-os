@@ -30,6 +30,19 @@
 > 확인할 선행 조건: 없음
 > 이번 요청 범위: PR과 병합까지. 병합은 사용자에게 먼저 묻는다
 
+PR을 연 뒤의 인계로 연 셋째 세션의 첫 메시지(역시 앱이 사용자 입력이 아니라고 표시했다).
+
+> 다음 작업: .scratch/deploy-package/issues/11-build-reference-bundle.md. 통합 배포의 묶음을 명령 하나로 짓는다(PR #867의 반영과 병합)
+> 다음 단계: PR 반영·병합
+> 어디서: 새 세션. 파일을 읽거나 고치기 전에 git fetch origin feature/11-build-reference-bundle, git switch feature/11-build-reference-bundle, git merge --ff-only origin/feature/11-build-reference-bundle를 차례로 치고 하나라도 실패하면 아무것도 고치지 말고 사용자에게 알린다
+> 시작 프롬프트: /implement .scratch/deploy-package/issues/11-build-reference-bundle.md
+> 브랜치: feature/11-build-reference-bundle
+> 모델: Sonnet 5.6 / high. 2의 잇는 지시문
+> 읽을 것: docs/journal/2026-12-31-0130-build-reference-bundle.md의 "둘째 인계 (PR 연 뒤)" 절과 "다른 세션이 알려 온 것" 절
+> 이어받을 상태: 인계: PR 연 뒤. 구현, 커밋, PR #867(base dev)까지 끝났고 티켓은 done이다. 구현을 다시 하지 않는다. next-session merge.md를 Read로 열어 2(봇 회차)부터 한다. 첫 @coderabbitai review 코멘트도 아직 남기지 않았다. 병합 전에 회고와 일지 "다음"을 싣고, 병합은 사용자에게 먼저 묻는다. 사용자의 PC 세션이 맡는다고 알려 와 다음 작업으로 열지 않는 것 둘(두 PR이 dev에 병합되면 끝): pilot-release 티켓 01(feature/01-gemma4-new-file-on-24gb-gpu, tools/llm_local.py), 대기열 run-checks-out-of-memory-with-parallel-sessions(chore/run-checks-share-memory, tools/run_checks.py와 "어디로"가 그 파일인 다른 항목). 새 세션을 열거나 넘길 때는 이 내용을 지시문에 옮긴다. 일지는 docs/journal/2026-12-31-0130-build-reference-bundle.md
+> 확인할 선행 조건: 없음
+> 이번 요청 범위: PR과 병합까지. 병합은 사용자에게 먼저 묻는다
+
 ## 한 일
 
 - `tools/release.py`에 하위 명령 `reference-bundle`을 더했다. 시험은 새 파일 `tests/tools/test_release_reference.py`다.
@@ -120,3 +133,34 @@ PR #867(base `dev`)을 연 직후 세션 컨텍스트가 문턱을 넘어 넘긴
 이 세션을 연 세션의 ID는 `session_01HXNnb7nkfCrpfbryGKCf9H`다. 일이 끝나거나 막히면 그 세션에 `send_message`로 결과를 한 번 짧게 알린다.
 
 푸시할 때 `origin/dev`가 answer-eval 14(#863)로 1커밋 더 앞서 있었다. PR이 없는 브랜치 푸시는 CI를 돌리지 않으므로(`ci.yml`의 `on:`을 읽었다) `PUSH_BEHIND_OK=1`로 뒤처진 채 푸시했다. 그 커밋과 겹치는 파일은 없다(`git diff --stat HEAD...origin/dev`를 손으로 봤다).
+
+## 봇 회차
+
+셋째 세션이 돌았다. 아래의 리뷰 내용은 `gh api`로 PR #867의 코멘트를 읽은 것이다.
+
+- claude-review는 코멘트 둘을 남겼고 둘 다 Critical·Major가 없었다. 첫 코멘트는 Nit 둘이고 둘째 코멘트는 첫 Nit을 되풀이했다.
+  1. `_run_command`의 마지막 갈래가 이름 없이 `reference-bundle`로 흘러간다는 지적은 고쳤다. 갈래를 이름으로 가르고, 갈래가 없는 하위 명령은 `AssertionError`를 낸다. argparse가 모르는 명령을 먼저 거르므로 이 줄에 닿는 시험은 두지 않았다(코드를 읽었다).
+  2. `build_reference_bundle`이 길다는 지적은 보류했다. 리뷰도 지금은 읽힌다고 적었다. 보류 이유는 PR 코멘트에 남긴다.
+- 고친 뒤 판 내기 시험 셋(209개)이 통과했고, ruff 둘과 `tools/release.py`의 pyright가 지났다. 변이 표는 `tools/mutate.py --check`가 15개의 원문을 찾았다(명령의 출력).
+- CodeRabbit의 요약 코멘트는 별 10개 미만 저장소라 자동 리뷰를 하지 않는다고 적었다. 이 절을 실은 커밋을 푸시한 뒤에 `@coderabbitai review`로 요청한다. 그 결과는 지적이 있으면 반영 커밋에, 없으면 PR에 남는다.
+- 로컬 모델 시험은 돌리지 않는다. 바꾼 경로가 `docs/constitution/operations.md`의 병합 조건 범위에 들지 않는다(그 문서를 읽었다).
+
+## 회고
+
+후보 다섯을 냈다. 승인(회차) 셋, 기각 둘, 넘김 없음이다. 이 세션에서 반영하는 것은 없다.
+
+| 후보 | 판정 | 근거 | 간 자리 |
+|---|---|---|---|
+| 클라우드에서 `gh pr checks`가 HTTP 403으로 막혀 `gh api` 명령을 새로 지었다(명령의 출력) | 승인(회차) | 열린 항목이 이미 처방한 사건이다 | 대기열 `skills-call-gh-pr-blocked-in-cloud` 18회차 |
+| 단독 배포 e2e의 첫 실행이 이미지 안의 `uv sync`에서 인증서 오류로 실패했다(위 "검사" 절) | 승인(회차) | 열린 항목이 이미 처방한 사건이다 | 대기열 `standalone-e2e-cloud-build-needs-proxy-ca` 9회차 |
+| 셀프 리뷰를 반영하며 새로 쓴 "표에 없는 것은 시험만 있다"는 닫힌 문장이 틀려 PR 직전 리뷰가 반례를 냈다(위 "PR 직전 리뷰" 절) | 승인(회차) | 열린 항목이 이미 처방한 꼴이다 | 대기열 `review-fix-writes-new-closed-claim` 4회차 |
+| 클론에 `origin/HEAD`가 없어 `/security-review` 앞에 손으로 세웠다(위 "PR 직전 리뷰" 절) | 기각 | 시작 훅이 이미 고쳤고(#861) 두 항목은 닫혀 있다 | 일지에만 |
+| 티켓 03 세션에 보낸 `send_message`가 거부됐다(위 "한 일" 절) | 기각 | 상대 세션이 PC의 폴더를 붙이려던 세션이라 앱이 막은 것이고, 전할 이름은 티켓 03의 메모에 있다 | 일지에만 |
+
+만료할 항목은 없었다(`tools/queue_open_rows.py`의 출력).
+
+## 다음
+
+- PR #867은 CI와 봇 리뷰가 초록이면 사용자에게 물은 뒤 병합한다.
+- deploy-package에서 이 병합으로 새로 풀리는 티켓은 없다. 티켓 12는 05·06·08·09·10을 기다리고, 03이 병합되면 04·07·10이 풀린다(티켓의 `Blocked by` 줄을 읽었다). 원격에 `feature/03-start-both-bundles-joined` 브랜치가 있어 다른 세션이 하는 중으로 본다(어림).
+- 열지 않는 작업 둘은 위 "다른 세션이 알려 온 것"에 있다.

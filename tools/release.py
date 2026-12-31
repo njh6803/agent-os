@@ -965,17 +965,19 @@ def _run_command(args: argparse.Namespace) -> int:
     if args.command == "bundle":
         print(build_bundle(Path(args.source), Path(args.out), args.number, args.namespace))
         return 0
-    given = args.rag_engine_bundle
-    target = build_reference_bundle(
-        Path(args.reference),
-        Path(args.source),
-        Path(args.out),
-        args.number,
-        args.namespace,
-        None if given is None else Path(given),
-    )
-    print(target)
-    return 0
+    if args.command == "reference-bundle":
+        given = args.rag_engine_bundle
+        target = build_reference_bundle(
+            Path(args.reference),
+            Path(args.source),
+            Path(args.out),
+            args.number,
+            args.namespace,
+            None if given is None else Path(given),
+        )
+        print(target)
+        return 0
+    raise AssertionError(f"갈래가 없는 하위 명령: {args.command}")
 
 
 def main(argv: Sequence[str]) -> int:
