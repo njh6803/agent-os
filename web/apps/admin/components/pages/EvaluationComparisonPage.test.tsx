@@ -458,6 +458,60 @@ describe("고르기", () => {
     expect(screen.queryByRole("table", { name: "숫자" })).toBeNull();
   });
 
+  test("목록을 읽는 동안 견주기가 먼저 거절돼도 목록을 읽지 못했다고 하지 않는다", async () => {
+    serveEvaluations({ evaluations: [otherRow(), baseRow()] });
+    let release = (): void => undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    network.use(
+      http.get(api("/evaluations"), async () => {
+        await held;
+        return HttpResponse.json({
+          worker_running: true,
+          total: 2,
+          active: [],
+          evaluations: [otherRow(), baseRow()],
+          next_cursor: null,
+        });
+      }),
+    );
+    const reads = serveComparison(() =>
+      HttpResponse.json(envelope("conflict", "한 번도 돌지 않은 자리가 있다"), { status: 409 }),
+    );
+    signedIn();
+    history.replaceState(null, "", `/evals/compare?base=${BASE_ID}&other=${OTHER_ID}`);
+    renderPage(<EvaluationComparisonPage />);
+    await waitFor(() => {
+      expect(reads).toHaveLength(1);
+    });
+
+    await expect(screen.findByRole("alert", {}, { timeout: 200 })).rejects.toThrow();
+
+    release();
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("견주기를 읽지 못했다");
+  });
+
+  test("평가 목록은 200개씩 읽는다", async () => {
+    const limits: (string | null)[] = [];
+    network.use(
+      http.get(api("/evaluations"), ({ request }) => {
+        limits.push(new URL(request.url).searchParams.get("limit"));
+        return HttpResponse.json({
+          worker_running: true,
+          total: 0,
+          active: [],
+          evaluations: [],
+          next_cursor: null,
+        });
+      }),
+    );
+    await open({ base: null, other: null });
+
+    expect(limits).toEqual(["200"]);
+  });
+
   test("평가 목록의 모든 쪽을 고를 수 있다", async () => {
     const older = evaluation({
       id: "11111111-0000-4000-8000-000000000009",

@@ -132,6 +132,19 @@ describe("내려받기 창", () => {
     expect(await saved[0]?.blob.text()).toBe("<!doctype html>");
   });
 
+  test("모든 자리를 돌았어도 판정을 받기 전에 끊긴 답을 보고서처럼 센다", async () => {
+    // 서버의 정답률 옆 수(`accuracy.unjudged`)는 답이 없거나 까닭이 적힌 것만 센다
+    const user = await open({
+      state: "interrupted",
+      interruption: "stopped",
+      accuracy: { correct: 39, counted: 49, unjudged: 0 },
+    });
+
+    await user.click(screen.getByRole("button", { name: "내려받기" }));
+
+    expect(within(screen.getByRole("dialog")).getByText("판정이 없는 답이 1개 있다")).toBeDefined();
+  });
+
   test("돌지 않은 자리가 있는 중단된 평가도 판정이 없는 수를 알린다", async () => {
     const user = await open({
       state: "interrupted",

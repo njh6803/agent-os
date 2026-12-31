@@ -13,20 +13,27 @@ import {
 } from "../../../api/evaluations";
 import { READ } from "../admin";
 
+/** 서버가 받는 가장 큰 쪽 크기. 쪽마다 서버가 평가를 다시 훑으므로 적은 요청으로 읽는다. */
+const PAGE_LIMIT = 200;
+
 /**
  * 평가 목록의 모든 쪽을 이어 읽는다. 견주기의 고르는 칸은 오래된 평가도 고를 수 있어야 한다. 도는 것과 기다리는 것은
  * 쪽마다의 응답에 함께 온다. 쪽을 읽는 사이에 나머지에서 거기로 옮긴 평가(다시 돌리기, 이어 돌리기)가 빠지지 않게
  * 모든 응답의 것을 담고, 두 번 온 평가는 처음 것만 둔다.
  */
 async function listAll(): Promise<readonly Evaluation[]> {
-  const rows: Evaluation[] = [];
+  const rows = new Map<string, Evaluation>();
   let cursor: string | null = null;
   do {
-    const page = await listEvaluations(cursor);
-    rows.push(...page.active, ...page.evaluations);
+    const page = await listEvaluations(cursor, PAGE_LIMIT);
+    for (const row of [...page.active, ...page.evaluations]) {
+      if (!rows.has(row.id)) {
+        rows.set(row.id, row);
+      }
+    }
     cursor = page.next_cursor;
   } while (cursor !== null);
-  return rows.filter((row, index) => rows.findIndex((other) => other.id === row.id) === index);
+  return [...rows.values()];
 }
 
 export function useAllEvaluations(): SWRResponse<readonly Evaluation[], unknown> {

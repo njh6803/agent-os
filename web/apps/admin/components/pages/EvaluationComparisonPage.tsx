@@ -51,7 +51,8 @@ function ConnectedComparison() {
   return (
     <EvaluationComparison
       data={list.data === undefined ? undefined : found}
-      error={list.error ?? compared.error}
+      // 고르는 칸이 서기 전의 견주기 실패는 목록이 온 뒤에 보인다. 먼저 보이면 목록의 실패로 읽힌다
+      error={list.error ?? (list.data === undefined ? undefined : compared.error)}
       isValidating={list.isValidating || compared.isValidating}
       onRefresh={onRefresh}
       rows={list.error === undefined ? list.data : undefined}

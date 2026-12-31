@@ -231,30 +231,28 @@ function mayDownload({ state }: EvaluationDetail): boolean {
 }
 
 /**
- * 내려받는 창이 알릴 판정 없는 답. 모든 자리를 한 번씩 돌지 않은 평가는 정답률이 없어, 보고서처럼 판정 기준이 붙은 자리에서
- * 센다. 그 수에는 아직 돌지 않은 자리도 든다.
+ * 내려받는 창이 알릴 판정 없는 답. 보고서처럼 판정 기준이 붙은 자리에서 판정이 있는 것을 뺀다. 정답률 옆의
+ * `accuracy.unjudged` 는 판정을 받기 전에 끊긴 답을 세지 않는다. 모든 자리를 한 번씩 돌지 않은 평가는 정답률이 없고,
+ * 그 수에는 아직 돌지 않은 자리도 든다.
  */
 function reportNoticeOf(detail: EvaluationDetail): ReportNotice | null {
-  const { unit } = slotWords(detail.rounds);
-  if (detail.accuracy !== null) {
-    const count = detail.accuracy.unjudged;
-    return count === 0
-      ? null
-      : {
-          title: `판정이 없는 답이 ${formatCount(count)}${unit} 있다`,
-          body: "정답률은 판정이 있는 답만 센 값이고, 이 수도 함께 적힌다.",
-        };
-  }
   const { verdicts } = detail.numbers;
   if (verdicts === null) {
     return null;
   }
   const count = verdicts.criterion_slots - verdicts.judged_by_model - verdicts.judged_by_human;
-  return count === 0
-    ? null
-    : {
+  if (count === 0) {
+    return null;
+  }
+  const { unit } = slotWords(detail.rounds);
+  return detail.accuracy === null
+    ? {
         title: `판정이 없는 자리가 ${formatCount(count)}${unit} 있다`,
         body: "아직 돌지 않은 자리도 든 수다. 비율은 싣지 않고, 이 수는 함께 적힌다.",
+      }
+    : {
+        title: `판정이 없는 답이 ${formatCount(count)}${unit} 있다`,
+        body: "정답률은 판정이 있는 답만 센 값이고, 이 수도 함께 적힌다.",
       };
 }
 
