@@ -51,3 +51,17 @@
 ## 검사
 
 - `pnpm -C web visual:admin`(전체 한 번, 고치기 전): 새 스토리의 정답 없음과 평가 첫 화면의 머리 단추 때문에 27개 실패, 263개 통과. 평가 두 묶음만 `visual:admin:update`로 다시 만들고 사진을 골라 열어 봤다. 고친 뒤 그 두 묶음만 다시 비교했다.
+- 첫 커밋 `d445db45` 의 pre-commit 은 돈 검사가 모두 통과했다(커밋 기록의 `pytest`, `web-verify`, `pyright` 등이 Passed. ruff 둘은 `.py` 가 없어 Skipped).
+
+## 인계 (`커밋 뒤`, 2026-12-31)
+
+세션 컨텍스트가 인계 문턱을 넘어 남은 일을 새 클라우드 세션에 넘긴다. 이 세션의 제목은 `feature/19-start-evaluation-dialog` 였다. **병합은 사용자에게 먼저 묻는다.**
+
+- 이 세션에서 사용자가 직접 친 말은 없고, 답을 기다리는 질문도 없다. 사용자의 PC에 붙어 있지 않았고, 새 세션이 이어 쓸 스크래치패드 파일은 없다.
+- 남은 일(차례대로):
+  1. 관리 화면 e2e 전체(`pnpm -C web/apps/admin exec playwright test`). 평가 둘(`evals`)만 돌렸는데 준비(`e2e/stack.ts`)를 고쳤다. 테스트 데이터베이스 컨테이너가 있어야 한다.
+  2. 티켓 19의 체크박스를 채우고 `Status: done` 으로 바꾼 뒤 `tools/plan_table.py` 를 돌려 커밋한다(기능의 마지막 티켓이 아니다).
+  3. `origin/dev` 를 합친다(#871, #872 가 더 들어왔다). 열린 PR #878 이 `.scratch/answer-eval/probes/README.md` 를 함께 고쳐 글자 충돌이 날 수 있다(`tools/sibling_overlap.py` 의 출력).
+  4. PR 직전 리뷰, dev 로 PR, 봇 회차, 병합은 사용자에게 묻는다.
+- PR 본문에 적을 것: 바뀐 사진(시작 창의 새 정답과 평가 첫 화면의 머리 단추), e2e 준비가 worker 를 끄고 켜는 길, 셀프 리뷰에서 남긴 것.
+- 일이 끝나거나 막히면 `session_01HXNnb4JxVWNTa2QYcPeaBz` 에 짧은 메시지 하나를 보낸다.
