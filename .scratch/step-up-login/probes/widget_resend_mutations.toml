@@ -219,8 +219,8 @@ old = '''      if (changedElsewhere()) {
         redrawFromSaved();
         return;
       }
-      const session = begin(connection, "question");'''
-new = '''      const session = begin(connection, "question");'''
+      sendPending(connection, {'''
+new = '''      sendPending(connection, {'''
 
 [[mutation]]
 name = "넘겨받지 못하는 로그인에서 저장을 다시 읽지 않으면 다른 페이지가 보낸 질문이 또 가 빨갛다"

@@ -3,9 +3,9 @@
 // 상관없이 토큰을 묻고, 사람이 바뀌었거나 로그아웃한 것이면(패키지 lib/owner) 대화를 비운다(`useTokenWatch`). 로그인해서
 // 넘겨받을 수 있으면 대화와 적던 글을 남기고 익명 주체의 실행에 매인 교환만 닫는다. 로그인을 기다리는 걸린 질문은 조건이 모두
 // 맞으면 그 자리에서 다시 보내고, 넘겨받지 못하는 로그인이면 새 대화의 첫 질문으로 보낸다(step-up-login 명세 "같은 질문을 다시
-// 보내기"). 비동기 일(시작·이어 가기, 결정, 다시 잇기,
-// 되돌리기)은 drivers 가 하고, 이 훅은 그 일의 자리와 화면의 상태를 든다. 열린 일은 하나이고, 새 요청이나 결정이 앞의
-// 것을 끊고 자리를 잇는다. 새 대화와 위젯이 걷히는 것(iframe 페이지를 떠나거나 사이트가 요소를 뗀다)도 그것을 끊는다.
+// 보내기"). 비동기 일(시작·이어 가기, 결정, 다시 잇기, 되돌리기)은 drivers 가 하고, 이 훅은 그 일의 자리와 화면의 상태를
+// 든다. 열린 일은 하나이고, 새 요청이나 결정이 앞의 것을 끊고 자리를 잇는다. 새 대화와 위젯이 걷히는 것(iframe 페이지를
+// 떠나거나 사이트가 요소를 뗀다)도 그것을 끊는다.
 // 에이전트나 길이 없으면(설정이 잘못됐거나 값 파일을 받기 전이다) 토큰도 묻지 않고 요청도 결정도 보내지 않으며 저장도
 // 보지 않는다.
 //
@@ -109,6 +109,15 @@ export interface LoginSource {
   /** 마지막으로 받은 답(토큰이 아닐 수 있다). 로그인 요구의 갈래를 가를 때 읽는다. */
   readonly lastAnswer: () => TokenAnswer | null;
 }
+
+/** 걸린 질문을 다시 보내는 두 길(같은 대화, 새 대화)이 다르게 정하는 것. */
+type PendingSend = Omit<Question, "origin"> & {
+  readonly name: string;
+  /** 화면의 대화를 다시 보낸 모양으로 바꾸는 동작. */
+  readonly action: Parameters<typeof reduce>[1];
+  /** 저장에서 걸린 질문을 뺀다. */
+  readonly unsave: () => void;
+};
 
 /**
  * `onReturn` 은 입력창으로 되돌릴 요청을 받는다(실행이 서지 않은 채 막힌 때). `onSubjectChange` 는 돌아온 신호로 받은 토큰이
@@ -449,21 +458,35 @@ export function useConversation(
     });
   };
 
+  /** 걸린 질문을 다시 보낸다. */
+  const sendPending = (through: Connection, { action, unsave, ...question }: PendingSend) => {
+    const session = begin(through, "question");
+    setWait(null);
+    setInvalid(false);
+    dispatch(action);
+    // 보내기 전에 저장에서 먼저 뺀다. 남겨 두면 새로 고친 뒤 같은 질문이 또 갈 수 있다.
+    unsave();
+    note();
+    ask(session, { ...question, origin: "pending" });
+  };
+
   /** 넘겨받지 못하는 로그인이다. 화면을 비우고 걸린 질문만 새 대화의 첫 질문으로 보낸다. */
   const sendAsNewConversation = (request: string) => {
     if (agent === null || connection === null) {
       return;
     }
-    const session = begin(connection, "question");
-    setWait(null);
-    setInvalid(false);
     setRestore("ready");
-    dispatch({ type: "resend-new", request });
-    // 보내기 전에 저장에서 먼저 뺀다. 남겨 두면 새로 고친 뒤 같은 질문이 또 갈 수 있다.
-    remove(sessionStore(), storageKey(agent));
-    note();
-    ask(session, { name: agent, request, continueFrom: null, origin: "pending" });
+    sendPending(connection, {
+      name: agent,
+      request,
+      continueFrom: null,
+      action: { type: "resend-new", request },
+      unsave: () => {
+        remove(sessionStore(), storageKey(agent));
+      },
+    });
   };
+
   /**
    * 다른 페이지나 위젯이 저장을 바꿨다. 화면을 버리고 저장한 대화로 다시 그리며 거기서부터 판정한다. 입력창의 글은 둔다.
    */
@@ -520,18 +543,18 @@ export function useConversation(
         redrawFromSaved();
         return;
       }
-      const session = begin(connection, "question");
-      setWait(null);
-      setInvalid(false);
-      dispatch({ type: "resend" });
-      // 보내기 전에 저장에서 먼저 뺀다. 남겨 두면 새로 고친 뒤 같은 질문이 두 번 갈 수 있다.
-      if (owner.current !== null) {
-        const resent = reduce(conversation, { type: "resend" });
-        save(sessionStore(), storageKey(agent), owner.current, snapshotOf(resent));
-        note();
-      }
-      const { continueFrom } = conversation;
-      ask(session, { name: agent, request: pendingQuestion, continueFrom, origin: "pending" });
+      sendPending(connection, {
+        name: agent,
+        request: pendingQuestion,
+        continueFrom: conversation.continueFrom,
+        action: { type: "resend" },
+        unsave: () => {
+          if (owner.current !== null) {
+            const resent = reduce(conversation, { type: "resend" });
+            save(sessionStore(), storageKey(agent), owner.current, snapshotOf(resent));
+          }
+        },
+      });
     };
   });
   const canResend =
@@ -542,13 +565,6 @@ export function useConversation(
     }
   }, [canResend]);
 
-  // 뜰 때와 돌아온 신호의 답. 받은 토큰이 다른 사람의 것이거나 로그아웃한 것이면 열린 스트림과 요청을 끊고(`reset`) 대화와
-  // 입력창을 비운다. 넘겨받는 것이면 하던 일을 끊고 대화를 남긴다(`takeOverAndStop`). 남길 대화의 토큰이거나 토큰이 아니면
-  // 아무것도 바꾸지 않는다. 든 주인이 없으면(처음이면) 이 토큰의
-  // 주인을 든다.
-  // 훅이 렌더마다 바뀌는 처리기를 ref 로 들어 듣기를 다시 세우지 않으므로 처리기는 그대로 넘긴다.
-  // `signed-out` 도 앞서 든 주체의 대화와 입력창의 글을 비운다. 로그인했던 사람이 다른 곳에서 로그아웃한 것이기 때문이다. 든
-  // 주체는 버려, 다음에 받은 토큰의 주체가 비운 화면에서 처음 든 주체가 되게 한다. `expired` 와 `denied` 는 비우지 않는다.
   /** 이 에이전트의 저장이 남아 있는가. */
   const hasSaved = () => agent !== null && load(sessionStore(), storageKey(agent)).kind === "saved";
   /** 저장한 대화의 걸린 질문. */
@@ -559,6 +575,14 @@ export function useConversation(
     const loaded = load(sessionStore(), storageKey(agent));
     return loaded.kind === "saved" ? pendingQuestionOf(loaded.saved) : null;
   };
+
+  // 뜰 때와 돌아온 신호의 답. 받은 토큰이 다른 사람의 것이거나 로그아웃한 것이면 열린 스트림과 요청을 끊고(`reset`) 대화와
+  // 입력창을 비운다. 넘겨받는 것이면 하던 일을 끊고 대화를 남긴다(`takeOverAndStop`). 남길 대화의 토큰이거나 토큰이 아니면
+  // 아무것도 바꾸지 않는다. 든 주인이 없으면(처음이면) 이 토큰의
+  // 주인을 든다.
+  // 훅이 렌더마다 바뀌는 처리기를 ref 로 들어 듣기를 다시 세우지 않으므로 처리기는 그대로 넘긴다.
+  // `signed-out` 도 앞서 든 주체의 대화와 입력창의 글을 비운다. 로그인했던 사람이 다른 곳에서 로그아웃한 것이기 때문이다. 든
+  // 주체는 버려, 다음에 받은 토큰의 주체가 비운 화면에서 처음 든 주체가 되게 한다. `expired` 와 `denied` 는 비우지 않는다.
   const signedOut = () => {
     owner.current = null;
     reset();

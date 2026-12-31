@@ -71,4 +71,35 @@ CodeRabbit CLI가 이 컨테이너에 없어(`command -v coderabbit` 종료 코�
 
 반영 뒤에 다시 돌렸다(종료 코드 0): web typecheck, lint, `widget-pages` 600 passed, 변이 표 21개 모두 기대대로, 옛 표 원문 확인(`--check`).
 
-`origin/dev`(step-up-login 09 `125b3a72` 포함)를 합친 뒤에 다시 확인했다(출력): `pnpm -C web verify` 시험 5812개 통과(첫 실행은 병합으로 들어온 의존성 때문에 Storybook 브라우저가 모듈을 받지 못해 시험 파일 47개가 실패했고, 시험 5123개는 모두 통과했다. 다시 돌려 304개 파일이 통과했다), 위젯 테스트 페이지 e2e 81 passed.
+`origin/dev`(step-up-login 09 `125b3a72` 포함)를 합친 뒤에 다시 확인했다(출력): `pnpm -C web verify` 시험 5812개 통과(첫 실행은 Storybook 브라우저가 `Failed to fetch dynamically imported module`로 시험 파일 47개를 불러오지 못해 실패했고, 불러온 시험 5123개는 모두 통과했다. 다시 돌려 304개 파일이 통과했다. 원인은 확인하지 않았다), 위젯 테스트 페이지 e2e 81 passed.
+
+## PR 리뷰 반영
+
+PR #876. CodeRabbit은 무료 한도에 걸려("Review limit reached") 리뷰가 없었다. claude-review(첫 회차)가 Minor 3건과 Nit 1건을 냈다.
+
+- 고쳤다(Minor, 중복): `latestResend`와 `sendAsNewConversation`의 준비 절차를 `sendPending` 하나로 묶었다. 주인이 없는 다시 보내기에서도 `note()`를 부르게 됐지만, 바로 앞에서 `changedElsewhere()`가 거짓임을 본 동기 구간이라 결과는 같다(코드를 읽었다).
+- 고쳤다(Minor, 주석 자리): `hasSaved`와 `savedPending`을 설명 주석 블록 위로 옮겼다.
+- 고쳤다(Nit): 파일 머리 주석의 줄 너비를 맞췄다.
+- 두었다(Minor, 위치 매개변수와 훅 분리): 다시 보내기를 `useResend` 같은 훅으로 빼는 일은 동작 결함이 아니고, 걸린 질문이 저장, 주인, 일의 자리를 함께 읽어 옮길 범위가 크다. 봇은 매개변수를 일곱으로 적었지만 코드에는 여섯이다.
+
+반영 뒤에 다시 돌렸다(종료 코드 0): web typecheck, lint, `widget-pages` 600 passed, `useConversation.ts`를 가리키는 표 열 개의 원문 확인, 이 티켓의 변이 21개 모두 기대대로. 원문이 옮겨 간 변이 하나의 `old`를 고쳤다. pre-commit 결과는 커밋 뒤의 CI와 함께 본다.
+
+## 회고
+
+후보 6건: 승인 3, 기각 3, 넘김 0.
+
+- 승인(회차): dev를 합친 직후의 `web verify`가 스토리북 모듈을 불러오지 못해 실패했다. `storybook-module-fetch-fails-precommit` 5회차. 근거는 4단계의 "회차로 세는 것"이다. 5회차에 이르러 chore 배치 조건이 된다.
+- 승인(회차): 클라우드에서 디자인 시스템 확인의 `read_file`이 거절돼 사용자에게 물었다. `sync-skill-lacks-cloud-artifact-tools` 8회차.
+- 승인(새 항목): `bug-perf-review`가 `web/`을 통째로 복사해 약 1.3GB를 남겼다. `bug-perf-review-copies-whole-web` 1회차. 사건이 있었고, 고칠 층은 서브에이전트 정의이며, PR 하나로 되돌릴 수 있다.
+- 기각: 변이 실행 중에 Stop 훅이 커밋하라고 했다. 변이한 소스를 커밋에 넣으면 pre-commit의 `tools/mutate.py --staged`가 원문이 깨진 것을 알린다(독스트링을 읽었다).
+- 기각: 셀프 리뷰, PR 직전 리뷰, claude-review가 낸 지적. 리뷰가 제 몫을 했다.
+- 기각: 판정 명령을 파이프로 친 것, 저장소 밖 `cd`, 맨 `python3`. 훅이 그 자리에서 알리거나 막았다.
+
+만료: `queue_open_rows.py`를 작업 트리와 `origin/dev`로 돌려 만료할 항목이 없었다.
+
+## 다음
+
+1. `.scratch/step-up-login/issues/10-end-to-end-check-and-guides.md`(처음부터 끝까지 실제 모델로 확인, 안내서). 이 기능의 마지막 티켓이고 07이 병합되면 막는 것이 없다. `-m llm`, `-m llm_widget`, `-m llm_portal`을 쳐야 해서 `ANTHROPIC_API_KEY`가 있는 곳(사용자 PC)이 필요하다. 07에서 `-m llm_widget`을 돌리지 못한 것도 거기서 확인된다.
+2. 07에서 두고 온 것: `useConversation`의 다시 보내기를 훅으로 빼는 일(위 PR 리뷰 반영). 티켓은 만들지 않았다.
+3. 대기열 `storybook-module-fetch-fails-precommit`이 5회차다. chore로 반영하기 전에 `diagnosing-bugs`로 원인을 가른다.
+4. 출시 PR(dev를 main에 올리는 것)은 열지 않았다.
