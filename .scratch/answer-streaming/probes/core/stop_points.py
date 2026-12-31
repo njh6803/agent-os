@@ -52,10 +52,7 @@ ROOT = Path(__file__).resolve().parents[4]
 sys.path.insert(0, str(ROOT))
 
 import anyio  # noqa: E402
-from langchain_core.callbacks import AsyncCallbackManagerForLLMRun  # noqa: E402
 from langchain_core.language_models.fake_chat_models import GenericFakeChatModel  # noqa: E402
-from langchain_core.messages import BaseMessage  # noqa: E402
-from langchain_core.outputs import ChatResult  # noqa: E402
 from tests.core import test_run as t  # noqa: E402
 from tools.probe_kit import Rounds  # noqa: E402
 
@@ -222,15 +219,9 @@ class Entered(t.SleepyModel):
 
     entered: bool = False
 
-    async def _agenerate(
-        self,
-        messages: list[BaseMessage],
-        stop: list[str] | None = None,
-        run_manager: AsyncCallbackManagerForLLMRun | None = None,
-        **kwargs: object,
-    ) -> ChatResult:
+    async def before_reply(self) -> None:
         self.entered = True
-        return await super()._agenerate(messages, stop, run_manager, **kwargs)
+        await super().before_reply()
 
 
 class SlowOpen(t.FakeTools):
@@ -585,7 +576,7 @@ async def when_decided(rounds: Rounds) -> None:
         return t.ScopedTools(t.FakeConnection(results, {}), close_seconds=0.3)
 
     done = closing({"add": "4"})
-    answering = t.ToolAwareFakeModel(messages=iter([t._reply("4")]))
+    answering = t.FakeChatModel(messages=iter([t._reply("4")]))
     await case(
         "끝난 뒤 닫는 중",
         rounds,
@@ -594,7 +585,7 @@ async def when_decided(rounds: Rounds) -> None:
         refused="run_finished",
     )
     paused = closing({"send": "sent"})
-    asking = t.ToolAwareFakeModel(messages=iter([t._tool_request("send")]))
+    asking = t.FakeChatModel(messages=iter([t._tool_request("send")]))
     await case(
         "일시정지 뒤 닫는 중",
         rounds,

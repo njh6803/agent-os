@@ -5,9 +5,9 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 import pytest
-from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
 from langchain_core.messages import AIMessage, BaseMessage
 from langchain_core.messages.tool import ToolCall as LangchainToolCall
+from tests.fake_chat_model import FakeChatModel
 
 from agent_os.adapters.filesystem import FilesystemPlugins
 from agent_os.adapters.models import ManifestModels
@@ -67,7 +67,7 @@ def test_모델이_요청한_도구_호출도_우리_타입으로_바뀐다() ->
 
 
 async def test_도구_없는_루프는_한_바퀴로_끝나고_마지막_텍스트를_돌려준다() -> None:
-    model: ChatModel = GenericFakeChatModel(messages=iter([AIMessage(content="4")]))
+    model: ChatModel = FakeChatModel(messages=iter([AIMessage(content="4")]))
     calls: list[ModelReply] = []
 
     text = await run_loop(_recording(model, calls), "2+2?", call=_no_tool)
