@@ -305,6 +305,16 @@ CodeRabbit CLI가 이 컨테이너에 없어(`command -v coderabbit`이 빈 출�
 - #866의 대기(`wait_ci.py`)는 종료 4와 `CodeRabbit 리뷰가 요청되지 않았다`로 끝났고 CodeRabbit(SKIPPED)을 뺀 검사는 모두 `SUCCESS`였다(그 출력). `llm`의 `SUCCESS`는 main 푸시 실행의 것과 합친 표시이고 #866의 PR 실행에서는 `skipped`였다(셀프 리뷰 명세 축이 REST로 읽었다). 사용자 승인 뒤 `gh api -X PUT .../pulls/866/merge`로 merge 커밋 `02fefee4`를 만들었고, `git merge-base --is-ancestor origin/main origin/dev`가 0이었다.
 - 출시: PR 864, main `55416f7`, 판: `v0.1.0-rc.11`.
 
+### 인계 (PR 연 뒤)
+
+세션 컨텍스트가 문턱을 넘어 일지 문서 PR #868(base `dev`)을 연 뒤 새 세션에 넘긴다. 이 세션의 제목은 넘기기 전까지 `feature/02-pin-doc-search-server-version`이었다.
+
+- 남은 단계: `.claude/skills/next-session/merge.md` 2(봇 회차)부터 병합까지다. `@coderabbitai review` 코멘트는 아직 남기지 않았다. CI 결과는 아직 읽지 않았다.
+- 병합은 사용자에게 먼저 묻는다. 여섯째 세션에서 사용자가 "866과 일지 PR 병합"이라고 승인했지만 새 세션은 다시 묻는다.
+- 문서만 바뀐 PR이라 로컬 모델 시험(`merge.md` 3)은 해당이 없다.
+- 사용자가 답하지 않은 질문, 이어서 쓸 스크래치패드 파일, 사용자 PC 연결은 없다.
+- 이 세션을 연 세션의 ID는 `session_01HXNnb6mNJPX1SnnD32rYLp`다.
+
 ## 셀프 리뷰 (일지 문서 PR)
 
 범위: base `02fefee4`, 문서 6개(일지 1, 대기열 5), 미추적 0.
