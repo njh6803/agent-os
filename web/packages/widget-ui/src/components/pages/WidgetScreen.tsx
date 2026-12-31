@@ -40,7 +40,7 @@
 //   입력창을 거치지 않고 질문으로 보내고 포커스는 입력창으로 간다. 문의 링크(`contactUrl`)는 입력창 아래 줄(organisms/NoticeLine)
 //   의 오른쪽 끝에 서고, 덮개가 선 동안에는 덮인다.
 import { Alert, Button, MarkdownText, Progress } from "@agent-os/ui";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import type { Announcement, Exchange, Decision } from "../../lib/conversation";
 import type { LimitWait } from "../../lib/limit";
 import { noticeParagraphs } from "../../lib/notice";
@@ -63,6 +63,7 @@ import { ExampleQuestions } from "../molecules/ExampleQuestions";
 import { Welcome } from "../molecules/Welcome";
 import { Composer } from "../organisms/Composer";
 import { Conversation } from "../organisms/Conversation";
+import type { NoticeLogin } from "../organisms/LoginRequiredNotice";
 import {
   EXPIRED_OVERLAY_TITLE,
   ExpiredBand,
@@ -188,6 +189,11 @@ export interface LoginView {
   readonly logoutNote?: LogoutAlert | null;
   /** 만료 알림. 없거나 null 이면 알림이 없다. */
   readonly expiry?: ExpiryView | null;
+  /**
+   * 로그인 요구로 끝난 질문의 로그인 안내가 쓰는 것. 없거나 null 이면 로그인 주소가 없는 것이라, 로그인을 기다리는 질문도
+   * 답할 수 없는 질문 안내로 그린다.
+   */
+  readonly notice?: NoticeLogin | null;
   /**
    * URL 방식의 창이 물을 곳을 잃었다. "이 창을 연 페이지에서 다시 열어 주세요."를 대화 끝에 세우고 입력창을 막는다. 줄의 단추와
    * "새 대화"를 막는 것은 부르는 쪽이 준다(줄은 `line.frozen`, "새 대화"는 `newConversationDisabled`).
@@ -358,6 +364,28 @@ export function WidgetScreen({
     wasCovered.current = covered;
   }, [covered]);
 
+  // 안내의 단추나 링크에 있던 포커스가 그것과 함께 사라지면 입력창으로 옮긴다. 덮개가 덮고 있으면 덮개에 두고(닫히면 위의
+  // `closedCount` 가 입력창으로 보낸다), 입력창이 막혀 있으면 위젯이 그린 로그인 단추로 옮긴다.
+  const [lost, setLost] = useState<{ readonly root: ParentNode; readonly count: number } | null>(
+    null,
+  );
+  const noticeFocusLost = useCallback((root: ParentNode) => {
+    setLost((current) => ({ root, count: (current?.count ?? 0) + 1 }));
+  }, []);
+  const [lostToBox, setLostToBox] = useState(0);
+  // 옮길 곳은 아래에서 정해지는 입력창의 막힘에 달려 있어 마지막으로 그린 값을 ref 로 든다.
+  const settledFocus = useRef({ covered: false, composerDisabled: false });
+  useEffect(() => {
+    if (lost === null || settledFocus.current.covered) {
+      return;
+    }
+    if (!settledFocus.current.composerDisabled) {
+      setLostToBox(lost.count);
+      return;
+    }
+    lost.root.querySelector<HTMLElement>("[data-login-press]:not(:disabled)")?.focus();
+  }, [lost]);
+
   // URL 방식의 창이 물을 곳을 잃었다. 입력창이 막히고 문장이 선다.
   const noOpener = login.noOpener === true && received === "ready" && !misconfigured;
   // 입력창을 막는 값. 예시 질문이 서는지도 이 값을 그대로 읽는다(아래 `canAsk`). 새 상태를 따로 두지 않아, 질문을 보낼 수 없는
@@ -370,6 +398,9 @@ export function WidgetScreen({
     locked ||
     noOpener ||
     notice.gate !== null;
+  useEffect(() => {
+    settledFocus.current = { covered, composerDisabled };
+  });
   const canAsk = !composerDisabled && !sendBlocked;
   // 예시 질문은 대화가 비어 있고 질문을 보낼 수 있을 때만 선다.
   const examplesShown =
@@ -453,6 +484,8 @@ export function WidgetScreen({
         decisionBlocked={wait !== null && wait.purpose === "decide" && wait.remaining > 0}
         onDecide={onDecide}
         reconnecting={reconnect !== null}
+        loginNotice={login.notice ?? null}
+        onNoticeFocusLost={noticeFocusLost}
       />
     );
   }
@@ -574,7 +607,7 @@ export function WidgetScreen({
               }
               blocked={sendBlocked}
               focusFor={focusFor(exchanges)}
-              refocus={closedCount + askedCount}
+              refocus={closedCount + askedCount + lostToBox}
               wait={wait}
               invalid={invalid}
               awaitingDecision={paused}

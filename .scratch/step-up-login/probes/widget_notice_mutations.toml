@@ -38,9 +38,11 @@ expect_output = ['''  run_7''']
 
 [[mutation.edit]]
 file = "web/packages/widget-ui/src/components/organisms/Conversation.tsx"
-old = '''        {endedForLogin(outcome) ? <LoginRequiredNotice kind="unanswerable" /> : null}'''
-new = '''        {endedForLogin(outcome) ? <LoginRequiredNotice kind="unanswerable" /> : null}
-        {endedForLogin(outcome) ? <p>{exchange.runId}</p> : null}'''
+old = '''        {endedForLogin(outcome) ? (
+'''
+new = '''        {endedForLogin(outcome) ? <p>{exchange.runId}</p> : null}
+        {endedForLogin(outcome) ? (
+'''
 
 [[mutation]]
 name = "안내 안에 도구 이름을 적으면 빨갛다"
@@ -153,7 +155,7 @@ expect_output = ['''-   "이 사이트에서는 답할 수 없는 질문입니�
 
 [[mutation.edit]]
 file = "web/packages/widget-ui/src/lib/conversation.ts"
-old = '''      return endedForLogin(outcome) ? announce(next, "note", UNANSWERABLE_TITLE) : next;'''
+old = '''      return endedForLogin(outcome) ? markLogin(next, branch) : next;'''
 new = '''      return next;'''
 
 [[mutation]]
