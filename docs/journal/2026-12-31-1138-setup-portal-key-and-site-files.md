@@ -46,3 +46,13 @@
 - `ruff check`, `ruff format --check`, `check_line_separators`가 통과했다. pytest 전체, pyright, lint-imports, web은 커밋의 pre-commit에 맡긴다.
 - 프로브의 브라우저 단계는 처음에 `ERR_CONNECTION_RESET`이었다. 셸의 프록시 변수를 읽은 것이고 `--no-proxy-server`로는 풀리지 않아 변수를 빼고 띄운다.
 - 첫 커밋 시도는 둘이 빨갰다. 하나는 web 시험 하나(`NewLoginServerPage.test.tsx`의 초점 시험, 1 failed, 5986 passed)이고 이 브랜치는 `web/`을 바꾸지 않았다. 그 파일만 돌리면 27 passed라 코드를 고치지 않고 다시 커밋했다. 다른 하나는 변이 표 원문 확인으로, 표지 둘(`assert 0 == 1`)이 pytest의 단언 풀이 줄이었다. 표지를 바꾸고 19개를 다시 돌려 모두 기대대로였다.
+- 둘째 커밋(`521fe47f`)의 pre-commit 이 모두 통과했다(pytest, web-verify, pyright, lint-imports, ruff 등). 티켓의 검증 칸은 이 결과로 표시했다. e2e 와 사진 비교는 돌리지 않았다. 바꾼 것이 통합 배포의 관리 명령과 그 시험·문서라 `CLAUDE.md`의 계기에 들지 않는다.
+
+## 인계 (커밋 뒤)
+
+- 이 세션의 제목: `feature/05-setup-portal-key-and-site-files`.
+- 여기까지: 구현, 셀프 리뷰 반영, 커밋, 티켓 done, 푸시. PR은 아직 없다.
+- 남은 일: PR을 열고(base `dev`), PR 직전 리뷰와 `next-session` `merge.md`의 순서를 밟는다. 병합은 사용자에게 먼저 묻는다.
+- `dev`가 이 브랜치를 딴 뒤 커밋 셋(#885, #888, #890)만큼 나갔고 이 브랜치의 파일과 겹치는 것은 없었다. 열린 PR #889가 `tests/tools/test_manage.py`를 함께 고친다(윈도에서 임시 폴더의 이름이 다른 것에 관한 고침). 08과 09도 `manage.sh`와 그 시험을 고치므로 먼저 병합된 쪽을 뒤의 쪽이 합친다.
+- 회고감: 편집 스크립트가 쓰기를 빠뜨려 고침 하나가 파일에 없는 채 리뷰에 갔다(명세 축이 잡았다). 표지를 pytest의 단언 풀이 줄로 골라 첫 커밋이 막혔다. 위젯 관리 화면의 초점 시험이 부하에서 빨갰다(앞 일지의 `focus-asserted-before-effect-runs`와 같은 화면의 시험이다).
+- 사용자가 아직 답하지 않은 질문은 없다. 이 세션은 사용자의 PC에 붙어 있지 않았다.
