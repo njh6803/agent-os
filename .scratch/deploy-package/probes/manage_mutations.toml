@@ -1,0 +1,66 @@
+# 티켓 03(켜기)의 변이 표. Ctrl-C 와 링크와 판 견줌의 시험은 빨강을 본 적이 없거나(구현과 함께 썼다)
+# 스크립트가 없어 빨갰을 뿐이라, 그 줄을 망가뜨려 해당 시험이 무는지 본다.
+# 사용: PYTHONUTF8=1 uv run python tools/mutate.py .scratch/deploy-package/probes/manage_mutations.toml
+
+[[mutation]]
+name = "Ctrl-C 트랩이 없다"
+tests = ["tests/tools/test_manage.py", "-k", "Ctrl_C"]
+expect = "red"
+expect_output = ["AssertionError: == 문서 검색 서버 띄우기"]
+
+[[mutation.edit]]
+file = "deploy/reference/manage.sh"
+old = '''
+trap 'exit 130' INT
+'''
+new = '''
+'''
+
+[[mutation]]
+name = "링크를 풀지 않는다"
+tests = ["tests/tools/test_manage.py", "-k", "링크면"]
+expect = "red"
+expect_output = ["AssertionError: 링크가 보통 파일이 됐다"]
+
+[[mutation.edit]]
+file = "deploy/reference/manage.sh"
+old = '''
+  if [[ -L $env ]]; then env=$(readlink -f -- "$env") || return 1; fi
+'''
+new = '''
+'''
+
+[[mutation]]
+name = "판을 글자로 견준다"
+tests = ["tests/tools/test_manage.py", "-k", "낮은_Compose"]
+expect = "red"
+expect_output = ["test_낮은_Compose_이면_아무것도_하지_않는다[2.3.3]"]
+
+[[mutation.edit]]
+file = "deploy/reference/manage.sh"
+old = '''
+version_at_least() {
+'''
+new = '''
+version_at_least() {
+  [[ ! ${1#v} < $2 ]]
+  return
+'''
+
+[[mutation]]
+name = "네트워크를 만들지 않는다"
+tests = ["tests/tools/test_manage.py", "-k", "네트워크를_만든_뒤"]
+expect = "red"
+expect_output = ["AssertionError: 잇는 네트워크를 만드는 호출이 하나가 아니다"]
+
+[[mutation.edit]]
+file = "deploy/reference/manage.sh"
+old = '''
+  check_docker
+  require_env_files
+  ensure_join_network
+'''
+new = '''
+  check_docker
+  require_env_files
+'''
