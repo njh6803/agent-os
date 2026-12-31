@@ -6,14 +6,20 @@ import { useMemo } from "react";
 import useSWR, { type SWRResponse } from "swr";
 import useSWRInfinite, { type SWRInfiniteResponse } from "swr/infinite";
 import {
+  type EvaluationAgent,
   type EvaluationPage,
   type EvaluationSet,
+  type EvaluationSetVersion,
+  type EvaluationStart,
   deleteEvaluation,
   deleteEvaluationSet,
   listEvaluationSets,
   listEvaluations,
+  readEvaluationAgent,
+  readEvaluationSet,
   resumeEvaluation,
   retryEvaluation,
+  startEvaluation,
   stopEvaluation,
 } from "../../../api/evaluations";
 import { READ } from "../admin";
@@ -24,6 +30,9 @@ export { type SetFileActions, useEvaluationSet, useSetFileActions } from "./sets
 export const evaluationKeys = {
   page: (after: string | null) => ["evaluations", after] as const,
   sets: ["evaluation-sets"] as const,
+  set: (id: string, version: number | null, reading: number) =>
+    ["evaluation-set", id, version, reading] as const,
+  agent: (name: string) => ["evaluation-agent", name] as const,
 };
 
 /**
@@ -50,6 +59,32 @@ export function useEvaluationSets(): SWRResponse<readonly EvaluationSet[], unkno
   return useSWR(evaluationKeys.sets, () => listEvaluationSets(), READ);
 }
 
+/**
+ * 평가 세트의 판 하나. `id` 가 null 이면 부르지 않는다. `version` 이 null 이면 최신 판이고 그 답은 `reading` 마다 따로
+ * 기억해, 새 `reading` 으로 부르면 전에 읽은 답 없이 새로 읽는다. 판을 정해 읽을 때는 다른 판을 읽는 동안 앞의 답을 남겨
+ * 판 목록이 비지 않게 한다. 그래서 쓰는 쪽은 답의 `id` 와 `version` 이 고른 것과 같은지 본다.
+ */
+export function useEvaluationSetVersion(
+  id: string | null,
+  version: number | null,
+  reading: number,
+): SWRResponse<EvaluationSetVersion, unknown> {
+  return useSWR(
+    id === null ? null : evaluationKeys.set(id, version, version === null ? reading : 0),
+    id === null ? null : () => readEvaluationSet(id, version),
+    { ...READ, keepPreviousData: version !== null },
+  );
+}
+
+/** 시작 창이 보는 에이전트 하나의 연결과 도구. `name` 이 null 이면 부르지 않는다. */
+export function useEvaluationAgent(name: string | null): SWRResponse<EvaluationAgent, unknown> {
+  return useSWR(
+    name === null ? null : evaluationKeys.agent(name),
+    name === null ? null : () => readEvaluationAgent(name),
+    READ,
+  );
+}
+
 /** 평가 화면의 쓰기. 응답 뒤에 목록과 세트를 다시 읽고, 그것이 끝나야 돌아온다. 실패해도 다시 읽고 실패를 그대로 던진다. */
 export interface EvaluationActions {
   readonly stop: (id: string) => Promise<void>;
@@ -57,6 +92,7 @@ export interface EvaluationActions {
   readonly retry: (id: string) => Promise<void>;
   readonly remove: (id: string) => Promise<void>;
   readonly removeSet: (id: string) => Promise<void>;
+  readonly start: (body: EvaluationStart) => Promise<void>;
 }
 
 /** `reload` 는 평가 목록과 세트 목록을 다시 읽는다. 평가를 지우면 세트의 평가 수가 달라지므로 둘 다 읽는다. */
@@ -76,6 +112,7 @@ export function useEvaluationActions(reload: () => Promise<unknown>): Evaluation
       retry: (id) => after(() => retryEvaluation(id)),
       remove: (id) => after(() => deleteEvaluation(id)),
       removeSet: (id) => after(() => deleteEvaluationSet(id)),
+      start: (body) => after(() => startEvaluation(body)),
     };
   }, [reload]);
 }

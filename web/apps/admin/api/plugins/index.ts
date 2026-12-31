@@ -9,6 +9,7 @@ import { operatorClient } from "../session";
 export type PluginRow = components["schemas"]["PluginRow"];
 export type Plugin = components["schemas"]["Plugin"];
 export type PluginKind = components["schemas"]["PluginKind"];
+export type ModelProvider = components["schemas"]["ModelProvider"];
 
 // 계약의 종류 넷. `Record` 라서 계약에 종류가 늘거나 줄면 여기가 컴파일에서 깨진다.
 const KINDS = { agent: true, mcp: true, skill: true, model: true } as const satisfies Record<

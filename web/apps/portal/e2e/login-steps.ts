@@ -20,16 +20,26 @@ export function loginButton(page: Page): Locator {
   return page.locator("agent-os-widget").getByRole("button", { name: LOGIN_BUTTON });
 }
 
-/** 위젯의 로그인 단추를 눌러 열린 새 창. */
-export async function pressLogin(page: Page): Promise<Page> {
+/** 로그인이 필요한 도구에 닿은 질문 아래의 안내. */
+export function loginRequiredNotice(page: Page): Locator {
+  return page.locator("agent-os-widget").getByRole("group", { name: "로그인이 필요한 질문 안내" });
+}
+
+/** 그 안내의 단추. */
+export function answerAfterLoginButton(page: Page): Locator {
+  return loginRequiredNotice(page).getByRole("button", { name: "로그인하고 답 받기" });
+}
+
+/** 위젯의 로그인 단추를 눌러 열린 새 창. 로그인 안내의 단추처럼 다른 단추를 누를 때는 그 단추를 준다. */
+export async function pressLogin(page: Page, button: Locator = loginButton(page)): Promise<Page> {
   const opened = page.waitForEvent("popup");
-  await loginButton(page).click();
+  await button.click();
   return opened;
 }
 
-/** 위젯의 로그인 단추로 연 새 창에서 로그인하고 창이 스스로 닫히기를 기다린다. */
-export async function logIn(page: Page): Promise<void> {
-  const login = await pressLogin(page);
+/** 위젯의 로그인 단추로 연 새 창에서 로그인하고 창이 스스로 닫히기를 기다린다. 누를 단추는 `pressLogin` 과 같다. */
+export async function logIn(page: Page, button: Locator = loginButton(page)): Promise<void> {
+  const login = await pressLogin(page, button);
   const closed = login.waitForEvent("close");
   await login.getByRole("button", { name: IDP_BUTTON }).click();
   await closed;
