@@ -145,3 +145,66 @@ open-session을 부른다 2026-12-31T13:57:22Z
 ## `dev`에 rebase
 
 PR 전에 티켓 05(`#893`)가 병합돼 `origin/dev`(`38ecbde6`)에 rebase했다. 충돌은 `test_manage.py` 두 곳과 `probes/README.md` 한 곳이었고 양쪽을 모두 남겼다. `manage.sh`와 명세는 자동으로 합쳐졌다. 푼 뒤 `uv run pytest tests/tools/test_manage.py tests/tools/test_manage_offline.py -q -n 4`는 267 passed였고 ruff, pyright(`test_manage.py`), shellcheck(`manage.sh`)도 통과했다. 진짜 Docker 프로브는 rebase 전의 코드로 돌린 것이고 다시 돌리지 않았다.
+
+## PR과 인계
+
+- 푸시하기 전에 `origin/dev`가 `acb6456a`(answer-eval 20, 화면 코드)로 한 번 더 움직여 rebase했다. 겹치는 파일이 없어 전체 검사는 다시 돌리지 않고 PR의 CI에 맡겼다. 프로브 기록의 기점은 rebase 뒤에도 남는 커밋 `9bb63557`로 적었다.
+- PR `#897`(base `dev`)을 열었다. 연 직후의 검사는 통과 3, 대기 9, 실패 0이었다(`get_status`가 보였다). `@coderabbitai review` 코멘트는 남기지 않았다.
+- 프로브 커밋을 띄운 뒤 `커밋 뒤` 인계 계기가 왔고 넘기지 않았다. 이 세션의 지시문이 `인계: 커밋 뒤`로 시작해서다(`handoff.md` 1). PR을 연 뒤의 계기로 넘긴다.
+- 이 세션의 제목은 `feature/09-backup-and-diagnostics`였다.
+
+지시문:
+
+```
+다음 작업: .scratch/deploy-package/issues/09-backup-and-diagnostics.md. 연 PR https://github.com/njh6803/agent-os/pull/897 의 CI와 봇 리뷰를 반영해 병합까지 마친다
+다음 단계: PR 반영·병합
+어디서: 새 세션. git worktree list에서 그 브랜치가 체크아웃된 자리를 찾아 워크트리면 EnterWorktree(path)로 들어가고 주 체크아웃이면 거기서 잇는다
+시작 프롬프트: /implement .scratch/deploy-package/issues/09-backup-and-diagnostics.md
+브랜치: feature/09-backup-and-diagnostics
+모델: Sonnet 5.6 / high. 2의 잇는 지시문
+읽을 것: 일지 docs/journal/2026-12-31-2019-backup-and-diagnostics.md
+이어받을 상태: 인계: PR 연 뒤. 구현과 셀프 리뷰, PR 직전 리뷰까지 끝났고 merge.md 2(봇 회차)부터 한다. 첫 @coderabbitai review 코멘트는 아직 남기지 않았다. 일지의 마지막 절은 커밋하지 않은 채 워크트리에 있다. 이 PC의 컨테이너와 볼륨은 다른 세션과 사용자의 것이라 멈추거나 지우지 않는다. 일지: docs/journal/2026-12-31-2019-backup-and-diagnostics.md
+확인할 선행 조건: 없음
+이번 요청 범위: PR과 병합까지
+```
+
+open-session을 부른다 2026-12-31T15:58:07Z
+
+인계 못함 PR 연 뒤: `tools/open_session.ps1`이 `fired=`와 `page=` 뒤에 "새 세션 화면의 입력창 묶음에서 폴더 경로를 찾지 못했다 … '환경:' 버튼이 6개다"로 멈춰 보내지 않았다(`stale=1`). 대기열 `open-session-env-button-not-found`의 8회차(버튼 4개)와 같은 모양이다. 같은 파일로 다시 돌리지 않았다. 제목을 `feature/09-backup-and-diagnostics`로 되돌리고 이 세션에서 봇 회차와 병합을 잇는다. 새 세션 화면에 지시문이 남아 있어 사용자에게 보내지 말고 지워 달라고 알렸다.
+
+## 봇 회차
+
+- `claude-review`는 `7805b78b`에서 "지적 없음"이었다.
+- CodeRabbit은 `@coderabbitai review`에 무료 리뷰 한도("Next review available in 34 minutes")로 답해 리뷰가 없었다. 보안·버그·성능 축은 위 "PR 직전 리뷰"의 CLI 결과가 대신하고, PR 본문 체크리스트에 적혀 있다(`docs/constitution/operations.md` 리뷰 파이프라인).
+- `tools/wait_ci.py`가 `gh`의 60초 초과 세 번으로 종료 4로 끝났다. `gh pr checks`가 응답하는 것을 보고 다시 띄웠고, `7805b78b`의 검사는 모두 통과했다(`llm`은 건너뜀).
+- 반영할 지적이 없어 코드 고침은 없다.
+
+## 회고
+
+후보 8개: 승인 4, 기각 4, 넘김 0.
+
+승인:
+
+- 인계 열기가 '환경:' 버튼 6개로 보내기 전에 멈췄다(도구의 고침, 열린 항목이 이미 처방) → `open-session-env-button-not-found` 13회차.
+- 그 뒤 `handoff.md`("이 세션이 잇는다")와 `open-session` 3("사람에게 보내 달라")의 지시가 갈렸다(열린 항목이 이미 처방) → `handoff-failed-open-asks-to-send-leftover` 8회차.
+- 프로브가 재려는 상황이 났는지 단언하지 않은 회차를 측정으로 셌다(로그 줄 0개 통과는 셀프 리뷰 표준 축 Major, 멈춘 상태 미단언은 PR 직전 CLI Minor). 같은 셀프 리뷰가 잡은 "README가 단언보다 셌다"도 같은 건으로 셌다. 구현 때 실리는 `probes.md`를 어겨 리뷰가 잡은 사건 → `probe-missing-situation-mark`(`0223`의 5회차). 회차 5라 다음 chore의 대상이고, 제품 PR에는 훅 변경을 싣지 않았다.
+- `wait_ci`가 `gh` 시간 초과 세 번으로 멈췄다(사건 하나, 더하는 것) → `wait-ci-gh-timeout-stops-wait`(만료한 `0372`의 2회차).
+
+기각:
+
+- 윈도에서만 실패하는 시험 둘(티켓 03·10의 것)을 첫 세션이 고쳤는데 `#889`가 같은 고침을 먼저 병합했다. 그 사건은 `windows-only-red-test-reaches-dev`가 이미 2회차로 센다.
+- 큰 heredoc 거부, 스크래치 프로브를 쓰기 전 `probes.md`를 읽게 한 훅의 차단: 기존 가드가 제 몫을 했다.
+- CodeRabbit 리뷰 한도: 규약이 이미 다룬다.
+- `docker events --until`에 미래 시각을 줘 끝나지 않는 대기를 띄웠다(TaskStop으로 멈췄다): 한 번의 실수이고 막을 자리가 서지 않는다.
+
+일지에만: 프로브 실행 중에 다른 프로젝트의 `rag-release01-test-postgres-1`이 없어졌다("PR 직전 리뷰" 절). 프로브의 `down`은 자기 두 프로젝트에만 가므로 다른 세션이 내린 것으로 본다(어림).
+
+만료: `push-claims-list-missed-new-history-title`, `run-checks-help-starts-full-run`(ADR 0036).
+
+회차를 더한 두 항목(`open-session-env-button-not-found`, `handoff-failed-open-asks-to-send-leftover`)은 나란히 도는 워크트리 `open-session-env-menu-and-button`도 고치고 있다(`tools/sibling_overlap.py`가 찍었다). 나중에 병합하는 쪽에서 승인 줄이 충돌할 수 있다.
+
+## 다음
+
+- 통합 배포(deploy-package)에서 남은 티켓은 06(모델 서버), 08(검색 토큰 잇기), 12(안내)와 그 뒤의 13~16이다. 08은 PR `#894`가 열려 있고 06은 `feature/06-setup-model-server` 브랜치가 원격에 올라와 있어, 둘 다 다른 세션이 맡고 있는 것으로 본다. 12는 06과 08이 병합된 뒤에 시작할 수 있다.
+- `#894`는 이 PR과 `manage.sh`, `test_manage.py`, 명세, `probes/README.md`를 함께 고쳐, 나중에 병합하는 쪽이 `origin/dev`를 합치며 충돌을 푼다.
+- 남긴 위험: 지원하는 최소 판인 Compose 2.20.2에서는 돌려 보지 않았다(이 PC에 실행 파일이 없다).
