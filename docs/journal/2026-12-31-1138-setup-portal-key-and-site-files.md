@@ -79,3 +79,8 @@
 
 고친 뒤: `tests/tools/test_manage.py` 167 passed, `setup_mutations.toml` 20과 `manage_mutations.toml` 18이 모두 기대대로다. 변이 20번은 새 다시 띄우기 안내 때문에 먼저 빨개지는 단언이 바뀌어 표지를 고쳤다. 진짜 Docker 프로브 `setup_real/`은 이 고침 뒤에 다시 돌리지 않았다(바뀐 것은 알림 글과 출처 목록을 훑는 함수의 나눔이다).
 - 첫 커밋 시도는 `tests/tools/test_rerun_runner.py::test_첫_인계가_나면_새_회차를_열지_않는다` 하나로 빨갰다(1 failed, 11854 passed, 커밋 출력). 이 브랜치는 `tools/`의 그 도구와 시험을 바꾸지 않았고, 그 파일만 돌리면 통과해 코드를 고치지 않고 다시 커밋했다. 회고감: 같은 파일의 다른 시험이 `.scratch/retro-queue/rerun-runner-handoff-stop-test-flaky.md`에 있다.
+
+### dev를 합친 뒤
+
+- `origin/dev`(`9bb63557`, #889와 #892)를 충돌 없이 합쳤다(`b13864b0`). `ruff` 둘과 `sibling_overlap`이 통과했다.
+- 합친 코드의 `run_checks.py`는 pytest만 `tests/widget_admin/test_operator_login.py::test_Agent_OS가_제한_시간_안에_답하지_않으면_503이고_기다림이_길지_않다` 하나로 빨갰다(1 failed, 11910 passed). 이 브랜치는 `widget-admin/`과 그 시험을 바꾸지 않았고, 그 파일만 돌리면 통과했다. 나머지 검사(web-verify, pyright, lint-imports 등)는 통과했다. PR의 CI가 다시 본다.
