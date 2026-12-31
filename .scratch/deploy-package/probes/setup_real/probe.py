@@ -224,6 +224,9 @@ def measure(bundle: Path, work: Path, rounds: Rounds, ca: Path | None) -> None:
 
     setup = ["bash", "manage.sh", "setup", "--server-name", SERVER_NAME]
     setup += ["--tls-cert", str(cert), "--tls-key", str(key)]
+    # 티켓 06 뒤로 첫 setup 은 모델 서버의 값도 받는다. 이 프로브는 답을 보지 않아 닿지 않는 주소를
+    # 준다.
+    setup += ["--model-url", "http://192.0.2.1:8000/v1", "--model-name", "probe/model"]
     with rounds.round("root 아닌 계정의 bash manage.sh setup") as slot:
         done = up_real.attempt(operator(setup, home), cwd=bundle, timeout=900)
         secrets_seen = [

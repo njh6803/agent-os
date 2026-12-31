@@ -86,7 +86,7 @@ CodeRabbit CLI가 이 컨테이너에 없어(`which coderabbit cr`의 결과가 
 |---|---|---|
 | dev를 따라간 뒤 첫 커밋의 web-verify가 Vite의 재최적화로 빨감 | 승인(회차) | `vite-reoptimizes-new-dependency-after-merge` 7회차 |
 | CPU 4개 컨테이너의 커밋에서 크롬 셋이 메모리 부족으로 꺼지고 vitest가 멈춤 | 승인(회차) | `vitest-worker-cap-ignores-small-machine` 3회차. 고침이지만 낮출 값을 재야 해 이 PR에 싣지 않았다 |
-| 넘길 깊이가 없는 세션에 인계 계기가 거듭 옴 | 승인(회차) | `handoff-trigger-repeats-at-depth-limit` 17회차 |
+| 넘길 깊이가 없는 세션에 인계 계기가 거듭 옴 | 승인(회차) | `handoff-trigger-repeats-at-depth-limit` 18회차(dev를 합치며 다시 셈) |
 | 클라우드의 디자인 시스템 확인이 `read_shared_artifact`로만 읽혀 허락을 물음 | 승인(회차) | `sync-skill-lacks-cloud-artifact-tools` 17회차 |
 | 티켓은 "그림대로"인데 그 조작이 그림에 없어 구현 세션이 정함 | 승인 | 새 항목 `ticket-says-as-drawn-but-mockup-lacks-control` 1회차 |
 | 훅이 막거나 알린 것(맨 `python`, `cd`, 큰 heredoc, 게이트의 파이프, `.env`를 안 뺀 grep), 리뷰가 잡은 결함, 상위 세션에 보낸 메시지의 거절, 작업 중에 뜬 환경의 Stop 훅 | 기각 | 그 자리에서 막거나 알렸고, 리뷰는 제 몫을 했고, 뒤의 둘은 저장소 밖의 것이다 |
@@ -98,3 +98,9 @@ CodeRabbit CLI가 이 컨테이너에 없어(`which coderabbit cr`의 결과가 
 3. 이 PR에서 남긴 것: '평가 관리' 권한이 없는 계정은 첫 화면의 줄에서 견주기로 갈 수 없다. 견주기의 질문 글을 눌러 실행 기록을 여는 길은 정하지 않았다(티켓 21의 실행 패널이 선 뒤에 볼 수 있다). 좁은 폭의 고르는 칸은 모델 이름이 잘린다. `ReportDialog`의 입력 클래스가 `StartToolsField`와 같다.
 4. "클라우드 세션 중재" 세션의 안내(지시문 원문): 대기열 `run-checks-out-of-memory-with-parallel-sessions`는 PC 세션의 몫이라 열지 않는다. 그 PR이 dev에 병합되면 끝난다.
 
+
+## dev를 다시 합침
+
+- `a2838173`(#899)을 합쳤다. 충돌은 대기열 `handoff-trigger-repeats-at-depth-limit`의 승인 줄 하나였고, dev의 17회차를 남기고 이 PR의 것을 18회차로 뒤에 붙였다.
+- 합치기 커밋의 첫 시도는 `tests/tools/test_hook_push_behind_main.py`의 시간 제한 시험 하나만 빨갰다(11961개 통과). 그 파일만 돌리면 80개가 통과해 코드를 고치지 않고 다시 커밋했다. 부하 때문이라는 것은 어림이다. 시간 시험의 부하 빨강은 대기열 306이 다룬 종류라 일지에만 적는다.
+- 둘째 시도도 같은 시험 하나만 빨갰다(`assert 'dev' is None`). `diagnosing-bugs`로 원인을 갈랐다. 그 시험은 `GIT_TIMEOUT`을 0.0001초로 줄이면 `git rev-parse`가 반드시 시간을 넘긴다고 가정한다. 스크래치 스크립트로 같은 제한의 호출을 반복하니 부하가 없으면 1000번 모두 시간 초과였고, 바쁜 루프 8개를 CPU 4개에 건 상태에서는 2000번 중 571번이 시간 초과 없이 끝났다(스크립트가 센 값이다. 프로브로 커밋하지 않았다). 닫힌 대기열 306이 받아들인 종류라 시험을 고치지 않고 다시 커밋한다.

@@ -1,7 +1,8 @@
 """가짜 모델 서버. 실제 모델 서버 없이 Chat Completions를 흉내 내는 시험 픽스처다.
 
 `with FakeModelServer(응답, 응답, ...) as server:`로 쓴다. 서버는 시험 프로세스 안의 스레드로
-루프백(127.0.0.1)의 빈 포트에 뜨고, 띄운 쪽이 쥔 핸들(`stop()`이나 `with`를 나가는 것)로만 끈다.
+루프백(127.0.0.1)의 빈 포트에 뜨고(`host`, `port` 로 고를 수 있다), 띄운 쪽이 쥔 핸들(`stop()`이나
+`with`를 나가는 것)로 끈다. 혼자 띄운 서버(아래)는 띄운 쪽이 프로세스를 끝내 끈다.
 끄면 듣는 소켓만 닫혀 새 연결은 거부되지만, 클라이언트가 쥐고 있는 쉬는 연결은 그 클라이언트가
 닫을 때까지 계속 답한다. 그래서 연결을 쥔 클라이언트가 있는 채로 서버가 죽는 사례는 이 픽스처로
 재현되지 않는다. 같은 프로세스의 시험도, 시험이 자식 프로세스로 띄운 CLI도 `server.base_url`로
@@ -26,27 +27,48 @@
 흉내 내는 것은 Chat Completions와 접속 확인이 묻는 모델 조회 둘이고 스트리밍(SSE)은 하지 않는다.
 모델 조회 둘은 Anthropic의 그 모델 하나를 묻는 요청 `GET /v1/models/<id>`(`anthropic_model_reply`,
 `anthropic_error_reply`)와 모델 서버의 목록을 묻는 요청 `GET <base_url>/models`
-(`models_list_reply`)다. 서버는 경로로 가르지 않고 시험이 정한 응답을 차례로 돌려주므로 어느 요청에
-무엇을 돌려줄지는 시험이 고른다. 로깅 모듈을 쓰지 않아 어댑터 시험이 모으는 로그 레코드에 서버의
-줄이 섞이지 않는다.
+(`models_list_reply`)다. 시험 안에서 띄운 서버는 경로로 가르지 않고 시험이 정한 응답을 차례로
+돌려주므로 어느 요청에 무엇을 돌려줄지는 시험이 고른다. 로깅 모듈을 쓰지 않아 어댑터 시험이 모으는
+로그 레코드에 서버의 줄이 섞이지 않는다.
+
+**혼자 뜨는 실행 진입점.** 파이썬이 아닌 시험(통합 배포 시험)과 사람이 컨테이너에서 닿는 서버를
+띄울 때 쓴다.
+
+    uv run python tests/adapters/fake_model_server.py --host 0.0.0.0 --port 18099 --script <파일>
+
+`<파일>` 은 JSON `{"models": ["이름"], "replies": [답, ...]}` 이다. 답 하나는 `{"content": "글"}`,
+`{"tool_calls": [{"name": "...", "arguments": "JSON 글"}]}`, `{"status": 500, "message": "..."}`
+가운데 하나다. 뜨면 표준 출력에 `listening <포트>` 한 줄을 낸다. 이 길에서만 둘이 다르다.
+- 모델 목록을 묻는 요청(`GET …/models`)은 대본을 쓰지 않고 `models` 로 답한다. 관리 화면이 접속을
+  확인하며 언제 보낼지 모르는 요청이다(ADR 0067). 그 요청도 받은 요청에는 적힌다.
+- `GET /_fake/requests` 는 지금까지 받은 요청을 `[{"method", "target", "headers", "body"}]` 로 낸다.
+  이 조회는 받은 요청에 적지 않는다. 키가 든 머리까지 그대로 내므로 시험의 값만 넣는다.
 """
 
 from __future__ import annotations
 
+import argparse
 import json
 import threading
 import time
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 from types import TracebackType
 from typing import Self, TypeGuard
 
 CHAT_PATH = "/v1/chat/completions"
+# 혼자 뜨는 서버가 받은 요청을 내주는 경로.
+RECEIVED_PATH = "/_fake/requests"
 
 
 def _is_object(value: object) -> TypeGuard[dict[str, object]]:
     return isinstance(value, dict)
+
+
+def _is_list(value: object) -> TypeGuard[list[object]]:
+    return isinstance(value, list)
 
 
 @dataclass(frozen=True)
@@ -180,11 +202,63 @@ def models_list_reply(
     return Reply.json(200, payload, delay_seconds=delay_seconds)
 
 
-class FakeModelServer:
-    """뜬 가짜 모델 서버 하나. `with`로 쓰거나 `start()`와 `stop()`을 직접 부른다."""
+def script_replies(entries: Sequence[Mapping[str, object]]) -> list[Reply]:
+    """대본 파일의 `replies` 를 응답으로 짓는다. 모르는 칸은 오타라 띄우기 전에 거절한다."""
+    replies: list[Reply] = []
+    for entry in entries:
+        content = entry.get("content")
+        calls = entry.get("tool_calls")
+        status = entry.get("status")
+        if set(entry) == {"content"} and isinstance(content, str):
+            replies.append(completion(content=content))
+        elif set(entry) == {"tool_calls"} and _is_list(calls):
+            replies.append(
+                completion(
+                    content=None,
+                    tool_calls=[_script_call(call, index) for index, call in enumerate(calls)],
+                    finish_reason="tool_calls",
+                )
+            )
+        elif set(entry) == {"status", "message"} and isinstance(status, int):
+            replies.append(error_reply(status, str(entry["message"])))
+        else:
+            raise ValueError(f"모르는 대본 칸이다: {sorted(entry)}")
+    return replies
 
-    def __init__(self, *script: Reply | Responder) -> None:
+
+def _script_call(call: object, index: int) -> dict[str, object]:
+    if not _is_object(call) or set(call) != {"name", "arguments"}:
+        raise ValueError("모르는 대본 칸이다: tool_calls 는 name 과 arguments 를 가진다")
+    return tool_call(str(call["name"]), str(call["arguments"]), call_id=f"call_{index + 1}")
+
+
+def _as_row(request: Received) -> dict[str, object]:
+    return {
+        "method": request.method,
+        "target": request.target,
+        "headers": [list(header) for header in request.headers],
+        "body": request.body.decode("utf-8", "replace"),
+    }
+
+
+class FakeModelServer:
+    """뜬 가짜 모델 서버 하나. `with`로 쓰거나 `start()`와 `stop()`을 직접 부른다.
+
+    `standalone_models` 를 주면 혼자 뜨는 서버의 동작(목록 요청과 받은 요청 조회를 대본 밖에서
+    답하고, 목록은 그 이름들이다)이다.
+    """
+
+    def __init__(
+        self,
+        *script: Reply | Responder,
+        host: str = "127.0.0.1",
+        port: int = 0,
+        standalone_models: Sequence[str] | None = None,
+    ) -> None:
         self._script = list(script)
+        self._host = host
+        self._bind_port = port
+        self._standalone_models = None if standalone_models is None else list(standalone_models)
         self._requests: list[Received] = []
         self._opened = 0
         self._closed = 0
@@ -228,12 +302,14 @@ class FakeModelServer:
     @property
     def base_url(self) -> str:
         """모델 파일의 `base_url`로 쓰는 주소(경로 `/v1`까지)."""
-        return f"http://127.0.0.1:{self.port}/v1"
+        return f"{self.root_url}/v1"
 
     @property
     def root_url(self) -> str:
         """Anthropic 클라이언트의 주소 칸에 쓰는 뿌리(경로 없음). SDK가 `/v1/...`을 덧붙인다."""
-        return f"http://127.0.0.1:{self.port}"
+        # 모든 주소에서 듣는 서버에는 이 기계의 루프백으로 붙는다.
+        host = "127.0.0.1" if self._host == "0.0.0.0" else self._host
+        return f"http://{host}:{self.port}"
 
     def _connection_opened(self) -> None:
         with self._lock:
@@ -244,8 +320,13 @@ class FakeModelServer:
             self._closed += 1
 
     def _take(self, request: Received) -> Reply:
+        listed = self._standalone_models if request.method == "GET" else None
+        if listed is not None and request.path == RECEIVED_PATH:
+            return Reply.json(200, [_as_row(received) for received in self.requests])
         with self._lock:
             self._requests.append(request)
+            if listed is not None and request.path.endswith("/models"):
+                return models_list_reply(listed)
             entry = self._script.pop(0) if self._script else None
         if entry is None:
             return error_reply(404, f"시험이 정한 응답이 없다: {request.method} {request.target}")
@@ -315,7 +396,7 @@ class FakeModelServer:
             def log_message(self, format: str, *args: object) -> None:
                 """서버의 접근 로그를 stderr에 찍지 않는다."""
 
-        httpd = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        httpd = ThreadingHTTPServer((self._host, self._bind_port), Handler)
         httpd.daemon_threads = True
         # 끌 때 `shutdown()`이 폴링 간격만큼 기다리므로 기본 0.5초보다 짧게 둔다
         threading.Thread(
@@ -341,3 +422,37 @@ class FakeModelServer:
         traceback: TracebackType | None,
     ) -> None:
         self.stop()
+
+
+def main(argv: Sequence[str] | None = None) -> None:
+    """혼자 뜨는 실행 진입점. 끄는 것은 띄운 쪽이 프로세스를 끝내는 것이다."""
+    parser = argparse.ArgumentParser(description="가짜 모델 서버를 혼자 띄운다")
+    parser.add_argument("--host", default="127.0.0.1")
+    parser.add_argument("--port", type=int, default=0)
+    parser.add_argument("--script", type=Path, required=True)
+    options = parser.parse_args(argv)
+    parsed: object = json.loads(options.script.read_text(encoding="utf-8"))
+    if not _is_object(parsed) or set(parsed) != {"models", "replies"}:
+        parser.error('대본 파일은 {"models": [...], "replies": [...]} 꼴이다')
+    models, entries = parsed["models"], parsed["replies"]
+    if not _is_list(models) or not _is_list(entries):
+        parser.error("models 와 replies 는 목록이다")
+    replies = script_replies([entry for entry in entries if _is_object(entry)])
+    if len(replies) != len(entries):
+        parser.error("replies 의 항목은 객체다")
+    server = FakeModelServer(
+        *replies,
+        host=options.host,
+        port=options.port,
+        standalone_models=[str(name) for name in models],
+    )
+    with server:
+        print(f"listening {server.port}", flush=True)
+        try:
+            threading.Event().wait()
+        except KeyboardInterrupt:
+            pass
+
+
+if __name__ == "__main__":
+    main()
