@@ -8,7 +8,7 @@
 
 **Blocked by:** 02 (통합 배포가 담을 문서 검색 서버의 판을 고정한다), 기능 answer-eval의 티켓 04 (배포 묶음에 worker가 든다). 구성 파일에 없는 서비스를 잇는 파일에 적으면 Compose가 거부하므로 `worker`가 먼저 있어야 한다
 
-**Status:** ready-for-agent
+**Status:** in-progress
 
 헌법의 `docs/constitution/tech.md`를 고치므로 이 티켓이 뒤의 하위 명령 티켓을 모두 막는다(`CLAUDE.md` 작업 규약 2). 01과 02는 그 파일에 기대지 않아 앞에 온다.
 

@@ -1,0 +1,548 @@
+"""통합 배포의 관리 명령(`deploy/reference/manage.sh`)의 켜기를 가짜 docker 로 본다.
+
+임시 폴더에 두 묶음의 폴더를 차리고(Agent OS 쪽은 `deploy/standalone/` 의 진짜 파일) 스크립트를
+불러, 쓰인 파일과 가짜 docker 의 기록과 화면의 글과 종료 코드를 본다. 가짜 docker 는 `PATH` 앞에
+놓인 bash 스크립트다. 윈도의 Git Bash 에서도 진짜 `docker.exe` 대신 불렸다(2026-12-31, 티켓 03
+일지의 윈도 확인, 손으로 봤다).
+
+가짜가 돌려주는 답 가운데 진짜 Docker 의 출력을 옮긴 것은 넷이다(2026-12-31, Docker Engine
+29.10.2, Compose 5.8.1, 리눅스에서 손으로 받았다). `docker version --format
+'{{.Server.Version}}'` 와 `docker compose version --short` 의 판 번호 한 줄, 없는 네트워크의
+`network inspect`(표준 출력 `[]`, 오류 글 `Error response from daemon: network … not found`,
+종료 1), 만든 네트워크의 ID 한 줄, 데몬에 닿지 못할 때의 `failed to connect to the docker API …`
+와 종료 1 이다. 나머지(있는 네트워크의 `inspect`, 실패하는 `network create` 와 `compose up`, Compose
+플러그인이 없을 때)는 지은 글이다. 스크립트는 그 글을 읽지 않고 종료 코드만 본다.
+
+못 보는 것: 진짜 Compose 가 `.env` 의 `COMPOSE_FILE` 을 읽어 잇는 파일을 싣는 것, 두 서버가 서로
+닿는 것. 진짜 Docker 로 본 것은 `.scratch/deploy-package/probes/up_real/` 이고, 끝까지는 통합
+배포 시험이 본다. 서버에서 부르는 다른 프로그램(`cp`, `mv`)의 인자에 비밀이 실리는지는 가짜
+docker 가 보지 못해 리뷰가 본다.
+"""
+
+from __future__ import annotations
+
+import os
+import shutil
+import subprocess
+from dataclasses import dataclass
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+REFERENCE = ROOT / "deploy" / "reference"
+STANDALONE = ROOT / "deploy" / "standalone"
+NETWORK = "agent-os-doc-search"
+
+# 시험이 지어낸 비밀 값. 화면의 글과 docker 의 인자 어디에도 나오면 안 된다.
+SECRETS = ("aos-db-secret-1f9c", "widget-db-secret-77ab", "sk-model-key-42", "rag-db-secret-0d3e")
+
+AGENT_OS_ENV = f"""# Agent OS 의 설정. 주석과 빈 줄은 그대로 남아야 한다.
+AGENT_OS_VERSION=0.1.0
+AGENT_OS_NAMESPACE=njh6803
+
+AGENT_OS_DATABASE_PASSWORD={SECRETS[0]}
+WIDGET_ADMIN_DATABASE_PASSWORD={SECRETS[1]}
+ANTHROPIC_API_KEY={SECRETS[2]}
+# COMPOSE_FILE=주석은 맡은 줄이 아니다
+"""
+
+SEARCH_ENV = f"""RAG_ALLOWED_HOSTS=server.example.com,rag-engine
+POSTGRES_PASSWORD={SECRETS[3]}
+"""
+
+# 가짜 docker. 부른 자리(폴더 이름), 셸에 남은 COMPOSE_FILE, 그때 `.env` 의 COMPOSE_FILE 줄,
+# 표준 입력과 인자를 NUL 로 나눠 적는다. 답은 FAKE_* 환경 변수가 정한다.
+FAKE_DOCKER = r"""#!/usr/bin/env bash
+seen=""
+if [[ -f .env ]]; then
+  while IFS= read -r line || [[ -n $line ]]; do
+    [[ $line == COMPOSE_FILE=* ]] && seen=$line
+  done <.env
+fi
+input=""
+IFS= read -r -d '' input || true
+printf '%s\0' "${PWD##*/}" "${COMPOSE_FILE-unset}" "$seen" "$input" "$#" "$@" >>"$FAKE_DOCKER_LOG"
+
+case "$1" in
+  version)
+    if [[ -n ${FAKE_DAEMON_DOWN-} ]]; then
+      echo "failed to connect to the docker API at unix:///var/run/docker.sock" >&2
+      exit 1
+    fi
+    echo "${FAKE_ENGINE_VERSION-29.10.2}"
+    ;;
+  network)
+    case "$2" in
+      inspect)
+        if [[ -n ${FAKE_NETWORK_EXISTS-} ]]; then
+          echo '[{}]'
+        else
+          echo '[]'
+          echo "Error response from daemon: network $3 not found" >&2
+          exit 1
+        fi
+        ;;
+      create)
+        if [[ -n ${FAKE_CREATE_FAILS-} ]]; then
+          echo "Error response from daemon: 지어낸 실패" >&2
+          exit 1
+        fi
+        echo fab8a17c4c117714f1681282bf89cf734b5bbc827ddc37ebcb58ff5d4cb833f3
+        ;;
+      *) echo "가짜 docker 가 모르는 호출: $*" >&2; exit 64 ;;
+    esac
+    ;;
+  compose)
+    case "$2" in
+      version)
+        if [[ -n ${FAKE_NO_COMPOSE-} ]]; then
+          echo "docker: 'compose' is not a docker command." >&2
+          exit 1
+        fi
+        echo "${FAKE_COMPOSE_VERSION-5.8.1}"
+        ;;
+      up)
+        # 진짜 Compose 처럼 Ctrl-C 를 받아 스스로 130 으로 끝난다. 신호는 그룹 전체에 간다.
+        if [[ -n ${FAKE_INTERRUPT-} ]]; then
+          trap '' INT
+          kill -INT 0
+          exit 130
+        fi
+        if [[ " ${FAKE_UP_FAILS-} " == *" ${PWD##*/} "* ]]; then
+          echo "지어낸 up 실패" >&2
+          exit 1
+        fi
+        ;;
+      *) echo "가짜 docker 가 모르는 호출: $*" >&2; exit 64 ;;
+    esac
+    ;;
+  *) echo "가짜 docker 가 모르는 호출: $*" >&2; exit 64 ;;
+esac
+"""
+
+
+@dataclass(frozen=True)
+class Call:
+    """가짜 docker 가 받은 호출 하나."""
+
+    folder: str
+    exported_compose_file: str
+    env_line: str
+    stdin: str
+    args: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class Done:
+    code: int
+    out: str
+    err: str
+    calls: tuple[Call, ...]
+
+    @property
+    def ups(self) -> list[Call]:
+        return [call for call in self.calls if call.args[:2] == ("compose", "up")]
+
+
+def _bash() -> str:
+    """윈도에서는 Git 의 bash 를, 리눅스에서는 PATH 의 bash 를 쓴다."""
+    for candidate in (r"C:\Program Files\Git\bin\bash.exe", shutil.which("bash")):
+        if candidate and Path(candidate).exists():
+            return candidate
+    raise AssertionError("bash 를 찾지 못했다")
+
+
+def _write(path: Path, text: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8", newline="\n")
+
+
+@dataclass(frozen=True)
+class Bundle:
+    """임시 폴더에 차린 통합 배포의 묶음."""
+
+    root: Path
+
+    @property
+    def agent_os_env(self) -> Path:
+        return self.root / "agent-os" / ".env"
+
+    @property
+    def search_env(self) -> Path:
+        return self.root / "rag-engine" / ".env"
+
+    def run(
+        self, *args: str, cwd: Path | None = None, new_group: bool = False, **fake: str
+    ) -> Done:
+        """`manage.sh` 를 다른 폴더에서 상대 경로로 부른다. `fake` 는 가짜 docker 의 답을 정한다."""
+        workdir = cwd if cwd is not None else self.root.parent / "elsewhere"
+        workdir.mkdir(exist_ok=True)
+        script = os.path.relpath(self.root / "manage.sh", workdir).replace(os.sep, "/")
+        bin_dir = self.root.parent / "fake-bin"
+        log = self.root.parent / "docker-calls"
+        log.unlink(missing_ok=True)
+        env = dict(os.environ)
+        env["PATH"] = str(bin_dir) + os.pathsep + env["PATH"]
+        env["FAKE_DOCKER_LOG"] = log.as_posix()
+        env.update(fake)
+        process = subprocess.run(
+            [_bash(), script, *args],
+            cwd=workdir,
+            env=env,
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            timeout=120,
+            check=False,
+            start_new_session=new_group,
+        )
+        return Done(process.returncode, process.stdout, process.stderr, _read_calls(log))
+
+
+def _read_calls(log: Path) -> tuple[Call, ...]:
+    if not log.exists():
+        return ()
+    fields = log.read_text(encoding="utf-8").split("\0")[:-1]
+    calls: list[Call] = []
+    while fields:
+        folder, exported, env_line, stdin, count = fields[:5]
+        end = 5 + int(count)
+        calls.append(Call(folder, exported, env_line, stdin, tuple(fields[5:end])))
+        fields = fields[end:]
+    return tuple(calls)
+
+
+@pytest.fixture
+def bundle(tmp_path: Path) -> Bundle:
+    # 폴더 이름의 빈칸과 한글은 스크립트의 따옴표 빠짐을 드러낸다.
+    root = tmp_path / "통합 배포 묶음"
+    shutil.copytree(STANDALONE, root / "agent-os")
+    shutil.copytree(REFERENCE / "join", root / "join")
+    shutil.copy(REFERENCE / "manage.sh", root / "manage.sh")
+    _write(root / "agent-os" / ".env", AGENT_OS_ENV)
+    _write(root / "rag-engine" / "compose.yaml", "name: rag-engine\n")
+    _write(root / "rag-engine" / ".env", SEARCH_ENV)
+    fake = tmp_path / "fake-bin" / "docker"
+    _write(fake, FAKE_DOCKER)
+    fake.chmod(0o755)
+    return Bundle(root)
+
+
+def _compose_file_lines(env: Path) -> list[str]:
+    return [
+        line
+        for line in env.read_text(encoding="utf-8").splitlines()
+        if line.startswith("COMPOSE_FILE=")
+    ]
+
+
+# --- 부르는 법 ------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("args", [(), ("help",)])
+def test_하위_명령이_없거나_help_면_쓰임새를_찍고_docker_를_부르지_않는다(
+    bundle: Bundle, args: tuple[str, ...]
+) -> None:
+    done = bundle.run(*args)
+
+    assert done.code == 0, done.err
+    assert "bash manage.sh <하위 명령>" in done.out
+    assert "up" in done.out
+    assert done.calls == ()
+
+
+def test_쓰임새에는_지금_되는_하위_명령만_있다(bundle: Bundle) -> None:
+    listed = {
+        line.split()[0] for line in bundle.run("help").out.splitlines() if line.startswith("  ")
+    }
+
+    assert listed == {"up", "help"}
+
+
+@pytest.mark.parametrize("args", [("start",), ("up", "지금"), ("help", "up")])
+def test_모르는_하위_명령과_남는_인자는_2_로_끝난다(bundle: Bundle, args: tuple[str, ...]) -> None:
+    done = bundle.run(*args)
+
+    assert done.code == 2
+    assert "bash manage.sh help" in done.err
+    assert done.calls == ()
+
+
+# --- 켜기의 차례 ----------------------------------------------------------------------------
+
+
+def test_켜기는_네트워크를_만든_뒤_문서_검색_서버와_Agent_OS_를_차례로_띄운다(
+    bundle: Bundle,
+) -> None:
+    done = bundle.run("up")
+
+    assert done.code == 0, done.out + done.err
+    create = ("network", "create", "--ipv6=false", NETWORK)
+    commands = [call.args for call in done.calls]
+    assert commands.count(create) == 1, "잇는 네트워크를 만드는 호출이 하나가 아니다"
+    assert [(call.folder, call.args) for call in done.ups] == [
+        ("rag-engine", ("compose", "up", "-d", "--wait", "--wait-timeout", "1800")),
+        ("agent-os", ("compose", "up", "-d", "--wait", "--wait-timeout", "600")),
+    ]
+    assert commands.index(create) < commands.index(done.ups[0].args)
+
+
+def test_네트워크가_있으면_다시_만들지_않는다(bundle: Bundle) -> None:
+    done = bundle.run("up", FAKE_NETWORK_EXISTS="1")
+
+    assert done.code == 0, done.out + done.err
+    assert ("network", "inspect", NETWORK) in [call.args for call in done.calls]
+    assert not [call for call in done.calls if call.args[:2] == ("network", "create")]
+
+
+def test_띄우는_때에는_두_폴더의_COMPOSE_FILE_줄이_이미_맞춰져_있다(bundle: Bundle) -> None:
+    done = bundle.run("up")
+
+    assert [call.env_line for call in done.ups] == [
+        "COMPOSE_FILE=compose.yaml:../join/rag-engine.yaml",
+        "COMPOSE_FILE=compose.yaml:../join/agent-os.yaml",
+    ]
+
+
+def test_override_파일이_있는_폴더만_그_파일을_함께_적는다(bundle: Bundle) -> None:
+    _write(bundle.root / "agent-os" / "compose.override.yaml", "services: {}\n")
+
+    done = bundle.run("up")
+
+    assert done.code == 0, done.out + done.err
+    assert _compose_file_lines(bundle.agent_os_env) == [
+        "COMPOSE_FILE=compose.yaml:compose.override.yaml:../join/agent-os.yaml"
+    ]
+    assert _compose_file_lines(bundle.search_env) == [
+        "COMPOSE_FILE=compose.yaml:../join/rag-engine.yaml"
+    ]
+
+
+def test_override_파일을_지운_뒤의_켜기는_옛_줄을_고친다(bundle: Bundle) -> None:
+    override = bundle.root / "rag-engine" / "compose.override.yaml"
+    _write(override, "services: {}\n")
+    bundle.run("up")
+    override.unlink()
+
+    bundle.run("up")
+
+    assert _compose_file_lines(bundle.search_env) == [
+        "COMPOSE_FILE=compose.yaml:../join/rag-engine.yaml"
+    ]
+
+
+def test_셸에_내보낸_COMPOSE_FILE_은_Compose_에_넘기지_않는다(bundle: Bundle) -> None:
+    done = bundle.run("up", COMPOSE_FILE="다른-파일.yaml")
+
+    assert [call.exported_compose_file for call in done.ups] == ["unset", "unset"]
+
+
+@pytest.mark.parametrize("relative", ["elsewhere", "통합 배포 묶음", "통합 배포 묶음/agent-os"])
+def test_어느_폴더에서_불러도_자기_옆의_두_폴더를_띄운다(bundle: Bundle, relative: str) -> None:
+    done = bundle.run("up", cwd=bundle.root.parent / relative)
+
+    assert done.code == 0, done.out + done.err
+    assert [call.folder for call in done.ups] == ["rag-engine", "agent-os"]
+
+
+# --- .env 를 고치는 법 ----------------------------------------------------------------------
+
+
+def test_env_는_맡은_줄만_바꾸고_다른_줄과_주석을_그대로_둔다(bundle: Bundle) -> None:
+    bundle.run("up")
+
+    assert bundle.agent_os_env.read_bytes() == (
+        AGENT_OS_ENV + "COMPOSE_FILE=compose.yaml:../join/agent-os.yaml\n"
+    ).encode("utf-8")
+
+
+def test_이미_있는_COMPOSE_FILE_줄은_제자리에서_하나로_바뀐다(bundle: Bundle) -> None:
+    _write(
+        bundle.search_env,
+        "A=1\nCOMPOSE_FILE=compose.yaml\nB=2\nexport COMPOSE_FILE = old.yaml\nC=3",
+    )
+
+    bundle.run("up")
+
+    assert bundle.search_env.read_text(encoding="utf-8") == (
+        "A=1\nCOMPOSE_FILE=compose.yaml:../join/rag-engine.yaml\nB=2\nC=3\n"
+    )
+
+
+def test_줄이_이미_맞으면_env_를_다시_쓰지_않는다(bundle: Bundle) -> None:
+    bundle.run("up")
+    before = bundle.agent_os_env.stat()
+
+    bundle.run("up")
+
+    after = bundle.agent_os_env.stat()
+    assert (after.st_ino, after.st_mtime_ns) == (before.st_ino, before.st_mtime_ns)
+
+
+def test_env_를_바꿔_끼운_뒤에도_권한이_같고_새_파일이_남지_않는다(bundle: Bundle) -> None:
+    bundle.agent_os_env.chmod(0o640)
+    mode = bundle.agent_os_env.stat().st_mode
+
+    done = bundle.run("up")
+
+    assert done.code == 0, done.out + done.err
+    assert bundle.agent_os_env.stat().st_mode == mode
+    assert sorted(path.name for path in bundle.agent_os_env.parent.glob(".env*")) == [
+        ".env",
+        ".env.example",
+    ]
+
+
+def test_비밀_값은_화면과_docker_의_인자에_싣지_않는다(bundle: Bundle) -> None:
+    done = bundle.run("up", FAKE_UP_FAILS="rag-engine agent-os")
+
+    seen = done.out + done.err + "\n".join(" ".join(call.args) for call in done.calls)
+    assert done.ups
+    for secret in SECRETS:
+        assert secret not in seen
+
+
+# --- 실패 -----------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("missing", ["agent-os", "rag-engine"])
+def test_env_가_없으면_setup_을_알리고_아무것도_하지_않는다(bundle: Bundle, missing: str) -> None:
+    (bundle.root / missing / ".env").unlink()
+
+    done = bundle.run("up")
+
+    assert done.code == 1
+    assert f"{missing}/.env" in done.err
+    assert "bash manage.sh setup" in done.err
+    assert not [call for call in done.calls if call.args[0] == "network"]
+    assert done.ups == []
+    assert not (bundle.root / missing / ".env").exists()
+
+
+@pytest.mark.parametrize(
+    ("failing", "row"), [("rag-engine", "문서 검색 서버"), ("agent-os", "Agent OS")]
+)
+def test_한쪽이_실패해도_다른_쪽을_띄우고_표와_1_로_끝난다(
+    bundle: Bundle, failing: str, row: str
+) -> None:
+    done = bundle.run("up", FAKE_UP_FAILS=failing)
+
+    assert done.code == 1
+    assert [call.folder for call in done.ups] == ["rag-engine", "agent-os"]
+    table = done.out.split("== 결과 ==")[1].splitlines()
+    rows = {line.split("(")[0].strip(): line for line in table if "(" in line}
+    assert "실패" in rows[row]
+    assert [name for name, line in rows.items() if "실패" in line] == [row]
+    assert len(rows) == 2
+    assert f"{failing}/README.md" in done.err
+    assert "bash manage.sh up" in done.err
+    # 폴더 경로에 빈칸이 있어도 붙여 넣을 수 있게 따옴표로 감싼다.
+    assert f'{failing}" && docker compose logs' in done.err
+
+
+def test_둘_다_되면_표의_두_줄이_떴다고_적는다(bundle: Bundle) -> None:
+    done = bundle.run("up")
+
+    table = done.out.split("== 결과 ==")[1]
+    assert table.count("떴습니다") == 2
+    assert "실패" not in table
+
+
+def test_한쪽의_env_를_고치지_못하면_그쪽은_띄우지_않고_다른_쪽을_띄운다(
+    bundle: Bundle,
+) -> None:
+    # 새 파일을 쓸 자리에 폴더가 있으면 사본을 만들지 못한다. 권한으로 막는 길은 root 에게
+    # 통하지 않는다.
+    (bundle.root / "rag-engine" / ".env.manage-new").mkdir()
+    (bundle.root / "rag-engine" / ".env.manage-new" / ".env").mkdir()
+
+    done = bundle.run("up")
+
+    assert done.code == 1
+    assert [call.folder for call in done.ups] == ["agent-os"]
+    assert bundle.search_env.read_text(encoding="utf-8") == SEARCH_ENV
+    assert "rag-engine/.env 의 COMPOSE_FILE 줄을 고치지 못했습니다" in done.err
+    # 띄우지 않은 쪽에는 볼 로그가 없다.
+    assert "docker compose logs" not in done.err
+
+
+def test_네트워크를_만들지_못하면_띄우지_않는다(bundle: Bundle) -> None:
+    done = bundle.run("up", FAKE_CREATE_FAILS="1")
+
+    assert done.code == 1
+    assert done.ups == []
+    assert NETWORK in done.err
+
+
+# 링크를 만드는 권한과 프로세스 그룹의 신호가 윈도의 Git Bash 에서는 달라 리눅스에서만 둔다.
+if os.name == "posix":
+
+    def test_env_가_링크면_가리키는_파일을_고치고_링크는_남긴다(bundle: Bundle) -> None:
+        kept = bundle.root.parent / "kept-elsewhere.env"
+        bundle.search_env.rename(kept)
+        bundle.search_env.symlink_to(kept)
+
+        done = bundle.run("up")
+
+        assert done.code == 0, done.out + done.err
+        assert bundle.search_env.is_symlink(), "링크가 보통 파일이 됐다"
+        assert _compose_file_lines(kept) == ["COMPOSE_FILE=compose.yaml:../join/rag-engine.yaml"]
+
+    def test_띄우는_도중_Ctrl_C_면_다른_쪽을_이어_띄우지_않는다(bundle: Bundle) -> None:
+        done = bundle.run("up", new_group=True, FAKE_INTERRUPT="1")
+
+        assert done.code == 130, done.out + done.err
+        assert [call.folder for call in done.ups] == ["rag-engine"]
+
+
+# --- Docker 의 판 ---------------------------------------------------------------------------
+
+
+def _assert_refused(bundle: Bundle, done: Done) -> None:
+    """아무것도 하지 않은 채 1 로 끝났다."""
+    assert done.code == 1, done.out
+    assert not [call for call in done.calls if call.args[0] == "network"]
+    assert done.ups == []
+    assert bundle.agent_os_env.read_text(encoding="utf-8") == AGENT_OS_ENV
+    assert bundle.search_env.read_text(encoding="utf-8") == SEARCH_ENV
+
+
+@pytest.mark.parametrize("version", ["28.3.2", "28.2.9", "27.5.1", "9.9.9"])
+def test_낮은_Docker_Engine_이면_아무것도_하지_않는다(bundle: Bundle, version: str) -> None:
+    done = bundle.run("up", FAKE_ENGINE_VERSION=version)
+
+    _assert_refused(bundle, done)
+    assert f"Docker Engine {version}" in done.err
+    assert "28.3.3" in done.err
+
+
+@pytest.mark.parametrize("version", ["2.20.1", "2.3.3", "v2.19.9", "1.29.2"])
+def test_낮은_Compose_이면_아무것도_하지_않는다(bundle: Bundle, version: str) -> None:
+    done = bundle.run("up", FAKE_COMPOSE_VERSION=version)
+
+    _assert_refused(bundle, done)
+    assert f"Compose {version}" in done.err
+    assert "2.20.2" in done.err
+
+
+@pytest.mark.parametrize(
+    ("engine", "compose"),
+    [("28.3.3", "2.20.2"), ("28.10.0", "v2.20.2"), ("29.0.0-rc.1", "2.20.2-desktop.1")],
+)
+def test_최소_판과_그보다_높은_판은_띄운다(bundle: Bundle, engine: str, compose: str) -> None:
+    done = bundle.run("up", FAKE_ENGINE_VERSION=engine, FAKE_COMPOSE_VERSION=compose)
+
+    assert done.code == 0, done.err
+
+
+@pytest.mark.parametrize(("daemon_down", "no_compose"), [("1", ""), ("", "1")])
+def test_Docker_나_Compose_에_닿지_못하면_아무것도_하지_않는다(
+    bundle: Bundle, daemon_down: str, no_compose: str
+) -> None:
+    done = bundle.run("up", FAKE_DAEMON_DOWN=daemon_down, FAKE_NO_COMPOSE=no_compose)
+
+    _assert_refused(bundle, done)
+    cause = "Docker 에 닿지 못했습니다" if daemon_down else "Compose 플러그인에 닿지 못했습니다"
+    assert cause in done.err
