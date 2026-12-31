@@ -1,0 +1,13 @@
+# agent-os/compose.yaml 위에 얹는 파일이다. agent-os 폴더의 .env 가 COMPOSE_FILE 에 적어 싣는다.
+# serve 와 worker 만 잇는 네트워크에도 붙인다. default 를 빼면 자기 데이터베이스를 잃는다.
+services:
+  serve:
+    networks: [default, doc-search]
+  worker:
+    networks: [default, doc-search]
+
+networks:
+  doc-search:
+    # 관리 명령(manage.sh)이 만들어 두는 네트워크다.
+    name: agent-os-doc-search
+    external: true
