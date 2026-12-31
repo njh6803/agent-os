@@ -6,6 +6,7 @@
 |---|---|---|---|---|
 | `image_licenses.py` | 낸 이미지 여섯의 파일 시스템을 꺼내(`docker export`), 파이썬 패키지와 node 패키지마다 라이선스 글로 보이는 파일이 그 패키지 폴더에 있는지 센다. 없는 패키지는 이름과 그 패키지가 스스로 적은 라이선스 이름을 찍는다. 데비안 패키지의 `copyright` 파일 수도 센다. 티켓 03부터 채운 자리(`/usr/share/licenses/agent-os/LICENSE`와 `third-party/<패키지 이름>/`)도 세고, 이미지에 없는 패키지의 폴더는 "남는 폴더"로 적는다. `--local`은 받지 않고 로컬 이미지를 잰다 | 명세 "이미지에 든 오픈소스의 라이선스 글", 티켓 03, 출시 티켓의 차례 4 | Docker, Docker Hub에 닿는 네트워크(`--local`이면 그 이름공간의 로컬 이미지), 이미지 여섯을 받고 하나씩 꺼낼 디스크(`docker image ls`가 적은 크기는 281MB에서 1.08GB까지였다. 손으로 봤다), 저장소 밖의 빈 폴더(`--work`) | 2026-12-29. Agent OS `0.1.0-rc.10`의 이미지 여섯(digest는 아래), Docker Engine 29.10.2, 이 저장소 `b0c03fc5`. 채운 자리는 2026-12-30에 로컬 빌드로 봤다(아래 "티켓 03의 결과") |
 | `ai_notice_mutations.toml` | 티켓 04의 시험 가운데 빨강을 본 적 없는 것을 겨누는 변이 다섯을 담은 표. 배포 안내의 짧은 줄과 전문을 한 글자 고친 것, 담기를 켤 때 짧은 줄도 채운 것, 등록한 사이트를 열 때 빈 짧은 줄을 채운 것, 고치는 화면에 등록용 도움말을 띄운 것이다 | 티켓 04 | `PYTHONUTF8=1 uv run python tools/mutate.py .scratch/pilot-release/probes/ai_notice_mutations.toml`. `web/` 의존성을 깐 체크아웃이면 되고 네트워크를 타지 않는다 | 2026-12-30, 이 저장소 `92c4389`에서 변이 다섯 모두 기대대로 빨강(표지 포함) |
+| `llm_local_gpu_mutations.toml` | 티켓 01이 `tools/llm_local.py`와 `tools/llm_local_server/main.tf`에 더한 동작(GPU 고정, 켜 두는 시간, SIGTERM, 서버 옵션의 셸 따옴표, GPU를 혼자 쓰는 서버의 옵션)을 하나씩 깨는 변이 열하나 | 티켓 01 | `PYTHONUTF8=1 uv run python tools/mutate.py .scratch/pilot-release/probes/llm_local_gpu_mutations.toml`. 실제로 빌리지 않고 네트워크를 타지 않는다. `bash`가 있어야 한다 | 2026-12-31, 이 저장소 `a1e17611` 위의 커밋 전 작업 트리에서 변이 열하나 모두 기대대로 빨강(표지 포함) |
 
 ## image_licenses.py의 결과
 

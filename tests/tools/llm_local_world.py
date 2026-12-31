@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import shlex
+import signal
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
@@ -60,6 +61,11 @@ class World:
         self.interrupt_on_apply = False  # apply가 상태 파일을 쓰기 전에 Ctrl-C로 끊긴다
         self.apply_times_out = False
         self.child_echoes_key = False
+        self.wall = 1_800_000_000.0  # 벽시계(1970년부터 센 초). `now`는 단조 시계다
+        self.child_timeouts: list[float | None] = []  # 시험 자식에게 준 시간 제한
+        self.terminate_in_child = False  # 시험 자식이 도는 동안 SIGTERM이 온다
+        self.terminate_in_destroy = False  # destroy가 도는 동안 SIGTERM이 온다
+        monkeypatch.setattr(llm_local, "wall_clock", lambda: self.wall)
         monkeypatch.setattr(llm_local, "execute", self.execute)
         monkeypatch.setattr(llm_local, "fetch_models", self.fetch_models)
         monkeypatch.setattr(llm_local, "state_root", lambda: self.root)
@@ -114,6 +120,7 @@ class World:
             return self.terraform(argv, env)
         if "--collect-only" in argv:  # 시험 자식이 아니다. 서버를 빌리기 전의 확인이다
             return self.collect_result
+        self.child_timeouts.append(timeout)
         return self.run_child(argv, env)
 
     def terraform(self, argv: tuple[str, ...], env: Mapping[str, str]) -> Outcome:
@@ -144,6 +151,8 @@ class World:
             self.write_state(state, key, resources=True)
             return Outcome(0, "Apply complete! " + echo, echo)
         if sub == "destroy":
+            if self.terminate_in_destroy:
+                signal.raise_signal(signal.SIGTERM)
             ok = self.destroy_results.pop(0) if self.destroy_results else True
             if not ok:
                 return Outcome(1, echo, "Error: destroy failed " + echo)
@@ -188,6 +197,8 @@ class World:
     def run_child(self, argv: tuple[str, ...], env: Mapping[str, str]) -> Outcome:
         self.child_ran = True
         self.child_envs.append(dict(env))
+        if self.terminate_in_child:
+            signal.raise_signal(signal.SIGTERM)
         if self.child_raises:
             raise KeyboardInterrupt
         if self.child_error is not None:

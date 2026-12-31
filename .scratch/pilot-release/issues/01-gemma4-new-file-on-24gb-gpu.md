@@ -8,7 +8,7 @@
 
 **Blocked by:** None (can start immediately). GPU를 빌리는 키가 사용자의 PC에만 있어 PC의 세션이 한다
 
-**Status:** ready-for-agent
+**Status:** in-progress
 
 ### 도구의 옵션
 
