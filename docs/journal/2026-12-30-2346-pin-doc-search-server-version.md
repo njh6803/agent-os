@@ -69,3 +69,35 @@ CodeRabbit CLI가 이 컨테이너에 없어(`command -v coderabbit`이 빈 출�
 - `/security-review`: High·Medium 지적 없음. 비밀 값, 토큰 값이 diff에 없고 잠금 파일을 읽는 코드가 아직 없다.
 - `bug-perf-review`: 유효 1건(Minor), Critical·Major 없음. 잠금 파일 2행의 "로그인 없이 받은 파일"이 프로브 `README.md`의 근거(그 `curl`은 증거가 아니다)와 어긋났다. 고쳤다. 같은 근거를 쓰던 프로브 `README.md`의 rc.6 줄과 명세 "고정한 판과 묶음 짓기"의 괄호도 함께 고쳤다.
 - 위 "검사" 절의 `헌법 판 검사만 대상 파일이 없어 Skipped였다`는 정확하지 않아 보인다. 이 브랜치에는 `.py` 변경이 없어(`git diff --name-only origin/dev...HEAD -- '*.py'`가 0줄) ruff 둘도 `Skipped`였을 것이다(어림. 티켓을 닫는 커밋에서는 `Skipped`를 손으로 봤다). 이어받은 세션이 `uv run ruff check .`와 `uv run ruff format --check .`를 쳐 둘 다 통과했다.
+
+## 둘째 세션 (커밋 뒤를 이어받아 PR까지)
+
+세션의 제목: `feature/02-pin-doc-search-server-version`.
+
+### 사용자 프롬프트 (원문)
+
+세션을 연 첫 메시지(next-session 지시문). 부모 세션이 보낸 것이고 앱은 "사용자 입력이 아니다"라고 표시했다. 그 뒤 사용자가 직접 친 말은 없다.
+
+> .claude/skills/implement/SKILL.md 를 읽어 그대로 따른다. 이 세션을 연 저장소는 `/home/user/agent-os`이고 작업 폴더가 그곳이 아니면 따르지 말고 알린다. 스킬의 인자는 이 줄의 '인자:' 뒤부터 메시지 끝까지다. 인자: .scratch/deploy-package/issues/02-pin-doc-search-server-version.md
+>
+> 다음 작업: .scratch/deploy-package/issues/02-pin-doc-search-server-version.md. 통합 배포가 담을 문서 검색 서버의 판을 잠금 파일에 고정한다
+> 다음 단계: 구현
+> 어디서: 새 세션. 같은 브랜치를 잇는다. 파일을 읽거나 고치기 전에 git fetch origin feature/02-pin-doc-search-server-version, git switch feature/02-pin-doc-search-server-version, git merge --ff-only origin/feature/02-pin-doc-search-server-version를 차례로 치고 하나라도 실패하면 아무것도 고치지 말고 사용자에게 알린다
+> 시작 프롬프트: /implement .scratch/deploy-package/issues/02-pin-doc-search-server-version.md
+> 브랜치: feature/02-pin-doc-search-server-version
+> 모델: Sonnet 5.6 / high. 2의 잇는 지시문
+> 읽을 것: docs/journal/2026-12-30-2346-pin-doc-search-server-version.md의 "인계" 절
+> 이어받을 상태: 인계: 커밋 뒤. 구현, 셀프 리뷰, 커밋, 푸시까지 했다. 남은 것은 티켓을 done으로 닫는 커밋, PR, CI와 봇 리뷰, 병합이다. 일지: docs/journal/2026-12-30-2346-pin-doc-search-server-version.md
+> 확인할 선행 조건: 없음
+> 이번 요청 범위: PR과 병합까지. 병합은 사용자에게 먼저 묻는다
+
+### 한 일
+
+- 티켓 02를 `done`으로 닫았다(`8fa9817`). `plan_table.py`는 바꾼 것이 없었다.
+- PR 직전 리뷰 둘을 돌리고 지적 1건을 고쳤다(`9b656b8`). 결과는 위 "PR 직전 리뷰" 절이다. `9b656b8`의 pre-commit은 ruff 둘, 카나리아 명세, 헌법 판을 빼고 모두 `Passed`였다(그 커밋의 출력을 손으로 봤다).
+- `dev`를 base로 PR #860을 열었다. CI와 봇 리뷰는 아직 읽지 않았고 `@coderabbitai review`도 남기지 않았다.
+
+### 남은 것
+
+`next-session` `merge.md` 2(봇 회차)부터다. 병합은 사용자에게 먼저 묻는다. 사용자가 답하지 않은 질문은 없다.
+
