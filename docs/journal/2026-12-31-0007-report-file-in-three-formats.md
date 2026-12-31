@@ -120,6 +120,13 @@
 - CodeRabbit: 두 번 요청했고(01:18:04Z, 01:36:31Z) 둘 다 OSS 리뷰 한도였다(다음 리뷰까지 2분, 50분이라고 안내했다). 이 PR의 CodeRabbit 리뷰는 없다. 병합은 기다리지 않고, 보안·버그 축은 위의 PR 직전 리뷰 둘이 대신한다
 - 첫 세션의 "검사" 절은 `http_rule_llm_widget`의 기대 구절도 `http.md`에 없다고 손 대조로 적었는데, `uv run python tools/canary.py --preflight`로 보니 그 명세는 통과했다. `http_rule_backup_schedule_router`와 `http_rule_manage_backups` 둘은 실패였다
 
+### 인계 (커밋 뒤)
+
+- `962bceb`(이 절을 뺀 일지와 대기열) 커밋 뒤에 `hook_handoff` 계기(컨텍스트 275,250 토큰, 문턱 200,000)가 와서 남은 단계를 새 세션에 넘긴다
+- **병합은 사용자에게 먼저 묻는다**
+- 사용자가 직접 친 말과 답하지 않은 질문은 없다. 이 세션은 사용자의 PC에 붙지 않았다. 이 세션의 제목은 `feature/14-report-file-in-three-formats`였다
+- 처음 지시를 낸 세션 `session_01HXNnb4JxVWNTa2QYcPeaBz`와 부모에게는 아직 알리지 않았다
+
 ## 회고
 
 후보 다섯: 승인 1, 기각 4, 넘김 0.
