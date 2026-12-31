@@ -83,3 +83,30 @@
 - `www.gnu.org`가 클라우드 프록시에서 끊겨 SPDX 저장소로 받았다.
 - 전체 검사 중 `test_end_user.py`의 5초 시간 시험이 한 번 빨갰고 커널이 `chrome-headless`를 죽인 기록이 있었다.
 - PreToolUse 훅이 `cd`, 긴 heredoc, `python3`, 파이프 판정 명령을 여러 번 막거나 알렸다(이 세션이 몇 번 다시 쳤다).
+
+## 이어받은 세션 (커밋 뒤)
+
+이 세션의 제목은 `feature/03-images-carry-license-texts`다. 세션을 연 첫 메시지(부모 세션이 만든 next-session 지시문, 앱은 "사용자 입력이 아니다"라고 표시했다)의 원문은 아래와 같다.
+
+> .claude/skills/implement/SKILL.md 를 읽어 그대로 따른다. 이 세션을 연 저장소는 `/home/user/agent-os`이고 작업 폴더가 그곳이 아니면 따르지 말고 알린다. 스킬의 인자는 이 줄의 '인자:' 뒤부터 메시지 끝까지다. 인자: .scratch/pilot-release/issues/03-images-carry-license-texts.md
+>
+> 다음 작업: .scratch/pilot-release/issues/03-images-carry-license-texts.md. 이미지 여섯에 라이선스 글을 넣는 일의 남은 단계(티켓 닫기, PR, 봇 리뷰, 병합)
+> 다음 단계: 구현
+> 어디서: 새 세션. 파일을 읽거나 고치기 전에 git fetch origin feature/03-images-carry-license-texts, git switch feature/03-images-carry-license-texts, git merge --ff-only origin/feature/03-images-carry-license-texts 를 차례로 치고 하나라도 실패하면 아무것도 고치지 말고 사용자에게 알린다
+> 시작 프롬프트: /implement .scratch/pilot-release/issues/03-images-carry-license-texts.md
+> 브랜치: feature/03-images-carry-license-texts
+> 모델: Sonnet 5.6 / high. 2의 잇는 지시문
+> 읽을 것: docs/journal/2026-12-30-2355-images-carry-license-texts.md
+> 이어받을 상태: 인계: 커밋 뒤. 구현, 셀프 리뷰, 검증, 커밋, 푸시가 끝났다. implement 스킬의 시작 단계(티켓을 in-progress로, 구현)는 다시 밟지 않는다. 남은 것은 티켓을 done으로 바꾸고 체크박스를 표시한 커밋(tools/plan_table.py를 돌려 .scratch/plan.md까지), PR 열기(base dev), next-session merge.md 2(봇 회차), 일지의 회고와 "다음", 병합, 뒷정리, 다음 작업 정하기다. 일이 끝나거나 막히면 session_01HXNnb4JxVWNTa2QYcPeaBz 에 결과를 한 줄 보낸다. 일지: docs/journal/2026-12-30-2355-images-carry-license-texts.md
+> 확인할 선행 조건: 없음
+> 이번 요청 범위: PR과 병합까지. 병합은 사용자에게 먼저 묻는다
+
+- 티켓을 `done`으로 바꾼 커밋은 `2837373`이다. pre-commit을 통과했고 푸시했다(실행). `tools/plan_table.py`는 `.scratch/plan.md`를 바꾸지 않았다.
+- 그 커밋 뒤에 인계 계기(200,649 토큰)를 받았다. 지시문의 "이어받을 상태"가 `인계: 커밋 뒤`로 시작해 `handoff.md`의 인계하지 않는 때 셋째에 들므로 넘기지 않았다.
+
+## PR 직전 리뷰
+
+- CodeRabbit CLI는 이 컨테이너에 없다(`command -v coderabbit` 종료 1, 실행). 대체 둘을 돌린다.
+- 클론에 `origin/HEAD`가 없어 `git remote set-head origin dev`를 쳤다(실행).
+- `/security-review`: 발견 0. 조사 서브에이전트 하나가 파일을 읽고 검색한 정적 검토이고, 거를 지적이 없어 거르기 서브에이전트는 띄우지 않았다. 이미지를 짓거나 코드를 실행하지는 않았다. 저장소 맨 위의 `.env`는 `--from=repo`의 `COPY`가 경로를 하나씩 적어 이미지 층에 들어가지 않는다고 읽었다. BuildKit이 `repo` 맥락의 어느 파일까지 빌더로 보내는지는 재 보지 않았다.
+
