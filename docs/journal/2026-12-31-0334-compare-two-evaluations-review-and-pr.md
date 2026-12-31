@@ -54,3 +54,5 @@ HIGH·MEDIUM 지적 없음. 취약점을 찾는 하위 작업 하나가 코드�
 
 - `ANTHROPIC_API_KEY="$AGENT_OS_ANTHROPIC_KEY" uv run pytest -m llm -rs`(리뷰 지적을 고친 작업 트리): 25 passed. `LLM 토큰 합계 281,203(입력 275,119, 출력 6,084)`(실행 출력에서 옮겼다). 트레이스를 남기지 않은 LLM 테스트 2개는 세지 못했다
 - 첫 커밋 시도는 pre-commit의 pyright가 빨갰다: 더한 단언이 읽는 `accuracy`가 시험의 `_Row` 타입에 없었다(출력에서 봤다). 타입에 칸을 더했다. 같은 시도의 pytest와 web-verify는 Passed였다
+- 리뷰 수정의 커밋 `a35ec2c0`이 pre-commit을 지났다(커밋이 만들어졌다)
+- 변이 표 전체 실행(그 커밋을 만들고 `origin/dev` 7c883968을 합친 뒤): `comparison_mutations.toml` 13개, `report_mutations.toml` 9개가 모두 기대대로 빨강(`tools/mutate.py`의 출력에서 봤다)
