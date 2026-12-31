@@ -8,6 +8,7 @@
 | `proxy_cookie_log/`(`probe.py`) | 양쪽 프록시의 기록(접속 기록과 오류 기록)에 `Cookie` 머리의 값과 쿼리 문자열이 남는지. 진짜 설정 폴더와 구성 파일이 고정한 nginx 이미지로 띄워 리스너마다 다른 표지를 실은 요청을 보낸다. 접속 기록의 형식만 요청 줄과 쿠키를 찍게 바꾼 대조(리스너마다 두 표지가 다 잡혀야 한다) | 명세 "로그인 쿠키와 프록시의 기록" | Docker, 문서 검색 서버 저장소의 `deploy/standalone` 폴더, 이 저장소의 프록시 설정을 꺼낼 커밋(`--agent-os-rev`. 잰 판과 같게 보려면 `edd2de47255df3bfcafb7160d589ecf6ac5ab1c2`) | 2026-12-28. Docker Engine 29.10.2, agent-os `edd2de47`, 문서 검색 서버 dev `fde2deb`, nginx `sha256:583b7f2f…c311`(양쪽이 같은 digest) |
 | `canary/`(`deploy_reference_rule.toml`) | 규칙 `.claude/rules/deploy-reference.md`가 `deploy/reference/`의 파일을 Read로 열 때 실리고 밖의 파일에서는 실리지 않는지 | 티켓 02 | `claude`, `tools/canary.py`(명세 머리의 "돌리는 법") | 2026-12-30, claude 2.1.358 |
 | `joint_runner/`(`probe.py`) | 두 묶음이 GitHub의 검사 기계 한 대에 함께 오르는지. Agent OS의 이미지 여섯 짓기, 브라우저 설치, 두 묶음 띄우기(문서 검색 서버의 `proxy`만 빼고), 문서 하나 넣기, 검색 한 번, 큰 문서 넣기를 하며 컨테이너마다의 메모리, 단계마다의 남은 디스크와 시간을 잰다 | 티켓 01, 명세 "통합 배포 시험" | 리눅스, Docker, Node 24, pnpm, openssl, python 3.12 이상, `sudo`(root가 아니면), 비어 있는 80·443·3000·8443·8444 포트, 인터넷(GitHub Release, Docker Hub, ghcr.io, huggingface.co). 문서 검색 서버 묶음 `v0.1.0-rc.6`(sha256은 아래 "손으로 본 것"의 값) | 2026-12-28, GitHub `ubuntu-latest`(CPU 4, 15.61GiB). 올랐다 |
+| `reference_bundle_mutations.toml` | 통합 배포의 묶음을 짓는 시험(`tests/tools/test_release_reference.py`)이 안전장치(해시, 링크, 폴더 밖 이름, 빠진 파일, 자리 표지, 겹치는 이름, https)를 뺀 코드를 잡는지 | 티켓 11 | `uv`, `tools/mutate.py`(표 머리의 "도는 법") | 2026-12-31, 변이 10 모두 기대대로 |
 
 ## 손으로 본 것
 
