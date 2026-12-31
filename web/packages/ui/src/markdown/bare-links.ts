@@ -64,7 +64,10 @@ function bareAddress(link: Link, source: string): string | null {
   return bare ? label.value : null;
 }
 
-/** 도메인 바로 뒤에 주소가 아닌 글이 붙었으면 도메인의 끝 자리를, 아니면 null 을 낸다. */
+/**
+ * 도메인 바로 뒤에 주소가 아닌 글이 붙었으면 도메인의 끝 자리를, 아니면 null 을 낸다. `UP_TO_LAST_DOT` 과 `LAST_LABEL` 은
+ * 함께 고친다. 마지막 칸의 첫 글자가 될 수 있는 글자가 `UP_TO_LAST_DOT` 의 앞보기에 없으면 그 앞의 점에서 끊는다.
+ */
 function domainEnd(address: string): number | null {
   const start = UP_TO_LAST_DOT.exec(address)?.[0].length ?? 0;
   const label = LAST_LABEL.exec(address.slice(start));

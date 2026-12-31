@@ -71,6 +71,7 @@ function literalMark(node: Emphasis | Strong, source: string, runs: StarRuns): s
   const close = source.slice(range.end - width, range.end);
   if (open !== mark.repeat(width) || close !== open) return null;
   if (mark === "_") return open;
+  // 묶음의 별표가 하나인가. `***둘 다***` 의 바깥 기울임도 폭은 1 이라 `width` 로는 가르지 못한다.
   const single = source[range.start - 1] !== "*" && source[range.start + 1] !== "*";
   if (single && letterOrDigitBefore(source, range.start)) return open;
   const beforeOpen = runs.charBefore(range.start);

@@ -804,8 +804,8 @@ expect_output = ['</a><em>와 홍</em>동 고객님</p>"']
 
 [[mutation.edit]]
 file = "web/packages/ui/src/markdown/unclosed-emphasis.ts"
-old = '''          ? letterOrDigitBefore(source, range.start)'''
-new = '''          ? letterOrDigitBefore(child.value, match.index)'''
+old = '''        ? letterOrDigitBefore(source, range.start)'''
+new = '''        ? letterOrDigitBefore(node.value, match.index)'''
 
 [[mutation]]
 name = "되살리기가 원문에서만 보면 역슬래시로 어긋난 자리의 글자를 본다"
@@ -816,8 +816,8 @@ expect_output = ['Received: "<p>1. 홍<em>동 고객님(본인)</em>은 다르�
 
 [[mutation.edit]]
 file = "web/packages/ui/src/markdown/unclosed-emphasis.ts"
-old = '''          : letterOrDigitBefore(child.value, match.index);'''
-new = '''          : letterOrDigitBefore(source, range.start + match.index);'''
+old = '''        : letterOrDigitBefore(node.value, match.index);'''
+new = '''        : letterOrDigitBefore(source, range.start + match.index);'''
 
 [[mutation]]
 name = "숫자를 빼고 글자만 보면 곱셈식의 사례가 빨갛다"

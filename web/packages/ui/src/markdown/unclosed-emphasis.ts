@@ -18,7 +18,7 @@
 //
 // 받아들이는 한계: 파서가 이미 엉뚱하게 짝지은 것은 고치지 못한다(`**가(1)**는 나**다** 끝` 의 가운데 둘). 글자로 쓴 별표
 // 둘이 굵게로 짝지어지기도 한다(`src/**(전부)와 test/**`).
-import type { PhrasingContent, Root } from "mdast";
+import type { PhrasingContent, Root, Text } from "mdast";
 import {
   forEachPhrasingParent,
   isAsciiDigit,
@@ -37,42 +37,39 @@ type Piece =
 const ESCAPED_ASTERISK = /\\\*|&(?:#0*42|#[xX]0*2[aA]|ast|midast);/;
 const ASTERISKS = /\*+/g;
 
-/** 별표를 다시 짝지을 수 있는 글자 노드이면 원문의 범위를, 아니면 null 을 낸다. */
-function eligibleRange(node: PhrasingContent, source: string): ReturnType<typeof sourceRange> {
-  const range = node.type === "text" ? sourceRange(node) : null;
-  if (range === null) return null;
-  return ESCAPED_ASTERISK.test(source.slice(range.start, range.end)) ? null : range;
-}
-
-/** 자식을 노드 조각과 별표 묶음 조각으로 나눈다. 다시 짝지을 수 없는 글자 노드는 통째로 노드 조각이다. */
-function split(children: readonly PhrasingContent[], source: string): Piece[] {
+/** 글자 노드를 글자 조각과 별표 묶음 조각으로 나눈다. 다시 짝지을 수 없는 글자 노드는 통째로 노드 조각이다. */
+function splitText(node: Text, source: string): Piece[] {
+  const range = sourceRange(node);
+  if (range === null || ESCAPED_ASTERISK.test(source.slice(range.start, range.end))) {
+    return [{ kind: "node", node }];
+  }
   const pieces: Piece[] = [];
-  for (const child of children) {
-    const range = eligibleRange(child, source);
-    if (child.type !== "text" || range === null) {
-      pieces.push({ kind: "node", node: child });
-      continue;
+  let last = 0;
+  for (const match of node.value.matchAll(ASTERISKS)) {
+    const width = match[0].length;
+    if (width !== 1 && width !== 2) continue;
+    if (match.index > last) {
+      pieces.push({ kind: "node", node: text(node.value.slice(last, match.index)) });
     }
-    let last = 0;
-    for (const match of child.value.matchAll(ASTERISKS)) {
-      const width = match[0].length;
-      if (width !== 1 && width !== 2) continue;
-      if (match.index > last) {
-        pieces.push({ kind: "node", node: text(child.value.slice(last, match.index)) });
-      }
-      const afterWord =
-        match.index === 0
-          ? letterOrDigitBefore(source, range.start)
-          : letterOrDigitBefore(child.value, match.index);
-      pieces.push({ kind: "run", width, opens: width === 2 || !afterWord });
-      last = match.index + width;
-    }
-    if (last === 0) pieces.push({ kind: "node", node: child });
-    else if (last < child.value.length) {
-      pieces.push({ kind: "node", node: text(child.value.slice(last)) });
-    }
+    const afterWord =
+      match.index === 0
+        ? letterOrDigitBefore(source, range.start)
+        : letterOrDigitBefore(node.value, match.index);
+    pieces.push({ kind: "run", width, opens: width === 2 || !afterWord });
+    last = match.index + width;
+  }
+  if (last === 0) return [{ kind: "node", node }];
+  if (last < node.value.length) {
+    pieces.push({ kind: "node", node: text(node.value.slice(last)) });
   }
   return pieces;
+}
+
+/** 자식을 노드 조각과 별표 묶음 조각으로 나눈다. */
+function split(children: readonly PhrasingContent[], source: string): Piece[] {
+  return children.flatMap<Piece>((child) =>
+    child.type === "text" ? splitText(child, source) : [{ kind: "node", node: child }],
+  );
 }
 
 /** 묶음 바로 옆의 조각이 묶음에 붙은 글(공백이 아닌 것)인가. `edge` 는 그 조각에서 묶음 쪽 끝이다. */
