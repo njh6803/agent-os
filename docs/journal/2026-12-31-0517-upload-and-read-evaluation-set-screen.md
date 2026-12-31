@@ -176,6 +176,7 @@ claude-review가 Minor 둘을 냈다(첫 회차라 지적마다 판단했고 둘
 - `f6abf719`의 CI는 `verify`와 `claude-review`를 포함해 실패가 없었다(`tools/wait_ci.py`의 출력).
 - 그 커밋의 코드로 관리 화면 사진 비교(`pnpm -C web visual:admin`)를 돌려 284개가 통과했고, 커밋은 pre-commit 전체(`web-verify`, `pytest`)를 지났다. 사진 비교 뒤에 더한 셀프 리뷰 반영은 시험과 주석만 바꿨다.
 - 커밋 뒤 인계 계기가 왔으나 `get_session`의 `depth` 7, `limit` 8이라 `handoff.md`대로 넘기지 않고 이어서 했다.
+- 그 뒤 `dev`에 #883(deploy-package 07)이 병합되어 PR이 충돌(`mergeable_state` `dirty`)이 됐다. `dev`를 합치며 대기열 항목 하나(`handoff-trigger-repeats-at-depth-limit`)의 승인 줄만 충돌했고, 두 회차를 모두 남겼다.
 
 ## 회고 (봇 반영과 병합 세션)
 
@@ -183,7 +184,7 @@ claude-review가 Minor 둘을 냈다(첫 회차라 지적마다 판단했고 둘
 
 - **승인: `tools/wait_ci.py`가 요청을 못 알아봄.** 사건: `@coderabbitai review`를 남긴 2초 뒤에 그 헤드의 CodeRabbit 체크 런이 생겨 "리뷰가 요청되지 않았다"로 끝났다(도구의 독스트링은 건너뜀이 생긴 때와 같거나 늦은 요청만 센다고 적는다). 조건: 사건 있음, 층은 도구의 고침, PR 하나로 되돌림. 대기열 `wait-ci-request-comment-before-skip-check-run`에 5회차. 고침이지만 도구 수정이 이 화면 PR의 범위 밖이라 대기열에 둔다.
 - **승인: 클라우드에서 디자인 시스템 확인이 공유 읽기로만 된다.** 사건: 이 세션도 같았고, 제목을 알려는 첫 호출이 파일 이름 목록을 통째로 실었다. 대기열 `sync-skill-lacks-cloud-artifact-tools`에 11회차.
-- **승인: 넘길 수 없는 깊이의 세션에 인계 계기가 온다.** 대기열 `handoff-trigger-repeats-at-depth-limit`에 9회차.
+- **승인: 넘길 수 없는 깊이의 세션에 인계 계기가 온다.** 대기열 `handoff-trigger-repeats-at-depth-limit`에 10회차(`dev`를 합치며 9회차를 먼저 쓴 다른 세션 뒤로 옮겼다).
 - 기각: 새 시험의 주석이 vitest의 동작을 확인하지 않고 적었다. 셀프 리뷰의 주장 검증이 잡아 제 몫을 했다.
 - 기각: 새 시험의 첫 판이 `window` 이벤트를 기다려 잘못된 까닭으로 빨갰다. 고친 뒤에도 빨개서 바로 드러났고 손상이 없다.
 - 기각: 맨 `python3`, 하위 폴더 `cd`, 게이트의 파이프는 훅이 막거나 알렸다.
