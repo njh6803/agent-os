@@ -82,10 +82,10 @@ CodeRabbit CLI가 이 컨테이너에 없어(`which coderabbit`이 아무것도 
 |---|---|---|
 | 전체 검사를 도는 커밋 뒤에 PR 직전 리뷰를 돌려 검사를 한 바퀴 더 돌았다 | 승인(회차) | `full-checks-started-before-pr-review` 2회차 |
 | dev를 합친 뒤 web 검사가 모듈을 가져오지 못해 47개 파일 실패 | 승인(회차) | `storybook-module-fetch-fails-precommit` 5회차. 원인을 가르는 chore 조건이 찼다 |
-| pre-commit의 브라우저 연결 끊김 | 승인(회차) | `storybook-browser-connection-drops-precommit` 7회차. chore 조건이 찼다 |
+| pre-commit의 브라우저 연결 끊김 | 승인(회차) | `storybook-browser-connection-drops-precommit` 8회차(dev를 합치며 다시 셈). chore 조건이 찼다 |
 | 깊이가 다 찬 세션에 인계 계기가 거듭 옴 | 승인(회차) | `handoff-trigger-repeats-at-depth-limit` 18회차(dev를 합치며 다시 셈) |
 | 클라우드의 디자인 시스템 확인이 데스크톱 도구를 전제한다 | 승인(회차) | `sync-skill-lacks-cloud-artifact-tools` 17회차 |
-| 스킬의 `gh pr` 대신 `gh api`를 지음 | 승인(회차) | `skills-call-gh-pr-blocked-in-cloud` 22회차(dev를 합치며 다시 셈) |
+| 스킬의 `gh pr` 대신 `gh api`를 지음 | 승인(회차) | `skills-call-gh-pr-blocked-in-cloud` 23회차(dev를 합치며 다시 셈) |
 | `bug-perf-review`가 호출 예산을 넘김 | 승인(회차) | `0214` 7회차 |
 | 마지막에 고친 e2e 파일의 서식, 코드를 옮겨 깨진 변이 표 | 기각 | 커밋의 검사(prettier, `check-mutations`)가 그 자리에서 막았다 |
 | 큰 heredoc, `cd`, 게이트에 파이프, 백그라운드 커밋 중 Stop 훅이 거듭 푸시를 시킴 | 기각 | 훅과 클라우드의 가드가 그 자리에서 알리거나 막았고 저장소의 것이 아닌 것은 고칠 자리가 없다 |

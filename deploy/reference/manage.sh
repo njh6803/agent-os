@@ -31,6 +31,14 @@ readonly COMPOSE_FILE_LINE='^[[:space:]]*(export[[:space:]]+)?COMPOSE_FILE[[:spa
 readonly STATE_FORMAT='{{index .Config.Labels "com.docker.compose.service"}}|{{index .Config.Labels "com.docker.compose.oneoff"}}|{{.State.Status}}|{{.State.ExitCode}}|{{.HostConfig.RestartPolicy.Name}}|{{with .State.Health}}{{.Status}}{{end}}'
 # 잇는 네트워크 안에서 문서 검색 서버를 부르는 이름이다(join/rag-engine.yaml).
 readonly SEARCH_ALIAS=rag-engine
+# 검색 토큰 잇기가 문서 검색 서버에 만드는 읽기 토큰의 이름, 그 토큰을 담는 Agent OS 의 .env 칸,
+# serve 가 문서 검색 서버를 부르는 주소(plugins/mcp/doc-search 와 같다).
+readonly TOKEN_NAME=agent-os
+readonly TOKEN_VARIABLE=DOC_SEARCH_AUTHORIZATION
+readonly SEARCH_URL=http://$SEARCH_ALIAS:8000/mcp
+# HTTP_PROXY 가 있는데 127.0.0.1 이 빠지면 serve 의 상태 확인(자기 /health)까지 프록시로 가 serve 가
+# 건강해지지 않는다.
+readonly NO_PROXY_ADVICE="NO_PROXY 에 $SEARCH_ALIAS 과 127.0.0.1 을 더하십시오(no_proxy 를 쓰면 거기에도)."
 # .env 의 한 줄이 `이름=` 으로 시작하는지 보는 패턴의 앞부분이다. Compose 는 `이름: 값` 꼴과 첫 줄의
 # BOM 도 읽으므로, 그렇게 적힌 비밀을 없는 것으로 보고 다시 만들지 않는다.
 readonly ENV_LINE_START='^[[:space:]]*(export[[:space:]]+)?'
@@ -243,6 +251,8 @@ print("created" if current is None else "changed", key or "", sep="\n")
 
 # 바꿔 끼우기 전의 새 파일. 도중에 끊기면 비밀 값이 든 사본이 남지 않게 지운다.
 PENDING=""
+# serve 컨테이너에서 보낸 토큰 확인의 답(check_search_token).
+SEARCH_ANSWER=""
 # 지금 치는 하위 명령. 다시 칠 명령을 알릴 때 쓴다.
 COMMAND=""
 # setup 이 받은 값과 채운 것.
@@ -318,7 +328,8 @@ usage() {
     "  setup  두 폴더의 .env 와 인증서, 위젯 테스트 페이지의 키와 설정 파일을 채웁니다" \
     "  up     문서 검색 서버와 Agent OS를 차례로 띄우고 둘을 잇습니다" \
     "  down   Agent OS와 문서 검색 서버를 차례로 내립니다. 데이터는 남습니다" \
-    "  status 두 묶음의 컨테이너와 판, 둘을 잇는 네트워크를 보입니다" \
+    "  status 두 묶음의 컨테이너와 판, 둘을 잇는 네트워크, 검색 토큰을 보입니다" \
+    "  link-search [--replace]           검색 토큰을 만들어 Agent OS가 문서를 찾게 잇습니다" \
     "  offline save [폴더]               인터넷이 되는 PC에서 이미지와 임베딩 모델을 모읍니다" \
     "  offline load [폴더] [--sha256 값]  모은 것을 이 서버에 올립니다. 값은 모은 쪽에서 찍힌 것" \
     "  help   이 글을 보입니다" \
@@ -1657,8 +1668,237 @@ print_version() {
   fi
 }
 
+# --- 검색 토큰 ------------------------------------------------------------------------------
+
+# serve 컨테이너의 python 에서 도는 프로그램이다. 인자는 "judge 주소" 나 "check 주소" 다. 먼저 serve 의
+# HTTP 클라이언트(httpx2)가 그 주소로 가는 요청을 프록시에 보내는지를 serve 와 같은 규칙으로 보고,
+# 보내게 돼 있으면 proxy 만 내고 끝난다. judge 는 보내지 않으면 direct 를 낸다. check 는 환경 변수에서
+# 토큰을 스스로 읽어 프록시 설정을 따르지 않고 MCP 의 initialize 를 한 번 보내, 상태 코드만 낸다.
+# 본문은 읽지 않는다. 닿지 못하면 unreachable, 이어진 뒤에 답 없이 연결이 끊기면(닫기와 리셋)
+# broken 이다. 그 밖의 실패는 0 이 아닌 코드로 끝난다.
+read -r -d '' SEARCH_CHECK_PROGRAM <<'PY' || true
+import os
+import sys
+
+import httpx2
+
+mode, url = sys.argv[1], sys.argv[2]
+with httpx2.Client() as client:
+    if client._transport_for_url(httpx2.URL(url)) is not client._transport:
+        print("proxy")
+        raise SystemExit(0)
+if mode == "judge":
+    print("direct")
+    raise SystemExit(0)
+body = {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "initialize",
+    "params": {
+        "protocolVersion": "2025-06-18",
+        "capabilities": {},
+        "clientInfo": {"name": "agent-os-manage", "version": "1"},
+    },
+}
+headers = {
+    "Authorization": os.environ.get("DOC_SEARCH_AUTHORIZATION", ""),
+    "Accept": "application/json, text/event-stream",
+}
+try:
+    with httpx2.Client(trust_env=False, timeout=10) as client:
+        with client.stream("POST", url, json=body, headers=headers) as response:
+            print(response.status_code)
+except (httpx2.ReadError, httpx2.WriteError, httpx2.RemoteProtocolError):
+    print("broken")
+except (httpx2.TimeoutException, httpx2.NetworkError):
+    print("unreachable")
+PY
+readonly SEARCH_CHECK_PROGRAM
+
+# 폴더 $1 의 서비스 $2 가 돌고 있는가. 0 은 돈다, 1 은 돌지 않는다, 2 는 읽지 못했다.
+service_running() {
+  local ids
+  ids=$(compose_current "$1" ps -q --status running "$2" 2>/dev/null) || return 2
+  [[ -n $ids ]]
+}
+
+# 도는 serve 컨테이너에서 확인을 보내 답을 SEARCH_ANSWER 에 담는다. 컨테이너의 오류 글은 토큰이
+# 실릴 수 있어 버린다.
+check_search_token() {
+  local out
+  out=$(compose_current agent-os exec -T serve python -c "$SEARCH_CHECK_PROGRAM" \
+    check "$SEARCH_URL" </dev/null 2>/dev/null) || out=failed
+  SEARCH_ANSWER=${out%$'\r'}
+}
+
+# 받아들여지지 않은 답 SEARCH_ANSWER 의 까닭과 할 일이다. 401 은 부르는 쪽이 따로 알린다.
+search_problem() {
+  case $SEARCH_ANSWER in
+    unreachable)
+      printf '%s' "문서 검색 서버에 닿지 못했습니다. 잇는 네트워크가 끊긴 것이니 'bash manage.sh up' 을 다시 치십시오."
+      ;;
+    broken)
+      printf '%s' "문서 검색 서버가 답하지 않고 연결을 끊었습니다. '$(compose_hint rag-engine logs server)' 로 까닭을 보십시오."
+      ;;
+    421)
+      printf '%s' "문서 검색 서버가 ${SEARCH_ALIAS} 라는 서버 이름을 받지 않습니다(421). rag-engine/.env 의 RAG_ALLOWED_HOSTS 에 ${SEARCH_ALIAS} 이 있는지 보십시오."
+      ;;
+    proxy)
+      printf '%s' "serve 가 ${SEARCH_ALIAS} 로 보내는 요청이 바깥 프록시로 가게 돼 있어 확인을 보내지 않았습니다. agent-os/.env 의 ${NO_PROXY_ADVICE}"
+      ;;
+    [1-5][0-9][0-9])
+      printf '%s' "문서 검색 서버가 ${SEARCH_ANSWER} 로 답했습니다."
+      ;;
+    *)
+      printf '%s' "serve 컨테이너에서 확인을 돌리지 못했습니다. '$(compose_hint agent-os ps -a serve)' 와 '$(compose_hint agent-os logs serve)' 로 serve 가 도는지 보십시오."
+      ;;
+  esac
+}
+
+# 상태 보기의 검색 토큰 칸을 찍는다. 거부됐거나 확인하지 못했으면 1 이다. 값은 찍지 않는다.
+print_search_token() {
+  local env=$HERE/agent-os/.env target side service running
+
+  if [[ -e $env && ! (-f $env && -r $env) ]]; then
+    printf '%s\n' "  확인하지 못했습니다: agent-os/.env 를 읽지 못했습니다."
+    return 1
+  fi
+  if [[ ! -e $env || -z $(env_get "$env" "$TOKEN_VARIABLE") ]]; then
+    printf '%s\n' "  잇지 않았습니다. 'bash manage.sh link-search' 가 잇습니다."
+    return 0
+  fi
+  for target in agent-os/serve rag-engine/server; do
+    side=${target%/*} service=${target#*/} running=0
+    service_running "$side" "$service" || running=$?
+    case $running in
+      0) continue ;;
+      1) printf '%s\n' "  확인하지 못했습니다: $(side_name "$side")의 ${service} 가 떠 있지 않습니다. 'bash manage.sh up' 을 치십시오." ;;
+      *) printf '%s\n' "  확인하지 못했습니다: $(side_name "$side")의 컨테이너를 읽지 못했습니다. '$(compose_hint "$side" config -q)' 로 까닭을 보십시오." ;;
+    esac
+    return 1
+  done
+  check_search_token
+  case $SEARCH_ANSWER in
+    2[0-9][0-9])
+      printf '%s\n' "  이어져 있습니다."
+      ;;
+    401)
+      printf '%s\n' \
+        "  거부됐습니다. 문서 검색 서버가 이 토큰을 받지 않습니다. 'bash manage.sh link-search' 를 다시 치고, 그래도 거부되면 '--replace' 를 붙이십시오."
+      return 1
+      ;;
+    *)
+      printf '%s\n' "  확인하지 못했습니다: $(search_problem)"
+      return 1
+      ;;
+  esac
+}
+
+# 토큰을 만들기 전에, serve 의 지금 설정이 rag-engine 으로 가는 요청을 프록시에 보내는지 본다.
+# 일회용 컨테이너라 .env 를 고친 뒤 아직 다시 만들지 않은 serve 가 있어도 뒤의 up 이 세울 모습을 본다.
+require_direct_search() {
+  local out
+  out=$(compose_current agent-os run --rm --no-deps -T --entrypoint python serve \
+    -c "$SEARCH_CHECK_PROGRAM" judge "$SEARCH_URL" </dev/null 2>/dev/null) || out=failed
+  case ${out%$'\r'} in
+    direct) ;;
+    proxy)
+      die "serve 가 문서 검색 서버(${SEARCH_ALIAS})로 보내는 요청이 바깥 프록시로 가게 돼 있습니다." \
+        "토큰이 그 프록시에 남게 되어, 토큰을 만들지 않았고 agent-os/.env 도 그대로입니다." \
+        "agent-os/.env 의 ${NO_PROXY_ADVICE}" \
+        "그 뒤 'bash manage.sh link-search' 를 다시 치십시오."
+      ;;
+    *)
+      die "serve 의 프록시 설정을 보지 못해, 토큰을 만들지 않았고 agent-os/.env 도 그대로입니다." \
+        "'$(compose_hint agent-os config -q)' 로 설정을 보고(그 글에는 .env 의 내용이 실릴 수 있으니 남에게 보내지 마십시오)," \
+        "agent-os/.env 의 프록시 설정(HTTP_PROXY, NO_PROXY 같은 줄)의 꼴도 본 뒤 'bash manage.sh link-search' 를 다시 치십시오."
+      ;;
+  esac
+}
+
+# 문서 검색 서버에 읽기 토큰을 만들어 Agent OS 의 .env 에 적는다. $1 이 --replace 면 그대로 넘긴다.
+# 토큰은 변수에만 받아 셸이 파일에 쓰고, 화면과 명령의 인자에 싣지 않는다. 그 명령의 표준 오류의
+# 글은 그대로 보인다.
+write_search_token() {
+  local replace=$1 token code=0 options=()
+  [[ -z $replace ]] || options=("$replace")
+  token=$(compose_current rag-engine exec -T server rag-engine create-reader-token "$TOKEN_NAME" \
+    ${options[@]+"${options[@]}"} </dev/null) || code=$?
+  if ((code != 0)); then
+    printf '%s\n' "문서 검색 서버에서 토큰을 만들지 못했습니다. agent-os/.env 는 그대로입니다." >&2
+    if ((code == 1)) && [[ -z $replace ]]; then
+      printf '%s\n' \
+        "같은 이름(${TOKEN_NAME})의 토큰이 이미 있어서라면 'bash manage.sh link-search --replace' 를 치십시오." >&2
+    else
+      printf '%s\n' "위의 글을 보고 고친 뒤 같은 명령을 다시 치십시오." >&2
+    fi
+    exit 1
+  fi
+  token=${token%$'\r'}
+  [[ $token =~ ^[A-Za-z0-9._~+/=-]+$ ]] || die \
+    "토큰을 만드는 명령이 토큰 한 줄이 아닌 글을 내어 agent-os/.env 에 적지 않았습니다." \
+    "토큰이 이미 만들어졌을 수 있으니 'bash manage.sh link-search --replace' 를 다시 치십시오."
+  env_set private "$HERE/agent-os/.env" "$TOKEN_VARIABLE" "Bearer $token" || die \
+    "agent-os/.env 에 토큰을 적지 못했습니다. 'ls -la \"${HERE}/agent-os\"' 로 .env 와 폴더의 주인과 권한을 고친 뒤" \
+    "'bash manage.sh link-search --replace' 를 치십시오."
+}
+
+cmd_link_search() {
+  local replace=$1 running=0 made=""
+
+  check_docker
+  require_env_files
+  ensure_join_network
+
+  service_running rag-engine server || running=$?
+  case $running in
+    0) ;;
+    1) die "문서 검색 서버가 떠 있지 않습니다. 'bash manage.sh up' 을 먼저 치십시오." ;;
+    *)
+      die "문서 검색 서버의 컨테이너를 읽지 못했습니다." \
+        "'$(compose_hint rag-engine config -q)' 로 까닭을 보고 고친 뒤 다시 치십시오."
+      ;;
+  esac
+  require_direct_search
+
+  if [[ -n $replace || -z $(env_get "$HERE/agent-os/.env" "$TOKEN_VARIABLE") ]]; then
+    write_search_token "$replace"
+    made=1
+  fi
+
+  sync_compose_file agent-os || die \
+    "agent-os/.env 의 COMPOSE_FILE 줄을 고치지 못했습니다. 파일의 주인과 권한을 고친 뒤 'bash manage.sh link-search' 를 다시 치십시오."
+  printf '%s\n' "== Agent OS 를 .env 에 맞추기 (agent-os/) =="
+  # serve 만 다시 만들면 worker 가 옛 토큰을 들고 남는다. .env 를 통째로 받는 둘을 함께 맞춘다.
+  compose_in agent-os up -d || die \
+    "Agent OS 를 띄우지 못했습니다. 위의 글을 보고 고친 뒤 'bash manage.sh link-search' 를 다시 치십시오."
+  printf '%s\n' \
+    "serve 를 다시 만들었으면 약 10초 동안은 프록시로 온 요청이 502 로 끝날 수 있습니다(agent-os/README.md 5절)."
+
+  check_search_token
+  case $SEARCH_ANSWER in
+    2[0-9][0-9])
+      if [[ -n $made ]]; then
+        printf '%s\n' "검색 토큰을 이었습니다. 문서 검색 서버가 받아들입니다."
+      else
+        printf '%s\n' "이미 이어져 있습니다. 문서 검색 서버가 받아들입니다."
+      fi
+      ;;
+    401)
+      die "문서 검색 서버가 토큰을 거부했습니다(401)." \
+        "'bash manage.sh link-search --replace' 를 치십시오."
+      ;;
+    *)
+      die "토큰이 받아들여지는지 확인하지 못했습니다. $(search_problem)" \
+        "고친 뒤 'bash manage.sh link-search' 를 다시 치십시오."
+      ;;
+  esac
+}
+
+# --- 상태 보기 ------------------------------------------------------------------------------
+
 cmd_status() {
-  local side env names failed=()
+  local side env names failed=() token_problem=""
   local -a attached=()
   local -A healthy=()
 
@@ -1696,7 +1936,7 @@ cmd_status() {
   printf '%s\n' "== COMPOSE_FILE 줄 =="
   for side in "${SIDES[@]}"; do
     env=$HERE/$side/.env
-    if [[ ! -r $env ]]; then
+    if [[ ! (-f $env && -r $env) ]]; then
       printf '  %-18s %s\n' "${side}/.env" "읽지 못했습니다"
     elif compose_file_line_is "$env" "COMPOSE_FILE=$(compose_file_value "$side")"; then
       printf '  %-18s %s\n' "${side}/.env" "맞습니다"
@@ -1705,6 +1945,9 @@ cmd_status() {
         "폴더의 모습과 어긋납니다. 'bash manage.sh up' 을 치면 맞춰집니다."
     fi
   done
+
+  printf '%s\n' "== 검색 토큰 =="
+  print_search_token || token_problem=1
 
   printf '%s\n' "== 결과 =="
   for side in "${SIDES[@]}"; do
@@ -1715,9 +1958,9 @@ cmd_status() {
       failed+=("$side")
     fi
   done
-  ((${#failed[@]} == 0)) && return 0
+  ((${#failed[@]} == 0)) && [[ -z $token_problem ]] && return 0
 
-  for side in "${failed[@]}"; do
+  for side in ${failed[@]+"${failed[@]}"}; do
     printf '%s\n' \
       "$(side_name "$side")에 문제가 있습니다. '$(compose_hint "$side" logs --tail 50)' 로 까닭을 보고(${side}/README.md 4절) 고친 뒤 'bash manage.sh up' 을 다시 치십시오."
   done
@@ -2262,6 +2505,11 @@ main() {
     status)
       (($# == 1)) || usage_error "status 는 인자를 받지 않습니다."
       cmd_status
+      ;;
+    link-search)
+      (($# == 1)) || [[ $# == 2 && $2 == --replace ]] ||
+        usage_error "link-search 는 --replace 만 받습니다."
+      cmd_link_search "${2-}"
       ;;
     offline)
       shift
