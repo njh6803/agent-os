@@ -133,3 +133,15 @@ open-session을 부른다 2026-12-31T13:57:22Z
 - 티켓 09의 체크박스를 모두 채우고 `Status:`를 `done`으로 바꿨다. `uv run python tools/plan_table.py`를 돌렸고 `.scratch/plan.md`는 바뀌지 않았다.
 - 기능의 마지막 티켓이 아니라서 `끝:` 줄과 기능 단락은 싣지 않는다. 명령 둘이 더해질 뿐 운영자가 올릴 때 손댈 것이 없어 PR 제목에 느낌표도 없다.
 - 열린 PR `#893`(티켓 05)과 `#894`(티켓 08)가 `manage.sh`, `test_manage.py`, 명세, `probes/README.md`를 함께 고친다(`tools/sibling_overlap.py`가 찍었다). 나중에 병합하는 쪽에서 글자가 충돌할 수 있다.
+
+## PR 직전 리뷰
+
+`coderabbit-review` 서브에이전트의 보고다. CodeRabbit CLI 0.7.5가 `review_completed`, findings 3을 냈고 `coderabbit auth status`는 `Seat: not assigned`였다. 서브에이전트의 트리아지는 유효 1건, 오탐 2건이고 Critical·Major는 없다.
+
+- (유효, Minor) 프로브의 "서버들을 멈췄을 때" 백업 회차와 "서버와 데이터베이스를 멈췄을 때" 진단 회차가 컨테이너가 멈춘 것을 단언하지 않고 측정으로 셌다. 두 회차에 앞뒤로 같은 컨테이너가 `exited`라는 조건을 더하고 다시 돌렸다. 두 회차 모두 측정이었다. 전체는 측정 27회차, 측정 아님 1회차, 종료 1이다(프로브가 찍었다). 측정이 아닌 것은 시작 전의 컨테이너가 그대로인지 보는 회차다. 다른 프로젝트의 `rag-release01-test-postgres-1`이 없어졌다. 이미지를 짓기 전의 `docker ps`에는 있었고 실행 뒤의 `docker ps -a`와 `docker network ls`에는 그 컨테이너도 그 프로젝트의 네트워크도 없었다(손으로 봤다). 프로브의 `clean_up`은 자기 두 프로젝트와 잇는 네트워크만 지우므로 다른 세션이 내린 것으로 본다(어림).
+- (오탐) 이름을 바꾸기 전에 실패하면 원래 프로젝트에 `down --volumes`가 간다는 지적: `clean_up`은 `.env`가 있는 폴더에만 `down`을 치고, `.env`는 이름을 바꾼 뒤에 생긴다(코드를 읽은 것이다).
+- (오탐) 라벨 없는 `agent-os-p09_backups` 볼륨이 지워질 수 있다는 지적: 누군가 프로브 전용 이름의 볼륨을 손으로 만든 때에만 성립한다. Compose가 그런 볼륨을 지우는지는 확인하지 않았다.
+
+## `dev`에 rebase
+
+PR 전에 티켓 05(`#893`)가 병합돼 `origin/dev`(`38ecbde6`)에 rebase했다. 충돌은 `test_manage.py` 두 곳과 `probes/README.md` 한 곳이었고 양쪽을 모두 남겼다. `manage.sh`와 명세는 자동으로 합쳐졌다. 푼 뒤 `uv run pytest tests/tools/test_manage.py tests/tools/test_manage_offline.py -q -n 4`는 267 passed였고 ruff, pyright(`test_manage.py`), shellcheck(`manage.sh`)도 통과했다. 진짜 Docker 프로브는 rebase 전의 코드로 돌린 것이고 다시 돌리지 않았다.

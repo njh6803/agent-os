@@ -117,6 +117,15 @@ def state_of(bundle: Path, side: str, service: str) -> str:
     return f"{ids[0][:12]} {up_real.run(['docker', 'inspect', '--format', fmt, ids[0]]).strip()}"
 
 
+def states(bundle: Path, services: tuple[tuple[str, str], ...]) -> list[str]:
+    return [state_of(bundle, side, service) for side, service in services]
+
+
+def stayed_stopped(before: list[str], after: list[str]) -> bool:
+    """멈춘 채를 재려는 회차의 표지. 같은 컨테이너가 앞뒤로 `exited` 여야 한다."""
+    return after == before and all(state.endswith(" exited") for state in before)
+
+
 def secrets_of(bundle: Path) -> list[str]:
     values: list[str] = []
     for side in PROJECTS:
@@ -132,11 +141,19 @@ def secrets_of(bundle: Path) -> list[str]:
     return values
 
 
-def check_backup(bundle: Path, rounds: Rounds, label: str, *, failed: tuple[str, ...]) -> None:
+def check_backup(
+    bundle: Path,
+    rounds: Rounds,
+    label: str,
+    *,
+    failed: tuple[str, ...],
+    stopped: tuple[tuple[str, str], ...] = (),
+) -> None:
     """`backup` 을 치고, `failed` 의 곳만 종료 1 로 실패하고 나머지는 백업 파일이 하나씩 느는지,
     실패한 곳마다 `up` 을 먼저 치라고 알리는지 본다. Agent OS 와 위젯 관리 서버의 명령은 실패하면
     백업 폴더에 `*.failed.json` 을 남겨, 그것은 백업 파일로 세지 않는다."""
     with rounds.round(label) as slot:
+        down = states(bundle, stopped)
         before = backup_files()
         done = manage(bundle, "backup")
         after = backup_files()
@@ -152,19 +169,29 @@ def check_backup(bundle: Path, rounds: Rounds, label: str, *, failed: tuple[str,
             and all(rows.get(name) == MADE for name in expected)
             and all(rows.get(name) == "실패했습니다(종료 1)" for name in failed)
             and done.stderr.count(NEEDS_UP) == len(failed)
+            and stayed_stopped(down, states(bundle, stopped))
         )
         new = sorted(name for files in SIDE_ROWS for name in after[files] - before[files])
         said = " / ".join(f"{name}: {rows.get(name)}" for name in SIDE_ROWS)
+        said = f"{said}, 멈춘 것 {down}"
         slot.mark(measured=ok, result=f"종료 {done.returncode}, {said}, 새 파일 {new}")
     if not ok:
         print((done.stdout + done.stderr)[-3000:])
 
 
-def check_diag(bundle: Path, rounds: Rounds, label: str, into: Path) -> None:
+def check_diag(
+    bundle: Path,
+    rounds: Rounds,
+    label: str,
+    into: Path,
+    *,
+    stopped: tuple[tuple[str, str], ...] = (),
+) -> None:
     """`diag` 를 `into` 아래에 치고, 폴더의 파일 셋과 묶음의 권한, 비밀이 없는 것을 본다."""
     into.mkdir()
     with rounds.round(label) as slot:
         secrets = secrets_of(bundle)
+        down = states(bundle, stopped)
         status = manage(bundle, "status")
         done = manage(bundle, "diag", str(into))
         folders = sorted(into.glob("diag-*"))
@@ -193,12 +220,13 @@ def check_diag(bundle: Path, rounds: Rounds, label: str, into: Path) -> None:
             and len(secrets) >= 4
             and leaked == 0
             and len(logs) > 0
-            and copied == 0,
+            and copied == 0
+            and stayed_stopped(down, states(bundle, stopped)),
             result=(
                 f"종료 {done.returncode}, 파일 {names}, 묶음 {info.st_size}바이트 권한 {mode:o} "
                 f"주인 {info.st_uid}, 비밀 {len(secrets)}개 가운데 나온 것 {leaked}, 진단 명령의 "
                 f"표준 오류 {len(done.stderr.splitlines())}줄(로그 꼴 {len(logs)}줄, 담긴 것 "
-                f"{copied}), 상태 글이 status 와 같음 {same_status}"
+                f"{copied}), 상태 글이 status 와 같음 {same_status}, 멈춘 것 {down}"
             ),
         )
     with rounds.round(f"{label}: 판 번호") as slot:
@@ -223,7 +251,14 @@ def measure(bundle: Path, rounds: Rounds, work: Path) -> None:
 
     compose(bundle, "agent-os", "stop", "serve", "worker", "widget-admin")
     compose(bundle, "rag-engine", "stop", "server", "worker")
-    check_backup(bundle, rounds, "백업: 서버들을 멈췄을 때", failed=())
+    servers = (
+        ("agent-os", "serve"),
+        ("agent-os", "worker"),
+        ("agent-os", "widget-admin"),
+        ("rag-engine", "server"),
+        ("rag-engine", "worker"),
+    )
+    check_backup(bundle, rounds, "백업: 서버들을 멈췄을 때", failed=(), stopped=servers)
     compose(bundle, "agent-os", "start", "serve", "worker", "widget-admin")
     compose(bundle, "rag-engine", "start", "server", "worker")
 
@@ -249,7 +284,9 @@ def measure(bundle: Path, rounds: Rounds, work: Path) -> None:
         )
 
     compose(bundle, "rag-engine", "stop", "postgres")
-    check_diag(bundle, rounds, "진단: 서버와 데이터베이스를 멈췄을 때", work / "d3")
+    halted = (("rag-engine", "server"), ("rag-engine", "postgres"))
+    label = "진단: 서버와 데이터베이스를 멈췄을 때"
+    check_diag(bundle, rounds, label, work / "d3", stopped=halted)
 
     with rounds.round("bash manage.sh down") as slot:
         done = manage(bundle, "down")
