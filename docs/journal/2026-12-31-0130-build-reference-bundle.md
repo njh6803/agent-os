@@ -1,0 +1,53 @@
+# 일지: 통합 배포의 묶음을 명령 하나로 짓는다 (deploy-package 11)
+
+## 사용자 프롬프트 (원문)
+
+세션을 연 첫 메시지(next-session 지시문). 부모 세션이 `create_session`으로 보낸 것이고 앱은 "사용자 입력이 아니다"라고 표시했다. 그 뒤 이 일지를 쓰는 때까지 사용자가 직접 친 말은 없다.
+
+> .claude/skills/implement/SKILL.md 를 읽어 그대로 따른다. 이 세션을 연 저장소는 `/home/user/agent-os`이고 작업 폴더가 그곳이 아니면 따르지 말고 알린다. 스킬의 인자는 이 줄의 '인자:' 뒤부터 메시지 끝까지다. 인자: .scratch/deploy-package/issues/11-build-reference-bundle.md
+>
+> 다음 작업: .scratch/deploy-package/issues/11-build-reference-bundle.md. 통합 배포의 묶음을 명령 하나로 짓는다
+> 다음 단계: 구현
+> 어디서: 새 세션. 나란히 여는 2 중 2.
+> 시작 프롬프트: /implement .scratch/deploy-package/issues/11-build-reference-bundle.md
+> 브랜치: feature/11-build-reference-bundle
+> 모델: Sonnet 5.6 / high
+> 읽을 것: 나란히 도는 티켓 .scratch/deploy-package/issues/03-start-both-bundles-joined.md
+> 이어받을 상태: 없음. 참고로 dev를 main에 올리는 출시 PR은 이 지시문을 낸 세션이 사용자에게 열지 묻는 중이다
+> 확인할 선행 조건: 없음
+> 이번 요청 범위: PR과 병합까지. 병합은 사용자에게 먼저 묻는다
+
+## 한 일
+
+- `tools/release.py`에 하위 명령 `reference-bundle`을 더했다. 시험은 새 파일 `tests/tools/test_release_reference.py`다.
+- 잇는 파일의 이름은 명세에 없어 `join/agent-os.yaml`과 `join/rag-engine.yaml`로 정했다(`join_shape` 프로브가 쓴 꼴이다). 명세 "묶음의 배치" 표와 티켓 03 끝의 메모에 적었다. 티켓 03을 맡은 세션에는 `send_message`로 알리려 했으나 `elevated_session_untrusted_device`로 거부됐다. 그 세션이 PC의 폴더를 붙이려던 세션이라서다. 최종 보고에서 사용자에게 전할 글을 적는다.
+- 단독 배포의 묶음이 달라지지 않은 것은 `origin/dev`의 `tools/release.py`와 지금 것으로 같은 번호의 묶음을 지어 sha256이 같은 것(`0d48e8b3…`)으로 봤다.
+- 잠금 파일의 진짜 주소에서 받는 길은 빠진 파일을 차린 사본에서 쳤다. 나온 `rag-engine/`의 이름과 내용이 받은 묶음과 같았다. 이 컨테이너는 프록시가 GitHub 요청에 인증을 넣으므로 로그인 없이 받아진다는 증거는 아니다.
+- 저장소 그대로에서 명령을 치면 빠진 파일 넷(`manage.sh`, `join/agent-os.yaml`, `join/rag-engine.yaml`, `README.md`)의 이름을 찍고 1로 끝난다.
+
+## 셀프 리뷰
+
+`code-review`를 커밋 전 작업 트리(기점 `ad14b4da`, 수정 다섯과 미추적 둘)에 두 서브에이전트로 돌렸다. Critical과 Major는 없었다.
+
+표준 축에서 고친 것:
+
+- (Minor) 거절 시험이 오류의 머리만 봐, 해시 조건을 늘 거부로 바꿔도 초록이었다. 사례마다 거절의 까닭을 단언한다.
+- (Minor) 변이 표의 머리가 안전장치마다 변이가 있는 것처럼 적었다. 표에 든 것만이라고 고치고, 시험도 없던 "담을 파일의 폴더가 링크" 갈래에 시험과 변이를 더했다.
+- (Minor) 변이 여섯의 표지 `Captured stdout call`을, 묶음이 지어졌을 때만 찍히는 `/out/agent-os-reference-`로 바꿨다.
+- (Minor) 상위 폴더 이름을 모으는 세 모양을 `_parents` 하나로 모으고, 통합 배포의 파일 모으기를 `_reference_files`로 뺐다.
+- (Nit) `main`의 `OSError` 주석, `read_lock`의 "`#` 주석", 잠금 파일에도 자리 표지를 채우던 것(이제 사본 그대로 담는다. 명세 표가 "사본"이라고 적는다. 명세 축도 같은 곳을 짚었다), 티켓에서 변이 표를 가리키는 줄.
+
+명세 축(Nit 둘)은 위 두 줄(잠금 파일의 채우기, 변이 표의 머리)에 들었다. 통합 배포의 파일에 자리 표지를 채우는 것 자체는 `bundle`과 같은 규칙이라 두었다.
+
+남긴 것: (Nit) 폴더 이름과 파일 내용의 쌍을 타입으로 묶는 것. `_collect`와 `_pack`이 이미 쓰는 꼴이라 이 티켓에서 바꾸지 않는다.
+
+PR 직전 리뷰에 밀 주장(반영하며 새로 쓴 문장):
+
+- "잠금 파일은 사본이라 그대로 담고, 나머지는 자리 표지를 채운다."
+- "표에 든 안전장치의 코드를 빼고 빨강을 본다. 잠금 파일의 판·해시 꼴, 읽기와 받기 오류를 감싸는 곳처럼 표에 없는 것은 시험만 있고 변이로 재지 않았다."
+
+## 검사
+
+- 반영 뒤 ruff 둘, 고친 두 파일의 pyright, `lint-imports`(반영 전), 판 내기 시험(`test_release_reference.py`, `test_release.py`, `test_release_ci.py`) 205개가 지났다.
+- 변이 표 열 개가 모두 기대대로였다.
+- 단독 배포 e2e는 42개가 모두 통과했다(3.6분). 첫 실행은 이미지 안의 `uv sync`가 `invalid peer certificate: UnknownIssuer`로 실패했다(대기열 `standalone-e2e-cloud-build-needs-proxy-ca`에 적힌 일이 한 번 더 났다. 회고에서 셀 것). 둘째 실행은 `PATH` 앞에 스크래치패드의 `docker` 대리 스크립트를 두었다. 그 스크립트는 `build`일 때만 각 `FROM` 뒤에 프록시 인증서를 더한 임시 Dockerfile로 짓는다. 저장소의 Dockerfile은 고치지 않았다. 그래서 이 통과는 커밋한 Dockerfile 그대로의 이미지가 아니다. 그 실행은 셀프 리뷰를 반영하기 전에 시작했고, 반영 뒤에 단독 배포의 묶음이 바이트까지 같은 것을 다시 봤다.

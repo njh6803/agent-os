@@ -4,7 +4,7 @@
 노트", "배포 파일 묶음"). 표준 라이브러리만 쓴다. 의존성을 깔지 않은 CI 잡에서
 `python3 tools/release.py` 로 돌기 때문이다(ci.yml 의 ticket 잡이 커밋 검사를 그렇게 부른다).
 
-밖에서 부르는 입구는 하위 명령 셋과 함수 하나다(`classify` 처럼 시험과 다른 티켓이 가져다 쓰는 순수
+밖에서 부르는 입구는 하위 명령 넷과 함수 하나다(`classify` 처럼 시험과 다른 티켓이 가져다 쓰는 순수
 함수가 더 있다).
 
 - `number [--repo DIR] [--head REV]`: 판을 낼지, 다음 판 번호, 그 git 태그, 지난 판으로 고른 태그를
@@ -15,6 +15,10 @@
   낸다. `--grype` 는 이미지마다의 Grype 결과(거르지 않은 JSON)이고 이미지마다 한 번씩 거듭 쓴다.
 - `bundle --number N --namespace NS [--source DIR] [--out DIR]`: `agent-os-<N>.tar.gz` 를 짓고
   그 경로를 낸다.
+- `reference-bundle --number N --namespace NS [--source DIR] [--reference DIR]
+  [--rag-engine-bundle FILE] [--out DIR]`: 통합 배포의 묶음 `agent-os-reference-<N>.tar.gz` 를 짓고
+  그 경로를 낸다. `--rag-engine-bundle` 이 없으면 잠금 파일의 주소에서 문서 검색 서버의 묶음을
+  받는다.
 - `judge_number_tag(종료 코드, 출력, digest)`: 번호 태그 조회의 결과로 붙인다·그대로 둔다·거부한다·
   붙이지 않는다를 가른다. 워크플로는 `tools/release_ci.py judge` 를 거쳐 부른다.
 
@@ -32,8 +36,20 @@
 묶음은 풀면 `agent-os-<N>/` 하나가 나오고 그 안에 틀의 파일이 있다(틀의 `deploy/standalone/`
 경로는 담지 않는다). 같은 입력이면 바이트가 같다(시각·소유자·gzip 이름을 고정한다).
 
+통합 배포의 묶음(배치의 원천은 `.scratch/deploy-package/spec.md` "묶음의 배치")은 풀면
+`agent-os-reference-<N>/` 하나가 나온다. `agent-os/` 는 `bundle` 과 같은 코드로 지은 단독 배포의
+묶음 내용이고, `rag-engine/` 는 잠금 파일(`deploy/reference/rag-engine.lock`)이 고정한 문서 검색
+서버의 묶음을 푼 내용이다. 그 밖은 `REFERENCE_FILES` 가 적은 파일뿐이고, 잠금 파일을 뺀 나머지의
+자리 표지를 채운다.
+`deploy/reference/` 에 적히지 않은 파일이 더 있어도 막지 않고 담지 않는다. 담을 파일이 하나라도
+없거나, 받은 묶음의 해시가 잠금 파일과 다르거나, 그 압축 파일에 `rag-engine-<판>/` 밖의 이름이나
+링크가 있으면 아무것도 쓰지 않는다. 문서 검색 서버의 묶음은 디스크에 풀지 않는다.
+
 못 보는 것:
 
+- 잠금 파일의 주소에서 받는 길은 시험이 `urlopen` 을 바꿔 밟는다. 진짜 주소는 손으로 친다.
+  시간 제한은 연결과 읽기 한 번마다에만 걸려, 조금씩 계속 보내는 서버는 끊지 못한다.
+- `rag-engine/` 는 폴더와 파일의 이름과 내용만 옮긴다. 받은 권한(실행 권한 포함)은 옮기지 않는다.
 - 태그는 이 저장소의 로컬 `git tag` 만 본다. 원격에만 있는 태그는 CI 가 `git fetch --tags` 로 가져온
   뒤에야 보인다. 명세 규칙 6(계산한 태그가 이미 있다)은 로컬 태그로는 닿을 길이 없다. 가장 큰 태그가
   언제나 지난 판이라 계산한 번호는 그것보다 크기 때문이다. 그래서 `ensure_untaken` 은 방어이고 그
@@ -53,6 +69,8 @@ from __future__ import annotations
 
 import argparse
 import gzip
+import hashlib
+import http.client
 import io
 import json
 import re
@@ -60,11 +78,13 @@ import subprocess
 import sys
 import tarfile
 import tomllib
-from collections.abc import Mapping, Sequence
+import zlib
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from enum import Enum
 from pathlib import Path
 from typing import TypeGuard
+from urllib.request import urlopen
 
 if __package__ in (None, ""):  # 스크립트로 부르면 저장소 루트가 import 경로에 없다
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -82,6 +102,17 @@ PLUGINS = "plugins"
 PLUGIN_KINDS = ("agents", "mcp", "skills", "models")
 RULES_FILE = f"{PLUGINS}/rules.toml"
 DEFAULT_SOURCE = "deploy/standalone"
+REFERENCE_SOURCE = "deploy/reference"
+LOCK_FILE = "rag-engine.lock"
+# 통합 배포의 묶음에서 `agent-os/` 와 `rag-engine/` 밖에 담는 파일. `REFERENCE_SOURCE` 기준이다.
+REFERENCE_FILES = (
+    "manage.sh",
+    "join/agent-os.yaml",
+    "join/rag-engine.yaml",
+    "README.md",
+    LOCK_FILE,
+)
+DOWNLOAD_TIMEOUT = 60.0
 GIT_TIMEOUT = 60.0
 PREFIX = "release: "
 VERSION_MARKER = "@AGENT_OS_VERSION@"
@@ -91,6 +122,7 @@ _VERSION = re.compile(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(?:-rc\
 _NAMESPACE = re.compile(r"[a-z0-9]+(?:(?:[._]|__|-+)[a-z0-9]+)*")  # Docker 경로 한 토막의 꼴
 _MARKER = re.compile(r"@AGENT_OS_[A-Za-z0-9_]+@")
 _DIGEST = re.compile(r"sha256:[0-9a-f]{64}")
+_SHA256 = re.compile(r"[0-9a-f]{64}")
 _DIGEST_LINE = re.compile(r"Digest:\s+(\S+)")
 _NOT_FOUND = ": not found"
 
@@ -626,6 +658,12 @@ def _fill(data: bytes, replacements: Mapping[str, str], where: str) -> bytes:
     return text.encode("utf-8")
 
 
+def _parents(root: str, relative: str) -> set[str]:
+    """`root` 아래에 `relative` 를 담으려면 있어야 하는 폴더 이름. `root` 를 포함한다."""
+    parts = relative.split("/")[:-1]
+    return {"/".join([root, *parts[:depth]]) for depth in range(len(parts) + 1)}
+
+
 def _collect(
     source: Path, root: str, replacements: Mapping[str, str]
 ) -> tuple[set[str], dict[str, bytes]]:
@@ -642,10 +680,7 @@ def _collect(
             raise ReleaseError(f"심볼릭 링크는 묶음에 담지 않는다: {path}")
         relative = path.relative_to(source).as_posix()
         contents[f"{root}/{relative}"] = _fill(path.read_bytes(), replacements, relative)
-        parent = relative.rpartition("/")[0]
-        while parent:
-            names.add(f"{root}/{parent}")
-            parent = parent.rpartition("/")[0]
+        names |= _parents(root, relative)
     return names, contents
 
 
@@ -668,20 +703,173 @@ def _pack(names: set[str], contents: Mapping[str, bytes]) -> bytes:
     return raw.getvalue()
 
 
-def build_bundle(source: Path, out_dir: Path, number: str, namespace: str) -> Path:
+def _replacements(number: str, namespace: str) -> dict[str, str]:
+    """판 번호와 이름공간을 검사하고 자리 표지에 채울 값을 낸다."""
     if parse_version(number) is None:
         raise ReleaseError(f"판 번호가 X.Y.Z 나 X.Y.Z-rc.N 꼴이 아니다: {number!r}")
     if _NAMESPACE.fullmatch(namespace) is None:
         raise ReleaseError(
             f"이미지 이름공간이 소문자·숫자·`._-` 로 된 이름 하나가 아니다: {namespace!r}"
         )
-    root = f"agent-os-{number}"
-    names, contents = _collect(source, root, {VERSION_MARKER: number, NAMESPACE_MARKER: namespace})
-    packed = _pack(names, contents)
-    out_dir.mkdir(parents=True, exist_ok=True)
-    target = out_dir / f"{root}.tar.gz"
+    return {VERSION_MARKER: number, NAMESPACE_MARKER: namespace}
+
+
+def _write(target: Path, packed: bytes) -> Path:
+    target.parent.mkdir(parents=True, exist_ok=True)
     target.write_bytes(packed)
     return target
+
+
+def build_bundle(source: Path, out_dir: Path, number: str, namespace: str) -> Path:
+    replacements = _replacements(number, namespace)
+    root = f"agent-os-{number}"
+    names, contents = _collect(source, root, replacements)
+    return _write(out_dir / f"{root}.tar.gz", _pack(names, contents))
+
+
+# ---------- 통합 배포의 묶음 ----------
+
+
+@dataclass(frozen=True)
+class RagEngineLock:
+    """잠금 파일이 고정한 문서 검색 서버의 판."""
+
+    version: str
+    sha256: str
+    url: str
+
+
+def read_lock(path: Path) -> RagEngineLock:
+    """`키=값` 줄과 `#` 로 시작하는 주석 줄로 된 잠금 파일을 읽는다."""
+    try:
+        lines = path.read_text(encoding="utf-8").splitlines()
+    except UnicodeDecodeError as error:
+        raise ReleaseError(f"{path.as_posix()} 를 읽지 못했다: {error}") from error
+    values: dict[str, str] = {}
+    for line in lines:
+        key, separator, value = line.strip().partition("=")
+        if separator and not key.startswith("#"):
+            values[key] = value
+
+    def field(key: str, valid: Callable[[str], bool]) -> str:
+        value = values.get(key, "")
+        if not valid(value):
+            raise ReleaseError(f"{path.as_posix()} 의 {key} 가 없거나 꼴이 틀렸다: {value!r}")
+        return value
+
+    return RagEngineLock(
+        version=field("RAG_ENGINE_VERSION", lambda value: parse_version(value) is not None),
+        sha256=field("RAG_ENGINE_BUNDLE_SHA256", lambda v: _SHA256.fullmatch(v) is not None),
+        url=field("RAG_ENGINE_BUNDLE_URL", lambda value: value.startswith("https://")),
+    )
+
+
+def _download(url: str) -> bytes:
+    try:
+        with urlopen(url, timeout=DOWNLOAD_TIMEOUT) as response:
+            data: bytes = response.read()
+    except (OSError, http.client.HTTPException) as error:
+        raise ReleaseError(
+            f"문서 검색 서버의 묶음을 받지 못했다({url}): {error}. "
+            "이미 받은 파일이 있으면 --rag-engine-bundle 로 준다"
+        ) from error
+    return data
+
+
+def _rag_engine_members(
+    archive: tarfile.TarFile, top: str, root: str
+) -> tuple[set[str], dict[str, bytes]]:
+    """`top/` 아래의 항목을 `root` 아래의 폴더 이름과 파일 내용으로 옮긴다."""
+    where = "문서 검색 서버의 묶음"
+    names = {root}
+    contents: dict[str, bytes] = {}
+    for member in archive:
+        parts = member.name.split("/")
+        if parts[0] != top or any(part in ("", ".", "..") for part in parts):
+            raise ReleaseError(f"{where}에 {top}/ 밖을 가리키는 이름이 있다: {member.name!r}")
+        if not (member.isreg() or member.isdir()):
+            raise ReleaseError(f"{where}에 링크나 특수 파일이 있다: {member.name!r}")
+        relative = parts[1:]
+        names |= _parents(root, "/".join(relative))
+        target = "/".join([root, *relative])
+        if member.isdir():
+            names.add(target)
+            continue
+        opened = archive.extractfile(member)
+        if opened is None or not relative or target in contents:
+            raise ReleaseError(f"{where}의 파일 이름이 겹치거나 틀렸다: {member.name!r}")
+        contents[target] = opened.read()
+    both = sorted(names & contents.keys())
+    if both:
+        raise ReleaseError(f"{where}에 파일이면서 폴더인 이름이 있다: {both}")
+    return names, contents
+
+
+def _unpack_rag_engine(data: bytes, version: str, root: str) -> tuple[set[str], dict[str, bytes]]:
+    """문서 검색 서버의 묶음(`rag-engine-<판>/` 하나)을 `root` 아래로 옮긴다.
+
+    디스크에 풀지 않는다. 그 폴더 밖을 가리키는 이름, 링크와 특수 파일, 같은 파일이 두 번 든 것,
+    파일 아래의 파일은 거절한다.
+    """
+    try:
+        with tarfile.open(fileobj=io.BytesIO(data), mode="r:gz") as archive:
+            return _rag_engine_members(archive, f"rag-engine-{version}", root)
+    except (tarfile.TarError, EOFError, OSError, zlib.error) as error:
+        raise ReleaseError(f"문서 검색 서버의 묶음을 압축 파일로 읽지 못했다: {error}") from error
+
+
+def _reference_files(
+    reference: Path, root: str, replacements: Mapping[str, str]
+) -> tuple[set[str], dict[str, bytes]]:
+    """`REFERENCE_FILES` 를 읽어 `root` 아래의 폴더 이름과 파일 내용으로 낸다.
+
+    잠금 파일은 사본이라 그대로 담고, 나머지는 자리 표지를 채운다.
+    """
+    names: set[str] = set()
+    contents: dict[str, bytes] = {}
+    for name in REFERENCE_FILES:
+        path = reference / name
+        if path.is_symlink() or (path.parent != reference and path.parent.is_symlink()):
+            raise ReleaseError(f"심볼릭 링크는 묶음에 담지 않는다: {path}")
+        data = path.read_bytes()
+        contents[f"{root}/{name}"] = data if name == LOCK_FILE else _fill(data, replacements, name)
+        names |= _parents(root, name)
+    return names, contents
+
+
+def build_reference_bundle(
+    reference: Path,
+    standalone: Path,
+    out_dir: Path,
+    number: str,
+    namespace: str,
+    rag_engine_bundle: Path | None = None,
+) -> Path:
+    """통합 배포의 묶음을 짓는다. 검사를 모두 지난 뒤에야 `out_dir` 에 쓴다."""
+    replacements = _replacements(number, namespace)
+    missing = [
+        (reference / name).as_posix()
+        for name in REFERENCE_FILES
+        if not (reference / name).is_file()
+    ]
+    if missing:
+        raise ReleaseError(f"통합 배포의 묶음에 담을 파일이 없다: {', '.join(missing)}")
+    lock = read_lock(reference / LOCK_FILE)
+    root = f"agent-os-reference-{number}"
+    names, contents = _collect(standalone, f"{root}/agent-os", replacements)
+    own_names, own_contents = _reference_files(reference, root, replacements)
+    if rag_engine_bundle is None:
+        data = _download(lock.url)
+    else:
+        data = rag_engine_bundle.read_bytes()
+    digest = hashlib.sha256(data).hexdigest()
+    if digest != lock.sha256:
+        raise ReleaseError(
+            f"문서 검색 서버의 묶음의 해시가 잠금 파일과 다르다: {digest} (잠금 파일 {lock.sha256})"
+        )
+    rag_names, rag_contents = _unpack_rag_engine(data, lock.version, f"{root}/rag-engine")
+    packed = _pack(names | own_names | rag_names, {**contents, **own_contents, **rag_contents})
+    return _write(out_dir / f"{root}.tar.gz", packed)
 
 
 # ---------- 번호 태그 판정 ----------
@@ -730,6 +918,13 @@ def _parser() -> argparse.ArgumentParser:
     bundle.add_argument("--namespace", required=True)
     bundle.add_argument("--source", default=DEFAULT_SOURCE)
     bundle.add_argument("--out", default=".")
+    reference = commands.add_parser("reference-bundle", help="통합 배포의 묶음을 짓는다")
+    reference.add_argument("--number", required=True)
+    reference.add_argument("--namespace", required=True)
+    reference.add_argument("--source", default=DEFAULT_SOURCE, help="단독 배포의 틀 폴더")
+    reference.add_argument("--reference", default=REFERENCE_SOURCE, help="통합 배포의 파일 폴더")
+    reference.add_argument("--rag-engine-bundle", help="이미 받은 문서 검색 서버의 묶음")
+    reference.add_argument("--out", default=".")
     return parser
 
 
@@ -759,18 +954,34 @@ def _number_command(repo: Path, head: str) -> int:
     return 0
 
 
+def _run_command(args: argparse.Namespace) -> int:
+    if args.command == "number":
+        return _number_command(Path(args.repo), args.head)
+    if args.command == "notes":
+        text = render_notes(Path(args.repo), args.number, _grype_reports(args.grype), args.head)
+        sys.stdout.write(text)
+        return 0
+    if args.command == "bundle":
+        print(build_bundle(Path(args.source), Path(args.out), args.number, args.namespace))
+        return 0
+    given = args.rag_engine_bundle
+    target = build_reference_bundle(
+        Path(args.reference),
+        Path(args.source),
+        Path(args.out),
+        args.number,
+        args.namespace,
+        None if given is None else Path(given),
+    )
+    print(target)
+    return 0
+
+
 def main(argv: Sequence[str]) -> int:
     args = _parser().parse_args(list(argv))
     try:
-        if args.command == "number":
-            return _number_command(Path(args.repo), args.head)
-        if args.command == "notes":
-            text = render_notes(Path(args.repo), args.number, _grype_reports(args.grype), args.head)
-            sys.stdout.write(text)
-            return 0
-        print(build_bundle(Path(args.source), Path(args.out), args.number, args.namespace))
-        return 0
-    except (ReleaseError, OSError) as error:  # OSError: 묶음을 쓰다 나는 파일 오류
+        return _run_command(args)
+    except (ReleaseError, OSError) as error:  # OSError: 파일을 읽고 쓰다 나는 오류
         print(f"{PREFIX}{error}", file=sys.stderr)
         return 1
 
