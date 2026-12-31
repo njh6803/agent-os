@@ -8,7 +8,7 @@
 
 **Blocked by:** 04 (처음 채우기 돕기가 두 폴더의 환경 변수와 인증서를 채운다). 04가 정한 옵션의 꼴과 `.env`를 고치는 길을 쓴다
 
-**Status:** ready-for-agent
+**Status:** in-progress
 
 ### 모델 서버를 잇는 일
 
