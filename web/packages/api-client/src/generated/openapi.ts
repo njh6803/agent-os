@@ -573,6 +573,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/evaluations/{evaluation_id}/report": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Read Evaluation Report */
+    get: operations["read_evaluation_report"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/evaluations/{evaluation_id}/resume": {
     parameters: {
       query?: never;
@@ -1829,6 +1846,18 @@ export interface components {
       denominator: number;
       /** Numerator */
       numerator: number;
+    };
+    /**
+     * EvaluationReport
+     * @description 내려받을 평가 보고서 파일.
+     */
+    EvaluationReport: {
+      /** File Name */
+      file_name: string;
+      /** Media Type */
+      media_type: string;
+      /** Text */
+      text: string;
     };
     /**
      * EvaluationRun
@@ -5925,6 +5954,85 @@ export interface operations {
       };
       /** @description 찾는 것이 없다 */
       404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 요청의 형식이 올바르지 않다 */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 서버가 요청을 처리하지 못했다 */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  read_evaluation_report: {
+    parameters: {
+      query?: {
+        format?: "html" | "markdown" | "json";
+        texts?: boolean;
+      };
+      header?: never;
+      path: {
+        evaluation_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["EvaluationReport"];
+        };
+      };
+      /** @description 토큰이 없거나 틀리다 */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 이 요청의 출처를 받지 않는다 */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 찾는 것이 없다 */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 기다리는 중이거나 도는 중이거나 중지하는 중인 평가다 */
+      409: {
         headers: {
           [name: string]: unknown;
         };
