@@ -53,6 +53,7 @@
 
 남은 단계:
 
+0. `origin/dev`를 합친다. 이 브랜치가 5커밋 뒤처진 채로, 인계하려고 `PUSH_BEHIND_OK=1`로 올렸다. 합친 뒤 검증 명령과 `tools/sibling_overlap.py`를 지난다.
 1. 커밋한 판에서 변이 표 `.scratch/answer-eval/probes/evals_home_mutations.toml`의 전체를 다시 돌린다. 앞의 실행 뒤에 셀프 리뷰를 반영해 시험을 고쳤다.
 2. 티켓 16의 수용 기준을 확인해 체크하고 `Status: done`으로 바꾼 뒤 `uv run python tools/plan_table.py`를 돌려 `.scratch/plan.md`와 함께 다음 커밋에 싣는다. 끝의 검증 항목에는 `e2e-stack`을 고치지 않아 다른 e2e는 치지 않았다고 적는다. answer-eval에 열린 티켓이 남아 `**끝:**` 줄은 적지 않는다.
 3. 일지의 "다음"과 회고, 푸시, dev로 가는 PR, 봇 회차. PR 본문에는 바뀐 사진, `complete`를 더하지 않은 것, 디자인 시스템 아티팩트에 아이콘을 아직 올리지 않은 것을 적는다.
