@@ -54,7 +54,7 @@ import {
 } from "./login-server-internal.ts";
 import type { OpenSite } from "./site-gate.ts";
 import { answerOpenness, parseAskedSites } from "./site-openness.ts";
-import { anonymousSubject, signSiteToken } from "./token.ts";
+import { anonymousSubject, signSiteToken, type TokenInput } from "./token.ts";
 
 export interface PortalRequest {
   readonly method: string;
@@ -769,11 +769,7 @@ function jsonAnswer(body: object): PortalResponse {
 function siteToken(
   context: PortalContext,
   site: OpenSite,
-  claims: {
-    readonly subject: string;
-    readonly nowSeconds: number;
-    readonly notAfterSeconds?: number;
-  },
+  claims: Pick<TokenInput, "subject" | "nowSeconds" | "notAfterSeconds" | "verifiedLogin">,
 ): string {
   return signSiteToken({
     privateKey: context.privateKey,
@@ -806,7 +802,8 @@ function anonymousAnswer(
  * 로그인한 사람의 답. 확인하지 않았으면 notice-required 이고, 했으면 로그인이 끝나는 시각을 넘지 않는 토큰이다. 토큰을 낼 때마다
  * 익명 식별자 쿠키의 만료를 다시 적는다(ADR 0050 결정 "익명 식별자 쿠키"). 그 쿠키가 고지 확인의 기록이라, 적지 않으면 매일 써도
  * 30일 뒤에 고지를 다시 묻는다. 로그인 상태 쿠키는 다시 내지 않는다. 끝나는 시각이 늘어나지 않아야 하기 때문이다. 토큰에는 이름을
- * 싣지 않고 답의 `name` 칸에 싣는다.
+ * 싣지 않고 답의 `name` 칸에 싣는다. 토큰에는 로그인 확인 표시를 적고, 둘 다 사이트만 이 브라우저의 익명 주체를 함께 적는다
+ * (step-up-login 명세 "위젯 테스트 페이지의 토큰"). 로그인만 받는 방식은 익명 주체의 토큰을 내지 않으므로 적지 않는다.
  */
 function signedInAnswer(
   request: PortalRequest,
@@ -824,6 +821,7 @@ function signedInAnswer(
     subject: state.subject,
     nowSeconds,
     notAfterSeconds: state.endsAtSeconds,
+    verifiedLogin: site.assurance === "both" ? { anonymousSubject: anonymousSubject(id) } : {},
   });
   return { ...jsonAnswer({ token: signed, ...who }), setCookies: [cookieFor(id, site, context)] };
 }

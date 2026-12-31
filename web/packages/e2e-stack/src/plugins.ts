@@ -8,6 +8,8 @@
 // - `markdown` 은 고정된 마크다운 출력(`markdownOutput`)을 낸다. 위젯이 제목, 표, 링크를 요소로 그리고 이미지 주소로 요청을
 //   보내지 않는지를 시험이 본다.
 // - `echo` 는 받은 요청의 글자 수를 낸다. 서버에 직접 보내는 글자 수 상한의 사례가 쓴다.
+// - `recall` 은 이 실행이 이어 간 대화의 앞선 교환 수와 받은 요청의 글자 수를 낸다. 대화가 이어졌는지를 답의 글로 본다
+//   (step-up-login 명세 "이음매와 사례" (가)). 위젯 테스트 페이지 e2e 가 쓴다.
 // - `approval` 은 add 를 승인 대상으로 두고 부른다. 결정을 기다리며 멈추므로, 새로 고친 뒤 멈춘 실행에 다시 붙는 사례가
 //   쓴다. 관리 화면 e2e 의 `gated` 와 같은 매니페스트다.
 //
@@ -20,7 +22,7 @@
 import { cpSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 
-export const AGENTS = ["tools", "html", "markdown", "echo", "approval"] as const;
+export const AGENTS = ["tools", "html", "markdown", "echo", "approval", "recall"] as const;
 /** 저장소의 계산 에이전트(`plugins/agents/calc`). 실제 모델을 부른다. */
 export const LLM_AGENT = "calc";
 /** 저장소의 기본 에이전트(`plugins/agents/assistant`). 문서 검색 연결로 근거를 찾아 출처를 달아 답한다. */
@@ -188,6 +190,15 @@ export function writeFixturePlugins(
     ],
   );
   writeEchoAgent(root);
+  agent(
+    "recall",
+    "",
+    [],
+    [
+      'answer = f"exchanges:{len(ctx.conversation.exchanges)} chars:{len(request)}"',
+      "yield RunFinished(run_id=ctx.run_id, ts=ctx.now(), output=answer)",
+    ],
+  );
   agent(
     "approval",
     'mcp = ["fixture"]\nrequires_approval = ["add"]\n',

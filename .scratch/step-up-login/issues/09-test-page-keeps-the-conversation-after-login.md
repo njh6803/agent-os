@@ -8,7 +8,7 @@
 
 **Blocked by:** 05 (위젯이 대화를 넘겨받는다), 그리고 기능 portal-login의 티켓 모두(로그인을 끝까지 마치는 흐름과 그 e2e). 05보다 먼저 병합하면 달라지는 것이 없고, portal-login이 끝나기 전에는 시험할 로그인이 없다.
 
-**Status:** ready-for-agent
+**Status:** in-progress
 
 ### 토큰
 

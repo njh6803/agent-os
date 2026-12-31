@@ -1,0 +1,32 @@
+# step-up-login 티켓 09 의 변이 표. 명세 "위젯 테스트 페이지의 토큰"의 표에서 적지 않는 칸(익명 주체의 login_verified, 로그인만 받는
+# 사이트의 anonymous_sub)을 더 적게 바꿔 본다. 그 칸을 보는 시험은 구현 전에도 초록이라 빨강을 본 적이 없다.
+#   PYTHONUTF8=1 uv run python tools/mutate.py .scratch/step-up-login/probes/portal_token_mutations.toml [번호 ...]
+
+[runner.portal]
+command = ["pnpm", "exec", "vitest", "run"]
+cwd = "web"
+judge = "vitest"
+
+[[mutation]]
+name = "확인하지 않은 사람에게도 로그인 확인 표시를 적으면 익명 주체의 줄이 빨갛다"
+runner = "portal"
+tests = ["apps/portal/server/handler.test.ts", "-t", "익명 주체에는 새 주장이 없다"]
+expect = "red"
+expect_output = ['''+   "login_verified": true''']
+
+[[mutation.edit]]
+file = "web/apps/portal/server/token.ts"
+old = '''login_verified: input.verifiedLogin === undefined ? undefined : true,'''
+new = '''login_verified: true,'''
+
+[[mutation]]
+name = "로그인만 받는 사이트의 토큰에도 익명 주체를 적으면 그 줄이 빨갛다"
+runner = "portal"
+tests = ["apps/portal/server/handler.test.ts", "-t", "로그인만 받는 사이트의 로그인 주체에는"]
+expect = "red"
+expect_output = ['''+   "anonymous_sub": "anon-''']
+
+[[mutation.edit]]
+file = "web/apps/portal/server/handler.ts"
+old = '''verifiedLogin: site.assurance === "both" ? { anonymousSubject: anonymousSubject(id) } : {},'''
+new = '''verifiedLogin: { anonymousSubject: anonymousSubject(id) },'''
