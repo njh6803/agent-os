@@ -88,7 +88,8 @@ export function EvaluationAccuracy({ row }: { readonly row: Evaluation }) {
       <span className="flex items-center gap-2">
         {accuracy.counted === 0 ? null : (
           <span className="font-mono text-mono font-medium">
-            {Math.round((accuracy.correct / accuracy.counted) * 100)}%
+            {/* 곱셈을 먼저 한다. 나눈 뒤 곱하면 23/40 이 57.4999…가 되어 보고서(58%)와 어긋난다. */}
+            {Math.round((accuracy.correct * 100) / accuracy.counted)}%
           </span>
         )}
         <span className="text-text-muted">

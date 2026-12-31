@@ -33,6 +33,21 @@
 - 고친 것(두 축의 Minor·Nit): 불리언 칸 둘(`mono`, `refreshable`)을 문자열 유니온으로 바꿨다. 진행 막대를 `h-progress`로 바꿨다. 쓰이지 않던 미리보기 prop `openSetMenuOf`를 지웠다. 늘 참이던 단언 하나를 지우고, 빈 화면에서 다시 읽다 실패하는 시험을 더했다. 시험 이름을 행동 문장으로 바꿨다. 낡거나 틀린 주석과 문장(아이콘 이름 수, `stack.ts`·`channel.ts`·`evals.e2e.ts` 머리, `deleteEvaluation`의 409 조건, `web-admin.md`의 권한 줄, 티켓 17이 단다고 적은 "생성" 단추)을 고쳤다.
 - 남긴 것: 확인 창의 `pending`·`failure` 모양이 백업의 삭제 창 둘과 같다. 평가 목록 둘의 `HEAD_CELL`·`CELL`·`Field`가 같다(목록마다 자기 것을 두는 것이 이 앱의 모양이다). `menuOf(row, { workerRunning })`는 상태 값을 넘기는 것이라 두었다. 변이 표를 `probes/README.md`에 올리지 않았다(기존 변이 표도 올리지 않는다).
 
+## PR 직전 리뷰
+
+인계받은 세션(`session_01HXNnb72WP1nbzBYFTLAMnt`)이 `origin/dev`를 합친 뒤에 돌렸다. CodeRabbit CLI가 클라우드 컨테이너에 없어(`which coderabbit`이 1) 대체 둘을 썼다.
+
+- **보안(내장 `/security-review`):** Medium 이상 지적 없음. 바뀐 코드는 모두 `web/` 아래라 서버의 인증과 권한 검사는 그대로다. 평가의 식별자는 서버가 준 값을 생성 클라이언트의 경로 인자로 넘기고, 주소의 `?tab=`은 `sets`와 견주기만 한다. 더한 줄에 `dangerouslySetInnerHTML`, `eval`, 웹 저장소, 로그 출력, 이동은 없었다(서브태스크의 정적 읽기). 경로 인자의 인코딩은 openapi-fetch의 기본 동작에 기댔고 라이브러리 코드는 열지 않았다.
+- **버그·성능(`bug-perf-review` 서브에이전트):** Critical·Major 없음, Minor 셋.
+  - 고친다: 목록의 정답률이 반에 걸리면 보고서와 1% 어긋난다(23/40이 화면 57%, 보고서 58%). 곱셈을 먼저 하게 바꾼다.
+  - 고친다: 탭의 방향 글쇠 처리기가 Alt·Ctrl·Meta를 가리지 않아 브라우저의 뒤로 가기(Alt+왼쪽)를 가로챈다.
+  - 두 건 모두 시험을 먼저 더해 빨강을 봤다(`pnpm -C web exec vitest run apps/admin/components/pages/EvalsPage.test.tsx`에서 4개 실패, 25개 통과).
+  - 남긴다: '다시 돌리기'로 도는 평가는 진행 막대가 처음부터 가득 차 보인다. 서버의 `finished_count`가 앞 바퀴의 실패한 시도도 끝난 자리로 센다(코드 읽기, `evaluation/slots.py`의 `results_by_slot`). 명세는 다시 돌리는 동안 앞 시도의 결과가 남는다고만 적고 진행을 세는 법은 정하지 않았다. 서버와 명세의 일이라 이 PR에서 고치지 않는다.
+
+## 디자인 시스템 확인
+
+`/sync-design-system 확인`: `clean`, 결정은 `continue`. 이 세션에서는 `read_file`이 아티팩트를 거절해(다른 조직 소유) `read_shared_artifact`로 읽었고, 받은 파일 19개는 이 세션의 기록에서 뽑아 저장해 서버가 알려 준 크기와 맞댔다.
+
 ## 본 것
 
 - 그린 화면의 "평가 세트 생성" 단추를 맡은 티켓이 없다. 티켓 17은 올리기 단추만 달고 18은 있는 세트를 고친다(두 티켓을 읽었다).

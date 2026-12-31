@@ -167,6 +167,17 @@ describe("목록", () => {
     expect(within(finished).getByText("판정 없음 1개")).toBeDefined();
   });
 
+  test("비율이 반에 걸리면 보고서처럼 올려 적는다", async () => {
+    serveEvaluations({
+      evaluations: [
+        evaluation({ criterion_count: 40, accuracy: { correct: 23, counted: 40, unjudged: 0 } }),
+      ],
+    });
+    await open();
+
+    expect((await row("2026-12-22 16:04")).textContent).toContain("58%");
+  });
+
   test("판정이 없는 답이 없으면 그 줄을 두지 않고, 여러 회차면 번으로 센다", async () => {
     serveEvaluations({
       evaluations: [
@@ -253,6 +264,22 @@ describe("평가 세트 탭", () => {
     await user.keyboard("{ArrowRight}");
     expect(document.activeElement).toBe(first);
   });
+
+  test.each(["Alt", "Control", "Meta"])(
+    "%s 글쇠를 함께 누른 방향 글쇠는 브라우저에 맡겨 탭을 옮기지 않는다",
+    async (modifier) => {
+      serveEvaluations();
+      await open();
+      const user = userEvent.setup();
+
+      const first = await screen.findByRole("tab", { name: /^평가 \d/ });
+      first.focus();
+      await user.keyboard(`{${modifier}>}{ArrowLeft}{/${modifier}}`);
+
+      expect(first).toHaveProperty("ariaSelected", "true");
+      expect(document.activeElement).toBe(first);
+    },
+  );
 });
 
 describe("빈 화면과 알림", () => {

@@ -40,8 +40,11 @@ export function Tabs<K extends string>({
 }: TabsProps<K>) {
   const buttons = useRef(new Map<K, HTMLButtonElement>());
 
-  /** 방향 글쇠와 Home·End 로 옮긴다. 끝에서는 반대쪽 끝으로 돈다. */
+  /** 방향 글쇠와 Home·End 로 옮긴다. 끝에서는 반대쪽 끝으로 돈다. 조합 글쇠(Alt+왼쪽은 뒤로 가기)는 브라우저에 맡긴다. */
   function onKeyDown(event: KeyboardEvent): void {
+    if (event.altKey || event.ctrlKey || event.metaKey) {
+      return;
+    }
     const at = items.findIndex((item) => item.key === selected);
     const target = targetOf(event.key, at, items.length);
     const item = target === null ? undefined : items[target];
