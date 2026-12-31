@@ -12,8 +12,6 @@
 
 3.4.3은 함께 돌던 형제 브랜치(`chore/merge-md-split-release-path`)가 먼저 매겨 비워 두었다. 그 브랜치는 3.4.4 뒤에 병합되어 3.4.6으로 올렸다.
 
-3.4.11은 함께 돌던 형제 브랜치(`chore/constitution-lists-llm-portal-login-case`)가 먼저 매겨 비워 두었다.
-
 3.4.5는 함께 돌던 형제 브랜치(`chore/cloud-session-hands-off`)가 먼저 매겨 비워 두었다. 그 브랜치는 3.4.6 뒤에 병합되어 3.4.7로 올렸다.
 
 3.1.14는 함께 돌던 형제 브랜치(`feature/12-release-notes-changed-example-plugins`)가 먼저 매겨 비워 두었다. 그 브랜치는 3.1.15 뒤에 병합되어 3.1.16으로 올렸다.

@@ -5,6 +5,13 @@ run() 과 resume() 이 에이전트를 부르기 전에 대화를 두고 하는 
 이 모듈이 바뀌는 이유(대화를 읽고 줄이는 것)가 다르다. 포트는 늘지 않는다
 — 쓰는 것은 TraceStore.read, ChatModel.ainvoke, Clock.now 다.
 
+**대화 넘겨받기(ADR 0060).** 로그인하면 주체가 바뀌는 사이트에서 로그인한 사람이 로그인하기 전의
+대화를 잇는다. 넘겨받은 첫 실행의 시작 이벤트가 `taken_over_principal` 에 앞 실행의 주체를 적고, 그
+뒤의 실행은 앞 실행의 칸을 그대로 옮겨 적는다(`Owner`). 첫 실행만 적으면 바로가기를 따라 같은
+에이전트의 실행만 읽는 대화가 그 실행을 읽지 않은 채 익명 실행에 닿아 멀쩡한 대화가 깨진 기록이 된다
+(프로브 `.scratch/step-up-login/probes/boundary_reads.py`). 거슬러 읽기는 만난 실행을 바로 앞서
+읽은(더 새로운) 실행과 견준다(`_follows_on`).
+
 **바로가기.** 시작 이벤트의 shortcuts 는 에이전트마다 그 대화에서 그 에이전트가 가장 최근에 처리한
 실행을 가리키는 지도다(ADR 0022 의 둘째 2026-10-15 이력). 새 대화는 빈 지도이고, 이어 가기는 앞
 실행의 지도에 앞 실행 자신을 덮어 쓴다(`shortcuts_after`). 앞 실행에 지도가 없으면(옛 대화) 새
@@ -193,10 +200,23 @@ class Gathered:
 @dataclass(frozen=True)
 class Continued:
     """이어 가기 판정을 지난 것. 거슬러 읽기가 모은 것과 새 실행의 시작 이벤트에 쓸 지도(옛 대화는
-    없음)."""
+    없음)와 넘겨받은 주체(넘겨받지 않은 대화는 없음)."""
 
     gathered: Gathered
     shortcuts: Mapping[AgentName, RunId] | None
+    taken_over: Principal | None
+
+
+@dataclass(frozen=True)
+class Owner:
+    """실행 하나가 누구의 대화인지. 주체와, 로그인하기 전의 대화를 넘겨받았으면 그 전의 주체다."""
+
+    principal: Principal
+    taken_over: Principal | None
+
+    @classmethod
+    def of(cls, started: RunStarted) -> Owner:
+        return cls(principal=started.principal, taken_over=started.taken_over_principal)
 
 
 @dataclass(frozen=True)
@@ -222,11 +242,21 @@ class Fold:
 
 
 def gather_continued(
-    trace: TraceStore, previous: RunId, agent: AgentName, principal: Principal
+    trace: TraceStore,
+    previous: RunId,
+    agent: AgentName,
+    principal: Principal,
+    takeover: Principal | None,
 ) -> Continued:
     """run() 의 이어 가기 판정. 앞 실행을 하위 타입으로 가른 뒤 고리를 거슬러 읽고, 새 실행의 지도를
     짓는다. 지도가 있으면 바로가기를 따라가고(`_follow`) 없으면 앞 실행을 하나씩 따라간다(`_walk`).
     run() 이 이것 전부를 한 번의 스레드 호출로 부르므로 판정 하나를 떼어 루프 위로 옮기지 않는다.
+
+    `takeover` 는 요청이 넘겨받을 수 있는 익명 주체다. 로그인 확인 표시가 있는 최종 사용자의 요청만
+    가진다(부르는 `run()` 이 가른다). 앞 실행의 주체가 요청한 주체와 같으면 그대로 잇고, 다르면
+    `takeover` 와 같고 앞 실행에 넘겨받은 주체가 적혀 있지 않을 때만 넘겨받는다 — 넘겨받은 주체가
+    적힌 실행은 다시 넘겨받지 못한다(ADR 0060). 익명 실행 자체는 다른 로그인 주체도 따로 넘겨받아
+    갈라진다.
 
     규칙: 없음(`Absent`) → 손상(`TraceDamagedBeforePrincipal`) → 다른 주체(`DifferentPrincipal`) →
     끝나지 않음(`NotContinuable`)이다. 손상이 주체보다 앞인 이유는 손상된 트레이스의 주체를 믿을 수
@@ -249,7 +279,12 @@ def gather_continued(
         link = read_link(trace, previous)
     if link is None:
         raise Absent(f"이어 갈 앞 실행이 없다: {previous}")
-    if link.started.principal != principal:
+    older = Owner.of(link.started)
+    if older.principal == principal:
+        owner = Owner(principal=principal, taken_over=older.taken_over)
+    elif older.principal == takeover and older.taken_over is None:
+        owner = Owner(principal=principal, taken_over=takeover)
+    else:
         raise DifferentPrincipal(
             f"앞 실행 {previous} 은 요청한 주체의 실행이 아니라 이어 갈 수 없다"
         )
@@ -260,18 +295,20 @@ def gather_continued(
     check_record_rules(link)
     shortcuts = shortcuts_after(link)
     if shortcuts is None:
-        gathered = _walk(trace, link, link.last, agent, principal, summary=None)
+        gathered = _walk(trace, link, link.last, agent, summary=None)
     else:
+        target = shortcuts.get(agent)
         gathered = _follow(
             trace,
             link.run_id,
-            shortcuts.get(agent),
+            target,
             agent,
-            principal,
+            # 바로 앞서 읽은 것은 앞 실행이다. 지도가 앞 실행을 가리키면 그것은 새 실행과 견준다
+            newer=owner if target == link.run_id else older,
             summary=None,
             known=link,
         )
-    return Continued(gathered=gathered, shortcuts=shortcuts)
+    return Continued(gathered=gathered, shortcuts=shortcuts, taken_over=owner.taken_over)
 
 
 def shortcuts_after(link: Link) -> Mapping[AgentName, RunId] | None:
@@ -293,7 +330,8 @@ def resumed_conversation(trace: TraceStore, own: Link) -> Conversation:
     칸, 옛 대화에서는 앞 실행 자신)이면 아무것도 읽지 않는다 — 가장 최근 교환까지 접힌 실행이고
     꼬리가 비어 있다. 모듈 독스트링의 "재개". 앞 실행이 없으면(이어 가지 않은 실행, 형식 2로 쓰인
     트레이스) 거슬러 읽을 것이 없다. 있는데 그 실행이 없거나 깨졌으면 요청이 아니라 서버의 기록이
-    가리킨 것이라 `PluginError` 그대로다. 주체의 비교 대상은 멈춘 실행의 `run_started` 주체다.
+    가리킨 것이라 `PluginError` 그대로다. 견주는 처음은 멈춘 실행의 `run_started` 주체와 넘겨받은
+    주체다.
     """
     started = own.started
     previous = started.previous_run
@@ -305,7 +343,7 @@ def resumed_conversation(trace: TraceStore, own: Link) -> Conversation:
             started.run_id,
             started.shortcuts.get(started.agent),
             started.agent,
-            started.principal,
+            newer=Owner.of(started),
             summary=own.summary,
             passed=frozenset({started.run_id}),
         )
@@ -315,8 +353,8 @@ def resumed_conversation(trace: TraceStore, own: Link) -> Conversation:
     link = read_link(trace, previous)
     if link is None:
         raise PluginError(f"실행 {started.run_id} 이 이어 간 앞 실행이 없다: {previous}")
-    finished = _finished_of(link, started.principal)
-    gathered = _walk(trace, link, finished, started.agent, started.principal, summary=own.summary)
+    finished = _finished_of(link, Owner.of(started))
+    gathered = _walk(trace, link, finished, started.agent, summary=own.summary)
     return gathered.conversation()
 
 
@@ -382,6 +420,8 @@ def check_record_rules(link: Link) -> None:
     "이어 간 실행의 재개"). 어긋나면 기록이 깨진 것이라 PluginError 이고 메시지가 그 실행과 이유를
     든다.
 
+    넘겨받은 주체는 이어 간 실행만 든다. 앞 실행이 없는 실행이 들면 손편집이다.
+
     지도와 앞 실행 필드의 일관성은 앞 실행을 따로 읽지 않고 볼 수 있는 둘만 본다 — 앞 실행이 없으면
     지도가 비어 있고, 있으면 지도의 값 가운데 그 앞 실행이 있다. 그 칸의 키(앞 실행의 에이전트)는 앞
     실행을 읽어야 댈 수 있어 보지 않는다. 그래서 앞 실행이 아닌 칸을 손으로 지운 지도와 앞 실행 칸의
@@ -398,6 +438,8 @@ def check_record_rules(link: Link) -> None:
     if older is None and link.summary_at:
         # 요약은 이어 가기에서만 만들어진다. 고리의 처음이 요약을 들면 손편집이다.
         raise PluginError(f"이어 가지 않은 실행 {run_id} 에 대화 요약 이벤트가 있다")
+    if older is None and link.started.taken_over_principal is not None:
+        raise PluginError(f"이어 가지 않은 실행 {run_id} 에 넘겨받은 주체가 있다")
     if link.summary is not None and not is_run_id(link.summary.last_covered_run):
         raise PluginError(
             f"실행 {run_id} 의 요약에 든 마지막 실행이 패턴을 어긴다: "
@@ -417,12 +459,24 @@ def check_record_rules(link: Link) -> None:
         raise PluginError(f"실행 {run_id} 의 바로가기에 앞 실행 {older} 이 없다")
 
 
-def _finished_of(link: Link, principal: Principal) -> RunFinished:
-    """고리의 중간 실행이 같은 주체의 끝난 실행인지. 끝남을 본 그 `run_finished` 를 돌려줘 부르는
-    쪽이 다시 좁히지 않는다. 같은 두 조건이 요청이 댄 앞 실행에서는 `gather_continued` 의 하위
-    타입이고, 고리의 중간 실행에서는 기록이 깨진 것이다(ADR 0022)."""
-    if link.started.principal != principal:
-        raise PluginError(f"고리의 실행 {link.run_id} 은 다른 주체의 실행이다")
+def _follows_on(older: Owner, newer: Owner) -> bool:
+    """만난 실행(`older`)이 바로 앞서 읽은 더 새로운 실행(`newer`)의 대화에 드는지(질의). 주체가
+    같으면 넘겨받은 주체도 같아야 한다. 주체가 다르면 `older` 가 넘겨받은 경계다 — `newer` 가 적은
+    넘겨받은 주체가 `older` 의 주체이고 `older` 는 그 칸을 비웠다(ADR 0060 의 이력 2026-12-29)."""
+    if older.principal == newer.principal:
+        return older.taken_over == newer.taken_over
+    return older.principal == newer.taken_over and older.taken_over is None
+
+
+def _finished_of(link: Link, newer: Owner) -> RunFinished:
+    """고리의 중간 실행이 뒤 실행과 같은 대화의 끝난 실행인지(`_follows_on`). 끝남을 본 그
+    `run_finished` 를 돌려줘 부르는 쪽이 다시 좁히지 않는다. 같은 두 조건이 요청이 댄 앞 실행에서는
+    `gather_continued` 의 하위 타입이고, 고리의 중간 실행에서는 기록이 깨진 것이다(ADR 0022)."""
+    if not _follows_on(Owner.of(link.started), newer):
+        raise PluginError(
+            f"고리의 실행 {link.run_id} 은 뒤의 실행과 맞지 않는다: 주체가 다르거나 넘겨받은 "
+            "주체가 어긋난다"
+        )
     if not isinstance(link.last, RunFinished):
         raise PluginError(
             f"고리의 실행 {link.run_id} 은 끝나지 않았다: 상태 {run_status(link.last)}"
@@ -435,7 +489,6 @@ def _walk(
     first: Link,
     first_finished: RunFinished,
     agent: AgentName,
-    principal: Principal,
     *,
     summary: ConversationSummarized | None,
 ) -> Gathered:
@@ -468,7 +521,7 @@ def _walk(
         if older_link is None:
             raise PluginError(f"고리의 실행이 없다: {older} (실행 {link.run_id} 의 앞 실행)")
         reads += 1
-        link, finished = older_link, _finished_of(older_link, principal)
+        link, finished = older_link, _finished_of(older_link, Owner.of(link.started))
 
 
 def _follow(
@@ -476,8 +529,8 @@ def _follow(
     source: RunId,
     target: RunId | None,
     agent: AgentName,
-    principal: Principal,
     *,
+    newer: Owner,
     summary: ConversationSummarized | None,
     passed: frozenset[RunId] = frozenset(),
     known: Link | None = None,
@@ -486,8 +539,9 @@ def _follow(
 
     `source` 는 `target` 을 가리킨 지도를 든 실행이고 메시지가 그것을 든다. `passed` 는 부르는 쪽이
     이미 지난 실행(재개하는 실행 자신)이라 지도가 그것을 가리키면 순환이다. `known` 은 부르는 쪽이
-    이미 읽은 실행(이어 가기의 앞 실행)이라 지도가 그것을 가리키면 다시 읽지 않는다. 읽은 실행마다
-    기록 규칙, 주체, 끝남, 에이전트가 지도의 키와 같음, 지도가 있음을 보고 어긋나면 `PluginError`
+    이미 읽은 실행(이어 가기의 앞 실행)이라 지도가 그것을 가리키면 다시 읽지 않는다. `newer` 는
+    처음 읽는 실행을 견줄 더 새로운 실행이다. 읽은 실행마다 기록 규칙, 주체와 넘겨받은 주체, 끝남,
+    에이전트가 지도의 키와 같음, 지도가 있음을 보고 어긋나면 `PluginError`
     다. 순환과 멈춤의 순서는 `_walk` 와 같다 — 지나온 실행을 먼저 보고 그다음 요약에 든 마지막
     실행이고, 읽기 상한은 읽기 바로 앞이다. `known` 은 읽기 상한에 하나로 센다. 재개는 앞 실행을
     따로 읽지 않으므로 읽은 것만 세는데, 상한에 닿을 만큼 모은 이어 가기는 교환 수 기준을 넘겨
@@ -524,7 +578,8 @@ def _follow(
             )
         visited.add(target)
         check_record_rules(link)
-        finished = _finished_of(link, principal)
+        finished = _finished_of(link, newer)
+        newer = Owner.of(link.started)
         if link.started.agent != agent:
             raise PluginError(
                 f"바로가기가 가리킨 실행 {target} 의 에이전트 {link.started.agent} 가 바로가기의 "

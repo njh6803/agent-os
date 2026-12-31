@@ -22,7 +22,7 @@ from collections.abc import (
     Sequence,
 )
 from contextlib import aclosing, asynccontextmanager, suppress
-from dataclasses import fields
+from dataclasses import dataclass, fields
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Literal, NoReturn, TypeGuard
@@ -3837,6 +3837,7 @@ async def _continue(
     visible_agents: frozenset[AgentName] | None = None,
     timeout_seconds: float | None = None,
     models: ModelSource | None = None,
+    login: LoginCheck = UNCHECKED,
 ) -> list[Event]:
     """앞 실행을 가리켜 새 실행을 일으킨다. 에이전트를 주지 않으면 판정 에이전트다."""
     return [
@@ -3846,7 +3847,7 @@ async def _continue(
             request,
             principal,
             previous_run=RunId(previous),
-            login=NoLoginCheck(),
+            login=login,
             visible_agents=visible_agents,
             timeout_seconds=timeout_seconds,
             default_model=DEFAULT_MODEL,
@@ -5735,7 +5736,7 @@ async def test_이어_가기_사이에_한도를_내린_뒤의_재개는_자기_
 
     events = await _resume(_RUN_1, model, trace, clock, tools=tools, plugins=plugins)
 
-    assert events[-1].type == "run_finished"
+    assert events[-1].type == "run_finished", f"재개가 끝나지 않았다: {[e.type for e in events]}"
     assert model.calls == 3
     assert set(trace.reads) == {_RUN_1, RunId("r2")}
     recorded = next(e for e in trace.events if isinstance(e, LlmCalled) and e.prompt)
@@ -5911,7 +5912,7 @@ async def test_상한에서_멈춘_이어_간_실행의_재개는_같은_실행�
 
     events = await _resume(_RUN_1, model, trace, clock, tools=tools, plugins=plugins)
 
-    assert events[-1].type == "run_finished"
+    assert events[-1].type == "run_finished", f"재개가 끝나지 않았다: {[e.type for e in events]}"
     walked = [run_id for run_id in trace.reads if run_id != _RUN_1]
     assert len(walked) == 100
     assert RunId("r0") not in walked
@@ -6049,7 +6050,7 @@ async def test_이어_가기의_거슬러_읽기_동안_이벤트_루프가_돈�
         group.cancel_scope.cancel()
 
     assert events[-1].type == "run_finished"
-    assert trace.saw_beat == [True] * blocked
+    assert trace.saw_beat == [True] * blocked, f"박동을 못 본 읽기가 있다: {trace.saw_beat}"
 
 
 class HeldTrace(FakeTrace):
@@ -10508,3 +10509,435 @@ async def test_에이전트_표의_로그인_요구_줄이_없는_도구를_가�
     )
 
     assert "agents.calc.require_login.0" in str(events[-1])
+
+
+# --- 대화 넘겨받기 -------------------------------------------------------------
+#
+# 로그인하면 질문하는 사람의 주체가 바뀌는 사이트에서, 로그인한 사람이 로그인하기 전의 대화를 이어
+# 간다(step-up-login 03, ADR 0060, 명세 "대화 넘겨받기의 판정"·"넘겨받은 주체를 이어받아 적는다").
+# 새 값은 시작 이벤트의 `taken_over_principal` 하나이고, 넘겨받은 첫 실행부터 이 대화를 잇는 실행
+# 모두가 그 값을 적는다. 거슬러 읽기는 만난 실행을 바로 앞서 읽은(더 새로운) 실행과 견준다.
+
+ANON_ONE = Principal("https://shop.example|anon-1")
+ANON_TWO = Principal("https://shop.example|anon-2")
+KIM = Principal("https://shop.example|kim")
+PARK = Principal("https://shop.example|park")
+
+
+def _claiming(anonymous: Principal | None, *, verified: bool = True) -> EndUserLogin:
+    """토큰의 두 주장을 담은 로그인 값. 사이트가 만드는 것은 표시가 있을 때만 익명 주체를 담지만,
+    core 는 표시도 스스로 본다."""
+    return EndUserLogin(login_verified=verified, anonymous_principal=anonymous)
+
+
+def _run_before(
+    trace: FakeTrace,
+    run_id: str,
+    principal: Principal,
+    *,
+    previous: str | None = None,
+    taken_over: Principal | None = None,
+    agent: str = "alpha",
+    shortcuts: Mapping[str, str] | None = None,
+) -> None:
+    """끝난 실행 하나를 넘겨받은 주체 칸까지 손으로 쓴다."""
+    trace.write(
+        RunStarted(
+            run_id=RunId(run_id),
+            ts=FIXED_NOW,
+            agent=AgentName(agent),
+            request=f"q-{run_id}",
+            principal=principal,
+            previous_run=None if previous is None else RunId(previous),
+            shortcuts=_map_of(shortcuts),
+            taken_over_principal=taken_over,
+        )
+    )
+    trace.write(RunFinished(run_id=RunId(run_id), ts=FIXED_NOW, output=f"a-{run_id}"))
+
+
+def _from_anonymous(trace: FakeTrace) -> str:
+    """익명 주체 1 의 끝난 실행 하나."""
+    _run_before(trace, "r0", ANON_ONE, shortcuts={})
+    return "r0"
+
+
+def _taken_from_anonymous(trace: FakeTrace) -> str:
+    """익명 주체 1 의 실행을 KIM 이 넘겨받아 이은 끝난 실행."""
+    _from_anonymous(trace)
+    _run_before(trace, "r1", KIM, previous="r0", taken_over=ANON_ONE, shortcuts={"alpha": "r0"})
+    return "r1"
+
+
+def _from_login(trace: FakeTrace) -> str:
+    """KIM 이 처음부터 로그인하고 나눈 끝난 실행."""
+    _run_before(trace, "r0", KIM, shortcuts={})
+    return "r0"
+
+
+async def _continue_as(
+    previous: str, trace: FakeTrace, clock: FakeClock, principal: Principal, login: LoginCheck
+) -> list[Event]:
+    return await _continue(previous, trace, clock, name="alpha", principal=principal, login=login)
+
+
+@pytest.mark.parametrize(
+    ("build", "principal", "login", "expected"),
+    [
+        pytest.param(_from_login, KIM, _claiming(None, verified=False), None, id="1-같다"),
+        pytest.param(_from_login, KIM, _claiming(ANON_ONE), None, id="1-같다-새-주장"),
+        pytest.param(_taken_from_anonymous, KIM, _claiming(None), ANON_ONE, id="1-넘겨받은-대화"),
+        pytest.param(_from_anonymous, KIM, _claiming(ANON_ONE), ANON_ONE, id="2-넘겨받는다"),
+        pytest.param(_from_login, PARK, _claiming(KIM), KIM, id="9-처음부터-로그인한-대화"),
+    ],
+)
+async def test_넘겨받기_표에서_이어_가는_줄은_시작_이벤트에_넘겨받은_주체를_적는다(
+    trace: FakeTrace,
+    clock: FakeClock,
+    build: Callable[[FakeTrace], str],
+    principal: Principal,
+    login: LoginCheck,
+    expected: Principal | None,
+) -> None:
+    previous = build(trace)
+    before = list(trace.events)
+
+    events = await _continue_as(previous, trace, clock, principal, login)
+
+    started = _started_of(events)
+    assert started.principal == principal
+    assert started.taken_over_principal == expected
+    assert events[-1].type == "run_finished"
+    # 지나간 실행의 기록은 고쳐 쓰지 않는다
+    assert trace.events[: len(before)] == before
+
+
+@pytest.mark.parametrize(
+    ("build", "principal", "login"),
+    [
+        pytest.param(_from_anonymous, KIM, _claiming(None), id="3-표시만"),
+        pytest.param(
+            _from_anonymous, KIM, _claiming(ANON_ONE, verified=False), id="4-표시-없이-익명만"
+        ),
+        pytest.param(_from_anonymous, KIM, NoLoginCheck(), id="4-따지지-않는-실행"),
+        pytest.param(_from_anonymous, KIM, _claiming(ANON_TWO), id="5-다른-익명"),
+        pytest.param(_from_login, ANON_ONE, _claiming(None, verified=False), id="7-로그아웃-뒤"),
+        pytest.param(_taken_from_anonymous, PARK, _claiming(ANON_ONE), id="8-처음-익명"),
+        pytest.param(_taken_from_anonymous, PARK, _claiming(KIM), id="8-넘겨받은-계정"),
+    ],
+)
+async def test_넘겨받기_표에서_거절하는_줄은_다른_주체이고_트레이스를_남기지_않는다(
+    trace: FakeTrace,
+    clock: FakeClock,
+    build: Callable[[FakeTrace], str],
+    principal: Principal,
+    login: LoginCheck,
+) -> None:
+    previous = build(trace)
+    before = list(trace.events)
+
+    with pytest.raises(DifferentPrincipal, match=previous):
+        await _continue_as(previous, trace, clock, principal, login)
+
+    assert trace.events == before
+
+
+async def test_넘겨받기_표의_여섯째_줄_다른_계정도_같은_익명_실행을_넘겨받아_갈라진다(
+    trace: FakeTrace, clock: FakeClock
+) -> None:
+    """익명 실행에는 넘겨받은 주체가 적혀 있지 않아 다른 로그인 주체도 따로 넘겨받는다."""
+    _taken_from_anonymous(trace)
+
+    events = await _continue_as("r0", trace, clock, PARK, _claiming(ANON_ONE))
+
+    assert _started_of(events).taken_over_principal == ANON_ONE
+    # 갈라진 대화는 KIM 이 넘겨받은 뒤의 이야기를 모른다
+    assert _unwoven(_output_of(events)) == (None, [["q-r0", "a-r0"]])
+
+
+async def test_익명_주체가_자기_실행을_다시_이어_가는_것은_지금처럼_된다(
+    trace: FakeTrace, clock: FakeClock
+) -> None:
+    _taken_from_anonymous(trace)
+
+    events = await _continue_as("r0", trace, clock, ANON_ONE, _claiming(None, verified=False))
+
+    assert _started_of(events).taken_over_principal is None
+    assert events[-1].type == "run_finished"
+
+
+async def test_돌거나_멈춘_익명_실행은_넘겨받기_주장이_있어도_구독하거나_결정할_수_없다(
+    trace: FakeTrace, clock: FakeClock
+) -> None:
+    trace.write(
+        RunStarted(
+            run_id=RunId("r0"),
+            ts=FIXED_NOW,
+            agent=AgentName("alpha"),
+            request="q",
+            principal=ANON_ONE,
+            shortcuts={},
+        )
+    )
+    trace.write(RunPaused(run_id=RunId("r0"), ts=FIXED_NOW, tool="send", args={}))
+    before = list(trace.events)
+
+    with pytest.raises(DifferentPrincipal):
+        read_own_run(trace, RunId("r0"), KIM, None)
+    with pytest.raises(DifferentPrincipal):
+        await _resume(
+            RunId("r0"),
+            GenericFakeChatModel(messages=iter([])),
+            trace,
+            clock,
+            approver=KIM,
+            login=_claiming(ANON_ONE),
+        )
+    # 이어 가기는 주체 판정을 지난 뒤 끝남에서 막힌다. 판정의 차례는 그대로다
+    with pytest.raises(NotContinuable):
+        await _continue_as("r0", trace, clock, KIM, _claiming(ANON_ONE))
+
+    assert trace.events == before
+
+
+# 제품 코드로 지은 대화를 시작할 때와 재개할 때 모두 읽는다. 프로브 `boundary_reads.py` 의 갈래
+# 가운데 에이전트 하나와 둘, 요약, 지도 없는 옛 대화다.
+
+
+@dataclass(frozen=True)
+class _Turn:
+    """대화의 질문 하나. `long` 이면 요청이 길고, `folds` 이면 그 실행이 앞 교환을 접는다."""
+
+    agent: str
+    principal: Principal
+    long: bool = False
+    folds: bool = False
+
+    def login(self) -> EndUserLogin:
+        if self.principal == ANON_ONE:
+            return _claiming(None, verified=False)
+        return _claiming(ANON_ONE)
+
+    def request(self, index: int) -> str:
+        return f"q{index}" + ("!" * 40 if self.long else "")
+
+
+_ANON_A = _Turn("alpha", ANON_ONE)
+_KIM_A = _Turn("alpha", KIM)
+_KIM_B = _Turn("bravo", KIM)
+_ANON_LONG = _Turn("alpha", ANON_ONE, long=True)
+_KIM_FOLDS = _Turn("alpha", KIM, folds=True)
+
+
+@pytest.mark.parametrize("old", [False, True], ids=["바로가기", "옛-대화"])
+@pytest.mark.parametrize(
+    ("turns", "summary", "kept"),
+    [
+        pytest.param([_ANON_A, _KIM_A], None, [0, 1], id="에이전트-하나"),
+        pytest.param([_ANON_A, _KIM_B], None, [0], id="에이전트-둘"),
+        pytest.param([_ANON_LONG, _ANON_A, _KIM_B, _KIM_FOLDS], "요약 글", [1, 3], id="요약"),
+    ],
+)
+async def test_제품_코드로_지은_넘겨받은_대화를_시작할_때와_재개할_때_모두_읽는다(
+    trace: FakeTrace,
+    clock: FakeClock,
+    *,
+    old: bool,
+    turns: list[_Turn],
+    summary: str | None,
+    kept: list[int],
+) -> None:
+    """지나간 질문을 `run()` 으로 차례대로 짓고, 그 뒤 alpha 에 묻는 KIM 의 마지막 실행을 멈춰 재개
+    한다. 옛 대화는 첫 실행만 지도 없이 손으로 쓰고, 그 뒤는 제품 코드가 지도 없음을 이어 쓴다."""
+    plugins = FakePlugins(
+        {"alpha": WeavingGatedAgent(), "bravo": WeavingGatedAgent()},
+        mcp=["srv"],
+        servers=["srv"],
+        requires_approval=["send"],
+    )
+    tools = FakeTools({"send": "sent"})
+    previous: RunId | None = None
+
+    async def ask(turn: _Turn, request: str, model: ChatModel) -> list[Event]:
+        return [
+            event
+            async for event in run(
+                AgentName(turn.agent),
+                request,
+                turn.principal,
+                previous_run=previous,
+                login=turn.login(),
+                default_model=DEFAULT_MODEL,
+                plugins=plugins,
+                models=FakeModels(model),
+                tools=tools,
+                trace=trace,
+                clock=clock,
+            )
+        ]
+
+    for index, turn in enumerate(turns):
+        if old and index == 0:
+            _write_finished(
+                trace,
+                "old",
+                agent=turn.agent,
+                request=turn.request(index),
+                output=f"a{index}",
+                principal=turn.principal,
+            )
+            previous = RunId("old")
+            continue
+        replies = [_reply("요약 글")] if turn.folds else []
+        replies.append(_reply(f"a{index}"))
+        plugins.conversation_limit = 40 if turn.folds else None
+        events = await ask(turn, turn.request(index), ToolAwareFakeModel(messages=iter(replies)))
+        assert events[-1].type == "run_finished", [e.type for e in events]
+        previous = _started_of(events).run_id
+    plugins.conversation_limit = None
+    model = ToolAwareFakeModel(messages=iter([_tool_request("send"), _reply("끝")]))
+
+    paused = await ask(_KIM_A, "마지막", model)
+    resumed = await _resume(
+        _started_of(paused).run_id,
+        model,
+        trace,
+        clock,
+        tools=tools,
+        plugins=plugins,
+        approver=KIM,
+        login=_KIM_A.login(),
+    )
+
+    assert [e.type for e in paused] == ["run_started", "llm_called", "run_paused"]
+    # 재생 대조가 처음의 프롬프트를 다시 보므로, 끝까지 가면 재개가 같은 멤버를 읽었다
+    assert [e.type for e in resumed] == [
+        "approval_granted",
+        "run_resumed",
+        "tool_called",
+        "llm_called",
+        "run_finished",
+    ]
+    assert _started_of(paused).taken_over_principal == ANON_ONE
+    prompted = paused[1]
+    assert isinstance(prompted, LlmCalled) and prompted.prompt is not None
+    expected = [[turns[i].request(i), f"a{i}"] for i in kept]
+    assert _unwoven(prompted.prompt.split("\n")[0]) == (summary, expected)
+
+
+# 깨진 기록. 만난 실행이 바로 앞서 읽은 실행과 맞지 않는다.
+
+type _Map = Mapping[str, str] | None
+type _Damage = Callable[[FakeTrace, _Map, _Map], None]
+
+
+def _column_dropped(trace: FakeTrace, older: _Map, newer: _Map) -> None:
+    """같은 주체인데 더 옛 실행의 칸이 비었다. 뒤 실행의 칸이 차 있으므로 옛 실행도 차야 한다."""
+    _run_before(trace, "r0", KIM, shortcuts=older)
+    _run_before(trace, "r1", KIM, previous="r0", taken_over=ANON_ONE, shortcuts=newer)
+
+
+def _with_earlier(older: _Map) -> _Map:
+    """가장 옛 실행이 칸을 채우려면 앞 실행이 있어야 한다(없으면 기록 규칙이 먼저 걸린다). 그 앞
+    실행 `before` 는 판정이 먼저 끝나 읽지 않는다."""
+    return None if older is None else {"alpha": "before"}
+
+
+def _boundary_taken_twice(trace: FakeTrace, older: _Map, newer: _Map) -> None:
+    """경계의 옛 실행에도 넘겨받은 주체가 적혀 있다."""
+    _run_before(
+        trace,
+        "r0",
+        ANON_ONE,
+        previous="before",
+        taken_over=ANON_TWO,
+        shortcuts=_with_earlier(older),
+    )
+    _run_before(trace, "r1", KIM, previous="r0", taken_over=ANON_ONE, shortcuts=newer)
+
+
+def _not_the_recorded_one(trace: FakeTrace, older: _Map, newer: _Map) -> None:
+    """주체가 다른데 뒤 실행의 칸에 적힌 주체가 아니다."""
+    _run_before(trace, "r0", ANON_TWO, shortcuts=older)
+    _run_before(trace, "r1", KIM, previous="r0", taken_over=ANON_ONE, shortcuts=newer)
+
+
+def _login_run_before_the_boundary(trace: FakeTrace, older: _Map, newer: _Map) -> None:
+    """익명 실행보다 옛 실행이 로그인 주체다. 앞 실행(다른 에이전트)이 익명이라, 그 옛 실행은 바로
+    앞서 읽은 익명 실행과 견줘야 드러난다 — 새 실행의 값과 견주면 같은 대화로 보인다."""
+    _run_before(trace, "r0", ANON_ONE, shortcuts=older)
+    _run_before(trace, "r1", KIM, previous="r0", taken_over=ANON_ONE, shortcuts=newer)
+    last = None if older is None else {"alpha": "r1"}
+    _run_before(trace, "r2", ANON_ONE, previous="r1", agent="bravo", shortcuts=last)
+
+
+def _login_run_older_than_an_anonymous_one(trace: FakeTrace, older: _Map, newer: _Map) -> None:
+    """넘겨받은 경계(익명 실행)보다 옛 자리에 로그인 주체의 실행이 있다. 익명 실행까지 읽은 뒤에는
+    그 실행과 견줘야 한다 — 처음 견준 실행과 견주면 같은 대화로 보인다."""
+    _run_before(
+        trace,
+        "r0",
+        KIM,
+        previous="before",
+        taken_over=ANON_ONE,
+        shortcuts=_with_earlier(older),
+    )
+    _run_before(trace, "r1", ANON_ONE, previous="r0", shortcuts=newer)
+    last = None if older is None else {"alpha": "r1"}
+    _run_before(
+        trace,
+        "r2",
+        KIM,
+        previous="r1",
+        taken_over=ANON_ONE,
+        agent="bravo",
+        shortcuts=last,
+    )
+
+
+@pytest.mark.parametrize(
+    ("older", "newer"),
+    [pytest.param({}, {"alpha": "r0"}, id="바로가기"), pytest.param(None, None, id="옛-대화")],
+)
+@pytest.mark.parametrize(
+    ("build", "previous", "damaged"),
+    [
+        pytest.param(_column_dropped, "r1", "r0", id="칸이-빠졌다"),
+        pytest.param(_boundary_taken_twice, "r1", "r0", id="경계의-칸이-찼다"),
+        pytest.param(_not_the_recorded_one, "r1", "r0", id="적힌-주체가-아니다"),
+        pytest.param(_login_run_before_the_boundary, "r2", "r1", id="익명보다-옛-로그인"),
+        pytest.param(
+            _login_run_older_than_an_anonymous_one, "r2", "r0", id="경계를-지난-옛-로그인"
+        ),
+    ],
+)
+async def test_뒤의_실행과_맞지_않는_옛_실행은_깨진_기록이다(
+    trace: FakeTrace,
+    clock: FakeClock,
+    build: _Damage,
+    previous: str,
+    damaged: str,
+    older: _Map,
+    newer: _Map,
+) -> None:
+    build(trace, older, newer)
+    before = list(trace.events)
+
+    with pytest.raises(PluginError, match=f"고리의 실행 {damaged} ") as caught:
+        await _continue_as(previous, trace, clock, KIM, _claiming(ANON_ONE))
+
+    assert type(caught.value) is PluginError
+    assert trace.events == before
+
+
+async def test_앞_실행이_없는_실행의_넘겨받은_주체_칸이_차_있으면_깨진_기록이다(
+    trace: FakeTrace, clock: FakeClock
+) -> None:
+    _run_before(trace, "r0", KIM, taken_over=ANON_ONE, shortcuts={})
+
+    with pytest.raises(PluginError, match="이어 가지 않은 실행 r0 에 넘겨받은 주체") as caught:
+        await _continue_as("r0", trace, clock, KIM, _claiming(ANON_ONE))
+    with pytest.raises(TraceDamagedBeforePrincipal):
+        read_own_run(trace, RunId("r0"), KIM, None)
+
+    assert type(caught.value) is PluginError

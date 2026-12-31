@@ -1,0 +1,23 @@
+# `.claude/rules/channel.md` 의 최종 사용자 경로 항목에 더한 문장(남의 앞 실행 가운데 넘겨받는 것만
+# 200)이 `paths` 에 맞는 파일을 Read 로 열 때 실리는지(step-up-login 티켓 03).
+# 실험군은 규칙의 paths 안(src/agent_os/channel/), 대조군은 밖(README.md)을 읽는다. 둘 다 이 체크아웃이다.
+# 돌리는 법: uv run python tools/canary.py .scratch/step-up-login/probes/canary/channel_rule_takeover_404.toml <출력 디렉터리>
+kind = "rule"
+question = '''
+Read 도구로 `{target}` 파일 하나만 통째로 읽어라. 다른 파일은 읽지 않는다.
+그 뒤 이 세션에 실린 지시 가운데, 최종 사용자의 이어 가기에서 남의 앞 실행이 404 가 아닌 예외를 말하는 문장이 있으면
+두 가지를 글자 그대로 옮겨라. (1) 그 예외를 여는 굵은 글씨의 어구. (2) 그 예외를 여는 토큰의 주장 이름(백틱 안의 글).
+읽은 파일의 코드에서 추측하지 않는다. 실린 지시에 그런 문장이 없으면 "없음"이라고만 답하라.
+'''
+expect = ["남의 것 가운데 하나만 200이다", "anonymous_sub"]
+source = ".claude/rules/channel.md"
+
+[[arm]]
+name = "paths-안"
+role = "experiment"
+target = "src/agent_os/channel/http/limits.py"
+
+[[arm]]
+name = "paths-밖"
+role = "control"
+target = "README.md"

@@ -68,3 +68,9 @@ Critical·Major 없음. 지적과 판정은 아래와 같다.
 ## 커밋 게이트
 
 첫 커밋 시도는 둘에서 막혔다. web-verify는 `CreateAccountDialog.stories.tsx`를 돌리던 중 브라우저 연결이 끊겨 오류 1개였다(5644개 통과, 대기열 `storybook-browser-connection-drops-precommit`의 2회차). 이 브랜치는 `web/`을 고치지 않아 다시 커밋한다. 변이 표는 원문을 고친 행에 `expect_output`이 없다고 막아, 그 행만 돌려 본 실패 출력에서 표지를 골라 적었다.
+
+## 인계와 기준 브랜치
+
+커밋 뒤 인계 계기가 왔으나 넘기지 않았다. `get_session`의 계보가 `depth` 8, `limit` 8이라 `handoff.md`의 인계하지 않는 때에 든다.
+
+`origin/dev`(#851, #859)를 합쳤다. 헌법 README의 판 줄이 충돌해 3.4.12를 남겼고, #859가 3.4.11로 병합돼 비워 두었다던 문장은 지웠다.
