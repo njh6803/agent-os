@@ -1,4 +1,4 @@
-// 평가 화면의 글과 판단(answer-eval 명세 "셈", "상태와 차례", "미리 승인"). 첫 화면과 결과 화면이 함께 쓴다. 백분율과
+// 평가 화면의 글과 판단(answer-eval 명세 "셈", "상태와 차례", "미리 승인"). 첫 화면, 결과 화면, 견주기 화면이 함께 쓴다. 백분율과
 // 걸린 시간은 보고서 파일(`agent_os.evaluation.report_layout`)과 같게 반올림한다. 문장은 화면의 것이라 보고서와 다를 수 있다.
 import type { Evaluation, EvaluationAttempt } from "../../api/evaluations";
 import type { EvaluationPermissions } from "./permissions";
@@ -137,4 +137,17 @@ export function retryWork(
     row.retry_verdicts > 0 ? `판정 ${String(row.retry_verdicts)}${unit}` : null,
   ].filter((part) => part !== null);
   return work.length === 0 ? null : work.join(", ");
+}
+
+/**
+ * 이 평가를 다른 평가와 견줄 수 없는 까닭. 견줄 수 있으면 null 이다. 서버가 거절하는 조건(명세 "평가 둘 견주기")과 같다.
+ * 짝이 같은 세트인지는 고르는 자리가 따로 본다.
+ */
+export function incomparableReason(
+  row: Pick<Evaluation, "state" | "finished_count" | "slot_count">,
+): string | null {
+  if (row.state === "queued" || row.state === "running" || row.state === "stopping") {
+    return "아직 끝나지 않았다";
+  }
+  return row.finished_count < row.slot_count ? "돌지 않은 자리가 있다" : null;
 }

@@ -5,8 +5,12 @@
 //
 // 평가 시작 창(티켓 19)의 흐름은 worker 를 끈 채 화면에서 시작해 알림과 줄에 선 것을 보고, worker 를 다시 켜 '새로 고침'으로
 // 끝난 것을 본다. 모델은 고르기만 하고 부르지 않는다(echo 는 `llm()` 을 부르지 않는다).
+//
+// 견주기와 내려받기(티켓 23)는 같은 세트의 평가 둘을 관리 API로 시작해, 결과 화면에서 보고서를 내려받고 견주기 화면으로
+// 옮겨 견준 보고서를 내려받는다. 두 파일에 질문의 글이 없는지 본다.
 
-import { expect, test } from "@playwright/test";
+import { readFile } from "node:fs/promises";
+import { expect, type Page, test } from "@playwright/test";
 import { controlWorker, createEvaluationSet, startEvaluation } from "./channel";
 import { stack } from "./env";
 import { openSection, signInTo } from "./screen";
@@ -293,4 +297,70 @@ test("평가 세트의 항목을 고친 채 떠나려 하면 확인 창이 뜨�
   await expect(page.getByText(/판 2로 저장했다/)).toBeVisible();
   await openSection(page, "평가");
   await expect(page).toHaveURL(`${adminUrl}/evals`);
+});
+
+/** "내려받기"를 눌러 처음 고른 것(HTML, 글 없음)으로 받고, 저장한 파일의 이름과 글을 돌려준다. */
+async function downloadReport(page: Page): Promise<{ name: string; text: string }> {
+  await page.getByRole("button", { name: "내려받기" }).click();
+  const dialog = page.getByRole("dialog", { name: "평가 보고서 내려받기" });
+  const started = page.waitForEvent("download");
+  await dialog.getByRole("button", { name: "내려받기" }).click();
+  const download = await started;
+  await expect(dialog).toHaveCount(0);
+  const text = await readFile(await download.path(), "utf-8");
+  return { name: download.suggestedFilename(), text };
+}
+
+test("끝난 평가의 보고서를 내려받으면 질문의 글이 없고, 견주기 화면에서 둘을 골라 견준 보고서도 받는다", async ({
+  page,
+  request,
+}) => {
+  const { adminUrl } = stack();
+  const name = `e2e 견주기 ${String(Date.now())}`;
+  const setId = await createEvaluationSet(request, echoSet(name));
+  const body = {
+    set_id: setId,
+    version: 1,
+    agent: "echo",
+    model: "claude-opus-5",
+    rounds: 1,
+    approved_tools: [],
+    model_card: {},
+  };
+  await startEvaluation(request, body);
+  await startEvaluation(request, body);
+
+  await signInTo(page, `${adminUrl}/`);
+  await openSection(page, "평가");
+  const rows = page.getByRole("table", { name: "평가" }).getByRole("row").filter({ hasText: name });
+  await expect(async () => {
+    await page.getByRole("button", { name: "새로 고침" }).click();
+    await expect(rows.filter({ hasText: "끝남" })).toHaveCount(2, { timeout: 1000 });
+  }).toPass({ timeout: 60_000 });
+
+  await rows.first().getByRole("link").click();
+  await expect(page).toHaveURL(/\/evals\/[0-9a-f-]{36}$/);
+  const report = await downloadReport(page);
+  expect(report.name).toMatch(/^evaluation-\d{8}-\d{4}-[0-9a-f]{8}\.html$/);
+  expect(report.text).toContain("first");
+  expect(report.text).not.toContain("평가 요청");
+
+  await page.getByRole("button", { name: "견주기" }).click();
+  await expect(page).toHaveURL(/\/evals\/compare\?other=[0-9a-f-]{36}$/);
+  const other = new URL(page.url()).searchParams.get("other");
+  const base = page.getByRole("combobox", { name: "기준" });
+  const values = await base
+    .getByRole("option")
+    .filter({ hasText: name })
+    .evaluateAll((options) => options.map((one) => one.getAttribute("value") ?? ""));
+  await base.selectOption(values.find((value) => value !== other) ?? "");
+  await expect(page).toHaveURL(/base=[0-9a-f-]{36}/);
+  await expect(page.getByRole("table", { name: "숫자" })).toBeVisible();
+  // 머리 줄 하나와 항목 둘
+  await expect(page.getByRole("table", { name: "항목" }).getByRole("row")).toHaveCount(3);
+
+  const compared = await downloadReport(page);
+  expect(compared.name).toMatch(/^comparison-\d{8}-\d{4}-[0-9a-f]{8}-[0-9a-f]{8}\.html$/);
+  expect(compared.text).toContain("first");
+  expect(compared.text).not.toContain("평가 요청");
 });

@@ -1,10 +1,13 @@
-// 페이지 시험의 가짜 라우터(answer-eval 티켓 27). jsdom 에는 앱 라우터가 없어 `useRouter` 가 던지므로 `setup.ts` 가 바꿔
-// 둔다. 시험은 `pushed()` 로 어느 화면으로 옮겼는지 본다.
+// 페이지 시험의 가짜 라우터. jsdom 에는 Next 의 앱 라우터가 없어 `useRouter` 가 던진다. `setup.ts` 가 `useRouter` 를 이 값으로
+// 바꾸고, 시험은 `router.push` 로 어디로 옮겼는지 본다.
 
 import { vi } from "vitest";
 
-export const router = { push: vi.fn<(href: string) => void>() };
+export const router = {
+  push: vi.fn<(href: string) => void>(),
+};
 
+/** 옮긴 주소들. */
 export function pushed(): string[] {
   return router.push.mock.calls.map(([href]) => href);
 }

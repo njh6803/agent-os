@@ -7,6 +7,7 @@ import type { EvaluationDetail } from "../../api/evaluations";
 import { Bar } from "../molecules/Bar";
 import { summaryRows, type SummaryRow, TYPE_NOTE } from "./evaluationRows";
 import { countWord, formatCount, percentOf, slotWords } from "./evaluationText";
+import { RatioText } from "./RatioText";
 
 const HEAD_CELL =
   "h-row border-b border-border px-3 text-left text-small font-medium text-text-muted";
@@ -91,30 +92,6 @@ function Section({
       {note === null ? null : <p className={NOTE}>{note}</p>}
       {children}
     </section>
-  );
-}
-
-/** "85% 22 / 26". 분모가 0이면 "없음 0 / 0"이다. */
-function RatioText({
-  numerator,
-  denominator,
-}: {
-  readonly numerator: number;
-  readonly denominator: number;
-}) {
-  return (
-    <>
-      {denominator === 0 ? (
-        <span className="text-text-muted">없음</span>
-      ) : (
-        <span className="font-mono text-mono font-medium">
-          {percentOf(numerator, denominator)}%
-        </span>
-      )}{" "}
-      <span className="text-text-muted">
-        {formatCount(numerator)} / {formatCount(denominator)}
-      </span>
-    </>
   );
 }
 

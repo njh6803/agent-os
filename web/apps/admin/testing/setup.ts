@@ -14,12 +14,10 @@ import { router } from "./router";
 // 화면 이동은 jsdom 이 지원하지 않는다(`location.assign`). 테스트는 어디로 보냈는지만 본다(`testing/session.ts` 의 `visited`).
 vi.mock("../api/session/navigation", () => ({ goTo: vi.fn() }));
 
-// 앱 라우터는 jsdom 에 없다. 화면 안의 이동(`router.push`)은 `testing/router.ts` 의 가짜가 받는다. 시험 파일이
-// `next/navigation` 을 다시 바꾸면 그 파일에서는 그 가짜가 받는다.
+// 앱 라우터도 jsdom 에 없다. `useRouter` 만 가짜로 바꾸고 나머지는 진짜다. 옮긴 곳은 `testing/router.ts` 의 `router` 로 본다.
 vi.mock("next/navigation", async (importOriginal) => {
-  const original = await importOriginal<typeof import("next/navigation")>();
-  const { router: fake } = await import("./router");
-  return { ...original, useRouter: () => fake };
+  const { router } = await import("./router");
+  return { ...(await importOriginal<typeof import("next/navigation")>()), useRouter: () => router };
 });
 
 beforeAll(() => {

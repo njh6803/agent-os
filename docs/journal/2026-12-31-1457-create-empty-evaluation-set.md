@@ -144,7 +144,7 @@ Minor 를 고치며 화면 코드를 처음 건드려 `/sync-design-system 확�
 | 합친 뒤 전체 검사를 도는 사이 `dev` 가 또 앞선다 | 승인, 회차로 세기 | `merge-reverify-loops-while-dev-moves` 7회차 |
 | web-verify 의 브라우저 연결이 메모리 부족으로 끊긴다 | 승인, 회차로 세기 | `storybook-browser-connection-drops-precommit` 9회차 |
 | 시험 도중 Vite 최적화로 스토리를 불러오지 못한다(앞 세션) | 승인, 회차로 세기 | `storybook-module-fetch-fails-precommit` 6회차 |
-| 클라우드에서 디자인 시스템 확인이 승인 창 셋과 큰 컨텍스트를 쓴다 | 승인, 회차로 세기 | `sync-skill-lacks-cloud-artifact-tools` 18회차 |
+| 클라우드에서 디자인 시스템 확인이 승인 창 셋과 큰 컨텍스트를 쓴다 | 승인, 회차로 세기 | `sync-skill-lacks-cloud-artifact-tools` 19회차 |
 | 스킬의 `gh pr` 명령이 클라우드에서 막힌다 | 승인, 회차로 세기 | `skills-call-gh-pr-blocked-in-cloud` 24회차 |
 | 메시지 파일 쓰기가 거절된 채 커밋한다(앞 세션) | 승인, 회차로 세기 | `commit-message-file-older-than-head` 2회차 |
 | 대 보지 않은 사실 문장을 일지와 주석에 썼다 | 승인, 회차로 세기(지침을 어겨 리뷰가 잡음) | `0347` 18회차 |
@@ -171,3 +171,5 @@ PR #903 의 claude-review 가 낸 것 가운데 뒤로 넘긴 둘이다.
 - 평가 세트 이름 검증(`MAX_NAME_LENGTH`, 코드 포인트로 세기)이 만들기 창에만 있다. 올리기 창과 설정 화면의 `maxLength={100}` 을 고치는 일(`spawn_task` 로 띄운 것)에서 한 자리로 모은다.
 
 - 둘째 합치기 커밋의 첫 시도는 `web-verify` 의 위젯 관리 화면 스토리 시험 2개(`LoginServersScreen`·`SitesScreen` 의 `Filled`, 좁은 폭)가 60000ms 시간 초과로 실패해 커밋되지 않았다. 이 티켓과 PR #900 이 손대지 않은 앱이다. 두 파일만 돌리면 12개가 통과했다(명령 출력). 부하 때문으로 읽었다(어림). 코드는 고치지 않고 다시 커밋했다.
+- CI 를 기다리는 동안 `dev` 에 PR #902(answer-eval 23)가 병합돼 다시 충돌했다. 그쪽도 `testing/router.ts` 를 새로 만들고 `setup.ts` 와 `EvaluationHome.tsx` 를 고쳤다. 가짜 라우터는 `dev` 의 것에 `pushed()` 를 더하고, `setup.ts` 는 `dev` 의 가짜를 쓰고, `EvaluationHome.tsx` 는 머리 주석 둘을 합쳤다.
+- 자동 병합이 `EvalsPage.tsx` 에 `const router = useRouter();` 를 두 줄 남겼다(충돌 표시 없음). 타입체크가 잡아 하나를 지웠고, 그 뒤 타입체크·린트와 평가 화면 시험 11개 파일 292개가 통과했다(명령 출력).

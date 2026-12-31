@@ -50,6 +50,7 @@ export function EvalsPage() {
 
 /** 로그인한 계정을 읽은 뒤에만 서므로(`AdminScreen`) 단계를 알고 있다. */
 function ConnectedEvaluations() {
+  const router = useRouter();
   const me = useMe();
   const list = useEvaluationList();
   const sets = useEvaluationSets();
@@ -66,7 +67,6 @@ function ConnectedEvaluations() {
   const [reading, setReading] = useState(0);
   const upload = useSetFileActions(reload);
   const createSet = useCreateEvaluationSet(reload);
-  const router = useRouter();
   if (me.data === undefined) {
     return null;
   }
@@ -95,6 +95,9 @@ function ConnectedEvaluations() {
         }}
         onMore={() => {
           void list.setSize((size) => size + 1);
+        }}
+        onCompare={(id) => {
+          router.push(`/evals/compare?other=${encodeURIComponent(id)}`);
         }}
         onOpenStart={() => {
           setReading(nextReading());

@@ -214,6 +214,8 @@ const meta = {
     onTabChange: fn(),
     permissions: { manage: true, decideApprovals: true },
     actions: { stop: fn(), resume: fn(), retry: fn() },
+    onCompare: fn(),
+    download: fn(),
     items: null,
   },
 } satisfies Meta<typeof EvaluationResult>;
@@ -637,5 +639,15 @@ export const RunPanelOpen: Story = {
   play: async ({ canvasElement }) => {
     const panel = within(canvasElement).getByRole("complementary", { name: "실행 패널" });
     await expect(within(panel).getByRole("group", { name: "검사" })).toBeVisible();
+  },
+};
+
+/** 내려받는 창(그림 report). 요약 탭 위에 뜬다. */
+export const ReportDialogOpen: Story = {
+  args: { preview: { reportOpen: true } },
+  play: async ({ canvasElement }) => {
+    const body = within(canvasElement.ownerDocument.body);
+    await expect(body.getByRole("dialog", { name: "평가 보고서 내려받기" })).toBeVisible();
+    await expect(body.getByRole("radio", { name: "HTML" })).toBeChecked();
   },
 };
