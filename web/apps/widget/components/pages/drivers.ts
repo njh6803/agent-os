@@ -3,7 +3,8 @@
 //
 // 1. 임베드가 준 길(lib/connection)로 토큰을 받아 대화의 주인과 견준다(`authorize`). 든 토큰이 끝나지 않았으면
 //    그것을 다시 쓰고 아니면 사이트에 묻는다. 풀지 못한 토큰은 받지 못한 토큰과 같다. 사람이 바뀌었거나 로그아웃한 것이면
-//    (패키지 lib/owner) 앞 대화를 비운다. 요청은 그 길의 기준 주소로 보낸다.
+//    (패키지 lib/owner) 앞 대화를 비우고, 로그인해서 넘겨받을 수 있으면 대화를 남긴 채 익명 주체의 실행에 매인 교환을
+//    닫는다. 아직 보내지 않은 질문은 새 토큰으로 보내고, 결정과 다시 잇기는 하지 않는다. 요청은 그 길의 기준 주소로 보낸다.
 // 2. 요청 하나를 연다(`open`). 다시 쓴 토큰이 401 이면 든 것을 버리고 한 번 새로 물어 같은 요청을 다시 보낸다. 그 밖의
 //    거절은 상태 코드를 lib/rejection 의 걸음으로 옮겨 밟는다.
 // 3. 받아들여지면 스트림을 끝까지 넘긴다(`pump`). 닫히거나 읽다 끊기거나 45초 동안 아무것도 오지 않으면 돌아온다.
@@ -15,6 +16,7 @@
 import {
   conversationOf,
   endingOf,
+  takenOverSaved,
   tokenIdentity,
   reconnectDelay,
   SILENCE_MS,
@@ -55,11 +57,33 @@ export interface Session {
   readonly connection: Connection;
   readonly signal: AbortSignal;
   readonly dispatch: (action: Action) => void;
-  /** 받은 토큰이 앞의 대화를 남기는지 비우는지(사람이 바뀌었거나 로그아웃했다). 아무것도 바꾸지 않는다. */
+  /**
+   * 받은 토큰이 앞의 대화를 남기는지, 비우는지(사람이 바뀌었거나 로그아웃했다), 넘겨받는지(로그인했다). 아무것도 바꾸지
+   * 않는다.
+   */
   readonly changeFor: (identity: Identity) => ConversationChange;
   /** 받은 토큰으로 든 주인을 옮긴다. */
   readonly take: (identity: Identity) => void;
-  /** 저장한 대화의 주인을 든다. 다음 견주기는 이것과 한다. `null` 이면 든 것을 놓는다(저장 효과가 주인이 없으면 저장하지 않는다). */
+  /**
+   * 질문을 보내려고 받은 토큰이 대화를 넘겨받는 것인데 다른 페이지나 위젯이 저장을 바꿨으면, 다시 그릴 대화에서 그 질문이
+   * 이어 갈 실행이다. 바뀌지 않았으면 null 이다. 아무것도 바꾸지 않는다.
+   */
+  readonly redrawnTarget: (identity: Identity) => { readonly continueFrom: string | null } | null;
+  /**
+   * 질문을 보내려고 받은 토큰이 대화를 넘겨받는 것이다. 앞 대화를 로그인한 사람의 것으로 넘겨받고 그 질문은 남긴다. 저장이
+   * 바뀌었으면 저장한 대화로 다시 그린다.
+   */
+  readonly takeOverForQuestion: (identity: Identity) => void;
+  /** 결정이나 다시 잇기를 하려고 받은 토큰이 대화를 넘겨받는 것이다. 그 일을 끊고 대화를 넘겨받는다. */
+  readonly takeOverAndStop: (identity: Identity) => void;
+  /** 요청(질문, 결정, 구독)을 서버에 보낸다. 넘겨받을 때 닫는 모양을 가른다. */
+  readonly requestSent: () => void;
+  /** 보낸 요청이 거절됐다. 다시 보내기 전까지는 보내지 않은 것이다. */
+  readonly requestRefused: () => void;
+  /**
+   * 저장한 대화의 주인을 든다. 다음 견주기는 이것과 한다. `null` 이면 든 것을 놓고 그 대화를 되살리지 못한 것으로 기억해,
+   * 다음 토큰에 다시 되살린다(저장 효과가 주인이 없으면 저장하지 않는다).
+   */
   readonly hold: (owner: Owner | null) => void;
   /** 입력창 위 재접속 띠를 세우거나(값) 걷는다(null). */
   readonly reconnecting: (reconnect: Reconnect | null) => void;
@@ -86,7 +110,8 @@ type Authorized =
   | {
       readonly kind: "token";
       readonly token: string;
-      /** 앞의 대화를 비워야 하는지. */
+      readonly identity: Identity;
+      /** 앞의 대화를 남기는지, 비우는지, 넘겨받는지. */
       readonly conversation: ConversationChange;
       /** 이 요청을 위해(또는 이 요청이 기다린 물음으로) 방금 받은 토큰이다. 든 것을 다시 쓴 것이 아니다. */
       readonly fresh: boolean;
@@ -99,8 +124,9 @@ type Authorized =
 
 /**
  * 임베드가 준 길로 토큰을 받아 대화의 주인과 견주고(`changeFor`), 토큰을 받았으면 주인을 옮긴다(`take`). 다음 견주기는
- * 옮긴 주인과 한다. 견주기만 하는 질의가 아니라 옮기는 것까지 하는 명령이다. 토큰을 받지 못했거나 끊겼으면 앞서 든 주인이 그대로
- * 남는다. 든 토큰이 끝나지 않았으면 그것을 다시 쓴다.
+ * 옮긴 주인과 한다. 견주기만 하는 질의가 아니라 옮기는 것까지 하는 명령이다. 넘겨받는 토큰이면 여기서는 옮기지 않고, 부른
+ * 쪽이 하던 일에 맞춰 넘겨받는다(`takeOverForQuestion`, `takeOverAndStop`, 되돌리기). 토큰을 받지 못했거나 끊겼으면 앞서
+ * 든 주인이 그대로 남는다. 든 토큰이 끝나지 않았으면 그것을 다시 쓴다.
  */
 async function authorize(session: Session): Promise<Authorized> {
   return settle(session, await session.connection.token());
@@ -131,8 +157,25 @@ function settle(session: Session, used: Used): Authorized {
     return { kind: "no-token", because };
   }
   const conversation = session.changeFor(identity);
-  session.take(identity);
-  return { kind: "token", token: answer.token, conversation, fresh: used.fresh };
+  if (conversation !== "takes-over") {
+    session.take(identity);
+  }
+  return { kind: "token", token: answer.token, identity, conversation, fresh: used.fresh };
+}
+
+/**
+ * 결정, 따라가기, 다시 잇기를 하려고 받은 토큰이 앞의 대화를 그대로 두지 않을 때(`keeps` 가 아닐 때) 그 일 대신 대화를
+ * 정리한다. 앞 사람의 것이면 비우고, 넘겨받는 것이면 넘겨받는다. 부른 쪽은 멈춘다.
+ */
+function closeInstead(
+  session: Session,
+  authorized: { readonly identity: Identity; readonly conversation: ConversationChange },
+): void {
+  if (authorized.conversation === "takes-over") {
+    session.takeOverAndStop(authorized.identity);
+  } else {
+    session.forget();
+  }
 }
 
 /** 결정과 따라가기가 토큰을 받지 못했다. 사이트가 `signed-out` 으로 답했으면 로그인 화면이 대신하고, 아니면 알림이다. */
@@ -330,7 +373,8 @@ async function carryOn(session: Session, runId: string, received: Received): Pro
 /**
  * 요청 하나를 보낸다. 이어 갈 실행이 있으면 이어 가기이고 없으면 시작이다. 이어 가기가 404 면 1초 뒤 한 번 더 보내고,
  * 또 404 면 화면과 기억을 비운 뒤 같은 요청을 시작으로 보낸다. 그 시작의 404 는 시작의 404 이고 더 보내지 않는다. 받은
- * 토큰이 앞 대화를 비우라고 하면(사람이 바뀌었거나 로그아웃했다) 비우고 같은 요청을 시작으로 보낸다.
+ * 토큰이 앞 대화를 비우라고 하면(사람이 바뀌었거나 로그아웃했다) 비우고 같은 요청을 시작으로 보낸다. 넘겨받는 토큰이면
+ * 대화를 남기고 같은 요청을 그 토큰으로 이어 가기로 보낸다.
  *
  * 받아들여지면 끝까지 읽는다. 시작 항목 전에 끝났으면 처리하지 못한 것이고, 결말 전에 끊겼으면 다시 잇는다. `refuse` 는
  * 실행이 서지 않은 채 막혀 요청을 입력창으로 되돌려야 하는 때(`Refusal`)를 받는다. 토큰을 받지 못해 `signed-out` 이면 앞
@@ -374,12 +418,22 @@ export async function run(
     if (authorized.conversation === "empties") {
       session.dispatch({ type: "switched" });
       target = null;
+    } else if (authorized.conversation === "takes-over") {
+      const redrawn = session.redrawnTarget(authorized.identity);
+      session.takeOverForQuestion(authorized.identity);
+      if (redrawn !== null) {
+        target = redrawn.continueFrom;
+      }
     }
+    session.requestSent();
     const opened = await open(session.signal, (signal) =>
       sendRun(session.connection.baseUrl, authorized.token, agent, request, target, signal),
     );
     if (session.signal.aborted) {
       return;
+    }
+    if (opened.kind === "rejected") {
+      session.requestRefused();
     }
     if (opened.kind === "accepted") {
       const received = new Received(null, null, null);
@@ -446,15 +500,19 @@ export async function decide(
       refuseDecision(session, authorized.because);
       return;
     }
-    if (authorized.conversation === "empties") {
-      session.forget();
+    if (authorized.conversation !== "keeps") {
+      closeInstead(session, authorized);
       return;
     }
+    session.requestSent();
     const opened = await open(session.signal, (signal) =>
       sendDecision(session.connection.baseUrl, authorized.token, runId, body, signal),
     );
     if (session.signal.aborted) {
       return;
+    }
+    if (opened.kind === "rejected") {
+      session.requestRefused();
     }
     if (opened.kind === "accepted") {
       const received = new Received(runId, pauseId, "paused");
@@ -501,6 +559,8 @@ export async function decide(
  * lib/rejection 의 `followNotice` 대로 간다. 따라간 뒤 결말 전에 끊겼으면 다시 잇는다.
  */
 async function follow(session: Session, runId: string, pauseId: number): Promise<void> {
+  // 결정을 한 번 보낸 뒤라 그 실행이 어디까지 갔는지 모른다. 보낸 것으로 친다.
+  session.requestSent();
   let renew = false;
   for (;;) {
     const authorized = renew ? await reauthorize(session) : await authorize(session);
@@ -512,8 +572,8 @@ async function follow(session: Session, runId: string, pauseId: number): Promise
       refuseDecision(session, authorized.because);
       return;
     }
-    if (authorized.conversation === "empties") {
-      session.forget();
+    if (authorized.conversation !== "keeps") {
+      closeInstead(session, authorized);
       return;
     }
     const opened = await open(session.signal, (signal) =>
@@ -557,6 +617,8 @@ async function reconnect(
   received: Received,
   when: Reattaching,
 ): Promise<void> {
+  // 붙으려는 실행이 서 있으므로 보낸 것으로 친다.
+  session.requestSent();
   let attempt = 0;
   const backoff = () => {
     const ms = reconnectDelay(attempt);
@@ -588,8 +650,8 @@ async function reconnect(
       }
       return;
     }
-    if (authorized.conversation === "empties") {
-      session.forget();
+    if (authorized.conversation !== "keeps") {
+      closeInstead(session, authorized);
       return;
     }
     const skipThrough = replay ? received.lastId : null;
@@ -684,8 +746,9 @@ export type Restored = Exclude<Restore, "loading">;
 
 /**
  * 저장한 대화를 되돌린다(명세 "저장"의 묶음 견주기). 먼저 토큰을 받아 저장한 주인과 견준 뒤에 그린다. 남길 대화면
- * 되돌리고, 다시 붙을 실행이 있으면 `Last-Event-ID` 없이 처음부터 다시 붙는다. 비울 대화면(사람이 바뀌었거나
- * 로그아웃했다) 그리지 않는다. 저장을 지우는 것은 빈 화면을 저장하는 부르는 쪽이다. `settled` 는 화면이 설 자리를 받는다.
+ * 되돌리고, 다시 붙을 실행이 있으면 `Last-Event-ID` 없이 처음부터 다시 붙는다. 넘겨받는 대화면(로그인했다) 끝나지 않은
+ * 교환을 닫아 되돌리고 다시 붙지 않는다. 그 실행은 익명 주체의 것이다. 비울 대화면(사람이 바뀌었거나 로그아웃했다) 그리지
+ * 않는다. 저장을 지우는 것은 빈 화면을 저장하는 부르는 쪽이다. `settled` 는 화면이 설 자리를 받는다.
  */
 export async function restore(
   session: Session,
@@ -716,6 +779,15 @@ export async function restore(
     return;
   }
   if (authorized.conversation === "empties") {
+    settled("ready");
+    return;
+  }
+  if (authorized.conversation === "takes-over") {
+    session.take(authorized.identity);
+    session.dispatch({
+      type: "restored",
+      conversation: takenOverSaved(saved),
+    });
     settled("ready");
     return;
   }
