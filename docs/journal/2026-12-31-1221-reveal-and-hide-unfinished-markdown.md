@@ -108,16 +108,18 @@ CodeRabbit CLI는 이 컨테이너에 없다(`command -v coderabbit cr`이 아�
 
 ## 병합 뒤: 봇 회차와 디자인 시스템 올리기
 
-- PR #896은 CI가 모두 통과했다. claude-review의 지적은 Nit 1건(`settled.ts`를 두 파일로 가르기)이고 고치지 않는다는 이유를 PR 코멘트에 남겼다. CodeRabbit은 `Review rate limited`로 리뷰가 없었다. squash 병합 커밋은 `ba2f5b99`다.
+- PR #896의 CI 검사는 13개가 통과하고 2개는 건너뛰었다. claude-review의 지적은 Nit 1건(`settled.ts`를 두 파일로 가르기)이고 고치지 않는다는 이유를 PR 코멘트에 남겼다. CodeRabbit은 `Review rate limited`로 리뷰가 없었다. squash 병합 커밋은 `ba2f5b99`다.
 - 올리기는 서브에이전트가 했다. 확인과 결정은 `clean`, `upload`였고 파일 12개를 보냈으며 지운 경로는 없다. 아티팩트 판은 `1798714815-3a67`에서 `1798733454-14b6`이 됐고, 보낸 뒤 확인은 `clean`이었다(서브에이전트의 보고. 판 번호는 본 세션도 `get_artifact`로 봤다).
 - 절차와 다르게 한 것: 보내기 직전 확인은 파일을 다시 받지 않고 판 번호만 견줬고, 보낸 뒤 확인은 바뀌는 파일만 다시 받았다.
+- `read_file`과 `list_files`가 이 아티팩트를 거절해 `read_shared_artifact`로 읽었고, 그 도구에 줄 제목은 슬러그만 준 호출에서만 나왔다(서브에이전트의 보고). 대기열 `sync-skill-lacks-cloud-artifact-tools`에 16회차를 더했다.
 - 못 본 것: 카드가 그려지는 모양. 클라우드 세션에는 앱 안 브라우저가 없다.
 - 서브에이전트가 코드를 읽고 짚었고 화면으로 확인하지 않은 것 둘: `RevealingMarkdown.md`의 `[Markdown.md](Markdown.md)` 링크는 아티팩트의 폴더 배치에서는 깨진다. `RevealingMarkdown`의 showcase 스토리에는 자체 `render`가 없어 카드가 320px 감싸개 없이 그려질 수 있다.
 - 지난 산출 목록을 갱신하는 일은 harness 티켓 `ds-upload-revealing-card`로 따로 올린다.
+- 그 PR의 셀프 리뷰(표준 축과 명세 축)는 Critical과 Major가 0이었다. 문서의 지적은 모두 고쳤고, 위의 링크와 `assemble.ts` 머리의 낡은 설명은 대기열 `revealing-card-link-and-render-comment`에 적었다.
 
 ## 다음
 
-- 이 브랜치: `origin/dev`(#893까지)를 합친 커밋을 올리고, `dev`로 PR을 열어 PR 직전 리뷰와 봇 회차를 거쳐 병합한다.
-- 디자인 시스템 올리기는 병합 뒤에 마쳤다(아래 절). 다음에 디자인 시스템을 올리는 세션은 그 절의 링크와 카드 둘을 함께 본다.
+- answer-streaming 05는 PR #896으로 `dev`에 병합했다.
+- 디자인 시스템 올리기는 병합 뒤에 마쳤다(위의 "병합 뒤" 절). 다음에 디자인 시스템을 올리는 세션은 `RevealingMarkdown` 카드와 `Icon` 카드를 화면에서 본다.
 - 다음 티켓: `.scratch/answer-streaming/issues/02-receive-model-answer-in-pieces.md`. 01이 끝나 시작할 수 있다. 병합 조건인 로컬 모델 시험의 키는 사용자의 PC에만 있다고 티켓이 적는다. 06은 04를 기다린다.
 - 클라우드 세션에서 화면 시험이 도는 커밋에는 `VITEST_MAX_WORKERS=2`를 붙인다(대기열 `vitest-worker-cap-ignores-small-machine`).
