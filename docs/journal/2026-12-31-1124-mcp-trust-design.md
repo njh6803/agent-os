@@ -651,3 +651,70 @@ Nit:
 - 고르지 않은 것 "더 볼 것이 있다"의 설명: "승인하지 않고 멈춥니다. 보고 싶은 부분이나 바꿀 방향을 적어 주시면 그에 맞춰 고칩니다. 그때까지 커밋과 PR은 하지 않습니다."
 
 답을 받은 뒤 ADR 0076을 고친 자리는 이렇다. 머리 문단에 다시 보여 승인받았다는 문장을 더했다. 결정 "첫 승인 뒤에 더한 것"의 세부 항목에 사용자의 답을 적고, 같은 결정에 "기록이 생기기 전의 틈은 한계로 둔다" 항목을 더했다. 거부한 안에 "기록이 없는 서버도 운영자가 접속 대상을 승인해야 붙게 한다"를 더했다. "합의 요약에 더한 것"의 끝에서 둘째 항목을 맞췄다.
+
+### 둘째 커밋 (2026-12-31)
+
+커밋 전에 `git branch --show-current`가 `docs/mcp-trust-design`을 냈다. `git fetch origin` 뒤 `uv run python tools/sibling_overlap.py`는 번호 겹침이 없다고 냈고, 이 브랜치의 새 번호는 ADR 0076 하나다. 함께 고친 파일로는 PR #874가 ADR 0042를, 워크트리 `shared-database-design`이 ADR 0066과 `docs/adr/README.md`를 들었다. 나중에 병합하는 쪽에서 글자 충돌이 날 수 있는 자리다. `uv run python tools/plan_table.py`는 출력 없이 끝났고 `.scratch/plan.md`는 달라지지 않았다.
+
+기준 브랜치에 새로 든 변경(`git diff --name-only HEAD...origin/dev`)은 이 브랜치가 고친 파일과 겹치지 않았다. 규약 쪽으로는 `.pre-commit-config.yaml`에 `deploy/`의 셸 스크립트를 보는 shellcheck 훅이 늘었고 헌법 판이 3.4.13이 됐다(두 파일의 diff를 읽었다). `CLAUDE.md`와 `docs/constitution/operations.md`도 한 줄씩 바뀌었다. `operations.md`의 줄은 자동 검사를 늘어놓는 문단이었고 앞머리만 봤다. `CLAUDE.md`의 줄은 열지 않았다.
+
+커밋은 `21e34050`이다(파일 여덟). 문서만 바꾼 커밋이라 pre-commit은 pytest를 `repo_docs` 시험만 돌렸고(통과) web-verify를 `Deferred to CI`로 찍었다. check-notes, check-ticket, lint-imports, zizmor, check-instructions, check-type-escapes, pyright, pyright-linux, run-hooks, 표 검사, 줄 구분 문자 검사, 변이 표 검사, 커밋 메시지 검사가 통과했다. ruff 둘과 카나리아 명세 검사와 헌법 판 검사와 프로브 인용 검사는 볼 파일이 없어 `Skipped`였다. ruff는 커밋 뒤에 손으로 쳤다. `uv run ruff check .`와 `uv run ruff format --check .`가 첫 커밋 때와 같은 글을 냈다(통과).
+
+인용 대조는 경고 18건을 냈다(막지 않는 검사다). 하나씩 봤다.
+
+- 아홉 건은 둘째와 셋째 선택 화면의 질문과 라벨과 설명이다(464·467·468줄, 640~651줄). 화면에 띄운 글이라 저장소의 다른 자리에 없다.
+- 다섯 건은 셀프 리뷰 둘째의 보고가 짚은 옛 문구이거나 그 보고의 문장이다(525·526·528·553·570줄). 짚인 문구는 반영하며 고쳐서 지금 글에는 없다.
+- 네 건은 그때의 글을 적은 것이다. 명령의 출력(417줄), 두 축에 알린 말(516줄), 반영할 때 ADR에 쓴 문장(508줄. 셀프 리뷰 둘째 뒤에 그 문장의 주어를 바꿨다), 기능 계획의 옛 요약(452줄. 둘째 커밋에서 그 문단을 고쳐 지금은 없다)이다.
+
+고칠 인용은 없었다.
+
+## 인계 (커밋 뒤)
+
+둘째 커밋을 백그라운드로 띄운 자리에서 새 세션으로 넘기라는 알림(`hook_handoff`, 경계 `커밋 뒤`)이 왔다. 커밋이 성공으로 끝난 뒤 `next-session`의 `handoff.md`를 Read로 열었다. 넘기지 않는 다섯 경우에 들지 않아 넘긴다. 커밋은 성공했다. 받은 범위는 병합까지다. 이 세션을 연 지시문의 경계는 `셀프 리뷰 직전`이라 이번 경계와 다르다. 이 세션이 쓴 `인계 못함` 줄이 없다. 이 세션은 곁 세션이 아니다(`get_session`의 `self`에 `parentSessionId`가 없었다). 이 세션의 제목은 넘기기 전에 `docs/mcp-trust-design`이었다(세션이 스스로 붙인 제목이다).
+
+넘기는 때의 상태는 이렇다.
+
+- 커밋 둘(`0d619ff0`, `21e34050`)은 푸시하지 않았다. 원격에 이 브랜치가 없다(`git ls-remote --heads origin docs/mcp-trust-design`이 아무것도 내지 않았다).
+- 열린 PR이 없다(`gh api`로 이 브랜치를 머리로 한 열린 PR을 물어 빈 답을 받았다).
+- 이 일지의 `둘째 커밋` 절과 이 절은 커밋하지 않은 채 워크트리에 있다. 그 앞의 `다시 보여 승인받은 것` 절까지는 둘째 커밋에 들었다.
+- PR 직전 리뷰(CodeRabbit CLI)는 첫 커밋 뒤에 한 번 돌렸고, 둘째 커밋이 그 반영이다. 반영한 글은 셀프 리뷰 둘째가 봤다. CLI는 다시 돌리지 않았다. 다시 돌릴지는 `docs/constitution/operations.md`의 리뷰 파이프라인을 읽고 정한다.
+- PR은 base `dev`로 열고 제목은 첫 커밋의 제목을 쓴다.
+- PR 본문 초안은 저장소 밖, 이 세션의 스크래치패드에 있다. 경로는 `C:\Users\User\AppData\Local\Temp\claude\s\628097510807\scratchpad\pr-body-mcp-trust.md`다. 둘째 커밋의 내용과 셋째 화면의 답까지 맞춰 두었다. 올리기 전에 검증 항목을 `둘째 커밋` 절과 대 본다. 파일이 지워졌으면 이 일지와 ADR 0076에서 다시 쓴다.
+- 데이터베이스를 합치는 설계 인터뷰(`docs/shared-database-design`)가 나란히 돌고 있다. 그 세션의 알림은 새 세션에 오지 않는다.
+- 지시문은 처음 쓴 것보다 줄였다. 새 세션을 여는 링크의 길이 제한(8000자)을 넘길 것으로 어림했기 때문이다. 줄이며 뺀 내용은 이 목록에 옮겼다.
+- 이 세션이 띄운 백그라운드 작업은 없다(둘째 커밋은 끝났다).
+
+새 세션에 주는 지시문은 아래다.
+
+```
+다음 작업: 기능 mcp-trust(.scratch/mcp-trust/plan.md)의 설계 인터뷰. MCP 서버마다 믿는 정도와 도구 정의 해시를 정해, 믿지 않는 서버의 결과를 바깥 글로 다룬다
+다음 단계: 설계 인터뷰
+어디서: 새 세션. git worktree list에서 그 브랜치가 체크아웃된 자리를 찾아 워크트리면 EnterWorktree(path)로 들어가고 주 체크아웃이면 거기서 잇는다
+시작 프롬프트: /grill-with-docs mcp-trust
+브랜치: docs/mcp-trust-design
+모델: Fable 5.2 / xhigh. 2의 잇는 지시문
+읽을 것: docs/journal/2026-12-31-1124-mcp-trust-design.md(끝의 "둘째 커밋"과 "인계 (커밋 뒤)" 절. PR 본문 초안의 경로도 거기 있다)
+이어받을 상태: 인계: 커밋 뒤. 설계 인터뷰와 ADR 0076의 승인, 셀프 리뷰, PR 직전 리뷰의 반영, 커밋 둘까지 했고 남은 단계는 푸시, PR 열기, 봇 리뷰 반영, 회고, 병합, 다음 작업 지시문이다. 일지 docs/journal/2026-12-31-1124-mcp-trust-design.md. 사용자에게 다시 물을 것은 없다. 커밋 둘은 푸시하지 않았고 열린 PR이 없다. PR 직전 리뷰(CodeRabbit CLI)는 이미 한 번 돌렸다. 일지의 끝 두 절은 커밋하지 않은 채 워크트리에 있으니 이어 쓰고 커밋한다. 넘기는 때의 상태는 일지의 "인계 (커밋 뒤)" 절에 있다
+확인할 선행 조건: 전체 검사(tools/run_checks.py)가 다른 세션과 겹치면 메모리가 모자라 죽은 기록이 있다. docs/shared-database-design 브랜치와 PR #874가 같은 ADR 파일을 고치고 있어 병합 전에 tools/sibling_overlap.py를 다시 친다
+이번 요청 범위: 설계 인터뷰와 ADR 승인, 그 설계를 담은 PR과 병합까지. 명세(/to-spec)는 이 요청에 들어 있지 않으므로 그 세션을 열기 전에 사용자에게 묻는다
+```
+
+제목을 `docs/mcp-trust-design (인계함)`으로 바꿨다. 워크트리의 잠금은 이미 풀려 있었다(`git worktree unlock`이 `is not locked`를 냈다).
+
+open-session을 부른다 2026-12-31T04:57:30Z
+
+## 이어받은 세션: 푸시부터 (2026-12-31)
+
+새 세션의 첫 메시지는 사람이 친 것이 아니라 위 "인계 (커밋 뒤)" 절의 지시문이다. 앞에 스킬 파일을 읽어 따르라는 한 줄(`.claude/skills/grill-with-docs/SKILL.md 를 읽어 그대로 따른다. … 인자: mcp-trust`)이 붙었고 나머지는 위 코드 블록과 글자 그대로다.
+
+세션은 주 체크아웃(`C:\project\agent`, 브랜치 `dev`, `a1e17611`)에서 열렸고, 제목을 `docs/mcp-trust-design`으로 바꾼 뒤 `EnterWorktree(path)`로 이 워크트리에 들어왔다. 설계 인터뷰와 ADR 0076의 승인이 끝났으므로 `grilling`도 `domain-modeling`도 부르지 않았다. 봇 리뷰를 반영하며 ADR을 고치게 되면 그때 `domain-modeling`을 부른다(`.claude/rules/adr.md`).
+
+시작할 때 본 것은 다섯이다.
+
+- 같은 기능을 맡아 도는 다른 세션은 없었다(`ListAgents`와 `list_sessions`로 봤다. 앞의 두 세션은 `docs/mcp-trust-design (인계함)`으로 쉬고 있었고, `docs/shared-database-design`은 다른 기능을 맡아 돌고 있었다).
+- `git fetch origin` 뒤 `uv run python tools/sibling_overlap.py`는 "번호 겹침 없음"을 냈다. 이 브랜치의 새 번호는 ADR 0076 하나다. 함께 고친 파일은 둘째 커밋 때와 같다(PR #874가 ADR 0042를, 워크트리 `shared-database-design`이 ADR 0066과 `docs/adr/README.md`를 고친다). 병합 전에 다시 친다.
+- 기준 브랜치는 `origin/dev 125b3a7`로 움직여 있었다. 규약 문서와 이 브랜치가 고친 경로로 좁힌 `git diff --stat HEAD...origin/dev`에 든 것은 `.pre-commit-config.yaml`(열 줄), `CLAUDE.md`, `docs/constitution/README.md`, `docs/constitution/operations.md`(한 줄씩)뿐이었다. `CLAUDE.md`의 그 줄은 게이트의 수를 스물에서 스물하나로, pre-commit이 돌리는 것을 아홉에서 열로 고치며 ShellCheck를 더했고, `operations.md`의 줄은 ShellCheck가 `deploy/`의 셸 스크립트를 본다는 문장을 더했다(낱말 단위 diff를 읽었다). 이 브랜치는 셸 스크립트를 고치지 않아 따라 고칠 것이 없다. `docs/adr`, `CONTEXT.md`, `.claude/skills`, 이 브랜치가 고친 기능 계획은 그 diff에 없었다.
+- 세션이 시작한 체크아웃(`a1e17611`)과 이 워크트리 사이에 스킬은 다르지 않았다(`git diff --stat a1e17611 HEAD -- .claude/skills`가 비었다).
+- PR 본문 초안은 앞 세션의 스크래치패드에 그대로 있었다. 검증 항목을 위 "둘째 커밋" 절과 대 보았다(ruff 둘은 `Skipped` 뒤 손으로, pyright와 lint-imports는 pre-commit, web과 pytest 전체는 CI). 본문이 적은 수 둘도 다시 셌다. 한계 아홉은 ADR 0076 Consequences "한계"의 항목 수와 같고(146~154줄을 읽었다), 표시의 수(ADR 0042에 여섯, 0049에 여섯, 0051에 하나, 0066에 둘, 0067에 넷)는 `docs/adr`를 `(바뀜: ADR 0076)`으로 Grep한 결과와 같다(0042는 44줄에 둘이 있어 다섯 줄에 여섯이다).
+
+PR 직전 리뷰(CodeRabbit CLI)는 다시 돌리지 않았다. `docs/constitution/operations.md` 리뷰 파이프라인 2는 그 리뷰를 PR 전에 한 번 보는 것으로 적고, 그 한 번은 첫 커밋 뒤에 돌았다. 둘째 커밋은 그 반영이고 반영한 글은 셀프 리뷰 둘째가 봤다. 반영하며 새로 쓴 글의 보안·버그 축은 PR의 CodeRabbit이 처음 본다는 것을 PR 본문의 "리뷰어 참고" 3에 적어 두었다.
