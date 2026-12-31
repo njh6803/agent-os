@@ -51,3 +51,31 @@ PR 직전 리뷰에 밀 주장(반영하며 새로 쓴 문장):
 - 반영 뒤 ruff 둘, 고친 두 파일의 pyright, `lint-imports`(반영 전), 판 내기 시험(`test_release_reference.py`, `test_release.py`, `test_release_ci.py`) 205개가 지났다.
 - 변이 표 열 개가 모두 기대대로였다.
 - 단독 배포 e2e는 42개가 모두 통과했다(3.6분). 첫 실행은 이미지 안의 `uv sync`가 `invalid peer certificate: UnknownIssuer`로 실패했다(대기열 `standalone-e2e-cloud-build-needs-proxy-ca`에 적힌 일이 한 번 더 났다. 회고에서 셀 것). 둘째 실행은 `PATH` 앞에 스크래치패드의 `docker` 대리 스크립트를 두었다. 그 스크립트는 `build`일 때만 각 `FROM` 뒤에 프록시 인증서를 더한 임시 Dockerfile로 짓는다. 저장소의 Dockerfile은 고치지 않았다. 그래서 이 통과는 커밋한 Dockerfile 그대로의 이미지가 아니다. 그 실행은 셀프 리뷰를 반영하기 전에 시작했고, 반영 뒤에 단독 배포의 묶음이 바이트까지 같은 것을 다시 봤다.
+- 커밋 `fc738698`의 pre-commit이 모두 지났다. `canary specs`와 `constitution version`은 볼 파일이 없어 `Skipped`였다.
+- `origin/dev`(`a1e17611`, pilot-release 03)를 합친 `10733de5`에서 `ruff check`, `ruff format --check`, `tools/run_checks.py`(열 항목)가 지났고 `tools/sibling_overlap.py`는 번호 겹침 없음이었다(명령의 출력).
+
+## 다른 세션이 알려 온 것
+
+작업 도중 클라우드의 중재 세션이 보낸 글이다(사용자가 친 말이 아니다). 사용자의 PC 세션이 두 작업을 하고 있으니 다음 작업으로 열지 말라는 것이다. 두 PR이 dev에 병합되면 끝난다.
+
+- `.scratch/pilot-release/issues/01-gemma4-new-file-on-24gb-gpu.md`(브랜치 `feature/01-gemma4-new-file-on-24gb-gpu`, `tools/llm_local.py`)
+- 대기열 `run-checks-out-of-memory-with-parallel-sessions`(브랜치 `chore/run-checks-share-memory`, `tools/run_checks.py`. "어디로"가 이 파일인 다른 대기열 항목도 뺀다)
+
+## 인계
+
+`커밋 뒤` 경계에서 세션 컨텍스트가 문턱을 넘어 넘긴다. 이 세션의 제목은 넘기기 전까지 `feature/11-build-reference-bundle`이었다. 열린 PR은 아직 없다.
+
+남은 단계:
+
+1. 티켓 11의 "검증 명령이 모두 초록이다" 칸을 표시하고 `Status:`를 `done`으로 바꾼 뒤 `uv run python tools/plan_table.py`를 돌려 커밋한다. 이 기능에는 열린 티켓이 남으므로 끝 줄과 기능 단락은 없다.
+2. PR을 연다(base는 `dev`). 고친 것은 `tools/`, `tests/`, `.scratch/`, `docs/`뿐이라 제품 변경이 아니고, 제목에 느낌표를 붙이지 않는다.
+3. CI와 봇 리뷰를 본다(`next-session` `merge.md` 2).
+4. 병합은 사용자에게 먼저 묻는다.
+5. 단계를 닫을 때 회고(`retro`)를 돈다. 셀 것 하나는 대기열 `standalone-e2e-cloud-build-needs-proxy-ca`의 회차다.
+
+사용자에게 물어 둔 질문은 없다. 이 세션은 사용자의 PC에 붙어 있지 않았다. 단독 배포 e2e에 쓴 `docker` 대리 스크립트는 이 컨테이너의 스크래치패드에만 있고, 하는 일은 위 "검사"에 적었다.
+
+티켓 03 세션에 보내려다 거부된 글(사용자에게 전할 것): 잇는 파일의 이름은 `deploy/reference/join/agent-os.yaml`과 `deploy/reference/join/rag-engine.yaml`, 관리 명령은 `deploy/reference/manage.sh`다. `tools/release.py`의 `REFERENCE_FILES`가 이 이름을 찾는다.
+
+이 세션을 연 세션의 ID는 `session_01HXNnb7nkfCrpfbryGKCf9H`다. 일이 끝나거나 막히면 그 세션에 `send_message`로 결과를 한 번 짧게 알린다.
+
