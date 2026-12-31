@@ -28,7 +28,8 @@ import { READ } from "../admin";
 export const evaluationKeys = {
   page: (after: string | null) => ["evaluations", after] as const,
   sets: ["evaluation-sets"] as const,
-  set: (id: string, version: number | null) => ["evaluation-set", id, version] as const,
+  set: (id: string, version: number | null, reading: number) =>
+    ["evaluation-set", id, version, reading] as const,
   agent: (name: string) => ["evaluation-agent", name] as const,
 };
 
@@ -57,17 +58,19 @@ export function useEvaluationSets(): SWRResponse<readonly EvaluationSet[], unkno
 }
 
 /**
- * 평가 세트의 판 하나. `id` 가 null 이면 부르지 않는다. 다른 판을 읽는 동안 앞의 답을 남겨 판 목록이 비지 않게 한다. 그래서
- * 쓰는 쪽은 답의 `id` 와 `version` 이 고른 것과 같은지 본다.
+ * 평가 세트의 판 하나. `id` 가 null 이면 부르지 않는다. `version` 이 null 이면 최신 판이고 그 답은 `reading` 마다 따로
+ * 기억해, 새 `reading` 으로 부르면 전에 읽은 답 없이 새로 읽는다. 판을 정해 읽을 때는 다른 판을 읽는 동안 앞의 답을 남겨
+ * 판 목록이 비지 않게 한다. 그래서 쓰는 쪽은 답의 `id` 와 `version` 이 고른 것과 같은지 본다.
  */
 export function useEvaluationSetVersion(
   id: string | null,
   version: number | null,
+  reading: number,
 ): SWRResponse<EvaluationSetVersion, unknown> {
   return useSWR(
-    id === null ? null : evaluationKeys.set(id, version),
+    id === null ? null : evaluationKeys.set(id, version, version === null ? reading : 0),
     id === null ? null : () => readEvaluationSet(id, version),
-    { ...READ, keepPreviousData: true },
+    { ...READ, keepPreviousData: version !== null },
   );
 }
 

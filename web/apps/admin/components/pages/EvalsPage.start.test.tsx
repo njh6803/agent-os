@@ -196,6 +196,66 @@ describe("창이 열린 동안의 다시 읽기", () => {
     vi.useRealTimers();
   });
 
+  test("닫았다 다시 열면 그사이 저장된 새 판으로 시작한다", async () => {
+    const user = userEvent.setup();
+    serveEvaluations();
+    let latest = 3;
+    const server = serveStart({
+      version: (asked) => setVersion({ version: asked ?? latest, latest_version: latest }),
+    });
+    await open();
+    const first = await openStart(user);
+    await user.click(within(first).getByRole("button", { name: "취소" }));
+    latest = 4;
+
+    const dialog = await openStart(user);
+    await toConfirm(user, dialog);
+    await user.click(within(dialog).getByRole("button", { name: "평가 시작" }));
+
+    await waitFor(() => {
+      expect(server.starts).toHaveLength(1);
+    });
+    expect(server.starts[0]).toMatchObject({ version: 4 });
+  });
+
+  test("창을 연 채 세트를 바꿨다 돌아오면 그사이 저장된 새 판으로 시작한다", async () => {
+    const user = userEvent.setup();
+    const first = "22222222-0000-4000-8000-000000000001";
+    const other = "22222222-0000-4000-8000-000000000002";
+    serveEvaluations({ sets: [evaluationSet(), evaluationSet({ id: other, name: "다른 질문" })] });
+    const server = serveStart();
+    let latest = 3;
+    network.use(
+      http.get(api("/evaluation-sets/:id"), ({ params, request }) => {
+        const asked = new URL(request.url).searchParams.get("version");
+        return HttpResponse.json(
+          params["id"] === other
+            ? setVersion({ id: other, name: "다른 질문" })
+            : setVersion({ version: Number(asked ?? latest), latest_version: latest }),
+        );
+      }),
+    );
+    await open();
+    const dialog = await openStart(user);
+    await user.selectOptions(combo(dialog, "평가 세트"), other);
+    await waitFor(() => {
+      expect(next(dialog)).toHaveProperty("disabled", false);
+    });
+    latest = 4;
+    await user.selectOptions(combo(dialog, "평가 세트"), first);
+    await waitFor(() => {
+      expect(next(dialog)).toHaveProperty("disabled", false);
+    });
+
+    await toConfirm(user, dialog);
+    await user.click(within(dialog).getByRole("button", { name: "평가 시작" }));
+
+    await waitFor(() => {
+      expect(server.starts).toHaveLength(1);
+    });
+    expect(server.starts[0]).toMatchObject({ set_id: first, version: 4 });
+  });
+
   test("다시 읽다 실패하면 고르던 칸을 지우고 실패만 보인다", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
@@ -543,6 +603,28 @@ describe("확인", () => {
       "앞에 평가 2개가 있다한 번에 하나씩 돌아, 앞의 것이 끝나면 시작한다.",
       "평가를 돌리는 worker가 떠 있지 않다시작하면 줄에 서고, worker를 띄우면 돈다.",
     ]);
+  });
+
+  test("화면이 주소로 읽지 못하는 모델 서버 주소는 적은 그대로 알린다", async () => {
+    const user = userEvent.setup();
+    serveEvaluations();
+    serveStart({
+      plugins: [
+        agentPlugin("assistant"),
+        modelPlugin("gpt-oss-20b", {
+          provider: "openai-compatible",
+          base_url: "http://gpu-01.internal:80000/v1",
+        }),
+        modelPlugin("claude-opus-5"),
+      ],
+    });
+    await open();
+    const dialog = await openStart(user);
+    await toConfirm(user, dialog);
+
+    expect(notices(dialog)[0]).toContain(
+      "gpt-oss-20b는 http://gpu-01.internal:80000/v1의 모델 서버다.",
+    );
   });
 
   test("외부 API 모델과 같은 판정 모델이면 자기가 쓴 답을 판정한다고 알린다", async () => {

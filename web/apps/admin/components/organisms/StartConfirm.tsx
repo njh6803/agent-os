@@ -146,7 +146,8 @@ function destinationOf(
     return null;
   }
   // 주소가 회사 안의 것인지는 제품이 알 수 없어, 안과 밖을 가르지 않고 호스트를 적는다(명세 "시작 창이 알리는 것").
-  const host = new URL(model.baseUrl).hostname;
+  // 서버의 매니페스트 검사를 지난 주소도 브라우저는 읽지 못할 수 있다(포트 80000). 그때는 적은 그대로 보인다.
+  const host = URL.canParse(model.baseUrl) ? new URL(model.baseUrl).hostname : model.baseUrl;
   return { to: "server", lead: `${model.name}는 ${host}의 모델 서버다.` };
 }
 

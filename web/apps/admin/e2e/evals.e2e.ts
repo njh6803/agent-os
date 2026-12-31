@@ -79,6 +79,8 @@ test("화면에서 시작한 평가는 worker 가 없으면 알림과 함께 줄
   request,
 }) => {
   const { adminUrl } = stack();
+  // worker 를 껐다 켜고 실행까지 기다려, 느린 러너에서는 기본 시험 제한(30초)이 모자랄 수 있다.
+  test.slow();
   const name = `e2e 시작 창 ${String(Date.now())}`;
   await createEvaluationSet(request, echoSet(name));
 

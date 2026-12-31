@@ -6,6 +6,8 @@
 //
 // 평가 시작 창(티켓 19)은 창이 열린 동안에만 플러그인 목록과 고른 평가 세트의 판과 에이전트의 도구를 읽는다. 고른 세트와
 // 판과 에이전트는 여기서 들고(읽을 것을 정한다), 나머지 고른 것은 창이 든다. 시작하면 평가와 세트의 목록을 다시 읽는다.
+// 창을 열거나 세트를 고를 때마다 읽기 번호를 올려 최신 판을 새로 읽는다. 전에 읽은 답이 서면 그것을 처음 읽은 판으로
+// 잡아 그사이 저장된 새 판을 지나친다.
 
 import { useCallback, useState } from "react";
 import type { EvaluationStart } from "../../api/evaluations";
@@ -53,6 +55,7 @@ function ConnectedEvaluations() {
   );
   const actions = useEvaluationActions(reload);
   const [starting, setStarting] = useState(false);
+  const [reading, setReading] = useState(0);
   if (me.data === undefined) {
     return null;
   }
@@ -78,6 +81,7 @@ function ConnectedEvaluations() {
           void list.setSize((size) => size + 1);
         }}
         onOpenStart={() => {
+          setReading((last) => last + 1);
           setStarting(true);
         }}
       />
@@ -85,6 +89,10 @@ function ConnectedEvaluations() {
         <ConnectedStart
           queue={{ ahead: firstPage.active.length, workerRunning: firstPage.worker_running }}
           sets={sets}
+          reading={reading}
+          onPickSet={() => {
+            setReading((last) => last + 1);
+          }}
           listError={list.error}
           permissions={permissions}
           onStart={actions.start}
@@ -101,6 +109,8 @@ function ConnectedEvaluations() {
 function ConnectedStart({
   queue,
   sets,
+  reading,
+  onPickSet,
   listError,
   permissions,
   onStart,
@@ -108,6 +118,8 @@ function ConnectedStart({
 }: {
   readonly queue: Pick<StartChoices, "ahead" | "workerRunning">;
   readonly sets: ReturnType<typeof useEvaluationSets>;
+  readonly reading: number;
+  readonly onPickSet: () => void;
   readonly listError: unknown;
   readonly permissions: EvaluationPermissions;
   readonly onStart: (body: EvaluationStart) => Promise<void>;
@@ -127,7 +139,7 @@ function ConnectedStart({
       setTarget({ ...target, agent: first.name });
     }
   }
-  const setVersion = useEvaluationSetVersion(target.setId, target.version);
+  const setVersion = useEvaluationSetVersion(target.setId, target.version, reading);
   // 처음 읽은 판을 잡아 둔다. 창이 열린 동안 새 판이 저장돼도 말없이 그 판으로 바뀌지 않는다.
   if (target.version === null && setVersion.data?.id === target.setId) {
     setTarget({ ...target, version: setVersion.data.version });
@@ -143,7 +155,12 @@ function ConnectedStart({
         error: plugins.error ?? sets.error ?? listError,
       }}
       target={target}
-      onTargetChange={setTarget}
+      onTargetChange={(next) => {
+        if (next.setId !== target.setId) {
+          onPickSet();
+        }
+        setTarget(next);
+      }}
       setVersion={{ data: setVersion.data, error: setVersion.error }}
       agentInfo={{ data: agentInfo.data, error: agentInfo.error }}
       permissions={permissions}
