@@ -70,8 +70,8 @@ expect_output = ["응답 함수가 본 요청 수 [0]"]
 [[mutation.edit]]
 file = "tests/adapters/fake_model_server.py"
 old = '''            self._requests.append(request)
-            entry = self._script.pop(0) if self._script else None'''
-new = '''            entry = self._script.pop(0) if self._script else None'''
+            if listed is not None'''
+new = '''            if listed is not None'''
 
 [[mutation.edit]]
 file = "tests/adapters/fake_model_server.py"
