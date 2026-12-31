@@ -104,7 +104,7 @@ export function EvaluationSetDetail({
 }: EvaluationSetDetailProps) {
   const set = read.error === undefined ? read.data : undefined;
   const settingsView = view === "settings";
-  const [draft, setDraft] = useState<SetDraft | null>(preview?.draft ?? null);
+  const [held, setDraft] = useState<SetDraft | null>(preview?.draft ?? null);
   const [count, setCount] = useState(PAGE_SIZE);
   const [dialog, setDialog] = useState<ItemDialog | null>(() => {
     const key = preview?.editingKey;
@@ -116,14 +116,22 @@ export function EvaluationSetDetail({
     readonly cause: unknown;
     readonly ids: readonly string[];
   } | null>(null);
-  const found = draft === null ? null : draftChanges(draft);
+  const found = held === null ? null : draftChanges(held);
   const changes = found !== null && isDirty(found) ? found : null;
   const guard = useLeaveGuard({ active: changes !== null });
+  // 고친 것 없이 이름 끝의 공백만 남은 초안은, 남이 새 판을 저장하면 내려놓고 최신 판을 따른다.
+  const outdated =
+    held !== null &&
+    changes === null &&
+    set !== undefined &&
+    set.latest_version > held.base.version;
+  const draft = outdated ? null : held;
 
   // 초안은 판의 질의가 없는 화면에 선다. 판을 골라 보는 동안에는 초안을 남겨 두고 읽기만 한다.
   const drafted = draft !== null && version === null;
   const old = set !== undefined && set.version < set.latest_version;
-  const stale = drafted && set !== undefined && set.latest_version > draft.base.version;
+  // 저장이 가는 동안 캐시가 먼저 새 판으로 바뀌어, 그동안에는 남이 저장한 것으로 보지 않는다.
+  const stale = !pending && drafted && set !== undefined && set.latest_version > draft.base.version;
   // 판을 바꿔 읽는 동안에는 앞 판이 남아 보이므로(`keepPreviousData`), 보이는 판이 고른 판일 때만 고친다.
   const shownIsChosen = version === null || version === set?.version;
   const editable =
@@ -162,11 +170,10 @@ export function EvaluationSetDetail({
       setPending(false);
     }
     setDraft(null);
-    onVersionChange(null);
   }
 
   const baseVersion = draft?.base.version ?? set?.version ?? 0;
-  const latest = set?.latest_version ?? baseVersion;
+  const latest = pending ? baseVersion : (set?.latest_version ?? baseVersion);
   const nothingToSave = changes === null || draft?.name.trim() === "";
   /** 고칠 때 바탕이 되는 초안. 아직 고친 것이 없으면 보이는 판에서 새로 시작한다. */
   const editingFrom = (shown: EvaluationSetVersion): SetDraft => draft ?? startDraft(shown);
@@ -279,7 +286,7 @@ export function EvaluationSetDetail({
           const older = shown.version < shown.latest_version;
           return (
             <>
-              {!drafted && (older || draft !== null) ? (
+              {!drafted && shownIsChosen && (older || draft !== null) ? (
                 <Alert
                   tone="info"
                   title={
@@ -390,7 +397,12 @@ export function EvaluationSetDetail({
         />
       )}
       {guard.asking && changes !== null ? (
-        <LeaveDialog what={unsavedWhat(changes)} onStay={guard.stay} onLeave={guard.leave} />
+        <LeaveDialog
+          what={unsavedWhat(changes)}
+          saving={pending}
+          onStay={guard.stay}
+          onLeave={guard.leave}
+        />
       ) : null}
     </div>
   );

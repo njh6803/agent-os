@@ -711,3 +711,116 @@ describe("평가 관리 권한이 없으면", () => {
     expect(screen.getByText("비어 있어 기본 지시문을 쓴다.")).toBeDefined();
   });
 });
+
+describe("저장과 읽기가 가는 동안", () => {
+  const OTHERS = setVersion({
+    version: 4,
+    latest_version: 4,
+    items: [setItem({ id: "other-01", request: "다른 사람의 질문" })],
+    versions: [1, 2, 3, 4].map((version) => ({
+      version,
+      saved_at: "2026-12-20T15:12:00Z",
+      saved_by: "lee.dev",
+      item_count: 1,
+      criterion_count: 1,
+    })),
+  });
+
+  /** 여는 쪽이 `open` 을 부를 때까지 응답을 붙든다. */
+  function gate(): { readonly passed: Promise<void>; readonly open: () => void } {
+    const hold: { open: () => void } = { open: () => undefined };
+    const passed = new Promise<void>((resolve) => {
+      hold.open = resolve;
+    });
+    return {
+      passed,
+      open: () => {
+        hold.open();
+      },
+    };
+  }
+
+  test("고친 채 다른 판을 읽어 오는 동안 남이 저장했다고 알리지 않는다", async () => {
+    serveEvaluationSet(BASE);
+    const user = await open();
+    await editRequest(user, "priv-01", "고친 질문");
+    const reading = gate();
+    network.use(
+      http.get(api("/evaluation-sets/:id"), async () => {
+        await reading.passed;
+        return HttpResponse.json(setVersion({ version: 2, latest_version: 3, items: BASE.items }));
+      }),
+    );
+
+    await user.selectOptions(screen.getByRole("combobox", { name: "판" }), "2");
+
+    expect(screen.queryByText(/다른 사람이 저장한 판/)).toBeNull();
+    reading.open();
+    await screen.findByText("옛 판이라 고칠 수 없다");
+  });
+
+  test("내 저장이 성공하는 동안 남이 저장했다는 경고가 서지 않는다", async () => {
+    serveEvaluationSet(BASE);
+    serveSetSave();
+    const user = await open();
+    await editRequest(user, "priv-01", "고친 질문");
+    const seen: string[] = [];
+    const watcher = new MutationObserver(() => {
+      seen.push(document.body.textContent);
+    });
+    watcher.observe(document.body, { childList: true, subtree: true, characterData: true });
+
+    await user.click(screen.getByRole("button", { name: "판 4로 저장" }));
+    await waitFor(() => {
+      expect(unsaved(1)).toBeNull();
+    });
+    watcher.disconnect();
+
+    expect(seen.length).toBeGreaterThan(0);
+    expect(seen.filter((text) => text.includes("다른 사람이 판 4를 저장했다"))).toHaveLength(0);
+  });
+
+  test("저장이 가는 중에 떠나려 하면 저장됐는지 알 수 없다고 묻는다", async () => {
+    serveEvaluationSet(BASE);
+    const saving = gate();
+    network.use(
+      http.put(api("/evaluation-sets/:id"), async () => {
+        await saving.passed;
+        return HttpResponse.json(setVersion({ version: 4, latest_version: 4, items: BASE.items }));
+      }),
+    );
+    const user = await open();
+    await editRequest(user, "priv-01", "고친 질문");
+
+    await user.click(screen.getByRole("button", { name: "판 4로 저장" }));
+    await user.click(screen.getByRole("link", { name: "평가 세트" }));
+
+    const box = screen.getByRole("dialog", { name: "저장이 아직 끝나지 않았다" });
+    expect(box.textContent).toContain("저장되지 않았으면 고친 것이 사라진다");
+    expect(within(box).queryByRole("button", { name: "버리고 떠나기" })).toBeNull();
+    await user.click(within(box).getByRole("button", { name: "떠나기" }));
+    expect(reached).toEqual(["/evals?tab=sets"]);
+    saving.open();
+  });
+
+  test("이름의 공백만 남긴 채 남이 새 판을 저장하면 최신 판을 따른다", async () => {
+    serveEvaluationSet(BASE);
+    const server = serveSetSave();
+    const user = await open("?view=settings");
+    await user.type(screen.getByRole("textbox", { name: "이름" }), " ");
+
+    serveEvaluationSet(OTHERS);
+    await user.click(screen.getByRole("button", { name: "새로 고침" }));
+    await waitFor(() => {
+      expect(screen.getByRole("combobox", { name: "판" })).toHaveProperty("value", "4");
+    });
+    expect(screen.queryByText("다른 사람이 판 4를 저장했다")).toBeNull();
+
+    await user.click(screen.getByRole("button", { name: "항목 보기" }));
+    await editRequest(user, "other-01", "고친 질문");
+    await user.click(screen.getByRole("button", { name: "판 5로 저장" }));
+    await waitFor(() => {
+      expect(server.saves[0]?.base_version).toBe(4);
+    });
+  });
+});

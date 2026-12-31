@@ -53,11 +53,11 @@ expect_output = ['Received: "첫 질문"']
 
 [[mutation.edit]]
 file = "web/apps/admin/components/organisms/EvaluationSetDetail.tsx"
-old = 'const found = draft === null ? null : draftChanges(draft);'
-new = '''if (read.error !== undefined && draft !== null) {
+old = 'const found = held === null ? null : draftChanges(held);'
+new = '''if (read.error !== undefined && held !== null) {
     setDraft(null);
   }
-  const found = draft === null ? null : draftChanges(draft);'''
+  const found = held === null ? null : draftChanges(held);'''
 
 [[mutation]]
 name = "남의 판을 골라 봐도 고친 것을 그 자리에 그린다"
