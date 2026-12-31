@@ -8,7 +8,7 @@
 
 **Blocked by:** 02 (통합 배포가 담을 문서 검색 서버의 판을 고정한다). 02의 잠금 파일을 읽는다
 
-**Status:** in-progress
+**Status:** done
 
 ### 짓는 명령
 
@@ -30,4 +30,4 @@
 
 ### 검증
 
-- [ ] `CLAUDE.md`의 검증 명령이 모두 초록이다. `tools/release.py`를 고치므로 단독 배포 e2e를 로컬에서 친다. dev로 가는 PR의 CI는 그 시험을 돌리지 않는다
+- [x] `CLAUDE.md`의 검증 명령이 모두 초록이다. `tools/release.py`를 고치므로 단독 배포 e2e를 로컬에서 친다. dev로 가는 PR의 CI는 그 시험을 돌리지 않는다
