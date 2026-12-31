@@ -221,3 +221,7 @@ PR #894(base `dev`)를 연 뒤 컨텍스트가 인계 문턱을 넘어 새 클�
 고친 것. 두 시험의 제한 시간을 0.3초에서 3초로 늘렸고, `test_portal_openness.py`의 대역 지연은 3초에서 30초로 늘렸다(`tests.md`의 "기한 전에 끝나야 할 일이 있는 사례만 넉넉한 기한"). 1초 멈춤을 넣고 고치기 전에는 둘 다 빨갰고, 고친 뒤에는 멈춤이 있어도 없어도 둘 다 통과했다. 이어서 `dev`(#896, #898)를 충돌 없이 합쳤다.
 
 뒤로 넘긴 일: `test_login_servers.py`의 "상태를 묻지 못하면" 시험도 0.3초 안에 요청 넷이 대역에 닿아야 지나는 같은 모양이다(코드를 읽은 것). 빨개진 적은 보지 않아 이 PR에서는 고치지 않는다.
+
+`dev`가 다시 앞서(#899, deploy-package 06) 합쳤다. 충돌은 `probes/README.md`(양쪽 줄을 모두 남겼다)와 대기열 넷이다. `dev`가 같은 회차를 먼저 써서 이 브랜치의 것을 `mutation-table-checked-late` 19회차, `probe-measured-mark-too-loose` 26회차, `skills-call-gh-pr-blocked-in-cloud` 22회차, `storybook-browser-connection-drops-precommit` 7회차로 옮겼다(위 글의 번호는 적은 때의 것이다). 사용자가 이 세션에 `병합은 묻지 말고 진행해줘.`라고 말해, 위 "병합은 사용자에게 먼저 묻는다"는 이 말로 갈음한다.
+
+글자 충돌 없이 합쳐진 곳에서 뜻의 충돌이 하나 났다. `tests/tools/test_manage.py`의 가짜 docker에 `compose run` 갈래가 둘(이 브랜치의 프록시 판정, 06의 모델 매니페스트) 생겨 bash가 먼저 것만 타면서 관리 명령 시험 97개가 빨갰다. 두 갈래를 하나로 합쳐 넘어온 작업 이름(`judge`)으로 가르자 관리 명령 시험 셋과 가짜 모델 서버 시험이 384 passed였다. `manage.sh`에는 같은 이름의 함수나 맨 위 변수가 겹치지 않았다(이름만 뽑아 겹침을 손으로 봤다).
