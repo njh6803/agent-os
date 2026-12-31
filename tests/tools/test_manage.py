@@ -4,7 +4,9 @@
 임시 폴더에 두 묶음의 폴더를 차리고(Agent OS 쪽은 `deploy/standalone/` 의 진짜 파일) 스크립트를
 불러, 쓰인 파일과 가짜 docker 의 기록과 화면의 글과 종료 코드를 본다. 가짜 docker 는 `PATH` 앞에
 놓인 bash 스크립트다. 윈도의 Git Bash 에서도 진짜 `docker.exe` 대신 불렸다(2026-12-31, 티켓 03
-일지의 윈도 확인, 손으로 봤다).
+일지의 윈도 확인, 손으로 봤다). 검색 토큰 잇기의 시험(`test_manage_search.py`)도 이 가짜를 쓰며,
+그 호출(`compose run`·`exec`, `ps --status running`)의 답은 지은 글이다. 진짜 Docker 로 본 것은
+`.scratch/deploy-package/probes/link_search_real/` 이다.
 
 가짜가 돌려주는 답 가운데 진짜 Docker 의 출력을 옮긴 것은 이렇다(2026-12-31, Docker Engine
 29.10.2, Compose 5.8.1, 리눅스). 아래 넷은 손으로 받았다. `docker version --format
@@ -269,7 +271,53 @@ case "$1" in
         fi
         echo "${FAKE_COMPOSE_VERSION-5.8.1}"
         ;;
+      exec)
+        # 문서 검색 서버의 살아 있는 읽기 토큰은 server-token 파일이고, serve 가 받은 값은
+        # serve-env 파일이다(`up` 이 그때의 `.env` 에서 옮긴다).
+        if [[ "$3 $4 $5 $6 $7" == "-T server rag-engine create-reader-token agent-os" ]]; then
+          if [[ -n ${FAKE_TOKEN_EXIT-} ]]; then
+            echo "지어낸 토큰 명령의 거절" >&2
+            exit "$FAKE_TOKEN_EXIT"
+          fi
+          if [[ -f $FAKE_STATE/server-token && ${8-} != --replace ]]; then
+            echo "이름 agent-os 의 읽기 토큰이 이미 있어 아무것도 바꾸지 않았습니다" >&2
+            exit 1
+          fi
+          echo "지어낸 토큰 명령의 안내" >&2
+          n=0
+          [[ ! -f $FAKE_STATE/token-count ]] || read -r n <"$FAKE_STATE/token-count"
+          echo $((n + 1)) >"$FAKE_STATE/token-count"
+          token=${FAKE_TOKEN_OUTPUT-rag_token-made-$((n + 1))}
+          echo "$token" >"$FAKE_STATE/server-token"
+          echo "$token"
+        elif [[ "$3 $4 $5 $6" == "-T serve python -c" && $8 == check ]]; then
+          value=""
+          [[ ! -f $FAKE_STATE/serve-env ]] || value=$(<"$FAKE_STATE/serve-env")
+          if [[ -n ${FAKE_CHECK_FAILS-} ]]; then
+            echo "Traceback: Illegal header value $value" >&2
+            exit 1
+          fi
+          live=""
+          [[ ! -f $FAKE_STATE/server-token ]] || live="Bearer $(<"$FAKE_STATE/server-token")"
+          if [[ -n ${FAKE_ANSWER-} ]]; then
+            echo "$FAKE_ANSWER"
+          elif [[ -n $live && $value == "$live" ]]; then
+            echo 200
+          else
+            echo 401
+          fi
+        else
+          echo "모르는 호출: $*" >&2
+          exit 64
+        fi
+        ;;
       up)
+        if [[ $folder == agent-os && -f .env ]]; then
+          while IFS= read -r line || [[ -n $line ]]; do
+            [[ $line != DOC_SEARCH_AUTHORIZATION=* ]] ||
+              printf '%s' "${line#*=}" >"$FAKE_STATE/serve-env"
+          done <.env
+        fi
         # 진짜 Compose 처럼 Ctrl-C 를 받아 스스로 130 으로 끝난다. 신호는 그룹 전체에 간다.
         if [[ -n ${FAKE_INTERRUPT-} ]]; then
           trap '' INT
@@ -301,7 +349,20 @@ case "$1" in
         ;;
       run)
         head="$3 $4 $5 $6 $7 $8 $9"
-        if [[ $head != "--rm --no-deps -T --entrypoint python serve -c" || $# != 14 ]]; then
+        if [[ $head != "--rm --no-deps -T --entrypoint python serve -c" ]]; then
+          echo "모르는 호출: $*" >&2
+          exit 64
+        fi
+        # 검색 토큰 잇기가 `.env` 를 고치기 전에 serve 의 설정으로 프록시를 보는 일회용 컨테이너.
+        if [[ ${11} == judge ]]; then
+          if [[ -n ${FAKE_JUDGE_FAILS-} ]]; then
+            echo "지어낸 run 실패: ${FAKE_JUDGE_FAILS}" >&2
+            exit 1
+          fi
+          echo "${FAKE_JUDGE-direct}"
+          exit 0
+        fi
+        if [[ $# != 14 ]]; then
           echo "모르는 호출: $*" >&2
           exit 64
         fi
@@ -316,8 +377,20 @@ case "$1" in
         exit
         ;;
       ps)
-        [[ "$*" == "compose ps -a -q" ]] || { echo "모르는 호출: $*" >&2; exit 64; }
+        # 설정을 읽지 못하는 Compose 는 ps 도 실패한다.
+        if [[ " ${FAKE_CONFIG_FAILS-} " == *" $folder "* ]]; then
+          echo "failed to read .env: ${FAKE_CONFIG_ERROR-}" >&2
+          exit 1
+        fi
         mapfile -t rows <"$FAKE_STATE/rows-$folder"
+        if [[ "$3 $4 $5" == "-q --status running" ]]; then
+          for index in "${!rows[@]}"; do
+            IFS='|' read -r name _ state _ <<<"${rows[index]}"
+            [[ $name != "$6" || $state != running ]] || echo "$folder.$index"
+          done
+          exit 0
+        fi
+        [[ "$*" == "compose ps -a -q" ]] || { echo "모르는 호출: $*" >&2; exit 64; }
         for index in "${!rows[@]}"; do
           echo "$folder.$index"
         done
@@ -545,11 +618,20 @@ def test_쓰임새에는_지금_되는_하위_명령만_있다(bundle: Bundle) -
         if line.startswith("  ") and not line.startswith("   ")
     }
 
-    assert listed == {"setup", "up", "down", "status", "offline", "help"}
+    assert listed == {"setup", "up", "down", "status", "link-search", "offline", "help"}
 
 
 @pytest.mark.parametrize(
-    "args", [("start",), ("up", "지금"), ("down", "-v"), ("status", "agent-os"), ("help", "up")]
+    "args",
+    [
+        ("start",),
+        ("up", "지금"),
+        ("down", "-v"),
+        ("status", "agent-os"),
+        ("help", "up"),
+        ("link-search", "agent-os"),
+        ("link-search", "--replace", "--replace"),
+    ],
 )
 def test_모르는_하위_명령과_남는_인자는_2_로_끝난다(bundle: Bundle, args: tuple[str, ...]) -> None:
     done = bundle.run(*args)
