@@ -82,17 +82,17 @@ expect = "red"
 expect_output = ["expected 1 to be greater than 1"]
 
 [[mutation.edit]]
-file = "web/apps/admin/hooks/queries/evaluations/index.ts"
+file = "web/apps/admin/hooks/queries/evaluations/reload.ts"
 old = '''
-      try {
-        await request();
-      } finally {
-        await reload();
-      }
+    try {
+      await request();
+    } finally {
+      await reload();
+    }
 '''
 new = '''
-      await request();
-      await reload();
+    await request();
+    await reload();
 '''
 
 [[mutation]]

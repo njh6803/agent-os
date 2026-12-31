@@ -27,11 +27,18 @@ function Value({ row }: { readonly row: SummaryRow }) {
   return <span className={VALUE[row.face]}>{row.value}</span>;
 }
 
-function Numbers({ rows }: { readonly rows: readonly SummaryRow[] }) {
+/** 이름, 값, 무엇을 센 것인가의 표. 좁은 폭에서는 목록이다. 판정 화면의 끝난 화면도 쓴다. */
+export function Numbers({
+  rows,
+  label = "숫자",
+}: {
+  readonly rows: readonly SummaryRow[];
+  readonly label?: string;
+}) {
   return (
     <>
       <table className="hidden w-full table-fixed border-collapse text-table @split:table">
-        <caption className="sr-only">숫자</caption>
+        <caption className="sr-only">{label}</caption>
         <thead>
           <tr>
             <th scope="col" className={HEAD_CELL} style={{ width: "24%" }}>
@@ -60,7 +67,7 @@ function Numbers({ rows }: { readonly rows: readonly SummaryRow[] }) {
         </tbody>
       </table>
       <ul
-        aria-label="숫자"
+        aria-label={label}
         className="m-0 flex list-none flex-col border-t border-border p-0 @split:hidden"
       >
         {rows.map((row) => (

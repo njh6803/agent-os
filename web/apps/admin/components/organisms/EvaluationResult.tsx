@@ -6,8 +6,8 @@
 // 평가에 서고, "내려받기"는 '평가 관리' 권한이 있고 도는 중이 아닐 때 서며 창(`ReportDialog`)을 연다. 다시 돌리기의 할 일의
 // 수("실행 2개, 판정 1개")는 단추 옆의 글이고 단추의 설명으로 묶는다. 단추 안에 적으면 디자인 시스템의 단추가 줄을 바꾸지
 // 않아 좁은 폭(320)에서 화면이 가로로 밀린다. 중지와 다시 돌리기는
-// 머리에, 이어 돌리기는 중단됨 알림 안에 있다(그림 run-stopped). 판정 보기(티켓 22)는 그 화면을 짓는 티켓이 단다.
-// 항목 탭의 본문은 서버를 더 읽어야 해 pages 가 지어 `items` 로 넘긴다.
+// 머리에, 이어 돌리기는 중단됨 알림 안에 있다(그림 run-stopped). "판정 보기"는 판정 기준이 든 세트의 평가에만 있는 판정
+// 화면의 링크다(티켓 22). 항목 탭의 본문은 서버를 더 읽어야 해 pages 가 지어 `items` 로 넘긴다.
 import { Alert, Button, Icon, Progress } from "@agent-os/ui";
 import { type ReactNode, useId, useState } from "react";
 import type { EvaluationDetail } from "../../api/evaluations";
@@ -15,6 +15,7 @@ import type { DownloadReport } from "../../api/evaluations";
 import { describeFailure } from "../../api/failure";
 import { useGuardedRequest, type GuardedRequest } from "../../hooks/useGuardedRequest";
 import { formatMinute, localClock } from "../atoms/clock";
+import { ButtonLink } from "../atoms/ButtonLink";
 import { TextLink } from "../atoms/TextLink";
 import { FailureAlert } from "../molecules/FailureAlert";
 import { Tabs, tabId } from "../molecules/Tabs";
@@ -227,6 +228,13 @@ function Interrupted({
   );
 }
 
+/** 판정 화면으로 가는 링크. 판정 기준이 없는 세트면 null 이다. */
+function judgeLink(detail: EvaluationDetail): ReactNode {
+  return detail.criterion_count === 0 ? null : (
+    <ButtonLink href={`/evals/${encodeURIComponent(detail.id)}/judge`}>판정 보기</ButtonLink>
+  );
+}
+
 /** 도는 중인 평가에는 내려받기가 없다(서버가 409 를 낸다). 중단된 평가는 내려받는다. */
 function mayDownload({ state }: EvaluationDetail): boolean {
   return state === "finished" || state === "interrupted";
@@ -371,10 +379,12 @@ export function EvaluationResult({
                   내려받기
                 </Button>
               ) : null}
+              {judgeLink(shown)}
               {stateButton(shown, permissions, actions, request, workId)}
             </>
           )
         }
+        // 좁은 폭(320)에서는 머리의 단추가 한 줄에 서지 않는다
         actionsWrap="wrap"
         loadingLabel="평가 결과를 불러오는 중"
         failureTitle="평가 결과를 읽지 못했다"

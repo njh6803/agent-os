@@ -364,3 +364,67 @@ test("끝난 평가의 보고서를 내려받으면 질문의 글이 없고, 견
   expect(compared.text).toContain("first");
   expect(compared.text).not.toContain("평가 요청");
 });
+
+test("끝난 평가에서 판정 하나를 고치면 결과 화면의 정답률과 사람이 본 수가 바뀐다", async ({
+  page,
+  request,
+}) => {
+  const { adminUrl } = stack();
+  const name = `e2e 판정 ${String(Date.now())}`;
+  const set = echoSet(name);
+  const setId = await createEvaluationSet(request, {
+    ...set,
+    items: set.items.map((item) => ({ ...item, criterion: "인사를 되돌린다." })),
+  });
+  // 가짜 판정 모델(stack.ts)은 어떤 답이든 틀림으로 판정한다
+  await startEvaluation(request, {
+    set_id: setId,
+    version: 1,
+    agent: "echo",
+    model: "claude-opus-5",
+    judge_model: "fake-judge",
+    rounds: 1,
+    approved_tools: [],
+    model_card: {},
+  });
+
+  await signInTo(page, `${adminUrl}/`);
+  await openSection(page, "평가");
+  const row = page.getByRole("table", { name: "평가" }).getByRole("row").filter({ hasText: name });
+  await expect(async () => {
+    await page.getByRole("button", { name: "새로 고침" }).click();
+    await expect(row).toContainText("끝남", { timeout: 1000 });
+  }).toPass({ timeout: 60_000 });
+  await row.getByRole("link").click();
+  const accuracy = page
+    .getByRole("table", { name: "숫자" })
+    .getByRole("row")
+    .filter({ hasText: "정답률" });
+  // 값 칸을 그대로 댄다. "0%" 는 "50%" 에도 들어 있다
+  await expect(accuracy.getByRole("cell").first()).toHaveText("0%");
+  await expect(accuracy).toContainText("사람이 본 것 0개");
+
+  await page.getByRole("link", { name: "판정 보기" }).click();
+  // 화면이 저절로 연 첫 답을 주소의 질의에 적는다
+  await expect(page).toHaveURL(/\/evals\/[0-9a-f-]{36}\/judge(\?answer=[^&]+)?$/);
+  await expect(page.getByRole("heading", { level: 2, name: "first 의 평가 요청" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "답" })).toContainText("echo:first 의 평가 요청");
+  await expect(page.getByRole("region", { name: "모델의 판정" })).toContainText("틀림");
+  // 글쇠로 맞음을 고르고 저장한 뒤 다음으로 넘어간다
+  await page.keyboard.press("1");
+  await page.keyboard.press("Control+Enter");
+  await expect(page.getByRole("heading", { level: 2, name: "second 의 평가 요청" })).toBeVisible();
+  await expect(
+    page.getByRole("progressbar", { name: "2개 가운데 1개를 사람이 봤다" }),
+  ).toBeVisible();
+
+  await page.getByRole("link", { name: `${name} 판 1` }).click();
+  await expect(accuracy.getByRole("cell").first()).toHaveText("50%");
+  await expect(accuracy).toContainText("사람이 본 것 1개");
+
+  await page.getByRole("link", { name: "평가", exact: true }).last().click();
+  await row.getByRole("button", { name: /평가의 동작$/ }).click();
+  await page.getByRole("menuitem", { name: "삭제" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "평가 삭제" }).click();
+  await expect(row).toHaveCount(0);
+});

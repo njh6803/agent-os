@@ -30,7 +30,14 @@ import {
   stopEvaluation,
 } from "../../../api/evaluations";
 import { READ } from "../admin";
+import { thenReload } from "./reload";
 
+export {
+  useEvaluationAnswer,
+  useEvaluationAnswers,
+  useVerdictActions,
+  type VerdictActions,
+} from "./answers";
 export {
   comparisonReportOf,
   evaluationReportOf,
@@ -170,14 +177,7 @@ export interface EvaluationActions {
  */
 export function useEvaluationActions(reload: () => Promise<unknown>): EvaluationActions {
   return useMemo(() => {
-    // mutate 는 다시 읽기의 실패를 던지지 않고 그 키의 error 로 둔다. 그래서 이 finally 가 try 의 실패를 덮지 않는다.
-    async function after(request: () => Promise<void>): Promise<void> {
-      try {
-        await request();
-      } finally {
-        await reload();
-      }
-    }
+    const after = thenReload(reload);
     return {
       stop: (id) => after(() => stopEvaluation(id)),
       resume: (id) => after(() => resumeEvaluation(id)),

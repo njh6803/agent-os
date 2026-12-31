@@ -16,6 +16,9 @@
  *   원격 MCP 픽스처(`remote-docs`)다. 다른 하나는 이 준비가 잠깐 열었다 닫은 포트, 곧 지금 이 기계에서 닫혀 있는 포트를 가리키는
  *   `openai-compatible` 모델 픽스처(`offline-model`)다. 정해 둔 번호에 기대지 않는다. 가짜 서버도 다른 프로세스처럼 끝에 거두고
  *   그 출력을 `test-results/` 에 남긴다. 이 준비에만 두므로 위젯·위젯 테스트 페이지·단독 배포 e2e 는 영향을 받지 않는다.
+ * - 판정 모델 `fake-judge` 는 `openai-compatible` 모델 픽스처이고 주소는 이 준비가 연 루프백의 작은 HTTP 다. 어떤 답이든
+ *   틀림으로 판정하는 JSON 을 돌려준다. 판정 화면 흐름(answer-eval 티켓 22)이 실제 모델 없이 판정을 받고 사람이 고친다.
+ *   접속 확인이 읽는 `/models` 도 답해 그 모델의 행은 붙음이다.
  * - 읽기 흐름이 볼 트레이스는 serve 를 띄우기 전에 트레이스 디렉터리에 쓴다(`traces.ts`).
  * - `serve` 의 환경에서는 모델 제공사의 키·주소·프록시를 벗긴다(`serveEnv`). 플러그인 화면의 접속 확인이 실제 제공사에
  *   닿지 않게 하려는 것이다.
@@ -94,7 +97,7 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
   const launched: Launched[] = [];
   // 이 준비가 만든 시험용 데이터베이스의 이름. 만들었으면 거둘 때 지운다.
   const databases: { readonly python: string; readonly name: string }[] = [];
-  // worker 를 끄고 켜는 작은 HTTP. 뜬 뒤에만 있다.
+  // 이 준비가 연 작은 HTTP 들(worker 를 끄고 켜는 것, 가짜 판정 모델). 뜬 뒤에만 있다.
   const controls: Server[] = [];
   const teardown = async (): Promise<void> => {
     try {
@@ -138,10 +141,13 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
       (await accepts(remotePort)) ? remotePort : null,
     );
     const closedPort = await freePort();
+    const judge = await fakeJudge();
+    controls.push(judge.server);
     const plugins = join(work, "plugins");
     writeFixturePlugins(plugins, python, {
       remoteMcpUrl: `http://127.0.0.1:${String(remotePort)}/mcp`,
       closedModelUrl: `http://127.0.0.1:${String(closedPort)}/v1`,
+      judgeModelUrl: judge.url,
     });
     const traces = join(work, "traces");
     writeReadTraces(traces);
@@ -265,6 +271,47 @@ async function workerControl(worker: {
     throw new Error("worker 제어의 주소를 얻지 못했다");
   }
   return { url: `http://127.0.0.1:${String(bound.port)}`, server };
+}
+
+/**
+ * OpenAI 호환 가짜 판정 모델. `POST /v1/chat/completions` 에 틀림이라는 판정 JSON 을 답하고, 접속 확인의
+ * `GET /v1/models` 에 그 모델 하나를 답한다. 요청의 본문은 읽지 않는다.
+ */
+async function fakeJudge(): Promise<{ readonly url: string; readonly server: Server }> {
+  const completion = JSON.stringify({
+    id: "chatcmpl-e2e",
+    object: "chat.completion",
+    created: 0,
+    model: "fake-judge",
+    choices: [
+      {
+        index: 0,
+        finish_reason: "stop",
+        message: {
+          role: "assistant",
+          content: JSON.stringify({ correct: false, reason: "e2e 의 가짜 판정이다." }),
+        },
+      },
+    ],
+    usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 },
+  });
+  const models = JSON.stringify({
+    object: "list",
+    data: [{ id: "fake-judge", object: "model" }],
+  });
+  const server = createHttpServer((incoming, outgoing) => {
+    incoming.resume();
+    incoming.on("end", () => {
+      const body = incoming.method === "GET" ? models : completion;
+      outgoing.writeHead(200, { "Content-Type": "application/json" }).end(body);
+    });
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const bound = server.address();
+  if (bound === null || typeof bound === "string") {
+    throw new Error("가짜 판정 모델의 주소를 얻지 못했다");
+  }
+  return { url: `http://127.0.0.1:${String(bound.port)}/v1`, server };
 }
 
 /** 서버가 worker 를 떠 있다고 답할 때까지 기다린다. 운영자 경로라 계정으로 로그인한 쿠키를 싣는다. */
@@ -422,6 +469,7 @@ function nextEnv(upstream: string): NodeJS.ProcessEnv {
 interface CheckTargets {
   readonly remoteMcpUrl: string;
   readonly closedModelUrl: string;
+  readonly judgeModelUrl: string;
 }
 
 /**
@@ -516,6 +564,14 @@ function writeFixturePlugins(root: string, python: string, targets: CheckTargets
       "model",
       "offline-model",
       `provider = "openai-compatible"\nmodel_id = "offline-model"\nbase_url = ${JSON.stringify(targets.closedModelUrl)}\n`,
+    ),
+  );
+  write(
+    "models/fake-judge/plugin.toml",
+    manifest(
+      "model",
+      "fake-judge",
+      `provider = "openai-compatible"\nmodel_id = "fake-judge"\nbase_url = ${JSON.stringify(targets.judgeModelUrl)}\n`,
     ),
   );
   write("skills/summarize/plugin.toml", manifest("skill", "summarize"));

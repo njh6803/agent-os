@@ -88,6 +88,30 @@ function unfinished(changes: Partial<EvaluationDetail> = {}): EvaluationDetail {
 }
 
 describe("머리", () => {
+  test("판정 기준이 든 세트면 판정 화면으로 가는 '판정 보기'가 있다", async () => {
+    detail();
+    await open();
+
+    expect(screen.getByRole("link", { name: "판정 보기" }).getAttribute("href")).toBe(
+      `/evals/${ID}/judge`,
+    );
+  });
+
+  test("판정 기준이 없는 세트면 '판정 보기'가 없다", async () => {
+    detail({ criterion_count: 0 });
+    await open();
+
+    expect(screen.queryByRole("link", { name: "판정 보기" })).toBeNull();
+  });
+
+  test("'평가 관리' 권한이 없어도 '판정 보기'는 있다", async () => {
+    permissions.manage = false;
+    detail();
+    await open();
+
+    expect(screen.getByRole("link", { name: "판정 보기" })).toBeDefined();
+  });
+
   test("끝난 평가는 시작한 때와 계정, 걸린 시간, 에이전트와 모델을 한 문장으로 적는다", async () => {
     detail();
     await open();

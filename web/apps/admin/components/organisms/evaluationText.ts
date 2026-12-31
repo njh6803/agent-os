@@ -8,14 +8,15 @@ export interface SlotWords {
   readonly unit: "개" | "번";
   readonly subject: "개가" | "번이";
   readonly topic: "개는" | "번은";
+  readonly object: "개를" | "번을";
   /** 문장 끝의 "~이다". */
   readonly is: "개다" | "번이다";
 }
 
 export function slotWords(rounds: number): SlotWords {
   return rounds > 1
-    ? { unit: "번", subject: "번이", topic: "번은", is: "번이다" }
-    : { unit: "개", subject: "개가", topic: "개는", is: "개다" };
+    ? { unit: "번", subject: "번이", topic: "번은", object: "번을", is: "번이다" }
+    : { unit: "개", subject: "개가", topic: "개는", object: "개를", is: "개다" };
 }
 
 const COUNT_WORDS = ["한", "두", "세", "네", "다섯", "여섯", "일곱", "여덟", "아홉", "열"] as const;

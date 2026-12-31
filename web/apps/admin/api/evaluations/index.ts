@@ -6,6 +6,18 @@ import { failureOf, unreachable } from "../failure";
 import { operatorClient } from "../session";
 
 export {
+  type AnswerFilter,
+  deleteVerdict,
+  type EvaluationAnswer,
+  type EvaluationAnswerCounts,
+  type EvaluationAnswerRow,
+  type EvaluationAnswers,
+  listEvaluationAnswers,
+  readEvaluationAnswer,
+  saveVerdict,
+  type VerdictSave,
+} from "./answers";
+export {
   compareEvaluations,
   type ComparedPair,
   type DownloadReport,
