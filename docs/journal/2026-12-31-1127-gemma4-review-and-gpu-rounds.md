@@ -45,6 +45,38 @@
 - 새 변이 표 `.scratch/pilot-release/probes/llm_local_gpu_mutations.toml`의 11개가 모두 빨개졌다. 옛 표 `llm_local_mutations.toml`의 18개는 원문이 한 번씩 있다(`--check`).
 - `tools/sibling_overlap.py`: 번호 겹침과 함께 고친 파일 없음. `origin/dev`는 분기 뒤 앞서 있다.
 
+## 커밋
+
+`17ca575d`. pre-commit이 전체를 돌려 모두 초록이었다(병렬 검사 941.6초. pytest 938.4초, web-verify 622.7초, pyright·pyright-linux·lint-imports 통과. 커밋 출력에서 읽었다). `canary specs`, `constitution version`, `probe citations`는 해당 파일이 없어 `Skipped`였다.
+
+## 인계 (커밋 뒤)
+
+- 이 세션의 지금 제목: `feature/01-gemma4-new-file-on-24gb-gpu`
+- 컨텍스트가 문턱(20만 토큰)을 넘어 `커밋 뒤` 경계에서 넘긴다. GPU는 아직 빌리지 않았고 비용도 없다.
+- 남은 일은 앞 일지의 "남은 일" 2~5다. 2(바꾸기 전 기준 회차)의 `MODELS`는 커밋한 판 위에서 잠시 옛 값으로 고치고, 회차 뒤 `git checkout -- tools/llm_local.py`로 되돌리면 커밋한 판으로 돌아온다. `--gpu`는 커밋에 들었으므로 되돌려도 남는다.
+- `origin/dev`는 분기 뒤 앞서 있다(answer-eval 14, harness cloud-session-sets-origin-head 등). `tools/llm_local.py`와는 겹치지 않는 것을 `tools/sibling_overlap.py`로 봤다.
+
+## 넘긴 지시문 (커밋 뒤 인계)
+
+```
+다음 작업: .scratch/pilot-release/issues/01-gemma4-new-file-on-24gb-gpu.md. 로컬 모델 시험의 Gemma 4를 새 파일로 바꾸고, 24GB GPU를 골라 오래 빌리는 옵션을 더한다
+다음 단계: 구현
+어디서: 새 세션. git worktree list에서 그 브랜치가 체크아웃된 자리를 찾아 워크트리면 EnterWorktree(path)로 들어가고 주 체크아웃이면 거기서 잇는다
+시작 프롬프트: /implement .scratch/pilot-release/issues/01-gemma4-new-file-on-24gb-gpu.md
+브랜치: feature/01-gemma4-new-file-on-24gb-gpu
+모델: Sonnet 5.6 / high. 2의 잇는 지시문
+읽을 것: docs/journal/2026-12-31-1127-gemma4-review-and-gpu-rounds.md와 docs/journal/2026-12-31-1104-gemma4-new-file-on-24gb-gpu.md의 "남은 일". 나란히 도는 티켓 run-checks-share-memory가 고치는 tools/run_checks.py는 건드리지 않는다
+이어받을 상태: 인계: 커밋 뒤. 17ca575d까지 커밋했고 푸시하지 않았다. 남은 것은 빌린 GPU 회차(바꾸기 전 기준 회차, 새 파일 회차, A40 함께 띄우기 회차), 회차 기록, 티켓 done, PR(dev), 봇 회차, 병합 조건 시험, 병합, sweep이다. GPU는 아직 빌리지 않았다. 빌릴 때마다 --yes 없이 먼저 쳐 예상 비용을 사용자에게 보이고 확인을 받는다. 연달은 무효 회차 1번(2번이면 멈춰 보고한다). 일지 docs/journal/2026-12-31-1127-gemma4-review-and-gpu-rounds.md에 커밋하지 않은 부분이 있다
+확인할 선행 조건: 24GB GPU(RTX A5000, RTX 3090) 재고는 이 일의 첫 세션 때 둘 다 없었다. 이 PC에서 전체 검사가 다른 세션과 겹치면 메모리가 모자라 죽은 기록이 있다(대기열 run-checks-out-of-memory-with-parallel-sessions)
+이번 요청 범위: PR과 병합까지
+```
+
+open-session을 부른다 2026-12-31T02:45:41Z
+
+열기 결과(`tools/open_session.ps1`의 출력): `page=11:46:33.078`까지 나온 뒤 "새 세션 화면의 입력창 묶음에서 폴더 경로를 찾지 못했다. 보내지 않았다"로 종료 코드 1이었다. 환경 메뉴에서도 '환경:' 버튼을 찾지 못했다고 적었다. 앞 세션의 열기와 같은 실패다. 같은 파일로 다시 돌리지 않았다.
+
+인계 못함 커밋 뒤: 스크립트가 보내지 못했다. 지시문이 남은 새 세션 화면을 사람이 보내면 넘어간다. 그래서 이 세션은 다음 단계를 잇지 않고, 제목은 `(인계함)`으로 둔다(받는 세션이 같은 제목의 세션을 보고 멈추지 않게).
+
 ## 가중치 판의 근거(원문)
 
 2026-12-31에 `curl`로 받은 Hugging Face API 응답의 `sha`와 `lastModified`다.
