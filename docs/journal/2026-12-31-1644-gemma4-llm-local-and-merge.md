@@ -81,3 +81,22 @@
 PR [njh6803/agent-os#884](https://github.com/njh6803/agent-os/pull/884)를 병합하고 `tools/llm_local.py sweep`을 친다. 봇 지적 가운데 뒤로 넘긴 것은 없다.
 
 pilot-release에 남은 티켓 06~11은 `Blocked by`가 다른 기능이나 앞 티켓을 가리킨다(티켓 파일의 그 줄을 읽었다). 지금 풀린 티켓이 있는지와 다음 작업은 `next-session`이 `.scratch/plan.md`로 고른다.
+
+## 넘긴 지시문 (커밋 뒤 인계)
+
+이 세션의 제목은 `feature/01-gemma4-new-file-on-24gb-gpu`(Sonnet 5.6 / high)였다. 일지 커밋 `1a3c9dc8` 뒤에 인계 훅의 계기가 와 넘긴다. 위 "다음" 가운데 남은 것은 아래 지시문이 든다.
+
+```
+다음 작업: .scratch/pilot-release/issues/01-gemma4-new-file-on-24gb-gpu.md. 로컬 모델 시험의 Gemma 4 새 파일과 24GB 고정 옵션 PR의 푸시와 병합
+다음 단계: PR 반영·병합
+어디서: 새 세션. git worktree list에서 그 브랜치가 체크아웃된 자리를 찾아 워크트리면 EnterWorktree(path)로 들어가고 주 체크아웃이면 거기서 잇는다
+시작 프롬프트: /implement .scratch/pilot-release/issues/01-gemma4-new-file-on-24gb-gpu.md
+브랜치: feature/01-gemma4-new-file-on-24gb-gpu
+모델: Sonnet 5.6 / high. 2의 잇는 지시문
+읽을 것: docs/journal/2026-12-31-1644-gemma4-llm-local-and-merge.md의 "로컬 모델 시험"과 "넘긴 지시문"
+이어받을 상태: 인계: 커밋 뒤. 일지 커밋 1a3c9dc8까지 했고 푸시하지 않았다. 일지의 "넘긴 지시문"은 커밋하지 않았으니 푸시 전에 커밋해 한 번에 올린다. PR njh6803/agent-os#884(base dev)는 열려 있고 봇 첫 회차는 지적 없이 끝났다. 로컬 모델 시험은 4d1dbce7에서 통과했고 PR 코멘트와 본문에 적었다. 남은 것은 푸시, 그 푸시의 봇 회차(둘째라 Critical·Major만 고친다), 병합, tools/llm_local.py sweep, 다음 작업 지시문이다. 일지 docs/journal/2026-12-31-1644-gemma4-llm-local-and-merge.md
+확인할 선행 조건: 없음
+이번 요청 범위: PR과 병합까지
+```
+
+open-session을 부른다 2026-12-31T07:49:45Z
