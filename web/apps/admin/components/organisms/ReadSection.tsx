@@ -44,6 +44,11 @@ interface ReadSectionProps<T> extends ReadState<T> {
   /** 머리의 "새로 고침" 옆에 더하는 동작(실행 패널의 닫기). */
   readonly actions?: ReactNode;
   /**
+   * 머리의 단추 묶음이 좁은 폭(`wide` 미만)에서 줄을 바꾸는지. 기본은 "nowrap"이다. 단추가 많아 320px 에 한 줄로 서지 않는
+   * 화면(평가 세트의 판 고르기와 저장)만 "wrap"을 준다. 넓은 폭에서는 한 줄이다.
+   */
+  readonly actionsWrap?: "wrap" | "nowrap";
+  /**
    * 머리의 "새로 고침"을 두는지. 기본은 "shown"이다. 평가 화면의 빈 화면처럼 그림이 머리에 단추를 두지 않는 자리만
    * "hidden"이다. 그때도 창으로 돌아오면 다시 읽고, 실패하면 단추가 다시 선다(쓰는 쪽이 값이 있을 때만 "hidden"을 준다).
    */
@@ -57,6 +62,11 @@ interface ReadSectionProps<T> extends ReadState<T> {
   readonly actionNote?: ReactNode;
   readonly children: (data: T) => ReactNode;
 }
+
+const ACTIONS_WRAP = {
+  wrap: "flex-wrap wide:shrink-0 wide:flex-nowrap",
+  nowrap: "",
+} satisfies Record<"wrap" | "nowrap", string>;
 
 function RefreshButton({
   refreshing,
@@ -102,6 +112,7 @@ export function ReadSection<T>({
   skeleton,
   headingLevel,
   actions,
+  actionsWrap = "nowrap",
   actionNote,
   refreshButton = "shown",
   children,
@@ -117,7 +128,7 @@ export function ReadSection<T>({
     actions === undefined ? (
       refresh
     ) : (
-      <div className="flex items-center gap-2">
+      <div className={`flex items-center gap-2 ${ACTIONS_WRAP[actionsWrap]}`}>
         {refresh}
         {actions}
       </div>
