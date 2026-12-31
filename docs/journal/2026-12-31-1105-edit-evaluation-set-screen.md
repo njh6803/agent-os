@@ -76,3 +76,22 @@
 - 첫 커밋 시도는 pre-commit의 `mutation tables`에서 실패했다. 항목 표를 `EvaluationSetItems.tsx`로 옮기고 옛 판 알림의 조건을 바꿔, 티켓 17의 변이 표(`evaluation_set_screens_mutations.toml`) 두 변이의 원문이 0번이 됐다. 두 변이를 새 자리로 옮겼고 13개 모두 기대대로다.
 - 커밋 전에 `origin/dev`(`2b285f31`, answer-eval 19 등)를 합쳤다. 충돌 마커는 없었다. 합친 뒤 관리 화면 e2e 25개와 사진 비교 306개가 통과했다.
 - 다시 커밋하기 전에 볼 것: PR #875(열림, 미병합)가 이 티켓에 "평가 세트 생성" 단추를 더하려 한다. 이 브랜치의 티켓에는 없어 만들지 않았고, 병합 전에 사용자에게 묻는다.
+
+## 회고
+
+후보 9개: 승인 4(모두 회차를 더하거나 세기 시작하고, 이 PR에서 코드로 반영하지 않는다), 기각 5, 넘김 0. 만료할 대기열 항목은 없었다(`tools/queue_open_rows.py`).
+
+승인:
+
+- 첫 커밋이 티켓 17의 변이 표 원문이 낡아 `check-mutations`에서 멈췄고, 전체 검사를 다 돈 뒤였다. 지침 위반은 아니고 같은 비용을 처방한 열린 항목이 있어 `precommit-cheap-checks-after-slow`에 18회차를 더했다.
+- 받은 티켓을 코드를 고치기 전에 `in-progress`로 바꾸지 않았다(위 "한 일"). `received-ticket-not-marked-in-progress-first`에 2회차를 더했다.
+- 디자인 시스템 확인에서 `read_file`이 거절해 `read_shared_artifact`로 읽었다. `sync-skill-lacks-cloud-artifact-tools`에 14회차를 더했다.
+- 열린 PR #875가 이 티켓의 수용 기준을 늘리는 것을 커밋 직전에야 보았다. 새 항목 `open-pr-edits-ticket-unseen-at-start`(1회차). 사건은 있으나 아직 손상은 없다.
+
+기각:
+
+- 셀프 리뷰가 잡은 두 Major(남이 새 판을 저장한 뒤의 화면, 이름 끝의 공백): 구현 지침을 어긴 것이 아니라 리뷰가 제 몫을 한 판단이다.
+- `versionNote`의 불리언 인자: 린트가 잡았다.
+- 게이트 명령을 파이프로 잇고 다시 친 것, `cd`, 긴 heredoc, 맨 `python3`: 이미 훅이 알리거나 막았다.
+- 백그라운드 커밋 중 Stop 훅이 "커밋하지 않은 변경"을 알린 것: 저장소 밖의 환경 훅이고 그 자리에서 설명하면 된다.
+- 320px에서 단추 묶음이 문서를 민 것: 사진 비교가 잡았다.
