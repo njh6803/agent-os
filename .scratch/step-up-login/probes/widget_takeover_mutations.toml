@@ -302,7 +302,7 @@ expect_output = ['''"sub":"user-1"},"verified":false''']
 file = "web/packages/widget-ui/src/lib/owner.ts"
 old = '''
     } else {
-      takeOverSaved(storage, key, next);
+      takeOverStored(storage, key, next);
     }
 '''
 new = '''
@@ -353,10 +353,11 @@ expect_output = ['''Unable to find an element with the text: 다른 에이전트
 [[mutation.edit]]
 file = "web/apps/widget/components/pages/useConversation.ts"
 old = '''
-    if ((asking.current && changedElsewhere()) || takenElsewhere(known)) {
+    if (asking.current && changedElsewhere()) {
+      return;
+    }
 '''
 new = '''
-    if (takenElsewhere(known)) {
 '''
 
 # --- 되살리지 못한 대화(규칙 30) -------------------------------------------------------------------------------
@@ -377,17 +378,17 @@ new = '''
 '''
 
 [[mutation]]
-name = "다른 위젯이 넘겨받은 저장을 옛 화면으로 덮으면 빨갛다"
+name = "다시 그리며 보냈지만 시작 전인 질문을 버리면 끊긴 답이 사라져 빨갛다"
 runner = "pages"
-tests = ["apps/widget/components/pages/WidgetStorage.test.tsx", "-t", "다른 위젯이 저장한 대화를"]
+tests = ["apps/widget/components/pages/WidgetStorage.test.tsx", "-t", "끊긴 답으로 남는다"]
 expect = "red"
-expect_output = ['''"sub":"user-1"},"verified":false''']
+expect_output = ['''Unable to find an element with the text: 로그인하면서 받던 답이 끊겼습니다..''']
 
 [[mutation.edit]]
-file = "web/apps/widget/components/pages/useConversation.ts"
+file = "web/packages/widget-ui/src/lib/conversation.ts"
 old = '''
-    if ((asking.current && changedElsewhere()) || takenElsewhere(known)) {
+(pending.outcome === null || pending.login === "cut");
 '''
 new = '''
-    if (asking.current && changedElsewhere()) {
+pending.outcome === null;
 '''

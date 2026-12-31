@@ -186,18 +186,6 @@ export function useConversation(
     return now !== undefined && now !== seen.current;
   }, [agent]);
 
-  /** 다른 페이지나 위젯이 이 대화를 로그인한 사람의 것으로 바꿔 저장했고, 이 위젯은 아직 로그인하기 전의 대화를 든다. */
-  const takenElsewhere = useCallback(
-    (held: Owner) => {
-      if (agent === null || held.verified || !changedElsewhere()) {
-        return false;
-      }
-      const loaded = load(sessionStore(), storageKey(agent));
-      return loaded.kind === "saved" && loaded.saved.verified;
-    },
-    [agent, changedElsewhere],
-  );
-
   /** 받은 토큰이 앞의 대화를 남기는지, 비우는지, 넘겨받는지. 아무것도 바꾸지 않는다. */
   const changeFor = useCallback(
     (identity: Identity) => meet(owner.current, identity).conversation,
@@ -293,7 +281,7 @@ export function useConversation(
       owner.current = redrawn.saved;
       take(identity);
       setWait(null);
-      dispatch({ type: "reloaded", conversation: redrawn.conversation });
+      dispatch({ type: "restored", conversation: redrawn.conversation });
     },
     [savedElsewhere, note, take, takeOverOnScreen],
   );
@@ -317,7 +305,9 @@ export function useConversation(
       } else {
         take(identity);
       }
-      dispatch({ type: "reset" });
+      // 화면을 비우되 저장에 들지 않는 새 질문(실행이 서기 전)은 남긴다. 보냈으면 끊은 답으로 닫는다.
+      dispatch({ type: "taken-over", wire: wire.current });
+      dispatch({ type: "restored", conversation: INITIAL });
     },
     [agent, changedElsewhere, take, takeOverOnScreen],
   );
@@ -481,15 +471,14 @@ export function useConversation(
     if (agent === null || restore !== "ready" || known === null) {
       return;
     }
-    // 다른 페이지나 위젯이 저장을 바꿨으면 둘 때는 덮지 않는다. 토큰을 기다리는 질문이 있을 때(보내기 전의 질문은 저장에
-    // 들지 않아 덮지 않아도 잃는 것이 없다)와, 그 사이에 이 대화가 로그인한 사람의 것이 됐을 때다. 넘겨받는 토큰이 오면
-    // 저장한 것부터 견준다.
-    if ((asking.current && changedElsewhere()) || takenElsewhere(known)) {
+    // 토큰을 기다리는 질문이 있는 동안 다른 페이지나 위젯이 저장을 바꿨으면 덮지 않는다. 넘겨받는 토큰이 오면 저장한
+    // 것부터 견준다. 보내기 전의 질문은 저장에 들지 않아 덮지 않아도 잃는 것이 없다.
+    if (asking.current && changedElsewhere()) {
       return;
     }
     save(sessionStore(), storageKey(agent), known, snapshotOf(conversation));
     note();
-  }, [agent, restore, conversation, note, changedElsewhere, takenElsewhere]);
+  }, [agent, restore, conversation, note, changedElsewhere]);
 
   const { continueFrom } = conversation;
   const send = useCallback(

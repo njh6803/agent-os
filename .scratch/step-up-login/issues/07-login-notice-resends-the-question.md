@@ -67,6 +67,10 @@
 - [ ] `EMBED.md`에 로그인한 사람에게는 `signedIn`과 `login_verified`를 모두 적어야 한다는 것을 적는다. 로그인만 받는 사이트도 운영자가 로그인 요구를 걸었으면 `login_verified`를 적어야 한다
 - [ ] 02가 `plugins/rules.toml`의 머리 주석에 적은 한 줄(지금 판은 도구를 막기만 한다)을 지우고, 그 자리에 주의를 적는다. 로그인하면 걸린 질문이 저절로 다시 가므로, 무언가를 바꾸는 도구에는 `allow`를 함께 적지 않는다. 함께 적으면 앞 사람이 로그인하지 않고 남긴 질문이 다음에 로그인한 사람의 이름으로 묻지 않고 그 도구를 부를 수 있다(명세 "받아들인 한계")
 
+### 앞 티켓에서 넘어온 것
+
+- PR #865의 claude-review 지적 하나: `web/apps/widget/components/pages/useConversation.ts`가 대화 상태, 저장 비교(`seen`, `note`, `changedElsewhere`), 넘겨받기 갈래(`savedElsewhere`, `takeOver*`)를 함께 든다. 이 티켓이 같은 자리를 만지므로 그 전에 저장 비교를 따로 뺄지 본다.
+
 ### 검증
 
 - [ ] `CLAUDE.md`의 검증 명령이 모두 초록이다. 위젯 e2e, 위젯 테스트 페이지 e2e, 위젯 관리 화면 e2e(위젯의 로그인을 건드린다), 위젯의 사진 비교, `-m llm_widget`을 친다

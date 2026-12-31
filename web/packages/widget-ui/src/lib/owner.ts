@@ -114,7 +114,7 @@ export function takenOverSaved(saved: Saved): Conversation {
  * 저장한 대화가 넘겨받을 것이면 주인을 로그인한 사람으로 바꾸고 끝나지 않은 교환을 닫아 저장한다. 아니면 아무것도 하지
  * 않는다.
  */
-function takeOverSaved(storage: Storage | null, key: string, next: Identity): void {
+function takeOverStored(storage: Storage | null, key: string, next: Identity): void {
   const loaded = load(storage, key);
   if (loaded.kind !== "saved") {
     return;
@@ -139,7 +139,7 @@ export function judgeOthers(storage: Storage | null, ownKey: string, next: Ident
     if (loaded.kind === "saved" && isLoggedOut(loaded.saved, next)) {
       remove(storage, key);
     } else {
-      takeOverSaved(storage, key, next);
+      takeOverStored(storage, key, next);
     }
   }
 }

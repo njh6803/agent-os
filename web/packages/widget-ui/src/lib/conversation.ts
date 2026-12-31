@@ -185,12 +185,10 @@ export type Action =
   | { readonly type: "vanished" }
   /** 다시 잇기를 멈췄다. 처리하지 못한 구독의 거절이 세 번 거듭됐다. */
   | { readonly type: "lost" }
-  /** 저장에서 되돌린 대화로 바꾼다(lib/storage 의 `conversationOf`). */
+  /** 저장에서 되돌린 대화로 바꾼다(lib/storage 의 `conversationOf`). 저장에 들지 않는 새 질문은 남긴다(`restoredOver`). */
   | { readonly type: "restored"; readonly conversation: Conversation }
   /** 로그인한 사람의 대화로 넘겨받는다(`takenOver`). */
   | { readonly type: "taken-over"; readonly wire: Wire }
-  /** 저장한 대화로 다시 그리되 아직 보내지 않은 질문의 교환은 남긴다. 다른 페이지가 저장을 바꾼 때다. */
-  | { readonly type: "reloaded"; readonly conversation: Conversation }
   /** 새 대화. */
   | { readonly type: "reset" };
 
@@ -245,11 +243,9 @@ export function reduce(state: Conversation, action: Action): Conversation {
     case "reset":
       return INITIAL;
     case "restored":
-      return action.conversation;
+      return restoredOver(state, action.conversation);
     case "taken-over":
       return takenOver(state, action.wire);
-    case "reloaded":
-      return reloaded(state, action.conversation);
     case "vanished":
       return { ...INITIAL, nextId: state.nextId, restarted: true };
     case "lost":
@@ -328,9 +324,15 @@ export function reduce(state: Conversation, action: Action): Conversation {
   }
 }
 
-function reloaded(state: Conversation, conversation: Conversation): Conversation {
+/**
+ * 화면의 대화를 저장에서 되돌린 것으로 바꾼다. 화면의 마지막 질문이 실행이 서기 전이라 저장에 들지 않고, 아직 보내지
+ * 않았거나 로그인해서 끊은 것이면 남긴다. 되돌린 대화에 다시 붙을 실행이 있으면 남기지 않는다. 뒤에 붙이면 그 실행의
+ * 항목이 갈 자리가 없다.
+ */
+function restoredOver(state: Conversation, conversation: Conversation): Conversation {
   const pending = state.exchanges.at(-1);
-  if (pending?.outcome !== null) {
+  const unsaved = pending?.runId === null && (pending.outcome === null || pending.login === "cut");
+  if (pending === undefined || !unsaved || conversation.reattach !== null) {
     return conversation;
   }
   return {

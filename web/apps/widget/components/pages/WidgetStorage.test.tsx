@@ -892,36 +892,48 @@ test("토큰을 받으면 다른 에이전트의 로그인하기 전의 대화�
   expect(sessionStorage.getItem(storageKeyOf("other-helper"))).toBe(others);
 });
 
-test("답을 받는 사이에 다른 위젯이 저장한 대화를 넘겨받았으면 덮지 않고, 토큰을 받으면 저장한 대화로 다시 그린다", async () => {
+/** 로그인하지 않은 채 끝난 교환 하나를 둔 위젯의 저장을, 같은 페이지의 다른 에이전트의 위젯이 먼저 넘겨받은 모양으로 바꾼다. */
+async function takenOverByAnotherWidget(): Promise<UserEvent> {
+  const user = await savedAnonymously();
+  sessionStorage.setItem(STORAGE_KEY, savedConversation({ sub: MEMBER, verified: true }));
+  return user;
+}
+
+test("다른 위젯이 저장한 대화를 넘겨받은 뒤에도 '새 대화'는 저장을 비운다", async () => {
   const site = serveTimedTokens();
-  const hold = gate();
-  const never = gate();
-  onStart(() =>
-    stream([
-      frame(0, { type: "started", run_id: "run_1" }),
-      hold.wait,
-      frame(1, { type: "progress", tool: "orders.lookup", ok: true }),
-      never.wait,
-    ]),
-  );
-  await ask(openWidget(), "첫째");
+  const user = await takenOverByAnotherWidget();
+
+  await user.click(screen.getByRole("button", { name: "새 대화" }));
+
   await untilSaved((saved) => {
-    expect(saved).toContain('"reattach":"run_1"');
+    expect(saved).toBeNull();
   });
-  // 같은 페이지의 다른 에이전트의 위젯이 먼저 토큰을 받아 이 저장을 넘겨받았다.
-  const takenOver = savedConversation({ sub: MEMBER, verified: true });
-  sessionStorage.setItem(STORAGE_KEY, takenOver);
-  hold.open();
-  await screen.findByText("orders.lookup");
-  // 저장 효과는 그린 뒤에 돈다. 덮었다면 그 사이에 덮는다.
+  logIn(site);
+  showDocument();
+  await waitFor(() => {
+    expect(site.ids.length).toBeGreaterThan(1);
+  });
   await act(async () => {
     await new Promise((resolve) => setTimeout(resolve, 50));
   });
-  expect(sessionStorage.getItem(STORAGE_KEY)).toBe(takenOver);
+  expect(screen.getByText(WELCOME)).toBeTruthy();
+});
+
+test("저장이 바뀐 뒤 보낸 질문은 시작 전에 로그인해도 끊긴 답으로 남는다", async () => {
+  const site = serveTimedTokens();
+  const user = await takenOverByAnotherWidget();
+  const never = gate();
+  const continued = onContinue(() => stream([never.wait]));
+  await ask(user, "둘째");
+  await waitFor(() => {
+    expect(continued).toHaveLength(1);
+  });
 
   logIn(site);
   showDocument();
 
   await findOutput("다른 에이전트의 답");
-  expect(screen.queryByText("orders.lookup")).toBeNull();
+  await screen.findByText(CUT_ANSWER);
+  expect(screen.getByText("둘째")).toBeTruthy();
+  expect(screen.queryByText("첫째")).toBeNull();
 });
