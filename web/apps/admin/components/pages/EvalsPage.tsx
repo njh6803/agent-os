@@ -24,11 +24,8 @@ import { useQueryValue } from "../../hooks/useAddressQuery";
 import { EvaluationHome, type EvaluationTab } from "../organisms/EvaluationHome";
 import { evaluationPermissions, type EvaluationPermissions } from "../organisms/permissions";
 import { agentsOf } from "../organisms/startChoices";
-import {
-  StartEvaluationDialog,
-  type StartChoices,
-  type StartTarget,
-} from "../organisms/StartEvaluationDialog";
+import { StartEvaluationDialog, type StartChoices } from "../organisms/StartEvaluationDialog";
+import type { StartTarget } from "../organisms/StartSetAndAgent";
 import { AdminScreen } from "./AdminScreen";
 import { readOf } from "./read";
 

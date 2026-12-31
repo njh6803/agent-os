@@ -102,3 +102,38 @@
 
 - 이 세션에서 사용자가 직접 친 말은 없고, 답을 기다리는 질문도 없다. 사용자의 PC에 붙어 있지 않았다. 새 세션이 이어 쓸 스크래치패드 파일은 없다.
 - 새 세션이 알아야 할 것: 첫 `@coderabbitai review` 코멘트는 아직 남기지 않았다. 코드를 담은 커밋의 pre-commit 은 20분 안팎이라 백그라운드 명령의 `timeout` 을 7200000 으로 준다(600000 으로 띄운 커밋이 중간에 끊겼다). 열린 PR #881 이 평가 화면의 같은 파일들을 고친다(`tools/sibling_overlap.py` 의 출력).
+
+## 봇 회차를 이은 세션 (2026-12-31 07:26 UTC 부터)
+
+클라우드 새 세션이고 `session_01HXNnb677AxxejMALLXmvat` 다. 세션을 연 첫 메시지는 앞 세션이 만든 next-session 지시문이고, 앱은 "사용자 입력이 아니다"라고 표시했다. 여기까지 사용자가 직접 친 말은 없다.
+
+> 다음 작업: .scratch/answer-eval/issues/19-start-evaluation-dialog.md. 평가 시작 창 PR #885의 봇 리뷰 반영과 병합
+> 다음 단계: PR 반영·병합
+> 읽을 것: docs/journal/2026-12-31-0515-start-evaluation-dialog.md의 "인계 (`PR 연 뒤`, 2026-12-31)" 절
+> 이번 요청 범위: PR과 병합까지. 병합은 사용자에게 먼저 묻는다
+
+### 봇 회차 (헤드 `e9600bc8`)
+
+- CI 검사는 모두 통과했다(`tools/wait_ci.py` 의 출력). CodeRabbit 은 `Review rate limited` 였다.
+- claude-review 첫 회차(`37b4b057`): Minor 둘. 창 파일이 621줄이고 바뀌는 이유가 여럿이라는 것은 고쳤다. `SetAndAgent` 를 `StartSetAndAgent.tsx` 로, `ModelStep` 을 `StartModelStep.tsx` 로 옮겼다. 같은 판을 두 번 받는다는 것은 새 지적이 아니라고 봇이 적었다.
+- claude-review 둘째 회차(`e9600bc8`): 같은 Minor 와, PR 본문의 체크박스 둘이 비었다는 Nit. 코드가 아닌 사실 표시라 본문에서 표시했다.
+- 셀프 리뷰(`/code-review`, 고정점 `e9600bc8`, 커밋 전 작업 트리, 고친 파일 2와 미추적 2): 표준 축과 명세 축 모두 Critical·Major·Minor 가 없었다.
+  - 고친 것: `StartModelStep.tsx` 머리 주석에 티켓과 그림(`start-steps`)을 더했다.
+  - 남긴 것: 이름 `StartSetAndAgent` 는 단계 이름 "세트와 에이전트"를 따라 그대로 둔다(Nit). 에이전트와 모델 선택지의 `(꺼짐)` 모양이 닮은 것은 옮기기 전부터 있었다(Nit).
+- 옮긴 뒤 `pnpm -C web typecheck`·`lint`·`format`, 평가 화면 시험과 창 스토리 108개, 변이 표 원문 확인(12개)이 통과했다(명령 출력). `pytest` 를 비롯한 나머지는 이 커밋의 pre-commit 이 돈다.
+- 위 커밋의 첫 시도는 `web-verify` 에서 9개가 실패했다(대부분 60초 시간 초과, `pytest` 를 함께 돌리던 때). 실패한 시험 파일 8개만 따로 돌리자 290개가 모두 통과해, 코드를 고치지 않고 다시 커밋했다. 대기열 306이 받아들여 닫은 종류라 일지에만 적는다.
+
+## 회고
+
+후보 6. 승인 3(모두 회차만 센다), 기각 3, 넘김 0. 이 세션에서 반영한 것은 없다.
+
+- 승인(회차): 앞 세션의 커밋이 백그라운드 `timeout` 600000 에 끊겼다(인계 절). `commit-cut-by-shorter-background-timeout` 4회차.
+- 승인(회차): 클라우드 세션에서 스킬의 `gh pr` 명령을 `gh api` 로 새로 지었다. `skills-call-gh-pr-blocked-in-cloud` 20회차.
+- 승인(회차): 디자인 확인에서 `read_file` 이 아티팩트를 거절했다. `sync-skill-lacks-cloud-artifact-tools` 9회차.
+- 기각: 창 파일이 컸던 것(claude-review 의 Minor). 리뷰 관점 셋째를 든 리뷰가 제 몫을 했고, 판단이라 검사로 옮기지 않는다.
+- 기각: 다시 연 창이 옛 판을 고르던 것(PR 직전 리뷰의 Major). 리뷰가 제 몫을 했고 시험이 더해졌다.
+- 기각: 이 세션의 `cd`, 긴 heredoc, 파이프, `$?` 는 있는 훅이 막거나 알렸고, 옮긴 뒤 남은 import 는 린트가 잡았다.
+
+## 다음
+
+PR #885 는 검사와 봇 회차를 본 뒤 사용자에게 병합을 묻는다. 병합 뒤의 작업은 next-session 결정표로 고른다. 지금 `origin/dev` 에서 `answer-eval` 의 17과 20은 이 티켓과 나란히 연 몫이고, 18, 21, 22, 23은 그 둘을, 25는 그 밖의 티켓과 출시를 기다린다(각 티켓의 `Blocked by` 줄). 중재 세션의 안내(PC 세션이 하는 둘은 열지 않는다)는 첫 지시문 그대로 다음 지시문에 옮긴다.

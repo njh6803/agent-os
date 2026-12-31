@@ -19,24 +19,17 @@ import type { PluginRow } from "../../api/plugins";
 import { AfterDelay } from "../atoms/AfterDelay";
 import { Dialog } from "../molecules/Dialog";
 import { FailureAlert } from "../molecules/FailureAlert";
-import { SelectField } from "../molecules/SelectField";
 import type { EvaluationPermissions } from "./permissions";
-import { agentsOf, type AgentChoice, type ModelChoice, modelsOf } from "./startChoices";
+import { agentsOf, modelsOf } from "./startChoices";
 import { StartConfirm, type StartSummary } from "./StartConfirm";
+import { type CardFields, StartModelStep } from "./StartModelStep";
+import { StartSetAndAgent, type StartTarget } from "./StartSetAndAgent";
 import { StartToolsField, toolKey, type ToolRow } from "./StartToolsField";
 
 const STEPS = ["세트와 에이전트", "모델", "돌리는 법", "확인"] as const;
 const LAST_STEP = STEPS.length;
 /** 반복 횟수는 1에서 5까지다(명세, 서버의 상한). */
 const ROUNDS = /^[1-5]$/;
-const MODEL_CARD_LENGTH = 200;
-
-/** 읽을 것을 정하는 고름. `version` 이 null 이면 최신 판이다. */
-export interface StartTarget {
-  readonly setId: string | null;
-  readonly version: number | null;
-  readonly agent: string | null;
-}
 
 /** 창이 고를 것. `ahead` 는 이 평가 앞에서 돌거나 기다리는 평가의 수다. */
 export interface StartChoices {
@@ -50,13 +43,6 @@ export interface StartChoices {
 interface Lookup<T> {
   readonly data: T | undefined;
   readonly error: unknown;
-}
-
-/** 모델카드에 적는 칸. 빈 글은 적지 않은 것이다. */
-export interface CardFields {
-  readonly license: string;
-  readonly quantization: string;
-  readonly gpu: string;
 }
 
 export interface ToolChoice {
@@ -230,7 +216,7 @@ export function StartEvaluationDialog({
     switch (step) {
       case 1:
         return (
-          <SetAndAgent
+          <StartSetAndAgent
             sets={choices.data.sets}
             agents={agents}
             target={target}
@@ -247,7 +233,7 @@ export function StartEvaluationDialog({
         );
       case 2:
         return (
-          <ModelStep
+          <StartModelStep
             models={models}
             fixedModel={fixedModel}
             model={model}
@@ -434,188 +420,5 @@ function Steps({ current }: { readonly current: number }) {
         );
       })}
     </ol>
-  );
-}
-
-function SetAndAgent({
-  sets,
-  agents,
-  target,
-  versions,
-  latestVersion,
-  version,
-  onTargetChange,
-}: {
-  readonly sets: readonly EvaluationSet[];
-  readonly agents: readonly AgentChoice[];
-  readonly target: StartTarget;
-  readonly versions: EvaluationSetVersion["versions"];
-  readonly latestVersion: number | null;
-  /** 고른 판. 읽는 동안에는 undefined 다. */
-  readonly version: EvaluationSetVersion | undefined;
-  readonly onTargetChange: (target: StartTarget) => void;
-}) {
-  const count =
-    version === undefined
-      ? null
-      : `항목 ${String(version.item_count)}개, 판정 기준 ${String(version.criterion_count)}개.`;
-  const chosenVersion = target.version ?? version?.version;
-  const chosenAgent = agents.find((one) => one.name === target.agent);
-  return (
-    <>
-      <SelectField
-        label="평가 세트"
-        value={target.setId ?? ""}
-        options={sets.map((set) => ({ value: set.id, label: set.name }))}
-        onChange={(setId) => {
-          onTargetChange({ ...target, setId, version: null });
-        }}
-      />
-      <SelectField
-        label="판"
-        value={chosenVersion === undefined ? "" : String(chosenVersion)}
-        options={versions.map((one) => ({
-          value: String(one.version),
-          label: `판 ${String(one.version)}${one.version === latestVersion ? "(최신)" : ""}`,
-        }))}
-        help={count}
-        error={
-          version !== undefined && version.item_count === 0
-            ? "이 판에는 항목이 없어 평가할 수 없다."
-            : null
-        }
-        onChange={(chosen) => {
-          onTargetChange({ ...target, version: Number(chosen) });
-        }}
-      />
-      <SelectField
-        label="에이전트"
-        value={chosenAgent?.name ?? ""}
-        options={[
-          // 고른 에이전트가 목록에서 사라지면 다른 것을 고른 것처럼 보이지 않게 빈 자리를 보인다
-          ...(chosenAgent === undefined
-            ? [{ value: "", label: "에이전트를 고른다", disabled: true }]
-            : []),
-          ...agents.map((one) => ({
-            value: one.name,
-            label: `${one.name} ${one.version}${one.enabled ? "" : " (꺼짐)"}`,
-            disabled: !one.enabled,
-          })),
-        ]}
-        onChange={(agent) => {
-          onTargetChange({ ...target, agent });
-        }}
-      />
-    </>
-  );
-}
-
-function modelOptions(models: readonly ModelChoice[], placeholder: string) {
-  return [
-    { value: "", label: placeholder, disabled: true },
-    ...models.map((one) => ({
-      value: one.name,
-      label: one.enabled ? one.name : `${one.name} (꺼짐)`,
-      disabled: !one.enabled,
-    })),
-  ];
-}
-
-function ModelStep({
-  models,
-  fixedModel,
-  model,
-  onModelChange,
-  criterionCount,
-  judge,
-  onJudgeChange,
-  card,
-  onCardChange,
-}: {
-  readonly models: readonly ModelChoice[];
-  /** 에이전트의 매니페스트가 정한 모델. 없으면 null 이고 그때 고른다. */
-  readonly fixedModel: string | null;
-  readonly model: string;
-  readonly onModelChange: (model: string) => void;
-  /** 판정 기준이 든 항목의 수. 판정 기준이 없는 세트면 null 이다. */
-  readonly criterionCount: number | null;
-  readonly judge: string;
-  readonly onJudgeChange: (judge: string) => void;
-  readonly card: CardFields;
-  readonly onCardChange: (card: CardFields) => void;
-}) {
-  return (
-    <>
-      {fixedModel === null ? (
-        <SelectField
-          label="모델"
-          value={model}
-          options={modelOptions(models, "모델을 고른다")}
-          help="이 평가에서만 쓴다. 에이전트의 설정은 바뀌지 않는다."
-          onChange={onModelChange}
-        />
-      ) : (
-        <SelectField
-          label="모델"
-          value={fixedModel}
-          options={[{ value: fixedModel, label: fixedModel }]}
-          disabled
-          help={`이 에이전트의 매니페스트가 모델을 ${fixedModel}로 정해 고를 수 없다.`}
-          onChange={onModelChange}
-        />
-      )}
-      {criterionCount === null ? (
-        <div className="flex flex-col gap-1">
-          <span className="text-small font-medium text-text">판정 모델</span>
-          <p className="text-body text-text-muted">
-            이 세트에는 판정 기준이 없어 판정 모델을 쓰지 않는다.
-          </p>
-        </div>
-      ) : (
-        <SelectField
-          label="판정 모델"
-          value={judge}
-          options={modelOptions(models, "판정 모델을 고른다")}
-          help={`항목 ${String(criterionCount)}개의 답을 판정한다. 사람이 나중에 고칠 수 있다.`}
-          onChange={onJudgeChange}
-        />
-      )}
-      <fieldset className="m-0 flex min-w-0 flex-col gap-3 border-0 border-t border-border p-0 pt-4">
-        <legend className="float-left p-0 text-body font-medium">모델카드</legend>
-        <p className="clear-both text-small text-text-muted">
-          평가 보고서에 그대로 적는다. 비워도 된다.
-        </p>
-        <TextField
-          label="라이선스"
-          name="license"
-          autoComplete="off"
-          maxLength={MODEL_CARD_LENGTH}
-          value={card.license}
-          onChange={(license) => {
-            onCardChange({ ...card, license });
-          }}
-        />
-        <TextField
-          label="양자화"
-          name="quantization"
-          autoComplete="off"
-          maxLength={MODEL_CARD_LENGTH}
-          value={card.quantization}
-          onChange={(quantization) => {
-            onCardChange({ ...card, quantization });
-          }}
-        />
-        <TextField
-          label="GPU 등급"
-          name="gpu"
-          autoComplete="off"
-          maxLength={MODEL_CARD_LENGTH}
-          value={card.gpu}
-          onChange={(gpu) => {
-            onCardChange({ ...card, gpu });
-          }}
-        />
-      </fieldset>
-    </>
   );
 }
