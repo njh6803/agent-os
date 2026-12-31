@@ -747,6 +747,10 @@ def _클론(tmp_path: Path, *, remote_has_dev: bool = True) -> Path:
     clone = tmp_path / "clone"
     _ok(tmp_path, "clone", "-q", "--single-branch", "-b", "work", str(upstream), str(clone))
     _ok(clone, "config", "remote.origin.fetch", "+refs/heads/*:refs/remotes/origin/*")
+    # 새 git 은 refspec 없는 fetch 가 없는 origin/HEAD 를 스스로 만든다(2.56.1 은 만들었고 2.43.0 은
+    # 만들지 않았다. 손으로 봤다). 시험이 준비하며 치는 fetch 가 만들지 않게 끈다. 옛 git 은 이
+    # 설정을 모르고 지나간다.
+    _ok(clone, "config", "remote.origin.followRemoteHEAD", "never")
     _git(clone, "symbolic-ref", "--delete", _HEAD_REF)
     return clone
 

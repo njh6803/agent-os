@@ -90,3 +90,12 @@ Minor 1건, 유효 1건. Critical·Major 없음.
 1. 고쳤다: `KICKOFF.md`는 `BASE_BRANCH`를 바꾸라고만 해, 함께 복사한 훅 시험이 빨개진다. 시험의 `dev` 이름도 바꾼다고 적었다.
 
 리뷰는 새로 쓴 문장 다섯도 밀었다. 응답하지 않는 원격에 4초 제한을 주면 4.01초에 돌아왔고, `operations.md`의 손 명령과 `--unshallow`는 깊이 1 클론에서 됐다고 보고했다(서브에이전트가 손으로 본 것이고 이 세션이 다시 돌리지 않았다).
+
+## 봇 회차 (PR #861)
+
+1회차(헤드 `59cbd41`): claude-review "지적 없음". CodeRabbit은 무료 한도에 걸려 리뷰하지 않았다(요약 코멘트 "Review limit reached"를 읽었다). CI는 `python-tools-widget-admin`과 그것을 모으는 `verify`가 빨갰다.
+
+- 실패한 시험은 `test_dev_를_받지_못하면_main_으로_대신_세우지_않고_까닭을_준다` 하나였다(잡 로그, 1 failed, 7726 passed).
+- 까닭: CI의 git은 2.56.1이고 이 컨테이너는 2.43.0이다. `alpine/git`(2.56.1) 컨테이너에서 같은 순서를 돌리니, refspec 없는 `git fetch origin`은 없는 `origin/HEAD`를 스스로 만들었고, refspec을 준 fetch는 만들지 않았고, `followRemoteHEAD never`를 주면 둘 다 만들지 않았다(손으로 봤다). 시험이 준비하며 친 fetch가 `origin/HEAD`를 `main`으로 세워 훅이 할 일이 없다고 봤다.
+- 고침: 시험의 클론에 `remote.origin.followRemoteHEAD never`를 둔다. 훅은 refspec을 주어 받으므로 바꾸지 않았다.
+- 확인: `git`을 그 컨테이너로 넘기는 감싸개를 `PATH` 앞에 두고 관련 시험을 돌렸다. 고치기 전 1 failed, 15 passed, 고친 뒤 16 passed였다(손으로 봤다).
