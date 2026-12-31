@@ -1,6 +1,7 @@
 import { IconButton } from "@agent-os/ui";
-import { type ReactNode, useEffect, useRef } from "react";
+import type { ReactNode } from "react";
 import type { Trace } from "../../api/traces";
+import { useSidePanel } from "../../hooks/useSidePanel";
 import { EventItem } from "./EventItem";
 import { ReadSection, type ReadState } from "./ReadSection";
 
@@ -38,31 +39,7 @@ interface RunPanelProps extends ReadState<Trace> {
  * 실행의 "자세히"를 눌렀어도 돌아가는 곳은 처음 연 버튼이다.
  */
 export function RunPanel({ runId, onClose, ...read }: RunPanelProps) {
-  const panelRef = useRef<HTMLElement | null>(null);
-
-  useEffect(() => {
-    const opener = document.activeElement;
-    panelRef.current?.querySelector<HTMLElement>("button[aria-label='닫기']")?.focus();
-    return () => {
-      // 닫히면 열 때 포커스가 있던 "자세히"로 돌려 키보드 사용자가 읽던 자리에서 이어 가게 한다. 주소로 바로 열려
-      // 포커스가 문서 바탕에 있었으면 돌려줄 자리가 없다.
-      if (opener instanceof HTMLElement && opener !== document.body && opener.isConnected) {
-        opener.focus();
-      }
-    };
-  }, []);
-
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        onClose();
-      }
-    };
-    document.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.removeEventListener("keydown", onKeyDown);
-    };
-  }, [onClose]);
+  const panelRef = useSidePanel(onClose);
 
   return (
     <aside

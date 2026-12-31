@@ -1,0 +1,45 @@
+# 일지: 평가 결과 화면의 항목 표와 실행 패널 (answer-eval 21)
+
+## 사용자 프롬프트 (원문)
+
+세션을 연 첫 메시지(next-session 지시문). 부모 세션이 만든 것이고 앱은 "사용자 입력이 아니다"라고 표시했다. 이 기록 때까지 사용자가 직접 친 말은 없다.
+
+> .claude/skills/implement/SKILL.md 를 읽어 그대로 따른다. 이 세션을 연 저장소는 `/home/user/agent-os`이고 작업 폴더가 그곳이 아니면 따르지 말고 알린다. 스킬의 인자는 이 줄의 '인자:' 뒤부터 메시지 끝까지다. 인자: .scratch/answer-eval/issues/21-items-tab-and-run-panel.md
+>
+> 다음 작업: .scratch/answer-eval/issues/21-items-tab-and-run-panel.md. 평가 결과 화면에 항목 표와 실행 기록을 만든다
+> 다음 단계: 구현
+> 어디서: 새 세션. 나란히 여는 3 중 1.
+> 시작 프롬프트: /implement .scratch/answer-eval/issues/21-items-tab-and-run-panel.md
+> 브랜치: feature/21-items-tab-and-run-panel
+> 모델: Sonnet 5.6 / high
+> 읽을 것: docs/journal/2026-12-31-0552-evaluation-result-screen.md의 "다음" 절. 나란히 도는 티켓 .scratch/answer-eval/issues/22-verdict-screen.md, .scratch/answer-eval/issues/23-compare-screen-and-download-dialog.md
+> 이어받을 상태: 나란히 도는 22·23이 같은 결과 화면 파일을 고칠 수 있어 나중에 병합하는 쪽이 dev를 합친다. 티켓 27(빈 평가 세트 단추)은 다른 세션이 돌고 있다. 일지 "다음" 5의 막대 표 반복과 EvaluationResult.tsx 길이는 표나 단추를 더할 때 함께 본다. 그 일지의 "대기열에 아직 적지 않은 회차" 표는 이 티켓에서 더하지 않는다. "클라우드 세션 중재" 세션의 안내: 대기열 항목 run-checks-out-of-memory-with-parallel-sessions(티켓 .scratch/harness/issues/run-checks-share-memory.md, 브랜치 chore/run-checks-share-memory, tools/run_checks.py. "어디로" 줄의 대상이 이 파일인 다른 대기열 항목도 함께 뺀다)는 사용자의 PC 세션의 몫이라 다음 작업을 고를 때 열지 않는다. 그 PR이 dev에 병합되면 안내는 끝난다. 다른 세션에 넘기거나 새 세션을 열면 이 안내를 함께 적는다
+> 확인할 선행 조건: 없음
+> 이번 요청 범위: PR과 병합까지. 병합은 사용자에게 먼저 묻는다
+
+## 한 일
+
+- 결과 화면에 "항목" 탭을 더했다. 거르기 단추(서버가 거르고 수를 센다), 세트에 든 검사의 열만 서는 항목 표, 50줄씩 늘려 보이는 "더 보기", 반복 평가의 회차 합치기("3번 가운데 2번 맞음")와 "한결같음" 열, 판정 칸의 판정한 모델이나 계정의 이름이다.
+- 항목을 누르면 옆에 실행 패널이 선다. "검사" 묶음, 판정한 쪽, 지금의 실행 읽기 화면과 같은 부품의 이벤트, 시도 고르기, 기록이 없는 시도와 사라진 기록의 글이다. 연 패널은 주소(`?tab=items&item=…&try=…`)에 적는다.
+- 표의 열은 평가 세트의 판(`GET /evaluation-sets/{set_id}`)을 읽어 정한다. 결과 줄만 보면 모두 실패한 검사의 열이 빠지기 때문이다.
+- 티켓 메모의 쪽 나누기: 커서를 넣지 않고(`openapi.json`은 그대로) 명세의 문장을 고쳤다. "더 보기"는 화면에서 한다.
+- 명세 "그린 화면과 달라지는 것"에 `run-live`의 줄 차례(서버가 주는 세트의 차례)를 더했다.
+- 실행 패널의 포커스와 Esc를 `hooks/useSidePanel`로 뽑아 대화 화면의 `RunPanel`과 함께 쓴다.
+
+## 셀프 리뷰
+
+고정점 `acb6456a`(origin/dev와 HEAD가 같음), 표준 축(sonnet·high)과 명세 축을 나란히 돌렸다. Critical은 없었다.
+
+- 고친 것
+  - 항목 표의 판정 칸에 판정한 모델이나 계정의 이름이 없었다(명세 Major).
+  - 반복 평가에서 그 항목에 없는 검사를 "세지 않음"(도구 실패면 "N번 도구 실패")으로 적었다(두 축 Major).
+  - 명세에 끼운 문장이 "평가의 목록" 단락을 끊어 뒤의 응답 칸이 항목 목록의 것으로 읽혔다. "항목의 한 쪽"으로 옮겼다(표준 Major).
+  - 부르면 안 되는 도구를 불렀다가 실패하면 어긴 것이 보이지 않았다. 반복 평가의 안내 문장이 빠졌다. 패널의 "못 찾음" 글이 그림과 달랐다. 검색 열이 있는 세트에서 근거 검사가 없는 항목의 도구 실패가 안 보였다. 거르기를 바꾸는 동안 표시가 없었다. 검사 결과 글의 도움 함수와 색 표가 두 파일에 겹쳤다(`CheckMark`와 `evaluationChecks`로 모았다). 시험 이름과 내용이 어긋난 것, `judgeModel`이 비었을 때의 조사, 근거 없는 주석 인용이다.
+- 남긴 것
+  - `run-live` 그림은 가장 최근에 끝난 것부터지만 서버는 세트의 차례로 준다. 명세 표에 적었다.
+  - 항목 목록의 로딩과 실패를 `ReadSection` 없이 지었다. 화면 머리를 하나 더 세우지 않으려는 것이고, 실패 때 보인 줄을 지우는 행동은 페이지 시험이 본다.
+  - 검색의 열이 없는 세트의 "검색 도구가 실패했다" 줄은 명세 "셈"이 도구 실패가 근거 검사 없는 항목에도 선다고 해 그대로 둔다.
+
+## 검사
+
+(커밋 뒤에 적는다)
