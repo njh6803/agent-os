@@ -46,6 +46,18 @@ PR 직전 리뷰에 밀 주장(반영하며 새로 쓴 문장):
 - "잠금 파일은 사본이라 그대로 담고, 나머지는 자리 표지를 채운다."
 - "표에 든 안전장치의 코드를 빼고 빨강을 본다. 잠금 파일의 판·해시 꼴, 읽기와 받기 오류를 감싸는 곳처럼 표에 없는 것은 시험만 있고 변이로 재지 않았다."
 
+## PR 직전 리뷰
+
+인계로 연 세션이 돌았다. CodeRabbit CLI가 이 컨테이너에 없어 대체 둘(내장 `/security-review`, `bug-perf-review` 서브에이전트)로 갈음한다. `/security-review` 전에 이 클론의 `origin/HEAD`가 없어 `git remote set-head origin dev`를 쳤다.
+
+- `/security-review`(범위 `origin/dev...`): High·Medium 지적이 없다. 확인 서브태스크 하나의 정적 리뷰이고 공격 입력은 돌리지 않았다.
+- `bug-perf-review`(기점 `2f638092`): Critical·Major는 없고 Minor 셋이 모두 유효였다. 셋 다 값이 작아 PR 전에 고친다. 아래 "보고"는 리뷰가 함수를 불러 본 것이다.
+  1. 변이 표 머리와 위 "밀 주장" 둘째의 "시험만 있고 변이로 재지 않았다"가 틀렸다. 감싸는 예외 일부(`UnicodeDecodeError`, `http.client.HTTPException`, 잘린 압축의 갈래)는 시험도 없었다(보고).
+  2. "잠금 파일은 사본을 담는다" 시험의 잠금 파일에 자리 표지가 없어 사본과 채운 것을 가르지 못했다(보고).
+  3. 꼴이 깨진 잠금 주소는 `release:` 오류 대신 트레이스백이 났다(보고: `https://[x`는 `ValueError`, 한글 경로는 `UnicodeEncodeError`).
+
+셋 다 고쳤고 남긴 것은 없다. 1은 세 입력의 시험(cp949 잠금 파일, `IncompleteRead`, 앞 20바이트만 남은 압축)을 더하고 변이 표 머리를 고쳤다. 2는 시험의 잠금 파일 주석에 자리 표지를 넣었다. 3은 `_download`가 `ValueError`도 감싼다. 3의 시험은 고치기 전에 `ValueError: Invalid IPv6 URL`로 빨갰다(`uv run pytest -q tests/tools/test_release_reference.py`, 1 failed 39 passed). 변이 다섯을 더한 표 열다섯은 `tools/mutate.py`에서 모두 기대대로였다.
+
 ## 검사
 
 - 반영 뒤 ruff 둘, 고친 두 파일의 pyright, `lint-imports`(반영 전), 판 내기 시험(`test_release_reference.py`, `test_release.py`, `test_release_ci.py`) 205개가 지났다.

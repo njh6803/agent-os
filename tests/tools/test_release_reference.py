@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import hashlib
+import http.client
 import io
 import tarfile
 from dataclasses import dataclass
@@ -101,7 +102,7 @@ def _rag_members() -> list[tuple[tarfile.TarInfo, bytes | None]]:
 
 def _lock(data: bytes, version: str = RAG_VERSION) -> bytes:
     return (
-        "# 시험의 잠금 파일\n"
+        "# 시험의 잠금 파일. 잠금 파일은 사본이라 @AGENT_OS_VERSION@ 를 채우지 않는다\n"
         f"RAG_ENGINE_VERSION={version}\n"
         f"RAG_ENGINE_BUNDLE_SHA256={hashlib.sha256(data).hexdigest()}\n"
         f"RAG_ENGINE_BUNDLE_URL=https://example.invalid/rag-engine-{version}.tar.gz\n"
@@ -301,10 +302,15 @@ def test_해시가_잠금_파일과_다르면_풀기_전에_거부하고_아무�
     assert not stage.out.exists()
 
 
-def test_해시는_맞는데_압축_파일이_아니면_까닭을_적고_실패한다(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+@pytest.mark.parametrize(
+    "rag",
+    [b"not a tarball", _tar(_rag_members())[:20]],
+    ids=["압축이_아니다", "중간에_잘렸다"],
+)
+def test_해시는_맞는데_압축_파일로_읽지_못하면_까닭을_적고_실패한다(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], rag: bytes
 ) -> None:
-    stage = _stage(tmp_path, rag=b"not a tarball")
+    stage = _stage(tmp_path, rag=rag)
     assert main(stage.args()) == 1
     assert "압축 파일로 읽지 못했다" in capsys.readouterr().err
     assert not stage.out.exists()
@@ -376,6 +382,19 @@ def test_잠금_파일의_값이_틀리거나_없으면_짓지_않는다(
     assert not stage.out.exists()
 
 
+def test_UTF_8_이_아닌_잠금_파일은_까닭을_적고_실패한다(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    stage = _stage(tmp_path)
+    lock = stage.reference / "rag-engine.lock"
+    lock.write_bytes(lock.read_text(encoding="utf-8").encode("cp949"))
+    assert main(stage.args()) == 1
+    error = capsys.readouterr().err
+    assert error.startswith("release: ")
+    assert "rag-engine.lock 를 읽지 못했다" in error
+    assert not stage.out.exists()
+
+
 def test_이_저장소의_잠금_파일을_읽는다() -> None:
     repo = Path(__file__).resolve().parents[2]
     lock = read_lock(repo / "deploy" / "reference" / "rag-engine.lock")
@@ -412,17 +431,39 @@ def test_묶음_파일을_주지_않으면_잠금_파일의_주소에서_받는�
     assert stage.target.is_file()
 
 
+@pytest.mark.parametrize(
+    "failure",
+    [URLError("닿지 않는다"), http.client.IncompleteRead(b"half")],
+    ids=["닿지_않는다", "중간에_끊겼다"],
+)
 def test_주소에서_받지_못하면_까닭과_파일을_주는_길을_적고_실패한다(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    failure: Exception,
 ) -> None:
     stage = _stage(tmp_path)
 
     def fake(url: str, timeout: float) -> _Response:
-        raise URLError("닿지 않는다")
+        raise failure
 
     monkeypatch.setattr("tools.release.urlopen", fake)
     assert main(_download_args(stage)) == 1
     error = capsys.readouterr().err
     assert "example.invalid" in error
     assert "--rag-engine-bundle" in error
+    assert not stage.out.exists()
+
+
+def test_주소의_꼴이_깨졌으면_받지_못한_것으로_적고_실패한다(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """`urlopen` 이 연결하기 전에 거절하는 주소라 네트워크를 쓰지 않는다."""
+    stage = _stage(tmp_path)
+    lock = stage.reference / "rag-engine.lock"
+    good = f"https://example.invalid/rag-engine-{RAG_VERSION}.tar.gz"
+    lock.write_text(lock.read_text(encoding="utf-8").replace(good, "https://[x"), encoding="utf-8")
+    assert main(_download_args(stage)) == 1
+    error = capsys.readouterr().err
+    assert error.startswith("release: 문서 검색 서버의 묶음을 받지 못했다(https://[x)")
     assert not stage.out.exists()

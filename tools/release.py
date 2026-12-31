@@ -768,7 +768,8 @@ def _download(url: str) -> bytes:
     try:
         with urlopen(url, timeout=DOWNLOAD_TIMEOUT) as response:
             data: bytes = response.read()
-    except (OSError, http.client.HTTPException) as error:
+    except (OSError, ValueError, http.client.HTTPException) as error:
+        # `ValueError` 는 `urlopen` 이 주소의 꼴을 거절한 것이다
         raise ReleaseError(
             f"문서 검색 서버의 묶음을 받지 못했다({url}): {error}. "
             "이미 받은 파일이 있으면 --rag-engine-bundle 로 준다"
