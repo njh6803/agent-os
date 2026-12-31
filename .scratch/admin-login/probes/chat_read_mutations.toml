@@ -101,7 +101,7 @@ expect = "red"
 expect_output = ["expected 2 to be 1"]
 
 [[mutation.edit]]
-file = "web/apps/admin/hooks/useRunQuery.ts"
+file = "web/apps/admin/hooks/useAddressQuery.ts"
 old = '''
   history.replaceState(history.state, "", url);
 '''

@@ -46,12 +46,13 @@ export function ConfirmDeleteDialog({
     setFailure(null);
     try {
       await onConfirm();
-      onClose();
     } catch (cause) {
       setFailure(cause);
+      return;
     } finally {
       setPending(false);
     }
+    onClose();
   }
 
   const failureText = failure === null ? null : describeFailure(failure);

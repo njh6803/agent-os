@@ -108,11 +108,40 @@
 
 만료할 대기열 항목은 없었다(`uv run python tools/queue_open_rows.py`).
 
+## 봇 회차 (2026-12-31)
+
+인계 지시문의 "인계: PR 연 뒤"로 연 세션(`session_01HXNnb6F5tCuo3xeenJJt4V`)이 돌린 것이다.
+
+- `tools/wait_ci.py 870`의 출력: 헤드 `d90342c`의 검사가 모두 통과했다(`llm`은 skip). CodeRabbit은 호출 한도로 리뷰가 없었다(`Review rate limited`).
+- claude-review 첫 회차(PR을 연 때)의 지적 셋:
+  - 고침(Minor): `hooks/useRunQuery.ts`가 주소 질의 일반 기능까지 담았다. `useQueryValue`와 `replaceAddress`를 `hooks/useAddressQuery.ts`로 옮기고, 그 경로를 든 `web-admin.md`의 줄과 변이 표 `chat_read_mutations.toml`을 함께 고쳤다.
+  - 고침(Nit, 둘째 회차에도 Minor로 다시 냈다): `ConfirmDeleteDialog`의 `onClose()`를 `try` 밖으로 뺐다.
+  - 보류(Nit): "진행 중이면 무시, 진행 표시, 실패 저장, 해제" 구조가 두 곳이다. 리뷰어도 세 번째 쓰는 곳이 생길 때를 권했다.
+- 둘째 회차(`d90342c`)의 나머지 지적은 규칙대로 보류했다: `EvaluationActions`와 `EvaluationHomeActions`가 같다(Minor), `EvaluationHome`이 크다(Minor), `menuOf`의 옵션 객체(Nit, 앞의 셀프 리뷰도 두었다).
+- 셀프 리뷰(두 축, 고정점 `6dd6d6ed`): 명시 위반과 명세 지적은 없었다. 표준 축의 판단 넷은 두었다. `try` 안에서 `onClose()`를 부르는 창이 셋 더 있다(계정 비활성, 일정 삭제, 백업 삭제 창. 일정 폼 창도 같다. `organisms/*Dialog.tsx`를 grep해 코드를 읽었다). 새 시험은 없다. 지금 호출자의 `onClose`는 상태 설정 하나라 앱에서 차이를 관찰할 수 없다고 봤다(코드 읽기).
+- 검사: web 린트·서식·타입체크 통과, vitest 세 파일 109개 통과, 변이 표 셋의 `--check` 통과, 관리 화면 사진 비교(`pnpm -C web visual:admin`) 274개 통과. 모두 그 명령의 출력이다.
+- 디자인 시스템 확인(`/sync-design-system 확인`, 웹 편집 훅의 알림): `clean`, 결정은 `continue`. `read_file`이 거절해 `read_shared_artifact`로 읽고(파일 목록 1번, 파일 2번) 받은 글을 세션 기록에서 뽑았다. 뽑은 파일의 바이트 수는 도구가 알려 준 크기와 같았다(뽑는 스크립트의 출력).
+
+## 회고 (봇 회차)
+
+후보 5개: 승인(회차만 셈) 2, 기각 3, 넘김 0.
+
+| 사건 | 판정 | 간 자리 |
+|---|---|---|
+| 클라우드의 디자인 시스템 확인이 컨텍스트를 크게 썼다. 슬러그만 준 첫 호출이 파일 이름을 수백 개 실었다(개수는 세지 않았다) | 승인(회차) | `sync-skill-lacks-cloud-artifact-tools` 7회차 |
+| 모양을 바꾸지 않는 편집에 웹 편집 훅이 그 확인을 알렸다 | 승인(회차) | `web-edit-hook-flags-server-code-again` 9회차 |
+| 게이트를 파이프로 돌렸고 `cd`로 하위 폴더에 들어가려 했다 | 기각: 이미 있는 훅이 그 자리에서 알리고 막았다 | 없음 |
+| 맨 `python3`를 쳤다 | 기각: 이미 있는 훅이 막았다 | 없음 |
+| 봇이 잡은 모듈 이름과 `try` 범위 | 기각: 리뷰가 제 몫을 했다 | 없음 |
+
+만료할 대기열 항목은 없었다(`uv run python tools/queue_open_rows.py`).
+
 ## 다음
 
-- 이 티켓: dev로 가는 PR, 봇 회차, **병합은 사용자에게 먼저 묻는다.**
+- 이 티켓: PR #870의 **병합은 사용자에게 먼저 묻는다.**
 - 병합 뒤: answer-eval의 다음 티켓을 고른다(`.scratch/answer-eval/plan.md`).
 - 뒤로 넘긴 것(PR 코멘트에만 두지 않는다): 그린 화면의 "평가 세트 생성" 단추를 맡은 티켓이 없다. '다시 돌리기'로 도는 평가의 진행 막대가 처음부터 가득 차 보인다(서버의 `finished_count`와 명세의 일). 디자인 시스템 아티팩트에 아이콘 `clipboard-check`를 아직 올리지 않았다. worker를 끌 때의 오류 로그는 작업 제안 카드로 냈다.
+- 봇 지적에서 넘긴 것: 평가 화면의 쓰기 동작을 더할 때(티켓 19, 21, 22, 23) 진행 처리의 훅 뽑기, `EvaluationActions`와 `EvaluationHomeActions` 합치기, 상태별 메뉴 표와 삭제 문구의 분리를 함께 본다. 확인 창 셋과 일정 폼 창의 `onClose()`는 그 창을 다음에 고칠 때 `try` 밖으로 뺀다.
 
 ## 인계 (`PR 연 뒤`, 2026-12-31)
 
