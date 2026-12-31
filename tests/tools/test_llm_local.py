@@ -3,7 +3,8 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+import signal
+from collections.abc import Generator, Mapping, Sequence
 from pathlib import Path
 
 import pytest
@@ -210,6 +211,155 @@ def test_자식에게_원래_PYTEST_ADDOPTS를_앞에_두고_그_뒤에_더한�
     monkeypatch.setenv("PYTEST_ADDOPTS", "-q")
     assert run_main("run", "--yes") == 0
     assert world.child_envs[0]["PYTEST_ADDOPTS"].startswith("-q --junitxml=")
+
+
+def apply_envs(world: World) -> list[Mapping[str, str]]:
+    return [e for argv, e in world.terraform_envs if "apply" in argv]
+
+
+# --- --gpu: 24GB GPU 한 종류를 고정한다 ---
+
+
+def test_gpu를_고정하면_그_GPU로_모델마다_한_장씩만_시도한다(
+    world: World, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert run_main("run", "--yes", "--gpu", "RTX 3090") == 0
+    launched = [(e["TF_VAR_layout"], e["TF_VAR_gpu_type_id"]) for e in apply_envs(world)]
+    assert launched == [("pods", "NVIDIA GeForce RTX 3090")]
+    out = printed(capsys)
+    assert "RTX A5000" not in out and "A40" not in out
+
+
+def test_고정한_GPU를_띄우지_못하면_다른_GPU를_시도하지_않고_2로_끝난다(
+    world: World, capsys: pytest.CaptureFixture[str]
+) -> None:
+    world.apply_results = [False, True]
+    assert run_main("run", "--yes", "--gpu", "RTX A5000") == 2
+    assert len(launch_calls(world)) == 1
+    assert world.child_envs == []
+    assert "다른 GPU" in printed(capsys)
+
+
+@pytest.mark.parametrize(
+    ("args", "reason"),
+    [
+        (("--gpu", "A40"), "48GB"),
+        (("--gpu", "RTX 4090"), "RTX 3090"),
+        (("--minutes", "1441"), "1440"),
+        (("--minutes", "89"), "90"),
+        (("--minutes", "두 시간"), "--minutes"),
+        (("--gpu",), "--gpu"),
+        (("--nope",), "--nope"),
+    ],
+)
+def test_받지_않는_값은_까닭을_찍고_아무것도_빌리지_않은_채_4로_끝난다(
+    world: World,
+    capsys: pytest.CaptureFixture[str],
+    args: tuple[str, ...],
+    reason: str,
+) -> None:
+    assert run_main("run", "--yes", *args) == 4
+    assert reason in printed(capsys)
+    assert world.calls == []
+
+
+# --- --minutes: 서버를 켜 두는 시간 ---
+
+
+def test_시간을_주면_타이머와_자식의_제한과_예상_비용과_끊길_시각이_따른다(
+    world: World, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert run_main("run", "--yes", "--minutes", "200") == 0
+    assert apply_envs(world)[0]["TF_VAR_timer_minutes"] == "200"
+    assert world.child_timeouts == [160 * 60]
+    deadline = world.child_envs[0]["AGENT_OS_LLM_LOCAL_DEADLINE"]
+    assert deadline == str(int(world.wall) + 160 * 60)
+    out = printed(capsys)
+    # A5000 파드 둘: 시간당 0.54 → 200분 1.80
+    assert "최악 200분 $1.80" in out and "200분 뒤" in out
+    assert "90분" not in out
+    assert "/invocations" in out, "90분보다 오래 켤 때 열린 경로를 알리지 않는다"
+
+
+@pytest.mark.parametrize("minutes", [90, 1440])
+def test_시간의_하한과_상한은_받는다(world: World, minutes: int) -> None:
+    assert run_main("run", "--yes", "--minutes", str(minutes)) == 0
+    assert apply_envs(world)[0]["TF_VAR_timer_minutes"] == str(minutes)
+
+
+def test_시간을_준_회차의_apply가_시간_제한에_걸리면_그_타이머의_분을_알린다(
+    world: World, capsys: pytest.CaptureFixture[str]
+) -> None:
+    world.apply_times_out = True
+    assert run_main("run", "--yes", "--minutes", "200") == 3
+    out = printed(capsys)
+    assert "타이머가 200분 뒤 지운다" in out and "90분" not in out
+
+
+# 옵션을 주지 않은 예상 비용 표. 옵션을 더하기 전 판이 찍은 글을 그대로 옮겼다.
+DEFAULT_COST_TABLE = (
+    "예상 비용(Runpod 가격 페이지의 Secure Cloud 단가를 2026-11-13에 웹 요약에서 읽은 값. "
+    "원문과 대조하지 않았다):\n"
+    "  pods | RTX A5000 | 파드 2 | 시간당 $0.54 | 어림 30분 $0.27 | 최악 90분 $0.81\n"
+    "  pods | RTX 3090 | 파드 2 | 시간당 $1.00 | 어림 30분 $0.50 | 최악 90분 $1.50\n"
+    "  pods | A40 | 파드 2 | 시간당 $1.18 | 어림 30분 $0.59 | 최악 90분 $1.77\n"
+    "  shared | A40 | 파드 1 | 시간당 $0.59 | 어림 30분 $0.29 | 최악 90분 $0.88\n"
+    "  띄우지 못하면(재고 없음 등) 위 차례로 다음 후보를 시도한다. 타이머가 90분 뒤 파드를 지운다."
+)
+
+
+def test_옵션을_주지_않으면_후보_차례와_시간과_화면의_글이_그대로다(world: World) -> None:
+    assert llm_local.cost_table() == DEFAULT_COST_TABLE
+    world.apply_results = [False, False, False, True]
+    assert run_main("run", "--yes") == 0
+    launched = [(e["TF_VAR_layout"], e["TF_VAR_gpu_type_id"]) for e in apply_envs(world)]
+    assert launched == [
+        ("pods", "NVIDIA RTX A5000"),
+        ("pods", "NVIDIA GeForce RTX 3090"),
+        ("pods", "NVIDIA A40"),
+        ("shared", "NVIDIA A40"),
+    ]
+    assert apply_envs(world)[0]["TF_VAR_timer_minutes"] == "90"
+    assert world.child_timeouts == [50 * 60]
+
+
+# --- 끝내라는 신호(SIGTERM) ---
+
+
+@pytest.fixture
+def outer_sigterm() -> Generator[list[int]]:
+    """시험 프로세스의 SIGTERM을 받아 적는 처리기를 깔아 둔다. 도구가 처리기를 달지 않았거나
+    돌려놓지 않으면 pytest가 죽지 않고 여기에 적힌다."""
+    received: list[int] = []
+
+    def record(signum: int, frame: object) -> None:
+        received.append(signum)
+
+    previous = signal.signal(signal.SIGTERM, record)
+    try:
+        yield received
+    finally:
+        signal.signal(signal.SIGTERM, previous)
+
+
+def test_끝내라는_신호를_받으면_Ctrl_C처럼_서버를_지우고_2로_끝난다(
+    world: World, outer_sigterm: list[int]
+) -> None:
+    world.terminate_in_child = True
+    assert run_main("run", "--yes") == 2
+    assert len(terraform_calls(world, "destroy")) == 1
+    assert outer_sigterm == []
+    signal.raise_signal(signal.SIGTERM)
+    assert outer_sigterm == [signal.SIGTERM], "도구가 앞선 처리기를 돌려놓지 않았다"
+
+
+def test_지우는_동안_온_끝내라는_신호는_지우기를_끊지_않는다(
+    world: World, outer_sigterm: list[int]
+) -> None:
+    world.terminate_in_destroy = True
+    assert run_main("run", "--yes") == 0
+    assert outer_sigterm == []
+    assert not (world.folder / "terraform.tfstate").exists()
 
 
 def test_terraform에는_서버_키와_상태_자리를_변수로_넘기고_계정_키는_변수로_넘기지_않는다(
