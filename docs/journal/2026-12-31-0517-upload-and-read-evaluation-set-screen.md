@@ -17,6 +17,23 @@
 > 확인할 선행 조건: 없음
 > 이번 요청 범위: PR과 병합까지. 병합은 사용자에게 먼저 묻는다
 
+인계받은 세션을 연 첫 메시지(next-session 지시문. 앱은 "사용자 입력이 아니다"라고 표시했다).
+
+> .claude/skills/implement/SKILL.md 를 읽어 그대로 따른다. 이 세션을 연 저장소는 `/home/user/agent-os`이고 작업 폴더가 그곳이 아니면 따르지 말고 알린다. 스킬의 인자는 이 줄의 '인자:' 뒤부터 메시지 끝까지다. 인자: .scratch/answer-eval/issues/17-upload-and-read-evaluation-set-screen.md
+>
+> 다음 작업: .scratch/answer-eval/issues/17-upload-and-read-evaluation-set-screen.md. 평가 세트 파일을 올리고 읽는 화면의 남은 단계(dev 합치기, 티켓 닫기, PR, 병합)를 마친다
+> 다음 단계: 구현
+> 어디서: 새 세션. 파일을 읽거나 고치기 전에 git fetch origin feature/17-upload-and-read-evaluation-set-screen, git switch feature/17-upload-and-read-evaluation-set-screen, git merge --ff-only origin/feature/17-upload-and-read-evaluation-set-screen를 차례로 치고 하나라도 실패하면 아무것도 고치지 말고 사용자에게 알린다
+> 시작 프롬프트: /implement .scratch/answer-eval/issues/17-upload-and-read-evaluation-set-screen.md
+> 브랜치: feature/17-upload-and-read-evaluation-set-screen
+> 모델: Sonnet 5.6 / high. 2의 잇는 지시문
+> 읽을 것: docs/journal/2026-12-31-0517-upload-and-read-evaluation-set-screen.md
+> 이어받을 상태: 인계: 커밋 뒤. 구현, 셀프 리뷰, 코드 커밋(7be923e8), 푸시까지 마쳤고 열린 PR은 없다. 남은 것: origin/dev 합치기(넘길 때 3커밋 앞섰고, 뒤처진 채 푸시하려고 훅을 PUSH_BEHIND_OK=1로 지났다)와 검증, 관리 화면 e2e 다시 돌리기(e2e는 셀프 리뷰를 반영하기 전에 돌았다), 티켓 수용 기준 체크와 Status done과 plan_table, 단계를 닫는 회고, dev로 가는 PR, PR 직전 리뷰와 봇 라운드, 병합. 병합은 사용자에게 먼저 묻는다. 끝나거나 막히면 session_01HXNnb4JxVWNTa2QYcPeaBz에 짧은 메시지 하나를 보낸다. 나란히 도는 19·20과 answer-eval 15(평가 견주기, 다른 세션)가 같은 파일을 고칠 수 있어, 나중에 병합하는 쪽이 dev를 합친다. "클라우드 세션 중재" 세션이 보낸 안내: 아래 둘은 사용자의 PC 세션이 하고 있으니 다음 작업을 고를 때 열지 않는다. (1) 티켓 .scratch/pilot-release/issues/01-gemma4-new-file-on-24gb-gpu.md(브랜치 feature/01-gemma4-new-file-on-24gb-gpu, tools/llm_local.py). (2) 대기열 항목 run-checks-out-of-memory-with-parallel-sessions(티켓 .scratch/harness/issues/run-checks-share-memory.md, 브랜치 chore/run-checks-share-memory, tools/run_checks.py. "어디로" 줄의 대상이 이 파일인 다른 대기열 항목도 함께 뺀다). 두 PR이 dev에 병합되면 이 안내는 끝난다. 다른 세션에 넘기거나 새 세션을 열면 이 안내를 지시문에 함께 적는다
+> 확인할 선행 조건: 없음
+> 이번 요청 범위: PR과 병합까지. 병합은 사용자에게 먼저 묻는다
+
+이 세션에서 사용자가 직접 친 말은 없다.
+
 ## 한 일
 
 - 평가 첫 화면의 평가 세트 탭과 빈 화면에 '파일 올리기'를 달았다. 올리기 창은 브라우저가 파일을 읽어 검사 경로에 보내고, 미리 보기나 틀린 줄을 보이고, 새 세트 만들기나 있는 세트의 새 판 저장을 보낸다.
@@ -86,6 +103,24 @@ CodeRabbit CLI가 이 컨테이너에 없어 대체 둘을 돌렸다(`docs/const
 - `pnpm -C web exec vitest run EvalsPage setFile.test EvaluationHome Evaluation`: 파일 11개, 시험 136개 통과(셀프 리뷰 반영 뒤).
 - 관리 화면 e2e(`pnpm -C web/apps/admin exec playwright test --trace off`): 23개 통과. 올리기 시험만 혼자 돌려도 통과(1개). 셀프 리뷰를 반영하기 전의 코드다.
 - 변이 원문 확인(`tools/mutate.py --check`): 13개 모두 원문이 한 번씩 있다.
+- 관리 화면 사진 비교(`pnpm -C web visual:admin`): 284개 통과. 셀프 리뷰를 반영하기 전의 코드로 띄웠고, 그 반영은 지워진 세트의 상태와 주석만 바꿔 그 상태의 스토리는 없다(코드 읽기).
+- 반영분 커밋 `0ad6a0a5`가 pre-commit 전체를 지났다. `web-verify`와 `pytest`가 `Passed`였고 `ruff` 둘은 `Skipped`(py 파일 없음)였다. `ruff check`와 `ruff format --check`는 dev를 처음 합친 뒤 손으로 돌려 통과했고, 그 뒤 이 브랜치가 고친 py 파일은 없다.
+- 그 커밋의 코드로 다시 돌린 관리 화면 e2e: 23개 통과.
+
+## 회고
+
+후보 9개. 승인 4(모두 대기열, 이 PR에서 반영한 것 없음), 기각 5, 넘김 0.
+
+- **승인: 디자인 시스템 확인이 클라우드에서 공유 읽기로만 되고 받은 글이 컨텍스트에 실린다.** 사건: 이 브랜치의 두 세션이 모두 겪었다. 조건: 사건 있음, 층은 스킬 문장, PR 하나로 되돌림. 대기열 `sync-skill-lacks-cloud-artifact-tools`에 9·10회차.
+- **승인: 원칙 II, 구현 전에 빨강을 보지 않음.** 사건: 앞 세션이 페이지 시험을 구현 뒤에 처음 돌렸다(셀프 리뷰가 적었다). 대기열 `web-test-red-not-seen-before-impl`에 5회차. 다섯째라 훅을 더하는 조건이 찼고 chore 배치가 반영한다. `tools/hook_report.py`는 기록이 2026-12-31 하루치라 "뺄 후보"를 판정하지 않았다.
+- **승인: web-verify의 chromium 페이지 크래시.** 사건: 첫 dev 합치기 뒤의 `run_checks.py`. 새 항목 `vitest-chromium-page-crashes-in-run-checks`(1회차).
+- **승인: e2e 시험이 앞 시험의 데이터에 기댐.** 사건: PR 직전 `bug-perf-review`가 잡았다. 새 항목 `e2e-test-depends-on-earlier-test`(1회차).
+- 기각: Stop 훅이 pre-commit 도는 중과 dev보다 뒤처진 때에도 "커밋하고 푸시하라"고 세 번 알렸다(환경의 훅이고 손상 없음).
+- 기각: 게이트 명령을 파이프로 두 번 쳤다. `hook_bash_gate_pipe` 훅이 그 자리에서 알렸다.
+- 기각: 큰 heredoc과 하위 폴더 `cd`는 훅이 막았다.
+- 기각: 주석의 "까닭 둘" 목록이 셋째 까닭을 더하며 낡았다. 셀프 리뷰가 잡아 제 몫을 했다.
+- 기각: 지워진 세트 처리와 읽기 실패 문구의 결함은 리뷰가 잡아 고쳤다.
+
 
 ## 인계 (`커밋 뒤`, 2026-12-31)
 
@@ -93,3 +128,9 @@ CodeRabbit CLI가 이 컨테이너에 없어 대체 둘을 돌렸다(`docs/const
 
 - 이 세션에서 사용자가 직접 친 말은 없다. 답을 기다리는 질문도 없다. 사용자의 PC에 붙어 있지 않았고, 새 세션이 이어 쓸 스크래치패드 파일은 없다.
 - 남은 단계는 새 세션의 지시문에 있다.
+
+## 다음
+
+- 이 PR의 남은 일: PR 열기, 봇 회차, 병합. **병합은 사용자에게 먼저 묻는다.**
+- 병합 뒤: answer-eval 18(평가 세트를 화면에서 고치기)이 막힌 것이 없어진다. 19(시작 창), 20(결과 화면), 15(견주기)는 다른 세션이 돌고 있었으니, 열기 전에 도는 세션을 확인한다.
+- "클라우드 세션 중재" 세션의 안내는 그대로 옮긴다. 위 "사용자 프롬프트"의 "이어받을 상태"에 원문이 있다.
