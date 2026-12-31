@@ -27,7 +27,6 @@ from tests.evaluation_support import (
     READING,
     WORKER_USER,
     Rig,
-    ToolAwareModel,
     item,
     metered,
     model,
@@ -36,6 +35,7 @@ from tests.evaluation_support import (
     says,
     search,
 )
+from tests.fake_chat_model import FakeChatModel
 from tests.fake_doc_search import DocSearchFixture, serving
 from tests.fake_models import FakeModels
 from tests.postgres_support import plain, strings
@@ -311,7 +311,7 @@ async def test_도는_동안_매니페스트가_깨지면_남은_자리는_실�
         (rig.plugins / "agents/assistant/plugin.toml").write_text("깨짐 [", encoding="utf-8")
         yield says("1년입니다.")
 
-    worker, _ = rig.worker(ToolAwareModel(messages=turns()))
+    worker, _ = rig.worker(FakeChatModel(messages=turns()))
     assert await worker.run_next()
 
     detail, shown = await _read(client, row)
@@ -340,7 +340,7 @@ async def test_승인에서_멈춘_사이_에이전트가_꺼지면_끊김으로
         usage = {"input_tokens": 11, "output_tokens": 7, "total_tokens": 18}
         yield AIMessage(content="", tool_calls=[call], usage_metadata=usage)
 
-    worker, _ = rig.worker(ToolAwareModel(messages=turns()))
+    worker, _ = rig.worker(FakeChatModel(messages=turns()))
     assert await worker.run_next()
 
     detail, shown = await _read(client, row)
@@ -414,7 +414,7 @@ async def test_거부한_도구를_거듭_부르는_자리는_실패로_적고_�
             yield reads(f"g{number}")
         yield says("답")
 
-    worker, _ = rig.worker(ToolAwareModel(messages=turns()))
+    worker, _ = rig.worker(FakeChatModel(messages=turns()))
     assert await worker.run_next()
 
     detail, shown = await _read(client, row)
@@ -458,7 +458,7 @@ async def test_실패의_글에_저장할_수_없는_글자가_있어도_적힌�
         yield from ()
         raise RuntimeError("bad\x00text")
 
-    worker, _ = rig.worker(ToolAwareModel(messages=turns()))
+    worker, _ = rig.worker(FakeChatModel(messages=turns()))
     assert await worker.run_next()
 
     detail, shown = await _read(client, row)

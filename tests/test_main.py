@@ -36,14 +36,12 @@ from fastapi import FastAPI
 from fastapi.exceptions import RequestValidationError
 from fastapi.sse import KEEPALIVE_COMMENT
 from httpx import ASGITransport, AsyncClient, Client, Timeout
-from langchain_core.callbacks import AsyncCallbackManagerForLLMRun
-from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
-from langchain_core.messages import AIMessage, BaseMessage
-from langchain_core.outputs import ChatResult
+from langchain_core.messages import AIMessage
 from pydantic import BaseModel, ConfigDict, Field
 from tests.adapters.fake_model_server import FakeModelServer, completion, tool_call
 from tests.backup_tools import hold_lock, hold_server_lock, server_lock_state
 from tests.fake_accounts import operator_cookie
+from tests.fake_chat_model import FakeChatModel, GatedModel, SleepyModel
 from tests.fake_checks import UnusedModelCheck
 from tests.fake_database import (
     CLOSE_PREFIX,
@@ -2094,7 +2092,7 @@ class _RecordingModels(UnusedModelCheck):
 
     def build(self, manifest: PluginManifest) -> ChatModel:
         self._names.append(manifest.name)
-        return GenericFakeChatModel(messages=iter([AIMessage(content="답")]))
+        return FakeChatModel(messages=iter([AIMessage(content="답")]))
 
 
 @pytest.fixture
@@ -2880,25 +2878,11 @@ class Agent:
 _LATE = 3.0
 
 
-class _LateModel(GenericFakeChatModel):
-    """답하기 전에 `_LATE` 초를 잔다. 실행 타임아웃이 그 잠을 끊는다."""
-
-    async def _agenerate(
-        self,
-        messages: list[BaseMessage],
-        stop: list[str] | None = None,
-        run_manager: AsyncCallbackManagerForLLMRun | None = None,
-        **kwargs: object,
-    ) -> ChatResult:
-        await asyncio.sleep(_LATE)
-        return self._generate(messages, stop, None, **kwargs)
-
-
 class _LateModels(UnusedModelCheck):
     """모델 소스의 가짜. 어느 매니페스트로 불러도 늦은 모델을 만든다."""
 
     def build(self, manifest: PluginManifest) -> ChatModel:
-        return _LateModel(messages=iter([AIMessage(content="늦은 답")]))
+        return SleepyModel(messages=iter([AIMessage(content="늦은 답")]), delay=_LATE)
 
 
 @pytest.fixture
@@ -2979,22 +2963,6 @@ def test_정수가_아닌_실행_타임아웃은_인자_오류다(value: str) ->
 # 구성 오류를 잰다.
 
 
-class _GatedModel(GenericFakeChatModel):
-    """테스트가 문을 열 때까지 답하지 않는다. 실행 하나를 돌고 있는 채로 둔다."""
-
-    gate: asyncio.Event
-
-    async def _agenerate(
-        self,
-        messages: list[BaseMessage],
-        stop: list[str] | None = None,
-        run_manager: AsyncCallbackManagerForLLMRun | None = None,
-        **kwargs: object,
-    ) -> ChatResult:
-        await self.gate.wait()
-        return self._generate(messages, stop, None, **kwargs)
-
-
 async def test_serve_의_전역_동시_실행_상한이_세운_앱의_최종_사용자_경로에_닿는다(
     workspace: Path, uvicorn_calls: list[dict[str, object]], monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -3004,7 +2972,7 @@ async def test_serve_의_전역_동시_실행_상한이_세운_앱의_최종_사
 
     class _GatedModels(UnusedModelCheck):
         def build(self, manifest: PluginManifest) -> ChatModel:
-            return _GatedModel(messages=iter([AIMessage(content="답")]), gate=gate)
+            return GatedModel(messages=iter([AIMessage(content="답")]), gate=gate)
 
     monkeypatch.setattr(main_module, "ManifestModels", _GatedModels)
     _write_plugin(workspace, "asking", ASKING_SRC)
