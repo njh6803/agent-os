@@ -194,6 +194,9 @@ class Bundle:
             capture_output=True,
             text=True,
             encoding="utf-8",
+            # 윈도의 Git Bash 에서 coreutils 의 오류 글에는 UTF-8 이 아닌 바이트가 섞였다. 단언하는
+            # 글은 스크립트가 낸 UTF-8 이라 나머지는 대체 문자로 읽는다.
+            errors="replace",
             timeout=120,
             check=False,
             start_new_session=new_group,

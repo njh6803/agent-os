@@ -25,7 +25,7 @@
 
 ## 윈도 확인
 
-티켓의 "맨 먼저 볼 것" 둘은 윈도 개발 PC에서만 볼 수 있는데 이 세션은 리눅스 클라우드였다. `request_computer_folder`로 사용자의 PC `DESKTOP-90PHI3J`의 `project` 폴더를 붙였고 사용자가 허락했다. PC의 저장소는 읽기만 했고 확인은 `%TEMP%\aos-probe-03`에서 했다(Git Bash 4.4.23, git 2.32.0.windows.2, uv 0.10.8). 아래는 모두 손으로 봤다.
+티켓의 "맨 먼저 볼 것" 둘은 윈도 개발 PC에서만 볼 수 있는데 이 세션은 리눅스 클라우드였다. `request_computer_folder`로 사용자의 윈도 PC를 붙였고 사용자가 허락했다. PC의 저장소는 읽기만 했고 확인은 임시 폴더에서 했다(Git Bash 4.4.23, git 2.32.0.windows.2, uv 0.10.8). 아래는 모두 손으로 봤다.
 
 - 가짜 `docker`(bash 스크립트)를 `PATH` 앞에 두고 `C:\Program Files\Git\bin\bash.exe`로 스크립트를 부르니, 진짜 `docker.exe`가 `PATH`에 있어도 가짜가 불렸다. 인자(빈칸, `/var/…`, 따옴표가 든 것), 작업 폴더, 표준 입력, 종료 코드, `timeout docker`와 `env docker`가 모두 기록됐다. 빈칸과 한글이 든 폴더에서 돌렸다.
 - `shellcheck-py==0.12.0.1`은 `uv sync`로 깔렸고 `shellcheck.exe`가 따옴표 빠진 `rm -r $dir`를 SC2086으로 잡았다. 한글이 든 줄을 지적할 때도 출력이 깨지지 않았다.
@@ -63,3 +63,28 @@
 - `compose.override.yml`(`.yaml`이 아닌 것)은 `COMPOSE_FILE`에 들지 않는다. 명세와 두 안내가 `.yaml`만 쓴다.
 - `cp -p`는 root가 아니면 다른 사람의 소유를 옮기지 못한다. `sudo`로 만든 `.env`는 뒤에도 `sudo`로 다룬다는 명세 "처음 채우기 돕기"의 전제 안이다.
 - `_bash()`가 `test_release_workflow.py`의 것과 같고 `side_name`과 `side_wait`가 같은 `case`를 쓴다. 둘 다 판단 항목이다.
+
+## 커밋과 윈도 재확인
+
+- 첫 커밋은 pre-commit 둘에 막혔다. `uv add`가 `shellcheck-py`를 `widget-admin` 뒤에 붙여 `tests/test_widget_admin_workspace.py`의 한 사례가 빨개졌고, 변이 표의 표지 하나가 pytest가 단언을 풀어 쓴 줄이라 `tools/mutate.py --staged`가 거절했다. 둘을 고쳐 `b590778`로 커밋했다(pytest 포함 pre-commit 통과).
+- `dev`가 앞서 두 번 합쳤다. 헌법 판은 PR #861이 3.4.12를 가져가 3.4.13으로 올렸다. 푸시한 머리는 `4a078c1a`다.
+- `4a078c1a`의 파일을 사용자의 윈도 PC 임시 폴더로 내려받아 `tests/tools/test_manage.py`를 돌렸다(손으로 봤다, 프로세스 하나): 39 passed, 1 failed, 312.71초. `shellcheck.exe`는 `manage.sh`를 통과시켰다. 실패는 `test_한쪽의_env_를_고치지_못하면…`의 `UnicodeDecodeError`였고, Git Bash `cp`의 오류 글 인코딩 때문으로 보인다(어림). 시험 도우미에 `errors="replace"`를 더한 임시 사본에서 그 시험이 통과했다. 고친 판으로 윈도에서 40개를 다시 돌리지는 않았다. 임시 폴더는 지웠다.
+- 윈도에서 시험 하나에 약 7.8초가 걸린다. 그 PC의 pre-commit은 xdist로 나눠 돌지만 늘어나는 시간은 재지 않았다.
+
+## 사용자가 커밋 중에 더 친 말
+
+> 잇는 파일의 이름은 deploy/reference/join/agent-os.yaml 과 deploy/reference/join/rag-engine.yaml, 관리 명령은 deploy/reference/manage.sh 로 해 주세요. 묶음을 짓는 명령(tools/release.py 의 REFERENCE_FILES)이 이 이름을 찾습니다.
+
+만든 이름이 그대로였다. `feature/11-build-reference-bundle`의 `tools/release.py`(`4cf7516c`)를 읽어 `REFERENCE_FILES`의 세 이름을 확인했다.
+
+## 인계 (커밋 뒤)
+
+세션 컨텍스트가 문턱을 넘어 새 클라우드 세션에 넘긴다. 넘기기 전 이 세션의 제목은 `feature/03-start-both-bundles-joined`이고, 이 세션을 연 세션의 ID는 `session_01HXNnb7nkfCrpfbryGKCf9H`다.
+
+- 한 것: 구현, 셀프 리뷰와 반영, 진짜 Docker 확인, 윈도 확인, 커밋과 푸시.
+- 남은 것: 티켓 03의 `Status`를 `done`으로 바꾸고 칸을 표시(`tools/plan_table.py`), PR(base `dev`), PR 직전 리뷰와 봇 회차, 회고, 병합.
+- 티켓의 칸과 어긋난 것 하나: 진짜 Docker 확인은 PC의 WSL이 아니라 클라우드의 리눅스에서 했다. 티켓을 닫을 때와 PR 본문에 적는다.
+- PR #867(티켓 11)이 티켓 03 파일 끝에 메모를 더하고 `probes/README.md`에 행을 더한다. 먼저 병합되면 합칠 때 그 두 파일을 본다.
+- 병합은 사용자에게 먼저 묻는다.
+- 다음 작업으로 열지 않는 것(사용자 지시, 두 PR이 dev에 병합될 때까지): `.scratch/pilot-release/issues/01-gemma4-new-file-on-24gb-gpu.md`, 대기열 `run-checks-out-of-memory-with-parallel-sessions`와 `tools/run_checks.py`를 고치는 다른 대기열 항목. 원문은 위에 있다.
+- 사용자가 답하지 않은 질문과 이어 쓸 스크래치패드 파일은 없다. 이 세션은 사용자의 PC에 붙어 있었고 새 세션은 붙어 있지 않다.
