@@ -88,7 +88,7 @@ PR #876. CodeRabbit은 무료 한도에 걸려("Review limit reached") 리뷰가
 
 후보 6건: 승인 3, 기각 3, 넘김 0.
 
-- 승인(회차): dev를 합친 직후의 `web verify`가 스토리북 모듈을 불러오지 못해 실패했다. `storybook-module-fetch-fails-precommit` 5회차. 근거는 4단계의 "회차로 세는 것"이다. 5회차에 이르러 chore 배치 조건이 된다.
+- 승인(회차): dev를 합친 직후의 `web verify`가 스토리북 모듈을 불러오지 못해 실패했다. `vite-reoptimizes-new-dependency-after-merge` 4회차. 근거는 4단계의 "회차로 세는 것"이다. 처음에는 `storybook-module-fetch-fails-precommit`의 5회차로 적었고, 푸시 전에 dev를 다시 합치며 같은 날 다른 세션이 올린 이 항목을 보고 옮겼다.
 - 승인(회차): 클라우드에서 디자인 시스템 확인의 `read_file`이 거절돼 사용자에게 물었다. `sync-skill-lacks-cloud-artifact-tools` 8회차.
 - 승인(새 항목): `bug-perf-review`가 `web/`을 통째로 복사해 약 1.3GB를 남겼다. `bug-perf-review-copies-whole-web` 1회차. 사건이 있었고, 고칠 층은 서브에이전트 정의이며, PR 하나로 되돌릴 수 있다.
 - 기각: 변이 실행 중에 Stop 훅이 커밋하라고 했다. 변이한 소스를 커밋에 넣으면 pre-commit의 `tools/mutate.py --staged`가 원문이 깨진 것을 알린다(독스트링을 읽었다).
@@ -101,5 +101,4 @@ PR #876. CodeRabbit은 무료 한도에 걸려("Review limit reached") 리뷰가
 
 1. `.scratch/step-up-login/issues/10-end-to-end-check-and-guides.md`(처음부터 끝까지 실제 모델로 확인, 안내서). 이 기능의 마지막 티켓이고 07이 병합되면 막는 것이 없다. `-m llm`, `-m llm_widget`, `-m llm_portal`을 쳐야 해서 `ANTHROPIC_API_KEY`가 있는 곳(사용자 PC)이 필요하다. 07에서 `-m llm_widget`을 돌리지 못한 것도 거기서 확인된다.
 2. 07에서 두고 온 것: `useConversation`의 다시 보내기를 훅으로 빼는 일(위 PR 리뷰 반영). 티켓은 만들지 않았다.
-3. 대기열 `storybook-module-fetch-fails-precommit`이 5회차다. chore로 반영하기 전에 `diagnosing-bugs`로 원인을 가른다.
-4. 출시 PR(dev를 main에 올리는 것)은 열지 않았다.
+3. 출시 PR(dev를 main에 올리는 것)은 열지 않았다.
