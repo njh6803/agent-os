@@ -1,9 +1,7 @@
-import { useSyncExternalStore } from "react";
+import { useCallback, useSyncExternalStore } from "react";
 
 /** 질의가 바뀌었음을 같은 탭의 구독자에게 알리는 이벤트. `replaceState` 는 `popstate` 를 내지 않는다. */
-const CHANGED = "agent-os:run-query";
-
-const QUERY = "run";
+const CHANGED = "agent-os:address-query";
 
 function subscribe(onChange: () => void): () => void {
   window.addEventListener("popstate", onChange);
@@ -14,24 +12,39 @@ function subscribe(onChange: () => void): () => void {
   };
 }
 
-function read(): string | null {
-  return new URLSearchParams(location.search).get(QUERY);
-}
-
-/** 서버가 그린 그림과 hydration 의 첫 그림에서는 패널이 닫혀 있다. 서버는 주소의 질의를 모른다. */
+/** 서버가 그린 그림과 hydration 의 첫 그림에서는 질의가 없는 모양이다. 서버는 주소의 질의를 모른다. */
 function readOnServer(): null {
   return null;
 }
 
 /**
- * 주소의 `?run=<실행>` 질의. 대화 화면이 실행 패널을 열고 닫는 상태다. 패널의 여닫기는 방문 기록을 늘리지 않는다
- * (`replaceState`). 뒤로 가기가 패널이 열리기 전의 화면이 아니라 대화 목록으로 가게 하려는 것이다. 다른 질의와 조각은
- * 그대로 둔다. 서버가 그린 그림과 hydration 의 첫 그림은 늘 닫힘이고, 그 뒤 브라우저의 주소를 읽는다(`useCurrentUrl` 과 같은
- * 까닭이다).
+ * 주소의 `?<name>=<값>` 질의 하나를 상태로 쓴다. 바꿔도 방문 기록을 늘리지 않고(`replaceState`) 다른 질의와 조각은 그대로
+ * 둔다. 값이 null 이면 그 질의를 지운다. 서버가 그린 그림과 hydration 의 첫 그림은 늘 질의가 없는 모양이고, 그 뒤
+ * 브라우저의 주소를 읽는다(`useCurrentUrl` 과 같은 까닭이다).
+ */
+export function useQueryValue(
+  name: string,
+): readonly [string | null, (value: string | null) => void] {
+  const value = useSyncExternalStore(
+    subscribe,
+    () => new URLSearchParams(location.search).get(name),
+    readOnServer,
+  );
+  const setValue = useCallback(
+    (next: string | null) => {
+      setQueryValue(name, next);
+    },
+    [name],
+  );
+  return [value, setValue];
+}
+
+/**
+ * 주소의 `?run=<실행>` 질의. 대화 화면이 실행 패널을 열고 닫는 상태다. 패널의 여닫기가 방문 기록을 늘리지 않아, 뒤로 가기가
+ * 패널이 열리기 전의 화면이 아니라 대화 목록으로 간다.
  */
 export function useRunQuery(): readonly [string | null, (run: string | null) => void] {
-  const run = useSyncExternalStore(subscribe, read, readOnServer);
-  return [run, setRunQuery];
+  return useQueryValue("run");
 }
 
 /**
@@ -45,12 +58,12 @@ export function replaceAddress(path: string): void {
   window.dispatchEvent(new Event(CHANGED));
 }
 
-function setRunQuery(run: string | null): void {
+function setQueryValue(name: string, value: string | null): void {
   const url = new URL(location.href);
-  if (run === null) {
-    url.searchParams.delete(QUERY);
+  if (value === null) {
+    url.searchParams.delete(name);
   } else {
-    url.searchParams.set(QUERY, run);
+    url.searchParams.set(name, value);
   }
   history.replaceState(history.state, "", url);
   window.dispatchEvent(new Event(CHANGED));

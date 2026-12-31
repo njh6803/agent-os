@@ -1,0 +1,120 @@
+# 평가 첫 화면(answer-eval 티켓 16)의 페이지 시험이 재는 것을 변이로 본다. 구현 뒤에 쓴 시험(쓰기, 권한, 중복 제거)이
+# 빨강을 본 적이 없어 더했다. 사용: `uv run python tools/mutate.py .scratch/answer-eval/probes/evals_home_mutations.toml`
+
+[runner.vitest]
+command = ["pnpm", "exec", "vitest", "run"]
+cwd = "web"
+judge = "vitest"
+
+[[mutation]]
+name = "stopping 에 늘 중지를 둔다"
+runner = "vitest"
+tests = ["apps/admin/components/pages/EvalsPage.write.test.tsx"]
+expect = "red"
+expect_output = ["expected [ '중지' ] to deeply equal []"]
+
+[[mutation.edit]]
+file = "web/apps/admin/components/organisms/EvaluationHome.tsx"
+old = 'return workerRunning ? [] : [stop];'
+new = 'return workerRunning ? [stop] : [stop];'
+
+[[mutation]]
+name = "승인 결정 권한을 보지 않는다"
+runner = "vitest"
+tests = ["apps/admin/components/pages/EvalsPage.write.test.tsx"]
+expect = "red"
+expect_output = ["expected [ '이어 돌리기', '삭제' ] to deeply equal [ '삭제' ]", "expected [ '실패한 항목 다시 돌리기(실행 2개)', '삭제' ] to deeply equal [ '삭제' ]"]
+
+[[mutation.edit]]
+file = "web/apps/admin/components/organisms/EvaluationHome.tsx"
+old = 'const rerunnable = !row.has_approved_tools || permissions.decideApprovals;'
+new = 'const rerunnable = true;'
+
+[[mutation]]
+name = "다시 돌리기의 판정 수를 빼먹는다"
+runner = "vitest"
+tests = ["apps/admin/components/pages/EvalsPage.write.test.tsx"]
+expect = "red"
+expect_output = ["expected [ '삭제' ] to deeply equal [ '실패한 항목 다시 돌리기(판정 1개)', '삭제' ]"]
+
+[[mutation.edit]]
+file = "web/apps/admin/components/organisms/EvaluationHome.tsx"
+old = 'row.retry_verdicts > 0 ? `판정 ${String(row.retry_verdicts)}${unit}` : null,'
+new = 'null,'
+
+[[mutation]]
+name = "관리 권한이 없어도 동작 열을 둔다"
+runner = "vitest"
+tests = ["apps/admin/components/pages/EvalsPage.write.test.tsx"]
+expect = "red"
+expect_output = ["Found multiple elements with the role \"button\""]
+
+[[mutation.edit]]
+file = "web/apps/admin/components/organisms/EvaluationHome.tsx"
+old = '''
+            actionable: permissions.manage,
+            busy: pending,
+            openMenuOf: preview?.openMenuOf ?? null,
+'''
+new = '''
+            actionable: true,
+            busy: pending,
+            openMenuOf: preview?.openMenuOf ?? null,
+'''
+
+[[mutation]]
+name = "거절당한 삭제의 창을 닫는다"
+runner = "vitest"
+tests = ["apps/admin/components/pages/EvalsPage.write.test.tsx"]
+expect = "red"
+expect_output = ["to contain '이 세트로 돌린 평가가 2개 있다'"]
+
+[[mutation.edit]]
+file = "web/apps/admin/components/organisms/ConfirmDeleteDialog.tsx"
+old = 'setFailure(cause);'
+new = 'onClose();'
+
+[[mutation]]
+name = "실패한 쓰기 뒤에 다시 읽지 않는다"
+runner = "vitest"
+tests = ["apps/admin/components/pages/EvalsPage.write.test.tsx"]
+expect = "red"
+expect_output = ["expected 1 to be greater than 1"]
+
+[[mutation.edit]]
+file = "web/apps/admin/hooks/queries/evaluations/index.ts"
+old = '''
+      try {
+        await request();
+      } finally {
+        await reload();
+      }
+'''
+new = '''
+      await request();
+      await reload();
+'''
+
+[[mutation]]
+name = "도는 평가를 아래에도 세운다"
+runner = "vitest"
+tests = ["apps/admin/components/pages/EvalsPage.test.tsx"]
+expect = "red"
+expect_output = ["…(2) ] to deeply equal [ '2026-12-23 15:32', …(1) ]"]
+
+[[mutation.edit]]
+file = "web/apps/admin/components/organisms/EvaluationHome.tsx"
+old = 'const rest = pages.flatMap((page) => page.evaluations).filter((row) => !seen.has(row.id));'
+new = 'const rest = pages.flatMap((page) => page.evaluations).filter((row) => row.id !== "" || seen.size < 0);'
+
+[[mutation]]
+name = "평가 세트를 읽지 못한 실패를 보지 않는다"
+runner = "vitest"
+tests = ["apps/admin/components/pages/EvalsPage.test.tsx"]
+expect = "red"
+expect_output = ["Unable to find role=\"alert\""]
+
+[[mutation.edit]]
+file = "web/apps/admin/components/organisms/EvaluationHome.tsx"
+old = 'const error: unknown = read.error ?? sets.error;'
+new = 'const error: unknown = read.error;'
