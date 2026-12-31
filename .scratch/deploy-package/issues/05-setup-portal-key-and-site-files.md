@@ -36,3 +36,9 @@
 ### 검증
 
 - [ ] `CLAUDE.md`의 검증 명령이 모두 초록이다
+
+### 앞 티켓에서 넘어온 것 (04)
+
+- `manage.sh`의 `setup_summary`는 `agent-os/portal/keys/portal.pem`이 없으면 위젯 테스트 페이지의 키와 설정 파일 둘을 손으로 채운 뒤 `up`을 치라고 알린다. 이 티켓이 채우면 그 갈래를 지우고 `up`만 알린다.
+- 서버 이름을 바꿔 다시 치면 04는 문서 검색 서버의 `RAG_ALLOWED_HOSTS`만 고친다. 설정 파일 둘의 주소와 `restart` 알림은 이 티켓의 몫이다.
+- 옵션은 `parse_setup_options`에 더한다. serve 이미지의 컨테이너를 띄우는 선례는 `place_certificates`(`--mount`는 `bind_mount`), 비밀 값을 만드는 선례는 `new_secret`이다. 진짜 Docker 확인은 `probes/setup_real/`이 손으로 채우는 `fill_portal`을 걷어 내고 이어 쓴다.
