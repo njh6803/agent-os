@@ -65,7 +65,7 @@ CodeRabbit CLI는 이 컨테이너에 없다(`command -v coderabbit cr`이 아�
 
 ## 회고
 
-후보 11건: 승인 7(이 세션에서 반영 1), 기각 3, 넘김 1.
+후보 11건: 승인 8(이 세션에서 반영 1), 기각 3, 넘김 0.
 
 | 후보 | 판정 | 근거와 간 자리 |
 |---|---|---|
@@ -73,7 +73,7 @@ CodeRabbit CLI는 이 컨테이너에 없다(`command -v coderabbit cr`이 아�
 | 카나리아가 띄운 세션들 뒤에 `pre-commit.legacy`가 깔려, 검사가 모두 통과한 커밋이 거절됐다 | 승인(회차) | `concurrent-hook-install-leaves-legacy-hook` 8회차(7회차는 같은 날 `dev`에 먼저 든 다른 세션의 것이다) |
 | 요청 코멘트(06:40:53)보다 4초 늦게 건너뜀 체크 런이 생겨 `wait_ci`가 요청이 없다고 끝났다 | 승인(회차) | `wait-ci-request-comment-before-skip-check-run` 5회차. 고침이라 chore가 반영한다 |
 | `depth` 8, `limit` 8인 세션에 인계 계기가 커밋과 PR 자리마다 왔다 | 승인(회차) | `handoff-trigger-repeats-at-depth-limit` 11회차(9·10회차는 `dev`에 먼저 든 티켓 07과 10의 것이다) |
-| 검사가 도는 동안 `dev`가 앞서가 합치고 전체 검사를 다시 돌렸다 | 넘김 | `merge-reverify-loops-while-dev-moves` 5회차(4회차는 `dev`에 먼저 든 다른 세션의 것이다). 항목이 다섯 번째에 사용자에게 다시 묻기로 했고, 게이트를 느슨하게 하는 것이다. 답은 아래에 적는다 |
+| 검사가 도는 동안 `dev`가 앞서가 합치고 전체 검사를 다시 돌렸다 | 승인(회차) | `merge-reverify-loops-while-dev-moves` 6회차. 다섯 번째의 물음은 다른 세션이 이미 물어 답을 받았다(그 항목과 일지 2026-12-31-0205-answer-streaming-spec의 라운드 4를 읽었다). 다시 묻지 않는다 |
 | 프로브 주석과 README에 `repo` 맥락을 더한 변경을 "티켓 11"로 적었다(실은 pilot-release 03) | 승인(회차) | `source-attributed-to-wrong-document` 5회차. 지침 문장을 더하는 일은 chore가 한다 |
 | 덮어쓰는 관리 명령을 깨는 입력으로 재 보지 않아 DER·PKCS#12가 검사를 지났다 | 승인(회차) | 새 항목 `overwrite-script-inputs-not-refuted`(0116의 3회차) |
 | 변이 표지를 호출 기록 문구로 골랐다 | 승인(회차) | 새 항목 `mutation-marker-taken-from-call-record`(0290의 2회차) |
