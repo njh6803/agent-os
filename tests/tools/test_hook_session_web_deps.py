@@ -23,6 +23,8 @@ from tools.hook_session_web_deps import (
     DOCKER_MIRROR,
     DOCKER_MISSING,
     GIT_HOOKS_LABEL,
+    GIT_MISSING,
+    ORIGIN_HEAD_LABEL,
     PNPM_MISSING,
     SHELL_AS_DOWNLOADED,
     SHELL_SWITCH,
@@ -35,12 +37,14 @@ from tools.hook_session_web_deps import (
     ensure_browser,
     ensure_docker,
     ensure_node,
+    ensure_origin_head,
     failure_output,
     install,
     install_pre_commit,
     manual_command,
     node_command,
     node_label,
+    origin_head_command,
     plan,
     pre_commit_command,
     pre_commit_root,
@@ -711,3 +715,181 @@ def test_CLI_는_compose_파일이_있으면_docker_를_찾고_없으면_알린�
     assert process.returncode == 0, process.stderr
     context = json.loads(process.stdout)["hookSpecificOutput"]["additionalContext"]
     assert DOCKER_MISSING in context
+
+
+# --- origin/HEAD ------------------------------------------------------------------------------
+
+_DEV_REF = "refs/remotes/origin/dev"
+_HEAD_REF = "refs/remotes/origin/HEAD"
+
+
+def _git(cwd: Path, *args: str) -> subprocess.CompletedProcess[str]:
+    """`cwd` 의 git. 사람의 커밋 설정(서명)과 이름에 기대지 않는다."""
+    isolated = ["-c", "user.name=t", "-c", "user.email=t@example.invalid"]
+    command = ["git", *isolated, "-c", "commit.gpgsign=false", *args]
+    return subprocess.run(command, cwd=cwd, capture_output=True, text=True, check=False, timeout=30)
+
+
+def _ok(cwd: Path, *args: str) -> str:
+    process = _git(cwd, *args)
+    assert process.returncode == 0, process.stderr
+    return process.stdout.strip()
+
+
+def _클론(tmp_path: Path, *, remote_has_dev: bool = True) -> Path:
+    """클라우드 세션의 클론처럼 작업 브랜치 하나만 받고 `origin/HEAD` 가 없는 클론."""
+    upstream = tmp_path / "upstream"
+    upstream.mkdir()
+    _ok(upstream, "init", "-q", "-b", "main")
+    _ok(upstream, "commit", "-q", "--allow-empty", "-m", "a")
+    for branch in ("dev", "work") if remote_has_dev else ("work",):
+        _ok(upstream, "branch", branch)
+    clone = tmp_path / "clone"
+    _ok(tmp_path, "clone", "-q", "--single-branch", "-b", "work", str(upstream), str(clone))
+    _ok(clone, "config", "remote.origin.fetch", "+refs/heads/*:refs/remotes/origin/*")
+    # 새 git 은 refspec 없는 fetch 가 없는 origin/HEAD 를 스스로 만든다(2.56.1 은 만들었고 2.43.0 은
+    # 만들지 않았다. 손으로 봤다). 시험이 준비하며 치는 fetch 가 만들지 않게 끈다. 옛 git 은 이
+    # 설정을 모르고 지나간다.
+    _ok(clone, "config", "remote.origin.followRemoteHEAD", "never")
+    _git(clone, "symbolic-ref", "--delete", _HEAD_REF)
+    return clone
+
+
+def _head_target(clone: Path) -> str | None:
+    process = _git(clone, "symbolic-ref", "--quiet", _HEAD_REF)
+    return process.stdout.strip() if process.returncode == 0 else None
+
+
+def test_origin_HEAD_가_없으면_dev_를_받아_dev_로_세운다(tmp_path: Path) -> None:
+    clone = _클론(tmp_path)
+    assert _head_target(clone) is None
+    assert _git(clone, "rev-parse", "--verify", "--quiet", _DEV_REF).returncode != 0
+
+    assert ensure_origin_head(["git"], clone, 30) is None
+
+    assert _head_target(clone) == _DEV_REF
+    assert _ok(clone, "diff", "--stat", "origin/HEAD...") == ""
+
+
+def test_dev_를_이미_받은_클론은_원격에_닿지_않고_세운다(tmp_path: Path) -> None:
+    clone = _클론(tmp_path)
+    _ok(clone, "fetch", "-q", "origin", f"+refs/heads/dev:{_DEV_REF}")
+    _ok(clone, "remote", "set-url", "origin", str(tmp_path / "gone"))
+
+    assert ensure_origin_head(["git"], clone, 30) is None
+
+    assert _head_target(clone) == _DEV_REF
+
+
+def test_커밋을_가리키는_origin_HEAD_는_그대로_둔다(tmp_path: Path) -> None:
+    clone = _클론(tmp_path)
+    _ok(clone, "fetch", "-q", "origin")
+    _ok(clone, "remote", "set-head", "origin", "main")
+
+    assert ensure_origin_head(["git"], clone, 30) is None
+
+    assert _head_target(clone) == "refs/remotes/origin/main"
+
+
+def test_없는_브랜치를_가리키는_origin_HEAD_는_dev_로_다시_세운다(tmp_path: Path) -> None:
+    clone = _클론(tmp_path)
+    _ok(clone, "symbolic-ref", _HEAD_REF, "refs/remotes/origin/gone")
+
+    assert ensure_origin_head(["git"], clone, 30) is None
+
+    assert _head_target(clone) == _DEV_REF
+
+
+def test_원격_origin_이_없는_저장소는_건드리지_않는다(tmp_path: Path) -> None:
+    _ok(tmp_path, "init", "-q")
+
+    assert ensure_origin_head(["git"], tmp_path, 30) is None
+
+    assert _head_target(tmp_path) is None
+
+
+def test_dev_를_받지_못하면_main_으로_대신_세우지_않고_까닭을_준다(tmp_path: Path) -> None:
+    clone = _클론(tmp_path, remote_has_dev=False)
+    _ok(clone, "fetch", "-q", "origin")
+
+    reason = ensure_origin_head(["git"], clone, 30)
+
+    assert reason is not None
+    assert "dev 를 받지 못했다" in reason
+    assert _head_target(clone) is None
+
+
+def test_손으로_칠_명령은_dev_를_받고_origin_HEAD_를_세운다(tmp_path: Path) -> None:
+    clone = _클론(tmp_path)
+
+    for command in origin_head_command(clone).split(" && "):
+        argv = shlex.split(command)
+        assert argv[0] == "git"
+        _ok(tmp_path, *argv[1:])
+
+    assert _head_target(clone) == _DEV_REF
+
+
+def test_계획의_origin_HEAD_단계는_git_저장소에만_있고_맨_뒤다(tmp_path: Path) -> None:
+    _루트(tmp_path)
+    _web(tmp_path)
+    assert ORIGIN_HEAD_LABEL not in [step.what for step in plan(str(tmp_path))]
+    (tmp_path / ".git").mkdir()
+
+    steps = plan(str(tmp_path))
+
+    assert [(step.what, step.program) for step in steps] == [
+        (GIT_HOOKS_LABEL, "uv"),
+        (WEB_DEPS_LABEL, "pnpm"),
+        (ORIGIN_HEAD_LABEL, "git"),
+    ]
+    assert steps[-1].missing == GIT_MISSING
+    assert steps[-1].command == origin_head_command(tmp_path)
+
+
+def test_계획의_origin_HEAD_단계가_클론에_세운다(tmp_path: Path) -> None:
+    clone = _클론(tmp_path)
+
+    failures = run_steps(plan(str(clone)), lambda name: name, lambda: 0.0)
+
+    assert failures == []
+    assert _head_target(clone) == _DEV_REF
+
+
+def test_hotfix_브랜치에서도_dev_를_가리킨다(tmp_path: Path) -> None:
+    """`origin/HEAD` 는 클론에 하나뿐인 ref 라 지금 브랜치의 기준을 따르지 않는다."""
+    clone = _클론(tmp_path)
+    _ok(clone, "switch", "-q", "-c", "hotfix/x")
+
+    assert ensure_origin_head(["git"], clone, 30) is None
+
+    assert _head_target(clone) == _DEV_REF
+
+
+def test_merge_base_가_없는_얕은_클론은_세우고도_diff_가_실패한다(tmp_path: Path) -> None:
+    """못 보는 것: 훅은 merge-base 를 보지 않는다."""
+    upstream = tmp_path / "upstream"
+    upstream.mkdir()
+    _ok(upstream, "init", "-q", "-b", "dev")
+    _ok(upstream, "commit", "-q", "--allow-empty", "-m", "a")
+    _ok(upstream, "switch", "-q", "-c", "work")
+    _ok(upstream, "commit", "-q", "--allow-empty", "-m", "w")
+    _ok(upstream, "switch", "-q", "dev")
+    _ok(upstream, "commit", "-q", "--allow-empty", "-m", "d")
+    clone = tmp_path / "clone"
+    source = upstream.as_uri()  # 경로로 클론하면 git 이 --depth 를 무시한다
+    _ok(tmp_path, "clone", "-q", "--depth", "1", "-b", "work", source, str(clone))
+
+    assert ensure_origin_head(["git"], clone, 30) is None
+
+    assert _head_target(clone) == _DEV_REF
+    assert "no merge base" in _git(clone, "diff", "origin/HEAD...").stderr
+
+
+def test_읽지_못하는_저장소는_원격_없음으로_넘기지_않고_까닭을_준다(tmp_path: Path) -> None:
+    (tmp_path / ".git").mkdir()  # 빈 `.git` 은 저장소가 아니다
+
+    reason = ensure_origin_head(["git"], tmp_path, 30)
+
+    assert reason is not None
+    assert "not a git repository" in reason
