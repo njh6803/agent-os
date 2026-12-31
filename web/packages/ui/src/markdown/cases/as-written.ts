@@ -310,6 +310,82 @@ export const DOMAIN_ENDS: readonly ShapeCase[] = [
     want: null,
     pinned: p(`${a("https://i/", "https://i")}❤.ws 입니다`),
   },
+  {
+    id: "u48-latin-with-accent",
+    note: "발음 부호가 붙은 라틴 문자로 된 최상위 도메인이 실제로 있다",
+    input: "https://www.example.vermögensberatung에서 봅니다",
+    want: p(
+      `${a("https://www.example.xn--vermgensberatung-pwb/", "https://www.example.vermögensberatung")}에서 봅니다`,
+    ),
+  },
+  {
+    id: "u49-latin-with-separate-accent",
+    note: "발음 부호를 따로 떼어 쓴 꼴도 브라우저가 같은 글자로 읽는다",
+    input: "https://www.example.vermo\u0308gensberatung에서 봅니다",
+    want: p(
+      `${a("https://www.example.xn--vermgensberatung-pwb/", "https://www.example.vermo\u0308gensberatung")}에서 봅니다`,
+    ),
+  },
+  {
+    id: "u50-fullwidth-digit",
+    input: "http://10.0.0.1２/pay 입니다",
+    want: p(`${a("http://10.0.0.12/pay", "http://10.0.0.1２/pay")} 입니다`),
+  },
+  // 아래는 링크 정책이 막던 글이다. 앞쪽만 끊어 없던 링크를 만들지 않는지 본다. 마지막 하나는 끊는 것이 맞다.
+  {
+    id: "u51-userinfo-percent-fullwidth-at",
+    note: "`＠` 를 퍼센트로 쓴 것도 브라우저가 `@` 로 읽는다",
+    input: "https://shop.example.com%EF%BC%A0phish에서 받습니다",
+    want: p("https://shop.example.com%EF%BC%A0phish에서 받습니다"),
+  },
+  {
+    id: "u52-userinfo-percent-small-at",
+    note: "`﹫` 를 퍼센트로 쓴 것도 같다. 소문자로 써도 같다",
+    input: "https://shop.example.com%ef%b9%abphish에서 받습니다",
+    want: p("https://shop.example.com%ef%b9%abphish에서 받습니다"),
+  },
+  {
+    id: "u53-escaped-underscore",
+    note: "마크다운에서는 밑줄 앞에 역슬래시를 붙이기도 한다. 도메인은 그 뒤로 이어진다",
+    input: "https://my\\_shop.example.co.kr에서 봅니다",
+    want: p("https://my\\_shop.example.co.kr에서 봅니다"),
+  },
+  {
+    id: "u54-escaped-dot",
+    note: "뒤로 이어지는 칸이 한글이어도 같다",
+    input: "https://www.example\\.한국에서 봅니다",
+    want: p("https://www.example\\.한국에서 봅니다"),
+  },
+  {
+    id: "u55-escaped-hyphen",
+    note: "점이 없는 도메인도 같다",
+    input: "http://doc\\-search:8080/ 입니다",
+    want: p("http://doc\\-search:8080/ 입니다"),
+  },
+  {
+    id: "u56-escaped-twice",
+    note: "역슬래시가 겹치거나 이스케이프한 기호가 이어져도 같다",
+    input: "https://my\\\\_\\_shop.example.co.kr에서 봅니다",
+    want: p("https://my\\\\_\\_shop.example.co.kr에서 봅니다"),
+  },
+  {
+    id: "u57-bracketed-dot",
+    note: "가짜 사이트를 알릴 때 눌리지 않게 점을 대괄호로 싸 적는다",
+    input: "https://shop.example[.]com/login 은 가짜입니다",
+    want: p("https://shop.example[.]com/login 은 가짜입니다"),
+  },
+  {
+    id: "u58-bracketed-dot-word",
+    note: "점 대신 `dot` 이라는 낱말을 싸 적은 것도 같다. 대문자로 써도 같다",
+    input: "https://www.shop[DOT]example.com 은 가짜입니다",
+    want: p("https://www.shop[DOT]example.com 은 가짜입니다"),
+  },
+  {
+    id: "u59-escaped-mark-after-domain",
+    note: "역슬래시 뒤가 도메인의 기호가 아니면 도메인은 그 앞에서 끝난다",
+    input: `${SITE}\\*부가세 별도`,
+    want: p(`${site}\\*부가세 별도`),
+  },
 ];
 
 // ── 대괄호 없이 쓴 주소에서 짝이 맞지 않는 닫는 괄호 ─────────────────────────────────────────────────────────────

@@ -95,7 +95,7 @@ export function isAsciiDigit(char: string | undefined): boolean {
 
 /**
  * `end` 바로 앞이 글자나 숫자인가. 한글과 전각 숫자, 자리 둘을 쓰는 글자(드문 한자, 수식 글자), 결합 문자가 붙은 글자도 든다.
- * 앞의 여덟 자리만 본다. 결합 문자가 그보다 길게 이어지면 글자로 보지 않는다.
+ * 앞의 여덟 자리만 본다. 글자와 거기 붙은 결합 문자가 여덟 자리를 넘으면 글자로 보지 않는다.
  */
 export function letterOrDigitBefore(value: string, end: number): boolean {
   return /[\p{L}\p{N}]\p{M}*$/u.test(value.slice(Math.max(0, end - 8), end));

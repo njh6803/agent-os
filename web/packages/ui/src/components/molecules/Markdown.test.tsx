@@ -251,8 +251,8 @@ describe("물결표 6가지", () => {
   shapeTests(TILDES, 6);
 });
 
-describe("대괄호 없이 쓴 주소에서 도메인의 끝 45가지", () => {
-  shapeTests(DOMAIN_ENDS, 45);
+describe("대괄호 없이 쓴 주소에서 도메인의 끝 57가지", () => {
+  shapeTests(DOMAIN_ENDS, 57);
 });
 
 describe("대괄호 없이 쓴 주소에서 짝이 맞지 않는 닫는 괄호 21가지", () => {

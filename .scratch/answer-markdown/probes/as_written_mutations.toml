@@ -3,11 +3,14 @@
 # `plugin.ts`)이고, 시험은 사례 파일 `cases/as-written.ts` 와 `cases/emphasis.ts` 다. 빨강을 보지 못한 사례가 있어 이 표로 본다.
 # `w04`, `u20`~`u34`, `v20`~`v32`, `y07`, `y09`, `y10`, `y12`, `y17`, `y20`~`y23` 은 그대로여야 하는 것이라 구현 전부터 초록이었고,
 # `u15`, `u16`, `u18`, `u19`, `u37`, `u46`, `u47`, `v14`, `y18` 은 구현 뒤에 쓰거나 입력을 바꿨다. `u35`, `u36`, `u40`~`u45` 도 구현
-# 전부터 초록이었지만 셀프 리뷰가 찾은 것이라 첫 구현에서 빨강을 봤다. 변이마다 그럴듯한 실수나 다른 규칙을 하나 넣고 그 사례가
-# 빨개지는지 본다. 표지는 그 규칙이 낸 모양의 토막(`Received:` 줄에만 있다)이다.
+# 전부터 초록이었지만 셀프 리뷰가 찾은 것이라 첫 구현에서 빨강을 봤다. `u48`~`u58` 은 PR 직전 리뷰를 반영하며 더한 것이라
+# 셀프 리뷰까지 반영한 코드에서 빨강을 봤다(`u54` 와 `u56` 은 고친 뒤에 입력을 바꿨다). `u59` 는 그 코드에서도 초록이었다.
+# 변이마다 그럴듯한 실수나 다른 규칙을 하나 넣고 그 사례가 빨개지는지 본다. 표지는 그 규칙이 낸 모양의 토막(`Received:`
+# 줄에만 있다)이다.
 #   PYTHONUTF8=1 uv run python tools/mutate.py .scratch/answer-markdown/probes/as_written_mutations.toml [번호 ...]
-# 재지 않은 것: `USERINFO` 가 `?` 와 `#` 앞에서 멈추는 것, `UP_TO_LAST_DOT` 의 앞보기에 든 결합 문자(`\p{M}`), `TRAILING` 의 글자
-# 가운데 마침표 밖의 것. 앞의 둘은 빼도 어느 사례도 빨개지지 않는다.
+# 재지 않은 것: `USERINFO` 가 `?` 와 `#` 앞에서 멈추는 것, `UP_TO_LAST_DOT` 의 앞보기에 든 결합 문자(`\p{M}`),
+# `DOMAIN_GOES_ON` 의 끝에 든 숫자(`\p{N}`), `TRAILING` 의 글자 가운데 마침표 밖의 것. 앞의 셋은 빼도 어느 사례도 빨개지지
+# 않는다.
 
 [runner.vitest]
 command = ["pnpm", "exec", "vitest", "run"]
@@ -58,8 +61,8 @@ expect_output = ['>HTTPS://shop.example.com<']
 
 [[mutation.edit]]
 file = "web/packages/ui/src/markdown/bare-links.ts"
-old = '''const USERINFO = /^(?:https?:\/\/)?[^/?#]*(?:[@＠﹫]|%40)/i;'''
-new = '''const USERINFO = /^(?:https?:\/\/)?[^/?#]*(?:[@＠﹫]|%40)/;'''
+old = '''const USERINFO = /^(?:https?:\/\/)?[^/?#]*(?:[@＠﹫]|%40|%EF%BC%A0|%EF%B9%AB)/i;'''
+new = '''const USERINFO = /^(?:https?:\/\/)?[^/?#]*(?:[@＠﹫]|%40|%EF%BC%A0|%EF%B9%AB)/;'''
 
 [[mutation]]
 name = "역슬래시가 호스트를 끝낸다고 읽으면 막히던 글에 링크가 생긴다"
@@ -70,8 +73,8 @@ expect_output = ['</a>\@phish.example에서 받습니다</p>"']
 
 [[mutation.edit]]
 file = "web/packages/ui/src/markdown/bare-links.ts"
-old = '''const USERINFO = /^(?:https?:\/\/)?[^/?#]*(?:[@＠﹫]|%40)/i;'''
-new = '''const USERINFO = /^(?:https?:\/\/)?[^/?#\\]*(?:[@＠﹫]|%40)/i;'''
+old = '''const USERINFO = /^(?:https?:\/\/)?[^/?#]*(?:[@＠﹫]|%40|%EF%BC%A0|%EF%B9%AB)/i;'''
+new = '''const USERINFO = /^(?:https?:\/\/)?[^/?#\\]*(?:[@＠﹫]|%40|%EF%BC%A0|%EF%B9%AB)/i;'''
 
 [[mutation]]
 name = "전각 골뱅이를 사용자 정보로 보지 않으면 막히던 글에 링크가 생긴다"
@@ -82,8 +85,8 @@ expect_output = ['</a>＠phish.example에서 받습니다</p>"']
 
 [[mutation.edit]]
 file = "web/packages/ui/src/markdown/bare-links.ts"
-old = '''const USERINFO = /^(?:https?:\/\/)?[^/?#]*(?:[@＠﹫]|%40)/i;'''
-new = '''const USERINFO = /^(?:https?:\/\/)?[^/?#]*(?:[@﹫]|%40)/i;'''
+old = '''const USERINFO = /^(?:https?:\/\/)?[^/?#]*(?:[@＠﹫]|%40|%EF%BC%A0|%EF%B9%AB)/i;'''
+new = '''const USERINFO = /^(?:https?:\/\/)?[^/?#]*(?:[@﹫]|%40|%EF%BC%A0|%EF%B9%AB)/i;'''
 
 [[mutation]]
 name = "작은 골뱅이를 사용자 정보로 보지 않으면 막히던 글에 링크가 생긴다"
@@ -94,8 +97,8 @@ expect_output = ['</a>﹫phish.example에서 받습니다</p>"']
 
 [[mutation.edit]]
 file = "web/packages/ui/src/markdown/bare-links.ts"
-old = '''const USERINFO = /^(?:https?:\/\/)?[^/?#]*(?:[@＠﹫]|%40)/i;'''
-new = '''const USERINFO = /^(?:https?:\/\/)?[^/?#]*(?:[@＠]|%40)/i;'''
+old = '''const USERINFO = /^(?:https?:\/\/)?[^/?#]*(?:[@＠﹫]|%40|%EF%BC%A0|%EF%B9%AB)/i;'''
+new = '''const USERINFO = /^(?:https?:\/\/)?[^/?#]*(?:[@＠]|%40|%EF%BC%A0|%EF%B9%AB)/i;'''
 
 [[mutation]]
 name = "퍼센트로 쓴 골뱅이를 사용자 정보로 보지 않으면 막히던 글에 링크가 생긴다"
@@ -106,8 +109,8 @@ expect_output = ['</a>%40phish에서 받습니다</p>"']
 
 [[mutation.edit]]
 file = "web/packages/ui/src/markdown/bare-links.ts"
-old = '''const USERINFO = /^(?:https?:\/\/)?[^/?#]*(?:[@＠﹫]|%40)/i;'''
-new = '''const USERINFO = /^(?:https?:\/\/)?[^/?#]*[@＠﹫]/i;'''
+old = '''const USERINFO = /^(?:https?:\/\/)?[^/?#]*(?:[@＠﹫]|%40|%EF%BC%A0|%EF%B9%AB)/i;'''
+new = '''const USERINFO = /^(?:https?:\/\/)?[^/?#]*(?:[@＠﹫]|%EF%BC%A0|%EF%B9%AB)/i;'''
 
 [[mutation]]
 name = "경로에 든 골뱅이도 사용자 정보로 보면 닫는 괄호가 주소에 남는다"
@@ -118,8 +121,32 @@ expect_output = ['@shop)에서<span>(새 탭에서 열림)</span></a> 봅니다.
 
 [[mutation.edit]]
 file = "web/packages/ui/src/markdown/bare-links.ts"
-old = '''const USERINFO = /^(?:https?:\/\/)?[^/?#]*(?:[@＠﹫]|%40)/i;'''
-new = '''const USERINFO = /^(?:https?:\/\/)?.*(?:[@＠﹫]|%40)/i;'''
+old = '''const USERINFO = /^(?:https?:\/\/)?[^/?#]*(?:[@＠﹫]|%40|%EF%BC%A0|%EF%B9%AB)/i;'''
+new = '''const USERINFO = /^(?:https?:\/\/)?.*(?:[@＠﹫]|%40|%EF%BC%A0|%EF%B9%AB)/i;'''
+
+[[mutation]]
+name = "퍼센트로 쓴 전각 골뱅이를 사용자 정보로 보지 않으면 막히던 글에 링크가 생긴다"
+runner = "vitest"
+tests = ["packages/ui/src/components/molecules/Markdown.test.tsx", "-t", "u51-userinfo-percent-fullwidth"]
+expect = "red"
+expect_output = ['</a>%EF%BC%A0phish에서 받습니다</p>"']
+
+[[mutation.edit]]
+file = "web/packages/ui/src/markdown/bare-links.ts"
+old = '''const USERINFO = /^(?:https?:\/\/)?[^/?#]*(?:[@＠﹫]|%40|%EF%BC%A0|%EF%B9%AB)/i;'''
+new = '''const USERINFO = /^(?:https?:\/\/)?[^/?#]*(?:[@＠﹫]|%40|%EF%B9%AB)/i;'''
+
+[[mutation]]
+name = "퍼센트로 쓴 작은 골뱅이를 사용자 정보로 보지 않으면 막히던 글에 링크가 생긴다"
+runner = "vitest"
+tests = ["packages/ui/src/components/molecules/Markdown.test.tsx", "-t", "u52-userinfo-percent-small"]
+expect = "red"
+expect_output = ['</a>%ef%b9%abphish에서 받습니다</p>"']
+
+[[mutation.edit]]
+file = "web/packages/ui/src/markdown/bare-links.ts"
+old = '''const USERINFO = /^(?:https?:\/\/)?[^/?#]*(?:[@＠﹫]|%40|%EF%BC%A0|%EF%B9%AB)/i;'''
+new = '''const USERINFO = /^(?:https?:\/\/)?[^/?#]*(?:[@＠﹫]|%40|%EF%BC%A0)/i;'''
 
 # --- 도메인의 글자 -----------------------------------------------------------------------------------------------
 
@@ -141,7 +168,7 @@ new = '''  /^(?:https?:\/\/)?/i;'''
 
 [[mutation.edit]]
 file = "web/packages/ui/src/markdown/bare-links.ts"
-old = '''const LAST_LABEL = /^[a-z0-9ａ-ｚ\p{DI}-]*[a-z0-9ａ-ｚ]/iu;'''
+old = '''const LAST_LABEL = /^[\p{Script=Latin}\p{M}\p{Nd}\p{DI}-]*[\p{Script=Latin}\p{Nd}]/u;'''
 new = '''const LAST_LABEL = /^[a-z0-9.-]*[a-z0-9]/i;'''
 
 [[mutation]]
@@ -228,7 +255,7 @@ expect_output = ['Received: "<p>https://www.example.co.kr(20%DC 행사)에서 �
 
 [[mutation.edit]]
 file = "web/packages/ui/src/markdown/bare-links.ts"
-old = '''const USERINFO = /^(?:https?:\/\/)?[^/?#]*(?:[@＠﹫]|%40)/i;'''
+old = '''const USERINFO = /^(?:https?:\/\/)?[^/?#]*(?:[@＠﹫]|%40|%EF%BC%A0|%EF%B9%AB)/i;'''
 new = '''const USERINFO = /^(?:https?:\/\/)?[^/?#]*(?:[@＠﹫]|%[\da-f]{2})/i;'''
 
 [[mutation]]
@@ -252,8 +279,8 @@ expect_output = ['<a href="https://www.example.co.kr-/"']
 
 [[mutation.edit]]
 file = "web/packages/ui/src/markdown/bare-links.ts"
-old = '''const LAST_LABEL = /^[a-z0-9ａ-ｚ\p{DI}-]*[a-z0-9ａ-ｚ]/iu;'''
-new = '''const LAST_LABEL = /^[a-z0-9ａ-ｚ\p{DI}-]+/iu;'''
+old = '''const LAST_LABEL = /^[\p{Script=Latin}\p{M}\p{Nd}\p{DI}-]*[\p{Script=Latin}\p{Nd}]/u;'''
+new = '''const LAST_LABEL = /^[\p{Script=Latin}\p{M}\p{Nd}\p{DI}-]+/u;'''
 
 [[mutation]]
 name = "마지막 칸의 가운데 줄표를 받지 않으면 줄표 앞에서 끊긴다"
@@ -264,8 +291,8 @@ expect_output = ['</a>-01에서 엽니다.</p>"']
 
 [[mutation.edit]]
 file = "web/packages/ui/src/markdown/bare-links.ts"
-old = '''const LAST_LABEL = /^[a-z0-9ａ-ｚ\p{DI}-]*[a-z0-9ａ-ｚ]/iu;'''
-new = '''const LAST_LABEL = /^[a-z0-9ａ-ｚ\p{DI}]*[a-z0-9ａ-ｚ]/iu;'''
+old = '''const LAST_LABEL = /^[\p{Script=Latin}\p{M}\p{Nd}\p{DI}-]*[\p{Script=Latin}\p{Nd}]/u;'''
+new = '''const LAST_LABEL = /^[\p{Script=Latin}\p{M}\p{Nd}\p{DI}]*[\p{Script=Latin}\p{Nd}]/u;'''
 
 [[mutation]]
 name = "도메인의 대문자를 읽지 못하면 조사까지 주소에 든다"
@@ -276,8 +303,8 @@ expect_output = ['<a href="https://www.example.co.xn--kr-q04jk9m/"']
 
 [[mutation.edit]]
 file = "web/packages/ui/src/markdown/bare-links.ts"
-old = '''const LAST_LABEL = /^[a-z0-9ａ-ｚ\p{DI}-]*[a-z0-9ａ-ｚ]/iu;'''
-new = '''const LAST_LABEL = /^[a-z0-9ａ-ｚ\p{DI}-]*[a-z0-9ａ-ｚ]/u;'''
+old = '''const LAST_LABEL = /^[\p{Script=Latin}\p{M}\p{Nd}\p{DI}-]*[\p{Script=Latin}\p{Nd}]/u;'''
+new = '''const LAST_LABEL = /^[a-zａ-ｚ\p{M}\p{Nd}\p{DI}-]*[a-zａ-ｚ\p{Nd}]/u;'''
 
 [[mutation]]
 name = "마지막 칸의 보이지 않는 글자를 받지 않으면 그 앞에서 끊긴다"
@@ -288,8 +315,8 @@ expect_output = ['Received: "<p><a href="https://www.example.co.k/"']
 
 [[mutation.edit]]
 file = "web/packages/ui/src/markdown/bare-links.ts"
-old = '''const LAST_LABEL = /^[a-z0-9ａ-ｚ\p{DI}-]*[a-z0-9ａ-ｚ]/iu;'''
-new = '''const LAST_LABEL = /^[a-z0-9ａ-ｚ-]*[a-z0-9ａ-ｚ]/iu;'''
+old = '''const LAST_LABEL = /^[\p{Script=Latin}\p{M}\p{Nd}\p{DI}-]*[\p{Script=Latin}\p{Nd}]/u;'''
+new = '''const LAST_LABEL = /^[\p{Script=Latin}\p{M}\p{Nd}-]*[\p{Script=Latin}\p{Nd}]/u;'''
 
 [[mutation]]
 name = "마지막 칸의 전각 영문을 받지 않으면 그 앞에서 끊긴다"
@@ -300,8 +327,44 @@ expect_output = ['Received: "<p><a href="https://www.example.c/"']
 
 [[mutation.edit]]
 file = "web/packages/ui/src/markdown/bare-links.ts"
-old = '''const LAST_LABEL = /^[a-z0-9ａ-ｚ\p{DI}-]*[a-z0-9ａ-ｚ]/iu;'''
-new = '''const LAST_LABEL = /^[a-z0-9\p{DI}-]*[a-z0-9]/iu;'''
+old = '''const LAST_LABEL = /^[\p{Script=Latin}\p{M}\p{Nd}\p{DI}-]*[\p{Script=Latin}\p{Nd}]/u;'''
+new = '''const LAST_LABEL = /^[a-z\p{M}\p{Nd}\p{DI}-]*[a-z\p{Nd}]/iu;'''
+
+[[mutation]]
+name = "마지막 칸의 발음 부호가 붙은 글자를 받지 않으면 그 앞에서 끊긴다"
+runner = "vitest"
+tests = ["packages/ui/src/components/molecules/Markdown.test.tsx", "-t", "u48-latin-with-accent"]
+expect = "red"
+expect_output = ['Received: "<p><a href="https://www.example.verm/"']
+
+[[mutation.edit]]
+file = "web/packages/ui/src/markdown/bare-links.ts"
+old = '''const LAST_LABEL = /^[\p{Script=Latin}\p{M}\p{Nd}\p{DI}-]*[\p{Script=Latin}\p{Nd}]/u;'''
+new = '''const LAST_LABEL = /^[a-zａ-ｚ\p{M}\p{Nd}\p{DI}-]*[a-zａ-ｚ\p{Nd}]/iu;'''
+
+[[mutation]]
+name = "마지막 칸의 따로 쓴 발음 부호를 받지 않으면 그 앞에서 끊긴다"
+runner = "vitest"
+tests = ["packages/ui/src/components/molecules/Markdown.test.tsx", "-t", "u49-latin-with-separate"]
+expect = "red"
+expect_output = ['Received: "<p><a href="https://www.example.vermo/"']
+
+[[mutation.edit]]
+file = "web/packages/ui/src/markdown/bare-links.ts"
+old = '''const LAST_LABEL = /^[\p{Script=Latin}\p{M}\p{Nd}\p{DI}-]*[\p{Script=Latin}\p{Nd}]/u;'''
+new = '''const LAST_LABEL = /^[\p{Script=Latin}\p{Nd}\p{DI}-]*[\p{Script=Latin}\p{Nd}]/u;'''
+
+[[mutation]]
+name = "마지막 칸의 전각 숫자를 받지 않으면 그 앞에서 끊긴다"
+runner = "vitest"
+tests = ["packages/ui/src/components/molecules/Markdown.test.tsx", "-t", "u50-fullwidth-digit"]
+expect = "red"
+expect_output = ['Received: "<p><a href="http://10.0.0.1/"']
+
+[[mutation.edit]]
+file = "web/packages/ui/src/markdown/bare-links.ts"
+old = '''const LAST_LABEL = /^[\p{Script=Latin}\p{M}\p{Nd}\p{DI}-]*[\p{Script=Latin}\p{Nd}]/u;'''
+new = '''const LAST_LABEL = /^[\p{Script=Latin}\p{M}0-9\p{DI}-]*[\p{Script=Latin}0-9]/u;'''
 
 # --- 도메인 바로 뒤 ----------------------------------------------------------------------------------------------
 
@@ -393,6 +456,126 @@ expect_output = ['<a href="https://www.example.co.xn--kr-q04jk9m/"']
 file = "web/packages/ui/src/markdown/bare-links.ts"
 old = '''const AFTER_DOMAIN = /^\.?\p{DI}*(?:[/?#:]|$)/u;'''
 new = '''const AFTER_DOMAIN = /^\.?(?:[\p{DI}/?#:]|$)/u;'''
+
+# --- 끊을 자리 뒤로 이어지는 도메인 ------------------------------------------------------------------------------
+
+[[mutation]]
+name = "이스케이프한 기호와 대괄호로 싼 점 뒤로 이어지는 도메인을 보지 않으면 막히던 글에 링크가 생긴다"
+runner = "vitest"
+tests = ["packages/ui/src/components/molecules/Markdown.test.tsx", "-t", "u53-escaped|u54-escaped|u55-escaped|u56-escaped|u57-bracketed|u58-bracketed"]
+expect = "red"
+expect_output = [
+  'Received: "<p><a href="https://my/"',
+  'Received: "<p><a href="https://www.example/"',
+  'Received: "<p><a href="http://doc/"',
+  '</a>\\_\_shop.example.co.kr에서 봅니다</p>"',
+  'Received: "<p><a href="https://shop.example/"',
+  'Received: "<p><a href="https://www.shop/"',
+]
+
+[[mutation.edit]]
+file = "web/packages/ui/src/markdown/bare-links.ts"
+old = '''AFTER_DOMAIN.test(rest) || DOMAIN_GOES_ON.test(rest)'''
+new = '''AFTER_DOMAIN.test(rest)'''
+
+[[mutation]]
+name = "이스케이프한 기호로 밑줄만 보면 점과 줄표 앞에서 끊긴다"
+runner = "vitest"
+tests = ["packages/ui/src/components/molecules/Markdown.test.tsx", "-t", "u54-escaped|u55-escaped"]
+expect = "red"
+expect_output = [
+  '</a>\.한국에서 봅니다</p>"',
+  '</a>\-search:8080/ 입니다</p>"',
+]
+
+[[mutation.edit]]
+file = "web/packages/ui/src/markdown/bare-links.ts"
+old = '''const DOMAIN_GOES_ON = /^(?:(?:\\+[._-])+|\[(?:\.|dot)\])[\p{L}\p{N}]/iu;'''
+new = '''const DOMAIN_GOES_ON = /^(?:(?:\\+_)+|\[(?:\.|dot)\])[\p{L}\p{N}]/iu;'''
+
+[[mutation]]
+name = "역슬래시를 하나만 보면 겹친 역슬래시 앞에서 끊긴다"
+runner = "vitest"
+tests = ["packages/ui/src/components/molecules/Markdown.test.tsx", "-t", "u56-escaped-twice"]
+expect = "red"
+expect_output = ['</a>\\_\_shop.example.co.kr에서 봅니다</p>"']
+
+[[mutation.edit]]
+file = "web/packages/ui/src/markdown/bare-links.ts"
+old = '''const DOMAIN_GOES_ON = /^(?:(?:\\+[._-])+|\[(?:\.|dot)\])[\p{L}\p{N}]/iu;'''
+new = '''const DOMAIN_GOES_ON = /^(?:(?:\\[._-])+|\[(?:\.|dot)\])[\p{L}\p{N}]/iu;'''
+
+[[mutation]]
+name = "이스케이프한 기호를 하나만 보면 이어진 기호 앞에서 끊긴다"
+runner = "vitest"
+tests = ["packages/ui/src/components/molecules/Markdown.test.tsx", "-t", "u56-escaped-twice"]
+expect = "red"
+expect_output = ['</a>\\_\_shop.example.co.kr에서 봅니다</p>"']
+
+[[mutation.edit]]
+file = "web/packages/ui/src/markdown/bare-links.ts"
+old = '''const DOMAIN_GOES_ON = /^(?:(?:\\+[._-])+|\[(?:\.|dot)\])[\p{L}\p{N}]/iu;'''
+new = '''const DOMAIN_GOES_ON = /^(?:\\+[._-]|\[(?:\.|dot)\])[\p{L}\p{N}]/iu;'''
+
+[[mutation]]
+name = "대괄호로 싼 점을 보지 않으면 막히던 글에 링크가 생긴다"
+runner = "vitest"
+tests = ["packages/ui/src/components/molecules/Markdown.test.tsx", "-t", "u57-bracketed-dot"]
+expect = "red"
+expect_output = ['</a>[.]com/login 은 가짜입니다</p>"']
+
+[[mutation.edit]]
+file = "web/packages/ui/src/markdown/bare-links.ts"
+old = '''const DOMAIN_GOES_ON = /^(?:(?:\\+[._-])+|\[(?:\.|dot)\])[\p{L}\p{N}]/iu;'''
+new = '''const DOMAIN_GOES_ON = /^(?:\\+[._-])+[\p{L}\p{N}]/iu;'''
+
+[[mutation]]
+name = "낱말로 쓴 점을 보지 않으면 막히던 글에 링크가 생긴다"
+runner = "vitest"
+tests = ["packages/ui/src/components/molecules/Markdown.test.tsx", "-t", "u58-bracketed-dot-word"]
+expect = "red"
+expect_output = ['</a>[DOT]example.com 은 가짜입니다</p>"']
+
+[[mutation.edit]]
+file = "web/packages/ui/src/markdown/bare-links.ts"
+old = '''const DOMAIN_GOES_ON = /^(?:(?:\\+[._-])+|\[(?:\.|dot)\])[\p{L}\p{N}]/iu;'''
+new = '''const DOMAIN_GOES_ON = /^(?:(?:\\+[._-])+|\[\.\])[\p{L}\p{N}]/iu;'''
+
+[[mutation]]
+name = "낱말로 쓴 점의 대문자를 보지 않으면 막히던 글에 링크가 생긴다"
+runner = "vitest"
+tests = ["packages/ui/src/components/molecules/Markdown.test.tsx", "-t", "u58-bracketed-dot-word"]
+expect = "red"
+expect_output = ['</a>[DOT]example.com 은 가짜입니다</p>"']
+
+[[mutation.edit]]
+file = "web/packages/ui/src/markdown/bare-links.ts"
+old = '''const DOMAIN_GOES_ON = /^(?:(?:\\+[._-])+|\[(?:\.|dot)\])[\p{L}\p{N}]/iu;'''
+new = '''const DOMAIN_GOES_ON = /^(?:(?:\\+[._-])+|\[(?:\.|dot)\])[\p{L}\p{N}]/u;'''
+
+[[mutation]]
+name = "뒤로 이어지는 칸을 영문과 숫자로만 보면 한글 칸 앞에서 끊긴다"
+runner = "vitest"
+tests = ["packages/ui/src/components/molecules/Markdown.test.tsx", "-t", "u54-escaped-dot"]
+expect = "red"
+expect_output = ['</a>\.한국에서 봅니다</p>"']
+
+[[mutation.edit]]
+file = "web/packages/ui/src/markdown/bare-links.ts"
+old = '''const DOMAIN_GOES_ON = /^(?:(?:\\+[._-])+|\[(?:\.|dot)\])[\p{L}\p{N}]/iu;'''
+new = '''const DOMAIN_GOES_ON = /^(?:(?:\\+[._-])+|\[(?:\.|dot)\])[a-z0-9]/iu;'''
+
+[[mutation]]
+name = "역슬래시가 오면 늘 도메인이 이어진다고 보면 도메인 뒤의 기호가 주소에 남는다"
+runner = "vitest"
+tests = ["packages/ui/src/components/molecules/Markdown.test.tsx", "-t", "u59-escaped-mark"]
+expect = "red"
+expect_output = ['Received: "<p>https://www.example.co.kr\*부가세 별도</p>"']
+
+[[mutation.edit]]
+file = "web/packages/ui/src/markdown/bare-links.ts"
+old = '''const DOMAIN_GOES_ON = /^(?:(?:\\+[._-])+|\[(?:\.|dot)\])[\p{L}\p{N}]/iu;'''
+new = '''const DOMAIN_GOES_ON = /^(?:\\|\[(?:\.|dot)\])/iu;'''
 
 # --- 짝이 맞지 않는 닫는 괄호 ----------------------------------------------------------------------------------
 
