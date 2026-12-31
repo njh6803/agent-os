@@ -18,8 +18,8 @@
 실린 자리(`key_at`), 콜백의 `on_llm_error` 가 받은 부분 글(`error_partial`)을 찍는다.
 
 표지: 서버가 요청을 한 건 이상 받았고, `mid` 는 예외든 조용한 끝이든 그 전에 보낸 글
-둘(`error_first` 는 없음)이 부른 쪽이나 콜백에 닿았다. `before` 는 예외로 끝났다. `whole` 은 답을
-받았거나 예외로 끝났다. `key` 는 요청의 헤더에 키가 있었고 예외로 끝났다.
+둘(`error_first` 는 없음)이 부른 쪽이나 콜백에 닿았다. `before` 는 예외로 끝났다. `one_retry_ok` 와
+`whole` 은 다시 보냈거나 예외로 끝났다. `key` 는 요청의 헤더에 키가 있었고 예외로 끝났다.
 """
 
 from __future__ import annotations
@@ -220,8 +220,9 @@ async def cut_once(provider: str, route: str, rounds: Rounds) -> None:
         result = await outcome(build(provider, server, route), route)
         attempts = len(server.seen)
         support.show(label, attempts=attempts, **result)
+        reached = attempts > 0 and (route != "astream" or str(result["got"]).startswith(FIRST_TWO))
         current.mark(
-            measured=attempts > 1 or result["error"] is True,
+            measured=reached and (attempts > 1 or result["error"] is True),
             result=f"{label}: {attempts}번, " + ("실패" if result["error"] else "답을 받음"),
         )
 

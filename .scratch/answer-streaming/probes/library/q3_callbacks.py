@@ -21,8 +21,9 @@ yield, 나머지는 `on_llm_new_token`), 글이 든 횟수(`with_text`), 돌려�
 "깨짐"이다.
 
 표지: 서버가 요청을 정확히 한 건 받았고 부름이 답 전체의 글을 돌려받았다. "깨짐"의 표지는 서버가
-받은 `stream` 이 참이고 예외 글에 `AsyncStream` 이 있는 것이고, `errors.raise_error_true` 의
-표지는 콜백의 예외가 올라온 것이다.
+받은 `stream` 이 참이고 예외 글에 `AsyncStream` 이 있는 것이다. `errors.*` 의 표지는 콜백이 불렸고
+서버가 요청을 한 건 받았고, `raise_error` 가 거짓이면 답 전체를 돌려받은 것, 참이면 콜백의 예외가
+올라온 것이다.
 """
 
 from __future__ import annotations
@@ -163,15 +164,18 @@ async def failing(rounds: Rounds, *, raise_error: bool) -> None:
     with rounds.round(label) as current, FakeSse(responder("anthropic")) as server:
         model = build("anthropic", server, mode=False, streaming=True)
         handler = Failing(raise_error=raise_error)
+        whole = ""
         try:
             reply = await model.ainvoke([HumanMessage("세어 봐")], config={"callbacks": [handler]})
-            ended = f"돌려받음: {reply.text}"
+            whole = str(reply.text)
+            ended = f"돌려받음: {whole}"
         except LookupError as error:
             ended = f"예외가 올라옴: {error}"
         support.show(label, ended=ended, handler_calls=handler.calls)
         current.mark(
             measured=handler.calls > 0
-            and ended.startswith("예외가" if raise_error else "돌려받음"),
+            and len(server.seen) == 1
+            and (ended.startswith("예외가") if raise_error else whole == WHOLE),
             result=f"raise_error={raise_error}: {ended.split(':')[0]}",
         )
 

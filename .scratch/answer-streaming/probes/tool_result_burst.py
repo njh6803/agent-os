@@ -13,9 +13,13 @@
 - `원시, 결과 있음, 긴 답`: 2,000자쯤 되는 답을 시킨다. 모아 보내는 것이 끝까지인지 어느
   크기까지인지 본다.
 
-내는 값은 글의 길이, 글이 든 조각의 수, 첫 조각과 마지막 조각 사이의 시간(폭), 첫 묶음(첫 조각부터
-0.05초 안에 이어 온 것)의 글자 수다. 표지는 글이 든 조각이 열 개 이상 왔다는 것이다. 조각이 여럿인데
-폭이 0 에 가까우면 모아 보낸 것이다. 도구를 다시 부르느라 글을 내지 않은 회차는 측정이 아니다.
+내는 값은 글의 길이, 글이 든 조각의 수, 첫 조각과 마지막 조각 사이의 시간(폭), 첫 묶음의 글자 수다.
+첫 묶음은 첫 조각부터, 앞 조각과의 사이가 0.05초를 넘기 전까지 이어 온 것이다. 첫 조각에서 잰 시간이
+아니므로, 빠르게 이어 보내는 모델에서는 모아 보내지 않아도 크다. 조각이 여럿인데 폭이 0 에 가까우면
+모아 보낸 것이다.
+
+표지는 글이 든 조각이 열 개 이상 왔고 응답이 제대로 끝났다는 것이다. 도구를 다시 부르느라 글을 내지
+않은 회차, 도중에 오류가 온 회차, 끝난 까닭 없이 끝난 회차는 측정이 아니다.
 """
 
 from __future__ import annotations
@@ -114,6 +118,7 @@ async def raw(model: str, length: str, *, result: bool) -> Seen:
             {"role": "user", "content": [found]},
         ]
     seen = Seen()
+    stopped = False
     async with (
         httpx.AsyncClient(timeout=120) as client,
         client.stream(
@@ -137,8 +142,13 @@ async def raw(model: str, length: str, *, result: bool) -> Seen:
         async for line in response.aiter_lines():
             if line.startswith("data: "):
                 event = json.loads(line[6:])
+                if event["type"] == "error":
+                    raise RuntimeError(f"스트림에 오류가 왔다: {event['error']['type']}")
                 if event["type"] == "content_block_delta":
                     seen.add(event["delta"].get("text", ""))
+                stopped = stopped or event["type"] == "message_stop"
+    if not stopped:
+        raise RuntimeError("끝 표시 없이 스트림이 끝났다")
     return seen
 
 
@@ -152,8 +162,12 @@ async def library(model: str, length: str, *, result: bool) -> Seen:
             ToolMessage(content=FOUND, tool_call_id="toolu_1"),
         ]
     seen = Seen()
+    stopped = False
     async for chunk in chat_anthropic(model, MAX_TOKENS, None).bind_tools([TOOL]).astream(messages):
         seen.add(chunk.text)
+        stopped = stopped or bool(chunk.response_metadata.get("stop_reason"))
+    if not stopped:
+        raise RuntimeError("끝난 까닭 없이 스트림이 끝났다")
     return seen
 
 

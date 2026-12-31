@@ -20,10 +20,13 @@
 `text` 칸에 글이 처음 들어온 때로 센다.
 
 표지는 셋이다. 실행이 `run_finished` 로 끝났다. 검색이 한 번이라도 성공했다. 마지막 턴에서 본문의
-글이 왔다. 시킨 모양을 지키지 않은 회차는 측정이고, 지키지 않은 것으로 센다.
+글이 왔다. 본문은 왔는데 도구를 두 번 부르거나 다른 글을 붙인 회차는 측정이고, 시킨 모양을 지키지
+않은 것으로 센다.
 
-못 보는 것. 로컬 모델은 재지 않는다. 맞는 낱말이 들었는지는 답이 맞는지의 어림이다. 문서 조각이 구절
-하나라 실제보다 짧다. 모델마다 질문 하나를 한 번씩만 돌린다.
+못 보는 것. 칸이 빠졌거나 `answer` 를 부르지 않고 글로 답한 회차는 모양을 어긴 것이 아니라 측정이
+아닌 것으로 빠진다. 그래서 모양을 지킨 수는 측정 아님이 없는 실행에서만 그대로 읽는다. 정한 것보다
+칸이 더 있는지는 보지 않는다. 로컬 모델은 재지 않는다. 맞는 낱말이 들었는지는 답이 맞는지의
+어림이다. 문서 조각이 구절 하나라 실제보다 짧다. 모델마다 질문 하나를 한 번씩만 돌린다.
 """
 
 from __future__ import annotations
@@ -85,6 +88,8 @@ from agent_os.sdk import (  # noqa: E402
 SHAPES = ("text", "tool", "json")
 AT_ONCE = 10
 NOT_FOUND = "등록된 문서에서 관련 내용을 찾지 못했으니"
+# 출처 한 줄에서 제목 뒤에 오는 것. 위치는 없을 수 있다(스킬 `cite-sources` 의 "답의 모양").
+AFTER_TITLE = re.compile(r"(?:, .+)? \(갱신일 [^)]*\)")
 
 SCHEMA = {
     "type": "object",
@@ -265,6 +270,17 @@ def shaped_caller(model: ChatModel, specs: Sequence[ToolSpec]) -> ModelCaller:
     return invoke
 
 
+def title_in(line: str, found: set[str]) -> str:
+    """글로 받은 출처 한 줄(번호를 뗀 것)의 제목. 검색 결과의 제목 뒤에 위치와 갱신일만 있을 때만 그
+    제목이다. 제목에 말을 덧붙였으면 줄을 그대로 돌려주어 틀린 제목으로 센다."""
+    named = [
+        title
+        for title in found
+        if line.startswith(title) and AFTER_TITLE.fullmatch(line, len(title))
+    ]
+    return max(named, key=len) if named else line
+
+
 def right_words(question: Question, output: str) -> bool:
     """맞는 답이면 들어 있어야 할 낱말이 들었는지. 두 가지를 물은 질문은 둘 다 본다."""
     if question.id == TWO_PARTS.id:
@@ -300,8 +316,7 @@ async def ask(question: Question, model: str, shape: str, root: Path, traces: Pa
     if shape == "text" and "\n출처" in output:
         for line in output.rpartition("\n출처")[2].splitlines():
             if matched := re.match(r"\s*\d+\.\s*(.+)", line):
-                named = [title for title in found if matched[1].startswith(title)]
-                watch.titles.append(max(named, key=len) if named else matched[1])
+                watch.titles.append(title_in(matched[1].rstrip(), found))
     return Outcome(
         question=question.id,
         model=model,

@@ -3,7 +3,7 @@
 사례는 `<제공사>.<길>` 이고 길은 `ainvoke` 와 `astream` 이다. 로그 레코드의 글에서 키, 질문의 글,
 답의 글을 찾는다. 답의 글은 조각 하나에만 있는 낱말로 찾는다.
 
-표지: DEBUG 레코드가 하나 이상 모였고 답 전체를 받았다.
+표지: 레벨이 DEBUG 인 레코드가 하나 이상 모였고 답 전체를 받았다.
 """
 
 from __future__ import annotations
@@ -35,9 +35,11 @@ class Records(logging.Handler):
     def __init__(self) -> None:
         super().__init__(logging.DEBUG)
         self.rows: list[tuple[str, str]] = []
+        self.levels: set[int] = set()
 
     def emit(self, record: logging.LogRecord) -> None:
         self.rows.append((record.name, record.getMessage()))
+        self.levels.add(record.levelno)
 
 
 async def measure(provider: str, route: str, rounds: Rounds) -> None:
@@ -75,7 +77,7 @@ async def measure(provider: str, route: str, rounds: Rounds) -> None:
         }
         support.show(label, records=len(handler.rows), found_in_loggers=found)
         current.mark(
-            measured=bool(handler.rows) and text == "ANSWERPIECE 둘 셋",
+            measured=logging.DEBUG in handler.levels and text == "ANSWERPIECE 둘 셋",
             result=f"{label}: "
             + ", ".join(f"{k}={'있음' if v else '없음'}" for k, v in found.items()),
         )
