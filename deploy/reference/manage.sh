@@ -261,6 +261,8 @@ CURRENT_KEY_CELL=""
 KEY_CELL=""
 MODEL_FILE_CHANGED=""
 MODEL_RESTART=""
+# 운영자가 골랐던 기본 모델을 model-server 로 바꿨을 때의 옛 값.
+MODEL_REPLACED=""
 REPLACED_CERTIFICATES=""
 # setup 을 치기 전에 Agent OS 의 .env 가 있었는가. 없었으면 서버가 떠 있을 수 없다.
 SERVER_MAY_RUN=""
@@ -860,9 +862,9 @@ read_current_model() {
 
 # 모델 파일을 두고, 받은 키와 기본 모델의 이름을 .env 에 적는다. 거부되면 파일을 두지 않고 끝난다.
 # .env 는 파일이 판정을 지난 뒤에 적는다. 먼저 적으면 거부된 뒤의 up 이 새 키를 옛 모델 서버에 보낸다.
-# 운영자가 다른 기본 모델을 골랐고 모델 서버를 바꾸지 않았으면 그 줄은 둔다.
+# 운영자가 다른 기본 모델을 골랐으면 모델 파일이 바뀌지 않는 한 그 줄을 두고, 바꾸면 옛 값을 알린다.
 write_model_file() {
-  local env=$HERE/agent-os/.env given=0 stored=0 result current example quoted changed=""
+  local env=$HERE/agent-os/.env given=0 stored=0 result current example quoted changed="" replaced=""
   local lines=() unsaved=""
   [[ -z $MODEL_KEY ]] || given=1
   if model_key_stored; then stored=1; fi
@@ -889,6 +891,7 @@ write_model_file() {
     if [[ -z $MODEL_FILE_CHANGED && -n $current && $current != "$example" ]]; then
       KEPT_SETTINGS+=("agent-os/.env 의 AGENT_OS_MODEL 값 ${current} 은 그대로 두었습니다(모델 서버를 쓰려면 ${MODEL_PLUGIN})")
     else
+      [[ $current == "$example" ]] || replaced=$current
       PAIRS+=(AGENT_OS_MODEL "$MODEL_PLUGIN")
       changed=1
     fi
@@ -898,6 +901,7 @@ write_model_file() {
       "agent-os/.env 를 고치지 못했습니다. 'ls -la \"${HERE}/agent-os\"' 로 .env 와 폴더의 주인과 권한을 고친 뒤" \
       "'$(retry_command)' 을 다시 치십시오."
   fi
+  MODEL_REPLACED=$replaced
   [[ -z $changed || -z $SERVER_MAY_RUN ]] || MODEL_RESTART=1
 }
 
@@ -1316,6 +1320,17 @@ print_followups() {
     printf '%s\n' \
       "" \
       "서버가 떠 있으면 'bash manage.sh up' 을 쳐 serve 와 worker 를 새 설정으로 다시 만드십시오."
+    # 모델 파일은 실행마다 읽고 키는 도는 프로세스의 환경에서 읽는다.
+    [[ -z $CURRENT_URL || $CURRENT_URL == "$MODEL_URL" ]] || printf '%s\n' \
+      "모델 서버의 새 주소는 'bash manage.sh up' 을 치기 전에도 다음 실행부터 씁니다. 그 사이의 실행은" \
+      "떠 있는 서버가 지금 가진 키로(키가 없으면 키 없이) 새 주소에 가니 바로 치십시오."
+  fi
+  if [[ -n $MODEL_REPLACED ]]; then
+    printf '%s\n' \
+      "" \
+      "모델 파일을 바꿔 agent-os/.env 의 AGENT_OS_MODEL 값을 ${MODEL_REPLACED} 에서 ${MODEL_PLUGIN} 로 바꿨습니다." \
+      "그 모델을 계속 쓰려면 그 줄을 되돌리고 'bash manage.sh up' 을 치십시오."
+    MODEL_REPLACED=""
   fi
   if ((${#SITE_NOTES[@]} > 0)); then
     printf '\n'

@@ -2543,6 +2543,20 @@ def test_다시_치며_키를_새로_주면_env_를_바꾸고_serve_를_다시_�
     assert _env_value(fresh.agent_os_env, KEY_ENV) == [_quoted("sk-new-22")]
     assert _model_state(fresh) == before
     assert "bash manage.sh up' 을 쳐 serve 와 worker" in done.out
+    assert "치기 전에도" not in done.out
+    assert "sk-new-22" not in _everything_but_files(done)
+
+
+def test_주소와_키를_함께_바꾸면_up_전에도_새_주소를_쓴다고_알린다(fresh: Bundle) -> None:
+    """도는 serve 와 worker 에는 옛 키가 남아 있어, `up` 전의 실행은 옛 키로 새 주소에 간다."""
+    _set_up_with_key(fresh, "sk-old-11")
+
+    done = fresh.run(
+        "setup", "--model-url", "https://other.example/v1", MODEL_SERVER_API_KEY="sk-new-22"
+    )
+
+    assert done.code == 0, done.out + done.err
+    assert "'bash manage.sh up' 을 치기 전에도" in done.out
     assert "sk-new-22" not in _everything_but_files(done)
 
 
@@ -2658,6 +2672,7 @@ def test_운영자가_바꾼_기본_모델은_모델_서버를_고치지_않는_
 
     assert changed.code == 0, changed.out + changed.err
     assert _env_value(fresh.agent_os_env, "AGENT_OS_MODEL") == ["model-server"]
+    assert "AGENT_OS_MODEL 값을 claude-opus-5-6 에서 model-server 로 바꿨습니다" in changed.out
     assert "serve 와 worker" in changed.out
     assert "다음 실행부터" not in changed.out
 
