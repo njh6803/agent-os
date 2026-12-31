@@ -102,7 +102,7 @@ expect_output = ["{'no_answer': 0} != {'no_answer': 1}"]
 
 [[mutation.edit]]
 file = "src/agent_os/evaluation/summary.py"
-old = '''no_answer=sum(not one.answered for one in results),'''
+old = '''no_answer=unanswered_count(results),'''
 new = '''no_answer=0,'''
 
 [[mutation]]

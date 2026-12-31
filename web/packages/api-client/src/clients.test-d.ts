@@ -152,6 +152,8 @@ expectTypeOf<keyof OperatorPaths>().toEqualTypeOf<
   | "/health"
   | "/conversations"
   | "/evaluation-agents/{name}"
+  | "/evaluation-comparison"
+  | "/evaluation-comparison/report"
   | "/evaluation-sets"
   | "/evaluation-sets/check"
   | "/evaluation-sets/{set_id}"

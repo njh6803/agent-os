@@ -14,8 +14,9 @@ import re
 import string
 from collections.abc import Sequence
 
+from pydantic import BaseModel
+
 from agent_os.evaluation.content import replace_unstorable
-from agent_os.evaluation.report import ReportDocument
 from agent_os.evaluation.report_layout import (
     AnswerText,
     Block,
@@ -24,8 +25,6 @@ from agent_os.evaluation.report_layout import (
     Inline,
     Paragraph,
     Table,
-    layout,
-    title,
 )
 
 _NEWLINES = re.compile(r"\r\n|\r|\n")
@@ -43,21 +42,20 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; border: 1px solid #999; pa
 """
 
 
-def render_json(document: ReportDocument) -> str:
+def render_json(document: BaseModel) -> str:
     text = json.dumps(document.model_dump(mode="json"), ensure_ascii=False, indent=2)
     return replace_unstorable(text)
 
 
-def render_html(document: ReportDocument) -> str:
-    heading = _html_inline(title(document))
+def render_html(title: Inline, blocks: Sequence[Block]) -> str:
+    heading = _html_inline(title)
     # `<title>`은 태그를 읽지 않아 `<br>`이 글자로 보이므로 세트 이름의 줄바꿈을 빈칸으로 바꾼다
     tab = html.escape(
         " ".join(
-            _NEWLINES.sub(" ", part.text) if isinstance(part, Foreign) else part
-            for part in title(document)
+            _NEWLINES.sub(" ", part.text) if isinstance(part, Foreign) else part for part in title
         )
     )
-    body = "\n".join(_html_block(block) for block in layout(document))
+    body = "\n".join(_html_block(block) for block in blocks)
     return replace_unstorable(
         "<!doctype html>\n"
         '<html lang="ko">\n<head>\n<meta charset="utf-8">\n'
@@ -68,10 +66,10 @@ def render_html(document: ReportDocument) -> str:
     )
 
 
-def render_markdown(document: ReportDocument) -> str:
-    blocks = [f"# {_md_inline(title(document))}"]
-    blocks += [_md_block(block) for block in layout(document)]
-    return replace_unstorable("\n\n".join(blocks) + "\n")
+def render_markdown(title: Inline, blocks: Sequence[Block]) -> str:
+    written = [f"# {_md_inline(title)}"]
+    written += [_md_block(block) for block in blocks]
+    return replace_unstorable("\n\n".join(written) + "\n")
 
 
 def _html_inline(content: Inline) -> str:
