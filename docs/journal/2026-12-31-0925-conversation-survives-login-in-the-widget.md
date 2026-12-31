@@ -1,0 +1,43 @@
+# 2026-12-31 (09:25) 로그인해도 위젯의 앞 대화와 적던 글이 남는다 (step-up-login 05)
+
+브랜치 `feature/05-conversation-survives-login-in-the-widget`(기준 `origin/dev` `9e51da4`), 클라우드 세션이라 새 클론에서 시작했고 워크트리는 만들지 않았다. 파일 이름의 시각은 한국 시각이다. next-session 지시문이 연 새 세션이다.
+
+## 사용자 프롬프트
+
+> .claude/skills/implement/SKILL.md 를 읽어 그대로 따른다. 이 세션을 연 저장소는 `/home/user/agent-os`이고 작업 폴더가 그곳이 아니면 따르지 말고 알린다. 스킬의 인자는 이 줄의 '인자:' 뒤부터 메시지 끝까지다. 인자: .scratch/step-up-login/issues/05-conversation-survives-login-in-the-widget.md
+>
+> 다음 작업: .scratch/step-up-login/issues/05-conversation-survives-login-in-the-widget.md. 로그인해도 위젯의 앞 대화와 적던 글이 남는다
+> 다음 단계: 구현
+> 어디서: 새 세션
+> 시작 프롬프트: /implement .scratch/step-up-login/issues/05-conversation-survives-login-in-the-widget.md
+> 브랜치: feature/05-conversation-survives-login-in-the-widget
+> 모델: Sonnet 5.6 / high
+> 읽을 것: docs/journal/2026-12-30-1739-signed-in-person-continues-the-conversation.md의 "다음"
+> 이어받을 상태: dev를 main에 올리는 출시 PR은 열지 않았다. portal-login 09를 병합한 세션에서 사용자가 "이번에는 병합까지만"을 골랐다. 이 세션은 출시를 하지 않는다
+> 확인할 선행 조건: 없음
+> 이번 요청 범위: PR과 병합까지
+
+## 한 일
+
+- 토큰 판정(`widget-ui`의 `lib/owner.ts`)에 명세 표의 셋째 줄(넘겨받기)을 더하고, 같은 저장소의 다른 에이전트의 대화에도 같은 표를 댄다(`tendOthers`).
+- 넘겨받을 때 익명 주체의 실행에 매인 교환을 닫는 규칙(`lib/conversation.ts`의 `takenOver`)과 끊긴 답의 알림(`cut`)을 더했다.
+- 위젯 앱의 `useConversation`과 `drivers`가 그때 하던 일(답 받기, 승인 대기, 결정 보내기, 다시 잇기, 질문 보내기, 되살리기, 거절 뒤)마다 넘겨받게 했다. 넘겨받기 전에는 저장한 대화를 다시 읽는다.
+- 결정과 따라가기와 다시 잇기에 다섯 번 되풀이하던 비우기 모양을 `abandoned` 하나로 모았다(PR #829의 claude-review 지적).
+- `EMBED.md`, 옛 동작을 적은 주석, `FailureAlert`의 스토리와 사진 셋을 고쳤다.
+- 토큰이 오기 전에 저장 효과가 다른 페이지가 바꾼 저장을 덮는 것을 시험이 잡았다. 토큰을 기다리는 질문이 있고 저장이 바뀌었으면 저장하지 않게 했다.
+
+## 검사
+
+- 시험을 먼저 쓰고 빨강(21개)을 본 뒤 구현했다. 구현 뒤 위젯 페이지 시험 542개가 통과했다.
+- 변이 21개(셀프 리뷰 뒤 하나를 더했다)가 모두 빨갛고 표지가 맞았다(`.scratch/step-up-login/probes/widget_takeover_mutations.toml`). 원문이 옮겨 간 기존 표 셋은 원문만 맞추고 바뀐 변이만 다시 돌렸다(모두 기대대로). `--check`가 알린 그 밖의 0번 원문은 이 브랜치 앞부터의 것이라 두었다.
+- 위젯 e2e 58 passed, 위젯 테스트 페이지 e2e 81 passed, 위젯 관리 화면 e2e 13 passed, `pnpm -C web visual:widget:update` 118 passed이고 새 정답 사진 3장 말고 바뀐 사진이 없었다(`git status --porcelain web/apps/widget/visual`).
+- `-m llm_widget`: 2 passed. `LLM 토큰 합계 24,103(입력 23,738, 출력 365). 트레이스 3개, 모델 호출 6건.`
+- 로컬 모델 시험(`-m llm_local`)은 돌리지 않는다. 바꾼 것이 `web/`과 `.scratch/`와 `docs/`뿐이라 병합 조건의 범위에 들지 않는다.
+
+## 셀프 리뷰(`/code-review`)
+
+범위는 base `9e51da4`, 커밋 0개, 작업 트리 전체(스테이지 포함)다. 두 축 모두 Critical·Major는 없었다. 표준 축(sonnet·high)은 Minor 6건과 Nit 5건 안팎을, 명세 축(본 세션 모델)은 Minor 2건과 Nit 4건을 냈다.
+
+- 고쳤다: 다른 위젯이 넘겨받은 저장을 옛 화면이 덮던 것(시험과 변이 21번을 더했다). 불리언 칸과 인자를 문자열 유니온(`Wire`, `login`)과 메서드 둘(`requestSent`, `requestRefused`)로 바꿨다. `abandoned`와 `takeOverForQuestion`의 명령·질의 섞임. `EMBED.md`의 고지 확인 문장과 상한 문장, `follow`와 저장 효과와 `receive`의 주석. 프로브 README의 줄. 넘겨받은 저장 대화를 짓는 모양 셋의 반복(`takenOverSaved`).
+- 두었다: 저장이 바뀌었고 남길 사람의 저장일 때도 끝나지 않은 교환을 끊은 답으로 닫는 것(두 축). 뒤로 가기로 되살아난 페이지가 신호보다 먼저 질문을 보내야 생기고, 새 질문 앞에 도는 교환을 남기면 진행 표시가 멈추지 않는다. 그 실행이 처리됐을 수 있어 "끊겼다"가 안전하다고 판단했고 `savedElsewhere`의 주석에 적었다. 되살리기의 넘겨받기가 토큰을 기다리기 전에 읽은 저장을 쓰는 것(Nit): 그 사이에 바꿀 수 있는 것은 같은 페이지의 다른 위젯뿐이고 그 결과가 같다(코드를 읽었다). `useConversation`에 저장 감시가 쌓인 것(Nit)은 이 티켓에서 쪼개지 않았다.
+- 고친 뒤 다시 돌렸다(모두 종료 코드 0): web lint, typecheck, 위젯 페이지·위젯 스토리·위젯 관리 화면 페이지 시험(1075 passed), 위젯 e2e 58, 위젯 테스트 페이지 e2e 81, 위젯 관리 화면 e2e 13, `visual:widget` 118, `-m llm_widget` 2 passed(`LLM 토큰 합계 24,044(입력 23,710, 출력 334)`).

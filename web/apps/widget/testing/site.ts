@@ -166,6 +166,8 @@ export interface TimedSite {
   verified: boolean;
   /** 참이면 답에 `signedIn: true` 를 싣는다. */
   signedIn: boolean;
+  /** 있으면 토큰에 로그인하기 전의 익명 주체(`anonymous_sub`)로 싣는다. */
+  anonymousSub: string | null;
 }
 
 /** 토큰 요청마다 새로 발급한 토큰으로 답한다. 물음마다 서명 자리가 달라 어느 토큰이 쓰였는지 가를 수 있다. */
@@ -176,16 +178,34 @@ export function serveTimedTokens(lifetime = 120): TimedSite {
     subject: SUBJECT,
     verified: false,
     signedIn: false,
+    anonymousSub: null,
   };
   onTokenRequest(({ id }) => {
     site.ids.push(id);
     const name = `t${String(site.issued.length + 1)}`;
-    const claims = site.verified ? { login_verified: true } : {};
+    const claims = {
+      ...(site.verified ? { login_verified: true } : {}),
+      ...(site.anonymousSub === null ? {} : { anonymous_sub: site.anonymousSub }),
+    };
     const token = timedToken(name, lifetime, site.subject, claims);
     site.issued.push(token);
     post({ type: "agent-os/token", id, token, ...(site.signedIn ? { signedIn: true } : {}) });
   });
   return site;
+}
+
+/** 로그인한 뒤의 주체. `logIn` 의 처음 값이다. */
+export const MEMBER = "member-1";
+
+/**
+ * 로그인하면 주체가 바뀌는 사이트에서, 이 브라우저의 익명 주체(`SUBJECT`)가 `member` 로 로그인한 뒤의 토큰을 내게 한다.
+ * 사이트는 로그인 확인 표시와 익명 주체를 함께 적는다(step-up-login 명세 "위젯의 대화 넘겨받기와 열린 스트림 닫기").
+ */
+export function logIn(site: TimedSite, member = MEMBER): void {
+  site.subject = member;
+  site.verified = true;
+  site.signedIn = true;
+  site.anonymousSub = SUBJECT;
 }
 
 export interface TokenRequest {

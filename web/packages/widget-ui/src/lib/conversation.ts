@@ -187,6 +187,10 @@ export type Action =
   | { readonly type: "lost" }
   /** 저장에서 되돌린 대화로 바꾼다(lib/storage 의 `conversationOf`). */
   | { readonly type: "restored"; readonly conversation: Conversation }
+  /** 로그인한 사람의 대화로 넘겨받는다(`takenOver`). */
+  | { readonly type: "taken-over"; readonly wire: Wire }
+  /** 저장한 대화로 다시 그리되 아직 보내지 않은 질문의 교환은 남긴다. 다른 페이지가 저장을 바꾼 때다. */
+  | { readonly type: "reloaded"; readonly conversation: Conversation }
   /** 새 대화. */
   | { readonly type: "reset" };
 
@@ -242,6 +246,10 @@ export function reduce(state: Conversation, action: Action): Conversation {
       return INITIAL;
     case "restored":
       return action.conversation;
+    case "taken-over":
+      return takenOver(state, action.wire);
+    case "reloaded":
+      return reloaded(state, action.conversation);
     case "vanished":
       return { ...INITIAL, nextId: state.nextId, restarted: true };
     case "lost":
@@ -318,6 +326,79 @@ export function reduce(state: Conversation, action: Action): Conversation {
       return next === state ? state : { ...next, reattach: null };
     }
   }
+}
+
+function reloaded(state: Conversation, conversation: Conversation): Conversation {
+  const pending = state.exchanges.at(-1);
+  if (pending?.outcome !== null) {
+    return conversation;
+  }
+  return {
+    ...conversation,
+    exchanges: [...conversation.exchanges, { ...pending, id: conversation.nextId }],
+    nextId: conversation.nextId + 1,
+  };
+}
+
+/** 넘겨받는 순간에 서버에 보낸 요청(질문, 결정, 구독)이 있는가. */
+export type Wire = "sent" | "unsent";
+
+/**
+ * 대화를 넘겨받을 때 익명 주체의 실행에 매인 교환을 닫는다(step-up-login 명세 "위젯의 대화 넘겨받기와 열린 스트림 닫기"의
+ * "그때 하던 일"). 서버의 실행은 익명 주체의 것이라 로그인한 사람은 그 답을 받을 수도 결정할 수도 없어, 다시 붙을 실행도
+ * 비운다. `wire` 는 지금 서버에 보낸 요청이 있는지다.
+ *
+ * - 도는 교환은 실행이 섰거나 질문을 보냈으면 끊은 답(`cut`)으로 닫는다. 아직 보내지 않은 질문은 그대로 두어 새 토큰으로
+ *   보낸다.
+ * - 승인을 기다리는 교환은 결정을 보냈거나 부른 도구가 있으면 `cut` 이고, 아니면 표시 없는 끝내지 못함이다. 승인 묻기는 더
+ *   받을 수 없게 된다.
+ * - 다시 붙으려던 교환(다시 붙을 실행이 `lost` 나 `unauthorized` 로 남은 것)도 `cut` 이다.
+ */
+export function takenOver(state: Conversation, wire: Wire): Conversation {
+  const exchanges = state.exchanges.map((exchange) =>
+    closedForTakeover(exchange, { wire, reattach: state.reattach }),
+  );
+  return { ...state, exchanges, reattach: null };
+}
+
+function closedForTakeover(
+  exchange: Exchange,
+  { wire, reattach }: { readonly wire: Wire; readonly reattach: string | null },
+): Exchange {
+  const { outcome, runId } = exchange;
+  if (outcome === null) {
+    return runId === null && wire === "unsent" ? exchange : cutShort(exchange);
+  }
+  if (outcome.kind === "paused") {
+    return closedPause(exchange, wire);
+  }
+  const reattaching = outcome.kind === "lost" || outcome.kind === "unauthorized";
+  return reattaching && runId !== null && runId === reattach ? cutShort(exchange) : exchange;
+}
+
+function cutShort(exchange: Exchange): Exchange {
+  return {
+    ...exchange,
+    calling: [],
+    outcome: { kind: "unfinished", runId: exchange.runId },
+    login: "cut",
+  };
+}
+
+function closedPause(exchange: Exchange, wire: Wire): Exchange {
+  const approval = exchange.approvals.at(-1);
+  if (approval?.state.kind !== "waiting") {
+    return exchange;
+  }
+  const mayHaveRun =
+    (approval.state.sending !== null && wire === "sent") || exchange.tools.length > 0;
+  const closed: Exchange = {
+    ...exchange,
+    calling: [],
+    approvals: [...exchange.approvals.slice(0, -1), { ...approval, state: { kind: "expired" } }],
+    outcome: { kind: "unfinished", runId: exchange.runId },
+  };
+  return mayHaveRun ? { ...closed, login: "cut" } : closed;
 }
 
 /**
