@@ -61,6 +61,8 @@ const meta = {
     decisionBlocked: false,
     reconnecting: false,
     onDecide: fn(),
+    loginNotice: null,
+    onNoticeFocusLost: fn(),
   },
   decorators: [
     (Story, { parameters }) => (
@@ -232,6 +234,8 @@ function Growing({ start }: { readonly start: number }) {
         decisionBlocked={false}
         onDecide={() => {}}
         reconnecting={false}
+        loginNotice={null}
+        onNoticeFocusLost={() => {}}
       />
     </div>
   );
@@ -273,3 +277,24 @@ export const Scroll: Story = {
     await expect(scroller.scrollTop).toBe(0);
   },
 };
+
+/** 로그인한 뒤 다시 보낸 질문은 요청 상자 아래에 흐린 한 줄이 선다(step-up-login 티켓 07, 화면 디자인 mk-02). */
+const RESENT: Story = {
+  args: {
+    exchanges: [
+      exchange(0, "내 적립금 얼마 남았어요?", {
+        login: "resent",
+        outcome: { kind: "finished", output: "적립금은 3,200원이 남아 있습니다." },
+      }),
+    ],
+  },
+  play: async ({ canvasElement }) => {
+    const line = within(canvasElement).getByText("로그인한 뒤 질문을 다시 보냈습니다");
+    await expect(line).toBeVisible();
+    await expect(line.parentElement?.querySelector("svg.lucide-check")).not.toBeNull();
+  },
+};
+
+export const Resent: Story = RESENT;
+
+export const ResentDark: Story = { ...RESENT, globals: { mode: "dark" } };

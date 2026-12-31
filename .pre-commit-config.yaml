@@ -42,6 +42,16 @@ repos:
         pass_filenames: false
         always_run: true
         verbose: true
+      # 운영자의 서버에서 도는 셸 스크립트의 흔한 실수(따옴표 빠짐, 빈 변수)를 잡는다(ADR 0072 이력 2026-12-28).
+      # 실행 파일은 개발 의존성 shellcheck-py 가 .venv 에 둔다. CI 에서는 pytest 의 저장소 상태 시험
+      # (tests/tools/test_shellcheck_gate.py)이 deploy/ 전체에 돈다.
+      - id: shellcheck
+        name: shellcheck (deploy/ 의 셸 스크립트, ADR 0072)
+        entry: uv run shellcheck
+        language: system
+        files: ^deploy/
+        types: [shell]
+        require_serial: true
       # 아래 두 검사는 받은 파일을 한 프로세스로(require_serial). 기본은 CPU 수만큼 나눠 uv 를 띄워 두세 배 느리다.
       - id: check-md-tables
         name: markdown tables (GFM 에서 표가 깨지는 자리 — 칸 수, 표 아래 빈 줄, 표가 못 된 머리 행 — 대기열 44)

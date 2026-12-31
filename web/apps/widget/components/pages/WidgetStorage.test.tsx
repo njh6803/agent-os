@@ -7,10 +7,11 @@
 // 고친 값을 다시 넣는 사례다. 용량은 sessionStorage 의 쓰기를 글자 수로 막는 흉내(`limitStorage`)로 만든다.
 
 import { act, screen, waitFor, within } from "@testing-library/react";
-import type { UserEvent } from "@testing-library/user-event";
+import userEvent, { type UserEvent } from "@testing-library/user-event";
+import { http, HttpResponse } from "msw";
 import { expect, test, vi } from "vitest";
-import { gate, items, rejection, stream, frame } from "../../testing/network";
-import { showDocument } from "../../testing/signals";
+import { frame, gate, items, network, rejection, stream } from "../../testing/network";
+import { focusWindow, showDocument } from "../../testing/signals";
 import {
   answerTokens,
   ISSUER,
@@ -23,6 +24,7 @@ import {
   serveTokens,
   siteToken,
   SUBJECT,
+  timedToken,
 } from "../../testing/site";
 import {
   advance,
@@ -30,9 +32,16 @@ import {
   FINISHED,
   findOutput,
   inTurn,
+  LOGIN_URL,
   onContinue,
   onDecide,
   onStart,
+  opened,
+  openSiteWidget,
+  shownRequests,
+  readAloud,
+  serveSettings,
+  SITE_QUERY,
   onSubscribe,
   openWidget,
   reload,
@@ -936,4 +945,431 @@ test("저장이 바뀐 뒤 보낸 질문은 시작 전에 로그인해도 끊긴
   await screen.findByText(CUT_ANSWER);
   expect(screen.getByText("둘째")).toBeTruthy();
   expect(screen.queryByText("첫째")).toBeNull();
+});
+
+// --- 걸린 질문과 저장(step-up-login 티켓 07) ---
+
+const PENDING_NOTICE = "로그인이 필요한 질문 안내";
+const PENDING_TITLE = "이 질문에 답하려면 로그인이 필요합니다";
+const RESENT_LINE = "로그인한 뒤 질문을 다시 보냈습니다";
+
+function loginRequiredRun(runId: string): () => Response {
+  return () =>
+    items(
+      { type: "started", run_id: runId },
+      { type: "failed", message: "고정 문구", run_id: runId, cause: "login_required" },
+    );
+}
+
+async function pause(): Promise<void> {
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 80));
+  });
+}
+
+/** 저장한 대화. 걸린 교환 하나이거나, `overrides` 가 바꾼 것이다. */
+function saved(overrides: Record<string, unknown> = {}): string {
+  return JSON.stringify({
+    version: 2,
+    bundle: { iss: ISSUER, sub: SUBJECT },
+    verified: false,
+    exchanges: [pendingExchange("waiting")],
+    continueFrom: null,
+    reattach: null,
+    ...overrides,
+  });
+}
+
+function pendingExchange(login: string): Record<string, unknown> {
+  return {
+    request: "적립금은?",
+    runId: "run_7",
+    tools: [],
+    approvals: [],
+    outcome: { kind: "failed", cause: "login_required", runId: "run_7" },
+    login,
+  };
+}
+
+function finishedExchange(request: string, runId: string, output: string): Record<string, unknown> {
+  return {
+    request,
+    runId,
+    tools: [],
+    approvals: [],
+    outcome: { kind: "finished", output },
+  };
+}
+
+/** 로그인하지 않은 사람의 질문이 걸린 화면. */
+async function waitingQuestion(replies: readonly (() => Response)[]) {
+  const site = serveTimedTokens();
+  const starts = onStart(inTurn(...replies));
+  const user = await openSiteWidget();
+  await ask(user, "적립금은?");
+  await screen.findByRole("group", { name: PENDING_NOTICE });
+  await untilSaved((value) => {
+    expect(value).toContain('"login":"waiting"');
+  });
+  return { site, starts, user };
+}
+
+test("안내가 떠 있는 채로 새로 고쳐도 안내와 단추가 있고 읽지 않으며, 그 뒤에 로그인하면 질문이 간다", async () => {
+  const { site, starts } = await waitingQuestion([
+    loginRequiredRun("run_7"),
+    finished("run_8", "답"),
+  ]);
+
+  reload(SITE_QUERY);
+
+  const card = await screen.findByRole("group", { name: PENDING_NOTICE });
+  await opened();
+  expect(within(card).getByRole("button", { name: "로그인하고 답 받기" })).toBeTruthy();
+  expect(readAloud()).toEqual([]);
+
+  logIn(site);
+  showDocument();
+
+  await findOutput("답");
+  expect(starts).toHaveLength(2);
+  expect(shownRequests()).toEqual(["적립금은?"]);
+});
+
+test("새로 고치기 전에 이미 로그인했으면 되살리면서 걸린 질문을 다시 보낸다", async () => {
+  sessionStorage.setItem(STORAGE_KEY, saved());
+  const site = serveTimedTokens();
+  logIn(site);
+  const starts = onStart(finished("run_8", "답"));
+
+  await openSiteWidget();
+
+  await findOutput("답");
+  expect(starts.map((request) => request.body)).toEqual([
+    { agent: "order-helper", request: "적립금은?" },
+  ]);
+  expect(shownRequests()).toEqual(["적립금은?"]);
+  expect(screen.getByText(RESENT_LINE, { selector: "li span" })).toBeTruthy();
+});
+
+test("다시 보낸 실행에 새로 고쳐 다시 붙어도 흐린 한 줄이 남고 읽지 않는다", async () => {
+  const hold = gate();
+  const { site } = await waitingQuestion([
+    loginRequiredRun("run_7"),
+    () => stream([frame(0, { type: "started", run_id: "run_8" }), hold.wait]),
+  ]);
+  logIn(site);
+  showDocument();
+  await untilSaved((value) => {
+    expect(value).toContain('"reattach":"run_8"');
+    expect(value).toContain('"login":"resent"');
+  });
+  onSubscribe(() =>
+    items({ type: "started", run_id: "run_8" }, { type: "finished", output: "답" }),
+  );
+
+  reload(SITE_QUERY);
+
+  await findOutput("답");
+  expect(screen.getByText(RESENT_LINE, { selector: "li span" })).toBeTruthy();
+  expect(readAloud()).not.toContain(RESENT_LINE);
+});
+
+test("다시 보낸 실행이 시작됐다는 항목이 오기 전에 새로 고치면 그 질문은 저장에 없다", async () => {
+  const never = gate();
+  const { site, starts } = await waitingQuestion([
+    loginRequiredRun("run_7"),
+    () => stream([never.wait]),
+  ]);
+  logIn(site);
+  showDocument();
+  await waitFor(() => {
+    expect(starts).toHaveLength(2);
+  });
+
+  expect(sessionStorage.getItem(STORAGE_KEY) ?? "").not.toContain("적립금은?");
+});
+
+for (const { name, other } of [
+  {
+    name: "다른 페이지가 이미 다시 보낸",
+    other: () =>
+      saved({
+        verified: true,
+        exchanges: [finishedExchange("적립금은?", "run_9", "다른 페이지의 답")],
+        continueFrom: "run_9",
+      }),
+  },
+  {
+    name: "다른 페이지가 더 이어 간",
+    other: () =>
+      saved({
+        verified: true,
+        exchanges: [
+          finishedExchange("적립금은?", "run_9", "다른 페이지의 답"),
+          finishedExchange("배송은?", "run_10", "배송 답"),
+        ],
+        continueFrom: "run_10",
+      }),
+  },
+]) {
+  test(`${name} 질문은 돌아와도 보내지 않고 저장한 대화로 다시 그리며 덮지 않는다`, async () => {
+    const { site, starts } = await waitingQuestion([loginRequiredRun("run_7")]);
+    const text = other();
+    sessionStorage.setItem(STORAGE_KEY, text);
+
+    site.verified = true;
+    site.signedIn = true;
+    showDocument();
+
+    await findOutput("다른 페이지의 답");
+    await pause();
+    expect(starts).toHaveLength(1);
+    expect(screen.queryByRole("group", { name: PENDING_NOTICE })).toBeNull();
+    expect(sessionStorage.getItem(STORAGE_KEY)).toBe(text);
+  });
+}
+
+test("다른 페이지가 지운 질문은 돌아와도 보내지 않는다", async () => {
+  const { site, starts } = await waitingQuestion([loginRequiredRun("run_7")]);
+  sessionStorage.removeItem(STORAGE_KEY);
+
+  site.verified = true;
+  site.signedIn = true;
+  showDocument();
+
+  await waitFor(() => {
+    expect(screen.queryByText("적립금은?")).toBeNull();
+  });
+  await pause();
+  expect(starts).toHaveLength(1);
+  expect(sessionStorage.getItem(STORAGE_KEY)).toBeNull();
+});
+
+test("로그인이 거절돼 되살리지 못한 대화도 다음에 받은 토큰으로 되살리고 걸린 질문을 보낸다", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => undefined);
+  sessionStorage.setItem(STORAGE_KEY, saved());
+  onTokenRequest(({ id }) => {
+    post({ type: "agent-os/token", id, status: "denied", message: "거절", anonymous: false });
+  });
+  const starts = onStart(finished("run_8", "답"));
+  serveSettings();
+  openWidget(SITE_QUERY);
+  await screen.findByText("거절");
+
+  removeTokenListeners();
+  const site = serveTimedTokens();
+  logIn(site);
+  showDocument();
+
+  await pause();
+  await findOutput("답");
+  expect(starts).toHaveLength(1);
+  expect(shownRequests()).toEqual(["적립금은?"]);
+});
+
+for (const { name, verified } of [
+  { name: "로그인하기 전이면", verified: false },
+  { name: "이미 로그인했어도", verified: true },
+]) {
+  test(`질문의 글이 저장에 없는 실행이 로그인 요구로 끝나면 ${name} 제목만 그리고 다시 보내지 않는다`, async () => {
+    sessionStorage.setItem(
+      STORAGE_KEY,
+      saved({ verified: false, exchanges: [], reattach: "run_7" }),
+    );
+    const site = serveTimedTokens();
+    site.verified = verified;
+    site.signedIn = verified;
+    onSubscribe(loginRequiredRun("run_7"));
+    const starts = onStart(finished("run_8", "답"));
+
+    await openSiteWidget();
+
+    const card = await screen.findByRole("group", { name: PENDING_NOTICE });
+    expect(card.textContent).toBe(PENDING_TITLE);
+    logIn(site);
+    showDocument();
+    await pause();
+    expect(starts).toHaveLength(0);
+  });
+}
+
+test("새로 고쳤더니 로그인 주소가 없어졌으면 답할 수 없는 질문 안내이고 다시 보내지 않는다", async () => {
+  sessionStorage.setItem(STORAGE_KEY, saved());
+  const site = serveTimedTokens();
+  logIn(site);
+  const starts = onStart(finished("run_8", "답"));
+
+  await openSiteWidget({ login_url: null });
+
+  await screen.findByRole("group", { name: "답할 수 없는 질문 안내" });
+  await pause();
+  expect(starts).toHaveLength(0);
+});
+
+test("새로 고친 뒤 넘겨받지 못하는 사람이면 걸린 질문만 새 대화로 다시 보낸다", async () => {
+  sessionStorage.setItem(
+    STORAGE_KEY,
+    saved({
+      exchanges: [finishedExchange("첫째", "run_1", "첫 답"), pendingExchange("waiting")],
+      continueFrom: "run_1",
+    }),
+  );
+  const site = serveTimedTokens();
+  logIn(site);
+  site.anonymousSub = null;
+  const starts = onStart(finished("run_8", "답"));
+
+  await openSiteWidget();
+
+  await findOutput("답");
+  expect(starts.map((request) => request.body)).toEqual([
+    { agent: "order-helper", request: "적립금은?" },
+  ]);
+  expect(shownRequests()).toEqual(["적립금은?"]);
+  expect(screen.getByText(RESENT_LINE, { selector: "li span" })).toBeTruthy();
+});
+
+test("위젯 설정을 받는 사이트에서 새로 고친 뒤 토큰을 받지 못해도 저장을 지우지 않는다", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => undefined);
+  const text = saved();
+  sessionStorage.setItem(STORAGE_KEY, text);
+  onTokenRequest(({ id }) => {
+    post({ type: "agent-os/token", id, status: "expired" });
+  });
+  serveSettings();
+
+  openWidget(SITE_QUERY);
+
+  await screen.findByRole("group", { name: "로그인 시간 만료" });
+  await pause();
+  expect(sessionStorage.getItem(STORAGE_KEY)).toBe(text);
+});
+
+for (const { name, answer } of [
+  { name: "로그인 시간 만료", answer: { status: "expired" } },
+  { name: "고지 확인 요구", answer: { status: "notice-required" } },
+]) {
+  test(`${name}로 되살리지 못한 대화의 걸린 질문은 넘겨받지 못하는 사람이 로그인해도 새 대화로 간다`, async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    sessionStorage.setItem(STORAGE_KEY, saved());
+    const asked: string[] = [];
+    onTokenRequest(({ id }) => {
+      asked.push(id);
+      post({ type: "agent-os/token", id, ...answer });
+    });
+    const starts = onStart(finished("run_8", "답"));
+    serveSettings({ notice_full: "고지 전문" });
+    openWidget(SITE_QUERY);
+    await waitFor(() => {
+      expect(asked.length).toBeGreaterThan(0);
+    });
+    await pause();
+
+    removeTokenListeners();
+    const site = serveTimedTokens();
+    logIn(site);
+    site.anonymousSub = null;
+    showDocument();
+
+    await findOutput("답");
+    expect(starts).toHaveLength(1);
+    expect(shownRequests()).toEqual(["적립금은?"]);
+  });
+}
+
+test("새로 고친 뒤 토큰을 기다리는 사이에 다른 페이지가 저장을 바꿨으면 새 대화로도 보내지 않는다", async () => {
+  sessionStorage.setItem(STORAGE_KEY, saved());
+  const waiting: string[] = [];
+  onTokenRequest(({ id }) => {
+    waiting.push(id);
+  });
+  const starts = onStart(finished("run_8", "답"));
+  serveSettings();
+  openWidget(SITE_QUERY);
+  await waitFor(() => {
+    expect(waiting.length).toBeGreaterThan(0);
+  });
+  sessionStorage.setItem(
+    STORAGE_KEY,
+    saved({
+      verified: true,
+      bundle: { iss: ISSUER, sub: MEMBER },
+      exchanges: [finishedExchange("적립금은?", "run_9", "다른 페이지의 답")],
+      continueFrom: "run_9",
+    }),
+  );
+
+  const token = timedToken("m", 120, MEMBER, { login_verified: true });
+  post({ type: "agent-os/token", id: waiting[0], token, signedIn: true });
+
+  await findOutput("다른 페이지의 답");
+  await pause();
+  expect(starts).toHaveLength(0);
+});
+
+test("다른 페이지가 저장을 지운 뒤 신호가 잇따라 와도 걸린 질문을 새 대화로 보내지 않는다", async () => {
+  const { site, starts } = await waitingQuestion([loginRequiredRun("run_7")]);
+  sessionStorage.removeItem(STORAGE_KEY);
+
+  logIn(site);
+  site.anonymousSub = null;
+  showDocument();
+  focusWindow();
+
+  await waitFor(() => {
+    expect(screen.queryByText("적립금은?")).toBeNull();
+  });
+  await pause();
+  expect(starts).toHaveLength(1);
+});
+
+test("다시 보낸 질문의 토큰이 거절돼 새로 받았더니 다른 사람이면 그 사람의 이름으로 보내지 않고 비운다", async () => {
+  const { site, starts } = await waitingQuestion([
+    loginRequiredRun("run_7"),
+    () => {
+      logIn(site, "member-2");
+      site.anonymousSub = null;
+      return rejection(401);
+    },
+    finished("run_8", "답"),
+  ]);
+  await userEvent.setup().type(requestBox(), "적던 글");
+
+  logIn(site);
+  showDocument();
+
+  await waitFor(() => {
+    expect(screen.queryByText("적립금은?")).toBeNull();
+  });
+  await pause();
+  expect(starts).toHaveLength(2);
+  expect(requestBox()).toHaveProperty("value", "");
+});
+
+test("에이전트를 속성으로 준 위젯도 위젯 설정이 늦게 오면 받은 뒤에 되살려 걸린 질문을 새 대화로 보낸다", async () => {
+  sessionStorage.setItem(STORAGE_KEY, saved());
+  const site = serveTimedTokens();
+  logIn(site);
+  site.anonymousSub = null;
+  const hold = gate();
+  network.use(
+    http.get(new URL("/widget-settings/shop", window.location.origin).href, async () => {
+      await hold.wait;
+      return HttpResponse.json({
+        schema_version: 1,
+        agent: "order-helper",
+        heading: "주문 도우미",
+        login_url: LOGIN_URL,
+      });
+    }),
+  );
+  const starts = onStart(finished("run_8", "답"));
+  openWidget("agent=order-helper&site=shop");
+  await pause();
+  expect(starts).toHaveLength(0);
+
+  hold.open();
+
+  await findOutput("답");
+  expect(starts).toHaveLength(1);
 });
