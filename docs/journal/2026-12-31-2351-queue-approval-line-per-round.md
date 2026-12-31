@@ -1,0 +1,108 @@
+# 2026-12-31-2351 대기열의 회차를 승인 줄 대신 일지마다의 회차 파일에 적는다 (harness queue-approval-line-per-round)
+
+브랜치 `chore/queue-approval-line-per-round`, 티켓 `.scratch/harness/issues/queue-approval-line-per-round.md`, 대기열 `queue-approval-line-conflict-again`.
+
+## 사용자 프롬프트
+
+첫 메시지는 링크가 채운 next-session 지시문이었다. 사용자가 직접 쓴 글은 그 밖에 없었다.
+
+```
+대기열 queue-approval-line-conflict-again을 티켓 .scratch/harness/issues/queue-approval-line-per-round.md로 쓰고 한다
+
+다음 작업: .scratch/harness/issues/queue-approval-line-per-round.md. 대기열 항목의 회차 서술이 승인 줄 한 줄에 쌓여 나란히 도는 PR끼리 충돌하는 것을 고친다
+다음 단계: 구현
+어디서: 새 세션. 나란히 여는 3 중 3. 주 체크아웃에서 브랜치를 따지 않고 EnterWorktree(name은 브랜치의 마지막 토막)로 새 워크트리에 먼저 들어가 거기서 브랜치를 바꾼다
+시작 프롬프트: 대기열 queue-approval-line-conflict-again을 티켓 .scratch/harness/issues/queue-approval-line-per-round.md로 쓰고 한다
+브랜치: chore/queue-approval-line-per-round
+모델: Sonnet 5.6 / high
+읽을 것: docs/agents/issue-tracker.md. 나란히 여는 다른 티켓은 .scratch/harness/issues/precommit-mutation-check-first.md, .scratch/harness/issues/open-session-env-menu-and-button.md
+이어받을 상태: PR njh6803/agent-os#889 병합 때 wait-ci-request-comment-before-skip-check-run의 8회차가 났는데 아직 적지 않았다. 이 PR에서 그 항목에 회차를 더한다(리뷰 요청 코멘트 2026-12-31T12:34:34Z, 건너뜀 체크런 12:34:37Z, 도구는 종료 4였고 CodeRabbit 요약 코멘트는 12:35:02Z에 한도 초과를 알렸다)
+확인할 선행 조건: 주 체크아웃 미갱신: 루트는 feature/02-receive-model-answer-in-pieces. tidy-checkouts는 묶음의 첫 세션이 돈다. 병합은 이 워크트리 사본의 next-session merge.md(없으면 SKILL.md)의 "워크트리에서 병합할 때"를 Read로 열어 따른다
+이번 요청 범위: PR과 병합까지
+```
+
+## 결정
+
+- 항목을 쓴 뒤의 회차는 항목 파일이 아니라 같은 폴더의 회차 파일 `<ID>.<일지 이름>.md`에 `- ` 한 줄씩 적는다. `tools/queue_open_rows.py`가 항목 글의 수에 그 줄 수를 더해 센다.
+- 대기열 항목이 제안했던 "회차마다 한 줄"은 고르지 않았다. 프로브 `.scratch/harness/probes/queue_round_merge.py`를 2026-12-31에 돌려 다섯 꼴을 쟀다. 승인 줄 한 줄은 충돌, `merge=union`은 승인 줄이 둘이 됐고, 회차마다 한 줄은 충돌, 회차마다 한 줄에 `merge=union`은 깨끗했고, 회차 파일은 깨끗했다(union 없이).
+- ADR 0045에 이력 2026-12-31과 본문 포인터 셋을 더했고, ADR 0036의 문장 둘에 그 이력을 가리키는 포인터를 달았다. **사용자 승인을 아직 받지 않았다.** 셀프 리뷰를 반영한 뒤 초안을 보여 주고 승인받는다(`CLAUDE.md` 작업 규약 5).
+
+## 번복하거나 고친 것
+
+- 만료 출력 문구를 바꿨더니 기존 시험 여섯이 빨개졌다. 시험을 고치지 않고 문구를 원래대로 되돌렸다(원칙 II). 회차 파일 날짜를 함께 본다는 것은 독스트링에만 적었다.
+- 프로브에 `# pyright: ignore`를 썼다가 원칙 III에 맞게 `isinstance` 확인으로 바꿨다.
+- 변이 표 `queue_open_rows_mutations.toml`의 원문 일곱이 새 코드와 어긋나 있었다. 고치고 회차 파일 판정 변이 열을 더했다. 고친 것과 더한 것 열일곱을 돌려 모두 기대대로였다(표 전체 98개의 원문은 `--check`로 확인했고, 나머지 81개는 돌리지 않았다).
+
+## 검사 (커밋 전)
+
+- `uv run pytest -q tests/tools/test_queue_open_rows.py tests/test_retro_queue_names.py tests/tools/test_morning_collect.py tests/tools/test_morning_sources_base.py`: 189 passed.
+- `uv run ruff check`, `ruff format`, `pyright`(고친 파일): 통과. `tools/check_adr_pointers.py`, `tools/check_instructions.py`: 출력 없음.
+- 아직 안 한 것: 전체 ruff·format·pyright·lint-imports, `tools/sibling_overlap.py`.
+
+## 셀프 리뷰 (2027-01-01, 인계를 받은 세션)
+
+범위: base `46c6f9db`, 파일 13개, 커밋 0개, 미추적 4개. 표준 축은 Critical 0·Major 4·Minor 6·Nit 3, 명세 축은 Critical 0·Major 4·Minor 3·Nit 3이었다.
+
+고친 것:
+- Major(두 축). 끊긴 뒤 다시 들어온 회고가 회차를 두 번 더할 수 있었다. 일지의 누계와 회차 파일의 줄 수를 맞대던 문장을 "그 사건의 줄이 이미 있으면 다시 더하지 않는다"로 바꾸고, 방금 만든 항목은 승인 줄이 이 일지를 가리키면 회차를 더하지 않게 했다.
+- Major(두 축). retro 5단계의 종료 1 설명이 라벨 줄만 말했다. 읽지 못한 회차 파일을 함께 적었고, 만료 단계에 그 파일이 가리키는 항목은 닫지 않는다는 문장을 더했다.
+- Major(두 축). ADR 0045 이력의 "전에는 상태 줄과 승인 줄이 붙어 있어 사람이 보게 됐다"가 틀렸다(두 줄 사이에 어디로 줄이 있다). 지웠고, "같은 항목 파일을 두 브랜치가 고치면"을 "같은 줄을 다르게 고치면"으로 좁혔다.
+- Major(명세 축, 표준 축은 Minor). `--search`가 낱말에 안 맞은 깨진 회차 파일을 말없이 뺐다. 실패하는 시험을 먼저 쓰고 고쳤다.
+- Major(표준 축). ADR 0036의 포인터가 가리키는 이력에, 만료가 회차 파일 이름의 날짜도 본다는 것과 회차 수가 없는 항목은 1회차로 센다는 것이 없었다. 더했다.
+- Minor·Nit. 독스트링의 낡은 서술(못 보는 것, 종료 코드, 승인 줄), `morning_collect.py`의 못 보는 것, 프로브의 "네 가지 꼴", README와 ADR의 "회차 수는 사람이 적지 않고"를 고쳤고, 새로 적은 못 보는 것마다 시험을 뒀다.
+
+남긴 것과 이유:
+- 만료 출력 문구 "승인 줄의 가장 늦은 날짜"는 회차 파일 날짜도 보지만 그대로 둔다. 기존 시험 여섯이 그 문구를 고정하고(원칙 II), 독스트링이 적는다.
+- 회차 파일 이름의 일지 슬러그는 `[a-z0-9-]+`만 받는다. 어긋난 이름은 조용히 빠지지 않고 항목 파일로 읽혀 알려진다.
+- 프로브 `change`의 같은 두 갈래, `round_name`의 튜플 읽기는 판단 항목이라 둔다.
+
+반영으로 새로 쓴 사실 문장(PR 직전 리뷰에 밀 주장):
+- "읽지 못하는 회차 파일은 맞았거나 맞은 항목의 것이면 그 경로와 까닭을 따로 찍고 종료 1이다."
+- "닫힘·만료 항목의 읽을 수 있는 회차 파일은 열린 목록에 넣지 않고 알리지도 않는다."
+- "읽지 못하는 회차 파일은 닫힌 항목의 것도 알린다."
+- "승인 줄에 회차를 덧붙이는 옛 `retro` 사본이 나란히 돌면서 이 도구의 더한 수를 보고 줄에 적으면, 회차 파일의 줄이 한 번 더 더해진다."
+- "같은 항목 파일의 같은 줄을 두 브랜치가 다르게 고치면(닫기, 어디로 줄 고치기) 지금처럼 부딪힌다."
+
+다시 돌린 것:
+- 관련 시험 파일 여섯: 484 passed. `ruff check`, `ruff format --check`, `pyright`, `lint-imports`, `check_adr_pointers.py`, `check_instructions.py`: 통과. `sibling_overlap.py`: 종료 0.
+- 프로브 `queue_round_merge.py`: 측정 5회차, 결과는 ADR 이력과 같다. 점 폴더는 pyright가 보지 않아 `tests/` 아래 임시 사본으로 봤다(파일 1, 오류 0).
+- 변이 표: 원문 확인 100개 통과. 새로 넣거나 고친 셋은 모두 기대대로 빨강. 표 전체는 커밋한 뒤에 돌린다.
+- 카나리아(claude 2.1.325): 새 명세 `retro_round_file.toml` 통과 4, 고친 `next_session_queue_open_rows.toml` 통과 4.
+- #889의 요청 코멘트 12:34:34Z와 건너뜀 체크 런 12:34:37Z(`gh api`), 요약 코멘트의 12:35:02Z 수정본(GraphQL `userContentEdits`)을 확인했다. 종료 4는 앞 세션의 값이다.
+
+## ADR 승인 (2027-01-01)
+
+ADR 0045의 이력 2026-12-31과 포인터 5개(ADR 0045에 3개, ADR 0036에 2개)를 보이고 "ADR 0045의 이력 2026-12-31과 포인터 5개를 승인하시겠습니까?"라고 물었다.
+
+> 사용자: 응
+
+## 커밋 (2027-01-01)
+
+첫 커밋 시도는 pre-commit에서 둘이 빨개 막혔다.
+
+- `check-mutations`: `queue_open_rows_mutations.toml`의 표지 둘이 호출 한 토막 꼴이었다(대기열 579의 검사). 하나는 새 변이이고, 하나는 옛 변이의 원문을 이번에 고쳐 검사 대상이 됐다. 변이를 손으로 넣어 실패 출력을 보고 골랐다. 첫째는 풀이 줄 가운데의 `rounds=None`이 든 토막이고(회차를 잃을 때만 찍힌다), 둘째는 비교 차이 줄이다. 두 변이를 도구로 돌려 빨강을 확인했다.
+- `pytest`: 3 failed, 11921 passed(2488.78s). `test_backup_schedule_watcher.py`(기다림 시간 초과), `test_rerun_runner.py`(함께 도는 두 회차가 함께 돌지 않음), `test_worker_process.py`(60초 시간 초과)다. 고친 파일과 닿지 않는다. 시험은 고치지 않았다.
+- 세 파일만 다시 돌리니 89 passed(403.84s)였다. 검사가 40분 넘게 걸린 때의 부하 탓으로 본다(어림이다. 부하를 따로 재지 않았다). 그 뒤 커밋을 다시 했다.
+- 둘째 커밋도 막혔다. 2 failed, 11922 passed(2897.85s)였고, 러너 시험과 worker 시험이 두 번 연속이라 `diagnosing-bugs`로 갈랐다. 그때 이 PC에는 다른 세션의 검사(주 체크아웃과 `09-backup-and-diagnostics`의 커밋 검사, rag-engine의 검사와 변이)가 함께 돌고 있었다. 같은 바쁜 상태에서 두 시험만 돌리니 2 passed였고 worker 시험이 56.79s(제한 60s), 러너 시험이 11.51s였다. 두 시험의 파일은 이 브랜치가 고친 모듈을 부르지 않는다. 부하 때문으로 판정했다. 대기열 0306(ADR 0036)의 결정대로 시험은 고치지 않고 회차도 더하지 않으며 여기에만 적는다.
+- 다른 세션의 검사가 없는 것을 확인한 뒤 셋째 커밋을 했다. `pytest`는 통과했고 `web-verify`가 하나로 막혔다(1 failed, 6079 passed, 1 skipped). `BackupsPage.schedules.test.tsx`의 "입력이 멈춘 뒤 한 번만 묻고" 시험이 받은 cron이 빈 문자열이었다. 지우기와 첫 타자 사이가 벌어져 미리 보기를 먼저 물은 것으로 읽었다(어림이다. 요청 시각은 재지 않았다). 이 브랜치는 `web/`을 고치지 않았고, 그 파일만 돌리니 51 passed였다. 커밋하는 동안 `09-backup-and-diagnostics` 워크트리의 커밋 검사가 함께 돌고 있었다. 같은 결정(0306)대로 시험은 고치지 않고 다시 커밋한다.
+
+## 인계
+
+`hook_handoff`가 컨텍스트 241,297 토큰(문턱 200,000)으로 `셀프 리뷰 직전` 경계를 알렸다. `code-review` 스킬이 불렸지만 단계는 밟지 않았다. 셀프 리뷰는 새 세션이 한다. 이 세션의 제목은 `chore/queue-approval-line-per-round`였다.
+
+open-session을 부른다 2026-12-31T15:07:56Z
+
+### 인계 지시문
+
+```
+다음 작업: .scratch/harness/issues/queue-approval-line-per-round.md. 대기열 회차를 일지마다의 회차 파일에 적게 고친 변경을 셀프 리뷰부터 PR과 병합까지 마친다
+다음 단계: 구현
+어디서: 새 세션. 나란히 여는 3 중 3. git worktree list에서 그 브랜치가 체크아웃된 자리를 찾아 워크트리면 EnterWorktree(path)로 들어가고 주 체크아웃이면 거기서 잇는다
+시작 프롬프트: 대기열 queue-approval-line-conflict-again을 티켓 .scratch/harness/issues/queue-approval-line-per-round.md로 쓰고 한다
+브랜치: chore/queue-approval-line-per-round
+모델: Sonnet 5.6 / high. 2의 잇는 지시문
+읽을 것: docs/journal/2026-12-31-2351-queue-approval-line-per-round.md. 나란히 여는 다른 티켓은 .scratch/harness/issues/precommit-mutation-check-first.md, .scratch/harness/issues/open-session-env-menu-and-button.md
+이어받을 상태: 인계: 셀프 리뷰 직전. 커밋하지 않은 변경이 워크트리에 있고 셀프 리뷰(/code-review, 고정점 origin/dev)부터 한다, 일지 docs/journal/2026-12-31-2351-queue-approval-line-per-round.md. 반영 뒤에 ADR 0045의 이력 2026-12-31(과 ADR 0036의 포인터 둘)을 사용자에게 보여 주고 승인받은 다음 커밋한다. 티켓은 아직 in-progress이고 수용 기준이 비어 있다. 회차 파일 이름이 이 일지 이름을 쓰므로 일지 이름을 바꾸지 않는다. upstream이 origin/dev라 푸시는 git push -u origin chore/queue-approval-line-per-round
+확인할 선행 조건: 주 체크아웃 미갱신: 루트는 feature/02-receive-model-answer-in-pieces. tidy-checkouts는 묶음의 첫 세션이 돈다. 병합은 이 워크트리 사본의 next-session merge.md(없으면 SKILL.md)의 "워크트리에서 병합할 때"를 Read로 열어 따른다
+이번 요청 범위: PR과 병합까지
+```

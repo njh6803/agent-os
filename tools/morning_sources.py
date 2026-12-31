@@ -306,7 +306,8 @@ def main_text(root: Path, path: str) -> str | None:
 
 
 def main_queue(root: Path) -> dict[str, str] | None:
-    """통합 브랜치의 회고 대기열 폴더(`queue_open_rows.QUEUE`)에 든 항목 파일의 이름→내용.
+    """통합 브랜치의 회고 대기열 폴더(`queue_open_rows.QUEUE`)에 든 항목 파일과 회차 파일의
+    이름→내용.
     `README.md`는 뺀다. `queue_open_rows.read_ref_folder`의 읽기를 그대로 쓰며(목록 한 번, 내용
     한 번), 그 함수가 git을 띄우는 곳이 작업 폴더라 `root`로 옮겨 간 동안만 부른다. 폴더가
     없거나(이행 전 커밋. 옛 파일로 돌아가지 않는다) git이 실패하거나 UTF-8이 아니면 None이다."""
