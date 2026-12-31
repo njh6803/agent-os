@@ -45,7 +45,7 @@ cd agent-os-<판 번호>
 - `portal/portal.toml`, `portal/keys/`: 위젯 테스트 페이지 설정의 틀과 개인 키를 두는 폴더입니다.
 - `proxy/`: 프록시 설정입니다. 처음에는 고치지 않습니다.
 - `evaluation-sets/`: 에이전트 평가에 올려 쓰는 평가 세트 파일과 그 안내입니다. 서버를 띄우는 데는 쓰지 않습니다.
-- `LICENSE`: 이 제품의 라이선스 글입니다. 권리자에게 미리 허락을 받지 않고는 쓸 수 없습니다.
+- `LICENSE`: 이 제품의 라이선스 글입니다. 권리자에게 미리 허락을 받지 않고는 쓸 수 없습니다. 이미지에도 `/usr/share/licenses/agent-os/LICENSE`로 들어 있습니다. 이미지에 든 파이썬 패키지와 node 패키지의 라이선스 글은 저마다의 패키지 폴더에 있고, 패키지 폴더에 글이 없는 것의 글은 이미지의 `/usr/share/licenses/agent-os/third-party/<패키지 이름>/`에 있습니다.
 - `README.md`: 이 문서입니다.
 
 ## 3. 채우기

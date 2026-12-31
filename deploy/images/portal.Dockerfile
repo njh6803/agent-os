@@ -1,8 +1,10 @@
-# 위젯 테스트 페이지(portal) 이미지. 빌드 맥락은 저장소의 web/ 이다.
+# 위젯 테스트 페이지(portal) 이미지. 빌드 맥락은 저장소의 web/ 이다. 라이선스 글은 저장소 맨 위를
+# 둘째 빌드 맥락(repo)으로 받아 복사한다(web/ 의 제외 목록은 그 맥락에 걸리지 않고 저장소 맨 위에는
+# 제외 목록이 없는데 PC 의 맨 위에는 .env 가 있으므로, 통째로나 와일드카드가 아니라 복사할 경로를 하나씩 적는다).
 #
 #   docker build -f deploy/images/portal.Dockerfile \
 #     --build-arg IMAGE_VERSION=0.1.0-rc.1 --build-arg IMAGE_REVISION=<커밋 해시 40자> \
-#     --build-arg IMAGE_SOURCE=<저장소 주소> -t portal web
+#     --build-arg IMAGE_SOURCE=<저장소 주소> --build-context repo=. -t portal web
 #
 # 빌드 산출물이 없다. 운영 의존성과 apps/portal, packages/api-client(로그인을 Agent OS 서버에 묻는 클라이언트),
 # packages/portal-policy(쿠키 수명), packages/site-file, packages/ui, packages/widget-admin-client(사이트의 값을 위젯 관리 서버에 묻는
@@ -67,6 +69,24 @@ COPY packages/site-file packages/site-file
 COPY packages/ui packages/ui
 COPY packages/widget-admin-client packages/widget-admin-client
 WORKDIR /app/web/apps/portal
+# 라이선스 글(pilot-release 명세 "이미지에 든 오픈소스의 라이선스 글"). 제품의 LICENSE 와, 이 이미지에 든 패키지 가운데
+# 패키지 폴더에 글이 없는 남의 것의 글이다. 둘째 빌드 맥락 repo(저장소 맨 위)에서 경로를 하나씩 적어 복사한다. 표는
+# deploy/images/third-party/README.md 이다.
+COPY --from=repo LICENSE /usr/share/licenses/agent-os/LICENSE
+COPY --from=repo deploy/images/third-party/@npmcli/agent /usr/share/licenses/agent-os/third-party/@npmcli/agent
+COPY --from=repo deploy/images/third-party/@sigstore/verify /usr/share/licenses/agent-os/third-party/@sigstore/verify
+COPY --from=repo deploy/images/third-party/spdx-exceptions /usr/share/licenses/agent-os/third-party/spdx-exceptions
+COPY --from=repo deploy/images/third-party/spdx-license-ids /usr/share/licenses/agent-os/third-party/spdx-license-ids
+COPY --from=repo deploy/images/third-party/@reflink/reflink /usr/share/licenses/agent-os/third-party/@reflink/reflink
+COPY --from=repo deploy/images/third-party/@reflink/reflink-darwin-arm64 /usr/share/licenses/agent-os/third-party/@reflink/reflink-darwin-arm64
+COPY --from=repo deploy/images/third-party/@reflink/reflink-darwin-x64 /usr/share/licenses/agent-os/third-party/@reflink/reflink-darwin-x64
+COPY --from=repo deploy/images/third-party/@reflink/reflink-win32-arm64-msvc /usr/share/licenses/agent-os/third-party/@reflink/reflink-win32-arm64-msvc
+COPY --from=repo deploy/images/third-party/@reflink/reflink-win32-x64-msvc /usr/share/licenses/agent-os/third-party/@reflink/reflink-win32-x64-msvc
+COPY --from=repo deploy/images/third-party/chownr /usr/share/licenses/agent-os/third-party/chownr
+COPY --from=repo deploy/images/third-party/isexe /usr/share/licenses/agent-os/third-party/isexe
+COPY --from=repo deploy/images/third-party/minipass /usr/share/licenses/agent-os/third-party/minipass
+COPY --from=repo deploy/images/third-party/tar /usr/share/licenses/agent-os/third-party/tar
+COPY --from=repo deploy/images/third-party/yallist /usr/share/licenses/agent-os/third-party/yallist
 USER agentos
 EXPOSE 3000
 ENTRYPOINT ["/usr/bin/tini", "--"]
