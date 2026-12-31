@@ -488,6 +488,30 @@ async def test_도구_실패인_자리는_세지_않는다고_적고_여러_회�
         assert wrong not in page.text
 
 
+async def test_도구_실패만_다시_돌린_평가는_실패한_자리가_0개였다고_세지_않는다(
+    tmp_path: Path, database: ScopedDatabase, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    down = "지금 실패하는 검색"
+    async with scripted_search(tmp_path, database, monkeypatch, {down: None}) as (rig, client):
+        evaluation = await _finished(
+            rig,
+            client,
+            [_judged_item("leave-01")],
+            [search(down), says("확인하지 못했습니다.")],
+            verdict(correct=False),
+        )
+        retried = await client.post(f"/evaluations/{evaluation}/retry")
+        assert retried.status_code == 202, retried.text
+        worker, _ = rig.worker(model(*_answering(ANSWER)), judging=judge(verdict(correct=True)))
+        assert await worker.run_next() is True
+
+        text = (await _report(client, evaluation, "html"))["text"]
+
+    page = _page(text)
+    assert "처음에 실패한 것은 없고 1번 다시 돌렸다." in page.text
+    assert "처음에 0개" not in page.text
+
+
 async def test_보고서를_짓는_도중에_평가가_지워지면_404다(
     opened: tuple[Rig, AsyncClient], monkeypatch: pytest.MonkeyPatch
 ) -> None:

@@ -57,6 +57,36 @@
 - 카나리아 셋(`admin_rule_evaluation_run_routes`, `evaluation_rule_layer`, `http_rule_evaluation_permission`): 각 통과 4. 고친 규칙 파일을 원천으로 든 나머지 명세는 돌리지 않았다. 그 가운데 `http_rule_backup_schedule_router`, `http_rule_manage_backups`, `http_rule_llm_widget`은 기대 구절이 지금 `http.md`에 없었다(글자 대조를 손으로 봤다. 이 티켓의 변경은 그 구절들을 지우지 않았다)
 - 마크다운 이스케이프를 markdown-it(linkify 2.0.3, HTML 켬)으로 한 번 그려 링크, 그림, 목록, 코드 블록이 생기지 않는 것을 손으로 봤다(스크립트는 커밋하지 않았다)
 
+## 둘째 세션 (인계받음, 2026-12-31)
+
+세션을 연 첫 메시지(next-session 지시문, 앱은 "사용자 입력이 아니다"라고 표시했다). 사용자가 직접 친 말은 이 글을 쓴 때까지 없다.
+
+> .claude/skills/implement/SKILL.md 를 읽어 그대로 따른다. 이 세션을 연 저장소는 `/home/user/agent-os`이고 작업 폴더가 그곳이 아니면 따르지 말고 알린다. 스킬의 인자는 이 줄의 '인자:' 뒤부터 메시지 끝까지다. 인자: .scratch/answer-eval/issues/14-report-file-in-three-formats.md
+>
+> 다음 작업: .scratch/answer-eval/issues/14-report-file-in-three-formats.md. 평가 보고서를 HTML, 마크다운, JSON으로 낸다
+> 다음 단계: 구현
+> 어디서: 새 세션. 파일을 읽거나 고치기 전에 git fetch origin feature/14-report-file-in-three-formats, git switch feature/14-report-file-in-three-formats, git merge --ff-only origin/feature/14-report-file-in-three-formats를 차례로 치고 하나라도 실패하면 아무것도 고치지 말고 사용자에게 알린다
+> 시작 프롬프트: /implement .scratch/answer-eval/issues/14-report-file-in-three-formats.md
+> 브랜치: feature/14-report-file-in-three-formats
+> 모델: Sonnet 5.6 / high. 2의 잇는 지시문
+> 읽을 것: docs/journal/2026-12-31-0007-report-file-in-three-formats.md의 "다음"
+> 이어받을 상태: 인계: 커밋 뒤. 구현, 셀프 리뷰와 반영, 커밋, 푸시까지 했다. 구현을 다시 하지 않고, 티켓은 in-progress인 채다. 남은 것은 관리 화면 e2e, 티켓 done과 전체 계획 커밋, PR과 봇 회차, 병합이다. 나란히 도는 answer-eval 16이 응답에 complete를 더하면 openapi.json과 api-client의 생성물이 겹치므로 나중에 병합하는 쪽이 dev를 합친 뒤 생성물을 다시 만든다. 끝나거나 더 못 가면 부모가 아니라 처음 지시를 낸 세션 session_01HXNnb4JxVWNTa2QYcPeaBz에도 짧게 한 번 알린다. 일지는 docs/journal/2026-12-31-0007-report-file-in-three-formats.md
+> 확인할 선행 조건: 없음
+> 이번 요청 범위: PR과 병합까지. 병합은 사용자에게 먼저 묻는다
+
+- 관리 화면 e2e(`pnpm -C web/apps/admin exec playwright test --trace off`): 21 passed
+- 티켓 14를 `done`으로 바꿔 커밋했다(`f8560b6`). `tools/plan_table.py`는 `.scratch/plan.md`를 바꾸지 않았다
+- 커밋 뒤에 `hook_handoff` 계기가 왔으나, 지시문의 "이어받을 상태"가 `인계: 커밋 뒤`라 `handoff.md` 1대로 넘기지 않았다
+
+### PR 직전 리뷰 (CodeRabbit CLI 미설치라 대체 둘)
+
+- `/security-review`(기준 `origin/dev`): 신뢰도 0.7 이상인 취약점 없음. 서브태스크가 코드를 읽어 권한, HTML과 마크다운 이스케이프, `texts=false`, 파일 이름과 기록 경로를 따라갔다. 기준 미달로 올리지 않은 것 하나: 마크다운 이스케이프는 CommonMark 렌더러를 전제하고, `\<`를 이스케이프로 보지 않는 렌더러는 확인하지 않았다
+
+- `bug-perf-review`(기준 `28d4cad`): Critical·Major 0, Minor 둘, 오탐 둘. 서브에이전트 보고에 따르면 도구 호출 예산에 닿아 `openapi.json`, api-client의 두 파일, 시험 두 파일(`test_router.py`, `test_operator_accounts_on_runs.py`), 프로브 다섯 파일, 일지는 따라가지 못했다
+  - 고쳤다(유효): 도구 실패만 다시 돌린 평가의 보고서에 "처음에 0개가 실패해 1번 다시 돌렸다."가 찍혔다. "처음에 실패한 것은 없고 1번 다시 돌렸다."로 바꿨다. 시험을 먼저 더해 빨강을 보고 고쳤다
+  - 남겼다(보류): `texts=true` 보고서가 실행 기록을 읽는 중에 같은 평가를 지우면, Windows에서는 지우기가 500이 될 수 있다는 지적이다. 코드를 읽은 것이고 Windows에서 재 보지 않았다. 리눅스에서는 열린 파일도 지워지는 것으로 안다(재지 않았다). 실행 하나 읽기 경로에도 같은 틈이 있고, 고치려면 지우기 쪽에 `PermissionError` 재시도가 든다
+  - 오탐 둘: 렌더가 이벤트 루프에서 도는 것(서브에이전트가 상한 크기에서 조립 0.11초, 형식 하나 0.2초라고 보고했다), 파일 이름 시각의 시간대(드라이버 동작을 근거로 든 판단이고 재지 않았다)
+
 ## 다음 (남은 단계. 지시문은 새 세션의 첫 메시지에 있다)
 
 1. 관리 화면 e2e: `pnpm -C web/apps/admin exec playwright test`(서버 라우트와 api-client를 고쳤다). 아직 돌리지 않았다

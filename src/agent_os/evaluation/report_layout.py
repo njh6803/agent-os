@@ -310,10 +310,13 @@ def _failure_note(document: ReportDocument) -> str:
     unit = _unit(document)
     notes: list[str] = []
     if numbers.rerun_count:
-        notes.append(
-            f"처음에 {numbers.first_failed_count:,}{unit.subject} 실패해 "
-            f"{numbers.rerun_count:,}번 다시 돌렸다."
+        # 도구 실패만 다시 돌린 평가에는 처음에 답 없이 끝난 자리가 없다
+        failed = (
+            f"처음에 {numbers.first_failed_count:,}{unit.subject} 실패해"
+            if numbers.first_failed_count
+            else "처음에 실패한 것은 없고"
         )
+        notes.append(f"{failed} {numbers.rerun_count:,}번 다시 돌렸다.")
     if numbers.tool_failures:
         phrased = any(
             one.phrase_check is not None for item in document.items for one in item.rounds
