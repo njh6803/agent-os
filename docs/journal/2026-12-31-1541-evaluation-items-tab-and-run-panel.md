@@ -82,10 +82,10 @@ CodeRabbit CLI가 이 컨테이너에 없어(`which coderabbit`이 아무것도 
 |---|---|---|
 | 전체 검사를 도는 커밋 뒤에 PR 직전 리뷰를 돌려 검사를 한 바퀴 더 돌았다 | 승인(회차) | `full-checks-started-before-pr-review` 2회차 |
 | dev를 합친 뒤 web 검사가 모듈을 가져오지 못해 47개 파일 실패 | 승인(회차) | `storybook-module-fetch-fails-precommit` 5회차. 원인을 가르는 chore 조건이 찼다 |
-| pre-commit의 브라우저 연결 끊김 | 승인(회차) | `storybook-browser-connection-drops-precommit` 5회차. chore 조건이 찼다 |
-| 깊이가 다 찬 세션에 인계 계기가 거듭 옴 | 승인(회차) | `handoff-trigger-repeats-at-depth-limit` 17회차 |
+| pre-commit의 브라우저 연결 끊김 | 승인(회차) | `storybook-browser-connection-drops-precommit` 7회차. chore 조건이 찼다 |
+| 깊이가 다 찬 세션에 인계 계기가 거듭 옴 | 승인(회차) | `handoff-trigger-repeats-at-depth-limit` 18회차(dev를 합치며 다시 셈) |
 | 클라우드의 디자인 시스템 확인이 데스크톱 도구를 전제한다 | 승인(회차) | `sync-skill-lacks-cloud-artifact-tools` 17회차 |
-| 스킬의 `gh pr` 대신 `gh api`를 지음 | 승인(회차) | `skills-call-gh-pr-blocked-in-cloud` 21회차 |
+| 스킬의 `gh pr` 대신 `gh api`를 지음 | 승인(회차) | `skills-call-gh-pr-blocked-in-cloud` 22회차(dev를 합치며 다시 셈) |
 | `bug-perf-review`가 호출 예산을 넘김 | 승인(회차) | `0214` 7회차 |
 | 마지막에 고친 e2e 파일의 서식, 코드를 옮겨 깨진 변이 표 | 기각 | 커밋의 검사(prettier, `check-mutations`)가 그 자리에서 막았다 |
 | 큰 heredoc, `cd`, 게이트에 파이프, 백그라운드 커밋 중 Stop 훅이 거듭 푸시를 시킴 | 기각 | 훅과 클라우드의 가드가 그 자리에서 알리거나 막았고 저장소의 것이 아닌 것은 고칠 자리가 없다 |
@@ -97,4 +97,4 @@ CodeRabbit CLI가 이 컨테이너에 없어(`which coderabbit`이 아무것도 
 1. PR #900은 CI와 봇 회차를 마치면 병합한다(사용자가 묻지 말라고 했다).
 2. 봇 리뷰에서 뒤로 넘긴 것: 화면의 셈 규칙(`evaluationChecks.ts`의 `counted`, `consistencyCell`)과 서버 `summary.py`의 `check_results`, `agreement`를 묶는 시험이 없다. 같은 입력으로 양쪽을 맞대거나 서버가 항목마다 한결같음을 주게 한다(뒤의 것은 `openapi.json`이 바뀐다).
 3. 티켓 22(판정 화면)와 23(견주기와 내려받기)이 같은 결과 화면 파일을 고칠 수 있다. 나중에 병합하는 쪽이 dev를 합친다. 실행 패널의 "판정 보기" 단추는 22의 몫이다.
-4. 대기열 `storybook-module-fetch-fails-precommit`과 `storybook-browser-connection-drops-precommit`이 다섯 번째가 됐다. 그 항목의 "어디로" 줄대로 `diagnosing-bugs`로 원인을 먼저 가른다.
+4. 대기열 `storybook-module-fetch-fails-precommit`과 `storybook-browser-connection-drops-precommit`이 다섯 번을 넘겼다. 그 항목의 "어디로" 줄대로 `diagnosing-bugs`로 원인을 먼저 가른다.
