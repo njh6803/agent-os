@@ -1,0 +1,178 @@
+# 티켓 10(반입 돕기)의 변이 표. 올리기의 override 프로그램 시험은 프로그램을 쓴 뒤에 붙였고, 몇
+# 가드 시험은 구현 전부터 초록이었다. 그 줄을 망가뜨려 해당 시험이 무는지 본다.
+# 사용: PYTHONUTF8=1 uv run python tools/mutate.py .scratch/deploy-package/probes/offline_mutations.toml
+
+[[mutation]]
+name = "올리기가 해시 답을 묻지 않는다"
+tests = ["tests/tools/test_manage_offline.py", "-k", "답이_없거나_다르면"]
+expect = "red"
+expect_output = ['0 로 끝났고 부른 것은']
+
+[[mutation.edit]]
+file = "deploy/reference/manage.sh"
+old = '''
+    [[ $answer == [yY] || $answer == yes || $answer == 예 ]] || die \
+'''
+new = '''
+    true || die \
+'''
+
+[[mutation]]
+name = "목록에 없는 파일을 보지 않는다"
+tests = ["tests/tools/test_manage_offline.py", "-k", "목록에_없는_것"]
+expect = "red"
+expect_output = ['0 로 끝났고 부른 것은']
+
+[[mutation.edit]]
+file = "deploy/reference/manage.sh"
+old = '''
+    [[ $name == "$LIST_NAME" || -n ${listed[$name]-} ]] ||
+'''
+new = '''
+    true ||
+'''
+
+[[mutation]]
+name = "파일의 해시를 견주지 않는다"
+tests = ["tests/tools/test_manage_offline.py", "-k", "망가진_파일"]
+expect = "red"
+expect_output = ['0 로 끝났고 부른 것은']
+
+[[mutation.edit]]
+file = "deploy/reference/manage.sh"
+old = '''
+    [[ $(file_hash "$src/$name") == "${listed[$name]}" ]] ||
+'''
+new = '''
+    true ||
+'''
+
+[[mutation]]
+name = "이름표에 없는 이미지를 이름 그대로 둔다"
+tests = ["tests/tools/test_manage_offline.py", "-k", "이름표에_없는"]
+expect = "red"
+expect_output = ['0 로 끝났고 부른 것은']
+
+[[mutation.edit]]
+file = "deploy/reference/manage.sh"
+old = '''
+    *) return 1 ;;
+  esac
+}
+'''
+new = '''
+    *) printf '%s' "$3" ;;
+  esac
+}
+'''
+
+[[mutation]]
+name = "모으다 끊기면 만들던 폴더를 남긴다"
+tests = ["tests/tools/test_manage_offline.py", "-k", "반쯤_찬_폴더"]
+expect = "red"
+expect_output = ["AssertionError: assert ['offline."]
+
+[[mutation.edit]]
+file = "deploy/reference/manage.sh"
+old = '''
+  [[ -z $OFFLINE_WORK ]] || discard_offline_work
+'''
+new = '''
+'''
+
+[[mutation]]
+name = "override 프로그램이 값을 만들어 다시 적는다"
+tests = ["tests/tools/test_manage_offline.py", "-k", "운영자가_더한_항목"]
+expect = "red"
+expect_output = ["assert '- 22:22' in"]
+
+[[mutation.edit]]
+file = "deploy/reference/manage.sh"
+old = '''
+    sys.stdout.write(yaml.serialize(root, Dumper=yaml.SafeDumper, allow_unicode=True))
+'''
+new = '''
+    made = yaml.safe_load(yaml.serialize(root, Dumper=yaml.SafeDumper))
+    sys.stdout.write(yaml.safe_dump(made, allow_unicode=True, sort_keys=False))
+'''
+
+[[mutation]]
+name = "override 프로그램이 함께 쓰는 묶음을 그 자리에서 고친다"
+tests = ["tests/tools/test_manage_offline.py", "-k", "별칭으로"]
+expect = "red"
+expect_output = ["Differing items:"]
+
+[[mutation.edit]]
+file = "deploy/reference/manage.sh"
+old = '''
+    return yaml.MappingNode(node.tag, list(node.value), flow_style=node.flow_style)
+'''
+new = '''
+    return node
+'''
+
+[[mutation]]
+name = "override 오류 글에 파일의 줄을 싣는다"
+tests = ["tests/tools/test_manage_offline.py", "-k", "파일의_내용을_싣지"]
+expect = "red"
+expect_output = ["assert 'secret-7f3a' not in"]
+
+[[mutation.edit]]
+file = "deploy/reference/manage.sh"
+old = '''
+    fail("YAML 문법이 틀렸습니다" + (f"({mark.line + 1}번째 줄)." if mark else "."))
+'''
+new = '''
+    fail(f"{error} ({mark.line + 1}번째 줄)")
+'''
+
+[[mutation]]
+name = "옛 override 의 사본을 남기지 않는다"
+tests = ["tests/tools/test_manage_offline.py", "-k", "사본을_시각이_든"]
+expect = "red"
+expect_output = ["ValueError: not enough values to unpack"]
+
+[[mutation.edit]]
+file = "deploy/reference/manage.sh"
+old = '''
+    if ! cp -p -- "$target" "$backup" || ! cp -p -- "$target" "$PENDING"; then
+'''
+new = '''
+    if ! cp -p -- "$target" "$PENDING"; then
+'''
+
+[[mutation]]
+name = "offline 의 모르는 옵션을 폴더로 읽는다"
+tests = ["tests/tools/test_manage_offline.py", "-k", "잘못_부른_모양"]
+expect = "red"
+expect_output = ["test_offline_의_잘못_부른_모양은_2_로_끝난다[args6]"]
+
+[[mutation.edit]]
+file = "deploy/reference/manage.sh"
+old = '''
+      -*) usage_error "모르는 옵션입니다: $1" ;;
+'''
+new = '''
+'''
+
+[[mutation]]
+name = "override 프로그램에 타입 우회를 넣는다"
+tests = ["tests/tools/test_manage_offline.py", "-k", "타입_우회가_없다"]
+expect = "red"
+expect_output = ["원칙 III 가 금한다"]
+
+[[mutation.edit]]
+file = "deploy/reference/manage.sh"
+old = '''
+import yaml
+
+
+def fail(message):
+'''
+new = '''
+import yaml
+from typing import cast as c
+
+
+def fail(message):
+'''

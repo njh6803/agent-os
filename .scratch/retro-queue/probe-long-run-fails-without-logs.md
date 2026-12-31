@@ -2,4 +2,4 @@
 
 **상태:** 열림
 **어디로:** `.claude/rules/probes.md`(다섯 번째 반복에서 더할 때): 한 회차가 몇 분을 넘는 탐침은 첫 판부터, 실패하거나 시간을 넘긴 회차에서 그 일을 하는 프로세스의 로그 끝과 상태를 찍는다
-**승인:** 자체 승인 2026-12-28, 1회차, 일지 2026-12-28-1653-deploy-package-measure-joint-runner.md. ADR 불필요
+**승인:** 자체 승인 2026-12-28, 1회차, 일지 2026-12-28-1653-deploy-package-measure-joint-runner.md. ADR 불필요 2회차 2026-12-31, 일지 2026-12-31-0512-offline-transfer-for-closed-networks.md(두 번째 Docker 데몬이 뜨지 않았는데 작업 폴더를 지워 데몬 로그가 없었고, 데몬을 따로 띄워 까닭을 봤다).
