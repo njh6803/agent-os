@@ -5,6 +5,19 @@ import type { components } from "@agent-os/api-client";
 import { failureOf, unreachable } from "../failure";
 import { operatorClient } from "../session";
 
+export {
+  checkEvaluationSetFile,
+  createEvaluationSet,
+  type EvaluationItem,
+  type EvaluationSetSettings,
+  type EvaluationSetVersion,
+  readEvaluationSet,
+  type SaveTarget,
+  type SetFileCheck,
+  type SetFileProblem,
+  updateEvaluationSet,
+} from "./sets";
+
 export type Evaluation = components["schemas"]["EvaluationSummaryRow"];
 export type EvaluationPage = components["schemas"]["EvaluationList"];
 export type EvaluationSet = components["schemas"]["EvaluationSetRow"];

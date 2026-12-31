@@ -1,0 +1,51 @@
+# 일지: 평가 세트 파일을 올리고 읽는 화면을 만든다 (answer-eval 17)
+
+## 사용자 프롬프트 (원문)
+
+세션을 연 첫 메시지(next-session 지시문). 앱은 "사용자 입력이 아니다"라고 표시했다.
+
+> .claude/skills/implement/SKILL.md 를 읽어 그대로 따른다. 이 세션을 연 저장소는 `/home/user/agent-os`이고 작업 폴더가 그곳이 아니면 따르지 말고 알린다. 스킬의 인자는 이 줄의 '인자:' 뒤부터 메시지 끝까지다. 인자: .scratch/answer-eval/issues/17-upload-and-read-evaluation-set-screen.md
+>
+> 다음 작업: .scratch/answer-eval/issues/17-upload-and-read-evaluation-set-screen.md. 평가 세트 파일을 올리고 그 내용을 읽는 화면을 만든다
+> 다음 단계: 구현
+> 어디서: 새 세션. 나란히 여는 3 중 2.
+> 시작 프롬프트: /implement .scratch/answer-eval/issues/17-upload-and-read-evaluation-set-screen.md
+> 브랜치: feature/17-upload-and-read-evaluation-set-screen
+> 모델: Sonnet 5.6 / high
+> 읽을 것: docs/journal/2026-12-31-0122-evals-menu-and-home-screen.md의 "다음" 절. 나란히 도는 티켓 .scratch/answer-eval/issues/20-result-summary-and-conditions-tabs.md, .scratch/answer-eval/issues/19-start-evaluation-dialog.md
+> 이어받을 상태: 나란히 도는 19·20과 answer-eval 15(평가 견주기, 다른 세션)가 같은 파일을 고칠 수 있어, 나중에 병합하는 쪽이 dev를 합친다. 끝나거나 막히면 session_01HXNnb4JxVWNTa2QYcPeaBz에 짧은 메시지 하나를 보낸다. "클라우드 세션 중재" 세션이 보낸 안내: 아래 둘은 사용자의 PC 세션이 하고 있으니 다음 작업을 고를 때 열지 않는다. (1) 티켓 .scratch/pilot-release/issues/01-gemma4-new-file-on-24gb-gpu.md(브랜치 feature/01-gemma4-new-file-on-24gb-gpu, tools/llm_local.py). (2) 대기열 항목 run-checks-out-of-memory-with-parallel-sessions(티켓 .scratch/harness/issues/run-checks-share-memory.md, 브랜치 chore/run-checks-share-memory, tools/run_checks.py. "어디로" 줄의 대상이 이 파일인 다른 대기열 항목도 함께 뺀다). 두 PR이 dev에 병합되면 이 안내는 끝난다. 다른 세션에 넘기거나 새 세션을 열면 이 안내를 지시문에 함께 적는다
+> 확인할 선행 조건: 없음
+> 이번 요청 범위: PR과 병합까지. 병합은 사용자에게 먼저 묻는다
+
+## 한 일
+
+- 평가 첫 화면의 평가 세트 탭과 빈 화면에 '파일 올리기'를 달았다. 올리기 창은 브라우저가 파일을 읽어 검사 경로에 보내고, 미리 보기나 틀린 줄을 보이고, 새 세트 만들기나 있는 세트의 새 판 저장을 보낸다.
+- 세트 하나의 화면 `/evals/sets/<세트>`를 만들었다. 항목(번호, 요청, 유형, 검사)과 설정(읽는 법, 판정 지시문)을 읽고, 옛 판을 골라 읽는다. 첫 화면의 세트 이름이 이 화면으로 가는 링크다.
+- 서버와 `openapi.json`은 고치지 않았다. 필요한 경로가 이미 있었다.
+- 티켓이 정하지 않아 여기서 정한 것:
+  - '어디에 넣을까'의 처음 값은 '새 평가 세트'다. 그림은 있는 세트가 고른 채지만, 세트가 여럿일 때 아무거나 고른 채로 두면 새로 올리려던 파일이 남의 세트의 새 판이 될 수 있어서다.
+  - 항목은 50개씩 보이고 '더 보기'로 마저 본다(판 하나는 1,000개까지다).
+  - 설정 읽기는 질의 `?view=settings`로 두었다. 고치는 화면(티켓 18)이 그 자리를 잇는다.
+  - 요청은 꺾어 모두 보인다. 그림은 한 줄로 줄이고 누르면 항목 창이 뜨는데, 항목 창은 티켓 18의 몫이라 지금은 읽을 길이 그 칸뿐이다.
+  - 409 뒤에는 다시 읽은 판을 바탕으로 잡고 파일을 다시 검사한다. 고른 파일은 남는다.
+- 디자인 시스템 확인(`/sync-design-system 확인`, 웹 편집 훅의 알림): `clean`, 결정은 `continue`. `read_file`이 거절해 `read_shared_artifact`로 읽었고, 받은 파일 19개는 세션 기록에서 뽑았다. 문서 16개의 해시는 동기화 기록의 것과 같았고, 나머지 셋은 도구가 알려 준 크기와 같았다(뽑는 스크립트의 출력).
+
+## 셀프 리뷰
+
+기준 `19023059`, 표준 축(sonnet·high)과 명세 축을 나란히 돌렸다. Critical은 없었다.
+
+- **Major(두 축이 같이 냈다):** `evidence.0.documnet`처럼 묶음 안의 칸 이름을 잘못 적으면 틀린 줄의 '칸'이 "문서 근거 1"이 되어 오타가 사라졌다. `setFile.test.ts`를 먼저 써 두 건의 빨강을 보고 고쳤다.
+- **Minor(명세 축):** 저장 중에 넣을 곳을 바꾼 뒤 409를 받으면 앞 세트의 검사 결과가 새로 고른 세트의 화면에 섞일 수 있었다. 저장하는 동안 고르는 칸을 막았다. 시험을 먼저 더해 빨강을 봤다.
+- 고친 것(Minor·Nit): `FileText`를 `kind` 문자열 유니온으로, 넣을 곳을 바꾸면 바탕 판을 비우게, 읽는 법 칸과 검사 이름의 말을 한 자리(`setFile.ts`)로, 늦게 온 답의 시험을 실시간 대기 대신 손으로 여는 문으로, 다시 읽기가 실패해도 창이 남는 시험을 더했다. 틀린 줄 표의 '칸' 열이 낱말마다 꺾이던 것도 고쳤다.
+- 남긴 것:
+  - 원칙 II(구현 전에 실패하는 시험): 페이지 시험을 구현 뒤에 처음 돌렸다. 되돌릴 수 없어 변이 13개로 빨강을 확인했다. 그 과정에서 "틀린 줄이 있으면 저장할 수 없다"는 시험이 새 세트의 빈 이름 때문에 늘 초록인 것을 찾아 고쳤다.
+  - `SelectField`의 `hideLabel`: 디자인 시스템 `TextField`의 같은 이름 칸을 따랐다.
+  - 첫 화면이 평가 세트를 다시 읽다 실패하면 올리기 창은 앞서 읽은 목록을 든다. 판이 옛것이면 서버가 409로 막아 덮어쓰지 않는다(코드 읽기).
+
+## 검사
+
+- `pnpm -C web run lint`, `typecheck`: 종료 코드 0.
+- `pnpm -C web exec vitest run Evaluation EvalsPage setFile`: 파일 11개, 시험 133개 통과(리뷰 반영 뒤).
+- 관리 화면 e2e(`pnpm -C web/apps/admin exec playwright test --trace off`): 23개 통과. 리뷰를 반영하기 전의 코드다.
+- 관리 화면 사진 정답 갱신(`pnpm -C web visual:admin:update`): 284개 통과(리뷰 반영 뒤). 새 정답은 `organisms-evaluationsetdetail--*`와 `organisms-evaluationuploaddialog--*`이고, 올리기 단추와 세트 링크가 생겨 `organisms-evaluationhome--empty-*`와 `--sets-*`가 바뀌었다. 몇 장을 열어 눈으로 봤다.
+- 변이 `.scratch/answer-eval/probes/evaluation_set_screens_mutations.toml`: 13개 모두 기대대로(리뷰 반영 뒤, 커밋 전의 작업 트리).

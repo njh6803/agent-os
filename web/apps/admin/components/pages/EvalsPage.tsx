@@ -9,6 +9,7 @@ import {
   useEvaluationActions,
   useEvaluationList,
   useEvaluationSets,
+  useSetFileActions,
 } from "../../hooks/queries/evaluations";
 import { useMe } from "../../hooks/queries/session";
 import { useQueryValue } from "../../hooks/useAddressQuery";
@@ -39,6 +40,7 @@ function ConnectedEvaluations() {
     [reloadList, reloadSets],
   );
   const actions = useEvaluationActions(reload);
+  const upload = useSetFileActions(reload);
   if (me.data === undefined) {
     return null;
   }
@@ -57,6 +59,7 @@ function ConnectedEvaluations() {
       }}
       permissions={evaluationPermissions(me.data.tier)}
       actions={actions}
+      upload={upload}
       onMore={() => {
         void list.setSize((size) => size + 1);
       }}

@@ -5,26 +5,34 @@ import { Icon } from "@agent-os/ui";
 import { useId } from "react";
 
 interface SelectFieldProps {
-  /** 칸 위에 늘 보이는 이름. */
+  /** 칸 위에 늘 보이는 이름. `hideLabel` 이면 화면에서만 숨고 칸의 접근 이름은 이 글이다. */
   readonly label: string;
+  /** 라벨을 화면에서만 숨긴다. 칸의 쓰임이 둘레 글로 뻔할 때만 쓴다(평가 세트의 판 고르기). */
+  readonly hideLabel?: boolean;
   readonly value: string;
   readonly options: readonly { readonly value: string; readonly label: string }[];
   readonly onChange: (value: string) => void;
   readonly help?: string | null;
   /** 있으면 오류 상태이고 이 글이 도움말의 자리에 보인다. */
   readonly error?: string | null;
+  readonly disabled?: boolean;
 }
 
 const CONTROL =
-  "block h-control w-full min-w-0 rounded-m border bg-bg-raised px-3 text-body text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring";
+  "block h-control w-full min-w-0 rounded-m border px-3 text-body focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring";
+const LIVE = "border-border-control bg-bg-raised text-text hover:border-text-muted";
+const INVALID = "border-danger bg-bg-raised text-text";
+const DISABLED = "border-border-control bg-disabled text-disabled";
 
 export function SelectField({
   label,
+  hideLabel = false,
   value,
   options,
   onChange,
   help = null,
   error = null,
+  disabled = false,
 }: SelectFieldProps) {
   const id = useId();
   const noteId = `${id}-note`;
@@ -32,18 +40,19 @@ export function SelectField({
   return (
     <div className="flex min-w-0 flex-col gap-1">
       <div className="flex min-w-0 flex-col gap-2">
-        <label htmlFor={id} className="text-small font-medium text-text">
+        <label htmlFor={id} className={hideLabel ? "sr-only" : "text-small font-medium text-text"}>
           {label}
         </label>
         <select
           id={id}
           value={value}
+          disabled={disabled}
           aria-invalid={error === null ? undefined : true}
           aria-describedby={note === null ? undefined : noteId}
           onChange={(event) => {
             onChange(event.currentTarget.value);
           }}
-          className={`${CONTROL} ${error === null ? "border-border-control hover:border-text-muted" : "border-danger"}`}
+          className={`${CONTROL} ${disabled ? DISABLED : error === null ? LIVE : INVALID}`}
         >
           {options.map((option) => (
             <option key={option.value} value={option.value}>

@@ -1,4 +1,4 @@
-// 평가 메뉴의 첫 화면(answer-eval 티켓 16, 명세 Testing Decisions 3). 관리 API로 평가 세트를 만들고 평가를 시작하면 실제
+// 평가 메뉴의 첫 화면(answer-eval 티켓 16, 명세 Testing Decisions 3)과 평가 세트 파일 올리기(티켓 17). 관리 API로 평가 세트를 만들고 평가를 시작하면 실제
 // worker 가 돌리고, 첫 화면에서 '새로 고침'으로 끝난 것을 보고 지운다. 모델은 부르지 않는다. 픽스처 에이전트 echo 는 요청을
 // "echo:<요청>"으로 되돌리고(stack.ts), 세트의 항목은 그 글귀가 답에 있는지만 검사한다.
 
@@ -64,4 +64,37 @@ test("관리 API로 시작한 평가가 첫 화면에 보이고, 새로 고치�
   await page.getByRole("dialog").getByRole("button", { name: "평가 삭제" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(row).toHaveCount(0);
+});
+
+test("평가 세트 파일을 올리면 저장되고 그 세트의 화면에서 항목을 읽는다", async ({ page }) => {
+  const { adminUrl } = stack();
+  const name = `e2e 올리기 ${String(Date.now())}`;
+  const lines = [
+    { id: "first", request: "첫 번째 올린 요청", phrases: { required: ["echo:"] } },
+    { id: "second", request: "두 번째 올린 요청", type: "인사", criterion: "인사한다." },
+  ];
+
+  await signInTo(page, `${adminUrl}/`);
+  await openSection(page, "평가");
+  await page.getByRole("tab", { name: /^평가 세트/ }).click();
+  await page.getByRole("button", { name: "파일 올리기" }).click();
+  await page.getByLabel("평가 세트 파일").setInputFiles({
+    name: "e2e.jsonl",
+    mimeType: "application/jsonl",
+    buffer: Buffer.from(lines.map((line) => JSON.stringify(line)).join("\n"), "utf-8"),
+  });
+  const dialog = page.getByRole("dialog", { name: "파일 올리기" });
+  await expect(dialog).toContainText("항목 2개, 판정 기준 1개.");
+  await dialog.getByLabel("이름").fill(name);
+  await dialog.getByRole("button", { name: "저장" }).click();
+  await expect(dialog).toHaveCount(0);
+
+  await page.getByRole("link", { name }).click();
+  await expect(page).toHaveURL(new RegExp(`^${adminUrl}/evals/sets/[0-9a-f-]{36}$`));
+  await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
+  const items = page.getByRole("table", { name: "항목" });
+  await expect(items.getByRole("row").filter({ hasText: "first" })).toContainText(
+    "첫 번째 올린 요청",
+  );
+  await expect(items.getByRole("row").filter({ hasText: "second" })).toContainText("판정 기준");
 });
