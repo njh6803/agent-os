@@ -2,4 +2,4 @@
 
 **상태:** 열림
 **어디로:** 더함: `docs/constitution/operations.md`의 클라우드 세션 단락에 지정 브랜치와 티켓 브랜치가 어긋날 때의 푸시 방법을 적는다(헌법 문서라 사용자 승인이 따로 필요하다)
-**승인:** 자체 승인 2026-12-31, 1회차, 일지 2026-12-31-1149-worker-closes-connections-cleanly-on-stop.md. ADR 불필요
+**승인:** 자체 승인 2026-12-31, 1회차, 일지 2026-12-31-1149-worker-closes-connections-cleanly-on-stop.md. ADR 불필요 2회차 2026-12-31, 일지 2026-12-31-0322-tildes-bare-links-and-masked-names.md.
