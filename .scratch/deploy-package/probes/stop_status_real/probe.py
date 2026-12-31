@@ -250,14 +250,15 @@ def check_reranker(bundle: Path, rounds: Rounds, ca: Path | None) -> None:
         done = manage(bundle, "up")
         running = "rag-engine-reranker-1" in containers()
         slot.mark(
-            measured=running,
+            measured=done.returncode == 0 and running,
             result=f"종료 {done.returncode}, {time.monotonic() - began:.0f}초",
         )
     done = manage(bundle, "status")
     with rounds.round("status 가 리랭커를 센다") as slot:
         words = listed(done.stdout, "rag-engine").get("reranker", "")
-        counted = bool(words) and "세지 않습니다" not in words
-        slot.mark(measured=counted, result=f"종료 {done.returncode}, reranker {words}")
+        slot.mark(
+            measured=words == "건강합니다", result=f"종료 {done.returncode}, reranker {words}"
+        )
 
 
 def check_down(bundle: Path, rounds: Rounds, *, label: str, docker_config: Path | None) -> None:
@@ -285,8 +286,7 @@ def check_left_over(bundle: Path, rounds: Rounds) -> None:
     env = bundle / "rag-engine" / ".env"
     text = env.read_text(encoding="utf-8")
     env.write_text(text.replace("COMPOSE_PROFILES=reranker\n", ""), encoding="utf-8")
-    ids = lines_of(["docker", "ps", "-q", "--filter", "label=com.docker.compose.project"])
-    up_real.run(["docker", "stop", *ids], timeout=600)
+    up_real.run(["docker", "stop", *containers()], timeout=600)
     up_real.run(["docker", "network", "rm", up_real.NETWORK])
     before = containers()
     down = manage(bundle, "down")

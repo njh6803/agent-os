@@ -234,8 +234,9 @@ cmd_up() {
   return 1
 }
 
-# 끄기는 모든 프로필(--profile '*')을 준다. 선택 서비스를 켰다가 COMPOSE_PROFILES 줄을 지운
-# 설치에서 그 컨테이너가 남은 채 내렸다고 하지 않게 한다.
+# 끄기는 모든 프로필(--profile '*')과 --remove-orphans 를 준다. 선택 서비스를 켰다가
+# COMPOSE_PROFILES 줄을 지웠거나 compose.override.yaml 로 더한 서비스를 지운 설치에서, 그
+# 컨테이너가 남은 채 내렸다고 하지 않게 한다.
 cmd_down() {
   local side next failed=()
   local -A down=() unreadable=()
@@ -248,7 +249,7 @@ cmd_down() {
     # 조용히 본다.
     if ! compose_current "$side" --profile '*' config -q >/dev/null 2>&1; then
       unreadable[$side]=1
-    elif compose_current "$side" --profile '*' down; then
+    elif compose_current "$side" --profile '*' down --remove-orphans; then
       down[$side]=1
     fi
   done

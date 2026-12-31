@@ -704,10 +704,11 @@ def test_끄기는_Agent_OS_를_내린_뒤_문서_검색_서버를_내린다(bun
 
     assert done.code == 0, done.out + done.err
     # 인자가 없어야 볼륨(`-v`, `--volumes`)이 남는다.
-    # 모든 프로필을 주어야 켰다가 설정에서 뺀 선택 서비스까지 내린다.
+    # 모든 프로필과 --remove-orphans 를 주어야 켰다가 설정에서 뺀 서비스까지 내린다.
+    args = ("compose", "--profile", "*", "down", "--remove-orphans")
     assert [(call.folder, call.args) for call in _downs(done)] == [
-        ("agent-os", ("compose", "--profile", "*", "down")),
-        ("rag-engine", ("compose", "--profile", "*", "down")),
+        ("agent-os", args),
+        ("rag-engine", args),
     ]
     assert set(_table(done)) == {"Agent OS", "문서 검색 서버"}
     assert all("내렸습니다" in line for line in _table(done).values())

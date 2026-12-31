@@ -33,6 +33,6 @@
 
 ## 메모
 
-- 끄기와 상태 보기는 `.env`의 `COMPOSE_FILE` 줄이 아니라 폴더의 모습에서 셈한 값을 Compose에 넘긴다(`compose_current`). 끄기는 `--profile '*'`로 내린다. 둘 다 `.env`를 읽지 못한 Compose의 오류 글을 화면에 옮기지 않는다.
+- 끄기와 상태 보기는 `.env`의 `COMPOSE_FILE` 줄이 아니라 폴더의 모습에서 셈한 값을 Compose에 넘긴다(`compose_current`). 끄기는 `--profile '*'`와 `--remove-orphans`로 내린다. 둘 다 `.env`를 읽지 못한 Compose의 오류 글을 화면에 옮기지 않는다.
 - 08이 상태 보기에 검색 토큰의 상태를 더할 때 끝의 결과 표와 종료 코드는 `cmd_status`가 정한다. 상태 보기의 글은 09의 진단 모으기가 그대로 담으므로 비밀 값이 실릴 수 있는 출력을 옮기지 않는다.
 - 켜기(`up`)는 아직 `.env`를 읽지 못한 Compose의 오류 글을 그대로 낸다(티켓 03의 코드. 대기열 항목으로 넘겼다).

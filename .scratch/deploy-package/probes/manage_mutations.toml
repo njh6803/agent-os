@@ -71,15 +71,15 @@ new = '''
 name = "끄기가 볼륨을 지운다"
 tests = ["tests/tools/test_manage.py", "-k", "Agent_OS_를_내린_뒤"]
 expect = "red"
-expect_output = ["'*', 'down', '-v')"]
+expect_output = ["'--remove-orphans', '-v')"]
 
 [[mutation.edit]]
 file = "deploy/reference/manage.sh"
 old = '''
-    elif compose_current "$side" --profile '*' down; then
+    elif compose_current "$side" --profile '*' down --remove-orphans; then
 '''
 new = '''
-    elif compose_current "$side" --profile '*' down -v; then
+    elif compose_current "$side" --profile '*' down --remove-orphans -v; then
 '''
 
 [[mutation]]
@@ -91,13 +91,13 @@ expect_output = ["test_한쪽을_내리지_못해도_다른_쪽을_내리고_표
 [[mutation.edit]]
 file = "deploy/reference/manage.sh"
 old = '''
-    elif compose_current "$side" --profile '*' down; then
+    elif compose_current "$side" --profile '*' down --remove-orphans; then
       down[$side]=1
     fi
 '''
 new = '''
     else
-      compose_current "$side" --profile '*' down || return 1
+      compose_current "$side" --profile '*' down --remove-orphans || return 1
       down[$side]=1
     fi
 '''
@@ -131,10 +131,10 @@ expect_output = ["At index 0 diff: 'unset'"]
 [[mutation.edit]]
 file = "deploy/reference/manage.sh"
 old = '''
-    elif compose_current "$side" --profile '*' down; then
+    elif compose_current "$side" --profile '*' down --remove-orphans; then
 '''
 new = '''
-    elif compose_in "$side" --profile '*' down; then
+    elif compose_in "$side" --profile '*' down --remove-orphans; then
 '''
 
 [[mutation]]
@@ -246,15 +246,15 @@ new = '''
 name = "끄기가 모든 프로필을 주지 않는다"
 tests = ["tests/tools/test_manage.py", "-k", "Agent_OS_를_내린_뒤"]
 expect = "red"
-expect_output = ["At index 0 diff: ('agent-os', ('compose', 'down'))"]
+expect_output = ["At index 0 diff: ('agent-os', ('compose', 'down', '--remove-orphans'))"]
 
 [[mutation.edit]]
 file = "deploy/reference/manage.sh"
 old = '''
-    elif compose_current "$side" --profile '*' down; then
+    elif compose_current "$side" --profile '*' down --remove-orphans; then
 '''
 new = '''
-    elif compose_current "$side" down; then
+    elif compose_current "$side" down --remove-orphans; then
 '''
 
 [[mutation]]
@@ -269,3 +269,18 @@ old = '''
 에 문제가 있습니다. '$(compose_hint "$side" logs --tail 50)' 로'''
 new = '''
 에 문제가 있습니다. 로'''
+
+[[mutation]]
+name = "끄기가 남은 컨테이너를 지우지 않는다"
+tests = ["tests/tools/test_manage.py", "-k", "Agent_OS_를_내린_뒤"]
+expect = "red"
+expect_output = ["At index 0 diff: ('agent-os', ('compose', '--profile', '*', 'down'))"]
+
+[[mutation.edit]]
+file = "deploy/reference/manage.sh"
+old = '''
+    elif compose_current "$side" --profile '*' down --remove-orphans; then
+'''
+new = '''
+    elif compose_current "$side" --profile '*' down; then
+'''
