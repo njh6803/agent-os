@@ -1300,7 +1300,20 @@ def test_인증서를_놓지_못하면_1_로_끝난다(fresh: Bundle) -> None:
 
     assert done.code == 1
     assert "인증서" in done.err
-    assert "bash manage.sh setup" in done.err
+    assert f"bash manage.sh setup --server-name {SERVER}" in done.err
+    assert "--tls-cert" in done.err
+
+
+def test_이름을_바꾸다_모델_폴더에서_실패하면_다시_칠_명령에_새_이름이_있다(
+    fresh: Bundle,
+) -> None:
+    _set_up(fresh)
+
+    done = fresh.run("setup", "--server-name", NEW_SERVER, FAKE_PLACE_FAILS="1")
+
+    assert done.code == 1
+    assert "models/embedding" in done.err
+    assert f"bash manage.sh setup --server-name {NEW_SERVER}" in done.err
 
 
 def test_openssl_이_실패하면_비밀번호를_적지_않고_1_로_끝난다(fresh: Bundle) -> None:
@@ -1855,6 +1868,51 @@ def test_다시_치면_운영자가_더한_사이트와_바꾼_칸은_그대로�
     assert done.code == 0, done.err
     assert _site_bytes(fresh) == before
     assert "docker compose restart" not in done.out
+    assert "public_origin" not in done.out
+    assert "allowed_origins" not in done.out
+
+
+def test_새_이름이_목록_앞에_미리_있으면_두_파일을_두고_주소가_다르다고_알린다(
+    fresh: Bundle,
+) -> None:
+    _set_up(fresh)
+    hosts = f"RAG_ALLOWED_HOSTS={NEW_SERVER},{SERVER},"
+    _edit(fresh.search_env, f"RAG_ALLOWED_HOSTS={SERVER},", hosts)
+    before = _site_bytes(fresh)
+
+    done = fresh.run("setup", "--server-name", NEW_SERVER)
+
+    assert done.code == 0, done.err
+    assert _site_bytes(fresh) == before
+    assert "public_origin" in done.out
+    assert ORIGIN in done.out
+    assert f'"{NEW_ORIGIN}"' in done.out
+
+
+def test_공개_주소가_어느_출처_목록에도_없으면_더하라고_알린다(fresh: Bundle) -> None:
+    listed = '["https://agent.example.com", "https://shop.example.org"]'
+    _edit(_sites(fresh), '["https://agent.example.com"]', listed)
+
+    done = fresh.run(*_setup_args(fresh))
+
+    assert done.code == 0, done.err
+    assert listed in _sites(fresh).read_text(encoding="utf-8")
+    assert "allowed_origins" in done.out
+    assert f'"{ORIGIN}"' in done.out
+
+
+def test_손으로_정한_주소가_출처_목록에_없으면_그_주소를_더하라고_하고_다시_띄우는_법을_알린다(
+    fresh: Bundle,
+) -> None:
+    _set_up(fresh)
+    front = "https://front.example.org"
+    _edit(_portal(fresh), f'"{ORIGIN}"', f'"{front}"')
+
+    done = fresh.run("setup")
+
+    assert done.code == 0, done.err
+    assert f"allowed_origins 어디에도 {front}" in done.out
+    assert "docker compose restart serve widget portal" in done.out
 
 
 def test_서버_이름을_바꾸면_공개_주소와_출처_목록의_옛_주소만_고치고_다시_띄우라고_알린다(

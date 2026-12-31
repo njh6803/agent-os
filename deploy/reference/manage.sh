@@ -143,6 +143,7 @@ SITE_CHANGED=""
 PORTAL_CHANGED=""
 RESTART_NEEDED=""
 SITE_NOTES=()
+ORIGIN_LINES=()
 PUBLIC_KEY=""
 OLD_ORIGIN=""
 PUBLIC_ORIGIN=""
@@ -562,11 +563,11 @@ new_secret() {
   SECRET=$(docker run --rm --log-driver none --network none --entrypoint openssl "$TOOL_IMAGE" \
     rand -hex 32 </dev/null) || die \
     "비밀 값을 만들지 못했습니다." \
-    "위의 Docker 글을 보고 고친 뒤 'bash manage.sh setup' 을 다시 치십시오."
+    "위의 Docker 글을 보고 고친 뒤 '$(retry_command)' 을 다시 치십시오."
   # 값은 오류 글에도 싣지 않는다.
   [[ $SECRET =~ ^[0-9a-f]{64}$ ]] || die \
     "비밀 값을 만드는 컨테이너가 16진수 64자가 아닌 글을 냈습니다." \
-    "'docker version' 으로 Docker 를 확인한 뒤 'bash manage.sh setup' 을 다시 치십시오."
+    "'docker version' 으로 Docker 를 확인한 뒤 '$(retry_command)' 을 다시 치십시오."
 }
 
 # 파일 $1 에서 비어 있는 비밀 칸($2 …)만 새로 만들어 PAIRS 에 더한다.
@@ -671,7 +672,8 @@ place_certificates() {
     "$(bind_mount "$HERE/agent-os/tls" /out/agent-os)" \
     "$(bind_mount "$HERE/rag-engine/tls" /out/rag-engine)" || die \
     "인증서를 놓지 못했습니다." \
-    "위의 글을 보고 인증서(${cert})와 키(${key})의 위치를 확인한 뒤 'bash manage.sh setup' 을 다시 치십시오."
+    "위의 글을 보고 인증서(${cert})와 키(${key})의 위치를 확인한 뒤" \
+    "'$(retry_command)' 에 --tls-cert 와 --tls-key 를 함께 주어 다시 치십시오."
   REPLACED_CERTIFICATES=$replacing
 }
 
@@ -680,7 +682,7 @@ prepare_model_folder() {
   run_as_root 'mkdir -p /models/embedding && chown -R 10001:10001 /models' \
     "$(bind_mount "$HERE/rag-engine/models" /models)" || die \
     "임베딩 모델 폴더(rag-engine/models/embedding)를 만들지 못했습니다." \
-    "위의 글을 보고 고친 뒤 'bash manage.sh setup' 을 다시 치십시오."
+    "위의 글을 보고 고친 뒤 '$(retry_command)' 을 다시 치십시오."
 }
 
 # 위젯 테스트 페이지의 개인 키가 없으면 만들고 주인과 권한을 맞춘다. 공개 키를 PUBLIC_KEY 에 받고,
@@ -843,35 +845,70 @@ fill_template_cells() {
   done
 }
 
-# 모든 사이트의 출처 목록에서 옛 주소 $1 을 새 주소 $2 로 바꾼다. 목록이 여러 줄이어도 된다. 옛
-# 주소를 모르거나 새 주소와 같으면 바꿀 것은 없다. 어느 목록에도 새 주소가 없으면 더할 칸을 알린다.
-replace_old_origin() {
-  local old=$1 new=$2 index line code comment rest inside="" seen=""
-  [[ $old != "$new" ]] || old=""
+# 모든 사이트의 출처 목록(allowed_origins)에 든 줄의 번호를 ORIGIN_LINES 에 담는다. 목록이 여러
+# 줄이어도 된다.
+find_origin_lines() {
+  local index rest inside=""
+  ORIGIN_LINES=()
   for index in "${!SITE_LINES[@]}"; do
-    line=${SITE_LINES[index]}
-    [[ $line =~ ^[[:space:]]*allowed_origins[[:space:]]*= ]] && inside=1
+    [[ ${SITE_LINES[index]} =~ ^[[:space:]]*allowed_origins[[:space:]]*= ]] && inside=1
     [[ -n $inside ]] || continue
-    code=${line%%#*}
-    comment=${line#"$code"}
-    [[ $code != *"\"$new\""* && $code != *"'$new'"* ]] || seen=1
-    if [[ -n $old && ($code == *"\"$old\""* || $code == *"'$old'"*) ]]; then
-      code=${code//"\"$old\""/"\"$new\""}
-      code=${code//"'$old'"/"\"$new\""}
-      SITE_LINES[index]=$code$comment
-      SITE_CHANGED=1
-      seen=1
-    fi
+    ORIGIN_LINES+=("$index")
     # 글자 값 안의 ']'(IPv6 주소)는 목록의 끝이 아니다.
-    rest=$code
+    rest=${SITE_LINES[index]%%#*}
     while [[ $rest =~ \"[^\"]*\"|\'[^\']*\' ]]; do
       rest=${rest/"${BASH_REMATCH[0]}"/}
     done
     [[ $rest != *"]"* ]] || inside=""
   done
-  [[ -n $seen ]] || SITE_NOTES+=(
-    "${SITE_FILE} 의 allowed_origins 에서 바꿀 옛 주소를 찾지 못해 그 목록은 두었습니다."
-    "위젯 테스트 페이지에서 열 사이트의 allowed_origins 에 \"${new}\" 를 더하십시오.")
+}
+
+# 주소 $1 이 어느 출처 목록에든 있는가.
+origin_listed() {
+  local index code
+  find_origin_lines
+  for index in "${ORIGIN_LINES[@]}"; do
+    code=${SITE_LINES[index]%%#*}
+    [[ $code != *"\"$1\""* && $code != *"'$1'"* ]] || return 0
+  done
+  return 1
+}
+
+# 모든 사이트의 출처 목록에서 옛 주소 $1 을 새 주소 $2 로 바꾼다. 옛 주소를 모르거나 새 주소와 같으면
+# 바꿀 것은 없다.
+replace_old_origin() {
+  local old=$1 new=$2 index line code comment
+  [[ -n $old && $old != "$new" ]] || return 0
+  find_origin_lines
+  for index in "${ORIGIN_LINES[@]}"; do
+    line=${SITE_LINES[index]}
+    code=${line%%#*}
+    comment=${line#"$code"}
+    [[ $code == *"\"$old\""* || $code == *"'$old'"* ]] || continue
+    code=${code//"\"$old\""/"\"$new\""}
+    code=${code//"'$old'"/"\"$new\""}
+    SITE_LINES[index]=$code$comment
+    SITE_CHANGED=1
+  done
+}
+
+# 서버 이름을 바꾼 것으로 보지 않은 때에도, 공개 주소가 서버 이름의 주소($1)와 다르거나 어느 출처
+# 목록에도 없으면 알린다. 손으로 정한 앞단의 주소일 수 있어 그 값은 고치지 않는다.
+note_address_mismatch() {
+  local origin=$1 before=${#SITE_NOTES[@]}
+  if [[ ${PUBLIC_ORIGIN,,} != "${origin,,}" ]]; then
+    SITE_NOTES+=(
+      "${PORTAL_CONFIG} 의 public_origin(${PUBLIC_ORIGIN})이 서버 이름의 주소와 달라 그대로 두었습니다."
+      "손으로 정한 앞단의 주소가 아니면 \"${origin}\" 으로 바꾸고, ${SITE_FILE} 의 allowed_origins 에 없으면 더하십시오.")
+  fi
+  if ! origin_listed "$PUBLIC_ORIGIN"; then
+    SITE_NOTES+=(
+      "${SITE_FILE} 의 allowed_origins 어디에도 ${PUBLIC_ORIGIN} 이 없습니다."
+      "위젯 테스트 페이지에서 열 사이트의 allowed_origins 에 \"${PUBLIC_ORIGIN}\" 를 더하십시오.")
+  fi
+  if ((${#SITE_NOTES[@]} > before)); then
+    SITE_NOTES+=("서버가 떠 있으면 두 파일을 고친 뒤 agent-os 폴더에서 'docker compose restart serve widget portal' 을 치십시오.")
+  fi
 }
 
 # 서버 이름을 바꿨는가. 지금 이름($1)과 새 이름이 다를 때다. 새 이름이 받는 목록에 이미 있으면 공개
@@ -896,8 +933,13 @@ fill_site_files() {
   prepare_portal_key
   fill_public_origin "$origin" "$renamed"
   fill_template_cells "$origin"
-  if [[ -n $renamed ]]; then
+  if [[ -z $renamed ]]; then
+    note_address_mismatch "$origin"
+  else
     replace_old_origin "$OLD_ORIGIN" "$origin"
+    origin_listed "$origin" || SITE_NOTES+=(
+      "${SITE_FILE} 의 allowed_origins 에서 바꿀 옛 주소를 찾지 못해 그 목록은 두었습니다."
+      "위젯 테스트 페이지에서 열 사이트의 allowed_origins 에 \"${origin}\" 를 더하십시오.")
   fi
   if [[ -n $KEY_MADE && -z $PEM_FILLED ]]; then
     SITE_NOTES+=(

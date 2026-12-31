@@ -291,3 +291,18 @@ readonly SITE_HEADER='^[[:space:]]*\[\[[[:space:]]*sites[[:space:]]*\]\][[:space
 new = '''
 readonly SITE_HEADER='^[[:space:]]*\[\[sites\]\][[:space:]]*(#.*)?$'
 '''
+
+[[mutation]]
+name = "주소가 맞아도 늘 알린다"
+tests = ["tests/tools/test_manage.py", "-k", "다시_치면_운영자가_더한_사이트"]
+expect = "red"
+expect_output = ["assert 'docker compose restart' not in"]
+
+[[mutation.edit]]
+file = "deploy/reference/manage.sh"
+old = '''
+  if ! origin_listed "$PUBLIC_ORIGIN"; then
+'''
+new = '''
+  if true; then
+'''
