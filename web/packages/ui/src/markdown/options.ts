@@ -15,6 +15,7 @@ import { CITE_PROPERTY } from "./citations";
 import { linkHref } from "./link-url";
 import { remarkAnswer } from "./plugin";
 import { SOURCES_PROPERTY } from "./sources";
+import { remarkTrailingAddress } from "./trailing-address";
 
 const ALLOWED_ELEMENTS = [
   "a",
@@ -69,3 +70,12 @@ export const BASE_OPTIONS = {
   remarkPlugins: [[remarkGfm, { singleTilde: false }], remarkAnswer],
   urlTransform: (url: string): string => linkHref(url) ?? "",
 } satisfies Options;
+
+/**
+ * 아직 덜 온 글(`stage="arriving"`)의 변환 목록. 다 온 답의 목록에 맨 끝의 주소를 글자로 두는 변환을 더한다. `remarkAnswer`
+ * 뒤에 돈다. 먼저 돌면 주소 뒤에 붙은 번호(`…co.kr[1]`)를 가르는 주소 자르기가 벗긴 링크를 보지 못해 대괄호가 보인다.
+ */
+export const ARRIVING_PLUGINS = [
+  ...BASE_OPTIONS.remarkPlugins,
+  remarkTrailingAddress,
+] satisfies Options["remarkPlugins"];
