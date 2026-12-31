@@ -18,6 +18,17 @@ export {
   type VerdictSave,
 } from "./answers";
 export {
+  compareEvaluations,
+  type ComparedPair,
+  type DownloadReport,
+  type EvaluationComparison,
+  type EvaluationReportFile,
+  readComparisonReport,
+  readEvaluationReport,
+  type ReportChoice,
+  type ReportFormat,
+} from "./comparisons";
+export {
   checkEvaluationSetFile,
   createEvaluationSet,
   type EvaluationItem,
@@ -49,11 +60,14 @@ export type ApprovedTool = components["schemas"]["EvaluationApprovedTool"];
 
 /**
  * 평가 목록의 한 쪽(`GET /evaluations`). 도는 것과 기다리는 것(`active`)은 쪽과 상관없이 전부가 도는 차례로 오고, 나머지는
- * 최근에 시작한 것부터 쪽으로 온다. 커서가 null 이면 첫 쪽이다.
+ * 최근에 시작한 것부터 쪽으로 온다. 커서가 null 이면 첫 쪽이다. `limit` 을 주지 않으면 서버의 기본 쪽 크기다.
  */
-export async function listEvaluations(after: string | null): Promise<EvaluationPage> {
+export async function listEvaluations(
+  after: string | null,
+  limit?: number,
+): Promise<EvaluationPage> {
   const { data, error, response } = await operatorClient()
-    .GET("/evaluations", { params: { query: { after } } })
+    .GET("/evaluations", { params: { query: { after, limit } } })
     .catch((cause: unknown) => {
       throw unreachable(cause);
     });

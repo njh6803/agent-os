@@ -39,6 +39,12 @@ export {
   type VerdictActions,
 } from "./answers";
 export {
+  comparisonReportOf,
+  evaluationReportOf,
+  useAllEvaluations,
+  useComparison,
+} from "./comparisons";
+export {
   type SetFileActions,
   useEvaluationSet,
   useSaveEvaluationSet,
