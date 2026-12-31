@@ -54,7 +54,7 @@ CodeRabbit CLI가 이 컨테이너에 없어(`command -v coderabbit`, `cr` 모�
 
 ## 회고
 
-후보 아홉: 승인 다섯(모두 회차), 기각 넷, 넘김 없음. 만료할 대기열 항목은 없었다(`tools/queue_open_rows.py`의 출력).
+후보 열: 승인 여섯(모두 회차), 기각 넷, 넘김 없음. 만료할 대기열 항목은 없었다(`tools/queue_open_rows.py`의 출력).
 
 | 후보 | 판정 | 근거가 된 조건과 간 자리 |
 |---|---|---|
@@ -86,7 +86,8 @@ CodeRabbit CLI가 이 컨테이너에 없어(`command -v coderabbit`, `cr` 모�
 2. 뒤로 넘긴 일: 저장할 때마다 판정 목록의 모든 쪽을 다시 읽는다(PR 직전 `bug-perf-review`의 Minor). 답이 200개를 넘는 평가에서 느려지면 저장한 줄만 캐시에서 바꾼다.
 3. PR #900(answer-eval 21)이 먼저 병합되어 `dev`를 합쳤고 결과 화면의 사진을 다시 찍었다(`visual:admin:update` 338개, 평가 e2e 6개 통과). `EvaluationResult.tsx`의 머리 주석 충돌은 두 설명을 합쳤다. 더 할 일은 없다.
 4. 뒤로 넘긴 일(CodeRabbit 둘째 회차의 Minor): 답 목록이나 평가를 다시 읽다 실패하면 판정 폼이 지워져 저장하지 않은 입력이 사라진다. 저장된 판정은 바뀌지 않는다. 초안을 `EvaluationJudge`가 답마다 들도록 올리면 되지만 변경이 커서(Heavy lift) 이번 PR에서는 하지 않았다. 읽기 실패 때 보인 것을 지우는 것은 관리 화면의 규칙이라 그대로 둔다.
-5. "클라우드 세션 중재" 세션의 안내를 다음 지시문에 옮긴다(위 지시문 원문의 대기열 `run-checks-out-of-memory-with-parallel-sessions`). 그 PR이 dev에 병합되면 끝난다.
+5. 뒤로 넘긴 일(CodeRabbit 셋째 회차의 Minor): 판정 화면에서 Ctrl+Enter를 계속 누르면 반복 `keydown`이 저장 뒤 열린 다음 답에도 닿는다. 그 답에 이미 사람 판정이 있으면 같은 값이 다시 저장되어 저장한 계정과 때가 바뀐다. `JudgePanel.tsx`의 핸들러에서 `event.repeat`이면 기본 동작만 막고 저장하지 않게 하면 된다.
+6. "클라우드 세션 중재" 세션의 안내를 다음 지시문에 옮긴다(위 지시문 원문의 대기열 `run-checks-out-of-memory-with-parallel-sessions`). 그 PR이 dev에 병합되면 끝난다.
 
 ## 검사
 
