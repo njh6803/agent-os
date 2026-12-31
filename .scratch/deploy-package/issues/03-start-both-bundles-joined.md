@@ -51,3 +51,7 @@
 ### 검증
 
 - [x] `CLAUDE.md`의 검증 명령이 모두 초록이다
+
+### 11이 남긴 메모
+
+- 잇는 파일의 이름은 `deploy/reference/join/agent-os.yaml`과 `deploy/reference/join/rag-engine.yaml`이다. 묶음을 짓는 명령(`tools/release.py reference-bundle`)이 이 두 이름과 `deploy/reference/manage.sh`를 담을 파일로 찾는다. 다른 이름을 쓰려면 그 파일의 `REFERENCE_FILES`와 명세 "묶음의 배치"를 함께 고친다
