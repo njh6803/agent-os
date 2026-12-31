@@ -922,6 +922,39 @@ def test_서버_이름_꼴이_아닌_적힌_값은_서버_이름으로_보지_�
     assert "--server-name" in done.err
 
 
+@pytest.mark.parametrize(
+    "written",
+    [
+        "POSTGRES_PASSWORD: kept-value\n",
+        "POSTGRES_PASSWORD:kept-value\n",
+        "\ufeffPOSTGRES_PASSWORD=kept-value\n",
+    ],
+)
+def test_Compose_가_읽는_다른_꼴로_적힌_비밀은_다시_만들지_않는다(
+    bundle: Bundle, written: str
+) -> None:
+    _place_certificates(bundle)
+    _write(bundle.search_env, written + "RAG_ALLOWED_HOSTS=server.example.com,rag-engine\n")
+
+    done = bundle.run("setup")
+
+    assert done.code == 0, done.out + done.err
+    search = bundle.search_env.read_text(encoding="utf-8")
+    assert search.startswith(written)
+    assert search.count("POSTGRES_PASSWORD") == 1
+
+
+def test_목록에_이미_있는_서버_이름을_주면_다른_이름을_바꾸지_않는다(bundle: Bundle) -> None:
+    _place_certificates(bundle)
+    hosts = "RAG_ALLOWED_HOSTS=internal.corp,server.example.com,rag-engine\n"
+    _write(bundle.search_env, hosts)
+
+    done = bundle.run("setup", "--server-name", "server.example.com")
+
+    assert done.code == 0, done.out + done.err
+    assert bundle.search_env.read_text(encoding="utf-8").startswith(hosts)
+
+
 def test_서버_이름은_소문자로_적는다(fresh: Bundle) -> None:
     done = fresh.run(*_setup_args(fresh, "Ref.Example.COM"))
 

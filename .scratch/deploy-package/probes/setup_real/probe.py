@@ -7,7 +7,8 @@
 묶음을 띄워, 443·80·8443·8444·8445 가 서버 밖에서 열리고 9443 은 서버 자신에서만 열리는 것을 본다.
 끝으로 인증서를 바꿔 `setup` 을 다시 치고, `up` 으로는 새 인증서가 들어가지 않는 것과 `setup` 이
 알린 명령을 글자 그대로 치면 들어가는 것을 본다. 그 앞에, 인증서와 키를 바꿔 주거나 짝이 아닌
-둘을 주면 1 로 끝나고 놓인 파일이 그대로인 것을 본다.
+둘, DER 이나 PKCS#12 인증서, 개인 키를 이어 붙인 인증서를 주면 1 로 끝나고 놓인 파일이 그대로인
+것을 본다.
 
 **"서버 밖"**은 기본 브리지 네트워크의 컨테이너에서 서버의 바깥 주소로 잇는 것으로 가늠한다. 다른
 기계에서 보지는 않았다.
@@ -308,9 +309,21 @@ def refuse_wrong_pairs(bundle: Path, originals: Path, home: Path, rounds: Rounds
     cert, key = originals / "live" / "fullchain.pem", originals / "live" / "privkey.pem"
     first_key = originals / "archive" / "privkey1.pem"
     second_cert, _ = issue_certificate(originals, 2)
+    archive = originals / "archive"
+    der, p12 = archive / "cert.der", archive / "cert.p12"
+    up_real.run(["openssl", "x509", "-in", str(cert), "-outform", "DER", "-out", str(der)])
+    up_real.run(
+        ["openssl", "pkcs12", "-export", "-in", str(cert), "-inkey", str(key)]
+        + ["-passout", "pass:", "-out", str(p12)]
+    )
+    both = archive / "with-key.pem"
+    both.write_text(cert.read_text("ascii") + key.read_text("ascii"), encoding="ascii")
     for label, given, reason in (
         ("인증서와 키를 바꿔 주면", (key, cert), "개인 키가 들어 있습니다"),
         ("짝이 아닌 인증서와 키를 주면", (second_cert, first_key), "서로 짝이 아닙니다"),
+        ("DER 형식의 인증서를 주면", (der, key), "PEM 형식이 아닙니다"),
+        ("PKCS#12 파일을 인증서로 주면", (p12, key), "PEM 형식이 아닙니다"),
+        ("개인 키를 이어 붙인 인증서를 주면", (both, key), "개인 키가 들어 있습니다"),
     ):
         setup = ["bash", "manage.sh", "setup", "--tls-cert", str(given[0])]
         setup += ["--tls-key", str(given[1])]

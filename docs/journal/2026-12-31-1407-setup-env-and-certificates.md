@@ -48,3 +48,16 @@
 - 진짜 Docker 프로브 `probes/setup_real/`: 21회차 모두 측정(Engine 29.10.2, Compose 5.8.1).
 - 규칙 `deploy-reference.md`를 고쳐 카나리아를 돌렸다: 통과 4, 실패 0.
 - 첫 커밋 시도는 검사가 모두 통과했는데 거절됐다. `.git/hooks`에 pre-commit 훅과 같은 내용의 `pre-commit.legacy`가 있어 pre-commit 이 자기를 옛 훅으로 다시 불렀다(출력의 `installed in migration mode`). 파일 시각(05:13:59)이 카나리아의 출력(05:14:05)과 맞아, 동시에 뜬 세션의 시작 훅들이 `pre-commit install`을 겹쳐 친 것으로 어림한다. `uv run pre-commit install -f`로 덮어 다시 커밋했다.
+
+## PR 직전 리뷰
+
+CodeRabbit CLI는 이 컨테이너에 없다(`command -v coderabbit cr`이 아무것도 내지 않았다). 대체 둘을 돌린다.
+
+- 보안(`/security-review`, 서브에이전트 하나, 대상은 `2d47edee`와 병합 `fa6d1c14`): HIGH·MEDIUM 지적 0건. 서브에이전트가 `manage.sh`를 읽어 판단했고 아무것도 실행하지 않았다. 지적이 없어 거르는 단계는 돌리지 않았다. 문서 검색 서버의 양식·compose(저장소 밖)와 시험·프로브는 보지 않았다.
+- 버그·성능(`bug-perf-review`, 도구 호출 33번): Major 1, Minor 1, 보류 1, 오탐 2. 셋 다 고쳤다.
+  - Major: DER 인증서나 키, PKCS#12 파일이 검사를 지나 쓰던 PEM 파일을 덮었다(서브에이전트가 컨테이너 안 스크립트의 경로만 바꿔 호스트 OpenSSL 3.0.13 으로 돌려 봤다). PEM 머리 줄을 본다. 진짜 Docker 프로브에 회차 셋(DER, PKCS#12, 개인 키를 이어 붙인 인증서)을 더해 이미지의 OpenSSL 에서 거절되는 것을 봤다.
+  - Minor: 목록에 이미 있는 서버 이름을 주면 그 앞의 다른 이름이 지워졌다. 있는 이름이면 바꾸지 않는다.
+  - 보류(Nit): `이름: 값` 꼴이나 BOM 이 붙은 비밀을 없다고 보고 새로 만들 수 있다. `docker compose config`(5.8.1)로 쳐 보니 Compose 가 셋 다 값으로 읽어, 값이 작아 고쳤다.
+  - 새 시험 넷은 고치기 전에 빨갛던 것을 봤다(4 failed, 83 passed).
+- 리뷰를 반영한 뒤 `tests/tools/test_manage.py`와 `test_shellcheck_gate.py` 90 passed, `setup_real` 24회차 모두 측정, ruff·shellcheck·pyright(시험 파일) 통과.
+- `dev`(#873, #877)를 합친 판에서 `tools/run_checks.py`를 띄웠다가, 리뷰를 고치느라 도중에 멈췄다. 전체 검사는 고친 판의 커밋 pre-commit 이 돈다.

@@ -20,8 +20,10 @@ readonly MIN_COMPOSE=2.20.2
 readonly SIDES=(rag-engine agent-os)
 # 잇는 네트워크 안에서 문서 검색 서버를 부르는 이름이다(join/rag-engine.yaml).
 readonly SEARCH_ALIAS=rag-engine
-# .env 의 한 줄이 `이름=` 으로 시작하는지 보는 패턴의 앞부분이다.
+# .env 의 한 줄이 `이름=` 으로 시작하는지 보는 패턴의 앞부분이다. Compose 는 `이름: 값` 꼴과 첫 줄의
+# BOM 도 읽으므로, 그렇게 적힌 비밀을 없는 것으로 보고 다시 만들지 않는다.
 readonly ENV_LINE_START='^[[:space:]]*(export[[:space:]]+)?'
+readonly BOM=$'\xef\xbb\xbf'
 readonly SERVER_NAME_PATTERN='^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$'
 readonly SERVER_NAME_RULE="서버 이름은 https:// 와 포트 없이 영문자, 숫자, '.', '-' 로 적습니다(예: agent.example.com)"
 # 통합 배포가 문서 검색 서버의 포트를 Agent OS 와 겹치지 않게 옮기는 줄이다.
@@ -50,6 +52,10 @@ fail() {
 if grep -q "PRIVATE KEY" /in/cert; then
   fail "인증서 파일에 개인 키가 들어 있습니다. 인증서와 키의 위치를 바꿔 주지 않았는지 보십시오"
 fi
+grep -q -e "-----BEGIN [A-Z0-9 ]*CERTIFICATE-----" /in/cert ||
+  fail "인증서 파일이 PEM 형식이 아닙니다. -----BEGIN CERTIFICATE----- 로 시작하는 파일이어야 합니다"
+grep -q -e "-----BEGIN [A-Z ]*PRIVATE KEY-----" /in/key ||
+  fail "키 파일이 PEM 형식이 아닙니다. -----BEGIN PRIVATE KEY----- 같은 줄이 있는 파일이어야 합니다"
 cert_public=$(openssl x509 -in /in/cert -noout -pubkey) ||
   fail "인증서 파일을 읽지 못했습니다. PEM 형식의 인증서여야 합니다"
 key_public=$(openssl pkey -in /in/key -passin pass: -pubout) ||
@@ -207,7 +213,7 @@ env_set() {
     matched=""
     for index in "${!keys[@]}"; do
       key=${keys[index]}
-      [[ $line =~ $ENV_LINE_START"$key"[[:space:]]*= ]] || continue
+      [[ ${line#"$BOM"} =~ $ENV_LINE_START"$key"[[:space:]]*[=:] ]] || continue
       matched=1
       if [[ -n ${written[$key]-} ]]; then
         changed=1
@@ -247,7 +253,7 @@ env_set() {
 env_get() {
   local line raw=""
   while IFS= read -r line || [[ -n $line ]]; do
-    [[ $line =~ $ENV_LINE_START"$2"[[:space:]]*=(.*)$ ]] || continue
+    [[ ${line#"$BOM"} =~ $ENV_LINE_START"$2"[[:space:]]*[=:](.*)$ ]] || continue
     raw=${BASH_REMATCH[2]%$'\r'}
   done <"$1"
   if [[ $raw =~ ^[[:space:]]*\"([^\"]*)\" || $raw =~ ^[[:space:]]*\'([^\']*)\' ]]; then
@@ -483,7 +489,10 @@ fill_search_env() {
 
   old=$(current_server_name)
   hosts=$(env_get "$env" RAG_ALLOWED_HOSTS)
-  if [[ $SERVER_NAME != "$old" || ",${hosts//[[:space:]]/}," != *",$SEARCH_ALIAS,"* ]]; then
+  hosts=${hosts//[[:space:]]/}
+  # 목록에 이미 있는 이름을 주면 다른 이름을 그 이름으로 바꾸지 않는다.
+  [[ ",$hosts," != *",$SERVER_NAME,"* ]] || old=$SERVER_NAME
+  if [[ $SERVER_NAME != "$old" || ",$hosts," != *",$SEARCH_ALIAS,"* ]]; then
     PAIRS+=(RAG_ALLOWED_HOSTS "$(allowed_hosts "$old" "$SERVER_NAME" "$hosts")")
   fi
   # 운영자가 바꾼 값(API 포트를 연 것 같은)은 되돌리지 않고 없거나 빈 칸만 채운다. 다른 값은 알린다.
