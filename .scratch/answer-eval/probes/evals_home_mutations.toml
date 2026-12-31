@@ -27,7 +27,7 @@ expect_output = ["expected [ '이어 돌리기', '삭제' ] to deeply equal [ '�
 
 [[mutation.edit]]
 file = "web/apps/admin/components/organisms/EvaluationHome.tsx"
-old = 'const rerunnable = !row.has_approved_tools || permissions.decideApprovals;'
+old = 'const rerunnable = mayRerun(row, permissions);'
 new = 'const rerunnable = true;'
 
 [[mutation]]
@@ -38,7 +38,7 @@ expect = "red"
 expect_output = ["expected [ '삭제' ] to deeply equal [ '실패한 항목 다시 돌리기(판정 1개)', '삭제' ]"]
 
 [[mutation.edit]]
-file = "web/apps/admin/components/organisms/EvaluationHome.tsx"
+file = "web/apps/admin/components/organisms/evaluationText.ts"
 old = 'row.retry_verdicts > 0 ? `판정 ${String(row.retry_verdicts)}${unit}` : null,'
 new = 'null,'
 
