@@ -153,14 +153,14 @@ function takesText(target: EventTarget | null): boolean {
   );
 }
 
-/** 손댄 칸의 값. */
-interface Draft {
+/** 폼의 칸 셋. 초안은 이 가운데 손댄 칸만 든다. */
+interface Values {
   readonly correct: boolean | null;
   readonly ungrounded: boolean | null;
   readonly reason: string;
 }
 
-function savedDraft(saved: HumanVerdict | null): Draft {
+function savedValues(saved: HumanVerdict | null): Values {
   return {
     correct: saved?.correct ?? null,
     ungrounded: saved?.ungrounded ?? null,
@@ -182,14 +182,14 @@ interface FormProps extends Writes {
 
 function VerdictForm({ answer, pending, onSave, onRevert, moves }: FormProps) {
   const saved = answer.human_verdict;
-  const [draft, setDraft] = useState<Draft | null>(null);
-  const { correct, ungrounded, reason } = draft ?? savedDraft(saved);
+  const [draft, setDraft] = useState<Partial<Values>>({});
+  const { correct, ungrounded, reason } = { ...savedValues(saved), ...draft };
 
-  function change(part: Partial<Draft>): void {
-    setDraft((current) => ({ ...(current ?? savedDraft(saved)), ...part }));
+  function change(part: Partial<Values>): void {
+    setDraft((current) => ({ ...current, ...part }));
   }
   function follow(): void {
-    setDraft(null);
+    setDraft({});
   }
 
   function submit(): void {
@@ -199,7 +199,7 @@ function VerdictForm({ answer, pending, onSave, onRevert, moves }: FormProps) {
   }
 
   useEffect(() => {
-    const choose: Readonly<Record<string, Partial<Draft>>> = {
+    const choose: Readonly<Record<string, Partial<Values>>> = {
       "1": { correct: true },
       "2": { correct: false },
       "3": { ungrounded: false },

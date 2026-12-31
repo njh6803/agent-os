@@ -223,8 +223,20 @@ expect_output = ["expected [ true, false ] to deeply equal [ false, true ]"]
 
 [[mutation.edit]]
 file = "web/apps/admin/components/organisms/JudgePanel.tsx"
-old = 'draft ?? savedDraft(saved);'
-new = 'saved === null ? (draft ?? savedDraft(saved)) : savedDraft(saved);'
+old = 'const { correct, ungrounded, reason } = { ...savedValues(saved), ...draft };'
+new = 'const { correct, ungrounded, reason } = saved === null ? { ...savedValues(saved), ...draft } : savedValues(saved);'
+
+[[mutation]]
+name = "한 칸을 고치면 나머지 칸까지 초안에 복사한다"
+runner = "vitest"
+tests = ["apps/admin/components/pages/EvaluationJudgePage.test.tsx"]
+expect = "red"
+expect_output = ["expected [ false, false ] to deeply equal [ true, true ]"]
+
+[[mutation.edit]]
+file = "web/apps/admin/components/organisms/JudgePanel.tsx"
+old = 'setDraft((current) => ({ ...current, ...part }));'
+new = 'setDraft((current) => ({ ...savedValues(saved), ...current, ...part }));'
 
 [[mutation]]
 name = "저장이 가는 동안에도 글쇠를 받는다"

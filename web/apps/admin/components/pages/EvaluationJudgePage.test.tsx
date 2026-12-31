@@ -524,6 +524,21 @@ describe("사람의 판정", () => {
     expect((box instanceof HTMLTextAreaElement && box.value) || "").toBe("쓰던 글");
   });
 
+  test("한 칸만 고치다 다시 읽으면 나머지 칸은 다른 사람이 저장한 값을 보인다", async () => {
+    const { user, server } = await open();
+    await shown(FIRST.request);
+    await user.type(within(side()).getByRole("textbox", { name: /^까닭/ }), "쓰던 글");
+    server.answers = [answer({ human_verdict: humanVerdict() }), SECOND, THIRD];
+
+    await user.click(screen.getByRole("button", { name: "새로 고침" }));
+
+    await waitFor(() => {
+      expect([checked("맞음"), checked("섞이지 않음")]).toEqual([true, true]);
+    });
+    const box = within(side()).getByRole("textbox", { name: /^까닭/ });
+    expect((box instanceof HTMLTextAreaElement && box.value) || "").toBe("쓰던 글");
+  });
+
   test("손대지 않은 칸은 다시 읽은 사람의 판정을 보인다", async () => {
     const { user, server } = await open();
     await shown(FIRST.request);

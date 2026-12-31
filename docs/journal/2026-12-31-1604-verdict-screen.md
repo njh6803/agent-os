@@ -60,7 +60,7 @@ CodeRabbit CLI가 이 컨테이너에 없어(`command -v coderabbit`, `cr` 모�
 |---|---|---|
 | web-verify가 스토리 파일을 불러오지 못해(`Failed to fetch dynamically imported module`) 첫 커밋이 막힘 | 승인(회차) | `storybook-module-fetch-fails-precommit` 5회차. 그 항목의 "어디로"대로 `diagnosing-bugs`로 원인을 가르는 chore 조건이 찼다 |
 | 페이지 시험을 구현 앞에 썼지만 빨강을 보지 않음(표준 축이 잡음) | 승인(회차) | 원칙 II. `web-test-red-not-seen-before-impl` 6회차 |
-| 변이 표를 `expect_output` 없이 먼저 돌림 | 승인(회차) | `mutation-table-checked-late` 19회차(dev를 합치며 다시 셈) |
+| 변이 표를 `expect_output` 없이 먼저 돌림 | 승인(회차) | `mutation-table-checked-late` 20회차(dev를 두 번 합치며 다시 셈) |
 | 세션 깊이가 8/8인데 커밋마다 인계 계기가 옴 | 승인(회차) | `handoff-trigger-repeats-at-depth-limit` 18회차(dev를 합치며 다시 셈) |
 | 디자인 시스템 확인이 `read_file` 거절 뒤 권한 요청을 거침 | 승인(회차) | `sync-skill-lacks-cloud-artifact-tools` 17회차 |
 | 다시 읽기를 새 파일로 뽑아 앞 티켓의 변이 표 원문이 사라짐 | 기각 | pre-commit의 `mutate.py --staged`가 그 자리에서 막았다 |
@@ -77,6 +77,7 @@ CodeRabbit CLI가 이 컨테이너에 없어(`command -v coderabbit`, `cr` 모�
   - 평가를 읽지 못했거나 목록을 읽는 동안에도 첫 답을 주소에 적음. 평가를 읽는 중인지로 가르는 조건은 SWR이 캐시의 값을 다시 읽기를 늦게 시작해 새지 않는 조건이 못 됐다(시험에서 찍어 봤다). 대신 사람이 아직 보지 않은 답이 있는 목록을 성공해 읽었을 때만 적는다.
   - e2e의 정답률 단언 `toContainText("0%")`가 `50%`도 통과시킴. 주소 단언 `/judge$`가 덧붙는 `?answer=`와 부딪침.
 - 변이 표는 20개가 모두 기대대로였다. `pnpm -C web lint`, `typecheck`, 평가 e2e(`evals.e2e.ts`)가 통과했다(각 명령의 종료 코드 0).
+- CodeRabbit이 초안 수정에 답글을 더했다. 첫 수정 때 칸 셋을 모두 초안에 복사해, 손대지 않은 칸이 다른 사람의 저장을 따르지 않는다는 지적이었다. 맞는 지적이었고, 스레드에 "손댄 칸만 초안으로 든다"고 답한 것이 코드와 달랐다. 둘째 회차라 Minor는 보류할 수 있었지만 앞서 한 말을 참으로 만드는 고침이라 반영했다. 시험을 먼저 더해 빨강을 봤고, 초안을 손댄 칸만 담게(`Partial<Values>`) 바꿨다. 변이 표는 21개가 모두 기대대로였다.
 
 ## 다음
 
