@@ -6,7 +6,7 @@
 
 **Blocked by:** 07 (끄기와 상태 보기). 진단 모으기가 상태 보기의 글을 그대로 담는다. 08이 상태 보기에 토큰의 상태를 더하면 진단에도 저절로 든다
 
-**Status:** ready-for-agent
+**Status:** in-progress
 
 ### 백업
 
