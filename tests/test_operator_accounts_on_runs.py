@@ -303,6 +303,8 @@ async def test_쿠키로_온_요청도_거절된_시작은_트레이스를_남�
 _SCHEDULE_ID = "00000000-0000-0000-0000-000000000001"
 _SET_ID = "00000000-0000-0000-0000-000000000002"
 _EVALUATION_ID = "00000000-0000-0000-0000-000000000003"
+_COMPARISON = f"/evaluation-comparison?base={_EVALUATION_ID}&other={_EVALUATION_ID}"
+_COMPARISON_REPORT = f"/evaluation-comparison/report?base={_EVALUATION_ID}&other={_EVALUATION_ID}"
 _GATED: list[tuple[str, str, str, Mapping[str, Json] | None]] = [
     ("list_plugins", "GET", "/plugins", None),
     ("read_plugin", "GET", "/plugins/agent/echo", None),
@@ -367,6 +369,8 @@ _GATED: list[tuple[str, str, str, Mapping[str, Json] | None]] = [
     ("list_evaluation_items", "GET", f"/evaluations/{_EVALUATION_ID}/items", None),
     ("read_evaluation_run", "GET", f"/evaluations/{_EVALUATION_ID}/runs/r1", None),
     ("read_evaluation_report", "GET", f"/evaluations/{_EVALUATION_ID}/report", None),
+    ("compare_evaluations", "GET", _COMPARISON, None),
+    ("read_comparison_report", "GET", _COMPARISON_REPORT, None),
     ("stop_evaluation", "POST", f"/evaluations/{_EVALUATION_ID}/stop", None),
     ("resume_evaluation", "POST", f"/evaluations/{_EVALUATION_ID}/resume", None),
     ("retry_evaluation", "POST", f"/evaluations/{_EVALUATION_ID}/retry", None),

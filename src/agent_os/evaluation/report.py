@@ -32,7 +32,7 @@ from agent_os.evaluation.run_admin import (
     judge_changed_of,
     settings_changed_of,
 )
-from agent_os.evaluation.slots import results_by_slot
+from agent_os.evaluation.slots import results_by_slot, unanswered_count
 from agent_os.evaluation.store import (
     AttemptFailureCause,
     EvaluationState,
@@ -290,7 +290,7 @@ def build_report(
         ),
         slot_count=slot_count,
         finished_count=len(results),
-        failed_count=sum(not result.answered for result in results.values()),
+        failed_count=unanswered_count(results.values()),
         numbers=summarize(version.items, rounds, version.settings.reading, attempts, humans),
         notices=ReportNotices(
             settings_changed=settings_changed_of(record, attempts),

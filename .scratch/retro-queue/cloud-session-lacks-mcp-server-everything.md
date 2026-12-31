@@ -2,4 +2,4 @@
 
 **상태:** 열림
 **어디로:** 더함: `tools/hook_session_web_deps.py`(클라우드 세션 시작의 준비)가 `docs/constitution/operations.md`가 정한 판을 깐다
-**승인:** 자체 승인 2026-12-31, 1회차, 일지 2026-12-31-1149-worker-closes-connections-cleanly-on-stop.md. ADR 불필요
+**승인:** 자체 승인 2026-12-31, 1회차, 일지 2026-12-31-1149-worker-closes-connections-cleanly-on-stop.md. ADR 불필요 2회차 2026-12-31, 일지 2026-12-31-0233-compare-two-evaluations.md.
