@@ -1,0 +1,1 @@
+spdx-exceptions 2.5.0, 만든 사람 The Linux Foundation. 원본(github.com/kemitchell/spdx-exceptions.json)의 README 는 "Copyright © 2010-2015 Linux Foundation and its Contributors. Licensed under the Creative Commons Attribution License 3.0 Unported." 라고 적는다. 라이선스 파일이 없어 package.json 이 적은 CC-BY-3.0 의 표준 글(LICENSE)을 둔다.
