@@ -175,7 +175,7 @@ def test_블록_목록인_글은_거절한다() -> None:
 
 
 async def test_덜_온_인자는_이어_붙이면_라이브러리가_고쳐_읽는다() -> None:
-    """가짜가 두 방식을 같게 하지 못하는 자리다. 서버가 보낸 조각을 잇는 실제 모델도 같다."""
+    """깨진 호출은 두 방식이 갈릴 수 있다. 서버가 보낸 조각을 잇는 실제 모델도 같다."""
     broken = AIMessage(
         content="", invalid_tool_calls=[invalid_tool_call(name="add", args='{"a": 1', id="c1")]
     )
