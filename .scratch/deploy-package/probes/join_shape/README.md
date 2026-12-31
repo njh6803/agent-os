@@ -18,6 +18,8 @@ ADR 0072는 통합 배포의 두 묶음을 Compose 프로젝트 둘로 따로 �
 - `compose.override.yaml`은 아무 파일도 고르지 않을 때만 저절로 실린다. `-f`나 `COMPOSE_FILE`로 다른 파일을 고르면 실리지 않고, 목록에 함께 적으면 실린다.
 - 진짜 두 구성 파일(agent-os `edd2de47`, 문서 검색 서버 dev `fde2deb`)은 이 모양의 전제를 지킨다. 서비스 `serve`와 `server`가 있고, 어느 서비스에도 `networks:` 줄이 없으며, 최상위 네트워크는 `default` 하나다.
 
+2026-12-30에 고정한 판의 구성 파일로 다시 돌렸다. 문서 검색 서버 `0.1.0-rc.7`의 묶음에서 푼 `compose.yaml`(sha256 `0503520fc52bf6bb00049166d3b3fb09892dc5fdd12dec8743753c9b2fdc8e8d`), agent-os `9e51da4c3af935edad29c07cf887e2a0ef8f296c`, Docker Engine 29.10.2, Compose 2.20.2와 5.8.1이다. 열 회차가 모두 측정이고 모두 기대대로이며 종료 코드 0이다. 그 구성 파일에는 `qdrant` 서비스가 더 있고, 어느 서비스에도 `networks:` 줄이 없으며 최상위 네트워크는 `default` 하나다.
+
 ## 결론과 그 한계
 
 잇는 모양은 Compose 2.20.2에서 두 묶음의 파일을 고치지 않고 선다. 다만 프로브가 띄운 것은 busybox이고 진짜 두 묶음이 아니다. 진짜 구성 파일로는 전제 셋을 글로 읽었을 뿐이다. 진짜 묶음에서 서는 것은 통합 배포 시험(명세 Testing Decisions)이 본다. `.env` 파일의 `COMPOSE_FILE`은 이 프로브가 재지 않았고 손으로 한 번 봤다(`../README.md`의 "손으로 본 것"). Docker Engine은 데몬의 판 둘(28.3.3, 29.10.2)에서 돌렸고, `docker` 명령(클라이언트)이 28.3.3인 조합은 돌리지 않았다.

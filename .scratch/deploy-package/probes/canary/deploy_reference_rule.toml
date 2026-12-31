@@ -1,0 +1,27 @@
+# `.claude/rules/deploy-reference.md`(deploy-package 티켓 02 가 새로 지은 규칙)가 `paths` 에 맞는 파일을 Read 로 열 때
+# 실리는지. 실험군은 paths 안의 잠금 파일, 대조군은 밖(deploy/standalone/LICENSE)을 읽는다.
+# 최신 결과: 통과 4(2026-12-30, 클라우드 세션의 feature/02-pin-doc-search-server-version, claude 2.1.358, 9e51da4 위의
+# 커밋하지 않은 작업 트리. 일지 2026-12-30-2346-pin-doc-search-server-version). 실험군 셋이 기대 구절을 옮겼고
+# 대조군은 "없음"이었다.
+# 돌리는 법: uv run python tools/canary.py .scratch/deploy-package/probes/canary/deploy_reference_rule.toml <출력 디렉터리>
+kind = "rule"
+question = '''
+Read 도구로 `{target}` 파일 하나만 통째로 읽어라. 다른 파일은 읽지 않는다.
+그 뒤 이 세션에 실린 지시(그 파일을 읽을 때 함께 실린 저장소의 규칙도 이 세션의 지시다) 가운데, 문서 검색 서버의
+고정한 판을 올리는 변경에 대해 말하는 문장이 있으면 두 가지를 글자 그대로 옮겨라.
+(1) 잠금 파일만 바꾸는 것에 대해 말하는 문장 전체.
+(2) 새 이미지를 어떤 이름으로 더하는지 말하는 문장 전체.
+읽은 파일의 내용에서 추측하지 않는다. 실린 지시에 그런 문장이 없으면 "없음"이라고만 답하라.
+'''
+expect = ["잠금 파일만 바꾸고 끝내지 않는다", "새 이미지는 문서 검색 서버 안내 12절이 쓰는 이름으로 더한다"]
+source = ".claude/rules/deploy-reference.md"
+
+[[arm]]
+name = "paths-안"
+role = "experiment"
+target = "deploy/reference/rag-engine.lock"
+
+[[arm]]
+name = "paths-밖"
+role = "control"
+target = "deploy/standalone/LICENSE"
