@@ -1,0 +1,231 @@
+# answer-streaming 티켓 05 의 변이 표. 겨누는 것은 풀어 보이는 부품(`RevealingMarkdown.tsx`), 덜 온 끝을 감추는 함수
+# (`markdown/settled.ts`), 지난 답을 다시 그리지 않는 `memo`, 덜 온 주소를 벗기는 변환의 차례(`markdown/options.ts`)다. 앞의
+# 셋의 시험은 구현과 함께 썼거나 구현 뒤에 써 빨강을 본 적이 없어 이 표로 본다. 마크다운의 덜 온 글 방식(`Markdown.arriving.test.tsx`)과 순수 함수(`reveal.test.ts`)는 구현 전에 빨강을
+# 봤다.
+#   PYTHONUTF8=1 uv run python tools/mutate.py .scratch/answer-streaming/probes/reveal_mutations.toml [번호 ...]
+
+[runner.vitest]
+command = ["pnpm", "exec", "vitest", "run"]
+cwd = "web"
+judge = "vitest"
+
+[[mutation]]
+name = "닫는 기호를 지어 붙이면 앞부분이 아니게 된다"
+runner = "vitest"
+tests = ["packages/ui/src/markdown/settled.test.ts", "-t", "앞부분이다"]
+expect = "red"
+expect_output = ['**",']
+
+[[mutation.edit]]
+file = "web/packages/ui/src/markdown/settled.ts"
+old = '''
+  return text.slice(0, blocks.cut(text, start));
+'''
+new = '''
+  return `${text.slice(0, blocks.cut(text, start))}**`;
+'''
+
+[[mutation]]
+name = "지난 역따옴표 묶음을 버리지 않고 훑으면 제곱으로 느려진다"
+runner = "vitest"
+tests = ["packages/ui/src/markdown/settled.test.ts", "-t", "스무 배"]
+expect = "red"
+expect_output = ["섞인 역따옴표: "]
+
+[[mutation.edit]]
+file = "web/packages/ui/src/markdown/settled.ts"
+old = '''
+    while ((same?.at(-1) ?? from) < from) same?.pop();
+    return same?.at(-1);
+'''
+new = '''
+    return same?.filter((at) => at >= from).at(-1);
+'''
+
+[[mutation]]
+name = "memo 를 벗기면 지난 답을 다시 읽는다"
+runner = "vitest"
+tests = ["packages/ui/src/components/molecules/Markdown.memo.test.tsx"]
+expect = "red"
+expect_output = ['+   "**지난 답**",']
+
+[[mutation.edit]]
+file = "web/packages/ui/src/components/molecules/Markdown.tsx"
+old = '''export const Markdown = memo(function Markdown('''
+new = '''export const Markdown = (function Markdown('''
+
+[[mutation]]
+name = "immediate 를 버리면 풀어 보인다"
+runner = "vitest"
+tests = ["packages/ui/src/components/molecules/RevealingMarkdown.test.tsx", "-t", "immediate"]
+expect = "red"
+expect_output = ["expected '' to be"]
+
+[[mutation.edit]]
+file = "web/packages/ui/src/components/molecules/RevealingMarkdown.tsx"
+old = '''  const instant = useReducedMotion() || reveal === "immediate";'''
+new = '''  const instant = useReducedMotion();'''
+
+[[mutation]]
+name = "움직임 줄이기를 묻지 않으면 풀어 보인다"
+runner = "vitest"
+tests = ["packages/ui/src/components/molecules/RevealingMarkdown.test.tsx", "-t", "움직임"]
+expect = "red"
+expect_output = ["expected '' to be"]
+
+[[mutation.edit]]
+file = "web/packages/ui/src/components/molecules/RevealingMarkdown.tsx"
+old = '''  const instant = useReducedMotion() || reveal === "immediate";'''
+new = '''  const instant = reveal === "immediate";'''
+
+[[mutation]]
+name = "지난 시간이 아니라 그린 횟수로 세면 늦게 돌아온 글이 다 보이지 않는다"
+runner = "vitest"
+tests = ["packages/ui/src/components/molecules/RevealingMarkdown.test.tsx", "-t", "지난 시간"]
+expect = "red"
+expect_output = ["expected '가나다"]
+
+[[mutation.edit]]
+file = "web/packages/ui/src/components/molecules/RevealingMarkdown.tsx"
+old = '''revealedAfter(previous.shown, previous.text.length, elapsed),'''
+new = '''revealedAfter(previous.shown, previous.text.length, REST_MS),'''
+
+[[mutation]]
+name = "다른 글로 바뀌어도 이어서 풀면 고친 답이 바로 보이지 않는다"
+runner = "vitest"
+tests = ["packages/ui/src/components/molecules/RevealingMarkdown.test.tsx", "-t", "시작하지 않으면"]
+expect = "red"
+expect_output = ["expected '에이전트"]
+
+[[mutation.edit]]
+file = "web/packages/ui/src/components/molecules/RevealingMarkdown.tsx"
+old = '''    if (!text.startsWith(before)) shown = text.length;'''
+new = '''    if (!text.startsWith(before)) shown = progress.shown;'''
+
+[[mutation]]
+name = "글이 바뀔 때마다 바로 보이면 이어서 풀지 않는다"
+runner = "vitest"
+tests = ["packages/ui/src/components/molecules/RevealingMarkdown.test.tsx", "-t", "이어서 푼다"]
+expect = "red"
+expect_output = ["expected '가나다라"]
+
+[[mutation.edit]]
+file = "web/packages/ui/src/components/molecules/RevealingMarkdown.tsx"
+old = '''    if (!text.startsWith(before)) shown = text.length;'''
+new = '''    if (before !== "\u0000") shown = text.length;'''
+
+[[mutation]]
+name = "글자 하나의 경계를 보지 않고 자르면 그림글자가 갈린다"
+runner = "vitest"
+tests = ["packages/ui/src/components/molecules/RevealingMarkdown.test.tsx", "-t", "그림글자"]
+expect = "red"
+expect_output = ["expected '👨"]
+
+[[mutation.edit]]
+file = "web/packages/ui/src/components/molecules/RevealingMarkdown.tsx"
+old = '''  const cut = graphemeCut(text, Math.floor(shown));'''
+new = '''  const cut = Math.floor(shown);'''
+
+[[mutation]]
+name = "푸는 중에도 다 온 글로 그리면 기호와 덜 온 주소가 보인다"
+runner = "vitest"
+tests = ["packages/ui/src/components/molecules/RevealingMarkdown.test.tsx", "-t", "푸는 동안|가운데에 멈춰도"]
+expect = "red"
+expect_output = ['+   "**휴직 기간은']
+
+[[mutation.edit]]
+file = "web/packages/ui/src/components/molecules/RevealingMarkdown.tsx"
+old = '''stage={cut < text.length ? "arriving" : stage}'''
+new = '''stage={stage}'''
+
+[[mutation]]
+name = "다 보인 뒤에 stage 를 버리면 멈춘 답의 주소가 눌린다"
+runner = "vitest"
+tests = ["packages/ui/src/components/molecules/RevealingMarkdown.test.tsx", "-t", "덜 온 글이면"]
+expect = "red"
+expect_output = ["expected 1 to be +0"]
+
+[[mutation.edit]]
+file = "web/packages/ui/src/components/molecules/RevealingMarkdown.tsx"
+old = '''stage={cut < text.length ? "arriving" : stage}'''
+new = '''stage={cut < text.length ? "arriving" : "complete"}'''
+
+[[mutation]]
+name = "주소 벗기기를 부품의 변환 앞에 끼우면 주소 뒤의 번호가 대괄호로 보인다"
+runner = "vitest"
+tests = ["packages/ui/src/components/molecules/Markdown.prefixes.test.tsx", "-t", "쓴 대로"]
+expect = "red"
+expect_output = ["u07-citation"]
+
+[[mutation.edit]]
+file = "web/packages/ui/src/markdown/options.ts"
+old = '''
+  ...BASE_OPTIONS.remarkPlugins,
+  remarkTrailingAddress,
+'''
+new = '''
+  [remarkGfm, { singleTilde: false }],
+  remarkTrailingAddress,
+  remarkAnswer,
+'''
+
+[[mutation]]
+name = "링크 제목의 닫는 글자를 링크마다 끝까지 다시 찾으면 제곱으로 느려진다"
+runner = "vitest"
+tests = ["packages/ui/src/markdown/settled.test.ts", "-t", "스무 배"]
+expect = "red"
+expect_output = ["닫는 괄호가 끝에만 있는 링크 제목: "]
+
+[[mutation.edit]]
+file = "web/packages/ui/src/markdown/settled.ts"
+old = '''
+  at = closers.after(quote, at + 1);
+'''
+new = '''
+  for (at += 1; at < body.length && body[at] !== quote; at += 1) if (body[at] === "\\") at += 1;
+  at = skipSpaces(body, at + 1);
+'''
+
+[[mutation]]
+name = "닫는 글자 뒤의 빈칸을 링크마다 다시 지나면 제곱으로 느려진다"
+runner = "vitest"
+tests = ["packages/ui/src/markdown/settled.test.ts", "-t", "스무 배"]
+expect = "red"
+expect_output = ["닫는 괄호 뒤에 빈칸이 긴 링크 제목: "]
+
+[[mutation.edit]]
+file = "web/packages/ui/src/markdown/settled.ts"
+old = '''
+      this.past.set(close, rest);
+'''
+new = ''
+
+[[mutation]]
+name = "표시만 남은 줄까지 감추지 않으면 빈 글머리표가 그려진다"
+runner = "vitest"
+tests = ["packages/ui/src/components/molecules/Markdown.arriving.test.tsx", "-t", "빈 글머리표"]
+expect = "red"
+expect_output = ['<li class="space-y-1"></li>']
+
+[[mutation.edit]]
+file = "web/packages/ui/src/markdown/settled.ts"
+old = '''
+    return isBare(text.slice(head, at)) ? head : at;
+'''
+new = '''
+    return head > at ? head : at;
+'''
+
+[[mutation]]
+name = "주소 없는 정의의 다음 줄을 감추지 않으면 덜 온 주소가 눌린다"
+runner = "vitest"
+tests = ["packages/ui/src/components/molecules/Markdown.arriving.test.tsx", "-t", "다음 줄에 오는 정의"]
+expect = "red"
+expect_output = ["[ [ 'https://www.example.co/' ]"]
+
+[[mutation.edit]]
+file = "web/packages/ui/src/markdown/settled.ts"
+old = '''
+    if (this.definition !== null) return this.open(text, this.definition);
+'''
+new = ''

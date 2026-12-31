@@ -80,7 +80,7 @@ new = '''$now = 'Collapsed''''
 name = "고른 뒤 다시 읽은 폴더가 -Folder 인지 견주지 않고 돌려준다"
 tests = ["tests/tools/test_open_session.py", "-k", "하나로_읽히지_않으면"]
 expect = "red"
-expect_output = ["AssertionError: 고른=C:\\project\\agent 고쳤다 "]
+expect_output = ["AssertionError: 고른=C:\\project\\agent 읽기=1 고쳤다 "]
 [[mutation.edit]]
 file = "tools/open_session.ps1"
 old = '''if ($shown.Count -gt 0 -and -not (Get-FolderMismatch $shown $folder)) {'''

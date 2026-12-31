@@ -165,6 +165,7 @@ const meta = {
     onRefresh: fn(),
     onMore: fn(),
     onOpenStart: fn(),
+    onCompare: fn(),
     sets: { data: SETS, error: undefined },
     tab: "evaluations",
     onTabChange: fn(),
@@ -284,7 +285,7 @@ export const MenuOpen: Story = {
       within(menu)
         .getAllByRole("menuitem")
         .map((item) => item.textContent),
-    ).toEqual(["실패한 항목 다시 돌리기(실행 3개, 판정 1개)", "삭제"]);
+    ).toEqual(["견주기", "실패한 항목 다시 돌리기(실행 3개, 판정 1개)", "삭제"]);
   },
 };
 

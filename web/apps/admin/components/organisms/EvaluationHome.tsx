@@ -3,8 +3,8 @@
 // 읽지 못하면 실패 하나만 보인다(`.claude/rules/web-admin.md`). 평가도 세트도 없으면 탭 대신 무엇부터 해야 하는지를
 // 적는다.
 //
-// 평가 하나의 화면과 견주기로 가는 링크와 단추는 그 화면을 짓는 티켓이 단다. 눌러도 아무 데로도 가지 않는 단추를 먼저
-// 두지 않는다. 머리의 '평가 시작'은 시작 창을 열어 달라고 알릴 뿐이고 창은 pages 가 세운다. 평가 세트가 있고 '평가 관리'
+// 평가 하나의 화면으로 가는 링크는 줄의 시작한 때다. 견주기는 줄의 메뉴의 "견주기"이고 견줄 수 있는 평가에만 선다(티켓 23,
+// 그림에는 메뉴의 항목이 그려져 있지 않다). 메뉴는 '평가 관리' 권한이 있을 때만 서서, 없는 계정은 결과 화면에서 견준다. 고른 평가를 견줄 평가로 세운 견주기 화면에서 기준을 고른다. 머리의 '평가 시작'은 시작 창을 열어 달라고 알릴 뿐이고 창은 pages 가 세운다. 평가 세트가 있고 '평가 관리'
 // 권한이 있을 때만 선다. 빈 화면과 평가 세트 탭의 "파일 올리기"는 올리기 창(`EvaluationUploadDialog`)을 연다(티켓 17).
 // 올리기 창도 읽기 골격 밖에 둔다. 저장이 거절된 직후 목록을 다시 읽다 실패해도 창과 고른 파일이 남는다.
 //
@@ -17,7 +17,15 @@ import type { Evaluation, EvaluationPage, EvaluationSet } from "../../api/evalua
 import { describeFailure } from "../../api/failure";
 import { formatMinute, localClock } from "../atoms/clock";
 import { EmptyLine } from "../molecules/EmptyLine";
-import { slotUnit, stateLabel } from "./EvaluationStatus";
+import { useGuardedRequest } from "../../hooks/useGuardedRequest";
+import { stateLabel } from "./EvaluationStatus";
+import {
+  finishedSentence,
+  incomparableReason,
+  mayRerun,
+  retryWork,
+  slotWords,
+} from "./evaluationText";
 import { FailureAlert } from "../molecules/FailureAlert";
 import type { EvaluationPermissions } from "./permissions";
 import { Tabs, tabId } from "../molecules/Tabs";
@@ -47,12 +55,6 @@ type DeleteTarget =
   | { readonly kind: "evaluation"; readonly row: Evaluation }
   | { readonly kind: "set"; readonly set: EvaluationSet };
 
-/** 화면 머리 아래에 서는 한 줄의 실패(중지, 이어 돌리기, 다시 돌리기). 다음 중지, 이어 돌리기, 다시 돌리기가 지운다. */
-interface Notice {
-  readonly title: string;
-  readonly cause: unknown;
-}
-
 interface EvaluationHomeProps extends ReadState<readonly EvaluationPage[]> {
   /** 평가 세트의 읽기. 새로 고침과 다시 확인하는 중은 위의 `ReadState` 가 함께 든다(쓰는 쪽이 둘 다 읽는다). */
   readonly sets: { readonly data: readonly EvaluationSet[] | undefined; readonly error: unknown };
@@ -66,6 +68,8 @@ interface EvaluationHomeProps extends ReadState<readonly EvaluationPage[]> {
   readonly onMore: () => void;
   /** 평가 시작 창을 연다. */
   readonly onOpenStart: () => void;
+  /** 이 평가를 견줄 평가로 세운 견주기 화면으로 간다. */
+  readonly onCompare: (id: string) => void;
   /** 열린 모양을 사진에 남기려는 스토리가 args 로 준다. 화면(pages)은 쓰지 않는다(`.claude/rules/web-design.md`). */
   readonly preview?: {
     /** 이 평가의 줄 끝 메뉴를 연 채 그린다. */
@@ -92,12 +96,12 @@ export function EvaluationHome({
   upload,
   onMore,
   onOpenStart,
+  onCompare,
   preview,
   ...read
 }: EvaluationHomeProps) {
   const clock = localClock();
-  const [pending, setPending] = useState(false);
-  const [notice, setNotice] = useState<Notice | null>(null);
+  const { pending, notice, run } = useGuardedRequest();
   const [uploading, setUploading] = useState(false);
   const [deleting, setDeleting] = useState<DeleteTarget | null>(() => {
     const row =
@@ -115,28 +119,12 @@ export function EvaluationHome({
   const total = loaded?.pages[0]?.total ?? 0;
   const empty = loaded !== undefined && loaded.sets.length === 0 && total === 0;
 
-  /** 중지, 이어 돌리기, 다시 돌리기를 보낸다. 가는 동안 다른 동작은 받지 않고, 실패하면 목록 위에 알린다. */
-  async function run(title: string, request: () => Promise<void>): Promise<void> {
-    if (pending) {
-      return;
-    }
-    setPending(true);
-    setNotice(null);
-    try {
-      await request();
-    } catch (cause) {
-      setNotice({ title, cause });
-    } finally {
-      setPending(false);
-    }
-  }
-
   /** 그 상태에서 할 수 있는 것만 담는다(명세 "상태와 차례"의 표, "미리 승인"의 권한). */
   function menuOf(
     row: Evaluation,
     { workerRunning }: { readonly workerRunning: boolean },
   ): readonly ActionMenuItem[] {
-    const rerunnable = !row.has_approved_tools || permissions.decideApprovals;
+    const rerunnable = mayRerun(row, permissions);
     const stop: ActionMenuItem = {
       label: "중지",
       run: () => {
@@ -149,6 +137,22 @@ export function EvaluationHome({
         setDeleting({ kind: "evaluation", row });
       },
     };
+    const compare: readonly ActionMenuItem[] =
+      incomparableReason(row) === null
+        ? [
+            {
+              label: "견주기",
+              run: () => {
+                onCompare(row.id);
+              },
+            },
+          ]
+        : [];
+    /** 끝났거나 중단된 평가의 메뉴. 다른 동작이 있으면 삭제 앞에 가르는 줄을 둔다. */
+    const settled = (rerun: ActionMenuItem | null): readonly ActionMenuItem[] => {
+      const before = rerun === null ? compare : [...compare, rerun];
+      return [...before, before.length === 0 ? remove : { ...remove, separated: true }];
+    };
     switch (row.state) {
       case "queued":
       case "running":
@@ -156,30 +160,28 @@ export function EvaluationHome({
       case "stopping":
         return workerRunning ? [] : [stop];
       case "interrupted":
-        return rerunnable
-          ? [
-              {
+        return settled(
+          rerunnable
+            ? {
                 label: "이어 돌리기",
                 run: () => {
                   void run("평가를 이어 돌리지 못했다", () => actions.resume(row.id));
                 },
-              },
-              { ...remove, separated: true },
-            ]
-          : [remove];
+              }
+            : null,
+        );
       case "finished": {
         const work = retryWork(row);
-        return rerunnable && work !== null
-          ? [
-              {
+        return settled(
+          rerunnable && work !== null
+            ? {
                 label: `실패한 항목 다시 돌리기(${work})`,
                 run: () => {
                   void run("실패한 항목을 다시 돌리지 못했다", () => actions.retry(row.id));
                 },
-              },
-              { ...remove, separated: true },
-            ]
-          : [remove];
+              }
+            : null,
+        );
       }
     }
   }
@@ -359,16 +361,6 @@ export function EvaluationHome({
   );
 }
 
-/** 다시 돌리기가 할 일의 수("실행 2개, 판정 1개"). 할 것이 없으면 null 이다. */
-function retryWork(row: Evaluation): string | null {
-  const unit = slotUnit(row.rounds);
-  const work = [
-    row.retry_runs > 0 ? `실행 ${String(row.retry_runs)}${unit}` : null,
-    row.retry_verdicts > 0 ? `판정 ${String(row.retry_verdicts)}${unit}` : null,
-  ].filter((part) => part !== null);
-  return work.length === 0 ? null : work.join(", ");
-}
-
 /**
  * 평가 세트가 하나도 없을 때 무엇부터 해야 하는지(그림 empty). 그림의 "평가 세트 생성" 단추를 맡은 티켓은 아직 없다.
  */
@@ -420,10 +412,8 @@ function DeleteTargetDialog({
     );
   }
   const { row } = target;
-  const unit = slotUnit(row.rounds);
-  // "개"는 받침이 없고 "번"은 있어 뒤의 조사가 다르다.
-  const subject = unit === "번" ? "이" : "가";
-  const state = `${stateLabel(row.state)}, ${String(row.slot_count)}${unit} 가운데 ${String(row.finished_count)}${unit}${subject} 끝났다`;
+  const { unit } = slotWords(row.rounds);
+  const state = `${stateLabel(row.state)}, ${finishedSentence(row)}`;
   return (
     <ConfirmDeleteDialog
       title="평가를 삭제한다"
