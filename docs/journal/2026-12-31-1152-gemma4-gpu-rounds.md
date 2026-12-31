@@ -150,6 +150,10 @@ A40 회차 뒤(2026-12-31 12시 무렵) `list-gpu-types`를 다시 쳐도 RTX A5
 - 남긴 것: ADR 0073 Consequences의 한 번도 띄워 보지 않았다는 문장은 결정 시점의 사실이라 두었다.
 - 다시 돌린 것: 다음 커밋의 pre-commit 결과로 갈음한다. 첫 커밋 시도는 README 표 세 줄에서 로그 글자의 세로줄이 칸을 나눠 표 검사와 그 시험 1건이 실패했고(시험 11515개는 통과), 세로줄을 이스케이프해 다시 커밋했다.
 
+## PR 직전 리뷰
+
+`coderabbit-review` 서브에이전트가 `--base origin/dev`로 돌렸다. CodeRabbit CLI 0.7.5가 `review_completed`, findings 0건으로 끝났고 바뀐 파일 15개가 모두 대상이었다(서브에이전트의 보고다). `coderabbit auth status`는 `Seat: not assigned`, `Plan: Free`였다. 고친 것과 남긴 것은 없다.
+
 ## 회고
 
 후보 넷: 승인 2, 기각 2, 넘김 0.
@@ -167,3 +171,22 @@ A40 회차 뒤(2026-12-31 12시 무렵) `list-gpu-types`를 다시 쳐도 RTX A5
 기록 커밋 `71577bb8`은 pre-commit을 지났다. 인계 훅의 계기가 왔지만, 이 세션을 연 지시문이 `인계: 커밋 뒤`로 시작해 같은 경계라 넘기지 않고 잇는다(`handoff.md` 1).
 
 남은 것: PR(dev), 봇 회차, 병합 조건의 로컬 모델 시험(빌리기 전에 비용 확인), 병합, `tools/llm_local.py sweep`.
+
+## 넘긴 지시문 (PR 연 뒤 인계)
+
+이 세션의 제목은 `feature/01-gemma4-new-file-on-24gb-gpu`(Sonnet 5.6 / high)였다. PR [njh6803/agent-os#884](https://github.com/njh6803/agent-os/pull/884)를 연 뒤 인계 훅의 계기가 와 넘긴다. 위 "다음"은 PR을 열기 전에 적은 것이고, 남은 것은 아래 지시문이 든다.
+
+```
+다음 작업: .scratch/pilot-release/issues/01-gemma4-new-file-on-24gb-gpu.md. 로컬 모델 시험의 Gemma 4 새 파일과 24GB 고정 옵션 PR의 봇 회차와 병합
+다음 단계: PR 반영·병합
+어디서: 새 세션. git worktree list에서 그 브랜치가 체크아웃된 자리를 찾아 워크트리면 EnterWorktree(path)로 들어가고 주 체크아웃이면 거기서 잇는다
+시작 프롬프트: /implement .scratch/pilot-release/issues/01-gemma4-new-file-on-24gb-gpu.md
+브랜치: feature/01-gemma4-new-file-on-24gb-gpu
+모델: Sonnet 5.6 / high. 2의 잇는 지시문
+읽을 것: docs/journal/2026-12-31-1152-gemma4-gpu-rounds.md의 "PR 직전 리뷰"와 "넘긴 지시문"
+이어받을 상태: 인계: PR 연 뒤. PR njh6803/agent-os#884(base dev). merge.md 2(봇 회차)부터 하고 첫 @coderabbitai review 코멘트를 아직 남기지 않았다. 일지의 "PR 직전 리뷰"와 "넘긴 지시문"은 커밋하지 않았으니 다음 커밋에 싣는다. 병합 조건의 로컬 모델 시험은 아직 돌지 않았다. 빌리기 전에 --yes 없이 쳐 예상 비용을 사용자에게 보이고 확인을 받고, 결과는 PR 본문 체크리스트와 코멘트에 적는다(티켓의 4번 칸이 비어 있다). 앱의 Auto-fix는 켜지 않았다. 일지 docs/journal/2026-12-31-1152-gemma4-gpu-rounds.md
+확인할 선행 조건: Runpod 재고는 시험 직전의 것을 보지 않았다. 이 PC에서 전체 검사가 다른 세션과 겹치면 메모리가 모자라 죽은 기록이 있다(대기열 run-checks-out-of-memory-with-parallel-sessions)
+이번 요청 범위: PR과 병합까지
+```
+
+open-session을 부른다 2026-12-31T07:03:46Z
