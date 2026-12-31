@@ -10,6 +10,7 @@ import { render, within } from "@testing-library/react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { BRACKET_ENDS, DOMAIN_ENDS, MASKED, TILDES } from "../../markdown/cases/as-written";
 import { BREAKS, type ShapeCase } from "../../markdown/cases/breaks";
 import { CITE, CITE_EDGES } from "../../markdown/cases/cite";
 import { COMBINED, SCREEN_INPUTS } from "../../markdown/cases/combined";
@@ -243,6 +244,23 @@ describe("출처 덩이의 경계 입력 3가지", () => {
 
 describe("합친 사례 17가지", () => {
   shapeTests(COMBINED, 17);
+});
+
+// ── 한국어 답을 쓴 대로(티켓 05) ────────────────────────────────────────────────────────────────────────────────
+describe("물결표 6가지", () => {
+  shapeTests(TILDES, 6);
+});
+
+describe("대괄호 없이 쓴 주소에서 도메인의 끝 57가지", () => {
+  shapeTests(DOMAIN_ENDS, 57);
+});
+
+describe("대괄호 없이 쓴 주소에서 짝이 맞지 않는 닫는 괄호 21가지", () => {
+  shapeTests(BRACKET_ENDS, 21);
+});
+
+describe("가린 이름 22가지", () => {
+  shapeTests(MASKED, 22);
 });
 
 describe("문장 끝 번호와 출처 덩이의 그림", () => {

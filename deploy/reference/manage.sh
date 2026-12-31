@@ -3,7 +3,7 @@
 # 서버의 bash 와 docker 를 쓴다. 자기 자리 찾기와 파일의 사본, 이름 바꾸기, 지우기, 링크 풀기,
 # 반입의 폴더와 해시에만 coreutils(dirname, cp, mv, rm, readlink, mkdir, mktemp, chmod,
 # sha256sum)를 부른다. 윈도의 Git Bash 에서는 경로를 바꾸는 cygpath 도 부른다. 그 밖의 도구(tar,
-# chown, YAML 을 읽는 프로그램)는 컨테이너 안에서 돈다.
+# chown, openssl, YAML 을 읽는 프로그램)는 컨테이너 안에서 돈다.
 # 비밀 값은 화면과 명령의 인자에 싣지 않는다. 그래서 .env 는 셸이 직접 읽고 쓰며, 친 명령을 되찍는
 # 추적 기능(set -x)을 켜지 않는다. 실패를 알릴 때는 무엇이 실패했는지와 다음에 할 일을 함께 적는다.
 set -euo pipefail
@@ -26,14 +26,85 @@ readonly COMPOSE_FILE_LINE='^[[:space:]]*(export[[:space:]]+)?COMPOSE_FILE[[:spa
 # 상태 보기가 컨테이너마다 읽는 칸이다. inspect 의 출력에는 환경 변수의 값이 들어 있어, 이 칸만
 # 골라 받고 받은 것도 그대로 화면에 내지 않는다.
 readonly STATE_FORMAT='{{index .Config.Labels "com.docker.compose.service"}}|{{index .Config.Labels "com.docker.compose.oneoff"}}|{{.State.Status}}|{{.State.ExitCode}}|{{.HostConfig.RestartPolicy.Name}}|{{with .State.Health}}{{.Status}}{{end}}'
+# 잇는 네트워크 안에서 문서 검색 서버를 부르는 이름이다(join/rag-engine.yaml).
+readonly SEARCH_ALIAS=rag-engine
+# .env 의 한 줄이 `이름=` 으로 시작하는지 보는 패턴의 앞부분이다. Compose 는 `이름: 값` 꼴과 첫 줄의
+# BOM 도 읽으므로, 그렇게 적힌 비밀을 없는 것으로 보고 다시 만들지 않는다.
+readonly ENV_LINE_START='^[[:space:]]*(export[[:space:]]+)?'
+readonly BOM=$'\xef\xbb\xbf'
+readonly SERVER_NAME_PATTERN='^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$'
+readonly SERVER_NAME_RULE="서버 이름은 https:// 와 포트 없이 영문자, 숫자, '.', '-' 로 적습니다(예: agent.example.com)"
+# 통합 배포가 문서 검색 서버의 포트를 Agent OS 와 겹치지 않게 옮기는 줄이다.
+readonly SEARCH_PORTS=(
+  RAG_ENGINE_ADMIN_PORT=8445
+  RAG_ENGINE_API_BIND=127.0.0.1
+  RAG_ENGINE_API_PORT=9443
+)
+# 인증서를 놓는 컨테이너 안에서 도는 글이다. 원본이 있는지 보는 일부터 덮어쓰기까지 안에서 한다.
+# root 만 읽는 원본을 서버의 계정은 읽지 못하기 때문이다. 인증서 파일은 누구나 읽게 놓이므로 개인
+# 키가 섞였거나 키와 짝이 아니면 아무것도 놓지 않는다. 넷을 다 쓴 뒤에 이름을 바꿔 끼워, 그 전에
+# 실패하면 놓인 인증서가 그대로 남는다. 키는 프록시(그룹 101)만 읽는다.
+# shellcheck disable=SC2016 # 컨테이너 안의 셸이 펼칠 글이다.
+readonly PLACE_CERTIFICATES='
+set -eu
+for name in cert key; do
+  [ -f "/in/$name" ] && [ -s "/in/$name" ] || {
+    echo "$name 파일이 비었거나 보통 파일이 아닙니다" >&2
+    exit 1
+  }
+done
+fail() {
+  echo "$1" >&2
+  exit 1
+}
+if grep -q "PRIVATE KEY" /in/cert; then
+  fail "인증서 파일에 개인 키가 들어 있습니다. 인증서와 키의 위치를 바꿔 주지 않았는지 보십시오"
+fi
+grep -q -e "-----BEGIN [A-Z0-9 ]*CERTIFICATE-----" /in/cert ||
+  fail "인증서 파일이 PEM 형식이 아닙니다. -----BEGIN CERTIFICATE----- 로 시작하는 파일이어야 합니다"
+grep -q -e "-----BEGIN [A-Z ]*PRIVATE KEY-----" /in/key ||
+  fail "키 파일이 PEM 형식이 아닙니다. -----BEGIN PRIVATE KEY----- 같은 줄이 있는 파일이어야 합니다"
+cert_public=$(openssl x509 -in /in/cert -noout -pubkey) ||
+  fail "인증서 파일을 읽지 못했습니다. PEM 형식의 인증서여야 합니다"
+key_public=$(openssl pkey -in /in/key -passin pass: -pubout) ||
+  fail "키 파일을 읽지 못했습니다. 암호를 걸지 않은 PEM 형식의 개인 키여야 합니다"
+[ "$cert_public" = "$key_public" ] || fail "인증서와 키가 서로 짝이 아닙니다"
+trap "rm -f /out/*/*.manage-new" EXIT
+umask 077
+for dir in /out/agent-os /out/rag-engine; do
+  rm -f "$dir/fullchain.pem.manage-new" "$dir/privkey.pem.manage-new"
+  cp /in/cert "$dir/fullchain.pem.manage-new"
+  chown 0:0 "$dir/fullchain.pem.manage-new"
+  chmod 644 "$dir/fullchain.pem.manage-new"
+  cp /in/key "$dir/privkey.pem.manage-new"
+  chown 0:101 "$dir/privkey.pem.manage-new"
+  chmod 640 "$dir/privkey.pem.manage-new"
+done
+for dir in /out/agent-os /out/rag-engine; do
+  mv -f "$dir/fullchain.pem.manage-new" "$dir/fullchain.pem"
+  mv -f "$dir/privkey.pem.manage-new" "$dir/privkey.pem"
+done
+'
 
 # 바꿔 끼우기 전의 새 파일. 도중에 끊기면 비밀 값이 든 사본이 남지 않게 지운다.
 PENDING=""
+# 지금 치는 하위 명령. 다시 칠 명령을 알릴 때 쓴다.
+COMMAND=""
+# setup 이 받은 값과 채운 것.
+SERVER_NAME=""
+CERT=""
+KEY=""
+ANSWER=""
+SECRET=""
+REPLACED_CERTIFICATES=""
+PAIRS=()
+MADE=()
+KEPT_SETTINGS=()
 # 모으기(offline save)가 만드는 중인 폴더와, 띄워 둔 임시 Compose 프로젝트의 이름. 도중에 끝나면
 # 프로젝트를 내리고 폴더를 지운다.
 OFFLINE_WORK=""
 OFFLINE_PROJECT=""
-# 일회용 도구(tar, chown, rm, python)를 부르는 이미지. 묶음의 serve 이미지다.
+# 일회용 도구(tar, chown, rm, python, openssl)를 부르는 이미지. 묶음의 serve 이미지다.
 TOOL_IMAGE=""
 
 cleanup() {
@@ -53,12 +124,18 @@ usage() {
   printf '%s\n' \
     "쓰는 법: bash manage.sh <하위 명령>" \
     "" \
+    "  setup  두 폴더의 .env 와 인증서를 채웁니다" \
     "  up     문서 검색 서버와 Agent OS를 차례로 띄우고 둘을 잇습니다" \
     "  down   Agent OS와 문서 검색 서버를 차례로 내립니다. 데이터는 남습니다" \
     "  status 두 묶음의 컨테이너와 판, 둘을 잇는 네트워크를 보입니다" \
     "  offline save [폴더]               인터넷이 되는 PC에서 이미지와 임베딩 모델을 모읍니다" \
     "  offline load [폴더] [--sha256 값]  모은 것을 이 서버에 올립니다. 값은 모은 쪽에서 찍힌 것" \
-    "  help   이 글을 보입니다"
+    "  help   이 글을 보입니다" \
+    "" \
+    "setup 의 옵션(주지 않은 값은 화면에서 묻습니다):" \
+    "    --server-name <이름>  방문자와 운영자가 브라우저에 치는 서버 이름" \
+    "    --tls-cert <파일>     인증서 파일(중간 인증서를 이어 붙인 것)" \
+    "    --tls-key <파일>      키 파일"
 }
 
 usage_error() {
@@ -127,7 +204,7 @@ ensure_join_network() {
   docker network inspect "$JOIN_NETWORK" >/dev/null 2>&1 && return 0
   docker network create --ipv6=false "$JOIN_NETWORK" >/dev/null || die \
     "두 묶음을 잇는 네트워크(${JOIN_NETWORK})를 만들지 못했습니다." \
-    "위의 Docker 글을 보고 고친 뒤 'bash manage.sh up' 을 다시 치십시오."
+    "위의 Docker 글을 보고 고친 뒤 'bash manage.sh ${COMMAND}' 을 다시 치십시오."
 }
 
 # 폴더 $1 의 COMPOSE_FILE 값. 그 폴더에서 -f 없이 친 docker compose 가 함께 읽을 파일이다.
@@ -149,34 +226,85 @@ compose_file_line_is() {
   [[ $matches -eq 1 && $current == "$2" ]]
 }
 
-# 폴더 $1 의 .env 에서 COMPOSE_FILE 줄만 지금 폴더의 모습에 맞춘다. 맞으면 쓰지 않는다.
-sync_compose_file() {
-  local env=$HERE/$1/.env wanted line matches=0
-  local lines=() out=()
-  wanted="COMPOSE_FILE=$(compose_file_value "$1")"
+# 파일 $2 에서 이름과 값의 쌍($3 $4, …)의 줄만 맞춘다. 맞으면 쓰지 않는다. 다른 줄과 주석은 그대로
+# 둔다. $1 이 private 이면 비밀 값을 담는 파일이라, 새 내용을 쓰기 전에 주인만 읽게 한다(keep 이면
+# 원본의 권한을 둔다). 값은 셸이 직접 쓰고 다른 프로그램의 인자로 넘기지 않는다.
+env_set() {
+  local access=$1 env=$2 line key matched index changed=""
+  local lines=() out=() keys=() values=()
+  local -A written=()
+  shift 2
+  while (($# > 0)); do
+    keys+=("$1")
+    values+=("$2")
+    shift 2
+  done
   # 링크면 가리키는 파일을 고친다. 이름을 바꿔 끼우면 링크가 보통 파일이 되기 때문이다.
   if [[ -L $env ]]; then env=$(readlink -f -- "$env") || return 1; fi
-  compose_file_line_is "$env" "$wanted" && return 0
   mapfile -t lines <"$env" || return 1
   for line in "${lines[@]}"; do
-    if [[ $line =~ $COMPOSE_FILE_LINE ]]; then
-      matches=$((matches + 1))
-      ((matches > 1)) || out+=("$wanted")
-    else
-      out+=("$line")
-    fi
+    matched=""
+    for index in "${!keys[@]}"; do
+      key=${keys[index]}
+      [[ ${line#"$BOM"} =~ $ENV_LINE_START"$key"[[:space:]]*[=:] ]] || continue
+      matched=1
+      if [[ -n ${written[$key]-} ]]; then
+        changed=1
+      else
+        written[$key]=1
+        [[ $line == "$key=${values[index]}" ]] || changed=1
+        out+=("$key=${values[index]}")
+      fi
+      break
+    done
+    [[ -n $matched ]] || out+=("$line")
   done
-  ((matches > 0)) || out+=("$wanted")
+  for index in "${!keys[@]}"; do
+    key=${keys[index]}
+    [[ -n ${written[$key]-} ]] && continue
+    out+=("$key=${values[index]}")
+    changed=1
+  done
+  [[ -n $changed ]] || return 0
 
   # 권한과 주인을 원본대로 둔 사본을 만든 뒤 내용만 새로 쓰고, 이름을 바꿔 끼운다.
   PENDING=$env.manage-new
-  if cp -p -- "$env" "$PENDING" && printf '%s\n' "${out[@]}" >"$PENDING" && mv -f -- "$PENDING" "$env"; then
+  if cp -p -- "$env" "$PENDING" &&
+    { [[ $access != private ]] || chmod go= -- "$PENDING"; } &&
+    printf '%s\n' "${out[@]}" >"$PENDING" &&
+    mv -f -- "$PENDING" "$env"; then
     PENDING=""
     return 0
   fi
   rm -f -- "$PENDING" 2>/dev/null || true
   PENDING=""
   return 1
+}
+
+# 파일 $1 에서 이름 $2 의 값. Compose 처럼 마지막 줄이 이긴다. 따옴표를 벗기고 뒤의 주석을 뗀다.
+# 줄이 없으면 빈 글이다.
+env_get() {
+  local line raw=""
+  while IFS= read -r line || [[ -n $line ]]; do
+    [[ ${line#"$BOM"} =~ $ENV_LINE_START"$2"[[:space:]]*[=:](.*)$ ]] || continue
+    raw=${BASH_REMATCH[2]%$'\r'}
+  done <"$1"
+  if [[ $raw =~ ^[[:space:]]*\"([^\"]*)\" || $raw =~ ^[[:space:]]*\'([^\']*)\' ]]; then
+    printf '%s' "${BASH_REMATCH[1]}"
+    return
+  fi
+  [[ $raw =~ ^[[:space:]]+# ]] && return
+  raw=${raw%%[[:space:]]#*}
+  raw=${raw#"${raw%%[![:space:]]*}"}
+  printf '%s' "${raw%"${raw##*[![:space:]]}"}"
+}
+
+# 폴더 $1 의 .env 에서 COMPOSE_FILE 줄만 지금 폴더의 모습에 맞춘다. 맞으면 쓰지 않는다.
+sync_compose_file() {
+  local env=$HERE/$1/.env wanted
+  wanted=$(compose_file_value "$1")
+  compose_file_line_is "$env" "COMPOSE_FILE=$wanted" && return 0
+  env_set keep "$env" COMPOSE_FILE "$wanted"
 }
 
 # 폴더 $1 에서 docker compose 를 부른다. 읽을 구성 파일은 그 폴더의 .env 가 정한다.
@@ -203,6 +331,361 @@ compose_hint() {
   shift
   printf 'cd "%s" && COMPOSE_FILE=%s docker compose %s' \
     "$HERE/$side" "$(compose_file_value "$side")" "$*"
+}
+
+valid_server_name() {
+  [[ $1 =~ $SERVER_NAME_PATTERN && $1 != "$SEARCH_ALIAS" ]]
+}
+
+require_value() {
+  [[ -n ${2-} ]] || usage_error "$1 뒤에 값이 없습니다."
+}
+
+# setup 의 옵션을 SERVER_NAME, CERT, KEY 에 담는다. 05 와 06 이 옵션을 여기에 더한다.
+parse_setup_options() {
+  while (($# > 0)); do
+    case $1 in
+      --server-name)
+        require_value "$@"
+        SERVER_NAME=${2,,}
+        valid_server_name "$SERVER_NAME" || usage_error "서버 이름이 아닙니다: $2 ($SERVER_NAME_RULE)"
+        ;;
+      --tls-cert)
+        require_value "$@"
+        CERT=$2
+        ;;
+      --tls-key)
+        require_value "$@"
+        KEY=$2
+        ;;
+      *) usage_error "setup 이 모르는 인자입니다: $1" ;;
+    esac
+    shift 2
+  done
+}
+
+# 이미 있는 .env 를 이 계정이 읽고 고칠 수 있는지, 없으면 만들 양식이 있는지 본다.
+require_env_access() {
+  local side env
+  for side in "${SIDES[@]}"; do
+    env=$HERE/$side/.env
+    if [[ -e $env ]]; then
+      [[ -f $env && -r $env && -w $env ]] || die \
+        "${side}/.env 를 읽거나 고칠 수 없습니다. 파일의 주인과 권한을 보십시오." \
+        "sudo 로 만든 파일이면 'sudo bash manage.sh setup' 을 치십시오."
+    else
+      [[ -f $env.example ]] || die \
+        "${side}/.env.example 이 없습니다. 묶음을 다시 풀어 그 파일을 가져오십시오."
+    fi
+  done
+}
+
+# 문서 검색 서버가 받는 서버 이름 가운데 처음 나오는 바깥 이름이다. 손으로 적은 주소(https://…)나
+# 무늬(*.…)처럼 서버 이름의 꼴이 아닌 것은 건너뛴다. 없으면 빈 글이다.
+current_server_name() {
+  local env=$HERE/rag-engine/.env host
+  local hosts=()
+  [[ -f $env ]] || return 0
+  IFS=, read -r -a hosts <<<"$(env_get "$env" RAG_ALLOWED_HOSTS)"
+  for host in "${hosts[@]}"; do
+    host=${host//[[:space:]]/}
+    if valid_server_name "${host,,}"; then
+      printf '%s' "$host"
+      return 0
+    fi
+  done
+}
+
+# 지금 목록($3)의 옛 서버 이름($1)을 새 이름($2)으로 바꾸고 rag-engine 이 들게 한 목록.
+# 운영자가 더한 다른 이름은 둔다.
+allowed_hosts() {
+  local old=$1 new=$2 host list=""
+  local hosts=()
+  IFS=, read -r -a hosts <<<"$3"
+  [[ -n $old ]] || hosts=("$new" "${hosts[@]}")
+  for host in "${hosts[@]}" "$SEARCH_ALIAS"; do
+    host=${host//[[:space:]]/}
+    if [[ -n $old && $host == "$old" ]]; then host=$new; fi
+    [[ -z $host || ",$list," == *",$host,"* ]] || list+=${list:+,}$host
+  done
+  printf '%s' "$list"
+}
+
+certificates_placed() {
+  local side
+  for side in "${SIDES[@]}"; do
+    [[ -f $HERE/$side/tls/fullchain.pem && -f $HERE/$side/tls/privkey.pem ]] || return 1
+  done
+}
+
+# 화면에서 한 줄을 ANSWER 에 받는다.
+ask() {
+  read -r -p "$1" ANSWER || usage_error "입력이 끝나 값을 받지 못했습니다."
+}
+
+ask_required() {
+  ANSWER=""
+  while [[ -z $ANSWER ]]; do
+    ask "$1"
+  done
+}
+
+ask_server_name() {
+  local current=$1 prompt="서버 이름(방문자와 운영자가 브라우저에 치는 이름)"
+  [[ -z $current ]] || prompt+=" [$current]"
+  while true; do
+    ask "$prompt: "
+    if [[ -z $ANSWER && -n $current ]]; then
+      SERVER_NAME=$current
+      return 0
+    fi
+    SERVER_NAME=${ANSWER,,}
+    if valid_server_name "$SERVER_NAME"; then return 0; fi
+    printf '%s\n' "$SERVER_NAME_RULE" >&2
+  done
+}
+
+# $1 이 비어 있지 않으면 놓인 인증서가 있다. 그때 빈 답은 그대로 두라는 뜻이다.
+ask_certificates() {
+  if [[ -z $CERT ]]; then
+    if [[ -n $1 && -z $KEY ]]; then
+      ask "인증서 파일의 위치(비우면 지금 인증서를 그대로 둡니다): "
+      CERT=$ANSWER
+      [[ -n $CERT ]] || return 0
+    else
+      ask_required "인증서 파일의 위치(중간 인증서를 이어 붙인 것): "
+      CERT=$ANSWER
+    fi
+  fi
+  if [[ -z $KEY ]]; then
+    ask_required "키 파일의 위치: "
+    KEY=$ANSWER
+  fi
+}
+
+# 옵션에 없는 값을 화면에서 묻는다. 입력이 화면이 아니면 묻지 않고, 지금 값이 없는 것을 알리고 끝난다.
+gather_inputs() {
+  local current placed=""
+  local missing=()
+  current=$(current_server_name)
+  if certificates_placed; then placed=1; fi
+
+  if [[ ! -t 0 ]]; then
+    [[ -n $SERVER_NAME || -n $current ]] || missing+=(--server-name)
+    if [[ -n $CERT$KEY || -z $placed ]]; then
+      [[ -n $CERT ]] || missing+=(--tls-cert)
+      [[ -n $KEY ]] || missing+=(--tls-key)
+    fi
+    ((${#missing[@]} == 0)) || usage_error "값이 빠졌습니다: ${missing[*]}"
+    SERVER_NAME=${SERVER_NAME:-$current}
+    return 0
+  fi
+
+  [[ -n $SERVER_NAME ]] || ask_server_name "$current"
+  ask_certificates "$placed"
+}
+
+# 폴더 $1 에 .env 가 없으면 양식에서 만든다. 만드는 순간부터 주인만 읽는다.
+create_env_file() {
+  local env=$HERE/$1/.env
+  local lines=()
+  [[ ! -e $env ]] || return 0
+  mapfile -t lines <"$env.example" || return 1
+  PENDING=$env.manage-new
+  rm -f -- "$PENDING" || return 1
+  (umask 077 && printf '%s\n' "${lines[@]}" >"$PENDING") || return 1
+  mv -f -- "$PENDING" "$env" || return 1
+  PENDING=""
+}
+
+# 비밀 값 하나를 SECRET 에 만든다. 서버의 openssl 이 아니라 serve 이미지의 것을 쓰고, 출력이
+# 서버의 로그에 남지 않게 로그를 끈 컨테이너로 띄운다.
+new_secret() {
+  SECRET=$(docker run --rm --log-driver none --network none --entrypoint openssl "$TOOL_IMAGE" \
+    rand -hex 32 </dev/null) || die \
+    "비밀 값을 만들지 못했습니다." \
+    "위의 Docker 글을 보고 고친 뒤 'bash manage.sh setup' 을 다시 치십시오."
+  # 값은 오류 글에도 싣지 않는다.
+  [[ $SECRET =~ ^[0-9a-f]{64}$ ]] || die \
+    "비밀 값을 만드는 컨테이너가 16진수 64자가 아닌 글을 냈습니다." \
+    "'docker version' 으로 Docker 를 확인한 뒤 'bash manage.sh setup' 을 다시 치십시오."
+}
+
+# 파일 $1 에서 비어 있는 비밀 칸($2 …)만 새로 만들어 PAIRS 에 더한다.
+add_missing_secrets() {
+  local env=$1 name
+  shift
+  for name in "$@"; do
+    [[ -z $(env_get "$env" "$name") ]] || continue
+    new_secret
+    PAIRS+=("$name" "$SECRET")
+    MADE+=("$name")
+  done
+}
+
+# PAIRS 와 COMPOSE_FILE 줄을 폴더 $1 의 .env 에 쓴다.
+write_env() {
+  env_set private "$HERE/$1/.env" "${PAIRS[@]}" COMPOSE_FILE "$(compose_file_value "$1")" || die \
+    "${1}/.env 를 고치지 못했습니다. 'ls -la \"${HERE}/${1}\"' 로 .env 와 폴더의 주인과 권한을 고친 뒤" \
+    "'bash manage.sh setup' 을 다시 치십시오."
+}
+
+fill_agent_os_env() {
+  PAIRS=()
+  add_missing_secrets "$HERE/agent-os/.env" \
+    AGENT_OS_DATABASE_PASSWORD WIDGET_ADMIN_DATABASE_PASSWORD
+  write_env agent-os
+}
+
+fill_search_env() {
+  local env=$HERE/rag-engine/.env old hosts pair name value
+  PAIRS=()
+  add_missing_secrets "$env" POSTGRES_PASSWORD QDRANT_API_KEY
+
+  old=$(current_server_name)
+  hosts=$(env_get "$env" RAG_ALLOWED_HOSTS)
+  hosts=${hosts//[[:space:]]/}
+  # 목록에 이미 있는 이름을 주면 다른 이름을 그 이름으로 바꾸지 않는다.
+  [[ ",$hosts," != *",$SERVER_NAME,"* ]] || old=$SERVER_NAME
+  if [[ $SERVER_NAME != "$old" || ",$hosts," != *",$SEARCH_ALIAS,"* ]]; then
+    PAIRS+=(RAG_ALLOWED_HOSTS "$(allowed_hosts "$old" "$SERVER_NAME" "$hosts")")
+  fi
+  # 운영자가 바꾼 값(API 포트를 연 것 같은)은 되돌리지 않고 없거나 빈 칸만 채운다. 다른 값은 알린다.
+  for pair in "${SEARCH_PORTS[@]}"; do
+    name=${pair%%=*}
+    value=$(env_get "$env" "$name")
+    if [[ -z $value ]]; then
+      PAIRS+=("$name" "${pair#*=}")
+    elif [[ $value != "${pair#*=}" ]]; then
+      KEPT_SETTINGS+=("rag-engine/.env 의 ${name} 값 ${value} 은 그대로 두었습니다(통합 배포의 값 ${pair#*=})")
+    fi
+  done
+  write_env rag-engine
+}
+
+# docker 는 --mount 의 값을 CSV 로 읽는다. 원본 경로에 쉼표나 따옴표가 있어도 한 칸이 되게 감싼다.
+# -v 와 달리 원본이 없으면 빈 폴더를 만들지 않고 거절한다.
+bind_mount() {
+  local source
+  source=$(host_path "$1")
+  source=${source//\"/\"\"}
+  printf 'type=bind,"source=%s",target=%s%s' "$source" "$2" "${3:+,$3}"
+}
+
+# serve 이미지의 컨테이너에서 root 로 셸 글 $1 을 돌린다. 나머지 인자는 붙일 --mount 의 값이다.
+run_as_root() {
+  local script=$1 mount
+  local mounts=()
+  shift
+  for mount in "$@"; do
+    mounts+=(--mount "$mount")
+  done
+  docker run --rm --network none --user 0:0 "${mounts[@]}" \
+    --entrypoint sh "$TOOL_IMAGE" -c "$script" </dev/null
+}
+
+absolute_path() {
+  case $1 in
+    \~/*) printf '%s' "$HOME/${1#??}" ;;
+    /* | [A-Za-z]:/*) printf '%s' "$1" ;;
+    *) printf '%s' "$PWD/$1" ;;
+  esac
+}
+
+place_certificates() {
+  local cert key
+  [[ -n $CERT ]] || return 0
+  if [[ -e $HERE/agent-os/tls/fullchain.pem || -e $HERE/rag-engine/tls/fullchain.pem ]]; then
+    REPLACED_CERTIFICATES=1
+  fi
+  cert=$(absolute_path "$CERT")
+  key=$(absolute_path "$KEY")
+  run_as_root "$PLACE_CERTIFICATES" \
+    "$(bind_mount "$cert" /in/cert readonly)" \
+    "$(bind_mount "$key" /in/key readonly)" \
+    "$(bind_mount "$HERE/agent-os/tls" /out/agent-os)" \
+    "$(bind_mount "$HERE/rag-engine/tls" /out/rag-engine)" || die \
+    "인증서를 놓지 못했습니다." \
+    "위의 글을 보고 인증서(${cert})와 키(${key})의 위치를 확인한 뒤 'bash manage.sh setup' 을 다시 치십시오."
+}
+
+# 임베딩 서버는 uid 10001 로 돈다. 폴더를 먼저 만들지 않으면 Docker 가 root 의 폴더로 만든다.
+prepare_model_folder() {
+  run_as_root 'mkdir -p /models/embedding && chown -R 10001:10001 /models' \
+    "$(bind_mount "$HERE/rag-engine/models" /models)" || die \
+    "임베딩 모델 폴더(rag-engine/models/embedding)를 만들지 못했습니다." \
+    "위의 글을 보고 고친 뒤 'bash manage.sh setup' 을 다시 치십시오."
+}
+
+setup_summary() {
+  printf '%s\n' "== 채웠습니다 ==" "  서버 이름  ${SERVER_NAME}"
+  if ((${#MADE[@]} > 0)); then
+    printf '%s\n' "  새로 만든 비밀 값  ${MADE[*]}"
+  else
+    printf '%s\n' "  비밀 값은 이미 있어 그대로 두었습니다"
+  fi
+  if [[ -n $CERT ]]; then
+    printf '%s\n' "  인증서를 두 폴더의 tls/ 에 복사했습니다"
+  else
+    printf '%s\n' "  인증서는 그대로 두었습니다(바꾸려면 --tls-cert 와 --tls-key 를 주십시오)"
+  fi
+  if ((${#KEPT_SETTINGS[@]} > 0)); then
+    printf '  %s\n' "${KEPT_SETTINGS[@]}"
+  fi
+
+  if [[ -n $REPLACED_CERTIFICATES ]]; then
+    printf '%s\n' \
+      "" \
+      "서버가 떠 있으면 프록시가 새 인증서를 읽게 하십시오. 'bash manage.sh up' 으로는 들어가지 않습니다." \
+      "  cd \"${HERE}/agent-os\"" \
+      "  docker compose exec proxy nginx -c /etc/agent-os/proxy/nginx.conf -t" \
+      "  docker compose exec proxy nginx -c /etc/agent-os/proxy/nginx.conf -s reload" \
+      "  cd \"${HERE}/rag-engine\"" \
+      "  docker compose exec proxy nginx -t -c /etc/rag-engine/proxy/nginx.conf" \
+      "  docker compose exec proxy nginx -s reload -c /etc/rag-engine/proxy/nginx.conf"
+  fi
+
+  printf '\n'
+  if [[ -f $HERE/agent-os/portal/keys/portal.pem ]]; then
+    printf '%s\n' "다음: bash manage.sh up"
+  else
+    printf '%s\n' \
+      "다음: agent-os/README.md 3-3, 3-4 절대로 위젯 테스트 페이지의 키와 설정 파일 둘을 채운 뒤" \
+      "      'bash manage.sh up' 을 치십시오."
+  fi
+}
+
+# 이 판의 serve 이미지 이름을 Agent OS 폴더의 .env 에서 읽어 TOOL_IMAGE 에 담는다.
+resolve_image() {
+  local env=$HERE/agent-os/.env namespace version
+  namespace=$(env_get "$env" AGENT_OS_NAMESPACE)
+  version=$(env_get "$env" AGENT_OS_VERSION)
+  [[ -n $namespace && -n $version ]] || die \
+    "agent-os/.env 에 AGENT_OS_NAMESPACE 나 AGENT_OS_VERSION 이 없습니다." \
+    "agent-os/.env.example 의 두 줄을 옮겨 적은 뒤 'bash manage.sh setup' 을 다시 치십시오."
+  TOOL_IMAGE=$namespace/agent-os-runtime:$version
+}
+
+cmd_setup() {
+  parse_setup_options "$@"
+  check_docker
+  require_env_access
+  gather_inputs
+  # 컨테이너를 만들기 전에 잇는 네트워크가 있어야 한다.
+  ensure_join_network
+
+  local side
+  for side in "${SIDES[@]}"; do
+    create_env_file "$side" || die \
+      "${side}/.env 를 만들지 못했습니다. 'ls -la \"${HERE}/${side}\"' 로 폴더의 주인과 권한을 보십시오."
+  done
+  resolve_image
+
+  fill_agent_os_env
+  fill_search_env
+  place_certificates
+  prepare_model_folder
+  setup_summary
 }
 
 cmd_up() {
@@ -1015,10 +1498,15 @@ cmd_offline() {
 }
 
 main() {
+  COMMAND=${1-}
   case ${1-} in
     "" | help)
       (($# <= 1)) || usage_error "help 는 인자를 받지 않습니다."
       usage
+      ;;
+    setup)
+      shift
+      cmd_setup "$@"
       ;;
     up)
       (($# == 1)) || usage_error "up 은 인자를 받지 않습니다."

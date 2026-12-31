@@ -13,6 +13,7 @@
 | `comparison_mutations.toml`(`tools/mutate.py`의 변이 표) | 견주기의 시험(`tests/test_evaluation_comparison_http.py`)이 차이의 방향, 답 없는 회차, 항목의 바뀜, 알림, 거절, 글 빼기를 실제로 재는지 | 티켓 15의 시험 | 테스트 데이터베이스 컨테이너 | 저장소의 판 |
 | `evals_home_mutations.toml`(`tools/mutate.py`의 변이 표) | 평가 첫 화면의 페이지 시험(`EvalsPage.test.tsx`, `EvalsPage.write.test.tsx`)이 상태마다의 메뉴, 권한, 다시 돌리기의 수, 거절당한 삭제, 쓰기 뒤의 다시 읽기, 겹치는 줄, 세트 읽기 실패를 실제로 재는지 | 티켓 16의 시험 | `pnpm -C web install` | 저장소의 판 |
 | `evaluation_result_mutations.toml`(`tools/mutate.py`의 변이 표) | 평가 결과 화면의 페이지 시험(`EvaluationResultPage.test.tsx`)과 첫 화면의 링크 시험이 다시 읽다 실패한 머리, 중지 단추의 조건, 상태 단추의 권한, 끝나지 않은 평가의 비율, 없는 검사의 줄, 판정 토큰, 조사, 링크 주소를 실제로 재는지 | 티켓 20의 시험 | `pnpm -C web install` | 저장소의 판 |
+| `evaluation_set_screens_mutations.toml`(`tools/mutate.py`의 변이 표) | 평가 세트 올리기와 읽기 화면의 페이지 시험(`EvalsPage.upload.test.tsx`, `EvaluationSetPage.test.tsx`)이 UTF-8과 크기의 거름, 늦은 검사 답, 409 뒤의 바탕 판, 틀린 줄의 저장 막기, 413, 저장 뒤의 다시 읽기, 권한, 판의 질의, 옛 판 알림, 항목의 쪽, 세트 링크를 실제로 재는지 | 티켓 17의 시험 | `pnpm -C web install` | 저장소의 판 |
 | `canary/web_admin_permissions.toml`(`tools/canary.py`의 명세) | 관리 화면 규칙(`.claude/rules/web-admin.md`)의 평가 권한 줄이 새 세션에 실리는지 | 티켓 16의 하네스 확인 | 새 `claude -p` 세션 | 2.1.358 |
 
 리눅스에서 `trace_subfolder.py`를 돌리는 명령이다. 워크트리의 절대 경로를 넣는다.

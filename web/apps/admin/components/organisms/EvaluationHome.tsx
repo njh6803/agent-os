@@ -3,14 +3,15 @@
 // 읽지 못하면 실패 하나만 보인다(`.claude/rules/web-admin.md`). 평가도 세트도 없으면 탭 대신 무엇부터 해야 하는지를
 // 적는다.
 //
-// 평가 하나의 화면, 세트 하나의 화면, 시작 창, 견주기로 가는 링크와 단추는 그 화면을 짓는 티켓이 단다. 눌러도 아무 데로도
-// 가지 않는 단추를 먼저 두지 않는다.
+// 평가 하나의 화면, 시작 창, 견주기로 가는 링크와 단추는 그 화면을 짓는 티켓이 단다. 눌러도 아무 데로도 가지 않는 단추를
+// 먼저 두지 않는다. 빈 화면과 평가 세트 탭의 "파일 올리기"는 올리기 창(`EvaluationUploadDialog`)을 연다(티켓 17). 올리기 창도
+// 읽기 골격 밖에 둔다. 저장이 거절된 직후 목록을 다시 읽다 실패해도 창과 고른 파일이 남는다.
 //
 // 줄의 메뉴는 그 상태에서 할 수 있는 것만 보인다. 지우기는 확인 창을 거치고, 서버가 409 로 막으면 그 글이 창 안에 선다.
 // 확인 창은 읽기 골격 밖에 둔다. 골격 안에 두면 지우기가 거절된 직후 목록을 다시 읽다 실패할 때 창이 거절의 글과 함께
 // 통째로 사라진다(백업 목록과 같은 까닭이다).
 import { Alert, Button } from "@agent-os/ui";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import type { Evaluation, EvaluationPage, EvaluationSet } from "../../api/evaluations";
 import { describeFailure } from "../../api/failure";
 import { formatMinute, localClock } from "../atoms/clock";
@@ -25,6 +26,7 @@ import type { ActionMenuItem } from "./ActionMenu";
 import { ConfirmDeleteDialog } from "./ConfirmDeleteDialog";
 import { EvaluationLines, EvaluationTable } from "./EvaluationList";
 import { EvaluationSetLines, EvaluationSetTable } from "./EvaluationSetList";
+import { EvaluationUploadDialog, type UploadActions } from "./EvaluationUploadDialog";
 import { ReadSection, type ReadState } from "./ReadSection";
 
 export type EvaluationTab = "evaluations" | "sets";
@@ -53,6 +55,8 @@ interface EvaluationHomeProps extends ReadState<readonly EvaluationPage[]> {
   readonly onTabChange: (tab: EvaluationTab) => void;
   readonly permissions: EvaluationPermissions;
   readonly actions: EvaluationHomeActions;
+  /** 평가 세트 파일의 검사와 저장. */
+  readonly upload: UploadActions;
   /** 다음 쪽을 더 읽는다. */
   readonly onMore: () => void;
   /** 열린 모양을 사진에 남기려는 스토리가 args 로 준다. 화면(pages)은 쓰지 않는다(`.claude/rules/web-design.md`). */
@@ -78,12 +82,14 @@ export function EvaluationHome({
   onTabChange,
   permissions,
   actions,
+  upload,
   onMore,
   preview,
   ...read
 }: EvaluationHomeProps) {
   const clock = localClock();
   const { pending, notice, run } = useGuardedRequest();
+  const [uploading, setUploading] = useState(false);
   const [deleting, setDeleting] = useState<DeleteTarget | null>(() => {
     const row =
       read.data === undefined
@@ -191,6 +197,16 @@ export function EvaluationHome({
             busy: pending,
             openMenuOf: preview?.openMenuOf ?? null,
           };
+          const uploadButton = (variant: "primary" | "secondary") => (
+            <Button
+              variant={variant}
+              onClick={() => {
+                setUploading(true);
+              }}
+            >
+              파일 올리기
+            </Button>
+          );
           const setProps = {
             sets: setRows,
             clock,
@@ -210,7 +226,7 @@ export function EvaluationHome({
                 </Alert>
               )}
               {empty ? (
-                <EmptyStart />
+                <EmptyStart action={permissions.manage ? uploadButton("primary") : null} />
               ) : (
                 <>
                   <Tabs
@@ -261,9 +277,12 @@ export function EvaluationHome({
                       </>
                     ) : (
                       <>
-                        <p className="text-body text-text-muted">
-                          저장할 때마다 판이 오르고 옛 판은 남는다.
-                        </p>
+                        <div className="flex flex-wrap items-center justify-between gap-3">
+                          <p className="text-body text-text-muted">
+                            저장할 때마다 판이 오르고 옛 판은 남는다.
+                          </p>
+                          {permissions.manage ? uploadButton("secondary") : null}
+                        </div>
                         {setRows.length === 0 ? (
                           <EmptyLine icon="clipboard-check" iconSize="16">
                             평가 세트가 없다
@@ -283,6 +302,19 @@ export function EvaluationHome({
           );
         }}
       </ReadSection>
+      {uploading ? (
+        <EvaluationUploadDialog
+          sets={sets.data ?? []}
+          actions={upload}
+          onSaved={() => {
+            setUploading(false);
+            onTabChange("sets");
+          }}
+          onClose={() => {
+            setUploading(false);
+          }}
+        />
+      ) : null}
       {deleting === null ? null : (
         <DeleteTargetDialog
           target={deleting}
@@ -298,10 +330,9 @@ export function EvaluationHome({
 }
 
 /**
- * 평가 세트가 하나도 없을 때 무엇부터 해야 하는지(그림 empty). 올리기 단추는 그 화면을 짓는 티켓(17)이 단다. 그림의
- * "평가 세트 생성" 단추를 맡은 티켓은 아직 없다.
+ * 평가 세트가 하나도 없을 때 무엇부터 해야 하는지(그림 empty). 그림의 "평가 세트 생성" 단추를 맡은 티켓은 아직 없다.
  */
-function EmptyStart() {
+function EmptyStart({ action }: { readonly action: ReactNode }) {
   return (
     <section
       aria-labelledby="evaluation-empty"
@@ -314,6 +345,7 @@ function EmptyStart() {
         평가 세트는 에이전트에게 보낼 질문과 답을 확인할 검사를 묶은 것이다. 하나를 만들면
         에이전트와 모델을 골라 평가를 시작할 수 있다.
       </p>
+      {action === null ? null : <div className="mt-2 flex flex-wrap gap-2">{action}</div>}
     </section>
   );
 }

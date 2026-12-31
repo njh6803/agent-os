@@ -93,19 +93,36 @@ export function isAsciiDigit(char: string | undefined): boolean {
   return char !== undefined && char >= "0" && char <= "9";
 }
 
-/** 이웃한 글자 노드를 하나로 합치고 빈 글자 노드를 뺀다. 합친 노드에는 위치가 없다. */
+/**
+ * `end` 바로 앞이 글자나 숫자인가. 한글과 전각 숫자, 자리 둘을 쓰는 글자(드문 한자, 수식 글자), 결합 문자가 붙은 글자도 든다.
+ * 앞의 여덟 자리만 본다. 글자와 거기 붙은 결합 문자가 여덟 자리를 넘으면 글자로 보지 않는다.
+ */
+export function letterOrDigitBefore(value: string, end: number): boolean {
+  return /[\p{L}\p{N}]\p{M}*$/u.test(value.slice(Math.max(0, end - 8), end));
+}
+
+/**
+ * 이웃한 글자 노드를 하나로 합치고 빈 글자 노드를 뺀다. 합친 노드의 위치는 앞 노드의 처음에서 뒤 노드의 끝까지이고, 둘 가운데
+ * 하나라도 위치가 없으면 두지 않는다.
+ */
 export function mergeText(children: readonly PhrasingContent[]): PhrasingContent[] {
   const merged: PhrasingContent[] = [];
   for (const child of children) {
     if (child.type === "text" && child.value === "") continue;
     const last = merged.at(-1);
     if (child.type === "text" && last?.type === "text") {
-      merged[merged.length - 1] = text(last.value + child.value);
+      merged[merged.length - 1] = joinText(last, child);
     } else {
       merged.push(child);
     }
   }
   return merged;
+}
+
+function joinText(left: Text, right: Text): Text {
+  const joined = text(left.value + right.value);
+  if (left.position === undefined || right.position === undefined) return joined;
+  return { ...joined, position: { start: left.position.start, end: right.position.end } };
 }
 
 /** 노드 아래의 글자 노드를 이어 붙인다(굵게·기울임 같은 껍데기는 벗긴다). 코드와 줄바꿈 노드는 글자로 세지 않는다. */

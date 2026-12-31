@@ -96,27 +96,43 @@
 
 | 후보 | 판정 | 근거가 된 조건과 간 자리 |
 |---|---|---|
-| web 검사의 브라우저 연결 끊김(앞 세션의 `CreateAccountDialog`, 이 세션의 `ThemePicker`) | 승인(회차) | `storybook-browser-connection-drops-precommit` 5회차(dev를 합치며 다시 셈) |
-| `test_rerun_runner` 시험이 전체 실행에서만 빨감 | 승인(회차) | `rerun-runner-handoff-stop-test-flaky` 4회차 |
-| 클라우드의 디자인 시스템 확인이 `read_file` 거절 뒤 큰 읽기를 함(앞 세션은 컨텍스트에 156KB, 이 세션은 서브에이전트에 맡기고 권한 요청 한 번) | 승인(회차) | `sync-skill-lacks-cloud-artifact-tools` 10회차. chore 조건은 이미 찼다 |
-| 인계받은 세션에 커밋마다 같은 `커밋 뒤` 계기가 다시 옴 | 승인(회차) | `handoff-trigger-repeats-at-depth-limit` 11회차(dev를 합치며 다시 셈) |
+| web 검사의 브라우저 연결 끊김(앞 세션의 `CreateAccountDialog`, 이 세션의 `ThemePicker`) | 승인(회차) | `storybook-browser-connection-drops-precommit` 6회차(dev를 합치며 다시 셈) |
+| `test_rerun_runner` 시험이 전체 실행에서만 빨감 | 승인(회차) | `rerun-runner-handoff-stop-test-flaky` 5회차(dev를 합치며 다시 셈) |
+| 클라우드의 디자인 시스템 확인이 `read_file` 거절 뒤 큰 읽기를 함(앞 세션은 컨텍스트에 156KB, 이 세션은 서브에이전트에 맡기고 권한 요청 한 번) | 승인(회차) | `sync-skill-lacks-cloud-artifact-tools` 14회차(dev를 합치며 다시 셈). chore 조건은 이미 찼다 |
+| 인계받은 세션에 커밋마다 같은 `커밋 뒤` 계기가 다시 옴 | 승인(회차) | `handoff-trigger-repeats-at-depth-limit` 13회차(dev를 합치며 다시 셈) |
 | PR 직전 리뷰와 전체 검사를 나란히 돌려, 지적을 고치느라 돌던 검사를 버림 | 승인 | 새 항목 `full-checks-started-before-pr-review` 1회차 |
 | 검사 러너와 커밋을 겹쳐 돌려 커널이 메모리 부족으로 프로세스를 끔 | 기각(일지에만) | 그 일은 PC 세션이 하는 `run-checks-out-of-memory-with-parallel-sessions`의 것이라 그 파일을 고치지 않는다 |
 | 게이트 명령에 파이프를 붙임 | 기각 | 경고 훅이 그 자리에서 알렸다 |
 | 큰 heredoc, `cd`, 맨 `python` | 기각 | 막는 훅이 막았다 |
 | 검증 중에 dev가 두 번 앞서 전체 검사를 다시 돌림 | 기각 | 푸시 훅이 알렸고 나란히 도는 작업에서 생기는 값이다 |
 
+## 회고 (봇 회차를 넘겨받은 세션)
+
+후보 여덟: 승인 다섯, 기각 셋, 넘김 없음. 만료할 대기열 항목은 없었다(`tools/queue_open_rows.py`의 출력).
+
+| 후보 | 판정 | 근거가 된 조건과 간 자리 |
+|---|---|---|
+| 뒤의 푸시에 달린 claude-review 코멘트를 읽지 않고 첫 것만 보고 | 승인(회차) | 스킬 지침을 어겨 리뷰가 잡았다. 새 항목 `bot-comments-not-reread-after-later-pushes` 1회차 |
+| 넘겨받은 세션에 `커밋 뒤` 인계 계기가 다시 옴 | 승인(회차) | `handoff-trigger-repeats-at-depth-limit` 14회차 |
+| 클라우드의 디자인 시스템 확인이 승인 창을 기다리고 파일을 대화 기록에서 뽑음 | 승인(회차) | `sync-skill-lacks-cloud-artifact-tools` 15회차 |
+| 전체 검사를 기다리는 동안 `dev`가 앞서 다시 합치고 검사 | 승인(회차) | `merge-reverify-loops-while-dev-moves` 7회차 |
+| 스킬의 `gh pr` 명령 대신 `gh api`를 지음 | 승인(회차) | `skills-call-gh-pr-blocked-in-cloud` 20회차 |
+| 합치기 커밋의 첫 시도가 시간 초과로 막힘 | 기각(일지에만) | 부하의 시간 시험은 닫힌 0306이 값을 받아들인 종류다(ADR 0036). 메모리 부족이나 브라우저 꺼짐은 보지 않았다 |
+| 게이트 명령에 파이프를 붙임 | 기각 | 경고 훅이 그 자리에서 알렸다 |
+| 변이를 손으로 되돌리는 Edit가 들여쓰기 때문에 한 번 실패 | 기각 | 도구가 그 자리에서 알렸고 `git diff`로 되돌린 것을 확인했다 |
+
 ## 다음
 
-1. 티켓 20의 dev PR을 열고 봇 회차를 마친 뒤 병합은 사용자에게 먼저 묻는다. 끝나거나 막히면 `session_01HXNnb4JxVWNTa2QYcPeaBz`에 짧은 메시지 하나를 보낸다.
+1. PR #886의 병합은 사용자에게 먼저 묻는다. 끝나거나 막히면 `session_01HXNnb4JxVWNTa2QYcPeaBz`에 짧은 메시지 하나를 보낸다.
 2. 맡은 티켓이 없는 일: 결과 화면 머리의 ⋯(삭제) 메뉴, 그린 화면의 "평가 세트 생성" 단추.
-3. 열린 PR #881이 `web/apps/admin`의 `api/evaluations`, `EvaluationHome.tsx`, `evals.e2e.ts`, `hooks/queries/evaluations`를 함께 고친다. 나중에 병합하는 쪽이 dev를 합친다.
-4. 대기열 `storybook-browser-connection-drops-precommit`이 다섯 번째가 됐다. 그 항목의 "어디로" 줄대로 `diagnosing-bugs`로 원인을 먼저 가른 뒤 고칠 자리를 정한다. 이 PR의 범위가 아니라 따로 한다.
+3. PR #881(answer-eval 17)은 이 브랜치에 합쳤다. 열린 PR #885가 `web/apps/admin`의 평가 파일들을 함께 고친다(`tools/sibling_overlap.py`의 출력). 나중에 병합하는 쪽이 dev를 합친다.
+4. 대기열 `storybook-browser-connection-drops-precommit`이 다섯 번을 넘겼다(6회차). 그 항목의 "어디로" 줄대로 `diagnosing-bugs`로 원인을 먼저 가른 뒤 고칠 자리를 정한다. 이 PR의 범위가 아니라 따로 한다.
 5. PR #886 봇 리뷰에서 뒤로 넘긴 것.
    - 글귀 검사 대상이 모두 검색 도구 실패이면 "숫자" 표의 실패 줄이 "적중에서 빼고 센다"라고만 말한다(코드 읽기: `summary.py`가 그때 0/0을 보내, 화면은 글귀 검사가 없는 세트와 가르지 못한다). 명세의 문장("세트에 글귀 검사도 있으면")을 그대로 지키는 길은 둘로 보인다(코드 읽기, 만들어 보지 않았다). 평가 상세 응답에 글귀 검사가 있는지를 더하거나(`openapi.json`이 바뀐다), 화면이 평가 세트 읽기(`GET /evaluation-sets/{set_id}`)를 한 번 더 불러 항목의 `phrases`를 본다(계약은 그대로다). 분모가 0이면 빼는 대상을 말하지 않는 글로 바꾸는 길도 있다(CodeRabbit의 제안, 명세를 함께 고쳐야 한다).
    - 요약 탭의 막대 표 셋(`Types`, `SearchCounts`, `Consistency`)이 같은 모양이다. 티켓 21이 표를 더할 때 함께 본다.
    - "이 제품이 알 수 없는 것"의 글과 유형별 설명(`TYPE_NOTE`)이 보고서 글의 사본이고 둘을 묶는 시험이 없다.
    - `EvaluationResult.tsx`가 348줄이다. 티켓 21~23이 단추와 탭을 더할 때 알림과 진행을 가를지 본다.
+6. 대기열 `rerun-runner-handoff-stop-test-flaky`가 다섯 번째가 됐다(dev를 합치며 다시 셈). 그 항목의 "어디로" 줄대로 원인을 가른 뒤 고치는 것은 따로 한다.
 
 ## 인계 (`PR 연 뒤`, 2026-12-31)
 
@@ -157,3 +173,4 @@
 - 디자인 시스템 확인(`/sync-design-system 확인`): `clean`, `continue`. 서브에이전트에게 맡겼고 `read_shared_artifact`로 읽어 사용자 승인 창이 떴다.
 - 인계 계기(`커밋 뒤`)가 왔으나 `lineage`가 `depth` 7, `limit` 8이라 넘기지 않았다.
 - 커밋 전 셀프 리뷰(`/code-review`, 고정점 `9ca18272`, 표준 축과 명세 축): Critical은 없었다. Major 1건(claude-review 코멘트 셋 중 하나만 읽고 적었다)과 Minor 2건(글귀 검사를 고치는 길을 좁게 적었다)을 일지에서 고쳤다. 코드, 스토리, 사진, 변이 표에는 지적이 없었다.
+- 고침 커밋 뒤 `origin/dev`(`ee689047`, #874·#881·#887·#882)를 다시 합쳤다. 충돌은 문서 다섯과 `EvaluationHome.tsx`, `evals.e2e.ts`였고 양쪽을 살렸다. 합친 상태에서 `vitest run apps/admin` 1258개, `visual:admin:update` 298개(바뀐 사진 없음, `git status`), 관리 화면 e2e 23개, web의 `typecheck`·`lint`·`format`, 변이 표 셋의 `--check`가 통과했다(각 명령의 종료 코드 0).

@@ -20,6 +20,8 @@ import {
 } from "../../../api/evaluations";
 import { READ } from "../admin";
 
+export { type SetFileActions, useEvaluationSet, useSetFileActions } from "./sets";
+
 /** SWR 키. 쪽은 커서로 갈린다. 계정이 바뀌면 화면을 새로 불러와 캐시가 남지 않으므로 계정은 싣지 않는다. */
 export const evaluationKeys = {
   page: (after: string | null) => ["evaluations", after] as const,
