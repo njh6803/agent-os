@@ -215,3 +215,17 @@ old = '''
 new = '''
     return head > at ? head : at;
 '''
+
+[[mutation]]
+name = "주소 없는 정의의 다음 줄을 감추지 않으면 덜 온 주소가 눌린다"
+runner = "vitest"
+tests = ["packages/ui/src/components/molecules/Markdown.arriving.test.tsx", "-t", "다음 줄에 오는 정의"]
+expect = "red"
+expect_output = ["[ [ 'https://www.example.co/' ]"]
+
+[[mutation.edit]]
+file = "web/packages/ui/src/markdown/settled.ts"
+old = '''
+    if (this.definition !== null) return this.open(text, this.definition);
+'''
+new = ''

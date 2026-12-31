@@ -10,7 +10,7 @@
 // - 코드 블록을 여는 줄과 닫는 줄. 여는 줄은 안의 첫 글자가 올 때, 닫는 줄은 줄이 바뀔 때 보인다.
 // - `|` 로 시작하는 줄. 다음 줄이 칸 수가 같은 구분 줄로 다 오면 표로, 아닌 것이 분명해지면 글자로 보인다.
 // - "출처" 표지. 다음 줄에 내용이 한 글자 오면 보인다.
-// - 참조 링크의 정의(`[r]: https://…`). 줄이 바뀌면 읽는다.
+// - 참조 링크의 정의(`[r]: https://…`). 줄이 바뀌면 읽는다. 주소가 다음 줄에 오면 그 줄이 바뀔 때까지다.
 //
 // 줄 안에서 여는 기호부터 감추는 때(짝이 오거나 그 문단, 제목, 표의 칸이 끝나면 보인다)
 // - 굵게와 기울임의 별표, 취소선의 `~~`, 줄 안 코드의 역따옴표, 대괄호(링크, 이미지, 문장 끝 번호), 꺾쇠(주소, HTML).
@@ -77,7 +77,11 @@ const EMPTY_ROW = /^[| ]*$/;
 /** 출처 덩이의 표지이거나 그 앞부분. 부품이 표지로 보는 꼴은 `sources.ts` 가 정한다. */
 const LABEL = /^(?:#{1,6} )?\*{0,3}출(?:처 ?[:：]? ?\*{0,3})?$/;
 /** 참조 링크의 정의이거나 그 앞부분. 각주(`[^1]: 글`)는 부품이 글자로 두므로 들지 않는다. */
-const DEFINITION = /^\[(?!\^)[^[\]]+\]: ?\S*(?: ["'(].*)?$/;
+const DEFINITION = /^\[(?!\^)(?:\\.|[^[\]\\])+\]: ?\S*(?: ["'(].*)?$/;
+/** 정의의 주소가 아직 없는 줄(`[r]:`). 주소는 다음 줄에 올 수 있다. */
+const DEFINITION_WITHOUT_ADDRESS = /\]:$/;
+/** 앞줄이 주소 없는 정의일 때 그 주소이거나 주소와 제목인 줄. */
+const ADDRESS = /^\S+(?: ["'(].*)?$/;
 
 // ---- 블록 ----
 
@@ -103,6 +107,8 @@ class Blocks {
   private header: { readonly start: number; readonly cells: number } | null = null;
   /** 바로 앞 블록이 출처 덩이의 표지이면 그 줄의 시작. */
   private label: number | null = null;
+  /** 바로 앞줄이 주소 없는 정의이면 그 줄의 시작. */
+  private definition: number | null = null;
 
   /** 다 온 줄 하나를 읽는다. */
   read(raw: string, start: number): void {
@@ -114,8 +120,10 @@ class Blocks {
       return;
     }
     this.fence = null;
-    const { header } = this;
+    const { header, definition } = this;
     this.header = null;
+    this.definition = null;
+    if (definition !== null && ADDRESS.test(gist)) return;
     if (MARKS_ONLY.test(gist)) {
       this.leave();
       return;
@@ -134,7 +142,10 @@ class Blocks {
     } else if (!this.isRow(line)) {
       this.table = null;
       if (this.begins(line)) {
-        if (DEFINITION.test(gist)) return;
+        if (DEFINITION.test(gist)) {
+          if (DEFINITION_WITHOUT_ADDRESS.test(gist)) this.definition = start;
+          return;
+        }
         this.paragraph = { start: start + line.content, quotes };
       }
       if (gist.startsWith("|")) this.header = { start, cells: cellCount(gist) };
@@ -150,6 +161,8 @@ class Blocks {
       if (this.fence.blank && (closing || raw.trim() === "")) return this.fence.start;
       return closing ? start : text.length;
     }
+    // 덜 온 주소가 눌리지 않게, 주소를 쓰는 줄은 주소 없는 정의의 줄부터 감춘다.
+    if (this.definition !== null) return this.open(text, this.definition);
     if (this.header !== null && DELIMITER_ROW.test(line.gist)) {
       return this.open(text, this.header.start);
     }

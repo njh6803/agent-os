@@ -98,6 +98,22 @@ describe("표의 다섯째 줄: 주소를 뒤에 적는 링크의 정의", () =>
   it("줄이 바뀔 때까지 보이지 않는다", () => {
     expect(shown("본문\n\n[r]: https://www.example.co")).toBe("본문");
   });
+
+  it("주소가 다음 줄에 오는 정의와 이름에 대괄호가 든 정의도 덜 온 주소가 눌리지 않는다", () => {
+    const writing = [
+      "[공식][r]\n\n[r]:\nhttps://www.example.co",
+      "[공식][r]\n\n> [r]:\n> https://www.example.co",
+      "[공식][a\\]b]\n\n[a\\]b]: https://www.example.co",
+    ];
+    expect(writing.map((input) => read(input).links)).toEqual([[], [], []]);
+    expect(shown("본문\n\n[r]:\n")).toBe("본문");
+  });
+
+  it("줄이 바뀌면 다음 줄에 온 주소로 링크가 된다", () => {
+    expect(read("[공식][r]\n\n[r]:\nhttps://www.example.co.kr\n").links).toEqual([
+      "https://www.example.co.kr/",
+    ]);
+  });
 });
 
 describe("표의 여섯째 줄: 여는 별표, 취소선의 물결표 둘, 역따옴표", () => {
