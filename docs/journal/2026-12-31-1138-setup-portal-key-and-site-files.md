@@ -84,3 +84,12 @@
 
 - `origin/dev`(`9bb63557`, #889와 #892)를 충돌 없이 합쳤다(`b13864b0`). `ruff` 둘과 `sibling_overlap`이 통과했다.
 - 합친 코드의 `run_checks.py`는 pytest만 `tests/widget_admin/test_operator_login.py::test_Agent_OS가_제한_시간_안에_답하지_않으면_503이고_기다림이_길지_않다` 하나로 빨갰다(1 failed, 11910 passed). 이 브랜치는 `widget-admin/`과 그 시험을 바꾸지 않았고, 그 파일만 돌리면 통과했다. 나머지 검사(web-verify, pyright, lint-imports 등)는 통과했다. PR의 CI가 다시 본다.
+
+## PR 연 뒤 인계 (둘째 세션이 남긴다)
+
+- 이 세션의 제목: `feature/05-setup-portal-key-and-site-files`(넘기며 ` (인계함)`을 붙인다). 첫 메시지는 앞 세션이 낸 `인계: 커밋 뒤` 지시문이고, 이 세션에서 사용자가 직접 친 말은 없다. 훅의 되먹임(커밋·푸시 요청)만 있었다.
+- 여기까지: `dev` 합치기, PR 직전 리뷰와 고침, 커밋, 푸시, PR #893(base `dev`) 열기. 봇 회차(`merge.md` 2)는 시작하지 않았다. `@coderabbitai review` 코멘트도 아직 남기지 않았다.
+- 번복한 것: 훅이 `커밋 뒤` 인계 계기를 두 번 냈으나 넘겨받은 경계라 넘기지 않았다. 첫 `run_checks.py`는 리뷰 고침으로 코드가 바뀌어 도중에 멈췄다.
+- 병합은 사용자에게 먼저 묻는다.
+- 사용자가 아직 답하지 않은 질문은 없다(병합은 아직 묻지 않았다). 이 세션은 사용자의 PC에 붙어 있지 않았다. 이어 쓸 스크래치패드 파일은 없다.
+- 회고감: 같은 날 pre-commit과 러너가 이 브랜치와 무관한 시험 하나로 두 번 빨갰다(`test_rerun_runner`, `test_operator_login`).
