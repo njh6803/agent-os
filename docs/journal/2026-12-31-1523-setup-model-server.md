@@ -41,3 +41,26 @@
 리뷰 전에 스스로 고친 것: 키를 `.env`에 먼저 적으면 주소가 거부된 뒤의 `up`이 새 키를 옛 모델 서버에 보낸다. 모델 파일이 판정을 지난 뒤에 적는다.
 
 남긴 것: 표준 입력 네 줄과 `1`/`0` 두 값(Data Clumps, 판단 항목). `README.md` "재지 못한 것"의 키 항목은 기록으로 두고 뒤에 잰 것을 덧붙였다.
+
+## 검사
+
+- 리뷰 반영 뒤 `tests/tools/test_manage.py`와 `tests/adapters/test_fake_model_server.py`가 235 passed다. 그 뒤 시험 도우미 `_type_key`와 주석 하나를 고쳤고, 커밋의 pytest가 그 판을 돌렸다.
+- 진짜 Docker 프로브 `setup_model_real/`을 리뷰 반영 뒤에 다시 돌려 16회차가 모두 측정이었다(Engine 29.10.2, Compose 5.8.1과 2.20.2). `model_key_env/`도 다시 돌려 192회차였다.
+- 첫 커밋 시도는 web 시험 하나로 빨갰다(`ConversationPage.test.tsx`의 "끝 실행을 뺀 100개까지만 거슬러 읽고", 1 failed, 6080 passed). 이 브랜치는 `web/`을 고치지 않았고, 그 파일만 돌리면 55 passed라 코드를 고치지 않고 다시 커밋했다.
+- 커밋 `5857df10`의 pre-commit이 모두 통과했다(pytest, web-verify, pyright, lint-imports, ruff 등). e2e와 사진 비교는 돌리지 않았다. 바꾼 것이 통합 배포의 관리 명령과 그 시험·문서라 `CLAUDE.md`의 계기에 들지 않는다.
+- 변이 표는 아직 돌리지 않았다(`mutate.py --check`의 원문과 표지 확인만 통과했다).
+
+## 인계 (커밋 뒤)
+
+- 이 세션의 제목: `feature/06-setup-model-server`.
+- 여기까지: 구현, 셀프 리뷰 반영, 커밋 `5857df10`, 이 일지의 커밋과 푸시. PR은 아직 없다.
+- 남은 일:
+  - 변이를 돌린다(`PYTHONUTF8=1 uv run python tools/mutate.py <표>`). `.scratch/deploy-package/probes/`의 `model_server_mutations.toml`, `setup_mutations.toml`, `manage_mutations.toml`은 전체이고(`manage.sh`와 `test_manage.py`를 고쳤다), `.scratch/local-model/probes/fake_model_server_mutations.toml`은 원문을 고친 "요청을 응답한 뒤에 적는다"를 고른다.
+  - `.scratch/deploy-package/probes/README.md`에 `model_server_mutations.toml` 행을 더한다.
+  - 티켓의 체크박스를 표시하고 `done`으로 바꾼 뒤 `uv run python tools/plan_table.py`를 돌려 커밋한다.
+  - `origin/dev`를 합친다. 커밋 시점에 `acb6456a` 등 커밋 둘이 앞서 있었고 이 브랜치의 파일과 겹치지 않았다.
+  - PR(base `dev`)을 열고 PR 직전 리뷰와 `next-session` `merge.md`의 순서를 밟는다. 병합은 사용자에게 먼저 묻는다.
+- 열린 PR #894(deploy-package 08)가 `manage.sh`, `test_manage.py`, 명세, 프로브 `README.md`를 함께 고친다. 먼저 병합된 쪽을 뒤의 쪽이 합친다.
+- 스크래치패드의 Compose 2.20.2 실행 파일은 넘어가지 않는다. 다시 받는 주소와 해시는 `probes/README.md`의 `join_shape` 행에 있다. 이미지 여섯도 다시 지어야 한다.
+- 사용자가 아직 답하지 않은 질문은 없다(병합은 아직 묻지 않았다). 이 세션은 사용자의 PC에 붙어 있지 않았다.
+- 회고감: heredoc 상한 훅에 두 번 막혔다. 린트에서 멈춘 `&&` 체인 뒤의 옛 기록을 새 결과로 한 번 읽었다. 표지를 고를 때 도구의 품질 확인을 리뷰 뒤에야 돌렸다. 시간 제한이 걸리지 않는 `ThreadPoolExecutor` 꼴을 프로브와 시험에 썼고 표준 축이 잡았다. web 시험 하나가 부하에서 빨갰다.
