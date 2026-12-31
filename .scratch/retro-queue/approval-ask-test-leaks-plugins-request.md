@@ -1,6 +1,6 @@
 # approval-ask-test-leaks-plugins-request: **관리 화면의 승인 묻기 시험이 플러그인 목록 요청이 나가기 전에 끝나, 늦게 나간 요청이 다음 시험을 빨갛게 했다**
 
-**상태:** 열림
+**상태:** 닫힘 (.scratch/harness/issues/web-tests-fail-only-when-busy.md, 2026-12-31, `/plugins` 핸들러를 단 시험 둘이 끝나기 전에 그 요청이 핸들러에 한 번 닿기를 기다린다. 응답까지는 기다리지 않는다)
 **어디로:** `web/apps/admin/components/pages/ConversationPage.test.tsx`: `/plugins` 핸들러를 단 시험 둘이 그 요청의 응답까지 기다린 뒤 끝난다
 **승인:** 자체 승인 2026-12-29, 1회차, 일지 2026-12-29-2050-cloud-session-hands-off.md. ADR 불필요 2회차 2026-12-31, 일지 2026-12-30-0915-answer-streaming-design.md(PR #858의 CI가 같은 문구로 한 번 빨갰고, 원인을 재현했다).
 
