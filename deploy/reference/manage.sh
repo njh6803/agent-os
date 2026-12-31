@@ -40,6 +40,32 @@ readonly SEARCH_PORTS=(
   RAG_ENGINE_API_BIND=127.0.0.1
   RAG_ENGINE_API_PORT=9443
 )
+# 처음 채우기 돕기가 채우는 설정 파일 둘. 묶음에 든 틀 파일이 그대로 운영자의 파일이 된다.
+readonly SITE_FILE=agent-os/site/sites.toml
+readonly PORTAL_CONFIG=agent-os/portal/portal.toml
+# 사이트 파일의 [[sites]] 머리 줄. [[sites.public_keys]] 는 다음 사이트가 아니다.
+readonly SITE_HEADER='^[[:space:]]*\[\[[[:space:]]*sites[[:space:]]*\]\][[:space:]]*(#.*)?$'
+# 위젯 테스트 페이지의 개인 키를 만드는 컨테이너 안에서 도는 글이다. 키가 있으면 다시 만들지 않는다. 다시
+# 만들면 저장해 둔 로그인 서버의 비밀 값을 풀 수 없게 된다. 표준 출력으로 내는 것은 새로 만들었다는
+# 표지(created) 한 줄과 공개 키뿐이다.
+# shellcheck disable=SC2016 # 컨테이너 안의 셸이 펼칠 글이다.
+readonly PORTAL_KEY='
+set -eu
+key=/keys/portal.pem
+trap "rm -f /keys/portal.pem.manage-new" EXIT
+if [ ! -e "$key" ]; then
+  umask 077
+  log=$(openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out "$key.manage-new" 2>&1) || {
+    printf "%s\n" "$log" >&2
+    exit 1
+  }
+  mv "$key.manage-new" "$key"
+  echo created
+fi
+chown 0:10001 "$key"
+chmod 640 "$key"
+openssl pkey -in "$key" -passin pass: -pubout
+'
 # 인증서를 놓는 컨테이너 안에서 도는 글이다. 원본이 있는지 보는 일부터 덮어쓰기까지 안에서 한다.
 # root 만 읽는 원본을 서버의 계정은 읽지 못하기 때문이다. 인증서 파일은 누구나 읽게 놓이므로 개인
 # 키가 섞였거나 키와 짝이 아니면 아무것도 놓지 않는다. 넷을 다 쓴 뒤에 이름을 바꿔 끼워, 그 전에
@@ -62,6 +88,9 @@ if grep -q "PRIVATE KEY" /in/cert; then
 fi
 grep -q -e "-----BEGIN [A-Z0-9 ]*CERTIFICATE-----" /in/cert ||
   fail "인증서 파일이 PEM 형식이 아닙니다. -----BEGIN CERTIFICATE----- 로 시작하는 파일이어야 합니다"
+# 아래의 openssl x509 는 첫 인증서만 읽는다. 뒤의 중간 인증서가 깨졌으면 프록시가 뜨지 못한다.
+openssl crl2pkcs7 -nocrl -certfile /in/cert -out /dev/null 2>/dev/null ||
+  fail "인증서 파일에 읽지 못하는 인증서가 있습니다. 이어 붙인 중간 인증서까지 온전한지 보십시오"
 grep -q -e "-----BEGIN [A-Z ]*PRIVATE KEY-----" /in/key ||
   fail "키 파일이 PEM 형식이 아닙니다. -----BEGIN PRIVATE KEY----- 같은 줄이 있는 파일이어야 합니다"
 cert_public=$(openssl x509 -in /in/cert -noout -pubkey) ||
@@ -97,6 +126,27 @@ KEY=""
 ANSWER=""
 SECRET=""
 REPLACED_CERTIFICATES=""
+# setup 을 치기 전에 Agent OS 의 .env 가 있었는가. 없었으면 서버가 떠 있을 수 없다.
+SERVER_MAY_RUN=""
+# 설정 파일 둘의 줄, 고친 것, 손으로 고쳐야 할 것, 끝에 알릴 값.
+SITE_LINES=()
+PORTAL_LINES=()
+SITE_START=""
+SITE_END=""
+FOUND_LINE=""
+PORTAL_LINE=""
+EDITED=""
+VALUE=""
+KEY_MADE=""
+PEM_FILLED=""
+SITE_CHANGED=""
+PORTAL_CHANGED=""
+RESTART_NEEDED=""
+SITE_NOTES=()
+PUBLIC_KEY=""
+OLD_ORIGIN=""
+PUBLIC_ORIGIN=""
+ISSUER=""
 PAIRS=()
 MADE=()
 KEPT_SETTINGS=()
@@ -108,6 +158,8 @@ OFFLINE_PROJECT=""
 TOOL_IMAGE=""
 
 cleanup() {
+  # 인증서나 설정 파일을 바꾼 뒤의 일이 실패해도 칠 명령을 잃지 않는다. 다시 치면 이미 바뀌어 있다.
+  print_followups >&2
   [[ -z $PENDING ]] || rm -f -- "$PENDING"
   [[ -z $OFFLINE_WORK ]] || discard_offline_work
 }
@@ -124,7 +176,7 @@ usage() {
   printf '%s\n' \
     "쓰는 법: bash manage.sh <하위 명령>" \
     "" \
-    "  setup  두 폴더의 .env 와 인증서를 채웁니다" \
+    "  setup  두 폴더의 .env 와 인증서, 위젯 테스트 페이지의 키와 설정 파일을 채웁니다" \
     "  up     문서 검색 서버와 Agent OS를 차례로 띄우고 둘을 잇습니다" \
     "  down   Agent OS와 문서 검색 서버를 차례로 내립니다. 데이터는 남습니다" \
     "  status 두 묶음의 컨테이너와 판, 둘을 잇는 네트워크를 보입니다" \
@@ -239,8 +291,6 @@ env_set() {
     values+=("$2")
     shift 2
   done
-  # 링크면 가리키는 파일을 고친다. 이름을 바꿔 끼우면 링크가 보통 파일이 되기 때문이다.
-  if [[ -L $env ]]; then env=$(readlink -f -- "$env") || return 1; fi
   mapfile -t lines <"$env" || return 1
   for line in "${lines[@]}"; do
     matched=""
@@ -266,13 +316,21 @@ env_set() {
     changed=1
   done
   [[ -n $changed ]] || return 0
+  replace_file "$access" "$env" "${out[@]}"
+}
 
-  # 권한과 주인을 원본대로 둔 사본을 만든 뒤 내용만 새로 쓰고, 이름을 바꿔 끼운다.
-  PENDING=$env.manage-new
-  if cp -p -- "$env" "$PENDING" &&
+# 파일 $2 의 내용을 나머지 인자(줄)로 바꿔 끼운다. $1 은 env_set 의 access 와 같다. 권한과 주인을
+# 원본대로 둔 사본을 만든 뒤 내용만 새로 쓰고, 이름을 바꿔 끼운다. 링크면 가리키는 파일을 고친다. 이름을
+# 바꿔 끼우면 링크가 보통 파일이 되기 때문이다.
+replace_file() {
+  local access=$1 target=$2
+  shift 2
+  if [[ -L $target ]]; then target=$(readlink -f -- "$target") || return 1; fi
+  PENDING=$target.manage-new
+  if cp -p -- "$target" "$PENDING" &&
     { [[ $access != private ]] || chmod go= -- "$PENDING"; } &&
-    printf '%s\n' "${out[@]}" >"$PENDING" &&
-    mv -f -- "$PENDING" "$env"; then
+    printf '%s\n' "$@" >"$PENDING" &&
+    mv -f -- "$PENDING" "$target"; then
     PENDING=""
     return 0
   fi
@@ -341,7 +399,7 @@ require_value() {
   [[ -n ${2-} ]] || usage_error "$1 뒤에 값이 없습니다."
 }
 
-# setup 의 옵션을 SERVER_NAME, CERT, KEY 에 담는다. 05 와 06 이 옵션을 여기에 더한다.
+# setup 의 옵션을 SERVER_NAME, CERT, KEY 에 담는다. 06 이 옵션을 여기에 더한다.
 parse_setup_options() {
   while (($# > 0)); do
     case $1 in
@@ -405,8 +463,8 @@ allowed_hosts() {
   [[ -n $old ]] || hosts=("$new" "${hosts[@]}")
   for host in "${hosts[@]}" "$SEARCH_ALIAS"; do
     host=${host//[[:space:]]/}
-    if [[ -n $old && $host == "$old" ]]; then host=$new; fi
-    [[ -z $host || ",$list," == *",$host,"* ]] || list+=${list:+,}$host
+    if [[ -n $old && ${host,,} == "${old,,}" ]]; then host=$new; fi
+    [[ -z $host || ",${list,,}," == *",${host,,},"* ]] || list+=${list:+,}$host
   done
   printf '%s' "$list"
 }
@@ -523,11 +581,17 @@ add_missing_secrets() {
   done
 }
 
+# 도중에 실패했을 때 다시 칠 명령. 서버 이름을 함께 주어야, 설정 파일 둘만 새 이름으로 바뀐 채
+# 멈췄어도 그 이름으로 마저 채운다.
+retry_command() {
+  printf '%s' "bash manage.sh setup --server-name ${SERVER_NAME}"
+}
+
 # PAIRS 와 COMPOSE_FILE 줄을 폴더 $1 의 .env 에 쓴다.
 write_env() {
   env_set private "$HERE/$1/.env" "${PAIRS[@]}" COMPOSE_FILE "$(compose_file_value "$1")" || die \
     "${1}/.env 를 고치지 못했습니다. 'ls -la \"${HERE}/${1}\"' 로 .env 와 폴더의 주인과 권한을 고친 뒤" \
-    "'bash manage.sh setup' 을 다시 치십시오."
+    "'$(retry_command)' 을 다시 치십시오."
 }
 
 fill_agent_os_env() {
@@ -537,7 +601,8 @@ fill_agent_os_env() {
   write_env agent-os
 }
 
-fill_search_env() {
+# .env 에 쓸 값을 PAIRS 에 담는다. 쓰는 것은 부르는 쪽이 한다.
+prepare_search_env() {
   local env=$HERE/rag-engine/.env old hosts pair name value
   PAIRS=()
   add_missing_secrets "$env" POSTGRES_PASSWORD QDRANT_API_KEY
@@ -545,9 +610,10 @@ fill_search_env() {
   old=$(current_server_name)
   hosts=$(env_get "$env" RAG_ALLOWED_HOSTS)
   hosts=${hosts//[[:space:]]/}
-  # 목록에 이미 있는 이름을 주면 다른 이름을 그 이름으로 바꾸지 않는다.
-  [[ ",$hosts," != *",$SERVER_NAME,"* ]] || old=$SERVER_NAME
-  if [[ $SERVER_NAME != "$old" || ",$hosts," != *",$SEARCH_ALIAS,"* ]]; then
+  # 목록에 이미 있는 이름을 주면 다른 이름을 그 이름으로 바꾸지 않는다. 호스트 이름은 대소문자를
+  # 가리지 않는다.
+  [[ ",${hosts,,}," != *",${SERVER_NAME,,},"* ]] || old=$SERVER_NAME
+  if [[ ${SERVER_NAME,,} != "${old,,}" || ",${hosts,,}," != *",$SEARCH_ALIAS,"* ]]; then
     PAIRS+=(RAG_ALLOWED_HOSTS "$(allowed_hosts "$old" "$SERVER_NAME" "$hosts")")
   fi
   # 운영자가 바꾼 값(API 포트를 연 것 같은)은 되돌리지 않고 없거나 빈 칸만 채운다. 다른 값은 알린다.
@@ -560,7 +626,6 @@ fill_search_env() {
       KEPT_SETTINGS+=("rag-engine/.env 의 ${name} 값 ${value} 은 그대로 두었습니다(통합 배포의 값 ${pair#*=})")
     fi
   done
-  write_env rag-engine
 }
 
 # docker 는 --mount 의 값을 CSV 로 읽는다. 원본 경로에 쉼표나 따옴표가 있어도 한 칸이 되게 감싼다.
@@ -593,10 +658,10 @@ absolute_path() {
 }
 
 place_certificates() {
-  local cert key
+  local cert key replacing=""
   [[ -n $CERT ]] || return 0
   if [[ -e $HERE/agent-os/tls/fullchain.pem || -e $HERE/rag-engine/tls/fullchain.pem ]]; then
-    REPLACED_CERTIFICATES=1
+    replacing=1
   fi
   cert=$(absolute_path "$CERT")
   key=$(absolute_path "$KEY")
@@ -607,6 +672,7 @@ place_certificates() {
     "$(bind_mount "$HERE/rag-engine/tls" /out/rag-engine)" || die \
     "인증서를 놓지 못했습니다." \
     "위의 글을 보고 인증서(${cert})와 키(${key})의 위치를 확인한 뒤 'bash manage.sh setup' 을 다시 치십시오."
+  REPLACED_CERTIFICATES=$replacing
 }
 
 # 임베딩 서버는 uid 10001 로 돈다. 폴더를 먼저 만들지 않으면 Docker 가 root 의 폴더로 만든다.
@@ -615,6 +681,293 @@ prepare_model_folder() {
     "$(bind_mount "$HERE/rag-engine/models" /models)" || die \
     "임베딩 모델 폴더(rag-engine/models/embedding)를 만들지 못했습니다." \
     "위의 글을 보고 고친 뒤 'bash manage.sh setup' 을 다시 치십시오."
+}
+
+# 위젯 테스트 페이지의 개인 키가 없으면 만들고 주인과 권한을 맞춘다. 공개 키를 PUBLIC_KEY 에 받고,
+# 새로 만들었으면 KEY_MADE 를 세운다.
+prepare_portal_key() {
+  local out
+  out=$(run_as_root "$PORTAL_KEY" "$(bind_mount "$HERE/agent-os/portal/keys" /keys)") || die \
+    "위젯 테스트 페이지의 키(agent-os/portal/keys/portal.pem)를 만들거나 읽지 못했습니다." \
+    "위의 글을 보고 고친 뒤 '$(retry_command)' 을 다시 치십시오."
+  if [[ $out == "created"$'\n'* ]]; then
+    KEY_MADE=1
+    out=${out#*$'\n'}
+    MADE+=("위젯 테스트 페이지의 개인 키")
+  fi
+  [[ $out == "-----BEGIN PUBLIC KEY-----"*"-----END PUBLIC KEY-----" ]] || die \
+    "위젯 테스트 페이지의 키를 만드는 컨테이너가 공개 키가 아닌 글을 냈습니다." \
+    "'docker version' 으로 Docker 를 확인한 뒤 '$(retry_command)' 을 다시 치십시오."
+  PUBLIC_KEY=$out
+}
+
+# 사이트 파일의 첫 [[sites]] 블록의 범위를 SITE_START, SITE_END 에 담는다. 없으면 1. setup 이 채우는
+# 것은 틀에서 온 이 블록이고, 운영자가 뒤에 더한 사이트는 두고 본다.
+first_site_block() {
+  local index
+  SITE_START=""
+  SITE_END=${#SITE_LINES[@]}
+  for index in "${!SITE_LINES[@]}"; do
+    [[ ${SITE_LINES[index]%$'\r'} =~ $SITE_HEADER ]] || continue
+    if [[ -n $SITE_START ]]; then
+      SITE_END=$index
+      return 0
+    fi
+    SITE_START=$index
+  done
+  [[ -n $SITE_START ]]
+}
+
+# 첫 블록에서 `$1 =` 인 첫 줄의 번호를 FOUND_LINE 에 담는다. 없으면 1.
+site_key_line() {
+  local index
+  for ((index = SITE_START; index < SITE_END; index++)); do
+    [[ ${SITE_LINES[index]} =~ ^[[:space:]]*$1[[:space:]]*= ]] || continue
+    FOUND_LINE=$index
+    return 0
+  done
+  return 1
+}
+
+# 줄 $1 의 `=` 뒤 따옴표 값을 VALUE 에 담는다. 따옴표 값이 아니면 빈 글이다.
+quoted_value() {
+  VALUE=""
+  if [[ $1 =~ =[[:space:]]*\"([^\"]*)\" || $1 =~ =[[:space:]]*\'([^\']*)\' ]]; then
+    VALUE=${BASH_REMATCH[1]}
+  fi
+}
+
+# 설정 파일 둘을 읽고 채울 칸이 모두 있는지 본다. 하나라도 없으면 두 파일을 고치지 않고 끝난다.
+# 공개 주소의 줄 번호를 PORTAL_LINE 에, 지금 값을 OLD_ORIGIN 에 담는다.
+read_site_files() {
+  local file key index
+  local missing=()
+  for file in "$SITE_FILE" "$PORTAL_CONFIG"; do
+    # 고친 파일은 옆의 새 파일을 이름 바꿔 끼우므로 폴더에도 쓸 수 있어야 한다.
+    [[ -f $HERE/$file && -r $HERE/$file && -w $HERE/$file && -w $HERE/${file%/*} ]] || die \
+      "${file} 이 없거나 읽고 고칠 수 없습니다. 두 설정 파일을 고치지 않았습니다." \
+      "묶음에서 그 파일을 다시 가져오거나 파일과 폴더의 주인과 권한을 고친 뒤" \
+      "'$(retry_command)' 을 다시 치십시오."
+  done
+  mapfile -t SITE_LINES <"$HERE/$SITE_FILE"
+  mapfile -t PORTAL_LINES <"$HERE/$PORTAL_CONFIG"
+
+  if first_site_block; then
+    for key in issuer allowed_origins agents pem; do
+      site_key_line "$key" || missing+=("${SITE_FILE} 의 ${key}")
+    done
+  else
+    missing+=("${SITE_FILE} 의 [[sites]]")
+  fi
+  PORTAL_LINE=""
+  OLD_ORIGIN=""
+  for index in "${!PORTAL_LINES[@]}"; do
+    [[ ${PORTAL_LINES[index]} =~ ^[[:space:]]*public_origin[[:space:]]*= ]] || continue
+    PORTAL_LINE=$index
+    quoted_value "${PORTAL_LINES[index]}"
+    OLD_ORIGIN=$VALUE
+    break
+  done
+  [[ -n $PORTAL_LINE ]] || missing+=("${PORTAL_CONFIG} 의 public_origin")
+
+  ((${#missing[@]} == 0)) || die \
+    "채울 칸을 찾지 못했습니다. 두 설정 파일을 고치지 않았습니다." \
+    "${missing[@]/#/  }" \
+    "묶음의 틀에 있는 꼴대로 그 줄을 다시 적은 뒤 '$(retry_command)' 을 다시 치십시오."
+}
+
+# 줄 $1 이 `$2 = 값` 꼴이고 값이 정규식 $3 이면, 값을 $4 로 바꾼 줄을 EDITED 에 담는다. 줄 뒤의
+# 주석과 CR 은 둔다. 아니면 1. $3 에는 괄호 묶음을 쓰지 않는다.
+replace_value() {
+  local line=$1 cr="" pattern
+  if [[ $line == *$'\r' ]]; then
+    cr=$'\r'
+    line=${line%$'\r'}
+  fi
+  pattern="^([[:space:]]*$2[[:space:]]*=[[:space:]]*)$3([[:space:]]*(#.*)?)\$"
+  [[ $line =~ $pattern ]] || return 1
+  EDITED=${BASH_REMATCH[1]}$4${BASH_REMATCH[2]}$cr
+}
+
+# 위젯 테스트 페이지 설정의 공개 주소를 고친다. 틀의 값이면 채우고, 서버 이름을 바꿨으면($2 가 비지
+# 않았으면) 옛 주소를 새 주소($1)로 바꾼다. 끝에 알릴 주소를 PUBLIC_ORIGIN 에 담는다.
+fill_public_origin() {
+  local origin=$1 renamed=$2 line=${PORTAL_LINES[PORTAL_LINE]}
+  local quoted="\"$1\""
+  PUBLIC_ORIGIN=${OLD_ORIGIN:-$origin}
+  if replace_value "$line" public_origin '"https://agent\.example\.com"' "$quoted" ||
+    { [[ -n $renamed && $OLD_ORIGIN != "$origin" ]] &&
+      { replace_value "$line" public_origin '"[^"]*"' "$quoted" ||
+        replace_value "$line" public_origin "'[^']*'" "$quoted"; }; }; then
+    [[ $EDITED == "$line" ]] || PORTAL_CHANGED=1
+    PORTAL_LINES[PORTAL_LINE]=$EDITED
+    PUBLIC_ORIGIN=$origin
+  elif [[ -n $renamed && $OLD_ORIGIN != "$origin" ]]; then
+    SITE_NOTES+=("${PORTAL_CONFIG} 의 public_origin 을 ${quoted} 으로 바꾸십시오.")
+  fi
+}
+
+# $1 번째 줄이 틀의 공개 키 칸(`pem = 큰따옴표 셋` 뒤의 자리 표시 세 줄)인가.
+placeholder_key_at() {
+  local at=$1 offset=0 line wanted
+  [[ ${SITE_LINES[at]%$'\r'} =~ ^[[:space:]]*pem[[:space:]]*=[[:space:]]*\"\"\"[[:space:]]*$ ]] || return 1
+  for wanted in "-----BEGIN PUBLIC KEY-----" "(공개 키로 바꾼다)" "-----END PUBLIC KEY-----"; do
+    offset=$((offset + 1))
+    line=${SITE_LINES[at + offset]-}
+    [[ ${line%$'\r'} == "$wanted" ]] || return 1
+  done
+}
+
+# 첫 블록의 칸 가운데 틀의 값이 그대로인 것을 채운다.
+fill_template_cells() {
+  local origin=$1 index end line
+  local key_lines=()
+  mapfile -t key_lines <<<"$PUBLIC_KEY"
+  for ((index = SITE_START; index < SITE_END; index++)); do
+    line=${SITE_LINES[index]}
+    if replace_value "$line" issuer '"https://www\.example\.com"' "\"$origin\"" ||
+      replace_value "$line" allowed_origins \
+        '\[[[:space:]]*"https://agent\.example\.com"[[:space:]]*,?[[:space:]]*\]' "[\"$origin\"]" ||
+      replace_value "$line" agents '\[[[:space:]]*"calc"[[:space:]]*,?[[:space:]]*\]' '["assistant"]'; then
+      SITE_LINES[index]=$EDITED
+      SITE_CHANGED=1
+    elif placeholder_key_at "$index"; then
+      end=""
+      [[ $line != *$'\r' ]] || end=$'\r'
+      SITE_LINES=("${SITE_LINES[@]:0:index + 1}" "${key_lines[@]/%/$end}"
+        "${SITE_LINES[@]:index + 4}")
+      SITE_END=$((SITE_END + ${#key_lines[@]} - 3))
+      SITE_CHANGED=1
+      PEM_FILLED=1
+    fi
+  done
+}
+
+# 모든 사이트의 출처 목록에서 옛 주소 $1 을 새 주소 $2 로 바꾼다. 목록이 여러 줄이어도 된다. 옛
+# 주소를 모르거나 새 주소와 같으면 바꿀 것은 없다. 어느 목록에도 새 주소가 없으면 더할 칸을 알린다.
+replace_old_origin() {
+  local old=$1 new=$2 index line code comment rest inside="" seen=""
+  [[ $old != "$new" ]] || old=""
+  for index in "${!SITE_LINES[@]}"; do
+    line=${SITE_LINES[index]}
+    [[ $line =~ ^[[:space:]]*allowed_origins[[:space:]]*= ]] && inside=1
+    [[ -n $inside ]] || continue
+    code=${line%%#*}
+    comment=${line#"$code"}
+    [[ $code != *"\"$new\""* && $code != *"'$new'"* ]] || seen=1
+    if [[ -n $old && ($code == *"\"$old\""* || $code == *"'$old'"*) ]]; then
+      code=${code//"\"$old\""/"\"$new\""}
+      code=${code//"'$old'"/"\"$new\""}
+      SITE_LINES[index]=$code$comment
+      SITE_CHANGED=1
+      seen=1
+    fi
+    # 글자 값 안의 ']'(IPv6 주소)는 목록의 끝이 아니다.
+    rest=$code
+    while [[ $rest =~ \"[^\"]*\"|\'[^\']*\' ]]; do
+      rest=${rest/"${BASH_REMATCH[0]}"/}
+    done
+    [[ $rest != *"]"* ]] || inside=""
+  done
+  [[ -n $seen ]] || SITE_NOTES+=(
+    "${SITE_FILE} 의 allowed_origins 에서 바꿀 옛 주소를 찾지 못해 그 목록은 두었습니다."
+    "위젯 테스트 페이지에서 열 사이트의 allowed_origins 에 \"${new}\" 를 더하십시오.")
+}
+
+# 서버 이름을 바꿨는가. 지금 이름($1)과 새 이름이 다를 때다. 새 이름이 받는 목록에 이미 있으면 공개
+# 주소가 지금 이름을 따를 때에만 바꾼 것으로 본다. 운영자가 목록의 앞에 다른 이름을 두고 주소를 손으로
+# 정했으면, 같은 옵션으로 다시 쳐도 그 주소를 지킨다.
+server_renamed() {
+  local old=$1 hosts
+  [[ -n $old && ${old,,} != "${SERVER_NAME,,}" ]] || return 1
+  hosts=$(env_get "$HERE/rag-engine/.env" RAG_ALLOWED_HOSTS)
+  hosts=${hosts//[[:space:]]/}
+  [[ ",${hosts,,}," != *",${SERVER_NAME,,},"* || ${OLD_ORIGIN,,} == "https://${old,,}" ]]
+}
+
+# 위젯 테스트 페이지의 키를 만들고 설정 파일 둘의 칸을 채운다. 칸마다 틀의 값이 그대로일 때만 채운다.
+# 서버 이름을 바꿨으면 공개 주소와 출처 목록의 옛 주소도 고친다. 발급자는 바꾸지 않는다. 바뀐 이름은
+# 문서 검색 서버의 .env 에서 읽으므로, 부르는 쪽은 그 파일을 쓰기 전에 부른다.
+fill_site_files() {
+  local renamed="" origin=https://${SERVER_NAME,,}
+
+  read_site_files
+  if server_renamed "$(current_server_name)"; then renamed=1; fi
+  prepare_portal_key
+  fill_public_origin "$origin" "$renamed"
+  fill_template_cells "$origin"
+  if [[ -n $renamed ]]; then
+    replace_old_origin "$OLD_ORIGIN" "$origin"
+  fi
+  if [[ -n $KEY_MADE && -z $PEM_FILLED ]]; then
+    SITE_NOTES+=(
+      "개인 키를 새로 만들었는데 ${SITE_FILE} 의 공개 키 칸은 틀의 값이 아니라 두었습니다."
+      "그 칸을 아래 공개 키로 바꾸고, 저장해 둔 로그인 서버의 비밀 값은 위젯 관리 화면에서 다시 넣으십시오."
+      "$PUBLIC_KEY")
+  fi
+  [[ -z $KEY_MADE || -z $SERVER_MAY_RUN ]] || RESTART_NEEDED=1
+
+  ISSUER=""
+  if first_site_block && site_key_line issuer; then
+    quoted_value "${SITE_LINES[FOUND_LINE]}"
+    ISSUER=$VALUE
+  fi
+
+  # 위젯 테스트 페이지 설정을 뒤에 쓴다. 그 앞에서 실패하면 옛 공개 주소가 남아, 다시 쳤을 때 출처
+  # 목록의 옛 주소를 알아본다.
+  if [[ -n $SITE_CHANGED ]]; then
+    write_config_file "$SITE_FILE" "${SITE_LINES[@]}"
+  fi
+  if [[ -n $PORTAL_CHANGED ]]; then
+    write_config_file "$PORTAL_CONFIG" "${PORTAL_LINES[@]}"
+  fi
+}
+
+write_config_file() {
+  local file=$1
+  shift
+  replace_file keep "$HERE/$file" "$@" || die \
+    "${file} 을 고치지 못했습니다. 'ls -la \"${HERE}/${file%/*}\"' 로 파일과 폴더의 주인과 권한을 고친 뒤" \
+    "'$(retry_command)' 을 다시 치십시오."
+  [[ -z $SERVER_MAY_RUN ]] || RESTART_NEEDED=1
+}
+
+# 떠 있는 서버에 들어가지 않는 고침(인증서, 설정 파일 둘)과 손으로 고칠 것을 알린다. 한 번 알리면
+# 다시 알리지 않는다.
+print_followups() {
+  if [[ -n $REPLACED_CERTIFICATES ]]; then
+    REPLACED_CERTIFICATES=""
+    printf '%s\n' \
+      "" \
+      "서버가 떠 있으면 프록시가 새 인증서를 읽게 하십시오. 'bash manage.sh up' 으로는 들어가지 않습니다." \
+      "  cd \"${HERE}/agent-os\"" \
+      "  docker compose exec proxy nginx -c /etc/agent-os/proxy/nginx.conf -t" \
+      "  docker compose exec proxy nginx -c /etc/agent-os/proxy/nginx.conf -s reload" \
+      "  cd \"${HERE}/rag-engine\"" \
+      "  docker compose exec proxy nginx -t -c /etc/rag-engine/proxy/nginx.conf" \
+      "  docker compose exec proxy nginx -s reload -c /etc/rag-engine/proxy/nginx.conf"
+  fi
+  if [[ -n $RESTART_NEEDED ]]; then
+    RESTART_NEEDED=""
+    printf '%s\n' \
+      "" \
+      "서버가 떠 있으면 고친 설정 파일을 읽게 다시 띄우십시오. 'bash manage.sh up' 으로는 들어가지 않습니다." \
+      "  cd \"${HERE}/agent-os\"" \
+      "  docker compose restart serve widget portal"
+  fi
+  if ((${#SITE_NOTES[@]} > 0)); then
+    printf '\n'
+    printf '%s\n' "${SITE_NOTES[@]}"
+    SITE_NOTES=()
+  fi
+}
+
+# 폴더 $1 의 .env 에서 포트 $2 의 번호를 찍는다. 없거나 번호가 아니면 $3 이다.
+port_of() {
+  local value
+  value=$(env_get "$HERE/$1/.env" "$2")
+  [[ $value =~ ^[0-9]+$ ]] || value=$3
+  printf '%s' "$value"
 }
 
 setup_summary() {
@@ -633,26 +986,18 @@ setup_summary() {
     printf '  %s\n' "${KEPT_SETTINGS[@]}"
   fi
 
-  if [[ -n $REPLACED_CERTIFICATES ]]; then
-    printf '%s\n' \
-      "" \
-      "서버가 떠 있으면 프록시가 새 인증서를 읽게 하십시오. 'bash manage.sh up' 으로는 들어가지 않습니다." \
-      "  cd \"${HERE}/agent-os\"" \
-      "  docker compose exec proxy nginx -c /etc/agent-os/proxy/nginx.conf -t" \
-      "  docker compose exec proxy nginx -c /etc/agent-os/proxy/nginx.conf -s reload" \
-      "  cd \"${HERE}/rag-engine\"" \
-      "  docker compose exec proxy nginx -t -c /etc/rag-engine/proxy/nginx.conf" \
-      "  docker compose exec proxy nginx -s reload -c /etc/rag-engine/proxy/nginx.conf"
-  fi
+  print_followups
 
-  printf '\n'
-  if [[ -f $HERE/agent-os/portal/keys/portal.pem ]]; then
-    printf '%s\n' "다음: bash manage.sh up"
-  else
-    printf '%s\n' \
-      "다음: agent-os/README.md 3-3, 3-4 절대로 위젯 테스트 페이지의 키와 설정 파일 둘을 채운 뒤" \
-      "      'bash manage.sh up' 을 치십시오."
-  fi
+  local host=${SERVER_NAME,,}
+  printf '%s\n' "" "다음: bash manage.sh up" "" "서버가 뜬 뒤에 여는 주소"
+  printf '  %s\n' \
+    "관리 화면(Agent OS)     https://${host}:$(port_of agent-os AGENT_OS_ADMIN_PORT 8443)/" \
+    "위젯 관리 화면          https://${host}:$(port_of agent-os AGENT_OS_WIDGET_ADMIN_PORT 8444)/" \
+    "문서 검색 서버 관리자   https://${host}:$(port_of rag-engine RAG_ENGINE_ADMIN_PORT 8445)/" \
+    "위젯 테스트 페이지      ${PUBLIC_ORIGIN}/"
+  printf '%s\n' "" \
+    "위젯 관리 화면에서 첫 사이트를 등록할 때 \"발급자\" 칸에 적을 값:" \
+    "  ${ISSUER:-${SITE_FILE} 의 issuer 값}"
 }
 
 # 이 판의 serve 이미지 이름을 Agent OS 폴더의 .env 에서 읽어 TOOL_IMAGE 에 담는다.
@@ -675,6 +1020,7 @@ cmd_setup() {
   ensure_join_network
 
   local side
+  [[ ! -f $HERE/agent-os/.env ]] || SERVER_MAY_RUN=1
   for side in "${SIDES[@]}"; do
     create_env_file "$side" || die \
       "${side}/.env 를 만들지 못했습니다. 'ls -la \"${HERE}/${side}\"' 로 폴더의 주인과 권한을 보십시오."
@@ -682,9 +1028,12 @@ cmd_setup() {
   resolve_image
 
   fill_agent_os_env
-  fill_search_env
   place_certificates
   prepare_model_folder
+  # 문서 검색 서버의 값(비밀 값 만들기 포함)을 먼저 정해 두고, 설정 파일 둘을 쓴 바로 뒤에 .env 를 쓴다.
+  prepare_search_env
+  fill_site_files
+  write_env rag-engine
   setup_summary
 }
 

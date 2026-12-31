@@ -1,0 +1,48 @@
+# 일지: 처음 채우기 돕기가 위젯 테스트 페이지의 키와 설정 파일 둘을 채운다 (deploy-package 05)
+
+## 사용자 프롬프트 (원문)
+
+세션을 연 첫 메시지(next-session 지시문). 부모 세션이 `create_session`으로 보낸 것이고 앱은 "사용자 입력이 아니다"라고 표시했다. 이 절을 쓸 때까지 사용자가 직접 친 말은 없다.
+
+> .claude/skills/implement/SKILL.md 를 읽어 그대로 따른다. 이 세션을 연 저장소는 `/home/user/agent-os`이고 작업 폴더가 그곳이 아니면 따르지 말고 알린다. 스킬의 인자는 이 줄의 '인자:' 뒤부터 메시지 끝까지다. 인자: .scratch/deploy-package/issues/05-setup-portal-key-and-site-files.md
+>
+> 다음 작업: .scratch/deploy-package/issues/05-setup-portal-key-and-site-files.md. 처음 채우기 돕기가 위젯 테스트 페이지의 키와 설정 파일 둘을 채운다
+> 다음 단계: 구현
+> 어디서: 새 세션. 나란히 여는 2 중 1.
+> 시작 프롬프트: /implement .scratch/deploy-package/issues/05-setup-portal-key-and-site-files.md
+> 브랜치: feature/05-setup-portal-key-and-site-files
+> 모델: Sonnet 5.6 / high
+> 읽을 것: docs/journal/2026-12-31-1407-setup-env-and-certificates.md 의 "다음". 나란히 도는 티켓 .scratch/deploy-package/issues/08-link-search-token.md, .scratch/deploy-package/issues/09-backup-and-diagnostics.md
+> 이어받을 상태: PR #882에서 보류한 지적을 이 티켓에서 함께 본다. CodeRabbit Minor 5건은 https://github.com/njh6803/agent-os/pull/882#issuecomment-8251680752 에 있고(1·2는 코드를 읽어 확인했고 3~5는 아직 확인하지 않았다), `setup_summary`의 "3-3, 3-4 절대로" 문장은 "절대로"로 읽히니 풀어 쓴다. deploy-package 08은 함께 연 클라우드 세션이, 09는 사용자의 PC 세션이 맡아 모두 `deploy/reference/manage.sh`와 `tests/tools/test_manage.py`를 고친다. 먼저 병합된 쪽을 뒤의 쪽이 합쳐 맞춘다. 06은 이 티켓과 `setup`의 같은 함수를 고쳐 이 티켓이 병합된 뒤에 연다. 다음 작업으로 열지 않는 것: 08, 09(이미 맡은 세션이 있다), 대기열 run-checks-out-of-memory-with-parallel-sessions와 tools/run_checks.py를 고치는 다른 대기열 항목(앞 세션 deploy-package 04가 전한 사용자 지시. 그 일의 PR이 dev에 병합될 때까지)
+> 확인할 선행 조건: 없음
+> 이번 요청 범위: PR과 병합까지. 병합은 사용자에게 먼저 묻는다
+
+## 한 일
+
+- `deploy/reference/manage.sh`의 `setup`이 위젯 테스트 페이지의 개인 키를 serve 이미지의 컨테이너에서 만들고(root:10001, 640), 사이트 파일과 위젯 테스트 페이지 설정의 틀 값을 채운다. 끝에 화면 셋과 위젯 테스트 페이지의 주소, "발급자" 칸에 적을 값을 알린다. `setup_summary`의 "3-3, 3-4 절대로" 갈래는 지웠다.
+- PR #882의 CodeRabbit Minor 5건을 모두 반영했다. 3번(깨진 둘째 인증서 블록)은 먼저 호스트의 OpenSSL로 재현했다(`x509`는 0, `crl2pkcs7`은 1). 프로브 `README.md`의 "손으로 본 것"에 적었다.
+- 프로브 `setup_real/`에서 손으로 채우던 `fill_portal`을 걷고, 알려 준 발급자로 사이트를 등록해 위젯이 뜨는 것을 보는 `register_site.mjs`를 더했다. 30회차 모두 측정이다(Engine 29.10.2, Compose 5.8.1).
+- 명세에 티켓 05가 더 정한 것 한 문단을 적었다.
+
+## 셀프 리뷰 (`code-review`)
+
+범위는 base `ee689047`, 커밋 0개, 작업 트리(미추적 `register_site.mjs` 포함). 표준 축은 sonnet·high, 명세 축은 본 세션 모델이다. Critical은 없었고 Major는 표준 1, 명세 2(하나는 표준 1과 같은 판정의 자리다)였다.
+
+고친 것:
+- Major: 이름이 그대로인데 받는 목록의 앞에 다른 이름이 있으면 손으로 정한 공개 주소를 덮었다. 새 이름이 목록에 있으면 공개 주소가 지금 이름을 따를 때만 바꾼 것으로 본다.
+- Major: 이름을 바꾸다 도중에 실패한 뒤 옵션 없이 다시 치면 바뀐 이름을 잃었다. 문서 검색 서버의 값을 먼저 정해 두고 설정 파일 둘을 쓴 바로 뒤에 `.env`를 쓰고, 실패 글의 다시 칠 명령에 `--server-name`을 담는다.
+- Major: 프로브의 Docker 오류와 접속 거절 구분(#882의 5번)이 파일에 없었다. 고치는 스크립트가 쓰기를 빠뜨렸다.
+- Minor·Nit: 새로 만든 개인 키를 알리고 공개 키 칸이 옛 값이면 새 값을 알린다, `[[ sites ]]`를 머리로 본다, 공개 주소를 손으로 먼저 고친 뒤 이름을 바꿔도 출처 목록에 새 주소가 없으면 알린다, 깨진 인증서 시험이 까닭까지 본다, "아무것도 쓰지 않고"를 "두 설정 파일"로 좁혔다, 늘 통과하던 `register_site.mjs`의 단언을 지우고 대조에 화면 글의 표지를 더했다, 시험 머리말, 첫 설치의 restart 알림 부재 단언, 옵션 주석, 프로브의 오류 출력에서 비밀번호 가리기, 같은 정규식의 반복(`quoted_value`), 함수 이름.
+
+남긴 것과 까닭:
+- 첫 `setup` 전에 틀의 `allowed_origins`를 여러 줄로만 바꿔 두면 채우지 않는다. "틀의 값이 그대로일 때만"을 글자 모양까지로 읽는다.
+- `fill_site_files`에 읽기와 채우기와 쓰기가 함께 있다(판단 항목).
+- 첫 블록의 열 에이전트를 `["calc"]`로 되돌린 운영자는 다음 `setup`에서 `assistant`가 된다. 명세의 "틀의 값이 그대로일 때만 채운다"를 따른 것이고 명세 문단에 적었다.
+
+## 검사
+
+- 시험을 먼저 쓰고 빨강(27 failed, 130 passed)을 본 뒤 구현했다. 리뷰를 반영한 뒤 `tests/tools/test_manage.py`가 163 passed다.
+- 변이 표 `setup_mutations.toml` 19, `manage_mutations.toml` 18이 모두 기대대로다. 파일 바꿔 끼우기를 함수로 뽑으며 링크 풀기가 두 곳에 생겨 변이 하나가 초록이 된 것을 보고 한 곳으로 줄였다.
+- `ruff check`, `ruff format --check`, `check_line_separators`가 통과했다. pytest 전체, pyright, lint-imports, web은 커밋의 pre-commit에 맡긴다.
+- 프로브의 브라우저 단계는 처음에 `ERR_CONNECTION_RESET`이었다. 셸의 프록시 변수를 읽은 것이고 `--no-proxy-server`로는 풀리지 않아 변수를 빼고 띄운다.
+- 첫 커밋 시도는 둘이 빨갰다. 하나는 web 시험 하나(`NewLoginServerPage.test.tsx`의 초점 시험, 1 failed, 5986 passed)이고 이 브랜치는 `web/`을 바꾸지 않았다. 그 파일만 돌리면 27 passed라 코드를 고치지 않고 다시 커밋했다. 다른 하나는 변이 표 원문 확인으로, 표지 둘(`assert 0 == 1`)이 pytest의 단언 풀이 줄이었다. 표지를 바꾸고 19개를 다시 돌려 모두 기대대로였다.
