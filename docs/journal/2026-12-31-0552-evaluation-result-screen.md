@@ -111,3 +111,13 @@
 1. 티켓 20의 dev PR을 열고 봇 회차를 마친 뒤 병합은 사용자에게 먼저 묻는다. 끝나거나 막히면 `session_01HXNnb4JxVWNTa2QYcPeaBz`에 짧은 메시지 하나를 보낸다.
 2. 맡은 티켓이 없는 일: 결과 화면 머리의 ⋯(삭제) 메뉴, 그린 화면의 "평가 세트 생성" 단추.
 3. 열린 PR #881이 `web/apps/admin`의 `api/evaluations`, `EvaluationHome.tsx`, `evals.e2e.ts`, `hooks/queries/evaluations`를 함께 고친다. 나중에 병합하는 쪽이 dev를 합친다.
+
+## 인계 (`PR 연 뒤`, 2026-12-31)
+
+세션 컨텍스트가 인계 문턱을 넘어 새 클라우드 세션에 넘긴다. 이 세션의 제목은 `feature/20-result-summary-and-conditions-tabs`였다. **병합은 사용자에게 먼저 묻는다.**
+
+- PR은 #886(base `dev`, 머리 `0df2e093`와 이 일지 커밋)이다. 남은 것은 `next-session` `merge.md` 2(봇 회차)부터다. `@coderabbitai review` 코멘트는 아직 남기지 않았고, CI와 리뷰의 결과는 이 세션이 보지 않았다.
+- 사용자가 답하지 않은 질문은 없다. 이어 쓸 스크래치패드 파일은 없고, 이 세션은 사용자의 PC에 붙어 있지 않았다.
+- 병합을 물을 때 알릴 것: 다시 돌리기의 수를 단추 옆에 적었다. 지시문 설명의 그린 글을 바꿨다. worker가 없으면 결과 화면이 알리고 남은 때를 적지 않는다(명세를 함께 고쳤다). 머리의 ⋯(삭제) 메뉴와 "평가 세트 생성" 단추는 맡은 티켓이 없다.
+- 병합 뒤의 지시문에는 "클라우드 세션 중재" 세션의 안내(위 지시문 원문)를 함께 적는다. 끝나거나 막히면 `session_01HXNnb4JxVWNTa2QYcPeaBz`에 짧은 메시지 하나를 보낸다.
+- 이 컨테이너에서 전체 검사(`tools/run_checks.py`나 코드 커밋의 pre-commit)는 한 바퀴에 20분 안팎이었다(`pytest` 1139초, `web-verify` 422초, 커밋 로그의 값). Bash의 600초를 넘기므로 백그라운드로 돌린다.
