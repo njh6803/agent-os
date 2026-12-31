@@ -5,8 +5,8 @@
 // 소개 글과 테마와 모드와 고지 글은 모두 위젯 관리 서버의 데이터베이스가 들고, 준비가 사이트마다 저장 경로로 넣는다.
 //
 // - 익명 사이트 둘. 기본 모드에서는 `agent` 를 적지 않은 사이트가 모두 같은 픽스처 에이전트를 연다(실제 모델 모드에서는
-//   `usesLlmAgent` 를 적은 첫 사이트와 `gated` 만 계산 에이전트를 연다. `stack.ts`). 하나(`limited`)는 사이트의 시간당 실행
-//   상한이 1이다.
+//   `llmAgent` 를 적은 첫 사이트와 `gated` 와 `mixed` 만 계산 에이전트를 연다. `stack.ts`). 하나(`limited`)는 사이트의 시간당
+//   실행 상한이 1이다.
 // - 익명과 로그인 둘 다 되는 사이트 넷, 로그인만 되는 사이트 셋. 일곱 모두 위젯에 로그인 단추가 선다(로그인 주소와 로그아웃
 //   주소를 적는다). `mixed` 와 `gated` 는 같은 로그인 서버 항목을 쓰고, `twin` 은 주소가 같고 이름만 다른 항목을 쓴다.
 //   `recall` 만 픽스처 에이전트 `recall` 을 열어, 로그인한 뒤의 답이 앞의 대화를 아는지를 본다.
@@ -17,6 +17,8 @@
 //   한다. 나머지는 기본 고지 글이다.
 // - 보고서 주소는 `first` 와 `mixed` 만 적는다. 보고서 링크가 있는 사이트와 없는 사이트(한도가 작은 사이트, 로그인
 //   사이트)를 모두 둔다. 주소는 열리지 않는 자리(`report.example`)이고 시험은 링크의 속성만 본다.
+
+import { LLM_AGENT, LOGIN_CALC_AGENT } from "@agent-os/e2e-stack";
 
 export interface E2eSite {
   readonly name: string;
@@ -40,15 +42,18 @@ export interface E2eSite {
   readonly loginPromptStyle?: "input_button";
   /** 사이트 파일의 `hourly_runs_per_site`. */
   readonly hourlyRunsPerSite?: number;
-  /** 실제 모델 모드에서 계산 에이전트를 여는 사이트다. 실제 모델 사례(`calc.llm.ts`)가 여는 것들이다. */
-  readonly usesLlmAgent?: true;
+  /**
+   * 실제 모델 모드에서 여는 계산 에이전트. 실제 모델 사례(`calc.llm.ts`)가 여는 사이트만 적는다. `LOGIN_CALC_AGENT` 는
+   * 도구를 로그인한 사람만 부르는 사본이다.
+   */
+  readonly llmAgent?: typeof LLM_AGENT | typeof LOGIN_CALC_AGENT;
   /** 기본 픽스처 에이전트(`AGENT`) 대신 여는 픽스처 에이전트. */
   readonly agent?: "recall";
 }
 
 /**
  * 기본 모드에서 `agent` 를 적지 않은 사이트가 여는 픽스처 에이전트(`@agent-os/e2e-stack` 의 `AGENTS`). 실제 모델 모드의
- * `usesLlmAgent` 사이트는 다르다.
+ * `llmAgent` 를 적은 사이트는 다르다.
  */
 export const AGENT = "echo";
 
@@ -85,7 +90,7 @@ export const SITES: readonly E2eSite[] = [
     notice: FIRST_NOTICE_FULL,
     reportUrl: "https://report.example/first",
     assurance: "anonymous",
-    usesLlmAgent: true,
+    llmAgent: LLM_AGENT,
   },
   {
     name: "limited",
@@ -103,6 +108,7 @@ export const SITES: readonly E2eSite[] = [
     reportUrl: "https://report.example/mixed",
     assurance: "both",
     loginButton: LOGIN_SERVER,
+    llmAgent: LOGIN_CALC_AGENT,
   },
   {
     name: "gated",
@@ -112,7 +118,7 @@ export const SITES: readonly E2eSite[] = [
     assurance: "login",
     loginButton: LOGIN_SERVER,
     loginPromptStyle: "input_button",
-    usesLlmAgent: true,
+    llmAgent: LLM_AGENT,
   },
   {
     name: "offline",

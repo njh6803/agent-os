@@ -31,7 +31,7 @@ expect_output = ['+   "echo",']
 [[mutation.edit]]
 file = "web/apps/portal/e2e/sites.ts"
 old = '''    loginPromptStyle: "input_button",
-    usesLlmAgent: true,
+    llmAgent: LLM_AGENT,
 '''
 new = '''    loginPromptStyle: "input_button",
 '''
