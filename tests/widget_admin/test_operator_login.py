@@ -119,7 +119,9 @@ async def test_Agent_OS가_제한_시간_안에_답하지_않으면_503이고_�
     agent_os.me = Answer(200, {"name": "alice"}, delay=30.0)
     agent_os.refresh = Answer(204, delay=30.0)
 
-    async with client_for(opened, agent_os_url=agent_os.url, login_timeout=0.3) as client:
+    # 요청이 대역에 닿은 뒤에 기한이 넘어야 하므로 기한을 넉넉히 둔다. 시험 전체를 한 프로세스로
+    # 돌면 메모리 청소(GC)로 멈춰, 짧은 기한은 요청이 닿기 전에 넘는다.
+    async with client_for(opened, agent_os_url=agent_os.url, login_timeout=3.0) as client:
         me = await client.get("/operator/me", headers={"Cookie": LOGIN_COOKIE})
         refresh = await client.post("/operator/refresh", headers={"Cookie": LOGIN_COOKIE})
 
