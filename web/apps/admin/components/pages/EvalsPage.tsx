@@ -9,9 +9,11 @@
 // 창을 열거나 세트를 고를 때마다 읽기 번호를 올려 최신 판을 새로 읽는다. 전에 읽은 답이 서면 그것을 처음 읽은 판으로
 // 잡아 그사이 저장된 새 판을 지나친다. SWR 캐시는 다른 화면에 다녀와도 남아, 번호는 화면 밖에서 센다.
 
+import { useRouter } from "next/navigation";
 import { useCallback, useState } from "react";
 import type { EvaluationStart } from "../../api/evaluations";
 import {
+  useCreateEvaluationSet,
   useEvaluationActions,
   useEvaluationAgent,
   useEvaluationList,
@@ -63,6 +65,8 @@ function ConnectedEvaluations() {
   const [starting, setStarting] = useState(false);
   const [reading, setReading] = useState(0);
   const upload = useSetFileActions(reload);
+  const createSet = useCreateEvaluationSet(reload);
+  const router = useRouter();
   if (me.data === undefined) {
     return null;
   }
@@ -85,6 +89,10 @@ function ConnectedEvaluations() {
         permissions={permissions}
         actions={actions}
         upload={upload}
+        createSet={createSet}
+        onOpenSet={(id) => {
+          router.push(`/evals/sets/${id}`);
+        }}
         onMore={() => {
           void list.setSize((size) => size + 1);
         }}

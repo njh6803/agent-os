@@ -1,0 +1,66 @@
+# 일지: 빈 평가 세트를 화면에서 만든다 (answer-eval 27)
+
+이 세션은 앞 세션의 open-session이 연 것이 아니라 사람이 next-session 지시문을 손으로 붙여 넣어 연 것이다(대기열 72). 까닭은 모른다.
+
+## 사용자 프롬프트 (원문)
+
+> 다음 작업: .scratch/answer-eval/issues/27-create-empty-evaluation-set.md. 빈 평가 세트를 화면에서 만든다
+> 다음 단계: 구현
+> 어디서: 새 세션
+> 시작 프롬프트: /implement .scratch/answer-eval/issues/27-create-empty-evaluation-set.md
+> 브랜치: feature/27-create-empty-evaluation-set
+> 모델: Sonnet 5.6 / high
+> 읽을 것: docs/journal/2026-12-31-1105-edit-evaluation-set-screen.md의 "다음" 절
+> 이어받을 상태: answer-eval 20(PR #886)이 다른 세션에서 열려 있고 지금 dev와 충돌해 같은 파일을 고칠 수 있다. 나중에 병합하는 쪽이 dev를 합친다. "클라우드 세션 중재" 세션이 보낸 안내: 대기열 항목 run-checks-out-of-memory-with-parallel-sessions(티켓 .scratch/harness/issues/run-checks-share-memory.md, 브랜치 chore/run-checks-share-memory, tools/run_checks.py. "어디로" 줄의 대상이 이 파일인 다른 대기열 항목도 함께 뺀다)는 사용자의 PC 세션이 하고 있으니 다음 작업을 고를 때 열지 않는다. 그 PR이 dev에 병합되면 이 안내는 끝난다. 다른 세션에 넘기거나 새 세션을 열면 이 안내를 지시문에 함께 적는다
+> 확인할 선행 조건: 없음
+> 이번 요청 범위: PR과 병합까지.
+
+세션은 `claude/funny-cori-mrldod`에서 시작하라고 안내됐지만, 지시문이 브랜치를 `feature/27-create-empty-evaluation-set`으로 정해 그 브랜치를 `origin/dev`(38ecbde6)에서 땄다.
+
+## 화면 작업 전의 디자인 시스템 확인
+
+계기 훅의 안내대로 `/sync-design-system 확인`을 돌렸다. `build`가 낸 디자인 토큰 해시가 기록과 같았고 `decide --caller screen`이 `{"kind":"act","act":"continue","notes":[]}`를 냈다(명령 출력). 웹 편집이 없어 그대로 화면 작업을 이었다.
+
+## 한 일
+
+- 테스트를 먼저 썼다. `EvalsPage.create.test.tsx` 13개를 쓰고 구현 전에 돌려 12개가 실패하는 것을 봤다("평가 세트 생성" 단추를 찾지 못함). 나머지 1개는 단추가 없어야 하는 권한 거짓 사례다.
+- 화면 이동은 Next의 `useRouter().push`로 했다. `goTo`(전체 이동)는 SWR 캐시를 버린다. jsdom에는 앱 라우터가 없어 `testing/setup.ts`가 `next/navigation`의 `useRouter`를 가짜로 바꾼다(`testing/router.ts`).
+- 새 창 `CreateEvaluationSetDialog`, 훅 `useCreateEvaluationSet`, `createEvaluationSet`이 만든 판을 돌려주게 고침, `EvaluationHome`의 단추 두 곳, 주석의 "맡은 티켓은 아직 없다" 문장 삭제.
+- 티켓은 "이름만 보내"라고 적었지만 생성 타입(`NewEvaluationSet`)이 `items`와 `settings`를 꼭 요구해, 서버의 기본값과 같은 빈 값을 함께 보낸다(코드 읽기: `web/packages/api-client/src/generated/openapi.ts`의 `NewEvaluationSet`). 서버는 고치지 않았다.
+- 이름 칸은 `maxLength`를 두지 않고 코드 포인트로 센다(이모지 100개는 보내고 101개는 막는 시험이 있다).
+
+## 셀프 리뷰 (`/code-review`)
+
+범위는 base `38ecbde6`, 커밋 0개, 고친 파일 10개, 미추적 5개(임시 확인 파일은 제외)다. 두 축 모두 Critical·Major와 문서화된 표준의 명백한 위반이 없었다.
+
+고친 것:
+- 표준 축 Minor: 상한 100이 상수와 글 두 곳에 따로 적혀 있었다. 글을 `MAX_NAME_LENGTH`에서 만든다.
+- 표준 축 Nit: 일지의 인용 "맡은 티켓은 없다"를 원문 "맡은 티켓은 아직 없다"로 고쳤다.
+- 표준 축 Nit: `testing/setup.ts` 주석에 "시험 파일이 `next/navigation`을 다시 바꾸면 그 파일에서는 그 가짜가 받는다"를 더했다.
+- 명세 축 Minor: `hooks/queries/evaluations/sets.ts` 머리 주석에 저장과 빈 세트 만들기를 더했다.
+
+남긴 것과 이유:
+- 명세 축 Minor(이름만 보낸다는 티켓과 달리 빈 항목과 설정도 보냄): 생성 타입이 두 칸을 요구하고 서버 기본값과 같다(명세 축이 서버 모델에 대 봤다). 티켓을 닫을 때 적는다.
+- 표준 축 Nit(만든 뒤의 이동이 던지면 "만들지 못했다"): `router.push`는 던지지 않고, `CreateAccountDialog`가 같은 모양이다.
+- 표준 축 Nit(세트 화면 주소를 `EvalsPage`와 `EvaluationSetList`가 각각 적음): 링크와 이동이 다른 길이라 두 자리뿐이다.
+- 리뷰가 diff 밖에서 낸 것: 올리기 창(`EvaluationUploadDialog`)과 설정 화면(`EvaluationSetSettings`)의 이름 칸은 `maxLength={100}`이라 이모지가 든 이름이 잘린다. 이 티켓의 범위가 아니어서 작업 제안으로 띄운다.
+
+다시 돌린 명령: dev를 합친 뒤 아래 "검증"에 적는다.
+
+## dev 합치기
+
+구현 도중에 answer-eval 20(PR #886)이 dev에 병합돼 `EvaluationHome.tsx`와 평가 훅 색인이 겹쳤다. 커밋 전이라 `git stash`, `git merge --ff-only origin/dev`, `git stash pop`으로 합쳤다. 충돌은 `EvaluationHome.tsx` 한 곳이었다(#886이 `retryWork`를 `evaluationText.ts`로 옮겨 그 함수를 지우고 주석만 남겼다).
+
+## 검증
+
+dev를 합친 뒤의 결과다(모두 명령 출력).
+- `pnpm -C web typecheck`, `lint`, `format` 통과.
+- `pnpm -C web exec vitest run --project pages --project admin-storybook-wide --project admin-storybook-narrow`: 990개 통과.
+- `pnpm -C web visual:admin:update`: 326개 통과. 바뀐 사진은 평가 첫 화면의 빈 화면과 평가 세트 탭 8장, 새 사진은 만들기 창 8장(열린 모양과 이름 없음이 같은 그림이다. 사진은 play가 첫 `userEvent`를 부르기 전의 그림이다)과 항목 없는 세트 4장. 눈으로 확인했다.
+- 관리 화면 e2e: 25개 통과. 함께 넣은 임시 확인(빈 세트 만들기 → 첫 항목 저장 → 뒤로 가서 목록 보기)은 처음에 실패했다. 저장한 지 2초 안에 뒤로 가면 세트 목록이 "판 1, 0개"로 남았고, 2.5초 기다리게 하면 통과했다. SWR이 같은 열쇠를 2초 안에 다시 읽지 않기 때문으로 읽었다(코드 읽기와 어림이다. SWR의 기본값을 따로 재지는 않았다). 세트 화면의 저장이 세트 목록을 다시 읽게 하지 않는 것은 18번 티켓부터의 동작이라 이 티켓에서 고치지 않았다. 확인 파일은 지웠다.
+- 변이: `.scratch/answer-eval/probes/create_set_mutations.toml` 5개가 모두 기대대로 빨강. 같은 코드를 겨누던 `evaluation_set_screens_mutations.toml`의 원문 3곳이 어긋나 고쳤고, 그 3개를 `--since HEAD`로 다시 돌려 모두 빨강.
+- 첫 커밋 시도는 `web-verify`가 실패해 커밋되지 않았다. 시험 6163개는 통과했고, `TextLink.stories.tsx`를 돌리던 브라우저의 연결이 끊겼다. 커널 기록(`dmesg`)에 같은 무렵 컨테이너 메모리 한도를 넘어 `chrome-headless`를 죽인 줄이 있다. 대기열 `run-checks-out-of-memory-with-parallel-sessions`는 PC 세션이 맡아 여기서 고치지 않았고, 커밋을 다시 시도했다.
+
+## 다음
+
+(세션을 닫을 때 적는다.)

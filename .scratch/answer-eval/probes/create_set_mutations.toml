@@ -1,0 +1,92 @@
+# 빈 평가 세트 만들기(answer-eval 티켓 27)의 페이지 시험이 재는 것을 변이로 본다. 권한 시험은 단추가 없던 구현 전에도
+# 초록이라 빨강을 본 적이 없고, 이름 셈과 공백 지우기와 다시 읽기는 구현 전에는 단추를 못 찾아 빨갰다.
+# 사용: `uv run python tools/mutate.py .scratch/answer-eval/probes/create_set_mutations.toml`
+
+[runner.vitest]
+command = ["pnpm", "exec", "vitest", "run"]
+cwd = "web"
+judge = "vitest"
+
+[[mutation]]
+name = "권한이 없어도 빈 화면에 생성 단추를 둔다"
+runner = "vitest"
+tests = ["apps/admin/components/pages/EvalsPage.create.test.tsx"]
+expect = "red"
+expect_output = ["to be null"]
+
+[[mutation.edit]]
+file = "web/apps/admin/components/organisms/EvaluationHome.tsx"
+old = '''
+                    permissions.manage ? (
+                      <>
+'''
+new = '''
+                    true ? (
+                      <>
+'''
+
+[[mutation]]
+name = "권한이 없어도 세트 탭에 생성 단추를 둔다"
+runner = "vitest"
+tests = ["apps/admin/components/pages/EvalsPage.create.test.tsx"]
+expect = "red"
+expect_output = ["to be null"]
+
+[[mutation.edit]]
+file = "web/apps/admin/components/organisms/EvaluationHome.tsx"
+old = '''
+                          {permissions.manage ? (
+                            <div className="flex flex-wrap items-center gap-2">
+'''
+new = '''
+                          {true ? (
+                            <div className="flex flex-wrap items-center gap-2">
+'''
+
+[[mutation]]
+name = "이름 길이를 UTF-16 단위로 센다"
+runner = "vitest"
+tests = ["apps/admin/components/pages/EvalsPage.create.test.tsx"]
+expect = "red"
+expect_output = ["expected [] to deeply equal"]
+
+[[mutation.edit]]
+file = "web/apps/admin/components/organisms/CreateEvaluationSetDialog.tsx"
+old = 'return Array.from(name).length > MAX_NAME_LENGTH'
+new = 'return name.length > MAX_NAME_LENGTH'
+
+[[mutation]]
+name = "이름의 공백을 지우지 않는다"
+runner = "vitest"
+tests = ["apps/admin/components/pages/EvalsPage.create.test.tsx"]
+expect = "red"
+expect_output = ["name: '  새 세트  '"]
+
+[[mutation.edit]]
+file = "web/apps/admin/components/organisms/CreateEvaluationSetDialog.tsx"
+old = 'const trimmed = name.trim();'
+new = 'const trimmed = name;'
+
+[[mutation]]
+name = "만든 뒤에 목록을 다시 읽지 않는다"
+runner = "vitest"
+tests = ["apps/admin/components/pages/EvalsPage.create.test.tsx"]
+expect = "red"
+expect_output = ["Unable to find role=\"tab\""]
+
+[[mutation.edit]]
+file = "web/apps/admin/hooks/queries/evaluations/sets.ts"
+old = '''
+          items: [],
+        });
+      } finally {
+        await reload();
+      }
+'''
+new = '''
+          items: [],
+        });
+      } finally {
+        void reload;
+      }
+'''

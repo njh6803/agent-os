@@ -28,6 +28,7 @@ import { READ } from "../admin";
 
 export {
   type SetFileActions,
+  useCreateEvaluationSet,
   useEvaluationSet,
   useSaveEvaluationSet,
   useSetFileActions,
