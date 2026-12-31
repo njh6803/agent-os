@@ -44,6 +44,11 @@ interface ReadSectionProps<T> extends ReadState<T> {
   /** 머리의 "새로 고침" 옆에 더하는 동작(실행 패널의 닫기). */
   readonly actions?: ReactNode;
   /**
+   * 머리의 "새로 고침"을 두는지. 기본은 "shown"이다. 평가 화면의 빈 화면처럼 그림이 머리에 단추를 두지 않는 자리만
+   * "hidden"이다. 그때도 창으로 돌아오면 다시 읽고, 실패하면 단추가 다시 선다(쓰는 쪽이 값이 있을 때만 "hidden"을 준다).
+   */
+  readonly refreshButton?: "shown" | "hidden";
+  /**
    * 머리의 동작 아래에 서는 흐린 안내 한 줄(백업 화면의 "백업 중이다. 끝나면 새로 고친다."). 안내가 때에 따라 생기고 사라지는
    * 화면은 없을 때도 빈 글(`""`)을 주어야 한다. 값이 있으면(빈 글도 값이다) 그 줄은 처음부터 서 있는 상태 영역이라 글이
    * 들어올 때 화면 읽기 프로그램이 알리고, `undefined`면 그 줄이 아예 없다. 영역째 새로 들어오는 글은 알리지 않는
@@ -98,17 +103,22 @@ export function ReadSection<T>({
   headingLevel,
   actions,
   actionNote,
+  refreshButton = "shown",
   children,
 }: ReadSectionProps<T>) {
   const titleId = useId();
   const shown = data !== undefined || error !== undefined;
   const refreshing = shown && isValidating;
+  const refresh =
+    refreshButton === "shown" ? (
+      <RefreshButton refreshing={refreshing} onRefresh={onRefresh} />
+    ) : null;
   const buttons =
     actions === undefined ? (
-      <RefreshButton refreshing={refreshing} onRefresh={onRefresh} />
+      refresh
     ) : (
       <div className="flex items-center gap-2">
-        <RefreshButton refreshing={refreshing} onRefresh={onRefresh} />
+        {refresh}
         {actions}
       </div>
     );

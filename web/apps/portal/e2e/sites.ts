@@ -1,13 +1,15 @@
-// 위젯 테스트 페이지 e2e 가 설정과 사이트 파일에 싣는 사이트 여덟(pilot-portal 명세 "Playwright e2e"). 준비(`stack.ts`)가 설정과 사이트
+// 위젯 테스트 페이지 e2e 가 설정과 사이트 파일에 싣는 사이트 아홉(pilot-portal 명세 "Playwright e2e"). 준비(`stack.ts`)가 설정과 사이트
 // 파일을 짓고 위젯 관리 서버의 데이터베이스에 위젯 설정을 넣는 데, 시험이 기대하는 값을 읽는 데 같은 목록을 쓴다.
 //
 // 위젯 테스트 페이지의 설정(판 "4")에는 사이트가 없다. 이름과 발급자와 보고서 주소와 신원 확인 방식과 에이전트와 제목과
 // 소개 글과 테마와 모드와 고지 글은 모두 위젯 관리 서버의 데이터베이스가 들고, 준비가 사이트마다 저장 경로로 넣는다.
 //
-// - 익명 사이트 둘. 기본 모드에서는 모든 사이트가 같은 픽스처 에이전트를 연다(실제 모델 모드에서는 `usesLlmAgent` 를 적은 첫 사이트와
-//   `gated` 만 계산 에이전트를 연다. `stack.ts`). 하나(`limited`)는 사이트의 시간당 실행 상한이 1이다.
-// - 익명과 로그인 둘 다 되는 사이트 셋, 로그인만 되는 사이트 셋. 여섯 모두 위젯에 로그인 단추가 선다(로그인 주소와 로그아웃
+// - 익명 사이트 둘. 기본 모드에서는 `agent` 를 적지 않은 사이트가 모두 같은 픽스처 에이전트를 연다(실제 모델 모드에서는
+//   `usesLlmAgent` 를 적은 첫 사이트와 `gated` 만 계산 에이전트를 연다. `stack.ts`). 하나(`limited`)는 사이트의 시간당 실행
+//   상한이 1이다.
+// - 익명과 로그인 둘 다 되는 사이트 넷, 로그인만 되는 사이트 셋. 일곱 모두 위젯에 로그인 단추가 선다(로그인 주소와 로그아웃
 //   주소를 적는다). `mixed` 와 `gated` 는 같은 로그인 서버 항목을 쓰고, `twin` 은 주소가 같고 이름만 다른 항목을 쓴다.
+//   `recall` 만 픽스처 에이전트 `recall` 을 열어, 로그인한 뒤의 답이 앞의 대화를 아는지를 본다.
 //   `offline` 의 단추는 아무도 답하지 않는 로그인 서버를 가리킨다. `gated` 는 로그인 전 화면을 입력 자리의 단추로 정해
 //   로그인하기 전에 입력창이 없는 것을 본다. `together` 는 로그인 서버에서도 함께 로그아웃하는 항목을 써서 로그아웃 주소를
 //   새 창으로 연다. `short` 는 로그인 상태가 ID 토큰의 만료에 끝나는 항목을 쓰고 만료를 보는 사례가 쓴다.
@@ -40,9 +42,14 @@ export interface E2eSite {
   readonly hourlyRunsPerSite?: number;
   /** 실제 모델 모드에서 계산 에이전트를 여는 사이트다. 실제 모델 사례(`calc.llm.ts`)가 여는 것들이다. */
   readonly usesLlmAgent?: true;
+  /** 기본 픽스처 에이전트(`AGENT`) 대신 여는 픽스처 에이전트. */
+  readonly agent?: "recall";
 }
 
-/** 기본 모드에서 모든 사이트가 여는 픽스처 에이전트(`@agent-os/e2e-stack` 의 `AGENTS`). 실제 모델 모드의 `usesLlmAgent` 사이트는 다르다. */
+/**
+ * 기본 모드에서 `agent` 를 적지 않은 사이트가 여는 픽스처 에이전트(`@agent-os/e2e-stack` 의 `AGENTS`). 실제 모델 모드의
+ * `usesLlmAgent` 사이트는 다르다.
+ */
 export const AGENT = "echo";
 
 /** 로그인을 받는 사이트가 고르는 로그인 서버 항목. 발급자는 가짜 로그인 서버다. */
@@ -114,6 +121,15 @@ export const SITES: readonly E2eSite[] = [
     theme: "jacho",
     assurance: "both",
     loginButton: DOWN_SERVER,
+  },
+  {
+    name: "recall",
+    issuer: "https://recall.portal.e2e.example",
+    heading: "대화를 기억하는지 보는 사이트",
+    theme: "jacho",
+    assurance: "both",
+    loginButton: LOGIN_SERVER,
+    agent: "recall",
   },
   {
     name: "twin",

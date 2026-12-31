@@ -1,0 +1,79 @@
+// 평가의 SWR 훅(answer-eval 티켓 16). 컴포넌트는 useSWR 이나 요청 함수를 직접 부르지 않고 이 훅을 쓴다. 읽기 정책은 다른
+// 도메인과 함께 쓰는 `READ` 라, 도는 평가가 얼마나 끝났는지 알려고 저절로 다시 읽지 않는다(명세 "상태와 차례"). 화면 머리의
+// "새로 고침"과 창으로 돌아온 때와 쓰기 직후에 다시 읽는다.
+
+import { useMemo } from "react";
+import useSWR, { type SWRResponse } from "swr";
+import useSWRInfinite, { type SWRInfiniteResponse } from "swr/infinite";
+import {
+  type EvaluationPage,
+  type EvaluationSet,
+  deleteEvaluation,
+  deleteEvaluationSet,
+  listEvaluationSets,
+  listEvaluations,
+  resumeEvaluation,
+  retryEvaluation,
+  stopEvaluation,
+} from "../../../api/evaluations";
+import { READ } from "../admin";
+
+/** SWR 키. 쪽은 커서로 갈린다. 계정이 바뀌면 화면을 새로 불러와 캐시가 남지 않으므로 계정은 싣지 않는다. */
+export const evaluationKeys = {
+  page: (after: string | null) => ["evaluations", after] as const,
+  sets: ["evaluation-sets"] as const,
+};
+
+/**
+ * 평가 목록. 쪽을 잇고 다시 읽는 방식은 대화 목록과 같다. 새로 고침과 포커스와 더 보기는 본 쪽을 모두 차례로 다시 읽어,
+ * 그 사이 새로 시작하거나 지워진 평가 때문에 옛 커서로 겹쳐 보이지 않는다.
+ */
+export function useEvaluationList(): SWRInfiniteResponse<EvaluationPage, unknown> {
+  return useSWRInfinite(
+    (index: number, previous: EvaluationPage | null) => {
+      if (index === 0) {
+        return evaluationKeys.page(null);
+      }
+      return previous === null || previous.next_cursor === null
+        ? null
+        : evaluationKeys.page(previous.next_cursor);
+    },
+    ([, after]) => listEvaluations(after),
+    { ...READ, revalidateAll: true },
+  );
+}
+
+/** 평가 세트 전부. 평가 탭과 평가 세트 탭의 수를 함께 적으므로 탭과 상관없이 읽는다. */
+export function useEvaluationSets(): SWRResponse<readonly EvaluationSet[], unknown> {
+  return useSWR(evaluationKeys.sets, () => listEvaluationSets(), READ);
+}
+
+/** 평가 화면의 쓰기. 응답 뒤에 목록과 세트를 다시 읽고, 그것이 끝나야 돌아온다. 실패해도 다시 읽고 실패를 그대로 던진다. */
+export interface EvaluationActions {
+  readonly stop: (id: string) => Promise<void>;
+  readonly resume: (id: string) => Promise<void>;
+  readonly retry: (id: string) => Promise<void>;
+  readonly remove: (id: string) => Promise<void>;
+  readonly removeSet: (id: string) => Promise<void>;
+}
+
+/** `reload` 는 평가 목록과 세트 목록을 다시 읽는다. 평가를 지우면 세트의 평가 수가 달라지므로 둘 다 읽는다. */
+export function useEvaluationActions(reload: () => Promise<unknown>): EvaluationActions {
+  return useMemo(() => {
+    // mutate 는 다시 읽기의 실패를 던지지 않고 그 키의 error 로 둔다. 그래서 이 finally 가 try 의 실패를 덮지 않는다.
+    async function after(request: () => Promise<void>): Promise<void> {
+      try {
+        await request();
+      } finally {
+        await reload();
+      }
+    }
+    return {
+      stop: (id) => after(() => stopEvaluation(id)),
+      resume: (id) => after(() => resumeEvaluation(id)),
+      retry: (id) => after(() => retryEvaluation(id)),
+      remove: (id) => after(() => deleteEvaluation(id)),
+      removeSet: (id) => after(() => deleteEvaluationSet(id)),
+    };
+  }, [reload]);
+}

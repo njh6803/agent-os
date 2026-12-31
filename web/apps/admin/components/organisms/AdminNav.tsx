@@ -5,11 +5,12 @@ import type { IconName } from "@agent-os/ui";
 import { NavItem } from "../molecules/NavItem";
 
 /** 탐색이 가리키는 화면. 플러그인 하나는 플러그인, 대화 하나는 대화 항목 아래에 든다. */
-export type Section = "plugins" | "chat" | "accounts" | "backups" | "settings";
+export type Section = "plugins" | "chat" | "evals" | "accounts" | "backups" | "settings";
 
 const SECTIONS = [
   { section: "plugins", href: "/", icon: "plug", label: "플러그인" },
   { section: "chat", href: "/chat", icon: "message-square", label: "대화" },
+  { section: "evals", href: "/evals", icon: "clipboard-check", label: "평가" },
   { section: "accounts", href: "/accounts", icon: "users", label: "계정" },
   { section: "backups", href: "/backups", icon: "database-backup", label: "백업" },
   { section: "settings", href: "/settings", icon: "settings", label: "설정" },

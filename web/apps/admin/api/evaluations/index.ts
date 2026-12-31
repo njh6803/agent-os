@@ -1,0 +1,99 @@
+// 평가의 요청 함수(answer-eval 티켓 16, 명세 "관리 경로와 권한"). 공용 운영자 클라이언트만 쓰고 데이터만 돌려준다. 데이터가
+// 아니면 RequestFailure 를 던진다. 이 함수들은 SWR 의 fetcher 나 이벤트 처리기에서만 부른다(`api/plugins` 의 머리 설명과 같다).
+
+import type { components } from "@agent-os/api-client";
+import { failureOf, unreachable } from "../failure";
+import { operatorClient } from "../session";
+
+export type Evaluation = components["schemas"]["EvaluationSummaryRow"];
+export type EvaluationPage = components["schemas"]["EvaluationList"];
+export type EvaluationSet = components["schemas"]["EvaluationSetRow"];
+
+/**
+ * 평가 목록의 한 쪽(`GET /evaluations`). 도는 것과 기다리는 것(`active`)은 쪽과 상관없이 전부가 도는 차례로 오고, 나머지는
+ * 최근에 시작한 것부터 쪽으로 온다. 커서가 null 이면 첫 쪽이다.
+ */
+export async function listEvaluations(after: string | null): Promise<EvaluationPage> {
+  const { data, error, response } = await operatorClient()
+    .GET("/evaluations", { params: { query: { after } } })
+    .catch((cause: unknown) => {
+      throw unreachable(cause);
+    });
+  if (data === undefined) {
+    throw failureOf(response.status, error);
+  }
+  return data;
+}
+
+/** 평가 세트 전부(`GET /evaluation-sets`). 쪽을 나누지 않는다. */
+export async function listEvaluationSets(): Promise<readonly EvaluationSet[]> {
+  const { data, error, response } = await operatorClient()
+    .GET("/evaluation-sets")
+    .catch((cause: unknown) => {
+      throw unreachable(cause);
+    });
+  if (data === undefined) {
+    throw failureOf(response.status, error);
+  }
+  return data.evaluation_sets;
+}
+
+/** 평가를 중지한다(`POST /evaluations/{id}/stop`). 도는 평가는 지금 도는 항목이 끝난 뒤에 멈춘다. */
+export async function stopEvaluation(id: string): Promise<void> {
+  const { error, response } = await operatorClient()
+    .POST("/evaluations/{evaluation_id}/stop", { params: { path: { evaluation_id: id } } })
+    .catch((cause: unknown) => {
+      throw unreachable(cause);
+    });
+  if (!response.ok) {
+    throw failureOf(response.status, error);
+  }
+}
+
+/** 중단된 평가를 남은 자리부터 이어 돌린다(`POST /evaluations/{id}/resume`). */
+export async function resumeEvaluation(id: string): Promise<void> {
+  const { error, response } = await operatorClient()
+    .POST("/evaluations/{evaluation_id}/resume", { params: { path: { evaluation_id: id } } })
+    .catch((cause: unknown) => {
+      throw unreachable(cause);
+    });
+  if (!response.ok) {
+    throw failureOf(response.status, error);
+  }
+}
+
+/** 끝난 평가의 실패한 항목을 다시 돌린다(`POST /evaluations/{id}/retry`). */
+export async function retryEvaluation(id: string): Promise<void> {
+  const { error, response } = await operatorClient()
+    .POST("/evaluations/{evaluation_id}/retry", { params: { path: { evaluation_id: id } } })
+    .catch((cause: unknown) => {
+      throw unreachable(cause);
+    });
+  if (!response.ok) {
+    throw failureOf(response.status, error);
+  }
+}
+
+/** 끝났거나 중단된 평가를 결과와 실행 기록까지 지운다(`DELETE /evaluations/{id}`, 204). 도는 중이거나 기다리는 중이면 409 다. */
+export async function deleteEvaluation(id: string): Promise<void> {
+  const { error, response } = await operatorClient()
+    .DELETE("/evaluations/{evaluation_id}", { params: { path: { evaluation_id: id } } })
+    .catch((cause: unknown) => {
+      throw unreachable(cause);
+    });
+  if (!response.ok) {
+    throw failureOf(response.status, error);
+  }
+}
+
+/** 평가 세트를 지운다(`DELETE /evaluation-sets/{id}`, 204). 그 세트로 돌린 평가가 있으면 409 이고 글이 그 수를 적는다. */
+export async function deleteEvaluationSet(id: string): Promise<void> {
+  const { error, response } = await operatorClient()
+    .DELETE("/evaluation-sets/{set_id}", { params: { path: { set_id: id } } })
+    .catch((cause: unknown) => {
+      throw unreachable(cause);
+    });
+  if (!response.ok) {
+    throw failureOf(response.status, error);
+  }
+}

@@ -1,6 +1,6 @@
 /**
- * e2e 의 준비(globalSetup). 실제 `serve` 와, 시작 래퍼로 띄운 실제 관리 화면을 띄운다(web-admin 명세 "e2e").
- * 이 e2e 는 모델을 부르지 않고 실제 `serve` 를 띄운다. 실제 `serve` 를 띄우는 것은 이것과 위젯 e2e
+ * e2e 의 준비(globalSetup). 실제 `serve` 와 평가를 돌리는 실제 `worker`, 시작 래퍼로 띄운 실제 관리 화면을 띄운다
+ * (web-admin 명세 "e2e", answer-eval 명세 Testing Decisions 3). 이 e2e 는 모델을 부르지 않고 실제 `serve` 를 띄운다. 실제 `serve` 를 띄우는 것은 이것과 위젯 e2e
  * (`apps/widget/e2e/stack.ts`)와 위젯 테스트 페이지 e2e(`apps/portal/e2e/stack.ts`)(둘의 몸통은 패키지 `@agent-os/e2e-stack`),
  * `tests/test_main.py` 의 `-m llm` 테스트다.
  * 이 준비는 그 패키지를 쓰지 않고 따로 둔다(ADR 0050 의 결정 "함께 쓰는 코드").
@@ -21,6 +21,10 @@
  *   닿지 않게 하려는 것이다.
  * - 시스템 관리자 계정 하나를 서버 명령(`agent-os operator system-admin`)으로 만든다. 비밀번호는 여기서 무작위로 짓고 테스트가
  *   로그인하도록 워커의 환경에 넘긴다. 관리 화면(Next)은 무상태 중계라 자격을 모른다(ADR 0019). 어느 것도 커밋하지 않는다.
+ * - `worker`(`agent-os worker`)는 `serve` 와 같은 플러그인 루트, 트레이스 폴더, 백업 폴더, 데이터베이스를 받는다. 서버가
+ *   worker 가 떠 있는지를 백업 폴더의 `.worker.lock` 으로 알기 때문이다. 뜰 때 아무것도 찍지 않아, 평가 목록의
+ *   `worker_running` 이 참이 될 때까지 기다린다. 뒤의 평가 화면 흐름이 이 worker 를 쓴다(answer-eval 티켓 19·21·22·23).
+ *   `serve` 처럼 환경에서 모델 제공사의 키를 벗긴다.
  * - `serve` 는 `--port 0` 으로 띄우고 기동 줄에서 주소를 읽는다(`tests/test_main.py` 의 `_serving` 과 같다). 그 주소를
  *   상류로 관리 화면을 빌드한 뒤 `start` 로 띄운다. `rewrites` 는 빌드 산출물에 박히므로 상류는 빌드 전에 정해야 하고,
  *   `dev` 는 설정을 바로 읽어 운영과 다른 길을 잰다. 빌드는 앱의 `.next/` 를 다시 쓴다.
@@ -28,7 +32,7 @@
  *   않는다. 래퍼는 next CLI 를 같은 프로세스에서 부르고 `next start` 는 서버를 자식으로 띄우지 않는다. 윈도우 가상
  *   환경의 python.exe 는 기반 인터프리터를 자식으로 띄우지만 부모와 함께 죽는다
  *   (`.scratch/web-admin/probes/e2e_process_tree.mjs`, 쟀다).
- * - 띄운 프로세스(`serve`, 관리 화면, 가짜 원격 MCP 서버)의 출력은 끝에 `test-results/` 에 남긴다. 실패를 서버 쪽 원인과 함께 보기 위해서다. 토큰은 싣지 않는다.
+ * - 띄운 프로세스(`serve`, `worker`, 관리 화면, 가짜 원격 MCP 서버)의 출력은 끝에 `test-results/` 에 남긴다. 실패를 서버 쪽 원인과 함께 보기 위해서다. 토큰은 싣지 않는다.
  */
 
 import { type ChildProcess, spawn, spawnSync } from "node:child_process";
@@ -38,6 +42,8 @@ import { createRequire } from "node:module";
 import { connect, createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { request, type APIRequestContext } from "@playwright/test";
+import { cookieOf } from "./channel";
 import { ACCOUNT_NAME_ENV, ACCOUNT_PASSWORD_ENV, ADMIN_URL_ENV, PLUGINS_ROOT_ENV } from "./env";
 import { writeReadTraces } from "./traces";
 
@@ -160,6 +166,26 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
       return LISTENING.exec(serve.output())?.[1] ?? null;
     });
 
+    const worker = launch(
+      "worker",
+      python,
+      [
+        "-m",
+        "agent_os.main",
+        "worker",
+        "--plugins-root",
+        plugins,
+        "--traces",
+        traces,
+        "--backups",
+        join(work, "serve-backups"),
+      ],
+      work,
+      serveEnv({ PYTHONUTF8: "1", AGENT_OS_DATABASE_URL: databaseUrl }),
+    );
+    launched.push(worker);
+    await untilWorkerRunning(worker, upstream, ACCOUNT_NAME, accountPassword);
+
     await build(upstream);
     const port = await freePort();
     const admin = launch(
@@ -183,6 +209,38 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
     await teardown();
     throw error;
   }
+}
+
+/** 서버가 worker 를 떠 있다고 답할 때까지 기다린다. 운영자 경로라 계정으로 로그인한 쿠키를 싣는다. */
+async function untilWorkerRunning(
+  worker: Launched,
+  upstream: string,
+  name: string,
+  password: string,
+): Promise<void> {
+  const api = await request.newContext({ baseURL: upstream });
+  try {
+    const cookie = cookieOf(await api.post("/auth/login", { data: { name, password } }));
+    await until(worker, "worker 가 서지 않았다", async () =>
+      (await workerRunning(api, cookie)) ? true : null,
+    );
+  } finally {
+    await api.dispose();
+  }
+}
+
+async function workerRunning(api: APIRequestContext, cookie: string): Promise<boolean> {
+  const listed = await api.get("/evaluations", { headers: { Cookie: cookie } });
+  if (!listed.ok()) {
+    throw new Error(`평가 목록을 읽지 못했다(${String(listed.status())})`);
+  }
+  const body: unknown = await listed.json();
+  return (
+    typeof body === "object" &&
+    body !== null &&
+    "worker_running" in body &&
+    body.worker_running === true
+  );
 }
 
 /** `uv run` 이 쓰는 가상 환경의 파이썬 인터프리터. */
