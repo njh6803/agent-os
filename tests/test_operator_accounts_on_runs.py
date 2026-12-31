@@ -23,9 +23,9 @@ import pytest
 import pytest_asyncio
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient, Response
-from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
 from tests.channel.http.test_router import FakePlugins, FakeTrace, ScopedTools
 from tests.fake_backups import BACKUP_INPUTS, UnusedBackups
+from tests.fake_chat_model import FakeChatModel
 from tests.fake_database import FakeDatabase
 from tests.fake_evaluations import UnusedEvaluations, UnusedEvaluationTraces, UnusedWorkerLock
 from tests.fake_models import DEFAULT_MODEL, FakeModels
@@ -101,7 +101,7 @@ async def _serving(accounts: AccountStore, trace: FakeTrace) -> AsyncGenerator[A
     app: FastAPI = create_app(
         plugins=FakePlugins(),
         trace=trace,
-        models=FakeModels(GenericFakeChatModel(messages=iter(()))),
+        models=FakeModels(FakeChatModel(messages=iter(()))),
         default_model=DEFAULT_MODEL,
         tools=ScopedTools(),
         clock=_Clock(),

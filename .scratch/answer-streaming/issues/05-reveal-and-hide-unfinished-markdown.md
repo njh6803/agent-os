@@ -8,7 +8,7 @@
 
 **Blocked by:** None (can start immediately). 같은 마크다운 부품을 고친 answer-markdown 05(물결표, 맨 주소, 가린 이름의 결함)는 dev에 합쳐졌다(#887)
 
-**Status:** in-progress
+**Status:** done
 
 ### 시작하기 전에
 
@@ -45,4 +45,4 @@
 
 ### 검증
 
-- [ ] `CLAUDE.md`의 검증 명령이 모두 초록이다. 사진 비교 넷을 모두 친다(`packages/ui`를 고쳤다)
+- [x] `CLAUDE.md`의 검증 명령이 모두 초록이다. 사진 비교 넷을 모두 친다(`packages/ui`를 고쳤다)

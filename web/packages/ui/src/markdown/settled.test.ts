@@ -58,6 +58,11 @@ const STRETCHED: Readonly<Record<string, (size: number) => string>> = {
     const links = Math.ceil(size / 6);
     return `${"[".repeat(links)}${"](a (".repeat(links)})x`;
   },
+  // 위의 꼴에서 닫는 괄호 뒤에 빈칸이 길면, `]` 마다 그 빈칸을 다시 지날 때 제곱이 된다.
+  "닫는 괄호 뒤에 빈칸이 긴 링크 제목": (size) => {
+    const links = Math.ceil(size / 60);
+    return `${"[".repeat(links)}${"](a (".repeat(links)})${" ".repeat(size)}x`;
+  },
 };
 
 // 작은 글은 글 길이와 무관한 비용이 커서 제곱으로 느려져도 비율이 스무 배를 겨우 넘는다. 4,000자에서 32,000자로 재던 때에는

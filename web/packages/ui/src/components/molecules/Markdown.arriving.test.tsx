@@ -45,6 +45,14 @@ describe("표의 첫째 줄: 줄 머리의 표시만 있으면 그 줄을 감춘
     expect([heading.text, heading.root.querySelector("h3")?.textContent]).toEqual(["제", "제"]);
     expect(read("- 가").root.querySelector("li")?.textContent).toBe("가");
   });
+
+  it("목록이나 인용의 첫 글자부터 감추면 빈 글머리표와 빈 인용도 남기지 않는다", () => {
+    const empties = ["- *부가세 별도\n", "- **꼭 확인\n", "1. *1인 기준\n", "> *부가세 별도\n"].map(
+      (input) => read(input).root.querySelector("li, blockquote")?.outerHTML ?? "없음",
+    );
+    expect(empties).toEqual(["없음", "없음", "없음", "없음"]);
+    expect(read("- 항목\n- *부가세 별도\n").root.querySelectorAll("li")).toHaveLength(1);
+  });
 });
 
 describe("표의 둘째 줄: 코드 블록을 여는 줄과 닫는 줄", () => {

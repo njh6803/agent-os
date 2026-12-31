@@ -16,7 +16,7 @@ export interface RevealingMarkdownProps {
   text: string;
   /** 다 풀어 보인 뒤의 방식. 쓰고 있거나 사람이 멈춘 글은 `arriving`, 실행이 스스로 끝난 답은 `complete`(기본). */
   stage?: MarkdownStage;
-  /** 기본은 차례로 풀어 보인다(`gradual`). `immediate` 는 다시 연결해 받은 쓴 데까지의 글, 지난 대화, 멈춘 답에 쓴다. */
+  /** 기본은 차례로 풀어 보인다(`gradual`). `immediate` 는 다시 연결해 받은 쓴 데까지의 글과 멈춘 답에 쓴다. */
   reveal?: "gradual" | "immediate";
 }
 

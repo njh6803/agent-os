@@ -28,8 +28,8 @@ from tests.evaluation_support import (
     says,
     verdict,
 )
+from tests.fake_chat_model import HookedModel
 from tests.fake_doc_search import serving
-from tests.test_evaluation_controls_http import HookedModel
 from tests.test_evaluation_judging_http import (
     create_set,
     judged_item,

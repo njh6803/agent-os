@@ -179,9 +179,39 @@ expect_output = ["닫는 괄호가 끝에만 있는 링크 제목: "]
 [[mutation.edit]]
 file = "web/packages/ui/src/markdown/settled.ts"
 old = '''
-  at = skipSpaces(body, closers.next(quote, at + 1) + 1);
+  at = closers.after(quote, at + 1);
 '''
 new = '''
   for (at += 1; at < body.length && body[at] !== quote; at += 1) if (body[at] === "\\") at += 1;
   at = skipSpaces(body, at + 1);
+'''
+
+[[mutation]]
+name = "닫는 글자 뒤의 빈칸을 링크마다 다시 지나면 제곱으로 느려진다"
+runner = "vitest"
+tests = ["packages/ui/src/markdown/settled.test.ts", "-t", "스무 배"]
+expect = "red"
+expect_output = ["닫는 괄호 뒤에 빈칸이 긴 링크 제목: "]
+
+[[mutation.edit]]
+file = "web/packages/ui/src/markdown/settled.ts"
+old = '''
+      this.past.set(close, rest);
+'''
+new = ''
+
+[[mutation]]
+name = "표시만 남은 줄까지 감추지 않으면 빈 글머리표가 그려진다"
+runner = "vitest"
+tests = ["packages/ui/src/components/molecules/Markdown.arriving.test.tsx", "-t", "빈 글머리표"]
+expect = "red"
+expect_output = ['<li class="space-y-1"></li>']
+
+[[mutation.edit]]
+file = "web/packages/ui/src/markdown/settled.ts"
+old = '''
+    return isBare(text.slice(head, at)) ? head : at;
+'''
+new = '''
+    return head > at ? head : at;
 '''

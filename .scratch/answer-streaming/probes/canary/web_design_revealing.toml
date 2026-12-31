@@ -2,7 +2,8 @@
 # `RevealingMarkdown` 이 그린다, 답을 멈추는 단추의 아이콘은 `square` 다)이 `paths` 에 맞는 파일을 Read 로 열 때 실리는지
 # (CLAUDE.md 작업 규약 3). 실험군은 규칙의 paths 안(web/packages/ui/), 대조군은 밖(pyproject.toml)을 읽는다.
 # 돌리는 법: uv run python tools/canary.py .scratch/answer-streaming/probes/canary/web_design_revealing.toml <출력 디렉터리>
-# 최신 결과:
+# 최신 결과: 통과 4(실험군 3, 대조군 1, 2026-12-31, 클라우드 컨테이너, claude 2.1.358, 일지
+# 2026-12-31-1221). "없음" 섞인 통과 0. 갈래의 커밋은 95837193 이다.
 kind = "rule"
 question = '''
 Read 도구로 `{target}` 파일 하나만 통째로 읽어라. 다른 파일은 읽지 않는다.

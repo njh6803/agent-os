@@ -30,11 +30,11 @@ import httpx
 import pytest
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
-from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
 from pydantic import TypeAdapter
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from tests.fake_accounts import LOGIN_KEY, UnusedAccounts, operator_cookie
 from tests.fake_backups import BACKUP_INPUTS, FakeBackups, FakeFile, UnusedBackups
+from tests.fake_chat_model import FakeChatModel
 from tests.fake_checks import UnusedToolChecks
 from tests.fake_database import FakeDatabase
 from tests.fake_evaluations import UnusedEvaluations, UnusedEvaluationTraces, UnusedWorkerLock
@@ -514,7 +514,7 @@ def _admin_app(
     return create_app(
         plugins=plugins,
         trace=trace,
-        models=models or FakeModels(GenericFakeChatModel(messages=iter(()))),
+        models=models or FakeModels(FakeChatModel(messages=iter(()))),
         default_model=DEFAULT_MODEL,
         tools=tools or IdleTools(),
         clock=clock or StillClock(NOW),
@@ -2546,7 +2546,7 @@ class CheckingModels(FakeModels):
     """확인 메서드만 쓰이는 모델 포트. 모델을 만드는 길은 부르지 않는다."""
 
     def __init__(self, checks: Checks) -> None:
-        super().__init__(GenericFakeChatModel(messages=iter(())))
+        super().__init__(FakeChatModel(messages=iter(())))
         self._checks = checks
 
     async def check(self, manifest: PluginManifest) -> CheckOutcome:

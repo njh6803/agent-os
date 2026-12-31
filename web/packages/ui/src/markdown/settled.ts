@@ -185,7 +185,11 @@ class Blocks {
   private open(text: string, end: number): number {
     if (this.paragraph === null || this.paragraph.start >= end) return end;
     const { start } = this.paragraph;
-    return start + unresolved(text.slice(start, end));
+    const at = start + unresolved(text.slice(start, end));
+    if (at === end) return end;
+    // 항목이나 인용 줄의 첫 글자부터 감추면 표시만 남아 빈 글머리표나 빈 인용이 그려진다.
+    const head = lineStart(text, at);
+    return isBare(text.slice(head, at)) ? head : at;
   }
 
   /** 줄 안 기호를 찾기 시작할 자리. 표의 줄은 마지막 칸, 제목은 `#` 뒤, 그 밖에는 문단의 처음이다. */
@@ -199,11 +203,21 @@ class Blocks {
 
   /** 자른 뒤 그 줄에 표시만 남으면(`- `, `1. `, `| `) 그 줄도 감춘다. */
   private withoutBareMarks(text: string, at: number, lastStart: number): number {
-    const start = text.lastIndexOf("\n", at - 1) + 1;
-    const { gist } = readLine(text.slice(start, at));
-    if (!MARKS_ONLY.test(gist) && !EMPTY_ROW.test(gist)) return at;
+    const start = lineStart(text, at);
+    if (!isBare(text.slice(start, at))) return at;
     return start === lastStart ? this.open(text, this.label ?? start) : start;
   }
+}
+
+/** 자리 `at` 이 든 줄이 시작하는 자리. */
+function lineStart(text: string, at: number): number {
+  return text.lastIndexOf("\n", at - 1) + 1;
+}
+
+/** 표시만 있고 내용이 없는 줄인가. */
+function isBare(line: string): boolean {
+  const { gist } = readLine(line);
+  return MARKS_ONLY.test(gist) || EMPTY_ROW.test(gist);
 }
 
 /** 출처 덩이의 표지는 인용이나 목록 안에 있지 않은 줄이다. */
@@ -429,7 +443,7 @@ function resourceEnd(body: string, closers: TitleClosers, open: number): number 
   if (body[at] === ")") return at + 1;
   const quote = body[at] === "(" ? ")" : body[at];
   if (quote !== '"' && quote !== "'" && quote !== ")") return null;
-  at = skipSpaces(body, closers.next(quote, at + 1) + 1);
+  at = closers.after(quote, at + 1);
   if (at >= body.length) return "begun";
   return body[at] === ")" ? at + 1 : null;
 }
@@ -440,14 +454,27 @@ function resourceEnd(body: string, closers: TitleClosers, open: number): number 
  */
 class TitleClosers {
   private readonly found = new Map<string, number[]>();
+  /** 닫는 글자의 자리마다, 그 뒤의 빈칸을 지난 자리. 여러 링크가 같은 닫는 글자를 만나도 빈칸은 한 번만 지난다. */
+  private readonly past = new Map<number, number>();
   private readonly body: string;
 
   constructor(body: string) {
     this.body = body;
   }
 
+  /** `from` 이나 그 뒤의 첫 닫는 글자를 지나고 빈칸도 지난 자리. 닫는 글자가 없으면 글의 길이를 넘는다. */
+  after(quote: string, from: number): number {
+    const close = this.next(quote, from);
+    let rest = this.past.get(close);
+    if (rest === undefined) {
+      rest = skipSpaces(this.body, close + 1);
+      this.past.set(close, rest);
+    }
+    return rest;
+  }
+
   /** `from` 이나 그 뒤의 첫 자리. 없으면 글의 길이다. */
-  next(quote: string, from: number): number {
+  private next(quote: string, from: number): number {
     let left = this.found.get(quote);
     if (left === undefined) {
       left = unescapedPositions(this.body, quote).reverse();
