@@ -1073,6 +1073,27 @@ def test_search는_맞은_항목의_읽지_못한_회차_파일은_낱말에_안
     assert hits[1].path.endswith(name)
 
 
+def test_search는_읽지_못한_회차_파일에만_맞아도_그_항목을_함께_찍는다() -> None:
+    name = f"0001.{JOURNAL}.md"
+    files = dict([item("0001", "일", "`a.md`", "4회차"), (name, "- 바늘\n덧붙인 말\n")])
+    hits = search(files, [re.compile("바늘")])
+    assert [(hit.ident, hit.state, hit.rounds) for hit in hits] == [
+        ("0001", HitState.OPEN, 4),
+        ("0001", HitState.BROKEN_ROUNDS, None),
+    ]
+
+
+def test_회차_파일_이름의_슬러그에_든_날짜는_만료에_넣지_않는다() -> None:
+    journal = "2026-10-18-0900-rerun-2027-01-05"
+    items, _ = read_items(
+        folder(
+            item("0001", "일", "`a.md`", "자체 승인 2026-09-01, 1회차"),
+            rounds_file("0001", journal),
+        )
+    )
+    assert [row.last for row in items] == [date(2026, 10, 18)]
+
+
 def test_닫힌_항목의_읽지_못한_회차_파일은_알린다() -> None:
     name = f"0001.{JOURNAL}.md"
     files = dict([item("0001", "일", "`a.md`", "1회차", "닫힘 (x)"), (name, "회차 하나\n")])

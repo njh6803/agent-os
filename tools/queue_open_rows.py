@@ -406,7 +406,8 @@ def _added(files: dict[str, str]) -> dict[str, _Added]:
             continue
         ident, journal = found
         old = out.get(ident, _Added())
-        days = [day for day in (old.last, _last_date(journal)) if day is not None]
+        # 날짜는 이름 머리의 것만 본다. 슬러그에 든 날짜는 회차가 난 날이 아니다
+        days = [day for day in (old.last, _last_date(journal[: len("YYYY-MM-DD")])) if day]
         out[ident] = _Added(old.count + count, max(days, default=None))
     return out
 
@@ -485,11 +486,12 @@ def search(
         if found is None:
             continue
         ident = found[0]
+        item = f"{ident}.md"
+        if name in matched and item in files:
+            wanted.add(item)
         problem = file_problem(name, files)
         if problem is not None:
             unread.append((name, ident, problem))
-        elif name in matched:
-            wanted.add(f"{ident}.md")
     hits = [
         Hit(ident, (directory / name).as_posix(), HitState.BROKEN_ROUNDS, problem=problem)
         for name, ident, problem in unread
