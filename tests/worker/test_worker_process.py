@@ -10,13 +10,15 @@ from __future__ import annotations
 import os
 import re
 import signal
+import socket
 import subprocess
 import sys
 import threading
 from collections.abc import Generator
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Self
 
 import anyio
 import pytest
@@ -36,6 +38,7 @@ from tests.fake_doc_search import serving
 from tools.database_for_tests import ScopedDatabase
 
 from agent_os.adapters.backups import LocalBackups, WorkerLockFile
+from agent_os.channel.cli.interrupt import INTERRUPTED
 from agent_os.main import DATABASE_URL_ENV
 
 BUSY_LINE = "이미 worker가 떠 있거나 복원이 도는 중이다."
@@ -46,6 +49,10 @@ PARENTAL = ("parental-leave.docx", "자녀 1명당 최대 1년까지")
 # 첫 worker가 이 응답을 기다리는 동안 죽는다. 시험이 기다리는 시간이 아니라 끝나지 않게 하는 값이다
 NEVER_IN_TEST_SECONDS = 60.0
 STARTUP_SECONDS = 60.0
+# PostgreSQL 프로토콜에서 클라이언트가 연결을 끝낼 때 보내는 Terminate 메시지
+POSTGRES_TERMINATE = b"X\x00\x00\x00\x04"
+# 서버의 ReadyForQuery 가운데 트랜잭션 밖(I)이라는 것
+POSTGRES_IDLE = b"Z\x00\x00\x00\x05I"
 
 
 def _environment(database_url: str | None) -> dict[str, str]:
@@ -89,11 +96,20 @@ def _run_to_end(
 @contextmanager
 def _working(rig: Rig, database: ScopedDatabase, log: Path) -> Generator[subprocess.Popen[bytes]]:
     """실제 worker 하나를 띄운다. 나갈 때 거둔다."""
+    argv = _argv(rig.plugins, rig.traces, rig.backups)
+    with _process(argv, rig.plugins.parent, database.text(), log) as process:
+        yield process
+
+
+@contextmanager
+def _process(
+    argv: list[str], cwd: Path, database_url: str, log: Path
+) -> Generator[subprocess.Popen[bytes]]:
     with log.open("wb") as sink:
         process = subprocess.Popen(
-            _argv(rig.plugins, rig.traces, rig.backups),
-            cwd=rig.plugins.parent,
-            env=_environment(database.text()),
+            argv,
+            cwd=cwd,
+            env=_environment(database_url),
             stdout=sink,
             stderr=sink,
         )
@@ -304,3 +320,91 @@ async def test_시작한_계정이_막혔으면_띄운_worker가_평가를_중�
             items = (await client.get(f"/evaluations/{evaluation}/items")).json()["items"]
             assert [one["attempts"] for one in items] == [[], []]
             assert doc_search.tool_calls() == []
+
+
+class _Relay:
+    """worker와 시험 데이터베이스 사이의 TCP 중계. 연결마다 양쪽이 보낸 바이트를 남기고, 얼리면
+    더 넘기지 않아 답하지 않는 데이터베이스가 된다. 나갈 때 소켓을 끊고 닫는다."""
+
+    def __init__(self, database: ScopedDatabase) -> None:
+        url = database.address.url
+        assert url.host is not None
+        self._upstream = (url.host, url.port or 5432)
+        self._listener = socket.create_server(("127.0.0.1", 0))
+        self._frozen = threading.Event()
+        self._sockets: list[socket.socket] = []
+        # 연결마다 (worker가 보낸 것, 데이터베이스가 보낸 것)
+        self.connections: list[tuple[bytearray, bytearray]] = []
+        port = self._listener.getsockname()[1]
+        self.url, replaced = re.subn(r"@[^/]+/", f"@127.0.0.1:{port}/", database.text())
+        assert replaced == 1
+
+    def __enter__(self) -> Self:
+        threading.Thread(target=self._accept, daemon=True).start()
+        return self
+
+    def __exit__(self, *_: object) -> None:
+        for one in (self._listener, *self._sockets):
+            # 닫기만 해서는 리눅스에서 `accept`와 `recv`에 든 스레드가 깨지 않는다
+            with suppress(OSError):
+                one.shutdown(socket.SHUT_RDWR)
+            one.close()
+
+    def freeze(self) -> None:
+        self._frozen.set()
+
+    def committed(self) -> bool:
+        """트랜잭션을 확정하고 그 답까지 받은 연결이 있다. 답의 끝은 트랜잭션 밖이라는 표지다."""
+        return any(
+            b"COMMIT" in sent and received.endswith(POSTGRES_IDLE)
+            for sent, received in self.connections
+        )
+
+    def _accept(self) -> None:
+        with suppress(OSError):
+            while True:
+                near, _ = self._listener.accept()
+                far = socket.create_connection(self._upstream)
+                self._sockets += [near, far]
+                sent, received = bytearray(), bytearray()
+                self.connections.append((sent, received))
+                for source, sink, record in ((near, far, sent), (far, near, received)):
+                    threading.Thread(
+                        target=self._pump, args=(source, sink, record), daemon=True
+                    ).start()
+
+    def _pump(self, source: socket.socket, sink: socket.socket, record: bytearray) -> None:
+        with suppress(OSError):
+            while chunk := source.recv(65536):
+                if not self._frozen.is_set():
+                    record += chunk
+                    sink.sendall(chunk)
+            if not self._frozen.is_set():
+                sink.shutdown(socket.SHUT_WR)
+
+
+@pytest.mark.parametrize("answer", ["answering", "silent"])
+def test_노는_중에_SIGTERM으로_끄면_연결을_닫고_데이터베이스가_답하지_않아도_끝난다(
+    tmp_path: Path, database: ScopedDatabase, answer: str
+) -> None:
+    """줄이 빈 worker는 연결을 쥔 채 다음 차례를 기다린다. 그때 끄면 역추적 없이 데이터베이스에
+    끝 인사를 보내고 닫는다. 데이터베이스가 답하지 않으면 닫기를 잠시만 기다리고 끝난다. 윈도의
+    `terminate`는 신호 없이 곧바로 죽여, 이 시험이 재는 것은 리눅스에서다."""
+    log = tmp_path / "worker.log"
+    argv = _argv(tmp_path / "plugins", tmp_path / "traces", tmp_path / "backups")
+    with _Relay(database) as relay, _process(argv, tmp_path, relay.url, log) as worker:
+        # 줄을 본 트랜잭션이 끝났으면 연결이 묶음에 돌아오고 worker는 다음 차례까지 잔다
+        looked = wait_until(relay.committed, seconds=STARTUP_SECONDS)
+        assert looked, log.read_text(encoding="utf-8", errors="replace")
+        if answer == "silent":
+            relay.freeze()
+        worker.terminate()
+        worker.wait(timeout=STARTUP_SECONDS)
+
+        if answer == "answering" and sys.platform != "win32":
+            written = log.read_text(encoding="utf-8")
+            assert written == f"{INTERRUPTED}\n", written
+            said_goodbye = wait_until(
+                lambda: all(sent.endswith(POSTGRES_TERMINATE) for sent, _ in relay.connections)
+            )
+            assert said_goodbye, [bytes(sent[-16:]) for sent, _ in relay.connections]
