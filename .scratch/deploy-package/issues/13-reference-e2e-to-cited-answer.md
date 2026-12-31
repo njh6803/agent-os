@@ -10,6 +10,8 @@
 
 **01이 넘긴 것:** 두 묶음은 `ubuntu-latest` 한 대에 올랐다(`.scratch/deploy-package/probes/joint_runner/README.md`). 그 기계에서 문단 400개 문서의 임베딩 요청이 46초까지 걸렸고, 문서 검색 서버가 요청 하나에 기다리는 기본값은 60초다. 첫 실행에서는 그 문서의 색인이 1800초 안에 끝나지 않았다(까닭은 확인하지 못했다). 그래서 시험에 넣는 문서는 작은 것을 권한다. 문단 100개 문서는 28초에 끝났다.
 
+**pilot-release 03이 넘긴 것:** 화면 이미지 넷은 라이선스 글을 저장소 맨 위에서 가져오므로 지을 때 둘째 빌드 맥락(`--build-context repo=.`)을 준다. `web/packages/e2e-standalone/e2e/stack.ts`의 `imagesToRun`이 주고 있어, 이미지 짓기를 함께 쓰면 따라온다. 따로 짓는 자리를 두면 같은 옵션을 준다.
+
 헌법의 `docs/constitution/operations.md`를 고치지만 기능의 첫 티켓이 아니다. 고치는 문장이 이 티켓이 세우는 CI 잡의 이름이라 먼저 적을 수 없고, 앞의 티켓은 그 문장에 기대지 않는다.
 
 ### 시험 패키지

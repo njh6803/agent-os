@@ -16,7 +16,7 @@ from pathlib import Path
 import pytest
 from tools.hook_push_behind_main import base_branch
 
-from tools import base_rule, check_ticket
+from tools import base_rule, check_ticket, hook_session_web_deps
 
 ROOT = Path(__file__).resolve().parents[2]
 _IDENTITY = ("-c", "user.name=t", "-c", "user.email=t@example.com")
@@ -108,6 +108,11 @@ def test_현재_브랜치를_읽는다(tmp_path: Path) -> None:
     assert base_rule.current_branch(repo) == "main"
     _git(repo, "switch", "-q", "--detach")
     assert base_rule.current_branch(repo) is None
+
+
+def test_클라우드_세션_훅이_세우는_origin_HEAD_는_기준_브랜치_dev_다() -> None:
+    """훅은 `tools/` 의 모듈을 import 하지 않아 값을 따로 적는다."""
+    assert hook_session_web_deps.BASE_BRANCH == base_rule.DEV
 
 
 def test_이_저장소의_기준_규칙은_세_파일에만_있다() -> None:

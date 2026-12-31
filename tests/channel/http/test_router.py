@@ -2004,6 +2004,7 @@ EXISTING_COMPONENTS = frozenset(
         "EvaluationVerdictSave",
         "EvaluationVerdictCounts",
         "EvaluationRatio",
+        "EvaluationReport",
         "EvaluationRun",
         "EvaluationSearchCount",
         "EvaluationSearchHits",
@@ -2243,6 +2244,7 @@ EVALUATION_CONFLICTS = {
     ("/evaluations/{evaluation_id}", "delete"),
     ("/evaluations/{evaluation_id}/answers/{run_id}/verdict", "put"),
     ("/evaluations/{evaluation_id}/answers/{run_id}/verdict", "delete"),
+    ("/evaluations/{evaluation_id}/report", "get"),
 }
 ADMIN_CONFLICTS = ACCOUNT_CONFLICTS | BACKUP_CONFLICTS | EVALUATION_CONFLICTS
 

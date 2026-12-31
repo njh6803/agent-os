@@ -1,0 +1,118 @@
+# 평가 보고서(answer-eval 14)의 시험이 무엇을 재는지 변이로 본다. 구현 뒤에 쓴 시험이 대상이다.
+# 돌리기: uv run python tools/mutate.py .scratch/answer-eval/probes/report_mutations.toml
+
+[[mutation]]
+name = "HTML이 바깥의 글을 그대로 넣는다"
+tests = ["tests/test_evaluation_report_http.py", "-k", "HTML에는"]
+expect = "red"
+expect_output = ["'img', ...}"]
+
+[[mutation.edit]]
+file = "src/agent_os/evaluation/report_render.py"
+old = '''"<br>".join(html.escape(line) for line in _NEWLINES.split(part.text))'''
+new = '''"<br>".join(line for line in _NEWLINES.split(part.text))'''
+
+[[mutation]]
+name = "마크다운이 바깥의 글을 이스케이프하지 않는다"
+tests = ["tests/test_evaluation_report_http.py", "-k", "마크다운에서"]
+expect = "red"
+expect_output = ['<img src="http://evil.test/d.png"> | 규정 판 1']
+
+[[mutation.edit]]
+file = "src/agent_os/evaluation/report_render.py"
+old = '''"<br>".join(_PUNCTUATION.sub(r"\\\1", line) for line in _NEWLINES.split(part.text))'''
+new = '''"<br>".join(line for line in _NEWLINES.split(part.text))'''
+
+[[mutation]]
+name = "답의 울타리를 백틱 셋으로 고정한다"
+tests = ["tests/test_evaluation_report_http.py", "-k", "마크다운에서"]
+expect = "red"
+expect_output = ["'`````\\n<script>"]
+
+[[mutation.edit]]
+file = "src/agent_os/evaluation/report_render.py"
+old = '''fence = "`" * max(_MIN_FENCE, longest + 1)'''
+new = '''fence = "`" * _MIN_FENCE'''
+
+[[mutation]]
+name = "글을 고르지 않아도 항목의 글을 담는다"
+tests = ["tests/test_evaluation_report_http.py", "-k", "글을_빼면"]
+expect = "red"
+expect_output = ['<p>기대한 문서: parental-leave.docx</p>']
+
+[[mutation.edit]]
+file = "src/agent_os/evaluation/report.py"
+old = '''        texts=None
+        if records is None
+        else ReportItemTexts('''
+new = '''        texts=ReportItemTexts('''
+
+[[mutation.edit]]
+file = "src/agent_os/evaluation/report_layout.py"
+old = '''    if not document.texts_included:
+        return
+'''
+new = ''''''
+
+[[mutation]]
+name = "JSON에서 검색 인자를 뺀다"
+tests = ["tests/test_evaluation_report_http.py", "-k", "검색_인자"]
+expect = "red"
+expect_output = ["KeyError: 'query'"]
+
+[[mutation.edit]]
+file = "src/agent_os/evaluation/report.py"
+old = '''args=_ARGS.validate_python(call.args),'''
+new = '''args={},'''
+
+[[mutation]]
+name = "돌지 않은 자리가 있어도 멈춘 자리를 적지 않는다"
+tests = ["tests/test_evaluation_report_http.py", "-k", "중단된_평가는"]
+expect = "red"
+expect_output = ["None == {'finished': 2"]
+
+[[mutation.edit]]
+file = "src/agent_os/evaluation/report.py"
+old = '''        if len(results) < slot_count
+        else None,'''
+new = '''        if len(results) < 0
+        else None,'''
+
+[[mutation]]
+name = "깨진 실행 기록에서 500을 낸다"
+tests = ["tests/test_evaluation_report_http.py", "-k", "기록이_없거나"]
+expect = "red"
+expect_output = ['트레이스를 읽을 수 없다:']
+
+[[mutation.edit]]
+file = "src/agent_os/evaluation/report_admin.py"
+old = '''        except PluginError:
+            records[run_id] = RunRecord(note=UNREADABLE_RECORD)
+            continue
+'''
+new = '''        except ZeroDivisionError:
+            records[run_id] = RunRecord(note=UNREADABLE_RECORD)
+            continue
+'''
+
+[[mutation]]
+name = "사람의 판정을 모델의 것으로 적는다"
+tests = ["tests/test_evaluation_report_http.py", "-k", "사람의_판정은"]
+expect = "red"
+expect_output = ["(True, 'model') =="]
+
+[[mutation.edit]]
+file = "src/agent_os/evaluation/report.py"
+old = '''        by="model" if human is None else "human",'''
+new = '''        by="model",'''
+
+[[mutation]]
+name = "지우는 중인 평가를 잠그지 않고 본다"
+tests = ["tests/test_evaluation_report_http.py", "-k", "지워지면"]
+expect = "red"
+expect_output = ['\"record_note\": \"이 실행']
+
+[[mutation.edit]]
+file = "src/agent_os/evaluation/report_admin.py"
+old = '''                await locked_evaluation(work, evaluation_id)'''
+new = '''                await work.find_evaluation(evaluation_id)'''

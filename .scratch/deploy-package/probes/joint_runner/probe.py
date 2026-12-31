@@ -466,11 +466,14 @@ def image_builds() -> dict[str, list[str]]:
         arguments: list[str] = []
         for name, value in zip(names, (VERSION, revision, "joint-runner-probe"), strict=True):
             arguments += ["--build-arg", f"{name}={value}"]
+        # 화면 이미지는 라이선스 글을 저장소 맨 위에서 가져온다(stack.ts 와 같은 둘째 맥락).
+        repo_context = [] if python_image else ["--build-context", "repo=."]
         commands[tag] = [
             "docker",
             "build",
             "--file",
             f"deploy/images/{target}.Dockerfile",
+            *repo_context,
             *arguments,
             "--tag",
             tag,
