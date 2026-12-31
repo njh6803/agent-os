@@ -61,3 +61,4 @@ CodeRabbit CLI는 이 컨테이너에 없다(`command -v coderabbit cr`이 아�
   - 새 시험 넷은 고치기 전에 빨갛던 것을 봤다(4 failed, 83 passed).
 - 리뷰를 반영한 뒤 `tests/tools/test_manage.py`와 `test_shellcheck_gate.py` 90 passed, `setup_real` 24회차 모두 측정, ruff·shellcheck·pyright(시험 파일) 통과.
 - `dev`(#873, #877)를 합친 판에서 `tools/run_checks.py`를 띄웠다가, 리뷰를 고치느라 도중에 멈췄다. 전체 검사는 고친 판의 커밋 pre-commit 이 돈다.
+- 커밋 `a6965a0b`의 pre-commit 과, `dev`(#876, #879)를 합친 판의 `tools/run_checks.py`(pytest·web-verify·pyright 등)와 `ruff`가 통과했다. 그 뒤 변이 표 둘(`setup_mutations.toml` 7, `manage_mutations.toml` 4)을 모두 돌려 기대대로였다. #879가 ADR 0072를 바꿨다(0077, 0078). 그 일은 뒤 기능(one-login, shared-postgres)의 것이라 이 티켓의 범위는 그대로다(기능 계획의 `Blocked by`를 읽었다).
