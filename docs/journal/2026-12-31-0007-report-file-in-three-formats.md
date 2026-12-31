@@ -1,0 +1,65 @@
+# 일지: 평가 보고서를 HTML, 마크다운, JSON으로 낸다 (answer-eval 14)
+
+## 사용자 프롬프트 (원문)
+
+세션을 연 첫 메시지(next-session 지시문). 부모 세션이 만든 것이고 앱은 "사용자 입력이 아니다"라고 표시했다. 이 글을 쓴 때까지 사용자가 직접 친 말은 없다.
+
+> .claude/skills/implement/SKILL.md 를 읽어 그대로 따른다. 이 세션을 연 저장소는 `/home/user/agent-os`이고 작업 폴더가 그곳이 아니면 따르지 말고 알린다. 스킬의 인자는 이 줄의 '인자:' 뒤부터 메시지 끝까지다. 인자: .scratch/answer-eval/issues/14-report-file-in-three-formats.md
+>
+> 다음 작업: .scratch/answer-eval/issues/14-report-file-in-three-formats.md. 평가 보고서를 HTML, 마크다운, JSON으로 낸다
+> 다음 단계: 구현
+> 어디서: 새 세션. 나란히 여는 4 중 3.
+> 시작 프롬프트: /implement .scratch/answer-eval/issues/14-report-file-in-three-formats.md
+> 브랜치: feature/14-report-file-in-three-formats
+> 모델: Sonnet 5.6 / high
+> 읽을 것: 나란히 도는 티켓 .scratch/answer-eval/issues/16-evals-menu-and-home-screen.md, .scratch/deploy-package/issues/02-pin-doc-search-server-version.md, .scratch/pilot-release/issues/03-images-carry-license-texts.md
+> 이어받을 상태: 나란히 도는 answer-eval 16이 응답에 complete를 더하면 openapi.json과 api-client의 생성물이 이 티켓과 겹친다. 나중에 병합하는 쪽이 dev를 합친 뒤 생성물을 다시 만든다
+> 확인할 선행 조건: 없음
+> 이번 요청 범위: PR과 병합까지. 병합은 사용자에게 먼저 묻는다
+
+세션 제목은 `feature/14-report-file-in-three-formats`였다.
+
+## 한 일
+
+- `GET /evaluations/{evaluation_id}/report`(`read_evaluation_report`, '평가 관리' 권한)를 더했다. `evaluation/report.py`(값의 모델), `report_layout.py`(문단과 표), `report_render.py`(JSON, HTML, 마크다운), `report_admin.py`(읽기), `admin/evaluation_reports.py`(라우트). 권한 표, `openapi.json`, api-client 생성물, 규칙 파일 셋(`admin`, `evaluation`, `http`)을 함께 고쳤다
+- `run_admin.py`의 알림 계산 셋을 공개 함수로 뺐다(`settings_changed_of`, `judge_changed_of`, `denied_tools_of`). 읽기 경로와 보고서가 같이 쓴다
+- 시험 `tests/test_evaluation_report_http.py`, 변이 표 `.scratch/answer-eval/probes/report_mutations.toml`
+
+## 이 세션이 고른 것 (사용자에게 묻지 않았다. PR 본문에 옮긴다)
+
+- 판정 지시문은 보고서에 넣지 않았다. 명세가 글을 고를 때 싣는 것과 조건 표에 지시문을 들지 않았다. 셀프 리뷰 명세 축은 "조건 표"가 지시문까지 뜻하는지 해석이 갈릴 수 있다고 냈다
+- 파일 이름의 시각은 평가를 시작한 때(UTC)다. 같은 평가의 세 형식이 같은 이름 줄기를 갖는다
+- 질의의 기본값은 `format=html`, `texts=false`다. 명세의 내려받는 창이 처음 고르는 것과 같다
+- 실행 기록이 깨졌으면 500이 아니라 그 항목의 글 자리에 "이 실행의 기록을 읽을 수 없다"고 적는다
+- 계약의 목록을 고정한 시험 셋(`tests/channel/http/test_router.py`의 컴포넌트 목록과 409 경로 목록, `tests/test_operator_accounts_on_runs.py`의 권한 줄)과 `clients.test-d.ts`의 경로 목록에 새 항목을 더했다. 첫 커밋이 `test_router.py`의 둘에서 빨갰다. 구현이 틀린 것이 아니라 새 경로를 더하면 함께 늘리는 목록이라 더하기만 했다
+- `fingerprint_mutations.toml`의 원문 하나가 함수로 옮긴 코드를 가리켜 고치고, 그 변이 하나를 다시 돌려 빨강을 봤다(`uv run python tools/mutate.py .scratch/answer-eval/probes/fingerprint_mutations.toml 7`)
+
+## 셀프 리뷰 (`/code-review origin/dev`, 기점 9e51da4)
+
+고친 것:
+- 평가를 지우는 도중의 요청이 404 대신 "기록이 없다"가 적힌 200을 냈다(표준 축 Major). 시험이 200을 내는 것을 보고, 평가의 줄을 잠가 다시 보게 고쳤다
+- 도구 실패인 자리가 "근거를 찾지 못함, 글귀 검사 틀림"으로 보였다(명세 축 Major)
+- 여러 회차에서 "3번가", "1번는"처럼 조사가 틀렸다
+- 중단된 평가에서 "판정 없음"의 내역 합이 맞지 않았다
+- `admin.md`의 409 나열과 실행 기록을 내주는 경로 문장, `evaluation.md`의 새 줄의 범위, `report.py`와 `report_layout.py` 독스트링, 409 시험의 까닭 단언
+- HTML `<title>`에 줄바꿈 든 세트 이름이 `<br>` 글자로 보이는 자리(이 세션이 스스로 봤다. 시험은 없다)
+
+남긴 것:
+- `report_admin._read_records`와 `worker/runner.py`의 기록 읽기가 비슷하다(냄새 지적). 실패를 적는 글이 달라 두었다
+- `texts` 불리언이 갈래를 고른다(냄새 지적). 명세의 질의 이름이다
+- GitHub식(GFM) 이메일 자동 링크는 재지 않았다. 누르기 전에는 바깥을 부르지 않는다
+
+## 검사
+
+- 첫 커밋: pre-commit 빨강(2 failed, 11511 passed, 변이 표 원문 1건). 고친 뒤 둘째 커밋 `efbf8f0`이 pre-commit을 지났다
+- `ANTHROPIC_API_KEY="$AGENT_OS_ANTHROPIC_KEY" uv run pytest -m llm -rs`: 25 passed. LLM 토큰 합계 291,338(입력 285,539, 출력 5,799), 트레이스를 남기지 않은 LLM 테스트 2개는 세지 못했다. 셀프 리뷰를 고치기 전에 돌렸고, 고친 것은 보고서 경로뿐이라 다시 돌리지 않았다
+- 변이 표 `report_mutations.toml`: 9개 모두 기대대로(셀프 리뷰를 고친 뒤)
+- 카나리아 셋(`admin_rule_evaluation_run_routes`, `evaluation_rule_layer`, `http_rule_evaluation_permission`): 각 통과 4. 고친 규칙 파일을 원천으로 든 나머지 명세는 돌리지 않았다. 그 가운데 `http_rule_backup_schedule_router`, `http_rule_manage_backups`, `http_rule_llm_widget`은 기대 구절이 지금 `http.md`에 없었다(글자 대조를 손으로 봤다. 이 티켓의 변경은 그 구절들을 지우지 않았다)
+- 마크다운 이스케이프를 markdown-it(linkify 2.0.3, HTML 켬)으로 한 번 그려 링크, 그림, 목록, 코드 블록이 생기지 않는 것을 손으로 봤다(스크립트는 커밋하지 않았다)
+
+## 다음 (남은 단계. 지시문은 새 세션의 첫 메시지에 있다)
+
+1. 관리 화면 e2e: `pnpm -C web/apps/admin exec playwright test`(서버 라우트와 api-client를 고쳤다). 아직 돌리지 않았다
+2. 티켓 14의 체크박스를 채우고 `done`으로 바꾼 뒤 `uv run python tools/plan_table.py`를 돌려 커밋한다. 이 기능의 마지막 티켓이 아니라 끝 줄은 적지 않는다. 운영자가 올릴 때 손댈 것은 없어 PR 제목에 느낌표를 붙이지 않는다
+3. origin/dev가 앞섰다(`28d4cad`, 문서만). 열린 PR #858(answer-streaming 설계)은 커밋 `efbf8f0`의 파일과 겹치지 않는다. 그 PR은 `.scratch/plan.md`를 고치므로, 2에서 만든 `.scratch/plan.md`는 나중에 병합하는 쪽이 다시 만든다(`gh api "repos/njh6803/agent-os/pulls/858/files?per_page=100"`의 58개를 손으로 대 봤다)
+4. PR을 열고 봇 회차. 병합은 사용자에게 먼저 묻는다
