@@ -78,3 +78,41 @@ HIGH·MEDIUM 지적 없음. 취약점을 찾는 하위 작업 하나가 코드�
   - 보류(Minor): `comparison.py`가 `run_admin`의 `judge_changed_of`·`settings_changed_of`를 import한다. 둘은 순수 함수이고 `report.py`가 이미 같은 방식으로 쓴다. 이 PR에서 옮기면 범위 밖 모듈까지 바뀐다
   - 보류(Nit): 표마다 "기준"과 "견줄 평가"의 열 차례가 다르다. 확정한 그림을 따른 것이고 지금 코드는 맞다
 - CodeRabbit은 무료 리뷰 한도로 그 head를 리뷰하지 않았다. 푸시한 뒤 다시 요청한다
+
+## 봇 회차 2
+
+- 반영 커밋 `8750b17d`의 pre-commit은 모두 Passed였다(커밋 출력에서 봤다: pytest 1082.3s, web-verify 427.8s)
+- 그 head에서 CI 검사는 `llm`(건너뜀) 말고 모두 SUCCESS였다(`tools/wait_ci.py` 출력)
+- CodeRabbit은 요약 코멘트에 "No actionable comments were generated"라고 적었다(`gh api`로 읽었다)
+- claude-review는 Minor 하나를 냈다: 규칙 파일의 `paths`만 바뀌고 본문은 옛것이라는 지적이다. 사실과 달라 고치지 않았다. `admin.md` 본문에 "평가 경로는 열일곱", 견주기의 409, 판정 순서, 권한이 있고 `evaluation.md`에 견주기 항목이 있다(파일을 검색해 봤다). PR 코멘트에 같은 근거를 남겼다
+- 변이 표 `judge_mutations.toml`은 10개 모두 기대대로 빨강이었다(`tools/mutate.py` 출력)
+- `-m llm`은 반영 뒤에 다시 돌리지 않았다. 반영은 같은 셈을 함수 하나로 옮긴 것이다
+- 로컬 모델 시험은 범위 밖이라 돌지 않았다
+- 인계 계기가 `커밋 뒤`에 왔으나 넘기지 않았다. `get_session`의 `lineage`가 깊이 7, 한도 8이었다(`handoff.md`의 클라우드 갈래)
+
+## 회고
+
+낸 후보 10, 승인 5(모두 대기열, 이 세션에서 반영한 것 없음), 기각 5, 넘김 0.
+
+승인 (조건: 4단계의 "회차로 세는 것"과 사건·층·되돌림)
+
+- git 훅이 겹쳐 깔려 `.legacy`가 남아 커밋이 실패했다(0233). `concurrent-hook-install-leaves-legacy-hook` 7회차
+- 검사가 도는 동안 `dev`가 앞서 다시 합치지 않고 밀었다. `merge-reverify-loops-while-dev-moves` 4회차
+- `mcp-server-everything`을 먼저 깔지 않고 `-m llm`을 돌려 넷이 실패했다(0233). `cloud-session-lacks-mcp-server-everything` 2회차
+- 규칙의 수를 고치며 카나리아의 기대 글을 옛 수로 두었다(0233). `stale-web-design-canaries` 10회차
+- 계약 모델의 독스트링을 두 줄로 썼다(0233). `contract-model-docstring-two-lines` 1회차(새 항목)
+
+기각
+
+- `python3` 직접 호출, 40줄 넘는 heredoc, 판정 명령에 파이프: 훅이 그 자리에서 막거나 알렸다
+- 시험에 단언을 더한 뒤 pyright를 `src`에만 돌렸다: pre-commit이 잡았다
+- 충돌을 풀며 표 아래 빈 줄을 지웠다: `check-md-tables`가 잡았다
+- 아는 중복(`_failed`)을 셀프 리뷰에서 남겨 봇 회차가 한 번 더 돌았다: Minor는 후속 허용이고 리뷰가 제 몫을 했다
+- claude-review의 사실과 다른 지적: 외부 봇의 사건 하나이고 고칠 자리가 저장소에 없다
+
+만료할 항목은 없었다(`tools/queue_open_rows.py`, 이 브랜치와 `--ref origin/dev` 모두).
+
+## 다음
+
+- PR #878의 병합. **병합은 사용자에게 먼저 묻는다**
+- 병합 뒤의 다음 구현은 next-session의 결정표가 고른다. 이 티켓이 막던 23(견주기 화면)은 20(결과 화면)도 기다린다. answer-eval의 17과 19, 20은 `ready-for-agent`다

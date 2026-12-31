@@ -2,7 +2,7 @@
 // 누구의 것으로 시작했는지를 읽는다. 읽기만 하고, 파일은 파이썬 어댑터(`src/agent_os/adapters/jsonl.py`)가 쓴다.
 //
 // 트레이스는 `<폴더>/<실행 식별자>.jsonl` 이고 한 줄에 JSON 하나다. 첫 줄은 스키마 버전과 실행 식별자의 헤더이고 이벤트는
-// 그 뒤다. 시작 이벤트(`run_started`)가 에이전트·요청·주체를 든다.
+// 그 뒤다. 시작 이벤트(`run_started`)가 에이전트·요청·주체와 이어 간 앞 실행·넘겨받은 주체를 든다.
 
 import { readdirSync, readFileSync } from "node:fs";
 import { join, parse } from "node:path";
@@ -13,6 +13,10 @@ export interface StartedRun {
   readonly request: string;
   /** 실행의 주체. 최종 사용자의 실행이면 `발급자|sub` 이다(`principalOf`). */
   readonly principal: string;
+  /** 이어 간 앞 실행의 식별자. 새 대화면 null 이다. */
+  readonly previousRun: string | null;
+  /** 로그인하기 전의 대화를 넘겨받은 대화면 넘겨받기 전의 주체이고, 아니면 null 이다. */
+  readonly takenOverPrincipal: string | null;
 }
 
 /** 그 폴더의 트레이스 가운데 시작 이벤트를 읽은 실행들. 폴더가 없으면 비어 있다. 이름 순이다. */
@@ -53,10 +57,16 @@ function startOf(text: string, runId: string): StartedRun | null {
         agent: event["agent"],
         request: event["request"],
         principal: event["principal"],
+        previousRun: stringOrNull(event["previous_run"]),
+        takenOverPrincipal: stringOrNull(event["taken_over_principal"]),
       };
     }
   }
   return null;
+}
+
+function stringOrNull(value: unknown): string | null {
+  return typeof value === "string" ? value : null;
 }
 
 function parseLine(line: string): unknown {
