@@ -233,16 +233,18 @@ async def next_question(asker: Asker, rounds: Rounds, model: str, given: Next) -
 async def summarized(asker: Asker, rounds: Rounds, model: str, *, told: bool) -> None:
     way = "요약에 중지와 도구" if told else "요약에 알리지 않음"
     summary = ""
+    complete = False
     with rounds.round(f"{way} | {model}") as current:
         reply = await asker.ask(f"{way} | {model}", model, summary_messages(told=told), ())
         summary = str(reply.text).strip()
         words = ("멈", "중지", "중단")
         kept = REFUNDING.called in summary and any(word in summary for word in words)
+        complete = finished(reply) and summary != ""
         current.mark(
-            measured=finished(reply) and summary != "",
+            measured=complete,
             result=f"{way}: " + ("멈춘 것과 도구가 남음" if kept else "남지 않음"),
         )
-    if summary:
+    if complete:
         given = Next(REFUNDING, f"{way} 뒤", (f"[요약] {summary}",), REFUNDING.asked)
         await next_question(asker, rounds, model, given)
 

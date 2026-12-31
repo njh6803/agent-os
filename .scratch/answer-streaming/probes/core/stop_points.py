@@ -52,7 +52,10 @@ ROOT = Path(__file__).resolve().parents[4]
 sys.path.insert(0, str(ROOT))
 
 import anyio  # noqa: E402
+from langchain_core.callbacks import AsyncCallbackManagerForLLMRun  # noqa: E402
 from langchain_core.language_models.fake_chat_models import GenericFakeChatModel  # noqa: E402
+from langchain_core.messages import BaseMessage  # noqa: E402
+from langchain_core.outputs import ChatResult  # noqa: E402
 from tests.core import test_run as t  # noqa: E402
 from tools.probe_kit import Rounds  # noqa: E402
 
@@ -67,6 +70,7 @@ from agent_os.sdk import (  # noqa: E402
     RunFinished,
     RunId,
     RunPaused,
+    ToolCalled,
 )
 
 HELD_TEXT = "쓰던 글"
@@ -211,6 +215,22 @@ class Busy(t.FakeConnection):
         finally:
             self.running -= 1
         return ToolResult(ok=True, content="ok")
+
+
+class Entered(t.SleepyModel):
+    """답을 만들기 시작했는지 남기는 모델."""
+
+    entered: bool = False
+
+    async def _agenerate(
+        self,
+        messages: list[BaseMessage],
+        stop: list[str] | None = None,
+        run_manager: AsyncCallbackManagerForLLMRun | None = None,
+        **kwargs: object,
+    ) -> ChatResult:
+        self.entered = True
+        return await super()._agenerate(messages, stop, run_manager, **kwargs)
 
 
 class SlowOpen(t.FakeTools):
@@ -449,12 +469,12 @@ def direct(connection: Busy, agent: object | None = None) -> Begin:
 
 
 async def while_running(rounds: Rounds) -> None:
-    sleepy = t.SleepyModel(messages=iter([t._reply("늦은 답")]), delay=LONG)
+    sleepy = Entered(messages=iter([t._reply("늦은 답")]), delay=LONG)
     await case(
         "모델",
         rounds,
         lambda trace: started(t.OneShotAgent(), sleepy, t.FakeTools({"add": "4"}), trace),
-        lambda drive: len(drive.received) == 1,
+        lambda drive: len(drive.received) == 1 and sleepy.entered,
     )
     for label, presses in (("도구", 1), ("두 번", 3)):
         one = Busy()
@@ -483,7 +503,11 @@ async def while_running(rounds: Rounds) -> None:
         direct(ending),
         lambda _drive: ending.running == 1,
         just_before=ending.free.set,
-        also=lambda _drive: ending.cut == [],
+        also=lambda drive: (
+            ending.cut == []
+            and [(e.tool, e.ok) for e in drive.received if isinstance(e, ToolCalled)]
+            == [("add", True)]
+        ),
     )
     slow = Busy()
     closes = ShieldedClose(slow)
@@ -503,7 +527,7 @@ async def while_running(rounds: Rounds) -> None:
     )
     trace = t.FakeTrace()
     last = t._chain(trace, 6, 6)
-    model = t.SleepyModel(messages=iter([t._reply("요약 글")]), delay=LONG)
+    model = Entered(messages=iter([t._reply("요약 글")]), delay=LONG)
     tools = t.FakeTools({"add": "4"})
     await case(
         "요약",
@@ -511,7 +535,7 @@ async def while_running(rounds: Rounds) -> None:
         lambda trace: started(
             t.WeavingAgent(), model, tools, trace, previous=last, conversation_limit=10
         ),
-        lambda drive: len(drive.received) == 1,
+        lambda drive: len(drive.received) == 1 and model.entered,
         also=lambda _drive: tools.servers is None,
         trace=trace,
     )

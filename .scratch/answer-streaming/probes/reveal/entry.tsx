@@ -110,19 +110,22 @@ function revealing(shape: Shape, arrivals: [number, number][], rule: Rule): Prom
       const now = performance.now();
       const at = now - began;
       const received = arrivals.reduce((sum, [when, size]) => sum + (when <= at ? size : 0), 0);
+      // 받았지만 아직 화면에 없는 글자 수. 이번 프레임에 그리기 전에 센다.
+      if (at > 1000 && at < last) behind = Math.max(behind, received - drawn);
       const seconds = (now - before) / 1000;
-      stall = Math.max(stall, now - before);
       before = now;
       const speed = Math.max(rule.least, (received - shown) / rule.catchUp);
       shown = Math.min(received, shown + speed * seconds);
-      if (at > 1000 && at < last) behind = Math.max(behind, received - shown);
       const upTo = Math.floor(shown);
       if (upTo > drawn && now - drawnAt >= rule.rest) {
-        drawnAt = now;
         drawn = upTo;
         draws += 1;
-        if (first === 0) first = at - (arrivals[0]?.[0] ?? 0);
         draw(shape, full.slice(0, drawn));
+        // 첫 글자와 멈춘 시간과 쉼은 그리기가 끝난 때부터 센다.
+        const painted = performance.now();
+        if (draws === 1) first = painted - began - (arrivals[0]?.[0] ?? 0);
+        else stall = Math.max(stall, painted - drawnAt);
+        drawnAt = painted;
       }
       if (drawn < total) {
         requestAnimationFrame(step);

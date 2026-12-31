@@ -233,7 +233,10 @@ async def args(shape: str, rounds: Rounds) -> None:
         except (ValueError, RuntimeError):  # 뒤의 것은 어댑터가 읽지 못한 응답이다
             taken = False
         accepted = asked.error is None
-        holds = not accepted if cut else accepted == taken
+        refusal = isinstance(asked.error, ValueError) and any(
+            words in str(asked.error) for words in ("올바른 JSON", "길이 상한")
+        )
+        holds = (refusal if cut else accepted == taken) and (accepted or refusal)
         result = report(
             label, holds=holds, attempts=len(server.seen) - 1, whole_taken=taken, taken=accepted
         )
@@ -288,6 +291,23 @@ def odd_answers() -> dict[str, Odd]:
             openai_chunk({"tool_calls": [{"index": 0, "function": {"arguments": words}}]})
         )
     joined.append(openai_chunk({}, finish="tool_calls"))
+    late = [openai_chunk({"role": "assistant", "content": ""})]
+    for head in twice:
+        late.append(
+            openai_chunk(
+                {"tool_calls": [{**head, "function": {"name": "search", "arguments": ""}}]}
+            )
+        )
+    late.append(
+        openai_chunk({"tool_calls": [{"index": 0, "function": {"arguments": '{"query": "x"}'}}]})
+    )
+    late.append(openai_chunk({}, finish="tool_calls"))
+    lone = [
+        openai_chunk({"role": "assistant", "content": ""}),
+        openai_chunk({"content": "답"}),
+        b'data: {"choices":[{"index":0,"delta":{"content":"\\ud83d"},"finish_reason":null}]}\n\n',
+        openai_chunk({}, finish="stop"),
+    ]
     emoji = [
         openai_chunk({"role": "assistant", "content": ""}),
         b'data: {"choices":[{"index":0,"delta":{"content":"\\ud83d"},"finish_reason":null}]}\n\n',
@@ -306,6 +326,8 @@ def odd_answers() -> dict[str, Odd]:
             body(openai_body(THREE)), "조각을 보내지 않았다", advised=True, attempts=1
         ),
         "split_emoji": Odd(stream(emoji), "", advised=False, attempts=1),
+        "same_index_late": Odd(stream(late), "올바른 JSON", advised=False, attempts=1),
+        "lone_half": Odd(stream(lone), "", advised=False, attempts=1),
         "blank_answer": Odd(
             stream(openai_events((), usage=OPENAI_USAGE)), "빈 글", advised=True, attempts=1
         ),
@@ -315,13 +337,15 @@ def odd_answers() -> dict[str, Odd]:
 async def odd(shape: str, case: Odd, rounds: Rounds) -> None:
     label = f"odd.{shape}"
     with rounds.round(label) as current, FakeSse(always(case.answer)) as server:
-        asked = await ask(build("openai", server), tools=True, shown=shape == "split_emoji")
+        screen = shape in ("split_emoji", "lone_half")
+        asked = await ask(build("openai", server), tools=True, shown=screen)
         if case.words:
             told = str(asked.error)
             holds = case.words in told and (WHOLE_HINT in told) is case.advised
         else:
             text = "" if asked.reply is None else str(asked.reply.text)
-            holds = text == "😀!" and "".join(asked.said) == "😀!"
+            expected = "답\ufffd" if shape == "lone_half" else "😀!"
+            holds = text == expected and "".join(asked.said) == expected
         result = report(
             label,
             holds=holds and len(server.seen) == case.attempts,
@@ -378,7 +402,8 @@ async def cut(provider: str, kind: str, who: str, rounds: Rounds) -> None:
         asked = await ask(build(provider, server), shown=who == "shown")
         attempts = len(server.seen)
         if who == "once":
-            holds = attempts == 2 and asked.reply is not None
+            text = "" if asked.reply is None else str(asked.reply.text)
+            holds = attempts == 2 and text == "하나 둘 셋"
         else:
             tries = 1 if who == "shown" and kind not in BEFORE_TEXT else 3
             holds = attempts == tries and asked.ending == "끊김"
@@ -460,17 +485,19 @@ async def stopped(provider: str, count: int, rounds: Rounds) -> None:
             gone = seen.client_gone_at
             if gone is not None:
                 closed.append((gone - asked_at) * 1000)
-            current.mark(
-                measured=len(said) > 0 and not seen.finished,
-                result="stop: " + ("0.1초 안에 닫힘" if gone is not None else "닫히지 않음"),
-            )
+            if gone is None:
+                how = "닫히지 않음"
+            else:
+                how = "0.1초 안에 닫힘" if gone - asked_at <= 0.1 else "늦게 닫힘"
+            current.mark(measured=len(said) > 0 and not seen.finished, result=f"stop: {how}")
 
     waits = [choose.random() * 0.6 for _ in range(count)]
     for first in range(0, count, 10):
         turns = range(first, min(first + 10, count))
         await asyncio.gather(*(one(turn, waits[turn]) for turn in turns))
     longest = round(max(closed), 1) if closed else None
-    report(f"stop.{provider}", holds=len(closed) == count, closed=len(closed), longest_ms=longest)
+    in_time = len(closed) == count and max(closed) <= 100
+    report(f"stop.{provider}", holds=in_time, closed=len(closed), longest_ms=longest)
 
 
 async def blank(provider: str, shape: str, rounds: Rounds) -> None:

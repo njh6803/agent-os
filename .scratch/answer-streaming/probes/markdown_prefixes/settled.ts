@@ -87,6 +87,8 @@ interface Fence {
   readonly mark: string;
   readonly start: number;
   readonly quotes: number;
+  /** 여는 줄에서 울타리 글자가 선 칸. 인용 표시를 지난 자리부터 센다. */
+  readonly column: number;
   /** 안에 글이 아직 없는가. */
   blank: boolean;
 }
@@ -114,7 +116,7 @@ class Blocks {
     const line = readLine(raw);
     const { gist, quotes } = line;
     if (this.fence !== null && quotes >= this.fence.quotes) {
-      if (fenceRun(raw, this.fence.mark) >= this.fence.mark.length) this.fence = null;
+      if (fenceRun(raw, this.fence) >= this.fence.mark.length) this.fence = null;
       else if (raw.trim() !== "") this.fence.blank = false;
       return;
     }
@@ -129,7 +131,8 @@ class Blocks {
     const mark = FENCE.exec(gist)?.[1];
     if (mark !== undefined) {
       this.leave();
-      this.fence = { mark, start, quotes, blank: true };
+      const column = unquoted(raw, quotes).indexOf(mark.charAt(0));
+      this.fence = { mark, start, quotes, column, blank: true };
     } else if (HEADING.test(gist)) {
       this.leave();
     } else if (DELIMITER_ROW.test(gist) && cellCount(gist) === header?.cells) {
@@ -150,7 +153,7 @@ class Blocks {
     const raw = text.slice(start);
     const line = readLine(raw);
     if (this.fence !== null && (raw === "" || line.quotes >= this.fence.quotes)) {
-      const closing = fenceRun(raw, this.fence.mark) > 0;
+      const closing = fenceRun(raw, this.fence) > 0;
       if (this.fence.blank && (closing || raw.trim() === "")) return this.fence.start;
       return closing ? start : text.length;
     }
@@ -215,10 +218,22 @@ function isLabel(line: Line): boolean {
   return line.quotes === 0 && !line.item && LABEL.test(line.gist);
 }
 
-/** 코드 블록 안의 줄이 여는 표시와 같은 글자로만 되어 있으면 그 수. 아니면 0 이다. */
-function fenceRun(raw: string, mark: string): number {
-  const run = raw.replace(/^[ \t>]*/, "").trimEnd();
-  return run !== "" && run === mark.charAt(0).repeat(run.length) ? run.length : 0;
+/** 인용 표시 `quotes` 겹을 지난 나머지. */
+function unquoted(raw: string, quotes: number): string {
+  let rest = raw;
+  for (let depth = 0; depth < quotes; depth += 1) rest = rest.replace(/^[ \t]*> ?/, "");
+  return rest;
+}
+
+/**
+ * 코드 블록 안의 줄이 닫는 울타리이거나 그 앞부분이면 울타리 글자의 수. 아니면 0 이다. 블록을 두른
+ * 인용만 벗긴다. 코드 내용의 `>` 와, 여는 울타리보다 네 칸 넘게 들여쓴 줄은 닫는 울타리가 아니다.
+ */
+function fenceRun(raw: string, fence: Fence): number {
+  const rest = unquoted(raw, fence.quotes);
+  if (rest.length - rest.trimStart().length > fence.column + 3) return 0;
+  const run = rest.trim();
+  return run !== "" && run === fence.mark.charAt(0).repeat(run.length) ? run.length : 0;
 }
 
 /** 칸을 나누는 세로줄의 자리들. 역슬래시로 쓴 세로줄은 칸을 나누지 않는다. */

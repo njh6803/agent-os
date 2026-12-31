@@ -107,6 +107,14 @@ class Speech:
             self.begun = True
             self._say(mended(ready))
 
+    def end(self) -> None:
+        """응답이 다 왔다. 짝을 기다리던 반쪽은 U+FFFD 로 내보낸다. 끊기거나 거절한 응답에는
+        부르지 않는다."""
+        rest, self._held = mended(self._held), ""
+        if self._say is not None and rest and (self.begun or rest.strip()):
+            self.begun = True
+            self._say(rest)
+
 
 def finish_reason(message: AIMessage) -> str | None:
     """응답이 끝난 이유. 칸의 이름은 제공사마다 다르다(`stop_reason`, `finish_reason`)."""
@@ -142,10 +150,17 @@ def _strict_calls(whole: AIMessageChunk) -> list[ToolCall]:
     호출의 뒤 인자를 말없이 버린다."""
     calls: list[ToolCall] = []
     broken: list[str] = []
+    taken: set[int] = set()
     for chunk in whole.tool_call_chunks:
         name = chunk["name"]
         arguments = _arguments(chunk["args"])
-        if not name or arguments is None:
+        # 더하고도 번호가 같은 줄이 둘이면 id 가 다른 두 호출이다. 번호 없이 온 인자가 어느 쪽의
+        # 것인지 알 수 없다.
+        index = chunk["index"]
+        shared = index in taken
+        if isinstance(index, int):
+            taken.add(index)
+        if not name or arguments is None or shared:
             broken.append(name or "(이름 없음)")
             continue
         calls.append(tool_call(name=name, args=dict(arguments), id=chunk["id"]))
@@ -237,7 +252,9 @@ async def ask_in_pieces(
         speech = Speech(say)
         try:
             reply = await _in_pieces(model.astream(list(messages)), speech, silence)
-            return read_reply(reply, advice=WHOLE_HINT)
+            answer = read_reply(reply, advice=WHOLE_HINT)
+            speech.end()
+            return answer
         except ResponseCut:
             if speech.begun or delay is None:
                 raise

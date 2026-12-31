@@ -29,7 +29,7 @@ export function remarkTrailingAddress({ ends = /\s/ }: TrailingAddressOptions = 
 ) => undefined {
   return (tree, file) => {
     const source = sourceOf(file);
-    const tail = source.slice(tailStart(source));
+    const tail = decoded(source.slice(tailStart(source)));
     const block = lastTextBlock(tree);
     if (tail === "" || block === null) return;
     // 마지막 블록의 줄 안 노드를 뒤에서부터 본다. 공백이 든 글자나 닫힌 모양을 만나면 그 앞의 주소는 이미 다 온 것이다.
@@ -54,6 +54,25 @@ export function remarkTrailingAddress({ ends = /\s/ }: TrailingAddressOptions = 
       }
     }
   };
+}
+
+const NAMED: Readonly<Record<string, string>> = { amp: "&", colon: ":", period: ".", sol: "/" };
+
+/**
+ * 파서가 링크의 글자를 지을 때처럼 문자 참조와 역슬래시 이스케이프를 푼다. `https&#58;//…` 로 온
+ * 주소도 파서는 `https://…` 링크로 짓기 때문이다. 이름 참조는 주소에 쓰일 만한 것만 푼다(구현은
+ * 파서가 쓰는 해석 함수를 쓴다).
+ */
+function decoded(text: string): string {
+  return text.replace(
+    /\\([!-/:-@[-`{-~])|&(?:#(\d{1,7})|#[xX]([0-9a-fA-F]{1,6})|([a-z]+));/g,
+    (whole, escaped?: string, decimal?: string, hex?: string, name?: string) => {
+      if (escaped !== undefined) return escaped;
+      if (name !== undefined) return NAMED[name] ?? whole;
+      const code = decimal === undefined ? Number.parseInt(hex ?? "", 16) : Number(decimal);
+      return code <= 0x10ffff ? String.fromCodePoint(code) : whole;
+    },
+  );
 }
 
 /** 원문의 끝에 붙은, 공백이 없는 글의 시작. */

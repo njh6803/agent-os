@@ -165,6 +165,10 @@ if (shownName !== undefined) {
 }
 const randomCount = option("--random");
 if (randomCount !== undefined) {
+  if (!(Number.isInteger(Number(randomCount)) && Number(randomCount) > 0)) {
+    console.error(`--random 은 양의 정수다: ${JSON.stringify(randomCount)}`);
+    process.exit(1);
+  }
   const items = randomAnswers(Number(randomCount), Number(option("--seed") ?? 1));
   GROUPS.splice(0, GROUPS.length, { title: RANDOM, items });
 }
@@ -200,7 +204,7 @@ function round(name, problems) {
   if (problems.length > 0) unmeasured.push(`${name}: ${problems.join(", ")}`);
 }
 
-const rows = GROUPS.flatMap(({ title, items }) =>
+const everyRow = GROUPS.flatMap(({ title, items }) =>
   items.map((item) => {
     const final = see(kit.whole(item.input));
     const problems = item.check?.(final) ?? [];
@@ -212,9 +216,11 @@ const rows = GROUPS.flatMap(({ title, items }) =>
     if (signs + wrong + shrunk + reshaped > 0 && held.acted === 0)
       problems.push("후보가 아무것도 감추거나 벗기지 않았다");
     round(item.name, problems);
-    return { title, item, final, plain, held };
+    return { title, item, final, plain, held, measured: problems.length === 0 };
   }),
 );
+// 수는 측정인 회차만으로 낸다. 측정이 아닌 글은 끝에 이름과 까닭을 찍는다.
+const rows = everyRow.filter(({ measured }) => measured);
 
 const total = (list, variant, kind) =>
   list.reduce((sum, row) => sum + row[variant].counts[kind], 0);
@@ -417,7 +423,22 @@ function presentFaults() {
   }
 }
 
+/** PR #874 의 리뷰가 짚은 모서리. 글 모음의 수를 바꾸지 않게 따로 센다. */
+function reviewedCorners() {
+  console.log("\n## 리뷰가 짚은 모서리");
+  const fenced = ["```\n> ```\n**x", "```\n    ```\n**x"];
+  const cut = fenced.filter((input) => VARIANTS.held.keep(input) !== input);
+  console.log(`- 코드 블록 안의 \`>\`와 4칸 들여쓴 울타리: 잘린 글 ${cut.length}`);
+  round("모서리: 코드 블록 안의 울타리", cut.length === 0 ? [] : ["코드 블록을 닫힌 것으로 읽었다"]);
+  const written = `https&#58;//${HOST.slice(0, -3)}`;
+  const whole = see(kit.whole(written)).links.length;
+  const held = see(VARIANTS.held.draw(VARIANTS.held.keep(written))).links.length;
+  console.log(`- 문자 참조가 든 덜 온 주소 ${JSON.stringify(written)}: 링크 ${whole} → ${held}`);
+  round("모서리: 문자 참조가 든 주소", whole === 1 && held === 0 ? [] : ["링크가 남았거나 없었다"]);
+}
+
 if (randomCount === undefined) {
+  reviewedCorners();
   stopped();
   compareEnds();
   comparePatience();
