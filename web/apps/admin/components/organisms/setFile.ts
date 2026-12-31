@@ -6,12 +6,14 @@ export const MAX_FILE_BYTES = 500_000;
 
 export const NOT_UTF8 = "UTF-8로 저장한 파일이 아니다. 편집기에서 UTF-8로 다시 저장한다";
 
+export const UNREADABLE = "파일을 읽지 못했다. 옮기거나 바꾸지 않았는지 보고 다시 고른다";
+
 /** 보낼 글이거나 보내지 못하는 까닭이다. */
 export type FileText =
   | { readonly kind: "text"; readonly text: string }
   | { readonly kind: "unsent"; readonly reason: string };
 
-/** 파일을 글로 읽는다. 크기가 넘거나 UTF-8 이 아니면 까닭을 준다. */
+/** 파일을 글로 읽는다. 크기가 넘거나 읽지 못하거나 UTF-8 이 아니면 까닭을 준다. */
 export async function readFileText(file: File): Promise<FileText> {
   if (file.size > MAX_FILE_BYTES) {
     return {
@@ -19,9 +21,14 @@ export async function readFileText(file: File): Promise<FileText> {
       reason: `파일은 500,000바이트까지다. 고른 파일은 ${file.size.toLocaleString("en-US")}바이트다`,
     };
   }
+  let bytes: ArrayBuffer;
   try {
-    const decoder = new TextDecoder("utf-8", { fatal: true });
-    return { kind: "text", text: decoder.decode(await file.arrayBuffer()) };
+    bytes = await file.arrayBuffer();
+  } catch {
+    return { kind: "unsent", reason: UNREADABLE };
+  }
+  try {
+    return { kind: "text", text: new TextDecoder("utf-8", { fatal: true }).decode(bytes) };
   } catch {
     return { kind: "unsent", reason: NOT_UTF8 };
   }

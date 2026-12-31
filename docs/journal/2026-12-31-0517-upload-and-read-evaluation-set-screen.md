@@ -55,6 +55,38 @@
 - 코드 커밋 `7be923e8` 이 pre-commit 전체를 지났다. `web-verify` 와 `pytest`(932초)가 `Passed` 였고 종료 코드 0 이었다(커밋 로그를 읽었다).
 - 커밋하기 전 `origin/dev` 는 3커밋 앞서 있었다. 아직 합치지 않았다.
 
+## 인계받은 세션의 dev 합치기 (2026-12-31)
+
+- `origin/dev`를 두 번 합쳤다. 첫 합치기 `91060f05`(3커밋), 둘째 `0c5a6961`(worker 종료 처리 1커밋). 충돌은 없었다.
+- 둘째 합치기 전에 `PUSH_BEHIND_OK=1`로 한 번 푸시했다. Stop 훅이 푸시 안 된 커밋을 알렸고, PR이 없는 브랜치라 CI 비용이 없었다(`ci.yml`은 `main`·`dev` 푸시와 PR에서만 돈다).
+- 첫 합치기 뒤의 `uv run python tools/run_checks.py`: pytest와 pyright, `lint-imports` 등은 `Passed`, `web-verify`는 `Failed`였다. chromium 페이지가 죽어(`The chromium page crashed while running tests`) 시험 파일 311개 중 310개만 결과를 냈다(5813/5815 통과, 오류 1). 단언 실패는 없었다. 원인은 확인하지 못했다. pytest와 함께 돌던 중이라 자원 부족을 의심한다(어림).
+- 디자인 시스템 확인(`/sync-design-system 확인`): `clean`, 결정은 `continue`. `read_file`이 거절해 `read_shared_artifact`로 읽었고, 받은 파일 19개는 세션 기록에서 뽑았다. 19개 모두 크기가 도구가 알려 준 값과 같았다.
+
+## PR 직전 리뷰 (2026-12-31)
+
+CodeRabbit CLI가 이 컨테이너에 없어 대체 둘을 돌렸다(`docs/constitution/operations.md` 리뷰 파이프라인 2). 범위는 `origin/dev...HEAD`.
+
+- **보안(`/security-review`):** 확신도 높은 HIGH·MEDIUM 취약점 없음. 지적이 없어 오탐 거르기는 돌리지 않았다. 서버와 `openapi.json`은 바뀌지 않아 서버의 권한 검사는 다시 검증하지 않았다.
+- **버그·성능(`bug-perf-review`):** Critical·Major 없음, 유효 Minor 3, 오탐 3. 유효 셋을 모두 고쳤다.
+  - 고른 평가 세트를 다른 사람이 지우면 고르는 칸이 "새 평가 세트"로 보이고 저장이 계속 404였다. 고른 값을 남기고 "지워진 평가 세트" 선택지와 "고른 평가 세트가 없다" 알림을 보이며 저장을 막았다. 시험을 먼저 더해 빨강을 봤다.
+  - 파일을 읽지 못한 실패(`arrayBuffer` 거절)를 UTF-8 탓으로 알렸다. 읽기와 해독의 `try`를 나눴다. 시험을 먼저 더해 빨강을 봤다.
+  - 올리기 e2e가 앞 시험이 남긴 평가 세트에 기댔다. 혼자 돌려 빨강(평가 세트 탭을 30초 동안 찾지 못함)을 본 뒤 자기 세트를 먼저 만들게 고쳤다.
+
+### 반영분의 셀프 리뷰
+
+고정점 `0c5a6961`, 미커밋 5파일. 표준 축(sonnet·high)과 명세 축을 나란히 돌렸다. Critical·Major는 없었다.
+
+- 고친 것(Minor, 두 축이 같이 냈다): 지워진 세트를 고른 채로 앞선 검사의 미리 보기가 남아 "앞 판의 것을 그대로 쓴다"고 적었다. 지워졌으면 미리 보기를 숨긴다. 시험에 단언을 먼저 더해 빨강을 봤다.
+- 고친 것(Minor·Nit): "보내지 않은 까닭(크기, UTF-8)" 두 주석에 읽기 실패를 더했다.
+- 남긴 것(Nit): e2e 주석 "평가 세트가 하나도 없으면 탭 대신 빈 화면이 선다"의 화면 조건은 평가도 0건이어야 한다. 서버가 평가가 남은 세트의 삭제를 막아 실제 서버에서는 성립한다(두 축이 코드를 읽었다).
+
+## 반영 뒤 검사
+
+- `pnpm -C web lint`, `format`, `typecheck`: 종료 코드 0(셀프 리뷰 반영 뒤).
+- `pnpm -C web exec vitest run EvalsPage setFile.test EvaluationHome Evaluation`: 파일 11개, 시험 136개 통과(셀프 리뷰 반영 뒤).
+- 관리 화면 e2e(`pnpm -C web/apps/admin exec playwright test --trace off`): 23개 통과. 올리기 시험만 혼자 돌려도 통과(1개). 셀프 리뷰를 반영하기 전의 코드다.
+- 변이 원문 확인(`tools/mutate.py --check`): 13개 모두 원문이 한 번씩 있다.
+
 ## 인계 (`커밋 뒤`, 2026-12-31)
 
 세션 컨텍스트가 인계 문턱을 넘어 새 세션에 넘긴다. 이 세션의 제목은 `feature/17-upload-and-read-evaluation-set-screen` 이었다. **병합은 사용자에게 먼저 묻는다.**

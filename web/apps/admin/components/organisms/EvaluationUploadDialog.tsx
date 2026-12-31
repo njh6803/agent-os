@@ -1,6 +1,6 @@
 // 평가 세트 파일을 올리는 창(answer-eval 티켓 17, 그림 set-upload, 명세 "파일을 올리는 길"과 "그린 화면과 달라지는 것"). 고른 파일의
 // 글을 검사에 보내 미리 보기(항목 수, 판정 기준의 수, 앞의 항목, 설정이 어느 쪽 것인지)나 틀린 줄을 보이고, "저장"이 그 결과를
-// 새 세트 만들기나 있는 세트의 새 판 저장으로 보낸다. 크기가 넘거나 UTF-8 이 아닌 파일은 보내지 않는다. 앞단이 본문이 크다고
+// 새 세트 만들기나 있는 세트의 새 판 저장으로 보낸다. 크기가 넘거나 읽지 못하거나 UTF-8 이 아닌 파일은 보내지 않는다. 앞단이 본문이 크다고
 // 거절하면(413) 파일을 보내지 못했다고 알린다.
 //
 // 있는 세트의 바탕 판과 이름은 그 세트를 고른 때의 것이다. 목록이 그 뒤에 다시 읽혀도 바꾸지 않아, 다른 사람이 먼저 저장한
@@ -43,7 +43,7 @@ interface Picked {
 type Checking =
   | { readonly kind: "none" }
   | { readonly kind: "checking" }
-  /** 보내지 않은 까닭(크기, UTF-8). */
+  /** 보내지 않은 까닭(크기, 읽기 실패, UTF-8). */
   | { readonly kind: "unsent"; readonly reason: string }
   | { readonly kind: "failed"; readonly cause: unknown }
   | { readonly kind: "checked"; readonly checked: SetFileCheck };
@@ -98,7 +98,10 @@ export function EvaluationUploadDialog({
   if (row !== undefined && base?.id !== row.id) {
     setBase({ id: row.id, version: row.version, name: row.name });
   }
-  const pinned = base?.id === setId ? base : null;
+  // 고른 세트가 목록에서 사라졌다(다른 사람이 지웠다). 고른 값은 남겨 두고 알린다. 고르는 칸이 스스로 첫 선택지를 보이면
+  // 새 세트를 고른 것처럼 보이고, 그 선택지를 다시 골라도 바뀐 것으로 알지 않는다.
+  const gone = setId !== null && row === undefined;
+  const pinned = !gone && base?.id === setId ? base : null;
 
   async function check(text: string, intoSet: string): Promise<void> {
     const mine = ++sequence.current;
@@ -216,6 +219,11 @@ export function EvaluationUploadDialog({
         {saveFailure === null ? null : (
           <RequestAlert title="평가 세트를 저장하지 못했다" cause={saveFailure.cause} />
         )}
+        {gone ? (
+          <Alert tone="danger" title="고른 평가 세트가 없다">
+            그사이 지워졌다. 넣을 곳을 다시 고른다.
+          </Alert>
+        ) : null}
         <div className="flex flex-col gap-2">
           <span className="text-small font-medium text-text">평가 세트 파일</span>
           <div className="flex flex-wrap items-center gap-3">
@@ -241,6 +249,7 @@ export function EvaluationUploadDialog({
           options={[
             { value: NEW_SET, label: "새 평가 세트" },
             ...sets.map((set) => ({ value: set.id, label: `${set.name}의 새 판` })),
+            ...(gone ? [{ value: setId, label: "지워진 평가 세트" }] : []),
           ]}
         />
         {setId === null ? (
@@ -250,7 +259,9 @@ export function EvaluationUploadDialog({
           {state.kind === "checking" ? "파일을 검사하는 중" : null}
         </div>
         {checked === null ? null : clean ? (
-          <Preview checked={checked} baseVersion={pinned?.version ?? null} />
+          gone ? null : (
+            <Preview checked={checked} baseVersion={pinned?.version ?? null} />
+          )
         ) : (
           <Problems problems={checked.problems} count={checked.problem_count} />
         )}

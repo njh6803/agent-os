@@ -1,7 +1,24 @@
-// 평가 세트 파일의 틀린 줄에서 서버가 준 칸의 경로를 화면의 말로 옮기는 것(answer-eval 티켓 17).
+// 평가 세트 파일을 읽지 못한 까닭과, 틀린 줄에서 서버가 준 칸의 경로를 화면의 말로 옮기는 것(answer-eval 티켓 17).
 
-import { describe, expect, test } from "vitest";
-import { fieldLabel } from "./setFile";
+import { describe, expect, test, vi } from "vitest";
+import { fieldLabel, NOT_UTF8, readFileText, UNREADABLE } from "./setFile";
+
+describe("파일 읽기", () => {
+  test("파일을 읽지 못하면 UTF-8 이 아닌 탓으로 알리지 않는다", async () => {
+    const file = new File(["{}"], "public-docs.jsonl");
+    vi.spyOn(file, "arrayBuffer").mockRejectedValue(
+      new DOMException("읽을 수 없다", "NotReadableError"),
+    );
+
+    expect(await readFileText(file)).toEqual({ kind: "unsent", reason: UNREADABLE });
+  });
+
+  test("UTF-8 이 아닌 글은 그렇게 알린다", async () => {
+    const file = new File([new Uint8Array([0xc7, 0xd1])], "public-docs.jsonl");
+
+    expect(await readFileText(file)).toEqual({ kind: "unsent", reason: NOT_UTF8 });
+  });
+});
 
 describe("틀린 줄의 칸 이름", () => {
   test.each([

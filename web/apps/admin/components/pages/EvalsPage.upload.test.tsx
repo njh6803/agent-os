@@ -447,6 +447,39 @@ describe("저장", () => {
     });
   });
 
+  test("고른 세트가 그사이 지워지면 그렇게 알리고, 넣을 곳을 다시 골라야 저장할 수 있다", async () => {
+    const lists = serveEvaluations();
+    const server = serveSetFile();
+    network.use(
+      http.put(api("/evaluation-sets/:id"), () => {
+        lists.sets = [];
+        return HttpResponse.json(envelope("not_found", "그런 평가 세트가 없다"), { status: 404 });
+      }),
+    );
+    const { user, dialog } = await openDialog();
+    await choose(user, jsonl());
+    const target = within(dialog).getByLabelText("어디에 넣을까");
+    await user.selectOptions(target, SET_ID);
+    await within(dialog).findByText(/항목 1개/);
+
+    await user.click(saveButton(dialog));
+
+    expect(await within(dialog).findByText("고른 평가 세트가 없다")).toBeDefined();
+    expect(target).toHaveProperty("value", SET_ID);
+    expect(saveButton(dialog)).toHaveProperty("disabled", true);
+    // 지워진 세트를 두고 한 검사의 미리 보기("앞 판의 것을 쓴다")는 남기지 않는다.
+    expect(within(dialog).queryByRole("region", { name: "미리 보기" })).toBeNull();
+
+    await user.selectOptions(target, "새 평가 세트");
+    await within(dialog).findByText(/항목 1개/);
+    await user.type(within(dialog).getByLabelText("이름"), "다시 만든 세트");
+    await user.click(saveButton(dialog));
+
+    await waitFor(() => {
+      expect(server.creates).toHaveLength(1);
+    });
+  });
+
   test("저장하는 동안에는 넣을 곳을 바꿀 수 없다", async () => {
     serveEvaluations();
     serveSetFile();

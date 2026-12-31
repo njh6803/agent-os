@@ -7,6 +7,11 @@ import { createEvaluationSet, startEvaluation } from "./channel";
 import { stack } from "./env";
 import { openSection, signInTo } from "./screen";
 
+const emptySettings = {
+  judging_instructions: "",
+  reading: { tool: "", document: "", text: "", title: "", updated_at: "", source_line: "" },
+};
+
 test("관리 API로 시작한 평가가 첫 화면에 보이고, 새로 고치면 끝난 것이 보이며 지우면 사라진다", async ({
   page,
   request,
@@ -22,10 +27,7 @@ test("관리 API로 시작한 평가가 첫 화면에 보이고, 새로 고치�
       tools: { required: [], forbidden: [] },
       phrases: { required: ["echo:"], forbidden: [] },
     })),
-    settings: {
-      judging_instructions: "",
-      reading: { tool: "", document: "", text: "", title: "", updated_at: "", source_line: "" },
-    },
+    settings: emptySettings,
   });
 
   await signInTo(page, `${adminUrl}/`);
@@ -66,9 +68,18 @@ test("관리 API로 시작한 평가가 첫 화면에 보이고, 새로 고치�
   await expect(row).toHaveCount(0);
 });
 
-test("평가 세트 파일을 올리면 저장되고 그 세트의 화면에서 항목을 읽는다", async ({ page }) => {
+test("평가 세트 파일을 올리면 저장되고 그 세트의 화면에서 항목을 읽는다", async ({
+  page,
+  request,
+}) => {
   const { adminUrl } = stack();
   const name = `e2e 올리기 ${String(Date.now())}`;
+  // 평가 세트가 하나도 없으면 탭 대신 빈 화면이 선다. 이 시험이 혼자 돌아도 탭이 서도록 세트 하나를 먼저 만든다.
+  await createEvaluationSet(request, {
+    name: `${name} 앞선 세트`,
+    items: [],
+    settings: emptySettings,
+  });
   const lines = [
     { id: "first", request: "첫 번째 올린 요청", phrases: { required: ["echo:"] } },
     { id: "second", request: "두 번째 올린 요청", type: "인사", criterion: "인사한다." },
@@ -89,7 +100,7 @@ test("평가 세트 파일을 올리면 저장되고 그 세트의 화면에서 
   await dialog.getByRole("button", { name: "저장" }).click();
   await expect(dialog).toHaveCount(0);
 
-  await page.getByRole("link", { name }).click();
+  await page.getByRole("link", { name, exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`^${adminUrl}/evals/sets/[0-9a-f-]{36}$`));
   await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
   const items = page.getByRole("table", { name: "항목" });
