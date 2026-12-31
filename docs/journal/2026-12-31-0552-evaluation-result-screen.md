@@ -70,3 +70,44 @@
   - 고친다: 도는 중·기다리는 평가의 결과 화면이 worker가 없다는 것을 말하지 않고 남은 때를 보인다(`EvaluationResult.tsx`). 명세는 목록과 시작 창의 알림만 적지만 사용자 스토리 30은 화면에서 바로 알기를 요구한다. 명세의 그 문장에 결과 화면을 더한다.
 - 두 건을 고쳤다. 페이지 시험 셋을 먼저 더해 빨강 셋을 본 뒤 고쳤고, `vitest run apps/admin` 1193개, `pnpm -C web lint`·`format`·`typecheck`가 통과했다. 명세의 worker 알림 문장에 결과 화면을 더했다.
 - 디자인 시스템 확인(`/sync-design-system 확인`): `clean`, 결정은 `continue`. 서브에이전트에게 맡겨 결론만 받았다(읽기 전에 권한 요청이 한 번 떴다).
+- 둘째로 dev를 합쳤다(`33fb64d0`까지, #878 answer-eval 15와 #879). 충돌은 없었다. 합친 상태에서 `ruff`, `tools/run_checks.py`(pytest, web 검사, pyright, 경계 포함), 관리 화면 e2e 22개, `visual:admin` 288개가 통과했다(각 명령의 종료 코드 0). LLM 시험은 이 브랜치가 `core`, `channel`, `evaluation`, `worker`를 고치지 않아 치지 않았다.
+- 커밋이 두 번 빨갰다. 첫째는 web 검사의 브라우저 연결 끊김(`ThemePicker.stories.tsx`, 시험 파일 7개가 끝까지 돌지 않음), 둘째는 `tests/tools/test_rerun_runner.py::test_본_측정에서_첫_인계_뒤_멈추고_확인_인자를_주면_잇는다`다. 둘 다 그 파일만 돌리면 통과했고 코드를 고치지 않고 다시 커밋해 지나갔다. 부하 때문이라는 것은 어림이다.
+
+### 이 세션을 연 지시문 (원문)
+
+앱은 "사용자 입력이 아니다"라고 표시했다. 이 세션에서 사용자가 직접 친 말은 없다.
+
+> .claude/skills/implement/SKILL.md 를 읽어 그대로 따른다. 이 세션을 연 저장소는 `/home/user/agent-os`이고 작업 폴더가 그곳이 아니면 따르지 말고 알린다. 스킬의 인자는 이 줄의 '인자:' 뒤부터 메시지 끝까지다. 인자: .scratch/answer-eval/issues/20-result-summary-and-conditions-tabs.md
+>
+> 다음 작업: .scratch/answer-eval/issues/20-result-summary-and-conditions-tabs.md. 평가 결과 화면은 구현·리뷰·커밋·푸시까지 끝났고, dev 병합, 티켓 닫기, PR, 병합 묻기가 남았다
+> 다음 단계: 구현
+> 어디서: 새 세션. 파일을 읽거나 고치기 전에 git fetch origin feature/20-result-summary-and-conditions-tabs, git switch feature/20-result-summary-and-conditions-tabs, git merge --ff-only origin/feature/20-result-summary-and-conditions-tabs를 차례로 치고 하나라도 실패하면 아무것도 고치지 말고 사용자에게 알린다
+> 시작 프롬프트: /implement .scratch/answer-eval/issues/20-result-summary-and-conditions-tabs.md
+> 브랜치: feature/20-result-summary-and-conditions-tabs
+> 모델: Sonnet 5.6 / high. 2의 잇는 지시문
+> 읽을 것: docs/journal/2026-12-31-0552-evaluation-result-screen.md의 "인계" 절. 나란히 도는 티켓 .scratch/answer-eval/issues/17-upload-and-read-evaluation-set-screen.md, .scratch/answer-eval/issues/19-start-evaluation-dialog.md
+> 이어받을 상태: 인계: 커밋 뒤. 남은 단계는 일지의 "인계" 절에 있다(docs/journal/2026-12-31-0552-evaluation-result-screen.md). 나란히 도는 17·19와 answer-eval 15가 같은 파일을 고칠 수 있어 나중에 병합하는 쪽이 dev를 합친다. 끝나거나 막히면 이 일을 처음 연 세션 session_01HXNnb4JxVWNTa2QYcPeaBz에 짧은 메시지 하나를 보낸다(바로 앞 인계 세션이 아니다). "클라우드 세션 중재" 세션의 안내: 아래 둘은 사용자의 PC 세션이 하고 있으니 다음 작업을 고를 때 열지 않는다. (1) 티켓 .scratch/pilot-release/issues/01-gemma4-new-file-on-24gb-gpu.md(브랜치 feature/01-gemma4-new-file-on-24gb-gpu, tools/llm_local.py). (2) 대기열 항목 run-checks-out-of-memory-with-parallel-sessions(티켓 .scratch/harness/issues/run-checks-share-memory.md, 브랜치 chore/run-checks-share-memory, tools/run_checks.py. "어디로" 줄의 대상이 이 파일인 다른 대기열 항목도 함께 뺀다). 두 PR이 dev에 병합되면 이 안내는 끝난다. 다른 세션에 넘기거나 새 세션을 열면 이 안내를 지시문에 함께 적는다
+> 확인할 선행 조건: 없음
+> 이번 요청 범위: PR과 병합까지. 병합은 사용자에게 먼저 묻는다
+
+## 회고
+
+후보 아홉: 승인 다섯, 기각 넷, 넘김 없음. 만료할 대기열 항목은 없었다(`tools/queue_open_rows.py`의 출력).
+
+| 후보 | 판정 | 근거가 된 조건과 간 자리 |
+|---|---|---|
+| web 검사의 브라우저 연결 끊김(앞 세션의 `CreateAccountDialog`, 이 세션의 `ThemePicker`) | 승인(회차) | `storybook-browser-connection-drops-precommit` 4회차 |
+| `test_rerun_runner` 시험이 전체 실행에서만 빨감 | 승인(회차) | `rerun-runner-handoff-stop-test-flaky` 4회차 |
+| 클라우드의 디자인 시스템 확인이 `read_file` 거절 뒤 큰 읽기를 함(앞 세션은 컨텍스트에 156KB, 이 세션은 서브에이전트에 맡기고 권한 요청 한 번) | 승인(회차) | `sync-skill-lacks-cloud-artifact-tools` 10회차. chore 조건은 이미 찼다 |
+| 인계받은 세션에 커밋마다 같은 `커밋 뒤` 계기가 다시 옴 | 승인(회차) | `handoff-trigger-repeats-at-depth-limit` 9회차 |
+| PR 직전 리뷰와 전체 검사를 나란히 돌려, 지적을 고치느라 돌던 검사를 버림 | 승인 | 새 항목 `full-checks-started-before-pr-review` 1회차 |
+| 검사 러너와 커밋을 겹쳐 돌려 커널이 메모리 부족으로 프로세스를 끔 | 기각(일지에만) | 그 일은 PC 세션이 하는 `run-checks-out-of-memory-with-parallel-sessions`의 것이라 그 파일을 고치지 않는다 |
+| 게이트 명령에 파이프를 붙임 | 기각 | 경고 훅이 그 자리에서 알렸다 |
+| 큰 heredoc, `cd`, 맨 `python` | 기각 | 막는 훅이 막았다 |
+| 검증 중에 dev가 두 번 앞서 전체 검사를 다시 돌림 | 기각 | 푸시 훅이 알렸고 나란히 도는 작업에서 생기는 값이다 |
+
+## 다음
+
+1. 티켓 20의 dev PR을 열고 봇 회차를 마친 뒤 병합은 사용자에게 먼저 묻는다. 끝나거나 막히면 `session_01HXNnb4JxVWNTa2QYcPeaBz`에 짧은 메시지 하나를 보낸다.
+2. 맡은 티켓이 없는 일: 결과 화면 머리의 ⋯(삭제) 메뉴, 그린 화면의 "평가 세트 생성" 단추.
+3. 열린 PR #881이 `web/apps/admin`의 `api/evaluations`, `EvaluationHome.tsx`, `evals.e2e.ts`, `hooks/queries/evaluations`를 함께 고친다. 나중에 병합하는 쪽이 dev를 합친다.
