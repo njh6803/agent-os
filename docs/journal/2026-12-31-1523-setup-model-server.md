@@ -107,7 +107,7 @@ PR을 연 뒤의 인계로 연 세션의 첫 메시지(next-session 지시문). 
 
 ## 회고
 
-후보 11개: 승인(회차) 6, 넘김 0, 기각 5.
+후보 13개: 승인(회차) 8, 넘김 0, 기각 5.
 
 승인은 모두 "회차로 세는 것"이라 새 항목을 쓰지 않았고 이 세션에서 반영한 것도 없다.
 
@@ -119,6 +119,8 @@ PR을 연 뒤의 인계로 연 세션의 첫 메시지(next-session 지시문). 
 | 프로브의 느슨한 표지를 셀프 리뷰가 잡았다 | `probe-measured-mark-too-loose` | 25 |
 | 커밋의 web-verify가 `CreateAccountDialog.stories.tsx`에서 브라우저 연결 끊김으로 빨갰다 | `storybook-browser-connection-drops-precommit` | 5 |
 | `merge.md`가 드는 `gh pr checks`가 클라우드에서 HTTP 403이었다 | `skills-call-gh-pr-blocked-in-cloud` | 21 |
+| 새 세션을 열 깊이가 없는데(`get_session`의 `lineage`가 `depth` 7, `limit` 8) `커밋 뒤` 인계 계기가 왔고, `handoff.md`대로 넘기지 않았다 | `handoff-trigger-repeats-at-depth-limit` | 17 |
+| `uv run python -c`의 큰따옴표 코드에 든 백틱을 셸이 명령으로 풀어 대기열 문장의 낱말 셋이 빠졌고, 커밋 전에 고쳤다 | `backtick-inside-double-quoted-code-runs-as-command` | 4 |
 
 `storybook-browser-connection-drops-precommit`은 다섯 번째가 되어 chore 계기다. 그 항목의 반영 후보에 `tools/run_checks.py`가 있어, 사용자가 말한 그 파일의 일이 `dev`에 병합되기 전에는 열지 않는다.
 
