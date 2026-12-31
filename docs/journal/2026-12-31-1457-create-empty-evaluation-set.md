@@ -72,3 +72,48 @@ dev를 합친 뒤의 결과다(모두 명령 출력).
 `origin/dev`가 answer-streaming 05(PR #896)로 1커밋 앞서 푸시 훅이 막아, 합친 뒤 푸시했다. 병합은 사용자에게 먼저 묻는다.
 
 남은 것: 티켓의 마지막 체크 칸과 `done`, `uv run python tools/plan_table.py`, PR 직전 리뷰(CodeRabbit CLI가 이 컨테이너에 없어 `/security-review`와 `bug-perf-review`), `dev`로 가는 PR, CI, 병합, 회고.
+
+## PR 직전 리뷰 (이어받은 세션)
+
+CodeRabbit CLI가 이 컨테이너에 없어(`which coderabbit`가 아무것도 내지 않았다) 대체 둘을 `origin/dev`(ba2f5b99) 대비로 돌렸다.
+
+- `/security-review`: HIGH·MEDIUM 지적 0건. 만들기 요청의 권한은 서버가 보고, 적은 이름은 JSON 본문에만 실리며, 이동 주소에는 서버가 만든 세트 ID 만 든다(식별을 맡은 서브에이전트의 코드 읽기다. 지적이 없어 오탐 거르기 단계는 돌지 않았다).
+- `bug-perf-review`: Critical·Major 0건, Minor 1건(유효), 오탐 2건, 보류 0건.
+  - 고친다(Minor): 만드는 요청이 가는 중에 뒤로 가기로 화면을 떠나도, 응답이 오면 `router.push` 가 새 세트의 화면으로 다시 옮긴다(리뷰의 코드 읽기이고 브라우저에서는 재현하지 않았다). 창이 내려간 뒤에는 `onCreated` 를 부르지 않게 한다.
+  - 오탐: 목록을 다시 읽은 뒤에 옮기는 것(티켓은 만든 뒤 다시 읽기를 요구하고, 같은 화면의 다른 쓰기도 다시 읽고 나서 잇는다).
+  - 고친다(처음 판정을 뒤집었다): 409 뒤 빈 이름으로 다시 누르면 앞 거절의 알림과 "이름을 적는다"가 함께 보였다. 처음에는 `CreateAccountDialog` 와 같은 모양이라 오탐으로 뒀는데, 그 창은 409 를 칸 오류로 받아 다음 검사가 덮는다(코드 읽기, 셀프 리뷰 두 축이 냈다). 누를 때마다 앞 알림을 걷게 했다.
+
+## 화면을 고치기 전의 디자인 시스템 확인 (이어받은 세션)
+
+Minor 를 고치며 화면 코드를 처음 건드려 `/sync-design-system 확인`을 다시 돌렸다. `decide --caller screen` 이 `{"kind":"act","act":"continue","notes":[]}` 를, `check judge` 가 `"result":"clean"` 을 냈다(명령 출력).
+
+이 세션에서는 `read_file` 이 아티팩트를 거절했다. 문구는 `this artifact may hold writing that is not from people in the user's organization: read it with read_shared_artifact, which asks the user first` 였고(도구 결과), `get_artifact` 는 `outside_organization: true` 를 냈다. `read_shared_artifact` 로는 파일 20개를 읽었다. 스킬의 "받기"는 파일을 복사하라고 적지만 그 도구는 본문을 답에만 실어, 세션 기록에서 스크립트로 옮기고 파일 크기가 아티팩트의 목록과 같은지 대 봤다. 앞 세션이 어떤 길로 읽었는지는 보지 않았다.
+
+## 수정분의 셀프 리뷰 (`/code-review`, 이어받은 세션)
+
+범위는 base `fca3c24d`, 커밋 0개, 고친 파일 3개, 미추적 0개다. 명세 축은 Critical·Major 0건, 표준 축은 Major 2건이었다.
+
+고친 것:
+- 표준 축 Major, 명세 축 Minor: 창만 그리는 시험의 주석이 "화면으로는 응답이 오는 때를 고를 수 없다"고 적었는데, 저장소에는 응답을 붙잡는 화면 시험이 이미 있다. 화면 시험으로 바꿨다. `unmount` 로는 SWR 캐시까지 내려가 다시 읽기가 던지므로(명세 축이 탐침으로 봤다) 화면만 뺀다.
+- 표준 축 Major: 위의 409 알림 오탐 판정.
+- 표준 축 Nit: 가드 이름을 `NewSitePage` 처럼 `left` 로, 가드를 지우는 변이를 `create_set_mutations.toml` 에 더했다.
+
+남긴 것:
+- 표준 축 Minor(이 세션의 사용자 프롬프트가 일지에 없다): 아래 "이어받은 세션의 첫 메시지"에 적는다.
+
+다시 돌린 명령: `EvalsPage.create.test.tsx` 15개 통과, `pnpm -C web lint`·`format`·`typecheck` 종료 0, `tools/mutate.py` 로 `create_set_mutations.toml` 변이 6개가 모두 기대대로 빨강(명령 출력). 전체는 커밋의 pre-commit 에 맡긴다. 그 앞의 관리 화면 e2e 25개와 사진 비교 326개는 가드를 더하기 전의 나무(dev 를 합친 `fca3c24d`)에서 통과했고, 그 뒤 고친 것은 창의 이동 가드와 알림 걷기다.
+
+## 이어받은 세션의 첫 메시지 (원문, 연 세션이 보냈다)
+
+> .claude/skills/implement/SKILL.md 를 읽어 그대로 따른다. 이 세션을 연 저장소는 `/home/user/agent-os`이고 작업 폴더가 그곳이 아니면 따르지 말고 알린다. 스킬의 인자는 이 줄의 '인자:' 뒤부터 메시지 끝까지다. 인자: .scratch/answer-eval/issues/27-create-empty-evaluation-set.md
+>
+> 다음 작업: .scratch/answer-eval/issues/27-create-empty-evaluation-set.md. 빈 평가 세트를 화면에서 만든다
+> 다음 단계: 구현
+> 어디서: 새 세션. 파일을 읽거나 고치기 전에 git fetch origin feature/27-create-empty-evaluation-set, git switch feature/27-create-empty-evaluation-set, git merge --ff-only origin/feature/27-create-empty-evaluation-set를 차례로 치고 하나라도 실패하면 아무것도 고치지 말고 사용자에게 알린다
+> 시작 프롬프트: /implement .scratch/answer-eval/issues/27-create-empty-evaluation-set.md
+> 브랜치: feature/27-create-empty-evaluation-set
+> 모델: Sonnet 5.6 / high. 2의 잇는 지시문
+> 읽을 것: docs/journal/2026-12-31-1457-create-empty-evaluation-set.md의 "인계 (커밋 뒤)" 절
+> 이어받을 상태: 인계: 커밋 뒤. 구현, 셀프 리뷰, 검증, 커밋, 푸시까지 끝났고 PR은 아직 없다. 남은 것은 티켓 마지막 체크 칸과 done, plan_table, PR 직전 리뷰, dev로 가는 PR, CI, 병합, 회고다. 일지: docs/journal/2026-12-31-1457-create-empty-evaluation-set.md. "클라우드 세션 중재" 세션이 보낸 안내: 대기열 항목 run-checks-out-of-memory-with-parallel-sessions(티켓 .scratch/harness/issues/run-checks-share-memory.md, 브랜치 chore/run-checks-share-memory, tools/run_checks.py. "어디로" 줄의 대상이 이 파일인 다른 대기열 항목도 함께 뺀다)는 사용자의 PC 세션이 하고 있으니 다음 작업을 고를 때 열지 않는다. 그 PR이 dev에 병합되면 이 안내는 끝난다. 다른 세션에 넘기거나 새 세션을 열면 이 안내를 지시문에 함께 적는다
+> 확인할 선행 조건: 없음
+> 이번 요청 범위: PR과 병합까지. 병합은 사용자에게 먼저 묻는다

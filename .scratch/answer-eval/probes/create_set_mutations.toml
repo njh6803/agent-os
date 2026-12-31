@@ -90,3 +90,15 @@ new = '''
         void reload;
       }
 '''
+
+[[mutation]]
+name = "화면을 떠난 뒤에도 만든 세트로 옮긴다"
+runner = "vitest"
+tests = ["apps/admin/components/pages/EvalsPage.create.test.tsx"]
+expect = "red"
+expect_output = ["to deeply equal"]
+
+[[mutation.edit]]
+file = "web/apps/admin/components/organisms/CreateEvaluationSetDialog.tsx"
+old = 'if (!left.current) {'
+new = 'if (true) {'

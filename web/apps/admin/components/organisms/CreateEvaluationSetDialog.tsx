@@ -3,7 +3,7 @@
 // 센다). 입력 칸의 `maxLength` 는 UTF-16 단위로 잘라 이모지가 든 이름이 말없이 잘려 두지 않는다. 겹친 이름(409)은 서버의
 // 글을 창 위에 보이고 적은 이름은 남는다.
 import { Button, TextField } from "@agent-os/ui";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { EvaluationSetVersion } from "../../api/evaluations";
 import { describeFailure } from "../../api/failure";
 import { Dialog } from "../molecules/Dialog";
@@ -38,11 +38,21 @@ export function CreateEvaluationSetDialog({
   const [problem, setProblem] = useState<string | null>(null);
   const [failure, setFailure] = useState<unknown>(null);
   const [pending, setPending] = useState(false);
+  // 뒤로 가기는 창이 막지 못한다. 만드는 중에 화면을 떠났으면 응답이 와도 그 세트의 화면으로 끌고 가지 않는다.
+  const left = useRef(false);
+  useEffect(() => {
+    left.current = false;
+    return () => {
+      left.current = true;
+    };
+  }, []);
 
   async function submit(): Promise<void> {
     if (pending) {
       return;
     }
+    // 앞 요청의 거절 알림은 이번 누름의 것이 아니다.
+    setFailure(null);
     const trimmed = name.trim();
     const found = problemOf(trimmed);
     if (found !== null) {
@@ -50,9 +60,11 @@ export function CreateEvaluationSetDialog({
       return;
     }
     setPending(true);
-    setFailure(null);
     try {
-      onCreated(await onCreate(trimmed));
+      const created = await onCreate(trimmed);
+      if (!left.current) {
+        onCreated(created);
+      }
     } catch (cause) {
       setFailure(cause);
     } finally {

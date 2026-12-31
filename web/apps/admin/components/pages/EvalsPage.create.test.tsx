@@ -4,6 +4,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent, { type UserEvent } from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
+import { SWRConfig } from "swr";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { api, envelope, network } from "../../testing/network";
 import { renderPage } from "../../testing/render";
@@ -41,14 +42,23 @@ const nameOnly = (name: string) => ({
   items: [],
 });
 
-/** 평가 세트 탭을 열고 "평가 세트 생성"을 눌러 창을 연다. */
-async function openDialog(): Promise<{ readonly user: UserEvent; readonly dialog: HTMLElement }> {
+/** 평가 세트 탭을 열고 "평가 세트 생성"을 눌러 창을 연다. `leave` 는 화면을 떠난다. */
+async function openDialog(): Promise<{
+  readonly user: UserEvent;
+  readonly dialog: HTMLElement;
+  readonly leave: () => void;
+}> {
   signedIn();
   history.replaceState(null, "", "/evals?tab=sets");
-  renderPage(<EvalsPage />);
+  const cache = new Map();
+  const { rerender } = renderPage(<EvalsPage />, cache);
   const user = userEvent.setup();
   await user.click(await screen.findByRole("button", { name: "평가 세트 생성" }));
-  return { user, dialog: screen.getByRole("dialog", { name: "평가 세트 생성" }) };
+  // 화면만 뺀다. `unmount` 는 SWR 캐시까지 내려, 만든 뒤의 다시 읽기가 던져 이동 전에 끊긴다.
+  const leave = (): void => {
+    rerender(<SWRConfig value={{ provider: () => cache }}>{null}</SWRConfig>);
+  };
+  return { user, dialog: screen.getByRole("dialog", { name: "평가 세트 생성" }), leave };
 }
 
 const nameField = (dialog: HTMLElement) => within(dialog).getByRole("textbox", { name: "이름" });
@@ -168,6 +178,33 @@ describe("이름만으로 만들기", () => {
     expect(saved.saves[0]?.items.map((item) => item.id)).toEqual(["first-01"]);
   });
 
+  test("만드는 중에 화면을 떠나면 응답이 와도 만든 세트로 옮기지 않는다", async () => {
+    serveEvaluations();
+    const server = serveSetFile();
+    let answer: () => void = () => {};
+    const waiting = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    // 답을 붙잡았다가 넘긴다. 답은 `serveSetFile` 이 한다.
+    network.use(
+      http.post(api("/evaluation-sets"), async () => {
+        await waiting;
+      }),
+    );
+    const { user, dialog, leave } = await openDialog();
+    await enter(user, dialog, "새 세트");
+
+    leave();
+    answer();
+    await waitFor(() => {
+      expect(server.creates).toHaveLength(1);
+    });
+    // 답이 화면 코드에 닿을 틈을 준다.
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    expect(pushed()).toEqual([]);
+  });
+
   test("취소하면 창이 닫히고 아무것도 만들지 않는다", async () => {
     serveEvaluations();
     const server = serveSetFile();
@@ -230,6 +267,24 @@ describe("이름", () => {
     );
     expect(nameField(dialog)).toHaveProperty("value", "공개 문서 질문");
     expect(pushed()).toEqual([]);
+  });
+
+  test("거절된 뒤 보낼 수 없는 이름으로 다시 누르면 앞 거절의 알림은 걷힌다", async () => {
+    serveEvaluations();
+    network.use(
+      http.post(api("/evaluation-sets"), () =>
+        HttpResponse.json(envelope("conflict", "같은 이름의 평가 세트가 있다"), { status: 409 }),
+      ),
+    );
+    const { user, dialog } = await openDialog();
+    await enter(user, dialog, "공개 문서 질문");
+    await within(dialog).findByText("같은 이름의 평가 세트가 있다");
+
+    await user.clear(nameField(dialog));
+    await user.click(within(dialog).getByRole("button", { name: "만들기" }));
+
+    expect(within(dialog).getByText("이름을 적는다")).toBeDefined();
+    expect(within(dialog).queryByText("같은 이름의 평가 세트가 있다")).toBeNull();
   });
 
   test("거절된 뒤 목록을 다시 읽다 실패해도 창과 적은 이름이 남는다", async () => {
