@@ -93,3 +93,65 @@
 - 병합은 사용자에게 먼저 묻는다.
 - 사용자가 아직 답하지 않은 질문은 없다(병합은 아직 묻지 않았다). 이 세션은 사용자의 PC에 붙어 있지 않았다. 이어 쓸 스크래치패드 파일은 없다.
 - 회고감: 같은 날 pre-commit과 러너가 이 브랜치와 무관한 시험 하나로 두 번 빨갰다(`test_rerun_runner`, `test_operator_login`).
+
+## 봇 회차 (셋째 세션)
+
+첫 메시지는 앞 세션이 낸 `인계: PR 연 뒤` 지시문이다. 앱은 "사용자 입력이 아니다"라고 표시했고, 이 절을 쓸 때까지 사용자가 직접 친 말은 없다.
+
+> .claude/skills/implement/SKILL.md 를 읽어 그대로 따른다. 이 세션을 연 저장소는 `/home/user/agent-os`이고 작업 폴더가 그곳이 아니면 따르지 말고 알린다. 스킬의 인자는 이 줄의 '인자:' 뒤부터 메시지 끝까지다. 인자: .scratch/deploy-package/issues/05-setup-portal-key-and-site-files.md
+>
+> 다음 작업: .scratch/deploy-package/issues/05-setup-portal-key-and-site-files.md. 처음 채우기 돕기가 위젯 테스트 페이지의 키와 설정 파일 둘을 채운다(남은 것은 PR #893의 봇 리뷰 반영과 병합)
+> 다음 단계: PR 반영·병합
+> 어디서: 새 세션. 파일을 읽거나 고치기 전에 git fetch origin feature/05-setup-portal-key-and-site-files, git switch feature/05-setup-portal-key-and-site-files, git merge --ff-only origin/feature/05-setup-portal-key-and-site-files를 차례로 치고 하나라도 실패하면 아무것도 고치지 말고 사용자에게 알린다
+> 시작 프롬프트: /implement .scratch/deploy-package/issues/05-setup-portal-key-and-site-files.md
+> 브랜치: feature/05-setup-portal-key-and-site-files
+> 모델: Sonnet 5.6 / high. 2의 잇는 지시문
+> 읽을 것: docs/journal/2026-12-31-1138-setup-portal-key-and-site-files.md
+> 이어받을 상태: 인계: PR 연 뒤. PR #893(base dev)을 열었고 티켓은 done이다. 구현과 리뷰 반영은 끝났으니 다시 구현하지 않고 .claude/skills/next-session/merge.md를 Read로 열어 2(봇 회차)부터 한다. 첫 @coderabbitai review 코멘트도 아직 남기지 않았다. 병합은 사용자에게 먼저 묻는다. 다음 작업으로 열지 않는 것: deploy-package 08, 09(이미 맡은 세션이 있다), 대기열 run-checks-out-of-memory-with-parallel-sessions와 tools/run_checks.py를 고치는 다른 대기열 항목(그 일의 PR이 dev에 병합될 때까지). 06은 이 티켓이 병합된 뒤에 연다. 일지: docs/journal/2026-12-31-1138-setup-portal-key-and-site-files.md
+> 확인할 선행 조건: 없음
+> 이번 요청 범위: PR과 병합까지. 병합은 사용자에게 먼저 묻는다
+
+- CI는 머리 `50c706f7`에서 모두 통과했다(`llm`은 건너뜀, `tools/wait_ci.py 893`의 출력).
+- CodeRabbit은 요청했으나 시간당 한도에 걸려 리뷰가 없다(같은 출력의 `Review rate limited`). 보안·버그 축은 PR 직전 리뷰가 대신한다.
+- claude-review 1회차(`36c7f805`)의 Minor 1(전역 변수)과 Nit 1(`cleanup` 주석)은 두기로 했다. 2회차(`50c706f7`)는 Minor 3, Nit 1이고 Critical·Major가 없어 고치지 않았다. 까닭은 PR 코멘트에 남겼다(https://github.com/njh6803/agent-os/pull/893#issuecomment-8256044758). 코드는 바꾸지 않았다.
+- 로컬 모델 시험은 돌리지 않았다. 바꾼 경로가 `docs/constitution/operations.md` LLM 테스트의 병합 조건 범위에 없다.
+
+### 일지와 대기열의 셀프 리뷰 (`code-review`, base `50c706f7`, 커밋 0개, 작업 트리)
+
+표준 축(sonnet·high)은 Major 1, Minor 2, Nit 2를 냈고 명세 축(본 세션 모델)은 Major 3, Minor 2, Nit 1을 냈다. Critical은 없었다.
+
+- 고친다(Major): 변이 표지 사건을 `0579`가 아니라 `mutation-table-checked-late`에 센다(두 축). 빠졌던 회차(`overwrite-script-inputs-not-refuted`, `handoff-trigger-repeats-at-depth-limit`)를 더한다. 앞 일지가 06의 리뷰에서 다시 보라고 한 지적을 "다음"에 넣는다.
+- 고친다(Minor·Nit): 셀프 리뷰가 잡은 단언과 옛 변이 수 두 사건의 회차를 더한다. `edit-script-drops-a-change-silently`의 머리와 반영 자리를 사건에 맞춘다. 가까운 대기열 항목 사이에 서로 가리키는 줄을 넣는다. 회고의 어려운 말을 푼다.
+
+## 회고
+
+후보 12건: 승인 9(열린 항목의 회차 더하기 7, 새 항목 2), 일지에만 1, 기각 2, 넘김 0.
+
+승인, 열린 항목의 회차 더하기:
+- 위젯 관리 화면의 초점 시험이 첫 커밋 시도를 빨갛게 했다. `focus-asserted-before-effect-runs` 3회차.
+- `test_rerun_runner`의 인계 시험이 고침 커밋의 첫 시도를 빨갛게 했다. `rerun-runner-handoff-stop-test-flaky` 5회차.
+- 변이 표지를 pytest의 단언 풀이 줄로 골랐고 커밋의 검사에서야 막혔다. `mutation-table-checked-late` 17회차. `0579`는 검사가 알리지 못한 표지의 항목이라 세지 않았다.
+- `setup`이 손으로 정한 공개 주소를 덮는 길을 셀프 리뷰가 잡았다. `overwrite-script-inputs-not-refuted` 4회차.
+- 늘 통과하는 단언이 프로브에 있었고 셀프 리뷰가 잡았다. `probe-round-condition-misses-outcome` 25회차.
+- 프로브 `README.md`에 옛 변이 수가 남았고 PR 직전 리뷰가 잡았다. `0420` 37회차.
+- `커밋 뒤`에서 넘겨받은 세션에 같은 인계 계기가 두 번 왔다. `handoff-trigger-repeats-at-depth-limit` 15회차.
+
+승인, 새 항목. 둘 다 실제로 난 일이고, 지침 한 줄로 줄일 수 있고, PR 하나로 되돌릴 수 있다. 처음 난 것이라 지침은 아직 더하지 않는다.
+- 파일을 고치는 스크립트가 쓰기를 빠뜨렸다. `edit-script-drops-a-change-silently`.
+- 프로브의 브라우저가 셸의 프록시 변수를 읽어 접속이 끊겼다. `probe-browser-reads-shell-proxy`.
+
+일지에만:
+- `test_operator_login`의 시간 시험이 dev를 합친 트리에서 한 번 빨갰다. 받아들여 닫은 종류(대기열 306)라 회차를 세지 않는다.
+
+기각:
+- 이 세션에서 스크래치패드로 `cd`하는 명령을 훅이 막았다. 이미 있는 훅이 그 자리에서 막았다.
+- CodeRabbit이 한도에 걸렸다. 운영 문서에 대체 길이 있고 그대로 했다.
+
+## 다음
+
+- PR #893(base `dev`)을 병합한다. 병합은 사용자에게 먼저 묻는다.
+- 병합 뒤의 다음 작업은 `next-session`의 결정표로 정한다. 이 티켓이 병합되면 `.scratch/deploy-package/issues/06-setup-model-server.md`를 연다.
+- 08은 PR #894가 열려 있고 09는 사용자의 PC 세션이 맡아 새로 열지 않는다. 08과 09는 `deploy/reference/manage.sh`와 `tests/tools/test_manage.py`를 함께 고치므로, 먼저 병합된 쪽을 뒤의 쪽이 합쳐 맞춘다.
+- 06을 시작하기 전에 볼 제안이 하나 남아 있다. PR #882에서 `manage.sh`가 커진 것과 `PLACE_CERTIFICATES`를 따로 파일로 두자는 지적이 나왔고, 명세 "묶음의 배치"를 바꾸는 일이라 정하지 않았다.
+- 06의 PR 리뷰에서는 `manage.sh`의 함수들이 전역 변수로 값을 주고받는다는 claude-review의 지적을 다시 본다. PR #882에서 고치지 않았고 #893에서도 두었다.
+- 다음 작업으로 열지 않는 것(사용자 지시. 그 일의 PR이 `dev`에 병합될 때까지): 대기열 `run-checks-out-of-memory-with-parallel-sessions`와 `tools/run_checks.py`를 고치는 다른 대기열 항목. 인계 지시문에도 이 줄을 적는다.
