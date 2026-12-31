@@ -17,7 +17,9 @@ import type { Evaluation, EvaluationPage, EvaluationSet } from "../../api/evalua
 import { describeFailure } from "../../api/failure";
 import { formatMinute, localClock } from "../atoms/clock";
 import { EmptyLine } from "../molecules/EmptyLine";
-import { slotUnit, stateLabel } from "./EvaluationStatus";
+import { useGuardedRequest } from "../../hooks/useGuardedRequest";
+import { stateLabel } from "./EvaluationStatus";
+import { finishedSentence, mayRerun, retryWork, slotWords } from "./evaluationText";
 import { FailureAlert } from "../molecules/FailureAlert";
 import type { EvaluationPermissions } from "./permissions";
 import { Tabs, tabId } from "../molecules/Tabs";
@@ -46,12 +48,6 @@ export interface EvaluationHomeActions {
 type DeleteTarget =
   | { readonly kind: "evaluation"; readonly row: Evaluation }
   | { readonly kind: "set"; readonly set: EvaluationSet };
-
-/** 화면 머리 아래에 서는 한 줄의 실패(중지, 이어 돌리기, 다시 돌리기). 다음 중지, 이어 돌리기, 다시 돌리기가 지운다. */
-interface Notice {
-  readonly title: string;
-  readonly cause: unknown;
-}
 
 interface EvaluationHomeProps extends ReadState<readonly EvaluationPage[]> {
   /** 평가 세트의 읽기. 새로 고침과 다시 확인하는 중은 위의 `ReadState` 가 함께 든다(쓰는 쪽이 둘 다 읽는다). */
@@ -96,8 +92,7 @@ export function EvaluationHome({
   ...read
 }: EvaluationHomeProps) {
   const clock = localClock();
-  const [pending, setPending] = useState(false);
-  const [notice, setNotice] = useState<Notice | null>(null);
+  const { pending, notice, run } = useGuardedRequest();
   const [uploading, setUploading] = useState(false);
   const [deleting, setDeleting] = useState<DeleteTarget | null>(() => {
     const row =
@@ -115,28 +110,12 @@ export function EvaluationHome({
   const total = loaded?.pages[0]?.total ?? 0;
   const empty = loaded !== undefined && loaded.sets.length === 0 && total === 0;
 
-  /** 중지, 이어 돌리기, 다시 돌리기를 보낸다. 가는 동안 다른 동작은 받지 않고, 실패하면 목록 위에 알린다. */
-  async function run(title: string, request: () => Promise<void>): Promise<void> {
-    if (pending) {
-      return;
-    }
-    setPending(true);
-    setNotice(null);
-    try {
-      await request();
-    } catch (cause) {
-      setNotice({ title, cause });
-    } finally {
-      setPending(false);
-    }
-  }
-
   /** 그 상태에서 할 수 있는 것만 담는다(명세 "상태와 차례"의 표, "미리 승인"의 권한). */
   function menuOf(
     row: Evaluation,
     { workerRunning }: { readonly workerRunning: boolean },
   ): readonly ActionMenuItem[] {
-    const rerunnable = !row.has_approved_tools || permissions.decideApprovals;
+    const rerunnable = mayRerun(row, permissions);
     const stop: ActionMenuItem = {
       label: "중지",
       run: () => {
@@ -359,16 +338,6 @@ export function EvaluationHome({
   );
 }
 
-/** 다시 돌리기가 할 일의 수("실행 2개, 판정 1개"). 할 것이 없으면 null 이다. */
-function retryWork(row: Evaluation): string | null {
-  const unit = slotUnit(row.rounds);
-  const work = [
-    row.retry_runs > 0 ? `실행 ${String(row.retry_runs)}${unit}` : null,
-    row.retry_verdicts > 0 ? `판정 ${String(row.retry_verdicts)}${unit}` : null,
-  ].filter((part) => part !== null);
-  return work.length === 0 ? null : work.join(", ");
-}
-
 /**
  * 평가 세트가 하나도 없을 때 무엇부터 해야 하는지(그림 empty). 그림의 "평가 세트 생성" 단추를 맡은 티켓은 아직 없다.
  */
@@ -420,10 +389,8 @@ function DeleteTargetDialog({
     );
   }
   const { row } = target;
-  const unit = slotUnit(row.rounds);
-  // "개"는 받침이 없고 "번"은 있어 뒤의 조사가 다르다.
-  const subject = unit === "번" ? "이" : "가";
-  const state = `${stateLabel(row.state)}, ${String(row.slot_count)}${unit} 가운데 ${String(row.finished_count)}${unit}${subject} 끝났다`;
+  const { unit } = slotWords(row.rounds);
+  const state = `${stateLabel(row.state)}, ${finishedSentence(row)}`;
   return (
     <ConfirmDeleteDialog
       title="평가를 삭제한다"

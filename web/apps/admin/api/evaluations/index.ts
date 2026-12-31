@@ -22,6 +22,8 @@ export {
 export type Evaluation = components["schemas"]["EvaluationSummaryRow"];
 export type EvaluationPage = components["schemas"]["EvaluationList"];
 export type EvaluationSet = components["schemas"]["EvaluationSetRow"];
+/** 평가 하나의 결과 화면이 읽는 값. 평가의 줄(`Evaluation`)에 조건, 요약 숫자, 알림이 더해진다. */
+export type EvaluationDetail = components["schemas"]["Evaluation"];
 export type EvaluationAgent = components["schemas"]["EvaluationAgent"];
 export type EvaluationStart = components["schemas"]["EvaluationStart"];
 export type ApprovedTool = components["schemas"]["EvaluationApprovedTool"];
@@ -33,6 +35,19 @@ export type ApprovedTool = components["schemas"]["EvaluationApprovedTool"];
 export async function listEvaluations(after: string | null): Promise<EvaluationPage> {
   const { data, error, response } = await operatorClient()
     .GET("/evaluations", { params: { query: { after } } })
+    .catch((cause: unknown) => {
+      throw unreachable(cause);
+    });
+  if (data === undefined) {
+    throw failureOf(response.status, error);
+  }
+  return data;
+}
+
+/** 평가 하나(`GET /evaluations/{id}`). 없는 평가면 404 이고, 식별자의 꼴이 틀리면 422 다. */
+export async function readEvaluation(id: string): Promise<EvaluationDetail> {
+  const { data, error, response } = await operatorClient()
+    .GET("/evaluations/{evaluation_id}", { params: { path: { evaluation_id: id } } })
     .catch((cause: unknown) => {
       throw unreachable(cause);
     });

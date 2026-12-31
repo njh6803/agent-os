@@ -1,0 +1,168 @@
+# 평가 결과 화면(answer-eval 티켓 20)의 페이지 시험이 재는 것을 변이로 본다. 첫 화면에 링크를 단 시험은 구현 뒤에 썼고,
+# 상태·권한의 가드는 구현 전에 빨강을 그 까닭으로 본 적이 없어 더했다.
+# 사용: `uv run python tools/mutate.py .scratch/answer-eval/probes/evaluation_result_mutations.toml`
+
+[runner.vitest]
+command = ["pnpm", "exec", "vitest", "run"]
+cwd = "web"
+judge = "vitest"
+
+[[mutation]]
+name = "다시 읽다 실패해도 머리에 옛 값을 둔다"
+runner = "vitest"
+tests = ["apps/admin/components/pages/EvaluationResultPage.test.tsx"]
+expect = "red"
+expect_output = ['expected <h1']
+
+[[mutation.edit]]
+file = "web/apps/admin/components/organisms/EvaluationResult.tsx"
+old = 'const shown = read.error === undefined ? read.data : undefined;'
+new = 'const shown = read.data;'
+
+[[mutation]]
+name = "중지하는 평가에 늘 중지를 둔다"
+runner = "vitest"
+tests = ["apps/admin/components/pages/EvaluationResultPage.test.tsx"]
+expect = "red"
+expect_output = ["expected [ '중지' ] to deeply equal []"]
+
+[[mutation.edit]]
+file = "web/apps/admin/components/organisms/EvaluationResult.tsx"
+old = 'return detail.worker_running ? undefined : stop;'
+new = 'return stop;'
+
+[[mutation]]
+name = "다시 돌리기가 승인 결정 권한을 보지 않는다"
+runner = "vitest"
+tests = ["apps/admin/components/pages/EvaluationResultPage.test.tsx"]
+expect = "red"
+expect_output = ["expected [ '실패한 항목 다시 돌리기' ] to deeply equal []"]
+
+[[mutation.edit]]
+file = "web/apps/admin/components/organisms/EvaluationResult.tsx"
+old = 'return work === null || !mayRerun(detail, permissions) ? undefined : ('
+new = 'return work === null ? undefined : ('
+
+[[mutation]]
+name = "이어 돌리기가 승인 결정 권한을 보지 않는다"
+runner = "vitest"
+tests = ["apps/admin/components/pages/EvaluationResultPage.test.tsx"]
+expect = "red"
+expect_output = ["expected [ '이어 돌리기' ] to deeply equal []"]
+
+[[mutation.edit]]
+file = "web/apps/admin/components/organisms/EvaluationResult.tsx"
+old = 'shown !== undefined && permissions.manage && mayRerun(shown, permissions)'
+new = 'shown !== undefined && permissions.manage'
+
+[[mutation]]
+name = "평가 관리 권한을 보지 않고 단추를 둔다"
+runner = "vitest"
+tests = ["apps/admin/components/pages/EvaluationResultPage.test.tsx"]
+expect = "red"
+expect_output = ["expected [ '중지' ] to deeply equal []"]
+
+[[mutation.edit]]
+file = "web/apps/admin/components/organisms/EvaluationResult.tsx"
+old = 'if (!permissions.manage) {'
+new = 'if (false) {'
+
+[[mutation]]
+name = "아직 돌지 않은 자리가 있는지 보지 않는다"
+runner = "vitest"
+tests = ["apps/admin/components/pages/EvaluationResultPage.test.tsx"]
+expect = "red"
+expect_output = ['expected undefined to be']
+
+[[mutation.edit]]
+file = "web/apps/admin/components/organisms/evaluationRows.ts"
+old = 'return numbers.types === null;'
+new = 'return false;'
+
+[[mutation]]
+name = "검사가 없는 세트에도 도구 호출 검사 줄을 둔다"
+runner = "vitest"
+tests = ["apps/admin/components/pages/EvaluationResultPage.test.tsx"]
+expect = "red"
+expect_output = ["expected { value: '없음'"]
+
+[[mutation.edit]]
+file = "web/apps/admin/components/organisms/evaluationRows.ts"
+old = 'if (tool !== null && tool.denominator > 0) {'
+new = 'if (tool !== null) {'
+
+[[mutation]]
+name = "판정 모델이 없어도 판정 토큰을 적는다"
+runner = "vitest"
+tests = ["apps/admin/components/pages/EvaluationResultPage.test.tsx"]
+expect = "red"
+expect_output = ['Received: "입력 2,498,200']
+
+[[mutation.edit]]
+file = "web/apps/admin/components/organisms/evaluationRows.ts"
+old = 'detail.judge_model !== null && judge > 0'
+new = 'judge > 0'
+
+[[mutation]]
+name = "번의 끝 조사를 개의 것으로 둔다"
+runner = "vitest"
+tests = ["apps/admin/components/pages/EvaluationResultPage.test.tsx"]
+expect = "red"
+expect_output = ['150번다.']
+
+[[mutation.edit]]
+file = "web/apps/admin/components/organisms/evaluationText.ts"
+old = 'topic: "번은", is: "번이다" }'
+new = 'topic: "번은", is: "번다" as "번이다" }'
+
+[[mutation]]
+name = "평가 줄의 링크가 결과 화면이 아닌 곳으로 간다"
+runner = "vitest"
+tests = ["apps/admin/components/pages/EvalsPage.test.tsx"]
+expect = "red"
+expect_output = ['Received: "/evals"']
+
+[[mutation.edit]]
+file = "web/apps/admin/components/organisms/EvaluationList.tsx"
+old = """              <th scope="row" className={`${CELL} text-left font-regular`}>
+                <TextLink href={`/evals/${row.id}`} font="mono">"""
+new = """              <th scope="row" className={`${CELL} text-left font-regular`}>
+                <TextLink href="/evals" font="mono">"""
+
+[[mutation]]
+name = "중지 단추가 없는 계정에도 중지를 누르라고 한다"
+runner = "vitest"
+tests = ["apps/admin/components/pages/EvaluationResultPage.test.tsx"]
+expect = "red"
+expect_output = ["Unable to find an element with the text: 중지하는 중이다. worker가 떠 있지 않다."]
+
+[[mutation.edit]]
+file = "web/apps/admin/components/organisms/EvaluationResult.tsx"
+old = 'return canStop'
+new = 'return true'
+
+[[mutation]]
+name = "걸린 시간을 보고서와 다르게 반올림한다"
+runner = "vitest"
+tests = ["apps/admin/components/pages/EvaluationResultPage.test.tsx"]
+expect = "red"
+expect_output = ["Unable to find an element with the text: /52분 18초 걸렸다/"]
+
+[[mutation.edit]]
+file = "web/apps/admin/components/organisms/evaluationText.ts"
+old = 'const total = roundHalfToEven(milliseconds / 1000);'
+new = 'const total = Math.round(milliseconds / 1000);'
+
+[[mutation]]
+name = "덜 돈 평가에도 도구 실패를 뺀다고 말한다"
+runner = "vitest"
+tests = ["apps/admin/components/pages/EvaluationResultPage.test.tsx"]
+expect = "red"
+expect_output = ['Received: "지금까지 끝난 24개']
+
+[[mutation.edit]]
+file = "web/apps/admin/components/organisms/evaluationRows.ts"
+old = '''      unfinished(numbers)
+        ? `검색 도구가 실패한 실행이'''
+new = '''      false
+        ? `검색 도구가 실패한 실행이'''
