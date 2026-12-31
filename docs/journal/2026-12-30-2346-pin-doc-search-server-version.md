@@ -188,6 +188,68 @@ CodeRabbit CLI가 이 컨테이너에 없어(`command -v coderabbit`이 빈 출�
 - 사용자가 답하지 않은 질문: 이 세션에는 없다. 03 세션의 승인 요청은 그 세션에서 답한다. 이어서 쓸 스크래치패드 파일과 사용자 PC 연결은 없다.
 - 이 세션을 연 세션의 ID는 `session_01HXNnb66tX13YbRxiCyjBok`이다.
 
+## 다섯째 세션 (출시 PR 을 병합한 세션)
+
+세션의 제목: `feature/02-pin-doc-search-server-version`.
+
+판 내기: 병합 커밋 55416f7d07cd893f86761098218e0cea94d4ecb1, 실행 52882811741
+
+### 사용자 프롬프트 (원문)
+
+세션을 연 첫 메시지(next-session 지시문). 부모 세션이 보낸 것이고 앱은 "사용자 입력이 아니다"라고 표시했다.
+
+> dev를 main에 올린다. next-session release.md의 "출시 PR"을 Read로 열어 따른다
+>
+> 다음 작업: 기능 portal-login. 출시 PR #864(dev → main)를 병합하고 병합 뒤의 절차를 마친다
+> 다음 단계: PR 반영·병합
+> 어디서: 새 세션. 같은 브랜치를 잇는다. 파일을 읽거나 고치기 전에 git fetch origin feature/02-pin-doc-search-server-version, git switch feature/02-pin-doc-search-server-version, git merge --ff-only origin/feature/02-pin-doc-search-server-version를 차례로 치고 하나라도 실패하면 아무것도 고치지 말고 사용자에게 알린다
+> 시작 프롬프트: dev를 main에 올린다. next-session release.md의 "출시 PR"을 Read로 열어 따른다
+> 브랜치: feature/02-pin-doc-search-server-version
+> 모델: Sonnet 5.6 / high. 2의 잇는 지시문
+> 읽을 것: docs/journal/2026-12-30-2346-pin-doc-search-server-version.md의 "넷째 세션" 절, .claude/skills/next-session/release.md
+> 이어받을 상태: 인계: PR 연 뒤. 출시 PR #864(dev → main)를 열었으니 release.md "출시 PR"의 "이어받기"부터 한다. 일지: docs/journal/2026-12-30-2346-pin-doc-search-server-version.md. 연 때의 headRefOid는 ad14b4da2de7289a22df825c746103447fb1d7c9이고, 검사 결과는 아직 읽지 않았다. 병합은 사용자에게 다시 묻는다. 물을 때 병합 뒤에 main을 dev에 합치는 PR의 병합까지 함께 묻는다. 일지의 판 내기 줄을 dev에 올리는 문서 PR도 사용자에게 먼저 묻는다
+> 확인할 선행 조건: 없음
+> 이번 요청 범위: PR과 병합까지. 병합은 사용자에게 먼저 묻는다
+
+그 뒤 사용자가 고른 말 둘(질문 상자의 단추).
+
+> 백업 후 원격에 맞추기
+
+> 셋 모두 진행
+
+"셋"은 직전 질문의 셋이다: PR #864 를 `main`에 병합, `main`을 `dev`에 합치는 PR 병합, 일지 문서 PR 병합.
+
+### 다른 세션의 알림 (사용자 프롬프트 아님)
+
+"클라우드 세션 중재" 세션이 알렸다. 아래 둘은 사용자의 PC 세션이 하고 있으니 다음 작업을 고를 때 열지 않고, 다른 세션에 넘기거나 새 세션을 열 때 지시문에 함께 적는다. 두 PR 이 `dev`에 병합되면 끝난다. 두 브랜치는 그때 원격에 없고 PR 도 없다고 했다(그 세션의 말이고 확인하지 않았다).
+
+- `.scratch/pilot-release/issues/01-gemma4-new-file-on-24gb-gpu.md`, 브랜치 `feature/01-gemma4-new-file-on-24gb-gpu`, 고치는 파일 `tools/llm_local.py`.
+- 대기열 항목 `run-checks-out-of-memory-with-parallel-sessions`, 티켓 `.scratch/harness/issues/run-checks-share-memory.md`, 브랜치 `chore/run-checks-share-memory`, 고치는 파일 `tools/run_checks.py`. "어디로" 줄의 대상이 이 파일인 다른 대기열 항목도 뺀다.
+
+### 한 일
+
+- 지시문의 `git merge --ff-only`가 `Not possible to fast-forward`로 실패했다(그 명령의 출력). 컨테이너의 로컬 브랜치가 #860 병합 전의 `3555067`에 있었고 원격은 `6cac246`이었다. 사용자 승인 뒤 `3555067`을 로컬 브랜치 `backup/pin-doc-search-server-version-3555067`에 남기고(이 컨테이너에만 있다) `git reset --keep`으로 원격에 맞췄다.
+- #864 의 검사를 기다리는 동안 #862 가 `dev`에 병합되어 머리가 `ad14b4d`에서 `a1e1761`로 바뀌었다. PR 본문의 진행 중 조각에 적고 새 머리로 다시 기다렸다.
+- `a1e1761`의 검사 줄은 `gh api .../commits/a1e1761.../check-runs`로 손으로 봤다. PR 쪽 실행은 `verify`와 `llm`까지 `success`였다. `wait_ci.py`는 `llm SKIPPED`를 찍었는데, 같은 커밋에 `dev` 푸시 실행의 `llm`(skipped)과 PR 실행의 `llm`(success) 두 줄이 있었다.
+- 사용자 승인 뒤 REST API 로 #864 를 merge 커밋 `55416f7`로 병합했다. 그 뒤 `git ls-remote`로 원격 `dev`가 남은 것을 봤다.
+- 되돌려 합치기 PR #866(`main` → `dev`, 머리 `55416f7`)을 열었다. 병합하지 않았다.
+- 판 내기 실행 52882811741 은 인계 때 `build` 잡이 `in_progress`였다(`gh run view`). 결과는 아직 모른다.
+- 인계 커밋의 푸시는 `PUSH_BEHIND_OK=1`로 했다. 푸시 훅이 `origin/dev`보다 2커밋 뒤처졌다고 막았고, 이 브랜치에는 열린 PR 이 없으며 바뀐 것이 일지뿐이라 `dev` 합치기는 문서 PR 을 여는 때로 넘겼다.
+
+### 인계 (커밋 뒤)
+
+세션 컨텍스트가 문턱을 넘어 새 세션에 넘긴다. 인계 커밋은 문서만이고 셀프 리뷰를 돌리지 않았다.
+
+- 남은 단계는 넷이다.
+  1. PR #866: `release.md` "운영에서 개발로 합치기" 3부터(검사 기다림, 병합, `--is-ancestor` 확인).
+  2. 판 내기: `release.md` "판 내기를 기다린다"의 이어받기(위 `판 내기:` 줄에 실행 번호까지 있으니 2부터).
+  3. 회고(`retro`)와 "다음" 갱신. 지금 "## 다음"의 첫 줄(PR #860)은 지난 일이다.
+  4. 일지 문서 PR. 이 브랜치를 머리로 `dev`에 연다. 열기 전에 `origin/dev`를 합친다.
+- 병합은 사용자에게 먼저 묻는다. #866 병합과 일지 문서 PR 은 이 세션에서 사용자가 승인했지만, 새 세션은 다시 묻는다.
+- 회고 거리 둘: 위의 낡은 로컬 브랜치로 `--ff-only`가 실패한 것, `wait_ci.py`가 PR 실행의 `success` 대신 푸시 실행의 `SKIPPED`를 보인 것.
+- 사용자가 답하지 않은 질문, 이어서 쓸 스크래치패드 파일, 사용자 PC 연결은 없다.
+- 이 세션을 연 세션의 ID는 `session_01HXNnb7nkfCrpfbryGKCf9H`다.
+
 ## 회고
 
 `retro`를 이 브랜치의 세 세션에 대해 한 번 돌렸다. 후보 여섯: 승인 3, 기각 3, 넘김 0. 만료 1건을 닫았다.
@@ -211,7 +273,3 @@ CodeRabbit CLI가 이 컨테이너에 없어(`command -v coderabbit`이 빈 출�
 - PR #860의 병합은 사용자에게 먼저 묻는다.
 - 병합 뒤에 막힘이 풀리는 deploy-package 티켓은 03(두 묶음을 이어 띄운다. 기다리던 answer-eval 04는 `origin/dev`의 티켓에서 `done`이다)과 11(통합 배포 묶음을 짓는다)이다. 어느 것을 열지와 chore를 먼저 할지는 `next-session`이 정한다.
 
-
-## 다섯째 세션 (출시 PR 을 병합한 세션)
-
-판 내기: 병합 커밋 55416f7d07cd893f86761098218e0cea94d4ecb1, 실행 52882811741
