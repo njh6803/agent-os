@@ -438,7 +438,7 @@ PR을 연 뒤에 인계 계기가 다시 왔다. 넘겨받은 경계(`커밋 뒤
 | 일지의 줄인 인용, 큰 명령 출력, 하위 폴더 이동과 맨 `python3` | 기각 | 이미 있는 검사와 훅이 그 자리에서 알리거나 막았다 |
 | 대기열 항목을 더한 커밋을 PR 본문을 고치기 전에 푸시했다 | 승인 | 지침(`merge.md` 병합 전 1)의 위반이다. `pr-body-widened-after-push` 3회차 |
 | 스크래치패드 스크립트의 이름이 표준 모듈을 가려 서브에이전트가 그것을 실행했다 | 승인 | 손상은 없었다. 새 항목 `scratch-script-name-shadows-stdlib` 1회차 |
-| dev를 합친 커밋의 web-verify가 시험 브라우저의 연결이 끊겨 빨갰다(시험 5809개 통과, 단언 실패 없음) | 승인 | 열린 `storybook-browser-connection-drops-precommit` 3회차. 코드를 고치지 않고 다시 커밋했다 |
+| dev를 합친 커밋의 web-verify가 시험 브라우저의 연결이 끊겨 빨갰다(시험 5809개 통과, 단언 실패 없음) | 승인 | 열린 `storybook-browser-connection-drops-precommit` 4회차(다른 세션이 3회차를 먼저 적었다). 코드를 고치지 않고 다시 커밋했다 |
 
 만료할 항목은 없었다(`tools/queue_open_rows.py`, `--ref origin/dev`를 붙여서도 같았다). 새 훅이나 검사를 더하지 않아 `hook_report.py`는 돌리지 않았다.
 
@@ -446,4 +446,4 @@ PR을 연 뒤에 인계 계기가 다시 왔다. 넘겨받은 경계(`커밋 뒤
 
 1. 이 기능의 티켓을 나눈다(`/to-tickets .scratch/answer-streaming/spec.md`). 명세 검토(`spec-reviewer` 서브에이전트)부터 한다.
 2. 마크다운 부품의 결함 넷을 고치는 작업이 dev에 합쳐진 뒤에 이 기능의 부품 티켓을 시작한다(명세의 "티켓을 쪼갤 때"). 2026-12-31에 세션 `feature/05-tildes-bare-links-and-masked-names`가 하고 있었고 dev에는 아직 없었다.
-3. 사용자의 PC 세션이 하는 둘(티켓 `pilot-release` 01, `tools/run_checks.py`를 고치는 대기열 항목)은 그 PR이 dev에 병합되기 전에는 열지 않는다.
+3. 사용자의 PC 세션이 하는 `tools/run_checks.py`를 고치는 대기열 항목은 그 PR이 dev에 병합되기 전에는 열지 않는다. 함께 적혀 있던 티켓 `pilot-release` 01은 #884로 dev에 병합됐다(`git log origin/dev`로 봤다).

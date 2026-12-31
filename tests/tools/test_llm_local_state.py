@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import threading
@@ -302,7 +303,7 @@ def test_구성의_기본값과_서버_옵션은_스크립트의_상수와_어�
     carried = {
         flag
         for model in llm_local.MODELS
-        for flag in re.findall(r"--[a-z-]+", " ".join(model.server_args))
+        for flag in re.findall(r"--[a-z-]+", " ".join((*model.server_args, *model.solo_args)))
     }
     for candidate in llm_local.candidates():
         for option in llm_local.server_options(candidate):
@@ -323,10 +324,47 @@ def test_모델마다_덧붙인_서버_옵션은_변수로_넘어가고_파서_�
     args_at = text.index('join(" ", m.server_args)')
     gpu_at = text.index('"--gpu-memory-utilization')
     assert parser_at < args_at < gpu_at
-    env = llm_local.terraform_env(Path("state"), "key")
-    models = json.loads(env["TF_VAR_models"])
+    models = json.loads(llm_local.terraform_env(Path("state"), "key")["TF_VAR_models"])
     for model in llm_local.MODELS:
-        assert models[str(model.number)]["server_args"] == list(model.server_args)
+        given = models[str(model.number)]
+        assert given["server_args"] == llm_local.shell_words(model.server_args)
+        assert given["solo_args"] == llm_local.shell_words(model.solo_args)
+    # GPU를 혼자 쓰는 서버의 옵션은 shared가 아닐 때만 든다. shared는 그 구성의 값만 쓴다
+    assert re.search(
+        r'local\.shared \? "--gpu-memory-utilization [^"]*" : join\(" ", m\.solo_args\)', text
+    ), "main.tf 가 혼자 쓰는 서버의 옵션을 싣지 않는다"
+    assert "solo_args   = list(string)" in text
+
+
+def _bash() -> str:
+    """이 PC에서는 Git의 bash를, 리눅스에서는 PATH의 bash를 쓴다(PATH의 첫 bash는 WSL일 수 있다)."""
+    for candidate in (r"C:\Program Files\Git\bin\bash.exe", shutil.which("bash")):
+        if candidate and Path(candidate).exists():
+            return candidate
+    raise AssertionError("bash를 찾지 못했다")
+
+
+def test_서버_옵션의_낱말은_셸이_다시_갈라도_준_것과_같다() -> None:
+    # main.tf는 옵션을 빈칸으로 이어 `bash -c`에 넘긴다. JSON 값은 따옴표로 감싸지 않으면 빈칸에서
+    # 갈라지고 큰따옴표가 사라진다. 넘기는 글을 그대로 이어 실제 bash로 다시 가른다.
+    models = json.loads(llm_local.terraform_env(Path("state"), "key")["TF_VAR_models"])
+    for model in llm_local.MODELS:
+        given = models[str(model.number)]
+        line = " ".join([*given["server_args"], *given["solo_args"]])
+        done = subprocess.run(
+            [_bash(), "-c", f"printf '%s\\n' {line}"],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            timeout=60,
+        )
+        assert done.returncode == 0, done.stderr
+        assert done.stdout.splitlines() == [*model.server_args, *model.solo_args]
+    words = list(llm_local.MODELS[0].server_args)
+    limits = words[words.index("--limit-mm-per-prompt") + 1]
+    template = words[words.index("--default-chat-template-kwargs") + 1]
+    assert json.loads(limits) == {"image": 0, "audio": 0}
+    assert json.loads(template) == {"enable_thinking": True}
 
 
 def test_둘째_구성만_KV_캐시를_고정하고_서버_뒤에_health_대기_줄을_둔다() -> None:
