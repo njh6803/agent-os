@@ -1,6 +1,6 @@
 // 평가 세트 탭의 줄(answer-eval 명세 "평가 세트와 판", 그림 home-a-sets). 이름, 최신 판, 항목 수, 판정 기준의 수, 마지막으로
-// 저장한 때와 계정이다. 줄의 메뉴는 "삭제" 하나다. 이름은 세트 하나의 화면(`/evals/sets/<세트>`)으로 가는 링크다. 그림의
-// "평가 세트 생성" 단추를 맡은 티켓은 아직 없다. 넓은 갈래는 표, 좁은 갈래는 가로줄 목록이다(평가 탭과 같다).
+// 저장한 때와 계정이다. 줄의 메뉴는 "삭제" 하나다. 이름은 세트 하나의 화면(`/evals/sets/<세트>`)으로 가는 링크다. 넓은
+// 갈래는 표, 좁은 갈래는 가로줄 목록이다(평가 탭과 같다).
 import type { EvaluationSet } from "../../api/evaluations";
 import { formatMinute } from "../atoms/clock";
 import { TextLink } from "../atoms/TextLink";

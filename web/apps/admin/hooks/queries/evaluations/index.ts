@@ -46,6 +46,7 @@ export {
 } from "./comparisons";
 export {
   type SetFileActions,
+  useCreateEvaluationSet,
   useEvaluationSet,
   useSaveEvaluationSet,
   useSetFileActions,

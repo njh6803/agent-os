@@ -118,6 +118,41 @@ export const Detail: Story = {
   },
 };
 
+/** 이름만으로 만든 빈 평가 세트(answer-eval 티켓 27). 항목이 없다는 글과 "항목 추가"가 선다. */
+export const NoItems: Story = {
+  args: {
+    data: {
+      ...LATEST,
+      name: "새 세트",
+      version: 1,
+      latest_version: 1,
+      item_count: 0,
+      criterion_count: 0,
+      evaluation_count: 0,
+      has_reading: false,
+      settings: {
+        reading: { tool: "", document: "", text: "", title: "", updated_at: "", source_line: "" },
+        judging_instructions: "",
+      },
+      versions: [
+        {
+          version: 1,
+          saved_at: "2026-12-20T01:12:00Z",
+          saved_by: "kim.dev",
+          item_count: 0,
+          criterion_count: 0,
+        },
+      ],
+      items: [],
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText("항목이 없다")).toBeVisible();
+    await expect(canvas.getByRole("button", { name: "항목 추가" })).toBeVisible();
+  },
+};
+
 /** 옛 판(그림 set-old). 읽기만 하는 화면이라고 알리고 최신 판으로 가는 길을 둔다. */
 export const OldVersion: Story = {
   args: { data: { ...LATEST, version: 2 }, version: 2 },

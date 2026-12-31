@@ -13,6 +13,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useState } from "react";
 import type { EvaluationStart } from "../../api/evaluations";
 import {
+  useCreateEvaluationSet,
   useEvaluationActions,
   useEvaluationAgent,
   useEvaluationList,
@@ -65,6 +66,7 @@ function ConnectedEvaluations() {
   const [starting, setStarting] = useState(false);
   const [reading, setReading] = useState(0);
   const upload = useSetFileActions(reload);
+  const createSet = useCreateEvaluationSet(reload);
   if (me.data === undefined) {
     return null;
   }
@@ -87,6 +89,10 @@ function ConnectedEvaluations() {
         permissions={permissions}
         actions={actions}
         upload={upload}
+        createSet={createSet}
+        onOpenSet={(id) => {
+          router.push(`/evals/sets/${id}`);
+        }}
         onMore={() => {
           void list.setSize((size) => size + 1);
         }}
