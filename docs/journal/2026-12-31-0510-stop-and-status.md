@@ -63,3 +63,34 @@ CodeRabbit CLI는 이 컨테이너에 없었다(`command -v coderabbit cr`이 �
   - 프로브의 마지막 회차가 모든 Compose 컨테이너를 멈춘다(보안 리뷰와 같은 지적). `containers()`의 두 프로젝트만 멈추게 고쳤다.
   - 프로브의 리랭커 회차 판정식이 `up`의 종료 코드와 건강함을 보지 않는다. 판정식에 넣고 다시 돌린다.
   - 셋을 고친 판으로 `stop_status_real`을 다시 돌려 19회차 모두 측정이었다(리랭커 회차는 `up` 종료 0과 "건강합니다"까지 본다). 변이 표는 18개가 모두 기대대로였다(프로브와 `tools/mutate.py`의 출력). `--remove-orphans` 없이는 override에서 지운 서비스의 컨테이너가 남고 주면 지워지는 것은 Compose 2.20.2와 5.8.1에서 작은 프로젝트로 손으로 봤다.
+
+## PR과 봇 회차
+
+- PR #883(base `dev`)을 열었다. 열기 전에 `origin/dev`를 두 번 합쳤다(#873, #876, #877, 그다음 #879. 충돌 없음).
+- CI는 모두 통과했고 claude-review는 "지적 없음"이었다. CodeRabbit은 첫 요청이 시간당 한도에 걸려 리뷰가 없었다(`tools/wait_ci.py`의 출력과 PR 코멘트).
+- 세션 깊이가 8/8이라(`get_session`의 `lineage`) 인계 계기가 올 때마다 넘기지 않고 이었다.
+- 열린 PR #880이 `deploy/reference/manage.sh`, `tests/tools/test_manage.py`, 명세, `probes/README.md`, 루트 `README.md`를 함께 고친다(`tools/sibling_overlap.py`의 출력).
+
+## 회고
+
+후보 8건: 승인 5, 기각 3, 넘김 0.
+
+- **주석이 재지 않은 것을 사실로 적어 셀프 리뷰가 잡았다**(`print_sorted`의 "네트워크의 컨테이너는 칠 때마다 차례가 다르다", `print_version`의 "다른 값이 화면에 나가지 않는다"). 승인(회차로 세는 것). `spec-claim-written-as-tried-when-only-read`, 17회차.
+- **깊이가 없는 세션에 인계 계기가 단계 경계마다 왔다.** 승인(회차). `handoff-trigger-repeats-at-depth-limit`, 9회차.
+- **새 프로브의 회차 판정식이 재려던 결과를 보지 않았다.** 승인(회차, `.claude/rules/probes.md` 첫 항목을 어겨 리뷰가 잡았다). 새 항목 `probe-round-condition-misses-outcome`, 24회차. 판정식의 뜻은 검사로 가를 수 없어 대상을 정하지 않았다.
+- **새 프로브가 남의 컨테이너까지 멈췄다.** 승인(회차). 새 항목 `probe-stops-containers-it-did-not-start`, 3회차. 이 세션의 실행에서 다른 컨테이너가 멈춘 것은 보지 않았다(그 회차가 돌 때 두 묶음 밖의 컨테이너가 떠 있었는지 확인하지 않았다).
+- **켜기가 `.env`를 읽지 못한 Compose의 오류 글을 그대로 낸다.** 승인(고침, 사건 1). 앞 티켓의 코드라 이 PR에서 고치지 않았고 `manage-up-prints-compose-env-errors`에 뒀다.
+- `in-progress`를 첫 편집으로 바꾸지 않았다: 기각(지침이 이미 있고, 첫 편집의 차례를 가르는 검사는 거짓 양성 없이 만들 길이 보이지 않았다. 첫 커밋에는 실렸다).
+- 커밋의 `web-verify`가 부하에서 시간 초과로 빨개졌다: 기각(대기열 0306이 받아들이고 닫은 종류의 새 사례라 일지에만 둔다. 이 브랜치는 `web/`을 고치지 않았다).
+- 긴 heredoc, 작업 폴더를 옮기는 `cd`, 맨 `python3`, 파이프의 `$?`, dev에 뒤처진 푸시: 기각(이미 있는 훅이 그 자리에서 막거나 알렸다).
+
+일지에만 남기는 것: `up_real` 프로브는 이미지의 빌드 맥락이 바뀌면 아무도 모른 채 낡는다(이번에 고쳤다). `set_session_title`은 클라우드에서 `self`를 거부했고 제목은 이미 브랜치 이름이었다.
+
+만료할 대기열 항목은 없었다(`tools/queue_open_rows.py`).
+
+## 다음
+
+- PR #883의 남은 봇 회차를 확인하고, 병합은 사용자에게 먼저 묻는다.
+- 병합 뒤의 다음 작업은 `next-session`의 결정표로 정한다. 같은 기능의 04와 10은 다른 세션이 돌고 있다. 이 세션은 깊이가 8/8이라 새 세션을 열 수 없어, 지시문을 사용자에게 보인다.
+- 뒤 티켓에 넘긴 것: 티켓 07의 "메모"(08이 상태 보기에 검색 토큰을 더할 때의 자리, 09가 상태 보기의 글을 담을 때의 전제).
+- 다음 작업으로 열지 않는 것(사용자 지시. 두 PR이 dev에 병합될 때까지): `.scratch/pilot-release/issues/01-gemma4-new-file-on-24gb-gpu.md`, 대기열 `run-checks-out-of-memory-with-parallel-sessions`와 `tools/run_checks.py`를 고치는 다른 대기열 항목.
