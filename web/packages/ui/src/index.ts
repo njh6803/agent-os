@@ -23,7 +23,16 @@ export {
   type StatusBadgeStatus,
 } from "./components/atoms/StatusBadge";
 export { Alert, type AlertProps, type AlertTone } from "./components/molecules/Alert";
-export { Markdown, MarkdownText, type MarkdownProps } from "./components/molecules/Markdown";
+export {
+  Markdown,
+  MarkdownText,
+  type MarkdownProps,
+  type MarkdownStage,
+} from "./components/molecules/Markdown";
+export {
+  RevealingMarkdown,
+  type RevealingMarkdownProps,
+} from "./components/molecules/RevealingMarkdown";
 export { Switch, type SwitchProps } from "./components/molecules/Switch";
 export {
   TextField,
