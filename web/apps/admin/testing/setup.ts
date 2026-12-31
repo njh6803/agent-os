@@ -9,9 +9,16 @@ import { cleanup } from "@testing-library/react";
 import { afterAll, afterEach, beforeAll, expect, vi } from "vitest";
 import { goTo } from "../api/session";
 import { network, unhandled } from "./network";
+import { router } from "./router";
 
 // 화면 이동은 jsdom 이 지원하지 않는다(`location.assign`). 테스트는 어디로 보냈는지만 본다(`testing/session.ts` 의 `visited`).
 vi.mock("../api/session/navigation", () => ({ goTo: vi.fn() }));
+
+// 앱 라우터도 jsdom 에 없다. `useRouter` 만 가짜로 바꾸고 나머지는 진짜다. 옮긴 곳은 `testing/router.ts` 의 `router` 로 본다.
+vi.mock("next/navigation", async (importOriginal) => {
+  const { router } = await import("./router");
+  return { ...(await importOriginal<typeof import("next/navigation")>()), useRouter: () => router };
+});
 
 beforeAll(() => {
   network.events.on("request:unhandled", ({ request }) => {
@@ -24,6 +31,7 @@ afterEach(() => {
   cleanup();
   network.resetHandlers();
   vi.mocked(goTo).mockClear();
+  router.push.mockClear();
   history.replaceState(null, "", "/");
   sessionStorage.clear();
   localStorage.clear();

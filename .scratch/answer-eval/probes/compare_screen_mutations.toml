@@ -1,0 +1,200 @@
+# 견주기 화면과 내려받기 창(answer-eval 티켓 23)의 페이지 시험이 재는 것을 변이로 본다. 견주기 화면의 시험은 구현 전에 썼지만
+# 빨강을 직접 보지 않았다.
+# 사용: `uv run python tools/mutate.py .scratch/answer-eval/probes/compare_screen_mutations.toml`
+
+[runner.vitest]
+command = ["pnpm", "exec", "vitest", "run"]
+cwd = "web"
+judge = "vitest"
+
+[[mutation]]
+name = "차이의 높고 낮음을 뒤집는다"
+runner = "vitest"
+tests = ["apps/admin/components/pages/EvaluationComparisonPage.test.tsx"]
+expect = "red"
+expect_output = ["14%p 높다"]
+
+[[mutation.edit]]
+file = "web/apps/admin/components/organisms/comparisonText.ts"
+old = 'const word = cross > 0 ? "높다" : "낮다";'
+new = 'const word = cross > 0 ? "낮다" : "높다";'
+
+[[mutation]]
+name = "0.5초 이하의 차이를 0초로 적는다"
+runner = "vitest"
+tests = ["apps/admin/components/pages/EvaluationComparisonPage.test.tsx"]
+expect = "red"
+expect_output = ["0초 길다"]
+
+[[mutation.edit]]
+file = "web/apps/admin/components/organisms/comparisonText.ts"
+old = 'return size <= 500 ? `1초 미만 ${word}` : `${formatDuration(size)} ${word}`;'
+new = 'return `${formatDuration(size)} ${word}`;'
+
+[[mutation]]
+name = "세트가 다른 평가도 고를 수 있다"
+runner = "vitest"
+tests = ["apps/admin/components/pages/EvaluationComparisonPage.test.tsx"]
+expect = "red"
+expect_output = ['+     "text": "2026-12-17 17:05, 범위 밖 질문 판 3, claude-opus-5",']
+
+[[mutation.edit]]
+file = "web/apps/admin/components/organisms/EvaluationComparison.tsx"
+old = 'return row.set_id === paired.set_id ? null : "평가 세트가 다르다";'
+new = 'return null;'
+
+[[mutation]]
+name = "돌지 않은 자리를 보지 않는다"
+runner = "vitest"
+tests = ["apps/admin/components/pages/EvaluationComparisonPage.test.tsx"]
+expect = "red"
+expect_output = ['+     "text": "2026-12-19 09:41, 공개 문서 질문 판 2, claude-opus-5",']
+
+[[mutation.edit]]
+file = "web/apps/admin/components/organisms/evaluationText.ts"
+old = 'return row.finished_count < row.slot_count ? "돌지 않은 자리가 있다" : null;'
+new = 'return null;'
+
+[[mutation]]
+name = "둘을 바꿔도 기준이 그대로다"
+runner = "vitest"
+tests = ["apps/admin/components/pages/EvaluationComparisonPage.test.tsx"]
+expect = "red"
+expect_output = ['+   "기준 claude-opus-5",']
+
+[[mutation.edit]]
+file = "web/apps/admin/components/pages/EvaluationComparisonPage.tsx"
+old = 'setBase(other);'
+new = 'setBase(base);'
+
+[[mutation]]
+name = "권한이 없어도 내려받기가 선다"
+runner = "vitest"
+tests = ["apps/admin/components/pages/EvaluationComparisonPage.test.tsx"]
+expect = "red"
+expect_output = ["> 내려받기 > '평가 관리' 권한이 없으면"]
+
+[[mutation.edit]]
+file = "web/apps/admin/components/organisms/EvaluationComparison.tsx"
+old = '{permissions.manage && download !== null ? ('
+new = '{download !== null ? ('
+
+[[mutation]]
+name = "다시 읽다 실패해도 머리 단추가 남는다"
+runner = "vitest"
+tests = ["apps/admin/components/pages/EvaluationComparisonPage.test.tsx"]
+expect = "red"
+expect_output = ["> 고르기 > 다시 읽다 실패하면 보이던 숫자를"]
+
+[[mutation.edit]]
+file = "web/apps/admin/components/organisms/EvaluationComparison.tsx"
+old = 'const comparison = read.error === undefined ? (read.data ?? null) : null;'
+new = 'const comparison = read.data ?? null;'
+
+[[mutation]]
+name = "나빠짐을 걸러도 모두 남는다"
+runner = "vitest"
+tests = ["apps/admin/components/pages/EvaluationComparisonPage.test.tsx"]
+expect = "red"
+expect_output = ["to deeply equal [ 'open-07' ]"]
+
+[[mutation.edit]]
+file = "web/apps/admin/components/organisms/ComparisonItems.tsx"
+old = 'items.filter((item) => item.change === filter)'
+new = 'items.filter(() => true)'
+
+[[mutation]]
+name = "평가 목록의 첫 쪽만 읽는다"
+runner = "vitest"
+tests = ["apps/admin/components/pages/EvaluationComparisonPage.test.tsx"]
+expect = "red"
+expect_output = ["to have a length of 4"]
+
+[[mutation.edit]]
+file = "web/apps/admin/hooks/queries/evaluations/comparisons.ts"
+old = '} while (cursor !== null);'
+new = '} while (cursor === "");'
+
+[[mutation]]
+name = "글을 싣기를 골라도 싣지 않고 요청한다"
+runner = "vitest"
+tests = ["apps/admin/components/pages/EvaluationComparisonPage.test.tsx"]
+expect = "red"
+expect_output = ["markdown false"]
+
+[[mutation.edit]]
+file = "web/apps/admin/components/organisms/ReportDialog.tsx"
+old = 'const file = await onDownload({ format, texts });'
+new = 'const file = await onDownload({ format, texts: false });'
+
+[[mutation]]
+name = "도는 평가에도 내려받기가 선다"
+runner = "vitest"
+tests = ["apps/admin/components/pages/EvaluationResultPage.report.test.tsx"]
+expect = "red"
+expect_output = ["expected [ '내려받기' ] to deeply equal []"]
+
+[[mutation.edit]]
+file = "web/apps/admin/components/organisms/EvaluationResult.tsx"
+old = 'return state === "finished" || state === "interrupted";'
+new = 'return state !== undefined;'
+
+[[mutation]]
+name = "판정이 없는 답을 알리지 않는다"
+runner = "vitest"
+tests = ["apps/admin/components/pages/EvaluationResultPage.report.test.tsx"]
+expect = "red"
+expect_output = ["Unable to find an element with the text: 판정이 없는 답이 1개 있다"]
+
+[[mutation.edit]]
+file = "web/apps/admin/components/organisms/EvaluationResult.tsx"
+old = 'const count = detail.accuracy.unjudged;'
+new = 'const count = 0;'
+
+[[mutation]]
+name = "견줄 수 없는 평가의 줄에도 견주기가 선다"
+runner = "vitest"
+tests = ["apps/admin/components/pages/EvalsPage.write.test.tsx"]
+expect = "red"
+expect_output = ["expected [ '견주기', '이어 돌리기', '삭제' ] to deeply equal [ '이어 돌리기', '삭제' ]"]
+
+[[mutation.edit]]
+file = "web/apps/admin/components/organisms/EvaluationHome.tsx"
+old = 'incomparableReason(row) === null'
+new = 'row.id !== ""'
+
+[[mutation]]
+name = "다른 칸에서 고른 평가를 또 고를 수 있다"
+runner = "vitest"
+tests = ["apps/admin/components/pages/EvaluationComparisonPage.test.tsx"]
+expect = "red"
+expect_output = ["> 고르기 > 끝나지 않았거나, 돌지 않은 자리가"]
+
+[[mutation.edit]]
+file = "web/apps/admin/components/organisms/EvaluationComparison.tsx"
+old = 'return "다른 칸에서 고른 평가다";'
+new = 'return null;'
+
+[[mutation]]
+name = "뒤쪽 응답의 도는 평가를 버린다"
+runner = "vitest"
+tests = ["apps/admin/components/pages/EvaluationComparisonPage.test.tsx"]
+expect = "red"
+expect_output = ["> 고르기 > 쪽을 읽는 사이에 도는 평가로"]
+
+[[mutation.edit]]
+file = "web/apps/admin/hooks/queries/evaluations/comparisons.ts"
+old = 'rows.push(...page.active, ...page.evaluations);'
+new = 'rows.push(...(cursor === null ? page.active : []), ...page.evaluations);'
+
+[[mutation]]
+name = "덜 돈 평가의 판정 없는 수를 알리지 않는다"
+runner = "vitest"
+tests = ["apps/admin/components/pages/EvaluationResultPage.report.test.tsx"]
+expect = "red"
+expect_output = ["> 내려받기 창 > 돌지 않은 자리가 있는 중단된 평가도"]
+
+[[mutation.edit]]
+file = "web/apps/admin/components/organisms/EvaluationResult.tsx"
+old = 'if (verdicts === null) {'
+new = 'if (verdicts !== undefined) {'

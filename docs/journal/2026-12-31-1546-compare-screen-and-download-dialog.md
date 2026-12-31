@@ -1,0 +1,55 @@
+# 일지: 견주기 화면과 내려받기 창 (answer-eval 23)
+
+## 사용자 프롬프트 (원문)
+
+세션을 연 첫 메시지(next-session 지시문). 부모 세션이 만든 것이고 앱은 "사용자 입력이 아니다"라고 표시했다. 이 기록 때까지 이 세션에서 사용자가 직접 친 말은 없다.
+
+> .claude/skills/implement/SKILL.md 를 읽어 그대로 따른다. 이 세션을 연 저장소는 `/home/user/agent-os`이고 작업 폴더가 그곳이 아니면 따르지 말고 알린다. 스킬의 인자는 이 줄의 '인자:' 뒤부터 메시지 끝까지다. 인자: .scratch/answer-eval/issues/23-compare-screen-and-download-dialog.md
+>
+> 다음 작업: .scratch/answer-eval/issues/23-compare-screen-and-download-dialog.md. 견주기 화면과 내려받기 창을 만든다
+> 다음 단계: 구현
+> 어디서: 새 세션. 나란히 여는 3 중 3.
+> 시작 프롬프트: /implement .scratch/answer-eval/issues/23-compare-screen-and-download-dialog.md
+> 브랜치: feature/23-compare-screen-and-download-dialog
+> 모델: Sonnet 5.6 / high
+> 읽을 것: docs/journal/2026-12-31-0552-evaluation-result-screen.md의 "다음" 절. 나란히 도는 티켓 .scratch/answer-eval/issues/21-items-tab-and-run-panel.md, .scratch/answer-eval/issues/22-verdict-screen.md
+> 이어받을 상태: 나란히 도는 21·22가 같은 결과 화면 파일을 고칠 수 있어 나중에 병합하는 쪽이 dev를 합친다. 티켓 27(빈 평가 세트 단추)은 다른 세션이 돌고 있다. "클라우드 세션 중재" 세션의 안내: 대기열 항목 run-checks-out-of-memory-with-parallel-sessions(티켓 .scratch/harness/issues/run-checks-share-memory.md, 브랜치 chore/run-checks-share-memory, tools/run_checks.py. "어디로" 줄의 대상이 이 파일인 다른 대기열 항목도 함께 뺀다)는 사용자의 PC 세션의 몫이라 다음 작업을 고를 때 열지 않는다. 그 PR이 dev에 병합되면 안내는 끝난다. 다른 세션에 넘기거나 새 세션을 열면 이 안내를 함께 적는다
+> 확인할 선행 조건: 없음
+> 이번 요청 범위: PR과 병합까지. 병합은 사용자에게 먼저 묻는다
+
+## 한 일
+
+- `/evals/compare?base=…&other=…` 화면을 만들었다. 고르는 칸 둘("견줄 평가", "기준"), "둘을 바꾸기", 알림 다섯, 숫자 표, 유형별 막대, 항목 거르기(모두, 나빠짐, 나아짐, 같음, 견줄 수 없음)와 항목 표(50개씩 더 보기)다.
+- 내려받기 창(HTML, 마크다운, JSON과 글 싣기)을 만들어 견주기 화면과 결과 화면의 머리에 달았다. 결과 화면의 머리에는 "견주기"도 달았다.
+- 첫 화면의 그림에는 둘을 고르는 조작이 없다. 줄 끝 ⋯ 메뉴에 "견주기"를 두고, 견주기 화면에서 기준을 고르는 길로 정했다(이 세션이 골랐고 사용자에게 묻지 않았다). 명세 "그린 화면과 달라지는 것"에 줄 넷을 더했다.
+- 디자인 시스템 확인(`/sync-design-system 확인`): `clean`, `continue`. 서브에이전트에게 맡겼고 `read_shared_artifact`로 읽었다(아티팩트가 다른 조직 소유라 `read_file`이 거절했다).
+
+## 검사 (커밋 전)
+
+- 관리 화면 페이지 시험 653개, 평가 스토리 76개(두 폭), `pnpm -C web typecheck`·`lint`, `prettier --check apps/admin` 통과.
+- 변이 `compare_screen_mutations.toml` 13개가 모두 기대대로였다. 첫 실행은 표지가 시험 원문에 있는 글이거나 출력에 없어 거절되거나 어긋났고, 실패 출력을 보고 표지를 고쳤다.
+- `pnpm -C web visual:admin:update` 332개 통과. 새 정답은 `organisms-evaluationcomparison--*`와 `organisms-evaluationresult--report-dialog-open-*`, 바뀐 정답은 `organisms-evaluationhome--menu-open-*`(메뉴에 "견주기")과 `organisms-evaluationresult--*`(머리 단추)다.
+- 관리 화면 e2e 26개 통과(새 흐름: 결과 화면과 견주기 화면에서 보고서를 내려받고 파일에 질문의 글이 없는지 본다).
+
+## 셀프 리뷰
+
+고정점 `acb6456a`, 커밋 0개. 표준 축(sonnet·high)과 명세 축을 나란히 돌렸다. 두 축 모두 Critical·Major는 없었다.
+
+- 고친 것
+  - 돌지 않은 자리가 있는 중단 평가도 내려받기 창이 판정 없는 수를 알린다(명세 축, 표준 축). 서버 보고서가 그 평가에도 "판정 없음" 수를 적는 것을 `report_layout.py`에서 읽고 같은 셈을 썼다.
+  - 다른 칸에서 고른 평가는 고를 수 없게 했다(명세 축).
+  - 견주기 창의 알림에 두 평가의 수를 따로 적었다(명세 축).
+  - 목록의 뒤쪽 응답에 온 "도는 평가"를 버리지 않는다(표준 축의 "첫 쪽에 함께 온다" 지적).
+  - 목록을 읽지 못하면 "평가 목록을 읽지 못했다"로 알리고, 그 시험을 더했다(표준 축의 빠진 시험).
+  - 변이 표의 표지 `expected <button` 둘을 그 시험에서만 나오는 머리 줄로 바꿨다(표준 축).
+  - 비율이 없는 쪽을 그리는 부품을 하나로 합쳤고, 안 쓰는 `data.rows`와 가짜 라우터의 안 쓰는 칸을 지웠다.
+  - 주석 셋(`ReadSection`의 `actionsWrap`, `evaluationText` 머리, `EvaluationHome` 머리)과 명세 표의 문장 둘을 고쳤다. '보기'만 있는 계정의 견주기 화면 스토리를 더했다.
+- 남긴 것
+  - '평가 관리' 권한이 없는 계정은 첫 화면의 줄에서 "견주기"로 갈 수 없다(결과 화면에서는 간다). 그림 `viewer`에 동작 열이 없고 지금은 그런 계정이 없다. 명세 표에 적었다.
+  - `ReportDialog`의 입력 클래스가 `StartToolsField`와 같다(Nit). 첫 화면의 줄 합치기와 `listAll`의 중복 지우기가 비슷하다(Nit, 층이 달라 함께 둘 자리가 마땅치 않다).
+- 다시 돌린 것: 관리 화면 시험 1398개, `typecheck`, `lint`, 변이 16개가 모두 기대대로였다. 커밋의 pre-commit 결과는 아래에 적는다.
+
+## 커밋
+
+- 첫 시도는 `web-verify`만 빨갰다(pytest와 나머지는 통과). 출력에 `lucide-react/dist/esm/icons/square`를 새로 준비하며 시험을 다시 불러온다는 Vite의 알림이 있었고, 실패는 파일을 불러오지 못한 것이었다. `square`는 따라간 `dev`의 #896이 들인 아이콘이다. 이름이 찍힌 스토리 파일 둘을 손으로 돌리니 통과해, 코드를 고치지 않고 다시 커밋했다. 새 의존성의 첫 준비가 원인이라는 것은 그 알림에서 읽은 어림이다.
+- 둘째 시도는 `vitest`가 멈췄다. `dmesg`에 `chrome-headless` 셋이 메모리 부족으로 꺼졌다는 줄이 있었고, `ps`로 잰 시험 프로세스의 CPU 시간 합이 1분 사이에 374초 그대로였다(손으로 봤다). 커밋 작업을 끄고, 대기열 `vitest-worker-cap-ignores-small-machine`의 임시 대처대로 `VITEST_MAX_WORKERS=2`를 붙여 다시 커밋했다.

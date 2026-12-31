@@ -6,13 +6,20 @@ interface BarProps {
   readonly value: number;
   /** 막대가 가득 차는 값. 0이면 비어 있다. */
   readonly max: number;
+  /** 두 값을 한 자리에 견줄 때 둘째 값은 테두리 막대다(그림 compare). 기본은 채운 막대다. */
+  readonly kind?: "filled" | "outline";
 }
 
-export function Bar({ value, max }: BarProps) {
+const FILL = {
+  filled: "bg-text-muted",
+  outline: "box-border border border-text-muted",
+} satisfies Record<"filled" | "outline", string>;
+
+export function Bar({ value, max, kind = "filled" }: BarProps) {
   const filled = max > 0 ? Math.min(100, (value / max) * 100) : 0;
   return (
     <span aria-hidden="true" className="block h-progress overflow-hidden rounded-full bg-bg-active">
-      <span className="block h-progress bg-text-muted" style={{ width: `${String(filled)}%` }} />
+      <span className={`block h-progress ${FILL[kind]}`} style={{ width: `${String(filled)}%` }} />
     </span>
   );
 }
