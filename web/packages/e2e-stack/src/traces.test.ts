@@ -41,7 +41,29 @@ test("헤더 다음 줄의 시작 이벤트에서 에이전트와 요청과 주�
       agent: "echo",
       request: "안녕",
       principal: "https://site.e2e.example|alice",
+      previousRun: null,
+      takenOverPrincipal: null,
     },
+  ]);
+});
+
+test("이어 간 앞 실행과 넘겨받은 주체를 시작 이벤트에서 읽는다", () => {
+  trace(
+    "b2",
+    HEADER,
+    JSON.stringify({
+      type: "run_started",
+      run_id: "run",
+      agent: "recall",
+      request: "다음",
+      principal: "p|E-1",
+      previous_run: "a1",
+      taken_over_principal: "p|anon-1",
+    }),
+  );
+
+  expect(startedRuns(folder)).toMatchObject([
+    { previousRun: "a1", takenOverPrincipal: "p|anon-1" },
   ]);
 });
 

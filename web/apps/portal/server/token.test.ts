@@ -3,11 +3,15 @@
 import { createHash, createPrivateKey, createPublicKey, randomUUID, verify } from "node:crypto";
 import { expect, test } from "vitest";
 import { rsaKey } from "../testing/fixtures.ts";
-import { anonymousSubject, signSiteToken } from "./token.ts";
+import { anonymousSubject, signSiteToken, type TokenInput } from "./token.ts";
 
 const NOW_SECONDS = 1_800_000_000;
 
-function sign(subject: string, nowSeconds = NOW_SECONDS): string {
+function sign(
+  subject: string,
+  nowSeconds = NOW_SECONDS,
+  verifiedLogin?: TokenInput["verifiedLogin"],
+): string {
   return signSiteToken({
     privateKey: createPrivateKey(rsaKey().pkcs8),
     kid: "portal-1",
@@ -15,6 +19,7 @@ function sign(subject: string, nowSeconds = NOW_SECONDS): string {
     audience: "agent-os",
     subject,
     nowSeconds,
+    ...(verifiedLogin === undefined ? {} : { verifiedLogin }),
   });
 }
 
@@ -58,7 +63,7 @@ test("헤더는 RS256 JWT 이고 설정의 kid 를 싣는다", () => {
   expect(parts(sign("anon-x")).header).toEqual({ alg: "RS256", typ: "JWT", kid: "portal-1" });
 });
 
-test("본문은 iss, sub, aud, iat, exp 다섯이고 nbf 는 없다", () => {
+test("로그인으로 확인한 사람이 아니면 본문은 iss, sub, aud, iat, exp 다섯이고 nbf 는 없다", () => {
   const { claims } = parts(sign("anon-x"));
 
   expect(claims).toEqual({
@@ -68,6 +73,27 @@ test("본문은 iss, sub, aud, iat, exp 다섯이고 nbf 는 없다", () => {
     iat: NOW_SECONDS,
     exp: NOW_SECONDS + 120,
   });
+});
+
+test("로그인으로 확인한 사람의 본문에는 login_verified 가 true 로 들고, 익명 주체를 주지 않으면 anonymous_sub 는 없다", () => {
+  const { claims } = parts(sign("emp-1", NOW_SECONDS, {}));
+
+  expect(claims).toEqual({
+    iss: "https://demo.example",
+    sub: "emp-1",
+    aud: "agent-os",
+    iat: NOW_SECONDS,
+    exp: NOW_SECONDS + 120,
+    login_verified: true,
+  });
+});
+
+test("로그인하기 전의 익명 주체를 주면 login_verified 와 함께 anonymous_sub 에 그 이름을 적는다", () => {
+  const before = anonymousSubject(randomUUID());
+
+  const { claims } = parts(sign("emp-1", NOW_SECONDS, { anonymousSubject: before }));
+
+  expect(claims).toMatchObject({ sub: "emp-1", login_verified: true, anonymous_sub: before });
 });
 
 test("만료는 발급 시각에서 120초 뒤다", () => {
