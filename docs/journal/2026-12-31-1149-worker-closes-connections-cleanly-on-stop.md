@@ -105,9 +105,13 @@ PR은 #873이다. `82abf075`의 CI는 모두 통과했고, claude-review는 지�
 
 `origin/dev`는 그사이 `125b3a72`(#872)까지 갔다. 푸시를 훅(뒤처진 브랜치)이 막아 합친다. 그 차이에는 `src/agent_os/`와 시험 범위의 다른 파일이 없고, `pyproject.toml`과 `uv.lock`은 `shellcheck-py`를 더한 것뿐이라 위 기록이 유효하다.
 
+`125b3a72`를 합친 `2a4e06fb`의 `tools/run_checks.py`는 web-verify만 빨갰다(스토리 파일 47개의 import 실패, "Vite unexpectedly reloaded a test"). 나머지는 pytest까지 통과했다. 이어서 친 `pnpm -C web verify`는 304개 파일, 5754개가 모두 통과했다. `ruff` 둘과 `sibling_overlap.py`는 종료 0.
+
 ## 회고 (병합 전)
 
-후보 둘, 승인(회차로 세기) 둘. 이 세션에서 반영한 것은 없다.
+후보 셋, 승인(회차로 세기) 셋. 이 세션에서 반영한 것은 없다.
+
+0. 합친 뒤의 web-verify가 의존성 재최적화로 빨갰다: `vite-reoptimizes-new-dependency-after-merge`(504의 3회차).
 
 1. 새 창을 띄워 보지 않고 "PC에서는 실행할 수 없다"고 말해 사용자가 바로잡았다: `said-impossible-without-checking-tools` 4회차.
 2. `merge.md`의 `run_in_background`가 붙은 PC에서는 되지 않는다: `llm-local-on-connected-computer` 1회차.
