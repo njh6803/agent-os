@@ -41,3 +41,10 @@
 - 고쳤다: 다른 위젯이 넘겨받은 저장을 옛 화면이 덮던 것(시험과 변이 21번을 더했다). 불리언 칸과 인자를 문자열 유니온(`Wire`, `login`)과 메서드 둘(`requestSent`, `requestRefused`)로 바꿨다. `abandoned`와 `takeOverForQuestion`의 명령·질의 섞임. `EMBED.md`의 고지 확인 문장과 상한 문장, `follow`와 저장 효과와 `receive`의 주석. 프로브 README의 줄. 넘겨받은 저장 대화를 짓는 모양 셋의 반복(`takenOverSaved`).
 - 두었다: 저장이 바뀌었고 남길 사람의 저장일 때도 끝나지 않은 교환을 끊은 답으로 닫는 것(두 축). 뒤로 가기로 되살아난 페이지가 신호보다 먼저 질문을 보내야 생기고, 새 질문 앞에 도는 교환을 남기면 진행 표시가 멈추지 않는다. 그 실행이 처리됐을 수 있어 "끊겼다"가 안전하다고 판단했고 `savedElsewhere`의 주석에 적었다. 되살리기의 넘겨받기가 토큰을 기다리기 전에 읽은 저장을 쓰는 것(Nit): 그 사이에 바꿀 수 있는 것은 같은 페이지의 다른 위젯뿐이고 그 결과가 같다(코드를 읽었다). `useConversation`에 저장 감시가 쌓인 것(Nit)은 이 티켓에서 쪼개지 않았다.
 - 고친 뒤 다시 돌렸다(모두 종료 코드 0): web lint, typecheck, 위젯 페이지·위젯 스토리·위젯 관리 화면 페이지 시험(1075 passed), 위젯 e2e 58, 위젯 테스트 페이지 e2e 81, 위젯 관리 화면 e2e 13, `visual:widget` 118, `-m llm_widget` 2 passed(`LLM 토큰 합계 24,044(입력 23,710, 출력 334)`).
+
+## 커밋
+
+- 첫 커밋 시도는 pre-commit이 셋을 막았다(커밋 출력). `web-verify` 8건(관리 화면 페이지 시험과 `generate-api-client`의 30초·60초 시간 초과), pytest 1 failed와 1 error(시간 초과와 MCP 서버 포트가 60초 안에 열리지 않음), 변이 표 검사(`storage_mutations.toml`의 원문이 `note()` 줄로 옮겨 감)다.
+- 원문은 맞췄다. 그 변이 자체는 없는 파일 `lib/build`를 import해 `Tests no tests`로 끝난다. `web/apps/widget/lib/build.ts`는 이 브랜치 앞부터 없어(`ls`) 두었다.
+- 시간 초과가 난 파이썬 시험 2개와 web 시험 파일 8개는 따로 돌려 통과했다(2 passed, 280 passed). 코드를 고치지 않고 다시 커밋한 `4c0d482`가 pre-commit을 지났다. ruff 둘은 `.py`가 없어 `Skipped`라 손으로 돌렸고 종료 코드 0이었다.
+- 인계 계기가 왔지만 넘기지 않았다. `get_session`의 `lineage`가 depth 7, limit 8이라 남은 자리가 1이다(`handoff.md`의 클라우드 절 1).
