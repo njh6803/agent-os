@@ -78,6 +78,8 @@ dev = [
     # pre-commit 러너의 pytest 만 프로세스 여럿에 나눠 돌린다(ADR 0035). 손으로 치는 pytest 와 CI 는
     # 한 프로세스다. 판은 uv.lock 이 고정한다.
     "pytest-xdist>=3.8.0",
+    # deploy/ 의 셸 스크립트를 보는 ShellCheck 의 실행 파일(ADR 0072). 판은 uv.lock 이 고정한다.
+    "shellcheck-py>=0.12.0.1",
     # 둘째 설치 묶음. 개발 묶음에 넣어야 `uv sync --frozen` 한 줄이 둘을 함께 깐다(ADR 0064).
     "widget-admin",
 ]

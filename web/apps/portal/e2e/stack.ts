@@ -15,7 +15,7 @@
  *   `other.localhost`, 사이트 하나만 적은 둘째 위젯 테스트 페이지는 `second.localhost` 이고 포트로 가른다. 이름 풀기는 Playwright
  *   설정이 맡는다. 첫 위젯 테스트 페이지의 `public_origin` 은 중계의 주소이고 사이트 파일의 모든 사이트가 그것과 둘째 출처를 허용
  *   출처로 든다. 둘째 위젯 테스트 페이지는 중계를 거치지 않고 제 주소로 열고, 그 `public_origin` 이 둘째 출처다.
- * - 사이트는 여덟이다(`sites.ts`). 키 쌍은 `node:crypto` 가 짓고 개인 키는 작업 폴더의 파일로만 간다. 위젯 테스트 페이지의 `kid` 는
+ * - 사이트는 아홉이다(`sites.ts`). 키 쌍은 `node:crypto` 가 짓고 개인 키는 작업 폴더의 파일로만 간다. 위젯 테스트 페이지의 `kid` 는
  *   사이트 파일의 모든 사이트가 같은 공개 키로 든다.
  * - 가짜 로그인 서버의 인증서는 이 준비가 `openssl` 로 만든 사설 인증 기관이 서명하고, 위젯 테스트 페이지의 서버에는
  *   `NODE_EXTRA_CA_CERTS` 로 그 기관을 알린다. 로그인 서버 항목은 다섯이다. 넷은 같은 가짜 로그인 서버를 가리키고(둘은
@@ -280,7 +280,7 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
 
 /** 그 사이트가 설정에서 여는 에이전트. `usesLlmAgent` 를 적은 사이트만 인자의 에이전트이고 나머지는 픽스처 에이전트다. */
 function agentOf(site: E2eSite, llmAgent: string): string {
-  return site.usesLlmAgent === true ? llmAgent : AGENT;
+  return site.usesLlmAgent === true ? llmAgent : (site.agent ?? AGENT);
 }
 
 /**

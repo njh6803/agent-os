@@ -7,6 +7,7 @@
 import Check from "lucide-react/dist/esm/icons/check";
 import ChevronDown from "lucide-react/dist/esm/icons/chevron-down";
 import ChevronsUpDown from "lucide-react/dist/esm/icons/chevrons-up-down";
+import ClipboardCheck from "lucide-react/dist/esm/icons/clipboard-check";
 import Circle from "lucide-react/dist/esm/icons/circle";
 import CircleCheck from "lucide-react/dist/esm/icons/circle-check";
 import CircleMinus from "lucide-react/dist/esm/icons/circle-minus";
@@ -63,13 +64,15 @@ const GLYPHS = {
   "loader-circle": LoaderCircle,
   "external-link": ExternalLink,
   "chevron-down": ChevronDown,
+  "clipboard-check": ClipboardCheck,
 };
 
 /**
  * 디자인 파일의 아이콘 열여섯, 관리 화면 탐색의 `settings`(admin-style 명세), 운영자 로그인(admin-login 명세)의 일곱
  * (대화 `message-square`, 계정 `users`, 계정 메뉴 열기 `chevrons-up-down`, 로그아웃 `log-out`, 링크 복사 `copy`, 잠김
  * `lock`, 상태 점 `circle`), 백업(ops-backup-upgrade 명세)의 둘(백업 `database-backup`, 백업 중 `loader-circle`),
- * 위젯 관리 화면(portal-admin 명세)의 둘(새 탭으로 여는 링크 뒤 `external-link`, 아래로 열리는 고르기 `chevron-down`)이다.
+ * 위젯 관리 화면(portal-admin 명세)의 둘(새 탭으로 여는 링크 뒤 `external-link`, 아래로 열리는 고르기 `chevron-down`),
+ * 관리 화면 탐색의 평가(answer-eval 화면 디자인) `clipboard-check`다.
  * 이름으로 그리는 `loader-circle` 은 돌지 않는다. 불러오는 중의 도는 표시(`Spinner`)는 같은 모양에 `animate-spin` 을
  * 더해 컴포넌트 안에서만 쓴다.
  */
