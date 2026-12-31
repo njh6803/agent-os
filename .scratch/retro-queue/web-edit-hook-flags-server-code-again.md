@@ -2,7 +2,7 @@
 
 **상태:** 열림
 **어디로:** `tools/hook_web_edit_check.py`(화면 코드 경로 판정을 좁힌다), `tools/hook_payloads.toml`(발동하지 말아야 할 실제 입력을 더한다), `tests/tools/`(그 훅의 시험)
-**승인:** 자체 승인 2026-12-30, web-edit-hook-skips-server-code의 4회차, 일지 2026-12-30-0838-expired-login-continues-without-login.md, 6회차, 일지 2026-12-30-0901-logout-at-the-login-server-too.md. ADR 불필요 7회차 2026-12-30, 일지 2026-12-30-2338-live-model-check-and-deploy-guide.md.
+**승인:** 자체 승인 2026-12-30, web-edit-hook-skips-server-code의 4회차, 일지 2026-12-30-0838-expired-login-continues-without-login.md, 6회차, 일지 2026-12-30-0901-logout-at-the-login-server-too.md. ADR 불필요 7회차 2026-12-30, 일지 2026-12-30-2338-live-model-check-and-deploy-guide.md. 8회차 2026-12-31, 일지 2026-12-31-0122-evals-menu-and-home-screen.md(시험 파일 `EvalsPage.test.tsx` 편집에 알렸다).
 
 훅을 좁히는 것 자체는 앞 항목에서 사용자가 승인했다(사용자 승인 2026-11-10). 알림을 처음 낸 편집이 서버 파일인지 페이지 스크립트(`browser/portal.ts`)인지는 확인하지 않았다. 일지의 "회고 때 셀 것"을 근거로 센다.
 
