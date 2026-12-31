@@ -1,9 +1,9 @@
 // 평가 세트 탭의 줄(answer-eval 명세 "평가 세트와 판", 그림 home-a-sets). 이름, 최신 판, 항목 수, 판정 기준의 수, 마지막으로
-// 저장한 때와 계정이다. 줄의 메뉴는 "삭제" 하나다. 이름은 세트 하나의 화면(티켓 17)이 생기기 전까지 링크가 아니고, 올리기
-// 단추도 그 티켓이 단다. 그림의 "평가 세트 생성" 단추를 맡은 티켓은 아직 없다. 넓은 갈래는 표, 좁은 갈래는 가로줄
-// 목록이다(평가 탭과 같다).
+// 저장한 때와 계정이다. 줄의 메뉴는 "삭제" 하나다. 이름은 세트 하나의 화면(`/evals/sets/<세트>`)으로 가는 링크다. 그림의
+// "평가 세트 생성" 단추를 맡은 티켓은 아직 없다. 넓은 갈래는 표, 좁은 갈래는 가로줄 목록이다(평가 탭과 같다).
 import type { EvaluationSet } from "../../api/evaluations";
 import { formatMinute } from "../atoms/clock";
+import { TextLink } from "../atoms/TextLink";
 import { ActionMenu } from "./ActionMenu";
 
 const COLUMNS = [
@@ -25,6 +25,10 @@ export interface EvaluationSetRowsProps {
   readonly actionable: boolean;
   readonly busy: boolean;
   readonly onDelete: (set: EvaluationSet) => void;
+}
+
+function SetName({ set }: { readonly set: EvaluationSet }) {
+  return <TextLink href={`/evals/sets/${set.id}`}>{set.name}</TextLink>;
 }
 
 function SetMenu({
@@ -96,7 +100,7 @@ export function EvaluationSetTable({
         {sets.map((set) => (
           <tr key={set.id}>
             <th scope="row" className={`${CELL} text-left font-regular`}>
-              {set.name}
+              <SetName set={set} />
             </th>
             <td className={CELL}>판 {set.version}</td>
             <td className={CELL}>{set.item_count}개</td>
@@ -138,7 +142,9 @@ export function EvaluationSetLines({
       {sets.map((set) => (
         <li key={set.id} className="flex flex-col gap-2 border-b border-border py-3">
           <div className="flex items-start justify-between gap-2">
-            <span className="min-w-0 text-body font-medium wrap-anywhere">{set.name}</span>
+            <span className="min-w-0 font-medium wrap-anywhere">
+              <SetName set={set} />
+            </span>
             {actionable ? <SetMenu set={set} busy={busy} onDelete={onDelete} /> : null}
           </div>
           <dl className="m-0 table w-full text-table">
