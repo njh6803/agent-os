@@ -95,7 +95,7 @@ function Notices({ detail }: { readonly detail: EvaluationDetail }) {
       ) : null}
       {denied.length === 0 ? null : (
         <Alert tone="warning" title="미리 승인하지 않아 거부한 도구가 있다">
-          <span className="font-mono text-mono">
+          <span className="font-mono text-mono wrap-anywhere">
             {denied.map((one) => `${one.tool} ${formatCount(one.count)}번`).join(", ")}
           </span>
         </Alert>

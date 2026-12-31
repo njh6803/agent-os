@@ -266,7 +266,11 @@ export const Alerts: Story = {
       settings_changed: { changed: 75, total: 155 },
       judge_changed: { changed: 3, total: 50 },
       unread_pieces: true,
-      denied_tools: [{ tool: "doc-search:get_document", count: 12 }],
+      denied_tools: [
+        { tool: "doc-search:get_document", count: 12 },
+        // 서버 이름은 빈칸 없이 63자까지 된다(sdk 의 ids). 좁은 폭에서도 알림 안에서 줄이 바뀌어야 한다
+        { tool: `${"a".repeat(63)}:get_document`, count: 1 },
+      ],
     },
   },
 };

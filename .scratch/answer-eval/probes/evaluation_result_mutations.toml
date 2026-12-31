@@ -134,7 +134,7 @@ name = "중지 단추가 없는 계정에도 중지를 누르라고 한다"
 runner = "vitest"
 tests = ["apps/admin/components/pages/EvaluationResultPage.test.tsx"]
 expect = "red"
-expect_output = ["Unable to find an element"]
+expect_output = ["Unable to find an element with the text: 중지하는 중이다. worker가 떠 있지 않다."]
 
 [[mutation.edit]]
 file = "web/apps/admin/components/organisms/EvaluationResult.tsx"
@@ -146,7 +146,7 @@ name = "걸린 시간을 보고서와 다르게 반올림한다"
 runner = "vitest"
 tests = ["apps/admin/components/pages/EvaluationResultPage.test.tsx"]
 expect = "red"
-expect_output = ["Unable to find an element"]
+expect_output = ["Unable to find an element with the text: /52분 18초 걸렸다/"]
 
 [[mutation.edit]]
 file = "web/apps/admin/components/organisms/evaluationText.ts"

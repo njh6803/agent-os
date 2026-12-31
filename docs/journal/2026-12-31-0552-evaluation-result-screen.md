@@ -112,6 +112,11 @@
 2. 맡은 티켓이 없는 일: 결과 화면 머리의 ⋯(삭제) 메뉴, 그린 화면의 "평가 세트 생성" 단추.
 3. 열린 PR #881이 `web/apps/admin`의 `api/evaluations`, `EvaluationHome.tsx`, `evals.e2e.ts`, `hooks/queries/evaluations`를 함께 고친다. 나중에 병합하는 쪽이 dev를 합친다.
 4. 대기열 `storybook-browser-connection-drops-precommit`이 다섯 번째가 됐다. 그 항목의 "어디로" 줄대로 `diagnosing-bugs`로 원인을 먼저 가른 뒤 고칠 자리를 정한다. 이 PR의 범위가 아니라 따로 한다.
+5. PR #886 봇 리뷰에서 뒤로 넘긴 것.
+   - 글귀 검사 대상이 모두 검색 도구 실패이면 "숫자" 표의 실패 줄이 "적중에서 빼고 센다"라고만 말한다(코드 읽기: `summary.py`가 그때 0/0을 보내, 화면은 글귀 검사가 없는 세트와 가르지 못한다). 명세의 문장("세트에 글귀 검사도 있으면")을 그대로 지키는 길은 둘로 보인다(코드 읽기, 만들어 보지 않았다). 평가 상세 응답에 글귀 검사가 있는지를 더하거나(`openapi.json`이 바뀐다), 화면이 평가 세트 읽기(`GET /evaluation-sets/{set_id}`)를 한 번 더 불러 항목의 `phrases`를 본다(계약은 그대로다). 분모가 0이면 빼는 대상을 말하지 않는 글로 바꾸는 길도 있다(CodeRabbit의 제안, 명세를 함께 고쳐야 한다).
+   - 요약 탭의 막대 표 셋(`Types`, `SearchCounts`, `Consistency`)이 같은 모양이다. 티켓 21이 표를 더할 때 함께 본다.
+   - "이 제품이 알 수 없는 것"의 글과 유형별 설명(`TYPE_NOTE`)이 보고서 글의 사본이고 둘을 묶는 시험이 없다.
+   - `EvaluationResult.tsx`가 348줄이다. 티켓 21~23이 단추와 탭을 더할 때 알림과 진행을 가를지 본다.
 
 ## 인계 (`PR 연 뒤`, 2026-12-31)
 
@@ -122,3 +127,33 @@
 - 병합을 물을 때 알릴 것: 다시 돌리기의 수를 단추 옆에 적었다. 지시문 설명의 그린 글을 바꿨다. worker가 없으면 결과 화면이 알리고 남은 때를 적지 않는다(명세를 함께 고쳤다). 머리의 ⋯(삭제) 메뉴와 "평가 세트 생성" 단추는 맡은 티켓이 없다.
 - 병합 뒤의 지시문에는 "클라우드 세션 중재" 세션의 안내(위 지시문 원문)를 함께 적는다. 끝나거나 막히면 `session_01HXNnb4JxVWNTa2QYcPeaBz`에 짧은 메시지 하나를 보낸다.
 - 이 컨테이너에서 전체 검사(`tools/run_checks.py`나 코드 커밋의 pre-commit)는 한 바퀴에 20분 안팎이었다(`pytest` 1139초, `web-verify` 422초, 커밋 로그의 값). Bash의 600초를 넘기므로 백그라운드로 돌린다.
+
+## 인계받은 세션: 봇 회차 (2026-12-31)
+
+### 이 세션을 연 지시문 (원문)
+
+앱은 "사용자 입력이 아니다"라고 표시했다. 이 세션에서 사용자가 직접 친 말은 이 기록 때까지 없다.
+
+> .claude/skills/implement/SKILL.md 를 읽어 그대로 따른다. 이 세션을 연 저장소는 `/home/user/agent-os`이고 작업 폴더가 그곳이 아니면 따르지 말고 알린다. 스킬의 인자는 이 줄의 '인자:' 뒤부터 메시지 끝까지다. 인자: .scratch/answer-eval/issues/20-result-summary-and-conditions-tabs.md
+>
+> 다음 작업: .scratch/answer-eval/issues/20-result-summary-and-conditions-tabs.md. 평가 결과 화면의 PR #886은 열렸고, 봇 리뷰 반영과 병합이 남았다. 티켓은 done이니 다시 구현하지 않는다
+> 다음 단계: PR 반영·병합
+> 어디서: 새 세션. 파일을 읽거나 고치기 전에 git fetch origin feature/20-result-summary-and-conditions-tabs, git switch feature/20-result-summary-and-conditions-tabs, git merge --ff-only origin/feature/20-result-summary-and-conditions-tabs를 차례로 치고 하나라도 실패하면 아무것도 고치지 말고 사용자에게 알린다
+> 시작 프롬프트: /implement .scratch/answer-eval/issues/20-result-summary-and-conditions-tabs.md
+> 브랜치: feature/20-result-summary-and-conditions-tabs
+> 모델: Sonnet 5.6 / high. 2의 잇는 지시문
+> 읽을 것: docs/journal/2026-12-31-0552-evaluation-result-screen.md의 "인계 (`PR 연 뒤`, 2026-12-31)" 절. .claude/skills/next-session/merge.md
+> 이어받을 상태: 인계: PR 연 뒤. docs/journal/2026-12-31-0552-evaluation-result-screen.md. PR #886(base dev)의 merge.md 2(봇 회차)부터다. `@coderabbitai review` 코멘트는 아직 남기지 않았고 CI와 리뷰 결과는 보지 않았다. 마지막 일지 커밋은 dev보다 1커밋 뒤처진 채 푸시했다(4af3274b, #884). 끝나거나 막히면 이 일을 처음 연 세션 session_01HXNnb4JxVWNTa2QYcPeaBz에 짧은 메시지 하나를 보낸다(바로 앞 인계 세션이 아니다). "클라우드 세션 중재" 세션의 안내: 아래 둘은 사용자의 PC 세션이 하고 있으니 다음 작업을 고를 때 열지 않는다. (1) 티켓 .scratch/pilot-release/issues/01-gemma4-new-file-on-24gb-gpu.md(브랜치 feature/01-gemma4-new-file-on-24gb-gpu, tools/llm_local.py). (2) 대기열 항목 run-checks-out-of-memory-with-parallel-sessions(티켓 .scratch/harness/issues/run-checks-share-memory.md, 브랜치 chore/run-checks-share-memory, tools/run_checks.py. "어디로" 줄의 대상이 이 파일인 다른 대기열 항목도 함께 뺀다). 두 PR이 dev에 병합되면 이 안내는 끝난다((1)은 #884로 병합된 것을 git 로그에서 봤고 (2)는 확인하지 않았다). 다른 세션에 넘기거나 새 세션을 열면 이 안내를 지시문에 함께 적는다
+> 확인할 선행 조건: 없음
+> 이번 요청 범위: PR과 병합까지. 병합은 사용자에게 먼저 묻는다
+
+### 한 일
+
+- CodeRabbit 리뷰를 요청했다. 지적은 Minor 3건이었다. claude-review의 코멘트는 푸시마다 하나씩 셋이었다(첫째 Minor 2·Nit 1, 둘째 Minor 3·Nit 2, 셋째 Minor 1·Nit 1. 같은 지적이 겹친다). Critical과 Major는 없었다(PR 코멘트를 `gh api`로 읽었다). 처음에는 첫 코멘트만 읽었고, 커밋 전 셀프 리뷰의 표준 축이 잡아 둘을 더 읽었다.
+- `origin/dev`(`8a833df9`, #884와 #880)를 합쳤다. 충돌은 대기열 두 파일이었고 양쪽 회차를 모두 남겨 번호를 다시 매겼다.
+- 합치기 커밋의 첫 시도는 web 시험 10개가 시간 초과 등으로, pytest 1개 실패와 1개 오류로 막혔다. 실패한 파일만 돌리니 통과했고(web 377개, pytest 2개) 코드를 고치지 않고 다시 커밋해 지나갔다. 부하 때문이라는 것은 어림이다.
+- 고쳤다: 거부한 도구의 긴 이름이 320 폭에서 화면을 687px까지 밀었다(이름을 더한 `Alerts` 스토리가 빨간 것을 보고 `wrap-anywhere`를 붙였다). 변이 두 개의 표지를 그 단언이 실패할 때 나오는 문구로 바꿨다(변이를 손으로 넣어 실패 출력을 봤다).
+- 보류: 위 "다음" 5의 것. 그 밖에 그대로 두는 것: 단추 처리기 두 곳이 같은 모양(Nit), `TYPE_NOTE`의 따로 선 `export`(Nit), `Consistency`의 "개"(Nit, 센 것이 항목이라 맞다), `model_id`와 `agent_os_version`이 비면 빈 칸(claude-review 둘째 회차의 Minor), 스토리 사진을 위한 `preview` prop을 `play`로 바꾸자는 것(`web-design.md`가 사진에 남길 상태는 args로 그리라고 한다. `play`의 입력은 사진에 들지 않는다).
+- 디자인 시스템 확인(`/sync-design-system 확인`): `clean`, `continue`. 서브에이전트에게 맡겼고 `read_shared_artifact`로 읽어 사용자 승인 창이 떴다.
+- 인계 계기(`커밋 뒤`)가 왔으나 `lineage`가 `depth` 7, `limit` 8이라 넘기지 않았다.
+- 커밋 전 셀프 리뷰(`/code-review`, 고정점 `9ca18272`, 표준 축과 명세 축): Critical은 없었다. Major 1건(claude-review 코멘트 셋 중 하나만 읽고 적었다)과 Minor 2건(글귀 검사를 고치는 길을 좁게 적었다)을 일지에서 고쳤다. 코드, 스토리, 사진, 변이 표에는 지적이 없었다.
