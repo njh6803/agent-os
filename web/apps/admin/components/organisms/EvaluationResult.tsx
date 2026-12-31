@@ -1,0 +1,348 @@
+// 평가 하나의 결과 화면(answer-eval 티켓 20, 그림 run-b·run-cond·run-live-sum·run-stopped·run-repeat·run-m·run-dark). 머리에
+// 평가 세트의 이름과 언제 누가 무엇으로 돌렸는지를 적고, 그 아래에 알림, 도는 평가의 진행이나 중단된 까닭, 탭(요약, 조건과
+// 모델카드)이 선다. 읽지 못하면 이미 보인 것을 지우고 실패만 보인다(`.claude/rules/web-admin.md`).
+//
+// 머리의 단추는 그 상태와 권한에서 할 수 있는 것만 선다(명세 "상태와 차례"의 표, "미리 승인"의 권한). 다시 돌리기의 할 일의
+// 수("실행 2개, 판정 1개")는 단추 옆의 글이고 단추의 설명으로 묶는다. 단추 안에 적으면 디자인 시스템의 단추가 줄을 바꾸지
+// 않아 좁은 폭(320)에서 화면이 가로로 밀린다. 중지와 다시 돌리기는
+// 머리에, 이어 돌리기는 중단됨 알림 안에 있다(그림 run-stopped). 견주기와 내려받기(티켓 23), 판정 보기(22), 항목 탭(21)은
+// 그 화면을 짓는 티켓이 단다.
+import { Alert, Button, Icon, Progress } from "@agent-os/ui";
+import { type ReactNode, useId } from "react";
+import type { EvaluationDetail } from "../../api/evaluations";
+import { describeFailure } from "../../api/failure";
+import { useGuardedRequest, type GuardedRequest } from "../../hooks/useGuardedRequest";
+import { formatMinute, localClock } from "../atoms/clock";
+import { TextLink } from "../atoms/TextLink";
+import { FailureAlert } from "../molecules/FailureAlert";
+import { Tabs, tabId } from "../molecules/Tabs";
+import { EvaluationConditions } from "./EvaluationConditions";
+import { EvaluationSummary } from "./EvaluationSummary";
+import {
+  agentWithVersion,
+  finishedSentence,
+  formatCount,
+  formatDuration,
+  formatRemaining,
+  interruptionReason,
+  mayRerun,
+  retryWork,
+  slotWords,
+} from "./evaluationText";
+import type { EvaluationPermissions } from "./permissions";
+import { ReadSection, type ReadState } from "./ReadSection";
+
+export type EvaluationResultTab = "summary" | "conditions";
+
+const PANEL_ID = "evaluation-result-panel";
+const TAB_PREFIX = "evaluation-result";
+
+/** 화면의 쓰기. 응답 뒤에 이 평가를 다시 읽는 것은 훅의 일이다. */
+export interface EvaluationResultActions {
+  readonly stop: (id: string) => Promise<void>;
+  readonly resume: (id: string) => Promise<void>;
+  readonly retry: (id: string) => Promise<void>;
+}
+
+interface EvaluationResultProps extends ReadState<EvaluationDetail> {
+  readonly tab: EvaluationResultTab;
+  readonly onTabChange: (tab: EvaluationResultTab) => void;
+  readonly permissions: EvaluationPermissions;
+  readonly actions: EvaluationResultActions;
+  /** 열린 모양을 사진에 남기려는 스토리가 args 로 준다. 화면(pages)은 쓰지 않는다(`.claude/rules/web-design.md`). */
+  readonly preview?: { readonly instructionsShown?: boolean };
+}
+
+/** 언제 누가 무엇으로 돌렸는지 한 문장. 걸린 시간은 끝난 평가에만 적는다. */
+function headline(detail: EvaluationDetail, clock: Intl.DateTimeFormat): string {
+  const started = `${formatMinute(clock, detail.started_at)}에 ${detail.started_by}가 시작`;
+  const took =
+    detail.state === "finished"
+      ? `${started}해 ${formatDuration(detail.numbers.duration_ms)} 걸렸다.`
+      : `${started}했다.`;
+  const agent = agentWithVersion(detail);
+  const judge = detail.judge_model === null ? null : `판정 모델 ${detail.judge_model}`;
+  const chosen = [agent, detail.model, judge, `${String(detail.rounds)}회`]
+    .filter((part) => part !== null)
+    .join(", ");
+  return `${took} ${chosen}.`;
+}
+
+/** 설정이 바뀜, 판정 모델의 설정이 바뀜, 검색 결과의 조각을 읽지 못함, 거부한 도구와 횟수(명세 "화면"의 알림). */
+function Notices({ detail }: { readonly detail: EvaluationDetail }) {
+  const { settings_changed: settings, judge_changed: judge, denied_tools: denied } = detail;
+  const { unit, topic } = slotWords(detail.rounds);
+  return (
+    <>
+      {settings === null ? null : (
+        // 지문은 자리가 아니라 시도마다 남고, 도는 중인 시도와 시작하지 못한 시도도 센다
+        <Alert tone="warning" title="도는 동안 설정이 바뀌었다">
+          실행 시도 {formatCount(settings.total)}번 가운데 {formatCount(settings.changed)}번이 바뀐
+          뒤의 것이다.
+        </Alert>
+      )}
+      {judge === null ? null : (
+        <Alert tone="warning" title="판정 모델의 설정이 바뀌었다">
+          판정 {formatCount(judge.total)}
+          {unit} 가운데 {formatCount(judge.changed)}
+          {topic} 판정 모델의 설정이 바뀐 뒤에 받았다.
+        </Alert>
+      )}
+      {detail.unread_pieces ? (
+        <Alert tone="warning" title="검색 결과에서 조각을 하나도 읽지 못했다">
+          평가 세트 설정의 칸 이름이 맞는지 본다.
+        </Alert>
+      ) : null}
+      {denied.length === 0 ? null : (
+        <Alert tone="warning" title="미리 승인하지 않아 거부한 도구가 있다">
+          <span className="font-mono text-mono wrap-anywhere">
+            {denied.map((one) => `${one.tool} ${formatCount(one.count)}번`).join(", ")}
+          </span>
+        </Alert>
+      )}
+    </>
+  );
+}
+
+/** 중지하는 중의 한 줄. 중지 단추가 서는 계정에게만 그 단추를 말한다. */
+function stoppingNote({
+  workerRunning,
+  canStop,
+}: {
+  readonly workerRunning: boolean;
+  readonly canStop: boolean;
+}): string {
+  if (workerRunning) {
+    return "중지하는 중이다. 지금 도는 항목이 끝나면 멈춘다.";
+  }
+  return canStop
+    ? "중지하는 중이다. worker가 떠 있지 않아 '중지'를 누르면 바로 중단된다."
+    : "중지하는 중이다. worker가 떠 있지 않다.";
+}
+
+/** 평가를 돌릴 worker 가 없다는 알림. 첫 화면(`EvaluationHome`)과 같은 제목이다. */
+function WorkerAbsent({ next }: { readonly next: string }) {
+  return (
+    <Alert tone="warning" title="평가를 돌리는 worker가 떠 있지 않다">
+      {next}
+    </Alert>
+  );
+}
+
+/** 기다리는 중, 도는 중, 중지하는 중인 평가의 진행. */
+function Running({
+  detail,
+  canStop,
+}: {
+  readonly detail: EvaluationDetail;
+  readonly canStop: boolean;
+}) {
+  const { state, finished_count: finished, slot_count: slots, worker_running: worker } = detail;
+  if (state === "queued") {
+    const ahead =
+      detail.ahead === null || detail.ahead === 0
+        ? ""
+        : ` 앞에 평가 ${String(detail.ahead)}개가 있다.`;
+    return (
+      <div className="flex flex-col gap-2">
+        {worker ? null : <WorkerAbsent next="worker를 띄우면 차례로 돈다." />}
+        <p className="text-body text-text-muted">기다리는 중.{ahead}</p>
+      </div>
+    );
+  }
+  if (state !== "running" && state !== "stopping") {
+    return null;
+  }
+  return (
+    <div className="flex flex-col gap-2">
+      {/* 중지하는 중의 worker 없음은 아래 줄이 말한다 */}
+      {state === "running" && !worker ? (
+        <WorkerAbsent next="worker를 띄우면 남은 것부터 이어 돈다." />
+      ) : null}
+      <Progress value={finished} max={slots} label={finishedSentence(detail)} />
+      <p className="flex flex-wrap items-center gap-3 text-body text-text-muted">
+        {detail.failed_count > 0 ? (
+          <span className="flex items-center gap-1 text-danger">
+            <Icon name="circle-x" size="14" />
+            <span>실패 {formatCount(detail.failed_count)}</span>
+          </span>
+        ) : null}
+        {/* worker 가 없으면 아무것도 돌지 않아 남은 때가 줄지 않는다 */}
+        {detail.remaining_seconds === null || !worker ? null : (
+          <span>{formatRemaining(detail.remaining_seconds)}쯤 남았다(지금까지의 속도로 어림)</span>
+        )}
+        {state === "stopping" ? (
+          <span>{stoppingNote({ workerRunning: worker, canStop })}</span>
+        ) : null}
+      </p>
+    </div>
+  );
+}
+
+/** 중단됨 알림. 까닭 한 줄과 남은 일, 이어 돌릴 수 있으면 그 단추다. */
+function Interrupted({
+  detail,
+  resume,
+  busy,
+}: {
+  readonly detail: EvaluationDetail;
+  /** 이어 돌릴 수 없는 계정이면 null 이다. */
+  readonly resume: (() => void) | null;
+  readonly busy: boolean;
+}) {
+  const { interruption, rounds, finished_count: finished, slot_count: slots } = detail;
+  const { unit } = slotWords(rounds);
+  const left = slots - finished;
+  const reason = interruption === null ? "" : `${interruptionReason(interruption)}. `;
+  const rest = left > 0 ? `남은 ${formatCount(left)}${unit}만 돈다.` : "남은 일만 돈다.";
+  return (
+    <Alert
+      tone="warning"
+      title="평가가 중단됐다"
+      actions={
+        resume === null ? null : (
+          <Button variant="primary" loading={busy} onClick={resume}>
+            이어 돌리기
+          </Button>
+        )
+      }
+    >
+      {`${reason}${finishedSentence(detail)}.`}
+      {resume === null ? null : ` 이어 돌리면 ${rest}`}
+    </Alert>
+  );
+}
+
+/** 머리의 "새로 고침" 옆에 서는 단추. 없으면 undefined 다. */
+function headButtons(
+  detail: EvaluationDetail,
+  permissions: EvaluationPermissions,
+  actions: EvaluationResultActions,
+  { pending, run }: GuardedRequest,
+  workId: string,
+): ReactNode {
+  if (!permissions.manage) {
+    return undefined;
+  }
+  const stop = (
+    <Button
+      variant="secondary"
+      loading={pending}
+      onClick={() => {
+        void run("평가를 중지하지 못했다", () => actions.stop(detail.id));
+      }}
+    >
+      중지
+    </Button>
+  );
+  switch (detail.state) {
+    case "queued":
+    case "running":
+      return stop;
+    case "stopping":
+      return detail.worker_running ? undefined : stop;
+    case "interrupted":
+      return undefined;
+    case "finished": {
+      const work = retryWork(detail);
+      return work === null || !mayRerun(detail, permissions) ? undefined : (
+        // 좁은 폭에서는 수가 단추 아래로 내려간다
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <Button
+            variant="secondary"
+            aria-describedby={workId}
+            loading={pending}
+            onClick={() => {
+              void run("실패한 항목을 다시 돌리지 못했다", () => actions.retry(detail.id));
+            }}
+          >
+            실패한 항목 다시 돌리기
+          </Button>
+          <span id={workId} className="text-small text-text-muted">
+            {work}
+          </span>
+        </div>
+      );
+    }
+  }
+}
+
+export function EvaluationResult({
+  tab,
+  onTabChange,
+  permissions,
+  actions,
+  preview,
+  ...read
+}: EvaluationResultProps) {
+  const clock = localClock();
+  const request = useGuardedRequest();
+  const workId = useId();
+  // 다시 읽다 실패하면 머리의 제목과 설명과 단추도 옛 값을 보이지 않는다
+  const shown = read.error === undefined ? read.data : undefined;
+  const noticeText = request.notice === null ? null : describeFailure(request.notice.cause);
+  const resume =
+    shown !== undefined && permissions.manage && mayRerun(shown, permissions)
+      ? () => {
+          void request.run("평가를 이어 돌리지 못했다", () => actions.resume(shown.id));
+        }
+      : null;
+  return (
+    <div className="flex flex-col gap-3">
+      <TextLink href="/evals">평가</TextLink>
+      <ReadSection
+        {...read}
+        title={shown === undefined ? "평가 결과" : `${shown.set_name} 판 ${String(shown.version)}`}
+        description={shown === undefined ? undefined : headline(shown, clock)}
+        actions={
+          shown === undefined
+            ? undefined
+            : headButtons(shown, permissions, actions, request, workId)
+        }
+        loadingLabel="평가 결과를 불러오는 중"
+        failureTitle="평가 결과를 읽지 못했다"
+        above={
+          noticeText === null || request.notice === null ? null : (
+            <FailureAlert
+              title={request.notice.title}
+              message={noticeText.message}
+              requestId={noticeText.requestId}
+            />
+          )
+        }
+      >
+        {(detail) => (
+          <>
+            <Notices detail={detail} />
+            {detail.state === "interrupted" ? (
+              <Interrupted detail={detail} resume={resume} busy={request.pending} />
+            ) : (
+              <Running detail={detail} canStop={permissions.manage} />
+            )}
+            <Tabs
+              label="평가 결과"
+              idPrefix={TAB_PREFIX}
+              panelId={PANEL_ID}
+              items={[
+                { key: "summary", label: "요약" },
+                { key: "conditions", label: "조건과 모델카드" },
+              ]}
+              selected={tab}
+              onSelect={onTabChange}
+            />
+            <div role="tabpanel" id={PANEL_ID} aria-labelledby={tabId(TAB_PREFIX, tab)}>
+              {tab === "summary" ? (
+                <EvaluationSummary detail={detail} />
+              ) : (
+                <EvaluationConditions
+                  detail={detail}
+                  instructionsShown={preview?.instructionsShown ?? false}
+                />
+              )}
+            </div>
+          </>
+        )}
+      </ReadSection>
+    </div>
+  );
+}
