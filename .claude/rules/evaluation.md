@@ -10,6 +10,7 @@ paths:
   - "tests/test_evaluation_verdicts_http.py"
   - "tests/test_evaluation_judging_http.py"
   - "tests/test_evaluation_settings_http.py"
+  - "tests/test_evaluation_report_http.py"
   - "tests/test_evaluation_llm.py"
   - "tests/evaluation/**"
 ---
@@ -35,3 +36,5 @@ paths:
 - **판정만 받을 자리는 `slots.py`의 `remaining_slots`가 `judge_only`로 준다.** '다시 돌리기'가 판정만 다시 받을 답(`retry_verdicts`)은 판정하지 못한 까닭이 적힌 결과 가운데 다시 실행하지 않고 사람이 판정을 적지도 않은 것이다.
 - **판정으로 세는 것은 `verdicts.py`의 `counted_correct`·`counted_ungrounded`를 거친다.** 사람의 판정이 있으면 사람의 것, 없으면 모델의 것이고, 사람이 섞였나를 비우면 그 칸만 모델의 것이다. 사람의 판정을 따라야 하는 셈은 `model_correct`를 바로 읽지 않는다. 바로 읽는 것은 모델의 판정 자체를 보는 자리다(예: 한결같음, 모델과 사람의 판정이 같은지, 모델의 판정을 보여 주는 칸, worker가 판정했는지 보는 것). 사람의 판정은 실행(`run_id`)에 붙어 다시 실행한 자리의 앞 시도에 남는다. 적고 지우는 길(`answer_admin.py`)은 평가의 줄을 잠그고 끝났거나 중단된 평가만 받는다. 지울 때 모델의 판정도 까닭도 없는 답이면 까닭을 적는다. 정답률 옆의 '판정이 없는 수'(`not_judged`, `Accuracy.unjudged`)와 다시 돌리기가 까닭이 적혔는지로 세기 때문이다.
 - **데이터베이스가 받지 못하는 글자(값이 0인 글자, 짝 없는 서로게이트)와 상한(`content.py`의 상수)은 저장소에 닿기 전에 거른다.** 파일 검사와 저장 경로가 같은 규칙을 부른다.
+- **보고서의 값은 `report.py`의 `ReportDocument` 하나에 담는다.** JSON은 그것을 그대로 적고, HTML과 마크다운은 `report_layout.py`가 거기서 지은 문단과 표를 `report_render.py`가 그린다. 형식마다 따로 세면 숫자가 어긋난다.
+- **배치에 싣는 바깥의 글(운영자, 세트 파일, 모델, 도구)은 `report_layout.py`의 `Foreign`으로 싼다.** `str`에 끼워 넣으면 HTML과 마크다운의 이스케이프를 지나친다. 글을 고르지 않은 보고서는 질문, 요지, 답, 판정의 까닭, 실패의 글, 문서의 이름, 검색 인자를 `ReportDocument`에 아예 담지 않는다(세트와 모델의 이름, 계정, 항목 번호, 유형은 늘 담는다). 검색한 조각의 본문을 담는 칸은 두지 않는다.
