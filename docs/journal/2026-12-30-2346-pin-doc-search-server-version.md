@@ -323,6 +323,8 @@ CodeRabbit CLI가 이 컨테이너에 없어(`command -v coderabbit`이 빈 출�
 
 다시 돌린 명령: 커밋의 pre-commit이 갈음한다.
 
+PR 직전 리뷰: CodeRabbit CLI가 컨테이너에 없어(`command -v coderabbit cr`이 1) 대체 둘을 돌렸다. `/security-review`는 처음에 `origin/HEAD`가 없어 실패했고 `git remote set-head origin dev` 뒤에 돌았다. 지적 0(키·토큰·개인 정보·통제를 약하게 하는 지시를 봤다). `bug-perf-review`도 지적 0이다. 밀 주장 다섯 가운데 넷은 맞다고 했고, 11 세션의 요약 칸은 그 에이전트에 `get_session`이 없어 대 보지 못했다(그 주장의 근거는 이 세션이 읽은 `get_session` 출력이다).
+
 ## 회고 (넷째~여섯째 세션)
 
 낸 후보 일곱: 승인 4, 기각 3, 넘김 0. 만료할 항목은 없었다(`queue_open_rows.py`).
