@@ -79,5 +79,6 @@
 | [0073](0073-product-0-1-ships-by-2027-01-29-with-two-local-models-measured-and-no-pass-mark-after-the-user-approves-the-results.md) | 제품 0.1 판은 2027-01-29까지, 합격 숫자를 정해 두지 않고 로컬 모델 둘을 재서 나온 값을 그대로 적은 뒤 사용자의 승인을 받아 내며, 지원 범위 문서 한 장과 허락 없이는 쓸 수 없다고 적은 라이선스 파일을 함께 싣는다 | accepted | 2026-12-30 |
 | [0074](0074-cloud-sessions-pass-the-model-api-key-from-an-environment-variable-to-live-model-tests.md) | 클라우드 세션은 모델 API 키를 환경 변수에 두고, 실제 모델 시험 명령 앞에서 옮겨 담는다 | accepted | 2026-12-30 |
 | [0075](0075-answers-appear-while-the-model-writes-them-text-pieces-stay-out-of-the-trace-and-people-can-stop-a-run.md) | 답은 모델이 쓰는 대로 위젯과 관리 화면의 '대화'에 나타나고, 그 글 조각은 이벤트가 아니어서 트레이스에 남기지 않으며, 사람은 진행 중인 실행을 '멈추기' 단추로 끝낼 수 있다 | accepted | 2026-12-30 |
+| [0076](0076-mcp-servers-are-untrusted-by-default-their-results-reach-the-model-as-outside-text-and-changed-tool-definitions-wait-for-approval.md) | MCP 서버는 운영자가 서버 파일에 믿는다고 적기 전까지 믿지 않는 서버이고, 그 결과는 바깥 글로 감싸 모델에 넣으며, 도구 정의가 승인된 것과 달라지면 운영자가 승인할 때까지 그 서버를 쓰는 실행이 실패한다 | accepted | 2026-12-31 |
 
 ADR을 먼저 확인하는 상황 넷: 스택이나 라이브러리를 바꿀 때, 디렉터리나 층 경계를 바꿀 때, 디스크 형식(매니페스트, 이벤트)을 바꿀 때, 기존 코드가 왜 이렇게 되어 있는지 이해되지 않을 때.
