@@ -1,0 +1,114 @@
+# 티켓 08(검색 토큰 잇기)의 변이 표. 스크립트에 하위 명령이 없어 빨갰을 뿐인 안전장치의 시험이 그
+# 줄을 무는지 본다.
+# 사용: PYTHONUTF8=1 uv run python tools/mutate.py .scratch/deploy-package/probes/link_search_mutations.toml
+
+[[mutation]]
+name = "확인 컨테이너의 오류 글을 버리지 않는다"
+tests = ["tests/tools/test_manage_search.py", "-k", "확인이_돌지_못하면"]
+expect = "red"
+expect_output = ["assert 'rag_token-made-1' not in"]
+
+[[mutation.edit]]
+file = "deploy/reference/manage.sh"
+old = '''
+    check "$SEARCH_URL" </dev/null 2>/dev/null) || out=failed
+'''
+new = '''
+    check "$SEARCH_URL" </dev/null) || out=failed
+'''
+
+[[mutation]]
+name = "판정 컨테이너의 오류 글을 버리지 않는다"
+tests = ["tests/tools/test_manage_search.py", "-k", "판정하지_못하면"]
+expect = "red"
+expect_output = ["지어낸 run 실패: http://user"]
+
+[[mutation.edit]]
+file = "deploy/reference/manage.sh"
+old = '''
+    -c "$SEARCH_CHECK_PROGRAM" judge "$SEARCH_URL" </dev/null 2>/dev/null) || out=failed
+'''
+new = '''
+    -c "$SEARCH_CHECK_PROGRAM" judge "$SEARCH_URL" </dev/null) || out=failed
+'''
+
+[[mutation]]
+name = "프록시 판정을 환경 변수의 이름만으로 한다"
+tests = ["tests/tools/test_manage_search.py", "-k", "프록시_판정은"]
+expect = "red"
+expect_output = ["AssertionError: assert 'proxy' == 'direct'"]
+
+[[mutation.edit]]
+file = "deploy/reference/manage.sh"
+old = '''
+    if client._transport_for_url(httpx2.URL(url)) is not client._transport:
+'''
+new = '''
+    if any(name.lower() in ("http_proxy", "all_proxy") for name in os.environ) and (
+        "rag-engine" not in os.environ.get("NO_PROXY", "")
+    ):
+'''
+
+[[mutation]]
+name = "확인이 프록시로 갈 요청도 보낸다"
+tests = ["tests/tools/test_manage_search.py", "-k", "프록시로_갈_요청"]
+expect = "red"
+expect_output = ["+ unreachable"]
+
+[[mutation.edit]]
+file = "deploy/reference/manage.sh"
+old = '''
+        print("proxy")
+        raise SystemExit(0)
+'''
+new = '''
+        print("proxy") if mode == "judge" else None
+        if mode == "judge":
+            raise SystemExit(0)
+'''
+
+[[mutation]]
+name = "토큰의 꼴을 보지 않는다"
+tests = ["tests/tools/test_manage_search.py", "-k", "토큰_한_줄이_아닌"]
+expect = "red"
+expect_output = ["검색 토큰을 이었습니다. 문서 검색 서버가"]
+
+[[mutation.edit]]
+file = "deploy/reference/manage.sh"
+old = '''
+  [[ $token =~ ^[A-Za-z0-9._~+/=-]+$ ]] || die \
+'''
+new = '''
+  true || die \
+'''
+
+[[mutation]]
+name = "프록시를 보지 않고 토큰을 만든다"
+tests = ["tests/tools/test_manage_search.py", "-k", "프록시로_가면"]
+expect = "red"
+expect_output = ["검색 토큰을 이었습니다. 문서 검색 서버가"]
+
+[[mutation.edit]]
+file = "deploy/reference/manage.sh"
+old = '''
+  require_direct_search
+
+'''
+new = '''
+
+'''
+
+[[mutation]]
+name = "serve 만 다시 만든다"
+tests = ["tests/tools/test_manage_search.py", "-k", "잇기는_프록시를_보고"]
+expect = "red"
+expect_output = ["('compose', 'up', '-d', 'serve')"]
+
+[[mutation.edit]]
+file = "deploy/reference/manage.sh"
+old = '''
+  compose_in agent-os up -d || die \
+'''
+new = '''
+  compose_in agent-os up -d serve || die \
+'''

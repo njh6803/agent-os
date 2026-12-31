@@ -56,13 +56,15 @@ expect_output = ["AssertionError: 잇는 네트워크를 만드는 호출이 하
 [[mutation.edit]]
 file = "deploy/reference/manage.sh"
 old = '''
-  check_docker
-  require_env_files
   ensure_join_network
+
+  for side in "${SIDES[@]}"; do
+    if sync_compose_file "$side"; then
 '''
 new = '''
-  check_docker
-  require_env_files
+
+  for side in "${SIDES[@]}"; do
+    if sync_compose_file "$side"; then
 '''
 
 # 티켓 07(끄기와 상태 보기). 시험은 명령이 없어 빨갰을 뿐이라, 지키는 줄을 하나씩 망가뜨린다.
