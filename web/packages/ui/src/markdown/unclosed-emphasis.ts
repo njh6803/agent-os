@@ -10,33 +10,46 @@
 // - 닫는 묶음은 그 앞의 같은 길이 여는 묶음 가운데 가장 가까운 것과 짝짓고, 짝끼리 엇갈리지 않는다.
 // - 여는 묶음의 바로 앞과 닫는 묶음의 바로 뒤가 둘 다 ASCII 숫자인 짝은 짓지 않는다(`2*(3+4)*5`). 숫자 사이 기호의 변환
 //   (차례 3)이 글자로 둘 모양인데, 이 변환이 지은 강조에는 위치가 없어 차례 3이 판정하지 못하기 때문이다.
+// - 글자나 숫자 바로 뒤에 붙은 별표 하나는 여는 묶음으로 보지 않는다(`홍*동 고객님(본인)*은`). 까닭은 바로 위와 같다. 글자
+//   노드가 별표로 시작하면 앞 글자가 옆 노드에 있어(끊은 주소의 링크) 원문에서 본다(`https://www.example.co.kr*와`).
 // 역슬래시나 문자 참조로 쓴 별표(`\*`, `&#42;`)는 글자 노드의 값에서 보통 별표와 구별되지 않는다. 그래서 원문의 그 범위에
-// 그런 표기가 있는 글자 노드와, 위치가 없는 글자 노드(다른 변환이 만든 것)는 통째로 건너뛴다. 밑줄은 다시 짝짓지 않는다
-// (숫자 사이 기호의 변환이 밑줄 강조를 늘 글자로 둔다).
+// 그런 표기가 있는 글자 노드와, 위치가 없는 글자 노드(다른 변환이나 라이브러리가 만든 것)는 통째로 건너뛴다. 밑줄은 다시
+// 짝짓지 않는다(숫자 사이 기호의 변환이 밑줄 강조를 늘 글자로 둔다).
 //
 // 받아들이는 한계: 파서가 이미 엉뚱하게 짝지은 것은 고치지 못한다(`**가(1)**는 나**다** 끝` 의 가운데 둘). 글자로 쓴 별표
 // 둘이 굵게로 짝지어지기도 한다(`src/**(전부)와 test/**`).
-import type { PhrasingContent, Root, Text } from "mdast";
-import { forEachPhrasingParent, isAsciiDigit, mergeText, sourceRange, text } from "./tree";
+import type { PhrasingContent, Root } from "mdast";
+import {
+  forEachPhrasingParent,
+  isAsciiDigit,
+  letterOrDigitBefore,
+  mergeText,
+  sourceRange,
+  text,
+} from "./tree";
 
 type Width = 1 | 2;
+/** 노드 조각과 별표 묶음 조각. `opens` 는 여는 묶음이 될 수 있는가이다. */
 type Piece =
   | { readonly kind: "node"; readonly node: PhrasingContent }
-  | { readonly kind: "run"; readonly width: Width };
+  | { readonly kind: "run"; readonly width: Width; readonly opens: boolean };
 
 const ESCAPED_ASTERISK = /\\\*|&(?:#0*42|#[xX]0*2[aA]|ast|midast);/;
 const ASTERISKS = /\*+/g;
 
-function eligible(node: Text, source: string): boolean {
-  const range = sourceRange(node);
-  return range !== null && !ESCAPED_ASTERISK.test(source.slice(range.start, range.end));
+/** 별표를 다시 짝지을 수 있는 글자 노드이면 원문의 범위를, 아니면 null 을 낸다. */
+function eligibleRange(node: PhrasingContent, source: string): ReturnType<typeof sourceRange> {
+  const range = node.type === "text" ? sourceRange(node) : null;
+  if (range === null) return null;
+  return ESCAPED_ASTERISK.test(source.slice(range.start, range.end)) ? null : range;
 }
 
 /** 자식을 노드 조각과 별표 묶음 조각으로 나눈다. 다시 짝지을 수 없는 글자 노드는 통째로 노드 조각이다. */
 function split(children: readonly PhrasingContent[], source: string): Piece[] {
   const pieces: Piece[] = [];
   for (const child of children) {
-    if (child.type !== "text" || !eligible(child, source)) {
+    const range = eligibleRange(child, source);
+    if (child.type !== "text" || range === null) {
       pieces.push({ kind: "node", node: child });
       continue;
     }
@@ -47,7 +60,11 @@ function split(children: readonly PhrasingContent[], source: string): Piece[] {
       if (match.index > last) {
         pieces.push({ kind: "node", node: text(child.value.slice(last, match.index)) });
       }
-      pieces.push({ kind: "run", width });
+      const afterWord =
+        match.index === 0
+          ? letterOrDigitBefore(source, range.start)
+          : letterOrDigitBefore(child.value, match.index);
+      pieces.push({ kind: "run", width, opens: width === 2 || !afterWord });
       last = match.index + width;
     }
     if (last === 0) pieces.push({ kind: "node", node: child });
@@ -99,7 +116,7 @@ function pair(pieces: readonly Piece[]): Map<number, number> {
       const other: Width = piece.width === 1 ? 2 : 1;
       const otherOpener = open[other];
       if (otherOpener !== null && otherOpener > opener) open[other] = null;
-    } else if (hugs(pieces[index + 1], "start")) {
+    } else if (piece.opens && hugs(pieces[index + 1], "start")) {
       open[piece.width] = index;
     }
   });
