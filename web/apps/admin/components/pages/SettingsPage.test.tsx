@@ -63,7 +63,7 @@ describe("설정 화면", () => {
 });
 
 describe("틀과 탐색", () => {
-  test("탐색은 관리 화면이라는 이름 하나이고 플러그인, 대화, 설정의 차례로 그 화면으로 간다", async () => {
+  test("탐색은 관리 화면이라는 이름 하나이고 플러그인, 대화, 평가, 설정의 차례로 그 화면으로 간다", async () => {
     await openSettings();
 
     expect(screen.getAllByRole("navigation")).toHaveLength(1);
@@ -71,6 +71,7 @@ describe("틀과 탐색", () => {
     expect(links.map((link) => [link.textContent, link.getAttribute("href")])).toEqual([
       ["플러그인", "/"],
       ["대화", "/chat"],
+      ["평가", "/evals"],
       ["설정", "/settings"],
     ]);
   });
