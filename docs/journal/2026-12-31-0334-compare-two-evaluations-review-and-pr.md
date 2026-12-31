@@ -56,3 +56,4 @@ HIGH·MEDIUM 지적 없음. 취약점을 찾는 하위 작업 하나가 코드�
 - 첫 커밋 시도는 pre-commit의 pyright가 빨갰다: 더한 단언이 읽는 `accuracy`가 시험의 `_Row` 타입에 없었다(출력에서 봤다). 타입에 칸을 더했다. 같은 시도의 pytest와 web-verify는 Passed였다
 - 리뷰 수정의 커밋 `a35ec2c0`이 pre-commit을 지났다(커밋이 만들어졌다)
 - 변이 표 전체 실행(그 커밋을 만들고 `origin/dev` 7c883968을 합친 뒤): `comparison_mutations.toml` 13개, `report_mutations.toml` 9개가 모두 기대대로 빨강(`tools/mutate.py`의 출력에서 봤다)
+- `origin/dev`의 answer-eval 16(19023059)을 합치며 `.scratch/answer-eval/probes/README.md`가 충돌했고 양쪽 행을 모두 남겼다. 첫 합치기 커밋은 둘이 빨갰다. 표 아래 빈 줄을 충돌 표시와 함께 지운 것(check-md-tables, 고쳤다)과 web-verify의 Storybook 시험이 모듈을 내려받지 못한 것(`Failed to fetch dynamically imported module`)이다. 뒤의 것은 `pnpm -C web verify`를 홀로 돌리자 통과했다(종료 코드 0). 동시에 돈 검사의 부하 때문으로 어림한다

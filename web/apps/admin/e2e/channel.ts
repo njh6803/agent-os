@@ -1,5 +1,5 @@
 // 흐름이 계정의 로그인 쿠키로 보내는 화면 밖의 요청(web-admin 명세 "e2e"). 멈춘 실행을 만드는 `POST /runs` 와, 오래된 화면의
-// "다른 곳"인 결정이다. 화면과 같은 중계(`/api/*`)를 지나되 브라우저의 포커스를 건드리지 않는다. 탭을 바꾸면 포커스
+// "다른 곳"인 결정, 그리고 평가 흐름의 평가 세트 만들기와 평가 시작이다. 화면과 같은 중계(`/api/*`)를 지나되 브라우저의 포커스를 건드리지 않는다. 탭을 바꾸면 포커스
 // 재검증이 먼저 새 일시정지를 읽어, 옛 자리를 보낼 기회가 사라질 수 있다.
 //
 // 자격은 준비가 만든 시스템 관리자 계정의 로그인이다. 로그인 응답의 `Set-Cookie` 값(`__Host-aos_at` 은 `Secure` 라 http 주소의
@@ -34,6 +34,11 @@ async function loginCookie(request: APIRequestContext): Promise<string> {
   const response = await request.post(`${adminUrl}/api/auth/login`, {
     data: { name: accountName, password: accountPassword },
   });
+  return cookieOf(response);
+}
+
+/** 로그인 응답의 `Set-Cookie` 줄에서 `Cookie` 머리의 값을 만든다. 로그인이 실패했으면 던진다. */
+export function cookieOf(response: APIResponse): string {
   if (!response.ok()) {
     throw new Error(`로그인이 실패했다(${String(response.status())})`);
   }
@@ -99,6 +104,48 @@ export async function continueRun(
     { headers: { Cookie: await loginCookie(request) }, data: { agent, request: text } },
   );
   return finishedOf(await eventsOf(response));
+}
+
+type NewEvaluationSet = components["schemas"]["NewEvaluationSet"];
+type EvaluationStart = components["schemas"]["EvaluationStart"];
+
+/** 관리 API로 평가 세트를 만들고 그 식별자를 준다. */
+export async function createEvaluationSet(
+  request: APIRequestContext,
+  set: NewEvaluationSet,
+): Promise<string> {
+  const { adminUrl } = stack();
+  const response = await request.post(`${adminUrl}/api/evaluation-sets`, {
+    headers: { Cookie: await loginCookie(request) },
+    data: set,
+  });
+  if (!response.ok()) {
+    throw new Error(
+      `평가 세트를 만들지 못했다(${String(response.status())}): ${await response.text()}`,
+    );
+  }
+  const body: unknown = await response.json();
+  if (typeof body !== "object" || body === null || !("id" in body) || typeof body.id !== "string") {
+    throw new Error("평가 세트의 응답에 식별자가 없다");
+  }
+  return body.id;
+}
+
+/** 관리 API로 평가를 시작한다. 줄에 서고, 준비가 띄운 worker 가 돌린다. */
+export async function startEvaluation(
+  request: APIRequestContext,
+  start: EvaluationStart,
+): Promise<void> {
+  const { adminUrl } = stack();
+  const response = await request.post(`${adminUrl}/api/evaluations`, {
+    headers: { Cookie: await loginCookie(request) },
+    data: start,
+  });
+  if (!response.ok()) {
+    throw new Error(
+      `평가를 시작하지 못했다(${String(response.status())}): ${await response.text()}`,
+    );
+  }
 }
 
 /** 스트림이 끝남으로 끝났으면 그 실행 식별자. */
