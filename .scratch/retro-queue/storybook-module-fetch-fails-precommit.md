@@ -2,7 +2,7 @@
 
 **상태:** 열림
 **어디로:** 다섯 번째에 `diagnosing-bugs`로 원인을 먼저 가른 뒤 고칠 자리를 정한다. 후보는 `web/vitest.config.ts`, `web/packages/ui/.storybook/main.ts`(앱 셋의 같은 파일도), `tools/run_checks.py`
-**승인:** 사용자 승인 2026-12-24, 4회차, 일지 2026-10-29-01-next-session-prune-check.md·2026-12-09-0939-backup-schedule-routes-and-preview.md·2026-12-24-1921-storybook-module-fetch-queue.md(3·4회차의 원문). ADR 불필요 자체 승인 2026-12-31, 5회차, 일지 2026-12-31-1457-create-empty-evaluation-set.md(앞 세션의 `tools/run_checks.py` 에서 스토리 파일 47개가 불러오기에 실패했고, 로그에 Vite 가 시험 도중 `lucide-react` 아이콘을 최적화하고 새로 고친 줄이 있었다. 이 세션은 그 로그를 보지 않았고 일지의 기록으로 센다).
+**승인:** 사용자 승인 2026-12-24, 4회차, 일지 2026-10-29-01-next-session-prune-check.md·2026-12-09-0939-backup-schedule-routes-and-preview.md·2026-12-24-1921-storybook-module-fetch-queue.md(3·4회차의 원문). ADR 불필요 5회차 2026-12-31, 일지 2026-12-31-1541-evaluation-items-tab-and-run-panel.md(클라우드에서 dev를 합친 뒤 `tools/run_checks.py`의 web-verify. `optimized dependencies changed. reloading` 뒤 시험 파일 47개. `pnpm -C web verify`를 다시 돌리면 통과). 자체 승인 2026-12-31, 6회차, 일지 2026-12-31-1457-create-empty-evaluation-set.md(앞 세션의 `tools/run_checks.py` 에서 스토리 파일 47개가 불러오기에 실패했고, 로그에 Vite 가 시험 도중 `lucide-react` 아이콘을 최적화하고 새로 고친 줄이 있었다. 이 세션은 그 로그를 보지 않았고 일지의 기록으로 센다).
 
 | 회차 | 날짜 | 막힌 커밋 | 그때 적힌 것 |
 |---|---|---|---|

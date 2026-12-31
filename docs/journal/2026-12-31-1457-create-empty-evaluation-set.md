@@ -142,10 +142,10 @@ Minor 를 고치며 화면 코드를 처음 건드려 `/sync-design-system 확�
 |---|---|---|
 | 클라우드 인계가 병합 승인을 잃는다 | 승인, 회차로 세기(열린 항목이 처방) | `handoff-drops-merge-approval` 8회차 |
 | 합친 뒤 전체 검사를 도는 사이 `dev` 가 또 앞선다 | 승인, 회차로 세기 | `merge-reverify-loops-while-dev-moves` 7회차 |
-| web-verify 의 브라우저 연결이 메모리 부족으로 끊긴다 | 승인, 회차로 세기 | `storybook-browser-connection-drops-precommit` 8회차 |
-| 시험 도중 Vite 최적화로 스토리를 불러오지 못한다(앞 세션) | 승인, 회차로 세기 | `storybook-module-fetch-fails-precommit` 5회차 |
-| 클라우드에서 디자인 시스템 확인이 승인 창 셋과 큰 컨텍스트를 쓴다 | 승인, 회차로 세기 | `sync-skill-lacks-cloud-artifact-tools` 17회차 |
-| 스킬의 `gh pr` 명령이 클라우드에서 막힌다 | 승인, 회차로 세기 | `skills-call-gh-pr-blocked-in-cloud` 23회차 |
+| web-verify 의 브라우저 연결이 메모리 부족으로 끊긴다 | 승인, 회차로 세기 | `storybook-browser-connection-drops-precommit` 9회차 |
+| 시험 도중 Vite 최적화로 스토리를 불러오지 못한다(앞 세션) | 승인, 회차로 세기 | `storybook-module-fetch-fails-precommit` 6회차 |
+| 클라우드에서 디자인 시스템 확인이 승인 창 셋과 큰 컨텍스트를 쓴다 | 승인, 회차로 세기 | `sync-skill-lacks-cloud-artifact-tools` 18회차 |
+| 스킬의 `gh pr` 명령이 클라우드에서 막힌다 | 승인, 회차로 세기 | `skills-call-gh-pr-blocked-in-cloud` 24회차 |
 | 메시지 파일 쓰기가 거절된 채 커밋한다(앞 세션) | 승인, 회차로 세기 | `commit-message-file-older-than-head` 2회차 |
 | 대 보지 않은 사실 문장을 일지와 주석에 썼다 | 승인, 회차로 세기(지침을 어겨 리뷰가 잡음) | `0347` 18회차 |
 | 409 글을 기다리지 않는 화면 시험 둘 | 승인, 고침(사건 하나) | 이 PR. 티켓 27 의 `회고 반영` 줄 |
@@ -158,3 +158,16 @@ Minor 를 고치며 화면 코드를 처음 건드려 `/sync-design-system 확�
 
 PR #903 을 병합한 뒤, answer-eval 의 21, 22, 23 번 티켓은 막는 티켓이 모두 done 이다(각 티켓의 `Blocked by` 줄). 결정표의 "구현(나란히)" 줄이 맞는지는 병합 뒤에 이미 도는 세션을 빼고 정한다. 회차 5 이상인 대기열 항목은 기능의 마지막 티켓 뒤의 chore 가 가져간다.
 
+## 봇 회차와 둘째 dev 합치기 (이어받은 세션)
+
+- claude-review 둘째 회차(PR 코멘트): Minor 1건, Nit 1건. 둘째 회차부터는 Critical·Major 만 고쳐(`merge.md` 2) 고치지 않고 보류 이유를 PR 코멘트에 남겼다.
+- CI 를 기다리는 동안 `dev` 에 PR #900(answer-eval 21)이 병합돼 PR 이 충돌 상태가 됐다. 충돌은 대기열 항목 넷의 승인 줄이었고, `dev` 쪽 줄 뒤에 이 세션의 회차를 다음 번호로 이었다. 위 회고 표의 회차 수도 그 번호로 고쳤다.
+
+## 다음 (보류한 일)
+
+PR #903 의 claude-review 가 낸 것 가운데 뒤로 넘긴 둘이다.
+
+- `useCreateEvaluationSet` 이 서버 기본값과 같은 빈 설정을 리터럴로 다시 적는다. 상수로 이름 붙이고 서버와 어긋남을 잡는 단언을 둔다.
+- 평가 세트 이름 검증(`MAX_NAME_LENGTH`, 코드 포인트로 세기)이 만들기 창에만 있다. 올리기 창과 설정 화면의 `maxLength={100}` 을 고치는 일(`spawn_task` 로 띄운 것)에서 한 자리로 모은다.
+
+- 둘째 합치기 커밋의 첫 시도는 `web-verify` 의 위젯 관리 화면 스토리 시험 2개(`LoginServersScreen`·`SitesScreen` 의 `Filled`, 좁은 폭)가 60000ms 시간 초과로 실패해 커밋되지 않았다. 이 티켓과 PR #900 이 손대지 않은 앱이다. 두 파일만 돌리면 12개가 통과했다(명령 출력). 부하 때문으로 읽었다(어림). 코드는 고치지 않고 다시 커밋했다.
