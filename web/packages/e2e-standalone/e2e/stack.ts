@@ -290,6 +290,9 @@ async function imagesToRun(): Promise<{ namespace: string; version: string }> {
         "--file",
         `deploy/images/${image}.Dockerfile`,
         ...label,
+        // 라이선스 글은 저장소 맨 위에서 가져온다. 판 내기의 bake 목록(docker-bake.hcl)과 같은 둘째 맥락이다.
+        "--build-context",
+        "repo=.",
         "--tag",
         name(repository),
         "web",

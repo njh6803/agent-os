@@ -2,6 +2,6 @@
 
 **상태:** 열림
 **어디로:** 다섯 번째에 `diagnosing-bugs`로 원인을 먼저 가른 뒤 고칠 자리를 정한다. 후보는 `web/vitest.config.ts`, `tools/run_checks.py`
-**승인:** 자체 승인 2026-12-30, 1회차, 일지 2026-12-30-0702-cannot-answer-notice.md. ADR 불필요
+**승인:** 자체 승인 2026-12-30, 1회차, 일지 2026-12-30-0702-cannot-answer-notice.md. ADR 불필요. 2회차 2026-12-31, 일지 2026-12-31-0835-cloud-session-sets-origin-head.md(같은 파일, 오류 코드 `VITEST_BROWSER_CONNECTION_CLOSED`)
 
 `storybook-module-fetch-fails-precommit`은 같은 검사의 실패지만 찍힌 오류가 달라 회차를 잇지 않고 따로 센다. 원인이 같은지는 가르지 않았다. 다음에 나면 찍힌 오류 문구를 그대로 적는다.
