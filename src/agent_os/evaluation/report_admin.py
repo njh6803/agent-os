@@ -15,6 +15,7 @@ from typing import Literal
 from uuid import UUID
 
 import anyio.to_thread
+from pydantic import BaseModel
 
 from agent_os.core.ports import PluginError, TraceStore, UnknownEvent
 from agent_os.evaluation.content import ReadingRule
@@ -22,11 +23,11 @@ from agent_os.evaluation.ports import EvaluationTraces
 from agent_os.evaluation.report import (
     NO_RECORD,
     UNREADABLE_RECORD,
-    ReportDocument,
     RunRecord,
     build_report,
     run_record,
 )
+from agent_os.evaluation.report_layout import Block, Inline, layout, title
 from agent_os.evaluation.report_render import render_html, render_json, render_markdown
 from agent_os.evaluation.run_admin import (
     EvaluationAbsent,
@@ -35,13 +36,13 @@ from agent_os.evaluation.run_admin import (
     version_of,
 )
 from agent_os.evaluation.slots import results_by_slot
-from agent_os.evaluation.store import EvaluationState, EvaluationStore, StoredEvaluation
+from agent_os.evaluation.store import EvaluationState, EvaluationStore, StoredAttempt
 from agent_os.evaluation.verdicts import by_run
 from agent_os.sdk import RunId
 
 type ReportFormat = Literal["html", "markdown", "json"]
 
-_RUNNING: frozenset[EvaluationState] = frozenset({"queued", "running", "stopping"})
+RUNNING_STATES: frozenset[EvaluationState] = frozenset({"queued", "running", "stopping"})
 _RUNNING_REASON = "기다리는 중이거나 도는 중이거나 중지하는 중인 평가는 내려받지 못한다"
 
 
@@ -68,7 +69,7 @@ class ReportAdmin:
             record = await work.find_evaluation(evaluation_id)
             if record is None:
                 raise EvaluationAbsent
-            if record.state in _RUNNING:
+            if record.state in RUNNING_STATES:
                 raise EvaluationConflict(_RUNNING_REASON)
             found = await work.find_set(record.set_id)
             if found is None:
@@ -78,22 +79,30 @@ class ReportAdmin:
             humans = by_run(await work.list_verdicts([record.id]))
         records: dict[str, RunRecord] | None = None
         if texts:
-            run_ids = [
-                result.run_id
-                for result in results_by_slot(attempts).values()
-                if result.run_id is not None
-            ]
-            # 기록은 파일이라 클 수 있어, 읽는 동안 다른 요청이 서지 않게 다른 스레드에서 읽는다
-            records = await anyio.to_thread.run_sync(
-                _read_records,
-                self._traces.for_evaluation(evaluation_id),
-                run_ids,
-                version.settings.reading,
+            records = await records_of(
+                self._traces, evaluation_id, attempts, version.settings.reading
             )
             async with self._store.transaction() as work:
                 await locked_evaluation(work, evaluation_id)
         document = build_report(record, found.name, version, attempts, humans, records)
-        return _file(document, record, report_format)
+        stem = f"evaluation-{record.started_at:%Y%m%d-%H%M}-{record.id.hex[:8]}"
+        return report_file(stem, report_format, document, title(document), layout(document))
+
+
+async def records_of(
+    traces: EvaluationTraces,
+    evaluation_id: UUID,
+    attempts: Sequence[StoredAttempt],
+    reading: ReadingRule,
+) -> dict[str, RunRecord]:
+    """자리의 결과마다의 실행 기록. 실행 식별자가 열쇠다."""
+    run_ids = [
+        result.run_id for result in results_by_slot(attempts).values() if result.run_id is not None
+    ]
+    # 기록은 파일이라 클 수 있어, 읽는 동안 다른 요청이 서지 않게 다른 스레드에서 읽는다
+    return await anyio.to_thread.run_sync(
+        _read_records, traces.for_evaluation(evaluation_id), run_ids, reading
+    )
 
 
 def _read_records(
@@ -115,15 +124,19 @@ def _read_records(
     return records
 
 
-def _file(
-    document: ReportDocument, record: StoredEvaluation, report_format: ReportFormat
+def report_file(
+    stem: str,
+    report_format: ReportFormat,
+    document: BaseModel,
+    heading: Inline,
+    blocks: Sequence[Block],
 ) -> ReportFile:
-    """파일 이름은 평가를 시작한 때(UTC)와 식별자의 앞 여덟 글자다."""
-    stem = f"evaluation-{record.started_at:%Y%m%d-%H%M}-{record.id.hex[:8]}"
+    """파일 이름은 `stem`에 확장자를 붙인 것이다. JSON은 `document`를, HTML과 마크다운은 제목과
+    문단과 표를 그린다."""
     match report_format:
         case "html":
-            return ReportFile(f"{stem}.html", "text/html", render_html(document))
+            return ReportFile(f"{stem}.html", "text/html", render_html(heading, blocks))
         case "markdown":
-            return ReportFile(f"{stem}.md", "text/markdown", render_markdown(document))
+            return ReportFile(f"{stem}.md", "text/markdown", render_markdown(heading, blocks))
         case "json":
             return ReportFile(f"{stem}.json", "application/json", render_json(document))

@@ -2005,6 +2005,18 @@ EXISTING_COMPONENTS = frozenset(
         "EvaluationVerdictCounts",
         "EvaluationRatio",
         "EvaluationReport",
+        "EvaluationChange",
+        "EvaluationChangeCounts",
+        "EvaluationComparedAccuracy",
+        "EvaluationComparedAccuracySide",
+        "EvaluationComparedCount",
+        "EvaluationComparedItem",
+        "EvaluationComparedNumbers",
+        "EvaluationComparedRatio",
+        "EvaluationComparedType",
+        "EvaluationComparison",
+        "EvaluationComparisonNotices",
+        "EvaluationRoundsOutcome",
         "EvaluationRun",
         "EvaluationSearchCount",
         "EvaluationSearchHits",
@@ -2233,6 +2245,7 @@ BACKUP_CONFLICTS = {
 # 중지, 이어 돌리기, 다시 돌리기도 낸다(티켓 08). 상태가 그 요청을 허락하지 않는 것 따위다.
 # 평가 지우기도 낸다(티켓 13). 끝나지도 중단되지도 않은 평가다.
 # 사람의 판정 적기와 지우기도 낸다(티켓 11). 같은 상태 조건이다.
+# 견주기와 견준 보고서도 낸다(티켓 15). 돌고 있거나 돌지 않은 자리가 있는 평가다.
 EVALUATION_CONFLICTS = {
     ("/evaluation-sets", "post"),
     ("/evaluation-sets/{set_id}", "put"),
@@ -2245,6 +2258,8 @@ EVALUATION_CONFLICTS = {
     ("/evaluations/{evaluation_id}/answers/{run_id}/verdict", "put"),
     ("/evaluations/{evaluation_id}/answers/{run_id}/verdict", "delete"),
     ("/evaluations/{evaluation_id}/report", "get"),
+    ("/evaluation-comparison", "get"),
+    ("/evaluation-comparison/report", "get"),
 }
 ADMIN_CONFLICTS = ACCOUNT_CONFLICTS | BACKUP_CONFLICTS | EVALUATION_CONFLICTS
 
