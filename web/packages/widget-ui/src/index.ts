@@ -19,6 +19,7 @@ export {
 export {
   endedForLogin,
   INITIAL,
+  pendingQuestionOf,
   phaseOf,
   reduce,
   waitingApproval,
@@ -42,13 +43,17 @@ export {
   DEFAULT_LOGIN_LABEL,
   EXPIRED_LOGIN_LABEL,
   isSignedInAnswer,
+  loginBranchOf,
   MISSING_LOGIN_MARK,
   screenOf,
+  type LoginBranch,
 } from "./lib/login";
 export { judgeLogout, LOGOUT_TIMEOUT_MS, requestLogout, type LogoutAlert } from "./lib/logout";
 export { WATCH_MS, type NewWindow } from "./lib/newWindow";
 export { noticeGateProblem } from "./lib/notice";
 export {
+  carriesPending,
+  lacksLoginMark,
   meet,
   judgeOthers,
   takenOverSaved,

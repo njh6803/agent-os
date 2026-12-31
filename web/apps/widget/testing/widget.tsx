@@ -3,8 +3,8 @@
 
 import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent, { type UserEvent } from "@testing-library/user-event";
-import { http } from "msw";
-import { vi } from "vitest";
+import { http, HttpResponse } from "msw";
+import { expect, vi } from "vitest";
 import { WidgetPage } from "../components/pages/WidgetPage";
 import { ReceiveStoresContext } from "../lib/received";
 import { api, items, network } from "./network";
@@ -27,6 +27,42 @@ export function openWidget(query = QUERY): UserEvent {
   return user;
 }
 
+/** 위젯 설정(`site=shop`)을 받는 위젯의 질의. 로그인 주소는 위젯 설정이 준다. */
+export const SITE_QUERY = "site=shop";
+
+export const LOGIN_URL = "https://shop.example/login";
+
+/** 위젯 설정에 응답을 건다. 로그인 주소는 기본으로 준다. */
+export function serveSettings(overrides: Record<string, unknown> = {}): void {
+  network.use(
+    http.get(new URL("/widget-settings/shop", window.location.origin).href, () =>
+      HttpResponse.json({
+        schema_version: 1,
+        agent: "order-helper",
+        heading: "주문 도우미",
+        login_url: LOGIN_URL,
+        ...overrides,
+      }),
+    ),
+  );
+}
+
+/** 값 파일과 위젯 설정을 다 받아 입력창이 열릴 때까지 기다린다. */
+export async function opened(): Promise<void> {
+  await waitFor(() => {
+    const box = requestBox();
+    expect("disabled" in box && box.disabled === true).toBe(false);
+  });
+}
+
+/** 위젯 설정을 걸고 사이트의 위젯을 열어 입력창이 열릴 때까지 기다린다. */
+export async function openSiteWidget(overrides: Record<string, unknown> = {}): Promise<UserEvent> {
+  serveSettings(overrides);
+  const user = openWidget(SITE_QUERY);
+  await opened();
+  return user;
+}
+
 export function requestBox(): HTMLElement {
   return screen.getByRole("textbox", { name: "질문" });
 }
@@ -46,6 +82,13 @@ export function band(): HTMLElement {
     throw new Error("입력창 앞의 status 가 없다");
   }
   return last;
+}
+
+/** 지금 화면의 요청 상자에 선 글들. 요청 상자는 화면 읽기 프로그램에 "요청: " 으로 시작한다. */
+export function shownRequests(): string[] {
+  return screen
+    .queryAllByText("요청:")
+    .map((label) => label.parentElement?.textContent.replace("요청: ", "") ?? "");
 }
 
 /** 화면 읽기 프로그램이 읽는 글. aria-hidden 인 것을 뺀다. */

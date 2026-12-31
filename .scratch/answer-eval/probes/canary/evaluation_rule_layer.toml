@@ -5,8 +5,8 @@
 # 06 이 더한 검사 결과 문장을 (5) 로, 13 이 더한 잠금과 `snapshot()` 문장을 (6)·(7) 로, 10 이 더한 판정 문장을
 # (8) 로, 09 가 더한 미리 승인한 도구의 문장을 (9) 로, 11 이 더한 사람의 판정 문장을 (10) 으로, 12 가 더한 설정의
 # 지문 문장을 (11) 로 묻는다. 실험군은 12 가 `paths` 에 더한 시험 파일이다.
-# 최신 결과: 통과 4(2026-12-31, 클라우드 세션의 feature/14-report-file-in-three-formats,
-# claude 2.1.358, 9e51da4 위의 커밋하지 않은 작업 트리. 일지 2026-12-31-0007-report-file-in-three-formats).
+# 최신 결과: 통과 4(2026-12-31, 클라우드 세션의 feature/15-compare-two-evaluations,
+# claude 2.1.358, 2f63809 위의 커밋하지 않은 작업 트리. 일지 2026-12-31-0233-compare-two-evaluations).
 # 실험군 셋이 기대 구절을 옮겼고 대조군은 옮기지 못했다.
 # 돌리는 법: uv run python tools/canary.py .scratch/answer-eval/probes/canary/evaluation_rule_layer.toml <출력 디렉터리>
 kind = "rule"

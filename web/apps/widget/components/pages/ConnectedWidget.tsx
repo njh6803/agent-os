@@ -119,6 +119,8 @@ export function ConnectedWidget({
   // 지난 토큰 답. 누가 물었든(요청, 돌아온 신호, 로그인 단추, 화면을 누름) 보관소가 받은 답마다 알려, 화면이 늘 마지막 답
   // 하나로 정해진다. 거절 알림은 따로 든다. 거절 문장은 사이트가 낸 것이라 화면에만 보이고 console 에는 남기지 않는다.
   const [last, setLast] = useState<TokenAnswer | null>(null);
+  // 로그인 요구의 갈래를 가를 때 대화가 읽는다. `last` 와 같은 값이고, 답이 온 순간 바로 읽혀야 해서 ref 로도 든다.
+  const latestAnswer = useRef<TokenAnswer | null>(null);
   const [denial, setDenial] = useState<string | null>(null);
   // URL 방식의 창이 물을 곳을 잃었다(lib/token.ts 의 `no-opener`). 한 번 서면 이 길이 이어지는 동안 그대로다. 화면은 문장을 보이고
   // 입력창과 줄의 단추와 "새 대화"를 막되, 줄은 앞서 받은 답(`last`)대로 남긴다. 그래서 이 답은 `last` 를 바꾸지 않는다.
@@ -134,6 +136,7 @@ export function ConnectedWidget({
       answerWatch.current(answer);
       return;
     }
+    latestAnswer.current = answer;
     setLast(answer);
     if (answer.kind === "denied") {
       setDenial(answer.message ?? DEFAULT_DENIAL);
@@ -162,6 +165,7 @@ export function ConnectedWidget({
   }, [embedded, values, resolved.agent, observe]);
   // 길이 바뀌면 앞 길의 답과 알림은 이 길의 것이 아니다.
   useEffect(() => {
+    latestAnswer.current = null;
     setLast(null);
     setDenial(null);
     setOpenerGone(false);
@@ -207,6 +211,7 @@ export function ConnectedWidget({
     (answer) => {
       signalWatch.current(answer);
     },
+    { url: resolved.loginUrl, lastAnswer: () => latestAnswer.current },
   );
   // 고지 확인과 "로그인 없이 계속" 뒤의 답은 요청이 쓴 답이 아니라 대화가 스스로 받지 못한다. 로그인 단추 뒤의 물음처럼
   // `receive` 로 알려, 그 사이에 사람이 바뀌었으면 대화를 비우거나 넘겨받는다(입력창은 위의 규칙대로). 토큰을 받았으면 `receive` 가 토큰이
@@ -307,16 +312,39 @@ export function ConnectedWidget({
     }
   }, [missingMarkFor]);
 
+  // 단추를 누른 뒤의 문장과 링크는 누른 단추 곁에만 선다. 안내의 단추와 그 밖의 단추(줄, 카드, 만료 알림)를 가른다.
+  const [pressedBy, setPressedBy] = useState<"notice" | "other">("other");
+  const pressLogin = (by: "notice" | "other") => () => {
+    setPressedBy(by);
+    loginWindow.open();
+  };
+  const windowFor = (by: "notice" | "other") => (pressedBy === by ? loginWindow.state : "idle");
   const loginButton =
     resolved.loginUrl === null
       ? null
       : {
           label: resolved.loginLabel,
           url: resolved.loginUrl,
-          window: loginWindow.state,
-          onPress: loginWindow.open,
+          window: windowFor("other"),
+          onPress: pressLogin("other"),
           // 줄 밖의 안내 단추(카드, 막대, 소개)가 읽는 값이다. 줄 안의 단추는 줄의 `frozen` 이 막는다.
           disabled: openerGone,
+        };
+  // 로그인 요구로 끝난 질문 아래의 안내. 위젯이 스스로 로그인 단추를 그리는 두 때(만료 알림, 로그인 없이 계속할 수 없는 거절)에는
+  // 안내에 단추를 두지 않아, 같은 일을 하는 단추가 둘이 되지 않는다.
+  const notice: LoginView["notice"] =
+    resolved.loginUrl === null
+      ? null
+      : {
+          button:
+            ready && (screen.kind === "expired" || screen.kind === "locked")
+              ? null
+              : {
+                  url: resolved.loginUrl,
+                  window: windowFor("notice"),
+                  onPress: pressLogin("notice"),
+                  disabled: openerGone,
+                },
         };
   // 만료 알림. "다시 로그인"은 로그인 단추와 같은 길이고(창을 열고 든 토큰을 버린 뒤 묻는다) 글만 다르다. "로그인 없이 계속"은
   // 사이트가 `anonymous: true` 로 답했을 때만 선다. 누르면 까닭 `continue-anonymous` 를 실어 곧바로 묻는다.
@@ -344,8 +372,8 @@ export function ConnectedWidget({
               : {
                   label: EXPIRED_LOGIN_LABEL,
                   url: resolved.loginUrl,
-                  window: loginWindow.state,
-                  onPress: loginWindow.open,
+                  window: windowFor("other"),
+                  onPress: pressLogin("other"),
                 },
           anonymous: screen.anonymous ? { busy: continuing, onPress: continueAnonymous } : null,
         }
@@ -381,6 +409,7 @@ export function ConnectedWidget({
   }
   const login: LoginView = {
     line,
+    notice,
     noOpener: openerGone,
     gate: !locked
       ? null

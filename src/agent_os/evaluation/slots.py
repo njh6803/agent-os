@@ -6,7 +6,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, replace
 
 from agent_os.evaluation.content import EvaluationItem
@@ -54,6 +54,11 @@ def results_by_slot(attempts: Sequence[StoredAttempt]) -> dict[SlotKey, StoredAt
         if current is None or current.attempt < attempt.attempt:
             results[key] = attempt
     return results
+
+
+def unanswered_count(results: Iterable[StoredAttempt]) -> int:
+    """답을 받지 못한 결과의 수. 견주기, 평가 하나의 보고서, 평가 목록, 판정 수가 같이 쓴다."""
+    return sum(not result.answered for result in results)
 
 
 def _all_slots(items: Sequence[EvaluationItem], rounds: int) -> list[Slot]:
