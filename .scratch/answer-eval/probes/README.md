@@ -11,6 +11,7 @@
 | `first_report/drive.py` | 단독 배포와 rag-engine 의 compose 를 띄워 공개 문서를 색인하고 `public-docs.jsonl` 을 `claude-haiku-5-5` 로 한 바퀴 돌린 검색 적중·출처 적중·토큰·시간 | `.scratch/answer-eval/reports/` 의 첫 자동 보고서(티켓 05) | 독스트링의 단계를 차례로 친다. Docker, `ANTHROPIC_API_KEY` 가 든 `.env`(경로만 넘긴다), rag-engine 폴더와 그 판의 이미지(`0.1.0-rc.6`), 임베딩 모델 `BAAI/bge-m3` 폴더. 실제 모델을 부른다(한 바퀴 0.43달러 안팎, 2026-12-29 토큰에 공식 단가를 곱한 어림). 이 도구와 세트가 처음 함께 커밋된 `e2de151` 을 체크아웃해 친다. 그 뒤 티켓 24 가 세트에 판정 기준을 넣어, 판정 모델을 적지 않는 이 시작 본문은 거절된다(`run_admin.py` 의 코드를 읽었고 돌려 보지는 않았다) | `b496edf6`, 2026-12-29 |
 | `report_mutations.toml`(`tools/mutate.py`의 변이 표) | 평가 보고서의 시험(`tests/test_evaluation_report_http.py`)이 이스케이프, 글 빼기, 멈춘 자리, 깨진 기록, 사람의 판정, 지우는 중의 404를 실제로 재는지 | 티켓 14의 시험 | 테스트 데이터베이스 컨테이너 | 저장소의 판 |
 | `evals_home_mutations.toml`(`tools/mutate.py`의 변이 표) | 평가 첫 화면의 페이지 시험(`EvalsPage.test.tsx`, `EvalsPage.write.test.tsx`)이 상태마다의 메뉴, 권한, 다시 돌리기의 수, 거절당한 삭제, 쓰기 뒤의 다시 읽기, 겹치는 줄, 세트 읽기 실패를 실제로 재는지 | 티켓 16의 시험 | `pnpm -C web install` | 저장소의 판 |
+| `start_dialog_mutations.toml`(`tools/mutate.py`의 변이 표) | 평가 시작 창의 페이지 시험(`EvalsPage.start.test.tsx`)이 권한, 판정 모델, 항목이 없는 판, 읽기 실패, 읽는 법, worker 알림, 422의 글, 에이전트를 바꾼 뒤의 도구, 판 고정, 확인 단계의 단추, 보내는 중의 수정, 같은 이름 도구를 실제로 재는지 | 티켓 19의 시험 | `pnpm -C web install` | 저장소의 판 |
 | `canary/web_admin_permissions.toml`(`tools/canary.py`의 명세) | 관리 화면 규칙(`.claude/rules/web-admin.md`)의 평가 권한 줄이 새 세션에 실리는지 | 티켓 16의 하네스 확인 | 새 `claude -p` 세션 | 2.1.358 |
 
 리눅스에서 `trace_subfolder.py`를 돌리는 명령이다. 워크트리의 절대 경로를 넣는다.

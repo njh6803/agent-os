@@ -24,7 +24,9 @@
  * - `worker`(`agent-os worker`)는 `serve` 와 같은 플러그인 루트, 트레이스 폴더, 백업 폴더, 데이터베이스를 받는다. 서버가
  *   worker 가 떠 있는지를 백업 폴더의 `.worker.lock` 으로 알기 때문이다. 뜰 때 아무것도 찍지 않아, 평가 목록의
  *   `worker_running` 이 참이 될 때까지 기다린다. 뒤의 평가 화면 흐름이 이 worker 를 쓴다(answer-eval 티켓 19·21·22·23).
- *   `serve` 처럼 환경에서 모델 제공사의 키를 벗긴다.
+ *   `serve` 처럼 환경에서 모델 제공사의 키를 벗긴다. worker 가 떠 있지 않은 장면(티켓 19)을 위해 테스트가 루프백의 작은
+ *   HTTP(`WORKER_CONTROL_URL_ENV`)로 worker 를 끄고 다시 켠다. 테스트는 다른 프로세스에서 돌아 자식을 직접 잡지 못한다.
+ *   끈 테스트는 끝나기 전에 다시 켠다.
  * - `serve` 는 `--port 0` 으로 띄우고 기동 줄에서 주소를 읽는다(`tests/test_main.py` 의 `_serving` 과 같다). 그 주소를
  *   상류로 관리 화면을 빌드한 뒤 `start` 로 띄운다. `rewrites` 는 빌드 산출물에 박히므로 상류는 빌드 전에 정해야 하고,
  *   `dev` 는 설정을 바로 읽어 운영과 다른 길을 잰다. 빌드는 앱의 `.next/` 를 다시 쓴다.
@@ -38,13 +40,20 @@
 import { type ChildProcess, spawn, spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { createServer as createHttpServer, type Server } from "node:http";
 import { createRequire } from "node:module";
 import { connect, createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { request, type APIRequestContext } from "@playwright/test";
 import { cookieOf } from "./channel";
-import { ACCOUNT_NAME_ENV, ACCOUNT_PASSWORD_ENV, ADMIN_URL_ENV, PLUGINS_ROOT_ENV } from "./env";
+import {
+  ACCOUNT_NAME_ENV,
+  ACCOUNT_PASSWORD_ENV,
+  ADMIN_URL_ENV,
+  PLUGINS_ROOT_ENV,
+  WORKER_CONTROL_URL_ENV,
+} from "./env";
 import { writeReadTraces } from "./traces";
 
 const APP = dirname(import.meta.dirname);
@@ -85,8 +94,14 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
   const launched: Launched[] = [];
   // 이 준비가 만든 시험용 데이터베이스의 이름. 만들었으면 거둘 때 지운다.
   const databases: { readonly python: string; readonly name: string }[] = [];
+  // worker 를 끄고 켜는 작은 HTTP. 뜬 뒤에만 있다.
+  const controls: Server[] = [];
   const teardown = async (): Promise<void> => {
     try {
+      for (const control of controls) {
+        control.closeAllConnections();
+        control.close();
+      }
       for (const { child } of launched.toReversed()) {
         await stop(child);
       }
@@ -166,25 +181,38 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
       return LISTENING.exec(serve.output())?.[1] ?? null;
     });
 
-    const worker = launch(
-      "worker",
-      python,
-      [
-        "-m",
-        "agent_os.main",
-        "worker",
-        "--plugins-root",
-        plugins,
-        "--traces",
-        traces,
-        "--backups",
-        join(work, "serve-backups"),
-      ],
-      work,
-      serveEnv({ PYTHONUTF8: "1", AGENT_OS_DATABASE_URL: databaseUrl }),
-    );
-    launched.push(worker);
-    await untilWorkerRunning(worker, upstream, ACCOUNT_NAME, accountPassword);
+    let started = 0;
+    const startWorker = async (): Promise<Launched> => {
+      started += 1;
+      const worker = launch(
+        started === 1 ? "worker" : `worker-${String(started)}`,
+        python,
+        [
+          "-m",
+          "agent_os.main",
+          "worker",
+          "--plugins-root",
+          plugins,
+          "--traces",
+          traces,
+          "--backups",
+          join(work, "serve-backups"),
+        ],
+        work,
+        serveEnv({ PYTHONUTF8: "1", AGENT_OS_DATABASE_URL: databaseUrl }),
+      );
+      launched.push(worker);
+      await untilWorkerRunning(worker, upstream, ACCOUNT_NAME, accountPassword);
+      return worker;
+    };
+    let worker = await startWorker();
+    const control = await workerControl({
+      stop: () => stop(worker.child),
+      start: async () => {
+        worker = await startWorker();
+      },
+    });
+    controls.push(control.server);
 
     await build(upstream);
     const port = await freePort();
@@ -204,11 +232,39 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
     process.env[ACCOUNT_NAME_ENV] = ACCOUNT_NAME;
     process.env[ACCOUNT_PASSWORD_ENV] = accountPassword;
     process.env[PLUGINS_ROOT_ENV] = plugins;
+    process.env[WORKER_CONTROL_URL_ENV] = control.url;
     return teardown;
   } catch (error: unknown) {
     await teardown();
     throw error;
   }
+}
+
+/**
+ * worker 를 끄고(`POST /stop`) 다시 켜는(`POST /start`) 루프백 HTTP. 켜기는 서버가 worker 를 떠 있다고 답한 뒤에 돌아온다.
+ * 실패하면 500 에 그 글을 싣는다.
+ */
+async function workerControl(worker: {
+  readonly stop: () => Promise<void>;
+  readonly start: () => Promise<void>;
+}): Promise<{ readonly url: string; readonly server: Server }> {
+  const server = createHttpServer((incoming, outgoing) => {
+    const action = incoming.url === "/stop" ? worker.stop : worker.start;
+    action().then(
+      () => {
+        outgoing.writeHead(204).end();
+      },
+      (error: unknown) => {
+        outgoing.writeHead(500).end(String(error));
+      },
+    );
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const bound = server.address();
+  if (bound === null || typeof bound === "string") {
+    throw new Error("worker 제어의 주소를 얻지 못했다");
+  }
+  return { url: `http://127.0.0.1:${String(bound.port)}`, server };
 }
 
 /** 서버가 worker 를 떠 있다고 답할 때까지 기다린다. 운영자 경로라 계정으로 로그인한 쿠키를 싣는다. */

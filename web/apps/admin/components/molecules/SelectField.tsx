@@ -8,21 +8,45 @@ interface SelectFieldProps {
   /** 칸 위에 늘 보이는 이름. */
   readonly label: string;
   readonly value: string;
-  readonly options: readonly { readonly value: string; readonly label: string }[];
+  readonly options: readonly {
+    readonly value: string;
+    readonly label: string;
+    /** 목록에 보이되 고를 수 없다(꺼진 모델). */
+    readonly disabled?: boolean;
+  }[];
   readonly onChange: (value: string) => void;
+  /** 칸 전체를 고를 수 없다. 까닭은 도움말에 적는다. */
+  readonly disabled?: boolean;
   readonly help?: string | null;
   /** 있으면 오류 상태이고 이 글이 도움말의 자리에 보인다. */
   readonly error?: string | null;
 }
 
 const CONTROL =
-  "block h-control w-full min-w-0 rounded-m border bg-bg-raised px-3 text-body text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring";
+  "block h-control w-full min-w-0 rounded-m border px-3 text-body focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring";
+
+/** 칸의 상태 색은 글 입력(`TextField`)과 같다. 쓸 수 없어도 라벨은 그대로 둔다(그림 start-states). 그때는 올림의 클래스도 두지 않는다. */
+function stateClass({
+  disabled,
+  error,
+}: {
+  readonly disabled: boolean;
+  readonly error: string | null;
+}): string {
+  if (disabled) {
+    return "border-border bg-bg-disabled text-text-disabled";
+  }
+  return error === null
+    ? "border-border-control bg-bg-raised text-text hover:border-text-muted"
+    : "border-danger bg-bg-raised text-text";
+}
 
 export function SelectField({
   label,
   value,
   options,
   onChange,
+  disabled = false,
   help = null,
   error = null,
 }: SelectFieldProps) {
@@ -38,15 +62,16 @@ export function SelectField({
         <select
           id={id}
           value={value}
+          disabled={disabled}
           aria-invalid={error === null ? undefined : true}
           aria-describedby={note === null ? undefined : noteId}
           onChange={(event) => {
             onChange(event.currentTarget.value);
           }}
-          className={`${CONTROL} ${error === null ? "border-border-control hover:border-text-muted" : "border-danger"}`}
+          className={`${CONTROL} ${stateClass({ disabled, error })}`}
         >
           {options.map((option) => (
-            <option key={option.value} value={option.value}>
+            <option key={option.value} value={option.value} disabled={option.disabled}>
               {option.label}
             </option>
           ))}
