@@ -810,3 +810,41 @@ open-session을 부른다 2026-12-31T05:13:44Z
 - 이 일지를 실은 커밋을 푸시하고, 봇 회차를 본 뒤 PR #877을 병합한다(워크트리이므로 `merge.md` "워크트리에서 병합할 때"의 길).
 - 병합 뒤 결정표를 본다. 이 기능은 `**설계:** ADR 0076` 줄이 있고 `spec.md`가 없어 다음 단계는 명세(`/to-spec`)다. 받은 요청의 범위에 명세가 없어 그 세션을 열기 전에 사용자에게 묻는다. mcp-trust는 pilot-release에 막혀 있고 사용자가 설계만 앞당긴 것이다(`.scratch/plan.md`의 표).
 - 명세가 정할 것은 ADR 0076의 "명세가 정할 것"에 있다.
+
+## 인계 (커밋 뒤, 회고를 실은 커밋)
+
+회고와 "다음"까지 실은 커밋(`5120558a`, 파일 다섯)이 성공으로 끝난 자리에서 `hook_handoff`(경계 `커밋 뒤`)가 왔다. `handoff.md`의 넘기지 않는 다섯 경우에 들지 않아 넘긴다. 이 세션을 연 지시문의 경계는 `PR 연 뒤`이고, `get_session`의 `self`에 `parentSessionId`가 없었다. 넘기기 전 이 세션의 제목은 `docs/mcp-trust-design`이었다.
+
+그 커밋의 pre-commit은 문서만 바꾼 커밋이라 `repo_docs` 시험만 돌렸고 통과했다. 인용 대조 경고 네 건은 셋이 명령 출력을 옮긴 이 일지의 문장이고 하나가 `option-fact-from-doc-not-code`에 전부터 있던 인용이라 그대로 두었다(커밋 출력을 읽었다).
+
+넘기는 때의 상태는 이렇다.
+
+- `5120558a`는 푸시하지 않았다. PR #877의 원격 머리는 `3eb8f2eb`다. `origin/dev`가 앞서 있으면 푸시 훅이 막으니 그때는 합친다.
+- 이 절은 커밋하지 않은 채 워크트리에 있다. 새 세션이 커밋해 `5120558a`와 함께 한 번에 푸시한다.
+- 남은 단계는 푸시, `merge.md` 2(마지막 푸시 뒤 `@coderabbitai review` 코멘트와 대기), 병합 직전 `headRefOid` 대조, 워크트리의 병합 길, 다음 작업 지시문이다. 로컬 모델 시험은 건너뛴다(위 "봇 회차와 마무리" 절).
+- 이 세션이 띄운 백그라운드 작업은 없다(커밋은 끝났다).
+
+새 세션에 주는 지시문은 아래다.
+
+```
+다음 작업: 기능 mcp-trust(.scratch/mcp-trust/plan.md)의 설계 인터뷰. MCP 서버마다 믿는 정도와 도구 정의 해시를 정해, 믿지 않는 서버의 결과를 바깥 글로 다룬다
+다음 단계: PR 반영·병합
+어디서: 새 세션. git worktree list에서 그 브랜치가 체크아웃된 자리를 찾아 워크트리면 EnterWorktree(path)로 들어가고 주 체크아웃이면 거기서 잇는다
+시작 프롬프트: /grill-with-docs mcp-trust
+브랜치: docs/mcp-trust-design
+모델: Sonnet 5.6 / high. 2의 잇는 지시문
+읽을 것: docs/journal/2026-12-31-1124-mcp-trust-design.md(끝의 "이어받은 세션: 봇 회차와 마무리"부터 끝까지), .claude/skills/next-session/merge.md
+이어받을 상태: 인계: 커밋 뒤. PR #877(base dev)의 봇 첫 회차(claude-review 지적 없음, CodeRabbit 한도)와 회고, 일지의 "다음"까지 했고 커밋 5120558a는 푸시하지 않았다. 남은 단계는 일지의 끝 절을 커밋하고 푸시, merge.md 2(봇 회차), 병합, 다음 작업 지시문이다. 설계 인터뷰와 ADR 0076의 승인은 끝났으니 grilling은 부르지 않는다. 봇의 지적이 ADR 0076의 결정을 바꾸게 하면 고치기 전에 사용자에게 묻는다. 일지 docs/journal/2026-12-31-1124-mcp-trust-design.md
+확인할 선행 조건: 전체 검사(tools/run_checks.py)가 다른 세션과 겹치면 메모리가 모자라 죽은 기록이 있다. PR #874가 ADR 0042를, docs/shared-database-design 워크트리가 ADR 0066과 docs/adr/README.md를 함께 고치고 있어 병합 전에 tools/sibling_overlap.py를 다시 친다
+이번 요청 범위: 설계 인터뷰와 ADR 승인, 그 설계를 담은 PR과 병합까지. 명세(/to-spec)는 이 요청에 들어 있지 않으므로 그 세션을 열기 전에 사용자에게 묻는다
+```
+
+워크트리의 잠금은 이미 풀려 있었다(`git worktree unlock`이 `is not locked`를 냈다).
+
+open-session을 부른다 2026-12-31T05:26:05Z
+
+## 이어받은 세션: 마지막 푸시와 병합 (2026-12-31)
+
+새 세션의 첫 메시지는 사람이 친 것이 아니라 위 "인계 (커밋 뒤, 회고를 실은 커밋)" 절의 지시문이다. 앞에 스킬 파일을 읽어 따르라는 한 줄이 붙었다. 세션은 주 체크아웃에서 열렸고, 제목을 `docs/mcp-trust-design`으로 바꾼 뒤 `EnterWorktree(path)`로 이 워크트리에 들어왔다. `grill-with-docs`는 불렀지만 설계 인터뷰가 끝나 있어 `grilling`과 `domain-modeling`은 부르지 않았다.
+
+푸시 전에 본 것은 셋이다. `uv run python tools/sibling_overlap.py`가 "번호 겹침 없음"을 냈고 함께 고친 파일은 앞 절의 셋 그대로였다. `git fetch --prune origin` 뒤 `git log --oneline HEAD..origin/dev`가 비었다. `gh pr view 877`은 `mergeStateStatus`가 `CLEAN`, 원격 머리가 `3eb8f2eb`였다(셋 다 손으로 쳤다).
