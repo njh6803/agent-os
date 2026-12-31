@@ -57,3 +57,4 @@ HIGH·MEDIUM 지적 없음. 취약점을 찾는 하위 작업 하나가 코드�
 - 리뷰 수정의 커밋 `a35ec2c0`이 pre-commit을 지났다(커밋이 만들어졌다)
 - 변이 표 전체 실행(그 커밋을 만들고 `origin/dev` 7c883968을 합친 뒤): `comparison_mutations.toml` 13개, `report_mutations.toml` 9개가 모두 기대대로 빨강(`tools/mutate.py`의 출력에서 봤다)
 - `origin/dev`의 answer-eval 16(19023059)을 합치며 `.scratch/answer-eval/probes/README.md`가 충돌했고 양쪽 행을 모두 남겼다. 첫 합치기 커밋은 둘이 빨갰다. 표 아래 빈 줄을 충돌 표시와 함께 지운 것(check-md-tables, 고쳤다)과 web-verify의 Storybook 시험이 모듈을 내려받지 못한 것(`Failed to fetch dynamically imported module`)이다. 뒤의 것은 `pnpm -C web verify`를 홀로 돌리자 통과했다(종료 코드 0). 동시에 돈 검사의 부하 때문으로 어림한다
+- 그 합치기 커밋 `1f12ab0f`가 pre-commit을 지났다(커밋이 만들어졌다). 검사가 도는 동안 `dev`가 2커밋(#871, #872) 더 앞섰다. 겹친 파일이 없고 `git merge-tree`가 종료 코드 0이라 다시 합치지 않고 `PUSH_BEHIND_OK=1`로 푸시했다. PR의 CI가 합친 결과를 본다. 대기열 `merge-reverify-loops-while-dev-moves`와 같은 일이다
