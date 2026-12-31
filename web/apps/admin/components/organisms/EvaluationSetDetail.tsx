@@ -1,28 +1,52 @@
-// 평가 세트 하나의 화면(answer-eval 티켓 17, 그림 set-detail·set-old). 머리에 이름과 항목 수와 마지막 저장이 서고, 판을 고르고
-// 항목(번호, 요청, 유형, 검사)이나 설정(읽는 법, 판정 지시문)을 읽는다. 옛 판은 읽기만 하는 화면이라 그렇게 알리고 최신 판으로
-// 가는 길을 둔다. 고치는 것은 티켓 18 이 짓는다. 판과 보기(항목, 설정)는 주소의 질의에 적어, 연 화면의 주소를 보내면 같은
-// 화면이 열린다. 고를 판은 쓰는 쪽(pages)이 들고 이 화면은 props 로 받는다.
+// 평가 세트 하나의 화면(answer-eval 티켓 17·18, 그림 set-detail·set-item·set-settings·set-old). 머리에 이름과 항목 수와 마지막 저장이
+// 서고, 판을 고르고 항목이나 설정을 본다. 옛 판은 읽기만 하는 화면이라 그렇게 알리고 최신 판으로 가는 길을 둔다. 판과 보기(항목,
+// 설정)는 주소의 질의에 적어, 연 화면의 주소를 보내면 같은 화면이 열린다. 고를 판은 쓰는 쪽(pages)이 들고 이 화면은 props 로
+// 받는다.
 //
-// 항목은 50개씩 보이고 "더 보기"로 마저 본다. 판 하나는 1,000개까지라 한 번에 다 그리지 않는다. 넓은 갈래는 표, 좁은 갈래는
-// 가로줄 목록이다(평가 첫 화면의 줄과 같다).
+// 고칠 수 있는 계정('평가 관리')은 최신 판에서 항목을 더하고 고치고 지우며 이름과 설정을 고친다. 고친 것은 이 화면이 모아 두었다가
+// (`setDraft`) 한 번에 저장하므로 판은 한 번만 오른다. 모아 둔 초안은 읽기 골격 밖에 있어, 다시 읽다 실패해 내용이 사라져도 남고,
+// 다른 판을 골라 보는 동안에도 남는다. 초안은 판의 질의가 없는 화면에 서고, 그 화면의 머리와 판 고르기는 고치던 판의 것이다. 그사이
+// 다른 사람이 새 판을 저장했으면 그렇게 알리고, 그 판도 골라 읽는다. 저장하지 않은 채 다른 곳으로 가려 하면 묻는다
+// (`useLeaveGuard`). 항목은 50개씩 보인다(판 하나는 1,000개까지다).
+
 import { Alert, Button } from "@agent-os/ui";
 import { useState } from "react";
-import type { EvaluationItem, EvaluationSetVersion } from "../../api/evaluations";
+import type { EvaluationSetSave, EvaluationSetVersion } from "../../api/evaluations";
+import { useLeaveGuard } from "../../hooks/useLeaveGuard";
 import { formatMinute, localClock } from "../atoms/clock";
 import { TextLink } from "../atoms/TextLink";
-import { EmptyLine } from "../molecules/EmptyLine";
 import { SelectField } from "../molecules/SelectField";
+import { EvaluationItemDialog } from "./EvaluationItemDialog";
+import { EvaluationSetItems } from "./EvaluationSetItems";
+import { EvaluationSetSaveFailure } from "./EvaluationSetSaveFailure";
+import { SettingsForm, SettingsView } from "./EvaluationSetSettings";
+import { LeaveDialog } from "./LeaveDialog";
 import { ReadSection, type ReadState } from "./ReadSection";
-import { FIELD_LABELS, READING_FIELDS, versionWithParticle } from "./setFile";
+import {
+  draftChanges,
+  type DraftChanges,
+  isDirty,
+  isNameOnly,
+  keepDraft,
+  putItem,
+  removeItem,
+  type SetDraft,
+  startDraft,
+  toSave,
+} from "./setDraft";
+import { objectParticle, subjectParticle, topicParticle, versionWithParticle } from "./setFile";
 
 export type SetView = "items" | "settings";
 
 /** 한 번에 더 그리는 항목의 수. */
 const PAGE_SIZE = 50;
 
-const HEAD_CELL =
-  "h-row border-b border-border px-3 text-left text-small font-medium text-text-muted";
-const CELL = "h-row border-b border-border px-3 py-1 align-middle wrap-anywhere";
+/** 열린 항목 창. `base` 는 창을 열 때의 초안이라, 창을 연 뒤 판이 다시 읽혀도 그때의 것을 바탕으로 삼는다. */
+interface ItemDialog {
+  readonly base: SetDraft;
+  /** 고치는 줄. 새 항목이면 null 이다. */
+  readonly key: string | null;
+}
 
 interface EvaluationSetDetailProps extends ReadState<EvaluationSetVersion> {
   /** 주소에 적은 판. 없으면(null) 최신 판이다. */
@@ -30,6 +54,42 @@ interface EvaluationSetDetailProps extends ReadState<EvaluationSetVersion> {
   readonly view: SetView;
   readonly onVersionChange: (version: number | null) => void;
   readonly onViewChange: (view: SetView) => void;
+  /** '평가 관리' 권한. 거짓이면 고치는 단추가 없다. */
+  readonly manage: boolean;
+  /** 고친 것을 한 번에 저장한다. 실패하면 던진다. */
+  readonly onSave: (body: EvaluationSetSave) => Promise<void>;
+  /** 고친 것이 있거나 항목 창이 열린 모양으로 연다. 스토리(사진)가 준다. 화면(pages)은 쓰지 않는다(`.claude/rules/web-design.md`). */
+  readonly preview?: { readonly draft?: SetDraft; readonly editingKey?: string };
+}
+
+const NO_CHANGES: DraftChanges = { items: 0, settings: false, name: false };
+
+/** 저장 단추의 글. 이름만 고쳤으면 판이 그대로라 "저장"이다. */
+function saveLabel(changes: DraftChanges, baseVersion: number): string {
+  return isNameOnly(changes) ? "저장" : `${versionWithParticle(baseVersion + 1)} 저장`;
+}
+
+/** 저장하면 판이 어떻게 되는지. 남이 새 판을 저장했으면(최신 판이 바탕보다 뒤) 저장이 거절되므로 바탕만 적는다. */
+function versionNote(
+  changes: DraftChanges,
+  { base: baseVersion, latest }: { readonly base: number; readonly latest: number },
+): string {
+  if (latest > baseVersion) {
+    return `판 ${String(baseVersion)}${objectParticle(baseVersion)} 바탕으로 한 고침이다.`;
+  }
+  if (isNameOnly(changes)) {
+    return "이름만 바꾸면 판은 그대로다.";
+  }
+  const next = baseVersion + 1;
+  return `저장하면 판 ${String(next)}${subjectParticle(next)} 생기고 판 ${String(baseVersion)}${topicParticle(baseVersion)} 그대로 남는다.`;
+}
+
+/** 저장하지 않은 것을 부르는 말. */
+function unsavedWhat(changes: DraftChanges): string {
+  if (changes.items > 0) {
+    return `고친 항목 ${String(changes.items)}개를`;
+  }
+  return changes.settings ? "고친 설정을" : "고친 이름을";
 }
 
 export function EvaluationSetDetail({
@@ -37,11 +97,92 @@ export function EvaluationSetDetail({
   view,
   onVersionChange,
   onViewChange,
+  manage,
+  onSave,
+  preview,
   ...read
 }: EvaluationSetDetailProps) {
   const set = read.error === undefined ? read.data : undefined;
+  const settingsView = view === "settings";
+  const [draft, setDraft] = useState<SetDraft | null>(preview?.draft ?? null);
+  const [count, setCount] = useState(PAGE_SIZE);
+  const [dialog, setDialog] = useState<ItemDialog | null>(() => {
+    const key = preview?.editingKey;
+    const base = preview?.draft ?? (set === undefined ? null : startDraft(set));
+    return key === undefined || base === null ? null : { base, key };
+  });
+  const [pending, setPending] = useState(false);
+  const [failure, setFailure] = useState<{
+    readonly cause: unknown;
+    readonly ids: readonly string[];
+  } | null>(null);
+  const found = draft === null ? null : draftChanges(draft);
+  const changes = found !== null && isDirty(found) ? found : null;
+  const guard = useLeaveGuard({ active: changes !== null });
+
+  // 초안은 판의 질의가 없는 화면에 선다. 판을 골라 보는 동안에는 초안을 남겨 두고 읽기만 한다.
+  const drafted = draft !== null && version === null;
   const old = set !== undefined && set.version < set.latest_version;
-  const settings = view === "settings";
+  const stale = drafted && set !== undefined && set.latest_version > draft.base.version;
+  // 판을 바꿔 읽는 동안에는 앞 판이 남아 보이므로(`keepPreviousData`), 보이는 판이 고른 판일 때만 고친다.
+  const shownIsChosen = version === null || version === set?.version;
+  const editable =
+    manage && set !== undefined && (drafted || (draft === null && !old && shownIsChosen));
+  // 머리의 이름과 마지막 저장은 초안을 보는 동안 고치던 판의 것이다.
+  const head = drafted ? draft.base : set;
+
+  function apply(next: SetDraft): void {
+    const kept = keepDraft(next);
+    setDraft(kept);
+    if (kept === null) {
+      setFailure(null);
+    } else if (version !== null) {
+      onVersionChange(null);
+    }
+  }
+
+  function discard(): void {
+    setDraft(null);
+    setFailure(null);
+  }
+
+  async function save(): Promise<void> {
+    if (pending || draft === null) {
+      return;
+    }
+    const sent = draft;
+    setPending(true);
+    setFailure(null);
+    try {
+      await onSave(toSave(sent));
+    } catch (cause) {
+      setFailure({ cause, ids: sent.rows.map((row) => row.item.id) });
+      return;
+    } finally {
+      setPending(false);
+    }
+    setDraft(null);
+    onVersionChange(null);
+  }
+
+  const baseVersion = draft?.base.version ?? set?.version ?? 0;
+  const latest = set?.latest_version ?? baseVersion;
+  const nothingToSave = changes === null || draft?.name.trim() === "";
+  /** 고칠 때 바탕이 되는 초안. 아직 고친 것이 없으면 보이는 판에서 새로 시작한다. */
+  const editingFrom = (shown: EvaluationSetVersion): SetDraft => draft ?? startDraft(shown);
+  const saveButton =
+    set === undefined ? null : (
+      <Button
+        variant="primary"
+        disabled={nothingToSave}
+        loading={pending}
+        onClick={() => {
+          void save();
+        }}
+      >
+        {saveLabel(changes ?? NO_CHANGES, baseVersion)}
+      </Button>
+    );
 
   return (
     <div className="flex max-w-content flex-col gap-3">
@@ -50,74 +191,207 @@ export function EvaluationSetDetail({
       </div>
       <ReadSection
         {...read}
-        title={set === undefined ? "평가 세트" : settings ? "평가 세트 설정" : set.name}
+        title={head === undefined ? "평가 세트" : settingsView ? "평가 세트 설정" : head.name}
         description={
-          set === undefined
+          head === undefined
             ? undefined
-            : settings
-              ? `${set.name}의 읽는 법과 판정 지시문이다. 판 ${String(set.version)}의 것이다.`
-              : savedSentence(set)
+            : !settingsView
+              ? savedSentence(head)
+              : editable
+                ? `${head.name}의 이름과 읽는 법과 판정 지시문이다. ${versionNote(changes ?? NO_CHANGES, { base: baseVersion, latest })}`
+                : `${head.name}의 읽는 법과 판정 지시문이다. 판 ${String(head.version)}의 것이다.`
         }
         loadingLabel="평가 세트를 불러오는 중"
         failureTitle="평가 세트를 읽지 못했다"
         actions={
           set === undefined ? undefined : (
             <>
-              <SelectField
-                label="판"
-                hideLabel
-                value={String(version ?? set.latest_version)}
-                options={[...set.versions]
-                  .sort((left, right) => right.version - left.version)
-                  .map((one) => ({
-                    value: String(one.version),
-                    label: `판 ${String(one.version)}${one.version === set.latest_version ? "(최신)" : ""}`,
-                  }))}
-                onChange={(chosen) => {
-                  const next = Number(chosen);
-                  onVersionChange(next === set.latest_version ? null : next);
-                }}
-              />
+              {/* 줄어들면 고른 판의 글이 잘린다. */}
+              <div className="shrink-0">
+                <SelectField
+                  label="판"
+                  hideLabel
+                  value={String(drafted ? draft.base.version : (version ?? set.latest_version))}
+                  options={[...set.versions]
+                    .sort((left, right) => right.version - left.version)
+                    .map((one) => ({
+                      value: String(one.version),
+                      label: `판 ${String(one.version)}${one.version === set.latest_version ? "(최신)" : ""}`,
+                    }))}
+                  onChange={(chosen) => {
+                    const next = Number(chosen);
+                    setCount(PAGE_SIZE);
+                    // 고치던 판(없으면 최신 판)을 고르면 질의를 비운다.
+                    onVersionChange(
+                      next === (draft?.base.version ?? set.latest_version) ? null : next,
+                    );
+                  }}
+                />
+              </div>
               <Button
                 variant="secondary"
                 onClick={() => {
-                  onViewChange(settings ? "items" : "settings");
+                  onViewChange(settingsView ? "items" : "settings");
                 }}
               >
-                {settings ? "항목 보기" : old ? "설정 보기" : "설정"}
+                {settingsView ? "항목 보기" : editable || !old ? "설정" : "설정 보기"}
               </Button>
+              {!editable ? null : settingsView ? (
+                <>
+                  {changes !== null && (changes.settings || changes.name) ? (
+                    <Button
+                      variant="secondary"
+                      disabled={pending}
+                      onClick={() => {
+                        if (draft !== null) {
+                          apply({
+                            ...draft,
+                            name: draft.base.name,
+                            settings: draft.base.settings,
+                          });
+                        }
+                        onViewChange("items");
+                      }}
+                    >
+                      취소
+                    </Button>
+                  ) : null}
+                  {saveButton}
+                </>
+              ) : (
+                <Button
+                  variant="secondary"
+                  disabled={pending}
+                  onClick={() => {
+                    setDialog({ base: editingFrom(set), key: null });
+                  }}
+                >
+                  항목 추가
+                </Button>
+              )}
             </>
           )
         }
+        actionsWrap="wrap"
       >
-        {(shown) => (
-          <>
-            {shown.version < shown.latest_version ? (
-              <Alert
-                tone="info"
-                title="옛 판이라 고칠 수 없다"
-                actions={
-                  <Button
-                    variant="secondary"
-                    onClick={() => {
-                      onVersionChange(null);
-                    }}
-                  >
-                    최신 판 보기
-                  </Button>
-                }
-              >
-                이 판으로 돌린 평가의 질문과 검사를 확인할 때 본다. 고치려면 최신 판을 연다.
-              </Alert>
-            ) : null}
-            {settings ? (
-              <Settings set={shown} />
-            ) : (
-              <Items key={shown.version} items={shown.items} />
-            )}
-          </>
-        )}
+        {(shown) => {
+          const current = drafted ? draft : startDraft(shown);
+          const older = shown.version < shown.latest_version;
+          return (
+            <>
+              {!drafted && (older || draft !== null) ? (
+                <Alert
+                  tone="info"
+                  title={
+                    older
+                      ? "옛 판이라 고칠 수 없다"
+                      : `다른 사람이 저장한 판 ${String(shown.version)}이다`
+                  }
+                  actions={
+                    <Button
+                      variant="secondary"
+                      onClick={() => {
+                        setCount(PAGE_SIZE);
+                        onVersionChange(null);
+                      }}
+                    >
+                      {draft === null ? "최신 판 보기" : "고치던 판 보기"}
+                    </Button>
+                  }
+                >
+                  {draft === null
+                    ? "이 판으로 돌린 평가의 질문과 검사를 확인할 때 본다. 고치려면 최신 판을 연다."
+                    : "고친 것은 남아 있고 고치던 판에서 이어 고친다."}
+                </Alert>
+              ) : null}
+              {stale ? (
+                <Alert
+                  tone="warning"
+                  title={`다른 사람이 판 ${String(shown.latest_version)}${objectParticle(shown.latest_version)} 저장했다`}
+                >
+                  {`고친 것은 판 ${String(baseVersion)}${objectParticle(baseVersion)} 바탕으로 한 것이라 저장하면 거절된다. 판 ${String(shown.latest_version)}${objectParticle(shown.latest_version)} 골라 내용을 확인하고, 옮겨 적은 뒤 되돌리고 다시 고친다.`}
+                </Alert>
+              ) : null}
+              {drafted && failure !== null ? <EvaluationSetSaveFailure {...failure} /> : null}
+              {drafted && changes !== null && !settingsView ? (
+                <Alert
+                  tone="info"
+                  title={`${unsavedWhat(changes)} 아직 저장하지 않았다`}
+                  actions={
+                    <>
+                      <Button variant="secondary" disabled={pending} onClick={discard}>
+                        되돌리기
+                      </Button>
+                      {saveButton}
+                    </>
+                  }
+                >
+                  {versionNote(changes, { base: baseVersion, latest })}
+                  {stale || isNameOnly(changes)
+                    ? ""
+                    : ` ${versionWithParticle(baseVersion)} 돌린 평가의 결과도 바뀌지 않는다.`}
+                </Alert>
+              ) : null}
+              {!settingsView ? (
+                <EvaluationSetItems
+                  rows={current.rows}
+                  count={count}
+                  onMore={() => {
+                    setCount((previous) => previous + PAGE_SIZE);
+                  }}
+                  editing={
+                    editable
+                      ? {
+                          busy: pending,
+                          onEdit: (key) => {
+                            setDialog({ base: editingFrom(shown), key });
+                          },
+                          onRemove: (key) => {
+                            apply(removeItem(editingFrom(shown), key));
+                          },
+                        }
+                      : null
+                  }
+                />
+              ) : editable ? (
+                <SettingsForm
+                  set={shown}
+                  name={current.name}
+                  settings={current.settings}
+                  disabled={pending}
+                  onNameChange={(name) => {
+                    apply({ ...editingFrom(shown), name });
+                  }}
+                  onSettingsChange={(settings) => {
+                    apply({ ...editingFrom(shown), settings });
+                  }}
+                />
+              ) : (
+                <SettingsView set={shown} />
+              )}
+            </>
+          );
+        }}
       </ReadSection>
+      {dialog === null ? null : (
+        <EvaluationItemDialog
+          item={dialog.base.rows.find((row) => row.key === dialog.key)?.item ?? null}
+          onClose={() => {
+            setDialog(null);
+          }}
+          onApply={(item) => {
+            const next = putItem(dialog.base, dialog.key, item);
+            apply(next);
+            setDialog(null);
+            if (dialog.key === null) {
+              setCount((previous) => Math.max(previous, next.rows.length));
+            }
+          }}
+        />
+      )}
+      {guard.asking && changes !== null ? (
+        <LeaveDialog what={unsavedWhat(changes)} onStay={guard.stay} onLeave={guard.leave} />
+      ) : null}
     </div>
   );
 }
@@ -125,141 +399,4 @@ export function EvaluationSetDetail({
 function savedSentence(set: EvaluationSetVersion): string {
   const at = formatMinute(localClock(), set.saved_at);
   return `항목 ${String(set.item_count)}개, 판정 기준 ${String(set.criterion_count)}개. ${at}에 ${set.saved_by}가 ${versionWithParticle(set.version)} 저장했다.`;
-}
-
-/** 그 항목에 거는 검사의 이름. */
-function checksOf(item: EvaluationItem): string {
-  return [
-    item.evidence.length > 0 ? FIELD_LABELS.evidence : null,
-    item.tools.required.length + item.tools.forbidden.length > 0 ? FIELD_LABELS.tools : null,
-    item.phrases.required.length + item.phrases.forbidden.length > 0 ? FIELD_LABELS.phrases : null,
-    item.criterion === null || item.criterion === undefined ? null : FIELD_LABELS.criterion,
-  ]
-    .filter((name) => name !== null)
-    .join(", ");
-}
-
-function typeOf(item: EvaluationItem) {
-  return item.type ?? <span className="text-text-muted">없음</span>;
-}
-
-function Items({ items }: { readonly items: readonly EvaluationItem[] }) {
-  const [count, setCount] = useState(PAGE_SIZE);
-  const shown = items.slice(0, count);
-  return (
-    <section aria-labelledby="evaluation-set-items" className="flex flex-col gap-3">
-      <div className="flex items-center gap-2">
-        <h2 id="evaluation-set-items" className="text-body font-semibold">
-          항목
-        </h2>
-        <span className="text-body text-text-muted">{items.length}</span>
-      </div>
-      {items.length === 0 ? (
-        <EmptyLine icon="clipboard-check" iconSize="16">
-          항목이 없다
-        </EmptyLine>
-      ) : (
-        <>
-          <table className="hidden w-full table-fixed border-collapse text-table @split:table">
-            <caption className="sr-only">항목</caption>
-            <thead>
-              <tr>
-                <th scope="col" className={HEAD_CELL} style={{ width: "14%" }}>
-                  항목
-                </th>
-                <th scope="col" className={HEAD_CELL} style={{ width: "50%" }}>
-                  질문
-                </th>
-                <th scope="col" className={HEAD_CELL} style={{ width: "14%" }}>
-                  유형
-                </th>
-                <th scope="col" className={HEAD_CELL} style={{ width: "22%" }}>
-                  검사
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {shown.map((item) => (
-                <tr key={item.id}>
-                  <th scope="row" className={`${CELL} text-left font-regular`}>
-                    <span className="font-mono text-mono">{item.id}</span>
-                  </th>
-                  <td className={CELL}>{item.request}</td>
-                  <td className={CELL}>{typeOf(item)}</td>
-                  <td className={CELL}>{checksOf(item)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          <ul
-            aria-label="항목"
-            className="m-0 flex list-none flex-col border-t border-border p-0 @split:hidden"
-          >
-            {shown.map((item) => (
-              <li key={item.id} className="flex flex-col gap-1 border-b border-border py-3">
-                <span className="font-mono text-mono wrap-anywhere">{item.id}</span>
-                <span className="text-body wrap-anywhere">{item.request}</span>
-                <span className="text-small text-text-muted wrap-anywhere">
-                  유형 {item.type ?? "없음"} · 검사 {checksOf(item)}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
-      {items.length > shown.length ? (
-        <div className="flex justify-center">
-          <Button
-            variant="secondary"
-            onClick={() => {
-              setCount((previous) => previous + PAGE_SIZE);
-            }}
-          >
-            더 보기
-          </Button>
-        </div>
-      ) : null}
-    </section>
-  );
-}
-
-function Settings({ set }: { readonly set: EvaluationSetVersion }) {
-  const { reading, judging_instructions: instructions } = set.settings;
-  const empty = READING_FIELDS.every(({ key }) => reading[key] === "");
-  return (
-    <div className="flex flex-col gap-6">
-      <section aria-labelledby="evaluation-set-reading" className="flex flex-col gap-3">
-        <h2 id="evaluation-set-reading" className="text-body font-semibold">
-          읽는 법
-        </h2>
-        <p className="text-body text-text-muted">
-          문서 근거 검사가 검색 결과와 답의 출처 줄을 이대로 읽는다.
-        </p>
-        {empty ? (
-          <p className="text-body">읽는 법이 비어 있다.</p>
-        ) : (
-          <dl className="m-0 table text-table">
-            {READING_FIELDS.map(({ key, label }) => (
-              <div key={key} className="table-row">
-                <dt className="table-cell pr-4 pb-2 whitespace-nowrap text-text-muted">{label}</dt>
-                <dd className="m-0 table-cell w-full pb-2 font-mono text-mono wrap-anywhere">
-                  {reading[key] === "" ? "없음" : reading[key]}
-                </dd>
-              </div>
-            ))}
-          </dl>
-        )}
-      </section>
-      <section aria-labelledby="evaluation-set-judging" className="flex flex-col gap-3">
-        <h2 id="evaluation-set-judging" className="text-body font-semibold">
-          판정 지시문
-        </h2>
-        {instructions === "" ? (
-          <p className="text-body text-text-muted">비어 있어 기본 지시문을 쓴다.</p>
-        ) : (
-          <p className="text-body whitespace-pre-wrap wrap-anywhere">{instructions}</p>
-        )}
-      </section>
-    </div>
-  );
 }

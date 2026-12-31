@@ -144,3 +144,37 @@ export function serveSetFile(
   );
   return server;
 }
+
+/** 저장 경로(`PUT /evaluation-sets/{id}`)가 받은 본문. */
+export interface SetSaveServer {
+  readonly saves: components["schemas"]["EvaluationSetSave"][];
+}
+
+/**
+ * 저장을 받는 가짜 서버. 답은 기본이 저장한 내용의 다음 판이다. 실패를 보려는 시험은 `failure` 를 준다.
+ */
+export function serveSetSave(failure?: () => Response): SetSaveServer {
+  const server: SetSaveServer = { saves: [] };
+  network.use(
+    http.put<{ id: string }, components["schemas"]["EvaluationSetSave"]>(
+      api("/evaluation-sets/:id"),
+      async ({ request }) => {
+        const body = await request.json();
+        server.saves.push(body);
+        if (failure !== undefined) {
+          return failure();
+        }
+        return HttpResponse.json(
+          setVersion({
+            name: body.name,
+            settings: body.settings,
+            items: body.items,
+            version: body.base_version + 1,
+            latest_version: body.base_version + 1,
+          }),
+        );
+      },
+    ),
+  );
+  return server;
+}
