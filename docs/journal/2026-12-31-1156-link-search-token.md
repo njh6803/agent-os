@@ -57,3 +57,26 @@
 - 변이 표 `link_search_mutations.toml`: 7개 모두 기대대로 빨강.
 - `ruff`, `pyright`, `shellcheck`: 통과. 전체 검사는 커밋의 pre-commit이 판정한다.
 - 첫 커밋 시도는 빨강 둘이었다. `web-verify`는 chromium이 죽었다는 오류였다(오류 글이 메모리 부족일 수 있다고 적는다. 같은 출력에서 시험 파일 312개, 시험 5987개는 통과했고 이 브랜치는 `web/`을 고치지 않았다). 변이 표 확인은 내 표의 표지 셋이 단언 풀이 줄이라는 것과, `link-search`가 `ensure_join_network` 호출을 더해 `manage_mutations.toml`의 원문 하나가 두 곳에 걸린다는 것이었다. 표지를 바꾸고 원문에 이어지는 줄을 더한 뒤 두 표를 다시 돌려 7개와 18개가 모두 기대대로였다.
+- 둘째 커밋 시도는 pre-commit을 모두 지났다(`925021dc`).
+
+## 인계 (커밋 뒤)
+
+컨텍스트가 인계 문턱을 넘어 `925021dc` 뒤에 새 클라우드 세션에 넘긴다. 이 세션의 제목은 `feature/08-link-search-token`이었다. 사용자가 직접 친 말과 답을 기다리는 물음은 없다. 병합은 사용자에게 먼저 묻는다.
+
+남은 단계:
+
+1. `origin/dev`를 합친다. 커밋한 때의 dev(`f09b7886`)와는 함께 고친 파일이 없었다(`git diff --name-only HEAD...origin/dev`). 열린 PR #889가 `tests/tools/test_manage.py`를 고친다(`tools/sibling_overlap.py`의 출력).
+2. PR 직전 리뷰(`docs/constitution/operations.md` 리뷰 파이프라인 2). `bug-perf-review`의 브리프에는 아래 "밀 주장"을 넣는다.
+3. 티켓의 체크박스를 표시하고 `Status:`를 `done`으로 바꿔 `tools/plan_table.py`와 함께 커밋한다. 기능의 마지막 티켓이 아니다(12~14가 열려 있다. `.scratch/deploy-package/issues/`의 파일 이름을 본 것이다).
+4. PR(base `dev`)을 열고 봇 회차를 거친 뒤 병합을 묻는다. 운영자가 올릴 때 손댈 것은 만들지 않는다고 판단해 제목에 느낌표를 붙이지 않는다(통합 배포의 묶음은 아직 판에 실리지 않는다. 명세 "티켓을 나눌 때 함께 둘 것"을 읽었다).
+
+밀 주장(셀프 리뷰를 반영하며 새로 쓴 문장):
+
+- `manage.sh`: "127.0.0.1 이 빠지면 serve 의 상태 확인(자기 /health)까지 프록시로 가 serve 가 건강해지지 않는다."
+- `manage.sh`: "서버가 답 없이 연결을 끊으면 broken 이다."
+- 명세 "검색 토큰 잇기"의 "티켓 08이 지으며 더 정한 것" 문단 전체.
+- `probe.py` 독스트링의 "보는 것"과 "표지".
+
+다음 작업으로 열지 않는 것(세션을 연 지시문에서 옮긴다): deploy-package 05와 09(이미 맡은 세션이 있다), 06(05가 병합된 뒤에 연다), 대기열 `run-checks-out-of-memory-with-parallel-sessions`와 `tools/run_checks.py`를 고치는 다른 대기열 항목(그 일의 PR이 `dev`에 병합될 때까지).
+
+이 컨테이너에만 있는 것은 프로브가 지은 Docker 이미지와 Compose 2.20.2 실행 파일이다. 프로브를 다시 돌리면 `--skip-build` 없이 짓고, Compose 2.20.2는 `https://github.com/docker/compose/releases/download/v2.20.2/docker-compose-linux-x86_64`에서 받아 `<폴더>/cli-plugins/docker-compose`에 둔다. 바깥 통신을 가로채는 프록시 때문에 `--ca-bundle /root/.ccr/ca-bundle.crt`를 줬다.
