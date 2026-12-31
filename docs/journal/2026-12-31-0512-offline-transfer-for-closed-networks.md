@@ -55,5 +55,17 @@
 
 첫 커밋은 pre-commit 둘에 막혔다. 변이 표의 표지 하나(`assert 0 == 1`)를 `tools/mutate.py --staged`가 단언 풀이 줄이라 거절해 단언에 메시지를 달았다. `web-verify`는 `TextLink.stories.tsx`를 돌리던 브라우저의 연결이 끊겨(`VITEST_BROWSER_CONNECTION_CLOSED`) 실패했고, 시험 5752개는 통과했다. 그 파일만 다시 돌려 통과한 것을 봤다(`pnpm -C web exec vitest run apps/admin/components/atoms/TextLink.stories.tsx`, 손으로 봤다). 검사를 함께 돌릴 때의 부하 탓으로 어림한다.
 
+## PR 직전 리뷰
+
+CodeRabbit CLI는 이 컨테이너에 없어 대체 둘을 `dev`를 합친 뒤에 돌렸다.
+
+- 보안(`/security-review`, 서브에이전트 하나): HIGH·MEDIUM 지적 0건(코드를 읽어 판단했고 실행은 하지 않았다). 해시 확인 전에는 `docker load`·`run`을 부르지 않는 차례, 표의 값이 옵션이 되지 않는 모양 검사, override를 마디만 읽는 것을 확인했다고 적었다. 해시를 확인한 뒤 폴더가 바뀌는 경합은 이론적이라 뺐다. 지적이 없어 거르는 단계는 돌리지 않았다.
+
+- 버그·성능(`bug-perf-review`): Critical·Major 0건, Minor 3건(유효 2, 보류 1), 오탐 2건. 셋 다 고치는 값이 작아 고쳤다.
+  - override 쓰기가 실패하면 보여 주지 않은 줄을 넣으라고 안내하고 임시 사본이 남았다.
+  - 모으는 동안 대상 폴더가 생기면 그 안으로 옮기고 성공이라고 알렸다. 옮기지 않고, 모은 것은 지우지 않은 채 그 자리를 알린다.
+  - (보류 판정) ARM PC에서 모으면 서버에서 뜨지 못하는 이미지가 모인다. 받는 PC의 Docker가 amd64가 아니면 모으기를 멈춘다.
+  - 오탐은 아직 없는 `setup` 안내와 중간에 끊을 때의 정리(세 신호 모두 지웠다고 그 리뷰가 적었다)다.
+
 ## 다음
 

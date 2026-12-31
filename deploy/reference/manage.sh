@@ -360,11 +360,16 @@ file_hash() {
 }
 
 offline_save() {
-  local dest=$1 parent side row service image name id list_hash
+  local dest=$1 arch parent side row service image name id list_hash
   local -a names=() OFFLINE_ROWS=() profile_args=()
   local -A PROFILES_OF=() listed=()
 
   check_docker
+  # 서버는 x86-64 만 지원한다. 다른 CPU 의 PC 에서 받으면 서버에서 뜨지 못하는 이미지가 모인다.
+  arch=$(docker version --format '{{.Server.Arch}}') || die "Docker 에 닿지 못했습니다."
+  [[ $arch == amd64 ]] || die \
+    "이 PC의 Docker 는 ${arch} 용 이미지를 받습니다. 서버는 x86-64(amd64)만 지원합니다." \
+    "x86-64 PC에서 'bash manage.sh offline save' 를 치십시오."
   [[ ! -e $dest && ! -L $dest ]] || die \
     "이미 있습니다: ${dest}" "지우거나 다른 폴더를 주고 다시 치십시오."
   parent=${dest%/*}
@@ -435,6 +440,13 @@ offline_save() {
   chmod 644 -- "$OFFLINE_WORK"/*
   chmod 755 -- "$OFFLINE_WORK"
   list_hash=$(file_hash "$OFFLINE_WORK/$LIST_NAME") || die "해시를 읽지 못했습니다." "다시 치십시오."
+  # 모으는 동안 그 자리가 생기면 mv 가 그 안으로 넣는다. 오래 걸려 모은 것은 지우지 않는다.
+  if [[ -e $dest || -L $dest ]]; then
+    local kept=$OFFLINE_WORK
+    OFFLINE_WORK=""
+    die "모으는 동안 ${dest} 이(가) 생겨 옮기지 않았습니다." \
+      "모은 것은 ${kept} 에 있습니다. ${dest} 을(를) 치우고 그 이름으로 바꾸십시오."
+  fi
   mv -- "$OFFLINE_WORK" "$dest" ||
     die "폴더의 이름을 바꾸지 못했습니다: ${dest}" "그 자리의 권한을 보고 다시 치십시오."
   OFFLINE_WORK=""
@@ -576,20 +588,32 @@ read_offline_table() {
     die "표(images.tsv)에 agent-os 의 serve 줄이 없습니다." "모은 쪽에서 다시 모으십시오."
 }
 
+# 폴더 $1 의 compose.override.yaml 을 고치지 못했을 때, 넣을 줄("서비스=이름" 인자)을 보이고 1 이다.
+show_override_lines() {
+  local side=$1 pair
+  shift
+  [[ -z $PENDING ]] || rm -f -- "$PENDING" 2>/dev/null || true
+  PENDING=""
+  {
+    printf '%s\n' "${side}/compose.override.yaml 을 고치지 못해 그대로 두었습니다." \
+      "아래 줄을 그 파일의 services: 아래에 손으로 넣으십시오." "" "services:"
+    for pair in "$@"; do
+      printf '  %s:\n    image: %s\n' "${pair%%=*}" "${pair#*=}"
+    done
+  } >&2
+  return 1
+}
+
 # 폴더 $1 의 compose.override.yaml 을 "서비스=이름" 인자에 맞춘다. 고치면 옛 파일의 사본을 남긴다.
 sync_override() {
-  local side=$1 target=$HERE/$1/compose.override.yaml input=/dev/null out pair backup stamp
+  local side=$1 target=$HERE/$1/compose.override.yaml input=/dev/null out backup stamp
   shift
-  if [[ -L $target ]]; then target=$(readlink -f -- "$target") || return 1; fi
+  if [[ -L $target ]]; then
+    target=$(readlink -f -- "$target") || { show_override_lines "$side" "$@"; return 1; }
+  fi
   [[ ! -e $target ]] || input=$target
   if ! out=$(tool_run -i --entrypoint python "$TOOL_IMAGE" -c "$OVERRIDE_PROGRAM" "$@" <"$input"); then
-    {
-      printf '%s\n' "${side}/compose.override.yaml 을 고치지 못해 그대로 두었습니다." \
-        "아래 줄을 그 파일의 services: 아래에 손으로 넣으십시오." "" "services:"
-      for pair in "$@"; do
-        printf '  %s:\n    image: %s\n' "${pair%%=*}" "${pair#*=}"
-      done
-    } >&2
+    show_override_lines "$side" "$@"
     return 1
   fi
   if [[ -z $out ]]; then
@@ -601,10 +625,16 @@ sync_override() {
     printf -v stamp '%(%Y%m%d-%H%M%S)T' -1
     backup=$target.$stamp
     [[ ! -e $backup ]] || backup=$backup-$$
-    cp -p -- "$target" "$backup" && cp -p -- "$target" "$PENDING" || return 1
+    if ! cp -p -- "$target" "$backup" || ! cp -p -- "$target" "$PENDING"; then
+      show_override_lines "$side" "$@"
+      return 1
+    fi
     printf '%s\n' "${side}/compose.override.yaml 의 옛 파일을 남겼습니다: ${backup##*/}"
   fi
-  printf '%s\n' "$out" >"$PENDING" && mv -f -- "$PENDING" "$target" || return 1
+  if ! printf '%s\n' "$out" >"$PENDING" || ! mv -f -- "$PENDING" "$target"; then
+    show_override_lines "$side" "$@"
+    return 1
+  fi
   PENDING=""
   printf '%s\n' "${side}/compose.override.yaml 을 맞췄습니다."
 }

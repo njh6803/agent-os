@@ -110,7 +110,12 @@ printf '%s\0' "$PWD" "$has_env" "${POSTGRES_PASSWORD-unset}" "$input" "$#" "$@" 
 fail() { echo "지어낸 실패: $1" >&2; exit 1; }
 
 case "$1" in
-  version) echo 29.10.2 ;;
+  version)
+    case "$*" in
+      *Server.Arch*) echo "${FAKE_ARCH-amd64}" ;;
+      *) echo 29.10.2 ;;
+    esac
+    ;;
   compose)
     shift
     profiles=()
@@ -149,7 +154,11 @@ case "$1" in
     sum=$(printf '%s' "$name" | sha256sum)
     echo "sha256:${sum%% *}"
     ;;
-  save) printf 'IMAGES %s\n' "${*:4}" >"$3" ;;
+  save)
+    printf 'IMAGES %s\n' "${*:4}" >"$3"
+    # 모으는 동안 누가 대상 폴더를 만든 상황. 만들던 폴더의 이름은 `<대상>.<뒷글자>` 다.
+    [[ -z ${FAKE_DEST_APPEARS-} ]] || { work=${3%/*}; mkdir "${work%.*}"; }
+    ;;
   load) [[ -z ${FAKE_LOAD_FAILS-} ]] || fail load ;;
   run)
     case " $* " in
@@ -489,6 +498,27 @@ def test_모으다_실패하면_반쯤_찬_폴더를_남기지_않는다(bundle:
         assert done.of("compose down"), "띄우다 만 임베딩 서비스를 내리지 않았다"
 
 
+def test_받는_PC_가_amd64_가_아니면_아무것도_받지_않는다(bundle: Bundle) -> None:
+    done = bundle.run("offline", "save", FAKE_ARCH="arm64")
+
+    assert done.code == 1
+    assert "arm64" in done.err
+    assert done.of("compose pull") == []
+    assert not bundle.collected.exists()
+
+
+def test_모으는_동안_대상_폴더가_생기면_그_안에_넣지_않고_모은_것을_남긴다(
+    bundle: Bundle,
+) -> None:
+    done = bundle.run("offline", "save", FAKE_DEST_APPEARS="1")
+
+    assert done.code == 1, done.out
+    assert _files(bundle.collected) == []
+    (kept,) = bundle.collected.parent.glob("offline.*")
+    assert _files(kept) == ["SHA256SUMS", "images.tar", "images.tsv", "models.tar"]
+    assert kept.name in done.err
+
+
 def test_임베딩_서비스를_내리지_못하면_남은_프로젝트를_알린다(bundle: Bundle) -> None:
     done = bundle.run("offline", "save", FAKE_UP_FAILS="1", FAKE_DOWN_FAILS="1")
 
@@ -647,6 +677,30 @@ def test_읽지_못하는_override_파일은_그대로_두고_넣을_줄을_보�
     assert list(override.parent.glob("compose.override.yaml.*")) == []
     for service, image in OVERRIDES["rag-engine"].items():
         assert f"  {service}:\n    image: {image}" in done.err
+    # 다른 폴더는 마저 맞춘다.
+    assert (bundle.root / "agent-os" / "compose.override.yaml").exists()
+
+
+def test_override_를_쓰지_못하면_넣을_줄을_보이고_임시_파일을_남기지_않는다(
+    bundle: Bundle,
+) -> None:
+    value = _collect_by_hand(bundle.collected)
+    # rag-engine 의 override 로 이름을 바꿔 끼우는 일만 실패하게 한다.
+    fake_mv = bundle.root.parent / "fake-bin" / "mv"
+    _write(
+        fake_mv,
+        "#!/usr/bin/env bash\n"
+        '[[ "${!#}" == */rag-engine/compose.override.yaml ]] && exit 1\n'
+        'exec /usr/bin/mv "$@"\n',
+    )
+    fake_mv.chmod(0o755)
+
+    done = bundle.run("offline", "load", "--sha256", value, FAKE_OVERRIDE_OUT="services: {}")
+
+    assert done.code == 1
+    for service, image in OVERRIDES["rag-engine"].items():
+        assert f"  {service}:\n    image: {image}" in done.err
+    assert list((bundle.root / "rag-engine").glob("compose.override.yaml*")) == []
     # 다른 폴더는 마저 맞춘다.
     assert (bundle.root / "agent-os" / "compose.override.yaml").exists()
 

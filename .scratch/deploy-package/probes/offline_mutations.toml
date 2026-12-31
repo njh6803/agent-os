@@ -135,10 +135,10 @@ expect_output = ["ValueError: not enough values to unpack"]
 [[mutation.edit]]
 file = "deploy/reference/manage.sh"
 old = '''
-    cp -p -- "$target" "$backup" && cp -p -- "$target" "$PENDING" || return 1
+    if ! cp -p -- "$target" "$backup" || ! cp -p -- "$target" "$PENDING"; then
 '''
 new = '''
-    cp -p -- "$target" "$PENDING" || return 1
+    if ! cp -p -- "$target" "$PENDING"; then
 '''
 
 [[mutation]]
