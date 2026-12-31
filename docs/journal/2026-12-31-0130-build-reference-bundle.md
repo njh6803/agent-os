@@ -68,7 +68,7 @@ PR 직전 리뷰에 밀 주장(반영하며 새로 쓴 문장):
 남은 단계:
 
 1. 티켓 11의 "검증 명령이 모두 초록이다" 칸을 표시하고 `Status:`를 `done`으로 바꾼 뒤 `uv run python tools/plan_table.py`를 돌려 커밋한다. 이 기능에는 열린 티켓이 남으므로 끝 줄과 기능 단락은 없다.
-2. PR을 연다(base는 `dev`). 고친 것은 `tools/`, `tests/`, `.scratch/`, `docs/`뿐이라 제품 변경이 아니고, 제목에 느낌표를 붙이지 않는다.
+2. `origin/dev`를 다시 합쳐 검증한 뒤 PR을 연다(base는 `dev`). 고친 것은 `tools/`, `tests/`, `.scratch/`, `docs/`뿐이라 제품 변경이 아니고, 제목에 느낌표를 붙이지 않는다.
 3. CI와 봇 리뷰를 본다(`next-session` `merge.md` 2).
 4. 병합은 사용자에게 먼저 묻는다.
 5. 단계를 닫을 때 회고(`retro`)를 돈다. 셀 것 하나는 대기열 `standalone-e2e-cloud-build-needs-proxy-ca`의 회차다.
@@ -79,3 +79,4 @@ PR 직전 리뷰에 밀 주장(반영하며 새로 쓴 문장):
 
 이 세션을 연 세션의 ID는 `session_01HXNnb7nkfCrpfbryGKCf9H`다. 일이 끝나거나 막히면 그 세션에 `send_message`로 결과를 한 번 짧게 알린다.
 
+푸시할 때 `origin/dev`가 answer-eval 14(#863)로 1커밋 더 앞서 있었다. PR이 없는 브랜치 푸시는 CI를 돌리지 않으므로(`ci.yml`의 `on:`을 읽었다) `PUSH_BEHIND_OK=1`로 뒤처진 채 푸시했다. 그 커밋과 겹치는 파일은 없다(`git diff --stat HEAD...origin/dev`를 손으로 봤다).
