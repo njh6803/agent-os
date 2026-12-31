@@ -21,8 +21,14 @@ expect_output = ['''expected <li …(1)><span …(1)></span></li> to be null''']
 file = "web/packages/widget-ui/src/lib/owner.ts"
 old = '''
     !held.verified &&
+    !sameBundle(held.bundle, next.bundle) &&
+    held.bundle.iss === next.bundle.iss &&
+    next.loginVerified &&
 '''
 new = '''
+    !sameBundle(held.bundle, next.bundle) &&
+    held.bundle.iss === next.bundle.iss &&
+    next.loginVerified &&
 '''
 
 [[mutation]]
@@ -35,9 +41,15 @@ expect_output = ['''expected <li …(1)><span …(1)></span></li> to be null''']
 [[mutation.edit]]
 file = "web/packages/widget-ui/src/lib/owner.ts"
 old = '''
+    !held.verified &&
+    !sameBundle(held.bundle, next.bundle) &&
     held.bundle.iss === next.bundle.iss &&
+    next.loginVerified &&
 '''
 new = '''
+    !held.verified &&
+    !sameBundle(held.bundle, next.bundle) &&
+    next.loginVerified &&
 '''
 
 [[mutation]]
@@ -148,8 +160,10 @@ expect_output = ['''Unable to find an element with the text: 로그인하면서 
 file = "web/packages/widget-ui/src/components/organisms/Conversation.tsx"
 old = '''
             login={exchange.login}
+            onRetry={
 '''
 new = '''
+            onRetry={
 '''
 
 [[mutation]]
@@ -335,7 +349,7 @@ expect = "red"
 expect_output = ['''Unable to find an element with the text: 다른 에이전트의 답, which matches selector 'ol p'.''']
 
 [[mutation.edit]]
-file = "web/apps/widget/components/pages/useConversation.ts"
+file = "web/apps/widget/components/pages/useSavedCopy.ts"
 old = '''
     return now !== undefined && now !== seen.current;
 '''

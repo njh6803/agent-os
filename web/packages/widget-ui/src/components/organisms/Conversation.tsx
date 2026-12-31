@@ -15,7 +15,8 @@
 // - 승인 묻기의 카드(organisms/ApprovalCard)는 멈출 때까지 끝난 도구 줄 뒤에 서고, 결정 뒤의 도구 줄과 출력은 카드
 //   아래에 이어진다(화면 디자인 mk-approval). 결말이 오면 카드 사이의 도구 줄도 저마다 한 줄로 접힌다.
 // - 실패와 거절의 알림은 출력이 올 자리에 선다(organisms/FailureAlert). 로그인 요구로 끝난 교환에는 그 대신
-//   안내(organisms/LoginRequiredNotice)가 선다. 이어 갈 대화를 서버가 찾지 못해 새 대화로 다시 시작했으면 맨 위에 정보 알림이
+//   안내(organisms/LoginRequiredNotice)가 선다. 어느 안내인지는 교환의 로그인 표시와 로그인 주소가 있는지로 정하고, 로그인한
+//   뒤 다시 보낸 교환(`resent`)에는 요청 상자 아래에 흐린 한 줄이 선다. 이어 갈 대화를 서버가 찾지 못해 새 대화로 다시 시작했으면 맨 위에 정보 알림이
 //   선다(화면 디자인 mk-rejection).
 // - 연결이 끊겨 다시 잇는 동안 목록에는 받은 도구 줄만 남고 진행 표시는 입력창 위 띠가 맡는다(화면 디자인 mk-reconnect).
 // - 저장의 용량 때문에 요청 글을 빼고 되돌린 교환(lib/storage 의 `conversationOf`)은 요청 상자를 그리지 않고, 다시 보낼 글이
@@ -23,10 +24,11 @@
 import { Alert, Icon, Markdown, Progress } from "@agent-os/ui";
 import { Fragment, useLayoutEffect, useRef, useState } from "react";
 import { endedForLogin, progressLabel, type Exchange, type Decision } from "../../lib/conversation";
+import { RESENT_AFTER_LOGIN } from "../../lib/login";
 import { ToolRow } from "../molecules/ToolRow";
 import { ApprovalCard } from "./ApprovalCard";
 import { FailureAlert } from "./FailureAlert";
-import { LoginRequiredNotice } from "./LoginRequiredNotice";
+import { LoginRequiredNotice, type NoticeLogin } from "./LoginRequiredNotice";
 
 export interface ConversationProps {
   readonly exchanges: readonly Exchange[];
@@ -47,6 +49,10 @@ export interface ConversationProps {
   readonly onDecide: (decision: Decision) => void;
   /** 연결이 끊겨 다시 잇는 중이라 도는 교환의 진행 표시를 숨긴다. */
   readonly reconnecting: boolean;
+  /** 걸린 질문의 로그인 안내가 쓰는 것. null 이면 로그인 주소가 없어 답할 수 없는 질문 안내를 그린다. */
+  readonly loginNotice: NoticeLogin | null;
+  /** 안내의 단추나 링크에 있던 포커스가 함께 사라졌다. */
+  readonly onNoticeFocusLost: (root: ParentNode) => void;
 }
 
 // 끝에서 이만큼(px) 안이면 끝을 보고 있는 것으로 친다. 소수점 스크롤 위치의 오차를 받는다.
@@ -63,6 +69,8 @@ export function Conversation({
   decisionBlocked,
   onDecide,
   reconnecting,
+  loginNotice,
+  onNoticeFocusLost,
 }: ConversationProps) {
   const scroller = useRef<HTMLDivElement>(null);
   const atBottom = useRef(true);
@@ -105,6 +113,8 @@ export function Conversation({
             decisionBlocked={decisionBlocked}
             onDecide={onDecide}
             reconnecting={reconnecting}
+            loginNotice={loginNotice}
+            onNoticeFocusLost={onNoticeFocusLost}
           />
         ))}
       </ol>
@@ -122,6 +132,8 @@ function ExchangeItems({
   decisionBlocked,
   onDecide,
   reconnecting,
+  loginNotice,
+  onNoticeFocusLost,
 }: {
   readonly exchange: Exchange;
 } & Omit<ConversationProps, "exchanges" | "restarted">) {
@@ -144,6 +156,12 @@ function ExchangeItems({
           {exchange.request}
         </li>
       )}
+      {exchange.login === "resent" ? (
+        <li className="flex items-center gap-2 text-small text-text-muted">
+          <Icon name="check" size="14" />
+          <span>{RESENT_AFTER_LOGIN}</span>
+        </li>
+      ) : null}
       {approvals.map((approval, index) => {
         const tools = before[index] ?? [];
         return (
@@ -178,6 +196,8 @@ function ExchangeItems({
           onNewConversation={onNewConversation}
           newConversationBlocked={newConversationBlocked}
           reconnecting={reconnecting}
+          loginNotice={loginNotice}
+          onNoticeFocusLost={onNoticeFocusLost}
         />
       ) : null}
     </>
@@ -194,13 +214,21 @@ function ExchangeTail({
   onNewConversation,
   newConversationBlocked,
   reconnecting,
+  loginNotice,
+  onNoticeFocusLost,
 }: {
   readonly exchange: Exchange;
   readonly tools: Exchange["tools"];
   readonly settled: boolean;
 } & Pick<
   ConversationProps,
-  "onRetry" | "retryBlocked" | "onNewConversation" | "newConversationBlocked" | "reconnecting"
+  | "onRetry"
+  | "retryBlocked"
+  | "onNewConversation"
+  | "newConversationBlocked"
+  | "reconnecting"
+  | "loginNotice"
+  | "onNoticeFocusLost"
 >) {
   const { outcome } = exchange;
   return (
@@ -219,8 +247,14 @@ function ExchangeTail({
             <Markdown text={outcome.output} />
           </div>
         ) : null}
-        {/* 로그인 요구의 결말에는 실패 알림이 그려지지 않는다. 로그인 안내(단추 있는 것)는 다시 보내기와 함께 켠다. */}
-        {endedForLogin(outcome) ? <LoginRequiredNotice kind="unanswerable" /> : null}
+        {/* 로그인 요구의 결말에는 실패 알림이 그려지지 않고 안내가 선다. */}
+        {endedForLogin(outcome) ? (
+          <LoginNoticeFor
+            login={exchange.login}
+            loginNotice={loginNotice}
+            onFocusLost={onNoticeFocusLost}
+          />
+        ) : null}
         {outcome === null ? null : (
           <FailureAlert
             outcome={outcome}
@@ -240,6 +274,34 @@ function ExchangeTail({
       </li>
     </>
   );
+}
+
+/**
+ * 로그인 요구로 끝난 교환의 안내. 걸린 질문(`waiting`)은 로그인 주소가 있을 때만 로그인 안내이고, 지나간 것(`passed`)은 제목만이다.
+ * 그 밖(표시 없음, 다시 보낸 것)은 답할 수 없는 질문 안내다.
+ */
+function LoginNoticeFor({
+  login,
+  loginNotice,
+  onFocusLost,
+}: {
+  readonly login: Exchange["login"];
+  readonly loginNotice: NoticeLogin | null;
+  readonly onFocusLost: (root: ParentNode) => void;
+}) {
+  if (login === "passed") {
+    return <LoginRequiredNotice kind="login" resend={null} />;
+  }
+  if (login === "waiting" && loginNotice !== null) {
+    return (
+      <LoginRequiredNotice
+        kind="login"
+        resend={{ button: loginNotice.button }}
+        onFocusLost={onFocusLost}
+      />
+    );
+  }
+  return <LoginRequiredNotice kind="unanswerable" />;
 }
 
 /** 도는 동안(또는 승인을 기다리며 멈춘 동안)의 도구 줄. 도는 동안에는 끝에 진행 표시가 선다. */

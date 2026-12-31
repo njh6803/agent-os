@@ -40,6 +40,38 @@ export function screenOf(answer: TokenAnswer | null): LoginScreen {
   }
 }
 
+/** 로그인 요구로 끝난 질문의 갈래(step-up-login 명세 "위젯의 로그인 안내"의 갈래 2 부터 5 까지). */
+export type LoginBranch =
+  /** 마지막으로 받은 토큰에 로그인 확인 표시가 있다. 안내를 그리지 않고 곧바로 다시 보낸다. */
+  | "resend"
+  /** 로그인 안내를 세우고 로그인을 기다린다. */
+  | "wait"
+  /** 답할 수 없는 질문 안내다. 로그인 주소가 없거나, 로그인한 사람의 토큰에 표시가 없다. */
+  | "unanswerable";
+
+/**
+ * 로그인 요구로 끝난 실행의 갈래를 위에서부터 차례로 본다. `tokenVerified` 는 마지막으로 받은 토큰에 로그인 확인 표시가
+ * 있는지이고, `lastAnswer` 는 마지막 답이다. 마지막 답이 토큰이 아니면 로그인한 사람이라고 답했어도 기다린다. 다음에 받을
+ * 토큰에 표시가 있을지 아직 모르기 때문이다. 다시 보낸 질문이 또 걸린 것(갈래 1)은 대화의 표시가 안다.
+ */
+export function loginBranchOf({
+  loginUrl,
+  lastAnswer,
+  tokenVerified,
+}: {
+  readonly loginUrl: string | null;
+  readonly lastAnswer: TokenAnswer | null;
+  readonly tokenVerified: boolean;
+}): LoginBranch {
+  if (loginUrl === null) {
+    return "unanswerable";
+  }
+  if (tokenVerified) {
+    return "resend";
+  }
+  return lastAnswer?.kind === "token" && lastAnswer.signedIn ? "unanswerable" : "wait";
+}
+
 /** 로그인한 사람의 답인가. 거절 알림은 이 답을 받아야 사라진다. */
 export function isSignedInAnswer(answer: TokenAnswer | null): boolean {
   return screenOf(answer).kind === "signed-in";
@@ -97,6 +129,8 @@ export const LOGIN_NOTICE_BODY = "로그인하고 돌아오면 이 질문을 자
 export const LOGIN_NOTICE_BUTTON = "로그인하고 답 받기";
 export const UNANSWERABLE_NAME = "답할 수 없는 질문 안내";
 export const UNANSWERABLE_TITLE = "이 사이트에서는 답할 수 없는 질문입니다";
+/** 로그인한 뒤 다시 보낸 질문 아래의 흐린 한 줄. */
+export const RESENT_AFTER_LOGIN = "로그인한 뒤 질문을 다시 보냈습니다";
 
 /**
  * 로그인한 사람의 토큰에 로그인 확인 표시가 없을 때 개발자 도구에 남기는 줄. 사이트 백엔드의 개발자가 고칠 일이라 화면이 아니라

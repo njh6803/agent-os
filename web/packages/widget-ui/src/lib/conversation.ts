@@ -27,7 +27,13 @@
 
 import type { EndUserItem } from "@agent-os/api-client";
 import { argsText } from "./approval";
-import { UNANSWERABLE_TITLE } from "./login";
+import {
+  LOGIN_NOTICE_BODY,
+  LOGIN_NOTICE_TITLE,
+  RESENT_AFTER_LOGIN,
+  UNANSWERABLE_TITLE,
+  type LoginBranch,
+} from "./login";
 
 /** 실패 항목의 원인(ADR 0031). */
 export type FailureCause = NonNullable<Extract<EndUserItem, { type: "failed" }>["cause"]>;
@@ -154,8 +160,22 @@ export interface Conversation {
 
 export type Action =
   | { readonly type: "sent"; readonly request: string }
-  /** 스트림의 항목과 그 프레임의 `id`. */
-  | { readonly type: "item"; readonly id: number; readonly item: EndUserItem }
+  /**
+   * 스트림의 항목과 그 프레임의 `id`. `branch` 는 로그인 요구로 끝난 항목일 때 어느 안내의 갈래인지이고, 부르는 쪽이 로그인
+   * 주소와 지난 토큰 답으로 정해 준다(lib/login 의 `loginBranchOf`). 주지 않으면 답할 수 없는 질문이다.
+   */
+  | {
+      readonly type: "item";
+      readonly id: number;
+      readonly item: EndUserItem;
+      readonly branch?: LoginBranch;
+    }
+  /** 걸린 질문을 그 자리에서 다시 도는 교환으로 바꾼다. 앞서 부른 도구의 줄과 승인 묻기는 지운다. */
+  | { readonly type: "resend" }
+  /** 대화를 비우고 걸린 질문만 새 대화의 첫 질문으로 다시 보낸다(넘겨받지 못할 때). */
+  | { readonly type: "resend-new"; readonly request: string }
+  /** 로그인한 사람의 토큰에 로그인 확인 표시가 없다. 걸린 질문은 답할 수 없는 질문이 된다. */
+  | { readonly type: "login-unmarked" }
   /** 결정을 보낸다. 두 버튼과 사유 칸이 막힌다. */
   | { readonly type: "deciding"; readonly decision: Decision["decision"] }
   /** 결정이 받아들여지지 않아 다시 결정을 받는다. 까닭이 없으면(429) 알림 없이 돌아온다. */
@@ -250,23 +270,31 @@ export function reduce(state: Conversation, action: Action): Conversation {
       return { ...INITIAL, nextId: state.nextId, restarted: true };
     case "lost":
       return settle(state, { kind: "lost" });
-    case "sent":
+    case "sent": {
+      const exchanges = state.exchanges.map((exchange): Exchange =>
+        exchange.login === "waiting" ? { ...exchange, login: "passed" } : exchange,
+      );
       return {
         ...state,
-        exchanges: [
-          ...state.exchanges,
-          {
-            id: state.nextId,
-            request: action.request,
-            runId: null,
-            calling: [],
-            tools: [],
-            approvals: [],
-            outcome: null,
-          },
-        ],
+        exchanges: [...exchanges, started(state.nextId, action.request)],
         nextId: state.nextId + 1,
       };
+    }
+    case "resend":
+      return resendPending(state);
+    case "resend-new":
+      return announce(
+        {
+          ...INITIAL,
+          exchanges: [{ ...started(state.nextId, action.request), login: "resent" }],
+          announcements: state.announcements,
+          nextId: state.nextId + 1,
+        },
+        "note",
+        RESENT_AFTER_LOGIN,
+      );
+    case "login-unmarked":
+      return unmarkPending(state);
     case "no-token":
       return settle(state, { kind: "unauthorized" });
     case "withdrawn":
@@ -304,7 +332,7 @@ export function reduce(state: Conversation, action: Action): Conversation {
     case "item":
       return action.item.type === "decided"
         ? applyDecided(state, action.item)
-        : applyItem(state, action.id, action.item);
+        : applyItem(state, action.id, action.item, action.branch);
     case "deciding":
       return updateWaiting(state, (waiting) => ({
         ...waiting,
@@ -322,6 +350,70 @@ export function reduce(state: Conversation, action: Action): Conversation {
       return next === state ? state : { ...next, reattach: null };
     }
   }
+}
+
+/** 방금 보낸 질문의 도는 교환. */
+function started(id: number, request: string): Exchange {
+  return { id, request, runId: null, calling: [], tools: [], approvals: [], outcome: null };
+}
+
+/**
+ * 로그인을 기다리는 걸린 질문(step-up-login 명세 "같은 질문을 다시 보내기"). 마지막 교환이 `waiting` 이고 다시 보낼 글이 있을
+ * 때만이다. 없으면 null 이다. 화면의 대화와 저장한 대화가 같은 칸을 쓴다.
+ */
+export function pendingQuestionOf(conversation: {
+  readonly exchanges: readonly Pick<Exchange, "request" | "login">[];
+}): string | null {
+  const last = conversation.exchanges.at(-1);
+  return last?.login === "waiting" && last.request !== "" ? last.request : null;
+}
+
+/** 걸린 질문의 교환을 `update` 한 것으로 바꾸고 `spoken` 을 읽게 한다. 마지막 교환이 걸린 질문이 아니면 그대로다. */
+function updatePending(
+  state: Conversation,
+  update: (pending: Exchange) => Exchange,
+  spoken: string,
+): Conversation {
+  const last = state.exchanges.at(-1);
+  if (last?.login !== "waiting") {
+    return state;
+  }
+  const next = { ...state, exchanges: [...state.exchanges.slice(0, -1), update(last)] };
+  return announce(next, "note", spoken);
+}
+
+function resendPending(state: Conversation): Conversation {
+  return updatePending(
+    state,
+    (pending) => ({ ...started(pending.id, pending.request), login: "resent" }),
+    RESENT_AFTER_LOGIN,
+  );
+}
+
+function unmarkPending(state: Conversation): Conversation {
+  return updatePending(state, (pending) => ({ ...pending, login: undefined }), UNANSWERABLE_TITLE);
+}
+
+/**
+ * 로그인 요구로 끝난 교환에 표시를 달고 읽을 글을 더한다. 다시 보낸 교환은 표시를 바꾸지 않는다. 로그인하라는 말을 되풀이하지
+ * 않기 위해서다. 다시 보낼 글이 없으면 지나간 것으로 둔다. 갈래 `resend` 는 안내를 읽지 않는다. 곧바로 다시 보낸다.
+ */
+function markLogin(state: Conversation, branch: LoginBranch): Conversation {
+  const last = state.exchanges.at(-1);
+  if (last === undefined || last.login === "resent" || branch === "unanswerable") {
+    return announce(state, "note", UNANSWERABLE_TITLE);
+  }
+  const mark: LoginMark = last.request === "" ? "passed" : "waiting";
+  const marked: Conversation = {
+    ...state,
+    exchanges: [...state.exchanges.slice(0, -1), { ...last, login: mark }],
+  };
+  if (mark === "passed") {
+    return announce(marked, "note", LOGIN_NOTICE_TITLE);
+  }
+  return branch === "wait"
+    ? announce(announce(marked, "note", LOGIN_NOTICE_TITLE), "note", LOGIN_NOTICE_BODY)
+    : marked;
 }
 
 /**
@@ -476,7 +568,12 @@ function updateRunning(
   return { ...state, exchanges: [...state.exchanges.slice(0, -1), update(last)] };
 }
 
-function applyItem(state: Conversation, id: number, item: EndUserItem): Conversation {
+function applyItem(
+  state: Conversation,
+  id: number,
+  item: EndUserItem,
+  branch: LoginBranch = "unanswerable",
+): Conversation {
   const running = state.exchanges.at(-1);
   if (running?.outcome !== null) {
     return state;
@@ -536,8 +633,8 @@ function applyItem(state: Conversation, id: number, item: EndUserItem): Conversa
     case "failed": {
       const outcome: Outcome = { kind: "failed", cause: item.cause, runId: item.run_id };
       const next = { ...settle(state, outcome), reattach: null, errorStreak: 0 };
-      // 실패 알림은 `role="alert"` 로 스스로 읽히지만 로그인 요구의 안내는 live 영역이 아니라 여기서 제목을 한 번 읽는다.
-      return endedForLogin(outcome) ? announce(next, "note", UNANSWERABLE_TITLE) : next;
+      // 실패 알림은 `role="alert"` 로 스스로 읽히지만 로그인 요구의 안내는 live 영역이 아니라 여기서 한 번 읽는다.
+      return endedForLogin(outcome) ? markLogin(next, branch) : next;
     }
     case "unfinished":
       return {

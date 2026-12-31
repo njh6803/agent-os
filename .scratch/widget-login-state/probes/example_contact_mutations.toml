@@ -141,15 +141,15 @@ name = "눌렀을 때 입력창으로 포커스를 돌리지 않으면 빨갛다
 runner = "pages"
 tests = ["apps/widget/components/pages/WidgetExamples.test.tsx", "-t", "누르면 그 글이 입력창을 거치지 않고"]
 expect = "red"
-expect_output = ["expected <body><div>…(1)</div></body> to be <textarea …(4)></textarea> // Object.is equality"]
+expect_output = ["expected <body>…(2)</body> to be <textarea …(4)></textarea> // Object.is equality"]
 
 [[mutation.edit]]
 file = "web/packages/widget-ui/src/components/pages/WidgetScreen.tsx"
 old = '''
-              refocus={closedCount + askedCount}
+              refocus={closedCount + askedCount + lostToBox}
 '''
 new = '''
-              refocus={closedCount}
+              refocus={closedCount + lostToBox}
 '''
 
 # --- 문의 링크 -------------------------------------------------------------------------------------------------------
