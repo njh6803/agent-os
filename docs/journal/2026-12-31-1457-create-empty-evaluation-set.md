@@ -36,7 +36,7 @@
 고친 것:
 - 표준 축 Minor: 상한 100이 상수와 글 두 곳에 따로 적혀 있었다. 글을 `MAX_NAME_LENGTH`에서 만든다.
 - 표준 축 Nit: 일지의 인용 "맡은 티켓은 없다"를 원문 "맡은 티켓은 아직 없다"로 고쳤다.
-- 표준 축 Nit: `testing/setup.ts` 주석에 "시험 파일이 `next/navigation`을 다시 바꾸면 그 파일에서는 그 가짜가 받는다"를 더했다.
+- 표준 축 Nit: `testing/setup.ts` 주석에, 시험 파일이 `next/navigation`을 다시 바꾸면 그 파일의 가짜가 대신 받는다는 문장을 더했다.
 - 명세 축 Minor: `hooks/queries/evaluations/sets.ts` 머리 주석에 저장과 빈 세트 만들기를 더했다.
 
 남긴 것과 이유:
@@ -60,7 +60,13 @@ dev를 합친 뒤의 결과다(모두 명령 출력).
 - 관리 화면 e2e: 25개 통과. 함께 넣은 임시 확인(빈 세트 만들기 → 첫 항목 저장 → 뒤로 가서 목록 보기)은 처음에 실패했다. 저장한 지 2초 안에 뒤로 가면 세트 목록이 "판 1, 0개"로 남았고, 2.5초 기다리게 하면 통과했다. SWR이 같은 열쇠를 2초 안에 다시 읽지 않기 때문으로 읽었다(코드 읽기와 어림이다. SWR의 기본값을 따로 재지는 않았다). 세트 화면의 저장이 세트 목록을 다시 읽게 하지 않는 것은 18번 티켓부터의 동작이라 이 티켓에서 고치지 않았다. 확인 파일은 지웠다.
 - 변이: `.scratch/answer-eval/probes/create_set_mutations.toml` 5개가 모두 기대대로 빨강. 같은 코드를 겨누던 `evaluation_set_screens_mutations.toml`의 원문 3곳이 어긋나 고쳤고, 그 3개를 `--since HEAD`로 다시 돌려 모두 빨강.
 - 첫 커밋 시도는 `web-verify`가 실패해 커밋되지 않았다. 시험 6163개는 통과했고, `TextLink.stories.tsx`를 돌리던 브라우저의 연결이 끊겼다. 커널 기록(`dmesg`)에 같은 무렵 컨테이너 메모리 한도를 넘어 `chrome-headless`를 죽인 줄이 있다. 대기열 `run-checks-out-of-memory-with-parallel-sessions`는 PC 세션이 맡아 여기서 고치지 않았고, 커밋을 다시 시도했다.
+- 두 번째 시도에서 커밋이 됐다(`a5c07dad`, pre-commit 통과).
+- `origin/dev`(PR #896)를 합친 뒤 `uv run python tools/run_checks.py`를 돌렸다. `pytest`를 비롯한 나머지는 통과했고 `web-verify`는 스토리 파일 47개가 불러오기에 실패했다(돌아간 시험 5499개는 통과). 로그에 Vite가 `lucide-react`의 `square` 아이콘을 시험 도중에 최적화하고 새로 고친 줄이 있고, 그 때문으로 읽었다. 같은 나무에서 `pnpm -C web verify`를 다시 돌리자 329개 파일 6244개가 통과했다.
 
-## 다음
+## 인계 (커밋 뒤)
 
-(세션을 닫을 때 적는다.)
+세션 컨텍스트가 인계 문턱을 넘어 첫 커밋(`a5c07dad`) 뒤에 새 클라우드 세션으로 넘긴다. 넘기는 세션의 제목은 `feature/27-create-empty-evaluation-set`이었다. 사용자가 아직 답하지 않은 질문은 없고, 이 세션은 사용자의 PC에 붙어 있지 않았다. 이어 쓸 스크래치패드 파일도 없다.
+
+`origin/dev`가 answer-streaming 05(PR #896)로 1커밋 앞서 푸시 훅이 막아, 합친 뒤 푸시했다. 병합은 사용자에게 먼저 묻는다.
+
+남은 것: 티켓의 마지막 체크 칸과 `done`, `uv run python tools/plan_table.py`, PR 직전 리뷰(CodeRabbit CLI가 이 컨테이너에 없어 `/security-review`와 `bug-perf-review`), `dev`로 가는 PR, CI, 병합, 회고.
