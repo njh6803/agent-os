@@ -99,3 +99,42 @@ Minor 1건, 유효 1건. Critical·Major 없음.
 - 까닭: CI의 git은 2.56.1이고 이 컨테이너는 2.43.0이다. `alpine/git`(2.56.1) 컨테이너에서 같은 순서를 돌리니, refspec 없는 `git fetch origin`은 없는 `origin/HEAD`를 스스로 만들었고, refspec을 준 fetch는 만들지 않았고, `followRemoteHEAD never`를 주면 둘 다 만들지 않았다(손으로 봤다). 시험이 준비하며 친 fetch가 `origin/HEAD`를 `main`으로 세워 훅이 할 일이 없다고 봤다.
 - 고침: 시험의 클론에 `remote.origin.followRemoteHEAD never`를 둔다. 훅은 refspec을 주어 받으므로 바꾸지 않았다.
 - 확인: `git`을 그 컨테이너로 넘기는 감싸개를 `PATH` 앞에 두고 관련 시험을 돌렸다. 고치기 전 1 failed, 15 passed, 고친 뒤 16 passed였다(손으로 봤다).
+
+## 선택 화면의 답 (2026-12-31)
+
+화면 하나에 질문 둘을 물었다. 첫 시도 둘은 `hook_choice_facts`가 막아, 설명의 사실을 대 보고 다시 불렀다. 답은 아래와 같다.
+
+> 질문: PR #861은 헌법 파일(docs/constitution/operations.md, 에이전트가 따르는 운영 규칙 문서)의 틀린 문장 하나를 고칩니다. 옛 문장은 '클라우드 세션의 클론은 origin/HEAD(원격의 기본 브랜치를 적어 두는 표시)가 dev일 것'이라는 재 보지 않은 어림이었습니다. 새 문장은 '그 표시가 없었고, 세션 시작 훅이 dev로 세운다. 그래도 없으면 명령 두 개를 치고, 받은 이력이 짧아 비교가 실패하면 이력을 마저 받는다'입니다. CI가 모두 통과하면 dev에 병합할까요?
+> 답: "CI 통과하면 병합 (Recommended)": 이 문장 고침을 승인합니다. CI가 모두 초록이면 dev에 squash 병합합니다
+
+> 질문: 회고에서 하나 여쭙니다. dev를 합치면 푸시 전에 전체 검사(이번 커밋에서 약 15.5분)를 손으로 다시 돌리는 규칙이 있습니다. 이번에는 검사 중에 dev가 두 번 앞서가서, 마지막 병합 뒤에는 린트와 관련 시험만 돌리고 푸시했습니다(전체 검사는 CI가 다시 합니다). 이 규칙을 어떻게 할까요?
+> 답: "규칙 그대로, 횟수만 세기 (Recommended)": 지금은 규칙을 바꾸지 않고 대기열(나중에 반영할 일 목록)에 1회로 적습니다
+
+## 회고
+
+후보 여덟, 승인(회차로 세기) 다섯, 넘김 하나(위 답), 기각 셋. 이 세션에서 반영한 것은 없고 만료한 항목도 없다(`tools/queue_open_rows.py`).
+
+승인. 모두 대기열에 회차로 셌다.
+
+1. `.claude/rules/tools.md`를 `writing-for-agents` 전에 고쳤다(지침 위반, 처방한 항목이 있다): `agent-docs-rule-edited-before-skill`, 3회차.
+2. 훅에 준비를 더하며 `KICKOFF.md`와 `README.md`를 고치지 않아 셀프 리뷰가 잡았다(`CLAUDE.md` 작업 규약 4): `kickoff-list-missed-with-new-hook-step`, 2회차.
+3. 넘길 수 없는 깊이의 세션에 인계 계기가 커밋마다 왔다: `handoff-trigger-repeats-at-depth-limit`, 5회차. 고침으로 승인된 항목이고 chore 배치의 조건을 채웠다.
+4. 첫 커밋 전에 `tools/sibling_overlap.py`가 `origin/dev`가 앞선 것을 찍었는데 당기지 않았다: `behind-base-found-after-first-commit`, 4회차.
+5. web 스토리 시험의 브라우저 연결 끊김: `storybook-browser-connection-drops-precommit`, 2회차(커밋 게이트 절에서 이미 더했다).
+
+넘김 하나는 `merge-reverify-loops-while-dev-moves`(1회차, 사용자 승인)다.
+
+기각.
+
+- 새 git에서만 빨간 시험: CI가 그 자리에서 잡았다.
+- 40줄이 넘는 heredoc을 세 번 쳤고 커밋 제목이 72자를 넘었다: 훅이 그 자리에서 막았다.
+- 변이 표의 표지를 시험 이름으로 골랐고, 원문을 고친 행에 표지가 없었다: `tools/mutate.py`가 막았다.
+
+## 다음
+
+1. PR #861 병합. 사용자가 선택 화면에서 "CI 통과하면 병합"을 골랐다(위 "선택 화면의 답"). CI가 모두 초록이면 squash로 병합한다.
+2. 병합 뒤 처음 여는 클라우드 세션에서 `git symbolic-ref refs/remotes/origin/HEAD`가 `refs/remotes/origin/dev`를 내는지 본다. 새 세션의 실제 시작에서 훅이 세우는 것은 아직 보지 못했다.
+3. 다음 작업은 `next-session` 결정표로 정한다. 다만 아래 둘은 열지 않는다. 다른 클라우드 세션("클라우드 세션 중재")이 사용자의 PC 세션이 하고 있다고 알렸고, 두 PR이 dev에 병합되면 이 안내는 끝난다. 지시문을 내면 이 두 줄을 함께 적는다.
+   - 티켓 `.scratch/pilot-release/issues/01-gemma4-new-file-on-24gb-gpu.md`(브랜치 `feature/01-gemma4-new-file-on-24gb-gpu`, `tools/llm_local.py`).
+   - 대기열 `run-checks-out-of-memory-with-parallel-sessions`와 그 티켓 `.scratch/harness/issues/run-checks-share-memory.md`(브랜치 `chore/run-checks-share-memory`, `tools/run_checks.py`). "어디로"의 대상이 `tools/run_checks.py`인 다른 항목(`run-checks-help-starts-full-run`, `storybook-browser-connection-drops-precommit`, `storybook-module-fetch-fails-precommit`)도 뺀다.
+4. 이 세션은 `depth` 8, `limit` 8이라 새 세션을 열 수 없다.
