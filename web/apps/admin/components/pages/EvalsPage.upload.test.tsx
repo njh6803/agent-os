@@ -529,7 +529,8 @@ describe("저장", () => {
     expect(await screen.findByText("평가 세트를 읽지 못했다")).toBeDefined();
     expect(screen.getByRole("dialog", { name: "파일 올리기" })).toBeDefined();
     expect(within(dialog).getByText("public-docs.jsonl")).toBeDefined();
-    expect(within(dialog).getByText("같은 이름의 평가 세트가 있다")).toBeDefined();
+    // 창의 거절 글은 목록을 다시 읽은 뒤에 온다. 위의 알림보다 늦게 그려질 수 있어 기다린다.
+    expect(await within(dialog).findByText("같은 이름의 평가 세트가 있다")).toBeDefined();
   });
 
   test("이름이 겹치면 까닭이 보이고 고른 파일과 적은 이름은 남는다", async () => {

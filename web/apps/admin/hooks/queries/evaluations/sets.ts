@@ -1,5 +1,5 @@
-// 평가 세트 하나의 읽기와 파일 올리기의 쓰기(answer-eval 티켓 17). 컴포넌트는 useSWR 이나 요청 함수를 직접 부르지 않고 이
-// 훅을 쓴다. 읽기 정책은 다른 도메인과 함께 쓰는 `READ` 다.
+// 평가 세트 하나의 읽기와 저장(answer-eval 티켓 17·18), 파일 올리기의 쓰기(티켓 17), 빈 세트 만들기(티켓 27). 컴포넌트는
+// useSWR 이나 요청 함수를 직접 부르지 않고 이 훅을 쓴다. 읽기 정책은 다른 도메인과 함께 쓰는 `READ` 다.
 
 import { useCallback, useMemo } from "react";
 import useSWR, { type SWRResponse, useSWRConfig } from "swr";
@@ -48,6 +48,40 @@ export function useSaveEvaluationSet(id: string): (body: EvaluationSetSave) => P
       await mutate(["evaluation-set", id, null], saved, { revalidate: false });
     },
     [id, mutate],
+  );
+}
+
+/**
+ * 이름만 적어 빈 평가 세트를 만든다(answer-eval 티켓 27). 생성 타입이 항목과 설정을 꼭 요구해, 서버가 빠진 자리에 두는 것과
+ * 같은 빈 값을 보낸다. 겹친 이름으로 거절당해도 `reload` 로 평가 목록과 세트 목록을 다시 읽고 실패를 던진다.
+ */
+export function useCreateEvaluationSet(
+  reload: () => Promise<unknown>,
+): (name: string) => Promise<EvaluationSetVersion> {
+  return useCallback(
+    async (name: string) => {
+      // mutate 는 다시 읽기의 실패를 던지지 않고 그 키의 error 로 둔다. 그래서 이 finally 가 try 의 실패를 덮지 않는다.
+      try {
+        return await createEvaluationSet({
+          name,
+          settings: {
+            reading: {
+              tool: "",
+              document: "",
+              text: "",
+              title: "",
+              updated_at: "",
+              source_line: "",
+            },
+            judging_instructions: "",
+          },
+          items: [],
+        });
+      } finally {
+        await reload();
+      }
+    },
+    [reload],
   );
 }
 

@@ -5,15 +5,21 @@
 //
 // 평가 하나의 화면으로 가는 링크는 줄의 시작한 때다. 견주기는 줄의 메뉴의 "견주기"이고 견줄 수 있는 평가에만 선다(티켓 23,
 // 그림에는 메뉴의 항목이 그려져 있지 않다). 메뉴는 '평가 관리' 권한이 있을 때만 서서, 없는 계정은 결과 화면에서 견준다. 고른 평가를 견줄 평가로 세운 견주기 화면에서 기준을 고른다. 머리의 '평가 시작'은 시작 창을 열어 달라고 알릴 뿐이고 창은 pages 가 세운다. 평가 세트가 있고 '평가 관리'
-// 권한이 있을 때만 선다. 빈 화면과 평가 세트 탭의 "파일 올리기"는 올리기 창(`EvaluationUploadDialog`)을 연다(티켓 17).
-// 올리기 창도 읽기 골격 밖에 둔다. 저장이 거절된 직후 목록을 다시 읽다 실패해도 창과 고른 파일이 남는다.
+// 권한이 있을 때만 선다. 빈 화면과 평가 세트 탭의 "파일 올리기"는 올리기 창(`EvaluationUploadDialog`)을 열고(티켓 17),
+// 그 옆의 "평가 세트 생성"은 이름만 적는 창(`CreateEvaluationSetDialog`)을 연다(티켓 27). 두 창 모두 읽기 골격 밖에 둔다.
+// 저장이 거절된 직후 목록을 다시 읽다 실패해도 창과 고른 파일이나 적은 이름이 남는다.
 //
 // 줄의 메뉴는 그 상태에서 할 수 있는 것만 보인다. 지우기는 확인 창을 거치고, 서버가 409 로 막으면 그 글이 창 안에 선다.
 // 확인 창은 읽기 골격 밖에 둔다. 골격 안에 두면 지우기가 거절된 직후 목록을 다시 읽다 실패할 때 창이 거절의 글과 함께
 // 통째로 사라진다(백업 목록과 같은 까닭이다).
 import { Alert, Button } from "@agent-os/ui";
 import { type ReactNode, useState } from "react";
-import type { Evaluation, EvaluationPage, EvaluationSet } from "../../api/evaluations";
+import type {
+  Evaluation,
+  EvaluationPage,
+  EvaluationSet,
+  EvaluationSetVersion,
+} from "../../api/evaluations";
 import { describeFailure } from "../../api/failure";
 import { formatMinute, localClock } from "../atoms/clock";
 import { EmptyLine } from "../molecules/EmptyLine";
@@ -31,6 +37,7 @@ import type { EvaluationPermissions } from "./permissions";
 import { Tabs, tabId } from "../molecules/Tabs";
 import type { ActionMenuItem } from "./ActionMenu";
 import { ConfirmDeleteDialog } from "./ConfirmDeleteDialog";
+import { CreateEvaluationSetDialog } from "./CreateEvaluationSetDialog";
 import { EvaluationLines, EvaluationTable } from "./EvaluationList";
 import { EvaluationSetLines, EvaluationSetTable } from "./EvaluationSetList";
 import { EvaluationUploadDialog, type UploadActions } from "./EvaluationUploadDialog";
@@ -64,6 +71,10 @@ interface EvaluationHomeProps extends ReadState<readonly EvaluationPage[]> {
   readonly actions: EvaluationHomeActions;
   /** 평가 세트 파일의 검사와 저장. */
   readonly upload: UploadActions;
+  /** 이름만으로 빈 평가 세트를 만든다. */
+  readonly createSet: (name: string) => Promise<EvaluationSetVersion>;
+  /** 평가 세트 하나의 화면으로 간다. */
+  readonly onOpenSet: (id: string) => void;
   /** 다음 쪽을 더 읽는다. */
   readonly onMore: () => void;
   /** 평가 시작 창을 연다. */
@@ -94,6 +105,8 @@ export function EvaluationHome({
   permissions,
   actions,
   upload,
+  createSet,
+  onOpenSet,
   onMore,
   onOpenStart,
   onCompare,
@@ -103,6 +116,7 @@ export function EvaluationHome({
   const clock = localClock();
   const { pending, notice, run } = useGuardedRequest();
   const [uploading, setUploading] = useState(false);
+  const [creating, setCreating] = useState(false);
   const [deleting, setDeleting] = useState<DeleteTarget | null>(() => {
     const row =
       read.data === undefined
@@ -239,6 +253,16 @@ export function EvaluationHome({
               파일 올리기
             </Button>
           );
+          const createButton = (
+            <Button
+              variant="secondary"
+              onClick={() => {
+                setCreating(true);
+              }}
+            >
+              평가 세트 생성
+            </Button>
+          );
           const setProps = {
             sets: setRows,
             clock,
@@ -258,7 +282,16 @@ export function EvaluationHome({
                 </Alert>
               )}
               {empty ? (
-                <EmptyStart action={permissions.manage ? uploadButton("primary") : null} />
+                <EmptyStart
+                  action={
+                    permissions.manage ? (
+                      <>
+                        {uploadButton("primary")}
+                        {createButton}
+                      </>
+                    ) : null
+                  }
+                />
               ) : (
                 <>
                   <Tabs
@@ -313,7 +346,12 @@ export function EvaluationHome({
                           <p className="text-body text-text-muted">
                             저장할 때마다 판이 오르고 옛 판은 남는다.
                           </p>
-                          {permissions.manage ? uploadButton("secondary") : null}
+                          {permissions.manage ? (
+                            <div className="flex flex-wrap items-center gap-2">
+                              {uploadButton("secondary")}
+                              {createButton}
+                            </div>
+                          ) : null}
                         </div>
                         {setRows.length === 0 ? (
                           <EmptyLine icon="clipboard-check" iconSize="16">
@@ -347,6 +385,18 @@ export function EvaluationHome({
           }}
         />
       ) : null}
+      {creating ? (
+        <CreateEvaluationSetDialog
+          onCreate={createSet}
+          onCreated={(set) => {
+            setCreating(false);
+            onOpenSet(set.id);
+          }}
+          onClose={() => {
+            setCreating(false);
+          }}
+        />
+      ) : null}
       {deleting === null ? null : (
         <DeleteTargetDialog
           target={deleting}
@@ -361,9 +411,7 @@ export function EvaluationHome({
   );
 }
 
-/**
- * 평가 세트가 하나도 없을 때 무엇부터 해야 하는지(그림 empty). 그림의 "평가 세트 생성" 단추를 맡은 티켓은 아직 없다.
- */
+/** 평가 세트가 하나도 없을 때 무엇부터 해야 하는지(그림 empty). */
 function EmptyStart({ action }: { readonly action: ReactNode }) {
   return (
     <section

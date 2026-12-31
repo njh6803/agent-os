@@ -98,7 +98,7 @@ expect_output = ['Unable to find role="tab" and name "평가 세트 1"']
 
 [[mutation.edit]]
 file = "web/apps/admin/hooks/queries/evaluations/sets.ts"
-old = 'await reload();'
+old = '          await reload();'
 new = ''
 
 [[mutation]]
@@ -110,8 +110,14 @@ expect_output = ["올리기 단추 > 평가 관리 권한이 없으면"]
 
 [[mutation.edit]]
 file = "web/apps/admin/components/organisms/EvaluationHome.tsx"
-old = '{permissions.manage ? uploadButton("secondary") : null}'
-new = '{uploadButton("secondary")}'
+old = '''
+                          {permissions.manage ? (
+                            <div className="flex flex-wrap items-center gap-2">
+'''
+new = '''
+                          {true ? (
+                            <div className="flex flex-wrap items-center gap-2">
+'''
 
 [[mutation]]
 name = "권한이 없어도 빈 화면에 올리기 단추를 둔다"
@@ -122,8 +128,14 @@ expect_output = ["올리기 단추 > 권한이 없으면 빈 화면에도"]
 
 [[mutation.edit]]
 file = "web/apps/admin/components/organisms/EvaluationHome.tsx"
-old = 'permissions.manage ? uploadButton("primary") : null'
-new = 'uploadButton("primary")'
+old = '''
+                    permissions.manage ? (
+                      <>
+'''
+new = '''
+                    true ? (
+                      <>
+'''
 
 [[mutation]]
 name = "수가 아닌 판의 질의를 그대로 보낸다"

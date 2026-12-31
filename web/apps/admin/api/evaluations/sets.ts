@@ -60,18 +60,19 @@ export async function checkEvaluationSetFile(
   return data;
 }
 
-/** 평가 세트를 만든다(`POST /evaluation-sets`, 201). 이름이 겹치면 409 다. */
+/** 평가 세트를 만들고 만든 판을 돌려준다(`POST /evaluation-sets`, 201). 이름이 겹치면 409 다. */
 export async function createEvaluationSet(
   body: components["schemas"]["NewEvaluationSet"],
-): Promise<void> {
-  const { error, response } = await operatorClient()
+): Promise<EvaluationSetVersion> {
+  const { data, error, response } = await operatorClient()
     .POST("/evaluation-sets", { body })
     .catch((cause: unknown) => {
       throw unreachable(cause);
     });
-  if (!response.ok) {
+  if (data === undefined) {
     throw failureOf(response.status, error);
   }
+  return data;
 }
 
 /**

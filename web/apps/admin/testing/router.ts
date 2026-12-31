@@ -6,3 +6,8 @@ import { vi } from "vitest";
 export const router = {
   push: vi.fn<(href: string) => void>(),
 };
+
+/** 옮긴 주소들. */
+export function pushed(): string[] {
+  return router.push.mock.calls.map(([href]) => href);
+}

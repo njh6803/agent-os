@@ -349,10 +349,12 @@ test("끝난 평가의 보고서를 내려받으면 질문의 글이 없고, 견
   await expect(page).toHaveURL(/\/evals\/compare\?other=[0-9a-f-]{36}$/);
   const other = new URL(page.url()).searchParams.get("other");
   const base = page.getByRole("combobox", { name: "기준" });
-  const values = await base
-    .getByRole("option")
-    .filter({ hasText: name })
-    .evaluateAll((options) => options.map((one) => one.getAttribute("value") ?? ""));
+  const named = base.getByRole("option").filter({ hasText: name });
+  // `evaluateAll` 은 기다리지 않는다. 목록이 오기 전에 읽으면 빈 값을 골라 주소에 기준이 붙지 않는다.
+  await expect(named).toHaveCount(2);
+  const values = await named.evaluateAll((options) =>
+    options.map((one) => one.getAttribute("value") ?? ""),
+  );
   await base.selectOption(values.find((value) => value !== other) ?? "");
   await expect(page).toHaveURL(/base=[0-9a-f-]{36}/);
   await expect(page.getByRole("table", { name: "숫자" })).toBeVisible();
