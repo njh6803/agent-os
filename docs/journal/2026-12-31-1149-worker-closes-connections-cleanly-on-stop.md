@@ -83,5 +83,7 @@ CodeRabbit CLI는 이 컨테이너에 없어(`which coderabbit` 실패) 대체 �
 
 ## 다음
 
+커밋 `46396469` 뒤에 인계 계기(컨텍스트 223,570 토큰, 경계 `커밋 뒤`)가 왔다. 넘기지 않았다. 남은 것이 사용자가 이 세션에 시킨 푸시와 PR 열기뿐이고, 지시문은 새 세션에게 사용자의 승인이 아니다(`handoff.md` 1의 둘째 불릿을 넓게 읽은 판단이다). 그 커밋의 pre-commit은 모두 통과했다.
+
 1. 사용자의 허락을 받아 `feature/26-worker-closes-connections-cleanly-on-stop` 브랜치를 올리고 `dev`로 가는 PR을 연다. 그 뒤 CI와 봇 리뷰를 반영한다.
 2. 병합 전에 `llm_local`을 비용 확인 뒤에 돌린다(`docs/constitution/operations.md` LLM 테스트). 이 컨테이너에는 `RUNPOD_API_KEY`가 없다.
