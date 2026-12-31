@@ -75,3 +75,6 @@ Critical 0, Major 0, Minor 4. 빠진 요구와 범위 밖은 없다고 했다.
 
 - 첫 시도는 pre-commit의 `web-verify`에서 빨갰다. `apps/widget-admin-ui/components/pages/NewLoginServerPage.test.tsx`의 초점 단언 하나가 실패했고, Vitest가 "The chromium page crashed while running tests" 오류 하나를 함께 냈다. 같은 실행의 pytest와 pyright, import-linter는 통과했다(커밋의 출력).
 - 이 브랜치는 `web/`을 고치지 않았다. 그 시험 파일만 `pnpm -C web exec vitest run`으로 돌리니 27개가 모두 통과해, 코드를 고치지 않고 한 번 더 커밋했다.
+- 둘째 시도 `bf20ca30`은 통과했다. 같은 시험이 다시 빨갛지 않았다(pre-commit의 `web-verify`와 `pytest`가 `Passed`다).
+- 이은 클래스마다의 두 방식 시험 가운데 `UnbindableModel`은 따로 더하지 않았다. 그 실패는 도구를 붙이는 자리라 두 방식보다 앞에 난다(코드를 읽었다). 붙이기 실패의 시험은 `tests/core/test_run.py`에 있던 것이다.
+- `커밋 뒤`의 인계 계기가 왔으나 넘기지 않았다. `get_session`의 `lineage`가 `depth` 8, `limit` 8이다(`handoff.md` "클라우드 세션이 인계할 때" 1).
