@@ -38,7 +38,7 @@ import {
   DEFAULT_DENIAL,
   endedForLogin,
   EXPIRED_LOGIN_LABEL,
-  forgetLoggedOut,
+  judgeOthers,
   tokenIdentity,
   isSignedInAnswer,
   MISSING_LOGIN_MARK,
@@ -151,11 +151,11 @@ export function ConnectedWidget({
       return null;
     }
     return connect(embedded, values.allowedOrigins, (answer) => {
-      // 토큰을 받을 때마다 같은 저장소의 다른 에이전트의 대화에서 로그아웃한 사람의 것을 지운다. 이 위젯의 화면에 대화가
-      // 없어도 같다.
+      // 토큰을 받을 때마다 같은 저장소의 다른 에이전트의 대화에도 같은 표를 댄다(로그아웃한 사람의 것은 지우고, 넘겨받을
+      // 것은 넘겨받는다). 이 위젯의 화면에 대화가 없어도 같다.
       const identity = tokenIdentity(answer);
       if (identity !== null) {
-        forgetLoggedOut(sessionStore(), storageKey(agent), identity);
+        judgeOthers(sessionStore(), storageKey(agent), identity);
       }
       observe(answer);
     });
@@ -174,8 +174,8 @@ export function ConnectedWidget({
   // 것이라 위험 알림을 보이고 입력을 막는다.
   const gateProblem = noticeRequired ? noticeGateProblem(embed.site, resolved.noticeFull) : null;
   // "로그인 없이 계속"을 골라 받은 토큰으로 주체가 바뀔 때는 대화만 비우고 입력창의 글은 남긴다(명세 "만료 알림과 되돌려 놓는
-  // 질문"). 그 자리의 같은 사람이 고른 것이라 앞 사람의 글이 다른 사람의 토큰으로 나가는 경우가 아니다. 다른 때 주체가
-  // 바뀌면 글도 비운다.
+  // 질문"). 그 자리의 같은 사람이 고른 것이라 앞 사람의 글이 다른 사람의 토큰으로 나가는 경우가 아니다. 다른 때 대화를
+  // 비우면(넘겨받지 못하는 사람으로 바뀌었거나 로그아웃했다) 글도 비운다. 로그인해서 넘겨받으면 대화와 함께 글도 남는다.
   const keepDraft = useRef(false);
   // 실행이 서지 않은 채 막힌 질문(422, 429, 401, 토큰을 받지 못함, 만료, 거절)은 입력창에 되돌린다. 그사이 사람이 적은 글은
   // 덮지 않고 되돌리는 글 뒤에 잇는다(lib/returned.ts).
@@ -198,7 +198,7 @@ export function ConnectedWidget({
     (request) => {
       setDraft((typed) => mergeReturned(request, typed));
     },
-    // 돌아온 신호로 주체가 바뀌면 앞 사람이 적던 글도 지운다.
+    // 돌아온 신호로 대화를 비우면 앞 사람이 적던 글도 지운다. 넘겨받으면 부르지 않는다.
     () => {
       if (!keepDraft.current) {
         setDraft("");
@@ -209,7 +209,7 @@ export function ConnectedWidget({
     },
   );
   // 고지 확인과 "로그인 없이 계속" 뒤의 답은 요청이 쓴 답이 아니라 대화가 스스로 받지 못한다. 로그인 단추 뒤의 물음처럼
-  // `receive` 로 알려, 그 사이에 주체가 바뀌었으면 대화를 비운다(입력창은 위의 규칙대로). 토큰을 받았으면 `receive` 가 토큰이
+  // `receive` 로 알려, 그 사이에 사람이 바뀌었으면 대화를 비우거나 넘겨받는다(입력창은 위의 규칙대로). 토큰을 받았으면 `receive` 가 토큰이
   // 없어 멈췄던 저장의 되돌리기를 다시 연다. 렌더마다 바뀌는 처리기는 ref 로 든다.
   const afterAcknowledge = useRef<(answer: TokenAnswer) => void>(() => undefined);
   const afterContinue = useRef<(answer: TokenAnswer) => void>(() => undefined);

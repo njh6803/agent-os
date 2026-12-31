@@ -11,7 +11,8 @@ import type { UserEvent } from "@testing-library/user-event";
 import { HttpResponse } from "msw";
 import { expect, test, vi } from "vitest";
 import { frame, gate, items, KEEPALIVE, limited, rejection, stream } from "../../testing/network";
-import { answerTokens, serveTimedTokens, serveTokens, siteToken } from "../../testing/site";
+import { answerTokens, logIn, serveTimedTokens, serveTokens, siteToken } from "../../testing/site";
+import { showDocument } from "../../testing/signals";
 import {
   advance,
   ask,
@@ -699,3 +700,32 @@ test("끊긴 실행에 다시 붙으려 받은 토큰이 로그아웃한 것이�
   expect(cutBand()).toBeNull();
   expect(subscribed).toHaveLength(0);
 });
+
+// --- 로그인해서 주체가 바뀐 뒤(step-up-login 티켓 05) ---
+
+const CUT_ANSWER = "로그인하면서 받던 답이 끊겼습니다.";
+
+for (const { name, lifetime, signal } of [
+  { name: "돌아온 신호로", lifetime: 120, signal: true },
+  { name: "다시 붙으려고 받은 토큰으로", lifetime: 10, signal: false },
+]) {
+  test(`끊겨 다시 잇는 사이에 ${name} 로그인한 것을 알면 붙지 않고 끊은 답으로 닫는다`, async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const site = serveTimedTokens(lifetime);
+    onStart(CUT_AFTER_TOOL);
+    const subscribed = onSubscribe(finishedAt(2));
+    const user = openWidget();
+    await ask(user, "주문 어디쯤?");
+    await screen.findByRole("progressbar", { name: CUT });
+
+    logIn(site);
+    if (signal) {
+      showDocument();
+    }
+    await advance(60_000);
+
+    await screen.findByText(CUT_ANSWER);
+    expect(cutBand()).toBeNull();
+    expect(subscribed).toEqual([]);
+  });
+}

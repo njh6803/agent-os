@@ -37,12 +37,14 @@ old = '''
       if (loaded.kind === "invalid") {
         remove(storage, key);
       }
+      note();
       setRestore("ready");
 '''
 new = '''
       if (loaded.kind === "invalid") {
         remove(storage, key);
       }
+      note();
       void requestToken(allowedOrigins());
       setRestore("ready");
 '''
