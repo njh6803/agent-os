@@ -62,3 +62,31 @@ CodeRabbit CLI는 이 컨테이너에 없다(`command -v coderabbit cr`이 아�
 - 리뷰를 반영한 뒤 `tests/tools/test_manage.py`와 `test_shellcheck_gate.py` 90 passed, `setup_real` 24회차 모두 측정, ruff·shellcheck·pyright(시험 파일) 통과.
 - `dev`(#873, #877)를 합친 판에서 `tools/run_checks.py`를 띄웠다가, 리뷰를 고치느라 도중에 멈췄다. 전체 검사는 고친 판의 커밋 pre-commit 이 돈다.
 - 커밋 `a6965a0b`의 pre-commit 과, `dev`(#876, #879)를 합친 판의 `tools/run_checks.py`(pytest·web-verify·pyright 등)와 `ruff`가 통과했다. 그 뒤 변이 표 둘(`setup_mutations.toml` 7, `manage_mutations.toml` 4)을 모두 돌려 기대대로였다. #879가 ADR 0072를 바꿨다(0077, 0078). 그 일은 뒤 기능(one-login, shared-postgres)의 것이라 이 티켓의 범위는 그대로다(기능 계획의 `Blocked by`를 읽었다).
+
+## 회고
+
+후보 11건: 승인 8(이 세션에서 반영 1), 기각 3, 넘김 0.
+
+| 후보 | 판정 | 근거와 간 자리 |
+|---|---|---|
+| `up_real` 프로브의 이미지 빌드가 pilot-release 03 뒤로 실패했다 | 승인(고침, 이 PR에서 반영) | 사건은 첫 `setup_real` 실행의 `repo` 맥락 없음 오류다. 티켓 04에 회고 반영 줄 |
+| 카나리아가 띄운 세션들 뒤에 `pre-commit.legacy`가 깔려, 검사가 모두 통과한 커밋이 거절됐다 | 승인(회차) | `concurrent-hook-install-leaves-legacy-hook` 7회차 |
+| 요청 코멘트(06:40:53)보다 4초 늦게 건너뜀 체크 런이 생겨 `wait_ci`가 요청이 없다고 끝났다 | 승인(회차) | `wait-ci-request-comment-before-skip-check-run` 5회차. 고침이라 chore가 반영한다 |
+| `depth` 8, `limit` 8인 세션에 인계 계기가 커밋과 PR 자리마다 왔다 | 승인(회차) | `handoff-trigger-repeats-at-depth-limit` 9회차 |
+| 검사가 도는 동안 `dev`가 앞서가 합치고 전체 검사를 다시 돌렸다 | 승인(회차) | `merge-reverify-loops-while-dev-moves` 4회차 |
+| 프로브 주석과 README에 `repo` 맥락을 더한 변경을 "티켓 11"로 적었다(실은 pilot-release 03) | 승인(회차) | `source-attributed-to-wrong-document` 5회차. 지침 문장을 더하는 일은 chore가 한다 |
+| 덮어쓰는 관리 명령을 깨는 입력으로 재 보지 않아 DER·PKCS#12가 검사를 지났다 | 승인(회차) | 새 항목 `overwrite-script-inputs-not-refuted`(0116의 3회차) |
+| 변이 표지를 호출 기록 문구로 골랐다 | 승인(회차) | 새 항목 `mutation-marker-taken-from-call-record`(0290의 2회차) |
+| 긴 heredoc, `$?` 체인, 시험 원문에 있는 표지 | 기각 | 있는 훅과 `tools/mutate.py`가 그 자리에서 막거나 알렸다 |
+| 커밋이 도는 중에 환경의 Stop 훅이 커밋과 푸시를 시켰다 | 기각 | 이 저장소의 훅이 아니고 손상이 없었다. 도는 커밋을 기다렸다 |
+| 명세와 시험 파일을 통째로 읽어 컨텍스트가 60만 토큰을 넘었다 | 기각 | 큰 결과 알림 훅이 이미 알렸다 |
+
+만료할 대기열 항목은 없었다(`tools/queue_open_rows.py`).
+
+## 다음
+
+- PR #882(base `dev`)를 병합한다. 병합은 사용자에게 먼저 묻는다.
+- 병합 뒤의 다음 작업은 `next-session`의 결정표로 정한다. 이 티켓이 막던 것은 `.scratch/deploy-package/issues/05-setup-portal-key-and-site-files.md`와 `06-setup-model-server.md`다(둘 다 `ready-for-agent`). 08은 07(PR #883)도 기다린다.
+- 티켓 07(PR #883)과 10(PR #880)이 `deploy/reference/manage.sh`와 `tests/tools/test_manage.py`를 함께 고친다. 나중에 병합하는 쪽이 `dev`를 합쳐 푼다.
+- 다음 작업으로 열지 않는 것(사용자 지시. 두 PR이 `dev`에 병합될 때까지): `.scratch/pilot-release/issues/01-gemma4-new-file-on-24gb-gpu.md`(PR #884, 열려 있음), 대기열 `run-checks-out-of-memory-with-parallel-sessions`와 `tools/run_checks.py`를 고치는 다른 대기열 항목.
+- 이 세션은 `depth` 8, `limit` 8이라 새 세션을 열지 못한다. 다음 지시문은 사용자가 붙여 넣는다.
