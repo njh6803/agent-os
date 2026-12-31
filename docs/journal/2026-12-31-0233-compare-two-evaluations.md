@@ -59,3 +59,11 @@
 남긴 것:
 - 견준 보고서의 조건·모델카드 표는 그림에 없지만 뒀다. 어느 쪽이 어느 모델과 판정 모델인지 파일만 읽고 알 수 없다(명세 축 Nit)
 - `_failed`가 `report.py`의 `failed_count`와 같은 셈이다(냄새). 한 줄이라 두었다
+
+### 인계 (커밋 뒤)
+
+- 커밋 `92e924e`가 pre-commit을 지났다(pytest Passed 967.4s, web-verify Passed 396.0s, pyright Passed. 커밋 출력에서 봤다). `hook_handoff` 계기(컨텍스트 573,722 토큰, 문턱 200,000)가 와서 남은 단계를 새 세션에 넘긴다
+- 남은 것: (1) 티켓 15의 체크박스를 표시하고 `done`으로 바꿔 커밋(`tools/plan_table.py`도 돌린다), (2) 변이 표 `comparison_mutations.toml`과 `report_mutations.toml`(보고서 코드를 옮겼다)의 전체 실행, (3) PR 직전 리뷰(CodeRabbit CLI가 없으면 `/security-review`와 `bug-perf-review`), (4) `dev`를 base로 PR 열기, 봇 회차, CI 대기, (5) 병합
+- **병합은 사용자에게 먼저 묻는다**
+- answer-eval 16(`feature/16-evals-menu-and-home-screen`)이 `openapi.json`이나 api-client 생성물을 겹쳐 고쳤으면 나중에 병합하는 쪽이 `dev`를 합친 뒤 생성물을 다시 만든다
+- 사용자가 직접 친 말과 답하지 않은 질문은 없다. 이 세션은 사용자의 PC에 붙지 않았다. 이 세션의 제목은 `feature/15-compare-two-evaluations`였다. 스크래치패드에서 이어 쓸 것은 없다
