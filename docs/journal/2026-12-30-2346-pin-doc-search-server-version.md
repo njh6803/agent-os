@@ -323,6 +323,6 @@ CodeRabbit CLI가 이 컨테이너에 없어(`command -v coderabbit`이 빈 출�
 ## 다음
 
 - 이 작업(deploy-package 02와 출시 #864)에서 남은 것은 PR #866과 이 일지의 문서 PR 병합이다. 둘 다 여섯째 세션에서 사용자가 승인했다. 끊겼으면 새 세션은 다시 묻는다.
-- deploy-package 03과 11은 각자의 세션이 맡고 있으니 새로 열지 않는다. 11 세션의 요약은 "03 티켓 세션에 안내 글을 붙여 넣기"가 사용자 몫으로 남았다고 적었다(`get_session`으로 읽었고 그 세션의 말이다).
+- deploy-package 03과 11은 각자의 세션이 맡고 있으니 새로 열지 않는다. 11 세션의 요약은 "03 티켓 세션(feature/03-start-both-bundles-joined)에 안내 글을 붙여 넣기"가 사용자 몫으로 남았다고 적었다(`get_session`으로 읽었고 그 세션의 말이다).
 - 다음 작업을 고를 때 열지 않을 것(사용자의 PC 세션이 하고 있다고 다른 세션이 알렸다. 두 PR이 `dev`에 병합되면 끝난다): 티켓 `.scratch/pilot-release/issues/01-gemma4-new-file-on-24gb-gpu.md`(브랜치 `feature/01-gemma4-new-file-on-24gb-gpu`, `tools/llm_local.py`), 대기열 `run-checks-out-of-memory-with-parallel-sessions`(티켓 `.scratch/harness/issues/run-checks-share-memory.md`, 브랜치 `chore/run-checks-share-memory`, `tools/run_checks.py`)와 대상이 `tools/run_checks.py`인 다른 대기열 항목.
 
