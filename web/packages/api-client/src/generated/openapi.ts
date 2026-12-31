@@ -414,6 +414,40 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/evaluation-comparison": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Compare Evaluations */
+    get: operations["compare_evaluations"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/evaluation-comparison/report": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Read Comparison Report */
+    get: operations["read_comparison_report"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/evaluation-sets": {
     parameters: {
       query?: never;
@@ -1568,6 +1602,24 @@ export interface components {
       /** Run Id */
       run_id: string | null;
     };
+    /** @enum {string} */
+    EvaluationChange: "worse" | "better" | "same" | "incomparable";
+    /**
+     * EvaluationChangeCounts
+     * @description 바뀜마다의 항목 수.
+     */
+    EvaluationChangeCounts: {
+      /** All */
+      all: number;
+      /** Better */
+      better: number;
+      /** Incomparable */
+      incomparable: number;
+      /** Same */
+      same: number;
+      /** Worse */
+      worse: number;
+    };
     /**
      * EvaluationChangedCount
      * @description 시작할 때와 지문이 다른 것의 수(`changed`)와 지문이 있는 것의 수(`total`).
@@ -1577,6 +1629,129 @@ export interface components {
       changed: number;
       /** Total */
       total: number;
+    };
+    /**
+     * EvaluationComparedAccuracy
+     * @description 정답률 둘과 그 차이.
+     */
+    EvaluationComparedAccuracy: {
+      base: components["schemas"]["EvaluationComparedAccuracySide"] | null;
+      /** Difference */
+      difference: number | null;
+      other: components["schemas"]["EvaluationComparedAccuracySide"] | null;
+    };
+    /**
+     * EvaluationComparedAccuracySide
+     * @description 평가 하나의 정답률. `unjudged`는 판정이 없는 자리의 수다.
+     */
+    EvaluationComparedAccuracySide: {
+      /** Denominator */
+      denominator: number;
+      /** Judged By Human */
+      judged_by_human: number;
+      /** Judged By Model */
+      judged_by_model: number;
+      /** No Answer */
+      no_answer: number;
+      /** Not Judged */
+      not_judged: number;
+      /** Numerator */
+      numerator: number;
+      /** Tool Failure Judged */
+      tool_failure_judged: number;
+      /** Unjudged */
+      unjudged: number;
+    };
+    /**
+     * EvaluationComparedCount
+     * @description 수 둘. `difference`는 견줄 평가에서 기준을 뺀 값이다.
+     */
+    EvaluationComparedCount: {
+      /** Base */
+      base: number;
+      /** Difference */
+      difference: number;
+      /** Other */
+      other: number;
+    };
+    /**
+     * EvaluationComparedItem
+     * @description 항목 하나. 그 판에 없는 쪽은 비었다. 바뀜은 좋은 회차의 비율로 가른다.
+     */
+    EvaluationComparedItem: {
+      base: components["schemas"]["EvaluationRoundsOutcome"] | null;
+      change: components["schemas"]["EvaluationChange"];
+      /** Item Id */
+      item_id: string;
+      other: components["schemas"]["EvaluationRoundsOutcome"] | null;
+      /** Request */
+      request: string;
+      /** Type */
+      type: string | null;
+    };
+    /**
+     * EvaluationComparedNumbers
+     * @description 평가 둘의 숫자와 차이.
+     */
+    EvaluationComparedNumbers: {
+      accuracy: components["schemas"]["EvaluationComparedAccuracy"];
+      duration_ms: components["schemas"]["EvaluationComparedCount"];
+      failed: components["schemas"]["EvaluationComparedCount"];
+      search_hit: components["schemas"]["EvaluationComparedRatio"];
+      source_hit: components["schemas"]["EvaluationComparedRatio"];
+      tokens: components["schemas"]["EvaluationComparedCount"];
+      ungrounded: components["schemas"]["EvaluationComparedRatio"];
+    };
+    /**
+     * EvaluationComparedRatio
+     * @description 비율 둘과 그 차이.
+     */
+    EvaluationComparedRatio: {
+      base: components["schemas"]["EvaluationRatio"] | null;
+      /** Difference */
+      difference: number | null;
+      other: components["schemas"]["EvaluationRatio"] | null;
+    };
+    /**
+     * EvaluationComparedType
+     * @description 유형 하나의 기대대로 답한 비율 둘. 그 유형의 항목이 없는 판이면 비었다.
+     */
+    EvaluationComparedType: {
+      base: components["schemas"]["EvaluationRatio"] | null;
+      other: components["schemas"]["EvaluationRatio"] | null;
+      /** Type */
+      type: string | null;
+    };
+    /**
+     * EvaluationComparison
+     * @description 같은 평가 세트로 돌린 평가 둘. `items`는 나빠짐, 나아짐, 같음, 견줄 수 없음의 차례다.
+     */
+    EvaluationComparison: {
+      base: components["schemas"]["EvaluationSummaryRow"];
+      counts: components["schemas"]["EvaluationChangeCounts"];
+      /** Items */
+      items: components["schemas"]["EvaluationComparedItem"][];
+      notices: components["schemas"]["EvaluationComparisonNotices"];
+      numbers: components["schemas"]["EvaluationComparedNumbers"];
+      other: components["schemas"]["EvaluationSummaryRow"];
+      /** Types */
+      types: components["schemas"]["EvaluationComparedType"][];
+    };
+    /**
+     * EvaluationComparisonNotices
+     * @description 차이를 모델 탓으로 읽지 않게 알리는 것.
+     */
+    EvaluationComparisonNotices: {
+      /** Human Verdicts Differ */
+      human_verdicts_differ: boolean;
+      /** Judge Differs */
+      judge_differs: boolean;
+      /** Settings Changed */
+      settings_changed: boolean;
+      /** Tool Failures */
+      tool_failures: boolean;
+      /** Version Differs */
+      version_differs: boolean;
     };
     /**
      * EvaluationConditions
@@ -1858,6 +2033,18 @@ export interface components {
       media_type: string;
       /** Text */
       text: string;
+    };
+    /**
+     * EvaluationRoundsOutcome
+     * @description 항목 하나의 회차들.
+     */
+    EvaluationRoundsOutcome: {
+      /** Failed */
+      failed: number;
+      /** Good */
+      good: number;
+      /** Measured */
+      measured: number;
     };
     /**
      * EvaluationRun
@@ -4903,6 +5090,162 @@ export interface operations {
       };
       /** @description 찾는 것이 없다 */
       404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 요청의 형식이 올바르지 않다 */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 서버가 요청을 처리하지 못했다 */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  compare_evaluations: {
+    parameters: {
+      query: {
+        base: string;
+        other: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["EvaluationComparison"];
+        };
+      };
+      /** @description 토큰이 없거나 틀리다 */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 이 요청의 출처를 받지 않는다 */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 찾는 것이 없다 */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 기다리는 중이거나 도는 중이거나 중지하는 중인 평가이거나, 한 번도 돌지 않은 자리가 있다 */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 요청의 형식이 올바르지 않다 */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 서버가 요청을 처리하지 못했다 */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  read_comparison_report: {
+    parameters: {
+      query: {
+        base: string;
+        other: string;
+        format?: "html" | "markdown" | "json";
+        texts?: boolean;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["EvaluationReport"];
+        };
+      };
+      /** @description 토큰이 없거나 틀리다 */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 이 요청의 출처를 받지 않는다 */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 찾는 것이 없다 */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 기다리는 중이거나 도는 중이거나 중지하는 중인 평가이거나, 한 번도 돌지 않은 자리가 있다 */
+      409: {
         headers: {
           [name: string]: unknown;
         };

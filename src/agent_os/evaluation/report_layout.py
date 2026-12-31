@@ -14,13 +14,15 @@ from datetime import UTC, datetime
 
 from agent_os.evaluation.reading import SourceOutcome
 from agent_os.evaluation.report import (
+    ReportConditions,
     ReportDocument,
     ReportItem,
+    ReportItemTexts,
     ReportRound,
     ReportRoundTexts,
 )
 from agent_os.evaluation.store import AttemptFailureCause, Interruption
-from agent_os.evaluation.summary import Ratio, SearchCountRow
+from agent_os.evaluation.summary import Ratio, SearchCountRow, VerdictCounts
 
 TITLE = "평가 보고서"
 _PENDING = "끝나면 센다"
@@ -43,7 +45,9 @@ _CAUSES: dict[AttemptFailureCause, str] = {
 
 _SOURCES: dict[SourceOutcome, str] = {"hit": "출처 적중", "other": "다른 출처", "none": "출처 없음"}
 
-_INTERRUPTIONS: dict[Interruption, str] = {
+LAST_RUN_BY = "마지막으로 돌린 계정"
+
+INTERRUPTIONS: dict[Interruption, str] = {
     "stopped": "운영자가 중지했다",
     "restored": "백업을 복원했다",
     "account_blocked": "미리 승인한 계정이 막혔거나 '승인 결정' 권한을 잃었다",
@@ -115,7 +119,7 @@ def layout(document: ReportDocument) -> tuple[Block, ...]:
 
 
 @dataclass(frozen=True)
-class _Unit:
+class Unit:
     """자리를 세는 말. 1회면 "개", 여러 회차면 "번"이고 뒤의 조사가 받침을 따른다."""
 
     name: str
@@ -123,14 +127,14 @@ class _Unit:
     topic: str
 
 
-def _unit(document: ReportDocument) -> _Unit:
-    if document.conditions.rounds > 1:
-        return _Unit("번", "번이", "번은")
-    return _Unit("개", "개가", "개는")
+def unit_of(rounds: int) -> Unit:
+    if rounds > 1:
+        return Unit("번", "번이", "번은")
+    return Unit("개", "개가", "개는")
 
 
 def _top(document: ReportDocument) -> Iterable[Block]:
-    unit = _unit(document)
+    unit = unit_of(document.conditions.rounds)
     if document.stopped_at is not None:
         progress = document.stopped_at
         yield Paragraph(
@@ -141,7 +145,7 @@ def _top(document: ReportDocument) -> Iterable[Block]:
             )
         )
     if document.interruption is not None:
-        yield Paragraph((f"중단된 까닭: {_INTERRUPTIONS[document.interruption]}",))
+        yield Paragraph((f"중단된 까닭: {INTERRUPTIONS[document.interruption]}",))
     notices = document.notices
     if notices.settings_changed is not None:
         changed = notices.settings_changed
@@ -172,6 +176,17 @@ def _top(document: ReportDocument) -> Iterable[Block]:
 
 def _conditions(document: ReportDocument) -> Table:
     found = document.conditions
+    rows = [
+        (label, value)
+        for label, value in condition_rows(found)
+        # 시작한 계정이 마지막으로 돌린 계정이면 한 번만 적는다
+        if label != LAST_RUN_BY or found.last_run_by != found.started_by
+    ]
+    return Table(("조건", "값"), tuple(((label,), value) for label, value in rows))
+
+
+def condition_rows(found: ReportConditions) -> list[tuple[str, Inline]]:
+    """조건의 줄 이름과 평가 하나의 값. 평가마다 줄 수와 차례가 같다."""
     agent: Inline = (Foreign(found.agent), " ", Foreign(found.agent_version or ""))
     judge: Inline = ("없음",)
     if found.judge_model is not None:
@@ -179,25 +194,21 @@ def _conditions(document: ReportDocument) -> Table:
     approved: list[str | Foreign] = []
     for index, tool in enumerate(found.approved_tools):
         approved += [", " if index else "", Foreign(f"{tool.server}:{tool.tool}")]
-    rows: list[tuple[Inline, Inline]] = [
-        (("평가 세트",), (Foreign(found.set_name), f" 판 {found.set_version}")),
-        (("에이전트",), agent),
-        (("모델",), (Foreign(found.model),)),
-        (("모델의 model_id",), (Foreign(found.model_id or ""),)),
-        (("판정 모델",), judge),
-        (("반복 횟수",), (f"{found.rounds}회",)),
-        (("미리 승인한 도구",), tuple(approved) or ("없음",)),
-        (("시작한 계정",), (Foreign(found.started_by),)),
+    return [
+        ("평가 세트", (Foreign(found.set_name), f" 판 {found.set_version}")),
+        ("에이전트", agent),
+        ("모델", (Foreign(found.model),)),
+        ("모델의 model_id", (Foreign(found.model_id or ""),)),
+        ("판정 모델", judge),
+        ("반복 횟수", (f"{found.rounds}회",)),
+        ("미리 승인한 도구", tuple(approved) or ("없음",)),
+        ("시작한 계정", (Foreign(found.started_by),)),
+        (LAST_RUN_BY, (Foreign(found.last_run_by),)),
+        ("시작한 때", (time_text(found.started_at),)),
+        ("끝난 때", (time_text(found.finished_at) if found.finished_at else "-",)),
+        ("agent-os 판", (Foreign(found.agent_os_version or ""),)),
+        ("알 수 없는 것", (found.unknowable,)),
     ]
-    if found.last_run_by != found.started_by:
-        rows.append((("마지막으로 돌린 계정",), (Foreign(found.last_run_by),)))
-    rows += [
-        (("시작한 때",), (_time(found.started_at),)),
-        (("끝난 때",), (_time(found.finished_at) if found.finished_at else "-",)),
-        (("agent-os 판",), (Foreign(found.agent_os_version or ""),)),
-        (("알 수 없는 것",), (found.unknowable,)),
-    ]
-    return Table(("조건", "값"), tuple(rows))
 
 
 def _model_card(document: ReportDocument) -> Table:
@@ -213,7 +224,7 @@ def _model_card(document: ReportDocument) -> Table:
 
 def _numbers(document: ReportDocument) -> Table:
     numbers = document.numbers
-    unit = _unit(document)
+    unit = unit_of(document.conditions.rounds)
     rows: list[tuple[str, str, Inline]] = [*_judged(document)]
     hit = numbers.search_hit
     rows.append(
@@ -221,13 +232,13 @@ def _numbers(document: ReportDocument) -> Table:
         if hit is None
         else (
             "검색 적중",
-            _ratio(Ratio(hit.first + hit.later, hit.denominator)),
+            ratio_text(Ratio(hit.first + hit.later, hit.denominator)),
             (f"첫 검색 {hit.first:,}, 다시 검색 {hit.later:,}",),
         )
     )
-    rows.append(("출처 적중", _ratio(numbers.source_hit), ()))
+    rows.append(("출처 적중", ratio_text(numbers.source_hit), ()))
     if numbers.unlisted_source_counted:
-        rows.append(("검색 결과에 없는 출처를 적은 답", _ratio(numbers.unlisted_source), ()))
+        rows.append(("검색 결과에 없는 출처를 적은 답", ratio_text(numbers.unlisted_source), ()))
     else:
         rows.append(
             (
@@ -236,8 +247,8 @@ def _numbers(document: ReportDocument) -> Table:
                 ("읽는 법이 없거나 출처 줄을 모양만으로 알아볼 수 없다",),
             )
         )
-    rows.append(("도구 호출 검사", _ratio(numbers.tool_check), ()))
-    rows.append(("글귀 검사", _ratio(numbers.phrase_check), ()))
+    rows.append(("도구 호출 검사", ratio_text(numbers.tool_check), ()))
+    rows.append(("글귀 검사", ratio_text(numbers.phrase_check), ()))
     rows.append(("실패", f"{document.failed_count:,}{unit.name}", (_failure_note(document),)))
     rows += _consistency(document)
     rows.append(
@@ -255,7 +266,7 @@ def _numbers(document: ReportDocument) -> Table:
     rows.append(
         (
             "걸린 시간",
-            _duration(numbers.duration_ms),
+            duration_text(numbers.duration_ms),
             ("실행과 판정에 든 시간의 합. 모델 서버와 도구 서버에 붙는 시간이 들어 있다",),
         )
     )
@@ -272,7 +283,21 @@ def _judged(document: ReportDocument) -> Iterable[tuple[str, str, Inline]]:
     if verdicts is None:
         yield "정답률", "없음", ("판정 기준이 붙은 항목이 없다",)
         return
-    unit = _unit(document)
+    note = accuracy_note(
+        verdicts, document.conditions.judge_model, unit_of(document.conditions.rounds)
+    )
+    yield "정답률", ratio_text(numbers.accuracy), note
+    if numbers.human_agreement is not None:
+        yield (
+            "모델과 사람의 판정이 같음",
+            ratio_text(numbers.human_agreement),
+            ("사람이 골라 본 답만 센 값이라, 판정 모델이 맞는 비율로 읽지 않는다",),
+        )
+    yield "근거 없는 문장이 섞인 답", ratio_text(numbers.ungrounded), ()
+
+
+def accuracy_note(verdicts: VerdictCounts, judge_model: str | None, unit: Unit) -> Inline:
+    """정답률 옆에 늘 적는 것. 판정한 모델과 판정의 수다."""
     judged = verdicts.judged_by_model + verdicts.judged_by_human
     unjudged = verdicts.criterion_slots - judged
     reasons = [
@@ -294,20 +319,12 @@ def _judged(document: ReportDocument) -> Iterable[tuple[str, str, Inline]]:
             f" 이 가운데 {verdicts.tool_failure_judged:,}{unit.topic} "
             "검색 도구가 실패한 채로 낸 답이다."
         )
-    note: Inline = ("판정 모델 ", Foreign(document.conditions.judge_model or ""), tail)
-    yield "정답률", _ratio(numbers.accuracy), note
-    if numbers.human_agreement is not None:
-        yield (
-            "모델과 사람의 판정이 같음",
-            _ratio(numbers.human_agreement),
-            ("사람이 골라 본 답만 센 값이라, 판정 모델이 맞는 비율로 읽지 않는다",),
-        )
-    yield "근거 없는 문장이 섞인 답", _ratio(numbers.ungrounded), ()
+    return ("판정 모델 ", Foreign(judge_model or ""), tail)
 
 
 def _failure_note(document: ReportDocument) -> str:
     numbers = document.numbers
-    unit = _unit(document)
+    unit = unit_of(document.conditions.rounds)
     notes: list[str] = []
     if numbers.rerun_count:
         # 도구 실패만 다시 돌린 평가에는 처음에 답 없이 끝난 자리가 없다
@@ -337,11 +354,11 @@ def _consistency(document: ReportDocument) -> Iterable[tuple[str, str, Inline]]:
         yield "한결같음", _PENDING, ()
         return
     note: Inline = ("모든 회차의 결과가 같은 항목. 판정은 모델의 것만 본다",)
-    yield "한결같음: 검색 적중", _ratio(found.search_hit), note
-    yield "한결같음: 출처 적중", _ratio(found.source_hit), ()
-    yield "한결같음: 도구 호출 검사", _ratio(found.tool_check), ()
-    yield "한결같음: 글귀 검사", _ratio(found.phrase_check), ()
-    yield "한결같음: 판정", _ratio(found.verdict), ()
+    yield "한결같음: 검색 적중", ratio_text(found.search_hit), note
+    yield "한결같음: 출처 적중", ratio_text(found.source_hit), ()
+    yield "한결같음: 도구 호출 검사", ratio_text(found.tool_check), ()
+    yield "한결같음: 글귀 검사", ratio_text(found.phrase_check), ()
+    yield "한결같음: 판정", ratio_text(found.verdict), ()
 
 
 def _types(document: ReportDocument) -> Iterable[Block]:
@@ -354,8 +371,8 @@ def _types(document: ReportDocument) -> Iterable[Block]:
         ("유형", "기대대로 답한 비율"),
         tuple(
             (
-                _type(one.type),
-                (_ratio(Ratio(one.numerator, one.denominator)),),
+                type_inline(one.type),
+                (ratio_text(Ratio(one.numerator, one.denominator)),),
             )
             for one in types
         ),
@@ -385,7 +402,7 @@ def _failures(document: ReportDocument) -> Iterable[Block]:
         tuple(
             (
                 (Foreign(one.item_id),),
-                _type(one.type),
+                type_inline(one.type),
                 (f"{one.round}",),
                 (_cause(one.cause),),
             )
@@ -404,7 +421,7 @@ def _items(document: ReportDocument) -> Table:
             rows.append(
                 (
                     (Foreign(item.item_id),),
-                    _type(item.type),
+                    type_inline(item.type),
                     (f"{one.round}",),
                     (_result(one),),
                     (_verdict(item, one),),
@@ -423,21 +440,28 @@ def _texts(document: ReportDocument) -> Iterable[Block]:
         if texts is None:
             continue
         yield Heading(3, ("항목 ", Foreign(item.item_id)))
-        yield Paragraph(("질문: ", Foreign(texts.request)))
-        if texts.criterion is not None:
-            yield Paragraph(("기대하는 답의 요지: ", Foreign(texts.criterion)))
-        if texts.expected_documents:
-            names: list[str | Foreign] = ["기대한 문서: "]
-            for index, name in enumerate(texts.expected_documents):
-                names += [", " if index else "", Foreign(name)]
-            yield Paragraph(tuple(names))
-        for one in item.rounds:
-            if document.conditions.rounds > 1:
-                yield Heading(4, (f"{one.round}회차",))
-            if one.texts is None:
-                yield Paragraph(("아직 돌지 않았다",))
-            else:
-                yield from _round_texts(one.texts)
+        yield from item_texts(texts, item.rounds, level=4)
+
+
+def item_texts(
+    texts: ReportItemTexts, rounds: Sequence[ReportRound], *, level: int
+) -> Iterable[Block]:
+    """항목 하나의 글. 여러 회차면 회차의 제목을 `level` 깊이로 단다."""
+    yield Paragraph(("질문: ", Foreign(texts.request)))
+    if texts.criterion is not None:
+        yield Paragraph(("기대하는 답의 요지: ", Foreign(texts.criterion)))
+    if texts.expected_documents:
+        names: list[str | Foreign] = ["기대한 문서: "]
+        for index, name in enumerate(texts.expected_documents):
+            names += [", " if index else "", Foreign(name)]
+        yield Paragraph(tuple(names))
+    for one in rounds:
+        if len(rounds) > 1:
+            yield Heading(level, (f"{one.round}회차",))
+        if one.texts is None:
+            yield Paragraph(("아직 돌지 않았다",))
+        else:
+            yield from _round_texts(one.texts)
 
 
 def _round_texts(texts: ReportRoundTexts) -> Iterable[Block]:
@@ -507,7 +531,7 @@ def _cause(cause: AttemptFailureCause | None) -> str:
     return "원인 기록 없음" if cause is None else _CAUSES[cause]
 
 
-def _type(name: str | None) -> Inline:
+def type_inline(name: str | None) -> Inline:
     return ("유형 없음",) if name is None else (Foreign(name),)
 
 
@@ -515,7 +539,7 @@ def _searches(row: SearchCountRow) -> str:
     return f"{row.searches}회 이상" if row.or_more else f"{row.searches}회"
 
 
-def _ratio(ratio: Ratio | None) -> str:
+def ratio_text(ratio: Ratio | None) -> str:
     """`None`은 돌지 않은 자리가 있어 세지 않은 것이다. 백분율은 반올림한다."""
     if ratio is None:
         return _PENDING
@@ -526,12 +550,12 @@ def _ratio(ratio: Ratio | None) -> str:
     return f"{counted} ({percent}%)"
 
 
-def _duration(milliseconds: int) -> str:
+def duration_text(milliseconds: int) -> str:
     minutes, seconds = divmod(round(milliseconds / 1000), 60)
     hours, minutes = divmod(minutes, 60)
     parts: Sequence[tuple[int, str]] = ((hours, "시간"), (minutes, "분"))
     return " ".join([*(f"{value}{name}" for value, name in parts if value), f"{seconds}초"])
 
 
-def _time(value: datetime) -> str:
+def time_text(value: datetime) -> str:
     return value.astimezone(UTC).strftime("%Y-%m-%d %H:%M UTC")
