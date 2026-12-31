@@ -11,3 +11,5 @@
 같은 날 앞 세션(pick-design-interview)도 pytest의 `MemoryError`와 Rolldown의 `out of memory`로 막혔고, 그 회고는 그 사건을 `docs-only-commit-precommit-slow-again`의 16회차에 적었다. 그 사건은 이 항목의 회차에 넣지 않았다. 처방을 고를 때는 그 사건도 함께 본다.
 
 죽은 검증은 임시 폴더를 남긴다. 그 폴더가 스테이지에 섞인 일은 `git-add-all-staged-leftover-judge-tree`가 센다.
+
+도는 세션이 하나뿐인 클라우드 컨테이너에서 웹 시험의 브라우저가 꺼지는 일은 `vitest-worker-cap-ignores-small-machine`이 다른 길(`web/vitest.config.ts`의 상한)로 고친다.
