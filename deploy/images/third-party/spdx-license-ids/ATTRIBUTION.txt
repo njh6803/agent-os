@@ -1,0 +1,1 @@
+spdx-license-ids 3.0.23, 만든 사람 Shinnosuke Watanabe(github.com/shinnn). 원본(github.com/jslicense/spdx-license-ids)에 라이선스 파일이 없어 package.json 이 적은 CC0-1.0 의 표준 글(LICENSE)을 둔다.

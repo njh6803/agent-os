@@ -6,7 +6,7 @@
 
 **Blocked by:** 02 (저장소와 단독 배포의 묶음에 라이선스 파일이 있다). 이미지에 넣을 제품의 `LICENSE`를 02가 만든다
 
-**Status:** ready-for-agent
+**Status:** in-progress
 
 ### 글을 모으기
 
