@@ -7,6 +7,14 @@
 !README.md
 !src
 !plugins
+# 끝 이미지에 넣는 라이선스 글. 경로를 하나씩 연다.
+!LICENSE
+!deploy/images/third-party/langsmith
+!deploy/images/third-party/@modelcontextprotocol/server-everything
+!deploy/images/third-party/@npmcli/agent
+!deploy/images/third-party/@sigstore/verify
+!deploy/images/third-party/spdx-exceptions
+!deploy/images/third-party/spdx-license-ids
 **/__pycache__
 # 개발 PC에서 serve 를 돌리다 남은 운영자 파일이 이미지에 구워지지 않게 한다
 plugins/disabled.toml
