@@ -192,7 +192,7 @@ CodeRabbit CLI가 이 컨테이너에 없어(`command -v coderabbit`이 빈 출�
 
 세션의 제목: `feature/02-pin-doc-search-server-version`.
 
-판 내기: 병합 커밋 55416f7d07cd893f86761098218e0cea94d4ecb1, 실행 52882811741, 결과: 판을 냈다(`build`와 `publish` 모두 `success`). `v0.1.0-rc.11`, https://github.com/njh6803/agent-os/releases/tag/v0.1.0-rc.11
+판 내기: 병합 커밋 55416f7d07cd893f86761098218e0cea94d4ecb1, 실행 52882811741, 결과: 판을 냈다(`build`와 `publish` 모두 `success`). `v0.1.0-rc.11`, https://github.com/njh6803/agent-os/releases/tag/v0.1.0-rc.11, 실행 https://github.com/njh6803/agent-os/actions/runs/52882811741
 
 ### 사용자 프롬프트 (원문)
 
@@ -302,6 +302,26 @@ CodeRabbit CLI가 이 컨테이너에 없어(`command -v coderabbit`이 빈 출�
 - #866이 바꾸는 파일은 없고 `main`에만 있는 커밋은 `55416f7` 하나였다(`git diff --stat origin/dev...origin/main`, `git log origin/dev..origin/main`).
 - 판 내기 실행 52882811741은 `success`였다(`gh run view --json status,conclusion,jobs`). 태그는 `git tag --points-at`으로, 릴리스 주소는 `gh api .../releases/tags/v0.1.0-rc.11`로 읽었다.
 - 기다리는 동안 #861이 `dev`에 들어와 이 브랜치에 `origin/dev`를 합쳤다(충돌 없음).
+- #866의 대기(`wait_ci.py`)는 종료 4와 `CodeRabbit 리뷰가 요청되지 않았다`로 끝났고 CodeRabbit(SKIPPED)을 뺀 검사는 모두 `SUCCESS`였다(그 출력). `llm`의 `SUCCESS`는 main 푸시 실행의 것과 합친 표시이고 #866의 PR 실행에서는 `skipped`였다(셀프 리뷰 명세 축이 REST로 읽었다). 사용자 승인 뒤 `gh api -X PUT .../pulls/866/merge`로 merge 커밋 `02fefee4`를 만들었고, `git merge-base --is-ancestor origin/main origin/dev`가 0이었다.
+- 출시: PR 864, main `55416f7`, 판: `v0.1.0-rc.11`.
+
+## 셀프 리뷰 (일지 문서 PR)
+
+범위: base `02fefee4`, 문서 6개(일지 1, 대기열 5), 미추적 0.
+
+명세 축: Critical·Major 0, Minor 4, Nit 1. 다섯 모두 고쳤다.
+- "다음"이 인계를 마친 11 세션의 요약을 지금 일처럼 적었다. 이어받은 세션의 것을 적었다.
+- `판 내기:` 줄에 실행 주소가 없었다. 더했다.
+- "다음"에서 "목록을 지시문에 옮긴다"가 빠졌다. 더했다.
+- `journal-path-missing-after-branch-merged`가 도구의 독스트링이 적은 한계를 빠뜨리고 고침으로 갈랐다. 더하기로 바로잡았다.
+- #866의 `llm SUCCESS`가 PR 실행의 것이 아니었다. 적었다.
+
+표준 축: 하드 위반 0. Major 1(판단), Minor 1, Nit 1. 셋 다 고쳤다.
+- `journal-path-missing-after-branch-merged`가 ADR이 정한 정의를 바꾸는 길을 "ADR 불필요"로 적었다. 새 브랜치에서 잇는 길로 바꾸고 도구를 바꾸는 길은 넘김이라 적었다.
+- 같은 항목의 머리 문장이 넓었다. 브랜치가 squash 커밋을 품은 뒤라는 조건을 넣었다.
+- 뿌리가 같은 두 항목이 서로를 가리키지 않았다. 서로 가리키게 했다.
+
+다시 돌린 명령: 커밋의 pre-commit이 갈음한다.
 
 ## 회고 (넷째~여섯째 세션)
 
@@ -311,7 +331,7 @@ CodeRabbit CLI가 이 컨테이너에 없어(`command -v coderabbit`이 빈 출�
 
 1. **갈라진 로컬 브랜치로 `--ff-only`가 실패해 승인을 한 번 더 받았다**(다섯째, 여섯째 세션). 조건: 사건 둘, 지침을 고치는 더하기라 다섯 번째부터 반영한다. `handoff-pull-fails-on-recreated-branch`(2회차)를 열었다.
 2. **`wait_ci.py`가 `llm` 성공 대신 `SKIPPED`를 찍었다**(다섯째 세션). 조건: 도구 고침이라 사건 하나로 반영할 수 있으나, 이 PR은 문서만이라 대기열에 둔다. `wait-ci-shows-skipped-over-success`(1회차).
-3. **병합으로 `dev`에 든 일지를 `sibling_overlap.py --journal`이 찾지 못했다**(여섯째 세션). 조건: 2와 같다. `journal-path-missing-after-branch-merged`(1회차).
+3. **병합으로 `dev`에 든 일지를 `sibling_overlap.py --journal`이 찾지 못했다**(여섯째 세션). 조건: 사건 하나. 도구의 독스트링이 못 보는 것으로 이미 적은 한계라 고침이 아니라 더하기로 보고 다섯 번째부터 반영한다. 반영 길은 1과 같이 병합한 브랜치를 다시 쓰지 않는 것이고, 도구의 정의를 바꾸는 길은 ADR 0045에 닿아 넘김이다. `journal-path-missing-after-branch-merged`(1회차).
 4. **스킬이 시키는 `gh pr` 명령 대신 `gh api`를 새로 지었다**(넷째~여섯째 세션의 PR 열기와 병합). 조건: 열린 항목이 처방한 사건이라 회차로 센다. `skills-call-gh-pr-blocked-in-cloud`에 18회차를 더했다.
 
 기각:
@@ -322,7 +342,7 @@ CodeRabbit CLI가 이 컨테이너에 없어(`command -v coderabbit`이 빈 출�
 
 ## 다음
 
-- 이 작업(deploy-package 02와 출시 #864)에서 남은 것은 PR #866과 이 일지의 문서 PR 병합이다. 둘 다 여섯째 세션에서 사용자가 승인했다. 끊겼으면 새 세션은 다시 묻는다.
-- deploy-package 03과 11은 각자의 세션이 맡고 있으니 새로 열지 않는다. 11 세션의 요약은 "03 티켓 세션(feature/03-start-both-bundles-joined)에 안내 글을 붙여 넣기"가 사용자 몫으로 남았다고 적었다(`get_session`으로 읽었고 그 세션의 말이다).
-- 다음 작업을 고를 때 열지 않을 것(사용자의 PC 세션이 하고 있다고 다른 세션이 알렸다. 두 PR이 `dev`에 병합되면 끝난다): 티켓 `.scratch/pilot-release/issues/01-gemma4-new-file-on-24gb-gpu.md`(브랜치 `feature/01-gemma4-new-file-on-24gb-gpu`, `tools/llm_local.py`), 대기열 `run-checks-out-of-memory-with-parallel-sessions`(티켓 `.scratch/harness/issues/run-checks-share-memory.md`, 브랜치 `chore/run-checks-share-memory`, `tools/run_checks.py`)와 대상이 `tools/run_checks.py`인 다른 대기열 항목.
+- 이 작업(deploy-package 02와 출시 #864)에서 남은 것은 이 일지의 문서 PR 병합이다. 여섯째 세션에서 사용자가 승인했다. 끊겼으면 새 세션은 다시 묻는다.
+- deploy-package 03과 11은 각자의 세션이 맡고 있으니 새로 열지 않는다. 11은 `session_01HXNnb7tzTenRgTVXeiBhGX`가 이어받았고 그 요약의 사용자 몫 칸은 비어 있었다. 앞 11 세션의 요약은 "03 티켓 세션(feature/03-start-both-bundles-joined)에 안내 글을 붙여 넣기"를 사용자 몫으로 적었는데, 그 일이 됐는지는 확인하지 않았다(둘 다 `get_session`으로 읽은 그 세션의 말이다).
+- 다음 작업을 고를 때 열지 않을 것(사용자의 PC 세션이 하고 있다고 다른 세션이 알렸다. 두 PR이 `dev`에 병합되면 끝난다): 티켓 `.scratch/pilot-release/issues/01-gemma4-new-file-on-24gb-gpu.md`(브랜치 `feature/01-gemma4-new-file-on-24gb-gpu`, `tools/llm_local.py`), 대기열 `run-checks-out-of-memory-with-parallel-sessions`(티켓 `.scratch/harness/issues/run-checks-share-memory.md`, 브랜치 `chore/run-checks-share-memory`, `tools/run_checks.py`)와 대상이 `tools/run_checks.py`인 다른 대기열 항목. 새 세션이나 다른 세션에 넘길 때도 이 목록을 지시문에 옮긴다.
 
