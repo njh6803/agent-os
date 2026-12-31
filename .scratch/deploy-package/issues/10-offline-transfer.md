@@ -6,7 +6,7 @@
 
 **Blocked by:** 03 (켜기 명령 하나로 두 묶음이 이어져 뜬다). 03의 스크립트 뼈대, `COMPOSE_FILE`에 `compose.override.yaml`을 함께 적는 켜기, 가짜 docker의 시험 자리를 쓴다
 
-**Status:** in-progress
+**Status:** done
 
 ### 모으기
 
@@ -32,4 +32,4 @@
 
 ### 검증
 
-- [ ] `CLAUDE.md`의 검증 명령이 모두 초록이다
+- [x] `CLAUDE.md`의 검증 명령이 모두 초록이다
