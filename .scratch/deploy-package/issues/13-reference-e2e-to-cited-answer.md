@@ -12,6 +12,8 @@
 
 **pilot-release 03이 넘긴 것:** 화면 이미지 넷은 라이선스 글을 저장소 맨 위에서 가져오므로 지을 때 둘째 빌드 맥락(`--build-context repo=.`)을 준다. `web/packages/e2e-standalone/e2e/stack.ts`의 `imagesToRun`이 주고 있어, 이미지 짓기를 함께 쓰면 따라온다. 따로 짓는 자리를 두면 같은 옵션을 준다.
 
+**08이 넘긴 것:** `link-search`는 `docker compose up -d`만 치고 컨테이너가 건강해지기를 기다리지 않는다. 그래서 바로 이어 친 `status`는 `serve`가 `starting`이라 1로 끝날 수 있다(`.scratch/deploy-package/probes/link_search_real/`). 아래 "`link-search` 뒤의 `status`가 0"은 `serve`가 건강해진 뒤에 본다.
+
 헌법의 `docs/constitution/operations.md`를 고치지만 기능의 첫 티켓이 아니다. 고치는 문장이 이 티켓이 세우는 CI 잡의 이름이라 먼저 적을 수 없고, 앞의 티켓은 그 문장에 기대지 않는다.
 
 ### 시험 패키지

@@ -30,9 +30,10 @@ from widget_admin.portal_check import ClosedReason, PortalOpen, SiteOpenness, Si
 
 OPEN = {"state": "open"}
 UNKNOWN = {"state": "unknown"}
-# 부하가 큰 실행에서도 시간 때문에 빨개지지 않게 넉넉히 두고, 대역이 이보다 오래 늦는다.
-SHORT = 0.3
-LATE = 3.0
+# 요청이 대역에 닿은 뒤에 제한 시간이 넘어야 하므로 넉넉히 둔다. 시험 전체를 한 프로세스로 돌면
+# 메모리 청소(GC)로 멈춰, 짧게 두면 요청이 닿기 전에 넘는다. 대역은 이보다 훨씬 오래 늦는다.
+SHORT = 3.0
+LATE = 30.0
 
 
 def _closed(*reasons: str) -> dict[str, object]:

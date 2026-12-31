@@ -1,4 +1,5 @@
-// 화면 안의 탭(answer-eval 명세 "화면", 그림 Main·home-a-sets). 글자 옆에 수가 서고, 고른 탭은 아래 2px 줄과 굵은 글자다.
+// 화면 안의 탭(answer-eval 명세 "화면", 그림 Main·home-a-sets·run-b). 수가 있으면 글자 옆에 서고, 고른 탭은 아래 2px 줄과
+// 굵은 글자다.
 // 방향 글쇠로 옮기면 그 탭이 곧바로 고른 것이 되고(WAI-ARIA 탭 패턴의 자동 활성), 고른 탭만 Tab 순서에 든다. 고른 탭은
 // 쓰는 쪽이 든다(화면은 주소의 질의에 적는다).
 import { type KeyboardEvent, useRef } from "react";
@@ -6,7 +7,8 @@ import { type KeyboardEvent, useRef } from "react";
 export interface TabItem<K extends string> {
   readonly key: K;
   readonly label: string;
-  readonly count: number;
+  /** 없으면 글자만 선다. */
+  readonly count?: number;
 }
 
 interface TabsProps<K extends string> {
@@ -82,8 +84,13 @@ export function Tabs<K extends string>({
             onKeyDown={onKeyDown}
             className={`-mb-px h-control border-b-2 px-1 text-body focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring ${STATE[current ? "selected" : "other"]}`}
           >
-            {item.label}{" "}
-            <span className={current ? "text-text-muted" : undefined}>{item.count}</span>
+            {item.label}
+            {item.count === undefined ? null : (
+              <>
+                {" "}
+                <span className={current ? "text-text-muted" : undefined}>{item.count}</span>
+              </>
+            )}
           </button>
         );
       })}

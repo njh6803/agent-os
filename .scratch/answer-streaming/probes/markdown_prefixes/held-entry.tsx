@@ -1,8 +1,9 @@
 // `held.mjs` 가 묶어 쓰는 입구. 위젯이 답을 그리는 진짜 부품에 후보 둘(`settled.ts`, `trailing-address.ts`)을 끼워 그리고,
 // 부품의 단위 시험이 쓰는 사례 모음과 판정(뼈대, 허용 목록의 규칙)을 함께 내보낸다.
 //
-// 부품에는 "아직 덜 온 글" 모드가 아직 없다. 그래서 부품이 그릴 때마다 읽는 진짜 옵션(`BASE_OPTIONS`)의 변환 목록에 후보
-// 하나를 끼웠다가 되돌린다. 부품의 나머지(파서, 다른 변환, 허용 목록, 요소의 모양)는 그대로다.
+// 부품의 "아직 덜 온 글" 방식(`stage="arriving"`)은 티켓 05가 더했다. 여기는 그 전에 재던 후보를 그대로 잰다. 다 온 답의
+// 방식으로 부품을 그리면서, 부품이 그릴 때마다 읽는 진짜 옵션(`BASE_OPTIONS`)의 변환 목록에 후보 하나를 끼웠다가 되돌린다.
+// 부품의 나머지(파서, 다른 변환, 허용 목록, 요소의 모양)는 그대로다.
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { Markdown } from "../../../../web/packages/ui/src/components/molecules/Markdown";

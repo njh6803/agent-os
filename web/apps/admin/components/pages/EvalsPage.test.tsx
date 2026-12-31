@@ -73,6 +73,17 @@ describe("목록", () => {
     );
   });
 
+  test("평가 줄의 시작한 때가 그 평가의 결과 화면으로 간다", async () => {
+    serveEvaluations({ evaluations: [evaluation({ id: "new" })] });
+    await open();
+
+    const link = within(await row("2026-12-22 16:04")).getByRole("link", {
+      name: "2026-12-22 16:04",
+    });
+
+    expect(link.getAttribute("href")).toBe("/evals/new");
+  });
+
   test("도는 것과 기다리는 것을 도는 차례대로 위에 두고 나머지는 서버가 준 차례로 아래에 둔다", async () => {
     serveEvaluations({
       active: [

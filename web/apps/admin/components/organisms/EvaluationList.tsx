@@ -1,8 +1,9 @@
 // 평가 탭의 줄(answer-eval 명세 "상태와 차례", 그림 Main·home-m·viewer). 도는 것과 기다리는 것이 도는 차례로 위에, 나머지가
 // 최근에 시작한 것부터 아래에 선다. 본문 칸이 `split` 이상이면 표, 미만이면 가로줄로 나눈 목록이다(백업 목록과 같은 갈래).
-// 시작한 때는 평가 하나의 화면(티켓 20)이 생기기 전까지 링크가 아니다.
+// 시작한 때가 그 평가의 결과 화면(`/evals/<평가>`)으로 가는 링크다(티켓 20).
 import type { Evaluation } from "../../api/evaluations";
 import { formatMinute } from "../atoms/clock";
+import { TextLink } from "../atoms/TextLink";
 import { EvaluationAccuracy, EvaluationStatus } from "./EvaluationStatus";
 import { ActionMenu, type ActionMenuItem } from "./ActionMenu";
 
@@ -101,7 +102,9 @@ export function EvaluationTable({
           return (
             <tr key={row.id}>
               <th scope="row" className={`${CELL} text-left font-regular`}>
-                <span className="font-mono text-mono">{date}</span>
+                <TextLink href={`/evals/${row.id}`} font="mono">
+                  {date}
+                </TextLink>
               </th>
               <td className={CELL}>{setName(row)}</td>
               <td className={`${CELL} font-mono text-mono`}>{row.agent}</td>
@@ -162,7 +165,9 @@ export function EvaluationLines({
             <div className="flex items-start justify-between gap-2">
               <div className="flex min-w-0 flex-col gap-1">
                 <span className="text-body font-medium wrap-anywhere">{setName(row)}</span>
-                <span className="font-mono text-mono text-text-muted">{date}</span>
+                <TextLink href={`/evals/${row.id}`} font="mono">
+                  {date}
+                </TextLink>
               </div>
               {actionable ? (
                 <RowMenu
