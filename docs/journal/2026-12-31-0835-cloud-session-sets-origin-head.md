@@ -74,3 +74,19 @@ Critical·Major 없음. 지적과 판정은 아래와 같다.
 커밋 뒤 인계 계기가 왔으나 넘기지 않았다. `get_session`의 계보가 `depth` 8, `limit` 8이라 `handoff.md`의 인계하지 않는 때에 든다.
 
 `origin/dev`(#851, #859)를 합쳤다. 헌법 README의 판 줄이 충돌해 3.4.12를 남겼고, #859가 3.4.11로 병합돼 비워 두었다던 문장은 지웠다.
+
+## PR 직전 리뷰
+
+CodeRabbit CLI가 이 컨테이너에 없어(`which coderabbit cr`가 1) 대체 둘을 돌렸다.
+
+### 보안 (`/security-review`, `origin/dev...HEAD`)
+
+HIGH·MEDIUM 취약점 없음. 식별 서브태스크가 지적을 내지 않아 거르는 서브태스크는 띄우지 않았다. 확인한 것은 새 git 호출이 셸 없이 인자 목록으로 뜨는 것, 손으로 칠 명령이 `shlex.join`으로 감싸지는 것, 실패 글에 실리는 git 출력이다. `fetch` 실패 글의 원격 URL 속 로그인 정보는 git이 가린다고 리뷰가 적었고, 리뷰도 확인하지 않았다고 했다.
+
+### 버그·성능 (`bug-perf-review`)
+
+Minor 1건, 유효 1건. Critical·Major 없음.
+
+1. 고쳤다: `KICKOFF.md`는 `BASE_BRANCH`를 바꾸라고만 해, 함께 복사한 훅 시험이 빨개진다. 시험의 `dev` 이름도 바꾼다고 적었다.
+
+리뷰는 새로 쓴 문장 다섯도 밀었다. 응답하지 않는 원격에 4초 제한을 주면 4.01초에 돌아왔고, `operations.md`의 손 명령과 `--unshallow`는 깊이 1 클론에서 됐다고 보고했다(서브에이전트가 손으로 본 것이고 이 세션이 다시 돌리지 않았다).
