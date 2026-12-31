@@ -53,3 +53,6 @@
 
 - 첫 시도는 `web-verify`만 빨갰다(pytest와 나머지는 통과). 출력에 `lucide-react/dist/esm/icons/square`를 새로 준비하며 시험을 다시 불러온다는 Vite의 알림이 있었고, 실패는 파일을 불러오지 못한 것이었다. `square`는 따라간 `dev`의 #896이 들인 아이콘이다. 이름이 찍힌 스토리 파일 둘을 손으로 돌리니 통과해, 코드를 고치지 않고 다시 커밋했다. 새 의존성의 첫 준비가 원인이라는 것은 그 알림에서 읽은 어림이다.
 - 둘째 시도는 `vitest`가 멈췄다. `dmesg`에 `chrome-headless` 셋이 메모리 부족으로 꺼졌다는 줄이 있었고, `ps`로 잰 시험 프로세스의 CPU 시간 합이 1분 사이에 374초 그대로였다(손으로 봤다). 커밋 작업을 끄고, 대기열 `vitest-worker-cap-ignores-small-machine`의 임시 대처대로 `VITEST_MAX_WORKERS=2`를 붙여 다시 커밋했다.
+- 셋째 시도가 통과했다(코드 커밋 `5aa8559e`. `web-verify` 598초, `pytest` 1189초). `ruff` 둘은 `.py`가 없어 건너뛰어 손으로 쳤고 통과했다.
+- 커밋 뒤 `origin/dev`(#898, 문서와 디자인 시스템 올리기 목록)를 합쳤다(`fed48f2e`). `tools/sibling_overlap.py`는 종료 0, `pytest -m repo_docs` 54개 통과다. #896은 커밋 전에 fast-forward로 따라갔다.
+- 인계 계기(`커밋 뒤`)가 왔으나 `lineage`가 `depth` 8, `limit` 8이라 넘기지 않았다.
