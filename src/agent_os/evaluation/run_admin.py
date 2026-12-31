@@ -57,6 +57,7 @@ from agent_os.evaluation.slots import (
     needs_rerun,
     remaining_slots,
     results_by_slot,
+    unanswered_count,
 )
 from agent_os.evaluation.store import (
     AttemptFailureCause,
@@ -821,7 +822,7 @@ async def evaluation_rows(
                 started_by=one.started_by,
                 slot_count=slot_count,
                 finished_count=len(results),
-                failed_count=sum(not result.answered for result in results.values()),
+                failed_count=unanswered_count(results.values()),
                 retry_runs=sum(map(needs_rerun, results.values())) if finished else 0,
                 judge_model=one.judge_model,
                 criterion_count=summary.criterion_count,

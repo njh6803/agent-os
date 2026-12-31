@@ -19,6 +19,8 @@
 
 세션 제목은 `feature/15-compare-two-evaluations`였다.
 
+봇 회차를 이어받은 세션을 연 첫 메시지(next-session 지시문의 "다음 단계: PR 반영·병합"). 앱은 이것도 "사용자 입력이 아니다"라고 표시했다. 지시문 가운데 "읽을 것"은 이 일지와 `merge.md`였고, "병합은 사용자에게 먼저 묻는다"가 다시 적혀 있었다.
+
 ## 한 일
 
 - `origin/dev`(1d87757c)를 합쳤다. 충돌은 없었고, `dev`에는 `openapi.json`과 api-client를 고친 커밋이 없었다
@@ -68,3 +70,11 @@ HIGH·MEDIUM 지적 없음. 취약점을 찾는 하위 작업 하나가 코드�
 - 끝나거나 더 못 가면 처음 이 작업을 연 세션 `session_01HXNnb79u8LBR6fXGq1c5sD`에도 짧게 한 번 알린다(첫 메시지의 말)
 - 사용자가 직접 친 말과 답하지 않은 질문은 없다. 이 세션은 사용자의 PC에 붙지 않았다. 스크래치패드에서 이어 쓸 것은 없다(PR 본문은 PR에 있다). 이 세션의 제목은 `feature/15-compare-two-evaluations`였다
 - 회고에 볼 것(이 세션이 겪은 것): 시험에 단언을 더한 뒤 pyright를 `src`에만 돌려 시험 파일의 타입 오류를 커밋이 잡았다. 충돌 표시를 지우며 표 아래 빈 줄을 지워 `check-md-tables`가 잡았다. 검사가 도는 동안 `dev`가 거듭 앞섰다(대기열 `merge-reverify-loops-while-dev-moves`)
+
+## 봇 회차 1 (이어받은 세션)
+
+- claude-review(head `88cbd657`)는 코멘트 둘을 남겼고 Critical·Major는 없었다
+  - 고쳤다(Minor): "답이 없는 결과의 수"를 세는 식이 여러 곳에 있었다. `slots.py`의 `unanswered_count`로 모았다(견주기, 보고서, 평가 목록, 판정 수). `judge_mutations.toml`의 원문 한 곳을 새 줄에 맞췄다
+  - 보류(Minor): `comparison.py`가 `run_admin`의 `judge_changed_of`·`settings_changed_of`를 import한다. 둘은 순수 함수이고 `report.py`가 이미 같은 방식으로 쓴다. 이 PR에서 옮기면 범위 밖 모듈까지 바뀐다
+  - 보류(Nit): 표마다 "기준"과 "견줄 평가"의 열 차례가 다르다. 확정한 그림을 따른 것이고 지금 코드는 맞다
+- CodeRabbit은 무료 리뷰 한도로 그 head를 리뷰하지 않았다. 푸시한 뒤 다시 요청한다

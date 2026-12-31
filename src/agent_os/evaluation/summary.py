@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from agent_os.evaluation.checks import PhraseCheckResult, ToolCheckResult
 from agent_os.evaluation.content import EvaluationItem, ReadingRule
 from agent_os.evaluation.reading import AttemptReading
-from agent_os.evaluation.slots import Slot, results_by_slot
+from agent_os.evaluation.slots import Slot, results_by_slot, unanswered_count
 from agent_os.evaluation.source_lines import recognizable
 from agent_os.evaluation.store import StoredAttempt
 from agent_os.evaluation.verdicts import (
@@ -362,7 +362,7 @@ def _verdict_counts(
         criterion_slots=criteria,
         judged_by_model=len(judged) - by_human,
         judged_by_human=by_human,
-        no_answer=sum(not one.answered for one in results),
+        no_answer=unanswered_count(results),
         not_judged=sum(
             one.unjudged_reason is not None and human_of(one, humans) is None for one in results
         ),

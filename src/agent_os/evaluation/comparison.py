@@ -22,7 +22,7 @@ from typing import Literal
 
 from agent_os.evaluation.content import EvaluationItem
 from agent_os.evaluation.run_admin import judge_changed_of, settings_changed_of
-from agent_os.evaluation.slots import results_by_slot
+from agent_os.evaluation.slots import results_by_slot, unanswered_count
 from agent_os.evaluation.store import StoredAttempt, StoredEvaluation, StoredVersion
 from agent_os.evaluation.summary import (
     CheckOutcome,
@@ -205,7 +205,7 @@ def _search_hit(numbers: Numbers) -> Ratio | None:
 
 
 def _failed(side: Compared) -> int:
-    return sum(not result.answered for result in results_by_slot(side.attempts).values())
+    return unanswered_count(results_by_slot(side.attempts).values())
 
 
 def _tokens(numbers: Numbers) -> int:
