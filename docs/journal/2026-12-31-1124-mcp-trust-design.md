@@ -718,3 +718,95 @@ open-session을 부른다 2026-12-31T04:57:30Z
 - PR 본문 초안은 앞 세션의 스크래치패드에 그대로 있었다. 검증 항목을 위 "둘째 커밋" 절과 대 보았다(ruff 둘은 `Skipped` 뒤 손으로, pyright와 lint-imports는 pre-commit, web과 pytest 전체는 CI). 본문이 적은 수 둘도 다시 셌다. 한계 아홉은 ADR 0076 Consequences "한계"의 항목 수와 같고(146~154줄을 읽었다), 표시의 수(ADR 0042에 여섯, 0049에 여섯, 0051에 하나, 0066에 둘, 0067에 넷)는 `docs/adr`를 `(바뀜: ADR 0076)`으로 Grep한 결과와 같다(0042는 44줄에 둘이 있어 다섯 줄에 여섯이다).
 
 PR 직전 리뷰(CodeRabbit CLI)는 다시 돌리지 않았다. `docs/constitution/operations.md` 리뷰 파이프라인 2는 그 리뷰를 PR 전에 한 번 보는 것으로 적고, 그 한 번은 첫 커밋 뒤에 돌았다. 둘째 커밋은 그 반영이고 반영한 글은 셀프 리뷰 둘째가 봤다. 반영하며 새로 쓴 글의 보안·버그 축은 PR의 CodeRabbit이 처음 본다는 것을 PR 본문의 "리뷰어 참고" 3에 적어 두었다.
+
+### 일지 커밋과 인계 판단 (2026-12-31)
+
+위 절까지를 커밋했다(`b4d26a7a`, 파일 하나). 커밋 전에 `git branch --show-current`가 `docs/mcp-trust-design`을 냈다. 문서만 바꾼 커밋이라 pre-commit은 pytest를 `repo_docs` 시험만 돌렸고(통과) web-verify를 `Deferred to CI`로 찍었다. check-ticket, check-notes, lint-imports, zizmor, check-instructions, check-type-escapes, run-hooks, pyright-linux, pyright, 표 검사, 줄 구분 문자 검사, 변이 표 검사, 커밋 메시지 검사가 통과했다. ruff 둘과 카나리아 명세 검사와 헌법 판 검사와 프로브 인용 검사는 볼 파일이 없어 `Skipped`였다. 인용 대조는 경고 없이 끝났다(pre-commit의 출력을 읽었다).
+
+커밋을 백그라운드로 띄운 자리에서 새 세션으로 넘기라는 알림(`hook_handoff`, 경계 `커밋 뒤`)이 왔다. 커밋이 성공으로 끝난 뒤 `next-session`의 `handoff.md`를 Read로 열었다. 인계하지 않는 때의 셋째에 들어 넘기지 않고 이었다. 이 세션을 연 지시문의 "이어받을 상태"가 `인계: 커밋 뒤`로 시작해, 인계로 연 세션이 넘겨받은 경계에 다시 온 것이다.
+
+### 기준 브랜치를 합치고 푸시했다 (2026-12-31)
+
+`git push -u origin docs/mcp-trust-design`을 푸시 훅(`hook_push_behind_main`)이 막았다. 이 브랜치가 `origin/dev`보다 9커밋 뒤처져 있었다(훅의 거부 글을 읽었다). `git merge --no-edit origin/dev`로 합쳤고 충돌은 없었다. 합친 커밋은 `3eb8f2eb`이고, 충돌 없는 합치기라 pre-commit은 커밋 메시지 검사만 돌았다(명령의 출력을 읽었다).
+
+합친 뒤 손으로 친 것은 아래다.
+
+- `uv run python tools/check_adr_pointers.py`, `tools/check_md_tables.py`, `tools/check_line_separators.py`가 셋 다 출력 없이 끝났다.
+- `uv run python tools/plan_table.py`가 출력 없이 끝났고, 그 뒤 `git status --short --branch`에 바뀐 파일이 없었다.
+- `uv run pytest -q -m repo_docs`가 "54 passed, 11588 deselected"를 냈다.
+- `uv run ruff check .`가 "All checks passed!"를, `uv run ruff format --check .`가 "3567 files already formatted"를 냈다.
+- `uv run python tools/sibling_overlap.py`가 "번호 겹침 없음"을 냈고, 함께 고친 파일은 위와 같았다(PR #874의 ADR 0042, 워크트리 `shared-database-design`의 ADR 0066과 `docs/adr/README.md`).
+
+전체 검사(`tools/run_checks.py`)와 pyright와 lint-imports는 합친 뒤에 돌리지 않았다. 이 브랜치가 기준 브랜치와 다른 것은 문서뿐이고, 합쳐 들어온 코드는 dev의 것이다. 충돌 없이 합친 커밋에는 pre-commit이 돌지 않아 합친 코드는 CI가 처음 본다는 것은 그 러너의 독스트링이 못 보는 것으로 적어 둔 자리다(독스트링을 읽었다). 이 PC에서 전체 검사가 다른 세션과 겹치면 메모리가 모자라 죽은 기록도 있다(이 세션을 연 지시문의 "확인할 선행 조건").
+
+그 뒤 같은 푸시 명령이 지나갔다(원격에 새 브랜치가 생겼다는 출력을 읽었다).
+
+### PR을 열었다 (2026-12-31)
+
+PR #877을 base `dev`로 열었다. 제목은 첫 커밋의 제목이다. 본문은 앞 세션의 초안에 두 군데를 더한 것이다. 체크리스트의 pytest 줄에 `origin/dev`를 합친 뒤 문서 시험을 다시 친 결과를 적었고, "확인 방법"에 `plan_table.py`와 `repo_docs` 시험을 더했다. 연 뒤 `gh pr view 877 --json number,state,baseRefName,headRefOid,title`의 `headRefOid`가 `git rev-parse HEAD`(`3eb8f2eb…`)와 같았다(손으로 봤다).
+
+`@coderabbitai review` 코멘트는 남기지 않았다. 아래 인계에서 새 세션이 남긴다.
+
+## 인계 (PR 연 뒤)
+
+PR을 연 자리에서 새 세션으로 넘기라는 알림(`hook_handoff`, 경계 `PR 연 뒤`)이 왔다. `handoff.md`의 넘기지 않는 다섯 경우에 들지 않아 넘긴다. PR은 열렸다. 받은 범위는 병합까지다. 이 세션을 연 지시문의 경계는 `커밋 뒤`라 이번 경계와 다르다. 이 세션이 쓴 `인계 못함` 줄이 없다. 이 세션은 곁 세션이 아니다(`get_session`의 `self`에 `parentSessionId`가 없었다). 이 세션의 제목은 넘기기 전에 `docs/mcp-trust-design`이었다(세션이 스스로 붙인 제목이다).
+
+넘기는 때의 상태는 이렇다.
+
+- PR #877이 열려 있고 원격의 머리는 `3eb8f2eb`다. 첫 `@coderabbitai review` 코멘트는 아직 없다. CI와 봇의 결과는 이 세션이 읽지 않았다.
+- 이 일지의 `일지 커밋과 인계 판단` 절부터 이 절까지는 커밋하지 않은 채 워크트리에 있다. 그 앞의 `이어받은 세션: 푸시부터` 절의 머리 문단과 PR 직전 리뷰의 문단까지는 `b4d26a7a`에 들었다.
+- 이 일지에는 `## 다음` 절이 아직 없다. 회고(`retro`)도 돌지 않았다. 둘은 단계를 닫는 새 세션이 한다.
+- PR 본문에 쓴 파일은 저장소 밖, 이 세션의 스크래치패드에 있다. 경로는 `C:\Users\User\AppData\Local\Temp\claude\s\489023199873\scratchpad\pr-body-mcp-trust.md`다. 범위를 넓히는 커밋을 푸시하게 되면 그 전에 이 파일을 고쳐 `gh pr edit 877 --body-file`로 본문을 맞춘다(`merge.md` 1).
+- 봇의 지적이 사용자가 승인한 ADR 0076의 결정을 바꾸게 하면 고치기 전에 사용자에게 묻는다. 결정을 바꾸지 않는 지적은 묻지 않고 반영한다.
+- 데이터베이스를 합치는 설계 인터뷰(`docs/shared-database-design`)가 나란히 돌고 있었다(`list_sessions`로 봤다).
+- 이 세션이 띄운 백그라운드 작업은 없다(일지 커밋은 끝났다).
+
+새 세션에 주는 지시문은 아래다. "모델" 줄은 `directive.md` 2의 잇는 지시문대로 "다음 단계"의 값(`PR 반영·병합`)으로 골랐다.
+
+```
+다음 작업: 기능 mcp-trust(.scratch/mcp-trust/plan.md)의 설계 인터뷰. MCP 서버마다 믿는 정도와 도구 정의 해시를 정해, 믿지 않는 서버의 결과를 바깥 글로 다룬다
+다음 단계: PR 반영·병합
+어디서: 새 세션. git worktree list에서 그 브랜치가 체크아웃된 자리를 찾아 워크트리면 EnterWorktree(path)로 들어가고 주 체크아웃이면 거기서 잇는다
+시작 프롬프트: /grill-with-docs mcp-trust
+브랜치: docs/mcp-trust-design
+모델: Sonnet 5.6 / high. 2의 잇는 지시문
+읽을 것: docs/journal/2026-12-31-1124-mcp-trust-design.md(끝의 "이어받은 세션: 푸시부터"부터 "인계 (PR 연 뒤)"까지), .claude/skills/next-session/merge.md
+이어받을 상태: 인계: PR 연 뒤. PR #877(base dev)을 열었고 merge.md 2(봇 회차)부터 한다. 첫 @coderabbitai review 코멘트도 새 세션이 남긴다. 일지 docs/journal/2026-12-31-1124-mcp-trust-design.md. 설계 인터뷰와 ADR 0076의 승인은 끝났으므로 grilling은 부르지 않고 사용자에게 다시 물을 것도 없다. 다만 봇의 지적이 승인받은 ADR 0076의 결정을 바꾸게 하면 고치기 전에 묻는다. 남은 단계는 봇 회차의 반영, 회고, 일지의 "다음", 병합, 다음 작업 지시문이다. 일지의 끝 네 절("일지 커밋과 인계 판단"부터)은 커밋하지 않은 채 워크트리에 있으니 이어 쓰고 다음 커밋에 싣는다. 넘기는 때의 상태는 일지의 "인계 (PR 연 뒤)" 절에 있다
+확인할 선행 조건: 전체 검사(tools/run_checks.py)가 다른 세션과 겹치면 메모리가 모자라 죽은 기록이 있다. PR #874가 ADR 0042를, docs/shared-database-design 워크트리가 ADR 0066과 docs/adr/README.md를 함께 고치고 있어 병합 전에 tools/sibling_overlap.py를 다시 친다
+이번 요청 범위: 설계 인터뷰와 ADR 승인, 그 설계를 담은 PR과 병합까지. 명세(/to-spec)는 이 요청에 들어 있지 않으므로 그 세션을 열기 전에 사용자에게 묻는다
+```
+
+제목을 `docs/mcp-trust-design (인계함)`으로 바꿨다. 워크트리의 잠금은 이미 풀려 있었다(`git worktree unlock`이 `is not locked`를 냈다).
+
+open-session을 부른다 2026-12-31T05:13:44Z
+
+## 이어받은 세션: 봇 회차와 마무리 (2026-12-31)
+
+새 세션의 첫 메시지는 사람이 친 것이 아니라 위 "인계 (PR 연 뒤)" 절의 지시문이다. 앞에 스킬 파일을 읽어 따르라는 한 줄이 붙었고 나머지는 위 코드 블록과 같다. 세션은 주 체크아웃에서 열렸고, 제목을 `docs/mcp-trust-design`으로 바꾼 뒤 `EnterWorktree(path)`로 이 워크트리에 들어왔다.
+
+- PR #877의 헤드 `3eb8f2eb`에서 검사는 모두 통과했고(`llm`은 `skipping`이다, `gh pr checks 877`을 손으로 쳤다) claude-review의 코멘트는 "지적 없음"으로 시작했다(`gh pr view 877 --json comments`로 읽었다). CodeRabbit은 자동 리뷰를 건너뛰었다(그 코멘트가 별 10개 미만 저장소라고 적었다).
+- `@coderabbitai review` 코멘트를 남기고 `tools/wait_ci.py 877`을 백그라운드로 돌렸다. 끝 줄은 "끝: 모두 통과. CodeRabbit: Review rate limited(Next included review available in 20 minutes)"였다.
+- 재리뷰를 기다리지 않았다. `docs/constitution/operations.md` 리뷰 파이프라인대로 덮이지 않은 축(`21e34050`에서 새로 쓴 글의 보안·버그 축)을 PR 코멘트에 적었다. PR 본문 "리뷰어 참고" 3은 PR의 CodeRabbit이 그 글을 처음 본다고 적었지만 이번에는 보지 못했다는 것도 같은 코멘트에 적었다.
+- 지적이 없어 `/pr-feedback`은 부르지 않았고 반영 커밋도 없다.
+- 로컬 모델 시험은 건너뛴다. `git diff --merge-base origin/dev --name-only`의 열넷이 모두 `.scratch/`, `CONTEXT.md`, `docs/` 아래라 병합 조건의 범위에 드는 경로가 없다.
+
+## 회고
+
+후보 여덟, 승인 넷, 기각 넷, 넘김 없음. 승인 넷은 모두 이미 있는 대기열 항목의 회차를 더하고 이 PR에서는 반영하지 않는다. 회차가 5를 넘은 항목은 하네스 chore 배치가 반영한다. 만료할 항목은 없었다(`tools/queue_open_rows.py`를 그대로 한 번, `--ref origin/dev`로 한 번 돌렸다).
+
+| 후보 | 판정 | 근거 | 간 자리 |
+|---|---|---|---|
+| 바뀌는 ADR의 문장에 포인터를 빠뜨려 셀프 리뷰가 두 번 잡았다(0066, 0049의 굵은 요약과 "로컬 개발", 0067, 0051) | 승인(회차) | 구현 때 실리는 `.claude/rules/adr.md`를 어겨 리뷰가 잡았다 | `adr-reread-leaves-no-trace` 22회차 |
+| 둘째 선택 화면의 설명 "주소만 바꾼 갱신본으로 토큰이 나가지 않습니다"가 기록이 생기기 전의 틈을 빠뜨려 사용자에게 다시 물었다 | 승인(회차) | 열린 항목이 처방한 사건 | `option-fact-from-doc-not-code` 18회차 |
+| ADR 0012 새 이력이 2026-11-04 이력의 문장을 다른 대상에 붙은 말로 인용했다 | 승인(회차) | 열린 항목이 처방한 사건(인용은 글자 그대로이고 받치는 범위가 달랐다) | `source-attributed-to-wrong-document` 4회차 |
+| 커밋의 인용 대조 경고를 세션이 하나씩 가렸다. 첫 커밋은 35건(선택 화면의 글과 옛 문장 등 32건을 둠), 둘째 커밋은 18건(선택 화면의 글 9건)이었다(위 두 "커밋" 절) | 승인(회차) | 열린 항목이 처방한 사건 | 0563 11회차 |
+| ADR의 닫힌 수("다섯", "일곱")와 코드에 없는 "서명 키"를 셀프 리뷰가 잡았다 | 기각 | 리뷰가 제 몫을 한 사건이다 | 일지만 |
+| 이 세션이 "읽을 것"이 가리킨 절만이 아니라 일지 전체를 읽었다 | 기각 | 결과가 크다는 훅이 그 자리에서 알렸다 | 일지만 |
+| 도구 스키마를 싣기 전에 `set_session_title`을 불렀다 | 기각 | 도구의 오류가 그 자리에서 알렸다 | 일지만 |
+| PR 본문이 CodeRabbit이 처음 본다고 적었는데 한도에 걸려 어긋났다 | 기각 | 손상이 없고 PR 코멘트에서 바로잡았다 | 일지만 |
+
+## 다음
+
+- 이 일지를 실은 커밋을 푸시하고, 봇 회차를 본 뒤 PR #877을 병합한다(워크트리이므로 `merge.md` "워크트리에서 병합할 때"의 길).
+- 병합 뒤 결정표를 본다. 이 기능은 `**설계:** ADR 0076` 줄이 있고 `spec.md`가 없어 다음 단계는 명세(`/to-spec`)다. 받은 요청의 범위에 명세가 없어 그 세션을 열기 전에 사용자에게 묻는다. mcp-trust는 pilot-release에 막혀 있고 사용자가 설계만 앞당긴 것이다(`.scratch/plan.md`의 표).
+- 명세가 정할 것은 ADR 0076의 "명세가 정할 것"에 있다.
