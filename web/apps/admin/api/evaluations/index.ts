@@ -9,6 +9,7 @@ export {
   checkEvaluationSetFile,
   createEvaluationSet,
   type EvaluationItem,
+  type EvaluationSetSave,
   type EvaluationSetSettings,
   type EvaluationSetVersion,
   readEvaluationSet,

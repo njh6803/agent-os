@@ -90,12 +90,12 @@ CodeRabbit CLI는 이 컨테이너에 없다(`command -v coderabbit cr`이 아�
 | 사건 | 간 자리 (더한 뒤의 회차) | 승인한 조건 |
 |---|---|---|
 | `web-design.md`를 원천으로 든 낡은 카나리아 명세 셋이 사전 확인에서 막혔다 | `stale-web-design-canaries` (11) | 열린 항목이 이미 처방한 사건 |
-| `read_file`이 거절해 `read_shared_artifact`로 읽었고, `limit: 1`인데도 파일 이름 854개가 실렸다 | `sync-skill-lacks-cloud-artifact-tools` (14) | 열린 항목이 이미 처방한 사건 |
-| 더 넘길 수 없는 깊이의 세션에 커밋마다 인계 계기가 왔다 | `handoff-trigger-repeats-at-depth-limit` (15) | 열린 항목이 이미 처방한 사건 |
+| `read_file`이 거절해 `read_shared_artifact`로 읽었고, `limit: 1`인데도 파일 이름 854개가 실렸다 | `sync-skill-lacks-cloud-artifact-tools` (15) | 열린 항목이 이미 처방한 사건 |
+| 더 넘길 수 없는 깊이의 세션에 커밋마다 인계 계기가 왔다 | `handoff-trigger-repeats-at-depth-limit` (16) | 열린 항목이 이미 처방한 사건 |
 | 첫 커밋의 pre-commit에서 커널이 메모리 부족으로 프로세스를 껐다(CPU 4개, 어느 프로세스인지는 가르지 않았다) | `vitest-worker-cap-ignores-small-machine` (2) | 열린 항목이 이미 처방한 사건 |
 | vitest가 단언 메시지를 `…`로 줄여, 고른 변이 표지가 출력에 없었다 | `pytest-truncated-diff-drops-mutation-marker` (5) | 열린 항목이 이미 처방한 사건. 5회차라 chore를 고를 조건에 든다 |
 | 변이 표의 첫 판이 표지를 `AssertionError`로만 골랐다 | 새 항목 `mutation-marker-exception-name-only` (0313의 2) | `probes.md` 첫 항목을 어겨 리뷰가 잡았다 |
-| 프로브를 고친 뒤 명세와 프로브 README에 옛 근거 문장이 남았다 | `0420` (37) | `issue-tracker.md`의 근거 규칙을 어겨 리뷰가 잡았다 |
+| 프로브를 고친 뒤 명세와 프로브 README에 옛 근거 문장이 남았다 | `0420` (38) | `issue-tracker.md`의 근거 규칙을 어겨 리뷰가 잡았다 |
 
 일지에만 남기는 것은 아래와 같다.
 
@@ -107,7 +107,7 @@ CodeRabbit CLI는 이 컨테이너에 없다(`command -v coderabbit cr`이 아�
 
 ## 다음
 
-- 이 브랜치: `origin/dev`(#892, 티켓 01)를 합친 커밋을 올리고, `dev`로 PR을 열어 PR 직전 리뷰와 봇 회차를 거쳐 병합한다.
+- 이 브랜치: `origin/dev`(#893까지)를 합친 커밋을 올리고, `dev`로 PR을 열어 PR 직전 리뷰와 봇 회차를 거쳐 병합한다.
 - 병합 뒤: 아티팩트에 디자인 시스템을 올린다(`/sync-design-system 올리기`). 아직 올리지 않았다.
 - 다음 티켓: `.scratch/answer-streaming/issues/02-receive-model-answer-in-pieces.md`. 01이 끝나 시작할 수 있다. 병합 조건인 로컬 모델 시험의 키는 사용자의 PC에만 있다고 티켓이 적는다. 06은 04를 기다린다.
 - 클라우드 세션에서 화면 시험이 도는 커밋에는 `VITEST_MAX_WORKERS=2`를 붙인다(대기열 `vitest-worker-cap-ignores-small-machine`).

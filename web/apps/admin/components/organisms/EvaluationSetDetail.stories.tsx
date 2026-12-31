@@ -1,11 +1,13 @@
-// 평가 세트 하나의 화면(answer-eval 티켓 17, 그림 set-detail·set-old). 그림의 두 상태에 스토리 하나씩이다: `Detail`(최신 판),
-// `OldVersion`(옛 판). `Settings` 는 그림 set-settings 의 읽기만 하는 모양이다(고치는 화면은 티켓 18 이 짓는다). 틀 없이 그리고
-// 미리보기의 데코레이터가 본문 칸과 같은 컨테이너를 두른다. 시각 글자는 시간대에 따라 달라 play 가 단언하지 않는다. 사진은
-// Asia/Seoul 로 찍힌다. 판 고르기와 실패는 페이지 시험(pages/EvaluationSetPage.test)이 본다.
+// 평가 세트 하나의 화면(answer-eval 티켓 17·18, 그림 set-detail·set-item·set-settings·set-old). 고치는 그림 셋에 스토리 하나씩이다:
+// `Edited`(set-detail, 고친 항목을 아직 저장하지 않음), `ItemDialog`(set-item), `Settings`(set-settings). `Detail` 은 고치지 않은
+// 최신 판, `OldVersion` 은 옛 판(set-old), `ViewOnly` 는 '평가 관리' 권한이 없는 계정이다. 틀 없이 그리고 미리보기의 데코레이터가
+// 본문 칸과 같은 컨테이너를 두른다. 시각 글자는 시간대에 따라 달라 play 가 단언하지 않는다. 사진은 Asia/Seoul 로 찍힌다. 판
+// 고르기, 저장, 실패는 페이지 시험(pages/EvaluationSetPage.test, .edit.test)이 본다.
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, fn, within } from "storybook/test";
+import { expect, fn, screen, within } from "storybook/test";
 import type { EvaluationItem, EvaluationSetVersion } from "../../api/evaluations";
 import { EvaluationSetDetail } from "./EvaluationSetDetail";
+import { putItem, startDraft } from "./setDraft";
 
 const CRITERION = "법정대리인의 동의를 받는다.";
 
@@ -75,6 +77,16 @@ const LATEST: EvaluationSetVersion = {
   items: ITEMS,
 };
 
+/** 셋째 항목의 질문을 고친 초안. */
+const EDITED = putItem(startDraft(LATEST), "base-2", {
+  ...item(
+    "labr-02",
+    "근로·주거",
+    "사업주는 최저임금을 언제까지 어떤 방식으로 근로자에게 알려야 하나요?",
+    null,
+  ),
+});
+
 const meta = {
   title: "organisms/EvaluationSetDetail",
   component: EvaluationSetDetail,
@@ -87,6 +99,8 @@ const meta = {
     view: "items",
     onVersionChange: fn(),
     onViewChange: fn(),
+    manage: true,
+    onSave: fn(),
   },
 } satisfies Meta<typeof EvaluationSetDetail>;
 
@@ -115,12 +129,45 @@ export const OldVersion: Story = {
   },
 };
 
-/** 설정 읽기. 읽는 법의 칸과 판정 지시문이 선다. */
+/** 고친 항목 하나를 아직 저장하지 않았다(그림 set-detail). */
+export const Edited: Story = {
+  args: { preview: { draft: EDITED } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText("고친 항목 1개를 아직 저장하지 않았다")).toBeVisible();
+    await expect(canvas.getByRole("button", { name: "판 4로 저장" })).toBeEnabled();
+    await expect(canvas.getByRole("button", { name: "되돌리기" })).toBeVisible();
+  },
+};
+
+/** 항목 수정 창(그림 set-item). 화면 위에 창이 선다. 창 높이가 사진에 들게 판정 기준이 없는 항목을 연다. */
+export const ItemDialog: Story = {
+  args: { preview: { editingKey: "base-2" } },
+  play: async () => {
+    const dialog = screen.getByRole("dialog", { name: "항목 수정" });
+    await expect(within(dialog).getByRole("textbox", { name: "항목 번호" })).toHaveValue("labr-02");
+    await expect(within(dialog).getByRole("button", { name: "목록에 반영" })).toBeVisible();
+  },
+};
+
+/** 설정 고치기(그림 set-settings). 이름과 읽는 법과 판정 지시문을 고친다. */
 export const Settings: Story = {
   args: { view: "settings" },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole("heading", { level: 1 })).toHaveTextContent("평가 세트 설정");
-    await expect(canvas.getByText("비어 있어 기본 지시문을 쓴다.")).toBeVisible();
+    await expect(canvas.getByRole("textbox", { name: "이름" })).toHaveValue("공개 문서 질문");
+    await expect(canvas.getByRole("textbox", { name: "검색 도구" })).toHaveValue("search");
+    await expect(canvas.getByRole("button", { name: "판 4로 저장" })).toBeDisabled();
+  },
+};
+
+/** '평가 관리' 권한이 없는 계정. 고치는 단추가 없고 질문은 꺾어 모두 보인다. */
+export const ViewOnly: Story = {
+  args: { manage: false },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.queryByRole("button", { name: "항목 추가" })).toBeNull();
+    await expect(canvas.queryByRole("button", { name: /항목의 동작$/ })).toBeNull();
   },
 };

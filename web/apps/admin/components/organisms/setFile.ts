@@ -34,6 +34,26 @@ export async function readFileText(file: File): Promise<FileText> {
   }
 }
 
+/** 마지막 숫자를 읽은 소리에 받침이 있는가(0, 1, 3, 6, 7, 8). */
+function endsInConsonant(number: number): boolean {
+  return [0, 1, 3, 6, 7, 8].includes(number % 10);
+}
+
+/** 수 뒤의 "이"나 "가". */
+export function subjectParticle(number: number): string {
+  return endsInConsonant(number) ? "이" : "가";
+}
+
+/** 수 뒤의 "은"이나 "는". */
+export function topicParticle(number: number): string {
+  return endsInConsonant(number) ? "은" : "는";
+}
+
+/** 수 뒤의 "을"이나 "를". */
+export function objectParticle(number: number): string {
+  return endsInConsonant(number) ? "을" : "를";
+}
+
 /** 판 번호 뒤의 "(으)로". 마지막 숫자를 읽은 소리에 받침이 있고 ㄹ 이 아니면(0, 3, 6) "으로"다. */
 export function versionWithParticle(version: number): string {
   const particle = [0, 3, 6].includes(version % 10) ? "으로" : "로";
