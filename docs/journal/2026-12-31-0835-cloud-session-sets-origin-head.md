@@ -1,0 +1,70 @@
+# 일지: 클라우드 세션이 시작될 때 `origin/HEAD`를 세운다 (harness cloud-session-sets-origin-head)
+
+## 사용자 프롬프트 (원문)
+
+세션을 연 첫 메시지(next-session 지시문). 부모 세션이 만든 것이고 앱은 "사용자 입력이 아니다"라고 표시했다.
+
+> 대기열 cloud-session-clone-has-no-origin-head을 티켓 .scratch/harness/issues/cloud-session-sets-origin-head.md로 쓰고 한다
+>
+> 다음 작업: 받는 세션이 쓸 .scratch/harness/issues/cloud-session-sets-origin-head.md. 클라우드 세션의 클론에 `origin/HEAD`가 없어 PR 직전 보안 리뷰 앞에서 손으로 세우는 일을 없앤다
+> 다음 단계: 구현
+> 어디서: 새 세션. 나란히 여는 2 중 1.
+> 시작 프롬프트: 대기열 cloud-session-clone-has-no-origin-head을 티켓 .scratch/harness/issues/cloud-session-sets-origin-head.md로 쓰고 한다
+> 브랜치: chore/cloud-session-sets-origin-head
+> 모델: Sonnet 5.6 / high
+> 읽을 것: docs/agents/issue-tracker.md, docs/journal/2026-12-30-2338-live-model-check-and-deploy-guide.md의 "다음". 나란히 여는 다른 티켓은 .scratch/harness/issues/constitution-lists-llm-portal-login-case.md
+> 이어받을 상태: 없음
+> 확인할 선행 조건: 도는 세션의 대기열 항목은 견주지 못했다
+> 이번 요청 범위: PR과 병합까지
+
+## 한 일
+
+- 세션 시작 훅 `tools/hook_session_web_deps.py`에 준비 하나를 더했다. `origin/HEAD`가 커밋을 가리키지 않으면 `dev`를 가리키게 세우고, `origin/dev`를 받은 적이 없는 클론이면 먼저 받는다. 받지 못하면 `main`으로 대신 세우지 않고 까닭과 손으로 칠 명령을 알린다.
+- 시험을 먼저 써 빨강(`ImportError`, 새 이름이 없다)을 본 뒤 구현했다. 새 시험은 진짜 git의 임시 저장소에서 돈다.
+- 변이 표 `.scratch/harness/probes/session_web_deps_mutations.toml`에 열 행을 더하고, 새 코드 때문에 원문이 두 곳에서 일치하게 된 행 하나를 좁혔다. 셀프 리뷰를 반영한 뒤 표는 55행이고, `uv run python tools/mutate.py <표> 7 44 46 47 48 49 50 51 52 53 54 55`를 돌려 48번의 표지만 어긋나 고친 뒤 `<표> 48`로 다시 빨강을 봤다.
+- `docs/constitution/operations.md`에 있던, 클라우드 세션의 클론은 `origin/HEAD`가 dev일 것이라는 어림을 본 사실과 훅의 동작으로 고쳤다. 헌법 판은 3.4.12다. 3.4.11은 형제 PR #859가 먼저 매겼다(`tools/sibling_overlap.py`가 알렸다). 틀린 사실의 고침이라 ADR은 내지 않았다.
+- 대기열 `cloud-session-clone-has-no-origin-head`와 `cloud-clone-has-no-origin-head`를 닫았다.
+
+## 본 것
+
+- 이 세션의 클론에도 `origin/HEAD`가 없었고, 세션이 시작될 때 받은 원격 추적 ref는 `origin/dev`와 작업 브랜치 둘이었다(`git for-each-ref refs/remotes`와 reflog의 시각으로 손으로 봤다).
+- 이 컨테이너에서 훅을 등록 모양 그대로 부르니 출력 0바이트, 종료 0으로 끝나고 `origin/HEAD`가 `origin/dev`를 가리켰다(손으로 봤다).
+- GitHub에서 `main`만 깊이 50으로 받은 임시 클론에 함수를 부르니 `dev`를 받고 1.3초 만에 세웠고, `git merge-base origin/HEAD HEAD`가 됐다(손으로 봤다). 셀프 리뷰를 반영한 뒤의 코드로 다시 돌려 1.6초였고, 이 컨테이너에서도 `origin/HEAD`를 지우고 훅을 다시 부르니 `origin/dev`를 가리켰다(손으로 봤다).
+- 새 클라우드 세션의 실제 시작에서 훅이 세우는 것은 보지 못했다. 이 세션의 인계 깊이가 8/8이라 자식 세션을 열 수 없다. 병합 뒤 처음 여는 클라우드 세션에서 `git symbolic-ref refs/remotes/origin/HEAD`로 본다.
+- `.claude/rules/tools.md`를 `writing-for-agents`를 부르기 전에 고쳤다. 부른 뒤 다시 봐, 훅 독스트링과 겹치는 동작 설명을 뺐다.
+
+## 셀프 리뷰
+
+### 명세 축 (고정점 fb493a91, 미커밋)
+
+Critical·Major 없음, 범위 넘침 없음. 지적 다섯과 판정은 아래와 같다. 반영은 표준 축이 끝난 뒤에 한다.
+
+1. Minor, 고친다: 프로브 README의 변이 총수가 45로 남았다(지금 53).
+2. Minor, 고친다: `dev`를 받지 못했을 때 까닭이 종료 코드뿐이다. git이 낸 오류 글을 싣는다.
+3. Minor, 고친다: 오래 갈라진 얕은 클론은 `dev` 받기가 전체 이력을 받아 뒤 단계의 시간을 쓸 수 있고, merge-base가 없으면 `origin/HEAD...`가 여전히 실패한다. 단계를 맨 뒤로 옮기고 `operations.md`에 푸는 명령을 적는다.
+4. Nit, 고친다: `operations.md`의 손 절차가 좁은 refspec 클론에서 `origin/dev`를 만들지 못한다. 전체 refspec 명령을 적는다.
+5. Nit, 남긴다: `git remote get-url`의 모든 실패를 "원격 없음"으로 읽는다. 그런 깨진 저장소는 앞의 git 훅 설치 단계가 먼저 알린다고 어림한다(재지 않았다).
+
+### 표준 축 (같은 고정점)
+
+Critical·Major 없음. 지적과 판정은 아래와 같다.
+
+1. Minor, 고쳤다: 프로브 README의 총수(55)와 새 설명의 자리.
+2. Minor, 고쳤다: 루트 `README.md`와 `KICKOFF.md`의 준비 목록에 `origin/HEAD`가 없었다. `KICKOFF.md`가 훅과 그 시험만 복사하게 안내하므로, 기준 브랜치 대조 시험은 `tests/tools/test_base_rule.py`로 옮겼다.
+3. Minor, 고쳤다: 못 보는 것의 hotfix와 merge-base 항목에 시험이 없었다. 두 시험을 더했다.
+4. Minor, 고쳤다: `git remote get-url`의 모든 실패를 원격 없음으로 읽었다. `git remote` 목록으로 바꿔, 목록을 못 읽으면 까닭을 알린다. 명세 축 5번도 이것으로 닫혔다(남긴다던 판정을 바꿨다).
+5. Nit, 고쳤다: 티켓의 따옴표 인용, `operations.md`의 손 명령과 merge-base 단서, 독스트링의 `git diff`, 원격에 dev가 없는 저장소의 서술.
+6. Minor(판단), 고쳤다: 단계를 맨 뒤로 옮겼다.
+7. Nit(판단), 고쳤다: `_quiet`가 `_output`과 겹쳐 없앴다. 받기의 오류 글도 이제 알림에 실린다(명세 축 2번).
+
+### 반영하며 본 것
+
+`_quiet`를 없애며 `_output`을 임시 파일로 받게 바꿨다가 되돌렸다. 파이프로 되돌리는 변이가 초록이었고, CPython 3.12.3의 `subprocess.run`은 시간 제한을 넘기면 윈도에서만 파이프를 끝까지 읽는다(그 함수의 소스를 읽었다). 이 훅은 클라우드의 리눅스에서만 돈다.
+
+다시 돌린 것: `ruff check`, `ruff format --check`, pyright(고친 세 파일), `test_hook_session_web_deps.py`와 `test_base_rule.py`(97개 통과). 전체 검사는 커밋의 pre-commit에 맡긴다.
+
+카나리아 `.scratch/harness/probes/canary/tools_rule_session_web_deps_hook.toml`: 기대 문구에 `origin/HEAD` 세우기를 더해 `tools/canary.py`로 돌렸고 통과 4, 실패 0이었다(클라우드 컨테이너, claude 2.1.358). `tools.md`를 원천으로 든 다른 명세는 고친 문장과 무관해 돌리지 않았다.
+
+## 커밋 게이트
+
+첫 커밋 시도는 둘에서 막혔다. web-verify는 `CreateAccountDialog.stories.tsx`를 돌리던 중 브라우저 연결이 끊겨 오류 1개였다(5644개 통과, 대기열 `storybook-browser-connection-drops-precommit`의 2회차). 이 브랜치는 `web/`을 고치지 않아 다시 커밋한다. 변이 표는 원문을 고친 행에 `expect_output`이 없다고 막아, 그 행만 돌려 본 실패 출력에서 표지를 골라 적었다.

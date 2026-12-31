@@ -59,11 +59,14 @@ new = '''    return shlex.join(["pnpm", "-C", "web", *INSTALL_ARGS])'''
 name = "시간 제한을 넘기지 않는다"
 tests = ["tests/tools/test_hook_session_web_deps.py"]
 expect = "red"
+expect_output = ["assert None is not None"]
 [[mutation.edit]]
 file = "tools/hook_session_web_deps.py"
-old = '''            timeout=timeout,
+old = '''            stderr=subprocess.STDOUT,
+            timeout=timeout,
 '''
-new = ''''''
+new = '''            stderr=subprocess.STDOUT,
+'''
 
 [[mutation]]
 name = "pre-commit 설정이 없어도 git 훅을 깔려 한다"
@@ -448,3 +451,109 @@ expect_output = ["At index 0 diff:"]
 file = "tools/hook_session_web_deps.py"
 old = '''        image = Path(os.environ.get("PLAYWRIGHT_BROWSERS_PATH") or IMAGE_BROWSERS)'''
 new = '''        image = Path(IMAGE_BROWSERS)'''
+
+# --- harness cloud-session-sets-origin-head: origin/HEAD ---------------------------------------
+
+[[mutation]]
+name = "커밋을 가리키는 origin/HEAD 도 다시 세운다"
+tests = ["tests/tools/test_hook_session_web_deps.py"]
+expect = "red"
+expect_output = ["+ refs/remotes/origin/dev"]
+[[mutation.edit]]
+file = "tools/hook_session_web_deps.py"
+old = '''    if ran("rev-parse", "--verify", "--quiet", _ORIGIN_HEAD)[0] is None:
+        return None
+'''
+new = ''''''
+
+[[mutation]]
+name = "origin/dev 가 없어도 받지 않는다"
+tests = ["tests/tools/test_hook_session_web_deps.py"]
+expect = "red"
+expect_output = ["Not a valid ref: refs/remotes/origin/dev' is None"]
+[[mutation.edit]]
+file = "tools/hook_session_web_deps.py"
+old = '''    if ran("rev-parse", "--verify", "--quiet", _BASE_REF)[0] is not None:'''
+new = '''    if False:'''
+
+[[mutation]]
+name = "origin/dev 가 있어도 받는다"
+tests = ["tests/tools/test_hook_session_web_deps.py"]
+expect = "red"
+expect_output = ["dev 를 받지 못했다: 종료 코드 128"]
+[[mutation.edit]]
+file = "tools/hook_session_web_deps.py"
+old = '''    if ran("rev-parse", "--verify", "--quiet", _BASE_REF)[0] is not None:'''
+new = '''    if True:'''
+
+[[mutation]]
+name = "원격 origin 이 없어도 세우려 한다"
+tests = ["tests/tools/test_hook_session_web_deps.py"]
+expect = "red"
+expect_output = ["'origin' does not appear to be a git repository"]
+[[mutation.edit]]
+file = "tools/hook_session_web_deps.py"
+old = '''    if reason is not None or "origin" not in remotes.split():'''
+new = '''    if reason is not None:'''
+
+[[mutation]]
+name = "dev 를 받지 못한 까닭을 버린다"
+tests = ["tests/tools/test_hook_session_web_deps.py"]
+expect = "red"
+expect_output = ["in '종료 코드 1"]
+[[mutation.edit]]
+file = "tools/hook_session_web_deps.py"
+old = '''            return f"{BASE_BRANCH} 를 받지 못했다: {reason}"'''
+new = '''            pass'''
+
+[[mutation]]
+name = "origin/HEAD 를 main 으로 세운다"
+tests = ["tests/tools/test_hook_session_web_deps.py"]
+expect = "red"
+expect_output = ["+ refs/remotes/origin/main"]
+[[mutation.edit]]
+file = "tools/hook_session_web_deps.py"
+old = '''BASE_BRANCH = "dev"'''
+new = '''BASE_BRANCH = "main"'''
+
+[[mutation]]
+name = "손으로 칠 명령이 dev 를 받지 않는다"
+tests = ["tests/tools/test_hook_session_web_deps.py"]
+expect = "red"
+expect_output = ["AssertionError: error: Not a valid ref"]
+[[mutation.edit]]
+file = "tools/hook_session_web_deps.py"
+old = '''    return f"{fetch} && {set_head}"'''
+new = '''    return set_head'''
+
+[[mutation]]
+name = "git 저장소가 아닌 루트에도 origin/HEAD 단계를 둔다"
+tests = ["tests/tools/test_hook_session_web_deps.py"]
+expect = "red"
+expect_output = ["Left contains one more item: Step(what='origin/HEAD 세우기'"]
+[[mutation.edit]]
+file = "tools/hook_session_web_deps.py"
+old = '''    if (Path(root) / ".git").exists():'''
+new = '''    if True:'''
+
+[[mutation]]
+name = "git remote 의 실패를 원격 없음으로 넘긴다"
+tests = ["tests/tools/test_hook_session_web_deps.py"]
+expect = "red"
+expect_output = ["assert None is not None"]
+[[mutation.edit]]
+file = "tools/hook_session_web_deps.py"
+old = '''        return reason
+    if ran("rev-parse"'''
+new = '''        return None
+    if ran("rev-parse"'''
+
+[[mutation]]
+name = "origin/HEAD 단계를 맨 앞에 둔다"
+tests = ["tests/tools/test_hook_session_web_deps.py"]
+expect = "red"
+expect_output = ["At index 0 diff: ('origin/HEAD 세우기'"]
+[[mutation.edit]]
+file = "tools/hook_session_web_deps.py"
+old = '''        steps.append(_origin_head_step(Path(root)))'''
+new = '''        steps.insert(0, _origin_head_step(Path(root)))'''
