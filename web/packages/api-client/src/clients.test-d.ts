@@ -161,6 +161,7 @@ expectTypeOf<keyof OperatorPaths>().toEqualTypeOf<
   | "/evaluations/{evaluation_id}/answers/{run_id}"
   | "/evaluations/{evaluation_id}/answers/{run_id}/verdict"
   | "/evaluations/{evaluation_id}/items"
+  | "/evaluations/{evaluation_id}/report"
   | "/evaluations/{evaluation_id}/resume"
   | "/evaluations/{evaluation_id}/retry"
   | "/evaluations/{evaluation_id}/runs/{run_id}"

@@ -6,7 +6,7 @@
 
 **Blocked by:** 09 (조건에 적을 미리 승인한 도구), 11 (사람의 판정), 12 (설정이 바뀐 알림)
 
-**Status:** ready-for-agent
+**Status:** in-progress
 
 - [ ] `read_evaluation_report`가 `format`(`html`, `markdown`, `json`)과 `texts`를 받아 `file_name`, `media_type`, `text`를 준다. 권한은 '평가 관리'이고 돌고 있으면 409다. 권한 표, `openapi.json`, api-client의 생성물을 함께 고친다
 - [ ] 세 형식이 조건 표(미리 승인한 도구까지)와 모델카드, 요약의 숫자(분자와 분모), 유형별 비율, 검색 횟수의 분포, 실패한 항목과 원인, 알림을 담는다

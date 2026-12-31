@@ -631,20 +631,11 @@ class EvaluationAdmin:
             row=row,
             worker_running=self._worker_running(),
             record=record,
-            denied_tools=_denied(attempts),
+            denied_tools=denied_tools_of(attempts),
             numbers=summarize(version.items, rounds, version.settings.reading, attempts, humans),
             unread_pieces=unread_pieces(attempts),
-            settings_changed=changed_since(
-                record.settings_fingerprint, (one.settings_fingerprint for one in attempts)
-            ),
-            judge_changed=changed_since(
-                record.judge_fingerprint,
-                (
-                    one.judge_fingerprint
-                    for one in results_by_slot(attempts).values()
-                    if one.model_correct is not None
-                ),
-            ),
+            settings_changed=settings_changed_of(record, attempts),
+            judge_changed=judge_changed_of(record, attempts),
             remaining_seconds=(
                 _remaining(version.items, record, attempts, humans)
                 if record.state == "running"
@@ -887,7 +878,30 @@ def _accuracy(
     )
 
 
-def _denied(attempts: Sequence[StoredAttempt]) -> tuple[DeniedTool, ...]:
+def settings_changed_of(
+    record: StoredEvaluation, attempts: Sequence[StoredAttempt]
+) -> ChangedCount | None:
+    """시작할 때와 다른 지문으로 돈 시도의 수."""
+    return changed_since(
+        record.settings_fingerprint, (one.settings_fingerprint for one in attempts)
+    )
+
+
+def judge_changed_of(
+    record: StoredEvaluation, attempts: Sequence[StoredAttempt]
+) -> ChangedCount | None:
+    """판정 모델의 지문이 시작할 때와 다른 판정의 수. 자리의 결과에 남은 판정만 센다."""
+    return changed_since(
+        record.judge_fingerprint,
+        (
+            one.judge_fingerprint
+            for one in results_by_slot(attempts).values()
+            if one.model_correct is not None
+        ),
+    )
+
+
+def denied_tools_of(attempts: Sequence[StoredAttempt]) -> tuple[DeniedTool, ...]:
     total: dict[str, int] = {}
     for attempt in attempts:
         if attempt.denied_tools is None:
