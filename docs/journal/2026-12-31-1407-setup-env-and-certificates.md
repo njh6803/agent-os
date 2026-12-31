@@ -72,7 +72,7 @@ CodeRabbit CLI는 이 컨테이너에 없다(`command -v coderabbit cr`이 아�
 | `up_real` 프로브의 이미지 빌드가 pilot-release 03 뒤로 실패했다 | 승인(고침, 이 PR에서 반영) | 사건은 첫 `setup_real` 실행의 `repo` 맥락 없음 오류다. 티켓 04에 회고 반영 줄 |
 | 카나리아가 띄운 세션들 뒤에 `pre-commit.legacy`가 깔려, 검사가 모두 통과한 커밋이 거절됐다 | 승인(회차) | `concurrent-hook-install-leaves-legacy-hook` 8회차(7회차는 같은 날 `dev`에 먼저 든 다른 세션의 것이다) |
 | 요청 코멘트(06:40:53)보다 4초 늦게 건너뜀 체크 런이 생겨 `wait_ci`가 요청이 없다고 끝났다 | 승인(회차) | `wait-ci-request-comment-before-skip-check-run` 5회차. 고침이라 chore가 반영한다 |
-| `depth` 8, `limit` 8인 세션에 인계 계기가 커밋과 PR 자리마다 왔다 | 승인(회차) | `handoff-trigger-repeats-at-depth-limit` 9회차 |
+| `depth` 8, `limit` 8인 세션에 인계 계기가 커밋과 PR 자리마다 왔다 | 승인(회차) | `handoff-trigger-repeats-at-depth-limit` 10회차(9회차는 `dev`에 먼저 든 티켓 07의 것이다) |
 | 검사가 도는 동안 `dev`가 앞서가 합치고 전체 검사를 다시 돌렸다 | 넘김 | `merge-reverify-loops-while-dev-moves` 5회차(4회차는 `dev`에 먼저 든 다른 세션의 것이다). 항목이 다섯 번째에 사용자에게 다시 묻기로 했고, 게이트를 느슨하게 하는 것이다. 답은 아래에 적는다 |
 | 프로브 주석과 README에 `repo` 맥락을 더한 변경을 "티켓 11"로 적었다(실은 pilot-release 03) | 승인(회차) | `source-attributed-to-wrong-document` 5회차. 지침 문장을 더하는 일은 chore가 한다 |
 | 덮어쓰는 관리 명령을 깨는 입력으로 재 보지 않아 DER·PKCS#12가 검사를 지났다 | 승인(회차) | 새 항목 `overwrite-script-inputs-not-refuted`(0116의 3회차) |
@@ -90,3 +90,11 @@ CodeRabbit CLI는 이 컨테이너에 없다(`command -v coderabbit cr`이 아�
 - 티켓 07(PR #883)과 10(PR #880)이 `deploy/reference/manage.sh`와 `tests/tools/test_manage.py`를 함께 고친다. 나중에 병합하는 쪽이 `dev`를 합쳐 푼다.
 - 다음 작업으로 열지 않는 것(사용자 지시. 두 PR이 `dev`에 병합될 때까지): `.scratch/pilot-release/issues/01-gemma4-new-file-on-24gb-gpu.md`(PR #884, 열려 있음), 대기열 `run-checks-out-of-memory-with-parallel-sessions`와 `tools/run_checks.py`를 고치는 다른 대기열 항목.
 - 이 세션은 `depth` 8, `limit` 8이라 새 세션을 열지 못한다. 다음 지시문은 사용자가 붙여 넣는다.
+
+## 티켓 07(PR #883)을 합친 것
+
+PR #882의 CI가 도는 동안 07이 `dev`에 병합돼 충돌했다. `manage.sh`는 07의 판에 이 브랜치의 `setup`을 얹었다. 07의 `compose_file_line_is`를 남기고, `sync_compose_file`은 그 판정 뒤에 `env_set`으로 쓴다. 시험은 07의 상태 보기 시험과 이 브랜치의 `setup` 시험을 모두 남겼다. `up_real`의 `repo` 맥락은 07도 같은 고침을 해 07의 것을 남겼다.
+
+claude-review 둘째 회차(머리 `7b126a51`)의 지적은 Minor 2, Nit 1이고 Critical·Major는 없었다. `next-session` `merge.md`의 회차 세기대로 고치지 않고 PR 코멘트에 까닭을 남겼다. CodeRabbit은 두 번 모두 무료 리뷰 한도에 걸려 리뷰가 없다. 보안·버그 축은 PR 직전 리뷰가 대신한다.
+
+07을 합친 커밋의 첫 시도는 pytest 하나가 빨갰다(`tests/widget_admin/test_portal_openness.py::test_답이_제한_시간_안에_오지_않으면_확인하지_못함이다`, 1 failed, 11723 passed). 그 파일만 돌리면 19 passed라 코드를 고치지 않고 다시 커밋했다. 부하에서만 빨간 시간 시험(받아들여 닫은 종류)으로 보고 일지에만 적는다.

@@ -148,15 +148,14 @@ def build_images(ca: Path | None) -> None:
         if ca is not None:
             dockerfile = with_proxy_ca(dockerfile, work)
             trusted = ["--build-context", f"proxy-ca={work}"]
-        # 화면 이미지 넷은 web/ 만 받아 짓고 라이선스 글을 둘째 맥락(repo)에서 가져온다
-        # (`deploy/images/docker-bake.hcl`, pilot-release 03).
-        licenses = [] if python_image else ["--build-context", f"repo={ROOT}"]
+        if not python_image:
+            # 웹 이미지는 라이선스 글을 저장소 맨 위에서 가져온다(e2e-standalone 과 같다).
+            trusted += ["--build-context", f"repo={ROOT}"]
         commands.append(
             [
                 "docker",
                 "build",
                 *trusted,
-                *licenses,
                 "--file",
                 str(dockerfile),
                 *arguments,

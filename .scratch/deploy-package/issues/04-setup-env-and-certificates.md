@@ -38,4 +38,4 @@
 ### 검증
 
 - [x] `CLAUDE.md`의 검증 명령이 모두 초록이다
-- [x] 회고 반영: `up_real` 프로브의 이미지 빌드에 `repo` 맥락을 더했다, 일지 2026-12-31-1407-setup-env-and-certificates.md
+- [x] 회고 반영: `up_real` 프로브의 이미지 빌드에 `repo` 맥락을 더했다, 일지 2026-12-31-1407-setup-env-and-certificates.md. 티켓 07이 같은 고침을 먼저 병합해, 합칠 때 07의 것을 남겼다
