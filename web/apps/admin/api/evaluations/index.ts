@@ -38,6 +38,13 @@ export type EvaluationSet = components["schemas"]["EvaluationSetRow"];
 export type EvaluationDetail = components["schemas"]["Evaluation"];
 export type EvaluationAgent = components["schemas"]["EvaluationAgent"];
 export type EvaluationStart = components["schemas"]["EvaluationStart"];
+/** 항목 표의 줄과 회차와 시도(`GET /evaluations/{id}/items`), 실행 하나(`…/runs/{run_id}`). */
+export type EvaluationItemList = components["schemas"]["EvaluationItemList"];
+export type EvaluationItemRow = components["schemas"]["EvaluationItemRow"];
+export type EvaluationRound = components["schemas"]["EvaluationItemRound"];
+export type EvaluationAttempt = components["schemas"]["EvaluationAttemptRow"];
+export type EvaluationRun = components["schemas"]["EvaluationRun"];
+export type ItemFilter = keyof components["schemas"]["EvaluationItemCounts"];
 export type ApprovedTool = components["schemas"]["EvaluationApprovedTool"];
 
 /**
@@ -165,4 +172,37 @@ export async function startEvaluation(body: EvaluationStart): Promise<void> {
   if (!response.ok) {
     throw failureOf(response.status, error);
   }
+}
+
+/** 거르기에 맞는 항목 전부와 거르기마다의 수(`GET /evaluations/{id}/items`). 쪽을 나누지 않는다. */
+export async function listEvaluationItems(
+  id: string,
+  show: ItemFilter,
+): Promise<EvaluationItemList> {
+  const { data, error, response } = await operatorClient()
+    .GET("/evaluations/{evaluation_id}/items", {
+      params: { path: { evaluation_id: id }, query: { show } },
+    })
+    .catch((cause: unknown) => {
+      throw unreachable(cause);
+    });
+  if (data === undefined) {
+    throw failureOf(response.status, error);
+  }
+  return data;
+}
+
+/** 평가의 실행 하나와 그 이벤트(`GET /evaluations/{id}/runs/{run_id}`). 기록이 없으면 `events` 가 null 이다. */
+export async function readEvaluationRun(id: string, runId: string): Promise<EvaluationRun> {
+  const { data, error, response } = await operatorClient()
+    .GET("/evaluations/{evaluation_id}/runs/{run_id}", {
+      params: { path: { evaluation_id: id, run_id: runId } },
+    })
+    .catch((cause: unknown) => {
+      throw unreachable(cause);
+    });
+  if (data === undefined) {
+    throw failureOf(response.status, error);
+  }
+  return data;
 }
