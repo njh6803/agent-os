@@ -27,16 +27,12 @@ import fastapi.routing
 import pytest
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient, Response
-from langchain_core.callbacks import AsyncCallbackManagerForLLMRun
-from langchain_core.language_models import LanguageModelInput
-from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
-from langchain_core.messages import AIMessage, BaseMessage
+from langchain_core.messages import AIMessage
 from langchain_core.messages.tool import ToolCall as LangchainToolCall
-from langchain_core.outputs import ChatResult
-from langchain_core.runnables import Runnable
 from starlette.types import Message, Scope
 from tests.fake_accounts import UnusedAccounts, operator_cookie
 from tests.fake_backups import BACKUP_INPUTS, UnusedBackups
+from tests.fake_chat_model import FakeChatModel, GatedModel
 from tests.fake_checks import UnusedToolChecks
 from tests.fake_database import FakeDatabase
 from tests.fake_evaluations import UnusedEvaluations, UnusedEvaluationTraces, UnusedWorkerLock
@@ -468,27 +464,6 @@ class BrokenTools(UnusedToolChecks):
         yield FakeConnection(servers)
 
 
-class GatedModel(GenericFakeChatModel):
-    """테스트가 문을 열 때까지 답하지 않는다. 실행의 진행을 테스트가 쥔다.
-
-    `waiting` 은 모델이 문 앞에 닿아 기다리기 시작하면 켜진다.
-    """
-
-    gate: asyncio.Event
-    waiting: asyncio.Event
-
-    async def _agenerate(
-        self,
-        messages: list[BaseMessage],
-        stop: list[str] | None = None,
-        run_manager: AsyncCallbackManagerForLLMRun | None = None,
-        **kwargs: object,
-    ) -> ChatResult:
-        self.waiting.set()
-        await self.gate.wait()
-        return self._generate(messages, stop, None, **kwargs)
-
-
 def _gated_model(answer: str = "4", *, answers: int = 1) -> GatedModel:
     """문이 열리면 같은 답을 `answers` 번 한다."""
     return GatedModel(
@@ -496,19 +471,6 @@ def _gated_model(answer: str = "4", *, answers: int = 1) -> GatedModel:
         gate=asyncio.Event(),
         waiting=asyncio.Event(),
     )
-
-
-class ToolAwareModel(GenericFakeChatModel):
-    """도구를 묶어도 자기 자신이다. core 는 연결이 도구를 주면 `bind_tools` 를 부른다."""
-
-    def bind_tools(
-        self,
-        tools: Sequence[object],
-        *,
-        tool_choice: str | None = None,
-        **kwargs: object,
-    ) -> Runnable[LanguageModelInput, AIMessage]:
-        return self
 
 
 def _tool_request(*calls: tuple[str, Mapping[str, Json]]) -> AIMessage:
@@ -520,8 +482,8 @@ def _tool_request(*calls: tuple[str, Mapping[str, Json]]) -> AIMessage:
     return AIMessage(content="", tool_calls=requested)
 
 
-def _tool_calling_model(*replies: AIMessage) -> ToolAwareModel:
-    return ToolAwareModel(messages=iter(replies))
+def _tool_calling_model(*replies: AIMessage) -> FakeChatModel:
+    return FakeChatModel(messages=iter(replies))
 
 
 def _failing_replies() -> Iterator[AIMessage | str]:
@@ -549,7 +511,7 @@ def _app(
     return create_app(
         plugins=plugins or FakePlugins(),
         trace=trace or FakeTrace(),
-        models=models or FakeModels(model or GenericFakeChatModel(messages=iter(()))),
+        models=models or FakeModels(model or FakeChatModel(messages=iter(()))),
         default_model=default_model,
         tools=tools or ScopedTools(),
         clock=clock or FakeClock(),
@@ -742,14 +704,14 @@ def test_keepalive_간격이_관리_화면_중계의_침묵_한도보다_짧다(
     [
         (
             "adding",
-            GenericFakeChatModel(messages=iter(())),
+            FakeChatModel(messages=iter(())),
             BrokenTools(),
             "server did not start",
             "tool_connection",
         ),
         (
             "asking",
-            GenericFakeChatModel(messages=_failing_replies()),
+            FakeChatModel(messages=_failing_replies()),
             ScopedTools(),
             "API down",
             "model_call",
@@ -848,7 +810,7 @@ async def _pre_run_error(agent: str) -> PluginError:
         login=NoLoginCheck(),
         plugins=FakePlugins(),
         default_model=DEFAULT_MODEL,
-        models=FakeModels(GenericFakeChatModel(messages=iter(()))),
+        models=FakeModels(FakeChatModel(messages=iter(()))),
         tools=ScopedTools(),
         trace=FakeTrace(),
         clock=FakeClock(),
@@ -1187,7 +1149,7 @@ async def test_재개가_다시_멈추면_같은_경로로_둘째_결정을_내_
     assert tools.calls == [("add", ADD_2_3), ("add", add_4_5)]
 
 
-def _twice_paused() -> tuple[ToolAwareModel, ScopedTools, FakeTrace]:
+def _twice_paused() -> tuple[FakeChatModel, ScopedTools, FakeTrace]:
     """한 턴에 승인 대상 add 가 둘이다. 첫 일시정지는 자리 2, 승인하면 둘째가 자리 6 이다."""
     model = _tool_calling_model(
         _tool_request(("add", ADD_2_3), ("add", {"a": 4, "b": 5})), AIMessage(content="5 와 9")
@@ -1266,7 +1228,7 @@ async def _paused_outside(
             login=NoLoginCheck(),
             plugins=plugins,
             default_model=DEFAULT_MODEL,
-            models=FakeModels(GenericFakeChatModel(messages=iter(()))),
+            models=FakeModels(FakeChatModel(messages=iter(()))),
             tools=tools,
             trace=trace,
             clock=clock,
@@ -2427,7 +2389,7 @@ async def test_런타임이_요약하면_요약_이벤트가_스트림의_둘째
     """쓰기만 하고 흘리지 않으면 CLI 가 스트림에서 센 안내 줄의 자리가 하나 밀린다(스토리 24, 명세
     검토)."""
     trace = _long_finished_stored()
-    model = GenericFakeChatModel(messages=iter([AIMessage(content="요약 글")]))
+    model = FakeChatModel(messages=iter([AIMessage(content="요약 글")]))
 
     async with _serving(_app(trace=trace, model=model)) as client:
         response = await _continue(client, STORED, _start("echo", "그럼?"))
@@ -2444,7 +2406,7 @@ async def test_런타임이_요약하면_요약_이벤트가_스트림의_둘째
 async def test_요약_실패는_200_스트림_안의_run_failed_다() -> None:
     """첫 이벤트 run_started 는 이미 나갔다(스토리 15). 요약 이벤트는 없다."""
     trace = _long_finished_stored()
-    model = GenericFakeChatModel(messages=_failing_replies())
+    model = FakeChatModel(messages=_failing_replies())
 
     async with _serving(_app(trace=trace, model=model)) as client:
         response = await _continue(client, STORED, _start("echo", "그럼?"))

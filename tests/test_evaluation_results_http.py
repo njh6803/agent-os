@@ -20,7 +20,6 @@ from tests.evaluation_support import (
     CHOSEN_MODEL,
     READING,
     Rig,
-    ToolAwareModel,
     item,
     metered,
     model,
@@ -29,6 +28,7 @@ from tests.evaluation_support import (
     scripted_search,
     search,
 )
+from tests.fake_chat_model import FakeChatModel
 from tools.database_for_tests import ScopedDatabase
 
 from agent_os.adapters.jsonl import JsonlTrace
@@ -356,7 +356,7 @@ def _mixed_turns() -> Iterator[AIMessage]:
 
 async def _run_mixed(rig: Rig, client: AsyncClient) -> str:
     evaluation_id = await _start(client, _mixed_items())
-    worker, _ = rig.worker(ToolAwareModel(messages=_mixed_turns()))
+    worker, _ = rig.worker(FakeChatModel(messages=_mixed_turns()))
     assert await worker.run_next() is True
     return evaluation_id
 

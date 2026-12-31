@@ -27,16 +27,12 @@ import anyio
 import pytest
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient, Response
-from langchain_core.callbacks import AsyncCallbackManagerForLLMRun
-from langchain_core.language_models import LanguageModelInput
-from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
-from langchain_core.messages import AIMessage, BaseMessage
+from langchain_core.messages import AIMessage
 from langchain_core.messages.tool import ToolCall as LangchainToolCall
-from langchain_core.outputs import ChatResult
-from langchain_core.runnables import Runnable
 from starlette.types import Message, Scope
 from tests.fake_accounts import UnusedAccounts, operator_cookie
 from tests.fake_backups import BACKUP_INPUTS, UnusedBackups
+from tests.fake_chat_model import FakeChatModel, GatedModel
 from tests.fake_checks import UnusedToolChecks
 from tests.fake_database import FakeDatabase
 from tests.fake_evaluations import UnusedEvaluations, UnusedEvaluationTraces, UnusedWorkerLock
@@ -534,27 +530,6 @@ def _gated_tools(gate: asyncio.Event) -> ScopedTools:
     return ScopedTools(connection=lambda servers: GatedConnection(servers, gate))
 
 
-class GatedModel(GenericFakeChatModel):
-    """테스트가 문을 열 때까지 답하지 않는다. 실행의 진행을 테스트가 쥔다.
-
-    `waiting` 은 모델이 문 앞에 닿아 기다리기 시작하면 켜진다.
-    """
-
-    gate: asyncio.Event
-    waiting: asyncio.Event
-
-    async def _agenerate(
-        self,
-        messages: list[BaseMessage],
-        stop: list[str] | None = None,
-        run_manager: AsyncCallbackManagerForLLMRun | None = None,
-        **kwargs: object,
-    ) -> ChatResult:
-        self.waiting.set()
-        await self.gate.wait()
-        return self._generate(messages, stop, None, **kwargs)
-
-
 def _gated_model(answer: str = "답", *, answers: int = 1) -> GatedModel:
     """문이 열리면 같은 답을 `answers` 번 한다. 문 앞에 함께 선 실행 하나가 답 하나를 쓴다."""
     return GatedModel(
@@ -564,25 +539,12 @@ def _gated_model(answer: str = "답", *, answers: int = 1) -> GatedModel:
     )
 
 
-class ToolAwareModel(GenericFakeChatModel):
-    """도구를 묶어도 자기 자신이다. core 는 연결이 도구를 주면 `bind_tools` 를 부른다."""
-
-    def bind_tools(
-        self,
-        tools: Sequence[object],
-        *,
-        tool_choice: str | None = None,
-        **kwargs: object,
-    ) -> Runnable[LanguageModelInput, AIMessage]:
-        return self
-
-
-def _adding_model() -> ToolAwareModel:
+def _adding_model() -> FakeChatModel:
     """첫 턴에 add 를 요청하고 둘째 턴에 답한다. `looping` 의 루프 하나가 도구 하나를 부른다."""
     request = AIMessage(
         content="", tool_calls=[LangchainToolCall(name="add", args={"a": 2, "b": 3}, id="c1")]
     )
-    return ToolAwareModel(messages=iter([request, AIMessage(content="답")]))
+    return FakeChatModel(messages=iter([request, AIMessage(content="답")]))
 
 
 def _app(
@@ -608,7 +570,7 @@ def _app(
         plugins=plugins or FakePlugins(),
         trace=trace or FakeTrace(),
         models=models
-        or FakeModels(model or GenericFakeChatModel(messages=iter([AIMessage(content="답")]))),
+        or FakeModels(model or FakeChatModel(messages=iter([AIMessage(content="답")]))),
         default_model=default_model,
         tools=tools or ScopedTools(),
         clock=clock or StepClock(),
@@ -863,7 +825,7 @@ async def test_꺼진_모델은_운영자_면은_이름을_들고_최종_사용�
     준비에서 막히므로 모델 소스는 불리지 않고 트레이스도 없다."""
     plugins = FakePlugins()
     plugins.disabled = frozenset({PluginKey(kind=PluginKind.MODEL, name=DEFAULT_MODEL)})
-    models = FakeModels(GenericFakeChatModel(messages=iter(())))
+    models = FakeModels(FakeChatModel(messages=iter(())))
     trace = FakeTrace()
 
     async with _serving(_app(plugins=plugins, models=models, trace=trace)) as client:
@@ -883,7 +845,7 @@ async def test_꺼진_모델은_운영자_면은_이름을_들고_최종_사용�
 async def test_없는_모델은_운영자_면은_500_원문이고_최종_사용자_면은_고정_문구의_500이다() -> None:
     """기본 모델 플러그인의 이름이 가리키는 곳에 매니페스트가 없다. 운영자는 어느 이름이 없는지
     봐야 하고 최종 사용자에게는 구성 오류의 원문을 싣지 않는다."""
-    models = FakeModels(GenericFakeChatModel(messages=iter(())))
+    models = FakeModels(FakeChatModel(messages=iter(())))
     trace = FakeTrace()
     missing = PluginName("ghost")
 
@@ -926,7 +888,7 @@ async def test_꺼진_스킬은_운영자_면은_이름을_들고_최종_사용�
     준비에서 막히므로 모델 소스는 불리지 않고 트레이스도 없다."""
     plugins = FakePlugins()
     plugins.disabled = frozenset({PluginKey(kind=PluginKind.SKILL, name=SKILL)})
-    models = FakeModels(GenericFakeChatModel(messages=iter(())))
+    models = FakeModels(FakeChatModel(messages=iter(())))
     trace = FakeTrace()
 
     async with _serving(_app(plugins=plugins, models=models, trace=trace)) as client:
@@ -966,7 +928,7 @@ async def test_없는_스킬은_운영자_면은_500_원문이고_최종_사용�
 ) -> None:
     """운영자는 어느 스킬이 없는지 봐야 하고 최종 사용자에게는 구성 오류의 원문을 싣지 않는다. 실행
     전에 끝나므로 트레이스가 없고, 위젯이 저장한 대화는 지워지지 않는다(404가 아니라 500이다)."""
-    models = FakeModels(GenericFakeChatModel(messages=iter(())))
+    models = FakeModels(FakeChatModel(messages=iter(())))
     trace = FakeTrace()
 
     async with _serving(_app(models=models, trace=trace)) as client:
@@ -1493,7 +1455,7 @@ async def test_이어_가기의_요약이_실패하면_실패_항목이_원인_�
     trace = FakeTrace()
     long_start = _started("mine").model_copy(update={"request": "요" * 20_000})
     _write(trace, "mine", long_start, _finished("mine"))
-    model = GenericFakeChatModel(messages=_summary_down())
+    model = FakeChatModel(messages=_summary_down())
 
     async with _serving(_app(trace=trace, model=model)) as client:
         response = await client.post(_continue_path("mine"), json=_start("echo"), headers=_as())

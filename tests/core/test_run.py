@@ -29,21 +29,18 @@ from typing import Literal, NoReturn, TypeGuard
 
 import anyio
 import pytest
-from langchain_core.callbacks import AsyncCallbackManagerForLLMRun, CallbackManagerForLLMRun
 from langchain_core.language_models import LanguageModelInput
-from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
 from langchain_core.messages import (
     AIMessage,
-    BaseMessage,
     HumanMessage,
     InvalidToolCall,
     SystemMessage,
     ToolMessage,
 )
 from langchain_core.messages.tool import ToolCall as LangchainToolCall
-from langchain_core.outputs import ChatResult
 from langchain_core.runnables import Runnable
 from pydantic import BaseModel
+from tests.fake_chat_model import FakeChatModel, SleepyModel
 from tests.fake_checks import UnusedToolChecks
 from tests.fake_models import DEFAULT_MODEL, FakeModels, model_manifest
 from tests.mcp_http import free_port, serving
@@ -536,48 +533,6 @@ class DuplicateTools(UnusedToolChecks):
         yield FakeConnection({}, {})
 
 
-def _is_named(tool: object) -> TypeGuard[Mapping[str, object]]:
-    """langchain 에 넘기는 도구 dict. `isinstance` 로 좁히면 타입 인자가 Unknown 이 된다."""
-    return isinstance(tool, Mapping) and "name" in tool
-
-
-class ToolAwareFakeModel(GenericFakeChatModel):
-    """bind_tools 를 받아들이기만 하는 가짜. 응답은 정해진 대로이고 불린 횟수와 받은 메시지를 센다.
-
-    횟수는 재생이 모델에 닿지 않는다는 것을 세는 데 쓴다. 응답 iterator 가 소진되는 것으로는
-    "모자라면 터진다"만 알 수 있지 "더 부르지 않았다"를 알 수 없다. 받은 메시지 열(`received`)은
-    요약 호출이 보낸 것을 보는 데 쓰고, `binds` 는 요약 호출이 도구를 붙이지 않는 것을 본다.
-    """
-
-    calls: int = 0
-    binds: int = 0
-    received: list[list[BaseMessage]] = []
-    bound: list[list[str]] = []
-
-    def bind_tools(
-        self,
-        tools: Sequence[object],
-        *,
-        tool_choice: str | None = None,
-        **kwargs: object,
-    ) -> Runnable[LanguageModelInput, AIMessage]:
-        """붙인 도구의 이름을 `bound` 에 쌓는다. 운영자의 deny 가 목록에서 도구를 빼는 것을 본다."""
-        self.binds += 1
-        self.bound.append([str(tool["name"]) for tool in tools if _is_named(tool)])
-        return self
-
-    def _generate(
-        self,
-        messages: list[BaseMessage],
-        stop: list[str] | None = None,
-        run_manager: CallbackManagerForLLMRun | None = None,
-        **kwargs: object,
-    ) -> ChatResult:
-        self.calls += 1
-        self.received.append(list(messages))
-        return super()._generate(messages, stop, run_manager, **kwargs)
-
-
 class OneShotAgent:
     async def run(self, request: str, ctx: AgentContext) -> AsyncIterator[Event]:
         yield RunFinished(run_id=ctx.run_id, ts=ctx.now(), output=await ctx.llm(request))
@@ -702,7 +657,7 @@ def clock() -> FakeClock:
 async def test_도구_없는_에이전트는_시작_모델호출_종료로_끝난다(
     trace: FakeTrace, clock: FakeClock
 ) -> None:
-    model = GenericFakeChatModel(messages=iter([_reply("4")]))
+    model = FakeChatModel(messages=iter([_reply("4")]))
 
     events = await _run(OneShotAgent(), model, trace, clock)
 
@@ -714,7 +669,7 @@ async def test_도구_없는_에이전트는_시작_모델호출_종료로_끝�
 async def test_모든_이벤트에_같은_실행_식별자가_붙고_시작_이벤트에_주체가_있다(
     trace: FakeTrace, clock: FakeClock
 ) -> None:
-    model = GenericFakeChatModel(messages=iter([_reply("4")]))
+    model = FakeChatModel(messages=iter([_reply("4")]))
 
     events = await _run(OneShotAgent(), model, trace, clock)
 
@@ -727,7 +682,7 @@ async def test_모든_이벤트에_같은_실행_식별자가_붙고_시작_이�
 async def test_모델_호출마다_이벤트_하나에_모델_이름과_토큰_수가_담긴다(
     trace: FakeTrace, clock: FakeClock
 ) -> None:
-    model = GenericFakeChatModel(messages=iter([_reply("4")]))
+    model = FakeChatModel(messages=iter([_reply("4")]))
 
     events = await _run(OneShotAgent(), model, trace, clock)
 
@@ -745,7 +700,7 @@ async def test_모델_호출마다_이벤트_하나에_모델_이름과_토큰_�
 async def test_컨텍스트_호출_안의_이벤트가_그_호출_뒤_에이전트_이벤트보다_앞선다(
     trace: FakeTrace, clock: FakeClock
 ) -> None:
-    model = GenericFakeChatModel(messages=iter([_reply("4")]))
+    model = FakeChatModel(messages=iter([_reply("4")]))
 
     events = await _run(ChattyAgent(), model, trace, clock)
 
@@ -761,7 +716,7 @@ async def test_컨텍스트_호출_안의_이벤트가_그_호출_뒤_에이전�
 async def test_실행_함수는_내는_모든_이벤트를_트레이스에_쓴다(
     trace: FakeTrace, clock: FakeClock
 ) -> None:
-    model = GenericFakeChatModel(messages=iter([_reply("4")]))
+    model = FakeChatModel(messages=iter([_reply("4")]))
 
     events = await _run(ChattyAgent(), model, trace, clock)
 
@@ -771,7 +726,7 @@ async def test_실행_함수는_내는_모든_이벤트를_트레이스에_쓴�
 async def test_루프가_상한을_넘으면_실패_이벤트로_끝난다(
     trace: FakeTrace, clock: FakeClock
 ) -> None:
-    model = ToolAwareFakeModel(messages=itertools.repeat(_tool_request()))
+    model = FakeChatModel(messages=itertools.repeat(_tool_request()))
     tools = FakeTools({"add": "4"})
 
     events = await _run(OneShotAgent(), model, trace, clock, tools=tools)
@@ -785,7 +740,7 @@ async def test_루프가_상한을_넘으면_실패_이벤트로_끝난다(
 async def test_모델_호출이_실패하면_실패_이벤트로_끝나고_트레이스가_남는다(
     trace: FakeTrace, clock: FakeClock
 ) -> None:
-    model = GenericFakeChatModel(messages=_failing_replies())
+    model = FakeChatModel(messages=_failing_replies())
 
     events = await _run(OneShotAgent(), model, trace, clock)
 
@@ -799,7 +754,7 @@ async def test_모델_호출이_실패하면_실패_이벤트로_끝나고_트�
 async def test_에이전트가_종료_이벤트_없이_끝나면_실패_이벤트로_끝난다(
     trace: FakeTrace, clock: FakeClock
 ) -> None:
-    model = GenericFakeChatModel(messages=iter([_reply("4")]))
+    model = FakeChatModel(messages=iter([_reply("4")]))
 
     events = await _run(SilentAgent(), model, trace, clock)
 
@@ -810,7 +765,7 @@ async def test_에이전트가_종료_이벤트_없이_끝나면_실패_이벤�
 async def test_없는_에이전트는_실행_식별자도_트레이스도_없이_실행_전에_끝난다(
     trace: FakeTrace, clock: FakeClock
 ) -> None:
-    model = GenericFakeChatModel(messages=iter([_reply("4")]))
+    model = FakeChatModel(messages=iter([_reply("4")]))
 
     with pytest.raises(PluginError, match="nope"):
         await _run(OneShotAgent(), model, trace, clock, name="nope")
@@ -822,7 +777,7 @@ async def test_없는_에이전트는_실행_식별자도_트레이스도_없이
 async def test_도구를_쓰는_에이전트는_모델호출과_도구호출이_순서대로_들어간다(
     trace: FakeTrace, clock: FakeClock
 ) -> None:
-    model = ToolAwareFakeModel(messages=iter([_tool_request(), _reply("4")]))
+    model = FakeChatModel(messages=iter([_tool_request(), _reply("4")]))
     tools = FakeTools({"add": "4"})
     plugins = FakePlugins({"calc": OneShotAgent()}, mcp=["srv"], servers=["srv"])
 
@@ -839,7 +794,7 @@ async def test_도구를_쓰는_에이전트는_모델호출과_도구호출이_
 
 
 async def test_매니페스트가_지정한_서버만_붙는다(trace: FakeTrace, clock: FakeClock) -> None:
-    model = GenericFakeChatModel(messages=iter([_reply("4")]))
+    model = FakeChatModel(messages=iter([_reply("4")]))
     tools = FakeTools()
     plugins = FakePlugins({"calc": OneShotAgent()}, mcp=["one"], servers=["one", "other"])
 
@@ -849,7 +804,7 @@ async def test_매니페스트가_지정한_서버만_붙는다(trace: FakeTrace
 
 
 async def test_지정이_비면_도구_없이_돈다(trace: FakeTrace, clock: FakeClock) -> None:
-    model = GenericFakeChatModel(messages=iter([_reply("4")]))
+    model = FakeChatModel(messages=iter([_reply("4")]))
     tools = FakeTools({"add": "4"})
     plugins = FakePlugins({"calc": OneShotAgent()}, mcp=[], servers=["one"])
 
@@ -862,7 +817,7 @@ async def test_지정이_비면_도구_없이_돈다(trace: FakeTrace, clock: Fa
 async def test_지정한_mcp_이름이_실재하지_않으면_실행_전에_끝난다(
     trace: FakeTrace, clock: FakeClock
 ) -> None:
-    model = GenericFakeChatModel(messages=iter([_reply("4")]))
+    model = FakeChatModel(messages=iter([_reply("4")]))
     plugins = FakePlugins({"calc": OneShotAgent()}, mcp=["ghost"], servers=[])
 
     with pytest.raises(PluginError, match="ghost"):
@@ -875,7 +830,7 @@ async def test_지정한_mcp_이름이_실재하지_않으면_실행_전에_끝�
 async def test_MCP_서버_기동_실패는_실패_이벤트로_끝나고_트레이스가_남는다(
     trace: FakeTrace, clock: FakeClock
 ) -> None:
-    model = GenericFakeChatModel(messages=iter([_reply("4")]))
+    model = FakeChatModel(messages=iter([_reply("4")]))
 
     events = await _run(OneShotAgent(), model, trace, clock, tools=BrokenTools())
 
@@ -893,7 +848,7 @@ async def test_꺼진_원격_서버로_돌린_실행은_서버_이름과_주소�
     `run_failed` 로 쓴다(기능 계획의 수락)."""
     url = f"http://127.0.0.1:{free_port()}/mcp"
     plugins = FakePlugins({"calc": OneShotAgent()}, mcp=["remote"], servers=["remote"], remote=url)
-    model = GenericFakeChatModel(messages=iter([_reply("4")]))
+    model = FakeChatModel(messages=iter([_reply("4")]))
 
     events = await _run(OneShotAgent(), model, trace, clock, tools=McpTools(), plugins=plugins)
 
@@ -933,7 +888,7 @@ async def test_비밀_인자와_헤더_값은_루트_로거를_DEBUG_로_켜도_
         )
         events = await _run(
             SecretToolAgent(secret),
-            GenericFakeChatModel(messages=iter([])),
+            FakeChatModel(messages=iter([])),
             trace,
             clock,
             tools=McpTools(),
@@ -955,7 +910,7 @@ async def test_같은_이름의_도구_실패는_두_서버_이름이_든_채_�
 ) -> None:
     """검사는 어댑터에 있고 core 는 연결에 들어가는 동안의 예외를 도구 연결의 실패로 받는다.
     어댑터가 던지는 문구를 가짜가 던져, 두 서버 이름이 트레이스까지 가는 것을 본다."""
-    model = GenericFakeChatModel(messages=iter([_reply("4")]))
+    model = FakeChatModel(messages=iter([_reply("4")]))
 
     events = await _run(OneShotAgent(), model, trace, clock, tools=DuplicateTools())
 
@@ -971,7 +926,7 @@ async def test_같은_이름의_도구_실패는_두_서버_이름이_든_채_�
 async def test_도구_에러는_실패로_기록되고_루프는_계속된다(
     trace: FakeTrace, clock: FakeClock
 ) -> None:
-    model = ToolAwareFakeModel(messages=iter([_tool_request(), _reply("포기")]))
+    model = FakeChatModel(messages=iter([_tool_request(), _reply("포기")]))
     tools = FakeTools({"add": ValueError("overflow")})
 
     events = await _run(OneShotAgent(), model, trace, clock, tools=tools)
@@ -990,7 +945,7 @@ async def test_도구_에러는_실패로_기록되고_루프는_계속된다(
 async def test_컨텍스트는_모델을_거치지_않고_도구를_직접_부른다(
     trace: FakeTrace, clock: FakeClock
 ) -> None:
-    model = GenericFakeChatModel(messages=iter([]))
+    model = FakeChatModel(messages=iter([]))
     tools = FakeTools({"add": "4"})
 
     events = await _run(DirectToolAgent(), model, trace, clock, tools=tools)
@@ -1004,7 +959,7 @@ async def test_컨텍스트는_모델을_거치지_않고_도구를_직접_부�
 async def test_직접_부른_도구가_실패하면_에이전트가_잡을_수_있는_ToolError다(
     trace: FakeTrace, clock: FakeClock
 ) -> None:
-    model = GenericFakeChatModel(messages=iter([]))
+    model = FakeChatModel(messages=iter([]))
     tools = FakeTools({"add": RuntimeError("boom")})
 
     events = await _run(DirectToolAgent(), model, trace, clock, tools=tools)
@@ -1017,7 +972,7 @@ async def test_직접_부른_도구가_실패하면_에이전트가_잡을_수_�
 
 
 async def test_도구_연결은_실행이_실패해도_닫힌다(trace: FakeTrace, clock: FakeClock) -> None:
-    model = GenericFakeChatModel(messages=_failing_replies())
+    model = FakeChatModel(messages=_failing_replies())
     tools = FakeTools()
 
     await _run(OneShotAgent(), model, trace, clock, tools=tools)
@@ -1054,7 +1009,7 @@ async def test_트레이스를_쓰지_못해_실행이_멈춰도_도구_연결�
         login=NoLoginCheck(),
         default_model=DEFAULT_MODEL,
         plugins=plugins,
-        models=FakeModels(ToolAwareFakeModel(messages=iter(()))),
+        models=FakeModels(FakeChatModel(messages=iter(()))),
         tools=tools,
         trace=FullDiskTrace(writable=1),
         clock=clock,
@@ -1070,7 +1025,7 @@ async def test_트레이스를_쓰지_못해_실행이_멈춰도_도구_연결�
 async def test_마스킹된_인자를_가진_도구를_승인_대상으로_적으면_실행_전에_끝난다(
     trace: FakeTrace, clock: FakeClock
 ) -> None:
-    model = GenericFakeChatModel(messages=iter([_reply("4")]))
+    model = FakeChatModel(messages=iter([_reply("4")]))
     plugins = FakePlugins(
         {"calc": OneShotAgent()},
         mcp=["mailer"],
@@ -1089,7 +1044,7 @@ async def test_마스킹된_인자를_가진_도구를_승인_대상으로_적�
 async def test_마스킹이_걸리지_않은_도구는_승인_대상으로_적어도_실행된다(
     trace: FakeTrace, clock: FakeClock
 ) -> None:
-    model = ToolAwareFakeModel(messages=iter([_reply("4")]))
+    model = FakeChatModel(messages=iter([_reply("4")]))
     tools = FakeTools(
         {"read_inbox": "empty", "send_email": "sent"}, params={"send_email": ["api_key"]}
     )
@@ -1109,7 +1064,7 @@ async def test_마스킹이_걸리지_않은_도구는_승인_대상으로_적�
 async def test_모델_호출_이벤트가_모델이_낸_텍스트와_도구_호출을_담는다(
     trace: FakeTrace, clock: FakeClock
 ) -> None:
-    model = ToolAwareFakeModel(messages=iter([_tool_request(), _reply("4")]))
+    model = FakeChatModel(messages=iter([_tool_request(), _reply("4")]))
     tools = FakeTools({"add": "4"})
 
     events = await _run(OneShotAgent(), model, trace, clock, tools=tools)
@@ -1124,7 +1079,7 @@ async def test_모델_호출_이벤트가_모델이_낸_텍스트와_도구_호�
 async def test_도구_호출_이벤트가_인자와_결과_내용을_담는다(
     trace: FakeTrace, clock: FakeClock
 ) -> None:
-    model = ToolAwareFakeModel(messages=iter([_tool_request(), _reply("4")]))
+    model = FakeChatModel(messages=iter([_tool_request(), _reply("4")]))
     tools = FakeTools({"add": "4"})
 
     events = await _run(OneShotAgent(), model, trace, clock, tools=tools)
@@ -1143,7 +1098,7 @@ async def test_도구_호출_이벤트가_인자와_결과_내용을_담는다(
 async def test_직접_부른_도구도_인자와_결과_내용을_담는다(
     trace: FakeTrace, clock: FakeClock
 ) -> None:
-    model = GenericFakeChatModel(messages=iter([]))
+    model = FakeChatModel(messages=iter([]))
     tools = FakeTools({"add": "4"})
 
     events = await _run(DirectToolAgent(), model, trace, clock, tools=tools)
@@ -1162,7 +1117,7 @@ async def test_직접_부른_도구도_인자와_결과_내용을_담는다(
 async def test_실패한_도구_호출은_결과_내용에_에러를_담는다(
     trace: FakeTrace, clock: FakeClock
 ) -> None:
-    model = GenericFakeChatModel(messages=iter([]))
+    model = FakeChatModel(messages=iter([]))
     tools = FakeTools({"add": RuntimeError("boom")})
 
     events = await _run(DirectToolAgent(), model, trace, clock, tools=tools)
@@ -1175,7 +1130,7 @@ async def test_실패한_도구_호출은_결과_내용에_에러를_담는다(
 async def test_비밀로_선언된_인자는_마스킹돼_이벤트에_담긴다(
     trace: FakeTrace, clock: FakeClock
 ) -> None:
-    model = ToolAwareFakeModel(messages=iter([_tool_request(), _reply("4")]))
+    model = FakeChatModel(messages=iter([_tool_request(), _reply("4")]))
     tools = FakeTools({"add": "4"}, params={"add": ["a", "b"]})
     plugins = FakePlugins(
         {"calc": OneShotAgent()}, mcp=["srv"], servers=["srv"], secret_args={"add": ["a"]}
@@ -1193,7 +1148,7 @@ async def test_마스킹은_이벤트에만_걸리고_도구는_진짜_값을_�
     trace: FakeTrace, clock: FakeClock
 ) -> None:
     """마스킹된 값이 실제로 보내지면 승인받은 호출이 망가진다(ADR 0009 금지 규칙의 근거)."""
-    model = ToolAwareFakeModel(messages=iter([_tool_request(), _reply("4")]))
+    model = FakeChatModel(messages=iter([_tool_request(), _reply("4")]))
     tools = FakeTools({"add": "4"}, params={"add": ["a", "b"]})
     plugins = FakePlugins(
         {"calc": OneShotAgent()}, mcp=["srv"], servers=["srv"], secret_args={"add": ["a"]}
@@ -1206,7 +1161,7 @@ async def test_마스킹은_이벤트에만_걸리고_도구는_진짜_값을_�
 
 async def test_직접_부른_도구의_비밀_인자도_마스킹된다(trace: FakeTrace, clock: FakeClock) -> None:
     """게이트와 같은 이유다. 정책은 도구에 붙는 것이지 경로에 붙는 것이 아니다."""
-    model = GenericFakeChatModel(messages=iter([]))
+    model = FakeChatModel(messages=iter([]))
     tools = FakeTools({"add": "4"}, params={"add": ["a", "b"]})
     plugins = FakePlugins(
         {"calc": DirectToolAgent()}, mcp=["srv"], servers=["srv"], secret_args={"add": ["b"]}
@@ -1222,7 +1177,7 @@ async def test_직접_부른_도구의_비밀_인자도_마스킹된다(trace: F
 async def test_비밀을_선언하지_않은_도구의_인자는_그대로_담긴다(
     trace: FakeTrace, clock: FakeClock
 ) -> None:
-    model = ToolAwareFakeModel(messages=iter([_tool_request(), _reply("4")]))
+    model = FakeChatModel(messages=iter([_tool_request(), _reply("4")]))
     tools = FakeTools({"add": "4", "other": "x"}, params={"other": ["a"]})
     plugins = FakePlugins(
         {"calc": OneShotAgent()}, mcp=["srv"], servers=["srv"], secret_args={"other": ["a"]}
@@ -1237,7 +1192,7 @@ async def test_비밀을_선언하지_않은_도구의_인자는_그대로_담�
 async def test_승인_대상_도구를_모델이_부르려_하면_일시정지로_끝나고_그_도구는_실행되지_않는다(
     trace: FakeTrace, clock: FakeClock
 ) -> None:
-    model = ToolAwareFakeModel(messages=iter([_tool_request("send"), _reply("unreachable")]))
+    model = FakeChatModel(messages=iter([_tool_request("send"), _reply("unreachable")]))
     tools = FakeTools({"send": "sent"})
     plugins = FakePlugins(
         {"calc": OneShotAgent()}, mcp=["srv"], servers=["srv"], requires_approval=["send"]
@@ -1263,7 +1218,7 @@ async def test_컨텍스트로_직접_부른_승인_대상_도구도_멈춘다(
     trace: FakeTrace, clock: FakeClock
 ) -> None:
     """게이트는 도구에 붙는 것이지 경로에 붙는 것이 아니다."""
-    model = GenericFakeChatModel(messages=iter([]))
+    model = FakeChatModel(messages=iter([]))
     tools = FakeTools({"add": "4"})
     plugins = FakePlugins(
         {"calc": DirectToolAgent()}, mcp=["srv"], servers=["srv"], requires_approval=["add"]
@@ -1280,7 +1235,7 @@ async def test_컨텍스트로_직접_부른_승인_대상_도구도_멈춘다(
 async def test_한_턴에_승인_대상이_둘이면_첫_것에서_멈추고_앞선_안전한_호출은_실행된다(
     trace: FakeTrace, clock: FakeClock
 ) -> None:
-    model = ToolAwareFakeModel(messages=iter([_tool_request("add", "send", "delete")]))
+    model = FakeChatModel(messages=iter([_tool_request("add", "send", "delete")]))
     tools = FakeTools({"add": "4", "send": "sent", "delete": "gone"})
     plugins = FakePlugins(
         {"calc": OneShotAgent()},
@@ -1315,7 +1270,7 @@ class SwallowingAgent:
 async def test_에이전트가_일시정지_신호를_삼켜도_그_뒤의_호출은_거부되고_실행은_멈춘_채_끝난다(
     trace: FakeTrace, clock: FakeClock
 ) -> None:
-    model = GenericFakeChatModel(messages=iter([]))
+    model = FakeChatModel(messages=iter([]))
     tools = FakeTools({"add": "4", "send": "sent"})
     plugins = FakePlugins(
         {"calc": SwallowingAgent()}, mcp=["srv"], servers=["srv"], requires_approval=["send"]
@@ -1331,7 +1286,7 @@ async def test_에이전트가_일시정지_신호를_삼켜도_그_뒤의_호�
 async def test_승인_대상이_실재하지_않는_도구를_가리키면_도구_연결_직후_실패하고_트레이스가_남는다(
     trace: FakeTrace, clock: FakeClock
 ) -> None:
-    model = GenericFakeChatModel(messages=iter([]))
+    model = FakeChatModel(messages=iter([]))
     tools = FakeTools({"add": "4"})
     plugins = FakePlugins(
         {"calc": OneShotAgent()}, mcp=["srv"], servers=["srv"], requires_approval=["sned"]
@@ -1350,7 +1305,7 @@ async def test_승인_대상이_실재하지_않는_도구를_가리키면_도�
 async def test_비밀_선언이_실재하지_않는_도구를_가리키면_같은_자리에서_실패한다(
     trace: FakeTrace, clock: FakeClock
 ) -> None:
-    model = GenericFakeChatModel(messages=iter([]))
+    model = FakeChatModel(messages=iter([]))
     tools = FakeTools({"add": "4"}, params={"add": ["a", "b"]})
     plugins = FakePlugins(
         {"calc": OneShotAgent()}, mcp=["srv"], servers=["srv"], secret_args={"sned": ["key"]}
@@ -1368,7 +1323,7 @@ async def test_비밀_선언이_도구에_없는_인자를_가리키면_같은_�
     trace: FakeTrace, clock: FakeClock
 ) -> None:
     """중첩 프로퍼티나 오타가 마스킹을 조용히 끄지 않는다."""
-    model = GenericFakeChatModel(messages=iter([]))
+    model = FakeChatModel(messages=iter([]))
     tools = FakeTools({"add": "4"}, params={"add": ["a", "b"]})
     plugins = FakePlugins(
         {"calc": OneShotAgent()},
@@ -1400,7 +1355,7 @@ class WrappingAgent:
 async def test_에이전트가_일시정지_신호를_다른_예외로_감싸_올려도_실패가_덧붙지_않는다(
     trace: FakeTrace, clock: FakeClock
 ) -> None:
-    model = GenericFakeChatModel(messages=iter([]))
+    model = FakeChatModel(messages=iter([]))
     tools = FakeTools({"send": "sent"})
     plugins = FakePlugins(
         {"calc": WrappingAgent()}, mcp=["srv"], servers=["srv"], requires_approval=["send"]
@@ -1430,7 +1385,7 @@ class FlakyCloseTools(FakeTools):
 async def test_멈춘_뒤_도구_연결_정리가_실패해도_실패_이벤트가_덧붙지_않는다(
     trace: FakeTrace, clock: FakeClock
 ) -> None:
-    model = GenericFakeChatModel(messages=iter([]))
+    model = FakeChatModel(messages=iter([]))
     tools = FlakyCloseTools({"add": "4"})
     plugins = FakePlugins(
         {"calc": DirectToolAgent()}, mcp=["srv"], servers=["srv"], requires_approval=["add"]
@@ -1453,7 +1408,7 @@ class ForgingAgent:
 async def test_에이전트가_지어낸_일시정지_이벤트는_실행을_멈춘_것으로_치지_않는다(
     trace: FakeTrace, clock: FakeClock
 ) -> None:
-    model = GenericFakeChatModel(messages=iter([]))
+    model = FakeChatModel(messages=iter([]))
     tools = FakeTools({"send": "sent"})
     plugins = FakePlugins(
         {"calc": ForgingAgent()}, mcp=["srv"], servers=["srv"], requires_approval=["send"]
@@ -1561,7 +1516,7 @@ def _assert_forged_failure(failed: RunFailed, field: ForgedField) -> None:
 async def test_에이전트가_런타임_전용_칸을_채운_이벤트를_내면_쓰지_않고_agent_code_로_끝난다(
     field: ForgedField, trace: FakeTrace, clock: FakeClock
 ) -> None:
-    model = GenericFakeChatModel(messages=iter([]))
+    model = FakeChatModel(messages=iter([]))
     agent = RuleForgingAgent(field)
 
     events = await _run(agent, model, trace, clock)
@@ -1582,7 +1537,7 @@ async def test_재생_구간에서도_런타임_전용_칸을_채운_이벤트�
     agent = RuleForgingAgent(field)
     _write_paused(trace)
     before = len(trace.events)
-    model = GenericFakeChatModel(messages=iter([]))
+    model = FakeChatModel(messages=iter([]))
 
     events = await _resume(
         _RUN_1, model, trace, clock, plugins=_gated_plugins(agent), tools=FakeTools({"send": "ok"})
@@ -1602,7 +1557,7 @@ async def test_규칙_칸이_빈_tool_called_는_막히지_않고_통과한다(
     trace: FakeTrace, clock: FakeClock
 ) -> None:
     """양성 대조. 칸을 채우지 않은 에이전트의 tool_called 는 막히지 않는다."""
-    model = GenericFakeChatModel(messages=iter([AIMessage(content="답")]))
+    model = FakeChatModel(messages=iter([AIMessage(content="답")]))
 
     events = await _run(ChattyAgent(), model, trace, clock)
 
@@ -1625,9 +1580,9 @@ async def test_규칙_칸이_빈_tool_called_는_막히지_않고_통과한다(
 async def test_run_은_요청한_계정을_시작_이벤트에_적고_주지_않으면_없음이다(
     trace: FakeTrace, clock: FakeClock
 ) -> None:
-    model = GenericFakeChatModel(messages=iter([AIMessage(content="답")]))
+    model = FakeChatModel(messages=iter([AIMessage(content="답")]))
     given = await _run(ChattyAgent(), model, trace, clock, requesting_account="kim.ops")
-    model = GenericFakeChatModel(messages=iter([AIMessage(content="답")]))
+    model = FakeChatModel(messages=iter([AIMessage(content="답")]))
     omitted = await _run(ChattyAgent(), model, FakeTrace(), clock)
 
     assert isinstance(given[0], RunStarted)
@@ -1794,7 +1749,7 @@ def _two_tools(params: Mapping[str, Sequence[str]] | None = None) -> FakeTools:
 async def test_승인하고_재개하면_멈췄던_도구가_실제로_실행되고_끝까지_간다(
     trace: FakeTrace, clock: FakeClock
 ) -> None:
-    model = ToolAwareFakeModel(messages=iter([_tool_request("send"), _reply("보냈다")]))
+    model = FakeChatModel(messages=iter([_tool_request("send"), _reply("보냈다")]))
     tools = FakeTools({"send": "sent"})
     plugins = _gated_plugins(OneShotAgent())
 
@@ -1818,7 +1773,7 @@ async def test_재생_구간의_모델_호출과_도구_호출은_포트에_도�
     trace: FakeTrace, clock: FakeClock
 ) -> None:
     """승인 한 번에 토큰 값을 두 번 내지 않고, 이미 한 도구를 다시 부르지 않는다."""
-    model = ToolAwareFakeModel(messages=iter([_tool_request("add", "send"), _reply("끝")]))
+    model = FakeChatModel(messages=iter([_tool_request("add", "send"), _reply("끝")]))
     tools = _two_tools()
     plugins = _gated_plugins(OneShotAgent())
 
@@ -1832,7 +1787,7 @@ async def test_재생된_사실은_트레이스에_다시_쓰이지_않는다(
     trace: FakeTrace, clock: FakeClock
 ) -> None:
     """에이전트가 낸 것도 마찬가지다. 기록을 셀 때 중복을 걸러내지 않아도 된다."""
-    model = ToolAwareFakeModel(messages=iter([_tool_request("send"), _reply("보냈다")]))
+    model = FakeChatModel(messages=iter([_tool_request("send"), _reply("보냈다")]))
     tools = FakeTools({"send": "sent"})
     plugins = _gated_plugins(ChattyAgent())
 
@@ -1857,7 +1812,7 @@ async def test_재생된_사실은_트레이스에_다시_쓰이지_않는다(
 
 async def test_시작_이벤트는_재개할_때_다시_나지_않는다(trace: FakeTrace, clock: FakeClock) -> None:
     """실행 하나에 한 번이고 트레이스는 한 파일에 이어진다."""
-    model = ToolAwareFakeModel(messages=iter([_tool_request("send"), _reply("보냈다")]))
+    model = FakeChatModel(messages=iter([_tool_request("send"), _reply("보냈다")]))
     tools = FakeTools({"send": "sent"})
     plugins = _gated_plugins(OneShotAgent())
 
@@ -1874,7 +1829,7 @@ async def test_승인이_승인자와_함께_트레이스에_먼저_기록된_�
     trace: FakeTrace, clock: FakeClock
 ) -> None:
     """승인자는 그 실행의 주체다. 다른 주체의 결정은 아래 "결정의 주체" 절이다(ADR 0023)."""
-    model = ToolAwareFakeModel(messages=iter([_tool_request("send"), _reply("보냈다")]))
+    model = FakeChatModel(messages=iter([_tool_request("send"), _reply("보냈다")]))
     tools = FakeTools({"send": "sent"})
     plugins = _gated_plugins(OneShotAgent())
 
@@ -1891,7 +1846,7 @@ async def test_승인이_승인자와_함께_트레이스에_먼저_기록된_�
 async def test_요청한_주체와_승인자가_같아도_재개된다(trace: FakeTrace, clock: FakeClock) -> None:
     """자기 승인 금지는 범위 밖이다. 결정은 그 실행의 주체만 내리므로 언제나 자기 승인이다(ADR
     0009 의 2026-10-03 이력, ADR 0023)."""
-    model = ToolAwareFakeModel(messages=iter([_tool_request("send"), _reply("보냈다")]))
+    model = FakeChatModel(messages=iter([_tool_request("send"), _reply("보냈다")]))
     tools = FakeTools({"send": "sent"})
     plugins = _gated_plugins(OneShotAgent())
 
@@ -1909,7 +1864,7 @@ async def test_컨텍스트로_직접_부른_도구도_승인하면_재개된다
     trace: FakeTrace, clock: FakeClock
 ) -> None:
     """재생할 기록이 하나도 없어도 재개 이벤트는 난다. 재생 구간과 실제 구간의 경계이기 때문이다."""
-    model = GenericFakeChatModel(messages=iter([]))
+    model = FakeChatModel(messages=iter([]))
     tools = FakeTools({"add": "4"})
     plugins = _gated_plugins(DirectToolAgent(), requires_approval=["add"])
 
@@ -1930,7 +1885,7 @@ async def test_한_턴에_승인_대상이_둘이면_재개한_뒤_둘째에서_
     trace: FakeTrace, clock: FakeClock
 ) -> None:
     """승인과 실행의 1:1 대응이 여기서 닫힌다. 승인 하나는 도구 하나만 통과시킨다."""
-    model = ToolAwareFakeModel(messages=iter([_tool_request("send", "delete"), _reply("끝")]))
+    model = FakeChatModel(messages=iter([_tool_request("send", "delete"), _reply("끝")]))
     tools = FakeTools({"send": "sent", "delete": "gone"})
     plugins = _gated_plugins(OneShotAgent(), requires_approval=["send", "delete"])
 
@@ -1952,7 +1907,7 @@ async def test_루프_상한은_재생된_턴을_포함해_세고_멈추고_재�
     trace: FakeTrace, clock: FakeClock
 ) -> None:
     """상한이 재개로 리셋되면 멈추고-재개를 반복해 비용이 무한정 는다."""
-    model = ToolAwareFakeModel(messages=itertools.repeat(_tool_request("send")))
+    model = FakeChatModel(messages=itertools.repeat(_tool_request("send")))
     tools = FakeTools({"send": "sent"})
     plugins = _gated_plugins(OneShotAgent())
 
@@ -1972,7 +1927,7 @@ async def test_에이전트가_바뀌어_도구_인자가_달라지면_대조가
     trace: FakeTrace, clock: FakeClock
 ) -> None:
     """옛 실행의 기록을 새 코드에 먹이는 것은 성공이 아니다. 시끄럽게 죽는 쪽이다."""
-    model = GenericFakeChatModel(messages=iter([]))
+    model = FakeChatModel(messages=iter([]))
     tools = _two_tools()
 
     await _run(
@@ -2003,7 +1958,7 @@ async def test_대조_불일치로_실패한_실행은_다시_재개할_수_없�
     trace: FakeTrace, clock: FakeClock
 ) -> None:
     """사용자는 에이전트가 바뀌었음을 알고 새로 실행하면 된다."""
-    model = GenericFakeChatModel(messages=iter([]))
+    model = FakeChatModel(messages=iter([]))
     tools = _two_tools()
 
     await _run(
@@ -2037,7 +1992,7 @@ async def test_대조_불일치로_실패한_실행은_다시_재개할_수_없�
 async def test_에이전트가_바뀌어_프롬프트가_달라지면_대조가_어긋나_실패한다(
     trace: FakeTrace, clock: FakeClock
 ) -> None:
-    model = ToolAwareFakeModel(messages=iter([_tool_request("send"), _reply("보냈다")]))
+    model = FakeChatModel(messages=iter([_tool_request("send"), _reply("보냈다")]))
     tools = FakeTools({"send": "sent"})
 
     await _run(
@@ -2068,7 +2023,7 @@ async def test_재생_구간의_시각은_실행의_시작_시각이고_재개_�
 ) -> None:
     """시계 읽기를 따로 기록하지 않고도 결정적이다. 프롬프트에 날짜를 넣어도 재개된다."""
     clock = AdvancingClock()
-    model = ToolAwareFakeModel(messages=iter([_tool_request("send"), _reply("보냈다")]))
+    model = FakeChatModel(messages=iter([_tool_request("send"), _reply("보냈다")]))
     tools = FakeTools({"send": "sent"})
     plugins = _gated_plugins(DatedAgent())
 
@@ -2085,7 +2040,7 @@ async def test_재생_구간의_시각은_실행의_시작_시각이고_재개_�
 
 async def test_마스킹된_인자는_대조에서_빠진다(trace: FakeTrace, clock: FakeClock) -> None:
     """복원할 수 없는 값을 대조하면 마스킹을 쓴 실행이 전부 재개 불가가 된다."""
-    model = GenericFakeChatModel(messages=iter([]))
+    model = FakeChatModel(messages=iter([]))
     tools = _two_tools(params={"add": ["a", "b"], "send": ["to"]})
     secrets = {"add": ["a"]}
 
@@ -2118,7 +2073,7 @@ async def test_승인_대상이_재개_시점에_실재하지_않으면_연결_�
     trace: FakeTrace, clock: FakeClock
 ) -> None:
     """승인을 기다리는 사이 매니페스트가 바뀌었으면 여기서 먼저 걸린다."""
-    model = ToolAwareFakeModel(messages=iter([_tool_request("send"), _reply("보냈다")]))
+    model = FakeChatModel(messages=iter([_tool_request("send"), _reply("보냈다")]))
     tools = FakeTools({"send": "sent"})
 
     await _run(
@@ -2141,7 +2096,7 @@ async def test_승인_대상이_재개_시점에_실재하지_않으면_연결_�
 
 async def test_일시정지가_아닌_실행은_재개할_수_없다(trace: FakeTrace, clock: FakeClock) -> None:
     """아무 일도 안 일어난 것과 구분되는 분명한 오류를 받는다."""
-    model = GenericFakeChatModel(messages=iter([_reply("4")]))
+    model = FakeChatModel(messages=iter([_reply("4")]))
 
     await _run(OneShotAgent(), model, trace, clock)
 
@@ -2150,7 +2105,7 @@ async def test_일시정지가_아닌_실행은_재개할_수_없다(trace: Fake
 
 
 async def test_없는_실행_식별자는_재개할_수_없다(trace: FakeTrace, clock: FakeClock) -> None:
-    model = GenericFakeChatModel(messages=iter([]))
+    model = FakeChatModel(messages=iter([]))
 
     with pytest.raises(PluginError, match="없다"):
         await _resume(RunId("없다"), model, trace, clock)
@@ -2161,7 +2116,7 @@ async def test_없는_실행_식별자는_재개할_수_없다(trace: FakeTrace,
 async def test_형식_1_트레이스는_재개할_수_없다(clock: FakeClock) -> None:
     """형식 1 은 재개의 입력이 되는 필드가 비어 있다. 읽기는 되고 재개만 안 된다."""
     trace = FakeTrace(schema_version="1")
-    model = ToolAwareFakeModel(messages=iter([_tool_request("send")]))
+    model = FakeChatModel(messages=iter([_tool_request("send")]))
     tools = FakeTools({"send": "sent"})
     plugins = _gated_plugins(OneShotAgent())
 
@@ -2174,7 +2129,7 @@ async def test_형식_1_트레이스는_재개할_수_없다(clock: FakeClock) -
 async def test_다른_실행의_이벤트가_섞인_트레이스는_재개할_수_없다(clock: FakeClock) -> None:
     """트레이스를 재개의 입력으로 신뢰하는 자리라 손상을 여기서 거른다."""
     trace = CorruptTrace()
-    model = ToolAwareFakeModel(messages=iter([_tool_request("send")]))
+    model = FakeChatModel(messages=iter([_tool_request("send")]))
     tools = FakeTools({"send": "sent"})
     plugins = _gated_plugins(OneShotAgent())
 
@@ -2209,7 +2164,7 @@ async def test_저장소가_결정을_이어_쓰지_못하면_재개는_PluginEr
     """재개의 첫 쓰기를 쓰다 죽은 뒤 다시 재개하는 길이다. 결정이 기록되지 않았으므로 도구도 부르지
     않는다. 목록은 그 실행을 일시정지로 보여 주는데 재개는 거부된다 — 이력이 받아들인 어긋남이다."""
     trace = RefusingTrace()
-    model = ToolAwareFakeModel(messages=iter([_tool_request("send"), _reply("보냈다")]))
+    model = FakeChatModel(messages=iter([_tool_request("send"), _reply("보냈다")]))
     tools = FakeTools({"send": "sent"})
     plugins = _gated_plugins(OneShotAgent())
     await _run(OneShotAgent(), model, trace, clock, tools=tools, plugins=plugins)
@@ -2230,7 +2185,7 @@ async def test_쓰기가_도중에_실패한_뒤_run_failed를_쓰지_못하면_
     거부한다. 삼키지 않고 호출자에게 올려 채널이 진단을 적게 한다. 그 실행은 목록에서 결말
     없음이다."""
     trace = RefusingTrace(fail="llm_called", refuse=("run_failed",))
-    model = GenericFakeChatModel(messages=iter([_reply("4")]))
+    model = FakeChatModel(messages=iter([_reply("4")]))
 
     with pytest.raises(PluginError):
         await _run(OneShotAgent(), model, trace, clock)
@@ -2282,7 +2237,7 @@ class LockedTrace(FakeTrace):
 async def test_모르는_종류의_이벤트가_섞인_트레이스는_재개할_수_없다(clock: FakeClock) -> None:
     """읽기는 원문을 보존하지만 재생은 그 자리를 무엇으로 셀지 알 수 없다."""
     trace = UnknownEventTrace()
-    model = ToolAwareFakeModel(messages=iter([_tool_request("send")]))
+    model = FakeChatModel(messages=iter([_tool_request("send")]))
     tools = FakeTools({"send": "sent"})
     plugins = _gated_plugins(OneShotAgent())
 
@@ -2296,7 +2251,7 @@ async def test_모르는_종류의_이벤트가_섞인_트레이스는_재개할
 
 async def test_비어_있는_트레이스는_재개할_수_없다(clock: FakeClock) -> None:
     trace = EmptyTrace()
-    model = ToolAwareFakeModel(messages=iter([_tool_request("send")]))
+    model = FakeChatModel(messages=iter([_tool_request("send")]))
     tools = FakeTools({"send": "sent"})
     plugins = _gated_plugins(OneShotAgent())
 
@@ -2343,7 +2298,7 @@ def test_하위_타입은_서로_겹치지_않는_PluginError_의_하위_타입�
 
 
 async def test_없는_에이전트를_부르면_부재다(trace: FakeTrace, clock: FakeClock) -> None:
-    model = GenericFakeChatModel(messages=iter([]))
+    model = FakeChatModel(messages=iter([]))
 
     with pytest.raises(Absent, match="nope"):
         await _run(OneShotAgent(), model, trace, clock, name="nope")
@@ -2356,7 +2311,7 @@ async def test_재개할_때_트레이스가_가리키는_에이전트가_없으
     것은 실행이고 그 실행은 있다. 없는 에이전트의 이름을 댄 것은 요청이 아니라 서버가 가진 기록이라
     기록과 구성이 어긋난 것, 곧 깨진 것이다(ADR 0014 의 2026-09-24·2026-09-26 이력). 결정도
     쓰이지 않는다."""
-    model = ToolAwareFakeModel(messages=iter([_tool_request("send")]))
+    model = FakeChatModel(messages=iter([_tool_request("send")]))
     tools = FakeTools({"send": "sent"})
     await _run(
         OneShotAgent(), model, trace, clock, tools=tools, plugins=_gated_plugins(OneShotAgent())
@@ -2370,7 +2325,7 @@ async def test_재개할_때_트레이스가_가리키는_에이전트가_없으
 
 
 async def test_없는_실행을_재개하면_부재다(trace: FakeTrace, clock: FakeClock) -> None:
-    model = GenericFakeChatModel(messages=iter([]))
+    model = FakeChatModel(messages=iter([]))
 
     with pytest.raises(Absent, match="run-9"):
         await _resume(RunId("run-9"), model, trace, clock)
@@ -2403,7 +2358,7 @@ async def test_일시정지가_아닌_실행을_재개하면_재개_불가다(
         )
     )
     trace.write(last)
-    model = GenericFakeChatModel(messages=iter([]))
+    model = FakeChatModel(messages=iter([]))
 
     with pytest.raises(NotResumable, match="run-1"):
         await _resume(_RUN_1, model, trace, clock)
@@ -2412,7 +2367,7 @@ async def test_일시정지가_아닌_실행을_재개하면_재개_불가다(
 async def test_형식_1_트레이스를_재개하면_재개_불가다(clock: FakeClock) -> None:
     """읽을 수는 있어도 재개할 수 없는 실행이다. 그 판정(`RESUMABLE`)은 core 밖으로 새지 않는다."""
     trace = FakeTrace(schema_version="1")
-    model = ToolAwareFakeModel(messages=iter([_tool_request("send")]))
+    model = FakeChatModel(messages=iter([_tool_request("send")]))
     tools = FakeTools({"send": "sent"})
     plugins = _gated_plugins(OneShotAgent())
     await _run(OneShotAgent(), model, trace, clock, tools=tools, plugins=plugins)
@@ -2444,13 +2399,13 @@ class UnimportablePlugins(FakePlugins):
 
 async def _run_with(plugins: PluginSource, clock: FakeClock) -> None:
     await _run(
-        OneShotAgent(), GenericFakeChatModel(messages=iter([])), FakeTrace(), clock, plugins=plugins
+        OneShotAgent(), FakeChatModel(messages=iter([])), FakeTrace(), clock, plugins=plugins
     )
 
 
 async def _resume_paused(trace: FakeTrace, clock: FakeClock) -> None:
     """승인 대상에서 멈춘 실행을 만들고 같은 트레이스로 재개한다."""
-    model = ToolAwareFakeModel(messages=iter([_tool_request("send")]))
+    model = FakeChatModel(messages=iter([_tool_request("send")]))
     tools = FakeTools({"send": "sent"})
     plugins = _gated_plugins(OneShotAgent())
     await _run(OneShotAgent(), model, trace, clock, tools=tools, plugins=plugins)
@@ -2521,7 +2476,7 @@ async def test_마스킹된_인자가_재생_경계를_넘어_실제_도구로_�
     재생된 모델 응답에 담긴 그 도구의 인자는 마스킹된 채이고, 승인 대상에서 재생이 끝나므로
     뒤의 호출은 실제로 실행된다. 승인받은 호출이 *** 를 보내는 것보다 실패가 낫다(ADR 0009 이력).
     """
-    model = ToolAwareFakeModel(messages=iter([_tool_request("send", "add"), _reply("끝")]))
+    model = FakeChatModel(messages=iter([_tool_request("send", "add"), _reply("끝")]))
     tools = _two_tools(params={"add": ["a", "b"], "send": ["a", "b"]})
     plugins = _gated_plugins(OneShotAgent(), secret_args={"add": ["a"]})
 
@@ -2544,7 +2499,7 @@ async def test_재생_구간의_모델_호출은_모델_포트를_부르지_않�
     trace: FakeTrace, clock: FakeClock
 ) -> None:
     """승인 한 번에 토큰 값을 두 번 내지 않는다. 가짜 모델이 불린 횟수로 본다."""
-    model = ToolAwareFakeModel(messages=iter([_tool_request("send"), _reply("보냈다")]))
+    model = FakeChatModel(messages=iter([_tool_request("send"), _reply("보냈다")]))
     tools = FakeTools({"send": "sent"})
     plugins = _gated_plugins(OneShotAgent())
 
@@ -2605,7 +2560,7 @@ async def test_꺼진_것을_부른_실행은_실행_전에_Disabled_이고_메�
     plugins = FakePlugins(
         {"calc": OneShotAgent()}, mcp=["srv"], servers=["srv"], disabled=[disabled]
     )
-    model = GenericFakeChatModel(messages=iter([]))
+    model = FakeChatModel(messages=iter([]))
 
     with pytest.raises(Disabled, match=named):
         await _run(OneShotAgent(), model, trace, clock, tools=tools, plugins=plugins)
@@ -2653,7 +2608,7 @@ async def test_없는_에이전트는_꺼진_집합에_들었거나_운영자_�
     """부재 판정이 먼저다(ADR 0017). 없는 것을 꺼졌다거나 서버가 깨졌다고 말하면 이름이 맞다고
     믿게 된다(스토리 49)."""
     plugins = FakePlugins({"calc": OneShotAgent()}, disabled=disabled, corrupt=corrupt)
-    model = GenericFakeChatModel(messages=iter([]))
+    model = FakeChatModel(messages=iter([]))
 
     with pytest.raises(Absent, match="nope"):
         await _run(OneShotAgent(), model, trace, clock, plugins=plugins, name="nope")
@@ -2721,7 +2676,7 @@ async def test_꺼진_집합은_새_실행과_재개가_각각_한_번_읽는다
 ) -> None:
     """에이전트와 mcp 들을 같은 순간의 상태로 판정한다(스토리 63). mcp 가 둘이어도 새 실행 한 번,
     재개 한 번이다."""
-    model = ToolAwareFakeModel(messages=iter([_tool_request("send"), _reply("보냈다")]))
+    model = FakeChatModel(messages=iter([_tool_request("send"), _reply("보냈다")]))
     tools = FakeTools({"send": "sent"})
     plugins = FakePlugins(
         {"calc": OneShotAgent()},
@@ -2758,7 +2713,7 @@ async def test_막힌_재개는_트레이스에_아무것도_쓰지_않고_도�
     실행은 더는 일시정지가 아니라서 다시 켠 뒤에도 승인할 수 없다. 멈춘 실행이 기다리는 것이 바로
     그 에이전트의 도구 호출이라 MCP 서버도 뜨지 않고 진입점도 다시 로드하지 않는다(스토리 37·38).
     운영자 파일의 손상은 하위 타입이 아닌 PluginError 그대로다."""
-    model = ToolAwareFakeModel(messages=iter([_tool_request("send")]))
+    model = FakeChatModel(messages=iter([_tool_request("send")]))
     plugins = _gated_plugins(OneShotAgent())
     await _run(OneShotAgent(), model, trace, clock, tools=_two_tools(), plugins=plugins)
     before, loads = list(trace.events), plugins.loads
@@ -2781,7 +2736,7 @@ async def test_다시_켜면_같은_포트에서_같은_실행의_재개가_결�
 ) -> None:
     """끈 것이 실행을 버린 것이 아니다(스토리 32). 캐시가 없어서 같은 포트에서 켠 다음 준비부터
     효력이 난다."""
-    model = ToolAwareFakeModel(messages=iter([_tool_request("send"), _reply("보냈다")]))
+    model = FakeChatModel(messages=iter([_tool_request("send"), _reply("보냈다")]))
     tools = FakeTools({"send": "sent"})
     plugins = _gated_plugins(OneShotAgent())
     await _run(OneShotAgent(), model, trace, clock, tools=tools, plugins=plugins)
@@ -2807,7 +2762,7 @@ async def test_일시정지가_아닌_실행은_에이전트가_꺼졌어도_재
 ) -> None:
     """트레이스 판정이 준비보다 먼저다. 이미 끝난 실행을 두고 에이전트를 켜 달라고 말하면 켠
     뒤에도 승인할 수 없다."""
-    model = GenericFakeChatModel(messages=iter([_reply("4")]))
+    model = FakeChatModel(messages=iter([_reply("4")]))
     plugins = FakePlugins({"calc": OneShotAgent()})
     await _run(OneShotAgent(), model, trace, clock, plugins=plugins)
     plugins.disabled = frozenset({_agent_key("calc")})
@@ -2821,7 +2776,7 @@ async def test_재개할_때_트레이스가_가리키는_에이전트가_없으
 ) -> None:
     """기록과 구성이 어긋난 것(500)이 꺼짐(409)보다 먼저다(스토리 53). 사라진 것을 꺼졌다고 말하면
     운영자가 켜러 간다. 켤 수도 없다 — 디렉터리가 없는 이름의 PUT 은 404 다."""
-    model = ToolAwareFakeModel(messages=iter([_tool_request("send")]))
+    model = FakeChatModel(messages=iter([_tool_request("send")]))
     tools = FakeTools({"send": "sent"})
     await _run(
         OneShotAgent(), model, trace, clock, tools=tools, plugins=_gated_plugins(OneShotAgent())
@@ -2858,7 +2813,7 @@ async def test_거부하면_도구가_불리지_않고_실패가_모델에_돌�
     trace: FakeTrace, clock: FakeClock
 ) -> None:
     """이미 있는 도구 실패 경로 그대로다. 모델이 다른 길을 찾거나 사용자에게 답할 수 있다."""
-    model = ToolAwareFakeModel(messages=iter([_tool_request("send"), _reply("못 보냈다")]))
+    model = FakeChatModel(messages=iter([_tool_request("send"), _reply("못 보냈다")]))
     tools = FakeTools({"send": "sent"})
     plugins = _gated_plugins(OneShotAgent())
 
@@ -2885,7 +2840,7 @@ async def test_거부해도_실행이_실패로_끝나지_않고_에이전트가
     trace: FakeTrace, clock: FakeClock
 ) -> None:
     """거부로 실행을 끝내면 그때까지 한 일과 설명할 기회를 함께 버린다(사용자 스토리 17)."""
-    model = ToolAwareFakeModel(messages=iter([_tool_request("send"), _reply("못 보냈다")]))
+    model = FakeChatModel(messages=iter([_tool_request("send"), _reply("못 보냈다")]))
     tools = FakeTools({"send": "sent"})
     plugins = _gated_plugins(OneShotAgent())
 
@@ -2903,7 +2858,7 @@ async def test_거부가_승인자와_사유와_함께_트레이스에_먼저_�
     trace: FakeTrace, clock: FakeClock
 ) -> None:
     """나중에 누가 왜 막았는지 물을 때 답이 있어야 한다(사용자 스토리 18)."""
-    model = ToolAwareFakeModel(messages=iter([_tool_request("send"), _reply("못 보냈다")]))
+    model = FakeChatModel(messages=iter([_tool_request("send"), _reply("못 보냈다")]))
     tools = FakeTools({"send": "sent"})
     plugins = _gated_plugins(OneShotAgent())
 
@@ -2930,7 +2885,7 @@ async def test_컨텍스트로_직접_부른_도구를_거부하면_사유를_�
     trace: FakeTrace, clock: FakeClock
 ) -> None:
     """이름으로 잡을 수 있는 ToolError 다. 그 자리에서 다른 길을 고를 수 있다(사용자 스토리 5·6)."""
-    model = GenericFakeChatModel(messages=iter([]))
+    model = FakeChatModel(messages=iter([]))
     tools = FakeTools({"send": "sent"})
     plugins = _gated_plugins(ExcusingAgent())
 
@@ -2955,7 +2910,7 @@ async def test_거부도_도구_하나만_지나가_그_뒤_승인_대상에서_
     trace: FakeTrace, clock: FakeClock
 ) -> None:
     """결정 하나는 한 번만 쓰인다. 거부를 한 번 받았다고 뒤의 것까지 막아 주지 않는다."""
-    model = ToolAwareFakeModel(messages=iter([_tool_request("send", "delete"), _reply("끝")]))
+    model = FakeChatModel(messages=iter([_tool_request("send", "delete"), _reply("끝")]))
     tools = FakeTools({"send": "sent", "delete": "gone"})
     plugins = _gated_plugins(OneShotAgent(), requires_approval=["send", "delete"])
 
@@ -2979,7 +2934,7 @@ async def test_거부된_호출은_다음_재생에서도_실제로_불리지_�
     trace: FakeTrace, clock: FakeClock
 ) -> None:
     """거부는 트레이스의 사실이라 재생이 그 실패를 되살린다. 뒤의 승인이 거부를 뒤집지 않는다."""
-    model = ToolAwareFakeModel(messages=iter([_tool_request("send", "delete"), _reply("끝")]))
+    model = FakeChatModel(messages=iter([_tool_request("send", "delete"), _reply("끝")]))
     tools = FakeTools({"send": "sent", "delete": "gone"})
     plugins = _gated_plugins(OneShotAgent(), requires_approval=["send", "delete"])
 
@@ -3024,7 +2979,7 @@ async def test_승인_대기_중_매니페스트에서_그_도구가_빠져도_�
     trace: FakeTrace, clock: FakeClock
 ) -> None:
     """결정은 정책이 아니라 사람이 본 호출에 붙는다. 정책이 풀려도 거부한 것은 실행되지 않는다."""
-    model = ToolAwareFakeModel(messages=iter([_tool_request("send"), _reply("못 보냈다")]))
+    model = FakeChatModel(messages=iter([_tool_request("send"), _reply("못 보냈다")]))
     tools = FakeTools({"send": "sent"})
 
     await _run(
@@ -3054,7 +3009,7 @@ async def test_에이전트가_바뀌어_멈춘_것과_다른_도구를_부르�
     trace: FakeTrace, clock: FakeClock
 ) -> None:
     """사람은 send 를 승인했다. delete 가 실행되면 승인 게이트에 구멍이 난다."""
-    model = GenericFakeChatModel(messages=iter([]))
+    model = FakeChatModel(messages=iter([]))
     tools = FakeTools({"send": "sent", "delete": "gone"})
     gated = ["send", "delete"]
 
@@ -3087,7 +3042,7 @@ async def test_멈춘_도구와_인자가_다르면_승인이_적용되지_않�
     trace: FakeTrace, clock: FakeClock
 ) -> None:
     """같은 도구라도 인자가 다르면 사람이 본 호출이 아니다."""
-    model = GenericFakeChatModel(messages=iter([]))
+    model = FakeChatModel(messages=iter([]))
     tools = _two_tools()
 
     await _run(
@@ -3118,7 +3073,7 @@ async def test_멈춘_도구_호출_대신_모델을_부르면_결정이_적용�
     trace: FakeTrace, clock: FakeClock
 ) -> None:
     """멈춘 자리의 다음 행동은 그 도구 호출이다. 모델이 먼저 오면 에이전트가 바뀐 것이다."""
-    model = ToolAwareFakeModel(messages=iter([_reply("unreachable")]))
+    model = FakeChatModel(messages=iter([_reply("unreachable")]))
     tools = FakeTools({"add": "4"})
 
     await _run(
@@ -3165,7 +3120,7 @@ async def test_에이전트가_대조_실패를_삼키고_멈춘_호출을_다�
     trace: FakeTrace, clock: FakeClock
 ) -> None:
     """대조가 소비보다 앞이라 삼킨 뒤에도 결정이 남는다. 정책이 풀려도 거부한 것은 안 돈다."""
-    model = GenericFakeChatModel(messages=iter([]))
+    model = FakeChatModel(messages=iter([]))
     tools = FakeTools({"send": "sent", "delete": "gone"})
 
     await _run(
@@ -3209,7 +3164,7 @@ async def test_지나간_일시정지의_자리를_든_결정은_재개_불가�
     """오래된 화면의 결정이다. 첫 일시정지에 다른 곳이 승인해 실행이 둘째에서 다시 멈춘 뒤, 첫
     일시정지를 보고 누른 결정이 온다. 그 결정이 본 호출은 이미 지나갔다. 자리가 맞는 첫 결정은
     자리가 생기기 전과 같다."""
-    model = ToolAwareFakeModel(messages=iter([_tool_request("send", "delete"), _reply("끝")]))
+    model = FakeChatModel(messages=iter([_tool_request("send", "delete"), _reply("끝")]))
     tools = FakeTools({"send": "sent", "delete": "gone"})
     plugins = _gated_plugins(OneShotAgent(), requires_approval=["send", "delete"])
     await _run(OneShotAgent(), model, trace, clock, tools=tools, plugins=plugins)
@@ -3238,7 +3193,7 @@ async def test_같은_도구를_같은_인자로_두_번_멈춰도_자리가_둘
     """도구와 인자로 결정을 묶는 안을 거부한 근거다(ADR 0014 의 2026-09-28 이력). 두 일시정지의
     도구와 인자가 같아 그것만 보면 옛 결정이 새 일시정지에 들어맞는다. 거절된 결정은 아무것도 쓰지
     않으므로 맞는 자리로 다시 결정할 수 있다."""
-    model = ToolAwareFakeModel(messages=iter([_tool_request("send", "send"), _reply("끝")]))
+    model = FakeChatModel(messages=iter([_tool_request("send", "send"), _reply("끝")]))
     tools = FakeTools({"send": "sent"})
     plugins = _gated_plugins(OneShotAgent())
     await _run(OneShotAgent(), model, trace, clock, tools=tools, plugins=plugins)
@@ -3266,7 +3221,7 @@ async def test_일시정지가_아니면_자리와_무관하게_일시정지_아
     """판정 순서가 일시정지 아님 → 자리 어긋남이다. 이미 결정된 실행에 온 옛 결정은 "지나간 자리"가
     아니라 "일시정지가 아니다"를 듣는다. 같은 자리를 든 결정 둘이 동시에 오면 둘째가 듣는 것과 같다
     (ADR 0014)."""
-    model = GenericFakeChatModel(messages=iter([_reply("4")]))
+    model = FakeChatModel(messages=iter([_reply("4")]))
     await _run(OneShotAgent(), model, trace, clock)
 
     with pytest.raises(NotResumable, match="일시정지 상태가 아니") as caught:
@@ -3279,7 +3234,7 @@ async def test_형식_1_트레이스면_자리와_무관하게_형식을_듣는�
     """판정 순서가 형식 1 → 자리 어긋남이다. 읽기만 되는 트레이스에 지나간 자리로 온 결정이 "자리"를
     들으면 맞는 자리로 다시 보내도 재개할 수 없다는 것을 모른다."""
     trace = FakeTrace(schema_version="1")
-    model = ToolAwareFakeModel(messages=iter([_tool_request("send")]))
+    model = FakeChatModel(messages=iter([_tool_request("send")]))
     tools = FakeTools({"send": "sent"})
     plugins = _gated_plugins(OneShotAgent())
     await _run(OneShotAgent(), model, trace, clock, tools=tools, plugins=plugins)
@@ -3299,7 +3254,7 @@ async def test_손상된_트레이스면_자리와_무관하게_주인을_확인
     """판정 순서가 손상 → 자리 어긋남이다. 기록이 깨진 것(운영자 면의 500)을 결정이 지나갔다(409)로
     말하면 운영자는 트레이스를 다시 읽고 결정을 다시 보낸다. 모르는 종류가 섞인 트레이스는 세는
     자리부터 트레이스 상세의 인덱스와 같다는 보장이 없다."""
-    model = ToolAwareFakeModel(messages=iter([_tool_request("send")]))
+    model = FakeChatModel(messages=iter([_tool_request("send")]))
     tools = FakeTools({"send": "sent"})
     plugins = _gated_plugins(OneShotAgent())
     await _run(OneShotAgent(), model, trace, clock, tools=tools, plugins=plugins)
@@ -3315,7 +3270,7 @@ async def test_꺼진_에이전트여도_자리_어긋남이_먼저이고_꺼진
 ) -> None:
     """트레이스 판정이 준비보다 먼저다. 지나간 결정을 두고 에이전트를 켜 달라고 말하면 켠 뒤에도
     그 결정은 받아들여지지 않는다."""
-    model = ToolAwareFakeModel(messages=iter([_tool_request("send")]))
+    model = FakeChatModel(messages=iter([_tool_request("send")]))
     plugins = _gated_plugins(OneShotAgent())
     await _run(OneShotAgent(), model, trace, clock, tools=_two_tools(), plugins=plugins)
     plugins.disabled = frozenset({_agent_key("calc")})
@@ -3333,7 +3288,7 @@ async def test_음수_자리는_마지막_이벤트를_가리키지_않고_재�
     """파이썬의 음수 인덱스로 이벤트를 꺼내면 -1 이 마지막 이벤트, 곧 지금의 일시정지에 맞는다. core
     는 받은 값이 마지막 이벤트의 인덱스와 같은지만 본다. 채널이 음수를 형식 오류로 막아도 core 는
     그것을 믿지 않는다."""
-    model = ToolAwareFakeModel(messages=iter([_tool_request("send")]))
+    model = FakeChatModel(messages=iter([_tool_request("send")]))
     tools = FakeTools({"send": "sent"})
     plugins = _gated_plugins(OneShotAgent())
     await _run(OneShotAgent(), model, trace, clock, tools=tools, plugins=plugins)
@@ -3386,9 +3341,9 @@ def _write_paused(
 
 async def _paused_run(
     trace: FakeTrace, clock: FakeClock
-) -> tuple[ToolAwareFakeModel, FakeTools, FakePlugins]:
+) -> tuple[FakeChatModel, FakeTools, FakePlugins]:
     """런타임이 승인 대상에서 멈춘 실행 하나. 돌아온 가짜들로 재개한다."""
-    model = ToolAwareFakeModel(messages=iter([_tool_request("send"), _reply("보냈다")]))
+    model = FakeChatModel(messages=iter([_tool_request("send"), _reply("보냈다")]))
     tools = FakeTools({"send": "sent"})
     plugins = _gated_plugins(OneShotAgent())
     paused = await _run(OneShotAgent(), model, trace, clock, tools=tools, plugins=plugins)
@@ -3417,7 +3372,7 @@ async def test_다른_주체의_결정은_DifferentPrincipal_이고_아무것도
 async def test_없는_실행은_다른_주체로도_집합_밖으로도_없음이다(
     trace: FakeTrace, clock: FakeClock
 ) -> None:
-    model = GenericFakeChatModel(messages=iter([]))
+    model = FakeChatModel(messages=iter([]))
 
     with pytest.raises(Absent, match="nope"):
         await _resume(
@@ -3453,7 +3408,7 @@ async def test_손상된_트레이스는_다른_주체이고_집합_밖이어도
     """손상된 트레이스의 주체는 믿을 수 없다. 그래서 손상이 주체보다 앞이다(ADR 0014 의
     2026-10-05 이력). 기록 규칙도 자기 실행 읽기에서는 주체 앞에 선다."""
     corrupt(trace)
-    model = GenericFakeChatModel(messages=iter([]))
+    model = FakeChatModel(messages=iter([]))
     before = list(trace.events)
 
     with pytest.raises(PluginError) as caught:
@@ -3468,7 +3423,7 @@ async def test_손상된_트레이스는_다른_주체이고_집합_밖이어도
 async def test_다른_주체는_집합_밖보다_먼저다(trace: FakeTrace, clock: FakeClock) -> None:
     """둘 다 최종 사용자 면에서 404 라 순서가 노출을 바꾸지 않는다. 운영자 면은 집합이 없다."""
     _write_paused(trace)
-    model = GenericFakeChatModel(messages=iter([]))
+    model = FakeChatModel(messages=iter([]))
 
     with pytest.raises(DifferentPrincipal):
         await _resume(
@@ -3491,7 +3446,7 @@ async def test_다른_주체는_형식_1과_일시정지_아님과_자리_어긋
         _write_paused(trace)
     else:
         _write_finished(trace, "run-1")
-    model = GenericFakeChatModel(messages=iter([]))
+    model = FakeChatModel(messages=iter([]))
 
     with pytest.raises(DifferentPrincipal):
         await _resume(_RUN_1, model, trace, clock, approver=MALLORY, pause_index=0)
@@ -3512,7 +3467,7 @@ async def test_집합_밖은_형식_1과_일시정지_아님과_자리_어긋남
         _write_paused(trace)
     else:
         _write_finished(trace, "run-1")
-    model = GenericFakeChatModel(messages=iter([]))
+    model = FakeChatModel(messages=iter([]))
 
     with pytest.raises(Absent) as outside:
         await _resume(_RUN_1, model, trace, clock, visible_agents=ELSEWHERE, pause_index=0)
@@ -3528,7 +3483,7 @@ async def test_집합_밖은_준비보다_먼저라_꺼진_집합을_읽지_않�
     _write_paused(trace)
     plugins = _gated_plugins(OneShotAgent())
     plugins.disabled = frozenset({_agent_key("calc")})
-    model = GenericFakeChatModel(messages=iter([]))
+    model = FakeChatModel(messages=iter([]))
 
     with pytest.raises(Absent):
         await _resume(_RUN_1, model, trace, clock, plugins=plugins, visible_agents=ELSEWHERE)
@@ -3545,7 +3500,7 @@ async def test_손상된_형식_1_트레이스에_보낸_결정은_재개_불가
     trace = FakeTrace(schema_version="1")
     _write_paused(trace)
     trace.damaged.add(_RUN_1)
-    model = GenericFakeChatModel(messages=iter([]))
+    model = FakeChatModel(messages=iter([]))
 
     with pytest.raises(PluginError) as caught:
         await _resume(_RUN_1, model, trace, clock, pause_index=2)
@@ -3556,7 +3511,7 @@ async def test_손상된_형식_1_트레이스에_보낸_결정은_재개_불가
 async def test_형식_1은_일시정지_아님보다_먼저다(clock: FakeClock) -> None:
     trace = FakeTrace(schema_version="1")
     _write_finished(trace, "run-1")
-    model = GenericFakeChatModel(messages=iter([]))
+    model = FakeChatModel(messages=iter([]))
 
     with pytest.raises(NotResumable, match="형식 1"):
         await _resume(_RUN_1, model, trace, clock, pause_index=1)
@@ -3614,7 +3569,7 @@ async def test_집합_밖의_에이전트로_시작하면_없는_에이전트와
 ) -> None:
     """목록 밖과 없는 것이 같은 404 다(ADR 0017 이력). 매니페스트를 읽기 전이라 꺼졌는지도, 있는지도
     드러나지 않는다. 실행 식별자를 만들기 전이라 트레이스가 없다."""
-    model = GenericFakeChatModel(messages=iter([]))
+    model = FakeChatModel(messages=iter([]))
     plugins = FakePlugins({"calc": OneShotAgent()})
 
     with pytest.raises(Absent) as outside:
@@ -3632,7 +3587,7 @@ async def test_집합_밖의_에이전트로_시작하면_없는_에이전트와
 
 async def test_집합이_없으면_전부이고_집합_안이면_선다(clock: FakeClock) -> None:
     for visible in (None, frozenset({AgentName("calc"), AgentName("other")})):
-        model = GenericFakeChatModel(messages=iter([_reply("4")]))
+        model = FakeChatModel(messages=iter([_reply("4")]))
 
         events = await _run(OneShotAgent(), model, FakeTrace(), clock, visible_agents=visible)
 
@@ -3690,7 +3645,7 @@ async def test_자기_실행_읽기는_재개와_같은_판정을_같은_순서�
     타입도 메시지도 같다."""
     trace = FakeTrace()
     write(trace)
-    model = GenericFakeChatModel(messages=iter([]))
+    model = FakeChatModel(messages=iter([]))
 
     with pytest.raises(PluginError) as read:
         read_own_run(trace, _RUN_1, principal, visible)
@@ -3710,7 +3665,7 @@ async def test_자기_실행_읽기는_판정을_지나면_형식과_이벤트�
 
     돌려주는 것은 형식과 이벤트 열 둘뿐이다. 거슬러 읽기의 표현(`Link`)은 core 안에서 끝나 이것을
     부르는 채널로 새지 않는다 — 필드가 늘면 채널이 core 의 내부 표현에 기대게 된다."""
-    model = GenericFakeChatModel(messages=iter([_reply("4")]))
+    model = FakeChatModel(messages=iter([_reply("4")]))
     await _run(OneShotAgent(), model, trace, clock)
 
     own = read_own_run(trace, _RUN_1, PRINCIPAL, None)
@@ -3852,7 +3807,7 @@ async def _continue(
             timeout_seconds=timeout_seconds,
             default_model=DEFAULT_MODEL,
             plugins=plugins or FakePlugins({name: agent or WeavingAgent()}),
-            models=models or FakeModels(model or GenericFakeChatModel(messages=iter([]))),
+            models=models or FakeModels(model or FakeChatModel(messages=iter([]))),
             tools=tools or FakeTools(),
             trace=trace,
             clock=clock,
@@ -3916,7 +3871,7 @@ def _map_of(shortcuts: Mapping[str, str] | None) -> Mapping[AgentName, RunId] | 
 async def test_이어_가지_않은_실행의_멤버는_요약이_없고_교환이_비어_있다(
     trace: FakeTrace, clock: FakeClock
 ) -> None:
-    events = await _run(WeavingAgent(), GenericFakeChatModel(messages=iter([])), trace, clock)
+    events = await _run(WeavingAgent(), FakeChatModel(messages=iter([])), trace, clock)
 
     assert _unwoven(_output_of(events)) == (None, [])
     started = events[0]
@@ -3927,7 +3882,7 @@ async def test_이어_가지_않은_실행의_멤버는_요약이_없고_교환�
 async def test_스킬을_고르지_않은_실행의_스킬_멤버는_빈_열이다(
     trace: FakeTrace, clock: FakeClock
 ) -> None:
-    events = await _run(SkillsAgent(), GenericFakeChatModel(messages=iter([])), trace, clock)
+    events = await _run(SkillsAgent(), FakeChatModel(messages=iter([])), trace, clock)
 
     assert _output_of(events) == "[]"
 
@@ -3935,7 +3890,7 @@ async def test_스킬을_고르지_않은_실행의_스킬_멤버는_빈_열이�
 async def test_이어_가기는_새_실행이고_시작_이벤트가_앞_실행을_든다(
     trace: FakeTrace, clock: FakeClock
 ) -> None:
-    first = await _run(WeavingAgent(), GenericFakeChatModel(messages=iter([])), trace, clock)
+    first = await _run(WeavingAgent(), FakeChatModel(messages=iter([])), trace, clock)
 
     second = await _continue("run-1", trace, clock)
 
@@ -3952,7 +3907,7 @@ async def test_이어_가기는_새_실행이고_시작_이벤트가_앞_실행�
 async def test_같은_에이전트로_셋을_이어_가면_교환_셋이_오래된_것부터_온다(
     trace: FakeTrace, clock: FakeClock
 ) -> None:
-    model = GenericFakeChatModel(messages=iter([]))
+    model = FakeChatModel(messages=iter([]))
     first = await _run(WeavingAgent(), model, trace, clock)
     second = await _continue("run-1", trace, clock, request="3+3?")
     third = await _continue("run-2", trace, clock, request="4+4?")
@@ -3975,7 +3930,7 @@ async def test_에이전트를_바꿔_쓰면_각자_자기_교환만_받는다(
     """A → B → A. B 는 A 의 교환을 받지 않고, 돌아온 A 는 사이의 B 를 건너뛰어 자기 교환을 잇는다
     (스토리 5·6·7)."""
     plugins = FakePlugins({"alpha": WeavingAgent(), "beta": WeavingAgent()})
-    model = GenericFakeChatModel(messages=iter([]))
+    model = FakeChatModel(messages=iter([]))
     first = await _run(WeavingAgent(), model, trace, clock, plugins=plugins, name="alpha")
     second = await _continue("run-1", trace, clock, name="beta", request="b?", plugins=plugins)
 
@@ -4002,7 +3957,7 @@ async def test_형식_1과_2의_끝난_실행도_이어_간다(
 
 async def test_같은_앞_실행을_둘이_이어_가면_둘_다_선다(trace: FakeTrace, clock: FakeClock) -> None:
     """갈래다. 앞 실행은 끝난 실행이라 더 쓰이지 않으므로 막을 것도 경합도 없다(스토리 4)."""
-    first = await _run(WeavingAgent(), GenericFakeChatModel(messages=iter([])), trace, clock)
+    first = await _run(WeavingAgent(), FakeChatModel(messages=iter([])), trace, clock)
 
     left = await _continue("run-1", trace, clock, request="왼쪽")
     right = await _continue("run-1", trace, clock, request="오른쪽")
@@ -4014,7 +3969,7 @@ async def test_같은_앞_실행을_둘이_이어_가면_둘_다_선다(trace: F
 
 async def test_멤버의_값은_실행_안에서_바뀌지_않는다(trace: FakeTrace, clock: FakeClock) -> None:
     """런타임이 에이전트를 부르기 전에 정한다. 재생이 같은 프롬프트를 요구한다(스토리 33)."""
-    model = GenericFakeChatModel(messages=iter([_reply("4"), _reply("8")]))
+    model = FakeChatModel(messages=iter([_reply("4"), _reply("8")]))
     await _run(WeavingTwiceAgent(), model, trace, clock)
 
     events = await _continue("run-1", trace, clock, agent=WeavingTwiceAgent(), model=model)
@@ -4457,7 +4412,7 @@ async def test_요청이_가리킨_실행의_손상은_세_진입점_모두_주�
     덮기")."""
     trace = make()
     _write_paused(trace, principal=BOB)
-    model = GenericFakeChatModel(messages=iter([]))
+    model = FakeChatModel(messages=iter([]))
     before = list(trace.events)
 
     with pytest.raises(PluginError) as decided:
@@ -4501,11 +4456,11 @@ def test_주인을_확인하기_전의_자리는_하위_타입을_손상으로_�
 
 async def _paused_continuation(
     trace: FakeTrace, clock: FakeClock
-) -> tuple[ToolAwareFakeModel, FakeTools, FakePlugins]:
+) -> tuple[FakeChatModel, FakeTools, FakePlugins]:
     """r0 → r1 을 거쳐 r1 을 이어 간 실행이 승인 대상에서 멈춘다. 돌아온 것으로 재개한다."""
     _write_finished(trace, "r0", request="q0", output="a0")
     _write_finished(trace, "r1", request="q1", output="a1", previous="r0")
-    model = ToolAwareFakeModel(messages=iter([_tool_request("send"), _reply("끝")]))
+    model = FakeChatModel(messages=iter([_tool_request("send"), _reply("끝")]))
     tools = FakeTools({"send": "sent"})
     plugins = _gated_plugins(WeavingGatedAgent())
     events = await _continue("r1", trace, clock, model=model, tools=tools, plugins=plugins)
@@ -4580,7 +4535,7 @@ async def test_멈춘_사이_요약에_든_마지막_실행_앞의_트레이스�
         previous="r0",
         between=[_summarized("r1", covers="r0", summary="r0 까지의 요약")],
     )
-    model = ToolAwareFakeModel(messages=iter([_tool_request("send"), _reply("끝")]))
+    model = FakeChatModel(messages=iter([_tool_request("send"), _reply("끝")]))
     tools = FakeTools({"send": "sent"})
     plugins = _gated_plugins(WeavingGatedAgent())
     await _continue("r1", trace, clock, model=model, tools=tools, plugins=plugins)
@@ -4597,7 +4552,7 @@ async def test_멈춘_사이_요약에_든_마지막_실행_앞의_트레이스�
 async def test_형식_2_트레이스의_재개와_이어_가지_않은_실행의_재개는_바뀌지_않는다() -> None:
     """앞 실행 필드가 없어 거슬러 읽을 것이 없고 멤버는 비어 있다."""
     for trace in (FakeTrace(schema_version="2"), FakeTrace()):
-        model = ToolAwareFakeModel(messages=iter([_tool_request("send"), _reply("끝")]))
+        model = FakeChatModel(messages=iter([_tool_request("send"), _reply("끝")]))
         tools = FakeTools({"send": "sent"})
         plugins = _gated_plugins(WeavingGatedAgent())
         clock = FakeClock()
@@ -4632,7 +4587,7 @@ def _started_of(events: Sequence[Event]) -> RunStarted:
 async def test_새_대화의_시작_이벤트는_빈_바로가기를_든다(
     trace: FakeTrace, clock: FakeClock
 ) -> None:
-    events = await _run(WeavingAgent(), GenericFakeChatModel(messages=iter([])), trace, clock)
+    events = await _run(WeavingAgent(), FakeChatModel(messages=iter([])), trace, clock)
 
     assert _started_of(events).shortcuts == {}
 
@@ -4642,7 +4597,7 @@ async def test_에이전트를_바꿔_이어_가면_시작_이벤트가_에이�
 ) -> None:
     """A → B → A. 앞 실행의 지도에 앞 실행 자신을 덮어 쓴다."""
     plugins = FakePlugins({"alpha": WeavingAgent(), "beta": WeavingAgent()})
-    model = GenericFakeChatModel(messages=iter([]))
+    model = FakeChatModel(messages=iter([]))
     await _run(WeavingAgent(), model, trace, clock, plugins=plugins, name="alpha")
     second = await _continue("run-1", trace, clock, name="beta", plugins=plugins)
 
@@ -4656,7 +4611,7 @@ async def test_같은_에이전트로_셋을_이으면_그_칸이_바로_앞_실
     trace: FakeTrace, clock: FakeClock
 ) -> None:
     """지도의 그 칸이 앞 실행 자신이면 판정에서 읽은 것을 다시 읽지 않는다."""
-    await _run(WeavingAgent(), GenericFakeChatModel(messages=iter([])), trace, clock)
+    await _run(WeavingAgent(), FakeChatModel(messages=iter([])), trace, clock)
     await _continue("run-1", trace, clock)
     trace.reads.clear()
 
@@ -4694,7 +4649,7 @@ async def test_다른_에이전트로_몇_번을_이어_갔든_돌아온_에이�
     """A 로 둘, B 로 k 번 이어 간 뒤 A 로 돌아온다. 읽는 실행은 앞 실행(마지막 B)과 A 의 실행
     둘뿐이고 k 와 무관하다(스토리 3·4)."""
     plugins = FakePlugins({"alpha": WeavingAgent(), "beta": WeavingAgent()})
-    model = GenericFakeChatModel(messages=iter([]))
+    model = FakeChatModel(messages=iter([]))
     first = await _run(WeavingAgent(), model, trace, clock, plugins=plugins, name="alpha")
     second = await _continue("run-1", trace, clock, name="alpha", request="a2", plugins=plugins)
     for index in range(detour):
@@ -4926,7 +4881,7 @@ async def test_바로가기가_있는_이어_간_실행의_재개는_자기_지�
     """처음과 같은 실행을 같은 규칙으로 읽어 같은 멤버를 주므로 재생 대조가 통과한다."""
     _write_finished(trace, "r0", request="q0", output="a0", shortcuts={})
     _write_finished(trace, "r1", agent="other", previous="r0", shortcuts={"calc": "r0"})
-    model = ToolAwareFakeModel(messages=iter([_tool_request("send"), _reply("끝")]))
+    model = FakeChatModel(messages=iter([_tool_request("send"), _reply("끝")]))
     tools = FakeTools({"send": "sent"})
     plugins = _gated_plugins(WeavingGatedAgent())
     paused = await _continue("r1", trace, clock, model=model, tools=tools, plugins=plugins)
@@ -4951,7 +4906,7 @@ async def test_에이전트가_대화_요약_이벤트를_내면_그_실행은_r
     """요약 이벤트는 다음 실행의 거슬러 읽기가 트레이스에서 읽는 입력이라 런타임만 낸다. 에이전트가
     지어낸 것이 통과하면 런타임의 것과 가를 수 없고, 그 실행을 지나는 모든 이어 가기가 영구히 깨진다
     (스토리 68)."""
-    model = GenericFakeChatModel(messages=iter([]))
+    model = FakeChatModel(messages=iter([]))
     if continued:
         _write_finished(trace, "r1")
         events = await _continue("r1", trace, clock, agent=SummarizingAgent(), model=model)
@@ -5007,7 +4962,7 @@ async def test_에이전트가_실패_이벤트를_내면_원인과_무관하게
 ) -> None:
     """결말은 런타임이 쓰는 하나다(이유는 `_reject_runtime_only` 의 독스트링). 갈래 넷은 원인의
     유무와 그 뒤의 동작이다. 메시지는 에이전트가 적은 글을 든다(end-user-continuation 스토리 35)."""
-    model = GenericFakeChatModel(messages=iter([]))
+    model = FakeChatModel(messages=iter([]))
 
     events = await _run(FailureForgingAgent(cause, then), model, trace, clock)
 
@@ -5081,7 +5036,7 @@ async def test_멈춘_에이전트의_정리_코드는_실행이_끝나기_전�
     `_closing` 의 독스트링, ADR 0039). 닫지 않는 구현에서는 실행이 끝난 바로 그때 정리 코드가 아직
     돌지 않는다(`contract_mutations.toml` 의 변이가 잰다)."""
     agent = ClosingAgent(first)
-    model = GenericFakeChatModel(messages=iter([]))
+    model = FakeChatModel(messages=iter([]))
     tools = FakeTools({"send": "sent"})
 
     events = await _run(agent, model, trace, clock, tools=tools, plugins=_gated_plugins(agent))
@@ -5109,7 +5064,7 @@ async def test_에이전트의_정리_코드가_낸_예외는_먼저_붙잡은_�
 ) -> None:
     """먼저 난 실패가 메시지를 정한다. 런타임이 에이전트의 제너레이터를 그 자리에서 닫는 동안 정리
     코드가 낸 예외는 뒤따른 것이라 버린다."""
-    model = GenericFakeChatModel(messages=iter([]))
+    model = FakeChatModel(messages=iter([]))
 
     events = await _run(MessyCleanupAgent(), model, trace, clock)
 
@@ -5141,7 +5096,7 @@ async def test_멈춘_뒤_에이전트의_정리_코드에서_기한이_와도_�
     """일시정지가 기록되면 결말이 정해진 것이다. 그 뒤 런타임이 그 자리에서 닫는 에이전트의 정리
     코드가 기한을 넘겨도 실패를 덧붙이지 않는다 — 덧붙이면 멈춘 실행을 재개할 수 없다."""
     agent = SlowCleanupAfterPauseAgent()
-    model = GenericFakeChatModel(messages=iter([]))
+    model = FakeChatModel(messages=iter([]))
     tools = FakeTools({"send": "sent"})
     plugins = _gated_plugins(agent)
 
@@ -5183,7 +5138,7 @@ async def test_재생_구간에서_에이전트가_실패_이벤트를_내도_�
     trace.write(RunPaused(run_id=run_id, ts=FIXED_NOW, tool="send", args={"to": "bob"}))
     agent = FailureThenGatedAgent()
     tools = FakeTools({"send": "sent"})
-    model = GenericFakeChatModel(messages=iter([]))
+    model = FakeChatModel(messages=iter([]))
 
     events = await _resume(run_id, model, trace, clock, tools=tools, plugins=_gated_plugins(agent))
 
@@ -5221,9 +5176,9 @@ def _chain(trace: FakeTrace, *sizes: int) -> str:
     return previous
 
 
-def _summarizing_model(*replies: AIMessage) -> ToolAwareFakeModel:
+def _summarizing_model(*replies: AIMessage) -> FakeChatModel:
     """첫 응답이 요약 글이다. 모델 이름은 fake-model, 토큰 수는 7 과 3 이다."""
-    return ToolAwareFakeModel(messages=iter(replies or (_reply("요약 글"),)))
+    return FakeChatModel(messages=iter(replies or (_reply("요약 글"),)))
 
 
 def _summary_event(events: Sequence[Event]) -> ConversationSummarized:
@@ -5233,7 +5188,7 @@ def _summary_event(events: Sequence[Event]) -> ConversationSummarized:
     return second
 
 
-def _summary_request(model: ToolAwareFakeModel) -> tuple[str, Json]:
+def _summary_request(model: FakeChatModel) -> tuple[str, Json]:
     """요약 호출이 보낸 시스템 메시지의 글과 사용자 메시지의 JSON 문서."""
     assert len(model.received) >= 1
     messages = model.received[0]
@@ -5612,7 +5567,7 @@ async def test_요약이_실패하면_요약_이벤트_없이_run_failed_이고_
     (스토리 15, 명세 검토). 런타임은 SDK 밖에서 다시 시도하지 않고 원문으로 진행하지도 않는다."""
     trace = FakeTrace()
     last = _chain(trace, 6, 6)
-    model = ToolAwareFakeModel(messages=replies())
+    model = FakeChatModel(messages=replies())
     tools = FakeTools({"add": "4"})
     plugins = FakePlugins({"calc": WeavingAgent()}, mcp=["srv"], servers=["srv"])
     plugins.conversation_limit = 10
@@ -5638,7 +5593,7 @@ async def test_요약이_실패한_뒤_같은_앞_실행으로_다시_이어_가
     last = _chain(trace, 6, 6)
     plugins = FakePlugins({"calc": WeavingAgent()}, conversation_limit=10)
     failed = await _continue(
-        last, trace, clock, model=ToolAwareFakeModel(messages=iter([_reply("")])), plugins=plugins
+        last, trace, clock, model=FakeChatModel(messages=iter([_reply("")])), plugins=plugins
     )
     assert failed[-1].type == "run_failed"
     model = _summarizing_model()
@@ -5655,7 +5610,7 @@ async def test_요약이_실패한_뒤_같은_앞_실행으로_다시_이어_가
 
 async def _paused_summarized_continuation(
     trace: FakeTrace, clock: FakeClock, *, limit: int, sizes: Sequence[int]
-) -> tuple[ToolAwareFakeModel, FakeTools, FakePlugins]:
+) -> tuple[FakeChatModel, FakeTools, FakePlugins]:
     """한도를 넘는 고리를 이어 간 실행이 요약한 뒤 승인 대상에서 멈춘다."""
     last = _chain(trace, *sizes)
     model = _summarizing_model(_reply("요약 글"), _tool_request("send"), _reply("끝"))
@@ -5903,7 +5858,7 @@ async def test_상한에서_멈춘_이어_간_실행의_재개는_같은_실행�
     """재개가 상한 없이 r0 까지 읽으면 멤버에 r0 의 교환이 들어 프롬프트 대조가 어긋난다."""
     trace = FakeTrace()
     last = _detour_chain(trace, 100)
-    model = ToolAwareFakeModel(messages=iter([_tool_request("send"), _reply("끝")]))
+    model = FakeChatModel(messages=iter([_tool_request("send"), _reply("끝")]))
     tools = FakeTools({"send": "sent"})
     plugins = _gated_plugins(WeavingGatedAgent())
     paused = await _continue(last, trace, clock, model=model, tools=tools, plugins=plugins)
@@ -6112,7 +6067,7 @@ async def test_이어_간_실행에_동시에_온_결정_둘은_하나만_받아
     않은 실행을 재개해 이 읽기를 지나지 않는다."""
     trace = FakeTrace()
     last = _chain(trace, 2, 2)
-    model = ToolAwareFakeModel(messages=iter([_tool_request("send"), _reply("끝"), _reply("또")]))
+    model = FakeChatModel(messages=iter([_tool_request("send"), _reply("끝"), _reply("또")]))
     tools = FakeTools({"send": "sent"})
     plugins = _gated_plugins(WeavingGatedAgent())
     paused = await _continue(last, trace, clock, model=model, tools=tools, plugins=plugins)
@@ -6157,22 +6112,6 @@ PACED = 0.5
 AMPLE = 5.0
 # 기한이 끊지 않으면 돌아오는 시각. `PACED` 보다 한참 뒤다.
 LATE = 1.0
-
-
-class SleepyModel(ToolAwareFakeModel):
-    """답하기 전에 `delay` 초를 잔다. 기한이 오면 그 잠이 취소된다."""
-
-    delay: float = 0.0
-
-    async def _agenerate(
-        self,
-        messages: list[BaseMessage],
-        stop: list[str] | None = None,
-        run_manager: AsyncCallbackManagerForLLMRun | None = None,
-        **kwargs: object,
-    ) -> ChatResult:
-        await anyio.sleep(self.delay)
-        return self._generate(messages, stop, None, **kwargs)
 
 
 class StuckConnection(FakeConnection):
@@ -6287,7 +6226,7 @@ async def test_도구_호출_도중에_실행_기한이_오면_원인은_시간_
     request = AIMessage(
         content="", tool_calls=[LangchainToolCall(name="slow", args={"seconds": 30}, id="c1")]
     )
-    model = ToolAwareFakeModel(messages=iter([request, _reply("늦은 답")]))
+    model = FakeChatModel(messages=iter([request, _reply("늦은 답")]))
 
     with serving(tmp_path) as fixture:
         plugins = FakePlugins(
@@ -6343,7 +6282,7 @@ async def test_재개도_결정_뒤_시간_안에_결말이_없으면_run_failed
     """재개의 범위는 결정 이벤트 뒤부터다. 승인된 도구가 돌아오지 않으면 그 호출이 취소되고
     tool_called 가 없다 — 프로세스가 죽은 것과 같은 모양이다. 재개 이벤트는 실제로 일어난 것이라
     결말 앞에 남는다."""
-    model = ToolAwareFakeModel(messages=iter([_tool_request("send")]))
+    model = FakeChatModel(messages=iter([_tool_request("send")]))
     tools = ScopedTools(StuckConnection({"send": "sent"}, {}))
     plugins = _gated_plugins(OneShotAgent())
     paused = await _run(OneShotAgent(), model, trace, clock, tools=tools, plugins=plugins)
@@ -6383,7 +6322,7 @@ async def test_재개마다_다시_세고_멈춰_있던_시간은_세지_않는�
 
 
 async def test_타임아웃_안에_끝나면_실행은_그대로다(trace: FakeTrace, clock: FakeClock) -> None:
-    model = GenericFakeChatModel(messages=iter([_reply("4")]))
+    model = FakeChatModel(messages=iter([_reply("4")]))
 
     events = await _run(OneShotAgent(), model, trace, clock, timeout_seconds=AMPLE)
 
@@ -6434,7 +6373,7 @@ async def test_태스크_그룹의_자식이_몰아도_run_failed_는_하나이�
         timeout_seconds=SHORT,
         default_model=DEFAULT_MODEL,
         plugins=plugins,
-        models=FakeModels(GenericFakeChatModel(messages=iter([]))),
+        models=FakeModels(FakeChatModel(messages=iter([]))),
         tools=tools,
         trace=trace,
         clock=clock,
@@ -6454,7 +6393,7 @@ async def test_결말을_쓴_뒤_도구_연결을_닫다_기한이_와도_결말
 ) -> None:
     """범위는 결말까지다. 결말이 트레이스에 선 뒤 연결의 정리가 늦은 것은 실행이 시간 안에 끝나지
     않은 것이 아니다 — 덧붙이면 결말이 둘이 되고, 멈춘 실행은 재개할 수 없게 된다."""
-    model = ToolAwareFakeModel(messages=iter([_tool_request("send") if gated else _reply("4")]))
+    model = FakeChatModel(messages=iter([_tool_request("send") if gated else _reply("4")]))
     tools = ScopedTools(FakeConnection({"send": "sent"}, {}), close_seconds=LATE)
     plugins = _gated_plugins(OneShotAgent())
 
@@ -6475,7 +6414,7 @@ async def test_run_finished_없이_돌아온_뒤_연결을_닫다_기한이_오�
     붙잡고, 닫는 도중에 온 기한은 시간 초과 대신 그것을 쓴다 — 먼저 난 실패가 결말이다. 결말은
     하나다."""
     tools = ScopedTools(FakeConnection({}, {}), close_seconds=LATE)
-    model = GenericFakeChatModel(messages=iter([]))
+    model = FakeChatModel(messages=iter([]))
 
     events = await _run(SilentAgent(), model, trace, clock, tools=tools, timeout_seconds=PACED)
 
@@ -6514,7 +6453,7 @@ async def test_에이전트가_결말_모양의_이벤트를_낸_뒤에도_돌�
     """결말은 이벤트의 종류가 아니라 런타임이 정한다 — 멈춘 것은 게이트가 멈췄을 때이고, 끝난 것은
     에이전트가 run_finished 를 마지막으로 내고 돌아왔을 때다(몸통의 끝 판정과 같다). 지어낸
     일시정지를 결말로 보면 기한이 끊은 실행이 재개할 수 있는 실행처럼 남는다."""
-    model = GenericFakeChatModel(messages=iter([]))
+    model = FakeChatModel(messages=iter([]))
 
     events = await _run(LingeringAgent(said), model, trace, clock, timeout_seconds=SHORT)
 
@@ -6540,8 +6479,10 @@ def _loaded(name: str) -> BaseAgent:
     return getattr(sys.modules[__name__], name)()
 
 
-class UnbindableModel(ToolAwareFakeModel):
+class UnbindableModel(FakeChatModel):
     """도구를 붙이는 자리에서 터지는 모델. 붙이기는 루프 밖, `ctx.llm()` 의 첫 줄에서 돈다."""
+
+    error: Exception = RuntimeError("도구를 붙일 수 없다")
 
     def bind_tools(
         self,
@@ -6550,7 +6491,7 @@ class UnbindableModel(ToolAwareFakeModel):
         tool_choice: str | None = None,
         **kwargs: object,
     ) -> Runnable[LanguageModelInput, AIMessage]:
-        raise RuntimeError("도구를 붙일 수 없다")
+        raise self.error
 
 
 class RefusingConnection(FakeConnection):
@@ -6686,7 +6627,7 @@ def _broken_request(*names: str) -> AIMessage:
 async def test_인자가_깨진_도구_호출은_원인_모델_호출의_실패로_끝난다(
     trace: FakeTrace, clock: FakeClock, reply: AIMessage, named: str
 ) -> None:
-    model = ToolAwareFakeModel(messages=iter([reply]))
+    model = FakeChatModel(messages=iter([reply]))
     tools = FakeTools({"add": "4", "mul": "4"})
 
     events = await _run(OneShotAgent(), model, trace, clock, tools=tools)
@@ -6706,7 +6647,7 @@ async def test_이름만_빈_멀쩡한_도구_호출은_깨진_호출이_아니�
     nameless = AIMessage(
         content="", tool_calls=[LangchainToolCall(name="", args={"a": 2}, id="c1")]
     )
-    model = ToolAwareFakeModel(messages=iter([nameless, _reply("끝")]))
+    model = FakeChatModel(messages=iter([nameless, _reply("끝")]))
 
     events = await _run(OneShotAgent(), model, trace, clock, tools=FakeTools({"add": "4"}))
 
@@ -6731,7 +6672,7 @@ async def test_에이전트가_모델의_예외를_그대로_다시_던지면_�
 ) -> None:
     """잡아 그대로 다시 던지면 같은 객체라 원인이 남는다. 감싸거나 예외 그룹에 넣으면 에이전트가
     실패를 자기 것으로 바꾼 것이다."""
-    model = GenericFakeChatModel(messages=_failing_replies())
+    model = FakeChatModel(messages=_failing_replies())
 
     events = await _run(HandlingAgent(how), model, trace, clock)
 
@@ -6751,7 +6692,7 @@ async def test_에이전트가_모델의_예외를_그대로_다시_던지면_�
 async def test_직접_부른_도구의_실패를_에이전트가_잡지_않으면_원인은_도구_실패다(
     connection: FakeConnection, trace: FakeTrace, clock: FakeClock
 ) -> None:
-    model = GenericFakeChatModel(messages=iter([]))
+    model = FakeChatModel(messages=iter([]))
     tools = ScopedTools(connection)
 
     events = await _run(UncaughtToolAgent(), model, trace, clock, tools=tools)
@@ -6765,7 +6706,7 @@ async def test_재개에서_거부된_직접_호출을_에이전트가_잡지_�
 ) -> None:
     """승인자가 거부한 직접 호출도 ToolError 다(`_refuse`)."""
     agent = UncaughtToolAgent("send")
-    model = GenericFakeChatModel(messages=iter([]))
+    model = FakeChatModel(messages=iter([]))
     tools = FakeTools({"send": "sent"})
     plugins = _gated_plugins(agent)
     await _run(agent, model, trace, clock, tools=tools, plugins=plugins)
@@ -6788,7 +6729,7 @@ async def test_에이전트가_스스로_만든_ToolError_를_던지면_에이�
     trace: FakeTrace, clock: FakeClock
 ) -> None:
     """타입으로 가르지 않는다. ToolError 는 sdk 의 공개 타입이라 에이전트가 던질 수 있다."""
-    model = GenericFakeChatModel(messages=iter([]))
+    model = FakeChatModel(messages=iter([]))
 
     events = await _run(SelfToolErrorAgent(), model, trace, clock)
 
@@ -6799,21 +6740,21 @@ async def test_앞서_받은_모델의_예외를_뒤에_받은_ToolError_다음�
     trace: FakeTrace, clock: FakeClock
 ) -> None:
     """기억하는 것은 마지막 하나가 아니라 그 실행 안에서 던진 예외 전부다."""
-    model = GenericFakeChatModel(messages=_failing_replies())
+    model = UnbindableModel(messages=_failing_replies(), error=NotImplementedError())
     tools = FakeTools({"add": RuntimeError("boom")})
 
     events = await _run(EarlierFailureAgent(), model, trace, clock, tools=tools)
 
     assert [e.type for e in events] == ["run_started", "tool_called", "run_failed"]
     assert _cause(events) == "model_call"
-    # 가짜 모델은 도구를 붙이지 못해 그 자리에서 먼저 던진다. 그 예외도 런타임이 던진 것이다.
+    # 이 모델은 도구를 붙이지 못해 그 자리에서 먼저 던진다. 그 예외도 런타임이 던진 것이다.
     assert _failure(events)[0].startswith("NotImplementedError")
 
 
 async def test_에이전트가_제_예외를_내면_에이전트_코드다(
     trace: FakeTrace, clock: FakeClock
 ) -> None:
-    model = GenericFakeChatModel(messages=iter([]))
+    model = FakeChatModel(messages=iter([]))
 
     events = await _run(RaisingAgent(), model, trace, clock)
 
@@ -6825,7 +6766,7 @@ async def test_에이전트가_이벤트가_아닌_값을_내면_쓰기_전에_�
     trace: FakeTrace, clock: FakeClock
 ) -> None:
     """트레이스 쓰기에서 터지기 전에 몸통이 본다. 그 값은 트레이스에 닿지 않는다."""
-    model = GenericFakeChatModel(messages=iter([]))
+    model = FakeChatModel(messages=iter([]))
     agent = _loaded(StrayValueAgent.__name__)
 
     events = await _run(agent, model, trace, clock)
@@ -6841,7 +6782,7 @@ async def test_에이전트가_이벤트가_아닌_값을_내면_쓰기_전에_�
 async def test_결말_전의_쓰기가_한_번_실패하면_그_밖이고_실패는_남는다(clock: FakeClock) -> None:
     """디스크가 한 번 거절한 쓰기다. 뒤의 run_failed 는 쓰인다."""
     trace = RefusingTrace(fail="llm_called")
-    model = GenericFakeChatModel(messages=iter([_reply("4")]))
+    model = FakeChatModel(messages=iter([_reply("4")]))
 
     events = await _run(OneShotAgent(), model, trace, clock)
 
@@ -6860,7 +6801,7 @@ async def test_연결_안에서_에이전트_자리_밖의_런타임_예외는_�
         raise RuntimeError("컨텍스트를 만들 수 없다")
 
     monkeypatch.setattr("agent_os.core.run._Context", broken)
-    model = GenericFakeChatModel(messages=iter([]))
+    model = FakeChatModel(messages=iter([]))
 
     events = await _run(OneShotAgent(), model, trace, clock)
 
@@ -6875,7 +6816,7 @@ async def test_일시정지를_쓰지_못한_실행은_멈춘_것이_아니라_�
     """일시정지는 쌓인 이벤트의 마지막이라, 그때까지의 쓰기가 실패했으면 트레이스에 없다. 멈춘
     실행이라며 덧붙이지 않으면 결말도 예외도 없이 끝난다(셀프 리뷰 표준 축)."""
     trace = RefusingTrace(fail="run_paused")
-    model = ToolAwareFakeModel(messages=iter([_tool_request("send"), _reply("unreachable")]))
+    model = FakeChatModel(messages=iter([_tool_request("send"), _reply("unreachable")]))
     tools = FakeTools({"send": "sent"})
     plugins = FakePlugins(
         {"calc": OneShotAgent()}, mcp=["srv"], servers=["srv"], requires_approval=["send"]
@@ -6905,7 +6846,7 @@ async def test_런타임이_에이전트_자리에서_던진_실패는_정리_�
 ) -> None:
     """먼저 난 실패가 결말이다 — 도구 연결의 닫기와 같은 기준을 에이전트의 닫기에도 건다(01 의
     `_closing`, 셀프 리뷰 명세 축)."""
-    model = GenericFakeChatModel(messages=iter([]))
+    model = FakeChatModel(messages=iter([]))
 
     events = await _run(SlowCleanupForgingAgent(), model, trace, clock, timeout_seconds=SHORT)
 
@@ -6953,7 +6894,7 @@ async def test_재생_구간에서_기록과_어긋나면_원인은_재개_대�
     before: BaseAgent, after: BaseAgent, trace: FakeTrace, clock: FakeClock
 ) -> None:
     """에이전트가 낸 이벤트의 대조는 몸통이 에이전트 밖에서 하지만 같은 원인이다."""
-    model = GenericFakeChatModel(messages=iter([]))
+    model = FakeChatModel(messages=iter([]))
     tools = _two_tools()
     await _run(before, model, trace, clock, tools=tools, plugins=_gated_plugins(before))
 
@@ -6970,7 +6911,7 @@ async def test_에이전트가_예외를_낸_뒤_닫기도_실패하면_결말�
     trace: FakeTrace, clock: FakeClock
 ) -> None:
     """닫기의 예외는 뒤따른 것이라 버린다."""
-    model = GenericFakeChatModel(messages=iter([]))
+    model = FakeChatModel(messages=iter([]))
     tools = FlakyCloseTools()
 
     events = await _run(RaisingAgent(), model, trace, clock, tools=tools)
@@ -6983,7 +6924,7 @@ async def test_에이전트가_예외를_낸_뒤_닫기도_실패하면_결말�
 async def test_결말_없이_돌아온_뒤_닫기가_실패하면_결말은_결말이_없다는_것이다(
     trace: FakeTrace, clock: FakeClock
 ) -> None:
-    model = GenericFakeChatModel(messages=iter([]))
+    model = FakeChatModel(messages=iter([]))
 
     events = await _run(SilentAgent(), model, trace, clock, tools=FlakyCloseTools())
 
@@ -6995,7 +6936,7 @@ async def test_선언_확인이_실패한_뒤_닫기도_실패하면_결말은_�
     trace: FakeTrace, clock: FakeClock
 ) -> None:
     """선언 확인도 연결 안에서 나므로 닫기 전에 붙잡는다."""
-    model = GenericFakeChatModel(messages=iter([]))
+    model = FakeChatModel(messages=iter([]))
     tools = FlakyCloseTools({"add": "4"})
     plugins = FakePlugins(
         {"calc": OneShotAgent()}, mcp=["srv"], servers=["srv"], requires_approval=["sned"]
@@ -7014,7 +6955,7 @@ async def test_끝난_뒤_닫기가_실패해도_실패를_덧붙이지_않고_�
     trace: FakeTrace, clock: FakeClock
 ) -> None:
     """결말은 이벤트의 종류가 아니라 몸통이 정한다. 멈춘 실행에서 닫기의 예외를 버리는 것과 같다."""
-    model = GenericFakeChatModel(messages=iter([_reply("4")]))
+    model = FakeChatModel(messages=iter([_reply("4")]))
     tools = FlakyCloseTools()
 
     events = await _run(OneShotAgent(), model, trace, clock, tools=tools)
@@ -7054,7 +6995,7 @@ async def test_끝남을_낸_뒤_예외를_낸_에이전트는_실패로_끝나�
     trace: FakeTrace,
     clock: FakeClock,
 ) -> None:
-    model = GenericFakeChatModel(messages=_failing_replies())
+    model = FakeChatModel(messages=_failing_replies())
 
     events = await _run(FinishThenAgent(then), model, trace, clock)
 
@@ -7139,7 +7080,7 @@ async def test_모델이_요청한_도구가_불릴_때_소비자는_이미_그_
     tools = FakeTools()
     witness = WitnessConnection(received)
     tools.connection = witness
-    model = ToolAwareFakeModel(messages=iter([_tool_request(), _tool_request(), _reply("4")]))
+    model = FakeChatModel(messages=iter([_tool_request(), _tool_request(), _reply("4")]))
 
     with anyio.fail_after(PACED):
         async for event in _events_of(OneShotAgent(), model, trace, clock, tools):
@@ -7172,7 +7113,7 @@ async def test_모델_호출의_이벤트를_쓰지_못하면_그_모델이_요�
     """도구를 요청한 모델 호출의 이벤트는 그 도구를 부르기 전에 트레이스에 쓰인다. 모으던 판에서는
     루프가 끝난 뒤에 쓰여, 그 쓰기가 실패해도 도구는 이미 불린 뒤였다(ADR 0039)."""
     tools = FakeTools({"add": "4"})
-    model = ToolAwareFakeModel(messages=iter([_tool_request(), _reply("4")]))
+    model = FakeChatModel(messages=iter([_tool_request(), _reply("4")]))
 
     events = await _run(OneShotAgent(), model, ModelCallUnwritableTrace(), clock, tools=tools)
 
@@ -7212,7 +7153,7 @@ async def test_함께_부른_도구_둘은_둘_다_시작한_뒤에야_끝난다
     의 변이가 잰다)."""
     tools = FakeTools()
     tools.connection = HandshakeConnection()
-    model = GenericFakeChatModel(messages=iter([]))
+    model = FakeChatModel(messages=iter([]))
 
     events = await _run(GatheringAgent(), model, trace, clock, tools=tools)
 
@@ -7255,7 +7196,7 @@ async def test_소비자가_도중에_스트림을_닫으면_에이전트의_태
     Consequences). 실행은 기한 안에 끝난다."""
     agent = AbandonedAgent()
     tools = FakeTools({"add": "4"})
-    events = _events_of(agent, GenericFakeChatModel(messages=iter([])), trace, clock, tools)
+    events = _events_of(agent, FakeChatModel(messages=iter([])), trace, clock, tools)
     assert _closable(events)
 
     with anyio.fail_after(PACED) as deadline:
@@ -7287,19 +7228,19 @@ def _model_key(name: str) -> PluginKey:
     return PluginKey(kind=PluginKind.MODEL, name=PluginName(name))
 
 
-def _answering(text: str, model_name: str) -> ToolAwareFakeModel:
+def _answering(text: str, model_name: str) -> FakeChatModel:
     """`model_name` 을 응답의 실제 모델 이름으로 내는 가짜. 어느 모델이 쓰였는지 갈린다."""
     reply = AIMessage(
         content=text,
         response_metadata={"model_name": model_name},
         usage_metadata={"input_tokens": 7, "output_tokens": 3, "total_tokens": 10},
     )
-    return ToolAwareFakeModel(messages=iter([reply]))
+    return FakeChatModel(messages=iter([reply]))
 
 
 def _idle() -> ChatModel:
     """불리지 않아야 하는 모델. 응답이 없어 불리면 터진다."""
-    return GenericFakeChatModel(messages=iter([]))
+    return FakeChatModel(messages=iter([]))
 
 
 async def test_모델_소스는_실행을_준비할_때_기본_모델의_매니페스트로_모델을_만든다(
@@ -7307,7 +7248,7 @@ async def test_모델_소스는_실행을_준비할_때_기본_모델의_매니�
 ) -> None:
     """첫 빨강이다. 가짜 모델 소스가 한 번도 불리지 않으면 이 시험이 먼저 빨갛다(명세 "좋은
     시험")."""
-    models = FakeModels(GenericFakeChatModel(messages=iter([_reply("4")])))
+    models = FakeModels(FakeChatModel(messages=iter([_reply("4")])))
     plugins = FakePlugins({"calc": OneShotAgent()})
 
     events = await _run(OneShotAgent(), _idle(), trace, clock, plugins=plugins, models=models)
@@ -7339,7 +7280,7 @@ async def test_에이전트가_model_을_적지_않으면_받은_기본_모델_�
     trace: FakeTrace, clock: FakeClock
 ) -> None:
     """기본 모델의 이름은 `default_model` 인자다(스토리 14). core 는 이름을 짓지 않는다."""
-    models = FakeModels(GenericFakeChatModel(messages=iter([_reply("4")])))
+    models = FakeModels(FakeChatModel(messages=iter([_reply("4")])))
     plugins = FakePlugins({"calc": OneShotAgent()}, models=[ALT_MODEL])
 
     await _run(
@@ -7360,7 +7301,7 @@ async def test_실행마다_모델을_새로_만들고_두_실행_사이에_바�
 ) -> None:
     """만든 모델을 캐시하지 않는다(거부한 안). 운영자가 파일의 `max_tokens` 를 고치면 다음 실행의
     모델 소스가 고친 매니페스트를 받는다(스토리 2)."""
-    models = FakeModels(GenericFakeChatModel(messages=iter([_reply("4"), _reply("5")])))
+    models = FakeModels(FakeChatModel(messages=iter([_reply("4"), _reply("5")])))
     plugins = FakePlugins({"calc": OneShotAgent()})
 
     await _run(OneShotAgent(), _idle(), trace, clock, plugins=plugins, models=models)
@@ -7440,7 +7381,7 @@ async def test_꺼진_모델을_쓰는_실행은_실행_전에_Disabled_이고_�
 async def test_기본_모델이_꺼져도_다른_모델을_고른_에이전트는_돈다(
     trace: FakeTrace, clock: FakeClock
 ) -> None:
-    models = FakeModels(GenericFakeChatModel(messages=iter([_reply("4")])))
+    models = FakeModels(FakeChatModel(messages=iter([_reply("4")])))
     plugins = FakePlugins(
         {"calc": OneShotAgent()},
         models=[DEFAULT_MODEL, ALT_MODEL],
@@ -7456,7 +7397,7 @@ async def test_기본_모델이_꺼져도_다른_모델을_고른_에이전트�
 async def test_매니페스트와_꺼진_집합은_준비_한_번에_한_번씩_읽는다(
     trace: FakeTrace, clock: FakeClock
 ) -> None:
-    models = FakeModels(GenericFakeChatModel(messages=iter([_reply("4")])))
+    models = FakeModels(FakeChatModel(messages=iter([_reply("4")])))
     plugins = FakePlugins({"calc": OneShotAgent()})
 
     await _run(OneShotAgent(), _idle(), trace, clock, plugins=plugins, models=models)
@@ -7726,7 +7667,7 @@ async def test_재개는_지금_디스크의_모델_매니페스트로_모델을
 ) -> None:
     """멈춘 사이 운영자가 `max_tokens` 를 고치면 재개가 그것을 듣는다(스토리 20). 모델 소스는
     결정 이벤트를 쓰기 전의 준비에서 불린다."""
-    model = ToolAwareFakeModel(messages=iter([_tool_request("send"), _reply("보냈다")]))
+    model = FakeChatModel(messages=iter([_tool_request("send"), _reply("보냈다")]))
     models = FakeModels(model)
     tools = _two_tools()
     plugins = _gated_plugins(OneShotAgent())
@@ -7744,7 +7685,7 @@ async def test_재개는_지금_디스크의_모델_매니페스트로_모델을
 async def test_재개는_기록된_에이전트가_고른_모델을_쓴다(
     trace: FakeTrace, clock: FakeClock
 ) -> None:
-    model = ToolAwareFakeModel(messages=iter([_tool_request("send"), _reply("보냈다")]))
+    model = FakeChatModel(messages=iter([_tool_request("send"), _reply("보냈다")]))
     models = FakeModels(model)
     tools = _two_tools()
     plugins = _gated_plugins(OneShotAgent())
@@ -7761,7 +7702,7 @@ async def test_멈춘_사이_모델이_꺼지면_재개는_Disabled_이고_트�
     trace: FakeTrace, clock: FakeClock
 ) -> None:
     """모델 꺼짐도 에이전트·mcp처럼 결정 이벤트를 쓰기 전의 준비에서 막는다."""
-    model = ToolAwareFakeModel(messages=iter([_tool_request("send"), _reply("보냈다")]))
+    model = FakeChatModel(messages=iter([_tool_request("send"), _reply("보냈다")]))
     models = FakeModels(model)
     tools = _two_tools()
     plugins = _gated_plugins(OneShotAgent())
@@ -8059,7 +8000,7 @@ async def test_스킬을_고르고_엮지_않는_에이전트의_프롬프트는
 ) -> None:
     """런타임이 `llm()` 의 프롬프트에 아무것도 붙이지 않는다(스토리 4). 모델이 받은 글과 기록된
     프롬프트가 같다는 것이 바깥 증거다."""
-    model = ToolAwareFakeModel(messages=iter([_reply("4")]))
+    model = FakeChatModel(messages=iter([_reply("4")]))
     plugins = FakePlugins({"calc": OneShotAgent()}, skills=["answer-format"])
 
     events = await _run(OneShotAgent(), model, trace, clock, plugins=plugins)
@@ -8073,14 +8014,14 @@ async def test_트레이스는_스킬_이름을_이벤트에_적지_않고_이�
     clock: FakeClock,
 ) -> None:
     plain = await _run(
-        OneShotAgent(), ToolAwareFakeModel(messages=iter([_reply("4")])), FakeTrace(), FakeClock()
+        OneShotAgent(), FakeChatModel(messages=iter([_reply("4")])), FakeTrace(), FakeClock()
     )
     picked_trace = FakeTrace()
     plugins = FakePlugins({"calc": OneShotAgent()}, skills=["answer-format"])
 
     picked = await _run(
         OneShotAgent(),
-        ToolAwareFakeModel(messages=iter([_reply("4")])),
+        FakeChatModel(messages=iter([_reply("4")])),
         picked_trace,
         clock,
         plugins=plugins,
@@ -8116,7 +8057,7 @@ async def test_첫_모델_호출_뒤_멈춘_사이_본문을_고치면_재개는
 ) -> None:
     """ADR 0041이 받아들인 한계의 한 갈래다. 재개는 지금 디스크의 본문으로 프롬프트를 엮고, 재생이
     기록된 프롬프트와 견주어 어긋난다(스토리 19)."""
-    model = ToolAwareFakeModel(messages=iter([_tool_request("send"), _reply("보냈다")]))
+    model = FakeChatModel(messages=iter([_tool_request("send"), _reply("보냈다")]))
     tools = _two_tools()
     plugins = _gated_plugins(SkilledAgent(), skills=["answer-format"])
     await _run(SkilledAgent(), model, trace, clock, tools=tools, plugins=plugins)
@@ -8132,7 +8073,7 @@ async def test_모델보다_먼저_승인_대상_도구를_부른_실행은_재�
 ) -> None:
     """ADR 0041이 받아들인 한계의 다른 갈래다. 재생할 모델 호출이 없어 대조가 없고, 바뀐 본문이 재개
     뒤 첫 `llm_called.prompt` 에 그대로 남는다."""
-    model = ToolAwareFakeModel(messages=iter([_reply("끝")]))
+    model = FakeChatModel(messages=iter([_reply("끝")]))
     tools = _two_tools()
     plugins = _gated_plugins(SkilledAgent(tool_first=True), skills=["answer-format"])
     paused = await _run(
@@ -8175,7 +8116,7 @@ async def test_멈춘_사이_스킬이_막히면_재개는_결정을_쓰기_전�
     trace: FakeTrace,
     clock: FakeClock,
 ) -> None:
-    model = ToolAwareFakeModel(messages=iter([_tool_request("send"), _reply("보냈다")]))
+    model = FakeChatModel(messages=iter([_tool_request("send"), _reply("보냈다")]))
     tools = _two_tools()
     plugins = _gated_plugins(SkilledAgent(), skills=["answer-format"])
     await _run(SkilledAgent(), model, trace, clock, tools=tools, plugins=plugins)
@@ -8275,7 +8216,7 @@ async def test_규칙이_없으면_도구_호출은_묻는다로_멈추고_서�
     trace: FakeTrace, clock: FakeClock
 ) -> None:
     """규칙 없는 가짜로 도구를 부른 실행이 멈춘다. 기본이 허용이던 때와 갈리는 자리다."""
-    model = ToolAwareFakeModel(messages=iter([_tool_request("add"), _reply("unreachable")]))
+    model = FakeChatModel(messages=iter([_tool_request("add"), _reply("unreachable")]))
     tools = FakeTools({"add": "4"})
     plugins = _ruled(OneShotAgent(), Rules())
 
@@ -8294,7 +8235,7 @@ async def test_규칙이_없으면_도구_호출은_묻는다로_멈추고_서�
 
 
 async def test_ask_에_맞는_도구는_ask_로_멈춘다(trace: FakeTrace, clock: FakeClock) -> None:
-    model = ToolAwareFakeModel(messages=iter([_tool_request("add"), _reply("unreachable")]))
+    model = FakeChatModel(messages=iter([_tool_request("add"), _reply("unreachable")]))
     tools = FakeTools({"add": "4"})
     plugins = _ruled(OneShotAgent(), _common(ask=["fake:*"], allow=["fake:add"]))
 
@@ -8309,7 +8250,7 @@ async def test_ask_에_맞는_도구는_ask_로_멈춘다(trace: FakeTrace, cloc
 async def test_allow_에_맞는_도구는_묻지_않고_부르고_규칙을_기록한다(
     trace: FakeTrace, clock: FakeClock
 ) -> None:
-    model = ToolAwareFakeModel(messages=iter([_tool_request("add"), _reply("끝")]))
+    model = FakeChatModel(messages=iter([_tool_request("add"), _reply("끝")]))
     tools = FakeTools({"add": "4"})
     plugins = _ruled(OneShotAgent(), _common(allow=["fake:add"]))
 
@@ -8338,7 +8279,7 @@ async def test_저자의_승인_요구에_든_도구는_운영자의_allow_에�
     trace: FakeTrace, clock: FakeClock
 ) -> None:
     """저자의 승인 요구는 운영자의 allow 보다 먼저라 allow 가 풀지 못한다(스토리 12)."""
-    model = ToolAwareFakeModel(messages=iter([_tool_request("send"), _reply("unreachable")]))
+    model = FakeChatModel(messages=iter([_tool_request("send"), _reply("unreachable")]))
     tools = FakeTools({"send": "sent"})
     plugins = _ruled(OneShotAgent(), _common(allow=["fake:*"]), requires_approval=["send"])
 
@@ -8353,7 +8294,7 @@ async def test_저자의_승인_요구에_든_도구는_운영자의_allow_에�
 async def test_운영자의_deny_는_도구를_부르지_않고_모델이_거부를_받아_이어_간다(
     trace: FakeTrace, clock: FakeClock
 ) -> None:
-    model = ToolAwareFakeModel(messages=iter([_tool_request("send"), _reply("못 보냈다")]))
+    model = FakeChatModel(messages=iter([_tool_request("send"), _reply("못 보냈다")]))
     tools = FakeTools({"send": "sent"})
     plugins = _ruled(OneShotAgent(), _common(deny=["fake:send"], allow=["fake:*"]))
 
@@ -8383,7 +8324,7 @@ async def test_운영자의_deny_는_도구를_부르지_않고_모델이_거부
 async def test_직접_부른_도구가_deny_이면_같은_문구의_ToolError_다(
     trace: FakeTrace, clock: FakeClock
 ) -> None:
-    model = GenericFakeChatModel(messages=iter([]))
+    model = FakeChatModel(messages=iter([]))
     tools = FakeTools({"add": "4"})
     plugins = _ruled(DirectToolAgent(), _common(deny=["add"]))
 
@@ -8395,7 +8336,7 @@ async def test_직접_부른_도구가_deny_이면_같은_문구의_ToolError_�
 
 
 async def test_deny_는_저자의_승인_요구보다_먼저다(trace: FakeTrace, clock: FakeClock) -> None:
-    model = ToolAwareFakeModel(messages=iter([_tool_request("send"), _reply("끝")]))
+    model = FakeChatModel(messages=iter([_tool_request("send"), _reply("끝")]))
     tools = FakeTools({"send": "sent"})
     plugins = _ruled(OneShotAgent(), _common(deny=["send"]), requires_approval=["send"])
 
@@ -8410,7 +8351,7 @@ async def test_deny_는_저자의_승인_요구보다_먼저다(trace: FakeTrace
 async def test_deny_에_맞는_도구는_모델의_도구_목록에서_빠진다(
     trace: FakeTrace, clock: FakeClock
 ) -> None:
-    model = ToolAwareFakeModel(messages=iter([_reply("끝")]))
+    model = FakeChatModel(messages=iter([_reply("끝")]))
     tools = FakeTools({"add": "4", "send": "sent", "ask_me": "?"})
     rules = _common(deny=["send"], ask=["ask_me"], allow=["fake:add"])
     plugins = _ruled(OneShotAgent(), rules, requires_approval=[])
@@ -8421,7 +8362,7 @@ async def test_deny_에_맞는_도구는_모델의_도구_목록에서_빠진다
 
 
 async def test_모두_deny_이면_도구_없는_모델을_부른다(trace: FakeTrace, clock: FakeClock) -> None:
-    model = ToolAwareFakeModel(messages=iter([_reply("끝")]))
+    model = FakeChatModel(messages=iter([_reply("끝")]))
     tools = FakeTools({"add": "4", "send": "sent"})
     plugins = _ruled(OneShotAgent(), _common(deny=["fake:*"]))
 
@@ -8435,7 +8376,7 @@ async def test_거르기_전의_목록에_대어_승인_요구가_가리키는_�
     trace: FakeTrace, clock: FakeClock
 ) -> None:
     """deny 로 모델 목록에서 빠진 도구라도 저자의 승인 요구가 가리킨 도구는 실재한다."""
-    model = ToolAwareFakeModel(messages=iter([_reply("끝")]))
+    model = FakeChatModel(messages=iter([_reply("끝")]))
     tools = FakeTools({"send": "sent"})
     plugins = _ruled(OneShotAgent(), _common(deny=["send"]), requires_approval=["send"])
 
@@ -8447,7 +8388,7 @@ async def test_거르기_전의_목록에_대어_승인_요구가_가리키는_�
 async def test_연결에_없는_이름은_묻지_않고_접두_없는_문구로_거부되어_이어_간다(
     trace: FakeTrace, clock: FakeClock
 ) -> None:
-    model = ToolAwareFakeModel(messages=iter([_tool_request("ghost"), _reply("없다더라")]))
+    model = FakeChatModel(messages=iter([_tool_request("ghost"), _reply("없다더라")]))
     tools = FakeTools({"add": "4"})
     plugins = _ruled(OneShotAgent(), Rules())
 
@@ -8475,7 +8416,7 @@ async def test_도구마다_서버가_달라도_적용_규칙은_그_도구의_�
 ) -> None:
     """`alpha:send` 만 allow 이고 같은 이름이 아닌 `beta:drop` 은 규칙이 없어 묻는다."""
     owners = {"send": PluginName("alpha"), "drop": PluginName("beta")}
-    model = ToolAwareFakeModel(messages=iter([_tool_request("send", "drop"), _reply("끝")]))
+    model = FakeChatModel(messages=iter([_tool_request("send", "drop"), _reply("끝")]))
     tools = FakeTools({"send": "sent", "drop": "gone"}, owners=owners)
     plugins = _ruled(OneShotAgent(), _common(allow=["alpha:*"]))
 
@@ -8491,7 +8432,7 @@ async def test_도구마다_서버가_달라도_적용_규칙은_그_도구의_�
 async def test_실행마다_규칙_파일을_한_번_읽고_재개도_다시_읽는다(
     trace: FakeTrace, clock: FakeClock
 ) -> None:
-    model = ToolAwareFakeModel(messages=iter([_tool_request("send"), _reply("보냈다")]))
+    model = FakeChatModel(messages=iter([_tool_request("send"), _reply("보냈다")]))
     tools = FakeTools({"send": "sent"})
     plugins = _ruled(OneShotAgent(), _common(ask=["fake:send"]))
 
@@ -8505,7 +8446,7 @@ async def test_실행마다_규칙_파일을_한_번_읽고_재개도_다시_읽
 async def test_멈춘_사이_ask_가_deny_가_되면_승인해도_도구는_불리지_않는다(
     trace: FakeTrace, clock: FakeClock
 ) -> None:
-    model = ToolAwareFakeModel(messages=iter([_tool_request("send"), _reply("못 보냈다")]))
+    model = FakeChatModel(messages=iter([_tool_request("send"), _reply("못 보냈다")]))
     tools = FakeTools({"send": "sent"})
     plugins = _ruled(OneShotAgent(), _common(ask=["fake:send"]))
     await _run(OneShotAgent(), model, trace, clock, tools=tools, plugins=plugins)
@@ -8522,7 +8463,7 @@ async def test_멈춘_사이_ask_가_deny_가_되면_승인해도_도구는_불�
 async def test_멈춘_사이_deny_가_되면_거부_결정에서도_deny_로_기록한다(
     trace: FakeTrace, clock: FakeClock
 ) -> None:
-    model = ToolAwareFakeModel(messages=iter([_tool_request("send"), _reply("못 보냈다")]))
+    model = FakeChatModel(messages=iter([_tool_request("send"), _reply("못 보냈다")]))
     tools = FakeTools({"send": "sent"})
     plugins = _ruled(OneShotAgent(), _common(ask=["fake:send"]))
     await _run(OneShotAgent(), model, trace, clock, tools=tools, plugins=plugins)
@@ -8541,7 +8482,7 @@ async def test_멈춘_사이_ask_가_allow_로_바뀌면_승인이_불리고_멈
     trace: FakeTrace, clock: FakeClock
 ) -> None:
     """양성 대조: deny 가 아닌 변화에서는 승인이 도구를 부른다. 기록은 멈춘 까닭 그대로다."""
-    model = ToolAwareFakeModel(messages=iter([_tool_request("send"), _reply("보냈다")]))
+    model = FakeChatModel(messages=iter([_tool_request("send"), _reply("보냈다")]))
     tools = FakeTools({"send": "sent"})
     plugins = _ruled(OneShotAgent(), _common(ask=["fake:send"]))
     await _run(OneShotAgent(), model, trace, clock, tools=tools, plugins=plugins)
@@ -8558,7 +8499,7 @@ async def test_멈춘_사이_ask_가_allow_로_바뀌면_승인이_불리고_멈
 async def test_칸_없는_옛_멈춤_기록의_결정은_승인_요구로_기록한다(
     decision: Decision, trace: FakeTrace, clock: FakeClock
 ) -> None:
-    model = ToolAwareFakeModel(messages=iter([_tool_request("send"), _reply("끝")]))
+    model = FakeChatModel(messages=iter([_tool_request("send"), _reply("끝")]))
     tools = FakeTools({"send": "sent"})
     plugins = _ruled(OneShotAgent(), _common(allow=["fake:*"]), requires_approval=["send"])
     await _run(OneShotAgent(), model, trace, clock, tools=tools, plugins=plugins)
@@ -8576,7 +8517,7 @@ async def test_칸_없는_옛_멈춤_기록의_결정은_승인_요구로_기록
 
 
 async def test_거부_결정의_호출도_멈춘_까닭을_기록한다(trace: FakeTrace, clock: FakeClock) -> None:
-    model = ToolAwareFakeModel(messages=iter([_tool_request("send"), _reply("끝")]))
+    model = FakeChatModel(messages=iter([_tool_request("send"), _reply("끝")]))
     tools = FakeTools({"send": "sent"})
     plugins = _ruled(OneShotAgent(), _common(ask=["fake:send"]))
     await _run(OneShotAgent(), model, trace, clock, tools=tools, plugins=plugins)
@@ -8593,7 +8534,7 @@ async def test_거부_결정의_호출도_멈춘_까닭을_기록한다(trace: F
 async def test_멈춘_도구가_연결에서_사라지면_결정은_소비되고_없는_도구로_거부된다(
     trace: FakeTrace, clock: FakeClock
 ) -> None:
-    model = ToolAwareFakeModel(messages=iter([_tool_request("send"), _reply("없다더라")]))
+    model = FakeChatModel(messages=iter([_tool_request("send"), _reply("없다더라")]))
     plugins = _ruled(OneShotAgent(), _common(ask=["fake:send"]))
     await _run(
         OneShotAgent(), model, trace, clock, tools=FakeTools({"send": "sent"}), plugins=plugins
@@ -8617,7 +8558,7 @@ async def test_멈춘_도구가_연결에서_사라지면_결정은_소비되고
 async def test_재생_구간의_기록은_다시_쓰이지_않아_옛_줄의_없음이_새_값으로_채워지지_않는다(
     trace: FakeTrace, clock: FakeClock
 ) -> None:
-    model = ToolAwareFakeModel(messages=iter([_tool_request("add", "send"), _reply("끝")]))
+    model = FakeChatModel(messages=iter([_tool_request("add", "send"), _reply("끝")]))
     tools = FakeTools({"add": "4", "send": "sent"})
     plugins = _ruled(OneShotAgent(), _common(allow=["fake:add"], ask=["fake:send"]))
     await _run(OneShotAgent(), model, trace, clock, tools=tools, plugins=plugins)
@@ -8635,7 +8576,7 @@ async def test_재생_구간의_기록은_다시_쓰이지_않아_옛_줄의_없
 async def test_규칙_파일이_깨졌으면_실행_식별자도_트레이스도_없이_PluginError_다(
     trace: FakeTrace, clock: FakeClock
 ) -> None:
-    model = GenericFakeChatModel(messages=iter([]))
+    model = FakeChatModel(messages=iter([]))
     plugins = FakePlugins(
         {"calc": OneShotAgent()}, corrupt_rules="운영자 파일이 깨졌다: rules.toml"
     )
@@ -8651,7 +8592,7 @@ async def test_두_운영자_파일이_모두_깨졌으면_규칙_파일의_문�
     trace: FakeTrace, clock: FakeClock
 ) -> None:
     """규칙 파일을 먼저 읽고 꺼진 집합을 읽는다."""
-    model = GenericFakeChatModel(messages=iter([]))
+    model = FakeChatModel(messages=iter([]))
     plugins = FakePlugins(
         {"calc": OneShotAgent()},
         corrupt="운영자 파일이 깨졌다: disabled.toml",
@@ -8667,7 +8608,7 @@ async def test_두_운영자_파일이_모두_깨졌으면_규칙_파일의_문�
 async def test_멈춘_사이_규칙_파일이_깨지면_재개는_결정을_쓰기_전에_끝난다(
     trace: FakeTrace, clock: FakeClock
 ) -> None:
-    model = ToolAwareFakeModel(messages=iter([_tool_request("send"), _reply("끝")]))
+    model = FakeChatModel(messages=iter([_tool_request("send"), _reply("끝")]))
     tools = FakeTools({"send": "sent"})
     plugins = _ruled(OneShotAgent(), _common(ask=["fake:send"]))
     await _run(OneShotAgent(), model, trace, clock, tools=tools, plugins=plugins)
@@ -8759,7 +8700,7 @@ async def test_마스킹된_인자를_가진_도구라도_풀렸거나_막혔으
     rules: Rules, trace: FakeTrace, clock: FakeClock
 ) -> None:
     """양성 대조. allow 는 묻지 않고 deny 는 부르지 않으므로 충돌이 아니다."""
-    model = ToolAwareFakeModel(messages=iter([_reply("끝")]))
+    model = FakeChatModel(messages=iter([_reply("끝")]))
     tools = FakeTools({"send": "sent"}, params={"send": ["token"]})
     plugins = _masked_plugins(rules)
 
@@ -8780,7 +8721,7 @@ async def test_마스킹된_인자를_가진_도구가_여럿이_걸리면_선�
 async def test_마스킹된_인자가_비어_있는_선언은_마스킹이_아니라_충돌하지_않는다(
     trace: FakeTrace, clock: FakeClock
 ) -> None:
-    model = ToolAwareFakeModel(messages=iter([_reply("끝")]))
+    model = FakeChatModel(messages=iter([_reply("끝")]))
     plugins = _masked_plugins(Rules(), secret_args={"send": []})
 
     events = await _run(OneShotAgent(), model, trace, clock, plugins=plugins)
@@ -8819,7 +8760,7 @@ TABLE_MISSING = (
 async def test_그_에이전트의_표가_가리키는_도구가_연결에_없으면_연결_직후_실패한다(
     agent_table: RuleSet, place: str, trace: FakeTrace, clock: FakeClock
 ) -> None:
-    model = ToolAwareFakeModel(messages=iter([_reply("unreachable")]))
+    model = FakeChatModel(messages=iter([_reply("unreachable")]))
     tools = _two_tool_connection()
     plugins = _table_plugins(agent_table)
 
@@ -8839,7 +8780,7 @@ async def test_deny_의_오타는_같은_도구에_맞는_공통_allow_가_있�
 ) -> None:
     """스토리 6. 오타가 난 deny 는 아무것도 막지 못하고 공통 allow 가 `send` 를 묻지 않고 돌릴
     뻔했다. 모델이 `send` 를 부르기 전에 연결 직후 실패한다."""
-    model = ToolAwareFakeModel(messages=iter([_tool_request("send"), _reply("unreachable")]))
+    model = FakeChatModel(messages=iter([_tool_request("send"), _reply("unreachable")]))
     tools = _two_tool_connection()
     plugins = _table_plugins(_table(deny=["sned"]))
 
@@ -8909,7 +8850,7 @@ async def test_연결에_실재하거나_패턴인_줄은_어긋나지_않고_�
 ) -> None:
     """deny 에 맞아 모델 목록에서 빠진 도구를 가리키는 줄도 거르기 전의 전체 목록에 대므로
     실재한다."""
-    model = ToolAwareFakeModel(messages=iter([_reply("끝")]))
+    model = FakeChatModel(messages=iter([_reply("끝")]))
     plugins = _table_plugins(agent_table)
 
     events = await _run(
@@ -8922,7 +8863,7 @@ async def test_연결에_실재하거나_패턴인_줄은_어긋나지_않고_�
 async def test_공통_표의_오타는_검사하지_않고_돈다(trace: FakeTrace, clock: FakeClock) -> None:
     """받아들인 잔여다. 공통 표의 줄은 여러 에이전트에 걸쳐 한 실행에서 다 대 볼 수 없어 모양만
     본다."""
-    model = ToolAwareFakeModel(messages=iter([_reply("끝")]))
+    model = FakeChatModel(messages=iter([_reply("끝")]))
     common = _table(deny=["snd"], allow=["fake:*"])
     plugins = _table_plugins(_table(), common=common)
 
@@ -8937,7 +8878,7 @@ async def test_다른_에이전트의_표의_오타는_이_에이전트의_실�
     trace: FakeTrace, clock: FakeClock
 ) -> None:
     """에이전트 표의 에이전트 이름이 틀리면 그 표는 어느 실행에도 걸리지 않는다(받아들인 잔여)."""
-    model = ToolAwareFakeModel(messages=iter([_reply("끝")]))
+    model = FakeChatModel(messages=iter([_reply("끝")]))
     rules = _agent_rules(_table(allow=["fake:*"]), other=_table(deny=["snd"]))
     plugins = FakePlugins({"calc": OneShotAgent()}, mcp=["fake"], servers=["fake"], rules=rules)
 
@@ -8980,7 +8921,7 @@ def _both_servers_ask() -> FakePlugins:
 
 
 async def _paused_on_alpha(
-    plugins: FakePlugins, model: ToolAwareFakeModel, trace: FakeTrace, clock: FakeClock
+    plugins: FakePlugins, model: FakeChatModel, trace: FakeTrace, clock: FakeClock
 ) -> None:
     """`alpha` 서버의 `send` 에서 멈춘 실행(run-1)."""
     tools = FakeTools({"send": "sent"}, owners={"send": ALPHA})
@@ -8991,7 +8932,7 @@ async def test_멈춘_사이_같은_이름의_도구가_다른_서버에서_오�
     trace: FakeTrace, clock: FakeClock
 ) -> None:
     """스토리 8. 승인은 운영자가 본 그 서버의 그 도구에만 적용된다."""
-    model = ToolAwareFakeModel(messages=iter([_tool_request("send"), _reply("unreachable")]))
+    model = FakeChatModel(messages=iter([_tool_request("send"), _reply("unreachable")]))
     plugins = _both_servers_ask()
     await _paused_on_alpha(plugins, model, trace, clock)
     moved = FakeTools({"send": "sent"}, owners={"send": BETA})
@@ -9010,7 +8951,7 @@ async def test_멈춘_사이_같은_이름의_도구가_다른_서버에서_오�
 
 async def test_같은_서버의_같은_도구면_결정이_적용된다(trace: FakeTrace, clock: FakeClock) -> None:
     """양성 대조."""
-    model = ToolAwareFakeModel(messages=iter([_tool_request("send"), _reply("보냈다")]))
+    model = FakeChatModel(messages=iter([_tool_request("send"), _reply("보냈다")]))
     plugins = _both_servers_ask()
     await _paused_on_alpha(plugins, model, trace, clock)
     same = FakeTools({"send": "sent"}, owners={"send": ALPHA})
@@ -9031,7 +8972,7 @@ async def test_서버가_다른_거부_결정도_다른_호출에_적용되지_�
     trace: FakeTrace, clock: FakeClock
 ) -> None:
     """거부도 마찬가지다. 거부한 호출과 다른 서버의 도구가 대신 거부되는 일은 없다."""
-    model = ToolAwareFakeModel(messages=iter([_tool_request("send"), _reply("unreachable")]))
+    model = FakeChatModel(messages=iter([_tool_request("send"), _reply("unreachable")]))
     plugins = _both_servers_ask()
     await _paused_on_alpha(plugins, model, trace, clock)
     moved = FakeTools({"send": "sent"}, owners={"send": BETA})
@@ -9048,7 +8989,7 @@ async def test_서버_칸이_없는_옛_멈춤_기록은_서버를_대_보지_�
     trace: FakeTrace, clock: FakeClock
 ) -> None:
     """이 기능 전에 멈춘 실행의 받아들인 비대칭이다."""
-    model = ToolAwareFakeModel(messages=iter([_tool_request("send"), _reply("보냈다")]))
+    model = FakeChatModel(messages=iter([_tool_request("send"), _reply("보냈다")]))
     plugins = _both_servers_ask()
     await _paused_on_alpha(plugins, model, trace, clock)
     trace.events = [
@@ -9074,7 +9015,7 @@ async def test_서버_칸이_없는_쪽은_문구에_서버_없음으로_적는�
 ) -> None:
     """옛 멈춤 기록(서버 없음)에서 에이전트가 바뀌어 연결에 없는 도구를 부르면 이름이 달라
     불일치이고, 서버를 모르는 양쪽이 모두 `(서버 없음)` 이다."""
-    model = GenericFakeChatModel(messages=iter([]))
+    model = FakeChatModel(messages=iter([]))
     tools = FakeTools({"send": "sent", "delete": "gone"})
     plugins = _ruled(ExcusingAgent(), _common(ask=["fake:send", "fake:delete"]))
     await _run(ExcusingAgent(), model, trace, clock, tools=tools, plugins=plugins)
@@ -9162,7 +9103,7 @@ class MixedAgent:
 async def test_턴의_끝이_3이면_세_턴_내내_도구를_내는_실행은_3턴에서_loop_limit으로_끝난다(
     trace: FakeTrace, clock: FakeClock
 ) -> None:
-    model = ToolAwareFakeModel(messages=itertools.repeat(_tool_request()))
+    model = FakeChatModel(messages=itertools.repeat(_tool_request()))
     tools = FakeTools({"add": "4"})
     plugins = FakePlugins({"calc": OneShotAgent()}, max_turns=3)
 
@@ -9179,7 +9120,7 @@ async def test_턴의_끝이_3이면_세_턴_내내_도구를_내는_실행은_3
 async def test_턴의_끝을_적지_않으면_10턴째에_loop_limit이고_문구가_10을_싣는다(
     trace: FakeTrace, clock: FakeClock
 ) -> None:
-    model = ToolAwareFakeModel(messages=itertools.repeat(_tool_request()))
+    model = FakeChatModel(messages=itertools.repeat(_tool_request()))
     plugins = FakePlugins({"calc": OneShotAgent()})
 
     events = await _run(
@@ -9195,7 +9136,7 @@ async def test_턴의_끝이_10이면_칸이_없을_때와_같이_돈다(
     trace: FakeTrace, clock: FakeClock
 ) -> None:
     """10은 천장이고 적을 수 있는 값이다. 11부터 거부된다."""
-    model = ToolAwareFakeModel(messages=itertools.repeat(_tool_request()))
+    model = FakeChatModel(messages=itertools.repeat(_tool_request()))
     plugins = FakePlugins({"calc": OneShotAgent()}, max_turns=10)
 
     events = await _run(
@@ -9209,7 +9150,7 @@ async def test_턴의_끝이_10이면_칸이_없을_때와_같이_돈다(
 async def test_턴의_끝이_10을_넘으면_실행을_시작하기_전에_PluginError로_거부한다(
     trace: FakeTrace, clock: FakeClock
 ) -> None:
-    model = ToolAwareFakeModel(messages=iter([]))
+    model = FakeChatModel(messages=iter([]))
     tools = FakeTools({"add": "4"})
     plugins = FakePlugins({"calc": OneShotAgent()}, max_turns=11)
 
@@ -9227,7 +9168,7 @@ async def test_턴의_끝이_10을_넘으면_실행을_시작하기_전에_Plugi
 
 
 async def test_턴의_끝_거부는_mcp의_깨짐보다_먼저_난다(trace: FakeTrace, clock: FakeClock) -> None:
-    model = ToolAwareFakeModel(messages=iter([]))
+    model = FakeChatModel(messages=iter([]))
     plugins = FakePlugins({"calc": OneShotAgent()}, mcp=["ghost"], max_turns=11)
 
     with pytest.raises(PluginError, match="max_turns") as caught:
@@ -9239,7 +9180,7 @@ async def test_턴의_끝_거부는_mcp의_깨짐보다_먼저_난다(trace: Fak
 async def test_턴의_끝_거부는_꺼진_에이전트여도_꺼짐보다_먼저_난다(
     trace: FakeTrace, clock: FakeClock
 ) -> None:
-    model = ToolAwareFakeModel(messages=iter([]))
+    model = FakeChatModel(messages=iter([]))
     plugins = FakePlugins({"calc": OneShotAgent()}, disabled=[_agent_key("calc")], max_turns=11)
 
     with pytest.raises(PluginError, match="max_turns") as caught:
@@ -9251,7 +9192,7 @@ async def test_턴의_끝_거부는_꺼진_에이전트여도_꺼짐보다_먼�
 
 async def test_턴의_끝_거부는_없는_에이전트보다_뒤다(trace: FakeTrace, clock: FakeClock) -> None:
     """부재가 앞이다. 매니페스트가 없으면 읽을 값이 없다."""
-    model = ToolAwareFakeModel(messages=iter([]))
+    model = FakeChatModel(messages=iter([]))
     plugins = FakePlugins({}, max_turns=11)
 
     with pytest.raises(Absent):
@@ -9261,7 +9202,7 @@ async def test_턴의_끝_거부는_없는_에이전트보다_뒤다(trace: Fake
 async def test_멈춘_사이_턴의_끝을_10_넘게_고치면_재개는_결정을_쓰기_전에_거부된다(
     trace: FakeTrace, clock: FakeClock
 ) -> None:
-    model = ToolAwareFakeModel(messages=iter([_tool_request("send"), _reply("끝")]))
+    model = FakeChatModel(messages=iter([_tool_request("send"), _reply("끝")]))
     tools = _two_tools()
     plugins = _gated_plugins(OneShotAgent())
     await _run(OneShotAgent(), model, trace, clock, tools=tools, plugins=plugins)
@@ -9281,7 +9222,7 @@ async def test_멈춘_사이_턴의_끝을_낮추면_재생된_턴이_새_끝을
     trace: FakeTrace, clock: FakeClock
 ) -> None:
     replies = [_tool_request("add"), _tool_request("add"), _tool_request("send"), _reply("끝")]
-    model = ToolAwareFakeModel(messages=iter(replies))
+    model = FakeChatModel(messages=iter(replies))
     tools = _two_tools()
     plugins = _gated_plugins(OneShotAgent())
     await _run(OneShotAgent(), model, trace, clock, tools=tools, plugins=plugins)
@@ -9305,7 +9246,7 @@ async def test_끝이_2인_에이전트가_도구를_셋_내면_셋째는_불리
     trace: FakeTrace, clock: FakeClock
 ) -> None:
     replies = [_tool_request(), _tool_request(), _tool_request(), _reply("답")]
-    model = ToolAwareFakeModel(messages=iter(replies))
+    model = FakeChatModel(messages=iter(replies))
     tools = FakeTools({"add": "4"})
     plugins = FakePlugins({"calc": OneShotAgent()}, max_tool_calls=2)
 
@@ -9328,7 +9269,7 @@ async def test_끝이_2인_에이전트가_도구를_셋_내면_셋째는_불리
 
 
 async def test_한_턴에_셋을_내도_같다(trace: FakeTrace, clock: FakeClock) -> None:
-    model = ToolAwareFakeModel(messages=iter([_tool_request("add", "add", "add"), _reply("답")]))
+    model = FakeChatModel(messages=iter([_tool_request("add", "add", "add"), _reply("답")]))
     tools = FakeTools({"add": "4"})
     plugins = FakePlugins({"calc": OneShotAgent()}, max_tool_calls=2)
 
@@ -9342,7 +9283,7 @@ async def test_한_턴에_셋을_내도_같다(trace: FakeTrace, clock: FakeCloc
 async def test_끝을_넘은_호출의_결과가_도구_결과로_모델에_돌아간다(
     trace: FakeTrace, clock: FakeClock
 ) -> None:
-    model = ToolAwareFakeModel(messages=iter([_tool_request("add", "add"), _reply("답")]))
+    model = FakeChatModel(messages=iter([_tool_request("add", "add"), _reply("답")]))
     plugins = FakePlugins({"calc": OneShotAgent()}, max_tool_calls=1)
 
     await _run(OneShotAgent(), model, trace, clock, tools=FakeTools({"add": "4"}), plugins=plugins)
@@ -9361,7 +9302,7 @@ async def test_결말이_무엇이든_도구를_부르는_시도_하나가_한_�
 ) -> None:
     """연결에 없는 이름, 운영자의 deny, 도구의 실패가 모두 한 번이라 둘째 시도가 끝을 넘는다."""
     replies = [_tool_request(first), _tool_request("add"), _reply("답")]
-    model = ToolAwareFakeModel(messages=iter(replies))
+    model = FakeChatModel(messages=iter(replies))
     tools = FakeTools({"add": "4", "send": "sent", "boom": RuntimeError("터졌다")})
     rules = _common(deny=["fake:send"], allow=["fake:*"])
     plugins = FakePlugins({"calc": OneShotAgent()}, rules=rules, max_tool_calls=1)
@@ -9377,7 +9318,7 @@ async def test_결말이_무엇이든_도구를_부르는_시도_하나가_한_�
 async def test_끝을_넘은_호출의_기록은_마스킹을_지난_인자를_싣는다(
     trace: FakeTrace, clock: FakeClock
 ) -> None:
-    model = ToolAwareFakeModel(messages=iter([_tool_request("add", "add"), _reply("답")]))
+    model = FakeChatModel(messages=iter([_tool_request("add", "add"), _reply("답")]))
     tools = FakeTools({"add": "4"}, params={"add": ["a", "b"]})
     plugins = FakePlugins(
         {"calc": OneShotAgent()},
@@ -9402,7 +9343,7 @@ async def test_끝을_넘은_호출은_승인_대상이어도_묻지_않고_거�
     trace: FakeTrace, clock: FakeClock
 ) -> None:
     replies = [_tool_request("add"), _tool_request("send"), _reply("답")]
-    model = ToolAwareFakeModel(messages=iter(replies))
+    model = FakeChatModel(messages=iter(replies))
     tools = _two_tools()
     plugins = _gated_plugins(OneShotAgent())
     plugins.max_tool_calls = 1
@@ -9420,7 +9361,7 @@ async def test_끝을_넘은_호출은_연결에_없는_이름이어도_deny인_
     trace: FakeTrace, clock: FakeClock
 ) -> None:
     replies = [_tool_request("add"), _tool_request("ghost", "send"), _reply("답")]
-    model = ToolAwareFakeModel(messages=iter(replies))
+    model = FakeChatModel(messages=iter(replies))
     tools = FakeTools({"add": "4", "send": "sent"})
     rules = _common(deny=["fake:send"], allow=["fake:*"])
     plugins = FakePlugins({"calc": OneShotAgent()}, rules=rules, max_tool_calls=1)
@@ -9443,7 +9384,7 @@ async def test_직접_부른_에이전트는_같은_문구의_ToolError를_받�
 
     events = await _run(
         ThriceDirectAgent(),
-        GenericFakeChatModel(messages=iter([])),
+        FakeChatModel(messages=iter([])),
         trace,
         clock,
         tools=tools,
@@ -9463,7 +9404,7 @@ async def test_직접_부른_에이전트가_ToolError를_흘리면_원인은_to
 
     events = await _run(
         ThriceLeakyAgent(),
-        GenericFakeChatModel(messages=iter([])),
+        FakeChatModel(messages=iter([])),
         trace,
         clock,
         tools=tools,
@@ -9477,7 +9418,7 @@ async def test_직접_부른_에이전트가_ToolError를_흘리면_원인은_to
 async def test_루프의_호출과_직접_호출은_실행_하나의_같은_셈에_든다(
     trace: FakeTrace, clock: FakeClock
 ) -> None:
-    model = ToolAwareFakeModel(messages=iter([_tool_request(), _reply("답")]))
+    model = FakeChatModel(messages=iter([_tool_request(), _reply("답")]))
     tools = FakeTools({"add": "4"})
     plugins = FakePlugins({"calc": MixedAgent()}, max_tool_calls=2)
 
@@ -9491,7 +9432,7 @@ async def test_루프의_호출과_직접_호출은_실행_하나의_같은_셈�
 async def test_도구_호출의_끝을_적지_않은_에이전트는_도구를_몇_번이든_부른다(
     trace: FakeTrace, clock: FakeClock
 ) -> None:
-    model = ToolAwareFakeModel(messages=iter([_tool_request(*["add"] * 15), _reply("답")]))
+    model = FakeChatModel(messages=iter([_tool_request(*["add"] * 15), _reply("답")]))
     tools = FakeTools({"add": "4"})
     plugins = FakePlugins({"calc": OneShotAgent()})
 
@@ -9506,7 +9447,7 @@ async def test_재개한_실행에서_재생된_호출도_다시_세어져_승�
     trace: FakeTrace, clock: FakeClock
 ) -> None:
     replies = [_tool_request("add"), _tool_request("send"), _tool_request("add"), _reply("답")]
-    model = ToolAwareFakeModel(messages=iter(replies))
+    model = FakeChatModel(messages=iter(replies))
     tools = _two_tools()
     plugins = _gated_plugins(OneShotAgent())
     plugins.max_tool_calls = 2
@@ -9524,7 +9465,7 @@ async def test_재개한_실행에서_재생된_호출도_다시_세어져_승�
 
 async def test_승인자의_거부도_한_번으로_세어진다(trace: FakeTrace, clock: FakeClock) -> None:
     replies = [_tool_request("send"), _tool_request("add"), _tool_request("add"), _reply("답")]
-    model = ToolAwareFakeModel(messages=iter(replies))
+    model = FakeChatModel(messages=iter(replies))
     tools = _two_tools()
     plugins = _gated_plugins(OneShotAgent())
     plugins.max_tool_calls = 2
@@ -9550,7 +9491,7 @@ async def test_멈춘_사이_끝을_낮추면_멈춘_호출은_승인이어도_�
     trace: FakeTrace, clock: FakeClock
 ) -> None:
     replies = [_tool_request("add"), _tool_request("add"), _tool_request("send"), _reply("끝")]
-    model = ToolAwareFakeModel(messages=iter(replies))
+    model = FakeChatModel(messages=iter(replies))
     tools = _two_tools()
     plugins = _gated_plugins(OneShotAgent())
     plugins.max_tool_calls = 5
@@ -9595,7 +9536,7 @@ def _locked(
 async def test_따지지_않거나_로그인한_실행은_로그인_요구가_걸린_도구를_부른다(
     trace: FakeTrace, clock: FakeClock, login: LoginCheck
 ) -> None:
-    model = ToolAwareFakeModel(messages=iter([_tool_request("add"), _reply("끝")]))
+    model = FakeChatModel(messages=iter([_tool_request("add"), _reply("끝")]))
     tools = _two_tools()
 
     events = await _run(
@@ -9616,7 +9557,7 @@ async def test_따지지_않거나_로그인한_실행은_로그인_요구가_�
 async def test_로그인하지_않은_실행은_도구를_부르지_않고_실패로_끝낸다(
     trace: FakeTrace, clock: FakeClock
 ) -> None:
-    model = ToolAwareFakeModel(messages=iter([_tool_request("add"), _reply("unreachable")]))
+    model = FakeChatModel(messages=iter([_tool_request("add"), _reply("unreachable")]))
     tools = _two_tools()
 
     events = await _run(
@@ -9649,7 +9590,7 @@ async def test_로그인하지_않은_실행은_도구를_부르지_않고_실�
 async def test_에이전트가_직접_부른_도구도_같은_문을_지난다(
     trace: FakeTrace, clock: FakeClock
 ) -> None:
-    model = GenericFakeChatModel(messages=iter([]))
+    model = FakeChatModel(messages=iter([]))
     tools = _two_tools()
 
     events = await _run(
@@ -9670,7 +9611,7 @@ async def test_에이전트가_직접_부른_도구도_같은_문을_지난다(
 async def test_로그인한_실행의_호출에는_승인_규칙이_그대로_적용된다(
     trace: FakeTrace, clock: FakeClock
 ) -> None:
-    model = ToolAwareFakeModel(messages=iter([_tool_request("add"), _reply("unreachable")]))
+    model = FakeChatModel(messages=iter([_tool_request("add"), _reply("unreachable")]))
     plugins = _locked(OneShotAgent(), ask=["fake:add"])
 
     events = await _run(
@@ -9706,7 +9647,7 @@ async def test_에이전트가_로그인_신호를_삼켜도_더_부르지_않�
     trace: FakeTrace, clock: FakeClock, *, then_raise: bool
 ) -> None:
     agent = SwallowingLoginAgent(then_raise=then_raise)
-    model = ToolAwareFakeModel(messages=iter([_reply("unreachable")]))
+    model = FakeChatModel(messages=iter([_reply("unreachable")]))
     tools = _two_tools()
 
     events = await _run(
@@ -9769,7 +9710,7 @@ async def test_태스크_그룹이_신호를_감싸_올려도_실행은_그_결�
 ) -> None:
     login, ask, expected = _HALTS[halt]
     agent = GroupingAgent(group, sibling=sibling)
-    model = GenericFakeChatModel(messages=iter([]))
+    model = FakeChatModel(messages=iter([]))
     tools = _two_tools()
 
     events = await _run(
@@ -9789,7 +9730,7 @@ async def test_신호와_함께_담긴_Exception_아닌_실패는_삼키지_않�
     trace: FakeTrace, clock: FakeClock
 ) -> None:
     agent = GroupingAgent("asyncio", sibling=_Fatal())
-    model = GenericFakeChatModel(messages=iter([]))
+    model = FakeChatModel(messages=iter([]))
 
     with pytest.raises(BaseExceptionGroup) as raised:
         await _run(
@@ -9858,7 +9799,7 @@ async def test_함께_돌던_모델_루프는_실행이_끊긴_뒤_모델을_다
     connection = SlowSendConnection()
     tools.connection = connection
     agent = LoopBesideHaltingAgent(connection)
-    model = ToolAwareFakeModel(messages=iter([_tool_request("send"), _reply("unreachable")]))
+    model = FakeChatModel(messages=iter([_tool_request("send"), _reply("unreachable")]))
 
     events = await _run(
         agent, model, trace, clock, tools=tools, plugins=_locked(agent, ask=ask), login=login
@@ -9887,7 +9828,7 @@ async def test_게이트를_지났어도_아직_부르지_않은_도구는_끊�
     login, ask, expected = _HALTS[halt]
     tools = FakeTools({"add": "4", "send": "sent", "echo": "echoed"})
     agent = GatheringBesideLockedAgent()
-    model = GenericFakeChatModel(messages=iter([]))
+    model = FakeChatModel(messages=iter([]))
 
     events = await _run(
         agent, model, trace, clock, tools=tools, plugins=_locked(agent, ask=ask), login=login
@@ -9965,7 +9906,7 @@ async def test_실행을_끊기_전에_이미_나간_도구의_결과를_남긴�
     login, ask, expected = _HALTS[halt]
     tools, connection = _slow_send()
     agent = HaltingBesideSlowSendAgent(connection, how)
-    model = GenericFakeChatModel(messages=iter([]))
+    model = FakeChatModel(messages=iter([]))
 
     events = await _run(
         agent, model, trace, clock, tools=tools, plugins=_locked(agent, ask=ask), login=login
@@ -9983,7 +9924,7 @@ async def test_나간_호출을_기다려_멈춘_실행은_승인하면_그_호�
 ) -> None:
     tools, connection = _slow_send()
     agent = HaltingBesideSlowSendAgent(connection, how)
-    model = GenericFakeChatModel(messages=iter([]))
+    model = FakeChatModel(messages=iter([]))
     plugins = _locked(agent, require_login=(), ask=("fake:add",))
     await _run(agent, model, trace, clock, tools=tools, plugins=plugins)
 
@@ -10016,7 +9957,7 @@ async def test_끊는_호출을_에이전트가_취소해도_나간_도구의_�
     login, ask, expected = _HALTS[halt]
     tools, connection = _slow_send()
     agent = CancellingHaltAgent(connection)
-    model = GenericFakeChatModel(messages=iter([]))
+    model = FakeChatModel(messages=iter([]))
 
     events = await _run(
         agent, model, trace, clock, tools=tools, plugins=_locked(agent, ask=ask), login=login
@@ -10107,7 +10048,7 @@ async def test_나간_호출을_기다리다_기한이_오면_그_호출을_취�
     connection = CancellableStuckConnection()
     tools.connection = connection
     agent = SendAndLockedAgent(how)
-    model = GenericFakeChatModel(messages=iter([]))
+    model = FakeChatModel(messages=iter([]))
 
     events = await _run(
         agent,
@@ -10138,20 +10079,6 @@ class GivingUpOnSendAgent:
         yield RunFinished(run_id=ctx.run_id, ts=ctx.now(), output="unreachable")
 
 
-class FailingSleepyModel(SleepyModel):
-    """`delay` 초를 잔 뒤 호출이 실패한다."""
-
-    async def _agenerate(
-        self,
-        messages: list[BaseMessage],
-        stop: list[str] | None = None,
-        run_manager: AsyncCallbackManagerForLLMRun | None = None,
-        **kwargs: object,
-    ) -> ChatResult:
-        await anyio.sleep(self.delay)
-        raise RuntimeError("API down")
-
-
 @pytest.mark.parametrize("lost", ["에이전트가 도구를 취소했다", "모델 호출이 실패했다"])
 async def test_나간_호출이_기록_없이_끝나면_일시정지를_남기지_않고_실패로_끝난다(
     trace: FakeTrace, clock: FakeClock, lost: str
@@ -10161,7 +10088,7 @@ async def test_나간_호출이_기록_없이_끝나면_일시정지를_남기�
     agent: BaseAgent = (
         GivingUpOnSendAgent() if lost == "에이전트가 도구를 취소했다" else ModelBesideLockedAgent()
     )
-    model = FailingSleepyModel(messages=iter([]), delay=0.05)
+    model = SleepyModel(messages=_failing_replies(), delay=0.05)
 
     events = await _run(
         agent,
@@ -10195,7 +10122,7 @@ async def test_런타임이_먼저_붙잡은_실패는_뒷정리의_로그인_�
     trace: FakeTrace, clock: FakeClock
 ) -> None:
     agent = CleanupCallsLockedAgent()
-    model = GenericFakeChatModel(messages=iter([]))
+    model = FakeChatModel(messages=iter([]))
     tools = _two_tools()
 
     events = await _run(
@@ -10232,7 +10159,7 @@ async def test_에이전트가_자기_예외를_다루다_로그인_요구에_�
     trace: FakeTrace, clock: FakeClock, through: str
 ) -> None:
     agent = RescuingAgent(through)
-    model = GenericFakeChatModel(messages=iter([]))
+    model = FakeChatModel(messages=iter([]))
 
     events = await _run(
         agent,
@@ -10263,7 +10190,7 @@ async def test_로그인_요구에_닿은_뒤의_뒷정리_실패는_결말을_�
     trace: FakeTrace, clock: FakeClock
 ) -> None:
     agent = FailingCleanupAgent()
-    model = GenericFakeChatModel(messages=iter([]))
+    model = FakeChatModel(messages=iter([]))
 
     events = await _run(
         agent,
@@ -10293,7 +10220,7 @@ async def test_로그인_요구에_닿은_뒤_기한이_와도_결말은_로그�
     trace: FakeTrace, clock: FakeClock
 ) -> None:
     agent = SlowAfterLoginAgent()
-    model = GenericFakeChatModel(messages=iter([]))
+    model = FakeChatModel(messages=iter([]))
 
     events = await _run(
         agent,
@@ -10313,7 +10240,7 @@ async def test_로그인_요구에_닿은_뒤_기한이_와도_결말은_로그�
 async def test_모델의_답_하나의_호출은_앞에서부터_보고_걸린_호출_뒤는_부르지_않는다(
     trace: FakeTrace, clock: FakeClock
 ) -> None:
-    model = ToolAwareFakeModel(messages=iter([_tool_request("add", "send", "add")]))
+    model = FakeChatModel(messages=iter([_tool_request("add", "send", "add")]))
     tools = _two_tools()
     plugins = _locked(OneShotAgent(), require_login=["fake:send"])
 
@@ -10332,7 +10259,7 @@ async def test_모델의_답_하나의_호출은_앞에서부터_보고_걸린_�
 async def test_앞_호출이_승인을_기다리면_로그인_요구를_미리_훑지_않고_멈춘다(
     trace: FakeTrace, clock: FakeClock
 ) -> None:
-    model = ToolAwareFakeModel(messages=iter([_tool_request("send", "add")]))
+    model = FakeChatModel(messages=iter([_tool_request("send", "add")]))
     plugins = _locked(OneShotAgent(), ask=["fake:send"])
 
     events = await _run(
@@ -10364,7 +10291,7 @@ async def test_횟수를_넘은_호출과_없는_이름은_로그인_요구보�
     require_login: str,
     content: str,
 ) -> None:
-    model = ToolAwareFakeModel(messages=iter([_tool_request(*names), _reply("끝")]))
+    model = FakeChatModel(messages=iter([_tool_request(*names), _reply("끝")]))
     plugins = _locked(OneShotAgent(), require_login=[require_login])
     plugins.max_tool_calls = limit
 
@@ -10402,7 +10329,7 @@ async def _paused_then_locked(
 async def test_멈춘_사이_로그인_요구가_더해지면_로그인하지_않은_결정은_부르지_않고_끝낸다(
     trace: FakeTrace, clock: FakeClock, decision: Decision, decided: str
 ) -> None:
-    model = ToolAwareFakeModel(messages=iter([_tool_request("send"), _reply("unreachable")]))
+    model = FakeChatModel(messages=iter([_tool_request("send"), _reply("unreachable")]))
     tools = _two_tools()
     plugins = await _paused_then_locked(trace, clock, model, tools)
 
@@ -10427,7 +10354,7 @@ async def test_멈춘_사이_로그인_요구가_더해지면_로그인하지_�
 async def test_멈춘_사이_로그인_요구가_더해져도_로그인한_결정은_그대로_적용한다(
     trace: FakeTrace, clock: FakeClock, login: LoginCheck
 ) -> None:
-    model = ToolAwareFakeModel(messages=iter([_tool_request("send"), _reply("끝")]))
+    model = FakeChatModel(messages=iter([_tool_request("send"), _reply("끝")]))
     tools = _two_tools()
     plugins = await _paused_then_locked(trace, clock, model, tools)
 
@@ -10444,7 +10371,7 @@ async def test_지나간_호출의_재생은_로그인_요구를_다시_보지_�
     trace: FakeTrace, clock: FakeClock
 ) -> None:
     replies = [_tool_request("add"), _tool_request("send"), _reply("끝")]
-    model = ToolAwareFakeModel(messages=iter(replies))
+    model = FakeChatModel(messages=iter(replies))
     tools = _two_tools()
     plugins = _locked(OneShotAgent(), require_login=(), ask=["fake:send"])
     await _run(OneShotAgent(), model, trace, clock, tools=tools, plugins=plugins, login=_UNVERIFIED)
@@ -10465,7 +10392,7 @@ async def test_마스킹된_인자를_가진_도구는_로그인_요구만으로
     """로그인 요구를 뺀 차례가 `default`(묻는다)면, 로그인한 사람의 첫 호출에서야 드러나지 않게
     어느 실행이든 시작 전에 거부한다."""
     plugins = _masked_plugins(_common(require_login=["srv:send"]))
-    model = ToolAwareFakeModel(messages=iter([_reply("unreachable")]))
+    model = FakeChatModel(messages=iter([_reply("unreachable")]))
 
     with pytest.raises(PluginError, match="마스킹된 인자를 가진 도구"):
         await _run(
@@ -10479,7 +10406,7 @@ async def test_마스킹된_도구에_allow_와_로그인_요구를_함께_적�
 ) -> None:
     plugins = _masked_plugins(_common(require_login=["srv:send"], allow=["srv:send"]))
     call = LangchainToolCall(name="send", args={"token": "sk-secret"}, id="c1")
-    model = ToolAwareFakeModel(messages=iter([AIMessage(content="", tool_calls=[call])]))
+    model = FakeChatModel(messages=iter([AIMessage(content="", tool_calls=[call])]))
     tools = FakeTools(
         {"send": "sent"}, params={"send": ["token"]}, owners={"send": PluginName("srv")}
     )
@@ -10497,7 +10424,7 @@ async def test_에이전트_표의_로그인_요구_줄이_없는_도구를_가�
     trace: FakeTrace, clock: FakeClock
 ) -> None:
     rules = Rules(agents={PluginName("calc"): _table(require_login=["fake:ghost"])})
-    model = GenericFakeChatModel(messages=iter([]))
+    model = FakeChatModel(messages=iter([]))
 
     events = await _run(
         OneShotAgent(),
@@ -10687,7 +10614,7 @@ async def test_돌거나_멈춘_익명_실행은_넘겨받기_주장이_있어�
     with pytest.raises(DifferentPrincipal):
         await _resume(
             RunId("r0"),
-            GenericFakeChatModel(messages=iter([])),
+            FakeChatModel(messages=iter([])),
             trace,
             clock,
             approver=KIM,
@@ -10791,11 +10718,11 @@ async def test_제품_코드로_지은_넘겨받은_대화를_시작할_때와_�
         replies = [_reply("요약 글")] if turn.folds else []
         replies.append(_reply(f"a{index}"))
         plugins.conversation_limit = 40 if turn.folds else None
-        events = await ask(turn, turn.request(index), ToolAwareFakeModel(messages=iter(replies)))
+        events = await ask(turn, turn.request(index), FakeChatModel(messages=iter(replies)))
         assert events[-1].type == "run_finished", [e.type for e in events]
         previous = _started_of(events).run_id
     plugins.conversation_limit = None
-    model = ToolAwareFakeModel(messages=iter([_tool_request("send"), _reply("끝")]))
+    model = FakeChatModel(messages=iter([_tool_request("send"), _reply("끝")]))
 
     paused = await ask(_KIM_A, "마지막", model)
     resumed = await _resume(
