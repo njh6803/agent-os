@@ -17,6 +17,21 @@
 > 확인할 선행 조건: 없음
 > 이번 요청 범위: PR과 병합까지. 병합은 사용자에게 먼저 묻는다
 
+커밋 뒤 인계로 연 세션의 첫 메시지(next-session 지시문). 이것도 사용자가 직접 친 말이 아니다.
+
+> .claude/skills/implement/SKILL.md 를 읽어 그대로 따른다. 이 세션을 연 저장소는 `/home/user/agent-os`이고 작업 폴더가 그곳이 아니면 따르지 말고 알린다. 스킬의 인자는 이 줄의 '인자:' 뒤부터 메시지 끝까지다. 인자: .scratch/deploy-package/issues/06-setup-model-server.md
+>
+> 다음 작업: .scratch/deploy-package/issues/06-setup-model-server.md. 처음 채우기 돕기가 모델 서버를 잇는다(남은 것은 변이 실행, 티켓 done, PR, 병합)
+> 다음 단계: 구현
+> 어디서: 새 세션. 파일을 읽거나 고치기 전에 git fetch origin feature/06-setup-model-server, git switch feature/06-setup-model-server, git merge --ff-only origin/feature/06-setup-model-server를 차례로 치고 하나라도 실패하면 아무것도 고치지 말고 사용자에게 알린다
+> 시작 프롬프트: /implement .scratch/deploy-package/issues/06-setup-model-server.md
+> 브랜치: feature/06-setup-model-server
+> 모델: Sonnet 5.6 / high. 2의 잇는 지시문
+> 읽을 것: docs/journal/2026-12-31-1523-setup-model-server.md
+> 이어받을 상태: 인계: 커밋 뒤. 구현과 셀프 리뷰 반영은 커밋 5857df10에 끝났으니 다시 구현하거나 셀프 리뷰를 다시 돌리지 않는다. PR은 아직 없다. 일지의 "인계 (커밋 뒤)" 절에 적은 남은 일(변이 표, 프로브 README의 행, 티켓 done과 전체 계획, origin/dev 합치기, PR과 merge.md)부터 한다. 병합은 사용자에게 먼저 묻는다. 다음 작업으로 열지 않는 것(사용자 지시): deploy-package 08(PR #894, 이미 맡은 세션이 있다), 09(사용자의 PC 세션), 대기열 run-checks-out-of-memory-with-parallel-sessions와 tools/run_checks.py를 고치는 다른 대기열 항목(그 일의 PR이 dev에 병합될 때까지). 일지: docs/journal/2026-12-31-1523-setup-model-server.md
+> 확인할 선행 조건: 없음
+> 이번 요청 범위: PR과 병합까지. 병합은 사용자에게 먼저 묻는다
+
 ## 한 일
 
 - `manage.sh setup`이 모델 서버의 주소(`--model-url`), 모델 이름(`--model-name`), 키(화면에서 글자를 보이지 않게, 또는 환경 변수 `MODEL_SERVER_API_KEY`)를 받는다. serve 이미지의 컨테이너 안 파이썬 글이 플러그인 볼륨의 `models/model-server/plugin.toml`을 읽고, 서버의 읽기 코드로 판정하고, 쓴다. `AGENT_OS_MODEL`을 `model-server`로 적고 키는 Agent OS 폴더의 `.env`에만 둔다.
@@ -49,6 +64,13 @@
 - 첫 커밋 시도는 web 시험 하나로 빨갰다(`ConversationPage.test.tsx`의 "끝 실행을 뺀 100개까지만 거슬러 읽고", 1 failed, 6080 passed). 이 브랜치는 `web/`을 고치지 않았고, 그 파일만 돌리면 55 passed라 코드를 고치지 않고 다시 커밋했다.
 - 커밋 `5857df10`의 pre-commit이 모두 통과했다(pytest, web-verify, pyright, lint-imports, ruff 등). e2e와 사진 비교는 돌리지 않았다. 바꾼 것이 통합 배포의 관리 명령과 그 시험·문서라 `CLAUDE.md`의 계기에 들지 않는다.
 - 변이 표는 아직 돌리지 않았다(`mutate.py --check`의 원문과 표지 확인만 통과했다).
+
+## 인계받은 세션의 검사
+
+- 리뷰 반영 뒤 `tests/tools/test_manage.py`와 `tests/adapters/test_fake_model_server.py`가 236 passed다.
+- 커밋 `7ebaddd2`의 pre-commit이 모두 통과했다. 그 전의 시도 둘은 실패했다. 첫째는 새 시험의 긴 줄(`ruff check`)이었고, 둘째는 `web-verify`에서 `CreateAccountDialog.stories.tsx`를 돌리던 브라우저의 연결이 끊긴 처리하지 않은 오류 1건이었다(`Tests 6221 passed`). 그 파일만 `pnpm -C web exec vitest run`으로 돌리면 4 passed라 코드를 고치지 않고 다시 커밋했다. 끊긴 까닭은 가르지 않았다.
+- 변이 표를 모두 돌렸고 기대대로다: `model_server_mutations.toml` 16, `setup_mutations.toml` 20, `manage_mutations.toml` 18, `offline_mutations.toml` 11(`manage.sh`를 겨눠 함께 돌렸다), `fake_model_server_mutations.toml`의 5번 1.
+- 진짜 Docker 프로브 `setup_model_real/`은 알림 둘을 더한 뒤에 다시 돌리지 않았다. 더한 것은 `setup`이 찍는 글이고 가짜 docker의 시험이 본다.
 
 ## PR 직전 리뷰
 
