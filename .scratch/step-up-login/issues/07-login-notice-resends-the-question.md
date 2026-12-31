@@ -10,7 +10,7 @@
 
 **Blocked by:** 05 (대화를 넘겨받는다), 06 (안내 부품)
 
-**Status:** ready-for-agent
+**Status:** in-progress
 
 ### 어느 안내를 그릴지
 

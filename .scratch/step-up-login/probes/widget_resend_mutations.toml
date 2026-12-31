@@ -1,0 +1,318 @@
+# step-up-login 티켓 07 의 변이 표. 명세 "좋은 시험"의 규칙 13(잇따른 신호), 14(지나간 질문), 15(로그인 주소 없음), 17(발급자),
+# 18(표시 없는 로그인), 19(답을 기다리며 로그인), 20(안내의 단추), 22(주체가 그대로), 23(로그인한 사람의 대화), 27(저장을 다시
+# 읽는다), 29(고지 확인), 30(거절 뒤 되살리기)과 넘겨받지 못할 때의 새 대화, 안내의 포커스를 하나씩 빼거나 넓혀 본다.
+#   PYTHONUTF8=1 uv run python tools/mutate.py .scratch/step-up-login/probes/widget_resend_mutations.toml [번호 ...]
+
+[runner.pages]
+command = ["pnpm", "exec", "vitest", "run", "--project", "widget-pages"]
+cwd = "web"
+judge = "vitest"
+
+# --- 규칙 13 -------------------------------------------------------------------------------------------------
+
+[[mutation]]
+name = "다시 보낸 교환을 걸린 채 두고 매번 다시 보내면 같은 질문이 여러 번 가 빨갛다"
+runner = "pages"
+tests = ["apps/widget/components/pages/WidgetLogin.test.tsx", "-t", "잇따라 와도"]
+expect = "red"
+expect_output = ['''Maximum update depth exceeded''']
+
+[[mutation.edit]]
+file = "web/packages/widget-ui/src/lib/conversation.ts"
+old = '''    (pending) => ({ ...started(pending.id, pending.request), login: "resent" }),
+'''
+new = '''    (pending) => ({ ...started(pending.id, pending.request), login: "waiting" }),
+'''
+
+[[mutation.edit]]
+file = "web/apps/widget/components/pages/useConversation.ts"
+old = '''  }, [canResend]);
+'''
+new = '''  });
+'''
+
+# --- 규칙 14 -------------------------------------------------------------------------------------------------
+
+[[mutation]]
+name = "다른 질문을 보내도 걸린 표시를 지나감으로 바꾸지 않으면 지나간 질문이 다시 가 빨갛다"
+runner = "pages"
+tests = ["apps/widget/components/pages/WidgetLogin.test.tsx", "-t", "다른 질문을 보내면"]
+expect = "red"
+expect_output = ['''이 질문에 답하려면 로그인이 필요합니다로그인하고 돌아오면''']
+
+[[mutation.edit]]
+file = "web/packages/widget-ui/src/lib/conversation.ts"
+old = '''        exchange.login === "waiting" ? { ...exchange, login: "passed" } : exchange,
+'''
+new = '''        exchange,
+'''
+
+# --- 규칙 15 -------------------------------------------------------------------------------------------------
+
+[[mutation]]
+name = "로그인 주소가 없어도 다시 보내면 새로 고친 뒤 주소가 없어진 사이트에서 빨갛다"
+runner = "pages"
+tests = ["apps/widget/components/pages/WidgetStorage.test.tsx", "-t", "로그인 주소가 없어졌으면"]
+expect = "red"
+expect_output = ['''Unable to find role="group" and name "답할 수 없는 질문 안내"''']
+
+[[mutation.edit]]
+file = "web/apps/widget/components/pages/useConversation.ts"
+old = '''restore === "ready" && login.url !== null && tokenVerified;'''
+new = '''restore === "ready" && tokenVerified;'''
+
+[[mutation]]
+name = "갈래가 로그인 주소를 보지 않으면 주소 없는 사이트의 질문이 걸려 빨갛다"
+runner = "pages"
+tests = ["apps/widget/components/pages/WidgetLogin.test.tsx", "-t", "로그인 주소가 없는 사이트는"]
+expect = "red"
+expect_output = ['''not to contain '"login"'''']
+
+[[mutation.edit]]
+file = "web/packages/widget-ui/src/lib/login.ts"
+old = '''  if (loginUrl === null) {
+'''
+new = '''  if (loginUrl === undefined) {
+'''
+
+# --- 규칙 17, 23 -----------------------------------------------------------------------------------------------
+
+[[mutation]]
+name = "발급자를 보지 않으면 다른 사이트의 사람에게 걸린 질문이 가 빨갛다"
+runner = "pages"
+tests = ["apps/widget/components/pages/WidgetTokenReuse.test.tsx", "-t", "발급자가 다른 토큰이면"]
+expect = "red"
+expect_output = ['''expected <li …(1)><span …(1)></span></li> to be null''']
+
+[[mutation.edit]]
+file = "web/packages/widget-ui/src/lib/owner.ts"
+old = '''    held.bundle.iss === next.bundle.iss &&
+    next.loginVerified
+  );'''
+new = '''    next.loginVerified
+  );'''
+
+[[mutation]]
+name = "로그인한 사람의 대화도 새 대화로 보내면 앞사람의 질문이 나가 빨갛다"
+runner = "pages"
+tests = ["apps/widget/components/pages/WidgetTokenReuse.test.tsx", "-t", "그 사람을 가리켜도 걸린 질문을"]
+expect = "red"
+expect_output = ['''expected <li …(1)><span …(1)></span></li> to be null''']
+
+[[mutation.edit]]
+file = "web/packages/widget-ui/src/lib/owner.ts"
+old = '''  return (
+    !held.verified &&
+    !sameBundle(held.bundle, next.bundle) &&
+    held.bundle.iss === next.bundle.iss &&
+    next.loginVerified
+  );'''
+new = '''  return (
+    !sameBundle(held.bundle, next.bundle) &&
+    held.bundle.iss === next.bundle.iss &&
+    next.loginVerified
+  );'''
+
+[[mutation]]
+name = "넘겨받은 다른 에이전트의 대화에 verified 를 적지 않으면 그 다음 사람의 이름으로 가 빨갛다"
+runner = "pages"
+tests = ["apps/widget/components/pages/WidgetTokenReuse.test.tsx", "-t", "다른 위젯이 넘겨받아"]
+expect = "red"
+expect_output = ['''to contain '"verified":true'''']
+
+[[mutation.edit]]
+file = "web/packages/widget-ui/src/lib/owner.ts"
+old = '''    save(storage, key, owner, snapshotOf(takenOverSaved(loaded.saved)));'''
+new = '''    save(storage, key, { ...owner, verified: false }, snapshotOf(takenOverSaved(loaded.saved)));'''
+
+# --- 규칙 18 -------------------------------------------------------------------------------------------------
+
+[[mutation]]
+name = "표시 없는 로그인 토큰이 걸린 질문을 바꾸지 않으면 로그인 단추가 남아 빨갛다"
+runner = "pages"
+tests = ["apps/widget/components/pages/WidgetLogin.test.tsx", "-t", "주체가 그대로면 답할 수 없는"]
+expect = "red"
+expect_output = ['''Unable to find role="group" and name "답할 수 없는 질문 안내"''']
+
+[[mutation.edit]]
+file = "web/apps/widget/components/pages/useConversation.ts"
+old = '''        dispatch({ type: "login-unmarked" });'''
+new = '''        void 0;'''
+
+# --- 규칙 19, 29 -----------------------------------------------------------------------------------------------
+
+[[mutation]]
+name = "이미 로그인한 토큰을 갈래로 보지 않으면 안내 없이 다시 보내지 않아 빨갛다"
+runner = "pages"
+tests = ["apps/widget/components/pages/WidgetLogin.test.tsx", "-t", "주체가 그대로면 안내 없이"]
+expect = "red"
+expect_output = ['''Unable to find an element with the text: 도착 예정입니다., which matches selector 'ol p'''']
+
+[[mutation.edit]]
+file = "web/packages/widget-ui/src/lib/login.ts"
+old = '''  if (tokenVerified) {
+    return "resend";
+  }
+'''
+new = '''  void tokenVerified;
+'''
+
+[[mutation]]
+name = "마지막 답이 토큰이 아니어도 로그인한 사람으로 보면 고지부터 확인하는 사이트의 질문이 버려져 빨갛다"
+runner = "pages"
+tests = ["apps/widget/components/pages/WidgetLogin.test.tsx", "-t", "고지 확인을 먼저 요구받으면"]
+expect = "red"
+expect_output = ['''Unable to find role="group" and name "로그인이 필요한 질문 안내"''']
+
+[[mutation.edit]]
+file = "web/packages/widget-ui/src/lib/login.ts"
+old = '''  return lastAnswer?.kind === "token" && lastAnswer.signedIn ? "unanswerable" : "wait";'''
+new = '''  return lastAnswer !== null && "signedIn" in lastAnswer && lastAnswer.signedIn
+    ? "unanswerable"
+    : "wait";'''
+
+# --- 규칙 20 -------------------------------------------------------------------------------------------------
+
+[[mutation]]
+name = "위젯이 스스로 단추를 그리는 때에도 안내에 단추를 두면 단추가 둘이 돼 빨갛다"
+runner = "pages"
+tests = ["apps/widget/components/pages/WidgetLogin.test.tsx", "-t", "단추는 없다"]
+expect = "red"
+expect_output = ['''to have a length of +0 but got 1''']
+
+[[mutation.edit]]
+file = "web/apps/widget/components/pages/ConnectedWidget.tsx"
+old = '''            ready && (screen.kind === "expired" || screen.kind === "locked")'''
+new = '''            ready && screen.kind === "open" && loginWindow.state === "blocked"'''
+
+# --- 규칙 22 -------------------------------------------------------------------------------------------------
+
+[[mutation]]
+name = "주체가 같아도 anonymous_sub 가 없으면 남기지 않으면 대화가 지워져 빨갛다"
+runner = "pages"
+tests = ["apps/widget/components/pages/WidgetTokenReuse.test.tsx", "-t", "sub 가 그대로인 사이트는"]
+expect = "red"
+expect_output = ['''Unable to find an element with the text: 이어 간 답, which''']
+
+[[mutation.edit]]
+file = "web/packages/widget-ui/src/lib/owner.ts"
+old = '''  if (held !== null && sameBundle(held.bundle, next.bundle) && !isLoggedOut(held, next)) {'''
+new = '''  if (
+    held !== null &&
+    sameBundle(held.bundle, next.bundle) &&
+    !isLoggedOut(held, next) &&
+    (next.anonymousSub !== null || !next.loginVerified)
+  ) {'''
+
+# --- 규칙 27 -------------------------------------------------------------------------------------------------
+
+[[mutation]]
+name = "다시 보내기 전에 저장을 다시 읽지 않으면 다른 페이지가 보낸 질문이 또 가 빨갛다"
+runner = "pages"
+tests = ["apps/widget/components/pages/WidgetStorage.test.tsx", "-t", "질문은 돌아와도 보내지 않고"]
+expect = "red"
+expect_output = ['''준비한 응답보다 요청이 많다''']
+
+[[mutation.edit]]
+file = "web/apps/widget/components/pages/useConversation.ts"
+old = '''      if (changedElsewhere()) {
+        redrawFromSaved();
+        return;
+      }
+      const session = begin(connection, "question");'''
+new = '''      const session = begin(connection, "question");'''
+
+[[mutation]]
+name = "넘겨받지 못하는 로그인에서 저장을 다시 읽지 않으면 다른 페이지가 보낸 질문이 또 가 빨갛다"
+runner = "pages"
+tests = ["apps/widget/components/pages/WidgetTokenReuse.test.tsx", "-t", "다른 페이지가 저장을 바꿨으면"]
+expect = "red"
+expect_output = ['''Unable to find an element with the text: 다른 페이지의 답, which''']
+
+[[mutation.edit]]
+file = "web/apps/widget/components/pages/useConversation.ts"
+old = '''      if (carries && changedElsewhere()) {
+        redrawFromSaved();
+        return;
+      }
+'''
+new = '''
+'''
+
+# --- 넘겨받지 못할 때 --------------------------------------------------------------------------------------------
+
+[[mutation]]
+name = "되살리다가 비운 대화의 걸린 질문을 보내지 않으면 빨갛다"
+runner = "pages"
+tests = ["apps/widget/components/pages/WidgetStorage.test.tsx", "-t", "넘겨받지 못하는 사람이면"]
+expect = "red"
+expect_output = ['''Unable to find an element with the text: 답, which matches selector 'ol p'''']
+
+[[mutation.edit]]
+file = "web/apps/widget/components/pages/drivers.ts"
+old = '''      session.carry(pending);'''
+new = '''      void session;'''
+
+# --- 규칙 30 -------------------------------------------------------------------------------------------------
+
+[[mutation]]
+name = "되살리는 중에 저장 효과를 막지 않으면 거절된 화면이 저장을 지워 빨갛다"
+runner = "pages"
+tests = [
+    "apps/widget/components/pages/WidgetStorage.test.tsx",
+    "-t",
+    "거절돼 되살리지 못한|토큰을 받지 못해도 저장을 지우지 않는다",
+]
+expect = "red"
+expect_output = ['''expected null to be '{"version":2''']
+
+[[mutation.edit]]
+file = "web/apps/widget/components/pages/useConversation.ts"
+old = '''known === null || reading) {'''
+new = '''known === null) {'''
+
+# --- 포커스 ----------------------------------------------------------------------------------------------------
+
+[[mutation]]
+name = "안내의 포커스가 사라져도 알리지 않으면 입력창으로 옮기지 않아 빨갛다"
+runner = "pages"
+tests = ["apps/widget/components/pages/WidgetLogin.test.tsx", "-t", "포커스"]
+expect = "red"
+expect_output = ['''to be <textarea …(4)></textarea>''']
+
+[[mutation.edit]]
+file = "web/packages/widget-ui/src/components/organisms/LoginRequiredNotice.tsx"
+old = '''        latest.current?.(root);'''
+new = '''        void root;'''
+
+# --- 셀프 리뷰가 짚은 두 길 -------------------------------------------------------------------------------------
+
+[[mutation]]
+name = "되살리지 못한 저장의 걸린 질문을 읽지 않으면 비우면서 사라져 빨갛다"
+runner = "pages"
+tests = ["apps/widget/components/pages/WidgetStorage.test.tsx", "-t", "되살리지 못한 대화의 걸린"]
+expect = "red"
+expect_output = ['''Unable to find an element with the text: 답, which matches selector 'ol p'''']
+
+[[mutation.edit]]
+file = "web/apps/widget/components/pages/useConversation.ts"
+old = '''restoreNow.current === "unauthorized" ? savedPending() : pendingQuestion;'''
+new = '''pendingQuestion;'''
+
+[[mutation]]
+name = "되살리다가 새 대화로 보내기 전에 저장을 다시 읽지 않으면 다른 페이지의 대화를 덮어 빨갛다"
+runner = "pages"
+tests = ["apps/widget/components/pages/WidgetStorage.test.tsx", "-t", "토큰을 기다리는 사이에"]
+expect = "red"
+expect_output = ['''Unable to find an element with the text: 다른 페이지의 답, which''']
+
+[[mutation.edit]]
+file = "web/apps/widget/components/pages/useConversation.ts"
+old = '''
+      if (changedElsewhere()) {
+        redrawFromSaved();
+        return;
+      }
+      onSubjectChange();'''
+new = '''
+      onSubjectChange();'''

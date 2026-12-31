@@ -14,8 +14,12 @@
 // 쪽(useConversation)이 버린다.
 
 import {
+  carriesPending,
   conversationOf,
   endingOf,
+  lacksLoginMark,
+  MISSING_LOGIN_MARK,
+  pendingQuestionOf,
   takenOverSaved,
   tokenIdentity,
   reconnectDelay,
@@ -74,6 +78,8 @@ export interface Session {
    * 바뀌었으면 저장한 대화로 다시 그린다.
    */
   readonly takeOverForQuestion: (identity: Identity) => void;
+  /** 되살리다가 비운 대화의 걸린 질문을 새 대화의 첫 질문으로 다시 보낸다(step-up-login 명세 "넘겨받지 못하면"). */
+  readonly carry: (request: string) => void;
   /** 결정이나 다시 잇기를 하려고 받은 토큰이 대화를 넘겨받는 것이다. 그 일을 끊고 대화를 넘겨받는다. */
   readonly takeOverAndStop: (identity: Identity) => void;
   /** 요청(질문, 결정, 구독)을 서버에 보낸다. 넘겨받을 때 닫는 모양을 가른다. */
@@ -780,6 +786,14 @@ export async function restore(
   }
   if (authorized.conversation === "empties") {
     settled("ready");
+    // 저장한 대화의 걸린 질문은 넘겨받지 못해도 새 대화로 보낸다. 로그인한 사람의 대화면 보내지 않는다.
+    const pending = pendingQuestionOf(saved);
+    const held = { bundle: saved.bundle, verified: saved.verified };
+    if (pending !== null && carriesPending(held, authorized.identity)) {
+      session.carry(pending);
+    } else if (pending !== null && lacksLoginMark(held, authorized.identity)) {
+      console.error(MISSING_LOGIN_MARK);
+    }
     return;
   }
   if (authorized.conversation === "takes-over") {
@@ -792,6 +806,9 @@ export async function restore(
     return;
   }
   session.dispatch({ type: "restored", conversation: conversationOf(saved) });
+  if (authorized.identity.signedIn && !authorized.identity.loginVerified) {
+    session.dispatch({ type: "login-unmarked" });
+  }
   settled("ready");
   if (saved.reattach !== null) {
     await reconnect(
