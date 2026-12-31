@@ -105,3 +105,25 @@ Critical 0, Major 0, Minor 4. 빠진 요구와 범위 밖은 없다고 했다.
 - 공개 저장소에 올라가는 글에서 비밀과 개인 정보를 찾지 못했다.
 - 지워지거나 약해진 보안 관련 단언을 찾지 못했다. `test_run.py`의 diff를 전부 읽지는 않았다고 적었다.
 - 지적 밖으로 적은 것 하나. 새 가짜가 도구 붙이기를 받아들여, 붙이면 실패하던 것에 기댄 암묵적인 안전망은 없어졌다. 위 "단언과 고친 자리"의 두 시험이 그 자리다.
+
+## 회고
+
+후보 여덟. 승인 다섯(모두 이미 있는 항목의 회차), 기각 셋, 넘김 0. 새 항목은 없고 만료할 항목도 없었다(`tools/queue_open_rows.py`의 출력).
+
+| 사건 | 판정 | 간 자리 |
+|---|---|---|
+| 반영하며 02 티켓에 쓴 메모가 틀려 PR 직전 리뷰가 잡았다 | 회차 | `0347` 16회차 |
+| 지운 이름을 진행 중인 기능의 프로브가 불렀다 | 회차 | `0420` 36회차 |
+| 명세 축이 도는 동안 표준 축 지적을 고쳤다 | 회차 | `review-fix-started-while-axis-running-again` 3회차 |
+| 웹 초점 시험이 커밋을 한 번 막았다 | 회차 | `focus-asserted-before-effect-runs` 2회차 |
+| 넘길 수 없는 깊이의 세션에 인계 계기가 거듭 왔다 | 회차 | `handoff-trigger-repeats-at-depth-limit` 14회차 |
+| `Reply`의 참·거짓 칸이 표준을 어겼다 | 기각 | 리뷰가 잡도록 둔 기준이고 리뷰가 잡았다 |
+| 훅이 막거나 알린 명령(긴 heredoc, 체크아웃 밖 `cd`, 뒤처진 푸시, 판정 명령의 파이프) | 기각 | 있는 훅이 그 자리에서 알렸다 |
+| 백그라운드 커밋이 도는 동안 "커밋하지 않은 변경" Stop 훅이 거듭 턴을 되돌렸다 | 기각 | 저장소의 훅이 아니어서(`tools/`와 `.claude/settings.json`에 그 문구가 없다) 고칠 자리가 없다 |
+
+일지에만 남기는 것. 첫 커밋 때 Vitest가 함께 낸 "The chromium page crashed while running tests"는 원인을 가르지 않았다. 같은 실행의 다른 시험 파일은 통과했다.
+
+## 다음
+
+- answer-streaming 02(`.scratch/answer-streaming/issues/02-receive-model-answer-in-pieces.md`)는 이 티켓이 병합되면 막는 것이 없다. 병합 조건에 GPU를 빌리는 로컬 모델 시험이 있어 사용자의 PC의 세션이 마무리한다. 02의 메모 둘(가짜가 낼 수 없는 것, 불린 방식을 남기지 않는 것)을 먼저 본다.
+- 나란히 연 05(`.scratch/answer-streaming/issues/05-reveal-and-hide-unfinished-markdown.md`)는 다른 세션이 맡고 있다.
