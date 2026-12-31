@@ -124,7 +124,7 @@ Status: ready-for-agent
 |---|---|
 | `agent-os/` | 같은 판의 Agent OS 배포 파일 묶음(`agent-os-<판>.tar.gz`)을 푼 내용 그대로 |
 | `rag-engine/` | 고정한 판의 문서 검색 서버 묶음(`rag-engine-<판>.tar.gz`)을 푼 내용 그대로 |
-| `join/` | 잇는 파일 둘 |
+| `join/` | 잇는 파일 둘(`agent-os.yaml`, `rag-engine.yaml`. 이름은 얹는 폴더의 이름이다) |
 | `manage.sh` | 관리 명령 |
 | `README.md` | 통합 배포 안내 |
 | `rag-engine.lock` | 잠금 파일의 사본. 운영자와 진단 모으기가 고정한 판을 여기서 읽는다 |

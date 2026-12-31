@@ -2,4 +2,4 @@
 
 **상태:** 열림
 **어디로:** 대상 미정. 명세·ADR 편집의 계기 훅(`tools/hook_probe_citing_doc.py`)의 낱말에 '쳐 봤다', '확인했다' 꼴을 더할지 chore가 정한다
-**승인:** 자체 승인 2026-12-31, 14회차(421부터 셈. 닫힌 445와 501을 잇는다), 일지 2026-12-30-2346-pin-doc-search-server-version.md. ADR 불필요
+**승인:** 자체 승인 2026-12-31, 14회차(421부터 셈. 닫힌 445와 501을 잇는다), 일지 2026-12-30-2346-pin-doc-search-server-version.md. ADR 불필요. 15회차 2026-12-31, 일지 2026-12-31-0133-web-tests-fail-only-when-busy.md
