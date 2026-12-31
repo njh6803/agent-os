@@ -61,3 +61,11 @@
 사용자에게 물어 둔 질문은 없다. 확인에 쓴 임시 스크립트는 이 컨테이너의 스크래치패드에만 있고, 무엇을 쳤는지는 프로브 `README.md`의 "손으로 본 것"에 적었다.
 
 이 세션을 연 세션의 ID는 `session_01HXNnb4JxVWNTa2QYcPeaBz`다. 일이 끝나거나 막히면 그 세션에 `send_message`로 결과를 한 번 짧게 알린다.
+
+## PR 직전 리뷰 (이어받은 세션)
+
+CodeRabbit CLI가 이 컨테이너에 없어(`command -v coderabbit`이 빈 출력) 대체 둘을 `origin/dev...HEAD`에 돌렸다.
+
+- `/security-review`: High·Medium 지적 없음. 비밀 값, 토큰 값이 diff에 없고 잠금 파일을 읽는 코드가 아직 없다.
+- `bug-perf-review`: 유효 1건(Minor), Critical·Major 없음. 잠금 파일 2행의 "로그인 없이 받은 파일"이 프로브 `README.md`의 근거(그 `curl`은 증거가 아니다)와 어긋났다. 고쳤다. 같은 근거를 쓰던 프로브 `README.md`의 rc.6 줄과 명세 "고정한 판과 묶음 짓기"의 괄호도 함께 고쳤다.
+- 위 "검사" 절의 `헌법 판 검사만 대상 파일이 없어 Skipped였다`는 정확하지 않아 보인다. 이 브랜치에는 `.py` 변경이 없어(`git diff --name-only origin/dev...HEAD -- '*.py'`가 0줄) ruff 둘도 `Skipped`였을 것이다(어림. 티켓을 닫는 커밋에서는 `Skipped`를 손으로 봤다). 이어받은 세션이 `uv run ruff check .`와 `uv run ruff format --check .`를 쳐 둘 다 통과했다.
