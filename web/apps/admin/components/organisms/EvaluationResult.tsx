@@ -1,13 +1,13 @@
 // 평가 하나의 결과 화면(answer-eval 티켓 20, 그림 run-b·run-cond·run-live-sum·run-stopped·run-repeat·run-m·run-dark). 머리에
 // 평가 세트의 이름과 언제 누가 무엇으로 돌렸는지를 적고, 그 아래에 알림, 도는 평가의 진행이나 중단된 까닭, 탭(요약, 조건과
-// 모델카드)이 선다. 읽지 못하면 이미 보인 것을 지우고 실패만 보인다(`.claude/rules/web-admin.md`).
+// 모델카드, 항목)이 선다. 읽지 못하면 이미 보인 것을 지우고 실패만 보인다(`.claude/rules/web-admin.md`).
 //
 // 머리의 단추는 그 상태와 권한에서 할 수 있는 것만 선다(명세 "상태와 차례"의 표, "미리 승인"의 권한). "견주기"는 견줄 수 있는
 // 평가에 서고, "내려받기"는 '평가 관리' 권한이 있고 도는 중이 아닐 때 서며 창(`ReportDialog`)을 연다. 다시 돌리기의 할 일의
 // 수("실행 2개, 판정 1개")는 단추 옆의 글이고 단추의 설명으로 묶는다. 단추 안에 적으면 디자인 시스템의 단추가 줄을 바꾸지
 // 않아 좁은 폭(320)에서 화면이 가로로 밀린다. 중지와 다시 돌리기는
-// 머리에, 이어 돌리기는 중단됨 알림 안에 있다(그림 run-stopped). 판정 보기(티켓 22)와 항목 탭(21)은 그 화면을 짓는
-// 티켓이 단다.
+// 머리에, 이어 돌리기는 중단됨 알림 안에 있다(그림 run-stopped). 판정 보기(티켓 22)는 그 화면을 짓는 티켓이 단다.
+// 항목 탭의 본문은 서버를 더 읽어야 해 pages 가 지어 `items` 로 넘긴다.
 import { Alert, Button, Icon, Progress } from "@agent-os/ui";
 import { type ReactNode, useId, useState } from "react";
 import type { EvaluationDetail } from "../../api/evaluations";
@@ -36,7 +36,7 @@ import type { EvaluationPermissions } from "./permissions";
 import { ReadSection, type ReadState } from "./ReadSection";
 import { ReportDialog, type ReportNotice } from "./ReportDialog";
 
-export type EvaluationResultTab = "summary" | "conditions";
+export type EvaluationResultTab = "summary" | "items" | "conditions";
 
 const PANEL_ID = "evaluation-result-panel";
 const TAB_PREFIX = "evaluation-result";
@@ -57,6 +57,8 @@ interface EvaluationResultProps extends ReadState<EvaluationDetail> {
   readonly onCompare: () => void;
   /** 이 평가의 보고서를 받는다. */
   readonly download: DownloadReport;
+  /** 항목 탭의 본문. 그 탭일 때만 그려진다. */
+  readonly items: ReactNode;
   /** 열린 모양을 사진에 남기려는 스토리가 args 로 준다. 화면(pages)은 쓰지 않는다(`.claude/rules/web-design.md`). */
   readonly preview?: {
     readonly instructionsShown?: boolean;
@@ -310,6 +312,11 @@ function stateButton(
   }
 }
 
+/** 항목의 수. 자리는 항목 하나의 회차 하나라, 자리의 수를 반복 횟수로 나눈다. */
+function itemCount(detail: EvaluationDetail): number {
+  return detail.slot_count / Math.max(1, detail.rounds);
+}
+
 export function EvaluationResult({
   tab,
   onTabChange,
@@ -317,6 +324,7 @@ export function EvaluationResult({
   actions,
   onCompare,
   download,
+  items,
   preview,
   ...read
 }: EvaluationResultProps) {
@@ -394,6 +402,7 @@ export function EvaluationResult({
               panelId={PANEL_ID}
               items={[
                 { key: "summary", label: "요약" },
+                { key: "items", label: "항목", count: itemCount(detail) },
                 { key: "conditions", label: "조건과 모델카드" },
               ]}
               selected={tab}
@@ -402,6 +411,8 @@ export function EvaluationResult({
             <div role="tabpanel" id={PANEL_ID} aria-labelledby={tabId(TAB_PREFIX, tab)}>
               {tab === "summary" ? (
                 <EvaluationSummary detail={detail} />
+              ) : tab === "items" ? (
+                items
               ) : (
                 <EvaluationConditions
                   detail={detail}

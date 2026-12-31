@@ -103,6 +103,64 @@ test("관리 API로 시작한 평가가 끝나면 첫 화면에서 결과 화면
   await expect(row).toHaveCount(0);
 });
 
+test("끝난 평가의 항목 탭에서 질문을 누르면 실행 패널에 도구 호출과 검사가 보이고, 주소로 다시 열린다", async ({
+  page,
+  request,
+}) => {
+  const { adminUrl } = stack();
+  // 픽스처 에이전트 twice 는 모델 없이 승인 대상 도구 add 를 두 번 부른다. 미리 승인해 끝까지 돈다.
+  const name = `e2e 항목 ${String(Date.now())}`;
+  const setId = await createEvaluationSet(request, {
+    name,
+    items: [
+      {
+        id: "sum",
+        request: "합을 더해 줘",
+        evidence: [],
+        tools: { required: ["add"], forbidden: [] },
+        phrases: { required: [], forbidden: [] },
+      },
+    ],
+    settings: emptySettings,
+  });
+  await startEvaluation(request, {
+    set_id: setId,
+    version: 1,
+    agent: "twice",
+    model: "claude-opus-5",
+    rounds: 1,
+    approved_tools: [{ server: "fixture", tool: "add" }],
+    model_card: {},
+  });
+
+  await signInTo(page, `${adminUrl}/`);
+  await openSection(page, "평가");
+  const row = page.getByRole("table", { name: "평가" }).getByRole("row").filter({ hasText: name });
+  await expect(async () => {
+    await page.getByRole("button", { name: "새로 고침" }).click();
+    await expect(row).toContainText("끝남", { timeout: 1000 });
+  }).toPass({ timeout: 60_000 });
+  await row.getByRole("link").click();
+
+  await page.getByRole("tab", { name: "항목 1" }).click();
+  await expect(page).toHaveURL(/\?tab=items$/);
+  const items = page.getByRole("table", { name: "항목" });
+  await expect(items.getByRole("row").filter({ hasText: "sum" })).toContainText("맞음");
+  await items.getByRole("button", { name: "합을 더해 줘" }).click();
+
+  const panel = page.getByRole("complementary", { name: "실행 패널" });
+  await expect(panel.getByRole("group", { name: "검사" })).toContainText("불렀다");
+  const events = panel.getByRole("list", { name: "이벤트" });
+  await expect(events.getByRole("heading", { name: /^tool_called/ })).toHaveCount(2);
+  await expect(
+    events.getByRole("listitem").filter({ hasText: "tool_called" }).first(),
+  ).toContainText("add");
+
+  // 연 패널의 주소를 다시 열면 같은 항목이 열린다
+  await page.reload();
+  await expect(panel.getByRole("group", { name: "검사" })).toContainText("불렀다");
+});
+
 test("화면에서 시작한 평가는 worker 가 없으면 알림과 함께 줄에 서고, worker 를 켜고 새로 고치면 끝난다", async ({
   page,
   request,

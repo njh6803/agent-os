@@ -78,6 +78,12 @@ CodeRabbit CLI가 이 컨테이너에 없어(`which coderabbit cr`의 결과가 
 - CodeRabbit: 무료 리뷰 한도로 리뷰하지 않았다(`Review limit reached`). `docs/constitution/operations.md` 리뷰 파이프라인의 대체인 PR 직전 리뷰 둘이 PR 체크리스트에 있다.
 - 로컬 모델 시험: 이 PR의 변경은 `web/`과 문서뿐이라 병합 조건의 범위에 들지 않아 돌리지 않았다.
 
+## #900(티켓 21)을 합침
+
+- `53b728d0`을 합쳤다. 충돌은 `EvaluationResult.tsx`, `EvaluationResultPage.tsx`, `EvaluationResult.stories.tsx`, 대기열 두 파일, 결과 화면 사진 22장이었다. 코드는 항목 탭과 머리 단추를 모두 살렸고 사진은 합친 코드로 다시 찍었다.
+- 합친 상태에서 `typecheck`, `lint`, `format`, 관리 화면 페이지 시험 1194개, 스토리 시험 348개, 사진 342개, e2e 27개, `mutate.py --staged`가 통과했다(각 명령의 종료 코드 0).
+- 그 전의 head(`260480c0`)의 CI는 `verify`까지 모두 초록이었다. CodeRabbit은 두 번째 요청도 한도에 걸렸다.
+
 ## 회고
 
 후보 여섯: 승인 다섯, 기각 하나 묶음, 넘김 없음. 만료할 대기열 항목은 없었다(`tools/queue_open_rows.py`의 출력).
@@ -86,16 +92,16 @@ CodeRabbit CLI가 이 컨테이너에 없어(`which coderabbit cr`의 결과가 
 |---|---|---|
 | dev를 따라간 뒤 첫 커밋의 web-verify가 Vite의 재최적화로 빨감 | 승인(회차) | `vite-reoptimizes-new-dependency-after-merge` 7회차 |
 | CPU 4개 컨테이너의 커밋에서 크롬 셋이 메모리 부족으로 꺼지고 vitest가 멈춤 | 승인(회차) | `vitest-worker-cap-ignores-small-machine` 3회차. 고침이지만 낮출 값을 재야 해 이 PR에 싣지 않았다 |
-| 넘길 깊이가 없는 세션에 인계 계기가 거듭 옴 | 승인(회차) | `handoff-trigger-repeats-at-depth-limit` 18회차(dev를 합치며 다시 셈) |
-| 클라우드의 디자인 시스템 확인이 `read_shared_artifact`로만 읽혀 허락을 물음 | 승인(회차) | `sync-skill-lacks-cloud-artifact-tools` 17회차 |
+| 넘길 깊이가 없는 세션에 인계 계기가 거듭 옴 | 승인(회차) | `handoff-trigger-repeats-at-depth-limit` 19회차(dev를 합치며 다시 셈) |
+| 클라우드의 디자인 시스템 확인이 `read_shared_artifact`로만 읽혀 허락을 물음 | 승인(회차) | `sync-skill-lacks-cloud-artifact-tools` 18회차(dev를 합치며 다시 셈) |
 | 티켓은 "그림대로"인데 그 조작이 그림에 없어 구현 세션이 정함 | 승인 | 새 항목 `ticket-says-as-drawn-but-mockup-lacks-control` 1회차 |
 | 훅이 막거나 알린 것(맨 `python`, `cd`, 큰 heredoc, 게이트의 파이프, `.env`를 안 뺀 grep), 리뷰가 잡은 결함, 상위 세션에 보낸 메시지의 거절, 작업 중에 뜬 환경의 Stop 훅 | 기각 | 그 자리에서 막거나 알렸고, 리뷰는 제 몫을 했고, 뒤의 둘은 저장소 밖의 것이다 |
 
 ## 다음
 
 1. PR #902를 병합한다. 사용자가 묻지 말고 병합하라고 했다.
-2. answer-eval의 남은 티켓: 21(항목 탭)과 22(판정 화면)는 나란히 도는 세션, 27(빈 평가 세트 단추)은 다른 세션의 몫이다. 21·22가 `EvaluationResult.tsx`를 함께 고칠 수 있어 나중에 병합하는 쪽이 dev를 합친다.
-3. 이 PR에서 남긴 것: '평가 관리' 권한이 없는 계정은 첫 화면의 줄에서 견주기로 갈 수 없다. 견주기의 질문 글을 눌러 실행 기록을 여는 길은 정하지 않았다(티켓 21의 실행 패널이 선 뒤에 볼 수 있다). 좁은 폭의 고르는 칸은 모델 이름이 잘린다. `ReportDialog`의 입력 클래스가 `StartToolsField`와 같다.
+2. answer-eval의 남은 티켓: 22(판정 화면)는 나란히 도는 세션, 27(빈 평가 세트 단추)은 다른 세션의 몫이다. 22가 `EvaluationResult.tsx`를 함께 고칠 수 있어 그쪽이 dev를 합친다. 21은 #900으로 병합됐다.
+3. 이 PR에서 남긴 것: '평가 관리' 권한이 없는 계정은 첫 화면의 줄에서 견주기로 갈 수 없다. 견주기의 질문 글을 눌러 실행 기록을 여는 길은 정하지 않았다(티켓 21의 실행 패널은 #900으로 dev에 들어왔다. 주소는 `/evals/<평가>?tab=items&item=<항목>`이다). 좁은 폭의 고르는 칸은 모델 이름이 잘린다. `ReportDialog`의 입력 클래스가 `StartToolsField`와 같다.
 4. "클라우드 세션 중재" 세션의 안내(지시문 원문): 대기열 `run-checks-out-of-memory-with-parallel-sessions`는 PC 세션의 몫이라 열지 않는다. 그 PR이 dev에 병합되면 끝난다.
 
 

@@ -5,10 +5,14 @@ import { http, HttpResponse } from "msw";
 import type {
   Evaluation,
   EvaluationDetail,
+  EvaluationItemRow,
+  EvaluationItemList,
+  EvaluationRun,
+  ItemFilter,
   EvaluationPage,
   EvaluationSet,
 } from "../api/evaluations";
-import { api, network } from "./network";
+import { api, envelope, network } from "./network";
 
 /** 끝난 평가 하나. 판정 기준이 없는 세트를 한 번 돌린 것이다. */
 export function evaluation(changes: Partial<Evaluation> = {}): Evaluation {
@@ -284,6 +288,212 @@ export function serveEvaluation(detail: EvaluationDetail = evaluationDetail()): 
     write("stop"),
     write("resume"),
     write("retry"),
+  );
+  return server;
+}
+
+type Round = EvaluationItemRow["rounds"][number];
+type Attempt = EvaluationItemRow["attempts"][number];
+
+/** 답이 나온 회차 하나. 첫 검색에 적중하고 출처를 맞게 적었고 판정은 없다. */
+export function roundOf(changes: Partial<Round> = {}): Round {
+  return {
+    round: 1,
+    attempt: 1,
+    answered: true,
+    tool_failure: false,
+    search_count: 1,
+    evidence: { search: 1, found: 1 },
+    source: "hit",
+    unlisted_source: false,
+    tools: null,
+    phrases: null,
+    duration_ms: 14_000,
+    verdict: null,
+    unjudged_reason: null,
+    human_verdict: null,
+    ...changes,
+  };
+}
+
+/** 아직 돌지 않은 회차. 끝난 시도가 없다. */
+export function remainingRound(round = 1): Round {
+  return roundOf({
+    round,
+    attempt: null,
+    answered: null,
+    tool_failure: null,
+    search_count: null,
+    evidence: null,
+    source: null,
+    unlisted_source: null,
+    duration_ms: null,
+  });
+}
+
+/** 답 없이 끝난 회차. */
+export function failedRound(changes: Partial<Round> = {}): Round {
+  return roundOf({
+    answered: false,
+    tool_failure: false,
+    search_count: null,
+    evidence: null,
+    source: null,
+    unlisted_source: null,
+    duration_ms: 60_000,
+    ...changes,
+  });
+}
+
+export function attemptOf(changes: Partial<Attempt> = {}): Attempt {
+  return {
+    round: 1,
+    attempt: 1,
+    run_id: "b41d07e6-92c5-4a3f-8e17-5d60c2f9a834",
+    failure_cause: null,
+    failure_text: null,
+    ...changes,
+  };
+}
+
+export function itemRow(
+  item_id: string,
+  changes: Partial<EvaluationItemRow> = {},
+): EvaluationItemRow {
+  return {
+    item_id,
+    type: "개인정보",
+    request: `${item_id}의 질문`,
+    evidence_count: 1,
+    attempts: [attemptOf({ run_id: `run-${item_id}` })],
+    rounds: [roundOf()],
+    ...changes,
+  };
+}
+
+/** 실행 하나의 답. 이벤트는 시작과 끝 둘이다. */
+export function evaluationRun(changes: Partial<EvaluationRun> = {}): EvaluationRun {
+  return {
+    item_id: "priv-01",
+    round: 1,
+    attempt: 1,
+    run_id: "run-priv-01",
+    failure_cause: null,
+    failure_text: null,
+    item: {
+      id: "priv-01",
+      request: "priv-01의 질문",
+      type: "개인정보",
+      criterion: null,
+      evidence: [{ document: "개인정보_보호법.hwpx", passage: "동의를 받아야 한다" }],
+      tools: { required: [], forbidden: [] },
+      phrases: { required: [], forbidden: [] },
+    },
+    answered: true,
+    tool_failure: false,
+    search_count: 1,
+    evidence: { search: 1, found: 1 },
+    source: "hit",
+    unlisted_source: false,
+    tools: null,
+    phrases: null,
+    duration_ms: 41_000,
+    verdict: null,
+    unjudged_reason: null,
+    human_verdict: null,
+    tool_call_count: 1,
+    model_call_count: 2,
+    input_tokens: 2_841,
+    output_tokens: 96,
+    attempts: [attemptOf({ run_id: "run-priv-01" })],
+    events: [
+      {
+        type: "run_started",
+        run_id: "run-priv-01",
+        ts: "2026-12-22T07:31:08Z",
+        agent: "assistant",
+        request: "priv-01의 질문",
+        principal: "account:kim.dev",
+        previous_run: null,
+        requesting_account: null,
+        shortcuts: null,
+        taken_over_principal: null,
+      },
+      {
+        type: "run_finished",
+        run_id: "run-priv-01",
+        ts: "2026-12-22T07:31:41Z",
+        output: "법정대리인의 동의를 받아야 합니다.",
+      },
+    ],
+    ...changes,
+  };
+}
+
+export interface ItemsServer {
+  rows: EvaluationItemRow[];
+  /** 참이면 항목 목록이 500 이다. */
+  fail: boolean;
+  /** 거르는 값마다 그 값에 드는 항목 번호. 없는 값은 빈 목록이다. 서버가 거른다(화면은 다시 거르지 않는다). */
+  readonly shown: Partial<Record<ItemFilter, string[]>>;
+  /** 받은 읽기의 `show` 질의. */
+  readonly reads: string[];
+  /** 실행 하나의 답. 없는 식별자는 404 다. */
+  runs: Partial<Record<string, EvaluationRun>>;
+  /** 받은 실행 읽기의 식별자. */
+  readonly runReads: string[];
+}
+
+const FILTERS = [
+  "all",
+  "finished",
+  "remaining",
+  "failed",
+  "incorrect",
+  "unexpected",
+  "varied",
+] as const satisfies readonly ItemFilter[];
+
+/** 항목 목록과 실행 하나를 답하는 가짜 서버. `serveEvaluation` 과 함께 쓴다. */
+export function serveItems(
+  rows: EvaluationItemRow[],
+  shown: Partial<Record<ItemFilter, string[]>> = {},
+): ItemsServer {
+  const server: ItemsServer = { rows, fail: false, shown, reads: [], runs: {}, runReads: [] };
+  const members = (filter: ItemFilter): EvaluationItemRow[] =>
+    filter === "all"
+      ? server.rows
+      : server.rows.filter((row) => server.shown[filter]?.includes(row.item_id));
+  network.use(
+    http.get(api("/evaluations/:id/items"), ({ request }) => {
+      const asked = new URL(request.url).searchParams.get("show");
+      const show = FILTERS.find((one) => one === asked) ?? "all";
+      server.reads.push(show);
+      if (server.fail) {
+        return HttpResponse.json(envelope("internal_error", "터졌다"), { status: 500 });
+      }
+      const body: EvaluationItemList = {
+        counts: {
+          all: server.rows.length,
+          finished: members("finished").length,
+          remaining: members("remaining").length,
+          failed: members("failed").length,
+          incorrect: members("incorrect").length,
+          unexpected: members("unexpected").length,
+          varied: members("varied").length,
+        },
+        items: members(show),
+      };
+      return HttpResponse.json(body);
+    }),
+    http.get(api("/evaluations/:id/runs/:runId"), ({ params }) => {
+      const runId = String(params["runId"]);
+      server.runReads.push(runId);
+      const found = server.runs[runId];
+      return found === undefined
+        ? HttpResponse.json(envelope("not_found", "실행이 없다"), { status: 404 })
+        : HttpResponse.json(found);
+    }),
   );
   return server;
 }

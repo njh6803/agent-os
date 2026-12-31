@@ -1,6 +1,6 @@
 // 평가 화면의 글과 판단(answer-eval 명세 "셈", "상태와 차례", "미리 승인"). 첫 화면, 결과 화면, 견주기 화면이 함께 쓴다. 백분율과
 // 걸린 시간은 보고서 파일(`agent_os.evaluation.report_layout`)과 같게 반올림한다. 문장은 화면의 것이라 보고서와 다를 수 있다.
-import type { Evaluation } from "../../api/evaluations";
+import type { Evaluation, EvaluationAttempt } from "../../api/evaluations";
 import type { EvaluationPermissions } from "./permissions";
 
 /** 자리를 세는 말. 반복 1회면 "개", 2회 이상이면 "번"이고 뒤의 조사가 받침을 따른다. */
@@ -77,6 +77,26 @@ const INTERRUPTION = {
 
 export function interruptionReason(cause: NonNullable<Evaluation["interruption"]>): string {
   return INTERRUPTION[cause];
+}
+
+/** 실행이 실패한 원인의 이름. 보고서 파일(`agent_os.evaluation.report_layout`)의 말과 같다. */
+const CAUSES = {
+  conversation_summary: "대화 요약 실패",
+  timeout: "시간 초과",
+  tool_connection: "도구 서버에 붙지 못함",
+  model_call: "모델 호출 실패",
+  tool_failure: "도구 실행 실패",
+  loop_limit: "턴의 끝을 넘김",
+  resume_mismatch: "이어 돌리기가 앞 실행과 어긋남",
+  agent_code: "에이전트 코드의 오류",
+  login_required: "로그인이 필요함",
+  other: "그 밖의 원인",
+  not_started: "시작하지 못함",
+  cut_off: "도중에 끊김",
+} as const satisfies Record<NonNullable<EvaluationAttempt["failure_cause"]>, string>;
+
+export function failureCauseName(cause: NonNullable<EvaluationAttempt["failure_cause"]>): string {
+  return CAUSES[cause];
 }
 
 /** "assistant 0.1.0". 판을 모르면 이름만이다. */
