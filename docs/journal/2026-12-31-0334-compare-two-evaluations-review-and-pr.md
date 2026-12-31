@@ -58,3 +58,13 @@ HIGH·MEDIUM 지적 없음. 취약점을 찾는 하위 작업 하나가 코드�
 - 변이 표 전체 실행(그 커밋을 만들고 `origin/dev` 7c883968을 합친 뒤): `comparison_mutations.toml` 13개, `report_mutations.toml` 9개가 모두 기대대로 빨강(`tools/mutate.py`의 출력에서 봤다)
 - `origin/dev`의 answer-eval 16(19023059)을 합치며 `.scratch/answer-eval/probes/README.md`가 충돌했고 양쪽 행을 모두 남겼다. 첫 합치기 커밋은 둘이 빨갰다. 표 아래 빈 줄을 충돌 표시와 함께 지운 것(check-md-tables, 고쳤다)과 web-verify의 Storybook 시험이 모듈을 내려받지 못한 것(`Failed to fetch dynamically imported module`)이다. 뒤의 것은 `pnpm -C web verify`를 홀로 돌리자 통과했다(종료 코드 0). 동시에 돈 검사의 부하 때문으로 어림한다
 - 그 합치기 커밋 `1f12ab0f`가 pre-commit을 지났다(커밋이 만들어졌다). 검사가 도는 동안 `dev`가 2커밋(#871, #872) 더 앞섰다. 겹친 파일이 없고 `git merge-tree`가 종료 코드 0이라 다시 합치지 않고 `PUSH_BEHIND_OK=1`로 푸시했다. PR의 CI가 합친 결과를 본다. 대기열 `merge-reverify-loops-while-dev-moves`와 같은 일이다
+
+## 인계 (PR 연 뒤)
+
+- PR #878(base `dev`, https://github.com/njh6803/agent-os/pull/878)을 열었다. 넘긴 때의 컨텍스트는 약 30만 토큰이었다(`get_session`의 `context_usage`)
+- 남은 것: (1) 봇 회차(`merge.md` 2. 첫 `@coderabbitai review` 코멘트도 아직 남기지 않았다)와 CI 대기, (2) 병합, 뒷정리, 일지의 `다음`, 회고
+- **병합은 사용자에게 먼저 묻는다**
+- 로컬 모델 시험은 돌지 않는다. 이 PR은 그 범위(`adapters/`, `core/loop.py`·`model.py`·`run.py`, `src/agent_os/channel/`, `main.py`)를 고치지 않았다
+- 끝나거나 더 못 가면 처음 이 작업을 연 세션 `session_01HXNnb79u8LBR6fXGq1c5sD`에도 짧게 한 번 알린다(첫 메시지의 말)
+- 사용자가 직접 친 말과 답하지 않은 질문은 없다. 이 세션은 사용자의 PC에 붙지 않았다. 스크래치패드에서 이어 쓸 것은 없다(PR 본문은 PR에 있다). 이 세션의 제목은 `feature/15-compare-two-evaluations`였다
+- 회고에 볼 것(이 세션이 겪은 것): 시험에 단언을 더한 뒤 pyright를 `src`에만 돌려 시험 파일의 타입 오류를 커밋이 잡았다. 충돌 표시를 지우며 표 아래 빈 줄을 지워 `check-md-tables`가 잡았다. 검사가 도는 동안 `dev`가 거듭 앞섰다(대기열 `merge-reverify-loops-while-dev-moves`)
