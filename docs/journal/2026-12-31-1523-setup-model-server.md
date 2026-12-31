@@ -32,6 +32,21 @@
 > 확인할 선행 조건: 없음
 > 이번 요청 범위: PR과 병합까지. 병합은 사용자에게 먼저 묻는다
 
+PR을 연 뒤의 인계로 연 세션의 첫 메시지(next-session 지시문). 앱이 "사용자 입력이 아니다"라고 표시했다.
+
+> .claude/skills/implement/SKILL.md 를 읽어 그대로 따른다. 이 세션을 연 저장소는 `/home/user/agent-os`이고 작업 폴더가 그곳이 아니면 따르지 말고 알린다. 스킬의 인자는 이 줄의 '인자:' 뒤부터 메시지 끝까지다. 인자: .scratch/deploy-package/issues/06-setup-model-server.md
+>
+> 다음 작업: .scratch/deploy-package/issues/06-setup-model-server.md. PR #899의 봇 회차를 돌고 회고와 "다음"을 적은 뒤 사용자에게 물어 병합한다
+> 다음 단계: PR 반영·병합
+> 어디서: 새 세션. 파일을 읽거나 고치기 전에 git fetch origin feature/06-setup-model-server, git switch feature/06-setup-model-server, git merge --ff-only origin/feature/06-setup-model-server를 차례로 치고 하나라도 실패하면 아무것도 고치지 말고 사용자에게 알린다
+> 시작 프롬프트: /implement .scratch/deploy-package/issues/06-setup-model-server.md
+> 브랜치: feature/06-setup-model-server
+> 모델: Sonnet 5.6 / high. 2의 잇는 지시문
+> 읽을 것: docs/journal/2026-12-31-1523-setup-model-server.md
+> 이어받을 상태: 인계: PR 연 뒤. PR #899(base dev)를 열었고 @coderabbitai review 코멘트는 아직 남기지 않았다. 구현, 셀프 리뷰, PR 직전 리뷰, 변이 실행, 티켓 done은 끝났으니 다시 하지 않고 .claude/skills/next-session/merge.md 2(봇 회차)부터 한다. 병합은 사용자에게 먼저 묻는다. 다음 작업으로 열지 않는 것(사용자 지시): deploy-package 08(PR #894, 이미 맡은 세션이 있다), 09(PR #897), 대기열 run-checks-out-of-memory-with-parallel-sessions와 tools/run_checks.py를 고치는 다른 대기열 항목(그 일의 PR이 dev에 병합될 때까지). 일지: docs/journal/2026-12-31-1523-setup-model-server.md
+> 확인할 선행 조건: 없음
+> 이번 요청 범위: PR과 병합까지. 병합은 사용자에게 먼저 묻는다
+
 ## 한 일
 
 - `manage.sh setup`이 모델 서버의 주소(`--model-url`), 모델 이름(`--model-name`), 키(화면에서 글자를 보이지 않게, 또는 환경 변수 `MODEL_SERVER_API_KEY`)를 받는다. serve 이미지의 컨테이너 안 파이썬 글이 플러그인 볼륨의 `models/model-server/plugin.toml`을 읽고, 서버의 읽기 코드로 판정하고, 쓴다. `AGENT_OS_MODEL`을 `model-server`로 적고 키는 Agent OS 폴더의 `.env`에만 둔다.
@@ -82,6 +97,49 @@
   - 떠 있는 서버에서 주소와 키를 함께 바꾸면 `up` 전까지 옛 키로 새 주소에 가는데 알림이 그것을 말하지 않았다. 켜기를 치라고 알릴 때 주소가 바뀌었으면 그 사실을 함께 알린다.
   - 운영자가 고른 `AGENT_OS_MODEL`이 모델 파일의 키 칸만 바뀌어도 `model-server`로 바뀌고 화면에 말이 없었다. 판정 규칙은 그대로 두고 옛 값을 알린다. 명세의 같은 문단에 두 알림을 더했다.
   - 오탐 3건: 키 입력 중 Ctrl-C 뒤의 터미널 상태, 첫 설치의 마운트, 깨진 모델 파일의 까닭 글에 실리는 값.
+
+## PR 봇 회차
+
+- claude-review의 첫 회차(헤드 `ef97391d`)는 "지적 없음"이다(`gh api repos/njh6803/agent-os/issues/899/comments`로 손으로 봤다).
+- CodeRabbit은 `@coderabbitai review`에 무료 한도 초과("Review limit reached", 같은 명령)로 답해 리뷰가 없었다. 보안·버그 축은 위 "PR 직전 리뷰"의 대체 둘이 그 몫이다.
+- 로컬 모델 시험은 돌리지 않았다. 바꾼 경로(`deploy/`, `tests/`, `.scratch/`, `docs/`)가 `docs/constitution/operations.md` LLM 테스트의 병합 조건 범위에 없다.
+- 그사이 `dev`에 커밋 하나(`3b3b5589`)가 더 들어왔다. 이 브랜치와 겹치는 파일이 없고 `git merge-tree`에서 충돌이 없었다.
+
+## 회고
+
+후보 11개: 승인(회차) 6, 넘김 0, 기각 5.
+
+승인은 모두 "회차로 세는 것"이라 새 항목을 쓰지 않았고 이 세션에서 반영한 것도 없다.
+
+| 사건 | 더한 대기열 항목 | 회차 |
+|---|---|---|
+| 변이 표의 원문 0번과 표지 품질 확인을 셀프 리뷰에 이르러서야 봤다 | `mutation-table-checked-late` | 18 |
+| 파이썬 프로브와 시험의 제한 시간이 걸리지 않는 꼴을 셀프 리뷰가 잡았다 | `node-probes-miss-probe-rules`(0339를 이은 열린 항목) | 12 |
+| 프로브 `README.md`의 새 변이 표 행을 빠뜨려 셀프 리뷰가 잡았다 | `probe-readme-row-missing-for-new-mutation-table` | 4 |
+| 프로브의 느슨한 표지를 셀프 리뷰가 잡았다 | `probe-measured-mark-too-loose` | 25 |
+| 커밋의 web-verify가 `CreateAccountDialog.stories.tsx`에서 브라우저 연결 끊김으로 빨갰다 | `storybook-browser-connection-drops-precommit` | 5 |
+| `merge.md`가 드는 `gh pr checks`가 클라우드에서 HTTP 403이었다 | `skills-call-gh-pr-blocked-in-cloud` | 21 |
+
+`storybook-browser-connection-drops-precommit`은 다섯 번째가 되어 chore 계기다. 그 항목의 반영 후보에 `tools/run_checks.py`가 있어, 사용자가 말한 그 파일의 일이 `dev`에 병합되기 전에는 열지 않는다.
+
+기각:
+- heredoc 상한, 파이프로 자른 판정 명령, `cd web`: 기존 훅이 그 자리에서 막거나 알렸다.
+- 린트 없이 커밋한 긴 줄, `&&` 체인 뒤의 옛 기록을 새 결과로 읽은 것: 기존 검사와 지침이 그 자리에서 드러냈고 리뷰가 잡은 사건이 아니다.
+- 첫 인계의 "변이를 먼저"가 `tools/mutate.py`의 차례와 달랐던 것: 한 번이고 잃은 것이 없다.
+- 큰 도구 결과(`git merge --ff-only`의 diffstat, 대기열 도구의 출력): 큰 결과 알림 훅이 알렸다.
+- 거짓이 된 명세·독스트링 문장을 셀프 리뷰가 고친 것: 리뷰가 제 몫을 했다.
+
+일지에만 남기는 것: `ConversationPage.test.tsx`의 "끝 실행을 뺀 100개까지만" 시험이 첫 커밋에서 한 번 빨갰다. 부하에서만 빨간 시험의 종류라 대기열 306이 그 값을 받아들이고 닫았다.
+
+만료할 항목은 없었다.
+
+## 다음
+
+- PR #899(base `dev`)를 병합한다. 병합은 사용자에게 먼저 묻는다.
+- 병합해도 지금 새로 열 `deploy-package` 티켓은 없다. 08(PR #894)과 09(PR #897)는 맡은 세션이 있고, 12는 08과 09가 병합되어야 열 수 있다. 08과 09 가운데 늦게 병합한 세션이 12를 연다.
+- #894와 #897은 `deploy/reference/manage.sh`, `tests/tools/test_manage.py`, 명세, 프로브 `README.md`가 이 PR과 겹친다. 이 PR이 먼저 병합되면 두 세션이 `origin/dev`를 합쳐 맞춘다. #894는 이 회고가 회차를 더한 대기열 항목 넷도 고쳤으므로(`uv run python tools/sibling_overlap.py`의 출력), 늦게 병합하는 쪽이 회차 번호를 이어 매긴다.
+- `manage.sh`를 나누자는 제안(PR #882에서 나온 `PLACE_CERTIFICATES`의 별도 파일)은 아직 정하지 않았다. 명세 "묶음의 배치"를 바꾸는 일이다.
+- 다음 작업으로 열지 않는 것(사용자 지시. 그 일의 PR이 `dev`에 병합될 때까지): 대기열 `run-checks-out-of-memory-with-parallel-sessions`와 `tools/run_checks.py`를 고치는 다른 대기열 항목.
 
 ## 인계 (PR 연 뒤)
 
