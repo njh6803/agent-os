@@ -9,6 +9,7 @@ import { operatorClient } from "../session";
 export type EvaluationSetVersion = components["schemas"]["EvaluationSetVersion"];
 export type EvaluationItem = components["schemas"]["EvaluationItem"];
 export type EvaluationSetSettings = components["schemas"]["EvaluationSetSettings"];
+export type EvaluationSetSave = components["schemas"]["EvaluationSetSave"];
 export type SetFileCheck = components["schemas"]["EvaluationSetFileCheck"];
 export type SetFileProblem = components["schemas"]["SetFileProblemRow"];
 
@@ -74,19 +75,20 @@ export async function createEvaluationSet(
 }
 
 /**
- * 있는 세트에 저장한다(`PUT /evaluation-sets/{id}`). 바탕으로 삼은 판 번호와 그때의 이름을 함께 보내, 그사이 다른 사람이
+ * 있는 세트에 저장하고 저장된 판을 돌려준다(`PUT /evaluation-sets/{id}`). 바탕으로 삼은 판 번호와 그때의 이름을 함께 보내, 그사이 다른 사람이
  * 저장했으면 409 다.
  */
 export async function updateEvaluationSet(
   id: string,
-  body: components["schemas"]["EvaluationSetSave"],
-): Promise<void> {
-  const { error, response } = await operatorClient()
+  body: EvaluationSetSave,
+): Promise<EvaluationSetVersion> {
+  const { data, error, response } = await operatorClient()
     .PUT("/evaluation-sets/{set_id}", { params: { path: { set_id: id } }, body })
     .catch((cause: unknown) => {
       throw unreachable(cause);
     });
-  if (!response.ok) {
+  if (data === undefined) {
     throw failureOf(response.status, error);
   }
+  return data;
 }

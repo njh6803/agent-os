@@ -146,8 +146,8 @@ expect_output = ["Unable to find an element with the text: 옛 판이라 고칠 
 
 [[mutation.edit]]
 file = "web/apps/admin/components/organisms/EvaluationSetDetail.tsx"
-old = '{shown.version < shown.latest_version ? ('
-new = '{shown.version > shown.latest_version ? ('
+old = 'const older = shown.version < shown.latest_version;'
+new = 'const older = shown.version > shown.latest_version;'
 
 [[mutation]]
 name = "항목을 한 번에 모두 그린다"
@@ -157,9 +157,9 @@ expect = "red"
 expect_output = ["to have a length of 50 but got 60"]
 
 [[mutation.edit]]
-file = "web/apps/admin/components/organisms/EvaluationSetDetail.tsx"
-old = 'const shown = items.slice(0, count);'
-new = 'const shown = items;'
+file = "web/apps/admin/components/organisms/EvaluationSetItems.tsx"
+old = 'const shown = rows.slice(0, count);'
+new = 'const shown = rows;'
 
 [[mutation]]
 name = "세트 이름의 링크가 첫 화면을 가리킨다"

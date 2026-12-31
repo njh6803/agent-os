@@ -169,3 +169,47 @@ test("평가 세트 파일을 올리면 저장되고 그 세트의 화면에서 
   );
   await expect(items.getByRole("row").filter({ hasText: "second" })).toContainText("판정 기준");
 });
+
+test("평가 세트의 항목을 고친 채 떠나려 하면 확인 창이 뜨고, 머무르면 고친 것이 남는다", async ({
+  page,
+  request,
+}) => {
+  const { adminUrl } = stack();
+  const name = `e2e 고치기 ${String(Date.now())}`;
+  const setId = await createEvaluationSet(request, {
+    name,
+    items: [
+      {
+        id: "first",
+        request: "고치기 전의 요청",
+        evidence: [],
+        tools: { required: [], forbidden: [] },
+        phrases: { required: ["echo:"], forbidden: [] },
+      },
+    ],
+    settings: emptySettings,
+  });
+
+  await signInTo(page, `${adminUrl}/`);
+  await page.goto(`${adminUrl}/evals/sets/${setId}`);
+  const items = page.getByRole("table", { name: "항목" });
+  await items.getByRole("button", { name: "고치기 전의 요청" }).click();
+  const dialog = page.getByRole("dialog", { name: "항목 수정" });
+  await dialog.getByLabel("에이전트에게 보낼 요청").fill("고친 뒤의 요청");
+  await dialog.getByRole("button", { name: "목록에 반영" }).click();
+  await expect(page.getByText("고친 항목 1개를 아직 저장하지 않았다")).toBeVisible();
+
+  await openSection(page, "평가");
+  const asking = page.getByRole("dialog", { name: "저장하지 않은 바뀜이 있다" });
+  await expect(asking).toContainText("고친 항목 1개를 저장하지 않았다");
+  await asking.getByRole("button", { name: "머무르기" }).click();
+  await expect(asking).toHaveCount(0);
+  await expect(page).toHaveURL(`${adminUrl}/evals/sets/${setId}`);
+  await expect(items.getByRole("button", { name: "고친 뒤의 요청" })).toBeVisible();
+
+  await page.getByRole("button", { name: "판 2로 저장" }).click();
+  await expect(page.getByText("고친 항목 1개를 아직 저장하지 않았다")).toHaveCount(0);
+  await expect(page.getByText(/판 2로 저장했다/)).toBeVisible();
+  await openSection(page, "평가");
+  await expect(page).toHaveURL(`${adminUrl}/evals`);
+});

@@ -1,13 +1,17 @@
-"""통합 배포의 처음 채우기 돕기를 진짜 Docker 로 본다(deploy-package 티켓 04).
+"""통합 배포의 처음 채우기 돕기를 진짜 Docker 로 본다(deploy-package 티켓 04, 05).
 
 **가짜 docker 시험이 못 보는 것**을 본다. root 가 아니고 `docker` 그룹에만 든 계정으로
 `bash manage.sh setup` 을 `sudo` 없이 쳐, 컨테이너 안에서 놓은 키의 주인과 권한, root 만 읽는
-원본(권한 700 폴더 안, 심볼릭 링크, 빈칸과 쉼표가 든 경로)에서도 되는 것을 본다. 이어서 위젯 테스트
-페이지의 키와 설정 파일 둘을 `up_real` 프로브의 차례대로 손으로 채우고 `bash manage.sh up` 으로 두
-묶음을 띄워, 443·80·8443·8444·8445 가 서버 밖에서 열리고 9443 은 서버 자신에서만 열리는 것을 본다.
-끝으로 인증서를 바꿔 `setup` 을 다시 치고, `up` 으로는 새 인증서가 들어가지 않는 것과 `setup` 이
-알린 명령을 글자 그대로 치면 들어가는 것을 본다. 그 앞에, 인증서와 키를 바꿔 주거나 짝이 아닌
-둘, DER 이나 PKCS#12 인증서, 개인 키를 이어 붙인 인증서를 주면 1 로 끝나고 놓인 파일이 그대로인
+원본(권한 700 폴더 안, 심볼릭 링크, 빈칸과 쉼표가 든 경로)에서도 되는 것을 본다. `setup` 이 만든
+위젯 테스트 페이지의 키의 주인과 권한, 설정 파일 둘에 적힌 값(공개 키는 그 키에서 뽑은 것)을
+보고, 손으로 채우는 일 없이 `bash manage.sh up` 으로 두 묶음을 띄워 443·80·8443·8444·8445 가 서버
+밖에서 열리고 9443 은 서버 자신에서만 열리는 것을 본다. 띄운 뒤에는 계정을 만들고
+`register_site.mjs` 로 위젯 관리 화면에서 `setup` 이 알려 준 발급자의 사이트를 등록해, 등록 전에는
+없던 위젯의 고지 덮개가 위젯 테스트 페이지에 뜨는 것을 본다(답은 보지 않는다). 그 페이지가 뜨려면
+위젯 테스트 페이지의 TypeScript 읽기가 `setup` 이 쓴 두 파일을 받아들여야 한다. 끝으로 인증서를 바꿔
+`setup` 을 다시 치고, `up` 으로는 새 인증서가 들어가지 않는 것과 `setup` 이 알린 명령을 글자 그대로
+치면 들어가는 것을 본다. 그 앞에, 인증서와 키를 바꿔 주거나 짝이 아닌 둘, DER 이나 PKCS#12
+인증서, 개인 키를 이어 붙인 인증서, 둘째 블록이 깨진 인증서를 주면 1 로 끝나고 놓인 파일이 그대로인
 것을 본다.
 
 **"서버 밖"**은 기본 브리지 네트워크의 컨테이너에서 서버의 바깥 주소로 잇는 것으로 가늠한다. 다른
@@ -17,10 +21,12 @@
 닿아야 하는 대조를 함께 둔다. 비밀 값은 출력에 싣지 않고 길이와 일치 여부만 적는다.
 
 **못 보는 것.** rootless Docker 와 `userns-remap`(보증하지 않는다), Compose 2.20.2(`join_shape` 가
-본다), 운영자의 진짜 인증서, 화면에서 묻는 길(가짜 터미널 시험이 본다), 검색 토큰과 답(08, 13).
+본다), 운영자의 진짜 인증서, 화면에서 묻는 길(가짜 터미널 시험이 본다), 검색 토큰과 답(08, 13),
+에이전트의 답(06).
 
-**필요한 것.** 리눅스, Docker Engine 28.3.3 이상과 Compose 2.20.2 이상, openssl, setpriv, root,
-비어 있는 80·443·3000·8443·8444·8445·9443 포트, 인터넷(GitHub Release, Docker Hub, ghcr.io,
+**필요한 것.** `web/` 의 의존성(`pnpm -C web install`)과 Playwright 의 chromium, 리눅스,
+Docker Engine 28.3.3 이상과 Compose 2.20.2 이상, openssl, setpriv, root, 비어 있는
+80·443·3000·8443·8444·8445·9443 포트, 인터넷(GitHub Release, Docker Hub, ghcr.io,
 huggingface.co). 프록시가 https 를 가로채는 기계는 `--ca-bundle` 을 준다(`up_real` 과 같다).
 
 **다시 돌리기.** 저장소 루트에서
@@ -34,10 +40,12 @@ import argparse
 import hashlib
 import importlib.util
 import os
+import secrets
 import shutil
 import socket
 import ssl
 import stat
+import subprocess
 import sys
 import tempfile
 import time
@@ -63,6 +71,8 @@ SECRET_NAMES = {
     "rag-engine": ("POSTGRES_PASSWORD", "QDRANT_API_KEY"),
 }
 OPEN_PORTS = (443, 80, 8443, 8444, 8445)
+ACCOUNT = "probe-operator"
+ORIGIN = f"https://{SERVER_NAME}"
 
 
 def operator(args: list[str], home: Path) -> list[str]:
@@ -122,10 +132,13 @@ def server_address() -> str:
 
 
 def outside_reaches(address: str, port: int) -> bool:
+    script = f"echo ran; nc -z -w 3 {address} {port}"
     done = up_real.attempt(
-        ["docker", "run", "--rm", "busybox:1.36", "nc", "-z", "-w", "3", address, str(port)],
-        timeout=120,
+        ["docker", "run", "--rm", "busybox:1.36", "sh", "-c", script], timeout=120
     )
+    # 컨테이너가 돌지 않은 것(docker 의 오류)은 거절이 아니다. 던져서 측정 아님으로 센다.
+    if done.stdout.strip() != "ran" or done.returncode not in (0, 1):
+        raise RuntimeError(f"nc 를 돌리지 못했다(종료 {done.returncode}): {done.stderr.strip()}")
     return done.returncode == 0
 
 
@@ -171,6 +184,27 @@ def check_filled(bundle: Path, rounds: Rounds, cert: Path, key: Path) -> None:
                 sorted(path.name for path in tls.glob("*.manage-new")),
             )
             slot.mark(measured=seen == ("0:101 640", "0:0 644", True, True, []), result=str(seen))
+    agent_os = bundle / "agent-os"
+    private = agent_os / "portal" / "keys" / "portal.pem"
+    with rounds.round("위젯 테스트 페이지의 개인 키의 주인과 권한") as slot:
+        seen_key = owner_and_mode(private)
+        slot.mark(measured=seen_key == "0:10001 640", result=seen_key)
+    with rounds.round("설정 파일 둘의 칸과 개인 키에서 뽑은 공개 키") as slot:
+        public = up_real.run(["openssl", "pkey", "-in", str(private), "-pubout"]).strip()
+        sites = (agent_os / "site" / "sites.toml").read_text(encoding="utf-8")
+        portal = (agent_os / "portal" / "portal.toml").read_text(encoding="utf-8")
+        wanted = (
+            f'issuer = "{ORIGIN}"',
+            f'allowed_origins = ["{ORIGIN}"]',
+            'agents = ["assistant"]',
+            public,
+        )
+        missing = [value.split("\n")[0] for value in wanted if value not in sites]
+        origin_line = f'public_origin = "{ORIGIN}"'
+        slot.mark(
+            measured=not missing and origin_line in portal,
+            result=f"빠진 것 {missing}, 공개 주소 {origin_line in portal}",
+        )
     with rounds.round("rag-engine/models/embedding 의 주인") as slot:
         seen_owner = owner_and_mode(bundle / "rag-engine" / "models" / "embedding").split()[0]
         slot.mark(measured=seen_owner == "10001:10001", result=seen_owner)
@@ -207,6 +241,9 @@ def measure(bundle: Path, work: Path, rounds: Rounds, ca: Path | None) -> None:
     if done.returncode != 0:
         return
     check_filled(bundle, rounds, cert, key)
+    issuer = done.stdout.split('"발급자" 칸에 적을 값:')[-1].strip().split("\n")[0].strip()
+    with rounds.round("setup 이 알려 주는 발급자") as slot:
+        slot.mark(measured=issuer == ORIGIN, result=issuer)
 
     with rounds.round("COMPOSE_FILE 과 포트 줄") as slot:
         search = env_values(bundle / "rag-engine" / ".env")
@@ -228,8 +265,11 @@ def measure(bundle: Path, work: Path, rounds: Rounds, ca: Path | None) -> None:
         ]
         slot.mark(measured=seen_lines == want_lines, result=str(seen_lines))
 
-    with rounds.round("다시 친 setup(옵션 없이)은 두 .env 와 키를 바꾸지 않는다") as slot:
+    with rounds.round("다시 친 setup(옵션 없이)은 두 .env, 키, 설정 파일을 바꾸지 않는다") as slot:
         watched = [bundle / folder / ".env" for folder in SECRET_NAMES]
+        watched += [bundle / "agent-os" / "portal" / "keys" / "portal.pem"]
+        watched += [bundle / "agent-os" / "site" / "sites.toml"]
+        watched += [bundle / "agent-os" / "portal" / "portal.toml"]
         watched += [bundle / folder / "tls" / "privkey.pem" for folder in SECRET_NAMES]
         before = [(digest(path), path.stat().st_mtime_ns) for path in watched]
         done = up_real.attempt(operator(["bash", "manage.sh", "setup"], home), cwd=bundle)
@@ -239,8 +279,6 @@ def measure(bundle: Path, work: Path, rounds: Rounds, ca: Path | None) -> None:
             result=f"종료 {done.returncode}, 같음 {before == after}",
         )
 
-    # 05 가 맡을 키와 설정 파일 둘은 손으로 채운다.
-    fill_portal(bundle / "agent-os")
     if ca is not None:
         up_real.trust_proxy_in_embedding(bundle / "rag-engine", ca)
 
@@ -273,30 +311,47 @@ def measure(bundle: Path, work: Path, rounds: Rounds, ca: Path | None) -> None:
             result=f"127.0.0.1 {local}, 밖 {reached}, 대조 443 {control}",
         )
 
+    register_site(bundle, home, address, issuer, rounds)
     refuse_wrong_pairs(bundle, originals, home, rounds)
     replace_certificate(bundle, originals, home, rounds)
 
 
-def fill_portal(folder: Path) -> None:
-    private = folder / "portal" / "keys" / "portal.pem"
-    up_real.run(
-        ["openssl", "genpkey", "-algorithm", "RSA", "-pkeyopt", "rsa_keygen_bits:2048"]
-        + ["-out", str(private)]
-    )
-    os.chown(private, 0, 10001)
-    private.chmod(0o640)
-    public = up_real.run(["openssl", "pkey", "-in", str(private), "-pubout"]).strip()
-    origin = f"https://{SERVER_NAME}"
-    sites = folder / "site" / "sites.toml"
-    up_real.replace_once(sites, 'issuer = "https://www.example.com"', f'issuer = "{origin}"')
-    up_real.replace_once(sites, '["https://agent.example.com"]', f'["{origin}"]')
-    up_real.replace_once(sites, 'agents = ["calc"]', 'agents = ["assistant"]')
-    placeholder = "-----BEGIN PUBLIC KEY-----\n(공개 키로 바꾼다)\n-----END PUBLIC KEY-----"
-    up_real.replace_once(sites, placeholder, public)
-    origin_line = 'public_origin = "https://agent.example.com"'
-    up_real.replace_once(
-        folder / "portal" / "portal.toml", origin_line, f'public_origin = "{origin}"'
-    )
+def register_site(bundle: Path, home: Path, address: str, issuer: str, rounds: Rounds) -> None:
+    """계정을 만들고 위젯 관리 화면에서 사이트를 등록해 위젯 테스트 페이지에 위젯이 뜨는지 본다."""
+    password = f"Aa1!{secrets.token_hex(12)}"
+    with rounds.round("계정 만들기") as slot:
+        create = ["docker", "compose", "exec", "-T", "serve", "agent-os", "operator"]
+        create += ["system-admin", ACCOUNT]
+        done = subprocess.run(
+            operator(create, home),
+            cwd=bundle / "agent-os",
+            input=f"{password}\n",
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            timeout=300,
+            check=False,
+        )
+        slot.mark(measured=done.returncode == 0, result=f"종료 {done.returncode}")
+    with rounds.round("알려 준 발급자로 등록하면 위젯 테스트 페이지에 위젯이 뜬다") as slot:
+        script = Path(__file__).with_name("register_site.mjs")
+        done = subprocess.run(
+            ["node", str(script), SERVER_NAME, address, issuer, ACCOUNT],
+            input=f"{password}\n",
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            timeout=600,
+            check=False,
+        )
+        lines = done.stdout.split()
+        slot.mark(
+            measured=done.returncode == 0 and lines[-1:] == ["widget-shown"],
+            result=f"종료 {done.returncode}, 지난 단계 {lines}",
+        )
+        if done.returncode != 0:
+            # Playwright 의 호출 기록에는 적은 값이 실릴 수 있다.
+            print(done.stderr.replace(password, "<비밀번호>")[-3000:])
 
 
 def refuse_wrong_pairs(bundle: Path, originals: Path, home: Path, rounds: Rounds) -> None:
@@ -318,12 +373,18 @@ def refuse_wrong_pairs(bundle: Path, originals: Path, home: Path, rounds: Rounds
     )
     both = archive / "with-key.pem"
     both.write_text(cert.read_text("ascii") + key.read_text("ascii"), encoding="ascii")
+    broken = archive / "broken-chain.pem"
+    broken.write_text(
+        cert.read_text("ascii") + "-----BEGIN CERTIFICATE-----\nAAAA\n-----END CERTIFICATE-----\n",
+        encoding="ascii",
+    )
     for label, given, reason in (
         ("인증서와 키를 바꿔 주면", (key, cert), "개인 키가 들어 있습니다"),
         ("짝이 아닌 인증서와 키를 주면", (second_cert, first_key), "서로 짝이 아닙니다"),
         ("DER 형식의 인증서를 주면", (der, key), "PEM 형식이 아닙니다"),
         ("PKCS#12 파일을 인증서로 주면", (p12, key), "PEM 형식이 아닙니다"),
         ("개인 키를 이어 붙인 인증서를 주면", (both, key), "개인 키가 들어 있습니다"),
+        ("둘째 블록이 깨진 인증서를 주면", (broken, key), "읽지 못하는 인증서가 있습니다"),
     ):
         setup = ["bash", "manage.sh", "setup", "--tls-cert", str(given[0])]
         setup += ["--tls-key", str(given[1])]

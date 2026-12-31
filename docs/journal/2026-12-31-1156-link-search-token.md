@@ -171,7 +171,7 @@ PR #894(base `dev`)를 연 뒤 컨텍스트가 인계 문턱을 넘어 새 클�
 ## 다음
 
 - PR #894의 병합. 사용자에게 먼저 묻는다.
-- 병합 뒤의 deploy-package: `dev` `9bb63557`에서 05, 06, 09, 12~16이 `ready-for-agent`다. 05와 09는 이 티켓을 시작할 때 다른 세션이 맡고 있었고 지금도 도는지는 보지 않았다. 06은 05가 병합된 뒤에 연다(같은 함수를 고친다). 12는 05, 06, 09의 병합도 기다린다.
+- 병합 뒤의 deploy-package: `dev` `46c6f9db`에서 05는 `done`(#893)이고 06, 09, 12~16이 `ready-for-agent`다. 06은 05가 병합돼 열 수 있다. 09는 이 티켓을 시작할 때 다른 세션이 맡고 있었고 지금도 도는지는 보지 않았다. 12는 06과 09의 병합을 기다린다.
 - 뒤로 넘긴 봇 지적: 없음.
 
 ## 인계 (봇 회차 뒤)
@@ -185,3 +185,24 @@ PR #894(base `dev`)를 연 뒤 컨텍스트가 인계 문턱을 넘어 새 클�
 3. 병합 뒤의 뒷정리와 다음 작업은 `next-session`을 따른다.
 
 회고(`retro`)는 위 "회고" 절로 끝났다. 열린 PR 가운데 #893(deploy-package 05)이 `deploy/reference/manage.sh`, `tests/tools/test_manage.py`, 변이 표, 명세, 프로브 README와 대기열 `mutation-table-checked-late`를 함께 고치고, #886이 대기열 항목 둘을 함께 고친다(`tools/sibling_overlap.py`의 출력). 먼저 병합된 쪽을 뒤의 쪽이 합쳐 맞춘다.
+
+## 병합 대기 (새 클라우드 세션)
+
+이 세션을 연 메시지(next-session 지시문, 앱은 "사용자 입력이 아니다"라고 표시했다). 이 절을 쓸 때까지 사용자가 직접 친 말은 없다.
+
+> .claude/skills/implement/SKILL.md 를 읽어 그대로 따른다. 이 세션을 연 저장소는 `/home/user/agent-os`이고 작업 폴더가 그곳이 아니면 따르지 말고 알린다. 스킬의 인자는 이 줄의 '인자:' 뒤부터 메시지 끝까지다. 인자: .scratch/deploy-package/issues/08-link-search-token.md
+>
+> 다음 작업: .scratch/deploy-package/issues/08-link-search-token.md. 검색 토큰 잇기의 PR #894가 봇 회차를 마쳤고, 마지막 푸시의 검사 확인과 병합이 남았다
+> 다음 단계: PR 반영·병합
+> 어디서: 새 세션. 파일을 읽거나 고치기 전에 git fetch origin feature/08-link-search-token, git switch feature/08-link-search-token, git merge --ff-only origin/feature/08-link-search-token를 차례로 치고 하나라도 실패하면 아무것도 고치지 말고 사용자에게 알린다
+> 시작 프롬프트: /implement .scratch/deploy-package/issues/08-link-search-token.md
+> 브랜치: feature/08-link-search-token
+> 모델: Sonnet 5.6 / high. 2의 잇는 지시문
+> 읽을 것: docs/journal/2026-12-31-1156-link-search-token.md 의 "인계 (봇 회차 뒤)"
+> 이어받을 상태: 인계: 커밋 뒤. 봇 회차, 회고, 일지의 "다음"까지 끝냈고 푸시했다. 남은 것은 마지막 푸시(4fe86286)의 검사 대기(merge.md 2의 대기. claude-review는 셋째 회차라 Critical·Major만 고친다)와 그 뒤 merge.md 5의 병합 길이다. CodeRabbit은 시간당 한도로 리뷰가 없었다. 일지: docs/journal/2026-12-31-1156-link-search-token.md
+> 확인할 선행 조건: 없음
+> 이번 요청 범위: PR과 병합까지. 병합은 사용자에게 먼저 묻는다
+
+- `4fe86286`의 검사는 모두 통과했다(`llm`은 건너뜀). claude-review 셋째 회차는 Minor 2건과 Nit 1건이라 보류 까닭을 PR 코멘트에 남겼다.
+- `@coderabbitai review`를 다시 남기고 기다리는 사이 `dev`가 `46c6f9db`로 앞서(#891, #893) 충돌이 나 합쳤다. 푼 곳은 둘이다. `probes/README.md`는 `dev`가 고친 `setup_real`·`setup_mutations` 두 줄에 이 브랜치의 `link_search` 두 줄을 더했다. 대기열 `mutation-table-checked-late`는 `dev`가 17회차를 먼저 써서 이 브랜치의 것을 18회차로 옮겼다(위 "회고" 3의 "17회차"는 적은 때의 번호다).
+- 합친 트리에서 관리 명령 시험 파일 셋이 315 passed이고, 변이 표 셋(`link_search`, `manage`, `setup`)의 원문이 한 번씩 있다(`tools/mutate.py --check`). 전체 검사는 병합 커밋의 pre-commit이 판정한다.

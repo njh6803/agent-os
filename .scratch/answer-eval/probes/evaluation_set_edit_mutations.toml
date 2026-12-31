@@ -1,0 +1,96 @@
+# 평가 세트를 화면에서 고치기(answer-eval 티켓 18)의 페이지 시험이 재는 것을 변이로 본다. "묻지 않는다", "고치는 단추가 없다",
+# "다시 읽다 실패해도 고친 것이 남는다"는 구현 전부터 초록이라 빨강을 본 적이 없었다. 나머지는 바탕 판을 창을 열 때 잡는지와
+# 셀프 리뷰가 잡은 셋(남이 새 판을 저장한 뒤의 화면, 판을 바꿔 읽는 동안, 이름 끝의 공백)을 그 시험이 잡는지 본다.
+# 사용: `uv run python tools/mutate.py .scratch/answer-eval/probes/evaluation_set_edit_mutations.toml`
+
+[runner.vitest]
+command = ["pnpm", "exec", "vitest", "run"]
+cwd = "web"
+judge = "vitest"
+
+[[mutation]]
+name = "고친 것이 없어도 떠날 때 묻는다"
+runner = "vitest"
+tests = ["apps/admin/components/pages/EvaluationSetPage.edit.test.tsx"]
+expect = "red"
+expect_output = ["expected [] to deeply equal [ '/evals?tab=sets' ]"]
+
+[[mutation.edit]]
+file = "web/apps/admin/components/organisms/EvaluationSetDetail.tsx"
+old = 'useLeaveGuard({ active: changes !== null })'
+new = 'useLeaveGuard({ active: true })'
+
+[[mutation]]
+name = "권한이 없어도 고치게 한다"
+runner = "vitest"
+tests = ["apps/admin/components/pages/EvaluationSetPage.edit.test.tsx"]
+expect = "red"
+expect_output = ['expected <button type="button"']
+
+[[mutation.edit]]
+file = "web/apps/admin/components/organisms/EvaluationSetDetail.tsx"
+old = 'manage && set !== undefined && (drafted'
+new = 'set !== undefined && (drafted'
+
+[[mutation]]
+name = "창을 연 때가 아니라 반영할 때의 판을 바탕으로 삼는다"
+runner = "vitest"
+tests = ["apps/admin/components/pages/EvaluationSetPage.edit.test.tsx"]
+expect = "red"
+expect_output = ['Unable to find an accessible element with the role "button" and name "판 4로 저장"']
+
+[[mutation.edit]]
+file = "web/apps/admin/components/organisms/EvaluationSetDetail.tsx"
+old = 'const next = putItem(dialog.base, dialog.key, item);'
+new = 'const next = putItem(draft ?? (set === undefined ? dialog.base : startDraft(set)), dialog.key, item);'
+
+[[mutation]]
+name = "다시 읽다 실패하면 고친 것을 버린다"
+runner = "vitest"
+tests = ["apps/admin/components/pages/EvaluationSetPage.edit.test.tsx"]
+expect = "red"
+expect_output = ['Received: "첫 질문"']
+
+[[mutation.edit]]
+file = "web/apps/admin/components/organisms/EvaluationSetDetail.tsx"
+old = 'const found = held === null ? null : draftChanges(held);'
+new = '''if (read.error !== undefined && held !== null) {
+    setDraft(null);
+  }
+  const found = held === null ? null : draftChanges(held);'''
+
+[[mutation]]
+name = "남의 판을 골라 봐도 고친 것을 그 자리에 그린다"
+runner = "vitest"
+tests = ["apps/admin/components/pages/EvaluationSetPage.edit.test.tsx"]
+expect = "red"
+expect_output = ['Received: "고친 질문"']
+
+[[mutation.edit]]
+file = "web/apps/admin/components/organisms/EvaluationSetDetail.tsx"
+old = 'const drafted = draft !== null && version === null;'
+new = 'const drafted = draft !== null;'
+
+[[mutation]]
+name = "판을 바꿔 읽는 동안에도 앞 판을 고치게 한다"
+runner = "vitest"
+tests = ["apps/admin/components/pages/EvaluationSetPage.edit.test.tsx"]
+expect = "red"
+expect_output = ['expected <button type="button"']
+
+[[mutation.edit]]
+file = "web/apps/admin/components/organisms/EvaluationSetDetail.tsx"
+old = 'const shownIsChosen = version === null || version === set?.version;'
+new = 'const shownIsChosen = true;'
+
+[[mutation]]
+name = "이름 끝의 공백도 바뀜으로 센다"
+runner = "vitest"
+tests = ["apps/admin/components/pages/EvaluationSetPage.edit.test.tsx"]
+expect = "red"
+expect_output = ['Unable to find an accessible element with the role "button" and name "판 4로 저장"']
+
+[[mutation.edit]]
+file = "web/apps/admin/components/organisms/setDraft.ts"
+old = 'name: draft.name !== draft.base.name && draft.name.trim() !== draft.base.name,'
+new = 'name: draft.name !== draft.base.name,'

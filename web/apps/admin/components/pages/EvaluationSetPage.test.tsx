@@ -5,12 +5,22 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
-import { describe, expect, test } from "vitest";
+import { beforeEach, describe, expect, test, vi } from "vitest";
 import { api, envelope, network } from "../../testing/network";
 import { renderPage } from "../../testing/render";
 import { SET_ID, serveEvaluationSet, setItem, setVersion } from "../../testing/evaluationSets";
 import { signedIn } from "../../testing/session";
 import { EvaluationSetPage } from "./EvaluationSetPage";
+
+const permissions = vi.hoisted(() => ({ manage: true, decideApprovals: true }));
+
+vi.mock("../organisms/permissions", () => ({
+  evaluationPermissions: () => ({ ...permissions }),
+}));
+
+beforeEach(() => {
+  permissions.manage = true;
+});
 
 function open(search = ""): void {
   signedIn();
@@ -66,8 +76,8 @@ describe("항목", () => {
       screen.getByText("항목 2개, 판정 기준 1개. 2026-12-20 10:12에 kim.dev가 판 3으로 저장했다."),
     ).toBeDefined();
     expect(cells(await itemTable())).toEqual([
-      ["priv-01", "첫 질문", "개인정보", "문서 근거, 판정 기준"],
-      ["hello-01", "안녕하세요", "없음", "도구 호출, 답의 글귀"],
+      ["priv-01", "첫 질문", "개인정보", "문서 근거, 판정 기준", ""],
+      ["hello-01", "안녕하세요", "없음", "도구 호출, 답의 글귀", ""],
     ]);
   });
 
@@ -106,7 +116,12 @@ describe("항목", () => {
   });
 });
 
-describe("설정", () => {
+// 읽기만 하는 설정은 '평가 관리' 권한이 없는 계정과 옛 판이 본다. 고치는 설정은 `EvaluationSetPage.edit.test.tsx` 가 본다.
+describe("설정 읽기", () => {
+  beforeEach(() => {
+    permissions.manage = false;
+  });
+
   test("설정 단추를 누르면 읽는 법의 칸과 판정 지시문을 읽는다", async () => {
     serveEvaluationSet(
       setVersion({
