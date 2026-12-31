@@ -117,3 +117,15 @@ Minor 를 고치며 화면 코드를 처음 건드려 `/sync-design-system 확�
 > 이어받을 상태: 인계: 커밋 뒤. 구현, 셀프 리뷰, 검증, 커밋, 푸시까지 끝났고 PR은 아직 없다. 남은 것은 티켓 마지막 체크 칸과 done, plan_table, PR 직전 리뷰, dev로 가는 PR, CI, 병합, 회고다. 일지: docs/journal/2026-12-31-1457-create-empty-evaluation-set.md. "클라우드 세션 중재" 세션이 보낸 안내: 대기열 항목 run-checks-out-of-memory-with-parallel-sessions(티켓 .scratch/harness/issues/run-checks-share-memory.md, 브랜치 chore/run-checks-share-memory, tools/run_checks.py. "어디로" 줄의 대상이 이 파일인 다른 대기열 항목도 함께 뺀다)는 사용자의 PC 세션이 하고 있으니 다음 작업을 고를 때 열지 않는다. 그 PR이 dev에 병합되면 이 안내는 끝난다. 다른 세션에 넘기거나 새 세션을 열면 이 안내를 지시문에 함께 적는다
 > 확인할 선행 조건: 없음
 > 이번 요청 범위: PR과 병합까지. 병합은 사용자에게 먼저 묻는다
+
+## 병합 허락과 마무리 (이어받은 세션)
+
+> 사용자: 병합은 묻지 말고 진행해줘.
+
+지시문의 "병합은 사용자에게 먼저 묻는다"는 이 말로 풀렸다.
+
+- 수정분의 첫 커밋 시도는 `web-verify` 가 실패해 커밋되지 않았다. 헤드리스 Chrome 이 메모리 한도로 죽었다(`dmesg` 의 줄과 로그의 `Browser connection was closed`). 손으로 돌린 `pnpm -C web verify` 는 329개 파일 6246개가 통과했고, 코드를 고치지 않고 다시 커밋해 통과했다(`a993696c`).
+- 푸시 훅이 `dev` 보다 1커밋 뒤처졌다고 막아 PR #898 을 합쳤다(`cc548070`, 충돌 없음). 합친 뒤 `tools/run_checks.py` 의 검사가 모두 통과했다(명령 출력).
+- 커밋 뒤에 인계 계기가 두 번 왔지만 넘기지 않았다. 이 세션을 연 지시문이 `인계: 커밋 뒤`로 시작해 `handoff.md` 1의 셋째 조항에 든다.
+- 범위 밖 결함(올리기 창과 설정 화면의 이름 칸이 `maxLength={100}` 이라 이모지가 든 이름이 잘릴 것이다. 코드 읽기)은 `spawn_task` 로 띄웠는데, 데스크톱 앱이 답하지 않아 카드는 사용자가 이 세션을 다음에 열 때 보인다(도구 결과).
+
