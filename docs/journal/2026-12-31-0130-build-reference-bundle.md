@@ -143,6 +143,8 @@ PR #867(base `dev`)을 연 직후 세션 컨텍스트가 문턱을 넘어 넘긴
   2. `build_reference_bundle`이 길다는 지적은 보류했다. 리뷰도 지금은 읽힌다고 적었다. 보류 이유는 PR 코멘트에 남긴다.
 - 고친 뒤 판 내기 시험 셋(209개)이 통과했고, ruff 둘과 `tools/release.py`의 pyright가 지났다. 변이 표는 `tools/mutate.py --check`가 15개의 원문을 찾았다(명령의 출력).
 - CodeRabbit의 요약 코멘트는 별 10개 미만 저장소라 자동 리뷰를 하지 않는다고 적었다. 이 절을 실은 커밋을 푸시한 뒤에 `@coderabbitai review`로 요청한다. 그 결과는 지적이 있으면 반영 커밋에, 없으면 PR에 남는다.
+- 푸시 뒤의 `@coderabbitai review`는 CodeRabbit의 무료 리뷰 한도에 걸려 리뷰가 없었다(요약 코멘트를 `gh api`로 읽었다). claude-review의 셋째 코멘트는 "지적 없음"이었다.
+- 기다리는 동안 `dev`에 #865가 병합되어 대기열 파일 하나가 충돌했고, 두 회차를 모두 남겨 풀었다.
 - 로컬 모델 시험은 돌리지 않는다. 바꾼 경로가 `docs/constitution/operations.md`의 병합 조건 범위에 들지 않는다(그 문서를 읽었다).
 
 ## 회고
@@ -156,7 +158,7 @@ PR #867(base `dev`)을 연 직후 세션 컨텍스트가 문턱을 넘어 넘긴
 | 셀프 리뷰를 반영하며 새로 쓴 "표에 없는 것은 시험만 있다"는 닫힌 문장이 틀려 PR 직전 리뷰가 반례를 냈다(위 "PR 직전 리뷰" 절) | 승인(회차) | 열린 항목이 이미 처방한 꼴이다 | 대기열 `review-fix-writes-new-closed-claim` 4회차 |
 | 클론에 `origin/HEAD`가 없어 `/security-review` 앞에 손으로 세웠다(위 "PR 직전 리뷰" 절) | 기각 | 시작 훅이 이미 고쳤고(#861) 두 항목은 닫혀 있다 | 일지에만 |
 | 티켓 03 세션에 보낸 `send_message`가 거부됐다(위 "한 일" 절) | 기각 | 상대 세션이 PC의 폴더를 붙이려던 세션이라 앱이 막은 것이고, 전할 이름은 티켓 03의 메모에 있다 | 일지에만 |
-| 새 세션을 열 깊이가 모자란 세션(`get_session`의 `depth` 7, `limit` 8)에 커밋 자리에서 인계 계기가 왔다. `handoff.md`의 클라우드 갈래대로 넘기지 않았다 | 승인(회차) | 열린 항목이 이미 처방한 사건이다 | 대기열 `handoff-trigger-repeats-at-depth-limit` 6회차 |
+| 새 세션을 열 깊이가 모자란 세션(`get_session`의 `depth` 7, `limit` 8)에 커밋 자리에서 인계 계기가 왔다. `handoff.md`의 클라우드 갈래대로 넘기지 않았다 | 승인(회차) | 열린 항목이 이미 처방한 사건이다 | 대기열 `handoff-trigger-repeats-at-depth-limit` 7회차 |
 
 만료할 항목은 없었다(`tools/queue_open_rows.py`의 출력).
 

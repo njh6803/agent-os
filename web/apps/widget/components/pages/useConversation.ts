@@ -1,6 +1,7 @@
 // 대화를 돌린다. 요청마다 임베드가 준 길(lib/connection)로 토큰을 받아(든 토큰이 끝나지 않았으면 그것을 다시 쓴다) 최종
 // 사용자 경로로 실행을 일으키고, 스트림의 항목을 대화의 규칙(패키지 lib/conversation)에 넘긴다. 뜰 때와 돌아온 신호에는 요청과
-// 상관없이 토큰을 묻고, 사람이 바뀌었거나 로그아웃한 것이면(패키지 lib/owner) 대화를 비운다(`useTokenWatch`). 비동기 일(시작·이어 가기, 결정, 다시 잇기,
+// 상관없이 토큰을 묻고, 사람이 바뀌었거나 로그아웃한 것이면(패키지 lib/owner) 대화를 비운다(`useTokenWatch`). 로그인해서
+// 넘겨받을 수 있으면 대화와 적던 글을 남기고 익명 주체의 실행에 매인 교환만 닫는다. 비동기 일(시작·이어 가기, 결정, 다시 잇기,
 // 되돌리기)은 drivers 가 하고, 이 훅은 그 일의 자리와 화면의 상태를 든다. 열린 일은 하나이고, 새 요청이나 결정이 앞의
 // 것을 끊고 자리를 잇는다. 새 대화와 위젯이 걷히는 것(iframe 페이지를 떠나거나 사이트가 요소를 뗀다)도 그것을 끊는다.
 // 에이전트나 길이 없으면(설정이 잘못됐거나 값 파일을 받기 전이다) 토큰도 묻지 않고 요청도 결정도 보내지 않으며 저장도
@@ -15,7 +16,9 @@
 // 질문이 다음 사람의 입력창에 들어가지 않게 하려는 것이다.
 //
 // 저장(lib/storage). 처음 그릴 때 저장한 대화가 있으면 토큰을 받아 주인을 견주기 전에는 진행 표시만 보인다(`restore`).
-// 그 뒤로는 대화가 바뀔 때마다 저장한다. 토큰을 받지 못해 그리지 못한 동안에는 저장을 건드리지 않는다.
+// 그 뒤로는 대화가 바뀔 때마다 저장한다. 토큰을 받지 못해 그리지 못한 동안에는 저장을 건드리지 않고, 다음 토큰이 오면 다시
+// 되돌린다. 화면에 든 대화를 넘겨받기 전에는 저장을 한 번 더 읽어, 이 위젯이 마지막으로 읽거나 저장한 것과 다르면(같은 탭의
+// 다른 페이지나 위젯이 바꿨다) 화면을 버리고 저장한 것으로 다시 그린다.
 
 import {
   tokenIdentity,
@@ -31,6 +34,8 @@ import {
   snapshotOf,
   startWait,
   storageKey,
+  takenOverSaved,
+  textOf,
   untilNextTick,
   waitingApproval,
   type Bundle,
@@ -42,6 +47,7 @@ import {
   type Reconnect,
   type Restore,
   type TokenAnswer,
+  type Wire,
 } from "@agent-os/widget-ui";
 import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState } from "react";
 import type { DecisionBody } from "../../api/runs";
@@ -66,9 +72,9 @@ export interface ConversationControls {
   readonly reconnect: Reconnect | null;
   /**
    * 요청이 쓰지 않은 토큰 답을 대화에 알린다. 뜰 때와 돌아온 신호의 답은 이 훅이 스스로 알리고, 로그인 단추 뒤의 물음처럼 밖에서
-   * 한 물음의 답은 부르는 쪽이 이것으로 알린다. 주체가 바뀌었거나 로그아웃한 것이거나 `signed-out` 이면 대화를 비운다.
-   * 남길 대화의 토큰이 오면 토큰을 받지 못해 멈춘 저장의 되돌리기(`restore` 가 `unauthorized`. 고지 확인이나 만료로 뜬
-   * 위젯)를 다시 연다. 저장은 그대로 남아 있어 주인 견주기부터 다시 한다.
+   * 한 물음의 답은 부르는 쪽이 이것으로 알린다. 넘겨받을 수 없는 다른 사람이거나 로그아웃한 것이거나 `signed-out` 이면
+   * 대화를 비우고, 로그인해서 넘겨받을 수 있으면 대화를 남기고 하던 일을 끊는다. 남길 대화의 토큰이 오면 토큰을 받지 못해 멈춘 저장의
+   * 되돌리기(고지 확인이나 만료, 거절로 뜬 위젯)를 다시 연다. 저장은 그대로 남아 있어 주인 견주기부터 다시 한다.
    */
   readonly receive: (answer: TokenAnswer) => void;
   /** 뜰 때와 돌아온 신호와 같은 물음을 사람의 동작이 부른다. 답은 `receive` 로 간다. */
@@ -84,7 +90,7 @@ export interface ConversationControls {
 
 /**
  * `onReturn` 은 입력창으로 되돌릴 요청을 받는다(실행이 서지 않은 채 막힌 때). `onSubjectChange` 는 돌아온 신호로 받은 토큰이
- * 다른 사람의 것이거나 로그아웃한 것이라 대화를 비웠을 때 부른다. 입력창에 적던 글도 앞 사람의 것이라 부르는 쪽이 함께 비운다. `onSignalAnswer` 는 뜰 때와
+ * 다른 사람의 것이거나 로그아웃한 것이라 대화를 비웠을 때 부른다. 넘겨받을 때는 부르지 않는다. 입력창에 적던 글도 앞 사람의 것이라 부르는 쪽이 함께 비운다. `onSignalAnswer` 는 뜰 때와
  * 돌아온 신호가 받은 답을 대화가 받은 뒤 알린다(로그아웃이 신호의 답과 질문의 답을 가른다).
  */
 export function useConversation(
@@ -116,6 +122,14 @@ export function useConversation(
   const owner = useRef<Owner | null>(null);
   // 마지막으로 받은 토큰에 로그인 확인 표시가 있었는가. 대화를 비우면 주인의 `verified` 를 여기서부터 다시 센다.
   const latestVerified = useRef(false);
+  // 지금 서버에 보낸 요청(질문, 결정, 구독)이 있는가. 넘겨받을 때 닫는 모양을 가른다.
+  const wire = useRef<Wire>("unsent");
+  // 토큰을 기다리며 아직 보내지 않은 질문이 있는가. 그 질문의 일이 받은 토큰으로 스스로 판정한다.
+  const asking = useRef(false);
+  // 토큰이 없어(거절) 저장을 되돌리지 못하고 주인을 놓았는가.
+  const unrestored = useRef(false);
+  // 이 위젯이 마지막으로 읽거나 저장한 글자. 다른 페이지나 위젯이 저장을 바꿨는지 가른다. 저장소에 닿지 못하면 undefined 다.
+  const seen = useRef<string | null | undefined>(undefined);
   // 요청이 쓴 답이 `signed-out` 일 때 일의 자리가 부르는 처리. 아래 `signedOut` 이 렌더마다 채운다.
   const latestSignedOut = useRef<() => void>(() => undefined);
 
@@ -156,7 +170,23 @@ export function useConversation(
     }
   }, []);
 
-  /** 받은 토큰이 앞의 대화를 남기는지 비우는지. 아무것도 바꾸지 않는다. */
+  /** 저장한 글자를 마지막으로 본 것으로 적는다. */
+  const note = useCallback(() => {
+    if (agent !== null) {
+      seen.current = textOf(sessionStore(), storageKey(agent));
+    }
+  }, [agent]);
+
+  /** 저장이 이 위젯이 마지막으로 읽거나 저장한 것과 다른가. 저장소에 닿지 못하면 화면에 있는 대로 판정한다. */
+  const changedElsewhere = useCallback(() => {
+    if (agent === null || seen.current === undefined) {
+      return false;
+    }
+    const now = textOf(sessionStore(), storageKey(agent));
+    return now !== undefined && now !== seen.current;
+  }, [agent]);
+
+  /** 받은 토큰이 앞의 대화를 남기는지, 비우는지, 넘겨받는지. 아무것도 바꾸지 않는다. */
   const changeFor = useCallback(
     (identity: Identity) => meet(owner.current, identity).conversation,
     [],
@@ -165,27 +195,36 @@ export function useConversation(
   /** 받은 토큰으로 주인을 옮긴다. */
   const take = useCallback(
     (identity: Identity) => {
+      unrestored.current = false;
       const previous = owner.current;
       const { owner: next, conversation } = meet(previous, identity);
       owner.current = next;
       latestVerified.current = identity.loginVerified;
-      // 로그인한 사람의 대화가 된 것은 곧바로 저장한다. 대화가 바뀌지 않으면 아래 저장 효과가 돌지 않는다.
+      // 로그인한 사람의 대화가 된 것은 곧바로 저장한다. 대화가 바뀌지 않으면 아래 저장 효과가 돌지 않는다. 넘겨받는
+      // 것은 넘겨받기가 대화를 새로 지어 저장 효과가 돈다.
       if (
         conversation === "keeps" &&
         agent !== null &&
         previous !== null &&
         previous.verified !== next.verified
       ) {
+        const mine = !changedElsewhere();
         saveVerified(sessionStore(), storageKey(agent), next);
+        if (mine) {
+          note();
+        }
       }
     },
-    [agent],
+    [agent, changedElsewhere, note],
   );
 
   const reset = useCallback(() => {
     recount();
     open.current?.abort();
     open.current = null;
+    wire.current = "unsent";
+    asking.current = false;
+    unrestored.current = false;
     setInvalid(false);
     setReconnect(null);
     setWait((current) => (current?.purpose === "decide" ? null : current));
@@ -193,12 +232,95 @@ export function useConversation(
     dispatch({ type: "reset" });
   }, [recount]);
 
-  /** 열린 일을 끊고 새 일의 자리를 연다. 끊긴 뒤에 온 것은 버린다. */
+  /** 화면의 대화를 로그인한 사람의 것으로 넘겨받는다. 걸린 기다림은 풀고 입력창의 글은 둔다. */
+  const takeOverOnScreen = useCallback(
+    (identity: Identity) => {
+      take(identity);
+      setWait(null);
+      setReconnect(null);
+      dispatch({ type: "taken-over", wire: wire.current });
+    },
+    [take],
+  );
+
+  /**
+   * 다른 페이지나 위젯이 저장을 바꿨을 때 다시 그릴 주인과 대화. 바뀌지 않았으면 null 이다. 저장한 주인이 남길 사람이어도
+   * 끝나지 않은 교환은 끊은 답으로 닫는다. 새 질문 앞에 도는 교환을 남기면 진행 표시가 멈추지 않고, 그 실행이 처리됐을 수
+   * 있기 때문이다.
+   */
+  const savedElsewhere = useCallback(
+    (identity: Identity) => {
+      if (agent === null || !changedElsewhere()) {
+        return null;
+      }
+      const loaded = load(sessionStore(), storageKey(agent));
+      const saved = loaded.kind === "saved" ? loaded.saved : null;
+      const emptied = saved === null || meet(saved, identity).conversation === "empties";
+      return { saved, conversation: emptied ? INITIAL : takenOverSaved(saved) };
+    },
+    [agent, changedElsewhere],
+  );
+
+  const redrawnTarget = useCallback(
+    (identity: Identity) => {
+      const redrawn = savedElsewhere(identity);
+      return redrawn === null ? null : { continueFrom: redrawn.conversation.continueFrom };
+    },
+    [savedElsewhere],
+  );
+
+  /** 토큰을 기다리던 질문은 남긴 채 넘겨받는다(`Session.takeOverForQuestion`). */
+  const takeOverForQuestion = useCallback(
+    (identity: Identity) => {
+      const redrawn = savedElsewhere(identity);
+      if (redrawn === null) {
+        takeOverOnScreen(identity);
+        return;
+      }
+      note();
+      owner.current = redrawn.saved;
+      take(identity);
+      setWait(null);
+      dispatch({ type: "restored", conversation: redrawn.conversation });
+    },
+    [savedElsewhere, note, take, takeOverOnScreen],
+  );
+
+  /** 하던 일을 끊고 넘겨받는다. 저장이 바뀌었으면 화면을 버리고 저장한 대화로 다시 그리며 거기서부터 판정한다. */
+  const takeOverAndStop = useCallback(
+    (identity: Identity) => {
+      open.current?.abort();
+      open.current = null;
+      if (agent === null || !changedElsewhere()) {
+        takeOverOnScreen(identity);
+        return;
+      }
+      const loaded = load(sessionStore(), storageKey(agent));
+      owner.current = null;
+      setWait(null);
+      setReconnect(null);
+      if (loaded.kind === "saved") {
+        setRestore("loading");
+        setRestoreRound((round) => round + 1);
+      } else {
+        take(identity);
+      }
+      // 화면을 비우되 저장에 들지 않는 새 질문(실행이 서기 전)은 남긴다. 보냈으면 끊은 답으로 닫는다.
+      dispatch({ type: "taken-over", wire: wire.current });
+      dispatch({ type: "restored", conversation: INITIAL });
+    },
+    [agent, changedElsewhere, take, takeOverOnScreen],
+  );
+
+  /** 열린 일을 끊고 새 일의 자리를 연다. 끊긴 뒤에 온 것은 버린다. `kind` 가 `question` 이면 질문을 보내는 일이다. */
   const begin = useCallback(
-    (through: Connection): Session => {
+    (through: Connection, kind: "question" | "other" = "other"): Session => {
+      const question = kind === "question";
       open.current?.abort();
       const abort = new AbortController();
       open.current = abort;
+      wire.current = "unsent";
+      asking.current = question;
       setReconnect(null);
       return {
         connection: through,
@@ -214,8 +336,24 @@ export function useConversation(
         },
         changeFor,
         take,
+        redrawnTarget,
+        takeOverForQuestion,
+        takeOverAndStop,
+        requestSent: () => {
+          if (!abort.signal.aborted) {
+            wire.current = "sent";
+            asking.current = false;
+          }
+        },
+        requestRefused: () => {
+          if (!abort.signal.aborted) {
+            wire.current = "unsent";
+            asking.current = question;
+          }
+        },
         hold: (next) => {
           owner.current = next;
+          unrestored.current = next === null;
         },
         reconnecting: (next) => {
           if (!abort.signal.aborted) {
@@ -230,11 +368,12 @@ export function useConversation(
         },
       };
     },
-    [reset, recount, changeFor, take],
+    [reset, recount, changeFor, take, redrawnTarget, takeOverForQuestion, takeOverAndStop],
   );
 
   // 뜰 때와 돌아온 신호의 답. 받은 토큰이 다른 사람의 것이거나 로그아웃한 것이면 열린 스트림과 요청을 끊고(`reset`) 대화와
-  // 입력창을 비운다. 남길 대화의 토큰이거나 토큰이 아니면 아무것도 바꾸지 않는다. 든 주인이 없으면(처음이면) 이 토큰의
+  // 입력창을 비운다. 넘겨받는 것이면 하던 일을 끊고 대화를 남긴다(`takeOverAndStop`). 남길 대화의 토큰이거나 토큰이 아니면
+  // 아무것도 바꾸지 않는다. 든 주인이 없으면(처음이면) 이 토큰의
   // 주인을 든다.
   // 훅이 렌더마다 바뀌는 처리기를 ref 로 들어 듣기를 다시 세우지 않으므로 처리기는 그대로 넘긴다.
   // `signed-out` 도 앞서 든 주체의 대화와 입력창의 글을 비운다. 로그인했던 사람이 다른 곳에서 로그아웃한 것이기 때문이다. 든
@@ -246,6 +385,7 @@ export function useConversation(
     // 되돌릴 저장이 남아 있으면(뜰 때의 되돌리기와 겹쳤다) 앞 사람의 것이라 함께 지운다.
     if (agent !== null) {
       remove(sessionStore(), storageKey(agent));
+      note();
     }
   };
   // 요청이 쓴 답(질문, 결정, 다시 잇기, 저장을 되돌리는 물음)이 `signed-out` 이어도 같은 길로 비운다. 일의 자리(`begin`)는 한 번
@@ -263,14 +403,35 @@ export function useConversation(
       return;
     }
     const change = changeFor(identity);
-    take(identity);
     if (change === "empties") {
+      take(identity);
       reset();
       onSubjectChange();
       return;
     }
-    // 남길 대화의 토큰이 왔다. 토큰을 받지 못해 멈춘 저장(만료로 뜬 위젯 등)이 있으면 이어 가도록 다시 연다.
-    resumeRestore();
+    // 토큰을 기다리는 질문이 있으면 그 일이 같은 답으로 넘겨받고, 그 질문이 새 대화의 시작이면 되살리지 않는다.
+    if (asking.current && (change === "takes-over" || unrestored.current)) {
+      return;
+    }
+    // 토큰을 받지 못해 멈춘 저장(거절, 만료로 뜬 위젯 등)이 있으면 그 저장의 주인부터 견주도록 다시 되돌린다.
+    if (unrestored.current) {
+      unrestored.current = false;
+      setRestoreRound((round) => round + 1);
+      return;
+    }
+    if (restoreNow.current === "unauthorized") {
+      resumeRestore();
+      return;
+    }
+    // 되돌리는 중이면 되돌리기가 같은 답을 견준다.
+    if (restoreNow.current === "loading") {
+      return;
+    }
+    if (change === "takes-over") {
+      takeOverAndStop(identity);
+      return;
+    }
+    take(identity);
   };
   const check = useTokenWatch(connection, (answer) => {
     receive(answer);
@@ -290,9 +451,11 @@ export function useConversation(
       if (loaded.kind === "invalid") {
         remove(storage, key);
       }
+      note();
       setRestore("ready");
       return;
     }
+    note();
     setRestore("loading");
     const session = begin(connection);
     void restoreSaved(session, loaded.saved, (restored) => {
@@ -300,7 +463,7 @@ export function useConversation(
         setRestore(restored);
       }
     });
-  }, [agent, connection, begin, restoreRound]);
+  }, [agent, connection, begin, note, restoreRound]);
 
   // 대화가 바뀔 때마다 저장한다. 되돌리기 전과 토큰을 받지 못한 동안에는 저장을 건드리지 않는다.
   useEffect(() => {
@@ -308,8 +471,14 @@ export function useConversation(
     if (agent === null || restore !== "ready" || known === null) {
       return;
     }
+    // 토큰을 기다리는 질문이 있는 동안 다른 페이지나 위젯이 저장을 바꿨으면 덮지 않는다. 넘겨받는 토큰이 오면 저장한
+    // 것부터 견준다. 보내기 전의 질문은 저장에 들지 않아 덮지 않아도 잃는 것이 없다.
+    if (asking.current && changedElsewhere()) {
+      return;
+    }
     save(sessionStore(), storageKey(agent), known, snapshotOf(conversation));
-  }, [agent, restore, conversation]);
+    note();
+  }, [agent, restore, conversation, note, changedElsewhere]);
 
   const { continueFrom } = conversation;
   const send = useCallback(
@@ -317,7 +486,7 @@ export function useConversation(
       if (agent === null || connection === null) {
         return;
       }
-      const session = begin(connection);
+      const session = begin(connection, "question");
       setWait(null);
       setInvalid(false);
       dispatch({ type: "sent", request });
@@ -333,6 +502,10 @@ export function useConversation(
           setInvalid(true);
         } else if (refusal.status === 429) {
           setWait(startWait("send", refusal.detail.limit, refusal.detail.retryAfter, Date.now()));
+        }
+      }).finally(() => {
+        if (!session.signal.aborted) {
+          asking.current = false;
         }
       });
     },
