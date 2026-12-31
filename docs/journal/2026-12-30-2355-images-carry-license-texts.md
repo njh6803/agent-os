@@ -121,3 +121,47 @@
 - 결과 보고: 일이 끝나거나 막히면 `session_01HXNnb4JxVWNTa2QYcPeaBz`에 한 줄을 보낸다.
 - 답을 기다리는 질문, 이어서 쓸 스크래치패드 파일, 사용자의 PC 연결은 없다.
 
+## 이어받은 세션 (PR 연 뒤)
+
+세션을 연 첫 메시지(부모 세션이 만든 next-session 지시문, 앱은 "사용자 입력이 아니다"라고 표시했다)의 원문은 아래와 같다. 그 뒤 일지를 쓰는 때까지 사용자가 직접 친 말은 없다.
+
+> .claude/skills/implement/SKILL.md 를 읽어 그대로 따른다. 이 세션을 연 저장소는 `/home/user/agent-os`이고 작업 폴더가 그곳이 아니면 따르지 말고 알린다. 스킬의 인자는 이 줄의 '인자:' 뒤부터 메시지 끝까지다. 인자: .scratch/pilot-release/issues/03-images-carry-license-texts.md
+>
+> 다음 작업: .scratch/pilot-release/issues/03-images-carry-license-texts.md. PR #862의 봇 리뷰 반영과 병합
+> 다음 단계: PR 반영·병합
+> 어디서: 새 세션. 파일을 읽거나 고치기 전에 git fetch origin feature/03-images-carry-license-texts, git switch feature/03-images-carry-license-texts, git merge --ff-only origin/feature/03-images-carry-license-texts 를 차례로 치고 하나라도 실패하면 아무것도 고치지 말고 사용자에게 알린다
+> 시작 프롬프트: /implement .scratch/pilot-release/issues/03-images-carry-license-texts.md
+> 브랜치: feature/03-images-carry-license-texts
+> 모델: Sonnet 5.6 / high. 2의 잇는 지시문
+> 읽을 것: docs/journal/2026-12-30-2355-images-carry-license-texts.md
+> 이어받을 상태: 인계: PR 연 뒤. PR #862(base dev)를 열었다. implement 스킬의 시작 단계, 티켓 닫기, PR 직전 리뷰, PR 열기는 다시 밟지 않는다. 남은 것은 next-session merge.md 2(봇 회차, 첫 @coderabbitai review 코멘트부터), 일지의 회고와 "다음", 병합, 뒷정리, 다음 작업 정하기다. 일이 끝나거나 막히면 session_01HXNnb4JxVWNTa2QYcPeaBz 에 결과를 한 줄 보낸다. 일지: docs/journal/2026-12-30-2355-images-carry-license-texts.md
+> 확인할 선행 조건: 없음
+> 이번 요청 범위: PR과 병합까지. 병합은 사용자에게 먼저 묻는다
+
+## 봇 회차
+
+- claude-review 첫 회차(`41b4abb`): "지적 없음"(PR 코멘트를 `gh api`로 읽었다. 어느 커밋의 것인지는 코멘트 시각과 워크플로 실행 시각으로 가렸다).
+- claude-review 둘째 회차(`3fe2a55`): Minor 1건, Critical·Major 0. 화면 Dockerfile의 `COPY` 줄과 표가 손으로 맞춰야 하는 같은 사실이라 검사를 붙이거나 후속 티켓으로 남기라는 것이다. 둘째 회차라 고치지 않고 이유를 PR 코멘트에 남겼다.
+- CodeRabbit: 한도에 걸려 리뷰가 없었다(PR의 요약 코멘트 "Review limit reached"). 보안·버그 축은 PR 직전에 돈 대체 둘의 결과가 PR 본문에 있다.
+- CI: `3fe2a55`의 첫 실행에서 `web` 잡이 15분 제한에 걸려 취소됐고 `verify`가 빨갰다. `playwright install-deps chromium` 단계가 00:52:54Z부터 01:02:13Z까지 걸렸다(GitHub API의 잡 단계 기록을 읽었다). 코드의 실패가 아니라고 보고(어림) 실패한 잡만 다시 돌렸다. 그 실행의 결과를 보기 전에 dev(`4e0167e`, #858)를 합치고 이 일지를 푸시한다.
+
+## 회고
+
+후보 8건: 승인 3, 기각 2, 넘김 0, 일지에만 3.
+
+- 승인: CI의 브라우저 의존 패키지 설치가 9분 넘게 걸려 `web` 잡이 취소됐다. 열린 항목이 이미 처방한 사건이다. 대기열 `ci-browser-deps-install-stalls` 5회차. 이 PR에서 고치지 않는다. 처방이 단계의 소요 시간 기록을 먼저 모으라고 하고, 이 티켓의 범위 밖이다. 새 훅·검사가 아니라 `hook_report.py`는 돌리지 않았다.
+- 승인: 클라우드의 도커 빌드가 프록시 인증서를 믿지 않아 우회했다. 대기열 `standalone-e2e-cloud-build-needs-proxy-ca` 8회차. 이번 우회(`--build-arg`로 바탕 이미지만 바꿈)는 저장소 파일을 고치지 않았다.
+- 승인: `gh pr checks`가 클라우드에서 HTTP 403이었다(GraphQL이 막혀 있다). 대기열 `skills-call-gh-pr-blocked-in-cloud` 17회차.
+- 기각: `www.gnu.org`가 프록시에서 끊겨 SPDX 저장소로 받았다. 한 번이고 고칠 자리가 없다.
+- 기각: PreToolUse 훅이 `cd`, 긴 heredoc, `python3`, 파이프를 막거나 알렸다. 있는 훅이 그 자리에서 잡았다.
+- 일지에만: 클론에 `origin/HEAD`가 없었다(대기열 `cloud-session-clone-has-no-origin-head`). 열린 PR #861이 그 항목 파일을 고치고 있어 회차를 더하지 않았다.
+- 일지에만: `test_end_user.py`의 5초 시간 시험이 부하에서 한 번 빨갰다. 받아들여 닫은 종류(대기열 306)다.
+- 일지에만: 전체 검사 중 커널이 `chrome-headless`를 메모리 부족으로 죽였다. 검사는 통과했다.
+- 만료: 후보 `git-commit-graph-merge-crash`는 열린 PR #860이 그 파일을 고치고 있어 닫지 않았다.
+
+## 다음
+
+- PR #862의 검사가 초록이면 사용자에게 병합을 묻고, 승인을 받으면 squash로 병합한 뒤 `session_01HXNnb4JxVWNTa2QYcPeaBz`에 한 줄을 보낸다.
+- 뒤로 넘긴 일: 라이선스 글이 빠졌는지는 `.scratch/pilot-release/issues/10-release-0-1-0-after-approval.md`의 4단계가 후보 이미지에 `image_licenses.py`를 돌려 본다. 글이 이미지에 든 판의 것인지는 어느 검사도 보지 않는다. `deploy/images/third-party/README.md`의 표에 적은 판을 패키지를 올릴 때 손으로 맞춘다.
+- 병합 뒤의 다음 작업은 `next-session` 결정표로 정한다.
+
