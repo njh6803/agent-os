@@ -87,8 +87,10 @@ CodeRabbit CLI는 이 컨테이너에 없다(`command -v coderabbit cr`이 아�
 
 - PR #882(base `dev`)를 병합한다. 병합은 사용자에게 먼저 묻는다.
 - 병합 뒤의 다음 작업은 `next-session`의 결정표로 정한다. 이 티켓이 막던 것은 `.scratch/deploy-package/issues/05-setup-portal-key-and-site-files.md`와 `06-setup-model-server.md`다(둘 다 `ready-for-agent`). 08은 07(PR #883)도 기다린다.
-- 티켓 07(PR #883)과 10(PR #880)이 `deploy/reference/manage.sh`와 `tests/tools/test_manage.py`를 함께 고친다. 나중에 병합하는 쪽이 `dev`를 합쳐 푼다.
-- 다음 작업으로 열지 않는 것(사용자 지시. 두 PR이 `dev`에 병합될 때까지): `.scratch/pilot-release/issues/01-gemma4-new-file-on-24gb-gpu.md`(PR #884, 열려 있음), 대기열 `run-checks-out-of-memory-with-parallel-sessions`와 `tools/run_checks.py`를 고치는 다른 대기열 항목.
+- 05와 06이 `manage.sh`의 `setup`에 옵션과 단계를 더할 때, claude-review가 낸 지적을 그 PR의 리뷰에서 다시 본다. 함수들이 전역 변수(`SECRET`, `ANSWER` 등)로 값을 주고받는 것이다(Minor·Nit, PR #882에서는 고치지 않았다).
+- `manage.sh`가 커진 것과 컨테이너 안에서 도는 스크립트(`PLACE_CERTIFICATES`)를 따로 파일로 두자는 지적(셋째 회차 Minor)은 명세 "묶음의 배치"를 바꾸는 일이라, 05·06을 시작하기 전에 볼 제안으로 남긴다.
+- 티켓 07(PR #883)과 10(PR #880)은 `dev`에 병합됐고 PR #882에 합쳤다.
+- 다음 작업으로 열지 않는 것(사용자 지시. 두 PR이 `dev`에 병합될 때까지): `.scratch/pilot-release/issues/01-gemma4-new-file-on-24gb-gpu.md`(PR #884, 병합됨), 대기열 `run-checks-out-of-memory-with-parallel-sessions`와 `tools/run_checks.py`를 고치는 다른 대기열 항목. 인계 지시문에도 이 줄을 적는다.
 - 이 세션은 `depth` 8, `limit` 8이라 새 세션을 열지 못한다. 다음 지시문은 사용자가 붙여 넣는다.
 
 ## 티켓 07(PR #883)을 합친 것
