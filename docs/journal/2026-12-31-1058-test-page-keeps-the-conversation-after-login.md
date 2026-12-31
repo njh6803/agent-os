@@ -109,7 +109,7 @@ open-session을 부른다 2026-12-31T02:05:26Z
 
 **검사**(모두 `6001efa7` 위에서 돌렸다. 수는 각 명령 출력의 요약 줄이다):
 
-- 위젯 테스트 페이지 e2e(`pnpm -C web/apps/portal exec playwright test`): 첫 실행은 `80 passed`, `1 failed`였다. 실패한 사례는 `sites.e2e.ts`의 "모드를 적지 않은 사이트의 스위치는 기기 설정에서 시작하고 어두운 기기에서는 켜진 채 시작한다"이고, 어두운 기기로 바꿔 페이지를 다시 열고 설정 단추를 누른 뒤의 다크 모드 스위치를 찾지 못했다(`element(s) not found`). 그 사례만 다시 돌리니 `1 passed`, 전체를 다시 돌리니 `81 passed (3.4m)`였다. 코드는 고치지 않았다. 이 브랜치는 그 사례가 여는 `limited` 사이트와 위젯의 모드를 고치지 않았다(`git diff a1e17611 HEAD -- web/apps/portal/e2e/sites.ts web/apps/portal/e2e/stack.ts`를 읽었다). 첫 실행이 왜 빨갰는지는 가르지 못했다. 그때 이 PC에 다른 세션 둘이 돌고 있었다(`list_sessions`). 다시 연 페이지의 위젯이 준비되기 전에 단추를 눌렀을 수 있다(어림).
+- 위젯 테스트 페이지 e2e(`pnpm -C web/apps/portal exec playwright test`): 첫 실행은 `80 passed`, `1 failed`였다. 실패한 사례는 `sites.e2e.ts`의 "모드를 적지 않은 사이트의 스위치는 기기 설정에서 시작하고 어두운 기기에서는 켜진 채 시작한다"이고, 어두운 기기로 바꿔 페이지를 다시 열고 설정 단추를 누른 뒤의 다크 모드 스위치를 찾지 못했다(`element(s) not found`). 그 사례만 다시 돌리니 `1 passed`, 전체를 다시 돌리니 `81 passed (3.4m)`였다. 코드는 고치지 않았다. 이 브랜치는 그 사례가 여는 `limited` 사이트와 위젯의 모드를 고치지 않았다(`git diff a1e17611 HEAD -- web/apps/portal/e2e/sites.ts web/apps/portal/e2e/stack.ts`를 읽었다). 첫 실행이 왜 빨갰는지는 가르지 못했다. 그때 이 PC에 다른 세션들이 돌고 있었다(`list_sessions`. 몇이 시험을 돌리고 있었는지는 세지 않았다). 다시 연 페이지의 위젯이 준비되기 전에 단추를 눌렀을 수 있다(어림).
 - 새 사례 "둘 다 사이트에서 익명으로 질문한 뒤 로그인하면 앞의 대화가 남고 이름이 서며 새 질문의 답이 앞의 대화를 안다"는 전체 실행 두 번 모두 통과했다.
 - 위젯 관리 화면 e2e(`pnpm -C web/apps/widget-admin-ui exec playwright test`): `13 passed (2.1m)`.
 - 단독 배포 e2e(`pnpm -C web/packages/e2e-standalone exec playwright test`): 첫 실행은 준비 단계에서 `docker build --file deploy/images/admin.Dockerfile …`이 제한 시간을 넘겨 죽어 시험이 돌지 않았다. 빌드는 25단계 가운데 25번째를 마치고 이미지를 내보내는 중이었고, 출력에 npm 요청을 다시 시도한다는 경고가 있었다. 남은 컨테이너가 없는 것을 `docker ps`로 보고 같은 명령을 다시 돌리니 `42 passed (9.7m)`였다. 느렸던 까닭이 네트워크인지 PC의 부하인지는 가르지 못했다.
@@ -125,3 +125,25 @@ open-session을 부른다 2026-12-31T02:05:26Z
 - 지적 1건(CLI 등급 major, `web/apps/portal/server/handler.ts:824`): 넘겨받기가 실제로 되는지 확인하고 서버가 두 주장을 읽지 않으면 고치라는 것이다. 오탐으로 판정했다. 서버는 `src/agent_os/http/sites.py`와 `src/agent_os/core/run.py`에서 두 주장을 읽고(서브에이전트가 코드를 읽었다), 새 e2e 사례가 트레이스의 앞 실행과 넘겨받은 주체를 단언하며 이 세션의 전체 실행에서 통과했다(위 검사 절). 고친 것은 없다.
 - 리뷰가 도는 동안 이 세션이 티켓 파일의 상태와 검사 상자를 고쳤다. 그 변경을 리뷰가 봤는지는 알 수 없다. 코드가 아니라 티켓의 표시만 바뀐 것이다.
 - 밀 주장 넷(`sites.ts` 머리 주석, `token.ts` 머리 주석, `handler.ts`의 `verifiedLogin` 둘레 주석, 변이 표 셋째 변이 위의 주석)은 서브에이전트가 코드를 읽어 모두 맞다고 했다.
+
+**커밋과 다시 합치기:** 티켓, 프로브 표, 일지를 `a663a43c`로 커밋했다. pre-commit의 `checks`가 모두 Passed였다(913.59초. pytest 912.2초, web-verify 636.0초, 커밋 출력). ruff 둘은 `.py`가 없어 `Skipped`였고 손으로 쳤다(`uv run ruff check .`의 `All checks passed!`, `uv run ruff format --check .`의 `3550 files already formatted`). `Skipped`는 그 밖에 canary specs, constitution version, probe citations 셋이었고 모두 대상 파일이 없었다(커밋 출력). 그 뒤 `git fetch origin`으로 `origin/dev`가 두 커밋(#867, #869) 앞선 것을 보고 다시 합쳤다. 이 브랜치와 함께 고친 파일은 없었고 충돌도 없었다. 들어온 것은 `tools/release.py`와 그 시험, 관리 화면과 위젯의 페이지 시험 둘, 문서다(`git diff --name-only HEAD...origin/dev`). e2e와 `-m llm_portal`은 이 합치기 전의 `6001efa7`에서 돌린 것이고, 합친 뒤에는 다시 돌리지 않았다. 합친 판은 PR의 CI가 본다.
+
+## 회고
+
+이 브랜치의 일지 전체와 이 세션을 봤다. 후보는 일곱이고 승인 다섯(모두 대기열, 이 세션에서 반영한 것은 없다), 기각 둘, 넘김은 없다. 만료할 항목도 없었다(`uv run python tools/queue_open_rows.py`의 "만료할 항목"이 `(없음)`).
+
+1. **`coderabbit-review`가 CLI가 끝나기 전에 보고 없이 한 번 끝났다.** 승인(회차. 열린 항목이 이미 처방한 사건). 끝 알림이 왔는데 보고 본문이 없고 출력 파일이 0바이트라(`wc -c`), 서브에이전트에 메시지를 보내 보고를 받았다. CLI는 다시 돌리지 않았다. 대기열 `coderabbit-review-report-lost-after-background-cli`에 더해 4회차다.
+2. **위젯 테스트 페이지 e2e의 모드 시험이 한 번 빨갰다.** 승인(회차. 열린 항목이 이미 처방한 사건). 위 검사 절의 첫 실행이다. 대기열 `portal-e2e-dialog-overlay-closes-settings-menu`에 더해 3회차다. 실패 화면을 보지 않아, 그 항목이 어림한 원인(확인 안내 덮개)과 같은 모양이었는지는 모른다.
+3. **단독 배포 e2e의 준비가 이미지 빌드의 제한 시간 15분을 넘겨 죽었다.** 승인(사건 하나, 고침의 후보, PR 하나로 되돌릴 수 있다). 죽은 실행의 출력에서 `pnpm install` 두 단계가 455.0초와 456.3초였다(그 출력을 손으로 읽었다). 원인이 네트워크의 재시도인지 PC의 부하인지 가르지 못해 지금 고치지 않고 새 항목 `standalone-e2e-image-build-hits-time-limit`(1회차)으로 뒀다. 같은 일을 다룬 항목은 찾지 못했다(`tools/queue_open_rows.py --search`에 대상 파일의 경로 둘과 `BUILD_MS`, `e2e-standalone`을 줬다). 닫힌 0306(부하에서만 빨간 시간 시험)은 pytest의 시간 시험을 받아들인 것이고 이 사례는 원인이 부하인지조차 가르지 못해 잇지 않았다.
+4. **첫 인계의 새 세션 열기가 폴더 경로도 환경 버튼도 찾지 못해 멈췄다.** 승인(회차. 열린 항목이 이미 처방한 사건). 위 "인계" 절의 끝 문단이다. 대기열 `open-session-env-button-not-found`에 더해 12회차다. 둘째 인계의 열기가 어떻게 끝났는지는 일지에 없어 세지 않았다.
+5. **변이 표 하나와 문서 셋을 담은 커밋의 pre-commit이 913.6초였다.** 승인(회차. 열린 항목이 이미 처방한 사건). 변이 표(`.toml`)가 들어 문서만의 줄인 검사에 들지 않았다. 대기열 `docs-only-commit-precommit-slow-again`에 더해 47회차다. 그 항목의 남은 몫이 코드를 바꾼 커밋의 pytest 시간이다. 변이 표만 더한 커밋도 줄인 검사로 보내자는 것은 게이트에 예외를 두는 일이라 후보로 내지 않았다.
+6. **구현의 첫 판이 쓴 주석 셋이 코드와 어긋나 셀프 리뷰가 잡았다.** 기각. 리뷰가 잡도록 둔 기준을 리뷰가 잡은 것이고(위 "셀프 리뷰" 절), 검사로 옮길 수 없다. 고친 문장 셋과 변이 표의 새 주석은 PR 직전 리뷰에 밀었고 넷 모두 코드와 맞았다.
+7. **PR 직전 리뷰가 도는 동안 리뷰 범위의 파일(티켓, 일지)을 고쳤다.** 기각. 고친 것이 티켓의 표시와 일지라 다시 볼 일이 생기지 않았다. 열린 `review-fix-started-while-axis-running-again`은 한 축의 지적을 고치다 다른 축이 다시 대 보게 된 일을 다뤄, 이 사건에는 그 처방이 닿지 않는다.
+
+일지에만 남기는 것: 서브에이전트가 정의의 명령에 `--base origin/dev`를 덧붙였고 `--include-untracked`와 함께 돌아 `review_completed`로 끝났다(서브에이전트의 보고). 열린 `coderabbit-review-committed-conflicts-with-untracked`가 정의에 옵션을 적자고 하는데, 이번에는 오류가 없어 회차로 세지 않았다.
+
+## 다음
+
+- 이 PR(티켓 09)을 병합한다. 병합하면 step-up-login에 남는 티켓은 07(로그인 안내가 질문을 다시 보낸다)과 10(끝까지 가는 확인과 안내서)이다. 07은 막는 티켓 05와 06이 모두 done이라 시작할 수 있고, 10은 07을 기다린다.
+- 티켓 10이 이어받는 것: `recall` 에이전트가 도구를 부르는 갈래(티켓 09의 e2e 절).
+- 티켓 07이 이어받는 것: e2e의 "로그인한 뒤 질문을 다시 보냈습니다"가 0개인지 보는 단언은 07이 그 줄을 그리기 전에는 빨개질 수 없다. 07이 명세의 글자대로 그리면 그때부터 본다.
