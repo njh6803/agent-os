@@ -272,11 +272,13 @@ test("끝난 평가에서 판정 하나를 고치면 결과 화면의 정답률�
     .getByRole("table", { name: "숫자" })
     .getByRole("row")
     .filter({ hasText: "정답률" });
-  await expect(accuracy).toContainText("0%");
+  // 값 칸을 그대로 댄다. "0%" 는 "50%" 에도 들어 있다
+  await expect(accuracy.getByRole("cell").first()).toHaveText("0%");
   await expect(accuracy).toContainText("사람이 본 것 0개");
 
   await page.getByRole("link", { name: "판정 보기" }).click();
-  await expect(page).toHaveURL(/\/evals\/[0-9a-f-]{36}\/judge$/);
+  // 화면이 저절로 연 첫 답을 주소의 질의에 적는다
+  await expect(page).toHaveURL(/\/evals\/[0-9a-f-]{36}\/judge(\?answer=[^&]+)?$/);
   await expect(page.getByRole("heading", { level: 2, name: "first 의 평가 요청" })).toBeVisible();
   await expect(page.getByRole("region", { name: "답" })).toContainText("echo:first 의 평가 요청");
   await expect(page.getByRole("region", { name: "모델의 판정" })).toContainText("틀림");
@@ -289,7 +291,7 @@ test("끝난 평가에서 판정 하나를 고치면 결과 화면의 정답률�
   ).toBeVisible();
 
   await page.getByRole("link", { name: `${name} 판 1` }).click();
-  await expect(accuracy).toContainText("50%");
+  await expect(accuracy.getByRole("cell").first()).toHaveText("50%");
   await expect(accuracy).toContainText("사람이 본 것 1개");
 
   await page.getByRole("link", { name: "평가", exact: true }).last().click();

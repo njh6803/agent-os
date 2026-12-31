@@ -168,13 +168,18 @@ export function EvaluationJudge({
     }
   }
 
-  function save(data: JudgeData, current: EvaluationAnswer, verdict: VerdictSave): void {
+  function save(
+    data: JudgeData,
+    current: EvaluationAnswer,
+    { verdict, done }: { readonly verdict: VerdictSave; readonly done: () => void },
+  ): void {
     // 저장 뒤에 목록을 다시 읽어도 여는 답이 저절로 바뀌지 않게 먼저 붙잡는다
     onSelect(current.run_id);
     const wasLast = data.answers.counts.unseen === 1 && current.human_verdict === null;
     const next = afterSave(data.answers.answers, current.run_id);
     void request.run(`${current.item_id}의 판정을 저장하지 못했다`, async () => {
       await actions.save(current.run_id, verdict);
+      done();
       // 그사이 화면을 떠났거나 주소가 다른 답을 가리키면(뒤로 가기) 그대로 둔다
       if (openRef.current !== current.run_id) {
         return;
@@ -187,11 +192,12 @@ export function EvaluationJudge({
     });
   }
 
-  function revert(current: EvaluationAnswer): void {
+  function revert(current: EvaluationAnswer, done: () => void): void {
     onSelect(current.run_id);
-    void request.run(`${current.item_id}의 판정을 되돌리지 못했다`, () =>
-      actions.revert(current.run_id),
-    );
+    void request.run(`${current.item_id}의 판정을 되돌리지 못했다`, async () => {
+      await actions.revert(current.run_id);
+      done();
+    });
   }
 
   function detailColumns(data: JudgeData) {
@@ -245,11 +251,11 @@ export function EvaluationJudge({
             judge={data.detail.judge_model}
             writable={writableIn(data.detail, permissions)}
             pending={request.pending}
-            onSave={(verdict) => {
-              save(data, current, verdict);
+            onSave={(verdict, done) => {
+              save(data, current, { verdict, done });
             }}
-            onRevert={() => {
-              revert(current);
+            onRevert={(done) => {
+              revert(current, done);
             }}
             onPrevious={
               previous === null

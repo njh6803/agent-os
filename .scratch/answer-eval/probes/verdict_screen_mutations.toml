@@ -99,12 +99,12 @@ name = "되돌린 뒤에도 칸에 옛 값이 남는다"
 runner = "vitest"
 tests = ["apps/admin/components/pages/EvaluationJudgePage.test.tsx"]
 expect = "red"
-expect_output = ['''expected [ true, true ] to deeply equal [ false, false ]''']
+expect_output = ['''expected [ false, true ] to deeply equal [ false, false ]''']
 
 [[mutation.edit]]
 file = "web/apps/admin/components/organisms/JudgePanel.tsx"
-old = 'key={`${answer.run_id}:${answer.human_verdict?.decided_at ?? ""}`}'
-new = 'key={answer.run_id}'
+old = 'onRevert(follow);'
+new = 'onRevert(() => undefined);'
 
 [[mutation]]
 name = "다시 읽다 실패해도 머리에 옛 수를 둔다"
@@ -151,8 +151,8 @@ expect_output = ['''expected '' to be '?answer=run-cons-16''']
 
 [[mutation.edit]]
 file = "web/apps/admin/components/pages/EvaluationJudgePage.tsx"
-old = 'if (fresh && answerQuery === null && selected !== null) {'
-new = 'if (fresh && answerQuery === null && selected !== null && selection.view === "done") {'
+old = 'if (mayPin && answerQuery === null && selected !== null) {'
+new = 'if (mayPin && answerQuery === null && selected !== null && selection.view === "done") {'
 
 [[mutation]]
 name = "도는 평가에서도 끝난 화면이 뜬다"
@@ -167,7 +167,7 @@ old = 'if (settled && answers.counts.all > 0'
 new = 'if (answers.counts.all > 0'
 
 [[mutation]]
-name = "평가를 읽는 동안에도 첫 답을 주소에 적는다"
+name = "모든 답을 사람이 본 목록의 첫 답도 주소에 적는다"
 runner = "vitest"
 tests = ["apps/admin/components/pages/EvaluationJudgePage.test.tsx"]
 expect = "red"
@@ -175,8 +175,8 @@ expect_output = ['''Unable to find role="heading" and name "모든 답을 사람
 
 [[mutation.edit]]
 file = "web/apps/admin/components/pages/EvaluationJudgePage.tsx"
-old = 'const fresh = !detail.isValidating;'
-new = 'const fresh = true;'
+old = ' && (list.data?.counts.unseen ?? 0) > 0;'
+new = ';'
 
 [[mutation]]
 name = "저장이 가는 동안에도 거르기를 바꾼다"
@@ -213,3 +213,39 @@ expect_output = ["expected '?show=unseen&answer=run-cons-16' to be '?show=unseen
 file = "web/apps/admin/hooks/queries/evaluations/answers.ts"
 old = '["evaluation-answers", id, show, reading.number]'
 new = '["evaluation-answers", id, show]'
+
+[[mutation]]
+name = "다른 사람의 저장을 읽으면 고치던 칸을 덮는다"
+runner = "vitest"
+tests = ["apps/admin/components/pages/EvaluationJudgePage.test.tsx"]
+expect = "red"
+expect_output = ["expected [ true, false ] to deeply equal [ false, true ]"]
+
+[[mutation.edit]]
+file = "web/apps/admin/components/organisms/JudgePanel.tsx"
+old = 'draft ?? savedDraft(saved);'
+new = 'saved === null ? (draft ?? savedDraft(saved)) : savedDraft(saved);'
+
+[[mutation]]
+name = "저장이 가는 동안에도 글쇠를 받는다"
+runner = "vitest"
+tests = ["apps/admin/components/pages/EvaluationJudgePage.test.tsx"]
+expect = "red"
+expect_output = ["expected [ false, true, true ] to deeply equal [ true, false, false ]"]
+
+[[mutation.edit]]
+file = "web/apps/admin/components/organisms/JudgePanel.tsx"
+old = 'if (pending || event.defaultPrevented || event.isComposing) {'
+new = 'if (event.defaultPrevented || event.isComposing) {'
+
+[[mutation]]
+name = "목록을 읽는 동안에도 첫 답을 주소에 적는다"
+runner = "vitest"
+tests = ["apps/admin/components/pages/EvaluationJudgePage.test.tsx"]
+expect = "red"
+expect_output = ["expected '?show=unseen&answer=run-cons-16' to be '?show=unseen'"]
+
+[[mutation.edit]]
+file = "web/apps/admin/components/pages/EvaluationJudgePage.tsx"
+old = ' && !list.isValidating'
+new = ''

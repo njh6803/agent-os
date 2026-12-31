@@ -4,9 +4,10 @@
 //
 // 본문 칸이 `split` 이상인지에 따라 왼쪽 목록을 펴거나 접는 단추가 달라지는데, jsdom 은 CSS 를 싣지 않아 처음에는 둘 다 있다.
 
-import { screen, waitFor, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent, { type UserEvent } from "@testing-library/user-event";
 import { delay, http, HttpResponse } from "msw";
+import type { ReactElement } from "react";
 import { SWRConfig } from "swr";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import type { EvaluationDetail } from "../../api/evaluations";
@@ -15,7 +16,14 @@ import { evaluationDetail, serveEvaluation } from "../../testing/evaluations";
 import { api, envelope, network } from "../../testing/network";
 import { renderPage } from "../../testing/render";
 import { signedIn } from "../../testing/session";
-import { answer, humanVerdict, serveAnswers, type VerdictServer } from "../../testing/verdicts";
+import {
+  answer,
+  answerCounts,
+  answerRow,
+  humanVerdict,
+  serveAnswers,
+  type VerdictServer,
+} from "../../testing/verdicts";
 import { EvaluationJudgePage } from "./EvaluationJudgePage";
 import { EvaluationResultPage } from "./EvaluationResultPage";
 
@@ -338,6 +346,23 @@ describe("저장이 가는 동안", () => {
     await shown(SECOND.request);
   });
 
+  test("칸과 까닭을 고치지 못하고 숫자 글쇠도 받지 않는다", async () => {
+    const { user } = await open();
+    await shown(FIRST.request);
+    const release = holdSave();
+    await user.click(radio("맞음"));
+    await user.click(saveButton());
+
+    await user.keyboard("2");
+    await user.keyboard("4");
+
+    expect([checked("맞음"), checked("틀림"), checked("섞임")]).toEqual([true, false, false]);
+    expect(radio("틀림").matches(":disabled")).toBe(true);
+    expect(within(side()).getByRole("textbox", { name: /^까닭/ }).matches(":disabled")).toBe(true);
+    release();
+    await shown(SECOND.request);
+  });
+
   test("화면을 떠난 뒤에 끝난 저장은 주소를 바꾸지 않는다", async () => {
     signedIn();
     serveEvaluation(evaluationDetail());
@@ -471,6 +496,46 @@ describe("사람의 판정", () => {
     await shown(FIRST.request);
   });
 
+  test("칸을 고치던 중에 되돌려도 칸이 빈다", async () => {
+    const { user } = await open([decided, SECOND]);
+    await shown(FIRST.request);
+    await user.click(radio("틀림"));
+
+    await user.click(within(side()).getByRole("button", { name: "모델의 판정으로 되돌리기" }));
+
+    await waitFor(() => {
+      expect(within(side()).queryByText(/에 적었다\./)).toBeNull();
+    });
+    expect([checked("맞음"), checked("틀림")]).toEqual([false, false]);
+  });
+
+  test("다른 사람이 저장한 것을 다시 읽어도 고치던 칸은 그대로다", async () => {
+    const { user, server } = await open();
+    await shown(FIRST.request);
+    await user.click(radio("틀림"));
+    await user.type(within(side()).getByRole("textbox", { name: /^까닭/ }), "쓰던 글");
+    server.answers = [answer({ human_verdict: humanVerdict() }), SECOND, THIRD];
+
+    await user.click(screen.getByRole("button", { name: "새로 고침" }));
+
+    expect(await within(side()).findByText("kim.dev가 2026-12-22 22:10에 적었다.")).toBeDefined();
+    expect([checked("맞음"), checked("틀림")]).toEqual([false, true]);
+    const box = within(side()).getByRole("textbox", { name: /^까닭/ });
+    expect((box instanceof HTMLTextAreaElement && box.value) || "").toBe("쓰던 글");
+  });
+
+  test("손대지 않은 칸은 다시 읽은 사람의 판정을 보인다", async () => {
+    const { user, server } = await open();
+    await shown(FIRST.request);
+    server.answers = [answer({ human_verdict: humanVerdict() }), SECOND, THIRD];
+
+    await user.click(screen.getByRole("button", { name: "새로 고침" }));
+
+    await waitFor(() => {
+      expect(checked("맞음")).toBe(true);
+    });
+  });
+
   test("사람의 판정이 없으면 되돌리기가 없다", async () => {
     await open();
     await shown(FIRST.request);
@@ -589,6 +654,40 @@ describe("거르기", () => {
     await shown(SECOND.request);
   });
 
+  test("다른 거르기의 답이 오기 전에 돌아오면 앞서 본 목록의 첫 답을 주소에 적지 않는다", async () => {
+    const { user, server } = await open([FIRST, SECOND]);
+    await shown(FIRST.request);
+    const filter = screen.getByRole("combobox", { name: "보일 항목" });
+    await user.selectOptions(filter, "unseen");
+    await waitFor(() => {
+      expect(location.search).toBe("?show=unseen&answer=run-cons-16");
+    });
+    // 그사이 다른 사람이 첫 답을 판정했고, 그 뒤의 목록 읽기는 늦게 온다
+    server.answers = [answer({ human_verdict: humanVerdict() }), SECOND];
+    let release = (): void => undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    network.use(
+      http.get(api("/evaluations/:id/answers"), async () => {
+        await held;
+        return HttpResponse.json({
+          counts: answerCounts(server.answers),
+          answers: [answerRow(SECOND)],
+          next_cursor: null,
+        });
+      }),
+    );
+    await user.selectOptions(filter, "all");
+    await user.selectOptions(filter, "unseen");
+
+    expect(location.search).toBe("?show=unseen");
+    release();
+    await waitFor(() => {
+      expect(location.search).toBe("?show=unseen&answer=run-open-21");
+    });
+  });
+
   test("걸리는 답이 없으면 그렇게 적는다", async () => {
     history.replaceState(null, "", `/evals/${ID}/judge?show=incorrect`);
     await open([SECOND]);
@@ -683,6 +782,53 @@ describe("모든 답을 사람이 봤을 때", () => {
       await screen.findByRole("heading", { level: 2, name: "모든 답을 사람이 봤다" }),
     ).toBeDefined();
     expect(location.search).toBe("");
+  });
+
+  test("평가를 읽지 못한 동안에는 첫 답을 주소에 적지 않아, 다시 읽으면 끝난 화면이 뜬다", async () => {
+    signedIn();
+    serveEvaluation(evaluationDetail());
+    serveAnswers([seenFirst, seenSecond]);
+    network.use(
+      http.get(
+        api("/evaluations/:id"),
+        () => HttpResponse.json(envelope("internal_error", "서버 오류"), { status: 500 }),
+        { once: true },
+      ),
+    );
+    renderPage(<EvaluationJudgePage id={ID} />);
+    await screen.findByRole("alert");
+    expect(location.search).toBe("");
+
+    await userEvent.setup().click(screen.getByRole("button", { name: "새로 고침" }));
+
+    expect(
+      await screen.findByRole("heading", { level: 2, name: "모든 답을 사람이 봤다" }),
+    ).toBeDefined();
+  });
+
+  test("앞서 읽어 둔 평가가 도는 중이었어도 다시 읽고 끝난 평가면 끝난 화면이 뜬다", async () => {
+    signedIn();
+    serveEvaluation(evaluationDetail({ state: "running" }));
+    serveAnswers([seenFirst, seenSecond]);
+    const cache = new Map();
+    // SWR 은 2초 안의 같은 읽기를 건너뛴다. 결과 화면에 머문 뒤 옮긴 것처럼 다시 읽게 그 간격을 없앤다
+    const at = (page: ReactElement) => (
+      <SWRConfig value={{ provider: () => cache, dedupingInterval: 0 }}>{page}</SWRConfig>
+    );
+    const page = render(at(<EvaluationResultPage id={ID} />));
+    await screen.findByRole("heading", { level: 1, name: "공개 문서 질문 판 3" });
+    network.use(
+      http.get(api("/evaluations/:id"), async () => {
+        await delay(200);
+        return HttpResponse.json(evaluationDetail());
+      }),
+    );
+
+    page.rerender(at(<EvaluationJudgePage id={ID} />));
+
+    expect(
+      await screen.findByRole("heading", { level: 2, name: "모든 답을 사람이 봤다" }),
+    ).toBeDefined();
   });
 
   test("실행 기록이 없는 답이 남아 있으면 끝난 화면이 뜨지 않는다", async () => {
