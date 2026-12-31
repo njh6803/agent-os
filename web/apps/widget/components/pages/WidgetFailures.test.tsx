@@ -636,6 +636,10 @@ test("띠의 숫자는 매초 줄고 aria-hidden 이며, 화면 읽기 프로그
   await waitFor(() => {
     expect(countdown()).toBe("3초");
   });
+  // 띠가 선 뒤로는 시계를 `advance` 로만 돌린다. 실제로 흐른 시간까지 따라가면, 바쁜 컴퓨터에서 넷째 칸(2.9초)을 읽기 전에
+  // 남은 0.1초가 지나 띠가 먼저 바뀐다. 이 뒤로는 `waitFor` 와 `findBy…` 를 쓰지 않는다. 가짜 시계로 기다려, 조건이 맞아도
+  // 돌아오지 않는다.
+  vi.setTimerTickMode("manual");
   const heard = [empty, spoken(band())];
   const counted = [countdown()];
   for (const step of [1_000, 1_000, 900, 100, 1_000]) {
