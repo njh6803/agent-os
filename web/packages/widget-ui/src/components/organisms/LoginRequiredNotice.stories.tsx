@@ -1,7 +1,6 @@
-// 로그인 요구로 끝난 질문 아래의 안내를 폭 320px 에서 그린다(step-up-login 티켓 06, 화면 디자인 mk-01, mk-03, mk-04). 로그인 안내는
-// 위젯에는 아직 붙지 않았고(다시 보내기와 함께 켠다) 여기서만 그려진다. 미리보기의 afterEach 가 클래스를, addon-a11y 가 접근성을,
-// 사진 비교(visual/)가 그림을 판정한다. 위젯이 언제 어느 안내를 그리는지는 화면 동작 테스트(pages/WidgetFailures.test,
-// pages/WidgetLogin.test)가 본다.
+// 로그인 요구로 끝난 질문 아래의 안내를 폭 320px 에서 그린다(step-up-login 티켓 06, 화면 디자인 mk-01, mk-03, mk-04). 미리보기의
+// afterEach 가 클래스를, addon-a11y 가 접근성을, 사진 비교(visual/)가 그림을 판정한다. 위젯이 언제 어느 안내를 그리는지는 화면 동작
+// 테스트(pages/WidgetFailures.test, pages/WidgetLogin.test)가 본다.
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fn, within } from "storybook/test";
 import { LoginRequiredNotice, type LoginRequiredNoticeProps } from "./LoginRequiredNotice";
