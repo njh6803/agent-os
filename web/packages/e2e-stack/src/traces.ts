@@ -40,6 +40,18 @@ export function startedRuns(traces: string): StartedRun[] {
   return runs;
 }
 
+/**
+ * 그 실행의 트레이스에 적힌 이벤트를 적힌 순서대로 낸다. 헤더 줄(`type` 이 없다)과 쓰다 만 마지막 줄은 뺀다. 실행의
+ * 결말(실패 원인)과 도구 호출의 적용 규칙처럼 시작 이벤트 밖의 것을 볼 때 쓴다. 트레이스 파일이 없으면 던진다.
+ */
+export function traceEvents(traces: string, runId: string): Readonly<Record<string, unknown>>[] {
+  return readFileSync(join(traces, `${runId}.jsonl`), "utf-8")
+    .split("\n")
+    .map(parseLine)
+    .filter(isRecord)
+    .filter((event) => typeof event["type"] === "string");
+}
+
 function startOf(text: string, runId: string): StartedRun | null {
   // 마지막 줄은 쓰는 도중일 수 있어 읽다 만 줄이면 건너뛴다. 헤더 줄에는 `type` 이 없어 같은 길로 건너뛰고, 처음 만나는
   // 시작 이벤트에서 멈춘다.
