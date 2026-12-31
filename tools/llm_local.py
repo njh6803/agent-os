@@ -12,12 +12,19 @@
     uv run --env-file ../../../.env python tools/llm_local.py sweep             # 남은 것 치우기
 
 `run`은 `--yes` 없이 치면 예상 비용(GPU 후보마다 단가, 파드 수, 어림 30분과 타이머까지 간 최악
-90분의 값)만 찍고 아무것도 띄우지 않은 채 끝난다. 세션은 그 출력을 사용자에게 보여 확인을 받은
-뒤에만 `--yes`를 붙여 다시 친다. `--yes`가 붙으면 서버 키를 만들고,
+값)만 찍고 아무것도 띄우지 않은 채 끝난다. 세션은 그 출력을 사용자에게 보여 확인을 받은 뒤에만
+`--yes`를 붙여 다시 친다. `--yes`가 붙으면 서버 키를 만들고,
 Terraform(`tools/llm_local_server/`)으로 모델 서버 둘 (Gemma 4 26B-A4B-it의 양자화 판,
-gpt-oss-20b)을 90분 뒤 스스로 지워지게 걸린 채로 띄우고, 두 서버가 준비되기를 기다리고, `--` 뒤의
-명령(기본 `uv run pytest -m llm_local`)을 자식 프로세스로 돌리고, 시험이 어떻게 끝났든 (Ctrl-C로
-끊겨도) 서버를 지운 뒤 기록 묶음을 찍는다.
+gpt-oss-20b)을 타이머 시간 뒤 스스로 지워지게 걸린 채로 띄우고, 두 서버가 준비되기를 기다리고, `--`
+뒤의 명령(기본 `uv run pytest -m llm_local`)을 자식 프로세스로 돌리고, 시험이 어떻게 끝났든
+(Ctrl-C나 SIGTERM으로 끊겨도) 서버를 지운 뒤 기록 묶음을 찍는다.
+
+`run`의 옵션 둘(명세 `.scratch/pilot-release/spec.md` "로컬 모델 시험의 Gemma 4와 24GB 고정").
+`--gpu <GPU 표의 24GB GPU 이름>`은 그 GPU로 모델마다 한 장씩 띄우는 구성만 시도한다. 띄우지 못하면
+다른 GPU로 넘어가지 않고 무효 회차(2)다. `--minutes <분>`은 타이머 시간이다(기본이자 하한
+`TIMER_MINUTES`, 상한 `MAX_TIMER_MINUTES`). 시험 자식은 그보다 `CHILD_RESERVE_MINUTES`분 먼저 끊고,
+끊길 시각(1970년부터 센 초)을 자식 환경의 `DEADLINE_ENV`로 넘긴다. 받지 않는 값(24GB가 아닌 GPU,
+표에 없는 이름, 범위 밖의 시간)은 까닭을 찍고 아무것도 빌리지 않은 채 4로 끝난다.
 
 걸음(명세의 번호): 1 환경(`RUNPOD_API_KEY` 이름, Terraform 1.6 이상, 분리 HEAD가 아닌 브랜치) 2
 상태 폴더(링크면 거부한다) 3 잠금 4 남은 자원 지우기 5 예상 비용(그 뒤 `--`로 시험 명령을 주지
@@ -27,14 +34,15 @@ gpt-oss-20b)을 90분 뒤 스스로 지워지게 걸린 채로 띄우고, 두 �
 10 실패했으면 서버가 살아 있는지 확인 11 지우기 12 기록 묶음.
 
 종료 코드. 0 시험 통과. 1 서버가 살아 있던 회차의 시험 실패. 2 무효 회차(시험이 실패했는데
-서버가 답하지 않는다, 띄운 뒤 Ctrl-C로 끊겼다, 값이 예상보다 커서 지웠다, 준비 상한을 넘겼다,
-GPU 후보를 모두 띄우지 못했다). 3 지우기 실패(상태 폴더의 경로를 크게 알린다. 타이머가 뒤를
-받친다. apply가 시간 제한에 걸리거나 Ctrl-C로 끊겨 상태 파일에 자원이 없는 회차도 지울 방법이
-없어 3이다).
-4 아무것도 띄우지 않고 끝났다 (환경이 모자라다, 기본 시험 명령이 고르는 시험이 없다, 앞 세션이
-쓰고 있다, 상태 폴더 자리가 링크다, `--yes`가 없다, 첫 `apply`
-앞에서 끊겼다). 겹치면 3, 2, 1의 차례다. `sweep`은 0(지우지 못한 것이 없다. 산 잠금이나 표지
-없는 폴더를 건드리지 않은 것은 지우지 못한 것이 아니다)과 3(지우지 못한 것이 있다)이다. 무효
+서버가 답하지 않는다, 띄운 뒤 Ctrl-C나 SIGTERM으로 끊겼다, 값이 예상보다 커서 지웠다, 준비
+상한을 넘겼다, GPU 후보를 모두 띄우지 못했다). 3 지우기 실패(상태 폴더의 경로를 크게 알린다.
+타이머가 뒤를 받친다. apply가 시간 제한에 걸리거나 Ctrl-C나 SIGTERM으로 끊겨 상태 파일에
+자원이 없는 회차도 지울 방법이 없어 3이다).
+4 아무것도 띄우지 않고 끝났다 (인자를 받지 못한다, 환경이 모자라다, 기본 시험 명령이 고르는 시험이
+없다, 앞 세션이 쓰고 있다, 상태 폴더 자리가 링크다, `--yes`가 없다, 첫 `apply` 앞에서 끊겼다).
+겹치면 3, 2, 1의 차례다. `sweep`은 인자를 받지 못하면 4이고, 그 밖에는 0(지우지 못한 것이
+없다. 산 잠금이나 표지 없는 폴더를 건드리지 않은 것은 지우지 못한 것이 아니다)이나 3(지우지
+못한 것이 있다)이다. 무효
 회차는 실패로 세지 않고 다시 돌릴 수 있고, 다시 띄울 때도 비용 확인을 받는다. 무효 회차로
 끝나면 연달은 무효 회차의 수를 찍고(`consecutive_invalid_rounds`가 상태 폴더의 회차 파일로 센다)
 둘 이상이면 세션이 멈춰 보고한다고 알린다.
@@ -71,11 +79,20 @@ destroy`로 지우고, 자원이 없음을 확인한 폴더를 지운다. 이 �
 
 못 보는 것. 2026-11-14에 이 스크립트로 `pods` 구성(RTX 3090 두 장)이 서고 두 모델이 `tool_calls`로
 답하는 것과, `shared` 구성의 서버 둘이 서서 준비 확인을 통과하고 두 모델이 `tool_calls`로 답하는
-것은 봤다(티켓 03의 "띄워 확인하는 것"). 타이머는 첫 판이 파드 이미지의 `runpodctl`에 없는 하위
-명령을 써서 파드를 지우지 못했고, 고친 판이 5분 값(`TIMER_MINUTES`를 임시로 바꿔 띄웠다)으로 파드를
-지우는 것은 봤다. 90분 값은 띄워 보지 않았다. 단가 표는 Runpod 가격 페이지(Secure Cloud)를
-`PRICE_TABLE_DATE`에 WebFetch로 받아 그 웹 요약에서 읽은 값이다. 원문과 대조하지 않았다. 띄워 본
-Terraform `cost`는 A40(0.59)과 RTX 3090 두 장(1.0)만 표와 같았다.
+것은 봤다(티켓 03의 "띄워 확인하는 것"). 그때의 Gemma 4는 옛 파일(GotoAI의 판)이다. 지금
+파일(NVFP4)과 그 옵션은 2026-12-31에 `shared` 구성(A40)과 RTX 3090 한 장에 Gemma만 올린 판에서
+서는 것을 봤고, 모델마다 한 장씩인 `pods` 두 장과 RTX A5000으로는 띄워 보지 않았다
+(`.scratch/pilot-release/probes/README.md`의 "티켓 01의 빌린 GPU 회차"). 타이머는 첫 판이 파드
+이미지의 `runpodctl`에 없는 하위 명령을 써서 파드를 지우지 못했고, 고친 판이 5분
+값(`TIMER_MINUTES`를 임시로 바꿔 띄웠다)으로 파드를 지우는 것은 봤다. 90분 값과 `--minutes`로 늘린
+값은 타이머가 지우는 데까지 띄워 보지 않았다. 강제로 끝낸 프로세스(SIGKILL, 윈도의 작업 끝내기, 전원
+끊김)는 서버를 지우지 못한다. 그때는 타이머가 뒤를 받치고 남은 상태 폴더는 `sweep`이 치운다.
+SIGHUP(리눅스에서 터미널이 닫히거나 SSH가 끊길 때)과 윈도의 Ctrl-Break·콘솔 창 닫기도 처리하지
+않는다(코드로 안다. 일으켜 보지는 않았다). 윈도는 밖에서 SIGTERM을 보내는 길이 없어 그 처리는
+리눅스에서 쓰인다(시험은 같은 프로세스 안에서 신호를 일으켜 본다). 단가 표는 Runpod 가격
+페이지(Secure Cloud)를 `PRICE_TABLE_DATE`에 WebFetch로 받아 그 웹 요약에서 읽은 값이다. 원문과
+대조하지 않았다. Terraform `cost`가 표와 같은 것을 본 것은 A40(0.59)과 RTX 3090
+한 장(0.5), 두 장(1.0)이다.
 시험 명령에 섞여 든 다른 서비스의 키 가운데 48자 이하의 글자만으로 된 것은 위 꼴을 지나 그대로
 남는다(그래서 명령 줄에 키를 풀어 넣지 않는다. 계정 키만 등록해 가린다). 자식이 스스로 주는
 `uv run --env-file`이 계정 키가 든 파일을 읽는 길도 막지 않는다.
@@ -105,6 +122,8 @@ import xml.etree.ElementTree as ElementTree
 from collections.abc import Generator, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
+from types import FrameType
+from typing import NoReturn
 from urllib.parse import quote
 
 if __package__ in (None, ""):  # 스크립트로 부르면 저장소 루트가 import 경로에 없다
@@ -125,11 +144,15 @@ IMAGE = f"vllm/vllm-openai:v{VLLM_VERSION}"
 MARKER = ".agent-os-llm-local"
 PRICE_TABLE_DATE = "2026-11-13"
 ESTIMATE_MINUTES = 30
-TIMER_MINUTES = 90
+TIMER_MINUTES = 90  # 파드가 스스로 지워지는 시간. `--minutes`로 늘린다(하한도 이 값이다)
+MAX_TIMER_MINUTES = 24 * 60  # `--minutes`의 상한. 값을 잘못 적어 서버가 오래 남지 않게 한다(어림)
 READY_LIMIT_SECONDS = 30 * 60
 READY_POLL_SECONDS = 15.0
-# 타이머 90분 = 준비 상한 30분 + 시험 50분 + 여유. 시험이 이 시간을 넘으면 실패한 시험으로 본다.
-CHILD_TIMEOUT_SECONDS = 50 * 60
+# 시험 자식은 타이머에서 준비 상한 30분과 여유 10분을 뺀 시간에 끊는다(90분이면 50분). 그 시간을
+# 넘기면 실패한 시험으로 본다.
+CHILD_RESERVE_MINUTES = READY_LIMIT_SECONDS // 60 + 10
+DEADLINE_ENV = "AGENT_OS_LLM_LOCAL_DEADLINE"  # 시험 자식이 끊길 시각(1970년부터 센 초)
+PINNABLE_MEMORY_GB = 24  # `--gpu`로 고정할 수 있는 GPU의 메모리
 SHORT_TIMEOUT = 120.0
 INIT_TIMEOUT = 600.0
 APPLY_TIMEOUT = 15 * 60.0
@@ -164,24 +187,48 @@ class Model:
     number: int
     model_id: str
     parser: str
-    # 이 모델의 서버 명령에만 파서 뒤에 덧붙는 옵션(낱말마다 한 원소). Terraform에는 변수로
-    # 넘어간다.
+    # 이 모델의 서버 명령에만 파서 뒤에 덧붙는 옵션(낱말마다 한 원소). Terraform에는 낱말마다 셸
+    # 따옴표를 씌워 변수로 넘긴다(`shell_words`).
     server_args: tuple[str, ...] = ()
+    # 이 서버가 GPU 한 장을 혼자 쓸 때만 `server_args` 뒤에 더하는 것. shared 구성은 자기 값을 쓴다.
+    solo_args: tuple[str, ...] = ()
 
 
-# 1번은 남의 저장소의 양자화 판이라 `--revision`으로 가중치의 판을 고정한다. 그 해시는 2026-11-15에
-# Hugging Face API에서 읽은 그 저장소의 최신 판이다(원문은 일지의 "가중치 판의
-# 근거(원문)").`--max-model-len`은 모델 카드의 메모리 계산이 32k 컨텍스트 기준이어서 고른 어림이고,
-# 기본 컨텍스트가 shared 배치의 KV 캐시 예산(4GiB)에 맞는지는 재지 않았다. 둘의 근거는 ADR 0058의
-# 2026-11-15 이력이다.
+# 두 모델의 파일은 남이 올린 것이라 `--revision`으로 가중치의 판을 커밋 하나에 고정한다(명세
+# `.scratch/pilot-release/spec.md` "남의 모델 파일". 1번의 까닭은 ADR 0058의 2026-11-15 이력에도
+# 있다). 두 해시는 2026-12-31에 Hugging Face API에서 읽은 그 저장소의 최신 커밋이다
+# (NVFP4 `3915921b…`는 2026-12-02, gpt-oss-20b `6cee5e81…`는 2025-08-26의 커밋이다). 저장소의 코드를
+# 서버가 실행하게 하는 `--trust-remote-code`는 켜지 않는다.
+# 1번의 서버 옵션은 모델 카드의 실행 명령을 따른다(명세 `.scratch/pilot-release/spec.md` "로컬 모델
+# 시험의 Gemma 4와 24GB 고정"의 표). 틀 파일의 경로는 이미지의 작업 디렉터리에서 풀린다(vLLM
+# 0.33.0의 `docker/Dockerfile`을 읽었고, 2026-12-31에 파드에서 이 옵션으로 서버가 서는 것을 봤다).
 MODELS = (
     Model(
         1,
-        "GotoAI-Inc/gemma-4-26B-A4B-it-W4A16",
+        "RedHatAI/gemma-4-26B-A4B-it-NVFP4",
         "gemma4",
-        ("--max-model-len", "32768", "--revision", "fdb4e380603cf157783227bd790bfbe921b64610"),
+        (
+            "--max-model-len",
+            "32768",
+            "--revision",
+            "3915921bd348e2f4007df67d52eda3fc942f4bc9",
+            "--reasoning-parser",
+            "gemma4",
+            "--chat-template",
+            "examples/tool_chat_template_gemma4.jinja",
+            "--limit-mm-per-prompt",
+            '{"image": 0, "audio": 0}',
+            "--default-chat-template-kwargs",
+            '{"enable_thinking": true}',
+        ),
+        ("--gpu-memory-utilization", "0.90"),
     ),
-    Model(2, "openai/gpt-oss-20b", "openai"),
+    Model(
+        2,
+        "openai/gpt-oss-20b",
+        "openai",
+        ("--revision", "6cee5e81ee83917806bbde320786a8fb61efebee"),
+    ),
 )
 
 
@@ -199,13 +246,15 @@ class Gpu:
     label: str
     type_id: str
     hourly: float  # 파드 하나의 시간당 값(달러, Secure Cloud)
+    memory_gb: int
 
 
 GPUS = (
-    Gpu("RTX A5000", "NVIDIA RTX A5000", 0.27),
-    Gpu("RTX 3090", "NVIDIA GeForce RTX 3090", 0.50),
-    Gpu("A40", "NVIDIA A40", 0.59),
+    Gpu("RTX A5000", "NVIDIA RTX A5000", 0.27, 24),
+    Gpu("RTX 3090", "NVIDIA GeForce RTX 3090", 0.50, 24),
+    Gpu("A40", "NVIDIA A40", 0.59, 48),
 )
+PINNABLE_GPUS = tuple(gpu for gpu in GPUS if gpu.memory_gb == PINNABLE_MEMORY_GB)
 
 
 @dataclass(frozen=True)
@@ -215,10 +264,12 @@ class Candidate:
     pods: int
 
 
-def candidates() -> tuple[Candidate, ...]:
+def candidates(pinned: Gpu | None = None) -> tuple[Candidate, ...]:
     """띄워 볼 차례. 첫째 구성의 GPU 셋, 그다음 둘째 구성(A40 한 장에 서버 둘)이다. 셋째 구성(파드
     하나에 모델을 차례로)은 두 모델을 한 자식 프로세스에 함께 넘기는 모양과 맞지 않아 짓지
-    않는다."""
+    않는다. GPU를 고정하면(`pinned`) 그 GPU로 모델마다 한 장씩 띄우는 구성 하나뿐이다."""
+    if pinned is not None:
+        return (Candidate("pods", pinned, len(MODELS)),)
     first = tuple(Candidate("pods", gpu, len(MODELS)) for gpu in GPUS)
     return (*first, Candidate("shared", GPUS[-1], 1))
 
@@ -227,22 +278,34 @@ def expected_cost(candidate: Candidate, minutes: float) -> float:
     return candidate.gpu.hourly * candidate.pods * minutes / 60
 
 
-def cost_table() -> str:
+def child_timeout_seconds(minutes: int) -> int:
+    return (minutes - CHILD_RESERVE_MINUTES) * 60
+
+
+def cost_table(pinned: Gpu | None = None, minutes: int = TIMER_MINUTES) -> str:
     lines = [
         f"예상 비용(Runpod 가격 페이지의 Secure Cloud 단가를 {PRICE_TABLE_DATE}에 웹 요약에서 "
         "읽은 값. 원문과 대조하지 않았다):",
     ]
-    for c in candidates():
+    for c in candidates(pinned):
         hourly = c.gpu.hourly * c.pods
         lines.append(
             f"  {c.layout} | {c.gpu.label} | 파드 {c.pods} | 시간당 ${hourly:.2f}"
             f" | 어림 {ESTIMATE_MINUTES}분 ${expected_cost(c, ESTIMATE_MINUTES):.2f}"
-            f" | 최악 {TIMER_MINUTES}분 ${expected_cost(c, TIMER_MINUTES):.2f}"
+            f" | 최악 {minutes}분 ${expected_cost(c, minutes):.2f}"
         )
-    lines.append(
-        "  띄우지 못하면(재고 없음 등) 위 차례로 다음 후보를 시도한다. "
-        "타이머가 90분 뒤 파드를 지운다."
+    on_failure = (
+        "위 차례로 다음 후보를 시도한다" if pinned is None else "다른 GPU를 시도하지 않고 멈춘다"
     )
+    lines.append(
+        f"  띄우지 못하면(재고 없음 등) {on_failure}. 타이머가 {minutes}분 뒤 파드를 지운다."
+    )
+    if minutes > TIMER_MINUTES:
+        lines.append(
+            "  모델 서버의 키는 일부 경로(`/invocations` 등)를 막지 않아, 서버가 떠 있는 동안 "
+            "주소를 알아낸 사람은 그 GPU를 쓸 수 있다. 오래 켤수록 그 틈도 길다. 비용 확인을 받을 "
+            "때 함께 알린다."
+        )
     return "\n".join(lines)
 
 
@@ -355,6 +418,10 @@ def pause(seconds: float) -> None:
 
 def clock() -> float:
     return time.monotonic()
+
+
+def wall_clock() -> float:
+    return time.time()
 
 
 def _members(value: Json, key: str) -> Json:
@@ -612,8 +679,19 @@ def scrub_state(folder: Path, key: str | None) -> None:
 # --- Terraform ---
 
 
+def shell_words(words: Sequence[str]) -> list[str]:
+    """서버의 시작 명령은 `bash -c`의 글 하나라, 낱말마다 셸 따옴표를 씌운다. JSON 값은 그대로
+    이으면 빈칸에서 갈라지고 큰따옴표가 사라진다."""
+    return [shlex.quote(word) for word in words]
+
+
 def terraform_env(
-    folder: Path, key: str, *, layout: str = "pods", gpu_type_id: str = GPUS[0].type_id
+    folder: Path,
+    key: str,
+    *,
+    layout: str = "pods",
+    gpu_type_id: str = GPUS[0].type_id,
+    minutes: int = TIMER_MINUTES,
 ) -> dict[str, str]:
     env = {name: value for name, value in os.environ.items() if not name.startswith("TF_LOG")}
     env["TF_DATA_DIR"] = str(folder / ".tfdata")
@@ -622,13 +700,14 @@ def terraform_env(
     env["TF_VAR_server_key"] = key
     env["TF_VAR_layout"] = layout
     env["TF_VAR_gpu_type_id"] = gpu_type_id
-    env["TF_VAR_timer_minutes"] = str(TIMER_MINUTES)
+    env["TF_VAR_timer_minutes"] = str(minutes)
     env["TF_VAR_models"] = json.dumps(
         {
             str(m.number): {
                 "model_id": m.model_id,
                 "parser": m.parser,
-                "server_args": list(m.server_args),
+                "server_args": shell_words(m.server_args),
+                "solo_args": shell_words(m.solo_args),
             }
             for m in MODELS
         }
@@ -662,19 +741,40 @@ def terraform_init(env: Mapping[str, str]) -> bool:
     return outcome.returncode == 0
 
 
+def _raise_interrupt(signum: int, frame: FrameType | None) -> None:
+    raise KeyboardInterrupt
+
+
 @contextlib.contextmanager
-def interrupts_ignored() -> Generator[None]:
-    """지우는 동안의 Ctrl-C는 무시한다. 끊긴 destroy는 서버를 남긴다. 메인 스레드가 아니면 그대로
-    둔다."""
+def terminate_as_interrupt() -> Generator[None]:
+    """끝내라는 신호(SIGTERM)를 Ctrl-C와 같은 `KeyboardInterrupt`로 바꾼다. 그래야 서버를 지우고
+    끝난다. 윈도는 밖에서 SIGTERM을 보내는 길이 없다. 메인 스레드가 아니면 그대로 둔다."""
     try:
-        previous = signal.signal(signal.SIGINT, signal.SIG_IGN)
+        previous = signal.signal(signal.SIGTERM, _raise_interrupt)
     except ValueError:
         yield
         return
     try:
         yield
     finally:
-        signal.signal(signal.SIGINT, previous)
+        signal.signal(signal.SIGTERM, previous)
+
+
+@contextlib.contextmanager
+def interrupts_ignored() -> Generator[None]:
+    """지우는 동안의 Ctrl-C와 SIGTERM은 무시한다. 끊긴 destroy는 서버를 남긴다. 메인 스레드가
+    아니면 그대로 둔다."""
+    try:
+        previous_int = signal.signal(signal.SIGINT, signal.SIG_IGN)
+        previous_term = signal.signal(signal.SIGTERM, signal.SIG_IGN)
+    except ValueError:
+        yield
+        return
+    try:
+        yield
+    finally:
+        signal.signal(signal.SIGINT, previous_int)
+        signal.signal(signal.SIGTERM, previous_term)
 
 
 def destroy_folder(folder: Path, key: str | None) -> bool:
@@ -879,11 +979,13 @@ def server_options(candidate: Candidate) -> list[str]:
             f"--port {port}",
             "--enable-auto-tool-choice",
             f"--tool-call-parser {model.parser}",
-            *model.server_args,
+            *shell_words(model.server_args),
         ]
         if candidate.layout == "shared":
             words.append(f"--gpu-memory-utilization {SHARED_UTILIZATION}")
             words.append(f"--kv-cache-memory={SHARED_KV_CACHE_BYTES}")
+        else:
+            words.extend(shell_words(model.solo_args))
         options.append(" ".join(words))
     return options
 
@@ -922,6 +1024,12 @@ def consecutive_invalid_rounds(folder: Path) -> int:
 # --- run ---
 
 
+@dataclass(frozen=True)
+class Options:
+    pinned: Gpu | None = None  # `--gpu`
+    minutes: int = TIMER_MINUTES  # `--minutes`
+
+
 @dataclass
 class Round:
     folder: Path
@@ -929,6 +1037,7 @@ class Round:
     command: tuple[str, ...]
     commit: str
     started: float
+    options: Options = Options()
     candidate: Candidate | None = None
     servers: list[Server] = field(default_factory=list[Server])
     hourly: float | None = None
@@ -966,16 +1075,16 @@ def check_environment() -> tuple[list[str], str, str]:
     return problems, branch, commit
 
 
-def run(*, yes: bool, command: Sequence[str]) -> int:
+def run(*, yes: bool, command: Sequence[str], options: Options) -> int:
     OUT.reset()
     try:
-        return _run(yes=yes, command=tuple(command) or DEFAULT_TEST_COMMAND)
+        return _run(yes=yes, command=tuple(command) or DEFAULT_TEST_COMMAND, options=options)
     except KeyboardInterrupt:
         OUT.say("띄우기 전에 끊겼다. 아무것도 띄우지 않았다.")
         return NOT_LAUNCHED
 
 
-def _run(*, yes: bool, command: tuple[str, ...]) -> int:
+def _run(*, yes: bool, command: tuple[str, ...], options: Options) -> int:
     problems, branch, commit = check_environment()
     if problems:
         OUT.say("띄우지 않고 끝난다. 모자란 것:\n" + "\n".join(f"  - {p}" for p in problems))
@@ -1005,7 +1114,7 @@ def _run(*, yes: bool, command: tuple[str, ...]) -> int:
                 OUT.say(f"지우지 못했다. 새로 띄우지 않는다. 상태 폴더: {folder}")
                 return DESTROY_FAILED
             OUT.say("남은 자원을 지웠다.")
-        OUT.say(cost_table())
+        OUT.say(cost_table(options.pinned, options.minutes))
         # 남은 자원을 지운 뒤에 본다. 이 확인이 지우기보다 앞서면 선택이 빈 동안 앞 회차의 유료
         # 파드가 그대로 남는다. `--yes`가 없어도 본다(비용을 확인하고 다시 쳤다가 멈추는 헛걸음).
         if not default_selection_runs_tests(command):
@@ -1018,7 +1127,7 @@ def _run(*, yes: bool, command: tuple[str, ...]) -> int:
             return NOT_LAUNCHED
         key = SERVER_KEY_PREFIX + secrets.token_urlsafe(24)
         OUT.add_secret(key)
-        state = Round(folder, key, command, commit, clock())
+        state = Round(folder, key, command, commit, clock(), options)
         return _launch_and_test(state)
     finally:
         lock.release()
@@ -1036,11 +1145,15 @@ def _launch_and_test(state: Round) -> int:
             # 없으니 파드가 떠 있을 수 있다고 알리고 멈춘다.
             state.destroy_failed = True
             state.invalid_reason = (
-                "무효 회차: apply가 Ctrl-C로 끊겼고 상태 파일에 자원이 없다. 파드가 떠 있을 수 "
-                "있다. Runpod 콘솔에서 이 계정의 파드를 확인한다(타이머가 90분 뒤 지운다)"
+                "무효 회차: apply가 Ctrl-C나 SIGTERM으로 끊겼고 상태 파일에 자원이 없다. "
+                "파드가 떠 있을 수 "
+                "있다. Runpod 콘솔에서 이 계정의 파드를 확인한다"
+                f"(타이머가 {state.options.minutes}분 뒤 지운다)"
             )
         elif state.launched:
-            state.invalid_reason = "무효 회차: 띄운 뒤 시험이 판정을 내기 전에 Ctrl-C로 끊겼다"
+            state.invalid_reason = (
+                "무효 회차: 띄운 뒤 시험이 판정을 내기 전에 Ctrl-C나 SIGTERM으로 끊겼다"
+            )
         else:
             OUT.say("띄우기 전에 끊겼다. 아무것도 띄우지 않았다.")
     except Exception:
@@ -1058,9 +1171,13 @@ def _launch_and_test(state: Round) -> int:
 
 
 def _bring_up(state: Round) -> None:
-    for candidate in candidates():
+    for candidate in candidates(state.options.pinned):
         env = terraform_env(
-            state.folder, state.key, layout=candidate.layout, gpu_type_id=candidate.gpu.type_id
+            state.folder,
+            state.key,
+            layout=candidate.layout,
+            gpu_type_id=candidate.gpu.type_id,
+            minutes=state.options.minutes,
         )
         OUT.say(f"띄운다: {candidate.layout} / {candidate.gpu.label} x {candidate.pods}")
         apply = ("apply", "-auto-approve", "-input=false", "-no-color", _state_arg(state.folder))
@@ -1102,11 +1219,12 @@ def _bring_up(state: Round) -> None:
             return
         if applied is not None and applied.timed_out and not state_has_resources(state.folder):
             # 죽은 apply는 상태 파일을 쓰지 못했을 수 있다. 파드가 떴어도 지울 방법이 없고
-            # 다음 후보를 띄우면 파드가 더 는다. 여기서 멈춘다. 타이머가 90분 뒤 지운다.
+            # 다음 후보를 띄우면 파드가 더 는다. 여기서 멈춘다. 타이머가 뒤를 받친다.
             state.destroy_failed = True
             state.invalid_reason = (
                 "무효 회차: apply가 시간 제한에 걸렸고 상태 파일에 자원이 없다. 파드가 떠 있을 수 "
-                "있다. Runpod 콘솔에서 이 계정의 파드를 확인한다(타이머가 90분 뒤 지운다)"
+                "있다. Runpod 콘솔에서 이 계정의 파드를 확인한다"
+                f"(타이머가 {state.options.minutes}분 뒤 지운다)"
             )
             OUT.say(state.invalid_reason)
             return
@@ -1115,11 +1233,15 @@ def _bring_up(state: Round) -> None:
             state.invalid_reason = "무효 회차: 실패한 apply 뒤 남은 자원을 지우지 못했다"
             OUT.say(state.invalid_reason)
             return
+    pinned = state.options.pinned
     state.invalid_reason = (
         "무효 회차: GPU 후보를 모두 띄우지 못했다"
         "(재고 없음이나 다른 실패. 위 terraform 출력을 본다). "
         "셋째 구성(파드 하나에 모델을 차례로)은 "
         "띄우지 않았다. 시험을 어떻게 나눌지 사용자에게 묻는다"
+        if pinned is None
+        else f"무효 회차: 고정한 GPU({pinned.label})를 띄우지 못했다"
+        "(재고 없음이나 다른 실패. 위 terraform 출력을 본다). 다른 GPU나 구성은 시도하지 않는다"
     )
     OUT.say(state.invalid_reason)
 
@@ -1129,7 +1251,9 @@ def _test(state: Round) -> None:
     clear_results(state.folder)  # 앞 회차의 XML과 basetemp가 이번 기록에 실리지 않게 한다
     env = child_env(dict(os.environ), state.folder, triples)
     OUT.say("시험을 돌린다: " + " ".join(recorded_command(state.command)))
-    state.child = execute(state.command, env=env, cwd=REPO_ROOT, timeout=CHILD_TIMEOUT_SECONDS)
+    timeout = child_timeout_seconds(state.options.minutes)
+    env[DEADLINE_ENV] = str(int(wall_clock()) + timeout)
+    state.child = execute(state.command, env=env, cwd=REPO_ROOT, timeout=timeout)
     OUT.tail("시험 출력", state.child)
     state.results = read_results(state.folder)
     if _test_ok(state):
@@ -1242,23 +1366,73 @@ def sweep() -> int:
     return code
 
 
+class ArgumentProblem(Exception):
+    """인자를 받지 못했다. 종료 코드 4로 끝난다(argparse의 기본값 2는 무효 회차다)."""
+
+
+class Parser(argparse.ArgumentParser):
+    def error(self, message: str) -> NoReturn:
+        raise ArgumentProblem(f"{self.prog}: {message}")
+
+
+def _pinned_gpu(name: str) -> Gpu:
+    names = ", ".join(gpu.label for gpu in PINNABLE_GPUS)
+    found = next((gpu for gpu in GPUS if gpu.label == name), None)
+    if found is None:
+        raise argparse.ArgumentTypeError(
+            f"'{name}'은 GPU 표에 없다. {PINNABLE_MEMORY_GB}GB GPU({names}) 가운데 하나를 준다"
+        )
+    if found.memory_gb != PINNABLE_MEMORY_GB:
+        raise argparse.ArgumentTypeError(
+            f"{found.label}은 {found.memory_gb}GB다. {PINNABLE_MEMORY_GB}GB GPU({names})만 "
+            "고정할 수 있다"
+        )
+    return found
+
+
+def _timer_minutes(text: str) -> int:
+    allowed = f"{TIMER_MINUTES} 이상 {MAX_TIMER_MINUTES} 이하의 정수(분)"
+    try:
+        minutes = int(text)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"'{text}'은 {allowed}가 아니다") from None
+    if not TIMER_MINUTES <= minutes <= MAX_TIMER_MINUTES:
+        raise argparse.ArgumentTypeError(f"{minutes}은 범위를 벗어났다. {allowed}를 준다")
+    return minutes
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     words = list(sys.argv[1:] if argv is None else argv)
     command: list[str] = []
     if "--" in words:
         split = words.index("--")
         words, command = words[:split], words[split + 1 :]
-    parser = argparse.ArgumentParser(
-        prog="llm_local.py", description=(__doc__ or "").splitlines()[0]
-    )
+    parser = Parser(prog="llm_local.py", description=(__doc__ or "").splitlines()[0])
     sub = parser.add_subparsers(dest="subcommand", required=True)
     run_parser = sub.add_parser("run", help="서버를 띄우고 시험을 돌린 뒤 지운다")
     run_parser.add_argument("--yes", action="store_true", help="비용을 확인받았다")
+    run_parser.add_argument(
+        "--gpu",
+        type=_pinned_gpu,
+        help="24GB GPU 하나로 고정한다. 그 GPU를 띄우지 못해도 다른 GPU로 넘어가지 않는다",
+    )
+    run_parser.add_argument(
+        "--minutes",
+        type=_timer_minutes,
+        default=TIMER_MINUTES,
+        help=f"서버를 켜 두는 분({TIMER_MINUTES}~{MAX_TIMER_MINUTES})",
+    )
     sub.add_parser("sweep", help="남은 서버와 상태 폴더를 치운다")
-    args = parser.parse_args(words)
-    if args.subcommand == "sweep":
-        return sweep()
-    return run(yes=bool(args.yes), command=command)
+    try:
+        args = parser.parse_args(words)
+    except ArgumentProblem as problem:
+        OUT.say(f"띄우지 않고 끝난다. {problem}")
+        return NOT_LAUNCHED
+    with terminate_as_interrupt():
+        if args.subcommand == "sweep":
+            return sweep()
+        options = Options(pinned=args.gpu, minutes=args.minutes)
+        return run(yes=bool(args.yes), command=command, options=options)
 
 
 if __name__ == "__main__":
