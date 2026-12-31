@@ -17,6 +17,19 @@
 > 확인할 선행 조건: 없음
 > 이번 요청 범위: PR과 병합까지. 병합은 사용자에게 먼저 묻는다
 
+인계로 연 세션의 첫 메시지(앞 세션이 `create_session`으로 보낸 지시문이고, 앱은 사용자 입력이 아니라고 표시했다). 이 때까지 사용자가 직접 친 말은 없다.
+
+> 다음 작업: .scratch/deploy-package/issues/11-build-reference-bundle.md. 통합 배포의 묶음을 명령 하나로 짓는다
+> 다음 단계: 구현
+> 어디서: 새 세션. 파일을 읽거나 고치기 전에 git fetch origin feature/11-build-reference-bundle, git switch feature/11-build-reference-bundle, git merge --ff-only origin/feature/11-build-reference-bundle를 차례로 치고 하나라도 실패하면 아무것도 고치지 말고 사용자에게 알린다
+> 시작 프롬프트: /implement .scratch/deploy-package/issues/11-build-reference-bundle.md
+> 브랜치: feature/11-build-reference-bundle
+> 모델: Sonnet 5.6 / high. 2의 잇는 지시문
+> 읽을 것: docs/journal/2026-12-31-0130-build-reference-bundle.md의 "인계" 절과 "다른 세션이 알려 온 것" 절
+> 이어받을 상태: 인계: 커밋 뒤. 구현, 셀프 리뷰 반영, 커밋, 푸시까지 했고 PR은 없다. 남은 것은 티켓 done 처리, origin/dev 합치기, PR, CI와 봇 리뷰, 병합 전 질문, 회고다. 병합은 사용자에게 먼저 묻는다. 사용자의 PC 세션이 맡는다고 알려 와 다음 작업으로 열지 않는 것 둘(두 PR이 dev에 병합되면 끝): pilot-release 티켓 01(feature/01-gemma4-new-file-on-24gb-gpu, tools/llm_local.py), 대기열 run-checks-out-of-memory-with-parallel-sessions(chore/run-checks-share-memory, tools/run_checks.py와 "어디로"가 그 파일인 다른 항목). 새 세션을 열거나 넘길 때는 이 내용을 지시문에 옮긴다. 일지는 docs/journal/2026-12-31-0130-build-reference-bundle.md
+> 확인할 선행 조건: 없음
+> 이번 요청 범위: PR과 병합까지. 병합은 사용자에게 먼저 묻는다
+
 ## 한 일
 
 - `tools/release.py`에 하위 명령 `reference-bundle`을 더했다. 시험은 새 파일 `tests/tools/test_release_reference.py`다.
@@ -65,6 +78,9 @@ PR 직전 리뷰에 밀 주장(반영하며 새로 쓴 문장):
 - 단독 배포 e2e는 42개가 모두 통과했다(3.6분). 첫 실행은 이미지 안의 `uv sync`가 `invalid peer certificate: UnknownIssuer`로 실패했다(대기열 `standalone-e2e-cloud-build-needs-proxy-ca`에 적힌 일이 한 번 더 났다. 회고에서 셀 것). 둘째 실행은 `PATH` 앞에 스크래치패드의 `docker` 대리 스크립트를 두었다. 그 스크립트는 `build`일 때만 각 `FROM` 뒤에 프록시 인증서를 더한 임시 Dockerfile로 짓는다. 저장소의 Dockerfile은 고치지 않았다. 그래서 이 통과는 커밋한 Dockerfile 그대로의 이미지가 아니다. 그 실행은 셀프 리뷰를 반영하기 전에 시작했고, 반영 뒤에 단독 배포의 묶음이 바이트까지 같은 것을 다시 봤다.
 - 커밋 `fc738698`의 pre-commit이 모두 지났다. `canary specs`와 `constitution version`은 볼 파일이 없어 `Skipped`였다.
 - `origin/dev`(`a1e17611`, pilot-release 03)를 합친 `10733de5`에서 `ruff check`, `ruff format --check`, `tools/run_checks.py`(열 항목)가 지났고 `tools/sibling_overlap.py`는 번호 겹침 없음이었다(명령의 출력).
+- 인계로 연 세션: 티켓을 done으로 닫은 `a822f740` 뒤, 리뷰 반영 커밋 `eef574b5`의 pre-commit이 모두 지났다(pytest와 web-verify 포함. `canary specs`, `constitution version`, `probe citations`는 볼 파일이 없어 `Skipped`였다).
+- `origin/dev`(`02fefee4`)를 합친 `9ef6461e`에서 `ruff check`, `ruff format --check`, `pyright`, `lint-imports`, 판 내기·시작 훅·기준 브랜치 시험 306개가 지났다(명령의 출력). 이 합친 판의 전체 pytest와 web 검사는 손으로 돌리지 않았고 PR의 CI가 본다. 그 전에 `dev`(`2f638092`)를 합친 판에 띄운 `tools/run_checks.py`는 리뷰 지적을 고치려고 pytest가 끝나기 전에 멈췄다.
+- 이 세션은 단계 경계 `커밋 뒤`에서 인계 계기를 다시 받았으나, 같은 경계를 넘겨받은 세션이라 넘기지 않았다(`handoff.md` 1).
 
 ## 다른 세션이 알려 온 것
 
