@@ -25,7 +25,6 @@ from tests.evaluation_support import (
     Hang,
     JudgeModel,
     Rig,
-    ToolAwareModel,
     Watched,
     item,
     judge,
@@ -37,6 +36,7 @@ from tests.evaluation_support import (
     verdict,
     verdict_without_grounding,
 )
+from tests.fake_chat_model import FakeChatModel
 from tests.fake_doc_search import DocSearchFixture, serving
 from tests.fake_models import FakeModels
 from tools.database_for_tests import ScopedDatabase
@@ -580,7 +580,7 @@ async def test_답이_없는_자리와_판정하지_못한_자리와_도구_실�
     async with scripted_search(tmp_path, database, monkeypatch, scripted) as (rig, client):
         evaluation = await start(client, await create_set(client, items))
         judging = judge(unreadable(), unreadable(), verdict(correct=False))
-        worker, _ = rig.worker(ToolAwareModel(messages=turns), judging=judging)
+        worker, _ = rig.worker(FakeChatModel(messages=turns), judging=judging)
         assert await worker.run_next() is True
 
         numbers = (await detail_of(client, evaluation))["numbers"]

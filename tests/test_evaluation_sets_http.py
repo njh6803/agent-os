@@ -20,9 +20,9 @@ import anyio
 import pytest
 import pytest_asyncio
 from httpx import ASGITransport, AsyncClient, Response
-from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
 from sqlalchemy import text
 from tests.fake_backups import BACKUP_INPUTS, UnusedBackups
+from tests.fake_chat_model import FakeChatModel
 from tests.fake_database import FakeDatabase
 from tests.fake_evaluations import UnusedEvaluationTraces, UnusedWorkerLock
 from tests.fake_models import DEFAULT_MODEL, FakeModels
@@ -136,7 +136,7 @@ async def client(stores: Stores, clock: MovingClock) -> AsyncIterator[AsyncClien
     app = create_app(
         plugins=FakePlugins(),
         trace=FakeTrace(),
-        models=FakeModels(GenericFakeChatModel(messages=iter(()))),
+        models=FakeModels(FakeChatModel(messages=iter(()))),
         default_model=DEFAULT_MODEL,
         tools=IdleTools(),
         clock=ports_clock,

@@ -18,17 +18,13 @@ from uuid import UUID
 import pytest
 import pytest_asyncio
 from httpx import AsyncClient, Response
-from langchain_core.language_models import LanguageModelInput
 from langchain_core.messages import AIMessage
-from langchain_core.runnables import RunnableConfig
-from pydantic import Field
 from tests.evaluation_support import (
     AUTHORIZATION,
     CHOSEN_MODEL,
     OPERATOR,
     READING,
     Rig,
-    ToolAwareModel,
     item,
     live_worker,
     login_cookie,
@@ -37,6 +33,7 @@ from tests.evaluation_support import (
     says,
     search,
 )
+from tests.fake_chat_model import FakeChatModel, HookedModel
 from tests.fake_doc_search import serving
 from tests.postgres_support import strings
 from tools.database_for_tests import ScopedDatabase
@@ -71,30 +68,6 @@ async def opened(
     with serving(folder, *flags) as server:
         async with rig_and_client(tmp_path, database, server.url) as pair:
             yield pair
-
-
-class HookedModel(ToolAwareModel):
-    """`n`번째 호출(0부터) 앞에 시험이 준 일을 한다. 실행이 도는 동안 서버에 요청을 보내거나 그
-    실행을 실패시키는 시험이 쓴다."""
-
-    hooks: dict[int, Callable[[], Awaitable[None]]] = Field(
-        default_factory=dict[int, Callable[[], Awaitable[None]]]
-    )
-    calls: int = 0
-
-    async def ainvoke(
-        self,
-        input: LanguageModelInput,
-        config: RunnableConfig | None = None,
-        *,
-        stop: list[str] | None = None,
-        **kwargs: object,
-    ) -> AIMessage:
-        hook = self.hooks.get(self.calls)
-        self.calls += 1
-        if hook is not None:
-            await hook()
-        return await super().ainvoke(input, config, stop=stop)
 
 
 def _answers(*texts: str) -> Iterator[AIMessage]:
@@ -200,7 +173,7 @@ async def _force_state(rig: Rig, evaluation_id: str, state: EvaluationState) -> 
         assert await work.replace_evaluation(replace(record, state=state), expected=record.state)
 
 
-async def _run(rig: Rig, chosen: ToolAwareModel) -> None:
+async def _run(rig: Rig, chosen: FakeChatModel) -> None:
     worker, _ = rig.worker(chosen)
     assert await worker.run_next() is True
 
