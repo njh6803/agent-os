@@ -110,3 +110,22 @@ export const RejectionsWideBlocked: Story = {
     }
   },
 };
+
+const CUT_OUTCOMES: readonly Outcome[] = [{ kind: "unfinished", runId: RUN }];
+
+/** 답을 다 받기 전에 로그인해서 닫은 교환의 알림. 질문이 이미 처리됐을 수 있다고 알리고 "다시 보내기"를 둔다. */
+export const CutByLogin: Story = {
+  args: { outcomes: CUT_OUTCOMES, login: "cut" },
+  play: async ({ canvasElement }) => {
+    const alert = within(canvasElement).getByRole("alert");
+    await expect(alert).toHaveTextContent("로그인하면서 받던 답이 끊겼습니다.");
+    await expect(alert).toHaveTextContent("필요할 때만 다시 보내 주세요.");
+    await expect(within(alert).getByRole("button", { name: "다시 보내기" })).toBeEnabled();
+  },
+};
+
+/** 로그인하면서 끊은 답의 알림. 다크 모드다. */
+export const CutByLoginDark: Story = {
+  args: { outcomes: CUT_OUTCOMES, login: "cut" },
+  globals: { mode: "dark" },
+};

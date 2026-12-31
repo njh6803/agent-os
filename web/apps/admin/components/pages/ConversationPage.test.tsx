@@ -77,6 +77,25 @@ function serveTraces(replies: Record<string, Reply>): Served {
   return { reads, count: (runId) => reads.filter((read) => read === runId).length };
 }
 
+/**
+ * `GET /plugins` 에 빈 목록으로 답하고, 그 요청이 핸들러에 한 번 닿기를 기다리는 함수를 돌려준다. 승인 묻기가 서는 화면은
+ * 이 목록을 읽는다. 요청이 나가기 전에 시험이 끝나면 핸들러를 걷은 뒤(testing/setup.ts)에 나가 다음 시험의 처리하지 않은
+ * 요청으로 잡힌다. 그래서 이 핸들러를 단 시험은 끝나기 전에 기다린다.
+ */
+function servePlugins(): () => Promise<void> {
+  let asked = 0;
+  network.use(
+    http.get(api("/plugins"), () => {
+      asked += 1;
+      return HttpResponse.json([]);
+    }),
+  );
+  return () =>
+    waitFor(() => {
+      expect(asked).toBe(1);
+    });
+}
+
 /** 끝난 실행 하나. 요청 글은 `<식별자>의 요청`, 출력 글은 `<식별자>의 출력`이다. */
 function done(runId: string, previous: string | null = null, ts?: string): Trace {
   return trace(runId, [
@@ -580,7 +599,7 @@ describe("대화 화면", () => {
 
   test("결정을 기다리는 실행은 그 도구 호출 자리에 승인 묻기가 서고 거부가 승인보다 먼저다", async () => {
     serveTraces({ r1: trace("r1", [started("r1"), paused("r1", "mail.send")]) });
-    network.use(http.get(api("/plugins"), () => HttpResponse.json([])));
+    const pluginsAsked = servePlugins();
 
     await showChat("r1");
 
@@ -591,6 +610,7 @@ describe("대화 화면", () => {
         .getAllByRole("button")
         .map((button) => button.textContent),
     ).toEqual(["거부", "승인"]);
+    await pluginsAsked();
   });
 
   test("시각은 브라우저의 시간대로 보인다", async () => {
@@ -723,13 +743,14 @@ describe("도는 실행 이어 보기", () => {
     const served = serveTraces({
       r1: trace("r1", [started("r1", null, now), paused("r1", "mail.send", now)]),
     });
-    network.use(http.get(api("/plugins"), () => HttpResponse.json([])));
+    const pluginsAsked = servePlugins();
     await showChat("r1");
     await screen.findByRole("region", { name: "승인 묻기" });
 
     await vi.advanceTimersByTimeAsync(30_000);
 
     expect(served.count("r1")).toBe(1);
+    await pluginsAsked();
   });
 
   test("마지막 이벤트 뒤 실행 제한 시간이 지나면 끝맺지 못한 것으로 보인다고 알리고 멈춘다", async () => {

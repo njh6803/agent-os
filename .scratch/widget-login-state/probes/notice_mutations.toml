@@ -315,9 +315,7 @@ expect_output = ["Unable to find an element with the text: 배송은 언제 와�
 [[mutation.edit]]
 file = "web/apps/widget/components/pages/useConversation.ts"
 old = '''
-    resumeRestore();
-  };
+      resumeRestore();
 '''
 new = '''
-  };
 '''

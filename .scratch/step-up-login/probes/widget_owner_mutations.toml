@@ -142,7 +142,7 @@ expect_output = ['''expected '{"version":2,"bundle":{"iss":"https:/…' to be nu
 
 [[mutation.edit]]
 file = "web/apps/widget/components/pages/ConnectedWidget.tsx"
-old = '''        forgetLoggedOut(sessionStore(), storageKey(agent), identity);'''
+old = '''        judgeOthers(sessionStore(), storageKey(agent), identity);'''
 new = '''        void identity;'''
 
 [[mutation]]
