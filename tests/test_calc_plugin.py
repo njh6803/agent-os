@@ -20,10 +20,8 @@ from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 
-from langchain_core.callbacks import CallbackManagerForLLMRun
-from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
-from langchain_core.messages import AIMessage, BaseMessage
-from langchain_core.outputs import ChatResult
+from langchain_core.messages import AIMessage
+from tests.fake_chat_model import FakeChatModel
 from tests.fake_checks import UnusedToolChecks
 from tests.fake_models import FakeModels
 
@@ -79,22 +77,6 @@ BARE_PROMPT = f"{HEAD}요청: 2 더하기 3은?"
 FRESH_PROMPT = f"{HEAD}지침 answer-format: {ANSWER_FORMAT_BODY}\n\n요청: 2 더하기 3은?"
 
 
-class RecordingModel(GenericFakeChatModel):
-    """정해진 답을 내고 호출마다 받은 것을 남긴다. 프롬프트가 무엇이었는지는 이것이 원천이다."""
-
-    received: list[list[BaseMessage]] = []
-
-    def _generate(
-        self,
-        messages: list[BaseMessage],
-        stop: list[str] | None = None,
-        run_manager: CallbackManagerForLLMRun | None = None,
-        **kwargs: object,
-    ) -> ChatResult:
-        self.received.append(list(messages))
-        return super()._generate(messages, stop, run_manager, **kwargs)
-
-
 class NoToolConnection:
     def tools(self) -> Sequence[ToolSpec]:
         return []
@@ -125,8 +107,8 @@ class CountingClock:
         return RunId(f"run-{self.issued}")
 
 
-def _model(answer: str) -> RecordingModel:
-    return RecordingModel(messages=iter([AIMessage(content=answer)]))
+def _model(answer: str) -> FakeChatModel:
+    return FakeChatModel(messages=iter([AIMessage(content=answer)]))
 
 
 async def _run_calc(
@@ -159,7 +141,7 @@ async def _run_calc(
     ]
 
 
-def _prompt_of(model: RecordingModel, events: Sequence[Event]) -> str:
+def _prompt_of(model: FakeChatModel, events: Sequence[Event]) -> str:
     """모델이 한 번 받은 프롬프트. 트레이스의 `llm_called.prompt` 와 같아야 한다."""
     (messages,) = model.received
     (message,) = messages

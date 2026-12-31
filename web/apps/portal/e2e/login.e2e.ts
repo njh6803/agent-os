@@ -2,9 +2,10 @@
 // 들르는 페이지를 거쳐 가짜 로그인 서버(`testing/fake-idp.ts`)의 로그인 화면에 닿고, 로그인을 마치면 창이 닫히고 위젯에 이름이
 // 서는 것과, 갈 수 없거나 거절될 때의 창과 위젯, 로그인 모드 사이트와 항목을 함께 쓰는 사이트들의 로그인을 실제 브라우저로
 // 본다(티켓 06). 로그인 시간이 끝난 뒤의 만료 알림과 "다시 로그인"과 "로그인 없이 계속"도 본다(티켓 07). 로그인 서버에서도
-// 함께 로그아웃하는 길도 본다(티켓 08). 익명으로 나눈 대화가 로그인한 뒤에도 남아 이어지는 것은 step-up-login 티켓 09 다.
+// 함께 로그아웃하는 길도 본다(티켓 08). 익명으로 나눈 대화가 로그인한 뒤에도 남아 이어지는 것은 step-up-login 티켓 09 이고,
+// 로그인이 필요한 도구에 닿은 질문이 안내를 거쳐 다시 가는 것은 step-up-login 티켓 10 이다.
 
-import { startedRuns, type StartedRun } from "@agent-os/e2e-stack";
+import { RECALL_TOOL_PREFIX, startedRuns, traceEvents, type StartedRun } from "@agent-os/e2e-stack";
 import type { APIRequestContext, BrowserContext, Locator, Page } from "@playwright/test";
 import {
   COOP_COOKIE,
@@ -15,11 +16,13 @@ import {
 import { expect, test } from "./fixtures.ts";
 import { portalOutput, stack, traces } from "./env.ts";
 import {
+  answerAfterLoginButton,
   IDP_BUTTON,
   LOGIN_BUTTON,
   logIn,
   loginButton,
   loginLine,
+  loginRequiredNotice,
   pressLogin,
   useAccount,
 } from "./login-steps.ts";
@@ -361,6 +364,54 @@ test("둘 다 사이트에서 익명으로 질문한 뒤 로그인하면 앞의 
   expect(after.principal).toBe(`${RECALL.issuer}|E-2001`);
   expect(after.previousRun).toBe(before.runId);
   expect(after.takenOverPrincipal).toBe(before.principal);
+});
+
+test("둘 다 사이트에서 로그인이 필요한 도구에 닿은 질문은 안내를 보이고, 안내의 단추로 로그인해 돌아오면 같은 대화에 답이 선다", async ({
+  page,
+  context,
+}) => {
+  const question = `${RECALL_TOOL_PREFIX}two-and-three`;
+  await useAccount(context, { sub: "gate", employee_id: "E-2002", name: "지안" });
+  await acknowledge(page, RECALL);
+  await askRecall(page, "before-the-gate", 0);
+
+  await send(page, question);
+  const notice = loginRequiredNotice(page);
+  await expect(notice.getByText("이 질문에 답하려면 로그인이 필요합니다")).toBeVisible();
+
+  await logIn(page, answerAfterLoginButton(page));
+
+  await expect(loginLine(page)).toContainText("지안");
+  const conversation = page.getByRole("region", { name: "대화" });
+  const answer = `출력: exchanges:1 chars:${String(question.length)} total:5`;
+  await expect(conversation.getByText(answer, { exact: true })).toBeVisible();
+  await expect(notice).toHaveCount(0);
+  // 앞의 질문과 답이 남는다. 질문 글에는 화면 읽기 프로그램에만 읽히는 "요청: " 이 앞에 붙는다.
+  await expect(conversation.getByText("요청: before-the-gate", { exact: true })).toBeVisible();
+  await expect(recalled(page, 0, "before-the-gate")).toBeVisible();
+  // 걸린 질문은 한 번만 보이고, 그 아래에 다시 보냈다는 한 줄과 답이 선다.
+  await expect(conversation.getByText(question)).toHaveCount(1);
+  const shown = (await conversation.textContent()) ?? "";
+  const resentLine = shown.indexOf("로그인한 뒤 질문을 다시 보냈습니다");
+  expect(resentLine).toBeGreaterThan(shown.indexOf(question));
+  expect(shown.indexOf(answer)).toBeGreaterThan(resentLine);
+
+  // 걸린 질문은 두 실행이다. 익명 주체의 실패한 실행과, 로그인 주체가 첫 실행을 이어 넘겨받은 실행이다.
+  const first = runOf("before-the-gate");
+  const runs = startedRuns(traces()).filter((run) => run.request === question);
+  expect(runs).toHaveLength(2);
+  const blocked = runs.find((run) => run.principal === first.principal);
+  const resent = runs.find((run) => run.principal === `${RECALL.issuer}|E-2002`);
+  if (blocked === undefined || resent === undefined) {
+    throw new Error(`걸린 질문의 두 실행을 찾지 못했다: ${JSON.stringify(runs)}`);
+  }
+  const events = traceEvents(traces(), blocked.runId);
+  expect(events.filter((event) => event["type"] === "tool_called")).toMatchObject([
+    { tool: "add", ok: false, rule: "require_login" },
+  ]);
+  expect(events.at(-1)).toMatchObject({ type: "run_failed", cause: "login_required" });
+  expect(resent.previousRun).toBe(first.runId);
+  expect(resent.takenOverPrincipal).toBe(first.principal);
 });
 
 test("둘 다 사이트에서 로그아웃하면 이름과 대화가 사라지고 다시 로그인하지 않고 익명으로 질문한다", async ({

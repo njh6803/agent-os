@@ -326,6 +326,19 @@ def _bash() -> str:
     raise AssertionError("bash 를 찾지 못했다")
 
 
+def _shell_path(path: Path) -> str:
+    """bash 가 그 폴더를 부르는 이름. 윈도의 Git Bash 는 임시 폴더를 `/tmp/…` 로 부른다."""
+    done = subprocess.run(
+        [_bash(), "-c", 'cd -- "$1" && pwd', "_", path.as_posix()],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        timeout=120,
+        check=True,
+    )
+    return done.stdout.rstrip("\n")
+
+
 def _write(path: Path, text: str) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(text, encoding="utf-8", newline="\n")
@@ -689,7 +702,7 @@ def test_한쪽의_env_를_고치지_못하면_그쪽은_띄우지_않고_다른
     assert bundle.search_env.read_text(encoding="utf-8") == SEARCH_ENV
     assert "rag-engine/.env 의 COMPOSE_FILE 줄을 고치지 못했습니다" in done.err
     # 볼 것은 점으로 시작하는 .env 와 폴더의 주인이라 -a 가 없으면 보이지 않는다.
-    assert f"'ls -la \"{bundle.root.as_posix()}/rag-engine\"'" in done.err.replace("\\", "/")
+    assert f"'ls -la \"{_shell_path(bundle.root)}/rag-engine\"'" in done.err.replace("\\", "/")
     # 띄우지 않은 쪽에는 볼 로그가 없다.
     assert "docker compose logs" not in done.err
 

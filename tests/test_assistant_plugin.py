@@ -19,19 +19,15 @@ import itertools
 import re
 import shutil
 import tomllib
-from collections.abc import Generator, Mapping, Sequence
+from collections.abc import Generator, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import NamedTuple, TypeGuard
+from typing import NamedTuple
 
 import pytest
-from langchain_core.callbacks import CallbackManagerForLLMRun
-from langchain_core.language_models import LanguageModelInput
-from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
-from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, ToolMessage
+from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from langchain_core.messages.tool import ToolCall as LangchainToolCall
-from langchain_core.outputs import ChatResult
-from langchain_core.runnables import Runnable
+from tests.fake_chat_model import FakeChatModel
 from tests.fake_doc_search import DocSearchFixture, serving
 from tests.fake_doc_search_server import FORMAT_VERSION, PARENTAL_TEXTS
 from tests.fake_models import FakeModels
@@ -78,38 +74,6 @@ ORIGINAL = "assistant"
 COPY = "acme-assistant"
 
 
-class ScriptedModel(GenericFakeChatModel):
-    """정해진 응답을 내고 호출마다 받은 메시지와 붙은 도구의 이름을 남기는 대본 모델."""
-
-    received: list[list[BaseMessage]] = []
-    bound: list[list[str]] = []
-
-    def bind_tools(
-        self,
-        tools: Sequence[object],
-        *,
-        tool_choice: str | None = None,
-        **kwargs: object,
-    ) -> Runnable[LanguageModelInput, AIMessage]:
-        self.bound.append([str(tool["name"]) for tool in tools if _is_named(tool)])
-        return self
-
-    def _generate(
-        self,
-        messages: list[BaseMessage],
-        stop: list[str] | None = None,
-        run_manager: CallbackManagerForLLMRun | None = None,
-        **kwargs: object,
-    ) -> ChatResult:
-        self.received.append(list(messages))
-        return super()._generate(messages, stop, run_manager, **kwargs)
-
-
-def _is_named(tool: object) -> TypeGuard[Mapping[str, object]]:
-    """langchain 에 넘기는 도구 dict. `isinstance` 로 좁히면 타입 인자가 Unknown 이 된다."""
-    return isinstance(tool, Mapping) and "name" in tool
-
-
 _CALL_IDS = itertools.count(1)
 
 
@@ -129,8 +93,8 @@ def _read_document() -> AIMessage:
     return _call("get_document", document_id=CHILD_CARE_ID, include_text=True)
 
 
-def _model(*replies: AIMessage | str) -> ScriptedModel:
-    return ScriptedModel(
+def _model(*replies: AIMessage | str) -> FakeChatModel:
+    return FakeChatModel(
         messages=iter([AIMessage(content=r) if isinstance(r, str) else r for r in replies])
     )
 
@@ -235,7 +199,7 @@ def _edit(path: Path, old: str, new: str) -> None:
 async def _run(
     request: str,
     *,
-    model: ScriptedModel,
+    model: FakeChatModel,
     bundle: Bundle,
     trace: TraceStore,
     clock: CountingClock,
@@ -263,7 +227,7 @@ async def _resume(
     run_id: RunId,
     decision: Approve | Deny,
     *,
-    model: ScriptedModel,
+    model: FakeChatModel,
     bundle: Bundle,
     trace: TraceStore,
     clock: CountingClock,
@@ -288,7 +252,7 @@ async def _resume(
     ]
 
 
-def _first_prompt(model: ScriptedModel, events: Sequence[Event]) -> str:
+def _first_prompt(model: FakeChatModel, events: Sequence[Event]) -> str:
     """모델이 처음 받은 프롬프트. 트레이스의 `llm_called.prompt` 와 같아야 한다."""
     (message, *_) = model.received[0]
     assert isinstance(message, HumanMessage)

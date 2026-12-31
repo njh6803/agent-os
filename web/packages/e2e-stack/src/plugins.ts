@@ -9,7 +9,9 @@
 //   보내지 않는지를 시험이 본다.
 // - `echo` 는 받은 요청의 글자 수를 낸다. 서버에 직접 보내는 글자 수 상한의 사례가 쓴다.
 // - `recall` 은 이 실행이 이어 간 대화의 앞선 교환 수와 받은 요청의 글자 수를 낸다. 대화가 이어졌는지를 답의 글로 본다
-//   (step-up-login 명세 "이음매와 사례" (가)). 위젯 테스트 페이지 e2e 가 쓴다.
+//   (step-up-login 명세 "이음매와 사례" (가)). `RECALL_TOOL_PREFIX` 로 시작하는 요청이면 답하기 전에 add 를 부르고 합을
+//   덧붙인다. 규칙 파일이 그 add 를 로그인한 사람만 부르게 해 두어, 로그인 안내부터 다시 보낸 답까지를 본다. 위젯 테스트
+//   페이지 e2e 가 쓴다.
 // - `approval` 은 add 를 승인 대상으로 두고 부른다. 결정을 기다리며 멈추므로, 새로 고친 뒤 멈춘 실행에 다시 붙는 사례가
 //   쓴다. 관리 화면 e2e 의 `gated` 와 같은 매니페스트다.
 //
@@ -25,6 +27,13 @@ import { basename, dirname, join } from "node:path";
 export const AGENTS = ["tools", "html", "markdown", "echo", "approval", "recall"] as const;
 /** 저장소의 계산 에이전트(`plugins/agents/calc`). 실제 모델을 부른다. */
 export const LLM_AGENT = "calc";
+/**
+ * `LLM_AGENT` 의 사본 이름. 코드와 스킬과 도구 서버는 같고 규칙 파일이 `everything:get-sum` 을 로그인한 사람만 부르게 한다
+ * (step-up-login 명세 "이음매와 사례" (나)). 저장소의 예시와 `calc` 의 표는 바꾸지 않는다.
+ */
+export const LOGIN_CALC_AGENT = "calc-login";
+/** `recall` 이 add 를 부르는 요청의 머리. */
+export const RECALL_TOOL_PREFIX = "add-";
 /** 저장소의 기본 에이전트(`plugins/agents/assistant`). 문서 검색 연결로 근거를 찾아 출처를 달아 답한다. */
 export const ASSISTANT_AGENT = "assistant";
 /** 기본 모델 플러그인의 이름. 저장소의 `plugins/models/claude-opus-5` 와 같고 `serve` 에 `--model` 로 명시해 넘긴다. */
@@ -54,6 +63,23 @@ export function pointDocSearchAt(root: string, url: string): void {
   const ending = lines[index]?.endsWith("\r") === true ? "\r" : "";
   lines[index] = `url = ${JSON.stringify(url)}${ending}`;
   writeFileSync(file, lines.join("\n"));
+}
+
+/**
+ * `copyRepoPlugins` 로 옮긴 루트에 `LLM_AGENT` 를 `LOGIN_CALC_AGENT` 이름으로 한 벌 더 쓴다. 바뀌는 것은 매니페스트의
+ * 이름 줄 하나다. 이름 줄을 찾지 못하면 던진다. 규칙 파일의 표는 `writeFixturePlugins` 가 적는다.
+ */
+export function addLoginCalc(root: string): void {
+  const source = join(root, "agents", LLM_AGENT);
+  const copy = join(root, "agents", LOGIN_CALC_AGENT);
+  cpSync(source, copy, { recursive: true });
+  const file = join(copy, "plugin.toml");
+  const manifest = readFileSync(file, "utf-8");
+  const name = `name = "${LLM_AGENT}"`;
+  if (!manifest.includes(name)) {
+    throw new Error(`${LLM_AGENT} 매니페스트에서 이름 줄을 찾지 못했다(${file})`);
+  }
+  writeFileSync(file, manifest.replace(name, `name = "${LOGIN_CALC_AGENT}"`));
 }
 
 /** `html` 에이전트의 출력. 실행되면 iframe 창의 `__widgetE2ePwned` 가 선다. */
@@ -192,10 +218,13 @@ export function writeFixturePlugins(
   writeEchoAgent(root);
   agent(
     "recall",
-    "",
+    'mcp = ["fixture"]\n',
     [],
     [
       'answer = f"exchanges:{len(ctx.conversation.exchanges)} chars:{len(request)}"',
+      `if request.startswith(${JSON.stringify(RECALL_TOOL_PREFIX)}):`,
+      '    total = await ctx.tool("add", a=2, b=3)',
+      '    answer += f" total:{total}"',
       "yield RunFinished(run_id=ctx.run_id, ts=ctx.now(), output=answer)",
     ],
   );
@@ -225,8 +254,16 @@ export function writeFixturePlugins(
       "[agents.tools]",
       'allow = ["fixture:*"]',
       "",
+      "[agents.recall]",
+      'allow = ["fixture:*"]',
+      'require_login = ["fixture:add"]',
+      "",
       "[agents.calc]",
       'allow = ["everything:*"]',
+      "",
+      `[agents.${LOGIN_CALC_AGENT}]`,
+      'allow = ["everything:*"]',
+      'require_login = ["everything:get-sum"]',
       "",
       "# 저장소 plugins/rules.toml 의 [agents.assistant] 사본(위의 주석).",
       "[agents.assistant]",

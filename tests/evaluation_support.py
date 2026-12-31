@@ -10,7 +10,7 @@ from __future__ import annotations
 import io
 import json
 import shutil
-from collections.abc import AsyncGenerator, Awaitable, Callable, Generator, Mapping, Sequence
+from collections.abc import AsyncGenerator, Awaitable, Callable, Generator, Mapping
 from contextlib import asynccontextmanager, contextmanager
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -21,13 +21,12 @@ import pytest
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from langchain_core.callbacks import AsyncCallbackManagerForLLMRun, CallbackManagerForLLMRun
-from langchain_core.language_models import BaseChatModel, LanguageModelInput
-from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
+from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage, BaseMessage
 from langchain_core.messages.tool import tool_call
 from langchain_core.outputs import ChatGeneration, ChatResult
-from langchain_core.runnables import Runnable
 from tests.fake_backups import BACKUP_INPUTS, UnusedBackups
+from tests.fake_chat_model import FakeChatModel
 from tests.fake_database import FakeDatabase
 from tests.fake_doc_search import serving
 from tests.fake_models import FakeModels
@@ -70,19 +69,6 @@ READING = {
     "updated_at": "updated_at",
     "source_line": "{번호}. {제목}, {위치} (갱신일 {갱신일})",
 }
-
-
-class ToolAwareModel(GenericFakeChatModel):
-    """도구를 묶어도 자기 자신인 가짜 모델. core는 연결이 도구를 주면 `bind_tools`를 부른다."""
-
-    def bind_tools(
-        self,
-        tools: Sequence[object],
-        *,
-        tool_choice: str | None = None,
-        **kwargs: object,
-    ) -> Runnable[LanguageModelInput, AIMessage]:
-        return self
 
 
 class Hang:
@@ -156,8 +142,8 @@ def _judged(body: dict[str, object]) -> AIMessage:
     return AIMessage(content=json.dumps(body, ensure_ascii=False), usage_metadata=usage)
 
 
-def model(*turns: AIMessage) -> ToolAwareModel:
-    return ToolAwareModel(messages=iter(turns))
+def model(*turns: AIMessage) -> FakeChatModel:
+    return FakeChatModel(messages=iter(turns))
 
 
 def search(query: str, call_id: str = "s1", *, top_k: int | None = None) -> AIMessage:
@@ -249,7 +235,7 @@ class Rig:
 
     def worker(
         self,
-        chosen: ToolAwareModel,
+        chosen: FakeChatModel,
         *,
         models: FakeModels | None = None,
         clock: Clock | None = None,
