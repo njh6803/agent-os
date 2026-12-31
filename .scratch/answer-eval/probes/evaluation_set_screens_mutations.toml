@@ -1,0 +1,174 @@
+# 평가 세트 올리기와 읽기 화면(answer-eval 티켓 17)의 페이지 시험이 재는 것을 변이로 본다. 시험을 구현 뒤에 처음 돌려
+# 빨강을 본 적이 없어 더했다. 사용: `uv run python tools/mutate.py .scratch/answer-eval/probes/evaluation_set_screens_mutations.toml`
+
+[runner.vitest]
+command = ["pnpm", "exec", "vitest", "run"]
+cwd = "web"
+judge = "vitest"
+
+[[mutation]]
+name = "UTF-8 이 아닌 글을 그냥 읽는다"
+runner = "vitest"
+tests = ["apps/admin/components/pages/EvalsPage.upload.test.tsx"]
+expect = "red"
+expect_output = ['Unable to find role="alert"']
+
+[[mutation.edit]]
+file = "web/apps/admin/components/organisms/setFile.ts"
+old = 'new TextDecoder("utf-8", { fatal: true })'
+new = 'new TextDecoder("utf-8", { fatal: false })'
+
+[[mutation]]
+name = "꼭 상한인 파일을 막는다"
+runner = "vitest"
+tests = ["apps/admin/components/pages/EvalsPage.upload.test.tsx"]
+expect = "red"
+expect_output = ["expected +0 to be 1"]
+
+[[mutation.edit]]
+file = "web/apps/admin/components/organisms/setFile.ts"
+old = 'if (file.size > MAX_FILE_BYTES) {'
+new = 'if (file.size >= MAX_FILE_BYTES) {'
+
+[[mutation]]
+name = "늦게 온 앞 검사의 답을 버리지 않는다"
+runner = "vitest"
+tests = ["apps/admin/components/pages/EvalsPage.upload.test.tsx"]
+expect = "red"
+expect_output = ['expected <p class="text-body text-text-muted"></p> to be null']
+
+[[mutation.edit]]
+file = "web/apps/admin/components/organisms/EvaluationUploadDialog.tsx"
+old = '''
+      if (mine === sequence.current) {
+        setState({ kind: "checked", checked });
+'''
+new = '''
+      if (mine > 0) {
+        setState({ kind: "checked", checked });
+'''
+
+[[mutation]]
+name = "409 뒤에 바탕 판을 다시 잡지 않는다"
+runner = "vitest"
+tests = ["apps/admin/components/pages/EvalsPage.upload.test.tsx"]
+expect = "red"
+expect_output = ["Unable to find an element with the text: 읽는 법과 판정 지시문은 판 5의"]
+
+[[mutation.edit]]
+file = "web/apps/admin/components/organisms/EvaluationUploadDialog.tsx"
+old = '''
+        setBase(null);
+        if (picked !== null && picked.text !== null) {
+'''
+new = '''
+        if (picked !== null && picked.text !== null) {
+'''
+
+[[mutation]]
+name = "틀린 줄이 있어도 저장할 수 있다"
+runner = "vitest"
+tests = ["apps/admin/components/pages/EvalsPage.upload.test.tsx"]
+expect = "red"
+expect_output = ['to have property "disabled" with value true']
+
+[[mutation.edit]]
+file = "web/apps/admin/components/organisms/EvaluationUploadDialog.tsx"
+old = 'disabled={!clean || destination === null}'
+new = 'disabled={checked === null || destination === null}'
+
+[[mutation]]
+name = "413 을 서버에 닿지 못한 것으로 읽는다"
+runner = "vitest"
+tests = ["apps/admin/components/pages/EvalsPage.upload.test.tsx"]
+expect = "red"
+expect_output = ['Received: "파일을 검사하지 못했다서버에 닿지 못했다"']
+
+[[mutation.edit]]
+file = "web/apps/admin/components/organisms/EvaluationUploadResult.tsx"
+old = 'cause.status === 413'
+new = 'cause.status === 499'
+
+[[mutation]]
+name = "저장 뒤에 목록을 다시 읽지 않는다"
+runner = "vitest"
+tests = ["apps/admin/components/pages/EvalsPage.upload.test.tsx"]
+expect = "red"
+expect_output = ['Unable to find role="tab" and name "평가 세트 1"']
+
+[[mutation.edit]]
+file = "web/apps/admin/hooks/queries/evaluations/sets.ts"
+old = 'await reload();'
+new = ''
+
+[[mutation]]
+name = "권한이 없어도 평가 세트 탭에 올리기 단추를 둔다"
+runner = "vitest"
+tests = ["apps/admin/components/pages/EvalsPage.upload.test.tsx"]
+expect = "red"
+expect_output = ["올리기 단추 > 평가 관리 권한이 없으면"]
+
+[[mutation.edit]]
+file = "web/apps/admin/components/organisms/EvaluationHome.tsx"
+old = '{permissions.manage ? uploadButton("secondary") : null}'
+new = '{uploadButton("secondary")}'
+
+[[mutation]]
+name = "권한이 없어도 빈 화면에 올리기 단추를 둔다"
+runner = "vitest"
+tests = ["apps/admin/components/pages/EvalsPage.upload.test.tsx"]
+expect = "red"
+expect_output = ["올리기 단추 > 권한이 없으면 빈 화면에도"]
+
+[[mutation.edit]]
+file = "web/apps/admin/components/organisms/EvaluationHome.tsx"
+old = 'permissions.manage ? uploadButton("primary") : null'
+new = 'uploadButton("primary")'
+
+[[mutation]]
+name = "수가 아닌 판의 질의를 그대로 보낸다"
+runner = "vitest"
+tests = ["apps/admin/components/pages/EvaluationSetPage.test.tsx"]
+expect = "red"
+expect_output = ["옛 판 > 수가 아닌 판은"]
+
+[[mutation.edit]]
+file = "web/apps/admin/components/pages/EvaluationSetPage.tsx"
+old = 'query !== null && /^[1-9]\d*$/u.test(query) ? Number(query) : null'
+new = 'query !== null ? Number(query) : null'
+
+[[mutation]]
+name = "옛 판을 알리지 않는다"
+runner = "vitest"
+tests = ["apps/admin/components/pages/EvaluationSetPage.test.tsx"]
+expect = "red"
+expect_output = ["Unable to find an element with the text: 옛 판이라 고칠 수 없다"]
+
+[[mutation.edit]]
+file = "web/apps/admin/components/organisms/EvaluationSetDetail.tsx"
+old = '{shown.version < shown.latest_version ? ('
+new = '{shown.version > shown.latest_version ? ('
+
+[[mutation]]
+name = "항목을 한 번에 모두 그린다"
+runner = "vitest"
+tests = ["apps/admin/components/pages/EvaluationSetPage.test.tsx"]
+expect = "red"
+expect_output = ["to have a length of 50 but got 60"]
+
+[[mutation.edit]]
+file = "web/apps/admin/components/organisms/EvaluationSetDetail.tsx"
+old = 'const shown = items.slice(0, count);'
+new = 'const shown = items;'
+
+[[mutation]]
+name = "세트 이름의 링크가 첫 화면을 가리킨다"
+runner = "vitest"
+tests = ["apps/admin/components/pages/EvalsPage.upload.test.tsx"]
+expect = "red"
+expect_output = ['Received: "/evals"']
+
+[[mutation.edit]]
+file = "web/apps/admin/components/organisms/EvaluationSetList.tsx"
+old = 'href={`/evals/sets/${set.id}`}'
+new = 'href="/evals"'
