@@ -70,8 +70,11 @@ target "widget-admin" {
   cache-to   = ["type=gha,scope=widget-admin,mode=max"]
 }
 
+# 화면 이미지 넷은 web/ 만 받아 지으므로, 라이선스 글을 저장소 맨 위에서 가져올 둘째 빌드 맥락(repo)을 준다. 단독
+# 배포 시험(stack.ts)도 같은 맥락을 준다. Dockerfile 은 그 맥락에서 LICENSE 와 패키지마다의 폴더를 경로로 적어 복사한다.
 target "_web" {
-  context = "web"
+  context  = "web"
+  contexts = { repo = "." }
   args = {
     IMAGE_VERSION  = VERSION
     IMAGE_REVISION = REVISION

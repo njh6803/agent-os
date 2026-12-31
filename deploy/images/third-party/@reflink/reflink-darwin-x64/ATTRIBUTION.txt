@@ -1,0 +1,1 @@
+@reflink/reflink-darwin-x64 0.1.19, 등록 정보에 만든 사람 칸이 없고 배포 계정은 ialdama, 원본은 github.com/pnpm/reflink 다. 원본과 배포 압축에 라이선스 파일이 없어 package.json 이 적은 MIT 의 표준 글(LICENSE)을 둔다.

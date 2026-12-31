@@ -111,6 +111,16 @@ ARG SOURCE
 LABEL org.opencontainers.image.version="${APP_VERSION}" \
       org.opencontainers.image.revision="${REVISION}" \
       org.opencontainers.image.source="${SOURCE}"
+# 라이선스 글(pilot-release 명세 "이미지에 든 오픈소스의 라이선스 글"). 제품의 LICENSE 와, 이 이미지에 든 패키지 가운데
+# 패키지 폴더에 글이 없는 남의 것의 글이다. 빌드 맥락(저장소 맨 위)에서 경로를 하나씩 적어 복사한다. 표는
+# deploy/images/third-party/README.md 이다.
+COPY LICENSE /usr/share/licenses/agent-os/LICENSE
+COPY deploy/images/third-party/langsmith /usr/share/licenses/agent-os/third-party/langsmith
+COPY deploy/images/third-party/@modelcontextprotocol/server-everything /usr/share/licenses/agent-os/third-party/@modelcontextprotocol/server-everything
+COPY deploy/images/third-party/@npmcli/agent /usr/share/licenses/agent-os/third-party/@npmcli/agent
+COPY deploy/images/third-party/@sigstore/verify /usr/share/licenses/agent-os/third-party/@sigstore/verify
+COPY deploy/images/third-party/spdx-exceptions /usr/share/licenses/agent-os/third-party/spdx-exceptions
+COPY deploy/images/third-party/spdx-license-ids /usr/share/licenses/agent-os/third-party/spdx-license-ids
 USER 10001:10001
 EXPOSE 8000
 ENTRYPOINT ["/usr/bin/tini", "--"]
