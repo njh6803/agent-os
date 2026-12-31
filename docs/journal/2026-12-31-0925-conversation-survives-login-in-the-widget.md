@@ -61,3 +61,28 @@ PR [#865](https://github.com/njh6803/agent-os/pull/865)(base `dev`)를 연 뒤�
   - 두었다(Minor): 결정을 보냈는데 응답이 네트워크 오류로 끊긴 뒤 로그인하면 "처리됐을 수 있다"가 아니라 "실행을 끝내지 못했습니다"가 선다. 명세의 "승인을 기다린다" 줄(부른 도구로 가른다)대로다.
 - 봇 회차 1: CodeRabbit Minor 1건은 위 Major 1과 같아 고쳤다. claude-review는 Minor 2건과 Nit 2건이다. 이름 `takeOverSaved`는 `takeOverStored`로 바꿨고, `pending`의 갈래는 이미 `restoredOver`에서 갈랐다. 훅을 나누는 것은 티켓 07의 "앞 티켓에서 넘어온 것"에 넘겼다. `kind`의 `"other"`는 두었다.
 - 고친 뒤 다시 돌렸다(모두 종료 코드 0): web lint, typecheck, 위젯 페이지·스토리 시험 662 passed, 위젯 e2e 58, `-m llm_widget` 2 passed(`LLM 토큰 합계 24,045(입력 23,710, 출력 335)`), 변이 21개 모두 기대대로.
+
+## 회고
+
+후보 9개. 승인 7, 기각 2, 넘김 0.
+
+| 후보 | 판정 | 근거와 간 자리 |
+|---|---|---|
+| 셀프 리뷰 Nit을 고친 조건이 다른 길을 깨 PR 직전 리뷰가 Major 둘을 냈다 | 승인(회차) | 사건은 위 PR 직전 리뷰 절이다. 더하는 문장이라 대기열 `review-fix-guard-not-walked-through-other-paths` 1회차 |
+| 새 변이 표의 README 줄을 빠뜨렸다 | 승인(회차) | 대기열 `probe-readme-row-missing-for-new-mutation-table` 2회차 |
+| 고친 파일을 가리키는 다른 기능의 변이 표를 늦게 봤다 | 승인(회차) | 대기열 `mutation-table-checked-late` 15회차. chore가 반영할 항목이다 |
+| 전체 검사를 도는 동안 `dev`가 앞서갔다 | 승인(회차) | 대기열 `merge-reverify-loops-while-dev-moves` 2회차 |
+| 넘길 깊이가 없는 세션에 인계 계기가 거듭 왔다 | 승인(회차) | 대기열 `handoff-trigger-repeats-at-depth-limit` 6회차. chore가 반영할 항목이다 |
+| 옛 변이 표가 없는 모듈을 import해 돌지 않는다 | 승인(고침, 이 세션에서 반영하지 않음) | 대기열 `mutation-imports-missing-module` 1회차. 이 PR에 실으면 전체 검사와 봇 회차가 한 번 더 돈다 |
+| PR 직전 리뷰를 PR을 연 뒤에 돌렸다 | 승인(회차) | 대기열 `pr-opened-before-pr-direct-review` 1회차 |
+| 첫 커밋이 부하 시간 초과로 막혔다 | 기각(일지에만) | 대기열 306이 받아들여 닫은 종류다(ADR 0036) |
+| 둘째 푸시 뒤 `@coderabbitai review`를 빠뜨렸다 | 기각 | `tools/wait_ci.py`가 요청이 없다고 알렸다 |
+
+만료할 대기열 항목은 없었다(`tools/queue_open_rows.py`).
+
+## 다음
+
+1. step-up-login의 다음 티켓은 07이다(로그인하면 질문이 다시 간다). 그 티켓의 "앞 티켓에서 넘어온 것"에 `useConversation`의 저장 비교를 나눌지가 적혀 있다.
+2. 09는 사용자의 PC 세션이 맡는다고 다른 클라우드 세션이 알렸다(브랜치 `feature/09-test-page-keeps-the-conversation-after-login`). 열지 않는다.
+3. 같은 방식으로, pilot-release 01(Gemma 4 새 파일, 브랜치 `feature/01-gemma4-new-file-on-24gb-gpu`, `tools/llm_local.py`)과 대기열 `run-checks-out-of-memory-with-parallel-sessions`(브랜치 `chore/run-checks-share-memory`, `tools/run_checks.py`)는 PC 세션이 하고 있다고 알려 왔다. 두 PR이 `dev`에 병합되면 이 안내는 끝난다. 두 브랜치는 원격에 없어 `git ls-remote`로는 보이지 않는다.
+4. 고칠 일: `.scratch/web-widget/probes/storage_mutations.toml`의 첫 변이(대기열 `mutation-imports-missing-module`).
