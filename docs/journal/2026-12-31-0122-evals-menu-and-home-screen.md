@@ -116,7 +116,7 @@
 - claude-review 첫 회차(PR을 연 때)의 지적 셋:
   - 고침(Minor): `hooks/useRunQuery.ts`가 주소 질의 일반 기능까지 담았다. `useQueryValue`와 `replaceAddress`를 `hooks/useAddressQuery.ts`로 옮기고, 그 경로를 든 `web-admin.md`의 줄과 변이 표 `chat_read_mutations.toml`을 함께 고쳤다.
   - 고침(Nit, 둘째 회차에도 Minor로 다시 냈다): `ConfirmDeleteDialog`의 `onClose()`를 `try` 밖으로 뺐다.
-  - 보류(Nit): "진행 중이면 무시, 진행 표시, 실패 저장, 해제" 구조가 두 곳이다. 리뷰어도 세 번째 쓰는 곳이 생길 때를 권했다.
+  - 보류(Nit): 진행 중이면 무시하고, 진행을 표시하고, 실패를 저장하고, 해제하는 구조가 두 곳이다. 리뷰어도 세 번째 쓰는 곳이 생길 때를 권했다.
 - 둘째 회차(`d90342c`)의 나머지 지적은 규칙대로 보류했다: `EvaluationActions`와 `EvaluationHomeActions`가 같다(Minor), `EvaluationHome`이 크다(Minor), `menuOf`의 옵션 객체(Nit, 앞의 셀프 리뷰도 두었다).
 - 셀프 리뷰(두 축, 고정점 `6dd6d6ed`): 명시 위반과 명세 지적은 없었다. 표준 축의 판단 넷은 두었다. `try` 안에서 `onClose()`를 부르는 창이 셋 더 있다(계정 비활성, 일정 삭제, 백업 삭제 창. 일정 폼 창도 같다. `organisms/*Dialog.tsx`를 grep해 코드를 읽었다). 새 시험은 없다. 지금 호출자의 `onClose`는 상태 설정 하나라 앱에서 차이를 관찰할 수 없다고 봤다(코드 읽기).
 - 검사: web 린트·서식·타입체크 통과, vitest 세 파일 109개 통과, 변이 표 셋의 `--check` 통과, 관리 화면 사진 비교(`pnpm -C web visual:admin`) 274개 통과. 모두 그 명령의 출력이다.
@@ -150,3 +150,13 @@ dev로 가는 PR #870을 열었고, 세션 컨텍스트가 인계 문턱을 넘�
 - 남은 단계: `merge.md` 2(봇 회차)부터다. 첫 `@coderabbitai review` 코멘트도 아직 남기지 않았다. 병합 전에 사용자에게 묻고, 끝나거나 막히면 이 일을 처음 연 세션 `session_01HXNnb4JxVWNTa2QYcPeaBz`에 짧은 메시지 하나를 보낸다.
 - 사용자가 답하지 않은 질문은 없다. 이 세션은 사용자의 PC에 붙어 있지 않았다. 새 세션이 이어 쓸 스크래치패드 파일은 없다.
 - 사용자에게 알린 것: worker를 끌 때의 오류 로그를 작업 제안 카드로 냈다. 병합을 물을 때 그린 화면의 "평가 세트 생성" 단추를 맡은 티켓이 없다는 것도 함께 알린다.
+
+## 인계 (`커밋 뒤`, 2026-12-31, 봇 회차)
+
+세션 컨텍스트가 인계 문턱을 넘어 새 세션에 넘긴다. 이 세션의 제목은 `feature/16-evals-menu-and-home-screen`이었다. **병합은 사용자에게 먼저 묻는다.**
+
+- 이 세션에서 사용자가 직접 친 말은 없다. 사용자가 답하지 않은 질문도 없다. 이 세션은 사용자의 PC에 붙어 있지 않았고, 새 세션이 이어 쓸 스크래치패드 파일은 없다.
+- 한 것: 봇 지적 반영(`1a542b9e`), PR 본문 갱신, 보류한 지적의 PR 코멘트.
+- 남은 단계: `merge.md` 2(봇 회차)를 이번 푸시의 헤드로 다시 돈다. `@coderabbitai review`를 다시 남기고 검사를 기다린다. claude-review의 다음 회차는 Critical·Major만 고친다. 그 뒤 병합을 묻는다.
+- 병합을 물을 때 함께 알릴 것: 그린 화면의 "평가 세트 생성" 단추를 맡은 티켓이 없다.
+- 일이 끝나거나 막히면 이 일을 처음 연 세션 `session_01HXNnb4JxVWNTa2QYcPeaBz`에 짧은 메시지 하나를 보낸다.
