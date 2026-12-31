@@ -32,6 +32,12 @@ import {
 import { READ } from "../admin";
 
 export {
+  comparisonReportOf,
+  evaluationReportOf,
+  useAllEvaluations,
+  useComparison,
+} from "./comparisons";
+export {
   type SetFileActions,
   useEvaluationSet,
   useSaveEvaluationSet,
