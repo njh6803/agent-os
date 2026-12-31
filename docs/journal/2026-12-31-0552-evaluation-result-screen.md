@@ -98,7 +98,7 @@
 |---|---|---|
 | web 검사의 브라우저 연결 끊김(앞 세션의 `CreateAccountDialog`, 이 세션의 `ThemePicker`) | 승인(회차) | `storybook-browser-connection-drops-precommit` 6회차(dev를 합치며 다시 셈) |
 | `test_rerun_runner` 시험이 전체 실행에서만 빨감 | 승인(회차) | `rerun-runner-handoff-stop-test-flaky` 5회차(dev를 합치며 다시 셈) |
-| 클라우드의 디자인 시스템 확인이 `read_file` 거절 뒤 큰 읽기를 함(앞 세션은 컨텍스트에 156KB, 이 세션은 서브에이전트에 맡기고 권한 요청 한 번) | 승인(회차) | `sync-skill-lacks-cloud-artifact-tools` 14회차(dev를 합치며 다시 셈). chore 조건은 이미 찼다 |
+| 클라우드의 디자인 시스템 확인이 `read_file` 거절 뒤 큰 읽기를 함(앞 세션은 컨텍스트에 156KB, 이 세션은 서브에이전트에 맡기고 권한 요청 한 번) | 승인(회차) | `sync-skill-lacks-cloud-artifact-tools` 15회차(dev를 합치며 다시 셈). chore 조건은 이미 찼다 |
 | 인계받은 세션에 커밋마다 같은 `커밋 뒤` 계기가 다시 옴 | 승인(회차) | `handoff-trigger-repeats-at-depth-limit` 14회차(dev를 합치며 다시 셈) |
 | PR 직전 리뷰와 전체 검사를 나란히 돌려, 지적을 고치느라 돌던 검사를 버림 | 승인 | 새 항목 `full-checks-started-before-pr-review` 1회차 |
 | 검사 러너와 커밋을 겹쳐 돌려 커널이 메모리 부족으로 프로세스를 끔 | 기각(일지에만) | 그 일은 PC 세션이 하는 `run-checks-out-of-memory-with-parallel-sessions`의 것이라 그 파일을 고치지 않는다 |
@@ -114,9 +114,9 @@
 |---|---|---|
 | 뒤의 푸시에 달린 claude-review 코멘트를 읽지 않고 첫 것만 보고 | 승인(회차) | 스킬 지침을 어겨 리뷰가 잡았다. 새 항목 `bot-comments-not-reread-after-later-pushes` 1회차 |
 | 넘겨받은 세션에 `커밋 뒤` 인계 계기가 다시 옴 | 승인(회차) | `handoff-trigger-repeats-at-depth-limit` 15회차(dev를 합치며 다시 셈) |
-| 클라우드의 디자인 시스템 확인이 승인 창을 기다리고 파일을 대화 기록에서 뽑음 | 승인(회차) | `sync-skill-lacks-cloud-artifact-tools` 15회차 |
+| 클라우드의 디자인 시스템 확인이 승인 창을 기다리고 파일을 대화 기록에서 뽑음 | 승인(회차) | `sync-skill-lacks-cloud-artifact-tools` 16회차(dev를 합치며 다시 셈) |
 | 전체 검사를 기다리는 동안 `dev`가 앞서 다시 합치고 검사 | 승인(회차) | `merge-reverify-loops-while-dev-moves` 7회차 |
-| 스킬의 `gh pr` 명령 대신 `gh api`를 지음 | 승인(회차) | `skills-call-gh-pr-blocked-in-cloud` 20회차 |
+| 스킬의 `gh pr` 명령 대신 `gh api`를 지음 | 승인(회차) | `skills-call-gh-pr-blocked-in-cloud` 21회차(dev를 합치며 다시 셈) |
 | 합치기 커밋의 첫 시도가 시간 초과로 막힘 | 기각(일지에만) | 부하의 시간 시험은 닫힌 0306이 값을 받아들인 종류다(ADR 0036). 메모리 부족이나 브라우저 꺼짐은 보지 않았다 |
 | 게이트 명령에 파이프를 붙임 | 기각 | 경고 훅이 그 자리에서 알렸다 |
 | 변이를 손으로 되돌리는 Edit가 들여쓰기 때문에 한 번 실패 | 기각 | 도구가 그 자리에서 알렸고 `git diff`로 되돌린 것을 확인했다 |
