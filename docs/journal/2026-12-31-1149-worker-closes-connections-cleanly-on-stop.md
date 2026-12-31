@@ -47,7 +47,9 @@
 - `-m llm` 전체: 25 passed, LLM 토큰 합계 301,328(입력 295,036, 출력 6,292). 첫 회차는 컨테이너에 `mcp-server-everything`이 없어 4 failed, 21 passed였고(토큰 합계 232,317), 2.3.0을 깐 뒤 통과했다. 이 회차 도중에 상한을 더했다.
 - 마지막 코드로 `-m llm tests/test_evaluation_llm.py`: 1 passed, 토큰 합계 30,312(입력 29,668, 출력 644).
 - 로컬 모델 시험(`llm_local`): 돌리지 않았다. `main.py`를 고쳐 병합 조건의 범위에 들지만 이 컨테이너에 `RUNPOD_API_KEY`가 없다.
-- 전체 검사는 커밋의 pre-commit이 판정한다.
+- 커밋 `b90b2cfd`의 pre-commit: 모두 통과.
+- `origin/dev`의 `460ab532`(#865), `1d87757c`(#869)를 충돌 없이 합친 `4de92960`에서 `tools/run_checks.py`를 돌렸다. pytest와 나머지는 통과했고 web-verify만 1 failed, 5675 passed였다. 실패는 `apps/widget-admin-ui/components/pages/NewLoginServerPage.test.tsx`의 "접힌 유지 시간 칸이 거절되면 펼쳐지고 칸 아래에 까닭이 서며 그 칸에 초점이 간다"이고, 초점이 입력 칸이 아니라 버튼에 있었다. 이 브랜치는 `web/`을 고치지 않았다. 그 파일만 돌리면 27개가 통과했고, 이어서 다시 돌린 `pnpm -C web verify`는 5676개가 모두 통과했다. 다른 검사와 함께 돌 때의 부하로 어림한다(원인은 가르지 않았다).
+- `ruff check`, `ruff format --check`, `tools/sibling_overlap.py`: 병합 뒤에도 종료 0.
 
 ## 회고
 
