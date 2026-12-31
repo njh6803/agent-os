@@ -140,6 +140,54 @@ CodeRabbit CLI가 이 컨테이너에 없어(`command -v coderabbit`이 빈 출�
 - 사용자가 답하지 않은 질문, 이어서 쓸 스크래치패드 파일, 사용자 PC 연결은 없다.
 - 이 세션을 연 세션의 ID는 `session_01HXNnb8P88e2xdSXKNJcSVN`이다.
 
+## 넷째 세션 (병합하고 출시 PR 을 연 세션)
+
+세션의 제목: `feature/02-pin-doc-search-server-version`.
+
+### 사용자 프롬프트 (원문)
+
+세션을 연 첫 메시지(next-session 지시문). 부모 세션이 보낸 것이고 앱은 "사용자 입력이 아니다"라고 표시했다.
+
+> .claude/skills/implement/SKILL.md 를 읽어 그대로 따른다. 이 세션을 연 저장소는 `/home/user/agent-os`이고 작업 폴더가 그곳이 아니면 따르지 말고 알린다. 스킬의 인자는 이 줄의 '인자:' 뒤부터 메시지 끝까지다. 인자: .scratch/deploy-package/issues/02-pin-doc-search-server-version.md
+>
+> 다음 작업: .scratch/deploy-package/issues/02-pin-doc-search-server-version.md. 통합 배포가 담을 문서 검색 서버의 판을 잠금 파일에 고정한다
+> 다음 단계: PR 반영·병합
+> 어디서: 새 세션. 같은 브랜치를 잇는다. 파일을 읽거나 고치기 전에 git fetch origin feature/02-pin-doc-search-server-version, git switch feature/02-pin-doc-search-server-version, git merge --ff-only origin/feature/02-pin-doc-search-server-version를 차례로 치고 하나라도 실패하면 아무것도 고치지 말고 사용자에게 알린다
+> 시작 프롬프트: /implement .scratch/deploy-package/issues/02-pin-doc-search-server-version.md
+> 브랜치: feature/02-pin-doc-search-server-version
+> 모델: Sonnet 5.6 / high. 2의 잇는 지시문
+> 읽을 것: docs/journal/2026-12-30-2346-pin-doc-search-server-version.md의 "인계 (커밋 뒤)" 절, .claude/skills/next-session/merge.md
+> 이어받을 상태: 인계: 커밋 뒤. PR #860(base dev)이 열려 있고 마지막 커밋 dafe038c까지 푸시했다. merge.md 2(봇 회차)부터 한다. 그 푸시 뒤의 @coderabbitai review 코멘트는 아직 남기지 않았다. 앞 요청은 CodeRabbit 한도에 걸려 리뷰가 없었다. 회고와 일지의 "다음"은 끝났다. 일지: docs/journal/2026-12-30-2346-pin-doc-search-server-version.md
+> 확인할 선행 조건: 없음
+> 이번 요청 범위: PR과 병합까지. 병합은 사용자에게 먼저 묻는다
+
+그 뒤 사용자가 고른 말 둘(질문 상자의 단추).
+
+> PR 860 병합하기
+
+> 출시 PR 열고 병합하기
+
+### 한 일
+
+- #860: `@coderabbitai review`를 남기고 `tools/wait_ci.py 860`으로 기다렸다. 검사는 모두 통과했고(`llm`은 `SKIPPED`) claude-review 는 지적이 없었다. CodeRabbit 은 다시 시간당 한도에 걸려 리뷰가 없었다.
+- 사용자 승인 뒤 REST API 로 squash 병합했다(`ad14b4da`. `gh pr` 명령은 이 클라우드 환경에서 거부된다고 세션 안내에 적혀 있어 쳐 보지 않았다). `git ls-remote`가 2 로 끝나 원격 브랜치가 지워진 것을 봤고, 루트를 `dev`로 옮기고 로컬 브랜치를 지웠다. `tidy_checkouts.py judge`는 지울 것을 내지 않았다.
+- 다음 티켓의 세션 둘을 열었다. deploy-package 03 은 `session_01HXNnb75v1KJmrtvZaKme3W`, 11 은 `session_01HXNnb5TyzsxBxEwkxa7Fzv`다. 03 세션은 만든 지 1분 뒤 사용자 PC 폴더 연결의 승인을 기다리고 있었다. 까닭은 읽지 못했다(그 세션의 기록은 신뢰한 기기에서만 열린다고 거부됐다).
+- 결정표의 둘째 줄(출시 PR)이 맞았다. 전제 확인을 지난 것을 보고 사용자 승인 뒤 PR #864(`dev` → `main`)를 열었다. `headRefOid`는 `ad14b4da2de7289a22df825c746103447fb1d7c9`다.
+
+### 결정
+
+- 출시 PR 은 ADR 0043 상 승인 없이 열 수 있지만, 받은 요청 범위(#860)를 벗어나고 새 판이 공개되는 일이라 먼저 물었다.
+
+### 인계 (PR 연 뒤)
+
+세션 컨텍스트가 문턱을 넘어 PR #864 를 연 뒤 새 세션에 넘긴다. 이 세션의 제목은 넘기기 전까지 `feature/02-pin-doc-search-server-version`이었다. 인계 커밋은 문서만이고 셀프 리뷰를 돌리지 않았다.
+
+- 남은 단계: `.claude/skills/next-session/release.md` "출시 PR"의 "이어받기"부터다. 검사를 기다리고, 합치기 앞의 확인을 하고, merge 커밋으로 병합한 뒤, 병합 뒤 1~5(원격 dev 확인, 판 내기 기다림, main 을 dev 에 합치기, 판 결과 기록)를 한다. `candidate_for = "0.1.0"`이라 정식 판이 아니다.
+- 병합은 사용자에게 먼저 묻는다.
+- 이 일지의 이 절은 `dev`에 없다. `판 내기:` 줄을 적은 뒤 `dev`에 올리려면 문서 PR 이 필요하고, 여는 것은 사용자에게 먼저 묻는다.
+- 사용자가 답하지 않은 질문: 이 세션에는 없다. 03 세션의 승인 요청은 그 세션에서 답한다. 이어서 쓸 스크래치패드 파일과 사용자 PC 연결은 없다.
+- 이 세션을 연 세션의 ID는 `session_01HXNnb66tX13YbRxiCyjBok`이다.
+
 ## 회고
 
 `retro`를 이 브랜치의 세 세션에 대해 한 번 돌렸다. 후보 여섯: 승인 3, 기각 3, 넘김 0. 만료 1건을 닫았다.
