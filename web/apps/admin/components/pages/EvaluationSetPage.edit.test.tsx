@@ -539,7 +539,7 @@ describe("저장 실패", () => {
 describe("설정 고치기", () => {
   test("이름만 고치면 저장 단추가 바뀌고 판이 그대로라고 적는다", async () => {
     serveEvaluationSet(BASE);
-    const server = serveSetSave();
+    const server = serveSetSave(undefined, BASE);
     const user = await open("?view=settings");
     expect(screen.getByRole("button", { name: "판 4로 저장" })).toHaveProperty("disabled", true);
 
@@ -559,6 +559,11 @@ describe("설정 고치기", () => {
       settings: BASE.settings,
       items: BASE.items,
     });
+    await waitFor(() => {
+      expect(screen.queryByRole("button", { name: "취소" })).toBeNull();
+    });
+    // 판이 그대로라 다음에 고치면 판 4 가 생긴다.
+    expect(screen.getByRole("button", { name: "판 4로 저장" })).toBeDefined();
   });
 
   test("이름의 양끝에 공백만 넣으면 고친 것이 아니고, 칸에는 적은 대로 남는다", async () => {
