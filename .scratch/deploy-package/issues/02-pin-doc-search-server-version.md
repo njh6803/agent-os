@@ -6,7 +6,7 @@
 
 **Blocked by:** `rag-engine:api-port-and-reader-token`이 든 판의 출시. 문서 검색 서버 저장소의 기능이고, API 포트를 `.env`로 바꾸는 설정과 읽기 전용 토큰을 만드는 명령을 더한다. 출시 후보여도 된다. 지금의 `v0.1.0-rc.6`에는 둘 다 없다
 
-**Status:** in-progress
+**Status:** done
 
 ### 잠금 파일
 
@@ -34,4 +34,4 @@
 
 ### 검증
 
-- [ ] `CLAUDE.md`의 검증 명령이 모두 초록이다
+- [x] `CLAUDE.md`의 검증 명령이 모두 초록이다
