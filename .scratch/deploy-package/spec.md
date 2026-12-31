@@ -442,7 +442,7 @@ Status: ready-for-agent
 - 위젯 앞에 응답을 캐시하는 프록시나 CDN을 두지 않는다(widget-runtime-values 명세).
 - 무거운 도구 서버는 따로 띄워 주소로 붙이고, 내려받아 띄우는 방식은 가벼운 도구에 쓴다(ADR 0046).
 - `compose.override.yaml`을 만들거나 지운 뒤에는 폴더에서 `docker compose`를 치지 말고 관리 명령의 켜기를 친다("잇는 파일을 싣는 길").
-- 리랭커는 꺼 둔다. 켜는 법은 문서 검색 서버 안내 9절을 가리킨다(ADR 0072 결정 "넣지 않는 것"). 그 절은 명령마다 `--profile reranker`를 붙이라고 적는데 관리 명령은 붙이지 않으므로, 통합 배포에서는 문서 검색 서버의 `.env`에 `COMPOSE_PROFILES=reranker`를 적어 켜라고 적는다. 이 길은 돌려 보지 않았다. 끄기와 상태 보기를 짓는 티켓이 본다.
+- 리랭커는 꺼 둔다. 켜는 법은 문서 검색 서버 안내 9절을 가리킨다(ADR 0072 결정 "넣지 않는 것"). 그 절은 명령마다 `--profile reranker`를 붙이라고 적는데 관리 명령은 붙이지 않으므로, 통합 배포에서는 문서 검색 서버의 `.env`에 `COMPOSE_PROFILES=reranker`를 적어 켜라고 적는다. 이 길로 리랭커가 뜨고, 상태 보기가 리랭커를 세고, 끄기가 리랭커까지 지우는 것은 `stop_status_real` 프로브가 봤다. 끄기는 모든 프로필을 주어(`--profile '*'`) 내리므로 그 줄을 지운 뒤에도 리랭커 컨테이너를 지운다(같은 프로브).
 
 안내에 싣는 명령은 모두 실제로 쳐 본 것만 싣는다(`CLAUDE.md` 원칙). 안내를 쓰는 티켓은 1시간의 길의 명령을 리눅스에서 처음부터 끝까지 쳐 그 기록을 프로브로 남긴다. 선례는 `.scratch/ops-backup-upgrade/probes/deploy_guide_wsl/`이다. 1시간의 길에는 기본 에이전트의 플러그인을 켜는 단계를 넣지 않는다. 플러그인은 꺼 둔 목록 파일에 없으면 켜져 있고(`src/agent_os/adapters/filesystem.py`의 머리를 읽었다) 저장소의 `plugins/`에는 그 파일이 없다. 이미지로 띄운 새 볼륨에서도 `assistant`와 `doc-search`와 `cite-sources`가 켜져 있는지는 그 기록이 본다.
 

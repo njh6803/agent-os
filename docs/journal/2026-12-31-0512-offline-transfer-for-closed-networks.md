@@ -83,7 +83,7 @@ CodeRabbit은 무료 리뷰 한도에 걸려 리뷰가 없었다(`Review rate li
 
 - **표지를 실패 출력을 보지 않고 골라 변이 표의 넷이 틀렸고 하나가 커밋에서 막혔다.** 승인(회차). `mutation-table-checked-late`, 16회차.
 - **web-verify의 storybook 브라우저 연결이 끊겨 커밋이 막혔다.** 승인(회차). `storybook-browser-connection-drops-precommit`, 3회차.
-- **깊이가 없는 세션에 인계 계기가 커밋마다 왔다.** 승인(회차). `handoff-trigger-repeats-at-depth-limit`, 9회차.
+- **깊이가 없는 세션에 인계 계기가 커밋마다 왔다.** 승인(회차). `handoff-trigger-repeats-at-depth-limit`, 10회차(병합 때 티켓 07의 세션이 9회차를 먼저 적은 것을 보고 옮겼다).
 - **프로브가 두 번째 데몬을 띄우지 못했는데 작업 폴더를 지워 로그가 없었다.** 승인(회차). `probe-long-run-fails-without-logs`, 2회차.
 - **두 단독 배포 안내의 ID 대조가 저장 방식이 다르면 거짓으로 다르게 나온다.** 승인(고침, 사건 1). 이 PR의 범위 밖(제품 경로의 안내)이라 대기열 `standalone-guide-image-id-compare-differs-across-stores`에 뒀다.
 - **받은 티켓을 `in-progress`로 먼저 바꾸지 않았다.** 승인(회차). `received-ticket-not-marked-in-progress-first`, 1회차.
@@ -99,3 +99,10 @@ CodeRabbit은 무료 리뷰 한도에 걸려 리뷰가 없었다(`Review rate li
 - 병합 뒤의 다음 작업은 `next-session`의 결정표로 정한다.
 - 티켓 04(`.scratch/deploy-package/issues/04-setup-env-and-certificates.md`)가 `manage.sh`에 `docker run -v`로 이 기계의 경로(인증서 원본 등)를 넘길 때는 `host_path`를 지나게 한다. 윈도 Git Bash의 경로 바꾸기를 스크립트 전체에서 껐기 때문이다. 모델 폴더의 주인은 `own_models`가 맞춘다.
 - 다음 작업으로 열지 않는 것(사용자 지시. 두 PR이 dev에 병합될 때까지): `.scratch/pilot-release/issues/01-gemma4-new-file-on-24gb-gpu.md`, 대기열 `run-checks-out-of-memory-with-parallel-sessions`와 `tools/run_checks.py`를 고치는 다른 대기열 항목.
+
+## 병합 (사용자 승인 뒤)
+
+> 응
+
+"PR #880을 dev에 병합할까요?"에 대한 답이다. 그 사이 티켓 07(#883)이 먼저 병합돼 `manage.sh`, `test_manage.py`, 루트 `README.md`, 프로브 표, 대기열 항목 하나가 충돌했다. `manage.sh`는 07의 판에 반입 쪽 변경을 다시 얹었고 나머지는 양쪽을 남겼다. 07의 `docker` 호출은 기계의 경로를 인자로 넘기지 않아 `MSYS_NO_PATHCONV=1`의 영향이 없는 것을 코드를 읽어 확인했다.
+
