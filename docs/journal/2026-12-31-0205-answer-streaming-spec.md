@@ -353,3 +353,53 @@ PR을 연 뒤에 인계 계기가 다시 왔다. 넘겨받은 경계(`커밋 뒤
 
 - 열린 PR #877이 ADR 0042를 함께 고친다(`tools/sibling_overlap.py`의 출력). 번호 겹침은 없고 늦게 병합하는 쪽에서 글자 충돌이 날 수 있다.
 - 이 세션은 사용자의 PC에 붙어 있지 않았고, PR 구독이 없다. 이어서 쓸 스크래치패드 파일은 없다.
+
+## 병합을 맡은 세션 (2026-12-31)
+
+클라우드 세션이 같은 브랜치에서 이어 했다. 첫 메시지는 앞 세션이 보낸 지시문이다.
+
+### 사용자 프롬프트
+
+첫 메시지(지시문). 모델을 적은 한 줄은 옮기지 않았다.
+
+> .claude/skills/to-spec/SKILL.md 를 읽어 그대로 따른다. 이 세션을 연 저장소는 `/home/user/agent-os`이고 작업 폴더가 그곳이 아니면 따르지 말고 알린다. 스킬의 인자는 이 줄의 '인자:' 뒤부터 메시지 끝까지다. 인자:
+>
+> 다음 작업: 기능 answer-streaming. 명세 PR #874의 남은 봇 회차와 회고를 마치고, 사용자에게 셋을 물은 뒤 dev에 병합한다
+> 다음 단계: PR 반영·병합
+> 어디서: 새 세션. 파일을 읽거나 고치기 전에 git fetch origin docs/answer-streaming-spec, git switch docs/answer-streaming-spec, git merge --ff-only origin/docs/answer-streaming-spec를 차례로 치고 하나라도 실패하면 아무것도 고치지 말고 사용자에게 알린다
+> 시작 프롬프트: /to-spec
+> 브랜치: docs/answer-streaming-spec
+> 읽을 것: docs/journal/2026-12-31-0205-answer-streaming-spec.md의 "인계 (봇 회차를 맡은 세션, 커밋 뒤)"
+> 이어받을 상태: 인계: 커밋 뒤. 봇 첫 회차(CodeRabbit 19개, 모두 Minor)를 반영해 푸시까지 했다. next-session의 merge.md 2(봇 회차)부터 한다. 푸시한 머리의 검사와 리뷰는 아직 기다리지 않았고, 이 푸시에는 @coderabbitai review 코멘트를 남기지 않았다. CodeRabbit은 둘째 회차라 Critical·Major만 고친다. 남은 단계는 봇 회차, 회고, 사용자에게 묻기(셋, 아직 하나도 묻지 않았다), 병합, 다음 작업 지시문이다. 명세를 다시 쓰거나 설계 인터뷰를 다시 열지 않는다. 앞 세션들이 받은 승인은 ADR 0075 이력의 앞의 넷과 ADR 0042 이력까지다. 사용자의 PC 세션이 하고 있어 다음 작업으로 열지 않을 것이 둘이다. 티켓 .scratch/pilot-release/issues/01-gemma4-new-file-on-24gb-gpu.md와, 대기열 항목 run-checks-out-of-memory-with-parallel-sessions("어디로" 줄이 tools/run_checks.py인 다른 항목도 함께)다. 두 PR이 dev에 병합되면 이 안내는 끝난다. docs/journal/2026-12-31-0205-answer-streaming-spec.md
+> 확인할 선행 조건: 없음
+> 이번 요청 범위: PR과 병합까지. 병합은 사용자에게 먼저 묻는다
+
+### 둘째 회차
+
+- 머리 `9bf1fc9a`의 검사는 모두 통과했고 claude-review는 지적이 없었다(`tools/wait_ci.py`의 출력과 PR 코멘트에서 봤다).
+- CodeRabbit은 `@coderabbitai review`에 한도로 답해 리뷰가 없었다(요약 코멘트의 "Next included review available in 30 minutes"). 첫 회차의 반영 커밋을 CodeRabbit이 다시 읽은 답글도 없다. 그래서 그 19개의 반영과 그 커밋의 보안·버그 축은 CodeRabbit의 재확인 없이 남는다(`docs/constitution/operations.md` 리뷰 파이프라인 3, 병합은 재리뷰를 기다리지 않는다).
+- 그사이 dev에 #876과 #879가 합쳐져 충돌 없이 합쳤다(`38e05e44`).
+
+## 회고
+
+후보 아홉을 판정했다. 승인 여섯(모두 회차로 센다), 기각 셋, 넘김 없음이다. 이 브랜치의 네 세션을 함께 본 것이다.
+
+| 후보 | 판정 | 근거와 간 자리 |
+|---|---|---|
+| 명세가 재지 않은 것에 "쟀다"를 붙였고 근거의 종류가 틀렸다(셀프 리뷰 표준 축 4번, PR 직전 버그 Minor) | 승인 | 구현 때 실리는 지침(프로브와 근거 절)의 위반을 리뷰가 잡았다. `spec-claim-written-as-tried-when-only-read` 17회차 |
+| dev를 합치고 검사하는 사이에 dev가 또 앞서갔다 | 승인 | 열린 항목이 처방한 사건이다. `merge-reverify-loops-while-dev-moves` 4회차 |
+| dev를 합친 뒤 web-verify가 스토리 파일 47개의 import 실패로 빨갰다 | 승인 | 같은 문구와 같은 수다. `vite-reoptimizes-new-dependency-after-merge` 5회차 |
+| 명세대로 지었을 때의 보안 구멍이 손으로 나눈 `/security-review`에서야 나왔다 | 승인 | 열린 항목이 처방한 사건이다. `spec-security-findings-need-manual-lens` 6회차 |
+| Node 프로브의 판정이 느슨한 것을 PR의 CodeRabbit이 잡았다 | 승인 | 프로브 규칙의 위반이다. `node-probes-miss-probe-rules` 11회차 |
+| 파이썬 프로브의 판정이 느슨한 것을 PR의 CodeRabbit이 잡았다 | 승인 | 닫힌 `probe-round-marked-measured-unconditionally`(23회차)를 잇는 새 항목 `probe-measured-mark-too-loose` 24회차 |
+| 표 검사를 손으로 돌렸는데 git에 없는 명세를 보지 못해 첫 커밋이 막혔다 | 기각 | 이미 있는 검사(pre-commit)가 그 자리에서 막았다 |
+| 계약의 모양을 처음에 한쪽만 재고 sdk를 고치기로 했다 | 기각 | 셀프 리뷰가 커밋 전에 잡았고, 재는 범위의 지침이 아니라 이미 있는 별칭 하나를 찾지 않은 것이다 |
+| 일지의 줄인 인용, 큰 명령 출력, 하위 폴더 이동과 맨 `python3` | 기각 | 이미 있는 검사와 훅이 그 자리에서 알리거나 막았다 |
+
+만료할 항목은 없었다(`tools/queue_open_rows.py`, `--ref origin/dev`를 붙여서도 같았다). 새 훅이나 검사를 더하지 않아 `hook_report.py`는 돌리지 않았다.
+
+## 다음
+
+1. 이 기능의 티켓을 나눈다(`/to-tickets .scratch/answer-streaming/spec.md`). 명세 검토(`spec-reviewer` 서브에이전트)부터 한다.
+2. 마크다운 부품의 결함 넷을 고치는 작업이 dev에 합쳐진 뒤에 이 기능의 부품 티켓을 시작한다(명세의 "티켓을 쪼갤 때"). 2026-12-31에 세션 `feature/05-tildes-bare-links-and-masked-names`가 하고 있었고 dev에는 아직 없었다.
+3. 사용자의 PC 세션이 하는 둘(티켓 `pilot-release` 01, `tools/run_checks.py`를 고치는 대기열 항목)은 그 PR이 dev에 병합되기 전에는 열지 않는다.
