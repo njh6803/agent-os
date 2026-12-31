@@ -5,14 +5,15 @@
 // 머리의 단추는 그 상태와 권한에서 할 수 있는 것만 선다(명세 "상태와 차례"의 표, "미리 승인"의 권한). 다시 돌리기의 할 일의
 // 수("실행 2개, 판정 1개")는 단추 옆의 글이고 단추의 설명으로 묶는다. 단추 안에 적으면 디자인 시스템의 단추가 줄을 바꾸지
 // 않아 좁은 폭(320)에서 화면이 가로로 밀린다. 중지와 다시 돌리기는
-// 머리에, 이어 돌리기는 중단됨 알림 안에 있다(그림 run-stopped). 견주기와 내려받기(티켓 23), 판정 보기(22), 항목 탭(21)은
-// 그 화면을 짓는 티켓이 단다.
+// 머리에, 이어 돌리기는 중단됨 알림 안에 있다(그림 run-stopped). "판정 보기"는 판정 기준이 든 세트의 평가에만 있는 판정
+// 화면의 링크다(티켓 22). 견주기와 내려받기(티켓 23), 항목 탭(21)은 그 화면을 짓는 티켓이 단다.
 import { Alert, Button, Icon, Progress } from "@agent-os/ui";
 import { type ReactNode, useId } from "react";
 import type { EvaluationDetail } from "../../api/evaluations";
 import { describeFailure } from "../../api/failure";
 import { useGuardedRequest, type GuardedRequest } from "../../hooks/useGuardedRequest";
 import { formatMinute, localClock } from "../atoms/clock";
+import { ButtonLink } from "../atoms/ButtonLink";
 import { TextLink } from "../atoms/TextLink";
 import { FailureAlert } from "../molecules/FailureAlert";
 import { Tabs, tabId } from "../molecules/Tabs";
@@ -213,7 +214,14 @@ function Interrupted({
   );
 }
 
-/** 머리의 "새로 고침" 옆에 서는 단추. 없으면 undefined 다. */
+/** 판정 화면으로 가는 링크. 판정 기준이 없는 세트면 null 이다. */
+function judgeLink(detail: EvaluationDetail): ReactNode {
+  return detail.criterion_count === 0 ? null : (
+    <ButtonLink href={`/evals/${encodeURIComponent(detail.id)}/judge`}>판정 보기</ButtonLink>
+  );
+}
+
+/** 머리의 "새로 고침" 옆에 서는 상태 단추. 없으면 undefined 다. */
 function headButtons(
   detail: EvaluationDetail,
   permissions: EvaluationPermissions,
@@ -280,6 +288,9 @@ export function EvaluationResult({
   const workId = useId();
   // 다시 읽다 실패하면 머리의 제목과 설명과 단추도 옛 값을 보이지 않는다
   const shown = read.error === undefined ? read.data : undefined;
+  const link = shown === undefined ? null : judgeLink(shown);
+  const buttons =
+    shown === undefined ? undefined : headButtons(shown, permissions, actions, request, workId);
   const noticeText = request.notice === null ? null : describeFailure(request.notice.cause);
   const resume =
     shown !== undefined && permissions.manage && mayRerun(shown, permissions)
@@ -295,10 +306,15 @@ export function EvaluationResult({
         title={shown === undefined ? "평가 결과" : `${shown.set_name} 판 ${String(shown.version)}`}
         description={shown === undefined ? undefined : headline(shown, clock)}
         actions={
-          shown === undefined
-            ? undefined
-            : headButtons(shown, permissions, actions, request, workId)
+          link === null && buttons === undefined ? undefined : (
+            <>
+              {link}
+              {buttons}
+            </>
+          )
         }
+        // 좁은 폭(320)에서는 "판정 보기"와 상태 단추가 한 줄에 서지 않는다
+        actionsWrap="wrap"
         loadingLabel="평가 결과를 불러오는 중"
         failureTitle="평가 결과를 읽지 못했다"
         above={

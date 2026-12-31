@@ -79,8 +79,8 @@ function accuracyNote(detail: EvaluationDetail, ratio: Ratio): string {
   return `${head} ${marked} ${parts.join(", ")}.${tool}`;
 }
 
-/** 정답률과 그 옆의 줄(모델과 사람의 판정이 같음, 근거 없는 문장). */
-function judgedRows(detail: EvaluationDetail): SummaryRow[] {
+/** 정답률과 그 옆의 줄(모델과 사람의 판정이 같음, 근거 없는 문장). 판정 화면의 끝난 화면도 이 줄을 보인다. */
+export function judgedRows(detail: EvaluationDetail): SummaryRow[] {
   const { numbers, rounds, criterion_count: criteria } = detail;
   if (criteria === 0) {
     return [said("정답률", "없음", "판정 기준이 붙은 항목이 없다.")];

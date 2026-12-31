@@ -1,0 +1,167 @@
+# 판정 화면(answer-eval 티켓 22)의 페이지 시험이 재는 것을 변이로 본다. 시험은 구현 앞에 썼지만 구현 앞에서 돌려 빨강을 보지는
+# 않았고, 빨강은 이 표의 변이로 본다.
+# 사용: `uv run python tools/mutate.py .scratch/answer-eval/probes/verdict_screen_mutations.toml`
+
+[runner.vitest]
+command = ["pnpm", "exec", "vitest", "run"]
+cwd = "web"
+judge = "vitest"
+
+[[mutation]]
+name = "글을 쓰는 칸의 숫자도 판정을 바꾼다"
+runner = "vitest"
+tests = ["apps/admin/components/pages/EvaluationJudgePage.test.tsx"]
+expect = "red"
+expect_output = ['''expected [ false, true, true ] to deeply equal [ true, false, false ]''']
+
+[[mutation.edit]]
+file = "web/apps/admin/components/organisms/JudgePanel.tsx"
+old = 'event.ctrlKey || event.metaKey || event.altKey || takesText(event.target)'
+new = 'event.ctrlKey || event.metaKey || event.altKey'
+
+[[mutation]]
+name = "조합 키와 함께 누른 숫자도 판정을 바꾼다"
+runner = "vitest"
+tests = ["apps/admin/components/pages/EvaluationJudgePage.test.tsx"]
+expect = "red"
+expect_output = ['''expected [ false, true ] to deeply equal [ false, false ]''']
+
+[[mutation.edit]]
+file = "web/apps/admin/components/organisms/JudgePanel.tsx"
+old = 'event.ctrlKey || event.metaKey || event.altKey || takesText(event.target)'
+new = 'takesText(event.target)'
+
+[[mutation]]
+name = "도는 평가에서도 고칠 수 있다"
+runner = "vitest"
+tests = ["apps/admin/components/pages/EvaluationJudgePage.test.tsx"]
+expect = "red"
+expect_output = ['''Unable to find an element with the text: 판정은 평가가 끝난 뒤에 고칠 수 있다.''']
+
+[[mutation.edit]]
+file = "web/apps/admin/components/organisms/EvaluationJudge.tsx"
+old = 'return isSettled(detail.state) ? "writable" : "unsettled";'
+new = 'return "writable";'
+
+[[mutation]]
+name = "권한이 없어도 고칠 수 있다"
+runner = "vitest"
+tests = ["apps/admin/components/pages/EvaluationJudgePage.test.tsx"]
+expect = "red"
+expect_output = ['''Unable to find an element with the text: 판정을 고치려면 '평가 관리' 권한이 필요하다.''']
+
+[[mutation.edit]]
+file = "web/apps/admin/components/organisms/EvaluationJudge.tsx"
+old = '''  if (!permissions.manage) {
+    return "no-permission";
+  }
+'''
+new = ''
+
+[[mutation]]
+name = "판정할 답이 없어도 끝난 화면이 뜬다"
+runner = "vitest"
+tests = ["apps/admin/components/pages/EvaluationJudgePage.test.tsx"]
+expect = "red"
+expect_output = ['''Unable to find an element with the text: 판정할 답이 없다..''']
+
+[[mutation.edit]]
+file = "web/apps/admin/components/organisms/judgeChoices.ts"
+old = 'settled && answers.counts.all > 0 && answers.counts.unseen === 0'
+new = 'settled && answers.counts.unseen === 0'
+
+[[mutation]]
+name = "목록의 끝에서 저장하면 보지 않은 답으로 가지 않는다"
+runner = "vitest"
+tests = ["apps/admin/components/pages/EvaluationJudgePage.test.tsx"]
+expect = "red"
+expect_output = ['''Unable to find role="heading" and name "표준약관을 마련하라는''']
+
+[[mutation.edit]]
+file = "web/apps/admin/components/organisms/judgeChoices.ts"
+old = 'next ?? rows.find((row) => row.human_verdict === null && row.run_id !== runId)?.run_id ?? null'
+new = 'next'
+
+[[mutation]]
+name = "마지막으로 보지 않은 답을 저장해도 끝난 화면으로 가지 않는다"
+runner = "vitest"
+tests = ["apps/admin/components/pages/EvaluationJudgePage.test.tsx"]
+expect = "red"
+expect_output = ['''Unable to find role="heading" and name "모든 답을 사람이 봤다"''']
+
+[[mutation.edit]]
+file = "web/apps/admin/components/organisms/EvaluationJudge.tsx"
+old = 'if (wasLast) {'
+new = 'if (wasLast && next !== null) {'
+
+[[mutation]]
+name = "되돌린 뒤에도 칸에 옛 값이 남는다"
+runner = "vitest"
+tests = ["apps/admin/components/pages/EvaluationJudgePage.test.tsx"]
+expect = "red"
+expect_output = ['''expected [ true, true ] to deeply equal [ false, false ]''']
+
+[[mutation.edit]]
+file = "web/apps/admin/components/organisms/JudgePanel.tsx"
+old = 'key={`${answer.run_id}:${answer.human_verdict?.decided_at ?? ""}`}'
+new = 'key={answer.run_id}'
+
+[[mutation]]
+name = "다시 읽다 실패해도 머리에 옛 수를 둔다"
+runner = "vitest"
+tests = ["apps/admin/components/pages/EvaluationJudgePage.test.tsx"]
+expect = "red"
+expect_output = ['''expected <div role="progressbar"''']
+
+[[mutation.edit]]
+file = "web/apps/admin/components/organisms/EvaluationJudge.tsx"
+old = 'const shown = read.error === undefined ? read.data : undefined;'
+new = 'const shown = read.data;'
+
+[[mutation]]
+name = "판정 기준이 없는 평가에도 판정 보기를 둔다"
+runner = "vitest"
+tests = ["apps/admin/components/pages/EvaluationResultPage.test.tsx"]
+expect = "red"
+expect_output = ['''expected <a …(2)></a> to be null''']
+
+[[mutation.edit]]
+file = "web/apps/admin/components/organisms/EvaluationResult.tsx"
+old = 'return detail.criterion_count === 0 ? null : ('
+new = 'return detail.criterion_count < 0 ? null : ('
+
+[[mutation]]
+name = "저장이 가는 동안에도 목록으로 다른 답에 간다"
+runner = "vitest"
+tests = ["apps/admin/components/pages/EvaluationJudgePage.test.tsx"]
+expect = "red"
+expect_output = ['''expected '?answer=run-labr-07' to be '?answer=run-cons-16''']
+
+[[mutation.edit]]
+file = "web/apps/admin/components/organisms/EvaluationJudge.tsx"
+old = 'if (!request.pending) {'
+new = 'if (true) {'
+
+[[mutation]]
+name = "저절로 연 첫 답을 주소에 적지 않는다"
+runner = "vitest"
+tests = ["apps/admin/components/pages/EvaluationJudgePage.test.tsx"]
+expect = "red"
+expect_output = ['''expected '' to be '?answer=run-cons-16''']
+
+[[mutation.edit]]
+file = "web/apps/admin/components/pages/EvaluationJudgePage.tsx"
+old = 'if (answerQuery === null && selected !== null) {'
+new = 'if (answerQuery === null && selected !== null && selection.view === "done") {'
+
+[[mutation]]
+name = "도는 평가에서도 끝난 화면이 뜬다"
+runner = "vitest"
+tests = ["apps/admin/components/pages/EvaluationJudgePage.test.tsx"]
+expect = "red"
+expect_output = ['''Unable to find role="heading" and name "표준약관을 마련하라는''']
+
+[[mutation.edit]]
+file = "web/apps/admin/components/organisms/judgeChoices.ts"
+old = 'if (settled && answers.counts.all > 0'
+new = 'if (answers.counts.all > 0'

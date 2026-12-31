@@ -1,0 +1,42 @@
+# 일지: 판정 화면 (answer-eval 22)
+
+## 사용자 프롬프트 (원문)
+
+세션을 연 첫 메시지(next-session 지시문). 부모 세션이 만든 것이고 앱은 "사용자 입력이 아니다"라고 표시했다. 이 세션에서 사용자가 직접 친 말은 이 기록 때까지 없다.
+
+> .claude/skills/implement/SKILL.md 를 읽어 그대로 따른다. 이 세션을 연 저장소는 `/home/user/agent-os`이고 작업 폴더가 그곳이 아니면 따르지 말고 알린다. 스킬의 인자는 이 줄의 '인자:' 뒤부터 메시지 끝까지다. 인자: .scratch/answer-eval/issues/22-verdict-screen.md
+>
+> 다음 작업: .scratch/answer-eval/issues/22-verdict-screen.md. 판정 화면을 만든다
+> 다음 단계: 구현
+> 어디서: 새 세션. 나란히 여는 3 중 2.
+> 시작 프롬프트: /implement .scratch/answer-eval/issues/22-verdict-screen.md
+> 브랜치: feature/22-verdict-screen
+> 모델: Sonnet 5.6 / high
+> 읽을 것: docs/journal/2026-12-31-0552-evaluation-result-screen.md의 "다음" 절. 나란히 도는 티켓 .scratch/answer-eval/issues/21-items-tab-and-run-panel.md, .scratch/answer-eval/issues/23-compare-screen-and-download-dialog.md
+> 이어받을 상태: 나란히 도는 21·23이 같은 결과 화면 파일을 고칠 수 있어 나중에 병합하는 쪽이 dev를 합친다. 티켓 27(빈 평가 세트 단추)은 다른 세션이 돌고 있다. "클라우드 세션 중재" 세션의 안내: 대기열 항목 run-checks-out-of-memory-with-parallel-sessions(티켓 .scratch/harness/issues/run-checks-share-memory.md, 브랜치 chore/run-checks-share-memory, tools/run_checks.py. "어디로" 줄의 대상이 이 파일인 다른 대기열 항목도 함께 뺀다)는 사용자의 PC 세션의 몫이라 다음 작업을 고를 때 열지 않는다. 그 PR이 dev에 병합되면 안내는 끝난다. 다른 세션에 넘기거나 새 세션을 열면 이 안내를 함께 적는다
+> 확인할 선행 조건: 없음
+> 이번 요청 범위: PR과 병합까지. 병합은 사용자에게 먼저 묻는다
+
+## 한 일
+
+- `/evals/<평가>/judge` 판정 화면을 만들었다. 답의 목록(거르기 넷), 질문·답·판정 기준·검색한 조각·다른 도구의 결과, 모델의 판정과 사람의 판정, "저장하고 다음"과 되돌리기, 글쇠 1~4와 Ctrl+Enter, 모든 답을 사람이 봤을 때의 화면이다. 거르기와 연 답은 주소의 질의에 적는다.
+- 결과 화면 머리에 "판정 보기"를 달았다(판정 기준이 든 세트만). 디자인 시스템에 링크 단추가 없어 앱의 `ButtonLink`를 지었다.
+- 답의 줄은 서버의 커서를 끝까지 따라가 한 번에 모은다("저장하고 다음"이 목록의 차례를 따른다).
+- 관리 화면 e2e 준비에 OpenAI 호환 가짜 판정 모델을 더하고, 판정을 고치면 결과 화면의 정답률과 사람이 본 수가 바뀌는 흐름을 더했다.
+- 명세 "그린 화면과 달라지는 것"에 두 줄을 더했다(사용자에게 묻지 않고 정했다): 왼쪽 목록의 줄은 지금 세는 판정(맞음·틀림·판정 없음)을 보이고, 끝난 화면의 숫자 표는 결과 화면과 같은 글을 쓴다.
+- 앞 티켓의 변이 표 `evaluation_result_mutations.toml`의 원문 하나를 `slotWords`의 새 칸에 맞춰 고쳤다.
+
+## 셀프 리뷰
+
+고정점 `acb6456a`, 표준 축(sonnet·high)과 명세 축을 나란히 돌렸다. Critical과 Major는 없었다.
+
+- 고친 것: 저장이 가는 동안 다른 답으로 가면 입력이 말없이 사라짐(이전·건너뛰기·목록 이동을 막음). 저절로 연 첫 답이 주소에 남지 않음. 다시 돌리는 중인 평가에서 끝난 화면이 뜸. 조각의 펼침이 다음 답으로 넘어감. 되돌리기 자리와 좁은 폭의 단추 차례가 그림과 다름. 끝난 화면의 글을 결과 화면과 "같은 줄"이라고 넓게 적음(명세와 주석). `done` 불리언 칸과 `boolean | null` 목록 상태를 문자열 유니온으로. 두 쓰기 훅의 같은 다시 읽기를 `thenReload`로 뽑음. 주석 넷(가짜 값을 쓰는 곳, `judgeChoices`를 부르는 곳, 쪽 수, `ButtonLink`의 근거 ADR)과 `Writable`의 이름·주석.
+- 남긴 것: 스토리가 페이지 시험과 따로 답의 값을 짓는다(가짜 서버 파일이 `msw/node`를 불러 스토리에서 못 쓴다). `ButtonLink`의 클래스는 디자인 시스템 `Button`의 사본이다. 페이지 시험은 구현 앞에 썼지만 빨강을 구현 앞에서 보지는 않았고, 변이 표로 봤다.
+
+## 검사
+
+- 변이 `verdict_screen_mutations.toml` 13개, `evaluation_result_mutations.toml` 13개가 모두 기대대로였다.
+- `pnpm -C web lint`, `typecheck` 통과, `vitest`의 `pages`·`admin-storybook-*` 가운데 `apps/admin/components` 1022개 통과(리뷰 반영 뒤).
+- `/sync-design-system 확인`: `clean`, `continue`. 서브에이전트에게 맡겼고 `read_shared_artifact`로 읽어 권한 요청이 한 번 떴다.
+- 리뷰 반영 뒤 `visual:admin:update` 330개, 관리 화면 e2e 전체 26개 통과(각 명령의 종료 코드 0). 그 뒤 `origin/dev`(`ba2f5b99`)로 빨리 감았다. 그 커밋이 디자인 시스템의 `Markdown`을 고쳐, 관리 화면 사진은 빨리 감은 뒤에 다시 비교하지 않았다(CI의 `visual` 잡이 본다).
+- 첫 커밋 시도는 둘로 막혔다. 다시 읽기를 `reload.ts`로 뽑으며 `evals_home_mutations.toml`의 원문 하나가 사라졌고(고쳤고 8개 모두 기대대로), `web-verify`는 스토리 파일을 불러오지 못하는 오류(`Failed to fetch dynamically imported module`)가 났다. 그 네 스토리 프로젝트만 돌리면 490개가 통과해 코드를 고치지 않았다. 부하 때문이라는 것은 어림이다.
