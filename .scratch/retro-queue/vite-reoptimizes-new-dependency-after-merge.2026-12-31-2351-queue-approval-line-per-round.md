@@ -1,0 +1,1 @@
+- 2027-01-01, dev를 합친 뒤 리뷰 고침의 첫 커밋에서 `web-verify`가 `optimized dependencies changed. reloading`과 "Vite unexpectedly reloaded a test"를 찍고 시험 파일 47개를 불러오지 못했다. 스토리북 프로젝트 셋만 다시 돌리니 61 파일이 통과했다.

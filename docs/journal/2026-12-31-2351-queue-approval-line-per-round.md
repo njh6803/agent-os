@@ -127,7 +127,8 @@ open-session을 부른다 2026-12-31T21:42:15Z
 - 남긴 것: 없다. 서브에이전트가 셀프 리뷰의 새 문장 다섯 가운데 첫째의 빈틈(위 첫 고침)을 짚었고, 나머지 넷은 맞다고 봤다.
 - 다시 돌린 것: 관련 시험 파일 넷 194 passed, 고친 두 파일의 `ruff check`·`ruff format --check`·`pyright` 통과. 변이 표에는 새 변이 셋을 더하고 옛 변이 하나의 원문과 `-k`를 새 코드에 맞췄다.
 - 커밋 뒤에 돌리기로 한 변이 표 전체(103개)를 돌렸고 셋이 어긋났다. 하나는 이 브랜치 탓이었다. `search`가 정렬을 마지막 `sorted`로 옮겨, `_name_key`를 망가뜨리던 변이가 초록이 됐다. 그 정렬 줄을 망가뜨리는 변이로 바꿨다. 둘은 표지가 낡은 것이었다. `--today` 변이의 표지는 쓴 날의 오늘 날짜에 기댔고, `--ref` 변이의 표지는 HEAD에 대기열 폴더가 없던 때의 git 오류였다. 표지를 날짜와 HEAD에 기대지 않는 글로 바꾸고 셋을 다시 돌려 모두 빨강을 봤다.
-- 리뷰 고침의 첫 커밋 시도는 `pytest`(43 failed, 대부분 `test_manage.py`)와 `web-verify`(시험 파일 47개가 `Failed to fetch dynamically imported module`로 실려 오지 못함, 시험 실패는 0)에서 막혔다. 둘 다 이 브랜치가 고친 파일이 아니다. 그사이 dev에 `4891d708f`(deploy-package 09, `manage.sh`와 `test_manage.py`를 크게 고침)가 들어와 합쳤고(임시 보관은 태그를 단 `git stash`로 하고 되살린 뒤 내 항목만 지웠다), 따로 돌리니 `test_manage.py` 241 passed, storybook 세 프로젝트 61 파일 395 passed였다. 첫 실패의 까닭은 가르지 않았다(합치기 전 판의 `test_manage.py` 한 시험은 단독으로도 빨갰다).
+- 리뷰 고침의 첫 커밋 시도는 `pytest`(43 failed, 대부분 `test_manage.py`)와 `web-verify`(시험 파일 47개가 `Failed to fetch dynamically imported module`로 실려 오지 못함, 시험 실패는 0)에서 막혔다. 둘 다 이 브랜치가 고친 파일이 아니다. 그사이 dev에 `4891d708f`(deploy-package 09, `manage.sh`와 `test_manage.py`를 크게 고침)가 들어와 합쳤고(임시 보관은 태그를 단 `git stash`로 하고 되살린 뒤 내 항목만 지웠다), 따로 돌리니 `test_manage.py` 241 passed, storybook 세 프로젝트 61 파일 395 passed였다. 첫 실패의 까닭은 가르지 않았다(합치기 전 판의 `test_manage.py` 한 시험은 단독으로도 빨갰다). 회고에서 가른 것은 아래 "회고" 절에 적는다.
+- 다른 세션의 검사가 끝나기를 기다린 뒤 리뷰 고침의 커밋 `26ea1af45`가 pre-commit을 모두 통과했다(`pytest` 1648.7s, `web-verify` 872.9s). 그 뒤 dev의 `b605d5631`(answer-eval 27, 겹치는 파일 없음)을 합쳐 푸시하고 [njh6803/agent-os#905](https://github.com/njh6803/agent-os/pull/905)를 dev로 열었고 `@coderabbitai review`를 남겼다.
 
 ### 둘째 인계 지시문
 
@@ -143,3 +144,33 @@ open-session을 부른다 2026-12-31T21:42:15Z
 확인할 선행 조건: 주 체크아웃 미갱신: 루트는 feature/02-receive-model-answer-in-pieces. tidy-checkouts는 묶음의 첫 세션이 돈다. 병합은 이 워크트리 사본의 next-session merge.md(없으면 SKILL.md)의 "워크트리에서 병합할 때"를 Read로 열어 따른다
 이번 요청 범위: PR과 병합까지
 ```
+
+## 봇 회차 (njh6803/agent-os#905)
+
+- CI는 모두 통과했다(`llm`은 건너뜀). `tools/wait_ci.py`는 종료 4였다. CodeRabbit이 첫 요청을 한도로 리뷰하지 못했고(요약 코멘트의 "Next included review available in 33 minutes."), 그 구간에 커밋 범위가 없어 도구가 한도로 읽지 못했다.
+- claude-review 첫 회차: Critical·Major 없음, Minor 1(`read_items`가 읽지 못한 항목 파일과 회차 파일을 한 목록으로 돌려준다), Nit 1(`_added`의 `found`). 둘 다 고치지 않고 까닭을 PR 코멘트에 남겼다. 동작이 같은 정리이고, 반환 모양을 나누면 `morning_collect.py`와 시험의 호출이 함께 바뀐다.
+
+## 회고 (2027-01-01)
+
+후보 9개: 승인 4, 기각 5, 넘김 0. 이 세션에서 반영한 후보는 없다. 만료할 항목은 없었다.
+
+- 승인(회차): `gh api`로 PR 코멘트를 통째로 읽어 약 14K자가 실렸다. 열린 `coderabbit-summary-read-whole`의 처방 대상과 같은 사건이라 회차 파일을 더해 12회차다(4단계 "회차로 세는 것").
+- 승인(회차): dev를 합친 뒤의 `web-verify`가 의존성을 다시 최적화해 47개 파일을 못 불러왔다("Vite unexpectedly reloaded a test" 줄이 있다). `storybook-module-fetch-fails-precommit` 본문대로 `vite-reoptimizes-new-dependency-after-merge`에 이어 8회차다.
+- 승인(회차): 인계 열기가 새 세션 화면에서 폴더 경로를 찾지 못해 멈췄다. `open-session-env-button-not-found` 14회차다. 나란히 도는 티켓 `open-session-env-menu-and-button`이 같은 도구를 고친다.
+- 승인(고침, 지금 반영하지 않음): CodeRabbit의 첫 한도 코멘트에 커밋 범위가 없어 `wait_ci`가 종료 4로 끝났다. 닫힌 `wait-ci-rate-limit-only-in-summary-comment`의 22회차라 새 항목 `wait-ci-limit-block-without-commit-range`에 적었다. 이 PR의 범위 밖 도구이고, 시험과 변이가 함께 바뀐다.
+- 기각: 첫 커밋의 `check-mutations`가 호출 한 토막 표지를 막았다. 있는 검사가 제 몫을 했고, 같은 시도에서 `pytest`도 빨개 다시 커밋하는 비용이 따로 들지 않았다.
+- 기각: 셀프 리뷰 반영이 정렬 자리를 옮겨 변이 하나가 초록이 됐다. 커밋 뒤에 돌리기로 한 변이 표 전체 실행이 PR 전에 잡았다.
+- 기각: 날짜와 HEAD에 기대던 낡은 표지 둘은 이 PR에서 고쳤다. 같은 실수의 앞선 사건을 대기열에서 찾지 못했고 손상이 없어 검사를 더하지 않는다.
+- 기각: 커밋 제목이 72자를 넘었다. `hook_bash_commit_msg`가 검사 전에 막았다.
+- 기각: `mutate.py`에 `--`로 시작하는 변이 이름을 주자 선택으로 읽었다. 도구의 오류문이 번호를 주라고 바로 알렸다.
+
+일지에만 남기는 것:
+- 첫 커밋의 부하 시험 실패(`pytest`, `web-verify`)는 대기열 0306(ADR 0036)대로 회차를 더하지 않는다.
+- 리뷰 고침의 첫 커밋에서 `test_manage.py`가 빨갰던 것은, deploy-package 09의 일지가 적은 `#899` 시험의 윈도 `\r` 문제와 같은 일로 보인다(어림이다. 그때 내 실패 출력에서 `\r`을 직접 보지는 않았다). 그 사건은 `windows-only-red-test-reaches-dev`에 이미 3회차로 적혀 있어 더하지 않는다.
+
+## 다음
+
+- 이 PR이 남긴 일은 없다. claude-review의 Minor·Nit 둘은 고치지 않기로 했고 뒤의 작업으로 넘기지 않는다.
+- 새 대기열 항목 `wait-ci-limit-block-without-commit-range`는 이어 센 회차가 22라 다음 하네스 chore 배치의 조건을 채운다.
+- 같은 묶음의 `precommit-mutation-check-first`와 `open-session-env-menu-and-button`은 각자의 세션이 맡는다.
+- 주 체크아웃은 당기지 않았다(루트는 `feature/02-receive-model-answer-in-pieces`).
