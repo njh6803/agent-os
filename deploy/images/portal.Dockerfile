@@ -39,6 +39,7 @@ COPY apps/portal/package.json apps/portal/package.json
 COPY apps/widget/package.json apps/widget/package.json
 COPY apps/widget-admin-ui/package.json apps/widget-admin-ui/package.json
 COPY packages/api-client/package.json packages/api-client/package.json
+COPY packages/e2e-reference/package.json packages/e2e-reference/package.json
 COPY packages/e2e-stack/package.json packages/e2e-stack/package.json
 COPY packages/e2e-standalone/package.json packages/e2e-standalone/package.json
 COPY packages/react-18/package.json packages/react-18/package.json

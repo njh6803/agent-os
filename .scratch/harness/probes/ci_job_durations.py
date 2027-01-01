@@ -20,11 +20,12 @@ verify)이 모두 결론 `success`와 시작·끝 시각을 가져야 그 실행
 브랜치 둘(PR #350 과 #355 의 머리)에서 모두 0개였고, `status=completed` 나 `status` 없이는 그 실행이
 나왔다(2026-10-22 손으로 봤다).
 
-조건부 잡(`GATED`): ci 의 `e2e-standalone` 은 base 가 main 인 PR 과 main 푸시에서만 시험하고 그
-밖에서는 첫 스텝이 판정해 나머지를 건너뛴 채 몇 초 만에 성공으로 끝난다(ci.yml 의 그 잡 위 주석). 그
-실행은 시험을 돌지 않았으므로 측정이 아니다. 시험 스텝(이름에 표지 문구가 든 스텝)의 결론이
-`success` 인 실행만 그 잡의 측정으로 세고, 그렇지 않은 실행은 "시험 안 돈 실행"으로 따로 센다.
-조건부 잡은 `JOBS` 일곱의 표지에 들지 않아, 시험이 없는 실행이 나머지 잡의 측정을 가리지 않는다.
+조건부 잡(`GATED`): ci 의 `e2e-standalone` 과 `e2e-reference` 는 base 가 main 인 PR 과 main
+푸시에서만 시험하고 그 밖에서는 첫 스텝이 판정해 나머지를 건너뛴 채 몇 초 만에 성공으로
+끝난다(ci.yml 의 그 잡 위 주석). 그 실행은 시험을 돌지 않았으므로 측정이 아니다. 시험 스텝(이름에
+표지 문구가 든 스텝)의 결론이 `success` 인 실행만 그 잡의 측정으로 세고, 그렇지 않은 실행은 "시험 안
+돈 실행"으로 따로 센다. 조건부 잡은 `JOBS` 일곱의 표지에 들지 않아, 시험이 없는 실행이 나머지 잡의
+측정을 가리지 않는다.
 
 dev 로 가는 문서만의 PR 의 실행은 잡이 검사를 돌지 않고 성공하므로(ci.yml 의 `scope` 잡, ADR
 0035 이력 2026-12-25) 통째로 빼고 "좁힌 실행" 으로 센다. 알아보는 표지는 건너뛰는 잡이 남기는
@@ -37,7 +38,7 @@ release 워크플로(`--release`): `build` 와 `publish` 를 잰다(`RELEASE_JOB
 센다. 두 잡이 모두 표지를 가진 실행만 측정이고, 그렇지 않은 성공 실행은 "판 안 낸 실행"으로 센다.
 `--release` 에서는 실행 수(성공한 실행 가운데 판을 낸 것)가 적어 N 을 크게 줄 필요가 없다.
 
-못 보는 것: `e2e-standalone` 의 표지는 스텝 이름의 부분 문자열로 가른다. 그 시험 스텝은 이름이 없어
+못 보는 것: 조건부 잡의 표지는 스텝 이름의 부분 문자열로 가른다. 그 시험 스텝은 이름이 없어
 자동 이름(`Run pnpm … exec playwright test`)에 기대므로 스텝에 이름을 붙이면 표지가 맞지 않아 그
 잡의 측정이 0이 되고 종료 코드가 1이다. release 의 표지는 스텝 이름 전체 일치로 가른다. release.yml
 의 publish 잡에는 이름에 `공개` 를 담은 스텝이 둘(`공개`, `이미 공개된 판`)이라 부분 일치로 가르면
@@ -57,7 +58,10 @@ from datetime import datetime
 
 JOBS = ("python", "python-tools-widget-admin", "web", "e2e", "visual", "ticket", "verify")
 # 조건부 잡: 잡 이름 -> 시험을 돌았다는 표지 스텝 이름의 한 토막
-GATED = {"e2e-standalone": "e2e-standalone exec playwright test"}
+GATED = {
+    "e2e-standalone": "e2e-standalone exec playwright test",
+    "e2e-reference": "e2e-reference exec playwright test",
+}
 # release 워크플로: 잡 이름 -> 판을 냈다는 표지 스텝 이름
 RELEASE_JOBS = {"build": "아티팩트 올리기", "publish": "공개"}
 # 검사를 줄인 실행의 잡이 남기는 알림 스텝 이름의 한 토막
@@ -142,7 +146,7 @@ def measure_ci(limit: str, branch: tuple[str, ...]) -> int:
     gated: dict[str, list[float]] = {name: [] for name in GATED}
     gated_ids: dict[str, list[int]] = {name: [] for name in GATED}
     unmeasured: list[int] = []
-    not_run = 0
+    not_run = {name: 0 for name in GATED}
     absent = 0
     narrowed = 0
     for run in runs:
@@ -168,7 +172,7 @@ def measure_ci(limit: str, branch: tuple[str, ...]) -> int:
                     gated[job["name"]].append(mins)
                     gated_ids[job["name"]].append(rid)
                 else:
-                    not_run += 1
+                    not_run[job["name"]] += 1
         if not gated_seen:
             # 조건부 잡이 없던 시기의 실행이거나 그 잡이 성공으로 끝나지 않은 실행
             absent += 1
@@ -183,11 +187,14 @@ def measure_ci(limit: str, branch: tuple[str, ...]) -> int:
     if unmeasured:
         print(f"잡 일곱이 모두 성공으로 끝나지 않은 실행: {unmeasured}")
     report("", durations)
-    ran = sum(len(ids) for ids in gated_ids.values())
+    for name in GATED:
+        print(
+            f"조건부 잡 {name}: 시험이 든 실행 {len(gated_ids[name])}개, "
+            f"시험 안 돈 실행 {not_run[name]}개"
+        )
     print(
-        f"조건부 잡: 시험이 든 실행 {ran}개, 시험 안 돈 실행 {not_run}개, "
-        f"그 잡이 없거나 성공이 아닌 실행 {absent}개 "
-        f"(합 {ran + not_run + absent}, 좁히지 않은 성공 실행 {len(runs) - narrowed}개)"
+        f"조건부 잡이 하나도 없거나 성공이 아닌 실행 {absent}개"
+        f"(좁히지 않은 성공 실행 {len(runs) - narrowed}개)"
     )
     report("", gated)
     for name, ids in gated_ids.items():

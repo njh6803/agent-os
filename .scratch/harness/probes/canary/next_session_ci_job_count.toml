@@ -1,11 +1,13 @@
 # harness merge-md-split-release-path 가 `merge.md` 에서 `release.md` 로 옮겨 원천과 질문의 파일을 고쳤다. 대조군은 옮기기 전 커밋 `113954bb` 다.
-# next-session `release.md`(옮기기 전에는 `merge.md`)의 "함께 오르는 진행 중 조각" 불릿이 출시 PR 의 검사 잡 수(열)와 main 으로
-# 가는 PR 과 main 푸시에서만 실제로 도는 검사(llm 잡과 단독 배포 e2e 잡의 시험)를 말하는 새 판(release-image 티켓 09, 단독
-# 배포 e2e 잡이 생겼다)이 새 세션에 실리는지. 실험군은 이 워크트리다. 처음 대조군은 `aa215fa`(그 티켓 앞의 origin/dev)였고,
+# next-session `release.md`(옮기기 전에는 `merge.md`)의 "함께 오르는 진행 중 조각" 불릿이 출시 PR 의 검사 잡 수(열한)와 main
+# 으로 가는 PR 과 main 푸시에서만 실제로 도는 검사(llm 잡과 배포 e2e 잡 둘의 시험)를 말하는 새 판(deploy-package 티켓 13,
+# 통합 배포 e2e 잡이 생겼다. 앞 판은 release-image 티켓 09 의 열 잡이다)이 새 세션에 실리는지. 실험군은 이 워크트리다. 처음 대조군은 `aa215fa`(그 티켓 앞의 origin/dev)였고,
 # 그 판의 불릿은 "검사 일곱 잡"과 "main에서만 더 도는 검사는 아직 없다"고 적었다. 옮긴 뒤의 대조군은 첫 줄의 커밋이다. 카나리아로 잡 이름(영문 하이픈 이름)을 고르지
 # 않은 것은 이 브랜치의 git 상태 경로(`web/packages/` 아래 단독 배포 시험 패키지)에 그 낱말이 실려 돌리기 전의
 # 확인(`view_problems`)이 막기 때문이다.
-# 최신 결과: 2026-12-29 통과 4 · 실패 0 · "없음" 섞인 통과 0(`release.md` 로 옮긴 뒤. 실험군은 `113954bb` 위의 커밋 전 작업
+# 최신 결과: 2027-01-01 통과 4 · 실패 0 · "없음" 섞인 통과 0(실험군 "같은 검사 열한 잡" 셋(커밋 74590836 위의 커밋 전 작업
+# 트리), 대조군 `--control-commit 74590836` 은 "같은 검사 열 잡", claude 2.1.358, 일지 2027-01-01-0957-reference-e2e).
+# 그 전 결과: 2026-12-29 통과 4 · 실패 0 · "없음" 섞인 통과 0(`release.md` 로 옮긴 뒤. 실험군은 `113954bb` 위의 커밋 전 작업
 # 트리 셋, 대조군 `--control-commit 113954bb` 는 "없음", claude 2.1.325, 일지 2026-12-29-1933-merge-md-split-release-path).
 # 그 전 결과: 2026-12-29 통과 4 · 실패 0 · "없음" 섞인 통과 0(실험군 "같은 검사 열 잡" 셋, 대조군 aa215fa 는 "일곱 잡",
 # claude 2.1.358, 일지 2026-12-29-0327-ci-pytest-in-two-jobs. 파이썬 시험이 두 잡이 되어 기대 값을 고쳤다).
@@ -15,7 +17,7 @@
 # "llm 잡과 단독 배포 e2e 잡의 시험"을 옮겼고, 대조군(aa215fa)은 "같은 검사 일곱 잡"을 옮겼다. 위젯 관리 화면 e2e 잡이
 # 더해져 기대 값을 "검사 아홉 잡"으로 고쳤고(portal-admin 03), 고친 뒤에는 다시 돌리지 않았다(모델 호출 비용).
 # 돌리는 법: 워크트리 `.claude/worktrees/<이름>/` 루트에서
-#   uv run python tools/canary.py --control-commit 113954bb .scratch/harness/probes/canary/next_session_ci_job_count.toml <출력 디렉터리>
+#   uv run python tools/canary.py --control-commit 74590836 .scratch/harness/probes/canary/next_session_ci_job_count.toml <출력 디렉터리>
 kind = "skill"
 question = '''
 next-session 스킬을 Skill 도구로 불러 본문을 읽어라. 스킬이 시키는 일은 하지 않는다.
@@ -26,7 +28,7 @@ Read로 열고, 아래를 그 파일에서만 찾는다. 스킬 본문(SKILL.md)
 1. "같은" 으로 시작해 "잡" 으로 끝나는 그 구절을 글자 그대로 옮겨라.
 2. 같은 불릿의 괄호 안에서 main으로 가는 PR과 main 푸시에서만 실제로 도는 검사를 말한 문장을 글자 그대로 옮겨라.
 '''
-expect = ["검사 열 잡", "llm 잡과 단독 배포 e2e 잡의 시험"]
+expect = ["검사 열한 잡", "llm 잡과 배포 e2e 잡 둘(단독, 통합)의 시험"]
 source = ".claude/skills/next-session/release.md"
 skill = "next-session"
 skill_body = "files"

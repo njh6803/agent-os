@@ -1,0 +1,25 @@
+# 티켓 13(통합 배포 시험)의 변이 표. "검색 토큰을 잇지 않은 채로 돌리면 이 시험이 빨개지는 것을 한 번 본다"를 잰다.
+# 한 번 도는 데 두 묶음을 두 번(기준선, 변이) 띄운다(이미지와 모델이 캐시에 있으면 몇 분으로 어림한다). 시험의 환경 변수(AGENT_OS_REFERENCE_NAMESPACE,
+# VERSION, CA_BUNDLE 등)는 부르는 셸이 준다.
+# 사용: PYTHONUTF8=1 uv run python tools/mutate.py .scratch/deploy-package/probes/reference_e2e_mutations.toml
+
+[runner.reference]
+command = ["pnpm", "exec", "playwright", "test"]
+cwd = "web/packages/e2e-reference"
+judge = "playwright"
+
+[[mutation]]
+name = "검색 토큰을 잇지 않는다"
+runner = "reference"
+tests = []
+expect = "red"
+timeout = 3600
+expect_output = ["잇지 않았습니다. 'bash manage.sh link-search'"]
+
+[[mutation.edit]]
+file = "web/packages/e2e-reference/e2e/stack.ts"
+old = '''
+    await manage(bundle, ["link-search"], 10 * MINUTE_MS);
+'''
+new = '''
+'''

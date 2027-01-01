@@ -1,9 +1,9 @@
-"""web 이미지 셋(admin, widget, portal)의 Dockerfile 이 pnpm 작업공간과 어긋나지 않는지 보는 저장소
-상태 시험.
+"""web 이미지 넷(admin, widget, portal, widget-admin-ui)의 Dockerfile 이 pnpm 작업공간과 어긋나지
+않는지 보는 저장소 상태 시험.
 
-세 Dockerfile 의 `manifests` 단계는 작업공간의 모든 패키지 매니페스트를 먼저 복사해
+네 Dockerfile 의 `manifests` 단계는 작업공간의 모든 패키지 매니페스트를 먼저 복사해
 설치(`pnpm install --frozen-lockfile`)의 층을 소스와 가른다. 작업공간에 패키지가 하나 늘면
-세 파일에 그 줄을 더해야 하는데, 빠뜨리면 이미지 빌드가 잠금 파일과 어긋나 실패한다. 그 실패는
+네 파일에 그 줄을 더해야 하는데, 빠뜨리면 이미지 빌드가 잠금 파일과 어긋나 실패한다. 그 실패는
 이미지를 지을 때에야 드러나므로(CI 의 단독 배포 e2e 가 처음 본다) 여기서 Docker 없이 먼저 잡는다.
 `corepack prepare pnpm@<판>` 도 `web/package.json` 의 `packageManager` 와 같아야 한다.
 """
@@ -17,7 +17,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]
 WEB = REPO / "web"
 IMAGES = REPO / "deploy" / "images"
-WEB_IMAGES = ("admin", "widget", "portal")
+WEB_IMAGES = ("admin", "widget", "portal", "widget-admin-ui")
 
 _COPY = re.compile(r"^COPY\s+(\S+)\s+(\S+)\s*$")
 _PREPARE = re.compile(r"corepack prepare pnpm@(\S+)\s+--activate")
@@ -83,7 +83,7 @@ def package_manager_version(web: Path) -> str:
     return version.split("+")[0]
 
 
-def test_이_저장소의_web_이미지_셋은_작업공간_패키지_매니페스트를_모두_복사한다() -> None:
+def test_이_저장소의_web_이미지_넷은_작업공간_패키지_매니페스트를_모두_복사한다() -> None:
     expected = workspace_manifests(WEB)
     # 훑은 범위가 비면 위반 0 으로 조용히 초록이다.
     assert len(expected) >= 8, expected
@@ -97,7 +97,7 @@ def test_이_저장소의_web_이미지_셋은_작업공간_패키지_매니페�
         )
 
 
-def test_이_저장소의_web_이미지_셋은_package_json_의_pnpm_판을_쓴다() -> None:
+def test_이_저장소의_web_이미지_넷은_package_json_의_pnpm_판을_쓴다() -> None:
     expected = package_manager_version(WEB)
     for image in WEB_IMAGES:
         text = (IMAGES / f"{image}.Dockerfile").read_text(encoding="utf-8")

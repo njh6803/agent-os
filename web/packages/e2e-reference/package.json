@@ -1,0 +1,15 @@
+{
+  "name": "@agent-os/e2e-reference",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "e2e": "playwright test"
+  },
+  "devDependencies": {
+    "@agent-os/e2e-stack": "workspace:*",
+    "@agent-os/e2e-standalone": "workspace:*",
+    "@playwright/test": "^1.63.0",
+    "@types/node": "^24.19.0",
+    "typescript": "~5.9.3"
+  }
+}
