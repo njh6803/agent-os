@@ -2,7 +2,7 @@
 // 오른쪽 가장자리에 붙은 480px 이고, 좁은 폭(320)에서는 화면 전체를 덮는다. 시각은 트레이스의 UTC 값 그대로다(대화 화면의
 // 시각과 달리 시간대로 바꾸지 않는다). 읽는 일과 다시 읽는 일은 페이지 시험(pages/ConversationPage.test)이 본다.
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, fn, within } from "storybook/test";
+import { expect, fn, waitFor, within } from "storybook/test";
 import type { Trace } from "../../api/traces";
 import { RunPanel } from "./RunPanel";
 
@@ -164,6 +164,10 @@ export const Stopped: Story = {
     await expect(within(panel).getByText("중지한 계정")).toBeVisible();
     await expect(within(panel).getByText("kim.dev")).toBeVisible();
     await expect(within(panel).getByText("이미 처리됐을 수 있는 도구")).toBeVisible();
+    // 사진 비교는 화면 한 장만 찍는다. 패널 안에서 아래에 있는 중지 칸이 사진에 담기게 올려 둔다.
+    // 패널이 열리며 닫기 버튼에 주는 포커스가 뒤늦게 돌면 스크롤이 맨 위로 되돌아가, 포커스를 먼저 기다린다.
+    await waitFor(() => expect(within(panel).getByRole("button", { name: "닫기" })).toHaveFocus());
+    within(panel).getByText("실행 중지").scrollIntoView();
   },
 };
 

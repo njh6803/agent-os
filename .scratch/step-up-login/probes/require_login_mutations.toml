@@ -92,10 +92,12 @@ expect_output = ["At index 1 diff: 'progress' != 'failed'"]
 file = "src/agent_os/channel/http/end_user.py"
 old = '''
             user.principal,
+            handle=live.handle,
             login=_login_of(user),
 '''
 new = '''
             user.principal,
+            handle=live.handle,
             login=EndUserLogin(login_verified=True, anonymous_principal=None),
 '''
 

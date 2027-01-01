@@ -122,6 +122,7 @@ file = "src/agent_os/channel/http/end_user.py"
 old = '''
             body.request,
             user.principal,
+            handle=live.handle,
             previous_run=previous_run,
             login=_login_of(user),
             visible_agents=user.site.agents,
@@ -130,6 +131,7 @@ old = '''
 new = '''
             body.request,
             user.principal,
+            handle=live.handle,
             previous_run=previous_run,
             login=_login_of(user),
             visible_agents=user.site.agents,
@@ -146,6 +148,7 @@ file = "src/agent_os/channel/http/end_user.py"
 old = '''
             decision.to_core(),
             user.principal,
+            handle=live.handle,
             login=_login_of(user),
             visible_agents=user.site.agents,
             timeout_seconds=run_timeout_seconds,
@@ -153,6 +156,7 @@ old = '''
 new = '''
             decision.to_core(),
             user.principal,
+            handle=live.handle,
             login=_login_of(user),
             visible_agents=user.site.agents,
 '''

@@ -61,6 +61,12 @@ def test_승인자가_거부한_바로_뒤의_호출은_빼고_그_뒤의_것은
     assert _chosen(events[:2]).called_tools == ()
 
 
+def test_에이전트가_지어낸_거부_뒤의_성공한_호출은_든다() -> None:
+    # 거부 이벤트는 에이전트도 낼 수 있다. 승인자가 거부한 호출은 늘 실패라 성공한 호출은
+    # 빼지 않는다.
+    assert _chosen([_denied(), _called("send")]).maybe_done_tools == ("send",)
+
+
 def test_실패한_호출과_규칙이_빈_옛_기록의_성공은_든다() -> None:
     events = [_called("failed", ok=False), _called("old", rule=None)]
 

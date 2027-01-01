@@ -5,8 +5,9 @@
 //
 // - `readFrames`: 운영자 채널(`/runs`)의 재개 스트림. 프레임은 `data:` 한 줄이고 `event:`·`id:` 가 없다
 //   (`.claude/rules/http.md`). 항목은 생성 타입 `Event` 다.
-// - `readEndUserFrames`: 최종 사용자 경로의 스트림(위젯의 것). 프레임은 `data:` 한 줄과 `id:` 한 줄이다. 항목은
-//   생성 타입 `EndUserItem` 이고, 프레임의 `id` 가 결정의 `pause_index` 와 구독의 `Last-Event-ID` 가 된다.
+// - `readEndUserFrames`: 최종 사용자 경로의 스트림(위젯의 것). 항목의 프레임은 `data:` 한 줄과 `id:` 한 줄이다. 항목은
+//   생성 타입 `EndUserItem` 이고, 프레임의 `id` 가 결정의 `pause_index` 와 구독의 `Last-Event-ID` 가 된다. 모델이
+//   쓰고 있는 글의 조각(`writing`)은 항목이 아니라 `id:` 가 없는 프레임이다(ADR 0075).
 //
 // 둘 다 SSE 의 규칙대로 읽는다. 줄 끝은 `\r\n` 과 `\n` 이고, 홀로 선 `\r` 은 줄 끝으로 받지 않는다(서버가 보내지
 // 않는다). 술어를 지나지 못한 프레임은 버리지 않고 `data` 의 원문 그대로 넘긴다. `JSON.parse` 에 실패한 것도 같다.
@@ -23,7 +24,7 @@
 //   든 블록을 keepalive 값으로 낸다. 위젯의 무응답 판정이 그것을 세어, 도구가 오래 도는 동안에도 스트림이 살아
 //   있는지 안다(web-widget 명세 "api-client"). 나머지는 그 줄들을 원문으로 낸다.
 // - `id` 가 없거나, 십진 정수가 아니거나, 안전한 정수(`Number.isSafeInteger`)의 범위를 넘는 블록. 운영자 쪽은 술어를
-//   지나면 이벤트이고, 최종 사용자 쪽은 원문이다.
+//   지나면 이벤트이고, 최종 사용자 쪽은 원문이다. 다만 `id` 줄이 하나도 없는 `writing` 은 조각이다.
 // - 스트림이 끝날 때 남은 닫히지 않은 블록. 운영자 쪽은 닫힌 블록과 같은 길로 넘기고, 최종 사용자 쪽은 늘 `id` 없는
 //   원문으로 낸다(`unclosedFrame`).
 
@@ -35,19 +36,23 @@ export type Event = components["schemas"]["Event"];
 /** 계약의 최종 사용자 항목. 최종 사용자 스트림의 항목이 좁혀지는 타입이다. */
 export type EndUserItem = components["schemas"]["EndUserItem"];
 
+/** 계약의 조각. 모델이 쓰고 있는 글의 한 토막이고 항목이 아니다. */
+type Writing = components["schemas"]["Writing"];
+
 /** 재개 스트림의 프레임 하나. 술어를 지난 것은 이벤트이고, 지나지 못한 것은 `data` 의 원문 그대로다. */
 export type StreamFrame =
   | { readonly kind: "event"; readonly event: Event }
   | { readonly kind: "raw"; readonly raw: string };
 
 /**
- * 최종 사용자 스트림에서 온 블록 하나. 항목은 늘 십진 정수 `id` 를 든다. 술어나 `id` 를 지나지 못한 프레임은
- * `data` 의 원문(그것이 없으면 블록의 줄들)과 읽은 `id`(없거나 안전한 정수 범위의 십진 정수가 아니면 null)다. 스트림이 빈 줄로 닫기
- * 전에 끝나 남은 블록은 `id` 가 잘렸을 수 있어 늘 원문이고 `id` 가 null 이다. 주석만 든 블록은 서버의 keepalive 가
- * 왔다는 값이다.
+ * 최종 사용자 스트림에서 온 블록 하나. 항목은 늘 십진 정수 `id` 를 든다. 조각(`writing`)은 `id` 줄이 없는 블록이다.
+ * 술어나 `id` 를 지나지 못한 프레임은 `data` 의 원문(그것이 없으면 블록의 줄들)과 읽은 `id`(없거나 안전한 정수 범위의
+ * 십진 정수가 아니면 null)다. 스트림이 빈 줄로 닫기 전에 끝나 남은 블록은 `id` 나 글이 잘렸을 수 있어 늘 원문이고
+ * `id` 가 null 이다. 주석만 든 블록은 서버의 keepalive 가 왔다는 값이다.
  */
 export type EndUserFrame =
   | { readonly kind: "item"; readonly id: number; readonly item: EndUserItem }
+  | { readonly kind: "writing"; readonly writing: Writing }
   | { readonly kind: "raw"; readonly id: number | null; readonly raw: string }
   | { readonly kind: "keepalive" };
 
@@ -77,10 +82,18 @@ export const END_USER_ITEM_TYPES = {
   progress: true,
   paused: true,
   decided: true,
+  written: true,
   finished: true,
   failed: true,
   unfinished: true,
 } satisfies EndUserItemTypes;
+
+// 조각의 판별자. 항목 목록에 넣지 않는다. 항목은 `id` 를 들고 조각은 들지 않는다.
+const WRITING_TYPES = { writing: true } satisfies Record<Writing["type"], true>;
+
+function isWriting(value: unknown): value is Writing {
+  return hasKnownType(value, WRITING_TYPES);
+}
 
 /** 판별자만 본다. 객체이고 `type` 이 계약의 종류 가운데 하나면 참이다. 다른 필드는 서버를 믿는다. */
 export function isEvent(value: unknown): value is Event {
@@ -200,9 +213,14 @@ function endUserFrame(lines: readonly string[]): EndUserFrame {
     return { kind: "raw", id, raw: lines.join("\n") };
   }
   const parsed = parseJson(data);
-  return id !== null && parsed.ok && isEndUserItem(parsed.value)
-    ? { kind: "item", id, item: parsed.value }
-    : { kind: "raw", id, raw: data };
+  if (parsed.ok && id !== null && isEndUserItem(parsed.value)) {
+    return { kind: "item", id, item: parsed.value };
+  }
+  // `id` 줄이 아예 없어야 조각이다. 읽지 못한 `id` 를 단 것은 서버가 보내지 않는 모양이라 원문이다.
+  if (parsed.ok && lines.every((line) => fieldOf(line).name !== "id") && isWriting(parsed.value)) {
+    return { kind: "writing", writing: parsed.value };
+  }
+  return { kind: "raw", id, raw: data };
 }
 
 function parseJson(

@@ -75,7 +75,13 @@ def run_stop(
         if isinstance(event, ApprovalDenied):
             denied = True
         elif isinstance(event, ToolCalled):
-            refused = denied or event.rule in _REFUSED or (event.rule is None and not event.ok)
+            # 거부 이벤트는 에이전트도 낼 수 있어 성공한 호출까지 빼게 두지 않는다. 승인자가 거부한
+            # 호출은 런타임이 늘 실패로 적는다.
+            refused = (
+                (denied and not event.ok)
+                or event.rule in _REFUSED
+                or (event.rule is None and not event.ok)
+            )
             denied = False
             if not refused:
                 called.append(event.tool)

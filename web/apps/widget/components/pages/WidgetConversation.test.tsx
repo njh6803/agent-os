@@ -4,7 +4,7 @@
 
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
-import { gate, items, KEEPALIVE, frame, rejection, stream } from "../../testing/network";
+import { gate, items, KEEPALIVE, frame, rejection, stream, writing } from "../../testing/network";
 import { DEFAULT_VALUES, seedValues } from "../../testing/runtime";
 import { onTokenRequest, post, serveTokens, siteToken } from "../../testing/site";
 import {
@@ -248,7 +248,7 @@ test("calling 이 오면 줄의 첫 도구를 '부르는 중'으로 보이고, p
     stream([
       frame(0, { type: "started", run_id: "run_1" }),
       gates[0]?.wait ?? "",
-      frame(1, { type: "calling", tools: ["orders.lookup", "shipping.track"] }),
+      frame(1, { type: "calling", tools: ["orders.lookup", "shipping.track"], interim_text: null }),
       gates[1]?.wait ?? "",
       frame(2, { type: "progress", tool: "orders.lookup", ok: true }),
       gates[2]?.wait ?? "",
@@ -277,13 +277,51 @@ test("calling 이 오면 줄의 첫 도구를 '부르는 중'으로 보이고, p
   expect(screen.queryByRole("progressbar")).toBeNull();
 });
 
+test("쓰고 있는 글의 조각과 written 항목과 calling 의 interim_text 는 화면을 바꾸지 않고, 출력은 finished 의 것 하나다", async () => {
+  serveTokens();
+  const gates = [gate()];
+  onStart(() =>
+    stream([
+      frame(0, { type: "started", run_id: "run_1" }),
+      writing("start", "규정을 "),
+      writing("more", "찾아보겠습니다."),
+      frame(1, { type: "calling", tools: ["orders.lookup"], interim_text: "중간에 한 말" }),
+      frame(2, { type: "progress", tool: "orders.lookup", ok: true }),
+      writing("start", "답의 조각"),
+      writing("so_far", "답의 조각 전체"),
+      frame(3, { type: "written", text: "쓴 글" }),
+      // 앞 프레임이 모두 처리됐다는 것을 화면에서 볼 수 있게 두는 항목이다.
+      frame(4, { type: "calling", tools: ["shipping.track"], interim_text: null }),
+      gates[0]?.wait ?? "",
+      frame(5, { type: "finished", output: "끝" }),
+    ]),
+  );
+  const user = openWidget();
+  const expectNoStreamedText = () => {
+    for (const hidden of ["규정을", "중간에 한 말", "답의 조각", "쓴 글"]) {
+      expect(screen.queryByText(new RegExp(hidden))).toBeNull();
+    }
+  };
+
+  await ask(user, "요청");
+  await screen.findByRole("progressbar", { name: "shipping.track 부르는 중" });
+  expect(
+    screen.getAllByRole("listitem").some((item) => item.textContent === "orders.lookup성공"),
+  ).toBe(true);
+  expectNoStreamedText();
+  gates[0]?.open();
+
+  await findOutput("끝");
+  expectNoStreamedText();
+});
+
 test("같은 이름이 줄에 둘이면 progress 는 첫 것 하나만 빼고, 거부의 decided 는 줄을 바꾸지 않으며 그 도구는 progress(실패)로 빠진다", async () => {
   serveTokens();
   const gates = [gate(), gate()];
   onStart(() =>
     stream([
       frame(0, { type: "started", run_id: "run_1" }),
-      frame(1, { type: "calling", tools: ["refunds.issue", "refunds.issue"] }),
+      frame(1, { type: "calling", tools: ["refunds.issue", "refunds.issue"], interim_text: null }),
       frame(2, { type: "progress", tool: "refunds.issue", ok: true }),
       frame(3, { type: "decided", decision: "deny", reason: "아니요" }),
       gates[0]?.wait ?? "",
@@ -351,9 +389,9 @@ test("결말이 오면 도구 줄이 '도구 N개를 불렀습니다' 버튼 한
   onStart(() =>
     items(
       { type: "started", run_id: "run_1" },
-      { type: "calling", tools: ["orders.lookup"] },
+      { type: "calling", tools: ["orders.lookup"], interim_text: null },
       { type: "progress", tool: "orders.lookup", ok: true },
-      { type: "calling", tools: ["shipping.track"] },
+      { type: "calling", tools: ["shipping.track"], interim_text: null },
       { type: "progress", tool: "shipping.track", ok: false },
       { type: "finished", output: "끝" },
     ),
@@ -544,7 +582,7 @@ test("승인 묻기로 멈추면 진행 표시를 걷고 카드를 세워 입력
   onStart(() =>
     stream([
       frame(0, { type: "started", run_id: "run_1" }),
-      frame(1, { type: "calling", tools: ["refunds.issue"] }),
+      frame(1, { type: "calling", tools: ["refunds.issue"], interim_text: null }),
       frame(2, { type: "paused", tool: "refunds.issue", args: { amount: 1 } }),
       new Promise(() => {}),
     ]),
@@ -623,7 +661,7 @@ test("숨긴 status 영역 하나가 새 도구 줄과 끝난 출력을 차례�
   onStart(() =>
     items(
       { type: "started", run_id: "run_1" },
-      { type: "calling", tools: ["orders.lookup", "shipping.track"] },
+      { type: "calling", tools: ["orders.lookup", "shipping.track"], interim_text: null },
       { type: "progress", tool: "orders.lookup", ok: true },
       { type: "progress", tool: "shipping.track", ok: false },
       { type: "finished", output: "도착 예정입니다." },

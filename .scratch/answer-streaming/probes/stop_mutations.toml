@@ -11,10 +11,26 @@ expect_output = ["Left contains one more item: 'send'"]
 [[mutation.edit]]
 file = "src/agent_os/core/stop.py"
 old = '''
-            refused = denied or event.rule in _REFUSED or (event.rule is None and not event.ok)
+                (denied and not event.ok)
+                or event.rule in _REFUSED
 '''
 new = '''
-            refused = event.rule in _REFUSED or (event.rule is None and not event.ok)
+                event.rule in _REFUSED
+'''
+
+[[mutation]]
+name = "지어낸 거부 뒤의 성공한 호출도 뺌"
+tests = ["tests/core/test_stop.py"]
+expect = "red"
+expect_output = ["Right contains one more item: 'send'"]
+
+[[mutation.edit]]
+file = "src/agent_os/core/stop.py"
+old = '''
+                (denied and not event.ok)
+'''
+new = '''
+                denied
 '''
 
 [[mutation]]
