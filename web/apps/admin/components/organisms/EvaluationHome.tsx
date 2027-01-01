@@ -3,26 +3,41 @@
 // 읽지 못하면 실패 하나만 보인다(`.claude/rules/web-admin.md`). 평가도 세트도 없으면 탭 대신 무엇부터 해야 하는지를
 // 적는다.
 //
-// 평가 하나의 화면과 견주기로 가는 링크와 단추는 그 화면을 짓는 티켓이 단다. 눌러도 아무 데로도 가지 않는 단추를 먼저
-// 두지 않는다. 머리의 '평가 시작'은 시작 창을 열어 달라고 알릴 뿐이고 창은 pages 가 세운다. 평가 세트가 있고 '평가 관리'
-// 권한이 있을 때만 선다. 빈 화면과 평가 세트 탭의 "파일 올리기"는 올리기 창(`EvaluationUploadDialog`)을 연다(티켓 17).
-// 올리기 창도 읽기 골격 밖에 둔다. 저장이 거절된 직후 목록을 다시 읽다 실패해도 창과 고른 파일이 남는다.
+// 평가 하나의 화면으로 가는 링크는 줄의 시작한 때다. 견주기는 줄의 메뉴의 "견주기"이고 견줄 수 있는 평가에만 선다(티켓 23,
+// 그림에는 메뉴의 항목이 그려져 있지 않다). 메뉴는 '평가 관리' 권한이 있을 때만 서서, 없는 계정은 결과 화면에서 견준다. 고른 평가를 견줄 평가로 세운 견주기 화면에서 기준을 고른다. 머리의 '평가 시작'은 시작 창을 열어 달라고 알릴 뿐이고 창은 pages 가 세운다. 평가 세트가 있고 '평가 관리'
+// 권한이 있을 때만 선다. 빈 화면과 평가 세트 탭의 "파일 올리기"는 올리기 창(`EvaluationUploadDialog`)을 열고(티켓 17),
+// 그 옆의 "평가 세트 생성"은 이름만 적는 창(`CreateEvaluationSetDialog`)을 연다(티켓 27). 두 창 모두 읽기 골격 밖에 둔다.
+// 저장이 거절된 직후 목록을 다시 읽다 실패해도 창과 고른 파일이나 적은 이름이 남는다.
 //
 // 줄의 메뉴는 그 상태에서 할 수 있는 것만 보인다. 지우기는 확인 창을 거치고, 서버가 409 로 막으면 그 글이 창 안에 선다.
 // 확인 창은 읽기 골격 밖에 둔다. 골격 안에 두면 지우기가 거절된 직후 목록을 다시 읽다 실패할 때 창이 거절의 글과 함께
 // 통째로 사라진다(백업 목록과 같은 까닭이다).
 import { Alert, Button } from "@agent-os/ui";
 import { type ReactNode, useState } from "react";
-import type { Evaluation, EvaluationPage, EvaluationSet } from "../../api/evaluations";
+import type {
+  Evaluation,
+  EvaluationPage,
+  EvaluationSet,
+  EvaluationSetVersion,
+} from "../../api/evaluations";
 import { describeFailure } from "../../api/failure";
 import { formatMinute, localClock } from "../atoms/clock";
 import { EmptyLine } from "../molecules/EmptyLine";
-import { slotUnit, stateLabel } from "./EvaluationStatus";
+import { useGuardedRequest } from "../../hooks/useGuardedRequest";
+import { stateLabel } from "./EvaluationStatus";
+import {
+  finishedSentence,
+  incomparableReason,
+  mayRerun,
+  retryWork,
+  slotWords,
+} from "./evaluationText";
 import { FailureAlert } from "../molecules/FailureAlert";
 import type { EvaluationPermissions } from "./permissions";
 import { Tabs, tabId } from "../molecules/Tabs";
 import type { ActionMenuItem } from "./ActionMenu";
 import { ConfirmDeleteDialog } from "./ConfirmDeleteDialog";
+import { CreateEvaluationSetDialog } from "./CreateEvaluationSetDialog";
 import { EvaluationLines, EvaluationTable } from "./EvaluationList";
 import { EvaluationSetLines, EvaluationSetTable } from "./EvaluationSetList";
 import { EvaluationUploadDialog, type UploadActions } from "./EvaluationUploadDialog";
@@ -47,12 +62,6 @@ type DeleteTarget =
   | { readonly kind: "evaluation"; readonly row: Evaluation }
   | { readonly kind: "set"; readonly set: EvaluationSet };
 
-/** 화면 머리 아래에 서는 한 줄의 실패(중지, 이어 돌리기, 다시 돌리기). 다음 중지, 이어 돌리기, 다시 돌리기가 지운다. */
-interface Notice {
-  readonly title: string;
-  readonly cause: unknown;
-}
-
 interface EvaluationHomeProps extends ReadState<readonly EvaluationPage[]> {
   /** 평가 세트의 읽기. 새로 고침과 다시 확인하는 중은 위의 `ReadState` 가 함께 든다(쓰는 쪽이 둘 다 읽는다). */
   readonly sets: { readonly data: readonly EvaluationSet[] | undefined; readonly error: unknown };
@@ -62,10 +71,16 @@ interface EvaluationHomeProps extends ReadState<readonly EvaluationPage[]> {
   readonly actions: EvaluationHomeActions;
   /** 평가 세트 파일의 검사와 저장. */
   readonly upload: UploadActions;
+  /** 이름만으로 빈 평가 세트를 만든다. */
+  readonly createSet: (name: string) => Promise<EvaluationSetVersion>;
+  /** 평가 세트 하나의 화면으로 간다. */
+  readonly onOpenSet: (id: string) => void;
   /** 다음 쪽을 더 읽는다. */
   readonly onMore: () => void;
   /** 평가 시작 창을 연다. */
   readonly onOpenStart: () => void;
+  /** 이 평가를 견줄 평가로 세운 견주기 화면으로 간다. */
+  readonly onCompare: (id: string) => void;
   /** 열린 모양을 사진에 남기려는 스토리가 args 로 준다. 화면(pages)은 쓰지 않는다(`.claude/rules/web-design.md`). */
   readonly preview?: {
     /** 이 평가의 줄 끝 메뉴를 연 채 그린다. */
@@ -90,15 +105,18 @@ export function EvaluationHome({
   permissions,
   actions,
   upload,
+  createSet,
+  onOpenSet,
   onMore,
   onOpenStart,
+  onCompare,
   preview,
   ...read
 }: EvaluationHomeProps) {
   const clock = localClock();
-  const [pending, setPending] = useState(false);
-  const [notice, setNotice] = useState<Notice | null>(null);
+  const { pending, notice, run } = useGuardedRequest();
   const [uploading, setUploading] = useState(false);
+  const [creating, setCreating] = useState(false);
   const [deleting, setDeleting] = useState<DeleteTarget | null>(() => {
     const row =
       read.data === undefined
@@ -115,28 +133,12 @@ export function EvaluationHome({
   const total = loaded?.pages[0]?.total ?? 0;
   const empty = loaded !== undefined && loaded.sets.length === 0 && total === 0;
 
-  /** 중지, 이어 돌리기, 다시 돌리기를 보낸다. 가는 동안 다른 동작은 받지 않고, 실패하면 목록 위에 알린다. */
-  async function run(title: string, request: () => Promise<void>): Promise<void> {
-    if (pending) {
-      return;
-    }
-    setPending(true);
-    setNotice(null);
-    try {
-      await request();
-    } catch (cause) {
-      setNotice({ title, cause });
-    } finally {
-      setPending(false);
-    }
-  }
-
   /** 그 상태에서 할 수 있는 것만 담는다(명세 "상태와 차례"의 표, "미리 승인"의 권한). */
   function menuOf(
     row: Evaluation,
     { workerRunning }: { readonly workerRunning: boolean },
   ): readonly ActionMenuItem[] {
-    const rerunnable = !row.has_approved_tools || permissions.decideApprovals;
+    const rerunnable = mayRerun(row, permissions);
     const stop: ActionMenuItem = {
       label: "중지",
       run: () => {
@@ -149,6 +151,22 @@ export function EvaluationHome({
         setDeleting({ kind: "evaluation", row });
       },
     };
+    const compare: readonly ActionMenuItem[] =
+      incomparableReason(row) === null
+        ? [
+            {
+              label: "견주기",
+              run: () => {
+                onCompare(row.id);
+              },
+            },
+          ]
+        : [];
+    /** 끝났거나 중단된 평가의 메뉴. 다른 동작이 있으면 삭제 앞에 가르는 줄을 둔다. */
+    const settled = (rerun: ActionMenuItem | null): readonly ActionMenuItem[] => {
+      const before = rerun === null ? compare : [...compare, rerun];
+      return [...before, before.length === 0 ? remove : { ...remove, separated: true }];
+    };
     switch (row.state) {
       case "queued":
       case "running":
@@ -156,30 +174,28 @@ export function EvaluationHome({
       case "stopping":
         return workerRunning ? [] : [stop];
       case "interrupted":
-        return rerunnable
-          ? [
-              {
+        return settled(
+          rerunnable
+            ? {
                 label: "이어 돌리기",
                 run: () => {
                   void run("평가를 이어 돌리지 못했다", () => actions.resume(row.id));
                 },
-              },
-              { ...remove, separated: true },
-            ]
-          : [remove];
+              }
+            : null,
+        );
       case "finished": {
         const work = retryWork(row);
-        return rerunnable && work !== null
-          ? [
-              {
+        return settled(
+          rerunnable && work !== null
+            ? {
                 label: `실패한 항목 다시 돌리기(${work})`,
                 run: () => {
                   void run("실패한 항목을 다시 돌리지 못했다", () => actions.retry(row.id));
                 },
-              },
-              { ...remove, separated: true },
-            ]
-          : [remove];
+              }
+            : null,
+        );
       }
     }
   }
@@ -237,6 +253,16 @@ export function EvaluationHome({
               파일 올리기
             </Button>
           );
+          const createButton = (
+            <Button
+              variant="secondary"
+              onClick={() => {
+                setCreating(true);
+              }}
+            >
+              평가 세트 생성
+            </Button>
+          );
           const setProps = {
             sets: setRows,
             clock,
@@ -256,7 +282,16 @@ export function EvaluationHome({
                 </Alert>
               )}
               {empty ? (
-                <EmptyStart action={permissions.manage ? uploadButton("primary") : null} />
+                <EmptyStart
+                  action={
+                    permissions.manage ? (
+                      <>
+                        {uploadButton("primary")}
+                        {createButton}
+                      </>
+                    ) : null
+                  }
+                />
               ) : (
                 <>
                   <Tabs
@@ -311,7 +346,12 @@ export function EvaluationHome({
                           <p className="text-body text-text-muted">
                             저장할 때마다 판이 오르고 옛 판은 남는다.
                           </p>
-                          {permissions.manage ? uploadButton("secondary") : null}
+                          {permissions.manage ? (
+                            <div className="flex flex-wrap items-center gap-2">
+                              {uploadButton("secondary")}
+                              {createButton}
+                            </div>
+                          ) : null}
                         </div>
                         {setRows.length === 0 ? (
                           <EmptyLine icon="clipboard-check" iconSize="16">
@@ -345,6 +385,18 @@ export function EvaluationHome({
           }}
         />
       ) : null}
+      {creating ? (
+        <CreateEvaluationSetDialog
+          onCreate={createSet}
+          onCreated={(set) => {
+            setCreating(false);
+            onOpenSet(set.id);
+          }}
+          onClose={() => {
+            setCreating(false);
+          }}
+        />
+      ) : null}
       {deleting === null ? null : (
         <DeleteTargetDialog
           target={deleting}
@@ -359,19 +411,7 @@ export function EvaluationHome({
   );
 }
 
-/** 다시 돌리기가 할 일의 수("실행 2개, 판정 1개"). 할 것이 없으면 null 이다. */
-function retryWork(row: Evaluation): string | null {
-  const unit = slotUnit(row.rounds);
-  const work = [
-    row.retry_runs > 0 ? `실행 ${String(row.retry_runs)}${unit}` : null,
-    row.retry_verdicts > 0 ? `판정 ${String(row.retry_verdicts)}${unit}` : null,
-  ].filter((part) => part !== null);
-  return work.length === 0 ? null : work.join(", ");
-}
-
-/**
- * 평가 세트가 하나도 없을 때 무엇부터 해야 하는지(그림 empty). 그림의 "평가 세트 생성" 단추를 맡은 티켓은 아직 없다.
- */
+/** 평가 세트가 하나도 없을 때 무엇부터 해야 하는지(그림 empty). */
 function EmptyStart({ action }: { readonly action: ReactNode }) {
   return (
     <section
@@ -420,10 +460,8 @@ function DeleteTargetDialog({
     );
   }
   const { row } = target;
-  const unit = slotUnit(row.rounds);
-  // "개"는 받침이 없고 "번"은 있어 뒤의 조사가 다르다.
-  const subject = unit === "번" ? "이" : "가";
-  const state = `${stateLabel(row.state)}, ${String(row.slot_count)}${unit} 가운데 ${String(row.finished_count)}${unit}${subject} 끝났다`;
+  const { unit } = slotWords(row.rounds);
+  const state = `${stateLabel(row.state)}, ${finishedSentence(row)}`;
   return (
     <ConfirmDeleteDialog
       title="평가를 삭제한다"

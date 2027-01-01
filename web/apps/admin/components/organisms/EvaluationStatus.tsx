@@ -2,6 +2,7 @@
 // 쓴다(색만으로 상태를 보이지 않는다). 아이콘은 돌지 않는다. 진행은 화면이 다시 읽어야 바뀐다.
 import { Icon, type IconName } from "@agent-os/ui";
 import type { Evaluation } from "../../api/evaluations";
+import { interruptionReason, percentOf, slotWords } from "./evaluationText";
 
 const STATE = {
   queued: { icon: "circle", label: "기다리는 중" },
@@ -11,21 +12,9 @@ const STATE = {
   interrupted: { icon: "circle-pause", label: "중단됨" },
 } as const satisfies Record<Evaluation["state"], { icon: IconName; label: string }>;
 
-/** 중단된 까닭 한 줄(명세 "상태와 차례"의 셋). */
-const INTERRUPTION = {
-  stopped: "운영자가 중지했다",
-  restored: "백업을 복원했다",
-  account_blocked: "미리 승인한 계정이 막혔거나 '승인 결정' 권한을 잃었다",
-} as const satisfies Record<NonNullable<Evaluation["interruption"]>, string>;
-
 /** 상태의 글자. 확인 창이 함께 쓴다. */
 export function stateLabel(state: Evaluation["state"]): string {
   return STATE[state].label;
-}
-
-/** 자리를 세는 말. 반복이 1회면 "개", 2회 이상이면 "번"이다(명세 "셈"). */
-export function slotUnit(rounds: number): "개" | "번" {
-  return rounds > 1 ? "번" : "개";
 }
 
 /** 상태 칸. 도는 평가는 끝난 수와 진행 막대, 기다리는 평가는 앞의 수, 중단된 평가는 끝난 수와 까닭을 함께 보인다. */
@@ -65,7 +54,7 @@ export function EvaluationStatus({ row }: { readonly row: Evaluation }) {
         </span>
       ) : null}
       {row.interruption === null ? null : (
-        <span className="text-small text-text-muted">{INTERRUPTION[row.interruption]}</span>
+        <span className="text-small text-text-muted">{interruptionReason(row.interruption)}</span>
       )}
     </span>
   );
@@ -88,8 +77,7 @@ export function EvaluationAccuracy({ row }: { readonly row: Evaluation }) {
       <span className="flex items-center gap-2">
         {accuracy.counted === 0 ? null : (
           <span className="font-mono text-mono font-medium">
-            {/* 곱셈을 먼저 한다. 나눈 뒤 곱하면 23/40 이 57.4999…가 되어 보고서(58%)와 어긋난다. */}
-            {Math.round((accuracy.correct * 100) / accuracy.counted)}%
+            {percentOf(accuracy.correct, accuracy.counted)}%
           </span>
         )}
         <span className="text-text-muted">
@@ -99,7 +87,7 @@ export function EvaluationAccuracy({ row }: { readonly row: Evaluation }) {
       {accuracy.unjudged === 0 ? null : (
         <span className="text-small text-text-muted">
           판정 없음 {accuracy.unjudged}
-          {slotUnit(row.rounds)}
+          {slotWords(row.rounds).unit}
         </span>
       )}
     </span>

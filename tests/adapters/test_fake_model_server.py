@@ -14,21 +14,27 @@ import sys
 import threading
 import time
 from collections.abc import Callable
+from pathlib import Path
 
 import pytest
 from tests.adapters.fake_model_server import (
     CHAT_PATH,
+    RECEIVED_PATH,
     FakeModelServer,
     Received,
     Reply,
     completion,
     error_reply,
+    models_list_reply,
+    script_replies,
     tool_call,
 )
+from tools.probe_kit import LineReader
 
 # 몇 초 안에 닿는다는 단언의 상한. 홀로 돌면 0.1초 안쪽이고, 다른 시험과 겹친 부하를 넉넉히 덮는다
 # (`.claude/rules/tests.md`의 시간 단언).
 PATIENCE_SECONDS = 20.0
+FIXTURE = Path(__file__).with_name("fake_model_server.py")
 # 답을 늦추는 사례가 서버에 시키는 기다림. 클라이언트가 이보다 짧은 시간에 끊는다.
 SLOW_SECONDS = 2.0
 
@@ -286,6 +292,108 @@ def test_이미_끈_서버를_다시_꺼도_실패하지_않는다() -> None:
 def test_주소는_모델_파일의_base_url로_쓰는_v1_경로까지다() -> None:
     with FakeModelServer() as server:
         assert server.base_url == f"http://127.0.0.1:{server.port}/v1"
+
+
+def test_듣는_주소를_고르면_그_주소에서만_받는다() -> None:
+    # 리눅스와 윈도는 127.0.0.0/8 전체가 루프백이라 둘째 주소를 따로 만들지 않고 가른다.
+    with FakeModelServer(Reply.text(200, "a"), host="127.0.0.2") as server:
+        assert server.base_url == f"http://127.0.0.2:{server.port}/v1"
+        with pytest.raises(ConnectionRefusedError):
+            socket.create_connection(("127.0.0.1", server.port), timeout=PATIENCE_SECONDS)
+        connection = http.client.HTTPConnection("127.0.0.2", server.port)
+        assert _post(connection, CHAT_PATH, {}) == (200, b"a")
+        connection.close()
+
+
+def test_모든_주소에서_듣는_서버의_base_url_은_루프백이다() -> None:
+    with FakeModelServer(host="0.0.0.0") as server:
+        assert server.base_url == f"http://127.0.0.1:{server.port}/v1"
+
+
+def test_시험_안에서_띄운_서버는_목록_요청과_받은_요청_조회에도_대본을_쓴다() -> None:
+    """`test_model_check.py` 가 목록 요청의 답(401, 500, 늦은 답)을 대본으로 주는 길이다."""
+    with FakeModelServer(Reply.text(401, "첫째"), Reply.text(500, "둘째")) as server:
+        connection = http.client.HTTPConnection("127.0.0.1", server.port)
+        connection.request("GET", "/v1/models")
+        first = connection.getresponse()
+        first_body = first.read()
+        connection.request("GET", RECEIVED_PATH)
+        second = connection.getresponse()
+        second_body = second.read()
+        connection.close()
+    assert (first.status, first_body.decode()) == (401, "첫째")
+    assert (second.status, second_body.decode()) == (500, "둘째")
+
+
+def _get(connection: http.client.HTTPConnection, path: str) -> tuple[int, bytes]:
+    connection.request("GET", path)
+    response = connection.getresponse()
+    return response.status, response.read()
+
+
+def test_혼자_띄운_서버는_대본대로_답하고_목록_요청은_따로_답하며_받은_요청을_내준다(
+    tmp_path: Path,
+) -> None:
+    script = tmp_path / "script.json"
+    script.write_text(
+        json.dumps(
+            {
+                "models": ["local/gemma-4"],
+                "replies": [
+                    {"tool_calls": [{"name": "add", "arguments": '{"a": 1}'}]},
+                    {"content": "가짜 모델의 답"},
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+    command = [sys.executable, "-I", "-X", "utf8", str(FIXTURE), "--host", "127.0.0.2"]
+    command += ["--port", "0", "--script", str(script)]
+    process = subprocess.Popen(command, stdout=subprocess.PIPE, encoding="utf-8")
+    try:
+        assert process.stdout is not None
+        line = LineReader(process.stdout).readline(PATIENCE_SECONDS * 3)
+        assert line is not None, "서버가 뜨지 않았다"
+        word, port = line.split()
+        assert word == "listening"
+        connection = http.client.HTTPConnection("127.0.0.2", int(port), timeout=PATIENCE_SECONDS)
+
+        listed = _get(connection, "/v1/models")
+        assert listed == (200, models_list_reply(["local/gemma-4"]).body)
+        first = json.loads(_post(connection, CHAT_PATH, {"n": 1}, Authorization="Bearer k")[1])
+        _get(connection, "/v1/models")
+        second = json.loads(_post(connection, CHAT_PATH, {"n": 2})[1])
+        status, received = _get(connection, RECEIVED_PATH)
+        connection.close()
+    finally:
+        process.kill()
+        process.wait(timeout=PATIENCE_SECONDS)
+
+    call = first["choices"][0]["message"]["tool_calls"][0]["function"]
+    assert call == {"name": "add", "arguments": '{"a": 1}'}
+    assert first["choices"][0]["finish_reason"] == "tool_calls"
+    assert second["choices"][0]["message"]["content"] == "가짜 모델의 답"
+    assert status == 200
+    rows = json.loads(received)
+    assert [(row["method"], row["target"]) for row in rows] == [
+        ("GET", "/v1/models"),
+        ("POST", CHAT_PATH),
+        ("GET", "/v1/models"),
+        ("POST", CHAT_PATH),
+    ]
+    assert ["Authorization", "Bearer k"] in rows[1]["headers"]
+    assert json.loads(rows[1]["body"]) == {"n": 1}
+
+
+def test_대본에_모르는_칸이_있으면_띄우지_않는다() -> None:
+    with pytest.raises(ValueError, match="모르는 대본 칸"):
+        script_replies([{"contents": "오타"}])
+
+
+def test_대본의_상태_칸은_오류_답이_된다() -> None:
+    (reply,) = script_replies([{"status": 429, "message": "느리게"}])
+    assert reply.status == 429
+    assert json.loads(reply.body)["error"]["message"] == "느리게"
 
 
 def test_자식_프로세스에서도_그_주소로_요청이_닿는다() -> None:

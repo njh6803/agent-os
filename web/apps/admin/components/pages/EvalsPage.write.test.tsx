@@ -9,6 +9,7 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 import type { Evaluation } from "../../api/evaluations";
 import { api, envelope, network } from "../../testing/network";
 import { renderPage } from "../../testing/render";
+import { router } from "../../testing/router";
 import { evaluation, evaluationSet, serveEvaluations } from "../../testing/evaluations";
 import { signedIn } from "../../testing/session";
 import { EvalsPage } from "./EvalsPage";
@@ -71,15 +72,32 @@ describe("상태마다의 메뉴", () => {
   test.each([
     ["기다리는", { state: "queued" }, ["중지"]],
     ["도는", { state: "running" }, ["중지"]],
-    ["중단된", { state: "interrupted", interruption: "stopped" }, ["이어 돌리기", "삭제"]],
-    ["다 끝난", { state: "finished" }, ["삭제"]],
-    ["실행과 판정이 남은 끝난", { retry_runs: 2, retry_verdicts: 1 }, [RETRY, "삭제"]],
-    ["실행만 남은 끝난", { retry_runs: 2 }, ["실패한 항목 다시 돌리기(실행 2개)", "삭제"]],
-    ["판정만 남은 끝난", { retry_verdicts: 1 }, ["실패한 항목 다시 돌리기(판정 1개)", "삭제"]],
+    [
+      "중단된",
+      { state: "interrupted", interruption: "stopped" },
+      ["견주기", "이어 돌리기", "삭제"],
+    ],
+    [
+      "돌지 않은 자리가 있는 중단된",
+      { state: "interrupted", interruption: "stopped", finished_count: 1 },
+      ["이어 돌리기", "삭제"],
+    ],
+    ["다 끝난", { state: "finished" }, ["견주기", "삭제"]],
+    ["실행과 판정이 남은 끝난", { retry_runs: 2, retry_verdicts: 1 }, ["견주기", RETRY, "삭제"]],
+    [
+      "실행만 남은 끝난",
+      { retry_runs: 2 },
+      ["견주기", "실패한 항목 다시 돌리기(실행 2개)", "삭제"],
+    ],
+    [
+      "판정만 남은 끝난",
+      { retry_verdicts: 1 },
+      ["견주기", "실패한 항목 다시 돌리기(판정 1개)", "삭제"],
+    ],
     [
       "여러 회차를 돌린 끝난",
       { rounds: 3, retry_runs: 2 },
-      ["실패한 항목 다시 돌리기(실행 2번)", "삭제"],
+      ["견주기", "실패한 항목 다시 돌리기(실행 2번)", "삭제"],
     ],
   ] as const)("%s 평가의 메뉴는 할 수 있는 것만 보인다", async (_, changes, expected) => {
     only(changes);
@@ -107,7 +125,7 @@ describe("상태마다의 메뉴", () => {
     only({ state: "interrupted", has_approved_tools: true });
     const user = await open();
 
-    expect(await menuItems(user)).toEqual(["삭제"]);
+    expect(await menuItems(user)).toEqual(["견주기", "삭제"]);
   });
 
   test("다시 돌리기도 '승인 결정' 권한이 없으면 보이지 않는다", async () => {
@@ -115,7 +133,7 @@ describe("상태마다의 메뉴", () => {
     only({ retry_runs: 2, has_approved_tools: true });
     const user = await open();
 
-    expect(await menuItems(user)).toEqual(["삭제"]);
+    expect(await menuItems(user)).toEqual(["견주기", "삭제"]);
   });
 
   test("미리 승인한 도구가 없으면 '승인 결정' 권한이 없어도 이어 돌릴 수 있다", async () => {
@@ -123,7 +141,18 @@ describe("상태마다의 메뉴", () => {
     only({ state: "interrupted" });
     const user = await open();
 
-    expect(await menuItems(user)).toEqual(["이어 돌리기", "삭제"]);
+    expect(await menuItems(user)).toEqual(["견주기", "이어 돌리기", "삭제"]);
+  });
+
+  test("'견주기'는 그 평가를 견줄 평가로 세운 견주기 화면으로 간다", async () => {
+    only({});
+    const user = await open();
+
+    await choose(user, "견주기");
+
+    expect(router.push).toHaveBeenCalledWith(
+      "/evals/compare?other=11111111-0000-4000-8000-000000000001",
+    );
   });
 });
 

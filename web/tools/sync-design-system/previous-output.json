@@ -19,6 +19,8 @@
   "project/components/Markdown/preview.html",
   "project/components/Progress/README.md",
   "project/components/Progress/preview.html",
+  "project/components/RevealingMarkdown/README.md",
+  "project/components/RevealingMarkdown/preview.html",
   "project/components/StatusBadge/README.md",
   "project/components/StatusBadge/preview.html",
   "project/components/Switch/README.md",

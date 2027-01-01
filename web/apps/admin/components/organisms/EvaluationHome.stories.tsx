@@ -165,6 +165,7 @@ const meta = {
     onRefresh: fn(),
     onMore: fn(),
     onOpenStart: fn(),
+    onCompare: fn(),
     sets: { data: SETS, error: undefined },
     tab: "evaluations",
     onTabChange: fn(),
@@ -180,6 +181,8 @@ const meta = {
       check: fn(() => Promise.reject(new Error("이 스토리는 파일을 고르지 않는다"))),
       save: fn(async () => {}),
     },
+    createSet: fn(() => Promise.reject(new Error("이 스토리는 평가 세트를 만들지 않는다"))),
+    onOpenSet: fn(),
   },
 } satisfies Meta<typeof EvaluationHome>;
 
@@ -217,10 +220,11 @@ export const Sets: Story = {
     const shown = shownIn(canvasElement, "평가 세트");
     await expect(within(shown).getByText("없음")).toBeVisible();
     await expect(canvas.getByRole("button", { name: "파일 올리기" })).toBeVisible();
+    await expect(canvas.getByRole("button", { name: "평가 세트 생성" })).toBeVisible();
   },
 };
 
-/** 평가 세트도 평가도 없다(그림 empty). 탭은 없고 파일 올리기 단추만 선다. */
+/** 평가 세트도 평가도 없다(그림 empty). 탭은 없고 파일 올리기와 평가 세트 생성 단추만 선다. */
 export const Empty: Story = {
   args: {
     data: [{ worker_running: true, total: 0, active: [], evaluations: [], next_cursor: null }],
@@ -230,8 +234,9 @@ export const Empty: Story = {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole("heading", { level: 2, name: "평가 세트가 없다" })).toBeVisible();
     await expect(canvas.queryByRole("tab")).toBeNull();
-    await expect(canvas.getAllByRole("button")).toHaveLength(1);
+    await expect(canvas.getAllByRole("button")).toHaveLength(2);
     await expect(canvas.getByRole("button", { name: "파일 올리기" })).toBeVisible();
+    await expect(canvas.getByRole("button", { name: "평가 세트 생성" })).toBeVisible();
   },
 };
 
@@ -284,7 +289,7 @@ export const MenuOpen: Story = {
       within(menu)
         .getAllByRole("menuitem")
         .map((item) => item.textContent),
-    ).toEqual(["실패한 항목 다시 돌리기(실행 3개, 판정 1개)", "삭제"]);
+    ).toEqual(["견주기", "실패한 항목 다시 돌리기(실행 3개, 판정 1개)", "삭제"]);
   },
 };
 

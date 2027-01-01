@@ -37,12 +37,23 @@ next-session 지시문을 붙여 넣어 연 세션이다(Sonnet 5.6 / high, 요�
 시작 프롬프트: 대기열 precommit-cheap-checks-after-slow를 티켓 .scratch/harness/issues/precommit-mutation-check-first.md로 쓰고 한다
 브랜치: chore/precommit-mutation-check-first
 모델: Sonnet 5.6 / high. 2의 잇는 지시문
-읽을 것: docs/journal/2027-01-01-0017-precommit-mutation-check-first.md
-이어받을 상태: 인계: 셀프 리뷰 직전. 커밋하지 않은 변경이 워크트리에 있고 셀프 리뷰(/code-review)부터 한다. 일지: docs/journal/2027-01-01-0017-precommit-mutation-check-first.md
+읽을 것: docs/journal/2027-01-01-1135-precommit-mutation-check-first.md
+이어받을 상태: 인계: 셀프 리뷰 직전. 커밋하지 않은 변경이 워크트리에 있고 셀프 리뷰(/code-review)부터 한다. 일지: docs/journal/2027-01-01-1135-precommit-mutation-check-first.md
 확인할 선행 조건: 주 체크아웃 미갱신: 루트는 feature/02-receive-model-answer-in-pieces. 병합은 이 워크트리 사본의 next-session merge.md(없으면 SKILL.md)의 "워크트리에서 병합할 때"를 Read로 열어 따른다
 이번 요청 범위: PR과 병합까지
 ```
 
+open-session을 부른다 2027-01-01T01:58:08Z
+
+인계 못함 커밋 뒤: 새 세션 화면에서 스크립트가 폴더 경로를 읽지 못해 지시문을 보내지 않고 멈췄다(`fired=10:58:51`, "입력창 묶음에서 '환경:' 버튼을 찾지 못했다"). 제목을 되돌렸고 이 세션에서 잇는다. 새 세션 화면에 남은 지시문은 보내지 말라고 사용자에게 알린다.
+
+## 인계 실패 뒤(이 세션)
+
+- **회고 덧붙임.** 남은 화면을 보내게 하면 한 브랜치를 두 세션이 쥐어, `handoff.md`대로 잇고 남은 화면은 보내지 말라고 알렸다. 열린 `handoff-failed-open-asks-to-send-leftover`의 10회차로 센다. 열기가 멈춘 까닭(환경 버튼을 찾지 못함)은 `origin/dev`의 PR 904가 고친 것이라 따로 세지 않는다. 열기가 쓴 스크립트는 당겨지지 않은 루트의 옛 사본이었다.
+- **합치기.** `origin/dev`를 합쳤고 충돌은 예상대로 `mutation-table-checked-late` 하나였다. 이 브랜치의 "어디로" 줄과 `origin/dev`의 "승인" 줄을 모두 남겼다.
+- **병합 커밋 1회차(빨강).** 값싼 검사는 지났고 두 곳이 빨갰다. `pytest`는 1 failed, 12088 passed였고 실패는 `test_journal_names.py`다. 이 일지의 이름 앞부분 `2027-01-01-0017`이 `origin/dev`의 `open-session-env-menu-and-button` 일지와 겹쳐, `git mv`로 `2027-01-01-1135-...`로 옮기고 인용을 고쳤다. `web-verify`는 `lucide-react`의 `square` 아이콘을 다시 최적화하며 `optimized dependencies changed. reloading`을 찍고 테스트 파일 47개가 실패했다. 열린 `vite-reoptimizes-new-dependency-after-merge`의 9회차로 센다. 코드는 고치지 않고 다시 커밋한다.
+- **병합 커밋 2회차(빨강).** `web-verify`는 지났고 `pytest`만 2 failed, 12087 passed였다(2023초). `test_rerun_runner.py`의 동시 실행 시험 둘이 `assert 1 == 2`였다(두 회차가 겹치지 않았다). 그 파일만 따로 돌리면 63 passed였고(116초), 그때 CPU는 69%, 다른 체크아웃의 시험은 `rag-engine` 하나였다(`Win32_Process`를 손으로 봤다). 앞의 "커밋 시도" 3회차와 같은 종류(닫힌 0306)라 회차는 더하지 않고, 시험을 고치지 않고 다시 커밋한다.
+- **병합 커밋 3회차(git 오류).** 검사는 모두 지났고(`parallel-checks` 1134초) 커밋을 만들던 git 2.32가 `BUG: commit-reach.c:83: bad generation skip 9223372036854775807 > 914 at b59772851…`로 끝났다(종료 3). 공유하는 `.git/objects/info/commit-graph`가 검사 도중인 12:15에 다시 쓰여 있었고, `git commit-graph verify`는 지났고 `git merge-base --independent HEAD MERGE_HEAD`로는 재현되지 않았다. 다른 세션이 색인을 바꿔 난 것으로 어림한다. 4회차는 `git -c core.commitGraph=false commit`으로 그 색인을 읽지 않고 커밋한다. 검사는 건너뛰지 않는다.
 open-session을 부른다 2026-12-31T15:18:10Z
 
 ## 셀프 리뷰(새 세션, 2027-01-01)
@@ -92,3 +103,20 @@ open-session을 부른다 2026-12-31T15:18:10Z
 
 - 이 티켓에 남은 일은 PR, CI와 봇 리뷰, 병합이다. 병합 조건의 로컬 모델 시험 범위에는 들지 않는다.
 - 이 티켓이 뒤로 넘긴 일은 없다. 다음 작업은 병합 뒤 next-session의 결정표로 정한다.
+
+## 인계(커밋 뒤)
+
+이 세션의 제목은 `chore/precommit-mutation-check-first`였고, 인계하며 `(인계함)`을 붙인다. 지시문:
+
+```
+다음 작업: .scratch/harness/issues/precommit-mutation-check-first.md. 커밋까지 마친 브랜치를 푸시해 PR을 열고 CI와 봇 리뷰를 거쳐 병합한다
+다음 단계: 구현
+어디서: 새 세션. 주 체크아웃 미갱신이라 Skill 도구로 tidy-checkouts를 먼저 돌고(그 스킬이 사람에게 넘기는 것은 보고만 하고 답을 기다리지 않는다) 그 뒤 git worktree list에서 그 브랜치가 체크아웃된 자리를 찾아 워크트리면 EnterWorktree(path)로 들어가고 주 체크아웃이면 거기서 잇는다
+시작 프롬프트: 대기열 precommit-cheap-checks-after-slow를 티켓 .scratch/harness/issues/precommit-mutation-check-first.md로 쓰고 한다
+브랜치: chore/precommit-mutation-check-first
+모델: Sonnet 5.6 / high. 2의 잇는 지시문
+읽을 것: docs/journal/2027-01-01-1135-precommit-mutation-check-first.md
+이어받을 상태: 인계: 커밋 뒤. 티켓 닫기와 회고까지 커밋했고 푸시하지 않았다. 남은 것은 origin/dev 합치기(대기열 파일 mutation-table-checked-late의 이웃한 두 줄이 충돌한다. 양쪽을 남긴다), 푸시, PR, CI와 PR 봇 리뷰, 병합이다. PR 직전 CLI 리뷰는 지적 0으로 마쳤다. 이 일지의 인계 절은 커밋하지 않았으니 합치는 커밋에 싣는다. pre-commit의 시간 시험은 다른 세션의 시험이 함께 돌 때 네 번 빨갰다(일지 "커밋 시도"). 일지: docs/journal/2027-01-01-1135-precommit-mutation-check-first.md
+확인할 선행 조건: 주 체크아웃 미갱신: 루트는 feature/02-receive-model-answer-in-pieces. 병합은 이 워크트리 사본의 next-session merge.md(없으면 SKILL.md)의 "워크트리에서 병합할 때"를 Read로 열어 따른다
+이번 요청 범위: PR과 병합까지
+```

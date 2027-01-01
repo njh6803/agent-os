@@ -23,8 +23,8 @@
 //
 // 표지. 다 온 답이 기대한 모양이어야 그 글을 측정으로 센다. 사례 모음은 단위 시험의 기대(뼈대, 규칙)와 같은지, 지은 글은 든
 // 요소가 다 그려졌는지 본다. "없이"가 어긋난 글에서는 후보가 실제로 무엇인가 감추거나 링크를 벗겼어야 한다. 멈춘 답은 다 온
-// 글처럼 그렸을 때 어긋나는 자리가 있어야 하고, 닫는 괄호와 상한은 견주는 갈래가 실제로 갈려야 하고, 지금 부품의 결함은 다 온
-// 답에 실제로 있어야 하고, 시간은 길이에 비례해야 한다. 표지가 없는 회차는 측정 아님으로 세고 하나라도 있으면 1로 끝난다. 모두 측정이어도 후보의 틀린 링크가 0이 아니거나 `LIMITS` 에 없는 글이 어긋나면 2로 끝난다.
+// 글처럼 그렸을 때 어긋나는 자리가 있어야 하고, 닫는 괄호와 상한은 견주는 갈래가 실제로 갈려야 하고, 고친 결함 넷은 다 온
+// 답에서 다시 나오지 않아야 하고, 시간은 길이에 비례해야 한다. 표지가 없는 회차는 측정 아님으로 세고 하나라도 있으면 1로 끝난다. 모두 측정이어도 후보의 틀린 링크가 0이 아니거나 `LIMITS` 에 없는 글이 어긋나면 2로 끝난다.
 //
 // 서버 렌더한 HTML 을 jsdom 으로 읽는다. 브라우저의 배치와 움직임, 화면이 글을 풀어 보이는 빠르기는 보지 않는다. 스트레스 입력은
 // 길어서 이어진 순간의 묶음 넷(하나에 15자쯤)만 그린다.
@@ -43,10 +43,6 @@ const LIMITS = [
   ],
   ["정의가 뒤에 오는 참조 이미지", ["x41-image-reference"]],
   [
-    "글자나 숫자 바로 뒤의 별표 하나",
-    ["n32-english", "d35", "d38", "d39", "d47", "d58", "d59", "d60"],
-  ],
-  [
     "가운데에 온 출처",
     ["s08-paragraph-after-list", "s09-in-the-middle", "m16-text-after-sources", "가운데에 온 출처"],
   ],
@@ -57,7 +53,6 @@ const LIMITS = [
   ["세로줄로 시작하지 않는 표", ["세로줄로 시작하지 않는 표"]],
   ["꺾쇠로 싼 링크 주소 `[글](<주소>)`", ["x24-js-whitespace"]],
   ["역슬래시로 쓴 대괄호(지금 부품의 한계)", ["k7-after-literal-marks", "k8-after-cjk-repair"]],
-  ["한 문단의 물결표 둘(지금 부품의 결함)", ["한 문단의 물결표 둘"]],
   ["10겹 넘는 목록(원문으로 물러서는 가드)", ["nested-list-200"]],
 ];
 const reasonOf = (name) => LIMITS.find(([, names]) => names.includes(name))?.[0];
@@ -356,18 +351,43 @@ const rowsOf = (...titles) => rows.filter(({ title }) => titles.includes(title))
 const again = (list, variant) =>
   list.map(({ item, final }) => ({ item, held: measure(item, final, variant) }));
 
-/** 닫는 괄호를 주소의 끝으로 볼지. ADR 0075 는 공백, 줄바꿈, 닫는 괄호를 끝으로 적었다. */
+/** 한 글자씩 늘리는 동안 누를 수 있던 주소가 도로 글자가 된 순간. */
+function lostLinks({ input }, variant) {
+  const lost = [];
+  let raw = "";
+  let before = 0;
+  for (const char of input) {
+    raw += char;
+    const count = see(variant.draw(variant.keep(raw))).links.length;
+    if (count < before) lost.push(raw.slice(-30));
+    before = count;
+  }
+  return lost;
+}
+
+/**
+ * 닫는 괄호를 주소의 끝으로 볼지. ADR 0075 는 공백, 줄바꿈, 닫는 괄호를 끝으로 적었다. answer-markdown 05 가 부품을 고쳐 짝이
+ * 맞지 않는 닫는 괄호에서 주소가 끝나므로 다른 주소가 눌리지는 않는다. 남는 차이는 `)` 에서 누를 수 있게 된 주소가 바로 뒤에
+ * 글자가 오면 도로 글자가 되는 것이다. 긴 입력의 표본은 뺀다.
+ */
 function compareEnds() {
-  const chosen = rowsOf(ADDRESSES, ANSWERS, CORNERS, RANDOM);
+  const chosen = rowsOf(ADDRESSES, ANSWERS, CORNERS);
   const paren = again(chosen, VARIANTS.paren);
-  console.log("\n## 닫는 괄호를 주소의 끝으로 볼지(주소가 든 네 묶음)");
-  console.log(`- 공백과 줄바꿈만 끝이다(후보): 틀린 링크 ${total(chosen, "held", "wrong")}`);
-  const wrong = paren.filter(({ held }) => held.counts.wrong > 0);
-  const first = wrong[0]?.held.notes.find(({ kind }) => kind === "wrong");
-  console.log(
-    `- 닫는 괄호도 끝이다(ADR 0075 의 글자): 틀린 링크 ${total(paren, "held", "wrong")}, 글 ${wrong.length}편. 보기: ${wrong[0]?.item.name} @${first?.length} ${first?.detail}`,
-  );
-  round("닫는 괄호 갈래", wrong.length > 0 ? [] : ["두 갈래가 갈리는 글이 없다"]);
+  console.log("\n## 닫는 괄호를 주소의 끝으로 볼지(주소가 든 세 묶음)");
+  const [kept, ended] = [
+    ["공백과 줄바꿈만 끝이다(후보)", chosen, VARIANTS.held],
+    ["닫는 괄호도 끝이다(ADR 0075 의 글자)", paren, VARIANTS.paren],
+  ].map(([label, list, variant]) => {
+    const lost = list.flatMap(({ item }) =>
+      lostLinks(item, variant).map((tail) => `${item.name} ${JSON.stringify(tail)}`),
+    );
+    console.log(
+      `- ${label}: 틀린 링크 ${total(list, "held", "wrong")}, 누를 수 있던 주소가 도로 글자가 된 순간 ${lost.length}`,
+    );
+    for (const entry of lost.slice(0, 3)) console.log(`    ${entry}`);
+    return lost.length;
+  });
+  round("닫는 괄호 갈래", ended > kept ? [] : ["두 갈래가 갈리는 글이 없다"]);
 }
 
 /** 짝을 기다리는 길이에 상한을 둘지. 짝이 끝내 오지 않는 글에서 화면이 얼마나 오래 멈추는지와 맞바꾸는 값이다. */
@@ -398,9 +418,12 @@ function comparePatience() {
   round("상한 갈래", bites && hurts && free.longest > 60 ? [] : ["상한이 걸리는 글이 없다"]);
 }
 
-/** 후보와 상관없이 지금 부품이 다 온 답에서 잘못 그리는 것. 재다가 드러났다. */
-function presentFaults() {
-  console.log("\n## 지금 부품이 다 온 답에서 잘못 그리는 것");
+/**
+ * 후보와 상관없이 부품이 다 온 답에서 잘못 그리던 것 넷. 재다가 드러났고 answer-markdown 05 가 고쳤다. 고친 모습이 표지라,
+ * 다시 잘못 그리면 측정 아님이 된다.
+ */
+function fixedFaults() {
+  console.log("\n## answer-markdown 05 가 고친 결함이 다 온 답에서 다시 나오지 않는지");
   const written = `https://${HOST}`;
   for (const [name, right] of [
     ["주소에 붙은 조사", `${written}/`],
@@ -408,7 +431,10 @@ function presentFaults() {
   ]) {
     const { links } = see(kit.whole(EDGES[name]));
     console.log(`- ${name}: ${JSON.stringify(EDGES[name])} 의 링크가 ${links.join(" ")} 로 간다`);
-    round(`결함: ${name}`, links.length === 1 && links[0] !== right ? [] : ["바른 주소로 간다"]);
+    round(
+      `고친 결함: ${name}`,
+      links.length === 1 && links[0] === right ? [] : ["바른 주소로 가는 링크 하나가 아니다"],
+    );
   }
   for (const [name, text, tag, what] of [
     ["한 문단의 물결표 둘", EDGES["한 문단의 물결표 둘"], "del", "취소선"],
@@ -416,10 +442,8 @@ function presentFaults() {
   ]) {
     see(kit.whole(text));
     const marked = [...holder.querySelectorAll(tag)].map((node) => node.textContent);
-    console.log(
-      `- ${name}: ${JSON.stringify(text)} 에서 ${JSON.stringify(marked)} 이 ${what}이 된다`,
-    );
-    round(`결함: ${name}`, marked.length > 0 ? [] : [`${what}이 없다`]);
+    console.log(`- ${name}: ${JSON.stringify(text)} 에서 ${what} ${marked.length}곳`);
+    round(`고친 결함: ${name}`, marked.length === 0 ? [] : [`${what}이 생겼다`]);
   }
 }
 
@@ -442,7 +466,7 @@ if (randomCount === undefined) {
   stopped();
   compareEnds();
   comparePatience();
-  presentFaults();
+  fixedFaults();
   round("시간", timing());
 }
 

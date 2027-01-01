@@ -1,6 +1,6 @@
 # open-session-env-menu-item-not-found: 인계 열기(`tools/open_session.ps1 -Action send`)가 새 세션 화면의 폴더가 다른 저장소인 것을 보고 환경 버튼으로 고치려다 환경 메뉴에서 이 저장소의 항목을 찾지 못해 멈췄고, 인계하지 못한 세션이 그대로 이었다
 
-**상태:** 열림
+**상태:** 닫힘 (.scratch/harness/issues/open-session-env-menu-and-button.md, 2027-01-01, 옛 코드가 찾던 라디오 항목이 `환경` 하위 메뉴 안으로 옮겨져 첫 메뉴에서 찾지 못했다. 이제 `폴더` 하위 메뉴에서 전체 경로가 같은 항목을 고른다. 늦게 그려진 것이 아니었다)
 **어디로:** `tools/open_session.ps1`의 `Select-ComposerFolder`: 앱의 마지막 폴더가 다른 저장소일 때 환경 메뉴에 무엇이 보이는지 먼저 잰다(`.scratch/harness/probes/composer_env_menu.ps1`을 그 조건에서 돌린다). 그 뒤 고친다. 항목이 늦게 그려진 것이면 기다리는 시간을, 다른 저장소의 환경이 다른 자리에 있으면 찾는 자리를 고친다
 **승인:** 자체 승인 2026-12-24, 0378의 11회차(닫힌 0378이 4회차였다), 일지 2026-12-22-1840-answer-eval-design.md, 2026-12-23-0519-portal-login-admin-screens.md, 2026-12-23-0121-answer-eval-screens.md, 2026-12-23-0825-portal-login-admin-spec.md, 2026-12-23-1443-answer-eval-spec.md, 2026-12-23-0003-portal-login-tickets.md, 2026-12-24-0840-answer-eval-tickets.md, 자체 승인 2026-12-24, 12회차, 일지 2026-12-24-1541-register-and-read-login-servers.md. ADR 불필요 자체 승인 2026-12-28, 13회차, 일지 2026-12-27-2118-login-cookies-and-token-answers.md. 자체 승인 2026-12-28, 14회차, 일지 2026-12-28-1207-worker-service-and-compared-models.md. 자체 승인 2026-12-30, 15회차, 일지 2026-12-29-1933-merge-md-split-release-path.md. 자체 승인 2026-12-30, 16회차, 일지 2026-12-29-1924-probe-measured-mark-hook.md.
 

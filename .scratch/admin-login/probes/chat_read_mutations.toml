@@ -117,7 +117,7 @@ expect = "red"
 expect_output = ["expected <aside id=\"run-panel\""]
 
 [[mutation.edit]]
-file = "web/apps/admin/components/organisms/RunPanel.tsx"
+file = "web/apps/admin/hooks/useSidePanel.ts"
 old = '''
       if (event.key === "Escape") {
 '''

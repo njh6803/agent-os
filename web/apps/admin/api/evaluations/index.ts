@@ -6,6 +6,29 @@ import { failureOf, unreachable } from "../failure";
 import { operatorClient } from "../session";
 
 export {
+  type AnswerFilter,
+  deleteVerdict,
+  type EvaluationAnswer,
+  type EvaluationAnswerCounts,
+  type EvaluationAnswerRow,
+  type EvaluationAnswers,
+  listEvaluationAnswers,
+  readEvaluationAnswer,
+  saveVerdict,
+  type VerdictSave,
+} from "./answers";
+export {
+  compareEvaluations,
+  type ComparedPair,
+  type DownloadReport,
+  type EvaluationComparison,
+  type EvaluationReportFile,
+  readComparisonReport,
+  readEvaluationReport,
+  type ReportChoice,
+  type ReportFormat,
+} from "./comparisons";
+export {
   checkEvaluationSetFile,
   createEvaluationSet,
   type EvaluationItem,
@@ -22,17 +45,42 @@ export {
 export type Evaluation = components["schemas"]["EvaluationSummaryRow"];
 export type EvaluationPage = components["schemas"]["EvaluationList"];
 export type EvaluationSet = components["schemas"]["EvaluationSetRow"];
+/** 평가 하나의 결과 화면이 읽는 값. 평가의 줄(`Evaluation`)에 조건, 요약 숫자, 알림이 더해진다. */
+export type EvaluationDetail = components["schemas"]["Evaluation"];
 export type EvaluationAgent = components["schemas"]["EvaluationAgent"];
 export type EvaluationStart = components["schemas"]["EvaluationStart"];
+/** 항목 표의 줄과 회차와 시도(`GET /evaluations/{id}/items`), 실행 하나(`…/runs/{run_id}`). */
+export type EvaluationItemList = components["schemas"]["EvaluationItemList"];
+export type EvaluationItemRow = components["schemas"]["EvaluationItemRow"];
+export type EvaluationRound = components["schemas"]["EvaluationItemRound"];
+export type EvaluationAttempt = components["schemas"]["EvaluationAttemptRow"];
+export type EvaluationRun = components["schemas"]["EvaluationRun"];
+export type ItemFilter = keyof components["schemas"]["EvaluationItemCounts"];
 export type ApprovedTool = components["schemas"]["EvaluationApprovedTool"];
 
 /**
  * 평가 목록의 한 쪽(`GET /evaluations`). 도는 것과 기다리는 것(`active`)은 쪽과 상관없이 전부가 도는 차례로 오고, 나머지는
- * 최근에 시작한 것부터 쪽으로 온다. 커서가 null 이면 첫 쪽이다.
+ * 최근에 시작한 것부터 쪽으로 온다. 커서가 null 이면 첫 쪽이다. `limit` 을 주지 않으면 서버의 기본 쪽 크기다.
  */
-export async function listEvaluations(after: string | null): Promise<EvaluationPage> {
+export async function listEvaluations(
+  after: string | null,
+  limit?: number,
+): Promise<EvaluationPage> {
   const { data, error, response } = await operatorClient()
-    .GET("/evaluations", { params: { query: { after } } })
+    .GET("/evaluations", { params: { query: { after, limit } } })
+    .catch((cause: unknown) => {
+      throw unreachable(cause);
+    });
+  if (data === undefined) {
+    throw failureOf(response.status, error);
+  }
+  return data;
+}
+
+/** 평가 하나(`GET /evaluations/{id}`). 없는 평가면 404 이고, 식별자의 꼴이 틀리면 422 다. */
+export async function readEvaluation(id: string): Promise<EvaluationDetail> {
+  const { data, error, response } = await operatorClient()
+    .GET("/evaluations/{evaluation_id}", { params: { path: { evaluation_id: id } } })
     .catch((cause: unknown) => {
       throw unreachable(cause);
     });
@@ -138,4 +186,37 @@ export async function startEvaluation(body: EvaluationStart): Promise<void> {
   if (!response.ok) {
     throw failureOf(response.status, error);
   }
+}
+
+/** 거르기에 맞는 항목 전부와 거르기마다의 수(`GET /evaluations/{id}/items`). 쪽을 나누지 않는다. */
+export async function listEvaluationItems(
+  id: string,
+  show: ItemFilter,
+): Promise<EvaluationItemList> {
+  const { data, error, response } = await operatorClient()
+    .GET("/evaluations/{evaluation_id}/items", {
+      params: { path: { evaluation_id: id }, query: { show } },
+    })
+    .catch((cause: unknown) => {
+      throw unreachable(cause);
+    });
+  if (data === undefined) {
+    throw failureOf(response.status, error);
+  }
+  return data;
+}
+
+/** 평가의 실행 하나와 그 이벤트(`GET /evaluations/{id}/runs/{run_id}`). 기록이 없으면 `events` 가 null 이다. */
+export async function readEvaluationRun(id: string, runId: string): Promise<EvaluationRun> {
+  const { data, error, response } = await operatorClient()
+    .GET("/evaluations/{evaluation_id}/runs/{run_id}", {
+      params: { path: { evaluation_id: id, run_id: runId } },
+    })
+    .catch((cause: unknown) => {
+      throw unreachable(cause);
+    });
+  if (data === undefined) {
+    throw failureOf(response.status, error);
+  }
+  return data;
 }

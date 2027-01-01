@@ -45,7 +45,7 @@ interface ReadSectionProps<T> extends ReadState<T> {
   readonly actions?: ReactNode;
   /**
    * 머리의 단추 묶음이 좁은 폭(`wide` 미만)에서 줄을 바꾸는지. 기본은 "nowrap"이다. 단추가 많아 320px 에 한 줄로 서지 않는
-   * 화면(평가 세트의 판 고르기와 저장)만 "wrap"을 준다. 넓은 폭에서는 한 줄이다.
+   * 화면(평가 세트의 판 고르기와 저장, 평가 결과, 평가 둘 견주기)만 "wrap"을 준다. 넓은 폭에서는 한 줄이다.
    */
   readonly actionsWrap?: "wrap" | "nowrap";
   /**
