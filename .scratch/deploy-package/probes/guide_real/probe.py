@@ -15,6 +15,7 @@
 6. 치지 않은 블록을 찍는다.
 
 **표지.** 명령의 회차는 종료 코드를 보고, 안내가 화면에 뜬다고 적은 글이 있으면 그 글까지 본다.
+`manage.sh backup` 의 회차는 결과 표의 세 곳이 모두 "만들었습니다"인지 본다.
 결과를 따로 보는 회차(뜬 컨테이너, 모델 서버가 받은 검색 결과, cron 로그, 옮긴 파일, 닿는 포트,
 컨테이너의 이미지)는 그 결과를 읽는다. 8절 6번의 새 묶음 경로, 5절이 적으라는 줄, 8절이 고치라는
 키 이름은 묶음의 README.md 에서 읽는다.
@@ -90,6 +91,15 @@ TOKEN = "표지문서일곱"
 ANSWER = (
     "육아휴직은 자녀 1명당 최대 1년까지 쓸 수 있습니다. [1]\n\n출처\n"
     "1. rules, 전문 (갱신일 2027-01-01)"
+)
+BACKUP_LINE = "bash manage.sh backup"
+# 그 줄이 끝에 찍는 결과 표. 종료 코드만 보면 표를 찍기 전에 0 으로 끝나는 회귀를 놓친다. 표의
+# "만들었습니다"는 Compose 의 종료 코드를 옮긴 글이라, 백업 파일이 생겼는지는 보지 않는다.
+BACKUP_SIGN = (
+    "== 결과 ==\n"
+    "  Agent OS (agent-os/)  만들었습니다(종료 0)\n"
+    "  위젯 관리 서버 (agent-os/)  만들었습니다(종료 0)\n"
+    "  문서 검색 서버 (rag-engine/)  만들었습니다(종료 0)\n"
 )
 
 
@@ -592,7 +602,7 @@ class Install:
         shell, rounds = self.shell, self.rounds
         self.type("11절: status", "bash manage.sh status", sign="== 컨테이너 ==")
         self.type("11절: diag", "bash manage.sh diag", sign="진단 폴더:")
-        self.type("7절: backup", "bash manage.sh backup")
+        self.type("7절: backup", BACKUP_LINE, sign=BACKUP_SIGN)
         cron = re.search(r"^0 3 \* \* \* (.+)$", self.readme(), re.MULTILINE)
         assert cron is not None
         log = self.home / "backup.log"
@@ -674,7 +684,7 @@ class Install:
             "cd ../rag-engine",
             "docker compose stop server worker admin",
             "cd ..",
-            "bash manage.sh backup",
+            BACKUP_LINE,
             "tar xzf <받은 위치>/agent-os-reference-<새 판>.tar.gz -C ..",
             "rm -rf old-integrated",
             "mkdir old-integrated",
@@ -684,7 +694,8 @@ class Install:
             "cp ../agent-os-reference-<새 판>/join/agent-os.yaml "
             "../agent-os-reference-<새 판>/join/rag-engine.yaml join/",
         ):
-            self.type(f"8절: {block[:40]}", block, **values)
+            sign = BACKUP_SIGN if block == BACKUP_LINE else ""
+            self.type(f"8절: {block[:40]}", block, sign=sign, **values)
         # 6번은 두 단독 배포 안내의 차례다. 그 안내의 명령이라 `Guide` 를 거치지 않는다. 새 묶음의
         # 경로는 안내의 표에 적힌 글자를 그대로 쓴다(틀리면 `cp` 가 실패한다).
         found = re.findall(
