@@ -1,0 +1,1 @@
+- PR 908을 여닫는 클라우드 세션이 `pr-merge` 스킬과 `merge.md`가 적은 `gh pr view`·`gh pr checks`·`gh pr merge` 대신 `gh api` 명령을 새로 지었다.
