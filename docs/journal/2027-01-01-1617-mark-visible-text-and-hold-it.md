@@ -210,3 +210,41 @@ open-session을 부른다 2027-01-01T09:17Z
 ## 다음
 
 PR을 열어 병합한다. 병합 뒤 `next-session`이 다음 티켓을 고른다. 이 티켓에 막혀 있던 것에는 04(최종 사용자 채널이 조각을 보낸다)와 09(사람의 중지)가 있다.
+
+## PR 연 뒤 인계
+
+2027-01-01. PR [#910](https://github.com/njh6803/agent-os/pull/910)을 base `dev`로 열었고 로컬 모델 시험 기록을 PR 코멘트로 남겼다. 푸시 전에 `uv run python tools/run_checks.py`가 전체 통과했다(출력의 web-verify 599.9초, pytest 1074.5초 Passed). 이 세션의 컨텍스트가 문턱을 넘어 경계 `PR 연 뒤`에서 새 세션에 넘긴다. 이 세션의 제목은 `feature/03-mark-visible-text-and-hold-it`이었다. 이 절은 인계 때 커밋하지 않고 작업 트리에 두었다.
+
+지시문:
+
+```
+다음 작업: .scratch/answer-streaming/issues/03-mark-visible-text-and-hold-it.md. PR #910의 봇 회차를 거쳐 병합한다
+다음 단계: PR 반영·병합
+어디서: 새 세션. 로컬 모델 시험의 키가 있는 사용자 PC에서 연다. git worktree list에서 그 브랜치가 체크아웃된 자리를 찾아 워크트리면 EnterWorktree(path)로 들어가고 주 체크아웃이면 거기서 잇는다
+시작 프롬프트: /implement .scratch/answer-streaming/issues/03-mark-visible-text-and-hold-it.md
+브랜치: feature/03-mark-visible-text-and-hold-it
+모델: Sonnet 5.6 / high. 2의 잇는 지시문
+읽을 것: docs/journal/2027-01-01-1617-mark-visible-text-and-hold-it.md
+이어받을 상태: 인계: PR 연 뒤, 일지 docs/journal/2027-01-01-1617-mark-visible-text-and-hold-it.md. PR https://github.com/njh6803/agent-os/pull/910 은 열렸고 CI가 도는 중이었다. next-session merge.md 2(봇 회차)부터 한다. 첫 @coderabbitai review 코멘트도 아직 남기지 않았다. 로컬 모델 시험은 통과했고 기록은 일지와 PR 코멘트에 있다. 병합 뒤 sweep을 친다. 봇 지적으로 시험 범위의 파일을 고치면 다시 돌려야 하고, GPU를 다시 빌릴 때는 비용을 다시 보여 확인받는다. 앞 세션에서 사용자는 선택 화면에서 "병합까지 진행"을 골랐다(일지). 일지의 변경은 커밋하지 않고 작업 트리에 두었으니 다음 커밋에 싣는다. 이 PC에서는 git commit(문서만 커밋과 병합 충돌 커밋 포함), run_checks.py, 전체나 -n pytest, -m llm, GPU, e2e, web 전체 시험·verify·빌드, Docker 이미지 빌드를 한 번에 한 세션만 한다. 중재 세션(Agent-OS와 RAG 엔진 세션 중재, local_58cfb1f7-77b8-4448-bbfb-2105441c045d)이 사용자의 요청이라며 알린 규칙이다. 차례를 청해 "시작하세요"를 받은 뒤 돌리고 끝나면 "끝"을 알린다. GPU는 빌리기 직전에 한 줄 알리고 답을 받는다. PR을 병합하면 한 줄 알린다. 차례 때문에 --no-verify나 SKIP을 쓰지 않는다. 읽기·수정·ruff·시험 파일 몇 개(-n 없이)·push·PR 작성·CI 확인·GitHub 병합은 차례 없이 한다. 새 세션이나 인계 지시문을 내면 이 목록까지 넣는다
+확인할 선행 조건: 없음
+이번 요청 범위: PR과 병합까지
+```
+
+open-session을 부른다 2027-01-01T10:12Z
+
+인계 못함 PR 연 뒤: open_session.ps1 이 새 세션 화면의 폴더를 읽지 못해 보내지 않았다(page= 뒤, 모델은 고르기 전). 이 세션에서 잇는다.
+
+## 봇 회차 1
+
+2027-01-01. 헤드 `3c3ede25`에 `@coderabbitai review`를 남겼다. CodeRabbit은 인라인 Minor 2건과 리뷰 본문의 Minor(Low value) 2건을 냈고, claude-review는 지적 없음이었다. Critical·Major는 없다. 첫 회차의 Minor라 지적마다 판단했고 넷 다 고치지 않았다.
+
+| 지적 | 확인한 것 | 보류한 까닭 |
+|---|---|---|
+| 그림글자 반쪽 둘이 서로 다른 글 블록에 걸리면 화면의 글과 기록의 글이 다르다(`core/handle.py` `Draft.add`) | 코드를 읽어 맞다고 봤다. 화면은 조각의 글을 이어 반쪽을 합치고, 기록은 블록마다 합쳐 U+FFFD 둘이 된다. 돌려 보지는 않았다 | 모델 서버가 글자 하나를 블록 둘에 나눠 보내야 생긴다 |
+| `audience`가 없는 옛 일시정지 기록을 재개하면 남은 턴이 `"user"`다(`core/run.py`의 재생 분기) | 맞다 | 그 분기는 처음 실행에서 겹쳐 부른 호출의 판정을 따라가려고 둔 것이고, 옛 기록에는 그 판정이 없다. 남은 턴의 표시는 지금의 에이전트 코드가 정한다. 명세의 "없음은 `agent`와 같이 읽는다"는 그 호출의 기록을 읽는 규칙이고 재생한 턴의 글은 어차피 나가지 않는다 |
+| 조각마다 누적 글을 복사한다 | 봇의 측정(32,768조각에 0.83초)은 다시 재지 않았다 | 답의 길이 상한 안에서는 작은 값이다 |
+| 첫 글자 전의 공백을 조각마다 다시 훑는다 | 코드를 읽어 맞다고 봤다 | 공백만 수만 조각이 올 때의 문제다 |
+
+넷 다 `core/`의 수정이라 고치면 로컬 모델 시험 기록이 무효가 되고 GPU를 다시 빌려야 한다. 그 값을 치를 결함으로 보지 않았다. 코드가 바뀌지 않아 로컬 모델 시험의 기록(커밋 `43ab9c8c`)은 그대로다.
+
+CI: 첫 실행(53123915725)에서 `visual` 잡이 시간 제한 20분에 취소돼 `verify`가 빨갰다. 단계마다는 끝까지 돌았고 마지막인 위젯 관리 화면의 사진 비교 도중에 잘렸다. 이 PR은 그 앱을 고치지 않았고, 직전 #909 병합의 실행(53118644063)에서도 같은 잡이 20분에 취소됐다. 실패한 잡만 다시 돌렸고, 이 일지의 푸시가 새 실행을 연다. 대기열 `ci-visual-job-timeout-margin`.
