@@ -14,6 +14,12 @@
 > 할 일: 두 문장을 화면에 실제로 뜨는 것에 맞게 고치고, `tests/tools/test_deploy_guide.py` 가 초록인지 봅니다. 이 파일은 단독 배포 묶음에 담기므로 `CLAUDE.md` 검증 명령 절의 단독 배포 e2e 조건을 봅니다.
 > ```
 
+> 사용자(첫 커밋을 지정 브랜치에 푸시한 뒤, 세션의 물음 "`chore/standalone-guide-widget-admin-login` 브랜치로도 푸시하고 `dev` 대상 PR을 열까요?"에):
+>
+> ```
+> 응
+> ```
+
 ## 한 것
 
 - 두 차례의 1번을, 관리 화면에서 로그인한 뒤 위젯 관리 화면을 여는 순서로 고쳤다.
@@ -25,9 +31,9 @@
 
 그냥 돌리면 이미지 안의 `uv sync`가 `invalid peer certificate: UnknownIssuer`로 실패한다. 저장소 파일은 고치지 않고 이렇게 돌렸다.
 
-1. 저장소 밖에 `FROM ${BASE}` 뒤에 `/root/.ccr/ca-bundle.crt`를 `/etc/ssl/certs/ca-certificates.crt`로 복사하고 `SSL_CERT_FILE`, `NODE_EXTRA_CA_CERTS`, `UV_SYSTEM_CERTS=1`을 두는 Dockerfile을 쓴다.
-2. `serve.Dockerfile`의 `PYTHON_IMAGE`와 `admin.Dockerfile`의 `NODE_IMAGE` 값으로 `ca-python:local`과 `ca-node:local`을 짓는다.
-3. `e2e/stack.ts`의 `imagesToRun`과 같은 인자에 `--network host`와 `--build-arg PYTHON_IMAGE=ca-python:local`(또는 `NODE_IMAGE=ca-node:local`)을 더해 여섯 이미지를 `agent-os-e2e/<저장소 이름>:0.1.0-rc.1`로 짓는다. 저장소 이름은 `deploy/standalone/compose.yaml`의 `image:` 줄에 있다.
+1. 저장소 밖의 빈 폴더에 `/root/.ccr/ca-bundle.crt`를 복사하고, 그 폴더에 Dockerfile을 쓴다. `ARG BASE`와 `FROM ${BASE}` 뒤에 그 파일을 `/etc/ssl/certs/ca-certificates.crt`로 `COPY`하고, `ENV`로 `SSL_CERT_FILE`과 `NODE_EXTRA_CA_CERTS`를 그 경로로, `UV_SYSTEM_CERTS=1`을 둔다.
+2. `serve.Dockerfile`의 `PYTHON_IMAGE`와 `admin.Dockerfile`의 `NODE_IMAGE` 값을 `BASE`로 주어 `ca-python:local`과 `ca-node:local`을 짓는다.
+3. `e2e/stack.ts`의 `imagesToRun`과 같은 인자에 `--network host`와 바탕 이미지 인자를 더해 여섯 이미지를 `agent-os-e2e/<저장소 이름>:0.1.0-rc.1`로 짓는다. 이번에 돌린 명령은 `serve`와 `widget-admin`에 `--build-arg PYTHON_IMAGE=ca-python:local`과 `--build-arg NODE_IMAGE=ca-node:local`을 둘 다 주었고, 화면 이미지 넷에는 `NODE_IMAGE`만 주었다. 저장소 이름은 `deploy/standalone/compose.yaml`의 `image:` 줄에 있다.
 4. `AGENT_OS_STANDALONE_NAMESPACE=agent-os-e2e AGENT_OS_STANDALONE_VERSION=0.1.0-rc.1`을 주고 e2e를 돌린다.
 
 ## 셀프 리뷰 (고정점 `77d9101d`, 표준 축과 명세 축)
@@ -36,6 +42,13 @@
 
 - 고친 것: 표준 축의 제안대로 첫 문장 끝에 "돌아오면 사이트 목록이 열립니다"를 붙였다(근거: `app/page.tsx`가 `/sites`로 보낸다).
 - 남긴 것: "첫 사이트 등록하기"의 머리 문단이 "계정은 아래 \"관리 화면에 닿기\"에서 만들고"라고 적는데 그 절은 위에 있다. 이번 변경이 만든 것이 아니고 요청한 두 문장 밖이라 고치지 않고 사용자에게 알린다.
+
+## PR 직전 리뷰 (헤드 `e21670d7`, 대체 둘)
+
+CodeRabbit CLI가 이 컨테이너에 없어(`command -v coderabbit cr`) `/security-review`와 `bug-perf-review`를 돌렸다.
+
+- `/security-review`: 발견 0건.
+- `bug-perf-review`: Minor 1건. 위 "돌린 길" 3번이 `serve`에 인자 하나만 넘기면 되는 것처럼 읽혔다. 고쳤다. 1번에는 인증서 파일을 빌드 폴더에 먼저 복사한다는 말을 더했다. 고친 절차를 처음부터 다시 돌리지는 않았다.
 
 ## 회고
 
@@ -48,5 +61,4 @@
 
 ## 다음
 
-- 커밋은 지정 브랜치 `claude/clever-johnson-vdisnr`로 푸시한다.
-- PR을 열려면 머리 브랜치가 `chore/standalone-guide-widget-admin-login`이어야 한다(CI의 `ticket` 검사). 이 세션이 허락받은 푸시 브랜치는 `claude/clever-johnson-vdisnr`뿐이라, 사용자의 허락을 받은 뒤 그 이름으로 푸시하고 PR을 연다.
+- 사용자가 `chore/standalone-guide-widget-admin-login` 푸시와 `dev` 대상 PR을 허락했다. PR을 열고 CI와 리뷰를 본다. 병합은 사용자에게 먼저 묻는다.
