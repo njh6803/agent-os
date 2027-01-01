@@ -1,0 +1,1 @@
+- 4회차 2027-01-01: `uv run python tools/hook_report.py`가 "뺄 후보" 19개를 냈고, 거기 든 `hook_probe_conclusion.py`는 같은 날 이 세션에서 알림을 냈다(손으로 봤다). 같은 원인인지는 보지 않았다.

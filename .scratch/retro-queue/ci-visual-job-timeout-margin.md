@@ -1,6 +1,6 @@
 # ci-visual-job-timeout-margin: **CI `visual` 잡의 시간 제한(20분)이 잡이 걸리는 시간에 가까워, 사진이 모두 맞아도 잡이 취소되고 `verify`가 빨갰다**
 
-**상태:** 열림
+**상태:** 닫힘 (.scratch/harness/issues/ci-visual-job-timeout-30.md, 2027-01-01, 시간 제한을 30분으로 올렸다)
 **어디로:** `.github/workflows/ci.yml`의 `visual` 잡: 시간 제한을 올리거나, 사진 비교 넷을 두 잡으로 나눈다. 값은 성공한 실행의 소요 시간을 모아 고른다
 **승인:** 자체 승인 2027-01-01, 1회차, 일지 2027-01-01-1617-mark-visible-text-and-hold-it.md. ADR 불필요
 
