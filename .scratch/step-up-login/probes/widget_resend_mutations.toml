@@ -42,9 +42,9 @@ expect_output = ['''이 질문에 답하려면 로그인이 필요합니다로�
 
 [[mutation.edit]]
 file = "web/packages/widget-ui/src/lib/conversation.ts"
-old = '''        exchange.login === "waiting" ? { ...exchange, login: "passed" } : exchange,
+old = '''        login: exchange.login === "waiting" ? "passed" : exchange.login,
 '''
-new = '''        exchange,
+new = '''        login: exchange.login,
 '''
 
 # --- 규칙 15 -------------------------------------------------------------------------------------------------
@@ -259,7 +259,7 @@ tests = [
     "거절돼 되살리지 못한|토큰을 받지 못해도 저장을 지우지 않는다",
 ]
 expect = "red"
-expect_output = ['''expected null to be '{"version":2''']
+expect_output = ['''expected null to be '{"version":3''']
 
 [[mutation.edit]]
 file = "web/apps/widget/components/pages/useConversation.ts"

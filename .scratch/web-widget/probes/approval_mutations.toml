@@ -81,13 +81,13 @@ expect_output = ["Unable to find role=\"progressbar\" and name \"payments.refund
 [[mutation.edit]]
 file = "web/packages/widget-ui/src/lib/conversation.ts"
 old = '''
-        approvals: [...exchange.approvals, approval],
-        outcome: { kind: "paused" },
+          draft: null,
+          outcome: { kind: "paused" },
 '''
 new = '''
-        approvals: [...exchange.approvals, approval],
-        calling: [],
-        outcome: { kind: "paused" },
+          draft: null,
+          calling: [],
+          outcome: { kind: "paused" },
 '''
 
 [[mutation]]

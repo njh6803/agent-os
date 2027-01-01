@@ -409,6 +409,43 @@ def test_대본의_답은_조각을_달라는_요청에_조각으로_답한다(
     assert json.loads(whole)["object"] == "chat.completion"
 
 
+def test_대본의_조각_답은_문이_열릴_때까지_첫_조각까지만_보낸다(tmp_path: Path) -> None:
+    """브라우저 시험이 답이 반쯤 온 화면을 붙잡아 본다. 문은 파일 하나다."""
+    door = tmp_path / "open"
+    (reply,) = script_replies([{"pieces": ["첫째 ", "둘째"], "gate": str(door)}])
+    with FakeModelServer(reply) as server:
+        connection = http.client.HTTPConnection("127.0.0.1", server.port, timeout=PATIENCE_SECONDS)
+        connection.request("POST", CHAT_PATH, body=json.dumps({"stream": True}))
+        response = connection.getresponse()
+        seen = b""
+        while "첫째".encode() not in seen:
+            chunk = response.read1()
+            assert chunk, "문을 열기 전에 응답이 끝났다"
+            seen += chunk
+        assert "둘째".encode() not in seen
+
+        door.touch()
+        seen += response.read()
+        connection.close()
+
+    assert "둘째".encode() in seen and seen.endswith(b"data: [DONE]\n\n")
+
+
+def test_대본의_조각_답은_한꺼번에_받는_요청에는_이은_글로_답한다(tmp_path: Path) -> None:
+    (reply,) = script_replies([{"pieces": ["첫째 ", "둘째"], "gate": str(tmp_path / "open")}])
+    with FakeModelServer(reply) as server:
+        connection = http.client.HTTPConnection("127.0.0.1", server.port, timeout=PATIENCE_SECONDS)
+        whole = json.loads(_post(connection, CHAT_PATH, {})[1])
+        connection.close()
+
+    assert whole["choices"][0]["message"]["content"] == "첫째 둘째"
+
+
+def test_대본의_조각은_모두_글이어야_한다(tmp_path: Path) -> None:
+    with pytest.raises(ValueError, match="모르는 대본 칸"):
+        script_replies([{"pieces": ["첫째", 2], "gate": str(tmp_path / "open")}])
+
+
 def test_대본에_모르는_칸이_있으면_띄우지_않는다() -> None:
     with pytest.raises(ValueError, match="모르는 대본 칸"):
         script_replies([{"contents": "오타"}])

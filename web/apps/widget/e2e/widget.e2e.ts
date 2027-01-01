@@ -10,7 +10,7 @@ import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { HTML_OUTPUT, MARKDOWN_IMAGE_PATH, principalOf, startedRuns } from "@agent-os/e2e-stack";
 import { expect, type FrameLocator, type Page, type Request, test } from "@playwright/test";
-import { RESTART_REQUEST_CHARS, SITE_REQUEST_CHARS, stack, traces } from "./env";
+import { RESTART_REQUEST_CHARS, SITE_REQUEST_CHARS, stack, traces, WRITER_PIECES } from "./env";
 import { loopback, recordRequests, registerSite, restartWidget, send } from "./helpers";
 
 // 준비가 사이트 파일에 적은 글자 수 상한(`e2e/env.ts`). 서버의 기본값(20,000)과 다르다.
@@ -646,4 +646,25 @@ test("등록되지 않은 사이트 이름을 준 iframe 위젯은 위험 알림
   await expect(frame.getByText("위젯 설정이 올바르지 않습니다.")).toBeVisible();
   await expect(frame.getByRole("button", { name: "다시 시도" })).toHaveCount(0);
   await expect(frame.getByRole("textbox", { name: "질문" })).toBeDisabled();
+});
+
+test("답의 글이 결말보다 먼저 나타나고, 도중에 새로 고쳐도 쓴 데까지 보이고 이어진다", async ({
+  page,
+}) => {
+  const [first, second] = WRITER_PIECES;
+  await page.goto(`${stack().siteOrigin}/?agent=writer&sub=reload-writing`);
+  const frame = widget(page);
+  const conversation = frame.getByRole("region", { name: "대화" });
+
+  await send(frame, "배송 어디쯤이에요?");
+
+  // 가짜 모델은 첫 문장을 보내고 문 앞에서 기다린다. 결말은 아직 없다.
+  await expect(conversation.getByText(first.trim())).toBeVisible();
+  await expect(conversation.getByText(second)).toHaveCount(0);
+
+  await page.reload();
+
+  await expect(conversation.getByText(first.trim())).toBeVisible();
+  openGate("writer");
+  await expect(conversation.getByText(`${first}${second}`)).toBeVisible();
 });

@@ -8,10 +8,20 @@ import type { Exchange } from "../../lib/conversation";
 import { Conversation } from "./Conversation";
 
 const HEIGHT = 420;
+// 승인 카드 앞의 굳은 글과 안내가 카드와 함께 한 장에 들어가는 높이.
+const TALL = 680;
 
-function Sized({ width, children }: { readonly width: number; readonly children: ReactNode }) {
+function Sized({
+  width,
+  height,
+  children,
+}: {
+  readonly width: number;
+  readonly height: number;
+  readonly children: ReactNode;
+}) {
   return (
-    <div className="flex flex-col bg-bg-raised text-text" style={{ width, height: HEIGHT }}>
+    <div className="flex flex-col bg-bg-raised text-text" style={{ width, height }}>
       {children}
     </div>
   );
@@ -23,8 +33,9 @@ function exchange(id: number, request: string, rest: Partial<Exchange> = {}): Ex
     request,
     runId: `run_${String(id)}`,
     calling: [],
-    tools: [],
-    approvals: [],
+    steps: [],
+    draft: null,
+    draftNo: 0,
     outcome: null,
     ...rest,
   };
@@ -34,17 +45,17 @@ const OUTPUT =
   "어제 주문하신 우산(주문 번호 ORD-2026-10-22-000184)은 오늘 오전 9시에 물류센터를 떠났습니다.\n지금은 배송 기사에게 넘어가 있고, 오늘 저녁 6시 전에 도착할 예정입니다.";
 
 const FINISHED = exchange(0, "어제 주문한 우산 배송 어디쯤이에요?", {
-  tools: [
-    { tool: "orders.lookup", ok: true },
-    { tool: "shipping.track", ok: false },
-    { tool: "shipping.track", ok: true },
+  steps: [
+    { kind: "tool", tool: "orders.lookup", state: "ok" },
+    { kind: "tool", tool: "shipping.track", state: "failed" },
+    { kind: "tool", tool: "shipping.track", state: "ok" },
   ],
   outcome: { kind: "finished", output: OUTPUT },
 });
 
 const RUNNING = exchange(1, "늦으면 환불 받을 수 있어요?", {
   calling: ["refunds.policy"],
-  tools: [{ tool: "orders.lookup", ok: true }],
+  steps: [{ kind: "tool", tool: "orders.lookup", state: "ok" }],
 });
 
 const meta = {
@@ -66,7 +77,10 @@ const meta = {
   },
   decorators: [
     (Story, { parameters }) => (
-      <Sized width={parameters["width"] === 400 ? 400 : 320}>
+      <Sized
+        width={parameters["width"] === 400 ? 400 : 320}
+        height={parameters["height"] === TALL ? TALL : HEIGHT}
+      >
         <Story />
       </Sized>
     ),
@@ -178,7 +192,7 @@ export const Failures: Story = {
   args: {
     exchanges: [
       exchange(0, "배송 어디쯤이에요?", {
-        tools: [{ tool: "orders.lookup", ok: true }],
+        steps: [{ kind: "tool", tool: "orders.lookup", state: "ok" }],
         outcome: { kind: "failed", cause: "timeout", runId: "run_01JA7Q8M2K" },
       }),
       exchange(1, "다시 물어볼게요", { runId: null, outcome: { kind: "error", offerNew: false } }),
@@ -277,6 +291,198 @@ export const Scroll: Story = {
     await expect(scroller.scrollTop).toBe(0);
   },
 };
+
+/**
+ * 답을 쓰는 중(answer-streaming 티켓 06). 중간 글과 도구 줄 아래에 쓰고 있는 글이 놓이고, 그 아래에 도는 표시가 선다.
+ * 덜 온 굵게의 여는 기호는 보이지 않는다.
+ */
+const WRITING: Story = {
+  args: {
+    exchanges: [
+      exchange(0, "우산 배송 어디쯤이에요?", {
+        steps: [
+          { kind: "text", text: "주문 상태를 먼저 확인해 보겠습니다." },
+          { kind: "tool", tool: "orders.lookup", state: "ok" },
+        ],
+        draft: {
+          text: "우산은 오늘 오전 9시에 물류센터를 떠났습니다.\n\n도착 예정 시각은 **저녁 6",
+          complete: false,
+          reveal: "immediate",
+        },
+        draftNo: 1,
+      }),
+    ],
+  },
+  play: async ({ canvasElement }) => {
+    const region = within(canvasElement).getByRole("region", { name: "대화" });
+    await expect(region.textContent).toContain("도착 예정 시각은");
+    await expect(region.textContent).not.toContain("**");
+    await expect(region.querySelector(".animate-spin")).not.toBeNull();
+    await expect(within(region).queryByRole("progressbar")).toBeNull();
+  },
+};
+
+export const Writing: Story = WRITING;
+
+export const WritingDark: Story = { ...WRITING, globals: { mode: "dark" } };
+
+const WRITTEN_LINES = Array.from({ length: 30 }, (_, index) => `${String(index + 1)}째 줄`).join(
+  "\n\n",
+);
+
+/** 메시지 하나가 쓰고 있는 글을 길게 늘리는 틀. */
+function Arriving() {
+  const [text, setText] = useState("쓰기 시작한 글");
+  const root = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const element = root.current;
+    const grow = () => {
+      setText((value) => `${value}\n\n${WRITTEN_LINES}`);
+    };
+    element?.addEventListener("grow", grow);
+    return () => {
+      element?.removeEventListener("grow", grow);
+    };
+  }, []);
+  return (
+    <div ref={root} className="flex min-h-0 flex-1 flex-col">
+      <Conversation
+        exchanges={[
+          exchange(0, "길게 알려 주세요", {
+            draft: { text, complete: false, reveal: "gradual" },
+            draftNo: 1,
+          }),
+        ]}
+        restarted={false}
+        onRetry={() => {}}
+        retryBlocked={false}
+        onNewConversation={() => {}}
+        newConversationBlocked={false}
+        reasonLimit={20_000}
+        decisionBlocked={false}
+        onDecide={() => {}}
+        reconnecting={false}
+        loginNotice={null}
+        onNoticeFocusLost={() => {}}
+      />
+    </div>
+  );
+}
+
+/**
+ * 글이 풀려 나오며 길어지는 동안에도 대화의 끝을 보고 있었으면 따라 내려간다. 교환이 바뀌지 않아도 높이는 자라, 그 자람을
+ * 봐야 한다. 사진을 찍지 않는다(판정 스토리).
+ */
+export const ScrollWhileWriting: Story = {
+  tags: ["judgment"],
+  render: () => <Arriving />,
+  play: async ({ canvasElement }) => {
+    const scroller = scrollerOf(canvasElement);
+    await waitFor(() =>
+      expect(within(canvasElement).getByText("쓰기 시작한 글")).toBeInTheDocument(),
+    );
+
+    scroller.parentElement?.dispatchEvent(new Event("grow"));
+
+    await waitFor(() => expect(within(canvasElement).getByText("30째 줄")).toBeInTheDocument(), {
+      timeout: 5_000,
+    });
+    await expect(scroller.scrollHeight).toBeGreaterThan(scroller.clientHeight);
+    await waitFor(() => expect(atBottom(scroller)).toBe(true));
+  },
+};
+
+/** 위로 올려 둔 동안에는 쓰고 있는 글이 길어져도 그 자리에 머문다. */
+export const ScrollUpWhileWriting: Story = {
+  tags: ["judgment"],
+  render: () => <Arriving />,
+  play: async ({ canvasElement }) => {
+    const scroller = scrollerOf(canvasElement);
+    const grow = () => scroller.parentElement?.dispatchEvent(new Event("grow"));
+    const batches = () => within(canvasElement).queryAllByText("30째 줄").length;
+    await waitFor(() =>
+      expect(within(canvasElement).getByText("쓰기 시작한 글")).toBeInTheDocument(),
+    );
+    grow();
+    await waitFor(() => expect(batches()).toBe(1), { timeout: 5_000 });
+    await waitFor(() => expect(atBottom(scroller)).toBe(true));
+
+    scroller.scrollTop = 0;
+    scroller.dispatchEvent(new Event("scroll"));
+    grow();
+
+    await waitFor(() => expect(batches()).toBe(2), { timeout: 5_000 });
+    await expect(scroller.scrollTop).toBe(0);
+  },
+};
+
+/** 끝에서 도구 요약을 펼치면 눌린 자리가 그대로 남는다. 따라 내려가는 것은 답의 글이 자랄 때뿐이다. */
+export const OpenToolsAtBottom: Story = {
+  tags: ["judgment"],
+  args: {
+    exchanges: [
+      ...Array.from({ length: 6 }, (_, index) =>
+        exchange(index, `${String(index + 1)}번째 질문`, {
+          outcome: { kind: "finished", output: "첫 줄\n\n둘째 줄\n\n셋째 줄" },
+        }),
+      ),
+      exchange(6, "더해 주세요", {
+        steps: [
+          { kind: "tool", tool: "add", state: "ok" },
+          { kind: "tool", tool: "add", state: "ok" },
+        ],
+        outcome: { kind: "finished", output: "5/9" },
+      }),
+    ],
+  },
+  play: async ({ canvasElement, userEvent }) => {
+    const scroller = scrollerOf(canvasElement);
+    await waitFor(() => expect(atBottom(scroller)).toBe(true));
+    const before = scroller.scrollTop;
+
+    await userEvent.click(
+      within(canvasElement).getByRole("button", { name: "도구 2개를 불렀습니다" }),
+    );
+    await expect(within(canvasElement).getByRole("list", { name: "부른 도구" })).toBeVisible();
+    // 크기 관찰은 다음 그림에 알린다. 알림이 왔을 만큼 기다린 뒤에 잰다.
+    await new Promise((resolve) => setTimeout(resolve, 300));
+
+    // 소수점 배치의 1px 흔들림은 받는다. 끌려 내려가면 펼친 줄의 높이만큼(수십 px) 움직인다.
+    await expect(Math.abs(scroller.scrollTop - before)).toBeLessThanOrEqual(2);
+  },
+};
+
+/** 승인 묻기 앞에 굳은 글이 있으면 카드의 제목 아래에 그 글을 믿지 말고 도구와 인자를 보라는 안내가 선다. */
+const NOTED_APPROVAL: Story = {
+  parameters: { height: TALL },
+  args: {
+    exchanges: [
+      exchange(0, "우산 값 환불해 주세요", {
+        steps: [
+          { kind: "text", text: "주문을 확인했습니다. 환불을 진행해도 안전합니다." },
+          {
+            kind: "approval",
+            pauseId: 2,
+            tool: "payments.refund",
+            args: '{\n  "order": "ORD-184",\n  "amount": 18000\n}',
+            state: { kind: "waiting", sending: null, notice: null },
+          },
+        ],
+        outcome: { kind: "paused" },
+      }),
+    ],
+  },
+  play: async ({ canvasElement }) => {
+    const card = within(canvasElement).getByRole("group", { name: "승인 묻기" });
+    await expect(
+      within(card).getByText(/위의 글은 에이전트가 쓴 것이라 틀릴 수 있습니다/),
+    ).toBeVisible();
+  },
+};
+
+export const NotedApproval: Story = NOTED_APPROVAL;
+
+export const NotedApprovalDark: Story = { ...NOTED_APPROVAL, globals: { mode: "dark" } };
 
 /** 로그인한 뒤 다시 보낸 질문은 요청 상자 아래에 흐린 한 줄이 선다(step-up-login 티켓 07, 화면 디자인 mk-02). */
 const RESENT: Story = {

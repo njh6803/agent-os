@@ -43,6 +43,9 @@ export const DECOY_REQUEST_CHARS = 999;
 /** 위젯을 다시 띄우는 사례가 사이트 파일에 적는 상한. 준비가 처음 준 상한과 서버의 기본값과 모두 다르다. */
 export const RESTART_REQUEST_CHARS = 777;
 
+/** 가짜 모델이 나눠 보내는 답. 둘째 글은 시험이 `writer` 문을 연 뒤에 온다. */
+export const WRITER_PIECES = ["먼저 보이는 첫 문장입니다. ", "뒤이어 온 둘째 문장입니다."] as const;
+
 /**
  * 위젯의 출처(같은 출처 중계의 주소), 허용 출처의 사이트 페이지, 허용 밖 출처의 사이트 페이지, 도구 에이전트가 둘째
  * 도구 앞에서 기다리는 문의 폴더. 문은 그 폴더에 요청과 같은 이름의 파일이 생기면 열린다(`@agent-os/e2e-stack` 의

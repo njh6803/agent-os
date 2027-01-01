@@ -1,0 +1,167 @@
+# 2027-01-01 answer-streaming 06: 위젯에서 답이 쓰는 대로 보인다
+
+티켓 [06](../../.scratch/answer-streaming/issues/06-widget-shows-answer-as-written.md)의 구현 세션이다(클라우드 컨테이너). 브랜치 `feature/06-widget-shows-answer-as-written`는 origin/dev `07410d6d`에서 땄다. 나란히 도는 티켓은 07이다.
+
+## 사용자 프롬프트 (원문)
+
+세션은 next-session 지시문으로 열렸고, 그 밖에 사용자가 직접 쓴 메시지는 아직 없다.
+
+```
+먼저 아래 '어디서' 줄의 git 명령을 치고(이 세션은 다른 브랜치에서 떴을 수 있다), 그 뒤 저장소 뿌리의 `.claude/skills/implement/SKILL.md` 를 읽어 그대로 따른다. 스킬의 인자는 `.scratch/answer-streaming/issues/06-widget-shows-answer-as-written.md` 이다.
+
+다음 작업: .scratch/answer-streaming/issues/06-widget-shows-answer-as-written.md. 위젯에서 답이 쓰는 대로 보인다
+다음 단계: 구현
+어디서: 새 세션. 나란히 여는 2 중 1. 파일을 읽거나 고치기 전에 git fetch origin dev, git switch -c feature/06-widget-shows-answer-as-written origin/dev를 차례로 치고 하나라도 실패하면 아무것도 고치지 말고 사용자에게 알린다
+시작 프롬프트: /implement .scratch/answer-streaming/issues/06-widget-shows-answer-as-written.md
+브랜치: feature/06-widget-shows-answer-as-written
+모델: Sonnet 5.6 / high
+읽을 것: docs/journal/2027-01-01-2105-send-visible-text-pieces.md 의 "다음", .scratch/answer-streaming/issues/07-operator-channel-pieces-and-resubscribe.md(나란히 도는 티켓)
+이어받을 상태: 병합은 사용자에게 먼저 묻는다. 앱이 `claude/` 브랜치에만 푸시하라고 지정했으면 커밋 검사가 그 이름을 막으니, 위 브랜치 이름으로 푸시해도 되는지 사용자에게 먼저 확인받는다. 이 작업을 사용자의 PC에서 잇는 세션은 git commit(문서만 커밋과 병합 충돌 커밋 포함), run_checks.py, 전체나 -n pytest, -m llm, GPU, e2e, web 전체 시험·verify·빌드, Docker 이미지 빌드를 한 번에 한 세션만 한다(중재 세션 local_58cfb1f7-77b8-4448-bbfb-2105441c045d 에게 차례를 청해 "시작하세요"를 받고 끝나면 "끝"을 알린다. GPU는 빌리기 직전에 알리고 답을 받고, 병합하면 알린다. 차례 때문에 --no-verify나 SKIP을 쓰지 않는다). 클라우드 컨테이너에서는 이 차례 규칙이 없다
+확인할 선행 조건: 클라우드 컨테이너에 실제 모델 시험(-m llm_widget, -m llm_portal)의 키와 Docker(시험 DB, 사진 비교)가 있는지 확인하지 못했다. 없으면 돌리지 못한 것으로 적고 사용자에게 알린다. 티켓 본문이 끝나면 움직이는 화면을 사용자에게 보여 확인받으라고 적으므로 그 확인도 병합 전에 받는다
+이번 요청 범위: PR과 병합까지
+```
+
+## 만든 것
+
+- 위젯의 교환이 단계 목록(굳은 글, 도구 줄, 승인 묻기)과 쓰고 있는 글 하나를 든다. 저장의 판은 2에서 3으로 올렸다. 옛 판의 저장은 지금 규칙대로 지운다.
+- 쓰고 있는 글은 `RevealingMarkdown`이, 지난 교환과 굳은 글은 `Markdown`이 그린다. 글이 있는 동안 아래에 도는 아이콘이 있고, 맨 아래를 보고 있으면 따라 내려간다.
+- 끊겨 다시 잇는 동안 받은 것을 그대로 두고 `so_far`나 결말이 오면 맞춘다.
+- 승인 카드 앞에 굳은 글이 있으면 카드 제목 아래에 안내 한 줄이 선다.
+- 브라우저 시험에 조금씩 보내는 가짜 모델 서버(`tests/adapters/fake_model_server.py`의 문, `web/packages/e2e-stack/src/fake-model.ts`)와 그것을 부르는 `writer` 에이전트를 더했다.
+- 실제 모델 시험 셋은 '보내기'가 다시 눌리게 된 것으로 결말을 기다리고, 움직임 줄이기로 띄운다.
+
+## 리뷰: 커밋 전 셀프 리뷰 (`/code-review`, 기준 `07410d6d`, 미커밋 포함)
+
+### 표준 축 (원문)
+
+#### 표준 축 리뷰 (기준 07410d6d, 미커밋 포함)
+
+Critical 없음, Major 1.
+
+**버그**
+1. **Major** `Conversation.tsx` `Answer`: `revealOutput`이 지워지지 않고 `latest`로만 가립니다. 답 A가 끝나고 B를 보냈는데 429·422나 사이트 거절로 `withdraw`되면 A가 다시 마지막이 됩니다. `RevealingMarkdown`이 새로 서서(`shown: 0`) A가 사라졌다 처음부터 다시 풀립니다. "앞의 답은 바로 보인다"는 주석과 어긋납니다. 코드로 확인했고 실행은 안 했습니다. `sent`에서 앞 교환의 표시를 지우면 됩니다.
+
+**문서화된 표준 위반**
+
+2. **Minor** `web-design.md`("스토리를 더하면 정답을 다시 만든다"): `Writing`·`WritingDark`·`NotedApproval`·`NotedApprovalDark`의 사진 정답이 없습니다. 돌고 있는 Docker 작업이 만들 것이면 무시하세요.
+3. **Minor** `probes.md` 첫 항목: `widget_mutations.toml` 9번의 표지 `getByText('먼저 보이는…')`는 새로 고침 전·후 단언 모두에서 납니다. 줄:칸까지 보세요.
+4. **Minor** `CODING_STANDARDS.md` 불리언 플래그: `drafted(text, { instant: false })`는 금지한 "옵션 객체로 옮긴 플래그"입니다. `Draft.instant`는 `Answer`에서 `"immediate" | "gradual"`로 다시 바꾸므로 처음부터 유니온이 맞습니다. `complete`, `noted`, `latest`는 판단 사항입니다.
+
+**주장 검증**
+
+5. **Minor** `Conversation.tsx` 머리: "다시 잇는 동안 목록에는 받은 도구 줄만 남고"는 이제 거짓입니다. 굳은 글과 쓰던 글도 남습니다.
+6. **Minor** 프로브 README: 9번만 chromium이 필요한 것처럼 적었지만 8번(`widget-storybook`)도 chromium에서 돕니다.
+7. **Nit** 낡았거나 빠진 말:
+   - `conversation.ts`의 `resend` 주석에 "굳은 글"이 없습니다.
+   - `RevealingMarkdown.tsx`·`.md`는 06을 아직 미래형("그릴 자리", "쓸 부품")으로 적습니다.
+   - `calc-window.llm.ts`에서 `ANSWER_MS` 주석이 지워졌습니다.
+
+**냄새 (판단 사항)**
+
+8. **Minor** Duplicated Code:
+   - "대화 안의 글" 도우미(`drawn`·`shown`)가 시험 파일 여러 곳에 되풀이됩니다. `testing/widget.tsx`로 옮길 만합니다.
+   - `waitForOutcome`이 portal `calc.llm.ts`와 widget `llm-ask.ts`에 똑같이 있습니다.
+   - `received.count + received.writes`가 두 번 나옵니다.
+9. **Minor** `fake_model_server.py`:
+   - `[str(piece) …]`는 글이 아닌 값을 조용히 받아, 엄격한 거절 방침과 어긋납니다.
+   - `pieces` 이름을 두 타입에 씁니다.
+   - 새 시험의 `read1` 루프는 서버가 일찍 닫으면 끝나지 않습니다.
+10. **Nit** `WidgetStreaming.test.tsx`의 `.animate-spin` 세기는 클래스 이름에 묶입니다.
+
+**확인한 것:** 바꾼 변이 표와 새 표는 `mutate.py --check`에서 원문이 모두 맞았습니다. 변이와 시험은 돌리지 않았습니다.
+
+### 명세 축 (원문)
+
+#### Spec 축 결과 (티켓 06)
+
+시험은 돌리지 않았고 코드를 따라 확인했다.
+
+#### (c) 잘못 구현됨
+**1. Major. 다음 질문이 429·422로 거절되면 앞의 답이 처음부터 다시 타이핑된다.**
+- 명세: "바로 보이는 때는 … 이미 끝난 대화를 다시 그린다. … 다음 질문을 보냈다."
+- 장면: 답 A가 끝난 뒤 B를 보내면 A는 `latest=false`가 되어 `Markdown`으로 바뀐다. B가 429면 `withdraw`가 B를 빼고, A는 다시 `latest`이며 `revealOutput`도 남아 있다.
+- `Answer`(`/home/user/agent-os/web/packages/widget-ui/src/components/organisms/Conversation.tsx`)가 `RevealingMarkdown`을 새로 세워 `shown=0`부터 풀므로, A가 비었다가 다시 나온다.
+
+#### (a) 빠지거나 부분적
+**2. Minor. 요구한 화면 시험이 없다.**
+- 티켓: "승인을 기다리며 멈추면 … 새로 고쳐도 같다". 새로고침 사례는 끝난 실행뿐이다.
+- 명세 31: "바로 보이는 때들은 화면으로 본다. 움직임 줄이기도 본다." 움직임 줄이기와 '다음 질문' 사례가 없다.
+- 티켓: "입력 칸과 '보내기'는 글이 다 풀리기를 기다리지 않고 열린다". 단언이 없다.
+- 명세 36: "한 질문의 둘째 카드도 … 안내를 보인다". 없다.
+- 명세: "승인 묻기보다 먼저 읽으므로". 시험이 `arrayContaining`이라 순서를 보지 않는다.
+- 명세 29: "위로 올렸으면 움직이지 않는다". 글이 자라는 동안의 사례가 없다(기존 `Scroll`은 새 교환만 본다).
+
+#### (b) 요청 밖 동작
+**3. Minor. 도구 요약을 펼치면 화면이 끌려 내려갈 수 있다.**
+- 명세: "글이 풀려 나오는 동안에도 맨 아래를 보고 있으면 화면이 따라 내려가고"
+- 새 `ResizeObserver`는 사용자가 "도구 N개를 불렀습니다"를 펼쳐 커진 것도 따라간다. 맨 아래에서 펼치면 누른 자리가 위로 밀린다. 전에는 움직이지 않았다.
+
+#### 주장 검증
+**4. Minor. 저장 판을 올려 거짓이 된 프로브 기대값 셋.**
+- 명세: "저장의 판 번호를 하나 올린다."
+- `/home/user/agent-os/.scratch/step-up-login/probes/widget_owner_mutations.toml`의 10·11번과 `widget_resend_mutations.toml`의 16번 `expect_output`이 아직 `{"version":2`다. `widget_takeover_mutations.toml`만 고쳤다.
+
+**5. Nit. 낡거나 틀린 주석.**
+- `Conversation.tsx:28` "다시 잇는 동안 목록에는 받은 도구 줄만 남고". 명세는 "그동안 쓰던 글을 그대로 둔다"이고 굳은 글도 남는다. `WidgetReconnect.test.tsx:85`도 같은 말이다.
+- `/home/user/agent-os/.scratch/answer-streaming/probes/widget_mutations.toml` 머리는 겨누는 파일을 `conversation.ts`, `drivers.ts`, `storage.ts`로 닫는다. 8번은 `Conversation.tsx`를 겨눈다.
+
+#### 참고
+새 스토리의 사진 정답(png)은 아직 diff에 없다. 남은 `visual:widget` 단계에서 만들어야 한다.
+
+지나간 답을 다시 그리지 않는 요구는 `Markdown`의 `memo`와 `Markdown.memo.test.tsx`가 이미 받친다.
+
+### 반영
+
+- **고친 것.**
+  - Major(두 축 공통, 다음 질문이 거절되면 앞의 답이 다시 풀림): 리듀서의 `sent`가 앞 교환의 `revealOutput`을 지우고, `latest` 전달을 없앴다. 거절을 끼운 시험은 지우기를 빼면 빨갛고 넣으면 초록이었다.
+  - `Draft.instant` 불리언을 `reveal: "immediate" | "gradual"`로 바꿨다.
+  - 도구 요약을 펼치면 화면이 끌려 내려가던 것: 대화 목록 전체가 아니라 답 부품의 크기만 지켜본다. 판정 스토리 `OpenToolsAtBottom`이 고치기 전에 빨갰다.
+  - 빠진 시험: 승인에서 멈춘 대화를 새로 고침, 움직임 줄이기, 다음 질문, 입력 칸과 보내기가 먼저 열림, 둘째 승인 카드의 안내, 읽는 순서, 쓰는 동안 위로 올린 화면(판정 스토리 `ScrollUpWhileWriting`). 변이 10~15번이 이 가운데 여섯을 빨갛게 한다.
+  - 프로브: 저장 판을 올려 거짓이 된 `{"version":2` 표지 셋을 3으로 고치고 10, 11, 16번 변이를 다시 돌렸다. 새 표(`widget_mutations.toml`) 머리와 README의 chromium 설명을 고치고, 9번 표지를 줄:칸(`widget.e2e.ts:667:54`)으로 좁혔다.
+  - 주석: `Conversation.tsx` 머리와 `WidgetReconnect.test.tsx`의 끊김 설명, `resendPending`의 설명, `RevealingMarkdown.tsx`와 `.md`의 미래형, `calc-window.llm.ts`의 `ANSWER_MS` 주석, 리듀서 `sent`의 주석.
+  - 가짜 모델 서버: 글이 아닌 조각을 거절하고(시험 하나 더함), 문 시험의 읽기 루프가 서버가 일찍 닫아도 끝난다.
+  - `received.count + received.writes` 두 곳을 `progress`로 모았다.
+  - 승인 안내 스토리는 사진에 안내 문장이 담기게 높이를 680px로 했다.
+- **남긴 것과 이유.**
+  - `complete`, `noted` 불리언: 표준 축이 판단 사항이라 적었다. 둘 다 값 하나를 그리는 데만 쓴다.
+  - 시험의 "대화 안의 글" 도우미 되풀이: 파일마다 보는 범위가 조금씩 다르다.
+  - `waitForOutcome`의 portal·widget 중복: 두 앱이 함께 쓰는 Playwright 패키지가 없다.
+  - `.animate-spin` 세기: 도는 표시를 고를 다른 이름이 없다.
+- **다시 돌린 명령.** 아래 검사 절. 손으로 치는 다섯 가운데 pytest 전체는 커밋의 pre-commit에 맡긴다.
+
+### PR 직전 리뷰에 밀 사실 문장
+
+리뷰를 반영하며 새로 쓴 문장이다.
+
+- 다음 질문을 보내면 앞의 답은 남은 글까지 바로 보인다(명세 '글을 풀어 보이는 빠르기'의 바로 보이는 때). (`conversation.ts`의 `sent`)
+- 연결이 끊겨 다시 잇는 동안 목록에는 받은 것(굳은 글, 도구 줄, 쓰던 글)이 남고 진행 표시는 입력창 위 띠가 맡는다(화면 디자인 mk-reconnect). (`Conversation.tsx` 머리)
+- "걸린 질문을 다시 보낸다. 교환을 새로 시작해 앞서 굳은 글과 도구 줄도 지운다." (`resendPending`)
+- "위젯의 '대화'가 쓰고 있는 글과 답을 이것으로 그리고, 관리 화면의 '대화'도 이것으로 그릴 자리다(answer-streaming 06, 08)." (`RevealingMarkdown.tsx` 머리)
+- "8, 14, 15번(위젯의 스토리 시험)은 chromium 이, 9번(브라우저 시험)은 chromium 과 시험 데이터베이스가 있어야 한다." (프로브 README)
+
+## 검사
+
+- `pnpm -C web verify`: 338개 파일, 6453개 시험 통과.
+- `uv run ruff check .`, `ruff format --check .`, `uv run pyright`(0 errors): 통과.
+- `uv run pytest tests/adapters/test_fake_model_server.py`: 33 passed.
+- e2e: 위젯 59(리뷰 반영 뒤 다시 돌림), 위젯 테스트 페이지 82, 위젯 관리 화면 13, 단독 배포 42 통과. 뒤의 셋은 리뷰 반영 전에 돌렸다. 반영이 닿은 것은 `widget-ui`의 대화 부품과 규칙, 위젯의 시험, 가짜 모델 서버라 위젯 e2e만 다시 돌렸다.
+- 단독 배포 e2e는 이 컨테이너의 프록시 CA가 없어 이미지 빌드가 TLS 오류(`UnknownIssuer`)로 한 번 실패했다. 빌드 단계에 CA를 넣는 `docker` 래퍼를 스크래치패드에 두고 다시 돌렸다. 저장소의 Dockerfile은 고치지 않았다.
+- 사진 비교 넷: `visual` 147, `visual:widget` 새 사진 6장(아래) 밖 전부, `visual:admin` 358, `visual:widget-admin` 148 통과. 새 사진은 `organisms-conversation--writing`, `writing-dark`, `noted-approval`, `noted-approval-dark`의 여섯 장이고 이 세션이 눈으로 봤다.
+- `-m llm_widget`: 2 passed, 12344 deselected. LLM 토큰 합계 24,044(입력 23,710, 출력 334). 트레이스 3개, 모델 호출 6건. 첫 실행은 컨테이너에 `mcp-server-everything`이 없어 calc 두 사례가 `run_failed`였고, CI와 같은 판(2.3.0)을 깔고 다시 돌렸다.
+- `-m llm_portal`: 1 passed. LLM 토큰 합계 28,442(입력 28,132, 출력 310). 트레이스 5개, 모델 호출 8건.
+- `-m llm`과 `-m llm_local`: 병합 조건의 범위(`docs/constitution/operations.md` LLM 테스트)의 경로를 고치지 않아 돌리지 않았다.
+- 카나리아: `.claude/rules/http.md`를 고쳐 새 명세(`.scratch/answer-streaming/probes/canary/http_rule_fake_model_e2e.toml`)를 새 `claude -p` 세션에서 돌렸다. 통과 4(실험군 3, paths 밖 대조군 1), claude 2.1.358.
+- 첫 커밋 시도는 pre-commit의 변이 표 원문 검사가 막았다. 리뷰를 반영하며 `sent`의 코드 모양이 바뀌어 `widget_resend_mutations.toml` 2번의 원문이 사라졌다. 원문을 고치고 그 변이를 다시 돌려 빨강을 봤다.
+- 둘째 커밋 시도는 검사가 모두 통과했는데(`checks`의 pytest 1396초, web-verify 555초) 실패로 끝났다. git 훅이 `pre-commit.legacy`를 함께 둔 상태라 pre-commit이 자기를 다시 부르고 `installed in migration mode`로 끝났다. 훅 파일의 시각이 카나리아를 돌린 때라, 동시에 뜬 `claude -p` 세션의 SessionStart 훅이 각자 `pre-commit install`을 한 것이 원인일 것으로 추정한다(재현하지 않았다). `pre-commit install -f`로 다시 깔고 커밋했다.
+- 셋째 커밋 시도는 pytest가 12312 passed, 1 error였다. `tests/test_evaluation_judging_http.py`의 한 시험이 준비 단계에서 `60.0초 안에 포트가 열리지 않았다`로 끝났다. 둘째 시도에서는 통과했고 그 파일만 홀로 돌려도 통과했다. 이 브랜치는 그 시험과 그것이 띄우는 서버를 고치지 않았다. 러너의 부하 때문으로 추정한다.
+- 넷째 커밋 시도는 pytest가 통과하고 web-verify가 6452 passed, 1 failed였다. `packages/ui/src/markdown/settled.test.ts`의 걸린 시간 비율 시험(`8배로 늘려도 걸린 시간이 스무 배를 넘지 않는다`)이 `11.15ms → 263.21ms`로 넘었다. 홀로 돌리면 통과했고 이 브랜치는 그 시험과 겨누는 코드를 고치지 않았다. CPU 4개에서 pytest와 함께 도는 부하 때문으로 추정한다.
+- 다섯째 커밋 시도는 web-verify가 6452 passed, 1 failed였다(`apps/admin/components/pages/EvaluationJudgePage.test.tsx`의 `이전, 건너뛰기, 목록으로 다른 답에 가지 않는다`, 제목을 찾지 못했다). 홀로 돌리면 그 파일의 56개가 통과했고 이 브랜치는 관리 화면의 그 코드를 고치지 않았다. 여섯째 시도는 `VITEST_MAX_WORKERS=2`로 웹 시험의 동시 파일 수만 8에서 2로 낮춰 돌렸다. 검사와 시험의 수는 같다.
+- 실제 모델 시험의 키는 ADR 0074대로 명령 하나의 `ANTHROPIC_API_KEY`로만 옮겨 담았다.
+
+## 사용자 확인
+
+아직 하지 않았다.
+
+## 다음
+
+커밋, 움직이는 화면 녹화와 사용자 확인, PR, 병합.

@@ -55,10 +55,10 @@ expect_output = ["zqxj'] 이 트레이스의 run_finished 출력 ['"]
 [[mutation.edit]]
 file = "web/packages/widget-ui/src/components/organisms/Conversation.tsx"
 old = '''
-            <Markdown text={outcome.output} />
+  const text = draft?.text ?? output;
 '''
 new = '''
-            <Markdown text={`${outcome.output} zqxj`} />
+  const text = draft?.text ?? (output === null ? null : `${output} zqxj`);
 '''
 
 # --- 모델 없이 기본 실행에서 재는 기준 둘 ------------------------------------------------------------------------

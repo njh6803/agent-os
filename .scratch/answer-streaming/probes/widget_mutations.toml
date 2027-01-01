@@ -1,0 +1,263 @@
+# answer-streaming 티켓 06 의 변이 표. 위젯의 시험 가운데 구현 뒤에 써 빨강을 본 적이 없는 것(끊김과 다시 잇기, 로그인, 저장,
+# 승인 카드, 바로 보이는 때, 따라 내려가기)이 실제로 재는지 본다.
+#   PYTHONUTF8=1 uv run python tools/mutate.py .scratch/answer-streaming/probes/widget_mutations.toml [번호 ...]
+
+[runner.vitest]
+command = ["pnpm", "exec", "vitest", "run"]
+cwd = "web"
+judge = "vitest"
+
+# 마지막 변이의 브라우저 시험이 쓴다. 준비가 위젯을 빌드해 1~2분 걸리고 시험 데이터베이스가 떠 있어야 한다.
+[runner.e2e]
+command = ["pnpm", "exec", "playwright", "test"]
+cwd = "web/apps/widget"
+judge = "playwright"
+
+[[mutation]]
+name = "다시 받은 글(so_far)도 새 조각으로 세면 다시 잇는 간격이 처음으로 돌아간다"
+runner = "vitest"
+tests = ["apps/widget/components/pages/WidgetReconnect.test.tsx", "-t", "간격이 늘어난다"]
+expect = "red"
+expect_output = ["to have a length of 2"]
+
+[[mutation.edit]]
+file = "web/apps/widget/components/pages/drivers.ts"
+old = '''
+        if (part === "so_far") {
+          flushSync(deliver);
+'''
+new = '''
+        if (part === "so_far") {
+          this.writes += 1;
+          flushSync(deliver);
+'''
+
+[[mutation]]
+name = "새 조각을 세지 않으면 다시 잇는 간격이 늘어난 채 남는다"
+runner = "vitest"
+tests = ["apps/widget/components/pages/WidgetReconnect.test.tsx", "-t", "간격이 처음으로 돌아간다"]
+expect = "red"
+expect_output = ["to have a length of 2"]
+
+[[mutation.edit]]
+file = "web/apps/widget/components/pages/drivers.ts"
+old = '''
+          this.writes += 1;
+'''
+new = '''
+          this.writes += 0;
+'''
+
+[[mutation]]
+name = "저장한 값과 같아도 다시 쓰면 조각마다 저장한다"
+runner = "vitest"
+tests = ["apps/widget/components/pages/WidgetStreaming.test.tsx", "-t", "저장을 쓰지 않는다"]
+expect = "red"
+expect_output = ["to not be called at all"]
+
+[[mutation.edit]]
+file = "web/packages/widget-ui/src/lib/storage.ts"
+old = '''
+      if (text === stored) {
+        return;
+      }
+'''
+new = '''
+      if (text === undefined) {
+        return;
+      }
+'''
+
+[[mutation]]
+name = "로그인한 뒤 다시 보낼 때 단계를 남기면 앞서 굳은 글이 남는다"
+runner = "vitest"
+tests = ["apps/widget/components/pages/WidgetLogin.test.tsx", "-t", "앞서 굳은 글도 지운다"]
+expect = "red"
+expect_output = ["to be null"]
+
+[[mutation.edit]]
+file = "web/packages/widget-ui/src/lib/conversation.ts"
+old = '''
+    (pending) => ({ ...started(pending.id, pending.request), login: "resent" }),
+'''
+new = '''
+    (pending) => ({ ...started(pending.id, pending.request), steps: pending.steps, login: "resent" }),
+'''
+
+[[mutation]]
+name = "로그인 때문에 끊을 때 쓰던 글을 남기면 끊은 답에 덜 온 글이 남는다"
+runner = "vitest"
+tests = ["apps/widget/components/pages/WidgetTokenReuse.test.tsx", "-t", "쓰던 글은 지우고"]
+expect = "red"
+expect_output = ["to be null"]
+
+[[mutation.edit]]
+file = "web/packages/widget-ui/src/lib/conversation.ts"
+old = '''
+    draft: null,
+    outcome: { kind: "unfinished", runId: exchange.runId },
+'''
+new = '''
+    outcome: { kind: "unfinished", runId: exchange.runId },
+'''
+
+[[mutation]]
+name = "도구 줄이 아닌 단계로도 끊은 답이라 하면 굳은 글만 있는 교환이 끊은 답이 된다"
+runner = "vitest"
+tests = ["apps/widget/components/pages/WidgetTokenReuse.test.tsx", "-t", "굳은 글만 있고"]
+expect = "red"
+expect_output = ["Unable to find an element with the text: 실행을 끝내지"]
+
+[[mutation.edit]]
+file = "web/packages/widget-ui/src/lib/conversation.ts"
+old = '''
+    exchange.steps.some((step) => step.kind === "tool");
+'''
+new = '''
+    exchange.steps.length > 0;
+'''
+
+[[mutation]]
+name = "덜 온 글도 멈춤에서 굳히면 새로 쓰던 글이 카드 위에 남는다"
+runner = "vitest"
+tests = ["apps/widget/components/pages/WidgetReconnect.test.tsx", "-t", "덜 온 새 글은"]
+expect = "red"
+expect_output = ["to be null"]
+
+[[mutation.edit]]
+file = "web/packages/widget-ui/src/lib/conversation.ts"
+old = '''
+      const complete = running.draft?.complete === true ? running.draft.text : "";
+'''
+new = '''
+      const complete = running.draft?.text ?? "";
+'''
+
+[[mutation]]
+name = "높이의 자람을 보지 않으면 글이 풀려 나오는 동안 따라 내려가지 못한다"
+runner = "vitest"
+tests = ["--project", "widget-storybook", "-t", "Scroll While Writing"]
+expect = "red"
+expect_output = ["expected false to be true"]
+
+[[mutation.edit]]
+file = "web/packages/widget-ui/src/components/organisms/Conversation.tsx"
+old = '''
+    observer.observe(element);
+'''
+new = '''
+    void element;
+'''
+
+[[mutation]]
+name = "다시 받은 글(so_far)을 버리면 새로 고친 뒤 쓴 데까지가 보이지 않는다"
+runner = "e2e"
+tests = ["-g", "답의 글이 결말보다 먼저"]
+expect = "red"
+expect_output = ["widget.e2e.ts:667:54"]
+
+[[mutation.edit]]
+file = "web/apps/widget/components/pages/drivers.ts"
+old = '''
+          flushSync(deliver);
+'''
+new = '''
+          flushSync(() => {});
+'''
+
+[[mutation]]
+name = "첫 카드에만 안내를 달면 같은 질문의 둘째 카드에는 안내가 없다"
+runner = "vitest"
+tests = ["apps/widget/components/pages/WidgetStreaming.test.tsx", "-t", "둘째 승인 카드도"]
+expect = "red"
+expect_output = ["Unable to find an element with the text: 위의 글은"]
+
+[[mutation.edit]]
+file = "web/packages/widget-ui/src/components/organisms/Conversation.tsx"
+old = '''
+      blocks.push({ kind: "approval", key, approval: step, noted: written });
+'''
+new = '''
+      blocks.push({ kind: "approval", key, approval: step, noted: written });
+      written = false;
+'''
+
+[[mutation]]
+name = "풀어 보이는 동안에도 보내기를 막으면 결말 뒤에 보내기가 열리지 않는다"
+runner = "vitest"
+tests = ["apps/widget/components/pages/WidgetStreaming.test.tsx", "-t", "기다리지 않고 열린다"]
+expect = "red"
+expect_output = ['''to have property "disabled" with value false''']
+
+[[mutation.edit]]
+file = "web/packages/widget-ui/src/components/pages/WidgetScreen.tsx"
+old = '''
+              blocked={sendBlocked}
+'''
+new = '''
+              blocked={sendBlocked || exchanges.at(-1)?.revealOutput === true}
+'''
+
+[[mutation]]
+name = "움직임 줄이기를 보지 않으면 끝난 답이 천천히 풀린다"
+runner = "vitest"
+tests = ["apps/widget/components/pages/WidgetStreaming.test.tsx", "-t", "움직임을 줄이도록"]
+expect = "red"
+expect_output = ['''Received: "요청: 환불해 주세요출력: "''']
+
+[[mutation.edit]]
+file = "web/packages/ui/src/components/molecules/RevealingMarkdown.tsx"
+old = '''
+    () => reducedMotionQuery()?.matches ?? false,
+'''
+new = '''
+    () => false,
+'''
+
+[[mutation]]
+name = "다 쓴 글을 멈춤에서 굳히지 않으면 새로 고친 뒤 카드 위에 글이 없다"
+runner = "vitest"
+tests = ["apps/widget/components/pages/WidgetStreaming.test.tsx", "-t", "새로 고쳐도 다 쓴 글"]
+expect = "red"
+expect_output = ["Unable to find an element with the text: 환불을 접수하겠습니다."]
+
+[[mutation.edit]]
+file = "web/packages/widget-ui/src/lib/conversation.ts"
+old = '''
+      const complete = running.draft?.complete === true ? running.draft.text : "";
+'''
+new = '''
+      const complete = "";
+'''
+
+[[mutation]]
+name = "위로 올렸는지 보지 않으면 글이 자랄 때 화면이 끌려 내려간다"
+runner = "vitest"
+tests = ["--project", "widget-storybook", "-t", "Scroll Up While Writing"]
+expect = "red"
+expect_output = ["to be +0 // Object.is equality"]
+
+[[mutation.edit]]
+file = "web/packages/widget-ui/src/components/organisms/Conversation.tsx"
+old = '''
+    if (element !== null && atBottom.current) {
+'''
+new = '''
+    if (element !== null) {
+'''
+
+[[mutation]]
+name = "대화 전체의 크기를 지켜보면 도구 요약을 펼칠 때 화면이 끌려 내려간다"
+runner = "vitest"
+tests = ["--project", "widget-storybook", "-t", "Open Tools At Bottom"]
+expect = "red"
+expect_output = ["to be less than or equal to 2"]
+
+[[mutation.edit]]
+file = "web/packages/widget-ui/src/components/organisms/Conversation.tsx"
+old = '''
+      observer.observe(element);
+'''
+new = '''
+      observer.observe(element.closest("ol") ?? element);
+'''

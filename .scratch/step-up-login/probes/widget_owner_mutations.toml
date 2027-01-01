@@ -138,7 +138,7 @@ name = "토큰을 받아도 다른 에이전트의 대화를 보지 않으면 �
 runner = "pages"
 tests = ["apps/widget/components/pages/WidgetTokenReuse.test.tsx", "-t", "다른 에이전트의 저장한 대화는"]
 expect = "red"
-expect_output = ['''expected '{"version":2,"bundle":{"iss":"https:/…' to be null''']
+expect_output = ['''expected '{"version":3,"bundle":{"iss":"https:/…' to be null''']
 
 [[mutation.edit]]
 file = "web/apps/widget/components/pages/ConnectedWidget.tsx"
@@ -150,7 +150,7 @@ name = "로그아웃인지 보지 않고 다른 에이전트의 대화를 지우
 runner = "pages"
 tests = ["apps/widget/components/pages/WidgetTokenReuse.test.tsx", "-t", "로그인한 사람의 토큰이면 다른 에이전트의"]
 expect = "red"
-expect_output = ['''expected null to be '{"version":2,"bundle":{"iss":"https:/…'''']
+expect_output = ['''expected null to be '{"version":3,"bundle":{"iss":"https:/…'''']
 
 [[mutation.edit]]
 file = "web/packages/widget-ui/src/lib/owner.ts"

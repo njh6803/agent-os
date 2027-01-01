@@ -9,6 +9,9 @@ import { LLM_AGENT } from "@agent-os/e2e-stack";
 import { test } from "@playwright/test";
 import { askAgent } from "./llm-ask";
 
+// 움직임 줄이기로 띄워 답의 글이 천천히 풀리지 않고 바로 보이게 한다.
+test.use({ contextOptions: { reducedMotion: "reduce" } });
+
 test("계산 에이전트가 위젯에서 보낸 요청 하나에 실제 모델로 답한다", async ({ page }, info) => {
   await askAgent(page, info, LLM_AGENT, "2 더하기 3은?");
 });
