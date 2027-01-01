@@ -49,11 +49,16 @@ def write(root: Path, name: str, text: str) -> None:
     path.write_bytes(text.encode("utf-8"))
 
 
-def commit(root: Path, message: str) -> str:
-    git(root, "add", "-A")
-    done = git(root, "commit", "-m", message)
+def must(root: Path, *args: str) -> None:
+    """실패하면 예외를 올려 그 회차가 측정 아님으로 남게 한다."""
+    done = git(root, *args)
     if done.returncode != 0:
         raise RuntimeError(done.stderr or done.stdout)
+
+
+def commit(root: Path, message: str) -> str:
+    must(root, "add", "-A")
+    must(root, "commit", "-m", message)
     return git(root, "rev-parse", "HEAD").stdout.strip()
 
 
@@ -80,7 +85,7 @@ def merge_two(shape: str, root: Path) -> tuple[bool, str]:
     base = commit(root, "base")
     heads: list[str] = []
     for who in ("left", "right"):
-        git(root, "switch", "-c", who, "base")
+        must(root, "switch", "-c", who, "base")
         change(shape, root, who)
         heads.append(commit(root, who))
     merged = git(root, "merge", "--no-edit", "left")

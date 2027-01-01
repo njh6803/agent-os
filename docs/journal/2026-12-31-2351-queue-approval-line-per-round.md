@@ -149,6 +149,8 @@ open-session을 부른다 2026-12-31T21:42:15Z
 
 - CI는 모두 통과했다(`llm`은 건너뜀). `tools/wait_ci.py`는 종료 4였다. CodeRabbit이 첫 요청을 한도로 리뷰하지 못했고(요약 코멘트의 "Next included review available in 33 minutes."), 그 구간에 커밋 범위가 없어 도구가 한도로 읽지 못했다.
 - claude-review 첫 회차: Critical·Major 없음, Minor 1(`read_items`가 읽지 못한 항목 파일과 회차 파일을 한 목록으로 돌려준다), Nit 1(`_added`의 `found`). 둘 다 고치지 않고 까닭을 PR 코멘트에 남겼다. 동작이 같은 정리이고, 반환 모양을 나누면 `morning_collect.py`와 시험의 호출이 함께 바뀐다.
+- dev의 #904를 충돌 없이 합치고 `tools/run_checks.py`를 돌려 모두 통과한 뒤 푸시했다(`pytest` 1478.3s, `web-verify` 818.8s). 그 판의 CI도 모두 통과했고 claude-review는 "지적 없음"이었다.
+- CodeRabbit 첫 회차(2027-01-01T01:05Z, 헤드 `dcf803499`): Minor 1. 프로브 `queue_round_merge.py`가 `git switch`의 종료 코드를 보지 않아, 전환에 실패해도 그 회차를 측정으로 셌다. 첫 회차라 판단해 고쳤다(`.claude/rules/probes.md` 첫 항목의 위반이다). 고친 판을 그대로 돌리면 다섯 회차가 모두 측정이고, `right` 브랜치의 ref 잠금을 심어 전환을 실패시키면 다섯 회차가 모두 측정 아님이고 종료 코드가 1이었다(세션 스크래치패드의 스크립트로 한 번 봤고 커밋하지 않았다).
 
 ## 회고 (2027-01-01)
 
