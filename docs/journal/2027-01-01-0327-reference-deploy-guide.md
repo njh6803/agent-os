@@ -140,9 +140,21 @@ CodeRabbit CLI가 이 환경에 없어 버그·성능 축은 `bug-perf-review`�
 - 병합은 사용자에게 먼저 묻는다.
 - 이 세션의 제목은 `feature/12-reference-deploy-guide`였다. 붙어 있던 사용자 PC는 없다.
 
+## 보안 리뷰 (인계받은 세션)
+
+이 세션을 연 사용자 프롬프트는 "12번 여기서 시작"이다.
+
+커밋과 `origin/dev` 병합이 끝난 상태(HEAD `06c9f0e3`, `origin/dev` `1c26855d`)에서 `/security-review`를
+돌렸다. 지적은 0건이라 고치거나 남긴 것이 없다. 이 결과는 서브에이전트 하나가 diff를 읽고 보고한
+것이며, 코드를 실행해 확인하지는 않았다. 후보가 없어 오탐을 거르는 둘째 단계는 돌지 않았다. 새 코드는
+손으로 돌리는 프로브 둘(`probe.py`, `browser.mjs`)과 시험 하나이고, 통합 배포 묶음이 담는 파일
+목록(`tools/release.py`의 `REFERENCE_FILES`를 읽었다)에 들지 않는다. 배포되는 변경은 두 안내 문서이고,
+마크다운 문서는 이 점검의 제외 대상이다.
+
 ## 다음
 
-- 티켓 12를 닫았다. 남은 것은 `/security-review`와 dev로 가는 PR이다.
+- 티켓 12를 닫았다. PR 직전 리뷰까지 끝났고, 남은 것은 dev로 가는 PR이다. PR은 사용자에게 물은 뒤 연다.
+- 병합은 사용자에게 먼저 묻는다.
 - PR 본문에 적을 검사: 합친 코드의 `run_checks`와 ruff, 단독 배포 e2e 42건(앞선 병합 전), 셀프 리뷰,
-  `bug-perf-review` 유효 4건 반영.
+  `bug-perf-review` 유효 4건 반영, `/security-review` 지적 0건.
 - deploy-package에는 13(통합 배포 시험)부터 남았다.
