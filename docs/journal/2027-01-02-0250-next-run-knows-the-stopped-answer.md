@@ -70,6 +70,13 @@
 
 **다시 돌린 것.** `ruff check`, `ruff format --check`, `pyright`(0 errors), `lint-imports`(계약 12개 지킴), 시험 파일 여섯 792 passed(`-n` 없이), 변이 표 둘의 `--check`, `stopped_exchange_mutations.toml` 변이 넷(표지를 고친 넷째는 따로 다시 돌렸다). `sibling_overlap.py`는 번호 겹침 없음. 전체는 커밋의 pre-commit이 본다.
 
+## 커밋과 PR 직전 리뷰
+
+- 커밋 `6f8926fb`(파일 23개, 중재 세션의 "시작하세요" 뒤, 2027-01-02). pre-commit 전부 통과: 전체 pytest 1079초, web-verify 636초, pyright(리눅스 포함), 타입 우회·지침·노트·티켓 검사, 변이 표 `--staged`. shellcheck, 헌법 판, web format은 해당 파일이 없어 `Skipped`였다.
+- PR 직전 `coderabbit-review`: CLI 0.7.5가 `review_completed`, findings 0으로 끝났다(`09f8cbd3` 기준, 23개 파일). `Seat: not assigned`(`Plan: Free`)에서도 돌았다.
+- `-m llm`(`uv run --env-file ../../../.env pytest -m llm`, 커밋 뒤 같은 차례): 26 passed, 482초. LLM 토큰 합계 288,419(입력 282,062, 출력 6,357), 트레이스 35개, 모델 호출 67건. 트레이스를 남기지 않은 LLM 테스트 2개는 세지 못했다.
+- 티켓을 `done`으로 닫고 수용 기준 열한 칸을 체크했다.
+
 ## 인계 지시문
 
 ```
