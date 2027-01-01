@@ -50,7 +50,8 @@ expect_output = ["Right contains one more item"]
 file = "src/agent_os/core/run.py"
 old = '''
         if self.halted:
-            await self.drain()
+            if not self._stopped():
+                await self.drain()
             raise _Halted()
 '''
 new = '''
@@ -85,8 +86,8 @@ expect_output = ["AssertionError: ['run_started', 'run_paused']"]
 [[mutation.edit]]
 file = "src/agent_os/core/run.py"
 old = '''
-        complete = self._in_flight == 0 and not self._cut
+        complete = self._in_flight == 0 and not self._cut and not self._stopped()
 '''
 new = '''
-        complete = True
+        complete = not self._stopped()
 '''

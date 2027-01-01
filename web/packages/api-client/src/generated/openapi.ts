@@ -2922,13 +2922,14 @@ export interface components {
     };
     /**
      * RunFinished
-     * @description 실행이 출력을 내고 끝났다. 에이전트가 마지막에 하나 낸다.
+     * @description 실행이 출력을 내고 끝났다. 에이전트가 마지막에 하나 내고, 중지면 런타임이 낸다.
      */
     RunFinished: {
       /** Output */
       output: string;
       /** Run Id */
       run_id: string;
+      stopped: components["schemas"]["RunStop"] | null;
       /**
        * Ts
        * Format: date-time
@@ -3022,6 +3023,20 @@ export interface components {
     };
     /** @enum {string} */
     RunStatus: "paused" | "finished" | "failed" | "unfinished";
+    /**
+     * RunStop
+     * @description 실행 중지의 기록. 멈춘 계정과, 이미 부른 도구·끊은 도구·처리됐을 수 있는 도구.
+     */
+    RunStop: {
+      /** Account */
+      account: string | null;
+      /** Called Tools */
+      called_tools: string[];
+      /** Cut Tools */
+      cut_tools: string[];
+      /** Maybe Done Tools */
+      maybe_done_tools: string[];
+    };
     /**
      * RunSummary
      * @description 목록에서 보이는 한 실행의 개요. 프롬프트와 토큰 수는 싣지 않는다.

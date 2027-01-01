@@ -2,7 +2,9 @@
 
 로더, 루프, 도구 연결, 승인 게이트, 재생, 트레이스 기록, 실패 정책이 전부 이 아래에 있어서 기본
 스위트가 이 지점 하나를 민다. run_started, run_paused, approval_granted, approval_denied,
-run_resumed, run_failed 는 런타임이 내고, 에이전트는 run_finished 하나를 마지막에 낸다.
+run_resumed, run_failed 는 런타임이 내고, 에이전트는 run_finished 하나를 마지막에 낸다. 예외는
+사람이 멈춘 실행이다 — 그때의 run_finished 는 멈춘 기록(`stopped`)을 실어 런타임이 낸다(ADR 0075,
+`_Body.stop`).
 conversation_summarized 는 런타임이 이어 가기에서 원문 교환이 글자 수 한도나 교환 수 기준을 넘었을
 때 에이전트를 부르기 전에 낸다(계기, 범위, 실패는 core/continuation.py). 에이전트가 낸 다른 이벤트는
 통과하되 런타임만 내는 둘, conversation_summarized 와 run_failed 는 예외다 — 에이전트가 내면 그
@@ -10,8 +12,9 @@ conversation_summarized 는 런타임이 이어 가기에서 원문 교환이 �
 실행의 거슬러 읽기가 트레이스에서 읽는 입력이고(ADR 0022), 뒤의 것은 결말이라 런타임이 쓰는 하나여야
 하며 원인이 든 실패는 런타임만 낸다(ADR 0031). tool_called 와 run_paused 도 적용 규칙·서버 칸
 (rule, server)을 채우면, run_started 와 승인·거부 이벤트도 계정 칸(requesting_account,
-deciding_account)이나 넘겨받은 주체 칸(taken_over_principal), 모델 호출의 audience 칸을 채우면
-같은 길로 끝난다(ADR 0044, ADR 0063, ADR 0060, ADR 0075). 이유는 `_reject_runtime_only`.
+deciding_account)이나 넘겨받은 주체 칸(taken_over_principal), 모델 호출의 audience 칸,
+run_finished 의 stopped 칸을 채우면 같은 길로 끝난다(ADR 0044, ADR 0063, ADR 0060, ADR 0075). 이유는
+`_reject_runtime_only`.
 실행 손잡이(`handle`, core/handle.py)를 받은 실행은 질문한 사람이 볼 글의 조각을 손잡이를 만들 때
 준 함수로 따로 내보낸다. 조각은 이벤트가 아니고 트레이스에 없다.
 거부는 실행을 끝내지 않는다. 거부된 도구 호출은 불리지 않고 tool_called(ok=false) 로 사유가
@@ -167,6 +170,7 @@ from agent_os.core.ports import (
 from agent_os.core.receiving import Receiving
 from agent_os.core.replay import Mismatch, Record, Replay
 from agent_os.core.rules import applied_rule, unresolved_rule_lines
+from agent_os.core.stop import Accepted, Outgoing, run_stop
 from agent_os.sdk import (
     AgentName,
     AppliedRule,
@@ -471,15 +475,17 @@ class _AgentTask:
 
 
 class _Halted(BaseException):
-    """게이트가 실행의 에이전트 몫을 끊는 신호. 승인을 기다리며 멈추거나 로그인 요구에 닿았을 때
-    던진다. 에이전트의 제너레이터를 지나 실행 조립부까지 올라간다.
+    """게이트가 실행의 에이전트 몫을 끊는 신호. 승인을 기다리며 멈추거나 로그인 요구에 닿았을 때,
+    그리고 끊긴 뒤(사람의 중지 포함)의 새 호출에 던진다. 에이전트의 제너레이터를 지나 실행
+    조립부까지 올라간다.
 
     Exception 이 아닌 이유는 플러그인이 `except Exception` 으로 삼키면 가드레일이 아니기 때문이다.
     에이전트 코드는 신뢰 경계 밖이다. 그래도 삼키면 컨텍스트가 그 뒤의 어떤 호출도 하지 않는다.
 
     이미 포트로 나간 호출이 있으면 그것이 끝나 기록된 뒤에 던진다(`_Context.drain`, ADR 0009).
     신호가 먼저 올라가면 태스크 그룹이 곁의 호출을 취소하고, `asyncio.gather` 로 띄운 호출은
-    실행이 끝난 뒤에야 돌아와 둘 다 트레이스에 남지 않는다.
+    실행이 끝난 뒤에야 돌아와 둘 다 트레이스에 남지 않는다. 사람의 중지는 기다리지 않는다 — 나간
+    도구 호출은 중지의 끝남에 끊은 호출로 남는다(`_Context._stay_halted`).
     """
 
 
@@ -534,8 +540,13 @@ class _Context:
         thrown: _Thrown,
         limits: _Limits,
         on_login_required: Callable[[str], None],
+        stopped: Callable[[], bool],
+        outgoing: Outgoing,
     ) -> None:
         self.run_id = started.run_id
+        # 사람이 멈췄는가(몸통이 받아들인다)와, 도구 서버로 나가 기록이 아직 없는 호출.
+        self._stopped = stopped
+        self._outgoing = outgoing
         self._thrown = thrown
         self._limits = limits
         # 도구를 부르는 한 자리에 들어온 시도의 수. 실행 하나의 컨텍스트가 처음부터 다시 세므로
@@ -596,14 +607,15 @@ class _Context:
 
     @property
     def halted(self) -> bool:
-        """게이트가 에이전트의 몫을 끊었는가. 멈췄거나 로그인 요구로 끝나기로 했다."""
-        return self.paused or self._login_required
+        """에이전트의 몫이 끊겼는가. 게이트가 멈췄거나, 로그인 요구로 끝나기로 했거나, 사람이
+        실행을 멈췄다."""
+        return self.paused or self._login_required or self._stopped()
 
     @property
     def resumable_pause(self) -> RunPaused | None:
         """트레이스에 낼 일시정지. 정하지 않았거나, 나간 호출이 아직 있거나 기록 없이 끝났으면
         없음이다 — 그 기록이 빠진 일시정지는 재개가 대조를 지나지 못한다."""
-        complete = self._in_flight == 0 and not self._cut
+        complete = self._in_flight == 0 and not self._cut and not self._stopped()
         return self._pause_record if complete else None
 
     @property
@@ -694,8 +706,13 @@ class _Context:
         return result.content
 
     def take_events(self) -> list[Event]:
-        """쌓인 이벤트를 비우며 돌려준다. 호출 안의 이벤트가 에이전트의 다음 이벤트보다 앞선다."""
+        """쌓인 이벤트를 비우며 돌려준다. 호출 안의 이벤트가 에이전트의 다음 이벤트보다 앞선다.
+
+        중지를 받아들인 뒤에는 에이전트의 끝남을 버린다. 결말은 런타임의 중지의 끝남이다.
+        """
         taken, self._pending = self._pending, []
+        if self._stopped():
+            return [event for event in taken if not isinstance(event, RunFinished)]
         return taken
 
     def replay_event(self, event: Event) -> None:
@@ -829,8 +846,9 @@ class _Context:
         with self._thrown.blamed("resume_mismatch"):
             _reject_masked_args(name, args, self._policy.secrets)
         with self._calling():
+            sent = self._outgoing.sent(name)
             result = await _call_safely(self._tools, name, args)
-            self._record_tool_call(name, masked, result, recorded)
+            sent.record = self._record_tool_call(name, masked, result, recorded)
         await self.release()
         return result
 
@@ -927,9 +945,12 @@ class _Context:
 
         들어올 때뿐 아니라 포트를 부르기 직전에도 본다. `release()` 를 기다리는 사이에 함께 돌던
         호출이 실행을 끊을 수 있다. 여기서 던지는 신호도 나간 호출을 기다린 뒤다 — 태스크 그룹
-        안에서 먼저 던지면 끊은 쪽이 기다리는 호출까지 취소된다."""
+        안에서 먼저 던지면 끊은 쪽이 기다리는 호출까지 취소된다.
+
+        사람이 멈춘 실행은 기다리지 않는다. 나간 도구 호출은 결말에 끊은 호출로 남는다."""
         if self.halted:
-            await self.drain()
+            if not self._stopped():
+                await self.drain()
             raise _Halted()
 
     @contextmanager
@@ -989,19 +1010,19 @@ class _Context:
         masked: Mapping[str, Json],
         result: ToolResult,
         rule: AppliedRule | None,
-    ) -> None:
+    ) -> ToolCalled:
         """`rule` 은 그 호출을 정한 규칙이다. 연결에 없는 이름은 정한 규칙이 없어 없음이다."""
-        self._pending.append(
-            ToolCalled(
-                run_id=self.run_id,
-                ts=self._clock.now(),
-                tool=name,
-                ok=result.ok,
-                args=masked,
-                content=result.content,
-                rule=rule,
-            )
+        record = ToolCalled(
+            run_id=self.run_id,
+            ts=self._clock.now(),
+            tool=name,
+            ok=result.ok,
+            args=masked,
+            content=result.content,
+            rule=rule,
         )
+        self._pending.append(record)
+        return record
 
 
 async def run(
@@ -1095,12 +1116,12 @@ async def run(
         taken_over_principal=None if continued is None else continued.taken_over,
     )
     trace.write(started)
-    yield started
     if fold is not None:
         conversation: Conversation | Fold = fold
     else:
         conversation = NEW_CONVERSATION if gathered is None else gathered.conversation()
     seconds = _timeout_of(timeout_seconds)
+    # 시작 이벤트를 내기 전에 만든다. 손잡이가 여기서 묶여, 첫 이벤트를 받자마자 온 중지도 듣는다.
     body = _Body(
         prepared,
         started,
@@ -1114,18 +1135,19 @@ async def run(
         handle=handle,
     )
     with _closed_at_exit(handle):
+        yield started
         with anyio.move_on_after(seconds) as deadline:
+            body.bound_by(deadline)
             # 몸통을 이 자리에서 닫는다. 소비자가 스트림을 닫으면 그 예외가 이 yield 에 드는데,
             # 몸통이 태스크 그룹 안의 yield 에 멈춘 채 남으면 기한의 범위를 나가는 자리에서 anyio 가
             # 거부한다.
             async with aclosing(body.events()) as events:
                 async for event in events:
                     yield event
-        if deadline.cancelled_caught:
-            failure = body.deadline_failure(seconds)
-            if failure is not None:
-                body.write(failure)
-                yield failure
+        ending = body.ending_outside(seconds, timed_out=deadline.cancelled_caught)
+        if ending is not None:
+            body.write(ending)
+            yield ending
 
 
 async def resume(
@@ -1195,7 +1217,6 @@ async def resume(
     )
     decided = _decision_event(run_id, decision, approver, deciding_account, clock)
     trace.write(decided)
-    yield decided
     seconds = _timeout_of(timeout_seconds)
     body = _Body(
         prepared,
@@ -1210,18 +1231,19 @@ async def resume(
         handle=handle,
     )
     with _closed_at_exit(handle):
+        yield decided
         with anyio.move_on_after(seconds) as deadline:
+            body.bound_by(deadline)
             # 몸통을 이 자리에서 닫는다. 소비자가 스트림을 닫으면 그 예외가 이 yield 에 드는데,
             # 몸통이 태스크 그룹 안의 yield 에 멈춘 채 남으면 기한의 범위를 나가는 자리에서 anyio 가
             # 거부한다.
             async with aclosing(body.events()) as events:
                 async for event in events:
                     yield event
-        if deadline.cancelled_caught:
-            failure = body.deadline_failure(seconds)
-            if failure is not None:
-                body.write(failure)
-                yield failure
+        ending = body.ending_outside(seconds, timed_out=deadline.cancelled_caught)
+        if ending is not None:
+            body.write(ending)
+            yield ending
 
 
 class _Body:
@@ -1232,6 +1254,10 @@ class _Body:
     채 에이전트를 돌리고, 결말을 붙인다. 진입점의 실행 타임아웃이 이것 하나를 감싼다. 기한이 몸통을
     끊으면 진입점은 `deadline_failure` 로 결말이 이미 정해졌는지 묻는다 — 그 판정이 몸통 안에 있는
     이유는 이벤트의 종류로 정할 수 없어서다(아래 `_paused` 의 주석).
+
+    사람의 중지도 같은 까닭으로 몸통이 받아들인다(`stop`). 받아들이면 진입점의 범위를 취소하고,
+    그 뒤로는 실패도 일시정지도 에이전트의 끝남도 쓰지 않는다. 범위를 나온 진입점이 중지의 끝남
+    하나를 쓴다.
     """
 
     def __init__(
@@ -1252,7 +1278,14 @@ class _Body:
         self._handle = handle
         # 조각 사이를 기다리는 끝은 실행 타임아웃의 절반이다. 말이 없는 서버도 한 번은 다시 부를
         # 시간이 남고, `serve --run-timeout` 을 늘리면 저절로 늘어난다(ADR 0075).
-        self._receiving = Receiving(prepared.receive, silence=run_seconds / 2)
+        self._receiving = Receiving(prepared.receive, silence=run_seconds / 2, stopped=self.stopped)
+        # 받아들인 중지, 진입점의 범위, 도구 서버로 나간 호출, 읽기만 한다고 밝힌 도구.
+        self._accepted: Accepted | None = None
+        self._scope: anyio.CancelScope | None = None
+        self._outgoing = Outgoing()
+        self._read_only: frozenset[str] = frozenset()
+        if handle is not None:
+            handle.bind(self.stop)
         self._started = started
         self._replay = replay
         self._verdict = verdict
@@ -1278,6 +1311,60 @@ class _Body:
         # 몸통이 트레이스에 쓴 마지막 이벤트. 결말 없이 돌아왔는지를 이것으로 본다.
         self._last: Event | None = None
 
+    def stopped(self) -> bool:
+        """사람의 중지를 받아들였는가."""
+        return self._accepted is not None
+
+    def stop(self, account: str | None) -> bool:
+        """중지 요청. 받아들였으면 참이고 거듭 온 요청도 참이다(처음 것이 남는다).
+
+        결말이 이미 정해졌으면 거절한다. 결말을 트레이스에 쓴 것(에이전트가 먼저 낸 끝남도)은
+        손잡이가 닫힌 것으로 `RunHandle.stop` 이 가른다. 여기서는 쓰기 전에 정해진 것을 본다:
+        일시정지를 정했다, 쓸 실패를 붙잡았다(먼저 난 실패, 로그인 요구), 기한의 취소가 먼저 왔다.
+        받아들이면 든 글을 **취소를 걸기 전에** 고정한다 — 취소가 닿은 모델 호출은 쓰던 글을 버린다.
+        """
+        if self._accepted is not None:
+            return True
+        decided = (
+            self._settled
+            or self._held is not None
+            or (self._scope is not None and self._scope.cancel_called)
+        )
+        if decided:
+            return False
+        written = "" if self._handle is None else self._handle.freeze()
+        self._accepted = Accepted(account, written)
+        if self._scope is not None:
+            self._scope.cancel()
+        return True
+
+    def bound_by(self, scope: anyio.CancelScope) -> None:
+        """진입점이 몸통을 감싼 범위. 중지를 받아들이면 이것을 취소한다. 그 전에 받아들인 중지는
+        `events` 가 아무것도 하지 않고 돌아와 듣는다."""
+        self._scope = scope
+
+    def ending_outside(self, seconds: float, *, timed_out: bool) -> RunFinished | RunFailed | None:
+        """범위를 나온 진입점이 쓸 결말. 받아들인 중지면 중지의 끝남이고(범위가 취소를 받지 않았어도
+        같다 — 취소를 삼킨 에이전트), 아니면 기한이 끊은 실행의 결말이다."""
+        if self._accepted is not None:
+            return self._stop_ending(self._accepted)
+        return self.deadline_failure(seconds) if timed_out else None
+
+    def _stop_ending(self, accepted: Accepted) -> RunFinished:
+        """중지의 끝남. 도구 연결을 닫은 뒤에 만든다 — 끊는 순간에 끝난 호출의 기록까지 트레이스에
+        든 뒤다. 재개하기 전에 부른 도구도 들어야 해서 트레이스를 다시 읽는다."""
+        run_id = self._started.run_id
+        stored = self._trace.read(run_id)
+        record = run_stop(
+            () if stored is None else stored.events,
+            cut=self._outgoing.names(),
+            read_only=self._read_only,
+            account=accepted.account,
+        )
+        return RunFinished(
+            run_id=run_id, ts=self._clock.now(), output=accepted.output, stopped=record
+        )
+
     def deadline_failure(self, seconds: float) -> RunFailed | None:
         """기한이 몸통을 끊은 실행의 결말(질의). 결말을 이미 썼으면 없음이다.
 
@@ -1299,10 +1386,16 @@ class _Body:
 
     async def events(self) -> AsyncGenerator[Event]:
         """요약(필요하면)과 에이전트의 이벤트와 결말. 런타임이 내는 것은 트레이스에 쓴 뒤에 낸다."""
+        # 시작 전에 받아들인 중지는 요약도 도구 연결도 하지 않는다.
+        if self.stopped():
+            return
         conversation = self._conversation
         if isinstance(conversation, Fold):
             run_id = self._started.run_id
             outcome = await _summary_outcome(self._model, conversation, run_id, self._clock)
+            # 요약 모델이 취소를 삼키고 답을 냈어도 중지가 결말이다.
+            if self.stopped():
+                return
             yield self._emit(outcome)
             if isinstance(outcome, RunFailed):
                 self._settled = True
@@ -1316,6 +1409,7 @@ class _Body:
         """트레이스에 쓴다. 실행을 멈추거나 끝내는 이벤트면 같은 걸음에서 손잡이를 닫는다(ADR 0075).
         줄에 세울 때 먼저 닫으면 쓰기 전의 실행이 글 없는 실행으로 보인다."""
         self._trace.write(event)
+        self._outgoing.written(event)
         if self._handle is not None and self._ends(event):
             self._handle.close()
 
@@ -1347,8 +1441,9 @@ class _Body:
             raise
 
     def _hold_failure(self, error: str, cause: FailureCause) -> None:
-        """먼저 붙잡은 것이 이기고, 결말을 이미 썼으면 붙잡지 않는다 — 뒤따른 실패는 버린다."""
-        if self._held is None and not self._settled:
+        """먼저 붙잡은 것이 이기고, 결말을 이미 썼으면 붙잡지 않는다 — 뒤따른 실패는 버린다.
+        중지를 받아들인 뒤의 실패도 버린다. 끊긴 에이전트와 연결이 내는 것이다."""
+        if self._held is None and not self._settled and self._accepted is None:
             self._held = RunFailed(
                 run_id=self._started.run_id, ts=self._clock.now(), error=error, cause=cause
             )
@@ -1445,6 +1540,8 @@ class _Body:
         except Exception as error:
             self._hold(error, "connection")
             return
+        # 연결이 열린 때에 떠 둔다. 중지의 끝남은 연결을 닫은 뒤에 쓴다.
+        self._read_only = frozenset(spec.name for spec in specs if spec.read_only)
         ctx = _Context(
             self._started,
             self._clock,
@@ -1460,6 +1557,8 @@ class _Body:
             self._thrown,
             prepared.limits,
             lambda error: self._hold_failure(error, "login_required"),
+            self.stopped,
+            self._outgoing,
         )
         try:
             try:
@@ -1626,6 +1725,9 @@ def _reject_runtime_only(event: Event, run_id: RunId) -> None:
     시작 이벤트의 넘겨받은 주체(`run_started.taken_over_principal`)도 런타임만 쓴다. 에이전트가
     지어낸 주체가 트레이스에 남지 않게 하는 것이고 같은 길이다(ADR 0060).
 
+    끝남의 중지 칸(`run_finished.stopped`)도 런타임만 쓴다. 에이전트가 사람의 중지를 지어내지
+    못하게 하려는 것이다(ADR 0075).
+
     모델 호출의 글을 보는 쪽(`llm_called.audience`)도 런타임만 쓴다. 지어낸 값은 검사하지 않은 글을
     화면에 올린 것처럼 기록에 남는다(ADR 0075). 칸을 비운 이벤트는 통과한다.
     """
@@ -1640,6 +1742,8 @@ def _reject_runtime_only(event: Event, run_id: RunId) -> None:
             raise RuntimeError(f"에이전트는 run_paused 의 rule 칸을 채울 수 없다: {event.tool}")
         case RunPaused(server=server) if server is not None:
             raise RuntimeError(f"에이전트는 run_paused 의 server 칸을 채울 수 없다: {event.tool}")
+        case RunFinished(stopped=stopped) if stopped is not None:
+            raise RuntimeError(f"에이전트는 run_finished 의 stopped 칸을 채울 수 없다: {run_id}")
         case LlmCalled(audience=audience) if audience is not None:
             raise RuntimeError(f"에이전트는 llm_called 의 audience 칸을 채울 수 없다: {run_id}")
         case RunStarted(requesting_account=account) if account is not None:

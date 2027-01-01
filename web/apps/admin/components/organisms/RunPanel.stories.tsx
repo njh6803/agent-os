@@ -55,6 +55,7 @@ const TRACE: Trace = {
       run_id: RUN_ID,
       ts: "2026-11-15T07:05:15.100+00:00",
       output: "환불을 접수했습니다.",
+      stopped: null,
     },
   ],
 };
@@ -129,6 +130,40 @@ export const TakenOver: Story = {
     const panel = within(canvasElement).getByRole("complementary", { name: "실행 패널" });
     await expect(within(panel).getByText("로그인 전 주체")).toBeVisible();
     await expect(within(panel).getByText(ANONYMOUS_PRINCIPAL)).toBeVisible();
+  },
+};
+
+/**
+ * 도구를 부르던 중에 운영자가 멈춘 실행. 끝남의 "실행 중지" 칸이 멈춘 계정과 도구 이름을 글자 그대로 안쪽 목록으로
+ * 보인다.
+ */
+export const Stopped: Story = {
+  args: {
+    data: {
+      ...TRACE,
+      events: [
+        ...TRACE.events.slice(0, 2),
+        {
+          type: "run_finished",
+          run_id: RUN_ID,
+          ts: "2026-11-15T07:04:06.200+00:00",
+          output: "환불을 접수하는",
+          stopped: {
+            account: "kim.dev",
+            called_tools: ["orders.lookup", "payments.refund"],
+            cut_tools: ["payments.refund"],
+            maybe_done_tools: ["payments.refund"],
+          },
+        },
+      ],
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const panel = within(canvasElement).getByRole("complementary", { name: "실행 패널" });
+    await expect(within(panel).getByText("실행 중지")).toBeVisible();
+    await expect(within(panel).getByText("중지한 계정")).toBeVisible();
+    await expect(within(panel).getByText("kim.dev")).toBeVisible();
+    await expect(within(panel).getByText("이미 처리됐을 수 있는 도구")).toBeVisible();
   },
 };
 

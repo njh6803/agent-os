@@ -270,10 +270,10 @@ expect_output = ["At index 2 diff: 'llm_called' != 'run_failed'"]
 [[mutation.edit]]
 file = "src/agent_os/core/run.py"
 old = '''
-        return self.paused or self._login_required
+        return self.paused or self._login_required or self._stopped()
 '''
 new = '''
-        return self.paused
+        return self.paused or self._stopped()
 '''
 
 [[mutation]]
@@ -321,10 +321,10 @@ expect_output = ["+ login_required"]
 [[mutation.edit]]
 file = "src/agent_os/core/run.py"
 old = '''
-        if self._held is None and not self._settled:
+        if self._held is None and not self._settled and self._accepted is None:
 '''
 new = '''
-        if (self._held is None or cause == "login_required") and not self._settled:
+        if (self._held is None or cause == "login_required") and not self._settled and self._accepted is None:
 '''
 
 [[mutation]]

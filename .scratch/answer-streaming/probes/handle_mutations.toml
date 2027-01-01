@@ -25,11 +25,12 @@ expect_output = ["AssertionError: 끝난 실행에서 조각이 더 나갔다"]
 [[mutation.edit]]
 file = "src/agent_os/core/handle.py"
 old = '''
-        if self._closed:
+        if self._closed or self._frozen:
             return
 '''
 new = '''
-        pass
+        if self._frozen:
+            return
 '''
 
 [[mutation]]
