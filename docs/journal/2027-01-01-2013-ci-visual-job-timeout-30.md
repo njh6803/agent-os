@@ -21,13 +21,14 @@ answer-streaming 03(PR #910)을 병합한 세션이 이어서 했다. 그 세션
 
 - 고친 것: 명세 축 Major 1(머리 주석이 `e2e-standalone`을 재지 못했다고 적었으나 `main` 실행에 시험이 든 기록이 있었다. `ci_job_durations.py 10 main`으로 재서 고쳤다), 두 축이 함께 낸 Minor 1(프로브 README의 근거로 드는 곳에 `visual` 잡 주석이 없었다), Nit 셋(겹친 문장, 요청에 없던 앞날의 방침 문장, 일지의 `web` 여유).
 - 남긴 것: 프로브의 잡 목록에 `e2e-widget` 등이 없는 틈(이번 변경 전부터 있었다). 티켓의 검증 항목 체크는 이 커밋의 pre-commit이 통과해야 참이 된다.
-- 다시 돌린 명령: `ruff check`, `ruff format --check` 통과. 나머지는 커밋의 pre-commit으로 갈음한다.
+- 다시 돌린 명령: `ruff check`, `ruff format --check` 통과. 나머지는 커밋 `971fbe99`의 pre-commit으로 갈음했고 모두 통과했다(`pytest` 1464초, `web-verify` 680초).
 
 ## 회고
 
-후보 1건, 승인 1(회차로 센다), 기각 0, 넘김 0이다. `tools/queue_open_rows.py`가 만료할 항목이 없다고 냈다.
+후보 2건, 승인 2(둘 다 회차로 센다), 기각 0, 넘김 0이다. `tools/queue_open_rows.py`가 만료할 항목이 없다고 냈다.
 
 - 승인(열린 항목이 이미 처방한 사건): 커밋을 백그라운드로 띄우며 `timeout`을 10분으로 줬고 직후 멈춰 다시 띄웠다. 대기열 `commit-cut-by-shorter-background-timeout`의 5회차다. 계기 훅을 더하는 일은 그 항목대로 chore 차례에 둔다.
+- 승인(열린 항목의 결함이 다시 남): 5회차라 돌린 `tools/hook_report.py`가 "뺄 후보" 19개를 냈고, 그 안의 `hook_probe_conclusion.py`는 이 세션에서 알림을 냈다. 대기열 `hook-report-misses-numbered-command`의 4회차다. 그 항목이 이 목록을 훅을 빼는 근거로 쓰지 말라고 해서, 훅 제거는 넘기지 않았다.
 
 ## 다음
 
