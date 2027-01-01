@@ -39,6 +39,7 @@ from langchain_core.messages import (
 )
 from langchain_core.messages.tool import ToolCall as LangchainToolCall
 from langchain_core.runnables import Runnable
+from langchain_core.utils.json import parse_partial_json
 from pydantic import BaseModel
 from tests.fake_chat_model import (
     Ending,
@@ -11180,6 +11181,56 @@ async def test_조각_하나_없이_닫힌_응답은_한_번만_부르고_receiv
     assert model.calls == 1
 
 
+async def test_도구_인자의_조각이_많아도_받은_글을_거듭_읽지_않는다(
+    trace: FakeTrace, clock: FakeClock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """조각이 올 때마다 더하면 라이브러리가 그때까지의 인자를 매번 다시 읽어, 인자가 긴 답에서
+    시간이 길이의 제곱으로 늘고 그동안 이벤트 루프가 멈춘다."""
+    read: list[int] = []
+
+    def counting(text: str, *, strict: bool = False) -> object:
+        read.append(len(text))
+        return parse_partial_json(text, strict=strict)
+
+    monkeypatch.setattr("langchain_core.messages.ai.parse_partial_json", counting)
+    note = "가" * 300
+    request = AIMessage(
+        content="",
+        tool_calls=[LangchainToolCall(name="add", args={"a": 2, "note": note}, id="c1")],
+    )
+    model = FakeChatModel(messages=iter([Reply(request, argument_size=1), _reply("끝")]))
+
+    events = await _run(OneShotAgent(), model, trace, clock, tools=FakeTools({"add": "4"}))
+
+    assert events[-1].type == "run_finished", _cause(events)
+    assert sum(read) < 5 * len(note), f"읽은 글자 수 {sum(read)}"
+
+
+async def test_끝난_이유를_두_조각에_실어도_길이_상한의_도구_호출을_거절한다(
+    trace: FakeTrace, clock: FakeClock
+) -> None:
+    cut = Reply(_ended("finish_reason", "length", "", "add"), echoed=True)
+    model = FakeChatModel(messages=iter([cut, _reply("끝")]))
+
+    events = await _run(OneShotAgent(), model, trace, clock, tools=FakeTools({"add": "4"}))
+
+    assert [e.type for e in events] == ["run_started", "run_failed"]
+    assert "길이 상한" in _failure(events)[0]
+
+
+async def test_모델_이름을_두_조각에_실어도_이름은_한_번이다(
+    trace: FakeTrace, clock: FakeClock
+) -> None:
+    message = AIMessage(
+        content="답", response_metadata={"model_name": "served", "finish_reason": "stop"}
+    )
+    model = FakeChatModel(messages=iter([Reply(message, echoed=True)]))
+
+    events = await _run(OneShotAgent(), model, trace, clock)
+
+    assert [e.model for e in events if isinstance(e, LlmCalled)] == ["served"]
+
+
 async def test_다시_부르기_전에_0_5초와_1초를_쉰다() -> None:
     assert receiving.RETRY_PAUSES == (0.5, 1.0)
 
@@ -11223,8 +11274,12 @@ async def test_조각_사이의_제한은_조각마다_새로_센다(trace: Fake
             gate.open()
 
     opening = asyncio.create_task(open_late())
-    events = await _run(OneShotAgent(), model, trace, clock, timeout_seconds=4.0)
-    await opening
+    try:
+        events = await _run(OneShotAgent(), model, trace, clock, timeout_seconds=4.0)
+    finally:
+        # 실행이 문에 닿기 전에 끝나면 여는 태스크는 끝나지 않는다.
+        opening.cancel()
+        await asyncio.gather(opening, return_exceptions=True)
 
     assert isinstance(events[-1], RunFinished), _cause(events)
     assert events[-1].output == "하나 둘 셋"

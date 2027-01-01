@@ -90,3 +90,31 @@ old = '''
 new = '''
         except (httpx2.TransportError, anthropic.APIConnectionError) as error:
 '''
+
+[[mutation]]
+name = "조각이 올 때마다 더한다"
+tests = ["tests/core/test_run.py", "-k", "거듭_읽지_않는다"]
+expect = "red"
+expect_output = ["AssertionError: 읽은 글자 수"]
+
+[[mutation.edit]]
+file = "src/agent_os/core/model.py"
+old = '''
+    whole = add_ai_message_chunks(pieces[0], *pieces[1:])
+'''
+new = '''
+    whole = pieces[0]
+    for piece in pieces[1:]:
+        whole = add_ai_message_chunks(whole, piece)
+'''
+
+[[mutation]]
+name = "머리 정보의 글자를 이어 붙인 대로 둔다"
+tests = ["tests/core/test_run.py", "-k", "모델_이름을_두_조각에"]
+expect = "red"
+expect_output = ["servedserved"]
+
+[[mutation.edit]]
+file = "src/agent_os/core/model.py"
+old = '''"response_metadata": {**whole.response_metadata, **last}'''
+new = '''"response_metadata": whole.response_metadata'''

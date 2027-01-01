@@ -102,6 +102,10 @@ class Reply:
     failure: Failure | None = None
     # 도구 호출의 번호. 정하지 않으면 0부터의 차례다. 번호를 겹쳐 보내는 서버를 흉내 낼 때 쓴다.
     indexes: Sequence[int] | None = None
+    # 도구 인자의 글을 이 글자 수씩 나눠 보낸다. 정하지 않으면 조각 하나다.
+    argument_size: int | None = None
+    # 끝난 이유와 모델 이름을 마지막 앞의 조각에도 싣는 서버를 흉내 낸다.
+    echoed: bool = False
 
     def __post_init__(self) -> None:
         if not isinstance(self.message.content, str):
@@ -121,8 +125,8 @@ class Reply:
         return self.message.model_copy(update={"response_metadata": self._metadata()})
 
     def chunks(self) -> list[AIMessageChunk]:
-        """조금씩 받는 모양. 토큰 수와 모델 이름과 끝난 이유는 마지막 조각에만 싣는다. 두 조각에
-        실으면 라이브러리가 더하거나 이어 붙인다."""
+        """조금씩 받는 모양. 토큰 수와 모델 이름과 끝난 이유는 마지막 조각에만 싣는다(`echoed` 는
+        뒤의 둘을 앞에도 싣는다). 두 조각에 실으면 라이브러리가 더하거나 이어 붙인다."""
         if self.ending is Ending.NO_CHUNKS:
             return []
         pieces = self.pieces
@@ -131,6 +135,8 @@ class Reply:
             pieces = re.split(r"(?<=\s)(?=\S)", text) if text else []
         chunks = [AIMessageChunk(content=piece) for piece in pieces]
         chunks += [AIMessageChunk(content="", tool_call_chunks=[part]) for part in self._calls()]
+        if self.echoed:
+            chunks.append(AIMessageChunk(content="", response_metadata=self._metadata()))
         last = AIMessageChunk(
             content="",
             additional_kwargs=self.message.additional_kwargs,
@@ -161,7 +167,10 @@ class Reply:
         for position, (name, call_id, args) in enumerate(calls):
             index = position if self.indexes is None else self.indexes[position]
             yield tool_call_chunk(name=name, args="", id=call_id, index=index)
-            yield tool_call_chunk(name=None, args=args, id=None, index=index)
+            size = self.argument_size or max(len(args), 1)
+            for start in range(0, max(len(args), 1), size):
+                piece = args[start : start + size]
+                yield tool_call_chunk(name=None, args=piece, id=None, index=index)
 
 
 def _is_named(tool: object) -> TypeGuard[Mapping[str, object]]:

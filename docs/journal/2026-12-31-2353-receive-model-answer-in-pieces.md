@@ -128,6 +128,20 @@ PR 직전 리뷰에 밀 주장:
 
 고치기 전에 dev를 다시 받으니 #897(deploy-package 09)이 같은 방법으로 이미 고쳐 놓아, 이 PR은 그 파일을 건드리지 않는다. `origin/dev`(`93b36669`)를 빨리 감기로 받았고 충돌이 없었다. pyright와 `pnpm -C web typecheck`가 통과했다.
 
+## PR 직전 리뷰 (CodeRabbit CLI 0.7.5, `ea52f9f89`)
+
+넷째 커밋이 통과해 `ea52f9f89`가 됐다. CLI는 끝까지 돌았다(`review_completed`, 지적 4건, `Seat: not assigned`). 서브에이전트가 1건을 더했다.
+
+| 지적 | 판정 |
+|---|---|
+| Major `core/receiving.py`의 `whole + piece`: 조각마다 더해 도구 인자가 긴 답에서 시간이 길이의 제곱으로 늘고 이벤트 루프가 멈춘다 | 유효. 조각을 모아 끝에 한 번 더한다 |
+| Minor `tests/core/test_run.py`의 `open_late`: 실패하면 시험이 멈출 수 있다 | 유효. `finally`에서 태스크를 거둔다 |
+| Minor(서브에이전트) 끝난 이유를 두 조각에 싣는 서버면 `lengthlength`가 되어 길이 상한 거절을 지나친다 | 값이 작아 함께 고친다. 머리 정보의 글자 칸은 마지막 값을 쓴다 |
+| `receive_mutations.toml`의 `ResponseCut(` 표지 | 오탐. 잡힌 예외가 그것일 때만 출력에 나온다 |
+| `test_fake_model_server.py`의 조각이 갈라져 올 수 있다 | 오탐. 서버가 한 번의 `write`로 보낸다 |
+
+고친 것: `core/model.py`의 `added_chunks`가 조각을 한 번에 더하고 머리 정보의 글자 값은 마지막 것을 쓴다. 시험 3건을 먼저 써 실패를 봤고(인자 300자에 읽은 글자 수 52,960), 고친 뒤 `tests/core`와 두 어댑터 시험 726건이 통과했다. 변이 표에 둘을 더해 8개 모두 기대대로였다.
+
 ## 아직 하지 않은 것
 
 1. 커밋, PR, PR 직전 리뷰, CI와 봇 리뷰 반영.

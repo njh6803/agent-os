@@ -8,11 +8,11 @@ langchain의 AIMessage는 루프 밖으로 나가지 않는다(CODING_STANDARDS 
 from __future__ import annotations
 
 import json
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
 from langchain_core.messages import AIMessage, AIMessageChunk
-from langchain_core.messages.ai import UsageMetadata
+from langchain_core.messages.ai import UsageMetadata, add_ai_message_chunks
 from langchain_core.messages.tool import ToolCall as LangchainToolCall
 from pydantic import TypeAdapter
 
@@ -83,6 +83,19 @@ def finish_reason(message: AIMessage) -> str | None:
         if isinstance(reason, str) and reason:
             return reason
     return None
+
+
+def added_chunks(pieces: Sequence[AIMessageChunk]) -> AIMessageChunk:
+    """받은 조각을 한 번에 더한다. 조각마다 더하면 라이브러리가 그때까지의 도구 인자를 매번 다시
+    읽어 시간이 길이의 제곱으로 늘고 그동안 이벤트 루프가 멈춘다. 응답의 머리 정보에서 글자인
+    값(끝난 이유, 모델 이름)은 두 조각에 실려도 이어 붙이지 않고 마지막 값을 쓴다."""
+    whole = add_ai_message_chunks(pieces[0], *pieces[1:])
+    last: dict[object, str] = {}
+    for piece in pieces:
+        for key, value in piece.response_metadata.items():
+            if isinstance(value, str) and value:
+                last[key] = value
+    return whole.model_copy(update={"response_metadata": {**whole.response_metadata, **last}})
 
 
 def joined_reply(whole: AIMessageChunk) -> AIMessage:

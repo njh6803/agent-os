@@ -21,7 +21,7 @@ from langchain_core.language_models import LanguageModelInput
 from langchain_core.messages import AIMessage, AIMessageChunk, BaseMessage
 from langchain_core.runnables import Runnable
 
-from agent_os.core.model import finish_reason, joined_reply, read_reply
+from agent_os.core.model import added_chunks, finish_reason, joined_reply, read_reply
 from agent_os.core.ports import ResponseCut
 from agent_os.sdk import ModelReceive
 
@@ -77,8 +77,8 @@ async def _in_pieces(
     messages: Sequence[BaseMessage],
     silence: float,
 ) -> AIMessage:
-    """조각을 끝까지 받아 더한다. 끝난 이유가 왔는지를 글이 비었는지보다 먼저 본다."""
-    whole: AIMessageChunk | None = None
+    """조각을 끝까지 받아 한 번에 더한다. 끝난 이유가 왔는지를 글이 비었는지보다 먼저 본다."""
+    received: list[AIMessageChunk] = []
     async with closing(model.astream(list(messages))) as pieces:
         while True:
             piece: AIMessage | None = None
@@ -86,7 +86,7 @@ async def _in_pieces(
                 with anyio.move_on_after(silence) as gap:
                     piece = await anext(pieces, None)
             except ValueError as error:
-                if whole is None and str(error) == _NO_CHUNKS:
+                if not received and str(error) == _NO_CHUNKS:
                     message = f"모델이 조각 하나 보내지 않고 응답을 끝냈다. {_WHOLE_HINT}"
                     raise ValueError(message) from None
                 raise
@@ -96,7 +96,8 @@ async def _in_pieces(
                 break
             if not isinstance(piece, AIMessageChunk):
                 raise TypeError(f"모델이 조각이 아닌 것을 보냈다: {type(piece).__name__}")
-            whole = piece if whole is None else whole + piece
+            received.append(piece)
+    whole = added_chunks(received) if received else None
     if whole is None or finish_reason(whole) is None:
         raise ResponseCut(
             "모델의 응답이 끝난 이유 없이 끝났다. 모델 서버가 끝난 이유(finish_reason)를 보내지 "
