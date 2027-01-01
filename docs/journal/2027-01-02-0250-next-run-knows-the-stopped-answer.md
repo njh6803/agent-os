@@ -76,6 +76,7 @@
 - PR 직전 `coderabbit-review`: CLI 0.7.5가 `review_completed`, findings 0으로 끝났다(`09f8cbd3` 기준, 23개 파일). `Seat: not assigned`(`Plan: Free`)에서도 돌았다.
 - `-m llm`(`uv run --env-file ../../../.env pytest -m llm`, 커밋 뒤 같은 차례): 26 passed, 482초. LLM 토큰 합계 288,419(입력 282,062, 출력 6,357), 트레이스 35개, 모델 호출 67건. 트레이스를 남기지 않은 LLM 테스트 2개는 세지 못했다.
 - 티켓을 `done`으로 닫고 수용 기준 열한 칸을 체크했다.
+- agent-os#917 봇 첫 회차(헤드 `20433738`): CI 전부 통과, CodeRabbit은 actionable 코멘트 없음, claude-review는 지적 없음. 로컬 모델 시험은 병합 조건 범위 밖이라 돌지 않았다.
 
 ## 인계 지시문
 
@@ -93,3 +94,20 @@
 ```
 
 open-session을 부른다 2027-01-01T17:52:00Z
+
+## 회고
+
+후보 넷: 승인 2, 기각 2, 넘김 0. 만료할 항목은 없었다(`tools/queue_open_rows.py`).
+
+- **승인.** 교환에 `stopped`를 더한 뒤에도 `sdk/`의 문장 셋이 교환은 요청과 출력뿐인 것처럼 읽혔고 셀프 리뷰가 잡았다. `CLAUDE.md` 작업 규약 4를 어겨 리뷰가 잡은 것이라 대기열 420의 회차로 센다.
+- **승인.** `stopped_run_live.py` 독스트링이 `cite-sources` 스킬은 환불을 부르지 않는다고 재지 않고 적었고 셀프 리뷰가 잡았다. `.claude/rules/probes.md`의 전제 항목을 어긴 것이라 새 항목 `probe-docstring-states-unmeasured-claim`(0197의 2회차)에 적었다.
+- **기각.** 넷째 변이에 `expect_output`이 없었다. `tools/mutate.py`의 `--check`와 pre-commit의 `--staged`가 이미 알린다.
+- **기각.** 대기열 검색 결과를 거르지 않고 두 번 찍었다(약 1.4만 자, 1.8만 자). 큰 결과를 알리는 훅이 그 자리에서 알렸다.
+
+일지에만 남기는 것: `stopped_run_live.py`가 `--out`을 다시 쓰면 앞의 플러그인 사본으로 돌던 것(고쳤다).
+
+## 다음
+
+- agent-os#917을 병합하면 answer-streaming의 막힌 것 없는 티켓은 06(위젯)과 07(운영자 채널)이다. 첫 지시문은 둘을 클라우드에서 돌린다고 적었고 이 세션은 지금 상태를 확인하지 않았다.
+- 11(멈추기 주소)은 07이 끝나야 풀린다. 10은 이 PR로 끝난다.
+- answer-eval 25는 answer-streaming 10을 기다렸다. 이 병합 뒤에도 25의 `Blocked by`에 적힌 다른 것(문서 검색 서버의 판 출시 등)이 남았는지는 그 티켓에서 확인한다.
