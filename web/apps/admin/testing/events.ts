@@ -108,6 +108,7 @@ export function llm(runId: string, ts = T0): TraceEvent {
     prompt: "",
     text: "",
     tool_calls: [],
+    audience: "agent",
   };
 }
 

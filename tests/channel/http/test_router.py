@@ -1898,7 +1898,7 @@ async def test_트레이스를_쓰지_못해_멈춘_실행은_스트림을_결�
 # 근거 위치, 파일 검사의 답과 틀린 줄, 설정의 출처도 관리 쪽이 더한 이름이다(answer-eval 티켓 01).
 # 평가 경로의 본문과 답도 같다(티켓 02). 평가 항목의 도구 호출 검사와 글귀 검사 칸, 그 결과와
 # 한결같음과 항목의 회차도 같다(티켓 06). 모델 매니페스트의 받는 방식(`ModelReceive`)도 같은
-# 목록에 둔다(answer-streaming 티켓 02).
+# 목록에 둔다(answer-streaming 티켓 02). 모델 호출의 글을 보는 쪽(`Audience`)도 같다(티켓 03).
 EXISTING_COMPONENTS = frozenset(
     {
         "AccountList",
@@ -1907,6 +1907,7 @@ EXISTING_COMPONENTS = frozenset(
         "ApprovalDenied",
         "ApprovalGranted",
         "AttemptFailureCause",
+        "Audience",
         "Backup",
         "BackupPage",
         "BackupSchedule",

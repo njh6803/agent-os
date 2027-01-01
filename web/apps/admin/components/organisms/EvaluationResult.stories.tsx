@@ -560,6 +560,7 @@ const PANEL: PanelData = {
         text: "",
         tool_calls: [],
         prompt: "",
+        audience: "agent",
       },
       {
         type: "tool_called",

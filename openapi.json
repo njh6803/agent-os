@@ -215,6 +215,13 @@
           }
         ]
       },
+      "Audience": {
+        "enum": [
+          "agent",
+          "user"
+        ],
+        "type": "string"
+      },
       "Backup": {
         "additionalProperties": false,
         "description": "백업 볼륨의 행 하나. 성공한 백업이거나 만드는 중인 것이거나 실패의 기록이다.",
@@ -4600,6 +4607,16 @@
         "additionalProperties": false,
         "description": "모델 호출 하나. 관찰용이면서 재개의 입력이다. prompt 는 루프의 첫 턴에만 담긴다.",
         "properties": {
+          "audience": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Audience"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "input_tokens": {
             "title": "Input Tokens",
             "type": "integer"
@@ -4655,7 +4672,8 @@
           "output_tokens",
           "prompt",
           "text",
-          "tool_calls"
+          "tool_calls",
+          "audience"
         ],
         "title": "LlmCalled",
         "type": "object"

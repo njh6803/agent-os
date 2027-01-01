@@ -488,6 +488,20 @@ async def test_이어_가지_않은_실행의_프롬프트는_지침_블록과_�
     assert events[-1].output == "답"
 
 
+async def test_assistant_의_모델_호출은_질문한_사람이_보는_글이다(
+    bundle: Bundle, tmp_path: Path
+) -> None:
+    events = await _run(
+        QUESTION,
+        model=_model("답"),
+        bundle=bundle,
+        trace=JsonlTrace(tmp_path / "t"),
+        clock=CountingClock(),
+    )
+
+    assert [e.audience for e in events if isinstance(e, LlmCalled)] == ["user"]
+
+
 async def test_이어_간_실행의_프롬프트는_지침_블록_다음에_앞_대화_블록이_든다(
     bundle: Bundle, tmp_path: Path
 ) -> None:
