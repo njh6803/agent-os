@@ -9,8 +9,10 @@
 # 이 표의 옛 판(항목이 표의 행이던 때)은 줄이 사라진 변이를 새 도구의 같은 판정으로 옮겼다. 칸 수·이스케이프한
 # 파이프·머리의 취소선을 걷는 변이는 판정이 없어져 뺐고, 폴더 읽기(README.md 제외, 하위 폴더와 .md 가
 # 아닌 파일), 식별자 정렬, item_name 의 네 자리 채우기, 찾기의 경로 출력, --ref 의 폴더 읽기 변이를
-# 더했다. `read_ref_folder` 의 `is_item_name` 거르기는 `read_items` 가 같은 거르기를 다시 하므로 끄면
-# 결과가 같아(같은 값 변이) 표에 넣지 않았다. 표지는 고른 단언이 실패할 때만 나오는 문구다(.claude/rules/probes.md 첫 항목).
+# 더했다. `read_ref_folder` 의 `is_queue_file` 거르기는 `read_items` 가 같은 거르기를 다시 하므로 끄면
+# 결과가 같아(같은 값 변이) 표에 넣지 않았다. queue-approval-line-per-round(항목을 쓴 뒤의 회차를 회차
+# 파일에 적는다)가 회차 파일의 판정 변이를 끝에 더했다. 표지는 고른 단언이 실패할 때만 나오는
+# 문구다(.claude/rules/probes.md 첫 항목).
 
 [[mutation]]
 name = "만료 상태를 닫힘으로 읽지 않는다"
@@ -99,8 +101,12 @@ expect_output = ["Right contains 6 more items, first extra item: '0002.md'"]
 
 [[mutation.edit]]
 file = "tools/queue_open_rows.py"
-old = '''            broken.append(name)'''
-new = '''            pass'''
+old = '''            broken.append(name)
+            continue
+        if not fields.open:'''
+new = '''            pass
+            continue
+        if not fields.open:'''
 
 [[mutation]]
 name = "라벨 줄이 빠진 항목을 기본 출력에 찍지 않는다"
@@ -123,8 +129,8 @@ expect_output = ["\\n  0010.md (빠진 줄"]
 
 [[mutation.edit]]
 file = "tools/queue_open_rows.py"
-old = '''        f"{(directory / name).as_posix()} ('''
-new = '''        f"{name} ('''
+old = '''        line = f"{(directory / name).as_posix()} ('''
+new = '''        line = f"{name} ('''
 
 [[mutation]]
 name = "라벨 줄이 빠진 항목이 있어도 0 으로 끝난다"
@@ -178,8 +184,8 @@ expect_output = ["Errno"]
 
 [[mutation.edit]]
 file = "tools/queue_open_rows.py"
-old = '''        if is_item_name(entry.name) and entry.is_file():'''
-new = '''        if is_item_name(entry.name):'''
+old = '''        if is_queue_file(entry.name) and entry.is_file():'''
+new = '''        if is_queue_file(entry.name):'''
 
 [[mutation]]
 name = "read_items 가 README 를 걸러내지 않는다"
@@ -189,7 +195,7 @@ expect_output = ["At index 1 diff: ['README.md'] != []"]
 
 [[mutation.edit]]
 file = "tools/queue_open_rows.py"
-old = '''        if not is_item_name(name):
+old = '''        if not is_queue_file(name):
             continue'''
 new = '''        if False:
             continue'''
@@ -253,7 +259,7 @@ new = '''path is None:'''
 name = "queue 와 ref 를 함께 받는다"
 tests = ["tests/tools/test_queue_open_rows.py", "-k", "main은_인자가_틀리면"]
 expect = "red"
-expect_output = ["Not a valid object name HEAD:.scratch/retro-queue"]
+expect_output = ["Captured stdout call"]
 
 [[mutation.edit]]
 file = "tools/queue_open_rows.py"
@@ -591,10 +597,10 @@ expect_output = ["ValueError: day is out of range for month"]
 [[mutation.edit]]
 file = "tools/queue_open_rows.py"
 old = '''        try:
-            found.append(date.fromisoformat(text))
+            found.append(date.fromisoformat(day))
         except ValueError:
             continue'''
-new = '''        found.append(date.fromisoformat(text))'''
+new = '''        found.append(date.fromisoformat(day))'''
 
 [[mutation]]
 name = "날짜를 찾지 못한 항목을 찍지 않는다"
@@ -655,7 +661,7 @@ new = '''fields.where.startswith'''
 name = "--today 의 값을 버린다"
 tests = ["tests/tools/test_queue_open_rows.py", "-k", "today를_기준일로"]
 expect = "red"
-expect_output = ["2026-10-24 전): 9(2026-09-01)"]
+expect_output = ["전): 9(2026-09-01)\\n같은"]
 
 [[mutation.edit]]
 file = "tools/queue_open_rows.py"
@@ -718,15 +724,15 @@ old = '''    return (1, 0, ident)'''
 new = '''    return (1, 0, "")'''
 
 [[mutation]]
-name = "이름 정렬이 식별자 키를 쓰지 않는다"
+name = "찾기 결과를 번호 먼저로 놓지 않는다"
 tests = ["tests/tools/test_queue_open_rows.py", "-k", "맞은_항목은_번호가_먼저고"]
 expect = "red"
-expect_output = ["At index 0 diff: 'zeta' != '0100'"]
+expect_output = ["At index 0 diff: 'alpha' != '0100'"]
 
 [[mutation.edit]]
 file = "tools/queue_open_rows.py"
-old = '''    return sort_key(_stem(name))'''
-new = '''    return (0, 0, "")'''
+old = '''        key=lambda hit: (sort_key(hit.ident), hit.state is HitState.BROKEN_ROUNDS, hit.path),'''
+new = '''        key=lambda hit: (hit.ident.isdigit(), hit.ident, hit.path),'''
 
 [[mutation]]
 name = "item_name 이 번호를 네 자리로 채우지 않는다"
@@ -918,7 +924,7 @@ expect_output = ["0002.md 라벨 줄이 빠졌다(빠진 줄: **승인:**)"]
 
 [[mutation.edit]]
 file = "tools/queue_open_rows.py"
-old = '''        return 1 if any(hit.state is HitState.BROKEN for hit in hits) else 0'''
+old = '''        return 1 if any(hit.state in unread for hit in hits) else 0'''
 new = '''        return 0'''
 
 [[mutation]]
@@ -991,11 +997,179 @@ new = '''        sys.stderr.write(USAGE)'''
 name = "회차를 줄인 승인 칸에서 찾는다"
 tests = ["tests/tools/test_queue_open_rows.py", "-k", "줄이기_전의_승인_줄에서"]
 expect = "red"
-expect_output = ["Hit(ident='0001', path='.scratch/retro-queue/0001.md', state=<HitState.OPEN: '열림'>, rounds=None"]
+expect_output = ["state=<HitState.OPEN: '열림'>, rounds=None, head='일'"]
 
 [[mutation.edit]]
 file = "tools/queue_open_rows.py"
-old = '''        rounds, _ = _rounds(fields)'''
-new = '''        rounds, _ = _rounds(
-            _Fields(fields.head, fields.open, fields.where, _approval(fields.approval), fields.body)
+old = '''        rounds, _ = _total(fields, added.get(ident, _Added()))'''
+new = '''        rounds, _ = _total(
+            _Fields(fields.head, fields.open, fields.where, _approval(fields.approval), fields.body),
+            added.get(ident, _Added()),
         )'''
+
+[[mutation]]
+name = "회차 파일의 줄을 더하지 않는다"
+tests = ["tests/tools/test_queue_open_rows.py", "-k", "승인_줄의_회차에_더한다"]
+expect = "red"
+expect_output = ["('0001', 3, '승인+회차 파일 3')"]
+
+[[mutation.edit]]
+file = "tools/queue_open_rows.py"
+old = '''    return base + added.count,'''
+new = '''    return base,'''
+
+[[mutation]]
+name = "회차가 없는 항목을 0회차에서 센다"
+tests = ["tests/tools/test_queue_open_rows.py", "-k", "처음을_1회차로"]
+expect = "red"
+expect_output = ["(1, '처음+회차 파일 1')"]
+
+[[mutation.edit]]
+file = "tools/queue_open_rows.py"
+old = '''    base = 1 if rounds is None else rounds'''
+new = '''    base = 0 if rounds is None else rounds'''
+
+[[mutation]]
+name = "회차 파일 여럿을 더하지 않고 덮는다"
+tests = ["tests/tools/test_queue_open_rows.py", "-k", "승인_줄의_회차에_더한다"]
+expect = "red"
+expect_output = ["('0001', 4, '승인+회차 파일 1')"]
+
+[[mutation.edit]]
+file = "tools/queue_open_rows.py"
+old = '''_Added(old.count + count,'''
+new = '''_Added(count,'''
+
+[[mutation]]
+name = "회차 파일의 다른 글 줄도 받는다"
+tests = ["tests/tools/test_queue_open_rows.py", "-k", "읽지_못한_회차_파일은"]
+expect = "red"
+expect_output = ["Right contains one more item: '0001.2026-10-18-0900-first.md'"]
+
+[[mutation.edit]]
+file = "tools/queue_open_rows.py"
+old = '''        elif line.strip() and not line[0].isspace():'''
+new = '''        elif False:'''
+
+[[mutation]]
+name = "회차 줄이 없는 회차 파일을 받는다"
+tests = ["tests/tools/test_queue_open_rows.py", "-k", "읽지_못한_회차_파일은"]
+expect = "red"
+expect_output = ["Right contains one more item: '0001.2026-10-18-0900-first.md'"]
+
+[[mutation.edit]]
+file = "tools/queue_open_rows.py"
+old = '''    return count or None'''
+new = '''    return count'''
+
+[[mutation]]
+name = "가리키는 항목이 없는 회차 파일을 받는다"
+tests = ["tests/tools/test_queue_open_rows.py", "-k", "읽지_못한_회차_파일은"]
+expect = "red"
+expect_output = ["Right contains one more item: '0002.2026-10-18-0900-first.md'"]
+
+[[mutation.edit]]
+file = "tools/queue_open_rows.py"
+old = '''    if item not in files:'''
+new = '''    if False:'''
+
+[[mutation]]
+name = "회차 파일 이름의 날짜를 만료에 넣지 않는다"
+tests = ["tests/tools/test_queue_open_rows.py", "-k", "이름_날짜가_만료를"]
+expect = "red"
+expect_output = ["At index 0 diff: datetime.date(2026, 9, 1) != datetime.date(2026, 10, 18)"]
+
+[[mutation.edit]]
+file = "tools/queue_open_rows.py"
+old = '''(_last_date(fields.approval), more.last)'''
+new = '''(_last_date(fields.approval),)'''
+
+[[mutation]]
+name = "찾기가 회차 파일에만 맞은 항목을 빠뜨린다"
+tests = ["tests/tools/test_queue_open_rows.py", "-k", "회차_파일에만_맞아도_그_항목을_더한"]
+expect = "red"
+expect_output = ["Right contains one more item: ('0001'"]
+
+[[mutation.edit]]
+file = "tools/queue_open_rows.py"
+old = '''            wanted.add(item)'''
+new = '''            pass'''
+
+[[mutation]]
+name = "찾기가 읽지 못한 회차 파일에만 맞은 항목을 빠뜨린다"
+tests = ["tests/tools/test_queue_open_rows.py", "-k", "읽지_못한_회차_파일에만_맞아도"]
+expect = "red"
+expect_output = ["At index 0 diff: ('0001', <HitState.BROKEN_ROUNDS"]
+
+[[mutation.edit]]
+file = "tools/queue_open_rows.py"
+old = '''        if name in matched and item in files:'''
+new = '''        if name in matched and item in files and file_problem(name, files) is None:'''
+
+[[mutation]]
+name = "찾기가 항목이 없는 회차 파일의 항목을 읽으려 한다"
+tests = ["tests/tools/test_queue_open_rows.py", "-k", "읽지_못한_회차_파일이_맞으면"]
+expect = "red"
+expect_output = ["KeyError: '0002.md'"]
+
+[[mutation.edit]]
+file = "tools/queue_open_rows.py"
+old = '''        if name in matched and item in files:'''
+new = '''        if name in matched:'''
+
+[[mutation]]
+name = "회차 파일 슬러그에 든 날짜를 만료에 넣는다"
+tests = ["tests/tools/test_queue_open_rows.py", "-k", "슬러그에_든_날짜"]
+expect = "red"
+expect_output = ["At index 0 diff: datetime.date(2027, 1, 5)"]
+
+[[mutation.edit]]
+file = "tools/queue_open_rows.py"
+old = '''_last_date(journal[: len("YYYY-MM-DD")])'''
+new = '''_last_date(journal)'''
+
+[[mutation]]
+name = "찾기가 낱말에 안 맞은 읽지 못한 회차 파일을 빠뜨린다"
+tests = ["tests/tools/test_queue_open_rows.py", "-k", "낱말에_안_맞아도_알린다"]
+expect = "red"
+expect_output = ["Right contains one more item: (<HitState.BROKEN_ROUNDS"]
+
+[[mutation.edit]]
+file = "tools/queue_open_rows.py"
+old = '''        if name in matched or f"{ident}.md" in wanted'''
+new = '''        if name in matched'''
+
+[[mutation]]
+name = "찾기가 읽지 못한 회차 파일을 그 항목 줄보다 먼저 놓는다"
+tests = ["tests/tools/test_queue_open_rows.py", "-k", "낱말에_안_맞아도_알린다"]
+expect = "red"
+expect_output = ["At index 0 diff: (<HitState.BROKEN_ROUNDS"]
+
+[[mutation.edit]]
+file = "tools/queue_open_rows.py"
+old = '''        key=lambda hit: (sort_key(hit.ident), hit.state is HitState.BROKEN_ROUNDS, hit.path),'''
+new = '''        key=lambda hit: (sort_key(hit.ident), hit.path),'''
+
+[[mutation]]
+name = "읽지 못한 회차 파일을 기본 출력에 찍지 않는다"
+tests = ["tests/tools/test_queue_open_rows.py", "-k", "폴더와_ref_모두"]
+expect = "red"
+expect_output = ["읽지 못한 회차 파일:' in"]
+
+[[mutation.edit]]
+file = "tools/queue_open_rows.py"
+old = '''    if broken_rounds:
+        out.append('''
+new = '''    if False:
+        out.append('''
+
+[[mutation]]
+name = "찾기의 읽지 못한 회차 파일을 머리 줄에 세지 않는다"
+tests = ["tests/tools/test_queue_open_rows.py", "-k", "회차_파일이_맞으면"]
+expect = "red"
+expect_output = ["읽지 못한 회차 파일 1개' in"]
+
+[[mutation.edit]]
+file = "tools/queue_open_rows.py"
+old = '''        counts.append(f"읽지 못한 회차 파일 {rounds_broken}개")'''
+new = '''        pass'''

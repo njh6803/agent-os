@@ -22,7 +22,7 @@ from collections.abc import Iterable
 from pathlib import Path
 
 import pytest
-from tools.queue_open_rows import QUEUE, label_problem, main, read_folder
+from tools.queue_open_rows import QUEUE, file_problem, main, read_folder, round_name
 
 # 이 PR이 마지막으로 origin/main을 합친 때 옛 표의 가장 큰 번호. main을 다시 합치면 그때의 값으로
 # 옮긴다.
@@ -48,25 +48,28 @@ def old_file_problems(old_file: Path) -> list[str]:
 
 
 def label_problems(files: dict[str, str]) -> list[str]:
-    """첫 줄 뒤에 `**상태:**`, `**어디로:**`, `**승인:**` 줄이 이 차례로 없는 항목."""
+    """첫 줄 뒤에 `**상태:**`, `**어디로:**`, `**승인:**` 줄이 이 차례로 없는 항목과, 가리키는
+    항목이 없거나 회차 줄이 틀린 회차 파일."""
     problems: list[str] = []
-    for name, text in sorted(files.items()):
-        reason = label_problem(name, text)
+    for name in sorted(files):
+        reason = file_problem(name, files)
         if reason is not None:
             problems.append(
                 f"{QUEUE.as_posix()}/{name}: {reason}. 항목 파일은 첫 줄 `# <ID>: <머리>` 뒤에 "
-                "`**상태:**`, `**어디로:**`, `**승인:**` 줄이 이 차례로 있어야 한다. "
-                f"파일 모양은 {README}에 있다."
+                "`**상태:**`, `**어디로:**`, `**승인:**` 줄이 이 차례로 있어야 하고, "
+                f"회차 파일은 있는 항목의 `- ` 줄이어야 한다. 파일 모양은 {README}에 있다."
             )
     return problems
 
 
 def name_problems(names: Iterable[str]) -> list[str]:
-    """이름이 상수 이하인 네 자리 숫자도 영어 소문자로 시작하는 제목도 아닌 것."""
+    """이름이 상수 이하인 네 자리 숫자도 영어 소문자로 시작하는 제목도 회차 파일 이름도 아닌 것."""
     problems: list[str] = []
     for name in sorted(names):
         old = _OLD_NAME.fullmatch(name)
         if _SLUG_NAME.fullmatch(name) or (old and int(old["number"]) <= MAX_OLD_NUMBER):
+            continue
+        if round_name(name) is not None:
             continue
         problems.append(
             f"{QUEUE.as_posix()}/{name}: 항목 이름이 규칙 밖이다. 옛 번호는 네 자리로 채운 "
@@ -171,6 +174,27 @@ def test_폴더의_잔여물을_잡는다_하위_폴더와_다른_확장자와_�
     assert len(problems) == 4
     for name in ("0582.txt", "0583.MD", "sub", "dir.md"):
         assert any(p.startswith(f".scratch/retro-queue/{name}: ") for p in problems), name
+
+
+def test_회차_파일은_이름_규칙_안이고_가리키는_항목이_없거나_줄이_틀리면_잡는다(
+    tmp_path: Path,
+) -> None:
+    item = "# 0001: 일\n\n**상태:** 열림\n**어디로:** `a.md`\n**승인:** 1회차\n"
+    journal = "2026-10-18-0900-first"
+    (tmp_path / "0001.md").write_text(item, encoding="utf-8")
+    (tmp_path / f"0001.{journal}.md").write_text("- 하나\n", encoding="utf-8")
+    files = read_folder(tmp_path)
+    assert name_problems(files) == []
+    assert label_problems(files) == []
+    (tmp_path / f"0002.{journal}.md").write_text("- 하나\n", encoding="utf-8")
+    (tmp_path / f"0001.{journal}-2.md").write_text("덧붙인 말\n", encoding="utf-8")
+    problems = label_problems(read_folder(tmp_path))
+    assert [p.split(": ")[0] for p in problems] == [
+        f".scratch/retro-queue/0001.{journal}-2.md",
+        f".scratch/retro-queue/0002.{journal}.md",
+    ]
+    for problem in problems:
+        assert README in problem
 
 
 def test_규칙_안의_항목_이름은_지나간다() -> None:

@@ -1,7 +1,8 @@
 """열린 대기열 항목을 회차, 날짜, 대상 파일로 세고, 닫힌 항목까지 낱말로 찾는다(찾기는 끝의 절).
 
 `next-session` 결정표의 하네스 chore 배치 조건(`.scratch/retro-queue/`의 열린 항목 가운데 회차 5
-이상인 것)과 retro 5단계의 만료(승인 줄의 가장 늦은 날짜로부터 14일)를 세는 자리다(ADR 0036). 같은
+이상인 것)과 retro 5단계의 만료(승인 줄과 회차 파일 이름의 가장 늦은 날짜로부터 14일)를 세는
+자리다(ADR 0036). 같은
 대상 파일이 셋 이상인 항목은 2026-10-19까지 둘째 계기였고, 지금은 chore 를 고른 뒤 함께 묶을
 항목으로만 찍는다. 그 계기가 하네스 chore 뒤에 또 chore 를 불렀다. 세션마다 손이나 스크래치
 스크립트로 세다가, 회차를 머리 글에 적은 옛 항목(17)이 빠졌고(대기열 167, 일지 2026-10-07-12) 근거로
@@ -11,9 +12,15 @@
 `README.md`가 원천이고, 이 도구가 읽는 모양은 이렇다. 첫 줄 `# <ID>: <머리>`(ID는 파일 이름의 stem),
 이어서 `**상태:**`, `**어디로:**`, `**승인:**` 줄이 이 차례로 있고, 빈 줄 뒤에 본문이 온다. 옛
 항목의 ID는 네 자리로 채운 번호(`0573`)이고 새 항목은 영어 제목(`coderabbit-inline-size`)이다.
+항목을 쓴 뒤의 회차는 같은 폴더의 회차 파일 `<ID>.<일지 이름>.md`에 `- ` 한 줄씩이다. 승인 줄에
+덧붙이면 나란히 도는 브랜치가 그 줄에서, 본문 끝에 줄을 더하면 그 끝에서 부딪힌다(대기열
+queue-approval-line-conflict-again, `.scratch/harness/probes/queue_round_merge.py`).
 
 판정.
-- 항목: 폴더 바로 아래의 `*.md` 가운데 `README.md`가 아닌 파일. 첫 줄이
+- 회차 파일: 이름이 위 꼴인 `*.md`. 항목이 아니다. `- ` 줄, 빈 줄, 들여쓴 이어 쓰기 줄만 있고
+  `- ` 줄이 하나 이상이며 `<ID>.md`가 폴더에 있어야 센다. 아니면 세지 않고 파일 경로와 까닭을
+  알리며 1로 끝난다.
+- 항목: 폴더 바로 아래의 `*.md` 가운데 `README.md`도 회차 파일도 아닌 파일. 첫 줄이
   `# <파일 이름의 stem>: <머리>` 꼴이 아니거나 라벨 줄 셋이 이 차례로 모두 있지 않거나(라벨 줄 앞의
   빈 줄은 건너뛴다) 상태 값이 `열림`·`닫힘`·`만료`로 시작하지 않으면 세지 않고 파일 경로와 빠진 줄을
   알리며 1로 끝난다. 상태 값은 시작만 보므로 `열림하지 않음`도 열림으로 읽는다. 조용히 빠지는
@@ -23,7 +30,8 @@
 - 회차: `<수>회차`를 승인 줄에서 찾고, 없으면 머리와 본문, 그다음 어디로 줄에서 찾는다. 한 곳에
   여럿이면 가장 큰 것이다. 회차는 오르기만 하는데 옛 글이 남을 수 있어서다. 만료한 옛 항목을 잇는 새
   항목은 승인 줄에 이어 센 회차를 적는다(`0435`가 4회차로 만료했고 다시 올라온 항목이 5회차를 적으면
-  5회차로 센다).
+  5회차로 센다). 그 수에 회차 파일의 `- ` 줄 수를 더한다. 글에 수가 없는데 회차 파일이 있으면 항목을
+  쓴 일을 1회차로 본다.
 - 대상과 인용: 어디로 줄의 코드 스팬 가운데 경로인 것(`/`가 들었거나 확장자가 붙은 파일 이름이고,
   공백·`{`·`<`·`$`가 없고 `-`·`/`로 시작하지 않는다. 옵션과 슬래시 명령을 뺀다)만 센다. 괄호 밖이면
   대상, 괄호 안이면 근거로 든 인용이다. 코드 스팬 안의 괄호는 깊이를 바꾸지 않는다. 같은 항목에서
@@ -32,7 +40,8 @@
   일을 세션마다 다시 보며 회차가 쌓여 chore 계기가 됐다(238, 11회차). 그래서 회차 5 이상에도
   만료에도 넣지 않고 따로 찍는다.
 - 만료: 사람 몫도 회차 5 이상도 아닌 열린 항목 가운데 승인 줄의 가장 늦은 날짜(승인 날짜와 일지
-  파일명의 `YYYY-MM-DD`)가 기준일(`--today`, 기본 오늘)의 14일 전보다 이른 것. 회차 5 이상인 항목은
+  파일명의 `YYYY-MM-DD`, 그리고 회차 파일 이름의 날짜)가 기준일(`--today`, 기본 오늘)의 14일 전보다
+  이른 것. 출력은 "승인 줄의 가장 늦은 날짜"라고 적는다. 회차 5 이상인 항목은
   chore 가 반영할 때까지 남긴다(chore 는 기능의 마지막 티켓 뒤에만 열려 14일을 넘기기 쉽다). 날짜가
   없는 항목은 따로 찍는다. 만료는 고쳐졌다는 판정이 아니라 목록에서 내리는 것이다. 닫는 일과 다시
   일어났을 때 잇는 일은 retro 5단계가 한다.
@@ -66,6 +75,11 @@
   상태 시험(`tests/test_retro_queue_names.py`)이 본다.
 - `README.md`는 항목이 아니고, 하위 폴더의 항목과 `.md`가 아닌 파일은 보지 않는다. 읽기, 찾기,
   `--ref` 모두 같다. 시험으로 고정했다.
+- 닫힘·만료 항목의 읽을 수 있는 회차 파일은 열린 목록에 넣지 않고 알리지도 않는다. 나란히 도는
+  브랜치가 닫는 동안 더한 회차는 조용히 그 항목에 남는다(`--search`의 회차에는 든다). 읽지 못하는
+  회차 파일은 닫힌 항목의 것도 알린다. 둘 다 시험으로 고정했다.
+- 승인 줄에 회차를 덧붙이는 옛 `retro` 사본이 나란히 돌면서 이 도구의 더한 수를 보고 줄에 적으면,
+  회차 파일의 줄이 한 번 더 더해진다. 시험으로 고정했다.
 
 쓰임: `uv run python tools/queue_open_rows.py [--queue <폴더> | --ref <커밋>] [--rows]
 [--today YYYY-MM-DD]`. 기본은 지금 폴더의 `.scratch/retro-queue/`라 저장소 루트에서 친다.
@@ -74,29 +88,31 @@
 커밋(이행 전)은 오류로 끝나고 옛 파일 `.scratch/retro-queue.md`로 돌아가지 않는다. 워크트리에서
 병합한 뒤에는 `git fetch origin` 뒤 `--ref`에 기준 ref(`hotfix/*`는 `origin/main`, 그 밖은
 `origin/dev`, 없으면 `origin/main`)를 주어 다른 PR이 더한 항목까지 센다. `--rows`는 열린 항목마다
-회차와 대상·인용을 한 줄씩 더 찍는다. 종료 0은 모두 읽었다, 1은 라벨 줄이 빠진 항목이 있다(그 항목을
-뺀 수다), 2는 인자가 틀렸거나 대기열을 읽지 못했다(폴더가 없다, UTF-8 이 아니다 포함).
+회차와 대상·인용을 한 줄씩 더 찍는다. 종료 0은 모두 읽었다, 1은 라벨 줄이 빠진 항목이나 읽지 못한
+회차 파일이 있다(그것을 뺀 수다), 2는 인자가 틀렸거나 대기열을 읽지 못했다(폴더가 없다, UTF-8 이
+아니다 포함).
 
 찾기: `uv run python tools/queue_open_rows.py [--queue <폴더> | --ref <커밋>] --search <정규식>
 [--search <정규식> ...]`. retro 5단계의 항목 찾기(새 항목을 쓰기 전에 같은 일을 다룬 항목을
 찾는다)가 쓴다. Grep 도구는 긴 줄을 `[Omitted long matching line]`으로만 내고, 세션마다 맞은 항목을
 Read 로 다시 열거나 스크래치 스크립트를 지었다(대기열 425).
-- 닫힌 항목까지 파일 원문 전체(첫 줄, 라벨 줄, 본문)에 정규식을 맞추고, 여럿이면 하나라도 맞은
-  항목이다. 맞은 항목마다 파일 경로(`--queue`로 준 폴더 기준이거나 `--ref`면
+- 닫힌 항목까지 파일 원문 전체(첫 줄, 라벨 줄, 본문)와 그 회차 파일의 원문에 정규식을 맞추고,
+  여럿이면 하나라도 맞은 항목이다. 맞은 항목마다 파일 경로(`--queue`로 준 폴더 기준이거나 `--ref`면
   `.scratch/retro-queue/<이름>`), 열림·닫힘(만료도 닫힘이다), 회차(위의 회차 판정), 머리(첫 줄
-  `# <ID>: ` 뒤), 승인 줄을 한 줄로 번호 오름차순, 그다음 슬러그 순서로 찍는다. 줄 번호는 찍지
-  않는다. 항목이 파일 하나라 맞은 파일을 Read 로 연다. 기본 출력은 내지 않으므로
-  `--rows`·`--today`와 함께 주면 쓰임 오류다.
+  `# <ID>: ` 뒤), 승인 줄을 한 줄로 번호 오름차순, 그다음 슬러그 순서로 찍는다. 읽지 못하는 회차
+  파일은 맞았거나 맞은 항목의 것이면 그 경로와 까닭을 따로 찍고 종료 1이다. 줄 번호는 찍지 않는다.
+  항목이 파일 하나라 맞은 파일을 Read 로 연다. 기본 출력은 내지 않으므로 `--rows`·`--today`와 함께
+  주면 쓰임 오류다.
 - 낱말은 정규식이다. `[`·`(`·`|`·`\\` 같은 문자는 정규식으로 읽힌다. 셸에서 따옴표 없이 주면 셸도 그
   문자를 읽으므로, 공백과 그 문자는 아무 글자에나 맞는 `.`으로 바꿔 준다. 맞은 항목 수에는 상한이
   없어, 넓은 낱말은 수백 항목을 낸다.
-- 머리는 `HEAD_CHARS`(120)자에서 자른다. 승인 줄은 첫 승인으로 시작해 회차와 닫힘을 뒤에 덧붙여 가는
-  줄이라, 길면 앞 `APPROVAL_HEAD`(80)자(첫 승인)와 끝 `APPROVAL_TAIL`(160)자(가장 늦게 덧붙인 글의
-  꼬리)를 남기고 가운데를 줄인다. 덧붙인 글이 길면 끝에 회차가 들지 않으므로 회차와 열림·닫힘은 줄
-  전체에서 판정해 따로 찍는다. 자르거나 줄였으면 그 글자 수를 적는다.
-- 종료 0은 맞은 항목을 모두 읽었다(맞은 항목이 없어도 0이다), 1은 맞은 항목 가운데 라벨 줄이 빠진
-  항목이 있다(그 항목은 경로와 빠진 줄만 찍고, 머리 줄에 그 수를 따로 센다), 2는 인자나 정규식이
-  틀렸거나 대기열을 읽지 못했다.
+- 머리는 `HEAD_CHARS`(120)자에서 자른다. 승인 줄은 첫 승인으로 시작하고, 옛 항목은 그 뒤에 회차와
+  닫힘을 덧붙여 길다. 길면 앞 `APPROVAL_HEAD`(80)자(첫 승인)와 끝 `APPROVAL_TAIL`(160)자(가장 늦게
+  덧붙인 글의 꼬리)를 남기고 가운데를 줄인다. 덧붙인 글이 길면 끝에 회차가 들지 않으므로 회차와
+  열림·닫힘은 줄 전체에서 판정해 따로 찍는다. 자르거나 줄였으면 그 글자 수를 적는다.
+- 종료 0은 맞은 항목과 그 회차 파일을 모두 읽었다(맞은 항목이 없어도 0이다), 1은 맞은 항목 가운데
+  라벨 줄이 빠진 항목(경로와 빠진 줄만 찍는다)이나 위의 읽지 못한 회차 파일이 있다(머리 줄에 그 수를
+  따로 센다), 2는 인자나 정규식이 틀렸거나 대기열을 읽지 못했다.
 
 찾기의 못 보는 것. 모두 시험으로 고정했다.
 - 어디에 맞았는지는 찍지 않는다. 어디로 줄, 본문, 잘린 자리에서만 맞은 항목도 찍히지만 그 낱말은
@@ -141,6 +157,11 @@ GIT_TIMEOUT = 30
 LABELS = ("**상태:**", "**어디로:**", "**승인:**")
 NUMBER = re.compile(r"[0-9]+")
 SLUG = re.compile(r"[a-z][a-z0-9-]*")
+ROUND_FILE = re.compile(
+    r"(?P<ident>[0-9]{4}|[a-z][a-z0-9-]*)"
+    r"\.(?P<journal>[0-9]{4}-[0-9]{2}-[0-9]{2}-[0-9]{4}-[a-z0-9-]+)\.md"
+)
+ROUND_MARK = "- "
 LINE_SPLIT = re.compile(r"\r?\n")
 ROUND = re.compile(r"(\d+)회차")
 DATE = re.compile(r"(\d{4}-\d{2}-\d{2})")
@@ -153,8 +174,9 @@ FILE_MODES = (b"100644", b"100755")
 @dataclass(frozen=True)
 class Item:
     """`ident` 는 파일 이름의 stem 이다(`0573`, `coderabbit-inline-size`). `round_cell` 은 회차를
-    찾은 곳의 이름이고, 회차를 모르면 None 이다. `last` 는 승인 줄의 가장 늦은 날짜이고, `human` 은
-    어디로 줄이 `사람 몫:`으로 시작하는 항목이다."""
+    찾은 곳의 이름이고, 회차 파일을 더했으면 `+회차 파일 <수>`가 붙는다. 회차를 모르면 None 이다.
+    `last` 는 승인 줄과 회차 파일 이름의 가장 늦은 날짜이고, `human` 은 어디로 줄이 `사람 몫:`으로
+    시작하는 항목이다."""
 
     ident: str
     rounds: int | None
@@ -166,17 +188,19 @@ class Item:
 
 
 class HitState(Enum):
-    """맞은 항목의 상태. `BROKEN` 이면 라벨 줄이 빠져 나머지를 읽지 않았다."""
+    """맞은 항목의 상태. `BROKEN` 이면 라벨 줄이 빠져 나머지를 읽지 않았고, `BROKEN_ROUNDS` 는
+    맞았거나 맞은 항목의 회차 파일을 읽지 못했다(세지 않았다)."""
 
     OPEN = "열림"
     CLOSED = "닫힘"
     BROKEN = "라벨 줄이 빠졌다"
+    BROKEN_ROUNDS = "회차 파일을 읽지 못했다"
 
 
 @dataclass(frozen=True)
 class Hit:
     """`--search` 에 맞은 항목. `path` 는 파일 경로이고, `head` 와 `approval` 은 길이를 묶은 머리와
-    승인 줄이며, `problem` 은 `BROKEN` 일 때 빠진 줄이다."""
+    승인 줄이며, `problem` 은 `BROKEN` 일 때 빠진 줄, `BROKEN_ROUNDS` 일 때 까닭이다."""
 
     ident: str
     path: str
@@ -222,8 +246,19 @@ def sort_key(ident: str) -> tuple[int, int, str]:
     return (1, 0, ident)
 
 
-def is_item_name(name: str) -> bool:
+def is_queue_file(name: str) -> bool:
+    """폴더에서 읽는 파일. 항목 파일과 회차 파일이다."""
     return name.endswith(".md") and len(name) > len(".md") and name != README
+
+
+def round_name(name: str) -> tuple[str, str] | None:
+    """회차 파일 이름 `<ID>.<일지 이름>.md`면 (항목 ID, 일지 이름), 아니면 None."""
+    found = ROUND_FILE.fullmatch(name)
+    return (found["ident"], found["journal"]) if found else None
+
+
+def is_item_name(name: str) -> bool:
+    return is_queue_file(name) and round_name(name) is None
 
 
 def _stem(name: str) -> str:
@@ -317,24 +352,89 @@ def _rounds(fields: _Fields) -> tuple[int | None, str | None]:
     return None, None
 
 
-def _last_date(approval: str) -> date | None:
+def _last_date(text: str) -> date | None:
     """승인 날짜와 일지 파일명(`YYYY-MM-DD-NN`)의 날짜 가운데 가장 늦은 것. 없는 날짜는 넘는다."""
     found: list[date] = []
-    for text in DATE.findall(approval):
+    for day in DATE.findall(text):
         try:
-            found.append(date.fromisoformat(text))
+            found.append(date.fromisoformat(day))
         except ValueError:
             continue
     return max(found, default=None)
 
 
+def _round_lines(text: str) -> int | None:
+    """회차 파일의 회차 수. `- ` 줄 하나가 회차 하나이고, 빈 줄과 들여쓴 이어 쓰기 줄은 세지 않는다.
+    그 밖의 줄이 있거나 `- ` 줄이 없으면 None 이다(조용히 덜 세지 않는다)."""
+    count = 0
+    for line in LINE_SPLIT.split(text):
+        if line.startswith(ROUND_MARK):
+            count += 1
+        elif line.strip() and not line[0].isspace():
+            return None
+    return count or None
+
+
+def file_problem(name: str, files: dict[str, str]) -> str | None:
+    """`files` 의 파일 `name` 을 읽지 못하는 까닭. 읽으면 None."""
+    found = round_name(name)
+    if found is None:
+        return label_problem(name, files[name])
+    item = f"{found[0]}.md"
+    if item not in files:
+        return f"가리키는 항목 파일 `{item}`이 없다"
+    if _round_lines(files[name]) is None:
+        return f"회차 줄은 `{ROUND_MARK}`로 시작하고, 이어 쓰는 줄은 들여쓴다"
+    return None
+
+
+@dataclass(frozen=True)
+class _Added:
+    """한 항목의 회차 파일들이 더한 회차 수와 파일 이름의 가장 늦은 날짜."""
+
+    count: int = 0
+    last: date | None = None
+
+
+def _added(files: dict[str, str]) -> dict[str, _Added]:
+    """항목 ID→회차 파일이 더한 것. 읽지 못하는 회차 파일은 세지 않는다."""
+    out: dict[str, _Added] = {}
+    for name, text in files.items():
+        found = round_name(name)
+        count = _round_lines(text) if found else None
+        if found is None or count is None:
+            continue
+        ident, journal = found
+        old = out.get(ident, _Added())
+        # 날짜는 이름 머리의 것만 본다. 슬러그에 든 날짜는 회차가 난 날이 아니다
+        days = [day for day in (old.last, _last_date(journal[: len("YYYY-MM-DD")])) if day]
+        out[ident] = _Added(old.count + count, max(days, default=None))
+    return out
+
+
+def _total(fields: _Fields, added: _Added) -> tuple[int | None, str | None]:
+    """항목 글의 회차에 회차 파일의 회차를 더한다. 글에 회차가 없는데 회차 파일이 있으면 항목을 만든
+    일을 1회차로 본다."""
+    rounds, cell = _rounds(fields)
+    if not added.count:
+        return rounds, cell
+    base = 1 if rounds is None else rounds
+    return base + added.count, f"{cell or '처음'}+회차 파일 {added.count}"
+
+
 def read_items(files: dict[str, str]) -> tuple[list[Item], list[str]]:
-    """(열린 항목, 라벨 줄이 빠진 항목의 파일 이름). 이름→내용 사전을 받는다. 닫힌·만료 항목은 열린
-    목록에 넣지 않는다. `README.md`와 `.md`가 아닌 이름은 항목이 아니다."""
+    """(열린 항목, 읽지 못한 파일 이름). 이름→내용 사전을 받는다. 닫힌·만료 항목은 열린 목록에 넣지
+    않는다. 읽지 못한 것은 라벨 줄이 빠진 항목 파일과 `file_problem` 이 까닭을 내는 회차 파일이다.
+    `README.md`와 `.md`가 아닌 이름은 둘 다 아니다."""
     items: list[Item] = []
     broken: list[str] = []
+    added = _added(files)
     for name in sorted(files, key=_name_key):
-        if not is_item_name(name):
+        if not is_queue_file(name):
+            continue
+        if round_name(name) is not None:
+            if file_problem(name, files) is not None:
+                broken.append(name)
             continue
         fields = _fields(name, files[name])
         if isinstance(fields, str):
@@ -342,11 +442,14 @@ def read_items(files: dict[str, str]) -> tuple[list[Item], list[str]]:
             continue
         if not fields.open:
             continue
-        rounds, round_cell = _rounds(fields)
+        ident = _stem(name)
+        more = added.get(ident, _Added())
+        rounds, round_cell = _total(fields, more)
         targets, citations = paths_in(fields.where)
         human = fields.where.lstrip("*").startswith(HUMAN_MARK)
-        last = _last_date(fields.approval)
-        items.append(Item(_stem(name), rounds, round_cell, targets, citations, last, human))
+        days = [day for day in (_last_date(fields.approval), more.last) if day is not None]
+        last = max(days, default=None)
+        items.append(Item(ident, rounds, round_cell, targets, citations, last, human))
     return items, broken
 
 
@@ -357,8 +460,8 @@ def _head(head: str) -> str:
 
 
 def _approval(approval: str) -> str:
-    """승인 줄. 첫 승인으로 시작해 회차와 닫힘을 덧붙여 가는 줄이라 길면 앞과 끝을 남기고 가운데를
-    줄인다."""
+    """승인 줄. 첫 승인으로 시작하고 옛 항목은 그 뒤에 덧붙인 글이 길어, 길면 앞과 끝을 남기고
+    가운데를 줄인다."""
     cut = len(approval) - APPROVAL_HEAD - APPROVAL_TAIL
     if cut <= 0:
         return approval
@@ -368,22 +471,48 @@ def _approval(approval: str) -> str:
 def search(
     files: dict[str, str], patterns: list[re.Pattern[str]], directory: Path = QUEUE
 ) -> list[Hit]:
-    """닫힌 항목까지, 파일 원문에 `patterns` 가운데 하나라도 맞은 항목을 번호, 슬러그 차례로."""
-    hits: list[Hit] = []
-    for name in sorted(files, key=_name_key):
-        text = files[name]
-        if not is_item_name(name) or not any(pattern.search(text) for pattern in patterns):
+    """닫힌 항목까지, 항목 파일이나 그 회차 파일의 원문에 `patterns` 가운데 하나라도 맞은 항목을
+    번호, 슬러그 차례로. 읽지 못하는 회차 파일은 맞았거나 맞은 항목의 것이면 따로 낸다. 낱말에
+    안 맞았다고 빼면 덜 센 회차가 조용히 나간다."""
+    matched = {
+        name
+        for name, text in files.items()
+        if is_queue_file(name) and any(pattern.search(text) for pattern in patterns)
+    }
+    wanted = {name for name in matched if round_name(name) is None}
+    unread: list[tuple[str, str, str]] = []  # (파일 이름, 항목 ID, 까닭)
+    for name in files:
+        found = round_name(name)
+        if found is None:
             continue
+        ident = found[0]
+        item = f"{ident}.md"
+        if name in matched and item in files:
+            wanted.add(item)
+        problem = file_problem(name, files)
+        if problem is not None:
+            unread.append((name, ident, problem))
+    hits = [
+        Hit(ident, (directory / name).as_posix(), HitState.BROKEN_ROUNDS, problem=problem)
+        for name, ident, problem in unread
+        if name in matched or f"{ident}.md" in wanted
+    ]
+    added = _added(files)
+    for name in wanted:
         ident, path = _stem(name), (directory / name).as_posix()
-        fields = _fields(name, text)
+        fields = _fields(name, files[name])
         if isinstance(fields, str):
             hits.append(Hit(ident, path, HitState.BROKEN, problem=fields))
             continue
-        rounds, _ = _rounds(fields)
+        rounds, _ = _total(fields, added.get(ident, _Added()))
         state = HitState.OPEN if fields.open else HitState.CLOSED
         head, approval = _head(fields.head), _approval(fields.approval)
         hits.append(Hit(ident, path, state, rounds=rounds, head=head, approval=approval))
-    return hits
+    # 항목 줄이 먼저고 그 항목의 읽지 못한 회차 파일이 뒤따른다
+    return sorted(
+        hits,
+        key=lambda hit: (sort_key(hit.ident), hit.state is HitState.BROKEN_ROUNDS, hit.path),
+    )
 
 
 def _numbers(items: list[Item]) -> str:
@@ -422,9 +551,14 @@ def _groups(groups: dict[str, list[Item]]) -> list[str]:
     return [f"  `{path}`: {_numbers(group)}" for path, group in groups.items()]
 
 
-def render(items: list[Item], broken: list[str], today: date | None = None) -> str:
-    """`today` 가 없으면 오늘(로컬 날짜)을 기준으로 만료를 판정한다. `broken` 은 한 항목에 한 줄로
-    그대로 찍는다(파일 경로와 빠진 줄)."""
+def render(
+    items: list[Item],
+    broken: list[str],
+    today: date | None = None,
+    broken_rounds: list[str] | None = None,
+) -> str:
+    """`today` 가 없으면 오늘(로컬 날짜)을 기준으로 만료를 판정한다. `broken`(항목 파일)과
+    `broken_rounds`(회차 파일)는 한 파일에 한 줄로 그대로 찍는다(파일 경로와 까닭)."""
     out = [f"열린 항목 {len(items)}개"]
     counted = [item for item in items if not item.human]
     ripe = sorted(
@@ -476,6 +610,9 @@ def render(items: list[Item], broken: list[str], today: date | None = None) -> s
     if broken:
         out.append("라벨 줄이 빠진 항목: (세지 않았다. 항목 파일의 라벨 줄을 고치고 다시 센다)")
         out.extend(f"  {entry}" for entry in broken)
+    if broken_rounds:
+        out.append("읽지 못한 회차 파일: (세지 않았다. 회차 파일을 고치고 다시 센다)")
+        out.extend(f"  {entry}" for entry in broken_rounds)
     return "\n".join(out)
 
 
@@ -491,7 +628,7 @@ def render_rows(items: list[Item]) -> str:
 
 
 def _hit_line(hit: Hit) -> str:
-    if hit.state is HitState.BROKEN:
+    if hit.state in (HitState.BROKEN, HitState.BROKEN_ROUNDS):
         return f"  {hit.path} {hit.state.value}({hit.problem}). 그 파일을 열어 본다"
     rounds = f"{hit.rounds}회차" if hit.rounds is not None else "회차 모름"
     return f"  {hit.path} {hit.state.value} {rounds} 머리: {hit.head} / 승인: {hit.approval}"
@@ -512,19 +649,22 @@ def render_hits(hits: list[Hit]) -> str:
     broken = _count(hits, HitState.BROKEN)
     if broken:
         counts.append(f"라벨 줄이 빠진 항목 {broken}개")
+    rounds_broken = _count(hits, HitState.BROKEN_ROUNDS)
+    if rounds_broken:
+        counts.append(f"읽지 못한 회차 파일 {rounds_broken}개")
     head = (
-        f"맞은 항목 {len(hits)}개({', '.join(counts)})."
+        f"맞은 항목 {len(hits) - rounds_broken}개({', '.join(counts)})."
         " 같은 일로 보이는 항목은 그 파일을 Read 로 연다:"
     )
     return "\n".join([head, *(_hit_line(hit) for hit in hits)])
 
 
 def read_folder(path: Path) -> dict[str, str]:
-    """폴더 바로 아래의 항목 파일(`README.md`와 하위 폴더, `.md`가 아닌 것을 뺀다)의 이름→내용.
-    폴더가 없거나 UTF-8 이 아니면 OSError, UnicodeDecodeError 로 올린다."""
+    """폴더 바로 아래의 항목 파일과 회차 파일(`README.md`와 하위 폴더, `.md`가 아닌 것을 뺀다)의
+    이름→내용. 폴더가 없거나 UTF-8 이 아니면 OSError, UnicodeDecodeError 로 올린다."""
     files: dict[str, str] = {}
     for entry in sorted(path.iterdir(), key=lambda entry: _name_key(entry.name)):
-        if is_item_name(entry.name) and entry.is_file():
+        if is_queue_file(entry.name) and entry.is_file():
             files[entry.name] = entry.read_text(encoding="utf-8")
     return files
 
@@ -548,9 +688,9 @@ def git_bytes(args: list[str], stdin: bytes | None = None) -> bytes:
 
 
 def read_ref_folder(ref: str) -> dict[str, str]:
-    """커밋 `ref` 의 `.scratch/retro-queue/` 의 항목 파일 이름→내용. `git ls-tree` 로 목록을, `git
-    cat-file
-    --batch` 한 프로세스로 내용을 받는다. 폴더가 없으면 OSError 이고 옛 파일로 돌아가지 않는다."""
+    """커밋 `ref` 의 `.scratch/retro-queue/` 의 항목 파일과 회차 파일 이름→내용. `git ls-tree` 로
+    목록을, `git cat-file --batch` 한 프로세스로 내용을 받는다. 폴더가 없으면 OSError 이고 옛 파일로
+    돌아가지 않는다."""
     listing = git_bytes(["ls-tree", "-z", f"{ref}:{QUEUE.as_posix()}"])
     wanted: list[tuple[str, bytes]] = []
     for line in listing.split(b"\0"):
@@ -558,7 +698,7 @@ def read_ref_folder(ref: str) -> dict[str, str]:
         fields = meta.split(b" ")
         name = raw.decode("utf-8", errors="replace")
         if len(fields) == 3 and fields[1] == b"blob" and fields[0] in FILE_MODES:
-            if is_item_name(name):
+            if is_queue_file(name):
                 wanted.append((name, fields[2]))
     if not wanted:
         return {}
@@ -644,12 +784,15 @@ def main(argv: list[str]) -> int:
     if args.patterns:
         hits = search(files, args.patterns, directory)
         print(render_hits(hits))
-        return 1 if any(hit.state is HitState.BROKEN for hit in hits) else 0
+        unread = (HitState.BROKEN, HitState.BROKEN_ROUNDS)
+        return 1 if any(hit.state in unread for hit in hits) else 0
     items, broken = read_items(files)
-    shown = [
-        f"{(directory / name).as_posix()} ({label_problem(name, files[name])})" for name in broken
-    ]
-    print(render(items, shown, args.today))
+    shown: list[str] = []
+    shown_rounds: list[str] = []
+    for name in broken:
+        line = f"{(directory / name).as_posix()} ({file_problem(name, files)})"
+        (shown if round_name(name) is None else shown_rounds).append(line)
+    print(render(items, shown, args.today, shown_rounds))
     if args.each:
         print(render_rows(items))
     return 1 if broken else 0
