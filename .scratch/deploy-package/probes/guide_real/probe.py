@@ -5,17 +5,23 @@
 안내에 없는 글을 치면 `Guide.line` 이 멈춘다. 브라우저 단계(4-5, 4-6, 4-9, 4-10)는 `browser.mjs`
 가 안내가 적은 칸과 단추의 글자로 누른다.
 
-차례는 다섯이다.
+차례는 여섯이다.
 
 1. 짓기: 판 둘(올리기에 쓸 둘째 판은 번호만 다르다)의 묶음을 짓는다.
 2. 1시간의 길(4절): 풀기, 처음 채우기, 켜기, 두 첫 계정, 검색 토큰, 문서 넣기, 사이트 등록, 질문.
-3. 다른 절: 상태, 모아 보기, 백업, cron 줄, 토큰 바꾸기, 반입 모으기, 판 올리기, 내리기.
-4. 막힌 곳(9절): 바깥으로 나가는 길이 없는 두 번째 Docker 데몬에서 대조, 올리기, 채우기, 켜기.
-5. 치지 않은 블록을 찍는다.
+3. 포트(5절): 세 화면의 포트를 닫고, API 포트를 열고, 설정 파일을 되돌린다.
+4. 다른 절: 상태, 모아 보기, 백업, cron 줄, 토큰 바꾸기, 반입 모으기, 판 올리기, 내리기.
+5. 막힌 곳(9절): 바깥으로 나가는 길이 없는 두 번째 Docker 데몬에서 대조, 올리기, 채우기, 켜기.
+6. 치지 않은 블록을 찍는다.
 
 **표지.** 명령의 회차는 종료 코드를 보고, 안내가 화면에 뜬다고 적은 글이 있으면 그 글까지 본다.
-결과를 따로 보는 회차(뜬 컨테이너, 모델 서버가 받은 검색 결과, cron 로그, 옮긴 파일, 다시 만들지
-않은 컨테이너)는 그 결과를 읽는다. 8절 6번의 새 묶음 경로는 묶음의 README.md 표에서 읽어 친다.
+결과를 따로 보는 회차(뜬 컨테이너, 모델 서버가 받은 검색 결과, cron 로그, 옮긴 파일, 닿는 포트,
+컨테이너의 이미지)는 그 결과를 읽는다. 8절 6번의 새 묶음 경로, 5절이 적으라는 줄, 8절이 고치라는
+키 이름은 묶음의 README.md 에서 읽는다.
+
+**설정 파일.** 5절과 8절 6번은 임시 설치의 두 `.env` 를 고친다(사용자가 2027-01-01 에 허락했다).
+비밀 값(키, 비밀번호)은 출력에 찍지 않는다. `setup` 이 묻는 칸의 지금 값(서버 이름, 모델
+주소 등)은 화면과 `session.log` 에 실린다.
 
 **안내와 다르게 한 것.** 이미지는 릴리스가 아니라 작업 트리에서 지은 것(`up_real.build_images`)이라
 `--build` 로 먼저 짓는다. 모델 서버는 가짜(`tests/adapters/fake_model_server.py`)다. 인증서는
@@ -24,13 +30,14 @@ openssl 로 지은 자체 서명이고 서버 이름은 DNS 에 없어 브라우
 `--ca-bundle` 이면 임베딩 서버가 프록시의 인증 기관을 믿게 하는 `compose.override.yaml` 을 켜기
 앞에 둔다. 반입 모으기에는 `docker` 끼움 스크립트를 `PATH` 앞에 둔다. 여기서 지은 이미지는
 레지스트리에 없어 `pull` 에 `--policy missing` 을 붙이고, 프록시의 인증 기관도 같은 길로 믿게 한다.
+8절의 새 판 이미지는 릴리스 대신 같은 이미지에 새 판 이름표를 붙인 것이다.
 
 **못 보는 것.** Agent OS 안내의 폴더 사본(`sudo cp -a`. 이 계정에는 `sudo` 가 없다).
-`.env` 를 고치는 단계(5절의 포트 닫는 줄과 API 포트 열기, 8절 6번의 판 번호 줄). 이
-프로브를 짓고 돌린 세션의 권한 설정이 `.env` 를 읽고 고치는 일을 막았다. SSH 터널 명령(5절)과 vLLM
+SSH 터널 명령(5절)과 vLLM
 명령(6절, GPU 없음), DNS 의 A 기록과 방화벽, cron 이 그 줄을 그 시각에 도는 것(앞의 시각 칸을 뗀
 명령만 친다), 안내가 가리키는 두 단독 배포 안내의 절 가운데 판 올리기의 파일 바꾸기 밖의 것, 진짜 새
-판으로의 올리기(둘째 판은 번호만 다르다), 막힌 곳에서의 질문(모델 서버가 그 네트워크에 없다).
+판으로의 올리기(둘째 판은 번호만 다르고 문서 검색 서버의 판은 같다), 막힌 곳에서의 질문(모델
+서버가 그 네트워크에 없다), 다른 컴퓨터에서의 거절(이 기계의 서버 주소로 대신한다).
 
 **필요한 것.** 리눅스, root, Docker Engine 28.3.3 이상과 Compose 2.20.2 이상, `setpriv`, `unshare`,
 `nsenter`, openssl, web 작업공간의 의존성과 브라우저, 인터넷, 디스크 40GB 남짓, 메모리 12GB 남짓.
@@ -45,6 +52,7 @@ from __future__ import annotations
 
 import argparse
 import codecs
+import hashlib
 import importlib.util
 import json
 import os
@@ -60,6 +68,7 @@ import textwrap
 import time
 from collections.abc import Sequence
 from pathlib import Path
+from socket import create_connection
 from types import ModuleType
 
 ROOT = Path(__file__).resolve().parents[4]
@@ -75,6 +84,8 @@ MODEL_KEY = "sk-probe-guide"
 MARKER = ".guide-real-probe"
 PROMPT = re.compile(r"@@P:(\d+):@@ ")
 SIDES = ("agent-os", "rag-engine")
+SCREEN_PORTS = [8443, 8444, 8445]
+API_PORT = 9443
 TOKEN = "표지문서일곱"
 ANSWER = (
     "육아휴직은 자녀 1명당 최대 1년까지 쓸 수 있습니다. [1]\n\n출처\n"
@@ -208,6 +219,36 @@ def containers() -> dict[str, str]:
     """도는 것과 멈춘 것을 함께 센 컨테이너의 (이름, 식별자)."""
     shown = UP.run(["docker", "ps", "-a", "--format", "{{.Names}} {{.ID}}"])
     return dict(line.split(" ", 1) for line in shown.splitlines() if line)
+
+
+def reaches(host: str, port: int) -> bool:
+    try:
+        with create_connection((host, port), timeout=5):
+            return True
+    except OSError:
+        return False
+
+
+def reached(host: str, ports: Sequence[int]) -> list[int]:
+    return [port for port in ports if reaches(host, port)]
+
+
+def lines_of(path: Path, key: str) -> int:
+    """`key=` 로 시작하는 줄의 수. 파일의 글은 찍지 않는다."""
+    return len(re.findall(rf"^{re.escape(key)}=", path.read_text("utf-8"), re.MULTILINE))
+
+
+def set_line(path: Path, key: str, value: str) -> None:
+    """`key=` 로 시작하는 줄의 값을 바꾼다. 파일의 글은 찍지 않는다."""
+    changed = re.sub(
+        rf"^{re.escape(key)}=.*$", f"{key}={value}", path.read_text("utf-8"), flags=re.MULTILINE
+    )
+    path.write_text(changed, "utf-8")
+
+
+def our_images() -> list[str]:
+    names = UP.run(["docker", "image", "ls", "--format", "{{.Repository}}:{{.Tag}}"]).split()
+    return [name for name in names if name.startswith(f"{UP.NAMESPACE}/")]
 
 
 def build(work: Path, ca: Path | None, rounds: Rounds, *, make_images: bool) -> dict[str, Path]:
@@ -465,6 +506,88 @@ class Install:
             _, found = self.shell.wait(PROMPT, 300)
             slot.mark(measured=found.group(1) == "0", result=f"종료 {found.group(1)}")
 
+    def env_file(self, side: str) -> Path:
+        return self.bundle / side / ".env"
+
+    def env_digests(self) -> list[str]:
+        return [hashlib.sha256(self.env_file(side).read_bytes()).hexdigest() for side in SIDES]
+
+    def ports(self, address: str) -> None:
+        """5절. 안내가 적으라는 줄을 임시 설치의 `.env` 에 적고, 뒤에 되돌린다."""
+        rounds = self.rounds
+        originals = {side: self.env_file(side).read_bytes() for side in SIDES}
+        closing = self.readme().split("### 포트 닫기")[1].split("### API 포트")[0]
+        lines = re.findall(
+            r"^- `(agent-os|rag-engine)/\.env`에 `([A-Z_]+=[\d.]+)`", closing, re.MULTILINE
+        )
+        with rounds.round("5절: 닫기 전에는 서버 주소의 세 포트에 닿는다") as slot:
+            opened = reached(address, SCREEN_PORTS)
+            slot.mark(
+                measured=opened == SCREEN_PORTS and len(lines) == 3,
+                result=f"닿는 포트 {opened}, 안내의 줄 {len(lines)}개",
+            )
+        for side, line in lines:
+            with self.env_file(side).open("a", encoding="utf-8") as file:
+                file.write(f"\n{line}\n")
+        self.type("5절: 포트를 닫는 줄을 적고 up", "bash manage.sh up", sign="떴습니다")
+        with rounds.round("5절: 닫은 뒤 세 포트는 127.0.0.1 에서만 닿는다") as slot:
+            outside = reached(address, SCREEN_PORTS)
+            inside = reached("127.0.0.1", SCREEN_PORTS)
+            slot.mark(
+                measured=not outside and inside == SCREEN_PORTS,
+                result=f"서버 주소 {outside}, 127.0.0.1 {inside}",
+            )
+        opening = self.readme().split("### API 포트")[1].split("## 6.")[0]
+        found = re.search(
+            r"`rag-engine/\.env`의 `([A-Z_]+)=([\d.]+)` 줄의 값을 `([\d.]+)`", opening
+        )
+        assert found is not None
+        key, before, after = found.groups()
+        with rounds.round(
+            "5절: 열기 전에는 서버 주소의 9443 에 닿지 않고 안내의 줄이 하나 있다"
+        ) as slot:
+            text = self.env_file("rag-engine").read_text("utf-8")
+            count = text.splitlines().count(f"{key}={before}")
+            closed = not reaches(address, API_PORT)
+            slot.mark(measured=closed and count == 1, result=f"닫힘 {closed}, 줄 {count}개")
+        set_line(self.env_file("rag-engine"), key, after)
+        self.type("5절: API 포트의 값을 바꾸고 up", "bash manage.sh up", sign="떴습니다")
+        with rounds.round("5절: 연 뒤 서버 주소의 9443 /health 가 토큰 없이 200") as slot:
+            url = f"https://{address}:{API_PORT}/health"
+            argv = ["curl", "-k", "-sS", "--noproxy", "*", "-o", "/dev/null", "-w", "%{http_code}"]
+            code = UP.run([*argv, url]).strip()
+            slot.mark(measured=code == "200", result=f"HTTP {code}")
+        for side, content in originals.items():
+            self.env_file(side).write_bytes(content)
+        self.type("5절 뒤: 설정 파일을 되돌리고 up", "bash manage.sh up", sign="떴습니다")
+        with rounds.round("5절 뒤: 되돌린 뒤 화면 포트는 열리고 9443 은 닫혔다") as slot:
+            opened = reached(address, SCREEN_PORTS)
+            closed = not reaches(address, API_PORT)
+            slot.mark(
+                measured=opened == SCREEN_PORTS and closed, result=f"{opened}, 9443 닫힘 {closed}"
+            )
+
+    def version_lines(self) -> None:
+        """8절 6번의 판 번호 두 줄. 키 이름은 안내의 문장에서, 문서 검색 서버의 번호는 새 잠금
+        파일에서 읽는다."""
+        found = re.search(
+            r"`agent-os/\.env`의 `([A-Z_]+)`과 `rag-engine/\.env`의 `([A-Z_]+)`", self.readme()
+        )
+        assert found is not None
+        agent_key, rag_key = found.groups()
+        lock = (self.bundle / "rag-engine.lock").read_text("utf-8")
+        pinned = re.search(rf"^{rag_key}=(\S+)$", lock, re.MULTILINE)
+        assert pinned is not None
+        with self.rounds.round("8절 6번: 안내가 적은 판 번호 두 줄을 고친다") as slot:
+            wanted = [
+                ("agent-os", agent_key, NEW_VERSION),
+                ("rag-engine", rag_key, pinned.group(1)),
+            ]
+            counts = [lines_of(self.env_file(side), key) for side, key, _ in wanted]
+            for side, key, value in wanted:
+                set_line(self.env_file(side), key, value)
+            slot.mark(measured=counts == [1, 1], result=f"맞은 줄 {counts}")
+
     def other_sections(self) -> None:
         shell, rounds = self.shell, self.rounds
         self.type("11절: status", "bash manage.sh status", sign="== 컨테이너 ==")
@@ -537,9 +660,13 @@ class Install:
         self.list_hash = found.group(1) if found else ""
 
     def upgrade(self) -> None:
-        """8절. 둘째 묶음은 번호만 다르다. `.env` 의 판 번호 줄은 고치지 않아 이미지는 그대로다."""
+        """8절. 둘째 묶음은 번호만 다르다. 새 판의 이미지는 같은 이미지에 새 판 이름표를 붙인
+        것이고, 문서 검색 서버의 판은 두 묶음이 같다."""
         rounds, shell = self.rounds, self.shell
         values = {"new": NEW_VERSION, "received": str(self.received)}
+        for name in our_images():
+            if name.endswith(f":{UP.VERSION}"):
+                UP.run(["docker", "tag", name, f"{name.rsplit(':', 1)[0]}:{NEW_VERSION}"])
         before = containers()
         for block in (
             "cd agent-os",
@@ -585,6 +712,8 @@ class Install:
             slot.mark(
                 measured=bool(expected) and actual == expected, result=f"파일 {len(actual)}개"
             )
+        self.version_lines()
+        digests = self.env_digests()
         step(
             shell,
             rounds,
@@ -593,14 +722,24 @@ class Install:
             sign="== 채웠습니다 ==",
             answers=self.defaults(),
         )
+        with rounds.round("8절: Enter 만 누른 setup 이 두 .env 를 바꾸지 않는다") as slot:
+            slot.mark(measured=self.env_digests() == digests, result="해시 비교")
         self.type("8절: up", "bash manage.sh up", sign="떴습니다")
-        # 설정 값이 바뀌었으면 Compose 가 컨테이너를 새로 만든다. 식별자가 그대로면 값이 그대로다.
-        with rounds.round("8절: setup 과 up 뒤에 컨테이너가 새로 만들어지지 않았다") as slot:
+        with rounds.round(
+            "8절: up 뒤에 Agent OS 의 이미지는 새 판이고 문서 검색 서버의 컨테이너는 그대로다"
+        ) as slot:
             after = containers()
-            changed = sorted(name for name, made in before.items() if after.get(name) != made)
+            shown = UP.run(["docker", "ps", "--format", "{{.Names}} {{.Image}}"]).splitlines()
+            ours = [line.split() for line in shown if f" {UP.NAMESPACE}/" in line]
+            old = sorted(name for name, image in ours if not image.endswith(f":{NEW_VERSION}"))
+            remade = sorted(
+                name
+                for name, made in before.items()
+                if name.startswith("rag-engine-") and after.get(name) != made
+            )
             slot.mark(
-                measured=bool(before) and before.keys() <= after.keys() and not changed,
-                result=f"컨테이너 {len(after)}개, 새로 만든 것 {changed}",
+                measured=bool(ours) and not old and not remade and before.keys() <= after.keys(),
+                result=f"Agent OS {len(ours)}개, 옛 판 {old}, 새로 만든 검색 쪽 {remade}",
             )
 
     def defaults(self) -> list[tuple[str, str]]:
@@ -683,6 +822,9 @@ def clean_up(install: Install) -> None:
                 timeout=600,
             )
     UP.attempt(["docker", "network", "rm", "agent-os-doc-search"], timeout=60)
+    for name in our_images():
+        if name.endswith(f":{NEW_VERSION}"):
+            UP.attempt(["docker", "image", "rm", name], timeout=60)
 
 
 def prepare(work: Path) -> None:
@@ -707,6 +849,8 @@ def main() -> int:
 
     if UP.run(["docker", "volume", "ls", "-q"]).strip():
         raise SystemExit("볼륨이 남아 있다. 깨끗한 데몬에서만 돈다")
+    if containers():
+        raise SystemExit(f"컨테이너가 남아 있다. 깨끗한 데몬에서만 돈다: {sorted(containers())}")
     prepare(args.work)
     address = SETUP.server_address()
     print("engine", UP.run(["docker", "version", "--format", "{{.Server.Version}}"]).strip())
@@ -722,6 +866,7 @@ def main() -> int:
         model, port = fake_model(args.work)
         install = Install(args.work, tarballs, args.ca_bundle, rounds)
         install.one_hour(address, port)
+        install.ports(address)
         install.other_sections()
         install.finish()
         print("== 두 번째 데몬 ==", flush=True)
