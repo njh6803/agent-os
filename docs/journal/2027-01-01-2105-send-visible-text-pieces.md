@@ -152,9 +152,32 @@
 
 - 실제 모델 시험 뒤에 표지를 바꾼 변이 다섯(`limits_mutations.toml` 17~20, `contract_mutations.toml` 20)을 다시 돌려 모두 빨강임을 봤고(`mutate.py` 출력), `mutate.py --staged`는 문제 0이었다.
 
-## 남은 것
+## PR과 봇 회차
 
-실제 모델 시험, 로컬 모델 시험, e2e, 사진 비교를 마치고 티켓을 done 으로 옮겼다. 남은 것은 푸시, PR(PR 코멘트에 로컬 모델 기록 옮기기 포함), CI, 병합, 중재 세션에 병합 알림, 회고, 다음 작업을 클라우드 세션으로 열기다. 병합 뒤 `tools/llm_local.py sweep`을 친다.
+PR [915](https://github.com/njh6803/agent-os/pull/915)를 `dev`로 열었다. claude-review는 "지적 없음"이다(PR 코멘트). CodeRabbit은 두 번 요청했고 두 번 모두 시간당 한도라 리뷰가 없다(요약 코멘트의 "Review limit reached"). 보안·버그 축은 위 "PR 직전 리뷰"가 대신한다(`docs/constitution/operations.md` 리뷰 파이프라인). 첫 CI는 required 검사가 모두 통과했다(`llm`은 base가 dev라 건너뜀, `wait_ci` 출력).
+
+## 회고
+
+낸 후보 10, 승인 5(기존 항목에 회차 3, 새 항목 2), 기각 5, 넘김 0. 만료할 항목은 없다(`tools/queue_open_rows.py` 출력).
+
+| 후보 | 판정과 근거 | 간 자리 |
+|---|---|---|
+| `wait_ci`가 커밋 범위 없는 한도 구간을 읽지 못해 종료 4 (두 번) | 승인, 열린 항목이 이미 처방한 사건 | `wait-ci-limit-block-without-commit-range`에 두 줄, 25회차 |
+| 변이 표지를 `raise TimeoutError from exc_val`로 골라 PR 직전 리뷰가 잡음 | 승인, 지침(`probes.md`)을 어겨 리뷰가 잡은 사건 | `mutation-marker-exception-name-only`에 한 줄, 3회차 |
+| 리팩터링이 앞 표의 원문 아홉을 깨뜨려 첫 커밋이 막힘 | 승인, 열린 항목의 사건 | `mutation-table-checked-late`에 한 줄, 21회차 |
+| 디자인 시스템 웹 편집 확인이 아티팩트 읽기를 거절당해 사람에게 물음 | 승인(고침), 원인은 확인 안 함 | 새 항목 `design-check-read-refused-for-outside-writing`, 1회차 |
+| 회고의 만료 확인이 약 13K자를 싣는다 | 승인(더하는 것이라 5회차에 반영) | 새 항목 `retro-expiry-run-prints-whole-summary`, 1회차 |
+| 사용자가 이 세션에서 병합하라고 한 뒤에도 인계 계기가 다시 옴 | 기각, 사용자의 말이 훅보다 앞서 처리됐고 실수나 손상이 없다 | 일지에만 |
+| 잘못 초록인 시험과 HTTP로 상태를 만들지 못한 일 | 기각, 변이 검사가 잡았다 | 일지에만("고친 것") |
+| 카나리아 명세 이름이 사전 검사에 걸림 | 기각, 검사가 알렸다 | 일지에만 |
+| `python -c`의 줄바꿈 오류와 선택 화면 훅의 첫 차단 | 기각, 기존 검사·훅이 알렸고 다시 한 번 한 비용뿐 | 일지에만 |
+| PC 차례 규칙을 모르던 다른 세션과 e2e가 겹침 | 기각, 이 저장소의 하네스 밖이고 중재 세션이 처리했다 | 일지에만 |
+
+## 다음
+
+- 병합 뒤 `uv run --env-file ../../../.env python tools/llm_local.py sweep`을 치고 중재 세션에 병합을 알린다.
+- answer-streaming 06(위젯이 쓰는 글을 화면에 보인다)과 07(운영자 채널의 조각과 다시 연결)이 이 PR 병합으로 막힌 것이 없어진다. 나란히 여는 묶음이다. 09는 다른 세션이 열어 둔 PR 913이 맡고 있다.
+- 사용자의 지시로 다음 작업은 클라우드 세션의 새 세션으로 연다. 클라우드 세션은 병합을 사용자에게 먼저 묻는다. 07의 병합 조건인 로컬 모델 시험은 키가 사용자의 PC에만 있어 PC의 세션이 마무리한다.
 
 ## 세션 제목
 
