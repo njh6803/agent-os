@@ -1,0 +1,1 @@
+- 안내 문장 두 개를 고친 세션이 단독 배포 e2e의 이미지 빌드에서 `UnknownIssuer`로 실패해, 인증서를 더한 base 이미지를 저장소 밖에 짓고 `PYTHON_IMAGE`와 `NODE_IMAGE`로 넘겨 돌렸다.
