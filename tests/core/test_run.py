@@ -22,7 +22,7 @@ from collections.abc import (
     Sequence,
 )
 from contextlib import aclosing, asynccontextmanager, suppress
-from dataclasses import dataclass, fields
+from dataclasses import dataclass, fields, replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Literal, NoReturn, TypeGuard
@@ -38,7 +38,7 @@ from langchain_core.messages import (
     ToolMessage,
 )
 from langchain_core.messages.tool import ToolCall as LangchainToolCall
-from langchain_core.runnables import Runnable
+from langchain_core.runnables import Runnable, RunnableConfig
 from langchain_core.utils.json import parse_partial_json
 from pydantic import BaseModel
 from tests.fake_chat_model import (
@@ -127,6 +127,7 @@ from agent_os.sdk import (
     RunPaused,
     RunResumed,
     RunStarted,
+    RunStop,
     Skill,
     StdioServer,
     ToolCall,
@@ -1449,12 +1450,22 @@ type ForgedField = Literal[
     "approval_granted.deciding_account",
     "approval_denied.deciding_account",
     "llm_called.audience",
+    "run_finished.stopped",
 ]
 
 
 def _forged(field: ForgedField, ctx: AgentContext) -> Event:
     """런타임만 쓰는 칸 가운데 하나만 채운 이벤트. 나머지 칸은 비워 둔다."""
     match field:
+        case "run_finished.stopped":
+            return RunFinished(
+                run_id=ctx.run_id,
+                ts=ctx.now(),
+                output="지어낸 중지",
+                stopped=RunStop(
+                    account="mallory", called_tools=(), cut_tools=(), maybe_done_tools=()
+                ),
+            )
         case "run_started.requesting_account":
             return RunStarted(
                 run_id=ctx.run_id,
@@ -1526,6 +1537,7 @@ FORGED_FIELDS: list[ForgedField] = [
     "approval_granted.deciding_account",
     "approval_denied.deciding_account",
     "llm_called.audience",
+    "run_finished.stopped",
 ]
 
 
@@ -12027,3 +12039,1353 @@ async def test_멈추기_전에_겹쳐_불러_agent_였던_호출은_재개_뒤�
     assert log[-1].__class__ is RunFinished, "재개가 끝까지 가지 않았다"
     assert _audiences(trace.events) == ["user", "agent", "agent"], "재개 뒤에 user 가 됐다"
     assert _written(log) == [], "표시 없이 다루던 호출의 글이 나갔다"
+
+
+# --- 실행 중지 -------------------------------------------------------------------------
+#
+# 사람이 누른 '멈추기'(ADR 0075, answer-streaming 명세 "실행 중지를 받아들이는 때와 결말"). 채널이
+# 손잡이의 `stop()` 을 부른다. 도중에 멈추는 자리는 시간을 재지 않고 가짜 모델과 가짜 도구의 문으로
+# 붙잡는다. 자리의 목록은 프로브 `.scratch/answer-streaming/probes/core/stop_points.py` 의 것이다.
+
+
+async def _first(*events: asyncio.Event) -> None:
+    """먼저 켜지는 것 하나를 기다린다."""
+    waits = [asyncio.create_task(event.wait()) for event in events]
+    try:
+        await asyncio.wait(waits, return_when=asyncio.FIRST_COMPLETED)
+    finally:
+        for wait in waits:
+            wait.cancel()
+
+
+async def _settle() -> None:
+    """이미 깨어날 차례인 태스크들이 다음 기다림에 닿도록 몇 번 양보한다."""
+    for _ in range(10):
+        await asyncio.sleep(0)
+
+
+class StopConnection(FakeConnection):
+    """문으로 붙잡는 도구 연결. `add`·`slow`·`look` 은 `free` 가 열릴 때까지 돌고 `send` 와 `fail`
+    은 곧바로 끝난다. `look` 은 읽기만 한다고 밝힌 도구다. 동시에 도는 호출이 `expected` 개가 되면
+    `reached` 가 켜진다.
+
+    연결을 닫으면(`shut`) 기다리던 호출은 예외로 깨어난다. 끝까지 멈춰 있는 가짜로는 이름을 이벤트를
+    줄에 세울 때 지우는 틀린 구현도 초록이다.
+    """
+
+    def __init__(self, expected: int = 1) -> None:
+        super().__init__({name: name for name in ("add", "slow", "look", "send", "fail")}, {})
+        self.expected = expected
+        self.running = 0
+        self.reached = asyncio.Event()
+        self.free = asyncio.Event()
+        self.returned = asyncio.Event()
+        self.shut = asyncio.Event()
+        self.idle = asyncio.Event()
+        self.idle.set()
+        self.cut: list[str] = []
+
+    def tools(self) -> Sequence[ToolSpec]:
+        return [replace(spec, read_only=spec.name == "look") for spec in super().tools()]
+
+    async def call(self, name: str, args: Mapping[str, Json]) -> ToolResult:
+        self.calls.append((name, args))
+        if name in ("send", "fail"):
+            return ToolResult(ok=name == "send", content=name)
+        self.running += 1
+        self.idle.clear()
+        if self.running >= self.expected:
+            self.reached.set()
+        try:
+            await _first(self.free, self.shut)
+        except BaseException:
+            self.cut.append(name)
+            raise
+        finally:
+            self.running -= 1
+            if self.running == 0:
+                self.idle.set()
+        if not self.free.is_set():
+            raise RuntimeError("연결이 닫혔다")
+        self.returned.set()
+        return ToolResult(ok=True, content="ok")
+
+
+class StopTools(FakeTools):
+    """`StopConnection` 을 내는 도구 소스. 닫을 때 기다리던 호출을 깨우고 그것이 끝나기를 기다린다.
+    `hold` 를 주면 닫기가 그 문에서 멈춘다(MCP 어댑터처럼 닫기는 취소에서 보호된다)."""
+
+    def __init__(self, connection: StopConnection, *, hold: Gate | None = None) -> None:
+        super().__init__()
+        self.stop_connection = connection
+        self._hold = hold
+
+    @asynccontextmanager
+    async def connect(
+        self, servers: Mapping[PluginName, McpServer]
+    ) -> AsyncGenerator[ToolConnection]:
+        self.servers = servers
+        try:
+            yield self.stop_connection
+        finally:
+            self.stop_connection.shut.set()
+            # 끝이 있는 보호다. 구현이 틀려 문이 열리지 않아도 시험이 영영 멈추지 않는다.
+            with anyio.move_on_after(10, shield=True):
+                await self.stop_connection.idle.wait()
+                if self._hold is not None:
+                    await self._hold.wait()
+            self.closed = True
+
+
+class OpeningTools(FakeTools):
+    """붙는 데 끝이 없는 서버."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.opening = asyncio.Event()
+
+    @asynccontextmanager
+    async def connect(
+        self, servers: Mapping[PluginName, McpServer]
+    ) -> AsyncGenerator[ToolConnection]:
+        self.opening.set()
+        await asyncio.Event().wait()
+        yield self.connection
+
+
+@dataclass
+class _Stopped:
+    """중지를 누른 실행. `log` 는 조각과 이벤트가 나온 차례다."""
+
+    log: list[Event | Writing]
+    answers: list[bool]
+
+    @property
+    def events(self) -> list[Event]:
+        return [item for item in self.log if not isinstance(item, Writing)]
+
+
+async def _stopped(
+    agent: BaseAgent,
+    model: ChatModel,
+    trace: TraceStore,
+    clock: Clock,
+    *,
+    at: Callable[[], Awaitable[object]],
+    then: Callable[[], Awaitable[object]] | None = None,
+    tools: ToolSource | None = None,
+    plugins: PluginSource | None = None,
+    accounts: Sequence[str | None] = (None,),
+    previous_run: str | None = None,
+    login: LoginCheck = UNCHECKED,
+    timeout_seconds: float | None = None,
+) -> _Stopped:
+    """실행을 채널처럼 제 태스크에서 몰고, `at` 이 돌아오면 `accounts` 마다 중지를 누른다. `then` 은
+    누른 뒤, 실행이 끝나기 전에 한다."""
+    log: list[Event | Writing] = []
+    handle = RunHandle(log.append)
+
+    async def drive() -> None:
+        async for event in run(
+            AgentName("calc"),
+            "2+2?",
+            PRINCIPAL,
+            previous_run=None if previous_run is None else RunId(previous_run),
+            login=login,
+            timeout_seconds=timeout_seconds,
+            default_model=DEFAULT_MODEL,
+            plugins=plugins or FakePlugins({"calc": agent}),
+            models=FakeModels(model),
+            tools=tools or FakeTools(),
+            trace=trace,
+            clock=clock,
+            handle=handle,
+        ):
+            log.append(event)
+
+    task = asyncio.create_task(drive())
+    try:
+        with anyio.fail_after(5):
+            await at()
+        answers = [handle.stop(account) for account in accounts]
+        with anyio.fail_after(5):
+            if then is not None:
+                await then()
+            await task
+    finally:
+        task.cancel()
+        with suppress(asyncio.CancelledError):
+            await task
+    return _Stopped(log, answers)
+
+
+def _endings(events: Sequence[Event]) -> list[str]:
+    return [e.type for e in events if isinstance(e, RunFinished | RunFailed | RunPaused)]
+
+
+def _stop_record(trace: FakeTrace, stopped: _Stopped) -> RunFinished:
+    """중지를 받아들인 실행의 끝남. 결말이 그것 하나이고, 흘러나온 것과 트레이스가 같다."""
+    events = stopped.events
+    assert _endings(events) == ["run_finished"], [e.type for e in events]
+    assert [e for e in trace.events if e.run_id == events[0].run_id] == events
+    last = events[-1]
+    assert isinstance(last, RunFinished)
+    assert last.stopped is not None, "런타임이 쓴 중지의 끝남이 아니다"
+    return last
+
+
+class TwoToolsAgent:
+    async def run(self, request: str, ctx: AgentContext) -> AsyncIterator[Event]:
+        await asyncio.gather(ctx.tool("add"), ctx.tool("slow"))
+        yield RunFinished(run_id=ctx.run_id, ts=ctx.now(), output="닿지 않는다")
+
+
+class BesideApprovalAgent:
+    """도구 하나가 도는 동안 승인 대상을 부른다. 게이트는 도는 호출을 기다린 뒤에 멈춘다."""
+
+    def __init__(self) -> None:
+        self.asked = asyncio.Event()
+
+    async def run(self, request: str, ctx: AgentContext) -> AsyncIterator[Event]:
+        beside = asyncio.create_task(ctx.tool("add"))
+        await asyncio.sleep(0)
+        self.asked.set()
+        try:
+            await ctx.tool("send")
+        finally:
+            beside.cancel()
+        yield RunFinished(run_id=ctx.run_id, ts=ctx.now(), output="닿지 않는다")
+
+
+class SwallowsCancelAgent:
+    """취소를 삼키고 도구를 더 부르려 하고, 끝에 자기 답을 낸다."""
+
+    def __init__(self) -> None:
+        self.swallowed = 0
+
+    async def run(self, request: str, ctx: AgentContext) -> AsyncIterator[Event]:
+        for _ in range(3):
+            try:
+                await ctx.tool("add")
+            except BaseException:
+                self.swallowed += 1
+        yield ToolCalled(run_id=ctx.run_id, ts=ctx.now(), tool="own", ok=True)
+        yield RunFinished(run_id=ctx.run_id, ts=ctx.now(), output="삼킨 뒤의 답")
+
+
+class CancelToFailureAgent:
+    async def run(self, request: str, ctx: AgentContext) -> AsyncIterator[Event]:
+        try:
+            await ctx.tool("add")
+        except BaseException as error:
+            raise RuntimeError("에이전트의 실패") from error
+        yield RunFinished(run_id=ctx.run_id, ts=ctx.now(), output="닿지 않는다")
+
+
+@pytest.mark.parametrize("presses", [1, 3], ids=["한 번", "세 번"])
+async def test_도구가_도는_중에_멈추면_중지의_끝남_하나다(
+    trace: FakeTrace, clock: FakeClock, presses: int
+) -> None:
+    connection = StopConnection()
+    accounts = ["admin", "other", None][:presses]
+
+    stopped = await _stopped(
+        DirectToolAgent(),
+        FakeChatModel(messages=iter([])),
+        trace,
+        clock,
+        at=connection.reached.wait,
+        tools=StopTools(connection),
+        accounts=accounts,
+    )
+
+    assert stopped.answers == [True] * presses
+    record = _stop_record(trace, stopped).stopped
+    assert record is not None
+    assert record.account == "admin", "거듭 온 요청이 계정을 바꿨다"
+    assert (record.called_tools, record.cut_tools) == (("add",), ("add",))
+    assert connection.cut == ["add"]
+
+
+async def test_겹친_도구가_도는_중에_멈추면_둘_다_끊긴다(
+    trace: FakeTrace, clock: FakeClock
+) -> None:
+    connection = StopConnection(expected=2)
+
+    stopped = await _stopped(
+        TwoToolsAgent(),
+        FakeChatModel(messages=iter([])),
+        trace,
+        clock,
+        at=connection.reached.wait,
+        tools=StopTools(connection),
+    )
+
+    record = _stop_record(trace, stopped).stopped
+    assert record is not None
+    assert sorted(record.cut_tools) == ["add", "slow"]
+    assert sorted(connection.cut) == ["add", "slow"]
+
+
+async def test_끊는_순간에_막_끝난_도구의_결과는_기록된다(
+    trace: FakeTrace, clock: FakeClock
+) -> None:
+    connection = StopConnection()
+
+    async def about_to_finish() -> None:
+        await connection.reached.wait()
+        connection.free.set()
+        await connection.returned.wait()
+
+    stopped = await _stopped(
+        DirectToolAgent(),
+        FakeChatModel(messages=iter([])),
+        trace,
+        clock,
+        at=about_to_finish,
+        tools=StopTools(connection),
+    )
+
+    record = _stop_record(trace, stopped).stopped
+    assert record is not None
+    assert [(e.tool, e.ok) for e in stopped.events if isinstance(e, ToolCalled)] == [("add", True)]
+    assert (record.called_tools, record.cut_tools) == (("add",), ())
+    assert connection.cut == []
+
+
+async def test_결말은_도구_연결을_닫은_뒤에_쓴다(trace: FakeTrace, clock: FakeClock) -> None:
+    connection = StopConnection()
+    closing = Gate()
+    tools = StopTools(connection, hold=closing)
+    written_while_closing: list[str] = []
+
+    async def then() -> None:
+        await closing.reached.wait()
+        written_while_closing.extend(e.type for e in trace.events)
+        closing.open()
+
+    stopped = await _stopped(
+        DirectToolAgent(),
+        FakeChatModel(messages=iter([])),
+        trace,
+        clock,
+        at=connection.reached.wait,
+        then=then,
+        tools=tools,
+    )
+
+    assert written_while_closing == ["run_started"], "닫기 전에 결말을 썼다"
+    assert tools.closed
+    _stop_record(trace, stopped)
+
+
+async def test_모델의_답을_기다리는_중에_멈추면_중지의_끝남_하나다(
+    trace: FakeTrace, clock: FakeClock
+) -> None:
+    gate = Gate()
+    model = FakeChatModel(messages=iter([Reply(_reply("늦은 답"), gates={0: gate})]))
+
+    stopped = await _stopped(OneShotAgent(), model, trace, clock, at=gate.reached.wait)
+
+    last = _stop_record(trace, stopped)
+    assert last.output == ""
+    assert last.stopped is not None
+    assert last.stopped.called_tools == ()
+    assert [e.type for e in stopped.events] == ["run_started", "run_finished"]
+
+
+async def test_도구_서버에_붙는_중에_멈추면_중지의_끝남_하나다(
+    trace: FakeTrace, clock: FakeClock
+) -> None:
+    tools = OpeningTools()
+
+    stopped = await _stopped(
+        DirectToolAgent(),
+        FakeChatModel(messages=iter([])),
+        trace,
+        clock,
+        at=tools.opening.wait,
+        tools=tools,
+    )
+
+    assert _stop_record(trace, stopped).output == ""
+
+
+class FailingOpenTools(FakeTools):
+    """붙기에 실패하고 취소를 막은 채 정리하는 서버."""
+
+    def __init__(self, cleanup: Gate) -> None:
+        super().__init__()
+        self._cleanup = cleanup
+
+    @asynccontextmanager
+    async def connect(
+        self, servers: Mapping[PluginName, McpServer]
+    ) -> AsyncGenerator[ToolConnection]:
+        try:
+            raise RuntimeError("붙지 못했다")
+        finally:
+            with anyio.move_on_after(10, shield=True):
+                await self._cleanup.wait()
+        yield self.connection
+
+
+async def test_도구_서버에_붙다_실패해_정리하는_중에_멈추면_중지로_끝난다(
+    trace: FakeTrace, clock: FakeClock
+) -> None:
+    cleanup = Gate()
+
+    async def then() -> None:
+        cleanup.open()
+
+    stopped = await _stopped(
+        DirectToolAgent(),
+        FakeChatModel(messages=iter([])),
+        trace,
+        clock,
+        at=cleanup.reached.wait,
+        then=then,
+        tools=FailingOpenTools(cleanup),
+    )
+
+    assert stopped.answers == [True]
+    assert _stop_record(trace, stopped).output == ""
+
+
+async def test_앞_대화를_요약하는_중에_멈추면_요약_이벤트_없이_빈_글로_끝난다(
+    clock: FakeClock,
+) -> None:
+    trace = FakeTrace()
+    last_run = _chain(trace, 6, 6)
+    gate = Gate()
+    model = FakeChatModel(messages=iter([Reply(_reply("요약 글"), gates={0: gate})]))
+    tools = FakeTools({"add": "4"})
+
+    stopped = await _stopped(
+        WeavingAgent(),
+        model,
+        trace,
+        clock,
+        at=gate.reached.wait,
+        tools=tools,
+        plugins=FakePlugins({"calc": WeavingAgent()}, conversation_limit=10),
+        previous_run=last_run,
+    )
+
+    assert _stop_record(trace, stopped).output == ""
+    assert [e.type for e in stopped.events] == ["run_started", "run_finished"]
+    assert tools.servers is None
+
+
+@pytest.mark.parametrize("beside", ["도는 중", "막 끝남"])
+async def test_승인을_앞두고_곁의_호출을_기다리는_중에_멈추면_일시정지_없이_끝난다(
+    trace: FakeTrace, clock: FakeClock, beside: str
+) -> None:
+    connection = StopConnection()
+    agent = BesideApprovalAgent()
+
+    async def asked() -> None:
+        await connection.reached.wait()
+        await agent.asked.wait()
+        if beside == "막 끝남":
+            # 곁의 호출이 온전히 끝난 뒤다. 빠진 기록이 없어 멈춤만이 일시정지를 막는다.
+            connection.free.set()
+            await connection.returned.wait()
+
+    stopped = await _stopped(
+        agent,
+        FakeChatModel(messages=iter([])),
+        trace,
+        clock,
+        at=asked,
+        tools=StopTools(connection),
+        plugins=_approval_plugins(agent),
+    )
+
+    _stop_record(trace, stopped)
+    assert [name for name, _ in connection.calls] == ["add"], "멈춘 뒤에 새 도구를 불렀다"
+
+
+async def test_취소를_삼킨_에이전트의_뒤_호출과_이벤트는_통과하지_않는다(
+    trace: FakeTrace, clock: FakeClock
+) -> None:
+    connection = StopConnection()
+    agent = SwallowsCancelAgent()
+
+    stopped = await _stopped(
+        agent,
+        FakeChatModel(messages=iter([])),
+        trace,
+        clock,
+        at=connection.reached.wait,
+        tools=StopTools(connection),
+    )
+
+    record = _stop_record(trace, stopped)
+    assert agent.swallowed > 0, "취소를 삼키지 않아 재려던 상황이 아니다"
+    assert len(connection.calls) == 1
+    assert "own" not in [e.tool for e in stopped.events if isinstance(e, ToolCalled)]
+    assert record.output != "삼킨 뒤의 답"
+
+
+async def test_취소를_다른_실패로_바꾼_에이전트도_중지로_끝난다(
+    trace: FakeTrace, clock: FakeClock
+) -> None:
+    connection = StopConnection()
+
+    stopped = await _stopped(
+        CancelToFailureAgent(),
+        FakeChatModel(messages=iter([])),
+        trace,
+        clock,
+        at=connection.reached.wait,
+        tools=StopTools(connection),
+    )
+
+    _stop_record(trace, stopped)
+
+
+async def test_받아들인_뒤에_기한이_지나도_중지로_끝난다(
+    trace: FakeTrace, clock: FakeClock
+) -> None:
+    connection = StopConnection()
+    closing = Gate()
+
+    async def then() -> None:
+        await closing.reached.wait()
+        await asyncio.sleep(PACED * 1.2)
+        closing.open()
+
+    stopped = await _stopped(
+        DirectToolAgent(),
+        FakeChatModel(messages=iter([])),
+        trace,
+        clock,
+        at=connection.reached.wait,
+        then=then,
+        tools=StopTools(connection, hold=closing),
+        timeout_seconds=PACED,
+    )
+
+    assert stopped.answers == [True]
+    _stop_record(trace, stopped)
+
+
+# 받아들인 뒤에는 모델도 도구도 새로 부르지 않는다. 취소가 닿지 않는 코드까지 본다.
+
+
+async def _new_call(ctx: AgentContext, kind: str) -> None:
+    """멈춘 뒤에 새로 부르는 호출 하나. 도구(`send`)거나 모델이다."""
+    if kind == "도구":
+        await ctx.tool("send")
+    else:
+        await ctx.llm("새 질문")
+
+
+class DetachedCallAgent:
+    """`create_task` 로 띄운 작업이 `go` 뒤에 도구나 모델을 부른다. 실행의 취소가 닿지 않는다."""
+
+    def __init__(self, kind: str) -> None:
+        self._kind = kind
+        self.go = asyncio.Event()
+        self.finished = asyncio.Event()
+
+    async def run(self, request: str, ctx: AgentContext) -> AsyncIterator[Event]:
+        async def later() -> None:
+            await self.go.wait()
+            with suppress(BaseException):
+                await _new_call(ctx, self._kind)
+            self.finished.set()
+
+        self._task = asyncio.create_task(later())
+        await ctx.tool("add")
+        yield RunFinished(run_id=ctx.run_id, ts=ctx.now(), output="닿지 않는다")
+
+
+@pytest.mark.parametrize(
+    ("kind", "approval"),
+    [("도구", ()), ("도구", ("send",)), ("모델", ())],
+    ids=["그냥 도구", "승인 대상", "모델"],
+)
+async def test_받아들인_뒤에_띄워_둔_작업이_부른_것은_포트에_닿지_않는다(
+    trace: FakeTrace, clock: FakeClock, kind: str, approval: tuple[str, ...]
+) -> None:
+    connection = StopConnection()
+    closing = Gate()
+    model = FakeChatModel(messages=iter([_reply("새 답")]))
+    agent = DetachedCallAgent(kind)
+
+    async def then() -> None:
+        await closing.reached.wait()
+        agent.go.set()
+        await agent.finished.wait()
+        closing.open()
+
+    stopped = await _stopped(
+        agent,
+        model,
+        trace,
+        clock,
+        at=connection.reached.wait,
+        then=then,
+        tools=StopTools(connection, hold=closing),
+        plugins=FakePlugins(
+            {"calc": agent}, mcp=["srv"], servers=["srv"], requires_approval=list(approval)
+        ),
+    )
+
+    _stop_record(trace, stopped)
+    assert [name for name, _ in connection.calls] == ["add"]
+    assert model.calls == 0
+
+
+class ShieldedAgent:
+    """취소를 막아 둔 코드가 `go` 뒤에 도구나 모델을 부른다."""
+
+    def __init__(self, kind: str) -> None:
+        self._kind = kind
+        self.waiting = asyncio.Event()
+        self.go = asyncio.Event()
+
+    async def run(self, request: str, ctx: AgentContext) -> AsyncIterator[Event]:
+        with anyio.CancelScope(shield=True):
+            self.waiting.set()
+            await self.go.wait()
+            await _new_call(ctx, self._kind)
+        yield RunFinished(run_id=ctx.run_id, ts=ctx.now(), output="닿지 않는다")
+
+
+@pytest.mark.parametrize("kind", ["도구", "모델"])
+async def test_받아들인_뒤에_취소를_막아_둔_코드가_부른_것은_포트에_닿지_않는다(
+    trace: FakeTrace, clock: FakeClock, kind: str
+) -> None:
+    connection = StopConnection()
+    model = FakeChatModel(messages=iter([_reply("새 답")]))
+    agent = ShieldedAgent(kind)
+
+    async def then() -> None:
+        agent.go.set()
+
+    stopped = await _stopped(
+        agent,
+        model,
+        trace,
+        clock,
+        at=agent.waiting.wait,
+        then=then,
+        tools=StopTools(connection),
+    )
+
+    _stop_record(trace, stopped)
+    assert connection.calls == []
+    assert model.calls == 0
+
+
+class ShieldedBesideBusyAgent:
+    """띄워 둔 호출이 도는 동안 취소를 막아 둔 코드가 `send` 를 부른다. 문 앞에서 나간 호출을
+    기다리면, 띄워 둔 호출은 연결을 닫아야 끝나고 연결은 에이전트가 끝나야 닫혀 영영 멈춘다."""
+
+    def __init__(self) -> None:
+        self.go = asyncio.Event()
+        self.waited = False
+
+    async def run(self, request: str, ctx: AgentContext) -> AsyncIterator[Event]:
+        self._task = asyncio.create_task(ctx.tool("add"))
+        # 끝이 있는 보호다. 문이 나간 호출을 기다리는 틀린 구현은 서로를 기다려 영영 멈춘다.
+        # 맞는 구현은 문의 신호가 블록을 뚫고 나가 아래 줄에 닿지 않는다.
+        with anyio.move_on_after(2, shield=True) as bounded:
+            await self.go.wait()
+            await ctx.tool("send")
+        self.waited = bounded.cancelled_caught
+        yield RunFinished(run_id=ctx.run_id, ts=ctx.now(), output="닿지 않는다")
+
+
+async def test_멈춘_실행의_문은_나간_호출을_기다리지_않는다(
+    trace: FakeTrace, clock: FakeClock
+) -> None:
+    connection = StopConnection()
+    agent = ShieldedBesideBusyAgent()
+
+    async def then() -> None:
+        agent.go.set()
+
+    stopped = await _stopped(
+        agent,
+        FakeChatModel(messages=iter([])),
+        trace,
+        clock,
+        at=connection.reached.wait,
+        then=then,
+        tools=StopTools(connection),
+    )
+
+    assert not agent.waited, f"멈춘 실행의 문이 나간 호출을 기다렸다: {agent.waited}"
+    _stop_record(trace, stopped)
+    assert [name for name, _ in connection.calls] == ["add"]
+
+
+async def test_시작_이벤트를_받자마자_멈추면_모델도_도구_서버도_없이_끝난다(
+    trace: FakeTrace, clock: FakeClock
+) -> None:
+    handle = RunHandle(lambda _: None)
+    model = FakeChatModel(messages=iter([]))
+    tools = FakeTools()
+    events: list[Event] = []
+
+    async for event in run(
+        AgentName("calc"),
+        "2+2?",
+        PRINCIPAL,
+        login=UNCHECKED,
+        default_model=DEFAULT_MODEL,
+        plugins=FakePlugins({"calc": OneShotAgent()}),
+        models=FakeModels(model),
+        tools=tools,
+        trace=trace,
+        clock=clock,
+        handle=handle,
+    ):
+        events.append(event)
+        if len(events) == 1:
+            assert handle.stop("admin")
+
+    assert [e.type for e in events] == ["run_started", "run_finished"]
+    assert model.calls == 0
+    assert tools.servers is None
+
+
+class ShieldedModelAgent:
+    async def run(self, request: str, ctx: AgentContext) -> AsyncIterator[Event]:
+        with anyio.CancelScope(shield=True), suppress(ResponseCut):
+            await ctx.llm(request)
+        yield RunFinished(run_id=ctx.run_id, ts=ctx.now(), output="닿지 않는다")
+
+
+async def test_받아들인_뒤에_끊긴_모델_호출은_다시_부르지_않는다(
+    trace: FakeTrace, clock: FakeClock, no_pause: None
+) -> None:
+    gate = Gate()
+    cut = Reply(_reply("말"), gates={0: gate}, failure=Failure(ResponseCut("끊겼다")))
+    model = FakeChatModel(messages=iter([cut, _reply("다시 부른 답")]))
+
+    async def then() -> None:
+        gate.open()
+
+    stopped = await _stopped(
+        ShieldedModelAgent(), model, trace, clock, at=gate.reached.wait, then=then
+    )
+
+    _stop_record(trace, stopped)
+    assert model.calls == 1, f"끊긴 호출을 다시 불렀다: {model.calls}번"
+
+
+# 표지로 쓰는 쉼의 길이. 이 값의 `anyio.sleep` 만 시험의 문에서 멈춘다.
+_HELD_PAUSE = 12345.0
+
+
+async def test_다시_부르기를_기다리는_동안_받아들인_중지도_다시_부르지_않는다(
+    trace: FakeTrace, clock: FakeClock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    pause = Gate()
+    sleep = anyio.sleep
+
+    async def held(delay: float) -> None:
+        if delay == _HELD_PAUSE:
+            await pause.wait()
+        else:
+            await sleep(delay)
+
+    monkeypatch.setattr(anyio, "sleep", held)
+    monkeypatch.setattr(receiving, "RETRY_PAUSES", (_HELD_PAUSE, _HELD_PAUSE))
+    cut = Reply(_reply("말"), failure=Failure(ResponseCut("끊겼다")))
+    model = FakeChatModel(messages=iter([cut, _reply("다시 부른 답")]))
+
+    async def then() -> None:
+        pause.open()
+
+    stopped = await _stopped(
+        ShieldedModelAgent(), model, trace, clock, at=pause.reached.wait, then=then
+    )
+
+    _stop_record(trace, stopped)
+    assert model.calls == 1, f"끊긴 호출을 다시 불렀다: {model.calls}번"
+
+
+class CancelSwallowingModel(FakeChatModel):
+    """`ainvoke` 에서 취소를 삼키고 답을 낸다. 라이브러리의 `ainvoke` 는 취소를 다시 던지지만 포트의
+    타입 `BaseChatModel` 은 그것을 약속하지 않는다."""
+
+    gate: Gate
+
+    async def ainvoke(
+        self,
+        input: LanguageModelInput,
+        config: RunnableConfig | None = None,
+        *,
+        stop: list[str] | None = None,
+        **kwargs: object,
+    ) -> AIMessage:
+        with suppress(asyncio.CancelledError):
+            await self.gate.wait()
+        return _reply("요약 글")
+
+
+async def test_요약_모델이_취소를_삼켜도_요약_이벤트_없이_중지로_끝난다(clock: FakeClock) -> None:
+    trace = FakeTrace()
+    last_run = _chain(trace, 6, 6)
+    gate = Gate()
+
+    stopped = await _stopped(
+        WeavingAgent(),
+        CancelSwallowingModel(messages=iter([]), gate=gate),
+        trace,
+        clock,
+        at=gate.reached.wait,
+        plugins=FakePlugins({"calc": WeavingAgent()}, conversation_limit=10),
+        previous_run=last_run,
+    )
+
+    assert _stop_record(trace, stopped).output == ""
+    assert [e.type for e in stopped.events] == ["run_started", "run_finished"]
+
+
+# 거절. 결말이 이미 정해진 자리다(명세의 규칙 1).
+
+
+class FinishThenWaitAgent:
+    """끝남을 낸 뒤 `go` 를 기다린다."""
+
+    def __init__(self) -> None:
+        self.waiting = asyncio.Event()
+        self.go = asyncio.Event()
+
+    async def run(self, request: str, ctx: AgentContext) -> AsyncIterator[Event]:
+        yield RunFinished(run_id=ctx.run_id, ts=ctx.now(), output="에이전트의 답")
+        self.waiting.set()
+        await self.go.wait()
+
+
+def _approval_plugins(agent: BaseAgent) -> FakePlugins:
+    return FakePlugins({"calc": agent}, mcp=["srv"], servers=["srv"], requires_approval=["send"])
+
+
+@pytest.mark.parametrize("case", ["끝난 뒤", "일시정지 뒤", "실패 뒤", "기한이 먼저"])
+async def test_결말이_정해진_뒤_도구_연결을_닫는_동안_온_요청은_거절한다(
+    trace: FakeTrace, clock: FakeClock, case: str
+) -> None:
+    closing = Gate()
+    agent: BaseAgent = OneShotAgent()
+    replies: Sequence[object] = [_reply("4")]
+    expected = "run_finished"
+    timeout = None
+    if case == "일시정지 뒤":
+        replies, expected = [_tool_request("send")], "run_paused"
+    elif case == "실패 뒤":
+        agent, expected = SilentAgent(), "run_failed"
+    elif case == "기한이 먼저":
+        replies, expected = [Reply(_reply("늦은 답"), gates={0: Gate()})], "run_failed"
+        timeout = PACED
+
+    async def then() -> None:
+        closing.open()
+
+    stopped = await _stopped(
+        agent,
+        FakeChatModel(messages=iter(replies)),
+        trace,
+        clock,
+        at=closing.reached.wait,
+        then=then,
+        tools=StopTools(StopConnection(), hold=closing),
+        plugins=_approval_plugins(agent),
+        timeout_seconds=timeout,
+    )
+
+    assert stopped.answers == [False]
+    assert _endings(stopped.events) == [expected]
+    assert trace.events == stopped.events
+    if case == "기한이 먼저":
+        assert _cause(stopped.events) == "timeout"
+    assert all(e.stopped is None for e in stopped.events if isinstance(e, RunFinished))
+
+
+async def test_끝남을_낸_에이전트가_아직_돌아오지_않았으면_거절한다(
+    trace: FakeTrace, clock: FakeClock
+) -> None:
+    agent = FinishThenWaitAgent()
+
+    async def then() -> None:
+        agent.go.set()
+
+    stopped = await _stopped(
+        agent,
+        FakeChatModel(messages=iter([])),
+        trace,
+        clock,
+        at=agent.waiting.wait,
+        then=then,
+    )
+
+    assert stopped.answers == [False]
+    assert [e.type for e in stopped.events] == ["run_started", "run_finished"]
+    last = stopped.events[-1]
+    assert isinstance(last, RunFinished)
+    assert (last.output, last.stopped) == ("에이전트의 답", None)
+
+
+class FinishThenToolAgent:
+    """끝남을 낸 뒤 도구를 둘 부른다. 첫 호출의 기록이 쓰이면 마지막 이벤트는 끝남이 아니다."""
+
+    async def run(self, request: str, ctx: AgentContext) -> AsyncIterator[Event]:
+        yield RunFinished(run_id=ctx.run_id, ts=ctx.now(), output="에이전트의 답")
+        await ctx.tool("send")
+        await ctx.tool("add")
+
+
+async def test_끝남을_낸_뒤_도구를_부르는_동안_온_요청은_거절한다(
+    trace: FakeTrace, clock: FakeClock
+) -> None:
+    connection = StopConnection()
+
+    async def then() -> None:
+        connection.free.set()
+
+    stopped = await _stopped(
+        FinishThenToolAgent(),
+        FakeChatModel(messages=iter([])),
+        trace,
+        clock,
+        at=connection.reached.wait,
+        then=then,
+        tools=StopTools(connection),
+    )
+
+    assert stopped.answers == [False]
+    # 끝남 뒤에 이벤트를 남긴 실행은 원래 런타임의 실패가 덧붙는다. 중지의 끝남이 더해지면 안 된다.
+    assert _endings(stopped.events) == ["run_finished", "run_failed"]
+    assert all(e.stopped is None for e in stopped.events if isinstance(e, RunFinished))
+    assert trace.events == stopped.events
+
+
+@pytest.mark.parametrize("closed", ["시작 이벤트 뒤에 닫음", "요약 실패를 받은 자리"])
+async def test_결말_없이_닫았거나_요약_실패를_낸_실행은_거절한다(
+    clock: FakeClock, closed: str
+) -> None:
+    trace = FakeTrace()
+    last_run = _chain(trace, 6, 6)
+    handle = RunHandle(lambda _: None)
+    events = run(
+        AgentName("calc"),
+        "2+2?",
+        PRINCIPAL,
+        previous_run=RunId(last_run),
+        login=UNCHECKED,
+        default_model=DEFAULT_MODEL,
+        plugins=FakePlugins({"calc": OneShotAgent()}, conversation_limit=10),
+        models=FakeModels(FakeChatModel(messages=iter([_reply(" ")]))),
+        tools=FakeTools(),
+        trace=trace,
+        clock=clock,
+        handle=handle,
+    )
+    assert _closable(events)
+    async with aclosing(events):
+        assert (await anext(events)).type == "run_started"
+        if closed == "요약 실패를 받은 자리":
+            assert (await anext(events)).type == "run_failed"
+            assert handle.stop() is False
+    assert handle.stop() is False
+
+
+class LockedBesideSlowAgent:
+    async def run(self, request: str, ctx: AgentContext) -> AsyncIterator[Event]:
+        await asyncio.gather(ctx.tool("slow"), ctx.tool("add"))
+        yield RunFinished(run_id=ctx.run_id, ts=ctx.now(), output="닿지 않는다")
+
+
+async def test_로그인_요구에_닿아_곁의_도구를_기다리는_동안_온_요청은_거절한다(
+    trace: FakeTrace, clock: FakeClock
+) -> None:
+    connection = StopConnection()
+    agent = LockedBesideSlowAgent()
+
+    async def locked() -> None:
+        await connection.reached.wait()
+        await _settle()
+
+    async def then() -> None:
+        connection.free.set()
+
+    stopped = await _stopped(
+        agent,
+        FakeChatModel(messages=iter([])),
+        trace,
+        clock,
+        at=locked,
+        then=then,
+        tools=StopTools(connection),
+        plugins=_locked(agent),
+        login=_UNVERIFIED,
+    )
+
+    assert stopped.answers == [False]
+    assert _cause(stopped.events) == "login_required"
+    assert connection.cut == [], "거절했는데 나간 호출을 끊었다"
+
+
+async def test_일시정지_뒤_닫는_중에_거절한_실행은_곧이어_온_승인의_재개와_섞이지_않는다(
+    trace: FakeTrace, clock: FakeClock
+) -> None:
+    closing = Gate()
+    model = FakeChatModel(messages=iter([_tool_request("send"), _reply("보냈다")]))
+    plugins = _approval_plugins(OneShotAgent())
+
+    async def then() -> None:
+        closing.open()
+
+    stopped = await _stopped(
+        OneShotAgent(),
+        model,
+        trace,
+        clock,
+        at=closing.reached.wait,
+        then=then,
+        tools=StopTools(StopConnection(), hold=closing),
+        plugins=plugins,
+    )
+    resumed = await _resume(
+        stopped.events[0].run_id,
+        model,
+        trace,
+        clock,
+        plugins=plugins,
+        tools=FakeTools({"send": "ok"}),
+    )
+
+    assert resumed[-1].type == "run_finished"
+    assert [e.type for e in trace.events] == [
+        "run_started",
+        "llm_called",
+        "run_paused",
+        "approval_granted",
+        "run_resumed",
+        "tool_called",
+        "llm_called",
+        "run_finished",
+    ]
+
+
+# 출력. 받아들인 순간에 손잡이가 든 글이다.
+
+
+async def test_쓰던_중에_멈추면_쓴_데까지가_출력이고_뒤_조각은_나가지_않는다(
+    trace: FakeTrace, clock: FakeClock
+) -> None:
+    gate = Gate()
+    model = FakeChatModel(messages=iter([Reply(_reply("답은 4 이고 끝"), gates={2: gate})]))
+
+    async def then() -> None:
+        gate.open()
+
+    stopped = await _stopped(
+        SpeakingAgent("user"), model, trace, clock, at=gate.reached.wait, then=then
+    )
+
+    output = _stop_record(trace, stopped).output
+    assert output == "답은 4 "
+    assert "".join(text for _, text in _written(stopped.log)) == output
+    assert [part for part, _ in _written(stopped.log)] == ["start", "more"]
+
+
+class TextThenSilentToolAgent:
+    """표시한 호출이 글을 다 쓴 뒤, 다음 호출이 글 없이 도구를 부른다."""
+
+    async def run(self, request: str, ctx: AgentContext) -> AsyncIterator[Event]:
+        await ctx.llm("먼저", audience="user")
+        await ctx.llm("다음", audience="user")
+        yield RunFinished(run_id=ctx.run_id, ts=ctx.now(), output="닿지 않는다")
+
+
+class CatchThenToolAgent:
+    """표시한 호출이 실패한 것을 받고 도구를 직접 부른다."""
+
+    async def run(self, request: str, ctx: AgentContext) -> AsyncIterator[Event]:
+        with suppress(ResponseCut):
+            await ctx.llm(request, audience="user")
+        await ctx.tool("add")
+        yield RunFinished(run_id=ctx.run_id, ts=ctx.now(), output="닿지 않는다")
+
+
+@pytest.mark.parametrize("case", ["다 쓴 글", "중간 글 뒤", "표시하지 않은 호출", "버려진 글"])
+async def test_도구가_도는_중에_멈춘_실행의_출력은_손잡이가_든_글이다(
+    trace: FakeTrace, clock: FakeClock, no_pause: None, case: str
+) -> None:
+    connection = StopConnection()
+    silent_call = AIMessage(content="", tool_calls=[_call("add")])
+    agent: BaseAgent = TextThenSilentToolAgent()
+    replies: Sequence[object] = [_reply("다 쓴 글"), silent_call]
+    expected = "다 쓴 글"
+    if case == "중간 글 뒤":
+        agent, expected = SpeakingAgent("user"), ""
+        replies = [AIMessage(content="찾아볼게요", tool_calls=[_call("add")])]
+    elif case == "표시하지 않은 호출":
+        agent, expected = OneShotAgent(), ""
+        replies = [AIMessage(content="속말", tool_calls=[_call("add")])]
+    elif case == "버려진 글":
+        agent, expected = CatchThenToolAgent(), ""
+        replies = [Reply(_reply("쓰다 만 글"), failure=Failure(ResponseCut("끊겼다"), after=1))]
+
+    stopped = await _stopped(
+        agent,
+        FakeChatModel(messages=iter(replies)),
+        trace,
+        clock,
+        at=connection.reached.wait,
+        tools=StopTools(connection),
+    )
+
+    assert _stop_record(trace, stopped).output == expected
+
+
+class FinishOnPressAgent:
+    """글을 다 쓴 뒤 끝남을 내는 바로 그 걸음에 중지가 눌린다."""
+
+    def __init__(self, press: Callable[[], object]) -> None:
+        self._press = press
+
+    async def run(self, request: str, ctx: AgentContext) -> AsyncIterator[Event]:
+        await ctx.llm(request, audience="user")
+        asyncio.get_running_loop().call_soon(self._press)
+        yield RunFinished(run_id=ctx.run_id, ts=ctx.now(), output="에이전트의 답")
+
+
+async def test_에이전트가_끝남을_막_낸_순간에_멈추면_출력은_든_글이다(
+    trace: FakeTrace, clock: FakeClock
+) -> None:
+    log: list[Event | Writing] = []
+    handle = RunHandle(log.append)
+    answers: list[bool] = []
+    agent = FinishOnPressAgent(lambda: answers.append(handle.stop()))
+    model = FakeChatModel(messages=iter([_reply("쓴 글")]))
+
+    async for event in run(
+        AgentName("calc"),
+        "2+2?",
+        PRINCIPAL,
+        login=UNCHECKED,
+        default_model=DEFAULT_MODEL,
+        plugins=FakePlugins({"calc": agent}),
+        models=FakeModels(model),
+        tools=FakeTools(),
+        trace=trace,
+        clock=clock,
+        handle=handle,
+    ):
+        log.append(event)
+
+    assert answers == [True], "끝남을 쓴 뒤에 눌려 재려던 상황이 아니다"
+    assert _stop_record(trace, _Stopped(log, answers)).output == "쓴 글"
+
+
+# 기록. 부른 도구, 끊은 도구, 처리됐을 수 있는 도구.
+
+
+class MixedCallsAgent:
+    """성공, 실패, 거부(없는 이름) 뒤에 읽기만 하는 도구가 도는 중이다."""
+
+    async def run(self, request: str, ctx: AgentContext) -> AsyncIterator[Event]:
+        await ctx.tool("send")
+        with suppress(ToolError):
+            await ctx.tool("fail")
+        with suppress(ToolError):
+            await ctx.tool("ghost")
+        await ctx.tool("look")
+        yield RunFinished(run_id=ctx.run_id, ts=ctx.now(), output="닿지 않는다")
+
+
+async def test_중지의_기록은_부른_도구에서_거부를_빼고_읽기만_하는_도구를_덜어_낸다(
+    trace: FakeTrace, clock: FakeClock
+) -> None:
+    connection = StopConnection()
+
+    stopped = await _stopped(
+        MixedCallsAgent(),
+        FakeChatModel(messages=iter([])),
+        trace,
+        clock,
+        at=connection.reached.wait,
+        tools=StopTools(connection),
+    )
+
+    record = _stop_record(trace, stopped).stopped
+    assert record is not None
+    assert record.account is None
+    assert record.called_tools == ("send", "fail", "look")
+    assert record.cut_tools == ("look",)
+    assert record.maybe_done_tools == ("send", "fail")
+
+
+class GivingUpThenBusyAgent:
+    """시간을 정해 두고 부른 호출을 스스로 취소한 뒤, 띄워 두고 기다리지 않은 호출과 직접 부른
+    호출이 도는 중이다."""
+
+    async def run(self, request: str, ctx: AgentContext) -> AsyncIterator[Event]:
+        with suppress(TimeoutError):
+            await asyncio.wait_for(ctx.tool("add"), timeout=0.01)
+
+        async def left_behind() -> None:
+            with suppress(BaseException):
+                await ctx.tool("look")
+
+        self._task = asyncio.create_task(left_behind())
+        await asyncio.sleep(0)
+        await ctx.tool("slow")
+        yield RunFinished(run_id=ctx.run_id, ts=ctx.now(), output="닿지 않는다")
+
+
+async def test_결말_때_이름이_남은_호출은_모두_끊은_호출이다(
+    trace: FakeTrace, clock: FakeClock
+) -> None:
+    connection = StopConnection(expected=2)
+
+    stopped = await _stopped(
+        GivingUpThenBusyAgent(),
+        FakeChatModel(messages=iter([])),
+        trace,
+        clock,
+        at=connection.reached.wait,
+        tools=StopTools(connection),
+    )
+
+    record = _stop_record(trace, stopped).stopped
+    assert record is not None
+    assert record.cut_tools == ("add", "look", "slow")
+    assert record.called_tools == ("add", "look", "slow")
+
+
+class ResumedThenBusyAgent:
+    async def run(self, request: str, ctx: AgentContext) -> AsyncIterator[Event]:
+        with suppress(ToolError):
+            await ctx.tool("fail")
+        with suppress(ToolError):
+            await ctx.tool("send")
+        await ctx.tool("slow")
+        yield RunFinished(run_id=ctx.run_id, ts=ctx.now(), output="닿지 않는다")
+
+
+@pytest.mark.parametrize("decision", [Approve(), Deny("안 된다")], ids=["승인", "거부"])
+async def test_재개한_실행을_멈추면_재개하기_전에_부른_도구도_들고_거부한_것은_뺀다(
+    trace: FakeTrace, clock: FakeClock, decision: Decision
+) -> None:
+    connection = StopConnection()
+    agent = ResumedThenBusyAgent()
+    plugins = _approval_plugins(agent)
+    paused = await _run(
+        agent,
+        FakeChatModel(messages=iter([])),
+        trace,
+        clock,
+        tools=StopTools(StopConnection()),
+        plugins=plugins,
+    )
+    assert paused[-1].type == "run_paused"
+    handle = RunHandle(lambda _: None)
+
+    async def drive() -> None:
+        async for _ in resume(
+            paused[0].run_id,
+            _last_index(trace, paused[0].run_id),
+            decision,
+            PRINCIPAL,
+            login=UNCHECKED,
+            default_model=DEFAULT_MODEL,
+            plugins=plugins,
+            models=FakeModels(FakeChatModel(messages=iter([]))),
+            tools=StopTools(connection),
+            trace=trace,
+            clock=clock,
+            handle=handle,
+        ):
+            pass
+
+    task = asyncio.create_task(drive())
+    with anyio.fail_after(5):
+        await connection.reached.wait()
+        assert handle.stop("admin")
+        await task
+
+    last = trace.events[-1]
+    assert isinstance(last, RunFinished)
+    assert last.stopped is not None
+    sent = ("send",) if isinstance(decision, Approve) else ()
+    assert last.stopped.called_tools == ("fail", *sent, "slow")
+
+
+# 중지한 실행은 끝난 실행이다.
+
+
+async def test_중지한_실행은_이어_갈_수_있고_재개할_수_없다(
+    trace: FakeTrace, clock: FakeClock
+) -> None:
+    connection = StopConnection()
+    stopped = await _stopped(
+        DirectToolAgent(),
+        FakeChatModel(messages=iter([])),
+        trace,
+        clock,
+        at=connection.reached.wait,
+        tools=StopTools(connection),
+    )
+    run_id = stopped.events[0].run_id
+
+    continued = [
+        event
+        async for event in run(
+            AgentName("calc"),
+            "그래서?",
+            PRINCIPAL,
+            previous_run=run_id,
+            login=UNCHECKED,
+            default_model=DEFAULT_MODEL,
+            plugins=FakePlugins({"calc": OneShotAgent()}),
+            models=FakeModels(FakeChatModel(messages=iter([_reply("이어 간 답")]))),
+            tools=FakeTools(),
+            trace=trace,
+            clock=clock,
+        )
+    ]
+
+    assert continued[-1].type == "run_finished"
+    with pytest.raises(NotResumable, match="일시정지 상태가 아니라"):
+        await _resume(
+            run_id,
+            FakeChatModel(messages=iter([])),
+            trace,
+            clock,
+            plugins=FakePlugins({"calc": OneShotAgent()}),
+            tools=FakeTools(),
+        )
+
+
+async def test_실행이_시작하기_전과_끝난_뒤의_요청은_거절한다(
+    trace: FakeTrace, clock: FakeClock
+) -> None:
+    handle = RunHandle(lambda _: None)
+    assert handle.stop() is False
+
+    async for _ in run(
+        AgentName("calc"),
+        "2+2?",
+        PRINCIPAL,
+        login=UNCHECKED,
+        default_model=DEFAULT_MODEL,
+        plugins=FakePlugins({"calc": OneShotAgent()}),
+        models=FakeModels(FakeChatModel(messages=iter([_reply("4")]))),
+        tools=FakeTools(),
+        trace=trace,
+        clock=clock,
+        handle=handle,
+    ):
+        pass
+
+    assert handle.stop() is False

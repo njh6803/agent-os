@@ -12,11 +12,11 @@ expect_output = ["+ run_failed"]
 [[mutation.edit]]
 file = "src/agent_os/core/run.py"
 old = '''
-    yield decided
+    trace.write(decided)
     seconds = _timeout_of(timeout_seconds)
 '''
 new = '''
-    yield decided
+    trace.write(decided)
     elapsed = (clock.now() - resumption.started.ts).total_seconds()
     seconds = _timeout_of(timeout_seconds) - elapsed
 '''

@@ -424,6 +424,7 @@ export function evaluationRun(changes: Partial<EvaluationRun> = {}): EvaluationR
         run_id: "run-priv-01",
         ts: "2026-12-22T07:31:41Z",
         output: "법정대리인의 동의를 받아야 합니다.",
+        stopped: null,
       },
     ],
     ...changes,

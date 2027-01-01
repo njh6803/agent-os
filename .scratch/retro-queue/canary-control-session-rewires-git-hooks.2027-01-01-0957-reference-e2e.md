@@ -1,0 +1,1 @@
+- 통합 배포 시험의 첫 커밋이 카나리아 대조군 세션이 바꾼 `INSTALL_PYTHON` 때문에 "`pre-commit` not found"로 막혀 `uv run pre-commit install -f`로 다시 깔았다.

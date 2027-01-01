@@ -2079,6 +2079,7 @@ EXISTING_COMPONENTS = frozenset(
         "RunRow",
         "RunStarted",
         "RunStatus",
+        "RunStop",
         "RunSummary",
         "SetActiveRequest",
         "SetEnabled",

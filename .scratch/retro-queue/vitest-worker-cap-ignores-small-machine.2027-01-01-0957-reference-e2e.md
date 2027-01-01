@@ -1,0 +1,1 @@
+- CPU 4개 컨테이너의 커밋에서 pytest와 함께 돈 `web-verify`가 세 번 빨갰고(chromium이 죽었다는 글, `dmesg`의 cgroup 메모리 부족), 따로 돌려 초록을 본 뒤 `SKIP=web-verify`로 커밋했다.

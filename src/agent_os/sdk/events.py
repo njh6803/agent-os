@@ -183,11 +183,34 @@ class RunResumed(BaseEvent):
     type: Literal["run_resumed"] = "run_resumed"
 
 
+# 실행 중지의 기록이다(ADR 0075). account 는 멈춘 운영자 계정의 이름이고 없음(None)은 계정 없이
+# 멈춘 것(최종 사용자, 로그인 없이 낸 요청)이다. 도구 이름의 열 셋은 같은 이름을 한 번만 든다.
+# called_tools 는 이 실행이 부른 것으로 기록한 도구(거부한 것은 빼고 끊은 것을 더한다. 에이전트가 낸
+# 성공한 tool_called 도 든다), cut_tools 는 부르던 중에 끊은 도구, maybe_done_tools 는
+# called_tools 에서 읽기만 한다고 밝힌 도구를 뺀 것이다. 고르는 규칙은 core/stop.py 의 순수 함수
+# 하나다. sdk 의 패턴을 걸지 않는 것은 이벤트의 다른 식별자 필드와 같은 규칙이다.
+class RunStop(BaseModel):
+    """실행 중지의 기록. 멈춘 계정과, 이미 부른 도구·끊은 도구·처리됐을 수 있는 도구."""
+
+    model_config = ConfigDict(
+        extra="forbid", frozen=True, json_schema_serialization_defaults_required=True
+    )
+
+    account: str | None = None
+    called_tools: tuple[str, ...]
+    cut_tools: tuple[str, ...]
+    maybe_done_tools: tuple[str, ...]
+
+
+# stopped 는 사람이 멈춘 실행의 끝남에만 있고 런타임만 채운다 — 에이전트가 채워 yield 하면 그 실행은
+# 런타임의 run_failed 로 끝난다(ADR 0075). 그때 output 은 에이전트의 답이 아니라 멈춘 순간까지
+# 화면에 쓴 글이다. 기본값이 None 인 것은 옛 줄에 이 키가 없기 때문이고 형식은 3 그대로다.
 class RunFinished(BaseEvent):
-    """실행이 출력을 내고 끝났다. 에이전트가 마지막에 하나 낸다."""
+    """실행이 출력을 내고 끝났다. 에이전트가 마지막에 하나 내고, 중지면 런타임이 낸다."""
 
     type: Literal["run_finished"] = "run_finished"
     output: str
+    stopped: RunStop | None = None
 
 
 # 실패 원인의 값 열(ADR 0031). 실패한 실행이 왜 실패했는지를 실패가 생긴 자리로 가른 종류이고
