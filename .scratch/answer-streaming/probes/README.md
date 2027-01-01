@@ -24,6 +24,7 @@ answer-streaming의 설계(ADR 0075)와 명세(`.scratch/answer-streaming/spec.m
 | `markdown_prefixes/held.mjs`(후보 `settled.ts`와 `trailing-address.ts`, 끼우는 `held-entry.tsx`, 세는 `frames.mjs`, 글 `answers.mjs`와 `random.mjs`, 시간 `timing.mjs`) | 덜 온 모양을 감추는 규칙을 진짜 부품에 끼우고 글을 한 글자씩 늘려 가며 그릴 때, 기호가 보이거나 다른 주소가 눌리거나 이미 보인 글이 바뀌는 앞부분의 수. 멈춘 자리에서도 같은지, 닫는 괄호를 주소의 끝으로 볼지, 짝을 기다리는 길이에 상한을 둘지 | 명세 "덜 온 모양을 감추는 규칙", ADR 0075 이력 2026-12-31 | `web/node_modules`. react-markdown 10.1.0, remark-gfm 4.0.1. 4분쯤 걸린다. `--show <글의 이름>`은 그 글이 보이는 차례를 찍고 `--random <수>`는 무작위 글만 돈다 |
 | `receive_mutations.toml` | 티켓 02의 어댑터 시험 가운데 구현 전부터 초록이던 것이 실제로 재는지. 감싸기와 가름을 빼는 변이 다섯을 넣어 빨개지는지 본다 | 티켓 02 | 없다. `uv run python tools/mutate.py .scratch/answer-streaming/probes/receive_mutations.toml` |
 | `handle_mutations.toml` | 티켓 03의 코어 시험이 재는지. 표시, 실행 손잡이, 글 조각의 규칙을 하나씩 망가뜨려 빨개지는지 보는 변이 17개다. 시험 대부분은 구현 뒤에 썼고, 결말 뒤의 조각, `whole`의 반쪽 그림글자, 결말 없이 닫은 스트림, 재개 뒤의 표시를 재는 시험은 리뷰 뒤 고치기 전에 빨강을 봤다 | 티켓 03 | 없다. `uv run python tools/mutate.py .scratch/answer-streaming/probes/handle_mutations.toml` |
+| `send_mutations.toml` | 티켓 04의 시험이 재는지. 받는 쪽마다의 줄이 조각을 세고 합치는 규칙, 결정 응답의 실행 손잡이, `so_far`를 보내는 조건, 중간 글과 다 쓴 글을 가르는 조건, 클라이언트가 `writing`을 알아보는 조건을 하나씩 망가뜨려 빨개지는지 보는 변이 13개다 | 티켓 04 | `web/node_modules`. `uv run python tools/mutate.py .scratch/answer-streaming/probes/send_mutations.toml` |
 
 ## 2026-12-30 결과
 

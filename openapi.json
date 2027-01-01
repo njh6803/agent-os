@@ -647,6 +647,17 @@
         "additionalProperties": false,
         "description": "모델이 도구를 요청했다. 모델이 요청한 도구의 이름을 요청한 차례대로 든다.",
         "properties": {
+          "interim_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Interim Text"
+          },
           "tools": {
             "items": {
               "type": "string"
@@ -664,7 +675,8 @@
         },
         "required": [
           "type",
-          "tools"
+          "tools",
+          "interim_text"
         ],
         "title": "CallingItem",
         "type": "object"
@@ -1114,7 +1126,8 @@
             "paused": "#/components/schemas/PausedItem",
             "progress": "#/components/schemas/ProgressItem",
             "started": "#/components/schemas/StartedItem",
-            "unfinished": "#/components/schemas/UnfinishedItem"
+            "unfinished": "#/components/schemas/UnfinishedItem",
+            "written": "#/components/schemas/WrittenItem"
           },
           "propertyName": "type"
         },
@@ -1124,6 +1137,9 @@
           },
           {
             "$ref": "#/components/schemas/CallingItem"
+          },
+          {
+            "$ref": "#/components/schemas/WrittenItem"
           },
           {
             "$ref": "#/components/schemas/ProgressItem"
@@ -1142,6 +1158,16 @@
           },
           {
             "$ref": "#/components/schemas/UnfinishedItem"
+          }
+        ]
+      },
+      "EndUserMessage": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/EndUserItem"
+          },
+          {
+            "$ref": "#/components/schemas/Writing"
           }
         ]
       },
@@ -6263,12 +6289,68 @@
         "title": "Violation",
         "type": "object"
       },
+      "Writing": {
+        "additionalProperties": false,
+        "description": "모델이 쓰고 있는 글의 조각. 항목이 아니라 id 가 없다.",
+        "properties": {
+          "part": {
+            "$ref": "#/components/schemas/WritingPart"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "type": {
+            "const": "writing",
+            "default": "writing",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "part",
+          "text"
+        ],
+        "title": "Writing",
+        "type": "object"
+      },
+      "WritingPart": {
+        "enum": [
+          "start",
+          "more",
+          "so_far"
+        ],
+        "type": "string"
+      },
       "WrittenIn": {
         "enum": [
           "manifest",
           "rules"
         ],
         "type": "string"
+      },
+      "WrittenItem": {
+        "additionalProperties": false,
+        "description": "모델이 보여도 되는 글을 다 썼고 도구는 요청하지 않았다.",
+        "properties": {
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "type": {
+            "const": "written",
+            "default": "written",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "text"
+        ],
+        "title": "WrittenItem",
+        "type": "object"
       }
     }
   },
@@ -7887,7 +7969,7 @@
                     "data": {
                       "contentMediaType": "application/json",
                       "contentSchema": {
-                        "$ref": "#/components/schemas/EndUserItem"
+                        "$ref": "#/components/schemas/EndUserMessage"
                       },
                       "type": "string"
                     },
@@ -8017,7 +8099,7 @@
                     "data": {
                       "contentMediaType": "application/json",
                       "contentSchema": {
-                        "$ref": "#/components/schemas/EndUserItem"
+                        "$ref": "#/components/schemas/EndUserMessage"
                       },
                       "type": "string"
                     },
@@ -8147,7 +8229,7 @@
                     "data": {
                       "contentMediaType": "application/json",
                       "contentSchema": {
-                        "$ref": "#/components/schemas/EndUserItem"
+                        "$ref": "#/components/schemas/EndUserMessage"
                       },
                       "type": "string"
                     },
@@ -8284,7 +8366,7 @@
                     "data": {
                       "contentMediaType": "application/json",
                       "contentSchema": {
-                        "$ref": "#/components/schemas/EndUserItem"
+                        "$ref": "#/components/schemas/EndUserMessage"
                       },
                       "type": "string"
                     },

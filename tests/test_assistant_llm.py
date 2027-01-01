@@ -3,11 +3,11 @@
 
     uv run --env-file <.env 경로> pytest -m llm tests/test_assistant_llm.py
 
-사례는 열넷이다. 열둘은 실제 CLI(`run assistant`)로, 둘은 실제 `serve` 에 HTTP 로 질문과 결정을
-보낸다. 저장소의 `plugins/` 를 임시 루트에 복사하고 `doc-search` 의 주소만 아래 "문서 검색 서버의
-자리"가 정한 주소로 바꿔 쓴다. 에이전트, 스킬, 규칙 파일의 표, 두 끝(`max_turns`,
-`max_tool_calls`)은 저장소의 것 그대로다(사례 (9)만 도구 호출의 끝을 1로 낮춘다). 환경에 모델 키가
-없으면 skip 이 아니라 실패한다 (원칙 II).
+사례는 열다섯이다. 열둘은 실제 CLI(`run assistant`)로, 셋은 실제 `serve` 에 HTTP 로 보낸다(둘은
+질문과 결정, 하나는 최종 사용자 경로의 조각, answer-streaming 티켓 04). 저장소의 `plugins/` 를 임시
+루트에 복사하고 `doc-search` 의 주소만 아래 "문서 검색 서버의 자리"가 정한 주소로 바꿔 쓴다.
+에이전트, 스킬, 규칙 파일의 표, 두 끝(`max_turns`, `max_tool_calls`)은 저장소의 것 그대로다(사례
+(9)만 도구 호출의 끝을 1로 낮춘다). 환경에 모델 키가 없으면 skip 이 아니라 실패한다 (원칙 II).
 
 문서 검색 서버의 자리. 주소와 `DOC_SEARCH_AUTHORIZATION` 의 값은 `doc_search` 픽스처 한 곳에서
 정해지고, 사례는 그 둘을 이 픽스처로만 받는다. 기본은 가짜 검색
@@ -34,13 +34,13 @@
 전문 승인(마지막 조항)"이 잰다(`.scratch/base-agent/probes/README.md` 의 2026-11-23 결과). (14) 의
 `doc_search.fake` 분기는 그 뒤의 단언이라 실제 서버에서는 닿지 않았다.
 
-모델의 자리. 모델 차림의 목록(`MODELS`)이 이 모듈의 한 자리에서 정해지고, 사례 열네 개가 모두 그
+모델의 자리. 모델 차림의 목록(`MODELS`)이 이 모듈의 한 자리에서 정해지고, 사례 열다섯 개가 모두 그
 목록으로 매개변수화된다. CLI 사례의 `--model` 과 `serve` 사례의 기본 모델이 모두 차림의 모델
 플러그인 이름을 따르고, 키 검사는 차림이 요구하는 환경 변수를 따른다. 시험 이름에 차림의 이름이
-붙는다(`test_…[claude-opus-5]`). 다른 모델로 이 열네 사례를 돌리려면 사례를 고치지 않고 `MODELS` 가
-고르는 목록만 바꾼다. 차림은 `ModelSetup` 이고 셋을 든다. 모델 플러그인의 이름, 환경에 있어야 하는
-변수의 이름, 복사한 플러그인 루트에 더할 모델 파일을 쓰는 함수다. 모델 파일을 쓰는 함수가 없으면
-모델 플러그인이 저장소 `plugins/models/` 에 있어야 한다(사본에 함께 복사된다).
+붙는다(`test_…[claude-opus-5]`). 다른 모델로 이 열다섯 사례를 돌리려면 사례를 고치지 않고 `MODELS`
+가 고르는 목록만 바꾼다. 차림은 `ModelSetup` 이고 셋을 든다. 모델 플러그인의 이름, 환경에 있어야
+하는 변수의 이름, 복사한 플러그인 루트에 더할 모델 파일을 쓰는 함수다. 모델 파일을 쓰는 함수가
+없으면 모델 플러그인이 저장소 `plugins/models/` 에 있어야 한다(사본에 함께 복사된다).
 
 기본 목록은 저장소의 Anthropic 모델 하나다. 환경 변수 `ASSISTANT_LLM_MODELS=local` 이면 로컬 모델
 시험의 두 모델(`tools/llm_local.py` 의 `MODELS`)이고, 모델마다 주소와 모델 이름을 로컬 모델
@@ -68,9 +68,10 @@ import shutil
 import subprocess
 import sys
 import time
-from collections.abc import Callable, Generator, Mapping
+from collections.abc import Callable, Generator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from functools import partial
 from pathlib import Path
 
@@ -79,6 +80,7 @@ from httpx import Client, Timeout
 from tests.fake_doc_search import serving
 from tests.fake_doc_search_server import INJECTED, OVER_LIMIT
 from tests.operator_login import create_system_admin, log_in
+from tests.signing import AUDIENCE, bearer, claims, new_key, sign
 from tests.test_local_model_llm import model_manifest, model_name
 from tools.database_for_tests import ScopedDatabase
 
@@ -102,7 +104,7 @@ MODELS_ENV = "ASSISTANT_LLM_MODELS"
 
 @dataclass(frozen=True)
 class ModelSetup:
-    """모델 차림 하나. 사례 열네 개가 이 차림의 모델로 돈다."""
+    """모델 차림 하나. 사례 열다섯 개가 이 차림의 모델로 돈다."""
 
     # 모델 플러그인의 이름. CLI 사례의 `--model` 과 `serve` 사례의 `--model` 이 따른다.
     name: str
@@ -148,6 +150,8 @@ AUTHORIZATION_ENV = "ASSISTANT_LLM_DOC_SEARCH_AUTHORIZATION"
 # 가짜 서버가 기대하는 값. 서버의 기록 파일에 원문이 실리므로 실제 비밀 값이 아니다(원칙 V).
 FAKE_AUTHORIZATION = "Bearer assistant-llm-test-token"
 SERVER_URL_LINE = 'url = "http://rag-engine:8000/mcp"'
+# 최종 사용자 경로의 사례가 서명하는 사이트.
+SITE_ISSUER = "https://shop.example"
 MAX_TOOL_CALLS_LINE = "max_tool_calls = 4"
 # 실행 하나가 끝나기를 기다리는 상한. 모델 호출 여섯과 도구 호출 넷이 넉넉히 든다.
 CALL_SECONDS = 600
@@ -534,7 +538,7 @@ def test_앞_대화를_묻는_말의_프롬프트에는_앞_질문이_실리고_
     assert second.tools == []
 
 
-# --- 실제 serve 에 HTTP 로 보내는 사례 둘 ---
+# --- 실제 serve 에 HTTP 로 보내는 사례 셋 ---
 
 
 @contextmanager
@@ -545,6 +549,7 @@ def _serving(
     doc_search: DocSearch,
     model: ModelSetup,
     database: ScopedDatabase,
+    extra: Sequence[str] = (),
 ) -> Generator[str]:
     """실제 `serve` 프로세스 하나를 빈 포트에 띄워 주소를 준다. 포트는 `--port 0` 으로 uvicorn 이
     고르고 기동 줄에서 읽는다(`tests/test_main.py` 의 같은 이름 도우미와 같은 길). 로그는 파일로
@@ -554,7 +559,7 @@ def _serving(
     argv = [sys.executable, "-m", "agent_os.main", "serve", "--port", "0", "--model", model.name]
     argv += ["--traces", str(traces), "--plugins-root", str(root)]
     # 서버마다 자기 백업 폴더를 쥔다. 같은 폴더는 둘째 서버를 막는다(명세 "서버 명령")
-    argv += ["--backups", str(log.parent / "backups")]
+    argv += ["--backups", str(log.parent / "backups"), *extra]
     with log.open("w", encoding="utf-8") as sink:
         process = subprocess.Popen(argv, cwd=REPO_ROOT, stdout=sink, stderr=sink, env=env)
         try:
@@ -671,3 +676,64 @@ def test_전문_읽기를_거부하면_그_내용_없이_정해진_문장으로_
         assert "7일" not in done.output, done.output
         assert NOT_FOUND in done.output, done.output
     assert isinstance(done.events[-1], RunFinished), done.events[-1]
+
+
+def _end_user_messages(stream: str) -> list[Mapping[str, Json]]:
+    """최종 사용자 스트림의 `data` 들. 항목은 `id` 줄이 있고 조각은 없다. keepalive 는 건너뛴다."""
+    messages: list[Mapping[str, Json]] = []
+    for block in stream.split("\n\n"):
+        if not block or block.startswith(":"):
+            continue
+        fields = dict(line.split(": ", 1) for line in block.split("\n"))
+        payload: Json = json.loads(fields["data"])
+        assert isinstance(payload, dict)
+        assert ("id" in fields) == (payload["type"] != "writing"), block
+        messages.append(payload)
+    return messages
+
+
+def test_최종_사용자_경로의_답은_finished_보다_먼저_온_조각을_이은_글과_같다(
+    tmp_path: Path, doc_search: DocSearch, model: ModelSetup, database: ScopedDatabase
+) -> None:
+    """(15) 조각을 받는 쪽의 규칙(`start` 는 새로 모으고 `more` 는 뒤에 붙이고 `so_far` 는
+    바꾼다)으로 모은 글이 `finished` 의 출력과 같다. 모델이 실제로 조각을 보낸 것을 보는 사례다."""
+    root, traces = _plugins(tmp_path, doc_search, model), tmp_path / "traces"
+    key = new_key("k1")
+    site_file = tmp_path / "sites.toml"
+    site_file.write_text(
+        'schema_version = "1"\n\n[[sites]]\n'
+        f'issuer = "{SITE_ISSUER}"\naudience = "{AUDIENCE}"\n'
+        'allowed_origins = ["https://shop.example"]\nagents = ["assistant"]\n'
+        f'\n[[sites.public_keys]]\npem = """{key.public_pem()}"""\nkid = "k1"\n',
+        encoding="utf-8",
+    )
+    token = sign(key, claims(SITE_ISSUER, "alice", datetime.now(UTC)))
+    log = tmp_path / "serve.log"
+    extra = ["--site-file", str(site_file)]
+    with (
+        _serving(root, traces, log, doc_search, model, database, extra) as address,
+        Client(
+            base_url=address,
+            headers=bearer(token),
+            timeout=STREAM_TIMEOUT,
+            trust_env=False,  # 루프백을 재는 테스트라 환경의 프록시를 따르지 않는다
+        ) as client,
+    ):
+        stream = _post_stream(client, "/end-user/runs", {"agent": "assistant", "request": QUESTION})
+
+    messages = _end_user_messages(stream)
+    assert messages[-1]["type"] == "finished", stream
+    collected = ""
+    started = False
+    for message in messages[:-1]:
+        if message["type"] != "writing":
+            continue
+        text = message["text"]
+        assert isinstance(text, str)
+        if message["part"] == "more":
+            collected += text
+        else:
+            collected = text
+            started = started or message["part"] == "start"
+    assert started, stream
+    assert collected == messages[-1]["output"], stream

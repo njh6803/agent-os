@@ -9,7 +9,7 @@
 // 못 만드는 것: 도중의 끊김. MSW 3.0.0 은 핸들러 스트림의 에러를 읽는 쪽에 끝으로 넘긴다(apps/admin/testing/stream.ts).
 // 그래서 결말 없는 끊김은 결말 없이 닫는 것으로 만든다.
 
-import type { EndUserItem } from "@agent-os/api-client";
+import type { EndUserFrame, EndUserItem } from "@agent-os/api-client";
 import { HttpResponse } from "msw";
 import { setupServer } from "msw/node";
 
@@ -28,6 +28,14 @@ const GAP_MS = 10;
 /** 항목 하나의 프레임. `id` 는 그 이벤트의 인덱스다. */
 export function frame(id: number, item: EndUserItem): string {
   return `data: ${JSON.stringify(item)}\nid: ${String(id)}\n\n`;
+}
+
+type Writing = Extract<EndUserFrame, { kind: "writing" }>["writing"];
+
+/** 쓰고 있는 글의 조각 프레임. 항목이 아니라 `id` 가 없다. */
+export function writing(part: Writing["part"], text: string): string {
+  const piece: Writing = { type: "writing", part, text };
+  return `data: ${JSON.stringify(piece)}\n\n`;
 }
 
 /** keepalive 주석. 서버의 것과 같은 바이트다. */

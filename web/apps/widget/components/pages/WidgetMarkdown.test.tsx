@@ -133,7 +133,7 @@ test("승인 카드의 도구 인자는 별표와 밑줄이 들어 있어도 글
   onStart(() =>
     stream([
       frame(0, { type: "started", run_id: "run_1" }),
-      frame(1, { type: "calling", tools: ["payments.refund"] }),
+      frame(1, { type: "calling", tools: ["payments.refund"], interim_text: null }),
       frame(2, {
         type: "paused",
         tool: "payments.refund",
