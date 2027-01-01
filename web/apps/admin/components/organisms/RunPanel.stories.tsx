@@ -2,7 +2,7 @@
 // 오른쪽 가장자리에 붙은 480px 이고, 좁은 폭(320)에서는 화면 전체를 덮는다. 시각은 트레이스의 UTC 값 그대로다(대화 화면의
 // 시각과 달리 시간대로 바꾸지 않는다). 읽는 일과 다시 읽는 일은 페이지 시험(pages/ConversationPage.test)이 본다.
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, fn, within } from "storybook/test";
+import { expect, fn, waitFor, within } from "storybook/test";
 import type { Trace } from "../../api/traces";
 import { RunPanel } from "./RunPanel";
 
@@ -55,6 +55,7 @@ const TRACE: Trace = {
       run_id: RUN_ID,
       ts: "2026-11-15T07:05:15.100+00:00",
       output: "환불을 접수했습니다.",
+      stopped: null,
     },
   ],
 };
@@ -129,6 +130,44 @@ export const TakenOver: Story = {
     const panel = within(canvasElement).getByRole("complementary", { name: "실행 패널" });
     await expect(within(panel).getByText("로그인 전 주체")).toBeVisible();
     await expect(within(panel).getByText(ANONYMOUS_PRINCIPAL)).toBeVisible();
+  },
+};
+
+/**
+ * 도구를 부르던 중에 운영자가 멈춘 실행. 끝남의 "실행 중지" 칸이 멈춘 계정과 도구 이름을 글자 그대로 안쪽 목록으로
+ * 보인다.
+ */
+export const Stopped: Story = {
+  args: {
+    data: {
+      ...TRACE,
+      events: [
+        ...TRACE.events.slice(0, 2),
+        {
+          type: "run_finished",
+          run_id: RUN_ID,
+          ts: "2026-11-15T07:04:06.200+00:00",
+          output: "환불을 접수하는",
+          stopped: {
+            account: "kim.dev",
+            called_tools: ["orders.lookup", "payments.refund"],
+            cut_tools: ["payments.refund"],
+            maybe_done_tools: ["payments.refund"],
+          },
+        },
+      ],
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const panel = within(canvasElement).getByRole("complementary", { name: "실행 패널" });
+    await expect(within(panel).getByText("실행 중지")).toBeVisible();
+    await expect(within(panel).getByText("중지한 계정")).toBeVisible();
+    await expect(within(panel).getByText("kim.dev")).toBeVisible();
+    await expect(within(panel).getByText("이미 처리됐을 수 있는 도구")).toBeVisible();
+    // 사진 비교는 화면 한 장만 찍는다. 패널 안에서 아래에 있는 중지 칸이 사진에 담기게 올려 둔다.
+    // 패널이 열리며 닫기 버튼에 주는 포커스가 뒤늦게 돌면 스크롤이 맨 위로 되돌아가, 포커스를 먼저 기다린다.
+    await waitFor(() => expect(within(panel).getByRole("button", { name: "닫기" })).toHaveFocus());
+    within(panel).getByText("실행 중지").scrollIntoView();
   },
 };
 

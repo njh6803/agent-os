@@ -126,9 +126,13 @@ expect_output = ['Found multiple elements with the role "link"']
 [[mutation.edit]]
 file = "web/apps/admin/components/organisms/EventItem.tsx"
 old = '''
+function isRunMap(value: unknown): value is Readonly<Record<string, string>> {
+  return (
     typeof value === "object" &&
 '''
 new = '''
+function isRunMap(value: unknown): value is Readonly<Record<string, string>> {
+  return (
 '''
 
 [[mutation]]

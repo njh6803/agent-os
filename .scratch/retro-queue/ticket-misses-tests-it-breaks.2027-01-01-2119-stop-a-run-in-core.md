@@ -1,0 +1,1 @@
+- 11회차 2027-01-02. answer-streaming 09가 `run_finished`에 새 타입 `RunStop`을 더했는데 티켓이 `tests/channel/http/test_router.py`의 스키마 이름 목록을 들지 않아 시험 파일을 돌리다 1개가 빨갰다(03과 같은 자리다).

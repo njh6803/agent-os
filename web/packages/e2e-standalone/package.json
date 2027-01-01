@@ -2,6 +2,13 @@
   "name": "@agent-os/e2e-standalone",
   "private": true,
   "type": "module",
+  "exports": {
+    "./account": "./e2e/account.ts",
+    "./docker": "./e2e/docker.ts",
+    "./host": "./e2e/host.ts",
+    "./images": "./e2e/images.ts",
+    "./login": "./e2e/login.ts"
+  },
   "scripts": {
     "e2e": "playwright test"
   },

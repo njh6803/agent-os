@@ -1,0 +1,1 @@
+- 봇 회차를 확인하며 `merge.md`와 `pr-feedback`이 드는 `gh pr checks 916`을 쳐 HTTP 403(GraphQL)을 받고, `gh api`의 check-runs 명령을 새로 지었다.

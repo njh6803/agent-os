@@ -5,7 +5,7 @@
 #
 # 저장소 루트에서 부른다. context 와 dockerfile 은 부르는 자리(저장소 루트) 기준이다. 이미지마다의 빌드 인자와
 # 같은 폴더의 `<이름>.Dockerfile.dockerignore` 는 각 Dockerfile 머리 주석이 원천이다. 로컬에서 같은 이미지를
-# 짓는 길은 web/packages/e2e-standalone/e2e/stack.ts 의 `imagesToRun` 이다(같은 인자를 준다).
+# 짓는 길은 web/packages/e2e-standalone/e2e/images.ts 의 `imagesToRun` 이다(같은 인자를 준다).
 #
 # 이름은 둘이다. 짓기 대상 이름(`serve`, `admin`, `widget`, `portal`, `widget-admin`, `widget-admin-ui`)은 코드의 이름이고 Dockerfile 과
 # compose 서비스와 점검 결과 파일이 따른다. Docker Hub 저장소 이름(`agent-os-runtime`, `agent-os-admin`, `agent-os-widget`,
@@ -71,7 +71,7 @@ target "widget-admin" {
 }
 
 # 화면 이미지 넷은 web/ 만 받아 지으므로, 라이선스 글을 저장소 맨 위에서 가져올 둘째 빌드 맥락(repo)을 준다. 단독
-# 배포 시험(stack.ts)도 같은 맥락을 준다. Dockerfile 은 그 맥락에서 LICENSE 와 패키지마다의 폴더를 경로로 적어 복사한다.
+# 배포 시험(images.ts)도 같은 맥락을 준다. Dockerfile 은 그 맥락에서 LICENSE 와 패키지마다의 폴더를 경로로 적어 복사한다.
 target "_web" {
   context  = "web"
   contexts = { repo = "." }

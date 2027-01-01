@@ -35,7 +35,12 @@ function show(event: TraceEvent): HTMLElement {
       <EventItem event={event} />
     </ul>,
   );
-  return within(container).getByRole("listitem");
+  // 실행 중지의 도구 목록도 listitem 이라 첫 번째(이벤트 항목)를 고른다.
+  const [item] = within(container).getAllByRole("listitem");
+  if (item === undefined) {
+    throw new Error("이벤트 항목이 없다");
+  }
+  return item;
 }
 
 function names(item: HTMLElement): (string | null)[] {
@@ -160,6 +165,73 @@ describe("이벤트 하나", () => {
     expect(fieldValue(user, "audience").textContent).toBe("질문한 사람");
     expect(fieldValue(call("agent"), "audience").textContent).toBe("에이전트만");
     expect(fieldValue(call(null), "audience").textContent).toBe("null");
+  });
+
+  /** 끝 이벤트. `stopped` 는 계약 밖의 모양도 받는다. 바깥에서 온 텍스트라서다. */
+  function finished(stopped: unknown): TraceEvent {
+    const fields: Readonly<Record<string, unknown>> = { stopped };
+    return Object.assign(
+      {
+        type: "run_finished" as const,
+        run_id: RUN,
+        ts: TS,
+        output: "여기까지 썼다",
+        stopped: null,
+      },
+      fields,
+    );
+  }
+
+  const STOPPED = {
+    account: "alice",
+    called_tools: ["add", "send"],
+    cut_tools: ["send"],
+    maybe_done_tools: ["send"],
+  };
+
+  test("실행 중지의 칸은 용어집의 말과 계약의 이름을 함께 보이고 도구 이름은 글자 그대로다", () => {
+    const item = show(finished(STOPPED));
+
+    expect(names(item)).toEqual([
+      "시각 ts",
+      "출력 output",
+      "실행 중지 stopped",
+      "중지한 계정 account",
+      "부른 도구 called_tools",
+      "부르던 중에 끊은 도구 cut_tools",
+      "이미 처리됐을 수 있는 도구 maybe_done_tools",
+    ]);
+    expect(fieldValue(item, "account").textContent).toBe("alice");
+    const called = within(fieldValue(item, "called_tools")).getAllByRole("listitem");
+    expect(called.map((tool) => tool.textContent)).toEqual(["add", "send"]);
+    expect(fieldValue(item, "cut_tools").textContent).toBe("send");
+    expect(fieldValue(item, "maybe_done_tools").textContent).toBe("send");
+  });
+
+  test("계정 없이 멈춘 실행은 중지한 계정이 최종 사용자이고 부른 도구가 없으면 [] 다", () => {
+    const item = show(
+      finished({ account: null, called_tools: [], cut_tools: [], maybe_done_tools: [] }),
+    );
+
+    expect(fieldValue(item, "account").textContent).toBe("최종 사용자");
+    expect(fieldValue(item, "called_tools").textContent).toBe("[]");
+  });
+
+  test("멈추지 않은 실행의 실행 중지는 글자 null 이다", () => {
+    expect(fieldValue(show(finished(null)), "stopped").textContent).toBe("null");
+  });
+
+  test.each<[string, unknown]>([
+    ["문자열", "alice"],
+    ["도구 칸이 배열이 아닌 객체", { ...STOPPED, cut_tools: "send" }],
+    ["도구 이름이 문자열이 아닌 객체", { ...STOPPED, called_tools: [1] }],
+  ])("실행 중지가 계약의 모양이 아닌 %s 이면 글자 그리기로 보인다", (_, stopped) => {
+    const item = show(finished(stopped));
+
+    expect(names(item)).toEqual(["시각 ts", "출력 output", "실행 중지 stopped"]);
+    expect(fieldValue(item, "stopped").textContent).toBe(
+      typeof stopped === "string" ? stopped : JSON.stringify(stopped, null, 2),
+    );
   });
 
   test("요청한 계정과 결정한 계정은 용어집의 말과 계약의 이름을 함께 보이고 값은 글자 그대로다", () => {

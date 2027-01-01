@@ -168,6 +168,7 @@ Critical 없음, Major 1.
 > 사용자: 병합까지 진행해줘
 
 - 병합은 사용자에게 먼저 묻는다.
+- 인계 못함 커밋 뒤: 푸시 훅이 `origin/dev`보다 3커밋 뒤처진 푸시를 막았다. 새 세션을 열지 않고 이 세션에서 `origin/dev`를 합쳐 잇는다. 위의 스크립트와 계획은 이 세션이 그대로 쓴다.
 - 사용자에게 아직 묻지 못한 것: 움직이는 화면의 확인(글이 나타나는 빠르기와 표시의 모양). 티켓이 병합 전에 받으라고 적었다.
 - `origin/dev`가 `9bd339d`(deploy-package 13)와 `5528c0a`(answer-streaming 09)만큼 앞섰다. 아직 합치지 않았다. `.scratch/answer-streaming/probes/README.md`가 함께 고친 파일이라 충돌할 수 있다.
 - 실제 모델 시험을 다시 돌리려면 컨테이너에 `npm install --global @modelcontextprotocol/server-everything@2.3.0`이 먼저 있어야 했다.

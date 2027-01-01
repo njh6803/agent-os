@@ -27,6 +27,7 @@ answer-streaming의 설계(ADR 0075)와 명세(`.scratch/answer-streaming/spec.m
 | `send_mutations.toml` | 티켓 04의 시험이 재는지. 받는 쪽마다의 줄이 조각을 세고 합치는 규칙, 결정 응답의 실행 손잡이, `so_far`를 보내는 조건, 중간 글과 다 쓴 글을 가르는 조건, 클라이언트가 `writing`을 알아보는 조건을 하나씩 망가뜨려 빨개지는지 보는 변이 13개다 | 티켓 04 | `web/node_modules`. `uv run python tools/mutate.py .scratch/answer-streaming/probes/send_mutations.toml` |
 | `widget_mutations.toml` | 티켓 06의 위젯 시험 가운데 구현 뒤에 써 빨강을 본 적이 없는 것이 재는지. 다시 잇는 간격, 조각 중에 저장하지 않기, 로그인 뒤 다시 보내기와 끊기, 멈춤에서 굳히는 글, 풀려 나오는 글을 따라 내려가기, 새로 고친 뒤 다시 받는 글, 승인 카드의 안내, 바로 보이는 때를 하나씩 망가뜨려 빨개지는지 보는 변이 15개다 | 티켓 06 | `web/node_modules`. 8, 14, 15번(위젯의 스토리 시험)은 chromium 이, 9번(브라우저 시험)은 chromium 과 시험 데이터베이스가 있어야 한다. `uv run python tools/mutate.py .scratch/answer-streaming/probes/widget_mutations.toml` |
 | `canary/http_rule_fake_model_e2e.toml` | `.claude/rules/http.md` 의 e2e 설명을 고친 것이 `paths` 에 맞는 파일을 여는 새 세션에 실리는지. 2027-01-01 클라우드에서 통과 4였다 | 일지 2027-01-01-1725 | `claude` CLI 와 그 로그인 |
+| `stop_mutations.toml` | 티켓 09의 시험이 재는지. 실행 중지를 받아들이는 때, 결말, 기록, 도구의 읽기만 칸의 규칙을 하나씩 망가뜨려 빨개지는지 보는 변이 19개다. 넷(닫힌 손잡이, 시작 이벤트에서 닫은 스트림, 다시 부르기의 쉼 뒤 확인, 요약 뒤 확인)은 셀프 리뷰를 반영하며 더했고, 하나(지어낸 거부 뒤의 성공한 호출)는 푸시 뒤 보안 검토를 반영하며 더했다 | 티켓 09 | 없다. `uv run python tools/mutate.py .scratch/answer-streaming/probes/stop_mutations.toml` |
 
 ## 2026-12-30 결과
 

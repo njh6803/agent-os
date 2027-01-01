@@ -273,6 +273,11 @@ class McpConnection:
                 server=route.server,
                 description=route.tool.description or "",
                 input_schema=dict(route.tool.input_schema),
+                # 참이라고 밝힌 것만이다. 밝히지 않은 도구는 바꿀 수 있다고 본다.
+                read_only=(
+                    route.tool.annotations is not None
+                    and route.tool.annotations.read_only_hint is True
+                ),
             )
             for route in self._routes.values()
         ]

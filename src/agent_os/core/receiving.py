@@ -12,7 +12,7 @@
 
 from __future__ import annotations
 
-from collections.abc import AsyncGenerator, AsyncIterator, Sequence
+from collections.abc import AsyncGenerator, AsyncIterator, Callable, Sequence
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 
@@ -47,10 +47,12 @@ _NO_CHUNKS = "No generation chunks were returned"
 @dataclass(frozen=True)
 class Receiving:
     """이 실행의 모델 호출이 답을 받는 방식. `silence` 는 다음 조각을 기다리는 시간의 끝(초)이고
-    한꺼번에 받을 때는 쓰지 않는다."""
+    한꺼번에 받을 때는 쓰지 않는다. `stopped` 는 사람이 실행을 멈췄는가이고, 멈춘 뒤에 끊긴
+    응답은 다시 부르지 않는다."""
 
     mode: ModelReceive
     silence: float
+    stopped: Callable[[], bool] = lambda: False
 
 
 async def receive(
@@ -79,6 +81,10 @@ async def receive(
             if draft is not None and draft.shown:
                 raise
             await anyio.sleep(pause)
+            # 쉼 앞이 아니라 뒤에서 본다. 취소를 막아 둔 코드는 쉼이 끝날 때까지 돌고, 그 사이에
+            # 중지를 받아들였을 수 있다.
+            if receiving.stopped():
+                raise
     return await _in_pieces(model, messages, receiving.silence, _new_draft(handle))
 
 

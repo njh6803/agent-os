@@ -310,6 +310,24 @@ importers:
         specifier: ^0.17.0
         version: 0.17.0
 
+  packages/e2e-reference:
+    devDependencies:
+      '@agent-os/e2e-stack':
+        specifier: workspace:*
+        version: link:../e2e-stack
+      '@agent-os/e2e-standalone':
+        specifier: workspace:*
+        version: link:../e2e-standalone
+      '@playwright/test':
+        specifier: ^1.63.0
+        version: 1.63.0
+      '@types/node':
+        specifier: ^24.19.0
+        version: 24.19.0
+      typescript:
+        specifier: ~5.9.3
+        version: 5.9.3
+
   packages/e2e-stack: {}
 
   packages/e2e-standalone:
@@ -3071,6 +3089,7 @@ packages:
 
   openapi-typescript@7.13.0:
     resolution: {integrity: sha512-EFP392gcqXS7ntPvbhBzbF8TyBA+baIYEm791Hy5YkjDYKTnk/Tn5OQeKm5BIZvJihpp8Zzr4hzx0Irde1LNGQ==}
+    deprecated: openapi-typescript is in maintenance mode, and will not be getting any new updates or security fixes. please move to an alternative package.
     hasBin: true
     peerDependencies:
       typescript: ^5.x

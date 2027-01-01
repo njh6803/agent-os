@@ -5340,7 +5340,7 @@
       },
       "RunFinished": {
         "additionalProperties": false,
-        "description": "실행이 출력을 내고 끝났다. 에이전트가 마지막에 하나 낸다.",
+        "description": "실행이 출력을 내고 끝났다. 에이전트가 마지막에 하나 내고, 중지면 런타임이 낸다.",
         "properties": {
           "output": {
             "title": "Output",
@@ -5349,6 +5349,16 @@
           "run_id": {
             "title": "Run Id",
             "type": "string"
+          },
+          "stopped": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RunStop"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "ts": {
             "format": "date-time",
@@ -5366,7 +5376,8 @@
           "run_id",
           "ts",
           "type",
-          "output"
+          "output",
+          "stopped"
         ],
         "title": "RunFinished",
         "type": "object"
@@ -5575,6 +5586,52 @@
           "unfinished"
         ],
         "type": "string"
+      },
+      "RunStop": {
+        "additionalProperties": false,
+        "description": "실행 중지의 기록. 멈춘 계정과, 이미 부른 도구·끊은 도구·처리됐을 수 있는 도구.",
+        "properties": {
+          "account": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account"
+          },
+          "called_tools": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Called Tools",
+            "type": "array"
+          },
+          "cut_tools": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Cut Tools",
+            "type": "array"
+          },
+          "maybe_done_tools": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Maybe Done Tools",
+            "type": "array"
+          }
+        },
+        "required": [
+          "account",
+          "called_tools",
+          "cut_tools",
+          "maybe_done_tools"
+        ],
+        "title": "RunStop",
+        "type": "object"
       },
       "RunSummary": {
         "additionalProperties": false,

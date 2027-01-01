@@ -389,6 +389,7 @@ const PANEL_TRACE: Trace = {
       run_id: SECOND.runId,
       ts: "2026-11-15T07:05:15.100+00:00",
       output: SECOND_OUTPUT,
+      stopped: null,
     },
   ],
 };

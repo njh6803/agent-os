@@ -86,7 +86,7 @@ export function denied(
 }
 
 export function finished(runId: string, output: string, ts = T0): TraceEvent {
-  return { type: "run_finished", run_id: runId, ts, output };
+  return { type: "run_finished", run_id: runId, ts, output, stopped: null };
 }
 
 export function failed(runId: string, error: string, ts = T0): TraceEvent {

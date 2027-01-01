@@ -6,17 +6,24 @@
 
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
-from mcp.types import EmbeddedResource, ImageContent, TextContent, TextResourceContents
+from mcp.types import (
+    EmbeddedResource,
+    ImageContent,
+    TextContent,
+    TextResourceContents,
+    ToolAnnotations,
+)
 
 server = MCPServer("fixture")
 
 
-@server.tool()
+# 읽기만 한다고 밝힌 것, 아니라고 밝힌 것, 아무것도 밝히지 않은 것의 셋을 둔다.
+@server.tool(annotations=ToolAnnotations(read_only_hint=True))
 def add(a: int, b: int) -> int:
     return a + b
 
 
-@server.tool()
+@server.tool(annotations=ToolAnnotations(read_only_hint=False))
 def fail(reason: str) -> str:
     # mcp 2 의 MCPServer 는 ToolError 가 아닌 예외의 글을 서버 기록에만 남기고 클라이언트에는
     # 고정 문구를 보낸다. 사유가 결과에 실리게 ToolError 를 던진다(ADR 0034).

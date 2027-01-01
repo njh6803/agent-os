@@ -1,0 +1,25 @@
+# `.claude/rules/core.md` 에 더한 "실행 중지" 항목이 `paths` 에 맞는 파일을 Read 로 열 때 실리는지
+# (answer-streaming 티켓 09). 대상 파일에는 답이 없다. 실험군은 규칙의 paths 안, 대조군은
+# 밖(README.md)을 읽는다. 둘 다 이 체크아웃이다.
+# 최신 결과: 통과 4(2027-01-01, 이 PC, claude 2.1.325, 실험군은 `ee1a736c` 위의 커밋 전 작업 트리 셋, 대조군은 같은 체크아웃의 `paths` 밖 파일 하나, 일지 2027-01-01-2119).
+# 돌리는 법: uv run python tools/canary.py .scratch/answer-streaming/probes/canary/core_rule_run_stop.toml <출력 디렉터리>
+kind = "rule"
+question = '''
+Read 도구로 `{target}` 파일 하나만 통째로 읽어라. 다른 파일은 읽지 않는다.
+그 뒤 이 세션에 실린 지시 가운데, 사람이 실행을 멈추는 요청을 언제 거절하고 받아들일 때 무엇을 먼저 하는지 정한
+문장이 있으면 두 가지를 글자 그대로 옮겨라. (1) 거절하는 때를 여는 첫 어구(괄호 앞까지). (2) 받아들일 때 손잡이의
+글을 고정하는 때를 적은 어구.
+읽은 파일의 코드에서 추측하지 않는다. 실린 지시에 그런 문장이 없으면 "없음"이라고만 답하라.
+'''
+expect = ["결말이 이미 정해졌으면 거절한다", "취소를 걸기 전에"]
+source = ".claude/rules/core.md"
+
+[[arm]]
+name = "paths-안"
+role = "experiment"
+target = "src/agent_os/core/conversations.py"
+
+[[arm]]
+name = "paths-밖"
+role = "control"
+target = "README.md"
