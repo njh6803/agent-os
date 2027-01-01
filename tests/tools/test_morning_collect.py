@@ -776,10 +776,12 @@ def test_대기열은_닫힌_항목과_README를_세지_않고_기한_지난_항
     )
 
 
-def test_못_보는_것_라벨_줄이_빠진_항목_파일은_세지도_알리지도_않는다() -> None:
+def test_못_보는_것_읽지_못한_항목_파일과_회차_파일은_세지도_알리지도_않는다() -> None:
     files = 폴더(항목("0001", "온전한 일", "`a.md`", "2026-11-06 1회차"))
     files["0002.md"] = "# 0002: 라벨 줄이 없다\n\n본문\n"
+    files["0001.2026-11-06-0900-loose.md"] = "- 하나\n- 둘\n- 셋\n- 넷\n덧붙인 말\n"
     part = queue_part(date(2026, 11, 7), files, "원본", "스냅샷")
+    assert part.got.values["queue:ripe"].value == 0
     assert part.section.lines == (
         "- 열린 항목 1개 · 기한 지난 항목 0개 · 사람 몫 0개(직접 하실 일 참고)",
     )
