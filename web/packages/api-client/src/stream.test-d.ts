@@ -36,7 +36,14 @@ export async function 항목은_판별자로_좁혀지고_부르기_시작함은
       expectTypeOf(frame.id).toEqualTypeOf<number>();
       if (frame.item.type === "calling") {
         expectTypeOf(frame.item.tools).toEqualTypeOf<string[]>();
+        expectTypeOf(frame.item.interim_text).toEqualTypeOf<string | null>();
       }
+      if (frame.item.type === "written") {
+        expectTypeOf(frame.item.text).toEqualTypeOf<string>();
+      }
+    } else if (frame.kind === "writing") {
+      expectTypeOf(frame.writing.part).toEqualTypeOf<"start" | "more" | "so_far">();
+      expectTypeOf(frame.writing.text).toEqualTypeOf<string>();
     } else if (frame.kind === "raw") {
       expectTypeOf(frame.id).toEqualTypeOf<number | null>();
       expectTypeOf(frame.raw).toEqualTypeOf<string>();

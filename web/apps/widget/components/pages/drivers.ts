@@ -339,7 +339,8 @@ class Received {
 
   /**
    * 응답 하나를 끝까지 읽어 항목을 대화에 넘긴다. `skipThrough` 까지의 프레임은 이미 받은 것이라 건너뛴다(409 뒤
-   * 처음부터 다시 구독할 때). 원문 블록은 화면을 바꾸지 않지만 그 `id` 는 받은 것으로 센다.
+   * 처음부터 다시 구독할 때). 원문 블록은 화면을 바꾸지 않지만 그 `id` 는 받은 것으로 센다. 쓰고 있는 글의
+   * 조각은 `id` 가 없고 아직 화면에 그리지 않는다.
    */
   async take(
     read: (onFrame: (frame: EndUserFrame) => void) => Promise<void>,
@@ -347,7 +348,7 @@ class Received {
     skipThrough: number | null = null,
   ): Promise<void> {
     await read((frame) => {
-      if (frame.kind === "keepalive" || frame.id === null) {
+      if (frame.kind === "keepalive" || frame.kind === "writing" || frame.id === null) {
         return;
       }
       if (skipThrough !== null && frame.id <= skipThrough) {

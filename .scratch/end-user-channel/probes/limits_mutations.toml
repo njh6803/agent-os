@@ -266,6 +266,7 @@ new = '''
 name = "구독 수를 응답의 제너레이터에서 줄임(옛 모양)"
 tests = ["tests/channel/http/test_end_user.py", "-k", "응답이_막힌_채_떠난_구독도"]
 expect = "red"
+expect_output = ["<Response [429 Too Many Requests]>"]
 
 [[mutation.edit]]
 file = "src/agent_os/channel/http/end_user.py"
@@ -298,7 +299,7 @@ file = "src/agent_os/channel/http/end_user.py"
 old = '''
     async def subscribe_end_user_run(
         subscribed: Annotated[_Subscription, Depends(subscription)],
-    ) -> AsyncIterator[EndUserItem | SkipJsonSchema[ServerSentEvent]]:
+    ) -> AsyncIterator[EndUserMessage | SkipJsonSchema[ServerSentEvent]]:
         async for frame in subscribed.frames():
             yield frame
 '''
@@ -306,7 +307,7 @@ new = '''
     async def subscribe_end_user_run(
         subscribed: Annotated[_Subscription, Depends(subscription)],
         request: Request,
-    ) -> AsyncIterator[EndUserItem | SkipJsonSchema[ServerSentEvent]]:
+    ) -> AsyncIterator[EndUserMessage | SkipJsonSchema[ServerSentEvent]]:
         try:
             async for frame in subscribed.frames():
                 yield frame
@@ -354,60 +355,66 @@ new = '''
 name = "백로그를 열 배로 — 최종 사용자"
 tests = ["tests/channel/http/test_end_user.py", "-k", "백로그_상한에서"]
 expect = "red"
+expect_output = ["AssertionError: 잘린 시작 응답이"]
 
 [[mutation.edit]]
 file = "src/agent_os/channel/http/runs.py"
 old = '''
-        send, receive = anyio.create_memory_object_stream[Indexed](BACKLOG_FRAMES)
+        return isinstance(item, Writing) or self._events < BACKLOG_FRAMES
 '''
 new = '''
-        send, receive = anyio.create_memory_object_stream[Indexed](BACKLOG_FRAMES * 10)
+        return isinstance(item, Writing) or self._events < BACKLOG_FRAMES * 10
 '''
 
 [[mutation]]
 name = "백로그를 열 배로 — 운영자 채널"
 tests = ["tests/channel/http/test_router.py", "-k", "백로그_상한만큼"]
 expect = "red"
+expect_output = ["AssertionError: 잘린 응답이"]
 
 [[mutation.edit]]
 file = "src/agent_os/channel/http/runs.py"
 old = '''
-        send, receive = anyio.create_memory_object_stream[Indexed](BACKLOG_FRAMES)
+        return isinstance(item, Writing) or self._events < BACKLOG_FRAMES
 '''
 new = '''
-        send, receive = anyio.create_memory_object_stream[Indexed](BACKLOG_FRAMES * 10)
+        return isinstance(item, Writing) or self._events < BACKLOG_FRAMES * 10
 '''
 
 [[mutation]]
 name = "넘친 흐름을 닫지 않고 그 이벤트만 버림 — 최종 사용자"
 tests = ["tests/channel/http/test_end_user.py", "-k", "백로그_상한에서"]
 expect = "red"
+expect_output = ["AssertionError: 잘린 시작 응답이"]
 
 [[mutation.edit]]
 file = "src/agent_os/channel/http/runs.py"
 old = '''
-            except (anyio.BrokenResourceError, anyio.WouldBlock):
+            else:
+                self._receivers.remove(backlog)
+                backlog.end()
 '''
 new = '''
-            except anyio.WouldBlock:
+            else:
                 continue
-            except anyio.BrokenResourceError:
 '''
 
 [[mutation]]
 name = "넘친 흐름을 닫지 않고 그 이벤트만 버림"
 tests = ["tests/channel/http/test_router.py", "-k", "백로그_상한만큼"]
 expect = "red"
+expect_output = ["AssertionError: 잘린 응답이"]
 
 [[mutation.edit]]
 file = "src/agent_os/channel/http/runs.py"
 old = '''
-            except (anyio.BrokenResourceError, anyio.WouldBlock):
+            else:
+                self._receivers.remove(backlog)
+                backlog.end()
 '''
 new = '''
-            except anyio.WouldBlock:
+            else:
                 continue
-            except anyio.BrokenResourceError:
 '''
 
 # --- 공용 층 -----------------------------------------------------------------------------

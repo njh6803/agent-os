@@ -41,7 +41,7 @@ from fastapi import APIRouter, Body, Depends, Path, Request
 from agent_os import sdk
 from agent_os.channel.http.bodies import Decision, StartRun
 from agent_os.channel.http.end_user import end_user_router
-from agent_os.channel.http.runs import Runs, RunStream
+from agent_os.channel.http.runs import Live, Runs, RunStream
 from agent_os.core.ports import Clock, ModelSource, PluginSource, ToolSource, TraceStore
 from agent_os.core.run import NoLoginCheck, resume, run
 from agent_os.http.auth import operator_of
@@ -173,7 +173,7 @@ def _operator_router(
             clock=clock,
         )
         return await runs.start(
-            events, request_id=request_id_of(request), first_index=0, end_user=None
+            events, request_id=request_id_of(request), first_index=0, end_user=None, live=Live()
         )
 
     async def run_stream(body: StartRun, request: Request) -> RunStream:
@@ -196,7 +196,7 @@ def _operator_router(
         responses=documented_errors(401, 403, 404, 409, 422),
     )
     async def start_run(stream: Annotated[RunStream, Depends(run_stream)]) -> AsyncIterator[Event]:
-        async for item in stream.items():
+        async for item in stream.events():
             yield item.event
 
     async def resume_stream(
@@ -231,6 +231,7 @@ def _operator_router(
             request_id=request_id_of(request),
             first_index=decision.pause_index + 1,
             end_user=None,
+            live=Live(),
         )
 
     # 404 는 없는 실행, 409 는 결정을 받을 수 없는 실행이다. 뜻이 다섯이고 메시지가 가른다 — 그
@@ -253,7 +254,7 @@ def _operator_router(
     async def decide_approval(
         stream: Annotated[RunStream, Depends(resume_stream)],
     ) -> AsyncIterator[Event]:
-        async for item in stream.items():
+        async for item in stream.events():
             yield item.event
 
     async def continue_stream(
@@ -285,7 +286,7 @@ def _operator_router(
     async def continue_run(
         stream: Annotated[RunStream, Depends(continue_stream)],
     ) -> AsyncIterator[Event]:
-        async for item in stream.items():
+        async for item in stream.events():
             yield item.event
 
     return router

@@ -1,0 +1,235 @@
+# answer-streaming 04: 채널이 조각을 보내는 규칙을 하나씩 망가뜨려 시험이 재는지 본다.
+# 실행: uv run python tools/mutate.py .scratch/answer-streaming/probes/send_mutations.toml
+
+[runner.vitest]
+command = ["pnpm", "exec", "vitest", "run"]
+cwd = "web"
+judge = "vitest"
+
+[[mutation]]
+name = "조각도 백로그 상한에 셈"
+tests = ["tests/channel/http/test_end_user.py", "-k", "조각은_백로그에_세지"]
+expect = "red"
+expect_output = ['''{'output': '다 말했다'}''']
+
+[[mutation.edit]]
+file = "src/agent_os/channel/http/runs.py"
+old = '''
+        return isinstance(item, Writing) or self._events < BACKLOG_FRAMES
+'''
+new = '''
+        return len(self._waiting) < BACKLOG_FRAMES
+'''
+
+[[mutation]]
+name = "이벤트를 넘어서 조각을 합침"
+tests = ["tests/channel/http/test_end_user.py", "-k", "줄의_조각은_이벤트를_넘어"]
+expect = "red"
+expect_output = ['''('start', '앞 글뒤 글') != ('start', '앞 글')''']
+
+[[mutation.edit]]
+file = "src/agent_os/channel/http/runs.py"
+old = '''
+        tail = self._waiting[-1] if self._waiting else None
+        if not isinstance(tail, Writing):
+            self._waiting.append(piece)
+        elif piece.part == "more":
+            self._waiting[-1] = Writing(tail.part, tail.text + piece.text)
+        else:
+            self._waiting[-1] = piece
+'''
+new = '''
+        at = next((i for i, w in enumerate(self._waiting) if isinstance(w, Writing)), None)
+        held = None if at is None else self._waiting[at]
+        if at is None or not isinstance(held, Writing):
+            self._waiting.append(piece)
+        elif piece.part == "more":
+            self._waiting[at] = Writing(held.part, held.text + piece.text)
+        else:
+            self._waiting[at] = piece
+'''
+
+[[mutation]]
+name = "start 와 so_far 도 앞 조각에 이어 붙임"
+tests = ["tests/channel/http/test_end_user.py", "-k", "줄에_남은_조각은_more_면"]
+expect = "red"
+expect_output = ['''('more', '버려진 글') != ('so_far', '')''']
+
+[[mutation.edit]]
+file = "src/agent_os/channel/http/runs.py"
+old = '''
+        elif piece.part == "more":
+'''
+new = '''
+        elif True:
+'''
+
+[[mutation]]
+name = "조각을 합치지 않음"
+tests = ["tests/channel/http/test_end_user.py", "-k", "조각이_합쳐지고"]
+expect = "red"
+expect_output = ['''assert 50 < (50 // 2)''']
+
+[[mutation.edit]]
+file = "src/agent_os/channel/http/runs.py"
+old = '''
+        if not isinstance(tail, Writing):
+'''
+new = '''
+        if True:
+'''
+
+[[mutation]]
+name = "막힌 받는 쪽에서 이벤트를 넘어 합침"
+tests = ["tests/channel/http/test_end_user.py", "-k", "막힌_받는_쪽에서도_조각은_이벤트를"]
+expect = "red"
+expect_output = ['''AssertionError: 다 쓴 글 앞의 조각이''']
+
+[[mutation.edit]]
+file = "src/agent_os/channel/http/runs.py"
+old = '''
+        tail = self._waiting[-1] if self._waiting else None
+        if not isinstance(tail, Writing):
+            self._waiting.append(piece)
+        elif piece.part == "more":
+            self._waiting[-1] = Writing(tail.part, tail.text + piece.text)
+        else:
+            self._waiting[-1] = piece
+'''
+new = '''
+        at = next((i for i, w in enumerate(self._waiting) if isinstance(w, Writing)), None)
+        held = None if at is None else self._waiting[at]
+        if at is None or not isinstance(held, Writing):
+            self._waiting.append(piece)
+        elif piece.part == "more":
+            self._waiting[at] = Writing(held.part, held.text + piece.text)
+        else:
+            self._waiting[at] = piece
+'''
+
+[[mutation]]
+name = "결정의 응답에 손잡이를 넘기지 않음"
+tests = ["tests/channel/http/test_end_user.py", "-k", "결정과_이어_가기의_응답도"]
+expect = "red"
+expect_output = ['''IndexError''']
+
+[[mutation.edit]]
+file = "src/agent_os/channel/http/end_user.py"
+old = '''
+            handle=live.handle,
+            login=_login_of(user),
+'''
+new = '''
+            login=_login_of(user),
+'''
+
+[[mutation]]
+name = "빈 so_far 를 보내지 않음"
+tests = ["tests/channel/http/test_end_user.py", "-k", "든_글이_비었어도"]
+expect = "red"
+expect_output = ['''('start', '규정에 따르면 가능합니다') != ('so_far', '')''']
+
+[[mutation.edit]]
+file = "src/agent_os/channel/http/end_user.py"
+old = '''
+        yield Writing(part="so_far", text=self.writing)
+'''
+new = '''
+        if self.writing:
+            yield Writing(part="so_far", text=self.writing)
+'''
+
+[[mutation]]
+name = "끝난 실행의 구독에도 so_far"
+tests = ["tests/channel/http/test_end_user.py", "-k", "so_far_가_없다"]
+expect = "red"
+expect_output = ['''Left contains one more item: ('so_far', '')''']
+
+[[mutation.edit]]
+file = "src/agent_os/channel/http/end_user.py"
+old = '''
+        if run_status(self.events[-1]) != "unfinished":
+            return
+'''
+new = '''
+        if run_status(self.events[-1]) != "unfinished":
+            yield Writing(part="so_far", text=self.writing)
+            return
+'''
+
+[[mutation]]
+name = "공백뿐인 글도 중간 글"
+tests = ["tests/channel/http/test_end_user.py", "-k", "interim_text_이고_다_쓴"]
+expect = "red"
+expect_output = ['''{'interim_text': '\n\n'} != {'interim_text': None}''']
+
+[[mutation.edit]]
+file = "src/agent_os/channel/http/items.py"
+old = '''
+            interim = text if audience == "user" and text.strip() else None
+'''
+new = '''
+            interim = text if audience == "user" else None
+'''
+
+[[mutation]]
+name = "표시하지 않은 글도 중간 글"
+tests = ["tests/channel/http/test_end_user.py", "-k", "interim_text_이고_다_쓴"]
+expect = "red"
+expect_output = ['''{'interim_text': '표시하지 않은 글'} != {'interim_text': None}''']
+
+[[mutation.edit]]
+file = "src/agent_os/channel/http/items.py"
+old = '''
+            interim = text if audience == "user" and text.strip() else None
+'''
+new = '''
+            interim = text if text.strip() else None
+'''
+
+[[mutation]]
+name = "표시하지 않은 답도 written"
+tests = ["tests/channel/http/test_end_user.py", "-k", "interim_text_이고_다_쓴"]
+expect = "red"
+expect_output = ['''Left contains one more item: '답'''']
+
+[[mutation.edit]]
+file = "src/agent_os/channel/http/items.py"
+old = '''
+        case LlmCalled(audience="user", text=text):
+'''
+new = '''
+        case LlmCalled(text=text):
+'''
+
+[[mutation]]
+name = "id 를 단 writing 도 조각"
+runner = "vitest"
+tests = ["packages/api-client/src/stream.test.ts", "-t", "id 를 단 writing"]
+expect = "red"
+expect_output = ['''-     "id": 3,''']
+
+[[mutation.edit]]
+file = "web/packages/api-client/src/stream.ts"
+old = '''
+  if (parsed.ok && lines.every((line) => fieldOf(line).name !== "id") && isWriting(parsed.value)) {
+'''
+new = '''
+  if (parsed.ok && isWriting(parsed.value)) {
+'''
+
+[[mutation]]
+name = "닫히지 않은 writing 도 조각"
+runner = "vitest"
+tests = ["packages/api-client/src/stream.test.ts", "-t", "닫히지 않은 writing"]
+expect = "red"
+expect_output = ['''-     "id": null,''']
+
+[[mutation.edit]]
+file = "web/packages/api-client/src/stream.ts"
+old = '''
+      yield closed ? endUserFrame(lines) : unclosedFrame(lines);
+'''
+new = '''
+      yield endUserFrame(lines);
+'''

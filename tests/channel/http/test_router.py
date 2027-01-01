@@ -1792,11 +1792,11 @@ async def test_받는_쪽이_느려도_실행은_기다리지_않고_끝까지_�
 
 
 async def test_받는_쪽이_백로그_상한만큼_뒤처지면_그_연결만_닫히고_실행은_끝까지_간다() -> None:
-    """연결마다 쌓이는 프레임은 1,000 까지다(ADR 0023, end-user-channel 티켓 02). 넘으면 그 흐름을
-    닫는다. 운영자는 결말 없이 끝난 스트림을 보고 트레이스로 이어 본다. 실행은 받는 쪽을 기다리지
-    않는다. 받는 쪽을 막아 둔 채 실행이 넘치게 내고 모델 앞에 다시 서면, 풀어 준 응답은 실행이
-    끝나기 전에 끝난다 — 넘친 이벤트만 버리고 흐름을 남기는 구현이면 끝나지 않고 결말까지 받는다.
-    막힌 응답이 받은 것은 상한만큼과 응답의 태스크들이 이미 쥐고 있던 몇이다."""
+    """연결마다 쌓이는 이벤트는 1,000 까지다(ADR 0023, end-user-channel 티켓 02). 넘으면 그 연결의
+    줄을 끝낸다. 운영자는 결말 없이 끝난 스트림을 보고 트레이스로 이어 본다. 실행은 받는 쪽을
+    기다리지 않는다. 받는 쪽을 막아 둔 채 실행이 넘치게 내고 모델 앞에 다시 서면, 풀어 준 응답은
+    실행이 끝나기 전에 끝난다 — 넘친 이벤트만 버리고 줄을 남기는 구현이면 끝나지 않고 결말까지
+    받는다. 막힌 응답이 받은 것은 상한만큼과 응답의 태스크들이 이미 쥐고 있던 몇이다."""
     model = _gated_model(answers=2)
     trace = FakeTrace()
     app = _app(model=model, trace=trace)
@@ -1812,8 +1812,9 @@ async def test_받는_쪽이_백로그_상한만큼_뒤처지면_그_연결만_�
         model.gate.clear()
         await _until(model.waiting.is_set)
         wire.release()
-        async with asyncio.timeout(5):
-            await call
+        done, _ = await asyncio.wait([call], timeout=5)
+        assert done, "잘린 응답이 끝나지 않았다"
+        await call
         cut_while_running = trace.status(RunId("run-1")) == "unfinished"
         model.gate.set()
         await _until(lambda: trace.status(RunId("run-1")) == "finished")
@@ -2077,14 +2078,19 @@ END_USER_OPERATIONS = (
     ("/end-user/runs/{run_id}/subscription", "get"),
     ("/end-user/runs/{run_id}/continuation", "post"),
 )
-# 최종 사용자 면이 계약에 더한 컴포넌트. 항목 유니온과 멤버 여덟, 상한에 걸린 429 의 봉투와 상한의
-# 종류, 그리고 프레임에 `id` 를 싣는 모양의 대가로 FastAPI 가 남기는 고아 `ServerSentEvent` 하나다
-# (ADR 0023 과 그 2026-10-23 이력, 명세의 프레임 절).
+# 최종 사용자 면이 계약에 더한 컴포넌트. 메시지 유니온, 항목 유니온과 멤버 아홉, 조각 메시지와 그
+# `part`, 상한에 걸린 429 의 봉투와 상한의 종류, 그리고 프레임에 `id` 를 싣는 모양의 대가로 FastAPI
+# 가 남기는 고아 `ServerSentEvent` 하나다(ADR 0023 과 그 2026-10-23 이력, 명세의 프레임 절, ADR
+# 0075).
 END_USER_COMPONENTS = frozenset(
     {
+        "EndUserMessage",
+        "Writing",
+        "WritingPart",
         "EndUserItem",
         "StartedItem",
         "CallingItem",
+        "WrittenItem",
         "ProgressItem",
         "PausedItem",
         "DecidedItem",
@@ -2107,7 +2113,7 @@ def test_스트림_항목이_이름_있는_Event_이고_TraceEvent_와_같은_�
 
     for operations, item_name in (
         (CHANNEL_OPERATIONS, "Event"),
-        (END_USER_OPERATIONS, "EndUserItem"),
+        (END_USER_OPERATIONS, "EndUserMessage"),
     ):
         for path, method in operations:
             ok = document["paths"][path][method]["responses"]["200"]
