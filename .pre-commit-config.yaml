@@ -29,42 +29,12 @@ repos:
         entry: uv run ruff format
         language: system
         types: [python]
-      # CI 도 도는 검사 가운데 파일을 고치지 않는 always_run 검사를 러너가 함께 띄운다. pre-commit 은
-      # 훅을 하나씩 돈다(ADR 0005 이력 2026-10-07). 목록의 원천은 tools/run_checks.py 의 CHECKS 이고,
-      # 건너뛰기는 그 id 로 SKIP=pytest 처럼 한다. ruff 둘 뒤라 고친 파일을 본다. `--commit` 이 붙으면
-      # 러너가 커밋에 들 파일을 보고, 문서만 들었으면 pytest 는 문서를 읽는 시험만 돌리고 web-verify 는 CI 에
-      # 맡긴다(ADR 0035 이력 2026-12-24). 그 밖의 커밋에서 web-verify 는 web 파일이 안 바뀌었어도 돈다. 파이썬 티켓이 openapi.json 을 바꾸면 생성물 최신성 단계가 빨개져 다시 생성한 타입이 같은
-      # 커밋에 담긴다. e2e 는 커밋마다 브라우저와 Next 빌드가 돌아 넣지 않는다(ADR 0021 이력).
-      - id: parallel-checks
-        name: checks (tools/run_checks.py 의 CHECKS 를 함께 띄운다)
-        entry: uv run python tools/run_checks.py --commit
-        language: system
-        pass_filenames: false
-        always_run: true
-        verbose: true
-      # 운영자의 서버에서 도는 셸 스크립트의 흔한 실수(따옴표 빠짐, 빈 변수)를 잡는다(ADR 0072 이력 2026-12-28).
-      # 실행 파일은 개발 의존성 shellcheck-py 가 .venv 에 둔다. CI 에서는 pytest 의 저장소 상태 시험
-      # (tests/tools/test_shellcheck_gate.py)이 deploy/ 전체에 돈다.
-      - id: shellcheck
-        name: shellcheck (deploy/ 의 셸 스크립트, ADR 0072)
-        entry: uv run shellcheck
-        language: system
-        files: ^deploy/
-        types: [shell]
-        require_serial: true
-      # 아래 두 검사는 받은 파일을 한 프로세스로(require_serial). 기본은 CPU 수만큼 나눠 uv 를 띄워 두세 배 느리다.
-      - id: check-md-tables
-        name: markdown tables (GFM 에서 표가 깨지는 자리 — 칸 수, 표 아래 빈 줄, 표가 못 된 머리 행 — 대기열 44)
-        entry: uv run python tools/check_md_tables.py
-        language: system
-        types: [markdown]
-        require_serial: true
-      - id: check-line-separators
-        name: line separators (날것 U+2028·U+2029·U+0085·홀로 선 CR, .py 의 보이지 않는 공백·서식 문자 — 대기열 22·52)
-        entry: uv run python tools/check_line_separators.py
-        language: system
-        types: [text]
-        require_serial: true
+      # 여기부터 parallel-checks 앞까지는 파일을 고치지 않는 값싼 막는 검사다. 러너는 약 11분이 걸려, 빨개질
+      # 커밋이 그 시간을 쓰기 전에 멈추도록 앞에 둔다(대기열 precommit-cheap-checks-after-slow). pre-commit 은
+      # 훅이 실패해도 다음 훅을 이어 돌리므로 차례만으로는 안 되고 검사마다 fail_fast 를 단다. 새 막는 검사도
+      # 러너 뒤에 두지 않는다(tests/tools/test_precommit_order.py 가 판정한다). ruff 둘에는 fail_fast 가 없어
+      # ruff 만 빨가면 러너까지 이어 돌고, 서식 고침과 시험 실패를 한 시도에 함께 본다.
+      #
       # 커밋에 들 판(색인)을 본다. 이 커밋이 더하거나 고친 표는 모든 원문을, 다른 표는 이 커밋이 고친 파일을
       # 가리키는 변이 가운데 부모 판에서 맞던 원문을 본다 — 변이를 돌린 뒤 ruff format 이 코드를 고쳐 커밋한
       # 표의 원문이 사라졌고(대기열 92), 코드만 고친 커밋이 커밋에 들지 않은 표의 원문을 깼다(대기열 312).
@@ -78,6 +48,33 @@ repos:
         language: system
         pass_filenames: false
         always_run: true
+        fail_fast: true
+      # 운영자의 서버에서 도는 셸 스크립트의 흔한 실수(따옴표 빠짐, 빈 변수)를 잡는다(ADR 0072 이력 2026-12-28).
+      # 실행 파일은 개발 의존성 shellcheck-py 가 .venv 에 둔다. CI 에서는 pytest 의 저장소 상태 시험
+      # (tests/tools/test_shellcheck_gate.py)이 deploy/ 전체에 돈다.
+      - id: shellcheck
+        name: shellcheck (deploy/ 의 셸 스크립트, ADR 0072)
+        entry: uv run shellcheck
+        language: system
+        files: ^deploy/
+        types: [shell]
+        require_serial: true
+        fail_fast: true
+      # 아래 두 검사는 받은 파일을 한 프로세스로(require_serial). 기본은 CPU 수만큼 나눠 uv 를 띄워 두세 배 느리다.
+      - id: check-md-tables
+        name: markdown tables (GFM 에서 표가 깨지는 자리 — 칸 수, 표 아래 빈 줄, 표가 못 된 머리 행 — 대기열 44)
+        entry: uv run python tools/check_md_tables.py
+        language: system
+        types: [markdown]
+        require_serial: true
+        fail_fast: true
+      - id: check-line-separators
+        name: line separators (날것 U+2028·U+2029·U+0085·홀로 선 CR, .py 의 보이지 않는 공백·서식 문자 — 대기열 22·52)
+        entry: uv run python tools/check_line_separators.py
+        language: system
+        types: [text]
+        require_serial: true
+        fail_fast: true
       # 커밋에 든 카나리아 명세의 모양(TOML 과 명세 검증)만 본다(대기열 287). 갈래의 체크아웃까지 보는
       # --preflight 는 병합 뒤 주 체크아웃이 새 사본이 되면 막혀 걸지 않는다. CI 에서는 pytest 의 저장소 상태
       # 시험(test_이_저장소의_카나리아_명세는_모두_모양을_지난다)이 저장소 전체에 돈다.
@@ -87,6 +84,7 @@ repos:
         language: system
         files: ^\.scratch/(.+/)?probes/canary/[^/]+\.toml$
         require_serial: true
+        fail_fast: true
       # 이 가지가 헌법 파일(principles·tech·operations)을 고쳤는데 판이 origin/main 이나 merge-base 의 것과
       # 같으면 막는다(대기열 31). 판정은 커밋에 들 판(색인)이라, 고친 커밋과 판을 올린 커밋을 나누면 앞
       # 커밋이 막힌다. 같은 판정을 tools/sibling_overlap.py 가 작업 트리로 알린다(대기열 224). CI 에는 없다.
@@ -97,6 +95,31 @@ repos:
         language: system
         files: ^docs/constitution/[^/]+\.md$
         pass_filenames: false
+        fail_fast: true
+      # 러너의 web-verify 도 Prettier 를 돌지만 pytest 가 끝난 뒤에야 결과를 알려 서식 한 줄에 커밋을 다시
+      # 돌았다(대기열 precommit-cheap-checks-after-slow). 여기서는 스테이지한 web 파일만 보고(이 PC 에서 약 2초,
+      # web 전체는 31~39초, 손으로 봤다) 전체는 web-verify 가 그대로 본다. 무시 파일 둘은 web/package.json 의
+      # format 과 같은 것이다.
+      - id: web-format
+        name: web format (스테이지한 web 파일의 Prettier)
+        entry: node web/node_modules/prettier/bin/prettier.cjs --check --ignore-unknown --ignore-path .gitignore --ignore-path web/.prettierignore
+        language: system
+        files: ^web/
+        require_serial: true
+        fail_fast: true
+      # CI 도 도는 검사 가운데 파일을 고치지 않는 always_run 검사를 러너가 함께 띄운다. pre-commit 은
+      # 훅을 하나씩 돈다(ADR 0005 이력 2026-10-07). 목록의 원천은 tools/run_checks.py 의 CHECKS 이고,
+      # 건너뛰기는 그 id 로 SKIP=pytest 처럼 한다. ruff 둘 뒤라 고친 파일을 본다. `--commit` 이 붙으면
+      # 러너가 커밋에 들 파일을 보고, 문서만 들었으면 pytest 는 문서를 읽는 시험만 돌리고 web-verify 는 CI 에
+      # 맡긴다(ADR 0035 이력 2026-12-24). 그 밖의 커밋에서 web-verify 는 web 파일이 안 바뀌었어도 돈다. 파이썬 티켓이 openapi.json 을 바꾸면 생성물 최신성 단계가 빨개져 다시 생성한 타입이 같은
+      # 커밋에 담긴다. e2e 는 커밋마다 브라우저와 Next 빌드가 돌아 넣지 않는다(ADR 0021 이력).
+      - id: parallel-checks
+        name: checks (tools/run_checks.py 의 CHECKS 를 함께 띄운다)
+        entry: uv run python tools/run_checks.py --commit
+        language: system
+        pass_filenames: false
+        always_run: true
+        verbose: true
       - id: check-quotes
         name: quotes (바뀐 .md가 HEAD에 더한 줄에서 20자 이상 따옴표 인용을 저장소와 대조 — 경고만, 대기열 42)
         entry: uv run python tools/check_quotes.py
