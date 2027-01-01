@@ -11,6 +11,7 @@ from agent_os.sdk import (
     HttpServer,
     McpServer,
     ModelProvider,
+    ModelReceive,
     PluginKind,
     PluginManifest,
     PluginName,
@@ -606,6 +607,7 @@ _MODEL_FIELDS = (
     "temperature",
     "base_url",
     "api_key_env",
+    "receive",
 )
 
 
@@ -681,6 +683,34 @@ def test_범위_밖의_값과_모르는_칸은_읽는_단계에서_거부한다(
     assert _error_types(MODEL + f"{extra}\n") == [error_type]
 
 
+def test_답을_받는_방식은_pieces_와_whole_둘이다() -> None:
+    assert {mode.value for mode in ModelReceive} == {"pieces", "whole"}
+
+
+@pytest.mark.parametrize("value", ["pieces", "whole"])
+def test_모델은_답을_받는_방식을_적는다(value: str) -> None:
+    assert parse_manifest(MODEL + f'receive = "{value}"\n').receive is ModelReceive(value)
+
+
+def test_로컬_모델도_답을_받는_방식을_적는다() -> None:
+    manifest = parse_manifest(OPENAI_COMPATIBLE + 'receive = "whole"\n')
+
+    assert manifest.receive is ModelReceive.WHOLE
+
+
+def test_답을_받는_방식을_안_적으면_없음이고_형식_버전은_1_그대로다() -> None:
+    """없음을 `"pieces"` 로 읽는 것은 core 의 몫이다."""
+    manifest = parse_manifest(MODEL)
+
+    assert manifest.receive is None
+    assert manifest.schema_version == "1"
+
+
+@pytest.mark.parametrize("value", ['"stream"', '""', '"Whole"', "true"])
+def test_답을_받는_방식의_다른_값은_읽는_단계에서_거부한다(value: str) -> None:
+    assert _error_types(MODEL + f"receive = {value}\n") == ["enum"]
+
+
 def test_모르는_제공사는_거부한다() -> None:
     assert _error_types(MODEL.replace('"anthropic"', '"openai"')) == ["enum"]
 
@@ -731,6 +761,7 @@ _FIELD_VALUE = {
     "temperature": "0.5",
     "base_url": '"http://model-server:8000/v1"',
     "api_key_env": '"MODEL_SERVER_API_KEY"',
+    "receive": '"whole"',
 }
 
 

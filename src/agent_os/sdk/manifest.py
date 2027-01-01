@@ -47,6 +47,13 @@ class ModelProvider(StrEnum):
     OPENAI_COMPATIBLE = "openai-compatible"
 
 
+class ModelReceive(StrEnum):
+    """모델의 답을 받는 방식."""
+
+    PIECES = "pieces"
+    WHOLE = "whole"
+
+
 _ENTRYPOINT = r"^[A-Za-z_][\w.]*:[A-Za-z_]\w*$"
 
 # 매니페스트는 관리 API 의 응답 타입 그대로다(ADR 0010 의 2026-09-23 이력). 직렬화하면 필드가 언제나
@@ -272,6 +279,12 @@ class PluginManifest(BaseModel):
         default=None,
         description="키 값이 아니라 런타임이 호출 때 읽을 환경 변수의 이름.",
     )
+    # 없음은 `pieces` 다. 기본값을 두지 않는 것은 다른 선택 칸과 같다. 어느 방식으로 받을지는
+    # core 가 고르고 어댑터는 모른다(ADR 0075).
+    receive: ModelReceive | None = Field(
+        default=None,
+        description="답을 조금씩 받는 pieces 가 기본이고 whole 은 한꺼번에 받는다.",
+    )
     # mcp만
     server: McpServer | None = None
 
@@ -338,6 +351,7 @@ class PluginManifest(BaseModel):
                 "temperature",
                 "base_url",
                 "api_key_env",
+                "receive",
             ):
                 if field in self.model_fields_set:
                     raise ValueError(f"{self.kind} 플러그인은 {field} 을 갖지 않는다")

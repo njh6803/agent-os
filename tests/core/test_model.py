@@ -14,7 +14,8 @@ from agent_os.adapters.models import ManifestModels
 from agent_os.core.loop import ModelCaller, model_caller, run_loop
 from agent_os.core.model import ModelReply, reply_from
 from agent_os.core.ports import ChatModel, ModelSource, PluginSource, ToolResult, ToolSpec
-from agent_os.sdk import Json, PluginKind, PluginName, ToolCall
+from agent_os.core.receiving import Receiving
+from agent_os.sdk import Json, ModelReceive, PluginKind, PluginName, ToolCall
 
 NO_TOOLS: Sequence[ToolSpec] = []
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -29,7 +30,7 @@ async def _no_tool(name: str, args: Mapping[str, Json]) -> ToolResult:
 
 def _recording(model: ChatModel, calls: list[ModelReply]) -> ModelCaller:
     """모델 호출자를 기록으로 감싼다. 컨텍스트가 재생과 기록으로 감싸는 자리와 같은 이음매다."""
-    invoke = model_caller(model, NO_TOOLS)
+    invoke = model_caller(model, NO_TOOLS, Receiving(ModelReceive.PIECES, silence=300))
 
     async def ask(messages: Sequence[BaseMessage]) -> AIMessage:
         message = await invoke(messages)

@@ -38,7 +38,11 @@ sys.path.insert(0, str(ROOT / "src"))
 from agent_os.core.loop import model_caller  # noqa: E402
 from agent_os.core.model import reply_from  # noqa: E402
 from agent_os.core.ports import ChatModel, ToolSpec  # noqa: E402
-from agent_os.sdk import HttpServer, PluginName  # noqa: E402
+from agent_os.core.receiving import Receiving  # noqa: E402
+from agent_os.sdk import HttpServer, ModelReceive, PluginName  # noqa: E402
+
+# 이 프로브가 잰 것은 한꺼번에 받는 길이다. 조용함의 제한은 그 길에서 쓰이지 않는다.
+WHOLE = Receiving(ModelReceive.WHOLE, silence=300)
 
 KEY = "probe-key-0123456789"
 KEY_VARIABLE = "PROBE_MODEL_KEY"
@@ -131,7 +135,7 @@ async def call(
     model: ChatModel, *, tools: bool = True, messages: Sequence[BaseMessage] | None = None
 ) -> Outcome:
     """루프와 같은 길로 한 번 부른다. 예외는 삼켜 `Outcome`에 싣는다."""
-    invoke = model_caller(model, SPECS if tools else ())
+    invoke = model_caller(model, SPECS if tools else (), WHOLE)
     return await attempt(lambda: invoke(messages or [HumanMessage(PROMPT)]))
 
 

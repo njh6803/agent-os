@@ -1,0 +1,25 @@
+# `.claude/rules/sdk.md` 에 더한 모델 매니페스트의 `receive` 칸 설명이 `paths` 에 맞는 파일을
+# Read 로 열 때 실리는지(answer-streaming 티켓 02). 대상 파일에는 답이 없다. 실험군은 규칙의
+# paths 안, 대조군은 밖(README.md)을 읽는다. 둘 다 이 체크아웃이다.
+# 최신 결과: 통과 4(2027-01-01, 이 PC, claude 2.1.325, 실험군은 `10de8cd5` 위의 커밋 전 작업 트리 셋, 대조군은 같은 체크아웃의 `paths` 밖 파일 하나, 일지 2026-12-31-2353).
+# 돌리는 법: uv run python tools/canary.py .scratch/answer-streaming/probes/canary/sdk_rule_model_receive.toml <출력 디렉터리>
+kind = "rule"
+question = '''
+Read 도구로 `{target}` 파일 하나만 통째로 읽어라. 다른 파일은 읽지 않는다.
+그 뒤 이 세션에 실린 지시 가운데, 모델 매니페스트에서 답을 받는 방식을 정하는 선택 칸을 적은 문장이 있으면 두
+가지를 글자 그대로 옮겨라. (1) 그 칸의 값을 담는 닫힌 열거의 이름(백틱 안의 글). (2) 그 칸이 받는 값 둘
+(백틱 안의 글).
+읽은 파일의 코드에서 추측하지 않는다. 실린 지시에 그런 문장이 없으면 "없음"이라고만 답하라.
+'''
+expect = ["ModelReceive", "whole"]
+source = ".claude/rules/sdk.md"
+
+[[arm]]
+name = "paths-안"
+role = "experiment"
+target = "src/agent_os/sdk/ids.py"
+
+[[arm]]
+name = "paths-밖"
+role = "control"
+target = "README.md"

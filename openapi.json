@@ -4727,6 +4727,15 @@
         "title": "ModelProvider",
         "type": "string"
       },
+      "ModelReceive": {
+        "description": "모델의 답을 받는 방식.",
+        "enum": [
+          "pieces",
+          "whole"
+        ],
+        "title": "ModelReceive",
+        "type": "string"
+      },
       "NewEvaluationSet": {
         "additionalProperties": false,
         "description": "만들 평가 세트. 설정과 항목은 비울 수 있다.",
@@ -5042,6 +5051,17 @@
               }
             ]
           },
+          "receive": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ModelReceive"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "답을 조금씩 받는 pieces 가 기본이고 whole 은 한꺼번에 받는다."
+          },
           "requires_approval": {
             "default": [],
             "items": {
@@ -5119,6 +5139,7 @@
           "temperature",
           "base_url",
           "api_key_env",
+          "receive",
           "server"
         ],
         "title": "PluginManifest",
