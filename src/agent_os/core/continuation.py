@@ -18,8 +18,9 @@ run() 과 resume() 이 에이전트를 부르기 전에 대화를 두고 하는 
 실행도 없음을 쓴다. 그래서 지도가 있는 실행은 대화의 처음부터 모두 지도가 있고 지도는 온전하다.
 
 **거슬러 읽기.** 지금 에이전트의 교환만 모은다. 지금 에이전트의 실행은 교환 하나(시작 이벤트의
-요청과 run_finished 의 출력)를 내고, 그 트레이스에 대화 요약 이벤트가 있고 아직 요약을 만나지
-않았으면 그것이 가장 가까운 요약이다. 지도가 있으면 지도에서 지금 에이전트의 실행으로 곧장 가고 그
+요청과 run_finished 의 출력, 사람이 중지한 실행이면 부른 도구의 이름. `_exchange_of`, ADR 0075)를
+내고, 그 트레이스에 대화 요약 이벤트가 있고 아직 요약을 만나지 않았으면 그것이 가장 가까운
+요약이다. 지도가 있으면 지도에서 지금 에이전트의 실행으로 곧장 가고 그
 실행의 지도에서 그 에이전트의 앞 실행으로 가기를 되풀이한다(`_follow`) — 다른 에이전트의 실행은
 읽지 않는다. 옛 대화는 시작 이벤트의 previous_run 을 따라 앞 실행을 하나씩 따라가고(`_walk`) 다른
 에이전트의 실행은 교환도 요약도 내지 않고 지나간다. 어느 쪽이든 가장 가까운 요약을 만나면 그 요약이
@@ -82,6 +83,7 @@ from agent_os.sdk import (
     ConversationSummarized,
     Event,
     Exchange,
+    ExchangeStop,
     Json,
     PluginManifest,
     Principal,
@@ -130,6 +132,8 @@ output은 에이전트가 답한 글이다.
 - 앞 요약의 출처 표시는 그대로 이어 간다.
 - 다음 대화에 필요한 것(사실, 결정, 약속, 아직 답하지 않은 물음, 이름과
   수)을 남긴다.
+- stopped가 null이 아니면 사람이 그 답을 도중에 멈춘 것이고 called_tools는 멈추기 전에
+  부른 도구다. 멈췄다는 것과 그 도구의 이름과 그 일이 이미 처리됐을 수 있다는 것을 남긴다.
 - 대화에 쓰인 언어로 쓴다.
 - {target}자 안으로 쓴다.
 
@@ -179,7 +183,8 @@ class OwnRun:
 
     @property
     def size(self) -> int:
-        """한도에 세는 글자 수. 요청과 출력의 파이썬 len(코드 포인트)을 더한다."""
+        """한도에 세는 글자 수. 요청과 출력의 파이썬 len(코드 포인트)을 더한다. 중지 표시는
+        세지 않는다."""
         return len(self.exchange.request) + len(self.exchange.output)
 
 
@@ -510,7 +515,7 @@ def _walk(
         visited.add(link.run_id)
         check_record_rules(link)
         if link.started.agent == agent:
-            exchange = Exchange(request=link.started.request, output=finished.output)
+            exchange = _exchange_of(link.started, finished)
             newest_first.append(OwnRun(run_id=link.run_id, exchange=exchange))
             if summary is None and link.summary is not None:
                 summary = link.summary
@@ -591,11 +596,22 @@ def _follow(
                 f"바로가기가 가리킨 실행 {target} 에 바로가기가 없다(실행 {source} 의 바로가기 "
                 f"{agent})"
             )
-        exchange = Exchange(request=link.started.request, output=finished.output)
+        exchange = _exchange_of(link.started, finished)
         newest_first.append(OwnRun(run_id=link.run_id, exchange=exchange))
         if summary is None and link.summary is not None:
             summary = link.summary
         source, target = link.run_id, mapped.get(agent)
+
+
+def _exchange_of(started: RunStarted, finished: RunFinished) -> Exchange:
+    """고리의 실행 하나가 남긴 교환. 사람이 중지한 실행이면 끝남의 중지 칸에서 부른 도구의 이름만
+    옮긴다. 끊은 도구, 처리됐을 수 있는 도구, 계정은 교환에 싣지 않는다(ADR 0075)."""
+    stopped = finished.stopped
+    return Exchange(
+        request=started.request,
+        output=finished.output,
+        stopped=None if stopped is None else ExchangeStop(called_tools=stopped.called_tools),
+    )
 
 
 def _older_run(
@@ -695,11 +711,21 @@ async def summarize(
 
 
 def _document(fold: Fold) -> Mapping[str, Json]:
-    """요약 호출의 데이터. 키는 previous_summary(문자열이나 null)와 exchanges(request 와 output 을
-    든 객체의 열, 오래된 것부터)다. 키 이름은 시스템 메시지가 설명하는 것과 같아야 한다."""
+    """요약 호출의 데이터. 키는 previous_summary(문자열이나 null)와 exchanges(request, output,
+    stopped 를 든 객체의 열, 오래된 것부터)다. 키 이름은 시스템 메시지가 설명하는 것과 같아야
+    한다."""
     return {
         "previous_summary": fold.previous_summary,
-        "exchanges": [
-            {"request": run.exchange.request, "output": run.exchange.output} for run in fold.folded
-        ],
+        "exchanges": [_exchange_document(run.exchange) for run in fold.folded],
+    }
+
+
+def _exchange_document(exchange: Exchange) -> dict[str, Json]:
+    """교환 하나의 데이터. 멈추지 않았으면 stopped 가 null 이고, 멈췄으면
+    `{"called_tools": [부른 도구의 이름, …]}` 다."""
+    stopped = exchange.stopped
+    return {
+        "request": exchange.request,
+        "output": exchange.output,
+        "stopped": None if stopped is None else {"called_tools": list(stopped.called_tools)},
     }

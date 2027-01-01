@@ -8,7 +8,7 @@
 
 **Blocked by:** 09 (끝남 이벤트의 중지 칸)
 
-**Status:** ready-for-agent
+**Status:** in-progress
 
 ### 교환
 
