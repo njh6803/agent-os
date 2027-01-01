@@ -16,9 +16,10 @@
 
 ## 한 것
 
-- 두 차례의 1번을 "관리 화면에서 로그인한 뒤 위젯 관리 화면을 연다"로 고쳤다.
+- 두 차례의 1번을, 관리 화면에서 로그인한 뒤 위젯 관리 화면을 여는 순서로 고쳤다.
 - 프로브 브랜치는 원격에 없어 읽지 못했다. 화면의 글은 `LoginRequired.tsx`와 `OperatorScreen.tsx`를 읽고, 커밋된 사진 `templates-entryframe--signed-out-1280-light.png`를 열어 확인했다. 실제 배치의 8444 화면을 브라우저로 따라 밟지는 않았다.
 - 검사(커밋 전): `tests/tools/test_deploy_guide.py` 113개 통과, `web/packages/e2e-standalone/e2e/files.test.ts`(안내를 읽는 vitest) 10개 통과, 단독 배포 e2e 42개 통과.
+- 커밋 `e9070330`의 pre-commit은 전체 검사를 돌아 통과했다(pytest와 web-verify 포함, 커밋 출력으로 봤다).
 
 ## 단독 배포 e2e를 클라우드에서 돌린 길
 
@@ -47,4 +48,5 @@
 
 ## 다음
 
+- 커밋은 지정 브랜치 `claude/clever-johnson-vdisnr`로 푸시한다.
 - PR을 열려면 머리 브랜치가 `chore/standalone-guide-widget-admin-login`이어야 한다(CI의 `ticket` 검사). 이 세션이 허락받은 푸시 브랜치는 `claude/clever-johnson-vdisnr`뿐이라, 사용자의 허락을 받은 뒤 그 이름으로 푸시하고 PR을 연다.
