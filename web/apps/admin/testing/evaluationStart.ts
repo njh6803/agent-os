@@ -29,6 +29,7 @@ function manifest(kind: Manifest["kind"], name: string, extra: Partial<Manifest>
     model_id: null,
     max_tokens: null,
     temperature: null,
+    receive: null,
     base_url: null,
     api_key_env: null,
     server: null,

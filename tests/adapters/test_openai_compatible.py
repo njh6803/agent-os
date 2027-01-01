@@ -16,27 +16,35 @@ import gc
 import json
 import logging
 import os
+import re
 from typing import TypeGuard
 
 import anyio
 import pytest
 from langchain_core.language_models import BaseChatModel
-from langchain_core.messages import AIMessage
+from langchain_core.messages import AIMessage, AIMessageChunk, HumanMessage
 from langchain_openai import ChatOpenAI
 from tests.adapters.fake_model_server import (
     CHAT_PATH,
+    SSE_DONE,
+    Cut,
     FakeModelServer,
+    Pause,
     Received,
     Reply,
+    chat_chunk,
     completion,
+    completion_chunks,
     error_reply,
+    sse_event,
     tool_call,
 )
 
 from agent_os.adapters.models import ManifestModels
-from agent_os.core.model import reply_from
-from agent_os.core.ports import PluginError
-from agent_os.sdk import PluginManifest, parse_manifest
+from agent_os.core.model import finish_reason, reply_from
+from agent_os.core.ports import PluginError, ResponseCut
+from agent_os.core.receiving import Receiving, receive
+from agent_os.sdk import ModelReceive, PluginManifest, parse_manifest
 
 # 연결이 닫히기를 기다리는 기한(초). 홀로 돌면 0.1초 안쪽이다.
 PATIENCE_SECONDS = 20.0
@@ -354,6 +362,112 @@ async def test_깨진_인자의_도구_호출은_예외_없이_invalid_tool_call
         reply_from(message)
 
 
+def _answer_with_call(function: dict[str, object], mode: ModelReceive) -> Reply:
+    """도구 호출 하나를 방식에 맞는 꼴로 답하는 서버의 응답."""
+    call: dict[str, object] = {"id": "call_1", "type": "function", "function": function}
+    if mode is ModelReceive.WHOLE:
+        return completion(content=None, tool_calls=[call], finish_reason="tool_calls")
+    return Reply.sse(
+        chat_chunk({"tool_calls": [{"index": 0, **call}]}),
+        chat_chunk({}, finish_reason="tool_calls"),
+        SSE_DONE,
+    )
+
+
+async def _received(function: dict[str, object], mode: ModelReceive) -> AIMessage:
+    """core 가 답을 받는 길(`receive`)을 실제 어댑터로 지난다."""
+    with FakeModelServer(_answer_with_call(function, mode)) as server:
+        model = _model(server.base_url).bind_tools([ADD_TOOL])
+        return await receive(model, [HumanMessage("더해 줘")], Receiving(mode, PATIENCE_SECONDS))
+
+
+@pytest.mark.parametrize("mode", list(ModelReceive))
+@pytest.mark.parametrize(
+    ("function", "named"),
+    [
+        ({"name": None, "arguments": "{}"}, "(이름 없음)"),
+        ({"arguments": "{}"}, "(이름 없음)"),
+        ({"name": "add", "arguments": "null"}, "add"),
+        ({"name": "add", "arguments": "[]"}, "add"),
+    ],
+    ids=["이름이 null", "이름 칸 없음", "인자가 null 글자", "인자가 빈 배열"],
+)
+async def test_이름_없는_호출과_객체가_아닌_인자는_두_방식_모두_거절한다(
+    function: dict[str, object], named: str, mode: ModelReceive
+) -> None:
+    with pytest.raises(ValueError, match=re.escape(f"올바른 JSON 이 아니다: {named}")):
+        await _received(function, mode)
+
+
+@pytest.mark.parametrize("mode", list(ModelReceive))
+@pytest.mark.parametrize(
+    "function",
+    [{"name": "", "arguments": "{}"}, {"name": "add", "arguments": None}],
+    ids=["이름만 빈 글", "인자 없음"],
+)
+async def test_이름이_빈_글이거나_인자가_없는_호출은_두_방식_모두_받는다(
+    function: dict[str, object], mode: ModelReceive
+) -> None:
+    message = await _received(function, mode)
+
+    assert [(c["name"], c["args"]) for c in message.tool_calls] == [(function["name"], {})]
+
+
+def _streamed(*events: bytes) -> Reply:
+    return Reply.sse(*events, SSE_DONE)
+
+
+def _call_chunk(arguments: str, *, index: int | None = None, call_id: str = "") -> bytes:
+    """도구 호출 조각 하나. `call_id` 가 있으면 여는 조각이라 이름을 싣고, `index` 가 없으면 번호를
+    싣지 않는다."""
+    function: dict[str, object] = {"arguments": arguments}
+    call: dict[str, object] = {"function": function}
+    if call_id:
+        function["name"] = "add"
+        call |= {"id": call_id, "type": "function"}
+    if index is not None:
+        call["index"] = index
+    return chat_chunk({"tool_calls": [call]})
+
+
+_CALLED = chat_chunk({}, finish_reason="tool_calls")
+
+
+@pytest.mark.parametrize(
+    ("reply", "kind", "hinted"),
+    [
+        (_streamed(chat_chunk({"content": "반쯤"})), ResponseCut, True),
+        (completion(), ValueError, True),
+        (
+            _streamed(_call_chunk("", call_id="c1"), _call_chunk('{"a": 1}'), _CALLED),
+            ValueError,
+            False,
+        ),
+        (
+            _streamed(
+                _call_chunk('{"a": 1}', index=0, call_id="c1"),
+                _call_chunk('{"a": 2}', index=0, call_id="c2"),
+                _CALLED,
+            ),
+            ValueError,
+            False,
+        ),
+    ],
+    ids=["끝난 이유가 없다", "한꺼번에 답한다", "번호 없이 나눠 보낸다", "번호가 겹친다"],
+)
+async def test_조금씩_받기와_맞지_않는_서버는_실패하고_풀_수_있는_것만_receive_를_알린다(
+    reply: Reply, kind: type[Exception], *, hinted: bool
+) -> None:
+    # 끊긴 것은 세 번까지 다시 부르므로 응답을 셋 둔다.
+    with FakeModelServer(reply, reply, reply) as server:
+        model = _model(server.base_url).bind_tools([ADD_TOOL])
+        how = Receiving(ModelReceive.PIECES, PATIENCE_SECONDS)
+        with pytest.raises(kind) as caught:
+            await receive(model, [HumanMessage("더해 줘")], how)
+
+    assert ('receive = "whole"' in str(caught.value)) is hinted, str(caught.value)
+
+
 # 실패 ---------------------------------------------------------------------------------------
 
 
@@ -402,6 +516,18 @@ def test_동기_호출도_같은_키_실패를_같은_문구로_낸다() -> None
         model.invoke("hi")
 
     assert str(error.value) == f"모델 서버의 키를 읽을 환경 변수 {KEY_VARIABLE} 가 없다"
+
+
+def test_동기_stream_도_되울린_키를_가린다(monkeypatch: pytest.MonkeyPatch) -> None:
+    """감싸지 않은 동기 스트림 길이 열리면 키가 든 원래 예외가 그대로 올라온다."""
+    monkeypatch.setenv(KEY_VARIABLE, KEY)
+    with FakeModelServer(_echo_key) as server:
+        model = _model(server.base_url, api_key_env=KEY_VARIABLE)
+        with pytest.raises(RuntimeError) as error:
+            list(model.stream("hi"))
+
+    assert "Incorrect API key provided: ***." in str(error.value)
+    assert KEY not in str(error.value)
 
 
 async def test_거절한_서버의_상태와_글을_싣고_되울린_키는_가린다(
@@ -633,6 +759,185 @@ async def test_루트_로거를_DEBUG로_켜도_모든_레코드에_키_값이_�
             await _failure_of(model)
         else:
             await _ask(model)
+
+    assert server.requests[0].header("authorization") == [f"Bearer {KEY}"]
+    assert any(record.name.startswith("httpx2") for record in caplog.records)
+    for record in caplog.records:
+        assert KEY not in record.getMessage()
+        assert KEY not in repr(record.args)
+
+
+# 조금씩 받기 (answer-streaming 02) ------------------------------------------------------------
+
+USAGE: dict[str, object] = {"prompt_tokens": 11, "completion_tokens": 7, "total_tokens": 18}
+HALF = chat_chunk({"content": "반쯤"})
+
+
+async def _in_pieces(model: BaseChatModel) -> AIMessage:
+    """core 가 조각으로 받는 길(`bind_tools` 뒤 `astream`). 조각을 더해 하나로 만든다."""
+    whole: AIMessageChunk | None = None
+    async for piece in model.bind_tools([ADD_TOOL]).astream("2 더하기 3은?"):
+        assert isinstance(piece, AIMessageChunk)
+        whole = piece if whole is None else whole + piece
+    assert whole is not None
+    return whole
+
+
+async def _stream_failure(model: BaseChatModel) -> Exception:
+    try:
+        await _in_pieces(model)
+    except Exception as error:
+        failure = error
+    else:
+        raise AssertionError("호출이 실패해야 한다")
+    return failure
+
+
+def _cut(failure: Exception) -> None:
+    assert type(failure) is ResponseCut, repr(failure)
+    assert failure.__cause__ is None
+    assert failure.__context__ is None
+
+
+async def test_조금씩_받은_답은_한꺼번에_받은_답과_같다() -> None:
+    arguments = '{"a": 2, "b": 3}'
+    whole_reply = completion(
+        content="다섯",
+        tool_calls=[tool_call("add", arguments)],
+        usage=USAGE,
+        finish_reason="tool_calls",
+    )
+    pieces = completion_chunks(
+        content=("다", "섯"),
+        tool_calls=[("add", arguments)],
+        usage=USAGE,
+        finish_reason="tool_calls",
+    )
+    with FakeModelServer(whole_reply, Reply.sse(*pieces)) as server:
+        model = _model(server.base_url)
+        whole = await _ask(model)
+        joined = await _in_pieces(model)
+
+    assert reply_from(joined) == reply_from(whole)
+    assert finish_reason(joined) == finish_reason(whole) == "tool_calls"
+
+
+async def test_조금씩_받는_요청은_토큰_수도_달라고_적는다() -> None:
+    with FakeModelServer(Reply.sse(*completion_chunks())) as server:
+        await _in_pieces(_model(server.base_url))
+
+    body = server.requests[0].json()
+    assert body is not None
+    assert body["stream"] is True
+    assert body["stream_options"] == {"include_usage": True}
+
+
+def test_조각_사이의_라이브러리_제한은_끈다() -> None:
+    """라이브러리의 기본 120초 대신 core 가 실행 제한 시간의 절반으로 센다."""
+    model = _model("http://127.0.0.1:9/v1")
+
+    assert isinstance(model, ChatOpenAI)
+    assert model.stream_chunk_timeout is None
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        Reply.sse(Cut()),
+        Reply.sse(HALF, Cut()),
+        Reply.sse(HALF, sse_event({"error": {"message": "엔진이 죽었다", "type": "server_error"}})),
+    ],
+    ids=["머리만", "조각_뒤", "도중_오류"],
+)
+async def test_머리를_받은_뒤의_끊김은_ResponseCut_이고_라이브러리는_다시_보내지_않는다(
+    reply: Reply,
+) -> None:
+    with FakeModelServer(reply) as server:
+        failure = await _stream_failure(_model(server.base_url))
+
+    _cut(failure)
+    assert len(server.requests) == 1
+
+
+async def test_머리도_받지_못한_끊김은_ResponseCut_이_아니고_라이브러리가_세_번_보낸다() -> None:
+    with FakeModelServer(*[Reply.dropped() for _ in range(3)]) as server:
+        failure = await _stream_failure(_model(server.base_url))
+
+    _plain(failure, ConnectionError)
+    assert len(server.requests) == 3
+
+
+async def test_조금씩_받는_길에서도_거절_문구의_되울린_키는_가린다(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv(KEY_VARIABLE, KEY)
+    with FakeModelServer(_echo_key) as server:
+        failure = await _stream_failure(_model(server.base_url, api_key_env=KEY_VARIABLE))
+
+    _plain(failure, RuntimeError)
+    assert "Incorrect API key provided: ***." in str(failure)
+    assert KEY not in str(failure)
+
+
+async def test_응답_도중의_오류에_되울린_키도_가린다(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv(KEY_VARIABLE, KEY)
+
+    def echo_midway(request: Received) -> Reply:
+        key = request.header("authorization")[0].removeprefix("Bearer ")
+        error = {"error": {"message": f"키 {key} 가 만료됐다", "type": "server_error"}}
+        return Reply.sse(HALF, sse_event(error))
+
+    with FakeModelServer(echo_midway) as server:
+        failure = await _stream_failure(_model(server.base_url, api_key_env=KEY_VARIABLE))
+
+    _cut(failure)
+    assert "키 *** 가 만료됐다" in str(failure)
+    assert KEY not in str(failure)
+
+
+async def test_조금씩_달라는_요청에_한꺼번에_답하면_조각이_하나도_없다() -> None:
+    """core 가 이 글로 조각 하나 없는 응답을 알아본다(`core/receiving.py`)."""
+    with FakeModelServer(completion()) as server:
+        with pytest.raises(ValueError, match="^No generation chunks were returned$"):
+            await _in_pieces(_model(server.base_url))
+
+
+@pytest.mark.filterwarnings("ignore:Pydantic serializer warnings")
+async def test_조각의_꼴이_틀리면_끊김이_아니라_읽지_못한_실패다() -> None:
+    """다시 불러도 같은 조각이 오므로 다시 시도할 일이 아니다."""
+    call = {"index": 0, "id": "c", "function": {"name": "add", "arguments": 5}}
+    with FakeModelServer(Reply.sse(chat_chunk({"tool_calls": [call]}))) as server:
+        url = server.base_url
+        failure = await _stream_failure(_model(url))
+
+    _plain(failure, RuntimeError)
+    assert str(failure).startswith(f"모델 서버 {url} 의 응답을 읽지 못했다: ")
+
+
+async def test_취소하면_조금씩_받던_연결을_닫는다() -> None:
+    with FakeModelServer(Reply.sse(HALF, Pause(PATIENCE_SECONDS * 2))) as server:
+        model = _model(server.base_url)
+        with anyio.move_on_after(0.5) as scope:
+            await _in_pieces(model)
+
+        assert scope.cancelled_caught
+        assert len(server.requests) == 1
+        assert await _settled(server)
+
+
+@pytest.mark.parametrize("cut", [False, True], ids=["성공", "도중_끊김"])
+async def test_조금씩_받을_때도_루트_로거의_모든_레코드에_키_값이_없다(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture, *, cut: bool
+) -> None:
+    monkeypatch.setenv(KEY_VARIABLE, KEY)
+    caplog.set_level(logging.DEBUG)
+    reply = Reply.sse(HALF, Cut()) if cut else Reply.sse(*completion_chunks())
+    with FakeModelServer(reply) as server:
+        model = _model(server.base_url, api_key_env=KEY_VARIABLE)
+        if cut:
+            await _stream_failure(model)
+        else:
+            await _in_pieces(model)
 
     assert server.requests[0].header("authorization") == [f"Bearer {KEY}"]
     assert any(record.name.startswith("httpx2") for record in caplog.records)

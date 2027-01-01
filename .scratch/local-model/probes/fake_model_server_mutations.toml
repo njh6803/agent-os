@@ -75,11 +75,12 @@ new = '''            if listed is not None'''
 
 [[mutation.edit]]
 file = "tests/adapters/fake_model_server.py"
-old = '        return entry if isinstance(entry, Reply) else entry(request)'
+old = '''        reply = entry if isinstance(entry, Reply) else entry(request)
+'''
 new = '''        reply = entry if isinstance(entry, Reply) else entry(request)
         with self._lock:
             self._requests.append(request)
-        return reply'''
+'''
 
 [[mutation]]
 name = "끌 때 듣는 소켓을 닫지 않는다"

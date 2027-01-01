@@ -2660,6 +2660,12 @@ export interface components {
      */
     ModelProvider: "anthropic" | "openai-compatible";
     /**
+     * ModelReceive
+     * @description 모델의 답을 받는 방식.
+     * @enum {string}
+     */
+    ModelReceive: "pieces" | "whole";
+    /**
      * NewEvaluationSet
      * @description 만들 평가 세트. 설정과 항목은 비울 수 있다.
      */
@@ -2801,6 +2807,8 @@ export interface components {
       /** Name */
       name: string;
       provider: components["schemas"]["ModelProvider"] | null;
+      /** @description 답을 조금씩 받는 pieces 가 기본이고 whole 은 한꺼번에 받는다. */
+      receive: components["schemas"]["ModelReceive"] | null;
       /**
        * Requires Approval
        * @default []

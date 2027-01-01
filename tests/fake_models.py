@@ -18,12 +18,15 @@ from agent_os.sdk import PluginManifest, PluginName, parse_manifest
 DEFAULT_MODEL = PluginName("default-model")
 
 
-def model_manifest(name: str, max_tokens: int | None = None) -> PluginManifest:
+def model_manifest(
+    name: str, max_tokens: int | None = None, receive: str | None = None
+) -> PluginManifest:
     """모델 매니페스트. `model_id` 는 `<이름>-id` 라 어느 매니페스트로 만들었는지 갈린다."""
     tokens = "" if max_tokens is None else f"max_tokens = {max_tokens}\n"
+    mode = "" if receive is None else f'receive = "{receive}"\n'
     return parse_manifest(
         f'schema_version = "1"\nkind = "model"\nname = "{name}"\nversion = "0.1.0"\n'
-        f'provider = "anthropic"\nmodel_id = "{name}-id"\n' + tokens
+        f'provider = "anthropic"\nmodel_id = "{name}-id"\n' + tokens + mode
     )
 
 

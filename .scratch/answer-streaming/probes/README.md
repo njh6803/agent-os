@@ -22,6 +22,7 @@ answer-streaming의 설계(ADR 0075)와 명세(`.scratch/answer-streaming/spec.m
 | `reveal/`(`reveal.mjs`, `entry.tsx`) | 글을 풀어 보이는 규칙이 1초쯤에 다 보이는지, 글이 늘 때마다 대화를 다시 그리는 데 걸리는 시간. 진짜 마크다운 부품을 크로미움에서 그린다 | 명세 "글을 풀어 보이는 빠르기", "지나간 답은 다시 그리지 않는다" | `web/node_modules`와 크로미움. react 19.3, react-markdown 10.1.0, @playwright/test 1.63.0 |
 | `stopped_exchange_live.py` | 사람이 멈춘 앞 대화를 모델에게 전하는 글이, 이미 처리됐을 수 있는 일을 다시 시키지 않게 하는지. 대화 요약에도 남는지 | 명세 "중지한 교환을 다음 실행에 전한다" | Claude 키. `--out <폴더>`, `--scenes`로 장면을 고른다. langchain-anthropic 1.7.2, anthropic 1.7.0 |
 | `markdown_prefixes/held.mjs`(후보 `settled.ts`와 `trailing-address.ts`, 끼우는 `held-entry.tsx`, 세는 `frames.mjs`, 글 `answers.mjs`와 `random.mjs`, 시간 `timing.mjs`) | 덜 온 모양을 감추는 규칙을 진짜 부품에 끼우고 글을 한 글자씩 늘려 가며 그릴 때, 기호가 보이거나 다른 주소가 눌리거나 이미 보인 글이 바뀌는 앞부분의 수. 멈춘 자리에서도 같은지, 닫는 괄호를 주소의 끝으로 볼지, 짝을 기다리는 길이에 상한을 둘지 | 명세 "덜 온 모양을 감추는 규칙", ADR 0075 이력 2026-12-31 | `web/node_modules`. react-markdown 10.1.0, remark-gfm 4.0.1. 4분쯤 걸린다. `--show <글의 이름>`은 그 글이 보이는 차례를 찍고 `--random <수>`는 무작위 글만 돈다 |
+| `receive_mutations.toml` | 티켓 02의 어댑터 시험 가운데 구현 전부터 초록이던 것이 실제로 재는지. 감싸기와 가름을 빼는 변이 다섯을 넣어 빨개지는지 본다 | 티켓 02 | 없다. `uv run python tools/mutate.py .scratch/answer-streaming/probes/receive_mutations.toml` |
 
 ## 2026-12-30 결과
 
@@ -221,3 +222,29 @@ answer-markdown 05가 합쳐진 부품(dev `c6dd2c07`)으로 돌렸다. 표지�
 - 검색하다 멈춘 뒤에는 60번 모두 검색을 다시 했다. 셋째 줄의 글이 검색을 막지 않았다.
 - 대화 요약에 알리지 않으면 10번 모두 멈춘 것과 도구가 남지 않았고, 그 요약만 받은 다음 질문에서 10번 모두 환불을 다시 불렀다. 문서에 중지와 도구를 넣고 지시 한 줄을 더하면 10번 모두 남았고 다시 부른 것이 없었다.
 - 답의 길이 상한을 1,024로 두고 돌린 앞 판에서는 `claude-opus-5`의 세 회차가 잘려 측정이 아니었다. 위의 수는 상한을 8,192로 올린 판의 것이다.
+
+## 조금씩 받기를 로컬 모델 둘로 잼 (티켓 02, 2027-01-01)
+
+프로브 스크립트의 측정이 아니라 `tools/llm_local.py run`이 한 번 돈 회차의 기록이다. 사례별 통과와 실패는 그 명령이 받은 JUnit XML을, 빈 답과 표지의 수는 같은 회차의 트레이스를 커밋하지 않은 스크립트로 읽어 옮겼다(손으로 봤다).
+
+- 시험한 코드: `10de8cd5`에 이 티켓의 커밋 전 변경을 얹은 작업 트리. 기록 묶음의 `commit`은 기점 커밋이다.
+- 모델: `RedHatAI/gemma-4-26B-A4B-it-NVFP4`(시험 이름의 `local-model-1`), `openai/gpt-oss-20b`(`local-model-2`). 두 모델 파일에 `receive`를 적지 않아 조금씩 받았다.
+- 서빙 엔진: vLLM 0.33.0(이미지 `vllm/vllm-openai:v0.33.0`). GPU는 공유 A40 한 장(`shared`), 시간당 $0.59(단가표 2026-11-13의 웹 요약 값이고 원문과 대조하지 않았다). 명령 전체 1858.5초라 약 $0.30이다(어림, 청구서와 대조하지 않았다). 회차가 끝난 뒤 `list-pods`(Runpod MCP)가 `pods: []`를 돌려줬다.
+- 돌린 명령:
+
+```bash
+ASSISTANT_LLM_MODELS=local uv run --env-file .env python tools/llm_local.py run --yes -- uv run pytest -m "llm or llm_local" tests/test_assistant_llm.py tests/test_local_model_llm.py
+```
+
+- 트레이스 34개에서: 모델 호출 73건, 도구 호출 39건, 끝난 실행 34건. **실패한 실행 0건, 글도 도구 호출도 없는 모델 호출 0건, 빈 답으로 끝난 실행 0건, 모델의 글에 생각한 글이나 도구 호출의 표지 0건**(표지 목록은 `tests/test_local_model_llm.py`의 `LEAK_MARKERS`). 그래서 `receive = "whole"`을 적어 다시 재지 않았다.
+- 로컬 모델 시험(`tests/test_local_model_llm.py`, 접속 확인과 calc, 두 모델): 4건 모두 통과.
+- 기본 에이전트의 사례 열넷: 두 모델 28건 가운데 22건 통과, 6건 실패. 실패 가운데 2건은 `serve`가 30초 안에 서지 않아 **재지 못했다**(Gemma 14, gpt-oss 13). 그때 이 PC에서 다른 실제 모델 시험과 화면 사진 비교가 함께 돌았다. 부하 때문이라는 것은 어림이다.
+
+| 실패 | 단언이 본 것 |
+|---|---|
+| gpt-oss (1) | 출처 줄에 장 제목(`제2장`)이 함께 적혔다 |
+| gpt-oss (8) | 다듬은 답의 본문에 `[1]`이 없었다(출처 목록은 있었다) |
+| gpt-oss (9) | 둘째 도구 호출을 내지 않아 끝 넘음을 재지 못했다 |
+| gpt-oss (14) | 전문 읽기에서 멈추지 않고, 도구 호출의 끝을 넘긴 뒤 정해진 문장으로 끝났다 |
+
+Gemma는 잰 13건이 모두 통과했다. 2026-11-16 회차(`.scratch/local-model/probes/README.md`)보다 통과가 많지만 Gemma의 양자화 판과 옵션이 그 뒤 바뀌어 조금씩 받기의 효과로 읽을 수 없다. gpt-oss의 (9)와 (14)는 그 회차에도 실패였고 (1)과 (8)은 통과였다. 한 번씩 돈 결과라 (1)과 (8)이 조금씩 받기 때문인지 가르지 않았다.

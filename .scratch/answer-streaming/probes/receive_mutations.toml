@@ -1,0 +1,92 @@
+# answer-streaming 02: 구현 전부터 초록이던 어댑터 시험이 실제로 재는지 보는 변이.
+# 실행: uv run python tools/mutate.py .scratch/answer-streaming/probes/receive_mutations.toml
+
+[[mutation]]
+name = "동기 stream 을 감싸지 않은 길로"
+tests = ["tests/adapters/test_openai_compatible.py", "-k", "동기_stream"]
+expect = "red"
+expect_output = ["openai.AuthenticationError"]
+
+[[mutation.edit]]
+file = "src/agent_os/adapters/openai_compatible.py"
+old = '''
+        return async_api and super()._should_stream(
+'''
+new = '''
+        return super()._should_stream(
+'''
+
+[[mutation]]
+name = "머리를 받지 않아도 끊김으로"
+tests = ["tests/adapters/test_openai_compatible.py", "-k", "머리도_받지_못한"]
+expect = "red"
+expect_output = ["ResponseCut("]
+
+[[mutation.edit]]
+file = "src/agent_os/adapters/openai_compatible.py"
+old = '''
+            if answered.yes and not isinstance(error, ValidationError):
+'''
+new = '''
+            if not isinstance(error, ValidationError):
+'''
+
+[[mutation]]
+name = "거절한 응답의 머리도 받은 것으로"
+tests = ["tests/adapters/test_openai_compatible.py", "-k", "거절_문구의_되울린_키"]
+expect = "red"
+expect_output = ["ResponseCut("]
+
+[[mutation.edit]]
+file = "src/agent_os/adapters/openai_compatible.py"
+old = '''
+    if answered is None or not response.is_success:
+'''
+new = '''
+    if answered is None:
+'''
+
+[[mutation]]
+name = "한꺼번에 받은 호출을 원래 응답에서 다시 읽지 않는다"
+tests = ["tests/adapters/test_openai_compatible.py", "-k", "객체가_아닌_인자는_두_방식"]
+expect = "red"
+expect_output = ["Failed: DID NOT RAISE"]
+
+[[mutation.edit]]
+file = "src/agent_os/adapters/openai_compatible.py"
+old = '''
+        answered.unreadable = _unreadable_calls(await response.aread())
+'''
+new = '''
+        await response.aread()
+'''
+
+[[mutation]]
+name = "Claude 의 거절도 도중의 오류로"
+tests = ["tests/adapters/test_anthropic.py", "-k", "거절한_응답은"]
+expect = "red"
+expect_output = ["ResponseCut("]
+
+[[mutation.edit]]
+file = "src/agent_os/adapters/anthropic.py"
+old = '''
+            if error.status_code != 200:
+                raise
+'''
+new = '''
+'''
+
+[[mutation]]
+name = "Claude 의 연결 실패도 도중의 끊김으로"
+tests = ["tests/adapters/test_anthropic.py", "-k", "머리도_받지_못한"]
+expect = "red"
+expect_output = ["ResponseCut("]
+
+[[mutation.edit]]
+file = "src/agent_os/adapters/anthropic.py"
+old = '''
+        except httpx2.TransportError as error:
+'''
+new = '''
+        except (httpx2.TransportError, anthropic.APIConnectionError) as error:
+'''

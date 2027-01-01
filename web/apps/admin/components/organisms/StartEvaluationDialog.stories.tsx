@@ -35,6 +35,7 @@ function plugin(
       model_id: null,
       max_tokens: null,
       temperature: null,
+      receive: null,
       base_url: null,
       api_key_env: null,
       server: null,

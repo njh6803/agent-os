@@ -40,12 +40,21 @@ from langchain_core.messages import (
 from langchain_core.messages.tool import ToolCall as LangchainToolCall
 from langchain_core.runnables import Runnable
 from pydantic import BaseModel
-from tests.fake_chat_model import FakeChatModel, SleepyModel
+from tests.fake_chat_model import (
+    Ending,
+    Failure,
+    FakeChatModel,
+    Gate,
+    PacedModel,
+    Reply,
+    SleepyModel,
+)
 from tests.fake_checks import UnusedToolChecks
 from tests.fake_models import DEFAULT_MODEL, FakeModels, model_manifest
 from tests.mcp_http import free_port, serving
 
 from agent_os.adapters.mcp import McpTools
+from agent_os.core import receiving
 from agent_os.core.continuation import EXCHANGE_COUNT_LIMIT, READ_CAP, before_principal
 from agent_os.core.loop import MAX_TURNS
 from agent_os.core.ports import (
@@ -63,6 +72,7 @@ from agent_os.core.ports import (
     PluginError,
     PluginKey,
     PluginSource,
+    ResponseCut,
     Rule,
     Rules,
     RuleSet,
@@ -6301,11 +6311,12 @@ async def test_재개도_결정_뒤_시간_안에_결말이_없으면_run_failed
 async def test_재개마다_다시_세고_멈춰_있던_시간은_세지_않는다(trace: FakeTrace) -> None:
     """일시정지는 실행이 끝난 것이라(ADR 0009) 승인을 며칠 기다려도 된다. 두 구간이 저마다
     타임아웃의 절반을 넘게 걸려 합은 타임아웃을 넘고, 멈춘 사이 시계 포트는 사흘을 간다. 기한을
-    시작부터 이어 세거나 시계 포트로 세면 재개가 서지 않는다."""
+    시작부터 이어 세거나 시계 포트로 세면 재개가 서지 않는다. 조각 하나를 기다리는 시간은
+    타임아웃의 절반까지라(answer-streaming 명세) 구간의 시간은 두 조각에 나눠 쓴다."""
     clock = MovableClock()
     budget = PACED * 2
     replies = iter([_tool_request("send"), _reply("보냈다")])
-    model = SleepyModel(messages=replies, delay=budget * 0.6)
+    model = PacedModel(messages=replies, delay=budget * 0.3)
     tools = FakeTools({"send": "sent"})
     plugins = _gated_plugins(OneShotAgent())
     paused = await _run(
@@ -10868,3 +10879,419 @@ async def test_앞_실행이_없는_실행의_넘겨받은_주체_칸이_차_있
         read_own_run(trace, RunId("r0"), KIM, None)
 
     assert type(caught.value) is PluginError
+
+
+# 답을 조금씩 받는다 (answer-streaming 02)
+
+type _Mode = Literal["pieces", "whole"]
+_MODES: tuple[_Mode, ...] = ("pieces", "whole")
+_HINT = '모델 파일에 receive = "whole" 을 적으면 답을 한꺼번에 받는다'
+
+
+@pytest.fixture
+def no_pause(monkeypatch: pytest.MonkeyPatch) -> None:
+    """끊긴 응답을 다시 부르기 전의 쉼을 없앤다."""
+    monkeypatch.setattr(receiving, "RETRY_PAUSES", (0.0, 0.0))
+
+
+def _received_as(mode: _Mode, agent: BaseAgent) -> FakePlugins:
+    plugins = FakePlugins({"calc": agent})
+    plugins.model_manifests[DEFAULT_MODEL] = model_manifest(DEFAULT_MODEL, receive=mode)
+    return plugins
+
+
+def _call(name: str, call_id: str = "c1") -> LangchainToolCall:
+    return LangchainToolCall(name=name, args={"a": 2, "b": 2}, id=call_id)
+
+
+def _broken_call(name: str | None, call_id: str, args: str) -> InvalidToolCall:
+    return InvalidToolCall(type="invalid_tool_call", name=name, args=args, id=call_id, error=None)
+
+
+def _raw_call(name: str | None, args: str) -> AIMessage:
+    """인자 글을 그대로 든 도구 호출. 조금씩 낼 때 가짜가 이 글을 고치지 않고 싣는다."""
+    return AIMessage(content="", invalid_tool_calls=[_broken_call(name, "c1", args)])
+
+
+def _ended(reason_key: str, reason: str, content: str = "", *calls: str) -> AIMessage:
+    return AIMessage(
+        content=content,
+        tool_calls=[_call(name, f"c{i}") for i, name in enumerate(calls)],
+        response_metadata={reason_key: reason},
+    )
+
+
+async def test_에이전트의_모델_호출은_조금씩_받는다(trace: FakeTrace, clock: FakeClock) -> None:
+    model = FakeChatModel(messages=iter([_tool_request(), _reply("답은 4 다")]))
+
+    events = await _run(OneShotAgent(), model, trace, clock, tools=FakeTools({"add": "4"}))
+
+    assert model.asked == ["pieces", "pieces"]
+    assert isinstance(events[-1], RunFinished)
+    assert events[-1].output == "답은 4 다"
+
+
+async def test_모델_파일의_receive_를_고치면_다음_실행부터_그_방식으로_받는다(
+    trace: FakeTrace, clock: FakeClock
+) -> None:
+    model = FakeChatModel(messages=iter([_reply("4"), _reply("4"), _reply("4")]))
+    plugins = _received_as("pieces", OneShotAgent())
+
+    for mode in ("pieces", "whole", "pieces"):
+        plugins.model_manifests[DEFAULT_MODEL] = model_manifest(DEFAULT_MODEL, receive=mode)
+        events = await _run(OneShotAgent(), model, trace, clock, plugins=plugins)
+        assert events[-1].type == "run_finished"
+
+    assert model.asked == ["pieces", "whole", "pieces"]
+
+
+async def test_대화_요약은_한꺼번에_받고_에이전트의_호출만_조금씩_받는다(
+    clock: FakeClock,
+) -> None:
+    trace = FakeTrace()
+    last = _chain(trace, 6, 6)
+    model = _summarizing_model(_reply("요약 글"), _reply("답"))
+    plugins = FakePlugins({"calc": OneShotAgent()}, conversation_limit=10)
+
+    events = await _continue(last, trace, clock, model=model, plugins=plugins)
+
+    assert events[-1].type == "run_finished"
+    assert model.asked == ["whole", "pieces"]
+
+
+_REJECTED: dict[str, tuple[Callable[[], AIMessage], str]] = {
+    "깨진 인자": (lambda: _broken_request("add"), "add"),
+    "객체가 아닌 인자": (lambda: _raw_call("add", "[1, 2]"), "add"),
+    "이름 없는 호출": (lambda: _raw_call(None, "{}"), "(이름 없음)"),
+    "멀쩡한 호출과 섞임": (
+        lambda: AIMessage(
+            content="",
+            tool_calls=[_call("add", "c1")],
+            invalid_tool_calls=[_broken_call("mul", "c2", '{"a": ')],
+        ),
+        "mul",
+    ),
+}
+
+
+@pytest.mark.parametrize("mode", _MODES)
+@pytest.mark.parametrize("case", list(_REJECTED))
+async def test_읽을_수_없는_도구_호출은_두_방식_모두_다시_묻지_않고_실패한다(
+    trace: FakeTrace, clock: FakeClock, mode: _Mode, case: str
+) -> None:
+    reply, named = _REJECTED[case]
+    model = FakeChatModel(messages=iter([reply(), _reply("끝")]))
+    plugins = _received_as(mode, OneShotAgent())
+    tools = FakeTools({"add": "4"})
+
+    events = await _run(OneShotAgent(), model, trace, clock, tools=tools, plugins=plugins)
+
+    assert [e.type for e in events] == ["run_started", "run_failed"]
+    error, cause = _failure(events)
+    assert error == f"ValueError: 모델이 낸 도구 호출의 인자가 올바른 JSON 이 아니다: {named}"
+    assert cause == "model_call"
+    assert model.asked == [mode]
+
+
+@pytest.mark.parametrize(
+    ("request_", "named"),
+    [
+        (
+            AIMessage(content="", tool_calls=[_call("add", "c1"), _call("mul", "c2")]),
+            "add, mul",
+        ),
+        (
+            AIMessage(
+                content="",
+                tool_calls=[_call("add", "c1")],
+                invalid_tool_calls=[_broken_call("mul", "c2", "")],
+            ),
+            "mul",
+        ),
+    ],
+    ids=["뒤의_인자가_앞_호출에_붙어_깨짐", "뒤의_호출이_인자_없는_호출로_통과할_모양"],
+)
+async def test_한_응답에서_번호가_겹친_도구_호출은_거절한다(
+    trace: FakeTrace, clock: FakeClock, request_: AIMessage, named: str
+) -> None:
+    """번호는 조금씩 받는 응답에만 있다. 번호를 겹쳐 보내면 번호 없이 온 인자가 먼저 열린 호출에
+    붙는다(프로브 `library/s1_ask_in_pieces.py` 의 `same_index_late`)."""
+    model = FakeChatModel(messages=iter([Reply(request_, indexes=[0, 0]), _reply("끝")]))
+    tools = FakeTools({"add": "4", "mul": "4"})
+
+    events = await _run(OneShotAgent(), model, trace, clock, tools=tools)
+
+    assert [e.type for e in events] == ["run_started", "run_failed"]
+    assert _failure(events) == (
+        f"ValueError: 모델이 낸 도구 호출의 인자가 올바른 JSON 이 아니다: {named}",
+        "model_call",
+    )
+    assert model.calls == 1
+
+
+@pytest.mark.parametrize("mode", _MODES)
+@pytest.mark.parametrize(
+    ("key", "reason"),
+    [
+        ("finish_reason", "length"),
+        ("stop_reason", "max_tokens"),
+        ("stop_reason", "model_context_window_exceeded"),
+    ],
+)
+async def test_길이_상한에_걸린_응답의_도구_호출은_거절한다(
+    trace: FakeTrace, clock: FakeClock, mode: _Mode, key: str, reason: str
+) -> None:
+    model = FakeChatModel(messages=iter([_ended(key, reason, "", "add"), _reply("끝")]))
+    plugins = _received_as(mode, OneShotAgent())
+    tools = FakeTools({"add": "4"})
+
+    events = await _run(OneShotAgent(), model, trace, clock, tools=tools, plugins=plugins)
+
+    assert [e.type for e in events] == ["run_started", "run_failed"]
+    assert _failure(events) == (
+        "ValueError: 답의 길이 상한에 걸려 도구 호출이 잘렸을 수 있다: add",
+        "model_call",
+    )
+    assert model.calls == 1
+
+
+@pytest.mark.parametrize("mode", _MODES)
+async def test_길이_상한에_걸렸어도_도구_호출이_없으면_그_글이_답이다(
+    trace: FakeTrace, clock: FakeClock, mode: _Mode
+) -> None:
+    model = FakeChatModel(messages=iter([_ended("finish_reason", "length", "잘린 답")]))
+    plugins = _received_as(mode, OneShotAgent())
+
+    events = await _run(OneShotAgent(), model, trace, clock, plugins=plugins)
+
+    assert isinstance(events[-1], RunFinished)
+    assert events[-1].output == "잘린 답"
+
+
+@pytest.mark.parametrize("content", ["", "  \n\n "], ids=["빈 글", "공백뿐인 글"])
+@pytest.mark.parametrize("mode", _MODES)
+async def test_빈_답은_실패이고_조금씩_받을_때만_receive_칸을_알린다(
+    trace: FakeTrace, clock: FakeClock, mode: _Mode, content: str
+) -> None:
+    model = FakeChatModel(messages=iter([_ended("finish_reason", "stop", content), _reply("끝")]))
+    plugins = _received_as(mode, OneShotAgent())
+
+    events = await _run(OneShotAgent(), model, trace, clock, plugins=plugins)
+
+    assert [e.type for e in events] == ["run_started", "run_failed"]
+    empty = "ValueError: 모델이 빈 글로 답했다(끝난 이유: stop)"
+    expected = f"{empty}. {_HINT}" if mode == "pieces" else empty
+    assert _failure(events) == (expected, "model_call")
+    assert model.calls == 1
+
+
+@pytest.mark.parametrize(
+    ("raw", "args"),
+    [('{"text": "첫 줄\n둘째 줄"}', {"text": "첫 줄\n둘째 줄"}), ("", {})],
+    ids=["글 안의 줄바꿈", "빈 글"],
+)
+async def test_인자_글_안의_줄바꿈은_받고_빈_글은_인자_없는_호출이다(
+    trace: FakeTrace, clock: FakeClock, raw: str, args: Mapping[str, Json]
+) -> None:
+    model = FakeChatModel(messages=iter([_raw_call("add", raw), _reply("끝")]))
+
+    events = await _run(OneShotAgent(), model, trace, clock, tools=FakeTools({"add": "4"}))
+
+    assert events[-1].type == "run_finished"
+    called = events[2]
+    assert isinstance(called, ToolCalled)
+    assert called.args == args
+    # 다음 턴에 모델에게 돌려준 호출도 같은 것이다.
+    sent = model.received[1][1]
+    assert isinstance(sent, AIMessage)
+    assert [(c["name"], c["args"], c["id"]) for c in sent.tool_calls] == [("add", args, "c1")]
+    assert sent.invalid_tool_calls == []
+
+
+@pytest.mark.parametrize("content", ["반쪽 답", ""], ids=["글이 있음", "글이 빔"])
+async def test_끝난_이유_없이_온_응답은_끊긴_것이라_세_번_부르고_receive_칸을_알린다(
+    trace: FakeTrace, clock: FakeClock, no_pause: None, content: str
+) -> None:
+    cut = Reply(AIMessage(content=content), ending=Ending.UNFINISHED)
+    model = FakeChatModel(messages=iter([cut, cut, cut, _reply("끝")]))
+
+    events = await _run(OneShotAgent(), model, trace, clock)
+
+    assert [e.type for e in events] == ["run_started", "run_failed"]
+    error, cause = _failure(events)
+    assert error.endswith(_HINT), error
+    assert cause == "model_call"
+    assert model.calls == 3
+
+
+@pytest.mark.parametrize("after", [0, 1], ids=["첫 조각 전", "첫 조각 뒤"])
+async def test_시작된_뒤에_끊긴_응답은_다시_불러_답을_받는다(
+    trace: FakeTrace, clock: FakeClock, no_pause: None, after: int
+) -> None:
+    cut = Reply(_reply("끊긴 답"), failure=Failure(ResponseCut("끊김"), after=after))
+    model = FakeChatModel(messages=iter([cut, cut, _reply("온전한 답")]))
+
+    events = await _run(OneShotAgent(), model, trace, clock)
+
+    # 다시 부른 것은 트레이스에 남지 않는다.
+    assert [e.type for e in events] == ["run_started", "llm_called", "run_finished"]
+    assert isinstance(events[-1], RunFinished)
+    assert events[-1].output == "온전한 답"
+    assert model.calls == 3
+
+
+async def test_세_번_모두_끊기면_모델_호출의_실패다(
+    trace: FakeTrace, clock: FakeClock, no_pause: None
+) -> None:
+    cut = Reply(_reply("끊긴 답"), failure=Failure(ResponseCut("연결이 끊겼다"), after=1))
+    model = FakeChatModel(messages=iter([cut, cut, cut, _reply("끝")]))
+
+    events = await _run(OneShotAgent(), model, trace, clock)
+
+    assert [e.type for e in events] == ["run_started", "run_failed"]
+    assert _failure(events) == ("ResponseCut: 연결이 끊겼다", "model_call")
+    assert model.calls == 3
+
+
+async def test_끊김이_아닌_실패는_조각이_온_뒤에도_다시_부르지_않는다(
+    trace: FakeTrace, clock: FakeClock, no_pause: None
+) -> None:
+    broken = Reply(_reply("답"), failure=Failure(RuntimeError("API down"), after=1))
+    model = FakeChatModel(messages=iter([broken, _reply("끝")]))
+
+    events = await _run(OneShotAgent(), model, trace, clock)
+
+    assert _failure(events) == ("RuntimeError: API down", "model_call")
+    assert model.calls == 1
+
+
+async def test_조각_하나_없이_닫힌_응답은_한_번만_부르고_receive_칸을_알린다(
+    trace: FakeTrace, clock: FakeClock, no_pause: None
+) -> None:
+    closed = Reply(AIMessage(content=""), ending=Ending.NO_CHUNKS)
+    model = FakeChatModel(messages=iter([closed, _reply("끝")]))
+
+    events = await _run(OneShotAgent(), model, trace, clock)
+
+    assert [e.type for e in events] == ["run_started", "run_failed"]
+    error, cause = _failure(events)
+    assert error.endswith(_HINT), error
+    assert cause == "model_call"
+    assert model.calls == 1
+
+
+async def test_다시_부르기_전에_0_5초와_1초를_쉰다() -> None:
+    assert receiving.RETRY_PAUSES == (0.5, 1.0)
+
+
+async def test_다시_부르기_전의_쉼은_모듈의_상수를_따른다(
+    trace: FakeTrace, clock: FakeClock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(receiving, "RETRY_PAUSES", (0.1, 0.2))
+    cut = Reply(_reply("답"), failure=Failure(ResponseCut("끊김")))
+    model = FakeChatModel(messages=iter([cut, cut, _reply("끝")]))
+    started = time.monotonic()
+
+    events = await _run(OneShotAgent(), model, trace, clock)
+
+    assert events[-1].type == "run_finished"
+    # 윈도의 이벤트 루프 시계는 15밀리초쯤 일찍 깨울 수 있다.
+    assert time.monotonic() - started >= 0.25
+
+
+async def test_다음_조각이_실행_제한_시간의_절반_동안_오지_않으면_다시_부른다(
+    trace: FakeTrace, clock: FakeClock, no_pause: None
+) -> None:
+    silent = Reply(_reply("늦은 답"), gates={0: Gate()})
+    model = FakeChatModel(messages=iter([silent, _reply("끝")]))
+
+    events = await _run(OneShotAgent(), model, trace, clock, timeout_seconds=4.0)
+
+    assert events[-1].type == "run_finished", _cause(events)
+    assert model.calls == 2
+
+
+async def test_조각_사이의_제한은_조각마다_새로_센다(trace: FakeTrace, clock: FakeClock) -> None:
+    """조각 셋을 0.9초씩 늦게 내면 모두 2.7초다. 제한(2초)은 조각 하나를 기다리는 시간이다."""
+    gates = {0: Gate(), 1: Gate(), 2: Gate()}
+    model = FakeChatModel(messages=iter([Reply(_reply("하나 둘 셋"), gates=gates)]))
+
+    async def open_late() -> None:
+        for gate in gates.values():
+            await gate.reached.wait()
+            await asyncio.sleep(0.9)
+            gate.open()
+
+    opening = asyncio.create_task(open_late())
+    events = await _run(OneShotAgent(), model, trace, clock, timeout_seconds=4.0)
+    await opening
+
+    assert isinstance(events[-1], RunFinished), _cause(events)
+    assert events[-1].output == "하나 둘 셋"
+    assert model.calls == 1
+
+
+async def test_끝까지_말이_없는_모델은_두_번_부르고_실행_제한_시간이_끊는다(
+    trace: FakeTrace, clock: FakeClock, no_pause: None
+) -> None:
+    silent = [Reply(_reply("답"), gates={0: Gate()}) for _ in range(3)]
+    model = FakeChatModel(messages=iter(silent))
+
+    events = await _run(OneShotAgent(), model, trace, clock, timeout_seconds=2.0)
+
+    assert [e.type for e in events] == ["run_started", "run_failed"]
+    assert _failure(events) == ("실행이 2초 안에 끝나지 않았다", "timeout")
+    assert model.calls == 2
+
+
+@pytest.mark.parametrize("halt", list(_HALTS))
+async def test_실행을_끊기로_한_뒤에도_나간_모델_호출은_다시_불러_남긴다(
+    trace: FakeTrace, clock: FakeClock, no_pause: None, halt: str
+) -> None:
+    login, ask, _ = _HALTS[halt]
+    agent = ModelBesideLockedAgent()
+    cut = Reply(_reply("끊긴 답"), failure=Failure(ResponseCut("끊김")))
+    model = SleepyModel(messages=iter([cut, _reply("끝")]), delay=0.05)
+
+    events = await _run(
+        agent, model, trace, clock, tools=_two_tools(), plugins=_locked(agent, ask=ask), login=login
+    )
+
+    assert [e.type for e in events] == _EVENTS_AFTER_MODEL[halt]
+    assert model.calls == 2
+
+
+@pytest.mark.parametrize(
+    ("pieces", "content", "written"),
+    [
+        (["웃음 \ud83d", "\ude00 끝"], "웃음 😀 끝", "웃음 😀 끝"),
+        (["반쪽 \ud83d", " 끝"], "반쪽 \ud83d 끝", "반쪽 \ufffd 끝"),
+    ],
+    ids=["두 조각에 반쪽씩", "짝이 없는 반쪽"],
+)
+async def test_반쪽씩_온_그림글자는_합쳐_적고_짝이_없으면_대체_문자다(
+    trace: FakeTrace, clock: FakeClock, pieces: list[str], content: str, written: str
+) -> None:
+    model = FakeChatModel(messages=iter([Reply(_reply(content), pieces=pieces)]))
+
+    events = await _run(OneShotAgent(), model, trace, clock)
+
+    assert isinstance(events[-1], RunFinished), _cause(events)
+    assert events[-1].output == written
+    called = events[1]
+    assert isinstance(called, LlmCalled)
+    assert written in called.model_dump_json()
+
+
+async def test_도구_인자에_반쪽씩_온_그림글자도_합쳐_읽는다(
+    trace: FakeTrace, clock: FakeClock
+) -> None:
+    request = _raw_call("add", '{"text": "\ud83d\ude00"}')
+    model = FakeChatModel(messages=iter([request, _reply("끝")]))
+
+    events = await _run(OneShotAgent(), model, trace, clock, tools=FakeTools({"add": "4"}))
+
+    called = events[2]
+    assert isinstance(called, ToolCalled), _cause(events)
+    assert called.args == {"text": "😀"}
+    assert "😀" in called.model_dump_json()
