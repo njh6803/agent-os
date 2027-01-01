@@ -19,6 +19,7 @@ from tools.queue_open_rows import (
     HitState,
     Item,
     by_target,
+    file_problem,
     item_name,
     item_path,
     label_problem,
@@ -946,3 +947,185 @@ def test_이_저장소의_대기열에서_닫힌_항목까지_찾는다() -> Non
     닫았다. 항목은 지우지 않으니 늘 있다."""
     hits = search(read_folder(ROOT / QUEUE), [re.compile("Omitted long matching line")])
     assert [hit.state for hit in hits if hit.ident == "0425"] == [HitState.CLOSED]
+
+
+JOURNAL = "2026-10-18-0900-first"
+LATER_JOURNAL = "2026-10-19-1015-second"
+
+
+def rounds_file(ident: str, journal: str, *lines: str) -> tuple[str, str]:
+    """(파일 이름, 내용). 회차 파일은 한 회차를 `- ` 한 줄로 적는다."""
+    return f"{ident}.{journal}.md", "".join(f"- {line}\n" for line in lines or ("일",))
+
+
+def test_회차_파일의_줄을_승인_줄의_회차에_더한다() -> None:
+    items, broken = read_items(
+        folder(
+            item("0001", "일", "`a.md`", "자체 승인 2026-10-01, 3회차"),
+            rounds_file("0001", JOURNAL, "하나", "둘"),
+            rounds_file("0001", LATER_JOURNAL, "셋"),
+        )
+    )
+    assert broken == []
+    assert [(row.ident, row.rounds, row.round_cell) for row in items] == [
+        ("0001", 6, "승인+회차 파일 3")
+    ]
+
+
+def test_회차가_어디에도_없는_항목은_처음을_1회차로_보고_회차_파일을_더한다() -> None:
+    items, _ = read_items(
+        folder(item("new-item", "일", "`a.md`", "승인"), rounds_file("new-item", JOURNAL))
+    )
+    assert [(row.rounds, row.round_cell) for row in items] == [(2, "처음+회차 파일 1")]
+
+
+def test_회차_파일의_이름_날짜가_만료를_미룬다() -> None:
+    items, _ = read_items(
+        folder(
+            item("0001", "일", "`a.md`", "자체 승인 2026-09-01, 1회차"),
+            rounds_file("0001", JOURNAL),
+        )
+    )
+    assert [row.last for row in items] == [date(2026, 10, 18)]
+    shown = render(items, [], TODAY)
+    assert "만료할 항목(승인 줄의 가장 늦은 날짜가 2026-10-05 전): (없음)" in shown
+
+
+def test_들여쓴_이어_쓰기_줄과_빈_줄은_회차로_세지_않는다() -> None:
+    name, _ = rounds_file("0001", JOURNAL)
+    items, broken = read_items(
+        dict([item("0001", "일", "`a.md`", "1회차"), (name, "- 하나\n  이어 쓴 말\n\n- 둘\n")])
+    )
+    assert broken == []
+    assert [row.rounds for row in items] == [3]
+
+
+@pytest.mark.parametrize(
+    ("ident", "text", "reason"),
+    [
+        ("0001", "", "회차 줄"),
+        ("0001", "회차 하나\n", "회차 줄"),
+        ("0001", "- 하나\n덧붙인 말\n", "회차 줄"),
+        ("0002", "- 하나\n", "0002.md"),
+    ],
+)
+def test_읽지_못한_회차_파일은_세지_않고_알린다(ident: str, text: str, reason: str) -> None:
+    name = f"{ident}.{JOURNAL}.md"
+    files = dict([item("0001", "일", "`a.md`", "1회차"), (name, text)])
+    items, broken = read_items(files)
+    assert broken == [name]
+    assert [row.rounds for row in items] == [1]
+    assert reason in str(file_problem(name, files))
+
+
+def test_닫힌_항목의_회차_파일은_열린_항목에_들지_않고_알리지도_않는다() -> None:
+    items, broken = read_items(
+        folder(item("0001", "일", "`a.md`", "1회차", "닫힘 (x)"), rounds_file("0001", JOURNAL))
+    )
+    assert (items, broken) == ([], [])
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "0001.2026-10-18-first.md",
+        "0001.2026-10-18-0900-First.md",
+        "0001.memo.md",
+        "Foo.2026-10-18-0900-first.md",
+    ],
+)
+def test_이름_꼴이_어긋난_회차_파일은_항목으로_읽혀_알린다(name: str) -> None:
+    items, broken = read_items(dict([item("0001", "일", "`a.md`", "1회차"), (name, "- 하나\n")]))
+    assert broken == [name]
+    assert [row.rounds for row in items] == [1]
+
+
+def test_search는_회차_파일에만_맞아도_그_항목을_더한_회차와_함께_찾는다() -> None:
+    files = folder(
+        item("0001", "일", "`a.md`", "5회차", "만료 2026-10-01 (ADR 0036)"),
+        rounds_file("0001", JOURNAL, "바늘"),
+        item("0002", "일", "`a.md`", "1회차"),
+    )
+    hits = search(files, [re.compile("바늘")])
+    assert [(hit.ident, hit.state, hit.rounds) for hit in hits] == [("0001", HitState.CLOSED, 6)]
+
+
+def test_search는_읽지_못한_회차_파일이_맞으면_그_파일을_알린다() -> None:
+    name = f"0002.{JOURNAL}.md"
+    hits = search(dict([(name, "- 바늘\n")]), [re.compile("바늘")])
+    assert [(hit.ident, hit.state) for hit in hits] == [("0002", HitState.BROKEN_ROUNDS)]
+    assert hits[0].path.endswith(name)
+    assert "0002.md" in hits[0].problem
+    shown = render_hits(hits)
+    assert "읽지 못한 회차 파일 1개" in shown
+    assert "라벨 줄" not in shown
+
+
+def test_search는_맞은_항목의_읽지_못한_회차_파일은_낱말에_안_맞아도_알린다() -> None:
+    """알리지 않으면 덜 센 회차로 다섯 번째와 `<식별자>의 k회차`를 정한다."""
+    name = f"0001.{JOURNAL}.md"
+    files = dict([item("0001", "바늘", "`a.md`", "4회차"), (name, "- 하나\n덧붙인 말\n")])
+    hits = search(files, [re.compile("바늘")])
+    assert [(hit.state, hit.rounds) for hit in hits] == [
+        (HitState.OPEN, 4),
+        (HitState.BROKEN_ROUNDS, None),
+    ]
+    assert hits[1].path.endswith(name)
+
+
+def test_search는_읽지_못한_회차_파일에만_맞아도_그_항목을_함께_찍는다() -> None:
+    name = f"0001.{JOURNAL}.md"
+    files = dict([item("0001", "일", "`a.md`", "4회차"), (name, "- 바늘\n덧붙인 말\n")])
+    hits = search(files, [re.compile("바늘")])
+    assert [(hit.ident, hit.state, hit.rounds) for hit in hits] == [
+        ("0001", HitState.OPEN, 4),
+        ("0001", HitState.BROKEN_ROUNDS, None),
+    ]
+
+
+def test_회차_파일_이름의_슬러그에_든_날짜는_만료에_넣지_않는다() -> None:
+    journal = "2026-10-18-0900-rerun-2027-01-05"
+    items, _ = read_items(
+        folder(
+            item("0001", "일", "`a.md`", "자체 승인 2026-09-01, 1회차"),
+            rounds_file("0001", journal),
+        )
+    )
+    assert [row.last for row in items] == [date(2026, 10, 18)]
+
+
+def test_닫힌_항목의_읽지_못한_회차_파일은_알린다() -> None:
+    name = f"0001.{JOURNAL}.md"
+    files = dict([item("0001", "일", "`a.md`", "1회차", "닫힘 (x)"), (name, "회차 하나\n")])
+    assert read_items(files) == ([], [name])
+
+
+def test_못_보는_것_더한_수를_승인_줄에_적으면_회차_파일을_두_번_센다() -> None:
+    """회차 파일을 모르는 옛 `retro` 사본이 이 도구의 더한 수(4+1)를 보고 승인 줄에 하나를 더해
+    6회차라 적은 꼴이다. 실제 회차는 6인데 7로 센다."""
+    items, _ = read_items(
+        folder(item("0001", "일", "`a.md`", "4회차, 6회차"), rounds_file("0001", JOURNAL))
+    )
+    assert [row.rounds for row in items] == [7]
+
+
+@pytest.mark.parametrize("source", ["--queue", "--ref"])
+def test_main은_폴더와_ref_모두_회차_파일을_세고_읽지_못한_것을_알린다(
+    tmp_path: Path, source: str
+) -> None:
+    repo = _repo(
+        tmp_path,
+        folder(
+            item("0001", "일", "`a.md`", "4회차"),
+            rounds_file("0001", JOURNAL),
+            rounds_file("0009", JOURNAL),
+        ),
+    )
+    _commit(repo, "q")
+    value = "HEAD" if source == "--ref" else QUEUE.as_posix()
+    done = _run(source, value, cwd=repo)
+    assert done.returncode == 1, done.stderr
+    assert "회차 5 이상: 1(5회차)" in done.stdout
+    assert "읽지 못한 회차 파일:" in done.stdout
+    assert f"0009.{JOURNAL}.md" in done.stdout
+    assert "라벨 줄이 빠진 항목" not in done.stdout

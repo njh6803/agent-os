@@ -96,9 +96,9 @@ gh·git·tasklist는 `morning_sources`에 있고, 다른 도구를 불러 쓰는
   list`는 클라우드에서 본 기록이 없다. gh가 실패하면 그 표와 줄을 `(수집 안 됨)`으로 적고
   0으로 끝난다. 이 갈래는 코드를 읽은 것이고 클라우드에서 돌려 보지는 않았다.
 - `tasklist`가 없는 기계(윈도 밖)에서는 프로세스 수가 수집 안 됨이다.
-- 대기열 폴더에서 라벨 줄이 빠진 항목 파일은 세지 않고 알리지도 않는다(`queue_open_rows`는
-  1로 끝나며 알린다). 폴더가 없는 통합 브랜치(이행 전)이나 git 실패는 대기열 절이
-  `(수집 안 됨)` 한 줄이다.
+- 대기열 폴더에서 라벨 줄이 빠진 항목 파일과 읽지 못한 회차 파일은 세지 않고 알리지도
+  않는다(`queue_open_rows`는 1로 끝나며 알린다). 폴더가 없는 통합 브랜치(이행 전)이나 git 실패는
+  대기열 절이 `(수집 안 됨)` 한 줄이다.
 
 쓰임: `uv run python -m tools.morning_collect --reports <폴더> [--day YYYY-MM-DD]`(다른 도구를
 불러 써서 모듈로 띄운다, 선례 `tools/check_constitution_version.py`). 종료 0은 수집 JSON을
@@ -1739,8 +1739,8 @@ def _works_piece(
 def queue_section(
     day: date, files: Mapping[str, str] | None, snapshot: str, trunk: str = "origin/main"
 ) -> Part:
-    """`files`는 통합 브랜치(`trunk`)의 대기열 폴더에 든 항목 파일의 이름→내용(`main_queue`)이고,
-    읽지 못했으면 None이다. `snapshot`은 모은 시각의 기간 글이다."""
+    """`files`는 통합 브랜치(`trunk`)의 대기열 폴더에 든 항목 파일과 회차 파일의 이름→내용
+    (`main_queue`)이고, 읽지 못했으면 None이다. `snapshot`은 모은 시각의 기간 글이다."""
     source = f"`{trunk}:{QUEUE_PATH}/`(`tools/queue_open_rows.py --ref {trunk}`와 같은 읽기)"
     if files is None:
         lines = (f"- 대기열 {UNCOLLECTED}(git 실패)",)
@@ -1782,7 +1782,7 @@ def shared_files(items: Sequence[queue_open_rows.Item]) -> tuple[tuple[str, ...]
 def queue_part(day: date, files: Mapping[str, str], source: str, snapshot: str) -> Part:
     """대기열 폴더의 항목 파일(`files`, 이름→내용)로 지은 대기열 절. 5회차 이상 항목과, 열린
     항목이 대상과 인용으로 `MIN_ROWS`개 이상 든 파일(`shared_files`)을 표로 적어, 항목이 늘어도
-    목록은 한 줄이다. 라벨 줄이 빠진 파일은 세지 않는다(독스트링의 못 보는 것). 이름을 지을 때
+    목록은 한 줄이다. 읽지 못한 파일은 세지 않는다(독스트링의 못 보는 것). 이름을 지을 때
     메모가 읽는 글은 항목의 머리 줄(`queue_whats`)이다."""
     got = Collected()
     items, _ = queue_open_rows.read_items(dict(files))
