@@ -20,6 +20,7 @@
 | `link_search_mutations.toml` | 검색 토큰의 시험이 안전장치(오류 글 버리기 둘, 프록시 판정, 프록시로 갈 요청을 보내지 않기, 토큰 꼴, 판정 먼저, `serve`와 `worker`를 함께 만들기)를 뺀 코드를 잡는지 | 티켓 08 | `uv`, `tools/mutate.py`(표 머리의 "사용") | 2026-12-31, 변이 7 모두 기대대로 |
 | `joint_runner/`(`probe.py`) | 두 묶음이 GitHub의 검사 기계 한 대에 함께 오르는지. Agent OS의 이미지 여섯 짓기, 브라우저 설치, 두 묶음 띄우기(문서 검색 서버의 `proxy`만 빼고), 문서 하나 넣기, 검색 한 번, 큰 문서 넣기를 하며 컨테이너마다의 메모리, 단계마다의 남은 디스크와 시간을 잰다 | 티켓 01, 명세 "통합 배포 시험" | 리눅스, Docker, Node 24, pnpm, openssl, python 3.12 이상, `sudo`(root가 아니면), 비어 있는 80·443·3000·8443·8444 포트, 인터넷(GitHub Release, Docker Hub, ghcr.io, huggingface.co). 문서 검색 서버 묶음 `v0.1.0-rc.6`(sha256은 아래 "손으로 본 것"의 값) | 2026-12-28, GitHub `ubuntu-latest`(CPU 4, 15.61GiB). 올랐다 |
 | `reference_bundle_mutations.toml` | 통합 배포의 묶음을 짓는 시험(`tests/tools/test_release_reference.py`)이 안전장치(해시, 링크, 폴더 밖 이름, 빠진 파일, 자리 표지, 겹치는 이름, https)를 뺀 코드를 잡는지 | 티켓 11 | `uv`, `tools/mutate.py`(표 머리의 "도는 법") | 2026-12-31, 변이 10 모두 기대대로 |
+| `guide_real/`(`probe.py`, `browser.mjs`) | 통합 배포 안내의 셸 블록을 글자 그대로 쳐 깨끗한 리눅스에서 "1시간의 길"이 끝까지 가는지(새 볼륨의 켜짐, 검색 결과가 답에 닿는지 포함)와, 상태·진단·백업·반입·판 올리기·끄기와 바깥 길이 없는 데몬에서의 올리기를 | 티켓 12의 "안내대로 쳐 보기" | 리눅스, root, Docker, web 작업공간의 브라우저, 인터넷 | 2027-01-01, Engine 29.10.2, Compose 5.8.1, `93b36669` 위의 티켓 12 작업 트리, 문서 검색 서버 `0.1.0-rc.7` |
 
 ## 손으로 본 것
 
