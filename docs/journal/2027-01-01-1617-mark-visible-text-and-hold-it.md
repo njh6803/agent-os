@@ -189,7 +189,9 @@ open-session을 부른다 2027-01-01T09:17Z
 
 ## 회고
 
-후보 5개 가운데 승인(회차) 3, 기각 2, 넘김 0. 이 세션에서 반영한 것은 없다. `uv run python tools/queue_open_rows.py`의 만료할 항목은 없었다.
+후보 6개 가운데 승인(회차) 4, 기각 2, 넘김 0. 이 세션에서 반영한 것은 없다. `uv run python tools/queue_open_rows.py`의 만료할 항목은 없었다.
+
+마지막 행의 항목이 다섯째가 돼 `uv run python tools/hook_report.py`를 돌렸다. "뺄 후보"가 여럿 나왔지만 빼자고 넘기지 않았다. 그 출력이 "어느 훅인지 가르지 못한 알림"을 310건 적었고, 도구가 앱 세션의 훅을 가르지 못하는 열린 항목 `hook-report-misses-numbered-command`가 있어 그 목록을 근거로 쓰지 않았다(2026-12-23·12-29 일지의 판단과 같다).
 
 | 후보 | 판정 | 조건 | 간 자리 |
 |---|---|---|---|
@@ -198,6 +200,12 @@ open-session을 부른다 2027-01-01T09:17Z
 | `core/` 시험 대부분을 구현 뒤에 씀 | 회차 | 지침(원칙 II)을 어겨 리뷰가 잡은 사건 | `web-test-red-not-seen-before-impl` 7회차 |
 | 결말 뒤에도 남은 호출의 조각이 나감(명세 축 Major) | 기각 | 리뷰가 제 몫으로 잡은 버그다. 검사로 옮길 고정된 꼴이 없다 | 일지에만 |
 | 사진이 바뀔 것이라는 어림이 틀림 | 기각 | 비용이 없었다 | 일지에만 |
+| `python -c`의 큰따옴표 코드에 든 백틱이 명령으로 실행돼 `pnpm -C web verify`가 차례 없이 돎 | 회차 | 열린 항목이 처방한 사건. 다섯째라 훅을 더하는 조건이 찼고 하네스 chore가 반영한다 | `backtick-inside-double-quoted-code-runs-as-command` 5회차 |
+
+## 푸시 전의 일
+
+- `git push`를 `hook_push_behind_main`이 막았다(`origin/dev`보다 커밋 1개 뒤). `git merge origin/dev`로 합쳤고 충돌이 없었다(들어온 것은 #909의 통합 배포 운영 안내). `uv run python tools/sibling_overlap.py`는 겹침 없음을 찍었다.
+- 위 표의 마지막 행의 실수로 멈춘 실행은 출력에 web 린트·포맷·타입 검사까지만 보였다. 전체 pytest는 시작하지 않았고 작업 트리는 그대로였다(`git status --short` 빈 출력). 남은 프로세스는 `Get-CimInstance Win32_Process`의 이름·명령 줄 거르기에서 없었다.
 
 ## 다음
 
