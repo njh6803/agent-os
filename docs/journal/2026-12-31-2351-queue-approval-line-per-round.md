@@ -155,8 +155,8 @@ open-session을 부른다 2026-12-31T21:42:15Z
 후보 9개: 승인 4, 기각 5, 넘김 0. 이 세션에서 반영한 후보는 없다. 만료할 항목은 없었다.
 
 - 승인(회차): `gh api`로 PR 코멘트를 통째로 읽어 약 14K자가 실렸다. 열린 `coderabbit-summary-read-whole`의 처방 대상과 같은 사건이라 회차 파일을 더해 12회차다(4단계 "회차로 세는 것").
-- 승인(회차): dev를 합친 뒤의 `web-verify`가 의존성을 다시 최적화해 47개 파일을 못 불러왔다("Vite unexpectedly reloaded a test" 줄이 있다). `storybook-module-fetch-fails-precommit` 본문대로 `vite-reoptimizes-new-dependency-after-merge`에 이어 8회차다.
-- 승인(회차): 인계 열기가 새 세션 화면에서 폴더 경로를 찾지 못해 멈췄다. `open-session-env-button-not-found` 14회차다. 나란히 도는 티켓 `open-session-env-menu-and-button`이 같은 도구를 고친다.
+- 승인(회차): dev를 합친 뒤의 `web-verify`가 의존성을 다시 최적화해 47개 파일을 못 불러왔다("Vite unexpectedly reloaded a test" 줄이 있다). `storybook-module-fetch-fails-precommit` 본문대로 `vite-reoptimizes-new-dependency-after-merge`에 이어 센다. 병합 전에 dev를 합치니 그 항목에 다른 세션의 8회차가 먼저 있어, 도구가 센 이 건은 9회차다.
+- 승인(회차): 인계 열기가 새 세션 화면에서 폴더 경로를 찾지 못해 멈췄다. `open-session-env-button-not-found`의 회차다. 병합 전에 합친 dev의 [njh6803/agent-os#904](https://github.com/njh6803/agent-os/pull/904)가 그 항목을 닫았고 15회차까지 적었다. 내 회차 파일은 닫는 동안 나란히 도는 브랜치가 더한 것이라 남긴다(폴더 README의 그 경우다. 도구가 센 이 건은 16회차다). 사건은 고침이 병합되기 전의 것이라 다시 난 일이 아니다.
 - 승인(고침, 지금 반영하지 않음): CodeRabbit의 첫 한도 코멘트에 커밋 범위가 없어 `wait_ci`가 종료 4로 끝났다. 닫힌 `wait-ci-rate-limit-only-in-summary-comment`의 22회차라 새 항목 `wait-ci-limit-block-without-commit-range`에 적었다. 이 PR의 범위 밖 도구이고, 시험과 변이가 함께 바뀐다.
 - 기각: 첫 커밋의 `check-mutations`가 호출 한 토막 표지를 막았다. 있는 검사가 제 몫을 했고, 같은 시도에서 `pytest`도 빨개 다시 커밋하는 비용이 따로 들지 않았다.
 - 기각: 셀프 리뷰 반영이 정렬 자리를 옮겨 변이 하나가 초록이 됐다. 커밋 뒤에 돌리기로 한 변이 표 전체 실행이 PR 전에 잡았다.
@@ -172,5 +172,5 @@ open-session을 부른다 2026-12-31T21:42:15Z
 
 - 이 PR이 남긴 일은 없다. claude-review의 Minor·Nit 둘은 고치지 않기로 했고 뒤의 작업으로 넘기지 않는다.
 - 새 대기열 항목 `wait-ci-limit-block-without-commit-range`는 이어 센 회차가 22라 다음 하네스 chore 배치의 조건을 채운다.
-- 같은 묶음의 `precommit-mutation-check-first`와 `open-session-env-menu-and-button`은 각자의 세션이 맡는다.
+- 같은 묶음의 `open-session-env-menu-and-button`은 dev에 병합됐고(njh6803/agent-os#904), `precommit-mutation-check-first`는 그 세션이 맡는다.
 - 주 체크아웃은 당기지 않았다(루트는 `feature/02-receive-model-answer-in-pieces`).
