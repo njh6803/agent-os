@@ -1,7 +1,7 @@
 # 진단·회귀 확인 전용(harness 티켓 open-session-folder-read, 대기열 open-session-folder-path-not-read). 보내지 않는다.
 # 표지 글이 든 새 세션 화면을 딥링크로 열고, tools/open_session.ps1 의 실제 함수가 그 화면에서 폴더를 읽는지 시간 순으로 찍는다.
 #   -Reader text: 입력창 묶음의 Text 만 읽는 옛 길(Read-ShownFolderTexts). 앱 7.37095.0 에서 이 오류를 낸 길이다.
-#   -Reader full: 고친 길(Read-ShownFolders). 묶음의 Text 가 비면 환경 메뉴의 폴더 하위 메뉴에서 읽는다.
+#   -Reader full: 고친 길(Read-ShownFolders). 묶음의 Text 가 비면 폴더 버튼 메뉴의 폴더 하위 메뉴에서 읽는다.
 # 끝에 창 전체에서 드라이브 경로(`X:\`)나 폴더 이름이 이름·도움말·값에 든 요소를 찾아(메뉴가 닫힌 상태) 경로가 접근성 트리의
 # 어디에 있는지 찍고, 환경 버튼의 속성을 찍는다. -OpenEnvMenu 면 메뉴를 펼쳐 항목의 이름을 찍는다(고르지 않고 접는다).
 # 읽은 뒤 메뉴가 닫혔는지(`menu-closed=`), 입력창의 표지가 그대로인지(`box-intact=`)도 찍는다. 끝에 표지를 값으로 지운다.
@@ -33,6 +33,7 @@ $Auto = [System.Windows.Automation.AutomationElement]
 $Scope = [System.Windows.Automation.TreeScope]
 $Types = [System.Windows.Automation.ControlType]
 $True_ = [System.Windows.Automation.Condition]::TrueCondition
+$Walker = [System.Windows.Automation.TreeWalker]::ControlViewWalker
 $TimeoutSec = 30
 $script:HungCalls = 0
 
@@ -40,17 +41,17 @@ $script:HungCalls = 0
 $repoScript = Join-Path (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $PSScriptRoot))) 'tools\open_session.ps1'
 $ast = [System.Management.Automation.Language.Parser]::ParseFile($repoScript, [ref]$null, [ref]$null)
 $names = 'Normalize-Slash', 'Test-Needle', 'Get-EditValue', 'Find-PromptBox', 'Find-ComposerButton', 'Select-ShownFolders', 'Read-ShownFolderTexts', 'Get-FolderMismatch', 'Wait-For', 'Invoke-PatternTimed', 'Get-ExpandState', 'Test-Expanded'
-if ($Reader -eq 'full') { $names += 'Select-CheckedFolderPaths', 'Find-FolderByName', 'New-FolderMenuItem', 'Read-FolderMenuItems', 'Close-ButtonMenu', 'Close-FolderMenu', 'Read-ShownFoldersFromMenu', 'Read-ShownFolders' }
+if ($Reader -eq 'full') { $names += 'Select-CheckedFolderPaths', 'Find-FolderByName', 'New-FolderMenuItem', 'Read-FolderMenuItems', 'Close-ButtonMenu', 'Use-FolderMenu', 'Read-ShownFoldersFromMenu', 'Read-ShownFolders' }
+# 폴더 버튼의 이름이 `환경:` 이나 `폴더:` 라서 찾는 함수가 바뀌었다(harness 티켓 open-session-env-menu-and-button).
+$names += 'Test-FolderButtonName', 'Find-ComposerFolderButton', 'Test-ClaudeWindow', 'Get-ClaudeWindow'
 foreach ($name in $names) {
     $fn = $ast.Find({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq $name }, $true)
     if (-not $fn) { throw "$name 가 $repoScript 에 없다" }
     Invoke-Expression $fn.Extent.Text
 }
 
-$wins = @($Auto::RootElement.FindAll($Scope::Children, $True_) | Where-Object { $_.Current.Name -eq 'Claude' })
-if ($wins.Count -ne 1) { throw "Claude 창이 $($wins.Count)개다." }
-$win = $wins[0]
-$app = Get-Process claude -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowTitle -eq 'Claude' } | Select-Object -First 1
+$win = Get-ClaudeWindow
+$app = Get-Process -Id $win.Current.ProcessId
 "app=$($app.Path) file=$($app.MainModule.FileVersionInfo.FileVersion) reader=$Reader"
 "wake=$([FolderSourceWake]::SetThreadExecutionState(0x3))"
 Start-Sleep -Seconds 2
@@ -101,7 +102,7 @@ for ($i = 0; $i -lt $attempts; $i++) {
 if ($errors -gt 0) { "측정 아님: 읽는 도중 예외가 난 회차가 $errors 번이다. 예외로 끝난 회차의 unread 는 이 오류의 재현이 아니다" }
 
 # 읽은 뒤 메뉴가 닫혔는지와 입력창의 표지가 그대로인지
-$button = Find-ComposerButton $box '환경:'
+$button = Find-ComposerFolderButton $box
 $tMenu = Get-Date
 do {
     $folderMenus = @($win.FindAll($Scope::Descendants, (New-Object System.Windows.Automation.AndCondition(
