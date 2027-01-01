@@ -270,7 +270,7 @@ async function collectEndUser(stream: ReadableStream<Uint8Array>): Promise<EndUs
 }
 
 const ITEM_STARTED = { type: "started", run_id: "r1" };
-const ITEM_CALLING = { type: "calling", tools: ["orders.lookup", "add"] };
+const ITEM_CALLING = { type: "calling", tools: ["orders.lookup", "add"], interim_text: null };
 
 describe("최종 사용자 스트림 읽기", () => {
   test("프레임마다 id 를 십진 정수로 읽어 항목과 함께 낸다", async () => {
@@ -308,6 +308,32 @@ describe("최종 사용자 스트림 읽기", () => {
       { kind: "raw", id: null, raw: started },
       { kind: "raw", id: null, raw: started },
       { kind: "raw", id: null, raw: started },
+    ]);
+  });
+
+  test("id 없는 writing 프레임은 조각으로 내고 항목의 id 는 건드리지 않는다", async () => {
+    const piece = { type: "writing", part: "start", text: "규정에 " };
+    const text = `data: ${JSON.stringify(piece)}\n\ndata: ${JSON.stringify(ITEM_STARTED)}\nid: 0\n\n`;
+
+    expect(await collectEndUser(streamOf(text.slice(0, 20), text.slice(20)))).toEqual([
+      { kind: "writing", writing: piece },
+      { kind: "item", id: 0, item: ITEM_STARTED },
+    ]);
+  });
+
+  test("id 를 단 writing 은 서버가 보내지 않는 모양이라 원문으로 낸다", async () => {
+    const piece = JSON.stringify({ type: "writing", part: "more", text: "따르면" });
+
+    expect(await collectEndUser(streamOf(`data: ${piece}\nid: 3\n\n`))).toEqual([
+      { kind: "raw", id: 3, raw: piece },
+    ]);
+  });
+
+  test("빈 줄로 닫히지 않은 writing 은 글이 잘렸을 수 있어 원문으로 낸다", async () => {
+    const piece = JSON.stringify({ type: "writing", part: "more", text: "따르면" });
+
+    expect(await collectEndUser(streamOf(`data: ${piece}`))).toEqual([
+      { kind: "raw", id: null, raw: piece },
     ]);
   });
 

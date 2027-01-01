@@ -16,6 +16,7 @@
 """
 
 import asyncio
+import contextlib
 import io
 import json
 from collections.abc import AsyncGenerator, AsyncIterator, Callable, Iterator, Mapping, Sequence
@@ -32,7 +33,7 @@ from langchain_core.messages.tool import ToolCall as LangchainToolCall
 from starlette.types import Message, Scope
 from tests.fake_accounts import UnusedAccounts, operator_cookie
 from tests.fake_backups import BACKUP_INPUTS, UnusedBackups
-from tests.fake_chat_model import FakeChatModel, GatedModel
+from tests.fake_chat_model import Failure, FakeChatModel, Gate, GatedModel, Reply
 from tests.fake_checks import UnusedToolChecks
 from tests.fake_database import FakeDatabase
 from tests.fake_evaluations import UnusedEvaluations, UnusedEvaluationTraces, UnusedWorkerLock
@@ -48,7 +49,8 @@ from agent_os.channel.http.limits import (
     DEFAULT_REQUEST_CHARS,
     DEFAULT_SUBSCRIPTIONS_PER_PRINCIPAL,
 )
-from agent_os.channel.http.runs import BACKLOG_FRAMES
+from agent_os.channel.http.runs import BACKLOG_FRAMES, Backlog, Indexed
+from agent_os.core.handle import Writing
 from agent_os.core.ports import (
     ChatModel,
     Clock,
@@ -145,6 +147,14 @@ OPEN_AGENTS = frozenset(
         "skill-without-manifest",
         "skill-without-document",
         "remote-slow",
+        "speaking",
+        "speaking-tools",
+        "twice",
+        "announcing",
+        "confirming",
+        "recovering",
+        "retrying",
+        "narrating",
     )
 )
 
@@ -293,6 +303,75 @@ class ChattyAgent:
         yield RunFinished(run_id=ctx.run_id, ts=ctx.now(), output=answer)
 
 
+class SpeakingAgent:
+    """사람에게 보여 줄 답을 표시해 받고 그 답으로 끝낸다."""
+
+    async def run(self, request: str, ctx: AgentContext) -> AsyncIterator[Event]:
+        answer = await ctx.llm(PROMPT, audience="user")
+        yield RunFinished(run_id=ctx.run_id, ts=ctx.now(), output=answer)
+
+
+class TwiceSpeakingAgent:
+    """표시한 모델 호출을 두 번 한다. 둘째 것의 답으로 끝낸다."""
+
+    async def run(self, request: str, ctx: AgentContext) -> AsyncIterator[Event]:
+        await ctx.llm(PROMPT, audience="user")
+        answer = await ctx.llm(PROMPT, audience="user")
+        yield RunFinished(run_id=ctx.run_id, ts=ctx.now(), output=answer)
+
+
+class AnnouncingAgent:
+    """글을 써 보인 뒤 add 를 직접 부르고 끝낸다. 매니페스트가 add 를 승인 대상으로 두면 멈춘다."""
+
+    async def run(self, request: str, ctx: AgentContext) -> AsyncIterator[Event]:
+        await ctx.llm(PROMPT, audience="user")
+        await ctx.tool("add", a=2, b=3)
+        yield RunFinished(run_id=ctx.run_id, ts=ctx.now(), output="다 했다")
+
+
+class ConfirmingAgent:
+    """add 를 직접 부른 뒤 글을 써 보이고 끝낸다. 매니페스트가 add 를 승인 대상으로 두면 결정 뒤에
+    글을 쓴다."""
+
+    async def run(self, request: str, ctx: AgentContext) -> AsyncIterator[Event]:
+        await ctx.tool("add", a=2, b=3)
+        answer = await ctx.llm(PROMPT, audience="user")
+        yield RunFinished(run_id=ctx.run_id, ts=ctx.now(), output=answer)
+
+
+class RecoveringAgent:
+    """표시한 모델 호출의 실패를 받고 add 를 부른 뒤 끝낸다. 쓰다 만 글이 버려진다."""
+
+    async def run(self, request: str, ctx: AgentContext) -> AsyncIterator[Event]:
+        with contextlib.suppress(Exception):
+            await ctx.llm(PROMPT, audience="user")
+        await ctx.tool("add", a=2, b=3)
+        yield RunFinished(run_id=ctx.run_id, ts=ctx.now(), output="이어 갔다")
+
+
+class RetryingAgent:
+    """표시한 모델 호출이 실패하면 한 번 더 묻고 그 답으로 끝낸다."""
+
+    async def run(self, request: str, ctx: AgentContext) -> AsyncIterator[Event]:
+        with contextlib.suppress(Exception):
+            await ctx.llm(PROMPT, audience="user")
+        answer = await ctx.llm(PROMPT, audience="user")
+        yield RunFinished(run_id=ctx.run_id, ts=ctx.now(), output=answer)
+
+
+# 줄에 조각과 이벤트가 번갈아 서서 항목은 1,000 을 넘고 이벤트는 넘지 않는 수.
+NARRATIONS = 600
+
+
+class NarratingAgent:
+    """표시한 모델 호출을 여러 번 하고 끝낸다."""
+
+    async def run(self, request: str, ctx: AgentContext) -> AsyncIterator[Event]:
+        for _ in range(NARRATIONS):
+            await ctx.llm(PROMPT, audience="user")
+        yield RunFinished(run_id=ctx.run_id, ts=ctx.now(), output="다 말했다")
+
+
 class ForgingAgent:
     """런타임만 내는 실패 이벤트를 원인까지 지어낸 뒤 결말 없이 돌아온다. 신뢰 경계 밖이다."""
 
@@ -316,6 +395,14 @@ AGENTS: Mapping[str, BaseAgent] = {
     "skill-without-manifest": SkilledAgent(),
     "skill-without-document": SkilledAgent(),
     "remote-slow": RemoteSlowAgent(),
+    "speaking": SpeakingAgent(),
+    "speaking-tools": SpeakingAgent(),
+    "twice": TwiceSpeakingAgent(),
+    "announcing": AnnouncingAgent(),
+    "confirming": ConfirmingAgent(),
+    "recovering": RecoveringAgent(),
+    "retrying": RetryingAgent(),
+    "narrating": NarratingAgent(),
 }
 MANIFESTS = {
     "echo": _manifest("echo"),
@@ -333,6 +420,14 @@ MANIFESTS = {
     "skill-without-manifest": _manifest("skill-without-manifest", skills=["ghost-skill"]),
     "skill-without-document": _manifest("skill-without-document", skills=["hollow-skill"]),
     "remote-slow": _manifest("remote-slow", mcp=[REMOTE_SERVER]),
+    "speaking": _manifest("speaking"),
+    "speaking-tools": _manifest("speaking-tools", mcp=["calc-server"]),
+    "twice": _manifest("twice", mcp=["calc-server"]),
+    "announcing": _manifest("announcing", mcp=["calc-server"], approval=["add"]),
+    "confirming": _manifest("confirming", mcp=["calc-server"], approval=["add"]),
+    "recovering": _manifest("recovering", mcp=["calc-server"]),
+    "retrying": _manifest("retrying"),
+    "narrating": _manifest("narrating"),
 }
 UNLOADABLE_REASON = "진입점을 불러올 수 없다: plugins/agents/unloadable/agent.py"
 UNWIRED_REASON = "지정한 mcp 플러그인이 없다: no-such-server"
@@ -617,26 +712,61 @@ def _as(subject: str = "alice") -> dict[str, str]:
     return bearer(_token(subject))
 
 
-def _frames(text: str) -> list[tuple[int, dict[str, object]]]:
-    """프레임마다 `id` 와 `data`. 프레임은 `data:` 한 줄과 `id:` 한 줄뿐이다 — 다른 줄이 끼면
-    실패한다.
+def _frames(text: str) -> list[tuple[int | None, dict[str, object]]]:
+    """프레임마다 `id` 와 `data`. 항목의 프레임은 `data:` 한 줄과 `id:` 한 줄뿐이고, 조각
+    메시지(`writing`)의 프레임은 `data:` 한 줄뿐이라 `id` 가 없음(`None`)이다 — 다른 줄이 끼거나
+    둘이 뒤바뀌면 실패한다.
 
     keepalive 주석은 프레임이 아니라 건너뛴다. `id` 와 `data` 의 순서는 FastAPI 가 정한다.
     """
-    frames: list[tuple[int, dict[str, object]]] = []
+    frames: list[tuple[int | None, dict[str, object]]] = []
     for block in text.split("\n\n"):
         if not block or block.startswith(":"):
             continue
         fields = dict(line.split(": ", 1) for line in block.split("\n"))
-        assert set(fields) == {"data", "id"}, block
         payload: Json = json.loads(fields["data"])
         assert isinstance(payload, dict)
-        frames.append((int(fields["id"]), dict(payload)))
+        writing = payload["type"] == "writing"
+        assert set(fields) == ({"data"} if writing else {"data", "id"}), block
+        frames.append((None if writing else int(fields["id"]), dict(payload)))
     return frames
 
 
-def _types(frames: Sequence[tuple[int, Mapping[str, object]]]) -> list[tuple[int, object]]:
+def _types(
+    frames: Sequence[tuple[int | None, Mapping[str, object]]],
+) -> list[tuple[object, object]]:
     return [(index, item["type"]) for index, item in frames]
+
+
+def _only_items(
+    frames: Sequence[tuple[int | None, dict[str, object]]],
+) -> list[tuple[int | None, dict[str, object]]]:
+    """조각을 뺀 항목의 프레임들."""
+    return [frame for frame in frames if frame[1]["type"] != "writing"]
+
+
+def _items(
+    frames: Sequence[tuple[int | None, dict[str, object]]],
+) -> list[tuple[object, object]]:
+    """조각을 뺀 항목들의 (`id`, 종류)."""
+    return _types(_only_items(frames))
+
+
+def _writings(
+    frames: Sequence[tuple[int | None, Mapping[str, object]]],
+) -> list[tuple[object, object]]:
+    """조각 메시지들의 (`part`, `text`)."""
+    return [(item["part"], item["text"]) for _, item in frames if item["type"] == "writing"]
+
+
+def _screen(frames: Sequence[tuple[int | None, Mapping[str, object]]]) -> str:
+    """받은 조각만으로 화면이 모은 글. `start` 는 새 글이고 `more` 는 이어 붙이고 `so_far` 는 서버가
+    든 글로 바꾼다."""
+    text = ""
+    for part, piece in _writings(frames):
+        assert isinstance(piece, str)
+        text = text + piece if part == "more" else piece
+    return text
 
 
 def _start(agent: str, request: str = "2+3?") -> dict[str, str]:
@@ -686,8 +816,8 @@ def _paused(run_id: str) -> RunPaused:
 
 async def test_시작은_서명한_주체로_실행을_일으키고_프레임마다_data_와_id_두_줄이다() -> None:
     """주체는 `발급자|sub` 이고 시작 이벤트에 그대로 남는다(ADR 0023). 본문에서 받지 않는다.
-    프레임의 `id` 는 그 항목의 근거인 트레이스 인덱스라 빈자리가 있다 — 도구를 요청하지 않은 모델
-    호출은 항목이 없다."""
+    프레임의 `id` 는 그 항목의 근거인 트레이스 인덱스라 빈자리가 있다 — 표시하지 않고 도구도
+    요청하지 않은 모델 호출은 항목이 없다."""
     trace = FakeTrace()
     app = _app(trace=trace)
 
@@ -1597,8 +1727,8 @@ async def test_요약_이벤트는_항목이_없고_인덱스만_지난다() -> 
 
 async def test_도구를_요청한_모델_호출은_그_도구_이름을_차례대로_든_calling_항목이다() -> None:
     """모델이 어느 도구를 요청했는지를 싣는 항목이다(ADR 0023 의 2026-10-23 이력). 모델이 요청한
-    도구의 이름만 요청한 차례대로 싣고, 인자와 도구 호출 식별자는 싣지 않는다. 도구를 요청하지 않은
-    모델 호출은 지금처럼 항목이 없다. 이벤트 하나가 항목 하나라 프레임의 `id` 는 그 이벤트의
+    도구의 이름만 요청한 차례대로 싣고, 인자와 도구 호출 식별자는 싣지 않는다. 표시하지 않은 도구
+    없는 모델 호출은 지금처럼 항목이 없다. 이벤트 하나가 항목 하나라 프레임의 `id` 는 그 이벤트의
     인덱스다. 모델 호출 이벤트는 손으로 쓴다."""
     trace = FakeTrace()
     asked = LlmCalled(
@@ -1629,7 +1759,7 @@ async def test_도구를_요청한_모델_호출은_그_도구_이름을_차례�
 
     assert _frames(response.text) == [
         (0, {"type": "started", "run_id": "calls"}),
-        (1, {"type": "calling", "tools": ["orders.lookup", "add"]}),
+        (1, {"type": "calling", "tools": ["orders.lookup", "add"], "interim_text": None}),
         (2, {"type": "progress", "tool": "orders.lookup", "ok": True}),
         (3, {"type": "progress", "tool": "add", "ok": False}),
         (5, {"type": "finished", "output": "끝"}),
@@ -1765,7 +1895,7 @@ class _Wire:
                 return status if isinstance(status, int) else None
         return None
 
-    def frames(self) -> list[tuple[int, dict[str, object]]]:
+    def frames(self) -> list[tuple[int | None, dict[str, object]]]:
         chunks = [
             bytes(message["body"])
             for message in self.sent
@@ -1829,7 +1959,7 @@ async def _held(
 async def test_도는_실행에_붙은_구독은_그_뒤_항목을_생기는_대로_받는다() -> None:
     """도는 실행이면 트레이스의 나머지를 보낸 뒤 실시간 전달에서 오는 것을 결말까지 보낸다(ADR
     0023). 모델이 문 앞에 선 동안 붙고, 문을 연 뒤 결말까지 받는다. `Last-Event-ID` 가 트레이스의
-    마지막이면 트레이스에서 보낼 것이 없어 실시간 전달만 온다."""
+    마지막이면 트레이스에서 보낼 것이 없어 `so_far` 뒤에 실시간 전달만 온다."""
     model = _gated_model()
     app = _app(model=model)
     token = _token()
@@ -1842,18 +1972,19 @@ async def test_도는_실행에_붙은_구독은_그_뒤_항목을_생기는_대
         await _until(lambda: starting.frames() != [])
         from_start = _call(app, _scope("GET", _subscribe_path("run-1"), token), whole)
         from_last = _call(app, _scope("GET", _subscribe_path("run-1"), token, "0"), tail)
-        await _until(lambda: whole.frames() != [] and tail.status() == 200)
-        assert _types(whole.frames()) == [(0, "started")]
-        assert tail.frames() == []
+        await _until(lambda: _writings(whole.frames()) != [] and tail.frames() != [])
+        assert _types(whole.frames()) == [(0, "started"), (None, "writing")]
+        assert _types(tail.frames()) == [(None, "writing")]
+        assert _writings(tail.frames()) == [("so_far", "")]
         model.gate.set()
         async with asyncio.timeout(5):
             await start
             await from_start
             await from_last
 
-    assert _types(whole.frames()) == [(0, "started"), (2, "finished")]
-    assert whole.frames() == starting.frames()
-    assert _types(tail.frames()) == [(2, "finished")]
+    assert _items(whole.frames()) == [(0, "started"), (2, "finished")]
+    assert _only_items(whole.frames()) == starting.frames()
+    assert _items(tail.frames()) == [(2, "finished")]
 
 
 async def test_모델이_요청한_도구가_끝나기_전에_부르기_시작함_항목이_도착한다() -> None:
@@ -1903,8 +2034,8 @@ async def test_구독이_트레이스를_읽는_바로_그때_실행이_움직�
             await start
             await subscribe
 
-    assert _types(subscribing.frames()) == [(0, "started"), (2, "finished")]
-    assert subscribing.frames() == starting.frames()
+    assert _items(subscribing.frames()) == [(0, "started"), (2, "finished")]
+    assert _only_items(subscribing.frames()) == starting.frames()
 
 
 async def test_구독이_떠나도_실행은_끝까지_가고_다른_받는_쪽은_결말까지_받는다() -> None:
@@ -1929,7 +2060,7 @@ async def test_구독이_떠나도_실행은_끝까지_가고_다른_받는_쪽�
         async with asyncio.timeout(5):
             await start
 
-    assert _types(leaving.frames()) == [(0, "started")]
+    assert _items(leaving.frames()) == [(0, "started")]
     assert _types(starting.frames()) == [(0, "started"), (2, "finished")]
     assert trace.events[-1].type == "run_finished"
 
@@ -2482,7 +2613,7 @@ async def test_앱이_멈추며_취소한_실행은_원격_서버에_세션_종�
 async def test_시작_응답의_연결이_끊겨도_칸은_실행이_끝날_때까지_차_있다() -> None:
     """끊김은 전송의 사건이지 사람의 결정이 아니다 — 실행은 계속 돌고 칸도 그대로다(ADR
     0014). 실행이 끝나면 돌아온다. 끝을 보는 것은 같은 실행에 붙은 구독이고, 그 구독이 닫힌 때는
-    칸이 이미 돌아온 뒤다 — 칸을 돌려주는 것과 흐름을 닫는 것 사이에 await 가 없다."""
+    칸이 이미 돌아온 뒤다 — 칸을 돌려주는 것과 줄을 끝내는 것 사이에 await 가 없다."""
     model = _gated_model()
     app = _app(model=model, sites=_site(limits=ONE_AT_A_TIME))
     token = _token()
@@ -2500,7 +2631,7 @@ async def test_시작_응답의_연결이_끊겨도_칸은_실행이_끝날_때�
         admitted = await client.post(START, json=_start("echo"), headers=_as())
 
     assert _types(starting.frames()) == [(0, "started")]
-    assert _types(watching.frames()) == [(0, "started"), (2, "finished")]
+    assert _items(watching.frames()) == [(0, "started"), (2, "finished")]
     assert _refusal(refused) == CONCURRENT
     assert admitted.status_code == 200
 
@@ -2509,10 +2640,10 @@ async def test_시작_응답의_연결이_끊겨도_칸은_실행이_끝날_때�
 
 
 async def test_뒤처진_연결은_백로그_상한에서_그_연결만_닫히고_실행과_구독은_끝까지_간다() -> None:
-    """연결마다 쌓이는 프레임은 1,000 까지이고 넘으면 그 연결의 흐름을 닫는다. 실행은 받는 쪽을
+    """연결마다 쌓이는 이벤트는 1,000 까지이고 넘으면 그 연결의 줄을 끝낸다. 실행은 받는 쪽을
     기다리지 않고 계속 간다(ADR 0014). 버려도 잃는 것이 없다 — 그 이벤트는 트레이스에 있고 최종
     사용자는 구독으로 다시 붙는다. 시작 응답을 막아 둔 채 실행이 넘치게 내고 모델 앞에 다시 서면,
-    풀어 준 시작 응답은 실행이 끝나기 전에 결말 없이 끝난다 — 넘친 이벤트만 버리고 흐름을 남기는
+    풀어 준 시작 응답은 실행이 끝나기 전에 결말 없이 끝난다 — 넘친 이벤트만 버리고 줄을 남기는
     구현이면 끝나지 않고 결말까지 받는다. 막히지 않은 구독은 결말까지 받는다. 막힌 응답이 받은 것은
     상한만큼과 응답의 태스크들이 이미 쥐고 있던 몇이다. 잘린 쪽은 마지막으로 받은 `id` 를
     `Last-Event-ID` 로 보내 다시 붙고, 둘을 이으면 빠짐도 중복도 없다."""
@@ -2543,11 +2674,12 @@ async def test_뒤처진_연결은_백로그_상한에서_그_연결만_닫히�
             await resume
 
     assert cut_while_running
-    assert starting.frames() + resumed.frames() == watching.frames()
+    seen = starting.frames() + _only_items(resumed.frames())
+    assert seen == _only_items(watching.frames())
     assert trace.events[-1].type == "run_finished"
     assert len(trace.events) == BURST + 4
-    assert len(watching.frames()) == BURST + 2
-    assert _types(watching.frames())[-1] == (BURST + 3, "finished")
+    assert len(_only_items(watching.frames())) == BURST + 2
+    assert _items(watching.frames())[-1] == (BURST + 3, "finished")
     cut = _types(starting.frames())
     assert all(kind != "finished" for _, kind in cut)
     assert BACKLOG_FRAMES < len(cut) <= BACKLOG_FRAMES + 10
@@ -2654,6 +2786,7 @@ END_USER_OPERATIONS = (
 ITEMS = {
     "StartedItem": "started",
     "CallingItem": "calling",
+    "WrittenItem": "written",
     "ProgressItem": "progress",
     "PausedItem": "paused",
     "DecidedItem": "decided",
@@ -2663,7 +2796,7 @@ ITEMS = {
 }
 
 
-def test_경로_넷이_지은_operation_id_와_봉투_에러_문서와_항목_유니온을_든다() -> None:
+def test_경로_넷이_지은_operation_id_와_봉투_에러_문서와_메시지_유니온을_든다() -> None:
     """에러는 스트림이 시작되기 전의 JSON 봉투다. 429 는 상한의 종류를 더 든 봉투이고
     `Retry-After` 를 문서에 든다(ADR 0023 과 그 2026-10-23 이력)."""
     paths = _app().openapi()["paths"]
@@ -2682,8 +2815,26 @@ def test_경로_넷이_지은_operation_id_와_봉투_에러_문서와_항목_�
         assert set(operation["responses"]["429"]["headers"]) == {"Retry-After"}, path
         item = operation["responses"]["200"]["content"]["text/event-stream"]["itemSchema"]
         assert item["properties"]["data"]["contentSchema"] == {
-            "$ref": "#/components/schemas/EndUserItem"
+            "$ref": "#/components/schemas/EndUserMessage"
         }, path
+
+
+def test_메시지_유니온은_항목_유니온과_조각_writing_이고_part_의_값은_셋이다() -> None:
+    """항목에는 `id` 가 있고 조각에는 없다. 합에 이름을 붙여 생성 클라이언트가 익명 합을 받지 않고,
+    항목 유니온 `EndUserItem` 은 따로 남는다(answer-streaming 명세 "조각 메시지")."""
+    schemas = _app().openapi()["components"]["schemas"]
+
+    assert {member["$ref"] for member in schemas["EndUserMessage"]["anyOf"]} == {
+        "#/components/schemas/EndUserItem",
+        "#/components/schemas/Writing",
+    }
+    writing = schemas["Writing"]
+    assert set(writing["required"]) == set(writing["properties"]) == {"type", "part", "text"}
+    assert writing["properties"]["type"]["const"] == "writing"
+    assert writing["properties"]["part"] == {"$ref": "#/components/schemas/WritingPart"}
+    assert schemas["WritingPart"]["enum"] == ["start", "more", "so_far"]
+    assert writing["additionalProperties"] is False
+    assert "\n" not in writing["description"]
 
 
 def test_429_봉투는_ErrorEnvelope_의_네_필드에_상한의_종류_limit_을_더한다() -> None:
@@ -2768,16 +2919,18 @@ def test_실패_원인과_바로가기는_required_이고_null_을_허락하며_
     ]
 
 
-def test_항목_유니온은_판별자_type_의_이름_있는_컴포넌트이고_멤버가_여덟이다() -> None:
+def test_항목_유니온은_판별자_type_의_이름_있는_컴포넌트이고_멤버가_아홉이다() -> None:
     """생성 타입에서 판별자 술어를 만든다(스토리 28). 멤버 이름은 기존 컴포넌트와 겹치지 않는다.
-    여덟째인 `calling` 의 도구 목록은 늘 하나 이상이고 계약이 그것을 말한다 — 도구를 요청하지 않은
-    모델 호출은 항목이 없다(web-widget 명세 "계약")."""
+    `calling` 의 도구 목록은 늘 하나 이상이고 계약이 그것을 말한다 — 도구를 요청하지 않은 모델
+    호출은 `calling` 이 아니다(web-widget 명세 "계약"). `calling` 의 중간 글은 늘 실리되 `null` 이
+    될 수 있다(ADR 0075)."""
     schemas = _app().openapi()["components"]["schemas"]
     union = schemas["EndUserItem"]
     tools = schemas["CallingItem"]["properties"]["tools"]
 
-    assert len(ITEMS) == 8
+    assert len(ITEMS) == 9
     assert (tools["type"], tools["items"], tools["minItems"]) == ("array", {"type": "string"}, 1)
+    assert _nullable(schemas["CallingItem"], "interim_text") == [{"type": "string"}]
 
     assert union["discriminator"] == {
         "propertyName": "type",
@@ -2894,7 +3047,7 @@ async def test_결정_경로는_결정을_보낸_토큰의_로그인_확인_표�
 
 
 def _expect_login_outcome(
-    frames: Sequence[tuple[int, Mapping[str, object]]], *, verified: bool
+    frames: Sequence[tuple[int | None, Mapping[str, object]]], *, verified: bool
 ) -> None:
     """로그인하지 않았으면 부르지 않은 호출은 진행 항목이 없고 실패 항목의 원인만 나간다."""
     types = [item["type"] for _, item in frames]
@@ -3031,3 +3184,399 @@ async def test_시간당_실행_수는_로그인하면_그_사람의_몫으로_�
 
     assert again.status_code == 429
     assert continued.status_code == 200
+
+
+# 조각 — 모델이 쓰고 있는 글(ADR 0075, answer-streaming 티켓 04). 조각의 수는 받는 쪽이 느리면
+# 합쳐지므로 단언하지 않는다. 이은 글, 첫 조각의 `part`, 이벤트와의 순서를 본다(명세 "이음매와
+# 사례"). 합치는 규칙을 보는 시험만 수를 본다. 도중의 모습(도는 실행에 붙는 구독, 막힌 받는 쪽)은
+# 둘째 구동자이고 시간이 아니라 문으로 멈춘다.
+
+ANSWER = "규정에 따르면 가능합니다"
+PIECES = ("규정에 ", "따르면 ", "가능합니다")
+
+
+def _adding(content: str = "") -> AIMessage:
+    """add 를 요청하는 답. `content` 는 그 답에 실린 글이다."""
+    return AIMessage(
+        content=content,
+        tool_calls=[LangchainToolCall(name="add", args={"a": 2, "b": 3}, id="c1")],
+    )
+
+
+def _scripted(*replies: AIMessage | Reply) -> FakeChatModel:
+    return FakeChatModel(messages=iter(replies))
+
+
+def _kinds(frames: Sequence[tuple[int | None, Mapping[str, object]]]) -> list[object]:
+    return [item["type"] for _, item in frames]
+
+
+async def test_표시한_답은_조각으로_오고_다_쓴_글_뒤에_끝남이_온다() -> None:
+    """시작 응답은 처음부터 붙어 있어 `so_far` 없이 `start` 로 시작한다. 조각에는 `id` 가 없고
+    항목에는 있다(`_frames`)."""
+    async with _serving(_app(model=_scripted(AIMessage(content=ANSWER)))) as client:
+        response = await client.post(START, json=_start("speaking"), headers=_as())
+
+    frames = _frames(response.text)
+    assert _items(frames) == [(0, "started"), (1, "written"), (2, "finished")]
+    assert _kinds(frames)[-2:] == ["written", "finished"]
+    assert frames[-2][1] == {"type": "written", "text": ANSWER}
+    assert _writings(frames)[0][0] == "start"
+    assert {part for part, _ in _writings(frames)[1:]} <= {"more"}
+    assert _screen(frames) == ANSWER
+
+
+@pytest.mark.parametrize(
+    ("agent", "text", "interim"),
+    [
+        ("speaking-tools", "찾아보겠습니다", "찾아보겠습니다"),
+        ("speaking-tools", "\n\n", None),
+        ("speaking-tools", "", None),
+        ("looping", "표시하지 않은 글", None),
+    ],
+)
+async def test_도구를_요청한_답의_글은_calling_의_interim_text_이고_다_쓴_글이_아니다(
+    agent: str, text: str, interim: str | None
+) -> None:
+    """표시하지 않은 호출이거나 글이 공백뿐이면 `null` 이다."""
+    model = _scripted(_adding(text), AIMessage(content="답"))
+
+    async with _serving(_app(model=model)) as client:
+        response = await client.post(START, json=_start(agent), headers=_as())
+
+    frames = _frames(response.text)
+    calling = next(item for _, item in frames if item["type"] == "calling")
+    assert calling == {"type": "calling", "tools": ["add"], "interim_text": interim}
+    written = [item["text"] for _, item in frames if item["type"] == "written"]
+    assert written == (["답"] if agent == "speaking-tools" else [])
+
+
+async def test_에이전트가_직접_부른_도구에서_멈춘_실행을_구독하면_written_뒤_paused_다() -> None:
+    """에이전트 코드가 직접 부른 도구는 모델이 요청한 것이 아니라, 멈춘 뒤에는 그 앞의 글을 다시 볼
+    방법이 `written` 뿐이다. 일시정지한 실행의 구독에는 `so_far` 가 없다."""
+    model = _scripted(AIMessage(content="환불을 접수하겠습니다"))
+
+    async with _serving(_app(model=model)) as client:
+        started = await client.post(START, json=_start("announcing"), headers=_as())
+        subscribed = await client.get(_subscribe_path("run-1"), headers=_as())
+
+    assert _items(_frames(started.text))[-1] == (2, "paused")
+    frames = _frames(subscribed.text)
+    assert _items(frames) == [(0, "started"), (1, "written"), (2, "paused")]
+    assert frames[1][1]["text"] == "환불을 접수하겠습니다"
+    assert _writings(frames) == []
+
+
+@pytest.mark.parametrize("route", ["결정", "이어 가기"])
+async def test_결정과_이어_가기의_응답도_조각을_싣는다(route: str) -> None:
+    """두 라우트도 실행에 손잡이를 넘긴다. 시작 응답의 시험만으로는 떼어도 초록이다."""
+    model = _scripted(AIMessage(content=ANSWER), AIMessage(content=ANSWER))
+
+    async with _serving(_app(model=model)) as client:
+        if route == "결정":
+            await client.post(START, json=_start("confirming"), headers=_as())
+            response = await client.post(
+                DECISIONS.format(run_id="run-1"),
+                json={"decision": "approve", "pause_index": 1},
+                headers=_as(),
+            )
+        else:
+            await client.post(START, json=_start("speaking"), headers=_as())
+            response = await client.post(
+                _continue_path("run-1"), json=_start("speaking"), headers=_as()
+            )
+
+    frames = _frames(response.text)
+    assert _writings(frames)[0][0] == "start"
+    assert _screen(frames) == ANSWER
+
+
+async def test_끝난_실행의_구독과_결정의_응답에는_so_far_가_없다() -> None:
+    model = _scripted(AIMessage(content="환불을 접수하겠습니다"))
+
+    async with _serving(_app(model=model)) as client:
+        await client.post(START, json=_start("announcing"), headers=_as())
+        decided = await client.post(
+            DECISIONS.format(run_id="run-1"),
+            json={"decision": "approve", "pause_index": 2},
+            headers=_as(),
+        )
+        finished = await client.get(_subscribe_path("run-1"), headers=_as())
+
+    assert _items(_frames(decided.text))[0][1] == "decided"
+    assert _writings(_frames(decided.text)) == []
+    assert _items(_frames(finished.text))[-1][1] == "finished"
+    assert _writings(_frames(finished.text)) == []
+
+
+async def test_답을_쓰는_도중의_구독은_놓친_항목과_든_글의_so_far_와_이어지는_조각을_받는다() -> (
+    None
+):
+    gate = Gate()
+    model = _scripted(Reply(AIMessage(content=ANSWER), pieces=PIECES, gates={2: gate}))
+    app = _app(model=model)
+    token = _token()
+    starting = _Wire(_start("speaking"))
+    subscribing = _Wire()
+
+    async with _lifespan(app):
+        start = _call(app, _scope("POST", START, token), starting)
+        async with asyncio.timeout(5):
+            await gate.reached.wait()
+        subscribe = _call(app, _scope("GET", _subscribe_path("run-1"), token), subscribing)
+        await _until(lambda: _writings(subscribing.frames()) != [])
+        assert _items(subscribing.frames()) == [(0, "started")]
+        assert _writings(subscribing.frames()) == [("so_far", "".join(PIECES[:2]))]
+        gate.open()
+        async with asyncio.timeout(5):
+            await start
+            await subscribe
+
+    assert _items(subscribing.frames()) == [(0, "started"), (1, "written"), (2, "finished")]
+    assert _writings(subscribing.frames())[1:] == [("more", PIECES[2])]
+    assert _screen(subscribing.frames()) == _screen(starting.frames()) == ANSWER
+
+
+@pytest.mark.parametrize(
+    ("agent", "replies", "waits_for", "so_far"),
+    [
+        # 쓰기 전. 모델은 첫 조각 앞의 문에 서 있다.
+        ("speaking", [Reply(AIMessage(content=ANSWER), gates={0: Gate()})], "started", ""),
+        # 중간 글이 된 뒤. 도구가 문 앞에 서 있다.
+        ("speaking-tools", [_adding("찾아보겠습니다"), AIMessage(content="답")], "calling", ""),
+        # 글이 나간 뒤 모델 호출이 실패해 버려진 뒤.
+        (
+            "recovering",
+            [
+                Reply(
+                    AIMessage(content="쓰다 만 글"), failure=Failure(RuntimeError("끊김"), after=1)
+                )
+            ],
+            "so_far",
+            "",
+        ),
+        # 다 쓴 글이 있는 채로 다음 표시한 호출이 글 없이 부른 도구가 도는 중.
+        (
+            "twice",
+            [AIMessage(content="첫 답"), _adding(), AIMessage(content="둘째 답")],
+            "calling",
+            "첫 답",
+        ),
+    ],
+)
+async def test_든_글이_비었어도_so_far_를_보내고_다_쓴_글을_들고_있으면_그_글이다(
+    agent: str, replies: list[AIMessage | Reply], waits_for: str, so_far: str
+) -> None:
+    tool_gate = asyncio.Event()
+    model = _scripted(*replies)
+    app = _app(model=model, tools=_gated_tools(tool_gate))
+    token = _token()
+    starting = _Wire(_start(agent))
+    subscribing = _Wire()
+
+    def ready() -> bool:
+        frames = starting.frames()
+        if waits_for == "so_far":
+            return any(part == "so_far" for part, _ in _writings(frames))
+        return waits_for in _kinds(frames)
+
+    async with _lifespan(app):
+        start = _call(app, _scope("POST", START, token), starting)
+        await _until(ready)
+        subscribe = _call(app, _scope("GET", _subscribe_path("run-1"), token), subscribing)
+        # 응답이 시작됐으면 구독이 실시간 전달에 이미 붙었고 든 글도 그때 읽었다.
+        await _until(lambda: subscribing.frames() != [])
+        tool_gate.set()
+        for reply in replies:
+            if isinstance(reply, Reply):
+                for gate in reply.gates.values():
+                    gate.open()
+        async with asyncio.timeout(5):
+            await start
+            await subscribe
+
+    assert _writings(subscribing.frames())[:1] == [("so_far", so_far)]
+    assert subscribing.frames()[-1][1]["type"] == "finished"
+
+
+async def test_막힌_받는_쪽은_조각이_합쳐지고_풀리면_같은_글을_받는다() -> None:
+    """합치는 규칙을 보는 시험이라 조각의 수를 본다."""
+    pieces = tuple(f"{n} " for n in range(50))
+    answer = "".join(pieces)
+    first, last = Gate(), Gate()
+    model = _scripted(
+        Reply(AIMessage(content=answer), pieces=pieces, gates={0: first, len(pieces): last})
+    )
+    app = _app(model=model)
+    starting = _Wire(_start("speaking"))
+
+    async with _lifespan(app):
+        start = _call(app, _scope("POST", START, _token()), starting)
+        await _until(lambda: starting.frames() != [])
+        starting.hold()
+        first.open()
+        async with asyncio.timeout(5):
+            await last.reached.wait()
+        starting.release()
+        last.open()
+        async with asyncio.timeout(5):
+            await start
+
+    frames = starting.frames()
+    assert _items(frames) == [(0, "started"), (1, "written"), (2, "finished")]
+    assert _screen(frames) == answer
+    assert _writings(frames)[0][0] == "start"
+    assert len(_writings(frames)) < len(pieces) // 2
+
+
+async def _drain(backlog: Backlog) -> list[tuple[str, str] | int]:
+    """줄에 남은 것. 조각은 (`part`, `text`), 이벤트는 트레이스 인덱스다."""
+    backlog.end()
+    return [
+        item.index if isinstance(item, Indexed) else (item.part, item.text)
+        async for item in backlog
+    ]
+
+
+# 막힌 받는 쪽을 HTTP 로 재면 "앞 조각이 아직 줄에 남은 상태" 를 원하는 자리에 만들기 어렵다
+# (`start`·`so_far` 를 이어 붙이거나 이벤트를 넘어 합치는 변이가 HTTP 시험에는 초록이었다). 그
+# 갈래는 줄을 직접 본다.
+async def test_줄에_남은_조각은_more_면_이어_붙고_start_와_so_far_면_바뀐다() -> None:
+    backlog = Backlog()
+    backlog.put(Writing("start", "버려진 "))
+    backlog.put(Writing("more", "글"))
+    assert await _drain(backlog) == [("start", "버려진 글")]
+
+    backlog = Backlog()
+    backlog.put(Writing("more", "버려진 글"))
+    backlog.put(Writing("so_far", ""))
+    assert await _drain(backlog) == [("so_far", "")]
+
+    backlog = Backlog()
+    backlog.put(Writing("more", "버려진 글"))
+    backlog.put(Writing("start", "새 글"))
+    assert await _drain(backlog) == [("start", "새 글")]
+
+
+async def test_줄의_조각은_이벤트를_넘어_합쳐지지_않는다() -> None:
+    backlog = Backlog()
+    backlog.put(Writing("start", "앞 글"))
+    finished = RunFinished(run_id=RunId("run-1"), ts=datetime(2027, 1, 1, tzinfo=UTC), output="끝")
+    backlog.put(Indexed(1, finished))
+    backlog.put(Writing("more", "뒤 글"))
+
+    assert await _drain(backlog) == [("start", "앞 글"), 1, ("more", "뒤 글")]
+
+
+async def test_막힌_받는_쪽에서도_조각은_이벤트를_넘어_합쳐지지_않고_순서가_남는다() -> None:
+    """표시한 호출을 여러 번 한다. 응답의 태스크들이 미리 가져가는 몇을 빼고도 조각과 이벤트가
+    번갈아 줄에 남아야, 이벤트를 넘어 합치는 구현이 드러난다."""
+    texts = tuple(f"{n}번 글" for n in range(NARRATIONS))
+    opening = Gate()
+    model = _scripted(
+        Reply(AIMessage(content=texts[0]), gates={0: opening}),
+        *(AIMessage(content=text) for text in texts[1:]),
+    )
+    trace = FakeTrace()
+    app = _app(model=model, trace=trace)
+    starting = _Wire(_start("narrating"))
+
+    async with _lifespan(app):
+        start = _call(app, _scope("POST", START, _token()), starting)
+        await _until(lambda: starting.frames() != [])
+        starting.hold()
+        opening.open()
+        await _until(
+            lambda: bool(trace.events) and trace.events[-1].type == "run_finished", within=60
+        )
+        starting.release()
+        async with asyncio.timeout(60):
+            await start
+
+    frames = starting.frames()
+    since = 0
+    written: list[object] = []
+    for place, (_, item) in enumerate(frames):
+        if item["type"] == "written":
+            screen = _screen(frames[since:place])
+            assert screen == item["text"], "다 쓴 글 앞의 조각이 그 글이 아니다"
+            written.append(item["text"])
+            since = place + 1
+    assert written == list(texts)
+
+
+async def test_조각은_백로그에_세지_않아_이벤트가_상한_아래면_연결이_닫히지_않는다() -> None:
+    model = _scripted(*(AIMessage(content="가 나") for _ in range(NARRATIONS)))
+    trace = FakeTrace()
+    app = _app(model=model, trace=trace)
+    starting = _Wire(_start("narrating"))
+    # 조각 묶음과 이벤트가 번갈아 서서 줄의 항목은 상한을 넘고 이벤트는 넘지 않는다.
+    assert NARRATIONS * 2 > BACKLOG_FRAMES > NARRATIONS
+
+    async with _lifespan(app):
+        start = _call(app, _scope("POST", START, _token()), starting)
+        await _until(lambda: starting.frames() != [])
+        starting.hold()
+        await _until(
+            lambda: bool(trace.events) and trace.events[-1].type == "run_finished", within=60
+        )
+        starting.release()
+        async with asyncio.timeout(60):
+            await start
+
+    assert starting.frames()[-1][1] == {"type": "finished", "output": "다 말했다"}
+
+
+def _first_answer_piece(
+    frames: Sequence[tuple[int | None, Mapping[str, object]]],
+) -> Mapping[str, object]:
+    """pilot-release 명세 "재는 값"의 "답의 첫 조각" 규칙. `finished` 전에 마지막으로 온
+    `part="start"` 조각이고, 그 뒤에 중간 글이 실린 `calling` 이나 빈 `so_far` 가 왔으면 아니며,
+    없으면 `finished` 다."""
+    chosen: Mapping[str, object] | None = None
+    for _, item in frames:
+        match item["type"]:
+            case "writing" if item["part"] == "start":
+                chosen = item
+            case "writing" if item["part"] == "so_far" and item["text"] == "":
+                chosen = None
+            case "calling" if item["interim_text"] is not None:
+                chosen = None
+            case "finished":
+                return item if chosen is None else chosen
+            case _:
+                pass
+    raise AssertionError("finished 가 없다")
+
+
+def _failing(text: str) -> Reply:
+    """첫 조각이 나간 뒤 실패하는 답."""
+    return Reply(AIMessage(content=text), failure=Failure(RuntimeError("끊김"), after=1))
+
+
+@pytest.mark.parametrize(
+    ("agent", "replies", "answer"),
+    [
+        ("speaking", [AIMessage(content=ANSWER)], ANSWER),
+        ("speaking-tools", [_adding("찾아보겠습니다"), AIMessage(content=ANSWER)], ANSWER),
+        ("retrying", [_failing("버려진 글"), AIMessage(content=ANSWER)], ANSWER),
+        ("asking", [AIMessage(content=ANSWER)], None),
+    ],
+)
+async def test_받은_메시지만_보고_고른_답의_첫_조각이_맞다(
+    agent: str, replies: list[AIMessage | Reply], answer: str | None
+) -> None:
+    async with _serving(_app(model=_scripted(*replies))) as client:
+        response = await client.post(START, json=_start(agent), headers=_as())
+
+    chosen = _first_answer_piece(_frames(response.text))
+
+    if answer is None:
+        assert chosen["type"] == "finished"
+    else:
+        assert chosen["type"] == "writing"
+        assert chosen["part"] == "start"
+        text = chosen["text"]
+        assert isinstance(text, str)
+        assert text
+        assert answer.startswith(text)

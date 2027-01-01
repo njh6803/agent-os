@@ -18,15 +18,21 @@
 확인한 뒤의 구성이나 기록의 고장은 어느 경로에서나 500 고정 문구다(`agent_os.http.errors`, ADR 0023
 의 2026-10-16 이력).
 
-**프레임은 `data:` 한 줄과 `id:` 한 줄이다.** `data` 는 최종 사용자 항목 하나(`items`)이고 `id` 는
-그 항목의 근거인 트레이스 인덱스의 십진 글자다. 결정 본문의 `pause_index` 는 일시정지 항목의 `id`
-이고, 끊긴 쪽은 마지막으로 받은 `id` 를 `Last-Event-ID` 로 보내 그다음부터 받는다. `event:` 와
+**항목의 프레임은 `data:` 한 줄과 `id:` 한 줄이다.** `data` 는 최종 사용자 항목 하나(`items`)이고
+`id` 는 그 항목의 근거인 트레이스 인덱스의 십진 글자다. 결정 본문의 `pause_index` 는 일시정지 항목의
+`id` 이고, 끊긴 쪽은 마지막으로 받은 `id` 를 `Last-Event-ID` 로 보내 그다음부터 받는다. `event:` 와
 `retry:` 는 싣지 않는다. FastAPI 는 `ServerSentEvent(data=항목, id=…)` 를 yield 하면 두 줄을 쓰고,
-반환 주해에 항목 유니온과 `SkipJsonSchema[ServerSentEvent]` 를 함께 두면 계약의 항목 스키마가 그
-유니온을 바로 가리킨다(`.scratch/end-user-channel/probes/sse_id_frames.py` 모양 E, 타입 우회 없이
-`check_types.py` 가 쟀다). 그 대가로 FastAPI 의 정의 수집이 `ServerSentEvent` 를 어디서도 가리키지
-않는 컴포넌트로 계약에 남긴다. 후처리로 지우지 않는다(ADR 0014 의 2026-09-24 이력이 같은 종류의
-후처리를 거부했다).
+반환 주해에 메시지 합(`EndUserMessage`, 항목 유니온과 조각)과 `SkipJsonSchema[ServerSentEvent]` 를
+함께 두면 계약의 스트림 항목 스키마가 그 합을 바로 가리킨다(이름 있는 유니온을 바로 가리키는 것은
+`.scratch/end-user-channel/probes/sse_id_frames.py` 모양 E, 타입 우회 없이 `check_types.py` 가
+쟀고, 조각을 함께 싣는 합은 `.scratch/answer-streaming/probes/wire/writing_frames.py` 가 쟀다). 그
+대가로 FastAPI 의 정의 수집이 `ServerSentEvent` 를 어디서도 가리키지 않는 컴포넌트로 계약에 남긴다.
+후처리로 지우지 않는다(ADR 0014 의 2026-09-24 이력이 같은 종류의 후처리를 거부했다).
+
+**쓰고 있는 글의 조각(`writing`)은 `data:` 한 줄뿐이다**(ADR 0075). 항목이 아니고 트레이스에 근거가
+없어 `id` 가 없다. 그래서 `Last-Event-ID` 는 항목의 것만 센다. 보여도 되는 글로 표시한 모델
+호출(`audience="user"`)의 글만 나가고, 라우트가 `run()`·`resume()` 에 실행 손잡이를 넘겨
+받는다(`runs.Live`).
 
 **시작·결정·이어 가기의 응답은 실행 중 목록의 받는 쪽 하나다.** 처음부터(결정은 결정 항목부터) 받는
 구독과 같은 프레임이고, 응답은 첫 이벤트를 받은 뒤에 시작한다(`router` 모듈 독스트링). 이어 가기의
@@ -40,13 +46,15 @@
 줄인다. 응답의 제너레이터에 맡기지 않는 이유는 `subscription` 의 독스트링이다.
 
 **구독의 첫 걸음은 한 걸음이다.** core 의 자기 실행 읽기(`read_own_run`) → `Last-Event-ID` 의 범위 →
-실행 중 목록 보기(도는 실행이면 실시간 전달에 붙는다) 사이에 await 가 없다. 그 사이에 실행이
-이벤트를 내 빠지거나 두 번 나가지 않는다. 그 뒤 트레이스에서 `Last-Event-ID` 다음 인덱스부터 투영해
-보내고 네 갈래로 간다. 마지막 이벤트가 끝남·실패면 닫는다. 일시정지면 그 항목까지 보내고 닫는다.
-실행 중 목록에 있으면 실시간 전달에서 오는 것을 결말까지 보낸다. 실행 중 목록에 없고 결말도
-없으면(서버가 다시 떠 사라진 실행) 끝내지 못함 항목으로 닫고 그 `id` 는 마지막 이벤트의 인덱스 + 1
-이다. **트레이스의 결말이 실행 중 목록 보기보다 우선한다** — 마지막 이벤트를 쓴 실행이 도구 연결을
-닫는 동안 실행 중 목록에 남는 창이 있다. 결정의 자리가 오래됐는지는 보지 않는다. 구독은 읽기다.
+실행 중 목록 보기(도는 실행이면 실시간 전달에 붙으며 지금 쓰고 있는 글을 함께 읽는다) 사이에
+await 가 없다. 그 사이에 실행이 이벤트나 조각을 내 빠지거나 두 번 나가지 않는다. 그 뒤 트레이스에서
+`Last-Event-ID` 다음 인덱스부터 투영해 보내고 네 갈래로 간다. 마지막 이벤트가 끝남·실패면 닫는다.
+일시정지면 그 항목까지 보내고 닫는다. 실행 중 목록에 있으면 놓친 항목 뒤에 `so_far` 조각 하나(쓰고
+있는 글이 없으면 빈 글)를 보내고 실시간 전달에서 오는 것을 결말까지 보낸다. 실행 중 목록에 없고
+결말도 없으면(서버가 다시 떠 사라진 실행) 끝내지 못함 항목으로 닫고 그 `id` 는 마지막 이벤트의
+인덱스 + 1 이다. **트레이스의 결말이 실행 중 목록 보기보다 우선한다** — 마지막 이벤트를 쓴 실행이
+도구 연결을 닫는 동안 실행 중 목록에 남는 창이 있다. 결정의 자리가 오래됐는지는 보지 않는다. 구독은
+읽기다.
 """
 
 # `from __future__ import annotations` 를 두지 않는다. 이유는 `router` 모듈의 같은 주석이다.
@@ -55,19 +63,19 @@ from collections.abc import AsyncIterable, AsyncIterator
 from dataclasses import dataclass
 from typing import Annotated
 
-from anyio.streams.memory import MemoryObjectReceiveStream
 from fastapi import APIRouter, Body, Depends, Header, HTTPException, Path, Request
 from fastapi.sse import ServerSentEvent
 from pydantic.json_schema import SkipJsonSchema
 
 from agent_os.channel.http.bodies import Decision, StartRun
-from agent_os.channel.http.items import EndUserItem, UnfinishedItem, project
+from agent_os.channel.http.items import EndUserMessage, UnfinishedItem, Writing, project
 from agent_os.channel.http.limits import (
     DEFAULT_REQUEST_CHARS,
     SubscriptionQuota,
     check_request_chars,
 )
-from agent_os.channel.http.runs import Indexed, Runs, RunStream
+from agent_os.channel.http.runs import Backlog, Indexed, Live, Runs, RunStream
+from agent_os.core.handle import Writing as Piece
 from agent_os.core.ports import (
     Clock,
     ModelSource,
@@ -136,10 +144,12 @@ def end_user_router(
         """
         user = _signed_in(request)
         check_request_chars(body.request, user.site)
+        live = Live()
         events = run(
             body.agent,
             body.request,
             user.principal,
+            handle=live.handle,
             previous_run=previous_run,
             login=_login_of(user),
             visible_agents=user.site.agents,
@@ -152,7 +162,7 @@ def end_user_router(
             clock=clock,
         )
         return await runs.start(
-            events, request_id=request_id_of(request), first_index=0, end_user=user
+            events, request_id=request_id_of(request), first_index=0, end_user=user, live=live
         )
 
     async def start_stream(body: StartRun, request: Request) -> RunStream:
@@ -176,7 +186,7 @@ def end_user_router(
     )
     async def start_end_user_run(
         stream: Annotated[RunStream, Depends(start_stream)],
-    ) -> AsyncIterator[EndUserItem | SkipJsonSchema[ServerSentEvent]]:
+    ) -> AsyncIterator[EndUserMessage | SkipJsonSchema[ServerSentEvent]]:
         async for frame in _framed(stream.items()):
             yield frame
 
@@ -193,11 +203,13 @@ def end_user_router(
         429 가 먼저이고, 드러나는 것은 요청하는 쪽 자신의 셈뿐이다.
         """
         user = _signed_in(request)
+        live = Live()
         events = resume(
             RunId(run_id),
             decision.pause_index,
             decision.to_core(),
             user.principal,
+            handle=live.handle,
             login=_login_of(user),
             visible_agents=user.site.agents,
             timeout_seconds=run_timeout_seconds,
@@ -213,6 +225,7 @@ def end_user_router(
             request_id=request_id_of(request),
             first_index=decision.pause_index + 1,
             end_user=user,
+            live=live,
         )
 
     # 404 는 남의 실행, 없는 실행, 열 에이전트 밖의 실행, 손상된 실행이고 메시지가 모두 같은 고정
@@ -230,7 +243,7 @@ def end_user_router(
     )
     async def decide_end_user_approval(
         stream: Annotated[RunStream, Depends(decide_stream)],
-    ) -> AsyncIterator[EndUserItem | SkipJsonSchema[ServerSentEvent]]:
+    ) -> AsyncIterator[EndUserMessage | SkipJsonSchema[ServerSentEvent]]:
         async for frame in _framed(stream.items()):
             yield frame
 
@@ -246,8 +259,9 @@ def end_user_router(
                 status_code=409,
                 detail=f"Last-Event-ID {start - 1} 이 이 실행의 마지막 자리 {last} 보다 크다",
             )
-        live = None if run_status(events[-1]) != "unfinished" else runs.join(run_id)
-        return _Subscription(events=events, start=start, live=live)
+        joined = None if run_status(events[-1]) != "unfinished" else runs.join(run_id)
+        backlog, writing = (None, "") if joined is None else joined
+        return _Subscription(events=events, start=start, backlog=backlog, writing=writing)
 
     async def subscription(
         run_id: Annotated[str, Path(pattern=RUN_ID_PATTERN)],
@@ -291,7 +305,7 @@ def end_user_router(
     )
     async def subscribe_end_user_run(
         subscribed: Annotated[_Subscription, Depends(subscription)],
-    ) -> AsyncIterator[EndUserItem | SkipJsonSchema[ServerSentEvent]]:
+    ) -> AsyncIterator[EndUserMessage | SkipJsonSchema[ServerSentEvent]]:
         async for frame in subscribed.frames():
             yield frame
 
@@ -324,7 +338,7 @@ def end_user_router(
     )
     async def continue_end_user_run(
         stream: Annotated[RunStream, Depends(continue_stream)],
-    ) -> AsyncIterator[EndUserItem | SkipJsonSchema[ServerSentEvent]]:
+    ) -> AsyncIterator[EndUserMessage | SkipJsonSchema[ServerSentEvent]]:
         async for frame in _framed(stream.items()):
             yield frame
 
@@ -334,30 +348,34 @@ def end_user_router(
 @dataclass(frozen=True)
 class _Subscription:
     """구독 하나가 보낼 것. 읽은 트레이스의 이벤트, 보낼 첫 인덱스, 도는 실행이면 붙은 실시간
-    전달."""
+    전달과 붙을 때 쓰고 있던 글."""
 
     events: tuple[Event, ...]
     start: int
-    live: MemoryObjectReceiveStream[Indexed] | None
+    backlog: Backlog | None
+    writing: str
 
-    async def frames(self) -> AsyncIterator[ServerSentEvent]:
-        """네 갈래(모듈 독스트링). 붙은 실시간 전달을 닫는 것은 구독의 의존성이다(`close`)."""
+    async def frames(self) -> AsyncIterator[ServerSentEvent | Writing]:
+        """네 갈래(모듈 독스트링). 붙은 줄을 닫는 것은 구독의 의존성이다(`close`)."""
         for index in range(self.start, len(self.events)):
             frame = _frame(index, self.events[index])
             if frame is not None:
                 yield frame
         if run_status(self.events[-1]) != "unfinished":
             return
-        if self.live is None:
+        if self.backlog is None:
             yield ServerSentEvent(data=UnfinishedItem(), id=str(len(self.events)))
             return
-        async for frame in _framed(self.live):
+        # 든 글이 비었어도 보낸다. 끊긴 사이에 버려진 글은 항목으로도 이벤트로도 남지 않아, 빈
+        # `so_far` 가 없으면 화면이 끊기기 전에 모은 글을 계속 보인다.
+        yield Writing(part="so_far", text=self.writing)
+        async for frame in _framed(self.backlog):
             yield frame
 
     def close(self) -> None:
-        """붙은 실시간 전달을 닫는다(명령). 실행이 그 흐름에 더 넣지 않는다. 두 번 불러도 같다."""
-        if self.live is not None:
-            self.live.close()
+        """붙은 줄을 닫는다(명령). 실행이 그 줄에 더 넣지 않는다. 두 번 불러도 같다."""
+        if self.backlog is not None:
+            self.backlog.close()
 
 
 def _login_of(user: EndUser) -> EndUserLogin:
@@ -384,10 +402,15 @@ def _frame(index: int, event: Event) -> ServerSentEvent | None:
     return None if item is None else ServerSentEvent(data=item, id=str(index))
 
 
-async def _framed(items: AsyncIterable[Indexed]) -> AsyncIterator[ServerSentEvent]:
-    """실행 중 목록의 받는 쪽이 받은 이벤트를 투영한 프레임들. 실행을 일으킨 응답과 구독의 실시간
-    전달이 쓴다."""
+async def _framed(
+    items: AsyncIterable[Indexed | Piece],
+) -> AsyncIterator[ServerSentEvent | Writing]:
+    """실행 중 목록의 받는 쪽이 받은 것의 프레임들. 이벤트는 투영한 항목이고 조각은 `id` 없는
+    `writing` 이다. 실행을 일으킨 응답과 구독의 실시간 전달이 쓴다."""
     async for item in items:
+        if isinstance(item, Piece):
+            yield Writing(part=item.part, text=item.text)
+            continue
         frame = _frame(item.index, item.event)
         if frame is not None:
             yield frame

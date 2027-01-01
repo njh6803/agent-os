@@ -37,9 +37,9 @@ function pausedStart(...after: readonly Step[]): () => Response {
   return () =>
     stream([
       frame(0, { type: "started", run_id: "run_1" }),
-      frame(1, { type: "calling", tools: ["orders.lookup"] }),
+      frame(1, { type: "calling", tools: ["orders.lookup"], interim_text: null }),
       frame(2, { type: "progress", tool: "orders.lookup", ok: true }),
-      frame(3, { type: "calling", tools: ["payments.refund"] }),
+      frame(3, { type: "calling", tools: ["payments.refund"], interim_text: null }),
       frame(PAUSE_ID, { type: "paused", tool: "payments.refund", args: ARGS }),
       ...after,
     ]);
@@ -303,7 +303,7 @@ test("결정 응답이 다시 멈추면 그 뒤에 새 카드가 선다", async 
     stream([
       frame(8, { type: "decided", decision: "approve", reason: null }),
       frame(9, { type: "progress", tool: "payments.refund", ok: true }),
-      frame(10, { type: "calling", tools: ["mail.send"] }),
+      frame(10, { type: "calling", tools: ["mail.send"], interim_text: null }),
       frame(11, { type: "paused", tool: "mail.send", args: { to: "고객" } }),
     ]),
   );

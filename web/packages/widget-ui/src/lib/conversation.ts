@@ -600,6 +600,9 @@ function applyItem(
     // 결정 항목은 멈춘 교환에 온다(applyDecided). 도는 교환에 온 것은 아무것도 바꾸지 않는다.
     case "decided":
       return state;
+    // 모델이 도구 없이 쓴 글. 위젯은 아직 화면에 그리지 않고, 출력은 finished 의 것이다(answer-streaming 명세).
+    case "written":
+      return state;
     case "paused": {
       const approval: Approval = {
         pauseId: id,

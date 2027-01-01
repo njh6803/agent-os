@@ -250,7 +250,11 @@ test("새로 고친 뒤 도는 실행에는 Last-Event-ID 없이 붙어 처음�
   onStart(() =>
     stream([
       frame(0, { type: "started", run_id: "run_1" }),
-      frame(1, { type: "calling", tools: ["orders.lookup", "payments.refund"] }),
+      frame(1, {
+        type: "calling",
+        tools: ["orders.lookup", "payments.refund"],
+        interim_text: null,
+      }),
       frame(2, { type: "progress", tool: "orders.lookup", ok: true }),
       first.wait,
     ]),
@@ -259,7 +263,11 @@ test("새로 고친 뒤 도는 실행에는 Last-Event-ID 없이 붙어 처음�
   const subscribed = onSubscribe(() =>
     stream([
       frame(0, { type: "started", run_id: "run_1" }),
-      frame(1, { type: "calling", tools: ["orders.lookup", "payments.refund"] }),
+      frame(1, {
+        type: "calling",
+        tools: ["orders.lookup", "payments.refund"],
+        interim_text: null,
+      }),
       frame(2, { type: "progress", tool: "orders.lookup", ok: true }),
       again.wait,
       frame(3, { type: "progress", tool: "payments.refund", ok: true }),

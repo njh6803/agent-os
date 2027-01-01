@@ -1123,6 +1123,8 @@ export interface components {
      * @description 모델이 도구를 요청했다. 모델이 요청한 도구의 이름을 요청한 차례대로 든다.
      */
     CallingItem: {
+      /** Interim Text */
+      interim_text: string | null;
       /** Tools */
       tools: string[];
       /**
@@ -1343,12 +1345,14 @@ export interface components {
     EndUserItem:
       | components["schemas"]["StartedItem"]
       | components["schemas"]["CallingItem"]
+      | components["schemas"]["WrittenItem"]
       | components["schemas"]["ProgressItem"]
       | components["schemas"]["PausedItem"]
       | components["schemas"]["DecidedItem"]
       | components["schemas"]["FinishedItem"]
       | components["schemas"]["FailedItem"]
       | components["schemas"]["UnfinishedItem"];
+    EndUserMessage: components["schemas"]["EndUserItem"] | components["schemas"]["Writing"];
     /**
      * ErrorCode
      * @description 에러 봉투의 어휘. 상태 코드와 1:1 이다.
@@ -3354,8 +3358,38 @@ export interface components {
       /** Message */
       message: string;
     };
+    /**
+     * Writing
+     * @description 모델이 쓰고 있는 글의 조각. 항목이 아니라 id 가 없다.
+     */
+    Writing: {
+      part: components["schemas"]["WritingPart"];
+      /** Text */
+      text: string;
+      /**
+       * Type
+       * @default writing
+       * @constant
+       */
+      type: "writing";
+    };
+    /** @enum {string} */
+    WritingPart: "start" | "more" | "so_far";
     /** @enum {string} */
     WrittenIn: "manifest" | "rules";
+    /**
+     * WrittenItem
+     * @description 모델이 보여도 되는 글을 다 썼고 도구는 요청하지 않았다.
+     */
+    WrittenItem: {
+      /** Text */
+      text: string;
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      type: "written";
+    };
   };
   responses: never;
   parameters: never;

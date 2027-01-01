@@ -8,7 +8,7 @@
 
 **Blocked by:** 03 (실행 손잡이와 조각). 병합 조건인 로컬 모델 시험의 키가 사용자의 PC에만 있어 PC의 세션이 마무리한다
 
-**Status:** ready-for-agent
+**Status:** in-progress
 
 ### 보내는 것
 

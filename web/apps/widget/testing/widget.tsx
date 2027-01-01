@@ -329,7 +329,7 @@ export const FINISHED = () =>
 export const LOGIN_REQUIRED = () =>
   items(
     { type: "started", run_id: "run_7" },
-    { type: "calling", tools: ["orders.lookup"] },
+    { type: "calling", tools: ["orders.lookup"], interim_text: null },
     { type: "progress", tool: "orders.lookup", ok: true },
     { type: "failed", message: "고정 문구", run_id: "run_7", cause: "login_required" },
   );
