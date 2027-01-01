@@ -1,0 +1,1 @@
+- 4회차 2027-01-01. 편집 스크립트의 `write_text(newline="\\n")`가 `ValueError`를 낸 뒤 추적 파일 `tests/core/test_run.py`가 비었다. `git checkout`으로 되돌리고 스크립트의 편집을 다시 적용했다. 다시 친 것으로 끝나 2회차의 판단처럼 손상으로 보지 않았다.

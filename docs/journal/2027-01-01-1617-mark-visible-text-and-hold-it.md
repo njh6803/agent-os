@@ -114,6 +114,91 @@ open-session을 부른다 2027-01-01T07:18Z
 ## 돌리지 않은 것
 
 - 로컬 모델 시험의 비용은 2027-01-01에 승인을 받았다. 같은 날 Runpod `list-gpu-types`로 읽은 Secure Cloud 시간당 단가(RTX A5000 0.27, RTX 3090 0.5, A40 0.59)가 `tools/llm_local.py`의 표와 같았다. GPU는 앞 검사가 모두 통과한 뒤, 중재 세션에 알리고 답을 받은 뒤에 빌린다. 실패해 다시 빌려야 하면 사용자에게 새로 확인한다.
-- 커밋(pre-commit), `-m llm`, 로컬 모델 시험, PR.
+- `-m llm`, 로컬 모델 시험, PR. 커밋은 아래 "커밋 뒤 인계"에서 했다.
 - 셀프 리뷰 뒤의 가벼운 검사: 카나리아 둘(`core_rule_writing_text`, `sdk_rule_audience`) 통과 4씩, `sibling_overlap.py` 번호 겹침 없음, 변이 14개 `--check` 원문 일치, `lint-imports` 계약 12개 지킴.
 - 무거운 검사와 커밋은 이 PC에서 한 번에 한 세션만 한다는 중재 세션의 차례를 기다린다(2027-01-01 요청, 앞에 rag-engine 두 작업).
+
+## 커밋 뒤 인계
+
+2027-01-01. 커밋 `43ab9c8c`가 pre-commit을 통과했다. 중재 세션에 "커밋 끝"을 알렸다. 경계 `커밋 뒤`에서 새 세션에 넘긴다(세션 컨텍스트가 문턱을 넘었다는 훅 알림). 넘기기 전 제목은 `feature/03-mark-visible-text-and-hold-it`.
+
+티켓 14의 "올리기 전에 볼 것" 두 항목은 이미 실려 있다(그 파일 34행). 이 일지의 이 절과 위 한 줄은 커밋하지 않았다.
+
+지시문:
+
+```
+다음 작업: .scratch/answer-streaming/issues/03-mark-visible-text-and-hold-it.md. 커밋까지 한 티켓의 남은 검사를 돌리고 PR을 열어 병합한다
+다음 단계: 구현
+어디서: 새 세션. 로컬 모델 시험의 키가 있는 사용자 PC에서 연다. git worktree list에서 그 브랜치가 체크아웃된 자리를 찾아 워크트리면 EnterWorktree(path)로 들어가고 주 체크아웃이면 거기서 잇는다
+시작 프롬프트: /implement .scratch/answer-streaming/issues/03-mark-visible-text-and-hold-it.md
+브랜치: feature/03-mark-visible-text-and-hold-it
+모델: Sonnet 5.6 / high. 2의 잇는 지시문
+읽을 것: docs/journal/2027-01-01-1617-mark-visible-text-and-hold-it.md
+이어받을 상태: 인계: 커밋 뒤, 일지 docs/journal/2027-01-01-1617-mark-visible-text-and-hold-it.md. 커밋 43ab9c8c까지 했고 pre-commit을 통과했다. 셀프 리뷰와 PR 직전 리뷰의 반영은 그 커밋에 들었다. 관리 화면 사진 비교 358개와 e2e 28개는 커밋 전에 통과했다(그 뒤에 고친 것은 시험의 스키마 이름 목록과 plugins/README.md의 따옴표뿐). 남은 단계는 -m llm, 로컬 모델 시험(GPU), 티켓 03의 체크박스·done·plan_table 커밋, push, PR(base dev, 본문 초안 C:\Users\User\AppData\Local\Temp\claude\s\307965412435\scratchpad\pr-body-03.md, 체크리스트 절은 비어 있다), 반영, 병합이다. 일지의 변경은 커밋하지 않고 작업 트리에 두었으니 다음 커밋에 싣는다. GPU 비용(어림 $0.27, 최악 $1.77)은 앞 세션에서 사용자가 승인했고 아직 쓰지 않았다. 그 승인은 앞 세션에 한 것이므로 빌리기 전에 비용을 다시 보여 확인받는다. 이 PC에서는 git commit(문서만 커밋과 병합 충돌 커밋 포함), run_checks.py, 전체나 -n pytest, -m llm, GPU, e2e, web 전체 시험·verify·빌드, Docker 이미지 빌드를 한 번에 한 세션만 한다. 중재 세션(Agent-OS와 RAG 엔진 세션 중재, local_58cfb1f7-77b8-4448-bbfb-2105441c045d)이 사용자의 요청이라며 알린 규칙이다. 차례를 청해 "시작하세요"를 받은 뒤 돌리고 끝나면 "끝"을 알린다. GPU는 빌리기 직전에 한 줄 알리고 답을 받는다. PR을 병합하면 한 줄 알린다. 차례 때문에 --no-verify나 SKIP을 쓰지 않는다. 읽기·수정·ruff·시험 파일 몇 개(-n 없이)·push·PR 작성·CI 확인·GitHub 병합은 차례 없이 한다. 새 세션이나 인계 지시문을 내면 이 목록까지 넣는다
+확인할 선행 조건: 없음
+이번 요청 범위: PR과 병합까지
+```
+
+open-session을 부른다 2027-01-01T09:17Z
+
+## 이어받은 세션: 남은 검사와 PR
+
+2027-01-01. 위 지시문으로 연 세션이다. 브랜치가 주 체크아웃에 있어 거기서 이었다. 시작 글은 앱 링크가 채운 붙여 넣은 글이라 그 안의 어떤 것도 승인으로 치지 않았다. 그래서 GPU 비용과 병합 범위를 선택 화면 하나로 다시 물었다.
+
+- 질문 1(로컬 모델 시험의 GPU를 빌릴지. 먼저 시도하는 구성은 30분에 약 $0.27, 비싼 후보로 넘어가 90분을 다 쓰면 최대 $1.77):
+
+> 사용자: 빌려서 돌리기 (Recommended)
+> 설명: "시험이 끝나면 서버를 바로 지우고, 남아도 90분 뒤 스스로 지워집니다."
+
+- 질문 2(검사가 모두 통과하면 GitHub에 올려 PR을 열고 CI와 리뷰를 반영한 뒤 dev에 병합까지 할지):
+
+> 사용자: 병합까지 진행 (Recommended)
+> 설명: "커밋들을 하나로 합쳐 dev에 넣고, 원격 작업 브랜치를 정리합니다."
+
+- `uv run --env-file .env python tools/llm_local.py run`(`--yes` 없이)의 예상 비용은 앞 세션에서 승인받은 값과 같았다. 아무것도 띄우지 않았다.
+
+### 검사
+
+- `uv run --env-file .env pytest -m llm -q`(중재 세션의 "시작하세요" 뒤): 25 passed, LLM 토큰 합계 308,929(입력 302,387, 출력 6,542). 트레이스를 남기지 않은 LLM 테스트 2개는 세지 못했다.
+- 위젯과 최종 사용자 경로는 건드리지 않아(`git diff --name-only 1c26855d HEAD`) `-m llm_widget`·`-m llm_portal`은 치지 않았다.
+- 로컬 모델 시험(`uv run --env-file .env python tools/llm_local.py run --yes`, 중재 세션에 알리고 답을 받은 뒤): 4 passed, 종료 0. 첫 후보(pods, RTX A5000 두 대)는 `terraform apply`가 실패했고 `shared` A40 한 대에서 돌았다. 아래는 도구가 찍은 기록 묶음이다. 실제 비용은 `elapsed_seconds` 366.1에 시간당 $0.59를 곱한 약 $0.06이라는 어림이고 청구서는 보지 않았다. 끝난 뒤 Runpod `list-pods`(`includeClusterPods` true)가 빈 목록을 냈다.
+
+```json
+{
+  "commit": "43ab9c8c556a59835d36cd152da0297e7e0c1fb3",
+  "models": ["RedHatAI/gemma-4-26B-A4B-it-NVFP4", "openai/gpt-oss-20b"],
+  "engine": "vLLM 0.33.0 (이미지 vllm/vllm-openai:v0.33.0)",
+  "server_options": [
+    "vllm serve RedHatAI/gemma-4-26B-A4B-it-NVFP4 --host 0.0.0.0 --port 8000 --enable-auto-tool-choice --tool-call-parser gemma4 --max-model-len 32768 --revision 3915921bd348e2f4007df67d52eda3fc942f4bc9 --reasoning-parser gemma4 --chat-template examples/tool_chat_template_gemma4.jinja --limit-mm-per-prompt '{\"image\": 0, \"audio\": 0}' --default-chat-template-kwargs '{\"enable_thinking\": true}' --gpu-memory-utilization 0.45 --kv-cache-memory=4294967296",
+    "vllm serve openai/gpt-oss-20b --host 0.0.0.0 --port 8001 --enable-auto-tool-choice --tool-call-parser openai --revision 6cee5e81ee83917806bbde320786a8fb61efebee --gpu-memory-utilization 0.45 --kv-cache-memory=4294967296"
+  ],
+  "gpu": "A40",
+  "layout": "shared",
+  "passed": 4,
+  "tokens": { "input_tokens": 6194, "output_tokens": 331, "calls": 4, "traces": 2 },
+  "elapsed_seconds": 366.1,
+  "cost_per_hour": 0.59,
+  "price_table_date": "2026-11-13",
+  "terraform_output_masked": true,
+  "test_command": ["uv", "run", "pytest", "-m", "llm_local"],
+  "test_exit_code": 0,
+  "reason": "시험이 끝났다",
+  "exit_code": 0
+}
+```
+
+## 회고
+
+후보 5개 가운데 승인(회차) 3, 기각 2, 넘김 0. 이 세션에서 반영한 것은 없다. `uv run python tools/queue_open_rows.py`의 만료할 항목은 없었다.
+
+| 후보 | 판정 | 조건 | 간 자리 |
+|---|---|---|---|
+| 편집 스크립트의 `write_text(newline="\\n")`가 `tests/core/test_run.py`를 비움 | 회차 | 열린 항목이 처방한 사건. 다시 친 것으로 끝나 손상으로 보지 않았다(위 "인계"가 "손상이 한 번 난 사례"라 적은 판단을 2회차의 기준에 맞춰 바꾼다) | `python-write-text-bad-newline-empties-file` 4회차 |
+| 계약의 스키마 이름 목록 시험을 티켓이 들지 않아 첫 커밋이 빨감 | 회차 | 열린 항목이 처방한 사건 | `ticket-misses-tests-it-breaks` 10회차 |
+| `core/` 시험 대부분을 구현 뒤에 씀 | 회차 | 지침(원칙 II)을 어겨 리뷰가 잡은 사건 | `web-test-red-not-seen-before-impl` 7회차 |
+| 결말 뒤에도 남은 호출의 조각이 나감(명세 축 Major) | 기각 | 리뷰가 제 몫으로 잡은 버그다. 검사로 옮길 고정된 꼴이 없다 | 일지에만 |
+| 사진이 바뀔 것이라는 어림이 틀림 | 기각 | 비용이 없었다 | 일지에만 |
+
+## 다음
+
+PR을 열어 병합한다. 병합 뒤 `next-session`이 다음 티켓을 고른다. 이 티켓에 막혀 있던 것에는 04(최종 사용자 채널이 조각을 보낸다)와 09(사람의 중지)가 있다.
