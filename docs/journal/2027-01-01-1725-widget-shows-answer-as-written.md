@@ -158,10 +158,169 @@ Critical 없음, Major 1.
 - 다섯째 커밋 시도는 web-verify가 6452 passed, 1 failed였다(`apps/admin/components/pages/EvaluationJudgePage.test.tsx`의 `이전, 건너뛰기, 목록으로 다른 답에 가지 않는다`, 제목을 찾지 못했다). 홀로 돌리면 그 파일의 56개가 통과했고 이 브랜치는 관리 화면의 그 코드를 고치지 않았다. 여섯째 시도는 `VITEST_MAX_WORKERS=2`로 웹 시험의 동시 파일 수만 8에서 2로 낮춰 돌렸다. 검사와 시험의 수는 같다.
 - 실제 모델 시험의 키는 ADR 0074대로 명령 하나의 `ANTHROPIC_API_KEY`로만 옮겨 담았다.
 
+## 인계 (2027-01-01, 커밋 뒤)
+
+- 커밋 `df65f06`이 pre-commit을 통과했다(`VITEST_MAX_WORKERS=2`). 남은 커밋하지 않은 변경은 이 일지뿐이다.
+- 세션 컨텍스트가 문턱을 넘었다는 훅 계기가 커밋마다 와서, 커밋이 성공한 지금 `next-session` `handoff.md`를 따라 넘긴다.
+- 이 세션의 지금 제목은 `feature/06-widget-shows-answer-as-written`이다.
+- 앱이 지정한 `claude/festive-lamport-looi7y`에는 아무것도 푸시하지 않았다(원격에 그 이름이 없다). 이 세션이 "feature/06 브랜치를 원격에 push해도 될까요?"라고 물었고 답은 아래와 같다.
+
+> 사용자: 병합까지 진행해줘
+
+- 병합은 사용자에게 먼저 묻는다.
+- 사용자에게 아직 묻지 못한 것: 움직이는 화면의 확인(글이 나타나는 빠르기와 표시의 모양). 티켓이 병합 전에 받으라고 적었다.
+- `origin/dev`가 `9bd339d`(deploy-package 13)와 `5528c0a`(answer-streaming 09)만큼 앞섰다. 아직 합치지 않았다. `.scratch/answer-streaming/probes/README.md`가 함께 고친 파일이라 충돌할 수 있다.
+- 실제 모델 시험을 다시 돌리려면 컨테이너에 `npm install --global @modelcontextprotocol/server-everything@2.3.0`이 먼저 있어야 했다.
+
+### 영상 녹화에 쓰려던 스크립트
+
+이 컨테이너의 스크래치패드에만 있어 옮겨 적는다. 저장소에는 넣지 않는다. 아직 한 번도 돌려 보지 않았다. 쓰는 법(계획):
+
+1. `web/apps/widget/e2e/stack.ts`가 가짜 모델 서버 대신 아래 `demo_server.py`를 띄우게 잠시 고친다.
+2. 같은 파일에 에이전트 넷(모델 `slow-fake`)을 더한다. `demo-short`, `demo-tools`(`interim:`을 사용자에게 보이는 글로 부른 뒤 `add` 도구, 1.5초쯤 쉬고 `final:`), `demo-long`, `demo-approval`(`add`가 승인 필요, `above:` 뒤 도구). `rules.toml`에 네 에이전트의 `allow = ["fixture:*"]`를 더한다.
+3. 아래 시험을 `web/apps/widget/e2e/zz-demo.e2e.ts`로 두고 `--grep`으로 돌려 영상을 얻는다(`ffmpeg`는 `/usr/local/bin/ffmpeg`).
+4. 고친 파일을 `git checkout`으로 되돌리고 시험 파일을 지운 뒤 영상을 사용자에게 보낸다.
+
+`demo_server.py`:
+
+```python
+"""사용자에게 움직이는 화면을 보이려고 조각을 조금씩 보내는 가짜 모델 서버(저장소에 넣지 않는다)."""
+
+import json
+import sys
+import time
+
+sys.path.insert(0, "/home/user/agent-os")
+
+from tests.adapters.fake_model_server import (  # noqa: E402
+    FakeModelServer,
+    Pause,
+    Received,
+    Reply,
+    Step,
+    completion,
+    completion_chunks,
+)
+
+SHORT = "배송은 **내일 오후**에 도착할 예정입니다. 조회 번호는 `A-1024` 입니다."
+INTERIM = "배송 상태를 먼저 확인해 볼게요."
+FINAL = (
+    "확인했습니다. 지금 상품은 대전 물류센터를 지났고, **내일 오후 2시에서 5시 사이**에 도착할 예정입니다.\n\n"
+    "- 조회 번호: `A-1024`\n- 받는 곳: 현관 앞"
+)
+LONG = "\n\n".join(
+    [
+        "## 반품 안내",
+        "받은 날부터 **7일 안**에 반품을 신청할 수 있습니다. 상품을 쓰지 않았고 포장이 그대로여야 합니다.",
+        "| 단계 | 걸리는 날 |\n| --- | --- |\n| 수거 | 1~2일 |\n| 검수 | 1일 |\n| 환불 | 3~5일 |",
+        "수거 기사가 방문하기 전에 상자를 다시 포장해 주세요. 사은품이 있었다면 함께 넣어야 합니다. "
+        "환불은 결제한 수단으로 돌아가고, 카드 결제는 카드사에 따라 하루에서 이틀이 더 걸릴 수 있습니다.",
+        "더 궁금한 점이 있으면 이어서 물어보세요.",
+    ]
+)
+ABOVE = "주문을 취소하려면 확인이 필요합니다. 아래에서 **승인**을 누르면 취소를 진행합니다."
+DONE = "취소를 마쳤습니다. 환불은 3~5일 안에 들어옵니다."
+
+
+def slow(pieces: list[str], each: float) -> Reply:
+    events = completion_chunks(content=pieces)
+    steps: list[Step] = []
+    for event in events:
+        steps.append(event)
+        steps.append(Pause(each))
+    return Reply.sse(*steps)
+
+
+def split(text: str, size: int) -> list[str]:
+    return [text[at : at + size] for at in range(0, len(text), size)]
+
+
+def respond(received: Received) -> Reply:
+    body = json.loads(received.body)
+    content = body["messages"][-1]["content"]
+    text = content if isinstance(content, str) else content[0]["text"]
+    kind = text.split(":", 1)[0]
+    if not body.get("stream"):
+        return completion(content=DONE)
+    if kind == "short":
+        time.sleep(0.6)
+        return slow(split(SHORT, 3), 0.12)
+    if kind == "interim":
+        return slow(split(INTERIM, 3), 0.15)
+    if kind == "final":
+        return slow(split(FINAL, 4), 0.1)
+    if kind == "long":
+        time.sleep(0.6)
+        return slow([LONG], 0.0)
+    if kind == "above":
+        return slow(split(ABOVE, 3), 0.12)
+    return slow(split(DONE, 3), 0.12)
+
+
+with FakeModelServer(respond) as server:
+    print(f"listening {server.port}", flush=True)
+    while True:
+        time.sleep(3600)
+```
+
+`zz-demo.e2e.ts`:
+
+```ts
+// 사용자에게 보일 움직이는 화면을 녹화한다(저장소에 넣지 않는다).
+import { type Page, test } from "@playwright/test";
+import { stack } from "./env";
+import { send } from "./helpers";
+
+test.use({ video: { mode: "on", size: { width: 900, height: 700 } }, viewport: { width: 900, height: 700 } });
+
+async function open(page: Page, agent: string, sub: string) {
+  await page.goto(`${stack().siteOrigin}/?agent=${agent}&sub=${sub}`);
+  return page.frameLocator('iframe[title="위젯"]');
+}
+
+async function slowDown(page: Page): Promise<void> {
+  const client = await page.context().newCDPSession(page);
+  await client.send("Emulation.setCPUThrottlingRate", { rate: 4 });
+}
+
+test("1 짧은 답", async ({ page }) => {
+  const frame = await open(page, "demo-short", "d1");
+  await send(frame, "배송 언제 와요?");
+  await page.waitForTimeout(8000);
+});
+
+test("2 중간 글과 도구", async ({ page }) => {
+  const frame = await open(page, "demo-tools", "d2");
+  await send(frame, "제 택배 어디쯤이에요?");
+  await page.waitForTimeout(14000);
+});
+
+test("3 한꺼번에 온 긴 답", async ({ page }) => {
+  const frame = await open(page, "demo-long", "d3");
+  await send(frame, "반품은 어떻게 해요?");
+  await page.waitForTimeout(14000);
+});
+
+test("4 승인 카드 위의 글", async ({ page }) => {
+  const frame = await open(page, "demo-approval", "d4");
+  await send(frame, "주문 취소해 주세요");
+  await page.waitForTimeout(8000);
+  await frame.getByRole("button", { name: "승인" }).click();
+  await page.waitForTimeout(8000);
+});
+
+test("5 네 배 느린 CPU 에서 중간 글과 도구", async ({ page }) => {
+  const frame = await open(page, "demo-tools", "d5");
+  await slowDown(page);
+  await send(frame, "제 택배 어디쯤이에요?");
+  await page.waitForTimeout(18000);
+});
+```
+
 ## 사용자 확인
 
 아직 하지 않았다.
 
 ## 다음
 
-커밋, 움직이는 화면 녹화와 사용자 확인, PR, 병합.
+`origin/dev` 합치기, 움직이는 화면 녹화와 사용자 확인, PR(dev), CI, 병합은 사용자에게 묻고 한다.
