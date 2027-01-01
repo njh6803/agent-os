@@ -1,0 +1,1 @@
+- `guide_real` 프로브의 백업 두 회차가 종료 코드 0만 보고 측정으로 세었고, 셀프 리뷰와 PR 직전 리뷰를 지나 PR의 CodeRabbit이 Minor로 짚었다.
