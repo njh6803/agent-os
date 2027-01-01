@@ -11,11 +11,10 @@
 못하게 막는다. `use_responses_api=False` 는 모델 이름(`gpt-5-pro-local`)이나 환경의
 `LC_OUTPUT_VERSION` 이 요청을 `/v1/responses` 로 보내는 것을, `openai_proxy=None` 은 환경의
 `OPENAI_PROXY` 가 요청을 키와 함께 그 프록시로 보내는 것을, `output_version=None` 은 환경의
-`LC_OUTPUT_VERSION` 이 그 칸을 채우는 것을 막는다. `disable_streaming=True` 는 `astream` 도
-`_agenerate` 를 지나게 해 아래 감싸기를 비켜 가지 않게 한다. 토큰 단위 스트리밍은 범위 밖이라(ADR
-0014) 잃는 것이 없다. 상한(`max_tokens`)과 온도(`temperature`)는 매니페스트에 있을 때만 요청에
-실린다. 키는 언제나 이름으로 넘기므로 환경의 `OPENAI_API_KEY` 는 요청 어디에도 없다. 타임아웃과
-재시도는 라이브러리의 기본값 그대로다(429·500·연결 실패는 세 번, 400·401·404는 한 번 보낸다).
+`LC_OUTPUT_VERSION` 이 그 칸을 채우는 것을 막는다. 상한(`max_tokens`)과 온도(`temperature`)는
+매니페스트에 있을 때만 요청에 실린다. 키는 언제나 이름으로 넘기므로 환경의 `OPENAI_API_KEY` 는 요청
+어디에도 없다. 타임아웃과 재시도는 라이브러리의 기본값 그대로다(429·500·연결 실패는 세 번,
+400·401·404는 한 번 보낸다).
 
 **키.** `api_key` 에는 키를 읽는 함수(`KeySource`)를 넘긴다. 환경을 읽기만 하고 호출 직전에
 읽으므로 환경의 값을 바꾸면 다음 요청의 헤더가 바뀐다. `api_key_env` 가 없으면 자리 채움 글자
@@ -24,9 +23,23 @@
 앞뒤 공백은 떼지 않는다. 보내는 값이 환경의 값과 달라지면 서버가 되울린 값을 아래 가리기가 찾지
 못한다.
 
-**실패.** 호출을 감싸(`_generate`, `_agenerate`) 라이브러리를 부르기 전에 키 함수를 한 번 먼저
-부르고, 호출에서 올라온 `Exception` 전부를 내장 예외(`RuntimeError`, `ConnectionError`)로 바꾼다.
-문구의 갈래는 아래 넷이다. `CancelledError` 는 받지 않아
+**조금씩 받기.** 비동기 조각 받기(`_astream`)는 core 가 쓴다(ADR 0075). 토큰 수도 보내 달라고
+적고(`stream_usage=True`, 적지 않으면 서버가 보내지 않는다), 라이브러리가 조각 사이에 거는 120초
+제한은 끈다(`stream_chunk_timeout=None`, core 가 실행 제한 시간의 절반으로 센다). 응답의 머리를 받은
+뒤의 실패는 응답 검증 오류만 빼고 `ResponseCut` 으로 바꿔 core 가 다시 부르게 한다. 머리도 받지 못한
+실패는 라이브러리가 이미 세 번 보낸 것이라 그대로 둔다. 라이브러리에서는 머리만 받고 끊긴 것과
+머리도 받지 못하고 끊긴 것이 같은 예외라, 응답 훅이 머리를 받았는지를 호출마다 적는다. 동기
+`stream()` 은 감싸지 않은 길이라 `invoke` 를 지나게 한다(`_should_stream`).
+
+**한꺼번에 받은 도구 호출.** 라이브러리는 없는 이름을 빈 글로, `null` 이나 `[]` 인 인자를 빈 객체로
+읽는다. 그래서 응답 훅이 JSON 본문에서 원래 호출을 다시 읽어 조각으로 받을 때 거절하는 것(이름 없음,
+객체가 아닌 인자)을 `invalid_tool_calls` 에 옮긴다. 거절은 core 의 `read_reply` 가 한다. 비동기
+호출(`_agenerate`)만 지난다.
+
+**실패.** 호출을 감싸(`_generate`, `_agenerate`, `_astream`) 라이브러리를 부르기 전에 키 함수를 한
+번 먼저 부르고, 호출에서 올라온 `Exception` 전부를 내장 예외(`RuntimeError`, `ConnectionError`)로
+바꾼다. 응답이 시작된 뒤의 조각 받기 실패는 같은 글의 `ResponseCut` 이다. 문구의 갈래는 아래 넷이다.
+`CancelledError` 는 받지 않아
 실행 기한이 그대로 듣는다. 바꾼 예외는 `except` 블록 밖에서 던져 `__cause__` 도 `__context__` 도
 없다. 안에서 `from None` 으로 던지면 맨 위 글만 가려지고 `__context__` 에 원래 예외가 남아 그 글과
 요청 헤더에 키가 있다(MCP 어댑터가 되울린 헤더 값을 가린 문구에 원인을 남기지 않는 것과 같은
@@ -79,7 +92,9 @@ from __future__ import annotations
 
 import os
 import re
-from collections.abc import Mapping
+from collections.abc import AsyncIterator, Mapping
+from contextvars import ContextVar
+from dataclasses import dataclass, field
 from enum import Enum
 from typing import override
 
@@ -87,12 +102,15 @@ import httpx2
 import openai
 from langchain_core.callbacks import AsyncCallbackManagerForLLMRun, CallbackManagerForLLMRun
 from langchain_core.language_models import BaseChatModel
-from langchain_core.messages import BaseMessage
-from langchain_core.outputs import ChatResult
+from langchain_core.messages import AIMessage, BaseMessage, InvalidToolCall
+from langchain_core.messages.tool import invalid_tool_call
+from langchain_core.outputs import ChatGenerationChunk, ChatResult
 from langchain_openai import ChatOpenAI
-from pydantic import ValidationError
+from pydantic import BaseModel, ValidationError
 
-from agent_os.core.ports import PluginError
+from agent_os.core.model import tool_arguments
+from agent_os.core.ports import PluginError, ResponseCut
+from agent_os.core.receiving import closing
 
 # 키 없이 붙는 서버에 인증 헤더로 가는 자리 채움 글자. 비밀이 아니다.
 PLACEHOLDER_KEY = "no-key"
@@ -182,8 +200,112 @@ def _ambient_authorizations(env: Mapping[str, str]) -> list[str]:
     return found
 
 
+# 한꺼번에 받은 응답에서 라이브러리가 고쳐 읽기 전의 도구 호출만 다시 읽는 모양.
+class _RawFunction(BaseModel):
+    name: str | None = None
+    arguments: object = None
+
+
+class _RawCall(BaseModel):
+    function: _RawFunction | None = None
+
+
+class _RawMessage(BaseModel):
+    tool_calls: list[_RawCall] | None = None
+
+
+class _RawChoice(BaseModel):
+    message: _RawMessage
+
+
+class _RawReply(BaseModel):
+    choices: list[_RawChoice]
+
+
+def _unreadable(function: _RawFunction) -> bool:
+    """조각으로 받을 때 거절하는 호출인가. 라이브러리는 없는 이름을 빈 글로, `null` 이나 `[]` 인
+    인자를 빈 객체로 읽어 그대로 두면 지나간다."""
+    if function.name is None:
+        return True
+    return isinstance(function.arguments, str) and tool_arguments(function.arguments) is None
+
+
+def _unreadable_calls(body: bytes) -> list[InvalidToolCall]:
+    """첫 답의 읽을 수 없는 도구 호출. 이름만 담는다. 모양이 다른 본문은 라이브러리의 몫이다."""
+    try:
+        choices = _RawReply.model_validate_json(body).choices
+    except ValidationError:
+        return []
+    return [
+        invalid_tool_call(name=call.function.name)
+        for choice in choices[:1]
+        for call in choice.message.tool_calls or []
+        if call.function is not None and _unreadable(call.function)
+    ]
+
+
+@dataclass
+class _Answered:
+    """이 호출이 받은 응답. 2xx 의 머리를 받았는가와, 한꺼번에 받은 본문의 읽을 수 없는 도구
+    호출이다."""
+
+    yes: bool = False
+    unreadable: list[InvalidToolCall] = field(default_factory=list[InvalidToolCall])
+
+
+# 호출마다 새로 둔다. 응답 훅과 조각 받기가 같은 태스크에서 돈다.
+_ANSWERED: ContextVar[_Answered | None] = ContextVar("answered", default=None)
+
+
+async def _note_answer(response: httpx2.Response) -> None:
+    answered = _ANSWERED.get()
+    if answered is None or not response.is_success:
+        return
+    answered.yes = True
+    # 조각 응답(`text/event-stream`)의 본문은 읽지 않는다. 읽으면 조각이 끝까지 모인 뒤에야 온다.
+    if response.headers.get("content-type", "").split(";")[0].strip().endswith("json"):
+        answered.unreadable = _unreadable_calls(await response.aread())
+
+
 class _ModelServerChat(ChatOpenAI):
     """호출에서 나는 예외를 키 값을 가린 내장 예외로 바꾸는 `ChatOpenAI`."""
+
+    @override
+    def _should_stream(
+        self,
+        *,
+        async_api: bool,
+        run_manager: CallbackManagerForLLMRun | AsyncCallbackManagerForLLMRun | None = None,
+        **kwargs: object,
+    ) -> bool:
+        return async_api and super()._should_stream(
+            async_api=async_api, run_manager=run_manager, **kwargs
+        )
+
+    @override
+    async def _astream(
+        self,
+        messages: list[BaseMessage],
+        stop: list[str] | None = None,
+        run_manager: AsyncCallbackManagerForLLMRun | None = None,
+        **kwargs: object,
+    ) -> AsyncIterator[ChatGenerationChunk]:
+        key = self._key_source()
+        started_with = key()
+        answered = _Answered()
+        _ANSWERED.set(answered)
+        inner = super()._astream(messages, stop, run_manager, **kwargs)
+        failure: Exception
+        try:
+            async with closing(inner) as chunks:
+                async for chunk in chunks:
+                    yield chunk
+            return
+        except Exception as error:
+            failure = _failure(error, key, started_with, self.openai_api_base)
+            if answered.yes and not isinstance(error, ValidationError):
+                failure = ResponseCut(str(failure))
+        raise failure
 
     @override
     def _generate(
@@ -212,11 +334,19 @@ class _ModelServerChat(ChatOpenAI):
     ) -> ChatResult:
         key = self._key_source()
         started_with = key()
+        answered = _Answered()
+        _ANSWERED.set(answered)
         failure: Exception
         try:
-            return await super()._agenerate(messages, stop, run_manager, **kwargs)
+            result = await super()._agenerate(messages, stop, run_manager, **kwargs)
         except Exception as error:
             failure = _failure(error, key, started_with, self.openai_api_base)
+        else:
+            message = result.generations[0].message
+            # 라이브러리가 이미 깨진 호출을 가려냈으면 그대로 둔다. core 가 응답째 거절한다.
+            if isinstance(message, AIMessage) and not message.invalid_tool_calls:
+                message.invalid_tool_calls.extend(answered.unreadable)
+            return result
         raise failure
 
     def _key_source(self) -> KeySource:
@@ -263,9 +393,10 @@ def _address(base_url: str | None) -> str:
 
 
 def own_client() -> httpx2.AsyncClient:
-    """모델 하나가 쓰는 비동기 클라이언트. 라이브러리 기본값에서 쉬는 연결의 수만 0 으로 바꾼다."""
+    """모델 하나가 쓰는 비동기 클라이언트. 라이브러리 기본값에서 쉬는 연결의 수를 0 으로 바꾸고,
+    응답의 머리를 받았는지 적는 훅을 건다."""
     limits = httpx2.Limits(max_connections=1000, max_keepalive_connections=0)
-    return openai.DefaultAsyncHttpxClient(limits=limits)
+    return openai.DefaultAsyncHttpxClient(limits=limits, event_hooks={"response": [_note_answer]})
 
 
 def chat_openai_compatible(
@@ -292,7 +423,8 @@ def chat_openai_compatible(
             max_completion_tokens=max_tokens,
             temperature=temperature,
             use_responses_api=False,
-            disable_streaming=True,
+            stream_usage=True,
+            stream_chunk_timeout=None,
             openai_proxy=None,
             output_version=None,
         )

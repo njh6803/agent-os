@@ -24,7 +24,13 @@ from typing import Self
 import anyio
 import pytest
 from httpx import AsyncClient
-from tests.adapters.fake_model_server import FakeModelServer, Received, Reply, completion
+from tests.adapters.fake_model_server import (
+    FakeModelServer,
+    Received,
+    Reply,
+    completion,
+    completion_chunks,
+)
 from tests.backup_tools import wait_until
 from tests.evaluation_support import (
     AUTHORIZATION,
@@ -195,6 +201,11 @@ async def _reaching(client: AsyncClient, evaluation_id: str, state: str) -> dict
             await anyio.sleep(0.2)
 
 
+def _answer() -> Reply:
+    """worker 가 끝까지 받는 답. 에이전트의 모델 호출은 조각으로 받는다."""
+    return Reply.sse(*completion_chunks(content=[ANSWER]))
+
+
 async def test_도는_중에_멈췄다가_다시_띄우면_돌던_자리는_실패로_남고_나머지를_마저_돈다(
     tmp_path: Path, database: ScopedDatabase, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -205,7 +216,7 @@ async def test_도는_중에_멈췄다가_다시_띄우면_돌던_자리는_실�
     search_folder.mkdir()
     script = (
         completion(content="늦은 답", delay_seconds=NEVER_IN_TEST_SECONDS),
-        completion(content=ANSWER),
+        _answer(),
     )
     with (
         serving(search_folder, "--expect-authorization", AUTHORIZATION) as search,
@@ -261,12 +272,12 @@ async def test_도는_중에_죽인_worker를_다시_띄운_뒤_중지하고_이
     def held_until_stop(_: Received) -> Reply:
         # 둘째 자리의 답은 중지 요청이 들어간 뒤에 보낸다. 상한은 시험이 실패해도 끝나게 하는 값이다
         stop_requested.wait(STARTUP_SECONDS)
-        return completion(content=ANSWER)
+        return _answer()
 
     script = (
         completion(content="늦은 답", delay_seconds=NEVER_IN_TEST_SECONDS),
         held_until_stop,
-        completion(content=ANSWER),
+        _answer(),
     )
     with (
         serving(search_folder, "--expect-authorization", AUTHORIZATION) as search,

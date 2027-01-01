@@ -38,7 +38,7 @@ from fastapi.sse import KEEPALIVE_COMMENT
 from httpx import ASGITransport, AsyncClient, Client, Timeout
 from langchain_core.messages import AIMessage
 from pydantic import BaseModel, ConfigDict, Field
-from tests.adapters.fake_model_server import FakeModelServer, completion, tool_call
+from tests.adapters.fake_model_server import FakeModelServer, Reply, completion_chunks
 from tests.backup_tools import hold_lock, hold_server_lock, server_lock_state
 from tests.fake_accounts import operator_cookie
 from tests.fake_chat_model import FakeChatModel, GatedModel, SleepyModel
@@ -795,10 +795,10 @@ def test_calc_가_가짜_모델_서버로_도구를_불러_계산하고_트레�
     명세). 첫 응답이 `add` 를 부르고 둘째 응답이 그 결과를 든 글로 답한다. `-m llm_local` 이 같은
     줄을 실제 모델 서버로 돈다."""
     traces = tmp_path / "traces"
-    call = tool_call("add", '{"a": 17, "b": 25}')
+    call = ("add", '{"a": 17, "b": 25}')
     with FakeModelServer(
-        completion(content=None, tool_calls=[call], finish_reason="tool_calls"),
-        completion(content="17 더하기 25는 42다"),
+        Reply.sse(*completion_chunks(content=(), tool_calls=[call], finish_reason="tool_calls")),
+        Reply.sse(*completion_chunks(content=("17 더하기 25는 ", "42다"))),
     ) as server:
         plugins = _local_model_plugins(tmp_path, server.base_url)
 
@@ -835,9 +835,9 @@ def test_모델이_인자가_깨진_도구_호출을_내면_calc_는_도구를_�
     """위 시험과 같은 모양에서 첫 응답의 `add` 인자만 깨진 JSON 이다. 문구는 도구 이름을 들고 깨진
     인자의 글자는 싣지 않는다(local-model 티켓 02). 서버가 보낸 글이 트레이스에 남지 않는다."""
     traces = tmp_path / "traces"
-    broken = tool_call("add", '{"a": 17, ' + BROKEN_ARGUMENT_MARK)
+    broken = ("add", '{"a": 17, ' + BROKEN_ARGUMENT_MARK)
     with FakeModelServer(
-        completion(content=None, tool_calls=[broken], finish_reason="tool_calls")
+        Reply.sse(*completion_chunks(content=(), tool_calls=[broken], finish_reason="tool_calls"))
     ) as server:
         plugins = _local_model_plugins(tmp_path, server.base_url)
 

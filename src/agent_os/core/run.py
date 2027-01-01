@@ -161,6 +161,7 @@ from agent_os.core.ports import (
     TraceSchemaVersion,
     TraceStore,
 )
+from agent_os.core.receiving import Receiving
 from agent_os.core.replay import Mismatch, Record, Replay
 from agent_os.core.rules import applied_rule, unresolved_rule_lines
 from agent_os.sdk import (
@@ -177,6 +178,7 @@ from agent_os.sdk import (
     Json,
     LlmCalled,
     McpServer,
+    ModelReceive,
     PluginKind,
     PluginManifest,
     PluginName,
@@ -426,6 +428,7 @@ class _Prepared:
     policy: _Policy
     instance: BaseAgent
     model: ChatModel
+    receive: ModelReceive
     skills: tuple[Skill, ...]
     limits: _Limits
 
@@ -516,6 +519,7 @@ class _Context:
         started: RunStarted,
         clock: Clock,
         model: ChatModel,
+        receiving: Receiving,
         tools: ToolConnection,
         policy: _Policy,
         replay: Replay,
@@ -549,6 +553,7 @@ class _Context:
         self._resumed = False
         self._clock = clock
         self._model = model
+        self._receiving = receiving
         self._tools = tools
         self._policy = policy
         self._replay = replay
@@ -638,7 +643,7 @@ class _Context:
         await self._stay_halted()
         specs = [spec for spec in self._tools.tools() if self._rule_of(spec) != "deny"]
         with self._thrown.blamed("model_call"):
-            invoke = model_caller(self._model, specs)
+            invoke = model_caller(self._model, specs, self._receiving)
         first = True
 
         async def ask(messages: Sequence[BaseMessage]) -> AIMessage:
@@ -1053,17 +1058,18 @@ async def run(
         conversation: Conversation | Fold = fold
     else:
         conversation = NEW_CONVERSATION if gathered is None else gathered.conversation()
+    seconds = _timeout_of(timeout_seconds)
     body = _Body(
         prepared,
         started,
         replay=Replay.nothing(),
         verdict=None,
         conversation=conversation,
+        run_seconds=seconds,
         tools=tools,
         trace=trace,
         clock=clock,
     )
-    seconds = _timeout_of(timeout_seconds)
     with anyio.move_on_after(seconds) as deadline:
         # 몸통을 이 자리에서 닫는다. 소비자가 스트림을 닫으면 그 예외가 이 yield 에 드는데, 몸통이
         # 태스크 그룹 안의 yield 에 멈춘 채 남으면 기한의 범위를 나가는 자리에서 anyio 가 거부한다.
@@ -1144,17 +1150,18 @@ async def resume(
     decided = _decision_event(run_id, decision, approver, deciding_account, clock)
     trace.write(decided)
     yield decided
+    seconds = _timeout_of(timeout_seconds)
     body = _Body(
         prepared,
         resumption.started,
         replay=Replay.of(resumption.records),
         verdict=_Verdict(decision, resumption.paused),
         conversation=resumption.conversation,
+        run_seconds=seconds,
         tools=tools,
         trace=trace,
         clock=clock,
     )
-    seconds = _timeout_of(timeout_seconds)
     with anyio.move_on_after(seconds) as deadline:
         # 몸통을 이 자리에서 닫는다. 소비자가 스트림을 닫으면 그 예외가 이 yield 에 드는데, 몸통이
         # 태스크 그룹 안의 yield 에 멈춘 채 남으면 기한의 범위를 나가는 자리에서 anyio 가 거부한다.
@@ -1186,11 +1193,15 @@ class _Body:
         replay: Replay,
         verdict: _Verdict | None,
         conversation: Conversation | Fold,
+        run_seconds: float,
         tools: ToolSource,
         trace: TraceStore,
         clock: Clock,
     ) -> None:
         self._prepared = prepared
+        # 조각 사이를 기다리는 끝은 실행 타임아웃의 절반이다. 말이 없는 서버도 한 번은 다시 부를
+        # 시간이 남고, `serve --run-timeout` 을 늘리면 저절로 늘어난다(ADR 0075).
+        self._receiving = Receiving(prepared.receive, silence=run_seconds / 2)
         self._started = started
         self._replay = replay
         self._verdict = verdict
@@ -1372,6 +1383,7 @@ class _Body:
             self._started,
             self._clock,
             self._model,
+            self._receiving,
             connection,
             prepared.policy,
             self._replay,
@@ -1684,6 +1696,7 @@ def _prepare(
         ),
         instance=instance,
         model=models.build(model_manifest),
+        receive=model_manifest.receive or ModelReceive.PIECES,
         skills=skills,
         limits=limits,
     )

@@ -20,7 +20,9 @@ import pytest
 from tests.adapters.fake_model_server import (
     CHAT_PATH,
     RECEIVED_PATH,
+    Cut,
     FakeModelServer,
+    Pause,
     Received,
     Reply,
     completion,
@@ -385,6 +387,28 @@ def test_혼자_띄운_서버는_대본대로_답하고_목록_요청은_따로_
     assert json.loads(rows[1]["body"]) == {"n": 1}
 
 
+@pytest.mark.parametrize(
+    ("entry", "expected"),
+    [
+        ({"content": "가짜 모델의 답"}, "가짜 모델의 답"),
+        ({"tool_calls": [{"name": "add", "arguments": "{}"}]}, '"name": "add"'),
+    ],
+    ids=["글", "도구_호출"],
+)
+def test_대본의_답은_조각을_달라는_요청에_조각으로_답한다(
+    entry: dict[str, object], expected: str
+) -> None:
+    """에이전트의 모델 호출은 조각을 달라고 한다. 대화 요약과 판정 모델은 한꺼번에 받는다."""
+    with FakeModelServer(*script_replies([entry, entry])) as server:
+        connection = http.client.HTTPConnection("127.0.0.1", server.port, timeout=PATIENCE_SECONDS)
+        pieces = _post(connection, CHAT_PATH, {"stream": True})[1].decode()
+        whole = _post(connection, CHAT_PATH, {})[1].decode()
+        connection.close()
+    assert pieces.startswith("data: ") and pieces.endswith("data: [DONE]\n\n")
+    assert "chat.completion.chunk" in pieces and expected in pieces
+    assert json.loads(whole)["object"] == "chat.completion"
+
+
 def test_대본에_모르는_칸이_있으면_띄우지_않는다() -> None:
     with pytest.raises(ValueError, match="모르는 대본 칸"):
         script_replies([{"contents": "오타"}])
@@ -419,3 +443,43 @@ def test_자식_프로세스에서도_그_주소로_요청이_닿는다() -> Non
     assert done.stdout.decode("utf-8") == "200 자식에게"
     assert received.json() == {"from": "child"}
     assert received.header("authorization") == ["Bearer child-key"]
+
+
+def test_SSE_응답은_이벤트를_차례로_chunked_로_보낸다() -> None:
+    with FakeModelServer(Reply.sse(b"data: 1\n\n", Pause(0.05), b"data: 2\n\n")) as server:
+        connection = http.client.HTTPConnection("127.0.0.1", server.port)
+        connection.request("POST", CHAT_PATH, body=b"{}")
+        response = connection.getresponse()
+        body = response.read()
+        connection.close()
+
+    assert response.getheader("Content-Type") == "text/event-stream; charset=utf-8"
+    assert body == b"data: 1\n\ndata: 2\n\n"
+
+
+@pytest.mark.parametrize(
+    "reply", [Reply.sse(b"data: 1\n\n", Cut()), Reply.dropped()], ids=["조각_뒤에", "머리도_없이"]
+)
+def test_끊는_응답은_끝_표시_없이_연결을_닫는다(reply: Reply) -> None:
+    with FakeModelServer(reply) as server:
+        connection = http.client.HTTPConnection("127.0.0.1", server.port)
+        connection.request("POST", CHAT_PATH, body=b"{}")
+        with pytest.raises((http.client.IncompleteRead, http.client.RemoteDisconnected)):
+            connection.getresponse().read()
+        connection.close()
+
+
+def test_쉬는_SSE_응답은_클라이언트가_닫아야_처리를_마친_것으로_센다() -> None:
+    """끊김을 잘못 알아채면 취소하면 연결을 닫는지 보는 시험이 늘 초록이 된다."""
+    with FakeModelServer(Reply.sse(b"data: 1\n\n", Pause(PATIENCE_SECONDS * 2))) as server:
+        connection = http.client.HTTPConnection("127.0.0.1", server.port)
+        connection.request("POST", CHAT_PATH, body=b"{}")
+        response = connection.getresponse()
+        assert response.read(len(b"data: 1\n\n")) == b"data: 1\n\n"
+        time.sleep(0.3)
+        assert server.closed_connections == 0
+
+        response.close()
+        connection.close()
+
+        assert server.connections_settled(PATIENCE_SECONDS)

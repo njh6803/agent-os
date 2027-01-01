@@ -42,6 +42,20 @@ REQUIRED_VARIABLES = tuple(
 RUN_HINT = "uv run python tools/llm_local.py run"
 CHILD_TIMEOUT_SECONDS = 10 * 60
 
+# 답의 글에 섞이면 안 되는 것. 앞 줄은 모델이 생각한 글의 표지다(gemma4 의 `<|channel>thought`,
+# gpt-oss 의 채널 이름, `<think>`). 특수 토큰이 지워진 채 샐 수 있어 채널 이름의 낱말도 본다. calc
+# 의 답은 짧은 한국어라 그 낱말이 올 일이 없다. 뒤 줄은 도구 호출의 표지와 calc 가 넘기는 인자의
+# JSON 꼴이다.
+LEAK_MARKERS = (
+    *("<|channel", "<channel|>", "<think>", "</think>", "thought", "analysis", "commentary"),
+    *("tool_call", "<|call|>", "to=functions", "call:", '"a"', '"b"'),
+)
+
+
+def leaked_markers(text: str) -> list[str]:
+    """답의 글에 든 표지."""
+    return [marker for marker in LEAK_MARKERS if marker in text]
+
 
 def missing_variables(env: Mapping[str, str]) -> list[str]:
     """필수 변수 가운데 없거나 빈 것의 이름. 빈 값은 없는 것으로 센다."""
@@ -177,6 +191,25 @@ def test_키_변수가_환경에_있으면_모델_파일에_그_이름만_적고
     assert secret not in manifest
 
 
+@pytest.mark.parametrize(
+    "text",
+    [
+        "<|channel>thought\n더하면 된다<channel|>42",
+        "analysisWe need to add. assistantfinal42",
+        "<think>17+25</think>42",
+        '<|tool_call>call:get-sum{"a": 17, "b": 25}<tool_call|>',
+        'commentary to=functions.get-sum json{"a":17}',
+        "call:get-sum{a:17,b:25}",
+    ],
+)
+def test_생각한_글과_도구_호출의_표지를_알아본다(text: str) -> None:
+    assert leaked_markers(text)
+
+
+def test_보통의_답에는_표지가_없다() -> None:
+    assert leaked_markers("17 더하기 25는 42입니다. get-sum 도구로 계산했습니다.") == []
+
+
 @pytest.mark.llm_local
 @pytest.mark.parametrize("number", [model.number for model in llm_local.MODELS])
 async def test_빌린_모델_서버의_접속_확인은_붙음이다(number: int) -> None:
@@ -253,6 +286,9 @@ def test_calc_가_로컬_모델_서버로_답하고_트레이스에_모델_호�
     assert any(e.content for e in tool_calls)
     # 모델 서버가 응답에 적는 이름은 서버가 정한다. 같은 값을 요구하지 않고 이름이 있는지만 본다.
     assert all(e.model and e.model != "unknown" for e in events if isinstance(e, LlmCalled))
+    # 조금씩 받아 더한 글에 모델이 생각한 글이나 도구 호출의 표지가 섞이지 않는다.
+    for called in (e for e in events if isinstance(e, LlmCalled)):
+        assert leaked_markers(called.text) == [], called.text
     # 저장소의 스킬 문서가 파일에서 읽혀 calc 가 엮은 프롬프트로 모델에 갔다.
     skill_file = REPO_ROOT / "plugins" / "skills" / "answer-format" / "SKILL.md"
     body = parse_skill(skill_file.read_text(encoding="utf-8")).body.strip()

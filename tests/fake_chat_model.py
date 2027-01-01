@@ -26,7 +26,7 @@ import re
 from collections.abc import AsyncIterator, Awaitable, Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from enum import Enum
-from typing import TypeGuard
+from typing import Literal, TypeGuard, override
 
 from langchain_core.callbacks import AsyncCallbackManagerForLLMRun, CallbackManagerForLLMRun
 from langchain_core.language_models import BaseChatModel, LanguageModelInput
@@ -100,6 +100,12 @@ class Reply:
     ending: Ending = Ending.FINISHED
     gates: Mapping[int, Gate] = field(default_factory=dict[int, Gate])
     failure: Failure | None = None
+    # 도구 호출의 번호. 정하지 않으면 0부터의 차례다. 번호를 겹쳐 보내는 서버를 흉내 낼 때 쓴다.
+    indexes: Sequence[int] | None = None
+    # 도구 인자의 글을 이 글자 수씩 나눠 보낸다. 정하지 않으면 조각 하나다.
+    argument_size: int | None = None
+    # 끝난 이유와 모델 이름을 마지막 앞의 조각에도 싣는 서버를 흉내 낸다.
+    echoed: bool = False
 
     def __post_init__(self) -> None:
         if not isinstance(self.message.content, str):
@@ -119,8 +125,8 @@ class Reply:
         return self.message.model_copy(update={"response_metadata": self._metadata()})
 
     def chunks(self) -> list[AIMessageChunk]:
-        """조금씩 받는 모양. 토큰 수와 모델 이름과 끝난 이유는 마지막 조각에만 싣는다. 두 조각에
-        실으면 라이브러리가 더하거나 이어 붙인다."""
+        """조금씩 받는 모양. 토큰 수와 모델 이름과 끝난 이유는 마지막 조각에만 싣는다(`echoed` 는
+        뒤의 둘을 앞에도 싣는다). 두 조각에 실으면 라이브러리가 더하거나 이어 붙인다."""
         if self.ending is Ending.NO_CHUNKS:
             return []
         pieces = self.pieces
@@ -129,6 +135,8 @@ class Reply:
             pieces = re.split(r"(?<=\s)(?=\S)", text) if text else []
         chunks = [AIMessageChunk(content=piece) for piece in pieces]
         chunks += [AIMessageChunk(content="", tool_call_chunks=[part]) for part in self._calls()]
+        if self.echoed:
+            chunks.append(AIMessageChunk(content="", response_metadata=self._metadata()))
         last = AIMessageChunk(
             content="",
             additional_kwargs=self.message.additional_kwargs,
@@ -156,9 +164,13 @@ class Reply:
             (call["name"], call["id"], call["args"] or "")
             for call in self.message.invalid_tool_calls
         ]
-        for index, (name, call_id, args) in enumerate(calls):
+        for position, (name, call_id, args) in enumerate(calls):
+            index = position if self.indexes is None else self.indexes[position]
             yield tool_call_chunk(name=name, args="", id=call_id, index=index)
-            yield tool_call_chunk(name=None, args=args, id=None, index=index)
+            size = self.argument_size or max(len(args), 1)
+            for start in range(0, max(len(args), 1), size):
+                piece = args[start : start + size]
+                yield tool_call_chunk(name=None, args=piece, id=None, index=index)
 
 
 def _is_named(tool: object) -> TypeGuard[Mapping[str, object]]:
@@ -170,7 +182,9 @@ class FakeChatModel(BaseChatModel):
     """대본의 답을 차례로 낸다. 받은 요청을 남긴다.
 
     `calls` 는 받은 모델 호출의 수, `received` 는 호출마다 받은 메시지, `binds` 와 `bound` 는 도구를
-    붙인 횟수와 그때마다의 도구 이름이다. 도구를 붙여도 자기 자신이다.
+    붙인 횟수와 그때마다의 도구 이름이다. 도구를 붙여도 자기 자신이다. `asked` 는 호출마다 어느
+    방식으로 불렸는지다. 보통의 답은 두 방식이 같아, 이것을 단언하지 않으면 방식이 바뀌어도 시험이
+    초록이다.
     """
 
     messages: Iterator[object]
@@ -178,6 +192,9 @@ class FakeChatModel(BaseChatModel):
     binds: int = 0
     received: list[list[BaseMessage]] = Field(default_factory=list[list[BaseMessage]])
     bound: list[list[str]] = Field(default_factory=list[list[str]])
+    asked: list[Literal["whole", "pieces"]] = Field(
+        default_factory=list[Literal["whole", "pieces"]]
+    )
 
     @property
     def _llm_type(self) -> str:
@@ -240,6 +257,7 @@ class FakeChatModel(BaseChatModel):
         run_manager: AsyncCallbackManagerForLLMRun | None = None,
         **kwargs: object,
     ) -> ChatResult:
+        self.asked.append("whole")
         reply = await self._reply(messages)
         for index in range(len(reply.chunks()) + 1):
             await self._reach(reply, index)
@@ -252,6 +270,7 @@ class FakeChatModel(BaseChatModel):
         run_manager: AsyncCallbackManagerForLLMRun | None = None,
         **kwargs: object,
     ) -> AsyncIterator[ChatGenerationChunk]:
+        self.asked.append("pieces")
         reply = await self._reply(messages)
         chunks = reply.chunks()
         for index, chunk in enumerate(chunks):
@@ -282,6 +301,28 @@ class SleepyModel(FakeChatModel):
 
     async def before_reply(self) -> None:
         await asyncio.sleep(self.delay)
+
+
+class PacedModel(FakeChatModel):
+    """조금씩 낼 때 처음 두 조각 앞에서 저마다 `delay` 초를 잔다. 기다림 하나는 짧고 합은 긴
+    답이다."""
+
+    delay: float = 0.0
+
+    @override
+    async def _astream(
+        self,
+        messages: list[BaseMessage],
+        stop: list[str] | None = None,
+        run_manager: AsyncCallbackManagerForLLMRun | None = None,
+        **kwargs: object,
+    ) -> AsyncIterator[ChatGenerationChunk]:
+        sent = 0
+        async for chunk in super()._astream(messages, stop, run_manager, **kwargs):
+            if sent < 2:
+                await asyncio.sleep(self.delay)
+            sent += 1
+            yield chunk
 
 
 class HookedModel(FakeChatModel):

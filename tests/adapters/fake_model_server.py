@@ -24,12 +24,15 @@
   셈을 단언하기 전에 그 시간보다 더 기다려야 한다. 셈은 `connections_settled(within)`로 기한까지
   거듭 견준다.
 
-흉내 내는 것은 Chat Completions와 접속 확인이 묻는 모델 조회 둘이고 스트리밍(SSE)은 하지 않는다.
-모델 조회 둘은 Anthropic의 그 모델 하나를 묻는 요청 `GET /v1/models/<id>`(`anthropic_model_reply`,
-`anthropic_error_reply`)와 모델 서버의 목록을 묻는 요청 `GET <base_url>/models`
-(`models_list_reply`)다. 시험 안에서 띄운 서버는 경로로 가르지 않고 시험이 정한 응답을 차례로
-돌려주므로 어느 요청에 무엇을 돌려줄지는 시험이 고른다. 로깅 모듈을 쓰지 않아 어댑터 시험이 모으는
-로그 레코드에 서버의 줄이 섞이지 않는다.
+흉내 내는 것은 Chat Completions, Anthropic의 Messages, 접속 확인이 묻는 모델 조회 둘이다. SSE
+응답(`Reply.sse`)은 걸음의 열이다. 바이트는 `chunked` 조각 하나로 보내고, `Pause`는
+쉬며(클라이언트가 먼저 끊으면 그 자리에서 끝낸다), `Cut`은 끝 표시 없이 연결을 닫는다.
+`Reply.dropped()`는 응답의 머리도 보내지 않고 연결을 닫는다. SSE 이벤트는 `completion_chunks`와
+`anthropic_events`가 짓는다. 모델 조회 둘은 Anthropic의 그 모델 하나를 묻는 요청
+`GET /v1/models/<id>`(`anthropic_model_reply`, `anthropic_error_reply`)와 모델 서버의 목록을 묻는
+요청 `GET <base_url>/models` (`models_list_reply`)다. 시험 안에서 띄운 서버는 경로로 가르지
+않고 시험이 정한 응답을 차례로 돌려주므로 어느 요청에 무엇을 돌려줄지는 시험이 고른다.
+로깅 모듈을 쓰지 않아 어댑터 시험이 모으는 로그 레코드에 서버의 줄이 섞이지 않는다.
 
 **혼자 뜨는 실행 진입점.** 파이썬이 아닌 시험(통합 배포 시험)과 사람이 컨테이너에서 닿는 서버를
 띄울 때 쓴다.
@@ -38,7 +41,8 @@
 
 `<파일>` 은 JSON `{"models": ["이름"], "replies": [답, ...]}` 이다. 답 하나는 `{"content": "글"}`,
 `{"tool_calls": [{"name": "...", "arguments": "JSON 글"}]}`, `{"status": 500, "message": "..."}`
-가운데 하나다. 뜨면 표준 출력에 `listening <포트>` 한 줄을 낸다. 이 길에서만 둘이 다르다.
+가운데 하나다. 대본의 답은 요청이 조각을 달라고 하면(`"stream": true`) 조각으로, 아니면
+한꺼번에 보낸다. 뜨면 표준 출력에 `listening <포트>` 한 줄을 낸다. 이 길에서만 둘이 다르다.
 - 모델 목록을 묻는 요청(`GET …/models`)은 대본을 쓰지 않고 `models` 로 답한다. 관리 화면이 접속을
   확인하며 언제 보낼지 모르는 요청이다(ADR 0067). 그 요청도 받은 요청에는 적힌다.
 - `GET /_fake/requests` 는 지금까지 받은 요청을 `[{"method", "target", "headers", "body"}]` 로 낸다.
@@ -49,10 +53,12 @@ from __future__ import annotations
 
 import argparse
 import json
+import select
+import socket
 import threading
 import time
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from types import TracebackType
@@ -98,6 +104,21 @@ class Received:
 
 
 @dataclass(frozen=True)
+class Pause:
+    """SSE 응답 도중의 기다림."""
+
+    seconds: float
+
+
+@dataclass(frozen=True)
+class Cut:
+    """SSE 응답을 끝 표시 없이 닫는다."""
+
+
+type Step = bytes | Pause | Cut
+
+
+@dataclass(frozen=True)
 class Reply:
     """서버가 돌려줄 응답 하나. `delay_seconds`는 답하기 전에 기다릴 시간이다. `drip_seconds`는
     머리를 보낸 뒤 본문을 잘게 나눠 그 시간에 걸쳐 흘리는 것이다. 읽기 한 번의 간격은 짧아
@@ -108,6 +129,20 @@ class Reply:
     content_type: str = "application/json"
     delay_seconds: float = 0.0
     drip_seconds: float = 0.0
+    steps: tuple[Step, ...] | None = None
+    head: bool = True
+    # 조각을 달라는 요청에 대신 보낼 응답. 없으면 요청을 보지 않고 이 응답을 보낸다.
+    streamed: Reply | None = None
+
+    @classmethod
+    def sse(cls, *steps: Step) -> Reply:
+        """200 `text/event-stream` 응답. `Cut` 이 없으면 끝까지 보내고 닫는다."""
+        return cls(200, b"", content_type="text/event-stream; charset=utf-8", steps=steps)
+
+    @classmethod
+    def dropped(cls) -> Reply:
+        """응답의 머리도 보내지 않고 연결을 닫는다."""
+        return cls(0, b"", head=False)
 
     @classmethod
     def json(cls, status: int, payload: object, *, delay_seconds: float = 0.0) -> Reply:
@@ -202,6 +237,166 @@ def models_list_reply(
     return Reply.json(200, payload, delay_seconds=delay_seconds)
 
 
+def sse_event(payload: Mapping[str, object], *, event: str | None = None) -> bytes:
+    """SSE 이벤트 하나. `event` 는 Anthropic 처럼 이름을 붙이는 꼴이다."""
+    head = "" if event is None else f"event: {event}\n"
+    return f"{head}data: {json.dumps(payload, ensure_ascii=False)}\n\n".encode()
+
+
+SSE_DONE = b"data: [DONE]\n\n"
+
+
+def chat_chunk(
+    delta: Mapping[str, object] | None,
+    *,
+    finish_reason: str | None = None,
+    usage: Mapping[str, object] | None = None,
+) -> bytes:
+    """Chat Completions 의 조각 하나. `delta` 가 None 이면 `choices` 가 빈 사용량 조각이다."""
+    choice = {"index": 0, "delta": dict(delta or {}), "finish_reason": finish_reason}
+    payload: dict[str, object] = {
+        "id": "chatcmpl-fake",
+        "object": "chat.completion.chunk",
+        "created": 1,
+        "model": "served-model-name",
+        "choices": [] if delta is None else [choice],
+    }
+    if usage is not None:
+        payload["usage"] = dict(usage)
+    return sse_event(payload)
+
+
+def completion_chunks(
+    *,
+    content: Sequence[str] = ("po", "ng"),
+    tool_calls: Sequence[tuple[str, str]] = (),
+    usage: Mapping[str, object] | None = None,
+    finish_reason: str = "stop",
+) -> list[bytes]:
+    """`completion()` 과 같은 답을 조각으로 나눈 것. 도구 호출은 (이름, 인자의 날 글자)이고 인자는
+    둘로 나눈다. `usage` 는 끝에 `choices` 가 빈 조각 하나로 싣는다."""
+    events = [chat_chunk({"role": "assistant", "content": ""})]
+    events.extend(chat_chunk({"content": piece}) for piece in content)
+    for index, (name, arguments) in enumerate(tool_calls):
+        opening = {
+            "index": index,
+            "id": f"call_{index + 1}",
+            "type": "function",
+            "function": {"name": name, "arguments": ""},
+        }
+        events.append(chat_chunk({"tool_calls": [opening]}))
+        half = len(arguments) // 2
+        events.extend(
+            chat_chunk({"tool_calls": [{"index": index, "function": {"arguments": piece}}]})
+            for piece in (arguments[:half], arguments[half:])
+        )
+    events.append(chat_chunk({}, finish_reason=finish_reason))
+    if usage is not None:
+        events.append(chat_chunk(None, usage=usage))
+    events.append(SSE_DONE)
+    return events
+
+
+def anthropic_message(
+    *,
+    text: str,
+    tool_use: tuple[str, Mapping[str, object]] | None = None,
+    stop_reason: str = "end_turn",
+) -> Reply:
+    """Anthropic Messages 의 200 응답. 도구 호출은 (이름, 인자)이다."""
+    content: list[dict[str, object]] = [{"type": "text", "text": text}]
+    if tool_use is not None:
+        name, args = tool_use
+        content.append({"type": "tool_use", "id": "toolu_1", "name": name, "input": dict(args)})
+    payload = {
+        "id": "msg_fake",
+        "type": "message",
+        "role": "assistant",
+        "model": "served-claude-name",
+        "content": content,
+        "stop_reason": stop_reason,
+        "stop_sequence": None,
+        "usage": {"input_tokens": 11, "output_tokens": 7},
+    }
+    return Reply.json(200, payload)
+
+
+def _anthropic_block(
+    index: int, opening: Mapping[str, object], deltas: Sequence[Mapping[str, object]]
+) -> list[bytes]:
+    start = {"type": "content_block_start", "index": index, "content_block": dict(opening)}
+    events = [sse_event(start, event="content_block_start")]
+    events.extend(
+        sse_event(
+            {"type": "content_block_delta", "index": index, "delta": dict(delta)},
+            event="content_block_delta",
+        )
+        for delta in deltas
+    )
+    stop = {"type": "content_block_stop", "index": index}
+    events.append(sse_event(stop, event="content_block_stop"))
+    return events
+
+
+def anthropic_events(
+    *,
+    text: Sequence[str],
+    tool_use: tuple[str, Mapping[str, object]] | None = None,
+    stop_reason: str = "end_turn",
+) -> list[bytes]:
+    """`anthropic_message` 와 같은 답의 SSE 이벤트."""
+    start: dict[str, object] = {
+        "id": "msg_fake",
+        "type": "message",
+        "role": "assistant",
+        "model": "served-claude-name",
+        "content": [],
+        "stop_reason": None,
+        "stop_sequence": None,
+        "usage": {"input_tokens": 11, "output_tokens": 1},
+    }
+    events = [sse_event({"type": "message_start", "message": start}, event="message_start")]
+    events += _anthropic_block(
+        0, {"type": "text", "text": ""}, [{"type": "text_delta", "text": p} for p in text]
+    )
+    if tool_use is not None:
+        name, args = tool_use
+        raw = json.dumps(dict(args))
+        half = len(raw) // 2
+        events += _anthropic_block(
+            1,
+            {"type": "tool_use", "id": "toolu_1", "name": name, "input": {}},
+            [{"type": "input_json_delta", "partial_json": p} for p in (raw[:half], raw[half:])],
+        )
+    delta = {
+        "type": "message_delta",
+        "delta": {"stop_reason": stop_reason, "stop_sequence": None},
+        # 입력 토큰은 라이브러리가 여기서만 읽는다. 실제 API 도 싣는다(실제 호출 시험이 조금씩
+        # 받고도 입력 토큰이 0 보다 크다).
+        "usage": {"input_tokens": 11, "output_tokens": 7},
+    }
+    events.append(sse_event(delta, event="message_delta"))
+    events.append(sse_event({"type": "message_stop"}, event="message_stop"))
+    return events
+
+
+def anthropic_error_event(message: str) -> bytes:
+    """스트림 도중에 오는 오류 이벤트."""
+    error = {"type": "overloaded_error", "message": message}
+    return sse_event({"type": "error", "error": error}, event="error")
+
+
+def _client_left(connection: socket.socket, seconds: float) -> bool:
+    """`seconds` 동안 기다리며 클라이언트가 연결을 닫았는지 본다. 닫았으면 그 자리에서 참."""
+    readable, _, _ = select.select([connection], [], [], seconds)
+    if not readable:
+        return False
+    try:
+        return connection.recv(1, socket.MSG_PEEK) == b""
+    except OSError:
+        return True
+
+
 def script_replies(entries: Sequence[Mapping[str, object]]) -> list[Reply]:
     """대본 파일의 `replies` 를 응답으로 짓는다. 모르는 칸은 오타라 띄우기 전에 거절한다."""
     replies: list[Reply] = []
@@ -210,15 +405,22 @@ def script_replies(entries: Sequence[Mapping[str, object]]) -> list[Reply]:
         calls = entry.get("tool_calls")
         status = entry.get("status")
         if set(entry) == {"content"} and isinstance(content, str):
-            replies.append(completion(content=content))
+            pieces = Reply.sse(*completion_chunks(content=[content]))
+            replies.append(replace(completion(content=content), streamed=pieces))
         elif set(entry) == {"tool_calls"} and _is_list(calls):
-            replies.append(
-                completion(
-                    content=None,
-                    tool_calls=[_script_call(call, index) for index, call in enumerate(calls)],
-                    finish_reason="tool_calls",
-                )
+            named = [_script_call(call) for call in calls]
+            whole = completion(
+                content=None,
+                tool_calls=[
+                    tool_call(name, arguments, call_id=f"call_{index + 1}")
+                    for index, (name, arguments) in enumerate(named)
+                ],
+                finish_reason="tool_calls",
             )
+            pieces = Reply.sse(
+                *completion_chunks(content=(), tool_calls=named, finish_reason="tool_calls")
+            )
+            replies.append(replace(whole, streamed=pieces))
         elif set(entry) == {"status", "message"} and isinstance(status, int):
             replies.append(error_reply(status, str(entry["message"])))
         else:
@@ -226,10 +428,11 @@ def script_replies(entries: Sequence[Mapping[str, object]]) -> list[Reply]:
     return replies
 
 
-def _script_call(call: object, index: int) -> dict[str, object]:
+def _script_call(call: object) -> tuple[str, str]:
+    """대본의 도구 호출 하나를 (이름, 인자의 날 글자)로 읽는다."""
     if not _is_object(call) or set(call) != {"name", "arguments"}:
         raise ValueError("모르는 대본 칸이다: tool_calls 는 name 과 arguments 를 가진다")
-    return tool_call(str(call["name"]), str(call["arguments"]), call_id=f"call_{index + 1}")
+    return str(call["name"]), str(call["arguments"])
 
 
 def _as_row(request: Received) -> dict[str, object]:
@@ -331,7 +534,11 @@ class FakeModelServer:
         if entry is None:
             return error_reply(404, f"시험이 정한 응답이 없다: {request.method} {request.target}")
         # 함수는 잠금 밖에서 돈다. 함수가 requests를 읽어도 막히지 않는다.
-        return entry if isinstance(entry, Reply) else entry(request)
+        reply = entry if isinstance(entry, Reply) else entry(request)
+        asked = request.json() if reply.streamed is not None else None
+        if reply.streamed is not None and asked is not None and asked.get("stream") is True:
+            return reply.streamed
+        return reply
 
     def start(self) -> Self:
         if self._httpd is not None:
@@ -357,7 +564,29 @@ class FakeModelServer:
                 except OSError:  # 클라이언트가 답을 기다리지 않고 먼저 끊었다
                     self.close_connection = True
 
+            def _stream(self, reply: Reply, steps: tuple[Step, ...]) -> None:
+                self.send_response(reply.status)
+                self.send_header("Content-Type", reply.content_type)
+                self.send_header("Transfer-Encoding", "chunked")
+                self.end_headers()
+                self.wfile.flush()
+                for step in steps:
+                    left = isinstance(step, Pause) and _client_left(self.connection, step.seconds)
+                    if isinstance(step, Cut) or left:
+                        self.close_connection = True
+                        return
+                    if isinstance(step, bytes):
+                        self.wfile.write(f"{len(step):x}\r\n".encode() + step + b"\r\n")
+                        self.wfile.flush()
+                self.wfile.write(b"0\r\n\r\n")
+
             def _send(self, reply: Reply) -> None:
+                if not reply.head:
+                    self.close_connection = True
+                    return
+                if reply.steps is not None:
+                    self._stream(reply, reply.steps)
+                    return
                 self.send_response(reply.status)
                 self.send_header("Content-Type", reply.content_type)
                 self.send_header("Content-Length", str(len(reply.body)))

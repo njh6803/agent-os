@@ -7,23 +7,16 @@
 name = "재개가 시작 시각부터 시계 포트로 이어 센다"
 tests = ["tests/core/test_run.py", "-k", "다시_세고"]
 expect = "red"
+expect_output = ["+ run_failed"]
 
 [[mutation.edit]]
 file = "src/agent_os/core/run.py"
 old = '''
-        conversation=resumption.conversation,
-        tools=tools,
-        trace=trace,
-        clock=clock,
-    )
+    yield decided
     seconds = _timeout_of(timeout_seconds)
 '''
 new = '''
-        conversation=resumption.conversation,
-        tools=tools,
-        trace=trace,
-        clock=clock,
-    )
+    yield decided
     elapsed = (clock.now() - resumption.started.ts).total_seconds()
     seconds = _timeout_of(timeout_seconds) - elapsed
 '''
@@ -32,23 +25,16 @@ new = '''
 name = "시작의 기한이 받은 값이 아니라 0"
 tests = ["tests/core/test_run.py", "-k", "타임아웃_안에_끝나면"]
 expect = "red"
+expect_output = ["At index 1 diff: 'run_failed' != 'llm_called'"]
 
 [[mutation.edit]]
 file = "src/agent_os/core/run.py"
 old = '''
-        conversation=conversation,
-        tools=tools,
-        trace=trace,
-        clock=clock,
-    )
+        conversation = NEW_CONVERSATION if gathered is None else gathered.conversation()
     seconds = _timeout_of(timeout_seconds)
 '''
 new = '''
-        conversation=conversation,
-        tools=tools,
-        trace=trace,
-        clock=clock,
-    )
+        conversation = NEW_CONVERSATION if gathered is None else gathered.conversation()
     seconds = 0.0
 '''
 
