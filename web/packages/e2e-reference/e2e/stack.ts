@@ -229,7 +229,7 @@ async function overrideSearchServer(bundle: string, images: Images): Promise<voi
   }
   const cache = join(base, "model");
   mkdirSync(cache, { recursive: true });
-  // root 로 주인을 바꾸는 자리라, 링크이거나 모델 캐시(`models--…`)가 아닌 것이 든 폴더는 건드리지 않는다.
+  // root 로 주인을 바꾸는 자리라, 링크이거나 비어 있지 않은데 모델 캐시(`models--…`)가 하나도 없는 폴더는 건드리지 않는다.
   const entries = readdirSync(cache);
   if (
     lstatSync(cache).isSymbolicLink() ||
