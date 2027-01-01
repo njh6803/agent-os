@@ -142,6 +142,16 @@ PR 직전 리뷰에 밀 주장:
 
 고친 것: `core/model.py`의 `added_chunks`가 조각을 한 번에 더하고 머리 정보의 글자 값은 마지막 것을 쓴다. 시험 3건을 먼저 써 실패를 봤고(인자 300자에 읽은 글자 수 52,960), 고친 뒤 `tests/core`와 두 어댑터 시험 726건이 통과했다. 변이 표에 둘을 더해 8개 모두 기대대로였다.
 
+## PR 906 봇 첫 회차 (`d368e78e6`)
+
+고침 커밋(`d368e78e6`)이 통과해 푸시하고 PR 906을 열었다. CI 검사는 모두 초록이었다.
+
+| 지적 | 판정 |
+|---|---|
+| claude-review Major: 제목에 느낌표가 없다 | 유효. `operations.md`의 "손대지 않으면 올린 뒤 동작이 멈추는 변경"에 든다. 제목을 `feat!:`로 바꾸고 `docs/release-notes/upgrade/model-receive-whole.md`를 실었다. 티켓 14에 이미 실었다고 적었다 |
+| CodeRabbit Minor: `read1()`이 사건의 일부만 돌려줄 수 있다 | 유효. PR 직전에는 오탐으로 봤으나 CodeRabbit이 나눠 보낸 소켓에서 `b'data'`를 봤다고 했다. 길이만큼 읽게 고쳤다 |
+| CodeRabbit Minor: 프로브 두 파일이 `model_caller`를 옛 인자로 부른다 | `local-model/probes/support.py`는 고쳤다(가짜 모델로 불러 답을 받았다). `all_deny_resume_call.py`는 `AnthropicModels`가 dev에 이미 없어 이 PR 전부터 불러올 수 없어 두었다 |
+
 ## 아직 하지 않은 것
 
 1. 커밋, PR, PR 직전 리뷰, CI와 봇 리뷰 반영.

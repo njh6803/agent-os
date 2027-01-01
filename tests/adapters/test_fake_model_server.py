@@ -475,7 +475,7 @@ def test_쉬는_SSE_응답은_클라이언트가_닫아야_처리를_마친_것�
         connection = http.client.HTTPConnection("127.0.0.1", server.port)
         connection.request("POST", CHAT_PATH, body=b"{}")
         response = connection.getresponse()
-        assert response.read1() == b"data: 1\n\n"
+        assert response.read(len(b"data: 1\n\n")) == b"data: 1\n\n"
         time.sleep(0.3)
         assert server.closed_connections == 0
 

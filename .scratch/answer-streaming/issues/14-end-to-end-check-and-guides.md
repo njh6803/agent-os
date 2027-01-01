@@ -29,6 +29,7 @@
 ### 릴리스 노트
 
 - [ ] 기능 단락 `docs/release-notes/features/answer-streaming.md`를 쓴다. 쓰는 법은 `docs/constitution/operations.md`의 "릴리스 노트 원고"다
+- "올릴 때 할 일" `docs/release-notes/upgrade/model-receive-whole.md`는 02의 PR이 이미 실었다. 아래 둘을 쓸 때 겹치지 않게 본다
 - [ ] "올리기 전에 볼 것"에 명세가 정한 것이 모두 있다. 도구를 부르기 전에 모델이 쓴 말이 최종 사용자에게 새로 보이므로 스킬이 그 자리에 내부용 메모를 쓰게 시키는지 본다. 끝난 이유를 보내지 않거나 조금씩 보내지 못하는 모델 서버에는 `receive = "whole"`을 적는다
 - [ ] 빈 답과 잘린 도구 호출이 실패가 되는 것, 열려 있던 위젯 탭의 대화가 한 번 지워지는 것, 기본 에이전트를 복사한 에이전트가 고칠 두 곳, 되돌릴 때 백업을 복원하는 것도 적는다
 
