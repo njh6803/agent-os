@@ -1972,8 +1972,10 @@ async def test_도는_실행에_붙은_구독은_그_뒤_항목을_생기는_대
         await _until(lambda: starting.frames() != [])
         from_start = _call(app, _scope("GET", _subscribe_path("run-1"), token), whole)
         from_last = _call(app, _scope("GET", _subscribe_path("run-1"), token, "0"), tail)
-        await _until(lambda: _writings(whole.frames()) != [] and tail.frames() != [])
-        assert _types(whole.frames()) == [(0, "started"), (None, "writing")]
+        await _until(lambda: len(whole.frames()) >= 2 and tail.frames() != [])
+        assert _types(whole.frames()) == [(0, "started"), (None, "writing")], (
+            "도는 실행에 붙은 구독이 쓰는 글을 받지 않았다"
+        )
         assert _types(tail.frames()) == [(None, "writing")]
         assert _writings(tail.frames()) == [("so_far", "")]
         model.gate.set()
@@ -2660,10 +2662,11 @@ async def test_뒤처진_연결은_백로그_상한에서_그_연결만_닫히�
         model.waiting.clear()
         model.gate.set()
         model.gate.clear()
-        async with asyncio.timeout(10):
-            await _until(model.waiting.is_set, within=10)
-            starting.release()
-            await start
+        await _until(model.waiting.is_set, within=10)
+        starting.release()
+        done, _ = await asyncio.wait([start], timeout=10)
+        assert done, "잘린 시작 응답이 끝나지 않았다"
+        await start
         cut_while_running = trace.events[-1].type != "run_finished"
         last_seen = str(starting.frames()[-1][0])
         resuming = _scope("GET", _subscribe_path("run-1"), token, last_seen)

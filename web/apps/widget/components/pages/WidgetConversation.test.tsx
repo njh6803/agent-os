@@ -290,25 +290,29 @@ test("쓰고 있는 글의 조각과 written 항목과 calling 의 interim_text 
       writing("start", "답의 조각"),
       writing("so_far", "답의 조각 전체"),
       frame(3, { type: "written", text: "쓴 글" }),
+      // 앞 프레임이 모두 처리됐다는 것을 화면에서 볼 수 있게 두는 항목이다.
+      frame(4, { type: "calling", tools: ["shipping.track"], interim_text: null }),
       gates[0]?.wait ?? "",
-      frame(4, { type: "finished", output: "끝" }),
+      frame(5, { type: "finished", output: "끝" }),
     ]),
   );
   const user = openWidget();
+  const expectNoStreamedText = () => {
+    for (const hidden of ["규정을", "중간에 한 말", "답의 조각", "쓴 글"]) {
+      expect(screen.queryByText(new RegExp(hidden))).toBeNull();
+    }
+  };
 
   await ask(user, "요청");
-  await waitFor(() => {
-    expect(
-      screen.getAllByRole("listitem").some((item) => item.textContent === "orders.lookup성공"),
-    ).toBe(true);
-  });
-  expect(screen.getByRole("progressbar", { name: "요청을 처리하고 있습니다." })).toBeTruthy();
+  await screen.findByRole("progressbar", { name: "shipping.track 부르는 중" });
+  expect(
+    screen.getAllByRole("listitem").some((item) => item.textContent === "orders.lookup성공"),
+  ).toBe(true);
+  expectNoStreamedText();
   gates[0]?.open();
 
   await findOutput("끝");
-  for (const hidden of ["규정을", "중간에 한 말", "답의 조각", "쓴 글"]) {
-    expect(screen.queryByText(new RegExp(hidden))).toBeNull();
-  }
+  expectNoStreamedText();
 });
 
 test("같은 이름이 줄에 둘이면 progress 는 첫 것 하나만 빼고, 거부의 decided 는 줄을 바꾸지 않으며 그 도구는 progress(실패)로 빠진다", async () => {

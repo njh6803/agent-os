@@ -355,7 +355,7 @@ new = '''
 name = "백로그를 열 배로 — 최종 사용자"
 tests = ["tests/channel/http/test_end_user.py", "-k", "백로그_상한에서"]
 expect = "red"
-expect_output = ["raise TimeoutError from exc_val"]
+expect_output = ["AssertionError: 잘린 시작 응답이"]
 
 [[mutation.edit]]
 file = "src/agent_os/channel/http/runs.py"
@@ -370,7 +370,7 @@ new = '''
 name = "백로그를 열 배로 — 운영자 채널"
 tests = ["tests/channel/http/test_router.py", "-k", "백로그_상한만큼"]
 expect = "red"
-expect_output = ["raise TimeoutError from exc_val"]
+expect_output = ["AssertionError: 잘린 응답이"]
 
 [[mutation.edit]]
 file = "src/agent_os/channel/http/runs.py"
@@ -385,7 +385,7 @@ new = '''
 name = "넘친 흐름을 닫지 않고 그 이벤트만 버림 — 최종 사용자"
 tests = ["tests/channel/http/test_end_user.py", "-k", "백로그_상한에서"]
 expect = "red"
-expect_output = ["raise TimeoutError from exc_val"]
+expect_output = ["AssertionError: 잘린 시작 응답이"]
 
 [[mutation.edit]]
 file = "src/agent_os/channel/http/runs.py"
@@ -403,7 +403,7 @@ new = '''
 name = "넘친 흐름을 닫지 않고 그 이벤트만 버림"
 tests = ["tests/channel/http/test_router.py", "-k", "백로그_상한만큼"]
 expect = "red"
-expect_output = ["raise TimeoutError from exc_val"]
+expect_output = ["AssertionError: 잘린 응답이"]
 
 [[mutation.edit]]
 file = "src/agent_os/channel/http/runs.py"

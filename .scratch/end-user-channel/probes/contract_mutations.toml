@@ -315,7 +315,7 @@ new = '''
 name = "도는 실행에 붙지 않는다"
 tests = ["tests/channel/http/test_end_user.py", "-k", "도는_실행에_붙은_구독"]
 expect = "red"
-expect_output = ["raise TimeoutError from exc_val"]
+expect_output = ["AssertionError: 도는 실행에 붙은 구독이"]
 
 [[mutation.edit]]
 file = "src/agent_os/channel/http/end_user.py"

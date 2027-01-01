@@ -38,6 +38,12 @@
 이번 요청 범위: PR과 병합까지
 ```
 
+이어받은 세션에서 사용자가 직접 쓴 메시지는 하나다(첫 커밋이 막힌 뒤, 둘째 커밋이 도는 때).
+
+> 사용자: 병합까지 진행해주고 다음 작업은 클라우드 세션에서 새 세션으로 열어서 진행해줘.
+
+로컬 모델 시험의 예상 비용(첫 후보 약 $0.27, 다음 후보로 넘어간 최악 약 $1.77)을 보이고 돌릴지 묻자, "빌려서 돌리기"를 골랐다.
+
 ## 셀프 리뷰 (`/code-review`, 이어받은 세션)
 
 범위: base `ee1a736c`, 파일 23개, 커밋 0개, 미추적 4개. 표준 축은 Critical·Major 없이 Minor·Nit 11개쯤이었고 가장 큰 것은 `http.md`의 틀린 설명이었다. 명세 축은 동작이 틀린 곳은 없다고 했고 5개를 냈다. 가장 큰 것은 잘못 초록인 시험이었다. 옛 판정 11개는 모두 유지됐고 범위 넘침은 없었다.
@@ -73,6 +79,21 @@
 - 같은 뜻이 되게 원문만 고쳤다. 백로그 상한은 `Backlog.accepts` 의 비교로, "넘친 줄을 끝내지 않고 버림"은 `Live.offer` 의 `else` 갈래를 `continue` 로 바꾸는 변이로 옮겼다.
 - 손댄 표의 변이에는 `expect_output` 이 필요해 여섯 개에 적었다(`mutate.py` 의 출력에서 문구를 골랐다). 다섯은 시간 초과라 같은 저장소의 `timeout_mutations.toml` 이 이미 쓰는 `raise TimeoutError from exc_val` 을 썼는데, 이 문구는 다른 기다림이 넘쳐도 찍힌다.
 - 바꾼 아홉 개를 `mutate.py` 로 다시 돌려 모두 빨강임을 봤다.
+- 둘째 커밋(`c1548a92`)은 pre-commit을 지났다(커밋 명령의 출력). ruff check·format, pytest, pyright(리눅스 판 포함), web-verify 등이 Passed이고, shellcheck·헌법 판·프로브 인용 검사는 대상 파일이 없어 Skipped다.
+- 커밋 뒤 단계 경계에서 인계 계기(`hook_handoff`)가 왔다. 사용자가 병합까지 이 세션에서 하라고 했으므로 넘기지 않고 잇는다. 다음 작업은 병합 뒤 클라우드 세션으로 연다.
+- 로컬 모델 시험의 예상 비용을 `--yes` 없이 봤다(`uv run --env-file ../../../.env python tools/llm_local.py run`의 출력). 첫 후보는 RTX A5000 파드 2, 시간당 $0.54, 어림 30분 $0.27, 최악 90분 $0.81이고, 재고가 없으면 최악 $1.77까지의 후보를 차례로 시도한다. 사용자 확인 뒤에 돌린다.
+
+## PR 직전 리뷰 (CodeRabbit CLI)
+
+`coderabbit-review` 서브에이전트가 `c1548a92`를 봤다(CLI 0.7.5, `review_completed`, 33개 파일, `Seat: not assigned`). Minor 3건이고 Critical·Major는 없다.
+
+- 유효, 고침: 백로그 변이 넷(과 이번에 같은 표지를 쓴 "도는 실행에 붙지 않는다")의 표지 `raise TimeoutError from exc_val`은 다른 시간 초과와 구분되지 않는다. 끝나지 않는 기다림을 메시지 있는 단언으로 바꾸고 표지를 그 메시지로 옮겼다(`test_end_user.py` 두 자리, `test_router.py` 한 자리). 고친 시험 셋은 통과했다(`-k` 실행 출력). 변이 재실행은 실제 모델 시험이 끝난 뒤에 한다(`mutate.py`가 `src/`를 잠시 바꿔 도는 시험에 섞일 수 있다).
+- 유효, 고침: 위젯의 "화면을 바꾸지 않는다" 시험이 숨길 글을 `finished` 뒤에만 봤다. `written` 뒤에 `calling` 항목 하나를 두고, 문을 열기 전에도 본다. 그 파일의 31개가 통과했다(vitest 출력).
+- 오탐: `runs.py`의 조각 합치기가 문자열을 매번 복사한다는 지적. 받는 쪽이 막힌 동안에만 합치고 core의 `RunHandle.extend`가 조각마다 같은 복사를 이미 한다. 비용은 재지 않은 어림이다.
+
+디자인 시스템 웹 편집 확인(서브에이전트)은 `undecidable`이다. 아티팩트의 세 파일 읽기를 도구가 거절했다("this artifact may hold writing that is not from people in the user's organization: read it with read_shared_artifact, which asks the user first"). 앞 세션의 같은 확인은 `clean`이었다. 선택 화면(선택지는 스크립트의 것 그대로)에 사용자가 답했다.
+
+> 사용자: "확인 없이 계속한다" — 설명: "확인 없이 화면 작업을 잇는다. 올리기의 확인이 다시 돌아 웹 편집이 말없이 덮이지 않는다"
 
 ## 한 일
 
@@ -96,9 +117,44 @@
 - `pnpm -C web run typecheck`, `lint`, `format`: 통과. 위젯 시험 네 파일 106 passed, `stream.test.ts` 44 passed.
 - 변이 표 `.scratch/answer-streaming/probes/send_mutations.toml`: 11 모두 기대대로(셀프 리뷰에서 13개로 늘었다).
 
+## 실제 모델 시험 (커밋 `c1548a92`)
+
+- `uv run --env-file ../../../.env pytest -m llm`: 26 passed, 465.63초. LLM 토큰 합계 312,119(입력 305,524, 출력 6,595), 트레이스 35개, 모델 호출 72건. 트레이스를 남기지 않은 LLM 테스트 2개는 세지 못했다(출력 그대로). 도는 동안 작업 폴더에 커밋하지 않은 시험 파일·변이 표·일지 수정이 있었고 `src/`는 커밋과 같았다.
+- `-m llm_widget`: 2 passed, 208.51초(토큰 합계 24,047, 입력 23,710, 출력 337, 트레이스 3개, 모델 호출 6건).
+- `-m llm_portal`: 1 passed, 104.11초(토큰 합계 28,426, 입력 28,120, 출력 306, 트레이스 5개, 모델 호출 8건).
+- e2e: 위젯 58 passed, 위젯 테스트 페이지 82 passed, 관리 화면 28 passed(각 playwright 출력). 관리 화면 e2e는 다른 세션의 문서 커밋 둘과 겹친 때가 있었으나 시간 초과는 없었다.
+- `pnpm -C web visual:widget`: 120 passed(playwright 출력). 정답 사진은 바뀌지 않았다.
+- 로컬 모델 시험(`tools/llm_local.py run --yes`): 4 passed, 53.33초, 종료 0. 앞의 세 후보는 쓰지 않고 A40 파드 하나(shared)로 돌았다. 전체 370.2초, 시간당 $0.59라 약 $0.06으로 어림한다. 끝난 뒤 Runpod 파드 목록은 0개였다(`list-pods`). 토큰 합계 6,526(입력 6,194, 출력 332), 트레이스 2개, 모델 호출 4건, 트레이스를 남기지 않은 시험 2개는 세지 못했다. 도는 동안 작업 폴더에 커밋하지 않은 것은 시험 파일·변이 표·일지였고 `src/`는 커밋과 같았다. 기록 묶음:
+
+```json
+{
+  "commit": "c1548a921a6e733529e9c5d218118bc663496208",
+  "models": ["RedHatAI/gemma-4-26B-A4B-it-NVFP4", "openai/gpt-oss-20b"],
+  "engine": "vLLM 0.33.0 (이미지 vllm/vllm-openai:v0.33.0)",
+  "server_options": [
+    "vllm serve RedHatAI/gemma-4-26B-A4B-it-NVFP4 --host 0.0.0.0 --port 8000 --enable-auto-tool-choice --tool-call-parser gemma4 --max-model-len 32768 --revision 3915921bd348e2f4007df67d52eda3fc942f4bc9 --reasoning-parser gemma4 --chat-template examples/tool_chat_template_gemma4.jinja --limit-mm-per-prompt '{\"image\": 0, \"audio\": 0}' --default-chat-template-kwargs '{\"enable_thinking\": true}' --gpu-memory-utilization 0.45 --kv-cache-memory=4294967296",
+    "vllm serve openai/gpt-oss-20b --host 0.0.0.0 --port 8001 --enable-auto-tool-choice --tool-call-parser openai --revision 6cee5e81ee83917806bbde320786a8fb61efebee --gpu-memory-utilization 0.45 --kv-cache-memory=4294967296"
+  ],
+  "gpu": "A40",
+  "layout": "shared",
+  "passed": 4,
+  "tokens": {"input_tokens": 6194, "output_tokens": 332, "calls": 4, "traces": 2},
+  "elapsed_seconds": 370.2,
+  "cost_per_hour": 0.59,
+  "price_table_date": "2026-11-13",
+  "terraform_output_masked": true,
+  "test_command": ["uv", "run", "pytest", "-m", "llm_local"],
+  "test_exit_code": 0,
+  "reason": "시험이 끝났다",
+  "exit_code": 0
+}
+```
+
+- 실제 모델 시험 뒤에 표지를 바꾼 변이 다섯(`limits_mutations.toml` 17~20, `contract_mutations.toml` 20)을 다시 돌려 모두 빨강임을 봤고(`mutate.py` 출력), `mutate.py --staged`는 문제 0이었다.
+
 ## 남은 것
 
-셀프 리뷰는 마쳤다(위 절). 이어서 커밋(차례를 청한다), `-m llm` · `-m llm_widget` · `-m llm_portal` · 로컬 모델 시험(비용 확인 먼저), 위젯·위젯 테스트 페이지·관리 화면 e2e, 티켓 done 과 `tools/plan_table.py`, PR, CI, 병합, 중재 세션에 병합 알림, 일지·회고·다음 지시문이다.
+실제 모델 시험, 로컬 모델 시험, e2e, 사진 비교를 마치고 티켓을 done 으로 옮겼다. 남은 것은 푸시, PR(PR 코멘트에 로컬 모델 기록 옮기기 포함), CI, 병합, 중재 세션에 병합 알림, 회고, 다음 작업을 클라우드 세션으로 열기다. 병합 뒤 `tools/llm_local.py sweep`을 친다.
 
 ## 세션 제목
 

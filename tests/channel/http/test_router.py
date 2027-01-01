@@ -1812,8 +1812,9 @@ async def test_받는_쪽이_백로그_상한만큼_뒤처지면_그_연결만_�
         model.gate.clear()
         await _until(model.waiting.is_set)
         wire.release()
-        async with asyncio.timeout(5):
-            await call
+        done, _ = await asyncio.wait([call], timeout=5)
+        assert done, "잘린 응답이 끝나지 않았다"
+        await call
         cut_while_running = trace.status(RunId("run-1")) == "unfinished"
         model.gate.set()
         await _until(lambda: trace.status(RunId("run-1")) == "finished")
