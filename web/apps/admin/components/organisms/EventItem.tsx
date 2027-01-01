@@ -50,6 +50,7 @@ const FIELD_NAMES = {
   deciding_account: "결정한 계정",
   reason: "사유",
   output: "출력",
+  stopped: "실행 중지",
   error: "에러",
   cause: "실패 원인",
   summary: "요약 글",
@@ -85,6 +86,43 @@ function isAudience(value: unknown): value is Audience {
   return typeof value === "string" && Object.hasOwn(AUDIENCE_TEXT, value);
 }
 
+/** 사람이 멈춘 실행의 끝 이벤트에 서는 칸. 계약의 값이다. */
+type RunStop = NonNullable<Extract<TraceEvent, { type: "run_finished" }>["stopped"]>;
+
+/** 실행 중지의 안쪽 칸 앞에 붙이는 말(answer-streaming 명세). `FIELD_NAMES` 와 같은 까닭으로 `Record` 다. */
+const STOP_NAMES = {
+  account: "중지한 계정",
+  called_tools: "부른 도구",
+  cut_tools: "부르던 중에 끊은 도구",
+  maybe_done_tools: "이미 처리됐을 수 있는 도구",
+} as const satisfies Record<keyof RunStop, string>;
+
+function isStopField(name: string): name is keyof RunStop {
+  return Object.hasOwn(STOP_NAMES, name);
+}
+
+/**
+ * 실행 중지의 계약 모양인지. 바깥에서 온 텍스트라 타입을 믿지 않고 본다. 모양이 아니면 다른 값처럼 글자로 내려간다.
+ */
+function isRunStop(value: unknown): value is RunStop {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "account" in value &&
+    (value.account === null || typeof value.account === "string") &&
+    "called_tools" in value &&
+    isToolNames(value.called_tools) &&
+    "cut_tools" in value &&
+    isToolNames(value.cut_tools) &&
+    "maybe_done_tools" in value &&
+    isToolNames(value.maybe_done_tools)
+  );
+}
+
+function isToolNames(value: unknown): value is readonly string[] {
+  return Array.isArray(value) && value.every((name) => typeof name === "string");
+}
+
 /**
  * 이벤트 하나. 카드(`Card`, 안쪽 3)이고 머리는 종류(`type`)와 시각의 `h3` 이다(admin-style 티켓 07). 시각은 트레이스의
  * 글자 그대로다. 필드를 서버가 준 차례대로, 용어집의 말과 계약의 이름을 함께 보인다(스토리 31). 모르는 종류는 원문
@@ -102,10 +140,7 @@ export function EventItem({ event }: { readonly event: TraceEvent }) {
             .filter(([name]) => name !== "type" && name !== "run_id")
             .map(([name, value]) => (
               <Fragment key={name}>
-                <dt className="text-small text-text-muted">
-                  {isEventField(name) ? `${FIELD_NAMES[name]} ` : null}
-                  <code className="font-mono">{name}</code>
-                </dt>
+                <FieldTerm name={name} label={isEventField(name) ? FIELD_NAMES[name] : null} />
                 <dd
                   className={`mb-2 whitespace-pre-wrap wrap-anywhere last:mb-0 ${valueClass(name, value)}`}
                 >
@@ -137,20 +172,33 @@ function EventHeading({ event }: { readonly event: TraceEvent }) {
   );
 }
 
+/** 필드의 이름 칸. 쓰는 말이 있으면 계약의 이름 앞에 붙인다. */
+function FieldTerm({ name, label }: { readonly name: string; readonly label: string | null }) {
+  return (
+    <dt className="text-small text-text-muted">
+      {label === null ? null : `${label} `}
+      <code className="font-mono">{name}</code>
+    </dt>
+  );
+}
+
 /**
  * 값 칸의 글자. 도구 이름은 고정폭 `font-medium` 이다(`.claude/rules/web-design.md`). 시각과 글자가 아닌 JSON 값(수,
- * 참거짓, 객체, 배열)은 고정폭이고, 나머지 글자는 표의 글자다.
+ * 참거짓, 객체, 배열)은 고정폭이고, 나머지 글자는 표의 글자다. 실행 중지의 칸은 안쪽 칸마다 글자를 따로 정한다.
  */
 function valueClass(name: string, value: unknown): string {
   if (name === "tool") {
     return "font-mono text-mono font-medium";
+  }
+  if (name === "stopped" && isRunStop(value)) {
+    return "text-table";
   }
   return name === "ts" || typeof value !== "string" ? "font-mono text-mono" : "text-table";
 }
 
 /**
  * 필드 값 하나. 실행 식별자 필드의 문자열 값과 비지 않은 바로가기 지도는 그 실행으로 가는 링크이고, 글을 보는 쪽은
- * 쓰는 말이며, 나머지는 글자다(`asText`).
+ * 쓰는 말이고, 실행 중지는 안쪽 칸의 목록이며, 나머지는 글자다(`asText`).
  */
 function FieldValue({ name, value }: { readonly name: string; readonly value: unknown }) {
   if (!isEventField(name)) {
@@ -164,6 +212,46 @@ function FieldValue({ name, value }: { readonly name: string; readonly value: un
   }
   if (name === "audience" && isAudience(value)) {
     return AUDIENCE_TEXT[value];
+  }
+  if (name === "stopped" && isRunStop(value)) {
+    return <Stopped stopped={value} />;
+  }
+  return asText(value);
+}
+
+/**
+ * 실행 중지. 안쪽 칸을 서버가 준 차례대로 이름과 함께 보인다. 계정이 없으면 최종 사용자가 멈춘 것이고, 도구 이름은
+ * 글자 그대로 고정폭이다. 화면이 빌드된 뒤 서버에서 느는 칸은 이름만 보이고 값은 글자다.
+ */
+function Stopped({ stopped }: { readonly stopped: RunStop }) {
+  return (
+    <dl className="flex flex-col gap-1 pl-3">
+      {Object.entries<unknown>(stopped).map(([name, value]) => (
+        <Fragment key={name}>
+          <FieldTerm name={name} label={isStopField(name) ? STOP_NAMES[name] : null} />
+          <dd>
+            <StopValue name={name} value={value} />
+          </dd>
+        </Fragment>
+      ))}
+    </dl>
+  );
+}
+
+function StopValue({ name, value }: { readonly name: string; readonly value: unknown }) {
+  if (name === "account" && value === null) {
+    return "최종 사용자";
+  }
+  if (isStopField(name) && isToolNames(value) && value.length > 0) {
+    return (
+      <ul className="font-mono text-mono font-medium">
+        {value.map((tool, index) => (
+          // 런타임은 같은 이름을 한 번만 적지만 여기는 받은 값을 그대로 그려, 겹쳐 와도 열쇠가
+          // 겹치지 않게 자리를 붙인다. 목록은 바뀌지 않는다.
+          <li key={`${String(index)}:${tool}`}>{tool}</li>
+        ))}
+      </ul>
+    );
   }
   return asText(value);
 }

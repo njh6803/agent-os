@@ -85,6 +85,15 @@ async def test_도구_명세는_그_도구를_낸_서버_플러그인의_이름�
     }
 
 
+async def test_읽기만_한다고_밝힌_도구만_읽기만이다() -> None:
+    """서버가 참이라고 밝힌 도구만이다. 거짓이라 밝혔거나 아무것도 밝히지 않은 도구는 바꿀 수
+    있다고 본다(ADR 0042 의 2026-12-31 이력)."""
+    async with _fixture_connection() as connection:
+        read_only = {spec.name: spec.read_only for spec in connection.tools()}
+
+    assert read_only == {"add": True, "fail": False, "blocks": False}
+
+
 async def test_같은_이름의_도구를_낸_서버_둘은_두_서버_이름을_든_값_오류다() -> None:
     """같은 픽스처 서버를 두 플러그인 이름으로 열어 같은 이름을 만든다. 예외는 예외 그룹이 아니라
     정한 내장 타입 그대로 나와야 한다. 앞서 연 서버의 태스크 그룹이 그것을 감싸는 길을 문맥이

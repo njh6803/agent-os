@@ -631,12 +631,14 @@ class Clock(Protocol):
 @dataclass(frozen=True)
 class ToolSpec:
     """모델에게 붙일 도구 하나. server 는 그 도구를 낸 서버 플러그인의 이름이고 input_schema 는
-    JSON Schema."""
+    JSON Schema. read_only 는 서버가 그 도구를 읽기만 한다고 밝힌 것이고 밝히지 않았으면 거짓이다.
+    실행 중지의 '처리됐을 수 있는 도구' 알림에만 쓴다(ADR 0042 의 2026-12-31 이력)."""
 
     name: str
     server: PluginName
     description: str
     input_schema: Mapping[str, Json]
+    read_only: bool = False
 
 
 @dataclass(frozen=True)

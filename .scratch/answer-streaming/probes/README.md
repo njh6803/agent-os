@@ -25,6 +25,7 @@ answer-streaming의 설계(ADR 0075)와 명세(`.scratch/answer-streaming/spec.m
 | `receive_mutations.toml` | 티켓 02의 어댑터 시험 가운데 구현 전부터 초록이던 것이 실제로 재는지. 감싸기와 가름을 빼는 변이 다섯을 넣어 빨개지는지 본다 | 티켓 02 | 없다. `uv run python tools/mutate.py .scratch/answer-streaming/probes/receive_mutations.toml` |
 | `handle_mutations.toml` | 티켓 03의 코어 시험이 재는지. 표시, 실행 손잡이, 글 조각의 규칙을 하나씩 망가뜨려 빨개지는지 보는 변이 17개다. 시험 대부분은 구현 뒤에 썼고, 결말 뒤의 조각, `whole`의 반쪽 그림글자, 결말 없이 닫은 스트림, 재개 뒤의 표시를 재는 시험은 리뷰 뒤 고치기 전에 빨강을 봤다 | 티켓 03 | 없다. `uv run python tools/mutate.py .scratch/answer-streaming/probes/handle_mutations.toml` |
 | `send_mutations.toml` | 티켓 04의 시험이 재는지. 받는 쪽마다의 줄이 조각을 세고 합치는 규칙, 결정 응답의 실행 손잡이, `so_far`를 보내는 조건, 중간 글과 다 쓴 글을 가르는 조건, 클라이언트가 `writing`을 알아보는 조건을 하나씩 망가뜨려 빨개지는지 보는 변이 13개다 | 티켓 04 | `web/node_modules`. `uv run python tools/mutate.py .scratch/answer-streaming/probes/send_mutations.toml` |
+| `stop_mutations.toml` | 티켓 09의 시험이 재는지. 실행 중지를 받아들이는 때, 결말, 기록, 도구의 읽기만 칸의 규칙을 하나씩 망가뜨려 빨개지는지 보는 변이 19개다. 넷(닫힌 손잡이, 시작 이벤트에서 닫은 스트림, 다시 부르기의 쉼 뒤 확인, 요약 뒤 확인)은 셀프 리뷰를 반영하며 더했고, 하나(지어낸 거부 뒤의 성공한 호출)는 푸시 뒤 보안 검토를 반영하며 더했다 | 티켓 09 | 없다. `uv run python tools/mutate.py .scratch/answer-streaming/probes/stop_mutations.toml` |
 
 ## 2026-12-30 결과
 

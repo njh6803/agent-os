@@ -1,0 +1,306 @@
+# answer-streaming 09: 실행 중지의 규칙을 하나씩 망가뜨려 시험이 재는지 본다. 구현 뒤에 초록을 본 가드와
+# 순수 함수가 대상이다.
+# 실행: uv run python tools/mutate.py .scratch/answer-streaming/probes/stop_mutations.toml
+
+[[mutation]]
+name = "승인자가 거부한 호출도 부른 도구로 셈"
+tests = ["tests/core/test_stop.py"]
+expect = "red"
+expect_output = ["Left contains one more item: 'send'"]
+
+[[mutation.edit]]
+file = "src/agent_os/core/stop.py"
+old = '''
+                (denied and not event.ok)
+                or event.rule in _REFUSED
+'''
+new = '''
+                event.rule in _REFUSED
+'''
+
+[[mutation]]
+name = "지어낸 거부 뒤의 성공한 호출도 뺌"
+tests = ["tests/core/test_stop.py"]
+expect = "red"
+expect_output = ["Right contains one more item: 'send'"]
+
+[[mutation.edit]]
+file = "src/agent_os/core/stop.py"
+old = '''
+                (denied and not event.ok)
+'''
+new = '''
+                denied
+'''
+
+[[mutation]]
+name = "읽기만 하는 도구도 처리됐을 수 있는 도구에 듦"
+tests = ["tests/core/test_stop.py"]
+expect = "red"
+expect_output = ["At index 0 diff: 'look' != 'send'"]
+
+[[mutation.edit]]
+file = "src/agent_os/core/stop.py"
+old = '''
+        maybe_done_tools=tuple(name for name in called_tools if name not in read_only),
+'''
+new = '''
+        maybe_done_tools=called_tools,
+'''
+
+[[mutation]]
+name = "기록을 써도 나간 호출에서 지우지 않음"
+tests = ["tests/core/test_run.py", "-k", "중지 or 멈추면 or 받아들"]
+expect = "red"
+expect_output = ["Left contains 2 more items, first extra item: 'fail'"]
+
+[[mutation.edit]]
+file = "src/agent_os/core/stop.py"
+old = '''
+        self._calls = [call for call in self._calls if call.record is not event]
+'''
+new = '''
+        _ = event
+'''
+
+[[mutation]]
+name = "줄에 세울 때 나간 호출에서 지움"
+tests = ["tests/core/test_run.py", "-k", "이름이_남은_호출은"]
+expect = "red"
+expect_output = ["At index 1 diff: 'slow' != 'look'"]
+
+[[mutation.edit]]
+file = "src/agent_os/core/run.py"
+old = '''
+            sent.record = self._record_tool_call(name, masked, result, recorded)
+'''
+new = '''
+            sent.record = self._record_tool_call(name, masked, result, recorded)
+            self._outgoing.written(sent.record)
+'''
+
+[[mutation]]
+name = "붙잡은 실패가 있어도 중지를 받아들임"
+tests = ["tests/core/test_run.py", "-k", "로그인_요구에_닿아 or 결말이_정해진_뒤"]
+expect = "red"
+expect_output = ["At index 0 diff: True != False"]
+
+[[mutation.edit]]
+file = "src/agent_os/core/run.py"
+old = '''
+            or self._held is not None
+'''
+new = '''
+'''
+
+[[mutation]]
+name = "글을 고정하지 않고 떠 둠"
+tests = ["tests/core/test_run.py", "-k", "중지 or 멈추면 or 받아들"]
+expect = "red"
+expect_output = ["Left contains one more item: 'so_far'"]
+
+[[mutation.edit]]
+file = "src/agent_os/core/run.py"
+old = '''
+        written = "" if self._handle is None else self._handle.freeze()
+'''
+new = '''
+        written = "" if self._handle is None else self._handle.writing
+'''
+
+[[mutation]]
+name = "시작 전에 받아들인 중지를 듣지 않음"
+tests = ["tests/core/test_run.py", "-k", "시작_이벤트를_받자마자"]
+expect = "red"
+expect_output = ["assert {} is None"]
+
+[[mutation.edit]]
+file = "src/agent_os/core/run.py"
+old = '''
+        # 시작 전에 받아들인 중지는 요약도 도구 연결도 하지 않는다.
+        if self.stopped():
+            return
+'''
+new = '''
+'''
+
+[[mutation]]
+name = "멈춘 실행의 문이 나간 호출을 기다림"
+tests = ["tests/core/test_run.py", "-k", "나간_호출을_기다리지_않는다"]
+expect = "red"
+expect_output = ["나간 호출을 기다렸다: True"]
+timeout = 300
+
+[[mutation.edit]]
+file = "src/agent_os/core/run.py"
+old = '''
+            if not self._stopped():
+                await self.drain()
+'''
+new = '''
+            await self.drain()
+'''
+
+[[mutation]]
+name = "중지 뒤에도 에이전트의 끝남을 흘림"
+tests = ["tests/core/test_run.py", "-k", "중지 or 멈추면 or 받아들"]
+expect = "red"
+expect_output = ["Left contains one more item: 'run_finished'"]
+
+[[mutation.edit]]
+file = "src/agent_os/core/run.py"
+old = '''
+        if self._stopped():
+            return [event for event in taken if not isinstance(event, RunFinished)]
+'''
+new = '''
+'''
+
+[[mutation]]
+name = "중지를 끊긴 것으로 보지 않음"
+tests = ["tests/core/test_run.py", "-k", "중지 or 멈추면 or 받아들"]
+expect = "red"
+expect_output = ["Left contains one more item: 'send'"]
+
+[[mutation.edit]]
+file = "src/agent_os/core/run.py"
+old = '''
+        return self.paused or self._login_required or self._stopped()
+'''
+new = '''
+        return self.paused or self._login_required
+'''
+
+[[mutation]]
+name = "멈춘 실행에 일시정지를 냄"
+tests = ["tests/core/test_run.py", "-k", "중지 or 멈추면 or 받아들"]
+expect = "red"
+expect_output = ["At index 0 diff: 'run_paused' != 'run_finished'"]
+
+[[mutation.edit]]
+file = "src/agent_os/core/run.py"
+old = '''
+        complete = self._in_flight == 0 and not self._cut and not self._stopped()
+'''
+new = '''
+        complete = self._in_flight == 0 and not self._cut
+'''
+
+[[mutation]]
+name = "중지 뒤에 끊긴 모델 호출을 다시 부름"
+tests = ["tests/core/test_run.py", "-k", "중지 or 멈추면 or 받아들"]
+expect = "red"
+expect_output = ["끊긴 호출을 다시 불렀다: 2번"]
+
+[[mutation.edit]]
+file = "src/agent_os/core/run.py"
+old = '''
+        self._receiving = Receiving(prepared.receive, silence=run_seconds / 2, stopped=self.stopped)
+'''
+new = '''
+        self._receiving = Receiving(prepared.receive, silence=run_seconds / 2)
+'''
+
+[[mutation]]
+name = "에이전트가 채운 중지 칸을 통과시킴"
+tests = ["tests/core/test_run.py", "-k", "런타임_전용_칸"]
+expect = "red"
+expect_output = ["At index 1 diff: 'run_finished' != 'run_failed'"]
+
+[[mutation.edit]]
+file = "src/agent_os/core/run.py"
+old = '''
+        case RunFinished(stopped=stopped) if stopped is not None:
+            raise RuntimeError(f"에이전트는 run_finished 의 stopped 칸을 채울 수 없다: {run_id}")
+'''
+new = '''
+'''
+
+[[mutation]]
+name = "닫힌 손잡이의 중지 요청을 받아들임"
+tests = ["tests/core/test_run.py", "-k", "끝남을_낸_뒤_도구를"]
+expect = "red"
+expect_output = ["At index 0 diff: True != False"]
+
+[[mutation.edit]]
+file = "src/agent_os/core/handle.py"
+old = '''
+        if self._closed and not self._frozen:
+            return False
+'''
+new = '''
+'''
+
+[[mutation]]
+name = "시작 이벤트에서 닫은 스트림은 손잡이를 닫지 않음"
+tests = ["tests/core/test_run.py", "-k", "결말_없이_닫았거나"]
+expect = "red"
+expect_output = ["assert True is False"]
+
+[[mutation.edit]]
+file = "src/agent_os/core/run.py"
+old = '''
+    with _closed_at_exit(handle):
+        yield started
+        with anyio.move_on_after(seconds) as deadline:
+'''
+new = '''
+    yield started
+    with _closed_at_exit(handle):
+        with anyio.move_on_after(seconds) as deadline:
+'''
+
+[[mutation]]
+name = "다시 부르기의 중지 확인을 쉼 앞에서 함"
+tests = ["tests/core/test_run.py", "-k", "다시_부르기를_기다리는"]
+expect = "red"
+expect_output = ["끊긴 호출을 다시 불렀다: 2번"]
+
+[[mutation.edit]]
+file = "src/agent_os/core/receiving.py"
+old = '''
+            await anyio.sleep(pause)
+            # 쉼 앞이 아니라 뒤에서 본다. 취소를 막아 둔 코드는 쉼이 끝날 때까지 돌고, 그 사이에
+            # 중지를 받아들였을 수 있다.
+            if receiving.stopped():
+                raise
+'''
+new = '''
+            if receiving.stopped():
+                raise
+            await anyio.sleep(pause)
+'''
+
+[[mutation]]
+name = "요약을 끝낸 뒤에 중지를 보지 않음"
+tests = ["tests/core/test_run.py", "-k", "요약_모델이_취소를_삼켜도"]
+expect = "red"
+expect_output = ["At index 1 diff: 'conversation_summarized' != 'run_finished'"]
+
+[[mutation.edit]]
+file = "src/agent_os/core/run.py"
+old = '''
+            # 요약 모델이 취소를 삼키고 답을 냈어도 중지가 결말이다.
+            if self.stopped():
+                return
+'''
+new = '''
+'''
+
+[[mutation]]
+name = "읽기만이라 밝혀도 읽기만이 아님"
+tests = ["tests/adapters/test_mcp.py", "-k", "읽기만"]
+expect = "red"
+expect_output = ["{'add': False} != {'add': True}"]
+
+[[mutation.edit]]
+file = "src/agent_os/adapters/mcp.py"
+old = '''
+                read_only=(
+                    route.tool.annotations is not None
+                    and route.tool.annotations.read_only_hint is True
+                ),
+'''
+new = '''
+                read_only=False,
+'''
