@@ -51,9 +51,13 @@ open-session을 부른다 2027-01-01T01:58:08Z
 
 - **회고 덧붙임.** 남은 화면을 보내게 하면 한 브랜치를 두 세션이 쥐어, `handoff.md`대로 잇고 남은 화면은 보내지 말라고 알렸다. 열린 `handoff-failed-open-asks-to-send-leftover`의 10회차로 센다. 열기가 멈춘 까닭(환경 버튼을 찾지 못함)은 `origin/dev`의 PR 904가 고친 것이라 따로 세지 않는다. 열기가 쓴 스크립트는 당겨지지 않은 루트의 옛 사본이었다.
 - **합치기.** `origin/dev`를 합쳤고 충돌은 예상대로 `mutation-table-checked-late` 하나였다. 이 브랜치의 "어디로" 줄과 `origin/dev`의 "승인" 줄을 모두 남겼다.
-- **병합 커밋 1회차(빨강).** 값싼 검사는 지났고 두 곳이 빨갰다. `pytest`는 1 failed, 12088 passed였고 실패는 `test_journal_names.py`다. 이 일지의 이름 앞부분 `2027-01-01-0017`이 `origin/dev`의 `open-session-env-menu-and-button` 일지와 겹쳐, `git mv`로 `2027-01-01-1135-...`로 옮기고 인용을 고쳤다. `web-verify`는 `lucide-react`의 `square` 아이콘을 다시 최적화하며 `optimized dependencies changed. reloading`을 찍고 테스트 파일 47개가 실패했다. 열린 `vite-reoptimizes-new-dependency-after-merge`의 9회차로 센다. 코드는 고치지 않고 다시 커밋한다.
+- **병합 커밋 1회차(빨강).** 값싼 검사는 지났고 두 곳이 빨갰다. `pytest`는 1 failed, 12088 passed였고 실패는 `test_journal_names.py`다. 이 일지의 이름 앞부분 `2027-01-01-0017`이 `origin/dev`의 `open-session-env-menu-and-button` 일지와 겹쳐, `git mv`로 `2027-01-01-1135-...`로 옮기고 인용을 고쳤다. `web-verify`는 `lucide-react`의 `square` 아이콘을 다시 최적화하며 `optimized dependencies changed. reloading`을 찍고 테스트 파일 47개가 실패했다. 열린 `vite-reoptimizes-new-dependency-after-merge`에 회차를 더한다(아래 "회차 옮김"). 코드는 고치지 않고 다시 커밋한다.
 - **병합 커밋 2회차(빨강).** `web-verify`는 지났고 `pytest`만 2 failed, 12087 passed였다(2023초). `test_rerun_runner.py`의 동시 실행 시험 둘이 `assert 1 == 2`였다(두 회차가 겹치지 않았다). 그 파일만 따로 돌리면 63 passed였고(116초), 그때 CPU는 69%, 다른 체크아웃의 시험은 `rag-engine` 하나였다(`Win32_Process`를 손으로 봤다). 앞의 "커밋 시도" 3회차와 같은 종류(닫힌 0306)라 회차는 더하지 않고, 시험을 고치지 않고 다시 커밋한다.
 - **병합 커밋 3회차(git 오류).** 검사는 모두 지났고(`parallel-checks` 1134초) 커밋을 만들던 git 2.32가 `BUG: commit-reach.c:83: bad generation skip 9223372036854775807 > 914 at b59772851…`로 끝났다(종료 3). 공유하는 `.git/objects/info/commit-graph`가 검사 도중인 12:15에 다시 쓰여 있었고, `git commit-graph verify`는 지났고 `git merge-base --independent HEAD MERGE_HEAD`로는 재현되지 않았다. 다른 세션이 색인을 바꿔 난 것으로 어림한다. 4회차는 `git -c core.commitGraph=false commit`으로 그 색인을 읽지 않고 커밋한다. 검사는 건너뛰지 않는다.
+- **병합 커밋 4회차(초록).** `f0209daec`가 만들어졌다.
+- **차례 양보.** 4회차가 도는 동안 `rag-engine`의 `feature/07-backup-test-compares-every-table` 세션이 자기 커밋 동안 새 전체 실행을 미뤄 달라고 부탁해 받았다. 4회차가 끝난 것을 알렸고, 그 세션이 "반납"을 알리기 전에는 이 PC에서 전체 검사를 돌리지 않는다.
+- **`origin/dev` 한 커밋 더 합침.** 푸시 전 훅이 한 커밋 뒤처졌다고 막아 PR 905(`77d9101d8`)를 충돌 없이 합쳤다(이 합치기에는 pre-commit이 돌지 않는다). 합친 뒤의 전체 검증은 위 양보 때문에 로컬에서 돌리지 않고 PR의 CI에 맡긴다. 로컬에서는 대기열·일지 이름·pre-commit 차례의 시험만 쳤다.
+- **회차 옮김.** PR 905부터 항목을 쓴 뒤의 회차는 일지마다의 회차 파일에 적는다. 이 브랜치가 승인 줄에 더한 셋(`handoff-failed-open-asks-to-send-leftover`, `run-checks-out-of-memory-with-parallel-sessions`, `vite-reoptimizes-new-dependency-after-merge`)을 `origin/dev`의 판으로 되돌리고 회차 파일로 옮겼다. `tools/queue_open_rows.py`가 센 값은 차례로 10회차, 13회차, 10회차다(vite는 `origin/dev`가 그 사이 한 회차를 더했다).
 open-session을 부른다 2026-12-31T15:18:10Z
 
 ## 셀프 리뷰(새 세션, 2027-01-01)
