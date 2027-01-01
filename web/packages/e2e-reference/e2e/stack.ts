@@ -384,9 +384,13 @@ async function takeDown(
       failures.push(`${what}: 종료 ${String(outcome.code)}\n${outcome.stderr}`);
     }
   };
-  await attempt("manage.sh down", "bash", ["manage.sh", "down"], bundle);
-  // 처음 채우기가 멈춘 곳은 .env 가 없어 compose 가 읽지 못하고, 컨테이너도 만들지 않았다.
-  for (const side of SIDES.filter((name) => existsSync(join(bundle, name, ".env")))) {
+  // .env 가 없는 폴더는 compose 가 읽지 못한다. 관리 명령은 두 폴더를 모두 읽어야 0 으로 끝나므로, 하나라도 없으면
+  // 치지 않는다. 처음 채우기 앞에서 멈춰 띄운 것이 없는데 "배치가 남았을 수 있다"가 찍히지 않게 하려는 것이다.
+  const filled = SIDES.filter((name) => existsSync(join(bundle, name, ".env")));
+  if (filled.length === SIDES.length) {
+    await attempt("manage.sh down", "bash", ["manage.sh", "down"], bundle);
+  }
+  for (const side of filled) {
     await attempt(
       `${side} 의 볼륨 지우기`,
       "docker",
