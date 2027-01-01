@@ -1,0 +1,1 @@
+- `origin/dev`를 합친 뒤의 커밋에서 `web-verify`가 `lucide-react`의 `square`를 다시 최적화하며 `optimized dependencies changed. reloading`을 찍고 테스트 파일 47개가 실패했다.
