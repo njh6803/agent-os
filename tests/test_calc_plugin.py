@@ -213,6 +213,14 @@ async def test_이어_가지_않은_실행의_프롬프트는_저장소_스킬_�
     assert events[-1].output == "5"
 
 
+async def test_calc_의_모델_호출은_질문한_사람이_보는_글이다(tmp_path: Path) -> None:
+    events = await _run_calc(
+        "2 더하기 3은?", model=_model("5"), trace=JsonlTrace(tmp_path), clock=CountingClock()
+    )
+
+    assert [e.audience for e in events if isinstance(e, LlmCalled)] == ["user"]
+
+
 async def test_이어_간_실행의_프롬프트는_앞_교환을_오래된_것부터_데이터라고_밝힌_블록으로_든다(
     tmp_path: Path,
 ) -> None:

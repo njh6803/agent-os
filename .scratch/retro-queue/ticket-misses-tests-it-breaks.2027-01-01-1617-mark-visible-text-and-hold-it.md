@@ -1,0 +1,1 @@
+- 10회차 2027-01-01. answer-streaming 03이 계약에 새 타입 `Audience`를 세우는데, 계약의 스키마 이름을 전부 적어 두는 `tests/channel/http/test_router.py`를 들지 않아 첫 커밋의 pytest가 1개 빨갰다.

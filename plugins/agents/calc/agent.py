@@ -33,7 +33,7 @@ class Calc:
             previous=_previous_block(ctx.conversation),
             request=request,
         )
-        output = await ctx.llm(prompt)
+        output = await ctx.llm(prompt, audience="user")
         yield RunFinished(run_id=ctx.run_id, ts=ctx.now(), output=output)
 
 

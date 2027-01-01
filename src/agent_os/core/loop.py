@@ -23,6 +23,7 @@ from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, ToolMe
 from langchain_core.messages.tool import ToolCall
 from langchain_core.runnables import Runnable
 
+from agent_os.core.handle import RunHandle
 from agent_os.core.ports import ChatModel, ToolResult, ToolSpec
 from agent_os.core.receiving import Receiving, receive
 from agent_os.sdk import Json
@@ -61,8 +62,14 @@ async def run_loop(
     raise LoopLimitExceeded(f"루프가 {max_turns}턴 안에 멈추지 않았다")
 
 
-def model_caller(model: ChatModel, specs: Sequence[ToolSpec], receiving: Receiving) -> ModelCaller:
-    """도구를 붙인 모델을 부르는 함수 하나. bind 와 Runnable 이 여기서 끝난다.
+def model_caller(
+    model: ChatModel,
+    specs: Sequence[ToolSpec],
+    receiving: Receiving,
+    handle: RunHandle | None = None,
+) -> ModelCaller:
+    """도구를 붙인 모델을 부르는 함수 하나. bind 와 Runnable 이 여기서 끝난다. `handle` 은 답의 글을
+    화면에 보이는 호출에만 준다.
 
     컨텍스트는 이것을 받아 재생이나 기록으로 감싼다. 그래서 langchain 의 Runnable 이 게이트와
     재생이 있는 자리까지 새지 않는다(CODING_STANDARDS "서드파티는 경계에서 감싼다").
@@ -70,7 +77,7 @@ def model_caller(model: ChatModel, specs: Sequence[ToolSpec], receiving: Receivi
     bound = _bind(model, specs)
 
     async def invoke(messages: Sequence[BaseMessage]) -> AIMessage:
-        return await receive(bound, messages, receiving)
+        return await receive(bound, messages, receiving, handle)
 
     return invoke
 

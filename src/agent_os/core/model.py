@@ -114,6 +114,11 @@ def joined_reply(whole: AIMessageChunk) -> AIMessage:
     )
 
 
+def mended_reply(message: AIMessage) -> AIMessage:
+    """한꺼번에 받은 응답의 글에도 조각으로 받을 때(`joined_reply`)와 같이 반쪽 문자를 합친다."""
+    return message.model_copy(update={"content": _mended_content(message)})
+
+
 def _broken_calls(names: list[str | None]) -> ValueError:
     listed = ", ".join(name or "(이름 없음)" for name in names)
     return ValueError(f"모델이 낸 도구 호출의 인자가 올바른 JSON 이 아니다: {listed}")
@@ -151,12 +156,12 @@ def tool_arguments(raw: str | None) -> Mapping[str, object] | None:
     if not raw:
         return {}
     try:
-        return _OBJECT.validate_python(json.loads(_mended(raw), strict=False))
+        return _OBJECT.validate_python(json.loads(mended(raw), strict=False))
     except ValueError:
         return None
 
 
-def _mended(text: str) -> str:
+def mended(text: str) -> str:
     """반쪽씩 온 그림글자를 하나로 합친다. 짝이 없는 반쪽은 U+FFFD 다. 그대로 두면 이벤트를 JSON
     으로 바꿀 때 직렬화가 실패한다."""
     if not any("\ud800" <= char <= "\udfff" for char in text):
@@ -167,16 +172,16 @@ def _mended(text: str) -> str:
 def _mended_content(message: AIMessage) -> str | list[str | dict[str, object]]:
     """글과 글 블록의 반쪽 문자를 합친 내용. 그 밖의 블록(생각, 도구 호출)은 그대로다."""
     if isinstance(message.content, str):
-        return _mended(message.content)
+        return mended(message.content)
     blocks: list[str | dict[str, object]] = []
     for block in message.content:
         if isinstance(block, str):
-            blocks.append(_mended(block))
+            blocks.append(mended(block))
             continue
         copied = {str(key): value for key, value in block.items()}
         written = copied.get("text")
         if isinstance(written, str):
-            copied["text"] = _mended(written)
+            copied["text"] = mended(written)
         blocks.append(copied)
     return blocks
 

@@ -8,6 +8,7 @@ import pytest
 
 from agent_os.sdk import (
     AgentContext,
+    Audience,
     BaseAgent,
     Conversation,
     Event,
@@ -33,7 +34,7 @@ class FakeContext:
     def now(self) -> datetime:
         return FIXED_NOW
 
-    async def llm(self, prompt: str) -> str:
+    async def llm(self, prompt: str, *, audience: Audience = "agent") -> str:
         return f"echo:{prompt}"
 
     async def tool(self, name: str, **args: object) -> str:

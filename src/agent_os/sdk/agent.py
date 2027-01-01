@@ -20,7 +20,7 @@ from datetime import datetime
 from typing import Protocol
 
 from agent_os.sdk.conversation import Conversation
-from agent_os.sdk.events import Event
+from agent_os.sdk.events import Audience, Event
 from agent_os.sdk.ids import RunId
 from agent_os.sdk.json import Json
 from agent_os.sdk.skill import Skill
@@ -63,7 +63,16 @@ class AgentContext(Protocol):
 
     def now(self) -> datetime: ...
 
-    async def llm(self, prompt: str) -> str: ...
+    async def llm(self, prompt: str, *, audience: Audience = "agent") -> str:
+        """모델을 부른다. 모델이 도구를 부르면 실행해 되돌리며 답할 때까지 돈다.
+
+        `audience="user"` 는 이 호출이 쓰는 글을 질문한 사람이 봐도 된다는 표시다. 표시한 글은
+        에이전트 코드가 받아서 검사하거나 고치기 **전에** 화면에 나가고, 그 사이에 사람이 멈추면
+        그 글이 그대로 그 실행의 출력이 된다. 그래서 모델의 글을 검사하거나 고친 뒤에 답으로 내는
+        에이전트는 표시하지 않는다(ADR 0075). 표시한 호출을 겹쳐 부르면 먼저 시작한 것만 나가고 뒤의
+        것은 표시하지 않은 것으로 다룬다. 두 값이 아닌 것을 넘기면 모델을 부르지 않고 예외다.
+        """
+        ...
 
     async def tool(self, name: str, **args: Json) -> str: ...
 

@@ -6,7 +6,16 @@
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime
 
-from agent_os.sdk import AgentContext, BaseAgent, Conversation, Event, RunFinished, RunId, Skill
+from agent_os.sdk import (
+    AgentContext,
+    Audience,
+    BaseAgent,
+    Conversation,
+    Event,
+    RunFinished,
+    RunId,
+    Skill,
+)
 
 FIXED_NOW = datetime(2026, 9, 21, 12, 0, tzinfo=UTC)
 
@@ -19,7 +28,7 @@ class FakeContext:
     def now(self) -> datetime:
         return FIXED_NOW
 
-    async def llm(self, prompt: str) -> str:
+    async def llm(self, prompt: str, *, audience: Audience = "agent") -> str:
         return f"echo:{prompt}"
 
     async def tool(self, name: str, **args: object) -> str:

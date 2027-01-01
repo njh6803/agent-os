@@ -21,7 +21,14 @@ from langchain_core.language_models import LanguageModelInput
 from langchain_core.messages import AIMessage, AIMessageChunk, BaseMessage
 from langchain_core.runnables import Runnable
 
-from agent_os.core.model import added_chunks, finish_reason, joined_reply, read_reply
+from agent_os.core.handle import Draft, RunHandle
+from agent_os.core.model import (
+    added_chunks,
+    finish_reason,
+    joined_reply,
+    mended_reply,
+    read_reply,
+)
 from agent_os.core.ports import ResponseCut
 from agent_os.sdk import ModelReceive
 
@@ -50,16 +57,40 @@ async def receive(
     model: Runnable[LanguageModelInput, AIMessage],
     messages: Sequence[BaseMessage],
     receiving: Receiving,
+    handle: RunHandle | None = None,
 ) -> AIMessage:
-    """모델을 한 번 부른다. 돌려주는 것은 온전한 응답 하나다."""
+    """모델을 한 번 부른다. 돌려주는 것은 온전한 응답 하나다.
+
+    `handle` 은 이 호출의 글을 화면에 보일 때만 준다. 글이 나간 뒤에 끊긴 응답은 다시 부르지 않고
+    실패다 — 다시 부르면 화면의 글과 다른 글이 온다.
+    """
     if receiving.mode is ModelReceive.WHOLE:
-        return read_reply(await model.ainvoke(list(messages)))
+        reply = mended_reply(read_reply(await model.ainvoke(list(messages))))
+        draft = _new_draft(handle)
+        if draft is not None:
+            draft.add(reply.text)
+            _finish(draft, reply)
+        return reply
     for pause in RETRY_PAUSES:
+        draft = _new_draft(handle)
         try:
-            return await _in_pieces(model, messages, receiving.silence)
+            return await _in_pieces(model, messages, receiving.silence, draft)
         except ResponseCut:
+            if draft is not None and draft.shown:
+                raise
             await anyio.sleep(pause)
-    return await _in_pieces(model, messages, receiving.silence)
+    return await _in_pieces(model, messages, receiving.silence, _new_draft(handle))
+
+
+def _new_draft(handle: RunHandle | None) -> Draft | None:
+    return None if handle is None else handle.draft()
+
+
+def _finish(draft: Draft, reply: AIMessage) -> None:
+    """답을 낸 호출의 글을 닫는다. 도구를 요청한 답의 글은 중간 글이라 든 글에서 뺀다."""
+    draft.flush()
+    if reply.tool_calls:
+        draft.set_aside()
 
 
 @asynccontextmanager
@@ -76,6 +107,25 @@ async def _in_pieces(
     model: Runnable[LanguageModelInput, AIMessage],
     messages: Sequence[BaseMessage],
     silence: float,
+    draft: Draft | None,
+) -> AIMessage:
+    """조각을 한 번 받는다. 받는 도중이나 읽다가 실패하면(취소 포함) 보인 글을 버린다."""
+    try:
+        reply = await _collect(model, messages, silence, draft)
+    except BaseException:
+        if draft is not None:
+            draft.discard()
+        raise
+    if draft is not None:
+        _finish(draft, reply)
+    return reply
+
+
+async def _collect(
+    model: Runnable[LanguageModelInput, AIMessage],
+    messages: Sequence[BaseMessage],
+    silence: float,
+    draft: Draft | None,
 ) -> AIMessage:
     """조각을 끝까지 받아 한 번에 더한다. 끝난 이유가 왔는지를 글이 비었는지보다 먼저 본다."""
     received: list[AIMessageChunk] = []
@@ -97,6 +147,8 @@ async def _in_pieces(
             if not isinstance(piece, AIMessageChunk):
                 raise TypeError(f"모델이 조각이 아닌 것을 보냈다: {type(piece).__name__}")
             received.append(piece)
+            if draft is not None:
+                draft.add(piece.text)
     whole = added_chunks(received) if received else None
     if whole is None or finish_reason(whole) is None:
         raise ResponseCut(
