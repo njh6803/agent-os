@@ -157,3 +157,43 @@ claude-review는 지적이 없었다. CodeRabbit은 Minor 4건이었고 PR 코�
 04가 PR 915로 병합돼 `origin/dev`(07410d6d)를 합쳤다. 충돌은 프로브 `README.md`의 표 한 곳이었고 두 줄을 모두 남겼다. `openapi.json`과 생성 타입은 합친 코드에서 다시 만들어도 자동 병합 결과와 같았다. 합친 코드에서 core 실행·중지, 채널 HTTP, 서버, main 시험 1624개와 ruff, pyright, 경계 검사가 통과했고 `mutate.py --staged`는 문제 0이다. 이 커밋에 리뷰 반영과 사진을 함께 싣는다.
 
 PR은 https://github.com/njh6803/agent-os/pull/913 (base dev)이다. PR을 연 뒤의 인계 계기도 위의 "첫 커밋과 인계하지 않은 까닭"과 같은 까닭으로 넘기지 않았다.
+
+## 실제 모델 시험과 e2e (커밋 `82734f49`)
+
+아래 수치는 이 세션이 그 명령의 출력에서 본 것이다.
+
+- `uv run --env-file ../../../.env pytest -m llm`: 26 passed, 12365 deselected(399.57s).
+- `pnpm -C web/apps/admin exec playwright test`: 28 passed(2.2m).
+- `uv run --env-file ../../../.env python tools/llm_local.py run --yes`: 두 모델 4개 모두 통과(종료 코드 0). 토큰 입력 6,194·출력 374·호출 4·트레이스 2(트레이스를 남기지 않은 시험 2개는 세지 못했다), 779.4초, 시간당 $0.59(가격표 2026-11-13의 값), 약 $0.13(어림). 시험 뒤 남은 파드는 0개다(Runpod 목록 조회로 확인). 모델, 서빙 엔진과 서버 옵션, GPU를 담은 기록 묶음은 PR 코멘트 https://github.com/njh6803/agent-os/pull/913#issuecomment-8285098454 에 옮겼다.
+- `-m llm_widget`과 `-m llm_portal`은 치지 않았다. 위젯 코드, 최종 사용자 경로, 항목의 투영을 건드리지 않았다.
+
+## 봇 둘째 회차(HEAD `82734f49`)
+
+claude-review가 Minor 둘을 냈고 둘째 회차라 보류했다(`RunHandle`의 불린 둘을 상태 열거형으로, `sdk.md`에 옛 코드가 `stopped` 줄을 거부한다는 줄). 이유는 PR 코멘트 https://github.com/njh6803/agent-os/pull/913#issuecomment-8284979821 에 남겼다. 뒤의 작업으로 넘긴 것은 없다. CI는 `ticket`(티켓을 닫지 않아서)과 그 결과인 `verify`만 빨갰다.
+
+## 회고
+
+후보 10, 승인 4, 기각 6, 넘김 0. 만료할 항목은 없었다(`queue_open_rows.py --ref origin/dev`).
+
+승인.
+
+- 새 스토리 사진에 보여 주려는 칸이 담기지 않았는데 어떤 검사도 알리지 않았다(사건, 지침 층, 되돌릴 수 있음). 새 항목 `story-photo-misses-section-below-fold`(1회차).
+- 틀린 구현에서 시험이 실패하지 않고 영영 멈췄다. 새 항목 `test-hangs-instead-of-failing`(1회차).
+- 티켓이 깨질 시험(`test_router.py`의 스키마 이름 목록)을 들지 않았다. `ticket-misses-tests-it-breaks`에 11회차.
+- 병합 승인과 GPU 승인을 받은 세션에 인계 계기가 왔고, 넘기면 승인이 빠졌다. `handoff-drops-merge-approval`에 8회차.
+
+기각.
+
+- 지어낸 거부 이벤트와 `run_finished` 둘: 리뷰가 잡은 코드 결함이고 지침을 어긴 것이 아니다. 시험으로 고정했다.
+- 변이의 `-k`가 좁아 첫 실행에서 초록 셋: `mutate.py`가 어긋남으로 알렸다.
+- 앞 티켓 표의 원문 6곳이 깨짐: `mutate.py --staged`가 커밋 전에 잡았다.
+- `probes/README.md`의 병합 충돌: git이 알렸고 두 줄을 남겨 끝났다.
+- `pytest -n 4` 거부: 차례 규칙을 지키는 가드가 막았다.
+- 대기열 검색 출력이 컸다: 큰 결과 알림 훅이 알렸다.
+
+## 다음
+
+- 다음 작업은 `.scratch/answer-streaming/issues/10-next-run-knows-the-stopped-answer.md`(구현, 클라우드 새 세션). 09가 병합되면 막는 것이 없다.
+- 06(`feature/06-widget-shows-answer-as-written`)과 07(`feature/07-operator-channel-pieces-and-resubscribe`)은 이미 클라우드 세션이 돌고 있어 뺐다(2027-01-02 `ListAgents`).
+- 10은 `core/run.py`를 고치면 로컬 모델 시험이 병합 조건이라, 그 시험은 키가 있는 사용자 PC에서 마무리한다.
+- 주 체크아웃 미갱신: 루트는 dev.
