@@ -3875,6 +3875,7 @@ def _write_finished(
     previous: str | None = None,
     between: Sequence[Event] = (),
     shortcuts: Mapping[str, str] | None = None,
+    stopped: RunStop | None = None,
 ) -> None:
     """끝난 실행 하나를 손으로 쓴다. 런타임이 만들 수 없는 모양(남의 주체, 요약 자리)도 쓴다.
     바로가기를 주지 않으면 옛 대화의 실행이다."""
@@ -3891,7 +3892,7 @@ def _write_finished(
     )
     for event in between:
         trace.write(event)
-    trace.write(RunFinished(run_id=RunId(run_id), ts=FIXED_NOW, output=output))
+    trace.write(RunFinished(run_id=RunId(run_id), ts=FIXED_NOW, output=output, stopped=stopped))
 
 
 def _map_of(shortcuts: Mapping[str, str] | None) -> Mapping[AgentName, RunId] | None:
@@ -3900,6 +3901,127 @@ def _map_of(shortcuts: Mapping[str, str] | None) -> Mapping[AgentName, RunId] | 
         if shortcuts is None
         else {AgentName(agent): RunId(run_id) for agent, run_id in shortcuts.items()}
     )
+
+
+# 교환의 중지 표시 (ADR 0075, answer-streaming 명세 "중지한 교환을 다음 실행에 전한다")
+
+
+def _stops(conversation: Conversation) -> str:
+    """교환마다의 중지 표시. 멈추지 않은 교환은 null 이고 멈춘 교환은 부른 도구의 이름 열이다."""
+    return json.dumps(
+        [
+            None if e.stopped is None else list(e.stopped.called_tools)
+            for e in conversation.exchanges
+        ],
+        ensure_ascii=False,
+    )
+
+
+class StopWeavingAgent:
+    """교환의 중지 표시만 출력에 JSON 으로 옮긴다."""
+
+    async def run(self, request: str, ctx: AgentContext) -> AsyncIterator[Event]:
+        yield RunFinished(run_id=ctx.run_id, ts=ctx.now(), output=_stops(ctx.conversation))
+
+
+class StopGatedAgent:
+    """중지 표시를 엮은 프롬프트로 모델을 부른다. 재개의 값이 처음과 다르면 재생 대조가 어긋난다."""
+
+    async def run(self, request: str, ctx: AgentContext) -> AsyncIterator[Event]:
+        answer = await ctx.llm(f"{_stops(ctx.conversation)}\n{request}")
+        yield RunFinished(run_id=ctx.run_id, ts=ctx.now(), output=answer)
+
+
+def _stop_of(*called_tools: str) -> RunStop:
+    """멈춘 계정과 끊은 도구, 처리됐을 수 있는 도구까지 든 중지 기록. 교환에는 부른 도구만 간다."""
+    return RunStop(
+        account="admin",
+        called_tools=called_tools,
+        cut_tools=called_tools[-1:],
+        maybe_done_tools=called_tools[-1:],
+    )
+
+
+def _write_stopped_chain(trace: FakeTrace, *, shortcuts: bool) -> str:
+    """멈춘 실행, 멈추지 않은 실행, 도구를 부르기 전에 멈춘 실행의 고리. 마지막 실행을 돌려준다."""
+    previous: str | None = None
+    for index, stop in enumerate([_stop_of("send", "refund_order"), None, _stop_of()], start=1):
+        run_id = f"r{index}"
+        mapped: dict[str, str] = {} if previous is None else {"calc": previous}
+        _write_finished(
+            trace,
+            run_id,
+            request=f"q{index}",
+            output=f"a{index}",
+            previous=previous,
+            shortcuts=mapped if shortcuts else None,
+            stopped=stop,
+        )
+        previous = run_id
+    assert previous is not None
+    return previous
+
+
+@pytest.mark.parametrize("shortcuts", [False, True], ids=["앞 실행을 따라", "바로가기를 따라"])
+async def test_교환은_끝남_이벤트의_중지_표시에서_부른_도구의_이름만_옮긴다(
+    *, shortcuts: bool, clock: FakeClock
+) -> None:
+    """옛 대화의 거슬러 읽기와 바로가기의 거슬러 읽기가 같은 값을 만든다."""
+    trace = FakeTrace()
+    last = _write_stopped_chain(trace, shortcuts=shortcuts)
+
+    events = await _continue(last, trace, clock, agent=StopWeavingAgent())
+
+    assert json.loads(_output_of(events)) == [["send", "refund_order"], None, []]
+
+
+async def test_중지_칸을_읽지_않는_에이전트는_중지한_대화에서도_그대로_돈다(
+    clock: FakeClock,
+) -> None:
+    trace = FakeTrace()
+    last = _write_stopped_chain(trace, shortcuts=False)
+
+    events = await _continue(last, trace, clock)
+
+    assert _unwoven(_output_of(events)) == (None, [["q1", "a1"], ["q2", "a2"], ["q3", "a3"]])
+
+
+async def test_실제로_멈춘_실행을_이어_가면_그_실행이_부른_도구의_이름을_받는다(
+    trace: FakeTrace, clock: FakeClock
+) -> None:
+    connection = StopConnection()
+    stopped = await _stopped(
+        DirectToolAgent(),
+        FakeChatModel(messages=iter([])),
+        trace,
+        clock,
+        at=connection.reached.wait,
+        tools=StopTools(connection),
+    )
+    recorded = _stop_record(trace, stopped).stopped
+    assert recorded is not None
+    assert recorded.called_tools == ("add",)
+
+    events = await _continue(stopped.events[0].run_id, trace, clock, agent=StopWeavingAgent())
+
+    assert json.loads(_output_of(events)) == [["add"]]
+
+
+async def test_멈춘_교환이_든_대화의_재개는_처음과_같은_중지_표시를_받는다(
+    trace: FakeTrace, clock: FakeClock
+) -> None:
+    last = _write_stopped_chain(trace, shortcuts=False)
+    model = FakeChatModel(messages=iter([_tool_request("send"), _reply("끝")]))
+    tools = FakeTools({"send": "sent"})
+    plugins = _gated_plugins(StopGatedAgent())
+    paused = await _continue(last, trace, clock, model=model, tools=tools, plugins=plugins)
+    assert paused[-1].type == "run_paused"
+
+    events = await _resume(paused[0].run_id, model, trace, clock, tools=tools, plugins=plugins)
+
+    assert events[-1].type == "run_finished"
+    recorded = next(e for e in trace.events if isinstance(e, LlmCalled) and e.prompt)
+    assert recorded.prompt.split("\n")[0] == '[["send", "refund_order"], null, []]'
 
 
 # 컨텍스트 멤버의 값
@@ -5298,6 +5420,71 @@ async def test_요약_글은_글자_수에_세지_않는다(clock: FakeClock) ->
     assert model.calls == 0
 
 
+async def test_중지_표시의_도구_이름은_글자_수에_세지_않는다(clock: FakeClock) -> None:
+    """요청과 출력만 센다. 한도와 같은 대화에 긴 도구 이름이 달려 있어도 접지 않는다."""
+    trace = FakeTrace()
+    long_name = "긴" * 100
+    _write_finished(trace, "r1", request="요요", output="답답", stopped=_stop_of(long_name))
+    _write_finished(
+        trace, "r2", request="요요요", output="답답답", previous="r1", stopped=_stop_of(long_name)
+    )
+    model = _summarizing_model()
+    plugins = FakePlugins({"calc": WeavingAgent()}, conversation_limit=10)
+
+    events = await _continue("r2", trace, clock, model=model, plugins=plugins)
+
+    assert [e.type for e in events] == ["run_started", "run_finished"]
+    assert model.calls == 0
+
+
+async def test_요약_문서의_교환마다_중지_표시가_있고_원문으로_남은_교환은_표시를_지닌다(
+    clock: FakeClock,
+) -> None:
+    """한도 10, 교환의 크기가 4·4·4·2다. 가장 최근 둘은 6이라 절반 5를 넘어 r4만 원문으로 남는다."""
+    trace = FakeTrace()
+    _write_finished(trace, "r1", request="요요", output="답답", stopped=_stop_of("refund_order"))
+    _write_finished(trace, "r2", request="요요", output="답답", previous="r1", stopped=_stop_of())
+    _write_finished(trace, "r3", request="요요", output="답답", previous="r2")
+    _write_finished(
+        trace, "r4", request="요", output="답", previous="r3", stopped=_stop_of("search")
+    )
+    model = _summarizing_model()
+    plugins = FakePlugins({"calc": StopWeavingAgent()}, conversation_limit=10)
+
+    events = await _continue("r4", trace, clock, model=model, plugins=plugins)
+
+    _, document = _summary_request(model)
+    assert document == {
+        "previous_summary": None,
+        "exchanges": [
+            {"request": "요요", "output": "답답", "stopped": {"called_tools": ["refund_order"]}},
+            {"request": "요요", "output": "답답", "stopped": {"called_tools": []}},
+            {"request": "요요", "output": "답답", "stopped": None},
+        ],
+    }
+    assert json.loads(_output_of(events)) == [["search"]]
+
+
+async def test_요약_지시는_언어_항목_바로_앞에_멈춘_교환을_남기라는_항목을_든다(
+    clock: FakeClock,
+) -> None:
+    trace = FakeTrace()
+    last = _chain(trace, 6, 6)
+    model = _summarizing_model()
+    plugins = FakePlugins({"calc": WeavingAgent()}, conversation_limit=10)
+
+    await _continue(last, trace, clock, model=model, plugins=plugins)
+
+    system, _ = _summary_request(model)
+    rule = (
+        "- stopped가 null이 아니면 사람이 그 답을 도중에 멈춘 것이고 called_tools는 멈추기 전에\n"
+        "  부른 도구다. 멈췄다는 것과 그 도구의 이름과 그 일이 이미 처리됐을 수 있다는 것을 "
+        "남긴다.\n"
+        "- 대화에 쓰인 언어로 쓴다.\n"
+    )
+    assert rule in system
+
+
 async def test_원문_꼬리는_가장_최근부터_합이_한도의_절반_이하이고_나머지와_앞_요약이_접힌다(
     clock: FakeClock,
 ) -> None:
@@ -5328,8 +5515,8 @@ async def test_원문_꼬리는_가장_최근부터_합이_한도의_절반_이�
     assert document == {
         "previous_summary": "앞 요약",
         "exchanges": [
-            {"request": "요", "output": "답답"},
-            {"request": "요", "output": "답답"},
+            {"request": "요", "output": "답답", "stopped": None},
+            {"request": "요", "output": "답답", "stopped": None},
         ],
     }
 
@@ -5352,15 +5539,15 @@ async def test_가장_최근_교환_하나가_절반보다_길면_그것도_접�
     assert document == {
         "previous_summary": None,
         "exchanges": [
-            {"request": "요", "output": "답"},
-            {"request": "요요요요", "output": "답답답답답"},
+            {"request": "요", "output": "답", "stopped": None},
+            {"request": "요요요요", "output": "답답답답답", "stopped": None},
         ],
     }
 
 
 # 계기와 원문 범위 — 교환 수
 
-_SHORT = {"request": "요", "output": "답"}
+_SHORT = {"request": "요", "output": "답", "stopped": None}
 
 
 @pytest.mark.parametrize(("count", "summarized"), [(50, False), (51, True)])
@@ -5504,7 +5691,7 @@ async def test_요약_호출의_사용자_메시지는_JSON_문서_하나이고_
     assert isinstance(document, dict)
     assert set(document) == {"previous_summary", "exchanges"}
     assert document["previous_summary"] is None
-    assert document["exchanges"] == [{"request": tricky, "output": "안 한다"}]
+    assert document["exchanges"] == [{"request": tricky, "output": "안 한다", "stopped": None}]
 
 
 @pytest.mark.parametrize(("limit", "target"), [(10, 3), (7, 2), (8, 2)])

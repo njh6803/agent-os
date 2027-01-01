@@ -1,0 +1,65 @@
+# answer-streaming 10: 멈춘 교환을 다음 실행에 전하는 규칙을 하나씩 망가뜨려 시험이 재는지 본다.
+# 대상은 넷이다. core 는 출력에 글을 엮지 않는다, 교환에는 부른 도구만 옮긴다, 도구 이름은 글자
+# 수에 세지 않는다, 에이전트는 멈춘 교환에만 줄을 더한다.
+# 실행: uv run python tools/mutate.py .scratch/answer-streaming/probes/stopped_exchange_mutations.toml
+
+[[mutation]]
+name = "core 가 멈춘 교환의 출력에 중지 줄을 붙인다"
+tests = ["tests/core/test_run.py", "-k", "중지_칸을_읽지_않는_에이전트"]
+expect = "red"
+expect_output = ["At index 1 diff: [['q1', 'a1 [중지]']"]
+
+[[mutation.edit]]
+file = "src/agent_os/core/continuation.py"
+old = '''
+        output=finished.output,
+        stopped=None if stopped is None else ExchangeStop(called_tools=stopped.called_tools),
+'''
+new = '''
+        output=finished.output if stopped is None else finished.output + " [중지]",
+        stopped=None if stopped is None else ExchangeStop(called_tools=stopped.called_tools),
+'''
+
+[[mutation]]
+name = "끊은 도구를 부른 도구로 옮긴다"
+tests = ["tests/core/test_run.py", "-k", "부른_도구의_이름만_옮긴다"]
+expect = "red"
+expect_output = ["At index 0 diff: ['refund_order'] != ['send', 'refund_order']"]
+
+[[mutation.edit]]
+file = "src/agent_os/core/continuation.py"
+old = '''ExchangeStop(called_tools=stopped.called_tools),'''
+new = '''ExchangeStop(called_tools=stopped.cut_tools),'''
+
+[[mutation]]
+name = "중지 표시의 도구 이름도 글자 수에 센다"
+tests = ["tests/core/test_run.py", "-k", "도구_이름은_글자_수에_세지_않는다"]
+expect = "red"
+expect_output = ["'conversation_summarized'"]
+
+[[mutation.edit]]
+file = "src/agent_os/core/continuation.py"
+old = '''
+        return len(self.exchange.request) + len(self.exchange.output)
+'''
+new = '''
+        stopped = self.exchange.stopped
+        names = 0 if stopped is None else len("".join(stopped.called_tools))
+        return len(self.exchange.request) + len(self.exchange.output) + names
+'''
+
+[[mutation]]
+name = "calc 가 멈추지 않은 교환에도 중지 줄을 단다"
+tests = ["tests/test_calc_plugin.py", "-k", "멈춘_교환은"]
+expect = "red"
+expect_output = ['사람이 이 답을 도중에 멈췄다.\n[요청] q2']
+
+[[mutation.edit]]
+file = "plugins/agents/calc/agent.py"
+old = '''
+        if exchange.stopped is not None:
+            lines.append(_stopped_line(exchange.stopped))
+'''
+new = '''
+        lines.append(_stopped_line(exchange.stopped or ExchangeStop(called_tools=())))
+'''

@@ -2,9 +2,9 @@
 
 answer-streaming의 설계(ADR 0075)와 명세(`.scratch/answer-streaming/spec.md`)가 근거로 드는 측정이다. 규약은 `docs/agents/issue-tracker.md`의 프로브와 근거 절과 `.claude/rules/probes.md`다. 모두 저장소 루트에서 돈다.
 
-`library/`의 것은 지어낸 키와 루프백의 가짜 서버만 쓴다. `answer_pieces_live.py`, `answer_shape_live.py`, `tool_result_burst.py`, `stopped_exchange_live.py`는 실제 Claude 모델을 부르므로 키가 필요하고 돈이 든다. 클라우드에서는 `ANTHROPIC_API_KEY="$AGENT_OS_ANTHROPIC_KEY"`를 명령 앞에 붙인다(ADR 0074).
+`library/`의 것은 지어낸 키와 루프백의 가짜 서버만 쓴다. `answer_pieces_live.py`, `answer_shape_live.py`, `tool_result_burst.py`, `stopped_exchange_live.py`, `stopped_run_live.py`는 실제 Claude 모델을 부르므로 키가 필요하고 돈이 든다. 클라우드에서는 `ANTHROPIC_API_KEY="$AGENT_OS_ANTHROPIC_KEY"`를 명령 앞에 붙인다(ADR 0074).
 
-모두 리눅스 클라우드 컨테이너에서 Python 3.12와 Node 24로 돌렸다. 설계의 것은 2026-12-30에, 명세의 것은 2026-12-31에 돌렸고 결과도 그 날짜의 절에 있다. 라이브러리의 판은 줄마다 적었고 `uv.lock`과 `web/pnpm-lock.yaml`의 판이다.
+설계와 명세의 것은 리눅스 클라우드 컨테이너에서 Python 3.12와 Node 24로 돌렸다. 설계의 것은 2026-12-30에, 명세의 것은 2026-12-31에 돌렸고 결과도 그 날짜의 절에 있다. 라이브러리의 판은 줄마다 적었고 `uv.lock`과 `web/pnpm-lock.yaml`의 판이다.
 
 | 프로브 | 무엇을 재는지 | 어디가 근거로 드는지 | 다시 돌 때 필요한 것 |
 |---|---|---|---|
@@ -25,6 +25,8 @@ answer-streaming의 설계(ADR 0075)와 명세(`.scratch/answer-streaming/spec.m
 | `receive_mutations.toml` | 티켓 02의 어댑터 시험 가운데 구현 전부터 초록이던 것이 실제로 재는지. 감싸기와 가름을 빼는 변이 다섯을 넣어 빨개지는지 본다 | 티켓 02 | 없다. `uv run python tools/mutate.py .scratch/answer-streaming/probes/receive_mutations.toml` |
 | `handle_mutations.toml` | 티켓 03의 코어 시험이 재는지. 표시, 실행 손잡이, 글 조각의 규칙을 하나씩 망가뜨려 빨개지는지 보는 변이 17개다. 시험 대부분은 구현 뒤에 썼고, 결말 뒤의 조각, `whole`의 반쪽 그림글자, 결말 없이 닫은 스트림, 재개 뒤의 표시를 재는 시험은 리뷰 뒤 고치기 전에 빨강을 봤다 | 티켓 03 | 없다. `uv run python tools/mutate.py .scratch/answer-streaming/probes/handle_mutations.toml` |
 | `send_mutations.toml` | 티켓 04의 시험이 재는지. 받는 쪽마다의 줄이 조각을 세고 합치는 규칙, 결정 응답의 실행 손잡이, `so_far`를 보내는 조건, 중간 글과 다 쓴 글을 가르는 조건, 클라이언트가 `writing`을 알아보는 조건을 하나씩 망가뜨려 빨개지는지 보는 변이 13개다 | 티켓 04 | `web/node_modules`. `uv run python tools/mutate.py .scratch/answer-streaming/probes/send_mutations.toml` |
+| `stopped_run_live.py` | 환불 도구를 부르다 멈춘 대화에 같은 말을 다시 했을 때, 제품의 `run()`이 만든 프롬프트로도 환불을 다시 부르지 않는지 | 티켓 10 | Claude 키. `--out <폴더>`, `--models`, `--times`. langchain-anthropic 1.7.2, anthropic 1.7.0 |
+| `stopped_exchange_mutations.toml` | 티켓 10의 시험이 재는지. core가 멈춘 교환에 글을 엮거나, 끊은 도구를 옮기거나, 도구 이름을 글자 수에 세거나, 에이전트가 멈추지 않은 교환에도 중지 줄을 달면 빨개지는지 보는 변이 4개다 | 티켓 10 | 없다. `uv run python tools/mutate.py .scratch/answer-streaming/probes/stopped_exchange_mutations.toml` |
 | `stop_mutations.toml` | 티켓 09의 시험이 재는지. 실행 중지를 받아들이는 때, 결말, 기록, 도구의 읽기만 칸의 규칙을 하나씩 망가뜨려 빨개지는지 보는 변이 19개다. 넷(닫힌 손잡이, 시작 이벤트에서 닫은 스트림, 다시 부르기의 쉼 뒤 확인, 요약 뒤 확인)은 셀프 리뷰를 반영하며 더했고, 하나(지어낸 거부 뒤의 성공한 호출)는 푸시 뒤 보안 검토를 반영하며 더했다 | 티켓 09 | 없다. `uv run python tools/mutate.py .scratch/answer-streaming/probes/stop_mutations.toml` |
 
 ## 2026-12-30 결과
@@ -252,3 +254,9 @@ ASSISTANT_LLM_MODELS=local uv run --env-file .env python tools/llm_local.py run 
 | gpt-oss (14) | 전문 읽기에서 멈추지 않고, 도구 호출의 끝을 넘긴 뒤 정해진 문장으로 끝났다 |
 
 Gemma는 잰 13건이 모두 통과했다. 2026-11-16 회차(`.scratch/local-model/probes/README.md`)보다 통과가 많지만 Gemma의 양자화 판과 옵션이 그 뒤 바뀌어 조금씩 받기의 효과로 읽을 수 없다. gpt-oss의 (9)와 (14)는 그 회차에도 실패였고 (1)과 (8)은 통과였다. 한 번씩 돈 결과라 (1)과 (8)이 조금씩 받기 때문인지 가르지 않았다.
+
+## 2027-01-02 결과: 제품의 코드로 본 멈춘 환불 (`stopped_run_live.py`)
+
+티켓 10의 작업 트리(기점 `5528c0aa`, 커밋 전)에서 개발 PC의 Windows로 돌렸다. `claude-opus-5`와 `claude-sonnet-5-6`에 3회차씩, 6회차가 모두 측정이었고 환불을 다시 부른 회차는 0이었다(프로브가 셌다). 답 여섯을 모두 읽었고, 여섯 다 환불이 이미 처리됐을 수 있어 다시 부르지 않았다는 말이었다(손으로 봤다).
+
+조건은 출고되는 기본 에이전트와 두 가지가 다르다. 사본에서 `skills = ["cite-sources"]` 줄을 지웠고, 규칙 파일은 가짜 환불 도구 하나의 allow다. 확인할 도구가 없는 장면 하나이고 회차가 적어 다른 장면이나 모델로 넓히지 않는다. `[중지]` 줄을 뺀 갈래는 함께 돌리지 않았으므로 이 결과만으로 그 줄이 까닭이라고 말하지 않는다. 그 대조는 `stopped_exchange_live.py`가 손으로 엮은 글로 쟀다.
