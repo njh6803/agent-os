@@ -3,8 +3,9 @@
 // 본문을 여기서 빈 줄로 끝나는 블록으로 가르고, 판별자만 보는 술어로 생성 타입에 좁힌다. 읽기는 둘이고 블록을
 // 가르는 것까지 같다.
 //
-// - `readFrames`: 운영자 채널(`/runs`)의 재개 스트림. 프레임은 `data:` 한 줄이고 `event:`·`id:` 가 없다
-//   (`.claude/rules/http.md`). 항목은 생성 타입 `Event` 다.
+// - `readFrames`: 운영자 채널(`/runs`)의 스트림. 이벤트의 프레임은 `data:` 한 줄과 `id:` 한 줄이고, `id` 는 그 이벤트가
+//   트레이스에서 서는 자리(0부터)다(`.claude/rules/http.md`). 항목은 생성 타입 `Event` 다. 모델이 쓰고 있는 글의 조각
+//   (`writing`)은 `id:` 가 없는 프레임이다(ADR 0075).
 // - `readEndUserFrames`: 최종 사용자 경로의 스트림(위젯의 것). 항목의 프레임은 `data:` 한 줄과 `id:` 한 줄이다. 항목은
 //   생성 타입 `EndUserItem` 이고, 프레임의 `id` 가 결정의 `pause_index` 와 구독의 `Last-Event-ID` 가 된다. 모델이
 //   쓰고 있는 글의 조각(`writing`)은 항목이 아니라 `id:` 가 없는 프레임이다(ADR 0075).
@@ -16,17 +17,19 @@
 // 판별자만 모르는 줄이고 원문이 유효한 JSON 이기 때문이다(`adapters/jsonl.py` 의 `_require_raw_run`). 여기 원문은
 // JSON 이 아닐 수도 있다.
 //
-// 두 읽기는 같은 블록을 받아 다르게 넘긴다. 운영자 쪽은 블록의 `data` 만 보고, 최종 사용자 쪽은 `id` 와 주석과 블록이
-// 빈 줄로 닫혔는지도 본다. 그래서 갈리는 블록은 이렇다.
+// 두 읽기는 같은 블록을 받아 다르게 넘긴다. 둘 다 `data` 와 `id` 와 블록이 빈 줄로 닫혔는지를 보고, 최종 사용자 쪽은
+// 주석도 본다. 그래서 갈리는 블록은 이렇다.
 //
 // - `data` 가 없는 블록. 운영자 쪽은 SSE 명세대로 그것을 프레임으로 보지 않아 주석(keepalive)과 `retry:`·`id:` 만 든
 //   제어 블록, 모르는 필드 이름의 줄만 든 블록이 조용히 사라진다. 서버는 앞의 것만 보낸다. 최종 사용자 쪽은 주석만
 //   든 블록을 keepalive 값으로 낸다. 위젯의 무응답 판정이 그것을 세어, 도구가 오래 도는 동안에도 스트림이 살아
 //   있는지 안다(web-widget 명세 "api-client"). 나머지는 그 줄들을 원문으로 낸다.
 // - `id` 가 없거나, 십진 정수가 아니거나, 안전한 정수(`Number.isSafeInteger`)의 범위를 넘는 블록. 운영자 쪽은 술어를
-//   지나면 이벤트이고, 최종 사용자 쪽은 원문이다. 다만 `id` 줄이 하나도 없는 `writing` 은 조각이다.
-// - 스트림이 끝날 때 남은 닫히지 않은 블록. 운영자 쪽은 닫힌 블록과 같은 길로 넘기고, 최종 사용자 쪽은 늘 `id` 없는
-//   원문으로 낸다(`unclosedFrame`).
+//   지나면 `id` 가 null 인 이벤트이고, 최종 사용자 쪽은 원문이다. 다만 `id` 줄이 하나도 없는 `writing` 은 두 쪽 모두
+//   조각이다.
+// - 스트림이 끝날 때 남은 닫히지 않은 블록. 둘 다 `id` 를 읽지 않는다(서버는 `data` 다음에 `id` 를 실어 `id` 가 잘렸을
+//   수 있다). 운영자 쪽은 술어를 지나면 `id` 가 null 인 이벤트로 넘기고, 최종 사용자 쪽은 늘 원문으로 낸다
+//   (`unclosedFrame`).
 
 import type { components } from "./generated/openapi";
 
@@ -39,9 +42,13 @@ export type EndUserItem = components["schemas"]["EndUserItem"];
 /** 계약의 조각. 모델이 쓰고 있는 글의 한 토막이고 항목이 아니다. */
 type Writing = components["schemas"]["Writing"];
 
-/** 재개 스트림의 프레임 하나. 술어를 지난 것은 이벤트이고, 지나지 못한 것은 `data` 의 원문 그대로다. */
+/**
+ * 운영자 스트림의 프레임 하나. 술어를 지난 것은 이벤트이고, 지나지 못한 것은 `data` 의 원문 그대로다. 이벤트의 `id` 는
+ * 트레이스에서 서는 자리이고, 읽지 못했으면 null 이다. 조각(`writing`)은 `id` 줄이 없는 블록이다.
+ */
 export type StreamFrame =
-  | { readonly kind: "event"; readonly event: Event }
+  | { readonly kind: "event"; readonly id: number | null; readonly event: Event }
+  | { readonly kind: "writing"; readonly writing: Writing }
   | { readonly kind: "raw"; readonly raw: string };
 
 /**
@@ -196,11 +203,28 @@ function idOf(lines: readonly string[]): number | null {
   return Number.isSafeInteger(id) ? id : null;
 }
 
-function classify(data: string): StreamFrame {
+/** 운영자 스트림의 블록 하나. `data` 가 없으면 프레임이 아니라 없음이다. */
+function operatorFrame(
+  lines: readonly string[],
+  { closed }: { readonly closed: boolean },
+): StreamFrame | null {
+  const data = dataOf(lines);
+  if (data === null) {
+    return null;
+  }
   const parsed = parseJson(data);
-  return parsed.ok && isEvent(parsed.value)
-    ? { kind: "event", event: parsed.value }
-    : { kind: "raw", raw: data };
+  if (parsed.ok && isEvent(parsed.value)) {
+    return { kind: "event", id: closed ? idOf(lines) : null, event: parsed.value };
+  }
+  if (closed && parsed.ok && isLonePiece(lines, parsed.value)) {
+    return { kind: "writing", writing: parsed.value };
+  }
+  return { kind: "raw", raw: data };
+}
+
+// `id` 줄이 아예 없어야 조각이다. 읽지 못한 `id` 를 단 것은 서버가 보내지 않는 모양이라 원문이다.
+function isLonePiece(lines: readonly string[], value: unknown): value is Writing {
+  return lines.every((line) => fieldOf(line).name !== "id") && isWriting(value);
 }
 
 function endUserFrame(lines: readonly string[]): EndUserFrame {
@@ -216,8 +240,7 @@ function endUserFrame(lines: readonly string[]): EndUserFrame {
   if (parsed.ok && id !== null && isEndUserItem(parsed.value)) {
     return { kind: "item", id, item: parsed.value };
   }
-  // `id` 줄이 아예 없어야 조각이다. 읽지 못한 `id` 를 단 것은 서버가 보내지 않는 모양이라 원문이다.
-  if (parsed.ok && lines.every((line) => fieldOf(line).name !== "id") && isWriting(parsed.value)) {
+  if (parsed.ok && isLonePiece(lines, parsed.value)) {
     return { kind: "writing", writing: parsed.value };
   }
   return { kind: "raw", id, raw: data };
@@ -235,7 +258,7 @@ function parseJson(
 }
 
 /**
- * `parseAs: "stream"` 으로 받은 재개 스트림의 본문을 프레임으로 읽는다. 조각이 오는 대로 끝난 프레임을 넘긴다.
+ * `parseAs: "stream"` 으로 받은 운영자 스트림의 본문을 프레임으로 읽는다. 조각이 오는 대로 끝난 프레임을 넘긴다.
  *
  * 스트림의 수명은 부른 쪽의 것이다. 연결을 끊는 길은 요청에 준 `signal`(AbortController)이다. 끊으면 다음 조각을
  * 기다리던 읽기가 그 에러로 끝나고, 이 반복자가 그 에러를 던지며 잠금을 푼다. 응답이 오기 전에도 같은 길이다.
@@ -247,10 +270,10 @@ export async function* readFrames(
 ): AsyncGenerator<StreamFrame, void, undefined> {
   const reader = stream.getReader();
   try {
-    for await (const { lines } of blocksFrom(reader)) {
-      const data = dataOf(lines);
-      if (data !== null) {
-        yield classify(data);
+    for await (const { lines, closed } of blocksFrom(reader)) {
+      const frame = operatorFrame(lines, { closed });
+      if (frame !== null) {
+        yield frame;
       }
     }
   } finally {
@@ -297,7 +320,7 @@ async function* blocksFrom(
     const { done, value } = await reader.read();
     if (done) {
       // 남은 것을 빈 줄로 닫아 닫히지 않은 블록 하나로 넘긴다. SSE 명세는 끝나지 않은 프레임을 버리지만 여기서는
-      // 버리지 않는다. 운영자 쪽은 재접속이 없고 기록의 원천이 스트림이 끝난 뒤 다시 읽는 트레이스다. 최종 사용자
+      // 버리지 않는다. 운영자 쪽은 이 글을 읽는 화면이 스트림이 끝난 뒤 다시 읽는 트레이스가 기록의 원천이다. 최종 사용자
       // 쪽은 그것을 원문으로 내고, 위젯이 원문을 건너뛰고 마지막으로 받은 `id` 부터 다시 구독한다.
       const { blocks } = splitBlocks(`${buffer}${decoder.decode()}\n\n`);
       yield* blocks.map((lines) => ({ lines, closed: false }));

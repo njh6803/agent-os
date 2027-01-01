@@ -34,7 +34,7 @@ old = '''
         if not isinstance(tail, Writing):
             self._waiting.append(piece)
         elif piece.part == "more":
-            self._waiting[-1] = Writing(tail.part, tail.text + piece.text)
+            self._waiting[-1] = Writing(part=tail.part, text=tail.text + piece.text)
         else:
             self._waiting[-1] = piece
 '''
@@ -44,7 +44,7 @@ new = '''
         if at is None or not isinstance(held, Writing):
             self._waiting.append(piece)
         elif piece.part == "more":
-            self._waiting[at] = Writing(held.part, held.text + piece.text)
+            self._waiting[at] = Writing(part=held.part, text=held.text + piece.text)
         else:
             self._waiting[at] = piece
 '''
@@ -92,7 +92,7 @@ old = '''
         if not isinstance(tail, Writing):
             self._waiting.append(piece)
         elif piece.part == "more":
-            self._waiting[-1] = Writing(tail.part, tail.text + piece.text)
+            self._waiting[-1] = Writing(part=tail.part, text=tail.text + piece.text)
         else:
             self._waiting[-1] = piece
 '''
@@ -102,7 +102,7 @@ new = '''
         if at is None or not isinstance(held, Writing):
             self._waiting.append(piece)
         elif piece.part == "more":
-            self._waiting[at] = Writing(held.part, held.text + piece.text)
+            self._waiting[at] = Writing(part=held.part, text=held.text + piece.text)
         else:
             self._waiting[at] = piece
 '''
@@ -212,10 +212,10 @@ expect_output = ['''-     "id": 3,''']
 [[mutation.edit]]
 file = "web/packages/api-client/src/stream.ts"
 old = '''
-  if (parsed.ok && lines.every((line) => fieldOf(line).name !== "id") && isWriting(parsed.value)) {
+  return lines.every((line) => fieldOf(line).name !== "id") && isWriting(value);
 '''
 new = '''
-  if (parsed.ok && isWriting(parsed.value)) {
+  return isWriting(value);
 '''
 
 [[mutation]]

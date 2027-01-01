@@ -344,23 +344,25 @@ new = '''
 name = "범위 밖 Last-Event-ID 를 받는다"
 tests = ["tests/channel/http/test_end_user.py", "-k", "범위_밖 or 등록부에_없고"]
 expect = "red"
+expect_output = ['''AssertionError: 마지막 자리 바로 다음부터는 409''']
 
 [[mutation.edit]]
-file = "src/agent_os/channel/http/end_user.py"
+file = "src/agent_os/channel/http/resubscribe.py"
 old = '''
-        if start > last + 1:
+    if start > last_index + 1:
 '''
 new = '''
-        if start > last + 2:
+    if start > last_index + 2:
 '''
 
 [[mutation]]
 name = "Last-Event-ID 의 형식이 느슨하다"
 tests = ["tests/channel/http/test_end_user.py", "-k", "형식에_맞지_않는_Last_Event_ID"]
 expect = "red"
+expect_output = ['''AssertionError: 형식이 틀린 Last-Event-ID 는 422''']
 
 [[mutation.edit]]
-file = "src/agent_os/channel/http/end_user.py"
+file = "src/agent_os/channel/http/resubscribe.py"
 old = '''
 LAST_EVENT_ID_PATTERN = r"^[0-9]{1,12}$"
 '''

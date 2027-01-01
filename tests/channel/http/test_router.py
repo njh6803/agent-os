@@ -32,14 +32,14 @@ from langchain_core.messages.tool import ToolCall as LangchainToolCall
 from starlette.types import Message, Scope
 from tests.fake_accounts import UnusedAccounts, operator_cookie
 from tests.fake_backups import BACKUP_INPUTS, UnusedBackups
-from tests.fake_chat_model import FakeChatModel, GatedModel
+from tests.fake_chat_model import FakeChatModel, Gate, GatedModel, Reply
 from tests.fake_checks import UnusedToolChecks
 from tests.fake_database import FakeDatabase
 from tests.fake_evaluations import UnusedEvaluations, UnusedEvaluationTraces, UnusedWorkerLock
 from tests.fake_models import DEFAULT_MODEL, FakeModels, model_manifest
 from tests.fake_schedules import FakeSchedules
 
-from agent_os.channel.http.runs import BACKLOG_FRAMES
+from agent_os.channel.http.runs import BACKLOG_FRAMES, Backlog
 from agent_os.core.ports import (
     ChatModel,
     Clock,
@@ -185,6 +185,24 @@ class ToolAgent:
         yield RunFinished(run_id=ctx.run_id, ts=ctx.now(), output=total)
 
 
+class SpeakingAgent:
+    """사람에게 보여 줄 답을 표시해 받고 그 답으로 끝낸다."""
+
+    async def run(self, request: str, ctx: AgentContext) -> AsyncIterator[Event]:
+        answer = await ctx.llm(request, audience="user")
+        yield RunFinished(run_id=ctx.run_id, ts=ctx.now(), output=answer)
+
+
+class ConfirmingAgent:
+    """add 를 직접 부른 뒤 글을 써 보이고 끝낸다. 매니페스트가 add 를 승인 대상으로 두면 결정 뒤에
+    글을 쓴다."""
+
+    async def run(self, request: str, ctx: AgentContext) -> AsyncIterator[Event]:
+        await ctx.tool("add", a=2, b=3)
+        answer = await ctx.llm(request, audience="user")
+        yield RunFinished(run_id=ctx.run_id, ts=ctx.now(), output=answer)
+
+
 # 등록된 것 전부. 이름이 곧 테스트가 부르는 에이전트다. 모델이 도구를 고르는 둘은 AskingAgent 다 —
 # `gated-asking` 은 add 에서, `careful` 은 login 에서 멈춘다.
 ECHO = _agent("echo")
@@ -198,6 +216,8 @@ CAREFUL = _agent("careful", mcp=["calc-server"], requires_approval=["login"])
 GHOSTLY = _agent("ghostly", mcp=["ghost"])
 LEAKY = _agent("leaky", mcp=["secret-server"], requires_approval=["login"])
 UNLOADABLE = _agent("unloadable")
+SPEAKING = _agent("speaking")
+CONFIRMING = _agent("confirming", mcp=["calc-server"], requires_approval=["add"])
 CALC_SERVER = _mcp("calc-server")
 SECRET_SERVER = _mcp("secret-server", {"login": ["password"]})
 AGENTS: Mapping[str, BaseAgent] = {
@@ -211,6 +231,8 @@ AGENTS: Mapping[str, BaseAgent] = {
     "careful": AskingAgent(),
     "ghostly": EchoAgent(),
     "leaky": EchoAgent(),
+    "speaking": SpeakingAgent(),
+    "confirming": ConfirmingAgent(),
 }
 # 매니페스트로 읽히지 않는 에이전트와 진입점을 불러올 수 없는 에이전트. 문구가 곧 봉투의 message 다.
 UNREADABLE_REASON = "매니페스트를 읽을 수 없다: plugins/agents/broken/plugin.toml"
@@ -231,7 +253,7 @@ class FakePlugins:
     def __init__(self) -> None:
         manifests = (
             *(ECHO, ASKING, CHATTY, FLOODING, ADDING, GATED, GATED_ASKING, CAREFUL),
-            *(GHOSTLY, LEAKY, UNLOADABLE),
+            *(GHOSTLY, LEAKY, UNLOADABLE, SPEAKING, CONFIRMING),
         )
         self._manifests = {(m.kind, m.name): m for m in (*manifests, CALC_SERVER, SECRET_SERVER)}
         self.disabled: frozenset[PluginKey] = frozenset()
@@ -309,6 +331,8 @@ class FakeTrace:
     ) -> None:
         self.lines: list[str] = []
         self.reads: list[RunId] = []
+        # 읽기 바로 뒤에 부를 것. 읽기와 다음 걸음 사이의 틈을 시험이 쥔다.
+        self.on_read: Callable[[], None] | None = None
         self._events: list[Event] = []
         self._broken_after = broken_after
         self._legacy = legacy
@@ -326,6 +350,8 @@ class FakeTrace:
         self.reads.append(run_id)
         events = self.events_of(run_id)
         time.sleep(self._disk_seconds)
+        if self.on_read is not None:
+            self.on_read()
         if not events:
             return None
         stored: tuple[Event | UnknownEvent, ...] = events
@@ -554,9 +580,32 @@ def _blocks(text: str) -> list[str]:
     return [block for block in text.split("\n\n") if block]
 
 
+def _numbered(text: str) -> list[tuple[int | None, str]]:
+    """프레임마다 `id` 와 `data`. 이벤트의 프레임은 `data:` 한 줄과 `id:` 한 줄뿐이고, 조각 메시지
+    (`writing`)의 프레임은 `data:` 한 줄뿐이라 `id` 가 없음(`None`)이다. 다른 줄이 끼거나 둘이
+    뒤바뀌면 실패한다. keepalive 주석은 프레임이 아니라 건너뛴다. `id` 와 `data` 의 순서는
+    FastAPI 가 정한다."""
+    frames: list[tuple[int | None, str]] = []
+    for block in _blocks(text):
+        if block.startswith(":"):
+            continue
+        fields = dict(line.split(": ", 1) for line in block.split("\n"))
+        writing = json.loads(fields["data"])["type"] == "writing"
+        assert set(fields) == ({"data"} if writing else {"data", "id"}), (
+            f"이벤트는 data 와 id, 조각은 data 뿐이어야 한다: {block}"
+        )
+        frames.append((None if writing else int(fields["id"]), fields["data"]))
+    return frames
+
+
 def _frames(text: str) -> list[str]:
-    """프레임마다의 data 값. 주석은 뺀다. 모양은 `test_프레임은_data_한_줄뿐이다` 가 잰다."""
-    return [block.removeprefix("data: ") for block in _blocks(text) if not block.startswith(":")]
+    """프레임마다의 data 값."""
+    return [data for _, data in _numbered(text)]
+
+
+def _ids(frames: Sequence[tuple[int | None, str]]) -> list[tuple[int | None, str]]:
+    """프레임마다 (`id`, 종류)."""
+    return [(index, str(json.loads(data)["type"])) for index, data in frames]
 
 
 def _types(frames: Sequence[str]) -> list[str]:
@@ -594,18 +643,17 @@ async def test_실행을_일으키면_스트림이_트레이스와_같은_줄을
     assert json.loads(frames[-1])["output"] == "echo:2+3?"
 
 
-async def test_프레임은_data_한_줄뿐이고_event_도_id_도_없다() -> None:
-    """종류는 JSON 의 `type` 한 곳에서 읽는다(스토리 5). 계약은 `event`·`id`·`retry` 를 선택으로
-    광고하지만 서버는 `data` 만 보낸다(ADR 0014 의 2026-09-24 이력)."""
-    async with _serving(_app()) as client:
+async def test_이벤트의_프레임은_data_와_id_두_줄이고_id_는_트레이스의_자리다() -> None:
+    """종류는 JSON 의 `type` 한 곳에서 읽는다(스토리 5). `id` 는 그 이벤트가 트레이스에서 서는 자리
+    (0부터)라, 받는 쪽은 그 수를 `Last-Event-ID` 로 보내 이어 받는다. `event:`·`retry:` 는 싣지
+    않는다(`_numbered`)."""
+    trace = FakeTrace()
+    async with _serving(_app(trace=trace)) as client:
         response = await client.post("/runs", json=_start("echo"), headers=OPERATOR)
 
-    blocks = [block for block in _blocks(response.text) if not block.startswith(":")]
-    assert blocks
-    for block in blocks:
-        lines = block.split("\n")
-        assert len(lines) == 1, block
-        assert lines[0].startswith("data: "), block
+    frames = _numbered(response.text)
+    assert [index for index, _ in frames] == list(range(len(trace.lines)))
+    assert [data for _, data in frames] == trace.lines
 
 
 async def test_실행의_주체는_앱이_받은_것이고_스트림의_첫_이벤트가_실행_식별자를_든다() -> None:
@@ -1187,10 +1235,10 @@ async def test_지나간_자리를_든_결정은_409_봉투이고_두_자리를_
 
 
 async def test_스트림만_본_클라이언트도_센_프레임_수로_다음_결정의_자리를_낸다() -> None:
-    """트레이스 상세를 읽지 않아도 된다(스토리 61). 스트림의 프레임은 트레이스의 줄과 1:1 이고 재개
-    스트림은 재생된 사실을 싣지 않으므로, 본 프레임의 총수에서 1을 뺀 것이 마지막 이벤트, 곧 새
-    일시정지의 자리다. 첫 스트림이 셋이고 재개 스트림이 넷이면 자리는 6이다. 1을 빼지 않은 수는
-    409다."""
+    """트레이스 상세를 읽지 않아도 된다(스토리 61). 스트림의 이벤트 프레임은 트레이스의 줄과 1:1
+    이고 재개 스트림은 재생된 사실을 싣지 않으므로, 본 이벤트 프레임의 총수에서 1을 뺀 것이 마지막
+    이벤트, 곧 새 일시정지의 자리다. 첫 스트림이 셋이고 재개 스트림이 넷이면 자리는 6이다. 1을 빼지
+    않은 수는 409다."""
     model, tools, trace = _twice_paused()
     app = _app(trace=trace, tools=tools, model=model)
 
@@ -1630,9 +1678,9 @@ class _Wire:
     자리에서 기다린다 — 느린 수신자다.
     """
 
-    def __init__(self, body: Mapping[str, Json]) -> None:
+    def __init__(self, body: Mapping[str, Json] | None = None) -> None:
         self.sent: list[Message] = []
-        self._body = json.dumps(body).encode()
+        self._body = b"" if body is None else json.dumps(body).encode()
         self._requested = False
         self._gone = asyncio.Event()
         self._flowing = asyncio.Event()
@@ -1658,25 +1706,28 @@ class _Wire:
     def release(self) -> None:
         self._flowing.set()
 
-    def frames(self) -> list[str]:
+    def numbered(self) -> list[tuple[int | None, str]]:
         chunks = [
             bytes(message["body"])
             for message in self.sent
             if message["type"] == "http.response.body"
         ]
-        return _frames(b"".join(chunks).decode())
+        return _numbered(b"".join(chunks).decode())
+
+    def frames(self) -> list[str]:
+        return [data for _, data in self.numbered()]
 
 
-def _scope() -> Scope:
-    """`POST /runs` 하나. 운영자 로그인 쿠키를 든다."""
+def _scope(method: str = "POST", path: str = "/runs") -> Scope:
+    """운영자 채널의 요청 하나(기본은 `POST /runs`). 운영자 로그인 쿠키를 든다."""
     return {
         "type": "http",
         "asgi": {"version": "3.0"},
         "http_version": "1.1",
-        "method": "POST",
+        "method": method,
         "scheme": "http",
-        "path": "/runs",
-        "raw_path": b"/runs",
+        "path": path,
+        "raw_path": path.encode(),
         "root_path": "",
         "query_string": b"",
         "headers": [
@@ -1793,10 +1844,10 @@ async def test_받는_쪽이_느려도_실행은_기다리지_않고_끝까지_�
 
 async def test_받는_쪽이_백로그_상한만큼_뒤처지면_그_연결만_닫히고_실행은_끝까지_간다() -> None:
     """연결마다 쌓이는 이벤트는 1,000 까지다(ADR 0023, end-user-channel 티켓 02). 넘으면 그 연결의
-    줄을 끝낸다. 운영자는 결말 없이 끝난 스트림을 보고 트레이스로 이어 본다. 실행은 받는 쪽을
-    기다리지 않는다. 받는 쪽을 막아 둔 채 실행이 넘치게 내고 모델 앞에 다시 서면, 풀어 준 응답은
-    실행이 끝나기 전에 끝난다 — 넘친 이벤트만 버리고 줄을 남기는 구현이면 끝나지 않고 결말까지
-    받는다. 막힌 응답이 받은 것은 상한만큼과 응답의 태스크들이 이미 쥐고 있던 몇이다."""
+    줄을 끝낸다. 운영자는 결말 없이 끝난 스트림을 보고 구독으로 다시 붙거나 트레이스로 이어 본다.
+    실행은 받는 쪽을 기다리지 않는다. 받는 쪽을 막아 둔 채 실행이 넘치게 내고 모델 앞에 다시 서면,
+    풀어 준 응답은 실행이 끝나기 전에 끝난다 — 넘친 이벤트만 버리고 줄을 남기는 구현이면 끝나지 않고
+    결말까지 받는다. 막힌 응답이 받은 것은 상한만큼과 응답의 태스크들이 이미 쥐고 있던 몇이다."""
     model = _gated_model(answers=2)
     trace = FakeTrace()
     app = _app(model=model, trace=trace)
@@ -2068,10 +2119,12 @@ CHANNEL_OPERATIONS = (
     ("/runs", "post"),
     ("/runs/{run_id}/approval", "post"),
     ("/runs/{run_id}/continuation", "post"),
+    ("/runs/{run_id}/subscription", "get"),
 )
-# 최종 사용자 면의 오퍼레이션 목록. 운영자 채널의 목록과 따로 든다 — 스트림 항목이 이벤트가 아니라
-# 최종 사용자 항목이라 항목 스키마의 단언이 목록마다 다르다. 409 를 문서화한 오퍼레이션 전부는 두
-# 목록의 합이다. 그 경로들의 나머지 계약은 `tests/channel/http/test_end_user.py` 가 잰다.
+# 최종 사용자 면의 오퍼레이션 목록. 운영자 채널의 목록과 따로 든다 — 스트림 항목의 합이 운영자의
+# `OperatorMessage` 와 최종 사용자의 `EndUserMessage` 로 달라 항목 스키마의 단언이 목록마다 다르다.
+# 409 를 문서화한 오퍼레이션 전부는 두 목록의 합이다. 그 경로들의 나머지 계약은
+# `tests/channel/http/test_end_user.py` 가 잰다.
 END_USER_OPERATIONS = (
     ("/end-user/runs", "post"),
     ("/end-user/runs/{run_id}/approval", "post"),
@@ -2104,15 +2157,16 @@ END_USER_COMPONENTS = frozenset(
 )
 
 
-def test_스트림_항목이_이름_있는_Event_이고_TraceEvent_와_같은_멤버를_가리킨다() -> None:
+def test_스트림_항목이_이름_있는_합이고_Event_는_TraceEvent_와_같은_멤버를_가리킨다() -> None:
     """생성 클라이언트가 `Streamitem Start Run` 같은 익명 유니온을 받지 않고(스토리 21), 같은
     이벤트를 두 타입으로 다루지 않는다(스토리 22). 기존 이름은 그대로이고 새 이름만 늘며 입력과
-    출력으로 갈라진 이름이 없다. 세 채널 라우트의 스트림이 같은 항목이다."""
+    출력으로 갈라진 이름이 없다. 네 채널 라우트의 스트림이 같은 합(`OperatorMessage`, 이벤트와 조각)
+    을 가리키고 `Event` 는 컴포넌트로 남는다(ADR 0075)."""
     document = _app().openapi()
     schemas = document["components"]["schemas"]
 
     for operations, item_name in (
-        (CHANNEL_OPERATIONS, "Event"),
+        (CHANNEL_OPERATIONS, "OperatorMessage"),
         (END_USER_OPERATIONS, "EndUserMessage"),
     ):
         for path, method in operations:
@@ -2124,6 +2178,7 @@ def test_스트림_항목이_이름_있는_Event_이고_TraceEvent_와_같은_�
     assert EXISTING_COMPONENTS <= set(schemas)
     assert set(schemas) - EXISTING_COMPONENTS == {
         "Event",
+        "OperatorMessage",
         "StartRun",
         "Decision",
         "Approve",
@@ -2237,7 +2292,7 @@ ADMIN_CONFLICTS = ACCOUNT_CONFLICTS | BACKUP_CONFLICTS | EVALUATION_CONFLICTS
 
 def test_409_는_채널_라우트와_계정과_백업과_평가를_다루는_라우트에만_있다() -> None:
     """대상의 상태나 주체가 요청을 허락하지 않는 것(재개 불가, 꺼짐, 다른 주체, 이어 갈 수 없음)을
-    만나는 것은 실행을 일으키거나 가리키는 라우트뿐이다 — 운영자 채널의 셋과 최종 사용자 면의 넷.
+    만나는 것은 실행을 일으키거나 가리키는 라우트뿐이다 — 운영자 채널의 넷과 최종 사용자 면의 넷.
     관리의 플러그인과 실행 라우트는 실행을 일으키지 않고, 켜고 끄는 라우트는 꺼진 것을
     거부하지 않는다. 409 를 내는 관리 라우트는 계정을 다루는 것(`ACCOUNT_CONFLICTS`)과 백업을
     다루는 것(`BACKUP_CONFLICTS`)과 평가를 다루는 것(`EVALUATION_CONFLICTS`)뿐이다."""
@@ -2322,6 +2377,7 @@ def test_채널에는_승인_요청을_읽는_경로가_없다() -> None:
         "/runs": {"post"},
         "/runs/{run_id}/approval": {"post"},
         "/runs/{run_id}/continuation": {"post"},
+        "/runs/{run_id}/subscription": {"get"},
     }
 
 
@@ -2549,7 +2605,7 @@ async def test_이어_가기_경로와_결정_경로는_서로_가로채지_않�
 
 
 def test_이어_가기_라우트가_지은_operation_id_와_봉투_에러_문서와_같은_본문을_든다() -> None:
-    """본문은 `StartRun` 그대로라 새 본문 컴포넌트가 없다. 409 의 설명은 세 채널 라우트가 나눠 쓰는
+    """본문은 `StartRun` 그대로라 새 본문 컴포넌트가 없다. 409 의 설명은 채널 라우트들이 나눠 쓰는
     공유 설명이고 다른 주체를 덮는다(명세 검토)."""
     operation = _app().openapi()["paths"]["/runs/{run_id}/continuation"]["post"]
     envelope = {"$ref": "#/components/schemas/ErrorEnvelope"}
@@ -2570,7 +2626,7 @@ def test_이어_가기_라우트가_지은_operation_id_와_봉투_에러_문서
 
 
 def test_공유_409_설명은_모든_채널_라우트에서_같고_상태와_주체를_함께_말한다() -> None:
-    """운영자 채널의 셋과 최종 사용자 면의 넷이 같은 설명을 나눠 쓴다. 최종 사용자 면의 꺼짐은
+    """운영자 채널의 넷과 최종 사용자 면의 넷이 같은 설명을 나눠 쓴다. 최종 사용자 면의 꺼짐은
     메시지만 고정 문구이고 설명은 공유 설명 그대로다(ADR 0017 이력)."""
     paths = _app().openapi()["paths"]
 
@@ -2601,3 +2657,351 @@ async def test_운영자_채널의_시작과_결정은_로그인_요구를_따�
     rest = _frames(decided.text)
     assert _types(rest) == ["approval_granted", "run_resumed", "tool_called", "run_finished"]
     assert json.loads(rest[2])["ok"] is True
+
+
+# 조각 — 모델이 쓰고 있는 글(ADR 0075, answer-streaming 티켓 07). 합치는 규칙과 조각의 모양은
+# 최종 사용자 면과 같은 것이라 `test_end_user.py` 가 잰다. 여기서는 운영자 채널이 조각을 싣는지,
+# 이벤트의 `id` 가 트레이스의 자리인지, 다시 연결한 쪽이 같은 글을 받는지를 잰다. 조각의 수는
+# 받는 쪽이 느리면 합쳐지므로 단언하지 않는다. 합치는 규칙을 보는 시험만 수를 본다.
+
+ANSWER = "규정에 따르면 가능합니다"
+PIECES = ("규정에 ", "따르면 ", "가능합니다")
+
+
+def _speaking_model(*, gate: Gate | None = None, pieces: Sequence[str] = PIECES) -> FakeChatModel:
+    """`pieces` 를 이은 글로 답한다. `gate` 를 주면 조각 2개를 낸 뒤 그 문에서 기다린다."""
+    gates: dict[int, Gate] = {} if gate is None else {2: gate}
+    reply = Reply(AIMessage(content="".join(pieces)), pieces=pieces, gates=gates)
+    return FakeChatModel(messages=iter([reply]))
+
+
+def _writings(frames: Sequence[tuple[int | None, str]]) -> list[tuple[str, str]]:
+    """조각 메시지들의 (`part`, `text`)."""
+    messages = [json.loads(data) for _, data in frames]
+    return [(m["part"], m["text"]) for m in messages if m["type"] == "writing"]
+
+
+def _screen(frames: Sequence[tuple[int | None, str]]) -> str:
+    """받은 조각만으로 화면이 모은 글. `start` 는 새 글이고 `more` 는 이어 붙이고 `so_far` 는 서버가
+    든 글로 바꾼다."""
+    text = ""
+    for part, piece in _writings(frames):
+        text = text + piece if part == "more" else piece
+    return text
+
+
+def _only_events(frames: Sequence[tuple[int | None, str]]) -> list[tuple[int | None, str]]:
+    """조각을 뺀 이벤트의 프레임들."""
+    return [frame for frame in frames if frame[0] is not None]
+
+
+def _traced(trace: FakeTrace, frames: Sequence[tuple[int | None, str]]) -> None:
+    """이벤트의 프레임이 트레이스의 줄과 같은 글자이고 `id` 가 그 줄의 자리다."""
+    for index, data in _only_events(frames):
+        assert index is not None
+        run_id = RunId(str(json.loads(data)["run_id"]))
+        assert data == trace.events_of(run_id)[index].model_dump_json()
+
+
+async def test_결정의_응답은_결정_이벤트의_순번부터다() -> None:
+    trace = FakeTrace()
+    async with _serving(_app(trace=trace)) as client:
+        started = await client.post("/runs", json=_start("gated"), headers=OPERATOR)
+        run_id = str(json.loads(_frames(started.text)[0])["run_id"])
+        decided = await _decide(client, run_id, _approve(1))
+
+    assert [index for index, _ in _numbered(started.text)] == [0, 1], (
+        "이벤트 프레임의 id 는 트레이스의 자리"
+    )
+    frames = _numbered(decided.text)
+    assert [index for index, _ in frames] == list(range(2, len(trace.lines)))
+    assert _types([data for _, data in frames])[0] == "approval_granted"
+    _traced(trace, frames)
+
+
+@pytest.mark.parametrize("route", ["start", "continuation", "decision"])
+async def test_실행을_일으키는_응답은_표시한_답을_조각으로_싣고_조각에는_id_가_없다(
+    route: str,
+) -> None:
+    """시작, 이어 가기, 결정의 응답이 이벤트 사이에 `writing` 을 싣는다. 응답은 처음부터 붙어 있어
+    `so_far` 없이 `start` 로 시작한다. 조각 프레임에 `id:` 가 없는 것은 `_numbered` 가 본다."""
+    trace = _finished_stored() if route == "continuation" else FakeTrace()
+    app = _app(trace=trace, model=_speaking_model())
+
+    async with _serving(app) as client:
+        if route == "start":
+            response = await client.post("/runs", json=_start("speaking"), headers=OPERATOR)
+        elif route == "continuation":
+            response = await _continue(client, "stored-1", _start("speaking"))
+        else:
+            paused = await client.post("/runs", json=_start("confirming"), headers=OPERATOR)
+            run_id = str(json.loads(_frames(paused.text)[0])["run_id"])
+            response = await _decide(client, run_id, _approve(1))
+
+    frames = _numbered(response.text)
+    assert _writings(frames)[0][0] == "start"
+    assert {part for part, _ in _writings(frames)[1:]} <= {"more"}
+    assert _screen(frames) == ANSWER
+    assert _types([data for _, data in frames])[-1] == "run_finished"
+    events = [index for index, _ in frames if index is not None]
+    assert events == sorted(set(events))
+    _traced(trace, frames)
+
+
+async def test_운영자_채널도_막힌_받는_쪽은_조각이_합쳐지고_풀리면_같은_글을_받는다() -> None:
+    """합치는 규칙은 최종 사용자 면과 같다. 막힌 받는 쪽이 풀리면 조각의 수는 줄고 글은 같다."""
+    pieces = tuple(f"{n} " for n in range(50))
+    first, last = Gate(), Gate()
+    reply = Reply(
+        AIMessage(content="".join(pieces)), pieces=pieces, gates={0: first, len(pieces): last}
+    )
+    app = _app(model=FakeChatModel(messages=iter([reply])))
+    wire = _Wire(_start("speaking"))
+
+    async with _lifespan(app):
+        call = asyncio.create_task(app(_scope(), wire.receive, wire.send))
+        await _until(lambda: wire.numbered() != [])
+        wire.hold()
+        first.open()
+        async with asyncio.timeout(5):
+            await last.reached.wait()
+        wire.release()
+        last.open()
+        async with asyncio.timeout(5):
+            await call
+
+    frames = wire.numbered()
+    assert _screen(frames) == "".join(pieces)
+    assert _writings(frames)[0][0] == "start"
+    assert len(_writings(frames)) < len(pieces) // 2
+
+
+# 다시 연결 — `GET /runs/{run_id}/subscription`(ADR 0075). 첫 걸음의 판정은 core 의 자기 실행
+# 읽기이고 최종 사용자 면의 구독과 같은 자리다(`test_end_user.py`).
+
+
+def _subscription_path(run_id: str) -> str:
+    return f"/runs/{run_id}/subscription"
+
+
+async def _resubscribe(client: AsyncClient, run_id: str, last: str | None = None) -> Response:
+    headers = dict(OPERATOR)
+    if last is not None:
+        headers["Last-Event-ID"] = last
+    return await client.get(_subscription_path(run_id), headers=headers)
+
+
+def _ended(status: str) -> Event:
+    """`stored-1` 의 결말 하나."""
+    if status == "finished":
+        return RunFinished(run_id=STORED, ts=T0, output="끝")
+    if status == "failed":
+        return RunFailed(run_id=STORED, ts=T0, error="실패")
+    return _stored_pause()
+
+
+@pytest.mark.parametrize("status", ["finished", "failed", "paused"])
+@pytest.mark.parametrize("last", [None, "0", "1"])
+async def test_결말_있는_실행의_구독은_Last_Event_ID_다음부터_보내고_닫는다(
+    status: str, last: str | None
+) -> None:
+    """남은 이벤트를 보내고 닫는다. 붙을 실시간 전달이 없어 `so_far` 도 없다. 마지막 자리를 들고
+    온 것은 보낼 것이 없는 정상 요청이다. 일시정지도 같다."""
+    trace = _stored(_stored_start(), _ended(status))
+
+    async with _serving(_app(trace=trace)) as client:
+        response = await _resubscribe(client, STORED, last)
+
+    assert response.status_code == 200, "결말 있는 실행의 구독은 열린다"
+    start = 0 if last is None else int(last) + 1
+    assert _numbered(response.text) == [(n, trace.lines[n]) for n in range(start, 2)], (
+        "Last-Event-ID 다음 자리부터 보낸다"
+    )
+
+
+async def test_도는_실행에_붙은_구독은_놓친_이벤트와_so_far_하나와_이어지는_조각을_받는다() -> None:
+    """`so_far` 는 든 글 전부이고 하나뿐이다. 그 뒤의 조각을 이으면 처음부터 받은 쪽과 글이 같다."""
+    gate = Gate()
+    trace = FakeTrace()
+    app = _app(trace=trace, model=_speaking_model(gate=gate))
+    starting = _Wire(_start("speaking"))
+    subscribing = _Wire()
+
+    async with _lifespan(app):
+        start = asyncio.create_task(app(_scope(), starting.receive, starting.send))
+        async with asyncio.timeout(5):
+            await gate.reached.wait()
+        scope = _scope("GET", _subscription_path("run-1"))
+        subscribe = asyncio.create_task(app(scope, subscribing.receive, subscribing.send))
+        await _until(lambda: _writings(subscribing.numbered()) != [])
+        assert _ids(subscribing.numbered()) == [(0, "run_started"), (None, "writing")]
+        assert _writings(subscribing.numbered()) == [("so_far", "".join(PIECES[:2]))]
+        gate.open()
+        async with asyncio.timeout(5):
+            await start
+            await subscribe
+
+    assert _writings(subscribing.numbered())[1:] == [("more", PIECES[2])]
+    assert _screen(subscribing.numbered()) == _screen(starting.numbered()) == ANSWER
+    assert _only_events(subscribing.numbered()) == _only_events(starting.numbered())
+
+
+async def test_도는_실행에_마지막_자리를_들고_붙으면_든_글이_비어도_so_far_부터_받는다() -> None:
+    """트레이스에서 보낼 것이 없어 `so_far` 뒤에 실시간 전달만 온다. 모델이 답을 쓰기 전이라 든
+    글은 비었다."""
+    model = _gated_model()
+    app = _app(model=model)
+    starting = _Wire(_start("asking"))
+    subscribing = _Wire()
+
+    async with _lifespan(app):
+        start = asyncio.create_task(app(_scope(), starting.receive, starting.send))
+        await _until(lambda: starting.numbered() != [])
+        scope = _scope("GET", _subscription_path("run-1"))
+        scope["headers"] = [*scope["headers"], (b"last-event-id", b"0")]
+        subscribe = asyncio.create_task(app(scope, subscribing.receive, subscribing.send))
+        try:
+            await _until(lambda: subscribing.numbered() != [], within=2)
+        except TimeoutError:
+            pytest.fail("든 글이 비어도 so_far 를 먼저 보내야 한다")
+        assert _writings(subscribing.numbered()) == [("so_far", "")]
+        model.gate.set()
+        async with asyncio.timeout(5):
+            await start
+            await subscribe
+
+    assert _ids(subscribing.numbered()) == [
+        (None, "writing"),
+        (1, "llm_called"),
+        (2, "run_finished"),
+    ]
+
+
+async def test_구독이_트레이스를_읽는_바로_그때_실행이_움직여도_빠짐도_중복도_없다() -> None:
+    """트레이스 읽기와 실행 중 목록 보기 사이에 await 가 없다. 읽는 바로 그 자리에서 모델의 문을
+    연다 — 둘 사이에 await 가 끼면 실행이 그 틈에 결말까지 가 실행 중 목록을 떠나고, 구독은 앞서
+    읽은 트레이스와 빈 실행 중 목록을 보고 409 를 낸다."""
+    model = _gated_model()
+    trace = FakeTrace()
+    app = _app(model=model, trace=trace)
+    starting = _Wire(_start("asking"))
+    subscribing = _Wire()
+
+    async with _lifespan(app):
+        start = asyncio.create_task(app(_scope(), starting.receive, starting.send))
+        await _until(lambda: starting.numbered() != [])
+        trace.on_read = model.gate.set
+        scope = _scope("GET", _subscription_path("run-1"))
+        subscribe = asyncio.create_task(app(scope, subscribing.receive, subscribing.send))
+        async with asyncio.timeout(5):
+            await start
+            await subscribe
+
+    assert subscribing.sent[0]["status"] == 200, "읽는 바로 그때 움직인 실행의 구독은 열린다"
+    assert _only_events(subscribing.numbered()) == _only_events(starting.numbered()), (
+        "트레이스를 읽는 바로 그때 움직인 실행에서도 빠짐이 없다"
+    )
+
+
+@pytest.mark.parametrize("blocked", [False, True])
+async def test_구독이_떠나면_붙은_줄이_닫힌다(
+    monkeypatch: pytest.MonkeyPatch, *, blocked: bool
+) -> None:
+    """연결이 끊기면 붙은 자리가 정리된다. 줄을 닫는 것은 의존성의 정리라 받는 쪽이 막힌 채 떠나도
+    닫힌다. 닫지 않은 줄은 이벤트가 1,000 개 쌓일 때까지 실행이 계속 넣는다. 막힌 갈래는 첫 send
+    부터 막고, 줄이 닫힌 것을 본 뒤에 풀어 그 호출을 끝낸다."""
+    closed: list[Backlog] = []
+    original = Backlog.close
+
+    def close(backlog: Backlog) -> None:
+        closed.append(backlog)
+        original(backlog)
+
+    monkeypatch.setattr(Backlog, "close", close)
+    model = _gated_model()
+    app = _app(model=model)
+    starting = _Wire(_start("asking"))
+    subscribing = _Wire()
+
+    async with _lifespan(app):
+        start = asyncio.create_task(app(_scope(), starting.receive, starting.send))
+        await _until(lambda: starting.numbered() != [])
+        scope = _scope("GET", _subscription_path("run-1"))
+        if blocked:
+            subscribing.hold()
+        subscribe = asyncio.create_task(app(scope, subscribing.receive, subscribing.send))
+        await asyncio.sleep(0.05)
+        assert closed == []
+        subscribing.leave()
+        await asyncio.sleep(0.05)
+        assert len(closed) == 1, "떠난 구독의 줄이 닫히지 않았다"
+        subscribing.release()
+        async with asyncio.timeout(5):
+            await subscribe
+        model.gate.set()
+        async with asyncio.timeout(5):
+            await start
+
+
+async def test_결말이_없고_이_서버가_맡지_않은_실행의_구독은_스트림_없이_409다() -> None:
+    """서버가 다시 떠 사라졌거나 다른 프로세스가 돌리는 실행이다. 화면은 트레이스를 다시 읽는
+    길로 돌아간다."""
+    trace = _stored(_stored_start())
+
+    async with _serving(_app(trace=trace)) as client:
+        response = await _resubscribe(client, STORED)
+
+    assert response.status_code == 409, "이 서버가 맡지 않은 실행의 구독은 409"
+    assert response.headers["content-type"] == "application/json"
+    assert "맡아 돌리는 실행이 아니다" in response.json()["message"]
+
+
+async def test_최종_사용자의_실행은_결정과_같이_구독도_409다() -> None:
+    started = _stored_start().model_copy(update={"principal": Principal("https://shop|alice")})
+    trace = _stored(started, _ended("finished"))
+
+    async with _serving(_app(trace=trace)) as client:
+        response = await _resubscribe(client, STORED)
+
+    assert response.status_code == 409, "남의 실행의 구독은 409"
+    assert "주체" in response.json()["message"]
+
+
+async def test_없는_실행의_구독은_404다() -> None:
+    async with _serving(_app()) as client:
+        response = await _resubscribe(client, "missing-1")
+
+    assert response.status_code == 404, "없는 실행의 구독은 404"
+    assert response.json()["code"] == "not_found"
+
+
+@pytest.mark.parametrize("last", ["-1", "1.5", "abc", "1" * 13, ""])
+async def test_형식에_맞지_않는_Last_Event_ID_는_422이고_그_헤더를_가리킨다(last: str) -> None:
+    trace = _stored(_stored_start(), _ended("finished"))
+
+    async with _serving(_app(trace=trace)) as client:
+        response = await _resubscribe(client, STORED, last)
+
+    assert response.status_code == 422, "형식이 틀린 Last-Event-ID 의 구독은 422"
+    assert [v["field"] for v in response.json()["violations"]] == ["header.last-event-id"]
+    assert trace.reads == []
+
+
+async def test_트레이스의_마지막보다_큰_Last_Event_ID_는_409다() -> None:
+    trace = _stored(_stored_start(), _ended("finished"))
+
+    async with _serving(_app(trace=trace)) as client:
+        response = await _resubscribe(client, STORED, "2")
+
+    assert response.status_code == 409, "마지막 자리보다 큰 Last-Event-ID 는 409"
+    assert "Last-Event-ID 2" in response.json()["message"]
+
+
+async def test_패턴을_어기는_실행_식별자의_구독은_422이고_트레이스를_읽지_않는다() -> None:
+    trace = FakeTrace()
+
+    async with _serving(_app(trace=trace)) as client:
+        response = await client.get(_subscription_path("stored-1%0A"), headers=OPERATOR)
+
+    assert response.status_code == 422, "패턴을 어긴 실행 식별자의 구독은 422"
+    assert trace.reads == []

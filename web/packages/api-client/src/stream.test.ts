@@ -138,7 +138,7 @@ describe("재개 스트림 읽기", () => {
     const frame = `data: ${JSON.stringify(STARTED)}\n\n`;
 
     expect(await collect(streamOf(frame.slice(0, 20), frame.slice(20)))).toEqual([
-      { kind: "event", event: STARTED },
+      { kind: "event", id: null, event: STARTED },
     ]);
   });
 
@@ -156,14 +156,14 @@ describe("재개 스트림 읽기", () => {
     const inside = encoder.encode(text.slice(0, text.indexOf("쓰"))).length + 1;
 
     expect(await collect(streamOf(bytes.slice(0, inside), bytes.slice(inside)))).toEqual([
-      { kind: "event", event: paused },
+      { kind: "event", id: null, event: paused },
     ]);
   });
 
   test("keepalive 주석은 프레임으로 넘기지 않는다", async () => {
     expect(
       await collect(streamOf(": ping\n\n", `data: ${JSON.stringify(STARTED)}\n\n`, ": ping\n\n")),
-    ).toEqual([{ kind: "event", event: STARTED }]);
+    ).toEqual([{ kind: "event", id: null, event: STARTED }]);
   });
 
   test("술어를 지나지 못한 프레임은 버리지 않고 원문으로 넘기며 다음 프레임을 계속 읽는다", async () => {
@@ -173,14 +173,14 @@ describe("재개 스트림 읽기", () => {
       await collect(streamOf(`data: ${stranger}\n\ndata: ${JSON.stringify(STARTED)}\n\n`)),
     ).toEqual([
       { kind: "raw", raw: stranger },
-      { kind: "event", event: STARTED },
+      { kind: "event", id: null, event: STARTED },
     ]);
   });
 
   test("JSON 이 아닌 프레임도 원문으로 넘기며 다음 프레임을 계속 읽는다", async () => {
     expect(await collect(streamOf(`data: {깨진\n\ndata: ${JSON.stringify(STARTED)}\n\n`))).toEqual([
       { kind: "raw", raw: "{깨진" },
-      { kind: "event", event: STARTED },
+      { kind: "event", id: null, event: STARTED },
     ]);
   });
 
@@ -192,7 +192,7 @@ describe("재개 스트림 읽기", () => {
 
   test("스트림이 프레임을 닫는 빈 줄 없이 끝나도 남은 프레임을 이벤트로 넘긴다", async () => {
     expect(await collect(streamOf(`data: ${JSON.stringify(STARTED)}\n`))).toEqual([
-      { kind: "event", event: STARTED },
+      { kind: "event", id: null, event: STARTED },
     ]);
   });
 
@@ -216,7 +216,7 @@ describe("재개 스트림 읽기", () => {
       },
     });
     const frames = readFrames(stream);
-    expect((await frames.next()).value).toEqual({ kind: "event", event: STARTED });
+    expect((await frames.next()).value).toEqual({ kind: "event", id: null, event: STARTED });
 
     const waiting = frames.next();
     abort(new DOMException("요청을 끊었다", "AbortError"));
@@ -238,6 +238,39 @@ describe("재개 스트림 읽기", () => {
 
     expect(stream.locked).toBe(false);
     await expect(stream.cancel()).resolves.toBeUndefined();
+  });
+
+  test("이벤트의 id 를 십진 정수로 읽어 함께 낸다", async () => {
+    const text = `data: ${JSON.stringify(STARTED)}\nid: 0\n\ndata: ${JSON.stringify(STARTED)}\nid: 12\n\n`;
+
+    expect(await collect(streamOf(text.slice(0, 30), text.slice(30)))).toEqual([
+      { kind: "event", id: 0, event: STARTED },
+      { kind: "event", id: 12, event: STARTED },
+    ]);
+  });
+
+  test("id 없는 writing 프레임은 조각으로 내고 이벤트의 id 는 건드리지 않는다", async () => {
+    const piece = { type: "writing", part: "start", text: "안녕" };
+    const text = `data: ${JSON.stringify(piece)}\n\ndata: ${JSON.stringify(STARTED)}\nid: 3\n\n`;
+
+    expect(await collect(streamOf(text))).toEqual([
+      { kind: "writing", writing: piece },
+      { kind: "event", id: 3, event: STARTED },
+    ]);
+  });
+
+  test("id 를 단 writing 은 서버가 보내지 않는 모양이라 원문으로 낸다", async () => {
+    const data = JSON.stringify({ type: "writing", part: "more", text: "요" });
+
+    expect(await collect(streamOf(`data: ${data}\nid: 4\n\n`))).toEqual([
+      { kind: "raw", raw: data },
+    ]);
+  });
+
+  test("빈 줄로 닫히지 않은 블록의 id 는 잘렸을 수 있어 읽지 않는다", async () => {
+    expect(await collect(streamOf(`data: ${JSON.stringify(STARTED)}\nid: 1`))).toEqual([
+      { kind: "event", id: null, event: STARTED },
+    ]);
   });
 });
 

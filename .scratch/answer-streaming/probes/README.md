@@ -25,6 +25,7 @@ answer-streaming의 설계(ADR 0075)와 명세(`.scratch/answer-streaming/spec.m
 | `receive_mutations.toml` | 티켓 02의 어댑터 시험 가운데 구현 전부터 초록이던 것이 실제로 재는지. 감싸기와 가름을 빼는 변이 다섯을 넣어 빨개지는지 본다 | 티켓 02 | 없다. `uv run python tools/mutate.py .scratch/answer-streaming/probes/receive_mutations.toml` |
 | `handle_mutations.toml` | 티켓 03의 코어 시험이 재는지. 표시, 실행 손잡이, 글 조각의 규칙을 하나씩 망가뜨려 빨개지는지 보는 변이 17개다. 시험 대부분은 구현 뒤에 썼고, 결말 뒤의 조각, `whole`의 반쪽 그림글자, 결말 없이 닫은 스트림, 재개 뒤의 표시를 재는 시험은 리뷰 뒤 고치기 전에 빨강을 봤다 | 티켓 03 | 없다. `uv run python tools/mutate.py .scratch/answer-streaming/probes/handle_mutations.toml` |
 | `send_mutations.toml` | 티켓 04의 시험이 재는지. 받는 쪽마다의 줄이 조각을 세고 합치는 규칙, 결정 응답의 실행 손잡이, `so_far`를 보내는 조건, 중간 글과 다 쓴 글을 가르는 조건, 클라이언트가 `writing`을 알아보는 조건을 하나씩 망가뜨려 빨개지는지 보는 변이 13개다 | 티켓 04 | `web/node_modules`. `uv run python tools/mutate.py .scratch/answer-streaming/probes/send_mutations.toml` |
+| `operator_mutations.toml` | 티켓 07의 시험이 재는지. 운영자 채널의 순번, 구독의 첫 걸음(결말 우선, 409, 남의 실행, 모양과 범위 검사, 붙은 줄 닫기, 읽기와 붙기 사이의 await), 구독의 권한, 생성 클라이언트의 순번과 조각 읽기, 관리 화면이 조각을 상태에 넣지 않는 것을 하나씩 망가뜨려 빨개지는지 보는 변이 16개다 | 티켓 07 | `web/node_modules`, 권한 변이는 테스트 DB 컨테이너. `uv run python tools/mutate.py .scratch/answer-streaming/probes/operator_mutations.toml` |
 
 ## 2026-12-30 결과
 

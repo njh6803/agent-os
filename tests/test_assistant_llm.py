@@ -604,9 +604,17 @@ def _post_stream(client: Client, url: str, body: Mapping[str, Json]) -> str:
 
 
 def _frames(stream: str) -> list[Mapping[str, Json]]:
-    """SSE 본문의 이벤트들. keepalive 주석은 이벤트가 아니라 건너뛴다."""
-    blocks = [block for block in stream.split("\n\n") if block and not block.startswith(":")]
-    return [json.loads(block.removeprefix("data: ")) for block in blocks]
+    """SSE 본문의 이벤트들. keepalive 주석과 글 조각(`writing`)은 이벤트가 아니라 건너뛴다."""
+    events: list[Mapping[str, Json]] = []
+    for block in stream.split("\n\n"):
+        if not block or block.startswith(":"):
+            continue
+        fields = dict(line.split(": ", 1) for line in block.split("\n"))
+        payload: Json = json.loads(fields["data"])
+        assert isinstance(payload, dict)
+        if payload["type"] != "writing":
+            events.append(payload)
+    return events
 
 
 def _decide_full_text(

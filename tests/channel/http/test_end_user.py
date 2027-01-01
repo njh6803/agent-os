@@ -1802,7 +1802,7 @@ async def test_형식에_맞지_않는_Last_Event_ID_는_422이고_그_헤더를
     async with _serving(_app(trace=_finished_trace())) as client:
         response = await _subscribe(client, "done", value)
 
-    assert response.status_code == 422
+    assert response.status_code == 422, "형식이 틀린 Last-Event-ID 는 422"
     assert [v["field"] for v in response.json()["violations"]] == ["header.last-event-id"]
 
 
@@ -1812,10 +1812,10 @@ async def test_범위_밖_Last_Event_ID_는_409이고_남의_실행에서는_404
     _write(trace, "bobs", _started("bobs", BOB), _finished("bobs"))
 
     async with _serving(_app(trace=trace)) as client:
-        beyond = await _subscribe(client, "done", "4")
+        beyond = await _subscribe(client, "done", "3")
         foreign = await _subscribe(client, "bobs", "99")
 
-    assert beyond.status_code == 409
+    assert beyond.status_code == 409, "마지막 자리 바로 다음부터는 409"
     assert foreign.status_code == 404
 
 

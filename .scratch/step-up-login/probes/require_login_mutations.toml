@@ -110,10 +110,10 @@ expect_output = ["At index 1 diff: 'tool_called' != 'run_paused'"]
 [[mutation.edit]]
 file = "src/agent_os/channel/http/router.py"
 old = '''
-from agent_os.core.run import NoLoginCheck, resume, run
+from agent_os.core.run import NoLoginCheck, read_own_run, resume, run
 '''
 new = '''
-from agent_os.core.run import EndUserLogin, NoLoginCheck, resume, run
+from agent_os.core.run import EndUserLogin, NoLoginCheck, read_own_run, resume, run
 '''
 
 [[mutation.edit]]
@@ -136,10 +136,10 @@ expect_output = ["At index 3 diff: 'run_failed' != 'run_finished'"]
 [[mutation.edit]]
 file = "src/agent_os/channel/http/router.py"
 old = '''
-from agent_os.core.run import NoLoginCheck, resume, run
+from agent_os.core.run import NoLoginCheck, read_own_run, resume, run
 '''
 new = '''
-from agent_os.core.run import EndUserLogin, NoLoginCheck, resume, run
+from agent_os.core.run import EndUserLogin, NoLoginCheck, read_own_run, resume, run
 '''
 
 [[mutation.edit]]

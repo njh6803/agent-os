@@ -9,6 +9,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent, { type UserEvent } from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
+import { Profiler } from "react";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import {
   failed,
@@ -32,7 +33,7 @@ import {
   type Trace,
 } from "../../testing/network";
 import { renderPage } from "../../testing/render";
-import { frame, KEEPALIVE, resumeStream, type Step } from "../../testing/stream";
+import { frame, KEEPALIVE, resumeStream, writing, type Step } from "../../testing/stream";
 import { signedIn, visited } from "../../testing/session";
 import { ConversationPage } from "./ConversationPage";
 
@@ -325,6 +326,54 @@ describe("새 대화", () => {
     });
     // 쓰던 초안은 지워지지 않는다.
     expect(box("요청").value).toBe("다음 질문");
+  });
+
+  test("조각이 와도 대화의 모습이 같고 다시 그리지 않는다", async () => {
+    servePlugins(AGENTS);
+    const beforePieces = Promise.withResolvers<undefined>();
+    const beforeEnd = Promise.withResolvers<undefined>();
+    servePost("/runs", () =>
+      stream([
+        startedNow("r9", null, "안녕", "echo"),
+        llm("r9"),
+        beforePieces.promise,
+        writing("start", "쓰는 "),
+        writing("more", "중인 "),
+        writing("more", "글"),
+        toolCalled("r9", "search", "ok"),
+        beforeEnd.promise,
+        finished("r9", "반가워"),
+      ]),
+    );
+    serveTraces({ r9: readBack("r9", null, "안녕", "반가워") });
+    let commits = 0;
+    const user = userEvent.setup();
+    signedIn();
+    renderPage(
+      <Profiler
+        id="대화"
+        onRender={() => {
+          commits += 1;
+        }}
+      >
+        <ConversationPage runId={null} />
+      </Profiler>,
+    );
+    await screen.findByRole("combobox", { name: "에이전트" });
+    await sendText(user, "안녕");
+    await screen.findByRole("progressbar", { name: "도구를 부르는 중" });
+    // 시작 뒤의 주소 바꿈과 읽기가 다 가라앉은 다음부터 센다.
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    const before = commits;
+
+    beforePieces.resolve(undefined);
+    await screen.findByRole("progressbar", { name: "모델을 부르는 중" });
+
+    // 조각 셋 뒤의 도구 이벤트 하나가 화면을 한 번 바꾼다. 조각은 화면에 아무것도 더하지 않는다.
+    expect(commits - before).toBe(1);
+    expect(screen.queryByText(/쓰는 중인 글/)).toBeNull();
+    beforeEnd.resolve(undefined);
+    expect(await screen.findByText("반가워")).toBeTruthy();
   });
 
   test("요청이 공백뿐이면 보낼 수 없다", async () => {

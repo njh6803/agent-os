@@ -177,6 +177,7 @@ expectTypeOf<keyof OperatorPaths>().toEqualTypeOf<
   | "/runs"
   | "/runs/{run_id}/approval"
   | "/runs/{run_id}/continuation"
+  | "/runs/{run_id}/subscription"
 >();
 expectTypeOf<keyof WidgetPaths>().toEqualTypeOf<
   | "/end-user/runs"

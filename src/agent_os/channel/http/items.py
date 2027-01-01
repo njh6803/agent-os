@@ -172,8 +172,8 @@ class UnfinishedItem(BaseModel):
     type: Literal["unfinished"] = "unfinished"
 
 
-# 판별자 `type` 의 유니온. 별칭 이름이 계약의 컴포넌트 이름이
-# 되고(`.scratch/end-user-channel/probes/ sse_id_frames.py` 모양 E) 스트림의 메시지 합
+# 판별자 `type` 의 유니온. 별칭 이름이 계약의 컴포넌트 이름이 되고
+# (`.scratch/end-user-channel/probes/sse_id_frames.py` 모양 E) 스트림의 메시지 합
 # `EndUserMessage` 가 이것을 품는다. 항목 컴포넌트의 타입은 생성되지만 SSE 응답 본문은 생성 타입이
 # `unknown` 이라, 소비자가 판별자 술어로 이 유니온에 좁힌다(ADR 0021·0023).
 type EndUserItem = Annotated[
@@ -193,7 +193,7 @@ type EndUserItem = Annotated[
 # 모델이 쓰고 있는 글의 조각(ADR 0075, answer-streaming 명세 "조각 메시지"). 항목이 아니라
 # 트레이스에 근거가 없고 프레임에 `id` 가 없다 — `Last-Event-ID` 의 뜻이 바뀌지 않는다. `part` 의
 # 뜻은 `start` 가 새 글의 첫 조각, `more` 가 이어지는 조각, `so_far` 가 서버가 든 글 전부다(빈
-# 글이면 쓰고 있는 글이 없다). 두 채널이 같은 모양이고 운영자 채널은 answer-streaming 티켓 07 이
+# 글이면 쓰고 있는 글이 없다). 두 채널(최종 사용자 면과 운영자 채널 `router`)이 같은 모양으로
 # 싣는다.
 class Writing(BaseModel):
     """모델이 쓰고 있는 글의 조각. 항목이 아니라 id 가 없다."""

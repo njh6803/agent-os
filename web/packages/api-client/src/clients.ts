@@ -34,7 +34,7 @@ export type OperatorMiddleware = Middleware;
 
 /**
  * 토큰을 받지 않는 운영자 클라이언트. 쿠키는 브라우저가 같은 출처의 중계(`/api/*`)에 스스로 싣는다. 관리 화면이 부르는
- * 운영자 경로 전부(관리, 채널의 시작과 이어 가기와 결정, 로그인)를 안다.
+ * 운영자 경로 전부(관리, 채널의 시작과 이어 가기와 결정과 구독, 로그인)를 안다.
  */
 export function createOperatorClient(): OperatorClient {
   return createClient<OperatorPaths>({ baseUrl: apiBaseUrl() });

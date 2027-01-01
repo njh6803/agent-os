@@ -172,7 +172,10 @@ async function eventsOf(response: APIResponse): Promise<RunEvent[]> {
     if (frame.kind === "raw") {
       throw new Error(`읽지 못한 프레임: ${frame.raw}`);
     }
-    events.push(frame.event);
+    // 모델이 쓰고 있는 글의 조각(`writing`)은 이벤트가 아니라 여기서 세지 않는다.
+    if (frame.kind === "event") {
+      events.push(frame.event);
+    }
   }
   return events;
 }

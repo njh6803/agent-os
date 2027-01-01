@@ -6,6 +6,7 @@ import {
   END_USER_ITEM_TYPES,
   EVENT_TYPES,
   readEndUserFrames,
+  readFrames,
   type EndUserItem,
   type EndUserItemTypes,
   type Event,
@@ -46,6 +47,19 @@ export async function 항목은_판별자로_좁혀지고_부르기_시작함은
       expectTypeOf(frame.writing.text).toEqualTypeOf<string>();
     } else if (frame.kind === "raw") {
       expectTypeOf(frame.id).toEqualTypeOf<number | null>();
+      expectTypeOf(frame.raw).toEqualTypeOf<string>();
+    }
+  }
+}
+
+export async function 운영자_스트림은_이벤트의_id_와_조각을_가려_낸다(): Promise<void> {
+  for await (const frame of readFrames(스트림)) {
+    if (frame.kind === "event") {
+      expectTypeOf(frame.id).toEqualTypeOf<number | null>();
+      expectTypeOf(frame.event).toEqualTypeOf<Event>();
+    } else if (frame.kind === "writing") {
+      expectTypeOf(frame.writing.part).toEqualTypeOf<"start" | "more" | "so_far">();
+    } else {
       expectTypeOf(frame.raw).toEqualTypeOf<string>();
     }
   }

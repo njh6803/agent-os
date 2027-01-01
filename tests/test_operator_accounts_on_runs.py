@@ -269,6 +269,33 @@ async def test_옛_공유_토큰으로_보낸_시작과_이어_가기와_결정�
     assert trace.lines == []
 
 
+async def test_view_권한만_있는_계정도_실행에_다시_연결하고_로그인하지_않으면_401이다(
+    accounts: AccountStore, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """다시 연결은 읽기라 `view` 하나로 열린다. 지금 어느 단계도 `view` 만 갖지 않아 표를 그
+    상태로 바꿔 잰다."""
+    await _seed(accounts, "kim.min", "admin")
+    trace = FakeTrace()
+
+    async with _serving(accounts, trace) as client:
+        cookie = await _logged_in(client, "kim.min")
+        started = await client.post("/runs", json=_start("echo"), headers=cookie)
+        assert started.status_code == 200
+        monkeypatch.setattr(
+            permissions_module,
+            "TIER_PERMISSIONS",
+            {"system_admin": frozenset(Permission), "admin": frozenset({Permission.VIEW})},
+        )
+        opened = await client.get("/runs/run-1/subscription", headers=cookie)
+        refused = await client.post("/runs", json=_start("echo"), headers=cookie)
+        anonymous = await client.get("/runs/run-1/subscription")
+
+    assert (opened.status_code, refused.status_code, anonymous.status_code) == (200, 403, 401), (
+        "보기 권한으로 구독은 열리고 시작은 막힌다"
+    )
+    assert "run_finished" in opened.text
+
+
 async def test_쿠키와_옛_공유_토큰이_함께_와도_머리는_읽지_않고_쿠키의_계정으로_본다(
     accounts: AccountStore,
 ) -> None:
@@ -378,6 +405,7 @@ _GATED: list[tuple[str, str, str, Mapping[str, Json] | None]] = [
     ("read_evaluation_agent", "GET", "/evaluation-agents/echo", None),
     ("list_evaluation_answers", "GET", f"/evaluations/{_EVALUATION_ID}/answers", None),
     ("read_evaluation_answer", "GET", f"/evaluations/{_EVALUATION_ID}/answers/r1", None),
+    ("subscribe_run", "GET", "/runs/run-1/subscription", None),
     (
         "set_evaluation_verdict",
         "PUT",

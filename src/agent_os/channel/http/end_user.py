@@ -63,7 +63,7 @@ from collections.abc import AsyncIterable, AsyncIterator
 from dataclasses import dataclass
 from typing import Annotated
 
-from fastapi import APIRouter, Body, Depends, Header, HTTPException, Path, Request
+from fastapi import APIRouter, Body, Depends, Header, Path, Request
 from fastapi.sse import ServerSentEvent
 from pydantic.json_schema import SkipJsonSchema
 
@@ -74,6 +74,7 @@ from agent_os.channel.http.limits import (
     SubscriptionQuota,
     check_request_chars,
 )
+from agent_os.channel.http.resubscribe import LAST_EVENT_ID_PATTERN, first_unsent_index
 from agent_os.channel.http.runs import Backlog, Indexed, Live, Runs, RunStream
 from agent_os.core.handle import Writing as Piece
 from agent_os.core.ports import (
@@ -96,13 +97,6 @@ from agent_os.sdk import RUN_ID_PATTERN, Event, PluginName, RunId
 # 넘기는 조립 층이 이것을 읽는다.
 END_USER_PREFIX = "/end-user"
 _RUNS = "/runs"
-
-# `Last-Event-ID` 의 형식. 십진 정수의 글자이고 12자리면 어느 트레이스의 인덱스보다 크다. 어기면
-# 422 이고 `violations` 의 `field` 는 `header.last-event-id` 다. 헤더인 이유는 표준(HTML SSE)이 그
-# 자리이고, 위젯이 fetch 로 스트림을 읽으므로(`EventSource` 는 `Authorization` 을 못 싣는다) 어차피
-# 위젯이 직접 보내기 때문이다. 질의 파라미터는 두지 않는다 — 두 자리에 두면 둘이 다를 때의 규칙이
-# 든다.
-LAST_EVENT_ID_PATTERN = r"^[0-9]{1,12}$"
 
 # 시작 경로와 이어 가기 경로의 422 설명. 요청 글자 수의 상한은 사이트 파일의 상한 표에서 오는
 # 사이트마다 다른 값이라 계약에는 단위와 기본값만 글자로 적는다 — 본문이 `StartRun` 그대로라
@@ -252,13 +246,7 @@ def end_user_router(
         걸음이다."""
         own = read_own_run(trace, run_id, user.principal, user.site.agents)
         events = own.events
-        start = 0 if last_event_id is None else int(last_event_id) + 1
-        last = len(events) - 1
-        if start > last + 1:
-            raise HTTPException(
-                status_code=409,
-                detail=f"Last-Event-ID {start - 1} 이 이 실행의 마지막 자리 {last} 보다 크다",
-            )
+        start = first_unsent_index(last_event_id, len(events) - 1)
         joined = None if run_status(events[-1]) != "unfinished" else runs.join(run_id)
         backlog, writing = (None, "") if joined is None else joined
         return _Subscription(events=events, start=start, backlog=backlog, writing=writing)

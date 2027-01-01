@@ -1,0 +1,73 @@
+# 2027-01-01 answer-streaming 07: 관리 화면이 쓰는 서버 주소로도 글이 조금씩 나간다
+
+티켓 [07](../../.scratch/answer-streaming/issues/07-operator-channel-pieces-and-resubscribe.md)의 구현 세션이다. 클라우드 컨테이너에서 돌았다. 브랜치 `feature/07-operator-channel-pieces-and-resubscribe`는 origin/dev `07410d6`에서 땄다.
+
+## 사용자 프롬프트 (원문)
+
+세션은 next-session 지시문(붙여 넣은 글)으로 열렸고, 그 밖에 사용자가 직접 쓴 메시지는 없다.
+
+```
+먼저 아래 '어디서' 줄의 git 명령을 치고(이 세션은 다른 브랜치에서 떴을 수 있다), 그 뒤 저장소 뿌리의 `.claude/skills/implement/SKILL.md` 를 읽어 그대로 따른다. 스킬의 인자는 `.scratch/answer-streaming/issues/07-operator-channel-pieces-and-resubscribe.md` 이다.
+
+다음 작업: .scratch/answer-streaming/issues/07-operator-channel-pieces-and-resubscribe.md. 관리 화면이 쓰는 서버 주소로도 글이 조금씩 나가고 진행 중인 실행에 다시 연결한다
+다음 단계: 구현
+어디서: 새 세션. 나란히 여는 2 중 2. 파일을 읽거나 고치기 전에 git fetch origin dev, git switch -c feature/07-operator-channel-pieces-and-resubscribe origin/dev를 차례로 치고 하나라도 실패하면 아무것도 고치지 말고 사용자에게 알린다
+시작 프롬프트: /implement .scratch/answer-streaming/issues/07-operator-channel-pieces-and-resubscribe.md
+브랜치: feature/07-operator-channel-pieces-and-resubscribe
+모델: Sonnet 5.6 / high
+읽을 것: docs/journal/2027-01-01-2105-send-visible-text-pieces.md 의 "다음", .scratch/answer-streaming/issues/06-widget-shows-answer-as-written.md(나란히 도는 티켓)
+이어받을 상태: PR 915의 리뷰가 남긴 Nit 셋은 이 티켓이 같은 모듈을 만질 때 함께 고친다(`channel/http/items.py` 의 프로브 경로 주석에 낀 공백, `channel/http/runs.py` 모듈 독스트링의 줄 끊김과 "흐름"/"줄" 두 이름, `Backlog._add_writing` 의 위치 인자 `Writing(...)`). 병합은 사용자에게 먼저 묻는다. 병합 조건인 로컬 모델 시험의 키는 사용자의 PC에만 있다. 클라우드에서는 PR까지 열고, 그 시험과 병합은 PC의 세션이 해야 한다고 사용자에게 알린다. 앱이 `claude/` 브랜치에만 푸시하라고 지정했으면 커밋 검사가 그 이름을 막으니, 위 브랜치 이름으로 푸시해도 되는지 사용자에게 먼저 확인받는다. 이 작업을 사용자의 PC에서 잇는 세션은 git commit(문서만 커밋과 병합 충돌 커밋 포함), run_checks.py, 전체나 -n pytest, -m llm, GPU, e2e, web 전체 시험·verify·빌드, Docker 이미지 빌드를 한 번에 한 세션만 한다(중재 세션 local_58cfb1f7-77b8-4448-bbfb-2105441c045d 에게 차례를 청해 "시작하세요"를 받고 끝나면 "끝"을 알린다. GPU는 빌리기 직전에 알리고 답을 받고, 병합하면 알린다. 차례 때문에 --no-verify나 SKIP을 쓰지 않는다). 클라우드 컨테이너에서는 이 차례 규칙이 없다
+확인할 선행 조건: 클라우드 컨테이너에 실제 모델 시험(-m llm)의 키와 Docker(시험 DB)가 있는지 확인하지 못했다. 없으면 돌리지 못한 것으로 적고 사용자에게 알린다
+이번 요청 범위: PR과 병합까지
+```
+
+## 한 일
+
+- 운영자 채널(`/runs`)의 시작·결정·이어 가기 응답이 글 조각 `writing`을 싣고, 이벤트의 프레임에 순번을 `id`로 싣는다.
+- `GET /runs/{run_id}/subscription`(`subscribe_run`, 권한 `view`)을 더했다. `Last-Event-ID` 규칙은 새 모듈 `channel/http/resubscribe.py`로 옮겨 두 면이 나눠 쓴다.
+- `openapi.json`과 api-client 생성물을 다시 만들었다. 운영자 쪽 읽기가 `writing`을 알아보고 순번을 넘긴다. 관리 화면 훅은 조각을 넘어가, 조각이 와도 화면을 다시 그리지 않는다.
+- 규칙 `.claude/rules/channel.md`, `http.md`를 고쳤고, 카나리아 명세 둘을 더하고 하나를 고쳤다. PR 915의 리뷰가 남긴 Nit 셋도 고쳤다.
+- 새 변이 표 `.scratch/answer-streaming/probes/operator_mutations.toml`(16개)를 더했다.
+
+## 찾은 것
+
+- 이벤트의 프레임에 `id:` 줄이 붙자, 프레임이 `data:` 한 줄이라고 가정한 실제 모델 시험의 파서 둘(`tests/test_main.py`, `tests/test_assistant_llm.py`)이 깨졌다(3개 실패, `JSONDecodeError`). 티켓이 선례로 든 시험 파일만 돌려서는 못 보고 `-m llm`이 잡았다. 두 파서가 `id:` 줄을 읽고 조각을 빼게 고쳤다.
+- 최종 사용자 구독의 마지막 자리 경계를 재던 시험은 `Last-Event-ID` `4`를 보내, 옮긴 변이(`+2`)가 초록이었다(`mutate.py` 출력). 트레이스의 자리가 0~2라서이고, 이번 변경 전에도 초록이었을 것이라는 것은 코드를 읽은 판단이다. `3`으로 고쳤다.
+- 첫 커밋은 pre-commit의 web-verify에서 `stream.ts`의 불리언 매개변수 lint로 실패했다(pytest는 통과). 옵션 객체로 바꾸고 `pnpm -C web verify` 전체가 종료 0인 것을 본 뒤 다시 커밋했다.
+- 둘째 커밋은 제목에 `feat:`가 없어 커밋 메시지 검사에서 막혔다. 셋째는 web-verify의 `ConversationPage.write.test.tsx` 시험 하나(이번에 고치지 않은 시험)가 콤보박스를 찾지 못해 실패했다. 같은 파일만 돌리면 53개가 통과했고, 그때 커널이 메모리 부족으로 프로세스를 종료했다는 도구 알림이 있었다. 부하 때문이라는 것은 어림이다.
+- `.scratch/web-admin/probes/pause_index_mutations.toml`은 변이 11개 중 8개의 원문이 `07410d6`에도 이미 없었다(변이의 원문을 `git show 07410d6:<파일>`의 내용과 대 본 스크립트의 출력). 이번 변경과 무관해 고치지 않았고, 별도 작업 제안은 앱이 응답하지 않아 띄우지 못했다.
+- 화면 코드를 고쳤다는 알림에 따른 디자인 시스템 웹 편집 확인은 `clean`이라 계속했다.
+
+## 셀프 리뷰 (`/code-review`)
+
+범위: base `07410d6`, 파일 28개, 커밋 0개, 미추적 0개. Critical·Major는 두 축 모두 없었다. 명세 축은 Minor 1, Nit 3을, 표준 축은 Minor 7과 Nit 몇 개를 냈다.
+
+**고친 것**
+
+- 모듈 독스트링의 "트레이스의 줄과 같은 글자"를 "지금 판이 쓰는 줄"로 좁혔다(옛 판의 줄은 새 칸이 `null`로 붙는다).
+- 떠난 구독의 줄을 닫는 시험에 받는 쪽이 막힌 갈래를 더했다(`blocked` 둘).
+- 읽기와 붙기 사이의 시험이 상태 코드 200을 먼저 단언하고 그 변이의 표지를 그 문구로 옮겼다.
+- `http.md`의 "라우트가 상태 코드를 정하는 예외는 둘"을 성질(core에 타입이 없는 판정)로 고쳤다.
+- 거짓이 된 문장(`stream.ts`의 "운영자 쪽은 재접속이 없고", `clients.ts`의 운영자 경로 목록, "세 채널 라우트", 모듈 독스트링의 "모든 경로가 같다", `README.md`의 모듈 목록)과 프로브 README의 전제(권한 변이는 테스트 DB)를 고쳤다.
+- `_Subscription.joined[0]`을 `backlog, _`로 풀어 읽게 했다.
+
+**남긴 것**
+
+- `router.py`와 `end_user.py`의 구독 모양이 비슷하다(판단 항목). 두 면의 메시지 타입과 닫는 일이 달라 지금은 합치지 않는다.
+- 변이 표의 "남의 실행"과 "없는 실행"은 같은 편집이고 재는 시험이 다르다(Nit).
+- `runs.py`의 키워드 인자 변경은 범위 밖으로 보였으나 지시문이 요구한 PR 915의 Nit이다.
+
+## 검사 결과 (커밋 전)
+
+- `uv run pytest -q -n 4 tests/channel/http tests/test_main.py tests/test_operator_accounts_on_runs.py`: 642 passed.
+- `ruff check`/`format --check`, `pyright`(0 errors), `lint-imports`: 통과. `pnpm -C web verify`: 통과(리뷰 반영에서 `stream.ts`와 `clients.ts`의 주석만 더 고쳤고 커밋의 pre-commit이 다시 본다).
+- 관리 화면 e2e: 28 passed.
+- 변이 표(리뷰 반영 뒤): `operator_mutations.toml` 16개, `send_mutations.toml`과 `require_login_mutations.toml`의 고친 변이 3개와 2개가 모두 기대대로(`mutate.py` 출력). `mutate.py --staged`는 종료 0.
+- 카나리아 넷(claude 2.1.358): 각각 통과 4, 실패 0. 대조군은 모두 "없음"이었다.
+
+## 실제 모델 시험 (`-m llm`, 클라우드 컨테이너)
+
+- 첫 실행: 23 passed, 3 failed(위 "찾은 것"의 파서). LLM 토큰 합계 288,478(입력 282,681, 출력 5,797).
+- 파서를 고친 뒤: 26 passed, 257.12초. LLM 토큰 합계 308,208(입력 301,710, 출력 6,498). 트레이스 35개, 모델 호출 71건. 트레이스를 남기지 않은 LLM 테스트 2개는 세지 못했다.
+- 키는 ADR 0074의 방법으로 `AGENT_OS_ANTHROPIC_KEY`를 그 명령에만 `ANTHROPIC_API_KEY`로 주었다.
+- 로컬 모델 시험(`tools/llm_local.py`)은 키가 사용자의 PC에만 있어 돌리지 않았다.
