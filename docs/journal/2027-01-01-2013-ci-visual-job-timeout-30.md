@@ -23,6 +23,14 @@ answer-streaming 03(PR #910)을 병합한 세션이 이어서 했다. 그 세션
 - 남긴 것: 프로브의 잡 목록에 `e2e-widget` 등이 없는 틈(이번 변경 전부터 있었다). 티켓의 검증 항목 체크는 이 커밋의 pre-commit이 통과해야 참이 된다.
 - 다시 돌린 명령: `ruff check`, `ruff format --check` 통과. 나머지는 커밋 `971fbe99`의 pre-commit으로 갈음했고 모두 통과했다(`pytest` 1464초, `web-verify` 680초).
 
+## PR 직전 리뷰
+
+`coderabbit review --agent --include-untracked --base origin/dev`(CLI 0.7.5, `Seat: not assigned`)가 `review_completed`로 끝났고 지적 0건이다. 서브에이전트가 GitHub 실행 기록과 직접 대 본 Minor 셋은 손으로 본 것이다.
+
+- 반영: `e2e-standalone`의 5개가 main 푸시 실행뿐이라는 것, 프로브가 재지 않는 잡의 이름을 프로브 README에 적었다.
+- 남긴 것: `ci.yml` 머리 주석의 "main 으로 가는 실행에서만 시험하므로 브랜치 main 을 주어 따로 쟀고"는 고치지 않았다. 주석 한 줄을 고치면 25분쯤 걸리는 pre-commit 전체를 다시 돌려야 한다. 서브에이전트가 빠진 출시 PR 실행 6개를 손으로 재 보니 3.9~5.5분이라 결론은 같았다.
+- 남긴 것: `e2e-portal`(최대 6.3분, 제한 15분, 서브에이전트가 손으로 잰 값)도 네 배에 못 미친다. `e2e-standalone`의 30분은 줄일 조건이 찼을 수 있다. 둘 다 이 PR의 범위 밖이다.
+
 ## 회고
 
 후보 2건, 승인 2(둘 다 회차로 센다), 기각 0, 넘김 0이다. `tools/queue_open_rows.py`가 만료할 항목이 없다고 냈다.
