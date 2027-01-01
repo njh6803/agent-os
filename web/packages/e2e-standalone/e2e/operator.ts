@@ -4,18 +4,7 @@
 
 import type { APIRequestContext, BrowserContext } from "@playwright/test";
 import { ADMIN_ORIGIN, deployment, ORIGIN } from "./env.ts";
-import { loginCookie } from "./login.ts";
-
-/** `loginCookie` 가 준 `Cookie` 머리의 값(`이름=값; 이름=값`)을 쿠키 쌍으로 푼다. */
-function pairsOf(header: string): { name: string; value: string }[] {
-  return header
-    .split("; ")
-    .filter((pair) => pair.includes("="))
-    .map((pair) => {
-      const at = pair.indexOf("=");
-      return { name: pair.slice(0, at), value: pair.slice(at + 1) };
-    });
-}
+import { addLoginCookies, loginCookie } from "./login.ts";
 
 /** 운영자 로그인으로 받은 `Cookie` 머리의 값. 쿠키를 머리로 직접 싣는 요청에 쓴다. */
 export async function operatorCookieHeader(request: APIRequestContext): Promise<string> {
@@ -25,9 +14,7 @@ export async function operatorCookieHeader(request: APIRequestContext): Promise<
 
 /** 받아 둔 `Cookie` 머리의 값으로 브라우저 문맥이 공개 출처에서 운영자로 들어와 있게 한다. 다시 로그인하지 않는다. */
 export async function addOperatorCookies(context: BrowserContext, header: string): Promise<void> {
-  await context.addCookies(
-    pairsOf(header).map(({ name, value }) => ({ name, value, url: ORIGIN })),
-  );
+  await addLoginCookies(context, ORIGIN, header);
 }
 
 /** 로그인해 브라우저 문맥이 공개 출처에서 운영자로 들어와 있게 한다. */

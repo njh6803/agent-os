@@ -1,11 +1,11 @@
 # 로컬 pre-commit과 같은 검사. 훅은 각자 설치해야 하므로 CI가 최종 판정이다. 파이썬 둘(python,
 # python-tools-widget-admin), web, 관리 화면 e2e(e2e), 위젯 e2e(e2e-widget), 위젯 테스트 페이지 e2e(e2e-portal), 위젯 관리
-# 화면 e2e(e2e-widget-admin), 단독 배포 e2e(e2e-standalone), 사진 비교(visual), 커밋·노트 검사(ticket)가 잡 열로 함께
-# 돌고, 필수 검사는 그 결과를 모으는 verify 하나다(ADR 0005,
+# 화면 e2e(e2e-widget-admin), 단독 배포 e2e(e2e-standalone), 통합 배포 e2e(e2e-reference), 사진 비교(visual), 커밋·노트
+# 검사(ticket)가 잡 열하나로 함께 돌고, 필수 검사는 그 결과를 모으는 verify 하나다(ADR 0005,
 # ADR 0021의 2026-10-01 이력 둘, ADR 0037, ADR 0024의 2026-10-24 이력, ADR 0050). 잡을 더하면 verify 의 needs 에 넣는다.
-# 빠뜨리면 verify 가 빨갛다(참고 모드인 llm 잡만 예외다). 다섯 e2e 와 사진 비교는 pre-commit 에 없고 CI 에만 있다(ADR 0026).
-# 열 잡 가운데 여덟(파이썬 둘, web, visual 과 e2e-standalone 을 뺀 e2e 넷)은 그 앞에 도는 scope 잡의 답을 읽는다. dev 로
-# 가는 문서만의 PR 은 파이썬 둘이 문서를 읽는 시험만 돌리고, web 과 e2e 넷과 visual 은 검사를 돌리지 않고 성공한다(ADR 0035
+# 빠뜨리면 verify 가 빨갛다(참고 모드인 llm 잡만 예외다). 여섯 e2e 와 사진 비교는 pre-commit 에 없고 CI 에만 있다(ADR 0026).
+# 열한 잡 가운데 여덟(파이썬 둘, web, visual 과 배포 e2e 둘(e2e-standalone, e2e-reference)을 뺀 e2e 넷)은 그 앞에 도는
+# scope 잡의 답을 읽는다. dev 로 가는 문서만의 PR 은 파이썬 둘이 문서를 읽는 시험만 돌리고, web 과 e2e 넷과 visual 은 검사를 돌리지 않고 성공한다(ADR 0035
 # 이력 2026-12-25).
 # LLM 호출 테스트는 base 가 main 인 PR 과 main 푸시의 llm 잡만 돌린다(-m llm, -m llm_widget. ADR 0043). dev 로 가는 티켓 PR
 # 에서는 비용과 키 때문에 돌리지 않고 손으로 돌린다. -m llm_portal 은 ADR 0043 이 꼽지 않아 이 잡에 싣지 않는다. -m llm_local 도
@@ -27,11 +27,11 @@
 name: ci
 
 # 개발 브랜치 dev 가 서면(ADR 0043) 티켓 PR 은 dev 로, 출시 PR(dev→main)과 핫픽스는 main 으로 간다. PR 은 base 를
-# 가리지 않고 같은 검사 잡 열과 그 결과를 모으는 verify 가 돈다(dev 로 가는 문서만의 PR 은 잡 안의 검사를 줄인다, 위).
-# 푸시는 main 과 dev 둘이다. base 가 main 인 PR 과 main 푸시에서만 실제로 더 도는 검사는 둘이다. LLM
+# 가리지 않고 같은 검사 잡 열하나와 그 결과를 모으는 verify 가 돈다(dev 로 가는 문서만의 PR 은 잡 안의 검사를 줄인다, 위).
+# 푸시는 main 과 dev 둘이다. base 가 main 인 PR 과 main 푸시에서만 실제로 더 도는 검사는 셋이다. LLM
 # 호출 테스트의 llm 잡(ci-llm-job 티켓)과, 실제 이미지로 띄우는 compose e2e 인 e2e-standalone 잡의
-# 시험(release-image 티켓 09, ADR 0043 CI 분담)이다. e2e-standalone 은 그 밖의 PR 과 푸시에서도 잡
-# 안에서 곧바로 성공으로 끝난다.
+# 시험(release-image 티켓 09, ADR 0043 CI 분담)과 통합 배포를 설치부터 답까지 밟는 e2e-reference 잡의 시험
+# (deploy-package 티켓 13, ADR 0072)이다. 배포 e2e 둘은 그 밖의 PR 과 푸시에서도 잡 안에서 곧바로 성공으로 끝난다.
 on:
   push:
     branches: [main, dev]
@@ -664,6 +664,86 @@ jobs:
           path: web/packages/e2e-standalone/test-results/
           retention-days: 14
 
+  # 통합 배포 e2e(deploy-package 티켓 13, ADR 0072 결정 "자동 시험"). 저장소에서 Agent OS 이미지 여섯을 짓고 통합 배포의
+  # 묶음(tools/release.py reference-bundle)을 풀어, 운영자의 "1시간의 길"을 관리 명령과 브라우저로 지난다(준비는
+  # web/packages/e2e-reference/e2e/stack.ts). 문서 검색 서버는 잠금 파일이 고정한 판의 진짜 이미지이고 임베딩 모델(약 2.2GiB)은
+  # 아래 캐시에 둔다. 도는 때와 그 밖에서 성공으로 끝나는 까닭은 e2e-standalone 과 같다. timeout-minutes 는 지난 실행이
+  # 없는 첫 값이다. 티켓 01 의 측정(.scratch/deploy-package/probes/joint_runner/)에서 두 묶음을 띄우고 문서를 넣기까지의 잡이
+  # 7분 48초였고, 여기에 모델을 캐시에서 되살리는 시간과 브라우저 시험, 캐시가 빈 첫 실행의 모델 내려받기를 더한 어림의
+  # 여유다. 준비의 `up` 대기 상한(45분)보다 커야 `up` 이 멈춰도 시험이 로그를 남기고 끝난다. 첫 실행의 시간으로
+  # 프로브(머리 주석)를 다시 돌려 고친다.
+  e2e-reference:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      PYTHONUTF8: "1"
+    steps:
+      - id: gate
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          if { [ "$EVENT_NAME" = push ] && [ "$REF" = refs/heads/main ]; } || { [ "$EVENT_NAME" = pull_request ] && [ "$BASE_REF" = main ]; }; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+            echo "main 으로 가는 PR 과 main 푸시가 아니라 시험하지 않는다."
+          fi
+      - if: steps.gate.outputs.run == 'true'
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - if: steps.gate.outputs.run == 'true'
+        uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5.4.2
+        with:
+          enable-cache: true
+      - if: steps.gate.outputs.run == 'true'
+        run: uv python install 3.12
+      - if: steps.gate.outputs.run == 'true'
+        run: uv sync --frozen
+      - if: steps.gate.outputs.run == 'true'
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - if: steps.gate.outputs.run == 'true'
+        uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6.0.10
+        with:
+          package_json_file: web/package.json
+          cache: true
+          cache_dependency_path: web/pnpm-lock.yaml
+      - if: steps.gate.outputs.run == 'true'
+        run: pnpm -C web install --frozen-lockfile
+      - id: playwright
+        if: steps.gate.outputs.run == 'true'
+        run: echo "version=$(pnpm -C web/packages/e2e-reference exec playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
+      - id: browsers
+        if: steps.gate.outputs.run == 'true'
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
+      - if: steps.gate.outputs.run == 'true' && steps.browsers.outputs.cache-hit != 'true'
+        run: pnpm -C web/packages/e2e-reference exec playwright install --with-deps --only-shell chromium
+      - if: steps.gate.outputs.run == 'true' && steps.browsers.outputs.cache-hit == 'true'
+        run: pnpm -C web/packages/e2e-reference exec playwright install-deps chromium
+      # 임베딩 모델의 폴더. 문서 검색 서버의 판(잠금 파일)이 바뀌면 새로 받는다. 시험은 이 폴더를 임베딩 서버에 붙인다.
+      - if: steps.gate.outputs.run == 'true'
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/agent-os-e2e-reference/model
+          key: e2e-reference-model-${{ hashFiles('deploy/reference/rag-engine.lock') }}
+      - if: steps.gate.outputs.run == 'true'
+        run: pnpm -C web/packages/e2e-reference exec playwright test
+      # 실패하면 두 묶음의 컨테이너 로그를 남긴다. 저장소가 공개라 시험의 거두기가 비밀 값을 가린 로그만 올린다
+      # (web/packages/e2e-reference/e2e/redact.ts). Playwright 의 다른 결과물은 올리지 않는다.
+      - if: failure() && steps.gate.outputs.run == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-reference-compose-logs
+          path: web/packages/e2e-reference/test-results/compose-*.log
+          retention-days: 14
+
   # 사진 비교(ADR 0026). 판을 고정한 Playwright 이미지를 잡의 컨테이너로 쓰고, 그 안에서 설치하고 Storybook 정적 빌드를
   # 지은 뒤 커밋한 정답 사진(web/packages/ui/visual/snapshots/)과 비교한다. 위젯과 관리 화면도 같은 컨테이너에서 자기 정적
   # 빌드를 짓고 자기 정답 사진(web/apps/widget/visual/snapshots/, web/apps/admin/visual/snapshots/,
@@ -878,7 +958,7 @@ jobs:
   # 못하고, 순환이라 needs 에 넣을 수도 없다. 그런 잡은 필수 검사 밖이다(ADR 0021의 둘째 2026-10-01 이력, PR #119 실험).
   verify:
     if: always()
-    needs: [scope, python, python-tools-widget-admin, web, e2e, e2e-widget, e2e-portal, e2e-widget-admin, e2e-standalone, visual, ticket]
+    needs: [scope, python, python-tools-widget-admin, web, e2e, e2e-widget, e2e-portal, e2e-widget-admin, e2e-standalone, e2e-reference, visual, ticket]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

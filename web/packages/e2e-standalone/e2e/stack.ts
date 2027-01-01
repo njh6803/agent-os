@@ -7,8 +7,7 @@
  * 볼륨, 네트워크를 지운다.
  *
  * - 이미지: 이름공간과 태그를 환경 변수로 받으면(`NAMESPACE_ENV`, `VERSION_ENV`) 그 이미지로 띄운다. 없으면 저장소에서 여섯을
- *   지어 `LOCAL_NAMESPACE`/`LOCAL_VERSION` 으로 띄운다(serve, 관리 화면, 위젯, 위젯 테스트 페이지, 위젯 관리 서버,
- *   위젯 관리 화면이다). PostgreSQL 은 묶음의 compose 가 digest 로 고정한 공식 이미지를 받고,
+ *   짓는다(images.ts). PostgreSQL 은 묶음의 compose 가 digest 로 고정한 공식 이미지를 받고,
  *   migrate 는 serve 와 같은 이미지다(postgres-foundation 티켓 02). 위젯 쪽도 PostgreSQL 이 하나 더 있고 widget-admin-migrate 는 위젯 관리 서버와 같은 이미지다(widget-admin-server 티켓 04).
  * - 픽스처: serve 에는 모델 없이 정해진 답을 내는 `echo` 에이전트를 넣는다. 길은 시험만 쓰는 덧씌움 `compose.fixtures.yaml`
  *   의 일회용 서비스다. serve 와 같은 이미지에 플러그인 볼륨을 붙여 `cp` 로 복사하므로 이름 있는 볼륨의 첫 채움(이미지의
@@ -23,7 +22,6 @@ import { randomBytes } from "node:crypto";
 import { chmodSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { delimiter, dirname, join } from "node:path";
 import {
-  accepts,
   AUDIENCE,
   createStack,
   interpreter,
@@ -35,7 +33,8 @@ import {
   writeEchoAgent,
 } from "@agent-os/e2e-stack";
 import { COOKIE_LIFETIME_DAYS, initialNoticeFull } from "@agent-os/portal-policy";
-import { Compose, repositoryName, succeed } from "./docker.ts";
+import { createSystemAdmin, newAccountPassword } from "./account.ts";
+import { Compose, succeed } from "./docker.ts";
 import {
   ACCOUNT_NAME_ENV,
   ACCOUNT_PASSWORD_ENV,
@@ -47,8 +46,6 @@ import {
   FILES_ENV,
   FIXTURE_AGENT,
   LLM_ENV,
-  LOCAL_NAMESPACE,
-  LOCAL_VERSION,
   NAMESPACE_ENV,
   NO_IPV6_ENV,
   ORIGIN,
@@ -65,18 +62,18 @@ import {
   siteFileToml,
   type E2eSite,
 } from "./files.ts";
+import { requireFreePorts, selfSignedCertificate } from "./host.ts";
+import { imagesToRun } from "./images.ts";
 
 const PACKAGE = dirname(import.meta.dirname);
 const LOGS = join(PACKAGE, "test-results");
 const OVERLAY = join(PACKAGE, "compose.fixtures.yaml");
 const NO_IPV6_OVERLAY = join(PACKAGE, "compose.no-ipv6.yaml");
-const SOURCE_LABEL = "agent-os-e2e";
 const PUBLISHED_PORTS = [443, 80, 8443, 8444, 3000];
 // 준비가 만드는 시스템 관리자 계정의 이름(소문자 3~32자).
 const ACCOUNT_NAME = "e2e-operator";
 
 const MINUTE_MS = 60_000;
-const BUILD_MS = 15 * MINUTE_MS;
 
 // 위젯 테스트 페이지가 그리는 사이트 둘. 둘째는 저장소의 계산 에이전트(이미지에 든 예시 MCP 서버를 쓴다)를 연다.
 const PREVIEW: E2eSite = {
@@ -135,14 +132,14 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
   };
 
   try {
-    await requireFreePorts();
+    await requireFreePorts(PUBLISHED_PORTS);
     const llm = process.env[LLM_ENV] === "1";
     const apiKey = process.env[API_KEY_ENV] ?? "";
     if (llm && apiKey === "") {
       throw new Error(`${LLM_ENV}=1 인데 ${API_KEY_ENV} 가 없다`);
     }
 
-    const { namespace, version } = await imagesToRun();
+    const { namespace, version } = await imagesToRun(NAMESPACE_ENV, VERSION_ENV);
     const python = interpreter();
 
     // 04 의 도구로 묶음을 짓고 풀어 배포 폴더를 얻는다.
@@ -195,15 +192,9 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
       );
     }
 
-    // 계정 하나를 서버 명령으로 만든다. 비밀번호는 규칙(대문자, 숫자, 특수문자 하나씩, 8자 이상)을 채우는 머리에 무작위 꼬리를
-    // 붙인 값이고 시험이 로그인하도록 넘기며 어디에도 싣지 않는다.
-    const accountPassword = `Aa1!${randomBytes(12).toString("hex")}`;
-    await compose.inService(
-      "serve",
-      ["agent-os", "operator", "system-admin", ACCOUNT_NAME],
-      2 * MINUTE_MS,
-      `${accountPassword}\n`,
-    );
+    // 계정 하나를 서버 명령으로 만든다(account.ts). 비밀번호는 시험이 로그인하도록 넘기며 어디에도 싣지 않는다.
+    const accountPassword = newAccountPassword();
+    await createSystemAdmin(compose, ACCOUNT_NAME, accountPassword);
 
     // 사이트(위젯 설정과 위젯 테스트 페이지에 담는 칸)는 운영자가 위젯 관리 화면에서 등록하는 길과 같은 저장 경로로 등록한다.
     // 위젯 관리 서버의 컨테이너 안에서 계정으로 로그인해 사이트마다 저장 경로를 부른다(`REGISTER_SITES_SCRIPT`). 위젯 관리 서버가
@@ -233,103 +224,6 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
   }
 }
 
-/** 발행할 호스트 포트를 이미 누가 듣고 있으면 던진다. 단독 배포는 포트를 바꿀 수 없다. */
-async function requireFreePorts(): Promise<void> {
-  const busy: number[] = [];
-  for (const port of PUBLISHED_PORTS) {
-    if (await accepts(port)) {
-      busy.push(port);
-    }
-  }
-  if (busy.length > 0) {
-    throw new Error(
-      `호스트의 포트 ${busy.join(", ")} 를 다른 프로세스가 듣고 있다. 단독 배포는 443, 80, 8443, 8444, 127.0.0.1:3000 에 발행한다. 비운 뒤 다시 친다`,
-    );
-  }
-}
-
-/** 이름공간과 태그를 고른다. 둘 다 환경 변수로 받았으면 그대로 쓰고, 없으면 저장소에서 여섯을 짓는다. */
-async function imagesToRun(): Promise<{ namespace: string; version: string }> {
-  const given = process.env[NAMESPACE_ENV];
-  const tag = process.env[VERSION_ENV];
-  if (given !== undefined && tag !== undefined) {
-    return { namespace: given, version: tag };
-  }
-  if (given !== undefined || tag !== undefined) {
-    throw new Error(`${NAMESPACE_ENV} 와 ${VERSION_ENV} 는 둘 다 주거나 둘 다 주지 않는다`);
-  }
-  const revision = (
-    await succeed("git", ["rev-parse", "HEAD"], { cwd: REPO, timeoutMs: MINUTE_MS })
-  ).trim();
-  const [
-    serveRepository,
-    adminRepository,
-    widgetRepository,
-    portalRepository,
-    widgetAdminRepository,
-    widgetAdminUiRepository,
-  ] = await Promise.all([
-    repositoryName("serve"),
-    repositoryName("admin"),
-    repositoryName("widget"),
-    repositoryName("portal"),
-    repositoryName("widget-admin"),
-    repositoryName("widget-admin-ui"),
-  ]);
-  const name = (repository: string): string => `${LOCAL_NAMESPACE}/${repository}:${LOCAL_VERSION}`;
-  const label = [
-    ["--build-arg", `IMAGE_VERSION=${LOCAL_VERSION}`],
-    ["--build-arg", `IMAGE_REVISION=${revision}`],
-    ["--build-arg", `IMAGE_SOURCE=${SOURCE_LABEL}`],
-  ].flat();
-  const web = (image: string, repository: string): Promise<string> =>
-    succeed(
-      "docker",
-      [
-        "build",
-        "--file",
-        `deploy/images/${image}.Dockerfile`,
-        ...label,
-        // 라이선스 글은 저장소 맨 위에서 가져온다. 판 내기의 bake 목록(docker-bake.hcl)과 같은 둘째 맥락이다.
-        "--build-context",
-        "repo=.",
-        "--tag",
-        name(repository),
-        "web",
-      ],
-      { cwd: REPO, timeoutMs: BUILD_MS },
-    );
-  // 파이썬 이미지 둘(serve, 위젯 관리 서버)은 같은 꼴로 짓는다. 컨텍스트는 저장소 루트다.
-  const python = (image: string, repository: string): Promise<string> =>
-    succeed(
-      "docker",
-      [
-        "build",
-        "--file",
-        `deploy/images/${image}.Dockerfile`,
-        "--build-arg",
-        `APP_VERSION=${LOCAL_VERSION}`,
-        "--build-arg",
-        `REVISION=${revision}`,
-        "--build-arg",
-        `SOURCE=${SOURCE_LABEL}`,
-        "--tag",
-        name(repository),
-        ".",
-      ],
-      { cwd: REPO, timeoutMs: BUILD_MS },
-    );
-  await Promise.all([
-    python("serve", serveRepository),
-    web("admin", adminRepository),
-    web("widget", widgetRepository),
-    web("portal", portalRepository),
-    python("widget-admin", widgetAdminRepository),
-    web("widget-admin-ui", widgetAdminUiRepository),
-  ]);
-  return { namespace: LOCAL_NAMESPACE, version: LOCAL_VERSION };
-}
-
 interface Mode {
   readonly llm: boolean;
   readonly apiKey: string;
@@ -340,26 +234,10 @@ interface Mode {
  * 그룹에만 연다. 시험은 소유를 바꿀 권한이 없을 수 있다).
  */
 async function fillOperatorFiles(dir: string, mode: Mode): Promise<void> {
-  await succeed(
-    "openssl",
-    [
-      "req",
-      "-x509",
-      "-newkey",
-      "rsa:2048",
-      "-nodes",
-      "-keyout",
-      join(dir, "tls", "privkey.pem"),
-      "-out",
-      join(dir, "tls", "fullchain.pem"),
-      "-days",
-      "2",
-      "-subj",
-      "/CN=localhost",
-      "-addext",
-      "subjectAltName=DNS:localhost,IP:127.0.0.1",
-    ],
-    { cwd: dir, timeoutMs: MINUTE_MS },
+  await selfSignedCertificate(
+    join(dir, "tls", "fullchain.pem"),
+    join(dir, "tls", "privkey.pem"),
+    dir,
   );
   chmodSync(join(dir, "tls", "privkey.pem"), 0o644);
 
