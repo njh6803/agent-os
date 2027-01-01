@@ -4,7 +4,7 @@
 
 **대기열:** precommit-cheap-checks-after-slow
 
-**Status:** in-progress
+**Status:** done
 
 ## 수용 기준
 
@@ -14,7 +14,7 @@
 - [x] 워크트리에서 일부러 낡게 만든 변이 표로 `pre-commit run`을 돌려 병렬 검사 앞에서 멈추는 것을 본다
 - [x] 대기열이 함께 보라고 한 web 서식 검사(`prettier --check`)의 앞당기기를 걸리는 시간과 함께 판정해 이 티켓에 적는다
 - [x] 대기열 항목의 상태 줄이 닫힘이다
-- [ ] 검증 명령이 모두 초록이다(손으로 치는 다섯은 커밋의 pre-commit)
+- [x] 검증 명령이 모두 초록이다(손으로 치는 다섯은 커밋의 pre-commit)
 
 ## 판정과 확인(2027-01-01, 이 PC에서 손으로 봤다)
 
