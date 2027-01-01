@@ -965,6 +965,8 @@ export interface components {
       pause_index: number;
     };
     AttemptFailureCause: components["schemas"]["FailureCause"] | ("not_started" | "cut_off");
+    /** @enum {string} */
+    Audience: "agent" | "user";
     /**
      * Backup
      * @description 백업 볼륨의 행 하나. 성공한 백업이거나 만드는 중인 것이거나 실패의 기록이다.
@@ -2592,6 +2594,7 @@ export interface components {
      * @description 모델 호출 하나. 관찰용이면서 재개의 입력이다. prompt 는 루프의 첫 턴에만 담긴다.
      */
     LlmCalled: {
+      audience: components["schemas"]["Audience"] | null;
       /** Input Tokens */
       input_tokens: number;
       /** Model */

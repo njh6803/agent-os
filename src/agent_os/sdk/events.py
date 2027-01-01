@@ -85,6 +85,11 @@ class ToolCall(BaseModel):
     args: Mapping[str, Json]
 
 
+# 모델 호출의 글을 보는 쪽(ADR 0075). "user" 는 질문한 사람이 쓰는 대로 봐도 된다고 에이전트 저자가
+# 표시한 글이고 "agent" 는 에이전트만 읽는 글이다. 별칭 이름이 계약의 컴포넌트 이름이 된다.
+type Audience = Literal["agent", "user"]
+
+
 # 관찰용이면서 재개의 입력이다. 재생이 text 와 tool_calls 로 모델 응답을 되살린다.
 #
 # prompt 는 이 호출을 일으킨 ctx.llm() 의 프롬프트이고 재생의 대조가 쓰는 유일한 입력이다.
@@ -93,6 +98,11 @@ class ToolCall(BaseModel):
 #
 # 재개가 쓰는 필드들에 기본값이 있는 것은 형식 1 트레이스의 줄도 읽혀야 하기 때문이다
 # (ADR 0009). 읽을 수 있을 뿐 재개는 못 한다는 판정은 파일 첫 줄의 형식 버전이 한다.
+#
+# audience 는 이 호출의 글을 보는 쪽이고 런타임만 쓴다 — 에이전트가 채워 yield 하면 그 실행은
+# 런타임의 run_failed 로 끝난다. 없음(None)은 런타임이 적지 않은 것(그 칸이 없던 때의 기록,
+# 에이전트가 칸을 비워 낸 이벤트)이고 "agent" 와 같이 읽는다. 옛 줄이 그대로 읽혀 형식은 3 그대로다.
+# 재개의 대조는 이 칸을 보지 않는다.
 class LlmCalled(BaseEvent):
     """모델 호출 하나. 관찰용이면서 재개의 입력이다. prompt 는 루프의 첫 턴에만 담긴다."""
 
@@ -103,6 +113,7 @@ class LlmCalled(BaseEvent):
     prompt: str = ""
     text: str = ""
     tool_calls: tuple[ToolCall, ...] = ()
+    audience: Audience | None = None
 
 
 # 적용 규칙의 값 여섯(ADR 0044, ADR 0060). 도구 호출 하나를 막을지, 멈출지, 그냥 부를지를 정한

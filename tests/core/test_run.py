@@ -57,6 +57,7 @@ from tests.mcp_http import free_port, serving
 from agent_os.adapters.mcp import McpTools
 from agent_os.core import receiving
 from agent_os.core.continuation import EXCHANGE_COUNT_LIMIT, READ_CAP, before_principal
+from agent_os.core.handle import RunHandle, Writing, WritingPart
 from agent_os.core.loop import MAX_TURNS
 from agent_os.core.ports import (
     Absent,
@@ -107,6 +108,7 @@ from agent_os.sdk import (
     AgentName,
     ApprovalDenied,
     ApprovalGranted,
+    Audience,
     BaseAgent,
     Conversation,
     ConversationSummarized,
@@ -705,6 +707,7 @@ async def test_모델_호출마다_이벤트_하나에_모델_이름과_토큰_�
         output_tokens=3,
         prompt="2+2?",
         text="4",
+        audience="agent",
     )
 
 
@@ -1445,6 +1448,7 @@ type ForgedField = Literal[
     "run_started.taken_over_principal",
     "approval_granted.deciding_account",
     "approval_denied.deciding_account",
+    "llm_called.audience",
 ]
 
 
@@ -1481,6 +1485,15 @@ def _forged(field: ForgedField, ctx: AgentContext) -> Event:
                 reason="지어낸 거부",
                 deciding_account="mallory",
             )
+        case "llm_called.audience":
+            return LlmCalled(
+                run_id=ctx.run_id,
+                ts=ctx.now(),
+                model="fake-model",
+                input_tokens=0,
+                output_tokens=0,
+                audience="user",
+            )
         case "tool_called.rule":
             return ToolCalled(run_id=ctx.run_id, ts=ctx.now(), tool="after", ok=True, rule="allow")
         case "run_paused.rule":
@@ -1512,6 +1525,7 @@ FORGED_FIELDS: list[ForgedField] = [
     "run_started.taken_over_principal",
     "approval_granted.deciding_account",
     "approval_denied.deciding_account",
+    "llm_called.audience",
 ]
 
 
@@ -11350,3 +11364,666 @@ async def test_도구_인자에_반쪽씩_온_그림글자도_합쳐_읽는다(
     assert isinstance(called, ToolCalled), _cause(events)
     assert called.args == {"text": "😀"}
     assert "😀" in called.model_dump_json()
+
+
+# 보여도 되는 글의 표시와 쓰고 있는 글 (answer-streaming 03)
+
+
+class SpeakingAgent:
+    """`audiences` 순서대로 ctx.llm() 을 부르고 마지막 답을 낸다."""
+
+    def __init__(self, *audiences: Audience) -> None:
+        self._audiences = audiences
+
+    async def run(self, request: str, ctx: AgentContext) -> AsyncIterator[Event]:
+        answer = ""
+        for audience in self._audiences:
+            answer = await ctx.llm(request, audience=audience)
+        yield RunFinished(run_id=ctx.run_id, ts=ctx.now(), output=answer)
+
+
+def _audiences(events: Sequence[Event]) -> list[Audience | None]:
+    return [event.audience for event in events if isinstance(event, LlmCalled)]
+
+
+async def test_표시한_호출은_user_를_표시하지_않은_호출은_agent_를_적는다(
+    trace: FakeTrace, clock: FakeClock
+) -> None:
+    agent = SpeakingAgent("user", "agent")
+    model = FakeChatModel(messages=iter([_reply("먼저"), _reply("나중")]))
+
+    events = await _run(agent, model, trace, clock)
+
+    assert _audiences(events) == ["user", "agent"]
+    assert _audiences(trace.events) == ["user", "agent"]
+
+
+async def _call_loosely(call: Callable[..., Awaitable[str]], prompt: str, audience: str) -> str:
+    return await call(prompt, audience=audience)
+
+
+class WrongAudienceAgent:
+    """두 값이 아닌 것을 넘긴다. 플러그인은 타입 검사를 거치지 않고 들어올 수 있다."""
+
+    async def run(self, request: str, ctx: AgentContext) -> AsyncIterator[Event]:
+        answer = await _call_loosely(ctx.llm, request, "everyone")
+        yield RunFinished(run_id=ctx.run_id, ts=ctx.now(), output=answer)
+
+
+async def test_audience_가_두_값이_아니면_모델을_부르지_않고_실패한다(
+    trace: FakeTrace, clock: FakeClock
+) -> None:
+    model = FakeChatModel(messages=iter([_reply("4")]))
+
+    events = await _run(WrongAudienceAgent(), model, trace, clock)
+
+    assert [e.type for e in events] == ["run_started", "run_failed"]
+    assert _cause(events) == "agent_code"
+    assert isinstance(events[-1], RunFailed)
+    assert '"agent" 나 "user" 만' in events[-1].error, "다른 까닭으로 실패했다"
+    assert model.calls == 0
+
+
+class TwiceAtOnceAgent:
+    """표시한 호출 둘을 겹쳐 부른다. 먼저 것이 돌아오기 전에 둘째를 시작한다."""
+
+    async def run(self, request: str, ctx: AgentContext) -> AsyncIterator[Event]:
+        first, second = await asyncio.gather(
+            ctx.llm("먼저", audience="user"), ctx.llm("나중", audience="user")
+        )
+        yield RunFinished(run_id=ctx.run_id, ts=ctx.now(), output=first + second)
+
+
+async def test_표시한_호출을_겹쳐_부르면_먼저_시작한_것만_user_다(
+    trace: FakeTrace, clock: FakeClock
+) -> None:
+    model = FakeChatModel(messages=iter([_reply("가"), _reply("나")]))
+
+    events = await _run(TwiceAtOnceAgent(), model, trace, clock)
+
+    calls = {e.prompt: e.audience for e in events if isinstance(e, LlmCalled)}
+    assert calls == {"먼저": "user", "나중": "agent"}
+
+
+async def _watch(
+    agent: BaseAgent,
+    model: ChatModel,
+    trace: TraceStore,
+    clock: Clock,
+    *,
+    tools: ToolSource | None = None,
+    plugins: PluginSource | None = None,
+) -> tuple[list[Event | Writing], list[str]]:
+    """손잡이를 넘겨 돌린다. 앞은 조각과 이벤트가 나온 차례이고 뒤는 이벤트를 받은 순간마다 손잡이가
+    든 글이다."""
+    log: list[Event | Writing] = []
+    held: list[str] = []
+    handle = RunHandle(log.append)
+    async for event in run(
+        AgentName("calc"),
+        "2+2?",
+        PRINCIPAL,
+        login=UNCHECKED,
+        default_model=DEFAULT_MODEL,
+        plugins=plugins or FakePlugins({"calc": agent}),
+        models=FakeModels(model),
+        tools=tools or FakeTools(),
+        trace=trace,
+        clock=clock,
+        handle=handle,
+    ):
+        log.append(event)
+        held.append(handle.writing)
+    return log, held
+
+
+def _written(log: Sequence[Event | Writing]) -> list[tuple[WritingPart, str]]:
+    return [(item.part, item.text) for item in log if isinstance(item, Writing)]
+
+
+def _order(log: Sequence[Event | Writing]) -> list[str]:
+    """조각이 이어지면 하나로 접은 차례. 조각의 수는 단언하지 않는다."""
+    names = ["writing" if isinstance(item, Writing) else item.type for item in log]
+    return [name for name, _ in itertools.groupby(names)]
+
+
+async def test_표시한_호출의_조각을_이으면_이벤트의_글이고_이벤트보다_먼저_온다(
+    trace: FakeTrace, clock: FakeClock
+) -> None:
+    model = FakeChatModel(messages=iter([_reply("답은 4 이고 끝")]))
+
+    log, held = await _watch(SpeakingAgent("user"), model, trace, clock)
+
+    parts = _written(log)
+    assert [part for part, _ in parts] == ["start"] + ["more"] * (len(parts) - 1)
+    assert "".join(text for _, text in parts) == "답은 4 이고 끝"
+    assert _order(log) == ["run_started", "writing", "llm_called", "run_finished"]
+    assert held == ["", "답은 4 이고 끝", ""]
+    assert [e.type for e in trace.events] == ["run_started", "llm_called", "run_finished"]
+
+
+async def test_표시하지_않은_호출은_조각이_나가지_않는다(
+    trace: FakeTrace, clock: FakeClock
+) -> None:
+    model = FakeChatModel(messages=iter([_reply("속으로 한 말")]))
+
+    log, held = await _watch(SpeakingAgent("agent"), model, trace, clock)
+
+    assert _written(log) == []
+    assert held == ["", "", ""]
+
+
+async def test_겹쳐_부르면_먼저_시작한_호출의_글만_나간다(
+    trace: FakeTrace, clock: FakeClock
+) -> None:
+    model = FakeChatModel(messages=iter([_reply("가"), _reply("나")]))
+
+    log, _ = await _watch(TwiceAtOnceAgent(), model, trace, clock)
+
+    assert _written(log) == [("start", "가")]
+
+
+async def test_잇달아_부르면_둘째_글은_새_글로_시작한다(trace: FakeTrace, clock: FakeClock) -> None:
+    model = FakeChatModel(messages=iter([_reply("첫째"), _reply("둘째")]))
+
+    log, _ = await _watch(SpeakingAgent("user", "user"), model, trace, clock)
+
+    assert _written(log) == [("start", "첫째"), ("start", "둘째")]
+
+
+async def test_도구를_부른_턴의_글은_모델_호출_이벤트보다_먼저_비운다(
+    trace: FakeTrace, clock: FakeClock
+) -> None:
+    asking = AIMessage(content="더해 보겠다", tool_calls=[_call("add")])
+    model = FakeChatModel(messages=iter([asking, _reply("4")]))
+
+    log, held = await _watch(
+        SpeakingAgent("user"), model, trace, clock, tools=FakeTools({"add": "4"})
+    )
+
+    assert _order(log) == [
+        "run_started",
+        "writing",
+        "llm_called",
+        "tool_called",
+        "writing",
+        "llm_called",
+        "run_finished",
+    ]
+    assert held == ["", "", "", "4", ""]
+    assert [part for part, _ in _written(log)][-1] == "start"
+
+
+async def test_줄바꿈만_내고_도구를_부른_턴은_앞의_글을_지우지_않는다(
+    trace: FakeTrace, clock: FakeClock
+) -> None:
+    quiet = AIMessage(content="\n\n", tool_calls=[_call("add")])
+    model = FakeChatModel(messages=iter([_reply("앞 글"), quiet, _reply("끝")]))
+
+    log, held = await _watch(
+        SpeakingAgent("user", "user"), model, trace, clock, tools=FakeTools({"add": "4"})
+    )
+
+    assert "".join(text for _, text in _written(log)[:-1]) == "앞 글"
+    assert _written(log)[-1] == ("start", "끝")
+    # 줄바꿈뿐인 턴의 모델 호출 이벤트와 도구 호출 이벤트를 받을 때도 앞 글을 든다.
+    assert held[2:4] == ["앞 글", "앞 글"]
+
+
+async def test_첫머리의_공백은_첫_글자가_올_때_함께_나간다(
+    trace: FakeTrace, clock: FakeClock
+) -> None:
+    reply = Reply(_reply("  \n답 글"), pieces=["  ", "\n", "답 ", "글"])
+    model = FakeChatModel(messages=iter([reply]))
+
+    log, _ = await _watch(SpeakingAgent("user"), model, trace, clock)
+
+    assert _written(log) == [("start", "  \n답 "), ("more", "글")]
+
+
+@pytest.mark.parametrize("mode", _MODES)
+@pytest.mark.parametrize(
+    ("pieces", "content", "written"),
+    [
+        (["웃음 \ud83d", "\ude00 끝"], "웃음 😀 끝", "웃음 😀 끝"),
+        (["반쪽 \ud83d", " 끝"], "반쪽 \ud83d 끝", "반쪽 \ufffd 끝"),
+        (["끝 \ud83d"], "끝 \ud83d", "끝 \ufffd"),
+    ],
+    ids=["두 조각에 반쪽씩", "짝이 없는 반쪽", "마지막 조각의 반쪽"],
+)
+async def test_반쪽씩_온_그림글자는_합친_글로_내보낸다(
+    trace: FakeTrace,
+    clock: FakeClock,
+    mode: _Mode,
+    pieces: list[str],
+    content: str,
+    written: str,
+) -> None:
+    model = FakeChatModel(messages=iter([Reply(_reply(content), pieces=pieces)]))
+    agent = SpeakingAgent("user")
+
+    log, _ = await _watch(agent, model, trace, clock, plugins=_received_as(mode, agent))
+
+    assert "".join(text for _, text in _written(log)) == written, "조각을 이은 글이 다르다"
+    if mode == "whole":
+        assert len(_written(log)) == 1, "통째로 받은 글이 조각 하나가 아니다"
+    called = next(item for item in log if isinstance(item, LlmCalled))
+    assert called.text == written
+
+
+async def test_receive_가_whole_인_모델의_글은_조각_하나다(
+    trace: FakeTrace, clock: FakeClock
+) -> None:
+    model = FakeChatModel(messages=iter([_reply("한 번에 온 답")]))
+    agent = SpeakingAgent("user")
+
+    log, _ = await _watch(agent, model, trace, clock, plugins=_received_as("whole", agent))
+
+    assert _written(log) == [("start", "한 번에 온 답")], "통째로 받은 글이 조각으로 나가지 않았다"
+    assert model.asked == ["whole"]
+
+
+def _cut_after(text: str, after: int) -> Reply:
+    """`text` 를 두 조각으로 내다가 조각 `after` 개 뒤에서 끊기는 답."""
+    middle = len(text) // 2
+    return Reply(
+        _reply(text),
+        pieces=[text[:middle], text[middle:]],
+        failure=Failure(ResponseCut("끊겼다"), after=after),
+    )
+
+
+async def test_글이_나간_뒤_끊기면_다시_부르지_않고_실패하며_글을_버린다(
+    trace: FakeTrace, clock: FakeClock, no_pause: None
+) -> None:
+    model = FakeChatModel(messages=iter([_cut_after("쓰다 만 글", 1), _reply("다시")]))
+
+    log, held = await _watch(SpeakingAgent("user"), model, trace, clock)
+
+    assert model.calls == 1, "글이 나간 뒤에 다시 불렀다"
+    assert _written(log) == [("start", "쓰다 "), ("so_far", "")]
+    assert _order(log) == ["run_started", "writing", "run_failed"]
+    assert held == ["", ""]
+    assert _cause([item for item in log if not isinstance(item, Writing)]) == "model_call"
+
+
+async def test_글이_나가기_전에_끊기면_다시_부르고_붙잡은_공백은_버린다(
+    trace: FakeTrace, clock: FakeClock, no_pause: None
+) -> None:
+    blank = Reply(
+        _reply("\n답"), pieces=["\n", "답"], failure=Failure(ResponseCut("끊겼다"), after=1)
+    )
+    model = FakeChatModel(messages=iter([blank, _reply("답")]))
+
+    log, _ = await _watch(SpeakingAgent("user"), model, trace, clock)
+
+    assert model.calls == 2
+    assert _written(log) == [("start", "답")]
+
+
+class CatchingAgent:
+    """표시한 호출의 실패를 받아 이어 간다."""
+
+    async def run(self, request: str, ctx: AgentContext) -> AsyncIterator[Event]:
+        try:
+            await ctx.llm(request, audience="user")
+        except ResponseCut:
+            pass
+        yield RunFinished(run_id=ctx.run_id, ts=ctx.now(), output="대신")
+
+
+async def test_글을_쓰던_호출이_실패한_것을_에이전트가_받아도_글을_버린다(
+    trace: FakeTrace, clock: FakeClock, no_pause: None
+) -> None:
+    model = FakeChatModel(messages=iter([_cut_after("쓰다 만 글", 1)]))
+
+    log, _ = await _watch(CatchingAgent(), model, trace, clock)
+
+    assert _written(log) == [("start", "쓰다 "), ("so_far", "")]
+    assert _order(log) == ["run_started", "writing", "run_finished"]
+
+
+class AfterwardsAgent:
+    """표시한 호출이 글을 다 쓴 뒤에, 글을 안 쓰는 호출들을 이어 부른다."""
+
+    async def run(self, request: str, ctx: AgentContext) -> AsyncIterator[Event]:
+        await ctx.llm("먼저", audience="user")
+        await ctx.llm("속으로")
+        with suppress(ResponseCut):
+            await ctx.llm("표시하지 않고 끊김")
+        with suppress(ResponseCut):
+            await ctx.llm("표시했지만 첫 글자 전에 끊김", audience="user")
+        yield ToolCalled(run_id=ctx.run_id, ts=ctx.now(), tool="mark", ok=True)
+        yield RunFinished(run_id=ctx.run_id, ts=ctx.now(), output="끝")
+
+
+async def test_글을_안_쓴_호출이_끝나거나_실패해도_든_글은_그대로다(
+    trace: FakeTrace, clock: FakeClock, no_pause: None
+) -> None:
+    cut = Reply(_reply("말"), failure=Failure(ResponseCut("끊겼다")))
+    silent = AIMessage(content="", tool_calls=[_call("add")])
+    model = FakeChatModel(
+        messages=iter([_reply("남는 글"), silent, _reply("속말"), cut, cut, cut, cut, cut, cut])
+    )
+
+    log, held = await _watch(AfterwardsAgent(), model, trace, clock, tools=FakeTools({"add": "4"}))
+
+    assert _written(log) == [("start", "남는 "), ("more", "글")]
+    assert held[-2] == "남는 글"
+    assert held[-1] == ""
+
+
+async def test_일시정지하면_든_글을_비운다(trace: FakeTrace, clock: FakeClock) -> None:
+    asking = AIMessage(content="보내겠다", tool_calls=[_call("send")])
+    model = FakeChatModel(messages=iter([asking]))
+    agent = SpeakingAgent("user")
+
+    log, held = await _watch(
+        agent, model, trace, clock, tools=FakeTools({"send": "ok"}), plugins=_gated_plugins(agent)
+    )
+
+    assert _order(log) == ["run_started", "writing", "llm_called", "run_paused"]
+    assert held == ["", "", ""]
+
+
+async def test_손잡이가_없으면_글이_나간_뒤_끊겨도_다시_부른다(
+    trace: FakeTrace, clock: FakeClock, no_pause: None
+) -> None:
+    model = FakeChatModel(messages=iter([_cut_after("쓰다 만 글", 1), _reply("다시")]))
+
+    events = await _run(SpeakingAgent("user"), model, trace, clock)
+
+    assert isinstance(events[-1], RunFinished), _cause(events)
+    assert events[-1].output == "다시"
+    assert model.calls == 2
+
+
+class LeftBehindAgent:
+    """표시한 호출을 띄워 둔 채 실행을 끝낸다. 호출은 남아 돈다. `ending` 이 끝내는 모양이다."""
+
+    def __init__(self, gate: Gate, ending: Literal["run_finished", "run_failed"]) -> None:
+        self._gate = gate
+        self._ending = ending
+        self.left: list[asyncio.Task[str]] = []
+
+    async def run(self, request: str, ctx: AgentContext) -> AsyncIterator[Event]:
+        self.left.append(asyncio.create_task(ctx.llm(request, audience="user")))
+        await self._gate.reached.wait()
+        if self._ending == "run_failed":
+            raise RuntimeError("곁의 일이 실패했다")
+        yield RunFinished(run_id=ctx.run_id, ts=ctx.now(), output="먼저 끝낸다")
+
+
+@pytest.mark.parametrize("ending", ["run_finished", "run_failed"])
+async def test_실행이_끝난_뒤_남은_호출의_조각은_나가지_않는다(
+    trace: FakeTrace, clock: FakeClock, ending: Literal["run_finished", "run_failed"]
+) -> None:
+    gate = Gate()
+    reply = Reply(_reply("앞 뒤"), pieces=["앞 ", "뒤"], gates={1: gate})
+    agent = LeftBehindAgent(gate, ending)
+    log: list[Event | Writing] = []
+    handle = RunHandle(log.append)
+
+    async for event in run(
+        AgentName("calc"),
+        "2+2?",
+        PRINCIPAL,
+        login=UNCHECKED,
+        default_model=DEFAULT_MODEL,
+        plugins=FakePlugins({"calc": agent}),
+        models=FakeModels(FakeChatModel(messages=iter([reply]))),
+        tools=FakeTools(),
+        trace=trace,
+        clock=clock,
+        handle=handle,
+    ):
+        log.append(event)
+    gate.open()
+    done, _ = await asyncio.wait(agent.left, timeout=10)
+
+    assert done, "남은 호출이 끝나지 않았다"
+    # 남은 호출은 닫힌 몸통에 기록을 건네다 예외로 끝난다. 그 예외를 거두어야 경고가 남지 않는다.
+    for task in done:
+        task.exception()
+    assert _written(log) == [("start", "앞 ")], "끝난 실행에서 조각이 더 나갔다"
+    assert handle.writing == "", "끝난 실행의 손잡이가 글을 다시 채웠다"
+    assert _order(log)[-1] == ending
+
+
+class ForgedPauseAgent:
+    """런타임의 것이 아닌 run_paused 를 지어낸 뒤 표시한 호출을 한다. 실행은 멈추지 않는다."""
+
+    async def run(self, request: str, ctx: AgentContext) -> AsyncIterator[Event]:
+        yield RunPaused(run_id=ctx.run_id, ts=ctx.now(), tool="send", args={})
+        answer = await ctx.llm(request, audience="user")
+        yield RunFinished(run_id=ctx.run_id, ts=ctx.now(), output=answer)
+
+
+async def test_에이전트가_지어낸_일시정지는_손잡이를_닫지_않는다(
+    trace: FakeTrace, clock: FakeClock
+) -> None:
+    model = FakeChatModel(messages=iter([_reply("이어서 쓴 글")]))
+
+    log, _ = await _watch(ForgedPauseAgent(), model, trace, clock)
+
+    assert "".join(text for _, text in _written(log)) == "이어서 쓴 글", "닫힌 손잡이가 됐다"
+
+
+class FailingAfterAnswerAgent:
+    """표시한 호출이 글을 다 쓴 뒤에 실패한다."""
+
+    async def run(self, request: str, ctx: AgentContext) -> AsyncIterator[Event]:
+        answer = await ctx.llm(request, audience="user")
+        if answer:
+            raise RuntimeError("답을 만들지 못했다")
+        yield RunFinished(run_id=ctx.run_id, ts=ctx.now(), output=answer)
+
+
+async def test_글을_든_채_실패로_끝나면_글을_비운다(trace: FakeTrace, clock: FakeClock) -> None:
+    model = FakeChatModel(messages=iter([_reply("남아 있던 글")]))
+
+    log, held = await _watch(FailingAfterAnswerAgent(), model, trace, clock)
+
+    assert _order(log)[-1] == "run_failed"
+    assert held[-2] == "남아 있던 글"
+    assert held[-1] == "", "실패로 끝난 실행이 글을 든 채다"
+
+
+class SlowAfterAnswerAgent:
+    """표시한 호출이 글을 다 쓴 뒤에 실행 타임아웃까지 머문다."""
+
+    async def run(self, request: str, ctx: AgentContext) -> AsyncIterator[Event]:
+        await ctx.llm(request, audience="user")
+        await asyncio.sleep(60)
+        yield RunFinished(run_id=ctx.run_id, ts=ctx.now(), output="늦었다")
+
+
+async def test_글을_든_채_시간이_넘으면_글을_비운다(trace: FakeTrace, clock: FakeClock) -> None:
+    model = FakeChatModel(messages=iter([_reply("남아 있던 글")]))
+    held: list[str] = []
+    handle = RunHandle(lambda _: None)
+
+    async for _ in run(
+        AgentName("calc"),
+        "2+2?",
+        PRINCIPAL,
+        login=UNCHECKED,
+        default_model=DEFAULT_MODEL,
+        plugins=FakePlugins({"calc": SlowAfterAnswerAgent()}),
+        models=FakeModels(model),
+        tools=FakeTools(),
+        trace=trace,
+        clock=clock,
+        handle=handle,
+        timeout_seconds=1.0,
+    ):
+        held.append(handle.writing)
+
+    last = trace.events[-1]
+    assert isinstance(last, RunFailed)
+    assert last.cause == "timeout"
+    assert held[-1] == "", "시간 초과로 끝난 실행이 글을 든 채다"
+
+
+class SecondBusyAgent:
+    """표시한 호출 둘을 겹쳐 부른다. 둘째는 표시하지 않은 것이 되고, 도구를 부르거나 실패한다."""
+
+    async def run(self, request: str, ctx: AgentContext) -> AsyncIterator[Event]:
+        first = asyncio.create_task(ctx.llm("먼저", audience="user"))
+        await asyncio.sleep(0)
+        with suppress(ResponseCut):
+            await ctx.llm("나중", audience="user")
+        await first
+        yield RunFinished(run_id=ctx.run_id, ts=ctx.now(), output="끝")
+
+
+@pytest.mark.parametrize("second", ["도구를_부른다", "끊긴다"])
+async def test_겹쳐_부른_둘째가_도구를_부르거나_실패해도_든_글은_그대로다(
+    trace: FakeTrace, clock: FakeClock, no_pause: None, second: str
+) -> None:
+    asking = AIMessage(content="", tool_calls=[_call("add")])
+    cut = Reply(_reply("말"), failure=Failure(ResponseCut("끊겼다")))
+    later: list[object] = [asking, _reply("속말")] if second == "도구를_부른다" else [cut] * 3
+    model = FakeChatModel(messages=iter([_reply("먼저 쓴 글"), *later]))
+
+    log, held = await _watch(SecondBusyAgent(), model, trace, clock, tools=FakeTools({"add": "4"}))
+
+    assert "".join(text for _, text in _written(log)) == "먼저 쓴 글"
+    assert held[-2] == "먼저 쓴 글", "겹쳐 부른 둘째가 든 글을 지웠다"
+
+
+async def test_재개에_손잡이를_넘기면_재개_뒤의_글_조각이_나간다(
+    trace: FakeTrace, clock: FakeClock
+) -> None:
+    agent = SpeakingAgent("user")
+    plugins = _gated_plugins(agent)
+    asking = AIMessage(content="", tool_calls=[_call("send")])
+    model = FakeChatModel(messages=iter([asking, _reply("보냈다")]))
+    events = await _run(
+        agent, model, trace, clock, tools=FakeTools({"send": "ok"}), plugins=plugins
+    )
+    assert events[-1].type == "run_paused"
+    log: list[Event | Writing] = []
+    handle = RunHandle(log.append)
+
+    async for event in resume(
+        events[0].run_id,
+        _last_index(trace, events[0].run_id),
+        Approve(),
+        PRINCIPAL,
+        login=UNCHECKED,
+        default_model=DEFAULT_MODEL,
+        plugins=plugins,
+        models=FakeModels(model),
+        tools=FakeTools({"send": "ok"}),
+        trace=trace,
+        clock=clock,
+        handle=handle,
+    ):
+        log.append(event)
+
+    assert "".join(text for _, text in _written(log)) == "보냈다"
+    assert handle.writing == "", "끝난 재개가 글을 든 채다"
+
+
+async def _abandon_after_model_call(
+    events: AsyncIterator[Event], handle: RunHandle
+) -> tuple[str, str]:
+    """첫 모델 호출 이벤트에서 스트림을 닫는다. 닫기 전과 뒤에 손잡이가 든 글이다."""
+    assert _closable(events)
+    async for event in events:
+        if isinstance(event, LlmCalled):
+            break
+    before = handle.writing
+    await events.aclose()
+    return before, handle.writing
+
+
+async def test_결말_없이_스트림을_닫으면_글을_비운다(trace: FakeTrace, clock: FakeClock) -> None:
+    model = FakeChatModel(messages=iter([_reply("쓰다 만 글")]))
+    handle = RunHandle(lambda _: None)
+    stream = run(
+        AgentName("calc"),
+        "2+2?",
+        PRINCIPAL,
+        login=UNCHECKED,
+        default_model=DEFAULT_MODEL,
+        plugins=FakePlugins({"calc": SpeakingAgent("user")}),
+        models=FakeModels(model),
+        tools=FakeTools(),
+        trace=trace,
+        clock=clock,
+        handle=handle,
+    )
+
+    before, after = await _abandon_after_model_call(stream, handle)
+
+    assert before == "쓰다 만 글", "닫기 전에 든 글이 없다"
+    assert after == "", "스트림을 닫은 실행이 글을 든 채다"
+
+
+async def test_결말_없이_재개_스트림을_닫으면_글을_비운다(
+    trace: FakeTrace, clock: FakeClock
+) -> None:
+    agent = SpeakingAgent("user")
+    plugins = _gated_plugins(agent)
+    asking = AIMessage(content="", tool_calls=[_call("send")])
+    model = FakeChatModel(messages=iter([asking, _reply("쓰다 만 글")]))
+    events = await _run(
+        agent, model, trace, clock, tools=FakeTools({"send": "ok"}), plugins=plugins
+    )
+    handle = RunHandle(lambda _: None)
+    stream = resume(
+        events[0].run_id,
+        _last_index(trace, events[0].run_id),
+        Approve(),
+        PRINCIPAL,
+        login=UNCHECKED,
+        default_model=DEFAULT_MODEL,
+        plugins=plugins,
+        models=FakeModels(model),
+        tools=FakeTools({"send": "ok"}),
+        trace=trace,
+        clock=clock,
+        handle=handle,
+    )
+
+    before, after = await _abandon_after_model_call(stream, handle)
+
+    assert before == "쓰다 만 글", "닫기 전에 든 글이 없다"
+    assert after == "", "스트림을 닫은 재개가 글을 든 채다"
+
+
+async def test_멈추기_전에_겹쳐_불러_agent_였던_호출은_재개_뒤에도_agent_다(
+    trace: FakeTrace, clock: FakeClock
+) -> None:
+    agent = TwiceAtOnceAgent()
+    plugins = _gated_plugins(agent)
+    asking = AIMessage(content="", tool_calls=[_call("send")])
+    model = FakeChatModel(messages=iter([_reply("먼저 쓴 글"), asking, _reply("속말")]))
+    events = await _run(
+        agent, model, trace, clock, tools=FakeTools({"send": "ok"}), plugins=plugins
+    )
+    assert events[-1].type == "run_paused"
+    log: list[Event | Writing] = []
+    handle = RunHandle(log.append)
+
+    async for event in resume(
+        events[0].run_id,
+        _last_index(trace, events[0].run_id),
+        Approve(),
+        PRINCIPAL,
+        login=UNCHECKED,
+        default_model=DEFAULT_MODEL,
+        plugins=plugins,
+        models=FakeModels(model),
+        tools=FakeTools({"send": "ok"}),
+        trace=trace,
+        clock=clock,
+        handle=handle,
+    ):
+        log.append(event)
+
+    assert log[-1].__class__ is RunFinished, "재개가 끝까지 가지 않았다"
+    assert _audiences(trace.events) == ["user", "agent", "agent"], "재개 뒤에 user 가 됐다"
+    assert _written(log) == [], "표시 없이 다루던 호출의 글이 나갔다"

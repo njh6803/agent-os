@@ -1,0 +1,270 @@
+# answer-streaming 03: 손잡이 시험은 구현 뒤에 썼다. 규칙을 하나씩 망가뜨려 시험이 재는지 본다.
+# 실행: uv run python tools/mutate.py .scratch/answer-streaming/probes/handle_mutations.toml
+
+[[mutation]]
+name = "결말을 써도 글을 비우지 않음"
+tests = ["tests/core/test_run.py", "-k", "일시정지하면_든_글을 or 조각을_이으면"]
+expect = "red"
+expect_output = ["At index 2 diff: '답은 4 이고 끝' != ''"]
+
+[[mutation.edit]]
+file = "src/agent_os/core/run.py"
+old = '''
+            self._handle.close()
+'''
+new = '''
+            pass
+'''
+
+[[mutation]]
+name = "닫힌 손잡이에 조각이 계속 나감"
+tests = ["tests/core/test_run.py", "-k", "남은_호출의_조각은"]
+expect = "red"
+expect_output = ["AssertionError: 끝난 실행에서 조각이 더 나갔다"]
+
+[[mutation.edit]]
+file = "src/agent_os/core/handle.py"
+old = '''
+        if self._closed:
+            return
+'''
+new = '''
+        pass
+'''
+
+[[mutation]]
+name = "지어낸 일시정지도 손잡이를 닫음"
+tests = ["tests/core/test_run.py", "-k", "지어낸_일시정지"]
+expect = "red"
+expect_output = ["AssertionError: 닫힌 손잡이가 됐다"]
+
+[[mutation.edit]]
+file = "src/agent_os/core/run.py"
+old = '''
+            isinstance(event, RunPaused) and self._paused
+'''
+new = '''
+            isinstance(event, RunPaused)
+'''
+
+[[mutation]]
+name = "실패 결말에서 닫지 않음"
+tests = ["tests/core/test_run.py", "-k", "든_채_실패"]
+expect = "red"
+expect_output = ["AssertionError: 실패로 끝난 실행이 글을 든 채다"]
+
+[[mutation.edit]]
+file = "src/agent_os/core/run.py"
+old = '''
+        return isinstance(event, (RunFinished, RunFailed)) or (
+'''
+new = '''
+        return isinstance(event, RunFinished) or (
+'''
+
+[[mutation]]
+name = "한꺼번에 받은 글의 반쪽 문자를 합치지 않음"
+tests = ["tests/core/test_run.py", "-k", "합친_글로_내보낸다 and 마지막 and whole"]
+expect = "red"
+expect_output = ["AssertionError: 통째로 받은 글이 조각 하나가 아니다"]
+
+[[mutation.edit]]
+file = "src/agent_os/core/receiving.py"
+old = '''
+        reply = mended_reply(read_reply(await model.ainvoke(list(messages))))
+'''
+new = '''
+        reply = read_reply(await model.ainvoke(list(messages)))
+'''
+
+[[mutation]]
+name = "겹쳐 부른 둘째도 표시한 호출로"
+tests = ["tests/core/test_run.py", "-k", "겹쳐_부르면"]
+expect = "red"
+expect_output = ["'나중': 'user'"]
+
+[[mutation.edit]]
+file = "src/agent_os/core/run.py"
+old = '''
+        speaks = audience == "user" and not self._speaking
+'''
+new = '''
+        speaks = audience == "user"
+'''
+
+[[mutation]]
+name = "글이 나간 뒤에도 다시 부름"
+tests = ["tests/core/test_run.py", "-k", "글이_나간_뒤_끊기면"]
+expect = "red"
+expect_output = ["AssertionError: 글이 나간 뒤에 다시 불렀다"]
+
+[[mutation.edit]]
+file = "src/agent_os/core/receiving.py"
+old = '''
+            if draft is not None and draft.shown:
+                raise
+'''
+new = ""
+
+[[mutation]]
+name = "실패한 호출의 글을 버리지 않음"
+tests = ["tests/core/test_run.py", "-k", "에이전트가_받아도_글을"]
+expect = "red"
+expect_output = ["Right contains one more item: ('so_far', '')"]
+
+[[mutation.edit]]
+file = "src/agent_os/core/receiving.py"
+old = '''
+            draft.discard()
+'''
+new = '''
+            pass
+'''
+
+[[mutation]]
+name = "글을 안 낸 호출의 실패도 앞 글을 버림"
+tests = ["tests/core/test_run.py", "-k", "글을_안_쓴_호출이"]
+expect = "red"
+expect_output = ["('so_far', '')"]
+
+[[mutation.edit]]
+file = "src/agent_os/core/handle.py"
+old = '''
+        """모델 호출이 실패했다."""
+        if self.shown:
+'''
+new = '''
+        """모델 호출이 실패했다."""
+        if True:
+'''
+
+[[mutation]]
+name = "도구를 부른 턴의 글을 비우지 않음"
+tests = ["tests/core/test_run.py", "-k", "모델_호출_이벤트보다_먼저_비운다"]
+expect = "red"
+expect_output = ["'더해 보겠다'"]
+
+[[mutation.edit]]
+file = "src/agent_os/core/handle.py"
+old = '''
+        """답이 도구를 요청해 쓴 글이 중간 글이 됐다."""
+        if self.shown:
+'''
+new = '''
+        """답이 도구를 요청해 쓴 글이 중간 글이 됐다."""
+        if False:
+'''
+
+[[mutation]]
+name = "공백만으로도 새 글 시작"
+tests = ["tests/core/test_run.py", "-k", "첫머리의_공백은"]
+expect = "red"
+expect_output = ["('start', '  ')"]
+
+[[mutation.edit]]
+file = "src/agent_os/core/handle.py"
+old = '''
+        if self._blank.strip():
+'''
+new = '''
+        if self._blank:
+'''
+
+[[mutation]]
+name = "앞쪽 반쪽을 붙잡지 않음"
+tests = ["tests/core/test_run.py", "-k", "합친_글로_내보낸다 and 반쪽씩"]
+expect = "red"
+expect_output = ["+ 웃음 \ufffd\ufffd 끝"]
+
+[[mutation.edit]]
+file = "src/agent_os/core/handle.py"
+old = '''
+            text, self._half = text[:-1], text[-1]
+'''
+new = '''
+            pass
+'''
+
+[[mutation]]
+name = "마지막에 남은 반쪽을 버림"
+tests = ["tests/core/test_run.py", "-k", "합친_글로_내보낸다 and 마지막 and pieces"]
+expect = "red"
+expect_output = ["AssertionError: 조각을 이은 글이 다르다"]
+
+[[mutation.edit]]
+file = "src/agent_os/core/handle.py"
+old = '''
+        half, self._half = self._half, ""
+        self._put(mended(half))
+'''
+new = '''
+        self._half = ""
+'''
+
+[[mutation]]
+name = "한꺼번에 받은 글을 내보내지 않음"
+tests = ["tests/core/test_run.py", "-k", "조각_하나다"]
+expect = "red"
+expect_output = ["AssertionError: 통째로 받은 글이 조각으로 나가지 않았다"]
+
+[[mutation.edit]]
+file = "src/agent_os/core/receiving.py"
+old = '''
+            draft.add(reply.text)
+'''
+new = '''
+            pass
+'''
+
+[[mutation]]
+name = "결말 없이 나가면 닫지 않음(실행)"
+tests = ["tests/core/test_run.py", "-k", "없이_스트림을_닫으면"]
+expect = "red"
+expect_output = ["AssertionError: 스트림을 닫은 실행이 글을 든 채다"]
+
+[[mutation.edit]]
+file = "src/agent_os/core/run.py"
+old = '''
+    try:
+        yield
+    finally:
+        if handle is not None:
+            handle.close()
+'''
+new = '''
+    yield
+'''
+
+[[mutation]]
+name = "결말 없이 나가면 닫지 않음(재개)"
+tests = ["tests/core/test_run.py", "-k", "재개_스트림을_닫으면"]
+expect = "red"
+expect_output = ["AssertionError: 스트림을 닫은 재개가 글을 든 채다"]
+
+[[mutation.edit]]
+file = "src/agent_os/core/run.py"
+old = '''
+    try:
+        yield
+    finally:
+        if handle is not None:
+            handle.close()
+'''
+new = '''
+    yield
+'''
+
+[[mutation]]
+name = "재생한 agent 턴에도 표시를 내려놓지 않음"
+tests = ["tests/core/test_run.py", "-k", "겹쳐_불러_agent"]
+expect = "red"
+expect_output = ["AssertionError: 재개 뒤에 user 가 됐다"]
+
+[[mutation.edit]]
+file = "src/agent_os/core/run.py"
+old = '''
+            if speaks and recorded == "agent":
+'''
+new = '''
+            if False:
+'''

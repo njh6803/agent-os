@@ -34,6 +34,7 @@ const FIELD_NAMES = {
   taken_over_principal: "로그인 전 주체",
   request: "요청",
   model: "모델",
+  audience: "글을 보는 쪽",
   prompt: "프롬프트",
   text: "응답 텍스트",
   tool_calls: "도구 호출",
@@ -67,6 +68,22 @@ function isEventField(name: string): name is EventField {
  * 지도라 여기 들지 않고 그리는 갈래가 따로다(`Shortcuts`).
  */
 const RUN_FIELDS: ReadonlySet<EventField> = new Set(["previous_run", "last_covered_run"]);
+
+/** 모델 호출의 글을 보는 쪽. 계약의 값이다. */
+type Audience = NonNullable<Extract<TraceEvent, { type: "llm_called" }>["audience"]>;
+
+/**
+ * 글을 보는 쪽을 쓰는 말로 적는다(answer-streaming 명세). `Record` 라서 계약에 값이 늘면 컴파일에서 깨진다. 칸이 없던
+ * 기록의 `null` 과 빌드 뒤 서버에서 느는 값은 다른 필드처럼 글자다.
+ */
+const AUDIENCE_TEXT = {
+  user: "질문한 사람",
+  agent: "에이전트만",
+} as const satisfies Record<Audience, string>;
+
+function isAudience(value: unknown): value is Audience {
+  return typeof value === "string" && Object.hasOwn(AUDIENCE_TEXT, value);
+}
 
 /**
  * 이벤트 하나. 카드(`Card`, 안쪽 3)이고 머리는 종류(`type`)와 시각의 `h3` 이다(admin-style 티켓 07). 시각은 트레이스의
@@ -132,8 +149,8 @@ function valueClass(name: string, value: unknown): string {
 }
 
 /**
- * 필드 값 하나. 실행 식별자 필드의 문자열 값과 비지 않은 바로가기 지도는 그 실행으로 가는 링크이고, 나머지는
- * 글자다(`asText`).
+ * 필드 값 하나. 실행 식별자 필드의 문자열 값과 비지 않은 바로가기 지도는 그 실행으로 가는 링크이고, 글을 보는 쪽은
+ * 쓰는 말이며, 나머지는 글자다(`asText`).
  */
 function FieldValue({ name, value }: { readonly name: string; readonly value: unknown }) {
   if (!isEventField(name)) {
@@ -144,6 +161,9 @@ function FieldValue({ name, value }: { readonly name: string; readonly value: un
   }
   if (RUN_FIELDS.has(name) && typeof value === "string") {
     return <RunLink runId={value} />;
+  }
+  if (name === "audience" && isAudience(value)) {
+    return AUDIENCE_TEXT[value];
   }
   return asText(value);
 }

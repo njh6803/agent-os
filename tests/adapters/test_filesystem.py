@@ -34,6 +34,7 @@ from agent_os.core.ports import (
 )
 from agent_os.sdk import (
     AgentContext,
+    Audience,
     BaseAgent,
     Conversation,
     Event,
@@ -90,7 +91,7 @@ class FakeContext:
     def now(self) -> datetime:
         return datetime(2026, 9, 21, tzinfo=UTC)
 
-    async def llm(self, prompt: str) -> str:
+    async def llm(self, prompt: str, *, audience: Audience = "agent") -> str:
         return "unused"
 
     async def tool(self, name: str, **args: object) -> str:

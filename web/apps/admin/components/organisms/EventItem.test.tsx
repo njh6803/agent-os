@@ -107,6 +107,7 @@ describe("이벤트 하나", () => {
       prompt: "첫 줄\n  둘째 줄은 들여 썼다",
       text: "",
       tool_calls: calls,
+      audience: "agent",
     });
     expect(call.textContent).toContain(JSON.stringify(calls, null, 2));
     expect(call.textContent).toContain("첫 줄\n  둘째 줄은 들여 썼다");
@@ -137,6 +138,28 @@ describe("이벤트 하나", () => {
     expect(names(item)).toEqual(["시각 ts", "에러 error", "실패 원인 cause"]);
     // 원인마다 문구를 짓는 것은 위젯의 몫이다. 관리 화면은 운영자에게 계약의 값을 보인다.
     expect(fieldValue(item, "cause").textContent).toBe("timeout");
+  });
+
+  test("글을 보는 쪽은 계약의 값이 아니라 쓰는 말로 보이고 칸이 없던 기록은 null 이다", () => {
+    const call = (audience: "agent" | "user" | null) =>
+      show({
+        type: "llm_called",
+        run_id: RUN,
+        ts: TS,
+        model: "claude-sonnet-5",
+        input_tokens: 12,
+        output_tokens: 7,
+        prompt: "",
+        text: "",
+        tool_calls: [],
+        audience,
+      });
+
+    const user = call("user");
+    expect(names(user)).toContain("글을 보는 쪽 audience");
+    expect(fieldValue(user, "audience").textContent).toBe("질문한 사람");
+    expect(fieldValue(call("agent"), "audience").textContent).toBe("에이전트만");
+    expect(fieldValue(call(null), "audience").textContent).toBe("null");
   });
 
   test("요청한 계정과 결정한 계정은 용어집의 말과 계약의 이름을 함께 보이고 값은 글자 그대로다", () => {
