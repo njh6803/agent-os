@@ -189,7 +189,6 @@ function ExchangeItems({
   onNoticeFocusLost,
 }: {
   readonly exchange: Exchange;
-  /** 대화의 마지막 교환이다. */
   /** 답의 글이 풀려 나오며 길어졌다. */
   readonly onGrow: () => void;
 } & Omit<ConversationProps, "exchanges" | "restarted">) {

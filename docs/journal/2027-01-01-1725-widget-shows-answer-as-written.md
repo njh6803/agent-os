@@ -336,7 +336,13 @@ test("5 네 배 느린 CPU 에서 중간 글과 도구", async ({ page }) => {
 
 ### bug-perf-review
 
-도는 중이다.
+기준 커밋 `09f8cbd`, 57개 파일. **Critical·Major 0, Minor 2.** 브리프에 실은 주장 다섯은 코드와 맞다고 판정했다(코드를 읽었다). 시험은 돌리지 않았고 화면 동작 시험·스토리·사진 정답은 읽지 않았다.
+
+- Minor: `widget_mutations.toml`의 `[runner.e2e]` 주석이 "마지막 변이의 브라우저 시험"이라 하지만 브라우저 변이는 9번이다. 고쳤다.
+- Minor: `Conversation.tsx`의 `ExchangeItems` props에 가리키는 칸이 없는 주석 `대화의 마지막 교환이다.`가 남았다. 지웠다.
+- 오탐 5: 조각마다 도는 `follow`가 위로 올린 스크롤을 되돌린다(서브에이전트가 headless chromium 재현에서 남아 있는 것을 봤다. 휠만 봤다), 지난 답의 마크다운 재해석(`Markdown`이 `memo`다), 저장 effect의 `JSON.stringify`(저장소에 쓰지 않는다. 비용은 재지 않은 어림이다), `so_far`가 대화보다 먼저 와서 다시 풀린다(`settled("ready")`가 먼저다), 변이 표 원문 어긋남(편집 122개가 한 번씩 맞았다).
+
+
 
 ## 화면 녹화 (2027-01-01)
 

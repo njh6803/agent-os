@@ -7,7 +7,7 @@ command = ["pnpm", "exec", "vitest", "run"]
 cwd = "web"
 judge = "vitest"
 
-# 마지막 변이의 브라우저 시험이 쓴다. 준비가 위젯을 빌드해 1~2분 걸리고 시험 데이터베이스가 떠 있어야 한다.
+# 9번 변이의 브라우저 시험이 쓴다. 준비가 위젯을 빌드해 1~2분 걸리고 시험 데이터베이스가 떠 있어야 한다.
 [runner.e2e]
 command = ["pnpm", "exec", "playwright", "test"]
 cwd = "web/apps/widget"
