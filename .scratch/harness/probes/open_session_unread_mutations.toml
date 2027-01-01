@@ -1,5 +1,5 @@
 # open_session.ps1 이 확인하지 못한 것을 괜찮은 것으로 치지 않는 판정 셋(harness 티켓 open-session-unread-is-not-closed.
-# `Close-FolderMenu`(판정은 `Close-ButtonMenu`), `New-FolderMenuItem`, `Test-PromptKept` 와 `Send-Prompt` 의 연결)의 테스트가 무엇을
+# `Use-FolderMenu` 의 닫기(판정은 `Close-ButtonMenu`), `New-FolderMenuItem`, `Test-PromptKept` 와 `Send-Prompt` 의 연결)의 테스트가 무엇을
 # 재는지 변이로 본다(열다섯). 규칙 하나를 빼면 빨강이어야 한다.
 #   PYTHONUTF8=1 uv run python tools/mutate.py .scratch/harness/probes/open_session_unread_mutations.toml
 # 테스트는 pwsh 서버로 함수를 부르고, 앱을 만지는 함수(메뉴 찾기, 펼치기·접기, 버튼 상태 읽기)는 가짜다. `Get-ExpandState` 와
@@ -17,7 +17,7 @@ old = '''$state = Get-ExpandState $button'''
 new = '''$state = if (Test-Expanded $button) { 'Expanded' } else { 'Collapsed' }'''
 
 [[mutation]]
-name = "환경 버튼만 접히면 하위 메뉴가 남아도 닫힌 것으로 친다"
+name = "폴더 버튼만 접히면 하위 메뉴가 남아도 닫힌 것으로 친다"
 tests = ["tests/tools/test_open_session.py", "-k", "읽은_폴더가_있어도"]
 expect = "red"
 expect_output = ['AssertionError: 닫힌 것을 확인하지 못했는데 이어 갔다: 열림=False 접기=1 C:\project\agent']
@@ -30,7 +30,7 @@ new = '''{ $true }'''
 name = "상태를 읽지 못한 버튼을 새로 찾지 않는다"
 tests = ["tests/tools/test_open_session.py", "-k", "뒤늦게_읽으면"]
 expect = "red"
-expect_output = ["AssertionError: 뒤늦게 읽고도 접지 않았다: 열림=True 접기=0 환경 메뉴가 사라지지 않았다"]
+expect_output = ["AssertionError: 뒤늦게 읽고도 접지 않았다: 열림=True 접기=0 폴더 버튼 메뉴의 "]
 [[mutation.edit]]
 file = "tools/open_session.ps1"
 old = '''if ($again) { $button = $again }'''
@@ -53,7 +53,7 @@ expect = "red"
 expect_output = ["AssertionError: 메뉴를 읽는 쪽이 이 변환을 쓰지 않는다"]
 [[mutation.edit]]
 file = "tools/open_session.ps1"
-old = '''            New-FolderMenuItem $_.Current.HelpText $state'''
+old = '''            New-FolderMenuItem $_.Current.HelpText $state $_'''
 new = '''            [pscustomobject]@{ Help = $_.Current.HelpText; Checked = ($state -eq 'On'); Unread = $false }'''
 
 [[mutation]]
@@ -87,7 +87,7 @@ old = '''return (Test-Needle $before $needle) -and [string]::Equals('''
 new = '''return [string]::Equals('''
 
 [[mutation]]
-name = "환경 버튼의 상태를 보지 않고 하위 메뉴만 없으면 닫힌 것으로 친다"
+name = "폴더 버튼의 상태를 보지 않고 하위 메뉴만 없으면 닫힌 것으로 친다"
 tests = ["tests/tools/test_open_session.py", "-k", "읽은_폴더가_있어도"]
 expect = "red"
 expect_output = ["AssertionError: 닫힌 것을 확인하지 못했는데 이어 갔다: 열림=True 접기=1 '폴더' 하위 메뉴를 펼치지 못했다"]
