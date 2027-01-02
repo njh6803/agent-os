@@ -88,18 +88,19 @@ new = '''
 
 [[mutation]]
 name = "다른 에이전트의 교환도 모은다"
-tests = ["tests/core/test_run.py", "-k", "각자_자기_교환만_받는다"]
+tests = ["tests/core/test_run.py", "-k", "다른_에이전트의_실행은_교환도"]
 expect = "red"
+expect_output = ["At index 0 diff: '남의 요약' != None"]
 
 [[mutation.edit]]
 file = "src/agent_os/core/continuation.py"
 old = '''
         if link.started.agent == agent:
-            exchange = Exchange(request=link.started.request, output=finished.output)
+            exchange = _exchange_of(link.started, finished)
 '''
 new = '''
         if True:
-            exchange = Exchange(request=link.started.request, output=finished.output)
+            exchange = _exchange_of(link.started, finished)
 '''
 
 [[mutation]]

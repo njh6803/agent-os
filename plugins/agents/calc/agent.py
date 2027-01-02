@@ -13,7 +13,14 @@ from __future__ import annotations
 
 from collections.abc import AsyncIterator, Sequence
 
-from agent_os.sdk import AgentContext, Conversation, Event, RunFinished, Skill
+from agent_os.sdk import (
+    AgentContext,
+    Conversation,
+    Event,
+    ExchangeStop,
+    RunFinished,
+    Skill,
+)
 
 PROMPT = (
     "계산 요청이다. 도구가 있으면 도구로 계산한다. 최종 답만 짧게 답한다.\n\n"
@@ -50,6 +57,17 @@ def _previous_block(conversation: Conversation) -> str:
     for exchange in conversation.exchanges:
         lines.append(f"[요청] {exchange.request}")
         lines.append(f"[출력] {exchange.output}")
+        if exchange.stopped is not None:
+            lines.append(_stopped_line(exchange.stopped))
     if not lines:
         return ""
     return PREVIOUS.format(lines="\n".join(lines))
+
+
+def _stopped_line(stopped: ExchangeStop) -> str:
+    """사람이 멈춘 교환의 표시. 부른 도구가 있으면 그 일이 이미 처리됐을 수 있다고 덧붙인다."""
+    line = "[중지] 사람이 이 답을 도중에 멈췄다."
+    if stopped.called_tools:
+        called = ", ".join(stopped.called_tools)
+        line += f" 멈추기 전에 부른 도구: {called}. 그 도구의 일은 이미 처리됐을 수 있다."
+    return line
