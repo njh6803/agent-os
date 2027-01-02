@@ -775,8 +775,8 @@ def _download(url: str) -> bytes:
             f"문서 검색 서버의 묶음을 받지 못했다({url}): {error}. "
             "GitHub 릴리스에 잠시 닿지 못한 것이면 같은 명령을 다시 친다(판 내기 워크플로에서 "
             "멈췄으면 `gh run rerun <실행 번호> --failed`). 404 면 잠금 파일(rag-engine.lock)의 "
-            "RAG_ENGINE_BUNDLE_URL 을 본다. 손으로 칠 때는 이미 받은 파일을 "
-            "--rag-engine-bundle 로 줘도 된다"
+            "RAG_ENGINE_BUNDLE_URL 과, 그 GitHub 릴리스가 지워졌거나 비공개가 되지 않았는지 "
+            "본다. 손으로 칠 때는 이미 받은 파일을 --rag-engine-bundle 로 줘도 된다"
         ) from error
     return data
 

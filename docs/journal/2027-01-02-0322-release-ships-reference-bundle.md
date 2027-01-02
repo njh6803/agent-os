@@ -85,3 +85,16 @@ open-session이 연 꼴이 아니라 사람이 붙여 넣어 연 세션이다(�
 - 회고 후보: `web-verify`의 스토리 시험이 pytest와 함께 도는 부하에서 실패했다(위 검사 절). 메모리 부족 알림이 함께 왔다.
 - 인계 때의 푸시는 `PUSH_BEHIND_OK=1`로 했다. 푸시 훅이 `origin/dev`보다 1커밋(`1974609`, #922) 뒤처졌다고 막았고, 열린 PR이 없어 이 푸시는 CI를 돌리지 않는다(`ci.yml`의 `push`는 main과 dev뿐이다). **PR을 열기 전에** `git merge origin/dev`로 합치고 `uv run python tools/run_checks.py`, ruff 둘, `uv run python tools/sibling_overlap.py`를 지난다.
 - 위 `web-verify` 실패는 #922가 dev에 남긴 대기열 항목 `storybook-browser-connection-drops-precommit`과 같은 종류로 보인다(파일 이름만 봤다). 회고에서 회차로 센다.
+
+## PR 직전 리뷰 (인계받은 세션)
+
+새 세션이 이어받아 `origin/dev`(`1974609`)를 합치고 티켓 15를 닫았다(`9a14b57`). CodeRabbit CLI는 이 컨테이너에 없어 대체 둘을 돌렸다.
+
+보안(`/security-review`): 탐색 서브에이전트가 코드를 읽고(실행하지 않았다) 보고할 HIGH·MEDIUM 취약점이 없다고 돌려줬다. 지적이 없어 오탐 거르기는 돌리지 않았다. 서브에이전트가 읽었다고 적은 것은 `release.yml`(새 명령이 든 단계의 env에 비밀 값이 없고 Docker Hub 로그인보다 앞이다), `tools/release.py`의 해시 대조와 압축 옮기기, `tools/release_ci.py`의 필수 파일 목록이다.
+
+버그·성능(`bug-perf-review` 서브에이전트, 코드를 읽었고 시험과 Docker는 띄우지 않았다고 적었다): 코드의 Critical·Major 0건, Minor 2건, 셀프 리뷰가 새로 쓴 사실 문장 다섯은 모두 코드와 맞는다고 돌려줬다.
+
+1. `docs/release-notes/intro/0.1.0.md`의 소개가 이미지 넷만 든다(이 브랜치 전부터 있던 문구). 유효. **고쳤다**: 위젯 관리 서버와 위젯 관리 화면을 더했다.
+2. `tools/release.py`의 404 안내가 잠금 파일의 주소만 보라고 한다. 릴리스가 지워졌거나 비공개여도 404다. 유효. **고쳤다**: 그 GitHub 릴리스도 보라고 적었다.
+
+이어받은 세션의 검사(리뷰 반영 전의 `9a14b57`, `uv run python tools/run_checks.py`): `pytest`와 여덟 검사는 통과했고 `web-verify`는 chromium 페이지 충돌(`The chromium page crashed`, 같은 때 커널의 메모리 부족 알림)로 실패했다. 바로 뒤에 `pnpm -C web verify`만 돌리자 시험 파일 342개, 시험 6478개가 통과하고 종료 0이었다. 이때도 메모리 부족 알림은 한 번 왔다. 앞 세션의 첫 커밋에 이어 두 번째다.
