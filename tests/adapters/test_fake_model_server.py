@@ -424,8 +424,17 @@ def test_대본의_조각_답은_문이_열릴_때까지_첫_조각까지만_보
             seen += chunk
         assert "둘째".encode() not in seen
 
+        # 조각마다 `chunked` 덩어리가 따로라 `read1` 이 첫 글에서 멈춘 것만으로는 서버가
+        # 기다리는지 모른다. 나머지 읽기가 문이 닫힌 동안 끝나지 않아야 한다.
+        rest: list[bytes] = []
+        reader = threading.Thread(target=lambda: rest.append(response.read()), daemon=True)
+        reader.start()
+        reader.join(timeout=1)
+        assert reader.is_alive(), "문을 열기 전에 나머지가 왔다"
+
         door.touch()
-        seen += response.read()
+        reader.join(timeout=PATIENCE_SECONDS)
+        seen += b"".join(rest)
         connection.close()
 
     assert "둘째".encode() in seen and seen.endswith(b"data: [DONE]\n\n")
