@@ -6,7 +6,9 @@
 #
 # 잡은 둘이다. 둘로 나눈 까닭은 실패한 잡만 다시 돌리는 길(`gh run rerun <실행> --failed`)이 둘째 잡의 실패에서 첫째 잡의
 # 이미지를 다시 짓지 않게 하기 위해서다(docs/constitution/operations.md "판이 나는 차례와 실패한 판을 다시 돌리는 절차").
-#   build   번호·노트 계산, 이미지 여섯 짓기, 단독 배포 시험, 점검, 커밋 해시 태그로만 올리기, 아티팩트 올리기.
+#   build   번호·노트 계산, 이미지 여섯 짓기, 단독 배포 시험, 점검, 배포 파일 묶음과 통합 배포의 묶음 짓기,
+#           커밋 해시 태그로만 올리기, 아티팩트 올리기. 통합 배포 시험은 여기서 다시 돌리지 않는다. main 으로
+#           가는 PR 과 main 푸시의 ci.yml 이 돈다(main 푸시의 것은 판 내기와 나란히 돌아 판을 막지 않는다).
 #   publish 아티팩트 대조, 사전 확인, 초안 릴리스, 자산, 번호 태그, 공개.
 #
 # 비밀 값 둘(DOCKERHUB_TOKEN, RELEASE_GH_TOKEN)과 변수 하나(DOCKERHUB_NAMESPACE)는 배포 브랜치를 main 하나로 좁힌 GitHub 환경
@@ -222,6 +224,9 @@ jobs:
           echo "warn=$warn" >> "$GITHUB_OUTPUT"
       # 노트는 모델을 부르지 않고 세션이 써 둔 원고와 커밋 제목으로 짠다. 문턱을 넘은 이미지가 있으면 노트 맨 위에 경고가 서야
       # 한다. 서지 않았으면 노트 도구와 점검의 판정이 어긋난 것이라 실패한다.
+      # 묶음은 둘이다. 통합 배포의 묶음은 잠금 파일이 고정한 문서 검색 서버의 묶음을 그 저장소의 GitHub
+      # 릴리스에서 로그인 없이 받아 담는다. 이 단계는 Docker Hub 로그인보다 앞이라, 받지 못하거나 해시가
+      # 다르면 이미지도 태그도 릴리스도 나가기 전에 멈춘다.
       - name: 노트와 배포 파일 묶음
         if: steps.plan.outputs.release == 'true'
         env:
@@ -240,6 +245,7 @@ jobs:
             exit 1
           fi
           python3 tools/release.py bundle --number "$NUMBER" --namespace "$NAMESPACE" --out out
+          python3 tools/release.py reference-bundle --number "$NUMBER" --namespace "$NAMESPACE" --out out
 
       # 시험과 점검을 마친 뒤에 로그인한다. 로그인은 러너에 자격 파일을 남기는데 시험은 의존성의 코드를 러너에서 돌리기 때문이다.
       - name: Docker Hub 로그인

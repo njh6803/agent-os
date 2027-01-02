@@ -287,7 +287,14 @@ def precheck(
 
 
 def required_files(number: str) -> list[str]:
-    names = [f"agent-os-{number}.tar.gz", "notes.md", "release.json"]
+    # 배포 파일 묶음과 통합 배포의 묶음. 올리는 단계의 무늬 `agent-os-*.tar.gz` 가 둘 다에 맞으므로
+    # 하나가 빠진 것은 여기서만 드러난다.
+    names = [
+        f"agent-os-{number}.tar.gz",
+        f"agent-os-reference-{number}.tar.gz",
+        "notes.md",
+        "release.json",
+    ]
     for image in (*IMAGES, *SCANNED_ONLY):
         names += [f"grype-{image}.json", f"sbom-{image}.spdx.json"]
     return names
