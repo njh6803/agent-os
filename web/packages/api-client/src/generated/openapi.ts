@@ -380,6 +380,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/end-user/runs/{run_id}/stop": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** 서명한 최종 사용자의 도는 실행을 멈춘다. 결말은 열린 스트림으로 온다 */
+    post: operations["stop_end_user_run"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/end-user/runs/{run_id}/subscription": {
     parameters: {
       query?: never;
@@ -823,6 +840,23 @@ export interface paths {
     put?: never;
     /** 끝난 실행을 이어 가는 새 실행을 일으켜 그 이벤트를 생기는 대로 흘린다 */
     post: operations["continue_run"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/runs/{run_id}/stop": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** 도는 실행을 멈춘다. 결말은 열린 스트림으로 온다 */
+    post: operations["stop_run"];
     delete?: never;
     options?: never;
     head?: never;
@@ -1370,6 +1404,16 @@ export interface components {
       | components["schemas"]["FailedItem"]
       | components["schemas"]["UnfinishedItem"];
     EndUserMessage: components["schemas"]["EndUserItem"] | components["schemas"]["Writing"];
+    /**
+     * EndUserStop
+     * @description 사람이 멈춘 실행이다. 끊은 도구와 처리됐을 수 있는 도구의 이름을 든다.
+     */
+    EndUserStop: {
+      /** Cut Tools */
+      cut_tools: string[];
+      /** Maybe Done Tools */
+      maybe_done_tools: string[];
+    };
     /**
      * ErrorCode
      * @description 에러 봉투의 어휘. 상태 코드와 1:1 이다.
@@ -2543,6 +2587,7 @@ export interface components {
     FinishedItem: {
       /** Output */
       output: string;
+      stopped: components["schemas"]["EndUserStop"] | null;
       /**
        * @description discriminator enum property added by openapi-typescript
        * @enum {string}
@@ -5048,6 +5093,71 @@ export interface operations {
       };
     };
   };
+  stop_end_user_run: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        run_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      202: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description 토큰이 없거나 틀리다 */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 찾는 것이 없다 */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 있지만 상태나 주체가 요청을 허락하지 않는다 */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 요청의 형식이 올바르지 않다 */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 서버가 요청을 처리하지 못했다 */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
   subscribe_end_user_run: {
     parameters: {
       query?: never;
@@ -7312,6 +7422,80 @@ export interface operations {
         content: {
           "text/event-stream": unknown;
         };
+      };
+      /** @description 토큰이 없거나 틀리다 */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 이 요청의 출처를 받지 않는다 */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 찾는 것이 없다 */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 있지만 상태나 주체가 요청을 허락하지 않는다 */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 요청의 형식이 올바르지 않다 */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description 서버가 요청을 처리하지 못했다 */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  stop_run: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        run_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      202: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
       };
       /** @description 토큰이 없거나 틀리다 */
       401: {

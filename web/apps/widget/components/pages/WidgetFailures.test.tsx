@@ -409,7 +409,11 @@ test("이어 가기의 404 면 1초 뒤 같은 이어 가기를 한 번 더 보�
   const continued = onContinue(
     inTurn(
       () => rejection(404),
-      () => items({ type: "started", run_id: "run_2" }, { type: "finished", output: "둘째 끝" }),
+      () =>
+        items(
+          { type: "started", run_id: "run_2" },
+          { type: "finished", output: "둘째 끝", stopped: null },
+        ),
     ),
   );
   const user = openWidget();
@@ -463,7 +467,10 @@ test("이어 가기가 또 404 면 화면과 기억을 비우고 정보 알림�
   serveTokens();
   const started = onStart(
     inTurn(FINISHED, () =>
-      items({ type: "started", run_id: "run_3" }, { type: "finished", output: "새로 끝" }),
+      items(
+        { type: "started", run_id: "run_3" },
+        { type: "finished", output: "새로 끝", stopped: null },
+      ),
     ),
   );
   onContinue(

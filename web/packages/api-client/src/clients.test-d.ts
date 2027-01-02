@@ -178,12 +178,14 @@ expectTypeOf<keyof OperatorPaths>().toEqualTypeOf<
   | "/runs/{run_id}/approval"
   | "/runs/{run_id}/continuation"
   | "/runs/{run_id}/subscription"
+  | "/runs/{run_id}/stop"
 >();
 expectTypeOf<keyof WidgetPaths>().toEqualTypeOf<
   | "/end-user/runs"
   | "/end-user/runs/{run_id}/approval"
   | "/end-user/runs/{run_id}/subscription"
   | "/end-user/runs/{run_id}/continuation"
+  | "/end-user/runs/{run_id}/stop"
 >();
 expectTypeOf<Exclude<keyof paths, keyof OperatorPaths>>().toEqualTypeOf<keyof WidgetPaths>();
 

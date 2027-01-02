@@ -65,7 +65,8 @@ import {
 const NOT_RECEIVED = "로그인 정보를 받지 못했습니다.";
 
 function second(output: string): () => Response {
-  return () => items({ type: "started", run_id: "run_1" }, { type: "finished", output });
+  return () =>
+    items({ type: "started", run_id: "run_1" }, { type: "finished", output, stopped: null });
 }
 
 function bearers(seen: readonly Seen[]): (string | null)[] {
@@ -381,7 +382,7 @@ test("열린 응답 스트림은 토큰이 끝나도 끊기지 않고 끝까지 
     stream([
       frame(0, { type: "started", run_id: "run_1" }),
       hold.wait,
-      frame(1, { type: "finished", output: "끝난 토큰으로도 이어진 출력" }),
+      frame(1, { type: "finished", output: "끝난 토큰으로도 이어진 출력", stopped: null }),
     ]),
   );
   const user = openWidget();
@@ -462,7 +463,7 @@ test("응답이 오는 도중에 돌아온 신호로 주체가 바뀌면 스트�
     stream([
       frame(0, { type: "started", run_id: "run_1" }),
       hold.wait,
-      frame(1, { type: "finished", output: "앞 사람의 늦은 출력" }),
+      frame(1, { type: "finished", output: "앞 사람의 늦은 출력", stopped: null }),
     ]),
   );
   const user = openWidget();
@@ -956,7 +957,7 @@ async function receivingAnswer(hold: ReturnType<typeof gate>): Promise<UserEvent
       frame(0, { type: "started", run_id: "run_2" }),
       frame(1, { type: "progress", tool: "orders.cancel", ok: true }),
       hold.wait,
-      frame(2, { type: "finished", output: "늦게 온 답" }),
+      frame(2, { type: "finished", output: "늦게 온 답", stopped: null }),
     ]),
   );
   await ask(user, "취소해 줘");
@@ -970,7 +971,10 @@ test("답을 받는 사이에 로그인하면 연결을 끊고 끊은 답의 알
   const hold = gate();
   const user = await receivingAnswer(hold);
   const continued = onContinue(() =>
-    items({ type: "started", run_id: "run_3" }, { type: "finished", output: "다시 받은 답" }),
+    items(
+      { type: "started", run_id: "run_3" },
+      { type: "finished", output: "다시 받은 답", stopped: null },
+    ),
   );
 
   returnLoggedIn(site);

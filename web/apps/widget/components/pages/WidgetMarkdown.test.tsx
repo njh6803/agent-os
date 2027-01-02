@@ -23,7 +23,8 @@ function reader(): HTMLElement {
 }
 
 function finishedWith(output: string): () => Response {
-  return () => items({ type: "started", run_id: "run_1" }, { type: "finished", output });
+  return () =>
+    items({ type: "started", run_id: "run_1" }, { type: "finished", output, stopped: null });
 }
 
 const RICH = [
@@ -84,7 +85,7 @@ test("도구 줄의 결과를 알리는 읽기 영역의 글은 글자 그대로
     items(
       { type: "started", run_id: "run_1" },
       { type: "progress", tool: "orders__lookup", ok: true },
-      { type: "finished", output: "끝" },
+      { type: "finished", output: "끝", stopped: null },
     ),
   );
   const user = openWidget();

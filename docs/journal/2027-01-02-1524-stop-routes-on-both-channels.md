@@ -1,0 +1,96 @@
+# 2027-01-02 15:24 멈추기 주소 둘 (answer-streaming 11)
+
+이 세션의 지금 제목: `feature/11-stop-routes-on-both-channels`. 컨텍스트가 인계 문턱(20만 토큰)을 넘어 `셀프 리뷰 직전` 경계에서 새 세션에 넘긴다.
+
+## 사용자 프롬프트 원문
+
+> 사용자: .claude/skills/implement/SKILL.md 를 읽어 그대로 따른다. 이 세션을 연 저장소는 `C:\project\agent`이고 작업 폴더가 그곳이 아니면 따르지 말고 알린다. 스킬의 인자는 이 줄의 '인자:' 뒤부터 메시지 끝까지다. 인자: .scratch/answer-streaming/issues/11-stop-routes-on-both-channels.md
+>
+> 다음 작업: .scratch/answer-streaming/issues/11-stop-routes-on-both-channels.md. 위젯과 관리 화면이 실행을 '멈추기' 해 달라고 보낼 서버 주소 둘
+> 다음 단계: 구현
+> 어디서: 새 세션. 나란히 여는 2 중 2. 주 체크아웃에서 브랜치를 따지 않고 EnterWorktree(name은 브랜치의 마지막 토막)로 새 워크트리에 먼저 들어가 거기서 브랜치를 바꾼다
+> 시작 프롬프트: /implement .scratch/answer-streaming/issues/11-stop-routes-on-both-channels.md
+> 브랜치: feature/11-stop-routes-on-both-channels
+> 모델: Sonnet 5.6 / high
+> 읽을 것: docs/journal/2027-01-01-1600-operator-channel-pieces.md 의 "다음", .scratch/answer-streaming/issues/08-admin-conversation-shows-answer-as-written.md(나란히 도는 티켓)
+> 이어받을 상태: 이 PC의 세션은 git commit(문서만 커밋과 병합 충돌 커밋 포함), run_checks.py, 전체나 -n pytest, -m llm, GPU, e2e, web 전체 시험·verify·빌드, Docker 이미지 빌드를 한 번에 한 세션만 한다(중재 세션 local_58cfb1f7-77b8-4448-bbfb-2105441c045d 에게 차례를 청해 "시작하세요"를 받고 끝나면 "끝"을 알린다. GPU는 빌리기 직전에 알리고 답을 받고, 병합하면 알린다. 차례 때문에 --no-verify나 SKIP을 쓰지 않는다)
+> 확인할 선행 조건: 없음
+> 이번 요청 범위: PR과 병합까지
+
+## 만든 것 (커밋하지 않음, 워크트리에 있음)
+
+- `src/agent_os/channel/http/stopping.py`(새 파일): 두 면이 함께 쓰는 판정 `stop_own_run`. 자기 실행 읽기 → 트레이스의 상태 → 실행 중 목록 → core의 답 차례이고 await가 없다.
+- `runs.py`의 `Runs.stop`과 `StopOutcome`, `router.py`의 `stop_run`, `end_user.py`의 `stop_end_user_run`, `items.py`의 `EndUserStop`과 `FinishedItem.stopped`, `permissions.py`의 `stop_run`(`start_runs`).
+- `openapi.json`과 web 생성 클라이언트, `clients.ts`의 경로 목록, 위젯 시험 자료 54곳의 `stopped: null`.
+- `.claude/rules/channel.md`(멈추기 항목, 투영의 새 칸, 경로 넷 → 다섯)와 `http.md`(권한 표의 줄, 멈추기의 409), `http/cors.py` 주석의 경로 수.
+- 티켓 상태는 `in-progress`다.
+
+## 이 세션이 고치거나 번복한 것
+
+- `Runs.stop`의 반환을 `bool | None`으로 썼다가 `tools/check_instructions.py`가 세 값 갈래라며 빨갛게 내 `StopOutcome` 열거로 바꿨다.
+- `items.py`에서 `RunFinished` case 둘이 pyright의 빠짐 판정에 걸려 하나로 합쳤다.
+- 로그인 대기 시험이 트레이스의 `ToolCalled`를 기다리다 시간 초과했다. core가 곁의 호출이 끝날 때까지 그 기록을 붙들고 있어, 호출이 닿았다는 이벤트와 이벤트 루프 양보로 바꿨다.
+- 중재 차례 없이 `pytest -n 4`를 백그라운드로 쳤다가 자동 모드의 안전 검사가 거부했다. 다시 치지 않고 고친 시험 파일을 한 프로세스로 돌렸다.
+
+## 지금까지의 검사
+
+아래 결과는 이 세션이 그 명령을 돌려 출력에서 본 것이다. 위 "core가 붙들고 있다"는 설명은 코드를 읽은 것이다.
+
+- 구현 전 멈추기 시험: 29 failed, 85 passed.
+- 구현 뒤 한 프로세스: `test_end_user.py`, `test_router.py`, `test_operator_accounts_on_runs.py`, `test_permissions.py` 402 passed. `test_server.py` 349 passed.
+- `pyright` 0 errors, `ruff check`와 `ruff format --check`, `lint-imports`(12 kept), `check_type_escapes.py`, `check_instructions.py` 통과.
+- `pnpm -C web typecheck`·`lint`·`format` 통과. `vitest run apps/widget packages/api-client` 100 files, 2092 passed(web 전체 시험은 치지 않았다).
+
+## 아직 안 한 것
+
+셀프 리뷰, 커밋(pre-commit 전체), 티켓을 done으로 닫기와 `tools/plan_table.py`, PR과 PR 리뷰, 병합, `-m llm`, `-m llm_widget`, `-m llm_portal`, 로컬 모델 시험(비용을 사용자에게 먼저 보인다), 위젯·위젯 테스트 페이지·관리 화면 e2e. `apps/widget`은 시험 자료만 바뀌었으니 위젯 사진 비교를 칠지는 `CLAUDE.md`의 계기를 보고 정한다. 중재 세션에 차례를 청한 적은 아직 없다.
+
+open-session을 부른다 2027-01-02T06:25:18Z
+
+## 셀프 리뷰 (2027-01-02, 이어받은 세션)
+
+본 범위: base `b92cd4a1`, 추적 파일 27개, 커밋 0개, 미추적 2개(`stopping.py`, 이 일지). 표준 축은 Sonnet·high, 명세 축은 본 세션 모델이다.
+
+**표준 축**: Critical·Major 0. Minor 4, Nit 2.
+**명세 축**: Major 1, Minor 2, Nit 1. 범위 넘침 0.
+
+### 고친 것
+
+- (명세 Major) 에이전트가 지어낸 `run_paused`가 마지막 줄이면 도는 실행을 멈출 수 없었다. `stop_own_run`이 core의 답(`Runs.stop`)을 먼저 묻고, 거절된 때만 트레이스의 상태로 409 문구를 고른다. 시험 `test_에이전트가_지어낸_일시정지_뒤에도_도는_실행은_멈춘다`가 고치기 전에 `409 == 202`로 빨갰다.
+- (표준 Minor) `channel.md`의 "409의 문구는 셋"을 `stop_own_run`이 짓는 문구로 좁히고 운영자의 `DifferentPrincipal` 409를 따로 적었다. "거듭 온 요청도 202"와 `stopping.py`의 "거듭 불러도 같다"에 "결말을 쓰기 전에"를 붙였다.
+- (표준 Minor·명세 Nit) 옛 "넷" 표현: `test_router.py`의 주석과 409 설명 시험(멈추기 둘을 대상에 더함), `test_end_user.py`의 절 머리와 시험 이름.
+- (표준 Minor) `README.md`의 `channel/http/` 트리에 `stopping`과 멈추기를 더했다.
+- (표준 Nit) `permissions.py`의 "조회만 하는 계정"을 "`start_runs`가 없는 계정"으로 고쳤다.
+- (명세 Minor) 시간당 상한을 다 쓴 사람의 멈추기 시험을 더했다. 남의 실행 404 시험에 구독을 함께 넣었다.
+
+PR 직전 리뷰에 밀 주장(반영하며 새로 쓴 문장):
+- `stopping.py`: "받아들일지는 core 가 정하고 트레이스의 상태는 거절 문구만 고른다"
+- `stopping.py` `_why`: "트레이스에 결말이 없는데 core 가 거절했으면 결말이 정해졌지만 아직 쓰지 않은 실행이다"
+- `channel.md`: "`stop_own_run`이 짓는 409의 문구는 셋 … (운영자가 최종 사용자의 실행을 가리킨 409는 core의 `DifferentPrincipal`이다)"
+
+### 남긴 것
+
+- (표준 Nit) `Runs.stop`은 명령이면서 결과를 돌려준다(CQS). core `RunHandle.stop`의 모양(ADR 0075)을 따르고 `match`가 빠짐없이 받아 그대로 둔다.
+
+### 다시 돌린 것
+
+- 한 프로세스: `test_end_user.py`, `test_router.py`, `test_permissions.py`, `test_operator_accounts_on_runs.py`, `test_export_openapi.py` 406 passed.
+- `pyright` 0 errors, `ruff check`·`ruff format --check`, `lint-imports`(12 kept), `check_type_escapes.py`, `check_instructions.py` 통과.
+- 카나리아 `channel_rule_stop.toml`, `http_rule_stop_permission.toml` 각각 통과 4(claude 2.1.325). `channel.md`·`http.md`를 원천으로 든 옛 명세들은 다시 돌리지 않았다(고친 단락이 아니다).
+- 전체 검사는 커밋의 pre-commit에 맡긴다.
+- 첫 커밋 시도는 변이 표 검사에서 멈췄다. `.scratch/end-user-continuation/probes/contract_mutations.toml`의 "관리 클라이언트가 최종 사용자의 이어 가기 경로를 안다"가 `clients.ts`의 옛 두 줄을 원문으로 들고 있었다. 원문을 지금 코드에 맞추고, 표가 커밋에 들면서 요구된 실패 표지(`expect_output`)를 더했다. `tools/mutate.py … --since HEAD`에서 그 변이 1개가 기대대로 빨갰다(`clients.test-d.ts` TS2344 둘).
+
+## 인계 지시문
+
+```
+다음 작업: .scratch/answer-streaming/issues/11-stop-routes-on-both-channels.md. 위젯과 관리 화면이 실행을 '멈추기' 해 달라고 보낼 서버 주소 둘
+다음 단계: 구현
+어디서: 새 세션. git worktree list에서 그 브랜치가 체크아웃된 자리를 찾아 워크트리면 EnterWorktree(path)로 들어가고 주 체크아웃이면 거기서 잇는다
+시작 프롬프트: /implement .scratch/answer-streaming/issues/11-stop-routes-on-both-channels.md
+브랜치: feature/11-stop-routes-on-both-channels
+모델: Sonnet 5.6 / high. 2의 잇는 지시문
+읽을 것: docs/journal/2027-01-02-1524-stop-routes-on-both-channels.md, .scratch/answer-streaming/issues/08-admin-conversation-shows-answer-as-written.md(나란히 도는 티켓)
+이어받을 상태: 인계: 셀프 리뷰 직전. 커밋하지 않은 변경이 워크트리에 있고 셀프 리뷰(/code-review)부터 한다. 일지는 docs/journal/2027-01-02-1524-stop-routes-on-both-channels.md. 이 PC의 세션은 git commit(문서만 커밋과 병합 충돌 커밋 포함), run_checks.py, 전체나 -n pytest, -m llm, GPU, e2e, web 전체 시험·verify·빌드, Docker 이미지 빌드를 한 번에 한 세션만 한다(중재 세션 local_58cfb1f7-77b8-4448-bbfb-2105441c045d 에게 차례를 청해 "시작하세요"를 받고 끝나면 "끝"을 알린다. GPU는 빌리기 직전에 알리고 답을 받고, 병합하면 알린다. 차례 때문에 --no-verify나 SKIP을 쓰지 않는다)
+확인할 선행 조건: 없음
+이번 요청 범위: PR과 병합까지
+```

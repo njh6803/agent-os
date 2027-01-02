@@ -52,7 +52,7 @@ function approvedThenFinished(...before: readonly Step[]): () => Response {
       ...before,
       frame(8, { type: "decided", decision: "approve", reason: null }),
       frame(9, { type: "progress", tool: "payments.refund", ok: true }),
-      frame(10, { type: "finished", output: "환불했습니다." }),
+      frame(10, { type: "finished", output: "환불했습니다.", stopped: null }),
     ]);
 }
 
@@ -161,7 +161,7 @@ test("사유가 비면 '거부'가 막히고, 사유를 적으면 열려 그 사
     stream([
       frame(8, { type: "decided", decision: "deny", reason: " 고객센터에 먼저 물어보겠습니다 " }),
       frame(9, { type: "progress", tool: "payments.refund", ok: false }),
-      frame(10, { type: "finished", output: "환불을 요청하지 않았습니다." }),
+      frame(10, { type: "finished", output: "환불을 요청하지 않았습니다.", stopped: null }),
     ]),
   );
   const user = openWidget();
@@ -255,7 +255,7 @@ test("승인이 닿으면 진행 표시의 이름표가 멈췄던 도구의 이�
       frame(8, { type: "decided", decision: "approve", reason: null }),
       hold.wait,
       frame(9, { type: "progress", tool: "payments.refund", ok: true }),
-      frame(10, { type: "finished", output: "환불했습니다." }),
+      frame(10, { type: "finished", output: "환불했습니다.", stopped: null }),
     ]),
   );
   const user = openWidget();
@@ -272,7 +272,7 @@ function approvedFrames(): Step[] {
   return [
     frame(8, { type: "decided", decision: "approve", reason: null }),
     frame(9, { type: "progress", tool: "payments.refund", ok: true }),
-    frame(10, { type: "finished", output: "환불했습니다." }),
+    frame(10, { type: "finished", output: "환불했습니다.", stopped: null }),
   ];
 }
 
@@ -282,7 +282,7 @@ test("거부하면 '거부했습니다: <사유>' 한 줄이 남는다", async (
   onDecide(() =>
     stream([
       frame(8, { type: "decided", decision: "deny", reason: "고객센터에 먼저 물어보겠습니다" }),
-      frame(9, { type: "finished", output: "환불을 요청하지 않았습니다." }),
+      frame(9, { type: "finished", output: "환불을 요청하지 않았습니다.", stopped: null }),
     ]),
   );
   const user = openWidget();
@@ -353,7 +353,10 @@ test("멈춘 실행을 기다릴 때 '새 대화'는 열려 있고, 누르면 �
   serveTokens();
   const started = onStart(
     inTurn(pausedStart(), () =>
-      items({ type: "started", run_id: "run_2" }, { type: "finished", output: "새로 시작" }),
+      items(
+        { type: "started", run_id: "run_2" },
+        { type: "finished", output: "새로 시작", stopped: null },
+      ),
     ),
   );
   const user = openWidget();

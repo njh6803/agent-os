@@ -254,7 +254,7 @@ test("calling 이 오면 줄의 첫 도구를 '부르는 중'으로 보이고, p
       gates[2]?.wait ?? "",
       frame(3, { type: "progress", tool: "shipping.track", ok: false }),
       gates[3]?.wait ?? "",
-      frame(4, { type: "finished", output: "끝" }),
+      frame(4, { type: "finished", output: "끝", stopped: null }),
     ]),
   );
   const user = openWidget();
@@ -293,7 +293,7 @@ test("조각과 written 과 calling 의 interim_text 는 대화에 쌓이고, �
       // 앞 프레임이 모두 처리됐다는 것을 화면에서 볼 수 있게 두는 항목이다.
       frame(4, { type: "calling", tools: ["shipping.track"], interim_text: null }),
       gates[0]?.wait ?? "",
-      frame(5, { type: "finished", output: "끝" }),
+      frame(5, { type: "finished", output: "끝", stopped: null }),
     ]),
   );
   const user = openWidget();
@@ -334,7 +334,7 @@ test("같은 이름이 줄에 둘이면 progress 는 첫 것 하나만 빼고, �
       gates[0]?.wait ?? "",
       frame(4, { type: "progress", tool: "refunds.issue", ok: false }),
       gates[1]?.wait ?? "",
-      frame(5, { type: "finished", output: "끝" }),
+      frame(5, { type: "finished", output: "끝", stopped: null }),
     ]),
   );
   const user = openWidget();
@@ -360,7 +360,7 @@ test("모델 없이 부른 도구의 progress 는 줄에 없어 그냥 지나가
       frame(0, { type: "started", run_id: "run_1" }),
       frame(1, { type: "progress", tool: "catalog.search", ok: true }),
       hold.wait,
-      frame(2, { type: "finished", output: "끝" }),
+      frame(2, { type: "finished", output: "끝", stopped: null }),
     ]),
   );
   const user = openWidget();
@@ -380,7 +380,7 @@ test("keepalive 와 읽지 못한 프레임은 화면을 바꾸지 않는다", a
       frame(0, { type: "started", run_id: "run_1" }),
       KEEPALIVE,
       'data: {"type":"brand_new"}\nid: 1\n\n',
-      frame(2, { type: "finished", output: "끝" }),
+      frame(2, { type: "finished", output: "끝", stopped: null }),
     ]),
   );
   const user = openWidget();
@@ -400,7 +400,7 @@ test("결말이 오면 도구 줄이 '도구 N개를 불렀습니다' 버튼 한
       { type: "progress", tool: "orders.lookup", ok: true },
       { type: "calling", tools: ["shipping.track"], interim_text: null },
       { type: "progress", tool: "shipping.track", ok: false },
-      { type: "finished", output: "끝" },
+      { type: "finished", output: "끝", stopped: null },
     ),
   );
   const user = openWidget();
@@ -428,7 +428,10 @@ test("실패와 끝내지 못함의 결말에서도 도구 줄이 접히고, 도
           { type: "progress", tool: "orders.lookup", ok: true },
           { type: "unfinished" },
         )
-      : items({ type: "started", run_id: "run_2" }, { type: "finished", output: "끝" });
+      : items(
+          { type: "started", run_id: "run_2" },
+          { type: "finished", output: "끝", stopped: null },
+        );
   });
   const user = openWidget();
 
@@ -443,7 +446,9 @@ test("실패와 끝내지 못함의 결말에서도 도구 줄이 접히고, 도
 test("출력의 HTML 조각은 요소가 되지 않고 글자로 보인다", async () => {
   serveTokens();
   const output = "첫 줄\n<b>굵게</b> **별표**";
-  onStart(() => items({ type: "started", run_id: "run_1" }, { type: "finished", output }));
+  onStart(() =>
+    items({ type: "started", run_id: "run_1" }, { type: "finished", output, stopped: null }),
+  );
   const user = openWidget();
 
   await ask(user, "요청");
@@ -472,7 +477,10 @@ test("끝난 실행이 있으면 다음 요청은 그 실행의 이어 가기이
           { type: "started", run_id: "run_2" },
           { type: "failed", message: "실패", run_id: "run_2", cause: "timeout" },
         )
-      : items({ type: "started", run_id: "run_3" }, { type: "finished", output: "셋째 끝" });
+      : items(
+          { type: "started", run_id: "run_3" },
+          { type: "finished", output: "셋째 끝", stopped: null },
+        );
   });
   const user = openWidget();
 
@@ -531,7 +539,7 @@ test("앞 교환의 '다시 보내기'는 뒤 교환이 도는 동안 막히고 
       : stream([
           frame(0, { type: "started", run_id: "run_1" }),
           hold.wait,
-          frame(1, { type: "finished", output: "끝" }),
+          frame(1, { type: "finished", output: "끝", stopped: null }),
         ]);
   });
   const user = openWidget();
@@ -558,7 +566,7 @@ test("'새 대화'는 응답이 결말 전이면 막히고 끝나면 열리며, 
       ? stream([
           frame(0, { type: "started", run_id: "run_1" }),
           hold.wait,
-          frame(1, { type: "finished", output: "끝" }),
+          frame(1, { type: "finished", output: "끝", stopped: null }),
         ])
       : FINISHED();
   });
@@ -638,7 +646,7 @@ test("포커스 차례는 설정, 새 대화, 대화 영역, 대화 안의 버�
     items(
       { type: "started", run_id: "run_1" },
       { type: "progress", tool: "orders.lookup", ok: true },
-      { type: "finished", output: "끝" },
+      { type: "finished", output: "끝", stopped: null },
     ),
   );
   const user = openWidget();
@@ -671,7 +679,7 @@ test("숨긴 status 영역 하나가 새 도구 줄과 끝난 출력을 차례�
       { type: "calling", tools: ["orders.lookup", "shipping.track"], interim_text: null },
       { type: "progress", tool: "orders.lookup", ok: true },
       { type: "progress", tool: "shipping.track", ok: false },
-      { type: "finished", output: "도착 예정입니다." },
+      { type: "finished", output: "도착 예정입니다.", stopped: null },
     ),
   );
   const user = openWidget();

@@ -58,7 +58,7 @@ const CUT_AFTER_TOOL = () =>
 
 /** 구독의 응답. 결말 하나를 `id` 로 내고 닫는다. */
 function finishedAt(id: number, output = "도착 예정입니다."): () => Response {
-  return () => stream([frame(id, { type: "finished", output })]);
+  return () => stream([frame(id, { type: "finished", output, stopped: null })]);
 }
 
 /** 기다리는 시각부터 첫 구독과 그 뒤 구독들의 간격(초, 반올림). */
@@ -280,7 +280,7 @@ test("새로 고친 뒤 도는 실행에는 Last-Event-ID 없이 붙어 처음�
       frame(2, { type: "progress", tool: "orders.lookup", ok: true }),
       again.wait,
       frame(3, { type: "progress", tool: "payments.refund", ok: true }),
-      frame(4, { type: "finished", output: "환불했습니다." }),
+      frame(4, { type: "finished", output: "환불했습니다.", stopped: null }),
     ]),
   );
   await ask(openWidget(), "환불해 주세요");
@@ -317,7 +317,7 @@ test("새로 고친 뒤 멈춘 실행에 붙으면 승인 카드가 다시 서�
   const decided = onDecide(() =>
     stream([
       frame(2, { type: "decided", decision: "approve", reason: null }),
-      frame(3, { type: "finished", output: "환불했습니다." }),
+      frame(3, { type: "finished", output: "환불했습니다.", stopped: null }),
     ]),
   );
   await ask(openWidget(), "환불해 주세요");
@@ -339,7 +339,10 @@ test("새로 고친 뒤 멈춘 실행에 붙으면 승인 카드가 다시 서�
 test("새로 고친 뒤 끝난 실행만 있으면 구독하지 않는다", async () => {
   serveTokens();
   onStart(() =>
-    items({ type: "started", run_id: "run_1" }, { type: "finished", output: "도착 예정입니다." }),
+    items(
+      { type: "started", run_id: "run_1" },
+      { type: "finished", output: "도착 예정입니다.", stopped: null },
+    ),
   );
   const subscribed = onSubscribe(finishedAt(2));
   await ask(openWidget(), "주문 어디쯤?");
@@ -524,7 +527,7 @@ test("구독이 409 면 곧바로 Last-Event-ID 없이 처음부터 구독하고
         items(
           { type: "started", run_id: "run_1" },
           { type: "progress", tool: "orders.lookup", ok: true },
-          { type: "finished", output: "도착 예정입니다." },
+          { type: "finished", output: "도착 예정입니다.", stopped: null },
         ),
     ),
   );
@@ -625,7 +628,7 @@ const FROM_START = () =>
   items(
     { type: "started", run_id: "run_1" },
     { type: "progress", tool: "orders.lookup", ok: true },
-    { type: "finished", output: "도착 예정입니다." },
+    { type: "finished", output: "도착 예정입니다.", stopped: null },
   );
 
 for (const [label, refusals, stopsAfter] of [

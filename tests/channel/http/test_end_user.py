@@ -97,6 +97,7 @@ from agent_os.sdk import (
     RunId,
     RunPaused,
     RunStarted,
+    RunStop,
     Skill,
     ToolCall,
     ToolCalled,
@@ -126,6 +127,7 @@ START = f"{END_USER_PREFIX}/runs"
 DECISIONS = f"{END_USER_PREFIX}/runs/{{run_id}}/approval"
 SUBSCRIPTION = f"{END_USER_PREFIX}/runs/{{run_id}}/subscription"
 CONTINUATION = f"{END_USER_PREFIX}/runs/{{run_id}}/continuation"
+STOP = f"{END_USER_PREFIX}/runs/{{run_id}}/stop"
 
 # 이 사이트가 여는 에이전트. `secret` 은 등록돼 있지만 목록 밖이고, `nope` 은 목록 안이지만 없다.
 # `unloadable` 과 `unwired` 는 운영자의 구성 실수다 — 진입점을 불러올 수 없고, 없는 mcp 를 가리킨다.
@@ -155,6 +157,8 @@ OPEN_AGENTS = frozenset(
         "recovering",
         "retrying",
         "narrating",
+        "both",
+        "forged-pause",
     )
 )
 
@@ -372,6 +376,14 @@ class NarratingAgent:
         yield RunFinished(run_id=ctx.run_id, ts=ctx.now(), output="다 말했다")
 
 
+class BothAgent:
+    """add 와 send 를 함께 부른다. send 에 로그인 요구가 걸리면 실행은 add 가 끝나기를 기다린다."""
+
+    async def run(self, request: str, ctx: AgentContext) -> AsyncIterator[Event]:
+        await asyncio.gather(ctx.tool("add", a=2, b=3), ctx.tool("send", a=2, b=3))
+        yield RunFinished(run_id=ctx.run_id, ts=ctx.now(), output="다 했다")
+
+
 class ForgingAgent:
     """런타임만 내는 실패 이벤트를 원인까지 지어낸 뒤 결말 없이 돌아온다. 신뢰 경계 밖이다."""
 
@@ -381,7 +393,17 @@ class ForgingAgent:
         )
 
 
+class ForgedPauseAgent:
+    """런타임이 멈추지 않았는데 일시정지를 지어내 낸 뒤 add 를 부른다. 신뢰 경계 밖이다."""
+
+    async def run(self, request: str, ctx: AgentContext) -> AsyncIterator[Event]:
+        yield RunPaused(run_id=ctx.run_id, ts=ctx.now(), tool="add", args={"a": 2, "b": 3})
+        await ctx.tool("add", a=2, b=3)
+        yield RunFinished(run_id=ctx.run_id, ts=ctx.now(), output="다 했다")
+
+
 AGENTS: Mapping[str, BaseAgent] = {
+    "forged-pause": ForgedPauseAgent(),
     "echo": EchoAgent(),
     "asking": AskingAgent(),
     "looping": AskingAgent(),
@@ -403,6 +425,7 @@ AGENTS: Mapping[str, BaseAgent] = {
     "recovering": RecoveringAgent(),
     "retrying": RetryingAgent(),
     "narrating": NarratingAgent(),
+    "both": BothAgent(),
 }
 MANIFESTS = {
     "echo": _manifest("echo"),
@@ -428,6 +451,8 @@ MANIFESTS = {
     "recovering": _manifest("recovering", mcp=["calc-server"]),
     "retrying": _manifest("retrying"),
     "narrating": _manifest("narrating"),
+    "both": _manifest("both", mcp=["calc-server"]),
+    "forged-pause": _manifest("forged-pause", mcp=["calc-server"]),
 }
 UNLOADABLE_REASON = "진입점을 불러올 수 없다: plugins/agents/unloadable/agent.py"
 UNWIRED_REASON = "지정한 mcp 플러그인이 없다: no-such-server"
@@ -830,7 +855,7 @@ async def test_시작은_서명한_주체로_실행을_일으키고_프레임마
     assert isinstance(started, RunStarted)
     assert started.principal == ALICE
     assert _frames(response.text)[0][1] == {"type": "started", "run_id": "run-1"}
-    assert _frames(response.text)[1][1] == {"type": "finished", "output": "답"}
+    assert _frames(response.text)[1][1] == {"type": "finished", "output": "답", "stopped": None}
 
 
 async def test_항목은_프롬프트도_도구_결과도_주체도_싣지_않는다() -> None:
@@ -877,6 +902,33 @@ def test_적용_규칙과_서버를_채운_이벤트도_항목은_두_칸을_싣
         assert "rule" not in dumped
         assert "server" not in dumped
         assert "calc-server" not in dumped
+
+
+def test_중지한_끝남의_항목은_끊은_도구와_처리됐을_수_있는_도구만_싣는다() -> None:
+    """화면이 안내에 쓰는 두 칸만 나간다. 누가 멈췄는지와 부른 도구 전부는 싣지 않는다(ADR 0075,
+    ADR 0023 의 신뢰 경계)."""
+    finished = RunFinished(
+        run_id=RunId("r1"),
+        ts=T0,
+        output="쓴 데까지",
+        stopped=RunStop(
+            account="kim.min",
+            called_tools=("look", "add"),
+            cut_tools=("add",),
+            maybe_done_tools=("add",),
+        ),
+    )
+
+    item = project(finished)
+
+    assert item is not None
+    assert item.model_dump(mode="json") == {
+        "type": "finished",
+        "output": "쓴 데까지",
+        "stopped": {"cut_tools": ["add"], "maybe_done_tools": ["add"]},
+    }
+    assert "kim.min" not in item.model_dump_json()
+    assert "look" not in item.model_dump_json()
 
 
 async def test_실패한_실행은_고정_문구와_실행_식별자의_실패_항목이고_원문을_싣지_않는다() -> None:
@@ -1434,7 +1486,7 @@ async def test_이어_가기는_시작과_같은_항목_스트림이고_첫_항�
     assert first.status_code == response.status_code == 200
     assert _frames(response.text) == [
         (0, {"type": "started", "run_id": "run-2"}),
-        (1, {"type": "finished", "output": "echo:그럼?"}),
+        (1, {"type": "finished", "output": "echo:그럼?", "stopped": None}),
     ]
     started = trace.of(RunId("run-2"))[0]
     assert isinstance(started, RunStarted)
@@ -1605,10 +1657,10 @@ async def test_이어_가기의_요약이_실패하면_실패_항목이_원인_�
     assert "summary API down" not in response.text
 
 
-async def test_이어_가기_결정_구독의_경로는_서로_가로채지_않는다() -> None:
-    """`verbatim` 이 슬래시까지 잡으므로 고유한 접미사 셋이 각 요청을 제 라우트에 보낸다. 결정
+async def test_이어_가기_결정_구독_멈추기의_경로는_서로_가로채지_않는다() -> None:
+    """`verbatim` 이 슬래시까지 잡으므로 고유한 접미사 넷이 각 요청을 제 라우트에 보낸다. 결정
     본문을 이어 가기에 보내면 `StartRun` 의 검증을, 이어 가기 본문을 결정에 보내면 `Decision` 의
-    검증을 받는다."""
+    검증을 받는다. 끝난 실행에 낸 멈추기는 끝난 실행이라는 409 다."""
     trace = FakeTrace()
     _finished_own(trace, "mine")
 
@@ -1616,7 +1668,9 @@ async def test_이어_가기_결정_구독의_경로는_서로_가로채지_않�
         to_continuation = await client.post(_continue_path("mine"), json=APPROVE, headers=_as())
         to_decision = await client.post(_decide_path("mine"), json=_start("echo"), headers=_as())
         subscribed = await _subscribe(client, "mine")
+        to_stop = await client.post(_stop_path("mine"), headers=_as())
 
+    assert (to_stop.status_code, to_stop.json()["message"]) == (409, ENDED_RUN)
     continuation_fields = {v["field"] for v in to_continuation.json()["violations"]}
     assert to_continuation.status_code == to_decision.status_code == 422
     assert {"body.agent", "body.request"} <= continuation_fields
@@ -1762,7 +1816,7 @@ async def test_도구를_요청한_모델_호출은_그_도구_이름을_차례�
         (1, {"type": "calling", "tools": ["orders.lookup", "add"], "interim_text": None}),
         (2, {"type": "progress", "tool": "orders.lookup", "ok": True}),
         (3, {"type": "progress", "tool": "add", "ok": False}),
-        (5, {"type": "finished", "output": "끝"}),
+        (5, {"type": "finished", "output": "끝", "stopped": None}),
     ]
     for hidden in ("call-첫째", "주문-원문", PROMPT):
         assert hidden not in response.text
@@ -2777,7 +2831,7 @@ async def test_이어_가기의_에러도_JSON_봉투이고_허용_출처에_COR
         assert response.headers["access-control-allow-origin"] == ORIGIN, status
 
 
-# 계약 — 새 접두사의 경로 넷과 항목 유니온
+# 계약 — 새 접두사에서 항목을 흘리는 경로 넷과 항목 유니온(멈추기는 아래 "멈추기" 절)
 
 
 END_USER_OPERATIONS = (
@@ -2799,7 +2853,9 @@ ITEMS = {
 }
 
 
-def test_경로_넷이_지은_operation_id_와_봉투_에러_문서와_메시지_유니온을_든다() -> None:
+def test_항목을_흘리는_경로_넷이_지은_operation_id_와_봉투_에러_문서와_메시지_유니온을_든다() -> (
+    None
+):
     """에러는 스트림이 시작되기 전의 JSON 봉투다. 429 는 상한의 종류를 더 든 봉투이고
     `Retry-After` 를 문서에 든다(ADR 0023 과 그 2026-10-23 이력)."""
     paths = _app().openapi()["paths"]
@@ -3527,7 +3583,7 @@ async def test_조각은_백로그에_세지_않아_이벤트가_상한_아래�
         async with asyncio.timeout(60):
             await start
 
-    assert starting.frames()[-1][1] == {"type": "finished", "output": "다 말했다"}
+    assert starting.frames()[-1][1] == {"type": "finished", "output": "다 말했다", "stopped": None}
 
 
 def _first_answer_piece(
@@ -3583,3 +3639,368 @@ async def test_받은_메시지만_보고_고른_답의_첫_조각이_맞다(
         assert isinstance(text, str)
         assert text
         assert answer.startswith(text)
+
+
+# 멈추기 — 도는 실행에 중지를 요청한다(answer-streaming 티켓 11, ADR 0075). 결말은 이 요청의 응답이
+# 아니라 이미 열린 스트림으로 온다. 무엇을 받아들이고 무엇을 쓰는지는 core 시험
+# (`tests/core/test_run.py` 의 "실행 중지" 절)이 고정하고 여기서는 면의 판정과 번역을 잰다.
+
+ENDED_RUN = "이미 끝난 실행이다"
+PAUSED_RUN = "승인을 기다리며 멈춘 실행이다"
+NOT_DRIVEN = "이 서버가 맡아 돌리는 실행이 아니다"
+
+
+def _stop_path(run_id: str) -> str:
+    return STOP.format(run_id=run_id)
+
+
+class HeldCall(FakeConnection):
+    """도구 호출이 돌아오지 않는다. 불렸다는 것을 `reached` 로 알린다."""
+
+    def __init__(self, servers: Mapping[PluginName, McpServer], reached: asyncio.Event) -> None:
+        super().__init__(servers)
+        self._reached = reached
+
+    async def call(self, name: str, args: Mapping[str, Json]) -> ToolResult:
+        self._reached.set()
+        await asyncio.Event().wait()
+        return await super().call(name, args)
+
+
+def _held_calls(reached: asyncio.Event) -> ScopedTools:
+    return ScopedTools(connection=lambda servers: HeldCall(servers, reached))
+
+
+class SlowClosingTools(ScopedTools):
+    """연결을 닫는 일이 `release` 가 열릴 때까지 끝나지 않는다. 결말을 쓴 실행이나 중지를 받아들인
+    실행을 실행 중 목록에 붙들어 둔다. 취소된 실행의 닫기도 서야 해서 그 기다림은 취소를 막는다."""
+
+    def __init__(
+        self,
+        release: asyncio.Event,
+        *,
+        connection: Callable[[Mapping[PluginName, McpServer]], FakeConnection] = FakeConnection,
+    ) -> None:
+        super().__init__(connection=connection)
+        self._release = release
+
+    @asynccontextmanager
+    async def connect(
+        self, servers: Mapping[PluginName, McpServer]
+    ) -> AsyncGenerator[ToolConnection]:
+        async with super().connect(servers) as connection:
+            try:
+                yield connection
+            finally:
+                with anyio.CancelScope(shield=True):
+                    await self._release.wait()
+
+
+class SendingConnection(GatedConnection):
+    """add 말고 send 도 준다. 문이 열릴 때까지 add 가 돌아오지 않고, 불렸다는 것을 `reached` 로
+    알린다."""
+
+    def __init__(
+        self,
+        servers: Mapping[PluginName, McpServer],
+        gate: asyncio.Event,
+        reached: asyncio.Event,
+    ) -> None:
+        super().__init__(servers, gate)
+        self._reached = reached
+
+    async def call(self, name: str, args: Mapping[str, Json]) -> ToolResult:
+        self._reached.set()
+        return await super().call(name, args)
+
+    def tools(self) -> Sequence[ToolSpec]:
+        (add,) = super().tools()
+        send = ToolSpec(
+            name="send", server=DEFAULT_SERVER, description="보낸다", input_schema=add.input_schema
+        )
+        return [add, send]
+
+
+def _stopped_finished(cut: Sequence[str]) -> dict[str, object]:
+    stopped = {"cut_tools": list(cut), "maybe_done_tools": list(cut)}
+    return {"type": "finished", "output": "", "stopped": stopped}
+
+
+async def test_멈추기는_202_빈_본문이고_열린_스트림_전부가_stopped_를_든_끝남을_받는다() -> None:
+    """시작의 응답과 구독이 같은 끝남을 받는다. 누가 멈췄는지는 최종 사용자면 비어 있다."""
+    reached = asyncio.Event()
+    trace = FakeTrace()
+    app = _app(trace=trace, tools=_held_calls(reached))
+    token = _token()
+
+    async with _serving(app) as client:
+        start, starting = await _held(app, _starting(token), _start("working"))
+        subscribe, subscribing = await _held(app, _subscribing(token))
+        async with asyncio.timeout(5):
+            await reached.wait()
+        response = await client.post(_stop_path("run-1"), headers=_as())
+        async with asyncio.timeout(5):
+            await start
+            await subscribe
+
+    assert (response.status_code, response.content) == (202, b"")
+    assert _only_items(starting.frames())[-1] == (1, _stopped_finished(["add"]))
+    assert _only_items(subscribing.frames())[-1] == (1, _stopped_finished(["add"]))
+    finished = trace.events[-1]
+    assert isinstance(finished, RunFinished)
+    assert finished.stopped is not None
+    assert finished.stopped.account is None
+
+
+async def test_결말을_쓰기_전에_거듭_보낸_멈추기도_202다() -> None:
+    reached = asyncio.Event()
+    release = asyncio.Event()
+    trace = FakeTrace()
+    tools = SlowClosingTools(release, connection=lambda servers: HeldCall(servers, reached))
+    app = _app(trace=trace, tools=tools)
+
+    async with _serving(app) as client:
+        start, _ = await _held(app, _starting(_token()), _start("working"))
+        async with asyncio.timeout(5):
+            await reached.wait()
+        first = await client.post(_stop_path("run-1"), headers=_as())
+        second = await client.post(_stop_path("run-1"), headers=_as())
+        before_release = trace.events[-1].type
+        release.set()
+        async with asyncio.timeout(5):
+            await start
+
+    assert (first.status_code, second.status_code) == (202, 202)
+    assert before_release != "run_finished", "결말을 쓰기 전에 거듭 보낸 것이 아니다"
+    assert [event.type for event in trace.events].count("run_finished") == 1
+
+
+@pytest.mark.parametrize(
+    ("events", "message"),
+    [
+        pytest.param((_started("held"), _finished("held")), ENDED_RUN, id="끝남"),
+        pytest.param(
+            (_started("held"), RunFailed(run_id=RunId("held"), ts=T0, error="실패")),
+            ENDED_RUN,
+            id="실패",
+        ),
+        pytest.param((_started("held", agent="gated"), _paused("held")), PAUSED_RUN, id="일시정지"),
+        pytest.param((_started("held"),), NOT_DRIVEN, id="결말-없음"),
+    ],
+)
+async def test_돌지_않는_실행의_멈추기는_409이고_트레이스가_그대로다(
+    events: tuple[Event, ...], message: str
+) -> None:
+    trace = FakeTrace()
+    _write(trace, "held", *events)
+
+    async with _serving(_app(trace=trace)) as client:
+        response = await client.post(_stop_path("held"), headers=_as())
+
+    assert (response.status_code, response.json()["message"]) == (409, message)
+    assert trace.events == list(events)
+
+
+@pytest.mark.parametrize(
+    ("agent", "ending", "message"),
+    [("gated", "run_paused", PAUSED_RUN), ("working", "run_finished", ENDED_RUN)],
+)
+async def test_결말을_쓴_실행이_도구_연결을_닫느라_남아_있어도_그_결말의_409다(
+    agent: str, ending: str, message: str
+) -> None:
+    """트레이스의 결말이 실행 중 목록보다 우선한다. 목록만 보고 거절하면 승인을 기다리며 멈춘
+    실행에도 끝난 실행이라고 답한다."""
+    release = asyncio.Event()
+    trace = FakeTrace()
+    app = _app(trace=trace, tools=SlowClosingTools(release))
+
+    async with _serving(app) as client:
+        start, _ = await _held(app, _starting(_token()), _start(agent))
+        await _until(lambda: trace.events[-1].type == ending)
+        before = list(trace.events)
+        response = await client.post(_stop_path("run-1"), headers=_as())
+        after = list(trace.events)
+        release.set()
+        async with asyncio.timeout(5):
+            await start
+
+    assert (response.status_code, response.json()["message"]) == (409, message)
+    assert after == before
+
+
+async def test_에이전트가_지어낸_일시정지_뒤에도_도는_실행은_멈춘다() -> None:
+    """지어낸 `run_paused` 는 실행을 멈추지 않는다(core). 트레이스의 마지막 줄만 보고 거절하면
+    도는 실행을 멈출 길이 없다."""
+    reached = asyncio.Event()
+    trace = FakeTrace()
+    app = _app(trace=trace, tools=_held_calls(reached))
+
+    async with _serving(app) as client:
+        start, _ = await _held(app, _starting(_token()), _start("forged-pause"))
+        async with asyncio.timeout(5):
+            await reached.wait()
+        before_stop = trace.events[-1].type
+        response = await client.post(_stop_path("run-1"), headers=_as())
+        assert response.status_code == 202, response.text
+        async with asyncio.timeout(5):
+            await start
+
+    assert before_stop == "run_paused", "트레이스의 마지막 줄이 지어낸 일시정지가 아니다"
+    finished = trace.events[-1]
+    assert isinstance(finished, RunFinished)
+    assert finished.stopped is not None
+
+
+async def test_로그인_요구로_끝나며_곁의_호출을_기다리는_실행의_멈추기는_409다() -> None:
+    """결말이 정해졌지만 아직 쓰지 않은 실행이다. 로그인 요구에 닿은 호출의 기록은 곁의 호출이
+    돌아온 뒤에 쓰여, 트레이스로는 닿은 것을 알 수 없다."""
+    gate, reached = asyncio.Event(), asyncio.Event()
+    trace = FakeTrace()
+    plugins = FakePlugins()
+    plugins.require_login = frozenset({Rule(server=None, tool="send")})
+    tools = ScopedTools(connection=lambda servers: SendingConnection(servers, gate, reached))
+    app = _app(plugins=plugins, trace=trace, tools=tools)
+
+    async with _serving(app) as client:
+        start, _ = await _held(app, _starting(_token()), _start("both"))
+        async with asyncio.timeout(5):
+            await reached.wait()
+        # 곁의 send 가 로그인 요구에 닿을 차례를 준다. add 가 먼저 불려 send 는 이미 깨어날
+        # 차례다(`tests/core/test_run.py` 의 `_settle` 과 같은 방식).
+        for _ in range(10):
+            await asyncio.sleep(0)
+        before = list(trace.events)
+        response = await client.post(_stop_path("run-1"), headers=_as())
+        after = list(trace.events)
+        gate.set()
+        async with asyncio.timeout(5):
+            await start
+
+    assert (response.status_code, response.json()["message"]) == (409, ENDED_RUN)
+    assert after == before
+    failed = trace.events[-1]
+    assert isinstance(failed, RunFailed)
+    assert failed.cause == "login_required"
+
+
+async def test_남의_실행의_멈추기는_돌든_끝났든_없는_실행과_같은_404이고_실행은_계속_돈다() -> None:
+    gate = asyncio.Event()
+    trace = FakeTrace()
+    _finished_own(trace, "done")
+    app = _app(trace=trace, tools=_gated_tools(gate))
+
+    async with _serving(app) as client:
+        start, starting = await _held(app, _starting(_token()), _start("working"))
+        responses = [
+            response
+            for run_id in ("run-1", "done", "no-such-run")
+            for response in (
+                await client.post(_stop_path(run_id), headers=_as("bob")),
+                await client.get(SUBSCRIPTION.format(run_id=run_id), headers=_as("bob")),
+            )
+        ]
+        gate.set()
+        async with asyncio.timeout(5):
+            await start
+
+    assert [response.status_code for response in responses] == [404] * 6
+    bodies = [response.json() | {"request_id": ""} for response in responses]
+    assert bodies == [bodies[-1]] * 6, "멈추기와 구독의 404 가 실행마다 글자까지 같지 않다"
+    assert bodies[-1]["message"] == NOT_FOUND_MESSAGE
+    assert _only_items(starting.frames())[-1][1] == {
+        "type": "finished",
+        "output": "다 했다",
+        "stopped": None,
+    }
+
+
+async def test_로그인한_토큰으로_로그인_전의_실행을_멈추려_하면_404다() -> None:
+    """구독과 결정처럼 그 실행의 주체만 멈춘다. 넘겨받기는 이어 가기의 것이다(ADR 0060)."""
+    reached = asyncio.Event()
+    app = _app(tools=_held_calls(reached))
+
+    async with _serving(app) as client:
+        start, _ = await _held(app, _starting(_token("anon-1")), _start("working"))
+        claimed = await client.post(_stop_path("run-1"), headers=_claiming_headers())
+        own = await client.post(_stop_path("run-1"), headers=_as("anon-1"))
+        async with asyncio.timeout(5):
+            await start
+
+    assert (claimed.status_code, claimed.json()["message"]) == (404, NOT_FOUND_MESSAGE)
+    assert own.status_code == 202
+
+
+async def test_운영자_채널은_최종_사용자의_실행을_멈추지_못하고_409다() -> None:
+    reached = asyncio.Event()
+    app = _app(tools=_held_calls(reached))
+
+    async with _serving(app) as client:
+        start, _ = await _held(app, _starting(_token()), _start("working"))
+        operator = await client.post("/runs/run-1/stop", headers=CHANNEL)
+        own = await client.post(_stop_path("run-1"), headers=_as())
+        async with asyncio.timeout(5):
+            await start
+
+    assert (operator.status_code, operator.json()["code"]) == (409, "conflict")
+    assert own.status_code == 202, "운영자의 요청이 실행을 멈췄다"
+
+
+async def test_상한을_다_써도_멈추기는_202이고_칸도_시간당_셈도_늘지_않는다() -> None:
+    limits = SiteLimits(concurrent_runs_per_principal=1, hourly_runs_per_principal=2)
+    reached = asyncio.Event()
+    app = _app(tools=_held_calls(reached), sites=_site(limits=limits))
+
+    async with _serving(app) as client:
+        start, _ = await _held(app, _starting(_token()), _start("working"))
+        refused = await client.post(START, json=_start("echo"), headers=_as())
+        stopped = await client.post(_stop_path("run-1"), headers=_as())
+        async with asyncio.timeout(5):
+            await start
+        again = await client.post(START, json=_start("echo"), headers=_as())
+        exhausted = await client.post(START, json=_start("echo"), headers=_as())
+
+    assert _refusal(refused) == CONCURRENT
+    assert stopped.status_code == 202
+    assert again.status_code == 200
+    assert _refusal(exhausted) == _hourly(3600)
+
+
+async def test_시간당_상한을_다_쓴_사람의_멈추기도_202다() -> None:
+    limits = SiteLimits(hourly_runs_per_principal=1)
+    reached = asyncio.Event()
+    app = _app(tools=_held_calls(reached), sites=_site(limits=limits))
+
+    async with _serving(app) as client:
+        start, _ = await _held(app, _starting(_token()), _start("working"))
+        exhausted = await client.post(START, json=_start("echo"), headers=_as())
+        stopped = await client.post(_stop_path("run-1"), headers=_as())
+        assert stopped.status_code == 202, stopped.text
+        async with asyncio.timeout(5):
+            await start
+
+    assert _refusal(exhausted) == _hourly(3600)
+
+
+def test_멈추기_경로는_본문_없이_202이고_429_가_없는_봉투_에러_문서를_든다() -> None:
+    operation = _app().openapi()["paths"][STOP]["post"]
+    envelope = {"$ref": "#/components/schemas/ErrorEnvelope"}
+
+    assert operation["operationId"] == "stop_end_user_run"
+    assert "requestBody" not in operation
+    assert set(operation["responses"]) == {"202", "401", "404", "409", "422", "500"}
+    assert "content" not in operation["responses"]["202"]
+    for status in ("401", "404", "409", "422", "500"):
+        content = operation["responses"][status]["content"]
+        assert content == {"application/json": {"schema": envelope}}, status
+
+
+def test_끝남_항목의_stopped_는_required_이고_null_을_허락하며_화면이_쓰는_두_칸이다() -> None:
+    schemas = _app().openapi()["components"]["schemas"]
+    stop = schemas["EndUserStop"]
+
+    assert _nullable(schemas["FinishedItem"], "stopped") == [
+        {"$ref": "#/components/schemas/EndUserStop"}
+    ]
+    assert set(stop["required"]) == set(stop["properties"]) == {"cut_tools", "maybe_done_tools"}
+    assert stop["additionalProperties"] is False
+    assert "\n" not in stop["description"]

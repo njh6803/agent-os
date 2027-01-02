@@ -82,7 +82,7 @@ test("답이 끝나기 전에 조각이 글로 쌓이고 그 아래에 도는 �
     writing("start", "서울의 "),
     writing("more", "날씨는 맑습니다."),
     held.wait,
-    frame(1, { type: "finished", output: "서울의 날씨는 맑습니다." }),
+    frame(1, { type: "finished", output: "서울의 날씨는 맑습니다.", stopped: null }),
   ]);
 
   await shown("서울의 날씨는 맑습니다.");
@@ -197,7 +197,10 @@ test("so_far 는 쓰고 있는 글을 통째로 바꾸고 바로 보이며, 빈 
 });
 
 test("결말이 오면 쓰고 있는 글 자리에 출력이 놓이고, 빈 출력은 놓지 않는다", async () => {
-  await started([writing("start", "초안입니다."), frame(1, { type: "finished", output: "" })]);
+  await started([
+    writing("start", "초안입니다."),
+    frame(1, { type: "finished", output: "", stopped: null }),
+  ]);
 
   await waitFor(() => {
     expect(spinners()).toBe(0);
@@ -318,7 +321,7 @@ test("결말이 오면 이어진 도구 줄끼리 접고, 사이에 굳은 글�
     frame(2, { type: "progress", tool: "shipping.track", ok: true }),
     frame(3, { type: "calling", tools: ["refunds.policy"], interim_text: "규정을 확인합니다." }),
     frame(4, { type: "progress", tool: "refunds.policy", ok: true }),
-    frame(5, { type: "finished", output: "환불할 수 있습니다." }),
+    frame(5, { type: "finished", output: "환불할 수 있습니다.", stopped: null }),
   ]);
 
   await shown("환불할 수 있습니다.");
@@ -345,7 +348,7 @@ test("읽기 영역은 첫 글에 쓰고 있다고 한 번, 중간 글은 굳을
     frame(2, { type: "progress", tool: "orders.lookup", ok: true }),
     writing("start", "도착"),
     writing("more", " 예정입니다."),
-    frame(3, { type: "finished", output: "도착 예정입니다." }),
+    frame(3, { type: "finished", output: "도착 예정입니다.", stopped: null }),
   ]);
 
   await waitFor(() => {
@@ -366,7 +369,7 @@ test("승인한 뒤 이어진 실행의 쓰고 있는 글도 같은 교환에 �
       frame(4, { type: "progress", tool: "payments.refund", ok: true }),
       writing("start", "환불했습니다."),
       held.wait,
-      frame(5, { type: "finished", output: "환불했습니다." }),
+      frame(5, { type: "finished", output: "환불했습니다.", stopped: null }),
     ]),
   );
   const user = await started([
@@ -393,7 +396,7 @@ test("새로 고치면 중간 글과 도구 줄과 답이 같은 차례로 서�
   await started([
     frame(1, { type: "calling", tools: ["orders.lookup"], interim_text: "주문을 보겠습니다." }),
     frame(2, { type: "progress", tool: "orders.lookup", ok: true }),
-    frame(3, { type: "finished", output }),
+    frame(3, { type: "finished", output, stopped: null }),
   ]);
   await untilSaved((saved) => {
     expect(saved).toContain(output);
@@ -433,7 +436,7 @@ test("조각이 오는 동안에는 저장을 쓰지 않는다", async () => {
 test("저장에 끊긴 도구 줄과 멈춘 결말이 있으면 새로 고쳐 '부르던 중에 멈춤'으로 그린다", async () => {
   await started([
     frame(1, { type: "progress", tool: "orders.cancel", ok: true }),
-    frame(2, { type: "finished", output: "취소했습니다." }),
+    frame(2, { type: "finished", output: "취소했습니다.", stopped: null }),
   ]);
   await untilSaved((saved) => {
     expect(saved).toContain('"state":"ok"');
@@ -458,7 +461,7 @@ test("풀리는 중에 보낸 다음 질문이 거절돼 빠져도 앞의 답은
   // 다 풀리는 데 몇 초가 걸리는 긴 답이다.
   const answer = "환불은 결제한 수단으로 돌아갑니다. ".repeat(40).trim();
   serveTokens(siteToken("token-a"));
-  onStart(() => stream([STARTED, frame(1, { type: "finished", output: answer })]));
+  onStart(() => stream([STARTED, frame(1, { type: "finished", output: answer, stopped: null })]));
   onContinue(() => rejection(429));
   const user = openWidget();
   await ask(user, "환불해 주세요");
@@ -512,7 +515,7 @@ test("움직임을 줄이도록 설정한 기기에서는 끝난 답이 풀리�
     addEventListener: () => {},
     removeEventListener: () => {},
   }));
-  await started([frame(1, { type: "finished", output: LONG_ANSWER })]);
+  await started([frame(1, { type: "finished", output: LONG_ANSWER, stopped: null })]);
 
   await screen.findByText("출력:", { selector: "ol span" });
 
@@ -520,7 +523,7 @@ test("움직임을 줄이도록 설정한 기기에서는 끝난 답이 풀리�
 });
 
 test("결말이 오면 입력 칸과 보내기는 글이 다 풀리기를 기다리지 않고 열린다", async () => {
-  const user = await started([frame(1, { type: "finished", output: LONG_ANSWER })]);
+  const user = await started([frame(1, { type: "finished", output: LONG_ANSWER, stopped: null })]);
   await shown(/환불은 결제한/);
 
   await user.type(requestBox(), "다음 질문");

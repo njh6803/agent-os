@@ -56,7 +56,8 @@ import {
 const WELCOME = "아래 입력창에 적어 보내 주세요.";
 
 function finished(runId: string, output: string): () => Response {
-  return () => items({ type: "started", run_id: runId }, { type: "finished", output });
+  return () =>
+    items({ type: "started", run_id: runId }, { type: "finished", output, stopped: null });
 }
 
 /** 끝난 실행 하나(run_1)를 두고 그 출력이 선 것까지 기다린다. */
@@ -80,7 +81,7 @@ test("같은 탭에서 새로 고치면 끝난 교환이 도구 줄째 남고, �
     items(
       { type: "started", run_id: "run_1" },
       { type: "progress", tool: "orders.lookup", ok: true },
-      { type: "finished", output: "도착 예정입니다." },
+      { type: "finished", output: "도착 예정입니다.", stopped: null },
     ),
   );
   const continued = onContinue(finished("run_2", "둘째 끝"));
@@ -388,7 +389,7 @@ test("다시 붙을 교환의 요청 글까지 빼면, 새로 고친 뒤 요청 
     items(
       { type: "started", run_id: "run_1" },
       { type: "progress", tool: "orders.lookup", ok: true },
-      { type: "finished", output: "도착 예정입니다." },
+      { type: "finished", output: "도착 예정입니다.", stopped: null },
     ),
   );
   await askLong(openWidget(), LONG_FIRST);
@@ -487,7 +488,7 @@ for (const [label, edit] of [
       items(
         { type: "started", run_id: "run_1" },
         { type: "progress", tool: "orders.lookup", ok: true },
-        { type: "finished", output: "도착 예정입니다." },
+        { type: "finished", output: "도착 예정입니다.", stopped: null },
       ),
     );
     await afterFinished(openWidget());
@@ -544,7 +545,7 @@ test("이어 가기의 마지막 404 는 그 순간 저장도 비우고, 그 뒤
       stream([
         restart.wait,
         frame(0, { type: "started", run_id: "run_3" }),
-        frame(1, { type: "finished", output: "새로 끝" }),
+        frame(1, { type: "finished", output: "새로 끝", stopped: null }),
       ]),
     ),
   );
@@ -1066,7 +1067,7 @@ test("다시 보낸 실행에 새로 고쳐 다시 붙어도 흐린 한 줄이 �
     expect(value).toContain('"login":"resent"');
   });
   onSubscribe(() =>
-    items({ type: "started", run_id: "run_8" }, { type: "finished", output: "답" }),
+    items({ type: "started", run_id: "run_8" }, { type: "finished", output: "답", stopped: null }),
   );
 
   reload(SITE_QUERY);

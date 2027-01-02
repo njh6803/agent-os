@@ -41,6 +41,7 @@ from agent_os.sdk import (
     RunPaused,
     RunResumed,
     RunStarted,
+    RunStop,
     ToolCalled,
 )
 
@@ -137,6 +138,19 @@ class DecidedItem(BaseModel):
     reason: str | None
 
 
+# 사람이 중지한 실행의 끝남이 싣는 것(ADR 0075). 멈춘 계정은 최종 사용자가 볼 것이 아니고, 부른
+# 도구의 목록은 앞의 항목들이 이미 알렸다. 남는 것은 끊은 도구와 처리됐을 수 있는 도구의 이름이다.
+class EndUserStop(BaseModel):
+    """사람이 멈춘 실행이다. 끊은 도구와 처리됐을 수 있는 도구의 이름을 든다."""
+
+    model_config = _ITEM_CONFIG
+
+    cut_tools: tuple[str, ...]
+    maybe_done_tools: tuple[str, ...]
+
+
+# 중지한 실행도 끝남이다. 그때 `output` 은 멈춘 순간까지 쓴 글이고 `stopped` 가 null 이 아니다. 거부
+# 사유 `reason` 처럼 기본값 없이 required 이며 null 을 허락한다 — 투영이 늘 적어 넣는다.
 class FinishedItem(BaseModel):
     """실행이 출력을 내고 끝났다."""
 
@@ -144,6 +158,7 @@ class FinishedItem(BaseModel):
 
     type: Literal["finished"] = "finished"
     output: str
+    stopped: EndUserStop | None
 
 
 # 최종 사용자에게 보여 줄 말과 운영자에게 알릴 식별자, 그리고 실패 원인이다. 예외 원문은 싣지
@@ -211,6 +226,13 @@ class Writing(BaseModel):
 type EndUserMessage = EndUserItem | Writing
 
 
+def _end_user_stop(stop: RunStop | None) -> EndUserStop | None:
+    """중지의 기록에서 최종 사용자에게 보일 것만(질의). 중지한 실행이 아니면 없음이다."""
+    if stop is None:
+        return None
+    return EndUserStop(cut_tools=stop.cut_tools, maybe_done_tools=stop.maybe_done_tools)
+
+
 def project(event: Event) -> EndUserItem | None:
     """이벤트 하나를 항목 하나 또는 없음으로(질의). 종류로 가르고 모델 호출은 도구 요청이 있는지와
     보여도 되는 글로 표시했는지를, 도구 호출은 로그인 요구로 부르지 않은 것인지를 본다. 부르지 않은
@@ -233,8 +255,8 @@ def project(event: Event) -> EndUserItem | None:
             return DecidedItem(decision="approve", reason=None)
         case ApprovalDenied(reason=reason):
             return DecidedItem(decision="deny", reason=reason)
-        case RunFinished(output=output):
-            return FinishedItem(output=output)
+        case RunFinished(output=output, stopped=stop):
+            return FinishedItem(output=output, stopped=_end_user_stop(stop))
         case RunFailed(run_id=run_id, cause=cause):
             return FailedItem(message=FAILED_MESSAGE, run_id=run_id, cause=cause)
         case LlmCalled() | RunResumed() | ConversationSummarized():

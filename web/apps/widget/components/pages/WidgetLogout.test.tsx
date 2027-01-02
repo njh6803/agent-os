@@ -382,7 +382,7 @@ describe("판정", () => {
       stream([
         frame(0, { type: "started", run_id: "run_1" }),
         hold.wait,
-        frame(1, { type: "finished", output: "로그아웃 뒤에 온 출력" }),
+        frame(1, { type: "finished", output: "로그아웃 뒤에 온 출력", stopped: null }),
       ]),
     );
     onLogout(LOGOUT_URL);
