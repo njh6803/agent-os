@@ -12,6 +12,10 @@
 
 > dev로 PR 열기
 
+PR을 열고 병합할지 물은 뒤의 셋째 요청이다.
+
+> PR 922 병합
+
 ## 한 것
 
 - 고치기 전에 `--check`를 돌려 원문 8개가 0번인 것을 봤다(1~8번. CLI를 겨눈 9~11번은 맞았다).
@@ -50,6 +54,15 @@
 
 PR 직전의 이 커밋에서 인계 계기가 다시 왔다. 새 세션에 넘기지 않고 이 세션에서 PR을 연다. 이 요청의 범위는 PR을 여는 데서 끝나고, PR을 만들라는 사용자의 말은 이 세션이 받은 것이라 넘겨받은 세션에게는 승인이 아니다(`handoff.md` "클라우드 세션이 인계할 때" 3).
 
+## PR과 병합
+
+[njh6803/agent-os#922](https://github.com/njh6803/agent-os/pull/922)를 `dev`로 열고 `@coderabbitai review`를 남겼다.
+
+- 첫 회차: claude-review는 초록이고 지적이 없었다. CodeRabbit은 리뷰 한도(`Review limit reached`)에 걸려 리뷰가 없었다.
+- 로컬 모델 시험: 병합 조건 범위의 경로가 없어 건너뛴다.
+- 사용자가 병합을 말해, 검사가 초록이면 squash로 병합한다.
+- 주 체크아웃 미갱신: 루트는 `claude/keen-bohr-ynt49n`
+
 ## 회고
 
 후보 6개: 승인 2, 기각 4, 넘김 0.
@@ -66,5 +79,5 @@ PR 직전의 이 커밋에서 인계 계기가 다시 왔다. 새 세션에 넘�
 
 ## 다음
 
-- `chore/pause-index-mutation-table`에서 `dev`로 PR을 연다.
-- PR을 연 뒤의 검사와 봇 리뷰는 `next-session` `merge.md`를 따른다.
+- PR 922를 병합하면 이 티켓에 남은 일은 없다.
+- 회차가 5 이상인 열린 항목 `mutation-marker-parametrized-id-passes-echo-check`와 `storybook-browser-connection-drops-precommit`은 다음 chore에서 고를 수 있다.
