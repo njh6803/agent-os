@@ -94,4 +94,7 @@
 - 그 병합의 첫 커밋은 pre-commit의 web-verify에서 실패했다. 브라우저 시험의 chromium이 죽었고(오류 문구 "The chromium page crashed while running tests"), `dmesg`에 메모리 한도로 `chrome-headless`를 종료한 줄이 있었다. 같은 출력에서 pytest는 통과했고 web 시험은 6403개 통과, 시험 파일 339개 중 14개는 끝나지 못했다.
 - `coderabbit` 명령이 이 컨테이너에 없어(`which`의 출력) 대체 둘(`bug-perf-review`, `/security-review`)을 돌린다.
 - `bug-perf-review`(기준 `be5bb49`): Critical·Major 없음, Minor 1, 오탐 4. 고친 것: `router.py` 모듈 독스트링의 "그 뒤에 생긴 칸이 `null` 로 붙는다"가 글·목록·객체 칸에는 틀려(`sdk/events.py`의 `LlmCalled`·`ToolCalled` 기본값을 읽었다) "기본값(`null` 이나 빈 글·목록·객체)으로 붙는다"로 고쳤다. 위 "셀프 리뷰"의 "옛 판의 줄은 새 칸이 `null`로 붙는다"도 같은 틀린 말이다. 남긴 것: 없음.
+- 독스트링 문장을 고쳐 다시 커밋한 두 번째 시도도 web-verify에서 실패했다. web 시험 6424개는 통과했고 시험 파일 339개 중 2개가 "Browser connection was closed"로 끝났으며, `dmesg`에 메모리 한도의 `chrome-headless` 종료 줄이 더 있었다.
+- 세 번째 시도는 커밋 명령에 `VITEST_MAX_WORKERS=2`를 주어(`web/vitest.config.ts`의 상한 8을 이 실행에만 덮는다. vitest 5.0.2의 배포 코드가 이 환경 변수를 읽는다) 검사를 빼지 않고 지났다(`e439cc9`, web-verify 495.1초, pytest 1165.8초). 설정 파일은 고치지 않았다.
+- `/security-review`(브랜치의 `be5bb49...HEAD`): 높음·중간 지적 없음. 서브에이전트 하나가 코드를 읽어 확인했고 시험은 돌리지 않았다. 지적이 없어 거짓 양성 거르기 단계는 돌지 않았다.
 
