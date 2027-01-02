@@ -68,3 +68,18 @@ open-session이 연 꼴이 아니라 사람이 붙여 넣어 연 세션이다(�
 - `operations.md`: "잠금 파일의 주소나 해시가 틀렸으면 안이고, 그 릴리스가 지워졌거나 비공개가 됐거나 자산이 바뀐 것이면 밖이라 되살린 뒤 다시 돌린다"
 - `operations.md`: "이 목록과 아래 `verify-files`는 실패한 실행의 커밋 것을 쓴다(그 커밋을 체크아웃해 친다). 그 뒤에 늘어난 자산은 그 실행의 아티팩트에 없기 때문이다."
 - `release-image.md`: "프록시와 앱 컨테이너들이 함께 뜬다."
+
+## 인계 시점의 상태 (`커밋 뒤`)
+
+이 세션의 지금 제목은 `feature/15-release-ships-reference-bundle`이다. 컨텍스트가 인계 문턱(20만 토큰)을 넘은 채 `커밋 뒤` 경계에 와서 새 세션에 넘긴다. 사용자가 이 세션에서 지시문 말고 따로 친 말은 없고, 답을 기다리는 질문도 없다. 이 세션은 사용자의 PC에 붙어 있지 않았다.
+
+- 첫 코드 커밋은 `60a32e1`이다. 그 커밋의 pre-commit에서 `web-verify`와 `pytest`를 포함한 검사가 통과했다.
+- 남은 일:
+  1. 티켓 15를 닫는다(`Status: done`, 체크박스). "검증 명령" 칸은 위 pre-commit 결과와 두 배포 e2e 결과로 표시할 수 있다. 실제 릴리스 자산의 올림은 다음 출시 후보에서 보고 티켓 16에 적는다고 남긴다. `uv run python tools/plan_table.py`를 돌려 `.scratch/plan.md`를 같은 커밋에 싣는다.
+  2. PR 직전 리뷰(CodeRabbit CLI가 없으면 `bug-perf-review`와 `/security-review`). 셀프 리뷰 절의 "밀 주장"을 브리프에 싣는다.
+  3. 리뷰를 반영해 커밋한 뒤 변이 표 `release_reference_mutations.toml`을 한 번 전부 다시 돌린다.
+  4. PR(base `dev`), 봇 회차, CI, 병합, 회고. dev를 main에 올리는 출시는 하지 않는다.
+- 병합은 사용자에게 먼저 묻는다(클라우드 인계 절차의 규칙이다. 사용자의 지시문은 "PR과 병합까지"였다).
+- 헌법 문구가 바뀌었다(`operations.md`, 판 3.4.16). PR 본문에 적는다.
+- 배포 e2e를 다시 돌려야 하면 이 컨테이너의 이미지가 새 컨테이너에는 없다. `up_real` 프로브의 `build_images(/root/.ccr/ca-bundle.crt)`로 여섯을 짓고 `AGENT_OS_STANDALONE_NAMESPACE`·`VERSION`, `AGENT_OS_REFERENCE_NAMESPACE`·`VERSION`·`CA_BUNDLE`을 준다.
+- 회고 후보: `web-verify`의 스토리 시험이 pytest와 함께 도는 부하에서 실패했다(위 검사 절). 메모리 부족 알림이 함께 왔다.
