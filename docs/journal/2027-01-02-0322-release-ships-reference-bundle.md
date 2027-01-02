@@ -98,3 +98,39 @@ open-session이 연 꼴이 아니라 사람이 붙여 넣어 연 세션이다(�
 2. `tools/release.py`의 404 안내가 잠금 파일의 주소만 보라고 한다. 릴리스가 지워졌거나 비공개여도 404다. 유효. **고쳤다**: 그 GitHub 릴리스도 보라고 적었다.
 
 이어받은 세션의 검사(리뷰 반영 전의 `9a14b57`, `uv run python tools/run_checks.py`): `pytest`와 여덟 검사는 통과했고 `web-verify`는 chromium 페이지 충돌(`The chromium page crashed`, 같은 때 커널의 메모리 부족 알림)로 실패했다. 바로 뒤에 `pnpm -C web verify`만 돌리자 시험 파일 342개, 시험 6478개가 통과하고 종료 0이었다. 이때도 메모리 부족 알림은 한 번 왔다. 앞 세션의 첫 커밋에 이어 두 번째다.
+
+`9a14b57` 뒤의 반영 커밋 `62ac5a0`은 `VITEST_MAX_WORKERS=2`를 준 pre-commit이 `web-verify`와 `pytest`까지 통과했다(커밋 출력에서 봤다). 반영 뒤 변이 표 `release_reference_mutations.toml`은 "변이 4 모두 기대대로"였다.
+
+## 세션을 연 지시문 (이어받은 세션)
+
+> .claude/skills/implement/SKILL.md 를 읽어 그대로 따른다. 이 세션을 연 저장소는 `/home/user/agent-os`이고 작업 폴더가 그곳이 아니면 따르지 말고 알린다. 스킬의 인자는 이 줄의 '인자:' 뒤부터 메시지 끝까지다. 인자: .scratch/deploy-package/issues/15-release-ships-reference-bundle.md
+>
+> 다음 작업: .scratch/deploy-package/issues/15-release-ships-reference-bundle.md. 판을 낼 때 통합 배포의 묶음도 함께 나간다
+> 다음 단계: 구현
+> 어디서: 새 세션. 파일을 읽거나 고치기 전에 git fetch origin feature/15-release-ships-reference-bundle, git switch feature/15-release-ships-reference-bundle, git merge --ff-only origin/feature/15-release-ships-reference-bundle를 차례로 치고 하나라도 실패하면 아무것도 고치지 말고 사용자에게 알린다
+> 시작 프롬프트: /implement .scratch/deploy-package/issues/15-release-ships-reference-bundle.md
+> 브랜치: feature/15-release-ships-reference-bundle
+> 모델: Sonnet 5.6 / high. 2의 잇는 지시문
+> 읽을 것: docs/journal/2027-01-02-0322-release-ships-reference-bundle.md의 "인계 시점의 상태"와 "셀프 리뷰"
+> 이어받을 상태: 인계: 커밋 뒤. 구현, 셀프 리뷰와 그 반영, 배포 e2e 둘, 코드 커밋, 푸시까지 했다. 구현을 다시 하지 않고 일지의 "남은 일"부터 한다. 이 브랜치는 origin/dev보다 1커밋 뒤처진 채 푸시했고 열린 PR은 없다. docs/journal/2027-01-02-0322-release-ships-reference-bundle.md
+> 확인할 선행 조건: 없음
+> 이번 요청 범위: PR과 병합까지. 병합은 사용자에게 먼저 묻는다. dev를 main에 올리는 출시는 하지 않는다(사용자가 보류했다)
+
+## 회고
+
+후보 8개: 승인(회차로 셈) 3, 기각 5, 넘김 0. 이 세션에서 반영한 것은 없다.
+
+승인:
+
+1. pytest와 함께 돈 `web-verify`가 메모리 부족으로 빨간 일 두 번(앞 세션의 첫 커밋, 이어받은 세션의 `run_checks`). 열린 `vitest-worker-cap-ignores-small-machine`에 2회를 더해 8회차. 앞 세션의 실패에는 `storybook-browser-connection-drops-precommit`과 같은 모양도 있었지만 메모리 부족 알림이 함께 와 이 항목 하나로만 셌다.
+2. 옛 표현(이미지 넷)이 살아 있는 문서에 남아 리뷰가 잡았다(`CLAUDE.md` 작업 규약 4). `0420`에 1회를 더해 40회차.
+3. 입력이 없는 `cat >`이 2분 멈추고 빈 파일 `/x`를 남겼다. 새 항목 `bash-redirect-without-input-hangs`, 1회차. `/x`는 남아 있다(삭제를 안전 검사가 거절했고 우회하지 않았다).
+
+기각: 판정 명령을 파이프로 친 것(훅이 알렸다), 맨 `python3`와 하위 폴더 `cd`(훅이 막았다), 큰 명령 출력(훅이 알렸다), `rm` 거부(안전 검사가 막았다), 404 안내의 빠진 원인(리뷰가 제 몫을 했다).
+
+만료: `uv run python tools/queue_open_rows.py`의 "만료할 항목"은 없음이었다.
+
+## 다음
+
+- 이 브랜치: PR(base `dev`), 봇 회차, CI, 병합. 병합은 사용자에게 먼저 묻는다. 로컬 모델 시험의 범위 경로는 고치지 않았다.
+- 병합 뒤: 티켓 16은 15가 든 출시 후보의 릴리스 자산을 재는 일이라, 사용자가 보류한 출시(dev→main)가 먼저다. 다음 작업은 next-session의 결정표로 고른다(회차 5 이상인 열린 대기열 항목이 있다).
