@@ -29,6 +29,10 @@
 
 첫 커밋 시도는 web-verify에서 막혔다. `web/apps/admin/components/molecules/ConnectionLine.stories.tsx`를 돌리던 중 브라우저 연결이 끊겼고(`VITEST_BROWSER_CONNECTION_CLOSED`), 시험 파일 340개 가운데 320개가 통과로 찍혔다. 같은 검사에서 pytest와 pyright는 통과했다. 이 변경은 `web/`을 건드리지 않아 코드를 고치지 않고 다시 커밋한다.
 
+둘째 시도(`6b6c054`)는 pytest, web-verify, pyright, 경계, `check-mutations`를 모두 통과했다. 그 커밋에서 `uv run python tools/mutate.py .scratch/web-admin/probes/pause_index_mutations.toml`을 다시 돌려 변이 11 모두 기대대로였다(기준선 초록).
+
+커밋 뒤 인계 계기가 왔다. 이 요청의 범위는 PR 없이 커밋과 확인, 푸시에서 끝나므로 새 세션에 넘기지 않았다(`handoff.md` 1의 둘째).
+
 ## 회고
 
 후보 6개: 승인 2, 기각 4, 넘김 0.
@@ -45,5 +49,5 @@
 
 ## 다음
 
-- 이 요청의 남은 일은 커밋, 리뷰 뒤의 변이 표 전부 실행, `chore/pause-index-mutation-table` 푸시다.
+- 이 일지를 커밋하고 `chore/pause-index-mutation-table`을 푸시하면 이 요청의 일은 끝난다.
 - PR은 요청받지 않아 열지 않는다. 연다면 base는 `dev`다.
