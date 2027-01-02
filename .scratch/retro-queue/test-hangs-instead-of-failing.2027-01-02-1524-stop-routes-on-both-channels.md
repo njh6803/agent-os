@@ -1,0 +1,1 @@
+- 느리게 닫는 도구를 쓰는 멈추기 시험 둘이 `release.set()` 앞에서 단언이 빨개지면 실패하지 않고 멈추게 되어 있었고, PR 직전 리뷰(CodeRabbit CLI)가 잡아 `try/finally`로 감쌌다.

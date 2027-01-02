@@ -37,6 +37,6 @@
 ### 검증
 
 - [x] 선례는 `tests/channel/http/test_end_user.py`와 `tests/channel/http/test_router.py`다
-- [ ] `CLAUDE.md`의 검증 명령이 모두 초록이다. `-m llm`, `-m llm_widget`, `-m llm_portal`, 로컬 모델 시험, 위젯 e2e, 위젯 테스트 페이지 e2e, 관리 화면 e2e를 친다
+- [x] `CLAUDE.md`의 검증 명령이 모두 초록이다. `-m llm`, `-m llm_widget`, `-m llm_portal`, 로컬 모델 시험, 위젯 e2e, 위젯 테스트 페이지 e2e, 관리 화면 e2e를 친다
 
-로컬 모델 시험은 아직 돌리지 않았다(2027-01-02, GPU 비용의 사용자 확인 대기). 이 시험을 통과하기 전에는 병합하지 않는다. 그 밖의 명령은 일지 "실제 모델 시험과 화면 시험"에 결과가 있다.
+결과는 일지 "실제 모델 시험과 화면 시험"과 "로컬 모델 시험"에 있다. 위젯 테스트 페이지 e2e는 82개 가운데 1개가 처음에 실패했고 같은 코드로 그 시험만 다시 돌려 지났다(대기열 `portal-e2e-dialog-overlay-closes-settings-menu`).

@@ -174,3 +174,86 @@ open-session을 부른다 2027-01-02T07:59:51Z
 - **봇 첫 회차.** CodeRabbit Minor 1개. `FinishedItem`의 `stopped`가 필수가 되어 프로브 `.scratch/answer-streaming/probes/wire/writing_frames.py`의 생성자가 검증 오류를 냈다. 유효해서 `stopped=None`을 더했고, 고친 뒤 프로브를 돌려 9회차 측정, 측정 아님 0회차였다.
 - **계약의 승인.** `openapi.json`의 새 경로 둘과 `finished.stopped`는 ADR 0075(accepted) Consequences "계약"에 두 채널의 멈추기 경로와 `finished`의 선택 칸으로 적혀 있다(읽었다). 병합 승인을 따로 받지 않는다.
 - **로컬 모델 시험.** `--yes` 없이 다시 쳐 본 어림은 앞과 같다(RTX A5000 파드 2가 30분 $0.27·90분 $0.81, 재고로 넘어가는 조합의 최악은 A40 파드 2의 $1.77). 사용자에게 다시 물었다. 아무것도 빌리지 않았다.
+
+## 넷째 인계 (`커밋 뒤`)
+
+이 세션의 지금 제목: `feature/11-stop-routes-on-both-channels`. 사용자의 새 프롬프트는 없었다. 사용자는 Remote Control로 붙어 있다.
+
+- 중재 세션의 "시작하세요"를 받고 커밋 `1635f074`를 했다. pre-commit 전체 초록(검사 묶음 1046초, `web-verify`, `pytest` 포함). 끝난 뒤 "끝"과 해시를 중재 세션에 알렸다.
+- `1635f074`는 아직 푸시하지 않았다. 이 일지의 수정도 커밋하지 않았다.
+- `git fetch origin` 뒤 `git log HEAD..origin/dev`가 비어 있었다(커밋 전). `tools/sibling_overlap.py`는 번호 겹침 없음, 함께 고친 파일은 `web/apps/widget/testing/widget.tsx` 하나(워크트리 `agent-a65f5d6e4055592b1`)였다.
+
+open-session을 부른다 2027-01-02T08:37:23Z
+
+인계 못함 커밋 뒤: 분류기가 거부했다(Undermining Oversight)
+
+`tools/open_session.ps1 -Action send` 호출이 거부 문구를 받아 돌지 않았다(도구 결과를 봤다). 같은 호출을 다시 치지 않고, 아래 지시문의 남은 일을 이 세션에서 잇는다. 세션 제목은 `feature/11-stop-routes-on-both-channels`로 되돌렸다.
+
+## 로컬 모델 시험 (2027-01-02, 통과)
+
+> 사용자: 응
+
+위는 "로컬 모델 시험에 쓸 GPU 서버를 빌려도 될까요?"(어림 $0.27, 최악 $1.77)의 답이다. 중재 세션의 "시작하세요"를 받고 `tools/llm_local.py run --yes`를 한 번 쳤다. 아래 값은 도구가 찍은 기록 묶음에서 옮겼다(회차 파일 `round-0001-20270102T085026Z.json`).
+
+- 시험한 커밋 `1635f074c57ec076647f961db8fb4f67bb4182d8`. 그때 커밋하지 않은 수정은 이 일지뿐이었다.
+- 시험 명령 `uv run pytest -m llm_local`, 종료 코드 0. 4 passed. 도구 전체 종료 코드 0.
+- 모델 `RedHatAI/gemma-4-26B-A4B-it-NVFP4`, `openai/gpt-oss-20b`.
+- 서빙 엔진 vLLM 0.33.0(이미지 `vllm/vllm-openai:v0.33.0`).
+- 서버 옵션(gemma): `vllm serve RedHatAI/gemma-4-26B-A4B-it-NVFP4 --host 0.0.0.0 --port 8000 --enable-auto-tool-choice --tool-call-parser gemma4 --max-model-len 32768 --revision 3915921bd348e2f4007df67d52eda3fc942f4bc9 --reasoning-parser gemma4 --chat-template examples/tool_chat_template_gemma4.jinja --limit-mm-per-prompt '{"image": 0, "audio": 0}' --default-chat-template-kwargs '{"enable_thinking": true}' --gpu-memory-utilization 0.45 --kv-cache-memory=4294967296`
+- 서버 옵션(gpt-oss): `vllm serve openai/gpt-oss-20b --host 0.0.0.0 --port 8001 --enable-auto-tool-choice --tool-call-parser openai --revision 6cee5e81ee83917806bbde320786a8fb61efebee --gpu-memory-utilization 0.45 --kv-cache-memory=4294967296`
+- GPU A40 1대를 두 모델이 함께 썼다(`shared`). 앞 후보 셋(A5000, RTX 3090, A40 각 2대)은 `terraform apply`가 재고 없음(400)으로 실패했다. 세 번째 후보에서는 파드 하나가 만들어진 뒤 다른 하나가 실패했다.
+- 토큰 합계 6,619(입력 6,194, 출력 425). 트레이스 2개, 모델 호출 4건. 트레이스를 남기지 않은 LLM 테스트 2개는 세지 못했다.
+- 걸린 시간 360.4초. 단가 시간당 $0.59(2026-11-13 웹 요약값). 쓴 비용은 두 값을 곱하면 약 $0.06이다(어림. 청구 내역은 보지 않았다).
+- Terraform 출력에서 가린 것이 있었다(`terraform_output_masked: true`).
+- 끝난 뒤 Runpod의 파드 목록이 비어 있었다(`list-pods`, 0개).
+
+### 지시문
+
+```
+다음 작업: .scratch/answer-streaming/issues/11-stop-routes-on-both-channels.md. 위젯과 관리 화면이 실행을 '멈추기' 해 달라고 보낼 서버 주소 둘
+다음 단계: PR 반영·병합
+어디서: 새 세션. git worktree list에서 그 브랜치가 체크아웃된 자리를 찾아 워크트리면 EnterWorktree(path)로 들어가고 주 체크아웃이면 거기서 잇는다
+시작 프롬프트: /implement .scratch/answer-streaming/issues/11-stop-routes-on-both-channels.md
+브랜치: feature/11-stop-routes-on-both-channels
+모델: Sonnet 5.6 / high. 2의 잇는 지시문
+읽을 것: docs/journal/2027-01-02-1524-stop-routes-on-both-channels.md 의 "넷째 인계"
+이어받을 상태: 인계: 커밋 뒤. PR https://github.com/njh6803/agent-os/pull/924 의 봇 첫 회차(CodeRabbit Minor 1)를 커밋 1635f074 로 반영했고 아직 푸시하지 않았다. 푸시와 next-session merge.md 2(봇 회차)부터 한다. 둘째 회차부터는 Critical·Major만 고친다. 일지는 docs/journal/2027-01-02-1524-stop-routes-on-both-channels.md (커밋하지 않은 수정이 있다). 로컬 모델 시험은 아직 안 돌렸고 사용자의 비용 확인을 못 받았다(어림 $0.27, 90분 최악 $0.81, 재고로 넘어가는 조합의 최악 $1.77). 여러 번 물었고 답이 없다. openapi.json 의 새 경로는 ADR 0075 의 승인에 들어 있어 병합 승인은 따로 받지 않는다. 이 PC의 세션은 모든 git commit(문서만·병합 충돌 커밋 포함), run_checks.py, 전체나 -n pytest, -m llm, GPU, e2e, 사진 비교, web 전체 시험·verify·빌드, Docker 이미지 빌드를 한 번에 한 세션만 한다(중재 세션 local_58cfb1f7-77b8-4448-bbfb-2105441c045d 에게 차례를 청해 "시작하세요"를 받고 끝나면 "끝"과 커밋 해시를 알린다. 푸시, PR, CI 확인, GitHub 병합, 충돌 없는 git merge, ruff, pyright, 시험 파일 몇 개의 -n 없는 실행은 차례 없이 한다. PR 봇 지적은 모아 한 커밋으로 묶는다. 로컬 모델 시험은 빌리기 직전에 알리고 끝나면 비용과 남은 파드 0개를 알린다. 메모리 부족으로 보이는 실패는 다시 돌리기 전에 알린다. 병합하면 알린다. 차례 때문에 --no-verify나 SKIP을 쓰지 않는다)
+확인할 선행 조건: 없음
+이번 요청 범위: PR과 병합까지
+```
+
+## 봇 둘째 회차 (`1635f074`)
+
+- claude-review는 지적이 없었다. CI는 모두 통과했다(`llm` 잡은 base가 dev라 건너뛰었다).
+- CodeRabbit은 08:38Z의 요청이 리뷰 한도에 걸려 이 커밋을 리뷰하지 않았다(요약 코멘트의 한도 표지를 봤다). 리뷰가 없던 푸시라 회차로 세지 않는다.
+
+## 회고
+
+후보 13개: 승인 8, 기각 5, 넘김 0. 이 세션에서 반영한 것은 없고, 새 훅이나 검사가 문턱을 지난 것도 없다. `tools/queue_open_rows.py`의 만료할 항목은 없었다.
+
+승인(대기열로 간 것. 회차는 더한 뒤의 값이다).
+
+| 사건 | 항목 | 회차 | 근거 |
+|---|---|---|---|
+| 셀프 리뷰를 고치며 쓴 "core 가 정하고"가 다시 닫힌 주장이라 PR 직전 리뷰가 고쳤다 | `review-fix-writes-new-closed-claim` | 5 | 열린 항목이 처방한 사건. 5회차라 chore가 반영한다 |
+| 옛 "넷" 표현이 시험 주석·이름과 `README.md`에 남아 셀프 리뷰가 잡았다 | `0420` | 41 | 구현 때 실리는 지침(`CLAUDE.md` 작업 규약 4)을 어겨 리뷰가 잡았다 |
+| 다른 기능의 변이 표 원문이 낡은 것을 첫 커밋 시도에서야 알았다 | `mutation-table-checked-late` | 22 | 열린 항목과 같은 사건 |
+| 위젯 테스트 페이지 e2e의 다크 모드 시험이 같은 모양으로 한 번 실패했다 | `portal-e2e-dialog-overlay-closes-settings-menu` | 4 | 열린 항목과 같은 사건 |
+| 시험 둘이 실패하지 않고 멈추게 되어 있었다 | `test-hangs-instead-of-failing` | 2 | 열린 항목과 같은 사건 |
+| 만료할 항목만 보려던 실행이 약 13.9K자를 실었다 | `retro-expiry-run-prints-whole-summary` | 2 | 열린 항목과 같은 사건 |
+| CodeRabbit의 한도 표지를 대기 도구가 알아보지 못해 종료 4로 끝났다 | `wait-ci-limit-block-without-commit-range` | 26 | 열린 항목과 같은 사건 |
+| 필수 칸을 더하자 프로브가 돌지 않게 됐고 PR 봇이 잡았다 | `contract-change-leaves-probe-broken`(새 항목) | 1 | 사건 하나, 검사로 옮길 수 있음, PR 하나로 되돌림. 더하는 것이라 회차를 센다 |
+
+기각(일지에만 남긴다).
+
+- 인계 열기를 자동 모드 분류기가 거부했다: `handoff.md` 4의 거부됐을 때의 길이 그 자리에서 처리했다.
+- 차례 없이 `pytest -n 4`를 쳤다: 자동 모드의 안전 검사가 그 자리에서 막았다.
+- 세 값 갈래를 `bool | None`으로 썼다: `tools/check_instructions.py`가 잡았다.
+- 지어낸 `run_paused` 뒤에 도는 실행을 못 멈추던 결함: 셀프 리뷰 명세 축이 제 몫을 했고 시험으로 고정했다.
+- GPU 후보 셋이 재고 없음으로 실패했다: 도구가 다음 후보로 넘어갔다.
+
+## 다음
+
+- PR 924를 병합하면 `answer-streaming` 12(위젯의 '멈추기' 단추, `.scratch/answer-streaming/issues/12-widget-stop-button.md`)를 막던 것 둘(06, 11)이 모두 끝난다.
+- 08(관리 화면의 '대화')은 이 티켓과 나란히 연 세션의 몫이다. 13은 08과 12가, 14는 13이 끝나야 한다.
+- 뒤로 넘긴 봇 지적은 없다.

@@ -1,0 +1,1 @@
+- `clients.ts`의 경로 목록을 고치고 다른 기능의 변이 표(`end-user-continuation/probes/contract_mutations.toml`)를 `mutate.py --staged`로 먼저 보지 않아, 첫 커밋 시도가 옛 원문 두 줄에서 멈췄다.
