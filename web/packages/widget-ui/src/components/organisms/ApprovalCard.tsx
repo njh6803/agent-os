@@ -3,6 +3,7 @@
 //
 // - 도구 이름은 고정폭 `font-medium` 이고, 인자는 lib/approval 의 글을 고정폭으로, 줄바꿈을 지키고 긴 값은 아무
 //   자리에서나 꺾어 그린다. 고치거나 줄이지 않는다.
+// - 카드 앞에 에이전트가 쓴 글이 보이면 제목 아래에 안내 한 줄을 둔다(answer-streaming 명세 "승인 카드의 안내").
 // - 버튼은 "거부"(보조)가 먼저이고 "승인"(주)이 나중이다. 창의 폭이 360px 미만이면 둘이 위아래로 꽉 차고, 이상이면
 //   오른쪽에 나란히 선다(`@wide:`).
 // - 사유를 서버처럼 다듬어 비거나(lib/approval 의 `blankReason`) 입력창과 같은 글자 수 상한을 넘으면 "거부"가 막힌다.
@@ -20,6 +21,8 @@ import type { Approval, DecisionNotice, Decision } from "../../lib/conversation"
 
 export interface ApprovalCardProps {
   readonly approval: Approval;
+  /** 이 질문의 앞 단계에 에이전트의 글이 있다. */
+  readonly noted?: boolean;
   /** 사유의 글자 수 상한(코드 포인트). 입력창과 같다. */
   readonly limit: number;
   /** 결정의 상한(429)을 기다리는 중이라 결정 버튼을 막는다. */
@@ -36,7 +39,13 @@ const NOTICES = {
   error: { title: "요청을 처리하지 못했습니다.", sentence: "잠시 뒤 다시 보내 주세요." },
 } satisfies Record<DecisionNotice, { readonly title: string; readonly sentence: string }>;
 
-export function ApprovalCard({ approval, limit, blocked, onDecide }: ApprovalCardProps) {
+export function ApprovalCard({
+  approval,
+  noted = false,
+  limit,
+  blocked,
+  onDecide,
+}: ApprovalCardProps) {
   const { state } = approval;
   const [reason, setReason] = useState("");
   const title = useRef<HTMLSpanElement>(null);
@@ -141,6 +150,11 @@ export function ApprovalCard({ approval, limit, blocked, onDecide }: ApprovalCar
             승인이 필요합니다
           </span>
         </div>
+        {noted ? (
+          <p className="text-small text-text-muted">
+            위의 글은 에이전트가 쓴 것이라 틀릴 수 있습니다. 아래 도구와 인자를 보고 정해 주세요.
+          </p>
+        ) : null}
         <div className="flex flex-col gap-1">
           <span className="text-small text-text-muted">도구</span>
           <span className="font-mono text-body font-medium wrap-anywhere">{approval.tool}</span>

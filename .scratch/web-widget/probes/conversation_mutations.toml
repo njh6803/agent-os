@@ -143,11 +143,11 @@ expect_output = ['Unable to find role="alert"']
 [[mutation.edit]]
 file = "web/packages/widget-ui/src/lib/conversation.ts"
 old = '''
-          continueFrom: running.runId ?? state.continueFrom,
-          reattach: null,
+        continueFrom: running.runId ?? state.continueFrom,
+        reattach: null,
 '''
 new = '''
-          reattach: null,
+        reattach: null,
 '''
 
 [[mutation]]

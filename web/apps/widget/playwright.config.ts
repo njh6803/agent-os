@@ -3,7 +3,7 @@
 // pre-commit 에는 없다. 로컬에서는 위젯, api-client 의 위젯 몫, 서버의 최종 사용자 경로를 건드렸을 때 친다. 명령은
 // CLAUDE.md 의 검증 명령 절에 있다. 사진 비교의 설정(visual/playwright.config.ts)과는 따로다.
 //
-// 프로젝트는 둘이다. `chromium` 은 모델 없는 에이전트로 `*.e2e.ts` 를 돈다. `llm` 은 저장소의 계산 에이전트로 실제 모델을
+// 프로젝트는 둘이다. `chromium` 은 실제 모델 없이 픽스처 에이전트로 `*.e2e.ts` 를 돈다. `llm` 은 저장소의 계산 에이전트로 실제 모델을
 // 부르는 `*.llm.ts` 를 돈다(명세 Testing Decisions 6, 티켓 11). `llm` 은 `LLM_ENV` 가 `1` 일 때만 목록에 들고, 그 변수는
 // 감싸는 파이썬 시험(`uv run --env-file .env pytest -m llm_widget`)만 준다. 그래서 프로젝트를 지정하지 않은 로컬 명령과
 // CI 의 e2e-widget 은 실제 모델을 부르지 않는다. playwright.config.test.ts 가 목록을 본다.

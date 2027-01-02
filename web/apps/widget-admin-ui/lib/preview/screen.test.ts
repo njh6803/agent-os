@@ -175,7 +175,7 @@ describe("보는 상태마다의 견본 입력", () => {
     expect(props.exchanges).toBe(SAMPLE_EXCHANGES);
     expect(props.exchanges).toHaveLength(1);
     expect(props.exchanges[0]?.request).toBe("주문한 상품은 언제 오나요?");
-    expect(props.exchanges[0]?.tools).toHaveLength(1);
+    expect(props.exchanges[0]?.steps).toHaveLength(1);
     expect(props.exchanges[0]?.outcome).toEqual({
       kind: "finished",
       output: "주문 번호를 알려 주시면 배송 상태를 찾아 드릴게요.",

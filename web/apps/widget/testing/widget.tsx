@@ -237,15 +237,14 @@ export function savedConversation({
   readonly verified: boolean;
 }): string {
   return JSON.stringify({
-    version: 2,
+    version: 3,
     bundle: { iss: ISSUER, sub },
     verified,
     exchanges: [
       {
         request: "다른 에이전트의 질문",
         runId: "run_9",
-        tools: [],
-        approvals: [],
+        steps: [],
         outcome: { kind: "finished", output: "다른 에이전트의 답" },
       },
     ],

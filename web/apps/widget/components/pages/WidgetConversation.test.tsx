@@ -277,7 +277,7 @@ test("calling 이 오면 줄의 첫 도구를 '부르는 중'으로 보이고, p
   expect(screen.queryByRole("progressbar")).toBeNull();
 });
 
-test("쓰고 있는 글의 조각과 written 항목과 calling 의 interim_text 는 화면을 바꾸지 않고, 출력은 finished 의 것 하나다", async () => {
+test("조각과 written 과 calling 의 interim_text 는 대화에 쌓이고, 결말이 오면 출력이 쓰고 있던 글의 자리에 선다", async () => {
   serveTokens();
   const gates = [gate()];
   onStart(() =>
@@ -297,22 +297,29 @@ test("쓰고 있는 글의 조각과 written 항목과 calling 의 interim_text 
     ]),
   );
   const user = openWidget();
-  const expectNoStreamedText = () => {
-    for (const hidden of ["규정을", "중간에 한 말", "답의 조각", "쓴 글"]) {
-      expect(screen.queryByText(new RegExp(hidden))).toBeNull();
-    }
-  };
+  // 읽기 영역에 선 같은 글과 가른다.
+  const drawn = (text: string) =>
+    within(screen.getByRole("region", { name: "대화" })).queryByText(new RegExp(text), {
+      selector: "ol p",
+    });
 
   await ask(user, "요청");
   await screen.findByRole("progressbar", { name: "shipping.track 부르는 중" });
   expect(
     screen.getAllByRole("listitem").some((item) => item.textContent === "orders.lookup성공"),
   ).toBe(true);
-  expectNoStreamedText();
+  await waitFor(() => {
+    expect(drawn("쓴 글")).toBeTruthy();
+  });
+  expect(drawn("중간에 한 말")).toBeTruthy();
+  // 버린 글(처음 조각)과 바뀐 글(다시 받은 조각)은 남지 않는다.
+  expect(drawn("규정을")).toBeNull();
+  expect(drawn("답의 조각")).toBeNull();
   gates[0]?.open();
 
   await findOutput("끝");
-  expectNoStreamedText();
+  expect(drawn("중간에 한 말")).toBeTruthy();
+  expect(drawn("쓴 글")).toBeNull();
 });
 
 test("같은 이름이 줄에 둘이면 progress 는 첫 것 하나만 빼고, 거부의 decided 는 줄을 바꾸지 않으며 그 도구는 progress(실패)로 빠진다", async () => {

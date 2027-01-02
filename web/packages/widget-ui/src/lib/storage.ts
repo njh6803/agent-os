@@ -3,9 +3,11 @@
 //
 // - 키는 `agent-os-widget:<에이전트 이름>` 이다. 페이지 안 방식에서는 사이트 출처의 저장소라 접두사를 둔다.
 // - 드는 것은 대화의 주인(토큰의 묶음인 발급자와 `sub`, 로그인한 사람의 대화인지 `verified`), 결말이 있는 교환(요청 글,
-//   도구 줄, 결정의 기록, 결말, 로그인 표시 `login`), 다시 붙을 교환의 요청 글, 이어 갈 실행과 다시 붙을 실행의 run_id 다. 도는(또는 멈춘) 교환은 새로 고친 뒤 처음부터 받아 다시 짓기 때문에
-//   요청 글만 든다. 실행이 서기 전에 거절된 교환과 알림, 입력창의 글은 들지 않는다. 그래서 새로 고친 뒤에는 결말이 있거나
-//   다시 붙을 교환만 보인다.
+//   단계 목록, 결말, 로그인 표시 `login`), 다시 붙을 교환의 요청 글, 이어 갈 실행과 다시 붙을 실행의 run_id 다. 단계 목록은
+//   굳은 글, 도구 줄, 결정을 받은 승인 묻기를 온 차례로 든다. 도는(또는 멈춘) 교환은 새로 고친 뒤 처음부터 받아 다시 짓기
+//   때문에 요청 글만 든다. 쓰고 있는 글, 실행이 서기 전에 거절된 교환, 알림, 입력창의 글은 들지 않는다. 그래서 새로 고친
+//   뒤에는 결말이 있거나 다시 붙을 교환만 보인다.
+// - 저장한 글이 그대로면 쓰지 않는다. 조각이 오는 동안에는 저장할 것이 바뀌지 않아 저장소에 쓰지 않는다.
 // - 담을 것이 없으면(교환도 이어 갈 실행도 다시 붙을 실행도 없으면) 키를 지운다. "새 대화"와 마지막 404 가 저장을 비우는
 //   길이 이것이다.
 // - 로그인 창을 여는 순간에는 저장한 대화를 치웠다가 되돌린다(`withConversationsSetAside`). 새 창은 이 저장소의 사본을
@@ -13,21 +15,23 @@
 //   않는다").
 // - 용량을 넘으면 오래된 교환부터 뺀다. 다 빼도 넘으면 주인과 run_id 만 둔 것이 되고, 그것도 넘으면 앞서 저장한 것을 지우고
 //   메모리로만 이어 간다. 저장소에 닿지 못하는 것(막힌 저장소의 SecurityError 등)도 용량을 넘은 것과 같다.
-// - 저장한 값은 판 번호(`version`, 지금은 2)를 든다. 판이 다르거나 모양 검사를 지나지 못하면 묶음이 다를 때처럼 지운다.
+// - 저장한 값은 판 번호(`version`, 지금은 3)를 든다. 판이 다르거나 모양 검사를 지나지 못하면 묶음이 다를 때처럼 지운다.
 //   모양은 타입 단언 없이 실행 중에 본다(원칙 III).
 //
 // 토큰의 페이로드는 검증하지 않고 base64url 을 풀어 읽기만 한다. 검증은 서버가 한다. 풀지 못한 토큰은 받지 못한 토큰과
 // 같다(부르는 쪽이 그렇게 다룬다).
 
 import type {
-  Approval,
   ApprovalState,
+  ApprovalStep,
   Conversation,
   Exchange,
   FailureCause,
   LoginMark,
   Outcome,
-  ToolCall,
+  Step,
+  TextStep,
+  ToolStep,
 } from "./conversation";
 import { payloadOf } from "./payload";
 
@@ -45,7 +49,7 @@ export interface Owner {
 }
 
 /** 저장의 판. 모양을 바꾸면 올린다. 다른 판의 저장은 지운다. */
-const VERSION = 2;
+const VERSION = 3;
 
 /** 이 접두사를 둔 sessionStorage 의 키는 위젯의 대화뿐이다. */
 const KEY_PREFIX = "agent-os-widget:";
@@ -139,13 +143,9 @@ export function sameBundle(a: Bundle, b: Bundle): boolean {
 /** 저장에 드는 결정의 기록. 결정을 기다리는 것은 들지 않는다(그 교환은 요청 글만 든다). */
 type SavedApprovalState = Exclude<ApprovalState, { readonly kind: "waiting" }>;
 
-interface SavedApproval {
-  readonly pauseId: number;
-  readonly tool: string;
-  readonly args: string;
-  readonly after: number;
-  readonly state: SavedApprovalState;
-}
+type SavedApproval = ApprovalStep & { readonly state: SavedApprovalState };
+
+type SavedStep = TextStep | ToolStep | SavedApproval;
 
 /** 저장에 드는 결말. 실행이 남긴 것과 결정이 두 번 404 였던 것이다. */
 type SavedOutcome = Extract<
@@ -156,9 +156,8 @@ type SavedOutcome = Extract<
 interface SavedExchange {
   readonly request: string;
   readonly runId: string;
-  readonly tools: readonly ToolCall[];
-  readonly approvals: readonly SavedApproval[];
-  /** null 이면 다시 붙을 교환이다. 도구 줄과 결정의 기록은 비어 있다. */
+  readonly steps: readonly SavedStep[];
+  /** null 이면 다시 붙을 교환이다. 단계 목록은 비어 있다. */
   readonly outcome: SavedOutcome | null;
   readonly login?: LoginMark;
 }
@@ -185,12 +184,10 @@ export function snapshotOf(conversation: Conversation): Snapshot {
     const settled = savedOutcome(outcome);
     const mark = loginOf(exchange);
     if (settled !== null) {
-      const approvals = exchange.approvals.flatMap(savedApproval);
-      return [{ request, runId, tools: exchange.tools, approvals, outcome: settled, ...mark }];
+      const steps = exchange.steps.flatMap(savedStep);
+      return [{ request, runId, steps, outcome: settled, ...mark }];
     }
-    return runId === reattach
-      ? [{ request, runId, tools: [], approvals: [], outcome: null, ...mark }]
-      : [];
+    return runId === reattach ? [{ request, runId, steps: [], outcome: null, ...mark }] : [];
   });
   return { exchanges, continueFrom, reattach };
 }
@@ -212,9 +209,13 @@ function savedOutcome(outcome: Outcome | null): SavedOutcome | null {
   }
 }
 
-function savedApproval(approval: Approval): SavedApproval[] {
-  const { state } = approval;
-  return state.kind === "waiting" ? [] : [{ ...approval, state }];
+/** 결정을 기다리는 승인 묻기는 들지 않는다. */
+function savedStep(step: Step): SavedStep[] {
+  if (step.kind !== "approval") {
+    return [step];
+  }
+  const { state } = step;
+  return state.kind === "waiting" ? [] : [{ ...step, state }];
 }
 
 /** 저장한 대화를 화면의 대화로 되돌린다. 다시 붙을 교환은 도는 교환이고, 읽기 영역은 비어 있다. */
@@ -224,8 +225,9 @@ export function conversationOf(saved: Saved): Conversation {
     request: exchange.request,
     runId: exchange.runId,
     calling: [],
-    tools: exchange.tools,
-    approvals: exchange.approvals,
+    steps: exchange.steps,
+    draft: null,
+    draftNo: 0,
     outcome: exchange.outcome,
     ...loginOf(exchange),
   }));
@@ -237,8 +239,9 @@ export function conversationOf(saved: Saved): Conversation {
       request: "",
       runId: saved.reattach,
       calling: [],
-      tools: [],
-      approvals: [],
+      steps: [],
+      draft: null,
+      draftNo: 0,
       outcome: null,
     });
   }
@@ -302,8 +305,8 @@ export function load(storage: Storage | null, key: string): Loaded {
 }
 
 /**
- * 저장한다. 담을 것이 없으면 키를 지운다. 용량을 넘으면 오래된 교환부터 하나씩 빼며 다시 쓰고, 교환을 다 빼도 넘으면
- * 키를 지워 앞서 저장한 것이 남지 않게 한다.
+ * 저장한다. 저장한 글이 그대로면 쓰지 않는다. 담을 것이 없으면 키를 지운다. 용량을 넘으면 오래된 교환부터 하나씩 빼며 다시
+ * 쓰고, 교환을 다 빼도 넘으면 키를 지워 앞서 저장한 것이 남지 않게 한다.
  */
 export function save(
   storage: Storage | null,
@@ -316,6 +319,7 @@ export function save(
   }
   const { exchanges, continueFrom, reattach } = snapshot;
   if (exchanges.length > 0 || continueFrom !== null || reattach !== null) {
+    const stored = textOf(storage, key);
     for (let dropped = 0; dropped <= exchanges.length; dropped += 1) {
       const saved: Saved = {
         version: VERSION,
@@ -325,8 +329,12 @@ export function save(
         continueFrom,
         reattach,
       };
+      const text = JSON.stringify(saved);
+      if (text === stored) {
+        return;
+      }
       try {
-        storage.setItem(key, JSON.stringify(saved));
+        storage.setItem(key, text);
         return;
       } catch {
         // 용량을 넘었다. 오래된 교환을 하나 더 뺀다.
@@ -421,23 +429,21 @@ function readExchange(value: unknown): SavedExchange | null {
     value === null ||
     !("request" in value) ||
     !("runId" in value) ||
-    !("tools" in value) ||
-    !("approvals" in value) ||
+    !("steps" in value) ||
     !("outcome" in value) ||
     typeof value.request !== "string" ||
     typeof value.runId !== "string"
   ) {
     return null;
   }
-  const tools = readList(value.tools, readTool);
-  const approvals = readList(value.approvals, readApproval);
+  const steps = readList(value.steps, readStep);
   const outcome = value.outcome === null ? null : readOutcome(value.outcome);
   const login = "login" in value ? readLogin(value.login) : undefined;
-  if (tools === null || approvals === null || outcome === undefined || login === null) {
+  if (steps === null || outcome === undefined || login === null) {
     return null;
   }
   const mark = login === undefined ? {} : { login };
-  return { request: value.request, runId: value.runId, tools, approvals, outcome, ...mark };
+  return { request: value.request, runId: value.runId, steps, outcome, ...mark };
 }
 
 // 교환의 로그인 표시(step-up-login 명세 "위젯의 저장 형식"). 빠지거나 남는 값이 있으면 `satisfies` 가 컴파일에서 깨진다.
@@ -455,35 +461,51 @@ function readLogin(value: unknown): LoginMark | null {
   return KNOWN_LOGIN_MARKS.find((mark) => mark === value) ?? null;
 }
 
-function readTool(value: unknown): ToolCall | null {
-  if (
-    typeof value !== "object" ||
-    value === null ||
-    !("tool" in value) ||
-    !("ok" in value) ||
-    typeof value.tool !== "string" ||
-    typeof value.ok !== "boolean"
-  ) {
+function readStep(value: unknown): SavedStep | null {
+  if (typeof value !== "object" || value === null || !("kind" in value)) {
     return null;
   }
-  return { tool: value.tool, ok: value.ok };
+  switch (value.kind) {
+    case "text":
+      return "text" in value && typeof value.text === "string"
+        ? { kind: "text", text: value.text }
+        : null;
+    case "tool":
+      return readTool(value);
+    case "approval":
+      return readApproval(value);
+    default:
+      return null;
+  }
 }
 
-function readApproval(value: unknown): SavedApproval | null {
+// 도구 줄의 상태. 빠지거나 남는 값이 있으면 `satisfies` 가 컴파일에서 깨진다.
+const TOOL_STATES = {
+  ok: "ok",
+  failed: "failed",
+  cut: "cut",
+} satisfies { readonly [K in ToolStep["state"]]: K };
+
+const KNOWN_TOOL_STATES = Object.values(TOOL_STATES);
+
+function readTool(value: object): ToolStep | null {
+  if (!("tool" in value) || !("state" in value) || typeof value.tool !== "string") {
+    return null;
+  }
+  const state = KNOWN_TOOL_STATES.find((known) => known === value.state);
+  return state === undefined ? null : { kind: "tool", tool: value.tool, state };
+}
+
+function readApproval(value: object): SavedApproval | null {
   if (
-    typeof value !== "object" ||
-    value === null ||
     !("pauseId" in value) ||
     !("tool" in value) ||
     !("args" in value) ||
-    !("after" in value) ||
     !("state" in value) ||
     typeof value.pauseId !== "number" ||
     !Number.isSafeInteger(value.pauseId) ||
     typeof value.tool !== "string" ||
-    typeof value.args !== "string" ||
-    typeof value.after !== "number" ||
-    !Number.isSafeInteger(value.after)
+    typeof value.args !== "string"
   ) {
     return null;
   }
@@ -491,7 +513,8 @@ function readApproval(value: unknown): SavedApproval | null {
   if (state === null) {
     return null;
   }
-  return { pauseId: value.pauseId, tool: value.tool, args: value.args, after: value.after, state };
+  const { pauseId, tool, args } = value;
+  return { kind: "approval", pauseId, tool, args, state };
 }
 
 function readApprovalState(value: unknown): SavedApprovalState | null {
@@ -518,10 +541,22 @@ function readOutcome(value: unknown): SavedOutcome | undefined {
     return undefined;
   }
   switch (value.kind) {
-    case "finished":
-      return "output" in value && typeof value.output === "string"
-        ? { kind: "finished", output: value.output }
-        : undefined;
+    case "finished": {
+      if (!("output" in value) || typeof value.output !== "string") {
+        return undefined;
+      }
+      const stopped = "stopped" in value ? value.stopped : undefined;
+      const maybeDone = "maybeDone" in value ? value.maybeDone : undefined;
+      if (!isFlag(stopped) || !isFlag(maybeDone)) {
+        return undefined;
+      }
+      return {
+        kind: "finished",
+        output: value.output,
+        ...(stopped === true ? { stopped } : {}),
+        ...(maybeDone === true ? { maybeDone } : {}),
+      };
+    }
     case "failed": {
       if (!("cause" in value) || !("runId" in value) || typeof value.runId !== "string") {
         return undefined;
@@ -571,6 +606,11 @@ function readCause(value: unknown): FailureCause | null | undefined {
     return undefined;
   }
   return KNOWN_CAUSES.find((cause) => cause === value) ?? "other";
+}
+
+/** 참일 때만 싣는 칸. */
+function isFlag(value: unknown): value is true | undefined {
+  return value === true || value === undefined;
 }
 
 function readNullableString(value: unknown): string | null | undefined {

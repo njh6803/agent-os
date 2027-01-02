@@ -33,6 +33,7 @@ import {
   type Restore,
   type Saved,
 } from "@agent-os/widget-ui";
+import { flushSync } from "react-dom";
 import {
   RunRejected,
   sendDecision,
@@ -326,10 +327,17 @@ class Received {
   lastId: number | null;
   /** 마지막으로 받은 항목의 종류. 끊김을 이것으로 가른다. */
   last: EndUserItem["type"] | null;
-  /** 받은 항목의 수. */
+  /** 받은 항목의 수. 조각은 세지 않는다. */
   count = 0;
+  /** 새로 쓴 글의 조각(`start`·`more`)의 수. 다시 연결해 받은 `so_far` 는 새 글이 아니라 세지 않는다. */
+  writes = 0;
   /** 결정 항목을 받았다. */
   decided = false;
+
+  /** 받은 것이 늘었는지 견주는 수. 다시 이은 뒤 이것이 늘었으면 간격을 처음으로 돌린다. */
+  get progress(): number {
+    return this.count + this.writes;
+  }
 
   constructor(runId: string | null, lastId: number | null, last: EndUserItem["type"] | null) {
     this.runId = runId;
@@ -340,7 +348,8 @@ class Received {
   /**
    * 응답 하나를 끝까지 읽어 항목을 대화에 넘긴다. `skipThrough` 까지의 프레임은 이미 받은 것이라 건너뛴다(409 뒤
    * 처음부터 다시 구독할 때). 원문 블록은 화면을 바꾸지 않지만 그 `id` 는 받은 것으로 센다. 쓰고 있는 글의
-   * 조각은 `id` 가 없고 아직 화면에 그리지 않는다.
+   * 조각은 `id` 가 없어 건너뛰지 않고 모두 넘긴다. `so_far` 는 곧바로 그려, 뒤따르는 조각과 한 번에 묶이지 않게 한다.
+   * 묶이면 지금까지의 글까지 풀어 보인다.
    */
   async take(
     read: (onFrame: (frame: EndUserFrame) => void) => Promise<void>,
@@ -348,7 +357,20 @@ class Received {
     skipThrough: number | null = null,
   ): Promise<void> {
     await read((frame) => {
-      if (frame.kind === "keepalive" || frame.kind === "writing" || frame.id === null) {
+      if (frame.kind === "writing") {
+        const { part, text } = frame.writing;
+        const deliver = () => {
+          dispatch({ type: "writing", piece: { part, text } });
+        };
+        if (part === "so_far") {
+          flushSync(deliver);
+        } else {
+          this.writes += 1;
+          deliver();
+        }
+        return;
+      }
+      if (frame.kind === "keepalive" || frame.id === null) {
         return;
       }
       if (skipThrough !== null && frame.id <= skipThrough) {
@@ -627,7 +649,7 @@ type Reattaching = "after-cut" | "after-reload";
 
 /**
  * 끊긴 실행에 다시 붙는다(명세 "재접속"과 거절 표의 구독 행). 간격대로 기다린 뒤 마지막으로 받은 프레임 뒤부터 구독하고,
- * 받아들여지면 띠를 걷고 끝까지 읽어 다시 가른다. 새 항목을 받으면 간격이 처음으로 돌아간다. 새로 고친 뒤면 기다리지
+ * 받아들여지면 띠를 걷고 끝까지 읽어 다시 가른다. 새 항목이나 새로 쓴 글의 조각을 받으면 간격이 처음으로 돌아간다. 새로 고친 뒤면 기다리지
  * 않고 `Last-Event-ID` 없이 처음부터 받는다. 그때는 띠를 세우지 않는다. 끊긴 것이 아니라 다시 붙는 중이다.
  */
 async function reconnect(
@@ -690,13 +712,13 @@ async function reconnect(
       session.reconnecting(null);
       errors = 0;
       notFound = false;
-      const before = received.count;
+      const before = received.progress;
       await received.take(opened.read, session.dispatch, skipThrough);
       replay = false;
       if (endingOf(received.last) !== "cut") {
         return;
       }
-      if (received.count > before) {
+      if (received.progress > before) {
         attempt = 0;
       }
       delay = backoff();

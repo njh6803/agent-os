@@ -2,18 +2,22 @@
 // (`apps/widget/components/pages/useConversation`)이 항목만 골라 넘긴다. 원문 블록과 keepalive 는 화면을 바꾸지 않는다.
 //
 // - 교환은 요청 하나와 그 응답이다. "다시 보내기"도 새 교환으로 덧붙고, 실패한 교환은 그대로 남는다.
+// - 교환은 **단계**의 목록 하나(굳은 글, 도구 줄, 승인 묻기를 온 차례로)와 맨 아래의 **쓰고 있는 글** 하나와 결말을
+//   든다(answer-streaming 명세 "화면이 받은 것을 대화로 만드는 규칙"). 쓰고 있는 글은 조각(`writing`)과 `written` 이
+//   바꾸고, 중간 글이 실린 `calling` 과 다 쓴 글이 있는 `paused` 가 단계로 굳힌다. 결말이 오면 비고, 출력이 그 자리에 선다.
 // - 진행 표시의 이름표는 교환마다 부르는 중인 도구의 줄에서 나온다. `calling` 이 오면 그 `tools` 를 줄 끝에 붙이고,
 //   `progress` 가 오면 줄에서 같은 이름의 첫 것을 뺀다. 거부한 도구도 `progress`(실패)로 빠지므로 `decided` 는 줄을
 //   바꾸지 않는다. 모델 없이 부른 도구의 `progress` 는 뺄 것이 없어 그냥 지나간다.
 // - 다음 요청은 마지막으로 끝난(`finished`) 실행의 이어 가기다. 실패한 교환은 이어 갈 실행을 바꾸지 않는다.
-// - 화면 읽기 프로그램이 읽을 글(새 도구 줄, 끝난 출력)을 생긴 차례로 쌓는다. 진행 표시의 "부르는 중"은 쌓지 않는다.
+// - 화면 읽기 프로그램이 읽을 글(첫 글자가 설 때의 "답을 쓰고 있습니다", 굳은 중간 글, 새 도구 줄, 끝난 출력)을 생긴
+//   차례로 쌓는다. 진행 표시의 "부르는 중"과 조각은 쌓지 않는다.
 //
 // - 시작과 이어 가기의 거절은 상태 코드로 가른다(명세 "요청이 거절될 때"). 401·404·409 와 처리하지 못한 것은 요청을
 //   남긴 채 결말이 되고, 422 와 429 는 요청을 입력창으로 되돌리므로 교환을 뺀다. 처리하지 못한 것이 결말을 받은 요청
 //   없이 세 번째로 거듭되면 그 알림에 "새 대화"가 붙는다.
 // - 이어 가기가 두 번 404 면 대화를 비우고 같은 요청의 교환 하나로 다시 시작한다. 다시 보내는 것은 부르는 쪽이다.
 //
-// - 승인 묻기(`paused`)가 오면 교환이 멈추고 그 자리에 카드가 선다. 카드는 그때까지 끝난 도구 줄 뒤에 서고, 결정 응답의
+// - 승인 묻기(`paused`)가 오면 교환이 멈추고 그 자리(단계 목록의 끝)에 카드가 선다. 결정 응답의
 //   항목(`decided` 부터)은 같은 교환에 이어 붙는다. 그래서 한 교환에 카드가 여럿일 수 있다. 결정을 보내다 거절되면
 //   카드가 다시 결정을 받는 상태로 돌아오며 그 까닭을 들고, 두 번 404 면 카드가 걷혀 교환이 끝난다(명세 "요청이 거절될
 //   때"의 결정 행).
@@ -25,7 +29,7 @@
 //   준다. 401 은 로그인 정보를 받지 못한 것이고, 처리하지 못한 거절이 거듭되면 다시 잇기를 멈춘 것(`lost`)이다. 둘 다
 //   다시 붙을 실행을 비우지 않아, 새로 고치면 다시 붙는다.
 
-import type { EndUserItem } from "@agent-os/api-client";
+import type { EndUserItem, Writing } from "@agent-os/api-client";
 import { argsText } from "./approval";
 import {
   LOGIN_NOTICE_BODY,
@@ -38,9 +42,17 @@ import {
 /** 실패 항목의 원인(ADR 0031). */
 export type FailureCause = NonNullable<Extract<EndUserItem, { type: "failed" }>["cause"]>;
 
-export interface ToolCall {
+/** 끝난 도구 호출의 줄. `cut` 은 도는 중에 멈춰 끊은 것이다. */
+export interface ToolStep {
+  readonly kind: "tool";
   readonly tool: string;
-  readonly ok: boolean;
+  readonly state: "ok" | "failed" | "cut";
+}
+
+/** 더는 바뀌지 않는 에이전트의 글. */
+export interface TextStep {
+  readonly kind: "text";
+  readonly text: string;
 }
 
 /**
@@ -51,7 +63,13 @@ export type LoginMark = "waiting" | "passed" | "resent" | "cut";
 
 /** 교환의 결말. 도는 동안에는 없다. */
 export type Outcome =
-  | { readonly kind: "finished"; readonly output: string }
+  /** 끝남. 뒤의 둘은 사람이 멈춘 실행일 때만 싣는다(answer-streaming 티켓 12). */
+  | {
+      readonly kind: "finished";
+      readonly output: string;
+      readonly stopped?: true;
+      readonly maybeDone?: true;
+    }
   /** 실패 항목. 원인은 받은 그대로다. 계약 밖의 값도 그대로 들고, 그리는 쪽이 모르는 값으로 다룬다. */
   | { readonly kind: "failed"; readonly cause: FailureCause | null; readonly runId: string }
   /** 끝내지 못함 항목. 그 항목은 실행 식별자를 들지 않아 `started` 의 것을 쓴다. */
@@ -111,9 +129,21 @@ export interface Approval {
   readonly tool: string;
   /** 인자를 보이는 글(lib/approval 의 `argsText`). */
   readonly args: string;
-  /** 멈출 때까지 끝난 도구 줄의 수. 카드는 그 줄 뒤에 선다. */
-  readonly after: number;
   readonly state: ApprovalState;
+}
+
+export type ApprovalStep = Approval & { readonly kind: "approval" };
+
+/** 교환에 온 차례대로 놓이는 것 하나. */
+export type Step = TextStep | ToolStep | ApprovalStep;
+
+/** 모델이 쓰고 있는 글. 단계들의 아래에 늘 하나이고, 비면 없다. */
+export interface Draft {
+  readonly text: string;
+  /** `written` 이 왔다. 일시정지는 이 글만 굳힌다. */
+  readonly complete: boolean;
+  /** 글을 풀어 보이는 방식. `so_far` 로 받은 글은 바로 보인다. */
+  readonly reveal: "immediate" | "gradual";
 }
 
 export interface Exchange {
@@ -124,14 +154,19 @@ export interface Exchange {
   readonly runId: string | null;
   /** 모델이 요청했고 아직 끝나지 않은 도구. 이름표는 첫 이름이다. */
   readonly calling: readonly string[];
-  /** 끝난 도구 호출. 온 차례다. */
-  readonly tools: readonly ToolCall[];
-  /** 승인 묻기. 온 차례다. 마지막 것이 결정을 기다리면 교환이 멈춰 있다. */
-  readonly approvals: readonly Approval[];
+  /** 굳은 글, 끝난 도구 호출, 승인 묻기. 마지막이 결정을 기다리는 승인 묻기면 교환이 멈춰 있다. */
+  readonly steps: readonly Step[];
+  readonly draft: Draft | null;
+  /** 앞 글을 버리고 새 글이 설 때마다 올라간다. 화면이 글의 부품을 새로 세우는 key 다. */
+  readonly draftNo: number;
   /** null 이면 아직 도는 중이다. */
   readonly outcome: Outcome | null;
   /** 저장에 드는 로그인 표시. 없으면 로그인을 기다리지도 다시 보내지도 않는다. */
   readonly login?: LoginMark;
+  /** 방금 끝남 항목을 받아 출력을 풀어 보인다. 저장에서 되돌린 답은 바로 보인다. 저장하지 않는다. */
+  readonly revealOutput?: true;
+  /** 이 실행의 "답을 쓰고 있습니다"를 읽었다. 저장하지 않는다. */
+  readonly heard?: true;
 }
 
 /**
@@ -170,6 +205,8 @@ export type Action =
       readonly item: EndUserItem;
       readonly branch?: LoginBranch;
     }
+  /** 쓰고 있는 글의 조각(`writing`). */
+  | { readonly type: "writing"; readonly piece: Pick<Writing, "part" | "text"> }
   /** 걸린 질문을 그 자리에서 다시 도는 교환으로 바꾼다. 앞서 부른 도구의 줄과 승인 묻기는 지운다. */
   | { readonly type: "resend" }
   /** 대화를 비우고 걸린 질문만 새 대화의 첫 질문으로 다시 보낸다(넘겨받지 못할 때). */
@@ -222,6 +259,9 @@ export const INITIAL: Conversation = {
   restarted: false,
 };
 
+/** 첫 글자가 설 때 한 번 읽는 글. */
+const WRITING_ANNOUNCEMENT = "답을 쓰고 있습니다";
+
 /** 이만큼째 거듭된 처리하지 못한 거절에 "새 대화"를 단다. */
 const OFFER_NEW_AT = 3;
 
@@ -239,17 +279,24 @@ export function phaseOf(conversation: Conversation): Phase {
   return last.outcome.kind === "paused" ? "paused" : "idle";
 }
 
+type Waiting = Extract<ApprovalState, { kind: "waiting" }>;
+
+/** 마지막 단계가 결정을 기다리는 승인 묻기면 그것. */
+function waitingStep(exchange: Exchange): (ApprovalStep & { readonly state: Waiting }) | null {
+  const step = exchange.steps.at(-1);
+  if (step?.kind !== "approval") {
+    return null;
+  }
+  const { state } = step;
+  return state.kind === "waiting" ? { ...step, state } : null;
+}
+
 /** 결정을 기다리는 승인 묻기. 대화가 멈춰 있지 않으면 null 이다. */
 export function waitingApproval(
   conversation: Conversation,
-): (Approval & { readonly state: Extract<ApprovalState, { kind: "waiting" }> }) | null {
+): (Approval & { readonly state: Waiting }) | null {
   const last = conversation.exchanges.at(-1);
-  const approval = last?.approvals.at(-1);
-  if (last?.outcome?.kind !== "paused" || approval === undefined) {
-    return null;
-  }
-  const { state } = approval;
-  return state.kind === "waiting" ? { ...approval, state } : null;
+  return last?.outcome?.kind === "paused" ? waitingStep(last) : null;
 }
 
 /** 진행 표시의 이름표. */
@@ -271,9 +318,12 @@ export function reduce(state: Conversation, action: Action): Conversation {
     case "lost":
       return settle(state, { kind: "lost" });
     case "sent": {
-      const exchanges = state.exchanges.map((exchange): Exchange =>
-        exchange.login === "waiting" ? { ...exchange, login: "passed" } : exchange,
-      );
+      // 다음 질문을 보내면 앞의 답은 남은 글까지 바로 보인다(명세 "글을 풀어 보이는 빠르기"의 바로 보이는 때).
+      const exchanges = state.exchanges.map((exchange): Exchange => ({
+        ...exchange,
+        revealOutput: undefined,
+        login: exchange.login === "waiting" ? "passed" : exchange.login,
+      }));
       return {
         ...state,
         exchanges: [...exchanges, started(state.nextId, action.request)],
@@ -329,6 +379,8 @@ export function reduce(state: Conversation, action: Action): Conversation {
       }
     case "ended":
       return settleError(state);
+    case "writing":
+      return applyPiece(state, action.piece);
     case "item":
       return action.item.type === "decided"
         ? applyDecided(state, action.item)
@@ -354,7 +406,16 @@ export function reduce(state: Conversation, action: Action): Conversation {
 
 /** 방금 보낸 질문의 도는 교환. */
 function started(id: number, request: string): Exchange {
-  return { id, request, runId: null, calling: [], tools: [], approvals: [], outcome: null };
+  return {
+    id,
+    request,
+    runId: null,
+    calling: [],
+    steps: [],
+    draft: null,
+    draftNo: 0,
+    outcome: null,
+  };
 }
 
 /**
@@ -382,6 +443,7 @@ function updatePending(
   return announce(next, "note", spoken);
 }
 
+/** 걸린 질문을 다시 보낸다. 교환을 새로 시작해 앞서 굳은 글과 도구 줄도 지운다. */
 function resendPending(state: Conversation): Conversation {
   return updatePending(
     state,
@@ -444,8 +506,8 @@ export type Wire = "sent" | "unsent";
  *
  * - 도는 교환은 실행이 섰거나 질문을 보냈으면 끊은 답(`cut`)으로 닫는다. 아직 보내지 않은 질문은 그대로 두어 새 토큰으로
  *   보낸다.
- * - 승인을 기다리는 교환은 결정을 보냈거나 부른 도구가 있으면 `cut` 이고, 아니면 표시 없는 끝내지 못함이다. 승인 묻기는 더
- *   받을 수 없게 된다.
+ * - 승인을 기다리는 교환은 결정을 보냈거나 부른 도구의 줄이 있으면 `cut` 이고, 아니면 표시 없는 끝내지 못함이다. 굳은 글만
+ *   있는 것은 세지 않는다. 승인 묻기는 더 받을 수 없게 된다.
  * - 다시 붙으려던 교환(다시 붙을 실행이 `lost` 나 `unauthorized` 로 남은 것)도 `cut` 이다.
  */
 export function takenOver(state: Conversation, wire: Wire): Conversation {
@@ -474,22 +536,24 @@ function cutShort(exchange: Exchange): Exchange {
   return {
     ...exchange,
     calling: [],
+    draft: null,
     outcome: { kind: "unfinished", runId: exchange.runId },
     login: "cut",
   };
 }
 
 function closedPause(exchange: Exchange, wire: Wire): Exchange {
-  const approval = exchange.approvals.at(-1);
-  if (approval?.state.kind !== "waiting") {
+  const approval = waitingStep(exchange);
+  if (approval === null) {
     return exchange;
   }
   const mayHaveRun =
-    (approval.state.sending !== null && wire === "sent") || exchange.tools.length > 0;
+    (approval.state.sending !== null && wire === "sent") ||
+    exchange.steps.some((step) => step.kind === "tool");
   const closed: Exchange = {
     ...exchange,
     calling: [],
-    approvals: [...exchange.approvals.slice(0, -1), { ...approval, state: { kind: "expired" } }],
+    steps: [...exchange.steps.slice(0, -1), { ...approval, state: { kind: "expired" } }],
     outcome: { kind: "unfinished", runId: exchange.runId },
   };
   return mayHaveRun ? { ...closed, login: "cut" } : closed;
@@ -501,17 +565,20 @@ function closedPause(exchange: Exchange, wire: Wire): Exchange {
  */
 function updateWaiting(
   state: Conversation,
-  update: (waiting: Extract<ApprovalState, { kind: "waiting" }>) => ApprovalState,
+  update: (waiting: Waiting) => ApprovalState,
   outcome: Outcome | null = { kind: "paused" },
 ): Conversation {
   const exchange = state.exchanges.at(-1);
-  const approval = exchange?.approvals.at(-1);
-  if (exchange?.outcome?.kind !== "paused" || approval?.state.kind !== "waiting") {
+  if (exchange?.outcome?.kind !== "paused") {
+    return state;
+  }
+  const approval = waitingStep(exchange);
+  if (approval === null) {
     return state;
   }
   const replaced: Exchange = {
     ...exchange,
-    approvals: [...exchange.approvals.slice(0, -1), { ...approval, state: update(approval.state) }],
+    steps: [...exchange.steps.slice(0, -1), { ...approval, state: update(approval.state) }],
     outcome,
   };
   return { ...state, exchanges: [...state.exchanges.slice(0, -1), replaced] };
@@ -552,9 +619,9 @@ function settleError(state: Conversation): Conversation {
   };
 }
 
-/** 도는 교환에 결말을 준다. 이미 결말이 있으면 그대로다. */
+/** 도는 교환에 결말을 준다. 쓰고 있던 글은 지우고 단계는 남긴다. 이미 결말이 있으면 그대로다. */
 function settle(state: Conversation, outcome: Outcome): Conversation {
-  return updateRunning(state, (exchange) => ({ ...exchange, calling: [], outcome }));
+  return updateRunning(state, (exchange) => ({ ...exchange, calling: [], draft: null, outcome }));
 }
 
 function updateRunning(
@@ -566,6 +633,60 @@ function updateRunning(
     return state;
   }
   return { ...state, exchanges: [...state.exchanges.slice(0, -1), update(last)] };
+}
+
+/** 글을 단계로 굳히고 쓰고 있는 글을 비운다. 빈 글이면 그대로다. */
+function withText(exchange: Exchange, text: string): Exchange {
+  if (text === "") {
+    return exchange;
+  }
+  return {
+    ...exchange,
+    steps: [...exchange.steps, { kind: "text", text }],
+    draft: null,
+    draftNo: exchange.draftNo + 1,
+  };
+}
+
+type Piece = Pick<Writing, "part" | "text">;
+
+/** 조각 하나를 더한 교환(answer-streaming 명세 "조각 메시지"). */
+function pieced(exchange: Exchange, { part, text }: Piece): Exchange {
+  const { draft } = exchange;
+  const drafted = (next: string, reveal: Draft["reveal"]): Draft | null =>
+    next === "" ? null : { text: next, complete: false, reveal };
+  switch (part) {
+    case "start":
+      return {
+        ...exchange,
+        draft: drafted(text, "gradual"),
+        draftNo: exchange.draftNo + 1,
+      };
+    case "more":
+      return { ...exchange, draft: drafted((draft?.text ?? "") + text, "gradual") };
+    // 다시 연결해 받은 지금까지의 글이다. 들고 있던 것과 같으면 다 쓴 글이라는 표시를 지키고, 비었으면 버려진 글이라 지운다.
+    case "so_far":
+      return draft?.text === text
+        ? { ...exchange, draft: { ...draft, reveal: "immediate" } }
+        : { ...exchange, draft: drafted(text, "immediate") };
+  }
+}
+
+/** 첫 글자가 섰으면 실행마다 한 번 "답을 쓰고 있습니다"를 읽게 한다. */
+function announceWriting(state: Conversation): Conversation {
+  const exchange = state.exchanges.at(-1);
+  if (exchange === undefined || exchange.draft === null || exchange.heard === true) {
+    return state;
+  }
+  const exchanges: readonly Exchange[] = [
+    ...state.exchanges.slice(0, -1),
+    { ...exchange, heard: true },
+  ];
+  return announce({ ...state, exchanges }, "note", WRITING_ANNOUNCEMENT);
+}
+
+function applyPiece(state: Conversation, piece: Piece): Conversation {
+  return announceWriting(updateRunning(state, (exchange) => pieced(exchange, piece)));
 }
 
 function applyItem(
@@ -584,54 +705,77 @@ function applyItem(
         ...updateRunning(state, (exchange) => ({ ...exchange, runId: item.run_id })),
         reattach: item.run_id,
       };
-    case "calling":
-      return updateRunning(state, (exchange) => ({
-        ...exchange,
+    case "calling": {
+      // 옛 판의 서버는 이 칸을 싣지 않는다. 없는 칸은 null 과 같이 읽는다.
+      const interim = typeof item.interim_text === "string" ? item.interim_text : "";
+      const next = updateRunning(state, (exchange) => ({
+        ...withText(exchange, interim),
         calling: [...exchange.calling, ...item.tools],
       }));
+      return interim === "" ? next : announce(next, "output", interim);
+    }
     case "progress": {
+      const step: ToolStep = { kind: "tool", tool: item.tool, state: item.ok ? "ok" : "failed" };
       const next = updateRunning(state, (exchange) => ({
         ...exchange,
         calling: withoutFirst(exchange.calling, item.tool),
-        tools: [...exchange.tools, { tool: item.tool, ok: item.ok }],
+        steps: [...exchange.steps, step],
       }));
       return announce(next, "note", `${item.tool} ${item.ok ? "성공" : "실패"}`);
     }
     // 결정 항목은 멈춘 교환에 온다(applyDecided). 도는 교환에 온 것은 아무것도 바꾸지 않는다.
     case "decided":
       return state;
-    // 모델이 도구 없이 쓴 글. 위젯은 아직 화면에 그리지 않고, 출력은 finished 의 것이다(answer-streaming 명세).
+    // 모델이 도구 없이 쓴 글. 쓰고 있는 글을 이 글로 맞추고 다 쓴 글로 적어 둔다. 답은 결말의 출력이다.
     case "written":
-      return state;
+      return announceWriting(
+        updateRunning(state, (exchange) => ({
+          ...exchange,
+          draft:
+            item.text === ""
+              ? null
+              : { text: item.text, complete: true, reveal: exchange.draft?.reveal ?? "gradual" },
+        })),
+      );
     case "paused": {
-      const approval: Approval = {
+      const approval: ApprovalStep = {
+        kind: "approval",
         pauseId: id,
         tool: item.tool,
         args: argsText(item.args),
-        after: running.tools.length,
         state: { kind: "waiting", sending: null, notice: null },
       };
+      // 다 쓴 글만 카드 위에 굳힌다. 덜 온 글은 새로 고치면 남지 않아 지운다.
+      const complete = running.draft?.complete === true ? running.draft.text : "";
       // 부르는 중인 도구의 줄은 비우지 않는다. 승인하면 그 도구가 불려 이름표가 그 이름이다(화면 디자인 mk-approval).
-      const next = updateRunning(state, (exchange) => ({
-        ...exchange,
-        approvals: [...exchange.approvals, approval],
-        outcome: { kind: "paused" },
-      }));
-      return announce(next, "note", `승인이 필요합니다: ${item.tool}`);
+      const next = updateRunning(state, (exchange) => {
+        const before = withText(exchange, complete);
+        return {
+          ...before,
+          steps: [...before.steps, approval],
+          draft: null,
+          outcome: { kind: "paused" },
+        };
+      });
+      const spoken = complete === "" ? next : announce(next, "output", complete);
+      return announce(spoken, "note", `승인이 필요합니다: ${item.tool}`);
     }
     // 결말을 받은 요청이 오면 처리하지 못한 거절의 셈이 처음으로 돌아간다.
     case "finished": {
-      const next = settle(state, { kind: "finished", output: item.output });
-      return announce(
-        {
-          ...next,
-          continueFrom: running.runId ?? state.continueFrom,
-          reattach: null,
-          errorStreak: 0,
-        },
-        "output",
-        item.output,
-      );
+      const outcome: Outcome = { kind: "finished", output: item.output };
+      const next: Conversation = {
+        ...updateRunning(state, (exchange) => ({
+          ...exchange,
+          calling: [],
+          draft: null,
+          revealOutput: true,
+          outcome,
+        })),
+        continueFrom: running.runId ?? state.continueFrom,
+        reattach: null,
+        errorStreak: 0,
+      };
+      return item.output === "" ? next : announce(next, "output", item.output);
     }
     case "failed": {
       const outcome: Outcome = { kind: "failed", cause: item.cause, runId: item.run_id };

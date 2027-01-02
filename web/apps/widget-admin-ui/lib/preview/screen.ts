@@ -59,8 +59,9 @@ export const SAMPLE_EXCHANGES: readonly Exchange[] = [
     request: "주문한 상품은 언제 오나요?",
     runId: "preview",
     calling: [],
-    tools: [{ tool: "주문 조회", ok: true }],
-    approvals: [],
+    steps: [{ kind: "tool", tool: "주문 조회", state: "ok" }],
+    draft: null,
+    draftNo: 0,
     outcome: {
       kind: "finished",
       output: "주문 번호를 알려 주시면 배송 상태를 찾아 드릴게요.",
