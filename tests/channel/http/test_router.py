@@ -15,6 +15,7 @@
 """
 
 import asyncio
+import contextlib
 import io
 import json
 import time
@@ -2934,7 +2935,8 @@ async def test_구독이_떠나면_붙은_줄이_닫힌다(
         await asyncio.sleep(0.05)
         assert closed == []
         subscribing.leave()
-        await asyncio.sleep(0.05)
+        with contextlib.suppress(TimeoutError):
+            await _until(lambda: len(closed) == 1)
         assert len(closed) == 1, "떠난 구독의 줄이 닫히지 않았다"
         subscribing.release()
         async with asyncio.timeout(5):

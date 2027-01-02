@@ -104,4 +104,27 @@
 - PR https://github.com/njh6803/agent-os/pull/919 를 `dev`로 열었다.
 - 첫 푸시(`2c4ea29`)의 claude-review는 지적 없음(PR 코멘트). CodeRabbit은 `@coderabbitai review` 요청이 시간당 한도에 걸려 리뷰가 없었다(요약 코멘트의 "Review limit reached").
 - 그사이 `dev`에 PR 918(`c065883`, 티켓 06 위젯)이 들어와 충돌이 났다. 글자 충돌은 프로브 README 하나였고 두 쪽 줄을 모두 남겼다. 함께 겹친 `stream.ts`(타입 하나의 `export`)와 `.claude/rules/http.md`(낱말 하나)는 자동으로 합쳐졌다(diff를 읽었다).
+- `f716425`의 CI: `ticket`과 `verify`만 빨갛고(티켓이 `in-progress`) 나머지는 초록(`wait_ci.py`의 출력). 같은 코드에서 `-m llm_widget` 2 passed(LLM 토큰 합계 24,103).
+- 봇 지적: CodeRabbit Minor 1(떠난 구독의 시험이 50ms만 기다린다)은 첫 회차라 고쳤다(`_until`로 기한까지 견주고 실패 문구는 그대로). `test_router.py` 138 passed, `operator_mutations.toml` 16개가 기대대로(`mutate.py` 출력).
+- claude-review의 둘째 리뷰가 Minor 1(`router.py`와 `end_user.py`의 구독 모양이 비슷하다)과 Nit 1(모듈 독스트링의 줄바꿈)을 냈다. 둘째 회차의 Critical·Major가 아니라 고치지 않고 PR 코멘트에 이유를 남긴다.
+
+## 회고
+
+후보 6개: 승인 3(모두 있는 대기열 항목의 회차), 기각 2, 일지에만 1. 넘긴 것은 없다.
+
+| 후보 | 판정 | 근거와 간 자리 |
+|---|---|---|
+| 티켓의 검증 줄에 위젯 쪽 실제 모델 시험이 빠져 PR 직전에야 쳤다 | 승인(회차) | 열린 `ticket-verify-line-misses-conditional-runs`에 회차(9회차) |
+| 클라우드 컨테이너의 web-verify가 메모리 부족으로 두 번 실패해 커밋을 세 번 돌렸다 | 승인(회차) | 열린 `vitest-worker-cap-ignores-small-machine`에 회차(8회차) |
+| 셀프 리뷰 반영에서 새로 쓴 문장이 틀렸다 | 승인(회차) | 열린 `0347`에 회차(19회차) |
+| 시험이 50ms만 기다리고 한 번 확인했다(CodeRabbit) | 일지에만 | 부하에서 흔들리는 시간 시험은 닫힌 `0306`의 "받아들인 종류"라 회차를 더하지 않는다 |
+| 프레임이 `data:` 한 줄이라 가정한 시험 파서 둘 | 기각 | 이미 있는 `-m llm`이 잡았다 |
+| `인계 못함`을 적은 뒤에도 인계 계기가 경계마다 다시 왔다 | 기각 | 일지 줄을 파이썬 스크립트로 써서 훅이 못 본 것이고, 훅 독스트링의 "못 보는 것"에 이미 있다. `handoff.md` 1이 받았다 |
+
+일지에만: 썩은 `pause_index_mutations.toml`은 별도 작업 제안 카드를 띄웠다(앞의 시도는 앱이 응답하지 않았다).
+
+## 다음
+
+1. **PC의 세션: 07 마무리.** `feature/07-operator-channel-pieces-and-resubscribe`를 받아 로컬 모델 시험(`uv run --env-file ../../../.env python tools/llm_local.py run`, `--yes` 없이 쳐 비용 확인 뒤)을 돌린다. 통과하면 티켓의 검증 칸을 체크해 `done`으로 바꾸고 `uv run python tools/plan_table.py`를 돌려 커밋·푸시한 뒤, CI가 초록이면 사용자에게 묻고 squash로 병합하고 `sweep`을 친다. PR https://github.com/njh6803/agent-os/pull/919
+2. **그 뒤 티켓 08**(관리 화면의 '대화'에서 답이 쓰는 대로 보인다)은 07의 병합 뒤에 시작한다. 11~14도 남아 있다.
 

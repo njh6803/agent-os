@@ -1,0 +1,1 @@
+- CPU 4개 클라우드 컨테이너에서 pre-commit의 web-verify가 두 번 빨갰고(chromium이 죽음, `dmesg`의 cgroup 메모리 부족), `VITEST_MAX_WORKERS=2`를 준 커밋은 지나갔다.

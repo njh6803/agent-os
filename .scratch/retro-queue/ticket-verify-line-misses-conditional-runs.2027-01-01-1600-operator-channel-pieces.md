@@ -1,0 +1,1 @@
+- answer-streaming 티켓 07의 검증 줄이 `-m llm`과 관리 화면 e2e만 적어, 서버의 최종 사용자 경로를 고친 이 구현이 `-m llm_widget`·`-m llm_portal`과 위젯·위젯 테스트 페이지 e2e를 PR 직전에야 쳤다.
