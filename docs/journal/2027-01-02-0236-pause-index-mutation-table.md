@@ -33,6 +33,8 @@
 
 커밋 뒤 인계 계기가 왔다. 이 요청의 범위는 PR 없이 커밋과 확인, 푸시에서 끝나므로 새 세션에 넘기지 않았다(`handoff.md` 1의 둘째).
 
+푸시는 `origin/dev`가 한 커밋(`c535c06`) 앞섰다는 훅에 막혀, dev를 충돌 없이 합쳤다. 합친 뒤의 `tools/run_checks.py`는 web-verify가 같은 브라우저 연결 끊김(`DeleteScheduleDialog.stories.tsx`)으로 실패하고 나머지는 통과했다. `pnpm -C web verify`를 다시 돌리자 시험 파일 342개가 모두 통과했다. `ruff check`와 `ruff format --check`, `tools/sibling_overlap.py`도 통과했다.
+
 ## 회고
 
 후보 6개: 승인 2, 기각 4, 넘김 0.
@@ -43,7 +45,7 @@
 4. **기각.** 판정 명령(`tools/sibling_overlap.py`)을 파이프로 쳤다. 있는 훅이 그 자리에서 알렸다.
 5. **기각.** 긴 heredoc, `.env`를 빼지 않은 저장소 grep, `.env`가 든 복합 명령을 쳤다. 있는 훅과 권한 검사가 막았고, 막힌 것을 다른 길로 다시 하지 않았다.
 
-6. **승인(회차로 세는 것).** 첫 커밋 시도가 스토리 시험의 브라우저 연결 끊김으로 막혔다. 열린 `storybook-browser-connection-drops-precommit`에 회차 파일로 더했다(9회차). 이 세션에서 반영하지 않는다. 그 처방은 원인을 진단해 `web/vitest.config.ts`나 `tools/run_checks.py`를 고치는 일이라 이 티켓의 범위 밖이다.
+6. **승인(회차로 세는 것).** 첫 커밋 시도가 스토리 시험의 브라우저 연결 끊김으로 막혔다. 열린 `storybook-browser-connection-drops-precommit`에 회차 파일로 더했다(9회차). dev를 합친 뒤의 검사에서 한 번 더 나서 같은 파일에 줄을 더했다(10회차). 이 세션에서 반영하지 않는다. 그 처방은 원인을 진단해 `web/vitest.config.ts`나 `tools/run_checks.py`를 고치는 일이라 이 티켓의 범위 밖이다.
 
 만료할 항목은 작업 트리와 `origin/dev` 두 목록 모두 없었다.
 

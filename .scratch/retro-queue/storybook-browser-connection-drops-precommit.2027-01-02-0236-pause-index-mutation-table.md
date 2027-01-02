@@ -1,1 +1,2 @@
 - `web/`을 건드리지 않은 커밋의 web-verify가 `ConnectionLine.stories.tsx`를 돌리던 중 `VITEST_BROWSER_CONNECTION_CLOSED`로 커밋을 막았다(시험 파일 340개 가운데 320개만 통과로 찍혔다)
+- dev(`c535c06`)를 합친 뒤의 `tools/run_checks.py`에서 `DeleteScheduleDialog.stories.tsx`를 돌리던 중 같은 오류 코드로 실패했다(시험 6478개는 모두 통과로 찍혔다). `pnpm -C web verify`를 다시 돌리자 지나갔다
