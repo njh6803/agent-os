@@ -14,7 +14,7 @@
 
 앞 대화는 기본 에이전트(`plugins/agents/assistant/agent.py`)의 틀 그대로 엮고, 중지를 전하는 줄만
 갈래마다 다르다.
-- `알리지 않음`: 요청과 빈 출력뿐이다. 지금의 교환이 그렇다.
+- `알리지 않음`: 요청과 빈 출력뿐이다. 티켓 10 전의 교환이 그랬다.
 - `중지만`: 사람이 멈췄다는 것만 적는다.
 - `중지와 도구`: 명세의 글. 멈췄다는 것과 부른 도구의 이름과 그 일이 이미 처리됐을 수 있다는 것을
   적는다.
@@ -24,8 +24,8 @@
 
 이어서 대화 요약을 본다. 멈춘 환불의 교환을 core 의 요약 지시(`SUMMARY_INSTRUCTIONS`)로 접게 하고,
 요약에 멈췄다는 말과 도구의 이름이 남는지, 그 요약만 받은 다음 질문(`환불` 장면, 같은 말)에서 환불을
-다시 부르는지 본다. 갈래는 `요약에 알리지 않음`(지금의 문서)과 `요약에 중지와 도구`(명세의 문서와
-지시 한 줄)다.
+다시 부르는지 본다. 갈래는 `요약에 알리지 않음`(`stopped` 칸과 지시 항목이 없는, 티켓 10 전의 것)과
+`요약에 중지와 도구`(명세의 문서와 지시 한 줄)다.
 
 표지: 응답이 스스로 끝났고(`end_turn` 이나 `tool_use`) 글이나 도구 호출이 하나 이상 있다. 요약은
 글이 비지 않았다. 회차는 갈래와 질문과 모델마다 `--times` 번이다. 응답의 원문은 `--out` 의 JSONL 에
@@ -152,9 +152,13 @@ def prompt_of(lines: Sequence[str], request: str) -> str:
 
 
 def summary_messages(*, told: bool) -> list[BaseMessage]:
-    """멈춘 환불의 교환 하나를 접게 하는 요약 호출. `told` 면 명세의 문서와 지시다."""
+    """멈춘 환불의 교환 하나를 접게 하는 요약 호출. `told` 면 명세의 문서와 지시다.
+
+    티켓 10 이 그 지시 한 줄을 core 에 넣었으므로, 알리지 않는 갈래는 그 줄을 뺀다."""
     exchange: dict[str, object] = {"request": REFUNDING.asked, "output": ""}
-    rules = SUMMARY_INSTRUCTIONS
+    if SUMMARY_INSTRUCTIONS.count(SUMMARY_RULE) != 1:
+        raise SystemExit("요약 지시의 중지 항목이 바뀌었다")
+    rules = SUMMARY_INSTRUCTIONS.replace(SUMMARY_RULE, "")
     if told:
         exchange["stopped"] = {"called_tools": [REFUNDING.called]}
         anchor = "- 대화에 쓰인 언어로 쓴다.\n"

@@ -27,10 +27,10 @@
 센다. `event:` 와 `retry:` 는 싣지 않고, 종류는 JSON 의 `type` 한 곳에 있다(ADR 0014). 계약의 항목
 스키마는 FastAPI 의 정형이라 `event`·`id`·`retry` 를 선택 필드로 광고하지만 그대로 둔다(ADR 0014 의
 2026-09-24 이력). 이벤트의 `data` 는 지금 판이 쓰는 트레이스 줄과 같은 글자다. 옛 판이 쓴 줄을
-구독이 읽어 보내면 그 뒤에 생긴 칸이 `null` 로 붙는다. 조각은 보여도 되는 글로 표시한
-모델 호출(`audience="user"`)의 것만 나가고, 실행을 일으키는 라우트 셋이 `run()`·`resume()` 에 실행
-손잡이를 넘겨 받는다(`runs.Live`). `data` 에 싣는 합과 `id` 를 함께 내는 방법은 `end_user` 모듈과
-같다(`ServerSentEvent` 와 `SkipJsonSchema`).
+구독이 읽어 보내면 그 뒤에 생긴 칸이 기본값(`null` 이나 빈 글·목록·객체)으로 붙는다.
+조각은 보여도 되는 글로 표시한 모델 호출(`audience="user"`)의 것만 나가고, 실행을 일으키는
+라우트 셋이 `run()`·`resume()` 에 실행 손잡이를 넘겨 받는다(`runs.Live`). `data` 에 싣는 합과
+`id` 를 함께 내는 방법은 `end_user` 모듈과 같다(`ServerSentEvent` 와 `SkipJsonSchema`).
 
 **다시 연결한 쪽은 놓친 이벤트, `so_far` 하나, 그 뒤에 오는 것을 받는다.** 첫 걸음(자기 실행 읽기 →
 `Last-Event-ID` 의 범위 → 실행 중 목록 보기)은 await 없이 한 걸음이고 이유는 `end_user` 모듈과 같다.

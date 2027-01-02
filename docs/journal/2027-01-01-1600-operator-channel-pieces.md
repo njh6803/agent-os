@@ -84,3 +84,14 @@
 - 푸시 전 훅이 `origin/dev`(`09f8cbd`, PR 913·914·916)보다 뒤처졌다고 막아 합쳤다. 글자 충돌은 프로브 README 하나였고 두 줄을 모두 남겼다. 병합 커밋 `e92b856`이 pre-commit을 지났다(커밋 명령의 종료 코드 0).
 - 합친 코드에서 `-m llm` 26 passed, 287.20초(LLM 토큰 합계 300,503: 입력 294,472, 출력 6,031, 트레이스 35개, 모델 호출 71건), 관리 화면 e2e 28 passed(각 명령의 출력).
 
+## PR 열기 허락과 PR 직전 리뷰
+
+- 지정 브랜치 푸시 뒤 "`feature/07-operator-channel-pieces-and-resubscribe` 브랜치로 푸시하고, `dev` 브랜치로 가는 PR을 열까요?"를 물었다.
+
+> 사용자: 응
+
+- 그사이 `origin/dev`에 PR 917(`be5bb49`)이 들어와 다시 합쳤다. 글자 충돌은 프로브 README 하나였고 두 쪽 줄을 모두 남겼다.
+- 그 병합의 첫 커밋은 pre-commit의 web-verify에서 실패했다. 브라우저 시험의 chromium이 죽었고(오류 문구 "The chromium page crashed while running tests"), `dmesg`에 메모리 한도로 `chrome-headless`를 종료한 줄이 있었다. 같은 출력에서 pytest는 통과했고 web 시험은 6403개 통과, 시험 파일 339개 중 14개는 끝나지 못했다.
+- `coderabbit` 명령이 이 컨테이너에 없어(`which`의 출력) 대체 둘(`bug-perf-review`, `/security-review`)을 돌린다.
+- `bug-perf-review`(기준 `be5bb49`): Critical·Major 없음, Minor 1, 오탐 4. 고친 것: `router.py` 모듈 독스트링의 "그 뒤에 생긴 칸이 `null` 로 붙는다"가 글·목록·객체 칸에는 틀려(`sdk/events.py`의 `LlmCalled`·`ToolCalled` 기본값을 읽었다) "기본값(`null` 이나 빈 글·목록·객체)으로 붙는다"로 고쳤다. 위 "셀프 리뷰"의 "옛 판의 줄은 새 칸이 `null`로 붙는다"도 같은 틀린 말이다. 남긴 것: 없음.
+

@@ -4,7 +4,7 @@
 """
 
 from agent_os.sdk.agent import AgentContext, BaseAgent
-from agent_os.sdk.conversation import Conversation, Exchange
+from agent_os.sdk.conversation import Conversation, Exchange, ExchangeStop
 from agent_os.sdk.errors import ToolError
 from agent_os.sdk.events import (
     AppliedRule,
@@ -65,6 +65,7 @@ __all__ = [
     "ConversationSummarized",
     "Event",
     "Exchange",
+    "ExchangeStop",
     "FailureCause",
     "HttpServer",
     "Json",
