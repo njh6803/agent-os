@@ -191,11 +191,12 @@ name = "JSON 이 아닌 프레임을 버린다"
 runner = "vitest"
 tests = ["packages/api-client/src/stream.test.ts"]
 expect = "red"
+expect_output = ['''+     "raw": "",''']
 
 [[mutation.edit]]
 file = "web/packages/api-client/src/stream.ts"
-old = '    : { kind: "raw", raw: data };'
-new = '    : { kind: "raw", raw: parsed.ok ? data : "" };'
+old = '  return { kind: "raw", raw: data };'
+new = '  return { kind: "raw", raw: parsed.ok ? data : "" };'
 
 [[mutation]]
 name = "스트림이 끝날 때 남은 프레임을 버린다"
@@ -224,16 +225,17 @@ name = "스트림이 에러로 끝나면 에러를 삼킨다"
 runner = "vitest"
 tests = ["packages/api-client/src/stream.test.ts"]
 expect = "red"
+expect_output = ['''promise resolved "{ value: undefined, done: true }" instead of rejecting''']
 
 [[mutation.edit]]
 file = "web/packages/api-client/src/stream.ts"
 old = '''
-        yield classify(data);
+        yield frame;
       }
     }
   } finally {'''
 new = '''
-        yield classify(data);
+        yield frame;
       }
     }
   } catch (error) {
@@ -245,18 +247,19 @@ name = "스트림이 에러로 끝나면 잠금을 풀지 않는다"
 runner = "vitest"
 tests = ["packages/api-client/src/stream.test.ts"]
 expect = "red"
+expect_output = ['''AssertionError: expected true to be false''']
 
 [[mutation.edit]]
 file = "web/packages/api-client/src/stream.ts"
 old = '''
-        yield classify(data);
+        yield frame;
       }
     }
   } finally {
     reader.releaseLock();
   }'''
 new = '''
-        yield classify(data);
+        yield frame;
       }
     }
   } catch (error) {
@@ -269,18 +272,19 @@ name = "잠금을 풀지 않는다"
 runner = "vitest"
 tests = ["packages/api-client/src/stream.test.ts"]
 expect = "red"
+expect_output = ['''AssertionError: expected true to be false''']
 
 [[mutation.edit]]
 file = "web/packages/api-client/src/stream.ts"
 old = '''
-        yield classify(data);
+        yield frame;
       }
     }
   } finally {
     reader.releaseLock();
   }'''
 new = '''
-        yield classify(data);
+        yield frame;
       }
     }
   } finally {

@@ -41,9 +41,15 @@ const ENDS_STREAM = {
 } as const satisfies Record<RunEvent["type"], boolean>;
 
 /** 스트림의 마지막 프레임이 결말인가. 프레임이 없거나 읽지 못한 프레임이면 아니다. */
-function endsStream(last: StreamFrame | null): boolean {
+function endsStream(last: ShownFrame | null): boolean {
   return last?.kind === "event" && ENDS_STREAM[last.event.type];
 }
+
+/**
+ * 화면이 드는 프레임. 글 조각(`writing`)은 아직 그리지 않아 빠진다(answer-streaming 티켓 08이 바꾼다). 상태에 넣지 않아
+ * 조각이 올 때마다 대화를 다시 그리지 않는다.
+ */
+export type ShownFrame = Exclude<StreamFrame, { kind: "writing" }>;
 
 /** 마지막 요청이 받아들여지지 않은 실패와 그 요청의 갈래. 다음 요청을 보내면 걷힌다. */
 export interface RunFailure {
@@ -58,7 +64,7 @@ export interface RunStream {
    */
   readonly busy: boolean;
   /** 받는 대로 쌓은 응답 스트림의 프레임. 다시 읽은 트레이스가 서면 걷힌다. */
-  readonly frames: readonly StreamFrame[];
+  readonly frames: readonly ShownFrame[];
   /** 보낸 요청의 글. 시작 이벤트가 오기 전에도 화면이 그 요청을 말풍선에 둔다. 요청이 끝나면 걷힌다. */
   readonly pending: string | null;
   /** 마지막 응답 스트림이 결말 없이 끊겼다. */
@@ -83,7 +89,7 @@ interface RunStreamOptions {
 export function useRunStream({ onStarted, onSettled }: RunStreamOptions): RunStream {
   const { mutate } = useSWRConfig();
   const [busy, setBusy] = useState(false);
-  const [frames, setFrames] = useState<readonly StreamFrame[]>([]);
+  const [frames, setFrames] = useState<readonly ShownFrame[]>([]);
   const [pending, setPending] = useState<string | null>(null);
   const [cut, setCut] = useState(false);
   const [failure, setFailure] = useState<RunFailure | null>(null);
@@ -138,10 +144,13 @@ export function useRunStream({ onStarted, onSettled }: RunStreamOptions): RunStr
       /** 응답 스트림을 받는 대로 쌓고 마지막 프레임을 돌려준다. 끊겨도 던지지 않는다. */
       async function follow(
         received: AsyncGenerator<StreamFrame, void, undefined>,
-      ): Promise<StreamFrame | null> {
-        let last: StreamFrame | null = null;
+      ): Promise<ShownFrame | null> {
+        let last: ShownFrame | null = null;
         try {
           for await (const frame of received) {
+            if (frame.kind === "writing") {
+              continue;
+            }
             last = frame;
             setFrames((shown) => [...shown, frame]);
             if (target === null && frame.kind === "event" && frame.event.type === "run_started") {

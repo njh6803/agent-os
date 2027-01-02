@@ -1,0 +1,1 @@
+- 2027-01-02, 4회차: `git merge --no-commit origin/dev` 뒤의 `--journal`이 dev에서 들어온 `2027-01-01-1749-reference-e2e-operations.md`를 이 브랜치의 일지로 찍었다(PC의 마무리 세션, answer-streaming 07).

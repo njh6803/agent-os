@@ -2258,22 +2258,34 @@ def test_serve_가_연결이_남은_실행을_제한_없이_기다리지_않게_
 
 
 def _events(stream: str) -> list[Mapping[str, Json]]:
-    """SSE 본문의 이벤트들. 프레임은 빈 줄로 갈리고 값은 `data: ` 뒤의 JSON 하나다.
+    """SSE 본문의 이벤트들. 프레임은 빈 줄로 갈리고 `data: ` 뒤에 JSON 하나가 있다. 이벤트의
+    프레임에는 `id: ` 줄이 함께 있다.
 
     keepalive 주석(`: ping`)은 이벤트가 아니라 건너뛴다. 모델이 keepalive 간격보다 오래 조용한
-    날에만 끼므로, 건너뛰지 않으면 그날만 빨개진다.
+    날에만 끼므로, 건너뛰지 않으면 그날만 빨개진다. 글 조각(`writing`)도 트레이스의 이벤트가
+    아니라 뺀다.
     """
-    blocks = [block for block in stream.split("\n\n") if block and not block.startswith(":")]
-    return [json.loads(block.removeprefix("data: ")) for block in blocks]
+    events: list[Mapping[str, Json]] = []
+    for block in stream.split("\n\n"):
+        if not block or block.startswith(":"):
+            continue
+        fields = dict(line.split(": ", 1) for line in block.split("\n"))
+        payload: Json = json.loads(fields["data"])
+        assert isinstance(payload, dict)
+        if payload["type"] != "writing":
+            events.append(payload)
+    return events
 
 
 def test_스트림을_가를_때_keepalive_주석은_이벤트로_읽지_않는다() -> None:
     """실제 serve 테스트가 기대는 자리(티켓 05). 주석은 모델이 오래 조용한 날에만 끼므로 그날을
     기다리지 않고 FastAPI 가 보내는 그 바이트로 여기서 잰다."""
-    started, paused = 'data: {"type": "run_started"}\n\n', 'data: {"type": "run_paused"}\n\n'
+    started = 'data: {"type": "run_started"}\nid: 0\n\n'
+    paused = 'data: {"type": "run_paused"}\nid: 1\n\n'
+    piece = 'data: {"type": "writing"}\n\n'
     ping = KEEPALIVE_COMMENT.decode()
 
-    events = _events(started + ping + ping + paused)
+    events = _events(started + ping + piece + ping + paused)
 
     assert [event["type"] for event in events] == ["run_started", "run_paused"]
 
@@ -3215,7 +3227,7 @@ def test_실제_serve_에서_로그인한_운영자의_실행이_멈췄다_끝�
         paused_stream = _events(paused)
         assert paused_stream[-1]["type"] == "run_paused", paused
         run_id = paused_stream[0]["run_id"]
-        # 스트림만 본 클라이언트의 자리다. 본 프레임 수에서 1을 뺀 것이 마지막 이벤트다(스토리 61).
+        # 스트림만 본 클라이언트의 자리다. 본 이벤트 수에서 1을 뺀 것이 마지막 이벤트다(스토리 61).
         decision = {"decision": "approve", "pause_index": len(paused_stream) - 1}
         resumed = _post_stream(client, f"/runs/{run_id}/approval", decision)
 

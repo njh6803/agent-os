@@ -1,0 +1,289 @@
+# answer-streaming 07: 운영자 채널의 순번과 조각과 구독의 규칙을 하나씩 망가뜨려 시험이 재는지 본다.
+# 실행: uv run python tools/mutate.py .scratch/answer-streaming/probes/operator_mutations.toml
+
+[runner.vitest]
+command = ["pnpm", "exec", "vitest", "run"]
+cwd = "web"
+judge = "vitest"
+
+[[mutation]]
+name = "이벤트 프레임에 순번이 없음"
+tests = ["tests/channel/http/test_router.py", "-k", "결정의_응답은_결정_이벤트의_순번부터다"]
+expect = "red"
+expect_output = ['''AssertionError: 이벤트는 data 와 id, 조각은 data 뿐이어야 한다''']
+
+[[mutation.edit]]
+file = "src/agent_os/channel/http/router.py"
+old = '''
+            yield ServerSentEvent(data=item.event, id=str(item.index))
+'''
+new = '''
+            yield ServerSentEvent(data=item.event)
+'''
+
+[[mutation]]
+name = "구독이 Last-Event-ID 를 버림"
+tests = ["tests/channel/http/test_router.py", "-k", "결말_있는_실행의_구독은"]
+expect = "red"
+expect_output = ['''AssertionError: Last-Event-ID 다음 자리부터 보낸다''']
+
+[[mutation.edit]]
+file = "src/agent_os/channel/http/router.py"
+old = '''
+        for index in range(self.start, len(self.events)):
+'''
+new = '''
+        for index in range(0, len(self.events)):
+'''
+
+[[mutation]]
+name = "결말 있는 실행도 실행 중 목록을 봄"
+tests = ["tests/channel/http/test_router.py", "-k", "결말_있는_실행의_구독은"]
+expect = "red"
+expect_output = ['''AssertionError: 결말 있는 실행의 구독은 열린다''']
+
+[[mutation.edit]]
+file = "src/agent_os/channel/http/router.py"
+old = '''
+        if run_status(events[-1]) != "unfinished":
+            return _Subscription(events=events, start=start, joined=None)
+'''
+new = '''
+'''
+
+[[mutation]]
+name = "든 글이 비면 so_far 를 안 보냄"
+tests = ["tests/channel/http/test_router.py", "-k", "든_글이_비어도_so_far"]
+expect = "red"
+expect_output = ['''Failed: 든 글이 비어도 so_far 를 먼저 보내야 한다''']
+
+[[mutation.edit]]
+file = "src/agent_os/channel/http/router.py"
+old = '''
+        yield Writing(part="so_far", text=writing)
+'''
+new = '''
+        if writing:
+            yield Writing(part="so_far", text=writing)
+'''
+
+[[mutation]]
+name = "맡지 않은 실행의 구독도 스트림을 연다"
+tests = ["tests/channel/http/test_router.py", "-k", "이_서버가_맡지_않은_실행의_구독은"]
+expect = "red"
+expect_output = ['''AssertionError: 이 서버가 맡지 않은 실행의 구독은 409''']
+
+[[mutation.edit]]
+file = "src/agent_os/channel/http/router.py"
+old = '''
+        if joined is None:
+            raise HTTPException(
+'''
+new = '''
+        if joined is None:
+            return _Subscription(events=events, start=start, joined=None)
+            raise HTTPException(
+'''
+
+[[mutation]]
+name = "구독의 정리가 붙은 줄을 닫지 않음"
+tests = ["tests/channel/http/test_router.py", "-k", "구독이_떠나면_붙은_줄이_닫힌다"]
+expect = "red"
+expect_output = ['''AssertionError: 떠난 구독의 줄이 닫히지 않았다''']
+
+[[mutation.edit]]
+file = "src/agent_os/channel/http/router.py"
+old = '''
+        finally:
+            subscribed.close()
+'''
+new = '''
+        finally:
+            pass
+'''
+
+[[mutation]]
+name = "읽기와 붙기 사이에 await 가 낌"
+tests = ["tests/channel/http/test_router.py", "-k", "바로_그때_실행이_움직여도"]
+expect = "red"
+expect_output = ['''AssertionError: 읽는 바로 그때 움직인 실행의 구독은 열린다''']
+
+[[mutation.edit]]
+file = "src/agent_os/channel/http/router.py"
+old = '''
+    def first_step(run_id: RunId, last_event_id: str | None) -> _Subscription:
+'''
+new = '''
+    async def first_step(run_id: RunId, last_event_id: str | None) -> _Subscription:
+'''
+
+[[mutation.edit]]
+file = "src/agent_os/channel/http/router.py"
+old = '''
+        start = first_unsent_index(last_event_id, len(events) - 1)
+        if run_status(events[-1]) != "unfinished":
+'''
+new = '''
+        start = first_unsent_index(last_event_id, len(events) - 1)
+        await __import__("asyncio").sleep(0.2)
+        if run_status(events[-1]) != "unfinished":
+'''
+
+[[mutation.edit]]
+file = "src/agent_os/channel/http/router.py"
+old = '''
+        subscribed = first_step(RunId(run_id), last_event_id)
+'''
+new = '''
+        subscribed = await first_step(RunId(run_id), last_event_id)
+'''
+
+[[mutation]]
+name = "구독이 남의 실행을 견주지 않음"
+tests = ["tests/channel/http/test_router.py", "-k", "최종_사용자의_실행은_결정과_같이"]
+expect = "red"
+expect_output = ['''AssertionError: 남의 실행의 구독은 409''']
+
+[[mutation.edit]]
+file = "src/agent_os/channel/http/router.py"
+old = '''
+        events = read_own_run(trace, run_id, principal, None).events
+        start = first_unsent_index(last_event_id, len(events) - 1)
+'''
+new = '''
+        events = trace.read(run_id).events
+        start = first_unsent_index(last_event_id, len(events) - 1)
+'''
+
+[[mutation]]
+name = "없는 실행의 구독이 404 가 아님"
+tests = ["tests/channel/http/test_router.py", "-k", "없는_실행의_구독은_404"]
+expect = "red"
+expect_output = ['''AssertionError: 없는 실행의 구독은 404''']
+
+[[mutation.edit]]
+file = "src/agent_os/channel/http/router.py"
+old = '''
+        events = read_own_run(trace, run_id, principal, None).events
+        start = first_unsent_index(last_event_id, len(events) - 1)
+'''
+new = '''
+        events = trace.read(run_id).events
+        start = first_unsent_index(last_event_id, len(events) - 1)
+'''
+
+[[mutation]]
+name = "구독의 Last-Event-ID 모양을 안 봄"
+tests = ["tests/channel/http/test_router.py", "-k", "형식에_맞지_않는_Last_Event_ID"]
+expect = "red"
+expect_output = ['''AssertionError: 형식이 틀린 Last-Event-ID 의 구독은 422''']
+
+[[mutation.edit]]
+file = "src/agent_os/channel/http/router.py"
+old = '''
+        last_event_id: Annotated[str | None, Header(pattern=LAST_EVENT_ID_PATTERN)] = None,
+    ) -> AsyncIterator[_Subscription]:
+'''
+new = '''
+        last_event_id: Annotated[str | None, Header()] = None,
+    ) -> AsyncIterator[_Subscription]:
+'''
+
+[[mutation]]
+name = "구독의 실행 식별자 패턴을 안 봄"
+tests = ["tests/channel/http/test_router.py", "-k", "패턴을_어기는_실행_식별자의_구독은"]
+expect = "red"
+expect_output = ['''AssertionError: 패턴을 어긴 실행 식별자의 구독은 422''']
+
+[[mutation.edit]]
+file = "src/agent_os/channel/http/router.py"
+old = '''
+        run_id: Annotated[str, Path(pattern=RUN_ID_PATTERN)],
+        last_event_id: Annotated[str | None, Header(pattern=LAST_EVENT_ID_PATTERN)] = None,
+'''
+new = '''
+        run_id: Annotated[str, Path()],
+        last_event_id: Annotated[str | None, Header(pattern=LAST_EVENT_ID_PATTERN)] = None,
+'''
+
+[[mutation]]
+name = "구독이 범위를 하나 넘겨 받음"
+tests = ["tests/channel/http/test_router.py", "-k", "마지막보다_큰_Last_Event_ID"]
+expect = "red"
+expect_output = ['''AssertionError: 마지막 자리보다 큰 Last-Event-ID 는 409''']
+
+[[mutation.edit]]
+file = "src/agent_os/channel/http/resubscribe.py"
+old = '''
+    if start > last_index + 1:
+'''
+new = '''
+    if start > last_index + 2:
+'''
+
+[[mutation]]
+name = "구독이 실행을 시작할 권한을 요구함"
+tests = ["tests/test_operator_accounts_on_runs.py", "-k", "view_권한만_있는_계정도"]
+expect = "red"
+expect_output = ['''AssertionError: 보기 권한으로 구독은 열리고 시작은 막힌다''']
+
+[[mutation.edit]]
+file = "src/agent_os/http/permissions.py"
+old = '''
+    "subscribe_run": Permission.VIEW,
+'''
+new = '''
+    "subscribe_run": Permission.START_RUNS,
+'''
+
+[[mutation]]
+name = "닫히지 않은 블록의 id 도 읽음"
+runner = "vitest"
+tests = ["packages/api-client/src/stream.test.ts", "-t", "빈 줄로 닫히지 않은 블록의 id"]
+expect = "red"
+expect_output = ['''+     "id": 1,''']
+
+[[mutation.edit]]
+file = "web/packages/api-client/src/stream.ts"
+old = '''
+    return { kind: "event", id: closed ? idOf(lines) : null, event: parsed.value };
+'''
+new = '''
+    return { kind: "event", id: idOf(lines), event: parsed.value };
+'''
+
+[[mutation]]
+name = "운영자 쪽이 조각을 원문으로 냄"
+runner = "vitest"
+tests = ["packages/api-client/src/stream.test.ts", "-t", "id 없는 writing 프레임은 조각으로"]
+expect = "red"
+expect_output = ['''-     "kind": "writing",''']
+
+[[mutation.edit]]
+file = "web/packages/api-client/src/stream.ts"
+old = '''
+  if (closed && parsed.ok && isLonePiece(lines, parsed.value)) {
+    return { kind: "writing", writing: parsed.value };
+  }
+'''
+new = '''
+'''
+
+[[mutation]]
+name = "조각도 대화의 상태에 넣음"
+runner = "vitest"
+tests = ["apps/admin/components/pages/ConversationPage.write.test.tsx", "-t", "조각이 와도"]
+expect = "red"
+expect_output = ['''expected 4 to be 1''']
+
+[[mutation.edit]]
+file = "web/apps/admin/hooks/queries/run/index.ts"
+old = '''
+            if (frame.kind === "writing") {
+              continue;
+            }
+            last = frame;
+'''
+new = '''
+            last = frame;
+'''
