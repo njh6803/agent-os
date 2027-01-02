@@ -17,6 +17,8 @@ export const BUNDLE_ENV = "AGENT_OS_REFERENCE_E2E_BUNDLE";
 export const ACCOUNT_NAME_ENV = "AGENT_OS_REFERENCE_E2E_ACCOUNT_NAME";
 export const ACCOUNT_PASSWORD_ENV = "AGENT_OS_REFERENCE_E2E_ACCOUNT_PASSWORD";
 export const MODEL_PORT_ENV = "AGENT_OS_REFERENCE_E2E_MODEL_PORT";
+/** 처음 채우기에 준 가짜 모델 서버의 키. */
+export const MODEL_KEY_ENV = "AGENT_OS_REFERENCE_E2E_MODEL_KEY";
 /** 넣은 문서에만 있는 글자. 가짜 모델의 대본에는 없다. */
 export const MARKER_ENV = "AGENT_OS_REFERENCE_E2E_MARKER";
 
@@ -43,6 +45,7 @@ export function deployment(): {
   readonly accountName: string;
   readonly accountPassword: string;
   readonly modelPort: number;
+  readonly modelKey: string;
   readonly marker: string;
 } {
   return {
@@ -50,6 +53,7 @@ export function deployment(): {
     accountName: received(ACCOUNT_NAME_ENV),
     accountPassword: received(ACCOUNT_PASSWORD_ENV),
     modelPort: Number(received(MODEL_PORT_ENV)),
+    modelKey: received(MODEL_KEY_ENV),
     marker: received(MARKER_ENV),
   };
 }

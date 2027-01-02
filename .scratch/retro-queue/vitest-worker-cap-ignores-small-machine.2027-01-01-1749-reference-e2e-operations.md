@@ -1,0 +1,1 @@
+- 이 클라우드 컨테이너에서 pytest와 함께 돈 `web-verify`가 chromium 메모리 부족으로 빨갰고, 따로 돌려 초록을 본 뒤 `SKIP=web-verify`로 커밋했다.

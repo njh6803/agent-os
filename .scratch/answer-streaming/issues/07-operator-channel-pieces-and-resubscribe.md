@@ -8,7 +8,7 @@
 
 **Blocked by:** 04 (두 채널이 함께 쓰는 줄과 합치는 규칙, 메시지의 모양). 병합 조건인 로컬 모델 시험의 키가 사용자의 PC에만 있어 PC의 세션이 마무리한다
 
-**Status:** in-progress
+**Status:** done
 
 ### 보내는 것
 
@@ -38,4 +38,4 @@
 ### 검증
 
 - [x] 선례는 `tests/channel/http/test_router.py`다
-- [ ] `CLAUDE.md`의 검증 명령이 모두 초록이다. `-m llm`, 로컬 모델 시험, 관리 화면 e2e를 친다
+- [x] `CLAUDE.md`의 검증 명령이 모두 초록이다. `-m llm`, 로컬 모델 시험, 관리 화면 e2e를 친다
