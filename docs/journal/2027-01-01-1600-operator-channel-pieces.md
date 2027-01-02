@@ -99,3 +99,9 @@
 - `/security-review`(브랜치의 `be5bb49...HEAD`): 높음·중간 지적 없음. 서브에이전트 하나가 코드를 읽어 확인했고 시험은 돌리지 않았다. 지적이 없어 거짓 양성 거르기 단계는 돌지 않았다.
 - PR을 열기 전에, `end_user.py`와 `items.py`를 고쳐 `-m llm_widget`·`-m llm_portal`과 위젯·위젯 테스트 페이지 e2e도 쳐야 하는데 치지 않은 것을 알아차렸다(`CLAUDE.md` 검증 명령 절). `bdbe762`에서 돌렸다. `-m "llm or llm_widget or llm_portal"` 29 passed, 376.01초(LLM 토큰 합계 363,694: 입력 356,827, 출력 6,867, 트레이스 43개, 모델 호출 84건, 트레이스를 남기지 않은 테스트 2개는 세지 못했다). 위젯 e2e 58 passed, 위젯 테스트 페이지 e2e 82 passed(각 명령의 출력).
 
+## PR 919와 봇 회차
+
+- PR https://github.com/njh6803/agent-os/pull/919 를 `dev`로 열었다.
+- 첫 푸시(`2c4ea29`)의 claude-review는 지적 없음(PR 코멘트). CodeRabbit은 `@coderabbitai review` 요청이 시간당 한도에 걸려 리뷰가 없었다(요약 코멘트의 "Review limit reached").
+- 그사이 `dev`에 PR 918(`c065883`, 티켓 06 위젯)이 들어와 충돌이 났다. 글자 충돌은 프로브 README 하나였고 두 쪽 줄을 모두 남겼다. 함께 겹친 `stream.ts`(타입 하나의 `export`)와 `.claude/rules/http.md`(낱말 하나)는 자동으로 합쳐졌다(diff를 읽었다).
+

@@ -177,7 +177,8 @@ expect_output = ['''Unable to find an element with the text: 로그인하면서 
 file = "web/packages/widget-ui/src/lib/conversation.ts"
 old = '''
   const mayHaveRun =
-    (approval.state.sending !== null && wire === "sent") || exchange.tools.length > 0;
+    (approval.state.sending !== null && wire === "sent") ||
+    exchange.steps.some((step) => step.kind === "tool");
 '''
 new = '''
   const mayHaveRun = approval.state.sending !== null && wire === "sent";
@@ -194,10 +195,11 @@ expect_output = ['''Unable to find an element with the text: 로그인하면서 
 file = "web/packages/widget-ui/src/lib/conversation.ts"
 old = '''
   const mayHaveRun =
-    (approval.state.sending !== null && wire === "sent") || exchange.tools.length > 0;
+    (approval.state.sending !== null && wire === "sent") ||
+    exchange.steps.some((step) => step.kind === "tool");
 '''
 new = '''
-  const mayHaveRun = exchange.tools.length > 0;
+  const mayHaveRun = exchange.steps.some((step) => step.kind === "tool");
 '''
 
 [[mutation]]

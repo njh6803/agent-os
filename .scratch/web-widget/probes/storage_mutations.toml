@@ -88,17 +88,17 @@ name = "빈 대화도 키에 쓰면 새 대화가 저장을 비우는 시험이 
 runner = "pages"
 tests = ["apps/widget/components/pages/WidgetStorage.test.tsx", "-t", "'새 대화'는 저장도 비워"]
 expect = "red"
-expect_output = ["expected '{\"version\":1,\"bundle\":{\"iss\":\"https:/…' to be null"]
+expect_output = ["expected '{\"version\":3,\"bundle\":{\"iss\":\"https:/…' to be null"]
 
 [[mutation.edit]]
 file = "web/packages/widget-ui/src/lib/storage.ts"
 old = '''
   if (exchanges.length > 0 || continueFrom !== null || reattach !== null) {
-    for (let dropped = 0; dropped <= exchanges.length; dropped += 1) {
+    const stored = textOf(storage, key);
 '''
 new = '''
   {
-    for (let dropped = 0; dropped <= exchanges.length; dropped += 1) {
+    const stored = textOf(storage, key);
 '''
 
 # --- 다시 잇기 ------------------------------------------------------------------------------------------------------

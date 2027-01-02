@@ -2,7 +2,7 @@
 // 티켓 03, ADR 0053). 입력마다 무엇이 그려지는지는 부품의 단위 시험(`packages/ui`)이 보므로, 여기서는 부품이 불렸다는 것과
 // 위젯이 정한 자리(숨긴 "출력: ", 읽기 영역, 그리지 않는 글)만 둔다. 가짜는 HTTP(MSW)와 부모 창(testing/site.ts)뿐이다.
 
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import { expect, test } from "vitest";
 import { frame, items, stream } from "../../testing/network";
 import { serveTokens } from "../../testing/site";
@@ -46,7 +46,9 @@ test("출력의 굵게가 strong 으로 그려지고 숨긴 '출력: ' 이 그 �
   const strong = await within(conversation()).findByText("굵게", { selector: "strong" });
   const wrapper = strong.closest("p")?.parentElement?.parentElement;
   expect(wrapper?.tagName).toBe("DIV");
-  expect(wrapper?.textContent).toBe("출력: 굵게 로 쓴 답");
+  await waitFor(() => {
+    expect(wrapper?.textContent).toBe("출력: 굵게 로 쓴 답");
+  });
   expect(wrapper?.firstElementChild?.className).toContain("sr-only");
 });
 
@@ -59,8 +61,9 @@ test("읽기 영역에는 기호를 뗀 글이 문단 하나로 놓이고 제목
 
   // 대화 영역에는 요소로 한 번씩 그려진다. 출력의 `##` 은 위젯 제목(h1)보다 낮은 h3 다.
   await within(conversation()).findByRole("heading", { level: 3, name: "배송 안내" });
-  expect(within(conversation()).getByRole("table")).toBeTruthy();
-  expect(within(conversation()).getAllByRole("link")).toHaveLength(1);
+  // 끝난 답도 앞에서부터 풀려 나온다.
+  expect(await within(conversation()).findByRole("table")).toBeTruthy();
+  expect(await within(conversation()).findAllByRole("link")).toHaveLength(1);
   // 읽기 영역은 글자만 낸다. 같은 제목, 표, 링크가 두 벌로 잡히지 않는다.
   const area = reader();
   expect(within(area).queryByRole("heading")).toBeNull();

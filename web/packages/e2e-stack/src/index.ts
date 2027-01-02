@@ -1,5 +1,6 @@
 export * from "./database.ts";
 export * from "./env.ts";
+export * from "./fake-model.ts";
 export * from "./operator.ts";
 export * from "./plugins.ts";
 export * from "./process.ts";

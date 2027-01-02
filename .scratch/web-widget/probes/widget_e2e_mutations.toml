@@ -87,12 +87,14 @@ expect_output = ["getByText('출력: <img"]
 [[mutation.edit]]
 file = "web/packages/widget-ui/src/components/organisms/Conversation.tsx"
 old = '''
-            <span className="sr-only">출력: </span>
-            <Markdown text={outcome.output} />
+      {output === null ? null : <span className="sr-only">출력: </span>}
+      {revealing ? (
 '''
 new = '''
-            <span className="sr-only">출력: </span>
-            <div dangerouslySetInnerHTML={{ __html: outcome.output }} />
+      {output === null ? null : <span className="sr-only">출력: </span>}
+      {output !== null ? (
+        <div dangerouslySetInnerHTML={{ __html: output }} />
+      ) : revealing ? (
 '''
 
 [[mutation]]
@@ -137,13 +139,13 @@ runner = "e2e"
 tests = ["-g", "새로 고친 뒤 멈춘 실행에"]
 expect = "red"
 # 카드의 toBeVisible 은 새로 고치기 전에도 있어, 새로 고친 뒤의 줄(243 행)의 자리를 본다.
-expect_output = ["Error: expect(locator).toBeVisible() failed", "widget.e2e.ts:243:22"]
+expect_output = ["Error: expect(locator).toBeVisible() failed", "widget.e2e.ts:244:22"]
 
 [[mutation.edit]]
 file = "web/packages/widget-ui/src/lib/conversation.ts"
 old = '''
-      return announce(next, "note", `승인이 필요합니다: ${item.tool}`);
+      return announce(spoken, "note", `승인이 필요합니다: ${item.tool}`);
 '''
 new = '''
-      return announce({ ...next, reattach: null }, "note", `승인이 필요합니다: ${item.tool}`);
+      return announce({ ...spoken, reattach: null }, "note", `승인이 필요합니다: ${item.tool}`);
 '''

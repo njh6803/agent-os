@@ -52,12 +52,15 @@ import {
   REPO,
   siteFileToml,
   siteKey,
+  startFakeModel,
   startRelay,
   startServe,
   startWidgetAdmin,
   stop,
   until,
+  WRITER_AGENT,
   writeFixturePlugins,
+  writeWriterAgent,
   type Launched,
   type Stack,
 } from "@agent-os/e2e-stack";
@@ -77,6 +80,7 @@ import {
   TRACES_ENV,
   WIDGET_ADMIN_DATABASE_ENV,
   WIDGET_ORIGIN_ENV,
+  WRITER_PIECES,
 } from "./env";
 import { startSite } from "./site";
 
@@ -111,9 +115,18 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
       gates,
       `${siteOrigin}${MARKDOWN_IMAGE_PATH}`,
     );
+    // 답이 반쯤 온 화면을 보는 사례의 가짜 모델 서버. 첫 조각 뒤에 `writer` 문이 열리기를 기다린다.
+    const model = await startFakeModel(stack, python, [
+      { pieces: WRITER_PIECES, gate: join(gates, "writer") },
+    ]);
+    writeWriterAgent(plugins, model);
     const key = siteKey();
     const siteFile = join(stack.work, "sites.toml");
-    const agents: readonly string[] = llm ? [...AGENTS, LLM_AGENT, ASSISTANT_AGENT] : AGENTS;
+    const agents: readonly string[] = [
+      ...AGENTS,
+      WRITER_AGENT,
+      ...(llm ? [LLM_AGENT, ASSISTANT_AGENT] : []),
+    ];
     writeFileSync(
       siteFile,
       siteFileToml(siteOrigin, key.publicPem, agents, { requestChars: SITE_REQUEST_CHARS }),

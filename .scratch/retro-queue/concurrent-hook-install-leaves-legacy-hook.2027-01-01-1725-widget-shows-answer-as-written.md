@@ -1,0 +1,1 @@
+- 카나리아를 돌린 뒤의 커밋이 검사를 모두 통과하고도 `installed in migration mode`로 실패했다(pre-commit 한 바퀴를 다시 돌았다). 원인은 이번에도 재현하지 않았다.

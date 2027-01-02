@@ -16,6 +16,9 @@ const TITLE = "육아휴직 업무편람";
 const SOURCES = "출처";
 const UPDATED = "2026-10-01";
 
+// 움직임 줄이기로 띄워 답의 글이 천천히 풀리지 않고 바로 보이게 한다.
+test.use({ contextOptions: { reducedMotion: "reduce" } });
+
 test("기본 에이전트가 위젯에서 받은 질문에 출처를 붙여 실제 모델로 답한다", async ({
   page,
 }, info) => {

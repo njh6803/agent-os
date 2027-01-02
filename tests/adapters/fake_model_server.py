@@ -26,7 +26,8 @@
 
 흉내 내는 것은 Chat Completions, Anthropic의 Messages, 접속 확인이 묻는 모델 조회 둘이다. SSE
 응답(`Reply.sse`)은 걸음의 열이다. 바이트는 `chunked` 조각 하나로 보내고, `Pause`는
-쉬며(클라이언트가 먼저 끊으면 그 자리에서 끝낸다), `Cut`은 끝 표시 없이 연결을 닫는다.
+쉬며(클라이언트가 먼저 끊으면 그 자리에서 끝낸다), `Gate`는 그 파일이 생길 때까지 기다리고,
+`Cut`은 끝 표시 없이 연결을 닫는다.
 `Reply.dropped()`는 응답의 머리도 보내지 않고 연결을 닫는다. SSE 이벤트는 `completion_chunks`와
 `anthropic_events`가 짓는다. 모델 조회 둘은 Anthropic의 그 모델 하나를 묻는 요청
 `GET /v1/models/<id>`(`anthropic_model_reply`, `anthropic_error_reply`)와 모델 서버의 목록을 묻는
@@ -41,8 +42,10 @@
 
 `<파일>` 은 JSON `{"models": ["이름"], "replies": [답, ...]}` 이다. 답 하나는 `{"content": "글"}`,
 `{"tool_calls": [{"name": "...", "arguments": "JSON 글"}]}`, `{"status": 500, "message": "..."}`
-가운데 하나다. 대본의 답은 요청이 조각을 달라고 하면(`"stream": true`) 조각으로, 아니면
-한꺼번에 보낸다. 뜨면 표준 출력에 `listening <포트>` 한 줄을 낸다. 이 길에서만 둘이 다르다.
+`{"pieces": ["글", "글"], "gate": "<파일 경로>"}` 가운데 하나다. 대본의 답은 요청이 조각을 달라고
+하면(`"stream": true`) 조각으로, 아니면 한꺼번에 보낸다. `pieces` 의 답은 첫 글까지 보낸 뒤 `gate`
+의 파일이 생길 때까지 기다린다. 브라우저 시험이 답이 반쯤 온 화면을 붙잡아 보는 길이다.
+뜨면 표준 출력에 `listening <포트>` 한 줄을 낸다. 이 길에서만 둘이 다르다.
 - 모델 목록을 묻는 요청(`GET …/models`)은 대본을 쓰지 않고 `models` 로 답한다. 관리 화면이 접속을
   확인하며 언제 보낼지 모르는 요청이다(ADR 0067). 그 요청도 받은 요청에는 적힌다.
 - `GET /_fake/requests` 는 지금까지 받은 요청을 `[{"method", "target", "headers", "body"}]` 로 낸다.
@@ -65,6 +68,8 @@ from types import TracebackType
 from typing import Self, TypeGuard
 
 CHAT_PATH = "/v1/chat/completions"
+# 문이 열리기를 기다리는 가장 긴 시간. 문을 여는 시험이 죽어도 연결이 남지 않는다.
+GATE_SECONDS = 120.0
 # 혼자 뜨는 서버가 받은 요청을 내주는 경로.
 RECEIVED_PATH = "/_fake/requests"
 
@@ -115,7 +120,14 @@ class Cut:
     """SSE 응답을 끝 표시 없이 닫는다."""
 
 
-type Step = bytes | Pause | Cut
+@dataclass(frozen=True)
+class Gate:
+    """SSE 응답 도중에 `path` 파일이 생기기를 기다린다."""
+
+    path: Path
+
+
+type Step = bytes | Pause | Gate | Cut
 
 
 @dataclass(frozen=True)
@@ -397,6 +409,27 @@ def _client_left(connection: socket.socket, seconds: float) -> bool:
         return True
 
 
+def _wait_for_gate(connection: socket.socket, gate: Path) -> bool:
+    """`gate` 파일이 생기기를 기다린다. 그 전에 클라이언트가 끊었거나 너무 오래 닫혀 있으면 거짓."""
+    end = time.monotonic() + GATE_SECONDS
+    while not gate.exists():
+        if time.monotonic() >= end or _client_left(connection, 0.05):
+            return False
+    return True
+
+
+def _gated(pieces: Sequence[str], gate: Path) -> Reply:
+    """첫 조각까지 보낸 뒤 문에서 기다리는 답. 조각을 달라지 않는 요청에는 이은 글을 보낸다."""
+    events = completion_chunks(content=pieces)
+    # 머리의 역할 조각 하나와 첫 글 조각 뒤에 문을 둔다.
+    streamed = Reply.sse(*events[:2], Gate(gate), *events[2:])
+    return replace(completion(content="".join(pieces)), streamed=streamed)
+
+
+def _is_texts(value: object) -> TypeGuard[list[str]]:
+    return _is_list(value) and all(isinstance(item, str) for item in value)
+
+
 def script_replies(entries: Sequence[Mapping[str, object]]) -> list[Reply]:
     """대본 파일의 `replies` 를 응답으로 짓는다. 모르는 칸은 오타라 띄우기 전에 거절한다."""
     replies: list[Reply] = []
@@ -404,9 +437,12 @@ def script_replies(entries: Sequence[Mapping[str, object]]) -> list[Reply]:
         content = entry.get("content")
         calls = entry.get("tool_calls")
         status = entry.get("status")
+        pieces, gate = entry.get("pieces"), entry.get("gate")
         if set(entry) == {"content"} and isinstance(content, str):
             pieces = Reply.sse(*completion_chunks(content=[content]))
             replies.append(replace(completion(content=content), streamed=pieces))
+        elif set(entry) == {"pieces", "gate"} and _is_texts(pieces) and isinstance(gate, str):
+            replies.append(_gated(pieces, Path(gate)))
         elif set(entry) == {"tool_calls"} and _is_list(calls):
             named = [_script_call(call) for call in calls]
             whole = completion(
@@ -572,6 +608,8 @@ class FakeModelServer:
                 self.wfile.flush()
                 for step in steps:
                     left = isinstance(step, Pause) and _client_left(self.connection, step.seconds)
+                    if isinstance(step, Gate):
+                        left = not _wait_for_gate(self.connection, step.path)
                     if isinstance(step, Cut) or left:
                         self.close_connection = True
                         return
