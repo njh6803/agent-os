@@ -97,4 +97,5 @@
 - 독스트링 문장을 고쳐 다시 커밋한 두 번째 시도도 web-verify에서 실패했다. web 시험 6424개는 통과했고 시험 파일 339개 중 2개가 "Browser connection was closed"로 끝났으며, `dmesg`에 메모리 한도의 `chrome-headless` 종료 줄이 더 있었다.
 - 세 번째 시도는 커밋 명령에 `VITEST_MAX_WORKERS=2`를 주어(`web/vitest.config.ts`의 상한 8을 이 실행에만 덮는다. vitest 5.0.2의 배포 코드가 이 환경 변수를 읽는다) 검사를 빼지 않고 지났다(`e439cc9`, web-verify 495.1초, pytest 1165.8초). 설정 파일은 고치지 않았다.
 - `/security-review`(브랜치의 `be5bb49...HEAD`): 높음·중간 지적 없음. 서브에이전트 하나가 코드를 읽어 확인했고 시험은 돌리지 않았다. 지적이 없어 거짓 양성 거르기 단계는 돌지 않았다.
+- PR을 열기 전에, `end_user.py`와 `items.py`를 고쳐 `-m llm_widget`·`-m llm_portal`과 위젯·위젯 테스트 페이지 e2e도 쳐야 하는데 치지 않은 것을 알아차렸다(`CLAUDE.md` 검증 명령 절). `bdbe762`에서 돌렸다. `-m "llm or llm_widget or llm_portal"` 29 passed, 376.01초(LLM 토큰 합계 363,694: 입력 356,827, 출력 6,867, 트레이스 43개, 모델 호출 84건, 트레이스를 남기지 않은 테스트 2개는 세지 못했다). 위젯 e2e 58 passed, 위젯 테스트 페이지 e2e 82 passed(각 명령의 출력).
 
