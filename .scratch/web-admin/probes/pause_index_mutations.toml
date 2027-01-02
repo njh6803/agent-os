@@ -6,14 +6,15 @@
 name = "core: 자리 판정을 일시정지 아님 앞에"
 tests = ["tests/core/test_run.py", "-k", "일시정지가_아니면_자리와_무관하게"]
 expect = "red"
+expect_output = ["Actual message: '결정이 가리킨 자리 1 는 지금의 일시정지(자리 2)가 아니라"]
 
 [[mutation.edit]]
 file = "src/agent_os/core/run.py"
 old = '''
-    paused = events[-1]
+    paused = link.last
     if not isinstance(paused, RunPaused):
         raise NotResumable(f"일시정지 상태가 아니라 재개할 수 없다: {run_id}")
-    current = len(events) - 1
+    current = len(link.events) - 1
     if pause_index != current:
         raise NotResumable(
             f"결정이 가리킨 자리 {pause_index} 는 지금의 일시정지(자리 {current})가 아니라 "
@@ -21,8 +22,8 @@ old = '''
         )
 '''
 new = '''
-    paused = events[-1]
-    current = len(events) - 1
+    paused = link.last
+    current = len(link.events) - 1
     if pause_index != current:
         raise NotResumable(
             f"결정이 가리킨 자리 {pause_index} 는 지금의 일시정지(자리 {current})가 아니라 "
@@ -36,14 +37,15 @@ new = '''
 name = "core: 자리 판정을 일시정지 아님 앞에 — 채널의 동시 재개 테스트가 잰다"
 tests = ["tests/channel/http/test_router.py", "-k", "동시에_온_결정_둘은"]
 expect = "red"
+expect_output = ["' in '결정이 가리킨 자리 1 는 지금의 일시정지(자리 2)가 아니라"]
 
 [[mutation.edit]]
 file = "src/agent_os/core/run.py"
 old = '''
-    paused = events[-1]
+    paused = link.last
     if not isinstance(paused, RunPaused):
         raise NotResumable(f"일시정지 상태가 아니라 재개할 수 없다: {run_id}")
-    current = len(events) - 1
+    current = len(link.events) - 1
     if pause_index != current:
         raise NotResumable(
             f"결정이 가리킨 자리 {pause_index} 는 지금의 일시정지(자리 {current})가 아니라 "
@@ -51,8 +53,8 @@ old = '''
         )
 '''
 new = '''
-    paused = events[-1]
-    current = len(events) - 1
+    paused = link.last
+    current = len(link.events) - 1
     if pause_index != current:
         raise NotResumable(
             f"결정이 가리킨 자리 {pause_index} 는 지금의 일시정지(자리 {current})가 아니라 "
@@ -70,60 +72,69 @@ tests = [
     "형식_1_트레이스면_자리와_무관하게 or 손상된_트레이스면_자리와_무관하게",
 ]
 expect = "red"
+expect_output = ["Actual message: '결정이 가리킨 자리 0 는 지금의 일시정지가 아니다"]
 
 [[mutation.edit]]
 file = "src/agent_os/core/run.py"
 old = '''
-    if stored is None:
-        raise Absent(f"그런 실행이 없다: {run_id}")
+    schema_version, link = _own_link(trace, run_id, approver, visible_agents)
+    if schema_version not in RESUMABLE:
 '''
 new = '''
-    if stored is None:
-        raise Absent(f"그런 실행이 없다: {run_id}")
-    if pause_index != len(stored.events) - 1:
+    stored = trace.read(run_id)
+    if stored is not None and pause_index != len(stored.events) - 1:
         raise NotResumable(f"결정이 가리킨 자리 {pause_index} 는 지금의 일시정지가 아니다: {run_id}")
+    schema_version, link = _own_link(trace, run_id, approver, visible_agents)
+    if schema_version not in RESUMABLE:
 '''
 
 [[mutation]]
 name = "core: 준비를 트레이스 판정 앞에"
 tests = ["tests/core/test_run.py", "-k", "꺼진_에이전트여도_자리_어긋남이_먼저"]
 expect = "red"
+expect_output = ["ports.Disabled: 꺼진 플러그인이다: agent calc"]
 
 [[mutation.edit]]
 file = "src/agent_os/core/run.py"
 old = '''
-    started, paused, records = _read_paused(trace, run_id, pause_index)
-    prepared = _prepare(plugins, _recorded_manifest(plugins, started))
+    resumption = _read_paused(trace, run_id, pause_index, approver, visible_agents)
+    prepared = _prepare(
+        plugins, models, _recorded_manifest(plugins, resumption.started), default_model, login
+    )
 '''
 new = '''
     stored = trace.read(run_id)
-    prepared = _prepare(plugins, _recorded_manifest(plugins, stored.events[0]))
-    started, paused, records = _read_paused(trace, run_id, pause_index)
+    prepared = _prepare(
+        plugins, models, _recorded_manifest(plugins, stored.events[0]), default_model, login
+    )
+    resumption = _read_paused(trace, run_id, pause_index, approver, visible_agents)
 '''
 
 [[mutation]]
 name = "core: 자리로 이벤트를 꺼낸다"
 tests = ["tests/core/test_run.py", "-k", "음수_자리는"]
 expect = "red"
+expect_output = ["DID NOT RAISE NotResumable"]
 
 [[mutation.edit]]
 file = "src/agent_os/core/run.py"
 old = '''
-    current = len(events) - 1
+    current = len(link.events) - 1
     if pause_index != current:
 '''
 new = '''
-    current = len(events) - 1
-    if events[pause_index] is not paused:
+    current = len(link.events) - 1
+    if link.events[pause_index] is not paused:
 '''
 
 [[mutation]]
 name = "채널: 자리가 lax 검증"
 tests = ["tests/channel/http/test_router.py", "-k", "0_이상의_정수가_아니면"]
 expect = "red"
+expect_output = ["[승인-문자열]", "<Response [200 OK]>"]
 
 [[mutation.edit]]
-file = "src/agent_os/channel/http/router.py"
+file = "src/agent_os/channel/http/bodies.py"
 old = '''
         ge=0,
         strict=True,
@@ -134,12 +145,14 @@ new = '''
 
 [[mutation]]
 name = "채널: 자리에 하한이 없다"
-# 매개변수 id 는 pytest 가 이스케이프해 -k 로 고를 수 없다. 음수 사례 둘만 빨개지는 것은 출력으로 본다.
+# 같은 시험에 사례가 여럿이라 표지로 음수 사례를 짚는다. 하한이 없으면 -1 이 형식 검사를 지나
+# core 의 409 가 된다.
 tests = ["tests/channel/http/test_router.py", "-k", "0_이상의_정수가_아니면"]
 expect = "red"
+expect_output = ["[승인-음수]", "<Response [409 Conflict]>"]
 
 [[mutation.edit]]
-file = "src/agent_os/channel/http/router.py"
+file = "src/agent_os/channel/http/bodies.py"
 old = '''
         ge=0,
         strict=True,
@@ -152,9 +165,10 @@ new = '''
 name = "채널: 승인의 자리에 기본값"
 tests = ["tests/channel/http/test_router.py", "-k", "자리가_없는_결정은"]
 expect = "red"
+expect_output = ["[승인]", "<Response [200 OK]>"]
 
 [[mutation.edit]]
-file = "src/agent_os/channel/http/router.py"
+file = "src/agent_os/channel/http/bodies.py"
 old = '''
     decision: Literal["approve"]
     pause_index: _PauseIndex
