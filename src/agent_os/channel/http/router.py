@@ -8,8 +8,9 @@
 모든 호출이 `null` 을 보내야 하고, 본문 둘의 유니온은 형식 오류의 경로가 두 멤버의 이름으로 함께
 실린다. 접미사가 있는 이유는 `verbatim` 이 슬래시까지 잡기 때문이다. 접미사 없는
 `/{run_id:verbatim}` 을 결정 경로 앞에 두면 `{id}/approval` 을 통째로 잡는다.
-`GET /runs/{run_id}/subscription` 은 끊긴 쪽이 다시 붙는 자리다(ADR 0075). 최종 사용자 면의 경로와
-그 항목 스트림은 `end_user` 모듈이다.
+`GET /runs/{run_id}/subscription` 은 끊긴 쪽이 다시 붙는 자리다(ADR 0075). 스트림이 아닌 라우트는
+`POST /runs/{run_id}/stop` 하나이고 도는 실행을 멈춘다(`stopping` 모듈). 최종 사용자 면의 경로와 그
+항목 스트림은 `end_user` 모듈이다.
 
 **응답은 첫 이벤트를 받은 뒤에 시작한다**(ADR 0014). 스트리밍 응답은 첫 바이트 전에 상태
 코드를 확정하므로, 실행 전 실패(`PluginError` 계열)는 첫 이벤트 전에 갈라야 상태 코드와 봉투로
@@ -51,7 +52,7 @@ from collections.abc import AsyncIterable, AsyncIterator
 from dataclasses import dataclass
 from typing import Annotated, TextIO
 
-from fastapi import APIRouter, Body, Depends, Header, HTTPException, Path, Request
+from fastapi import APIRouter, Body, Depends, Header, HTTPException, Path, Request, Response
 from fastapi.sse import ServerSentEvent
 from pydantic.json_schema import SkipJsonSchema
 
@@ -61,6 +62,7 @@ from agent_os.channel.http.end_user import end_user_router
 from agent_os.channel.http.items import Writing
 from agent_os.channel.http.resubscribe import LAST_EVENT_ID_PATTERN, first_unsent_index
 from agent_os.channel.http.runs import Backlog, Indexed, Live, Runs, RunStream
+from agent_os.channel.http.stopping import stop_own_run
 from agent_os.core.handle import Writing as Piece
 from agent_os.core.ports import (
     Clock,
@@ -415,5 +417,25 @@ def _operator_router(
     ) -> AsyncIterator[OperatorMessage | SkipJsonSchema[ServerSentEvent]]:
         async for message in subscribed.messages():
             yield message
+
+    # 결말은 이 요청의 응답이 아니라 이미 열린 스트림으로 간다(ADR 0075). 그래서 202 이고 본문이
+    # 없다. 404 는 없는 실행이다. 409 는 뜻이 넷이고 메시지가 가른다 — 다른 주체의 것(최종
+    # 사용자의 실행), 승인을 기다림, 이미 끝남, 이 서버가 맡아 돌리지 않음(`stopping`). 남이 시작한
+    # 운영자의 실행도 멈추고, 멈춘 계정은 요청한 계정과 따로 기록된다. 권한은 `start_runs` 다.
+    # `async def` 인 까닭은 `stop_own_run` 의 독스트링에 있다.
+    @router.post(
+        "/{run_id:verbatim}/stop",
+        operation_id="stop_run",
+        summary="도는 실행을 멈춘다. 결말은 열린 스트림으로 온다",
+        status_code=202,
+        response_class=Response,
+        responses=documented_errors(401, 403, 404, 409, 422),
+    )
+    async def stop_run(
+        run_id: Annotated[str, Path(pattern=RUN_ID_PATTERN)], request: Request
+    ) -> Response:
+        account = _account_of(request)
+        stop_own_run(runs, trace, RunId(run_id), principal, None, account=account)
+        return Response(status_code=202)
 
     return router

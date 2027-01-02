@@ -158,11 +158,13 @@ name = "관리 클라이언트가 최종 사용자의 이어 가기 경로를 �
 runner = "tsc"
 expect = "red"
 diagnostic_in = "src/clients.test-d.ts"
+# (134,3)은 운영자 경로 목록을 고정한 단언이다
+expect_output = ["clients.test-d.ts(134,3): error TS2344"]
 
 [[mutation.edit]]
 file = "web/packages/api-client/src/clients.ts"
 old = '''
-  | "/end-user/runs/{run_id}/subscription"
-  | "/end-user/runs/{run_id}/continuation";'''
+  | "/end-user/runs/{run_id}/continuation"
+  | "/end-user/runs/{run_id}/stop";'''
 new = '''
-  | "/end-user/runs/{run_id}/subscription";'''
+  | "/end-user/runs/{run_id}/stop";'''

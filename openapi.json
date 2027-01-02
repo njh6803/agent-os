@@ -1171,6 +1171,32 @@
           }
         ]
       },
+      "EndUserStop": {
+        "additionalProperties": false,
+        "description": "사람이 멈춘 실행이다. 끊은 도구와 처리됐을 수 있는 도구의 이름을 든다.",
+        "properties": {
+          "cut_tools": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Cut Tools",
+            "type": "array"
+          },
+          "maybe_done_tools": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Maybe Done Tools",
+            "type": "array"
+          }
+        },
+        "required": [
+          "cut_tools",
+          "maybe_done_tools"
+        ],
+        "title": "EndUserStop",
+        "type": "object"
+      },
       "ErrorCode": {
         "description": "에러 봉투의 어휘. 상태 코드와 1:1 이다.",
         "enum": [
@@ -4469,6 +4495,16 @@
             "title": "Output",
             "type": "string"
           },
+          "stopped": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EndUserStop"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "type": {
             "const": "finished",
             "default": "finished",
@@ -4478,7 +4514,8 @@
         },
         "required": [
           "type",
-          "output"
+          "output",
+          "stopped"
         ],
         "title": "FinishedItem",
         "type": "object"
@@ -8392,6 +8429,79 @@
         "summary": "서명한 최종 사용자의 끝난 실행을 이어 가는 새 실행을 일으켜 그 항목을 흘린다"
       }
     },
+    "/end-user/runs/{run_id}/stop": {
+      "post": {
+        "operationId": "stop_end_user_run",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "토큰이 없거나 틀리다"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "찾는 것이 없다"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "있지만 상태나 주체가 요청을 허락하지 않는다"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "요청의 형식이 올바르지 않다"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "서버가 요청을 처리하지 못했다"
+          }
+        },
+        "summary": "서명한 최종 사용자의 도는 실행을 멈춘다. 결말은 열린 스트림으로 온다"
+      }
+    },
     "/end-user/runs/{run_id}/subscription": {
       "get": {
         "operationId": "subscribe_end_user_run",
@@ -11454,6 +11564,89 @@
           }
         },
         "summary": "끝난 실행을 이어 가는 새 실행을 일으켜 그 이벤트를 생기는 대로 흘린다"
+      }
+    },
+    "/runs/{run_id}/stop": {
+      "post": {
+        "operationId": "stop_run",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "토큰이 없거나 틀리다"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "이 요청의 출처를 받지 않는다"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "찾는 것이 없다"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "있지만 상태나 주체가 요청을 허락하지 않는다"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "요청의 형식이 올바르지 않다"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "서버가 요청을 처리하지 못했다"
+          }
+        },
+        "summary": "도는 실행을 멈춘다. 결말은 열린 스트림으로 온다"
       }
     },
     "/runs/{run_id}/subscription": {

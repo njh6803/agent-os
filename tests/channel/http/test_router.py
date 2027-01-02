@@ -2125,7 +2125,8 @@ CHANNEL_OPERATIONS = (
 )
 # 최종 사용자 면의 오퍼레이션 목록. 운영자 채널의 목록과 따로 든다 — 스트림 항목의 합이 운영자의
 # `OperatorMessage` 와 최종 사용자의 `EndUserMessage` 로 달라 항목 스키마의 단언이 목록마다 다르다.
-# 409 를 문서화한 오퍼레이션 전부는 두 목록의 합이다. 그 경로들의 나머지 계약은
+# 이 둘은 스트림을 여는 오퍼레이션이고, 409 를 문서화한 채널 오퍼레이션은 여기에 본문 없이 202 를
+# 내는 멈추기 둘(`STOP_OPERATIONS`)을 더한 것이다. 그 경로들의 나머지 계약은
 # `tests/channel/http/test_end_user.py` 가 잰다.
 END_USER_OPERATIONS = (
     ("/end-user/runs", "post"),
@@ -2133,6 +2134,7 @@ END_USER_OPERATIONS = (
     ("/end-user/runs/{run_id}/subscription", "get"),
     ("/end-user/runs/{run_id}/continuation", "post"),
 )
+STOP_OPERATIONS = (("/runs/{run_id}/stop", "post"), ("/end-user/runs/{run_id}/stop", "post"))
 # 최종 사용자 면이 계약에 더한 컴포넌트. 메시지 유니온, 항목 유니온과 멤버 아홉, 조각 메시지와 그
 # `part`, 상한에 걸린 429 의 봉투와 상한의 종류, 그리고 프레임에 `id` 를 싣는 모양의 대가로 FastAPI
 # 가 남기는 고아 `ServerSentEvent` 하나다(ADR 0023 과 그 2026-10-23 이력, 명세의 프레임 절, ADR
@@ -2152,6 +2154,7 @@ END_USER_COMPONENTS = frozenset(
         "FinishedItem",
         "FailedItem",
         "UnfinishedItem",
+        "EndUserStop",
         "LimitEnvelope",
         "LimitKind",
         "ServerSentEvent",
@@ -2294,8 +2297,8 @@ ADMIN_CONFLICTS = ACCOUNT_CONFLICTS | BACKUP_CONFLICTS | EVALUATION_CONFLICTS
 
 def test_409_는_채널_라우트와_계정과_백업과_평가를_다루는_라우트에만_있다() -> None:
     """대상의 상태나 주체가 요청을 허락하지 않는 것(재개 불가, 꺼짐, 다른 주체, 이어 갈 수 없음)을
-    만나는 것은 실행을 일으키거나 가리키는 라우트뿐이다 — 운영자 채널의 넷과 최종 사용자 면의 넷.
-    관리의 플러그인과 실행 라우트는 실행을 일으키지 않고, 켜고 끄는 라우트는 꺼진 것을
+    만나는 것은 실행을 일으키거나 가리키는 라우트뿐이다 — 운영자 채널의 다섯과 최종 사용자 면의
+    다섯. 관리의 플러그인과 실행 라우트는 실행을 일으키지 않고, 켜고 끄는 라우트는 꺼진 것을
     거부하지 않는다. 409 를 내는 관리 라우트는 계정을 다루는 것(`ACCOUNT_CONFLICTS`)과 백업을
     다루는 것(`BACKUP_CONFLICTS`)과 평가를 다루는 것(`EVALUATION_CONFLICTS`)뿐이다."""
     paths = _app().openapi()["paths"]
@@ -2310,7 +2313,9 @@ def test_409_는_채널_라우트와_계정과_백업과_평가를_다루는_라
     assert {each for each in conflicting if each in ADMIN_CONFLICTS} == ADMIN_CONFLICTS
     assert [each for each in conflicting if each not in ADMIN_CONFLICTS] == [
         *CHANNEL_OPERATIONS,
+        ("/runs/{run_id}/stop", "post"),
         *END_USER_OPERATIONS,
+        ("/end-user/runs/{run_id}/stop", "post"),
     ]
 
 
@@ -2380,6 +2385,7 @@ def test_채널에는_승인_요청을_읽는_경로가_없다() -> None:
         "/runs/{run_id}/approval": {"post"},
         "/runs/{run_id}/continuation": {"post"},
         "/runs/{run_id}/subscription": {"get"},
+        "/runs/{run_id}/stop": {"post"},
     }
 
 
@@ -2628,13 +2634,13 @@ def test_이어_가기_라우트가_지은_operation_id_와_봉투_에러_문서
 
 
 def test_공유_409_설명은_모든_채널_라우트에서_같고_상태와_주체를_함께_말한다() -> None:
-    """운영자 채널의 넷과 최종 사용자 면의 넷이 같은 설명을 나눠 쓴다. 최종 사용자 면의 꺼짐은
+    """운영자 채널의 다섯과 최종 사용자 면의 다섯이 같은 설명을 나눠 쓴다. 최종 사용자 면의 꺼짐은
     메시지만 고정 문구이고 설명은 공유 설명 그대로다(ADR 0017 이력)."""
     paths = _app().openapi()["paths"]
 
     descriptions = {
         paths[path][method]["responses"]["409"]["description"]
-        for path, method in (*CHANNEL_OPERATIONS, *END_USER_OPERATIONS)
+        for path, method in (*CHANNEL_OPERATIONS, *END_USER_OPERATIONS, *STOP_OPERATIONS)
     }
 
     assert len(descriptions) == 1
@@ -3008,3 +3014,109 @@ async def test_패턴을_어기는_실행_식별자의_구독은_422이고_트�
 
     assert response.status_code == 422, "패턴을 어긴 실행 식별자의 구독은 422"
     assert trace.reads == []
+
+
+# 멈추기 — `POST /runs/{run_id}/stop`(answer-streaming 티켓 11, ADR 0075). 결말은 이 요청의 응답이
+# 아니라 이미 열린 스트림으로 온다. 최종 사용자 면과 나눠 쓰는 판정은 `test_end_user.py` 가 더 잰다.
+
+ENDED_RUN = "이미 끝난 실행이다"
+PAUSED_RUN = "승인을 기다리며 멈춘 실행이다"
+NOT_DRIVEN = "이 서버가 맡아 돌리는 실행이 아니다"
+
+
+def _stop_path(run_id: str) -> str:
+    return f"/runs/{run_id}/stop"
+
+
+async def test_운영자의_멈추기는_202이고_두_스트림이_멈춘_계정을_든_끝남을_받는다() -> None:
+    """남이 시작한 실행도 멈춘다. 멈춘 계정은 시작한 계정이 아니라 요청을 보낸 계정이다."""
+    gate = asyncio.Event()
+    tools = ScopedTools(connection=lambda servers: GatedConnection(servers, gate))
+    trace = FakeTrace()
+    app = _app(trace=trace, tools=tools)
+    starting = _Wire(_start("adding"))
+    subscribing = _Wire()
+
+    async with _serving(app) as client:
+        start = asyncio.create_task(app(_scope(), starting.receive, starting.send))
+        await _until(lambda: tools.calls != [])
+        scope = _scope("GET", _subscription_path("run-1"))
+        subscribe = asyncio.create_task(app(scope, subscribing.receive, subscribing.send))
+        await _until(lambda: subscribing.numbered() != [])
+        response = await client.post(_stop_path("run-1"), headers=operator_cookie(name="lee.sun"))
+        async with asyncio.timeout(5):
+            await start
+            await subscribe
+
+    assert (response.status_code, response.content) == (202, b"")
+    assert _only_events(starting.numbered())[-1] == (1, trace.lines[-1])
+    assert _only_events(subscribing.numbered())[-1] == (1, trace.lines[-1])
+    started, finished = trace.events_of(RunId("run-1"))
+    assert isinstance(started, RunStarted)
+    assert isinstance(finished, RunFinished)
+    assert started.requesting_account == "kim.min"
+    assert finished.stopped is not None
+    assert finished.stopped.account == "lee.sun"
+    assert finished.stopped.cut_tools == ("add",)
+
+
+@pytest.mark.parametrize(
+    ("status", "message"),
+    [
+        ("finished", ENDED_RUN),
+        ("failed", ENDED_RUN),
+        ("paused", PAUSED_RUN),
+        ("unfinished", NOT_DRIVEN),
+    ],
+)
+async def test_돌지_않는_운영자_실행의_멈추기는_409이고_트레이스가_그대로다(
+    status: str, message: str
+) -> None:
+    rest = () if status == "unfinished" else (_ended(status),)
+    trace = _stored(_stored_start(), *rest)
+    before = list(trace.lines)
+
+    async with _serving(_app(trace=trace)) as client:
+        response = await client.post(_stop_path(STORED), headers=OPERATOR)
+
+    assert (response.status_code, response.json()["message"]) == (409, message)
+    assert trace.lines == before
+
+
+async def test_운영자_채널의_멈추기는_최종_사용자의_실행이면_409이고_없는_실행이면_404다() -> None:
+    """운영자는 최종 사용자의 실행을 멈추지 못한다. 결정·구독과 같은 core 의 판정이다."""
+    foreign = _stored_start().model_copy(update={"principal": Principal("https://shop|alice")})
+    trace = _stored(foreign)
+
+    async with _serving(_app(trace=trace)) as client:
+        theirs = await client.post(_stop_path(STORED), headers=OPERATOR)
+        missing = await client.post(_stop_path("no-such-run"), headers=OPERATOR)
+
+    assert (theirs.status_code, theirs.json()["code"]) == (409, "conflict")
+    assert theirs.json()["message"] != NOT_DRIVEN, "남의 실행의 상태를 말했다"
+    assert missing.status_code == 404
+
+
+async def test_패턴을_어기는_실행_식별자의_멈추기는_422이고_트레이스를_읽지_않는다() -> None:
+    trace = FakeTrace()
+
+    async with _serving(_app(trace=trace)) as client:
+        response = await client.post(_stop_path("stored-1%0A"), headers=OPERATOR)
+
+    assert response.status_code == 422
+    assert trace.reads == []
+
+
+def test_운영자의_멈추기_경로는_본문_없이_202이고_봉투_에러_문서를_든다() -> None:
+    operation = _app().openapi()["paths"]["/runs/{run_id}/stop"]["post"]
+    envelope = {"$ref": "#/components/schemas/ErrorEnvelope"}
+
+    assert operation["operationId"] == "stop_run"
+    assert "requestBody" not in operation
+    assert set(operation["responses"]) == {"202", "401", "403", "404", "409", "422", "500"}
+    assert "content" not in operation["responses"]["202"]
+    for status in ("401", "403", "404", "409", "422", "500"):
+        content = operation["responses"][status]["content"]
+        assert content == {"application/json": {"schema": envelope}}, status
+    run_id = next(p for p in operation["parameters"] if p["name"] == "run_id")
+    assert run_id["schema"]["pattern"] == RUN_ID_PATTERN

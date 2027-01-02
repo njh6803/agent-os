@@ -57,6 +57,7 @@ from collections import deque
 from collections.abc import AsyncGenerator, AsyncIterator
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
+from enum import Enum
 from typing import TextIO
 
 import anyio
@@ -99,6 +100,14 @@ class _PreRunFailure:
         if self.error is not None:
             return self.error
         return RuntimeError("실행이 첫 이벤트를 내기 전에 끝났다")
+
+
+class StopOutcome(Enum):
+    """중지를 건넨 결과."""
+
+    ACCEPTED = "accepted"
+    REFUSED = "refused"  # core 가 거절했다. 결말이 이미 정해진 실행이다.
+    NOT_DRIVEN = "not_driven"  # 이 서버의 실행 중 목록에 없다.
 
 
 class Backlog:
@@ -314,6 +323,18 @@ class Runs:
         """
         live = self._live.get(run_id)
         return None if live is None else (live.join(), live.handle.writing)
+
+    def stop(self, run_id: RunId, account: str | None) -> StopOutcome:
+        """도는 실행에 중지를 건넨다(명령). 실행 중 목록에 있으면 core 가 받아들였는지를
+        (`RunHandle.stop`), 없으면 맡아 돌리지 않는다고 돌려준다. `join` 과 같이 await 가 없다.
+
+        중지는 실행의 태스크를 취소하지 않는다. core 가 손잡이로 받아 결말까지 몰고, 그 이벤트는
+        다른 이벤트처럼 받는 쪽 전부에 간다.
+        """
+        live = self._live.get(run_id)
+        if live is None:
+            return StopOutcome.NOT_DRIVEN
+        return StopOutcome.ACCEPTED if live.handle.stop(account) else StopOutcome.REFUSED
 
     async def _drive(
         self,

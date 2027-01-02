@@ -322,7 +322,10 @@ function onPost(path: string, respond: () => Response): Seen[] {
 }
 
 export const FINISHED = () =>
-  items({ type: "started", run_id: "run_1" }, { type: "finished", output: "도착 예정입니다." });
+  items(
+    { type: "started", run_id: "run_1" },
+    { type: "finished", output: "도착 예정입니다.", stopped: null },
+  );
 
 /** 로그인한 사람만 부르는 도구에 닿아 끝난 실행. 앞에 부른 도구 하나의 줄이 있다. */
 export const LOGIN_REQUIRED = () =>

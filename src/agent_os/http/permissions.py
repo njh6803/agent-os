@@ -116,6 +116,9 @@ PERMISSION_TABLE: Mapping[str, Requirement] = {
     "continue_run": Permission.START_RUNS,
     "decide_approval": Permission.DECIDE,
     "subscribe_run": Permission.VIEW,
+    # 실행을 일으키는 권한을 쓴다. 멈추는 것은 일으키는 것의 짝이고, `start_runs` 가 없는 계정은
+    # 남의 실행을 끝내지 못한다(answer-streaming 명세).
+    "stop_run": Permission.START_RUNS,
     "list_evaluation_sets": Permission.VIEW,
     "read_evaluation_set": Permission.VIEW,
     "create_evaluation_set": Permission.MANAGE_EVALUATIONS,

@@ -122,7 +122,7 @@ def items_app() -> FastAPI:
             yield ServerSentEvent(data=StartedItem(run_id=RUN), id="0")
             for piece in PIECES:
                 yield piece
-            yield ServerSentEvent(data=FinishedItem(output=FINISHED.output), id="1")
+            yield ServerSentEvent(data=FinishedItem(output=FINISHED.output, stopped=None), id="1")
 
     return app
 

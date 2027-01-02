@@ -855,7 +855,8 @@ describe("로그인 안내와 다시 보내기", () => {
   const UNANSWERABLE_HEADING = "이 사이트에서는 답할 수 없는 질문입니다";
 
   function answered(output = "도착 예정입니다.", runId = "run_2"): () => Response {
-    return () => items({ type: "started", run_id: runId }, { type: "finished", output });
+    return () =>
+      items({ type: "started", run_id: runId }, { type: "finished", output, stopped: null });
   }
 
   function failedOnce(cause: "login_required" | "timeout", runId: string): () => Response {
@@ -1071,7 +1072,7 @@ describe("로그인 안내와 다시 보내기", () => {
         stream([
           frame(0, { type: "started", run_id: "run_2" }),
           hold.wait,
-          frame(1, { type: "finished", output: "도착 예정입니다." }),
+          frame(1, { type: "finished", output: "도착 예정입니다.", stopped: null }),
         ]),
     ]);
     const login = fakeWindowOpen();

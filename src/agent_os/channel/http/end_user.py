@@ -1,13 +1,14 @@
 """최종 사용자 면. 사이트가 서명한 토큰으로 자기 실행을 시작·결정·구독하고 이어 간다(ADR 0023).
 
-경로는 접두사 `/end-user` 아래 넷이다. 시작(`POST /end-user/runs`, 본문은 `StartRun`), 결정
+경로는 접두사 `/end-user` 아래 다섯이다. 시작(`POST /end-user/runs`, 본문은 `StartRun`), 결정
 (`POST /end-user/runs/{run_id}/approval`, 본문은 `Decision`), 구독
 (`GET /end-user/runs/{run_id}/subscription`, 선택 헤더 `Last-Event-ID`), 이어 가기
 (`POST /end-user/runs/{run_id}/continuation`, 본문은 `StartRun`, ADR 0022 의 첫째 2026-10-15
-이력). 접두사를 `/runs` 와 가른 이유는 nginx 가 바깥에 넘기는 경로를 그 접두사 하나로 만들기
-위해서다(ADR 0024) — 운영자의 로그인 쿠키와 원문 스트림이 원격에 닿지 않는다. 인증 미들웨어가 이
-접두사 아래를 서명 토큰으로만 열고, 지난 요청의 신원(`http/sites.py` 의 `EndUser`)을 요청에
-심는다. 주체도 승인자도 본문에서 받지 않는다(ADR 0015).
+이력), 멈추기(`POST /end-user/runs/{run_id}/stop`, 본문 없음, ADR 0075). 접두사를 `/runs` 와 가른
+이유는 nginx 가 바깥에 넘기는 경로를 그 접두사 하나로 만들기 위해서다(ADR 0024) — 운영자의 로그인
+쿠키와 원문 스트림이 원격에 닿지 않는다. 인증 미들웨어가 이 접두사 아래를 서명 토큰으로만 열고,
+지난 요청의 신원(`http/sites.py` 의 `EndUser`)을 요청에 심는다. 주체도 승인자도 본문에서 받지
+않는다(ADR 0015).
 
 **판정은 core 가 한다.** 라우트는 core 에 그 사이트의 열 에이전트 목록을 넘길 뿐 에이전트가 목록
 안인지, 실행이 누구의 것인지, 상태가 어떤지 먼저 보지 않는다(`.claude/rules/channel.md`). 결정과
@@ -38,10 +39,10 @@
 구독과 같은 프레임이고, 응답은 첫 이벤트를 받은 뒤에 시작한다(`router` 모듈 독스트링). 이어 가기의
 첫 항목은 새 실행의 시작 항목이다.
 
-**상한은 이 면에만 걸린다**(`limits` 모듈, ADR 0023). 검사의 자리는 인증과 본문 검증 뒤, core
-앞이다. 시작과 이어 가기는 요청 글자 수(422) → 동시 실행과 시간당 실행(429) 순이고, 결정은 동시
-실행과 시간당 실행(429), 구독은 구독 수(429)다. 시작·결정·이어 가기의 칸은 실행 중 목록이 차지하고
-돌려준다(`Runs.start`).
+**상한은 이 면에만 걸린다**(`limits` 모듈, ADR 0023). 멈추기에는 걸지 않는다 — 상한에 걸려 멈추지
+못하면 상한을 쓴 실행을 끝낼 길이 없다. 검사의 자리는 인증과 본문 검증 뒤, core 앞이다. 시작과 이어
+가기는 요청 글자 수(422) → 동시 실행과 시간당 실행(429) 순이고, 결정은 동시 실행과 시간당 실행(429),
+구독은 구독 수(429)다. 시작·결정·이어 가기의 칸은 실행 중 목록이 차지하고 돌려준다(`Runs.start`).
 구독 수는 구독의 의존성이 들어올 때 세고, 응답이 끝난 뒤 FastAPI 가 요청 단위로 그 의존성을 닫을 때
 줄인다. 응답의 제너레이터에 맡기지 않는 이유는 `subscription` 의 독스트링이다.
 
@@ -63,7 +64,7 @@ from collections.abc import AsyncIterable, AsyncIterator
 from dataclasses import dataclass
 from typing import Annotated
 
-from fastapi import APIRouter, Body, Depends, Header, Path, Request
+from fastapi import APIRouter, Body, Depends, Header, Path, Request, Response
 from fastapi.sse import ServerSentEvent
 from pydantic.json_schema import SkipJsonSchema
 
@@ -76,6 +77,7 @@ from agent_os.channel.http.limits import (
 )
 from agent_os.channel.http.resubscribe import LAST_EVENT_ID_PATTERN, first_unsent_index
 from agent_os.channel.http.runs import Backlog, Indexed, Live, Runs, RunStream
+from agent_os.channel.http.stopping import stop_own_run
 from agent_os.core.handle import Writing as Piece
 from agent_os.core.ports import (
     Clock,
@@ -329,6 +331,25 @@ def end_user_router(
     ) -> AsyncIterator[EndUserMessage | SkipJsonSchema[ServerSentEvent]]:
         async for frame in _framed(stream.items()):
             yield frame
+
+    # 결말은 이 요청의 응답이 아니라 이미 열린 스트림으로 간다(ADR 0075). 그래서 202 이고 본문이
+    # 없다. 404 는 결정과 같다. 409 는 자기 실행을 멈출 수 없는 까닭이고 메시지가 가른다 — 승인을
+    # 기다림, 이미 끝남, 이 서버가 맡아 돌리지 않음(`stopping`). 429 는 없다. 계정이 없는 중지라
+    # 끝남 이벤트의 계정 칸이 빈다. `async def` 인 까닭은 `stop_own_run` 의 독스트링에 있다.
+    @router.post(
+        f"{_RUNS}/{{run_id:verbatim}}/stop",
+        operation_id="stop_end_user_run",
+        summary="서명한 최종 사용자의 도는 실행을 멈춘다. 결말은 열린 스트림으로 온다",
+        status_code=202,
+        response_class=Response,
+        responses=documented_errors(401, 404, 409, 422),
+    )
+    async def stop_end_user_run(
+        run_id: Annotated[str, Path(pattern=RUN_ID_PATTERN)], request: Request
+    ) -> Response:
+        user = _signed_in(request)
+        stop_own_run(runs, trace, RunId(run_id), user.principal, user.site.agents, account=None)
+        return Response(status_code=202)
 
     return router
 
