@@ -83,3 +83,5 @@ open-session이 연 꼴이 아니라 사람이 붙여 넣어 연 세션이다(�
 - 헌법 문구가 바뀌었다(`operations.md`, 판 3.4.16). PR 본문에 적는다.
 - 배포 e2e를 다시 돌려야 하면 이 컨테이너의 이미지가 새 컨테이너에는 없다. `up_real` 프로브의 `build_images(/root/.ccr/ca-bundle.crt)`로 여섯을 짓고 `AGENT_OS_STANDALONE_NAMESPACE`·`VERSION`, `AGENT_OS_REFERENCE_NAMESPACE`·`VERSION`·`CA_BUNDLE`을 준다.
 - 회고 후보: `web-verify`의 스토리 시험이 pytest와 함께 도는 부하에서 실패했다(위 검사 절). 메모리 부족 알림이 함께 왔다.
+- 인계 때의 푸시는 `PUSH_BEHIND_OK=1`로 했다. 푸시 훅이 `origin/dev`보다 1커밋(`1974609`, #922) 뒤처졌다고 막았고, 열린 PR이 없어 이 푸시는 CI를 돌리지 않는다(`ci.yml`의 `push`는 main과 dev뿐이다). **PR을 열기 전에** `git merge origin/dev`로 합치고 `uv run python tools/run_checks.py`, ruff 둘, `uv run python tools/sibling_overlap.py`를 지난다.
+- 위 `web-verify` 실패는 #922가 dev에 남긴 대기열 항목 `storybook-browser-connection-drops-precommit`과 같은 종류로 보인다(파일 이름만 봤다). 회고에서 회차로 센다.
