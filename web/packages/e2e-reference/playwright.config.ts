@@ -1,4 +1,4 @@
-// 통합 배포 e2e(deploy-package 명세 Testing Decisions "통합 배포 시험", 티켓 13). 묶음을 짓고 풀어 관리 명령으로 띄운 두 묶음을
+// 통합 배포 e2e(deploy-package 명세 Testing Decisions "통합 배포 시험", 티켓 13, 14). 묶음을 짓고 풀어 관리 명령으로 띄운 두 묶음을
 // 실제 브라우저로 지난다. 준비는 e2e/stack.ts 다. CI 의 e2e-reference 잡이 base 가 main 인 PR 과 main 푸시에서 돌고
 // pre-commit 에는 없다. 로컬 명령과 필요한 것은 CLAUDE.md 의 검증 명령 절에 있다.
 //

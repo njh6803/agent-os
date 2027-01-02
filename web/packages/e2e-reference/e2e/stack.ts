@@ -4,7 +4,8 @@
  *
  * 1. Agent OS 이미지 여섯을 짓고(또는 환경 변수로 받고) 11 의 명령(`tools/release.py reference-bundle`)으로 통합 배포의 묶음을
  *    짓는다. 문서 검색 서버의 묶음은 잠금 파일의 주소에서 받고 해시를 대 본다.
- * 2. 묶음을 풀어, 묶음에서 나온 `manage.sh` 로 `setup` 과 `up` 을 친다.
+ * 2. 묶음을 풀어, 묶음에서 나온 `manage.sh` 로 `setup` 과 `up` 을 친다. `setup` 에는 지어낸 모델 서버의 키를 환경
+ *    변수로 준다. 진단 사례가 그 키가 진단 폴더에 없음을 본다.
  * 3. 양쪽의 첫 계정을 안내의 서버 명령으로 만들고, `manage.sh link-search` 를 친 뒤, 문서 하나를 안내의 명령으로 넣는다.
  *
  * 답을 쓰는 모델은 가짜 모델 서버(`tests/adapters/fake_model_server.py`)가 통합 배포의 밖, 곧 이 기계에서 낸다. 문서 검색
@@ -35,18 +36,18 @@ import {
   JOIN_NETWORK,
   MARKER_ENV,
   MODEL_CACHE_ENV,
+  MODEL_KEY_ENV,
   MODEL_NAME,
   MODEL_PORT_ENV,
   NAMESPACE_ENV,
   SERVER_NAME,
   VERSION_ENV,
 } from "./env.ts";
-import { Folder, operatorEnv, type Side } from "./folder.ts";
-import { redact } from "./redact.ts";
+import { Folder, operatorEnv, SIDES } from "./folder.ts";
+import { saveLogs, LOGS } from "./logs.ts";
+import { manage } from "./operations.ts";
 
-const LOGS = join(import.meta.dirname, "..", "test-results");
 const PUBLISHED_PORTS = [80, 443, 3000, 8443, 8444, 8445, 9443];
-const SIDES: readonly Side[] = ["agent-os", "rag-engine"];
 const ACCOUNT_NAME = "e2e-operator";
 // 문서 검색 서버에는 임베딩 모델 처음 내려받기가 든다. 관리 명령의 대기 한도(1800초)보다 넉넉히 둔다.
 const MINUTE_MS = 60_000;
@@ -59,12 +60,13 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
 
   const stack = createStack({ prefix: "agent-os-reference-e2e-", logs: LOGS });
   const password = newAccountPassword();
+  const modelKey = randomBytes(32).toString("hex");
   let bundle: string | undefined;
   let images: Images | undefined;
   const cleanup = async (): Promise<void> => {
     try {
       if (bundle !== undefined && images !== undefined) {
-        await takeDown(stack, bundle, images, [password]);
+        await takeDown(stack, bundle, images, [password, modelKey]);
       }
     } finally {
       await stack.teardown();
@@ -82,19 +84,25 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
       key: join(stack.work, "privkey.pem"),
     };
     await selfSignedCertificate(certificate.cert, certificate.key, stack.work);
-    await manage(bundle, [
-      "setup",
-      "--server-name",
-      SERVER_NAME,
-      "--tls-cert",
-      certificate.cert,
-      "--tls-key",
-      certificate.key,
-      "--model-url",
-      `http://${await hostAddress()}:${String(port)}/v1`,
-      "--model-name",
-      MODEL_NAME,
-    ]);
+    await manage(
+      bundle,
+      [
+        "setup",
+        "--server-name",
+        SERVER_NAME,
+        "--tls-cert",
+        certificate.cert,
+        "--tls-key",
+        certificate.key,
+        "--model-url",
+        `http://${await hostAddress()}:${String(port)}/v1`,
+        "--model-name",
+        MODEL_NAME,
+      ],
+      10 * MINUTE_MS,
+      // 관리 명령이 키를 환경 변수로 받는 길이다(옵션으로는 받지 않는다). 가짜 서버만 받는 지어낸 값이다.
+      { MODEL_SERVER_API_KEY: modelKey },
+    );
     await manage(bundle, ["up"], UP_MS);
 
     const agentOs = new Folder(bundle, "agent-os");
@@ -117,6 +125,7 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
     publish(ACCOUNT_PASSWORD_ENV, password);
     publish(MODEL_PORT_ENV, String(port));
     publish(MARKER_ENV, marker);
+    publish(MODEL_KEY_ENV, modelKey);
     return cleanup;
   } catch (error: unknown) {
     // 거두기의 실패가 준비가 멈춘 까닭을 가리지 않게 한다.
@@ -125,15 +134,6 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
     });
     throw error;
   }
-}
-
-/** 묶음에서 나온 관리 명령을 운영자처럼 묶음 폴더에서 친다. 표준 입력은 터미널이 아니라 묻지 않는다. */
-function manage(
-  bundle: string,
-  args: readonly string[],
-  timeoutMs = 10 * MINUTE_MS,
-): Promise<string> {
-  return succeed("bash", ["manage.sh", ...args], { cwd: bundle, env: operatorEnv(), timeoutMs });
 }
 
 async function requireNoLeftovers(): Promise<void> {
@@ -362,22 +362,7 @@ async function takeDown(
   secrets: readonly string[],
 ): Promise<void> {
   const failures: string[] = [];
-  mkdirSync(LOGS, { recursive: true });
-  for (const side of SIDES) {
-    // 로그를 못 남겨도 배치는 내려야 다음 실행이 막히지 않는다.
-    try {
-      const logs = await new Folder(bundle, side).call(
-        ["logs", "--no-color", "--timestamps"],
-        2 * MINUTE_MS,
-      );
-      writeFileSync(
-        join(LOGS, `compose-${side}.log`),
-        redact(`${logs.stdout}\n${logs.stderr}`, secrets),
-      );
-    } catch (error) {
-      console.error(`${side} 의 로그를 남기지 못했다: ${String(error)}`);
-    }
-  }
+  await saveLogs(bundle, secrets);
   const attempt = async (what: string, command: string, args: readonly string[], cwd: string) => {
     const outcome = await run(command, args, { cwd, env: operatorEnv(), timeoutMs: 5 * MINUTE_MS });
     if (outcome.code !== 0) {
