@@ -31,8 +31,9 @@ name: ci
 # 가리지 않고 같은 검사 잡 열하나와 그 결과를 모으는 verify 가 돈다(dev 로 가는 문서만의 PR 은 잡 안의 검사를 줄인다, 위).
 # 푸시는 main 과 dev 둘이다. base 가 main 인 PR 과 main 푸시에서만 실제로 더 도는 검사는 셋이다. LLM
 # 호출 테스트의 llm 잡(ci-llm-job 티켓)과, 실제 이미지로 띄우는 compose e2e 인 e2e-standalone 잡의
-# 시험(release-image 티켓 09, ADR 0043 CI 분담)과 통합 배포를 설치부터 답까지 밟는 e2e-reference 잡의 시험
-# (deploy-package 티켓 13, ADR 0072)이다. 배포 e2e 둘은 그 밖의 PR 과 푸시에서도 잡 안에서 곧바로 성공으로 끝난다.
+# 시험(release-image 티켓 09, ADR 0043 CI 분담)과 통합 배포를 설치부터 답까지, 이어 운영 명령(백업, 진단, 토큰 바꾸기,
+# 끄기)까지 밟는 e2e-reference 잡의 시험(deploy-package 티켓 13, 14, ADR 0072)이다. 배포 e2e 둘은 그 밖의 PR 과 푸시에서도
+# 잡 안에서 곧바로 성공으로 끝난다.
 on:
   push:
     branches: [main, dev]
@@ -665,13 +666,14 @@ jobs:
           path: web/packages/e2e-standalone/test-results/
           retention-days: 14
 
-  # 통합 배포 e2e(deploy-package 티켓 13, ADR 0072 결정 "자동 시험"). 저장소에서 Agent OS 이미지 여섯을 짓고 통합 배포의
-  # 묶음(tools/release.py reference-bundle)을 풀어, 운영자의 "1시간의 길"을 관리 명령과 브라우저로 지난다(준비는
-  # web/packages/e2e-reference/e2e/stack.ts). 문서 검색 서버는 잠금 파일이 고정한 판의 진짜 이미지이고 임베딩 모델(약 2.2GiB)은
-  # 아래 캐시에 둔다. 도는 때와 그 밖에서 성공으로 끝나는 까닭은 e2e-standalone 과 같다. timeout-minutes 60 은 잡 시간의
-  # 배수가 아니라 시험 안쪽의 대기 상한에서 나온다. 준비의 `up` 대기 상한(45분, e2e/stack.ts)에 그 앞의 준비를 더한 것보다
+  # 통합 배포 e2e(deploy-package 티켓 13, 14, ADR 0072 결정 "자동 시험"). 저장소에서 Agent OS 이미지 여섯을 짓고 통합
+  # 배포의 묶음(tools/release.py reference-bundle)을 풀어, 운영자의 "1시간의 길"을 관리 명령과 브라우저로 지나고 이어 백업,
+  # 진단, 토큰 바꾸기, 끄기를 친다(준비는 web/packages/e2e-reference/e2e/stack.ts). 문서 검색 서버는 잠금 파일이 고정한
+  # 판의 진짜 이미지이고 임베딩 모델(약 2.2GiB)은 아래 캐시에 둔다. 도는 때와 그 밖에서 성공으로 끝나는 까닭은
+  # e2e-standalone 과 같다. timeout-minutes 60 은 잡 시간의 배수가 아니라 시험 안쪽의 대기 상한에서 나온다. 준비의 `up` 대기 상한(45분, e2e/stack.ts)에 그 앞의 준비를 더한 것보다
   # 커야, `up` 이 멈춰도 잡이 끊기기 전에 시험이 두 묶음의 로그를 남긴다. 뒤의 색인 대기(30분)가 멈추는 것도 `up` 이 짧게
-  # 끝났으면 60분 안에 들지만, `up` 이 오래 걸린 뒤에 색인까지 멈추면 로그 없이 끊길 수 있다(상한을 더해 본 어림). 모델
+  # 끝났으면 60분 안에 들지만, `up` 이 오래 걸린 뒤에 색인까지 멈추면 로그 없이 끊길 수 있다(상한을 더해 본 어림). 준비
+  # 뒤의 사례(티켓 14 의 운영 사례 포함)는 사례마다 상한이 있고, 이 셈에는 넣지 않았다. 모델
   # 캐시가 빈 첫 CI 실행(2027-01-01, 실행 53141139320)에서 잡은 7분 2초였고 그 가운데 시험 스텝이 5분 45초였다. 티켓 01 의
   # 측정(.scratch/deploy-package/probes/joint_runner/)의 잡은 7분 48초였다. 첫 CI 실행은 ticket 잡이 빨개 프로브(머리
   # 주석)가 세지 않으므로, 그 시간은 gh api 의 잡 목록에서 읽었다.

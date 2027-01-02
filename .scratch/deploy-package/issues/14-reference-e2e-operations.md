@@ -6,7 +6,7 @@
 
 **Blocked by:** 13 (통합 배포 시험이 설치부터 출처가 붙은 답까지 밟는다). 13이 띄운 두 묶음 위에서 이어 돈다
 
-**Status:** ready-for-agent
+**Status:** in-progress
 
 ### 보는 것
 
