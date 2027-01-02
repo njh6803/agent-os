@@ -159,6 +159,7 @@ OPEN_AGENTS = frozenset(
         "narrating",
         "both",
         "forged-pause",
+        "forged-pause-return",
     )
 )
 
@@ -402,8 +403,16 @@ class ForgedPauseAgent:
         yield RunFinished(run_id=ctx.run_id, ts=ctx.now(), output="다 했다")
 
 
+class ForgedPauseReturnAgent:
+    """일시정지를 지어내 낸 뒤 끝남 없이 돌아온다. 런타임은 그 실행을 실패로 끝낸다."""
+
+    async def run(self, request: str, ctx: AgentContext) -> AsyncIterator[Event]:
+        yield RunPaused(run_id=ctx.run_id, ts=ctx.now(), tool="add", args={"a": 2, "b": 3})
+
+
 AGENTS: Mapping[str, BaseAgent] = {
     "forged-pause": ForgedPauseAgent(),
+    "forged-pause-return": ForgedPauseReturnAgent(),
     "echo": EchoAgent(),
     "asking": AskingAgent(),
     "looping": AskingAgent(),
@@ -453,6 +462,7 @@ MANIFESTS = {
     "narrating": _manifest("narrating"),
     "both": _manifest("both", mcp=["calc-server"]),
     "forged-pause": _manifest("forged-pause", mcp=["calc-server"]),
+    "forged-pause-return": _manifest("forged-pause-return", mcp=["calc-server"]),
 }
 UNLOADABLE_REASON = "진입점을 불러올 수 없다: plugins/agents/unloadable/agent.py"
 UNWIRED_REASON = "지정한 mcp 플러그인이 없다: no-such-server"
@@ -3760,13 +3770,16 @@ async def test_결말을_쓰기_전에_거듭_보낸_멈추기도_202다() -> No
     app = _app(trace=trace, tools=tools)
 
     async with _serving(app) as client:
-        start, _ = await _held(app, _starting(_token()), _start("working"))
-        async with asyncio.timeout(5):
-            await reached.wait()
-        first = await client.post(_stop_path("run-1"), headers=_as())
-        second = await client.post(_stop_path("run-1"), headers=_as())
-        before_release = trace.events[-1].type
-        release.set()
+        try:
+            start, _ = await _held(app, _starting(_token()), _start("working"))
+            async with asyncio.timeout(5):
+                await reached.wait()
+            first = await client.post(_stop_path("run-1"), headers=_as())
+            second = await client.post(_stop_path("run-1"), headers=_as())
+            before_release = trace.events[-1].type
+        finally:
+            # 앞에서 실패해도 닫기를 풀어야 수명이 닫힌다. 닫기는 취소를 막고 기다린다
+            release.set()
         async with asyncio.timeout(5):
             await start
 
@@ -3815,17 +3828,40 @@ async def test_결말을_쓴_실행이_도구_연결을_닫느라_남아_있어�
     app = _app(trace=trace, tools=SlowClosingTools(release))
 
     async with _serving(app) as client:
-        start, _ = await _held(app, _starting(_token()), _start(agent))
-        await _until(lambda: trace.events[-1].type == ending)
-        before = list(trace.events)
-        response = await client.post(_stop_path("run-1"), headers=_as())
-        after = list(trace.events)
-        release.set()
+        try:
+            start, _ = await _held(app, _starting(_token()), _start(agent))
+            await _until(lambda: trace.events[-1].type == ending)
+            before = list(trace.events)
+            response = await client.post(_stop_path("run-1"), headers=_as())
+            after = list(trace.events)
+        finally:
+            release.set()
         async with asyncio.timeout(5):
             await start
 
     assert (response.status_code, response.json()["message"]) == (409, message)
     assert after == before
+
+
+async def test_지어낸_일시정지로_돌아온_실행이_닫는_동안은_승인_대기의_409다() -> None:
+    """알려진 한계를 고정한다. 실패가 이미 정해졌지만 쓰기 전이라 "이미 끝난 실행이다"가 맞는
+    자리인데, 트레이스만으로는 진짜 일시정지와 가를 수 없다."""
+    release = asyncio.Event()
+    trace = FakeTrace()
+    app = _app(trace=trace, tools=SlowClosingTools(release))
+
+    async with _serving(app) as client:
+        try:
+            start, _ = await _held(app, _starting(_token()), _start("forged-pause-return"))
+            await _until(lambda: trace.events[-1].type == "run_paused")
+            response = await client.post(_stop_path("run-1"), headers=_as())
+        finally:
+            release.set()
+        async with asyncio.timeout(5):
+            await start
+
+    assert (response.status_code, response.json()["message"]) == (409, PAUSED_RUN)
+    assert trace.events[-1].type == "run_failed", "멈추지 않은 실행이어야 이 시험이 뜻을 갖는다"
 
 
 async def test_에이전트가_지어낸_일시정지_뒤에도_도는_실행은_멈춘다() -> None:

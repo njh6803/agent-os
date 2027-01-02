@@ -80,6 +80,31 @@ PR 직전 리뷰에 밀 주장(반영하며 새로 쓴 문장):
 - 전체 검사는 커밋의 pre-commit에 맡긴다.
 - 첫 커밋 시도는 변이 표 검사에서 멈췄다. `.scratch/end-user-continuation/probes/contract_mutations.toml`의 "관리 클라이언트가 최종 사용자의 이어 가기 경로를 안다"가 `clients.ts`의 옛 두 줄을 원문으로 들고 있었다. 원문을 지금 코드에 맞추고, 표가 커밋에 들면서 요구된 실패 표지(`expect_output`)를 더했다. `tools/mutate.py … --since HEAD`에서 그 변이 1개가 기대대로 빨갰다(`clients.test-d.ts` TS2344 둘).
 
+## 커밋 뒤
+
+- 커밋 `87875927`. pre-commit 전체 초록(ruff 둘, 변이 표, `pyright`와 `pyright-linux`, `web-verify`, `pytest`. 검사 묶음 1040초).
+- 남은 것: `-m llm`·`-m llm_widget`·`-m llm_portal`, 위젯·위젯 테스트 페이지·관리 화면 e2e, 위젯 사진 비교, 로컬 모델 시험(`--yes` 없이 쳐 본 예상 비용은 어림 $0.27·최악 $0.81, 사용자 확인 전에는 띄우지 않는다), 티켓 done, PR.
+
+## PR 직전 리뷰 (CodeRabbit CLI 0.7.5, 커밋 `87875927`)
+
+CLI 리뷰가 끝까지 돌았다(`review_completed`, 파일 33, CLI 지적 1. `Seat: not assigned`). Critical·Major 0, 유효 1, 보류 1, 오탐 0.
+
+- (유효 Minor, 고침) `SlowClosingTools`를 쓰는 시험 둘이 `release.set()` 전에 실패하면 빨개지지 않고 멈췄다. `try/finally`로 감쌌다. CLI는 major로 냈고 시험에만 걸려 서브에이전트가 Minor로 낮췄다.
+- (보류 Minor, 남김) 에이전트가 지어낸 `run_paused`가 마지막 줄인 채 끝이 정해진 실행은 닫는 동안 "승인을 기다리며 멈춘 실행이다"가 나간다. 명세의 문구는 "이미 끝난 실행이다"다. 신뢰 경계 밖의 플러그인에서 닫는 동안에만 나고 문구만 틀리며, 트레이스만으로는 진짜 일시정지와 가르지 못한다. 시험 `test_지어낸_일시정지로_돌아온_실행이_닫는_동안은_승인_대기의_409다`로 고정하고 `_why` 독스트링과 `channel.md`에 적었다. 이 시험의 빨강은 변이로 보지 않았다.
+- (주장 확인) "받아들일지는 core 가 정하고"는 실행 중 목록에 없으면 채널이 거절하는 것이 빠져 "실행 중 목록과 core 가 정하고"로 고쳤다.
+- 다시 돌린 것: `test_end_user.py`의 멈추기 시험 17 passed, `ruff check` 통과.
+
+## 실제 모델 시험과 화면 시험 (2027-01-02)
+
+- `-m llm`: 26 passed(413초). LLM 토큰 합계 304,474(입력 298,135, 출력 6,339). 트레이스 35개, 모델 호출 70건, 트레이스를 남기지 않은 시험 2개는 세지 못했다. 시험한 코드는 `87875927`에 리뷰 반영분(커밋 전)이 얹힌 작업 트리다.
+- `-m llm_widget`: 2 passed(119초). LLM 토큰 합계 24,045(입력 23,710, 출력 335). 트레이스 3개, 모델 호출 6건.
+- `-m llm_portal`: 1 passed(173초). LLM 토큰 합계 28,454(입력 28,141, 출력 313). 트레이스 5개, 모델 호출 8건.
+- 위젯 e2e: 59 passed(2.8분).
+- 위젯 테스트 페이지 e2e: 81 passed, 1 failed(`sites.e2e.ts:443`, 다크 모드 스위치를 5초 안에 찾지 못함). 실패 화면(`error-context.md`)에 고지 확인 덮개(`dialog`)가 떠 있어, 대기열 `portal-e2e-dialog-overlay-closes-settings-menu`의 앞선 모양과 같다(4회차, 회고 때 항목에 적는다). 같은 코드로 그 시험만 다시 돌리자 1 passed였다. 시험은 고치지 않았다.
+- 관리 화면 e2e: 28 passed(1.9분).
+- 위젯 사진 비교(`pnpm -C web visual:widget`, Docker): 124 passed(2.9분).
+- 푸시 훅이 `origin/dev`에 뒤처졌다고 막아(`8310bcbe`, deploy-package 15, PR 923. 이 브랜치의 파일과 겹치지 않음) 충돌 없이 합쳤다. 합친 상태의 검증은 리뷰 반영 커밋의 pre-commit에 맡긴다.
+
 ## 인계 지시문
 
 ```

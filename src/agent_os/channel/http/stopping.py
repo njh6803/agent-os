@@ -34,8 +34,9 @@ def stop_own_run(
     `async def` 여야 한다 — 동기 라우트는 FastAPI 가 워커 스레드에서 돌려 이 걸음이 이벤트 루프
     밖으로 나간다.
 
-    **받아들일지는 core 가 정하고 트레이스의 상태는 거절 문구만 고른다** — 에이전트가 지어낸
-    `run_paused` 가 마지막 줄이어도 실행은 돌고 있어, 트레이스를 먼저 보고 거절하면 멈출 길이 없다.
+    **받아들일지는 실행 중 목록과 core 가 정하고 트레이스의 상태는 거절 문구만 고른다** — 에이전트가
+    지어낸 `run_paused` 가 마지막 줄이어도 실행은 돌고 있어, 트레이스를 먼저 보고 거절하면 멈출 길이
+    없다.
     """
     events = read_own_run(trace, run_id, principal, visible_agents).events
     outcome = runs.stop(run_id, account)
@@ -51,7 +52,10 @@ def stop_own_run(
 def _why(status: RunStatus, outcome: StopOutcome) -> str:
     """받아들이지 않은 중지의 문구. 트레이스가 말하는 결말이 먼저다 — 마지막 이벤트를 쓴 실행이
     도구 연결을 닫는 동안 실행 중 목록에 남는다. 트레이스에 결말이 없는데 core 가 거절했으면 결말이
-    정해졌지만 아직 쓰지 않은 실행이다."""
+    정해졌지만 아직 쓰지 않은 실행이다.
+
+    알려진 한계: 에이전트가 지어낸 `run_paused` 가 마지막 줄인 채 끝이 정해진 실행은 "승인을
+    기다리며 멈춘 실행이다"로 나간다 — 트레이스만으로는 진짜 일시정지와 가르지 못한다."""
     if status == "paused":
         return _PAUSED
     if status == "unfinished" and outcome is StopOutcome.NOT_DRIVEN:
