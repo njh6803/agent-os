@@ -27,7 +27,7 @@ const SHORT_ARGS = argsText({
 });
 
 function approval(state: ApprovalState, args = LONG_ARGS): Approval {
-  return { pauseId: 7, tool: "payments.refund", args, after: 1, state };
+  return { pauseId: 7, tool: "payments.refund", args, state };
 }
 
 const WAITING: ApprovalState = { kind: "waiting", sending: null, notice: null };

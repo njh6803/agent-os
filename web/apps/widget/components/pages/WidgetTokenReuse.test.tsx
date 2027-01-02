@@ -15,6 +15,7 @@ import {
   network,
   rejection,
   stream,
+  writing,
 } from "../../testing/network";
 import {
   focusWindow,
@@ -1070,6 +1071,62 @@ for (const { name, called, notice } of [
   });
 }
 
+/** 대화 안의 글. 숨긴 읽기 영역의 같은 글과 가른다. */
+function drawn(text: string): HTMLElement | null {
+  return within(screen.getByRole("region", { name: "대화" })).queryByText(text, {
+    selector: "ol p",
+  });
+}
+
+test("답을 받던 중에 로그인해 끊으면 쓰던 글은 지우고 굳은 글과 도구 줄과 알림을 남긴다", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  const site = serveTimedTokens();
+  const hold = gate();
+  onStart(() =>
+    stream([
+      frame(0, { type: "started", run_id: "run_1" }),
+      frame(1, { type: "calling", tools: ["orders.cancel"], interim_text: "취소해 보겠습니다." }),
+      frame(2, { type: "progress", tool: "orders.cancel", ok: true }),
+      writing("start", "쓰던 글입니다."),
+      hold.wait,
+    ]),
+  );
+  const user = openWidget();
+  await ask(user, "취소해 줘");
+  await waitFor(() => {
+    expect(drawn("쓰던 글입니다.")).toBeTruthy();
+  });
+
+  returnLoggedIn(site);
+
+  await screen.findByText(CUT_ANSWER);
+  expect(drawn("쓰던 글입니다.")).toBeNull();
+  expect(drawn("취소해 보겠습니다.")).toBeTruthy();
+  expect(screen.getByRole("button", { name: "도구 1개를 불렀습니다" })).toBeTruthy();
+  hold.open();
+});
+
+test("승인을 기다리던 교환에 굳은 글만 있고 도구 줄이 없으면 로그인해도 끊은 답이 아니고 글은 남는다", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  const site = serveTimedTokens();
+  onStart(() =>
+    items(
+      { type: "started", run_id: "run_1" },
+      { type: "written", text: "환불하겠습니다." },
+      { type: "paused", tool: "payments.refund", args: { order: "ORD-1" } },
+    ),
+  );
+  const user = openWidget();
+  await ask(user, "우산 값 환불해 주세요");
+  await screen.findByRole("group", { name: "승인 묻기" });
+
+  returnLoggedIn(site);
+
+  await screen.findByText(UNFINISHED);
+  expect(screen.queryByText(CUT_ANSWER)).toBeNull();
+  expect(drawn("환불하겠습니다.")).toBeTruthy();
+});
+
 test("결정을 보내려고 받은 토큰이 로그인한 것이면 결정을 보내지 않고 승인을 기다리던 교환을 닫는다", async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   const site = serveTimedTokens(10);
@@ -1297,15 +1354,14 @@ function savedPending({
   readonly verified: boolean;
 }): string {
   return JSON.stringify({
-    version: 2,
+    version: 3,
     bundle: { iss: ISSUER, sub },
     verified,
     exchanges: [
       {
         request: "적립금은?",
         runId: "run_7",
-        tools: [],
-        approvals: [],
+        steps: [],
         outcome: { kind: "failed", cause: "login_required", runId: "run_7" },
         login: "waiting",
       },
@@ -1361,15 +1417,14 @@ test("넘겨받지 못하는 로그인이어도 다른 페이지가 저장을 �
   const site = serveTimedTokens();
   const { starts } = await pendingQuestion();
   const other = JSON.stringify({
-    version: 2,
+    version: 3,
     bundle: { iss: ISSUER, sub: MEMBER },
     verified: true,
     exchanges: [
       {
         request: "적립금은?",
         runId: "run_9",
-        tools: [],
-        approvals: [],
+        steps: [],
         outcome: { kind: "finished", output: "다른 페이지의 답" },
       },
     ],

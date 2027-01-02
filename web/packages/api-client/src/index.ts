@@ -18,4 +18,5 @@ export {
   type EndUserItem,
   type Event,
   type StreamFrame,
+  type Writing,
 } from "./stream";

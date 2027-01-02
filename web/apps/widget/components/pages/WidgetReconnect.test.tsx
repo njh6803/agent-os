@@ -10,7 +10,16 @@ import { screen, waitFor, within } from "@testing-library/react";
 import type { UserEvent } from "@testing-library/user-event";
 import { HttpResponse } from "msw";
 import { expect, test, vi } from "vitest";
-import { frame, gate, items, KEEPALIVE, limited, rejection, stream } from "../../testing/network";
+import {
+  frame,
+  gate,
+  items,
+  KEEPALIVE,
+  limited,
+  rejection,
+  stream,
+  writing,
+} from "../../testing/network";
 import { answerTokens, logIn, serveTimedTokens, serveTokens, siteToken } from "../../testing/site";
 import { showDocument } from "../../testing/signals";
 import {
@@ -73,7 +82,7 @@ test("시작 항목 뒤에 결말 없이 닫히면 받은 도구 줄을 둔 채 
   expect(within(band()).getByRole("progressbar", { name: CUT })).toBeTruthy();
   expect(screen.getByText("주문 어디쯤?")).toBeTruthy();
   expect(screen.getByText("orders.lookup")).toBeTruthy();
-  // 끊긴 동안 목록에는 도구 줄만 남고 진행 표시는 띠가 맡는다(화면 디자인 mk-reconnect).
+  // 끊긴 동안 목록에는 받은 것이 남고 진행 표시는 띠가 맡는다(화면 디자인 mk-reconnect).
   expect(screen.queryByRole("progressbar", { name: "요청을 처리하고 있습니다." })).toBeNull();
   expect(screen.queryByText(/처리하지 못했습니다/)).toBeNull();
   expect(subscribed).toEqual([]);
@@ -737,3 +746,132 @@ for (const { name, lifetime, signal } of [
     expect(subscribed).toEqual([]);
   });
 }
+
+// --- 쓰고 있는 글과 다시 잇기(answer-streaming 티켓 06) ---
+
+/** 대화 안의 글. 숨긴 읽기 영역의 같은 글과 가른다. */
+function drawn(text: string): HTMLElement | null {
+  return within(screen.getByRole("region", { name: "대화" })).queryByText(text, {
+    selector: "ol p",
+  });
+}
+
+/** 시작 항목과 쓰고 있는 글의 첫 조각을 받고 결말 없이 닫힌다. */
+const CUT_WHILE_WRITING = () =>
+  stream([frame(0, { type: "started", run_id: "run_1" }), writing("start", "쓰던 글입니다.")]);
+
+for (const { name, pieces, expected } of [
+  {
+    name: "다시 받은 글(so_far)만 있으면 간격이 늘어난다",
+    pieces: () => [writing("so_far", "쓰던 글입니다.")],
+    expected: [1, 2, 4],
+  },
+  {
+    name: "새로 쓴 조각(more)을 받으면 간격이 처음으로 돌아간다",
+    pieces: () => [writing("so_far", "쓰던 글"), writing("more", "입니다.")],
+    expected: [1, 1, 1],
+  },
+  {
+    name: "새 글(start)을 받으면 간격이 처음으로 돌아간다",
+    pieces: () => [writing("start", "새로 쓴 글입니다.")],
+    expected: [1, 1, 1],
+  },
+]) {
+  test(`다시 이은 구독이 또 끊길 때 ${name}`, async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    serveTokens();
+    onStart(CUT_WHILE_WRITING);
+    const subscribed = onSubscribe(() => stream(pieces()));
+    const user = openWidget();
+    await ask(user, "주문 어디쯤?");
+    await screen.findByRole("progressbar", { name: CUT });
+    const cutAt = Date.now();
+
+    for (const [index, seconds] of expected.entries()) {
+      await advance(seconds * 1_000);
+      await waitFor(() => {
+        expect(subscribed).toHaveLength(index + 1);
+      });
+      await screen.findByRole("progressbar", { name: CUT });
+    }
+
+    expect(gaps(cutAt, subscribed)).toEqual(expected);
+  });
+}
+
+test("다시 잇는 동안에는 쓰던 글이 남고, 끝내 잇지 못하면 쓰던 글만 지운다", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  serveTokens();
+  onStart(() =>
+    stream([
+      frame(0, { type: "started", run_id: "run_1" }),
+      frame(1, { type: "calling", tools: ["orders.lookup"], interim_text: "주문을 보겠습니다." }),
+      writing("start", "쓰던 글입니다."),
+    ]),
+  );
+  onSubscribe(() => rejection(401));
+  const user = openWidget();
+  await ask(user, "주문 어디쯤?");
+  await screen.findByRole("progressbar", { name: CUT });
+  // 쓰고 있는 글은 앞에서부터 풀려 나온다.
+  await waitFor(() => {
+    expect(drawn("쓰던 글입니다.")).toBeTruthy();
+  });
+
+  await advance(1_000);
+
+  await screen.findByText("로그인 정보를 받지 못했습니다.");
+  expect(drawn("쓰던 글입니다.")).toBeNull();
+  expect(drawn("주문을 보겠습니다.")).toBeTruthy();
+});
+
+test("다 쓴 글 뒤에 끊겼다 다시 받은 덜 온 새 글은 승인을 기다리며 멈춰도 굳지 않는다", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  serveTokens();
+  onStart(() =>
+    stream([
+      frame(0, { type: "started", run_id: "run_1" }),
+      frame(1, { type: "written", text: "다 쓴 글입니다." }),
+    ]),
+  );
+  onSubscribe(() =>
+    stream([
+      writing("so_far", "새로 시작한 글"),
+      frame(2, { type: "paused", tool: "payments.refund", args: { order: "ORD-1" } }),
+    ]),
+  );
+  const user = openWidget();
+  await ask(user, "환불해 주세요");
+  await screen.findByRole("progressbar", { name: CUT });
+
+  await advance(1_000);
+
+  await screen.findByRole("group", { name: "승인 묻기" });
+  expect(drawn("새로 시작한 글")).toBeNull();
+  expect(drawn("다 쓴 글입니다.")).toBeNull();
+});
+
+test("조각이 오는 동안은 45초 침묵으로 세지 않는다", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  serveTokens();
+  const piece = gate();
+  const never = gate();
+  onStart(() =>
+    stream([
+      frame(0, { type: "started", run_id: "run_1" }),
+      piece.wait,
+      writing("start", "쓰는 중"),
+      never.wait,
+    ]),
+  );
+  const user = openWidget();
+  await ask(user, "주문 어디쯤?");
+  await screen.findByRole("progressbar", { name: "요청을 처리하고 있습니다." });
+
+  await advance(40_000);
+  piece.open();
+  await advance(100);
+  await advance(40_000);
+
+  expect(cutBand()).toBeNull();
+});

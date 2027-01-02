@@ -73,6 +73,17 @@ async function send(page: Page, request: string): Promise<void> {
   await page.getByRole("button", { name: "보내기" }).click();
 }
 
+/**
+ * 결말이 오기를 기다린다. 답의 글은 결말보다 먼저 나타나므로 글이 보이는 것으로는 끝을 알 수 없다. 실행이 도는 동안에는
+ * 입력이 있어도 '보내기'가 막혀 있어, 아무 글이나 넣고 '보내기'가 눌리게 되기를 기다린 뒤 지운다.
+ */
+async function waitForOutcome(page: Page): Promise<void> {
+  const box = page.getByRole("textbox", { name: "질문" });
+  await box.fill("다음 질문");
+  await expect(page.getByRole("button", { name: "보내기" })).toBeEnabled({ timeout: ANSWER_MS });
+  await box.fill("");
+}
+
 /** 대화의 `index` 번째(0부터) 출력. 문단이 아니라, 숨긴 "출력: " 과 마크다운 부품을 함께 감싼 요소라 숨긴 글의 부모를 찾는다. */
 function outputAt(page: Page, index: number): Locator {
   return page
@@ -92,6 +103,7 @@ async function shownOutput(page: Page, request: string, index = 0): Promise<void
   // 실행이 실패하면 출력 대신 위험 알림이 선다. 그때는 답을 기다리는 시간을 다 쓰지 않는다.
   await expect(output.or(failure(page))).toBeVisible({ timeout: ANSWER_MS });
   await expect(failure(page), "출력 대신 실패 알림이 섰다").toHaveCount(0);
+  await waitForOutcome(page);
 
   // 숨긴 "출력: " 까지 그대로 싣는다. 떼는 것은 견주는 규칙(tests/screen_text.py)이 한다.
   test.info().annotations.push({
@@ -117,6 +129,9 @@ function calcRun(request: string, agent: string = LLM_AGENT): StartedRun {
   }
   return run;
 }
+
+// 움직임 줄이기로 띄워 답의 글이 천천히 풀리지 않고 바로 보이게 한다.
+test.use({ contextOptions: { reducedMotion: "reduce" } });
 
 test("첫 사이트에서 고지를 확인한 최종 사용자의 요청 하나에 계산 에이전트가 실제 모델로 답한다", async ({
   page,

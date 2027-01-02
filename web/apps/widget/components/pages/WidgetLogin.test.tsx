@@ -1019,6 +1019,27 @@ describe("로그인 안내와 다시 보내기", () => {
     });
   });
 
+  test("로그인한 뒤 같은 질문을 다시 보내면 앞서 굳은 글도 지운다", async () => {
+    const said = () =>
+      items(
+        { type: "started", run_id: "run_7" },
+        { type: "calling", tools: ["points.mine"], interim_text: "적립금을 확인해 보겠습니다." },
+        { type: "failed", message: "고정 문구", run_id: "run_7", cause: "login_required" },
+      );
+    const { site } = await askedAnonymous([said, answered()]);
+    const interim = () =>
+      within(screen.getByRole("region", { name: "대화" })).queryByText(
+        "적립금을 확인해 보겠습니다.",
+        { selector: "ol p" },
+      );
+    expect(interim()).toBeTruthy();
+
+    returnLoggedIn(site);
+
+    await findOutput("도착 예정입니다.");
+    expect(interim()).toBeNull();
+  });
+
   test("앞 대화가 있으면 다시 보낸 질문은 그 대화의 마지막으로 끝난 실행을 잇는다", async () => {
     const site = serveTimedTokens();
     onStart(FINISHED);

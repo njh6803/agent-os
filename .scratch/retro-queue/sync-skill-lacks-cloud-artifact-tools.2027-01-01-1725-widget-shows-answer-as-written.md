@@ -1,0 +1,1 @@
+- 확인에서 `read_file`이 거절해 `read_shared_artifact`로 읽었다.

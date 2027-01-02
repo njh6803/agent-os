@@ -37,7 +37,7 @@ export type Event = components["schemas"]["Event"];
 export type EndUserItem = components["schemas"]["EndUserItem"];
 
 /** 계약의 조각. 모델이 쓰고 있는 글의 한 토막이고 항목이 아니다. */
-type Writing = components["schemas"]["Writing"];
+export type Writing = components["schemas"]["Writing"];
 
 /** 재개 스트림의 프레임 하나. 술어를 지난 것은 이벤트이고, 지나지 못한 것은 `data` 의 원문 그대로다. */
 export type StreamFrame =

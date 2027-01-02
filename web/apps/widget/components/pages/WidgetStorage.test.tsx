@@ -459,9 +459,9 @@ test("묶음과 run_id 도 넘으면 앞서 저장한 것을 지우고 메모리
 // --- 판과 모양 ---
 
 for (const [label, edit] of [
-  ["판이 1 인", (value: string) => value.replace('"version":2', '"version":1')],
-  ["판이 3 인", (value: string) => value.replace('"version":2', '"version":3')],
-  ["판이 없는", (value: string) => value.replace('"version":2,', "")],
+  ["판이 2 인", (value: string) => value.replace('"version":3', '"version":2')],
+  ["판이 4 인", (value: string) => value.replace('"version":3', '"version":4')],
+  ["판이 없는", (value: string) => value.replace('"version":3,', "")],
   [
     "verified 가 참거짓이 아닌",
     (value: string) => value.replace('"verified":false', '"verified":"no"'),
@@ -473,7 +473,12 @@ for (const [label, edit] of [
   ],
   ["JSON 이 아닌", (value: string) => value.slice(1)],
   ["sub 가 글자가 아닌", (value: string) => value.replace(`"sub":"${SUBJECT}"`, '"sub":7')],
-  ["도구 줄의 성패가 참거짓이 아닌", (value: string) => value.replace('"ok":true', '"ok":"yes"')],
+  ["도구 줄의 상태가 모르는 값인", (value: string) => value.replace('"state":"ok"', '"state":"y"')],
+  ["단계의 종류가 모르는 값인", (value: string) => value.replace('"kind":"tool"', '"kind":"x"')],
+  [
+    "멈춤 표시가 참이 아닌",
+    (value: string) => value.replace('"outcome":{', '"outcome":{"stopped":false,'),
+  ],
   ["교환이 배열이 아닌", (value: string) => value.replace(/"exchanges":\[.*\]/, '"exchanges":{}')],
 ] as const) {
   test(`${label} 저장은 되돌리려 토큰을 묻지 않고(뜰 때의 물음만 간다) 지운 뒤 빈 화면으로 시작한다`, async () => {
@@ -859,10 +864,10 @@ test("질문을 보내려다 저장한 대화가 바뀐 것을 알면 바뀐 대
 
 test("토큰을 받으면 다른 에이전트의 로그인하기 전의 대화도 넘겨받고 끝나지 않은 교환을 닫으며, 그 밖의 대화는 바꾸지 않는다", async () => {
   const unfinished = JSON.stringify({
-    version: 2,
+    version: 3,
     bundle: { iss: ISSUER, sub: SUBJECT },
     verified: false,
-    exchanges: [{ request: "돌던 질문", runId: "run_8", tools: [], approvals: [], outcome: null }],
+    exchanges: [{ request: "돌던 질문", runId: "run_8", steps: [], outcome: null }],
     continueFrom: null,
     reattach: "run_8",
   });
@@ -880,15 +885,14 @@ test("토큰을 받으면 다른 에이전트의 로그인하기 전의 대화�
   });
   expect(sessionStorage.getItem(storageKeyOf("refund-helper"))).toBe(
     JSON.stringify({
-      version: 2,
+      version: 3,
       bundle: { iss: ISSUER, sub: MEMBER },
       verified: true,
       exchanges: [
         {
           request: "돌던 질문",
           runId: "run_8",
-          tools: [],
-          approvals: [],
+          steps: [],
           outcome: { kind: "unfinished", runId: "run_8" },
           login: "cut",
         },
@@ -970,7 +974,7 @@ async function pause(): Promise<void> {
 /** 저장한 대화. 걸린 교환 하나이거나, `overrides` 가 바꾼 것이다. */
 function saved(overrides: Record<string, unknown> = {}): string {
   return JSON.stringify({
-    version: 2,
+    version: 3,
     bundle: { iss: ISSUER, sub: SUBJECT },
     verified: false,
     exchanges: [pendingExchange("waiting")],
@@ -984,8 +988,7 @@ function pendingExchange(login: string): Record<string, unknown> {
   return {
     request: "적립금은?",
     runId: "run_7",
-    tools: [],
-    approvals: [],
+    steps: [],
     outcome: { kind: "failed", cause: "login_required", runId: "run_7" },
     login,
   };
@@ -995,8 +998,7 @@ function finishedExchange(request: string, runId: string, output: string): Recor
   return {
     request,
     runId,
-    tools: [],
-    approvals: [],
+    steps: [],
     outcome: { kind: "finished", output },
   };
 }

@@ -1,0 +1,1 @@
+- `-m llm_widget`의 첫 실행이 `mcp-server-everything`이 없어 calc 두 사례에서 `run_failed`였고, 깐 뒤 유료 회차를 다시 돌렸다.

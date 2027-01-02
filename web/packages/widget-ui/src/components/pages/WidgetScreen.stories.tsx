@@ -147,8 +147,9 @@ export const Conversing: Story = {
         request: "늦으면 환불 받을 수 있어요?",
         runId: "run_0",
         calling: ["refunds.policy"],
-        tools: [{ tool: "orders.lookup", ok: true }],
-        approvals: [],
+        steps: [{ kind: "tool", tool: "orders.lookup", state: "ok" }],
+        draft: null,
+        draftNo: 0,
         outcome: null,
       },
     ],
@@ -170,9 +171,10 @@ const PAUSED_EXCHANGE: Exchange = {
   request: "배송이 늦었으니 우산 값 환불해 주세요.",
   runId: "run_0",
   calling: ["payments.refund"],
-  tools: [{ tool: "orders.lookup", ok: true }],
-  approvals: [
+  steps: [
+    { kind: "tool", tool: "orders.lookup", state: "ok" },
     {
+      kind: "approval",
       pauseId: 3,
       tool: "payments.refund",
       args: JSON.stringify(
@@ -180,10 +182,11 @@ const PAUSED_EXCHANGE: Exchange = {
         null,
         2,
       ),
-      after: 1,
       state: { kind: "waiting", sending: null, notice: null },
     },
   ],
+  draft: null,
+  draftNo: 0,
   outcome: { kind: "paused" },
 };
 
@@ -235,8 +238,9 @@ const CUT_EXCHANGE: Exchange = {
   request: "늦으면 환불 받을 수 있어요?",
   runId: "run_0",
   calling: ["refunds.policy"],
-  tools: [{ tool: "orders.lookup", ok: true }],
-  approvals: [],
+  steps: [{ kind: "tool", tool: "orders.lookup", state: "ok" }],
+  draft: null,
+  draftNo: 0,
   outcome: null,
 };
 
@@ -349,8 +353,9 @@ const FINISHED_EXCHANGE: Exchange = {
   request: "어제 주문한 우산 배송 어디쯤이에요?",
   runId: "run_0",
   calling: [],
-  tools: [{ tool: "shipping.track", ok: true }],
-  approvals: [],
+  steps: [{ kind: "tool", tool: "shipping.track", state: "ok" }],
+  draft: null,
+  draftNo: 0,
   outcome: { kind: "finished", output: "오늘 저녁 6시 전에 도착할 예정입니다." },
 };
 
@@ -436,8 +441,9 @@ export const FailureWithLimit: Story = {
         request: "어제 주문한 우산 배송 어디쯤이에요?",
         runId: null,
         calling: [],
-        tools: [],
-        approvals: [],
+        steps: [],
+        draft: null,
+        draftNo: 0,
         outcome: { kind: "error", offerNew: false },
       },
     ],
@@ -1314,8 +1320,9 @@ export const ExamplesHiddenInConversation: Story = {
         request: "배송은 언제 와요?",
         runId: "run_0",
         calling: [],
-        tools: [],
-        approvals: [],
+        steps: [],
+        draft: null,
+        draftNo: 0,
         outcome: { kind: "finished", output: "내일 도착합니다." },
       },
     ],

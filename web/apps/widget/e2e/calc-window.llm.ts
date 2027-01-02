@@ -7,11 +7,14 @@ import { LLM_AGENT } from "@agent-os/e2e-stack";
 import { expect, test } from "@playwright/test";
 import { stack } from "./env";
 import { send } from "./helpers";
-import { annotateShown } from "./llm-ask";
+import { annotateShown, waitForOutcome } from "./llm-ask";
 
 const OUTPUT_PREFIX = "출력:";
 // 실제 모델의 답을 기다리는 시간. 프로젝트의 시험 제한(playwright.config.ts)보다 짧게 둔다.
 const ANSWER_MS = 150_000;
+
+// 움직임 줄이기로 띄워 답의 글이 천천히 풀리지 않고 바로 보이게 한다.
+test.use({ contextOptions: { reducedMotion: "reduce" } });
 
 test("URL 방식의 창이 연 페이지에 토큰을 물어 받고 계산 에이전트가 실제 모델로 답한다", async ({
   page,
@@ -30,5 +33,6 @@ test("URL 방식의 창이 연 페이지에 토큰을 물어 받고 계산 에�
   const failed = conversation.getByRole("alert");
   await expect(output.or(failed)).toBeVisible({ timeout: ANSWER_MS });
   await expect(failed, "출력 대신 실패 알림이 섰다").toHaveCount(0);
+  await waitForOutcome(popup);
   annotateShown(info, LLM_AGENT, (await output.textContent()) ?? "");
 });
