@@ -105,7 +105,33 @@ CLI 리뷰가 끝까지 돌았다(`review_completed`, 파일 33, CLI 지적 1. `
 - 위젯 사진 비교(`pnpm -C web visual:widget`, Docker): 124 passed(2.9분).
 - 푸시 훅이 `origin/dev`에 뒤처졌다고 막아(`8310bcbe`, deploy-package 15, PR 923. 이 브랜치의 파일과 겹치지 않음) 충돌 없이 합쳤다. 합친 상태의 검증은 리뷰 반영 커밋의 pre-commit에 맡긴다.
 
-## 인계 지시문
+## 둘째 커밋 뒤, 두 번째 인계 (`커밋 뒤`)
+
+이 세션의 지금 제목: `feature/11-stop-routes-on-both-channels`. 사용자의 새 프롬프트는 없었다(첫 지시문뿐). 사용자는 Remote Control로 붙어 있다.
+
+- 커밋 `b64b6e73`(리뷰 반영, 합친 상태 위). pre-commit 전체 초록(검사 묶음 1117초, `web-verify`, `pytest` 포함).
+- 남은 것: 푸시, PR(base dev, 본문 초안 `C:\Users\User\AppData\Local\Temp\claude\s\344593636321\scratchpad\pr-body.md`), `@coderabbitai review`와 봇 회차, 로컬 모델 시험, 티켓 done과 `tools/plan_table.py`, 병합.
+- **로컬 모델 시험의 비용 확인을 아직 받지 못했다.** `llm_local.py run`을 `--yes` 없이 친 어림은 `pods RTX A5000×2` $0.54/h로 30분 $0.27·최악 90분 $0.81, 재고로 넘어가는 조합의 최악은 $1.77(A40×2)이다. 단가는 2026-11-13 웹 요약값이다. 사용자에게 여러 번 물었고 답이 없었다. 아무것도 빌리지 않았다.
+- 회고 때 할 것: 대기열 `portal-e2e-dialog-overlay-closes-settings-menu`에 4회차를 적는다.
+
+open-session을 부른다 2027-01-02T07:51:07Z
+
+## 인계 지시문 (`커밋 뒤`)
+
+```
+다음 작업: .scratch/answer-streaming/issues/11-stop-routes-on-both-channels.md. 위젯과 관리 화면이 실행을 '멈추기' 해 달라고 보낼 서버 주소 둘
+다음 단계: 구현
+어디서: 새 세션. git worktree list에서 그 브랜치가 체크아웃된 자리를 찾아 워크트리면 EnterWorktree(path)로 들어가고 주 체크아웃이면 거기서 잇는다
+시작 프롬프트: /implement .scratch/answer-streaming/issues/11-stop-routes-on-both-channels.md
+브랜치: feature/11-stop-routes-on-both-channels
+모델: Sonnet 5.6 / high. 2의 잇는 지시문
+읽을 것: docs/journal/2027-01-02-1524-stop-routes-on-both-channels.md 의 "둘째 커밋 뒤, 두 번째 인계", .scratch/answer-streaming/issues/08-admin-conversation-shows-answer-as-written.md(나란히 도는 티켓)
+이어받을 상태: 인계: 커밋 뒤. 구현, 셀프 리뷰, PR 직전 리뷰 반영, 커밋 둘, dev 합치기, 실제 모델 시험 셋, e2e 셋, 위젯 사진 비교까지 했다. 남은 것은 푸시, PR, 봇 회차, 로컬 모델 시험(비용 확인을 아직 못 받았으니 사용자에게 먼저 묻는다), 티켓 done, 병합이다. 일지(커밋하지 않은 수정이 있다)는 docs/journal/2027-01-02-1524-stop-routes-on-both-channels.md. 이 PC의 세션은 git commit(문서만 커밋과 병합 충돌 커밋 포함), run_checks.py, 전체나 -n pytest, -m llm, GPU, e2e, web 전체 시험·verify·빌드, Docker 이미지 빌드를 한 번에 한 세션만 한다(중재 세션 local_58cfb1f7-77b8-4448-bbfb-2105441c045d 에게 차례를 청해 "시작하세요"를 받고 끝나면 "끝"을 알린다. GPU는 빌리기 직전에 알리고 답을 받고, 병합하면 알린다. 차례 때문에 --no-verify나 SKIP을 쓰지 않는다)
+확인할 선행 조건: 없음
+이번 요청 범위: PR과 병합까지
+```
+
+## 인계 지시문 (`셀프 리뷰 직전`, 이 세션이 받은 것)
 
 ```
 다음 작업: .scratch/answer-streaming/issues/11-stop-routes-on-both-channels.md. 위젯과 관리 화면이 실행을 '멈추기' 해 달라고 보낼 서버 주소 둘
@@ -119,3 +145,10 @@ CLI 리뷰가 끝까지 돌았다(`review_completed`, 파일 33, CLI 지적 1. `
 확인할 선행 조건: 없음
 이번 요청 범위: PR과 병합까지
 ```
+
+## 이어받은 세 번째 세션 (`커밋 뒤`)
+
+새 사용자 프롬프트는 두 번째 인계의 지시문뿐이다.
+
+- `git push -u origin feature/11-stop-routes-on-both-channels`. `origin/dev`(8310bcbe)는 이미 브랜치에 들어 있었다.
+- 티켓을 `done`으로 바꿨다. 칸마다 대응하는 시험이 있는 것을 `tests/`에서 대조했고, 로컬 모델 시험은 아직 돌리지 않았다. 그 시험이 든 마지막 검증 칸은 통과한 뒤에 표시한다.
