@@ -1,0 +1,2 @@
+- CPU 4개 컨테이너의 첫 커밋 pre-commit에서 pytest와 함께 돈 `web-verify`가 스토리 시험 실패와 브라우저 연결 끊김으로 빨갰고 커널의 메모리 부족 알림이 함께 왔다(다시 친 커밋은 지나갔다).
+- 이어받은 세션의 `tools/run_checks.py`에서 `web-verify`가 chromium 페이지 충돌로 빨갰다. `VITEST_MAX_WORKERS=2`를 준 다음 커밋에서는 지나갔다(한 번 봤다. Vitest 5.0.2 코드가 이 변수를 `maxWorkers`로 읽는 것은 읽었다).
