@@ -452,6 +452,9 @@ def test_주소에서_받지_못하면_까닭과_파일을_주는_길을_적고_
     error = capsys.readouterr().err
     assert "example.invalid" in error
     assert "--rag-engine-bundle" in error
+    # 무엇을 다시 치는지: 손으로 칠 때와 판 내기 워크플로에서 멈췄을 때
+    assert "같은 명령" in error
+    assert "gh run rerun <실행 번호> --failed" in error
     assert not stage.out.exists()
 
 

@@ -47,7 +47,8 @@
 
 못 보는 것:
 
-- 잠금 파일의 주소에서 받는 길은 시험이 `urlopen` 을 바꿔 밟는다. 진짜 주소는 손으로 친다.
+- 잠금 파일의 주소에서 받는 길은 시험이 `urlopen` 을 바꿔 밟는다. 진짜 주소에서 받는 것은
+  이 시험이 아니라 판을 내는 워크플로와 통합 배포 시험과 손으로 친 실행이 본다.
   시간 제한은 연결과 읽기 한 번마다에만 걸려, 조금씩 계속 보내는 서버는 끊지 못한다.
 - `rag-engine/` 는 폴더와 파일의 이름과 내용만 옮긴다. 받은 권한(실행 권한 포함)은 옮기지 않는다.
 - 태그는 이 저장소의 로컬 `git tag` 만 본다. 원격에만 있는 태그는 CI 가 `git fetch --tags` 로 가져온
@@ -772,7 +773,10 @@ def _download(url: str) -> bytes:
         # `ValueError` 는 `urlopen` 이 주소의 꼴을 거절한 것이다
         raise ReleaseError(
             f"문서 검색 서버의 묶음을 받지 못했다({url}): {error}. "
-            "이미 받은 파일이 있으면 --rag-engine-bundle 로 준다"
+            "GitHub 릴리스에 잠시 닿지 못한 것이면 같은 명령을 다시 친다(판 내기 워크플로에서 "
+            "멈췄으면 `gh run rerun <실행 번호> --failed`). 404 면 잠금 파일(rag-engine.lock)의 "
+            "RAG_ENGINE_BUNDLE_URL 을 본다. 손으로 칠 때는 이미 받은 파일을 "
+            "--rag-engine-bundle 로 줘도 된다"
         ) from error
     return data
 

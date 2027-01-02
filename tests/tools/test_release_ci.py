@@ -217,7 +217,12 @@ def test_아무것도_없으면_그대로_진행한다() -> None:
 
 
 def _files(directory: Path, number: str, *, skip: str | None = None) -> None:
-    names = [f"agent-os-{number}.tar.gz", "notes.md", "release.json"]
+    names = [
+        f"agent-os-{number}.tar.gz",
+        f"agent-os-reference-{number}.tar.gz",
+        "notes.md",
+        "release.json",
+    ]
     for image in (*IMAGES, *SCANNED_ONLY):
         names += [f"grype-{image}.json", f"sbom-{image}.spdx.json"]
     for name in names:
@@ -244,6 +249,17 @@ def test_받은_파일이_다_있고_번호와_해시가_같으면_지난다(tmp
 def test_받은_파일이_하나라도_빠지면_실패한다(tmp_path: Path) -> None:
     _files(tmp_path, "0.1.0-rc.1", skip="grype-portal.json")
     with pytest.raises(ReleaseError, match="grype-portal.json"):
+        verify_files(tmp_path, "0.1.0-rc.1", SHA, _digests())
+
+
+@pytest.mark.parametrize(
+    "bundle", ["agent-os-0.1.0-rc.1.tar.gz", "agent-os-reference-0.1.0-rc.1.tar.gz"]
+)
+def test_배포_묶음_둘_가운데_하나만_빠져도_실패한다(tmp_path: Path, bundle: str) -> None:
+    """단독 배포의 묶음과 통합 배포의 묶음은 따로 있어야 한다. 올릴 파일을 고르는 무늬
+    `agent-os-*.tar.gz` 는 둘 다에 맞아서, 여기서 보지 않으면 하나가 빠져도 판이 나간다."""
+    _files(tmp_path, "0.1.0-rc.1", skip=bundle)
+    with pytest.raises(ReleaseError, match=re.escape(bundle)):
         verify_files(tmp_path, "0.1.0-rc.1", SHA, _digests())
 
 

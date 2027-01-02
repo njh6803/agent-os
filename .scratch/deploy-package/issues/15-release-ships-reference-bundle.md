@@ -8,7 +8,7 @@
 
 **Blocked by:** 14 (통합 배포 시험이 백업, 진단, 토큰 거부, 끄기까지 밟는다). 끝까지 시험되지 않은 묶음을 밖에 내지 않는다
 
-**Status:** ready-for-agent
+**Status:** in-progress
 
 헌법의 `docs/constitution/operations.md`를 고치지만 기능의 첫 티켓이 아니다. 고치는 문장이 이 티켓이 올리는 자산의 이름이라 먼저 적을 수 없고, 앞의 티켓은 그 문장에 기대지 않는다.
 

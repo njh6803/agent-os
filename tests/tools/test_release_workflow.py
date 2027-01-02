@@ -10,12 +10,13 @@
 
 from __future__ import annotations
 
+import fnmatch
 import re
 import shutil
 import subprocess
 from pathlib import Path
 
-from tools.release_ci import IMAGES, SCANNED_ONLY
+from tools.release_ci import IMAGES, SCANNED_ONLY, required_files
 
 WORKFLOW = Path(__file__).resolve().parents[2] / ".github" / "workflows" / "release.yml"
 
@@ -204,6 +205,93 @@ def test_이미지_이름의_하이픈은_다이제스트_변수_이름에_남�
     )
     assert done.returncode == 0, done.stderr
     assert done.stdout.splitlines() == [f"{image}=value-{image}" for image in IMAGES]
+
+
+def _steps(job_text: str) -> dict[str, str]:
+    """잡의 단계 이름마다 그 단계의 글. 나온 차례를 지킨다."""
+    parts = re.split(r"^      - name: (.+)$", job_text, flags=re.M)
+    return dict(zip(parts[1::2], parts[2::2], strict=True))
+
+
+def _jobs(text: str) -> tuple[str, str]:
+    build, separator, publish = text.partition("\n  publish:\n")
+    assert separator, "publish 잡을 찾지 못했다"
+    return build, publish
+
+
+REFERENCE_COMMAND = (
+    "python3 tools/release.py reference-bundle "
+    '--number "$NUMBER" --namespace "$NAMESPACE" --out out'
+)
+
+
+def reference_bundle_violations(text: str) -> list[str]:
+    """통합 배포의 묶음을 첫째 잡에서 밖에 내기 전에 짓지 않는 자리."""
+    build, _ = _jobs(text)
+    steps = _steps(build)
+    names = list(steps)
+    building = [name for name, body in steps.items() if REFERENCE_COMMAND in body]
+    if len(building) != 1:
+        return [f"통합 배포의 묶음을 짓는 단계가 {len(building)}개다"]
+    return [
+        f"통합 배포의 묶음을 `{later}` 뒤에 짓는다"
+        for later in ("Docker Hub 로그인", "이미지 올리기", "아티팩트 올리기")
+        if names.index(building[0]) > names.index(later)
+    ]
+
+
+def unuploaded_assets(text: str, number: str) -> list[str]:
+    """검사(`verify_files`)가 드는 파일 가운데 릴리스에 올리는 무늬에 맞지 않는 것. 노트는 본문으로,
+    `release.json` 은 검사에만 쓰여 뺀다."""
+    _, publish = _jobs(text)
+    loop = re.search(r"for file in (.+?); do", _steps(publish)["자산 올리기"])
+    assert loop is not None
+    patterns = loop.group(1).split()
+    return [
+        name
+        for name in required_files(number)
+        if name not in ("notes.md", "release.json")
+        and not any(fnmatch.fnmatchcase(f"files/{name}", pattern) for pattern in patterns)
+    ]
+
+
+def test_이_저장소의_판_내기_워크플로는_통합_배포의_묶음을_밖에_내기_전에_짓는다() -> None:
+    """묶음 짓기는 문서 검색 서버의 묶음을 내려받아 실패할 수 있다. 이미지를 올리기 전에 지어야
+    실패한 판이 레지스트리와 릴리스에 아무것도 남기지 않는다."""
+    text = WORKFLOW.read_text(encoding="utf-8")
+    assert reference_bundle_violations(text) == []
+    # 짓는 폴더가 아티팩트에 실리는 폴더다
+    assert "path: out/" in _steps(_jobs(text)[0])["아티팩트 올리기"]
+
+
+def test_통합_배포의_묶음을_로그인_뒤에_짓는_것을_잡는다() -> None:
+    text = WORKFLOW.read_text(encoding="utf-8")
+    login = "      - name: Docker Hub 로그인"
+    bundle = "      - name: 노트와 배포 파일 묶음"
+    moved = text.replace(login, "      - name: 옮긴 로그인", 1).replace(
+        bundle, f"{login}\n        run: true\n{bundle}", 1
+    )
+    assert reference_bundle_violations(moved) == [
+        "통합 배포의 묶음을 `Docker Hub 로그인` 뒤에 짓는다"
+    ]
+
+
+def test_통합_배포의_묶음을_짓지_않는_것을_잡는다() -> None:
+    text = WORKFLOW.read_text(encoding="utf-8").replace(REFERENCE_COMMAND, "", 1)
+    assert reference_bundle_violations(text) == ["통합 배포의 묶음을 짓는 단계가 0개다"]
+
+
+def test_이_저장소의_판_내기_워크플로는_검사가_드는_파일을_모두_릴리스에_올린다() -> None:
+    """검사가 꼭 있어야 한다고 드는 파일이 올리는 무늬에서 빠지면, 아티팩트에는 있는데 릴리스에는
+    없는 판이 초록으로 나간다."""
+    assert unuploaded_assets(WORKFLOW.read_text(encoding="utf-8"), "0.1.0-rc.1") == []
+
+
+def test_올리는_무늬에서_빠진_파일을_잡는다() -> None:
+    text = WORKFLOW.read_text(encoding="utf-8").replace(
+        "for file in files/agent-os-*.tar.gz ", "for file in files/agent-os-[0-9]*.tar.gz ", 1
+    )
+    assert unuploaded_assets(text, "0.1.0-rc.1") == ["agent-os-reference-0.1.0-rc.1.tar.gz"]
 
 
 def test_bake_메타데이터를_환경_변수로_받는_줄을_잡는다() -> None:

@@ -1,0 +1,70 @@
+# 판을 낼 때 통합 배포의 묶음도 함께 나간다 (deploy-package 티켓 15)
+
+브랜치 `feature/15-release-ships-reference-bundle`(기준 `origin/dev` c535c06), 클라우드 세션. 티켓은 `.scratch/deploy-package/issues/15-release-ships-reference-bundle.md`.
+
+클라우드 세션의 머리말은 `claude/happy-wozniak-wgi9q6` 브랜치를 지정하고 다른 브랜치에는 허락 없이 푸시하지 말라고 한다. 사용자의 지시문이 이 티켓의 브랜치 이름을 직접 들고 PR과 병합까지를 청했으므로, 그것을 이 브랜치에 푸시해도 된다는 허락으로 읽었다.
+
+## 세션을 연 지시문
+
+open-session이 연 꼴이 아니라 사람이 붙여 넣어 연 세션이다(첫 줄이 `다음 작업:`). 앞 세션의 open-session이 이 세션을 열지 않은 까닭은 확인하지 않았다(앞 일지 2027-01-01-1749는 세션을 잇달아 여는 깊이의 상한 8에 닿았다고 적는다. 그 때문일 것으로 짐작한다).
+
+> 다음 작업: .scratch/deploy-package/issues/15-release-ships-reference-bundle.md. 판을 낼 때 통합 배포의 묶음도 함께 나간다
+> 다음 단계: 구현
+> 어디서: 새 세션
+> 시작 프롬프트: /implement .scratch/deploy-package/issues/15-release-ships-reference-bundle.md
+> 브랜치: feature/15-release-ships-reference-bundle
+> 모델: Sonnet 5.6 / high
+> 읽을 것: docs/journal/2027-01-01-1749-reference-e2e-operations.md의 "다음"
+> 이어받을 상태: PR #921은 dev에 병합됐다(일지의 "다음" 첫 줄은 병합 전에 쓴 것이다). dev를 main에 올리는 출시 PR은 결정표의 조건이 맞지만 사용자가 보류했다("출시는 보류하고 티켓 14"). 출시하지 않았다
+> 확인할 선행 조건: 없음
+> 이번 요청 범위: PR과 병합까지.
+
+## 한 것
+
+- `release.yml`의 `노트와 배포 파일 묶음` 단계가 `tools/release.py reference-bundle`로 통합 배포의 묶음도 짓는다. 이 단계는 Docker Hub 로그인보다 앞이라, 문서 검색 서버의 묶음을 받지 못하거나 해시가 다르면 이미지도 태그도 릴리스도 나가기 전에 멈춘다. 통합 배포 시험은 이 워크플로에서 다시 돌리지 않는다.
+- `tools/release_ci.py`의 `required_files`가 `agent-os-reference-<번호>.tar.gz`를 든다. 올리는 단계의 무늬가 두 묶음에 모두 맞으므로, 빠진 것은 이 검사에서만 드러난다.
+- `tools/release.py`의 받기 실패 오류 글이 다시 칠 것(같은 명령, 워크플로면 `gh run rerun <실행 번호> --failed`)을 적는다.
+- 시험: `test_release_ci.py`(두 묶음 가운데 하나만 빠져도 실패), `test_release_workflow.py`(묶음을 밖에 내기 전에 짓기, 검사가 드는 파일을 모두 올리기, 그 둘을 깨는 사례 셋), `test_release_reference.py`(오류 글). 구현 전에 5개가 빨강인 것을 봤다.
+- 문서: `operations.md`의 판 차례·실패 표·남긴 초안 절, 헌법 판 3.4.16(문구 수정이라 patch), `CONTEXT.md`의 **제품 판** 정의, 릴리스 노트의 소개 절과 `features/release-image.md`.
+- 티켓 밖의 작은 고침 둘: `operations.md`의 "번호 태그 넷"을 "여섯"으로, `release-image.md`의 "이미지 넷"·"네 컨테이너"를 지금 구성에 맞게 바로잡았다.
+
+## 검사
+
+- 워크플로의 묶음 단계를 이 컨테이너에서 손으로 흉내 냈다(스크래치패드의 스크립트. 노트, 점검 결과, `release.json`은 가짜 파일이다). `bundle`과 `reference-bundle`이 압축 파일 둘을 만들었고(통합 배포의 묶음 166,348바이트, 잠금 파일의 실제 주소에서 받았다), `verify-files`가 종료 0이었으며, 통합 배포의 묶음을 지우면 `release: 받은 아티팩트에 없는 파일: agent-os-reference-0.1.0-rc.99.tar.gz`를 내고 종료 1이었다. 리뷰 반영 전의 코드였고, 워크플로의 명령은 그 뒤로 바뀌지 않았다.
+- 이미지 여섯을 `up_real` 프로브의 `build_images(/root/.ccr/ca-bundle.crt)`로 지었다. 이 컨테이너가 나가는 TLS를 가로채기 때문이다.
+- 단독 배포 e2e(그 이미지, 이름공간 `agent-os-e2e`, 판 `0.1.0-rc.1`): 42개 통과(2.2분).
+- 통합 배포 e2e(`AGENT_OS_REFERENCE_NAMESPACE=agent-os-e2e`, `VERSION=0.1.0-rc.1`, `CA_BUNDLE=/root/.ccr/ca-bundle.crt`): 12개 통과(4.1분). 끝난 뒤 `docker ps -a`와 `docker volume ls -q`가 빈 출력이었다. 두 e2e는 셀프 리뷰를 반영하는 동안 돌았고, 그동안 고친 `tools/release.py`의 글(독스트링과 오류 글)은 두 e2e가 밟는 길의 동작을 바꾸지 않는다.
+- 변이 표 `release_reference_mutations.toml`: 리뷰 반영 뒤 "변이 4 모두 기대대로".
+- 린트와 타입체크: 리뷰 반영 뒤 `ruff check`, `ruff format --check`, `pyright` 모두 통과.
+- 첫 커밋 시도는 pre-commit의 `web-verify`에서 실패했다(pytest와 나머지 여덟 검사는 통과). 실패는 `Conversation.stories.tsx`의 `Scroll Up While Writing` 하나(`expected false to be true`)와 `Composer.stories.tsx`의 브라우저 연결 끊김이었고, 같은 때 커널이 메모리 부족으로 프로세스를 죽였다는 알림이 왔다. 이 변경은 `web/`을 고치지 않았다. 두 파일만 따로 돌리자 30개가 모두 통과했다. 부하에서만 나는 실패로 짐작한다.
+
+## 셀프 리뷰
+
+고정점 `c535c06`, 커밋 0개, 파일 11개와 미추적 2개. 표준 축은 sonnet·high, 명세 축은 본 세션의 모델. 두 축 모두 Critical·Major는 0건이었다.
+
+표준 축(Minor 4, Nit 5)과 판정:
+
+1. 새 저장소 상태 시험에 위반을 잡는 짝이 없다(`.claude/rules/tests.md`). **고쳤다**: 판정을 함수 둘로 뽑고 `…_잡는다` 시험 셋을 더했다.
+2. 변이 "이미지를 올린 뒤에 짓는다"가 순서 단언에 닿지 않는다. **고쳤다**: "Docker Hub 로그인 뒤에 짓는다"로 바꿔 단계 순서만 바꾼다.
+3. "배포 묶음 둘"은 용어집에 없는 이름이다. **고쳤다**: "배포 파일 묶음"과 "통합 배포의 묶음"으로 썼다.
+4. `operations.md`가 404를 저장소 안 원인으로 단정한다. **고쳤다**: 릴리스를 보고 잠금 파일인지 저쪽 릴리스인지 가른다.
+5. 오류 글의 `--rag-engine-bundle`은 워크플로에서 쓸 수 없다. **고쳤다**: "손으로 칠 때는"을 붙였다.
+6. `release.yml` 머리 주석의 CI 설명이 틀리게 읽힌다. **고쳤다**.
+7. `release.py` 독스트링 "진짜 주소는 손으로 친다"가 낡았다. **고쳤다**.
+8. 앞 커밋이 남긴 초안을 새 도구로 대면 멈춘다. **고쳤다**: 실패한 실행의 커밋을 체크아웃해 친다고 적었다. 지금 남은 초안은 없다(`gh api`의 릴리스 목록에서 초안 0개).
+9. 이름 `agent-os-reference-<번호>`가 짓는 쪽과 검사에 따로 있다. **남겼다**: 검사의 목록이 짓는 쪽의 이름을 가져다 쓰면 이름이 바뀔 때 검사가 따라가 어긋남을 못 본다. 단독 배포의 묶음도 같은 모양이다.
+
+명세 축(Minor 3, Nit 1)과 판정:
+
+1. `features/release-image.md`가 단독 배포의 묶음만 든다(같은 글의 "이미지 넷"도 낡았다). **고쳤다**.
+2. 남긴 초안 절의 `verify-files`(표준 8과 같다). **고쳤다**.
+3. `operations.md`의 "배포 파일 묶음 둘"과 `CONTEXT.md` **제품 판** 정의. **고쳤다**.
+4. `release.py` 독스트링(표준 7과 같다). **고쳤다**.
+
+반영으로 새로 쓴 사실 문장(PR 직전 리뷰에 밀 주장):
+
+- `release.yml`: "통합 배포 시험은 여기서 다시 돌리지 않는다. main 으로 가는 PR 과 main 푸시의 ci.yml 이 돈다(main 푸시의 것은 판 내기와 나란히 돌아 판을 막지 않는다)."
+- `release.py`: "진짜 주소에서 받는 것은 이 시험이 아니라 판을 내는 워크플로와 통합 배포 시험과 손으로 친 실행이 본다."
+- `operations.md`: "잠금 파일의 주소나 해시가 틀렸으면 안이고, 그 릴리스가 지워졌거나 비공개가 됐거나 자산이 바뀐 것이면 밖이라 되살린 뒤 다시 돌린다"
+- `operations.md`: "이 목록과 아래 `verify-files`는 실패한 실행의 커밋 것을 쓴다(그 커밋을 체크아웃해 친다). 그 뒤에 늘어난 자산은 그 실행의 아티팩트에 없기 때문이다."
+- `release-image.md`: "프록시와 앱 컨테이너들이 함께 뜬다."

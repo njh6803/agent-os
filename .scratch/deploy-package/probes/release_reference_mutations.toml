@@ -1,0 +1,64 @@
+# 티켓 deploy-package 15의 시험이 결함을 잡는지 보는 변이 표. 판 내기 워크플로에는 자동 실행 시험이 없어
+# 모양 시험이 유일한 자리이고, 올리는 무늬를 보는 시험은 검사 목록이 늘기 전의 빨강밖에 보지 못해 여기서
+# 무늬를 깨 본다.
+# 도는 법:
+#   PYTHONUTF8=1 uv run python tools/mutate.py .scratch/deploy-package/probes/release_reference_mutations.toml
+
+[[mutation]]
+name = "검사가 통합 배포의 묶음을 들지 않는다"
+tests = ["tests/tools/test_release_ci.py", "-k", "배포_묶음_둘"]
+expect = "red"
+expect_output = ["DID NOT RAISE"]
+
+[[mutation.edit]]
+file = "tools/release_ci.py"
+old = '''        f"agent-os-reference-{number}.tar.gz",
+'''
+new = ''
+
+[[mutation]]
+name = "워크플로가 통합 배포의 묶음을 짓지 않는다"
+tests = ["tests/tools/test_release_workflow.py", "-k", "밖에_내기_전에"]
+expect = "red"
+expect_output = ["Left contains one more item: '통합 배포의 묶음을 짓는 단계가 0개다'"]
+
+[[mutation.edit]]
+file = ".github/workflows/release.yml"
+old = '''          python3 tools/release.py reference-bundle --number "$NUMBER" --namespace "$NAMESPACE" --out out
+'''
+new = ''
+
+[[mutation]]
+name = "통합 배포의 묶음을 Docker Hub 로그인 뒤에 짓는다"
+tests = ["tests/tools/test_release_workflow.py", "-k", "밖에_내기_전에"]
+expect = "red"
+expect_output = ["Left contains one more item: '통합 배포의 묶음을 `Docker Hub 로그인` 뒤에 짓는다'"]
+
+[[mutation.edit]]
+file = ".github/workflows/release.yml"
+old = '''      - name: Docker Hub 로그인
+        if: steps.plan.outputs.release == 'true'
+'''
+new = '''      - name: 옮긴 로그인
+        if: steps.plan.outputs.release == 'true'
+'''
+
+[[mutation.edit]]
+file = ".github/workflows/release.yml"
+old = '''      - name: 노트와 배포 파일 묶음
+'''
+new = '''      - name: Docker Hub 로그인
+        run: "true"
+      - name: 노트와 배포 파일 묶음
+'''
+
+[[mutation]]
+name = "올리는 무늬가 통합 배포의 묶음에 맞지 않는다"
+tests = ["tests/tools/test_release_workflow.py", "-k", "검사가_드는_파일을"]
+expect = "red"
+expect_output = ["Left contains one more item: 'agent-os-reference-0.1.0-rc.1.tar.gz'"]
+
+[[mutation.edit]]
+file = ".github/workflows/release.yml"
+old = '''for file in files/agent-os-*.tar.gz '''
+new = '''for file in files/agent-os-[0-9]*.tar.gz '''
