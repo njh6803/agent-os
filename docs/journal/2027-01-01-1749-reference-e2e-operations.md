@@ -102,3 +102,42 @@ CodeRabbit CLI가 없어(`command -v coderabbit`이 빈 출력) 대체 둘(`bug-
 - 제한 60분은 그대로 둔다. `ci.yml` 주석에 두 실행의 값을 적었다.
 - #920은 병합 없이 닫았다(`gh api`, `merged: false`). 원격 브랜치 `feature/14-reference-e2e-trial`은 남아 있다(이 세션은
   원격 브랜치를 지우지 못한다고 질문에 알렸고, 지우기를 시도하지 않았다).
+
+## PR과 병합
+
+- dev PR #921을 base `dev`로 열었다(head `46d7141`). 그 전에 최신 dev(`c065883`)를 합친 코드로 이미지를 다시 짓고 통합
+  배포 e2e를 돌렸다: 12개 통과(2.5분). 마지막 커밋의 pre-commit은 `web-verify`를 포함해 모두 통과했다.
+- 인계 계기가 `커밋 뒤`와 `PR 연 뒤`에 왔지만 `get_session`의 `lineage`가 `depth` 8, `limit` 8이라
+  (`handoff.md` "클라우드 세션이 인계할 때"의 1) 넘기지 않고 이 세션이 이었다.
+- `handoff.md`는 첫 커밋이 끝나기 전에 Bash의 `cat`으로 열었다. 계기는 끝 알림 뒤에 Read로 열라고 했다. 그 파일의
+  순서는 밟지 않고 커밋이 끝난 뒤에 적용했다.
+
+## 봇 회차 1
+
+head `46d7141`: CI는 `verify`까지 모두 통과했다(`tools/wait_ci.py`의 줄. `llm`은 건너뜀, `e2e-reference`는 base가 dev라 시험 없이
+성공). claude-review는 지적 0건이다(`gh api`로 코멘트를 읽었다). CodeRabbit은 시간당 한도에 걸려 리뷰가 없었다("Next
+included review available in 32 minutes", 02:32:58Z). `tools/wait_ci.py`는 한도를 알아보지 못하고 종료 4로 끝났다. 한도가
+풀리는 03:05Z 뒤에 다시 요청한다.
+
+## 회고
+
+후보 5개: 승인 3(회차 1, 새 항목 2), 기각 1, 일지에만 1. 넘긴 것은 없다.
+
+- 승인(회차): pytest와 함께 돈 `web-verify`가 메모리 한도로 죽었다. `vitest-worker-cap-ignores-small-machine`의 회차 파일.
+- 승인(새 항목, 359의 5회차): 셀프 리뷰 전에 변이 표 전체를 돌려 리뷰 뒤에 다시 돌았다(약 25분, 어림).
+  `mutate-full-run-before-review-warned-not-stopped`. 더하는 것의 다섯 번째라 chore 반영 후보이고 이 PR에는 싣지 않는다.
+  `tools/hook_report.py`의 뺄 후보는 없었다(창의 앞 26일에 기록이 없어 판정하지 않는다고 찍었다).
+- 승인(새 항목, 1회차): "문서가 남아 있다"를 목록의 키로 단언해 지워졌어도 통과했다.
+  `presence-assertion-blind-to-soft-delete`.
+- 기각: `heredoc` 상한, 맨 `python3`, 체크아웃 밖 `cd`, 파이프 종료 코드. 모두 훅이 그 자리에서 막거나 알렸다.
+- 일지에만: 위의 `handoff.md`를 이르게 연 것(해가 없었다).
+
+만료할 항목은 없다(`tools/queue_open_rows.py`).
+
+## 다음
+
+- PR #921의 봇 회차와 병합(이 세션이 이어서 한다. 사용자가 묻지 말고 병합하라고 했다).
+- 병합 뒤: 같은 기능의 15(`.scratch/deploy-package/issues/15-release-ships-reference-bundle.md`)가 14에만 막혀 있었다. 16은
+  15 뒤의 출시 후보와 사람의 측정이 필요하다.
+- 원격의 임시 브랜치 `feature/14-reference-e2e-trial`은 남아 있다(사람이 닫힌 #920 화면에서 지울 수 있다).
+- dev를 main에 올리는 출시 PR은 사용자가 보류한 상태 그대로다.
