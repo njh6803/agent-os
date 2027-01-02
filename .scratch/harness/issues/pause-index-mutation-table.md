@@ -10,7 +10,7 @@
 
 ## 수용 기준
 
-- [x] `uv run python tools/mutate.py --check`가 이 표의 원문을 모두 찾는다
+- [x] `uv run python tools/mutate.py --check .scratch/web-admin/probes/pause_index_mutations.toml`이 원문을 모두 찾는다
 - [x] 뺀 변이가 있으면 머리 주석이 까닭을 적는다(뺀 변이가 없다)
 - [x] `uv run python tools/mutate.py .scratch/web-admin/probes/pause_index_mutations.toml`이 모든 변이를 기대대로라고 낸다
 - [x] 검증 명령이 모두 초록이다(커밋 직전의 pre-commit이 갈음하는 것은 그 결과로 갈음한다)
