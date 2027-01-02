@@ -1,0 +1,1 @@
+- `pause_index_mutations.toml`의 8번 변이 표지 하나를 `짐작하지_않는다[승인]`(시험 함수 이름의 끝과 매개변수 ID)로 골랐는데 `tools/mutate.py --check`가 지나갔고, 셀프 리뷰 표준 축이 Nit으로 잡아 `[승인]`으로 고쳤다
