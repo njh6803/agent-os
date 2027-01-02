@@ -13,6 +13,7 @@ from agent_os.sdk import (
     Conversation,
     Event,
     Exchange,
+    ExchangeStop,
     RunFinished,
     RunId,
     Skill,
@@ -88,7 +89,15 @@ def test_값은_불변이다() -> None:
     assert isinstance(conversation.exchanges, tuple)
 
 
-def test_교환은_요청과_출력_두_문자열뿐이다() -> None:
-    """도구 호출, 도구 결과, 실행 식별자, 시각을 싣지 않는다(ADR 0022)."""
-    assert [f.name for f in dataclasses.fields(Exchange)] == ["request", "output"]
+def test_교환은_요청과_출력과_중지_표시뿐이다() -> None:
+    """도구 호출의 인자와 결과, 실행 식별자, 시각, 중지한 계정을 싣지 않는다(ADR 0022, ADR 0075)."""
+    assert [f.name for f in dataclasses.fields(Exchange)] == ["request", "output", "stopped"]
+    assert [f.name for f in dataclasses.fields(ExchangeStop)] == ["called_tools"]
     assert [f.name for f in dataclasses.fields(Conversation)] == ["summary", "exchanges"]
+
+
+def test_중지_표시의_기본값은_없음이고_값은_불변이다() -> None:
+    assert Exchange(request="2+2?", output="4").stopped is None
+    stop = ExchangeStop(called_tools=("refund_order",))
+    with pytest.raises(dataclasses.FrozenInstanceError):
+        setattr(stop, "called_tools", ())  # noqa: B010
